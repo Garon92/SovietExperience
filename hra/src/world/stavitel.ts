@@ -1,0 +1,427 @@
+// Stavitel: pokládá silnice, domy a rekvizity na mřížku města druhé generace. Kvartály jsou v ctvrte.ts, kraje v mesto2.ts.
+import { rng, Rng } from '../core/rng';
+import { Level, P2 } from './level';
+import { Splat, Biome } from './ground';
+import type { BK, Bld } from './panelak';
+import { DOMY, patro, pudorysy } from './domy';
+import { PROPS as PR, PropDef, PropKind, LIGHTS as LI } from './props';
+import { entU, Estate, HaldaDruh } from './estate';
+export interface Ctv {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  /** kvartál sahá až ke vodě: 'J' dole, 'V' vpravo */ voda?: 'J' | 'V';
+}
+export type Q4 = [number, number, number, number];
+export interface VecO {
+  on?: boolean;
+  broken?: boolean;
+  /** neptat se, jestli je místo volné */ free?: boolean;
+  s?: number;
+  txt?: string;
+}
+const PI = Math.PI,
+  PROPS = PR as Record<string, PropDef>,
+  LIGHTS = LI as Record<string, { color: number; int: number; dist: number; y: number; x?: number; z?: number; flicker?: number }>;
+const ROSTE = new Set([
+  'briza',
+  'topol',
+  'ker',
+  'smrk',
+  'borovice',
+  'cypris',
+  'palma_venku',
+  'moruse',
+  'vrba',
+  'jablon',
+  'saxaul',
+  'parez',
+  'vinice',
+  'rakosi'
+]);
+/** Jména věcí, které generátor chtěl a nemají model (hlídá test). */
+export const CHYBI = new Set<string>();
+export class Stavitel {
+  E: Estate;
+  sp: Splat;
+  lvl: Level;
+  r: Rng;
+  res: Q4[] = [];
+  cislo: number;
+  constructor(
+    public seed: number,
+    public w: number,
+    public h: number,
+    public biome: Biome,
+    public kraj: string,
+    public ruin: number,
+    public vel: number
+  ) {
+    this.r = rng(seed ^ 0x2b7e);
+    this.sp = new Splat(w, h);
+    this.lvl = new Level('ulice', 0, 0, w, h);
+    this.cislo = this.r.int(1, 30) * 2;
+    this.E = {
+      seed,
+      w,
+      h,
+      biome,
+      blds: [],
+      props: [],
+      roads: [],
+      lamps: [],
+      splat: this.sp,
+      lvl: this.lvl,
+      entries: [],
+      spots: [],
+      home: { b: 0, sec: 0, floor: 0, flat: 1 },
+      curbs: [],
+      trail: [],
+      heaps: [],
+      gen: 2,
+      kraj,
+      vel,
+      voda: [],
+      koleje: [],
+      ctvrti: [],
+      start: [w >> 1, h - 4],
+      auto: { x: w / 2 + 4, z: h - 4, ry: 0 }
+    };
+  }
+  // ——— mřížka ———
+  zaber(x0: number, z0: number, x1: number, z1: number, low = 0) {
+    const L = this.lvl;
+    for (let z = Math.floor(z0); z < z1; z++)
+      for (let x = Math.floor(x0); x < x1; x++)
+        if (L.in(x, z)) {
+          const i = L.i(x, z);
+          L.solid[i] = 1;
+          L.low[i] = low;
+          this.hladina.delete(i);
+        }
+  }
+  /** dlaždice volné vody: až na konci se rozhodne, jestli po nich jde chodit */ hladina = new Set<number>();
+  /** domov prvního města */ domov?: Estate['home'];
+  volno(x0: number, z0: number, x1: number, z1: number) {
+    const L = this.lvl;
+    for (let z = Math.floor(z0); z < z1; z++) for (let x = Math.floor(x0); x < x1; x++) if (!L.in(x, z) || L.solid[L.i(x, z)]) return false;
+    return true;
+  }
+  drzi(x0: number, z0: number, x1: number, z1: number) {
+    this.res.push([x0, z0, x1, z1]);
+  }
+  drzeno(x0: number, z0: number, x1: number, z1: number) {
+    return this.res.some(q => x0 < q[2] && x1 > q[0] && z0 < q[3] && z1 > q[1]);
+  }
+  // ——— domy ———
+  /** Rozměr budovy na zemi. n = počet sekcí. */
+  rozmer(k: BK, dir: 0 | 1, n = 1): P2 {
+    const d = DOMY[k];
+    return dir ? [d.D, d.L * n] : [d.L * n, d.D];
+  }
+  /** Dům; vrátí null, když se nevejde. */
+  dum(
+    kind: BK,
+    x: number,
+    z: number,
+    dir: 0 | 1 = 0,
+    o: { n?: number; p?: number; ruin?: number; top?: number[]; pod?: number; mosaic?: boolean; name?: string; tesne?: boolean } = {}
+  ): Bld | null {
+    const r = this.r,
+      d = DOMY[kind],
+      n = d.byty ? (o.n ?? 1) : 1,
+      floors = o.p ?? r.int(...d.p),
+      pl = pudorysy(kind, r, n, floors, { pod: o.pod }),
+      D = pl.tpl[0].rows.length,
+      L = pl.tpl.reduce((a, t) => a + t.rows[0].length, 0),
+      w = dir ? D : L,
+      h = dir ? L : D,
+      m = o.tesne ? 0 : 1;
+    x = Math.round(x);
+    z = Math.round(z);
+    if (!this.volno(x - m, z - m, x + w + (dir ? 3 : m), z + h + (dir ? m : 3))) return null;
+    const kul = this.kraj === 'jakut' && !d.dum && !['metro', 'bunkr', 'dul', 'lod', 'benzinka', 'stodola', 'hangar'].includes(kind),
+      b: Bld = {
+        id: this.E.blds.length,
+        kind,
+        x,
+        z,
+        dir,
+        L,
+        D,
+        floors,
+        ...pl,
+        secW: 16,
+        seed: r.int(1, 1e9),
+        ruin: Math.max(0, Math.min(1, o.ruin ?? this.ruin + r.f(-0.15, 0.2))),
+        no: this.cislo,
+        top: o.top,
+        mosaic: (o.mosaic ?? (d.byty && r.ch(0.7))) ? r.int(0, 999) : undefined,
+        name: o.name ?? (d.n ? r.pick(d.n) : undefined),
+        styl: this.kraj,
+        y0: kul ? 1.2 : 0
+      };
+    this.cislo += 2;
+    this.E.blds.push(b);
+    this.zaber(x, z, x + w, z + h);
+    let U = 0;
+    for (let s = 0; s < b.tpl.length; s++) {
+      const c = U + entU(patro(b, s, 0)),
+        us = [Math.floor(c) - 1, Math.floor(c)];
+      if (!o.top || o.top[s] > 0) {
+        const tiles = us.map(u => (dir ? [x + D, z + L - 1 - u] : [x + u, z + D]) as P2),
+          ins = us.map(u => (dir ? [x + D - 1, z + L - 1 - u] : [x + u, z + D - 1]) as P2);
+        this.E.entries.push({ b: b.id, sec: s, out: tiles[1], in: ins[1], side: dir ? 'W' : 'N', tiles, no: b.no });
+        for (const [a, c] of tiles) this.drzi(a - (dir ? 0 : 1), c - (dir ? 1 : 0), a + (dir ? 4 : 2), c + (dir ? 2 : 4));
+      }
+      U += b.tpl[s].rows[0].length;
+    }
+    if (!d.dum) {
+      if (dir) this.sp.rect(x + D, z - 0.5, x + D + 2.6, z + L + 0.5, 2, 230, 0.3);
+      else this.sp.rect(x - 0.5, z + D, x + L + 0.5, z + D + 2.6, 2, 230, 0.3);
+    }
+    if (dir) this.drzi(x + D, z, x + D + 2, z + L);
+    else this.drzi(x, z + D, x + L, z + D + 2);
+    this.sp.rect(x - 0.8, z - 0.8, x + w + 0.8, z + h + 0.8, 1, 120, 0.8);
+    if (b.ruin > 0.55) for (let i = 0; i < 7; i++) this.sp.blob(x + r.f(0, w), z + h + r.f(-1, 5), r.f(2, 5), 3, 150);
+    return b;
+  }
+  /** Vchod domu ve světě (dlaždice před dveřmi). */
+  vchod(b: Bld | null, sec = 0): P2 {
+    const e = b && this.E.entries.find(q => q.b === b.id && q.sec === sec);
+    return e ? e.out : [this.w >> 1, this.h >> 1];
+  }
+  /** Řada domů vedle sebe podél severní hrany. Vrací postavené domy. */
+  rada(
+    kinds: BK[],
+    x0: number,
+    x1: number,
+    z: number,
+    o: { mez?: number; p?: [number, number]; ruin?: number; n?: [number, number]; tesne?: boolean } = {}
+  ) {
+    const out: Bld[] = [];
+    let x = x0;
+    for (let i = 0; i < 24 && x < x1 - 6; i++) {
+      const k = kinds[i % kinds.length],
+        d = DOMY[k],
+        mx = Math.floor((x1 - x) / d.L);
+      if (mx < 1) {
+        if (kinds.length === 1 || i > 14) break;
+        continue;
+      }
+      const n = d.byty ? Math.min(mx, this.r.int(...(o.n ?? ([2, 4] as [number, number])))) : 1,
+        b = this.dum(k, x, z, 0, { n, p: o.p ? this.r.int(...o.p) : undefined, ruin: o.ruin, tesne: o.tesne });
+      if (!b) {
+        x += 4;
+        continue;
+      }
+      out.push(b);
+      x += b.L + (o.mez ?? this.r.int(4, 8));
+    }
+    return out;
+  }
+  // ——— rekvizity ———
+  /** x, z = střed; ry v násobcích 90° drží mřížku. */
+  vec(k: string, x: number, z: number, ry = 0, q: VecO = {}) {
+    const d = PROPS[k];
+    if (!d) return !CHYBI.add(k);
+    const sw = Math.abs(Math.round(Math.sin(ry))) === 1,
+      w = sw ? d.d : d.w,
+      h = sw ? d.w : d.d,
+      x0 = Math.round(x - w / 2),
+      z0 = Math.round(z - h / 2);
+    if (!q.free && !this.volno(x0, z0, x0 + w, z0 + h)) return false;
+    const X = x0 + w / 2,
+      Z = z0 + h / 2,
+      s = this.r.int(1, 1e9);
+    if (d.solid) this.zaber(x0, z0, x0 + w, z0 + h, d.h < 1.25 ? 1 : 0);
+    this.E.props.push({ k: k as PropKind, x: X, z: Z, ry, seed: s, on: q.on, broken: q.broken, s: q.s, txt: q.txt });
+    const l = LIGHTS[k];
+    if (l && (q.on || k === 'barel' || k === 'ohniste'))
+      this.E.lamps.push({
+        x: X + Math.sin(ry) * (l.z || 0) + Math.cos(ry) * (l.x || 0),
+        y: l.y,
+        z: Z + Math.cos(ry) * (l.z || 0) - Math.sin(ry) * (l.x || 0),
+        color: l.color,
+        int: l.int,
+        dist: l.dist,
+        flicker: l.flicker
+      });
+    const box = d.box;
+    if (box)
+      this.lvl.boxes.push({ id: 'u' + this.lvl.boxes.length, kind: k as PropKind, cs: d.cs, x: x0, z: z0, w, d: h, tbl: box, seed: s, h: d.h });
+    return true;
+  }
+  /** Rozhází n věcí v okruhu; vyhýbá se cestám a vchodům. */
+  kolem(k: string | [string, number][], x: number, z: number, R: number, n: number, o: VecO & { ry?: () => number; R2?: number } = {}) {
+    const r = this.r;
+    let c = 0;
+    for (let t = 0; t < n * 12 && c < n; t++) {
+      const q = Array.isArray(k) ? (r.w(Object.fromEntries(k)) as string) : k;
+      if (!PROPS[q]) {
+        CHYBI.add(q);
+        continue;
+      }
+      const X = x + r.f(-R, R),
+        Z = z + r.f(-(o.R2 ?? R), o.R2 ?? R),
+        d = PROPS[q];
+      if (X < 1 || Z < 1 || X > this.w - 1 || Z > this.h - 1) continue;
+      if (this.drzeno(X - d.w / 2 - 0.4, Z - d.d / 2 - 0.4, X + d.w / 2 + 0.4, Z + d.d / 2 + 0.4)) continue;
+      if (ROSTE.has(q) && this.tvrdo(X, Z)) continue;
+      if (this.vec(q, X, Z, o.ry ? o.ry() : (r.int(0, 3) * PI) / 2, o)) c++;
+    }
+    return c;
+  }
+  /** Asfalt nebo dlažba: tam nic neroste. */
+  tvrdo(x: number, z: number) {
+    const s = this.sp,
+      i = (Math.floor(z * s.s) * s.w * s.s + Math.floor(x * s.s)) * 4;
+    return s.d[i] > 90 || s.d[i + 2] > 90;
+  }
+  /** Rozhází věci po obdélníku. */
+  poli(k: string | [string, number][], q: Ctv, n: number, o: VecO & { ry?: () => number } = {}) {
+    return this.kolem(k, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2, (q.x1 - q.x0) / 2 - 1, n, { ...o, R2: (q.z1 - q.z0) / 2 - 1 });
+  }
+  lampa(x: number, z: number, ry = 0, on = false) {
+    return this.vec(this.lampy, x, z, ry, { on });
+  }
+  lampy = 'lampa_ulice';
+  /** Místo, kde někdo bývá. */
+  misto(x: number, z: number, t: string) {
+    this.E.spots.push({ x: Math.round(x), z: Math.round(z), t });
+  }
+  /** Halda suroviny pro rypadlo. */
+  halda(k: HaldaDruh, x: number, z: number) {
+    x = Math.round(x);
+    z = Math.round(z);
+    if (!this.volno(x - 1, z - 1, x + 4, z + 4) || this.drzeno(x, z, x + 3, z + 3)) return false;
+    if (this.E.heaps.some(h => Math.hypot(h.x - x, h.z - z) < 8) || this.E.spots.some(q => q.x > x - 2 && q.x < x + 5 && q.z > z - 2 && q.z < z + 5))
+      return false;
+    this.E.heaps.push({ k, x, z });
+    this.zaber(x, z, x + 3, z + 3, 1);
+    this.sp.blob(x + 1.5, z + 1.5, 3.4, 1, 235);
+    return true;
+  }
+  haldy(q: Ctv, L: HaldaDruh[]) {
+    for (const k of L) for (let t = 0; t < 60; t++) if (this.halda(k, this.r.f(q.x0 + 3, q.x1 - 6), this.r.f(q.z0 + 12, q.z1 - 6))) break;
+  }
+  // ——— cesty, voda, koleje ———
+  silnice(x0: number, z0: number, x1: number, z1: number, o: { chodnik?: boolean; hlina?: boolean } = {}) {
+    const sp = this.sp,
+      sv = x1 - x0 < z1 - z0,
+      ch = o.chodnik !== false && !o.hlina;
+    sp.rect(x0, z0, x1, z1, o.hlina ? 1 : 0, 255, o.hlina ? 0.9 : 0.25);
+    this.E.roads.push([x0, z0, x1, z1]);
+    this.drzi(x0 - 1, z0 - 1, x1 + 1, z1 + 1);
+    if (!ch) return;
+    if (sv) {
+      sp.rect(x0 - 2.4, z0, x0 - 0.1, z1, 2, 225, 0.25);
+      sp.rect(x1 + 0.1, z0, x1 + 2.4, z1, 2, 225, 0.25);
+    } else {
+      sp.rect(x0, z0 - 2.4, x1, z0 - 0.1, 2, 225, 0.25);
+      sp.rect(x0, z1 + 0.1, x1, z1 + 2.4, 2, 225, 0.25);
+    }
+  }
+  /** Obrubníky až nakonec, když jsou známé všechny silnice (na křižovatkách nesmí být). */
+  obrubniky() {
+    const R = this.E.roads.filter(q => this.asfalt(q)),
+      hit = (x: number, z: number, me: Q4) => R.some(q => q !== me && x > q[0] - 1.2 && x < q[2] + 1.2 && z > q[1] - 1.2 && z < q[3] + 1.2);
+    for (const q of R) {
+      const [x0, z0, x1, z1] = q;
+      if (x1 - x0 < z1 - z0) {
+        for (let z = z0; z < z1; z += 2)
+          for (const x of [x0 - 0.1, x1 + 0.1]) if (!hit(x, z + 1, q) && this.r.ch(0.9)) this.E.curbs.push([x, z + 1, 1.96, 1]);
+      } else
+        for (let x = x0; x < x1; x += 2)
+          for (const z of [z0 - 0.1, z1 + 0.1]) if (!hit(x + 1, z, q) && this.r.ch(0.9)) this.E.curbs.push([x + 1, z, 1.96, 0]);
+    }
+  }
+  private asfalt(q: Q4) {
+    const s = this.sp,
+      i = (Math.floor(((q[1] + q[3]) / 2) * s.s) * s.w * s.s + Math.floor(((q[0] + q[2]) / 2) * s.s)) * 4;
+    return s.d[i] > 120;
+  }
+  /** Vyšlapaná pěšina. */
+  pesina(...p: P2[]) {
+    const q: P2[] = [p[0]],
+      r = this.r;
+    for (let i = 1; i < p.length; i++) {
+      const [a, b] = p[i - 1],
+        [c, d] = p[i],
+        n = Math.max(1, Math.ceil(Math.hypot(c - a, d - b) / 3.5));
+      for (let k = 1; k <= n; k++) q.push(k === n ? p[i] : [a + ((c - a) * k) / n + r.f(-0.7, 0.7), b + ((d - b) * k) / n + r.f(-0.7, 0.7)]);
+    }
+    this.sp.line(q, 0.95, 1, 190);
+  }
+  krater(x: number, z: number, R: number) {
+    this.sp.blob(x, z, R, 3, 255);
+    this.sp.blob(x, z, R * 1.35, 1, 200);
+    this.kolem('sut', x, z, R * 0.8, 5);
+  }
+  dlazba(x0: number, z0: number, x1: number, z1: number, v = 240) {
+    this.sp.rect(x0, z0, x1, z1, 2, v, 0.5);
+  }
+  hlina(x0: number, z0: number, x1: number, z1: number, v = 200) {
+    this.sp.rect(x0, z0, x1, z1, 1, v, 0.8);
+  }
+  /** Vodní plocha: neprůchozí, dokud nezamrzne. */
+  voda(x0: number, z0: number, x1: number, z1: number, led: boolean) {
+    this.E.voda!.push([x0, z0, x1, z1]);
+    this.E.led = led;
+    const L = this.lvl;
+    // při stavbě je voda vždycky překážka, ať město vypadá stejně v zimě i v létě
+    for (let z = Math.floor(z0); z < z1; z++)
+      for (let x = Math.floor(x0); x < x1; x++)
+        if (L.in(x, z)) {
+          const i = L.i(x, z);
+          L.solid[i] = L.low[i] = 1;
+          this.hladina.add(i);
+        }
+    this.drzi(x0 - 1, z0 - 1, x1 + 1, z1 + 1);
+    this.sp.rect(x0 - 2.5, z0 - 2.5, x1 + 2.5, z1 + 2.5, 1, 170, 1.4);
+  }
+  /** Trať podél osy x nebo z (střed koleje). */
+  kolej(x0: number, z0: number, x1: number, z1: number) {
+    this.E.koleje!.push([x0, z0, x1, z1]);
+    const sv = Math.abs(x1 - x0) < 1;
+    if (sv) {
+      this.sp.rect(x0 - 1.8, z0, x0 + 1.8, z1, 1, 240, 0.8);
+      this.drzi(x0 - 2, z0, x0 + 2, z1);
+    } else {
+      this.sp.rect(x0, z0 - 1.8, x1, z0 + 1.8, 1, 240, 0.8);
+      this.drzi(x0, z0 - 2, x1, z0 + 2);
+    }
+  }
+  /** Plot dokola s mezerami. brana = strana a poloha mezery. */
+  plot(
+    k: string,
+    x0: number,
+    z0: number,
+    x1: number,
+    z1: number,
+    o: { dir?: number; mezery?: { s: 'N' | 'S' | 'W' | 'E'; a: number; w: number }[] } = {}
+  ) {
+    if (!PROPS[k]) return void CHYBI.add(k);
+    const st = PROPS[k].w,
+      r = this.r,
+      mz = (s: string, a: number) => (o.mezery || []).some(m => m.s === s && a > m.a - m.w / 2 && a < m.a + m.w / 2);
+    for (let x = x0 + st / 2; x < x1; x += st) {
+      if (!mz('N', x) && !r.ch(o.dir ?? 0.08)) this.vec(k, x, z0, 0, { broken: r.ch(0.25) });
+      if (!mz('S', x) && !r.ch(o.dir ?? 0.08)) this.vec(k, x, z1, 0, { broken: r.ch(0.25) });
+    }
+    for (let z = z0 + st / 2; z < z1; z += st) {
+      if (!mz('W', z) && !r.ch(o.dir ?? 0.08)) this.vec(k, x0, z, PI / 2, { broken: r.ch(0.25) });
+      if (!mz('E', z) && !r.ch(o.dir ?? 0.08)) this.vec(k, x1, z, PI / 2, { broken: r.ch(0.25) });
+    }
+  }
+  /** Pás věcí za sebou (trubky, lavičky, stromořadí). */
+  pas(k: string, x0: number, z0: number, x1: number, z1: number, krok: number, ry = 0, o: VecO & { sance?: number } = {}) {
+    const n = Math.floor(Math.hypot(x1 - x0, z1 - z0) / krok);
+    for (let i = 0; i <= n; i++)
+      if (this.r.ch(o.sance ?? 1)) this.vec(k, x0 + ((x1 - x0) * i) / Math.max(1, n), z0 + ((z1 - z0) * i) / Math.max(1, n), ry, o);
+  }
+  ctvrt(q: Ctv, id: string, cs: string) {
+    this.E.ctvrti!.push({ id, cs, x0: q.x0, z0: q.z0, x1: q.x1, z1: q.z1 });
+  }
+}

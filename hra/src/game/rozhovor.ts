@@ -1,0 +1,796 @@
+// POZOR, PROZRAZUJE: rozhovor: co jde s člověkem dělat a jak se zachová. Povaha, hlad, pověst, poslední zážitek a kostka.
+import { obecM } from '../data/mista';
+import type { Hra } from './base';
+import type { Unit } from './units';
+import type { Npc } from './people';
+import { zClovek } from './people';
+import { S, St, Clovek, mk, add, take, spend, has, it, mod, um, clamp, stat, dayN, dnes, pouzij, stranka, val } from '../core/state';
+import { R } from '../core/rng';
+import { hod } from '../core/stesti';
+import { audio } from '../audio/audio';
+import { DOVCS, Dov } from '../data/postava';
+import { TJ, RYS, CO_DAR, JIDLO_DARY } from '../data/lide';
+import { VSTUP } from '../data/situace';
+import type { Ev } from '../data/events';
+import { MESTO } from '../data/cities';
+import { ochota, pamatuj, poznej, praniRec, praniJak, rekni, veta, uloz, maRys, sklon, kostka, rysJm, prace } from './lide';
+import { slib, splnPrani, ukolOd } from './ukoly';
+import { povest, zTabulky } from './rezie';
+import { cvic } from './vyvoj';
+import { naucJidlo } from './hrnec';
+import { JIDLA } from '../data/kuchyne';
+import { dejUc, zrusUc } from './ucinky';
+import { smiOkrast, sanceOkrast } from './umim';
+export interface Moz {
+  id: string;
+  cs: string;
+  ic: string;
+  p?: number;
+  z?: [string, number][];
+  im?: string;
+  n?: number;
+  off?: string;
+  /** vysvětlivka */ t?: string;
+  /** otevře další nabídku */ sub?: string;
+  zl?: boolean;
+}
+export interface Odp {
+  t: string;
+  ev?: 'boj' | 'pryc' | 'obchod' | 'nabor' | 'dar';
+  got?: St[];
+  /** co se právě poznalo o povaze */ rys?: string;
+  /** drobný řádek pod větou */ pozn?: string[];
+  ok?: boolean;
+}
+const JIDLO_DAR = JIDLO_DARY,
+  DARKY = CO_DAR;
+const vlidne = (n: Npc) => (um('recVlidne') ? 1 : 0) + n.mood;
+const nej = (c: Clovek): [Dov, number] => (Object.entries(c.dov).sort((a, b) => b[1]! - a[1]!)[0] || ['mec', 5]) as any;
+/** Nabídka. sub = rozbalená skupina. */
+export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
+  const n = u.npc!,
+    c = n.c!,
+    o: Moz[] = [];
+  if (!c) return [];
+  if (sub === 'dat') {
+    const L = [...S.inv].filter(s => !s.jm && !s.up?.length && (JIDLO_DAR.includes(s.i) || DARKY.includes(s.i) || s.i === c.pn));
+    for (const s of L.sort((a, b) => val({ ...a, n: 1 }) - val({ ...b, n: 1 })).slice(0, 9))
+      o.push({ id: 'dej:' + s.i, cs: it(s).cs, ic: 'gift', im: s.i, n: s.n, t: 'Dáš jeden kus.' });
+    if (!o.length) o.push({ id: 'nic', cs: 'Nemáš co dát', ic: 'x', off: 'jídlo, tabák, čaj, drobnosti' });
+    return o;
+  }
+  if (sub === 'ptat') {
+    o.push({ id: 'tip', cs: 'Kde něco je?', ic: 'search', t: 'Označí byt na mapě. Lhář si vymýšlí.', off: n.hot.tip ? 'to už víš' : undefined });
+    o.push({ id: 'zpravy', cs: 'Co je nového?', ic: 'note', t: 'Nájezdy a co se povídá.', off: n.hot.zpravy ? 'to už víš' : undefined });
+    o.push({
+      id: 'osobe',
+      cs: 'A co ty?',
+      ic: 'person',
+      t: 'Poznáš povahu nebo co umí. Někdy víc.',
+      off: (n.hot.osobe || 0) > 1 ? 'víc neřekne' : undefined
+    });
+    o.push({ id: 'lidi', cs: 'Kdo tu ještě je?', ic: 'people', t: 'Kdo bydlí poblíž a jaký je.', off: n.hot.lidi ? 'to už víš' : undefined });
+    if (c.rec || S.hrnec.length < JIDLA.length - 12)
+      o.push({
+        id: 'recept',
+        cs: 'Znáš nějaký recept?',
+        ic: 'pot',
+        t: 'Naučí tě jedno jídlo, které ještě neumíš.',
+        off: c.rec ? 'víc jich nezná' : (c.dov.var || 0) < 25 && c.vek < 50 && c.vz < 15 ? 'až se poznáte líp' : undefined
+      });
+    const nov = cerstva();
+    o.push({
+      id: 'novina',
+      cs: 'Říct novinu',
+      ic: 'note',
+      t: nov ? `„${nov}“` : 'Co jsi zažil[|a] v posledních dnech.'.replace('[|a]', S.zena ? 'a' : ''),
+      off: !nov ? 'nic čerstvého nevíš' : n.hot.novina ? 'už to slyšel' + (c.f ? 'a' : '') : undefined
+    });
+    return o;
+  }
+  if (sub === 'spolu') {
+    const kar = ochota(n, 'karty'),
+      max = Math.min(50, S.rub, n.rub),
+      st = max >= 50 ? 50 : max >= 20 ? 20 : max >= 5 ? 5 : 0;
+    o.push({
+      id: 'karty',
+      cs: st ? `Kostky o ${st} ₽` : 'Kostky',
+      ic: 'dice',
+      p: kar.p,
+      z: kar.z,
+      off: !st ? (S.rub < 5 ? 'nemáš na sázku' : 'nemá na sázku') : (n.hot.karty || 0) > 2 ? 'už má dost' : undefined
+    });
+    o.push({
+      id: 'vodka',
+      cs: 'Napít se spolu',
+      ic: 'vodka',
+      im: 'vodka',
+      t: 'Rozváže jazyk oběma.',
+      off: has(S.inv, 'vodka') ? (maRys(c, 'stridmy') ? undefined : n.hot.vodka ? 'dnes stačilo' : undefined) : 'chybí vodka'
+    });
+    o.push({
+      id: 'caj',
+      cs: 'Uvařit čaj',
+      ic: 'cup',
+      im: 'caj',
+      t: 'Zahřeje, nikoho neurazí.',
+      off: has(S.inv, 'caj') ? (n.hot.caj ? 'dnes stačilo' : undefined) : 'chybí čaj'
+    });
+    if (has(S.inv, 'sachy') || has(S.store, 'sachy'))
+      o.push({ id: 'sachy', cs: 'Šachy', ic: 'brain', im: 'sachy', t: 'Hodina ticha a jste přátelé.', off: n.hot.sachy ? 'dnes už ne' : undefined });
+    if (['harmonika', 'kytara'].some(i => has(S.inv, i)))
+      o.push({
+        id: 'hudba',
+        cs: 'Zahrát',
+        ic: 'music',
+        im: has(S.inv, 'harmonika') ? 'harmonika' : 'kytara',
+        t: 'Zlepší náladu všem okolo.',
+        off: n.hot.hudba ? 'dnes už ne' : undefined
+      });
+    return o;
+  }
+  if (sub === 'tlak') {
+    const h = ochota(n, 'hrozba'),
+      k = ochota(n, 'ukecat');
+    o.push({ id: 'hrozit', cs: 'Pohrozit', ic: 'threat', p: h.p, z: h.z, zl: true, t: 'Dá, co má, nebo se začne prát.' });
+    if (n.goods.length)
+      o.push({
+        id: 'ukecat',
+        cs: 'Vyprosit něco',
+        ic: 'conv',
+        p: k.p,
+        z: k.z,
+        off: n.hot.ukecat ? 'podruhé ne' : undefined,
+        t: 'Jednu věc zadarmo.'
+      });
+    if ((has(S.inv, 'odznak') || has(S.inv, 'propustka') || S.uc.some(x => x.id === 'maska')) && !stranka('pravda')) {
+      const p = Math.round(
+        clamp(34 + mod('talk') * 0.8 - (maRys(c, 'chytry') ? 18 : 0) + (maRys(c, 'prostoduchy') ? 25 : 0) - (maRys(c, 'podezrivy') ? 20 : 0), 4, 95)
+      );
+      o.push({
+        id: 'urad',
+        cs: '„Kontrola!“',
+        ic: 'badge',
+        p,
+        zl: true,
+        t: 'S odznakem vypadáš úředně. Odevzdá dvě věci.',
+        off: n.hot.urad ? 'poznal by to' : undefined
+      });
+    }
+    if (smiOkrast(G, u)) o.push({ id: 'okrast', cs: 'Sáhnout do kapsy', ic: 'hand', p: sanceOkrast(G, u), zl: true, t: 'Když tě chytí, je zle.' });
+    return o;
+  }
+  // hlavní nabídka
+  if ((n as any).sebral?.length)
+    o.push({ id: 'vratit', cs: 'Vrátit věci', ic: 'swap', t: 'Nechá si, co měl' + (c.f ? 'a' : '') + '. Zapamatuje si to.' });
+  const sm = n.dluzi ? (S.smenky || []).find(s => s.id === n.dluzi) : undefined;
+  if (n.id === 'trh') o.push({ id: 'trh', cs: 'Tržiště', ic: 'scales', t: 'Zboží ve velkém, zakázky, půjčky.' });
+  if (sm) {
+    const h = ochota(n, 'hrozba');
+    o.push({
+      id: 'vymahat',
+      cs: `Vymáhat ${sm.kolik} ₽`,
+      ic: 'coin',
+      p: clamp(h.p + 22, 10, 96),
+      z: h.z,
+      off: n.hot.vymahat ? 'dnes už ne' : undefined,
+      t: 'Zaplatí všechno, nebo se začne prát.'
+    });
+    o.push({ id: 'splatky', cs: `Splátky: ${Math.round(sm.kolik * 0.55)} ₽`, ic: 'swap', t: 'Dostaneš půlku a neudělá to zle.' });
+    o.push({ id: 'odpustit', cs: 'Odpustit dluh', ic: 'heart2', t: 'Nikdo tomu neuvěří.' });
+  }
+  const uk = S.lide[c.id] ? ukolOd(c.id) : undefined;
+  if (uk?.hot) o.push({ id: 'hotovo', cs: 'Je to hotové', ic: 'check', t: uk.cs });
+  else if (c.prani && !uk) {
+    const p = c.prani;
+    if (p === 'vec' || p === 'lek')
+      o.push({ id: 'prani', cs: 'Dát: ' + it(c.pn!).cs, ic: 'gift', im: c.pn, off: has(S.inv, c.pn!) ? undefined : 'nemáš u sebe', t: praniJak(c) });
+    else if (p === 'dluh')
+      o.push({
+        id: 'prani',
+        cs: `Zaplatit ${c.pn} ₽`,
+        ic: 'coin',
+        off: S.rub >= +c.pn! ? undefined : `máš jen ${Math.floor(S.rub)} ₽`,
+        t: praniJak(c)
+      });
+    else if (p === 'prace')
+      o.push({ id: 'nabrat', cs: 'Práce by byla', ic: 'hammer', p: 100, off: G.beds() > 0 ? undefined : 'nemáš volnou postel', t: praniJak(c) });
+    else if (p === 'hrob') {
+      const t = ['krumpac', 'lopatka'].find(i => has(S.inv, i) || Object.values(S.eq).some(s => s?.i === i));
+      o.push({
+        id: 'prani',
+        cs: 'Vykopat hrob',
+        ic: 'hrob',
+        im: t || 'lopatka',
+        off: t ? undefined : 'chybí lopatka nebo krumpáč',
+        t: 'Hodina a půl v mrazu.'
+      });
+    } else if (p === 'spolecnost') o.push({ id: '>spolu', cs: 'Posedět spolu', ic: 'cup', sub: 'spolu', t: praniJak(c) });
+    else o.push({ id: 'slib', cs: p === 'domu' ? 'Vzít do: ' + (MESTO[c.pn!]?.cs || '?') : 'Slíbit pomoc', ic: 'quest', t: praniJak(c) });
+  } else if (uk) o.push({ id: 'nic', cs: uk.cs, ic: uk.ic, off: 'ještě to není' });
+  if (c.taj && c.tajz)
+    for (const [id, cs, ic] of TJ[c.taj].o)
+      o.push({
+        id: 'taj:' + id,
+        cs: veta(cs, c.f),
+        ic,
+        off: G && tajOff(id),
+        t: 'Víš o ' + (c.f ? 'ní' : 'něm') + ' něco navíc.',
+        zl: ['udat', 'vyhnat', 'vzit'].includes(id)
+      });
+  if (n.goods.length || n.trader) o.push({ id: 'obchod', cs: 'Obchod', ic: 'scales', t: `Má ${n.goods.length} druhů věcí a ${n.rub} ₽.` });
+  o.push({ id: '>ptat', cs: 'Zeptat se', ic: 'talk', sub: 'ptat' });
+  o.push({ id: '>dat', cs: 'Dát něco', ic: 'gift', sub: 'dat' });
+  if (c.prani !== 'spolecnost') o.push({ id: '>spolu', cs: 'Posedět spolu', ic: 'cup', sub: 'spolu' });
+  if (!n.hired && c.prani !== 'prace') {
+    const a = ochota(n, 'nabor'),
+      plat = (n as any).plat;
+    if (plat)
+      o.push({
+        id: 'plat',
+        cs: `Najmout za ${plat} ₽`,
+        ic: 'coin',
+        off: S.rub < plat ? `máš jen ${Math.floor(S.rub)} ₽` : G.beds() > 0 ? undefined : 'nemáš volnou postel'
+      });
+    else
+      o.push({
+        id: 'nabrat',
+        cs: 'Pojď se mnou',
+        ic: 'people',
+        p: a.p,
+        z: a.z,
+        off: G.beds() > 0 ? (n.hot.nabor ? 'dnes už ne' : undefined) : 'nemáš volnou postel',
+        t: `Umí: ${DOVCS[nej(c)[0]].toLowerCase()}.`
+      });
+  }
+  const [d, v] = nej(c);
+  if (v >= 30 && v > S.dov[d] + 6 && !n.hot.uc && (c.zn.length || n.known))
+    o.push({
+      id: 'uc',
+      cs: `Naučit se: ${DOVCS[d].toLowerCase()}`,
+      ic: 'book',
+      off: S.rub >= cenaUceni(c, v) ? undefined : `stojí ${cenaUceni(c, v)} ₽`,
+      t: `Hodina a ${cenaUceni(c, v)} ₽. Má ${Math.round(v)}, ty ${Math.floor(S.dov[d])}.`
+    });
+  o.push({ id: '>tlak', cs: 'Přitlačit', ic: 'fist', sub: 'tlak', zl: true });
+  return o;
+}
+/** Poslední zápis v deníku, dokud je čerstvý: dá se vyprávět dál. */
+const cerstva = (): string => {
+  const L = (S.denik || []) as [number, string, string][],
+    x = L[L.length - 1];
+  return x && S.t - x[0] < 4320 ? x[2].replace(/\.$/, '') : '';
+};
+const cenaUceni = (c: Clovek, v: number) => Math.round((8 + v * 0.5) * (1 - clamp(c.vz, 0, 80) / 100));
+const tajOff = (id: string): string | undefined =>
+  id === 'zaplatit' && S.rub < 40 ? 'chce to 40 ₽' : id === 'lecit' && !has(S.inv, 'penicilin') ? 'chybí penicilin' : undefined;
+/** Co se stane po volbě. */
+export function odpovez(G: Hra, u: Unit, id: string): Odp {
+  const n = u.npc!,
+    c = n.c!,
+    f = c.f,
+    jm = c.name.split(' ')[0],
+    m = moznosti(G, u)
+      .concat(moznosti(G, u, 'tlak'), moznosti(G, u, 'spolu'))
+      .find(x => x.id === id),
+    pryc = () => {
+      n.left = true;
+      n.gone = true;
+      G.c.met[n.id] = 1;
+    },
+    zjisti = (s = 1) => {
+      const x = poznej(c, s);
+      if (x) n.known = true;
+      return x || undefined;
+    },
+    hrej = (min: number) => G.pass(min);
+  uloz(c);
+  if (id === 'obchod') return { t: '', ev: 'obchod' };
+  if (n.dluzi && ['vymahat', 'splatky', 'odpustit'].includes(id)) {
+    const sm = (S.smenky || []).find(s => s.id === n.dluzi)!,
+      konec = () => {
+        S.smenky = S.smenky!.filter(s => s !== sm);
+        G.c.tips = G.c.tips.filter(t => t.key !== sm.key);
+        n.dluzi = undefined;
+      };
+    if (id === 'vymahat') {
+      n.hot.vymahat = 1;
+      if (!hod(m?.p ?? 50, 'vymahat').ok) {
+        G.naNoze(u);
+        return { t: 'Peníze nemám. Ale nůž jo.', ev: 'boj', ok: false };
+      }
+      konec();
+      S.rub += sm.kolik;
+      povest('m', -3);
+      cvic('rec', 40, 'dluh');
+      audio.sfx('mince');
+      stat('vymozeno', sm.kolik);
+      return { t: 'Na. A už nechoď.', ok: true, pozn: ['+' + sm.kolik + ' ₽'] };
+    }
+    konec();
+    if (id === 'splatky') {
+      S.rub += Math.round(sm.kolik * 0.55);
+      povest('m', 2);
+      cvic('obc', 30, 'dluh');
+      audio.sfx('mince');
+      return { t: 'Tohle je férový.', ok: true, pozn: ['+' + Math.round(sm.kolik * 0.55) + ' ₽'] };
+    }
+    povest('m', 9);
+    c.vz = clamp(c.vz + 45, -100, 100);
+    zrusUc('svedomi');
+    pamatuj(c, 'dar');
+    return { t: rekni('dik', f), ev: 'dar', ok: true };
+  }
+  if (id === 'hotovo') {
+    const uk = ukolOd(c.id)!;
+    S.ukoly = S.ukoly!.filter(x => x !== uk);
+    const r = splnPrani(G, c);
+    audio.sfx('loot_rare');
+    return { ...r, ev: 'dar', ok: true };
+  }
+  if (id === 'slib') return { t: slib(G, c), ...(c.prani === 'domu' ? (pryc(), { ev: 'pryc' as const }) : {}) };
+  if (id === 'prani') {
+    if (c.prani === 'dluh') S.rub -= +c.pn!;
+    if (c.prani === 'hrob') {
+      hrej(90);
+      S.warm = clamp(S.warm - 16, 0, 100);
+      S.nrg = clamp(S.nrg - 14, 0, 100);
+      zrusUc('svedomi');
+      povest('f:verici', 5);
+    }
+    const r = splnPrani(G, c),
+      x = zjisti(2);
+    audio.sfx('loot_rare');
+    return {
+      t: c.vz > 40 && R.ch(0.4) ? rekni('dik', f) + ' ' + r.t : rekni('dik', f),
+      got: r.got,
+      ev: 'dar',
+      rys: x,
+      ok: true,
+      pozn: r.got.length ? [] : [r.t]
+    };
+  }
+  if (id.startsWith('taj:')) return tajemstvi(G, n, id.slice(4), pryc);
+  // dal zrovna to, po čem toužil: to je splněné přání, ne dárek
+  if (id === 'dej:' + c.pn && (c.prani === 'vec' || c.prani === 'lek') && !ukolOd(c.id)) return odpovez(G, u, 'prani');
+  if (id.startsWith('dej:')) return dar(G, n, id.slice(4), pryc, zjisti);
+  if (id === 'vratit') {
+    const L = (n as any).sebral as St[];
+    (n as any).sebral = undefined;
+    let zpet = 0;
+    for (const s of L) {
+      // vrací se přesně ten kus, ne hráčův lepší ani pojmenovaný
+      const muj = (q: St) => q.i === s.i && !q.jm && !q.up?.length,
+        x = S.inv.find(q => muj(q) && (q.q || 0) === (s.q || 0) && (q.o || 0) === (s.o || 0)) || (it(s).slot ? undefined : S.inv.find(muj)),
+        k = x ? Math.min(s.n, x.n) : 0;
+      if (x && k) (take(S.inv, x, k), add(n.goods, { ...s, n: k }), (zpet += k));
+    }
+    if (!zpet) return { t: R.pick(['A kde to máš?', 'Prázdné ruce. Aha.']) };
+    pamatuj(c, 'pomohl');
+    c.vz = clamp(c.vz + 14, -100, 100);
+    povest('m:' + obecM(S.city), 3);
+    stat('milost');
+    for (const q of S.parta) if (maRys(q, 'pobozny')) q.ver = clamp((q.ver ?? 50) + 6, 0, 100);
+    return { t: R.pick(['Vážně? Tak… děkuju.', 'Tohle nikdo nedělá.', 'Budu si tě pamatovat.']), ok: true, rys: zjisti() };
+  }
+  if (id === 'novina') {
+    n.hot.novina = 1;
+    hrej(8);
+    cvic('rec', 14, 'novina' + c.id);
+    const z = maRys(c, 'zvedavy');
+    c.vz = clamp(c.vz + (z ? 26 : 5), -100, 100);
+    n.mood += z ? 2 : 0.5;
+    if (z) {
+      c.zn.includes('zvedavy') || c.zn.push('zvedavy');
+      n.known = true;
+    }
+    return {
+      t: z
+        ? R.pick(['Ne! Vážně? A co bylo dál?', 'Tohle musím vyprávět všem.', 'Přijď zítra. A zase něco řekni.'])
+        : R.pick(['Hm. Tak se to tedy stalo.', 'Tady se to nedozví nikdo.', 'Aspoň něco nového.']),
+      rys: z ? 'zvedavy' : zjisti(),
+      ok: true
+    };
+  }
+  if (id === 'recept') {
+    const j = naucJidlo();
+    c.rec = 1;
+    hrej(10);
+    if (!j) return { t: rekni('nic', f) };
+    cvic('var', 20, 'recept' + c.id);
+    audio.sfx('paper');
+    return {
+      t: R.pick(['Hlavně nešetřit cibulí.', 'Máma by mě zabila, že to říkám.', 'Piš si. A sůl až nakonec.']),
+      pozn: ['Nový recept: ' + j],
+      rys: zjisti(),
+      ok: true
+    };
+  }
+  if (id === 'tip' || id === 'zpravy' || id === 'osobe' || id === 'lidi') {
+    n.hot[id] = (n.hot[id] || 0) + 1;
+    n.asked = 1;
+    hrej(4);
+    cvic('rec', 8, 'ptat' + c.id);
+    if (id !== 'osobe' && ((maRys(c, 'mlcenlivy') && R.ch(0.7)) || (maRys(c, 'podezrivy') && c.vz < 10 && R.ch(0.5))))
+      return { t: rekni('nic', f), rys: zjisti() };
+    if (id === 'tip') {
+      const t = G.tip(n);
+      return t ? { t, rys: zjisti(), ok: true } : { t: rekni('nic', f) };
+    }
+    if (id === 'zpravy') return { t: G.drb(maRys(c, 'lhar')), rys: zjisti(), ok: true };
+    if (id === 'lidi') return { t: G.kdoTuJe(maRys(c, 'lhar')), rys: zjisti(), ok: true };
+    const s = ochota(n, 'tajemstvi');
+    if (c.taj && !c.tajz && (um('recTajemstvi') || hod(s.p, 'taj').ok)) {
+      c.tajz = 1;
+      c.vz = clamp(c.vz + 5, -100, 100);
+      audio.sfx('paper', { vol: 0.8 });
+      return { t: veta(TJ[c.taj].rec, f) + ' ' + rekni('tajne', f), pozn: [veta(TJ[c.taj].cs, f)], ok: true };
+    }
+    const x = zjisti(3);
+    if (n.hot.osobe === 1) return { t: `Dřív ${prace(c)}. Teď… co je potřeba.`, rys: x, ok: true };
+    return { t: c.prani ? praniRec(c) : R.pick(['Nic zvláštního. Žiju.', 'Nemám nikoho. A ty?', 'Zeptej se na něco veselejšího.']), rys: x };
+  }
+  if (id === 'karty') {
+    const st = +(/(\d+)/.exec(m?.cs || '')?.[1] || 5);
+    n.hot.karty = (n.hot.karty || 0) + 1;
+    hrej(15);
+    const v = hod(m!.p!).ok;
+    S.rub += v ? st : -st;
+    n.rub += v ? -st : st;
+    pamatuj(c, 'zahral', false);
+    audio.sfx('karty');
+    setTimeout(() => audio.sfx(v ? 'mince' : 'locked', { vol: 0.7 }), 650);
+    if (v && stranka('kostky') && R.ch(0.12)) {
+      povest('m', -4);
+      c.vz -= 20;
+      const pere = sklon(c.rysy, 'vzt') > 5;
+      if (pere) G.naNoze(u);
+      return { t: 'Ukaž tu kostku. …Ty podvádíš!', pozn: [`+${st} ₽`], ev: pere ? 'boj' : undefined };
+    }
+    if (!v && (maRys(c, 'lhar') || maRys(c, 'dlouhoprsty')) && S.a.roz >= 6 && R.ch(0.5)) {
+      S.rub += st * 2;
+      return {
+        t: `Chytil${S.zena ? 'a' : ''} jsi mu ruku v rukávu. Platí dvojnásob.`.replace('mu', f ? 'jí' : 'mu'),
+        pozn: [`+${st} ₽`],
+        rys: maRys(c, 'lhar') ? 'lhar' : 'dlouhoprsty',
+        ok: true
+      };
+    }
+    return { t: rekni(v ? 'vyhra' : 'prohra', f), pozn: [`${v ? '+' : '−'}${st} ₽`], rys: zjisti(1.5), ok: v };
+  }
+  if (id === 'vodka' || id === 'caj' || id === 'sachy' || id === 'hudba') {
+    n.hot[id] = 1;
+    if (id === 'vodka' && maRys(c, 'stridmy')) {
+      c.zn.includes('stridmy') || c.zn.push('stridmy');
+      n.known = true;
+      return { t: 'Díky, nepiju. Ale ty si dej.', rys: 'stridmy' };
+    }
+    if (id === 'vodka' || id === 'caj') spend([S.inv], id, 1);
+    hrej(id === 'sachy' ? 60 : id === 'vodka' ? 40 : 20);
+    n.mood += id === 'vodka' ? 2.5 : id === 'hudba' ? 1.5 : 1.3;
+    pamatuj(c, id === 'vodka' ? 'pil' : 'zahral', false);
+    c.vz = clamp(c.vz + (id === 'sachy' ? 14 : 9) + (id === 'vodka' && maRys(c, 'opilec') ? 16 : 0), -100, 100);
+    if (id === 'vodka') dejUc('opily', 420);
+    if (id === 'caj') {
+      dejUc('zahrati', 600);
+      S.warm = clamp(S.warm + 14, 0, 100);
+    }
+    if (id === 'hudba') audio.sfx(has(S.inv, 'harmonika') ? 'harmonika' : 'kytara');
+    if (id === 'hudba') {
+      dejUc('hudba', 600);
+      if (G.floor) G.calm(8, 'Hudba', 'music');
+      G.units.forEach(x => x.npc && x !== u && x.vis && (x.npc.mood += 1));
+    }
+    cvic('rec', 14, 'sedet' + c.id);
+    const x = zjisti(4);
+    let t =
+        id === 'vodka' ? rekni('napil', f) : id === 'sachy' ? rekni('hra', f) : id === 'hudba' ? 'Hraj. Ještě. Prosím.' : 'Cukr nemám. Ale i tak.',
+      pozn: string[] = [];
+    if (c.prani === 'spolecnost') {
+      c.prani = undefined;
+      pamatuj(c, 'splnil');
+      const r = splnPraniBez(G, c);
+      return { t: 'Díky. Už jsem zapomněl{|a}, jaké to je.'.replace('{|a}', f ? 'a' : ''), got: r, ev: 'dar', rys: x, ok: true };
+    }
+    if (id === 'vodka' && c.taj && !c.tajz && R.ch(0.6)) {
+      c.tajz = 1;
+      t = veta(TJ[c.taj].rec, f);
+      pozn = [veta(TJ[c.taj].cs, f)];
+      audio.sfx('paper', { vol: 0.8 });
+    }
+    return { t, rys: x, pozn, ok: true };
+  }
+  if (id === 'uc') {
+    const [d, v] = nej(c);
+    S.rub -= cenaUceni(c, v);
+    n.hot.uc = 1;
+    hrej(60);
+    S.nrg = clamp(S.nrg - 6, 0, 100);
+    cvic(d, 46 + (v - S.dov[d]) * 0.8);
+    audio.sfx('level_up', { vol: 0.5 });
+    return { t: R.pick(['Ne takhle. Takhle.', 'Znova. A pomaleji.', 'Ruce ti nelžou. Hlava jo.']), pozn: [DOVCS[d] + ' roste'], ok: true };
+  }
+  if (id === 'ukecat') {
+    n.hot.ukecat = 1;
+    cvic('rec', 20, 'ukec' + c.id);
+    if (hod(m!.p!, 'ukec').ok) {
+      const s = R.pick(n.goods),
+        y = take(n.goods, s, 1);
+      if (y) add(S.inv, y);
+      return {
+        t: maRys(c, 'stedry') ? 'Vem si. Nic si s sebou nevezmeme.' : 'No tak jo. Ale nikomu to neříkej.',
+        got: y ? [y] : [],
+        rys: zjisti(),
+        ok: true
+      };
+    }
+    n.mood -= 1;
+    return { t: rekni('ne', f), rys: zjisti() };
+  }
+  if (id === 'urad') {
+    n.hot.urad = 1;
+    cvic('rec', 26, 'urad');
+    if (hod(m!.p!, 'urad').ok) {
+      const L: St[] = [];
+      for (let i = 0; i < 2 && n.goods.length; i++) {
+        const s = R.pick(n.goods),
+          y = take(n.goods, s, s.n);
+        if (y) (add(S.inv, y), L.push(y));
+      }
+      pamatuj(c, 'hrozil', false);
+      return { t: 'Všechno mám v pořádku, soudruhu… Tady, prosím.', got: L, ok: true };
+    }
+    pamatuj(c, 'lhal');
+    povest('m', -3);
+    return { t: 'Ten odznak je z mléčných výrobků.', rys: zjisti() };
+  }
+  if (id === 'okrast') {
+    hrej(1);
+    cvic('tic', 40, 'kapsa');
+    if (hod(m!.p!, 'kapsa').ok) {
+      const g = n.goods.length ? take(n.goods, R.pick(n.goods), 1) : null,
+        r = Math.min(n.rub, R.int(2, 12));
+      n.rub -= r;
+      S.rub += r;
+      if (g) add(S.inv, g);
+      stat('okradeno');
+      if (stranka('svedomi')) dejUc('svedomi', 1440);
+      return { t: '…Říkal' + (S.zena ? 'a' : '') + ' jsi něco?', got: g ? [g] : [], pozn: r ? [`+${r} ₽`] : [], ok: true };
+    }
+    pamatuj(c, 'okradl');
+    povest('m', -5);
+    if (sklon(c.rysy, 'odv') + sklon(c.rysy, 'vzt') > 6) {
+      G.naNoze(u);
+      return { t: rekni('utok', f), ev: 'boj' };
+    }
+    pryc();
+    return { t: rekni('pomoc', f), ev: 'pryc' };
+  }
+  if (id === 'hrozit') {
+    cvic('tez', 8, 'hroz');
+    if (hod(m!.p!).ok) {
+      const g = n.goods.splice(0, Math.max(1, Math.ceil(n.goods.length * 0.6)));
+      g.forEach(s => add(S.inv, s));
+      S.rub += Math.round(n.rub * 0.7);
+      const r = Math.round(n.rub * 0.7);
+      n.rub -= r;
+      pamatuj(c, 'hrozil');
+      povest('m', -4);
+      stat('okradeno');
+      if (stranka('svedomi')) dejUc('svedomi', 2 * 1440);
+      pryc();
+      return { t: rekni('strach', f), ev: 'pryc', got: g, pozn: r ? [`+${r} ₽`] : [], ok: true };
+    }
+    pamatuj(c, 'hrozil');
+    povest('m', -2);
+    if (sklon(c.rysy, 'odv') + kostka(c) * 0.6 > 0) {
+      G.naNoze(u);
+      return { t: rekni('utok', f), ev: 'boj' };
+    }
+    pryc();
+    return { t: rekni('smich', f), ev: 'pryc' };
+  }
+  if (id === 'nabrat' || id === 'plat') {
+    n.hot.nabor = 1;
+    cvic('vel', 24, 'nabor');
+    if (id === 'plat') S.rub -= (n as any).plat;
+    const ok = id === 'plat' || c.prani === 'prace' || hod(m?.p ?? 50, 'nabor').ok;
+    if (ok) {
+      const q = G.recruit(n);
+      if (q) {
+        if (c.prani === 'prace') q.ver = clamp((q.ver || 50) + 15, 0, 100);
+        pryc();
+        n.hired = true;
+        G.xp(35);
+        audio.sfx('level_up');
+        return { t: rekni('nabor', f), ev: 'nabor', ok: true };
+      }
+    }
+    if (maRys(c, 'vypocitavy') || (m && m.p! > 25 && R.ch(0.5))) {
+      (n as any).plat = Math.round((30 + c.lvl * 18) * (1 - clamp(c.vz, 0, 60) / 120));
+      return { t: rekni('draho', f), rys: zjisti() };
+    }
+    n.mood -= 1;
+    return { t: rekni('ne', f), rys: zjisti() };
+  }
+  return { t: jm + '…' };
+}
+const splnPraniBez = (G: Hra, c: Clovek): St[] => {
+  const s = mk(R.pick(['caj', 'hodinky', 'kazeta', 'kniha', 'svicka', 'cigarety', 'odznak', 'kompot']), 1, 40);
+  add(S.inv, s);
+  G.xp(30);
+  povest('m', 3);
+  uloz(c);
+  stat('prosby');
+  return [s];
+};
+/** Dárek: hrdého urazí, zoufalý ho vytrhne, štědrý vrátí. */
+function dar(G: Hra, n: Npc, i: string, pryc: () => void, zjisti: (s?: number) => string | undefined): Odp {
+  const c = n.c!,
+    f = c.f,
+    s = S.inv.find(x => x.i === i && !x.jm && !x.up?.length);
+  if (!s) return { t: 'Nemáš to.' };
+  const jidlo = JIDLO_DAR.includes(i);
+  if (jidlo && maRys(c, 'hrdy') && c.vz < 20) {
+    c.vz -= 6;
+    c.zn.includes('hrdy') || c.zn.push('hrdy');
+    n.known = true;
+    return { t: rekni('urazil', f), rys: 'hrdy' };
+  }
+  take(S.inv, s, 1);
+  let v = 4 + Math.sqrt(it(i).val) * 2.4;
+  if (jidlo) v *= maRys(c, 'zoufaly') ? 2 : 1.2;
+  if (maRys(c, 'opilec') && ['vodka', 'vino'].includes(i)) v *= 2.6;
+  if (maRys(c, 'stridmy') && ['vodka', 'vino'].includes(i)) v = 1;
+  if (maRys(c, 'sberatel') && it(i).cat === 'cennost') v *= 2.2;
+  if (maRys(c, 'zimomrivy') && it(i).heat) v *= 2;
+  if (maRys(c, 'hudebnik') && (i === 'kazeta' || i === 'deska')) v *= 2;
+  if (maRys(c, 'pobozny') && i === 'ikona') v *= 2.4;
+  if (i === 'sputnik') povest('f:vedci', 3);
+  n.mood += v / 12;
+  c.vz = clamp(c.vz + v, -100, 100);
+  pamatuj(c, 'dal');
+  if (jidlo && n.gave < 3) povest('m', 1);
+  stat('dary');
+  zrusUc('svedomi');
+  n.gave++;
+  if (n.gave <= 3) G.xp(8);
+  audio.sfx(jidlo ? 'eat' : 'loot');
+  if (jidlo && maRys(c, 'zoufaly') && (maRys(c, 'lhar') || maRys(c, 'dlouhoprsty')) && c.vz < 25 && R.ch(0.45)) {
+    const x = S.inv.find(y => it(y).food);
+    if (x) take(S.inv, x, 1);
+    pryc();
+    return { t: rekni('utekl', f), ev: 'pryc', pozn: x ? [`−1 ${it(x).cs}`] : [] };
+  }
+  const p = ochota(n, 'dar').p + 14;
+  if (n.gave < 3 && hod(clamp(p, 4, 70), 'dar').ok) {
+    const g = mk(
+      R.pick(['klice', 'odznak', 'baterie', 'zarovka', 'cigarety', 'naboje9', 'matrjoska', 'kazeta', 'svicka', 'papir', 'drat', 'mapa']),
+      1,
+      40
+    );
+    add(S.inv, g);
+    return { t: rekni('dik', f), ev: 'dar', got: [g], rys: zjisti(1.5), ok: true };
+  }
+  return { t: rekni('dik', f), rys: zjisti(1.5), ok: true };
+}
+function tajemstvi(G: Hra, n: Npc, id: string, pryc: () => void): Odp {
+  const c = n.c!,
+    f = c.f,
+    j = f ? 'jí' : 'mu',
+    hotovo = () => (c.taj = undefined);
+  const vz = (x: number) => (c.vz = clamp(c.vz + x, -100, 100));
+  switch (id) {
+    case 'udat': {
+      const taj = c.taj;
+      hotovo();
+      povest(taj === 'jmeno' ? 'f:odbory' : 'f:armada', 9);
+      povest('m', -6);
+      S.rub += 40;
+      vz(-90);
+      pamatuj(c, 'zradil');
+      if (stranka('svedomi')) dejUc('svedomi', 3 * 1440);
+      pryc();
+      return { t: `Přišli pro ${f ? 'ni' : 'něj'} do deseti minut.`, ev: 'pryc', pozn: ['+40 ₽'] };
+    }
+    case 'mlcet':
+      hotovo();
+      vz(18);
+      pamatuj(c, 'pomohl');
+      return { t: 'Díky. Za tohle se dneska neplatí. Platilo by se hodně.', ok: true };
+    case 'pulka': {
+      hotovo();
+      const L = zTabulky('zasoby', 4, 20);
+      L.forEach(s => add(S.inv, s));
+      vz(-4);
+      return { t: 'Půlku. Přesně půlku. Počítám.', got: L.map(s => ({ ...s })), ev: 'dar', ok: true };
+    }
+    case 'zaplatit':
+      hotovo();
+      S.rub -= 40;
+      vz(45);
+      pamatuj(c, 'splnil');
+      return { t: 'Proč bys to dělal{o}? …Jsem tvůj člověk.'.replace('{o}', S.zena ? 'a' : ''), pozn: ['−40 ₽'], ok: true };
+    case 'lecit':
+      hotovo();
+      spend([S.inv], 'penicilin', 1);
+      vz(55);
+      cvic('lec', 40, 'taj');
+      pamatuj(c, 'splnil');
+      povest('m', 5);
+      return { t: rekni('dik', f), ok: true };
+    case 'kod':
+      hotovo();
+      S.kody = (S.kody || 0) + 1;
+      return { t: 'Čtyři, jedna, devět, nula. A zapomeň, kdo ti to řekl.', pozn: ['Znáš číslo k jednomu trezoru'], ok: true };
+    case 'obratit':
+      if (hod(ochota(n, 'ukecat').p + 15, 'spion').ok) {
+        hotovo();
+        G.c.klidDo = Math.max(G.c.klidDo || 0, dayN()) + 6;
+        vz(20);
+        return { t: 'Budu jim říkat, že tu nic není.', pozn: ['Šest dní bez nájezdu'], ok: true };
+      }
+      hotovo();
+      G.c.vynuc = dayN() + 1;
+      pryc();
+      return { t: 'Tak tohle se jim bude líbit.', ev: 'pryc', pozn: ['Přijdou brzy'] };
+    case 'vyhnat':
+      hotovo();
+      pryc();
+      povest('m', 2);
+      return { t: 'Najdou si jiné oči.', ev: 'pryc' };
+    case 'ucit': {
+      hotovo();
+      const d = nej(c)[0];
+      cvic(d, 90);
+      return { t: 'Podívej se, jak se to dělá pořádně.', pozn: [DOVCS[d] + ' roste'], ok: true };
+    }
+    case 'vratit':
+      hotovo();
+      vz(-8);
+      povest('m', 10);
+      G.xp(30);
+      return { t: 'Aspoň budu mít klid.', pozn: ['Lidé si to řekli'], ok: true };
+    case 'vzit': {
+      hotovo();
+      vz(-26);
+      const s = mk('hodinky', 1);
+      add(S.inv, s);
+      return { t: 'Zloděj okradl zloděje. Co na to říct.', got: [s] };
+    }
+    case 'slibit': {
+      hotovo();
+      c.prani = 'domu';
+      c.pn = R.pick(Object.values(MESTO).filter(m => m.kraj === c.kraj && m.id !== S.city)).id;
+      vz(22);
+      return { t: MESTO[c.pn].cs + `. Je ${j} tam šest.`.replace(j, 'mu'), ok: true };
+    }
+    case 'mapa':
+      hotovo();
+      vz(6);
+      return { t: G.tip(n) + ' ' + 'A tady je druhý vchod.', pozn: [G.tip(n)], ok: true };
+    case 'odpustit':
+      hotovo();
+      vz(30);
+      if (!maRys(c, 'verny')) c.rysy.push('verny');
+      zrusUc('svedomi');
+      return { t: 'Poprvé po roce spím.', rys: 'verny', ok: true };
+  }
+  return { t: '…' };
+}
+/** První chvíle s cizím člověkem: někdy začne on. */
+export function vstup(n: Npc): Ev | null {
+  const c = n.c;
+  if (!c || n.vst || n.beaten || c.pam.length || n.trader) return null;
+  n.vst = true;
+  if (!R.ch(um('recVlidne') ? 0.22 : 0.34)) return null;
+  const L = c.rysy.filter(x => VSTUP[x]);
+  if (!L.length) return null;
+  const x = R.pick(L);
+  if (x === 'zbabely' && !(S.eq[S.hold] && (it(S.eq[S.hold]!).dmg?.[1] || 0) > 11)) return null;
+  if (x === 'hrac' && S.rub < 10) return null;
+  c.zn.includes(x) || c.zn.push(x);
+  n.known = true;
+  return R.pick(VSTUP[x]);
+}
+export { praniRec, rysJm, RYS, zClovek, pouzij, dnes, vlidne };

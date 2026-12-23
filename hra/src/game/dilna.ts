@@ -1,0 +1,213 @@
+// Co se dá v dílně dělat: vyrobit, vyměnit díl, přidat úpravu, opravit, rozebrat.
+import type { Hra } from './base';
+import { S, St, it, add, mk, take, has, spend, um, mod, stat, clamp, volne, kusy, dnes, pouzij } from '../core/state';
+import { ITEMS } from '../data/items';
+import { MISTA, Misto, PLANY, Recept, RECEPTY, RECM, ROZ } from '../data/kraft';
+import { DILY, druhVeci, hodiSe, MISTDALSICH, opravaZa, puvodni, UPR } from '../data/dilna';
+import { DOVCS, Dov } from '../data/postava';
+import { audio } from '../audio/audio';
+import { cvic } from './vyvoj';
+import { R } from '../core/rng';
+/** Jak dobré místo má teď po ruce. Kufřík s nářadím je malý ponk na cesty. */
+export function uroven(G: Hra, st: Misto): number {
+  if (st === 'ruce') return 9;
+  const l = G.c.stations[st] || 0;
+  if (G.isHome()) return l;
+  if (um('mecDilna')) return Math.max(1, l);
+  return st === 'ponk' && has(S.inv, 'naradi') ? 1 : 0;
+}
+/** Doma se bere i ze skladu, venku jen z batohu. */
+export const kolik = (G: Hra, i: string) => volne(S.inv, i) + (G.isHome() ? volne(S.store, i) : 0);
+export const zaplatSur = (G: Hra, c: [string, number][]) => {
+  for (const [i, n] of c) spend(G.isHome() ? [S.store, S.inv] : [S.inv], i, n);
+};
+export const mamSur = (G: Hra, c: [string, number][]) => c.every(([i, n]) => kolik(G, i) >= n);
+export const znaPlan = (r: { id: string; plan?: 1 }) => !r.plan || S.plany.includes(r.id);
+/** Co je na výrobu potřeba. Kdo umí domácí prach, dělá náboje bez kovu. */
+export const nutne = (r: Recept): [string, number][] =>
+  um('chePrach') && ITEMS[r.out].cat === 'naboje'
+    ? (r.need as [string, number][]).filter(([i]) => !['ocel', 'srot', 'cu', 'soucastky'].includes(i))
+    : (r.need as [string, number][]);
+/** Proč to teď nejde. Prázdné = jde. */
+export function brani(G: Hra, r: Recept, k = 1): string {
+  if (!znaPlan(r)) return 'chybí plán';
+  if (r.dov && S.dov[r.dov[0]] < r.dov[1]) return `${DOVCS[r.dov[0]].toLowerCase()} ${r.dov[1]}`;
+  const l = uroven(G, r.st);
+  if (l < r.lvl) return G.c.stations[r.st] >= r.lvl ? 'jen doma' : `${MISTA[r.st][0].toLowerCase()}${r.lvl > 1 ? ' ' + r.lvl + '. stupeň' : ''}`;
+  if (
+    !mamSur(
+      G,
+      nutne(r).map(([i, n]) => [i, n * k])
+    )
+  )
+    return 'chybí suroviny';
+  return '';
+}
+const DOVM: Record<Misto, Dov> = { ruce: 'mec', ponk: 'mec', sici: 'mec', lekar: 'lec', zbrojnice: 'mec', kamna: 'var' };
+export function vyrob(G: Hra, r: Recept, k = 1): boolean {
+  if (brani(G, r, k)) return false;
+  zaplatSur(
+    G,
+    nutne(r).map(([i, n]) => [i, n * k])
+  );
+  const d = ITEMS[r.out],
+    L = G.isHome() ? S.store : S.inv,
+    l = r.st === 'ruce' ? 1 : uroven(G, r.st),
+    um0 = S.dov[DOVM[r.st]],
+    kus = d.slot ? r.n * k : 1;
+  for (let i = 0; i < kus; i++) add(L, kusy(r.out, r.n * k, um0 * 1.4 + l * 12 + mod('oprava') * 0.4, Math.min(3, l - 1 + (um0 >= 60 ? 1 : 0))));
+  G.pass(r.min * Math.sqrt(k));
+  cvic(DOVM[r.st], 14 + r.lvl * 12 + (r.plan ? 30 : 0), 'v:' + r.id);
+  stat('vyrobeno', k);
+  S.stats['v:' + r.out] = (S.stats['v:' + r.out] || 0) + k;
+  audio.sfx(r.st === 'kamna' ? 'ohen' : r.lvl >= 2 && r.st === 'ponk' ? 'svar' : r.st === 'ponk' ? 'pila' : 'build');
+  // zkušenost dá jen něco nového, ne stý hřebík za den
+  if (dnes('vyr:' + r.id) < 3) G.xp(4 + r.lvl * 4);
+  pouzij('vyr:' + r.id);
+  G.checkGoals();
+  return true;
+}
+/** Kde věc je. */
+const misto = (s: St): St[] | null => (S.inv.includes(s) ? S.inv : S.store.includes(s) ? S.store : null);
+export const dily = (s: St): string[] => s.mt || puvodni(ITEMS[s.i]);
+export function cenaDilu(s: St, i: number, m: string): [string, number][] {
+  const k = druhVeci(ITEMS[s.i])!;
+  return [[m, DILY[k][i].n]];
+}
+/** Ponk, nebo šicí stroj u látek. */
+export const kdeSe = (s: St): Misto => (['odev', 'zada'].includes(druhVeci(ITEMS[s.i]) || '') ? 'sici' : 'ponk');
+export const dosah = (G: Hra, s: St): boolean => uroven(G, kdeSe(s)) > 0 || uroven(G, 'ponk') > 0;
+export function vymen(G: Hra, s: St, i: number, m: string): boolean {
+  const c = cenaDilu(s, i, m);
+  if (!dosah(G, s) || !mamSur(G, c)) return false;
+  const stare = dily(s),
+    st = stare[i];
+  zaplatSur(G, c);
+  const zpet = Math.floor(c[0][1] / 2);
+  if (st && ITEMS[st] && zpet) add(G.isHome() ? S.store : S.inv, mk(st, zpet));
+  s.mt = stare.map((x, j) => (j === i ? m : x));
+  if (String(s.mt) === String(puvodni(ITEMS[s.i]))) delete s.mt;
+  // nový díl zbraň omladí, ale líp než opravou to nepůjde
+  s.o = Math.max(Math.min(s.o || 0, dnoOpravy(G)), (s.o || 0) - 12) || undefined;
+  G.pass(20);
+  cvic('mec', 40, 'dil:' + s.i + i + m);
+  audio.sfx('build');
+  G.dress();
+  return true;
+}
+export function braniUprave(G: Hra, s: St, id: string): string {
+  const u = UPR[id];
+  if ((s.up || []).includes(id)) return 'už tam je';
+  if ((s.up || []).length >= MISTDALSICH(s.q)) return 'není místo';
+  if (u.plan && !S.plany.includes('up:' + id)) return 'chybí plán';
+  if (u.dov && S.dov[u.dov[0]] < u.dov[1]) return `${DOVCS[u.dov[0]].toLowerCase()} ${u.dov[1]}`;
+  if (!dosah(G, s)) return 'chybí ponk';
+  if (!mamSur(G, u.need)) return 'chybí suroviny';
+  return '';
+}
+export function uprav(G: Hra, s: St, id: string): boolean {
+  if (braniUprave(G, s, id)) return false;
+  zaplatSur(G, UPR[id].need);
+  s.up = [...(s.up || []), id];
+  if (s.z != null && it(s).mag) s.z = Math.min(s.z, it(s).mag!);
+  G.pass(35);
+  cvic('mec', 70, 'up:' + id);
+  audio.sfx('build');
+  audio.sfx('loot_rare', { vol: 0.5 });
+  G.xp(12);
+  stat('uprav');
+  G.dress();
+  return true;
+}
+export function sundej(G: Hra, s: St, id: string) {
+  s.up = (s.up || []).filter(x => x !== id);
+  if (!s.up.length) delete s.up;
+  if (s.z != null && it(s).mag) s.z = Math.min(s.z, it(s).mag!);
+  for (const [i, n] of UPR[id].need)
+    if (Math.floor(n / 2) || ITEMS[i].cat === 'nastroj') add(G.isHome() ? S.store : S.inv, mk(i, Math.max(1, Math.floor(n / 2))));
+  audio.sfx('clank');
+  G.pass(10);
+  G.dress();
+}
+/** Pod jaké opotřebení se s dnešními schopnostmi dostane. */
+export const dnoOpravy = (G: Hra) =>
+  S.a.roz >= 8 ? 0 : Math.max(0, Math.round((G.isHome() || um('mecDilna') ? 28 : 42) - S.dov.mec * 0.45 - uroven(G, 'ponk') * 6));
+export const cenaOpravy = (s: St): [string, number][] => opravaZa(ITEMS[s.i], s.mt, s.o || 0, um('mecLevne'));
+export function braniOprave(G: Hra, s: St): string {
+  if ((s.o || 0) <= dnoOpravy(G) + 1) return (s.o || 0) < 2 ? 'jako nová' : 'líp to neumíš';
+  if (!dosah(G, s)) return 'chybí ponk';
+  if (!mamSur(G, cenaOpravy(s))) return 'chybí suroviny';
+  return '';
+}
+export function oprav(G: Hra, s: St): boolean {
+  if (braniOprave(G, s)) return false;
+  zaplatSur(G, cenaOpravy(s));
+  s.o = dnoOpravy(G) || undefined;
+  G.pass(25);
+  cvic('mec', 45, 'opr:' + s.i);
+  audio.sfx('build');
+  G.dress();
+  return true;
+}
+/** Co z věci zbude. */
+export function zbytky(s: St): [string, number][] {
+  const d = ITEMS[s.i],
+    r = RECM[s.i],
+    L: Record<string, number> = {},
+    u = um('mecBourat') ? 0.75 : 0.5;
+  if (ROZ[s.i]) for (const [i, n] of ROZ[s.i]) L[i] = n;
+  else if (r) for (const [i, n] of r.need) L[i] = Math.floor((n * u) / Math.max(1, r.n));
+  else if (d.slot) for (const m of puvodni(d)) if (ITEMS[m]) L[m] = (L[m] || 0) + 1;
+  for (const id of s.up || []) for (const [i, n] of UPR[id].need) L[i] = (L[i] || 0) + Math.floor(n * u);
+  if (s.mt) {
+    const P = puvodni(d);
+    DILY[druhVeci(d)!].forEach((x, j) => s.mt![j] !== P[j] && (L[s.mt![j]] = (L[s.mt![j]] || 0) + Math.floor(x.n / 2)));
+  }
+  const V = Object.entries(L).filter(x => x[1] > 0 && ITEMS[x[0]]) as [string, number][];
+  return V;
+}
+export const jdeRozebrat = (s: St) =>
+  !s.jm && !ITEMS[s.i].food && ITEMS[s.i].cat !== 'naboje' && (!!ROZ[s.i] || !!RECM[s.i] || !!ITEMS[s.i].slot) && zbytky(s).length > 0;
+/** Kolik kusů už rozebral a kolik chybí k plánu. */
+export const kPlanu = (i: string): [number, number] | null => {
+  const r = RECM[i];
+  return r?.plan && !S.plany.includes(r.id) ? [Math.min(3, S.stats['roz:' + i] || 0), um('mecPlan') || S.cls === 'mechanik' ? 1 : 3] : null;
+};
+export function rozeber(G: Hra, s: St): [string, number][] | null {
+  if (!jdeRozebrat(s)) return null;
+  const Z = zbytky(s),
+    L = misto(s);
+  if (L) take(L, s, 1);
+  else {
+    const k = Object.keys(S.eq).find(x => S.eq[x as 'zbran'] === s) as 'zbran' | undefined;
+    if (!k) return null;
+    delete S.eq[k];
+  }
+  for (const [i, n] of Z) add(G.isHome() ? S.store : S.inv, mk(i, n));
+  if (s.z && it(s).ammo) add(S.inv, { i: it(s).ammo!, n: s.z });
+  S.stats['roz:' + s.i] = (S.stats['roz:' + s.i] || 0) + 1;
+  G.pass(15);
+  cvic('mec', 26, 'roz:' + s.i);
+  audio.sfx('clank');
+  const p = kPlanu(s.i);
+  if (p && p[0] >= p[1]) novyPlan(G, RECM[s.i].id);
+  G.dress();
+  return Z;
+}
+export const jmenoPlanu = (id: string) => (id.startsWith('up:') ? UPR[id.slice(3)]?.cs : ITEMS[RECM[id]?.out || id]?.cs) || id;
+export function novyPlan(G: Hra, id: string) {
+  if (S.plany.includes(id)) return;
+  S.plany.push(id);
+  audio.sfx('level_up', { vol: 0.6 });
+  G.ui.banner('Nový plán', jmenoPlanu(id));
+  G.xp(20);
+}
+/** Z rozebraného stroje nebo vraku občas vypadne, jak byl udělaný. */
+export function planZVraku(G: Hra, p: number) {
+  if (!R.ch(p)) return;
+  const L = PLANY.filter(x => !S.plany.includes(x));
+  if (L.length) novyPlan(G, R.pick(L.slice(0, Math.max(6, Math.ceil(L.length / 2)))));
+}
+/** Co všechno se dá z téhle suroviny udělat, do vysvětlivky. */
+export const naCo = (i: string): string[] => [...new Set(RECEPTY.filter(r => r.need.some(n => n[0] === i)).map(r => ITEMS[r.out].cs))];
+export { hodiSe, clamp };

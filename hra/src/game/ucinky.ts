@@ -1,0 +1,52 @@
+// Účinky na čas: přidat, zrušit, odtikat. Seznam je v data/ucinky.ts, čísla se přičítají v mod().
+import { S, ucin, clamp, maxHp, St, it } from '../core/state';
+import { UCINKY } from '../data/ucinky';
+import type { UI } from './game';
+/** Přidá účinek na počet herních minut. Stejný účinek se jen prodlouží. */
+export function dejUc(id: string, min: number, n?: number) {
+  if (!UCINKY[id]) return false;
+  const u = S.uc.find(x => x.id === id);
+  if (u) {
+    u.do = Math.max(u.do, S.t + min);
+    if (n) u.n = Math.max(u.n || 1, n);
+    return false;
+  }
+  S.uc.push({ id, do: S.t + min, ...(n ? { n } : {}) });
+  return true;
+}
+export const zrusUc = (id: string) => {
+  const k = S.uc.length;
+  S.uc = S.uc.filter(u => u.id !== id);
+  return S.uc.length < k;
+};
+/** Co všechno věc vyléčí. Vrátí jména toho, co zmizelo. */
+export function vylec(s: St): string[] {
+  const o: string[] = [];
+  for (const u of [...S.uc])
+    if (UCINKY[u.id]?.lek?.includes(s.i) && zrusUc(u.id)) {
+      o.push(UCINKY[u.id].cs);
+      if (u.id === 'krvaci' && it(s).hp) continue;
+    }
+  return o;
+}
+/** Běh času: krvácení a nemoci berou zdraví, prošlé účinky zmizí a ohlásí se. Vrátí, kolik zdraví ubylo. */
+export function ucTik(min: number, ui: UI): number {
+  let d = 0;
+  for (const u of S.uc) {
+    const h = UCINKY[u.id]?.hp;
+    if (h) d += (h * Math.min(min, Math.max(0, u.do - (S.t - min)))) / 60;
+  }
+  const pryc = S.uc.filter(u => u.do <= S.t);
+  if (pryc.length) {
+    S.uc = S.uc.filter(u => u.do > S.t);
+    for (const u of pryc) {
+      const q = UCINKY[u.id];
+      if (!q) continue;
+      if (u.id === 'opily') dejUc('kocovina', 420);
+      ui.toast(q.dob ? q.cs + ' vyprchalo' : q.cs + ' přešlo', q.ic, q.dob ? undefined : 1);
+    }
+  }
+  if (d < 0) S.hp = clamp(S.hp + d, 0, maxHp());
+  return -d;
+}
+export { ucin };

@@ -1,0 +1,24 @@
+// Spustí zkoušku napsanou v TypeScriptu: node tools/test/spust.mjs ekonomika
+import { build } from 'esbuild';
+import path from 'node:path';
+import { tmpdir } from 'node:os';
+import { writeFileSync, rmSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+const f = process.argv[2],
+  r = await build({
+    entryPoints: [path.join(import.meta.dirname, f + '.ts')],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    write: false,
+    logLevel: 'error',
+    loader: { '.woff2': 'empty', '.webp': 'empty' }
+  });
+// přes soubor, ať chyba ukáže řádek, a ne celý zakódovaný balík
+const ven = path.join(tmpdir(), `se-zkouska-${f}-${process.pid}.mjs`);
+writeFileSync(ven, r.outputFiles[0].text);
+try {
+  await import(pathToFileURL(ven).href);
+} finally {
+  rmSync(ven, { force: true });
+}

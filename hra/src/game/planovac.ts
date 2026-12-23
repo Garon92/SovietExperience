@@ -1,0 +1,145 @@
+// Plánovač výroby: kolik strojů, surovin a proudu stojí tolik a tolik kusů za minutu. A co dvůr brzdí.
+import type { Mach } from '../core/state';
+import type { Yard } from './yard';
+import type { Rec, Stavba } from '../data/vyroba';
+import { STAVBY, PORADI, MODULY, RUCNE } from '../data/vyroba';
+import { S } from '../core/state';
+import { umiStavet } from './yard';
+import { silaN } from './vyzkum';
+export interface Radek {
+  i: string;
+  /** kusů za minutu */ n: number;
+  /** jak hluboko v řetězu */ h: number;
+  k?: Stavba;
+  r?: Rec;
+  /** kolik strojů je potřeba a kolik jich tu na to stojí */ s: number;
+  mam: number;
+  kw: number;
+  kour: number;
+  /** stroj ještě není vyzkoumaný */ zam?: boolean;
+}
+export interface Plan {
+  L: Radek[];
+  kw: number;
+  kour: number;
+}
+/** Kolikrát rychleji než nový jede stroj tohohle druhu: průměr toho, co stojí. */
+const rychlost = (Y: Yard, k: Stavba, r: Rec, lide: number) => {
+  const M = stroje(Y, k, r),
+    t = M.length ? M.reduce((a, m) => a + Y.tempo(m) * (1 + Y.navic(m)), 0) / M.length : 1 + silaN('n_tempo');
+  return t * lide;
+};
+const stroje = (Y: Yard, k: Stavba, r: Rec) =>
+  Y.y.m.filter(m => m.k === k && m.hp > 0 && Y.rec(m)?.out === r.out && Y.rec(m)?.in[0]?.[0] === r.in[0]?.[0]);
+/** Čím se věc v tomhle kraji dělá: přednost má to, co už stojí, pak to, co jde postavit. */
+export function cimSeDela(Y: Yard, i: string): { k: Stavba; r: Rec; zam: boolean } | null {
+  let o: { k: Stavba; r: Rec; zam: boolean; b: number } | null = null;
+  for (const k of PORADI) {
+    const d = STAVBY[k]!;
+    if (!d.recs) continue;
+    for (const r of d.recs) {
+      if (r.out !== i || (r.kr && !r.kr.includes(Y.c.kraj || ''))) continue;
+      if (r.h && !Y.heaps.some(h => h.k === r.h)) continue;
+      const zam = !umiStavet(k) || (!!r.v && !S.vyz.includes(r.v)) || !Y.umim([{ ...r, h: undefined }]).length,
+        b = stroje(Y, k, r).length * 10 + (zam ? 0 : 5) + (k === 'rypadlo' ? 2 : 1);
+      if (!o || b > o.b) o = { k, r, zam, b };
+    }
+  }
+  return o;
+}
+/** Co všechno jde na dvoře vyrobit, od surovin po raketu. */
+export const vyrobky = (Y: Yard): string[] => {
+  const o = new Set<string>();
+  for (const k of PORADI) for (const r of STAVBY[k]!.recs || []) if (r.out && !o.has(r.out) && cimSeDela(Y, r.out)) o.add(r.out);
+  return [...o];
+};
+export function spocitej(Y: Yard, cil: string, zaMin: number, lide = 1): Plan {
+  const need = new Map<string, { n: number; h: number }>(),
+    dela = new Map<string, ReturnType<typeof cimSeDela>>(),
+    pridej = (i: string, n: number, h: number, cesta: string[]) => {
+      const q = need.get(i);
+      if (q) {
+        q.n += n;
+        q.h = Math.max(q.h, h);
+      } else need.set(i, { n, h });
+      if (cesta.includes(i) || h > 14) return;
+      if (!dela.has(i)) dela.set(i, cimSeDela(Y, i));
+      const d = dela.get(i);
+      if (!d) return;
+      const nav = 1 + navicPrumer(Y, d.k, d.r);
+      for (const [j, k] of d.r.in) pridej(j, (n * k) / d.r.n / nav, h + 1, [...cesta, i]);
+    };
+  pridej(cil, zaMin, 0, []);
+  const L: Radek[] = [...need].map(([i, q]) => {
+    const d = dela.get(i);
+    if (!d) return { i, n: q.n, h: q.h, s: 0, mam: 0, kw: 0, kour: 0 };
+    const M = stroje(Y, d.k, d.r),
+      s = q.n / ((60 / d.r.t) * d.r.n * rychlost(Y, d.k, d.r, lide)),
+      D = STAVBY[d.k]!,
+      kw1 = M.length ? M.reduce((a, m) => a + Y.kwOf(m), 0) / M.length : D.kw || 0;
+    return {
+      i,
+      n: q.n,
+      h: q.h,
+      k: d.k,
+      r: d.r,
+      s,
+      mam: M.length,
+      kw: s * kw1,
+      kour: s * (D.kour || 0) * (S.vyz.includes('filtry') ? 0.5 : 1),
+      zam: d.zam
+    };
+  });
+  L.sort((a, b) => a.h - b.h || b.n - a.n);
+  return { L, kw: L.reduce((a, q) => a + q.kw, 0), kour: L.reduce((a, q) => a + q.kour, 0) };
+}
+const navicPrumer = (Y: Yard, k: Stavba, r: Rec) => {
+  const M = stroje(Y, k, r);
+  return M.length ? M.reduce((a, m) => a + Y.navic(m), 0) / M.length : 0;
+};
+// ——— co brzdí ———
+export interface Brzda {
+  k: Stavba;
+  out: string;
+  n: number;
+  /** průměrné vytížení */ use: number;
+  /** nejčastější důvod: 'ceka:věc', 'plno', 'stoji', 'proud', 'rozbity' */ proc: string;
+}
+/** Skupiny strojů, které stojí víc, než je zdravé, od nejhorší. */
+export function brzdy(Y: Yard): Brzda[] {
+  const G = new Map<string, Mach[]>();
+  for (const m of Y.y.m) {
+    const d = STAVBY[m.k as Stavba];
+    if (!d || (!d.recs?.some(r => r.out) && m.k !== 'ustav')) continue;
+    const k = m.k + '|' + (Y.rec(m)?.out || '');
+    (G.get(k) || G.set(k, []).get(k)!).push(m);
+  }
+  const o: Brzda[] = [];
+  for (const [q, M] of G) {
+    const [k, out] = q.split('|'),
+      use = M.reduce((a, m) => a + (Y.rt.get(m)?.use || 0), 0) / M.length,
+      c = new Map<string, number>();
+    for (const m of M) {
+      const r = Y.rt.get(m)!,
+        malo = !!STAVBY[k as Stavba]!.kw && (r.net < 0 || (Y.nets[r.net]?.sat ?? 0) < 0.95),
+        p = m.hp <= 0 ? 'rozbity' : r.st === 'ceka' ? 'ceka:' + r.miss : r.st === 'jede' ? (malo ? 'proud' : '') : r.st;
+      if (p) c.set(p, (c.get(p) || 0) + 1 - (r.use || 0) * 0.5);
+    }
+    const p = [...c].sort((a, b) => b[1] - a[1])[0];
+    if (!p || (use > 0.75 && p[0] !== 'proud')) continue;
+    o.push({ k: k as Stavba, out, n: M.length, use, proc: p[0] });
+  }
+  return o.sort((a, b) => b.n * (1 - b.use) - a.n * (1 - a.use));
+}
+/** Kolik věci za minutu by stroje spolykaly, kdyby jely naplno. */
+export function hlad(Y: Yard, i: string, lide = 1): number {
+  let n = 0;
+  for (const m of Y.y.m) {
+    const r = Y.rec(m);
+    if (!r?.out || m.hp <= 0) continue;
+    const q = r.in.find(x => x[0] === i);
+    if (q) n += (60 / r.t) * q[1] * Y.tempo(m) * lide * (RUCNE + (1 - RUCNE) * (STAVBY[m.k as Stavba]!.kw ? (Y.rt.get(m)?.sat ?? 1) : 1));
+  }
+  return n;
+}
+export { MODULY };

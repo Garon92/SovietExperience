@@ -1,0 +1,71 @@
+// Vliv moci na zbytek hry: dary krajů, přízeň frakcí, odměny a háčky pětiletek, vyhlášky.
+// Všechno na jednom místě. Ostatní pravidla se sem jen ptají na násobek nebo na ano/ne.
+import type { Stavba } from '../data/vyroba';
+import { STAVBY } from '../data/vyroba';
+import { S, dar, druz, hacek, prizen, sviti, cityS, hour, um } from '../core/state';
+import { obecM } from '../data/mista';
+type N = [string, number][];
+/** Vyhláška platí pro celé město, i pro jeho čtvrti. */
+const vyhl = () => S.cities[obecM(S.city)]?.vyhl;
+
+// ——— tělo ———
+/** Ural: zbraně i zbroj se opotřebí o polovinu míň. */
+export const opotrV = () => (dar('k:ural') ? 0.5 : 1);
+/** Ukrajina: záření ublíží o třetinu míň. */
+export const zareniV = () => (dar('k:ukraj') ? 0.67 : 1);
+/** Nemoci v pětiletce vědy chodí dvakrát častěji. */
+export const nemocV = () => (hacek('nemoci') ? 2 : 1);
+
+// ——— auta, vlaky, lodě ———
+/** Kolik uveze navíc: lodě z Povolží, vlaky a korby z pětiletek. */
+export const korbaV = (kudy: string) =>
+  (kudy === 'voda' && dar('k:povolzi') ? 1.5 : 1) * (kudy === 'koleje' && dar('vlak') ? 1.25 : 1) * (dar('korba') ? 1.17 : 1);
+export const palivoV = () => (hacek('palivo') ? 1.5 : 1) * (1 - 0.05 * druz('nav'));
+export const cestaV = () => (hacek('cesty') ? 0.8 : 1);
+/** Jakutsko: motory už nezamrznou. */
+export const mrazMotoru = () => !dar('k:jakut');
+/** 1 = mýto vybírají všude, −1 = už nikde, 0 = podle kraje. */
+export const mytoV = () => (dar('k:jih') ? -1 : hacek('myto') ? 1 : 0);
+
+// ——— obchod ———
+export const prirazkaV = () => (prizen('koop') >= 1 ? 0.8 : 1);
+export const prirazkaM = () => (dar('prirazka') ? 0.03 : 0);
+/** Neúroda zdvojnásobí obilí, horší odbyt srazí výkup. Tisk talónů zvedá všechny ceny stejně. */
+export const nakupV = (zb?: string) => (1 + (S.moc?.infl || 0)) * (zb === 'obili' && hacek('neuroda') ? 2 : 1);
+export const vykupV = () => (1 + (S.moc?.infl || 0) * 0.5) * (hacek('odbyt') ? 6 / 7 : 1) * (1 + 0.03 * druz('spoj'));
+export const pultNavic = () => (dar('k:dalny') ? 3 : 0);
+/** Zákaz vycházení: po šesté večer je trh prázdný. */
+export const trhZavren = () => vyhl() === 'vychazeni' && (hour() >= 18 || hour() < 7);
+
+// ——— dvůr a výzkum ———
+export const vyzkumV = () =>
+  (dar('k:pobalti') ? 0.75 : 1) * (prizen('vedci') >= 1 ? 5 / 6 : 1) * (dar('vyzkum') ? 0.75 : 1) * (1 - 0.04 * druz('ved'));
+export const cenaStroje = (k: Stavba): N => {
+  const c = STAVBY[k]!.cost as N;
+  return prizen('odbory') >= 2 ? c.map(([i, n]) => [i, Math.max(1, Math.round((n * 5) / 6))]) : c;
+};
+/** Tempo dvora: brigáda přidá pětinu, zatemnění ho v noci zastaví. */
+export const dvurV = () => {
+  const v = vyhl();
+  if (v === 'tma' && (hour() >= 21 || hour() < 5)) return 0;
+  return (v === 'brigada' ? 1.2 : 1) * (dar('stroje') ? 1.1 : 1);
+};
+/** Odbory pošlou do každé haly dělníka navíc: jako půl patra. */
+export const halaV = () => (prizen('odbory') >= 3 ? 0.5 : 0);
+export const poruchyV = () => (hacek('poruchy') ? 2 : 1);
+
+// ——— nájezdy a soupeři ———
+/** Jak často nájezd přijde. Světlo je vidět z dálky, zatemnění ho schová. */
+export const najezdV = () => (vyhl() === 'tma' ? 0.15 : 1) * (hacek('najezdy') ? 1.5 : 1) * (sviti() ? 1.15 : 1) * (um('velMesto') ? 0.6 : 1);
+/** Kolik jich přijde. */
+export const najezdSila = () => (dar('klid') ? 0.8 : 1) * (sviti() ? 1.12 : 1) * (1 - 0.05 * druz('pruz'));
+export const soupeV = () => (hacek('sila') ? 1.2 : 1);
+/** Vojáci tě nechají být, vorové pozdraví. h = stálé číslo jednotky. */
+export const pratelsky = (fr: string | undefined, druh: string | undefined, h: number) =>
+  (fr === 'armada' && (prizen('armada') >= 1 || um('recMaska'))) || (druh === 'lupic' && prizen('vor') >= 4 && h % 3 === 0);
+
+// ——— domy a lidé ———
+export const pravidelNavic = () => (hacek('rady') ? 1 : 0);
+export const ucniV = () => (dar('ucni') ? 2 : 1);
+/** Jak moc klesá nálada: věřící ji podrží, háček ji zdvojnásobí. */
+export const naladaV = () => (prizen('verici') >= 3 ? 0 : hacek('nalada') ? 2 : 1);

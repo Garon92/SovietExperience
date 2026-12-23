@@ -1,0 +1,35 @@
+// Roční období v kraji: kolik je sněhu, jestli je listí a jakou má barvu. Modely stromů si to čtou při stavbě.
+import { KRAJ } from '../data/kraje';
+import { clamp } from '../core/rng';
+export interface Sezona {
+  /** 0 zima, 1 jaro, 2 léto, 3 podzim */ obd: number;
+  /** 0 až 1 */ snih: number;
+  /** 0 až 1: kolik je na stromech listí */ list: number;
+  barvy: string[];
+  /** je voda zamrzlá, že unese člověka */ led: boolean;
+}
+export const SEZ: Sezona = { obd: 0, snih: 1, list: 0, barvy: ['#4d6331'], led: true };
+export function sezona(kraj: string, obd: number): Sezona {
+  const t = KRAJ[kraj]?.mraz[obd] ?? -11;
+  const list =
+    obd === 2
+      ? clamp((t + 1) / 9, 0, 1)
+      : obd === 1
+        ? clamp((t - 2) / 9, 0, 0.75)
+        : obd === 3
+          ? clamp((t + 1) / 12, 0, 0.7)
+          : clamp((t - 2) / 14, 0, 0.45);
+  return {
+    obd,
+    snih: clamp((4 - t) / 10, 0, 1),
+    list,
+    barvy:
+      obd === 3
+        ? ['#a8782c', '#b8902f', '#8f5a26', '#7a6a30']
+        : obd === 1
+          ? ['#7d9440', '#8aa04a', '#6b8438']
+          : ['#4d6331', '#5a7038', '#41562c', '#66783c'],
+    led: t <= -8
+  };
+}
+export const nastavSezonu = (s: Sezona) => Object.assign(SEZ, s);

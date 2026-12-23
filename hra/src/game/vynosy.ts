@@ -1,0 +1,129 @@
+// Co dává obsazená budova: každá jiná pomoc, aby měl smysl každý dům na mapě.
+import type { Hra } from './base';
+import { S, City, clamp, stat } from '../core/state';
+import { R } from '../core/rng';
+import { okoli, misto } from '../data/mista';
+import type { BK } from '../world/panelak';
+import { zrusUc } from './ucinky';
+import { povest } from './rezie';
+import { slysel } from './obchod';
+interface Vynos {
+  /** jedna věta do vysvětlivky */ t: string;
+  /** věci za den */ L?: [string, number][];
+  /** jednou za kolik dní něco navíc */ ob?: [number, string, number];
+  ob2?: [number, string, number];
+  f?: (G: Hra, c: City, N: string[]) => void;
+}
+const nalada = (c: City, n: number) => c.crew.forEach(q => (q.mood = Math.min(3, (q.mood || 0) + n)));
+export const VYNOS: Partial<Record<BK, Vynos>> = {
+  gastronom: {
+    t: 'každý den chleba a konzerva',
+    L: [
+      ['chleb', 1],
+      ['tusonka', 1]
+    ]
+  },
+  trznice: { t: 'nájem ze stánků', f: (_, c, N) => prachy(16 + c.danger * 4, 'Tržnice', N) },
+  skola: { t: 'zkušenosti každé ráno', f: G => G.xp(20) },
+  poliklinika: { t: 'obvazy a prášky', L: [['obvaz', 1]], ob: [2, 'prasky', 1] },
+  kotelna: { t: 'dřevo a teplejší noci', L: [['drevo', 2]] },
+  kino: { t: 'partě se zvedne nálada', f: (_, c, N) => (nalada(c, 0.12), prachy(7, 'Kino', N)) },
+  nemocnice: {
+    t: 'léky a rychlejší hojení',
+    L: [['obvaz', 1]],
+    ob: [3, 'penicilin', 1],
+    f: (_, c) => c.crew.forEach(q => q.zran && (q.hp = Math.min(60, (q.hp || 30) + 15)))
+  },
+  urad: { t: 'propustky a dobré jméno', ob: [5, 'propustka', 1], f: () => povest('m', 1) },
+  hotel: {
+    t: 'nájem a noví lidé',
+    f: (G, _, N) => (prachy(18, 'Hotel', N), R.ch(0.12) && G.beds() > 0 && N.push(G.recruit(null)!.name + ' se chce přidat'))
+  },
+  lazne: { t: 'léčí ozáření a náladu', f: (_, c) => ((S.rad = clamp(S.rad - 12, 0, 100)), nalada(c, 0.08)) },
+  kulturak: { t: 'hudba a lepší nálada', f: (_, c) => nalada(c, 0.18) },
+  tovarna: {
+    t: 'součástky a ocel',
+    L: [
+      ['soucastky', 2],
+      ['ocel', 1]
+    ]
+  },
+  sklad: { t: 'zapomenuté bedny', ob: [2, '?', 1] },
+  stodola: {
+    t: 'obilí a brambory',
+    L: [
+      ['obili', 2],
+      ['brambory', 2]
+    ]
+  },
+  hangar: { t: 'díly z letadel', L: [['soucastky', 1]], ob: [2, 'hlinik', 1] },
+  nadrazi: { t: 'měď a zprávy z trati', ob: [2, 'cu', 2], f: (_, c, N) => (prachy(9, 'Nádraží', N), void slysel(2, c.id)) },
+  kasarna: { t: 'náboje', L: [['naboje9', 6]], ob: [2, 'naboje762', 8] },
+  kostel: { t: 'čisté svědomí a svíčky', ob: [2, 'svicka', 1], f: () => void zrusUc('svedomi') },
+  medresa: { t: 'bavlna a moudrost', L: [['bavlna', 1]], f: G => G.xp(12) },
+  metro: { t: 'kabely a měď z tunelů', L: [['cu', 1]], ob: [2, 'kabel', 1] },
+  bunkr: {
+    t: 'konzervy na sto let',
+    L: [
+      ['tusonka', 1],
+      ['suchary', 1]
+    ],
+    ob: [3, 'filtr', 1]
+  },
+  dul: { t: 'uhlí každý den', L: [['uhli', 5]] },
+  lod: { t: 'čerstvé ryby', L: [['ryba', 2]] },
+  elektrarna: { t: 'proud pro celý dvůr' },
+  laborator: { t: 'elektronky a čipy', ob: [2, 'elektronka', 1], ob2: [5, 'cip', 1], f: G => G.xp(10) },
+  veznice: { t: 'dráty a klid v okolí', L: [['drat', 1]] },
+  benzinka: { t: 'nafta každý den', L: [['ropa', 2]] }
+};
+const NAHODA = ['tusonka', 'sul', 'mydlo', 'baterie', 'prkna', 'latka', 'cement', 'lozisko', 'guma', 'papir', 'trubka', 'kompot'];
+function prachy(n: number, kdo: string, N: string[]) {
+  S.rub += n;
+  const i = N.findIndex(x => x.startsWith('Vybráno: '));
+  if (i < 0) N.push(`Vybráno: ${n} ₽`);
+  else N[i] = `Vybráno: ${parseInt(N[i].slice(9)) + n} ₽`;
+  void kdo;
+}
+/** Denní výnos všech obsazených budov ve městě. */
+export function vynosDomu(G: Hra, c: City, get: (i: string, n?: number) => void, N: string[], den: number) {
+  for (const [k, h] of Object.entries(c.houses)) {
+    if (!h.mine) continue;
+    const B = G.city.blds[+k.split('/')[0]],
+      v = B && VYNOS[B.kind as BK];
+    if (!v) continue;
+    for (const [i, n] of v.L || []) get(i, n);
+    for (const o of [v.ob, v.ob2]) if (o && den % o[0] === 0) get(o[1] === '?' ? R.pick(NAHODA) : o[1], o[2]);
+    v.f?.(G, c, N);
+  }
+}
+export const coDa = (kind: string) => VYNOS[kind as BK]?.t || '';
+/** Kolik budov daného druhu tu hráč drží. */
+export const drzi = (G: { c: City; city: { blds: { kind: string }[] } }, kind: string) =>
+  Object.entries(G.c.houses).filter(([k, h]) => h.mine && G.city.blds[+k.split('/')[0]]?.kind === kind).length;
+/** Hráč vešel do čtvrti: poprvé se zapíše do plánu města. */
+export function ctvrtTady(G: Hra) {
+  if (G.floor) return;
+  const L = G.city.ctvrti;
+  if (!L?.length) return;
+  const x = G.me.x,
+    z = G.me.z,
+    q = L.find(q => x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1);
+  if (!q) return;
+  const k = 'ctv:' + q.x0 + ',' + q.z0;
+  if (G.c.met[k]) return;
+  G.c.met[k] = 1;
+  stat('ctvrti');
+  const zb = L.filter(p => !G.c.met['ctv:' + p.x0 + ',' + p.z0]).length;
+  G.ui.ctvrt(q.cs, zb ? `ještě ${zb} ${zb === 1 ? 'čtvrť' : zb < 5 ? 'čtvrti' : 'čtvrtí'}` : 'znáš celé město');
+  G.xp(zb ? 8 : 45);
+  if (!zb) {
+    povest('m', 3);
+    // kdo projde celé město, zjistí, kam vedou cesty z něj
+    const m = okoli(S.city.split(/[~#]/)[0]).find(m => !S.zna?.includes(m.id));
+    if (m) {
+      (S.zna ||= []).push(m.id);
+      G.ui.toast('Na mapě: ' + (misto(m.id)?.cs || m.cs), 'map', 1);
+    }
+  }
+}

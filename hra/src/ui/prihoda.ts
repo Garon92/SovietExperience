@@ -1,0 +1,106 @@
+// Okno příhody: obrázek nebo tvář, jedna věta, volby a co z nich vyšlo.
+import type { Ui } from './ui';
+import type { Fx, Vol } from '../data/events';
+import type { Sit, Kde } from '../data/situace';
+import { S, clamp } from '../core/state';
+import { el, ic, im, itm, por, pct } from './kit';
+import { audio } from '../audio/audio';
+import { Kdo, smi, sanceV, text, ucin, zaplat, povCs } from '../game/rezie';
+import { hod } from '../core/stesti';
+import { cvic } from '../game/vyvoj';
+import { T, rozpis } from './rozhovor';
+import { UCINKY } from '../data/ucinky';
+import { it } from '../core/state';
+export const PRICSS = `
+.pri{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,94vw);padding:0!important;overflow:visible}.pri .hl{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;padding:16px 18px 12px}.pri .obr{width:118px;height:118px;border-radius:50%;display:grid;place-items:center;font-size:70px;color:#e2bd62;background:radial-gradient(circle at 40% 30%,#3a3520,#12140f 72%);box-shadow:inset 0 0 0 2px #000,0 0 0 2px #6b5c34,inset 0 0 30px #000}.pri .obr svg{filter:drop-shadow(0 3px 5px #000)}.pri .por{width:118px;height:118px;border-radius:50%;box-shadow:inset 0 0 0 2px #000,0 0 0 2px #6b5c34}.pri .dva{display:flex}.pri .dva .por+.por{margin-left:-44px;margin-top:26px}
+.pri .sp{margin:0;min-height:96px;font-size:20px;display:flex;flex-direction:column;justify-content:center;gap:7px}.pri .op{padding:0 18px 18px;gap:7px}.pri .o{min-height:50px;position:relative;padding-left:34px;font-size:16px}.pri .o .num{position:absolute;left:11px;font:14px 'PT Mono';color:#8d845f}.pri .o .it{width:40px;height:40px;margin:-4px 0;flex:none}.pri .o .tx{flex:1}.pri .o small{display:block;line-height:1.15}.pri .o .dik{margin-left:auto;font:14px 'PT Sans Narrow';color:#ffd98a;display:flex;gap:4px;align-items:center}.pri .o .dik+.p{margin-left:10px}.pri .o .rb{margin-left:auto;font:15px 'PT Mono';color:#e8b36a}
+.pri .vys{display:flex;flex-wrap:wrap;gap:4px 14px;font:15px 'Russo One'}.pri .vys span{display:inline-flex;gap:4px;align-items:center}.pri .vys svg{font-size:17px}.pri .vys .d{color:#3f6a14}.pri .vys .z{color:#a3301c}.pri .pz{font:15px 'PT Mono';color:#5a3a16}.pri .kos{position:absolute;right:18px;top:-26px;width:52px;height:52px;border-radius:8px;display:grid;place-items:center;font:20px 'Russo One';background:linear-gradient(145deg,#f2ead0,#bfae7e);color:#2a1c0a;box-shadow:0 5px 14px #000a,inset 0 0 0 2px #8d7c52;animation:kos .5s cubic-bezier(.2,1.5,.4,1) both}.pri .kos.z{background:linear-gradient(145deg,#d8866a,#8c3a24);color:#fff0dc}@keyframes kos{0%{transform:translateY(-70px) rotate(-260deg) scale(.4);opacity:0}100%{transform:rotate(-7deg)}}
+`;
+const STAV: [keyof Fx, string, string][] = [
+  ['hp', 'zdraví', 'heart'],
+  ['warm', 'teplo', 'warm'],
+  ['food', 'jídlo', 'food'],
+  ['water', 'voda', 'water'],
+  ['rad', 'záření', 'rad'],
+  ['nrg', 'odpočinek', 'nrg'],
+  ['calm', 'klid domu', 'quiet'],
+  ['h', 'h', 'clock'],
+  ['vz', 'vztah', 'heart2'],
+  ['ver', 'věrnost', 'hand'],
+  ['nal', 'nálada doma', 'people'],
+  ['xp', 'zkušenosti', 'star']
+];
+const pm = (n: number) => (n > 0 ? '+' : '−') + String(Math.abs(Math.round(n * 10) / 10)).replace('.', ',');
+/** Řádek s čísly, co se změnilo. */
+export function vysledek(f: Fx): string {
+  const o = STAV.filter(x => f[x[0]]).map(([k, cs, i]) => {
+    const v = f[k] as number,
+      d = k === 'rad' || k === 'h' ? v < 0 : v > 0;
+    return `<span class="${d ? 'd' : 'z'}">${ic(i)}${k === 'h' ? pm(v) + ' h' : cs + ' ' + pm(v)}</span>`;
+  });
+  for (const [p, n] of Object.entries(f.pov || {})) o.push(`<span class="${n > 0 ? 'd' : 'z'}">${ic('flag')}${povCs(p)} ${pm(n)}</span>`);
+  if (f.uc && UCINKY[f.uc[0]]) o.push(`<span class="${UCINKY[f.uc[0]].dob ? 'd' : 'z'}">${ic(UCINKY[f.uc[0]].ic)}${UCINKY[f.uc[0]].cs}</span>`);
+  return o.length ? `<div class="vys">${o.join('')}</div>` : '';
+}
+/** Ukáže situaci v daném hostiteli a počká, až ji hráč dohraje. Vrací boj, když z ní vznikl. */
+export function prihoda(ui: Ui, host: HTMLElement, v: { s: Pick<Sit, 't' | 'ic' | 'o'>; k: Kdo }, kde: Kde): Promise<{ boj?: [string, number] }> {
+  return new Promise(done => {
+    const G = ui.G,
+      { s, k } = v,
+      p = k.q || k.c,
+      V = (s.o as Vol[]).map((o, i) => ({ o, i, m: smi(o, G), s: sanceV(o) })).filter(x => x.m.vid),
+      obr = p ? (k.q2 ? `<div class="dva">${por(p.por, true)}${por(k.q2.por, true)}</div>` : por(p.por, true)) : `<div class="obr">${ic(s.ic)}</div>`,
+      e = el(
+        `<div class="w pl pri"><div class="hl">${obr}<div class="sp pp"><div>${text(s.t, k)}</div></div></div><div class="op">${V.map(
+          ({ o, i, m, s: q }, j) => {
+            const cs = text(o.cs, k);
+            return `<button class="o" data-v="${i}" ${m.ok ? '' : 'data-off="1" style="opacity:.42"'} ${m.ok ? (q.p < 100 ? rozpis(cs, q.p, q.z, 'Co se stane, uvidíš až potom.') : T(cs, m.dik ? 'Můžeš díky: ' + m.dik : o.da ? 'Spotřebuje se.' : '')) : T(cs, 'Teď to nejde.', [['proč', m.proc || '']])}><span class="num">${j + 1}</span>${m.im ? `<span class="it s">${im(m.im)}</span>` : ic(o.ic)}<span class="tx">${cs}${m.ok ? '' : `<small>${m.proc}</small>`}</span>${m.ok && m.dik ? `<span class="dik">${ic('star')}${m.dik}</span>` : ''}${o.rub ? `<span class="rb">${o.rub} ₽</span>` : ''}${m.ok && q.p < 100 ? pct(q.p) : ''}</button>`;
+          }
+        ).join('')}</div></div>`
+      );
+    let vys: { boj?: [string, number] } = {},
+      hotovo = false;
+    audio.sfx('paper');
+    host.append(e);
+    // kdyby okno něco smetlo, hra na něj nesmí čekat navěky
+    const hlid = setInterval(() => {
+      if (e.isConnected) return;
+      clearInterval(hlid);
+      done(vys);
+    }, 400);
+    e.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const t = ev.target as HTMLElement,
+        b = t.closest('[data-v]') as HTMLElement;
+      if (b && !hotovo) {
+        if (b.dataset.off) return void audio.sfx('locked', { vol: 0.35 });
+        const x = V.find(y => y.i === +b.dataset.v!)!,
+          h = x.s.p >= 100 ? { ok: true, znovu: false } : hod(x.s.p, 'prihoda'),
+          f = h.ok ? x.o.ok : x.o.no || x.o.ok;
+        hotovo = true;
+        zaplat(x.o);
+        if (x.o.dov) cvic(x.o.dov[0], 22, 'prih');
+        else if (x.o.m === 'talk') cvic('rec', 18, 'prih');
+        const r = ucin(G, f, k, kde);
+        vys = { boj: r.boj };
+        audio.sfx(r.got.some(s => (s.q || 0) > 1 || it(s).q > 1) ? 'loot_rare' : h.ok ? 'loot' : 'hit');
+        e.querySelector('.sp')!.innerHTML =
+          `<div>${text(f.t, k)}</div>${r.got.length ? `<div class="gr">${r.got.map((s, j) => itm(s, j, 'pop s')).join('')}</div>` : ''}${r.pozn.map(z => `<div class="pz">${z}</div>`).join('')}${vysledek(f)}`;
+        if (x.s.p < 100)
+          e.append(
+            el(
+              `<div class="kos ${h.ok ? '' : 'z'}" ${T(h.ok ? 'Vyšlo to' : 'Nevyšlo to', 'Šance byla ' + x.s.p + ' %.' + (h.znovu ? ' Napodruhé, díky štěstí.' : ''))}>${ic(h.ok ? 'check' : 'x')}</div>`
+            )
+          );
+        e.querySelector('.op')!.innerHTML =
+          `<button class="o pr1" data-e="1"><span class="num">1</span>${ic(r.boj ? 'swords' : 'end')}${r.boj ? 'Do boje' : 'Dál'}</button>`;
+        ui.hud();
+      } else if (t.closest('[data-e]')) {
+        clearInterval(hlid);
+        e.remove();
+        S.hp = clamp(S.hp, 1, 999);
+        done(vys);
+      }
+    });
+  });
+}

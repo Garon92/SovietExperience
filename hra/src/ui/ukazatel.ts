@@ -1,0 +1,279 @@
+// Myš nad světem: co pod ní je, rohy na zemi kolem toho, správný kurzor a cedulka. V boji ukáže i cenu kroku.
+import * as THREE from 'three';
+import type { Ui } from './ui';
+import type { Unit } from '../game/units';
+import type { Box } from '../world/level';
+import type { Mach } from '../core/state';
+import { S, maxHp, weapon, it } from '../core/state';
+import { JOBS } from '../data/rules';
+import { FR } from '../data/moc';
+import { ic } from './kit';
+import { stavStroje } from './stroj';
+import { LOZ_CS, Lozisko } from '../data/vyroba';
+
+/** Co leží pod bodem na obrazovce. Podle téhož se rozhoduje i kliknutí. */
+export interface Cil {
+  x: number;
+  z: number;
+  px: number;
+  pz: number;
+  u: Unit | null;
+  m: Mach | null;
+  b: Box | null;
+  h: { x: number; z: number } | null;
+}
+export function naCo(ui: Ui, sx: number, sy: number): Cil {
+  const G = ui.G,
+    e = G.e,
+    y = G.lvl.y,
+    near = (x: number, h: number, z: number) => {
+      const p = e.worldToScreen(x, h, z);
+      return Math.hypot(p.x - sx, p.y - sy);
+    },
+    // postava je na velkém obrazu větší, ať se do ní myš trefí celá
+    dosah = Math.max(34, e.ppm * 0.62);
+  let u: Unit | null = null,
+    bd = dosah;
+  for (const q of G.units) {
+    if (!q.vis || q.st === 'mrtvy') continue;
+    const d = Math.min(near(q.px, q.y + 1, q.pz), near(q.px, q.y + 0.3, q.pz) + 6);
+    if (d < bd) {
+      bd = d;
+      u = q;
+    }
+  }
+  const p = e.screenToPlane(sx, sy, y),
+    x = Math.floor(p.x),
+    z = Math.floor(p.z),
+    o: Cil = { x, z, px: p.x, pz: p.z, u, m: null, b: null, h: null };
+  if (G.mode === 'boj') return o;
+  if (!G.floor && G.yard) {
+    const m = G.yard.mach(x, z) || ui.st.near(p.x, p.z);
+    if (m && m.k !== 'plot' && G.sees(m)) o.m = m;
+    if (!G.rd) o.h = G.yard.heaps.find(h => x >= h.x && x < h.x + 3 && z >= h.z && z < h.z + 3) || null;
+  }
+  const b =
+    G.lvl.boxes.find(b => x >= b.x && x < b.x + b.w && z >= b.z && z < b.z + b.d) ||
+    G.lvl.boxes.find(b => near(b.x + b.w / 2, y + (b.h || 0.8) * 0.6, b.z + b.d / 2) < 24 && !G.empty(b));
+  if (b && (!G.floor || G.visRooms.has(b.room!)) && !(G.empty(b) && !G.isStore(b))) o.b = b;
+  return o;
+}
+/** Jak těžký soupeř to pro hráče je: poměr ran, které kdo potřebuje. */
+export function hrozba(u: Unit): [string, 1 | 0 | -1] {
+  const f = u.foe!,
+    w = weapon(),
+    d = w ? it(w).dmg! : [3 + S.a.sil / 2, 6 + S.a.sil / 2],
+    ja = Math.max(1, (d[0] + d[1]) / 2 - f.arm * 0.6) * (w ? 1 : 1.3),
+    on = ((f.dmg[0] + f.dmg[1]) / 2) * u.k,
+    q = u.max / ja / Math.max(0.5, maxHp() / on);
+  return q < 0.35
+    ? ['slabý', 1]
+    : q < 0.8
+      ? ['zvládneš ho', 1]
+      : q < 1.5
+        ? ['vyrovnaný', 0]
+        : q < 2.6
+          ? ['silnější než ty', -1]
+          : ['smrtelně nebezpečný', -1];
+}
+const BARVY: Record<string, number> = { zly: 0xff5a3c, npc: 0xffd77a, druh: 0x8fd0ff, stroj: 0xffd77a, krok: 0xe9e0c0, ne: 0x7a6a58 };
+
+export class Ukazatel {
+  private o: THREE.LineSegments;
+  private sig = '';
+  private klic = '';
+  private ceka = 0;
+  private p: [number, number] | null = null;
+  constructor(
+    private ui: Ui,
+    private cv: HTMLElement
+  ) {
+    this.o = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ transparent: true, opacity: 0.95, depthTest: false }));
+    this.o.renderOrder = 60;
+    this.o.frustumCulled = false;
+    this.o.visible = false;
+  }
+  /** Rohy obdélníku na zemi; tlusté čáry z více rovnoběžek, protože WebGL umí jen jednobodové. */
+  private rohy(x: number, z: number, w: number, d: number, y: number, c: number) {
+    const s = [x, z, w, d, y, c].join();
+    if (s === this.sig) return;
+    this.sig = s;
+    const P: number[] = [],
+      L = Math.min(0.42, Math.min(w, d) * 0.3);
+    for (let i = 0; i < 4; i++) {
+      const k = -0.03 + i * 0.02,
+        a = x + k,
+        b = z + k,
+        A = x + w - k,
+        B = z + d - k;
+      for (const [cx, cz, ux, uz] of [
+        [a, b, 1, 1],
+        [A, b, -1, 1],
+        [a, B, 1, -1],
+        [A, B, -1, -1]
+      ])
+        P.push(cx, y, cz, cx + ux * L, y, cz, cx, y, cz, cx, y, cz + uz * L);
+    }
+    this.o.geometry.dispose();
+    this.o.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    (this.o.material as THREE.LineBasicMaterial).color.setHex(c);
+  }
+  pohyb(x: number, y: number) {
+    this.p = [x, y];
+  }
+  pryc() {
+    this.p = null;
+    this.zhasni();
+  }
+  private zhasni() {
+    this.o.visible = false;
+    this.klic = '';
+    clearTimeout(this.ceka);
+    this.cv.style.cursor = '';
+    this.ui.tip?.say(null);
+  }
+  /** Volá se jednou za snímek: postavy se pod myší hýbou, i když myš stojí. */
+  tik() {
+    const ui = this.ui,
+      G = ui.G;
+    if (!this.p) return;
+    if (!G.me || G.lock || G.scena || ui.cur || ui.st.on || (G.mode !== 'volno' && G.mode !== 'boj')) {
+      if (this.klic || this.o.visible) this.zhasni();
+      return;
+    }
+    if (this.o.parent !== G.e.scene) G.e.scene.add(this.o);
+    const c = naCo(ui, ...this.p),
+      Y = G.lvl.y + 0.06,
+      F = G.F;
+    let k = '',
+      cur = '',
+      say: (() => any) | null = null;
+    if (c.u) {
+      const u = c.u;
+      k = 'u' + u.id;
+      cur = u.side === 'zly' ? 'crosshair' : 'pointer';
+      this.rohy(u.px - 0.5, u.pz - 0.5, 1, 1, Y, BARVY[u.side] || BARVY.npc);
+      say = () => this.clovek(u);
+    } else if (F) {
+      const q = F.my && !F.busy ? F.reach.get(c.x + ',' + c.z) : undefined;
+      if (q) {
+        k = 'k' + c.x + ',' + c.z;
+        cur = 'pointer';
+        this.rohy(c.x, c.z, 1, 1, Y, BARVY.krok);
+        say = () => ({
+          ic: ic('boots'),
+          h: `${Math.round(q * 10) / 10} akce`.replace('.', ','),
+          p: `Zbude ti ${String(Math.max(0, Math.round((F.ap - q) * 10) / 10)).replace('.', ',')}.`
+        });
+      }
+    } else if (c.m) {
+      const m = c.m,
+        [w, d] = G.yard.size(m.k, m.r);
+      k = 'm' + m.id;
+      cur = 'pointer';
+      this.rohy(m.x, m.z, w, d, Y, BARVY.stroj);
+      say = () => {
+        const [t, q] = stavStroje(ui, m);
+        return {
+          ic: ic('stavba'),
+          h: G.yard.def(m.k).cs,
+          p: t + '.',
+          r: m.hp < G.yard.hpMax(m.k) ? [['stav', Math.round((m.hp / G.yard.hpMax(m.k)) * 100) + ' %', m.hp < G.yard.hpMax(m.k) * 0.5 ? -1 : 0]] : [],
+          s: q === 'ok' ? '' : '!',
+          d: 'Klik: ovládání.'
+        };
+      };
+    } else if (c.b) {
+      const b = c.b;
+      k = 'b' + b.id;
+      cur = 'pointer';
+      this.rohy(b.x, b.z, b.w, b.d, Y, BARVY.stroj);
+    } else if (c.h) {
+      k = 'h' + c.h.x + ',' + c.h.z;
+      cur = 'pointer';
+      this.rohy(c.h.x, c.h.z, 3, 3, Y, BARVY.stroj);
+      const h = c.h as { x: number; z: number; k: Lozisko; q?: number };
+      say = () => ({
+        ic: ic('hammer'),
+        h: LOZ_CS[h.k] || 'Halda',
+        p: 'Dá se kopat rukama, nebo k ní postav rypadlo.',
+        r: h.q && h.q > 1 ? [['bohaté', '×' + String(h.q).replace('.', ',')] as [string, string]] : [],
+        d: 'Klik: kopat.'
+      });
+    } else if (G.lvl.in(c.x, c.z) && G.lvl.mine(() => G.lvl.free(c.x, c.z)) && (!G.floor || G.sees(c))) {
+      k = 'z' + c.x + ',' + c.z;
+      this.rohy(c.x, c.z, 1, 1, Y, BARVY.krok);
+      (this.o.material as THREE.LineBasicMaterial).opacity = 0.34;
+    }
+    if (!k) {
+      if (this.klic) this.zhasni();
+      return;
+    }
+    this.o.visible = true;
+    if (k[0] !== 'z') (this.o.material as THREE.LineBasicMaterial).opacity = 0.7 + 0.25 * Math.sin(G.e.t * 5);
+    if (k === this.klic) return;
+    this.klic = k;
+    this.cv.style.cursor = cur;
+    clearTimeout(this.ceka);
+    ui.tip?.say(null);
+    if (say) {
+      const f = say;
+      this.ceka = window.setTimeout(
+        () => {
+          if (this.klic === k && this.p && !ui.cur) ui.tip?.say(f(), this.p[0], this.p[1], !!F && k[0] === 'u');
+        },
+        F ? 120 : 320
+      );
+    }
+  }
+  private clovek(u: Unit) {
+    const G = this.ui.G,
+      f = u.foe,
+      n = u.npc,
+      q = u.crew;
+    if (G.mode === 'boj' && u.side === 'zly') return this.ui.tip.sance(u);
+    if (u.side === 'zly' && f) {
+      const [t, k] = hrozba(u);
+      return {
+        ic: ic('eye'),
+        h: u.name || f.cs,
+        p: u.pritel ? 'Zatím si tě nevšímá.' : u.st === 'sedi' ? 'Neví o tobě.' : '',
+        r: [
+          ['životy', `${Math.max(0, Math.ceil(u.hp))} / ${u.max}`],
+          ['síla', t, k]
+        ],
+        d: u.a.look.kind === 'najemnik' && !u.angry ? (u.greet < 2 ? 'Klik: pozdravit.' : '') : 'Klik: začít boj.'
+      };
+    }
+    if (q)
+      return {
+        ic: ic('hand'),
+        h: q.name,
+        p: q.zran && q.zran > S.t ? 'Je zraněný člověk z tvé party.' : 'Tvoje parta.',
+        r: [
+          ['práce', JOBS[q.job]?.[0] || 'jde s tebou'],
+          ['nálada', q.mood > 1 ? 'dobrá' : q.mood < -1 ? 'špatná' : 'ujde', q.mood > 1 ? 1 : q.mood < -1 ? -1 : 0]
+        ]
+      };
+    if (!n) return { h: u.name || 'Někdo' };
+    const zn = n.known,
+      c = n.c;
+    return {
+      ic: ic('talk'),
+      h: zn ? n.name : 'Cizí člověk',
+      s: n.trader ? 'obchoduje' : '',
+      p: c?.fr && zn && FR[c.fr] ? FR[c.fr].cs + '.' : '',
+      r:
+        zn && c
+          ? [
+              [
+                'vztah k tobě',
+                c.vz > 40 ? 'přátelský' : c.vz > 10 ? 'dobrý' : c.vz < -30 ? 'nenávidí tě' : c.vz < -8 ? 'nemá tě rád' : 'nic moc',
+                c.vz > 10 ? 1 : c.vz < -8 ? -1 : 0
+              ]
+            ]
+          : [],
+      d: u.side === 'npc' ? 'Klik: promluvit.' : ''
+    };
+  }
+}

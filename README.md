@@ -1,0 +1,70 @@
+# SovietExperience
+
+[**Hrát v prohlížeči**](https://garon92.github.io/SovietExperience/)
+
+[![Zasněžený dvůr mezi paneláky, svítí jen lampa a sud s ohněm](hra/assets/nahled.jpg)](https://garon92.github.io/SovietExperience/)
+
+Země po válce je tmavá. Rozsvítíš okno, pak dům a nakonec celý Svaz. Světlo přitáhne lidi a obchod, ale i každého, kdo ti ho chce vzít.
+
+Temné RPG o přežití pro jednoho hráče. Prohledáváš paneláky, bojuješ na tahy, na dvoře stavíš továrnu a obchoduješ po celé mapě Sovětského svazu. Konec nemá.
+
+Hraje se zdarma, bez instalace, bez účtu a bez reklam. Nejlíp potmě, na počítači a se sluchátky.
+
+| ![Noční mapa země, západ už svítí](plan/svaz.jpg) | ![Továrna na dvoře: pásy, pece a věže](plan/tovarna.jpg) |
+|---|---|
+| ![Rozhovor, každá odpověď ukazuje šanci](plan/lide.jpg) | ![Noční nájezd na dvůr](plan/najezd.jpg) |
+
+## Co v ní je
+
+- **Postava:** ksicht ze skládačky, 10 povolání, 12 dovedností, 96 schopností a 6 cest.
+- **Domy:** každý vchod má svůj domovní řád. Kdo ho dodrží, projde bez boje.
+- **Továrna:** 47 strojů a staveb, pásy ve třech rychlostech, potrubí, moduly, 42 objevů a raketa.
+- **Obchod:** 343 měst s vlastními zásobami. Ceny a karavany se hýbou i bez tebe.
+- **Svaz:** 14 krajů s vlastními domy, počasím, pravidly a hudbou.
+- **Náhoda:** 213 situací s 539 volbami. Šanci na úspěch vždycky vidíš předem.
+
+Celý přehled s obrázky je v [PLAN.md](PLAN.md), pravidla a čísla v [NAVRH.md](hra/NAVRH.md).
+
+## Ovládání
+
+Všechno jde myší. Tyhle klávesy to zrychlí:
+
+| Klávesa | Co udělá |
+|---|---|
+| `W` `A` `S` `D`, `Shift` | chůze, běh |
+| `mezera` | nejbližší věc, v boji konec tahu |
+| `I` `K` `B` `M` | batoh, postava, stavění, mapa |
+| `P` `V` | na dvoře přehled výroby a výzkum |
+| `Esc` | nastavení a celý seznam kláves |
+
+## Uložená hra
+
+Ukládá se sama do prohlížeče, ve kterém hraješ. Na jiný počítač ji přeneseš v nastavení: **Uložit do souboru** a tam **Nahrát ze souboru**.
+
+## Spuštění u sebe
+
+Potřebuješ [Node.js](https://nodejs.org) 22 nebo novější.
+
+```bash
+cd hra
+npm ci
+npm run dev
+```
+
+Hra poběží na <http://localhost:5183>. `npm run build` ji složí do jediného souboru HTML, který jde hrát i bez internetu. Jak je kód postavený, popisuje [SPEC.md](hra/SPEC.md).
+
+> [!WARNING]
+> **Spoilery.** Příhody, tajemství a šéfové jsou v kódu čitelné. Soubory, které je prozrazují, na to mají hned nahoře upozornění.
+
+## Licence
+
+Kód, obrázky i hudba mají licenci [MIT](LICENSE). Výjimky:
+
+- ikony jsou z [game-icons.net](https://game-icons.net) (Lorc, Delapouite a další, CC BY 3.0),
+- písma Russo One, PT Sans Narrow a PT Mono mají licenci OFL,
+- 3D vykresluje [three.js](https://threejs.org) (MIT),
+- mapa vychází z dat [Natural Earth](https://www.naturalearthdata.com).
+
+Plné texty jsou v [LICENCE-TRETICH-STRAN.txt](hra/LICENCE-TRETICH-STRAN.txt).
+
+Inspirací byly hry Day R Survival, Vampire's Fall 2 a Factorio. Tahle s nimi nijak nesouvisí a nic z nich nepoužívá.

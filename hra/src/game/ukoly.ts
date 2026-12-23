@@ -1,0 +1,182 @@
+// Sliby: co hráč komu slíbil, jak daleko je a co za to dostane, až člověk přijde poděkovat.
+import type { Hra } from './base';
+import { S, Clovek, Ukol, St, mk, add, spend, has, it, dayN, clamp, stat, cityS } from '../core/state';
+import { R } from '../core/rng';
+import { ITEMS } from '../data/items';
+import { MESTO } from '../data/cities';
+import { PRN, RYS } from '../data/lide';
+import { DOVCS, Dov } from '../data/postava';
+import { pamatuj, uloz, veta, praniJak, sklon, maRys } from './lide';
+import { povest } from './rezie';
+import { cvic } from './vyvoj';
+import { zapis } from './denik';
+import { audio } from '../audio/audio';
+const L = () => (S.ukoly ||= []);
+export const ukolOd = (id: string) => L().find(u => u.kdo === id);
+const CS: Record<string, string> = {
+  domu: 'Dovézt: {j} → {co}',
+  pomsta: 'Pomsta za: {j}',
+  vzkaz: 'Dopis od: {j}',
+  najit: 'Najít, koho hledá {j}',
+  svetlo: '{j} chce vidět {n} oken',
+  klid: '{j} chce klidný vchod'
+};
+/** Hráč něco slíbí. Vrátí větu, kterou člověk odpoví. */
+export function slib(G: Hra, c: Clovek): string {
+  uloz(c);
+  const k = c.prani!,
+    n = k === 'pomsta' ? +(c.pn || 2) : k === 'svetlo' ? +(c.pn || 5) : 1,
+    j = c.name.split(' ')[0],
+    u: Ukol = {
+      id: 'u' + Math.floor(R() * 1e9),
+      k,
+      kdo: c.id,
+      cs: (CS[k] || PRN[k]?.cs || k)
+        .replace('{j}', j)
+        .replace('{co}', MESTO[c.pn || '']?.cs || '')
+        .replace('{n}', String(n)),
+      ic: PRN[k]?.ic || 'quest',
+      n,
+      h: 0,
+      mesto: S.city,
+      od: S.t
+    };
+  if (k === 'vzkaz' || k === 'najit') {
+    u.key = G.volnyByt() || undefined;
+    if (!u.key) return 'Teď ne. Zítra.';
+    G.c.tips.push({ key: u.key, ic: 'quest' });
+    if (k === 'vzkaz') add(S.inv, mk('dopis', 1));
+  }
+  if (k === 'domu') {
+    u.mesto = c.pn!;
+    (S.vezu ||= []).push({ id: c.id, kam: c.pn! });
+  }
+  L().push(u);
+  audio.sfx('paper');
+  G.ui.toast(u.cs, u.ic);
+  return veta(
+    {
+      domu: 'Budu nést půlku věcí. Slibuju.',
+      pomsta: 'Až to bude, řekni jim moje jméno.',
+      vzkaz: 'Dej jí to do ruky. Jen do ruky.',
+      najit: 'Tady bydlel{|a}. Dávej pozor.',
+      svetlo: 'Budu se dívat každý večer.',
+      klid: 'Když to dokážeš, přijdu.'
+    }[k] || 'Platí.',
+    c.f
+  );
+}
+const splnen = (G: Hra, u: Ukol) => {
+  if (u.hot) return;
+  u.h = u.n;
+  u.hot = 1;
+  audio.sfx('level_up', { vol: 0.6 });
+  G.ui.toast('Splněno: ' + u.cs, 'check', 2);
+};
+/** Něco se stalo; posune sliby, kterých se to týká. */
+export const vUkolech = {
+  zabit(G: Hra, foe: string, d: string) {
+    for (const u of L())
+      if (u.k === 'pomsta' && !u.hot && (['lupic', 'maroder'].includes(foe) || ['lupic', 'maroder'].includes(d)))
+        (u.h++, u.h >= u.n ? splnen(G, u) : G.ui.toast(`${u.cs}: ${u.h}/${u.n}`, u.ic));
+  },
+  byt(G: Hra, key: string) {
+    for (const u of L())
+      if (u.key === key && !u.hot && u.mesto === S.city) {
+        G.c.tips = G.c.tips.filter(t => t.key !== key);
+        if (u.k === 'vzkaz') spend([S.inv, S.store], 'dopis', 1);
+        if (u.k === 'najit') {
+          const x = R();
+          G.ui.toast(
+            x < 0.4 ? 'Je tu. Už tři týdny.' : x < 0.75 ? 'Žije! Posíláš ho domů' : 'Jen vzkaz: ODEŠEL JSEM NA JIH',
+            x < 0.4 ? 'hrob' : x < 0.75 ? 'heart' : 'note',
+            x < 0.4 ? -1 : 1
+          );
+          if (x < 0.75 && x >= 0.4) povest('m', 4);
+        }
+        splnen(G, u);
+      }
+  },
+  den(G: Hra) {
+    for (const u of L()) {
+      if (u.hot) continue;
+      if (u.k === 'svetlo' && cityS().own.length >= u.n && u.mesto === S.city) splnen(G, u);
+      if (u.k === 'klid' && u.mesto === S.city && Object.values(G.c.houses).some(h => h.mine && h.klid > 70)) splnen(G, u);
+      if (u.do && dayN() > u.do) {
+        S.ukoly = L().filter(x => x !== u);
+        const c = u.kdo && S.lide[u.kdo];
+        if (c) pamatuj(c, 'lhal');
+        G.ui.toast('Nestihlo se: ' + u.cs, 'x', -1);
+      }
+    }
+  },
+  mesto(G: Hra, id: string) {
+    const jede = (S.vezu || []).filter(v => v.kam === id);
+    if (!jede.length) return;
+    S.vezu = S.vezu!.filter(v => v.kam !== id);
+    for (const v of jede) {
+      const u = L().find(x => x.k === 'domu' && x.kdo === v.id);
+      if (u) splnen(G, u);
+    }
+  }
+};
+/** Kdo má za co děkovat, přijde ke dveřím. */
+export const diky = (): { u: Ukol; c: Clovek } | null => {
+  // kdo už bydlí u hráče, nebo nežije, ten klepat nepřijde
+  const doma = new Set([...S.parta, ...Object.values(S.cities).flatMap(m => m.crew || [])].map(q => q.id)),
+    u = L().find(x => x.hot && x.kdo && S.lide[x.kdo] && !S.lide[x.kdo].mrtvy && !doma.has(x.kdo) && (x.k === 'domu' || x.mesto === S.city));
+  return u ? { u, c: S.lide[u.kdo!] } : null;
+};
+/** Čím se člověk odvděčí: něco ze svého oboru, a podle povahy víc nebo míň. */
+export function odmena(G: Hra, c: Clovek, v = 1): { t: string; got: St[] } {
+  const got: St[] = [],
+    st = sklon(c.rysy, 'dar'),
+    d = (Object.entries(c.dov).sort((a, b) => b[1]! - a[1]!)[0]?.[0] || 'mec') as Dov,
+    dle: Record<Dov, string[]> = {
+      tez: ['vesta', 'krumpac', 'kladivo', 'obusek', 'helma'],
+      str: ['pistole', 'naboje9', 'naboje12', 'dalekohled', 'revolver'],
+      tic: ['kukla', 'sala', 'rukavice', 'nuz'],
+      zam: ['paklice', 'klice', 'klice', 'baterka'],
+      mec: ['naradi', 'civka', 'lozisko', 'soucastky', 'kabel'],
+      che: ['kyselina', 'kourovka', 'svetlice', 'ledek'],
+      var: ['kava', 'kaviar', 'med', 'salo', 'tusonka'],
+      lec: ['penicilin', 'lekarnicka', 'morfium', 'dlaha'],
+      riz: ['kanystr', 'pneu', 'aku', 'mapa'],
+      obc: ['dolary', 'hodinky', 'dziny', 'vonavka'],
+      rec: ['harmonika', 'kazeta', 'kniha', 'vino'],
+      vel: ['odznak', 'propustka', 'vysilacka', 'medaile']
+    },
+    i = R.pick(dle[d].filter(x => ITEMS[x])),
+    n = ITEMS[i].slot ? 1 : Math.max(1, Math.round((ITEMS[i].val < 10 ? 4 : ITEMS[i].val < 20 ? 2 : 1) * v));
+  if (!maRys(c, 'zoufaly') || R.ch(0.4)) got.push(mk(i, n, 60, st > 15 ? 2 : 1));
+  if (st > 20 && R.ch(0.6)) got.push(mk(R.pick(['chleb', 'med', 'caj', 'cokolada']), R.int(1, 2)));
+  got.forEach(s => add(S.inv, s));
+  G.xp(Math.round((40 + G.c.danger * 8) * v));
+  povest('m', Math.round(5 * v));
+  if (maRys(c, 'chytry') || c.vek > 60) {
+    cvic(d, 30 * v);
+    return { t: `Naučil${c.f ? 'a' : ''} tě trik: ${DOVCS[d].toLowerCase()}.`, got };
+  }
+  return { t: got.length ? 'Vem si to. Nic lepšího nemám.' : 'Nemám nic. Jen ruce. Kdybys je potřeboval' + (S.zena ? 'a' : '') + '…', got };
+}
+/** Splní přání, které jde vyřídit hned na místě. */
+export function splnPrani(G: Hra, c: Clovek): { t: string; got: St[] } {
+  const k = c.prani!;
+  if (k === 'vec' || k === 'lek') spend([S.inv, S.store], c.pn!, 1);
+  c.vz = clamp(c.vz + 10, -100, 100);
+  pamatuj(c, 'splnil');
+  c.prani = c.pn = undefined;
+  stat('prosby');
+  zapis('heart', c.name + ': splněné přání');
+  return odmena(G, c, k === 'lek' ? 1.4 : 1);
+}
+export function hotovyUkol(u: Ukol) {
+  S.ukoly = L().filter(x => x !== u);
+  const c = u.kdo ? S.lide[u.kdo] : null;
+  if (c) {
+    pamatuj(c, 'splnil');
+    c.prani = c.pn = undefined;
+    stat('prosby');
+  }
+}
+export { praniJak, has, it, RYS };

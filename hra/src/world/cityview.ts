@@ -1,0 +1,419 @@
+// Město jako obraz: sloučené modely domů, rekvizit a země + rozsvícená okna + mlha neznáma.
+import * as THREE from 'three';
+import { GB } from '../render/geo';
+import { wmat, WMat, WU } from '../render/materials';
+import type { Engine, Lamp } from '../render/engine';
+import { makeEstate, Estate } from './estate';
+import { Bld, Win, FH } from './panelak';
+import { skorapka } from './domy3d';
+import { obzor, vodniPlochy } from './obzor';
+import { nastavSezonu, sezona } from './sezona';
+import { addProp, PROPS } from './props';
+import { makeGround } from './ground';
+import { Stopy } from '../render/stopy';
+import { pokojMat, pokoje, Pokoj } from '../render/okna';
+import { rng, hash, clamp } from '../core/rng';
+export interface Shell {
+  b: Bld;
+  mesh: THREE.Mesh;
+  mat: WMat;
+  cap: THREE.Mesh;
+  wins: Win[];
+}
+const BLACK = WU.uTrail.value;
+/** Světlo z okna na sněhu: rozpité tabulky s křížem uprostřed. */
+const paneTex = (() => {
+  let t: THREE.Texture;
+  return () => {
+    if (t) return t;
+    const n = 128,
+      c = document.createElement('canvas');
+    c.width = c.height = n;
+    const x = c.getContext('2d')!;
+    x.filter = 'blur(5px)';
+    for (const [a, b, w, h, k] of [
+      [20, 14, 26, 34, 0.62],
+      [50, 14, 26, 34, 0.7],
+      [80, 14, 26, 34, 0.62],
+      [20, 54, 26, 54, 1],
+      [50, 54, 26, 54, 1],
+      [80, 54, 26, 54, 1]
+    ]) {
+      x.fillStyle = `rgba(255,255,255,${k})`;
+      x.fillRect(a, b, w, h);
+    }
+    x.filter = 'none';
+    x.globalCompositeOperation = 'destination-in';
+    const g = x.createLinearGradient(0, 0, 0, n);
+    g.addColorStop(0, 'rgba(0,0,0,1)');
+    g.addColorStop(0.55, 'rgba(0,0,0,.72)');
+    g.addColorStop(1, 'rgba(0,0,0,.10)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, n, n);
+    return (t = new THREE.CanvasTexture(c));
+  };
+})();
+const glowTex = (() => {
+  let t: THREE.Texture;
+  return () => {
+    if (t) return t;
+    const n = 128,
+      c = document.createElement('canvas');
+    c.width = c.height = n;
+    const x = c.getContext('2d')!,
+      g = x.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.25, 'rgba(255,255,255,.42)');
+    g.addColorStop(0.6, 'rgba(255,255,255,.1)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, n, n);
+    return (t = new THREE.CanvasTexture(c));
+  };
+})();
+export class CityView {
+  root = new THREE.Group();
+  shells: Shell[] = [];
+  ground: THREE.Mesh;
+  lit = new Map<string, number>();
+  private litG = new Map<number, THREE.Group>();
+  private litRoot = new THREE.Group();
+  private cutId: number | null = null;
+  private glowM: { m: any; a: number }[] = [];
+  litMat = wmat({ grunge: 0.2, emiBoost: 1.25 });
+  roomMat = pokojMat();
+  trail: Stopy;
+  mats: WMat[] = [];
+  mask: Uint8Array;
+  maskTex: THREE.DataTexture;
+  private want: Uint8Array;
+  constructor(
+    public e: Engine,
+    public s: Estate
+  ) {
+    WU.uSnow.value = 0.4 + 0.27 * s.biome.snow;
+    if (s.kraj) nastavSezonu(sezona(s.kraj, s.obd ?? 0));
+    for (const b of s.blds) {
+      const { g, wins } = skorapka(b, s.biome.snow > 0.5),
+        mat = wmat({ snow: s.biome.snow * 0.95, mask: true, occl: true, double: false }),
+        m = new THREE.Mesh(g.build(), mat);
+      m.castShadow = m.receiveShadow = true;
+      m.position.set(b.x, 0, b.dir ? b.z + b.L : b.z);
+      if (b.dir) m.rotation.y = Math.PI / 2;
+      m.updateMatrixWorld();
+      const w = b.dir ? b.D : b.L,
+        h = b.dir ? b.L : b.D,
+        cap = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, h - 0.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x050608 }));
+      cap.position.set(b.x + w / 2, 0, b.z + h / 2);
+      cap.visible = false;
+      this.root.add(m, cap);
+      this.shells.push({ b, mesh: m, mat, cap, wins });
+      this.mats.push(mat);
+    }
+    const cg = new GB(5);
+    for (const [x, z, l, d] of s.curbs) cg.at(x, 0, z, g => g.box(d ? 0.22 : l, 0.13, d ? l : 0.22, '#6d6b62', { j: 0.14 }));
+    const pm = (this.pm = wmat({ snow: s.biome.snow * 0.8, mask: true, occl: true, double: true }));
+    this.mats.push(pm);
+    {
+      const m = new THREE.Mesh(cg.build(), pm);
+      m.castShadow = m.receiveShadow = true;
+      this.root.add(m);
+    }
+    for (const k of new Set(s.props.map(p => this.chk(p)))) this.chunk(k);
+    if (s.gen === 2) this.root.add(obzor(s));
+    else this.les();
+    this.ground = makeGround(s.splat, s.biome, s.gen === 2 ? vodniPlochy(s) : [], s.led);
+    this.root.add(this.ground, this.litRoot);
+    e.scene.add(this.root);
+    this.mask = new Uint8Array(s.w * s.h * 4);
+    this.want = new Uint8Array(s.w * s.h);
+    this.maskTex = new THREE.DataTexture(this.mask, s.w, s.h);
+    this.maskTex.magFilter = this.maskTex.minFilter = THREE.LinearFilter;
+    WU.uMask.value = this.maskTex;
+    WU.uMaskInfo.value.set(0, 0, 1 / s.w, 1 / s.h);
+    this.trail = new Stopy(s.w, s.h, [6, 12, 24][e.q]);
+    this.trail.clear(e.r);
+    WU.uTrail.value = this.trail.rt.texture;
+    e.trail = this.trail;
+    this.old();
+  }
+  /** Les kolem města první generace. */
+  private les() {
+    const s = this.s,
+      sg = new GB(3),
+      sr = rng(s.seed ^ 5);
+    if (s.biome.snow > 0) {
+      sg.cyl(0.09, 0.16, 1.6, '#3a2c20', { seg: 5 });
+      for (let i = 0; i < 6; i++)
+        sg.at(
+          0,
+          1 + i * 1.25,
+          0,
+          g =>
+            g.lathe(
+              [
+                [1.75 - i * 0.27, 0],
+                [0.12, 2]
+              ],
+              i % 2 ? '#27332a' : '#2c3a2e',
+              { seg: 7, j: 0.14, ao: 0.5 },
+              false
+            ),
+          i * 1.3
+        );
+    } else {
+      sg.cyl(0.1, 0.2, 3, '#4a3826', { seg: 5 });
+      for (let i = 0; i < 4; i++) sg.at(sr.f(-0.7, 0.7), 2.4 + i * 0.6, sr.f(-0.7, 0.7), g => g.sph(1.1, '#59603c', { seg: 6, j: 0.15 }));
+    }
+    const N = 620,
+      im = new THREE.InstancedMesh(sg.build(), wmat({ snow: s.biome.snow * 0.7, mask: false, double: true }), N),
+      M = new THREE.Matrix4(),
+      QQ = new THREE.Quaternion(),
+      V = new THREE.Vector3(),
+      SC = new THREE.Vector3(),
+      UP = new THREE.Vector3(0, 1, 0);
+    let k = 0;
+    while (k < N) {
+      const x = sr.f(-46, s.w + 40),
+        z = sr.f(-52, s.h + 34),
+        o = Math.max(-x, x - s.w, -z, z - s.h);
+      if (o < 1.5 || sr.ch(o / 80)) continue;
+      const rd = (x > 88 && x < 102) || (z > 62 && z < 76) || (z > 130 && z < 145);
+      if (rd) continue;
+      QQ.setFromAxisAngle(UP, sr.f(0, 6));
+      const q = sr.f(0.75, 1.5);
+      im.setMatrixAt(k++, M.compose(V.set(x, 0, z), QQ, SC.set(q, q * sr.f(0.85, 1.25), q)));
+    }
+    im.castShadow = im.receiveShadow = true;
+    im.computeBoundingSphere();
+    this.root.add(im);
+  }
+  /** Staré stopy: někdo tudy šel před tebou. */
+  private old() {
+    const s = this.s,
+      r = rng(s.seed ^ 0x570b),
+      E = s.entries;
+    if (s.biome.snow < 0.4 || E.length < 2) return;
+    for (const [x0, z0, x1, z1] of s.roads) {
+      const v = x1 - x0 < z1 - z0;
+      for (const q of [0.27, 0.73]) {
+        const c = (v ? x0 : z0) + (v ? x1 - x0 : z1 - z0) * q;
+        for (const o of [-0.86, 0.86]) v ? this.trail.rut(c + o, z0, c + o, z1, 0.85) : this.trail.rut(x0, c + o, x1, c + o, 0.85);
+      }
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = r.pick(E).out,
+        b = r.pick(E).out;
+      if (a === b || Math.hypot(a[0] - b[0], a[1] - b[1]) > 90) continue;
+      const p = s.lvl.path(a, [b]);
+      if (!p) continue;
+      const id = {},
+        k = r.f(0.92, 1.08),
+        dog = i > 6;
+      let q = 0;
+      for (const [x, z] of p) {
+        this.trail.walk(id, x + 0.5 + Math.sin(q * 0.7 + i) * 0.22, z + 0.5 + Math.cos(q * 0.5 + i) * 0.22, dog ? 'zvire' : 'clovek', k);
+        q++;
+      }
+    }
+  }
+  pm!: WMat;
+  private chunks = new Map<string, THREE.Mesh>();
+  private chk = (p: { x: number; z: number }) => Math.floor(p.x / 38) + ',' + Math.floor(p.z / 38);
+  /** Rekvizity jednoho čtverce 38×38 m v jednom kusu; po úklidu se staví znovu jen on. */
+  chunk(k: string) {
+    const o = this.chunks.get(k);
+    if (o) {
+      o.removeFromParent();
+      o.geometry.dispose();
+      this.chunks.delete(k);
+    }
+    let g: GB | null = null;
+    for (const p of this.s.props) {
+      if (p.off || this.chk(p) !== k) continue;
+      g ||= new GB(p.seed);
+      g.r = rng(p.seed);
+      g.at(
+        p.x,
+        0,
+        p.z,
+        g => {
+          if (p.s) g.s(p.s);
+          addProp(g, p.k, p.seed, { on: p.on, broken: p.broken, txt: p.txt });
+        },
+        p.ry
+      );
+    }
+    if (!g) return;
+    const m = new THREE.Mesh(g.build(), this.pm);
+    m.castShadow = m.receiveShadow = true;
+    this.root.add(m);
+    this.chunks.set(k, m);
+  }
+  rechunk(p: { x: number; z: number }) {
+    this.chunk(this.chk(p));
+  }
+  /** Rozsvítí okna; klíč = b/sec/floor/flat/ch, hodnota = barva. */
+  setLit(l: Map<string, number>) {
+    this.lit = l;
+    for (const x of this.litG.values()) {
+      x.removeFromParent();
+      (x.children[0] as THREE.Mesh)?.geometry.dispose();
+      (x.children[1] as THREE.Mesh)?.geometry.dispose();
+    }
+    this.litG.clear();
+    this.glowM = [];
+    const spr = (c: number, a: number) =>
+      new THREE.SpriteMaterial({ map: glowTex(), color: c, transparent: true, opacity: a, blending: THREE.AdditiveBlending, depthWrite: false });
+    const mats = new Map<string, any>(),
+      sm = (c: number, a: number) => {
+        const k = c + '|' + a;
+        let m = mats.get(k);
+        if (!m) {
+          mats.set(k, (m = spr(c, a)));
+          this.glowM.push({ m, a });
+        }
+        return m;
+      };
+    const pm = (c: number, a: number) => {
+      const k = 'p' + c + '|' + a;
+      let m = mats.get(k) as any;
+      if (!m)
+        mats.set(
+          k,
+          (m = new THREE.MeshBasicMaterial({
+            map: paneTex(),
+            color: c,
+            transparent: true,
+            opacity: a,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          }))
+        );
+      if (!this.glowM.some(q => q.m === m)) this.glowM.push({ m, a });
+      return m;
+    };
+    for (const sh of this.shells) {
+      const g = new GB(9),
+        G = new THREE.Group(),
+        R: Pokoj[] = [];
+      let any = 0;
+      for (const w of sh.wins) {
+        const c = l.get(key(w)) ?? l.get([w.b, w.sec, w.floor, w.flat].join('/'));
+        if (c == null) continue;
+        any++;
+        const col = '#' + c.toString(16).padStart(6, '0'),
+          warm = c >> 16 > (c & 255);
+        g.push().t(w.x, w.y, w.z);
+        if (w.n) g.ry(Math.PI / 2);
+        const a = w.w / 2 - 0.05,
+          h = w.h / 2 - 0.05,
+          z = -0.1;
+        R.push({ x: w.x, y: w.y, z: w.z, n: w.n, w: w.w, h: w.h, color: warm ? c : 0x6fa6ea, warm, seed: hash(key(w)) % 9973 });
+        const d = '#1c140c';
+        for (const x of [-a, 0, a])
+          g.quad([x - 0.035, -h, z + 0.02], [x + 0.035, -h, z + 0.02], [x + 0.035, h, z + 0.02], [x - 0.035, h, z + 0.02], d);
+        g.quad([-a, h * 0.42, z + 0.02], [a * 0.02, h * 0.42, z + 0.02], [a * 0.02, h * 0.42 + 0.06, z + 0.02], [-a, h * 0.42 + 0.06, z + 0.02], d);
+        g.pop();
+        const s = new THREE.Sprite(sm(c, warm ? 0.3 : 0.15));
+        s.scale.set(warm ? 7.5 : 5, warm ? 6.5 : 4.4, 1);
+        s.position.set(w.x + (w.n ? 0.8 : 0), w.y, w.z + (w.n ? 0 : 0.8));
+        G.add(s);
+        if (w.floor > (warm ? 2 : 0)) continue;
+        const fk = 1 - w.floor * 0.28,
+          pw = w.w * 1.9 + w.floor * 0.9,
+          pl = 4.6 + w.floor * 1.6,
+          m = new THREE.Mesh(new THREE.PlaneGeometry(pw, pl).rotateX(-Math.PI / 2), pm(c, +(fk * (warm ? 0.5 : 0.16)).toFixed(2)));
+        const dd = 0.9 + w.floor * 1.9;
+        m.position.set(w.x + (w.n ? dd + pl * 0.5 : 0), 0.07, w.z + (w.n ? 0 : dd + pl * 0.5));
+        if (w.n) m.rotation.y = Math.PI / 2;
+        G.add(m);
+      }
+      if (any) {
+        G.children.unshift(new THREE.Mesh(g.build(), this.litMat), new THREE.Mesh(pokoje(R), this.roomMat));
+        G.children[0].parent = G.children[1].parent = G;
+        this.litRoot.add(G);
+        this.litG.set(sh.b.id, G);
+      }
+    }
+    this.cut(this.cutId, this.cutY);
+  }
+  /** Odkrývání mapy: R = teď vidím, G = už znám. */
+  see(vis: (x: number, z: number) => number) {
+    const { w, h } = this.s;
+    for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) this.want[z * w + x] = Math.round(vis(x, z) * 255);
+  }
+  tick(dt: number) {
+    const lk = clamp((this.e.lampK - 0.2) / 0.8, 0.1, 1);
+    if (Math.abs(lk - this.lk) > 0.02) {
+      this.lk = lk;
+      this.cut(this.cutId, this.cutY);
+    }
+    const k = Math.min(1, dt * 4),
+      M = this.mask,
+      n = this.want.length;
+    let ch = false;
+    for (let i = 0; i < n; i++) {
+      const c = M[i * 4],
+        t = this.want[i];
+      if (c !== t) {
+        const v = t > c ? Math.min(t, c + Math.max(3, (t - c) * k)) : Math.max(t, c - Math.max(3, (c - t) * k));
+        M[i * 4] = v;
+        if (v > M[i * 4 + 1]) M[i * 4 + 1] = v;
+        ch = true;
+      }
+    }
+    if (ch) this.maskTex.needsUpdate = true;
+  }
+  revealAll() {
+    this.want.fill(255);
+    for (let i = 0; i < this.mask.length; i += 4) {
+      this.mask[i] = this.mask[i + 1] = 255;
+    }
+    this.maskTex.needsUpdate = true;
+  }
+  /** Uřízne dům na dané výšce (null = celý). */
+  private cutY = 0;
+  /** Jak moc je tma: ve dne okna tolik nezáří. */ private lk = 1;
+  cut(id: number | null, y = 0) {
+    this.cutId = id;
+    this.cutY = y;
+    for (const [b, g] of this.litG) g.visible = b !== id;
+    const inn = id != null;
+    this.litMat.u.uEmi.value = inn ? 0.34 : 1;
+    this.roomMat.uniforms.uK.value = (inn ? 0.4 : 1) * (0.62 + 0.38 * this.lk);
+    for (const q of this.glowM) q.m.opacity = q.a * (inn ? 0.3 : 1) * this.lk;
+    for (const s of this.shells) {
+      const on = s.b.id === id;
+      s.mat.u.uCutY.value = on ? y - 0.02 : 1e4;
+      s.cap.visible = on;
+      s.cap.position.y = y - 0.03;
+      s.mesh.castShadow = !on;
+    }
+  }
+  /** Okolí, které už hráč zná (třeba z okna). */
+  reveal(x: number, z: number, r: number) {
+    const { w, h } = this.s;
+    for (let j = Math.max(0, (z - r) | 0); j < Math.min(h, z + r); j++)
+      for (let i = Math.max(0, (x - r) | 0); i < Math.min(w, x + r); i++) {
+        const d = Math.hypot(i - x, j - z) / r;
+        if (d < 1) {
+          const k = (j * w + i) * 4 + 1;
+          this.mask[k] = Math.max(this.mask[k], 255 * Math.min(1, (1 - d) * 2.4));
+        }
+      }
+    this.maskTex.needsUpdate = true;
+  }
+  dispose() {
+    this.trail.dispose();
+    if (WU.uTrail.value === this.trail.rt.texture) WU.uTrail.value = BLACK;
+    this.e.trail = null;
+    this.root.removeFromParent();
+    this.root.traverse((o: any) => {
+      o.geometry?.dispose();
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m: any) => m.dispose());
+    });
+  }
+}
+export const key = (w: { b: number; sec: number; floor: number; flat: number; ch: string }) => [w.b, w.sec, w.floor, w.flat, w.ch].join('/');
+export { makeEstate };

@@ -1,0 +1,266 @@
+// Recepty: co z čeho, na kterém místě, jak vysoko musí být a kdo to umí.
+import type { Dov } from './postava';
+export type Misto = 'ruce' | 'ponk' | 'sici' | 'lekar' | 'zbrojnice' | 'kamna';
+export interface Recept {
+  /** id receptu = výrobek; varianta přidá tečku */ id: string;
+  out: string;
+  n: number;
+  need: [string, number][];
+  st: Misto;
+  lvl: number;
+  /** nejdřív plán */ plan?: 1;
+  dov?: [Dov, number];
+  /** minut práce */ min: number;
+}
+export const MISTA: Record<Misto, [string, string, string]> = {
+  ruce: ['V ruce', 'hand', 'Jde to kdekoliv.'],
+  ponk: ['Ponk', 'hammer', 'Železo, dřevo, elektrika.'],
+  sici: ['Šicí stroj', 'sicistroj', 'Oděv, batohy, látka.'],
+  lekar: ['Ošetřovna', 'plus', 'Léky a obvazy.'],
+  zbrojnice: ['Zbrojnice', 'gun', 'Střelivo a zbraně.'],
+  kamna: ['Kamna', 'fire', 'Mouka, chléb, sušení.']
+};
+const N = (s: string): [string, number][] => s.split(' ').map(x => [x.split(':')[0], +(x.split(':')[1] || 1)]);
+/** výrobek[*] | kusů | suroviny | úroveň místa | minut | dovednost práh ; * = chce plán */
+const L = (st: Misto, t: string): Recept[] =>
+  t
+    .trim()
+    .split('\n')
+    .map(r => {
+      const [a, n, need, lvl, min, d] = r.split('|').map(x => x.trim()),
+        p = a.endsWith('*'),
+        id = p ? a.slice(0, -1) : a;
+      return {
+        id,
+        out: id.split('.')[0],
+        n: +n,
+        need: N(need),
+        st,
+        lvl: +lvl || 1,
+        min: +min || 10,
+        plan: p ? 1 : undefined,
+        dov: d ? ([d.split(' ')[0], +d.split(' ')[1]] as [Dov, number]) : undefined
+      };
+    });
+export const RECEPTY: Recept[] = [
+  ...L(
+    'ruce',
+    `drevo|2|prkna|1|3
+    obvaz|1|latka:2|1|4
+    svicka|2|mydlo latka|1|8
+    sipky|5|drevo hrebiky|1|10
+    dlaha|1|prkna latka|1|6
+    past|1|drat:2 hrebiky:2|1|15|mec 10
+    udice|1|drevo drat lano|1|12
+    papir|2|noviny:2|1|6
+    zapalky|4|drevo sira|1|10|che 10
+    lano|1|latka:2|1|10`
+  ),
+  ...L(
+    'ponk',
+    `soucastky|3|srot:4|1|15
+    hrebiky|5|srot:3|1|8
+    trubka|1|srot:3|1|15
+    pacidlo|1|srot:4 izolepa|1|20
+    obusek|1|prkna kuze|1|15
+    kladivo|1|ocel:2 prkna|1|25|mec 10
+    lopatka|1|ocel prkna|1|20
+    pila|1|ocel drevo|1|20
+    sekera|1|ocel:2 prkna|1|30|mec 15
+    nuz|1|ocel latka|1|20
+    kanystr|1|srot:4 guma|1|30
+    lyze|1|prkna:3 kuze|1|60
+    varic|1|srot:4 trubka|1|40|mec 20
+    petrolejka|1|sklo drat ropa|1|20
+    budik|1|soucastky|1|25|mec 10
+    baterka|1|srot sklo drat|2|25|mec 15
+    zarovka|2|sklo drat|2|20|mec 15
+    elektronka|2|sklo drat:3|2|30|mec 30
+    krumpac|1|ocel:3 prkna|2|40
+    kosa|1|ocel:2 prkna|2|40
+    kuse|1|prkna:3 ocel:2 lano|2|60|mec 25
+    naradi|1|ocel:3 soucastky:4|2|50|mec 25
+    paklice|1|ocel drat:3|2|30|zam 20
+    klice|1|cu|2|15|zam 15
+    lozisko|2|ocel:2|2|30|mec 25
+    civka|3|cu:3 papir|2|30|mec 20
+    kabel|2|cu:2 guma|2|25
+    baterie|8|cu kyselina papir|2|25|che 20
+    aku|1|cu kyselina|2|50|mec 35
+    filtr|2|uhli:3 latka:2|2|20
+    helma|1|ocel:2 latka|2|45|mec 20
+    vesta|1|ocel:4 latka:4 izolepa:2|2|70|mec 30
+    dozimetr*|1|elektronka soucastky baterie|2|60|mec 35
+    vysilacka*|1|elektronka:2 civka baterie|3|90|mec 45
+    radio*|1|elektronka drat:2|2|60|mec 30
+    dalekohled*|1|sklo:3 trubka kuze|2|50|mec 25
+    gp5*|1|guma:2 sklo|2|50
+    svarecka*|1|civka:2 kabel ocel:2|3|120|mec 50
+    motor*|1|ocel:4 lozisko:2 civka|3|180|mec 60
+    pneu*|1|guma:2 drat|3|60|mec 40
+    televizor*|1|elektronka:6 sklo:2 civka:2 bakelit:2|3|150|mec 60
+    cip*|1|cu sklo kyselina|3|90|mec 70
+    pancir*|1|titan:2 kuze:2|3|150|mec 65`
+  ),
+  ...L(
+    'sici',
+    `latka|3|bavlna:2|1|15
+    lano.b|2|bavlna:2|1|15
+    batoh|1|latka:4 lano|1|40
+    avoska|2|lano|1|15
+    sala|1|latka bavlna|1|20
+    kukla|1|latka|1|15
+    rukavice|2|kuze|1|20
+    vatnik|1|latka:4 bavlna:2|1|60
+    chalat|1|latka:3|1|30
+    spacak|1|latka:4 bavlna:3|1|60
+    usanka|1|latka:2 bavlna|1|40
+    valenky|1|bavlna:2 latka|1|45
+    bagancata|1|kuze|2|60
+    holinky|1|guma|2|40
+    tubetejka|1|latka barva|2|30
+    papacha|1|kozesina|2|50
+    plast|1|guma:2 latka:2|2|50
+    dziny*|1|latka:3 barva hrebiky|2|45
+    tankukla*|1|kuze latka:2|2|60
+    kozich*|1|kozesina:2|2|100
+    krosna*|1|latka:5 trubka:2 kuze:2|3|90
+    oblek*|1|guma:5 latka:3 gp5|3|150`
+  ),
+  ...L(
+    'lekar',
+    `obvaz.b|3|bavlna:2 zelenka|1|12
+    zelenka|4|bylinky vodka|1|20
+    bylinky|2|houby cesnek|1|15
+    uhlicko|2|uhli:2|1|15
+    lekarnicka|1|obvaz:3 jod zelenka|1|20
+    prasky|3|bylinky:3 cukr|2|25|lec 15
+    jod|3|sul:2 kyselina|2|30|che 20
+    penicilin*|1|chleb:3 cukr:2 sklo|3|120|lec 40`
+  ),
+  ...L(
+    'zbrojnice',
+    `naboje12|4|prach papir srot|1|15
+    naboje12.z|4|soucastky zapalky|1|15
+    naboje9|6|prach cu|2|20
+    naboje9.z|5|soucastky zapalky|1|15
+    naboje762|5|prach ocel|2|20|str 20
+    obrez|1|brokovnice|1|30
+    brokovnice*|1|trubka:2 prkna:2 soucastky:3|2|90|mec 30
+    pistole*|1|ocel:3 soucastky:4 bakelit|2|90|mec 35
+    revolver*|1|ocel:4 soucastky:3 prkna|2|90|mec 35
+    puska*|1|ocel:4 prkna:2 soucastky:4|2|120|mec 40
+    ppsh*|1|ocel:5 soucastky:6 prkna|3|150|mec 50
+    sks*|1|ocel:6 soucastky:6 prkna:2|3|160|mec 55
+    samopal*|1|ocel:7 soucastky:8 prkna:2|3|200|mec 65
+    svd*|1|ocel:7 soucastky:8 prkna:2 dalekohled|3|240|mec 75
+    raketnice|1|trubka soucastky:2 bakelit|2|40`
+  ),
+  ...L(
+    'kamna',
+    `mouka|2|obili:2|1|15
+    chleb|3|mouka:2 voda sul|1|50
+    chleb.k|2|mouka:2 voda|1|50
+    suchary|3|chleb:2|1|30
+    uhli|3|drevo:4|1|60
+    voda|2|uhli|1|15
+    mydlo|2|salo uhli|1|60
+    salo|2|maso:2 sul|1|60
+    kompot|2|cukr houby|1|40
+    sul|2|voda:2|1|40`
+  )
+];
+export const RECM: Record<string, Recept> = Object.fromEntries(RECEPTY.map(r => [r.id, r]));
+/** Co se hráč musí nejdřív naučit: z rozebraných kusů, od trenéra, nebo z nálezu. */
+export const PLANY = RECEPTY.filter(r => r.plan).map(r => r.id);
+/** Co zbude z rozebrané věci, když na ni není recept. */
+export const ROZ: Record<string, [string, number][]> = {
+  hodinky: [['soucastky', 1]],
+  fotak: [
+    ['sklo', 1],
+    ['soucastky', 2]
+  ],
+  hra: [
+    ['cip', 1],
+    ['bakelit', 1]
+  ],
+  magnetofon: [
+    ['civka', 1],
+    ['soucastky', 2],
+    ['bakelit', 1]
+  ],
+  samovar: [['cu', 4]],
+  sputnik: [
+    ['hlinik', 1],
+    ['soucastky', 1]
+  ],
+  misa: [['hlinik', 1]],
+  medaile: [['cu', 1]],
+  odznak: [['cu', 1]],
+  kniha: [['papir', 2]],
+  deska: [['bakelit', 1]],
+  kazeta: [
+    ['film', 1],
+    ['bakelit', 1]
+  ],
+  harmonika: [
+    ['kuze', 1],
+    ['prkna', 1],
+    ['soucastky', 1]
+  ],
+  kytara: [
+    ['prkna', 2],
+    ['drat', 2]
+  ],
+  sachy: [['drevo', 2]],
+  matrjoska: [
+    ['drevo', 1],
+    ['barva', 1]
+  ],
+  mic: [['kuze', 1]],
+  kompas: [
+    ['sklo', 1],
+    ['cu', 1]
+  ],
+  razitko: [
+    ['guma', 1],
+    ['drevo', 1]
+  ],
+  savle: [['ocel', 3]],
+  hokejka: [
+    ['prkna', 1],
+    ['izolepa', 1]
+  ],
+  hasak: [['ocel', 2]],
+  kulomet: [
+    ['ocel', 8],
+    ['soucastky', 6]
+  ],
+  svarbryle: [
+    ['sklo', 1],
+    ['kuze', 1]
+  ],
+  budik: [['soucastky', 1]],
+  zlato: [['cu', 2]],
+  vonavka: [['sklo', 1]],
+  ikona: [
+    ['prkna', 1],
+    ['barva', 1]
+  ],
+  trafo: [
+    ['cu', 8],
+    ['civka', 3],
+    ['ocel', 3]
+  ],
+  turbina: [
+    ['titan', 3],
+    ['ocel', 6],
+    ['lozisko', 4]
+  ],
+  panel: [
+    ['cihly', 8],
+    ['ocel', 2]
+  ],
+  kolej: [['ocel', 4]],
+  hlinik: [['srot', 1]]
+};

@@ -1,0 +1,20 @@
+// Píše tools/kiln/items.mjs, neupravovat.
+import './i00_zkus';
+import './i01_jidlo';
+import './i02_leky';
+import './i03_odev';
+import './i04_zbrane';
+import './i05_pristroje';
+import './i06_material';
+import './i07_poklady';
+import './i08_vyroba';
+import './i09_zbozi';
+import './i10_suroviny';
+import './i11_chemie';
+import './i12_odev2';
+import './i13_cennosti';
+import './i14_zbrane2';
+import './i15_nastroje';
+import './i16_material2';
+import './i17_dily';
+import './i18_tovarna';

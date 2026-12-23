@@ -1,0 +1,338 @@
+// Pas: tady vzniká postava. Vlevo doklad s fotkou, vpravo volby k tomu, na co hráč v dokladu klepne.
+import { el, ic, im, porCss, vw, vh } from './kit';
+import { audio } from '../audio/audio';
+import { rng, Rng } from '../core/rng';
+import type { Pas, Tvar } from '../core/state';
+import { ATTR, Attr, MOD, Mod } from '../data/rules';
+import { BODY, DOV, Dov, POV, POVOLANI, STR, STRANKY, VLASTNOSTI, rodem } from '../data/postava';
+import { KRAJ, KRAJE } from '../data/kraje';
+import { MESTO } from '../data/cities';
+import { jmeno } from '../data/jmena';
+import { LIDI, tvarLidi } from '../render/portret/lide';
+import { vyfot, zavri } from '../render/portret/foto';
+
+type Tab = 'ksicht' | 'pov' | 'rod' | 'str';
+const AT = Object.keys(ATTR) as Attr[];
+const VOL: [keyof Tvar, string, any[], string[]][] = [
+  ['tvar', 'Tvar', ['hubeny', 'kulaty', 'hranaty', 'dlouhy'], ['hubený', 'kulatý', 'hranatý', 'dlouhý']],
+  ['vek', 'Věk', [0, 1, 2, 3], ['mládí', 'střední', 'zralý', 'stáří']],
+  ['nos', 'Nos', [0, 1, 2], ['malý', 'běžný', 'velký']],
+  ['kuze', 'Kůže', [0, 1, 4, 2, 3], ['#e0b796', '#c99b77', '#b58863', '#a97a55', '#8d6240']],
+  ['oci', 'Oči', [0, 1, 2, 3, 4], ['#6f93a8', '#5f7f4c', '#5d3a22', '#7d8284', '#33261c']],
+  ['vlasy', 'Vlasy', ['ne', 'jezek', 'kratke', 'patka', 'delsi', 'dlouhe', 'cop'], ['žádné', 'ježek', 'krátké', 'patka', 'delší', 'dlouhé', 'cop']],
+  ['barva', 'Barva', [0, 1, 2, 3, 4, 5, 6], ['#1d1814', '#4a3424', '#7a5534', '#c39a5c', '#8c4522', '#93897c', '#dcd6c8']],
+  [
+    'vousy',
+    'Vousy',
+    ['ne', 'strniste', 'knir', 'kozi', 'kratke', 'plne', 'dlouhe'],
+    ['žádné', 'strniště', 'knír', 'kozí', 'krátké', 'plné', 'dlouhé']
+  ],
+  [
+    'cepice',
+    'Čepice',
+    ['ne', 'usanka', 'kulich', 'kepka', 'helma', 'satek', 'kapuce'],
+    ['žádná', 'ušanka', 'kulich', 'kšiltovka', 'helma', 'šátek', 'kapuce']
+  ],
+  ['odev', 'Kabát', ['vatnik', 'kabat', 'kozich', 'parka', 'bunda'], ['vatovaný', 'zimník', 'kožich', 'parka', 'kožená']],
+  ['bryle', 'Brýle', [undefined, 1], ['ne', 'ano']],
+  ['jizva', 'Jizvy', [0, 1, 2, 3], ['žádné', 'přes tvář', 'omrzliny', 'saze']],
+  ['hlas', 'Hlas', [0, 1, 2, 3], ['hluboký', 'střední', 'vysoký', 'chraplavý']]
+];
+/** Jemná síť čar jako na bankovkách. */
+const sit = (w: number, h: number) => {
+  let s = '';
+  for (let k = 0; k < 26; k++) {
+    let d = '';
+    for (let x = 0; x <= w; x += 8)
+      d += (x ? 'L' : 'M') + x + ' ' + ((h / 26) * k + 10 + 13 * Math.sin(x * 0.021 + k * 0.55) + 7 * Math.sin(x * 0.057 - k * 0.8)).toFixed(1);
+    s += `<path d="${d}" fill="none" stroke="${k % 2 ? '#8c4a3a' : '#4f6b4a'}" stroke-width=".8"/>`;
+  }
+  return `<svg class="sit" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${s}</svg>`;
+};
+const plus = (v: number) => (v > 0 ? '+' : '−') + Math.abs(v);
+export const mody = (m?: Partial<Record<Mod, number>>) =>
+  Object.entries(m || {})
+    .map(([k, v]) => `${MOD[k as Mod][0]}=${plus(v as number)}${MOD[k as Mod][1] === '%' ? ' %' : MOD[k as Mod][1] ? ' ' + MOD[k as Mod][1] : ''}`)
+    .join(';');
+/** Rozepíše body: součet je vždy v pořádku, zbytek si hráč může přidat sám. */
+export function nahodnyPas(r: Rng): Pas {
+  const i = r.int(0, LIDI - 1),
+    t = { ...tvarLidi(i), svetlo: 'foto' as const, hlas: r.int(0, 3) as 0 };
+  delete (t as any).hlava;
+  const kuze = i >= LIDI - 48,
+    rod = r.pick(
+      kuze ? ['asie', 'kavkaz', 'kazach', 'asie'] : ['sever', 'stred', 'povolzi', 'ural', 'zsibir', 'vsibir', 'dalny', 'jih', 'ukraj', 'pobalti']
+    ),
+    zena = !!t.zena,
+    c = r.pick(POVOLANI),
+    s = r.shuf(STRANKY.filter(x => x.s === 1)).slice(0, 2),
+    w = r.shuf(STRANKY.filter(x => x.s === -1)).slice(0, 2);
+  return { cls: c.id, zena, tvar: t, rod, name: jmeno(rod, zena, r), str: [...s, ...w].map(x => x.id), a: { ...c.a } };
+}
+export const zbyva = (p: Pas) => BODY - AT.reduce((a, k) => a + p.a[k], 0) - p.str.reduce((a, s) => a + STR[s].s * 2, 0);
+export interface PasVolby {
+  seed: number;
+  /** nová hra, nebo předání štafety v rozehraném světě */ stafeta?: string;
+  zpet?: () => void;
+  hotovo: (p: Pas) => void;
+}
+export function pasOkno(root: HTMLElement, o: PasVolby) {
+  const r = rng(o.seed);
+  // první tvář je ze severu, dospělá a bez jizev; divočejší si hráč vylosuje sám
+  let p = nahodnyPas(r);
+  for (
+    let i = 0;
+    i < 60 &&
+    (![1, 2].includes(p.tvar.vek as number) || p.tvar.jizva || p.tvar.omrzlina || p.tvar.saze || ['asie', 'kavkaz', 'kazach'].includes(p.rod));
+    i++
+  )
+    p = nahodnyPas(r);
+  let tab: Tab = 'ksicht',
+    foto = '',
+    ceka = 0,
+    kdo = Array.from({ length: 8 }, () => r.int(0, LIDI - 1));
+  p.cls = 'hornik';
+  p.a = { ...POV.hornik.a };
+  p.rod = 'sever';
+  p.name = jmeno('sever', p.zena, r);
+  p.str = [];
+  const e = el(`<div class="pas"><div class="pas-in"></div></div>`),
+    box = e.firstElementChild as HTMLElement;
+  root.append(e);
+  const vel = () => {
+    const k = Math.min((vw() - 20) / 1240, (vh() - 16) / 786, 1.7);
+    if (innerWidth < 760) box.style.cssText = '';
+    else box.style.cssText = `width:1240px;height:786px;transform:translate(-50%,-50%) scale(${k.toFixed(3)});position:absolute;left:50%;top:50%`;
+  };
+  vel();
+  addEventListener('resize', vel);
+  const konec = () => {
+    removeEventListener('resize', vel);
+    zavri();
+    e.remove();
+  };
+  /** Vyvolá fotku; starší zakázky se samy zruší. */
+  async function fot() {
+    const me = ++ceka;
+    e.querySelector('.fo')?.classList.add('vyv');
+    await new Promise(q => setTimeout(q, 60));
+    if (me !== ceka) return;
+    const u = await vyfot({ ...p.tvar, zena: p.zena ? 1 : undefined, svetlo: 'foto' });
+    if (!u || me !== ceka) return;
+    foto = p.foto = u;
+    const f = e.querySelector('.fo i') as HTMLElement;
+    if (f) f.style.backgroundImage = `url(${u})`;
+    e.querySelector('.fo')?.classList.remove('vyv');
+  }
+  const jizva = () => (p.tvar.jizva ? 1 : p.tvar.omrzlina ? 2 : p.tvar.saze ? 3 : 0);
+  const pole = (k: string, n: string, v: string, t: string, c = '') =>
+    `<button class="po ${c} ${k === tab ? 'on' : ''}" data-p="${k}"><small>${n}</small><b>${v}</b><i>${t}</i></button>`;
+  function vlevo() {
+    const c = POV[p.cls],
+      k = KRAJ[p.rod],
+      P = p.str.filter(s => STR[s].s === 1).map(s => STR[s]),
+      N = p.str.filter(s => STR[s].s === -1).map(s => STR[s]),
+      z = zbyva(p),
+      J = (L: typeof P) => (L.length ? L.map(s => rodem(s.cs, p.zena)).join(', ') : 'žádné');
+    return `<div class="dok"><div class="pp st1">${sit(322, 516)}<div class="nad">ПАСПОРТ</div><div class="fo ${foto ? '' : 'vyv'}" data-p="ksicht"><i style="${foto ? `background-image:url(${foto})` : ''}"></i></div>
+    <svg class="raz" viewBox="0 0 132 132" fill="none" stroke="#4a3a86"><circle cx="66" cy="66" r="60" stroke-width="4"/><circle cx="66" cy="66" r="41" stroke-width="2"/><defs><path id="kr" d="M66 66m-49 0a49 49 0 1 1 98 0a49 49 0 1 1 -98 0"/></defs><text font-family="Russo One" font-size="13" fill="#4a3a86" stroke="none" letter-spacing="2.4"><textPath href="#kr">ПАСПОРТНЫЙ СТОЛ · СССР · ВНУТР. ДЕЛ ·</textPath></text><text x="66" y="73" text-anchor="middle" font-family="PT Mono" font-size="21" fill="#4a3a86" stroke="none">1987</text></svg>
+    <div class="pod">${ic('note')}<input class="jm" maxlength="26" spellcheck="false" value="${p.name.replace(/"/g, '')}" title="Jméno můžeš přepsat"><button class="kost" data-x="jmeno" data-tip="Jiné jméno|Vylosuje se podle rodiště.">${ic('dice')}</button></div></div>
+    <div class="pp st2">${sit(484, 516)}<div class="pol">${pole('rod', 'rodiště a začátek', `${MESTO[k.start].cs}`, `${k.cs}: ${k.rodak}`)}${pole('pov', 'povolání', rodem(c.cs, p.zena), c.umi)}${pole('str', 'silné stránky', J(P), P.map(s => s.t).join(' · ') || 'vyber si je', '')}${pole('str', 'slabé stránky', J(N), N.map(s => s.t).join(' · ') || 'vrátí ti body', 'sl2')}</div>
+    <div class="vyb"><small>s sebou</small><div>${[...c.eq.map(i => [i, 1] as [string, number]), ...c.start].map(([i, n]) => `<span class="it s">${im(i)}${n > 1 ? `<span class="n">${n}</span>` : ''}</span>`).join('')}<b data-tip="Rubly|Peníze do začátku. V malých místech neplatí.">${c.rub} ₽</b></div></div>
+    <div class="vlj">${AT.map(
+      a =>
+        `<div class="vl" data-tip="${ATTR[a][0]}|${ATTR[a][2]}|${[6, 8, 10].map((q, i) => `na ${q}=${VLASTNOSTI[a][i]}`).join(';')}"><button data-m="${a}" ${p.a[a] <= 1 ? 'disabled' : ''}>−</button><div>${ic(ATTR[a][1])}<b>${p.a[a]}</b><small>${ATTR[a][0]}</small></div><button data-q="${a}" ${z <= 0 || p.a[a] >= 10 ? 'disabled' : ''}>+</button></div>`
+    ).join(
+      ''
+    )}</div><div class="zb ${z < 0 ? 'no' : ''}">${z > 0 ? `zbývá ${z} ${z === 1 ? 'bod' : z < 5 ? 'body' : 'bodů'}` : z < 0 ? `uber ${-z}` : 'body rozdané'}</div></div></div>
+    <div class="nah pl"><button class="kk" data-x="nahoda" data-tip="Náhoda|Vylosuje úplně jinou postavu.">${ic('dice')}<span>Náhoda</span></button>${kdo.map(i => `<button class="th" data-l="${i}" style="${porCss('l' + i)}"></button>`).join('')}</div>`;
+  }
+  function vpravo() {
+    const zav = (t: string) => `<h2>${t}</h2>`;
+    if (tab === 'ksicht')
+      return (
+        zav('Tvůj ksicht') +
+        `<div class="seg"><button class="${p.zena ? '' : 'on'}" data-z="0">Muž</button><button class="${p.zena ? 'on' : ''}" data-z="1">Žena</button></div>` +
+        VOL.filter(v => !(v[0] === 'vousy' && p.zena))
+          .map(([k, n, L, T]) => {
+            const v = k === 'jizva' ? jizva() : (p.tvar as any)[k],
+              i = Math.max(0, L.indexOf(v)),
+              col = T[0][0] === '#';
+            return `<div class="vo"><span>${n}</span><div>${L.map((_, j) => (col ? `<s class="${j === i ? 'on' : ''}" data-k="${k}" data-i="${j}" style="background:${T[j]}"></s>` : `<u class="${j === i ? 'on' : ''}" data-k="${k}" data-i="${j}" title="${T[j]}"></u>`)).join('')}</div><em>${col ? '' : T[i]}</em></div>`;
+          })
+          .join('') +
+        `<p class="mt">Jizvy, omrzliny a šediny přibydou podle toho, co zažiješ.</p>`
+      );
+    if (tab === 'pov')
+      return (
+        zav('Povolání') +
+        `<div class="kar">${POVOLANI.map(
+          c =>
+            `<button class="pvk ${c.id === p.cls ? 'on' : ''}" data-c="${c.id}" data-tip="${rodem(c.cs, p.zena)}|Umí to jediné: ${c.umi}.|${Object.entries(
+              c.dov
+            )
+              .map(([d, v]) => `${DOV[d as Dov].cs}=${v}`)
+              .join(';')};${mody(c.m)};rubly=${c.rub}">${ic(c.ic)}<div><b>${rodem(c.cs, p.zena)}</b><small>${c.umi}</small></div></button>`
+        ).join('')}</div>`
+      );
+    if (tab === 'rod')
+      return (
+        zav('Kde se vzbudíš') +
+        `<div class="kar kr2">${KRAJE.map(k => `<button class="pvk ${k.id === p.rod ? 'on' : ''}" data-r="${k.id}" data-tip="${k.cs}|${k.pravidlo}: ${k.prav}.|začínáš=${MESTO[k.start].cs};zima=${plus(k.mraz[0]).replace('+', '')}°;léto=${plus(k.mraz[2]).replace('+', '')}°;víš navíc=${k.rodak}">${ic(k.ic)}<div><b>${k.cs}</b><small>${k.prav}</small></div><em class="${k.mraz[0] < -20 ? 'c' : k.mraz[0] > -5 ? 't' : ''}">${String(k.mraz[0]).replace('-', '−')}°</em></button>`).join('')}</div>`
+      );
+    return (
+      zav('Silné a slabé stránky') +
+      `<p class="mt">Silná stojí dva body, slabá dva vrátí.</p><div class="kar st3">${[1, -1]
+        .map(
+          q =>
+            `<div>${STRANKY.filter(s => s.s === q)
+              .map(
+                s =>
+                  `<button class="stk ${q > 0 ? 'si' : 'sl2'} ${p.str.includes(s.id) ? 'on' : ''}" data-s="${s.id}" data-tip="${rodem(s.cs, p.zena)}|${s.t}|${mody(s.m)}|${q > 0 ? 'stojí 2 body' : 'vrátí 2 body'}">${ic(s.ic)}${rodem(s.cs, p.zena)}</button>`
+              )
+              .join('')}</div>`
+        )
+        .join('')}</div>`
+    );
+  }
+  function kresli() {
+    const y = e.querySelector('.vpr .scr')?.scrollTop || 0;
+    box.innerHTML = `<div class="lev">${vlevo()}</div><div class="vpr dk"><div class="scr">${vpravo()}</div><label class="tvr" data-tip="Tvrdý režim|Když umřeš, hra opravdu skončí.||Bez něj tě smrt jen něco stojí.">${ic('skull')}<input type="checkbox" ${p.tvrdy ? 'checked' : ''}>smrt je konec</label><div class="ko">${o.zpet ? `<button class="bt" data-x="zpet">Zpět</button>` : ''}<button class="bt r" data-x="hotovo" ${zbyva(p) < 0 ? 'disabled' : ''}>${ic('bulb')}${o.stafeta ? 'Převzít štafetu' : 'Vzbudit se'}</button></div></div>`;
+    const s = e.querySelector('.vpr .scr');
+    if (s) s.scrollTop = y;
+  }
+  /** Body do mínusu nejdou: ubere z nejvyšší vlastnosti. */
+  const dorovnej = () => {
+    while (zbyva(p) < 0) {
+      const a = AT.reduce((x, y) => (p.a[y] > p.a[x] ? y : x));
+      p.a[a]--;
+    }
+  };
+  const zenska = (z: boolean) => {
+    if (p.zena === z) return;
+    p.zena = z;
+    p.tvar.zena = z ? 1 : undefined;
+    if (z) {
+      p.tvar.vousy = 'ne';
+      if (['jezek', 'kratke', 'ne', undefined].includes(p.tvar.vlasy)) p.tvar.vlasy = 'dlouhe';
+    } else if (['dlouhe', 'cop'].includes(p.tvar.vlasy!)) p.tvar.vlasy = 'kratke';
+    p.name = jmeno(p.rod, z, r);
+  };
+  e.addEventListener('input', ev => {
+    const t = ev.target as HTMLInputElement;
+    if (t.classList.contains('jm')) p.name = t.value.replace(/[<>&"]/g, '').trim();
+    else if (t.type === 'checkbox') p.tvrdy = t.checked;
+  });
+  e.addEventListener('click', ev => {
+    const q = (s: string) => (ev.target as HTMLElement).closest(s) as HTMLElement | null;
+    let x: HTMLElement | null;
+    ev.stopPropagation();
+    if (q('input') || q('label')) return;
+    if ((x = q('[data-x]'))) {
+      const k = x.dataset.x;
+      if (k === 'hotovo') {
+        if (!p.name) p.name = jmeno(p.rod, p.zena, r);
+        audio.sfx('razitko');
+        setTimeout(() => audio.sfx('door'), 420);
+        void (async () => {
+          if (!p.foto || e.querySelector('.fo.vyv')) {
+            const u = await Promise.race([
+              vyfot({ ...p.tvar, zena: p.zena ? 1 : undefined, svetlo: 'foto' }),
+              new Promise<null>(z => setTimeout(z, 4000, null))
+            ]);
+            if (u) p.foto = u;
+          }
+          konec();
+          o.hotovo(p);
+        })();
+        return;
+      }
+      audio.sfx('click');
+      if (k === 'zpet') {
+        konec();
+        return o.zpet!();
+      }
+      if (k === 'jmeno') {
+        p.name = jmeno(p.rod, p.zena, r);
+        audio.sfx('psaci', { vol: 0.7 });
+      } else {
+        Object.assign(p, nahodnyPas(r));
+        kdo = Array.from({ length: 8 }, () => r.int(0, LIDI - 1));
+        dorovnej();
+        void fot();
+      }
+    } else if ((x = q('[data-l]'))) {
+      const i = +x.dataset.l!,
+        t = { ...tvarLidi(i), svetlo: 'foto' as const, hlas: p.tvar.hlas };
+      delete (t as any).hlava;
+      zenska(!!t.zena);
+      p.tvar = t;
+      audio.sfx('paper');
+      void fot();
+    } else if ((x = q('[data-z]'))) {
+      zenska(x.dataset.z === '1');
+      audio.sfx('click');
+      void fot();
+    } else if ((x = q('[data-k]'))) {
+      const k = x.dataset.k as keyof Tvar,
+        i = +x.dataset.i!,
+        v = VOL.find(q => q[0] === k)![2][i];
+      if (k === 'jizva') {
+        p.tvar.jizva = i === 1 ? 1 : undefined;
+        p.tvar.omrzlina = i === 2 ? 1 : undefined;
+        p.tvar.saze = i === 3 ? 1 : undefined;
+      } else (p.tvar as any)[k] = v;
+      audio.sfx('click', { vol: 0.5 });
+      if (k !== 'hlas') void fot();
+    } else if ((x = q('[data-m]'))) p.a[x.dataset.m as Attr]--;
+    else if ((x = q('[data-q]'))) p.a[x.dataset.q as Attr]++;
+    else if ((x = q('[data-c]'))) {
+      p.cls = x.dataset.c!;
+      p.a = { ...POV[p.cls].a };
+      dorovnej();
+      audio.sfx('paper');
+    } else if ((x = q('[data-r]'))) {
+      p.rod = x.dataset.r!;
+      p.name = jmeno(p.rod, p.zena, r);
+      audio.sfx('paper');
+    } else if ((x = q('[data-s]'))) {
+      const s = STR[x.dataset.s!],
+        i = p.str.indexOf(s.id);
+      if (i >= 0) p.str.splice(i, 1);
+      else {
+        const L = p.str.filter(k => STR[k].s === s.s);
+        if (L.length >= 3) p.str.splice(p.str.indexOf(L[0]), 1);
+        p.str.push(s.id);
+      }
+      dorovnej();
+      audio.sfx('paper');
+    } else if ((x = q('[data-p]'))) {
+      tab = x.dataset.p as Tab;
+      audio.sfx('paper', { vol: 0.6 });
+    } else return;
+    kresli();
+  });
+  kresli();
+  void fot();
+  return { p, konec };
+}
+export const PASCSS = `
+.pas{position:absolute;inset:0;z-index:45;background:radial-gradient(circle at 38% 40%,#3a3022f2,#0d0b08fa 78%);overflow:hidden;pointer-events:auto}
+.pas-in{display:grid;grid-template-columns:808px 1fr;gap:24px;align-items:stretch}.pas .lev{display:grid;grid-template-rows:1fr auto;gap:16px;min-height:0}
+.pas .dok{display:grid;grid-template-columns:322px 1fr;transform:rotate(-.7deg);filter:drop-shadow(0 18px 30px #000)}.pas .sit{position:absolute;inset:0;width:100%;height:100%;opacity:.3;pointer-events:none}
+.pas .st1{position:relative;overflow:hidden;border-radius:8px 0 0 8px;box-shadow:inset -26px 0 40px -18px #2a1c0899,inset 0 0 40px #4a34149c}.pas .st2{position:relative;overflow:hidden;border-radius:0 8px 8px 0;padding:16px 24px 10px;box-shadow:inset 26px 0 40px -18px #2a1c0899,inset 0 0 40px #4a34149c;display:flex;flex-direction:column}
+.pas .nad{position:relative;text-align:center;font:27px 'Russo One';letter-spacing:.2em;color:#6b2418;margin-top:18px}
+.pas .fo{position:absolute;left:45px;top:66px;width:232px;height:290px;padding:8px;background:#ece4cb;box-shadow:0 3px 10px #0007;cursor:pointer}.pas .fo i{display:block;width:100%;height:100%;background:#1c1712 center/cover;filter:sepia(.24) saturate(.88);transition:filter .5s}.pas .fo.vyv i{filter:sepia(1) blur(5px) brightness(.55)}.pas .fo.vyv:after{content:'';position:absolute;inset:8px;background:linear-gradient(100deg,#0000 30%,#ffb35a55 50%,#0000 70%);background-size:220% 100%;animation:vyv 1.1s linear infinite}@keyframes vyv{from{background-position:120% 0}to{background-position:-120% 0}}
+.pas .raz{position:absolute;left:176px;top:282px;width:132px;transform:rotate(-14deg);opacity:.72;pointer-events:none}
+.pas .pod{position:absolute;left:26px;right:26px;bottom:52px;display:flex;align-items:center;gap:6px;border-bottom:1.5px dotted #6b5227}.pas .pod svg{font-size:20px;color:#7a6236}.pas .jm{flex:1;min-width:0;background:none;border:0;outline:0;font:400 21px 'Russo One';color:#22304a;padding:6px 0}.pas .kost{font-size:26px;padding:6px;color:#6b2418}.pas .kost svg{font-size:26px;color:inherit}
+.pas .pol{position:relative;display:grid;gap:3px}.pas .po{display:block;text-align:left;border-bottom:1.5px dotted #6b5227;padding:6px 8px;border-radius:3px;width:100%}.pas .po:hover{background:#6b241814}.pas .po.on{background:#6b24181f;box-shadow:inset 3px 0 0 #a8322a}.pas .po small{display:block;font:14px 'PT Mono';color:#7a6236}.pas .po b{font:400 20px/1.15 'Russo One';color:#241808;display:block}.pas .po i{display:block;font:normal 16px/1.2 'PT Sans Narrow';color:#3f5a18;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pas .po.sl2 i{color:#8c2a1a}
+.pas .vyb{position:relative;margin-top:7px}.pas .vyb small{font:14px 'PT Mono';color:#7a6236}.pas .vyb>div{display:flex;gap:4px;align-items:center;margin-top:3px}.pas .vyb .it.s{width:43px;height:43px}.pas .vyb b{font:400 17px 'Russo One';color:#4a3214;margin-left:auto}.pas .vlj{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:6px 8px;margin-top:auto}.pas .vl{display:flex;align-items:center;justify-content:space-between;background:#2a1c0a14;border-radius:4px;box-shadow:inset 0 0 0 1px #6b522733}.pas .vl div{display:grid;grid-template-columns:auto auto;gap:0 6px;align-items:center;justify-content:center;font:20px 'Russo One';color:#2a1c0a;padding:5px 0}.pas .vl svg{font-size:20px;color:#6b2418}.pas .vl b{font-weight:400}.pas .vl small{grid-column:1/3;font:14px 'PT Sans Narrow';color:#5a4520;text-align:center}.pas .vl button{width:32px;height:46px;font:22px 'Russo One';color:#6b2418}.pas .vl button:hover{background:#6b24181f}.pas .vl button:disabled{opacity:.25}.pas .zb{position:relative;text-align:center;font:15px 'PT Mono';color:#4f6b1a;margin-top:5px}.pas .zb.no{color:#a3301c}
+.pas .nah{border-radius:5px;padding:9px 11px;display:flex;gap:8px;align-items:center}.pas .kk{width:86px;height:92px;display:grid;place-items:center;align-content:center;gap:4px;border-radius:4px;background:linear-gradient(#7c2a22,#4d1612);color:#ffe3bd;box-shadow:inset 0 0 0 1px #a8493c}.pas .kk svg{font-size:42px}.pas .kk span{font:15px 'Russo One'}.pas .kk:hover,.pas .th:hover{filter:brightness(1.2)}.pas .th{flex:1;aspect-ratio:4/5;max-width:82px;border-radius:3px;box-shadow:0 0 0 1px #6b705c,0 2px 6px #000}
+.pas .vpr{border-radius:5px;padding:16px 18px;display:flex;flex-direction:column;min-height:0}.pas .vpr h2{font-size:23px;color:#f1e2b0;margin-bottom:8px}.pas .vpr .scr{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:4px}.pas .mt{font:16px/1.25 'PT Sans Narrow';color:#b3a67f;margin:8px 0}
+.pas .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}.pas .seg button{padding:8px;border-radius:3px;font:15px 'Russo One';color:#b3a67f;box-shadow:inset 0 0 0 1px #5d6552}.pas .seg .on{background:#7c2a22;color:#ffe3bd}
+.pas .vo{display:grid;grid-template-columns:64px 1fr 66px;align-items:center;height:35px;font:16px 'PT Mono';color:#d8cda6}.pas .vo div{display:flex;gap:5px;align-items:center}.pas .vo em{font:normal 14px 'PT Sans Narrow';color:#a59a78;text-align:right}.pas .vo u{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #8b825f;cursor:pointer;margin:4px 1px}.pas .vo u:hover{background:#ffcf7a66}.pas .vo u.on{background:#ffcf7a;box-shadow:0 0 10px #ffb35a}.pas .vo s{width:23px;height:23px;border-radius:3px;box-shadow:inset 0 0 0 1px #0008;cursor:pointer}.pas .vo s.on{box-shadow:0 0 0 2px #ffcf7a,0 0 10px #ffb35a88}
+.pas .kar{display:grid;gap:5px}.pas .pvk{display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center;text-align:left;padding:6px 9px;border-radius:4px;box-shadow:inset 0 0 0 1px #5d6552;min-height:52px}.pas .pvk svg{font-size:32px;color:#d9b45a}.pas .pvk b{display:block;font:400 16px 'Russo One';color:#e6d9ae}.pas .pvk small{font:15px/1.1 'PT Sans Narrow';color:#b3a67f}.pas .pvk:hover{background:#ffffff0f}.pas .pvk.on{background:linear-gradient(90deg,#7c2a22aa,#7c2a2233);box-shadow:inset 0 0 0 1px #c9604a}.pas .kr2{gap:4px}.pas .kr2 .pvk{min-height:37px;padding:1px 9px}.pas .kr2 svg{font-size:26px}.pas .pvk em{font:normal 15px 'Russo One';color:#b3a67f}.pas .pvk em.c{color:#8fc7ff}.pas .pvk em.t{color:#ffb35a}
+.pas .st3{grid-template-columns:1fr 1fr;gap:6px}.pas .stk{display:flex;gap:7px;align-items:center;width:100%;min-height:36px;padding:3px 7px;margin-bottom:4px;border-radius:3px;font:15px/1.05 'PT Sans Narrow';text-align:left;color:#d8cda6;box-shadow:inset 0 0 0 1px #5d6552}.pas .stk svg{font-size:20px;flex:none}.pas .stk.si svg{color:#a9d06a}.pas .stk.sl2 svg{color:#ff9a7a}.pas .stk:hover{background:#ffffff0f}.pas .stk.on.si{background:#4c6426;color:#f2f6d2}.pas .stk.on.sl2{background:#7c2a22;color:#ffe3bd}
+.pas .tvr{display:flex;align-items:center;gap:7px;font:15px 'PT Mono';color:#a59a78;margin:9px 0;cursor:pointer}.pas .tvr svg{font-size:18px}.pas .tvr input{accent-color:#a8322a;width:17px;height:17px}.pas .ko{display:flex;gap:8px}.pas .ko .bt.r{flex:1;min-height:54px;font-size:19px}
+@media(max-width:759px){.pas{overflow-y:auto}.pas-in{display:block;padding:10px}.pas .dok{display:block;transform:none}.pas .st1{height:430px;border-radius:8px}.pas .st2{border-radius:8px;margin-top:8px}.pas .fo{left:50%;margin-left:-116px}.pas .vpr{margin-top:10px}.pas .vpr .scr{max-height:none}.pas .nah{overflow-x:auto}.pas .th{flex:none;width:64px}}
+`;

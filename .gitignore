@@ -1,0 +1,10 @@
+# sestavená hra (dělá ji npm run build)
+/SovietExperience.html
+hra/dist/
+hra/node_modules/
+hra/.tmp/
+
+# místní věci, které do veřejného repa nepatří
+/archiv/
+/.claude/
+.DS_Store

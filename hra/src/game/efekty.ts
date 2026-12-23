@@ -1,0 +1,173 @@
+// Obrazové efekty v boji: kouř, oheň, výbuch, kruh pod chystanou ránou. Pravidla (kdo je v kouři a v ohni) počítá taky.
+import * as THREE from 'three';
+import type { Game } from './game';
+import type { Unit } from './units';
+let TEX: THREE.Texture | null = null;
+const chuchvalec = () => {
+  if (TEX) return TEX;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d')!;
+  for (let i = 0; i < 26; i++) {
+    const a = Math.random() * 6.28,
+      r = Math.random() * 30,
+      R = 14 + Math.random() * 26,
+      px = 64 + Math.cos(a) * r,
+      py = 64 + Math.sin(a) * r,
+      g = x.createRadialGradient(px, py, 0, px, py, R);
+    g.addColorStop(0, 'rgba(255,255,255,.22)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 128, 128);
+  }
+  return (TEX = new THREE.CanvasTexture(c));
+};
+interface Oblak {
+  x: number;
+  z: number;
+  r: number;
+  kol: number;
+  g: THREE.Group;
+}
+interface Plamen {
+  x: number;
+  z: number;
+  kol: number;
+  g: THREE.Group;
+  L: any;
+}
+export class Efekty {
+  kourim: Oblak[] = [];
+  hori: Plamen[] = [];
+  private plany = new Map<Unit, THREE.Object3D>();
+  constructor(public G: Game) {}
+  private sprajt(col: number, op: number, add = false) {
+    return new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: chuchvalec(),
+        color: col,
+        transparent: true,
+        opacity: op,
+        depthWrite: false,
+        ...(add ? { blending: THREE.AdditiveBlending } : {})
+      })
+    );
+  }
+  kour(x: number, z: number, r: number, kol: number, col = 0xb9bcb8) {
+    const g = new THREE.Group(),
+      y = this.G.lvl.y;
+    for (let i = 0; i < 16; i++) {
+      const s = this.sprajt(col, 0.62),
+        a = Math.random() * 6.28,
+        d = Math.sqrt(Math.random()) * r * 0.8;
+      s.position.set(x + 0.5 + Math.cos(a) * d, y + 0.5 + Math.random() * 1.3, z + 0.5 + Math.sin(a) * d);
+      s.scale.setScalar(1.6 + Math.random() * 1.4);
+      s.userData = { a: Math.random() * 6, v: 0.2 + Math.random() * 0.3 };
+      g.add(s);
+    }
+    this.G.e.scene.add(g);
+    this.kourim.push({ x, z, r, kol, g });
+  }
+  ohen(x: number, z: number, kol: number) {
+    const g = new THREE.Group(),
+      y = this.G.lvl.y;
+    for (let i = 0; i < 12; i++) {
+      const s = this.sprajt(i % 3 ? 0xff7a2a : 0xffc04a, 0.8, true),
+        a = Math.random() * 6.28,
+        d = Math.random() * 1.1;
+      s.position.set(x + 0.5 + Math.cos(a) * d, y + 0.35 + Math.random() * 0.4, z + 0.5 + Math.sin(a) * d);
+      s.scale.setScalar(0.7 + Math.random() * 0.7);
+      s.userData = { a: Math.random() * 6, v: 5 + Math.random() * 5, y: s.position.y, o: s.scale.x };
+      g.add(s);
+    }
+    this.G.e.scene.add(g);
+    const L = { x: x + 0.5, y: y + 1.2, z: z + 0.5, color: 0xff8a3a, int: 70, dist: 12, prio: 98, flicker: 0.6 };
+    this.G.e.lamps.unshift(L as any);
+    this.hori.push({ x, z, kol, g, L });
+  }
+  vybuch(x: number, z: number) {
+    const L: any = { x: x + 0.5, y: this.G.lvl.y + 1.4, z: z + 0.5, color: 0xffc07a, int: 160, dist: 18, prio: 99 };
+    this.G.e.lamps.unshift(L);
+    setTimeout(() => (this.G.e.lamps = this.G.e.lamps.filter(l => l !== L)), 140);
+    this.kour(x, z, 1.4, 1, 0x8a8580);
+  }
+  zar(x: number, z: number) {
+    const L: any = { x: x + 0.5, y: this.G.lvl.y + 1.8, z: z + 0.5, color: 0xffe8d0, int: 220, dist: 24, prio: 99 };
+    this.G.e.lamps.unshift(L);
+    setTimeout(() => (this.G.e.lamps = this.G.e.lamps.filter(l => l !== L)), 700);
+  }
+  vOhni(x: number, z: number) {
+    return this.hori.some(o => Math.hypot(o.x - x, o.z - z) < 1.5);
+  }
+  /** Jde pohled z a do b přes kouř? */
+  vKouri(ax: number, az: number, bx: number, bz: number) {
+    return this.kourim.some(o => {
+      if (o.g.userData.dekor) return false;
+      const dx = bx - ax,
+        dz = bz - az,
+        l = dx * dx + dz * dz || 1,
+        t = Math.max(0, Math.min(1, ((o.x - ax) * dx + (o.z - az) * dz) / l));
+      return Math.hypot(ax + dx * t - o.x, az + dz * t - o.z) < o.r * 0.9;
+    });
+  }
+  /** Červený kruh pod místem, kam dopadne chystaná rána, nebo čára od odstřelovače. */
+  plan(u: Unit) {
+    this.zrusPlan(u);
+    const p = u.plan!,
+      y = this.G.lvl.y + 0.07,
+      m = new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+    let o: THREE.Object3D;
+    if (p.t === 'hod') {
+      o = new THREE.Mesh(new THREE.RingGeometry(1.35, 1.6, 40).rotateX(-Math.PI / 2), m);
+      o.position.set(p.x + 0.5, y, p.z + 0.5);
+    } else {
+      const l = Math.hypot(p.x + 0.5 - u.px, p.z + 0.5 - u.pz);
+      o = new THREE.Mesh(new THREE.PlaneGeometry(0.07, l).rotateX(-Math.PI / 2), m);
+      o.position.set((u.px + p.x + 0.5) / 2, y + 0.9, (u.pz + p.z + 0.5) / 2);
+      o.rotation.y = Math.atan2(p.x + 0.5 - u.px, p.z + 0.5 - u.pz);
+    }
+    this.G.e.scene.add(o);
+    this.plany.set(u, o);
+  }
+  zrusPlan(u: Unit) {
+    this.plany.get(u)?.removeFromParent();
+    this.plany.delete(u);
+  }
+  /** Konec kola: kouř řídne, oheň dohořívá. */
+  kolo() {
+    for (const o of [...this.kourim])
+      if (--o.kol <= 0) {
+        o.g.removeFromParent();
+        this.kourim.splice(this.kourim.indexOf(o), 1);
+      }
+    for (const o of [...this.hori])
+      if (--o.kol <= 0) {
+        o.g.removeFromParent();
+        this.G.e.lamps = this.G.e.lamps.filter(l => l !== o.L);
+        this.hori.splice(this.hori.indexOf(o), 1);
+      }
+  }
+  tick() {
+    const t = performance.now() / 1000;
+    for (const o of this.kourim)
+      for (const s of o.g.children as THREE.Sprite[]) {
+        s.material.rotation = Math.sin(t * s.userData.v + s.userData.a) * 0.6;
+        s.position.y += Math.sin(t * 0.8 + s.userData.a) * 0.0012;
+      }
+    for (const o of this.hori)
+      for (const s of o.g.children as THREE.Sprite[]) {
+        const k = 0.5 + 0.5 * Math.sin(t * s.userData.v + s.userData.a);
+        s.position.y = s.userData.y + k * 0.28;
+        s.scale.setScalar(s.userData.o * (0.75 + k * 0.45));
+      }
+    for (const o of this.plany.values()) ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.25 * Math.sin(t * 6);
+  }
+  konec() {
+    for (const o of [...this.kourim, ...this.hori]) o.g.removeFromParent();
+    const L = new Set(this.hori.map(o => o.L));
+    this.G.e.lamps = this.G.e.lamps.filter(l => !L.has(l));
+    this.kourim = [];
+    this.hori = [];
+    for (const u of [...this.plany.keys()]) this.zrusPlan(u);
+  }
+}

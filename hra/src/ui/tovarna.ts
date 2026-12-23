@@ -1,0 +1,297 @@
+// Okna továrny: strom výzkumu a hala ve vchodě.
+import type { Ui } from './ui';
+import { S, has, it, add, mk } from '../core/state';
+import { VYZKUM, UZEL, VETVE, STAVBY, HALA, VYKRESY, Uzel } from '../data/vyroba';
+import { barvy, cil, davek, hotovoD, maVyz, otevreny, stupenN, vyndej, zacni, zarad } from '../game/vyzkum';
+import { skl } from '../game/yard';
+import { ic, im, por, obr } from './kit';
+import { T } from './rozhovor';
+import { audio } from '../audio/audio';
+import { thumbs } from '../world/yardview';
+import * as tov from '../game/tovarna';
+export const TOVCSS = `
+.vz{width:min(1340px,calc(100vw - 50px));display:flex;flex-direction:column;gap:9px}.vz .hl{display:flex;gap:14px;align-items:center}.vz .hl small{font:15px 'PT Mono';color:#cfc7a6;margin:0 54px 0 auto}.vz .zas{display:flex;gap:4px;margin-left:10px}.vz .zas span{display:flex;align-items:center;gap:3px;font:15px 'PT Sans Narrow';font-weight:700;color:#e9dfba;padding:0 9px 0 3px;height:30px;border-radius:3px;background:#1b1f18;box-shadow:inset 0 0 0 1px #474c3d}.vz .zas .im{width:28px;height:28px}.vz .zas .no{color:#8d8872}.vz .zas .no .im{opacity:.5}
+.vz .ted{display:flex;align-items:center;gap:14px;padding:9px 14px;border-radius:4px;background:linear-gradient(#3a4130,#262b20);box-shadow:inset 0 0 0 1px #5d6552;color:#e9dfba;min-height:74px}.vz .ted>i{width:62px;height:56px;flex:none;background:center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:40px;color:#d9c98e}.vz .ted>div:nth-child(2){flex:1;min-width:150px}.vz .ted b{font:19px 'Russo One';font-weight:400}.vz .ted p{margin:1px 0 5px;font:15px 'PT Sans Narrow';color:#cfc7a6}.vz .vbar{height:10px;border-radius:5px;background:#11140f;box-shadow:inset 0 0 0 1px #4b5040;overflow:hidden}.vz .vbar i{display:block;height:100%;background:linear-gradient(90deg,#9a7a28,#ffd062)}.vz .cis{display:flex;flex-direction:column;gap:3px;font:15px 'PT Mono';white-space:nowrap}.vz .cis .no{color:#ff9a78}.vz .ted .bar{display:flex;gap:7px;background:none;box-shadow:none}.vz .ted .c1{color:#e9dfba;display:flex;align-items:center;font:16px 'Russo One'}.vz .ted .c1.no{color:#ff9a78}.vz .ted .c1 .im{width:36px;height:36px}.vz .ted .bt .im{width:28px;height:28px;margin:-6px 0}.vz .fr{min-width:34px;height:34px;border-radius:17px;background:#6b4a1c;box-shadow:inset 0 0 0 1px #e0b64c;font:16px/34px 'Russo One';text-align:center;cursor:help}
+.vz .vs{position:relative;display:grid;grid-template-columns:96px repeat(8,1fr);gap:9px 15px;padding:12px;border-radius:4px;background:radial-gradient(circle at 60% 20%,#31362b,#171a15 80%);box-shadow:inset 0 0 0 1px #474c3d;max-height:calc(100vh - 262px);overflow:auto}
+.vz .vs svg.sp{position:absolute;inset:0;pointer-events:none;overflow:visible}.vz .rd{display:flex;align-items:center;gap:6px;font:15px 'Russo One';color:#d9c98e}.vz .rd svg{font-size:23px;flex:none}
+.vz .uz{position:relative;z-index:1;height:74px;border-radius:4px;background:#23271f;box-shadow:inset 0 0 0 1px #4b5040;color:#e9dfba;cursor:pointer;padding:5px 6px 4px;overflow:hidden;min-width:0}.vz .uz b{display:block;font:13px 'Russo One';font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}.vz .uz .dl{display:flex;align-items:center;gap:4px;height:48px;margin-top:1px}.vz .uz .dl>i{width:50px;height:50px;flex:none;background:center/contain no-repeat;display:flex;align-items:center;justify-content:center;color:#c9b77a;font-size:31px}
+.vz .uz .ce{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font:16px 'PT Sans Narrow';font-weight:700;min-width:0}.vz .uz .ce u{text-decoration:none;line-height:1}.vz .uz .ce span{display:flex;gap:2px}.vz .uz .ce span i{width:9px;height:13px;border-radius:2px;box-shadow:inset 0 0 0 1px #ffffff59,0 1px 2px #0008}.vz .uz .ce svg{font-size:24px;color:#c7dd8a}.vz .uz em{position:absolute;right:4px;top:22px;min-width:20px;height:20px;border-radius:10px;background:#4d6b2a;font:13px/20px 'Russo One';font-style:normal;text-align:center}.vz .uz em.po{background:#8a5a1c}.vz .uz s{position:absolute;left:0;bottom:0;height:4px;background:#ffd062}
+.vz .uz.za{opacity:.62;filter:saturate(.35)}.vz .uz.ma{background:linear-gradient(#48522e,#2b321d);box-shadow:inset 0 0 0 1px #8ea04f;cursor:default}.vz .uz.fr{box-shadow:inset 0 0 0 2px #a9773a}.vz .uz.ot{box-shadow:inset 0 0 0 1px #b9a86a}.vz .uz.jd{box-shadow:inset 0 0 0 2px #e0b64c,0 0 18px #e0a83c55;animation:vzp 1.9s ease-in-out infinite}.vz .uz:hover{filter:brightness(1.18)}
+@keyframes vzp{50%{box-shadow:inset 0 0 0 2px #ffdc7d,0 0 26px #ffc34d88}}.vz .uz.ny{animation:vzn .9s ease-out}@keyframes vzn{0%{filter:brightness(3.4)}}
+.ha{width:min(860px,calc(100vw - 50px));display:grid;grid-template-columns:190px 1fr;gap:14px}.ha .du{position:relative;border-radius:4px;background:linear-gradient(#26303a,#151a1f);display:flex;flex-direction:column-reverse;padding:12px 26px 0;min-height:330px;justify-content:flex-start;gap:4px}.ha .pa{height:40px;border-radius:2px;background:#3a3f3a;box-shadow:inset 0 0 0 1px #575c50;display:flex;align-items:center;justify-content:space-evenly}.ha .pa i{width:20px;height:22px;background:#12171b;box-shadow:inset 0 0 0 2px #2a302c}.ha .pa.ha1{background:#4c4a38}.ha .pa.ha1 i{background:#ffd37a;box-shadow:0 0 12px #ffb74a}.ha .pa.ob i{background:#ffb35a}.ha .pa svg{font-size:20px;color:#241c0c}.ha .pa.nx{outline:2px dashed #e0b64c;outline-offset:-2px}
+.ha .hpr{display:flex;flex-direction:column;gap:10px;min-width:0}.ha .hpr>div{border-radius:3px;padding:10px 12px}.ha .vy{display:flex;flex-wrap:wrap;gap:5px}.ha .pp.ac3 .cst .c1{color:#41581c;text-shadow:none}.ha .pp.ac3 .cst .c1.no{color:#a3301c}.ha .hpr>div:first-child{padding-right:44px}.ha .to{display:flex;align-items:center;gap:10px;font:17px 'Russo One'}.ha .to .c1{display:inline-flex;align-items:center}.ha .to small{font:15px 'PT Mono';margin-left:auto}.ha .mi{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ha .mi .por{width:50px;height:50px;cursor:pointer;border-radius:50%}.ha .mi .por.on{box-shadow:0 0 0 3px #e0b64c}.ha .sta{font:16px 'PT Mono'}.ha .sta.no{color:#a3301c}
+@media(max-width:1000px){.vz .vs{grid-template-columns:40px repeat(8,112px)}.vz .rd span{display:none}.vz .ted{flex-wrap:wrap}.ha{grid-template-columns:1fr}.ha .du{min-height:0;display:none}}
+`;
+/** Strom výzkumu: nahoře na čem ústavy dělají, dole všechno, co ještě jde objevit. Klik dá uzel do fronty i s tím, co mu chybí. */
+const BARVA: Record<string, string> = {
+  v_cerv: '#cf3a22',
+  v_zel: '#2f9150',
+  v_modr: '#2f6fd6',
+  v_cern: '#15171a',
+  v_zlat: '#e3a92c',
+  v_hvez: '#7a5ad6'
+};
+export function vyzkumOkno(ui: Ui, kam = '') {
+  const G = ui.G,
+    pic = thumbs(G.e),
+    e = ui.win('vyzkum', '<div class="vz"></div>').firstElementChild as HTMLElement,
+    velke = (t: string) => t[0].toUpperCase() + t.slice(1),
+    ikona = (u: Uzel) => (u.d[0] ? `<i style="background-image:url(${pic[u.d[0]]})"></i>` : `<i>${ic(u.ic)}</i>`),
+    cena = (u: Uzel) =>
+      `<u>${davek(u)}×</u><span>${barvy(u)
+        .map(i => `<i style="background:${BARVA[i]}"></i>`)
+        .join('')}</span>`;
+  let nove = '';
+  /** Karta nahoře: co se zkoumá, jak rychle a co k tomu chybí. */
+  const nahore = () => {
+    const u = cil(),
+      Y = G.yard,
+      ust = tov.ustavu(G),
+      kresl = Y?.tally('kreslirna') || 0,
+      rucne = `<button class="bt" data-kr="1" ${G.can(tov.RUKA.z) ? '' : 'disabled'} ${T(
+        'Nakreslit ručně',
+        `Jeden červený výkres za ${tov.RUKA.min} minut.`,
+        tov.RUKA.z.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string])
+      )}>${im('v_cerv')}Nakreslit ručně</button>`;
+    if (!u)
+      return `<div class="ted"><i>${ic('vyzkum')}</i><div><b>${ust ? 'Ústav čeká na úkol' : 'Výzkum běží v ústavu'}</b><p>${ust ? 'Klikni na uzel. Co mu chybí, zařadí se samo.' : `Výkresy dělá Kreslírna, ústav z nich udělá výzkum. ${kresl ? 'Kreslírnu už máš.' : 'Obě najdeš v záložce Věda.'}`}</p></div>${ust || kresl ? rucne : ''}</div>`;
+    const n = davek(u),
+      h = hotovoD(u),
+      v = Y ? Y.zaMin(300).v : 0,
+      F = S.vyzF || [];
+    return `<div class="ted">${ikona(u)}<div><b>${u.cs}${u.nek ? ' ' + (stupenN(u.id) + 1) : ''}</b><p>${velke(u.h)}.</p><div class="vbar"><i style="width:${Math.min(100, (h / n) * 100)}%"></i></div></div><div class="cis"><span ${T('Hotovo', 'Dávka je po jednom výkresu od každé barvy.')}>${Math.floor(h)} z ${n}</span><span class="${v ? '' : 'no'}" ${T('Tempo', 'Víc ústavů, moduly a rozhlas výzkum zrychlí.', [['ústavů tady', String(ust)]])}>${v ? `${v.toFixed(1).replace('.', ',')} za min · ${zbyva((n - h) / v)}` : ust ? 'stojí, chybí výkresy' : 'chybí Ústav'}</span></div><div class="bar">${barvy(
+      u
+    )
+      .map(i => `<span class="c1 ${skl(i) ? '' : 'no'}" ${T(it(i).cs, odkud(i), [['v zásobách', String(skl(i))]])}>${im(i)}${skl(i)}</span>`)
+      .join(
+        ''
+      )}</div>${barvy(u).includes('v_cerv') ? rucne : ''}${F.length ? `<div class="fr" ${T('Fronta', F.map(x => UZEL[x].cs).join(', ') + '.')}>+${F.length}</div>` : ''}</div>`;
+  };
+  const kresli = () => {
+    const L = VYZKUM.filter(u => !u.nek),
+      n = L.filter(u => maVyz(u.id)).length,
+      F = S.vyzF || [],
+      c = cil(),
+      sc = e.querySelector('.vs')?.scrollTop || 0;
+    e.innerHTML = `<div class="hl"><h2>${ic('vyzkum').replace('class="i"', 'class="i" style="display:inline-block;vertical-align:-3px"')} VÝZKUM</h2><div class="zas">${VYKRESY.map(i => `<span class="${skl(i) ? '' : 'no'}" ${T(it(i).cs, odkud(i), [['v zásobách', String(skl(i))]])}>${im(i)}${skl(i)}</span>`).join('')}</div><small>${n} z ${L.length}</small></div>${nahore()}<div class="vs">${VETVE.map(
+      ([v, cs, i], r) =>
+        `<div class="rd" style="grid-row:${r + 1};grid-column:1">${ic(i)}<span>${cs}</span></div>` +
+        VYZKUM.filter(u => u.v === v)
+          .map(u => {
+            const ma = maVyz(u.id) && !u.nek,
+              ot = otevreny(u),
+              f = F.indexOf(u.id),
+              st = ma ? 'ma' : c === u ? 'jd' : f >= 0 ? 'fr' : ot ? 'ot' : 'za',
+              p = hotovoD(u) / davek(u);
+            return `<div class="uz ${st} ${nove === u.id ? 'ny' : ''}" data-u="${u.id}" style="grid-row:${r + 1};grid-column:${u.x + 2}" ${T(
+              u.cs,
+              velke(u.h) + '.',
+              ma
+                ? []
+                : [
+                    ['dávek', String(davek(u))],
+                    ...barvy(u).map(i => [it(i).cs, 'máš ' + skl(i)] as [string, string]),
+                    ['na jednu dávku', u.t + ' s']
+                  ],
+              ma
+                ? 'Hotovo.'
+                : c === u
+                  ? 'Právě se zkoumá. Klik: zrušit.'
+                  : f >= 0
+                    ? `Ve frontě ${f + 1}. Klik: vyndat.`
+                    : ot
+                      ? c
+                        ? 'Klik: do fronty. Shift: začít hned.'
+                        : 'Klik: začít.'
+                      : 'Nejdřív: ' +
+                        u.po
+                          .filter(p => !maVyz(p))
+                          .map(p => UZEL[p].cs)
+                          .join(', ') +
+                        '. Klik zařadí i to.'
+            )}><b>${u.cs}</b><div class="dl">${ikona(u)}<span class="ce">${ma ? ic('check') : cena(u)}</span></div>${u.nek && stupenN(u.id) ? `<em>${stupenN(u.id)}</em>` : f >= 0 ? `<em class="po">${f + 1}</em>` : ''}${!ma && p > 0 ? `<s style="width:${Math.min(100, p * 100)}%"></s>` : ''}</div>`;
+          })
+          .join('')
+    ).join('')}<svg class="sp"></svg></div>`;
+    (e.querySelector('.vs') as HTMLElement).scrollTop = sc;
+    cary();
+  };
+  /** Spojnice mezi uzly podle toho, kde opravdu stojí. */
+  const cary = () => {
+    const vs = e.querySelector('.vs') as HTMLElement,
+      sv = e.querySelector('svg.sp') as SVGElement,
+      b0 = obr(vs),
+      P = (id: string) => {
+        const b = obr(vs.querySelector(`[data-u="${id}"]`)!);
+        return {
+          l: b.left - b0.left + vs.scrollLeft,
+          r: b.right - b0.left + vs.scrollLeft,
+          y: (b.top + b.bottom) / 2 - b0.top + vs.scrollTop,
+          x: (b.left + b.right) / 2 - b0.left + vs.scrollLeft,
+          t: b.top - b0.top + vs.scrollTop,
+          d: b.bottom - b0.top + vs.scrollTop
+        };
+      };
+    let o = '';
+    for (const u of VYZKUM)
+      for (const p of u.po) {
+        const a = P(p),
+          c = P(u.id),
+          ok = maVyz(p),
+          st = `fill="none" stroke="${ok ? '#b9c86a' : '#55594a'}" stroke-width="${ok ? 2.2 : 1.4}" ${ok ? '' : 'stroke-dasharray="5 5"'} opacity="${UZEL[p].v === u.v ? 0.95 : 0.4}"`;
+        if (Math.abs(a.y - c.y) < 4) o += `<path d="M${a.r} ${a.y}L${c.l} ${c.y}" ${st}/>`;
+        else if (c.l >= a.r - 2) {
+          const m = (a.r + c.l) / 2;
+          o += `<path d="M${a.r} ${a.y}C${m} ${a.y},${m} ${c.y},${c.l} ${c.y}" ${st}/>`;
+        } else {
+          const dolu = c.y > a.y,
+            y0 = dolu ? a.d : a.t,
+            y1 = dolu ? c.t : c.d,
+            m = dolu ? y1 - 5 : y1 + 5;
+          o += `<path d="M${a.x} ${y0}C${a.x} ${m},${c.x} ${y0},${c.x} ${y1}" ${st}/>`;
+        }
+      }
+    sv.setAttribute('width', String(vs.scrollWidth));
+    sv.setAttribute('height', String(vs.scrollHeight));
+    sv.innerHTML = o;
+  };
+  kresli();
+  if (kam) {
+    const u = e.querySelector(`[data-u="${kam}"]`) as HTMLElement;
+    u?.classList.add('ny');
+    u?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+  e.addEventListener('click', ev => {
+    const t = ev.target as HTMLElement,
+      kr = t.closest('[data-kr]') as HTMLButtonElement;
+    if (kr) {
+      if (kr.disabled) return;
+      if (tov.nakresli(G)) {
+        // v ústavu se hodí hned
+        for (const m of G.yard?.y.m || []) if (m.k === 'ustav') G.yard.naplnit(m);
+        ui.toast('Výkres hotový', 'rys', 1);
+        ui.hud();
+        G.checkGoals();
+      }
+      return kresli();
+    }
+    const id = (t.closest('[data-u]') as HTMLElement)?.dataset.u,
+      u = id && UZEL[id];
+    if (!u || (maVyz(id) && !u.nek)) return;
+    nove = id;
+    if (cil() === u || S.vyzF?.includes(id)) {
+      vyndej(id);
+      nove = '';
+    } else if (ev.shiftKey && otevreny(u)) zacni(id);
+    else {
+      const n = zarad(id);
+      if (n > 1) ui.toast(`Ve frontě přibylo ${n} výzkumů`, 'vyzkum', 1);
+    }
+    audio.sfx('click');
+    if (G.yard) G.yard.znovu = true;
+    G.save();
+    kresli();
+    ui.hud();
+    G.checkGoals();
+  });
+}
+/** Hodiny do konce, česky a zaokrouhleně: minuta na dvoře je hodina ve hře. */
+const zbyva = (h: number) => (h < 1 ? 'do hodiny' : h < 48 ? `asi ${Math.round(h)} h` : `asi ${Math.round(h / 24)} dní`);
+/** Kdo který výkres kreslí. */
+const odkud = (i: string) => {
+  const r = STAVBY.kreslirna!.recs!.find(q => q.out === i);
+  return r
+    ? 'Kreslírna: ' + r.in.map(([a, n]) => (n > 1 ? n + '× ' : '') + it(a).cs.toLowerCase()).join(', ') + '.'
+    : 'Hvězdný výkres pošle jen družice.';
+};
+/** Hala: která patra vyrábějí, co, kdo je vede. */
+export function halaOkno(ui: Ui, k: string) {
+  const G = ui.G,
+    pic = thumbs(G.e),
+    e = ui.win('hala', '<div class="ha"></div>').firstElementChild as HTMLElement;
+  let sig = '';
+  const kresli = () => {
+    if (!e.isConnected) return false;
+    const h = G.c.haly?.[k],
+      Y = G.yard,
+      max = tov.halaMax(G, k),
+      patra = tov.patraVchodu(G, k),
+      c = tov.cenaPatra(h),
+      R = h ? Y.halaRec(h) : undefined,
+      n = Y.nets[Y.halaNet.get(k) ?? -1],
+      tempo = h && R ? (Y.halaTempo(k, h) / R.t) * 60 * R.n : 0,
+      st = !h
+        ? ['Zatím prázdný vchod', '']
+        : h.st === 'jede'
+          ? ['Jede', '']
+          : h.st === 'plno'
+            ? ['Sklad je plný', 'no']
+            : h.st?.startsWith('ceka')
+              ? ['Chybí ' + it(h.st.slice(5)).cs.toLowerCase(), 'no']
+              : ['Vyber výrobek', 'no'],
+      M = h ? tov.mistri(G, h) : [];
+    const s = `<div class="du">${Array.from({ length: Math.min(patra, 9) }, (_, i) => {
+      const ob = G.c.own.some(o => o.startsWith(k + '/' + i + '/')),
+        hala = !!h && i < h.n;
+      return `<div class="pa ${hala ? 'ha1' : ob ? 'ob' : ''} ${!hala && h && i === h.n && max > h.n ? 'nx' : ''}">${hala ? ic('gears') : '<i></i><i></i><i></i>'}</div>`;
+    }).join(
+      ''
+    )}</div><div class="hpr"><div class="pp"><div class="to"><b>${h ? 'Hala, ' + h.n + (h.n === 1 ? ' patro' : h.n < 5 ? ' patra' : ' pater') : 'Vchod'}</b><small class="sta ${st[1]}">${st[0]}</small></div></div>${
+      h
+        ? `<div class="pp"><div class="vy">${tov
+            .vyrobyHaly()
+            .flatMap(q => Y.umim(STAVBY[q]!.recs || []).map((r, i) => ({ q, r, i })))
+            .map(
+              ({ q, r, i }) =>
+                `<button class="it s ${h.k === q && h.rec === i ? 'sel' : ''}" data-r="${q}:${i}" ${T(it(r.out).cs, STAVBY[q]!.cs + '.', [...r.in.map(([a, m]) => [it(a).cs, `${m}× (máš ${has(S.store, a)})`] as [string, string]), ['vyrobí', `${r.n}× za ${String(r.t).replace('.', ',')} s`]])}>${im(r.out)}</button>`
+            )
+            .join('')}</div></div>${
+            R
+              ? `<div class="pp to">${R.in.map(([i, m]) => `<span class="c1 ${has(S.store, i) >= m ? '' : 'no'}">${im(i)}${has(S.store, i)}</span>`).join('')}<b>→</b><span class="c1">${im(R.out)}${has(S.store, R.out)}</span><small ${T(
+                  'Tempo',
+                  'Patra krát mistr krát proud.',
+                  [
+                    ['pater', String(h.n)],
+                    ['mistr', G.c.crew.some(q => q.id === h.mistr) ? 'má' : 'nemá, jede na 40 %'],
+                    ['proud', n ? Math.round(n.sat * 100) + ' %' : 'chybí sloup u vchodu']
+                  ]
+                )}>${tempo.toFixed(tempo < 10 ? 1 : 0).replace('.', ',')} za min</small></div>`
+              : ''
+          }<div class="pp mi"><b style="font:16px 'Russo One'">${G.c.crew.some(q => q.id === h.mistr) ? 'Mistr' : 'Chybí mistr'}</b>${M.map(q => `<span data-m="${q.id}" class="${h.mistr === q.id ? 'on' : ''}" ${T(q.name, 'S mistrem jede hala dvakrát rychleji.', [['úroveň', String(q.lvl)]], h.mistr === q.id ? 'Klik: odvolat.' : 'Klik: postavit do čela.')}>${por(q.por, true, h.mistr === q.id ? 'on' : '')}</span>`).join('') || '<small>Nejdřív si najdi parťáka.</small>'}</div>`
+        : ''
+    }<div class="pp ac3">${(h?.n || 0) < max ? `<button class="bt g" data-p="1" ${G.can(c) ? '' : 'disabled'}>${ic('hala')}${h ? 'Další patro' : 'Přestavět na halu'}</button><div class="cst">${ui.cost(c)}</div>` : `<small>Víc pater už nejde přestavět.</small>`}</div>${h ? `<div class="mono sm">${n ? `bere ${HALA.kw * h.n} kW` : 'Postav sloup u vchodu, bez proudu jede na půl'}</div>` : ''}</div>`;
+    if (s !== sig) {
+      sig = s;
+      e.innerHTML = s;
+    }
+    return true;
+  };
+  kresli();
+  const t = setInterval(() => kresli() || clearInterval(t), 500);
+  e.addEventListener('click', ev => {
+    const b = ev.target as HTMLElement,
+      h = G.c.haly?.[k],
+      q = (a: string) => (b.closest(`[data-${a}]`) as HTMLElement)?.dataset[a];
+    if (q('p')) {
+      if (tov.pridejPatro(G, k)) ui.toast('Hala stojí', 'hala', 2);
+    } else if (h && q('r')) {
+      const [a, i] = q('r')!.split(':'),
+        r0 = G.yard.halaRec(h);
+      if (h.p > 0 && r0?.out) for (const [z, n] of r0.in) add(S.store, mk(z, n));
+      h.k = a;
+      h.rec = +i;
+      h.co = undefined;
+      h.p = 0;
+      audio.sfx('click');
+    } else if (h && q('m')) {
+      h.mistr = h.mistr === q('m') ? undefined : q('m');
+      const c = G.c.crew.find(x => x.id === h.mistr);
+      if (c) c.job = 'hala';
+      for (const x of G.c.crew) if (x.job === 'hala' && !Object.values(G.c.haly || {}).some(y => y.mistr === x.id)) x.job = 'vyrabi';
+      audio.sfx('click');
+    }
+    G.save();
+    kresli();
+    ui.hud();
+  });
+}

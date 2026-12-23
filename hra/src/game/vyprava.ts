@@ -1,0 +1,134 @@
+// Výpravy: parta vyrazí bez hráče, za den dva se vrátí s nákladem, zprávou, nebo s obvazem na hlavě.
+import type { Hra } from './base';
+import { S, Crew, City, add, mk, um, cesta, dayN, stat, clamp, spend } from '../core/state';
+import { maRys } from './lide';
+import { ITEMS } from '../data/items';
+import { misto } from '../data/mista';
+import { R } from '../core/rng';
+import type { Dov } from '../data/postava';
+import { platny } from './domov';
+import { roste } from './parta';
+import { objevU } from './cestuj';
+import { cvic } from './vyvoj';
+import { zapis } from './denik';
+export interface Vyprava {
+  id: string;
+  typ: TypV;
+  /** kdo šel */ kdo: string[];
+  /** odkud a kam se vrátí */ m: string;
+  /** den návratu */ do: number;
+}
+export type TypV = 'sber' | 'lov' | 'pruzkum' | 'karty';
+export const VYPRAVY: Record<TypV, { cs: string; ic: string; t: string; dni: number; dov: Dov; neb: number; co: string; W: Record<string, number> }> =
+  {
+    sber: {
+      cs: 'Sběr',
+      ic: 'crate',
+      t: 'Materiál z rozbitých domů.',
+      dni: 1,
+      dov: 'tez',
+      neb: 9,
+      co: 'materiál',
+      W: { srot: 9, prkna: 7, drat: 5, soucastky: 5, latka: 4, sklo: 3, cu: 3, trubka: 2, kabel: 1.4, elektronka: 1, aku: 0.5 }
+    },
+    lov: {
+      cs: 'Lov',
+      ic: 'wolf',
+      t: 'Maso, kůže a ryby.',
+      dni: 1,
+      dov: 'str',
+      neb: 12,
+      co: 'jídlo',
+      W: { maso: 9, ryba: 6, kuze: 4, kozesina: 1.6, houby: 3, bylinky: 3 }
+    },
+    pruzkum: {
+      cs: 'Průzkum',
+      ic: 'kompas',
+      t: 'Najdou nové místo v okolí.',
+      dni: 2,
+      dov: 'tic',
+      neb: 12,
+      co: 'malé místo',
+      W: { mapa: 1, dalekohled: 0.4, naboje9: 4, tusonka: 4, zapalky: 3, cigarety: 3 }
+    },
+    karty: { cs: 'Přivýdělek', ic: 'coin', t: 'Práce u cizích, rubly na dlaň.', dni: 2, dov: 'obc', neb: 4, co: 'rubly', W: {} }
+  };
+export const vypravy = (): Vyprava[] => ((S as any).vypravy ||= []);
+/** Kolik výprav smí být venku naráz. */
+export const kolikVyprav = () => (um('velOddily') ? 2 : um('velVyprava') || cesta('nacelnik') ? 1 : 0);
+/** Nebezpečí v procentech: víc lidí a zkušenější parta to srazí. */
+export function nebezpeci(c: City, t: TypV, L: Crew[]): number {
+  const V = VYPRAVY[t],
+    sila = L.reduce((a, q) => a + 0.5 + q.lvl * 0.07 + (q.dov?.[V.dov] || 0) / 90 + (q.eq?.zbran ? 0.35 : 0), 0);
+  return Math.round(clamp((V.neb + c.danger * 5) / Math.max(0.6, sila * 0.8), 2, 70));
+}
+export function vysli(G: Hra, t: TypV, L: Crew[]): string {
+  if (vypravy().length >= kolikVyprav()) return 'Už jsou venku';
+  if (!L.length || L.length > 3) return 'Pošli jednoho až tři';
+  if (L.some(q => !platny(q))) return 'Někdo stůně';
+  const jidla = L.length * VYPRAVY[t].dni,
+    f = S.store.filter(s => ITEMS[s.i].food).sort((a, b) => ITEMS[a.i].val - ITEMS[b.i].val);
+  if (f.reduce((a, s) => a + s.n, 0) < jidla) return `Na cestu chtějí ${jidla}× jídlo`;
+  let n = jidla;
+  for (const s of f) {
+    const k = Math.min(n, s.n);
+    spend([S.store], s.i, k);
+    if ((n -= k) <= 0) break;
+  }
+  const v: Vyprava = { id: 'v' + Math.floor(S.t), typ: t, kdo: L.map(q => q.id), m: S.city, do: dayN() + VYPRAVY[t].dni };
+  for (const q of L) q.vyp = v.id;
+  vypravy().push(v);
+  stat('vyprav');
+  cvic('vel', 45, 'vyprava' + t);
+  G.save();
+  return '';
+}
+/** Ráno: kdo má dneska dojít, dojde. */
+export function denVyprav(G: Hra, N: string[]) {
+  for (const v of [...vypravy()]) {
+    if (v.do > dayN()) continue;
+    (S as any).vypravy = vypravy().filter(x => x !== v);
+    const c = S.cities[v.m],
+      L = (c?.crew || []).filter(q => v.kdo.includes(q.id));
+    if (!c || !L.length) continue;
+    for (const q of L) delete q.vyp;
+    const V = VYPRAVY[v.typ],
+      sk = c.id === S.city ? S.store : (c.sklad ||= []),
+      um0 = Math.max(...L.map(q => q.dov?.[V.dov] || 0)),
+      zle = R() * 100 < nebezpeci(c, v.typ, L),
+      k = (zle ? 0.35 : 1) * (1 + um0 / 90) * (0.6 + L.length * 0.55) * (1 + c.danger * 0.08),
+      jm = L.map(q => q.name.split(' ')[0]).join(L.length === 2 ? ' a ' : ', '),
+      sum = new Map<string, number>();
+    if (v.typ === 'karty') {
+      const r = Math.round(k * V.dni * R.f(26, 44));
+      S.rub += r;
+      N.push(`${jm}: z práce ${r} ₽`);
+    } else {
+      const b = Math.round(k * V.dni * (v.typ === 'pruzkum' ? 2 : 6) * R.f(0.8, 1.25));
+      for (let i = 0; i < b; i++) {
+        const w = R.w(V.W);
+        sum.set(w, (sum.get(w) || 0) + 1);
+      }
+      for (const [i, n] of sum) add(sk, mk(i, n, 20));
+      const vec = [...sum].sort((a, b) => ITEMS[b[0]].val * b[1] - ITEMS[a[0]].val * a[1]).slice(0, 3);
+      N.push(
+        `${jm} se vrátil${L.length > 1 ? 'i' : L[0].f ? 'a' : ''}: ` + (vec.map(([i, n]) => `${n}× ${ITEMS[i].cs.toLowerCase()}`).join(', ') || 'nic')
+      );
+      if (v.typ === 'pruzkum') {
+        const o = objevU(v.m, zle ? 0 : 1 + (um0 > 55 ? 1 : 0));
+        for (const x of o) N.push(`Na mapě přibylo: ${misto(x.id)!.cs}`);
+      }
+    }
+    for (const q of L) {
+      q.mood = Math.min(3, q.mood + (zle ? -0.5 : 0.35));
+      if (q.dov) q.dov[V.dov] = Math.min(100, (q.dov[V.dov] || 0) + 2.4);
+    }
+    if (zle) {
+      const q = R.pick(L);
+      if (!maRys(q as any, 'hrdina')) q.zran = S.t + (um('lecHoji') ? 720 : 2160);
+      N.push(`${q.name} ${q.f ? 'přišla' : 'přišel'} s obvazem`);
+    }
+    roste(G as any, L, 18 + V.dni * 10);
+    zapis('map', `Výprava: ${V.cs.toLowerCase()}, ${jm}`);
+  }
+}

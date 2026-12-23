@@ -1,0 +1,152 @@
+// Předměty světa: nábytek i ulice. addProp nakreslí věc do GB v aktuální poloze: počátek = střed půdorysu na zemi,
+// záda k −Z, čelo k +Z. Jen barvy vrcholů a svit, žádné textury, takže se celá místnost spojí do jednoho kusu.
+import type { GB } from '../render/geo';
+import { hash, rng } from '../core/rng';
+import { STREET } from './props-street';
+import { FURN } from './props-furniture';
+import { DEF_DOMINANTY, DOMINANTY, SVETLA_DOMINANTY } from './dominanty';
+import { DEF_KRAJOVE, KRAJOVE, SVETLA_KRAJOVE } from './props-kraje';
+import { DEF_AUTA, AUTA3D, SVETLA_AUTA } from './auta3d';
+import { DEF_VNITREK, VNITREK, SVETLA_VNITREK } from './props-vnitrek';
+import { DEF_VENKU, VENKU, SVETLA_VENKU } from './props-venku';
+
+export interface PropDef {
+  w: number;
+  d: number;
+  h: number;
+  solid: boolean;
+  box?: string /*druh skrýše, když se dá prohledat*/;
+  cs: string; /*česky, nejvýš 2 slova*/
+}
+/* Druhy skrýší (box): satnik · obyvak · postel · knihy · lednice · kuchyn · koupelna · kufr · krabice · bedna · trezor · lekar · dilna · zbrane · zasoby
+   · odpad · auto · autobus · kiosek · garaz · vojsko */
+export const PROPS = {
+  // ——— nábytek ———
+  pohovka: { w: 2, d: 1, h: 0.85, solid: true, box: 'postel', cs: 'Pohovka' },
+  postel: { w: 2, d: 1, h: 1.05, solid: true, box: 'postel', cs: 'Postel' },
+  stenka: { w: 3, d: 1, h: 2.2, solid: true, box: 'obyvak', cs: 'Obývací stěna' },
+  skrin: { w: 1, d: 1, h: 2, solid: true, box: 'satnik', cs: 'Skříň' },
+  stul: { w: 2, d: 1, h: 0.95, solid: true, cs: 'Stůl' },
+  zidle: { w: 1, d: 1, h: 0.9, solid: true, cs: 'Židle' },
+  kreslo: { w: 1, d: 1, h: 0.95, solid: true, cs: 'Křeslo' },
+  televize: { w: 1, d: 1, h: 1.35, solid: true, cs: 'Televize' },
+  knihovna: { w: 1, d: 1, h: 1.95, solid: true, box: 'knihy', cs: 'Knihovna' },
+  lednice: { w: 1, d: 1, h: 1.45, solid: true, box: 'lednice', cs: 'Lednice' },
+  sporak: { w: 1, d: 1, h: 0.9, solid: true, box: 'kuchyn', cs: 'Sporák' },
+  linka: { w: 2, d: 1, h: 2.15, solid: true, box: 'kuchyn', cs: 'Kuchyňská linka' },
+  kuch_stul: { w: 1, d: 1, h: 0.95, solid: true, cs: 'Kuchyňský stůl' },
+  vana: { w: 2, d: 1, h: 0.6, solid: true, cs: 'Vana' },
+  zachod: { w: 1, d: 1, h: 1.9, solid: true, cs: 'Záchod' },
+  pracka: { w: 1, d: 1, h: 0.9, solid: true, box: 'koupelna', cs: 'Pračka' },
+  umyvadlo: { w: 1, d: 1, h: 1.8, solid: true, box: 'koupelna', cs: 'Umyvadlo' },
+  piano: { w: 2, d: 1, h: 1.25, solid: true, cs: 'Piano' },
+  postylka: { w: 1, d: 1, h: 0.95, solid: true, cs: 'Postýlka' },
+  siciak: { w: 1, d: 1, h: 1.05, solid: true, box: 'dilna', cs: 'Šicí stroj' },
+  kober_zem: { w: 3, d: 2, h: 0.02, solid: false, cs: 'Koberec' },
+  kober_zed: { w: 2, d: 1, h: 2.2, solid: false, cs: 'Koberec' },
+  radiator: { w: 1, d: 1, h: 0.75, solid: false, cs: 'Radiátor' },
+  lampa: { w: 1, d: 1, h: 1.6, solid: true, cs: 'Lampa' },
+  kufr: { w: 1, d: 1, h: 0.4, solid: true, box: 'kufr', cs: 'Kufr' },
+  bedna: { w: 1, d: 1, h: 0.4, solid: true, box: 'bedna', cs: 'Vojenská bedna' },
+  krabice: { w: 1, d: 1, h: 0.7, solid: true, box: 'krabice', cs: 'Krabice' },
+  trezor: { w: 1, d: 1, h: 1, solid: true, box: 'trezor', cs: 'Trezor' },
+  kamna: { w: 1, d: 1, h: 2.3, solid: true, cs: 'Kamna' },
+  sut: { w: 1, d: 1, h: 0.45, solid: true, cs: 'Suť' },
+  botnik: { w: 1, d: 1, h: 1.8, solid: true, box: 'satnik', cs: 'Botník' },
+  kvetina: { w: 1, d: 1, h: 1.5, solid: true, cs: 'Květina' },
+  radiotocka: { w: 1, d: 1, h: 1.75, solid: false, cs: 'Drátový rozhlas' },
+  // ——— základna hráče ———
+  ponk: { w: 2, d: 1, h: 1.75, solid: true, box: 'dilna', cs: 'Ponk' },
+  lekar: { w: 2, d: 1, h: 1.75, solid: true, box: 'lekar', cs: 'Ošetřovna' },
+  truhlik: { w: 2, d: 1, h: 1.5, solid: true, cs: 'Cibulový truhlík' },
+  vysilacka: { w: 2, d: 1, h: 1.35, solid: true, cs: 'Vysílačka' },
+  zbrojnice: { w: 1, d: 1, h: 1.8, solid: true, box: 'zbrane', cs: 'Zbrojnice' },
+  generator: { w: 1, d: 1, h: 0.8, solid: true, cs: 'Agregát' },
+  palanda: { w: 2, d: 1, h: 1.8, solid: true, box: 'postel', cs: 'Palanda' },
+  regal: { w: 2, d: 1, h: 1.9, solid: true, box: 'zasoby', cs: 'Regál' },
+  // ——— ulice ———
+  zigulik: { w: 4, d: 2, h: 1.5, solid: true, box: 'auto', cs: 'Žigulík' },
+  vrak: { w: 4, d: 2, h: 1.4, solid: true, box: 'auto', cs: 'Vyhořelé auto' },
+  autobus: { w: 10, d: 3, h: 3, solid: true, box: 'autobus', cs: 'Autobus' },
+  kontejner: { w: 2, d: 1, h: 1.3, solid: true, box: 'odpad', cs: 'Kontejner' },
+  lampa_ulice: { w: 1, d: 1, h: 7.2, solid: true, cs: 'Pouliční lampa' },
+  lavicka: { w: 2, d: 1, h: 0.85, solid: true, cs: 'Lavička' },
+  kiosek: { w: 3, d: 3, h: 2.9, solid: true, box: 'kiosek', cs: 'Trafika' },
+  garaz: { w: 3, d: 6, h: 2.6, solid: true, box: 'garaz', cs: 'Plechová garáž' },
+  raketa: { w: 3, d: 3, h: 6, solid: true, cs: 'Dětská raketa' },
+  houpacka: { w: 3, d: 2, h: 2.2, solid: true, cs: 'Houpačka' },
+  piskoviste: { w: 3, d: 3, h: 2.4, solid: true, cs: 'Pískoviště' },
+  kolotoc: { w: 2, d: 2, h: 1.1, solid: true, cs: 'Kolotoč' },
+  klepac: { w: 2, d: 1, h: 1.9, solid: true, cs: 'Klepadlo' },
+  briza: { w: 1, d: 1, h: 8, solid: true, cs: 'Bříza' },
+  topol: { w: 1, d: 1, h: 11, solid: true, cs: 'Topol' },
+  ker: { w: 1, d: 1, h: 1.3, solid: false, cs: 'Keř' },
+  plot: { w: 3, d: 1, h: 2.3, solid: true, cs: 'Betonový plot' },
+  trubka: { w: 4, d: 1, h: 1.1, solid: true, cs: 'Horkovod' },
+  trubka_brana: { w: 1, d: 6, h: 5, solid: false /*nohy stojí jen na krajních dlaždicích, pod obloukem se projde*/, cs: 'Horkovod' },
+  nastenka: { w: 2, d: 1, h: 2.1, solid: true, cs: 'Nástěnka' },
+  zastavka: { w: 4, d: 2, h: 2.9, solid: true, cs: 'Zastávka' },
+  budka: { w: 1, d: 1, h: 2.45, solid: true, cs: 'Telefonní budka' },
+  socha: { w: 3, d: 3, h: 6, solid: true, cs: 'Pomník' },
+  kvas: { w: 3, d: 2, h: 1.9, solid: true, cs: 'Cisterna kvasu' },
+  barel: { w: 1, d: 1, h: 1.2, solid: true, cs: 'Hořící barel' },
+  stan: { w: 3, d: 2, h: 2.6, solid: true, cs: 'Tržní stan' },
+  stanek: { w: 2, d: 1, h: 1.1, solid: true, cs: 'Stánek' },
+  pytle: { w: 2, d: 1, h: 0.8, solid: true, cs: 'Pytle písku' },
+  jezek: { w: 1, d: 1, h: 1.25, solid: true, cs: 'Protitankový ježek' },
+  sut_velka: { w: 4, d: 4, h: 1.6, solid: true, cs: 'Sutiny' },
+  panel_lezi: { w: 3, d: 2, h: 0.7, solid: true, cs: 'Spadlý panel' },
+  sloup: { w: 1, d: 1, h: 8, solid: true, cs: 'Sloup' },
+  bmp: { w: 6, d: 3, h: 2.4, solid: true, box: 'vojsko', cs: 'Bojové vozidlo' },
+  vrtulnik: { w: 14, d: 4, h: 5.2, solid: true, box: 'vojsko', cs: 'Vrtulník' },
+  ohniste: { w: 1, d: 1, h: 0.6, solid: true, cs: 'Ohniště' },
+  pneu: { w: 1, d: 1, h: 0.7, solid: true, cs: 'Pneumatiky' },
+  popelnice: { w: 1, d: 1, h: 0.95, solid: true, box: 'odpad', cs: 'Popelnice' },
+  // ——— vozidla jako kulisa ———
+  ...(DEF_AUTA as Record<'kolo' | 'ural' | 'ziguli' | 'uaz' | 'zil' | 'kamaz' | 'vlak' | 'an2', PropDef>),
+  ...DEF_VNITREK,
+  ...DEF_VENKU,
+  // ——— kraje ———
+  ...DEF_DOMINANTY,
+  ...DEF_KRAJOVE
+} satisfies Record<string, PropDef>;
+export type PropKind = keyof typeof PROPS;
+export interface PropOpt {
+  on?: boolean;
+  broken?: boolean;
+  /** co je na ceduli napsáno */ txt?: string;
+}
+
+/** Světla, která věc vydává (int pro PointLight herního enginu, decay 1.6). lampa_ulice, televize, lampa… svítí jen při on. */
+export const LIGHTS: Partial<Record<PropKind, { color: number; int: number; dist: number; y: number; x?: number; z?: number; flicker?: number }>> = {
+  ...(SVETLA_AUTA as object),
+  ...SVETLA_VNITREK,
+  ...SVETLA_VENKU,
+  lampa: { color: 0xffb35a, int: 4.8, dist: 8, y: 1.95, z: 0.06 },
+  televize: { color: 0x8fc7ff, int: 3.2, dist: 6, y: 0.95, z: 0.75, flicker: 0.6 },
+  kamna: { color: 0xff8436, int: 3.6, dist: 6, y: 0.6, z: 0.6, flicker: 0.35 },
+  truhlik: { color: 0xffc27a, int: 3, dist: 4, y: 1.02, z: 0.05 },
+  vysilacka: { color: 0xffa04a, int: 1.4, dist: 3, y: 1.1, z: 0.45 },
+  lampa_ulice: { color: 0xffb35a, int: 60, dist: 14, y: 6.7, z: 1.1 },
+  barel: { color: 0xff8436, int: 5.5, dist: 10, y: 2.1, flicker: 0.4 },
+  ohniste: { color: 0xff8436, int: 5, dist: 9, y: 1.3, flicker: 0.45 },
+  ...SVETLA_DOMINANTY,
+  ...SVETLA_KRAJOVE
+};
+type Kresli = (g: GB, r: ReturnType<typeof rng>, o: PropOpt) => void;
+const VOZY = Object.fromEntries(
+  Object.keys(AUTA3D).map(k => [
+    k,
+    ((g, r, o) => AUTA3D[k](g, r as any, { on: o.on, vrak: o.broken, st: o.broken ? 8 : 74, nak: o.broken ? 0 : 0.5 })) as Kresli
+  ])
+);
+const KRESLI = { ...VOZY, ...VENKU, ...VNITREK, ...FURN, ...STREET, ...DOMINANTY, ...KRAJOVE } as Record<string, Kresli>;
+
+export function addProp(g: GB, kind: PropKind, seed: number, o: PropOpt = {}): void {
+  // vlastní náhoda věci: přestavba místnosti nezmění vzhled ostatních věcí v ní
+  const keep = g.r,
+    id = (seed ^ hash(kind)) >>> 0;
+  g.r = rng(id);
+  KRESLI[kind](g, rng(id + 1), o);
+  g.r = keep;
+}

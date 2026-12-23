@@ -1,0 +1,8 @@
+node_modules
+dist
+.tmp
+assets
+src/ui/icons.gen.ts
+*.md
+*.json
+*.html

@@ -1,0 +1,201 @@
+// Obrazovka boje: soupeři a jejich stav, parťáci, zbraně se zásobníky, míření, schopnosti, věci a klávesy.
+import type { Ui } from './ui';
+import type { Unit } from '../game/units';
+import { Part, KAM, SKILL } from '../game/combat';
+import { FX, Fx, RADY, UMI_ZBRAN } from '../data/boj';
+import { S, it, has, maxAp, weapon, dnes, stranka } from '../core/state';
+import { el, ic, im, por, small } from './kit';
+import { audio } from '../audio/audio';
+export const BOJCSS = `
+.fo{gap:7px}.fc{position:relative;padding:5px 7px 5px 9px;border-radius:5px;background:linear-gradient(90deg,#0a0b0900,#0c0e0bd8 40%);text-align:right}.fc:hover{background:linear-gradient(90deg,#1a1c1600,#23261ee8 40%)}.fc.cil{box-shadow:inset 0 0 0 1px #ffcf7a99}
+.fc .fi{width:186px}.fc .fn{font:14px 'Russo One';color:#eadfb8;text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fc.elt .fn{color:#e0a0ff}.fc.sef .fn{color:#ffb35a;font-size:16px}.fc .hp{width:100%;height:15px;margin-top:3px}.fc .hp span{font-size:11px;line-height:13px}
+.mor{height:4px;margin-top:2px;background:#1a1420;box-shadow:0 0 0 1px #0008}.mor i{display:block;height:100%;background:linear-gradient(90deg,#6a4a9a,#c79aff)}
+.fxr{display:flex;gap:4px;justify-content:flex-end;margin-top:3px;min-height:0;font-size:15px;flex-wrap:wrap}.fxr span{display:flex;align-items:center;gap:2px;height:20px;padding:0 5px;border-radius:9px;background:#0b0c0ae0;box-shadow:inset 0 0 0 1px #0008;font:12px 'Russo One'}.fxr svg{font-size:14px}.fxr .rd2{background:#5a1c14;color:#ffd9b8}.fxr .sl2{background:#26331c;color:#cfe89a}.fxr .pl2{background:#7a1c10;color:#fff0d8;animation:pul 1s infinite}
+.fc .pc{min-width:60px;line-height:1.05}.fc .pc small{display:block;font:13px 'PT Mono';color:#b3a67f}.fc .pc.lo{color:#ff9a7a}.fc .pc.hi{color:#bfe58a}
+.mt2{position:absolute;left:10px;top:calc(118px + var(--st));display:flex;flex-direction:column;gap:6px}.mt2>div{display:flex;gap:7px;align-items:center;padding:4px 8px 4px 5px;border-radius:5px;background:#0c0e0bcc}.mt2 .por{width:40px;height:40px;border-radius:50%}.mt2 b{font:13px 'Russo One';color:#cfe0b0;font-weight:400}.mt2 .hp{width:104px;height:12px}.mt2 .hp i{background:linear-gradient(#8fae4a,#4d6a1e)}.mt2 .dn2{filter:grayscale(1) brightness(.7)}
+.cbb{align-items:stretch}.cbx{min-height:82px}.sl .n.red,.n.red{color:#ff8a6a}.sl .ot{position:absolute;left:3px;right:3px;bottom:0;height:3px;background:#0008}.sl .ot i{display:block;height:100%;background:#c9963a}.sl .ot i.zl{background:#d8502e}
+.prt{gap:5px}.prt .ib{width:54px;height:62px;display:flex;flex-direction:column;gap:1px;align-items:center;justify-content:center;font-size:24px}.prt .ib small{position:static;font:12px 'Russo One';color:#d8cda6}.prt .ib.sl3{box-shadow:inset 0 0 0 2px #8fae4a}
+.ub{position:relative;width:62px;height:62px;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:25px;color:#ffd27a;background:linear-gradient(#ffffff10,#0004),#23261f;box-shadow:inset 0 0 0 1px #6b705c,0 2px 6px #0009}.ub em{font:normal 11px 'PT Sans Narrow';color:#d8cda6;white-space:nowrap;max-width:60px;overflow:hidden;text-overflow:ellipsis}.ub b{position:absolute;right:3px;top:2px;font:12px 'Russo One';font-weight:400;color:#f0e2b4}.ub i{position:absolute;left:4px;top:2px;font:normal 11px 'Russo One';color:#8f8a70}.ub:hover:not(.off){background:#4a4634;color:#fff0c0}.ub.off{opacity:.42}.ub.cls{color:#ffe7a8;box-shadow:inset 0 0 0 2px #b8892e,0 2px 6px #0009}.ub.rad{color:#ffb79a;box-shadow:inset 0 0 0 2px #a3452e,0 2px 6px #0009}
+.ubs{display:flex;gap:6px;flex-wrap:wrap;max-width:min(560px,60vw)}.cbx .it.s{width:62px;height:62px}.cbx .it.s.sel{outline:3px solid #ffb35a}
+.apx{max-width:none;flex-direction:column;align-items:center;gap:5px;flex-wrap:nowrap}.apx>div{display:flex;gap:4px;flex-wrap:wrap;max-width:118px;justify-content:center}.apx b{font:22px 'Russo One';font-weight:400;color:#ffe08a}
+.fm .fxm{display:flex;justify-content:center;gap:2px;font-size:15px;filter:drop-shadow(0 1px 2px #000);margin-top:3px}.fm .fxm:empty{display:none}
+.trn small{font:14px 'PT Mono';letter-spacing:0;margin-left:9px;opacity:.75}
+#ui.miri #cb .haz{display:block}.haz{display:none;position:absolute;left:50%;bottom:118px;transform:translateX(-50%);padding:6px 16px;border-radius:3px;font:16px 'PT Mono';background:#0d0f0de6;color:#ffd98a;box-shadow:0 0 0 1px #c9963a}
+@media(max-width:900px){.fc .fi{width:120px}.ub{width:50px;height:50px;font-size:20px}.prt .ib{width:44px;height:50px}.cbb{flex-wrap:wrap}.cbx{min-height:0}}
+`;
+const CASTI: [Part, string][] = [
+  ['hlava', 'head'],
+  ['telo', 'body'],
+  ['ruce', 'fist'],
+  ['nohy', 'leg']
+];
+const T = (h: string, p = '', r = '', k = '') => `data-tip="${[h, p, r, k].join('|').replace(/"/g, '&quot;')}"`;
+/** Účinky, řád a slabina jako malé štítky. */
+const stitky = (ui: Ui, u: Unit) => {
+  const F = ui.G.F!,
+    o: string[] = [];
+  if (u.plan)
+    o.push(
+      `<span class="pl2" ${T(u.plan.t === 'hod' ? 'Bude házet' : 'Míří', u.plan.t === 'hod' ? 'Uhni z červeného kruhu.' : 'Schovej se mu z dohledu.')}>${ic(u.plan.t === 'hod' ? 'granat' : 'target')}</span>`
+    );
+  if (u.rad && (u.zn || S.a.roz >= 6)) o.push(`<span class="rd2" ${T(RADY[u.rad].cs, RADY[u.rad].t)}>${ic(RADY[u.rad].ic)}</span>`);
+  for (const [k, n] of Object.entries(u.fx) as [Fx, number][])
+    o.push(`<span style="color:${FX[k].col}" ${T(FX[k].cs, FX[k].t, 'ještě kol=' + n)}>${ic(FX[k].ic)}${n}</span>`);
+  if (u.slow) o.push(`<span style="color:#e2d5a8" ${T('Vleče se', 'Má o tři akce míň.')}>${ic('leg')}${u.slow}</span>`);
+  if (u.bez) o.push(`<span style="color:#ffd86a" ${T('Bez zbraně', 'Mlátí jen rukama.')}>${ic('fist')}</span>`);
+  if (u.uteka) o.push(`<span style="color:#e0b0ff" ${T('Utíká', 'Má dost.')}>${ic('flee')}</span>`);
+  if (F.cover(u)) o.push(`<span style="color:#9fc0d8" ${T('Je krytý', 'Výstřel má o 18 % menší šanci.')}>${ic('shield')}</span>`);
+  if (F.zeSlabina(u)) {
+    const s = F.slabina(u);
+    if (s)
+      o.push(
+        `<span class="sl2" ${T('Slabé místo', 'Rána sem bolí o třetinu víc.', 'kam=' + KAM[s][2])}>${ic(CASTI.find(c => c[0] === s)![1])}</span>`
+      );
+  }
+  return o.join('');
+};
+export const rychle = () =>
+  S.inv
+    .filter(s => {
+      const d = it(s);
+      return d.hod || ['obvaz', 'lekarnicka', 'zelenka', 'vodka', 'adrenalin', 'morfium', 'dlaha', 'prasky'].includes(s.i);
+    })
+    .slice(0, small() ? 3 : 6);
+export function boj(ui: Ui, on: boolean) {
+  const G = ui.G,
+    F = G.F;
+  ui.cb.className = on ? 'on' : '';
+  ui.root.classList.toggle('boj', on);
+  for (const k of ['bar', 'gl', 'dum']) ui.R[k].style.display = on ? 'none' : '';
+  (ui.root.querySelector('.tr') as HTMLElement).style.display = on ? 'none' : '';
+  ui.dirty = true;
+  ui.tS = 0;
+  ui.root.classList.toggle('miri', !!(on && F?.hazi));
+  if (!on || !F) {
+    for (const e of ui.fms.values()) e.remove();
+    ui.fms.clear();
+    ui.cb.innerHTML = '';
+    return;
+  }
+  const sk = SKILL[S.cls] || SKILL.hornik,
+    quick = rychle(),
+    ap = F.ap,
+    M = Math.max(maxAp(), Math.ceil(ap)),
+    can = F.my && !F.busy,
+    fl = F.canFlee(),
+    umi = F.my ? F.umi() : [],
+    cil = F.cil && F.foes.includes(F.cil) ? F.cil : [...F.foes].sort((a, b) => a.dist(G.me) - b.dist(G.me))[0],
+    slab = cil && F.zeSlabina(cil) ? F.slabina(cil) : null;
+  const zbran = (s: 'zbran' | 'zbran2', i: number) => {
+    const w = S.eq[s],
+      d = w && it(w),
+      n = d?.mag ? `${F.nabito(w!)}/${d.mag}` : '',
+      zas = d?.ammo ? has(S.inv, d.ammo) : 0;
+    return `<div class="sl q${w?.q || 0} ${S.hold === s ? 'on' : ''}" data-a="w${i + 1}">${w ? im(w.i) : `<div class="g">${ic('fist')}</div>`}<span class="k">${d ? d.ap : 3}</span>${d?.ammo ? `<span class="n ${(d.mag ? F.nabito(w!) : zas) ? '' : 'red'}">${n || zas}</span>` : ''}${w?.o ? `<span class="ot"><i class="${w.o > 55 ? 'zl' : ''}" style="width:${100 - w.o}%"></i></span>` : ''}</div>`;
+  };
+  const karta = (u: Unit, i: number) => {
+    const c = F.my ? F.chance(u) : 0,
+      [a, b] = c ? F.odhad(u) : [0, 0];
+    return `<button class="fc ${F.tgt === u ? 'act' : ''} ${cil === u ? 'cil' : ''} ${u.foe!.boss ? 'sef' : u.elite ? 'elt' : ''}" data-a="f:${i}">${por(u.foe!.por === 'lide' ? 'l' + ((u.a.look.seed * 7 + (u.a.look.female ? 1 : 0)) % 160) : u.foe!.por, true)}<div class="fi"><div class="fn">${u.name || u.foe!.cs}</div><div class="hp"><i style="width:${(u.hp / u.max) * 100}%"></i><span>${Math.max(0, Math.ceil(u.hp))}</span></div>${u.foe!.boss || u.foe!.stroj ? '' : `<div class="mor" ${T('Morálka', 'Když spadne, uteče nebo se vzdá.', 'teď=' + Math.max(0, Math.round(u.mor)))}><i style="width:${Math.max(0, u.mor)}%"></i></div>`}<div class="fxr">${stitky(ui, u)}</div></div><div class="pc ${c >= 75 ? 'hi' : c < 40 ? 'lo' : ''}">${F.my ? (c ? c + ' %' : '–') : ''}${c ? `<small>${a}–${b}</small>` : ''}</div></button>`;
+  };
+  ui.setHtml(
+    ui.cb,
+    `<div class="trn ${F.my ? 'pp' : 'dk'}" style="${F.my ? '' : 'color:#ff8a6a'}">${F.my ? 'TVŮJ TAH' : 'NEPŘÍTEL'}<small>${F.round}. kolo</small></div>
+    <div class="mt2">${[...F.mates, ...F.down].map(u => `<div class="${F.down.includes(u) ? 'dn2' : ''}">${por(u.crew!.por, true)}<div><b>${u.name.split(' ')[0]}</b><div class="hp"><i style="width:${Math.max(0, (u.hp / u.max) * 100)}%"></i></div></div></div>`).join('')}</div>
+    <div class="fo">${F.foes.map(karta).join('')}</div><div class="haz">Kam to hodíš?</div>
+    <div class="cbb"><div class="cbx pl"><div class="wp">${zbran('zbran', 0)}${zbran('zbran2', 1)}</div><div class="prt">${CASTI.map(
+      ([p, i]) =>
+        `<button class="ib ${F.part === p ? 'on' : ''} ${slab === p ? 'sl3' : ''}" data-a="p:${p}">${ic(i)}<small>${cil && F.my ? (F.chance(cil, p) || '–') + (F.chance(cil, p) ? '%' : '') : ''}</small></button>`
+    ).join('')}</div></div>
+    <div class="cbx pl"><div class="apx"><b>${Math.floor(ap * 10) / 10}</b><div>${Array.from({ length: M }, (_, i) => `<i class="${ap >= i + 1 ? 'f' : ap >= i + 0.5 ? 'h' : ''}"></i>`).join('')}</div></div><div class="ubs"><button class="ub cls ${F.cd || ap < sk.ap ? 'off' : ''}" data-a="skill">${ic(sk.ic)}<em>${sk.cs}</em><b>${F.cd ? '⏳' + F.cd : sk.ap}</b><i>3</i></button>${umi
+      .map(
+        (t, i) =>
+          `<button class="ub ${t.ok ? '' : 'off'} ${['pozdrav', 'smeti', 'papir', 'boty', 'baterka'].includes(t.id) ? 'rad' : ''}" data-a="u:${t.id}" ${T(t.cs, t.t, t.ap ? 'stojí=' + t.ap + ' akce' : 'stojí=nic')}>${ic(t.ic)}<em>${t.cs}</em><b>${t.n || t.ap || ''}</b>${i < 6 ? `<i>${i + 4}</i>` : ''}</button>`
+      )
+      .join(
+        ''
+      )}${quick.map(s => `<div class="it s ${F.hazi === s ? 'sel' : ''}" data-a="q:${S.inv.indexOf(s)}" data-i="${s.i}" data-n="${s.n}" data-q="0">${im(s.i)}<span class="n">${s.n}</span></div>`).join('')}</div></div>
+    <div class="cbx" style="padding:0"><button class="bt r" data-a="end" ${can ? '' : 'disabled'} style="min-height:76px">${ic('end')}Konec tahu</button>${fl ? `<button class="bt" data-a="flee" ${can ? '' : 'disabled'} style="min-height:76px">${ic('flee')}Utéct</button>` : ''}</div></div>`
+  );
+  for (const [u, e] of ui.fms)
+    if (!F.foes.includes(u)) {
+      e.remove();
+      ui.fms.delete(u);
+    }
+  for (const u of F.foes) {
+    let e = ui.fms.get(u);
+    if (!e) {
+      e = el('<button class="fm"><b></b><i><s></s></i><div class="fxm"></div></button>');
+      e.addEventListener('click', ev => {
+        ev.stopPropagation();
+        if (F.my) void F.attack(u);
+      });
+      ui.mk.append(e);
+      ui.fms.set(u, e);
+    }
+    const c = F.my ? F.chance(u) : 0;
+    ui.setHtml(e.children[0] as HTMLElement, F.my ? (c ? c + ' %' : '–') : '');
+    (e.querySelector('s') as HTMLElement).style.width = (u.hp / u.max) * 100 + '%';
+    ui.setHtml(
+      e.children[2] as HTMLElement,
+      (Object.keys(u.fx) as Fx[]).map(k => `<span style="color:${FX[k].col}">${ic(FX[k].ic)}</span>`).join('') +
+        (u.plan ? `<span style="color:#ff5a3a">${ic(u.plan.t === 'hod' ? 'granat' : 'target')}</span>` : '')
+    );
+  }
+}
+export function bojCmd(ui: Ui, a: string) {
+  const F = ui.G.F;
+  if (!F) return;
+  if (a === 'end') {
+    audio.sfx('click');
+    void F.done();
+  } else if (a === 'flee') F.flee();
+  else if (a === 'skill') void F.skill();
+  else if (a.startsWith('u:')) void F.udelej(a.slice(2));
+  else if (a.startsWith('p:')) {
+    F.part = a.slice(2) as Part;
+    audio.sfx('click');
+    ui.combat(true);
+  } else if (a.startsWith('f:')) {
+    const u = F.foes[+a.slice(2)];
+    if (u && F.my) void F.attack(u);
+  } else if (a.startsWith('q:')) {
+    const s = S.inv[+a.slice(2)];
+    if (s) F.item(s);
+  } else if ((a === 'w1' || a === 'w2') && F.my && !F.busy) {
+    S.hold = a === 'w1' ? 'zbran' : 'zbran2';
+    F.hazi = null;
+    audio.sfx('clank', { vol: 0.4 });
+    ui.G.dress();
+    F.calc();
+    ui.combat(true);
+  }
+}
+/** Klávesy v boji. Vrátí, jestli klávesu použila. */
+export function bojKlavesa(ui: Ui, k: string): boolean {
+  const F = ui.G.F;
+  if (!F) return false;
+  if (k === 'escape' && F.hazi) {
+    F.hazi = null;
+    ui.combat(true);
+    return true;
+  }
+  if (k === '1' || k === '2') bojCmd(ui, 'w' + k);
+  else if (k === '3') bojCmd(ui, 'skill');
+  else if (k >= '4' && k <= '9') {
+    const t = F.umi()[+k - 4];
+    if (t) void F.udelej(t.id);
+  } else if (k === 'r') void F.prebij();
+  else if (k === 'q') bojCmd(ui, 'p:' + CASTI[(CASTI.findIndex(c => c[0] === F.part) + 1) % 4][0]);
+  else if (k === 'tab') {
+    if (F.foes.length) F.cil = F.foes[(F.foes.indexOf(F.cil!) + 1) % F.foes.length];
+    ui.combat(true);
+  } else if (k === 'enter') {
+    const u = F.cil && F.foes.includes(F.cil) ? F.cil : [...F.foes].sort((a, b) => a.dist(ui.G.me) - b.dist(ui.G.me))[0];
+    if (u) void F.attack(u);
+  } else if (k === ' ') bojCmd(ui, 'end');
+  else if (k === 'u') F.flee();
+  else return false;
+  return true;
+}
+export { weapon, dnes, stranka, UMI_ZBRAN };

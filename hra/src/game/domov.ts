@@ -1,0 +1,199 @@
+// Život doma: co kdo za den udělal, co snědl, kdo si s kým nesedl a kdo to vzdá.
+import type { Hra } from './base';
+import { naladaV } from './vliv';
+import { S, Crew, Clovek, St, mk, add, take, spend, has, it, clamp, dayN, maxHp, cityS, temp, um, povol, maJm } from '../core/state';
+import { R } from '../core/rng';
+import { RYS } from '../data/lide';
+import { DOVCS, Dov } from '../data/postava';
+import { JOBS } from '../data/rules';
+import { roste } from './parta';
+import { maRys } from './lide';
+import { zapis } from './denik';
+/** Která dovednost se k jaké práci hodí. */
+export const PRACED: Record<string, Dov> = {
+  hleda: 'zam',
+  hlida: 'str',
+  pestuje: 'var',
+  leci: 'lec',
+  opravuje: 'mec',
+  vyrabi: 'mec',
+  vari: 'var',
+  prodava: 'obc'
+};
+/** Z člověka parťák. Paměť, povaha i přání jdou s ním. */
+export function novyCrew(c: Clovek, lvl = c.lvl): Crew {
+  const nej = (Object.entries(c.dov).sort((a, b) => b[1]! - a[1]!)[0]?.[0] || 'zam') as Dov,
+    job = (Object.entries(PRACED).find(([k, d]) => d === nej && k !== 'opravuje' && k !== 'vari') || ['hleda'])[0];
+  return {
+    id: c.id,
+    name: c.name,
+    por: c.por,
+    f: c.f,
+    job,
+    lvl,
+    mood: 1,
+    ver: clamp(46 + c.vz * 0.35 + (maRys(c, 'verny') ? 15 : 0), 15, 95),
+    rysy: c.rysy,
+    zn: c.zn,
+    prani: c.prani === 'prace' ? undefined : c.prani,
+    pn: c.pn,
+    taj: c.taj,
+    tajz: c.tajz,
+    dov: { ...c.dov },
+    kraj: c.kraj,
+    fr: c.fr,
+    vek: c.vek
+  };
+}
+/** Jak moc je v dané práci platný: 1 = obyčejný člověk. */
+export function platny(q: Crew, job = q.job): number {
+  if (q.vyp) return 0;
+  const d = PRACED[job],
+    v = q.dov ? (d ? q.dov[d] || 0 : 20) : q.lvl * 14;
+  let k = 0.55 + v / 55 + q.lvl * 0.08;
+  if (maRys(q, 'pracovity')) k *= 1.33;
+  if (maRys(q, 'liny')) k *= 0.67;
+  if (job === 'hlida' && maRys(q, 'nespavec')) k *= 2;
+  if (maRys(q, 'zimomrivy') && temp() < -10 && !q.eq?.telo) k *= 0.8;
+  if (maRys(q, 'pedant') && Object.values(cityS().houses).some(h => h.mine && h.klid > 70)) k *= 1.6;
+  return k * (q.mood < -1 ? 0.6 : q.mood > 1.5 ? 1.12 : 1) * (q.zran && q.zran > S.t ? 0 : 1);
+}
+export const smir = (a: Crew, b: Crew) => !!(a.rysy || []).some(x => RYS[x]?.ne?.some(y => b.rysy?.includes(y)));
+const HLEDA: [string, number][] = [
+  ['prkna', 8],
+  ['hrebiky', 6],
+  ['drat', 8],
+  ['latka', 6],
+  ['soucastky', 9],
+  ['drevo', 10],
+  ['voda', 14],
+  ['cihly', 6],
+  ['chleb', 7],
+  ['zarovka', 3],
+  ['cigarety', 4],
+  ['okurky', 4],
+  ['papir', 4],
+  ['sklo', 4],
+  ['guma', 3],
+  ['cu', 2],
+  ['izolepa', 3],
+  ['trubka', 2]
+];
+const zHledani = () => {
+  let k = R() * HLEDA.reduce((a, x) => a + x[1], 0);
+  for (const x of HLEDA) if ((k -= x[1]) <= 0) return x[0];
+  return 'drevo';
+};
+/** Jeden den. get = přidá věc do skladu a ohlásí ji. */
+export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => void) {
+  const c = G.c,
+    P = G.power(),
+    j = (q: Crew) => q.name.split(' ')[0],
+    lidi = c.crew.slice(),
+    vari = lidi.filter(q => q.job === 'vari').reduce((a, q) => a + platny(q), 0);
+  for (const q of lidi) {
+    const k = platny(q),
+      ch = maRys(q, 'chytry') || povol('ucitel') ? 2 : 1;
+    roste(G, [q], Math.round(9 + 4 * k));
+    const d = PRACED[q.job];
+    if (d && q.dov) q.dov[d] = Math.min(100, (q.dov[d] || 0) + 0.7 * ch * (1 - (q.dov[d] || 0) / 110));
+    if (!k) continue;
+    if (q.job === 'hleda') {
+      const n = Math.round(R.f(0.6, 1.7) * (1 + k));
+      for (let i = 0; i < n; i++) get(zHledani());
+      if (R.ch(0.035 * k)) {
+        const v = R.pick(['civka', 'elektronka', 'klice', 'obvaz', 'med', 'naboje9', 'filtr', 'aku', 'cip']);
+        get(v);
+        N.push(`${j(q)}: ${it(v).cs}!`);
+      }
+      if (R.ch(0.03 * c.danger) && !maRys(q, 'hrdina')) {
+        q.zran = S.t + R.int(1, 3) * 1440;
+        q.mood -= naladaV();
+        N.push(j(q) + (q.f ? ' přišla domlácená' : ' přišel domlácený'));
+      }
+    } else if (q.job === 'leci') {
+      S.hp = clamp(S.hp + 14 * k, 0, maxHp());
+      for (const x of lidi) if (x.zran && x.zran > S.t && x !== q) x.zran -= 1440 * 0.5 * k;
+    } else if (q.job === 'opravuje') {
+      const L = Object.values(S.eq)
+        .concat(S.inv, S.store)
+        .filter((s): s is St => !!s && (s.o || 0) > 0);
+      for (const s of L.sort((a, b) => b.o! - a.o!).slice(0, Math.ceil(2 * k))) s.o = Math.max(0, s.o! - 14 * k);
+      get(R.pick(['soucastky', 'drat', 'izolepa', 'hrebiky']));
+    } else if (q.job === 'pestuje') {
+      const g = c.stations.truhlik || 0;
+      if (g) get(R.pick(['brambory', 'cibule', 'repa', 'cesnek']), Math.max(1, Math.round(g * k * P)));
+    } else if (q.job === 'prodava') {
+      const r = Math.round(R.f(4, 9) * k * (0.6 + G.windows() * 0.06));
+      S.rub += r;
+      c.kasa = (c.kasa || 0) + r;
+      N.push(`${j(q)}: tržba +${r} ₽`);
+    }
+  }
+  // jídlo: kuchař ušetří třetinu, střídmý jí za půl
+  const naj = lidi.filter(q => !q.vyp);
+  let porci =
+    naj.reduce((a, q) => a + (maRys(q, 'stridmy') ? 0.5 : 1), 0) *
+    (naj.some(q => maRys(q, 'kuchar')) ? 0.68 : 1) *
+    (vari ? Math.max(0.5, 1 - vari * 0.22) : 1);
+  if (S.zver?.includes('pes')) porci += 0.4;
+  porci = Math.floor(porci) + (R.ch(porci % 1) ? 1 : 0);
+  let hlad = 0;
+  while (porci-- > 0) {
+    const f = S.store.filter(s => it(s).food && it(s).food! > 4).sort((a, b) => it(a).val - it(b).val)[0];
+    if (!f || !take(S.store, f)) hlad++;
+  }
+  const zab = zabava(),
+    hudba = naj.some(q => maRys(q, 'hudebnik')),
+    vtip = naj.some(q => maRys(q, 'vtipalek')),
+    nemocni = Math.min(naj.length, hlad);
+  R.shuf(naj.slice()).forEach((q, i) => {
+    const h = i < nemocni;
+    let v = h ? -7 : 1.2 + zab * 0.12;
+    if (h && !maJm('carsky')) q.mood -= naladaV() * (maRys(q, 'cynik') ? 0.35 : 1);
+    else q.mood = Math.min(3, q.mood + 0.15 + (vari ? 0.15 : 0) + (hudba ? 0.1 : 0) + (vtip ? 0.08 : 0) + (S.zver?.length ? 0.05 : 0) + zab * 0.03);
+    if (maRys(q, 'opilec') && dayN() % 4 === 0) spend([S.store], 'vodka', 1) ? ((v += 4), (q.mood += 0.4)) : ((v -= 3), (q.mood -= 0.4 * naladaV()));
+    const vadi = naj.filter(x => x !== q && smir(x, q));
+    if (vadi.length) v -= 0.9 * vadi.length;
+    if (q.mood < -1) v -= 2;
+    if (maRys(q, 'verny')) v = Math.max(v, h ? -3 : 0.6);
+    q.ver = clamp((q.ver ?? 50) + v * (q.ver! > 80 && v > 0 ? 0.4 : 1), 0, 100);
+    q.mood = clamp(q.mood * 0.97, -3, 3);
+    if (maRys(q, 'dlouhoprsty') && q.ver < 55 && R.ch(0.16)) {
+      const L = S.store.filter(s => !s.jm && (it(s).cat === 'cennost' || it(s).val > 8));
+      if (L.length) {
+        const s = R.pick(L);
+        take(S.store, s, 1);
+        N.push('Ze skladu zmizelo: ' + it(s).cs);
+        q.zn?.includes('dlouhoprsty') || (R.ch(S.a.roz * 0.08) && q.zn?.push('dlouhoprsty'));
+      }
+    }
+  });
+  if (hlad) N.push('Chybí jídlo: ' + hlad + '×');
+  // kdo má dost, odejde; zrádce přitom něco vezme
+  for (const q of lidi.concat(S.parta)) {
+    if ((q.ver ?? 50) > 4 || (q.mood > -2.4 && (q.ver ?? 50) > 0)) continue;
+    c.crew = c.crew.filter(x => x !== q);
+    S.parta = S.parta.filter(x => x !== q);
+    N.push(j(q) + (q.f ? ' odešla' : ' odešel') + ' v noci');
+    zapis('exit', q.name + (q.f ? ' odešla' : ' odešel'));
+    const k = S.lide[q.id];
+    if (k) ((k.vz = clamp(k.vz - 40, -100, 100)), (k.mesto = S.city));
+    if ((maRys(q, 'vypocitavy') || maRys(q, 'dlouhoprsty') || maRys(q, 'lhar')) && S.store.length) {
+      for (let i = 0; i < 3; i++) {
+        const s = R.pick(S.store.filter(s => !it(s).slot && !s.jm));
+        if (s) take(S.store, s, Math.ceil(s.n / 3));
+      }
+      N.push('A vzal' + (q.f ? 'a' : '') + ' si odstupné');
+    }
+  }
+  if (S.zver?.includes('kocka') && R.ch(0.2)) N.push('Kočka přinesla krysu');
+  return N;
+}
+/** Čím se doma dá zabavit: každý druh se počítá jednou, víc než pět už nikdo nevnímá. */
+export const ZABAVA = ['sachy', 'hra', 'mic', 'misa', 'harmonika', 'kytara', 'magnetofon', 'deska', 'televizor', 'samovar', 'ikona'];
+export const zabava = () => Math.min(5, ZABAVA.filter(i => S.store.some(s => s.i === i)).length);
+/** Kdo z lidí doma předem pozná nájezd. */
+export const predtucha = () => cityS().crew.some(q => maRys(q, 'cernovidec')) || !!S.zver?.includes('pes');
+export const jobsCs = (id: string) => (id === 'hala' ? 'Vede halu' : JOBS[id]?.[0] || id);
+export { DOVCS, um, has, mk, add };

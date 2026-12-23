@@ -1,0 +1,737 @@
+// Co postava umí ve světě: dveře, sklepy, rozvaděče a výtahy, pasti, omráčení a obírání. UI se ptá, co jde, a řekne, co z toho udělat.
+import { halaJde } from './tovarna';
+import * as THREE from 'three';
+import { GB } from '../render/geo';
+import { wmat } from '../render/materials';
+import type { Game } from './game';
+import { fk, hk } from './game';
+import type { Unit } from './units';
+import type { Door, P2 } from '../world/level';
+import { E_WALL } from '../world/level';
+import { obytny, jeByty } from '../world/domy';
+import {
+  S,
+  St,
+  Past,
+  add,
+  mk,
+  has,
+  spend,
+  take,
+  it,
+  mod,
+  um,
+  povol,
+  cesta,
+  stranka,
+  clamp,
+  stat,
+  dnes,
+  pouzij,
+  maxHp,
+  maJm,
+  storm
+} from '../core/state';
+import { FOES } from '../data/rules';
+import { R, rng, hash } from '../core/rng';
+import { hod } from '../core/stesti';
+import { cvic } from './vyvoj';
+import { dejUc } from './ucinky';
+import { audio } from '../audio/audio';
+import { say } from './people';
+import { jeSidlo } from './sefove';
+/** Jedna možnost v malém okénku. p = šance, no = proč to nejde. */
+export interface Volba {
+  id: string;
+  cs: string;
+  ic: string;
+  t: string;
+  p?: number;
+  /** z čeho se šance skládá: [popis, body] */ z?: [string, number][];
+  no?: string;
+  pozn?: string;
+  zle?: boolean;
+}
+const ma = (i: string) => has(S.inv, i) > 0 || Object.values(S.eq).some(s => s?.i === i);
+const kopat = () => ['krumpac', 'lopatka', 'kladivo'].find(ma);
+export const vTme = (G: Game) => {
+  const F = G.floor;
+  return !!F && (G.house(F.b.id, F.sec).tma || 0) > S.t;
+};
+/** Kdo je za dveřmi, když máš dobré uši. */
+const KDO: Record<string, string> = {
+  nic: 'nikdo',
+  najemnik: 'nájemník',
+  najemnice: 'nájemnice',
+  dva: 'dva nájemníci',
+  lide: 'živí lidé',
+  lupici: 'zloději',
+  krysy: 'krysy',
+  psi: 'smečka psů',
+  marod: 'ozbrojení',
+  domovnik: 'domovník'
+};
+export const kdoTam = (G: Game, d: Door) => {
+  const F = G.floor!;
+  return KDO[G.occ(F.b.id, F.sec, F.f, d.flat)] || 'nikdo';
+};
+// ——— dveře ———
+export function dvere(G: Game, d: Door): Volba[] {
+  const F = G.floor!,
+    h = G.house(F.b.id, F.sec),
+    o: Volba[] = [],
+    ck = G.crowKind(),
+    ticho = G.rule('ticho');
+  if (d.brick) {
+    const silou = S.a.sil >= 10 || um('tezZed') || cesta('hromotluk');
+    if (silou) o.push({ id: 'zed', cs: 'Prorazit', ic: 'fist', t: 'Cihly nevydrží. Uslyší to celý dům.', zle: true });
+    if (ma('dynamit'))
+      o.push({ id: 'dynamit', cs: 'Dynamit', ic: 'burst', t: 'Rána jako za války.', pozn: String(has(S.inv, 'dynamit')), zle: true });
+    if (!silou) {
+      const n = kopat();
+      o.push({ id: 'kopat', cs: 'Rozebrat zeď', ic: 'brick', t: 'Hodina práce, ale potichu.', no: n ? '' : 'chce to krumpáč nebo palici' });
+    }
+    return o;
+  }
+  o.push({ id: 'zvonit', cs: 'Zazvonit', ic: 'bell', t: 'Slušnost. Živí lidé otevřou, ostatní se aspoň ozvou.' });
+  if (!d.lock) {
+    o.push({ id: 'otevrit', cs: 'Otevřít', ic: 'door', t: 'Je odemčeno.' });
+    return o;
+  }
+  const w = has(S.inv, 'drat'),
+    jiste = um('zamDrat') || povol('zlodejka') || ma('paklice');
+  o.push({
+    id: 'drat',
+    cs: 'Šperhák',
+    ic: 'lock',
+    t: 'Potichu.' + (jiste ? ' Drát ti zůstane.' : ' Drát se při tom zničí.'),
+    p: G.lockChance(d),
+    z: G.lockRozpis(d),
+    no: w || ma('paklice') ? '' : 'chybí drát',
+    pozn: 'drát ' + w
+  });
+  const tise = um('tezPaka') && !(h.paka === S.t || h.paka);
+  o.push({
+    id: 'pacidlo',
+    cs: ck === 'pacidlo' ? 'Páčidlo' : ck === 'sekera' ? 'Sekera' : 'Vykopnout',
+    ic: ck === 'pacidlo' ? 'crow' : ck === 'sekera' ? 'swords' : 'leg',
+    t: tise ? 'Jednou za vchod to jde úplně potichu.' : 'Rychlé, ale je to slyšet.',
+    p: G.crowChance(d),
+    z: G.crowRozpis(d),
+    pozn: tise ? 'potichu' : 'rámus',
+    zle: ticho && !tise
+  });
+  if (ma('klice') || h.klic)
+    o.push({
+      id: 'klice',
+      cs: h.klic ? 'Klíč už máš' : 'Svazek klíčů',
+      ic: 'key',
+      t: h.klic ? 'Jeden klíč otevře celý vchod.' : 'Jeden z nich určitě sedí.',
+      p: 100,
+      pozn: h.klic ? '' : has(S.inv, 'klice') + '×'
+    });
+  if (S.a.mrs >= 6 && F.f > 0 && jeByty(F.b)) {
+    const vedle = F.lvl.doors.some(x => x.kind === 'byt' && x.flat !== d.flat && (x.open || (!x.lock && !x.brick)));
+    o.push({
+      id: 'balkon',
+      cs: 'Přes balkon',
+      ic: 'run',
+      t: 'Od sousedů přes zábradlí. Nikdo nic neuslyší.',
+      p: vedle && storm() < 0.5 ? 100 : undefined,
+      no: storm() >= 0.5 ? 've vánici by to byl pád' : vedle ? '' : 'nejdřív se dostaň k sousedům'
+    });
+  }
+  if (um('zamKouzlo') && !dnes('kouzlo')) o.push({ id: 'kouzlo', cs: 'Kouzlo', ic: 'star', t: 'Jednou za den otevřeš cokoliv.', p: 100 });
+  if (ma('kyselina'))
+    o.push({ id: 'kyselina', cs: 'Kyselina', ic: 'acid', t: 'Zámek se rozpustí. Nikdo nic neuslyší.', p: 100, pozn: has(S.inv, 'kyselina') + '×' });
+  if (ma('svarecka') && d.lock >= 2) o.push({ id: 'svarecka', cs: 'Svářečka', ic: 'hori', t: 'Panty odříznuté jako nic.', p: 100, pozn: 'smrad' });
+  return o;
+}
+// ——— vchod: sklep, rozvaděč, výtah, schránky ———
+export function vchod(G: Game): Volba[] {
+  const F = G.floor!,
+    h = G.house(F.b.id, F.sec),
+    o: Volba[] = [],
+    B = F.b,
+    byty = obytny(B),
+    kop = kopat(),
+    znam = povol('hornik') || um('zamDruhy'),
+    proud = povol('elektrikar') || um('zamProud'),
+    umim = proud || S.dov.mec >= 25,
+    dil = has(S.inv, 'soucastky') + has(S.store, 'soucastky') >= 2;
+  if (byty) o.push({ id: 'schranky', cs: 'Schránky', ic: 'dopis', t: 'Pošta, kterou už nikdo nevyzvedne.', no: h.schr ? 'už jsou prázdné' : '' });
+  o.push({
+    id: 'sklep',
+    cs: 'Sklep',
+    ic: 'dolu',
+    t: znam ? 'Víš, kudy dolů.' : 'Vchod je zasypaný. Hodina kopání.',
+    no: h.sklep ? 'už je vybraný' : znam || kop ? '' : 'chce to krumpáč, lopatku nebo palici',
+    pozn: znam ? '15 min' : '1 h'
+  });
+  if (um('zamDruhy') && B.tpl.length > 1)
+    o.push({ id: 'chodbou', cs: 'Sklepem vedle', ic: 'sipka', t: 'Vyjdeš ve vedlejším vchodě. Nikdo tě neuvidí.' });
+  const tma = (h.tma || 0) > S.t;
+  o.push({
+    id: 'proud',
+    cs: tma ? 'Zapnout pojistky' : 'Vypnout pojistky',
+    ic: 'bolt',
+    t: tma ? 'Televize se zase rozsvítí.' : 'Na tři hodiny tma. Nájemníci si tě nevšimnou.',
+    no: umim ? '' : 'chce to elektrikáře nebo mechaniku 25'
+  });
+  if (h.mine) {
+    const no = G.c.haly?.[F.b.id + '/' + F.sec] ? '' : halaJde(G, F.b.id + '/' + F.sec);
+    o.unshift({
+      id: 'hala',
+      cs: 'Hala',
+      ic: 'hala',
+      t: 'Prázdná patra vyrábějí ze skladu do skladu.',
+      no,
+      pozn: G.c.haly?.[F.b.id + '/' + F.sec] ? G.c.haly[F.b.id + '/' + F.sec].n + ' p.' : ''
+    });
+  }
+  const top = (B.top?.[F.sec] ?? B.floors) - 1;
+  if (!h.mine && (um('obcVchod') || cesta('kupec')) && G.c.base && !jeSidlo(G.c, B, F.sec)) {
+    const c = cenaVchodu(G);
+    o.unshift({
+      id: 'koupit',
+      cs: 'Koupit celý vchod',
+      ic: 'keys',
+      t: 'Podepíšou a do večera jsou pryč.',
+      no: S.rub >= c ? '' : `chybí ${c - S.rub} ₽`,
+      pozn: `${c} ₽`
+    });
+  }
+  if (top > 2 && byty)
+    o.push(
+      h.vytah
+        ? { id: 'vytah', cs: 'Výtah', ic: 'up', t: 'Jede. Zastaví, kde řekneš.' }
+        : {
+            id: 'vytah',
+            cs: 'Opravit výtah',
+            ic: 'up',
+            t: 'Potom vyjedeš do kteréhokoliv patra.',
+            no: povol('elektrikar') ? '' : !umim ? 'chce to elektrikáře nebo mechaniku 25' : dil ? '' : 'chybí dvě součástky',
+            pozn: povol('elektrikar') ? 'zadarmo' : '2 součástky'
+          }
+    );
+  return o;
+}
+export const koristZ = (G: Game, tbl: string, n = 0) => {
+  const L = G.roll({ id: 'x', kind: 'krabice', cs: '', x: G.me.x, z: G.me.z, w: 1, d: 1, tbl, seed: 1 } as any);
+  while (L.length < n) L.push(...G.roll({ id: 'x', kind: 'krabice', cs: '', x: 0, z: 0, w: 1, d: 1, tbl, seed: 1 } as any));
+  return L;
+};
+async function prace(G: Game, ms: number, cs: string, anim: 'search' | 'attack', min: number) {
+  G.lock = true;
+  G.me.play(anim);
+  const ok = await G.ui.busy(ms, cs);
+  G.lock = false;
+  G.me.play('idle');
+  if (ok) G.pass(min);
+  return ok && G.mode === 'volno';
+}
+/** Kolik stojí vchod bez boje: patra a nebezpečí čtvrti. */
+export const cenaVchodu = (G: Game) => {
+  const F = G.floor!;
+  return Math.round(((F.b.top?.[F.sec] ?? F.b.floors) * 160 + 420 + G.c.danger * 170) / 10) * 10;
+};
+export async function udelejVchod(G: Game, id: string, kam = 0) {
+  const F = G.floor!,
+    h = G.house(F.b.id, F.sec),
+    znam = povol('hornik') || um('zamDruhy');
+  if (id === 'koupit') {
+    const c = cenaVchodu(G);
+    if (S.rub < c) return;
+    S.rub -= c;
+    audio.sfx('trade');
+    cvic('obc', 90, 'vchod');
+    const [b, sec] = [F.b.id, F.sec];
+    void G.fade(() => {
+      (G as any).capture(b, sec);
+      G.enterFloor(b, sec, 0, 'vchod');
+      G.pass(60);
+    }, 420);
+    return;
+  }
+  if (id === 'schranky') {
+    audio.sfx('paper');
+    if (!(await prace(G, 900, 'Schránky', 'search', 6))) return;
+    h.schr = 1;
+    G.calm(-2, 'Cizí pošta', 'dopis');
+    cvic('zam', 14, 'schranky');
+    vezmi(G, koristZ(G, 'schranky', 1), 'Schránky');
+  } else if (id === 'sklep') {
+    audio.sfx('clank');
+    if (!(await prace(G, znam ? 1100 : 2400, 'Sklep', 'attack', znam ? 15 : 60))) return;
+    h.sklep = 1;
+    stat('sklepy');
+    S.nrg = clamp(S.nrg - (znam ? 3 : 9), 0, 100);
+    cvic('tez', 30, 'sklep');
+    G.xp(12);
+    vezmi(G, koristZ(G, 'sklep', 2), 'Sklep');
+    G.vSklepe();
+  } else if (id === 'chodbou') {
+    const s = [...F.b.tpl.keys()].filter(s => s !== F.sec);
+    if (!s.length) return;
+    audio.sfx('door');
+    const cil = s.includes(kam) ? kam : s[0];
+    void G.fade(() => {
+      G.enterFloor(F.b.id, cil, 0, 'vchod');
+      G.pass(4);
+    });
+    cvic('tic', 30, 'chodbou');
+  } else if (id === 'proud') {
+    audio.sfx('clank', { vol: 0.5 });
+    if (!(await prace(G, 900, 'Rozvaděč', 'search', 4))) return;
+    if ((h.tma || 0) > S.t) h.tma = 0;
+    else {
+      h.tma = S.t + 180;
+      G.ui.banner('Tma v celém vchodě', 'Tři hodiny tě nikdo neuvidí');
+      cvic('mec', 34, 'proud');
+      for (const u of G.units)
+        if (u.st === 'sedi') {
+          u.st = 'klid';
+          u.moving = true;
+        }
+    }
+    audio.sfx('pojistky');
+    G.tmaVeVchode();
+  } else if (id === 'vytah') {
+    if (!h.vytah) {
+      if (!povol('elektrikar') && !spend([S.inv, S.store], 'soucastky', 2)) return;
+      audio.sfx('build');
+      if (!(await prace(G, 1700, 'Výtah', 'attack', 25))) return;
+      h.vytah = 1;
+      audio.sfx('pojistky');
+      cvic('mec', 52, 'vytah');
+      G.xp(20);
+      G.ui.toast('Výtah jede', 'up', 2);
+    } else {
+      audio.sfx('vytah');
+      void G.fade(() => {
+        G.enterFloor(F.b.id, F.sec, kam, kam > F.f ? 'nahoru' : 'dolu');
+        G.pass(1);
+      });
+    }
+  }
+  G.save();
+}
+/** Nabídne kořist v okénku, jako by to byla schránka. */
+export function vezmi(G: Game, L: St[], cs: string) {
+  const b = {
+    id: 'pytel|' + (G.floor ? G.floor.lvl.id : 'ulice') + '|' + G.me.x + ',' + G.me.z + '|' + cs,
+    kind: 'kufr',
+    cs,
+    x: G.me.x,
+    z: G.me.z,
+    w: 1,
+    d: 1,
+    tbl: 'kufr',
+    seed: 1,
+    h: 0.3
+  } as any;
+  if (!L.length) {
+    G.ui.toast(cs + ': nic', 'search');
+    return;
+  }
+  G.c.boxes[b.id] = L;
+  G.ui.loot(b, L, true);
+  setTimeout(() => G.bags(), 1200);
+}
+// ——— zdi ———
+/** Stěna před hráčem, kterou jde prorazit do vedlejší místnosti. */
+export function stena(G: Game): { x: number; z: number; side: 'N' | 'W'; k: string } | null {
+  const F = G.floor;
+  if (!F || !(um('tezZed') || cesta('hromotluk') || ma('kladivo')) || G.isHome()) return null;
+  const L = F.lvl,
+    { x, z } = G.me,
+    a = G.me.ry,
+    smer: [number, number][] = [
+      [0, -1],
+      [-1, 0],
+      [0, 1],
+      [1, 0]
+    ];
+  let b: any = null,
+    bd = 0.55;
+  for (const [dx, dz] of smer) {
+    if (L.edge(x, z, dx, dz) !== E_WALL || !L.in(x + dx, z + dz) || !L.free(x + dx, z + dz)) continue;
+    if (L.doorAt(x, z, dx, dz)) continue;
+    const s = Math.sin(a) * dx + Math.cos(a) * dz;
+    if (s < bd) continue;
+    bd = s;
+    const [X, Z, side] = dz === -1 ? [x, z, 'N'] : dz === 1 ? [x, z + 1, 'N'] : dx === -1 ? [x, z, 'W'] : [x + 1, z, 'W'];
+    b = { x: X, z: Z, side, k: ['zed', L.id, X, Z, side].join('|') };
+  }
+  return b;
+}
+export async function probourej(G: Game, w: NonNullable<ReturnType<typeof stena>>) {
+  G.lock = true;
+  G.me.play('attack');
+  audio.sfx('clank', { vol: 1 });
+  await G.ui.busy(um('tezZed') ? 800 : 1700, 'Zeď');
+  G.lock = false;
+  G.me.play('idle');
+  G.pass(um('tezZed') ? 4 : 18);
+  S.nrg = clamp(S.nrg - 6, 0, 100);
+  (G.c.gone ||= {})[w.k] = 1;
+  audio.sfx('build');
+  G.e.shake = 0.9;
+  G.calm(G.rule('ticho') ? -30 : -14, 'Rána', 'brick');
+  cvic('tez', 55, 'zed');
+  add(S.inv, mk('cihly', 2));
+  stat('zdi');
+  G.rebuild();
+  G.look2();
+  G.sense();
+  G.save();
+}
+// ——— pasti ———
+const PASTI: Record<Past['t'], [string, string]> = { past: ['Železná past', 'trap'], mina: ['Mina', 'mina'], drat: ['Natažený drát', 'wire'] };
+let GEO: Record<string, THREE.BufferGeometry> = {};
+const model = (t: Past['t']) => {
+  if (!GEO[t]) {
+    const g = new GB(7);
+    if (t === 'drat')
+      g.tube(
+        [
+          [-0.45, 0.16, 0],
+          [0.45, 0.16, 0]
+        ],
+        0.012,
+        '#9a968a',
+        { seg: 4 }
+      );
+    else
+      g.lathe(
+        t === 'mina'
+          ? [
+              [0.24, 0],
+              [0.26, 0.06],
+              [0.2, 0.09],
+              [0.07, 0.1],
+              [0.06, 0.13]
+            ]
+          : [
+              [0.3, 0],
+              [0.31, 0.04],
+              [0.22, 0.05],
+              [0.2, 0.02]
+            ],
+        t === 'mina' ? '#4a5236' : '#5c5850',
+        { seg: 12, j: 0.1 }
+      );
+    if (t === 'past')
+      for (let i = 0; i < 10; i++) g.at(Math.cos(i * 0.628) * 0.26, 0.04, Math.sin(i * 0.628) * 0.26, g => g.box(0.04, 0.1, 0.02, '#8a857a'), i);
+    GEO[t] = g.build();
+  }
+  const m = new THREE.Mesh(GEO[t], wmat({ grunge: 0.5 }));
+  m.castShadow = true;
+  return m;
+};
+/** Kouzelný zámek už dnes byl? S parametrem ho rovnou spotřebuje. */
+export const dnesKouzlo = (ted = false) => {
+  if (ted) pouzij('kouzlo');
+  return dnes('kouzlo') > 0;
+};
+const kdeId = (G: Game) => (G.floor ? G.floor.lvl.id : 'ulice');
+/** Vlastní i objevené pasti v místě, kde hráč je. */
+export function kresliPasti(G: Game) {
+  const id = kdeId(G),
+    r = G.floor ? G.floor.root : G.view.root;
+  for (const m of G.pastiM) m.removeFromParent();
+  G.pastiM = [];
+  for (const p of G.c.pasti || []) {
+    if (p.k !== id) continue;
+    const m = model(p.t);
+    m.position.set(p.x + 0.5, G.lvl.y + 0.01, p.z + 0.5);
+    r.add(m);
+    G.pastiM.push(m);
+  }
+}
+export function polozPast(G: Game, t: Past['t']) {
+  const { x, z } = G.me;
+  (G.c.pasti ||= []).push({ k: kdeId(G), x, z, t, moje: 1 });
+  audio.sfx('clank', { vol: 0.4 });
+  cvic('mec', 32, 'past');
+  if (!um('ticPast')) {
+    G.me.play('search');
+    setTimeout(() => G.mode === 'volno' && G.me.play('idle'), 900);
+    G.pass(6);
+  }
+  kresliPasti(G);
+  G.ui.toast(PASTI[t][0] + ' leží', PASTI[t][1], 1);
+}
+/** Cizí pasti: v bytech zlodějů a ozbrojenců, čím nebezpečnější město, tím častěji. Vždycky stejné místo. */
+export function nastrazene(G: Game) {
+  const F = G.floor;
+  G.skryte = [];
+  if (!F || G.c.danger < 2) return;
+  const h = G.house(F.b.id, F.sec);
+  if (h.mine) return;
+  for (const fl of F.flats) {
+    const o = G.occ(F.b.id, F.sec, F.f, fl.n);
+    if (o !== 'lupici' && o !== 'marod') continue;
+    const id = fk(F.b.id, F.sec, F.f, fl.n) + ':past',
+      r = rng(hash(G.c.seed + id));
+    if (G.c.hot?.[id] || !r.ch(0.22 + G.c.danger * 0.03)) continue;
+    const C = F.rooms
+      .filter(q => q.flat === fl.n && (q.type === 'predsin' || q.type === 'chodba' || q.type === 'garsonka'))
+      .flatMap(q => q.cells)
+      .filter(p => F.lvl.free(...p));
+    if (!C.length) continue;
+    const p = r.pick(C);
+    G.skryte.push({ id, x: p[0], z: p[1], t: r.ch(G.c.danger > 4 ? 0.3 : 0.08) ? 'mina' : r.ch(0.5) ? 'past' : 'drat' });
+  }
+}
+/** Jak daleko si hráč pasti všimne. */
+const vsimne = () =>
+  1.6 + S.dov.tic / 30 + (stranka('sest') ? 2.5 : 0) + (S.a.ste >= 6 ? 0.6 : 0) + (povol('veteran') ? 1.2 : 0) + (S.torch ? 0.4 : 0);
+export function hledejPasti(G: Game) {
+  for (const p of G.skryte)
+    if (!p.vidi && Math.hypot(p.x - G.me.x, p.z - G.me.z) <= vsimne() && G.lvl.los([G.me.x, G.me.z], [p.x, p.z])) {
+      p.vidi = 1;
+      const m = model(p.t);
+      m.position.set(p.x + 0.5, G.lvl.y + 0.01, p.z + 0.5);
+      G.floor!.root.add(m);
+      p.m = m;
+      G.ui.toast('Pozor, ' + PASTI[p.t][0].toLowerCase(), PASTI[p.t][1], -1);
+      if (G.mode === 'volno' && G.me.path.some(q => q[0] === p.x && q[1] === p.z)) {
+        G.me.path = [];
+        G.goalAct = null;
+      }
+    }
+}
+export const sancePast = () => Math.round(clamp(48 + S.dov.tic * 0.35 + S.dov.mec * 0.35 + S.a.mrs * 3 + (um('ticPast') ? 40 : 0), 5, 98));
+export function zneskodni(G: Game, p: Skryta) {
+  G.act([[p.x, p.z]], true, async () => {
+    G.me.face(p.x, p.z);
+    if (!um('ticPast') && !(await prace(G, 1200, 'Past', 'search', 6))) return;
+    const h = hod(sancePast(), 'past');
+    (G.c.hot ||= {})[p.id] = 1;
+    G.skryte = G.skryte.filter(q => q !== p);
+    p.m?.removeFromParent();
+    if (h.ok) {
+      const i = p.t === 'drat' ? 'drat' : p.t;
+      add(S.inv, mk(i, 1));
+      audio.sfx('loot');
+      G.ui.toast(it(i).cs + ' je tvoje', PASTI[p.t][1], 1);
+      cvic('tic', 48, 'past');
+      cvic('mec', 34, 'past2');
+      G.xp(8);
+    } else sklapla(G, p.t, G.me.x, G.me.z, null);
+  });
+}
+export interface Skryta {
+  id: string;
+  x: number;
+  z: number;
+  t: Past['t'];
+  vidi?: number;
+  m?: THREE.Object3D;
+}
+/** Past sklapla: na hráče (u = null), nebo na někoho jiného. */
+export function sklapla(G: Game, t: Past['t'], x: number, z: number, u: Unit | null) {
+  const y = G.lvl.y,
+    P: [number, number, number] = [x + 0.5, y + 1.2, z + 0.5];
+  if (t === 'mina') {
+    audio.sfx('explosion' as any);
+    G.e.shake = 1.6;
+    G.e.flash = 0.7;
+    if (G.floor) G.calm(-35, 'Výbuch', 'burst');
+    for (const w of [...G.units]) {
+      if (w.st === 'mrtvy' || Math.max(Math.abs(w.x - x), Math.abs(w.z - z)) > 1 || w.side === 'npc') continue;
+      G.zranU(w, R.int(26, 44) * (w === u ? 1.2 : 0.7));
+    }
+    if (Math.max(Math.abs(G.me.x - x), Math.abs(G.me.z - z)) <= 1) {
+      G.hurt(R.int(18, 30) * (u ? 0.6 : 1));
+      dejUc('krvaci', 600);
+    }
+    G.ui.float(P, 'BUM!', '#ff9a4a', true);
+    return;
+  }
+  audio.sfx('clank', { vol: 0.9 });
+  if (u) {
+    G.zranU(u, t === 'past' ? R.int(12, 22) : R.int(3, 7));
+    u.slow = 3;
+    u.path = [];
+    if (t === 'past') u.fx.krvaci = 3;
+    G.ui.float(P, t === 'past' ? 'Cvak!' : 'Zakopl', '#ffd86a');
+    return;
+  }
+  G.me.path = [];
+  G.goalAct = null;
+  if (t === 'past') {
+    G.hurt(R.int(8, 15));
+    dejUc(R.ch(0.35) && !um('lecHoji') ? 'zlom' : 'krvaci', 900);
+    G.ui.toast('Past!', 'trap', -1);
+  } else {
+    G.hurt(3);
+    G.ui.toast('Zakopl' + (S.zena ? 'a' : '') + ' jsi. Slyšeli to', 'wire', -1);
+    for (const w of G.units)
+      if (w.side === 'zly' && w.st !== 'mrtvy') {
+        w.lure = [x, z];
+        w.t = 0;
+        if (w.st === 'sedi') w.st = 'bloudi';
+      }
+  }
+}
+/** Hráč došlápl: není tu cizí past? */
+export function dosahl(G: Game) {
+  const p = G.skryte.find(q => q.x === G.me.x && q.z === G.me.z);
+  if (!p) return;
+  if (um('ticPast')) return;
+  (G.c.hot ||= {})[p.id] = 1;
+  G.skryte = G.skryte.filter(q => q !== p);
+  p.m?.removeFromParent();
+  sklapla(G, p.t, p.x, p.z, null);
+}
+/** Cizí došlápl na vlastní past hráče. */
+export function doslapl(G: Game, u: Unit) {
+  const L = G.c.pasti;
+  if (!L?.length || u.side !== 'zly' || u.st === 'mrtvy') return;
+  const id = kdeId(G),
+    i = L.findIndex(p => p.k === id && p.x === u.x && p.z === u.z);
+  if (i < 0) return;
+  const [p] = L.splice(i, 1);
+  sklapla(G, p.t, p.x, p.z, u);
+  stat('pasti');
+  cvic('mec', 40, 'sklapla');
+  kresliPasti(G);
+}
+export const mojePast = (G: Game) => (G.c.pasti || []).filter(p => p.k === kdeId(G));
+export function seberPast(G: Game, p: Past) {
+  G.act([[p.x, p.z]], true, () => {
+    G.c.pasti = G.c.pasti!.filter(q => q !== p);
+    add(S.inv, mk(p.t === 'drat' ? 'drat' : p.t, 1));
+    audio.sfx('loot');
+    kresliPasti(G);
+    G.pass(um('ticPast') ? 0 : 3);
+  });
+}
+// ——— zezadu ———
+/** Stojí hráč soupeři za zády? */
+export const zezadu = (G: Game, u: Unit) => {
+  const a = Math.atan2(G.me.px - u.px, G.me.pz - u.pz);
+  let d = Math.abs(a - u.ry) % 6.283;
+  if (d > 3.1416) d = 6.283 - d;
+  return d > 1.75;
+};
+const lidsky = (u: Unit) => u.a.look.kind === 'clovek' || u.a.look.kind === 'najemnik';
+export const smiOmracit = (G: Game, u: Unit) =>
+  um('ticOmrac') && u.side === 'zly' && u.st !== 'mrtvy' && lidsky(u) && !u.elite && !u.foe?.boss && u.foe?.id !== 'domovnik' && u.dist(G.me) < 7;
+export const sanceOmracit = (G: Game, u: Unit) =>
+  zezadu(G, u) || (u as any).spi > S.t ? 100 : Math.round(clamp(38 + mod('quiet') * 0.25 + S.a.mrs * 3, 5, 85));
+export function omrac(G: Game, u: Unit) {
+  G.act([[u.x, u.z]], true, () => {
+    if (u.st === 'mrtvy') return;
+    G.me.face(u.x, u.z);
+    G.me.play('attack');
+    setTimeout(() => G.mode === 'volno' && G.me.play('idle'), 700);
+    if (hod(sanceOmracit(G, u), 'omrac').ok) {
+      audio.sfx('punch' as any, { vol: 0.4 });
+      G.ui.float(u.head, 'Dobrou noc.', '#a9d2ff');
+      G.potichu(u);
+      cvic('tic', 62, 'omrac');
+    } else {
+      G.ui.float(u.head, '!', '#ff6a4a', true);
+      u.angry = true;
+      G.fight(false);
+    }
+  });
+}
+export const sanceOkrast = (G: Game, u: Unit) =>
+  Math.round(
+    clamp(
+      30 +
+        mod('quiet') * 0.25 +
+        S.a.mrs * 4 +
+        S.a.ste * 2 +
+        (zezadu(G, u) ? 18 : 0) +
+        (u.npc ? 0 : u.st === 'sedi' ? 16 : 0) +
+        (maJm('kapsar') ? 34 : 0),
+      5,
+      97
+    )
+  );
+export const smiOkrast = (G: Game, u: Unit) =>
+  um('ticKapsa') &&
+  u.st !== 'mrtvy' &&
+  lidsky(u) &&
+  !(u as any).obran &&
+  !u.npc?.hot.obran &&
+  (u.side === 'npc' || (u.side === 'zly' && !u.angry)) &&
+  u.dist(G.me) < 7;
+export function okrad(G: Game, u: Unit) {
+  G.act([[u.x, u.z]], true, () => {
+    if (u.st === 'mrtvy') return;
+    (u as any).obran = 1;
+    if (u.npc) u.npc.hot.obran = 1;
+    G.me.face(u.x, u.z);
+    G.me.play('search');
+    setTimeout(() => G.mode === 'volno' && G.me.play('idle'), 800);
+    G.pass(1);
+    const t = S.stats.okradeno || 0;
+    if (hod(sanceOkrast(G, u), 'kapsa').ok) {
+      let s: St | undefined;
+      if (u.npc?.goods.length) s = u.npc.goods.splice(R.int(0, u.npc.goods.length - 1), 1)[0];
+      else if (u.foe) {
+        const l = R.pick(FOES[u.foe.id].loot);
+        s = mk(l[0], 1, 20);
+      }
+      const rub = R.int(2, 9 + G.c.danger * 2);
+      S.rub += rub;
+      if (s) add(S.inv, s);
+      audio.sfx('loot');
+      G.ui.float(G.me.head, (s ? '+' + it(s).cs + ', ' : '+') + rub + ' ₽', '#f0dca0');
+      stat('okradeno');
+      cvic('tic', 50, 'kapsa');
+      if (stranka('svedomi') && t % 3 === 0) dejUc('svedomi', 900);
+      return;
+    }
+    if (u.npc) {
+      u.npc.mood -= 3;
+      G.ui.float(u.head, R.pick(['Zloděj!', 'Kam hrabeš?', 'Ruce pryč!']), '#ffb09a');
+      G.zlodej(u);
+    } else {
+      G.ui.float(u.head, say('najemnik'), '#a9d2ff');
+      G.calm(-16, 'Přistižen' + (S.zena ? 'a' : ''), 'hand');
+      u.angry = R.ch(0.5);
+    }
+  });
+}
+// ——— střelba do oken ———
+/** Hlídka v okně: kdo umí střílet z ulice, sundá ji dřív, než vejde. */
+export function oknem(G: Game, b: number, sec: number): string {
+  const c = G.c,
+    B = G.city.blds[b],
+    top = B.top?.[sec] ?? B.floors;
+  for (let f = 0; f < Math.min(top, 5); f++)
+    for (const n of [1, 2]) {
+      const o = G.occ(b, sec, f, n),
+        k = fk(b, sec, f, n);
+      if ((o === 'marod' || o === 'lupici') && !c.dead[k + ':0']) return k;
+    }
+  return '';
+}
+/** Čím se dá střílet z ulice do okna. */
+export const puskaDoOkna = () =>
+  (['zbran', 'zbran2'] as const).map(q => S.eq[q]).find(s => s && it(s).rng! > 6 && it(s).ammo && has(S.inv, it(s).ammo!) + (s.z || 0) > 0);
+export async function strelDoOkna(G: Game, k: string) {
+  const w = puskaDoOkna();
+  if (!w) return void G.ui.toast('Chce to pušku a náboj', 'gun', -1);
+  if (w.z) w.z--;
+  else spend([S.inv], it(w).ammo!, 1);
+  G.me.play('shoot' as any);
+  audio.sfx('rifle' as any);
+  G.pass(2);
+  G.c.dead[k + ':0'] = 1;
+  cvic('str', 60, 'okno');
+  G.xp(18);
+  G.ui.toast('Světlo v okně zhaslo', 'target', 1);
+  stat('okna');
+  setTimeout(() => G.mode === 'volno' && G.me.play('idle'), 700);
+  G.lit();
+  G.sense();
+}
+export { hk, maxHp };

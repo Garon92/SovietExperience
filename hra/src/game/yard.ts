@@ -1,0 +1,1744 @@
+// Dvůr: volné stavění a výroba. Čistá logika bez grafiky, aby šla zkoušet i mimo prohlížeč.
+// Pravidla jsou čtyři: stroj bere z pásu, který do něj VEDE; dává na pás, který od něj ZAČÍNÁ; stroje, které se dotýkají, si věci podají samy;
+// potrubí spojí všechno, čeho se dotkne.
+import { halaV, cenaStroje } from './vliv';
+import { S, City, Mach, Belt, Hala, YardS, add, mk, has, spend, it, um } from '../core/state';
+import {
+  STAVBY,
+  Stavba,
+  Rec,
+  V,
+  GAP,
+  DRAT,
+  DOSAH,
+  RUCNE,
+  NABOJE,
+  KULOMET,
+  Def,
+  AKU,
+  STUPNE,
+  HALA,
+  TEZKE,
+  PASY,
+  STUPEN_PASU,
+  JE_PAS,
+  PODCHOD,
+  TEKUTE,
+  POTRUBI,
+  MODULY,
+  ROZHLAS,
+  VOZY,
+  VYKRESY,
+  USTAV_MAX
+} from '../data/vyroba';
+import { STROJE, StrojKind } from '../world/stroje';
+import type { Estate } from '../world/estate';
+import type { P2 } from '../world/level';
+import { barvy, cil, pridejDavky, silaN } from './vyzkum';
+export const DIR: P2[] = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0]
+];
+export type Stav = 'jede' | 'ceka' | 'plno' | 'rozbity' | 'vyber' | 'stoji' | 'porucha' | 'zima';
+/** Co na dvůr fouká, mrzne a teče. Nastavuje hra, aby šla logika zkoušet i bez ní. */
+export interface Okoli {
+  /** 0 bezvětří, 1 vichr */ vitr: number;
+  T: number;
+  /** řeka zamrzla */ led: boolean;
+  /** leží sníh, který jde roztavit */ snih: boolean;
+  /** 0 zima, 1 jaro, 2 léto, 3 podzim */ obd: number;
+}
+/** Je to vyzkoumané? */
+export const umiStavet = (k: string) => {
+  const v = STAVBY[k as Stavba]?.v;
+  return !v || S.vyz.includes(v);
+};
+/** Klíč receptu: pořadí se výzkumem mění, tohle ne. */
+export const rid = (r: Rec) => r.out + '<' + (r.in[0]?.[0] || '');
+/** Uzly sítě: sloupy a všechno, co proud dává. */
+const zdroj = (k: string) => (STAVBY[k as Stavba]?.kw || 0) < 0;
+const uzel = (k: string) => k === 'sloup' || zdroj(k);
+/** Co topí palivem. */
+const TOPI = new Set(['kotel', 'agregat', 'turbo']);
+/** Co bere proud pořád, i když zrovna nic nedělá. */
+const STALE = new Set(['delo', 'sirena', 'rozhlas', 'vozovna']);
+/** Co nic nevyrábí a neposílá dál. */
+const TICHE = new Set([
+  'sloup',
+  'plot',
+  'zed',
+  'kulomet',
+  'reflektor',
+  'sklad',
+  'kotel',
+  'vetrnik',
+  'agregat',
+  'turbo',
+  'vodni',
+  'akumulator',
+  'opravna',
+  'vez',
+  'delo',
+  'sirena',
+  'rozhlas',
+  'vozovna'
+]);
+/** Co se dá vozíkem naložit, i když to nemá recept. */
+const TEZBA = new Set(['rypadlo', 'vrt']);
+export const ZABRANY = new Set(['plot', 'zed']);
+export const key = (x: number, z: number) => z * 1000 + x;
+/** Kolik krabiček věci je ve skladu a jak se z něj berou: náboje jsou po pěti až šesti. */
+const kus = (i: string) => it(i).stack || 1;
+export const skl = (i: string) => Math.floor(has(S.store, i) / kus(i));
+/** Vozík: 0 stojí ve vozovně, 1 veze, 2 vrací se. */
+export interface Vuz {
+  st: 0 | 1 | 2;
+  c: P2[];
+  s: number;
+  i: string;
+  n: number;
+  zi: string;
+  zn: number;
+  m?: Mach;
+}
+/** Kus potrubí: co v něm teče, kolik toho je a koho se dotýká. */
+export interface Trubky {
+  c: number[];
+  co: string;
+  q: number;
+  max: number;
+  m: Mach[];
+  rr: number;
+}
+/** Co se stalo za deset vteřin: vyrobeno, spotřebováno, do skladu a ze skladu, dávky výzkumu, proud, kouř. */
+export interface Kybl {
+  t: number;
+  m: Record<string, number>;
+  u: Record<string, number>;
+  s: Record<string, number>;
+  v: number;
+  kw: number;
+  kn: number;
+  d: number;
+}
+export const KYBL = 10;
+const kybl = (): Kybl => ({ t: 0, m: {}, u: {}, s: {}, v: 0, kw: 0, kn: 0, d: 0 });
+/** Co si stroj pamatuje jen za běhu. */
+interface Rt {
+  st: Stav;
+  miss: string;
+  net: number;
+  sat: number;
+  outs: (Belt | Mach)[];
+  /** kterým směrem je který výstup */ od: number[];
+  rr: number;
+  t: number;
+  cool: number;
+  /** recept, pro které číslo a pro kolik výzkumů platí */ R?: Rec;
+  Rn: number;
+  Rv: number;
+  /** potrubí, kterých se dotýká */ tr: Trubky[];
+  /** rozhlasy v dosahu a kolik zrovna přidávají */ rb: Mach[];
+  b: number;
+  /** stálý násobek rychlosti: stupeň, moduly, výzkum, ložisko */ k: number;
+  /** jak moc je vytížený, 0 až 1 */ use: number;
+  /** vozovna: vozíky, koho obslouží, kudy se kam jede */ vz?: Vuz[];
+  kol?: { m: Mach; d: number; c: P2[] }[];
+  pv?: number;
+}
+export class Yard {
+  y: YardS;
+  at = new Map<number, Mach | Belt>();
+  at2 = new Map<number, Belt>();
+  /** potrubí: dlaždice → kus */ tr = new Map<number, Trubky>();
+  trub: Trubky[] = [];
+  rt = new Map<Mach, Rt>();
+  ord: Belt[] = [];
+  nx = new Map<Belt, Belt | Mach | null>();
+  /** jak dlouhý je díl pásu: podchod víc než jednu dlaždici */ ln = new Map<Belt, number>();
+  wires: [number, number, number, number][] = [];
+  nets: { have: number; need: number; sat: number }[] = [];
+  ver = 0;
+  sver = 0;
+  zone: Uint8Array;
+  heaps: { k: StrojKind; x: number; z: number; q?: number }[];
+  full = new Set<string>();
+  moved = 0;
+  night = false;
+  env: Okoli = { vitr: 0.5, T: -12, led: false, snih: true, obd: 0 };
+  /** kolik proudu berou haly a z které sítě */ halaNet = new Map<string, number>();
+  /** posledních patnáct minut po deseti vteřinách */ kyb: Kybl[] = [kybl()];
+  /** má se po kroku přepočítat mřížka? */ znovu = false;
+  /** co překáží samo od sebe, bez strojů; nastavuje hra */ pevne: Uint8Array | null = null;
+  constructor(
+    public c: City,
+    public E: Estate
+  ) {
+    this.y = c.yard ||= { m: [], b: [], n: 1, wave: 0, made: {} };
+    // co vozíky vezly, když se hra zavřela, je zpátky doma
+    for (const [i, n] of this.y.nv || []) add(S.store, mk(i, n));
+    this.y.nv = undefined;
+    this.zone = new Uint8Array(E.w * E.h);
+    this.heaps = E.heaps;
+    this.setZone();
+    this.index();
+  }
+  get kw() {
+    return this.nets.reduce((a, n) => a + n.have, 0);
+  }
+  get kwNeed() {
+    return this.nets.reduce((a, n) => a + n.need, 0);
+  }
+  def(k: string): Def {
+    return STAVBY[k as Stavba]!;
+  }
+  size(k: string, r = 0): P2 {
+    if (JE_PAS(k) || k === 'podchod' || k === 'potrubi') return [1, 1];
+    const d = STROJE[k as StrojKind];
+    return r % 2 ? [d.d, d.w] : [d.w, d.d];
+  }
+  /** Kam všude jde stavět: kolem domova a kolem ovládnutých vchodů. */
+  setZone() {
+    const { E, c } = this,
+      Z = this.zone.fill(0);
+    for (const e of E.entries) {
+      const home = e.b === c.base.b && e.sec === c.base.sec,
+        mine = c.houses[e.b + '/' + e.sec]?.mine;
+      if (!home && !mine) continue;
+      const R = home ? 34 : 22,
+        [ox, oz] = e.out;
+      for (let z = Math.max(1, oz - R); z < Math.min(E.h - 1, oz + R); z++)
+        for (let x = Math.max(1, ox - R); x < Math.min(E.w - 1, ox + R); x++) if (Math.hypot(x - ox, z - oz) <= R) Z[z * E.w + x] = 1;
+    }
+    for (const e of E.entries)
+      for (const [x, z] of e.tiles)
+        for (let a = 0; a < 2; a++)
+          for (let b = -1; b < 2; b++) {
+            const X = e.side === 'W' ? x + a : x + b,
+              W = e.side === 'W' ? z + b : z + a;
+            if (E.lvl.in(X, W)) Z[W * E.w + X] = 0;
+          }
+    this.ver++;
+  }
+  inZone(x: number, z: number) {
+    return x >= 0 && z >= 0 && x < this.E.w && z < this.E.h && !!this.zone[z * this.E.w + x];
+  }
+  isBelt(o: any): o is Belt {
+    return !!o && 'its' in o;
+  }
+  cells(m: { k: string; x: number; z: number; r: number }): P2[] {
+    const [w, d] = this.size(m.k, m.r),
+      o: P2[] = [];
+    for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) o.push([m.x + x, m.z + z]);
+    return o;
+  }
+  mid(m: { k: string; x: number; z: number; r: number }): P2 {
+    const [w, d] = this.size(m.k, m.r);
+    return [m.x + w / 2, m.z + d / 2];
+  }
+  mach(x: number, z: number) {
+    const o = this.at.get(key(x, z));
+    return o && !this.isBelt(o) ? o : null;
+  }
+  belt(x: number, z: number) {
+    const o = this.at.get(key(x, z));
+    return this.isBelt(o) ? o : null;
+  }
+  /** Halda, které se tahle plocha dotýká. */
+  heapBy(cs: P2[]) {
+    return (
+      this.heaps.find(h =>
+        cs.some(([x, z]) => (x >= h.x - 1 && x <= h.x + 3 && z >= h.z && z < h.z + 3) || (z >= h.z - 1 && z <= h.z + 3 && x >= h.x && x < h.x + 3))
+      ) || null
+    );
+  }
+  recs(m: { k: string; x: number; z: number; r: number }): Rec[] {
+    const L = this.def(m.k).recs || [];
+    if (m.k === 'rypadlo') {
+      const h = this.heapBy(this.cells(m));
+      return h ? L.filter(r => r.h === h.k) : [];
+    }
+    return this.umim(L);
+  }
+  /** Recepty, které jdou v tomhle kraji a na které stačí výzkum. */
+  umim(L: Rec[]): Rec[] {
+    return L.filter(
+      r => (!r.kr || r.kr.includes(this.c.kraj || '')) && (!r.v || S.vyz.includes(r.v)) && (!TEZKE.includes(r.out) || S.vyz.includes('tezke'))
+    );
+  }
+  /** Stojí kolo u vody? */
+  uVody(cs: P2[]) {
+    return (this.E.voda || []).some(([x0, z0, x1, z1]) => cs.some(([x, z]) => x >= x0 - 2 && x <= x1 + 1 && z >= z0 - 2 && z <= z1 + 1));
+  }
+  /** Co stroj dělá. Číslo receptu platí, dokud nepřibude výzkum; pak ho drží klíč. */
+  rec(m: Mach): Rec | undefined {
+    const r = this.rt.get(m),
+      v = S.vyz.length;
+    if (r && r.Rn === m.rec && r.Rv === v) return r.R;
+    const L = this.recs(m);
+    let x = m.co && (!r || r.Rn === m.rec) ? L.find(q => rid(q) === m.co) : undefined;
+    x ||= L[m.rec];
+    if (x) {
+      m.rec = L.indexOf(x);
+      m.co = rid(x);
+    }
+    if (r) {
+      r.R = x;
+      r.Rn = m.rec;
+      r.Rv = v;
+    }
+    return x;
+  }
+  /** Přepne výrobek; co už je uvnitř a nehodí se, vrátí domů. */
+  vyber(m: Mach, n: number) {
+    m.rec = n;
+    m.co = undefined;
+    this.rec(m);
+  }
+  // ——— stavění ———
+  /** Proč sem tohle nejde ('' = jde). */
+  why(k: Stavba, x: number, z: number, r = 0, free: (x: number, z: number) => boolean = () => true): string {
+    const L = this.E.lvl,
+      pas = JE_PAS(k) || k === 'podchod',
+      cs = this.cells({ k, x, z, r });
+    for (const [a, b] of cs) {
+      if (!this.inZone(a, b)) return 'Mimo tvůj dvůr';
+      const o = this.at.get(key(a, b));
+      if (o && !this.isBelt(o)) return 'Tady už něco stojí';
+      if (!o && L.solid[L.i(a, b)]) return 'Překáží';
+      if (!pas && k !== 'potrubi' && !free(a, b)) return 'Někdo tu stojí';
+    }
+    if (k === 'rypadlo' && !this.heapBy(cs)) return 'Musí stát hned u haldy';
+    if (k === 'vodni' && !this.uVody(cs)) return this.E.voda?.length ? 'Musí stát hned u vody' : 'Tady není řeka';
+    if (k === 'pole' && ['jakut', 'sever'].includes(this.c.kraj || '')) return 'Pod sněhem nic neroste';
+    return '';
+  }
+  put(k: StrojKind, x: number, z: number, r = 0, o: Partial<Mach> = {}): Mach {
+    for (const [a, b] of this.cells({ k, x, z, r })) {
+      this.take(a, b);
+      this.trubkaPryc(a, b);
+    }
+    const m: Mach = { id: this.y.n++, k, x, z, r, hp: this.hpMax(k), rec: 0, in: {}, out: 0, p: 0, ...o };
+    if (k === 'kulomet') m.am ??= 0;
+    if (k === 'vozovna') m.voz ??= VOZY.zaklad;
+    this.y.m.push(m);
+    this.index();
+    return m;
+  }
+  /** Položí díl pásu. Přes cizí pás kolmo = křížení, věci jedou rovně dál. Rychlejší pás starý vylepší, podchod ho nahradí. */
+  lay(x: number, z: number, d: number, cross = false, l: 0 | 1 | 2 = 0, u?: 1 | 2): boolean {
+    const k = key(x, z),
+      o = this.at.get(k),
+      novy = (x2?: 1): Belt => ({ x, z, d, its: [], ...(x2 && { x2 }), ...(l && { l }), ...(u && { u }) }),
+      stupen = (b: Belt) => {
+        if (l) b.l = l;
+        else delete b.l;
+      };
+    if (o && !this.isBelt(o)) return false;
+    if (this.isBelt(o)) {
+      const q = this.at2.get(k);
+      if (u || (o.u && o.d !== d)) {
+        // vjezd a výjezd nahradí, co tu leželo
+        this.y.b = this.y.b.filter(b => b !== o && b !== q);
+        this.y.b.push(novy());
+      } else if (o.u) stupen(o);
+      else if (cross && o.d % 2 !== d % 2) {
+        if (q) {
+          q.d = d;
+          q.its = q.its.filter(i => i[2] === d);
+          stupen(q);
+        } else {
+          o.x2 = 1;
+          o.its = o.its.filter(i => i[2] === o.d);
+          this.y.b.push(novy(1));
+        }
+      } else {
+        const c = q && q.d % 2 === d % 2 ? q : o;
+        c.d = d;
+        stupen(c);
+      }
+    } else this.y.b.push(novy());
+    this.index();
+    return true;
+  }
+  /** Potrubí: samostatná vrstva, smí vést i pod pásem. */
+  trubka(x: number, z: number): boolean {
+    const k = key(x, z),
+      o = this.at.get(k),
+      L = (this.y.tr ||= []);
+    if ((o && !this.isBelt(o)) || L.includes(k)) return false;
+    L.push(k);
+    this.index();
+    return true;
+  }
+  trubkaPryc(x: number, z: number): boolean {
+    const n = this.y.tr?.indexOf(key(x, z)) ?? -1;
+    if (n < 0) return false;
+    this.y.tr!.splice(n, 1);
+    add(S.store, mk('srot', 2));
+    this.index();
+    return true;
+  }
+  /** Za kolik je díl pásu, který tu leží. */
+  cenaPasu(b: { l?: 1 | 2; u?: 1 | 2 }): [string, number][] {
+    if (b.u) {
+      const c: [string, number][] = b.u === 1 ? [['srot', 2], ['soucastky', 1]] : [['srot', 2]]; // prettier-ignore
+      if (b.l) c.push(...(cenaStroje(b.l === 1 ? 'pas2' : 'pas3') as [string, number][]));
+      return c;
+    }
+    return cenaStroje(b.l === 2 ? 'pas3' : b.l === 1 ? 'pas2' : 'pas') as [string, number][];
+  }
+  /** Rozebere, co na dlaždici stojí, a vrátí materiál. */
+  take(x: number, z: number): { k: string; back: [string, number][] } | null {
+    const k = key(x, z),
+      o = this.at.get(k);
+    if (!o) return null;
+    const back: [string, number][] = [];
+    if (this.isBelt(o)) {
+      const q = this.at2.get(k),
+        all = q ? [o, q] : [o];
+      for (const b of all) {
+        back.push(...this.cenaPasu(b));
+        for (const i of b.its) back.push([i[0], 1]);
+      }
+      this.y.b = this.y.b.filter(b => !all.includes(b));
+    } else {
+      for (const c of cenaStroje(o.k as any)) back.push([c[0], c[1]]);
+      for (let l = 1; l <= (o.lv || 0); l++) for (const c of STUPNE[l].cena) back.push([c[0], c[1]]);
+      for (const [i, n] of Object.entries(o.in)) if (n > 0) back.push([i, Math.floor(n)]);
+      for (const i of o.mo || []) back.push([i, 1]);
+      for (let n = VOZY.zaklad; n < (o.voz || 0); n++) for (const c of VOZY.cena) back.push([c[0], c[1]]);
+      for (const v of this.rt.get(o)?.vz || []) {
+        if (v.n) back.push([v.i, v.n]);
+        if (v.zn) back.push([v.zi, v.zn]);
+      }
+      const r = this.rec(o);
+      if (o.out > 0 && r?.out) back.push([r.out, o.out]);
+      // rozdělaná várka se vrátí celá
+      if (o.p > 0 && r?.out) for (const [i, n] of r.in) back.push([i, n]);
+      if (o.f && o.out > 0) back.push([o.f, o.out]);
+      if (o.am) back.push(['naboje9', Math.floor(o.am / 6)]);
+      this.y.m = this.y.m.filter(m => m !== o);
+      this.rt.delete(o);
+    }
+    for (const [i, n] of back) if (n > 0) add(S.store, mk(i, n));
+    this.index();
+    return { k: this.isBelt(o) ? 'pas' : o.k, back: back.filter(b => b[1] > 0) };
+  }
+  /** Přepočítá mřížku, směr pásů, sousedy, potrubí a elektrickou síť. */
+  index() {
+    const { y } = this;
+    this.at.clear();
+    this.at2.clear();
+    for (const b of y.b) {
+      const k = key(b.x, b.z);
+      if (this.at.has(k)) this.at2.set(k, b);
+      else this.at.set(k, b);
+    }
+    for (const m of y.m) for (const [x, z] of this.cells(m)) this.at.set(key(x, z), m);
+    this.nx.clear();
+    this.ln.clear();
+    this.memo.clear();
+    for (const b of y.b) this.nx.set(b, this.ahead(b));
+    const seen = new Set<Belt>();
+    this.ord = [];
+    for (const s of y.b) {
+      const st: Belt[] = [];
+      let b: Belt | null = s;
+      while (b && !seen.has(b)) {
+        seen.add(b);
+        st.push(b);
+        const n: Belt | Mach | null = this.nx.get(b) || null;
+        b = this.isBelt(n) ? n : null;
+      }
+      while (st.length) this.ord.push(st.pop()!);
+    }
+    this.fixOrd();
+    this.potrubi();
+    const RB = y.m.filter(m => m.k === 'rozhlas' && m.hp > 0).map(m => ({ m, p: this.mid(m) }));
+    for (const m of y.m) {
+      const o = this.rt.get(m),
+        [outs, od] = this.vystupy(m),
+        p = this.mid(m),
+        cs = this.cells(m),
+        tr = new Set<Trubky>();
+      if (this.trub.length)
+        for (const [x, z] of cs)
+          for (const [a, b] of DIR) {
+            const t = this.tr.get(key(x + a, z + b));
+            if (t) tr.add(t);
+          }
+      const r: Rt = {
+        st: o?.st || 'ceka',
+        miss: '',
+        net: -1,
+        sat: 0,
+        outs,
+        od,
+        rr: o?.rr || 0,
+        t: o?.t || 0,
+        cool: o?.cool || 0,
+        Rn: o ? o.Rn : -1,
+        Rv: o ? o.Rv : -1,
+        R: o?.R,
+        tr: [...tr],
+        rb: RB.filter(q => q.m !== m && Math.hypot(q.p[0] - p[0], q.p[1] - p[1]) <= ROZHLAS.r + this.size(m.k, m.r)[0] / 2).map(q => q.m),
+        b: 0,
+        k: 1,
+        use: o?.use || 0,
+        vz: o?.vz
+      };
+      this.rt.set(m, r);
+      r.k = this.tempoStale(m);
+      for (const t of tr) t.m.push(m);
+    }
+    this.vozovny = y.m.filter(m => m.k === 'vozovna');
+    this.flow();
+    this.grid();
+    this.kap = this.cap();
+    this.ver++;
+    this.sver++;
+  }
+  /** Spojí dlaždice potrubí do kusů. Co v nich teklo, teče dál. */
+  private potrubi() {
+    const L = this.y.tr || [],
+      byl = new Map<number, [string, number]>();
+    for (const t of this.trub) if (t.q > 0) for (const k of t.c) byl.set(k, [t.co, t.q / t.c.length]);
+    this.tr.clear();
+    this.trub = [];
+    const mam = new Set(L);
+    for (const k0 of L) {
+      if (this.tr.has(k0)) continue;
+      const t: Trubky = { c: [], co: '', q: 0, max: 0, m: [], rr: 0 },
+        Q = [k0];
+      this.tr.set(k0, t);
+      while (Q.length) {
+        const k = Q.pop()!;
+        t.c.push(k);
+        for (const [a, b] of DIR) {
+          const n = k + b * 1000 + a;
+          if (mam.has(n) && !this.tr.has(n)) {
+            this.tr.set(n, t);
+            Q.push(n);
+          }
+        }
+      }
+      t.max = t.c.length * POTRUBI + 6;
+      const co = new Map<string, number>();
+      for (const k of t.c) {
+        const b = byl.get(k);
+        if (b) co.set(b[0], (co.get(b[0]) || 0) + b[1]);
+      }
+      // když se spojí dvě různé, zůstane ta, které je víc
+      for (const [i, n] of co) if (n > t.q) [t.co, t.q] = [i, n];
+      t.q = Math.floor(t.q);
+      this.trub.push(t);
+    }
+  }
+  /** Stálý násobek rychlosti: stupeň, moduly, výzkum bez konce, vydatnost ložiska. */
+  tempoStale(m: Mach): number {
+    if (!this.def(m.k).recs && m.k !== 'ustav') return STUPNE[m.lv || 0].k;
+    let t = 1 + silaN('n_tempo');
+    for (const i of m.mo || []) t += MODULY[i]?.t || 0;
+    if (TEZBA.has(m.k)) t += silaN('n_tezba');
+    return STUPNE[m.lv || 0].k * Math.max(0.2, t) * (m.k === 'rypadlo' ? this.heapBy(this.cells(m))?.q || 1 : 1);
+  }
+  /** Kolikrát rychleji než nový stroj na plný proud. */
+  tempo(m: Mach): number {
+    const r = this.rt.get(m);
+    return r ? r.k * (1 + r.b) : 1;
+  }
+  /** Kolik kusů navíc dají moduly na každý vyrobený. */
+  navic = (m: Mach) => (m.mo || []).reduce((a, i) => a + (MODULY[i]?.v || 0), 0);
+  /** Kouř jednoho stroje, když jede. */
+  dym(m: Mach): number {
+    const d = this.def(m.k).kour || 0;
+    return d && Math.max(0.1, 1 + (m.mo || []).reduce((a, i) => a + (MODULY[i]?.kour || 0), 0)) * d * (S.vyz.includes('filtry') ? 0.5 : 1);
+  }
+  /** Co všechno může po kterém pásu přijet. Podle toho se pozná smíšený pás. */
+  src = new Map<Belt, Set<string>>();
+  private flow() {
+    this.src.clear();
+    this.prijede.clear();
+    // kdo co dostává sám: po pásu nebo od souseda. Vozíky sem to pak nevozí
+    const dej = (m: Mach, i: string) => {
+      let s = this.prijede.get(m);
+      if (!s) this.prijede.set(m, (s = new Set()));
+      s.add(i);
+    };
+    const Q: [Belt, string][] = [],
+      add = (b: Belt, i: string) => {
+        let s = this.src.get(b);
+        if (!s) this.src.set(b, (s = new Set()));
+        if (!s.has(i)) {
+          s.add(i);
+          Q.push([b, i]);
+        }
+      };
+    for (const m of this.y.m) {
+      const i = m.k === 'vydej' ? m.f : this.rec(m)?.out;
+      if (i) for (const q of this.rt.get(m)!.outs) if (this.isBelt(q)) add(q, i);
+    }
+    while (Q.length) {
+      const [b, i] = Q.pop()!,
+        n = this.nx.get(b);
+      if (!n) continue;
+      if (this.isBelt(n)) add(n, i);
+      else if (n.k === 'vyhybka') {
+        const r = this.rt.get(n)!;
+        r.outs.forEach((q, j) => {
+          if (!this.pusti(n, r.od[j], i)) return;
+          if (!this.isBelt(q)) dej(q, i);
+          else if (this.leads(q, i) >= 0) add(q, i);
+        });
+      }
+    }
+    for (const [b, n] of this.nx) if (n && !this.isBelt(n)) for (const i of this.src.get(b) || []) dej(n, i);
+    for (const m of this.y.m) {
+      const i = m.k === 'vydej' ? m.f : m.k === 'ustav' ? undefined : this.rec(m)?.out;
+      if (i) for (const q of this.rt.get(m)!.outs) if (!this.isBelt(q)) dej(q, i);
+    }
+  }
+  private prijede = new Map<Mach, Set<string>>();
+  /** Pustí výhybka věc tímhle směrem? Co má kde vyhrazeno, jinam nesmí. */
+  pusti(m: Mach, d: number, i: string): boolean {
+    if (!m.vf) return true;
+    const f = m.vf[d];
+    if (f) return f === i;
+    for (const k in m.vf) if (m.vf[k as any] === i) return false;
+    return true;
+  }
+  /** Veze už ten pás stroji na konci dost téhle věci? Výhybka pak pustí radši něco jiného. */
+  private enough(b: Belt, i: string) {
+    let c = b,
+      n = 0;
+    for (let g = 0; g < 80; g++) {
+      for (const q of c.its) if (q[0] === i) n++;
+      const x = this.nx.get(c);
+      if (!x) return false;
+      if (this.isBelt(x)) {
+        c = x;
+        continue;
+      }
+      const r = this.rec(x),
+        k = r && r.in.length > 1 && r.in.find(q => q[0] === i);
+      return !!k && (x.in[i] || 0) + n >= Math.max(4, k[1] * 3);
+    }
+    return false;
+  }
+  /** Končí pás ve skladu? Výhybka mu dává až přebytek. */
+  private spare(q: Belt | Mach) {
+    let c: Belt | Mach | null = q;
+    for (let g = 0; g < 80 && c && this.isBelt(c); g++) c = this.nx.get(c) || null;
+    return !c || (!this.isBelt(c) && c.k === 'sklad');
+  }
+  /** Pásy se zpracují od konce, aby se věci nerozjížděly. */
+  private fixOrd() {
+    const pos = new Map(this.ord.map((b, i) => [b, i])),
+      done = new Set<Belt>(),
+      o: Belt[] = [];
+    const go = (b: Belt) => {
+      const st: Belt[] = [b];
+      while (st.length) {
+        const c = st[st.length - 1],
+          n = this.nx.get(c);
+        if (this.isBelt(n) && !done.has(n) && !st.includes(n) && pos.has(n)) {
+          st.push(n);
+          continue;
+        }
+        st.pop();
+        if (!done.has(c)) {
+          done.add(c);
+          o.push(c);
+        }
+      }
+    };
+    for (const b of this.y.b) if (!done.has(b)) go(b);
+    this.ord = o;
+  }
+  private ahead(b: Belt): Belt | Mach | null {
+    const [dx, dz] = DIR[b.d];
+    if (b.u === 1) {
+      // vjezd hledá nejbližší výjezd ve stejném směru
+      for (let n = 1; n <= PODCHOD + 1; n++) {
+        const q = this.at.get(key(b.x + dx * n, b.z + dz * n));
+        if (!this.isBelt(q) || !q.u || q.d !== b.d) continue;
+        if (q.u === 1) return null;
+        this.ln.set(b, n);
+        return q;
+      }
+      return null;
+    }
+    const x = b.x + dx,
+      z = b.z + dz,
+      o = this.at.get(key(x, z));
+    if (!o) return null;
+    if (!this.isBelt(o)) return o;
+    if (o.x2) {
+      const q = this.at2.get(key(x, z));
+      return o.d % 2 === b.d % 2 ? (o.d === b.d ? o : null) : q && q.d === b.d ? q : null;
+    }
+    // do výjezdu zezadu nejde, tam je stěna
+    return (o.d + 2) % 4 === b.d || (o.u === 2 && o.d === b.d) ? null : o;
+  }
+  /** Najde podchod svůj protějšek? */
+  spojeny(b: Belt): boolean {
+    if (b.u === 1) return !!this.nx.get(b);
+    for (const [q, n] of this.nx) if (n === b && q.u === 1) return true;
+    return false;
+  }
+  /** Kam pás nakonec vede: 1 = věc tam chtějí, 0 = nikam (otevřený konec), −1 = tam ji nechtějí. */
+  leads(b: Belt, i: string, seen = new Set<Belt | Mach>()): number {
+    const top = !seen.size,
+      c0 = this.memo.get(b)?.get(i);
+    if (c0 != null) return c0;
+    let c = b,
+      v = 0;
+    for (;;) {
+      if (seen.has(c)) break;
+      seen.add(c);
+      const n = this.nx.get(c);
+      if (!n) break;
+      if (this.isBelt(n)) {
+        c = n;
+        continue;
+      }
+      v = this.takes(n, i, seen);
+      break;
+    }
+    if (top) {
+      let m = this.memo.get(b);
+      if (!m) this.memo.set(b, (m = new Map()));
+      m.set(i, v);
+    }
+    return v;
+  }
+  private memo = new Map<Belt, Map<string, number>>();
+  private takes(m: Mach, i: string, seen: Set<Belt | Mach>): number {
+    if (m.k === 'sklad') return 1;
+    if (m.k === 'kulomet') return NABOJE[i] ? 1 : -1;
+    if (m.k === 'ustav') return VYKRESY.includes(i) ? 1 : -1;
+    if (m.k === 'vyhybka') {
+      if (seen.has(m)) return 0;
+      seen.add(m);
+      let v = -1;
+      for (const q of this.near(m)) {
+        if (!this.pusti(m, q.d, i)) continue;
+        const w = this.isBelt(q.o)
+          ? q.o.d === q.d || !this.fed(q.o)
+            ? this.leads(q.o, i, seen)
+            : -1
+          : q.o.k === 'vyhybka'
+            ? -1
+            : this.takes(q.o, i, seen);
+        v = Math.max(v, w);
+      }
+      return v;
+    }
+    return this.rec(m)?.in.some(q => q[0] === i) ? 1 : -1;
+  }
+  /** Sousedé stroje po hranách: d = směr od stroje ven. */
+  private near(m: Mach) {
+    const o: { o: Belt | Mach; d: number }[] = [],
+      cs = this.cells(m);
+    for (const [x, z] of cs)
+      DIR.forEach(([a, b], d) => {
+        for (const q of [this.at.get(key(x + a, z + b)), this.at2.get(key(x + a, z + b))])
+          if (q && q !== m && !o.some(e => e.o === q) && !(this.isBelt(q) && (q.d === (d + 2) % 4 || (q.u === 2 && q.d === d)))) o.push({ o: q, d });
+      });
+    return o;
+  }
+  /** Vede do pásu něco? Pás, do kterého nic nevede, u stroje začíná. */
+  private fed(b: Belt) {
+    if (b.u === 2) return true;
+    for (let d = 0; d < 4; d++) {
+      if ((d + 2) % 4 === b.d) continue;
+      for (const q of [this.at.get(key(b.x - DIR[d][0], b.z - DIR[d][1])), this.at2.get(key(b.x - DIR[d][0], b.z - DIR[d][1]))])
+        if (this.isBelt(q) && q.d === d && this.nx.get(q) === b) return true;
+    }
+    return false;
+  }
+  /** Kam stroj dává hotové věci: na pás, který u něj začíná, na pás kolem, pokud vede někam, kde to chtějí, a rovnou sousednímu stroji. */
+  private vystupy(m: Mach): [(Belt | Mach)[], number[]] {
+    if (TICHE.has(m.k)) return [[], []];
+    if (m.k === 'ustav') {
+      const N = this.near(m).filter(q => !this.isBelt(q.o) && q.o.k === 'ustav');
+      return [N.map(q => q.o), N.map(q => q.d)];
+    }
+    const i = m.k === 'vydej' ? m.f : m.k === 'vyhybka' ? '' : this.rec(m)?.out,
+      B: Belt[] = [],
+      M: Mach[] = [],
+      Bd: number[] = [],
+      Md: number[] = [];
+    if (i == null) return [[], []];
+    for (const { o: q, d } of this.near(m)) {
+      if (this.isBelt(q)) {
+        if (q.d === d || (!q.x2 && !this.fed(q)) || (i && m.k !== 'vydej' && !q.x2 && this.leads(q, i) > 0)) {
+          B.push(q);
+          Bd.push(d);
+        }
+      } else if (
+        q.k === 'sklad'
+          ? m.k !== 'vydej'
+          : q.k === 'vyhybka'
+            ? m.k !== 'vyhybka'
+            : i
+              ? this.takes(q, i, new Set()) > 0
+              : !!this.def(q.k).recs || q.k === 'kulomet' || q.k === 'ustav'
+      ) {
+        M.push(q);
+        Md.push(d);
+      }
+    }
+    return [
+      [...B, ...M],
+      [...Bd, ...Md]
+    ];
+  }
+  /** Má hotová věc kudy pryč? */
+  maKam = (r: Rt, i: string) => r.outs.length > 0 || (r.tr.length > 0 && TEKUTE.includes(i));
+  // ——— elektřina ———
+  private grid() {
+    const N = this.y.m.filter(m => uzel(m.k) && m.hp > 0),
+      P = N.map(m => this.mid(m)),
+      par = N.map((_, i) => i),
+      f = (i: number): number => (par[i] === i ? i : (par[i] = f(par[i]))),
+      E: [number, number, number][] = [];
+    this.wires = [];
+    for (let i = 0; i < N.length; i++)
+      for (let j = i + 1; j < N.length; j++) {
+        const d = Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]);
+        if (d <= DRAT && !(zdroj(N[i].k) && zdroj(N[j].k) && d > 4)) E.push([d, i, j]);
+      }
+    E.sort((a, b) => a[0] - b[0]);
+    for (const [, i, j] of E)
+      if (f(i) !== f(j)) {
+        par[f(i)] = f(j);
+        this.wires.push([N[i].id, N[j].id, 0, 0]);
+      }
+    const id = new Map<number, number>();
+    this.nets = [];
+    N.forEach((_, i) => {
+      const r = f(i);
+      if (!id.has(r)) {
+        id.set(r, this.nets.length);
+        this.nets.push({ have: 0, need: 0, sat: 0 });
+      }
+    });
+    for (const m of this.y.m) {
+      const kw = this.def(m.k).kw,
+        i0 = N.indexOf(m);
+      const r = this.rt.get(m)!;
+      if (i0 >= 0) {
+        r.net = id.get(f(i0))!;
+        continue;
+      }
+      if (!kw) continue;
+      const [x, z] = this.mid(m),
+        hs = this.size(m.k, m.r)[0] / 2;
+      let b = -1,
+        bd = 1e9;
+      P.forEach(([a, c], i) => {
+        const d = Math.hypot(a - x, c - z) - hs - (zdroj(N[i].k) ? 1 : 0.5);
+        if (d < DOSAH && d < bd) {
+          bd = d;
+          b = i;
+        }
+      });
+      if (b >= 0) {
+        r.net = id.get(f(b))!;
+        this.wires.push([N[b].id, m.id, 1, 0]);
+      }
+    }
+    // hala bere proud z nejbližšího sloupu u svého vchodu
+    this.halaNet.clear();
+    for (const k of Object.keys(this.c.haly || {})) {
+      const e = this.vchod(k);
+      let b = -1,
+        bd = 11;
+      if (e)
+        P.forEach(([a, c], i) => {
+          const d = Math.hypot(a - e[0], c - e[1]);
+          if (d < bd) {
+            bd = d;
+            b = i;
+          }
+        });
+      this.halaNet.set(k, b >= 0 ? id.get(f(b))! : -1);
+    }
+  }
+  /** Místo před vchodem 'dům/vchod'. */
+  vchod(k: string): P2 | null {
+    const [b, s] = k.split('/').map(Number);
+    return this.E.entries.find(e => e.b === b && e.sec === s)?.out || null;
+  }
+  // ——— zdroje a jejich slabiny ———
+  /** Kolik by zdroj dal právě teď. Kotli dojde uhlí, větrníku vítr, kolu tekoucí voda, agregátu teplo. */
+  vykon(m: Mach): number {
+    const kw = -(this.def(m.k).kw || 0),
+      E = this.env,
+      l = STUPNE[m.lv || 0];
+    if (m.hp <= 0 || m.po) return 0;
+    // hoří jen vybrané palivo, zbytek jiného v kotli nehřeje
+    const pal = this.rec(m)?.in[0]?.[0],
+      hori = m.p > 0 || (!!pal && (m.in[pal] || 0) >= 1);
+    if (m.k === 'kotel' || m.k === 'turbo') return hori ? kw : 0;
+    if (m.k === 'agregat') return (hori ? kw : 0) * (E.T < -28 && !S.vyz.includes('izolace') ? 0.4 : 1);
+    if (m.k === 'vetrnik') return Math.round(kw * l.k * Math.max(0, Math.min(1, (E.vitr - 0.12) * 1.35)));
+    if (m.k === 'vodni') return E.led ? 0 : Math.round(kw * [0.6, 1.2, 0.9, 1][E.obd]);
+    return 0;
+  }
+  /** Příkon stroje: stupeň a moduly přidají, úspora ubere. Každý vozík navíc chce svoje. */
+  kwOf(m: Mach) {
+    const kw = this.def(m.k).kw || 0;
+    if (kw <= 0) return kw;
+    let k = 1;
+    for (const i of m.mo || []) k += MODULY[i]?.kw || 0;
+    return (kw + Math.max(0, (m.voz || 0) - VOZY.zaklad) * 4) * STUPNE[m.lv || 0].kw * Math.max(0.2, k) * 0.95 ** (silaN('n_uspora') * 20);
+  }
+  hpMax(k: string) {
+    const d = this.def(k);
+    return d.hp * (d.cat === 'obrana' && S.vyz.includes('pancir') ? 2 : 1);
+  }
+  // ——— chod ———
+  cap() {
+    return 60 + 60 * this.y.m.filter(m => m.k === 'sklad' && m.hp > 0).length;
+  }
+  /** Kolik krabiček se ještě vejde domů: sklad má strop a hráč může dát svůj vlastní. */
+  misto(i: string) {
+    return Math.min(this.kap, this.c.lim?.[i] ?? Infinity) - has(S.store, i) / kus(i);
+  }
+  private kap = 60;
+  private doSkladu(i: string, n: number) {
+    add(S.store, mk(i, n));
+    this.y.made['>' + i] = (this.y.made['>' + i] || 0) + n;
+    this.pis('s', i, n);
+  }
+  private zeSkladu(i: string, n: number): boolean {
+    const u = n * kus(i);
+    if (has(S.store, i) < u) return false;
+    spend([S.store], i, u);
+    this.pis('s', i, -n);
+    return true;
+  }
+  /** Zapíše do posledního kyblíku: m vyrobeno, u spotřebováno, s pohyb ve skladu. */
+  private pis(co: 'm' | 'u' | 's', i: string, n: number) {
+    const k = this.kyb[this.kyb.length - 1][co];
+    k[i] = (k[i] || 0) + n;
+  }
+  private vyrob(i: string, n: number) {
+    if (!i) return;
+    this.y.made[i] = (this.y.made[i] || 0) + n;
+    this.pis('m', i, n);
+  }
+  /** Průměr za poslední vteřiny, přepočtený na minutu. */
+  zaMin(sec = 60): Kybl {
+    const L = this.kyb.slice(-Math.ceil(sec / KYBL) - 1),
+      t = L.reduce((a, k) => a + k.t, 0) || 1,
+      o = kybl();
+    o.t = t;
+    for (const k of L) {
+      for (const co of ['m', 'u', 's'] as const) for (const i in k[co]) o[co][i] = (o[co][i] || 0) + (k[co][i] * 60) / t;
+      o.v += (k.v * 60) / t;
+      o.kw += (k.kw * k.t) / t;
+      o.kn += (k.kn * k.t) / t;
+      o.d += (k.d * k.t) / t;
+    }
+    return o;
+  }
+  /** Kouř za poslední minuty: podle něj tě vidí nájezdníci. */
+  kour() {
+    return this.zaMin(180).d;
+  }
+  /** Kolik se do stroje vejde jedné suroviny. */
+  strop(m: Mach, n: number) {
+    return Math.max(4, Math.ceil(n * 3 * Math.max(1, this.tempo(m) / 2)));
+  }
+  accept(m: Mach, i: string): boolean {
+    if (m.hp <= 0 || m.po) return false;
+    if (m.k === 'sklad') {
+      if (this.misto(i) <= 0) {
+        this.full.add(i);
+        return false;
+      }
+      return true;
+    }
+    if (m.k === 'vyhybka') return !m.f;
+    if (m.k === 'kulomet') return !!NABOJE[i] && (m.am || 0) + NABOJE[i] <= KULOMET.max;
+    if (m.k === 'ustav') return VYKRESY.includes(i) && (m.in[i] || 0) < USTAV_MAX;
+    const r = this.rec(m);
+    if (!r) return false;
+    const n = r.in.find(q => q[0] === i);
+    return !!n && (m.in[i] || 0) < this.strop(m, n[1]);
+  }
+  give(m: Mach, i: string) {
+    if (m.k === 'sklad') this.doSkladu(i, 1);
+    else if (m.k === 'vyhybka') {
+      m.f = i;
+      m.out = 1;
+    } else if (m.k === 'kulomet') m.am = (m.am || 0) + NABOJE[i];
+    else m.in[i] = (m.in[i] || 0) + 1;
+  }
+  /** Zkusí dát jednu hotovou věc dál. */
+  private push(m: Mach, i: string, r: Rt): boolean {
+    if (r.tr.length && TEKUTE.includes(i) && this.nalij(r, i)) return true;
+    const L = r.outs,
+      n = L.length,
+      sort = m.k === 'vyhybka' && n > 1,
+      // přednostní směr jde první, ostatní až když je plno
+      kola = sort ? 2 : 1;
+    for (let j = 0; j < kola * n; j++) {
+      const k = j % n,
+        a = (r.rr + k) % n,
+        q = L[a];
+      if (sort && (m.vp != null ? r.od[a] !== m.vp : this.spare(q)) !== j >= n) continue;
+      if (m.k === 'vyhybka' && !this.pusti(m, r.od[a], i)) continue;
+      if (this.isBelt(q)) {
+        if (m.k === 'vyhybka' && (this.leads(q, i) < 0 || (!m.vf && this.enough(q, i)))) continue;
+        const l = q.its[q.its.length - 1],
+          side = this.sideOf(m, q),
+          p0 = side === q.d ? 0 : 0.3 / (this.ln.get(q) || 1);
+        if (l && l[1] < p0 + GAP / (this.ln.get(q) || 1)) continue;
+        q.its.push([i, p0, side]);
+      } else {
+        if (!this.accept(q, i)) continue;
+        this.give(q, i);
+      }
+      r.rr = (r.rr + k + 1) % n;
+      return true;
+    }
+    return false;
+  }
+  /** Do potrubí smí jen to, co v něm už teče. Prázdné vezme cokoliv tekutého. */
+  private nalij(r: Rt, i: string): boolean {
+    for (const t of r.tr)
+      if (t.q < t.max && (t.co === i || t.q <= 0)) {
+        t.co = i;
+        t.q++;
+        return true;
+      }
+    return false;
+  }
+  /** Z potrubí si každý vezme, co chce; přebytek steče do skladu. */
+  private tece() {
+    for (const t of this.trub) {
+      const n = t.m.length;
+      if (t.q <= 0 || !n) continue;
+      t.rr = (t.rr + 1) % n;
+      for (let j = 0, dal = true; dal && t.q > 0;) {
+        dal = false;
+        for (j = 0; j < n && t.q > 0; j++) {
+          const m = t.m[(j + t.rr) % n];
+          if (m.k === 'sklad' || m.k === 'vyhybka' || m.k === 'vydej' || !this.accept(m, t.co)) continue;
+          t.q--;
+          this.give(m, t.co);
+          dal = true;
+        }
+      }
+      if (t.q > t.max * 0.6 && !t.m.some(m => m.k === 'vydej' && m.f === t.co)) {
+        const s = t.m.find(m => m.k === 'sklad' && m.hp > 0);
+        if (s) while (t.q > t.max * 0.6 && this.misto(t.co) > 0) (t.q--, this.doSkladu(t.co, 1));
+      }
+    }
+  }
+  private sideOf(m: Mach, b: Belt) {
+    for (let d = 0; d < 4; d++) if (this.at.get(key(b.x - DIR[d][0], b.z - DIR[d][1])) === m && (d === b.d || d % 2 !== b.d % 2)) return d;
+    return b.d;
+  }
+  /** Jeden krok, dt v sekundách dvora (nejvýš 0,25). */
+  step(dt: number, speed = 1) {
+    const { y } = this;
+    this.kap = this.cap();
+    let K = this.kyb[this.kyb.length - 1];
+    if (K.t >= KYBL) {
+      this.kyb.push((K = kybl()));
+      if (this.kyb.length > 91) this.kyb.shift();
+    }
+    for (const n of this.nets) n.have = n.need = 0;
+    const A: Mach[] = [];
+    for (const m of y.m) {
+      const r = this.rt.get(m)!,
+        kw = this.kwOf(m);
+      if (r.net < 0 || m.hp <= 0) continue;
+      const N = this.nets[r.net];
+      if (m.k === 'akumulator') {
+        if (!m.po) A.push(m);
+      } else if (kw < 0) N.have += this.vykon(m);
+      else if (kw && (r.st === 'jede' || (m.k === 'reflektor' && this.night) || (STALE.has(m.k) && !m.po))) N.need += kw;
+    }
+    for (const [k, h] of Object.entries(this.c.haly || {})) {
+      const n = this.nets[this.halaNet.get(k) ?? -1];
+      if (n && h.st === 'jede') n.need += HALA.kw * h.n;
+    }
+    // akumulátor: přebytek schová, výpadek doplní
+    for (const m of A) {
+      const N = this.nets[this.rt.get(m)!.net],
+        d = N.have - N.need,
+        max = -(this.def(m.k).kw || 0);
+      if (d > 0) {
+        // co si vezme jeden akumulátor, to už druhý nedostane a zdroj na to musí topit
+        const p = Math.min(max, d, (AKU - (m.e || 0)) / dt);
+        m.e = (m.e || 0) + p * dt;
+        N.need += p;
+      } else if (d < 0 && (m.e || 0) > 0) {
+        const p = Math.min(max, -d, m.e! / dt);
+        m.e = Math.max(0, m.e! - p * dt);
+        N.have += p;
+      }
+    }
+    let kw = 0,
+      kn = 0,
+      d = 0;
+    for (const n of this.nets) {
+      n.sat = n.need ? Math.min(1, n.have / n.need) : n.have ? 1 : 0;
+      kw += n.have;
+      kn += n.need;
+    }
+    if (this.trub.length) this.tece();
+    const u = Math.min(1, dt / 15);
+    for (const m of y.m) {
+      const r = this.rt.get(m)!;
+      if (r.rb.length) this.pisne(r);
+      this.work(m, r, dt, speed);
+      const jede = r.st === 'jede';
+      r.use += ((jede ? 1 : 0) - r.use) * u;
+      if (jede && this.def(m.k).kour) d += this.dym(m);
+    }
+    if (this.c.haly) this.haly(dt, speed);
+    K.kw = (K.kw * K.t + kw * dt) / (K.t + dt);
+    K.kn = (K.kn * K.t + kn * dt) / (K.t + dt);
+    K.d = (K.d * K.t + d * dt) / (K.t + dt);
+    K.t += dt;
+    let mv = 0;
+    for (const b of this.ord) {
+      const L = b.its;
+      if (!L.length) continue;
+      const n = this.nx.get(b) || null,
+        ln = this.ln.get(b) || 1,
+        v = (V * PASY[b.l || 0] * dt) / ln,
+        g = GAP / ln;
+      let lim = 1;
+      if (this.isBelt(n)) {
+        const l = n.its[n.its.length - 1];
+        lim = l ? Math.min(2, 1 + (l[1] * (this.ln.get(n) || 1) - GAP) / ln) : 2;
+      } else if (n) lim = 1 + v;
+      for (const i of L) {
+        const p = Math.min(i[1] + v, Math.max(i[1], lim));
+        if (p > i[1]) mv++;
+        i[1] = p;
+        lim = p - g;
+      }
+      while (L.length && L[0][1] >= 1) {
+        const h = L[0];
+        if (this.isBelt(n)) {
+          const l = n.its[n.its.length - 1],
+            nl = this.ln.get(n) || 1,
+            p = Math.min(0.99, ((h[1] - 1) * ln) / nl);
+          if (!l || l[1] - p >= GAP / nl - 1e-6) {
+            L.shift();
+            n.its.push([h[0], p, b.d]);
+            continue;
+          }
+        } else if (n && (n.k === 'vyhybka' && !n.f ? n.hp > 0 && !n.po && this.push(n, h[0], this.rt.get(n)!) : this.accept(n, h[0]))) {
+          L.shift();
+          if (n.k !== 'vyhybka' || n.f) this.give(n, h[0]);
+          continue;
+        } else if (n && this.stuck(b, n, h[0], dt)) {
+          L.shift();
+          continue;
+        }
+        // dál to nejde: přední se zastaví na konci a ostatní za ní
+        let p = 1;
+        for (const i of L) {
+          if (i[1] > p) i[1] = Math.max(0, p);
+          p = i[1] - g;
+        }
+        break;
+      }
+    }
+    this.moved = mv;
+    if (this.znovu) {
+      this.znovu = false;
+      this.index();
+    }
+  }
+  /** Rozhlasy v dosahu: první pomůže nejvíc, čtvrtý už nic. */
+  private pisne(r: Rt) {
+    let n = 0,
+      b = 0;
+    for (const q of r.rb) {
+      const s = this.rt.get(q);
+      if (s?.st !== 'jede' || n >= ROZHLAS.b.length) continue;
+      b += ROZHLAS.b[n++] * (s.net >= 0 ? this.nets[s.net]?.sat || 0 : 0);
+    }
+    r.b = b;
+  }
+  /** Na pásu je směs a přední věci má stroj plno: po chvíli ji zahodí, aby se pás navždy neucpal. */
+  private wait = new Map<Belt, number>();
+  private stuck(b: Belt, m: Mach, i: string, dt: number) {
+    const s = this.src.get(b),
+      r = this.rt.get(m)!;
+    if (!s || !(m.k === 'sklad' ? s.size > 1 : r.st === 'ceka' && r.miss !== i && s.has(r.miss))) {
+      this.wait.delete(b);
+      return false;
+    }
+    const t = (this.wait.get(b) || 0) + dt;
+    if (t < 0.8) {
+      this.wait.set(b, t);
+      return false;
+    }
+    this.wait.delete(b);
+    // výkres nikdo nevyhodí, někdo ho odnese domů
+    if (VYKRESY.includes(i)) this.doSkladu(i, 1);
+    return true;
+  }
+  /** Vede do stroje pás, nebo mu něco podává soused? */
+  linked(m: Mach) {
+    for (const n of this.nx.values()) if (n === m) return true;
+    for (const [o, r] of this.rt) if (o !== m && r.outs.includes(m)) return true;
+    return false;
+  }
+  private set(r: Rt, s: Stav, miss = '') {
+    if (r.st !== s) {
+      r.st = s;
+      this.sver++;
+    }
+    r.miss = miss;
+  }
+  private work(m: Mach, r: Rt, dt: number, speed: number) {
+    if (m.hp <= 0) return this.set(r, 'rozbity');
+    if (m.po) return this.set(r, 'porucha');
+    r.cool -= dt;
+    const k = m.k;
+    if (k === 'sloup') {
+      const n = this.nets[r.net];
+      return this.set(r, n && n.have > 0 ? 'jede' : 'stoji');
+    }
+    if (k === 'reflektor') {
+      const n = this.nets[r.net];
+      return this.set(r, this.night && n && n.sat > 0.4 ? 'jede' : 'stoji');
+    }
+    if (k === 'plot' || k === 'zed' || k === 'vez') return;
+    if (k === 'sklad') return this.set(r, 'jede');
+    if (k === 'vetrnik' || k === 'vodni') return this.set(r, this.vykon(m) > 0 ? 'jede' : 'stoji');
+    if (k === 'akumulator') return this.set(r, (m.e || 0) > 1 ? 'jede' : 'stoji');
+    if (k === 'delo' || k === 'sirena' || k === 'rozhlas') {
+      const n = this.nets[r.net];
+      return this.set(r, n && n.sat > 0.4 ? 'jede' : 'stoji');
+    }
+    if (k === 'opravna') return this.udrzba(m, r, dt);
+    if (k === 'vozovna') return this.vozy(m, r, dt);
+    if (k === 'ustav') return this.ustav(m, r, dt, speed);
+    if (k === 'kulomet') return this.set(r, (m.am || 0) > 0 ? 'jede' : 'ceka', 'naboje9');
+    if (k === 'vyhybka') {
+      if (m.f && this.push(m, m.f, r)) {
+        m.f = undefined;
+        m.out = 0;
+      }
+      return this.set(r, m.f ? 'plno' : 'jede');
+    }
+    if (k === 'vydej') {
+      if (!m.f) return this.set(r, 'vyber');
+      const kam = this.maKam(r, m.f);
+      if (m.out > 0) {
+        if (r.cool <= 0 && this.push(m, m.f, r)) {
+          m.out = 0;
+          r.cool = 0.2;
+          m.p = 0;
+        } else if (r.cool <= 0) return this.set(r, kam ? 'plno' : 'stoji');
+        return this.set(r, 'jede');
+      }
+      if (kam && this.zeSkladu(m.f, 1)) {
+        m.out = 1;
+        return this.set(r, 'jede');
+      }
+      return this.set(r, kam ? 'ceka' : 'stoji', m.f);
+    }
+    const R = this.rec(m);
+    if (!R) return this.set(r, 'stoji');
+    const kw = this.def(k).kw || 0;
+    if (TOPI.has(k)) {
+      const n = this.nets[r.net],
+        load = n && n.have ? Math.max(0.12, Math.min(1, n.need / n.have)) : 0.12,
+        pal = R.in[0][0];
+      if (m.p <= 0) {
+        if ((m.in[pal] || 0) >= 1) {
+          m.in[pal]--;
+          m.p = 1;
+          this.pis('u', pal, 1);
+        } else return this.set(r, 'ceka', pal);
+      }
+      m.p = Math.max(0, m.p - (dt * load) / R.t);
+      return this.set(r, 'jede');
+    }
+    const kam = this.maKam(r, R.out),
+      chvat = Math.max(1, r.k * (1 + r.b));
+    if (m.out > 0 && r.cool <= 0 && this.push(m, R.out, r)) {
+      m.out--;
+      r.cool = 0.22 / chvat;
+      // rychlý stroj podá víc kusů naráz, jinak by ho brzdily ruce
+      for (let n = 1; n < Math.min(6, (dt * chvat) / 0.22) && m.out > 0 && this.push(m, R.out, r); n++) m.out--;
+    }
+    if (k === 'pole' && this.env.obd === 0) return this.set(r, 'zima');
+    if (k === 'tavic' && !this.env.snih) return this.set(r, 'zima');
+    r.sat = kw ? (r.net >= 0 ? this.nets[r.net].sat : 0) : 1;
+    let zbyva = (dt * speed * (m.obl && um('mecTrikrat') ? 3 : 1) * r.k * (1 + r.b) * (RUCNE + (1 - RUCNE) * r.sat)) / R.t;
+    // rychlý stroj a krátký recept: za jeden krok může být i víc várek
+    for (let g = 0; g < 8; g++) {
+      if (m.p <= 0) {
+        if (m.out >= Math.max(2, R.n * Math.max(1, Math.min(3, chvat)))) return this.set(r, kam ? 'plno' : 'stoji');
+        const mi = R.in.find(([i, n]) => (m.in[i] || 0) < n);
+        if (mi) return this.set(r, 'ceka', mi[0]);
+        for (const [i, n] of R.in) {
+          m.in[i] -= n;
+          this.pis('u', i, n);
+        }
+        m.p = 1e-6;
+        // hnojivo ze skladu: na každou várku špetka, z ní je úroda skoro o polovinu větší
+        if (k === 'pole' || k === 'sklenik') {
+          if ((m.hn || 0) <= 0 && (spend([S.store], 'ledek', 1) || spend([S.store], 'sira', 1))) m.hn = 6;
+        }
+      }
+      const d = Math.min(zbyva, 1 - m.p);
+      m.p += d;
+      zbyva -= d;
+      if (m.p < 1 - 1e-9) break;
+      m.p = 0;
+      // podzim je sklizeň
+      let n = k === 'pole' && this.env.obd === 3 ? R.n + 1 : R.n;
+      if ((m.hn || 0) > 0) {
+        m.hn!--;
+        if (m.hn! % 2) n++;
+      }
+      if (m.mo) {
+        m.vb = (m.vb || 0) + n * this.navic(m);
+        const w = Math.floor(m.vb + 1e-9);
+        m.vb -= w;
+        n += w;
+      }
+      m.out += n;
+      this.vyrob(R.out, n);
+      if (zbyva <= 1e-9) break;
+    }
+    this.set(r, 'jede');
+  }
+  /** Ústav: jedna dávka výkresů, chvíle rýsování a kousek výzkumu. Přebytek podá sousednímu ústavu. */
+  private ustav(m: Mach, r: Rt, dt: number, speed: number) {
+    if (r.cool <= 0 && r.outs.length)
+      for (let j = 0; j < r.outs.length; j++) {
+        const q = r.outs[(r.rr + j) % r.outs.length] as Mach,
+          i = VYKRESY.find(i => (m.in[i] || 0) > (q.in[i] || 0) + 1);
+        if (!i || q.hp <= 0) continue;
+        m.in[i]--;
+        q.in[i] = (q.in[i] || 0) + 1;
+        r.rr = (r.rr + j + 1) % r.outs.length;
+        r.cool = 0.3;
+        break;
+      }
+    const u = cil();
+    if (!u) return this.set(r, 'vyber');
+    r.sat = r.net >= 0 ? this.nets[r.net].sat : 0;
+    if (m.p <= 0) {
+      const B = barvy(u),
+        mi = B.find(i => (m.in[i] || 0) < 1);
+      if (mi) return this.set(r, 'ceka', mi);
+      for (const i of B) {
+        m.in[i]--;
+        this.pis('u', i, 1);
+      }
+      m.p = 1e-6;
+    }
+    m.p += (dt * speed * r.k * (1 + r.b) * (RUCNE + (1 - RUCNE) * r.sat)) / u.t;
+    if (m.p >= 1) {
+      m.p = 0;
+      const n = 1 + this.navic(m);
+      this.kyb[this.kyb.length - 1].v += n;
+      pridejDavky(n);
+    }
+    this.set(r, 'jede');
+  }
+  // ——— vozíky ———
+  /** Kam všude vozík z vozovny dojede: přes pásy ano, přes stroje a ploty ne. */
+  private cesty(m: Mach, r: Rt) {
+    r.pv = this.ver;
+    r.kol = [];
+    const L = this.E.lvl,
+      S0 = this.pevne || L.solid,
+      [mx, mz] = this.mid(m),
+      R = VOZY.r,
+      od = new Map<number, number>(),
+      Q: number[] = [],
+      jde = (x: number, z: number) => {
+        if (x < 1 || z < 1 || x >= this.E.w - 1 || z >= this.E.h - 1 || Math.hypot(x + 0.5 - mx, z + 0.5 - mz) > R + 3) return false;
+        const o = this.at.get(key(x, z));
+        return o ? this.isBelt(o) : !S0[L.i(x, z)];
+      };
+    for (const [x, z] of this.cells(m))
+      for (const [a, b] of DIR) {
+        const k = key(x + a, z + b);
+        if (!od.has(k) && jde(x + a, z + b)) {
+          od.set(k, -1);
+          Q.push(k);
+        }
+      }
+    for (let i = 0; i < Q.length; i++) {
+      const k = Q[i],
+        x = k % 1000,
+        z = Math.floor(k / 1000);
+      for (const [a, b] of DIR) {
+        const n = key(x + a, z + b);
+        if (od.has(n) || !jde(x + a, z + b)) continue;
+        od.set(n, k);
+        Q.push(n);
+      }
+    }
+    const poradi = new Map(Q.map((k, i) => [k, i]));
+    for (const q of this.y.m) {
+      if (q === m || (!this.def(q.k).recs && q.k !== 'kulomet' && q.k !== 'ustav')) continue;
+      const [x, z] = this.mid(q);
+      if (Math.hypot(x - mx, z - mz) > R) continue;
+      let b = -1,
+        bi = 1e9;
+      for (const [cx, cz] of this.cells(q))
+        for (const [a, c] of DIR) {
+          const i = poradi.get(key(cx + a, cz + c));
+          if (i != null && i < bi) {
+            bi = i;
+            b = Q[i];
+          }
+        }
+      if (b < 0) continue;
+      const c: P2[] = [];
+      for (let k = b; k >= 0; k = od.get(k)!) c.push([k % 1000, Math.floor(k / 1000)]);
+      r.kol.push({ m: q, d: c.length, c: c.reverse() });
+    }
+  }
+  /** Co stroji nikdo jiný nevozí: [věc, kolik se vejde, bez kolika stojí]. */
+  private chce(m: Mach, r: Rt): [string, number, number][] {
+    if (m.k === 'kulomet') {
+      const i = ['naboje762', 'naboje9', 'naboje12'].find(i => skl(i) > 0);
+      return i && !this.dostava(m, i) ? [[i, Math.floor(KULOMET.max / NABOJE[i]), 3]] : [];
+    }
+    if (m.k === 'ustav') {
+      const u = cil();
+      return u ? barvy(u).filter(i => !this.dostava(m, i)).map(i => [i, USTAV_MAX, 2]) : []; // prettier-ignore
+    }
+    const R = this.rec(m);
+    return (R?.in || [])
+      .filter(([i]) => !(r.tr.length && TEKUTE.includes(i) && r.tr.some(t => t.co === i)) && !this.dostava(m, i))
+      .map(([i, n]) => [i, this.strop(m, n), n]);
+  }
+  /** Vozí tuhle věc do stroje pás nebo mu ji podává soused? */
+  private dostava = (m: Mach, i: string): boolean => !!this.prijede.get(m)?.has(i);
+  private vozovny: Mach[] = [];
+  private naCeste(m: Mach, i: string): number {
+    let n = 0;
+    for (const q of this.vozovny) for (const v of this.rt.get(q)?.vz || []) if (v.st === 1 && v.m === m && v.i === i) n += v.n;
+    return n;
+  }
+  /** Najde vozíku nejdůležitější práci. */
+  private ukol(m: Mach, r: Rt, v: Vuz): boolean {
+    if (r.pv !== this.ver) this.cesty(m, r);
+    let best = 0,
+      B: { m: Mach; i: string; n: number; c: P2[] } | null = null;
+    for (const q of r.kol!) {
+      const a = q.m,
+        s = this.rt.get(a);
+      if (!s || a.bv || a.hp <= 0 || a.po) continue;
+      for (const [i, max, nutne] of this.chce(a, s)) {
+        const ma = a.k === 'kulomet' ? (a.am || 0) / NABOJE[i] : a.in[i] || 0;
+        if (ma >= max * 0.6 && ma >= nutne * 2) continue;
+        const cek = ma + this.naCeste(a, i),
+          n = Math.min(VOZY.n, Math.floor(max - cek), skl(i));
+        if (n < 1) continue;
+        const p = (cek < nutne ? 4 : 1.4) + (s.st === 'ceka' && s.miss === i ? 1 : 0) - q.d * 0.04 + n * 0.02;
+        if (p > best) [best, B] = [p, { m: a, i, n, c: q.c }];
+      }
+      const R = this.rec(a);
+      if (a.out > 0 && R?.out && !this.maKam(s, R.out) && this.misto(R.out) > 0 && !this.naCesteZpet(a)) {
+        const plno = a.out >= Math.max(2, R.n),
+          p = (plno ? 3 : a.out >= 4 ? 1 : 0) - q.d * 0.04;
+        if (p > best) [best, B] = [p, { m: a, i: '', n: 0, c: q.c }];
+      }
+    }
+    if (!B) return false;
+    if (B.n && !this.zeSkladu(B.i, B.n)) return false;
+    Object.assign(v, { st: 1, c: B.c, s: 0, i: B.i, n: B.n, zi: '', zn: 0, m: B.m });
+    return true;
+  }
+  private naCesteZpet(m: Mach) {
+    return this.vozovny.some(q => (this.rt.get(q)?.vz || []).some(v => v.st === 1 && v.m === m && !v.n));
+  }
+  /** Vozík dojel ke stroji: vyloží, co veze, a naloží, co nemá kam jet. */
+  private uStroje(v: Vuz) {
+    const m = v.m!,
+      r = this.rt.get(m);
+    if (!r || m.hp <= 0) return;
+    while (v.n > 0 && this.accept(m, v.i)) {
+      this.give(m, v.i);
+      v.n--;
+    }
+    const o = this.rec(m)?.out;
+    if (o && m.out > 0 && !this.maKam(r, o)) {
+      const n = Math.min(VOZY.n, m.out);
+      m.out -= n;
+      v.zi = o;
+      v.zn = n;
+    }
+  }
+  private vozy(m: Mach, r: Rt, dt: number) {
+    const V = (r.vz ||= []),
+      n = Math.min(VOZY.max, m.voz || VOZY.zaklad),
+      sat = r.net >= 0 ? this.nets[r.net].sat : 0;
+    while (V.length < n) V.push({ st: 0, c: [], s: 0, i: '', n: 0, zi: '', zn: 0 });
+    if (sat < 0.15) return this.set(r, 'stoji');
+    const krok = VOZY.v * (1 + silaN('n_vozy')) * (0.4 + 0.6 * sat) * dt;
+    let jede = false;
+    for (const v of V) {
+      if (v.st === 0) {
+        if (r.cool > 0) continue;
+        if (!this.ukol(m, r, v)) {
+          r.cool = 0.6;
+          continue;
+        }
+      }
+      jede = true;
+      if (v.st === 1) {
+        v.s += krok;
+        if (v.s >= v.c.length - 1) {
+          v.s = v.c.length - 1;
+          this.uStroje(v);
+          v.st = 2;
+        }
+      } else {
+        v.s -= krok;
+        if (v.s <= 0) {
+          if (v.zn) this.doSkladu(v.zi, v.zn);
+          if (v.n) this.doSkladu(v.i, v.n);
+          Object.assign(v, { st: 0, s: 0, i: '', n: 0, zi: '', zn: 0, m: undefined });
+        }
+      }
+    }
+    this.set(r, jede ? 'jede' : 'plno');
+  }
+  /** Co vozíky zrovna vezou, ať to při uložení hry nezmizí. */
+  naloz() {
+    const L: [string, number][] = [];
+    for (const r of this.rt.values())
+      for (const v of r.vz || []) {
+        if (v.n) L.push([v.i, v.n]);
+        if (v.zn) L.push([v.zi, v.zn]);
+      }
+    this.y.nv = L.length ? L : undefined;
+  }
+  /** Doplní do stroje ze zásob, co se vejde. Vrací, kolik kusů. */
+  naplnit(m: Mach): number {
+    let k = 0;
+    const L = m.k === 'ustav' ? (cil() ? barvy(cil()!) : VYKRESY) : m.k === 'kulomet' ? Object.keys(NABOJE) : (this.rec(m)?.in || []).map(q => q[0]);
+    for (const i of L)
+      while (this.accept(m, i) && this.zeSkladu(i, 1)) {
+        this.give(m, i);
+        k++;
+      }
+    return k;
+  }
+  /** Údržba: každou chvíli opraví nejbližší stroj, co to potřebuje. Bere součástky ze skladu. */
+  private udrzba(m: Mach, r: Rt, dt: number) {
+    // bez proudu jen čeká
+    m.p += (dt / 24) * (r.net >= 0 ? this.nets[r.net].sat : 0);
+    if (m.p >= 1) {
+      m.p = 1;
+      const [x, z] = this.mid(m),
+        t = this.y.m
+          .filter(q => q !== m && (q.hp < this.hpMax(q.k) || (q.po && PORUCHY_SAMY.has(q.po))) && Math.hypot(q.x - x, q.z - z) < 16)
+          .sort((a, b) => (a.po ? 0 : a.hp / this.hpMax(a.k)) - (b.po ? 0 : b.hp / this.hpMax(b.k)))[0];
+      if (!t) return this.set(r, 'jede');
+      if (!this.zeSkladu('soucastky', 1)) return this.set(r, 'ceka', 'soucastky');
+      m.p = 0;
+      if (t.po) t.po = undefined;
+      else {
+        const byl = t.hp <= 0;
+        t.hp = Math.min(this.hpMax(t.k), t.hp + 60);
+        if (byl) this.dirty = true;
+      }
+      this.sver++;
+      this.opraveno?.(t);
+    }
+    this.set(r, 'jede');
+  }
+  /** Rozbitý stroj zase stojí: hra má přepočítat mřížku. */ dirty = false;
+  opraveno?: (m: Mach) => void;
+  // ——— haly ———
+  halaRec(h: Hala): Rec | undefined {
+    const L = this.umim(this.def(h.k)?.recs || []);
+    let x = h.co ? L.find(q => rid(q) === h.co) : undefined;
+    x ||= L[h.rec];
+    if (x) {
+      h.rec = L.indexOf(x);
+      h.co = rid(x);
+    }
+    return x;
+  }
+  /** Jak rychle hala jede: patra krát mistr krát proud. 1 = jeden stroj na dvoře. */
+  halaTempo(k: string, h: Hala) {
+    const n = this.nets[this.halaNet.get(k) ?? -1],
+      q = h.mistr ? this.c.crew.find(x => x.id === h.mistr && !x.vyp && !((x.zran || 0) > S.t)) : null;
+    return (h.n + halaV()) * 0.8 * (1 + silaN('n_tempo')) * (q ? 1 + q.lvl * 0.08 : HALA.bez) * (n ? RUCNE + (1 - RUCNE) * n.sat : RUCNE);
+  }
+  /** Hala bere z domácích zásob a zase je tam dává. */
+  private haly(dt: number, speed: number) {
+    const vem = (R: Rec) => {
+      for (const [i, n] of R.in) {
+        spend([S.store], i, n);
+        this.pis('s', i, -n / kus(i));
+        this.pis('u', i, n / kus(i));
+      }
+    };
+    for (const [k, h] of Object.entries(this.c.haly!)) {
+      const R = this.halaRec(h);
+      if (!R || h.n < 1) {
+        h.st = 'vyber';
+        continue;
+      }
+      if (h.p <= 0) {
+        if (this.misto(R.out) <= 0) {
+          h.st = 'plno';
+          continue;
+        }
+        const mi = R.in.find(([i, n]) => has(S.store, i) < n);
+        if (mi) {
+          h.st = 'ceka:' + mi[0];
+          continue;
+        }
+        vem(R);
+        h.p = 1e-6;
+      }
+      h.st = 'jede';
+      h.p += (dt * speed * this.halaTempo(k, h)) / R.t;
+      while (h.p >= 1) {
+        this.vyrob(R.out, R.n);
+        this.doSkladu(R.out, R.n);
+        h.p -= 1;
+        // další várka jen z toho, co opravdu je; jinak se začne znovu od nuly
+        if (this.misto(R.out) > 0 && R.in.every(([i, n]) => has(S.store, i) >= n)) {
+          vem(R);
+          h.p = Math.max(1e-6, h.p);
+        } else {
+          h.p = 0;
+          break;
+        }
+      }
+    }
+  }
+  /** Delší skok: spánek, cesta, zavřená hra. */
+  run(sec: number, speed = 1) {
+    let n = Math.min(sec, 900);
+    while (n > 0) {
+      const d = Math.min(0.2, n);
+      this.step(d, speed);
+      n -= d;
+    }
+  }
+  /** Dílna na dvoře hned od začátku: rozbité rypadlo, přetržený pás a sklad u domu. Ukáže víc než návod. */
+  starter() {
+    const en = this.E.entries.find(e => e.b === this.c.base.b && e.sec === this.c.base.sec);
+    if (!en) return;
+    const D = (p: P2) => Math.hypot(p[0] - en.out[0], p[1] - en.out[1]),
+      h = this.heaps.filter(q => q.k === 'halda_srot').sort((a, b) => D([a.x, a.z]) - D([b.x, b.z]))[0];
+    if (!h) return;
+    const C: P2[] = [];
+    for (let i = -1; i <= 2; i++) C.push([h.x - 2, h.z + i], [h.x + 3, h.z + i], [h.x + i, h.z - 2], [h.x + i, h.z + 3]);
+    const r = C.filter(p => !this.why('rypadlo', ...p)).sort((a, b) => D(a) - D(b))[0];
+    if (!r) return;
+    this.put('rypadlo', r[0], r[1], 0, { hp: 0 });
+    const L = this.E.lvl,
+      W = this.E.w,
+      free = (x: number, z: number) => this.inZone(x, z) && !L.solid[L.i(x, z)] && !this.at.has(key(x, z));
+    let best: P2[] | null = null,
+      bs: P2 | null = null;
+    for (let t = 4; t < 11 && !best; t++)
+      for (let dz = 2; dz <= t; dz++)
+        for (const dx of [t, -t - 1, t - 2, 1 - t]) {
+          const s: P2 = [en.out[0] + dx, en.out[1] + dz];
+          if (best || Math.hypot(s[0] - r[0], s[1] - r[1]) < 6 || this.why('sklad', ...s)) continue;
+          const goal = new Set(this.cells({ k: 'sklad', x: s[0], z: s[1], r: 0 }).map(c => key(...c))),
+            from = new Map<number, number>(),
+            Q: P2[] = [];
+          for (const [x, z] of this.cells({ k: 'rypadlo', x: r[0], z: r[1], r: 0 }))
+            for (const [a, b] of DIR)
+              if (free(x + a, z + b) && !goal.has(key(x + a, z + b)) && !from.has(key(x + a, z + b))) {
+                from.set(key(x + a, z + b), -1);
+                Q.push([x + a, z + b]);
+              }
+          for (let i = 0; i < Q.length && i < 6000; i++) {
+            const [x, z] = Q[i];
+            if (DIR.some(([a, b]) => goal.has(key(x + a, z + b)))) {
+              const p: P2[] = [];
+              let k = key(x, z);
+              while (k >= 0) {
+                p.push([k % 1000, Math.floor(k / 1000)]);
+                k = from.get(k)!;
+              }
+              p.reverse();
+              if (p.length > 5 && p.length < 26) {
+                best = p;
+                bs = s;
+              }
+              break;
+            }
+            for (const [a, b] of DIR) {
+              const k = key(x + a, z + b);
+              if (from.has(k) || goal.has(k) || !free(x + a, z + b)) continue;
+              from.set(k, key(x, z));
+              Q.push([x + a, z + b]);
+            }
+          }
+        }
+    void W;
+    if (!best || !bs) {
+      return;
+    }
+    const sk = this.put('sklad', bs[0], bs[1]),
+      end = this.cells(sk),
+      mid = Math.floor(best.length / 2);
+    best.forEach((p, i) => {
+      const n = best![i + 1] || end.find(c => Math.abs(c[0] - p[0]) + Math.abs(c[1] - p[1]) === 1)!,
+        d = DIR.findIndex(([a, b]) => a === n[0] - p[0] && b === n[1] - p[1]);
+      if (i >= mid - 1 && i <= mid + 1 && best!.length > 7) return;
+      this.y.b.push({ x: p[0], z: p[1], d, its: [] });
+    });
+    this.index();
+  }
+  /** Oprava: co to stojí. */
+  fixCost(m: Mach): [string, number][] {
+    const l = 1 - m.hp / this.hpMax(m.k);
+    if (l <= 0) return [];
+    if (m.k === 'plot') return [['prkna', 1]];
+    // se svářečkou stačí polovina materiálu
+    const sv = has(S.store, 'svarecka') + has(S.inv, 'svarecka') > 0 ? 0.5 : 1;
+    if (m.k === 'zed') return [['cihly', Math.max(1, Math.ceil(l * 6))]];
+    return m.hp <= 0 ? [['soucastky', 2 * sv]] : [['srot', Math.max(1, Math.ceil(l * 5 * sv))]];
+  }
+  live() {
+    return this.y.m.some(m => !ZABRANY.has(m.k) && m.k !== 'sloup') || Object.keys(this.c.haly || {}).length > 0;
+  }
+  running() {
+    let n = 0;
+    for (const m of this.y.m) if (this.def(m.k).recs && this.rt.get(m)?.st === 'jede') n++;
+    for (const h of Object.values(this.c.haly || {})) if (h.st === 'jede') n += h.n;
+    return n;
+  }
+  /** Tolik jich tu ještě nikdy nestálo. Zbourat a postavit znovu se nepočítá. */
+  rekord(k: string, n: number): boolean {
+    const P = (this.y.nej ||= {});
+    if (n <= (P[k] || 0)) return false;
+    P[k] = n;
+    return true;
+  }
+  tally(k: string) {
+    return this.y.m.filter(m => m.k === k && m.hp > 0).length;
+  }
+}
+/** Poruchy, které zvládne údržba bez lidí. */ export const PORUCHY_SAMY = new Set(['lozisko', 'zkrat', 'ucpane', 'zamrzle']);

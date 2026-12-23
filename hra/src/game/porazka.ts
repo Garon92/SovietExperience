@@ -1,0 +1,187 @@
+// POZOR, PROZRAZUJE: prohra pokračuje: kdo tě porazil, rozhodne, kde se probudíš a o co přijdeš. Konec hry jen v tvrdém režimu.
+import type { Hra } from './base';
+import { fk } from './game';
+import { S, St, add, it, take, mod, maxHp, clamp, stat, um, stranka, val, krajS, maEf, prizen } from '../core/state';
+import { R } from '../core/rng';
+import { dejUc, zrusUc } from './ucinky';
+import { zapis } from './denik';
+import { cvic } from './vyvoj';
+export interface Porazka {
+  id: 'okraden' | 'zajeti' | 'zver' | 'dum' | 'mraz' | 'hlad';
+  /** velký nápis a jedna věta */ cs: string;
+  t: string;
+  ic: string;
+  /** o co hráč přišel: krátké řádky */ L: [string, string][];
+  /** volby, když nějaké jsou */ o: { id: string; cs: string; ic: string; t: string; p?: number; no?: string }[];
+}
+const VOJACI = ['vojak', 'strazny', 'velitel', 'snajpr', 'ostraha', 'zakon', 'kulometcik'];
+const Z = (m: string, z: string) => (S.zena ? z : m);
+/** Kolik peněz a věcí si kdo vezme. */
+function vezmou(podil: number, zbrane: boolean): St[] {
+  // co je jen jedno na světě, to hráči nikdo nenajde
+  const L = [...S.inv].filter(s => !it(s).zvl && !s.jm).sort((a, b) => val(b) - val(a)),
+    cil = L.reduce((a, s) => a + val(s), 0) * podil,
+    o: St[] = [];
+  let v = 0;
+  // matrjoška je skrýš: nejcennější drobnost v ní nikdo nenajde
+  const skrys = L.some(s => s.i === 'matrjoska') ? L.find(s => it(s).kg < 0.4 && s.i !== 'matrjoska') : null;
+  for (const s of L) {
+    if (v >= cil) break;
+    if (s === skrys || (!zbrane && it(s).slot)) continue;
+    const n = s.n > 1 ? Math.max(1, Math.ceil(s.n * 0.7)) : 1;
+    v += (val(s) / s.n) * n;
+    const x = take(S.inv, s, n);
+    if (x) add(o, x);
+  }
+  return o;
+}
+export function porazka(G: Hra): Porazka {
+  const z = G.zabil,
+    L: [string, string][] = [],
+    zver = !!z && ['pes', 'vlk', 'krysa', 'medved'].includes(z.k),
+    F = G.floor;
+  stat('porazky');
+  zapis('hp', Z('Prohrál', 'Prohrála') + ' jsem' + (z ? ': ' + z.cs : ''));
+  if (!um('lecHoji') && (z || S.warm <= 0) && !S.tvar.jizva && R.ch(zver ? 0.6 : 0.4)) {
+    S.tvar.jizva = 1;
+    G.fotoZnovu();
+    L.push(['knife', 'Jizva na tváři']);
+  }
+  if (!z) {
+    const mraz = S.warm <= S.food && S.warm <= S.water;
+    const zachr = 20 + G.c.danger * 8;
+    if (mraz) {
+      if (!S.tvar.omrzlina && !um('lecHoji') && !stranka('otuzilec')) {
+        S.tvar.omrzlina = 1;
+        G.fotoZnovu();
+        L.push(['cold', 'Omrzlina na tváři']);
+      }
+      dejUc('nachlaz', 1440);
+    }
+    G.dluh(Z('Zachránce', 'Zachránce'), zachr, 6);
+    L.push(['note', 'Dluh ' + zachr + ' ₽ za záchranu']);
+    return {
+      id: mraz ? 'mraz' : 'hlad',
+      cs: mraz ? 'Málem ses nevrátil'.replace('vrátil', Z('vrátil', 'vrátila')) : Z('Padl jsi vysílením', 'Padla jsi vysílením'),
+      t: mraz ? 'Někdo tě odtáhl k ohni a nechal lístek s částkou.' : 'Někdo tě nakrmil lžičkou. A zapsal si to.',
+      ic: mraz ? 'cold' : 'food',
+      L,
+      o: []
+    };
+  }
+  if (zver) {
+    const x = vezmou(0.35, false).concat();
+    if (x.length) {
+      G.drop(G.me.x, G.me.z, x, 'Roztrhaný batoh', true);
+      L.push(['bag', 'Část věcí zůstala na místě']);
+      G.tipSem('bag');
+    }
+    dejUc('krvaci', 240);
+    if (R.ch(0.4) && !um('lecHoji')) {
+      dejUc('zlom', 1440);
+      L.push(['zlom', 'Zlomenina']);
+    }
+    return { id: 'zver', cs: 'Nechali tě ležet', t: 'Něco je vyplašilo dřív, než dojedli.', ic: 'dog', L, o: [] };
+  }
+  if (z.k === 'najemnik') {
+    const b = S.eq.nohy;
+    if (b) {
+      delete S.eq.nohy;
+      if (F) G.c.boxes[['pytel', F.lvl.id, G.me.x + ',' + G.me.z, 'Tvoje boty'].join('|')] = [b];
+      L.push(['boot', 'Boty zůstaly nahoře']);
+    }
+    S.boots = true;
+    if (F) G.house(F.b.id, F.sec).klid = 55;
+    return { id: 'dum', cs: 'Vynesli tě ven', t: 'Ležíš na schodech před domem. Televize zase hrají.', ic: 'tv', L, o: [] };
+  }
+  if (VOJACI.includes(z.id) && S.rub + 1 > 0) {
+    const uplatek = Math.round((30 + S.lvl * 9 + G.c.danger * 14) * (1 - clamp(mod('trade'), 0, 60) / 150)),
+      utek = Math.round(clamp(22 + S.dov.tic * 0.4 + S.dov.zam * 0.5 + S.a.mrs * 3, 5, 92)),
+      zbr = vezmou(0.2, false);
+    if (zbr.length)
+      L.push([
+        'crate',
+        'Zabavili: ' +
+          zbr
+            .slice(0, 3)
+            .map(s => it(s).cs.toLowerCase())
+            .join(', ')
+      ]);
+    return {
+      id: 'zajeti',
+      cs: 'Zavřeli tě',
+      t: 'Sklep, lavice, žárovka. Venku štěká rádio.',
+      ic: 'veznice',
+      L,
+      o: [
+        {
+          id: 'uplatek',
+          cs: 'Zaplatit ' + uplatek + ' ₽',
+          ic: 'coin',
+          t: 'Dveře zůstanou omylem otevřené.',
+          p: 100,
+          no: S.rub >= uplatek ? '' : 'nemáš tolik'
+        },
+        { id: 'utek', cs: 'Utéct', ic: 'flee', t: 'Zámek je starý. Když to nevyjde, přidají ti den a pár ran.', p: utek },
+        { id: 'prace', cs: 'Odpracovat si to', ic: 'hammer', t: 'Dva dny s lopatou. Něco se naučíš a pustí tě.', p: 100 }
+      ]
+    };
+  }
+  // gang: vezme peníze a věci, ale jdou najít
+  // vorové drží slovo: peníze nechají. Věřící tě odnesou dřív, než ti stihnou obrátit kapsy
+  const klid = prizen('verici') >= 4,
+    rub = maEf('skrys') || prizen('vor') >= 3 || klid ? 0 : Math.round(S.rub * 0.6),
+    x = klid ? [] : vezmou(0.6, true);
+  S.rub -= rub;
+  if (rub) L.push(['coin', rub + ' ₽ je pryč']);
+  if (x.length) {
+    const k = G.skrysGangu(x);
+    L.push(['bag', x.length + '× z batohu' + (k ? ': víš, kam to odnesli' : '')]);
+  }
+  if (klid) return { id: 'okraden', cs: Z('Našli tě včas', 'Našli tě včas'), t: 'Dvě babky, sáňky a deka. Nic nechybí.', ic: 'svicka', L, o: [] };
+  return {
+    id: 'okraden',
+    cs: Z('Okradli tě', 'Okradli tě'),
+    t: 'Probouzíš se v ' + (F ? 'cizí předsíni' : 'závěji') + '. Kapsy naruby.',
+    ic: 'mask',
+    L,
+    o: []
+  };
+}
+/** Co bude dál, až hráč panel zavře. */
+export function dal(G: Hra, p: Porazka, id = ''): string {
+  let zprava = '';
+  if (id === 'uplatek') {
+    const o = p.o.find(q => q.id === 'uplatek')!;
+    S.rub = Math.max(0, S.rub - +o.cs.replace(/\D/g, ''));
+    cvic('obc', 40, 'cela');
+    S.t += 180;
+  } else if (id === 'utek') {
+    const o = p.o.find(q => q.id === 'utek')!;
+    cvic('zam', 60, 'cela');
+    if (R() * 100 < (o.p || 0)) {
+      zprava = 'Utekl' + (S.zena ? 'a' : '') + ' jsi';
+      S.t += 240;
+      G.povest('k:' + (krajS().id || 'sever'), 2);
+    } else {
+      zprava = 'Chytili tě. Den navíc';
+      S.t += 1440;
+      dejUc('zlom', 900);
+    }
+  } else if (id === 'prace') {
+    S.t += 2880;
+    cvic('mec', 70, '');
+    cvic('mec', 70, '');
+    S.nrg = 30;
+    zprava = 'Dva dny pryč';
+  } else S.t += p.id === 'dum' ? 60 : p.id === 'zver' ? 300 : 480;
+  S.hp = Math.max(1, Math.round(maxHp() * (p.id === 'zajeti' ? 0.7 : 0.42)));
+  S.food = Math.max(p.id === 'hlad' ? 45 : 30, S.food);
+  S.water = Math.max(p.id === 'hlad' ? 45 : 30, S.water);
+  S.warm = Math.max(p.id === 'mraz' ? 55 : 45, S.warm);
+  S.nrg = Math.max(35, S.nrg);
+  S.rad = Math.min(S.rad, 40);
+  zrusUc('krvaci');
+  void fk;
+  return zprava;
+}

@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.webp binary
+*.jpg binary
+*.png binary
+hra/src/ui/icons.gen.ts linguist-generated
+hra/assets/*.json linguist-generated

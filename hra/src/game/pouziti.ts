@@ -1,0 +1,410 @@
+// Co se stane, když hráč věc použije mimo boj. Každá věc, která jde použít, je tady; k čemu ještě je, říká data/uziti.ts.
+import type { Hra } from './base';
+import { nemocV } from './vliv';
+import type { P2 } from '../world/level';
+import { S, St, it, mod, take, add, mk, has, spend, maxHp, clamp, stat, um, povol, stranka, dnes, pouzij, hour, krajS, svetloZ } from '../core/state';
+import { R } from '../core/rng';
+import { DOVN, DOV } from '../data/postava';
+import { audio } from '../audio/audio';
+import { dejUc, zrusUc, vylec, ucin } from './ucinky';
+import { cvic, uc } from './vyvoj';
+import { podNohama } from './zivot';
+import { makeNpc } from './people';
+type Fn = (G: Hra, s: St) => boolean | void;
+const chyba = (G: Hra, t: string, i: string) => {
+  G.ui.toast(t, i, -1);
+  return false;
+};
+/** Volné místo kousek od hráče. */
+const vedle = (G: Hra, r: number): P2 | null => {
+  for (let i = 0; i < 60; i++) {
+    const x = G.me.x + R.int(-r, r),
+      z = G.me.z + R.int(-r, r);
+    if (G.lvl.free(x, z) && !G.occu(x, z) && Math.max(Math.abs(x - G.me.x), Math.abs(z - G.me.z)) >= Math.min(r, 3)) return [x, z];
+  }
+  return null;
+};
+/** Hraní pro lidi kolem: uklidní dům, zahřeje náladu. */
+const hudba = (G: Hra, sila: number, cs: string) => {
+  const F = G.floor,
+    k = 'hudba' + (F ? F.b.id + '/' + F.sec : 'ulice');
+  if (F && !G.isHome()) {
+    if (dnes(k) && !povol('hudebnik')) return chyba(G, 'Tuhle už znají', 'music');
+    G.calm(povol('hudebnik') ? sila * 1.8 : sila, cs, 'music');
+  } else {
+    dejUc('hudba', povol('hudebnik') ? 900 : 480);
+    if (G.isHome() && !dnes('hudbadoma')) {
+      pouzij('hudbadoma');
+      for (const q of [...G.c.crew, ...S.parta]) {
+        q.mood = Math.min(3, q.mood + 0.4);
+        if (q.ver != null) q.ver = clamp(q.ver + 1, 0, 100);
+      }
+    }
+  }
+  pouzij(k);
+  cvic('rec', 34, 'hudba');
+  G.me.play('talk');
+  setTimeout(() => G.mode !== 'konec' && G.me.play('idle'), 1600);
+  G.pass(20);
+  return true;
+};
+const POUZIJ: Record<string, Fn> = {
+  baterie: (G, s) => {
+    if (svetloZ().i !== 'baterie') return chyba(G, 'Lampa pije benzín', 'torch');
+    if (S.light > 95) return chyba(G, 'Baterka je plná', 'torch');
+    take(S.inv, s);
+    S.light = 100;
+    audio.sfx('click');
+  },
+  filtr: (G, s) => {
+    if (S.eq.oblicej?.i !== 'gp5') return chyba(G, 'Chybí plynovka', 'mask');
+    if ((S.filt || 0) > 70) return chyba(G, 'Filtr je ještě dobrý', 'mask');
+    take(S.inv, s);
+    S.filt = 90;
+    audio.sfx('click');
+  },
+  kniha: (G, s) => {
+    take(S.inv, s);
+    G.pass(45);
+    G.xp(14 + S.a.roz * 2);
+    const d = R.pick(DOVN);
+    uc(d, 0.8 + S.a.roz * 0.12);
+    G.ui.toast('Naučil' + (S.zena ? 'a' : '') + ' ses něco: ' + DOV[d].cs.toLowerCase(), DOV[d].ic, 1);
+    audio.sfx('paper');
+  },
+  noviny: (G, s) => {
+    take(S.inv, s);
+    G.pass(15);
+    G.xp(4);
+    audio.sfx('paper');
+    G.noviny();
+  },
+  svicka: (G, s) => {
+    take(S.inv, s);
+    S.warm = clamp(S.warm + 6, 0, 100);
+    zrusUc('tma');
+    dejUc('zahrati', 60);
+    audio.sfx('zapalka');
+  },
+  budik: (G, s) => {
+    if (!G.floor) return chyba(G, 'Venku nikoho neodláká', 'bell');
+    take(S.inv, s);
+    audio.sfx('scale');
+    G.lure();
+  },
+  radio: G => {
+    G.ui.radio();
+    return true;
+  },
+  magnetofon: G => {
+    if (S.pasky?.length) audio.kazeta(R.pick(S.pasky));
+    else audio.sfx('radio');
+    return hudba(G, 35, 'Hudba');
+  },
+  harmonika: (G, s) => {
+    audio.sfx('harmonika');
+    if (s.jm === 'sirena') {
+      if (dnes('sirena')) return chyba(G, 'Dnes už hrála', 'music');
+      pouzij('sirena');
+      for (const u of G.units)
+        if (u.side === 'zly' && u.st !== 'mrtvy' && !u.foe?.stroj) {
+          u.spi = S.t + 60;
+          u.path = [];
+        }
+      G.ui.toast('Dům usnul', 'sleep', 2);
+    }
+    return hudba(G, 24, 'Harmonika');
+  },
+  kytara: G => {
+    audio.sfx('kytara');
+    return hudba(G, 28, 'Písnička');
+  },
+  deska: (G, s) => {
+    if (!has(S.inv, 'magnetofon') && !G.isHome()) return chyba(G, 'Není na čem pustit', 'music');
+    take(S.inv, s);
+    return hudba(G, 40, 'Jazz na rentgenu');
+  },
+  kazeta: (G, s) => {
+    if (!has(S.inv, 'magnetofon') && !has(S.store, 'magnetofon')) return chyba(G, 'Chce to magneťák', 'music');
+    take(S.inv, s);
+    return G.kazeta(s);
+  },
+  televizor: (G, s) => {
+    const F = G.floor;
+    if (!F || G.isHome()) return chyba(G, 'Patří do cizího vchodu', 'tv');
+    take(S.inv, s);
+    const h = G.house(F.b.id, F.sec);
+    h.klid = 100;
+    h.tv = 1;
+    G.ui.banner('Vchod kouká na televizi', 'Tady už tě nikdo neřeší');
+    audio.sfx('static');
+  },
+  cigarety: (G, s) => {
+    take(S.inv, s);
+    S.stats.kour = S.t;
+    zrusUc('abstak');
+    S.nrg = clamp(S.nrg + 3, 0, 100);
+    audio.sfx('zapalka');
+    setTimeout(() => audio.sfx('breath'), 900);
+    G.pass(5);
+    G.ui.float(G.me.head, R.pick(['Fuuu…', 'Bělomor.', 'Ještě jednu.']), '#ffe2b0');
+  },
+  adrenalin: (G, s) => {
+    take(S.inv, s);
+    S.nrg = clamp(S.nrg + 35, 0, 100);
+    dejUc('odvaha', 60);
+    audio.sfx('heal');
+  },
+  dopis: (G, s) => {
+    take(S.inv, s);
+    audio.sfx('paper');
+    return G.dopis();
+  },
+  mapa: (G, s) => {
+    take(S.inv, s);
+    audio.sfx('paper');
+    G.mapaKraje();
+  },
+  dalekohled: G => {
+    if (G.floor) return chyba(G, 'Venku uvidíš víc', 'eye');
+    G.view.reveal(G.me.x, G.me.z, 46);
+    G.pass(10);
+    G.packSeen();
+    G.ui.toast('Rozhlédl' + (S.zena ? 'a' : '') + ' ses', 'eye', 1);
+    G.rozhled = S.t + 60;
+    G.look2();
+  },
+  fotak: G => {
+    if (!has(S.inv, 'film') && !has(S.store, 'film')) return chyba(G, 'Došel film', 'foto');
+    spend([S.inv, S.store], 'film', 1);
+    return G.vyfot();
+  },
+  udice: G => {
+    void G.ryby();
+  },
+  varic: G => {
+    if (G.mode !== 'volno') return false;
+    G.ui.hrnec();
+  },
+  spacak: G => {
+    G.ui.rest();
+  },
+  past: (G, s) => {
+    take(S.inv, s);
+    G.polozPast('past');
+  },
+  mina: (G, s) => {
+    take(S.inv, s);
+    G.polozPast('mina');
+  },
+  plyn: (G, s) => {
+    if (!G.floor) return chyba(G, 'Venku vyvane', 'plyn');
+    take(S.inv, s);
+    let n = 0;
+    for (const u of G.units)
+      if (u.side === 'zly' && u.st !== 'mrtvy' && u.a.look.face !== 'gp5' && (um('chePlyn') || u.dist(G.me) < 9)) {
+        u.spi = S.t + 90;
+        u.path = [];
+        n++;
+      }
+    audio.sfx('steam' as any);
+    G.ui.toast(n ? `Spí: ${n}` : 'Nikdo tu nebyl', 'sleep', n ? 1 : 0);
+    cvic('che', 55, 'plyn');
+    G.pass(2);
+  },
+  svetlice: (G, s) => {
+    if (G.floor) return chyba(G, 'Venku', 'flare');
+    take(S.inv, s);
+    G.e.flash = 1;
+    audio.sfx('flare' as any);
+    G.pass(8);
+    const noc = G.night() > 0.5,
+      k = R.w({ nikdo: noc ? 24 : 55, obchod: 26, clovek: 22, lupic: 28 }),
+      p = vedle(G, 7);
+    if (k === 'nikdo' || !p) return void G.ui.toast('Nikdo nepřišel', 'flare');
+    if (k === 'lupic') {
+      G.ui.toast('Přilákal' + (S.zena ? 'a' : '') + ' jsi někoho jiného', 'skull', -1);
+      setTimeout(() => G.mode === 'volno' && G.jump(G.vyberNepritele(2), R.int(1, 2)), 900);
+      return;
+    }
+    const id = 'sv' + Math.floor(S.t);
+    G.npc(makeNpc(id, Math.floor(R() * 1e9), k === 'obchod', G.c.kraj), p, G.units, 0);
+    G.look2();
+    G.ui.toast('Někdo přišel na světlici', 'people', 1);
+  },
+  kourovka: (G, s) => {
+    const nej = G.units.filter(u => u.side === 'zly' && u.st !== 'mrtvy' && u.dist(G.me) < 14);
+    if (!nej.length) return chyba(G, 'Není před kým', 'smoke');
+    take(S.inv, s);
+    S.stats.kourdo = S.t + 12;
+    audio.sfx('steam' as any);
+    G.ui.toast('Chvíli tě nikdo neuvidí', 'smoke', 1);
+  },
+  mydlo: (G, s) => {
+    if (ucin('cisty')) return chyba(G, 'Čistší už to nebude', 'water');
+    if (!spend(G.isHome() ? [S.inv, S.store] : [S.inv], 'voda', 1)) return chyba(G, 'Chybí voda', 'water');
+    take(S.inv, s);
+    dejUc('cisty', 1440);
+    audio.sfx('splouch');
+    G.pass(10);
+  },
+  zlato: G => chyba(G, 'Tohle se neutrácí doma', 'coin')
+};
+/** Přímé účinky jídla a pití, nad rámec čísel. */
+const PO_JIDLE: Record<string, (G: Hra) => void> = {
+  vodka: () => {
+    dejUc('opily', 180);
+  },
+  vino: () => {
+    dejUc('opily', 90);
+  },
+  kumys: () => {
+    dejUc('opily', 45);
+  },
+  kava: () => {
+    dejUc('bystry', 360);
+  },
+  caj: () => {
+    dejUc('zahrati', 150);
+  },
+  salo: () => {
+    dejUc('zahrati', 240);
+  },
+  cokolada: () => {
+    dejUc('sladke', 120);
+  },
+  sguscenka: () => {
+    dejUc('sladke', 120);
+  },
+  cesnek: () => {
+    zrusUc('nachlaz');
+  },
+  morfium: G => {
+    S.stats.morfium = (S.stats.morfium || 0) + 1;
+    dejUc('odvaha', 180);
+    if (S.stats.morfium > 2 && R.ch(0.45)) {
+      dejUc('zvyk', 2880);
+      G.ui.toast('Tělo si zvyklo', 'leky', -1);
+    }
+  }
+};
+/** Syrové a nejisté jídlo: jak často je po něm zle. */
+const RISK: Record<string, number> = { maso: 0.4, ryba: 0.18, houby: 0.12 };
+export const jidlo = (s: St) => {
+  const d = it(s);
+  return !d.slot && !d.dmg && !!(d.food || d.water || d.warm || d.nrg || d.hp || d.rad);
+};
+/** Jde věc použít z batohu? Vrátí popisek tlačítka. */
+export function jdePouzit(s: St): [string, string] | null {
+  const d = it(s);
+  if (s.i === 'esus') return ['food', 'Sníst'];
+  if (jidlo(s))
+    return [d.hp ? 'plus' : d.food ? 'food' : d.water ? 'water' : 'check', d.hp ? 'Ošetřit' : d.food ? 'Sníst' : d.water ? 'Vypít' : 'Použít'];
+  if (['cesnek', 'adrenalin'].includes(s.i)) return ['plus', 'Vzít si'];
+  const P: Record<string, [string, string]> = {
+    kniha: ['book', 'Přečíst'],
+    noviny: ['book', 'Přečíst'],
+    dopis: ['dopis', 'Přečíst'],
+    mapa: ['map', 'Prostudovat'],
+    harmonika: ['music', 'Zahrát'],
+    kytara: ['music', 'Zahrát'],
+    magnetofon: ['music', 'Pustit'],
+    kazeta: ['music', 'Pustit'],
+    deska: ['music', 'Pustit'],
+    cigarety: ['cig', 'Zapálit'],
+    past: ['trap', 'Položit'],
+    mina: ['mina', 'Položit'],
+    fotak: ['foto', 'Vyfotit'],
+    udice: ['ryby', 'Chytat'],
+    varic: ['pot', 'Vařit'],
+    spacak: ['bed', 'Spát'],
+    dalekohled: ['eye', 'Rozhlédnout'],
+    televizor: ['tv', 'Postavit'],
+    svetlice: ['flare', 'Vystřelit'],
+    plyn: ['plyn', 'Pustit'],
+    kourovka: ['smoke', 'Zakouřit'],
+    radio: ['radio', 'Ladit'],
+    mydlo: ['water', 'Umýt se']
+  };
+  return P[s.i] || (POUZIJ[s.i] && s.i !== 'zlato' ? ['check', 'Použít'] : null);
+}
+export function pouzijVec(G: Hra, s: St): boolean {
+  const d = it(s),
+    L = S.inv.includes(s) ? S.inv : S.store;
+  if (s.i === 'esus') return G.snez(s);
+  if (!jidlo(s) && s.i !== 'cesnek') {
+    const f = POUZIJ[s.i];
+    if (!f) return false;
+    if (!S.inv.includes(s) && L === S.store) {
+      // ze skladu si věc nejdřív vezme do ruky
+      const x = take(S.store, s);
+      if (!x) return false;
+      add(S.inv, x);
+      s = S.inv.find(q => q.i === x.i && (q === x || !it(q).slot))!;
+    }
+    return f(G, s) !== false;
+  }
+  const lek = d.cat === 'leky',
+    H = (1 + mod('heal') / 100) * (lek ? 1 : 1),
+    varit = !!d.food && G.isHome() && !!G.c.stations.kamna && ['pohanka', 'brambory', 'maso', 'ryba', 'ryze', 'houby'].includes(s.i),
+    J = 1 + mod('jidlo') / 100;
+  if (lek && S.hp >= maxHp() && !(d.rad && S.rad > 0) && !S.uc.some(u => u.do > S.t && lecitelne(s, u.id))) return chyba(G, 'Nic ti není', 'plus');
+  take(L, s);
+  if (d.food) S.food = clamp(S.food + d.food * (varit ? 1.7 : 1) * J, 0, 100);
+  if (d.water) S.water = clamp(S.water + d.water, 0, 100);
+  if (d.warm) S.warm = clamp(S.warm + d.warm, 0, 100);
+  if (d.nrg) S.nrg = clamp(S.nrg + d.nrg, 0, 100);
+  if (d.hp) S.hp = clamp(S.hp + d.hp * H, 0, maxHp());
+  if (d.rad) S.rad = clamp(S.rad + d.rad * (lek ? H : 1), 0, 100);
+  const pryc = vylec(s);
+  if (pryc.length) G.ui.toast('Pryč: ' + pryc.join(', ').toLowerCase(), 'plus', 1);
+  if (lek) cvic('lec', d.hp && d.hp > 30 ? 45 : 26, 'osetreni');
+  PO_JIDLE[s.i]?.(G);
+  if (RISK[s.i] && !varit && !stranka('zaludek') && R.ch(Math.min(0.9, RISK[s.i] * nemocV())) && dejUc('otrava', 420))
+    G.ui.toast('Tohle nebylo dobré', 'otrava', -1);
+  audio.sfx(d.hp ? 'heal' : (d.water && !d.food) || s.i === 'vodka' ? 'drink' : 'eat');
+  G.pass(d.hp ? (um('lecObvaz') ? 1 : 3) : 5);
+  if (varit) cvic('var', 22, 'plotna');
+  G.ui.float(G.me.head, d.hp ? '+' + Math.round(d.hp * H) : R.pick(['Mňam.', 'Lepší.', 'Jak od babičky.']), d.hp ? '#9fd67a' : '#ffe2b0');
+  stat('snezeno');
+  return true;
+}
+import { UCINKY } from '../data/ucinky';
+const lecitelne = (s: St, id: string) => !!UCINKY[id]?.lek?.includes(s.i);
+export { hour, krajS, mk, ucin };
+
+/** Pití venku, když není co: sníh zchladí, z kaluže může být zle. Vrátí, co je kolem, nebo nic. */
+export function kolemVoda(G: Hra): { cs: string; ic: string; t: string; f: () => void } | null {
+  if (G.floor || G.mode === 'boj') return null;
+  const k = podNohama();
+  if (k === 'snih')
+    return {
+      cs: 'Sníst sníh',
+      ic: 'cold',
+      t: '+14 voda, −9 teplo',
+      f: () => {
+        audio.sfx('drink');
+        G.pass(6);
+        S.water = clamp(S.water + 14, 0, 100);
+        S.warm = clamp(S.warm - 9, 0, 100);
+      }
+    };
+  // řeka přes město; široká voda až k okraji mapy je moře a pít se nedá
+  const E = G.city,
+    m = G.me,
+    reka =
+      !E.led && (E.voda || []).some(q => !(q[0] <= 0 && q[3] >= E.h - 1) && m.px > q[0] - 4 && m.px < q[2] + 4 && m.pz > q[1] - 4 && m.pz < q[3] + 4);
+  if (k === 'voda' || reka)
+    return {
+      cs: reka ? 'Pít z řeky' : 'Pít z kaluže',
+      ic: 'water',
+      t: '+16 voda, občas otrava',
+      f: () => {
+        audio.sfx('drink');
+        G.pass(6);
+        S.water = clamp(S.water + 16, 0, 100);
+        if (!stranka('zaludek') && R.ch(0.22) && dejUc('otrava', 480)) G.ui.toast('Voda byla špatná', 'otrava', -1);
+      }
+    };
+  return null;
+}

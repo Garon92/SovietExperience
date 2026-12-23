@@ -1,0 +1,101 @@
+// Vaření v hrnci: na čem, z čeho, kolik porcí a co jídlo udělá, až ho někdo sní.
+import type { Hra } from './base';
+import { nemocV } from './vliv';
+import { S, St, it, add, has, spend, um, povol, clamp, stat, maJm, mod, dayN, dnes, pouzij, stranka } from '../core/state';
+import { ITEMS } from '../data/items';
+import { BRECKA, coZToho, doHrnce, JD, JIDLA, Jidlo } from '../data/kuchyne';
+import { UCINKY } from '../data/ucinky';
+import { audio } from '../audio/audio';
+import { R } from '../core/rng';
+import { cvic } from './vyvoj';
+import { dejUc, zrusUc } from './ucinky';
+/** Účinky jídla se nesčítají: platí poslední jídlo. */
+const Z_JIDLA = ['maso', 'koren', 'zrno', 'koreni', 'ryba', 'sladke', 'borsc', 'hostina'];
+/** Na čem se dá vařit: kamna doma, oheň v sudu, nebo lihový vařič. */
+export function ohen(G: Hra): 'kamna' | 'sud' | 'varic' | '' {
+  if (G.isHome() && G.c.stations.kamna) return 'kamna';
+  if (!G.floor && G.fireNear()) return 'sud';
+  if (has(S.inv, 'varic')) return 'varic';
+  return '';
+}
+export const zasoby = (G: Hra): { i: string; n: number }[] => {
+  const M = new Map<string, number>();
+  for (const L of G.isHome() ? [S.inv, S.store] : [S.inv]) for (const s of L) if (doHrnce(s.i) && s.i !== 'esus') M.set(s.i, (M.get(s.i) || 0) + s.n);
+  const P = ['maso', 'ryba', 'koren', 'zrno', 'tuk', 'koreni', 'sladke', 'alkohol'];
+  return [...M]
+    .map(([i, n]) => ({ i, n }))
+    .sort((a, b) => P.indexOf(ITEMS[a.i].druh || 'z') - P.indexOf(ITEMS[b.i].druh || 'z') || a.i.localeCompare(b.i));
+};
+export const porci = (n: number) => (um('varTri') ? 3 : S.dov.var >= 30 ? 2 : 1) + (n > 2 ? 1 : 0) + (maJm('nevadi') ? 1 : 0);
+export function uvar(G: Hra, L: string[]): Jidlo | null {
+  const X = L.filter(Boolean),
+    j = coZToho(X),
+    na = ohen(G);
+  if (!j || !na) return null;
+  const Q = G.isHome() ? [S.inv, S.store] : [S.inv];
+  for (const i of new Set(X)) if (Q.reduce((a, l) => a + has(l, i), 0) < X.filter(x => x === i).length) return null;
+  for (const i of X) if (i !== 'sekera') spend(Q, i, 1);
+  const p = j === BRECKA ? 1 : porci(X.length),
+    zaklad = X.reduce((a, i) => a + (ITEMS[i].food || 0), 0);
+  add(S.inv, { i: 'esus', n: p, u: [j.id, String(Math.round((zaklad * 1.25) / Math.max(1, p * 0.75) + j.food))] });
+  if (j !== BRECKA && !S.hrnec.includes(j.id)) {
+    S.hrnec.push(j.id);
+    G.xp(j.id.startsWith('z_') ? 4 : 16);
+    if (!j.id.startsWith('z_')) G.ui.toast('Nový recept: ' + j.cs, 'zapisnik', 2);
+  }
+  G.pass(na === 'kamna' ? 20 : 30);
+  cvic('var', j === BRECKA ? 12 : j.id.startsWith('z_') ? 26 : 48, 'h:' + j.id);
+  audio.sfx('steam');
+  stat('uvareno', p);
+  S.stats.varil = dayN();
+  if (um('varHostina') && G.isHome() && !dnes('hostina')) {
+    pouzij('hostina');
+    const L = [...G.c.crew, ...S.parta];
+    for (const q of L) q.mood = Math.min(3, q.mood + 0.35);
+    if (L.length) G.ui.toast('Hostina: nálada domu stoupla', 'cup', 1);
+  }
+  G.checkGoals();
+  return j;
+}
+export const jidloZ = (s: St): Jidlo => JD[s.u?.[0] || ''] || (s.u?.[0] === 'brecka' ? BRECKA : JD.z_koren);
+/** Kolik jídla je v jednom ešusu. */
+export const sytost = (s: St) => Math.round(+(s.u?.[1] || 38) * (1 + mod('jidlo') / 100));
+export const jakDlouho = (m: number) => Math.round(m * (1 + S.dov.var / 140) * (povol('kuchar') ? 1.6 : 1));
+export function snezEsus(G: Hra, s: St): boolean {
+  const j = jidloZ(s),
+    L = S.inv.includes(s) ? S.inv : S.store;
+  S.food = clamp(S.food + sytost(s), 0, 100);
+  if (j.water) S.water = clamp(S.water + j.water, 0, 100);
+  S.warm = clamp(S.warm + (j.warm || 8), 0, 100);
+  if (j.lek) zrusUc(j.lek);
+  if (j === BRECKA) {
+    if (!stranka('zaludek') && R.ch(Math.min(0.9, 0.5 * nemocV()))) dejUc('otrava', 300);
+    G.ui.float(G.me.head, R.pick(['Fuj.', 'To snad ne.', 'Radši nedýchat.']), '#d8a070');
+  } else {
+    for (const u of Z_JIDLA) if (!j.e.some(x => x[0] === u)) zrusUc(u);
+    for (const [u, m] of j.e) dejUc(u, jakDlouho(m));
+    if (um('varBorsc') && !j.e.some(x => x[0] === 'borsc')) dejUc('borsc', 1440);
+    if (um('varTreti')) dejUc(R.pick(['maso', 'zrno', 'koreni', 'sladke'].filter(u => !j.e.some(x => x[0] === u))), jakDlouho(480));
+  }
+  s.n--;
+  if (s.n <= 0) L.splice(L.indexOf(s), 1);
+  audio.sfx('eat');
+  stat('snezeno');
+  G.pass(6);
+  G.look2();
+  return true;
+}
+/** Někdo prozradí recept. Vrátí jméno jídla. */
+export function naucJidlo(id?: string): string {
+  const L = JIDLA.filter(j => !j.id.startsWith('z_') && !S.hrnec.includes(j.id) && j.id !== 'sekyrka' && (!id || j.id === id));
+  if (!L.length) return '';
+  const j = R.pick(L);
+  S.hrnec.push(j.id);
+  return j.cs;
+}
+/** Krátký popis účinků do vysvětlivky. */
+export const ucinkyJidla = (j: Jidlo): [string, string][] => [
+  ...j.e.map(([u, m]) => [UCINKY[u].cs, Math.round(jakDlouho(m) / 60) + ' h'] as [string, string]),
+  ...(j.lek ? [['přejde', UCINKY[j.lek].cs.toLowerCase()] as [string, string]] : [])
+];
+export { it };

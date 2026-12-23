@@ -1,0 +1,2584 @@
+// Hra: drží svět, hráče a čas. Každá akce stojí minuty; zbytek (boj, lidé, základna, UI) se k ní připojuje.
+import * as THREE from 'three';
+import { Engine, Lamp, Mood } from '../render/engine';
+import { WU, wmat } from '../render/materials';
+import { GB } from '../render/geo';
+import { Estate, Entry } from '../world/estate';
+import { CityView } from '../world/cityview';
+import { Vozy } from '../world/vozy';
+import { AUT } from '../data/auta';
+import { vezeCo } from './doprava';
+import { Floor, Flat, Room } from '../world/interior';
+import { Level, P2, Box, Door, E_OPEN } from '../world/level';
+import { FH, Bld } from '../world/panelak';
+import { PROPS } from '../world/props';
+import {
+  S,
+  City,
+  House,
+  St,
+  add,
+  mk,
+  mod,
+  has,
+  take,
+  spend,
+  cityS,
+  hour,
+  dayN,
+  temp,
+  storm,
+  pocasi,
+  maxHp,
+  maxKg,
+  kg,
+  it,
+  save,
+  stat,
+  need,
+  weapon,
+  maxAp,
+  um,
+  povol,
+  stranka,
+  cesta,
+  ucin,
+  maJm,
+  obdobi,
+  sviti,
+  vitr,
+  mrazV,
+  hladV,
+  zizenV,
+  prizen,
+  dnes,
+  pouzij,
+  neb,
+  navic,
+  prehrati,
+  svetloZ,
+  dobijSvetlo
+} from '../core/state';
+import { ITEMS, LOOT, THEME } from '../data/items';
+import { planZVraku } from './dilna';
+import { dluznik, kdeBydli } from './dluznik';
+import { KDE_MISTNI } from '../data/korist';
+import { MISTNI, pojmenovana } from './nalezy';
+import { ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES } from '../data/rules';
+import type { Crew } from '../core/state';
+import { rng, R, hash, clamp, lerp } from '../core/rng';
+import { Unit, wait, SPD } from './units';
+import { makeNpc, clovekTady, say, zapomenLidi } from './people';
+import { druhSem, pustDruha, ztrata, zmizi, druzinaPryc, druzinaSem, zaMnou } from './parta';
+import { cvic } from './vyvoj';
+import { prapor, hlidejNormu } from './norma';
+import { platny } from './domov';
+import { dejUc, ucTik, zrusUc } from './ucinky';
+import { hod } from '../core/stesti';
+import { RADY } from '../data/boj';
+import { KRAJANE, DRUH } from '../data/nepratele';
+import * as umim from './umim';
+import { podoba, naTelo } from './podoba';
+import { audio } from '../audio/audio';
+import type { Look } from '../render/actors';
+import './vzhledy';
+import type { Ev } from '../data/events';
+import { POV, postavicka } from '../data/postava';
+import { Yard, ZABRANY } from './yard';
+import { sezona } from '../world/sezona';
+import { YardView } from '../world/yardview';
+import { dropProp } from '../world/estate';
+import type { Prop } from '../world/estate';
+import { mistoPro, pridej } from '../world/pridane';
+import { obecM } from '../data/mista';
+import { SEFOVE } from '../data/nepratele';
+import { jeSidlo, sefCeka, sefUvod } from './sefove';
+import { hlavniZ } from './moc';
+import { plnovous } from './tvar';
+import { DOMY, hloubka, jeByty, jeDum, obytny } from '../world/domy';
+import { postav, maDomov, prvni, jineObdobi } from './svet';
+import { rozestav } from './ulice';
+import { naladaVenku, naladaUvnitr, tma, mokro, dohled } from './nebe';
+import { zivot, krok as krokV } from './zivot';
+import { svitMesta, zvukSveta } from './zvuk';
+import { ctvrtTady } from './vynosy';
+import * as vliv from './vliv';
+import { zajK } from './umeni';
+import { vidiK, dohledK, zizenK, teploK, smir, zareniK, blato } from './pravidla';
+import { obsad, oknoOcc, vDomku } from './obsazeni';
+import { RAD_KDO } from '../data/spravci';
+export interface UI {
+  vyklid(): void;
+  hud(): void;
+  toast(t: string, ic?: string, q?: number): void;
+  float(p: [number, number, number], t: string, c?: string, big?: boolean): void;
+  loot(b: Box, L: St[], first: boolean): void;
+  door(d: Door, f: Flat): void;
+  talk(u: Unit): void;
+  close(): void;
+  rules(h: House, no: number, after?: () => void): void;
+  combat(on: boolean): void;
+  dead(): void;
+  level(): void;
+  banner(a: string, b?: string): void;
+  ctvrt(a: string, b: string): void;
+  busy(ms: number, cs: string): Promise<boolean>;
+  news(L: string[], t: string): void;
+  goal(): void;
+  /** ústav něco dokončil */ vyzkumHotov?(u: any): void;
+  captured(k: string): void;
+  siren(q: { atk: number; def: number; n: number }, out: () => void, stay: () => void): void;
+  flash(): void;
+  situace(v: any, kde: any): Promise<void>;
+  hrnec(): void;
+  rest(): void;
+  trh(tab?: any): void;
+  /** otevřené okno, nebo nic */ cur?: any;
+  trafo(i: number): void;
+  rampa(): void;
+  auta(kdo?: string): void;
+  radio(): void;
+}
+export type Occ = 'nic' | 'najemnik' | 'najemnice' | 'dva' | 'lide' | 'lupici' | 'krysy' | 'psi' | 'marod' | 'domovnik';
+export const hk = (b: number, s: number) => b + '/' + s,
+  fk = (b: number, s: number, f: number, n: number) => [b, s, f, n].join('/');
+const WARM = 0xffb35a,
+  BLUE = 0x7db8ff;
+const zvireci = (u: Unit) => ['pes', 'krysa', 'vlk', 'medved'].includes(u.a.look.kind as string);
+/** Pytel s věcmi na zemi. */
+let SACK: THREE.BufferGeometry | null = null;
+const sack = () => {
+  if (!SACK) {
+    const g = new GB('pytel');
+    g.at(
+      0,
+      0,
+      0,
+      g =>
+        g.lathe(
+          [
+            [0.2, 0],
+            [0.29, 0.1],
+            [0.27, 0.26],
+            [0.13, 0.4],
+            [0.06, 0.44],
+            [0.1, 0.52]
+          ],
+          '#7a6641',
+          { j: 0.16, seg: 9 }
+        ),
+      0.4
+    );
+    g.at(0.05, 0.4, 0, g =>
+      g.lathe(
+        [
+          [0.085, 0],
+          [0.085, 0.05]
+        ],
+        '#3c2c18',
+        { seg: 8 }
+      )
+    );
+    g.at(-0.26, 0, 0.16, g => g.box(0.22, 0.13, 0.16, '#4a4f3a', { j: 0.1 }), 0.5);
+    SACK = g.build();
+  }
+  const m = new THREE.Mesh(SACK, wmat({ grunge: 0.5 }));
+  m.castShadow = true;
+  return m;
+};
+export class Game {
+  city!: Estate;
+  view!: CityView;
+  floor: Floor | null = null;
+  lvl!: Level;
+  me!: Unit;
+  units: Unit[] = [];
+  street: Unit[] = [];
+  mode: 'volno' | 'boj' | 'okno' | 'konec' = 'volno';
+  lock = false;
+  aura: Lamp = { x: 0, y: 1.8, z: 0, color: 0xffc58a, int: 0, dist: 9, prio: 30, quiet: true };
+  vis = new Uint8Array(1);
+  visRooms = new Set<number>();
+  curRoom = -1;
+  goalAct: (() => void) | null = null;
+  zoom = 1;
+  tNeed = 0;
+  tAI = 0;
+  sit = 0;
+  lastDay = 1;
+  prints!: THREE.InstancedMesh;
+  private pi = 0;
+  ring!: THREE.Mesh;
+  mark!: THREE.Mesh;
+  ambush = false;
+  /** parťáci, kteří jsou zrovna ve světě s hráčem */ druzi: Unit[] = [];
+  /** kdo hráče porazil: podle toho se pozná, co bude dál */ zabil: { id: string; cs: string; k: string } | null = null;
+  /** kde se zrovna bojuje: '' běžně, 'silnice' na cestě */ misto = '';
+  /** co se stane, až hráč tenhle boj vyhraje */ poVyhre: (() => void) | null = null;
+  /** cizí pasti na patře a modely vlastních */ skryte: umim.Skryta[] = [];
+  pastiM: THREE.Object3D[] = [];
+  /** do kdy je hráč rozhlédnutý dalekohledem */ rozhled = 0;
+  left: Door | null = null;
+  paused = false;
+  radT = 0;
+  yard!: Yard;
+  yv!: YardView;
+  /** Kamera utržená od hráče: stavění na dvoře. */ cam: { x: number; z: number } | null = null;
+  private base0: [Uint8Array, Uint8Array] | null = null;
+  private yver = -1;
+  private fT = 0;
+  flowing = false;
+  /** Zrychlený čas při stavění. */ fast = 1;
+  rd: any = null;
+  constructor(
+    public e: Engine,
+    public ui: UI
+  ) {
+    const g = new THREE.RingGeometry(0.36, 0.46, 28).rotateX(-Math.PI / 2),
+      m = new THREE.MeshBasicMaterial({ color: 0xd9c78a, transparent: true, opacity: 0.55, depthWrite: false });
+    this.ring = new THREE.Mesh(g, m);
+    this.mark = new THREE.Mesh(
+      new THREE.RingGeometry(0.2, 0.3, 20).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xe8d9a0, transparent: true, opacity: 0, depthWrite: false })
+    );
+    this.prints = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(0.17, 0.3).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x1c2126, transparent: true, opacity: 0.34, depthWrite: false }),
+      700
+    );
+    this.prints.count = 0;
+    this.prints.frustumCulled = false;
+    e.scene.add(this.ring, this.mark, this.prints);
+  }
+  get c(): City {
+    return cityS();
+  }
+  /** Zápis nového města. Domov má jen to první; jinde si ho hráč najde sám. */
+  static fresh(id: string, seed: number, danger: number, biome: string, o: { kraj: string; vel: number; prvni?: boolean; cast?: number }): City {
+    const c: City = {
+      id,
+      seed,
+      danger,
+      biome,
+      gen: 2,
+      kraj: o.kraj,
+      vel: o.vel,
+      ...(o.cast ? { cast: o.cast } : {}),
+      base: { b: -1, sec: 0, floor: 0, flat: 1 },
+      own: [],
+      houses: {},
+      doors: {},
+      boxes: {},
+      dead: {},
+      seen: '',
+      stations: {},
+      puts: {},
+      crew: [],
+      day: dayN(S?.t ?? 0),
+      trail: [],
+      tips: [],
+      news: [],
+      raid: 0,
+      met: {}
+    };
+    if (o.prvni) {
+      const h = (c.base = postav(c, true).home);
+      c.own = [fk(h.b, h.sec, h.floor, h.flat)];
+    }
+    return c;
+  }
+  // ——— parta ———
+  druhSem(q: Crew, p: P2, kulomet = false) {
+    return druhSem(this, q, p, kulomet);
+  }
+  pustDruha(u: Unit) {
+    pustDruha(this, u);
+  }
+  ztrata(q: Crew, proc: string) {
+    ztrata(this, q, proc);
+  }
+  zmizi(u: Unit) {
+    zmizi(this, u);
+  }
+  // ——— svět ———
+  load(first = false) {
+    zapomenLidi();
+    druzinaPryc(this);
+    this.goalAct = null;
+    this.view?.dispose();
+    this.floor?.dispose();
+    this.floor = null;
+    for (const u of [...this.units, ...this.street]) u.dispose();
+    this.me?.dispose();
+    this.units = [];
+    this.street = [];
+    const c = this.c;
+    this.mesto(first);
+    this.me = new Unit('ja', this.look(postavicka(POV[S.cls].look, S.tvar)), 0, 0, 0, 'ja', false);
+    this.pastiM = [];
+    this.e.scene.add(this.me.a.root);
+    this.lvl = this.city.lvl;
+    this.unpack(c.seen);
+    this.bags();
+    const hb = this.city.blds[c.base.b];
+    if (hb) this.view.reveal(hb.x + (hb.dir ? hb.D : hb.L) / 2, hb.z + (hb.dir ? hb.L : hb.D) / 2, 40);
+    else this.view.reveal(...this.city.start!, 26);
+    this.lit();
+    this.domu();
+  }
+  /** Postaví město a dvůr ze zápisu. */
+  private mesto(first = false) {
+    const c = this.c;
+    this.city = postav(c, first || prvni(c));
+    for (const k of Object.keys(c.gone || {})) if (/^p\d+$/.test(k)) dropProp(this.city, +k.slice(1));
+    this.yv?.dispose();
+    this.vozy?.dispose();
+    this.vozy = null;
+    this.cam = null;
+    this.view = new CityView(this.e, this.city);
+    const neu = !c.yard;
+    this.yard = new Yard(c, this.city);
+    if (neu) this.starter();
+    this.yv = new YardView(this.e, this.yard, this.view.mask, this.city.biome.snow);
+    this.yv.onLamps = () => this.outLamps();
+    this.base0 = null;
+    this.solids();
+    this.vozySem();
+    this.e.scene.add(this.ring, this.mark, this.prints);
+    this.prints.count = 0;
+  }
+  vozy: Vozy | null = null;
+  /** Auta a vraky stojí na ulici tam, kde opravdu jsou. */
+  vozySem() {
+    const c = this.c;
+    if (!this.vozy) {
+      const e = this.city.entries.find(e => e.b === c.base.b && e.sec === c.base.sec);
+      this.vozy = new Vozy(this.city, this.view.pm, e ? e.out : null);
+      this.view.root.add(this.vozy.root);
+    }
+    const L = ((S.auta || []) as any[]).filter(a => a.kde === c.id && !a.trasa);
+    this.vozy.srovnej(
+      L.map(a => ({ id: a.id, t: a.t, st: a.st, up: a.up, vrak: a.vrak, nak: Math.min(1, vezeCo(a) / (AUT[a.t].bedny || 1)) })),
+      this.me && !this.floor ? [this.me.x, this.me.z] : [-9, -9]
+    );
+  }
+  /** Přišlo jiné roční období: město se postaví znovu, hráč zůstane, kde je. */
+  prekresli() {
+    const F = this.floor;
+    if (!F) return;
+    this.packSeen();
+    this.view.dispose();
+    this.mesto();
+    this.unpack(this.c.seen);
+    this.lit();
+    this.podzem(F.f < 0);
+    this.view.cut(F.f < 0 ? null : F.b.id, F.y);
+    for (const u of this.street) u.dispose();
+    this.street = [];
+    this.spawnStreet();
+  }
+  /** Tam, kde se hra otevírá: doma, nebo u vjezdu do města, kde hráč zatím nebydlí. */
+  domu() {
+    const b = this.c.base;
+    if (maDomov(this.c)) {
+      this.spawnStreet();
+      this.enterFloor(b.b, b.sec, b.floor, 'domu');
+      return;
+    }
+    const s = this.city.start!;
+    this.naUlici(s, 0.8);
+    this.spawnStreet();
+    this.look2();
+  }
+  /** Postaví hráče ven na dané místo a přepne svět na ulici. */
+  naUlici(p: P2, ry: number) {
+    druzinaPryc(this);
+    this.goalAct = null;
+    if (this.floor) {
+      this.floor.dispose();
+      this.units.forEach(u => u.dispose());
+    }
+    this.floor = null;
+    this.lvl = this.city.lvl;
+    this.units = this.street;
+    this.podzem(false);
+    this.view.cut(null);
+    this.e.snowRect.value.set(0, 0, -1, -1);
+    const o =
+      [
+        p,
+        ...[1, 2, 3].flatMap(
+          d =>
+            [
+              [p[0] + d, p[1]],
+              [p[0], p[1] + d],
+              [p[0] - d, p[1]],
+              [p[0], p[1] - d]
+            ] as P2[]
+        )
+      ].find(q => this.lvl.free(...q) && !this.units.some(u => u.x === q[0] && u.z === q[1])) || p;
+    this.me.at(o[0], o[1], 0);
+    this.me.ry = this.me.tr = ry;
+    druzinaSem(this);
+    this.skryte = [];
+    umim.kresliPasti(this);
+    this.outLamps();
+    this.e.snap(o[0], 0, o[1]);
+    this.dress();
+    this.look2();
+    this.moodNow(0.4);
+    this.music();
+    this.ui.hud();
+  }
+  /** Kamera na chvíli patří scéně: rozsvícení města, hotová stavba. */ scena: { x: number; z: number; ppm: number; y?: number } | null = null;
+  /** Přidá do města věc, která tam zůstane. Když je hráč jinde, objeví se při příští návštěvě. `za` = co tím zmizí. */
+  pridejVec(id: string, k: string, za?: string): Prop | null {
+    const c = this.c && obecM(this.c.id) === obecM(id) ? this.c : hlavniZ(id);
+    if (!c || !(PROPS as any)[k]) return null;
+    const L = (c.nove ||= []),
+      n: [string, number, number, number] = [k, -1, -1, 0],
+      i = za ? L.findIndex(x => x[0] === za) : -1;
+    if (i >= 0) {
+      const s = L[i];
+      L[i] = n;
+      // tady stojí i ve scéně: nejdřív uklidit starou věc
+      if (c === this.c) {
+        const j = this.city.props.findIndex(p => p.k === s[0] && p.x === s[1] && p.z === s[2] && !p.off);
+        if (j >= 0) {
+          const q = this.city.props[j];
+          this.bezDvora(() => dropProp(this.city, j));
+          this.view.rechunk(q);
+        }
+      }
+    } else L.push(n);
+    if (c !== this.c) return null;
+    const E = this.city,
+      he = maDomov(c) ? E.entries.find(e => e.b === c.base.b && e.sec === c.base.sec)?.out : null,
+      p = mistoPro(E, k, (x, z) => (!!he && Math.hypot(x - he[0], z - he[1]) < 37) || (!this.floor && Math.hypot(x - this.me.x, z - this.me.z) < 5));
+    if (!p) return null;
+    [n[1], n[2]] = p;
+    let q!: Prop;
+    this.bezDvora(() => (q = E.props[pridej(E, k, p[0], p[1], 0, { on: true })]));
+    this.view.rechunk(q);
+    this.outLamps();
+    return q;
+  }
+  /** Změní pevné věci města, aniž by se do nich zapsaly stroje na dvoře. */
+  bezDvora(f: () => void) {
+    const L = this.city.lvl;
+    if (this.base0) {
+      L.solid.set(this.base0[0]);
+      L.low.set(this.base0[1]);
+    }
+    f();
+    this.base0 = null;
+    this.solids();
+  }
+  /** Pod zemí není vidět město ani sníh. */
+  podzem(on: boolean) {
+    this.view.root.visible = this.yv.root.visible = !on;
+  }
+  get dole() {
+    return !!this.floor && this.floor.f < 0;
+  }
+  /** První stroje na dvoře (jen v prvním městě). */ starter() {
+    if (!prvni(this.c)) return;
+    this.yard.starter();
+    if (has(S.store, 'srot') + has(S.inv, 'srot') < 8) add(S.store, mk('srot', 8));
+  }
+  outLamps() {
+    if (!this.floor) this.e.lamps = [...this.city.lamps, ...this.yv.lamps, this.aura];
+  }
+  /** Stroje překážejí v chůzi, zábrany jen cizím. */
+  solids() {
+    const L = this.city.lvl,
+      Y = this.yard;
+    if (!this.base0) this.base0 = [L.solid.slice(), L.low.slice()];
+    Y.pevne = this.base0[0];
+    L.solid.set(this.base0[0]);
+    L.low.set(this.base0[1]);
+    const s = (L.soft = L.soft?.fill(0) || new Uint8Array(L.solid.length));
+    for (const m of Y.y.m) {
+      const d = Y.def(m.k);
+      if (!d.solid || (ZABRANY.has(m.k) && m.hp <= 0)) continue;
+      for (const [x, z] of Y.cells(m)) {
+        const i = L.i(x, z);
+        L.solid[i] = 1;
+        L.low[i] = d.low ? 1 : 0;
+        if (ZABRANY.has(m.k)) s[i] = 1;
+      }
+    }
+    this.yver = Y.ver;
+  }
+  /** Uklidí rekvizitu ze dvora. */
+  dropProp(i: number) {
+    const p = this.city.props[i];
+    if (!p || p.off) return;
+    (this.c.gone ||= {})['p' + i] = 1;
+    if (this.base0) {
+      const L = this.city.lvl;
+      L.solid.set(this.base0[0]);
+      L.low.set(this.base0[1]);
+    }
+    dropProp(this.city, i);
+    this.base0 = null;
+    this.solids();
+    this.view.rechunk(p);
+    this.outLamps();
+  }
+  /** Jsem na svém dvoře, kde něco běží? Tam plyne čas sám. */
+  atYard() {
+    return !this.floor && !!this.yard && this.yard.live() && (!!this.cam || this.yard.inZone(this.me.x, this.me.z));
+  }
+  /** Řekne dvoru, jak je venku: tma, vítr, mráz, led na řece a sníh. */
+  okoliDvora() {
+    const c = this.c,
+      o = obdobi();
+    this.yard.night = this.night() > 0.45;
+    this.yard.env = { vitr: vitr(), T: temp(), led: !!this.city.led, snih: sezona(c.kraj || 'sever', o).snih > 0.04, obd: o };
+  }
+  yspeed() {
+    return (
+      (1 + this.c.crew.filter(q => q.job === 'vyrabi').reduce((a, q) => a + 0.1 * platny(q), 0)) *
+      vliv.dvurV() *
+      zajK(this.c) *
+      (cesta('inzenyr') ? 1.2 : 1) *
+      prapor(this)
+    );
+  }
+  /** Vzhled hráče podle výbavy. */
+  look(b: Look): Look {
+    const q = S.eq,
+      w = weapon(),
+      h = q.hlava ? it(q.hlava).look : null,
+      t = q.telo ? it(q.telo).look : null;
+    return {
+      ...b,
+      hand: (w ? it(w).look : null) as any,
+      head: (h as any) || b.head,
+      body: (t as any) || b.body,
+      face: q.oblicej ? ((it(q.oblicej).look || 'gp5') as any) : b.face,
+      pack: q.zada ? naTelo(q.zada.i) : b.pack,
+      vest: q.vesta ? naTelo(q.vesta.i) : false,
+      legs: !S.boots && this.floor ? 'papuce' : q.nohy ? (it(q.nohy).look as any) : b.legs
+    };
+  }
+  dress() {
+    this.me?.a.setLook(this.look(postavicka(POV[S.cls].look, S.tvar)));
+  }
+  house(b: number, sec: number): House {
+    const k = hk(b, sec);
+    let h = this.c.houses[k];
+    if (!h) {
+      const r = rng(hash(this.c.seed + '/dum/' + k)),
+        B = this.city.blds[b],
+        n = clamp(1 + Math.floor(this.c.danger / 2) + (r.ch(0.4) ? 1 : 0), 1, 3);
+      h = this.c.houses[k] = {
+        klid: 100,
+        rules: jeSidlo(this.c, B, sec)
+          ? SEFOVE[this.c.kraj!].rad.filter(x => RULES[x]) // některé řády platí jen v boji
+          : prvni(this.c) && b === this.c.base.b && sec === this.c.base.sec
+            ? ['pozdrav']
+            : !obytny(B)
+              ? jeDum(B) && r.ch(0.45)
+                ? [RAD_KRAJE[this.c.kraj || ''] || 'pozdrav']
+                : B.styl
+                  ? DOMY[B.kind].rad?.slice() || []
+                  : []
+              : this.radDomu(r.shuf(RAD_BYT), n + 1 + vliv.pravidelNavic()),
+        left: 1,
+        rung: {}
+      };
+    }
+    return h;
+  }
+  /** Pravidla obytného vchodu: v novém městě má kraj to svoje skoro vždycky. */
+  private radDomu(L: string[], n: number) {
+    const m = this.c.gen === 2 ? RAD_KRAJE[this.c.kraj || ''] : '';
+    return (m ? [m, ...L.filter(x => x !== m)] : L).slice(0, n);
+  }
+  /** Kdo bydlí v bytě. Stejný výsledek pro modrá okna zvenku i pro patro uvnitř. */
+  occ(b: number, sec: number, f: number, n: number): Occ {
+    const c = this.c,
+      k = fk(b, sec, f, n);
+    if (c.own.includes(k)) return 'nic';
+    const B = this.city.blds[b],
+      r = rng(hash(c.seed + '/kdo/' + k)),
+      h = c.houses[hk(b, sec)];
+    if (h?.mine) return 'nic';
+    const flats = obytny(B),
+      top = (B.top?.[sec] ?? B.floors) - 1;
+    // do města, které svítí, se lidé vracejí
+    const novi = sviti(c.id) && hash(c.seed + '/svit/' + k) % 100 < 35;
+    if (B.styl && !flats) return n > 1 ? 'nic' : jeDum(B) ? vDomku(c, B, k, f) : oknoOcc(c, B, sec, f);
+    if (f < 0) return 'nic';
+    if (flats && f === top && n === 1) return c.dead[k + ':d'] ? 'nic' : 'domovnik';
+    const near = b === c.base.b && sec === c.base.sec && f <= c.base.floor,
+      d = neb(c) + f * 0.18 + (b === c.base.b ? 0 : 0.8);
+    if (near) return f === c.base.floor ? 'nic' : r.w<Occ>({ nic: 62, najemnice: 22, krysy: 16 });
+    if (!flats && f === top) return d > 2.2 && r.ch(0.5) ? 'marod' : 'lupici';
+    if (!flats) return r.w<Occ>({ nic: 34, lupici: 22 + d * 3, marod: d * 7, krysy: 18, najemnik: 14, dva: 10 + d * 2, psi: 8 });
+    const o = r.w<Occ>({
+      nic: 40,
+      najemnik: 17 + d,
+      najemnice: 15 + d,
+      dva: 4 + d * 2,
+      lide: 9,
+      lupici: 4 + d * 2.2,
+      krysy: 7,
+      psi: 3,
+      marod: d * 1.4
+    });
+    return novi && (o === 'nic' || o === 'krysy' || o === 'psi') ? 'lide' : o;
+  }
+  /** Rozsvícená okna: teplá = lidé, modrá = nájemníci u televize. */
+  lit() {
+    const c = this.c,
+      L = new Map<string, number>();
+    for (const b of this.city.blds)
+      for (let s = 0; s < b.tpl.length; s++)
+        for (let f = 0; f < (b.top?.[s] ?? b.floors); f++)
+          for (const n of [1, 2]) {
+            const k = fk(b.id, s, f, n);
+            if (c.own.includes(k)) L.set(k, WARM);
+            else {
+              const o = this.occ(b.id, s, f, n),
+                r = hash(k + c.seed) % 100;
+              if (c.dead[k]) continue;
+              if ((o === 'najemnik' || o === 'najemnice' || o === 'dva') && r < 70) L.set(k, BLUE);
+              else if (o === 'domovnik') L.set(k, BLUE);
+              else if (o === 'lide') L.set(k, 0xe08a3c);
+              else if (o === 'marod' && r < 60) L.set(k, 0xc8602c);
+            }
+          }
+    this.view.setLit(L);
+  }
+  windows() {
+    return this.c.own.length;
+  }
+  spawnStreet() {
+    const parta = this.floor ? [] : this.druzi;
+    for (const u of this.street) if (!parta.includes(u)) u.dispose();
+    this.street = [...parta];
+    rozestav(this);
+    if (!this.floor) this.units = this.street;
+  }
+  npc(n: any, p: P2, L: Unit[], y: number) {
+    const u = new Unit(n.id, podoba(n.por || 'maskovany', hash(n.id), this.c?.kraj), p[0], p[1], y, 'npc');
+    u.npc = n;
+    u.ry = u.tr = R.f(-1, 1.6);
+    this.e.scene.add(u.a.root);
+    L.push(u);
+    return u;
+  }
+  /** m = kolik jich přišlo pohromadě: v tlupě je každý o něco slabší, první dny taky. */
+  foe(id: string, uid: string, p: P2, L: Unit[], y: number, st: Unit['st'] = 'bloudi', m = 1) {
+    const f = FOES[id],
+      D = neb(this.c),
+      e = ELITE[id],
+      el = e && hash(uid + 'e' + this.c.seed) % 100 < 6 + D * 3 + Math.min(8, dayN() * 0.5) ? e[hash(uid) % e.length] : null,
+      k =
+        (1 + (D - 1) * 0.2 + Math.min(0.8, (dayN() - 1) * 0.022) + (this.floor ? Math.abs(this.floor.f) * (this.floor.f < 0 ? 0.07 : 0.035) : 0)) *
+        [1, 1, 0.82, 0.68, 0.6][Math.min(4, m)] *
+        Math.min(1, 0.82 + dayN() * 0.03) *
+        [0.76, 1, 1.3][S.dif ?? 1] *
+        vliv.soupeV(),
+      // první dva dny na rozkoukání, od osmého bijí naplno: víc rány než zdraví, ať se boj nevleče
+      tvrde = clamp((dayN() - 2) / 6, 0, 1),
+      u = new Unit(
+        uid,
+        el ? { ...f.look[hash(uid) % f.look.length], tall: (f.look[0].tall || 1) * 1.1 } : f.look[hash(uid) % f.look.length],
+        p[0],
+        p[1],
+        y,
+        'zly'
+      );
+    u.foe = f;
+    u.k = k * (1 + 0.32 * tvrde) * (el ? el[2] : 1);
+    u.elite = el ? 1 + el[3] : 0;
+    u.name = el ? el[0] : f.cs;
+    u.hp = u.max = Math.round(f.hp * k * (1 + 0.12 * tvrde) * (el ? el[1] : 1) * R.f(0.88, 1.12));
+    u.spd = f.spd;
+    u.st = st;
+    if (id === 'omrzlik') u.angry = true;
+    // slabší jdou z cesty tomu, kdo je dost velký strašák
+    u.pritel =
+      (um('tezStrach') && u.max < maxHp() * 0.5 && !/^(sef|spr)_/.test(id)) ||
+      vliv.pratelsky((f as any).fr, DRUH[id] || (id === 'lupic' ? 'lupic' : undefined), hash(uid + 'pratele'));
+    u.t = R.f(0, 4);
+    u.ry = u.tr = R.f(-3, 3);
+    if (st === 'sedi') u.play('sit');
+    if (f.vel) u.a.root.scale.setScalar(f.vel);
+    // silný soupeř má vlastní domovní řád; pořád stejný
+    if (id === 'domovnik' || RAD_KDO[id]) {
+      const K = RAD_KDO[id] || Object.keys(RADY);
+      u.rad = K[hash(uid + this.c.seed + 'rad') % K.length];
+      u.zn = S.a.roz >= 6 || !!this.c.met['rad:' + uid];
+    }
+    this.e.scene.add(u.a.root);
+    L.push(u);
+    return u;
+  }
+  /** Kdo se tu skrývá pod obecným jménem: v každém kraji někdo jiný. */
+  koho(druh: 'lupic' | 'maroder' | 'pes' | 'vlk' | 'vojak', klic: string): string {
+    const D = neb(this.c),
+      L = (KRAJANE[this.c.kraj || ''] || []).filter(([f, , od]) => od <= D && DRUH[f] === druh),
+      r = rng(hash(klic + this.c.seed + 'kdo'));
+    if (druh === 'lupic' && this.c.gen !== 2 && !L.length) return r.ch(0.3) ? 'gopnik' : 'lupic';
+    const W: Record<string, number> = { [druh]: 7 };
+    if (druh === 'lupic') W.gopnik = 4;
+    if (druh === 'maroder' && D >= 2.5) Object.assign(W, { metac: 1.6, rvac: 1.8, ...(D >= 4.5 ? { velitel: 0.7, chemik: 1, snajpr: 0.8 } : {}) });
+    if (druh === 'vojak' && D >= 3.5) Object.assign(W, { strazny: 3, kulometcik: D >= 5.5 ? 1 : 0 });
+    for (const [f, w] of L) W[f] = w * 1.5;
+    return r.w(W);
+  }
+  // ——— přechody ———
+  dim(to: number, ms = 160) {
+    const F = this.e.fade;
+    if (SPD.sim) return Promise.resolve();
+    return new Promise<void>(r => {
+      const a = F.value,
+        t0 = performance.now(),
+        s = () => {
+          const k = Math.min(1, ((performance.now() - t0) * SPD.k) / ms);
+          F.value = lerp(a, to, k);
+          k < 1 ? requestAnimationFrame(s) : r();
+        };
+      s();
+    });
+  }
+  async fade(f: () => void, ms = 160) {
+    await this.dim(1, ms);
+    f();
+    await wait(40);
+    void this.dim(0, ms);
+  }
+  enterFloor(b: number, sec: number, f: number, via: 'domu' | 'vchod' | 'nahoru' | 'dolu') {
+    const c = this.c;
+    druzinaPryc(this);
+    // co měl hráč rozdělané na minulém patře, tady už neplatí
+    this.goalAct = null;
+    this.floor?.dispose();
+    if (this.floor) this.units.forEach(u => u.dispose());
+    const own = new Set<number>(),
+      fixed: any = {};
+    for (const n of [1, 2]) {
+      const k = fk(b, sec, f, n);
+      if (c.own.includes(k)) {
+        own.add(n);
+        if (c.puts[k]) fixed[n] = c.puts[k];
+      }
+    }
+    const F = (this.floor = new Floor(this.city.blds[b], sec, f, c.seed, { own, fixed, gone: c.gone }));
+    this.lvl = F.lvl;
+    this.e.scene.add(F.root);
+    this.podzem(f < 0);
+    this.view.cut(f < 0 ? null : b, F.y);
+    const B = this.city.blds[b];
+    this.e.snowRect.value.set(B.x, B.z, B.x + (B.dir ? B.D : B.L), B.z + (B.dir ? B.L : B.D));
+    this.e.snowY.value = F.y;
+    this.units = [];
+    const h = this.house(b, sec);
+    if (via === 'domu' && !Object.keys(fixed).length) this.baseInit(F, fk(b, sec, f, c.base.flat), c.base.flat);
+    for (const d of F.lvl.doors) {
+      const s = c.doors[d.id];
+      if (s != null) F.setDoor(d, s === 1);
+      if (s === 2) d.lock = 0;
+    }
+    this.bags();
+    this.people(F, b, sec, f);
+    let p: P2 = F.lvl.kind ? [F.lvl.ox, F.lvl.oz] : [0, 0];
+    if (via === 'domu') {
+      const R0 =
+        F.rooms
+          .filter(r => r.flat === c.base.flat)
+          .sort((x, y) => y.cells.length - x.cells.length)
+          .find(r => r.type === 'obyvak') || F.rooms[0];
+      p = R0.cells
+        .filter(q => F.lvl.free(...q))
+        .sort(
+          (x, y) =>
+            Math.hypot(x[0] - (R0.x0 + R0.x1) / 2, x[1] - (R0.z0 + R0.z1) / 2) - Math.hypot(y[0] - (R0.x0 + R0.x1) / 2, y[1] - (R0.z0 + R0.z1) / 2)
+        )[0];
+    } else if (via === 'vchod') p = F.exit![1];
+    else if (via === 'nahoru') p = F.down!.at;
+    else p = F.up!.at;
+    this.me.at(p[0], p[1], F.y);
+    this.me.ry = this.me.tr = 0.8;
+    druzinaSem(this);
+    umim.nastrazene(this);
+    umim.kresliPasti(this);
+    this.e.lamps = umim.vTme(this) ? [this.aura] : [...F.lamps, this.aura];
+    this.e.snap(p[0] + 0.5, F.y + 0.6, p[1] + 0.5);
+    this.dress();
+    this.look2();
+    this.moodNow(0.4);
+    this.music();
+    sefCeka(this as any);
+    if (
+      this.vKostele() &&
+      prizen('verici') >= 1 &&
+      !dnes('kostel') &&
+      (S.hp < maxHp() * 0.95 || S.uc.some(u => ['krvaci', 'zlom', 'nachlaz', 'otrava'].includes(u.id)))
+    ) {
+      pouzij('kostel');
+      S.hp = maxHp();
+      for (const u of ['krvaci', 'zlom', 'nachlaz', 'otrava']) zrusUc(u);
+      audio.sfx('heal');
+      this.ui.toast('Ošetřili tě. Nic za to nechtějí', 'svicka', 2);
+    }
+    if (via === 'vchod' && S.eq.svetlo && S.light > 3 && !S.torch && (h.mine || !h.rules.includes('zhasni'))) {
+      S.torch = true;
+      audio.sfx('light_on', { vol: 0.4 });
+    }
+    if (!h.known && via === 'vchod') {
+      h.known = true;
+      if (h.rules.length) this.ui.rules(h, B.no);
+    }
+    if (via !== 'domu') this.vratny(F);
+    this.ui.hud();
+    F.view(this.visRooms, this.curRoom, 9);
+    // venku mezitím přišlo jiné roční období
+    if (via === 'vchod' && jineObdobi(this.city)) this.prekresli();
+  }
+  /** „Jen s propustkou“: na každém novém patře chtějí vidět papír. */
+  private vratny(F: Floor) {
+    const k = ['prop', F.b.id, F.sec, F.f, dayN()].join('/');
+    if (!this.rule('papir') || this.c.met[k]) return;
+    this.c.met[k] = 1;
+    if (has(S.inv, 'propustka') || has(S.inv, 'razitko')) this.ui.toast('Propustka platí', 'razitko', 1);
+    else setTimeout(() => this.floor === F && this.calm(-13, 'Bez propustky', 'razitko'), 600);
+  }
+  /** „Pořádek musí být“: kdo vybere bednu do dna, naštve dům. */
+  vybrano(b: Box) {
+    const k = 'por:' + b.id;
+    if (!this.rule('poradek') || this.c.met[k] || b.id.startsWith('u:') || this.isStore(b)) return;
+    this.c.met[k] = 1;
+    this.calm(-9, 'Nic tam nezbylo', 'crate');
+  }
+  /** „Nepředbíhat!“: kolem lidí se chodí obloukem. */
+  private fronta() {
+    if (!this.rule('fronta')) return;
+    for (const u of this.units) {
+      if (u.st === 'mrtvy' || u.angry || u.side === 'druh' || u.side === 'ja' || !u.vis || zvireci(u) || u.predb > S.t) continue;
+      if (Math.max(Math.abs(u.x - this.me.x), Math.abs(u.z - this.me.z)) > 1) continue;
+      u.predb = S.t + 25;
+      this.calm(-6, 'Předbíháš', 'people');
+      this.ui.float(u.head, 'Fronta!', '#ffd86a');
+    }
+  }
+  private people(F: Floor, b: number, sec: number, f: number) {
+    const c = this.c,
+      r = rng(hash(F.lvl.id + c.seed + 'lidi')),
+      B = F.b;
+    // veřejné budovy a všechno pod zemí má vlastní obsazení po místnostech
+    if (B.styl && (f < 0 || !(jeByty(B) || jeDum(B)))) {
+      obsad(this, F, fk(b, sec, f, 1));
+      return;
+    }
+    for (const fl of F.flats) {
+      const k = fk(b, sec, f, fl.n),
+        sm = fl.brick ? undefined : dluznik.tady(k),
+        o = fl.brick ? 'nic' : sm ? 'lide' : this.occ(b, sec, f, fl.n);
+      if (o === 'nic') continue;
+      const rooms = F.rooms.filter(q => q.flat === fl.n && q.type !== 'koupelna'),
+        cells = rooms.flatMap(q => q.cells).filter(p => F.lvl.free(...p));
+      if (!cells.length) continue;
+      const spot = (): P2 => {
+          for (let i = 0; i < 30; i++) {
+            const p = r.pick(cells);
+            if (!this.units.some(u => u.x === p[0] && u.z === p[1])) return p;
+          }
+          return cells[0];
+        },
+        F1 = (id: string, i: number | string, st: Unit['st'] = 'bloudi', at?: P2, m = 1) => {
+          const uid = k + ':' + i;
+          if (c.dead[uid]) return;
+          const u = this.foe(id, uid, at || spot(), this.units, F.y, st, m);
+          u.home = cells;
+          return u;
+        };
+      if (o === 'najemnik' || o === 'najemnice' || o === 'dva') {
+        const ks = o === 'dva' ? ['najemnik', 'najemnice'] : [o];
+        ks.forEach((q, i) => {
+          const s = F.seats.filter(s => F.room(s.x, s.z)?.flat === fl.n && s.tv)[i];
+          if (s && r.ch(0.75) && !c.dead[k + ':' + i]) {
+            const u = F1(q, i, 'sedi', [s.x, s.z], ks.length)!;
+            u.px = s.x + 0.5;
+            u.ry = u.tr = s.ry;
+            u.place();
+          } else F1(q, i, 'bloudi', undefined, ks.length);
+        });
+      } else if (o === 'domovnik') {
+        const sef = jeSidlo(c, B, sec);
+        F1(sef ? 'sef_' + c.kraj : 'domovnik', 'd');
+        // pán kraje bez vlastní budovy sedí v nejvyšším bytě a není sám
+        if (sef) SEFOVE[c.kraj!].s.forEach((id, i) => F1(id, 's' + i, 'bloudi', undefined, 2));
+      } else if (o === 'lide') {
+        if (sm) {
+          const n = clovekTady(sm.id, hash(k + sm.id));
+          n.name = n.c!.name = sm.kdo;
+          n.dluzi = sm.id;
+          n.line = 'Já nic nepodepsal!';
+          if (!n.gone && !n.left) this.npc(n, spot(), this.units, F.y);
+        } else if (!c.met[k]) {
+          const n = clovekTady(k, hash(k + c.seed), r.ch(0.3));
+          this.npc(n, spot(), this.units, F.y);
+        }
+      } else {
+        const [id, a, z] = ({ lupici: ['lupic', 1, 2], krysy: ['krysa', 2, 4], psi: ['pes', 2, 3], marod: ['maroder', 1, 2] } as any)[o],
+          m0 = r.int(a, z),
+          m =
+            m0 +
+            navic(
+              c,
+              k,
+              [...Array(m0).keys()].some(i => c.dead[k + ':' + i])
+            );
+        for (let i = 0; i < m; i++) F1(id === 'krysa' ? id : this.koho(id, k + i), i, 'bloudi', undefined, m);
+      }
+    }
+    if (prvni(c) && b === c.base.b && sec === c.base.sec && f === c.base.floor - 1 && F.up && !c.dead['soused']) {
+      const q = [
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+        [0, -1],
+        [1, 1],
+        [2, 0],
+        [0, 2],
+        [2, 1]
+      ]
+        .map(([a, d]) => [F.up!.at[0] + a, F.up!.at[1] + d] as P2)
+        .find(p => F.lvl.free(...p) && F.room(...p)?.type === 'schody' && !(F.down && p[0] === F.down.at[0] && p[1] === F.down.at[1]));
+      if (q) {
+        const u = this.foe('najemnice', 'soused', q, this.units, F.y, 'klid');
+        u.elite = 0;
+        u.name = 'Sousedka';
+        u.face(...F.up.at);
+        u.ry = u.tr;
+      }
+    }
+    if (f === c.base.floor && b === c.base.b && sec === c.base.sec)
+      for (const [i, q] of c.crew.entries()) {
+        const cells = F.rooms
+          .filter(x => c.own.includes(fk(b, sec, f, x.flat)) && x.type !== 'koupelna')
+          .flatMap(x => x.cells)
+          .filter(p => F.lvl.free(...p) && !this.units.some(u => u.x === p[0] && u.z === p[1]));
+        if (!cells.length) break;
+        const u = this.npc(
+          { id: q.id, por: q.por, name: q.name, hired: true, trait: 'hodny', known: true, goods: [], line: '', mood: 1 },
+          r.pick(cells),
+          this.units,
+          F.y
+        );
+        u.side = 'druh';
+        u.home = cells;
+        u.t = i * 2;
+      }
+  }
+  baseInit(F: Floor, k: string, flat: number) {
+    const c = this.c;
+    F.puts = F.puts.filter(p => F.rooms[p.room].flat !== flat);
+    F.lvl.boxes = F.lvl.boxes.filter(b => F.rooms[b.room!].flat !== flat);
+    const R0 = F.rooms.filter(r => r.flat === flat);
+    for (const r of R0)
+      for (const p of r.cells) {
+        F.lvl.solid[F.lvl.i(...p)] = 0;
+      }
+    const G = (t: string) => R0.find(r => r.type === t),
+      P = (t: string, k2: any, o: any = {}) => {
+        const r = G(t);
+        if (r) F.place(r, k2, o);
+      };
+    const n0 = F.puts.length;
+    P('obyvak', 'pohovka', { walls: 'WN' });
+    P('obyvak', 'lampa', { on: true, walls: 'NW' });
+    P('obyvak', 'kober_zed', { walls: 'NW' });
+    P('obyvak', 'kober_zem', { mid: true });
+    P('obyvak', 'skrin', { walls: 'NW' });
+    P('obyvak', 'kufr');
+    P('kuchyn', 'linka', { walls: 'NW' });
+    P('kuchyn', 'kuch_stul');
+    P('kuchyn', 'zidle');
+    P('loznice', 'postel');
+    P('loznice', 'krabice');
+    P('predsin', 'botnik', { walls: 'NW' });
+    P('koupelna', 'vana');
+    P('koupelna', 'zachod');
+    c.puts[k] = F.puts.slice(n0).map(p => ({ ...p }));
+    this.rebuild();
+  }
+  rebuild() {
+    const F = this.floor;
+    if (!F) return;
+    const p: P2 = [this.me.x, this.me.z],
+      st = { b: F.b.id, s: F.sec, f: F.f },
+      own = new Set<number>(),
+      fixed: any = {},
+      seen = F.rooms.map(r => r.seen);
+    for (const n of [1, 2]) {
+      const k = fk(st.b, st.s, st.f, n);
+      if (this.c.own.includes(k)) {
+        own.add(n);
+        if (this.c.puts[k]) fixed[n] = this.c.puts[k];
+      }
+    }
+    const N = new Floor(F.b, st.s, st.f, this.c.seed, { own, fixed, gone: this.c.gone });
+    N.rooms.forEach((r, i) => (r.seen = seen[i]));
+    F.dispose();
+    this.floor = N;
+    this.lvl = N.lvl;
+    this.bags();
+    for (const d of N.lvl.doors) {
+      const s = this.c.doors[d.id];
+      if (s != null) N.setDoor(d, s === 1);
+      if (s === 2) d.lock = 0;
+    }
+    this.e.scene.add(N.root);
+    this.e.lamps = umim.vTme(this) ? [this.aura] : [...N.lamps, this.aura];
+    for (const p of this.skryte) if (p.m) N.root.add(p.m);
+    umim.kresliPasti(this);
+    if (!N.lvl.free(...p)) {
+      const q =
+        N.lvl.path(
+          p,
+          N.rooms.flatMap(r => r.cells).filter(c => N.lvl.free(...c) && this.room()?.id === N.room(...c)?.id)
+        ) || [];
+      if (q.length) this.me.at(...q[q.length - 1]);
+    }
+    this.look2();
+    N.view(this.visRooms, this.curRoom, 9);
+  }
+  exit() {
+    if (this.lock || !this.floor) return;
+    this.lock = true;
+    this.ui.vyklid();
+    if (this.night() < 0.45) S.torch = false;
+    const F = this.floor!,
+      en = this.city.entries.find(x => x.b === F.b.id && x.sec === F.sec)!;
+    this.fade(() => {
+      this.lock = false;
+      const L = this.city.lvl,
+        o =
+          [2, 1, 0]
+            .map(n => (en.side === 'W' ? [en.out[0] + n, en.out[1]] : [en.out[0], en.out[1] + n]) as P2)
+            .find(p => L.free(...p) && !this.street.some(u => u.x === p[0] && u.z === p[1])) || en.out;
+      this.naUlici(o, en.side === 'W' ? 1.57 : 0);
+      this.lit();
+      this.save();
+    });
+    audio.sfx('door');
+  }
+  enter(en: Entry) {
+    if (this.lock || this.floor) return;
+    this.lock = true;
+    this.ui.vyklid();
+    audio.sfx('door');
+    this.fade(() => {
+      this.lock = false;
+      this.packSeen();
+      this.enterFloor(en.b, en.sec, 0, 'vchod');
+      this.pass(1);
+      this.save();
+    });
+  }
+  stairs(up: boolean) {
+    const F = this.floor!,
+      to = F.f + (up ? 1 : -1);
+    if (this.lock || !F || to < -hloubka(F.b) || !(up ? F.up : F.down)) return;
+    this.lock = true;
+    this.ui.vyklid();
+    audio.sfx('step_floor');
+    this.fade(() => {
+      this.lock = false;
+      this.enterFloor(F.b.id, F.sec, to, up ? 'nahoru' : 'dolu');
+      this.pass(1);
+      S.nrg = clamp(S.nrg - 0.4, 0, 100);
+      this.save();
+    }, 120);
+  }
+  /** Ve svatém domě: kdo má přízeň věřících, tu dostane ošetření i klidnou noc. */
+  vKostele() {
+    return !!this.floor && ['kostel', 'medresa'].includes(this.floor.b.kind);
+  }
+  isHome() {
+    const F = this.floor,
+      b = this.c.base;
+    if (!F) return false;
+    const r = F.room(this.me.x, this.me.z);
+    return !!r && this.c.own.includes(fk(F.b.id, F.sec, F.f, r.flat)) && r.flat > 0;
+  }
+  nearHome() {
+    return this.isHome();
+  }
+  room(): Room | undefined {
+    return this.floor?.room(this.me.x, this.me.z);
+  }
+  // ——— světlo, viditelnost ———
+  night() {
+    return tma();
+  }
+  moodNow(sec = 2) {
+    let m: Mood = this.floor ? naladaUvnitr(this.floor.f) : naladaVenku();
+    const nb = pocasi();
+    this.e.wind = this.floor ? 0 : nb.druh === 'prach' ? nb.sila * 0.55 : nb.druh === 'dest' ? nb.sila * 0.12 : storm();
+    this.e.pada = nb.druh === 'dest' ? 1 : nb.druh === 'prach' ? 2 : 0;
+    WU.uWet.value = this.floor ? 0 : mokro();
+    if (this.cam) {
+      const n = this.night();
+      m = { ...m, hemI: m.hemI * (1 + n * 0.55), vig: m.vig * 0.7, hazeA: m.hazeA * 0.6 };
+    }
+    if (this.mode === 'boj') m = { ...m, hemI: m.hemI * 1.2, expo: m.expo * 1.05, vig: m.vig * 0.8, hazeA: m.hazeA * 0.85 };
+    this.e.lampK = this.floor ? 1 : 0.22 + 0.78 * this.night();
+    this.e.setMood(m, sec);
+  }
+  sight() {
+    const n = Math.max(this.night(), storm() * 0.75),
+      T = S.torch && S.light > 0;
+    const slepy = umim.vTme(this) && !T;
+    return this.floor
+      ? Math.round((slepy ? (povol('hornik') ? 9 : 5) : 14) + mod('light'))
+      : Math.round(
+          (lerp(26 + dohledK(), T || povol('hornik') ? 15 : stranka('nocni') ? 13 : 9, n) + mod('light') + (this.rozhled > S.t ? 10 : 0)) * dohled()
+        );
+  }
+  /** Spočítá, co hráč vidí. */
+  look2() {
+    const L = this.lvl,
+      n = L.w * L.h,
+      V = this.vis.length === n ? this.vis.fill(0) : (this.vis = new Uint8Array(n)),
+      R0 = this.sight(),
+      mx = this.me.x,
+      mz = this.me.z;
+    V[L.i(mx, mz)] = 1;
+    const ray = (tx: number, tz: number) => {
+      const steps = Math.max(Math.abs(tx - mx), Math.abs(tz - mz));
+      let px = mx,
+        pz = mz;
+      for (let i = 1; i <= steps; i++) {
+        const x = Math.round(mx + ((tx - mx) * i) / steps),
+          z = Math.round(mz + ((tz - mz) * i) / steps);
+        if (!L.in(x, z)) return;
+        if (!L.los([px, pz], [x, z])) {
+          V[L.i(x, z)] = Math.max(V[L.i(x, z)], L.kind === 'ulice' ? 1 : 0);
+          return;
+        }
+        V[L.i(x, z)] = 1;
+        if (L.solid[L.i(x, z)] && !L.low[L.i(x, z)]) return;
+        if (Math.hypot(x - mx, z - mz) > R0) return;
+        px = x;
+        pz = z;
+      }
+    };
+    for (let i = -R0; i <= R0; i++) {
+      ray(mx + i, mz - R0);
+      ray(mx + i, mz + R0);
+      ray(mx - R0, mz + i);
+      ray(mx + R0, mz + i);
+    }
+    if (!this.floor) this.glow(V);
+    if (this.floor) {
+      const F = this.floor,
+        cnt = new Map<number, number>();
+      for (let i = 0; i < n; i++) if (V[i]) cnt.set(F.map[i], (cnt.get(F.map[i]) || 0) + 1);
+      this.visRooms = new Set([...cnt].filter(([r, c]) => c / F.rooms[r].cells.length > 0.22 || c > 5).map(e => e[0]));
+      this.curRoom = F.map[L.i(mx, mz)];
+      this.visRooms.add(this.curRoom);
+      if (this.isHome())
+        for (const r of F.rooms)
+          if (this.c.own.includes(fk(F.b.id, F.sec, F.f, r.flat))) {
+            this.visRooms.add(r.id);
+            r.seen = true;
+          }
+    } else {
+      const c = this.city,
+        W = c.w;
+      this.view.see((x, z) => {
+        const i = z * W + x;
+        if (V[i]) return 1;
+        const b = c.lvl.solid[i] ? V[i - 1] || V[i + 1] || V[i - W] || V[i + W] || V[i + W * 3] || V[i + 3] : 0;
+        return b ? 0.85 : 0;
+      });
+    }
+    for (const u of this.units) {
+      const v = this.sees(u);
+      u.vis = v;
+      if (v) u.seen = true;
+    }
+  }
+  /** Co osvětlují vlastní stroje, to je vidět i na dálku. */
+  private glow(V: Uint8Array) {
+    const Y = this.yard,
+      W = this.city.w;
+    if (!Y) return;
+    if (this.cam) {
+      for (let i = 0; i < V.length; i++) if (Y.zone[i]) V[i] = 1;
+      return;
+    }
+    for (const m of Y.y.m) {
+      const R =
+        m.hp <= 0
+          ? 0
+          : m.k === 'kulomet'
+            ? m.am
+              ? 9
+              : 4
+            : Y.rt.get(m)?.st !== 'jede'
+              ? 0
+              : m.k === 'sloup'
+                ? 8
+                : m.k === 'reflektor'
+                  ? 12
+                  : m.k === 'kotel' || m.k === 'pec'
+                    ? 5
+                    : 0;
+      if (!R) continue;
+      for (let b = -R; b <= R; b++)
+        for (let a = -R; a <= R; a++) {
+          const x = m.x + a,
+            z = m.z + b;
+          if (a * a + b * b <= R * R && x >= 0 && z >= 0 && x < W && z < this.city.h) V[z * W + x] = 1;
+        }
+    }
+  }
+  sees(u: { x: number; z: number }) {
+    return this.lvl.in(u.x, u.z) && !!this.vis[this.lvl.i(u.x, u.z)];
+  }
+  packSeen() {
+    const M = this.view.mask,
+      n = this.city.w * this.city.h,
+      b = new Uint8Array(Math.ceil(n / 8));
+    for (let i = 0; i < n; i++) if (M[i * 4 + 1] > 100) b[i >> 3] |= 1 << (i & 7);
+    let s = '';
+    for (let i = 0; i < b.length; i += 4096) s += String.fromCharCode(...b.subarray(i, i + 4096));
+    this.c.seen = btoa(s);
+  }
+  unpack(s: string) {
+    const M = this.view.mask;
+    if (s) {
+      const b = atob(s);
+      for (let i = 0; i < this.city.w * this.city.h; i++) if ((b.charCodeAt(i >> 3) >> (i & 7)) & 1) M[i * 4 + 1] = 255;
+    }
+    this.view.maskTex.needsUpdate = true;
+  }
+  music() {
+    if (this.mode === 'boj') {
+      audio.scene('combat', { danger: 0.5 });
+      return;
+    }
+    const n = this.night() > 0.5;
+    if (!this.floor)
+      audio.scene('street', {
+        night: n,
+        danger: this.units.some(u => u.side === 'zly' && u.st !== 'mrtvy' && u.dist(this.me) < 22) ? 0.6 : 0.1,
+        snow: Math.max(0.4, storm()),
+        factory: this.hum(),
+        svit: svitMesta(this)
+      });
+    else if (this.isHome()) audio.scene('home', { windows: this.windows(), night: n, factory: this.hum() });
+    else audio.scene('house', { danger: 1 - this.house(this.floor.b.id, this.floor.sec).klid / 100, night: n });
+  }
+  /** Jak moc je dvůr slyšet v hudbě (0–1). */
+  hum() {
+    if (!this.yard || (!this.floor && !this.yard.inZone(this.me.x, this.me.z))) return 0;
+    const n = this.yard.running();
+    return n ? clamp(0.12 + n / 14, 0, 1) : 0;
+  }
+  // ——— čas a potřeby ———
+  /** O kolik se za minutu hráč ohřeje (nebo prochladne) tam, kde zrovna je. */
+  warmFlow(o: { rest?: boolean; fire?: boolean; pytel?: boolean } = {}) {
+    const home = this.isHome(),
+      T = temp() + teploK(this) + (S.a.vyd >= 6 ? storm() * 9 : 0),
+      kam = this.c.stations.kamna || 0,
+      room = o.fire || this.fireNear() ? 24 : home && kam ? 18 + kam * 3 : this.floor ? T * 0.35 + 2 + (o.rest ? (home ? 12 : 5) : home ? 3 : 0) : T,
+      needH = maJm('srdceledu') ? 0 : clamp(16 - room, 0, 60) * mrazV() * (o.pytel ? 0.25 : 1);
+    return clamp((mod('heat') - needH) * 0.011 + (needH < 2 ? 0.5 : 0), -0.34, o.fire ? 1.6 : 0.6);
+  }
+  /** Kolik čeho ubyde za minutu: jídlo, voda, teplo, odpočinek. */
+  tok(o: { rest?: boolean; fire?: boolean; pytel?: boolean } = {}): [number, number, number, number] {
+    const eat = (1 + mod('eat') / 100) * (o.rest ? 0.5 : 1),
+      h = prehrati(!!this.floor);
+    return [
+      0.047 * eat * hladV(),
+      0.066 * eat * zizenK(!!this.floor) * zizenV() * (1 + h * 0.06),
+      -this.warmFlow(o),
+      o.rest ? 0 : 0.055 * (1 + h * 0.05)
+    ];
+  }
+  pass(min: number, o: { rest?: boolean; fire?: boolean; flow?: boolean; pytel?: boolean } = {}) {
+    const d0 = dayN(),
+      pred = [S.food, S.water, S.warm, S.nrg];
+    S.t += min;
+    if (!o.flow && this.yard && !(S.t < (this.c.stoji || 0))) {
+      this.okoliDvora();
+      this.yard.run(min, this.yspeed());
+    }
+    const home = this.isHome(),
+      ub = this.tok(o).map(x => x * min);
+    S.food = clamp(S.food - ub[0], 0, 100);
+    S.water = clamp(S.water - ub[1], 0, 100);
+    S.nrg = clamp(S.nrg - ub[3], 0, 100);
+    S.warm = clamp(S.warm - ub[2], 0, 100);
+    if (!this.floor && prehrati() > 6 && !dnes('vedro')) {
+      pouzij('vedro');
+      this.ui.toast('Je ti vedro. Svlékni něco, šetříš vodu', 'sun', -1);
+    }
+    this.telo(min);
+    // bolí jen ta část času, po kterou něco opravdu chybělo
+    const po = [S.food, S.water, S.warm, S.nrg],
+      bad = po.reduce((a, v, i) => a + (v > 0 ? 0 : pred[i] <= 0 || ub[i] <= 0 ? 1 : clamp(1 - pred[i] / ub[i], 0, 1)), 0) + (S.rad > 70 ? 1 : 0);
+    if (bad) this.hurt(min * 0.11 * bad, true);
+    else if (S.food > 35 && S.water > 35)
+      S.hp = clamp(S.hp + min * (o.rest ? 0.06 : 0.018) * (1 + (this.c.stations.lekar || 0) * (home ? 0.8 : 0)), 0, maxHp());
+    if (S.torch) {
+      if (S.eq.svetlo?.jm !== 'vecna') S.light = Math.max(0, S.light - min * svetloZ().k);
+      if (S.light <= 0) {
+        const lampa = svetloZ().i === 'kanystr';
+        if (dobijSvetlo()) this.ui.toast(lampa ? 'Dolito z kanystru' : 'Nová baterie', 'torch');
+        else {
+          S.torch = false;
+          this.ui.toast(lampa ? 'Petrolejka dohořela' : 'Baterka zhasla', 'torch');
+        }
+      }
+    }
+    const k = this.rad();
+    if (k) {
+      const oc = (sl: 'telo' | 'nohy' | 'hlava' | 'vesta') => 1 - Math.min(100, (S.eq[sl] && it(S.eq[sl]!).ochr) || 0) / 100,
+        g = maJm('jurij') ? 0 : this.maska(min) * (stranka('plice') ? 0.5 : 1) * oc('telo') * oc('nohy') * oc('hlava') * oc('vesta');
+      S.rad = clamp(S.rad + min * k * g * vliv.zareniV(), 0, 100);
+      if (S.rad > 60 && dejUc('ozar', 1440)) this.ui.toast('Nemoc z ozáření. Jód!', 'rad', -1);
+    }
+    if (k) {
+      audio.sfx('geiger', { vol: Math.min(1, k * 1.4) });
+      if (!this.radT) {
+        this.radT = 1;
+        this.ui.toast('Záření!', 'rad', -1);
+      }
+    } else this.radT = 0;
+    if (this.floor) {
+      const h = this.house(this.floor.b.id, this.floor.sec);
+      h.klid = clamp(h.klid + min * 0.08, 0, 100);
+    }
+    if (dayN() !== d0) this.newDay();
+    this.moodNow(3);
+    this.warn();
+    this.ui.hud();
+  }
+  /** Účinky na čas, návyky a strachy. */
+  private telo(min: number) {
+    if (ucTik(min, this.ui) > 0 && S.hp <= 0) return this.hurt(1, true);
+    if (stranka('kurak') && S.t - (S.stats.kour ??= S.t) > 900) {
+      if (dejUc('abstak', 600)) this.ui.toast('Dal bys půl království za cigaretu'.replace('Dal', S.zena ? 'Dala' : 'Dal'), 'cig', -1);
+    }
+    // láhev v batohu večer nevydrží
+    if (stranka('pije') && hour() >= 19 && this.mode === 'volno' && !dnes('pil')) {
+      const l = S.inv.find(s => s.i === 'vodka' || s.i === 'vino');
+      if (l) {
+        pouzij('pil');
+        take(S.inv, l);
+        dejUc('opily', 180);
+        this.ui.toast('Jen jednu. Na zahřátí', 'vodka', -1);
+      }
+    }
+    if (stranka('tma') && !S.torch && !this.isHome() && (this.floor ? umim.vTme(this) : this.night() > 0.7)) dejUc('tma', 12);
+    if (ucin('nakaza') && !um('lecNakaza') && R.ch(min / 900))
+      for (const q of S.parta) if (!q.zran && R.ch(0.4)) q.hp = Math.max(1, (q.hp || 40) - 12);
+    // mráz, který trvá: z prochladnutí je nachlazení
+    if (S.warm < 14 && !stranka('otuzilec') && R.ch((min / 160) * vliv.nemocV()) && dejUc('nachlaz', 1440))
+      this.ui.toast('Nachlazení. Chce to čaj', 'cold', -1);
+  }
+  private low = new Set<string>();
+  /** Když něco dochází, řekne to jednou, i když ukazatele nejsou zrovna vidět. */
+  private warn() {
+    for (const [k, cs] of [
+      ['warm', this.floor ? 'Mrzneš. Zatop' : 'Mrzneš. Najdi oheň'],
+      ['water', 'Máš žízeň'],
+      ['food', 'Máš hlad'],
+      ['nrg', 'Padáš únavou']
+    ] as const) {
+      const v = S[k];
+      if (v < 22 && !this.low.has(k)) {
+        this.low.add(k);
+        this.ui.toast(cs, k, -1);
+        audio.sfx('miss', { vol: 0.5 });
+      } else if (v > 40) this.low.delete(k);
+    }
+  }
+  /** U běžícího kotle a pece je teplo. */
+  /** Oheň nablízku; hra k tomu přidá sudy a ohniště. */
+  fireNear(): boolean {
+    return this.warmSpot();
+  }
+  warmSpot() {
+    if (this.floor || !this.yard) return false;
+    for (const m of this.yard.y.m)
+      if (
+        (m.k === 'kotel' || m.k === 'pec' || m.k === 'pekarna') &&
+        this.yard.rt.get(m)?.st === 'jede' &&
+        Math.abs(m.x + 0.5 - this.me.x) < 4 &&
+        Math.abs(m.z + 0.5 - this.me.z) < 4
+      )
+        return true;
+    return false;
+  }
+  /** Kolik záření projde maskou. Plynovka si sama vezme nový filtr z batohu. */
+  private maska(min: number) {
+    if (S.eq.oblicej?.i !== 'gp5') return S.eq.oblicej ? 0.8 : 1;
+    const netesni = plnovous() ? 0.2 : 0;
+    if (!(S.filt! > 0)) {
+      const f = S.inv.find(s => s.i === 'filtr');
+      if (!f) return 0.5;
+      take(S.inv, f);
+      S.filt = 90;
+      this.ui.toast('Nový filtr v plynovce', 'mask', 1);
+    }
+    S.filt! -= min;
+    if (S.filt! <= 0 && !has(S.inv, 'filtr')) this.ui.toast('Filtr je plný', 'mask', -1);
+    return 0.08 + netesni;
+  }
+  newDay() {}
+  /** Záření v místě hráče (jednotky za minutu). */
+  rad(x = this.me.x, z = this.me.z) {
+    if (this.floor) return this.house(this.floor.b.id, this.floor.sec).zar || 0;
+    const s = this.city.splat,
+      i = (Math.floor((z + 0.5) * s.s) * s.w * s.s + Math.floor((x + 0.5) * s.s)) * 4 + 3,
+      v = s.d[i] / 255;
+    return v > 0.35 ? v * 0.9 * zareniK() : 0;
+  }
+  hurt(n: number, soft = false) {
+    S.hp -= n;
+    if (S.hp <= 0 && maJm('placici') && !dnes('placici')) {
+      pouzij('placici');
+      S.hp = 1;
+      this.ui.banner('Ikona pláče', 'Ještě není čas');
+    }
+    if (!soft) {
+      this.e.flash = 0.5;
+      this.e.shake = Math.min(1.2, n / 12);
+      this.ui.flash();
+    }
+    if (S.hp <= 0) {
+      S.hp = 0;
+      if (this.mode !== 'konec') this.die();
+    }
+    this.ui.hud();
+  }
+  async die() {
+    this.mode = 'konec';
+    this.lock = true;
+    this.me.path = [];
+    audio.sfx('death');
+    audio.scene('prohra');
+    this.me.st = 'mrtvy';
+    this.me.play('die');
+    stat('smrti');
+    await wait(1800);
+    this.ui.dead();
+  }
+  /** Po prohře: hra pokračuje doma. */
+  revive() {
+    this.me.st = 'klid';
+    this.me.moving = false;
+    this.me.play('idle');
+    this.me.fx = {};
+    this.mode = 'volno';
+    this.lock = false;
+    this.zabil = null;
+    if (!this.floor) this.packSeen();
+    this.domu();
+    this.save();
+  }
+  xp(n: number) {
+    S.xp += Math.round(n * (1 + mod('xp') / 100));
+    while (S.xp >= need(S.lvl)) {
+      S.xp -= need(S.lvl);
+      S.lvl++;
+      S.pts++;
+      S.hp = maxHp();
+      S.pick = this.offer();
+      audio.sfx('level_up');
+      this.ui.level();
+    }
+    this.ui.hud();
+  }
+  offer(): string[] {
+    const l = mod('rare'),
+      P = PERKS.filter(p => (S.perks[p.id] || 0) < (p.max || 1)),
+      o: string[] = [];
+    while (o.length < 3 && o.length < P.length) {
+      const q = (R.w({ 0: 58, 1: 28, 2: 11 + l / 12, 3: 3 + l / 20, 4: 1 + l / 40 } as any) as any) * 1,
+        c = P.filter(p => p.q === q && !o.includes(p.id));
+      if (c.length) o.push(R.pick(c).id);
+    }
+    return o;
+  }
+  // ——— klid domu ———
+  calm(d: number, why: string, ic = 'quiet') {
+    const F = this.floor;
+    if (!F) return;
+    const h = this.house(F.b.id, F.sec);
+    if (h.mine || (!h.rules.length && d < 0 && d > -15)) return;
+    if (d < 0) d *= (um('ticKlid') ? 0.15 : 1) * (h.tv ? 0.4 : 1);
+    const a = h.klid;
+    h.klid = clamp(h.klid + d, 0, 100);
+    if (Math.abs(d) >= 3) {
+      this.ui.toast(why + ' ' + (d > 0 ? '+' : '−') + Math.abs(Math.round(d)), ic, d > 0 ? 1 : -1);
+      if (d < 0) audio.sfx('static', { vol: 0.35 });
+    }
+    if (a >= 30 && h.klid < 30) {
+      this.ui.banner('Dům se probudil', 'Nájemníci už nejsou zdvořilí');
+      audio.sfx('siren', { vol: 0.4 });
+    } else if (a >= 60 && h.klid < 60) this.ui.toast('Nájemníci zneklidněli', 'tv', -1);
+    this.music();
+    this.ui.hud();
+  }
+  rule(id: string) {
+    const F = this.floor;
+    return !!F && this.house(F.b.id, F.sec).rules.includes(id) && !this.house(F.b.id, F.sec).mine;
+  }
+  // ——— krok hráče ———
+  private step = (u: Unit) => {
+    const F = this.floor,
+      run = u.run,
+      hm = !!F && this.isHome();
+    if (hm && !this.wasHome) S.torch = false;
+    this.wasHome = hm;
+    if (F && !hm) {
+      const h = this.house(F.b.id, F.sec);
+      if (!h.known && !h.mine) {
+        h.known = true;
+        if (h.rules.length) {
+          const rest = u.path.slice(),
+            ga = this.goalAct;
+          u.path = [];
+          this.goalAct = null;
+          this.ui.rules(h, F.b.no, () => {
+            if (rest.length) this.me.goto(rest);
+            this.goalAct = ga;
+          });
+        }
+      }
+    }
+    const bl = F ? 1 : blato(this, u.x, u.z);
+    if (!this.flowing) this.pass(F ? 0.15 : (run ? 0.28 : 0.42) * bl);
+    if (bl > 1.2) S.nrg = clamp(S.nrg - 0.04 * bl, 0, 100);
+    if (!F) ctvrtTady(this as any);
+    if (run) S.nrg = clamp(S.nrg - 0.1, 0, 100);
+    if (kg() > maxKg()) S.nrg = clamp(S.nrg - 0.12, 0, 100);
+    audio.sfx(F ? 'step_floor' : 'step_snow', { vol: run ? 0.5 : F && !S.boots ? 0.12 : 0.3 });
+    if (!F && this.city.biome.snow > 0.3) this.print(u);
+    krokV(this, u, run);
+    stat('kroky');
+    umim.dosahl(this);
+    this.look2();
+    umim.hledejPasti(this);
+    // potichu kolem někoho, kdo o hráči neví
+    if (!run && this.units.some(u => u.side === 'zly' && u.st !== 'mrtvy' && !u.angry && u.vis && u.dist(this.me) < 7) && R.ch(0.3))
+      cvic('tic', 26, 'krok');
+    if (F) {
+      const r = this.room();
+      if (r?.type === 'schody' || r?.flat) {
+        if (this.rule('zout') && S.boots && !this.isHome()) this.calm(-0.9, '');
+        if (this.rule('ticho') && run) this.calm(-2, '');
+        if (this.rule('zhasni') && S.torch && r?.type === 'schody') this.calm(-1.6, '');
+      }
+      this.fronta();
+      if (this.left && r?.type === 'schody') {
+        const d = this.left;
+        if (d.open && Math.abs(d.x - u.x) + Math.abs(d.z - u.z) > 2 && this.rule('dvere')) {
+          this.left = null;
+          this.calm(-12, 'Nezavřeno', 'door');
+        }
+      } else if (r?.flat) {
+        const d = F.lvl.doors.find(d => d.kind === 'byt' && d.flat === r.flat);
+        if (d?.open) this.left = d;
+      }
+      if (r?.flat && r.flat !== this.inFlat) this.entered(fk(F.b.id, F.sec, F.f, r.flat));
+      this.inFlat = r?.flat || 0;
+    }
+    this.sense();
+  };
+  wasHome = true;
+  inFlat = 0;
+  /** Poprvé v cizím bytě. */ entered(k: string) {
+    void k;
+  }
+  killed(id: string) {
+    void id;
+  }
+  searched(k: string) {
+    void k;
+  }
+  private print(u: Unit) {
+    const p = this.prints,
+      s = this.pi++ % 2 ? 0.11 : -0.11,
+      m = new THREE.Matrix4().makeRotationY(u.tr).setPosition(u.px + Math.cos(u.tr) * s, 0.03, u.pz - Math.sin(u.tr) * s);
+    const i = this.pi % 700;
+    p.setMatrixAt(i, m);
+    p.count = Math.max(p.count, Math.min(700, i + 1));
+    p.instanceMatrix.needsUpdate = true;
+  }
+  /** Všimne si mě někdo? */
+  /** pán kraje právě mluví, nikdo do toho neskočí */ uvod = false;
+  sense() {
+    if (this.mode !== 'volno') return;
+    const h = this.floor && this.house(this.floor.b.id, this.floor.sec),
+      vTme = umim.vTme(this);
+    if (this.uvod) return;
+    // kouř, nebo „zmizet“: pár minut ho nikdo nevidí
+    if ((S.stats.kourdo || 0) > S.t) return;
+    if (this.units.some(u => u.rec && u.vis && u.st !== 'mrtvy' && u.dist(this.me) <= 10)) return void sefUvod(this as any);
+    for (const u of this.units) {
+      if (u.side !== 'zly' || u.st === 'mrtvy' || !u.vis || (u.spi || 0) > S.t) continue;
+      if (stranka('psi') && (u.a.look.kind === 'pes' || u.foe!.id === 'ozarpes') && !u.angry) continue;
+      if (!u.angry && zvireci(u) && maJm('kozichmatky')) continue;
+      const d = u.dist(this.me),
+        ten = u.a.look.kind === 'najemnik';
+      if (!u.seen || (d <= 9 && !u.greet)) {
+        if (ten && d <= 5 && !u.greet && !vTme && !(h && h.tv)) {
+          u.greet = 0.01;
+          if (this.rule('pozdrav')) this.ui.toast('Pozdrav souseda', 'talk');
+          if (Math.random() < 0.5) this.ui.float(u.head, say('najemnik'), '#a9d2ff');
+        }
+      }
+      if (ten && !u.angry && h && (h.klid >= 30 || vTme)) continue;
+      if (!u.angry && smir(u)) continue;
+      const zad = umim.zezadu(this, u),
+        see =
+          (u.raid ? Math.min(4.5, u.foe!.see) : u.foe!.see) *
+          (this.floor ? 1 : vidiK() * dohled()) *
+          (1 - clamp(mod('quiet'), 0, 90) / 180) *
+          (S.torch && this.night() > 0.4 ? 1.35 : 1) *
+          (this.me.run ? 1.35 : 1) *
+          (this.night() > 0.6 && !S.torch ? 0.7 : 1) *
+          (um('ticStin') ? 0.67 : 1) *
+          (!this.floor && this.night() > 0.5 && maJm('bilatma') ? 0.1 : 1) *
+          (u.foe!.fr === 'armada' && !u.angry && maJm('hvezda') ? 0 : 1) *
+          (zad ? (um('ticOmrac') ? 0.28 : 0.6) : 1) *
+          (vTme ? 0.45 : 1);
+      if (d <= Math.max(1, see) && this.lvl.los([u.x, u.z], [this.me.x, this.me.z])) {
+        this.alarm(u);
+        return;
+      }
+    }
+  }
+  alarm(u: Unit) {
+    this.ui.float(u.head, '!', '#ff6a4a', true);
+    const k = u.a.look.kind as string;
+    audio.sfx(
+      u.foe!.stroj
+        ? 'pipnuti'
+        : k === 'medved'
+          ? 'medved'
+          : k === 'vlk'
+            ? 'vyti'
+            : k === 'krysa'
+              ? 'squeak'
+              : u.foe!.ai === 'smecka'
+                ? 'growl'
+                : k === 'najemnik'
+                  ? 'static'
+                  : 'clank'
+    );
+    this.fight(R() * 100 < 35 + mod('quiet') * 0.6 + (stranka('sest') ? 30 : 0) - (this.me.run ? 25 : 0));
+  }
+  fight(first: boolean) {
+    void first;
+  }
+  // ——— co jde udělat ———
+  act(goal: P2 | P2[], near: boolean, f: () => void, run = false): boolean {
+    if (this.mode !== 'volno' || this.lock) return false;
+    this.ui.close();
+    const busy = (x: number, z: number) => this.units.some(u => u.st !== 'mrtvy' && u.x === x && u.z === z),
+      from: P2 = [this.me.x, this.me.z],
+      p = this.lvl.mine(() => this.lvl.path(from, goal, { near, shut: true, busy }) || this.lvl.path(from, goal, { near, shut: true }));
+    if (!p) {
+      const q = this.floor && this.lvl.path(from, goal, { near, shut: 2, busy });
+      let a = from;
+      for (const b of q || []) {
+        const d = this.lvl.doorAt(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+        if (d && !d.open && d.kind === 'byt' && !this.mine(d)) {
+          this.atDoor(d, run);
+          return false;
+        }
+        a = b;
+      }
+      this.ui.toast('Tam se nedostanu', 'x', -1);
+      return false;
+    }
+    this.aside(p);
+    this.goalAct = f;
+    this.me.run = run;
+    this.me.spd = this.speed(run);
+    this.me.goto(p);
+    if (!p.length) {
+      this.goalAct = null;
+      f();
+    }
+    return true;
+  }
+  /** Kdo stojí v cestě, ustoupí stranou, aby nikdo nezablokoval úzkou chodbu. */
+  private aside(p: P2[]) {
+    const on = new Set(p.map(q => q.join()));
+    for (const u of this.units) {
+      if (u.st === 'mrtvy' || !on.has(u.x + ',' + u.z)) continue;
+      let ok = false;
+      for (let r = 1; r < 5 && !ok; r++)
+        for (let a = -r; a <= r && !ok; a++)
+          for (let b = -r; b <= r && !ok; b++) {
+            const X = u.x + a,
+              Z = u.z + b;
+            if (Math.max(Math.abs(a), Math.abs(b)) !== r || !this.lvl.free(X, Z) || on.has(X + ',' + Z) || this.occu(X, Z)) continue;
+            const q = this.lvl.path([u.x, u.z], [X, Z], { shut: true, max: 240 });
+            if (q && q.length <= r + 3) {
+              if (u.st === 'sedi') u.st = 'klid';
+              u.goto(q);
+              ok = true;
+            }
+          }
+    }
+  }
+  /** Dveře do vlastního bytu. */
+  mine(d: Door) {
+    const F = this.floor;
+    return !!F && d.kind === 'byt' && this.c.own.includes(fk(F.b.id, F.sec, F.f, d.flat));
+  }
+  speed(run: boolean) {
+    const over = kg() > maxKg();
+    return (this.floor ? 3.1 : 3.6) * (run && !over && S.nrg > 3 ? 1.65 : 1) * (over ? 0.6 : 1) * (S.boots || !this.floor ? 1 : 0.85);
+  }
+  walk(x: number, z: number, run = false) {
+    if (this.mode !== 'volno' || this.lock) return;
+    let g: P2 = [x, z];
+    const L = this.lvl;
+    if (!L.mine(() => L.free(x, z))) {
+      let b: P2 | null = null,
+        bd = 9;
+      for (let a = -3; a <= 3; a++)
+        for (let c = -3; c <= 3; c++)
+          if (L.free(x + a, z + c)) {
+            const d = Math.hypot(a, c);
+            if (d < bd) {
+              bd = d;
+              b = [x + a, z + c];
+            }
+          }
+      if (!b) return;
+      g = b;
+    }
+    if (this.act(g, false, () => {}, run)) this.goalAct = null;
+    (this.mark.material as any).opacity = 0.9;
+    this.mark.position.set(g[0] + 0.5, L.y + 0.05, g[1] + 0.5);
+  }
+  /** Věci položené na zem (batoh po smrti, kořist z těla). Zůstanou i po návratu. */
+  drop(x: number, z: number, L: St[], cs: string, show = true) {
+    const k = ['pytel', this.floor ? this.floor.lvl.id : 'ulice', x + ',' + z, cs].join('|');
+    if (this.c.boxes[k]) for (const s of L) add(this.c.boxes[k], s);
+    else this.c.boxes[k] = L;
+    this.bags(show);
+    return k;
+  }
+  private sacks: THREE.Object3D[] = [];
+  bags(show = true) {
+    const id = this.floor ? this.floor.lvl.id : 'ulice',
+      L = this.lvl;
+    for (const o of this.sacks) o.removeFromParent();
+    this.sacks = [];
+    for (const [k, l] of Object.entries(this.c.boxes)) {
+      if (!k.startsWith('pytel|' + id + '|')) continue;
+      if (!l.length) {
+        delete this.c.boxes[k];
+        L.boxes = L.boxes.filter(b => b.id !== k);
+        continue;
+      }
+      const q = k.split('|');
+      // schované věci: přesné místo se najde, až když tam hráč přijde
+      if (q[2][0] === '?' && this.floor) {
+        const n = +q[2].slice(1),
+          C = this.floor.rooms
+            .filter(r => r.flat === n)
+            .flatMap(r => r.cells)
+            .filter(p => L.free(...p)),
+          p = C[hash(k) % Math.max(1, C.length)];
+        if (!p) continue;
+        delete this.c.boxes[k];
+        this.c.boxes[['pytel', id, p.join(','), q[3]].join('|')] = l;
+        return this.bags(show);
+      }
+      const [x, z] = q[2].split(',').map(Number);
+      if (!L.in(x, z)) continue;
+      if (!L.boxes.some(b => b.id === k))
+        L.boxes.push({
+          id: k,
+          kind: 'kufr',
+          cs: q[3],
+          x,
+          z,
+          w: 1,
+          d: 1,
+          tbl: 'kufr',
+          seed: 1,
+          h: 0.3,
+          room: this.floor ? this.floor.map[L.i(x, z)] : undefined
+        });
+      if (q[3] === 'Tvůj batoh' || show) {
+        const m = sack();
+        m.position.set(x + 0.5, L.y, z + 0.5);
+        (this.floor ? this.floor.root : this.view.root).add(m);
+        this.sacks.push(m);
+      }
+    }
+  }
+  boxTiles(b: Box): P2[] {
+    const t: P2[] = [];
+    for (let z = 0; z < b.d; z++) for (let x = 0; x < b.w; x++) t.push([b.x + x, b.z + z]);
+    return t;
+  }
+  opened(b: Box) {
+    return !!this.c.boxes[b.id];
+  }
+  empty(b: Box) {
+    return this.c.boxes[b.id]?.length === 0;
+  }
+  isStore(b: Box) {
+    const F = this.floor;
+    return !!F && b.room != null && this.c.own.includes(fk(F.b.id, F.sec, F.f, F.rooms[b.room].flat));
+  }
+  async search(b: Box, run = false) {
+    this.act(
+      this.boxTiles(b),
+      true,
+      async () => {
+        this.me.face(b.x + (b.w - 1) / 2, b.z + (b.d - 1) / 2);
+        const c = this.c;
+        if (c.boxes[b.id]) {
+          this.ui.loot(b, c.boxes[b.id], false);
+          return;
+        }
+        const trez = b.tbl === 'trezor',
+          sam = trez && maJm('zlatyklic'),
+          // kód od někoho, kdo ho znal, otevře jeden trezor
+          kod = trez && !sam && (S.kody || 0) > 0,
+          kouzlo = trez && !sam && !kod && um('zamKouzlo') && !umim.dnesKouzlo();
+        if (kod) {
+          S.kody!--;
+          this.ui.toast('Kód seděl', 'lock', 1);
+        }
+        if (kouzlo) umim.dnesKouzlo(true);
+        if (trez && !sam && !kod && !kouzlo && !hod(this.sanceTrezor(), 'trezor').ok) {
+          this.lock = true;
+          this.me.play('search');
+          audio.sfx('locked');
+          await this.ui.busy(1300, 'Trezor');
+          this.lock = false;
+          this.pass(12);
+          this.me.play('idle');
+          cvic('zam', 58, 'trezor');
+          if (S.a.sil >= 8) {
+            // kdo na to má, vyrve dvířka i s panty
+            audio.sfx('clank');
+            this.e.shake = 0.5;
+            S.nrg = clamp(S.nrg - 6, 0, 100);
+            cvic('tez', 56, 'trezor');
+            this.calm(-14, 'Rána', 'fist');
+            this.ui.toast('Panty povolily', 'fist', 1);
+          } else {
+            if (!um('zamDrat') && !povol('zlodejka') && !has(S.inv, 'paklice') && !spend([S.inv], 'drat', 1)) {
+              this.ui.toast('Chce to drát', 'lock', -1);
+              return;
+            }
+            this.ui.toast('Zámek drží', 'lock', -1);
+            this.calm(-4, 'Rámus', 'lock');
+            return;
+          }
+        }
+        this.lock = true;
+        this.me.play('search');
+        audio.sfx('search');
+        const ok = await this.ui.busy(this.isStore(b) ? 500 : 1050, b.cs);
+        this.lock = false;
+        this.me.play('idle');
+        if (!ok || this.mode !== 'volno') return;
+        if (trez) cvic('zam', 78, 'trezor');
+        this.pass(8);
+        const L = (c.boxes[b.id] = this.roll(b));
+        if (trez && um('zamTrezor')) add(L, mk(R.pick(['dolary', 'kava', 'vonavka', 'dziny', 'hodinky', 'cip', 'kazeta', 'cokolada']), 1, 40));
+        stat('prohledano');
+        const own = this.isStore(b);
+        if (this.floor && !own && b.room != null && this.floor.rooms[b.room].flat > 0) {
+          stat('byty');
+          this.searched(fk(this.floor.b.id, this.floor.sec, this.floor.f, this.floor.rooms[b.room].flat));
+        }
+        if (!own) this.xp(3);
+        this.ui.loot(b, L, true);
+        if (this.floor && !own && !um('ticKradez')) {
+          const w = this.units.find(
+            u =>
+              u.foe &&
+              u.a.look.kind === 'najemnik' &&
+              u.st !== 'mrtvy' &&
+              u.vis &&
+              u.dist(this.me) < 9 &&
+              this.lvl.los([u.x, u.z], [this.me.x, this.me.z])
+          );
+          if (w) {
+            this.ui.float(w.head, R.pick(['To není vaše!', 'Zloděj!', 'Pusťte to!']), '#a9d2ff');
+            this.calm(-14, 'Viděl tě', 'eye');
+            w.face(this.me.x, this.me.z);
+            if (R.ch(0.25)) w.angry = true;
+          }
+          const z = this.units.find(u => u.side === 'npc' && u.vis && u.npc && !u.crew && u.dist(this.me) < 9);
+          if (z) this.videl(z);
+        }
+        this.save();
+      },
+      run
+    );
+  }
+  /** Rozebere prázdný nábytek na prkna a součástky. Dělá to rámus. */
+  scrap(b: Box) {
+    return !!SCRAP[b.kind as string] && !!this.floor && !this.isStore(b);
+  }
+  async takeApart(b: Box) {
+    this.act(this.boxTiles(b), true, async () => {
+      const t = this.crowKind() !== 'noha' || has(S.inv, 'hasak') > 0;
+      this.me.face(b.x + (b.w - 1) / 2, b.z + (b.d - 1) / 2);
+      this.lock = true;
+      this.me.play('attack');
+      audio.sfx('clank');
+      const ok = await this.ui.busy(t ? 1200 : 2200, 'Rozebírám');
+      this.lock = false;
+      this.me.play('idle');
+      if (!ok || this.mode !== 'volno') return;
+      this.pass(t ? 12 : 25);
+      S.nrg = clamp(S.nrg - 3, 0, 100);
+      this.calm(this.rule('ticho') ? -20 : -7, 'Rámus', 'hammer');
+      const got: St[] = [],
+        umi = 1 + mod('oprava') / 160;
+      for (const [i, n] of SCRAP[b.kind as string]) {
+        const pil = i === 'prkna' && has(S.inv, 'pila') ? 1.5 : 1,
+          x = (t ? n : n / 2) * umi * pil,
+          m = Math.max(1, Math.floor(x + R()));
+        add(S.inv, mk(i, m));
+        add(got, mk(i, m));
+      }
+      cvic('mec', 24, 'rozebrat');
+      this.zRozebraneho(b.kind as string);
+      (this.c.gone ||= {})[b.id] = 1;
+      audio.sfx('build');
+      got.forEach((s, j) =>
+        setTimeout(() => this.ui.float([b.x + b.w / 2, this.lvl.y + 1, b.z + b.d / 2], `+${s.n} ${it(s).cs}`, '#f0dca0'), j * 260)
+      );
+      this.rebuild();
+      this.xp(2);
+      this.ui.hud();
+      this.save();
+    });
+  }
+  /** Náhodná kořist podle schránky, nájemníka a štěstí. */
+  roll(b: Box): St[] {
+    const F = this.floor,
+      fl = F && b.room != null ? F.flat(F.rooms[b.room].flat) : null,
+      th = fl ? THEME[fl.theme] : null,
+      base = LOOT[b.tbl] || LOOT.krabice,
+      kraj = this.c.kraj,
+      T = base
+        .concat(th?.add.map(a => [a[0], a[1] * 0.9, a[2]] as any) || [])
+        .concat(KDE_MISTNI.includes(b.tbl) ? MISTNI[kraj].map(i => [i, ITEMS[i].slot || ITEMS[i].q > 2 ? 0.5 : 1.4] as any) : []),
+      luck = mod('rare'),
+      W = (x: [string, number, number?]) =>
+        x[1] * (ITEMS[x[0]].q >= 2 ? 1 + luck / 160 : 1) * (ITEMS[x[0]].kr ? (ITEMS[x[0]].kr!.includes(kraj) ? 2.4 : 0.12) : 1),
+      out: St[] = [],
+      poor = fl?.theme === 'prazdny' ? 0.45 : 1,
+      far = F ? 1 + F.f * 0.04 : 1,
+      avg = (b.tbl === 'garaz' || b.tbl === 'vojsko' ? 3 : b.tbl === 'odpad' ? 1.1 : 1.75) * poor * far * (1 + mod('loot') / 100);
+    let n = Math.floor(avg + R.f(-0.9, 1.3));
+    if (R.ch(0.13) && !(b.tbl === 'vojsko')) n = 0;
+    if (R.ch(0.06)) n += 2;
+    n = clamp(n, 0, 6);
+    const tot = T.reduce((a, x) => a + W(x), 0);
+    for (let i = 0; i < n; i++) {
+      let k = R() * tot;
+      for (const x of T) {
+        k -= W(x);
+        if (k <= 0) {
+          add(out, mk(x[0], R.int(1, x[2] || 1), luck + (F ? F.f * 4 : 0) + this.c.danger * 8));
+          break;
+        }
+      }
+    }
+    const jm = pojmenovana(kraj, { trezor: 0.03, zbrane: 0.016, vojsko: 0.02, kufr: 0.004, sklep: 0.008, oltar: 0.02 }[b.tbl as 'trezor'] || 0.0008);
+    if (jm) out.push(jm);
+    if (S.stats.prohledano === undefined || S.stats.prohledano < 1) add(out, mk('cihly', 1));
+    if ((S.stats.prohledano || 0) === 1 && has(out, 'soucastky') < 2) add(out, mk('soucastky', 2));
+    return out.sort((a, c) => it(a).q + (a.q || 0) - (it(c).q + (c.q || 0)));
+  }
+  // ——— dveře ———
+  doorTiles(d: Door): P2[] {
+    return d.side === 'N'
+      ? [
+          [d.x, d.z],
+          [d.x, d.z - 1]
+        ]
+      : [
+          [d.x, d.z],
+          [d.x - 1, d.z]
+        ];
+  }
+  atDoor(d: Door, run = false) {
+    if (!this.floor) return;
+    const F = this.floor!,
+      T = this.doorTiles(d),
+      mine = F.flat(d.flat) && this.c.own.includes(fk(F.b.id, F.sec, F.f, d.flat));
+    this.act(
+      T,
+      false,
+      () => {
+        this.me.face(...(T.find(t => t[0] !== this.me.x || t[1] !== this.me.z) || T[0]));
+        if (d.kind !== 'byt' || mine || d.open) {
+          this.setDoor(d, !d.open);
+          return;
+        }
+        this.ui.door(d, F.flat(d.flat)!);
+      },
+      run
+    );
+  }
+  setDoor(d: Door, open: boolean, how = '') {
+    const F = this.floor!;
+    F.setDoor(d, open);
+    this.c.doors[d.id] = open ? 1 : d.lock ? 0 : 2;
+    audio.sfx('door', { vol: how === 'pacidlo' ? 1 : 0.6 });
+    if (d.kind === 'byt' && open) {
+      const h = this.house(F.b.id, F.sec),
+        mine = this.c.own.includes(fk(F.b.id, F.sec, F.f, d.flat));
+      if (!mine && how !== 'balkon' && this.rule('zvon') && !h.rung?.[d.id]) this.calm(-24, 'Nezazvoněno', 'bell');
+      stat('dvere');
+    }
+    if (!open && this.left === d) {
+      this.left = null;
+      if (this.rule('dvere')) this.calm(2, '');
+    }
+    this.look2();
+    this.sense();
+    if (this.floor) this.floor.lvl.doors = this.floor.lvl.doors;
+  }
+  /** Z čeho se skládá šance na zámek: [popis, body]. */
+  lockRozpis(d: Door): [string, number][] {
+    const o: [string, number][] = [
+      ['základ', 66],
+      ['dovednost a výbava', Math.round(mod('lock'))]
+    ];
+    if (d.lock) o.push(['zámek ' + ['', 'běžný', 'dobrý', 'trezorový'][d.lock], -d.lock * 26]);
+    if (has(S.inv, 'paklice')) o.push(['sada paklíčů', 12]);
+    return o;
+  }
+  crowRozpis(d: Door): [string, number][] {
+    const k = this.crowKind();
+    if (um('tezDvere')) return [['Klepu jednou', 100]];
+    if (maJm('hladove')) return [['Hladové páčidlo', 100]];
+    const o: [string, number][] = [
+      [k === 'pacidlo' ? 'páčidlo' : k === 'sekera' ? 'sekera' : 'noha', k === 'pacidlo' ? 87 : k === 'sekera' ? 74 : 40],
+      ['síla', S.a.sil * 6]
+    ];
+    if (d.lock) o.push(['pevné dveře', -d.lock * 17]);
+    if (S.dov.tez >= 10) o.push(['těžké zbraně', Math.round(S.dov.tez * 0.25)]);
+    return o;
+  }
+  sanceTrezor() {
+    return Math.round(clamp(25 + mod('lock') * 0.7 + (has(S.inv, 'paklice') ? 12 : 0), 5, 95));
+  }
+  lockChance(d: Door) {
+    return Math.round(
+      clamp(
+        this.lockRozpis(d).reduce((a, x) => a + x[1], 0),
+        5,
+        97
+      )
+    );
+  }
+  crowKind(): 'pacidlo' | 'sekera' | 'noha' {
+    const h = (i: string) => S.eq.zbran?.i === i || S.eq.zbran2?.i === i || has(S.inv, i) > 0;
+    return h('pacidlo') ? 'pacidlo' : h('sekera') ? 'sekera' : 'noha';
+  }
+  crowChance(d: Door) {
+    return Math.round(
+      clamp(
+        this.crowRozpis(d).reduce((a, x) => a + x[1], 0),
+        4,
+        um('tezDvere') || maJm('hladove') ? 100 : 98
+      )
+    );
+  }
+  async doorDo(d: Door, how: string) {
+    if (!this.floor?.flat(d.flat)) return;
+    const F = this.floor!,
+      fl = F.flat(d.flat)!,
+      h = this.house(F.b.id, F.sec),
+      k = fk(F.b.id, F.sec, F.f, d.flat),
+      who = this.occ(F.b.id, F.sec, F.f, d.flat),
+      alive = this.units.some(u => u.st !== 'mrtvy' && F.room(u.x, u.z)?.flat === d.flat);
+    if (how === 'zvonit') {
+      (h.rung ||= {})[d.id] = 1;
+      audio.sfx('scale');
+      await wait(500);
+      audio.sfx('scale');
+      await wait(700);
+      if (this.rule('zvon')) this.calm(3, 'Slušné', 'bell');
+      cvic('rec', 8, 'zvonek');
+      if (alive && who === 'lide') {
+        this.ui.float([d.x + 0.5, F.y + 1.6, d.z + 0.5], 'Kdo je?', '#ffd9a0');
+        d.lock = 0;
+        this.setDoor(d, true);
+        return 'otevreno';
+      }
+      if (alive && ['najemnik', 'najemnice', 'dva', 'domovnik'].includes(who)) {
+        this.ui.float([d.x + 0.5, F.y + 1.6, d.z + 0.5], 'Šššš…', '#a9d2ff');
+        if (h.klid > 70 && R.ch(0.45)) {
+          d.lock = 0;
+          this.setDoor(d, true);
+          return 'otevreno';
+        }
+        return 'sum';
+      }
+      if (alive) {
+        this.ui.float([d.x + 0.5, F.y + 1.6, d.z + 0.5], R.pick(['Šramot…', 'Ticho!']), '#ffb09a');
+        return 'nekdo';
+      }
+      return 'nikdo';
+    }
+    if (how === 'otevrit' && !d.lock) {
+      this.setDoor(d, true);
+      return 'otevreno';
+    }
+    if (how === 'klice') {
+      if (!h.klic) {
+        spend([S.inv], 'klice', 1);
+        if (um('zamVchod')) h.klic = 1;
+      }
+      d.lock = 0;
+      this.setDoor(d, true);
+      this.xp(5);
+      cvic('zam', 12, 'klic');
+      return 'otevreno';
+    }
+    if (['kouzlo', 'kyselina', 'svarecka', 'zed', 'dynamit', 'kopat', 'balkon'].includes(how)) return this.doorSilou(d, how, h);
+    const p = how === 'drat' ? this.lockChance(d) : this.crowChance(d),
+      tise = how === 'pacidlo' && um('tezPaka') && !h.paka;
+    if (tise) h.paka = 1;
+    this.lock = true;
+    this.me.play(how === 'drat' ? 'search' : 'attack');
+    if (how === 'pacidlo') audio.sfx(this.crowKind() === 'pacidlo' ? 'paceni' : 'clank', { vol: tise ? 0.15 : 1 });
+    else audio.sfx('locked');
+    await this.ui.busy(
+      how === 'drat' ? 1100 : 700,
+      how === 'drat' ? 'Zámek' : { pacidlo: 'Páčidlo', sekera: 'Sekera', noha: 'Kopanec' }[this.crowKind()]
+    );
+    this.lock = false;
+    this.me.play('idle');
+    this.pass(how === 'drat' ? 6 : 3);
+    const v = hod(p, how === 'drat' ? 'zamek' : 'paceni');
+    if (v.znovu) this.ui.toast('Štěstí ti dalo druhý pokus', 'luck', 1);
+    if (how === 'drat') {
+      if (!um('zamDrat') && !povol('zlodejka') && !(has(S.inv, 'paklice') && R.ch(0.8))) spend([S.inv], 'drat', 1);
+      cvic('zam', (v.ok ? 34 : 20) + d.lock * 18, 'zamek' + d.lock);
+    } else cvic('tez', 20 + d.lock * 10, 'dvere');
+    if (how === 'pacidlo') {
+      if (!tise) this.calm(this.rule('ticho') ? -28 : -11, 'Rána', 'crow');
+      S.nrg = clamp(S.nrg - 2, 0, 100);
+      if (this.crowKind() === 'noha') {
+        S.nrg = clamp(S.nrg - 4, 0, 100);
+        this.hurt(2, true);
+      }
+    }
+    if (v.ok) {
+      this.xp(6 + d.lock * 3);
+      d.lock = 0;
+      this.setDoor(d, true, how);
+      return 'otevreno';
+    }
+    audio.sfx('locked');
+    this.ui.toast(how === 'drat' ? (um('zamDrat') || povol('zlodejka') ? 'Zámek drží' : 'Drát praskl') : 'Drží', 'lock', -1);
+    void k;
+    void fl;
+    return 'nic';
+  }
+  /** Cesty, které neselžou, ale něco stojí. */
+  private async doorSilou(d: Door, how: string, h: House) {
+    this.lock = true;
+    this.me.play(how === 'kouzlo' || how === 'kyselina' || how === 'balkon' ? 'search' : 'attack');
+    audio.sfx(how === 'kyselina' ? ('steam' as any) : how === 'kouzlo' ? 'locked' : how === 'balkon' ? 'step_snow' : 'clank');
+    await this.ui.busy(
+      how === 'kopat' ? 2600 : 900,
+      {
+        kouzlo: 'Kouzlo',
+        kyselina: 'Kyselina',
+        svarecka: 'Svářečka',
+        zed: 'Zeď',
+        dynamit: 'Doutnák',
+        kopat: 'Cihla po cihle',
+        balkon: 'Nedívat se dolů'
+      }[how]!
+    );
+    this.lock = false;
+    this.me.play('idle');
+    if (how === 'kouzlo') umim.dnesKouzlo(true);
+    if (how === 'kyselina' && !(um('cheKyselina') && R.ch(0.6))) spend([S.inv], 'kyselina', 1);
+    if (how === 'dynamit') {
+      spend([S.inv], 'dynamit', 1);
+      audio.sfx('explosion' as any);
+      this.e.shake = 1.4;
+      this.e.flash = 0.6;
+    }
+    this.pass({ kouzlo: 1, kyselina: 3, svarecka: 12, zed: 6, dynamit: 2, kopat: 60, balkon: 5 }[how]!);
+    if (how === 'zed') {
+      S.nrg = clamp(S.nrg - 8, 0, 100);
+      this.calm(-30, 'Rána', 'brick');
+      cvic('tez', 66, 'cihly');
+    } else if (how === 'dynamit') this.calm(-45, 'Výbuch', 'burst');
+    else if (how === 'kopat') S.nrg = clamp(S.nrg - 10, 0, 100);
+    else if (how === 'svarecka') this.calm(-6, 'Smrad ze svářečky', 'hori');
+    if (how === 'kyselina' || how === 'dynamit') cvic('che', 48, how);
+    if (how === 'kouzlo') cvic('zam', 40, how);
+    if (how === 'balkon') cvic('tic', 52, how);
+    if (how === 'svarecka') cvic('mec', 44, how);
+    this.xp(10);
+    if (d.brick) {
+      (this.c.gone ||= {})['cihly|' + d.id] = 1;
+      add(S.inv, mk('cihly', 3));
+      stat('zazdene');
+      this.c.doors[d.id] = 1;
+      this.rebuild();
+      this.look2();
+      this.sense();
+      this.save();
+      return 'otevreno';
+    }
+    d.lock = 0;
+    this.setDoor(d, true, how);
+    void h;
+    return 'otevreno';
+  }
+  greet(u: Unit) {
+    u.greet = 2;
+    this.me.face(u.x, u.z);
+    this.me.play('talk');
+    setTimeout(() => this.me.play('idle'), 900);
+    this.ui.float(this.me.head, R.pick(['Dobrý večer.', 'Zdravím, sousede.', 'Dobrý den.']), '#ffe2b0');
+    u.face(this.me.x, this.me.z);
+    setTimeout(() => this.ui.float(u.head, say('najemnik'), '#a9d2ff'), 650);
+    this.calm(this.rule('pozdrav') ? 9 : 4, 'Slušnost', 'talk');
+    this.xp(2);
+    cvic('rec', 16, 'pozdrav');
+  }
+  /** Napojí se v base.ts: co se děje, když hráč něco použije, ukradne nebo rozebere. */
+  use(s: St): boolean {
+    void s;
+    return false;
+  }
+  videl(u: Unit) {
+    void u;
+  }
+  zlodej(u: Unit) {
+    void u;
+  }
+  /** Z rozebraného spotřebiče občas vykoukne, jak je udělaný. */
+  zRozebraneho(k: string) {
+    planZVraku(
+      this as any,
+      um('mecPlan')
+        ? 1
+        : ['televize', 'pracka', 'lednice', 'siciak', 'sporak'].includes(k) || povol('mechanik')
+          ? povol('mechanik')
+            ? 0.45
+            : 0.1
+          : 0.02
+    );
+  }
+  vSklepe() {}
+  fotoZnovu() {}
+  povest(k: string, n: number) {
+    S.pov[k] = clamp((S.pov[k] || 0) + n, -100, 100);
+  }
+  dluh(kdo: string, kolik: number, dni: number) {
+    void kdo;
+    void kolik;
+    void dni;
+  }
+  tipSem(ic: string) {
+    void ic;
+  }
+  skrysGangu(L: St[]): string {
+    void L;
+    return '';
+  }
+  /** Soupeř omráčený mimo boj: leží, má věci u sebe a nikdo nic neslyšel. */
+  potichu(u: Unit) {
+    u.st = 'mrtvy';
+    u.path = [];
+    u.play('die');
+    this.c.dead[u.id] = 1;
+    this.killed(u.foe!.id);
+    stat('potichu');
+    this.xp(Math.round(u.foe!.xp * 0.8));
+    this.lit();
+    this.kapsy(u);
+    this.padl(u);
+  }
+  kapsy(u: Unit) {
+    void u;
+  }
+  /** Někdo padl mimo tahový boj; co z toho plyne, ví až vyšší vrstva. */
+  padl(u: Unit) {
+    void u;
+  }
+  /** Rána mimo tahový boj (past, mina). */
+  zranU(u: Unit, n: number) {
+    u.hp -= n;
+    u.hurt = 1;
+    this.ui.float(u.head, '−' + Math.round(n), '#ff8a6a', true);
+    if (u.hp > 0) return void u.play('hit');
+    if (u.side === 'zly') this.potichu(u);
+  }
+  /** Po vypnutí nebo zapnutí pojistek. */
+  tmaVeVchode() {
+    const F = this.floor;
+    if (!F) return;
+    this.e.lamps = umim.vTme(this) ? [this.aura] : [...F.lamps, this.aura];
+    this.look2();
+    this.moodNow(0.3);
+    this.music();
+    this.ui.hud();
+  }
+  lure() {
+    const F = this.floor!,
+      p: P2 = [this.me.x, this.me.z];
+    for (const u of this.units)
+      if (u.foe && u.a.look.kind === 'najemnik' && u.st !== 'mrtvy') {
+        u.lure = p;
+        u.st = 'bloudi';
+        u.t = 0;
+      }
+    this.ui.toast('Budík zvoní. Zmiz!', 'bell');
+    this.pass(1);
+    void F;
+  }
+  // ——— snímek ———
+  update(dt: number) {
+    const me = this.me;
+    if (!me) return;
+    const e = this.e;
+    me.tick(dt, this.mode === 'boj' ? this.fstep : this.step);
+    if (this.mode !== 'boj' && !me.path.length && this.goalAct) {
+      const f = this.goalAct;
+      this.goalAct = null;
+      f();
+    }
+    if (this.mode === 'volno' && me.path.length && this.floor) {
+      const [x, z] = me.path[0],
+        d = this.lvl.doorAt(me.x, me.z, Math.sign(x - me.x), Math.sign(z - me.z));
+      if (d && !d.open && (d.kind === 'vnitrni' || this.mine(d))) {
+        this.floor.setDoor(d, true);
+        this.c.doors[d.id] = 1;
+        audio.sfx('door', { vol: 0.35 });
+        this.look2();
+      }
+    }
+    this.tAI -= dt;
+    const ai = this.tAI <= 0;
+    if (ai) this.tAI = 0.35;
+    for (const u of this.units) {
+      u.tick(dt, u.side === 'zly' ? this.ustep : undefined);
+      if (ai && this.mode === 'volno' && u.st !== 'mrtvy' && !u.raid) this.idle(u, 0.35);
+    }
+    e.floorY = this.floor ? me.y : 0;
+    zivot(this, dt);
+    zvukSveta(this, dt);
+    if (!this.floor)
+      for (const u of [me, ...this.units])
+        if (u.path.length && u.st !== 'mrtvy') {
+          const k = u.a.look.kind;
+          this.view.trail.walk(u, u.px, u.pz, k === 'clovek' || k === 'najemnik' ? 'clovek' : 'zvire', u.k);
+        }
+    const T = S.torch && S.light > 0,
+      fx = Math.sin(me.ry),
+      fz = Math.cos(me.ry),
+      y = me.y,
+      tl = e.torch;
+    tl.intensity = lerp(tl.intensity, T ? (this.floor ? 26 : 24) * (S.light < 12 ? 0.5 + Math.random() * 0.4 : 1) : 0, 0.2);
+    tl.position.set(me.px + fx * 0.3, y + 1.55, me.pz + fz * 0.3);
+    tl.target.position.set(me.px + fx * 6, y + 0.35, me.pz + fz * 6);
+    tl.distance = 20 + mod('light');
+    const A = this.aura;
+    A.x = me.px + 0.9;
+    A.y = y + (this.floor ? 3.9 : 4.4);
+    A.z = me.pz + 0.9;
+    const dark = this.floor ? 0.55 + this.night() * 0.3 : this.night();
+    A.int = (this.isHome() ? 15 : T ? 11 : 7) * dark * (this.floor ? 1.75 : 1.25);
+    if (this.mode === 'boj') A.int = A.int * 1.45 + (this.floor ? 8 : 2);
+    // u ohně ať svítí hlavně oheň, jinak by přebil jeho stíny
+    if (e.uOhne && !this.floor) A.int *= 0.4;
+    A.dist = this.floor ? (this.mode === 'boj' ? 13 : 10) : 13;
+    A.color = this.isHome() ? 0xffb870 : T ? 0xffd9a8 : 0x9fb8d6;
+    if (this.yard) {
+      this.flowing = this.mode === 'volno' && this.atYard();
+      if (this.yver !== this.yard.ver) this.solids();
+      if (this.flowing) {
+        const k = Math.min(0.12, dt * SPD.k),
+          fast = this.rd ? 1 : this.fast;
+        this.okoliDvora();
+        if (!(S.t < (this.c.stoji || 0))) for (let i = 0; i < fast; i++) this.yard.step(k, this.yspeed());
+        this.fT += k * 0.5 * fast;
+        if (this.fT >= 0.25) {
+          const m = this.fT;
+          this.fT = 0;
+          this.pass(m, { flow: true });
+          if ((this.gT = (this.gT + 1) % 4) === 0) {
+            this.checkGoals();
+            hlidejNormu(this);
+          }
+        }
+      }
+      this.ytick(dt);
+      this.yv.tick(dt, this.flowing);
+    }
+    if (this.floor) {
+      this.floor.view(this.visRooms, this.curRoom, dt, this.mode === 'boj');
+      for (const u of this.units) u.a.setDim?.(1);
+    } else this.view.tick(dt);
+    WU.uP.value.set(me.px, y + 0.9, me.pz);
+    WU.uCutR.value = lerp(WU.uCutR.value, this.hidden() ? 4.4 : 0, 0.12);
+    let gx = me.px,
+      gz = me.pz,
+      boj = 1;
+    if (this.mode === 'boj') {
+      const f = (this as any).F?.foes.filter((u: Unit) => u.vis) || [];
+      if (f.length) {
+        const q = 0.34;
+        gx = lerp(gx, f.reduce((a: number, u: Unit) => a + u.px, 0) / f.length, q);
+        gz = lerp(gz, f.reduce((a: number, u: Unit) => a + u.pz, 0) / f.length, q);
+        // přiblížit tak, aby se celá šarvátka vešla i s kusem okolí
+        let r = Math.hypot(me.px - gx, me.pz - gz);
+        for (const u of f) r = Math.max(r, Math.hypot(u.px - gx, u.pz - gz));
+        const b = this.basePpm();
+        boj = clamp(Math.min(e.w, e.h * 1.5) / (r * 2.1 + 9) / b, 0.92, 1.42);
+      }
+    }
+    if (this.scena) e.goal.set(this.scena.x, this.scena.y ?? 0.9, this.scena.z);
+    else if (this.cam) e.goal.set(this.cam.x, 0.9, this.cam.z);
+    else e.goal.set(gx, y + (this.floor ? 0.6 : 0.9), gz);
+    e.ppmGoal = this.scena
+      ? this.scena.ppm
+      : this.basePpm() * this.zoom * boj * (this.cam ? (this.e.w < 700 ? 1.22 : 0.84) : this.rd && !this.floor && this.mode === 'volno' ? 0.82 : 1);
+    this.ring.position.set(me.px, y + 0.04, me.pz);
+    const m = this.mark.material as any;
+    m.opacity = Math.max(0, m.opacity - dt * 1.1);
+    this.mark.scale.setScalar(1 + (1 - m.opacity) * 0.5);
+    this.sit -= dt;
+    if (this.sit < 0) {
+      this.sit = 4;
+      if (this.mode === 'volno') this.music();
+    }
+  }
+  private gT = 0;
+  checkGoals() {}
+  /** Obrana a nájezdy, běží s dvorem. */ ytick(dt: number) {
+    void dt;
+  }
+  /** Stojí mezi kamerou a hráčem dům nebo velká věc? */
+  private hidden() {
+    if (this.floor || this.cam) return false;
+    const me = this.me,
+      L = this.city.lvl;
+    for (let k = 1; k < 34; k++) {
+      const x = Math.floor(me.px + k),
+        z = Math.floor(me.pz + k);
+      if (!L.in(x, z)) return false;
+      if (!L.solid[L.i(x, z)] || L.low[L.i(x, z)]) continue;
+      const b = this.city.blds.find(b => x >= b.x && z >= b.z && x < b.x + (b.dir ? b.D : b.L) && z < b.z + (b.dir ? b.L : b.D));
+      if ((b ? b.floors * FH + 1 : 2.6) > 1 + k * 0.92) return true;
+    }
+    return false;
+  }
+  basePpm() {
+    const m = Math.min(this.e.w, this.e.h * 1.5);
+    return this.floor ? clamp(m / 17.5, 27, 86) : clamp(m / 28, 18, 52);
+  }
+  fstep: (u: Unit) => void = () => {};
+  private ustep = (u: Unit) => {
+    umim.doslapl(this, u);
+    u.vis = this.sees(u) || (this.floor == null && u.dist(this.me) < 3);
+  };
+  /** Co dělají ostatní, když se nebojuje. */
+  private idle(u: Unit, dt: number) {
+    u.vis = this.sees(u);
+    if (u.crew) return zaMnou(this, u);
+    u.t -= dt;
+    const h = this.floor && this.house(this.floor.b.id, this.floor.sec),
+      ten = u.a.look.kind === 'najemnik',
+      d = u.dist(this.me);
+    if (u.greet > 0 && u.greet < 2) {
+      u.greet += dt / 5;
+      if (u.greet >= 1 && u.greet < 2) {
+        u.greet = 3;
+        if (this.rule('pozdrav')) this.calm(-14, 'Nepozdravil jsi', 'talk');
+      }
+    }
+    if (ten && u.side === 'zly' && u.vis && h && (h.klid < 60 || u.angry)) {
+      if (u.st === 'sedi') {
+        u.st = 'zira';
+        u.moving = true;
+      }
+      if (h.klid < 30 || u.angry) {
+        if (d <= 6 && this.lvl.los([u.x, u.z], [this.me.x, this.me.z])) {
+          this.alarm(u);
+          return;
+        }
+      }
+      u.face(this.me.x, this.me.z);
+      if (d > 3 && !u.path.length && u.t < 0) {
+        const p = this.lvl.path([u.x, u.z], [this.me.x, this.me.z], { near: true, busy: this.occu });
+        if (p) u.goto(p.slice(0, 2));
+        u.t = 2.2;
+      }
+      return;
+    }
+    if (u.lure && !u.path.length) {
+      const p = this.lvl.path([u.x, u.z], u.lure, { near: true, shut: true, busy: this.occu });
+      if (p?.length) u.goto(p);
+      u.lure = undefined;
+      u.t = 14;
+      return;
+    }
+    if (u.st !== 'bloudi' && u.side !== 'druh') {
+      if ((u.npc || (ten && u.st === 'klid')) && u.vis && d < 7) u.face(this.me.x, this.me.z);
+      return;
+    }
+    if (u.t > 0 || u.path.length) return;
+    u.t = R.f(3, 9);
+    const C = u.home || this.around(u, 6);
+    if (!C.length) return;
+    const q = R.pick(C),
+      p = this.lvl.path([u.x, u.z], q, { busy: this.occu, max: 900 });
+    if (p && p.length < 14) u.goto(p);
+    if (u.side === 'zly') this.sense();
+  }
+  occu = (x: number, z: number) => (this.me.x === x && this.me.z === z) || this.units.some(u => u.st !== 'mrtvy' && u.x === x && u.z === z);
+  private around(u: Unit, r: number): P2[] {
+    const o: P2[] = [];
+    for (let i = 0; i < 8; i++) {
+      const x = u.x + R.int(-r, r),
+        z = u.z + R.int(-r, r);
+      if (this.lvl.free(x, z)) o.push([x, z]);
+    }
+    return o;
+  }
+  save() {
+    if (this.mode === 'konec') return;
+    if (!this.floor) this.packSeen();
+    save();
+  }
+}
+export { PROPS, TRAIT, FH, E_OPEN, maxAp };
+export type { Bld };
