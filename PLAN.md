@@ -190,7 +190,7 @@ Pět robotů s různým stylem hrálo celou hru znovu a znovu. Po přestavbě to
 |---|---|
 | **Repo** | [github.com/Garon92/SovietExperience](https://github.com/Garon92/SovietExperience), hra i nástroje, kterými vznikla |
 | **GitHub Pages** | hra se po každé změně sama vyzkouší, sestaví a nahraje; limit 100 GB za měsíc vystačí asi na 11 tisíc načtení |
-| **Rozehraná hra** | každá adresa má vlastní uložené hry; přenáší se souborem z nastavení |
+| **Rozehraná hra** | každá adresa má vlastní uložené hry; v nastavení jde uložit do souboru a jinde na titulu nahrát |
 | **Spoilery** | soubory s příhodami jsou označené, ať si v kódu nikdo nic neprozradí omylem |
 | **Licence** | MIT pro kód, obrázky i hudbu; ikony (CC BY 3.0), písma (OFL) a three.js (MIT) mají vlastní |
 | **Symboly** | srp a kladivo ve hře nejsou, ani vůdci a propaganda; od roku 2026 je v Česku trestná propagace komunistického hnutí (§ 403), díla pro umění a vzdělávání mají výjimku (§ 403b) |

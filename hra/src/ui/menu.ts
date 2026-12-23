@@ -222,12 +222,11 @@ function ven(ui: Ui) {
     }
   });
 }
-function dovnitr(ui: Ui) {
-  const e = ui.win(
-      'soubor',
-      `<div class="sou"><h2>Nahrát ze souboru</h2><input type="file" accept=".json,application/json,text/plain" style="display:none"><button class="bt" data-a="f">${ic('nahrat')}Vybrat soubor</button><textarea placeholder="nebo sem vlož zkopírovanou hru"></textarea><button class="bt g" data-a="o" disabled>${ic('check')}Hrát tuhle hru</button><div class="mono" style="font-size:15px;min-height:20px;color:#b3a67f"></div></div>`
-    ),
-    f = e.querySelector('input')!,
+const dovnitr = (ui: Ui) => vyberHru(ui.win('soubor', ''), s => nasad(ui, s));
+/** Výběr uložené hry ze souboru nebo ze schránky. Je v nastavení i na titulu, kde ho otevře ten, kdo přichází odjinud. */
+export function vyberHru(e: HTMLElement, hotovo: (s: Save) => void) {
+  e.innerHTML = `<div class="sou"><h2>Nahrát ze souboru</h2><input type="file" accept=".json,application/json,text/plain" style="display:none"><button class="bt" data-a="f">${ic('nahrat')}Vybrat soubor</button><textarea placeholder="nebo sem vlož zkopírovanou hru"></textarea><button class="bt g" data-a="o" disabled>${ic('check')}Hrát tuhle hru</button><div class="mono" style="font-size:15px;min-height:20px;color:#b3a67f"></div></div>`;
+  const f = e.querySelector('input')!,
     ta = e.querySelector('textarea')!,
     ok = e.querySelector('[data-a="o"]') as HTMLButtonElement,
     zp = e.querySelector('.mono') as HTMLElement;
@@ -246,13 +245,17 @@ function dovnitr(ui: Ui) {
     ev.stopPropagation();
     const a = ((ev.target as HTMLElement).closest('[data-a]') as HTMLElement)?.dataset.a;
     if (a === 'f') f.click();
-    else if (a === 'o' && s) nasad(ui, s);
+    else if (a === 'o' && s) hotovo(s);
   });
 }
-const nasad = (ui: Ui, s: Save) => {
+/** Nahraná hra se stane tou rozehranou. */
+export const prevezmi = (s: Save) => {
   s.last = Date.now();
   setRaw(s);
   setS(s);
+};
+const nasad = (ui: Ui, s: Save) => {
+  prevezmi(s);
   ui.close();
   ui.odZnova();
 };

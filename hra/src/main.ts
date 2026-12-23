@@ -39,7 +39,7 @@ import { MAPCSS } from './ui/mapa';
 import { GARCSS } from './ui/garaz';
 import { MOCCSS } from './ui/moc';
 import { BATCSS } from './ui/batoh';
-import { MENCSS, meritko, volby, klavesyOkno } from './ui/menu';
+import { MENCSS, meritko, volby, klavesyOkno, vyberHru, prevezmi } from './ui/menu';
 import { Ukazatel, naCo } from './ui/ukazatel';
 import { jed } from './ui/kit';
 import { semeno, misto } from './data/mista';
@@ -269,7 +269,7 @@ async function titleScreen() {
   for (let i = 0; i < 4; i++) setTimeout(() => audio.sfx('static', { vol: 0.12, rate: 1.6 }), 200 + i * 330);
   await wait(1500);
   const m = el(
-    `<div class="mn">${old ? `<button class="bt g" data-g="go">${ic('bulb')}Pokračovat · den ${dayN(old.t)}</button>` : ''}<button class="bt ${old ? '' : 'g'}" data-g="new">${ic(old ? 'boots' : 'bulb')}Nová hra</button></div>`
+    `<div class="mn">${old ? `<button class="bt g" data-g="go">${ic('bulb')}Pokračovat · den ${dayN(old.t)}</button>` : ''}<button class="bt ${old ? '' : 'g'}" data-g="new">${ic(old ? 'boots' : 'bulb')}Nová hra</button>${old ? '' : `<button class="bt" data-g="soubor">${ic('nahrat')}Nahrát ze souboru</button>`}</div>`
   );
   m.style.animation = 'fd .8s both';
   t.append(m);
@@ -280,7 +280,8 @@ async function titleScreen() {
     if (b.dataset.g === 'go') {
       setS(loadRaw()!);
       start(t, false);
-    } else choose(t);
+    } else if (b.dataset.g === 'soubor') nahraj(t);
+    else choose(t);
   });
 }
 /** Hra uložená na claude.ai z jiného zařízení. */
@@ -311,6 +312,32 @@ setInterval(() => {
     () => cloudTake(s.last)
   );
 }, 700);
+/** Hra ze souboru rovnou z titulu: pro toho, kdo přichází z jiné adresy nebo z jiného počítače. */
+function nahraj(t: HTMLElement) {
+  const V = [...t.querySelectorAll('.lg,.mn')] as HTMLElement[],
+    o = el(`<div class="chs"><div class="w pl"><button class="ib x">${ic('x')}</button><div class="in"></div></div></div>`),
+    zpet = () => {
+      removeEventListener('keydown', esc);
+      o.remove();
+      for (const v of V) v.style.display = '';
+    },
+    esc = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') zpet();
+    };
+  for (const v of V) v.style.display = 'none';
+  t.append(o);
+  addEventListener('keydown', esc);
+  o.addEventListener('click', ev => {
+    if (ev.target !== o && !(ev.target as HTMLElement).closest('.x')) return;
+    audio.sfx('close');
+    zpet();
+  });
+  vyberHru(o.querySelector('.in')!, s => {
+    removeEventListener('keydown', esc);
+    prevezmi(s);
+    start(t, false);
+  });
+}
 /** Nová hra: nejdřív pas. */
 function choose(t: HTMLElement) {
   const lg = t.querySelector('.lg') as HTMLElement,

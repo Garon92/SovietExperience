@@ -39,7 +39,7 @@ Všechno jde myší. Tyhle klávesy to zrychlí:
 
 ## Uložená hra
 
-Ukládá se sama do prohlížeče, ve kterém hraješ. Na jiný počítač ji přeneseš v nastavení: **Uložit do souboru** a tam **Nahrát ze souboru**.
+Ukládá se sama do prohlížeče, ve kterém hraješ. Jinam ji přeneseš souborem: v nastavení dej **Uložit do souboru** a na novém místě hned na úvodní obrazovce **Nahrát ze souboru**.
 
 ## Spuštění u sebe
 
@@ -53,8 +53,7 @@ npm run dev
 
 Hra poběží na <http://localhost:5183>. `npm run build` ji složí do jediného souboru HTML, který jde hrát i bez internetu. Jak je kód postavený, popisuje [SPEC.md](hra/SPEC.md).
 
-> [!WARNING]
-> **Spoilery.** Příhody, tajemství a šéfové jsou v kódu čitelné. Soubory, které je prozrazují, na to mají hned nahoře upozornění.
+> **Pozor, spoilery.** Příhody, tajemství a šéfové jsou v kódu čitelné. Soubory, které něco prozrazují, mají na prvním řádku upozornění.
 
 ## Licence
 
