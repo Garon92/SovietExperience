@@ -35,6 +35,12 @@ for (const [f, t] of Object.entries(T)) {
 }
 let zle = 0;
 for (const [k, F] of Object.entries(volne)) {
+  // stejné jméno ve dvou oknech: obě si ho kreslí po svém a vyhraje to, které se načte později
+  const dva = [...F].filter(f => f !== 'css.ts' && f !== 'ui.ts' && html[k]?.has(f));
+  if (dva.length > 1) {
+    zle++;
+    console.log(`třída .${k}: stejné jméno mají ${dva.join(' a ')}`);
+  }
   // css.ts je společný a ui.ts kreslí obrázky věcí pro všechna okna
   if (F.has('css.ts') || F.has('ui.ts')) continue;
   for (const f of html[k] || [])
