@@ -1,7 +1,11 @@
 // Malá okénka u dveří, u vchodu a nad lidmi: co všechno s tím jde udělat, s jakou šancí a proč.
+import { jmeno } from '../game/people';
+import { napadni } from '../game/misto';
+import { jmenoPatra } from '../world/domy';
+import { mn } from '../core/rod';
 import type { Ui } from './ui';
 import { halaOkno } from './tovarna';
-import type { Door } from '../world/level';
+import type { Box, Door } from '../world/level';
 import type { Flat } from '../world/interior';
 import type { Unit } from '../game/units';
 import type { Entry } from '../world/estate';
@@ -10,7 +14,7 @@ import { FOES } from '../data/rules';
 import * as umim from '../game/umim';
 import { porazka, dal } from '../game/porazka';
 import { audio } from '../audio/audio';
-import { el, ic, pct } from './kit';
+import { el, ic, pct, dni } from './kit';
 import type { Volba } from '../game/umim';
 /** Jedna možnost jako tlačítko; vysvětlivka rozepíše, z čeho je šance. */
 export const volba = (v: Volba) =>
@@ -23,11 +27,11 @@ export const volba = (v: Volba) =>
     )}">${ic(v.ic)}${v.cs}${v.no ? `<small>${v.no}</small>` : v.pozn ? `<small style="${v.zle ? 'color:#ff9a7a' : ''}">${v.pozn}</small>` : ''}${v.p != null && !v.no ? pct(v.p) : ''}</button>`;
 export function dverePop(U: Ui, d: Door, f: Flat) {
   const G = U.G,
-    [hi, ht] = um('zamSluch') ? ['ear', umim.kdoTam(G, d)] : U.hear(d),
     e = U.popAt([d.x + 0.5, G.lvl.y + 1.4, d.z + 0.5], '', 'door');
   let msg = '';
   const draw = () => {
     if (!G.floor) return;
+    const [hi, ht] = um('zamSluch') ? ['ear', umim.kdoTam(G, d)] : U.hear(d);
     e.innerHTML = `<div class="plate"><b>${d.no ?? f.no}</b>${d.brick ? 'zazděno' : f.name}<span>${ic(hi)}${ht}</span></div>${msg ? `<div class="sp pp" style="min-height:0;padding:7px 11px;font-size:16px;margin-bottom:7px">${msg}</div>` : ''}<div class="op">${umim
       .dvere(G, d)
       .map(volba)
@@ -49,7 +53,34 @@ export function dverePop(U: Ui, d: Door, f: Flat) {
       if (U.cur === 'door') U.close();
       return;
     }
-    msg = ({ nikdo: 'Ticho.', sum: 'Šššš… nikdo neotevírá.', nekdo: 'Někdo tam je. Mlčí.', nic: '' } as any)[r || ''] || '';
+    msg = ({ nikdo: 'Nikdo se neozval.', sum: 'Šššš… Někdo tam je, ale neotevře.', nekdo: 'Něco se tam pohnulo.', nic: '' } as any)[r || ''] || '';
+    if (e.isConnected) draw();
+  });
+}
+/** Zamčený trezor, hrob nebo kamenná rakev: co se s tím dá dělat. */
+export function trezorPop(U: Ui, b: Box) {
+  const G = U.G,
+    e = U.popAt([b.x + b.w / 2, G.lvl.y + 1.2, b.z + b.d / 2], '', 'door'),
+    draw = () => {
+      const [i, cs, L] = umim.schranka(G, b);
+      e.innerHTML = `<h3>${ic(i)}${cs}</h3><div class="op">${L.map(volba).join('')}</div>`;
+      U.refit(e);
+    };
+  draw();
+  e.addEventListener('click', async ev => {
+    ev.stopPropagation();
+    const t = (ev.target as HTMLElement).closest('[data-o]') as HTMLButtonElement;
+    if (!t || t.disabled || G.lock || G.mode !== 'volno') return;
+    e.style.pointerEvents = 'none';
+    e.style.opacity = '.25';
+    const ok = await G.trezorDo(b, t.dataset.o!);
+    e.style.pointerEvents = '';
+    e.style.opacity = '';
+    if (ok) {
+      if (U.cur === 'door') U.close();
+      if (ok !== 'hotovo') void G.search(b, false, true);
+      return;
+    }
     if (e.isConnected) draw();
   });
 }
@@ -64,7 +95,7 @@ export function oknoPop(U: Ui, en: Entry, k: string) {
         ic: 'target',
         t: 'Jeden náboj a světlo zhasne.',
         no: p ? '' : 'chce to pušku a náboj',
-        pozn: `${+k.split('/')[2] + 1}. patro`
+        pozn: jmenoPatra(+k.split('/')[2])
       },
       { id: 'dovnitr', cs: 'Vejít', ic: 'door', t: 'O hlídce víš. Ona o tobě zatím ne.' }
     ],
@@ -83,6 +114,7 @@ export function oknoPop(U: Ui, en: Entry, k: string) {
   });
 }
 export function vchodPop(U: Ui) {
+  if (!U.G.floor) return;
   const G = U.G,
     F = G.floor!,
     p = F.exit?.[1] || [G.me.x, G.me.z],
@@ -91,7 +123,7 @@ export function vchodPop(U: Ui) {
   const draw = () => {
     const top = (F.b.top?.[F.sec] ?? F.b.floors) - 1;
     e.innerHTML = patra
-      ? `<h3>${ic('up')}Do kterého patra?</h3><div class="gr" style="max-width:260px">${Array.from({ length: top }, (_, i) => `<button class="bt" style="min-width:56px" data-f="${i + 1}">${i + 2}.</button>`).join('')}</div>`
+      ? `<h3>${ic('up')}Do kterého patra?</h3><div class="gr" style="max-width:260px">${Array.from({ length: top }, (_, i) => `<button class="bt" style="min-width:56px" data-f="${i + 1}">${i + 1}.</button>`).join('')}</div>`
       : `<h3>${ic('keys')}Vchod</h3><div class="op">${umim.vchod(G).map(volba).join('')}</div>`;
     U.refit(e);
   };
@@ -125,12 +157,12 @@ export function nadPop(U: Ui, u: Unit) {
     L: Volba[] = [];
   if (u.side === 'npc') L.push({ id: 'mluvit', cs: 'Promluvit', ic: 'talk', t: 'Slovo ještě nikoho nezabilo.' });
   else L.push({ id: 'boj', cs: 'Zaútočit', ic: 'swords', t: u.angry ? 'Čeká to.' : 'Začínáš první.' });
-  const za = umim.zezadu(G, u) ? ' Stojíš mu za zády.' : ' Zezadu to vyjde vždycky.';
+  const za = umim.zezadu(G, u) ? ` Stojíš ${u.npc?.f ? 'jí' : 'mu'} za zády.` : ' Zezadu to vyjde vždycky.';
   if (umim.smiOmracit(G, u)) L.push({ id: 'omracit', cs: 'Omráčit', ic: 'sleep', t: 'Potichu, bez boje.' + za, p: umim.sanceOmracit(G, u) });
   if (umim.smiOkrast(G, u)) L.push({ id: 'okrast', cs: 'Sáhnout do kapsy', ic: 'hand', t: 'Peníze a jedna věc.', p: umim.sanceOkrast(G, u) });
   const e = U.popAt(
     [u.px, u.y + 1.9, u.pz],
-    `<h3>${ic(u.side === 'npc' ? 'people' : 'skull')}${u.name || (u.npc ? (u.npc.known ? u.npc.name : 'Neznámý člověk') : FOES[u.foe!.id].cs)}</h3><div class="op">${L.map(volba).join('')}</div>`,
+    `<h3>${ic(u.side === 'npc' ? 'people' : 'skull')}${u.name || (u.npc ? jmeno(u.npc) : FOES[u.foe!.id].cs)}</h3><div class="op">${L.map(volba).join('')}</div>`,
     'nad'
   );
   e.addEventListener('click', ev => {
@@ -139,7 +171,7 @@ export function nadPop(U: Ui, u: Unit) {
     if (!o || G.lock || G.mode !== 'volno') return;
     U.close();
     if (o === 'mluvit') G.talk(u);
-    else if (o === 'boj') G.fight(true);
+    else if (o === 'boj') napadni(G, u);
     else if (o === 'omracit') umim.omrac(G, u);
     else umim.okrad(G, u);
   });
@@ -184,7 +216,12 @@ export function konecOkno(U: Ui) {
   U.wn.className = 'on';
   U.wn.style.background = '#000';
   const e = el(
-    `<div class="phr"><i>${ic('hrob')}</i><h1>${S.name || 'Bez jména'}</h1><p>${Math.floor(S.t / 1440) + 1} dní · ${Object.values(S.cities).reduce((a, c) => a + c.own.length, 0)} oken · ${st.zabito || 0} soupeřů</p><button class="bt" data-o="stafeta">${ic('people')}Předat štafetu</button></div>`
+    `<div class="phr"><i>${ic('hrob')}</i><h1>${S.name || 'Bez jména'}</h1><p>${dni(Math.floor(S.t / 1440) + 1)} · ${mn(
+      Object.values(S.cities).reduce((a, c) => a + c.own.length, 0),
+      'okno',
+      'okna',
+      'oken'
+    )} · ${mn(st.zabito || 0, 'soupeř', 'soupeři', 'soupeřů')}</p><button class="bt" data-o="stafeta">${ic('people')}Předat štafetu</button></div>`
   );
   U.wn.append(e);
   e.querySelector('button')!.addEventListener('click', ev => {
@@ -197,6 +234,6 @@ export function konecOkno(U: Ui) {
   void dnes;
 }
 export const VCHCSS = `
-.phr{text-align:center;pointer-events:auto;animation:fd 1.6s both;max-width:min(560px,92vw)}.phr>i{display:block;font-size:64px;color:#a33a26;filter:drop-shadow(0 0 22px rgba(200,60,30,.35))}.phr h1{font-size:clamp(30px,5.4vw,60px);color:#e2cfa4;margin:6px 0 8px;text-shadow:0 3px 18px #000}.phr p{font:19px 'PT Sans Narrow';color:#a99d7e;margin:0 0 18px}.phl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:20px}.phl span{display:flex;align-items:center;gap:8px;padding:7px 12px;background:rgba(120,44,28,.28);border:1px solid rgba(200,96,64,.35);border-radius:3px;font:16px 'PT Sans Narrow';color:#e8c7ae}.phr .op{max-width:420px;margin:0 auto;text-align:left}.phr>.bt{margin:0 auto;min-width:200px}
+.phr{text-align:center;pointer-events:auto;animation:fd 1.6s both;max-width:min(560px,92vw)}.phr>i{display:flex;justify-content:center;font-size:64px;color:#a33a26;filter:drop-shadow(0 0 22px rgba(200,60,30,.35))}.phr h1{font-size:clamp(30px,5.4vw,60px);color:#e2cfa4;margin:6px 0 8px;text-shadow:0 3px 18px #000}.phr p{font:19px 'PT Sans Narrow';color:#a99d7e;margin:0 0 18px}.phl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:20px}.phl span{display:flex;align-items:center;gap:8px;padding:7px 12px;background:rgba(120,44,28,.28);border:1px solid rgba(200,96,64,.35);border-radius:3px;font:16px 'PT Sans Narrow';color:#e8c7ae}.phr .op{max-width:420px;margin:0 auto;text-align:left}.phr>.bt{margin:0 auto;min-width:200px}
 #uc{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;max-width:250px}#uc i{display:flex;align-items:center;gap:3px;height:22px;padding:0 6px 0 4px;border-radius:3px;font:12px 'PT Mono';font-style:normal;color:#ffcfae;background:rgba(96,32,20,.82);border:1px solid rgba(220,110,70,.4)}#uc i.d{color:#dff0b8;background:rgba(46,62,24,.82);border-color:rgba(150,190,90,.4)}#uc i svg{width:15px;height:15px}
 `;

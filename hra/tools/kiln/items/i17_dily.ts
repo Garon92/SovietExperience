@@ -20,7 +20,6 @@ import {
   tor,
   cr,
   rect,
-  fil,
   paint,
   cnv,
   txt,

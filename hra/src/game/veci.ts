@@ -1,0 +1,50 @@
+// Věci u sebe, ve skladu a v autech: kam se dají přendat a jak se batoh srovná jedním tlačítkem.
+import type { Hra } from './base';
+import type { St } from '../core/state';
+import { S, it, add, take, nosit, val } from '../core/state';
+import { autaTu, type Kam } from './obchod';
+
+/** Kam jde z batohu přendávat: doma sklad a auta před domem, venku auto, u kterého hráč stojí. */
+export function vedle(G: Hra, auto?: string): Kam[] {
+  const A = autaTu();
+  if (G.isHome()) return ['sklad', ...A.map(a => a.id)];
+  if (G.floor) return [];
+  return A.filter(a => {
+    const v = G.vozy?.L.get(a.id);
+    return a.id === auto || (!!v && Math.hypot(v.x - G.me.x, v.z - G.me.z) < 14);
+  }).map(a => a.id);
+}
+/** Co se uklízí, i když o tom hráč nic neřekl: materiál, cennosti a výbava, kterou nemá na sobě. */
+const uklidit = (s: St) => !!it(s).slot || ['material', 'cennost'].includes(it(s).cat);
+const kusu = (i: string) => S.inv.reduce((a, s) => a + (s.i === i ? s.n : 0), 0);
+/** Srovná batoh se skladem: co má nosit, doplní; co přebývá, uklidí. */
+export function srovnej(): { dal: number; vzal: number; chybi: [string, number][] } {
+  let dal = 0,
+    vzal = 0;
+  const chybi: [string, number][] = [],
+    dej = (z: St[], kam: St[], s: St, n: number) => {
+      const x = n > 0 && take(z, s, n);
+      if (x) add(kam, x);
+      return x ? x.n : 0;
+    };
+  // horší kusy jdou pryč první, lepší se první berou
+  for (const s of [...S.inv].sort((a, b) => val(a) / a.n - val(b) / b.n)) {
+    const n = nosit(s.i);
+    if (n) dal += dej(S.inv, S.store, s, Math.min(s.n, kusu(s.i) - n));
+    else if (uklidit(s)) dal += dej(S.inv, S.store, s, s.n);
+  }
+  for (const [i, n] of Object.entries(S.nosit || {})) {
+    for (const s of S.store.filter(s => s.i === i).sort((a, b) => val(b) / b.n - val(a) / a.n))
+      vzal += dej(S.store, S.inv, s, Math.min(s.n, n - kusu(i)));
+    if (kusu(i) < n) chybi.push([i, n - kusu(i)]);
+  }
+  return { dal, vzal, chybi };
+}
+/** Zapamatuje si, co už hráč držel v ruce. */
+export function poznej() {
+  const Z = new Set(S.znam || []),
+    n = Z.size;
+  for (const L of [S.inv, S.store, Object.values(S.eq) as St[]]) for (const s of L) if (s) Z.add(s.i);
+  for (const a of S.auta || []) for (const s of (a.nak || []) as St[]) Z.add(s.i);
+  if (Z.size !== n) S.znam = [...Z];
+}

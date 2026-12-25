@@ -1,46 +1,17 @@
 // Přístroje a elektrika. Značky jsou vymyšlené (ptáci a kosmos).
 import * as THREE from 'three';
 import { I } from './reg';
-import {
-  M,
-  mod,
-  tin,
-  steel,
-  iron,
-  alu,
-  brass,
-  copper,
-  chrome,
-  paint as pmet,
-  wood,
-  leather,
-  cloth,
-  rubber,
-  bake,
-  plast,
-  glass,
-  liquid,
-  paper,
-  label
-} from './mats';
+import { M, mod, tin, steel, iron, alu, brass, copper, chrome, paint as pmet, leather, bake, plast, glass, paper, label } from './mats';
 import {
   grp,
   put,
   sub,
   lathe,
   ext,
-  shp,
   sweep,
-  rope,
   rbox,
   surf,
-  sdf,
-  sd,
-  puff,
-  round,
   warp,
-  crease,
-  paint,
   cyl,
   sph,
   tor,
@@ -51,16 +22,12 @@ import {
   arcTxt,
   age,
   tear,
-  blot,
   star,
   fb,
   n3,
-  rd,
   mix,
   ss,
   cl,
-  mixc,
-  rgb,
   rng,
   F,
   TAU,
@@ -68,9 +35,7 @@ import {
   D2R,
   fil,
   type P3,
-  type P2,
-  type Geo,
-  type Ctx
+  type P2
 } from './kit';
 import { lay } from './i04_zbrane';
 /** Rovná potištěná ploška ve výšce z. */

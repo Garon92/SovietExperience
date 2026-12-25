@@ -121,9 +121,6 @@ export class Stopy {
     q.z = z;
     q.l = -s;
   }
-  forget(id: object) {
-    this.last.delete(id);
-  }
 
   /** Dokreslí nové otisky; storm 0–1 určuje, jak rychle je zavane. */
   flush(r: THREE.WebGLRenderer, dt: number, storm: number) {

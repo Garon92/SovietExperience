@@ -1,0 +1,242 @@
+// Kde se která věc bere. Počítá se rovnou z kořisti, receptů, strojů a trhu, takže se s hrou nikdy nerozejde.
+import { ITEMS, LOOT } from './items';
+import { RECEPTY, Recept, VENKU_BERE, zbude } from './kraft';
+import { STAVBY, Lozisko, Rec } from './vyroba';
+import { ZBOZI } from './zbozi';
+import { FOES, SCRAP } from './rules';
+import { PROPS } from '../world/props';
+import { NEPRATELE } from './nepratele';
+import { patri } from './korist';
+import { KRAJ } from './kraje';
+/** Kam hráč sahá, česky. */
+export const TRUHLY: Record<string, string> = {
+  kuchyn: 'kuchyně',
+  lednice: 'lednice',
+  obyvak: 'obývák',
+  satnik: 'šatník',
+  botnik: 'botník',
+  postel: 'pod postelí',
+  knihy: 'knihovna',
+  koupelna: 'koupelna',
+  lekar: 'lékárnička',
+  dilna: 'dílna',
+  kufr: 'kufr',
+  krabice: 'krabice',
+  bedna: 'bedna',
+  trezor: 'trezor',
+  zbrane: 'skříň na zbraně',
+  zasoby: 'zásoby',
+  auto: 'vrak auta',
+  autobus: 'autobus',
+  odpad: 'popelnice',
+  kiosek: 'kiosek',
+  garaz: 'garáž',
+  vojsko: 'vojenská bedna',
+  schranky: 'schránky',
+  sklep: 'kolna',
+  trida: 'škola',
+  ordinace: 'ordinace',
+  kancelar: 'kancelář',
+  pult: 'obchod',
+  stroj: 'továrna',
+  skrinka: 'šatna',
+  oltar: 'kostel',
+  hrob: 'hřbitov',
+  uhlak: 'hromada uhlí',
+  nafta: 'sudy nafty',
+  obili: 'pytle obilí',
+  bavlna: 'pytle bavlny',
+  vino: 'sudy vína',
+  dzbany: 'hliněné džbány',
+  ovoce: 'stánek s ovocem',
+  siti: 'šicí stroj',
+  kozesiny: 'saně',
+  stavba: 'staveniště',
+  trafo: 'trafostanice',
+  naklad: 'nákladní vagon',
+  paluba: 'loď',
+  dul: 'důl',
+  archiv: 'archiv',
+  laborator: 'laboratoř',
+  kompoty: 'police kompotů',
+  brambory: 'hromada brambor',
+  kotel: 'varný kotel',
+  mrazak: 'mrazák',
+  pracka: 'pračka',
+  truhla: 'malovaná truhla',
+  jurta: 'jurta',
+  cajovna: 'čajovna',
+  bazar: 'tržní stánek',
+  kasa: 'pokladna',
+  straz: 'strážní budka',
+  pricna: 'vězení',
+  pocitac: 'sál s počítači',
+  zila: 'rudná žíla',
+  spaleniste: 'vyhořelý dům',
+  sarkofag: 'kamenná rakev',
+  kombajn: 'kombajn',
+  truhlarna: 'pila',
+  site: 'rybářské sítě',
+  sporak: 'sporák'
+};
+export interface Zdroj {
+  ic: string;
+  /** jak se to dělá: najít, vyrobit… */ jak: string;
+  cs: string;
+  r?: Recept;
+}
+/** Co stojí skoro v každém domě nebo ulici. Rada „hledej v kostele“ je k ničemu, když je to i v kuchyni. */
+const BEZNE = new Set(
+  'kuchyn sporak lednice obyvak satnik botnik postel knihy koupelna pracka siti krabice kufr schranky auto autobus odpad garaz sklep kiosek zasoby bedna dilna'.split(
+    ' '
+  )
+);
+const nej = new Map<string, [string, number][]>();
+/** Ve kterých skříních se na to narazí nejspíš, od nejlepší. Vzácná místa se počítají za třetinu. */
+export function lezi(i: string): [string, number][] {
+  let L = nej.get(i);
+  if (L) return L;
+  L = [];
+  const d = ITEMS[i];
+  for (const t in LOOT) {
+    if (!TRUHLY[t]) continue;
+    let w = 0,
+      c = 0;
+    for (const x of LOOT[t]) {
+      c += x[1];
+      if (x[0] === i) w += x[1];
+    }
+    if (d.kr && patri(i, t)) w += d.slot || d.q > 2 ? 0.5 : 1.4;
+    if (w) L.push([t, (w / c) * (BEZNE.has(t) ? 1 : 0.35)]);
+  }
+  L.sort((a, b) => b[1] - a[1]);
+  nej.set(i, L);
+  return L;
+}
+const male = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+const V = { ...FOES, ...NEPRATELE } as Record<string, { cs: string; stroj?: 1; boss?: 1; loot?: [string, number, number?][] }>;
+const vse = new Map<string, Zdroj[]>();
+/** Všechny cesty k věci, nejsnazší první. */
+export function odkudJe(i: string): Zdroj[] {
+  let Z = vse.get(i);
+  if (Z) return Z;
+  Z = [];
+  const d = ITEMS[i],
+    L = lezi(i).filter((x, j, A) => j < 3 && x[1] > A[0][1] * 0.3);
+  if (L.length) Z.push({ ic: 'search', jak: L[0][1] < 0.006 ? 'vzácně' : 'najdeš', cs: L.map(x => TRUHLY[x[0]]).join(', ') });
+  for (const r of RECEPTY)
+    if (r.out === i)
+      Z.push({
+        ic: 'hammer',
+        jak: 'vyrobíš',
+        cs: [...(VENKU_BERE[i] ? ['sníh zvenku'] : []), ...r.need.map(n => male(ITEMS[n[0]].cs) + (n[1] > 1 ? ' ' + n[1] : ''))].join(', '),
+        r
+      });
+  const H = new Set<Lozisko>();
+  for (const k in STAVBY)
+    for (const r of (STAVBY[k as 'pec']!.recs || []) as Rec[])
+      if (r.out === i) {
+        if (r.h) H.add(r.h as Lozisko);
+        else
+          Z.push({
+            ic: STAVBY[k as 'pec']!.ic,
+            jak: 'na dvoře',
+            cs: male(STAVBY[k as 'pec']!.cs) + (r.in.length ? ': ' + r.in.map(n => male(ITEMS[n[0]].cs)).join(', ') : '')
+          });
+      }
+  if (H.size) Z.push({ ic: 'lopata', jak: 'kopeš', cs: [...H].map(h => HALDU[h]).join(', ') });
+  const R = Object.keys(ITEMS).filter(x => zbude(x).some(n => n[0] === i));
+  if (R.length && !L.length)
+    Z.push({
+      ic: 'recycle',
+      jak: 'rozebereš',
+      cs: R.sort((a, b) => ITEMS[a].val - ITEMS[b].val)
+        .slice(0, 3)
+        .map(x => male(ITEMS[x].cs))
+        .join(', ')
+    });
+  // vypáčený nábytek: televize dá elektronku, vana železo, suť cihly
+  const N0 = Object.keys(SCRAP)
+    .filter(k => SCRAP[k].some(n => n[0] === i) && PROPS[k as 'stul'])
+    .sort((a, b) => SCRAP[b].find(n => n[0] === i)![1] - SCRAP[a].find(n => n[0] === i)![1]);
+  if (N0.length)
+    Z.splice(Math.min(1, Z.length), 0, {
+      ic: 'hammer',
+      jak: 'rozebereš',
+      cs: [...new Set(N0.map(k => male(PROPS[k as 'stul'].cs)))].slice(0, 3).join(', ')
+    });
+  if (ZBOZI.some(z => z.i === i)) Z.push({ ic: 'scales', jak: 'koupíš', cs: 'na každém trhu' });
+  // jen druhy běžných nepřátel; velitele ať si každý najde sám
+  const N = Object.values(V).filter(f => !f.boss && f.loot?.some(l => l[0] === i));
+  if (N.length && Z.length < 2)
+    Z.push({
+      ic: 'skull',
+      jak: 'mívá',
+      cs: N.slice(0, 3)
+        .map(f => male(f.cs))
+        .join(', ')
+    });
+  if (d.kr)
+    Z.push({
+      ic: 'map',
+      jak: 'hlavně',
+      cs: d.kr
+        .slice(0, 3)
+        .map(k => KRAJ[k]?.v || k)
+        .join(', ')
+    });
+  if (JINDE[i]) Z.push(JINDE[i]);
+  if (ULICE[i]) Z = [ULICE[i], ...Z.filter(z => z.jak !== ULICE[i].jak)];
+  if (!Z.length) Z.push({ ic: 'conv', jak: 'od lidí', cs: 'dostaneš nebo vyměníš' });
+  vse.set(i, Z);
+  return Z;
+}
+const HALDU: Record<Lozisko, string> = {
+  halda_uhli: 'haldu uhlí',
+  halda_srot: 'haldu šrotu',
+  halda_ruina: 'haldu suti',
+  halda_med: 'měděnou rudu',
+  halda_polom: 'polom',
+  halda_letadla: 'hřbitov letadel'
+};
+/** Co dá ulice a příroda: stojí v seznamu první. */
+const ULICE: Record<string, Zdroj> = {
+  drevo: { ic: 'sekera', jak: 'pokácíš', cs: 'strom, sekerou nebo pilou' },
+  voda: { ic: 'studna', jak: 'nabereš', cs: 'studna, pumpa, kašna' },
+  cihly: { ic: 'lopata', jak: 'rozebereš', cs: 'suť v domech i na ulici' },
+  pisek: { ic: 'lopata', jak: 'nabereš', cs: 'pískoviště, pytle písku' },
+  ryba: { ic: 'ryby', jak: 'nachytáš', cs: 'u řeky, chce to udici' }
+};
+/** Další cesty, které se z tabulek nepoznají. */
+const JINDE: Record<string, Zdroj> = {
+  esus: { ic: 'kotlik', jak: 'uvaříš', cs: 'v hrnci ze tří surovin' },
+  voda: { ic: 'vlocka', jak: 'rozpustíš', cs: 'v zimě sníh v hrnci' },
+  v_hvez: { ic: 'druzice', jak: 'pošle', cs: 'družice, sto za start' },
+  uran: { ic: 'penize', jak: 'koupíš', cs: 'výjimečně pod pultem' },
+  guma: { ic: 'kolo', jak: 'probereš', cs: 'staré pneumatiky na ulici' },
+  ropa: { ic: 'ropa', jak: 'stočíš', cs: 'čerpadlo nebo nádrž na ulici' },
+  cu: { ic: 'bolt', jak: 'odmotáš', cs: 'transformátor na ulici' },
+  obili: { ic: 'obili', jak: 'nabereš', cs: 'silo' },
+  med: { ic: 'vcely', jak: 'vybereš', cs: 'včelí úly' },
+  caj: { ic: 'cup', jak: 'natrháš', cs: 'čajovník' },
+  bavlna: { ic: 'bavlna', jak: 'natrháš', cs: 'bavlníkové pole' },
+  vino: { ic: 'hrozny', jak: 'sklidíš', cs: 'vinice' },
+  brambory: { ic: 'obili', jak: 'sklidíš', cs: 'zelný záhon' },
+  cibule: { ic: 'obili', jak: 'sklidíš', cs: 'zelný záhon, skleník' }
+};
+/** Dvě nejsnazší cesty do řádku vysvětlivky. */
+export const odkudKratce = (i: string): string => {
+  const Z = odkudJe(i);
+  return Z.slice(0, 2)
+    .map(z =>
+      z.jak === 'vyrobíš'
+        ? 'vyrobíš'
+        : z.jak === 'najdeš' || (z.jak === 'koupíš' && z.ic === 'scales')
+          ? z.cs
+          : z.jak === 'na dvoře'
+            ? 'dvůr: ' + z.cs.split(':')[0]
+            : z.jak + ': ' + z.cs
+    )
+    .filter((x, j, A) => A.indexOf(x) === j)
+    .join(' · ');
+};

@@ -11,6 +11,8 @@ import { maDomov } from './svet';
 import { zapis } from './denik';
 /** Kolik minut práce dvora se vejde do dne, kdy na něj nikdo nedohlíží. */
 export const MIN_DEN = 14.4;
+/** Kolik minut práce udělá dvůr v cizím městě za den; lidé u strojů pomáhají i bez tebe. */
+export const denK = (c: City) => MIN_DEN * (1 + Math.min(0.6, c.crew.filter(q => q.job === 'vyrabi').length * 0.15));
 const kus = (i: string) => it(i).stack || 1;
 /** Kolik krabiček jedné věci se vejde do skladů na dvoře. */
 export const kapDvora = (c: City) => 60 + 60 * (c.yard?.m || []).filter(m => m.k === 'sklad' && m.hp > 0).length;
@@ -57,8 +59,7 @@ export function denDvoru(G: Hra, N: string[], cesta = false) {
   for (const [id, c] of Object.entries(S.cities)) {
     if ((id === S.city && !cesta) || !c.tok || !c.yard?.m.length) continue;
     const L = skladV(id)!,
-      // lidé u strojů pracují i bez tebe
-      k = MIN_DEN * (1 + Math.min(0.6, c.crew.filter(q => q.job === 'vyrabi').length * 0.15));
+      k = denK(c);
     // co dvůr bral ze skladu, tam musí být
     let f = 1;
     for (const [i, t] of Object.entries(c.tok)) if (t < 0) f = Math.min(f, has(L, i) / kus(i) / (-t * k));

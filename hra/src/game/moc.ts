@@ -1,4 +1,5 @@
 // Moc: rozsvěcení měst, jejich pět čísel a problémy, pánové krajů, frakce, velké stavby, osady a pětiletky.
+import { znamDum } from './misto';
 import type { Hra } from './base';
 import {
   S,
@@ -35,7 +36,7 @@ import { CITIES, MESTO, City as MestoD } from '../data/cities';
 import { KRAJ, KRAJE } from '../data/kraje';
 import { VYZKUM } from '../data/vyroba';
 import { misto, obecM, kMestu, jeMale, casti, DRUH, Male } from '../data/mista';
-import { HLAVNI, DAR, FRAKCE, FR, STUPNE_F, CISLA, Cislo5, VYH, STAVBY5, ST5, Stavba5, PLANY5, P5, HODNOSTI } from '../data/moc';
+import { HLAVNI, DAR, FRAKCE, FR, STUPNE_F, CISLA, Cislo5, VYH, ST5, Stavba5, PLANY5, P5, HODNOSTI } from '../data/moc';
 import { PROBLEMY, PROBL, Problem } from '../data/problemy';
 import { SEFOVE } from '../data/nepratele';
 import { SPRAVCI } from '../data/spravci';
@@ -211,7 +212,6 @@ export function nejblizsiSvetlo(id: string): string | undefined {
   }
   return o;
 }
-export const cenaCs = (L: N) => L.map(([i, n]) => `${ITEMS[i].cs}=${poRuce(i)} z ${n}=${poRuce(i) >= n ? 1 : 0}`).join(';');
 export const mamNa = (L: N) => L.every(([i, n]) => poRuce(i) >= n);
 export const vezmi = (L: N) => L.forEach(([i, n]) => zPoRuky(i, n));
 export function postavVedeni(G: Hra, id: string): boolean {
@@ -412,6 +412,71 @@ export function cile(id: string): Record<Cislo5, { v: number; z: [string, number
   ]);
   return o;
 }
+/** Co by lidem pomohlo: které číslo to zvedne (u strachu srazí), o kolik a kam pro to jít. */
+export interface Rada {
+  co: Cislo5;
+  o: number;
+  t: string;
+  pod: string;
+  kam?: 'trh' | 'stavby' | 'dum' | 'panske';
+  /** dům, který stojí za to zabrat */ dum?: number;
+}
+const DUM_DA: [string, Cislo5, number, string][] = [
+  ['gastronom', 'jidlo', 8, 'Zabrat gastronom'],
+  ['kotelna', 'teplo', 14, 'Zabrat kotelnu'],
+  ['kasarna', 'strach', 9, 'Zabrat kasárna'],
+  ['veznice', 'strach', 8, 'Zabrat vězení'],
+  ['hotel', 'lide', 7, 'Zabrat hotel']
+];
+export function rady(G: Hra, id: string): Rada[] {
+  const c = hlavniZ(id)!,
+    m = M(id),
+    o = obecM(id),
+    x = cisla(c),
+    L: Rada[] = [],
+    /** na trhu je zboží tak akorát, když vydrží dvacet dní */ CIL = 20,
+    zbozi = (co: Cislo5, z: string, k: number) => {
+      const d = svaz().zasobaDni(o, z);
+      if (d >= CIL - 3) return;
+      const n = Math.ceil((svaz().potrebaDne(o, z) * (CIL - d)) / ZB[z].ks);
+      L.push({
+        co,
+        o: (50 * Math.pow(CIL / 20, 0.6) - zas(id, z)) * k,
+        t: `Dovézt ${ZB[z].cs.toLowerCase()}`,
+        pod: `vydrží ${d < 1.5 ? 'den' : `${Math.round(d)} ${d < 4.5 ? 'dny' : 'dní'}`}, chybí ${n} ${n === 1 ? 'bedna' : n < 5 ? 'bedny' : 'beden'}`,
+        kam: 'trh'
+      });
+    };
+  zbozi('jidlo', 'obili', 0.72);
+  zbozi('jidlo', 'ryby', 0.28);
+  zbozi('teplo', 'uhli', 0.55);
+  zbozi('teplo', 'drevo', 0.45);
+  const st = sit(m.kraj);
+  if (S.svit?.[o]! > 0 && st.ma < st.chce)
+    L.push({ co: 'proud', o: 58 * (1 - st.ma / st.chce), t: 'Přidat proud', pod: `kraji chybí ${Math.ceil(st.chce - st.ma)} kW`, kam: 'stavby' });
+  if (!pan(m.kraj)) L.push({ co: 'strach', o: 12, t: 'Zbavit se pána kraje', pod: `${SEFOVE[m.kraj].cs}, ${M(HLAVNI[m.kraj]).cs}`, kam: 'panske' });
+  const pov = S.pov['m:' + o] || 0;
+  if (pov < 60)
+    L.push({
+      co: 'strach',
+      o: (60 - pov) * 0.16,
+      t: 'Udělat si lepší jméno',
+      pod: `pověst ${pov < 0 ? '−' : ''}${Math.abs(Math.round(pov))}: úkoly z nástěnky, zakázky, sliby`
+    });
+  // domy, které hráč zná a ještě mu nepatří
+  if (obecM(S.city) === o && G.city)
+    for (const [d, co, n, t] of DUM_DA) {
+      if (zaznamy(id).some(q => q.druhy?.includes(d))) continue;
+      const b = G.city.blds.find(q => q.kind === d && G.view && znamDum(G, q));
+      if (b) L.push({ co, o: n, t, pod: 'vyčisti dům a vyvěs vlajku', kam: 'dum', dum: b.id });
+    }
+  // nejdřív to, co pomůže nejvíc tam, kde je nejhůř
+  const zle = (q: Rada) => (q.co === 'strach' ? x.strach : 100 - x[q.co]) / 100;
+  return L.filter(q => q.o >= 2)
+    .sort((a, b) => b.o * (0.4 + zle(b)) - a.o * (0.4 + zle(a)))
+    .filter((q, i, A) => A.slice(0, i).filter(a => a.co === q.co).length < 2)
+    .slice(0, 7);
+}
 /** Kolik město zaplatí za den. */
 export function dan(c: City): number {
   if (!sviti(c.id) || c.vyhl === 'tma') return 0;
@@ -421,8 +486,6 @@ export function dan(c: City): number {
     m.pop * m.pop * 4 * (x.lide / 50) * (1 - x.strach / 170) * (c.vyhl === 'talony' ? 2 : c.vyhl === 'vychazeni' ? 0.7 : 1) + m.pop * 3
   );
 }
-/** Vyhláška tady, když platí. */
-export const vyhlaska = (id = S.city) => hlavniZ(id)?.vyhl || '';
 export function vyhlas(G: Hra, id: string, v: string) {
   const c = hlavniZ(id)!;
   c.vyhl = c.vyhl === v ? undefined : v;
@@ -477,7 +540,15 @@ export function reseni(p: ProbS) {
       rub: tu ? rub : dal,
       zbo: tu ? zbo : [],
       dal: !tu,
-      ne: tu ? (rub > S.rub ? `chybí ${rub - S.rub} ₽` : mamNa(zbo) ? '' : 'chybí zboží') : dal > S.rub ? `chybí ${dal - S.rub} ₽` : ''
+      ne: tu
+        ? rub > S.rub
+          ? `chybí ${Math.ceil(rub - S.rub)} ₽`
+          : mamNa(zbo)
+            ? ''
+            : 'chybí zboží'
+        : dal > S.rub
+          ? `chybí ${Math.ceil(dal - S.rub)} ₽`
+          : ''
     },
     tech: { cs: D.tech[0], zbo: tz, dov: d, min: D.tech[3], sance, ne: neni || (mamNa(tz) ? '' : 'chybí materiál') }
   };
@@ -549,6 +620,8 @@ export function kontrolaPrizne(G: Hra) {
       b = mocS().stup[F.id] || 0;
     if (n > b) {
       mocS().stup[F.id] = n;
+      // známosti, se kterými postava začíná, si teprve teď nezasloužila
+      if (!S.stats.cile) continue;
       G.ui.toast(`${F.cs}: ${F.da[n - 1][1]}`, F.ic, 2);
       zapis(F.ic, `${F.cs}: ${F.da[n - 1][1]}`);
       G.xp(60 * n);

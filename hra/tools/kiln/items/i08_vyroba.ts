@@ -22,7 +22,6 @@ import {
   age,
   fb,
   n3,
-  mix,
   ss,
   rng,
   F,
@@ -69,10 +68,11 @@ I.uhli = () => {
     r = rng(8);
   const uh = (i: number) =>
     M({
-      c: ['#1d2025', '#23262b', '#191b20'][i % 3],
-      r: 0.3,
-      coat: 0.75,
-      coatR: 0.17 + 0.04 * (i % 3),
+      // na pásu je jich vidět padesát vedle sebe: ostré odlesky by vypadaly jako sníh
+      c: ['#17191d', '#1c1e23', '#131519'][i % 3],
+      r: 0.62,
+      coat: 0.3,
+      coatR: 0.42 + 0.04 * (i % 3),
       va: 0.5,
       b: 1,
       bs: 6,

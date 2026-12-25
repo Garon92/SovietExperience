@@ -1,7 +1,7 @@
 // První šestka: ladění světla a malby.
 import * as THREE from 'three';
 import { I } from './reg';
-import { M, mod, tin, steel, iron, brass, alu, paint as pmet, wood, leather, cloth, rubber, bake, plast, glass, liquid, label, chrome } from './mats';
+import { M, mod, tin, steel, brass, alu, paint as pmet, wood, leather, rubber, bake, glass, liquid, label } from './mats';
 import {
   puv,
   roll,
@@ -12,7 +12,6 @@ import {
   ext,
   shp,
   sweep,
-  rope,
   rbox,
   surf,
   sdf,
@@ -21,30 +20,21 @@ import {
   puff,
   round,
   warp,
-  crease,
-  paint,
   cyl,
   sph,
-  tor,
   cr,
-  fil,
   rect,
   cnv,
   txt,
-  arcTxt,
   age,
   tear,
   blot,
-  star,
   fb,
   n3,
-  rd,
   mix,
   ss,
   cl,
   mixc,
-  rgb,
-  css,
   rng,
   F,
   TAU,
@@ -52,11 +42,7 @@ import {
   D2R,
   geo,
   pshape,
-  circ,
-  merge,
-  move,
-  type P3,
-  type P2
+  type P3
 } from './kit';
 
 I.tusonka = () => {

@@ -2,7 +2,7 @@
 // Všechno na jednom místě. Ostatní pravidla se sem jen ptají na násobek nebo na ano/ne.
 import type { Stavba } from '../data/vyroba';
 import { STAVBY } from '../data/vyroba';
-import { S, dar, druz, hacek, prizen, sviti, cityS, hour, um } from '../core/state';
+import { S, dar, druz, hacek, prizen, sviti, hour, um } from '../core/state';
 import { obecM } from '../data/mista';
 type N = [string, number][];
 /** Vyhláška platí pro celé město, i pro jeho čtvrti. */

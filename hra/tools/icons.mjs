@@ -10,6 +10,10 @@ const M = {
   vcely: 'bee',
   vejce: 'nest-eggs',
   telefon: 'phone',
+  bicykl: 'dutch-bike',
+  zamek: 'padlock',
+  zamek2: 'padlock-open',
+  moto: 'aero-bike',
   tlampac: 'megaphone',
   hrozny: 'grapes',
   jablko: 'shiny-apple',
@@ -48,7 +52,7 @@ const M = {
   chem: 'bubbling-flask',
   zkumavka: 'test-tubes',
   kovadlina: 'anvil-impact',
-  karavana: 'caravan',
+  karavana: 'truck',
   letadlo: 'airplane',
   kompas: 'compass',
   kolej: 'railway',
@@ -98,7 +102,7 @@ const M = {
   sloup: 'chain-lightning',
   vyhybka: 'split-arrows',
   pokus: 'archive-research',
-  lopata: 'war-pick',
+  lopata: 'spade',
   chleb: 'bread',
   vlak: 'steam-locomotive',
   klas: 'wheat',
@@ -116,6 +120,7 @@ const M = {
   clock: 'pocket-watch',
   moon: 'moon',
   sun: 'sun',
+  sero: 'sunset',
   boots: 'boots',
   slip: 'slippers',
   run: 'run',
@@ -191,7 +196,7 @@ const M = {
   wait: 'hourglass',
   ghost: 'floating-ghost',
   tv: 'tv',
-  quiet: 'silence',
+  quiet: 'mute',
   window: 'window',
   tower: 'radio-tower',
   factory: 'factory',
@@ -238,6 +243,8 @@ const M = {
   meat: 'meat',
   rope: 'rope-coil',
   train: 'steam-locomotive',
+  metro: 'subway-train',
+  sachy: 'chess-knight',
   plane: 'plane-pilot',
   note: 'scroll-unfurled',
   coin: 'two-coins',
@@ -259,6 +266,7 @@ const M = {
   strach: 'terror',
   poklad: 'open-treasure-chest',
   dopis: 'envelope',
+  klepat: 'door-ring-handle',
   foto: 'photo-camera',
   prosba: 'prayer',
   krize: 'church',
@@ -403,6 +411,11 @@ const M = {
   dvory: 'factory',
   uzka: 'hourglass'
 };
+/** Vlastní kresby: co má být poznat i v malém odznaku na mapě. */
+const VLASTNI = {
+  dopis:
+    '<path d="M52 104h408a20 20 0 0 1 13 35L272 296a26 26 0 0 1-32 0L39 139a20 20 0 0 1 13-35z"/><path d="M32 176l190 148a55 55 0 0 0 68 0l190-148v212a20 20 0 0 1-20 20H52a20 20 0 0 1-20-20z"/>'
+};
 const miss = Object.entries(M).filter(([, v]) => !J.icons[v]);
 if (miss.length) {
   console.error('chybí', miss);
@@ -423,7 +436,7 @@ fs.writeFileSync(
       Object.fromEntries(
         Object.entries(M)
           .filter(([, v]) => J.icons[v])
-          .map(([k, v]) => [k, J.icons[v].body.replace(/ fill="currentColor"/g, '')])
+          .map(([k, v]) => [k, VLASTNI[k] || J.icons[v].body.replace(/ fill="currentColor"/g, '')])
       )
     ) +
     ';\n'

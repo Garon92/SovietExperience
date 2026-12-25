@@ -1,0 +1,95 @@
+// Stanice stojí na jednom místě: kamna hřejí a ponk slouží jen na patře, kde opravdu jsou. Jinam se dají přestěhovat.
+import type { Game } from './game';
+import type { City } from '../core/state';
+import { S, has, spend, temp } from '../core/state';
+import { STATIONS } from '../data/rules';
+import { maRys } from './lide';
+import { teploK } from './pravidla';
+import { adresa } from './adresa';
+
+const vec = (id: string) => STATIONS.find(s => s.id === id)!.prop;
+/** Klíč bytu, kde stanice stojí. Starší hry to zapsané nemají, najde se podle nábytku. */
+export function kdeStoji(c: City, id: string): string | undefined {
+  if (!c.stations[id]) return;
+  const L = (c.stan ||= {}),
+    p = vec(id),
+    b = c.base;
+  if (L[id] && c.own.includes(L[id])) return L[id];
+  // stanice se do bytu staví nakonec: šicí stroj na konci seznamu je spíš ta moje než ten po babičce
+  const K = Object.keys(c.puts)
+    .filter(k => c.own.includes(k) && c.puts[k].some(q => q.k === p))
+    .sort((a, d) => c.puts[d].findLastIndex(q => q.k === p) - c.puts[a].findLastIndex(q => q.k === p));
+  return (L[id] = K[0] || [b.b, b.sec, b.floor, b.flat].join('/'));
+}
+/** Stupeň stanice, když ji má hráč po ruce: je doma a stojí na stejném patře. Ústřední topení hřeje celý vchod. */
+export function tady(G: Game, id: string): number {
+  const l = G.c.stations[id] || 0,
+    F = G.floor;
+  if (!l || !F || !G.isHome()) return 0;
+  const [b, s, f] = kdeStoji(G.c, id)!.split('/').map(Number);
+  return b === F.b.id && s === F.sec && (f === F.f || (id === 'kamna' && l > 2)) ? l : 0;
+}
+export const kdeCs = (G: Game, id: string) => adresa(G, kdeStoji(G.c, id) || '', false);
+/** Je tenhle kus nábytku postavená stanice? Ta se nerozebírá, ale stěhuje. */
+export function jeStanice(c: City, k: string, b: { kind: any; x: number; z: number; w: number; d: number }): string {
+  for (const s of STATIONS) {
+    if (s.prop !== b.kind || kdeStoji(c, s.id) !== k) continue;
+    const p = (c.puts[k] || []).findLast(q => q.k === s.prop);
+    if (p && Math.abs(p.x - b.x - b.w / 2) < 0.1 && Math.abs(p.z - b.z - b.d / 2) < 0.1) return s.id;
+  }
+  return '';
+}
+// ——— kamna ———
+/** Kolik minut vydrží jeden kus v kamnech. */
+export const HORI: Record<string, number> = { uhli: 240, drevo: 150 };
+export const paliva = () => Object.keys(HORI).map(i => [i, has(S.store, i) + has(S.inv, i)] as [string, number]);
+/** Je venku tak, že se vyplatí topit? */
+export const jeTreba = (G: Game) => temp() + teploK(G) < 14;
+/** Do kterého času kamna hoří. */
+export const hori = (G: Game) => (G.c.topi || 0) > S.t;
+/** Přiloží jeden kus. Uhlí má přednost, když je ho dost; otužilec v partě hlídá, aby se zbytečně netopilo. */
+function priloz(G: Game): number {
+  const [u, d] = paliva().map(x => x[1]),
+    i = u >= 10 || (u && !d) ? 'uhli' : d ? 'drevo' : '';
+  if (!i) return 0;
+  spend([S.store, S.inv], i, 1);
+  return HORI[i] * (G.c.crew.some(q => maRys(q, 'otuzily')) ? 1.5 : 1);
+}
+/** Dokud je někdo doma a je zima, přikládá se samo. Volá se, když uplyne čas. */
+export function topeni(G: Game, min: number) {
+  const c = G.c;
+  if (!tady(G, 'kamna') || !jeTreba(G)) return;
+  let t = Math.max(c.topi || 0, S.t - min);
+  for (let i = 0; i < 40 && t < S.t; i++) {
+    const d = priloz(G);
+    if (!d) break;
+    t += d;
+  }
+  c.topi = t;
+}
+/** Rozdělá oheň, když nehoří. Vrátí, jestli je na čem vařit a u čeho se ohřát. */
+export function zatop(G: Game): boolean {
+  if (!tady(G, 'kamna')) return false;
+  if (hori(G)) return true;
+  const d = priloz(G);
+  if (d) G.c.topi = S.t + d;
+  return !!d;
+}
+/** Kamna, která hřejí právě teď: stupeň, nebo nula. */
+export const hreje = (G: Game) => (hori(G) ? tady(G, 'kamna') : 0);
+/** Dá se tu vařit? Buď hoří, nebo je čím zatopit. */
+export const jdeTopit = (G: Game) => !!tady(G, 'kamna') && (hori(G) || paliva().some(x => x[1] > 0));
+// ——— generátor ———
+/** Kolik dní vydrží kanystr. */
+export const NADRZ = 4;
+/** Nový den: generátor si vezme benzín. Vrátí, jestli běží. */
+export function dolej(c: City): boolean {
+  if (!c.stations.generator) return false;
+  let b = c.benz ?? 0;
+  if (b < 1 && spend([S.store, S.inv], 'kanystr', 1)) b = NADRZ;
+  // půlka = dnes ještě dojede na to, co je v nádrži; nula = stojí
+  c.benz = b < 1 ? 0 : b - 1 || 0.5;
+  return b >= 1;
+}
+/** O kolik proud pomáhá: 1 = generátor nemám, nebo stojí. */
+export const proud = (c: City) => (c.benz === 0 ? 1 : 1 + [0, 0.25, 0.5, 1][c.stations.generator || 0]);

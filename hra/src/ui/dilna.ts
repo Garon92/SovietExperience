@@ -1,21 +1,25 @@
 // Okno Dílna. Vyrobit: místa vlevo, výrobky uprostřed, detail vpravo. Výbava: věc rozebraná na díly, suroviny pod ní, výsledek vpravo.
+import { kdeCs, tady } from '../game/stanice';
+import { ks } from '../core/rod';
+import { odkudJe } from '../data/odkud';
 import type { Ui } from './ui';
-import { S, St, it, clamp } from '../core/state';
+import { S, St, it, clamp, jeZam, has } from '../core/state';
 import { ITEMS, QN } from '../data/items';
 import { ic, im, itm } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
-import { MISTA, Misto, RECEPTY, Recept } from '../data/kraft';
-import { DILY, druhVeci, hodiSe, MAT, MISTDALSICH, puvodni, slozeny, UPR } from '../data/dilna';
+import { MISTA, Misto, RECEPTY, Recept, RECM, VENKU_BERE } from '../data/kraft';
+import { dil4, dilyVeci, druhVeci, hodiSe, MAT, MISTDALSICH, puvodni, slozeny, UPR } from '../data/dilna';
 import { JM } from '../data/pojmenovane';
 import * as D from '../game/dilna';
 export const DILCSS = `
 .dw{width:min(1180px,calc(100vw - 60px));height:min(720px,calc(100vh - 110px));display:grid;grid-template-rows:auto 1fr;gap:10px}.dw .hl{display:flex;gap:8px;align-items:center}.dw .hl h2{margin-right:10px}.dw .te{display:grid;grid-template-columns:196px 1fr 306px;gap:12px;min-height:0}.dw .sl1{overflow:auto;display:flex;flex-direction:column;gap:5px}.dw .mi{display:grid;grid-template-columns:30px 1fr auto;gap:8px;align-items:center;padding:9px 10px;border-radius:4px;background:#14170fcc;box-shadow:inset 0 0 0 1px #4a5040;color:#e2d5aa;font:400 15px 'Russo One';text-align:left}.dw .mi svg{font-size:26px;color:#c9a24a}.dw .mi small{font:14px 'PT Sans Narrow';color:#b3a67f;display:block}.dw .mi.on{background:#5a2a1c;box-shadow:inset 0 0 0 1px #c9a24a}.dw .mi u{font:400 13px 'Russo One';text-decoration:none;background:#4b6b26;color:#eef5d5;border-radius:9px;padding:1px 7px}.dw .mi:hover{filter:brightness(1.25)}
 .dw .vy{overflow:auto;padding:10px;border-radius:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;align-content:start}.dw .vr{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px 6px;border-radius:4px;background:#e9dcb4a0;box-shadow:inset 0 0 0 1px #6b572f;color:#2a1c0a}.dw .vr .im{width:62px;height:62px}.dw .vr b{font:400 13px/1.05 'Russo One';text-align:center;min-height:27px;display:flex;align-items:center}.dw .vr.ne{background:#cdbf9850;color:#5a4a2c}.dw .vr.ne .im{filter:grayscale(.7) opacity(.62)}.dw .vr.ta .im{filter:brightness(0) opacity(.42)}.dw .vr.on{box-shadow:inset 0 0 0 3px #a3301c}.dw .vr:hover{background:#f7efd6}.dw .vr .zm{position:absolute;right:5px;top:5px;font-size:18px;color:#6b2418}.dw .vr .ks{position:absolute;left:6px;top:4px;font:400 14px 'Russo One';color:#6b2418}
 .dw .de{border-radius:4px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;overflow:auto;background:#0f1216e8;box-shadow:inset 0 0 0 1px #3b4035;color:#e8dcb4}.dw .de .nz{display:grid;grid-template-columns:78px 1fr;gap:12px;align-items:center}.dw .de .nz .it{width:78px;height:78px}.dw .de .nz b{font:400 20px/1.1 'Russo One';color:#f1e2b0;display:block}.dw .de .nz small{font:15px 'PT Sans Narrow';color:#b3a67f}.dw .de .rs{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;font:16px 'PT Sans Narrow'}.dw .de .rs .it{width:34px;height:34px}.dw .de .rs i{font:400 15px 'Russo One';color:#a8d060}.dw .de .rs.ne i{color:#e8705a}.dw .de .st{display:grid;grid-template-columns:1fr auto 52px;gap:8px;align-items:baseline;font:17px/1.15 'PT Sans Narrow';color:#c9bd95;border-bottom:1px solid #ffffff14;padding-bottom:2px}.dw .de .st b{font:400 18px 'Russo One';color:#f1e2b0}.dw .de .st i{font:400 15px 'Russo One';text-align:right}.dw .de .st i.ok{color:#a8d060}.dw .de .st i.no{color:#e8705a}.dw .de .bt{width:100%;justify-content:center;min-height:42px}.dw .de .du{color:#e8a05a;font:16px 'PT Sans Narrow';text-align:center}.dw .de .dol{margin:auto -16px -14px;padding:8px 16px 14px;position:sticky;bottom:-14px;background:#0f1216;box-shadow:0 -10px 12px -4px #0f1216;display:grid;gap:8px}.dw .de .r2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-.dw .ob{display:grid;grid-template-rows:1fr auto;gap:10px;min-height:0}.dw .vk{position:relative;border-radius:4px;overflow:hidden;min-height:260px}.dw .vk .vel{position:absolute;left:50%;top:50%;width:min(46%,300px);aspect-ratio:1;transform:translate(-50%,-50%);filter:drop-shadow(0 12px 12px #0006)}.dw .vk .vel .im{width:100%;height:100%}.dw .vk h3{position:absolute;left:18px;top:12px;font-size:24px;color:#3a1c10}.dw .vk h3 small{display:block;font:15px 'PT Mono';color:#7a6236}.dw .vk svg.ca{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.dw .dl{position:absolute;display:flex;gap:9px;align-items:center;width:206px;padding:6px;border-radius:4px;background:#e9dcb4e8;box-shadow:0 0 0 1px #6b572f,0 2px 8px #0005;text-align:left;color:#2a1c0a}.dw .dl .it{width:48px;height:48px;flex:none}.dw .dl small{display:block;font:13px 'PT Mono';color:#7a6236}.dw .dl b{font:400 16px/1.1 'Russo One';display:block}.dw .dl i{font:15px 'PT Sans Narrow';font-style:normal;color:#5a4a2c}.dw .dl.on{box-shadow:0 0 0 3px #a3301c,0 2px 8px #0005}.dw .dl:hover{background:#fbf4dd}
+.dw .ob{display:grid;grid-template-rows:1fr auto;gap:10px;min-height:0}.dw .vkr{position:relative;border-radius:4px;overflow:hidden;min-height:260px}.dw .vkr .vel{position:absolute;left:50%;top:50%;width:min(46%,300px);aspect-ratio:1;transform:translate(-50%,-50%);filter:drop-shadow(0 12px 12px #0006)}.dw .vkr .vel .im{width:100%;height:100%}.dw .vkr h3{position:absolute;left:18px;top:12px;font-size:24px;color:#3a1c10}.dw .vkr h3 small{display:block;font:15px 'PT Mono';color:#7a6236}.dw .vkr svg.ca{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.dw .dl{position:absolute;display:flex;gap:9px;align-items:center;width:206px;padding:6px;border-radius:4px;background:#e9dcb4e8;box-shadow:0 0 0 1px #6b572f,0 2px 8px #0005;text-align:left;color:#2a1c0a}.dw .dl .it{width:48px;height:48px;flex:none}.dw .dl small{display:block;font:13px 'PT Mono';color:#7a6236}.dw .dl b{font:400 16px/1.1 'Russo One';display:block}.dw .dl i{font:15px 'PT Sans Narrow';font-style:normal;color:#5a4a2c}.dw .dl.on{box-shadow:0 0 0 3px #a3301c,0 2px 8px #0005}.dw .dl:hover{background:#fbf4dd}
 .dw .su{border-radius:4px;padding:8px 12px;max-height:214px;overflow:auto}.dw .su .mt{display:grid;grid-template-columns:42px 1fr 74px 74px 74px 74px 62px;gap:8px;align-items:center;padding:3px 6px;border-radius:3px;width:100%;color:#2a1c0a;text-align:left}.dw .su .mt.zh{font:14px 'PT Mono';color:#7a6236}.dw .su .mt.zh span{text-align:center}.dw .su .mt .it{width:38px;height:38px}.dw .su .mt b{font:400 16px 'Russo One'}.dw .su .mt span{display:flex;gap:3px;justify-content:center}.dw .su .mt u{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px #6b2418}.dw .su .mt u.on{background:#6b2418}.dw .su button.mt:hover{background:#fbf4dd80}.dw .su .mt.on{background:#a3301c40;box-shadow:inset 0 0 0 2px #a3301c}.dw .su .mt.ne{opacity:.45}.dw .su .mt i{font:400 14px 'Russo One';text-align:right}.dw .su .up{display:grid;grid-template-columns:34px 1fr auto;gap:9px;align-items:center;width:100%;padding:6px 8px;border-radius:3px;color:#2a1c0a;text-align:left}.dw .su .up svg{font-size:28px;color:#6b4a1c}.dw .su .up b{font:400 16px 'Russo One';display:block}.dw .su .up small{font:15px 'PT Sans Narrow';color:#4a3b20}.dw .su .up:hover{background:#fbf4dd80}.dw .su .up.on{background:#a3301c40;box-shadow:inset 0 0 0 2px #a3301c}.dw .su .up.ne{opacity:.55}.dw .su .up em{font:15px 'PT Sans Narrow';color:#8c2f1c}
-.dw .vb{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;padding:4px 8px 4px 4px;border-radius:4px;background:#14170fcc;box-shadow:inset 0 0 0 1px #4a5040;color:#e2d5aa;text-align:left}.dw .vb .it{width:44px;height:44px}.dw .vb b{font:400 14px/1.1 'Russo One'}.dw .vb .op{height:4px;border-radius:2px;background:#000a;margin-top:4px}.dw .vb .op i{display:block;height:100%;border-radius:2px}.dw .vb.on{background:#5a2a1c;box-shadow:inset 0 0 0 1px #c9a24a}.dw .vb:hover{filter:brightness(1.25)}.dw .mo{display:flex;gap:7px}.dw .mo button{width:52px;height:52px;border-radius:4px;background:#1b1e19;box-shadow:inset 0 0 0 1px #4a5040;color:#e0b04a;font-size:28px;display:grid;place-items:center}.dw .mo button.pr{color:#5a5f50}.dw .mo button.za{opacity:.3}
+.dw .vb{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;padding:4px 8px 4px 4px;border-radius:4px;background:#14170fcc;box-shadow:inset 0 0 0 1px #4a5040;color:#e2d5aa;text-align:left}.dw .vb .it{width:44px;height:44px}.dw .vb b{font:400 14px/1.1 'Russo One'}.dw .vb .op{height:4px;border-radius:2px;background:#000a;margin-top:4px}.dw .vb .op i{display:block;height:100%;border-radius:2px}.dw .vb.on{background:#5a2a1c;box-shadow:inset 0 0 0 1px #c9a24a}.dw .vb:hover{filter:brightness(1.25)}.dw .mo{display:flex;gap:7px}.dw .mo button{width:52px;height:52px;border-radius:4px;background:#1b1e19;box-shadow:inset 0 0 0 1px #4a5040;color:#e0b04a;font-size:28px;display:grid;place-items:center}.dw .mo button.vol{color:#5a5f50}.dw .mo button.za{opacity:.3}
+.dw .hl input{margin-left:auto;width:230px;min-height:38px;padding:4px 12px;border-radius:4px;border:0;background:#22261e;box-shadow:inset 0 0 0 1px #5a5f4c;color:#f1e2b0;font:15px 'PT Mono'}.dw .de button.rs{width:100%;text-align:left;color:inherit;padding:1px 3px;border-radius:3px}.dw .de button.rs:hover{background:#ffffff12}.dw .de .rs.on{background:#ffffff1a}.dw .de .rs small{display:block;font:13px 'PT Mono';color:#d9a441}.dw .de .rs.po i{color:#d9a441}.dw .kd{display:grid;gap:3px;margin:-4px 0 2px;padding:6px 8px;background:#00000055;border-radius:3px}.dw .kd p,.dw .kd button{display:grid;grid-template-columns:18px 62px 1fr auto;gap:6px;align-items:start;font:15px/1.15 'PT Sans Narrow';color:#d8cba0;text-align:left;margin:0}.dw .kd b{font:13px/1.3 'PT Mono';color:#a59a78}.dw .kd svg{font-size:15px;color:#c9a24a;margin-top:1px}.dw .kd button{padding:3px 0;border-radius:3px}.dw .kd button:hover{background:#ffffff18;color:#fff}.dw .r2.r1{grid-template-columns:1fr}.dw .r2 .prs{padding:0;background:none;box-shadow:none}.dw .r2 .prs button{flex:1;height:42px;padding:2px 4px;font-size:15px;line-height:1.05;color:#f1e2b0;background:#2b3226;box-shadow:inset 0 0 0 1px #5a5f4c}.dw .r2 .prs button:hover{background:#3b4433}.dw .vr small{font:12px 'PT Mono';color:#6b5227}.dw .hrm{flex:none;justify-content:center;min-height:38px;font-size:14px;padding:4px 8px}.dw .hrm small{opacity:.7;font:13px 'PT Mono'}.dw .vb{position:relative}.dw .vb .nas{position:absolute;right:6px;top:5px;font-size:14px;color:#c9a24a}.dw .bt.on{box-shadow:inset 0 0 0 2px #c9a24a;color:#ffe9a8}
 @media(max-width:900px){.dw .te{grid-template-columns:1fr;overflow:auto}.dw{height:auto;max-height:calc(100vh - 90px)}.dw .sl1{flex-direction:row}}
 `;
 const tecky = (v: number) => `<span>${[2, 4, 6, 8, 10].map(k => `<u class="${v >= k - 0.9 ? 'on' : ''}"></u>`).join('')}</span>`;
@@ -44,7 +48,7 @@ function radky(a: any, b: any): string {
   if (b.dmg && b.noise) ra('hluk', b.noise < 5 ? 'tichý' : b.noise < 12 ? 'střední' : 'velký', b.noise - a.noise, -1);
   if (b.ammo) {
     const z = b.mz ?? 5;
-    ra('v mrazu', z > 7 ? 'střílí' : z > 4 ? 'občas se zasekne' : 'mrzne', Math.round((z - (a.mz ?? 5)) * 10) / 10, 1);
+    ra('v mrazu', z > 7 ? 'střílí' : z > 4 ? 'zasekává se' : 'mrzne', Math.round((z - (a.mz ?? 5)) * 10) / 10, 1);
   }
   ra('váha', dvoj(b.kg, 1) + ' kg', Math.round((b.kg - a.kg) * 10) / 10, -1);
   const w = 100 / (b.ot ?? 1),
@@ -52,18 +56,56 @@ function radky(a: any, b: any): string {
   ra('výdrž', Math.round(w) + ' %', Math.round(w - w0), 1);
   return R.join('');
 }
-export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, kde?: Misto) {
+export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, kde?: Misto, /** recept, na kterém otevřít */ co?: string) {
   const G = ui.G,
     ho = ui.win('dilna', '<div class="dw"></div>').firstElementChild as HTMLElement;
-  let mi: Misto = kde || (G.isHome() && G.c.stations.ponk ? 'ponk' : 'ruce'),
+  let mi: Misto = kde || (tady(G, 'ponk') ? 'ponk' : 'ruce'),
     rec: Recept | null = null,
     s: St | null = vec || null,
     dil = 0,
     mat = '',
     upr = '',
     rezim: 'dil' | 'uprava' = 'dil';
-  const L = () => RECEPTY.filter(r => r.st === mi),
+  let hled = '',
+    /** surovina, u které je rozbalené, kde ji vzít */ kdeI = '',
+    jist = '';
+  const bez = (t: string) =>
+      t
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase(),
+    L = () =>
+      hled
+        ? RECEPTY.filter(r => D.znaPlan(r) && [r.out, ...r.need.map(n => n[0])].some(i => bez(ITEMS[i].cs).includes(bez(hled)))).sort(
+            (a, b) => (bez(ITEMS[b.out].cs).includes(bez(hled)) ? 1 : 0) - (bez(ITEMS[a.out].cs).includes(bez(hled)) ? 1 : 0)
+          )
+        : RECEPTY.filter(r => r.st === mi),
+    /** Kde surovinu vzít; na recept se dá skočit. */
+    zdroje = (i: string) =>
+      `<div class="kd">${odkudJe(i)
+        .slice(0, 5)
+        .map(z =>
+          z.r
+            ? `<button data-na="${z.r.id}">${ic(z.ic)}<b>${z.jak}</b><span>${D.znaPlan(z.r) ? z.cs : 'chybí plán'}</span>${ic('dest')}</button>`
+            : `<p>${ic(z.ic)}<b>${z.jak}</b><span>${z.cs}</span></p>`
+        )
+        .join('')}</div>`,
+    sloupec = () =>
+      `<div class="sl1">${(Object.keys(MISTA) as Misto[])
+        .map(k => {
+          const u = D.uroven(G, k),
+            c = RECEPTY.filter(r => r.st === k && !D.brani(G, r)).length;
+          return `<button class="mi ${k === mi && !hled ? 'on' : ''}" data-mi="${k}" ${T(MISTA[k][0], MISTA[k][2], !u && G.c.stations[k] ? [['stojí', kdeCs(G, k)]] : [])}>${ic(MISTA[k][1])}<span>${MISTA[k][0]}<small>${k === 'ruce' ? 'kdekoliv' : u ? '★'.repeat(Math.min(3, u)) : G.c.stations[k] ? 'stojí jinde' : 'nemáš'}</small></span>${c ? `<u>${c}</u>` : ''}</button>`;
+        })
+        .join(
+          ''
+        )}<button class="mi" data-hrnec="1" ${T('Hrnec', 'Tři suroviny, jeden výsledek.')}>${ic('kotlik')}<span>Hrnec<small>vaření</small></span></button></div>`,
     vyb = () => [...Object.values(S.eq), ...S.inv, ...(G.isHome() ? S.store : [])].filter((x): x is St => !!x && !!druhVeci(ITEMS[x.i])),
+    /** Běžné kusy navíc, které hráči k ničemu nejsou. */
+    podradne = () =>
+      [...S.inv, ...(G.isHome() ? S.store : [])].filter(
+        x => druhVeci(ITEMS[x.i]) && !x.q && !x.jm && !x.up?.length && !x.mt && !jeZam(x) && !ui.lepsi(x) && D.jdeRozebrat(x)
+      ),
     jakost = (x: St) =>
       `<i style="width:${100 - (x.o || 0)}%;background:${(x.o || 0) > 60 ? '#c0502e' : (x.o || 0) > 35 ? '#c9a24a' : '#8fae4a'}"></i>`,
     cena = (c: [string, number][]) =>
@@ -75,36 +117,55 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
         .join(''),
     vyrobit = () => {
       const X = L();
-      if (!rec || rec.st !== mi) rec = X.find(r => !D.brani(G, r)) || X.find(r => D.znaPlan(r)) || X[0];
-      const zn = D.znaPlan(rec),
-        p = D.kPlanu(rec.out),
-        b1 = D.brani(G, rec),
-        b5 = D.brani(G, rec, 5),
-        d = ITEMS[rec.out];
-      return `<div class="sl1">${(Object.keys(MISTA) as Misto[])
-        .map(k => {
-          const u = D.uroven(G, k),
-            c = RECEPTY.filter(r => r.st === k && !D.brani(G, r)).length;
-          return `<button class="mi ${k === mi ? 'on' : ''}" data-mi="${k}" ${T(MISTA[k][0], MISTA[k][2])}>${ic(MISTA[k][1])}<span>${MISTA[k][0]}<small>${k === 'ruce' ? 'kdekoliv' : u ? '★'.repeat(Math.min(3, u)) : G.c.stations[k] ? 'jen doma' : 'nemáš'}</small></span>${c ? `<u>${c}</u>` : ''}</button>`;
-        })
-        .join(
-          ''
-        )}<button class="mi" data-hrnec="1" ${T('Hrnec', 'Tři suroviny, jeden výsledek.')}>${ic('kotlik')}<span>Hrnec<small>vaření</small></span></button></div><div class="vy pp">${X.map(
-        (r, i) => {
-          const z = D.znaPlan(r),
-            b = D.brani(G, r),
-            q = D.kPlanu(r.out);
-          return `<button class="vr ${b ? 'ne' : ''} ${z ? '' : 'ta'} ${r === rec ? 'on' : ''}" data-r="${i}">${im(r.out)}${r.n > 1 && z ? `<span class="ks">${r.n}×</span>` : ''}${z ? '' : `<span class="zm">${ic('lock')}</span>`}<b>${z ? ITEMS[r.out].cs : q ? `${q[0]}/${q[1]}` : '?'}</b></button>`;
-        }
-      ).join(
+      if (!X.length)
+        return (
+          sloupec() +
+          `<div class="vy pp" style="place-content:center"><p class="mono" style="color:#5a4a2c;grid-column:1/-1;text-align:center">Nic takového. Zkus surovinu, třeba „drát“.</p></div><div class="de"></div>`
+        );
+      if (!rec || !X.includes(rec)) rec = X.find(r => !D.brani(G, r)) || X.find(r => D.nejvic(G, r, 1)) || X.find(r => D.znaPlan(r)) || X[0];
+      const r = rec,
+        zn = D.znaPlan(r),
+        p = D.kPlanu(r.out),
+        d = ITEMS[r.out],
+        b0 = D.brani(G, r),
+        Z = D.rozpis(G, r),
+        max = D.nejvic(G, r, d.slot ? 1 : 50),
+        pol = Object.fromEntries(Z.pol),
+        pin = S.pin === r.id;
+      return `${sloupec()}<div class="vy pp">${X.map((r, i) => {
+        const z = D.znaPlan(r),
+          b = D.brani(G, r),
+          pul = b === 'chybí suroviny' && D.nejvic(G, r, 1),
+          q = D.kPlanu(r.out);
+        return `<button class="vr ${b && !pul ? 'ne' : ''} ${z ? '' : 'ta'} ${r === rec ? 'on' : ''}" data-r="${i}">${im(r.out)}${r.n > 1 && z ? `<span class="ks">${r.n}×</span>` : ''}${z ? (S.pin === r.id ? `<span class="zm">${ic('note')}</span>` : '') : `<span class="zm">${ic('zamek')}</span>`}<b>${z ? ITEMS[r.out].cs : q ? `${q[0]}/${q[1]}` : '?'}</b>${hled ? `<small>${MISTA[r.st][0].toLowerCase()}</small>` : ''}</button>`;
+      }).join(
         ''
-      )}</div><div class="de"><div class="nz"><div class="it q${Math.min(3, d.q)} ${zn ? '' : 'ta'}">${im(rec.out)}</div><div><b>${zn ? d.cs : 'Neznámý plán'}</b><small>${zn ? (rec.n > 1 ? rec.n + ' kusů · ' : '') + rec.min + ' min' : 'Tři rozebrané kusy prozradí, jak se dělá.'}</small></div></div>${
+      )}</div><div class="de"><div class="nz"><div class="it q${Math.min(3, d.q)} ${zn ? '' : 'ta'}">${im(r.out)}</div><div><b>${zn ? d.cs : 'Neznámý plán'}</b><small>${zn ? (r.n > 1 ? ks(r.n) + ' · ' : '') + Math.round(D.minut(Z)) + ' min' : 'Tři rozebrané kusy prozradí, jak se dělá.'}</small></div></div>${
         zn
-          ? cena(D.nutne(rec)) + (d.slot && druhVeci(d) ? radky(d, d) : '')
+          ? D.nutne(r)
+              .map(([i, n]) => {
+                const m = D.kolik(G, i),
+                  dod = m < n && pol[i] && !Z.chybi.some(c => c[0] === i);
+                return `<button class="rs ${m >= n ? '' : dod ? 'po' : 'ne'} ${kdeI === i ? 'on' : ''}" data-kde="${i}" ${T(ITEMS[i].cs, 'Klik: kde se to bere.')}><span class="it s">${im(i)}</span><span>${ITEMS[i].cs}${dod ? '<small>dodělá se cestou</small>' : m < n && !G.isHome() && has(S.store, i) ? `<small>doma ${has(S.store, i)}</small>` : ''}</span><i>${m}/${n}</i></button>${kdeI === i ? zdroje(i) : ''}`;
+              })
+              .join('') +
+            (VENKU_BERE[r.id] ? `<div class="st"><span>k tomu</span><b>${VENKU_BERE[r.id][0]}</b><i></i></div>` : '') +
+            (d.slot && druhVeci(d) ? radky(d, d) : '')
           : p
             ? `<div class="st"><span>rozebráno</span><b>${p[0]} z ${p[1]}</b><i></i></div>`
             : ''
-      }<div class="dol">${b1 && b1 !== 'chybí suroviny' ? `<div class="du">${ic('lock')} ${b1}</div>` : ''}<button class="bt ${b1 ? '' : 'g'}" data-vy="1" ${b1 ? 'disabled' : ''}>${ic('hammer')}Vyrobit</button>${rec.n && !d.slot ? `<button class="bt" data-vy="5" ${b5 ? 'disabled' : ''}>5× najednou</button>` : ''}</div></div>`;
+      }<div class="dol">${b0 && b0 !== 'chybí suroviny' ? `<div class="du">${ic('zamek')} ${b0}</div>` : ''}<div class="r2 ${max > 1 ? '' : 'r1'}"><button class="bt ${max ? 'g' : ''}" data-vy="1" ${max ? '' : 'disabled'} ${Z.pol.length && max ? T('Vyrobit', 'Cestou dodělá: ' + Z.pol.map(([i, n]) => `${n}× ${ITEMS[i].cs.toLowerCase()}`).join(', ') + '.') : !max ? T('Vyrobit', b0 && b0 !== 'chybí suroviny' ? b0 + '.' : 'Chybí suroviny. Které, je vidět nahoře.') : ''}>${ic('hammer')}Vyrobit</button>${
+        max > 1
+          ? `<span class="prs">${[5, 10]
+              .filter(k => k < max)
+              .map(k => `<button data-vy="${k}">${k}×</button>`)
+              .join('')}<button data-vy="${max}" ${T('Kolik to dá', `${ks(max * r.n)}, i s polotovary.`)}>vše ${max}×</button></span>`
+          : ''
+      }</div>${
+        zn
+          ? `<button class="bt ${pin ? 'on' : ''}" data-pin="1" ${T(pin ? 'Už to nehledat' : 'Shánět', 'Recept zůstane na obrazovce a co do něj chybí, svítí v kořisti.')}>${ic('note')}${pin ? 'Sháníš' : 'Shánět'}</button>`
+          : ''
+      }</div></div>`;
     },
     vybava = () => {
       const V = vyb();
@@ -113,7 +174,7 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
         return `<div></div><div class="pp" style="display:grid;place-items:center;border-radius:4px"><h3>Nic, co by šlo upravit</h3></div><div></div>`;
       const d0 = ITEMS[s.i],
         k = druhVeci(d0)!,
-        P = DILY[k],
+        P = dilyVeci(d0),
         X = D.dily(s),
         a = it(s),
         nove =
@@ -132,11 +193,11 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
         H = hodiSe(d0),
         mist = MISTDALSICH(s.q),
         op = D.braniOprave(G, s),
-        zb = D.jdeRozebrat(s) ? D.zbytky(s) : null,
+        zb = D.jdeRozebrat(s) && !jeZam(s) ? D.zbytky(s) : null,
         kp = D.kPlanu(s.i);
       const suroviny =
         rezim === 'dil'
-          ? `<div class="mt zh"><span></span><b style="font:inherit;color:inherit">na ${P[dil].cs}: ${P[dil].k}</b><span>pevnost</span><span>váha</span><span>mráz</span><span>proud</span><span></span></div>${P[
+          ? `<div class="mt zh"><span></span><b style="font:inherit;color:inherit">na ${dil4(P[dil].cs)}: ${P[dil].k}</b><span>pevnost</span><span>váha</span><span>mráz</span><span>proud</span><span></span></div>${P[
               dil
             ].na
               .map(m => {
@@ -158,7 +219,7 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
         akce =
           cena(c) +
           (D.dosah(G, s) ? '' : `<div class="du">chybí ${MISTA[D.kdeSe(s)][0].toLowerCase()}</div>`) +
-          `<button class="bt ${ok ? 'g' : ''}" data-a="dil" ${ok ? '' : 'disabled'}>${ic('swap')}Vyměnit ${P[dil].cs}</button>`;
+          `<button class="bt ${ok ? 'g' : ''}" data-a="dil" ${ok ? '' : 'disabled'}>${ic('swap')}Vyměnit ${dil4(P[dil].cs)}</button>`;
       } else if (rezim === 'uprava' && upr) {
         const je = (s.up || []).includes(upr),
           x = D.braniUprave(G, s, upr);
@@ -170,18 +231,32 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
       } else {
         const z = G.upCost(s),
           q = s.q || 0,
-          uz = q >= Math.min(4, (G.c.stations.ponk || 0) * 2 - 2) || !G.isHome();
+          uz = q >= Math.min(4, tady(G, 'ponk') * 2 - 2);
         akce = `<div class="r2"><button class="bt ${op ? '' : 'g'}" data-a="oprav" ${op ? 'disabled' : ''} ${T(
           'Opravit',
-          op ||
+          (op === 'jako nová'
+            ? 'Není co opravovat, věc je jako nová.'
+            : op === 'líp to neumíš'
+              ? 'Líp to zatím neumíš. Pomůže mechanika nebo lepší ponk.'
+              : op && op[0].toUpperCase() + op.slice(1) + '.') ||
             'Za: ' +
               D.cenaOpravy(s)
                 .map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase())
                 .join(', '),
-          [['opotřebení', `${Math.round(s.o || 0)} % → ${D.dnoOpravy(G)} %`]]
-        )}>${ic('wrench')}Opravit</button><button class="bt r" data-a="roz" ${zb ? '' : 'disabled'} ${T('Rozebrat', zb ? 'Zbude: ' + zb.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') : 'Tohle rozebrat nejde.', kp ? [['k plánu', `${kp[0]} z ${kp[1]}`]] : [])}>${ic('recycle')}Rozebrat</button></div><button class="bt" data-a="zdok" ${!uz && G.can(z) ? '' : 'disabled'} ${T('Zdokonalit', uz ? 'Chce to lepší ponk.' : 'Za: ' + z.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', '), [['jakost', QN[q] + ' → ' + (QN[q + 1] || '–')]])}>${ic('star')}Zdokonalit</button>`;
+          op === 'jako nová' || op === 'líp to neumíš' ? [] : [['opotřebení', `${Math.round(s.o || 0)} % → ${D.dnoOpravy(G)} %`]]
+        )}>${ic('wrench')}Opravit</button><button class="bt r" data-a="roz" ${zb ? '' : 'disabled'} ${T('Rozebrat', zb ? 'Zbude: ' + zb.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') : jeZam(s) ? 'Je to zamčené. Odemkneš v batohu.' : 'Tohle rozebrat nejde.', kp ? [['k plánu', `${kp[0]} z ${kp[1]}`]] : [])}>${ic('recycle')}${jist === 'roz' ? 'Opravdu?' : 'Rozebrat'}</button></div><button class="bt" data-a="zdok" ${!uz && G.can(z) ? '' : 'disabled'} ${T('Zdokonalit', uz ? 'Chce to lepší ponk.' : 'Za: ' + z.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', '), [['jakost', QN[q] + ' → ' + (QN[q + 1] || '–')]])}>${ic('star')}Zdokonalit</button>`;
       }
-      return `<div class="sl1">${V.map((x, i) => `<button class="vb ${x === s ? 'on' : ''}" data-v="${i}"><span class="it q${x.q || 0}">${im(x.i)}</span><span><b>${it(x).cs}</b><div class="op">${jakost(x)}</div></span></button>`).join('')}</div><div class="ob"><div class="vk pp"><h3>${a.cs}<small>${s.jm ? JM[s.jm].t : (QN[s.q || 0] || '') + (s.o ? ` · opotřebení ${Math.round(s.o)} %` : '')}</small></h3><svg class="ca" viewBox="0 0 100 100" preserveAspectRatio="none" stroke="#6b2418" stroke-width="1.4" fill="none">${[
+      const opr = V.filter(x => !D.braniOprave(G, x)),
+        pod = podradne();
+      return `<div class="sl1">${
+        opr.length
+          ? `<button class="bt hrm" data-hrom="oprav" ${T('Opravit všechno', 'Co jde, z věcí na sobě, v batohu i ve skladu.', [['čeká', opr.length]])}>${ic('wrench')}Opravit vše <small>${opr.length}</small></button>`
+          : ''
+      }${
+        pod.length > 1
+          ? `<button class="bt hrm ${jist === 'pod' ? 'r' : ''}" data-hrom="pod" ${T('Rozebrat podřadné', 'Běžné kusy bez úprav, které jsou horší než to, co nosíš. Zamčené nechá být.', [['kusů', pod.length]])}>${ic('recycle')}${jist === 'pod' ? 'Opravdu?' : 'Podřadné'} <small>${pod.length}</small></button>`
+          : ''
+      }${V.map((x, i) => `<button class="vb ${x === s ? 'on' : ''}" data-v="${i}"><span class="it q${x.q || 0}">${im(x.i)}</span><span><b>${it(x).cs}</b><div class="op">${jakost(x)}</div></span>${Object.values(S.eq).includes(x) ? `<i class="nas">${ic('body')}</i>` : ''}</button>`).join('')}</div><div class="ob"><div class="vkr pp"><h3>${a.cs}<small>${s.jm ? JM[s.jm].t : (QN[s.q || 0] || '') + (s.o ? ` · opotřebení ${Math.round(s.o)} %` : '')}</small></h3><svg class="ca" viewBox="0 0 100 100" preserveAspectRatio="none" stroke="#6b2418" stroke-width="1.4" fill="none">${[
         [30, 30, 43, 42],
         [70, 30, 58, 40],
         [30, 80, 42, 62],
@@ -199,12 +274,16 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
       ]
         .map(j => {
           const u = s!.up?.[j];
-          return `<button class="${u ? '' : 'pr'} ${j >= mist ? 'za' : ''}" data-mo="${u || ''}" ${u ? T(UPR[u].cs, UPR[u].t) : T(j >= mist ? 'Zamčené místo' : 'Volné místo', j >= mist ? 'Otevře ho lepší jakost.' : 'Klikni a vyber úpravu.')}>${ic(u ? UPR[u].ic : j >= mist ? 'lock' : 'plus')}</button>`;
+          return `<button class="${u ? '' : 'vol'} ${j >= mist ? 'za' : ''}" data-mo="${u || ''}" ${u ? T(UPR[u].cs, UPR[u].t) : T(j >= mist ? 'Zamčené místo' : 'Volné místo', j >= mist ? 'Otevře ho lepší jakost.' : 'Klikni a vyber úpravu.')}>${ic(u ? UPR[u].ic : j >= mist ? 'zamek' : 'plus')}</button>`;
         })
         .join('')}</div><div class="dol">${akce}</div></div>`;
     },
     kresli = () => {
-      ho.innerHTML = `<div class="hl"><h2>${ic('hammer').replace('class="i"', 'class="i" style="display:inline-block;vertical-align:-3px"')} DÍLNA</h2><button class="tb ${zal === 'vyrob' ? 'on' : ''}" data-t="vyrob">${ic('gears')}Vyrobit</button><button class="tb ${zal === 'vybava' ? 'on' : ''}" data-t="vybava">${ic('swords')}Upravit výbavu</button></div><div class="te">${zal === 'vyrob' ? vyrobit() : vybava()}</div>`;
+      const te = `<div class="te">${zal === 'vyrob' ? vyrobit() : vybava()}</div>`,
+        stare = ho.querySelector('.hl') as HTMLElement | null;
+      // hlavička zůstává, jinak by se při psaní ztratil kurzor
+      if (stare?.dataset.z === zal) return void (ho.querySelector('.te')!.outerHTML = te);
+      ho.innerHTML = `<div class="hl" data-z="${zal}"><h2>${ic('hammer').replace('class="i"', 'class="i" style="display:inline-block;vertical-align:-3px"')} DÍLNA</h2><button class="tb ${zal === 'vyrob' ? 'on' : ''}" data-t="vyrob">${ic('gears')}Vyrobit</button><button class="tb ${zal === 'vybava' ? 'on' : ''}" data-t="vybava">${ic('swords')}Upravit výbavu</button>${zal === 'vyrob' ? `<input placeholder="hledat" value="${hled.replace(/"/g, '')}" maxlength="20">` : ''}</div>${te}`;
     };
   ho.onclick = ev => {
     ev.stopPropagation();
@@ -221,15 +300,64 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
     else if ((x = f('[data-mi]'))) {
       mi = x.dataset.mi as Misto;
       rec = null;
+      hled = kdeI = '';
+      const inp = ho.querySelector('.hl input') as HTMLInputElement | null;
+      if (inp) inp.value = '';
       audio.sfx('click');
     } else if ((x = f('[data-r]'))) {
       rec = L()[+x.dataset.r!];
+      kdeI = '';
       audio.sfx('click');
+    } else if ((x = f('[data-kde]'))) {
+      kdeI = kdeI === x.dataset.kde ? '' : x.dataset.kde!;
+      audio.sfx('click');
+    } else if ((x = f('[data-na]'))) {
+      // skok na recept suroviny
+      rec = RECM[x.dataset.na!];
+      mi = rec.st;
+      hled = kdeI = '';
+      const inp = ho.querySelector('.hl input') as HTMLInputElement | null;
+      if (inp) inp.value = '';
+      audio.sfx('paper', { vol: 0.4 });
+    } else if (f('[data-pin]') && rec) {
+      S.pin = S.pin === rec.id ? undefined : rec.id;
+      audio.sfx('paper', { vol: 0.5 });
+      ui.goal();
+      ui.hud();
+      G.save();
     } else if ((x = f('[data-vy]')) && !x.disabled && rec) {
       const n = +x.dataset.vy!;
-      if (D.vyrob(G, rec, n)) ui.toast(`+${rec.n * n} ${ITEMS[rec.out].cs}`, 'crate', 1);
+      if (D.vyrobVse(G, rec, n)) {
+        ui.toast(`+${rec.n * n} ${ITEMS[rec.out].cs}`, 'crate', 1);
+        if (S.pin === rec.id) S.pin = undefined;
+      }
+    } else if ((x = f('[data-hrom]')) && !x.disabled) {
+      const k = x.dataset.hrom!;
+      if (k === 'oprav') {
+        const n = vyb().filter(q => D.oprav(G, q)).length;
+        if (n) ui.toast('Opraveno: ' + n, 'wrench', 1);
+      } else if (jist !== k) {
+        jist = k;
+        audio.sfx('click');
+        return kresli();
+      } else {
+        const Z: Record<string, number> = {};
+        for (const q of podradne()) for (const [i, n] of D.rozeber(G, q) || []) Z[i] = (Z[i] || 0) + n;
+        ui.toast(
+          Object.entries(Z)
+            .map(([i, n]) => `+${n} ${ITEMS[i].cs}`)
+            .join(', '),
+          'recycle',
+          1
+        );
+        s = null;
+      }
+      jist = '';
+      ui.hud();
+      G.save();
     } else if ((x = f('[data-v]'))) {
       s = vyb()[+x.dataset.v!];
+      jist = '';
       mat = upr = '';
       dil = 0;
       audio.sfx('click');
@@ -258,7 +386,12 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
       } else if (a === 'oprav' && D.oprav(G, s)) ui.toast('Opraveno', 'wrench', 1);
       else if (a === 'zdok') {
         if (G.upgrade(s)) ui.toast(it(s).cs + ': ' + QN[s.q!], 'star', 2);
+      } else if (a === 'roz' && jist !== 'roz' && (Object.values(S.eq).includes(s) || s.q || s.up || s.mt)) {
+        jist = 'roz';
+        audio.sfx('click');
+        return kresli();
       } else if (a === 'roz') {
+        jist = '';
         const z = D.rozeber(G, s);
         if (z) ui.toast(z.map(([i, n]) => `+${n} ${ITEMS[i].cs}`).join(', '), 'recycle', 1);
         s = null;
@@ -273,6 +406,20 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
     const l2 = ho.querySelector('.sl1');
     if (l2) l2.scrollTop = clamp(yl, 0, 9999);
   };
+  ho.addEventListener('input', ev => {
+    hled = (ev.target as HTMLInputElement).value.trim();
+    rec = null;
+    kdeI = '';
+    kresli();
+  });
+  // psaní do hledání nesmí ovládat hru
+  ho.addEventListener('keydown', ev => {
+    if ((ev.target as HTMLElement).tagName === 'INPUT' && ev.key !== 'Escape') ev.stopPropagation();
+  });
+  if (co) {
+    rec = RECM[co];
+    if (rec) mi = rec.st;
+  }
   kresli();
 }
 export { itm, puvodni };

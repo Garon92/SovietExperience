@@ -1,6 +1,5 @@
 // Malá místa: čtyřiadvacet druhů, každý s vlastním rozvržením. Stačí na patnáct minut a pozná se na první pohled.
 import type { BK, Bld } from './panelak';
-import type { Estate } from './estate';
 import type { P2 } from './level';
 import { Stavitel, Ctv } from './stavitel';
 import { CTVRTE } from './ctvrte';

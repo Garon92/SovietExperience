@@ -10,7 +10,7 @@ import { MESTO } from '../data/cities';
 import { HLAVNI, SIDLO } from '../data/moc';
 import { SPRAVCI } from '../data/spravci';
 import { dopln, Stav } from '../world/pridane';
-import { START } from '../data/raketa';
+import { rampaTxt } from '../data/raketa';
 import { polozLoziska } from '../world/loziska';
 import { cisla, hlavniZ } from './moc';
 import { kmM } from './doprava';
@@ -18,15 +18,20 @@ import { kmM } from './doprava';
 export const maDomov = (c: City) => c.base.b >= 0;
 /** Kam chodí dodávky: domů v tomhle městě, jinak do nejbližšího domova. */
 export function skladDoma(): St[] {
-  if (maDomov(S.cities[S.city])) return S.store;
-  let c: City | null = null,
+  const m = domovMesto();
+  return m === S.city ? S.store : (S.cities[m].sklad ||= []);
+}
+/** Město s nejbližším domovem; kdo nikde nebydlí, toho zastihnou tady. */
+export function domovMesto(): string {
+  if (maDomov(S.cities[S.city])) return S.city;
+  let m = S.city,
     km = Infinity;
   for (const x of Object.values(S.cities))
     if (maDomov(x)) {
       const d = kmM(S.city, x.id);
-      if (d < km) ((km = d), (c = x));
+      if (d < km) ((km = d), (m = x.id));
     }
-  return c ? ((c as City).sklad ||= []) : S.store;
+  return m;
 }
 /** Město, kde hra začala: mají tu dílnu, haldy a Sousedku. */
 export const prvni = (c: City) => c.seed === S.seed;
@@ -34,14 +39,23 @@ export const prvni = (c: City) => c.seed === S.seed;
 export const trafVeCtvrti = (id: string) => (jeMale(id) ? 0 : casti(id).length > 1 ? 1 : (MESTO[kMestu(id)]?.pop || 1) >= 3 ? 2 : 1);
 export function postav(c: City, first = prvni(c)): Estate {
   const E = zaklad(c, first);
-  dopln(E, { trafa: trafVeCtvrti(c.id), opravene: c.trafo || 0, sviti: !!S?.svit?.[obecM(c.id)], nove: c.nove, stav: stavM(c.id) });
+  dopln(E, {
+    trafa: trafVeCtvrti(c.id),
+    opravene: c.trafo || 0,
+    sviti: !!S?.svit?.[obecM(c.id)],
+    tma: zatemneno(c.id),
+    nove: c.nove,
+    svicky: c.svicky,
+    stav: stavM(c.id)
+  });
   if (c.sef === undefined && c.kraj && HLAVNI[c.kraj] === c.id) c.sef = sidlo(E, c.kraj);
   polozLoziska(c, E);
-  // raketa odletěla a na novou se teprve sváží díly
-  const q = S?.moc?.rak;
-  if (q?.n && (q.dano.dil_rak || 0) < START[0][1]) for (const p of E.props) if ((p.k as string) === 'rampa') p.txt = 'bez';
+  // na rampě je tolik rakety, kolik se tam přivezlo dílů
+  for (const p of E.props) if ((p.k as string) === 'rampa') p.txt = rampaTxt(p.on ? S?.moc?.rak?.dano.dil_rak || 0 : 0);
   return E;
 }
+/** Platí ve městě vyhláška o zatemnění? */
+export const zatemneno = (id: string) => !jeMale(id) && !!S && hlavniZ(id)?.vyhl === 'tma';
 /** Pět čísel rozsvíceného města; nerozsvícené nic neukazuje. */
 export const stavM = (id: string): Stav | undefined => {
   if (!S?.svit?.[obecM(id)] || jeMale(id)) return;

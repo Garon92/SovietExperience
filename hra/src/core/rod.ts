@@ -18,3 +18,8 @@ export function ohni(t: string): string {
   if (!t || !zena() || !/(?:jsi|ses|sis|bys)/i.test(t)) return t;
   return t.replace(PRED, (_, a) => slovo(a)).replace(PO, (_, a, b) => a + (/^\p{Lu}/u.test(b) ? b : slovo(b)));
 }
+/** Číslo se slovem ve správném tvaru: 1 kus, 2 kusy, 5 kusů. */
+export const mn = (n: number, jeden: string, dva: string, pet: string) => n + ' ' + (n === 1 ? jeden : n > 1 && n < 5 ? dva : pet);
+export const ks = (n: number) => mn(n, 'kus', 'kusy', 'kusů');
+/** Kolik zbývá: dnes, do zítra, do 5 dní. */
+export const doDni = (n: number) => (n <= 0 ? 'dnes' : n === 1 ? 'do zítra' : `do ${n} dní`);

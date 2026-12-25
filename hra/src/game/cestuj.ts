@@ -5,7 +5,7 @@ import { R, hash } from '../core/rng';
 import { misto, jeMale, jeCast, kMestu, okoli, casti, jmenoCasti, Male } from '../data/mista';
 import { KRAJ } from '../data/kraje';
 import { Cesta, zaplatCestu, presunAuto, dopad, kmM, vrakyTu } from './doprava';
-import { denSvazu, zapisCeny, svaz, cz } from './obchod';
+import { denSvazu, zapisCeny, svaz, cz, smena } from './obchod';
 import { denTras } from './trasy';
 import { denDluhu } from './vymahaci';
 import { denDoma } from './domov';
@@ -20,7 +20,6 @@ import { denMoci } from './moc';
 import { denVyprav } from './vyprava';
 import { denTvare } from './tvar';
 import { denUmeni } from './umeni';
-import { skladDoma } from './svet';
 import { zapisTok, denDvoru } from './dvory';
 
 /** Zná hráč tohle místo? Malá místa se musí objevit, města jsou na každé mapě. */
@@ -61,6 +60,7 @@ export function prestup(G: Hra, id: string, od: number) {
   const n = S.cities[id];
   S.store = n.sklad || [];
   delete n.sklad;
+  S.kde = undefined; // do nového města se přijíždí, ne vrací
   G.load();
   vrakyTu();
   return nov;
@@ -162,7 +162,8 @@ function doma(G: Hra, dni: number, N: string[]) {
     out.set(i, (out.get(i) || 0) + n);
   };
   for (let i = 0; i < Math.min(dni, 12); i++) {
-    if (c.crew.length) denDoma(G, L, get);
+    if (c.stations.truhlik) get('brambory', [0, 1, 2, 4][c.stations.truhlik]);
+    if (c.crew.length) denDoma(G, L, get, true);
     vynosDomu(G, c, get, N, dayN() - i);
   }
   denUmeni(G, N, get);
@@ -181,8 +182,9 @@ export function cestuj(G: Hra, c: Cesta): string {
   if (G.floor) G.packSeen();
   zaplatCestu(G, c);
   S.t += Math.max(10, Math.round(c.den * 1440));
-  presunAuto(c);
-  const nov = prestup(G, c.kam, od);
+  const vrak = presunAuto(c),
+    nov = prestup(G, c.kam, od);
+  if (vrak) G.vzkazy.push(vrak);
   dorazil(G, c, pryc, d0, nov);
   return 'ok';
 }
@@ -201,8 +203,10 @@ export function dorazil(G: Hra, c: { km: number; auto: any }, pryc: string, d0: 
       N.push(`Nový kraj: ${KRAJ[m.kraj].cs}. ${KRAJ[m.kraj].pravidlo}: ${KRAJ[m.kraj].prav}`);
       G.xp(120);
     }
+    if (!jeMale(S.city) && smena()) N.push('Rubly tu neberou, jen věc za věc');
   }
   vUkolech.mesto(G, S.city);
+  N.push(...G.vzkazy.splice(0));
   const pryc0 = n.left ? S.t - n.left : 0;
   delete n.left;
   if (pryc0 > 60) {
@@ -219,7 +223,7 @@ export function dorazil(G: Hra, c: { km: number; auto: any }, pryc: string, d0: 
     const z = kmM(pryc, x.id) + kmM(x.id, S.city) - kmM(pryc, S.city);
     if ((z < 45 && R.ch(0.6)) || (nov && !jeMale(S.city) && x === okoli(kde)[0])) {
       objev(x.id);
-      N.push(`Na mapě: ${x.cs}, ${x.ru.toLowerCase()}`);
+      N.push('Na mapě: ' + (x.cs.toLowerCase().includes(x.ru.toLowerCase()) ? x.cs : `${x.cs}, ${x.ru.toLowerCase()}`));
     }
   }
   if (nov && R.ch(0.3)) {
@@ -260,15 +264,15 @@ export function doCastiJak(G: Hra): CestaCast[] {
     zdejsi = S.rod === 'stred',
     cena = moje || zdejsi ? 0 : 15;
   // kdo má celý střed země, tomu metro jezdí všude
-  if (dar('k:stred')) o.push({ id: 'metro', cs: 'Metrem', ic: 'train', min: 2, cena: 0, t: 'Vlaky jezdí jen pro tebe.' });
+  if (dar('k:stred')) o.push({ id: 'metro', cs: 'Metrem', ic: 'metro', min: 2, cena: 0, t: 'Vlaky jezdí jen pro tebe.' });
   else if (metro)
     o.push({
       id: 'metro',
       cs: 'Metrem',
-      ic: 'train',
+      ic: 'metro',
       min: 12,
       cena,
-      ne: S.rub < cena ? `chybí ${cena - S.rub} ₽` : '',
+      ne: S.rub < cena ? `chybí ${Math.ceil(cena - S.rub)} ₽` : '',
       t: moje ? 'Stanice je tvoje.' : zdejsi ? 'Znáš zadní schodiště.' : 'Metraři chtějí mýto.'
     });
   if (A.length) o.push({ id: 'auto', cs: 'Autem', ic: 'truck', min: 14, cena: 0, t: 'Auto pojede s tebou.' });
@@ -294,7 +298,7 @@ export async function doCasti(G: Hra, id: string, jak: JakCast) {
   }
   const nov = prestup(G, id, od),
     n = G.c,
-    N = dnyPryc(G, d1),
+    N = [...dnyPryc(G, d1), ...G.vzkazy.splice(0)],
     pryc0 = n.left ? S.t - n.left : 0;
   delete n.left;
   if (pryc0 > 60) {

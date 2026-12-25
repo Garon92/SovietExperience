@@ -36,6 +36,7 @@ const D: Record<Cast, [THREE.Color, number, number, number, number, number, numb
 const N = 420;
 export class Castice {
   private L: C[] = [];
+  /** Kde stojí hráč (střed těla); w = 1, když se před ním má kouř rozestoupit. */ hrac = new THREE.Vector4(0, 0, 0, 0);
   private g = new THREE.BufferGeometry();
   private pts: THREE.Points;
   private P: Float32Array;
@@ -59,11 +60,19 @@ export class Castice {
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { pp: { value: 30 }, amb: { value: new THREE.Color() }, lP: FL.pos, lC: FL.col, lD: FL.dir },
+        uniforms: {
+          pp: { value: 30 },
+          me: { value: new THREE.Vector4(0, 0, 0, 0) },
+          amb: { value: new THREE.Color() },
+          lP: FL.pos,
+          lC: FL.col,
+          lD: FL.dir
+        },
         defines: { NL: FOG_LAMPS, ...(kudrny ? { KUDRNY: 1 } : {}) },
-        vertexShader: `uniform vec4 lP[NL]; uniform vec3 lC[NL]; uniform float lD[NL]; uniform float pp; uniform vec3 amb; attribute vec4 c4; attribute vec3 sz; varying vec4 K; varying vec2 Q;
+        vertexShader: `uniform vec4 lP[NL]; uniform vec3 lC[NL]; uniform float lD[NL]; uniform float pp; uniform vec4 me; uniform vec3 amb; attribute vec4 c4; attribute vec3 sz; varying vec4 K; varying vec2 Q;
         void main(){ vec3 G=vec3(0.); for(int i=0;i<NL;i++){ vec3 d=position-lP[i].xyz; float r=length(d),k=max(0.,1.-r/lP[i].w); G+=lC[i]*k*k/(1.+r*r*.55)*mix(1.,smoothstep(-.1,.6,-d.y/max(r,.01)),lD[i]); }
-          K=vec4(mix(c4.rgb*(amb+min(G*.26,vec3(2.2))),c4.rgb*3.4,sz.y),c4.a); Q=vec2(sz.z,sz.y); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); gl_PointSize=max(1.6,sz.x*pp); }`,
+          vec3 o=(viewMatrix*vec4(position-me.xyz,0.)).xyz; float pr=me.w*(1.-sz.y)*step(0.,o.z)*(1.-smoothstep(.45,1.1+sz.x*.8,length(o.xy)));
+          K=vec4(mix(c4.rgb*(amb+min(G*.26,vec3(2.2))),c4.rgb*3.4,sz.y),c4.a*(1.-.86*pr)); Q=vec2(sz.z,sz.y); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); gl_PointSize=max(1.6,sz.x*pp); }`,
         fragmentShader: `varying vec4 K; varying vec2 Q;
         #ifdef KUDRNY
         float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); } float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
@@ -107,9 +116,6 @@ export class Castice {
       });
     }
   }
-  smaz() {
-    this.L.length = 0;
-  }
   dispose() {
     this.pts.removeFromParent();
     this.g.dispose();
@@ -149,6 +155,8 @@ export class Castice {
     for (const k of ['position', 'c4', 'sz']) this.g.getAttribute(k).needsUpdate = true;
     const u = (this.pts.material as THREE.ShaderMaterial).uniforms;
     u.pp.value = e.ppm * e.dpr;
+    // hráč musí být vidět i v kouři: co je před ním, zřídne
+    u.me.value.copy(this.hrac);
     // okolní světlo: obloha a slunce dohromady, aby kouř ve tmě nesvítil
     u.amb.value.setHex(m.sky, THREE.LinearSRGBColorSpace).multiplyScalar(m.hemI * 0.34);
     const s = new THREE.Color().setHex(m.sun, THREE.LinearSRGBColorSpace).multiplyScalar(m.sunI * 0.13);

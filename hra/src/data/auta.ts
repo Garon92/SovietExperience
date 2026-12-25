@@ -6,7 +6,7 @@ export interface AutoD {
   cena: number;
   /** kolik beden uveze */ bedny: number;
   /** kilometrů za den */ km: number;
-  /** co spálí na sto kilometrů: věc a kusů */ pali: [string, number] | null;
+  /** co spálí na sto kilometrů: věc a kusů. Osobní jezdí na benzín z kanystrů, náklaďáky a lodě na naftu */ pali: [string, number] | null;
   mist: number;
   /** jak rychle jede ve sněhu a v bahně */ snih: number;
   bahno: number;
@@ -21,7 +21,7 @@ export const AUTA: AutoD[] = [
   A({
     id: 'kolo',
     cs: 'Kolo',
-    ic: 'kolo',
+    ic: 'bicykl',
     cena: 70,
     bedny: 0.6,
     km: 170,
@@ -53,11 +53,11 @@ export const AUTA: AutoD[] = [
   A({
     id: 'ural',
     cs: 'Ural se sajdkárou',
-    ic: 'kolo',
+    ic: 'moto',
     cena: 850,
     bedny: 4,
     km: 480,
-    pali: ['ropa', 1.2],
+    pali: ['kanystr', 0.24],
     mist: 2,
     snih: 0.6,
     bahno: 0.7,
@@ -78,7 +78,7 @@ export const AUTA: AutoD[] = [
     cena: 1900,
     bedny: 9,
     km: 640,
-    pali: ['ropa', 1.7],
+    pali: ['kanystr', 0.34],
     mist: 4,
     snih: 0.6,
     bahno: 0.5,
@@ -100,7 +100,7 @@ export const AUTA: AutoD[] = [
     cena: 3600,
     bedny: 17,
     km: 560,
-    pali: ['ropa', 3.4],
+    pali: ['kanystr', 0.68],
     mist: 6,
     snih: 0.9,
     bahno: 0.9,
@@ -193,7 +193,7 @@ export const AUTA: AutoD[] = [
     cena: 74000,
     bedny: 15,
     km: 2300,
-    pali: ['ropa', 9],
+    pali: ['kanystr', 1.8],
     mist: 8,
     snih: 1,
     bahno: 1,

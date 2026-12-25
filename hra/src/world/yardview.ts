@@ -44,7 +44,7 @@ const geo = (k: StrojKind, on: boolean) => {
   };
 /** Nejvíc věcí na pásech a nejvíc cedulek nad stroji, co se kreslí naráz. */
 const VECI = 9000,
-  CEDULE = 420;
+  CEDULE = 720;
 /** Barva bočnice pásu podle stupně: obyčejný, rychlý, expresní. */
 const BOK = [
   ['#7a6a4c', '#6c5d42'],
@@ -62,6 +62,28 @@ export const onBelt = (b: Belt, f: number, p: number): [number, number] => {
   return [b.x + 0.5 - a * 0.5 * q * q + d * 0.5 * p * p, b.z + 0.5 - c * 0.5 * q * q + e * 0.5 * p * p];
 };
 const texts = new Map<string, THREE.Texture>();
+/** Políčko, kam patří pás: oranžový čtverec s tmavým rámem a šipkou. */
+function sipkaTex(): THREE.Texture {
+  const c = document.createElement('canvas'),
+    x = c.getContext('2d')!;
+  c.width = c.height = 128;
+  x.fillStyle = 'rgba(255,112,8,.86)';
+  x.fillRect(8, 8, 112, 112);
+  x.strokeStyle = '#120903';
+  x.lineJoin = 'miter';
+  x.lineWidth = 10;
+  x.strokeRect(8, 8, 112, 112);
+  x.lineWidth = 17;
+  x.beginPath();
+  x.moveTo(32, 80);
+  x.lineTo(64, 44);
+  x.lineTo(96, 80);
+  x.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
 export class YardView {
   root = new THREE.Group();
   lamps: Lamp[] = [];
@@ -74,6 +96,7 @@ export class YardView {
   private items: THREE.InstancedMesh;
   private uvo: THREE.InstancedBufferAttribute;
   private smoke: THREE.Points;
+  /** Střed těla hráče: kouř před ním zřídne, ať je na něj vidět. */ hrac = new THREE.Vector3(0, -99, 0);
   private puffs: { x: number; y: number; z: number; t: number; d: number; s: number; v: number; k: number }[] = [];
   private ver = -1;
   private sver = -1;
@@ -124,7 +147,7 @@ export class YardView {
     const hg = new GB(11);
     for (const h of y.heaps) hg.at(h.x + 1.5, 0, h.z + 1.5, g => addStroj(g, h.k, hash(h.k) % 999));
     if (y.heaps.length) {
-      const m = new THREE.Mesh(hg.build(), wmat({ snow: snow * 0.5, mask: true, double: true }));
+      const m = new THREE.Mesh(hg.build(), wmat({ snow: snow * 0.75, mask: true, double: true }));
       m.castShadow = m.receiveShadow = true;
       this.root.add(m);
     }
@@ -169,7 +192,7 @@ export class YardView {
     this.root.add(this.items);
     // cedulky nad stroji: tmavý puntík a na něm obrázek výrobku, vždycky vepředu
     const pl = new THREE.CircleGeometry(0.5, 28).applyQuaternion(q),
-      pm = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.86, depthTest: false, depthWrite: false, fog: false, toneMapped: false }),
+      pm = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.94, depthTest: false, depthWrite: false, fog: false, toneMapped: false }),
       cg = new THREE.PlaneGeometry(0.86, 0.86).applyQuaternion(q),
       cu = new THREE.InstancedBufferAttribute(new Float32Array(CEDULE * 3), 3),
       cm = new THREE.MeshBasicMaterial({
@@ -202,9 +225,9 @@ export class YardView {
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { pp: { value: 30 }, col: { value: new THREE.Color() } },
+        uniforms: { pp: { value: 30 }, me: { value: new THREE.Vector3(0, -99, 0) }, col: { value: new THREE.Color() } },
         vertexShader:
-          'attribute vec3 a; uniform float pp; varying vec3 A; void main(){ A=a; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); gl_PointSize=a.y*pp; }',
+          'attribute vec3 a; uniform float pp; uniform vec3 me; varying vec3 A; void main(){ A=a; vec3 o=(viewMatrix*vec4(position-me,0.)).xyz; A.x*=1.-.86*step(0.,o.z)*(1.-smoothstep(.45,1.1+a.y*.8,length(o.xy))); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); gl_PointSize=a.y*pp; }',
         fragmentShader:
           'uniform vec3 col; varying vec3 A; void main(){ vec2 p=gl_PointCoord-.5; float d=length(p), n=sin(p.x*17.+A.z*9.)*sin(p.y*15.+A.z*5.)*.07; float k=smoothstep(.5,.08,d+n); gl_FragColor=vec4(col*(.62+.5*A.z),k*A.x); }'
       })
@@ -722,58 +745,38 @@ export class YardView {
   /** Plameny na strojích, které hoří. */
   private ohne() {
     const L = this.y.y.m.filter(m => (m.oh || 0) > 0),
-      K = 11;
+      K = 9;
     if (!L.length) {
       if (this.ohneM) this.ohneM.visible = false;
       return;
     }
     if (!this.ohneM) {
-      const g = new THREE.ConeGeometry(0.24, 1, 6, 1, true).translate(0, 0.5, 0);
-      this.ohneM = new THREE.InstancedMesh(
-        g,
-        new THREE.MeshBasicMaterial({
-          transparent: true,
-          opacity: 0.86,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          side: THREE.DoubleSide
-        }),
-        16 * K
-      );
+      this.ohneM = new THREE.InstancedMesh(new GB(1).plamen(0, 0, 0, 1, 1).build(), wmat({ grunge: 0 }), 16 * K);
       this.ohneM.frustumCulled = false;
-      this.ohneM.renderOrder = 41;
       this.root.add(this.ohneM);
     }
-    const q = this.ohneM,
-      t = this.e.t;
+    const q = this.ohneM;
     q.visible = true;
     let n = 0;
     for (const m of L.slice(0, 16)) {
       const [x, z] = this.y.mid(m),
         [w, d] = this.y.size(m.k, m.r),
-        sil = Math.min(1, m.oh! / 3) * (0.8 + Math.min(1, w * d * 0.2));
-      for (let i = 0; i < K; i++) {
+        sil = Math.min(1, m.oh! / 3),
+        kolik = Math.min(K, 3 + Math.round(w * d * 0.9));
+      for (let i = 0; i < kolik; i++) {
         const h = hash(m.id + '/' + i),
-          a = ((h % 100) / 100 - 0.5) * w * 0.8,
-          b = (((h >> 8) % 100) / 100 - 0.5) * d * 0.8,
-          f = 0.55 + 0.45 * Math.sin(t * (7 + (h % 5)) + i * 1.7),
-          v = sil * (0.7 + ((h >> 4) % 10) / 9) * (0.55 + f * 0.7);
-        q.setMatrixAt(
-          n,
-          W3.compose(
-            P3.set(x + a, 0.25 + ((h >> 12) % 10) * 0.07, z + b),
-            QQ.setFromAxisAngle(AX.z, Math.sin(t * 3 + i) * 0.16),
-            S2.set(sil * (1 + f * 0.4), v, sil * (1 + f * 0.4))
-          )
-        );
-        q.setColorAt(n++, CC.setRGB(1.5, 0.42 + f * 0.42, 0.08 + (i % 3) * 0.05));
+          a = ((h % 100) / 100 - 0.5) * w * 0.86,
+          b = (((h >> 8) % 100) / 100 - 0.5) * d * 0.86,
+          v = (0.45 + 0.55 * sil) * (1.15 + ((h >> 4) % 10) / 9);
+        // plamen vyšlehne, spadne a zase vyšlehne
+        const dech = 0.86 + 0.14 * Math.sin(this.e.t * (1.6 + (h % 7) * 0.2) + i * 2.1);
+        q.setMatrixAt(n++, W3.compose(P3.set(x + a, 0.05 + ((h >> 12) % 10) * 0.09, z + b), QQ.identity(), S2.set(v * 0.62, v * dech, 1)));
       }
       if (this.pt <= 0 && this.puffs.length < 280)
-        this.puffs.push({ x: x + Math.random() - 0.5, y: 1.4, z: z + Math.random() - 0.5, t: 0, d: 2.8, s: 0.6, v: 1.3, k: 0.04 });
+        this.puffs.push({ x: x + Math.random() - 0.5, y: 1.9, z: z + Math.random() - 0.5, t: 0, d: 2.8, s: 0.6, v: 1.3, k: 0.04 });
     }
     q.count = n;
     q.instanceMatrix.needsUpdate = true;
-    if (q.instanceColor) q.instanceColor.needsUpdate = true;
   }
   private planG = new THREE.Group();
   private pk: Sablona | null = null;
@@ -822,16 +825,55 @@ export class YardView {
     if (!this.rectM) {
       this.rectM = new THREE.Mesh(
         new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color: 0xffd36a, transparent: true, opacity: 0.32, depthWrite: false })
+        // průhledná plocha s plným rámem: na sněhu by samotná žlutá zanikla
+        new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          // prosvítá i přes stroje, které na ploše stojí
+          depthTest: false,
+          uniforms: { c: { value: new THREE.Color() }, s: { value: new THREE.Vector2(1, 1) } },
+          vertexShader:
+            'varying vec2 u; uniform vec2 s; void main(){ u=(position.xz+.5)*s; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+          fragmentShader:
+            'varying vec2 u; uniform vec2 s; uniform vec3 c; void main(){ vec2 d=min(u,s-u); gl_FragColor=vec4(c,mix(.95,.27,step(.13,min(d.x,d.y)))); }'
+        })
       );
       this.rectM.position.y = 0.09;
+      this.rectM.renderOrder = 29;
       this.root.add(this.rectM);
     }
     this.rectM.visible = !!q;
     if (!q) return;
-    (this.rectM.material as THREE.MeshBasicMaterial).color.setHex(bourat ? 0xe0452e : 0xffd36a);
+    const U = (this.rectM.material as THREE.ShaderMaterial).uniforms;
+    U.c.value.setHex(bourat ? 0xd8361e : 0xf0a01e);
+    U.s.value.set(q[2] - q[0] + 1, q[3] - q[1] + 1);
     this.rectM.scale.set(q[2] - q[0] + 1, 1, q[3] - q[1] + 1);
     this.rectM.position.set((q[0] + q[2] + 1) / 2, 0.09, (q[1] + q[3] + 1) / 2);
+  }
+  private diraM: THREE.InstancedMesh | null = null;
+  /** Políčka, kam patří chybějící pás: pomalu pulzují. */
+  showDira(P: [x: number, z: number, smer: number][]) {
+    if (!this.diraM) {
+      if (!P.length) return;
+      this.diraM = new THREE.InstancedMesh(
+        new THREE.PlaneGeometry(0.94, 0.94).rotateX(-Math.PI / 2),
+        // prosvítá i přes stromy a lampy, jinak by se nenašla; tmavý rám ji odliší i v žlutém světle lampy
+        new THREE.MeshBasicMaterial({ map: sipkaTex(), transparent: true, depthWrite: false, depthTest: false }),
+        24
+      );
+      this.diraM.renderOrder = 30;
+      this.diraM.frustumCulled = false;
+      this.root.add(this.diraM);
+    }
+    const M = new THREE.Matrix4();
+    this.diraM.count = Math.min(24, P.length);
+    P.slice(0, 24).forEach((p, i) => {
+      // šipka ukazuje, kudy materiál pojede
+      M.makeRotationY(Math.atan2(...DIR[p[2]]) + Math.PI);
+      this.diraM!.setMatrixAt(i, M.setPosition(p[0] + 0.5, 0.1, p[1] + 0.5));
+    });
+    this.diraM.instanceMatrix.needsUpdate = true;
+    this.diraM.visible = P.length > 0;
   }
   private kruhM: THREE.Group | null = null;
   /** Kruh na zemi: kam stroj dosáhne. */
@@ -877,11 +919,15 @@ export class YardView {
         M[n * 16 + 14] = z;
         M[n * 16 + 15] = 1;
       },
-      cedule = (i: string, x: number, y: number, z: number, s: number, c: number, f = 1) => {
+      cedule = (i: string, x: number, y: number, z: number, s: number, lem: number) => {
         const k = ORDER.indexOf(i);
-        if (a >= CEDULE || b >= CEDULE) return;
+        if (a + 1 >= CEDULE || b >= CEDULE) return;
+        if (lem) {
+          mat(A, a, x, y, z, s * 1.2);
+          p.setColorAt(a++, CC.setHex(lem).multiplyScalar(0.72 + bl * 0.28));
+        }
         mat(A, a, x, y, z, s);
-        p.setColorAt(a++, CC.setHex(c).multiplyScalar(f));
+        p.setColorAt(a++, CC.setHex(0x14180f));
         if (k < 0) return;
         mat(B, b, x + 0.02, y + 0.02, z + 0.02, s);
         U[b * 3] = k % 9;
@@ -895,17 +941,17 @@ export class YardView {
       const r = Y.rt.get(m);
       if (!r) continue;
       const [w] = Y.size(m.k, m.r),
-        i = m.k === 'vydej' ? m.f : m.k === 'vyhybka' ? Object.values(m.vf || {}).find(q => q !== '-') : Y.rec(m)?.out,
+        i =
+          m.k === 'vydej' ? m.f : m.k === 'vyhybka' ? Object.values(m.vf || {}).find(q => q !== '-') : m.k === 'sklad' ? Y.ucpano(m) : Y.rec(m)?.out,
         chyba = m.hp <= 0 || !!m.po,
-        // tovární tabulka: tmavá, když jede; rudá, když něco chybí; žlutá, když nemá kam dávat
-        c = chyba || r.st === 'ceka' || r.st === 'vyber' ? 0x7a1f16 : r.st === 'plno' ? 0x8a6414 : 0x14180f,
-        h = Math.min(STROJE[m.k as StrojKind].h * 0.55 + 0.35, 2.1),
-        s = w > 1 ? 0.92 : 0.6;
+        // lem cedulky: žádný, když jede; rudý, když něco chybí; žlutý, když nemá kam dávat
+        c = chyba || r.st === 'ceka' || r.st === 'vyber' ? 0xe8502f : r.st === 'plno' ? 0xe9ab33 : 0,
+        h = Math.min(STROJE[m.k as StrojKind].h * 0.55 + 0.35, 2.1) + (c ? 0.2 : 0),
+        s = (w > 1 ? 0.92 : 0.6) * (c ? 1.25 : 1);
       if (!i && !(r.st === 'ceka' && r.miss) && !chyba) continue;
-      if (i) cedule(i, x, h, z, s, c, c === 0x14180f ? 1 : 0.6 + bl * 0.6);
+      if (i) cedule(i, x, h, z, s, c);
       // chybějící surovina menší vedle
-      if (r.st === 'ceka' && r.miss)
-        cedule(r.miss, x + (i ? 0.42 : 0), h + (i ? 0.1 : 0), z - (i ? 0.42 : 0), i ? s * 0.62 : s, 0xc0301c, 0.6 + bl * 0.6);
+      if (r.st === 'ceka' && r.miss) cedule(r.miss, x + (i ? 0.5 : 0), h + (i ? 0.12 : 0), z - (i ? 0.5 : 0), i ? s * 0.66 : s, 0xe8502f);
     }
     p.count = a;
     ic.count = b;
@@ -969,6 +1015,7 @@ export class YardView {
       this.beam();
     }
     this.coneU.k.value = Math.min(1, this.e.lampK);
+    if (this.diraM?.visible) (this.diraM.material as THREE.MeshBasicMaterial).opacity = 0.8 + 0.2 * Math.sin(performance.now() / 260);
     this.fx(dt);
     if (run) {
       this.dist.value = (this.dist.value + dt * V) % 1000;
@@ -1067,21 +1114,21 @@ export class YardView {
     if (this.pt <= 0) {
       this.pt = 0.24;
       for (const m of Y.y.m) {
-        const o = KOUR[m.k as StrojKind],
-          bad = m.hp <= 0;
-        if ((!o && !bad) || (!bad && Y.rt.get(m)?.st !== 'jede') || this.puffs.length > 290 || Math.random() < 0.35) continue;
+        // vraky čoudí v zivot.ts, tady jen to, co jede
+        const o = KOUR[m.k as StrojKind];
+        if (!o || m.hp <= 0 || Y.rt.get(m)?.st !== 'jede' || this.puffs.length > 290 || Math.random() < 0.35) continue;
         const [cx, cz] = Y.mid(m),
           a = (-m.r * Math.PI) / 2,
-          [ox, oy, oz] = o || [0, 0.9, 0];
+          [ox, oy, oz] = o;
         this.puffs.push({
           x: cx + ox * Math.cos(a) + oz * Math.sin(a),
-          y: bad ? 0.7 : oy,
+          y: oy,
           z: cz - ox * Math.sin(a) + oz * Math.cos(a),
           t: 0,
           d: 2.6 + Math.random() * 1.6,
-          s: bad ? 0.4 : 0.5,
+          s: 0.5,
           v: 0.75 + Math.random() * 0.4,
-          k: ['tavic', 'palirna', 'konzervarna', 'turbo'].includes(m.k) ? 1 : bad || m.k === 'agregat' ? 0.05 : 0.22
+          k: ['tavic', 'palirna', 'konzervarna', 'turbo'].includes(m.k) ? 1 : m.k === 'agregat' ? 0.05 : 0.22
         });
       }
     }
@@ -1109,6 +1156,7 @@ export class YardView {
     sg.getAttribute('a').needsUpdate = true;
     const u = (this.smoke.material as THREE.ShaderMaterial).uniforms;
     u.pp.value = e.ppm * e.dpr;
+    u.me.value.copy(this.hrac);
     u.col.value.setHex(e.mood.haze).multiplyScalar(1.05);
   }
   dispose() {

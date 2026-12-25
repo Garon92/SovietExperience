@@ -15,7 +15,7 @@ export const ZBOZI: Zbozi[] = [
   { id: 'obili', cs: 'Obilí', i: 'obili', ks: 15, jí: 10, v: [0.6, 0.6, 0.9, 1.9], kde: 'jih, Ukrajina, Kazachstán' },
   { id: 'ryby', cs: 'Ryby', i: 'ryba', ks: 10, jí: 3, v: [0.7, 1.1, 1.2, 1], kde: 'Dálný východ, Sever' },
   { id: 'uhli', cs: 'Uhlí', i: 'uhli', ks: 15, jí: 6, zima: 1, s: [1.5, 0.9, 0.6, 1.1], kde: 'Donbas, Vorkuta, Kazachstán' },
-  { id: 'ropa', cs: 'Ropa', i: 'ropa', ks: 15, jí: 5, kde: 'západní Sibiř, Kavkaz' },
+  { id: 'ropa', cs: 'Nafta', i: 'ropa', ks: 15, jí: 5, kde: 'západní Sibiř, Kavkaz' },
   { id: 'kov', cs: 'Ocel', i: 'ocel', ks: 10, jí: 2, kde: 'Ural, východní Sibiř' },
   { id: 'drevo', cs: 'Dřevo', i: 'drevo', ks: 15, jí: 4, zima: 1, s: [1.5, 0.9, 0.6, 1.1], kde: 'Sibiř, Sever' },
   { id: 'bavlna', cs: 'Bavlna', i: 'bavlna', ks: 12, jí: 1.6, v: [0.7, 0.7, 1.1, 1.5], kde: 'Střední Asie' },
@@ -26,6 +26,8 @@ export const ZBOZI: Zbozi[] = [
   { id: 'sul', cs: 'Sůl', i: 'sul', ks: 10, jí: 1.1, kde: 'jih, Ukrajina, Kazachstán' }
 ];
 export const ZB: Record<string, Zbozi> = Object.fromEntries(ZBOZI.map(z => [z.id, z]));
+/** Čtvrtý pád malými písmeny: skupují elektroniku, naftu, ocel. */
+export const koho = (z: Zbozi) => z.cs.toLowerCase().replace(/a$/, 'u');
 export const ZBI: Record<string, number> = Object.fromEntries(ZBOZI.map((z, i) => [z.id, i]));
 /** Hodnota plné bedny při základní ceně. */
 export const BEDNA: Record<string, number> = Object.fromEntries(ZBOZI.map(z => [z.id, ITEMS[z.i].val * z.ks]));
@@ -52,7 +54,7 @@ export const VYROBA: Record<string, Record<string, number>> = {
   asie: { bavlna: 8, caj: 1.5, obili: 0.6 }
 };
 export const ZNACKA: Record<string, [string, number]> = { ropa: ['ropa', 2.5], uhli: ['uhli', 4], kov: ['ocel', 2.2], ryby: ['pristav', 1.8] };
-/** Otřesy: co se kde stane, komu stojí výroba a kdo skupuje. t = věta do rádia, {m} = město. */
+/** Otřesy: co se kde stane, komu stojí výroba a kdo skupuje. t = věta do rádia, {m} = město, {z} = zboží, {ko} = zboží ve čtvrtém pádě. */
 export interface Otres {
   id: string;
   /** druh zboží, nebo '' pro jakýkoli */ k: string;
@@ -62,21 +64,22 @@ export interface Otres {
   t: string;
   /** jen města s touto značkou nebo v těchto obdobích */ tag?: string;
   ob?: number[];
+  /** jen kde a dokud je v kraji aspoň takový mráz: Baku nezamrzá a v létě nikde nic */ mraz?: number;
   w: number;
 }
 export const OTRESY: Otres[] = [
   { id: 'dul', k: 'uhli', p: 0.08, u: 1, ic: 'pick', t: 'Důl stojí: {m}', tag: 'uhli', w: 5 },
   { id: 'pec', k: 'kov', p: 0.1, u: 1, ic: 'fire', t: 'Pec vyhasla: {m}', tag: 'ocel', w: 5 },
-  { id: 'vrt', k: 'ropa', p: 0.1, u: 1, ic: 'fuel', t: 'Vrty zamrzly: {m}', tag: 'ropa', w: 5, ob: [0, 3] },
-  { id: 'led', k: 'ryby', p: 0.05, u: 1, ic: 'snow', t: 'Přístav zamrzl: {m}', tag: 'pristav', w: 6, ob: [0] },
+  { id: 'vrt', k: 'ropa', p: 0.1, u: 1, ic: 'fuel', t: 'Vrty zamrzly: {m}', tag: 'ropa', w: 5, ob: [0, 1, 3], mraz: -5 },
+  { id: 'led', k: 'ryby', p: 0.05, u: 1, ic: 'snow', t: 'Přístav zamrzl: {m}', tag: 'pristav', w: 6, ob: [0, 3], mraz: -6 },
   { id: 'mor', k: 'leky', p: 1, u: 4, ic: 'leky', t: 'Řádí nákaza: {m}', w: 5 },
   { id: 'lide', k: 'obili', p: 1, u: 2.2, ic: 'people', t: 'Přišli uprchlíci: {m}', w: 6 },
   { id: 'krysy', k: 'obili', p: 0.2, u: 1.4, ic: 'threat', t: 'Krysy v sýpkách: {m}', w: 4 },
-  { id: 'mraz', k: 'uhli', p: 1, u: 2.6, ic: 'cold', t: 'Praskly trubky, topí se vším: {m}', w: 5, ob: [0, 3] },
+  { id: 'mraz', k: 'uhli', p: 1, u: 2.6, ic: 'cold', t: 'Praskly trubky, topí se vším: {m}', w: 5, ob: [0, 1, 3], mraz: -5 },
   { id: 'valka', k: 'naboje', p: 1, u: 4, ic: 'gun', t: 'Střílí se o sklady: {m}', w: 5 },
   { id: 'stavba', k: 'kov', p: 1, u: 3, ic: 'hammer', t: 'Staví se most: {m}', w: 4 },
   { id: 'ples', k: 'caj', p: 1, u: 3, ic: 'food', t: 'Chystá se slavnost: {m}', w: 3 },
-  { id: 'nakup', k: '', p: 1, u: 3, ic: 'coin', t: 'Někdo skupuje {z}: {m}', w: 7 },
-  { id: 'nalez', k: '', p: 3, u: 1, ic: 'crate', t: 'Našli plný sklad: {m}. Je tam {z}', w: 6 },
-  { id: 'vagon', k: '', p: 2.4, u: 1, ic: 'train', t: 'Odstavený vlak: {m}. Veze {z}', w: 4 }
+  { id: 'nakup', k: '', p: 1, u: 3, ic: 'coin', t: 'Někdo skupuje {ko}: {m}', w: 7 },
+  { id: 'nalez', k: '', p: 3, u: 1, ic: 'crate', t: 'Našli plný sklad: {m}. Uvnitř {z}', w: 6 },
+  { id: 'vagon', k: '', p: 2.4, u: 1, ic: 'train', t: 'Odstavený vlak: {m}. Veze {ko}', w: 4 }
 ];

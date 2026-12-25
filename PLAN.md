@@ -4,21 +4,59 @@
 
 **Rozsviť Svaz.** Mapa země je na začátku tmavá. Každé město, kam dostaneš proud, na ní zůstane svítit. Světlo přitáhne lidi a obchod, ale i každého, kdo ti ho chce vzít. Konec hra nemá.
 
-[Hrát](https://garon92.github.io/SovietExperience/). Verze 1.1 je kompletní: všech šest etap plánu je hotových a továrna je předělaná do hloubky. Nejlíp potmě, na počítači a se sluchátky. Všechny obrázky jsou přímo ze hry, jen dvě schémata jsou nakreslená.
+[Hrát](https://garon92.github.io/SovietExperience/). Verze 1.3 je kompletní: všech šest etap plánu je hotových, továrna je předělaná do hloubky a celá hra je znovu prošlá tak, aby dávala smysl. Nejlíp potmě, na počítači a se sluchátky. Všechny obrázky jsou přímo ze hry, jen dvě schémata jsou nakreslená.
 
 ## Co v ní je
 
 | | Kolik |
 |---|---|
 | Města na mapě Svazu | 343 ve 14 krajích |
-| Věci, recepty a úpravy | 211, 108 a 24 |
+| Věci, recepty a úpravy | 218, 106 a 24 |
 | Jídla | 52 |
 | Stroje a stavby na dvoře | 47 |
 | Výzkum | 42 objevů a 6 řad, které nikdy nekončí |
 | Dovednosti a schopnosti | 12 a 96 |
 | Povolání a cesty | 10 a 6 |
-| Situace, které se můžou stát | 213 a v nich 539 voleb |
+| Situace, které se můžou stát | 220 a v nich 554 voleb |
 | Soupeři | 38 druhů |
+
+## Co je nového ve verzi 1.3
+
+Celá hra znovu od první minuty a u každé věci jedna otázka: dává to smysl?
+
+| Kde | Co teď platí |
+|---|---|
+| **Domy** | každý byt má dveře, na zaklepání k nim někdo přijde, odemčené zůstanou odemčené. Ve dne svítí okny slunce, v noci bez proudu je tma |
+| **Postava** | co máš na fotce v pasu na sobě, to si opravdu odneseš. Vlastnosti, které se tlučou, spolu nejdou vybrat: horník se tmy nebojí |
+| **Lidé** | mají svůj den: sedí u ohně, kutí, v noci spí. Věk je vidět ve tváři a sedí k povolání, cizí je cizí, dokud se nepředstaví |
+| **Parta** | jí s tebou, nosí tvoje čepice i zbraně a má vlastní zdraví. Zraněný leží, jde ošetřit a uzdravený zase bojuje. Koho potkáš na cestách, může jít rovnou s tebou |
+| **Věci** | v šatníku jsou šaty, v troubě jídlo a v bedně to, co na ní vidíš. Vylepšení jdou jen tam, kam patří, a materiál nikdy nevznikne z ničeho |
+| **Úkoly** | pět směrů naráz: dvůr, domov, lidé, svět a moc. Lístek řekne, co chybí, a pravé tlačítko tě dovede rovnou na místo, třeba k nejbližší suti pro cihly |
+| **Nástěnka** | visí v každém městě, odměna odpovídá práci a pod lístkem je podpis |
+| **Trh a doprava** | dostaneš přesně tolik, kolik svítí na tlačítku. Řidič nikdy nenakoupí se ztrátou a stálá trasa vydělá zhruba tolik, kolik okno slíbí |
+| **Stavění** | pás se natočí sám, chybějící kus bliká, za domem vidíš skrz. Strom i harampádí stavba uklidí |
+| **Dvůr** | živé plameny, kouř z komínů, rypadlo za sebou nechá jámu a raketa roste po dílech |
+| **Nájezd** | zloději berou cennosti, ne řepu. Jedním klikem se k nim rozběhneš a kdo tě má rád, přijde pomoct |
+| **Boj** | pere se někdo za domem? Dům se rozestoupí, ať je vidět všechny. Kdo se opozdil, toho svět neudupe: soupeři sílí, jen jak stíháš |
+| **Počasí** | v mrazu sněží, v teple prší a mlha se s ránem zvedne. Sudy hoří v zimě a po setmění, sníh jde v hrnci rozpustit na vodu |
+| **Svět** | mrtvé město je opravdu tmavé. Když ho rozsvítíš, lidé vyjdou ven a dívají se. Místa na mapě sedí k zeměpisu: vraky lodí u vody, nádraží na trati |
+
+## Co přibylo ve verzi 1.2
+
+Žádný nový systém, jen dotažené ovládání.
+
+| Kde | Co teď jde |
+|---|---|
+| **Batoh, sklad, auto** | přendat jeden kus, půlku i všechno, nastavit si, kolik čeho nosit u sebe, zamknout oblíbené věci, obléct lepší jedním klikem |
+| **Zápisník** (`J`) | úkoly a co na ně chybí, sliby, ranní zprávy a každá věc: kde ji sehnat a k čemu je |
+| **Boj** | jasný boj doběhne sám a vezmeš si ho zpátky kdykoliv. Tempo nastavíš v nastavení |
+| **Nájezd** | lišta nahoře: kdo přišel, kolik jich zbývá a co na ně platí |
+| **Mapa** | hledání města, cesta pěšky k domu, na tržiště i zpátky domů jedním klikem |
+| **Stavění** | řekne, kolik čeho chybí, ukáže místo, kde v pásu něco schází, šablony mají jména |
+| **Lidé a úkoly** | po hráči se chce jen to, co ve městě opravdu jde. Lístek řekne, kde koho hledat, a když se ti nelíbí, vrátíš ho |
+| **Postavy** | ve 3D mají stejný účes, barvu vlasů a vousy jako na fotce |
+| **Čas** | počkat hodinu nebo do večera, ne jen spát |
+| **Uložené hry** | novou hru začneš bez ztráty té staré, odložených může být víc |
 
 ## Jak to do sebe zapadá
 
@@ -95,14 +133,14 @@ K tomu zakázky, sklady, dluhy, černý trh, směna tam, kde peníze neplatí, o
 | Střed | elektronika, léky | druhé město pod zemí |
 | Povolží | obilí, součástky | řeka je silnice, v zimě led |
 | Ural | ocel, zbraně | některá města nejsou na mapě |
-| Západní Sibiř | ropa | bažiny přejedeš jen v mrazu |
+| Západní Sibiř | nafta | bažiny přejedeš jen v mrazu |
 | Východní Sibiř | dřevo, kov | dálky bez měst |
 | Jakutsko | kov, kožešiny | −50 °C, motor se nesmí vypnout |
 | Dálný východ | ryby, zboží z ciziny | pašeráci a moře |
 | Jih | obilí, sůl | gangy a mýto |
 | Ukrajina | uhlí, obilí | záření a zóny |
 | Pobaltí, Bělorusko, Moldavsko | elektronika, léky | lidé v lesích |
-| Kavkaz | čaj, ropa | klany a pohostinnost |
+| Kavkaz | čaj, nafta | klany a pohostinnost |
 | Kazachstán | obilí, uhlí | step a kosmodrom |
 | Střední Asie | bavlna | písek a voda na příděl |
 
@@ -118,7 +156,7 @@ Továrna jde stavět jako ve Factoriu, jen uprostřed sídliště a v mrazu. Za�
 |---|---|
 | Vědecké balíčky | výkresy v šesti barvách, po pásech jedou do ústavu |
 | Pásy | tři rychlosti, křížení, podchod, výhybka s tříděním |
-| Potrubí | voda a ropa, vede i pod pásy |
+| Potrubí | voda a nafta, vede i pod pásy |
 | Elektřina | uhlí, nafta, vítr, řeka, turbína a akumulátory na noc |
 | Moduly a majáky | tempo, úspora a výtěžek, k nim rozhlas s písněmi |
 | Roboti | vozíky, které dovezou, co stroji chybí |
@@ -170,17 +208,17 @@ Raketu můžeš poslat znovu a znovu. Každá družice něco zlepší v celé ze
 
 ## Vyvážení
 
-Pět robotů s různým stylem hrálo celou hru znovu a znovu. Po přestavbě továrny jsem je pustil do stejných světů ještě jednou:
+Pět robotů s různým stylem hrálo verzi 1.3 znovu a znovu, dohromady asi pět tisíc bojů. Tabulka platí pro hotovou hru:
 
 | Co se měřilo | Cíl | Vyšlo |
 |---|---|---|
-| Vyhrané boje | 75 až 85 % | 81 % z 932 bojů, po přestavbě továrny 84 % z 1 747 |
-| První dva dny | skoro bez prohry | 98 % |
-| Od devátého dne | napínavé | 77 % |
-| Menší a větší nebezpečí v nastavení | znatelný rozdíl | 93 % a 73 % |
+| Vyhrané boje | 75 až 85 % | 86 % z 1 701 bojů |
+| První dva dny | skoro bez prohry | 95 % |
+| Od devátého dne | napínavé | 82 %, ve čtyřicetidenních hrách 80 % |
+| Menší a větší nebezpečí v nastavení | znatelný rozdíl | 90 % a 79 %, smrt jednou za 39 a za 8 bojů |
 | Schopnosti, které nic nedělají | žádné | žádná z 96 |
-| Náhodné klikání | bez pádu | 338 tisíc akcí bez pádu, posledních 40 tisíc bez jediné chyby |
-| Všechny situace a volby | bez vady | 213 situací a 539 voleb |
+| Náhodné klikání | bez pádu | přes 800 tisíc akcí bez pádu, posledních 460 tisíc bez jediné chyby |
+| Všechny situace a volby | bez vady | 220 situací a 554 voleb |
 | Velká továrna: 360 strojů a 720 dílů pásu | bez trhání | čtvrt hodiny provozu se spočítá asi za vteřinu |
 | Nejdelší hra robota | bez zaseknutí | 91 dní |
 

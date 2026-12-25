@@ -16,6 +16,8 @@ export interface MapState {
 }
 export interface WorldMap {
   update(s: MapState): void;
+  /** Znovu rozmístí jména: změnilo se, na která města se ukazuje. */ rozloz(): void;
+  /** Jak velký odznak město zrovna má (poloměr v pixelech). */ polomer(id: string): number;
   focus(id: string, ms?: number): void;
   /** Oddálí na celou zemi. */ whole(ms?: number): void;
   readonly far: boolean;
@@ -1132,7 +1134,8 @@ function skyline(g: Ctx, s: ReturnType<typeof sigOf>, lit: boolean, fine: boolea
       }
   }
 }
-type Look = 'dark' | 'home' | 'hidden';
+/** home = něco tam svítí, znam = hráč tam byl, ale je tam tma, dark = jen o něm ví, hidden = ani to ne */
+type Look = 'dark' | 'home' | 'znam' | 'hidden';
 /** Kovový odznak o poloměru R. */
 function badge(R: number, d: number, c: City, look: Look) {
   const pad = R * 0.5 + 3,
@@ -1155,10 +1158,11 @@ function badge(R: number, d: number, c: City, look: Look) {
       L.addColorStop(0.7, '#3a2817');
       L.addColorStop(1, '#6b4c2c');
     } else {
-      L.addColorStop(0, look === 'hidden' ? '#6a6a62' : '#9b9584');
-      L.addColorStop(0.35, look === 'hidden' ? '#3d3e3a' : '#57544a');
-      L.addColorStop(0.72, '#1d1c19');
-      L.addColorStop(1, look === 'hidden' ? '#33342f' : '#474337');
+      const zn = look === 'znam';
+      L.addColorStop(0, look === 'hidden' ? '#6a6a62' : zn ? '#ded5b8' : '#9b9584');
+      L.addColorStop(0.35, look === 'hidden' ? '#3d3e3a' : zn ? '#8d8671' : '#57544a');
+      L.addColorStop(0.72, zn ? '#38352d' : '#1d1c19');
+      L.addColorStop(1, look === 'hidden' ? '#33342f' : zn ? '#7b7461' : '#474337');
     }
     g.fillStyle = L;
     g.beginPath();
@@ -1178,8 +1182,8 @@ function badge(R: number, d: number, c: City, look: Look) {
       q.addColorStop(0.6, '#33281b');
       q.addColorStop(1, '#17110b');
     } else {
-      q.addColorStop(0, look === 'hidden' ? '#3a3e3f' : '#4b4a42');
-      q.addColorStop(0.6, look === 'hidden' ? '#22262a' : '#2a2a26');
+      q.addColorStop(0, look === 'hidden' ? '#3a3e3f' : look === 'znam' ? '#66645a' : '#4b4a42');
+      q.addColorStop(0.6, look === 'hidden' ? '#22262a' : look === 'znam' ? '#3a3932' : '#2a2a26');
       q.addColorStop(1, '#121211');
     }
     g.fillStyle = q;
@@ -1682,6 +1686,7 @@ export function createWorldMap(
     /** města, která na mapě nejsou */ bez?(id: string): boolean;
     /** noční podoba: terén ztmavne a mezi něj a jména se kreslí vrstva */ noc?: boolean;
     /** obdélníky [x0,y0,x1,y1] v pixelech při daném měřítku, kam se nesmí psát jména měst */ stitky?(k: number): number[][];
+    /** města, na která zrovna něco ukazuje (cena, zakázka, problém): kreslí se i se jménem při každém přiblížení */ treba?(k: number): Set<string>;
     vrstva?(x: CanvasRenderingContext2D, v: { x: number; y: number; s: number }, W: number, H: number, D: number, now: number): boolean;
   }
 ): WorldMap {
@@ -1727,8 +1732,7 @@ export function createWorldMap(
     tDraw = 0,
     dirty = true,
     first = true,
-    slow = 16,
-    busyT = 0;
+    slow = 16;
   const cam = { x: 0, y: 0, s: 1 };
   let sMin = 0.1,
     sMax = 5,
@@ -1814,7 +1818,7 @@ export function createWorldMap(
   const known = (id: string) => !S.known || S.known.includes(id) || id in S.visited || id === S.here;
   const look = () => {
     for (const n of N) {
-      const l: Look = n.c.id in S.visited ? 'home' : known(n.c.id) ? 'dark' : 'hidden';
+      const l: Look = S.visited[n.c.id] > 0 ? 'home' : n.c.id in S.visited ? 'znam' : known(n.c.id) ? 'dark' : 'hidden';
       if (l !== n.look) {
         n.look = l;
         n.ls = n.bs = null;
@@ -1835,7 +1839,8 @@ export function createWorldMap(
     for (const id in S.visited)
       if (POS[id]) {
         const v = clamp(S.visited[id]);
-        add(warm, id, 95 + 130 * v, 0.4 + 0.6 * v);
+        // teplo jen tam, kde se svítí; navštívené město ve tmě zůstane tmavé
+        if (v > 0) add(warm, id, 95 + 130 * v, 0.4 + 0.6 * v);
         add(clear, id, 640 + 220 * v, 1);
       }
     if (POS[S.here]) add(clear, S.here, 700, 1);
@@ -1895,10 +1900,14 @@ export function createWorldMap(
 
   // — rozmístění odznaků a jmen: nic se nepřekrývá, nezávisí na posunu —
   const radius = (n: Node, z: number) =>
-    Math.min(5.4 + (n.imp + (n.look === 'home' ? 1.1 : n.look === 'hidden' ? -0.4 : 0) + Math.max(z, -0.55) * 1.12 - 3.9) * 5, 15.5 + n.c.pop * 2.9);
+    Math.min(
+      5.4 + (n.imp + (n.look === 'home' ? 1.1 : n.look === 'znam' ? 0.7 : n.look === 'hidden' ? -0.4 : 0) + Math.max(z, -0.55) * 1.12 - 3.9) * 5,
+      15.5 + n.c.pop * 2.9
+    );
   const nm = (n: Node) => (n.look === 'hidden' ? '???' : n.c.cs);
   /** Vzdálenost jména od středu odznaku a samotné jméno: posun středu, půlka šířky a výšky. */
-  const lr = (n: Node, R: number) => (n.c.id === S.here && !trip ? 24 : n.sel ? Math.max(R, 6) + 10 : R + (n.look === 'home' ? 6 : 2));
+  const lr = (n: Node, R: number) =>
+    n.c.id === S.here && !trip ? 24 : n.sel ? Math.max(R, 6) + 10 : R + (n.look === 'home' ? 6 : n.look === 'znam' ? 4 : 2);
   const spot = (n: Node, r: number, i = n.side, f = n.f) => {
     const w = textW(nm(n), f) / 2 + 3,
       h = f * 0.62;
@@ -1921,7 +1930,9 @@ export function createWorldMap(
       k = cam.s,
       P: number[][] = [],
       B: number[][] = [],
-      pr = (n: Node) => (n.c.id === S.here ? -1e6 : n.c.id === sel ? -9e5 : n.c.id in S.visited ? n.ord - 2500 : n.ord),
+      tr = o.treba?.(k) || new Set<string>(),
+      pr = (n: Node) =>
+        n.c.id === S.here ? -1e6 : n.c.id === sel ? -9e5 : tr.has(n.c.id) ? -8e5 + n.ord : n.c.id in S.visited ? n.ord - 2500 : n.ord,
       L = N.slice().sort((a, b) => pr(a) - pr(b)),
       free = (x: number, y: number, r: number) => {
         for (const q of P) {
@@ -1939,7 +1950,9 @@ export function createWorldMap(
       let r = me ? 19 : radius(n, z);
       n.sel = n.c.id === sel;
       if (n.sel) r = Math.max(r, 13);
+      else if (tr.has(n.c.id)) r = Math.max(r, 9);
       else if (n.look === 'home') r = Math.max(r, 9);
+      else if (n.look === 'znam') r = Math.max(r, 8);
       n.lt = 0;
       if (r < 2.6) {
         n.R = 0;
@@ -2011,7 +2024,7 @@ export function createWorldMap(
         reserve();
       }
       if (!n.R && !big) continue;
-      if (n.R < 7 && !big && !(n.R >= 3.8 && n.c.pop > 3 && z > -0.2)) continue;
+      if (n.R < 7 && !big && !(n.R >= 3.8 && n.c.pop > 3 && z > -0.2) && !(n.R && tr.has(n.c.id))) continue;
       if (n.look === 'hidden' && !big && z < 2.4) continue;
       const f = Math.round(clamp(10.4 + n.c.pop * 0.55 + z * 0.95, 11, 17) + (big ? 1.4 : 0)),
         r = lr(n, n.R),
@@ -2275,7 +2288,7 @@ export function createWorldMap(
   const tag = (n: Node, x: number, y: number, r: number, a: number) => {
     const big = n.sel || n.c.id === S.here || n.c.id === hover,
       txt = nm(n),
-      col = big ? '#f7edca' : n.look === 'home' ? '#ffcb86' : n.look === 'hidden' ? '#9ba29d' : '#d9d0b0',
+      col = big ? '#f7edca' : n.look === 'home' ? '#ffcb86' : n.look === 'hidden' ? '#9ba29d' : n.look === 'znam' ? '#f3e9cb' : '#c6bea2',
       nw = sprite('j' + txt + n.f + col, () => label(txt, n.f, D, col, hash(n.c.id), big ? 1.25 : 1)),
       s = nw || n.ls;
     if (!s) return false;
@@ -2458,6 +2471,12 @@ export function createWorldMap(
       return ok;
     }
     put(s, x, y, r / q, a);
+    if (n.look === 'znam') {
+      // tady už hráč byl
+      g.globalAlpha = a;
+      ring(x, y, r + 2.4, 1.5, 'rgba(243,233,203,.62)');
+      g.globalAlpha = 1;
+    }
     if (home) {
       const v = clamp(S.visited[n.c.id] || 0),
         R = r + 3.1,
@@ -2916,10 +2935,10 @@ export function createWorldMap(
         if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || !W || !root.getClientRects().length) return;
         const a = document.activeElement as HTMLElement | null;
         if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
-        if (e.key.startsWith('Arrow')) {
+        if (sipka(e).startsWith('Arrow')) {
           e.preventDefault();
           if (!keys.size) stop();
-          keys.add(e.key);
+          keys.add(sipka(e));
           wake();
         } else if ('+=-'.includes(e.key) && e.key.length === 1) {
           fly = null;
@@ -2932,7 +2951,7 @@ export function createWorldMap(
       window,
       'keyup',
       (e: KeyboardEvent) => {
-        keys.delete(e.key);
+        keys.delete(sipka(e));
       }
     ],
     [
@@ -3127,6 +3146,12 @@ export function createWorldMap(
       if (terr) ms = 0;
       wake();
     },
+    polomer: id => (id === S.here ? 21 : (ND[id]?.R || 0) + (id === sel ? 9 : 0)),
+    rozloz() {
+      lay = 0;
+      dirty = true;
+      wake();
+    },
     focus(id, t = 750) {
       const n = ND[id];
       if (n) flyTo(n.x, n.y, Math.max(cam.s, homeS()), calm ? 0 : t);
@@ -3192,3 +3217,5 @@ export function createWorldMap(
     }
   };
 }
+/** Mapa se posouvá šipkami i WASD, stejně jako kamera na dvoře. */
+const sipka = (e: KeyboardEvent): string => ({ KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' })[e.code] || e.key;

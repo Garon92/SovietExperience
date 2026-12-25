@@ -2,8 +2,9 @@
 import type { Ui } from './ui';
 import { ITEMS } from '../data/items';
 import { MESTO } from '../data/cities';
-import { DRUZICE, MAX_DRUZ, START, MAPY } from '../data/raketa';
+import { DRUZICE, MAX_DRUZ, START, MAPY, rampaTxt } from '../data/raketa';
 import type { DruzId, Druz } from '../data/raketa';
+import { odkudKratce } from '../data/odkud';
 import * as K from '../game/raketa';
 import { poRuce } from '../game/obchod';
 import { ic, im } from './kit';
@@ -17,28 +18,31 @@ import { druzGeo } from '../world/orbita';
 import { filmStartu } from '../world/film';
 export const RAKCSS = `
 .rkw{width:min(1120px,calc(100vw - 40px))}.rkt{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px}
-.rkt .fo{position:relative;border-radius:4px;overflow:hidden;background:radial-gradient(circle at 50% 78%,#5b4a2a,#1d2430 58%,#10141b);box-shadow:inset 0 0 0 1px #474c3d;min-height:468px;display:flex;align-items:flex-end;justify-content:center}.rkt .fo img{width:100%;height:100%;object-fit:contain;object-position:50% 100%}.rkt .fo .n{position:absolute;left:14px;top:11px;font:400 20px 'Russo One';color:#f6e7b4;text-shadow:0 2px 8px #000}.rkt .fo .n small{display:block;font:15px 'PT Mono';color:#c9bf97}
+.rkt .rfo{position:relative;border-radius:4px;overflow:hidden;background:radial-gradient(circle at 50% 78%,#5b4a2a,#1d2430 58%,#10141b);box-shadow:inset 0 0 0 1px #474c3d;min-height:468px;display:flex;align-items:flex-end;justify-content:center}.rkt .rfo img{width:100%;height:100%;object-fit:contain;object-position:50% 100%}.rkt .rfo .n{position:absolute;left:14px;top:11px;font:400 20px 'Russo One';color:#f6e7b4;text-shadow:0 2px 8px #000}.rkt .rfo .n small{display:block;font:15px 'PT Mono';color:#c9bf97}
 .rkt .pr2{display:flex;flex-direction:column;gap:12px;min-width:0}.rkt h2{font-size:27px;color:#f6e7b4;margin-right:52px}
 .rkt .nk{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.rkt .nk>div{display:grid;grid-template-columns:58px 1fr;gap:2px 11px;align-items:center;padding:8px 11px;border-radius:4px;background:#0000002e;box-shadow:inset 0 0 0 1px #ffffff14}.rkt .nk .im{width:58px;height:58px;grid-row:1/4}.rkt .nk b{font:400 17px 'Russo One';color:#eadfb4;line-height:1.1}.rkt .nk span{font:17px 'PT Mono';color:#f08a5a}.rkt .nk .ok span{color:#b9d983}.rkt .nk .li{height:7px;border-radius:2px;background:#0c0e0a;box-shadow:inset 0 0 0 1px #4b5040;overflow:hidden}.rkt .nk .li i{display:block;height:100%;background:#e0a83c}.rkt .nk .ok .li i{background:#a9c85a}
 .rkt .dz{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}.rkt .dz button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 6px 11px;border-radius:4px;background:#20241d;box-shadow:inset 0 0 0 1px #454a3b;color:#d9cfa6;text-align:center;cursor:pointer}.rkt .dz button:hover{filter:brightness(1.18)}.rkt .dz button.on{box-shadow:inset 0 0 0 2px #e0b64c;background:linear-gradient(#4a4022,#2a2616)}
 .rkt .dz img{width:100%;height:158px;object-fit:contain}.rkt .dz b{font:400 16px 'Russo One';color:#f3e4b0}.rkt .dz small{font:16px 'PT Sans Narrow';font-weight:700;color:#b9d983;white-space:nowrap}.rkt .dz .pi{display:flex;gap:4px}.rkt .dz .pi i{width:12px;height:6px;border-radius:2px;background:#0c0e0a;box-shadow:inset 0 0 0 1px #5a5f4d}.rkt .dz .pi i.on{background:#e0b64c;box-shadow:none}
 .rkt .po{display:flex;align-items:center;gap:12px;padding:9px 14px;border-radius:4px;background:#00000026;font:19px 'PT Sans Narrow';font-weight:700;color:#d9cfa6}.rkt .po svg{font-size:26px;color:#e0b64c}.rkt .po b{color:#ffcf6e}.rkt .do{display:grid;grid-template-columns:auto 1fr;gap:11px;margin-top:auto}.rkt .do .bt{min-height:64px;font-size:23px;display:flex;align-items:center;justify-content:center;gap:12px}.rkt .do .bt svg{font-size:30px}.rkt .do .jde{animation:mcp 1.6s ease-in-out infinite}
-@media(max-width:900px){.rkt{grid-template-columns:1fr}.rkt .fo{min-height:260px}.rkt .nk,.rkt .dz{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:900px){.rkt{grid-template-columns:1fr}.rkt .rfo{min-height:260px}.rkt .nk,.rkt .dz{grid-template-columns:repeat(2,1fr)}}
 `;
 const FO: Record<string, string> = {};
-/** Fotky se udělají jednou: rampa s raketou, bez ní a pět družic. */
-function fotky(ui: Ui) {
-  if (FO.rampa) return FO;
-  const e = ui.G.e,
-    A = fotak(e, 480, 960);
-  for (const bez of [false, true]) {
-    const g = new GB(4);
-    addProp(g, 'rampa' as any, 7, { on: true, txt: bez ? 'bez' : undefined });
-    const b = g.build();
-    FO[bez ? 'bez' : 'rampa'] = A.foto(new THREE.Mesh(b, A.mat), 17.5, 11.6);
-    b.dispose();
-  }
+/** Rampa s tolika díly rakety, kolik jich je přivezených. */
+function fotoRampy(ui: Ui, n: number) {
+  if (FO['r' + n]) return FO['r' + n];
+  const A = fotak(ui.G.e, 480, 960),
+    g = new GB(4);
+  addProp(g, 'rampa' as any, 7, { on: true, txt: rampaTxt(n) });
+  const b = g.build();
+  FO['r' + n] = A.foto(new THREE.Mesh(b, A.mat), 17.5, 11.6);
+  b.dispose();
   A.konec();
+  return FO['r' + n];
+}
+/** Fotky družic se udělají jednou. */
+function fotky(ui: Ui) {
+  if (FO.spoj) return FO;
+  const e = ui.G.e;
   const B = fotak(e, 360, 260);
   for (const d of DRUZICE) {
     const b = druzGeo(d.id),
@@ -66,13 +70,14 @@ export function raketaOkno(ui: Ui) {
       venku = !G.floor,
       lze = tu && START.some(([i, n]) => K.chybi(i, n) > 0 && poRuce(i) > 0),
       d = DRUZICE.find(z => z.id === vyb)!;
-    e.innerHTML = `<div class="fo"><div class="n">Kosmodrom<small>${MESTO[x.m].cs}</small></div><img alt="" src="${K.stojiRaketa() ? F.rampa : F.bez}"></div>
+    e.innerHTML = `<div class="rfo"><div class="n">Kosmodrom<small>${MESTO[x.m].cs}</small></div><img alt="" src="${fotoRampy(ui, K.dilu())}"></div>
     <div class="pr2"><h2>${q.n ? `Start ${q.n + 1}` : 'První start'}</h2>
     <div class="nk">${START.map(([i, n]) => {
       const m = q.dano[i] || 0;
       return `<div class="${m >= n ? 'ok' : ''}" ${T(ITEMS[i].cs, ITEMS[i].hint || '', [
         ['na rampě', `${m} z ${n}`, m >= n ? 1 : -1],
-        ['po ruce', poRuce(i)]
+        ['po ruce', poRuce(i)],
+        ['kde vzít', odkudKratce(i)]
       ])}>${im(i)}<b>${ITEMS[i].cs}</b><span>${m}/${n}</span><div class="li"><i style="width:${Math.min(100, (m / n) * 100)}%"></i></div></div>`;
     }).join('')}</div>
     <div class="dz">${DRUZICE.map(z => {
@@ -92,7 +97,7 @@ export function raketaOkno(ui: Ui) {
       ).join('')}</span></button>`;
     }).join('')}</div>
     <div class="po">${ic(d.ic)}<span>${d.t}</span><span style="margin-left:auto">a <b>${MAPY}</b> hvězdných map</span></div>
-    <div class="do"><button class="bt" data-n ${lze ? '' : 'disabled'} ${T('Navézt', tu ? 'Vezme, co je ve skladu, v batohu a v autech.' : `Rampa je ve městě ${MESTO[x.m].cs}.`)}>${ic('loot')}Navézt</button><button class="bt g ${ma && tu && venku ? 'jde' : ''}" data-s ${ma && tu && venku ? '' : 'disabled'} ${T(
+    <div class="do"><button class="bt" data-n ${lze ? '' : 'disabled'} ${T('Navézt', tu ? 'Vezme, co je ve skladu, v batohu a v autech.' : `Rampa je ve městě ${MESTO[x.m].cs}.`)}>${ic('crate')}Navézt</button><button class="bt g ${ma && tu && venku ? 'jde' : ''}" data-s ${ma && tu && venku ? '' : 'disabled'} ${T(
       'Start',
       !ma ? 'Rampa ještě nemá všechno.' : venku ? `Nahoru letí ${d.cs.toLowerCase()} družice.` : 'Vyjdi ven, ať to vidíš.',
       [

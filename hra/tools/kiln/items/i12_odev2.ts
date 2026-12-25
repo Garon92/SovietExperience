@@ -9,7 +9,6 @@ import {
   put,
   sub,
   lathe,
-  ext,
   sweep,
   rope,
   rbox,
@@ -43,7 +42,6 @@ import {
   F,
   TAU,
   PI,
-  D2R,
   type P3,
   type P2,
   type Geo
@@ -96,7 +94,13 @@ export const vzorky = (b: Geo, r: () => number) => {
   return { bod, S };
 };
 /** Beránek: Q pramínků na povrchu sítě, stočených kolem k náhodných středů do kudrlin. col = kořen, půlka, špička. */
-const beran = (b: Geo, Q: number, k: number, seed: number, o: { L: P2; w: P2; col: [string, string, string]; vst?: number; stin?: number }) => {
+export const beran = (
+  b: Geo,
+  Q: number,
+  k: number,
+  seed: number,
+  o: { L: P2; w: P2; col: [string, string, string]; vst?: number; stin?: number }
+) => {
   const r = rng(seed),
     { bod, S } = vzorky(b, r),
     V = () => new THREE.Vector3();
@@ -163,7 +167,7 @@ const beran = (b: Geo, Q: number, k: number, seed: number, o: { L: P2; w: P2; co
   return h;
 };
 /** Pletenina: nx × ny oček tvaru V, f(i, j) = barva (řádek 0 dole). Vrací obrázek barvy a výšky. */
-const uplet = (nx: number, ny: number, f: (i: number, j: number) => string) => {
+export const uplet = (nx: number, ny: number, f: (i: number, j: number) => string) => {
   const kr = (vys: boolean) =>
     cnv(1024, 1024, (c, w, h) => {
       const a = w / nx,
@@ -197,10 +201,10 @@ const uplet = (nx: number, ny: number, f: (i: number, j: number) => string) => {
     });
   return [kr(false), kr(true)] as const;
 };
-const vlna = (T: readonly [HTMLCanvasElement, HTMLCanvasElement], o: any = {}) =>
+export const vlna = (T: readonly [HTMLCanvasElement, HTMLCanvasElement], o: any = {}) =>
   M({ c: '#fff', tex: T[0], tm: 1, bt: T[1], bta: 0.5, r: 1, va: 0.2, sh: 0.22, shc: '#cfc6b4', b: 8, bs: 50, ba: 0.2, d: 0.3, ...o });
 /** Stehy podél čáry. */
-const stehy = (P: P3[], n: number, r = 0.009, k = 0.55): Geo => {
+export const stehy = (P: P3[], n: number, r = 0.009, k = 0.55): Geo => {
   const C = cr(P, n * 4);
   return merge(
     Array.from({ length: n }, (_, i) => {
@@ -211,7 +215,7 @@ const stehy = (P: P3[], n: number, r = 0.009, k = 0.55): Geo => {
   );
 };
 /** Přezka: obdélníkový rámek s trnem. */
-const prezka = (g: THREE.Object3D, p: P3, r: P3, w: number, h: number, m: any, t = 0.016) => {
+export const prezka = (g: THREE.Object3D, p: P3, r: P3, w: number, h: number, m: any, t = 0.016) => {
   const s = sub(g, p, r),
     a = w / 2,
     b = h / 2;
@@ -248,12 +252,12 @@ const prezka = (g: THREE.Object3D, p: P3, r: P3, w: number, h: number, m: any, t
   );
 };
 /** Pás kolem těla ve výšce y (obejde SDF po obvodu). */
-const obruc = (f: (x: number, y: number, z: number) => number, y: (t: number) => number, off: number, n = 72, t0 = 0, t1 = TAU): P3[] =>
+export const obruc = (f: (x: number, y: number, z: number) => number, y: (t: number) => number, off: number, n = 72, t0 = 0, t1 = TAU): P3[] =>
   Array.from({ length: n }, (_, i) => {
     const t = mix(t0, t1, i / (t1 - t0 >= TAU - 0.01 ? n : n - 1));
     return hitS(f, [Math.sin(t) * 2, y(t), Math.cos(t) * 2], [-Math.sin(t), 0, -Math.cos(t)], off, 160);
   });
-type Fn = (x: number, y: number, z: number) => number;
+export type Fn = (x: number, y: number, z: number) => number;
 
 I.kozich = () => {
   const g = grp(),

@@ -13,13 +13,48 @@ import { need } from '../core/state';
 export function vyvojOkno(U: Panels) {
   const e = U.win('vyvoj', '', { cls: 'vyvw' });
   let d: Dov = S.volby[0]?.[0] || DOVN.reduce((a, b) => (S.dov[b] > S.dov[a] ? b : a)),
-    v = '';
+    v = '',
+    /** cesta, kterou si hráč zrovna prohlíží; vybírá se natrvalo, tak až tlačítkem */ ces = '';
   const dov = (k: Dov) => {
     const x = S.dov[k],
       D = DOV[k];
-    return `<button class="dv ${k === d ? 'ted' : ''}" data-d="${k}" data-tip="${D.cs}|Roste: ${D.jak}.|${mody(Object.fromEntries(Object.entries(D.m).map(([m, q]) => [m, Math.round(q! * x)])))};do dalšího bodu=${Math.round((1 - (x % 1)) * 100)} %">${ic(D.ic)}<div><b>${D.cs}</b><div class="dr"><i style="width:${x}%"></i>${PRAHY.map(q => `<u class="${dvojice(k, q).some(s => um(s.id)) ? 'ma' : S.volby.some(z => z[0] === k && z[1] === q) ? 'vol' : ''}" style="left:${q}%"></u>`).join('')}</div></div><span>${Math.floor(x)}</span></button>`;
+    return `<button class="dv ${k === d ? 'ted' : ''}" data-d="${k}" data-tip="${D.cs}|Roste: ${D.jak}.|${mody(
+      Object.fromEntries(
+        Object.entries(D.m)
+          .map(([m, q]) => [m, Math.round(q! * x)])
+          .filter(([, v]) => v)
+      )
+    )};${Math.floor(x) + 1}. bod=z ${Math.round((x % 1) * 100)} %">${ic(D.ic)}<div><b>${D.cs}</b><div class="dr"><i style="width:${x}%"></i>${PRAHY.map(q => `<u class="${dvojice(k, q).some(s => um(s.id)) ? 'ma' : S.volby.some(z => z[0] === k && z[1] === q) ? 'vol' : ''}" style="left:${q}%"></u>`).join('')}</div></div><span>${Math.floor(x)}</span></button>`;
+  };
+  const cesta = () => {
+    const c = CESTY.find(q => q.id === ces)!,
+      ma = S.cesty.includes(c.id),
+      jde = cestaJde(c),
+      radky = (L: [string, string, number?][]) =>
+        L.map(([a, b, k]) => `<div class="${k === 1 ? 'ok' : k === -1 ? 'zl' : ''}"><span>${a}</span><b>${b}</b></div>`).join('');
+    return `<h2>${ic(c.ic)}${c.cs}</h2><p>${c.jak}</p><div class="rdk">${radky(
+      mody(c.m)
+        .split(';')
+        .filter(Boolean)
+        .map(q => q.split('=') as [string, string])
+    )}</div><small>${ma ? 'Tvoje cesta.' : 'Stačí jedna z nich na 50:'}</small><div class="rdk">${
+      ma ? '' : radky(c.d.map(k => [DOV[k].cs, `${Math.floor(S.dov[k])} z 50`, S.dov[k] >= 50 ? 1 : -1] as [string, string, number]))
+    }</div>${
+      ma
+        ? ''
+        : `<button class="bt ${jde ? 'g' : ''}" data-x="cesta" ${jde ? '' : 'disabled'}>${ic('check')}Vydat se touhle cestou</button><small>${
+            S.cesty.length >= cestSmi()
+              ? S.lvl < 20
+                ? 'Druhá cesta je od úrovně 20.'
+                : 'Víc cest už nejde.'
+              : S.lvl < 20
+                ? 'Napořád. Druhá přijde od úrovně 20.'
+                : 'Napořád.'
+          }</small>`
+    }`;
   };
   const prave = () => {
+    if (ces) return `<div class="cjd">${cesta()}</div>`;
     const c = S.volby.find(z => z[0] === d);
     if (c)
       return `<h2>${DOV[d].cs} ${c[1]}: vyber jedno</h2><div class="vb2">${dvojice(d, c[1])
@@ -27,7 +62,9 @@ export function vyvojOkno(U: Panels) {
           s =>
             `<button class="pp vk ${v === s.id ? 'on' : ''}" data-v="${s.id}">${ic(s.ic)}<h3>${s.cs}</h3><p>${s.t}</p>${s.m && Object.keys(s.m).length ? `<small>${mody(s.m).replace('=', ' ')}</small>` : ''}</button>`
         )
-        .join('')}</div><button class="bt r" data-x="uc" ${v ? '' : 'disabled'}>Naučit se</button>`;
+        .join(
+          ''
+        )}</div><button class="bt r" data-x="uc" ${v ? '' : 'disabled '}data-tip="Naučit se|${v ? 'Napořád. Ta druhá se zavře.' : 'Nejdřív vyber jednu z těch dvou.'}">Naučit se</button>`;
     return `<h2>${DOV[d].cs}</h2><div class="rad4">${PRAHY.map(
       q =>
         `<div><b class="${S.dov[d] >= q ? 'ok' : ''}">${q}</b>${dvojice(d, q)
@@ -40,13 +77,13 @@ export function vyvojOkno(U: Panels) {
     ).join('')}</div>`;
   };
   const draw = () => {
-    e.innerHTML = `<div class="vyv2"><div class="dk le"><div class="hl"><h2>Dovednosti</h2><em>rostou tím, co děláš</em>${muzeOholit() && !['ne', 'strniste'].includes(S.tvar.vousy || 'ne') ? `<button class="bt" data-x="holit" data-tip="Oholit se|Plnovous hřeje, ale plynovka netěsní.|voda=1;času=10 min">${ic('knife')}Oholit</button>` : ''}<button class="bt ${S.pts ? 'g' : ''}" data-x="lvl" ${S.pts ? '' : 'disabled'} data-tip="Úroveň ${S.lvl}|Za úroveň je bod do vlastnosti a jeden zvyk.|zkušenosti=${S.xp} z ${need(S.lvl)};čeká na tebe=${S.pts}">${ic('up')}Úroveň ${S.lvl}</button></div><div class="dvs">${DOVN.map(dov).join('')}</div>
+    e.innerHTML = `<div class="vyv2"><div class="dk le"><div class="hl"><h2>DOVEDNOSTI</h2><em>rostou tím, co děláš</em>${muzeOholit() && !['ne', 'strniste'].includes(S.tvar.vousy || 'ne') ? `<button class="bt" data-x="holit" data-tip="Oholit se|Plnovous hřeje, ale plynovka netěsní.|voda=1;času=10 min">${ic('knife')}Oholit</button>` : ''}<button class="bt ${S.pts ? 'g' : ''}" data-x="lvl" ${S.pts ? '' : 'disabled'} data-tip="Úroveň ${S.lvl}|Za úroveň je bod do vlastnosti a jeden zvyk.|zkušenosti=${S.xp} z ${need(S.lvl)}${S.pts ? `;čeká na tebe=${S.pts}` : ''}">${ic('up')}Úroveň ${S.lvl}</button></div><div class="dvs">${DOVN.map(dov).join('')}</div>
     <div class="vls">${(Object.keys(ATTR) as Attr[]).map(a => `<div data-tip="${ATTR[a][0]}|${ATTR[a][2]}|${STUPNE.map((q, i) => `na ${q}=${VLASTNOSTI[a][i]}=${S.a[a] >= q ? 1 : 0}`).join(';')}">${ic(ATTR[a][1])}<b>${S.a[a]}</b><i>${STUPNE.map(q => `<u class="${S.a[a] >= q ? 'on' : ''}"></u>`).join('')}</i><small>${ATTR[a][0]}</small></div>`).join('')}</div></div>
     <div class="dk pr2">${prave()}</div>
     <div class="cst2">${CESTY.map(c => {
       const ma = S.cesty.includes(c.id),
         jde = cestaJde(c);
-      return `<button class="ce ${ma ? 'on' : jde ? 'jde' : 'dk'}" data-c="${c.id}" data-tip="${c.cs}|${c.jak}|${c.d.map(k => `${DOV[k].cs}=${Math.floor(S.dov[k])} z 50=${S.dov[k] >= 50 ? 1 : 0}`).join(';')};${mody(c.m)}|${ma ? 'tvoje cesta' : jde ? 'klepni a vydej se po ní' : S.cesty.length >= cestSmi() ? (S.lvl < 20 ? 'druhá cesta je od úrovně 20' : 'víc cest už nejde') : 'stačí jedna z dovedností na 50'}">${ic(c.ic)}<b>${c.cs}</b><small>${c.t}</small></button>`;
+      return `<button class="ces ${ma ? 'on' : jde ? 'jde' : 'dk'} ${c.id === ces ? 'ted' : ''}" data-c="${c.id}" data-tip="${c.cs}|${c.jak}|${c.d.map(k => `${DOV[k].cs}=${Math.floor(S.dov[k])} z 50=${S.dov[k] >= 50 ? 1 : 0}`).join(';')};${mody(c.m)}|${ma ? 'tvoje cesta' : jde ? 'můžeš se po ní vydat' : S.cesty.length >= cestSmi() ? (S.lvl < 20 ? 'druhá cesta je od úrovně 20' : 'víc cest už nejde') : 'stačí jedna z dovedností na 50'}">${ic(c.ic)}<b>${c.cs}</b><small>${c.t}</small></button>`;
     }).join('')}</div></div>`;
   };
   draw();
@@ -56,23 +93,31 @@ export function vyvojOkno(U: Panels) {
     ev.stopPropagation();
     if (x) {
       d = x.dataset.d as Dov;
-      v = '';
+      v = ces = '';
       audio.sfx('click', { vol: 0.5 });
     } else if ((x = q('[data-v]'))) {
       v = x.dataset.v!;
       audio.sfx('paper');
     } else if ((x = q('[data-c]'))) {
-      const c = CESTY.find(k => k.id === x!.dataset.c)!;
-      if (!cestaJde(c)) return;
-      S.cesty.push(c.id);
-      audio.sfx('level_up');
-      U.G.save();
-      U.close();
-      U.banner(c.cs, c.jak);
-      return;
+      ces = ces === x.dataset.c ? '' : x.dataset.c!;
+      audio.sfx('click', { vol: 0.5 });
     } else if ((x = q('[data-x]'))) {
       if (x.disabled) return;
-      if (x.dataset.x === 'lvl') return U.level();
+      if (x.dataset.x === 'lvl') {
+        // nová úroveň se nad jiným oknem neotevře, tohle jí napřed uhne
+        U.close();
+        return void (U.cur !== 'level' && U.level());
+      }
+      if (x.dataset.x === 'cesta') {
+        const c = CESTY.find(k => k.id === ces)!;
+        if (!cestaJde(c)) return;
+        S.cesty.push(c.id);
+        audio.sfx('level_up');
+        U.G.save();
+        U.close();
+        U.banner(c.cs, c.jak);
+        return;
+      }
       if (x.dataset.x === 'holit') {
         oholit(U.G);
         return draw();
@@ -96,6 +141,7 @@ export const VYVCSS = `
 .vls{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:10px}.vls>div{display:grid;grid-template-columns:auto auto 1fr;gap:0 7px;align-items:center;padding:7px 9px;border-radius:4px;box-shadow:inset 0 0 0 1px #5d655288}.vls svg{font-size:21px;color:#d9b45a}.vls b{font:400 19px 'Russo One';color:#f1e2b0}.vls i{display:flex;gap:3px;justify-content:flex-end}.vls u{width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 1px #8b825f}.vls u.on{background:#a9d06a}.vls small{grid-column:1/4;font:14px 'PT Sans Narrow';color:#a59a78}
 .vyv2 .pr2{border-radius:4px;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;scrollbar-width:thin}.vb2{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1}.vk{border-radius:4px;padding:18px 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;min-height:270px}.vk svg{font-size:88px;color:#6b2418}.vk h3{font-size:21px;color:#2a1c0a}.vk p{margin:0;font:17px/1.25 'PT Mono';color:#4a3516}.vk small{font:15px 'Russo One';color:#3f6a14}.vk:hover{filter:brightness(1.08)}.vk.on{box-shadow:0 0 0 3px #ffcf7a,0 0 26px #ffb35a88}
 .rad4{display:grid;gap:7px}.rad4>div{display:grid;grid-template-columns:40px 1fr 1fr;gap:7px;align-items:stretch}.rad4>div>b{font:400 18px 'Russo One';color:#7d755c;align-self:center;text-align:center}.rad4>div>b.ok{color:#ffcf7a}.sch{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:4px;box-shadow:inset 0 0 0 1px #5d6552;font:14px/1.1 'PT Sans Narrow';color:#b3a67f;min-height:76px}.sch svg{font-size:28px;color:#8b825f}.sch b{display:block;font:400 14px/1.1 'Russo One';color:#d8cda6;margin-bottom:2px}.sch.ma{background:linear-gradient(#4c642688,#33431a88);box-shadow:inset 0 0 0 1.5px #a9d06a}.sch.ma svg{color:#cfe88a}.sch.ne{opacity:.36}
-.cst2{grid-column:1/3;display:grid;grid-template-columns:repeat(6,1fr);gap:9px}.ce{border-radius:4px;padding:10px 8px 9px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;color:#a59a78}.ce svg{font-size:36px;color:#8b825f}.ce b{font:400 16px 'Russo One';letter-spacing:.06em;color:#c9bd92}.ce small{font:15px/1.1 'PT Sans Narrow'}.ce.on{background:linear-gradient(#c9ae5a,#8e7430);color:#3a2a08}.ce.on b{color:#1f1504}.ce.on svg{color:#3a1a10}.ce.jde{background:linear-gradient(#53682c,#33431a);color:#e6efc4;animation:pul 1.4s infinite}.ce.jde b,.ce.jde svg{color:#fff}
+.cjd{display:flex;flex-direction:column;gap:12px;flex:1}.cjd h2 svg{font-size:30px;color:#d9b45a;display:inline-block;vertical-align:-5px;margin-right:10px}.cjd p{margin:0;font:18px/1.35 'PT Mono';color:#e6d9ae}.cjd small{font:15px 'PT Mono';color:#a59a78}.cjd .bt{margin-top:auto}.rdk>div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #5d655255;font:17px 'PT Sans Narrow';color:#c9bd92}.rdk b{font:400 16px 'Russo One';color:#f1e2b0}.rdk .ok b{color:#a9d06a}.rdk .zl b{color:#e8876a}.ces.ted{box-shadow:0 0 0 2px #ffcf7a}
+.cst2{grid-column:1/3;display:grid;grid-template-columns:repeat(6,1fr);gap:9px}.ces{border-radius:4px;padding:10px 8px 9px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;color:#a59a78}.ces svg{font-size:36px;color:#8b825f}.ces b{font:400 16px 'Russo One';letter-spacing:.06em;color:#c9bd92}.ces small{font:15px/1.1 'PT Sans Narrow'}.ces.on{background:linear-gradient(#c9ae5a,#8e7430);color:#3a2a08}.ces.on b{color:#1f1504}.ces.on svg{color:#3a1a10}.ces.jde{background:linear-gradient(#53682c,#33431a);color:#e6efc4;animation:pul 1.4s infinite}.ces.jde b,.ces.jde svg{color:#fff}
 @media(max-width:900px){.vyv2{grid-template-columns:1fr;overflow-y:auto}.dvs{grid-template-columns:1fr}.cst2{grid-column:1;grid-template-columns:repeat(3,1fr)}.vls{grid-template-columns:repeat(3,1fr)}}
 `;

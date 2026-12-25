@@ -250,7 +250,10 @@ function klikni(): boolean {
     e.dispatchEvent(new Event('change', { bubbles: true }));
     return true;
   }
-  const jak = r.w({ klik: 70, nad: 14, pravé: 4, dvoj: 4, shift: 4, táhni: 4 } as any) as any as string;
+  // na vypnuté tlačítko prohlížeč klik nepustí, jen najetí s vysvětlením
+  const jak = (e.closest('button') as HTMLButtonElement | null)?.disabled
+    ? 'nad'
+    : (r.w({ klik: 70, nad: 14, pravé: 4, dvoj: 4, shift: 4, táhni: 4 } as any) as any as string);
   nyni = jak + ' ' + popis(e);
   udalost(e, jak);
   return true;
@@ -385,6 +388,8 @@ const CINY: Record<string, [number, () => any]> = {
   cesta: [
     4,
     () => {
+      // uprostřed zatmívačky se cestovat nedá ani ve hře
+      if (G.lock) return;
       const M = r.pick([...CITIES.map(c => c.id), ...(okoli(S.city) || []).map((m: any) => m.id)]),
         d0 = dayN(),
         nov = !S.cities[M],
@@ -580,6 +585,22 @@ function kontrola() {
     for (const s of L) if (!(s.n > 0) || !ITEMS[s.i]) pis('POČET ' + n + ' ' + s.i + ' × ' + s.n);
   if (S.rub < 0) pis('ZÁPORNÉ PENÍZE');
 }
+/** Peníze v mínusu se hlásí ve chvíli, kdy do něj spadnou: stopa pak ukáže viníka. */
+let hlidana: unknown = null;
+function hlidejPenize() {
+  if (hlidana === S) return;
+  hlidana = S;
+  let v = S.rub;
+  Object.defineProperty(S, 'rub', {
+    configurable: true,
+    enumerable: true,
+    get: () => v,
+    set: x => {
+      if (x < 0 && v >= 0) pis(`DO MÍNUSU z ${Math.round(v)} na ${Math.round(x)} ` + zas(new Error().stack));
+      v = x;
+    }
+  });
+}
 export async function opice(o: { seed: number; ms: number; stupen: number }) {
   r = rng(o.seed * 77 + 5);
   nemackej();
@@ -603,10 +624,12 @@ export async function opice(o: { seed: number; ms: number; stupen: number }) {
   });
   const T = performance.now();
   let zam = 0,
+    zamT = 0,
     stej = 0,
     posl = '';
   while (performance.now() - T < o.ms) {
     O.akci++;
+    hlidejPenize();
     if (O.akci % 5 === 0) await spi(1);
     nyni = '';
     try {
@@ -660,8 +683,10 @@ export async function opice(o: { seed: number; ms: number; stupen: number }) {
       if (G.lock && !okno) {
         await pust();
         G.update(0.03);
+        if (!zam) zamT = performance.now();
         if (++zam % 200 === 199) await spi(4);
-        if (zam > 2600) {
+        // některé záběry trvají skutečné dvě vteřiny, takže nestačí počítat kroky
+        if (zam > 2600 && performance.now() - zamT > 6000) {
           pis('ZÁMEK DRŽÍ okno=' + ui.cur + ' ' + odkud);
           O.uvaz++;
           G.lock = false;
@@ -717,5 +742,6 @@ export async function opice(o: { seed: number; ms: number; stupen: number }) {
   });
 }
 w.opice = opice;
+w.bohaty = bohaty;
 void Z;
 void klid;

@@ -1,6 +1,7 @@
 // Tvář žije: vousy rostou, vlasy šednou. Plnovous hřeje, ale plynovka s ním netěsní.
 import type { Hra } from './base';
-import { S, dayN, spend } from '../core/state';
+import type { Podoba } from '../render/portret/slozit';
+import { S, dayN, it, spend } from '../core/state';
 import { dejUc } from './ucinky';
 const RUST = ['ne', 'strniste', 'kratke', 'plne', 'dlouhe'] as const,
   DNI = [0, 4, 14, 28, 60],
@@ -9,6 +10,22 @@ const RUST = ['ne', 'strniste', 'kratke', 'plne', 'dlouhe'] as const,
       i = RUST.indexOf(v as any);
     return i < 0 ? 1 : i;
   };
+/** Jak postava vypadá teď: podoba z pasu a na ní to, co má opravdu na sobě. */
+export function podoba(): Podoba {
+  const q = S.eq,
+    // věci na hlavu mají na portrétu jiná jména než na postavě
+    hl = q.hlava && (({ cepice: 'kulich', brigadyrka: 'kepka' } as any)[it(q.hlava).look!] || it(q.hlava).look),
+    te = q.telo && (it(q.telo).look as any),
+    ob = q.oblicej && (it(q.oblicej).look as any);
+  return {
+    ...S.tvar,
+    zena: S.zena ? 1 : undefined,
+    svetlo: 'foto',
+    cepice: hl || (S.tvar.cepice === 'kapuce' && te === S.tvar.odev ? 'kapuce' : 'ne'),
+    odev: te || 'svetr',
+    ...(ob ? { maska: ob } : {})
+  };
+}
 export const plnovous = () => !S.zena && stupen() >= 3;
 /** Každé ráno: co přibylo od včerejška. */
 export function denTvare(G: Hra, N: string[]) {

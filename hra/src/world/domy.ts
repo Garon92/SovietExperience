@@ -26,7 +26,8 @@ export const BYTY16: Tpl[] = [
     ['BBBBDDDDKKKKTTtt', 3],
     ['BBBBDDDDKKKKHHhh', 1],
     ['HHHHHHHHHHHHHHhh', 1],
-    ['LLLLLHHHHHHhhhhh', 1],
+    // předsíň obou bytů musí sahat ke schodišti, jinak nemají dveře
+    ['LLLLLHHHHhhhhhhh', 1],
     ['LLLLLL0000kkklll', 5]
   ]),
   F([
@@ -134,7 +135,7 @@ const NEM0 = T(
     ['HHHHHHHHHHHHHHHHHHHHHHHHHHHH', 2],
     ['WWWWWWWWWRRRRRRRROOOOOOTTTTT', 5]
   ],
-  { A: 'ordinace', B: 'rentgen', C: 'lekarna', D: 'sklad', E: 'koupelna', H: 'chodba', W: 'cekarna', R: 'recepce', O: 'ordinace', T: 'satna' },
+  { A: 'ordinace', B: 'rentgen', C: 'lekarna', D: 'sklad', E: 'umyvarna', H: 'chodba', W: 'cekarna', R: 'recepce', O: 'ordinace', T: 'satna' },
   'HA HB HC H0 HD HE HW HR HO HT R!'
 );
 const NEM1 = T(
@@ -143,7 +144,7 @@ const NEM1 = T(
     ['HHHHHHHHHHHHHHHHHHHHHHHHHHHH', 2],
     ['FFFFFFFGGGGGGGSSSSSSIIIIIIII', 5]
   ],
-  { A: 'luzka', B: 'luzka', C: 'luzka', D: 'luzka', E: 'koupelna', H: 'chodba', F: 'luzka', G: 'luzka', S: 'ordinace', I: 'operace' },
+  { A: 'luzka', B: 'luzka', C: 'luzka', D: 'luzka', E: 'umyvarna', H: 'chodba', F: 'luzka', G: 'luzka', S: 'ordinace', I: 'operace' },
   'HA HB HC H0 HD HE HF HG HS HI'
 );
 const NEM_P = T(
@@ -161,7 +162,7 @@ const URAD0 = T(
     ['HHHHHHHHHHHHHHHHHHHHHHHH', 2],
     ['PPPPPPPPPPPPPPPPOOOOOOOO', 6]
   ],
-  { A: 'archiv', K: 'kancelar', T: 'koupelna', H: 'chodba', P: 'prepazky', O: 'kancelar' },
+  { A: 'archiv', K: 'kancelar', T: 'umyvarna', H: 'chodba', P: 'prepazky', O: 'kancelar' },
   'HA H0 HK HT HO P!',
   'HP'
 );
@@ -202,7 +203,7 @@ const HOTEL1 = T(
     B: 'hpokoj',
     C: 'hpokoj',
     D: 'hpokoj',
-    E: 'koupelna',
+    E: 'umyvarna',
     G: 'hpokoj',
     I: 'hpokoj',
     J: 'hpokoj',
@@ -459,7 +460,7 @@ const LAB0 = T(
     ['HHHHHHHHHHHHHHHHHHHHHHHHHH', 2],
     ['PPPPPPPPPPVVVVVVVSSSSSSSSS', 5]
   ],
-  { A: 'trida', B: 'knihovna', T: 'koupelna', H: 'chodba', P: 'sal', V: 'straznice', S: 'satna' },
+  { A: 'trida', B: 'knihovna', T: 'umyvarna', H: 'chodba', P: 'sal', V: 'straznice', S: 'satna' },
   'HA H0 HB HT HP HV HS V!'
 );
 const LAB1 = T(
@@ -669,7 +670,7 @@ export const DOMY: Record<BK, DruhB> = {
   kasarna: D('Kasárna', 'gun', 28, 11, [2, 3], { n: ['ЧАСТЬ'], t: [KAS0, KAS1], rad: ['poradek', 'pozdrav'] }),
   kostel: D('Kostel', 'star', 12, 17, [1, 1], { t: [KOSTEL0], tp: [KRYPTA], pod: [1, 1], rad: ['ticho', 'zhasni'] }),
   medresa: D('Medresa', 'star', 22, 14, [1, 1], { t: [MEDR0], rad: ['zout', 'ticho'] }),
-  metro: D('Metro', 'train', 10, 8, [1, 1], { n: ['МЕТРО'], t: [METRO0], tp: [METRO1, METRO2], pod: [2, 2] }),
+  metro: D('Metro', 'metro', 10, 8, [1, 1], { n: ['МЕТРО'], t: [METRO0], tp: [METRO1, METRO2], pod: [2, 2] }),
   bunkr: D('Bunkr', 'secret', 8, 7, [1, 1], { t: [BUNK0], tp: [BUNK1, BUNK2, BUNK3], pod: [2, 3] }),
   dul: D('Důl', 'pick', 14, 9, [1, 1], { n: ['ШАХТА'], t: [DUL0], pod: [2, 4] }),
   lod: D('Loď', 'lod', 26, 9, [2, 2], { t: [LOD0, LOD1], tp: [LOD_P], pod: [1, 1] }),
@@ -690,7 +691,7 @@ export const jmenoDomu = (b: Bld, sec?: number) =>
       ? DOMY[b.kind].cs + ' ' + b.no
       : DOMY[b.kind].cs;
 export const ikonaDomu = (b: Bld) => DOMY[b.kind].ic;
-export const jmenoPatra = (f: number) => (f > 0 ? f + 1 + '. patro' : f ? `podzemí ${-f}` : 'přízemí');
+export const jmenoPatra = (f: number) => (f > 0 ? f + '. patro' : f ? `podzemí ${-f}` : 'přízemí');
 /** Bydlí tu někdo sám pro sebe (chalupa, jurta)? */
 export const jeDum = (b: { kind: BK }) => !!DOMY[b.kind].dum;
 /** Půdorys patra; f pod nulou je podzemí. */
@@ -698,6 +699,13 @@ export function patro(b: Bld, sec: number, f: number): Tpl {
   if (f < 0) return b.pod![-f - 1];
   const P = b.patra?.[sec];
   return P ? P[Math.min(f, P.length - 1)] : b.tpl[sec];
+}
+/** Které byty na patře vůbec jsou: 1 vlevo (v půdorysu velká písmena), 2 vpravo (malá). Úzké domy mají jen jeden. */
+export function bytyPatra(b: Bld, sec: number, f: number): number[] {
+  const t = patro(b, sec, f),
+    L = new Set<number>();
+  for (const r of t?.rows || []) for (const ch of r) if (ch !== '0' && t.map[ch]) L.add(ch === ch.toUpperCase() ? 1 : 2);
+  return [...L].sort();
 }
 /** Kolik pater vede pod zem. */
 export const hloubka = (b: Bld) => b.pod?.length ?? 0;

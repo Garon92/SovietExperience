@@ -21,7 +21,7 @@ Hraje se zdarma, bez instalace, bez účtu a bez reklam. Nejlíp potmě, na poč
 - **Továrna:** 47 strojů a staveb, pásy ve třech rychlostech, potrubí, moduly, 42 objevů a raketa.
 - **Obchod:** 343 měst s vlastními zásobami. Ceny a karavany se hýbou i bez tebe.
 - **Svaz:** 14 krajů s vlastními domy, počasím, pravidly a hudbou.
-- **Náhoda:** 213 situací s 539 volbami. Šanci na úspěch vždycky vidíš předem.
+- **Náhoda:** 220 situací s 554 volbami. Šanci na úspěch vždycky vidíš předem.
 
 Celý přehled s obrázky je v [PLAN.md](PLAN.md), pravidla a čísla v [NAVRH.md](hra/NAVRH.md).
 
@@ -32,8 +32,11 @@ Všechno jde myší. Tyhle klávesy to zrychlí:
 | Klávesa | Co udělá |
 |---|---|
 | `W` `A` `S` `D`, `Shift` | chůze, běh |
+| pravé na úkolu v rohu | dovede tě rovnou na místo |
 | `mezera` | nejbližší věc, v boji konec tahu |
-| `I` `K` `B` `M` | batoh, postava, stavění, mapa |
+| `B` v boji | bojovat samo |
+| `I` `K` `B` `M` `J` | batoh, postava, stavění, mapa, zápisník |
+| `Shift` + klik, `Shift` + pravé | přendat celou hromádku, jeden kus |
 | `P` `V` | na dvoře přehled výroby a výzkum |
 | `Esc` | nastavení a celý seznam kláves |
 

@@ -1,10 +1,11 @@
 // Drobnosti, které něco otevřou: noviny, dopisy, kazety, mapy, fotky, ryby. Každá vede k něčemu dalšímu.
 import { obecM } from '../data/mista';
 import type { Hra } from './base';
-import { S, St, add, mk, it, stat, dnes, pouzij, um, clamp, krajS, hour, obdobi, mod, dayN } from '../core/state';
+import { S, St, Job, add, mk, it, stat, dnes, pouzij, um, clamp, krajS, hour, obdobi, mod, dayN, temp } from '../core/state';
+import { popisJob } from './adresa';
 import { R } from '../core/rng';
 import { KRAJE, KRAJ } from '../data/kraje';
-import { JOBR } from '../data/rules';
+import { odmena } from './nastenka';
 import { MESTO } from '../data/cities';
 import { audio } from '../audio/audio';
 import { obytny, jeDum, jmenoDomu } from '../world/domy';
@@ -17,8 +18,9 @@ import { kmM } from './doprava';
 export function noviny(G: Hra) {
   const z = G.zpravaTrhu();
   if (z) return void G.ui.toast(z, 'dopis', 1);
-  G.c.tips.push({ key: G.volnyByt() || '0/0/0/1', ic: 'crate' });
-  G.ui.toast('V inzerci je adresa skladu', 'crate', 1);
+  const t = G.dejTip();
+  if (!t) return void G.ui.toast('Samé staré zprávy', 'dopis');
+  G.ui.toast('V inzerci: ' + t[0].toLowerCase() + t.slice(1), 'crate', 1);
   G.ui.hud();
 }
 export function kazeta(G: Hra, s: St): boolean {
@@ -49,13 +51,14 @@ export function kazeta(G: Hra, s: St): boolean {
 export function dopis(G: Hra): boolean {
   const k = G.volnyByt();
   if (!k) return false;
-  const r: St[] = [];
-  add(r, mk(...(R.pick(JOBR) as [string, number])));
-  if (R.ch(0.35)) add(r, mk(R.pick(['hodinky', 'kazeta', 'medaile', 'mapa', 'ikona', 'kompas']), 1));
-  (G.c.board ||= []).push({ id: 'd' + Math.floor(R() * 1e9), k: 'byt', i: 'dopis', n: 1, h: 0, r, on: true, key: k } as any);
-  G.c.tips.push({ key: k, ic: 'dopis' });
-  const [b, s, f] = k.split('/').map(Number);
-  G.ui.toast(`Adresát: dům ${G.city.blds[b].no}, vchod ${s + 1}, ${f + 1}. patro`, 'dopis', 1);
+  const r = odmena(R.f(18, 34), '', 0);
+  // k tomu někdy něco na památku
+  if (R.ch(0.35)) add(r, mk(R.pick(['hodinky', 'kazeta', 'medaile', 'mapa', 'deska', 'kompas']), 1));
+  const j: Job = { id: 'd' + Math.floor(R() * 1e9), k: 'byt', i: 'dopis', n: 1, h: 0, r, on: true, key: k };
+  (G.c.board ||= []).push(j);
+  G.adresat(k);
+  popisJob(G, j);
+  G.ui.toast(`Dopis pro: ${j.kdo || 'neznámé jméno'} · ${j.kde}`, 'dopis', 1);
   G.ui.hud();
   return true;
 }
@@ -103,9 +106,19 @@ export function vyfot(G: Hra): boolean {
   G.ui.toast(((zvl && jmenoDomu(B.b)) || MESTO[S.city.split(/[~#]/)[0]]?.cs || 'Sídliště') + ' v albu, redakce posílá ' + c + ' ₽', 'foto', 1);
   return true;
 }
+/** Jak daleko je nejbližší voda (řeka, přístav, moře). */
+export const kVode = (G: Hra) =>
+  Math.min(1e9, ...(G.city.voda || []).map(([a, b, c, d]) => Math.hypot(Math.max(a - G.me.x, 0, G.me.x - c), Math.max(b - G.me.z, 0, G.me.z - d))));
 /** Chytání: hodina na mrazu, výsledek nejistý. V zimě v díře v ledu, kde je voda blízko, berou víc. */
 export async function ryby(G: Hra) {
   if (G.floor) return void G.ui.toast('Tady nic neplave', 'ryby', -1);
+  const k = kVode(G);
+  if (k > 5)
+    return void G.ui.toast(
+      k < 1e3 ? 'Tady nic neplave. K vodě je to asi ' + Math.ceil((k * 0.42) / 5) * 5 + ' min' : 'V tomhle městě není řeka ani moře',
+      'ryby',
+      -1
+    );
   if (dnes('ryby') > 3) return void G.ui.toast('Dnes už neberou', 'ryby', -1);
   G.lock = true;
   G.me.play('sit');
@@ -129,7 +142,7 @@ export async function ryby(G: Hra) {
     G.xp(6);
   } else {
     const x = R.w({ nic: 60, holinky: 6, srot: 16, klice: 6, sklo: 8, medaile: 3, lano: 5 });
-    if (x === 'nic') return void G.ui.toast(R.pick(['Neberou', 'Utrhla se', 'Jen zima']), 'ryby');
+    if (x === 'nic') return void G.ui.toast(R.pick(['Neberou', 'Utrhla se', temp() < 4 ? 'Jen zima' : 'Jen komáři']), 'ryby');
     add(S.inv, mk(x, 1));
     G.ui.toast('Vytáhl' + (S.zena ? 'a' : '') + ' jsi: ' + it(x).cs, 'ryby');
   }

@@ -1702,7 +1702,7 @@ function zavej(x: number, w: number, d: number, h: number, c: Cl = '#b4c0ca') {
         s = Math.max(0, 1 - u * u);
       return [x + u * w, h * s * (1 - v) ** 1.4 * (1 + 0.25 * Math.sin(a * 2.3 + f)), v * d * (0.5 + 0.5 * s) + 0.01];
     };
-  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) q4(g, H(i, j + 1), H(i + 1, j + 1), H(i + 1, j), H(i, j), c, c, c, c, 0, 0.03);
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) q4(g, H(i, j + 1), H(i + 1, j + 1), H(i + 1, j), H(i, j), c, c, c, c, -7, 0.03);
 }
 /** Ledopád po zdi: od římsy až k zemi, dole vybouleniny. */
 function ledopad(x: number, y1: number, w: number, z = 0) {
@@ -2414,58 +2414,10 @@ function komin(x: number, y: number, z: number, h: number, c: Cl, o: { w?: numbe
       0.86
     );
   kr(x - w - 0.09, y + h, x + w + 0.09, y + h + 0.14, z - d - 0.09, z + d + 0.09, o.hlava ?? '#6b675d', '#1b1917');
-  if (o.kour) dym(x, y + h + 0.2, z, o.kour);
+  dym(x, y + h + 0.1, z, o.kour || 0.9, !!o.kour);
 }
-/** Kouř z komína: jeden boulovatý pramen ohnutý po větru, na konci se rozplyne. */
-function dym(x: number, y: number, z: number, k: number) {
-  // vítr vane ve světě vždycky stejně, dům může být otočený
-  const [wx, wz] = vs > 0 ? [1, -0.45] : [0.45, 1],
-    f = r.f(0, 60),
-    m = k > 1.2 ? 20 : 15,
-    n = 8,
-    K = Math.sqrt(k),
-    osa = (t: number): V3 => {
-      const a = t * t * 3.4 * k,
-        q = (nz(t * 3, f) - 0.5) * 1.5 * t * k;
-      return [x + wx * a + q, y + (t * 3.4 - t * t * 1.3) * k, z + wz * a - q * 0.6];
-    },
-    B = (i: number, j: number): V3 => {
-      const t = i / m,
-        o = osa(t),
-        o2 = osa(Math.min(1, t + 0.02)),
-        o1 = osa(Math.max(0, t - 0.02)),
-        T: V3 = [o2[0] - o1[0], o2[1] - o1[1], o2[2] - o1[2]],
-        L = Math.hypot(...T) || 1,
-        // kolmice na směr pramene
-        S: V3 = [T[2] / L, 0, -T[0] / L],
-        sl = Math.hypot(S[0], S[2]),
-        s: V3 = sl < 0.05 ? [1, 0, 0] : [S[0] / sl, 0, S[2] / sl],
-        u: V3 = [(T[1] / L) * s[2], (T[2] / L) * s[0] - (T[0] / L) * s[2], -(T[1] / L) * s[0]],
-        a = ((j % n) / n) * TAU,
-        R =
-          (0.13 + 0.62 * t ** 0.75) *
-          K *
-          (1 - t ** 6) *
-          (0.72 + 0.62 * nz2(t * 11 + f, (j % n) * 0.9 + f) + 0.2 * Math.sin(t * 34 + f + (j % n) * 0.7));
-      return [
-        o[0] + (s[0] * Math.cos(a) + u[0] * Math.sin(a)) * R,
-        o[1] + (s[1] * Math.cos(a) + u[1] * Math.sin(a)) * R,
-        o[2] + (s[2] * Math.cos(a) + u[2] * Math.sin(a)) * R
-      ];
-    },
-    P = Array.from({ length: m + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => B(i, j))),
-    od0 = g.nor.length;
-  for (let i = 0; i < m; i++) {
-    const c = mx('#8f9396', '#d2d8dd', (i / m) ** 0.8);
-    for (let j = 0; j < n; j++) q4(g, P[i][j], P[i][j + 1], P[i + 1][j + 1], P[i + 1][j], c, c, undefined, undefined, 0, 0.03);
-  }
-  // stín si nese v barvě, normála míří do boku, aby na kouř nepadal sníh
-  for (let j = od0; j < g.nor.length; j += 3) {
-    const u = 0.62 + 0.3 * g.nor[j + 1] + 0.16 * g.nor[j + 2] + 0.12 * vs * g.nor[j];
-    for (let c = 0; c < 3; c++) g.col[j + c] *= u;
-    ((g.nor[j] = 0.62 * vs), (g.nor[j + 1] = 0.42), (g.nor[j + 2] = 0.66));
-  }
-}
+/** Ústí komína; `on` = kouří se z něj, když je doma někdo, kdo topí. */
+const dym = (x: number, y: number, z: number, k: number, on = true) => void g.kour(x, y, z, k, on);
 /** Větrací blok panelového domu. */
 function vetrak(x: number, y: number, z: number, c: Cl, w = 1.5, h = 1.35) {
   kr(x - w / 2, y, x + w / 2, y + h, z - 0.4, z + 0.4, od(c, 0.08), '#8d8d88');
@@ -6592,7 +6544,7 @@ function kominV(S: Sloh, x: number, z: number, y: number, h: number, R: number, 
         kr(x + s * q - 0.12, Y - R0 - 0.08, x + s * q + 0.12, Y - R0, z + rr(t) * 0.5 - 0.12, z + rr(t) * 0.5 + 0.12, '#2a2622');
         g.at(x + s * q, Y, z + rr(t) * 0.5, g => g.sph(R0, '#b01c12', { seg: 7, e: 2.1 }));
       }
-  if (o.kour) dym(x, y + h + 0.3, z, o.kour);
+  dym(x, y + h + 0.1, z, o.kour || 1.6, !!o.kour);
 }
 /** Svítící kříž zdravotníků na sloupku: zelený jako u lékárny. */
 function krizZ(x: number, y: number, z: number, R: number, c: Cl, e = 1.1) {

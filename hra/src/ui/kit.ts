@@ -1,10 +1,11 @@
 // Stavební kostky rozhraní: písma, ikony, obrázky věcí, portréty.
 import { AUT } from '../data/auta';
 import { IC } from './icons.gen';
-import { ORDER, QN } from '../data/items';
-import { MOD } from '../data/rules';
-import { S, St, it } from '../core/state';
+import { ORDER, QN, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
+import { MOD, Mod } from '../data/rules';
+import { S, St, it, jeZam, mod, temp } from '../core/state';
 import { POV } from '../data/postava';
+import { hlavniSur } from '../data/kuchyne';
 import { LIDI, LW } from '../render/portret/lide';
 import r1 from '@fontsource/russo-one/files/russo-one-latin-400-normal.woff2';
 import r2 from '@fontsource/russo-one/files/russo-one-latin-ext-400-normal.woff2';
@@ -46,6 +47,11 @@ export const im = (id: string) => {
     y = Math.floor(k / IW);
   return `<div class="im" data-i="${id}" style="background-size:${IW * 100}% ${IH * 100}%;background-position:${(x / (IW - 1)) * 100}% ${(y / (IH - 1)) * 100}%"></div>`;
 };
+/** Obrázek konkrétního kusu: na kotlíku s jídlem je vidět, z čeho je. */
+export const imK = (s: St) => {
+  const h = s.i === 'esus' && s.u ? hlavniSur(s.u[0]) : null;
+  return im(s.i) + (h ? `<span class="zc">${im(h)}</span>` : '');
+};
 /** Obrázek vozidla; dokud není atlas, aspoň ikona. */
 const AUTAPOR = ['kolo', 'sane', 'ural', 'ziguli', 'uaz', 'zil', 'kamaz', 'vlak', 'lod', 'an2'];
 export const autoIm = (t: string, vrak = false) =>
@@ -74,7 +80,8 @@ export const PORD = [
   'vlk',
   'krysa',
   'maroder',
-  'lupic'
+  'lupic',
+  'medved'
 ];
 const PW = 5,
   PH = Math.ceil(PORD.length / PW);
@@ -89,7 +96,7 @@ export const porCss = (id: string, round = false): string => {
   }
   const l = /^l(\d+)$/.exec(id),
     [img, pw, ph] = l ? ['--lide', LW, Math.ceil(LIDI / LW)] : ['--por', PW, PH],
-    k = l ? +l[1] % LIDI : Math.max(0, PORD.indexOf(id === 'medved' ? 'vlk' : id)),
+    k = l ? +l[1] % LIDI : Math.max(0, PORD.indexOf(id)),
     x = k % (pw as number),
     y = Math.floor(k / (pw as number));
   return vyrez(img as string, pw as number, ph as number, x, y, round);
@@ -104,15 +111,27 @@ const vyrez = (img: string, pw: number, ph: number, x: number, y: number, round:
     py = (0.5 - ((y + 0.4) / ph) * J) / (1 - J);
   return `background-image:var(${img});background-size:${I * 100}% ${J * 100}%;background-position:${px * 100}% ${py * 100}%;background-repeat:no-repeat`;
 };
+/** Tvář soupeře: kdo nemá vlastní portrét, bere si ji z atlasu lidí podle vzhledu, ať je v boji i v zápisníku stejná. */
+export const porFoe = (f: { por: string; look?: any[] }, look: any = f.look?.[0]) =>
+  f.por === 'lide' ? 'l' + (((look?.seed || 7) * 7 + (look?.female ? 1 : 0)) % LIDI) : f.por;
 export const por = (id: string, round = false, cls = '') => `<div class="por ${cls}" style="${porCss(id, round)}"></div>`;
-export const itm = (s: St, k: string | number, cls = '') =>
-  `<div class="it q${it(s).slot ? s.q || 0 : Math.min(it(s).q, 3)} ${cls}" data-k="${k}" data-i="${s.i}" data-n="${s.n}" data-q="${s.q || 0}"${s.m?.length ? ` data-m='${JSON.stringify(s.m)}'` : ''}${s.mt || s.up || s.jm || s.o || s.u ? ` data-x='${JSON.stringify({ mt: s.mt, up: s.up, jm: s.jm, o: s.o && Math.round(s.o), u: s.u })}'` : ''}>${im(s.i)}${s.jm ? '<span class="jm">★</span>' : ''}${s.n > 1 ? `<span class="n">${s.n}</span>` : ''}${it(s).slot && better(s) ? '<span class="up">▲</span>' : ''}</div>`;
+/** Věc jako obrázek; `pri` = co ještě přikreslit přes něj (cenovka, zámek). */
+export const itm = (s: St, k: string | number, cls = '', pri = '') =>
+  `<div class="it q${it(s).slot ? s.q || 0 : Math.min(it(s).q, 3)} ${cls}" data-k="${k}" data-i="${s.i}" data-n="${s.n}" data-q="${s.q || 0}"${s.m?.length ? ` data-m='${JSON.stringify(s.m)}'` : ''}${s.mt || s.up || s.jm || s.o || s.u ? ` data-x='${JSON.stringify({ mt: s.mt, up: s.up, jm: s.jm, o: s.o && Math.round(s.o), u: s.u })}'` : ''}>${imK(s)}${s.jm ? '<span class="jm">★</span>' : ''}${s.n > 1 ? `<span class="n">${s.n}</span>` : ''}${it(s).slot && better(s) ? '<span class="up">▲</span>' : ''}${pri}</div>`;
+export const zamek = (s: St) => (jeZam(s) ? `<span class="zk">${ic('zamek')}</span>` : '');
+/** Jak dobrý kus výbavy to je, jedním číslem. */
+export const score = (s: St) => {
+  const d = it(s);
+  return d.dmg
+    ? ((d.dmg[0] + d.dmg[1]) / 2 / d.ap!) * 3 + (d.rng! > 1 ? 4 : 0) + (s.q || 0) * 1.5
+    : (d.arm || 0) + (temp() > 20 ? (d.chlad || 0) * 0.8 - (d.heat || 0) * 0.3 : (d.heat || 0) * 0.5) + (d.cap || 0) * 0.4 + (s.q || 0) * 1.6;
+};
 let cmp: (s: St) => boolean = () => false;
 export const setBetter = (f: (s: St) => boolean) => {
   cmp = f;
 };
 const better = (s: St) => cmp(s);
-const sg = (v: number) => (v > 0 ? '+' : '−') + Math.abs(Math.round(v * 10) / 10);
+export const sg = (v: number) => (v > 0 ? '+' : '−') + String(Math.abs(Math.round(v * 10) / 10)).replace('.', ',');
 /** Krátký popis věci: jen čísla. */
 export const facts = (s: St): string[] => {
   const d = it(s),
@@ -123,13 +142,17 @@ export const facts = (s: St): string[] => {
   if (d.heat) o.push('teplo ' + sg(d.heat));
   if (d.chlad) o.push('v horku ' + sg(d.chlad));
   if (d.cap) o.push(`nosnost ${sg(d.cap)} kg`);
-  if (d.food) o.push('jídlo ' + sg(d.food));
+  // čísla rovnou s tím, co hráč umí: kolik je napsáno, tolik to dá
+  const J = 1 + mod('jidlo') / 100;
+  if (d.food) o.push('jídlo ' + sg(Math.round(d.food * J * (SYROVE.has(s.i) ? sytiSyrove : 1))));
+  if (d.food && SYROVE.has(s.i)) o.push('uvařené ' + sg(Math.round(d.food * J * sytiVarene)));
   if (d.water) o.push('voda ' + sg(d.water));
   if (d.warm) o.push('teplo ' + sg(d.warm));
   if (d.nrg) o.push('odpočinek ' + sg(d.nrg));
-  if (d.hp) o.push('zdraví ' + sg(d.hp));
+  if (d.hp) o.push('zdraví ' + sg(Math.round(d.hp * (1 + mod('heal') / 100))));
   if (d.rad) o.push('záření ' + sg(d.rad));
-  for (const [m, v] of s.m || []) o.push(`${MOD[m][0]} ${sg(v)}${MOD[m][1] === '%' ? ' %' : MOD[m][1] ? ' ' + MOD[m][1] : ''}`);
+  for (const [m, v] of [...((d.mm || []) as [Mod, number][]), ...(s.m || [])])
+    o.push(`${MOD[m][0]} ${sg(v)}${MOD[m][1] === '%' ? ' %' : MOD[m][1] ? ' ' + MOD[m][1] : ''}`);
   if (d.hint) o.push(d.hint);
   o.push(`${String(Math.round(d.kg * s.n * 100) / 100).replace('.', ',')} kg`);
   return o;
@@ -148,5 +171,20 @@ export const vh = () => innerHeight / U.k,
   /** vh a vw uvnitř zvětšeného rozhraní nesedí, proto se v celém CSS mění za proměnné. */
   jed = (css: string) => css.replace(/url\([^)]*\)|(\d*\.?\d+)(vh|vw)\b/g, (m, n, j) => (j ? `calc(var(--${j})*${n})` : m)),
   small = () => innerWidth <= 760 || innerHeight <= 520;
+/** Prázdná záložka: velká ikona uprostřed a věta, co s tím. */
+export const prazdno = (i: string, b: string, t = '', dal = '') => `<div class="prz">${ic(i)}<b>${b}</b>${t ? `<p>${t}</p>` : ''}${dal}</div>`;
 export const pct = (p: number) => `<span class="p ${p < 40 ? 'lo' : p > 74 ? 'hi' : ''}">${p} %</span>`;
 export const dni = (n: number) => n + (n === 1 ? ' den' : n > 1 && n < 5 ? ' dny' : ' dní');
+/** Klávesa bez ohledu na rozložení: číslice i na české klávesnici (tam jsou až se Shiftem), písmena i v azbuce. */
+export const klavesa = (ev: KeyboardEvent): string => {
+  const k = ev.key.toLowerCase(),
+    c = /^(?:Digit|Numpad)(\d)$/.exec(ev.code || '');
+  if (c) return c[1];
+  const p = /^Key([A-Z])$/.exec(ev.code || '');
+  return p && !/^[a-z]$/.test(k) ? p[1].toLowerCase() : k;
+};
+/** „Chybí 4× Prkna, 2× Ocel.“ Prázdné = je všechno. */
+export function coChybi(mam: (i: string) => number, c: readonly [string, number][]) {
+  const L = c.filter(([i, n]) => mam(i) < n).map(([i, n]) => `${n - mam(i)}× ${it(i).cs}`);
+  return L.length ? `Chybí ${L.join(', ')}.` : '';
+}

@@ -64,6 +64,9 @@ vec2 head(vec3 p){
   // rýha od nosu k ústům
   d=smax(d,-(cap(q,vec3(.175*NW,ny-.02,.925),vec3(.370*MW,my-.03,.800+.05*(1.-MW)),.012-.05*max(0.,.35-AGE),.014-.06*max(0.,.35-AGE))),.035+.05*AGE);
   if(AGE>.5) d=smax(d,-(cap(q,vec3(.33,my-.05,.80),vec3(.29,-.93,.76),.006,.010)),.06*AGE);
+  // stáří: povislé tváře u čelisti, propadlé spánky, víčko přeložené přes koutek
+  if(AGE>.7){ float o=clamp(AGE*1.1-.5,0.,1.2); d=smin(d,el(q-vec3(.405*JW,-.80,.50),vec3(.150,.135,.170)*(.55+.55*o)*(1.-.42*CK)),.13+.05*CK); d=smax(d,-el(q-vec3(.82,.27,.34),vec3(.17,.24,.30)*(.4+.6*o)),.20);
+    d=smin(d,cap(q,vec3(.24,.122,.800),vec3(.475,.040,.668),.012+.010*o,.016+.018*o),.05); }
   // uši
   vec3 a=q-vec3(.765,-.04,-.12); a.yz*=r2(.20); a.xz*=r2(-.35); float er=el(a,vec3(.055,.285,.170)); er=smax(er,-el(a-vec3(.055,.02,.02),vec3(.050,.19,.105)),.04); er=smin(er,el(a-vec3(.01,-.03,.075),vec3(.045,.07,.035)),.04); d=smin(d,er,.05);
   float ey=re-.132; return ey<d?vec2(ey,2.):vec2(d,1.);
@@ -148,13 +151,24 @@ void main(){
 }`;
 const material = /* glsl */ `
 struct Mt{ vec3 al; float sp,gl,ss; vec3 em; vec3 hd; float hl,hk; vec3 hc; float hn; int bk; float bs; vec3 q; float im; };
+float ln2(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.)); }
+/** Vrásky stáří, 1 = dno rýhy: čelo, mezi obočím, kolem očí, od nosu k ústům, koutky, tváře, nad rtem. */
+float vras(vec3 q){ vec2 p=q.xy; float ny=-.28*NL,my=-.665,v=0.;
+  for(int i=0;i<3;i++){ float k=float(i),y=.385+.105*k+.022*sin(p.x*(5.+k)+k*2.)-.10*p.x*p.x; v=max(v,gs(p.y-y,.014)*sst(.58-.05*k,.34,p.x)*(.65+.55*vn(vec3(p*6.,k)))); }
+  v=max(v,.9*gs(ln2(p,vec2(.050,.16),vec2(.064,.33)),.014));
+  for(int i=0;i<3;i++){ float a=.42-.45*float(i); vec2 c=vec2(.500,.012),h=vec2(cos(a),sin(a)*1.25); v=max(v,.95*gs(ln2(p,c+h*.02,c+h*.18),.012)); }
+  vec2 u=p-EC.xy; v=max(v,.9*gs(length(u*vec2(.86,1.05))-.205,.014)*sst(-.02,-.10,u.y));
+  v=max(v,gs(ln2(p,vec2(.185*NW,ny-.01),vec2(.350*MW+.02,my+.05)),.018));
+  v=max(v,.9*gs(ln2(p,vec2(.325*MW,my-.04),vec2(.290,-.88)),.016));
+  v=max(v,.55*gs(ln2(p,vec2(.44,-.38),vec2(.475,-.70)),.015)); v=max(v,.45*gs(ln2(p,vec2(.53,-.33),vec2(.555,-.60)),.014));
+  return max(v,.5*pow(abs(sin(p.x*44.)),6.)*gs(p.y-my-.105,.045)*sst(.24,.16,p.x)); }
 float bmp(int k,vec3 p){
   if(k==1){ // kůže: póry, vrásky na čele, u očí, mezi obočím
     vec3 q=vec3(abs(p.x)/FW,p.yz); float h=(vn(p*46.)-.5)*.0028+(vn(p*17.)-.5)*.004; float a=AGE;
     h-=a*.012*pow(abs(sin(p.y*17.+vn(p*vec3(3.,1.5,3.))*3.4+q.x*q.x*2.2)),6.)*sst(.27,.40,p.y)*sst(.80,.62,p.y)*sst(.55,.25,q.x)*step(0.,p.z);
     vec2 c=q.xy-vec2(.475,.01); float r=length(c),an=atan(c.y,c.x); h-=a*.010*pow(abs(sin(an*5.5+vn(p*9.)*1.2)),5.)*sst(.04,.09,r)*sst(.26,.14,r)*sst(1.7,1.1,abs(an));
     h-=a*.012*gs(q.x-.045-.02*(p.y-.2),.014)*sst(.08,.16,p.y)*sst(.36,.26,p.y); vec2 u=q.xy-EC.xy; h-=a*.008*(gs(length(u*vec2(.9,1.))-.215,.012)+.6*gs(length(u*vec2(.9,1.))-.262,.012))*sst(0.,-.08,u.y);
-    h-=a*.006*pow(abs(sin(p.x*52.+vn(p*8.)*3.)),4.)*gs(p.y+.665,.10)*sst(.26,.18,q.x)*(1.-.7*sst(.05,.0,abs(p.y+.665))); return h; }
+    h-=a*.006*pow(abs(sin(p.x*52.+vn(p*8.)*3.)),4.)*gs(p.y+.665,.10)*sst(.26,.18,q.x)*(1.-.7*sst(.05,.0,abs(p.y+.665))); if(a>.7) h-=clamp(a*1.1-.5,0.,1.2)*.016*vras(q)*sst(.0,.35,p.z); return h; }
   if(k==2) return (vn(p*vec3(60.,24.,60.))-.5)*.010+(vn(p*vec3(22.,60.,22.))-.5)*.008+(fbm(p*7.)-.5)*.03; // vlna
   if(k==4) return (fbm(p*9.)-.5)*.045+(vn(p*38.)-.5)*.006; // kůže bundy
   if(k==6) return (fbm(p*vec3(4.,7.,4.))-.5)*.04; // guma
@@ -169,6 +183,8 @@ void skin(inout Mt m,vec3 p,vec3 n,vec3 base,float r,float st,float di,vec3 bc,f
   float red=gs(length((q-vec3(0.,ny,.98))*vec3(1.,1.1,1.)),.20)*1.1+gs(length((q-vec3(.42,-.26,.66))*vec3(1.,1.2,1.)),.24)*.8+gs(length(q-vec3(.80,-.04,-.1)),.30)*.8+.15; c=mix(c,c*vec3(1.22,.72,.64),clamp(red*r,0.,1.)*(.7+.6*vn(p*19.)));
   float eo=length(e.xy*vec2(1.,1.25)); c=mix(c,c*vec3(.72,.52,.50),gs(eo-.10,.12)*fr*.75); c*=1.-.35*gs(e.y-lidUp(clamp(e.x/.158,-1.,1.))-.012,.016)*sst(.19,.14,abs(e.x))*fr;
   c=mix(c,c*vec3(1.05,.95,.80),gs(q.y-.55,.25)*fr*.5);
+  // stáří: tmavé dno vrásek, stařecké skvrny
+  if(AGE>.7){ float o=clamp(AGE*1.1-.5,0.,1.2); c*=mix(vec3(1.),vec3(.48,.37,.34),clamp(vras(q)*fr*o*.9,0.,1.)); c=mix(c,c*vec3(.74,.60,.50),sst(.62,.76,vn(p*8.+2.)*.6+vn(p*19.)*.4)*o*.7); }
   vec3 ml=q; ml.y-=MC*.05*(q.x*q.x*9.); float l=p.z<.5?1.:.045*(min(length((ml.xy-vec2(.085*MW,my+.044))/vec2(.182*MW,.037+.013*LF)),length((ml.xy-vec2(0.,my-.050))/vec2(.205*MW,.046+.014*LF)))-1.); { float zr=sst(.95,1.35,LF); c=mix(c,mix(c*mix(vec3(.84,.63,.57),vec3(.80,.46,.41),zr),vec3(.23,.055,.050),.18+.34*zr),sst(.010,-.010,l)*(.70+.18*zr)); } c*=1.-.6*gs(ml.y-my-.002,.014)*sst(.32*MW,.27*MW,q.x)*fr;
   float be=sst(-.36,-.52,p.y+.25*sst(.35,.62,q.x)*-1.)*sst(-1.35,-1.05,p.y)*sst(-.25,.05,p.z)*(1.-sst(.02,-.01,l)); be=max(be,gs(p.y+.50,.055)*sst(.30,.2,q.x)*fr); c=mix(c,c*vec3(.50,.50,.52),be*st*(.55+.7*vn(p*60.)));
   float d=sst(.42,.72,fbm(p*2.7+5.)+.18*di)*di; c=mix(c,vec3(.030,.027,.025)*(.8+.6*f),d*(1.-.8*gs(eo,.13))*.85); c=mix(c,c*.35,di*.5*(gs(eo-.19,.05)+gs(length(q-vec3(.17,ny-.03,.9)),.05)));

@@ -10,7 +10,7 @@ import { Bld, BK, digits, FH, hole, Skorapka, toWorld, Win } from './panelak';
 import { patro } from './domy';
 import { hasWindow, Run, runs } from './plan';
 import { entU } from './estate';
-import { C, C3, Cl, dk, ext, hx, lp, mx, nz, nz2, patch, PI, pipe, q4, sst, t3, TAU, V2, V3 } from './props-street';
+import { C, Cl, dk, ext, hx, lp, mx, nz, nz2, patch, PI, pipe, q4, sst, t3, TAU, V2, V3 } from './props-street';
 import { napis, nos } from './dominanty';
 
 // ═════════════ rozdělaná stavba ═════════════
@@ -2395,7 +2395,7 @@ function zavej(x: number, w: number, d: number, h: number, c: Cl = '#b4c0ca') {
         s = Math.max(0, 1 - u * u);
       return [x + u * w, h * s * (1 - v) ** 1.4 * (1 + 0.25 * Math.sin(a * 2.3 + f)), v * d * (0.5 + 0.5 * s) + 0.01];
     };
-  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) q4(g, H(i, j + 1), H(i + 1, j + 1), H(i + 1, j), H(i, j), c, c, c, c, 0, 0.03);
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) q4(g, H(i, j + 1), H(i + 1, j + 1), H(i + 1, j), H(i, j), c, c, c, c, -7, 0.03);
 }
 /** Ledopád po zdi: od římsy až k zemi, dole vybouleniny. */
 function ledopad(x: number, y1: number, w: number, z = 0) {
@@ -3071,36 +3071,10 @@ function komin(x: number, y: number, z: number, h: number, c: Cl, o: { w?: numbe
       0.86
     );
   kr(x - w - 0.09, y + h, x + w + 0.09, y + h + 0.14, z - d - 0.09, z + d + 0.09, o.hlava ?? '#6b675d', '#1b1917');
-  if (o.kour) dym(x, y + h + 0.2, z, o.kour);
+  dym(x, y + h + 0.1, z, o.kour || 0.9, !!o.kour);
 }
-/** Kouř z komína: několik ohnutých pramenů obrácených ke kameře, jako tahy štětcem. */
-function dym(x: number, y: number, z: number, k: number) {
-  // vítr vane ve světě vždycky stejně, dům může být otočený
-  const [wx, wz] = vs > 0 ? [1, -0.45] : [0.45, 1],
-    f = r.f(0, 60),
-    n = 14;
-  for (let i = 0; i < n; i++) {
-    // chomáče různě velké a rozházené do stran, ke konci řidší
-    const t = ((i + 0.4) / n) ** 1.12,
-      a = t * t * 3.2 * k,
-      R = (0.13 + 0.62 * t ** 0.8 * (1 - t ** 5 * 0.6)) * Math.sqrt(k) * (i % 3 === 1 ? r.f(0.55, 0.75) : r.f(0.86, 1.2)),
-      q = (nz(t * 3, f) - 0.5) * 1.5 * t * k + (i % 3 === 1 ? r.f(-1, 1) * R * 1.1 : 0),
-      vy = i % 3 === 1 ? r.f(0.2, 0.7) * R : r.f(-0.25, 0.2) * R,
-      od0 = g.nor.length;
-    g.push()
-      .t(x + wx * a + q, y + 0.05 + vy + (t * 3.3 - t * t * 1.2) * k, z + wz * a - q * 0.6)
-      .ry(r.f(0, 3))
-      .s(1.12, r.f(0.78, 1), 1);
-    g.sph(R, hx(mx('#9ca0a3', '#d2d8dd', t)), { seg: 8 });
-    g.pop();
-    // stín si nese v barvě, normála míří do boku, aby na kouř nepadal sníh
-    for (let j = od0; j < g.nor.length; j += 3) {
-      const u = 0.62 + 0.3 * g.nor[j + 1] + 0.16 * g.nor[j + 2] + 0.12 * vs * g.nor[j];
-      for (let c = 0; c < 3; c++) g.col[j + c] *= u;
-      ((g.nor[j] = 0.62 * vs), (g.nor[j + 1] = 0.42), (g.nor[j + 2] = 0.66));
-    }
-  }
-}
+/** Ústí komína; `on` = kouří se z něj, když je doma někdo, kdo topí. */
+const dym = (x: number, y: number, z: number, k: number, on = true) => void g.kour(x, y, z, k, on);
 /** Větrací blok panelového domu. */
 function vetrak(x: number, y: number, z: number, c: Cl, w = 1.5, h = 1.35) {
   kr(x - w / 2, y, x + w / 2, y + h, z - 0.4, z + 0.4, od(c, 0.08), '#8d8d88');

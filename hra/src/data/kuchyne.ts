@@ -79,6 +79,22 @@ export const JIDLA: Jidlo[] = [
   J('z_alkohol', 'Hřejivý nápoj', 'alkohol * *', 'zahrati:360 opily:120', 2, { warm: 24 })
 ];
 export const JD: Record<string, Jidlo> = Object.fromEntries(JIDLA.map(j => [j.id, j]));
+/** Čím se jídlo pozná na první pohled, když recept chce jen druh. */
+const ZASTUPCE: Record<string, string> = {
+  maso: 'maso',
+  ryba: 'ryba',
+  zrno: 'pohanka',
+  koren: 'brambory',
+  koreni: 'cibule',
+  sladke: 'med',
+  tuk: 'salo',
+  alkohol: 'vodka'
+};
+/** Hlavní surovina jídla. Mouka, chleba a voda jsou jen základ, pozná se podle toho druhého. */
+export const hlavniSur = (id: string): string | null => {
+  const L = (JD[id]?.z || []).filter(t => t !== '*').map(t => (t[0] === '=' ? t.slice(1).split('/')[0] : ZASTUPCE[t.split('/')[0]]));
+  return L.find(i => !['mouka', 'chleb', 'voda'].includes(i)) || L[0] || null;
+};
 /** Do hrnce patří všechno s druhem, voda a jedna sekera. */
 export const doHrnce = (i: string) => !!ITEMS[i]?.druh || i === 'voda' || i === 'sekera';
 const sedi = (t: string, i?: string): boolean =>
@@ -100,13 +116,38 @@ const FUJ: [Druh, Druh][] = [
   ['ryba', 'alkohol'],
   ['tuk', 'sladke']
 ];
+/** Druhy, které k jídlu podle receptu patří. */
+const druhyJidla = new Map<string, Set<string>>();
+/** Snese to jídlo ještě tohle navrch? Ryba patří jen do rybího, sladké jen do sladkého a maso do sladkého ne. */
+function snese(j: Jidlo, i: string): boolean {
+  let D = druhyJidla.get(j.id);
+  if (!D) {
+    D = new Set(
+      j.z.flatMap(t =>
+        t === '*'
+          ? []
+          : t[0] === '='
+            ? t
+                .slice(1)
+                .split('/')
+                .map(x => ITEMS[x]?.druh || '')
+            : t.split('/')
+      )
+    );
+    druhyJidla.set(j.id, D);
+  }
+  const d = ITEMS[i]?.druh || '';
+  if (['ryba', 'sladke', 'alkohol'].includes(d) && !D.has(d)) return false;
+  return !(D.has('sladke') && ['maso', 'ryba', 'tuk'].includes(d));
+}
 export const BRECKA: Jidlo = { id: 'brecka', cs: 'Břečka', z: [], e: [], food: 6 };
+export const receptZ = (id = ''): Jidlo => JD[id] || (id === 'brecka' ? BRECKA : JD.z_koren);
 export function coZToho(L: string[]): Jidlo | null {
   const X = L.filter(Boolean);
   if (X.length < 2) return null;
   for (const j of JIDLA) {
     if (j.id.startsWith('z_')) break;
-    if (PERM.some(p => j.z.every((t, k) => sedi(t, X[p[k]])))) return j;
+    if (PERM.some(p => j.z.every((t, k) => sedi(t, X[p[k]]) && (t !== '*' || !X[p[k]] || snese(j, X[p[k]]))))) return j;
   }
   if (X.includes('sekera')) return BRECKA;
   const D = X.map(i => ITEMS[i].druh).filter(Boolean) as Druh[];

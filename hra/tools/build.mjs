@@ -1,11 +1,13 @@
 // Sestaví celou hru do jednoho souboru HTML (písma, obrázky, mapa i zvuky uvnitř; nic nestahuje).
 //   node tools/build.mjs  → dist/ (stránka, náhled a licence) a ../SovietExperience.html
 //   node tools/build.mjs --robot  → .tmp/robot.html, hra se zkušebním robotem
+//   node tools/build.mjs --zkus   → .tmp/bot.html, ostrá hra jen na vyzkoušení (VEN=jina.html ji uloží vedle)
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 const R = path.resolve(import.meta.dirname, '..'),
-  robot = process.argv.includes('--robot');
+  robot = process.argv.includes('--robot'),
+  zkus = process.argv.includes('--zkus');
 const r = await esbuild.build({
   entryPoints: [R + (robot ? '/tools/test/opice.ts' : '/src/main.ts')],
   bundle: true,
@@ -35,8 +37,8 @@ const js = r.outputFiles[0].text.replace(/<\/(script)/gi, '<\\/$1').replace(/<!-
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#08090a"><title>SovietExperience</title>${hlava}<link rel="artifact-thumbnail" href="thumb.png"><meta name="claude:search" content="SovietExperience je temné RPG s přežitím, tahovým bojem, továrnou a obchodem na mapě Sovětského svazu po válce, inspirované hrami Day R, Vampire's Fall 2 a Factorio. Hráč prohledává paneláky, staví stroje a obranu na dvoře, obchoduje mezi 343 městy ve čtrnácti krajích a postupně rozsvěcuje okna, domy, města a celou zemi. Otevřený konec, tvorba postavy, dovednosti, frakce. Hraje se v prohlížeči, hlavně na počítači."><style>html,body{margin:0;height:100%;background:#050607;color:#e6d8ae;overflow:hidden}#nac{position:fixed;left:50%;top:50%;width:9px;height:9px;margin:-4px;border-radius:50%;background:#ff5a36;box-shadow:0 0 18px 5px #ff3a1a66;animation:nac 1.5s ease-in-out infinite alternate;z-index:50}@keyframes nac{from{opacity:.12}to{opacity:.85}}</style><!--
 ${LIC}--></head><body><div id="app"></div><div id="nac"></div><script>globalThis.__ASSETS__=${JSON.stringify(A)}</script><script type="module">${js}</script></body></html>`;
 if (/-->|--!>|<!--/.test(LIC)) throw new Error('Licence by rozbila komentář ve stránce.');
-fs.mkdirSync(R + (robot ? '/.tmp' : '/dist'), { recursive: true });
-if (robot) fs.writeFileSync(R + '/.tmp/robot.html', html);
+fs.mkdirSync(R + (robot || zkus ? '/.tmp' : '/dist'), { recursive: true });
+if (robot || zkus) fs.writeFileSync(R + '/.tmp/' + (process.env.VEN || (robot ? 'robot.html' : 'bot.html')), html);
 else {
   fs.writeFileSync(R + '/dist/index.html', html);
   fs.writeFileSync(R + '/dist/licence.txt', LIC);

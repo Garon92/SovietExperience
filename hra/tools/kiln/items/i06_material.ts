@@ -1,7 +1,7 @@
 // Materiál a suroviny.
 import * as THREE from 'three';
 import { I } from './reg';
-import { M, mod, tin, steel, iron, alu, brass, copper, chrome, paint as pmet, wood, leather, cloth, rubber, bake, plast, paper, label } from './mats';
+import { M, mod, steel, iron, brass, copper, paint as pmet, wood, cloth, paper } from './mats';
 import {
   grp,
   put,
@@ -15,41 +15,27 @@ import {
   sdf,
   split,
   sd,
-  warp,
-  crease,
-  paint,
   puv,
   cyl,
-  sph,
   tor,
   cr,
   rect,
   cnv,
   txt,
   age,
-  tear,
-  blot,
-  star,
   fb,
   n3,
   rd,
   mix,
   ss,
-  cl,
-  mixc,
   rng,
   F,
   TAU,
   PI,
   D2R,
-  fil,
-  pshape,
-  circ,
   type P3,
-  type P2,
-  type Geo
+  type P2
 } from './kit';
-import { lay } from './i04_zbrane';
 import { pl } from './i05_pristroje';
 const hemp = M({
   c: '#a5834f',

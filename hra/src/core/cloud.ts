@@ -15,6 +15,7 @@ let ref: any = null,
   ready = false,
   busy = false,
   dirty = false,
+  hlasena = false,
   sent = -1e9;
 /** seen = čas poslední verze z claude.ai, která už je v rozehrané hře. */
 export const cloud = {
@@ -22,7 +23,9 @@ export const cloud = {
   seen: 0,
   newer: (s: Save) => {
     void s;
-  }
+  },
+  /** hra už se do jednoho dokumentu nevejde: v prohlížeči se ukládá dál, na claude.ai ne */
+  velka: () => {}
 };
 const read = async (d: any): Promise<Save | null> => {
   try {
@@ -86,6 +89,9 @@ export async function cloudFlush() {
     if (z.length < MAX && ready) {
       await ref.set({ z, last, me: ME, den: Math.floor(S.t / 1440) + 1, lvl: S.lvl });
       cloud.seen = Math.max(cloud.seen, last);
+    } else if (ready && !hlasena) {
+      hlasena = true;
+      cloud.velka();
     }
   } catch (e: any) {
     if (['revoked', 'not_granted', 'invalid_argument', 'capability_disabled'].includes(e?.code)) ready = cloud.on = false;

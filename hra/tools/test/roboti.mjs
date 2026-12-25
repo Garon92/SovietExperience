@@ -100,11 +100,31 @@ for (const o of V) {
       `  ztráta hp ${B.length ? Math.round((s(B, b => (b[4] - b[5]) / b[6]) / B.length) * 100) : 0} %  kol ${B.length ? (s(B, b => b[7]) / B.length).toFixed(1) : 0}`
   );
   for (const d of o.Z.dny) if (E.DNY) console.log('   ', Object.values(d).join(' | '));
+  if (E.CILE)
+    console.log(
+      '    úkoly',
+      Object.entries(o.Z.cile)
+        .map(([g, d]) => g + ' ' + d)
+        .join(', ')
+    );
   if (E.SMRTI) console.log('    smrti', JSON.stringify(o.Z.smrti));
   if (E.UDAL) console.log('    ', JSON.stringify(o.Z.udal));
   if (E.NOVE) console.log('    ', o.Z.novinky.map(n => n.join(':')).join(', '));
   for (const c of [...new Set(o.Z.chyby)].slice(0, 6)) console.log('    !!', c);
   for (const c of o.log.slice(0, 4)) console.log('    log', c.slice(0, 300));
+}
+if (E.CILE) {
+  // který úkol kolik robotů splnilo a kdy (prostřední den)
+  const C = {};
+  for (const o of V) for (const [g, d] of Object.entries(o.Z.cile)) (C[g] ||= []).push(d);
+  console.log(
+    'úkoly: ' +
+      Object.entries(C)
+        .map(([g, L]) => [g, L.length, L.sort((a, b) => a - b)[L.length >> 1]])
+        .sort((a, b) => b[1] - a[1] || a[2] - b[2])
+        .map(([g, n, d]) => `${g} ${n}/${V.length} (den ${d})`)
+        .join(', ')
+  );
 }
 const B = V.flatMap(o => o.Z.boje);
 if (B.length) {

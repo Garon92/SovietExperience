@@ -1,7 +1,13 @@
 // Skládačka obličejů: z pár voleb (tvar, věk, kůže, oči, vlasy, vousy, jizva, čepice, odev) složí zápis pro pec na portréty.
 // Barvy a míry obličeje jdou jako hodnoty, takže se kvůli nim shader nepřekládá znovu.
 import type { Tvar } from '../../core/state';
-import { BUNDA, Cast, KABAT, KOZICH, PARKA, VATNIK } from './odevy';
+import { BUNDA, Cast, KABAT, KOZICH, PARKA, PLAST, SVETR, VATNIK } from './odevy';
+/** Podoba z pasu a k tomu výbava, kterou má postava opravdu na sobě a v pasu se vybrat nedá. */
+export type Podoba = Omit<Tvar, 'cepice' | 'odev'> & {
+  cepice?: Tvar['cepice'] | 'papacha' | 'tubetejka' | 'tankukla';
+  odev?: Tvar['odev'] | 'plast' | 'oblek' | 'chalat' | 'svetr';
+  maska?: 'gp5' | 'kukla' | 'sala' | 'svarbryle';
+};
 const KUZE = ['.56,.40,.32', '.50,.34,.25', '.44,.29,.205', '.40,.25,.165', '.47,.32,.21'],
   OCI = ['.13,.18,.22', '.11,.17,.10', '.13,.09,.05', '.16,.17,.17', '.08,.06,.045'];
 const VLAS = ['.030,.024,.020', '.075,.052,.036', '.120,.080,.048', '.205,.155,.092', '.120,.052,.027', '.155,.148,.140', '.350,.335,.310'],
@@ -9,14 +15,18 @@ const VLAS = ['.030,.024,.020', '.075,.052,.036', '.120,.080,.048', '.205,.155,.
 /** Jizva přes tvář. */
 const JIZ = `float jizva(vec3 p){ float x=p.x+.022*sin(p.y*15.); vec3 a=vec3(x,p.yz); return min(cap(a,vec3(.12,.60,.88),vec3(.30,.13,.88),.0,.0),cap(a,vec3(.36,-.17,.82),vec3(.47,-.46,.70),.0,.0)); }`;
 const v3 = (s: string) => s.split(',').map(Number);
-export function sloz(o: Tvar): Cast {
+export function sloz(o: Podoba): Cast {
   const z = !!o.zena,
     v = o.vek ?? 1,
     f: Record<string, number> = z
       ? { BR: 0.62, NW: 0.76, NL: 0.9, JW: 0.82, CH: 0.8, LF: 1.22, EO: 0.94, MW: 0.76 }
       : { BR: 1.05, NW: 1.0, NL: 1, JW: 1.02, CH: 1, LF: 1, EO: 0.76, MW: 1 };
   f.AGE = [0.05, 0.45, 0.9, 1.35][v];
-  f.BT = [0.35, 0.55, 0.85, 1.0][v] * (z ? 0.8 : 1);
+  f.BT = [0.35, 0.55, 0.95, 1.35][v] * (z ? 0.85 : 1);
+  // s věkem se zavírají oči, tenčí rty a protahuje nos
+  f.EO *= [1, 1, 0.94, 0.82][v];
+  f.LF *= [1, 1, 0.88, 0.66][v];
+  f.NL *= [1, 1, 1.02, 1.07][v];
   const t = o.tvar ?? 'hranaty';
   if (t === 'hubeny') {
     f.CK = 0.85;
@@ -44,15 +54,23 @@ export function sloz(o: Tvar): Cast {
   if (o.nos === 2) f.NB = 0.35;
   const cep = o.cepice ?? 'ne',
     b = o.barva ?? 1,
-    vl = o.vlasy ?? 'kratke',
-    hat = cep === 'ne' ? '' : cep === 'satek' ? 'p.y-.86' : cep === 'kapuce' ? '' : 'p.y-.34';
-  let m = 'r=head(p);' + ' if(uJiz>.5) r.x=smax(r.x,-(jizva(p)-.022),.065);' + ' r=U(r,vec2(neckS(p,b),3.));\n';
+    // šátek vlasy schová, ale žena je pod ním má
+    vl = cep === 'satek' ? 'ne' : (o.vlasy ?? 'kratke'),
+    maska = o.maska,
+    hat = cep === 'ne' || cep === 'kapuce' ? '' : cep === 'satek' ? 'p.y-.86' : cep === 'tubetejka' ? 'p.y-.66' : 'p.y-.34';
+  // pod plynovkou není z obličeje vidět nic
+  let m =
+    maska === 'gp5'
+      ? '{ vec4 g=gp5(p); r=vec2(g.x,10.); r=U(r,vec2(g.y,11.)); r=U(r,vec2(g.z,12.)); r=U(r,vec2(g.w,13.)); } r=U(r,vec2(neckS(p,b),3.));\n'
+      : 'r=head(p);' + ' if(uJiz>.5) r.x=smax(r.x,-(jizva(p)-.022),.065);' + ' r=U(r,vec2(neckS(p,b),3.));\n';
   let H = '';
   if (vl === 'jezek') H = 'vlasy(p,.62,.020)';
   if (vl === 'kratke') H = 'vlasy(p,.60,.050)';
   if (vl === 'patka' || vl === 'delsi') H = 'vlasy(p,.50,.11)';
   if (vl === 'dlouhe' || vl === 'cop') H = 'vlasy(p,.62,.075)';
-  if (H) {
+  // starší ženě vykukují zpod šátku vlasy
+  if (cep === 'satek' && v >= 2) H = 'vlasy(p,.52,.045)';
+  if (H && maska !== 'gp5' && maska !== 'kukla' && cep !== 'tankukla') {
     m += `{ float v=${H};`;
     if (vl === 'patka')
       m +=
@@ -67,7 +85,7 @@ export function sloz(o: Tvar): Cast {
         ' for(int i=0;i<9;i++){ float k=float(i); vec3 c=vec3(-.70-.10*sin(k*.5),-.42-.235*k,.10+.13*min(k,5.)); v=smin(v,el(p-c-vec3(.05*(mod(k,2.)*2.-1.),0.,0.),vec3(.155-.006*k,.155,.135)),.035); }';
     m += (hat ? ` v=smax(v,${hat},.05);` : '') + ' r=U(r,vec2(v,7.)); }\n';
   }
-  const vo = z ? 'ne' : (o.vousy ?? 'ne');
+  const vo = z || (maska && maska !== 'svarbryle') ? 'ne' : (o.vousy ?? 'ne');
   if (vo === 'knir') m += 'r=U(r,vec2(knir(p,1.35,.05),8.));';
   if (vo === 'kozi')
     m +=
@@ -81,9 +99,35 @@ export function sloz(o: Tvar): Cast {
   if (cep === 'helma') m += 'r=U(r,vec2(helma(p),5.)); r=U(r,vec2(reminek(p)*.8,6.));';
   if (cep === 'satek') m += 'r=U(r,vec2(satek(p-vec3(0.,-.04,0.),b,1.16)*.8,5.));';
   if (cep === 'kapuce') m += 'r=U(r,vec2(kapuce(p,.36,.98)*.8,5.));';
-  if (o.bryle) m += '{ vec2 g=bryle(p,.205); r=U(r,vec2(g.x,9.)); }';
+  if (cep === 'papacha') m += 'r=U(r,vec2(papacha(p+vec3(0.,.13,0.))*.75,5.));';
+  if (cep === 'tubetejka') m += 'r=U(r,vec2(smax(el(p-vec3(0.,.70,-.12),vec3(.76,.62,.86)),.72-p.y-.10*p.z,.03),5.));';
+  if (cep === 'tankukla')
+    m +=
+      '{ float o=obrys(p)-.10-.060*pow(.5+.5*cos(p.x*12.),2.)*sst(.30,.60,p.y); float h=(length(vec2(p.x/.60,(p.y+.16)/.70))-1.)*.45; o=smax(o,mix(-1.,-h,sst(-.05,.25,p.z)),.04); vec3 q=vec3(abs(p.x),p.yz); o=smin(o,el(q-vec3(.88,.02,-.06),vec3(.15,.36,.32)),.05); r=U(r,vec2(o*.85,5.)); }';
+  if (maska === 'kukla')
+    m +=
+      '{ float d=smin(rouska(p,.055,3.),obrys(p)-.055,.05); d-=.012*abs(sin(atan(p.x,p.z)*24.))+(vn(p*vec3(2.,4.,2.))-.5)*.05; d=smin(d,neckS(p,b)-.07-.012*abs(sin(atan(p.x,p.z+.2)*20.)),.10); float h=(length(vec2(p.x/.60,(p.y-.035)/.170))-1.)*.17; d=smax(d,mix(-1.,-h,step(0.,p.z)),.04); r=U(r,vec2(d*.9,10.)); }';
+  if (maska === 'sala')
+    m +=
+      '{ float d=rouska(p,.075,-.13); d=smin(d,smax(neckS(p,b)-.17,p.y+.62,.1),.20); d-=(.5+.5*sin(p.y*9.+p.x*2.+vn(p*2.)*4.))*.050*sst(.1,-.6,p.y); r=U(r,vec2(d*.8,10.)); }';
+  if (maska === 'svarbryle')
+    m +=
+      '{ vec3 q=vec3(abs(p.x),p.yz),l=q-vec3(.352,.0,.93); l.xz*=r2(.22); float R=length(l.xy); float f=max(abs(R-.225)-.045,abs(l.z-.03)-.10)-.015; f=min(f,smax(smax(obrys(p)-.030,abs(p.y-.02-.10*p.z)-.060,.02),p.z-.72,.02)); r=U(r,vec2(f*.9,10.)); r=U(r,vec2(max(R-.21,abs(l.z-.06)-.010),12.)); }';
+  if (o.bryle && !maska) m += '{ vec2 g=bryle(p,.205); r=U(r,vec2(g.x,9.)); }';
   const od = o.odev ?? 'vatnik';
-  m += { vatnik: VATNIK, kabat: KABAT(4, true), kozich: KOZICH, parka: PARKA(9), bunda: BUNDA }[od];
+  m += {
+    vatnik: VATNIK,
+    kabat: KABAT(4, true),
+    kozich: KOZICH,
+    parka: PARKA(9),
+    bunda: BUNDA,
+    plast: KABAT(8, false),
+    oblek: PLAST(3),
+    chalat: KABAT(4, true),
+    svetr: SVETR
+  }[od];
+  // kapuce ochranného obleku patří k plynovce
+  if (od === 'oblek' && maska === 'gp5' && cep !== 'helma') m += 'r=U(r,vec2(kapuce(p,.42,1.)*.8,14.));';
   const sk = (st: string) => `skin(m,p,n,uKuze,uCerv,${st},uSpina,uOboci,uObw);`;
   const cm: Record<string, string> = {
     ne: '',
@@ -92,21 +136,34 @@ export function sloz(o: Tvar): Cast {
     kepka: `if(id==5||id==6){ wool(m,p,vec3(.125,.108,.080)); if(id==6) m.al*=.7; } else `,
     helma: `if(id==5){ metal(m,p,vec3(.095,.110,.070),.45); m.sp*=.45; m.gl=14.; } else if(id==6) leather(m,p,vec3(.10,.065,.04)); else `,
     satek: `if(id==5){ wool(m,p,vec3(.2)); m.al=kvet(p*.9,n,vec3(.060,.100,.135),vec3(.46,.37,.24),vec3(.40,.07,.05),1.9)*(.62+.5*fbm(p*3.)); m.im=.5; } else `,
-    kapuce: `if(id==5){ wool(m,p,vec3(.105,.122,.092)); m.bk=7; } else `
+    kapuce: `if(id==5){ wool(m,p,vec3(.105,.122,.092)); m.bk=7; } else `,
+    papacha: `if(id==5) fur(m,p,n,n*.8+vec3(0.,-.35,.1),vec3(.062,.054,.048),.13,1.); else `,
+    tubetejka: `if(id==5){ wool(m,p,vec3(.030,.042,.046)); float a=atan(p.x,p.z+.12)*2.23,k=length(vec2(fract(a)-.5,(p.y-1.0)*2.4)); m.al=mix(m.al,vec3(.60,.56,.47),max(sst(.30,.24,k)*sst(.10,.16,k),sst(.055,.035,abs(p.y-.80-.10*p.z)))); m.im=.5; } else `,
+    tankukla: `if(id==5){ leather(m,p,vec3(.058,.054,.050)); m.sp=.16; } else `
+  };
+  const mm: Record<string, string> = {
+    gp5: `if(id==10){ rubber(m,p,vec3(.190,.200,.170)); m.sp=.20; } else if(id==11) metal(m,p,vec3(.22,.21,.18),.4); else if(id==12) okular(m,p); else if(id==13){ metal(m,p,vec3(.060,.075,.048),.9); m.sp*=.22; m.im=.5; } else if(id==14){ rubber(m,p,vec3(.105,.118,.082)); m.sp=.18; } else `,
+    kukla: `if(id==10) knit(m,p,vec3(.040,.043,.050),24.); else `,
+    sala: `if(id==10){ knit(m,p,mix(vec3(.17,.050,.040),vec3(.33,.27,.18),step(.72,fract(p.x*1.1+.35))),19.); } else `,
+    svarbryle: `if(id==10){ leather(m,p,vec3(.060,.045,.034)); m.sp=.2; } else if(id==12){ vec2 u=vec2(abs(p.x)-.352,p.y)/.21; m.al=vec3(.010,.026,.016); m.sp=.45; m.gl=60.; m.im=.9; m.em=KEYC*(sst(.26,.10,length(u-vec2(-.36,.40)))*.55+.05*sst(.9,-.3,u.y)); } else `
   };
   const om: Record<string, string> = {
     vatnik: `if(id==20||id==21){ wool(m,b,vec3(.165,.160,.120)); m.al*=.62+.55*sst(.0,.55,abs(sin(PI*(b.x+.03*sin(b.y*2.6))/.40))); if(id==21) m.al*=.82; } else if(id==22) metal(m,b,vec3(.16,.14,.10),.5); else wool(m,b,vec3(.15));`,
     kabat: `if(id==23) wool(m,b,vec3(.40,.37,.30)); else if(id==22) metal(m,b,vec3(.35,.27,.12),.4); else wool(m,b,vec3(.110,.115,.125));`,
     kozich: `if(id==24) fur(m,b,n,n*.55+vec3(0.,-.75,.15),vec3(.42,.36,.27),.200,1.); else semis(m,b,vec3(.250,.160,.092));`,
     parka: `if(id==24) fur(m,b,n,n*.55+vec3(0.,-.75,.15),vec3(.20,.155,.105),.220,1.); else { wool(m,b,vec3(.135,.150,.100)); m.bk=7; }`,
-    bunda: `if(id==22) metal(m,b,vec3(.3,.29,.26),.2); else leather(m,b,vec3(.080,.052,.038));`
+    bunda: `if(id==22) metal(m,b,vec3(.3,.29,.26),.2); else leather(m,b,vec3(.080,.052,.038));`,
+    plast: `if(id==22) metal(m,b,vec3(.35,.27,.12),.3); else wool(m,b,vec3(.150,.140,.105));`,
+    oblek: `{ rubber(m,b,vec3(.105,.118,.082)); m.sp=.20; }`,
+    svetr: `knit(m,b,id==21?vec3(.150,.128,.092):mix(vec3(.175,.150,.108),vec3(.36,.32,.24),sst(.02,.0,abs(abs(b.y+2.05)-.07)-.02)),17.);`,
+    chalat: `if(id==23) wool(m,b,vec3(.34,.32,.27)); else { wool(m,b,vec3(.2)); float s=fract(b.x*2.6+.02*sin(b.y*6.)); m.al*=mix(vec3(1.55,.42,.24),mix(vec3(1.9,1.35,.45),vec3(.35,.55,.75),step(.75,s)),step(.45,s))*.9; }`
   };
   const mat =
     `if(id==2) eye(m,p,uOci); else if(id==1){ ${sk('uStrn')} ` +
     'if(uJiz>.5){ float j=jizva(p); if(j<.10) m.hk=0.; m.al=mix(m.al,vec3(.62,.35,.29),sst(.085,.045,j)*.85); m.al=mix(m.al,vec3(.30,.09,.07),sst(.030,.008,j)*.7); m.im=max(m.im,sst(.12,.06,j)*.9); }' +
     ' if(uOmrz>.5){ float k=max(gs(length(p-vec3(0.,-.16,1.02)),.15),max(gs(length(p-vec3(.52,-.30,.66)),.17),gs(length(p-vec3(-.50,-.28,.68)),.15)*.8)); m.al=mix(m.al,vec3(.27,.085,.085),k*.62); }' +
     ' if(uSaze>.5){ float u=max(gs(length((p-vec3(-.46,-.20,.62))*vec3(1.,1.5,.7)),.25),gs(length((p-vec3(.10,.40,.80))*vec3(.8,1.7,.7)),.21)); m.al=mix(m.al,vec3(.034,.031,.029),clamp(u*(.35+1.1*vn(p*vec3(8.,13.,8.))),0.,1.)*.75); }' +
-    ` } else if(id==3){ ${sk('0.')} } else ${cm[cep]}if(id==7) hairy(m,p,vec3(p.x*.6${vl === 'patka' ? '+.3' : ''},-.9,.1),uVlas,${vl === 'jezek' ? '.07' : vl === 'kratke' ? '.15' : '.28'},1.); else if(id==8) hairy(m,p,vec3(p.x*.5,-1.,.2),uVlas,${vo === 'dlouhe' ? '.30' : vo === 'kratke' ? '.08' : '.17'},1.); else if(id==9){ metal(m,p,vec3(.10,.08,.06),0.); m.sp*=.6; } else ` +
+    ` } else if(id==3){ ${sk('0.')} } else ${maska ? mm[maska] : ''}${cm[cep]}if(id==7) hairy(m,p,vec3(p.x*.6${vl === 'patka' ? '+.3' : ''},-.9,.1),uVlas,${vl === 'jezek' ? '.07' : vl === 'kratke' ? '.15' : '.28'},1.); else if(id==8) hairy(m,p,vec3(p.x*.5,-1.,.2),uVlas,${vo === 'dlouhe' ? '.30' : vo === 'kratke' ? '.08' : '.17'},1.); else if(id==9){ metal(m,p,vec3(.10,.08,.06),0.); m.sp*=.6; } else ` +
     om[od] +
     (o.bryle ? ' if(id<3) cocky(m,p,.205);' : '');
   const L = o.svetlo ?? 'ohen',

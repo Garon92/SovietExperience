@@ -322,7 +322,9 @@ export function obsad(G: Game, F: Floor, k: string) {
     );
   let trun: Room | undefined;
   for (const s of L) {
-    let M = F.rooms.filter(R => (s.kde ? s.kde.includes(R.type) : !['schody', 'skala', 'koupelna'].includes(R.type)) && R.cells.length > 3);
+    let M = F.rooms.filter(
+      R => (s.kde ? s.kde.includes(R.type) : !['schody', 'skala', 'koupelna', 'umyvarna'].includes(R.type)) && R.cells.length > 3
+    );
     if (!M.length) M = F.rooms.filter(R => !['schody', 'skala'].includes(R.type) && R.cells.length > 5);
     // největší místnost dostane správce, ostatní si vyberou prázdnou
     M = s.g === 'd' ? M.sort((a, b) => b.cells.length - a.cells.length) : r.shuf(M).sort((a, b) => +obs.has(a.id) - +obs.has(b.id));

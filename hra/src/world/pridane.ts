@@ -1,13 +1,19 @@
 // Věci přidané do hotového města: trafostanice, co zůstalo po vyřešených problémech, velké stavby a rozsvícené lampy.
 // Rozvržení města se tím nemění: hledá se volné místo a nové věci jdou vždycky až na konec seznamu.
 import type { Estate, Prop } from './estate';
-import { propBox } from './estate';
-import { PROPS, LIGHTS } from './props';
+import { PROPS, LIGHTS, propBox } from './props';
 import type { PropKind, PropDef } from './props';
 import { hash } from '../core/rng';
 import type { P2 } from './level';
 type Q4 = [number, number, number, number];
-const LAMPY = new Set(['lampa_ulice', 'lucerna', 'hodiny_ulice', 'poutac']);
+/** Co ve městě svítí jen na proud. Ohně, lucerny trhovců a okna lidí svítí i bez něj. */
+const LAMPY = new Set(
+  (
+    'lampa_ulice lucerna hodiny_ulice poutac kiosek tramvaj trolejbus rozhlas telefon_boudy automat_voda plakatovaci_sloup tabule_cti mozaika_zed ' +
+    'stela_mesto pomnik_raketa pomnik_tank pomnik_delnik jeviste letni_kino ruske_kolo lanovka jerab jerab_vez staveniste majak minaret vodojem radar ' +
+    'antena_talir nadrazi metro silo hraz tezni_vez pumpa chladici_vez rampa vysoka_pec panev ingoty'
+  ).split(' ')
+);
 /** Volný obdélník co nejblíž bodu. Kolem zůstane metr na průchod, nepřekáží na silnici ani u dveří. */
 export function najdiMisto(
   E: Estate,
@@ -65,35 +71,85 @@ export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { 
           L.low[L.i(i, j)] = d.h < 1.25 ? 1 : 0;
         }
   E.props.push(p);
-  // k rampě se chodí nakládat a startovat
-  if (k === 'rampa') E.spots.push({ x: Math.round(x), z: b + h, t: 'rampa', cs: 'Kosmodrom', ic: 'raketa', tx: 'Odsud se startuje.' } as any);
+  if (k === 'rampa') uRampy(E, p);
   if (o.on) svetlo(E, p);
   if (d.box) L.boxes.push({ id: 'u' + L.boxes.length, kind: k as PropKind, cs: d.cs, x: a, z: b, w, d: h, tbl: d.box, seed: p.seed, h: d.h });
   return E.props.length - 1;
 }
+/** K rampě se chodí nakládat a startovat. */
+function uRampy(E: Estate, p: Prop) {
+  const { z, h } = propBox(p);
+  E.spots.push({ x: Math.round(p.x), z: z + h, t: 'rampa', cs: 'Kosmodrom', ic: 'raketa', tx: 'Odsud se startuje.' } as any);
+}
+/** Na polygonu stojí stará rampa: kosmodrom opraví ji, druhou vedle nestaví. Vrátí ji, když tu je. */
+export function opravRampu(E: Estate): Prop | undefined {
+  const p = E.props.find(p => (p.k as string) === 'rampa' && !p.off);
+  if (!p || E.spots.some(s => s.t === 'rampa')) return p;
+  p.on = true;
+  svetlo(E, p);
+  uRampy(E, p);
+  return p;
+}
+const kde = (p: Prop, l: { x?: number; z?: number }): P2 => {
+  const s = Math.sin(p.ry),
+    c = Math.cos(p.ry);
+  return [p.x + s * (l.z || 0) + c * (l.x || 0), p.z + c * (l.z || 0) - s * (l.x || 0)];
+};
 /** Bodové světlo k rozsvícené věci. */
 export function svetlo(E: Estate, p: Prop) {
   const l = LIGHTS[p.k];
   if (!l) return;
-  const s = Math.sin(p.ry),
-    c = Math.cos(p.ry);
-  E.lamps.push({
-    x: p.x + s * (l.z || 0) + c * (l.x || 0),
-    y: l.y,
-    z: p.z + c * (l.z || 0) - s * (l.x || 0),
-    color: l.color,
-    int: l.int,
-    dist: l.dist,
-    flicker: l.flicker
-  });
+  const [x, z] = kde(p, l);
+  E.lamps.push({ x, y: l.y, z, color: l.color, int: l.int, dist: l.dist, flicker: l.flicker });
+}
+/** Na hrobě se rozhoří svíčka. */
+export function zapal(E: Estate, k: string): Prop | undefined {
+  const p = E.props.find(p => (p.k as string) === 'hrob' && `${p.x}/${p.z}` === k);
+  if (!p || p.on) return;
+  p.on = true;
+  svetlo(E, p);
+  return p;
+}
+const bezSvetla = (E: Estate, p: Prop) => {
+  const l = LIGHTS[p.k];
+  if (!l) return;
+  const [x, z] = kde(p, l);
+  E.lamps = E.lamps.filter(q => Math.abs(q.x - x) > 0.05 || Math.abs(q.z - z) > 0.05 || Math.abs(q.y - l.y) > 0.05);
+};
+/** Sudy a ohniště zapálí, nebo je nechá vyhasnout. Vrátí ty, u kterých se něco změnilo. */
+export function ohne(E: Estate, hori: boolean): Prop[] {
+  const L = E.props.filter(p => (p.k === 'barel' || p.k === 'ohniste') && !p.off && p.on !== hori);
+  for (const p of L) {
+    bezSvetla(E, p);
+    p.on = hori;
+    if (hori) svetlo(E, p);
+  }
+  E.ohen = hori;
+  return L;
+}
+/** Bez proudu zhasne všechno, co nehoří ohněm. Město pak vypadá tak, jak ho ukazuje mapa. */
+export function zhasni(E: Estate) {
+  for (const p of E.props) {
+    if (!LAMPY.has(p.k)) continue;
+    if (p.on) {
+      bezSvetla(E, p);
+      p.byl = true;
+    }
+    p.on = false;
+  }
 }
 /** Zhasnuté lampy města, od nejbližší k danému bodu. */
 export const zhasnute = (E: Estate, x: number, z: number): Prop[] =>
-  E.props.filter(p => LAMPY.has(p.k) && !p.on && !p.off && !p.broken).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+  E.props
+    // ingoty se s proudem rozžhaví jen ty čerstvé, ostatní jsou dávno studené
+    .filter(p => LAMPY.has(p.k) && !p.on && !p.off && (p.byl || (!p.broken && (p.k as string) !== 'ingoty')))
+    .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
 export function rozsvitLampu(E: Estate, p: Prop) {
   p.on = true;
   svetlo(E, p);
 }
+/** Naskočí celé město. Když chybí proud, svítí jen každá druhá lampa. */
+export const rozsvitVse = (E: Estate, stav?: Stav) => zhasnute(E, 0, 0).forEach((p, i) => (!stav || stav.proud >= 30 || i % 2) && rozsvitLampu(E, p));
 const stred = (E: Estate): P2 => {
   const s = E.spots.find(q => q.t === 'trh');
   return s ? [s.x, s.z] : [E.w / 2, E.h / 2];
@@ -123,9 +179,23 @@ function podleStavu(E: Estate, C: Stav, vyhni: (x: number, z: number) => boolean
     if (p) pridej(E, k, p[0], p[1], 0, { on: true });
   });
 }
-export function dopln(E: Estate, o: { trafa: number; opravene: number; sviti: boolean; nove?: [string, number, number, number][]; stav?: Stav }) {
+export function dopln(
+  E: Estate,
+  o: {
+    trafa: number;
+    opravene: number;
+    sviti: boolean;
+    /** město svítit umí, ale vyhláška ho zatemnila */ tma?: boolean;
+    nove?: [string, number, number, number][];
+    svicky?: string[];
+    stav?: Stav;
+  }
+) {
   const domov = E.blds[E.home?.b] ? E.entries.find(e => e.b === E.home.b && e.sec === E.home.sec)?.out : null,
     dvur = (x: number, z: number) => !!domov && Math.hypot(x - domov[0], z - domov[1]) < 37;
+  // utajený objekt má vlastní zdroj, ten svítí pořád
+  E.sviti = o.sviti || E.typ === 'objekt';
+  if (!E.sviti) zhasni(E);
   E.trafo = [];
   if (o.trafa) {
     // co už stojí v zástavbě, se použije; zbytek dostane místo mimo dvůr
@@ -163,7 +233,7 @@ export function dopln(E: Estate, o: { trafa: number; opravene: number; sviti: bo
     if (p) pridej(E, 'kolonka', p[0], p[1]);
   }
   for (const q of o.nove || []) {
-    if (!PROPS[q[0] as PropKind]) continue;
+    if (!PROPS[q[0] as PropKind] || (q[0] === 'rampa' && opravRampu(E))) continue;
     if (q[1] < 0) {
       const p = mistoPro(E, q[0], dvur);
       if (!p) continue;
@@ -171,9 +241,13 @@ export function dopln(E: Estate, o: { trafa: number; opravene: number; sviti: bo
     }
     pridej(E, q[0], q[1], q[2], q[3], { on: true });
   }
-  // když chybí proud, svítí jen každá druhá lampa
-  if (o.sviti) zhasnute(E, 0, 0).forEach((p, i) => (!o.stav || o.stav.proud >= 30 || i % 2) && rozsvitLampu(E, p));
+  for (const k of o.svicky || []) zapal(E, k);
+  if (o.sviti) rozsvitVse(E, o.stav);
   if (o.sviti && o.stav) podleStavu(E, o.stav, dvur);
+  if (o.tma) {
+    zhasni(E);
+    E.sviti = false;
+  }
 }
 /** Kam s novou věcí: hráz k vodě, velké věci na kraj, ostatní k náměstí. */
 export function mistoPro(E: Estate, k: string, vyhni?: (x: number, z: number) => boolean): P2 | null {

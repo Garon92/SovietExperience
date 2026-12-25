@@ -57,6 +57,8 @@ export interface Vol {
   no?: Fx;
   /** musí mít u sebe nebo doma */ ma?: string[];
   /** spotřebuje */ da?: [string, number][];
+  /** kolik kusů jídla to stojí; vezme se nejlevnější */ jid?: number;
+  /** chce nabitou zbraň; kolik ran padne */ strel?: number;
   rub?: number;
   um?: string;
   cls?: string;
@@ -65,6 +67,7 @@ export interface Vol {
   str?: string;
   rys?: string;
   /** potřebuje s sebou aspoň tolik lidí */ lidi?: number;
+  /** vpravo na tlačítku: co je vidět předem */ vp?: string;
 }
 export interface Ev {
   ic: string;
@@ -106,7 +109,15 @@ export const ROAD: Ev[] = [
     ic: 'wolf',
     t: 'Smečka vlků obešla tvůj oheň.',
     o: [
-      { cs: 'Střílet', ic: 'gun', p: 55, m: 'gun', ok: { t: 'Utekli. Jeden ne.', food: 30, xp: 35 }, no: { t: 'Jeden tě stihl.', hp: -24 } },
+      {
+        cs: 'Střílet',
+        ic: 'gun',
+        p: 55,
+        m: 'gun',
+        strel: 3,
+        ok: { t: 'Utekli. Jeden ne.', food: 30, xp: 35 },
+        no: { t: 'Jeden tě stihl.', hp: -24 }
+      },
       {
         cs: 'Přikládat do rána',
         ic: 'fire',
@@ -133,7 +144,7 @@ export const ROAD: Ev[] = [
   },
   {
     ic: 'boom',
-    t: 'Zem je černá a dozimetr praská.',
+    t: 'Zem je černá a v puse chutná kov.',
     o: [
       { cs: 'Zkratkou', ic: 'run', p: 45, ok: { t: 'Ušetřil jsi půl dne.', h: -10, rad: 14 }, no: { t: 'Zkratka byla delší.', rad: 34, h: 4 } },
       { cs: 'Objet', ic: 'steps', p: 100, ok: { t: 'Den navíc, ale zdravý.', h: 20 } }
@@ -186,7 +197,7 @@ export const ROAD: Ev[] = [
         ic: 'search',
         p: 60,
         m: 'loot',
-        ok: { t: 'Někdo se stěhoval ve spěchu.', loot: 'auto', n: 4, xp: 20 },
+        ok: { t: 'Někdo se stěhoval ve spěchu.', loot: 'kufr', n: 4, xp: 20 },
         no: { t: 'Jedno se rozjelo za tebou.', hp: -16 }
       },
       { cs: 'Projet zhasnutý', ic: 'moon', p: 100, ok: { t: 'Poslední ti zablikalo.', xp: 8 } }
@@ -224,6 +235,7 @@ export const ROAD: Ev[] = [
         ic: 'trade',
         p: 60,
         m: 'talk',
+        rub: 6,
         ok: { t: 'Krotitelka jede s tebou.', crew: true, xp: 25 },
         no: { t: 'Medvěd měl hlad dřív.', hp: -26 }
       },
@@ -239,7 +251,8 @@ export const ROAD: Ev[] = [
         ic: 'cig',
         p: 70,
         m: 'talk',
-        ok: { t: 'Natankoval a otevřel sklad.', loot: 'kiosek', n: 3, xp: 20 },
+        da: [['cigarety', 1]],
+        ok: { t: 'Kývl a odemkl ti sklad.', loot: 'kiosek', n: 3, xp: 20 },
         no: { t: 'Vzal si celý batoh.', lose: 2 }
       },
       { cs: 'Pomalu couvat', ic: 'steps', p: 100, ok: { t: 'Mával, dokud bylo vidět.' } }
@@ -272,7 +285,7 @@ export const ROAD: Ev[] = [
         ok: { t: 'Hrál celou noc. Zůstane.', crew: true, warm: 10 },
         no: { t: 'Ráno byl pryč. I konzervy.', lose: 3 }
       },
-      { cs: 'Hodit mu chleba', ic: 'food', p: 100, ok: { t: 'Zahrál ti na cestu.', food: -6, nrg: 10, xp: 10 } }
+      { cs: 'Dát mu najíst', ic: 'food', p: 100, jid: 1, ok: { t: 'Zahrál ti na cestu.', nrg: 10, xp: 10 } }
     ]
   },
   {
@@ -283,7 +296,8 @@ export const ROAD: Ev[] = [
         cs: 'Vysekat díru',
         ic: 'hammer',
         p: 48,
-        ok: { t: 'Potopený obchod. Zboží drží.', loot: 'kiosek', n: 5, xp: 30 },
+        ma: ['sekera', 'krumpac', 'pacidlo'],
+        ok: { t: 'Potopený obchod. Zboží drží.', loot: 'potopeno', n: 5, xp: 30 },
         no: { t: 'Led praskl.', warm: -50, hp: -12 }
       },
       { cs: 'Obejít břeh', ic: 'walk', p: 100, ok: { t: 'Okna pomalu zhasla.', h: 3 } }
@@ -345,7 +359,7 @@ export const HOUSE: Ev[] = [
         cs: 'Dívat se',
         ic: 'eye',
         p: 58,
-        ok: { t: 'Zítra mráz. A kde hledat.', tip: true, h: 1, xp: 20 },
+        ok: { t: 'Zítra se to zkazí. A kde hledat.', tip: true, h: 1, xp: 20 },
         no: { t: 'Uteklo ti půl noci.', h: 5, food: -10, warm: -14 }
       },
       { cs: 'Vypnout', ic: 'x', p: 58, m: 'quiet', ok: { t: 'Dům si oddechl.', calm: 18, xp: 15 }, no: { t: 'Zrnění zesílilo.', calm: -24 } }
@@ -375,7 +389,7 @@ export const HOUSE: Ev[] = [
         ic: 'hand',
         p: 46,
         m: 'quiet',
-        ok: { t: 'Ani se nehnul.', loot: 'satnik', n: 2, xp: 20 },
+        ok: { t: 'Ani se nehnul.', loot: 'boty', n: 1, xp: 20 },
         no: { t: 'Vzbudil se.', boj: ['lupic', 1] }
       },
       { cs: 'Po špičkách pryč', ic: 'steps', p: 100, ok: { t: 'Spal dál.', calm: 4 } }
@@ -435,7 +449,7 @@ export const HOUSE: Ev[] = [
         ic: 'fist',
         p: 50,
         m: 'loot',
-        ok: { t: 'Za ním byla schovaná krabička.', loot: 'trezor', n: 2, xp: 15 },
+        ok: { t: 'Za ním byla schovaná krabička.', loot: 'uspory', n: 2, xp: 15 },
         no: { t: 'Řízl ses. Dům to slyšel.', hp: -12, calm: -14 }
       },
       { cs: 'Otočit ke zdi', ic: 'hand', p: 100, ok: { t: 'Teď je to v pořádku.', calm: 6 } }
@@ -510,7 +524,7 @@ export const HOUSE: Ev[] = [
         ic: 'crow',
         p: 58,
         m: 'lock',
-        ok: { t: 'Sklípek plný sklenic.', loot: 'zasoby', n: 3, xp: 15 },
+        ok: { t: 'Sklípek plný sklenic.', loot: 'kompoty', n: 3, xp: 15 },
         no: { t: 'Dole něco dýchá.', boj: ['krysa', 3] }
       },
       { cs: 'Srovnat koberec', ic: 'quiet', p: 100, ok: { t: 'Nikdy jsi ho neviděl.', calm: 4 } }
@@ -525,7 +539,7 @@ export const HOUSE: Ev[] = [
         ic: 'hand',
         p: 55,
         m: 'loot',
-        ok: { t: 'Něčí úspory v ponožce.', loot: 'trezor', n: 1, xp: 15 },
+        ok: { t: 'Něčí úspory v ponožce.', loot: 'uspory', n: 1, xp: 15 },
         no: { t: 'Vyskočila a běhá po koupelně.', calm: -24 }
       },
       { cs: 'Počkat, až dopere', ic: 'wait', p: 100, ok: { t: 'Vyprala ti kabát. Voní.', warm: 10, h: 1 } }
@@ -565,7 +579,7 @@ export const HOUSE: Ev[] = [
     ic: 'dog',
     t: 'Na gauči leží pes a hlídá prázdnou misku.',
     o: [
-      { cs: 'Nakrmit ho', ic: 'food', p: 100, ok: { t: 'Ukázal ti, kde pán schovával klíče.', food: -8, give: 'klice', xp: 15 } },
+      { cs: 'Nakrmit ho', ic: 'food', p: 100, jid: 1, ok: { t: 'Ukázal ti, kde pán schovával klíče.', give: 'klice', xp: 15 } },
       {
         cs: 'Odtáhnout gauč',
         ic: 'fist',
@@ -607,7 +621,7 @@ export const HOUSE: Ev[] = [
         ic: 'hand',
         p: 68,
         m: 'loot',
-        ok: { t: 'Rozmrzlo a hřeje.', loot: 'satnik', n: 2, warm: 6 },
+        ok: { t: 'Rozmrzlo a hřeje.', loot: 'pradlo', n: 2, warm: 6 },
         no: { t: 'Jedno se nechtělo pustit.', nrg: -10, warm: -12 }
       },
       { cs: 'Zavřít balkon', ic: 'door', p: 100, ok: { t: 'Zamávalo ti.', calm: 3 } }
@@ -724,7 +738,7 @@ export const HOME: Ev[] = [
         ic: 'door',
         p: 58,
         m: 'talk',
-        ok: { t: 'Promrzlý člověk. Viděl světlo.', crew: true, xp: 20 },
+        ok: { t: 'Jeden, hladový a sám. Viděl světlo.', crew: true, xp: 20 },
         no: { t: 'Byli tři. Vzali, co unesli.', lose: 3, hp: -14 }
       },
       { cs: 'Nedýchat', ic: 'quiet', p: 76, m: 'quiet', ok: { t: 'Kroky odešly.' }, no: { t: 'Vyrazili dveře.', lose: 2, hp: -8 } }
@@ -757,14 +771,14 @@ export const HOME: Ev[] = [
         ok: { t: 'Pod sněhem byla bedna.', loot: 'bedna', n: 2, warm: -14 },
         no: { t: 'Promrzl jsi na kost.', warm: -35, nrg: -10 }
       },
-      { cs: 'Počkat', ic: 'wait', p: 100, ok: { t: 'Odtálo to. Skoro.', h: 5 } }
+      { cs: 'Počkat', ic: 'wait', p: 100, ok: { t: 'Soused se k tobě prokopal zvenku.', h: 5 } }
     ]
   },
   {
     ic: 'dog',
     t: 'Pod oknem kňučí pes.',
     o: [
-      { cs: 'Hodit mu kost', ic: 'food', p: 100, ok: { t: 'Do rána hlídal dveře.', food: -8, xp: 20 } },
+      { cs: 'Hodit mu jídlo', ic: 'food', p: 100, jid: 1, ok: { t: 'Do rána hlídal dveře.', xp: 20 } },
       { cs: 'Zavřít okno', ic: 'window', p: 100, ok: { t: 'K ránu ztichl.' } }
     ]
   },
@@ -780,7 +794,7 @@ export const HOME: Ev[] = [
     ic: 'water',
     t: 'Někdo v noci umyl nádobí.',
     o: [
-      { cs: 'Nechat mu svačinu', ic: 'food', p: 100, ok: { t: 'Ráno byla čistá i podlaha.', food: -6, nrg: 10, xp: 15 } },
+      { cs: 'Nechat mu svačinu', ic: 'food', p: 100, jid: 1, ok: { t: 'Ráno byla čistá i podlaha.', nrg: 10, xp: 15 } },
       {
         cs: 'Zůstat vzhůru',
         ic: 'eye',
@@ -906,41 +920,3 @@ export const HOME: Ev[] = [
     ]
   }
 ];
-/** Co kdo nutně potřebuje: věc a věta. */
-export const WANT: Record<string, [string, string][]> = {
-  babka: [
-    ['prasky', 'Srdce zlobí. Nemáš prášky?'],
-    ['drevo', 'Nemám čím zatopit.'],
-    ['caj', 'Už týden piju jen sníh.']
-  ],
-  deda: [
-    ['cigarety', 'Poslední jsem kouřil v únoru.'],
-    ['prasky', 'Klouby hlásí mráz.']
-  ],
-  kluk: [
-    ['cokolada', 'Ségra má zítra narozeniny.'],
-    ['hra', 'Bráchovi se rozbila hra.']
-  ],
-  vojak: [
-    ['obvaz', 'Nic to není. Jen to nepřestává téct.'],
-    ['naboje9', 'Pistoli mám. Nic v ní.']
-  ],
-  zek: [
-    ['nuz', 'Sháním nůž. Na chleba.'],
-    ['cigarety', 'Za krabičku povím tajemství.']
-  ],
-  vedkyne: [
-    ['dozimetr', 'Můj dozimetr lže.'],
-    ['elektronka', 'Chybí mi jedna elektronka.'],
-    ['jod', 'Jód. Prosím, rychle.']
-  ],
-  pop: [
-    ['svicka', 'Nemám čím svítit mrtvým.'],
-    ['kniha', 'Spálil jsem i bibli.']
-  ],
-  opilec: [['vodka', 'Jen na zahřátí. Čestné slovo.']],
-  maskovany: [
-    ['filtr', 'Filtr mi zítra dojde.'],
-    ['baterie', 'Bojím se tmy.']
-  ]
-};

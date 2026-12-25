@@ -5,19 +5,19 @@ const I = (id: string, cs: string, cat: Cat, kg: number, val: number, q: number,
 export const VECI: Item[] = [
   // ——— jídlo a suroviny ———
   I('maso', 'Maso', 'jidlo', 0.8, 9, 1, { food: 18, druh: 'maso', hint: 'syrové opatrně, nebo jako návnada' }),
-  I('ryba', 'Čerstvá ryba', 'jidlo', 0.7, 8, 0, {
+  I('ryba', 'Ryba', 'jidlo', 0.7, 8, 0, {
     food: 16,
     druh: 'ryba',
     zb: 'ryby',
     hint: 'do hrnce i jako návnada',
     kr: ['sever', 'dalny', 'pobalti', 'povolzi']
   }),
-  I('repa', 'Řepa', 'jidlo', 0.9, 4, 0, { food: 12, druh: 'koren', zb: 'obili', hint: 'základ boršče i pálenky' }),
+  I('repa', 'Řepa', 'jidlo', 0.9, 4, 0, { food: 12, druh: 'koren', zb: 'obili', hint: 'základ boršče, v konzervárně z ní je cukr' }),
   I('cibule', 'Cibule', 'jidlo', 0.3, 3, 0, { food: 6, druh: 'koreni', zb: 'obili' }),
   I('cesnek', 'Česnek', 'jidlo', 0.1, 5, 0, { druh: 'koreni', hint: 'na nachlazení i do hrnce' }),
   I('houby', 'Sušené houby', 'jidlo', 0.1, 8, 1, { food: 8, druh: 'koreni', hint: 'občas nejsou jedlé' }),
   I('med', 'Med', 'jidlo', 0.5, 18, 1, { food: 14, warm: 8, druh: 'sladke', hint: 'zažene nachlazení' }),
-  I('mouka', 'Mouka', 'jidlo', 1, 5, 0, { druh: 'zrno', zb: 'obili', hint: 'chleba, nebo výbuch' }),
+  I('mouka', 'Mouka', 'jidlo', 1, 5, 0, { druh: 'zrno', zb: 'obili', hint: 'na chleba, bliny i pelmeně' }),
   I('ryze', 'Rýže', 'jidlo', 0.8, 9, 1, { food: 16, druh: 'zrno', zb: 'obili', kr: ['asie', 'dalny'] }),
   I('salo', 'Špek', 'jidlo', 0.4, 13, 1, { food: 28, warm: 12, druh: 'tuk', kr: ['ukraj', 'pobalti'] }),
   I('suchary', 'Suchary', 'jidlo', 0.2, 6, 0, { food: 20, druh: 'zrno', hint: 'lehké, vydrží věčně' }),
@@ -31,14 +31,14 @@ export const VECI: Item[] = [
   I('bylinky', 'Byliny', 'leky', 0.05, 6, 0, { hp: 6, druh: 'koreni', hint: 'do čaje, hrnce i mastí' }),
   I('esus', 'Ešus s jídlem', 'jidlo', 0.7, 24, 1, { hint: 'co jsi do něj uvařil, to v něm je' }),
   // ——— léky ———
-  I('uhlicko', 'Živočišné uhlí', 'leky', 0.05, 11, 1, { hp: 4, zb: 'leky', hint: 'na otravu a do filtru' }),
+  I('uhlicko', 'Živočišné uhlí', 'leky', 0.05, 11, 1, { hp: 4, zb: 'leky', hint: 'když jídlo nebylo dobré' }),
   I('dlaha', 'Dlaha', 'leky', 0.4, 10, 0, { hp: 8, hint: 'na zlomeniny' }),
   I('morfium', 'Morfium', 'leky', 0.03, 44, 3, { hp: 30, zb: 'leky', hint: 'bolest přestane, chuť zůstane' }),
   I('adrenalin', 'Adrenalin', 'leky', 0.03, 48, 2, { zb: 'leky', hint: 'tři akce navíc, nebo zvedne parťáka' }),
   // ——— chemie a výbušniny ———
-  I('prach', 'Střelný prach', 'material', 0.3, 12, 1, { zb: 'naboje', hint: 'do nábojů a výbušnin' }),
-  I('ledek', 'Ledek', 'material', 0.8, 7, 0, { hint: 'na záhon, nebo na prach', kr: ['asie', 'ukraj'] }),
-  I('sira', 'Síra', 'material', 0.5, 8, 0, { hint: 'na prach a zápalky' }),
+  I('prach', 'Střelný prach', 'material', 0.3, 12, 1, { zb: 'naboje', hint: 'do nábojů' }),
+  I('ledek', 'Ledek', 'material', 0.8, 7, 0, { hint: 'úroda po něm roste rychleji', kr: ['asie', 'ukraj'] }),
+  I('sira', 'Síra', 'material', 0.5, 8, 0, { hint: 'na zápalky, nebo k úrodě' }),
   I('kourovka', 'Kouřovka', 'zbran', 0.4, 18, 1, { ap: 3, rng: 8, noise: 4, hod: 'kour', hint: 'v kouři tě skoro nikdo netrefí' }),
   I('kyselina', 'Lahev kyseliny', 'zbran', 0.6, 24, 2, { ap: 4, rng: 7, noise: 3, hod: 'kyselina', hint: 'rozežere pancíř i zámek' }),
   I('svetlice', 'Světlice', 'zbran', 0.2, 16, 1, { ap: 3, rng: 9, noise: 6, hod: 'zar', hint: 'oslepí, nebo přivolá' }),
@@ -258,12 +258,16 @@ export const VECI: Item[] = [
   I('hlinik', 'Hliník', 'material', 0.3, 15, 1, { zb: 'kov', mat: [5, 3, 6, 8], kr: ['vsibir', 'zsibir'] }),
   I('titan', 'Titan', 'material', 0.4, 60, 3, { zb: 'kov', mat: [10, 4, 9, 2], kr: ['ural'] }),
   I('bavlna', 'Bavlna', 'material', 0.5, 5, 0, { zb: 'bavlna', kr: ['asie'] }),
-  I('ropa', 'Ropa', 'material', 1, 6, 0, { zb: 'ropa', kr: ['zsibir', 'kavkaz'] }),
+  I('ropa', 'Nafta', 'material', 1, 6, 0, {
+    zb: 'ropa',
+    hint: 'do náklaďáku a do agregátu na dvoře, v rafinerii i na benzín',
+    kr: ['zsibir', 'kavkaz']
+  }),
   I('cement', 'Cement', 'material', 1.6, 5, 0, { hint: 'na zdi, které vydrží' }),
   I('bakelit', 'Bakelit', 'material', 0.3, 8, 0, { mat: [3, 2, 4, 0], hint: 'pažby, telefony, vypínače' }),
-  I('papir', 'Papír', 'material', 0.4, 4, 0, { zb: 'drevo', hint: 'talóny, plakáty, izolace' }),
+  I('papir', 'Papír', 'material', 0.4, 4, 0, { zb: 'drevo', hint: 'bez něj nefunguje žádný úřad' }),
   I('barva', 'Barva', 'material', 0.8, 9, 0, { hint: 'z plátna udělá pravé džíny' }),
-  I('trubka', 'Trubka', 'material', 1.1, 13, 1, { zb: 'kov', hint: 'hlavně, topení, potrubí' }),
+  I('trubka', 'Trubka', 'material', 1.1, 13, 1, { zb: 'kov', hint: 'hlavně, topení a velké stroje' }),
   I('civka', 'Cívka', 'material', 0.4, 17, 1, { zb: 'elektro' }),
   I('lozisko', 'Ložisko', 'material', 0.4, 16, 1, { zb: 'kov' }),
   I('kabel', 'Kabel', 'material', 1, 18, 1, { zb: 'elektro', hint: 'světlo do dalšího vchodu' }),
@@ -296,7 +300,7 @@ export const VECI: Item[] = [
   I('sputnik', 'Model Sputniku', 'cennost', 0.4, 26, 1, { hint: 'vědci u něj změknou' }),
   I('medaile', 'Medaile', 'cennost', 0.03, 34, 2, { hint: 'vojáci salutují' }),
   I('dopis', 'Dopis', 'cennost', 0.01, 3, 1, { hint: 'někdo na něj čeká' }),
-  I('mic', 'Míč', 'cennost', 0.4, 9, 0, { hint: 'v domě s míčem je veseleji' }),
+  I('mic', 'Míč', 'cennost', 0.4, 12, 0, { hint: 'v domě s míčem je veseleji' }),
   I('misa', 'Plyšový Míša', 'cennost', 0.4, 22, 1, { hint: 'obejme každého' }),
   I('razitko', 'Razítko', 'cennost', 0.1, 58, 3, { hint: 'kdo má razítko, má pravdu' }),
   I('propustka', 'Propustka', 'nastroj', 0.01, 46, 2, { hint: 'jeden průjezd, žádné otázky' }),
@@ -307,7 +311,7 @@ export const VECI: Item[] = [
   I('spoj', 'Plošný spoj', 'material', 0.1, 32, 2, { zb: 'elektro', hint: 'bez něj nejde modul ani raketa' }),
   I('v_cerv', 'Červené výkresy', 'material', 0.1, 15, 1, { hint: 'první barva výzkumu' }),
   I('v_zel', 'Zelené výkresy', 'material', 0.1, 31, 1, { hint: 'druhá barva výzkumu' }),
-  I('v_modr', 'Modré výkresy', 'material', 0.1, 50, 2, { hint: 'třetí barva, chce ropu' }),
+  I('v_modr', 'Modré výkresy', 'material', 0.1, 50, 2, { hint: 'třetí barva, chce naftu' }),
   I('v_cern', 'Černé výkresy', 'material', 0.1, 42, 2, { hint: 'výzkum obrany' }),
   I('v_zlat', 'Zlaté výkresy', 'material', 0.1, 150, 3, { hint: 'výzkum velkých strojů' }),
   I('v_hvez', 'Hvězdné mapy', 'material', 0.1, 60, 4, { zvl: 1, hint: 'posílá je družice' }),
@@ -315,5 +319,27 @@ export const VECI: Item[] = [
   I('m_uspora', 'Modul úspory', 'material', 0.3, 145, 2, { hint: 'o třetinu míň proudu a kouře' }),
   I('m_vytezek', 'Modul výtěžku', 'material', 0.3, 175, 3, { hint: 'každý desátý kus zadarmo' }),
   I('dil_rak', 'Díl rakety', 'material', 22, 250, 3, { hint: 'na kosmodrom jich vezmou deset' }),
-  I('druzice', 'Družice', 'material', 60, 840, 4, { hint: 'kouká shora na tvoje světla' })
+  I('druzice', 'Družice', 'material', 60, 840, 4, { hint: 'kouká shora na tvoje světla' }),
+  I('pisek', 'Písek', 'material', 1.6, 3, 0, { hint: 'v peci z něj je sklo' }),
+  // v čem se lidé fotí do pasu
+  I('kabat', 'Zimník', 'odev', 2.4, 26, 1, { slot: 'telo', heat: 7, look: 'kabat', mm: [['talk', 5]], hint: 'v něm tě lidi berou vážně' }),
+  I('parka', 'Parka', 'odev', 1.8, 28, 1, { slot: 'telo', heat: 6, look: 'parka', mm: [['kg', 4]], hint: 'samá kapsa' }),
+  I('bunda', 'Kožená bunda', 'odev', 1.6, 32, 1, { slot: 'telo', arm: 1, heat: 3, look: 'bunda', mm: [['dodge', 3]], hint: 'nikde nepřekáží' }),
+  I('kulich', 'Kulich', 'odev', 0.1, 7, 0, { slot: 'hlava', heat: 3, look: 'cepice', mm: [['quiet', 4]], hint: 'pletla ho máma' }),
+  I('kepka', 'Bekovka', 'odev', 0.2, 9, 0, {
+    slot: 'hlava',
+    heat: 1,
+    chlad: 2,
+    look: 'brigadyrka',
+    mm: [['hit', 2]],
+    hint: 'slunce ti nejde do očí'
+  }),
+  I('satek', 'Květovaný šátek', 'odev', 0.1, 10, 0, {
+    slot: 'hlava',
+    heat: 2,
+    chlad: 2,
+    look: 'satek',
+    mm: [['trade', 4]],
+    hint: 'na tržišti patříš mezi své'
+  })
 ];

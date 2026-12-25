@@ -7,10 +7,14 @@ import { addStroj } from '../world/stroje';
 import type { Game } from './game';
 import { Unit } from './units';
 import type { P2 } from '../world/level';
-import { S, Crew, mod, um, cesta, clamp, cityS, stat, stranka, dar } from '../core/state';
+import { S, Crew, City, St, mod, um, cesta, clamp, cityS, stat, stranka, dar, it, take, jeZam } from '../core/state';
+import { mn } from '../core/rod';
+import { ITEMS } from '../data/items';
+import { cvic } from './vyvoj';
 import { ucniV, naladaV } from './vliv';
 import { R } from '../core/rng';
 import { podobaParty } from './podoba';
+import { maDomov, domovMesto } from './svet';
 import { zapis } from './denik';
 import { audio } from '../audio/audio';
 /** Kolik lidí jde ven s hráčem. */
@@ -19,7 +23,96 @@ export const zivoty = (q: Crew) =>
   Math.round((46 + q.lvl * 11 + (q.dov?.tez || 0) * 0.3) * (1 + mod('veleni') / 320) * (maRys(q, 'hrdina') ? 1.25 : 1));
 /** Zkušenosti potřebné na další úroveň. */
 export const naUroven = (l: number) => 50 + l * l * 35;
-const zdravy = (q: Crew) => !(q.zran && q.zran > S.t) && !q.vyp;
+/** Stojí na nohou a není pryč. `zran` je čas, do kdy leží, ne ano a ne. */
+export const lezi = (q: Crew) => (q.zran || 0) > S.t;
+export const zdravy = (q: Crew) => !lezi(q) && !q.vyp;
+/** Kolik má životů a kolik jich může mít. Kdo stojí ve světě, toho zná svět, ostatní jejich karta. */
+export function stavZdravi(G: Game, q: Crew): [number, number] {
+  const u = G.druzi.find(x => x.crew === q),
+    m = Math.max(1, Math.round(u?.max || zivoty(q)));
+  return [lezi(q) ? 0 : clamp(Math.ceil(u ? u.hp : q.hp || m), 1, m), m];
+}
+/** Přidá životy; kdo je celý, nemá na kartě nic. */
+export function pridejZdravi(G: Game, q: Crew, k: number) {
+  const u = G.druzi.find(x => x.crew === q);
+  if (u) u.hp = clamp(u.hp + k, 1, u.max);
+  const m = zivoty(q),
+    h = u ? u.hp : (q.hp || m) + k;
+  q.hp = h >= m ? undefined : Math.max(1, h);
+}
+/** Rány se hojí i jim: ve spánku rychle, za chůze pomalu. Stejně jako hráči. */
+export function hojeni(G: Game, min: number, spi: boolean, k = 1) {
+  for (const q of S.parta)
+    if (!lezi(q) && (q.hp || G.druzi.some(u => u.crew === q))) pridejZdravi(G, q, (min * (spi ? 0.06 : 0.018) * k * zivoty(q)) / 100);
+}
+/** Den doma: rány se zacelí, ošetřovna zvedá ležící. Vrátí, kdo zase vstal. */
+export function denZdravi(G: Game, c: City): Crew[] {
+  const l = c.stations.lekar || 0,
+    V: Crew[] = [];
+  for (const q of c.crew) {
+    if (q.hp) pridejZdravi(G, q, zivoty(q) * (0.4 + l * 0.3));
+    if (!q.zran) continue;
+    if (l) q.zran -= l > 2 ? 1e6 : l * 480;
+    if (lezi(q)) continue;
+    q.zran = q.hp = undefined;
+    V.push(q);
+  }
+  return V;
+}
+/** Kolik uleví jeden lék druhému člověku. */
+const ulevi = (i: string) => Math.round((ITEMS[i].hp || 0) * (1 + mod('heal') / 100));
+/** Čím ho ošetřit: nejmenší lék, který ránu pokryje, jinak ten nejsilnější. Co je zamčené, zůstane. */
+export function lekPro(chybi: number, z: St[][]): St | undefined {
+  const L = z
+    .flat()
+    .filter(s => LEKY.includes(s.i) && !jeZam(s))
+    .sort((a, b) => ulevi(a.i) - ulevi(b.i) || it(a).val - it(b).val);
+  return L.find(s => ulevi(s.i) >= chybi) || L[L.length - 1];
+}
+const LEKY = ['zelenka', 'obvaz', 'penicilin', 'lekarnicka'];
+/** Odkud se bere: u sebe, a doma i ze skladu. */
+const kdeLeky = (G: Game) => (G.isHome() ? [S.inv, S.store] : [S.inv]);
+/** Co by ošetření udělalo: komu ležícímu ubere hodiny v posteli, komu na nohou přidá životy. Nic, když mu nic není. */
+export function osetreni(G: Game, q: Crew): { s?: St; hp: number; hod: number } | null {
+  const [h, m] = stavZdravi(G, q),
+    l = lezi(q);
+  if (!l && h >= m) return null;
+  const s = lekPro(l ? (q.zran! - S.t) / 36 : m - h, kdeLeky(G)),
+    k = s ? ulevi(s.i) : 0;
+  return { s, hp: l ? 0 : Math.min(m - h, k), hod: l ? Math.min(Math.ceil((q.zran! - S.t) / 60), Math.round(k * 0.6)) : 0 };
+}
+/** Ošetří parťáka. Vrátí, co to udělalo, nebo nic. */
+export function osetri(G: Game, q: Crew): string {
+  const o = osetreni(G, q);
+  if (!o?.s) return '';
+  const z = kdeLeky(G).find(L => L.includes(o.s!))!;
+  take(z, o.s);
+  if (o.hod) q.zran! -= o.hod * 60;
+  else pridejZdravi(G, q, o.hp);
+  cvic('lec', 40, 'osetrit' + q.id);
+  audio.sfx('heal');
+  return o.hod ? (lezi(q) ? `poleží o ${mn(o.hod, 'hodinu', 'hodiny', 'hodin')} míň` : 'je zase na nohou') : `+${o.hp} životů`;
+}
+/** Odejde od hráče domů, i z cizího města. Kde není kam, zůstane s ním a vrátí ne. */
+export function domu(G: Game, q: Crew): boolean {
+  const c = S.cities[domovMesto()];
+  if (!S.parta.includes(q) || !maDomov(c)) return false;
+  for (const u of G.druzi.filter(u => u.crew === q)) pustDruha(G, u);
+  S.parta = S.parta.filter(x => x !== q);
+  c.crew.push(q);
+  return true;
+}
+/** Kdo padl, jde se domů vyležet. Kdo domov nemá, belhá se dál s hráčem a nebojuje. Vrátí, jak to s ním bude. */
+export function ulehl(G: Game, q: Crew, min: number): string {
+  const doma = maDomov(S.cities[domovMesto()]);
+  q.zran = Math.max(q.zran || 0, S.t + min);
+  q.hp = undefined;
+  domu(G, q);
+  q.hp = undefined;
+  const d = min / 1440,
+    jak = d < 1 ? 'půl dne' : d > 1 && d < 2 ? 'den a půl' : mn(Math.round(d), 'den', 'dny', 'dní');
+  return `${q.name.split(' ')[0]} ${doma ? `jde domů, ${jak} poleží` : `se ${jak} jen belhá, bojovat nemůže`}`;
+}
 let KUL: THREE.BufferGeometry | null = null;
 export function druhSem(G: Game, q: Crew, p: P2, kulomet = false): Unit {
   const u = new Unit('d:' + q.id, podobaParty(q), p[0], p[1], G.lvl.y, 'druh');
@@ -71,10 +164,10 @@ const volno = (G: Game, x: number, z: number): P2 | null => {
       }
   return null;
 };
-/** Po příchodu: kdo je zdravý, stojí hned vedle hráče. */
+/** Po příchodu: kdo jde s hráčem, stojí hned vedle něj. Raněný jen bez domova, kde by si lehl. */
 export function druzinaSem(G: Game) {
   for (const q of S.parta) {
-    if (!zdravy(q) || G.druzi.some(u => u.crew === q)) continue;
+    if (q.vyp || G.druzi.some(u => u.crew === q)) continue;
     const p = volno(G, G.me.x, G.me.z);
     if (p) druhSem(G, q, p).ry = G.me.ry;
   }
@@ -85,7 +178,8 @@ export function zaMnou(G: Game, u: Unit) {
     d = u.dist(m);
   if ((u as any).kulomet) return;
   u.run = m.run;
-  u.spd = m.run ? 6 : 3.9;
+  // raněný nestačí
+  u.spd = u.crew && lezi(u.crew) ? 2.4 : m.run ? 6 : 3.9;
   const cil = m.path.length ? m.path[Math.min(2, m.path.length - 1)] : ([m.x, m.z] as P2);
   if (d > 16 && !u.vis) {
     const p = volno(G, m.x, m.z);
@@ -144,8 +238,19 @@ export function roste(G: Game, L: Crew[], n: number) {
     }
   }
 }
-/** Odejde z místa po svých a zmizí. */
+/** Kam s dalším člověkem: má u hráče postel, nebo půjde rovnou s partou. Prázdné = nikam se nevejde. */
+export const kamNovy = (G: { beds(): number }): 'doma' | 'parta' | '' => (G.beds() > 0 ? 'doma' : S.parta.length < kolikParty() ? 'parta' : '');
+/** Odejde z místa po svých a zmizí. Kdo se právě přidal k partě, ten zůstane stát jako parťák. */
 export function zmizi(G: Game, u: Unit) {
+  const q = u.npc && S.parta.find(x => x.id === u.npc!.c?.id);
+  if (q && !G.druzi.some(d => d.crew === q)) {
+    G.units = G.units.filter(x => x !== u);
+    G.street = G.floor ? G.street.filter(x => x !== u) : G.units;
+    u.dispose();
+    druhSem(G, q, [u.x, u.z]).face(G.me.x, G.me.z);
+    G.sense();
+    return;
+  }
   u.side = 'npc';
   u.st = 'klid';
   u.foe = undefined;

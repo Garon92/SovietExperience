@@ -1,0 +1,154 @@
+// Adresy: kam jít a proč je který byt označený. Čerpá z toho mapa, dveře, šipky, seznam úkolů i zápisník, ať všude stojí totéž.
+import { kdeZije } from './ulice';
+import type { Hra } from './base';
+import { S, Job, Ukol, Clovek } from '../core/state';
+import { hash } from '../core/rng';
+import { flatNo } from '../world/interior';
+import { jmenoDomu, jmenoPatra, obytny } from '../world/domy';
+import { CO_HLEDAJI } from '../data/rules';
+import { objednany, Npc } from './people';
+import type { Game } from './game';
+type Kde = [number, number, number, number];
+const cast = (k: string) => k.split('/').map(Number) as Kde;
+/** „byt 15“, a kde se byty nečíslují, aspoň patro. */
+export function bytCs(G: Game, k: string): string {
+  const [b, s, f, n] = cast(k),
+    B = G.city.blds[b];
+  return B && obytny(B) ? 'byt ' + flatNo(B.floors, s, f, n) : jmenoPatra(f);
+}
+/** „dům 28, vchod 2, 1. patro, byt 15“. Bez čísla bytu do míst, kde je málo prostoru. */
+export function adresa(G: Game, k: string, byt = true): string {
+  const [b, s, f] = cast(k),
+    B = G.city.blds[b];
+  if (!B) return '';
+  const d = jmenoDomu(B, s);
+  if (f === undefined) return d[0].toLowerCase() + d.slice(1);
+  return [d[0].toLowerCase() + d.slice(1), jmenoPatra(f), byt && obytny(B) ? bytCs(G, k) : ''].filter(Boolean).join(', ');
+}
+/** Jméno, které už na dopise do tohohle bytu stojí. */
+const naObalce = (G: Game, k: string) =>
+  (G.c.board || []).find(j => j.i === 'dopis' && j.key === k && j.kdo)?.kdo ||
+  (S.ukoly || []).find(u => u.k === 'vzkaz' && u.key === k && u.pro)?.pro;
+/** Kdo na dopis čeká. Stejný člověk stojí za dveřmi, až tam hráč přijde. */
+export function adresatN(G: Game, k: string): Npc | null {
+  const id = G.c.adr?.[k];
+  return id ? objednany(id, hash(k + G.c.seed), naObalce(G, k)) : null;
+}
+export const adresat = (G: Game, k?: string): Clovek | null => (k ? adresatN(G, k)?.c || null : null);
+/** Co se má v bytě najít: u jednoho úkolu pořád totéž. */
+export const hledanaVec = (j: Job) => CO_HLEDAJI[hash(j.id) % CO_HLEDAJI.length];
+/** Nemá už komu dopis předat: byt je můj, vchod je můj, nebo adresát nežije či odešel. */
+export function bezAdresata(G: Hra, k: string): boolean {
+  const c = G.c,
+    id = c.adr?.[k];
+  if (c.own.includes(k) || c.houses[k.split('/').slice(0, 2).join('/')]?.mine) return true;
+  if (!id) return false;
+  const n = adresatN(G, k)!;
+  return !!(n.gone || n.left || c.met[id] || c.dead[id] || n.c?.mrtvy);
+}
+/** Doplní k úkolu jméno a adresu, ať je hra umí napsat i z jiného města. */
+export function popisJob(G: Hra, j: Job) {
+  if (!j.key || !G.c.board?.includes(j)) return;
+  j.kde = adresa(G, j.key);
+  if (j.i === 'dopis') j.kdo ||= adresat(G, j.key)?.name;
+}
+export function popisUkol(G: Hra, u: Ukol) {
+  if (!u.key || u.mesto !== S.city) return;
+  u.kde = adresa(G, u.key);
+  if (u.k === 'vzkaz') u.pro ||= adresat(G, u.key)?.name;
+}
+/** Jméno slibu: u dopisu hlavně komu, od koho je až na druhém místě. */
+export const ukolCs = (u: Ukol) => (u.k === 'vzkaz' && u.pro ? 'Dopis pro: ' + u.pro : u.cs);
+/** Vysvětlivka k úkolu z nástěnky a k dopisu: co s ním a kam. Tvar pro data-tip. */
+export function tipJob(G: Hra, j: Job): string {
+  const kde = j.key ? 'kde=' + (j.kde || adresa(G, j.key)) : '',
+    co =
+      j.i === 'dopis'
+        ? 'Dej ho do ruky. Zaplatí ti hned u dveří.'
+        : j.k === 'byt'
+          ? j.h
+            ? 'Máš to. Odevzdej to u nástěnky.'
+            : 'Prohledej tam skříně a pak zpátky k nástěnce.'
+          : j.k === 'oprav'
+            ? j.h
+              ? 'Jede. Řekni to u nástěnky.'
+              : 'Dole ve vchodě u schránek. Chce to dvě součástky.'
+            : j.k === 'zabij'
+              ? `Nejspíš ${kdeZije(G, j.i)}. Počítají se i jim podobní.`
+              : 'Odevzdáš u nástěnky. Bere se i ze skladu.';
+  const kv = [kde, j.od ? 'napsal=' + j.od : '', j.mal ? 've městě chybí=platí víc=1' : ''].filter(Boolean).join(';');
+  return `${G.jobName(j)}|${co}|${kv}|Klik: všechny úkoly.`;
+}
+export function tipUkol(G: Hra, u: Ukol): string {
+  const od = u.kdo && S.lide[u.kdo]?.name;
+  return `${ukolCs(u)}|${u.k === 'vzkaz' ? 'Dej ho do ruky.' : u.k === 'najit' ? 'Prohledej ten byt.' : 'Slíbil' + (S.zena ? 'a' : '') + ' jsi to.'}|${[od ? 'slib pro=' + od : '', u.kde ? 'kde=' + u.kde : ''].filter(Boolean).join(';')}|Klik: všechny úkoly.`;
+}
+export type CilT = 'dopis' | 'hledat' | 'oprav' | 'dluh' | 'tip' | 'veci' | 'sef';
+export interface Cil {
+  k: string;
+  t: CilT;
+  ic: string;
+  /** celá věta do vysvětlivky */ cs: string;
+}
+/** Jedním slovem ke dveřím a ke vchodu. */
+export const CIL_CS: Record<CilT, string> = {
+  dopis: 'dopis',
+  hledat: 'hledej',
+  oprav: 'oprav výtah',
+  dluh: 'dluh',
+  tip: 'tip',
+  veci: 'tvoje věci',
+  sef: 'pán kraje'
+};
+/** Druhy tipů: co na adrese má být a z čeho se to vylosuje. */
+export const TIPY: Record<string, [string, string]> = {
+  zasoby: ['zásoby', 'zasoby'],
+  leky: ['léky', 'lekar'],
+  zbrane: ['zbraně', 'zbrane'],
+  cennosti: ['cennosti', 'trezor']
+};
+/** Všechny byty v tomhle městě, kam má hráč proč jít. */
+export function cile(G: Hra): Cil[] {
+  const c = G.c,
+    o: Cil[] = [],
+    ma = new Set<string>(),
+    dej = (k: string | undefined, t: CilT, ic: string, cs: string) => {
+      if (!k) return;
+      ma.add(k);
+      o.push({ k, t, ic, cs });
+    };
+  for (const j of c.board || [])
+    if (j.on && j.k === 'byt' && !j.h) dej(j.key, j.i === 'dopis' ? 'dopis' : 'hledat', j.i === 'dopis' ? 'dopis' : 'search', G.jobName(j));
+  for (const j of c.board || []) if (j.on && j.k === 'oprav' && !c.houses[j.key!]?.vytah) dej(j.key + '/0/0', 'oprav', 'up', 'Oprav tu výtah');
+  for (const u of S.ukoly || [])
+    if (u.key && !u.hot && u.mesto === S.city) dej(u.key, u.k === 'vzkaz' ? 'dopis' : 'hledat', u.k === 'vzkaz' ? 'dopis' : 'search', ukolCs(u));
+  for (const s of S.smenky || []) if (s.mesto === S.city) dej(s.key, 'dluh', 'coin', `Dluží ti ${Math.round(s.kolik)} ₽: ${s.kdo}`);
+  for (const t of c.tips)
+    if (!ma.has(t.key)) {
+      if (t.ic === 'crown') dej(t.key, 'sef', 'crown', 'Tady sídlí pán kraje');
+      else if (['crate', 'skull'].includes(t.ic)) dej(t.key, 'tip', 'crate', 'Prý jsou tu ' + (TIPY[t.co || '']?.[0] || 'zásoby'));
+      else if (['quest', 'dopis', 'coin'].includes(t.ic))
+        continue; // zbytek po hotovém úkolu
+      else dej(t.key, 'veci', 'bag', 'Tady leží tvoje věci');
+    }
+  return o;
+}
+/** Cíle za jedním vchodem: co na něj napsat. */
+export function napis(G: Hra, L: Cil[]): { ic: string; l: string } {
+  const t = L[0].t,
+    stejne = L.every(q => q.t === t);
+  if (stejne && t === 'oprav') return { ic: 'up', l: 'Oprav výtah' };
+  if (L.length === 1) return { ic: L[0].ic, l: `${CIL_CS[t][0].toUpperCase() + CIL_CS[t].slice(1)}: ${bytCs(G, L[0].k)}` };
+  return { ic: stejne ? L[0].ic : 'quest', l: stejne && t === 'dopis' ? 'Dopisy: ' + L.length : 'Cíle: ' + L.length };
+}
+/** Cíle po vchodech: „dům/vchod“ → co tam hráče čeká. */
+export function cilePodleVchodu(G: Hra): Map<string, Cil[]> {
+  const M = new Map<string, Cil[]>();
+  for (const q of cile(G)) {
+    const v = q.k.split('/').slice(0, 2).join('/');
+    M.has(v) ? M.get(v)!.push(q) : M.set(v, [q]);
+  }
+  return M;
+}
+/** Řádky do vysvětlivky: byt a proč tam jít. */
+export const radkyCilu = (G: Hra, L: Cil[]): [string, string][] => L.slice(0, 5).map(q => [q.t === 'oprav' ? 'přízemí' : bytCs(G, q.k), q.cs]);

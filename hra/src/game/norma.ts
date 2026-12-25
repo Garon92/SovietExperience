@@ -14,7 +14,7 @@ const hezky = (n: number) => {
   return Math.max(1, Math.round(n / k) * k);
 };
 /** Kolik věci dvůr udělá za den: podle posledních minut, dvůr se ale občas zastaví. */
-const zaDen = (G: Game): Record<string, number> => {
+export const zaDen = (G: Game): Record<string, number> => {
   const m = G.yard.zaMin(900).m,
     o: Record<string, number> = {};
   for (const i in m) if (ITEMS[i] && m[i] > 0) o[i] = m[i] * 24 * 0.6;
@@ -62,9 +62,9 @@ function splneno(G: Game, n: Norma, t: string) {
   S.rub += p;
   stat('norem');
   G.xp(30 + 6 * Math.min(10, y.serie));
-  zapis('prapor', t + ', prémie ' + p + ' r');
+  zapis('prapor', t + ', prémie ' + p + ' ₽');
   audio.sfx('potlesk', { vol: 0.7 });
-  G.ui.banner(t + '!', `Prémie ${p} r a rudý prapor ${y.serie}×`);
+  G.ui.banner(t + '!', `Prémie ${p} ₽ a rudý prapor ${y.serie}×`);
   G.ui.hud();
   G.save();
 }
@@ -78,13 +78,13 @@ export function prikraslit(G: Game): boolean {
     splneno(G, n, 'Vykázáno 105 %');
     return true;
   }
-  const pok = Math.min(S.rub, Math.round(premie(G, n) * 0.8));
+  const pok = Math.min(Math.floor(S.rub), Math.round(premie(G, n) * 0.8));
   S.rub -= pok;
   G.yard.y.norma = undefined;
   G.yard.y.serie = 0;
-  zapis('prapor', 'Kontrola prošla výkazy, pokuta ' + pok + ' r');
+  zapis('prapor', 'Kontrola prošla výkazy, pokuta ' + pok + ' ₽');
   audio.sfx('razitko', { vol: 0.8 });
-  G.ui.banner('Kontrola!', `Pokuta ${pok} r a prapor je pryč`);
+  G.ui.banner('Kontrola!', `Pokuta ${pok} ₽ a prapor je pryč`);
   G.ui.hud();
   G.save();
   return false;

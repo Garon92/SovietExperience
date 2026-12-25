@@ -1,11 +1,10 @@
-// Obsazení: 22 postav. map = tvary (r = U(r, vec2(vzdálenost, látka))), mat = barvy látek, zbytek póza, světlo a pozadí.
+// Obsazení: 23 postav. map = tvary (r = U(r, vec2(vzdálenost, látka))), mat = barvy látek, zbytek póza, světlo a pozadí.
 // Látky 1 kůže, 2 oko, 3 krk, 4–19 na hlavě (prostor p), 20–39 na těle (prostor b). Úhly hlavy a těla: stočení, předklon, náklon.
-import { Cast, VATNIK, KABAT, KOZICH, PARKA, BUNDA } from '../../../src/render/portret/odevy';
+import { Cast, VATNIK, KABAT, KOZICH, PARKA, PLAST, BUNDA } from '../../../src/render/portret/odevy';
 export type { Cast };
 const HM = 'r=head(p); r=U(r,vec2(neckS(p,b),3.));\n';
 // ── střihy: 20 látka, 21 límec, 22 knoflíky, 23 spodní vrstva, 24 kožešina
 const ANORAK = `{ float t=torso(b,.15)-fold(b,5.)*1.0; r=U(r,vec2(t*.82,20.)); r=U(r,vec2((furc(b,-1.34,.92,.24,.30)-fold(b*1.5,3.)*.6)*.8,20.)); float s=max(t-.06,abs(abs(b.x)-1.02+.10*(b.y+2.))-.17); r=U(r,vec2(s,23.)); vec3 q=vec3(abs(b.x+.02),b.yz); for(int i=0;i<2;i++){ vec3 k=q-vec3(.30+.56*float(i),-3.02,.80-.10*float(i)); k.xz*=r2(.10+.22*float(i)); float x=bx(k,vec3(.25,.48,.20),.07)-.02*gs(k.y-.16,.03); r=U(r,vec2(x,23.)); } }`;
-const PLAST = (s: number) => `{ float t=torso(b,.19)-fold(b,${s}.)*1.05; r=U(r,vec2(t*.80,20.)); r=U(r,vec2(lega(b,t-.01,.22),21.)); }`;
 const MAT_VAT = (c: string) =>
   `if(id==20||id==21){ wool(m,b,${c}); m.al*=.62+.55*sst(.0,.55,abs(sin(PI*(b.x+.03*sin(b.y*2.6))/.40))); if(id==21) m.al*=.82; } else if(id==22) metal(m,b,vec3(.16,.14,.10),.5);`;
 const oci = (c = '.10,.13,.13') => `if(id==2) eye(m,p,vec3(${c})); else `,
@@ -395,6 +394,21 @@ float oci3(vec3 w){ float d=1e3; for(int i=0;i<5;i++){ float k=float(i); vec3 c=
       kuze('.45,.30,.22', 0.55, 0.3, 0.25, '.04,.03,.022', 1.3) +
       srst(24, '.12,.10,.082', 0.2, 'b') +
       `if(id==5||id==6){ wool(m,p,vec3(.120,.105,.080)); m.al*=.75+.5*step(.5,fract(p.x*3.4))*step(.5,fract(p.z*3.4+p.y)); if(id==6) m.al*=.7; } else if(id==7) hairy(m,p,vec3(p.x,-1.,0.),vec3(.05,.04,.03),.12,1.); else if(id==8){ wool(m,p,vec3(.17,.045,.038)); m.bk=7; float k=length(fract(p.xy*3.6+vec2(.5*step(.5,fract(p.y*1.8)),0.))-.5); m.al=mix(m.al,vec3(.42,.38,.30),sst(.15,.11,k)*.75); } else if(id==25){ metal(m,b,vec3(.115,.120,.130),.85); m.sp*=.7; m.im=.5; } else if(id==26){ leather(m,b,vec3(.085,.062,.045)); m.sp=.18; } else { wool(m,b,vec3(.070,.080,.095)); m.bk=7; }`
+  },
+  medved: {
+    head: [0.26, 0.1, -0.03],
+    body: [0, 0, 0],
+    bg: 2,
+    side: 1,
+    fire: 0.5,
+    breath: [-0.7, -0.62, 0.4],
+    cold: [0.075, 0.13, 0.19],
+    defs: `vec2 medveda(vec3 p){ vec3 q=vec3(sqrt(p.x*p.x+.0006),p.yz); float d=el(q-vec3(0.,.26,-.16),vec3(.92,.78,.90)); d=smin(d,el(q-vec3(.46,-.16,-.06),vec3(.56,.58,.62)),.30); d=smin(d,el(q-vec3(.25,.37,.50),vec3(.30,.13,.26)),.16); float mz=el(q-vec3(0.,-.16,.66),vec3(.42,.34,.58)); mz=smin(mz,el(q-vec3(0.,-.17,1.08),vec3(.30,.25,.24)),.14); d=smin(d,mz,.15); d=smax(d,-(cap(q,vec3(.05,-.40,1.26),vec3(.46,-.36,.62),.012,.018)),.06); d=smin(d,cap(vec3(q.x*1.02,q.yz),vec3(0.,-.46,.40),vec3(0.,-.47,1.00),.25,.17),.05);
+  d=smin(d,cap(p,vec3(0.,-.30,-.60),vec3(0.,-2.4,-1.0),1.05,1.55),.40); d=smin(d,el(p-vec3(0.,-3.2,-.85),vec3(2.4,1.9,1.5)),.5); d=smin(d,el(p-vec3(0.,-.95,-1.5),vec3(1.25,1.0,.9)),.4); d-=(fbm(p*3.2)-.5)*.20*sst(1.1,.1,p.z)+(vn(p*8.)-.5)*.03;
+  vec3 e=q-vec3(.30,.20,.74); float re=length(e),op=max(e.y-.055,-.05-e.y); d=smin(d,smax(re-.115,-op,.012),.05); vec2 r=vec2(d,4.); r=U(r,vec2(re-.092,2.)); float n=el(q-vec3(0.,-.02,1.29),vec3(.19,.135,.10)); n=smax(n,-el(q-vec3(.085,-.045,1.39),vec3(.040,.032,.05)),.03); return U(r,vec2(n,5.)); }
+float usi(vec3 p){ vec3 q=vec3(abs(p.x),p.yz)-vec3(.72,.84,-.28); float o=el(q,vec3(.27,.27,.16)); o=smax(o,-el(q-vec3(0.,-.01,.15),vec3(.17,.17,.12)),.04); return o-(fbm(p*6.)-.5)*.05; }`,
+    map: `r=medveda(p); r=U(r,vec2(usi(p)*.8,8.));`,
+    mat: `if(id==2){ vec3 e=(vec3(abs(p.x),p.yz)-vec3(.30,.20,.74))/.092; float a=length(e.xy-vec2(-.05,-.04)); m.al=mix(vec3(.10,.05,.02),vec3(.006),sst(.62,.48,a)); m.sp=.5; m.gl=70.; m.im=1.; m.em=KEYC*sst(.20,.09,length(e.xy-vec2(-.22,.28)))*.6; } else if(id==5){ m.al=vec3(.018,.015,.015); m.sp=.7; m.gl=20.; m.bk=6; m.im=.7; } else { float f=fbm(p*2.2+4.),mu=sst(.75,1.15,p.z),nk=sst(-.3,-1.2,p.y),ax=abs(p.x); vec3 c=mix(vec3(.112,.080,.056),vec3(.050,.037,.029),sst(.35,.65,f)); c=mix(c,vec3(.215,.165,.115),mu*.75); c=mix(c,vec3(.045,.032,.025),nk*.6); if(id==8) c*=.8; vec3 d=mix(vec3(p.x*1.3,p.y*1.0+.1,-.7),vec3(p.x*.35,-1.,.15),nk)+n*.35; fur(m,p,n,d,c,mix(mix(.19,.055,mu),.36,nk),1.); m.im=.35*sst(.6,.2,length(vec2(ax-.30,p.y-.2)))+.25*mu; }`
   }
 };
 export const IDS = Object.keys(CAST);

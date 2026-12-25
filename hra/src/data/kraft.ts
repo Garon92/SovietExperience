@@ -1,4 +1,5 @@
 // Recepty: co z čeho, na kterém místě, jak vysoko musí být a kdo to umí.
+import { ITEMS } from './items';
 import type { Dov } from './postava';
 export type Misto = 'ruce' | 'ponk' | 'sici' | 'lekar' | 'zbrojnice' | 'kamna';
 export interface Recept {
@@ -12,6 +13,8 @@ export interface Recept {
   dov?: [Dov, number];
   /** minut práce */ min: number;
 }
+/** Recepty, které berou i něco zvenku: co, a kdy to nejde. */
+export const VENKU_BERE: Record<string, [string, string]> = { voda: ['sníh zvenku', 'venku není sníh'] };
 export const MISTA: Record<Misto, [string, string, string]> = {
   ruce: ['V ruce', 'hand', 'Jde to kdekoliv.'],
   ponk: ['Ponk', 'hammer', 'Železo, dřevo, elektrika.'],
@@ -45,9 +48,8 @@ const L = (st: Misto, t: string): Recept[] =>
 export const RECEPTY: Recept[] = [
   ...L(
     'ruce',
-    `drevo|2|prkna|1|3
+    `drevo|1|prkna:2|1|3
     obvaz|1|latka:2|1|4
-    svicka|2|mydlo latka|1|8
     sipky|5|drevo hrebiky|1|10
     dlaha|1|prkna latka|1|6
     past|1|drat:2 hrebiky:2|1|15|mec 10
@@ -68,7 +70,7 @@ export const RECEPTY: Recept[] = [
     pila|1|ocel drevo|1|20
     sekera|1|ocel:2 prkna|1|30|mec 15
     nuz|1|ocel latka|1|20
-    kanystr|1|srot:4 guma|1|30
+    kanystr|1|ropa:4|2|40|che 10
     lyze|1|prkna:3 kuze|1|60
     varic|1|srot:4 trubka|1|40|mec 20
     petrolejka|1|sklo drat ropa|1|20
@@ -107,16 +109,16 @@ export const RECEPTY: Recept[] = [
     `latka|3|bavlna:2|1|15
     lano.b|2|bavlna:2|1|15
     batoh|1|latka:4 lano|1|40
-    avoska|2|lano|1|15
+    avoska|1|lano|1|15
     sala|1|latka bavlna|1|20
     kukla|1|latka|1|15
-    rukavice|2|kuze|1|20
+    rukavice|2|kuze latka|1|20
     vatnik|1|latka:4 bavlna:2|1|60
     chalat|1|latka:3|1|30
     spacak|1|latka:4 bavlna:3|1|60
     usanka|1|latka:2 bavlna|1|40
     valenky|1|bavlna:2 latka|1|45
-    bagancata|1|kuze|2|60
+    bagancata|1|kuze guma|2|60
     holinky|1|guma|2|40
     tubetejka|1|latka barva|2|30
     papacha|1|kozesina|2|50
@@ -131,7 +133,6 @@ export const RECEPTY: Recept[] = [
     'lekar',
     `obvaz.b|3|bavlna:2 zelenka|1|12
     zelenka|4|bylinky vodka|1|20
-    bylinky|2|houby cesnek|1|15
     uhlicko|2|uhli:2|1|15
     lekarnicka|1|obvaz:3 jod zelenka|1|20
     prasky|3|bylinky:3 cukr|2|25|lec 15
@@ -163,104 +164,90 @@ export const RECEPTY: Recept[] = [
     chleb.k|2|mouka:2 voda|1|50
     suchary|3|chleb:2|1|30
     uhli|3|drevo:4|1|60
-    voda|2|uhli|1|15
-    mydlo|2|salo uhli|1|60
+    voda|2|drevo|1|15
+    svicka|5|salo latka|1|20
+    mydlo|4|salo drevo:2|1|60
     salo|2|maso:2 sul|1|60
-    kompot|2|cukr houby|1|40
-    sul|2|voda:2|1|40`
+    kompot|2|repa cukr voda|1|40`
   )
 ];
 export const RECM: Record<string, Recept> = Object.fromEntries(RECEPTY.map(r => [r.id, r]));
 /** Co se hráč musí nejdřív naučit: z rozebraných kusů, od trenéra, nebo z nálezu. */
 export const PLANY = RECEPTY.filter(r => r.plan).map(r => r.id);
-/** Co zbude z rozebrané věci, když na ni není recept. */
-export const ROZ: Record<string, [string, number][]> = {
-  hodinky: [['soucastky', 1]],
-  fotak: [
-    ['sklo', 1],
-    ['soucastky', 2]
-  ],
-  hra: [
-    ['cip', 1],
-    ['bakelit', 1]
-  ],
-  magnetofon: [
-    ['civka', 1],
-    ['soucastky', 2],
-    ['bakelit', 1]
-  ],
-  samovar: [['cu', 4]],
-  sputnik: [
-    ['hlinik', 1],
-    ['soucastky', 1]
-  ],
-  misa: [['hlinik', 1]],
-  medaile: [['cu', 1]],
-  odznak: [['cu', 1]],
-  kniha: [['papir', 2]],
-  deska: [['bakelit', 1]],
-  kazeta: [
-    ['film', 1],
-    ['bakelit', 1]
-  ],
-  harmonika: [
-    ['kuze', 1],
-    ['prkna', 1],
-    ['soucastky', 1]
-  ],
-  kytara: [
-    ['prkna', 2],
-    ['drat', 2]
-  ],
-  sachy: [['drevo', 2]],
-  matrjoska: [
-    ['drevo', 1],
-    ['barva', 1]
-  ],
-  mic: [['kuze', 1]],
-  kompas: [
-    ['sklo', 1],
-    ['cu', 1]
-  ],
-  razitko: [
-    ['guma', 1],
-    ['drevo', 1]
-  ],
-  savle: [['ocel', 3]],
-  hokejka: [
-    ['prkna', 1],
-    ['izolepa', 1]
-  ],
-  hasak: [['ocel', 2]],
-  kulomet: [
-    ['ocel', 8],
-    ['soucastky', 6]
-  ],
-  svarbryle: [
-    ['sklo', 1],
-    ['kuze', 1]
-  ],
-  budik: [['soucastky', 1]],
-  zlato: [['cu', 2]],
-  vonavka: [['sklo', 1]],
-  ikona: [
-    ['prkna', 1],
-    ['barva', 1]
-  ],
-  trafo: [
-    ['cu', 8],
-    ['civka', 3],
-    ['ocel', 3]
-  ],
-  turbina: [
-    ['titan', 3],
-    ['ocel', 6],
-    ['lozisko', 4]
-  ],
-  panel: [
-    ['cihly', 8],
-    ['ocel', 2]
-  ],
-  kolej: [['ocel', 4]],
-  hlinik: [['srot', 1]]
-};
+/** Co zbude z rozebrané věci, když na ni není recept nebo by z něj po půlení nezbylo nic. Víc, než sama váží, z ní nezbude nikdy. */
+export const ROZ: Record<string, [string, number][]> = Object.fromEntries(
+  `
+  hodinky soucastky:1
+  fotak sklo:1 soucastky:2
+  hra cip:1
+  magnetofon civka:1 soucastky:2 bakelit:1
+  samovar cu:4
+  sputnik hlinik:1 soucastky:1
+  misa latka:1 bavlna:1
+  kniha papir:1
+  deska bakelit:1
+  kazeta bakelit:1
+  harmonika kuze:1 prkna:1 soucastky:1
+  kytara drevo:1 drat:1
+  sachy drevo:1
+  matrjoska drevo:1
+  mic guma:1
+  kompas sklo:1
+  savle ocel:1
+  hokejka drevo:1
+  hasak ocel:2
+  kulomet ocel:6 soucastky:6
+  svarbryle sklo:1
+  budik soucastky:1
+  vonavka sklo:1
+  ikona prkna:1
+  trafo civka:2 ocel:1
+  turbina titan:1 lozisko:2 trubka:2
+  panel cihly:1 srot:1
+  kolej srot:3
+  motor ocel:1 lozisko:1
+  pneu guma:1
+  aku srot:1
+  radio soucastky:1
+  dozimetr sklo:1 soucastky:1
+  baterka srot:1
+  petrolejka sklo:1
+  pila ocel:1
+  nuz srot:1
+  lopatka ocel:1
+  obusek drevo:1
+  obrez ocel:1 soucastky:1
+  rukavice latka:1
+  sala latka:1
+  tubetejka latka:1
+  kukla latka:1
+  avoska latka:1
+  papacha kozesina:1
+  bagancata kuze:1
+  holinky guma:1`
+    .trim()
+    .split('\n')
+    .map(r => {
+      const [i, ...L] = r.trim().split(' ');
+      return [i, L.map(x => [x.split(':')[0], +x.split(':')[1]])];
+    })
+);
+const SLOZENE = new Set(['nastroj', 'cennost', 'zbran', 'odev']);
+/** Co z věci zbude: vlastní seznam, nebo část receptu. Suroviny, jídlo, léky a střelivo se nerozebírají. u = jak velký díl se zachrání. */
+export function zbude(i: string, u = 0.5): [string, number][] {
+  const d = ITEMS[i],
+    r = RECM[i];
+  let L: [string, number][] = (ROZ[i] || (r && SLOZENE.has(d?.cat) ? r.need.map(([x, n]) => [x, n / 2 / Math.max(1, r.n)]) : [])).map(
+    ([x, n]) => [x, Math.floor(n * u * 2)] as [string, number]
+  );
+  L = L.filter(x => x[1] > 0);
+  const vaha = () => L.reduce((a, [x, n]) => a + ITEMS[x].kg * n, 0),
+    kusu = () => L.reduce((a, x) => a + x[1], 0);
+  // z pistole nezbudou dvě kila železa
+  while (kusu() > 1 && vaha() > d.kg * (u > 0.5 ? 1.15 : 0.9)) {
+    const m = L.reduce((a, x) => (ITEMS[x[0]].kg * x[1] > ITEMS[a[0]].kg * a[1] ? x : a));
+    m[1]--;
+    L = L.filter(x => x[1] > 0);
+  }
+  return L;
+}

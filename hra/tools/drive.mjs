@@ -34,6 +34,15 @@ function profil() {
 }
 /** Všechny Chromy, které tenhle proces spustil: když vyprší čas jednomu, nezůstane viset žádný. */
 const bezi = new Set();
+const zavriVse = () => {
+  for (const q of bezi)
+    try {
+      q.kill('SIGKILL');
+    } catch {}
+};
+// ani po pádu zkoušky nebo přerušení zvenku nesmí zůstat viset
+process.on('exit', zavriVse);
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130));
 export async function open(url, { w = 1440, h = 900, dpr = 1, touch = false, args = [], limit = 100000, init = '', jenTohle = false } = {}) {
   const dir = profil();
   const pr = spawn(
@@ -67,10 +76,6 @@ export async function open(url, { w = 1440, h = 900, dpr = 1, touch = false, arg
       } catch {}
       return;
     }
-    for (const q of bezi)
-      try {
-        q.kill('SIGKILL');
-      } catch {}
     process.exit(3);
   }, limit);
   const ws = await new Promise((ok, no) => {

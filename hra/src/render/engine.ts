@@ -34,7 +34,9 @@ export interface Mood {
   vig: number;
   /** přízemní opar a světlo v mlze */ fog: number;
   vol: number;
+  /** stíny mraků na zemi; bez udání jen tam, kde poletuje sníh */ mraky?: number;
 }
+const mraky = (m: Mood) => m.mraky ?? (m.snow > 0 ? 0.32 : 0);
 export const MOODS: Record<string, Mood> = {
   den: {
     sun: 0xffddb2,
@@ -147,7 +149,8 @@ export const mixMood = (a: Mood, b: Mood, t: number): Mood => ({
   snow: lerp(a.snow, b.snow, t),
   vig: lerp(a.vig, b.vig, t),
   fog: lerp(a.fog, b.fog, t),
-  vol: lerp(a.vol, b.vol, t)
+  vol: lerp(a.vol, b.vol, t),
+  mraky: lerp(mraky(a), mraky(b), t)
 });
 const FS = `varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }`;
 const pass = (frag: string, u: Record<string, any>, def: any = {}) =>
@@ -183,6 +186,7 @@ export class Engine {
   /** Stopy ve sněhu; v domě null. */ trail: Stopy | null = null;
   lamps: Lamp[] = [];
   torch = new THREE.SpotLight(0xffe0b0, 0, 17, 0.62, 0.6, 0.6);
+  /** Jak daleko před baterkou je první zeď: kužel v mlze za ní končí. */ torchStop = 99;
   mood: Mood = MOODS.den;
   private mTo: Mood = MOODS.den;
   private mFrom: Mood = MOODS.den;
@@ -461,9 +465,23 @@ export class Engine {
       t = (p.y - y) / DIR.y;
     return p.addScaledVector(DIR, -t);
   }
+  /** Posunutí záběru při posledním nakresleném snímku. */
+  private bylo = new THREE.Vector2();
+  /** Kamera stojí, nic se netřese ani neblýská: hýbe se jen sníh a postavy. */
+  get klidna() {
+    return (
+      !this.film &&
+      this.shake <= 0 &&
+      this.blT > 1.2 &&
+      Math.abs(this.ppm - this.ppmGoal) < this.ppmGoal * 0.004 &&
+      this.target.distanceToSquared(this.goal) < 1e-4 &&
+      this.bylo.equals(this.offset)
+    );
+  }
   frame(dt: number) {
     this.t += dt;
     if (this.film) return this.filmovy(dt);
+    this.bylo.copy(this.offset);
     WU.uTime.value = this.t;
     WU.uFlick.value = 0.85 + 0.15 * Math.sin(this.t * 13) * Math.sin(this.t * 7.3);
     if (this.mT < 1) {
@@ -495,8 +513,7 @@ export class Engine {
     c.updateMatrixWorld();
     // slunce a jeho stín sledují záběr
     const span = Math.max(hw, hh * 1.35) * 1.12 + 14,
-      S = this.sun,
-      col = THREE.LinearSRGBColorSpace;
+      S = this.sun;
     S.color.setHex(m.sun);
     S.intensity = m.sunI;
     this.blT += dt;
@@ -586,7 +603,7 @@ export class Engine {
     }
     WU.uFogCol.value.setHex(mix(m.bg, 0x040506, 0.35));
     WU.uSky.value.setHex(m.sky).multiplyScalar(m.hemI * 0.42);
-    WU.uCloud.value = m.snow > 0 ? 0.32 : 0;
+    WU.uCloud.value = mraky(m);
     this.trail?.flush(this.r, dt, this.wn);
     this.r.info.reset();
     this.render(span);
@@ -663,8 +680,10 @@ export class Engine {
     if (this.fno % 2 === 0) p.shadow.needsUpdate = true;
   }
   private ohen: THREE.PointLight | null = null;
-  /** svítí na scénu živý oheň? */ get uOhne() {
-    return !!this.ohL;
+  /** Jak blízko živého ohně to je: 1 = u něj, 0 = dál než osm metrů. */
+  uOhne(x: number, z: number) {
+    const l = this.ohL;
+    return l ? 1 - clamp((Math.hypot(l.x - x, l.z - z) - 2.5) / 5.5, 0, 1) : 0;
   }
   private ohL: Lamp | null = null;
   /** Záře lampy mezi kamerou a hráčem se stáhne, ať ho nepřekryje. */
@@ -722,6 +741,7 @@ export class Engine {
     u.tN.value.copy(T.target.position).sub(T.position).normalize();
     u.tC.value.set(T.color.r, T.color.g, T.color.b).multiplyScalar(T.visible ? T.intensity : 0);
     u.tR.value = T.distance || 17;
+    u.tS.value = this.torchStop;
     u.tA.value.set(Math.cos(T.angle), Math.cos(T.angle * (1 - T.penumbra)));
     this.q2(V.fog, V.a);
     V.blur.uniforms.t.value = V.a.texture;

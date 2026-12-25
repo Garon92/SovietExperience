@@ -103,7 +103,8 @@ export interface Brzda {
   out: string;
   n: number;
   /** průměrné vytížení */ use: number;
-  /** nejčastější důvod: 'ceka:věc', 'plno', 'stoji', 'proud', 'rozbity' */ proc: string;
+  /** nejčastější důvod: 'ceka:věc', 'plno', 'stoji', 'proud', 'rozbity', 'konec' */ proc: string;
+  /** kterého se to týká nejvíc: sem se dá skočit */ kde: { x: number; z: number; m?: Mach };
 }
 /** Skupiny strojů, které stojí víc, než je zdravé, od nejhorší. */
 export function brzdy(Y: Yard): Brzda[] {
@@ -119,26 +120,35 @@ export function brzdy(Y: Yard): Brzda[] {
     const [k, out] = q.split('|'),
       use = M.reduce((a, m) => a + (Y.rt.get(m)?.use || 0), 0) / M.length,
       c = new Map<string, number>();
-    for (const m of M) {
+    const proc = (m: Mach) => {
       const r = Y.rt.get(m)!,
-        malo = !!STAVBY[k as Stavba]!.kw && (r.net < 0 || (Y.nets[r.net]?.sat ?? 0) < 0.95),
-        p = m.hp <= 0 ? 'rozbity' : r.st === 'ceka' ? 'ceka:' + r.miss : r.st === 'jede' ? (malo ? 'proud' : '') : r.st;
-      if (p) c.set(p, (c.get(p) || 0) + 1 - (r.use || 0) * 0.5);
+        malo = !!STAVBY[k as Stavba]!.kw && (r.net < 0 || (Y.nets[r.net]?.sat ?? 0) < 0.95);
+      return m.hp <= 0 ? 'rozbity' : r.st === 'ceka' ? 'ceka:' + r.miss : r.st === 'jede' ? (malo ? 'proud' : '') : r.st;
+    };
+    for (const m of M) {
+      const p = proc(m);
+      if (p) c.set(p, (c.get(p) || 0) + 1 - (Y.rt.get(m)!.use || 0) * 0.5);
     }
     const p = [...c].sort((a, b) => b[1] - a[1])[0];
     if (!p || (use > 0.75 && p[0] !== 'proud')) continue;
-    o.push({ k: k as Stavba, out, n: M.length, use, proc: p[0] });
+    // ukáže se ten, na kterém je ten důvod vidět
+    const m = M.filter(m => proc(m) === p[0]).sort((a, b) => (Y.rt.get(a)?.use || 0) - (Y.rt.get(b)?.use || 0))[0];
+    o.push({ k: k as Stavba, out, n: M.length, use, proc: p[0], kde: { x: m.x, z: m.z, m } });
   }
+  // podchod, kterému chybí druhý konec: nic neveze a na první pohled to není vidět
+  const P = Y.y.b.filter(b => b.u && !Y.spojeny(b));
+  if (P.length) o.push({ k: 'podchod' as Stavba, out: '', n: P.length, use: 0, proc: 'konec', kde: P[0] });
   return o.sort((a, b) => b.n * (1 - b.use) - a.n * (1 - a.use));
 }
-/** Kolik věci za minutu by stroje spolykaly, kdyby jely naplno. */
+/** O kolik věci za minutu víc by stroje spolykaly: počítají se jen ty, které stojí a čekají právě na ni. */
 export function hlad(Y: Yard, i: string, lide = 1): number {
   let n = 0;
   for (const m of Y.y.m) {
-    const r = Y.rec(m);
-    if (!r?.out || m.hp <= 0) continue;
+    const r = Y.rec(m),
+      t = Y.rt.get(m);
+    if (!r?.out || m.hp <= 0 || t?.st !== 'ceka' || t.miss !== i) continue;
     const q = r.in.find(x => x[0] === i);
-    if (q) n += (60 / r.t) * q[1] * Y.tempo(m) * lide * (RUCNE + (1 - RUCNE) * (STAVBY[m.k as Stavba]!.kw ? (Y.rt.get(m)?.sat ?? 1) : 1));
+    if (q) n += (60 / r.t) * q[1] * Y.tempo(m) * lide * (RUCNE + (1 - RUCNE) * (STAVBY[m.k as Stavba]!.kw ? (t.sat ?? 1) : 1)) * (1 - (t.use || 0));
   }
   return n;
 }

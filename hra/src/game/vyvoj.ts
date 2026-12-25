@@ -1,6 +1,6 @@
 // Vývoj postavy: dovednosti rostou používáním, na 25, 50, 75 a 100 se vybírá schopnost, na 50 se nabídne cesta.
 import { S, um } from '../core/state';
-import { CESTY, Cesta, DOV, Dov, dvojice, PRAHY, SCH, STR } from '../data/postava';
+import { CESTY, Cesta, DOV, Dov, dvojice, PRAHY, SCH } from '../data/postava';
 /** Kolik bodů dá jeden pokus s obtížností 100 úplnému začátečníkovi. */
 const ZISK = 0.42;
 /**
@@ -51,4 +51,3 @@ export const cekaCesta = () => CESTY.some(cestaJde);
 export const ceka = () => S.volby.length + (cekaCesta() ? 1 : 0) + (S.pts > 0 ? 1 : 0);
 /** Nejlepší dovednost: podle ní svět pozná, co je hráč zač. */
 export const hlavni = (): Dov => (Object.keys(DOV) as Dov[]).reduce((a, b) => (S.dov[b] > S.dov[a] ? b : a));
-export const maStranku = (id: string) => S.str.includes(id) && !!STR[id];

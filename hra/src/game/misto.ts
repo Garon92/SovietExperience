@@ -2,6 +2,7 @@
 import type { Hra } from './base';
 import { S, cityS } from '../core/state';
 import type { P2 } from '../world/level';
+import type { Unit } from './units';
 import { autaTu } from './obchod';
 export interface Misto {
   id: string;
@@ -15,6 +16,8 @@ export function mista(G: Hra): Misto[] {
     C = G.city,
     t = C.spots.find(s => s.t === 'trh');
   if (t) o.push({ id: 'trh', cs: 'Tržiště', ic: 'scales', p: [t.x, t.z], t: 'Zboží, zakázky a peníze.' });
+  const n = C.props.find(p => (p.k as string) === 'nastenka' && !p.off);
+  if (n) o.push({ id: 'nastenka', cs: 'Nástěnka', ic: 'quest', p: [Math.floor(n.x), Math.floor(n.z) + 1], t: 'Lístky s prací a odměnou.' });
   const a = C.spots.find(s => s.t === 'auta') || C.spots.find(s => s.t === 'garaze');
   if (a)
     o.push({ id: 'auta', cs: 'Autoplac', ic: 'truck', p: [a.x, a.z], t: autaTu().length ? 'Stojí tu tvoje auta.' : 'Auta na prodej a na cestu.' });
@@ -22,11 +25,26 @@ export function mista(G: Hra): Misto[] {
     if ((s as any).cs) o.push({ id: s.t, cs: (s as any).cs, ic: (s as any).ic || 'eye', p: [s.x, s.z], t: (s as any).tx || '' });
   return o;
 }
+/** Už hráč ten dům aspoň z jedné strany viděl? Neznámé domy jsou na plánu jen půdorys. */
+export function znamDum(G: Hra, b: { id: number; x: number; z: number; dir: number; L: number; D: number }): boolean {
+  const l = G.city.lvl,
+    M = G.view.mask,
+    w = b.dir ? b.D : b.L,
+    h = b.dir ? b.L : b.D,
+    vid = (x: number, z: number) => {
+      const X = Math.floor(b.x + x),
+        Z = Math.floor(b.z + z);
+      return l.in(X, Z) && M[l.i(X, Z) * 4 + 1] > 60;
+    };
+  for (let i = -1; i <= w; i += 3) if (vid(i, -1) || vid(i, h)) return true;
+  for (let j = -1; j <= h; j += 3) if (vid(-1, j) || vid(w, j)) return true;
+  return b.id === G.c.base.b;
+}
 /** Dojde na místo a otevře, co tam je. */
 export function dojdi(G: Hra, id: string) {
   const m = mista(G).find(x => x.id === id);
   if (!m) return;
-  const jdi = () =>
+  zvenku(G, () =>
     G.act(
       [
         [m.p[0], m.p[1]],
@@ -38,24 +56,117 @@ export function dojdi(G: Hra, id: string) {
       true,
       () => otevri(G, id),
       true
+    )
+  );
+}
+/** Dojde k místu na ulici, a když je u něj, udělá `pak`. */
+export const dojdiK = (G: Hra, [x, z]: P2, pak = () => {}) => zvenku(G, () => G.act(G.around1(x, z), false, pak, true));
+/** Dojde ke dveřím vchodu a zůstane před nimi stát. */
+export const keDverim = (G: Hra, en: { out: P2 }) => zvenku(G, () => G.act(en.out, false, () => {}));
+/** Až k sobě domů a tam `pak`: ulicí ke vchodu, po schodech na své patro a ke svým dveřím. */
+export function domuPak(G: Hra, pak: () => void, beh = true) {
+  if (G.isHome()) return pak();
+  const b = cityS().base,
+    F = G.floor,
+    en = G.city.entries.find(e => e.b === b.b && e.sec === b.sec),
+    dal = () => domuPak(G, pak, beh);
+  if (!en) return;
+  if (!F || F.b.id !== b.b || F.sec !== b.sec)
+    return zvenku(G, () =>
+      G.act(
+        en.out,
+        false,
+        () => {
+          G.enter(en);
+          az(G, () => !!G.floor, dal);
+        },
+        beh
+      )
     );
+  if (F.f !== b.floor) {
+    if (F.f >= 0 && F.f < b.floor) G.kSobe(beh);
+    else G.naPatro(b.floor, beh, () => {});
+    return az(G, () => G.floor?.f === b.floor, dal);
+  }
+  const d = G.lvl.doors.find(d => d.kind === 'byt' && d.flat === b.flat);
+  if (!d) return pak();
+  G.atDoor(d, beh);
+  az(G, () => G.isHome(), pak);
+}
+/** Udělá něco venku; kdo je v domě, nejdřív z něj vyjde. Klik nebo klávesa cestu zruší. */
+export function zvenku(G: Hra, jdi: () => void) {
   if (!G.floor) return jdi();
-  const F = G.floor;
-  if (G.units.some(u => u.side === 'zly' && u.vis && u.st !== 'mrtvy')) return G.ui.toast('Teď ne', 'threat', -1);
-  if (!(F.b.id === cityS().base.b && F.sec === cityS().base.sec) && F.f !== 0) return G.ui.toast('Nejdřív vyjdi ven', 'exit', -1);
-  G.exit();
-  const t0 = performance.now(),
-    t = setInterval(() => {
-      if (performance.now() - t0 > 5000) return clearInterval(t);
-      if (G.floor || G.lock) return;
+  const F = G.floor,
+    b = cityS().base;
+  if (F.f < 0) return G.ui.toast('Nejdřív vyjdi ven', 'exit', -1);
+  // s nepřítelem na dohled se nezmizí rovnou: musí se dojít až ke dveřím
+  if (!G.hrozi() && ((F.b.id === b.b && F.sec === b.sec) || !F.f)) G.exit();
+  else G.ven(true);
+  az(G, () => !G.floor, jdi);
+}
+/** Pustí se do soupeře. Kdo je moc daleko, k tomu napřed doběhne, i když se hýbe. */
+export function napadni(G: Hra, u: Unit) {
+  if (G.mode !== 'volno' || G.lock) return;
+  const dost = () => G.naDosah(u),
+    // až těsně k němu: místo jen „poblíž“ může být za zdí ve vedlejším pokoji
+    bez = () => ((x = u.x), (z = u.z), G.act([u.x, u.z], true, () => {}, true));
+  let x = 0,
+    z = 0;
+  if (dost()) return G.fight(true, u);
+  if (!bez()) return;
+  const konec = () => {
       clearInterval(t);
-      setTimeout(jdi, 260);
-    }, 60);
+      removeEventListener('pointerdown', konec, true);
+      removeEventListener('keydown', konec, true);
+    },
+    t = setInterval(() => {
+      if (G.mode !== 'volno' || u.st === 'mrtvy' || u.side !== 'zly' || !G.units.includes(u)) return konec();
+      if (G.lock) return;
+      if (dost()) return (konec(), G.fight(true, u));
+      if ((!G.me.path.length || Math.hypot(u.x - x, u.z - z) > 2) && !bez()) konec();
+    }, 120);
+  setTimeout(() => {
+    addEventListener('pointerdown', konec, true);
+    addEventListener('keydown', konec, true);
+  }, 50);
+}
+/** Při nájezdu: rovnou na toho nejbližšího, kdo ještě neutíká. */
+export function doNich(G: Hra) {
+  const L = (G.rd?.foes || []).filter(u => u.st !== 'mrtvy' && u.side === 'zly'),
+    q = (u: Unit) => u.dist(G.me) + (u.raid?.flee ? 30 : 0);
+  if (L.length) napadni(G, L.sort((a, b) => q(a) - q(b))[0]);
+}
+/** Počká, až platí `kdy`, a pak udělá `pak`. Klik, klávesa, rvačka nebo zastavení to zruší. */
+export function az(G: Hra, kdy: () => boolean, pak: () => void) {
+  const t0 = performance.now(),
+    konec = () => {
+      clearInterval(t);
+      removeEventListener('pointerdown', zrus, true);
+      removeEventListener('keydown', zrus, true);
+    },
+    zrus = () => {
+      if (!G.ui.cur) konec();
+    };
+  let stoji = 0;
+  const t = setInterval(() => {
+    // po cestě se objevil někdo zlý, nebo se postava zastavila
+    if (G.ui.cur === 'rules') return void (stoji = 0);
+    stoji = G.lock || G.goalAct || G.me.path.length ? 0 : stoji + 60;
+    if (G.mode !== 'volno' || stoji > 1800 || performance.now() - t0 > 120000) return konec();
+    if (G.lock || !kdy()) return;
+    konec();
+    setTimeout(pak, 260);
+  }, 60);
+  setTimeout(() => {
+    addEventListener('pointerdown', zrus, true);
+    addEventListener('keydown', zrus, true);
+  }, 50);
 }
 export function otevri(G: Hra, id: string) {
   if (G.mode !== 'volno') return;
   if (id === 'trh') G.ui.trh();
   else if (id === 'auta') G.ui.auta();
+  else if (id === 'nastenka') G.ui.board();
   else if (id === 'rampa') G.ui.rampa();
   else if (id.startsWith('trafo')) G.ui.trafo(+id.slice(5));
 }

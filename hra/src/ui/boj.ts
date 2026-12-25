@@ -1,10 +1,11 @@
 // Obrazovka boje: soupeři a jejich stav, parťáci, zbraně se zásobníky, míření, schopnosti, věci a klávesy.
 import type { Ui } from './ui';
 import type { Unit } from '../game/units';
+import { prepniSam, samNe } from '../game/samo';
 import { Part, KAM, SKILL } from '../game/combat';
 import { FX, Fx, RADY, UMI_ZBRAN } from '../data/boj';
 import { S, it, has, maxAp, weapon, dnes, stranka } from '../core/state';
-import { el, ic, im, por, small } from './kit';
+import { el, ic, im, por, small, porFoe, imK } from './kit';
 import { audio } from '../audio/audio';
 export const BOJCSS = `
 .fo{gap:7px}.fc{position:relative;padding:5px 7px 5px 9px;border-radius:5px;background:linear-gradient(90deg,#0a0b0900,#0c0e0bd8 40%);text-align:right}.fc:hover{background:linear-gradient(90deg,#1a1c1600,#23261ee8 40%)}.fc.cil{box-shadow:inset 0 0 0 1px #ffcf7a99}
@@ -55,12 +56,12 @@ const stitky = (ui: Ui, u: Unit) => {
   return o.join('');
 };
 export const rychle = () =>
-  S.inv
-    .filter(s => {
-      const d = it(s);
-      return d.hod || ['obvaz', 'lekarnicka', 'zelenka', 'vodka', 'adrenalin', 'morfium', 'dlaha', 'prasky'].includes(s.i);
-    })
-    .slice(0, small() ? 3 : 6);
+  S.inv.filter(s => {
+    const d = it(s);
+    return d.hod || ['obvaz', 'lekarnicka', 'zelenka', 'vodka', 'adrenalin', 'morfium', 'dlaha', 'prasky'].includes(s.i);
+  });
+/** Všechno rychlé, nebo jen to, co se vejde do řádku. */
+let vic = false;
 export function boj(ui: Ui, on: boolean) {
   const G = ui.G,
     F = G.F;
@@ -78,25 +79,28 @@ export function boj(ui: Ui, on: boolean) {
     return;
   }
   const sk = SKILL[S.cls] || SKILL.hornik,
-    quick = rychle(),
+    vse = rychle(),
+    vejde = small() ? 3 : 6,
+    quick = vic || vse.length <= vejde ? vse : vse.slice(0, vejde - 1),
     ap = F.ap,
     M = Math.max(maxAp(), Math.ceil(ap)),
     can = F.my && !F.busy,
-    fl = F.canFlee(),
+    flNe = !F.canFlee() ? (G.floor ? 'nejsi u dveří ani u schodů' : 'jsou moc blízko') : F.my && F.ap < 2 ? 'chybí akce' : '',
     umi = F.my ? F.umi() : [],
     cil = F.cil && F.foes.includes(F.cil) ? F.cil : [...F.foes].sort((a, b) => a.dist(G.me) - b.dist(G.me))[0],
     slab = cil && F.zeSlabina(cil) ? F.slabina(cil) : null;
   const zbran = (s: 'zbran' | 'zbran2', i: number) => {
     const w = S.eq[s],
       d = w && it(w),
-      n = d?.mag ? `${F.nabito(w!)}/${d.mag}` : '',
-      zas = d?.ammo ? has(S.inv, d.ammo) : 0;
+      zas = d?.ammo ? has(S.inv, d.ammo) : 0,
+      // nabito v zbrani / u sebe, stejně jako mimo boj
+      n = d?.mag ? `${F.nabito(w!)}/${zas}` : '';
     return `<div class="sl q${w?.q || 0} ${S.hold === s ? 'on' : ''}" data-a="w${i + 1}">${w ? im(w.i) : `<div class="g">${ic('fist')}</div>`}<span class="k">${d ? d.ap : 3}</span>${d?.ammo ? `<span class="n ${(d.mag ? F.nabito(w!) : zas) ? '' : 'red'}">${n || zas}</span>` : ''}${w?.o ? `<span class="ot"><i class="${w.o > 55 ? 'zl' : ''}" style="width:${100 - w.o}%"></i></span>` : ''}</div>`;
   };
   const karta = (u: Unit, i: number) => {
     const c = F.my ? F.chance(u) : 0,
       [a, b] = c ? F.odhad(u) : [0, 0];
-    return `<button class="fc ${F.tgt === u ? 'act' : ''} ${cil === u ? 'cil' : ''} ${u.foe!.boss ? 'sef' : u.elite ? 'elt' : ''}" data-a="f:${i}">${por(u.foe!.por === 'lide' ? 'l' + ((u.a.look.seed * 7 + (u.a.look.female ? 1 : 0)) % 160) : u.foe!.por, true)}<div class="fi"><div class="fn">${u.name || u.foe!.cs}</div><div class="hp"><i style="width:${(u.hp / u.max) * 100}%"></i><span>${Math.max(0, Math.ceil(u.hp))}</span></div>${u.foe!.boss || u.foe!.stroj ? '' : `<div class="mor" ${T('Morálka', 'Když spadne, uteče nebo se vzdá.', 'teď=' + Math.max(0, Math.round(u.mor)))}><i style="width:${Math.max(0, u.mor)}%"></i></div>`}<div class="fxr">${stitky(ui, u)}</div></div><div class="pc ${c >= 75 ? 'hi' : c < 40 ? 'lo' : ''}">${F.my ? (c ? c + ' %' : '–') : ''}${c ? `<small>${a}–${b}</small>` : ''}</div></button>`;
+    return `<button class="fc ${F.tgt === u ? 'act' : ''} ${cil === u ? 'cil' : ''} ${u.foe!.boss ? 'sef' : u.elite ? 'elt' : ''}" data-a="f:${i}">${por(porFoe(u.foe!, u.a.look), true)}<div class="fi"><div class="fn">${u.name || u.foe!.cs}</div><div class="hp"><i style="width:${(u.hp / u.max) * 100}%"></i><span>${Math.max(0, Math.ceil(u.hp))}</span></div>${u.foe!.boss || u.foe!.stroj ? '' : `<div class="mor" ${T('Morálka', 'Když spadne, uteče nebo se vzdá.', 'teď=' + Math.max(0, Math.round(u.mor)))}><i style="width:${Math.max(0, u.mor)}%"></i></div>`}<div class="fxr">${stitky(ui, u)}</div></div><div class="pc ${c >= 75 ? 'hi' : c < 40 ? 'lo' : ''}">${F.my ? (c ? c + ' %' : '–') : ''}${c ? `<small>${a}–${b}</small>` : ''}</div></button>`;
   };
   ui.setHtml(
     ui.cb,
@@ -114,8 +118,31 @@ export function boj(ui: Ui, on: boolean) {
       )
       .join(
         ''
-      )}${quick.map(s => `<div class="it s ${F.hazi === s ? 'sel' : ''}" data-a="q:${S.inv.indexOf(s)}" data-i="${s.i}" data-n="${s.n}" data-q="0">${im(s.i)}<span class="n">${s.n}</span></div>`).join('')}</div></div>
-    <div class="cbx" style="padding:0"><button class="bt r" data-a="end" ${can ? '' : 'disabled'} style="min-height:76px">${ic('end')}Konec tahu</button>${fl ? `<button class="bt" data-a="flee" ${can ? '' : 'disabled'} style="min-height:76px">${ic('flee')}Utéct</button>` : ''}</div></div>`
+      )}${quick.map(s => `<div class="it s ${F.hazi === s ? 'sel' : ''}" data-a="q:${S.inv.indexOf(s)}" data-i="${s.i}" data-n="${s.n}" data-q="0">${imK(s)}<span class="n">${s.n}</span></div>`).join('')}${
+      vse.length > vejde
+        ? `<button class="ub" data-a="vic" ${T(
+            vic ? 'Méně' : 'Další věci',
+            vic
+              ? 'Schová, co se nevejde.'
+              : 'V batohu máš ještě: ' +
+                  vse
+                    .slice(vejde - 1)
+                    .map(s => it(s).cs.toLowerCase())
+                    .join(', ') +
+                  '.'
+          )}>${ic(vic ? 'x' : 'bag')}<em>${vic ? 'méně' : 'další'}</em><b>${vic ? '' : '+' + (vse.length - vejde + 1)}</b></button>`
+        : ''
+    }</div></div>
+    <div class="cbx" style="padding:0">${
+      F.sam
+        ? `<button class="bt g" data-a="sam" style="min-height:76px;min-width:190px" ${T('Převzít boj', 'Od téhle chvíle zase rozhoduješ ty.', '', 'Nebo klikni kamkoli do boje.')}>${ic('hand')}Převzít boj</button>`
+        : `<button class="bt r" data-a="end" ${can ? '' : 'disabled'} style="min-height:76px">${ic('end')}Konec tahu</button><button class="bt" data-a="flee" ${can && !flNe ? '' : 'disabled'} data-ne="${flNe}" style="min-height:76px">${ic('flee')}Utéct</button><button class="bt samo" data-a="sam" style="min-height:76px" ${T(
+            'Bojovat samo',
+            'Bije se tím, co držíš v ruce. Granáty ani léky neutratí. Když jde do tuhého, vrátí ti velení.',
+            samNe(F) ? 'teď ne=' + samNe(F) + '=-1' : '',
+            'B: zapnout a vypnout.'
+          )}>${ic('gears')}Samo</button>`
+    }</div></div>`
   );
   for (const [u, e] of ui.fms)
     if (!F.foes.includes(u)) {
@@ -128,7 +155,8 @@ export function boj(ui: Ui, on: boolean) {
       e = el('<button class="fm"><b></b><i><s></s></i><div class="fxm"></div></button>');
       e.addEventListener('click', ev => {
         ev.stopPropagation();
-        if (F.my) void F.attack(u);
+        if (F.sam) prepniSam(F, false);
+        else if (F.my) void F.attack(u);
       });
       ui.mk.append(e);
       ui.fms.set(u, e);
@@ -146,9 +174,18 @@ export function boj(ui: Ui, on: boolean) {
 export function bojCmd(ui: Ui, a: string) {
   const F = ui.G.F;
   if (!F) return;
+  // kdo sáhne do boje, který běží sám, převezme velení
+  if (a === 'sam' || F.sam) {
+    audio.sfx('click');
+    return prepniSam(F);
+  }
   if (a === 'end') {
     audio.sfx('click');
     void F.done();
+  } else if (a === 'vic') {
+    vic = !vic;
+    audio.sfx('click');
+    ui.combat(true);
   } else if (a === 'flee') F.flee();
   else if (a === 'skill') void F.skill();
   else if (a.startsWith('u:')) void F.udelej(a.slice(2));
@@ -175,6 +212,12 @@ export function bojCmd(ui: Ui, a: string) {
 export function bojKlavesa(ui: Ui, k: string): boolean {
   const F = ui.G.F;
   if (!F) return false;
+  if (F.sam && k !== 'b') {
+    // jakákoli klávesa boje vrátí velení hráči
+    if (!/^[1-9rqu ]$|^(tab|enter|escape)$/.test(k)) return false;
+    prepniSam(F, false);
+    return true;
+  }
   if (k === 'escape' && F.hazi) {
     F.hazi = null;
     ui.combat(true);
@@ -194,7 +237,8 @@ export function bojKlavesa(ui: Ui, k: string): boolean {
     const u = F.cil && F.foes.includes(F.cil) ? F.cil : [...F.foes].sort((a, b) => a.dist(ui.G.me) - b.dist(ui.G.me))[0];
     if (u) void F.attack(u);
   } else if (k === ' ') bojCmd(ui, 'end');
-  else if (k === 'u') F.flee();
+  else if (k === 'u') F.sam ? prepniSam(F, false) : F.flee();
+  else if (k === 'b') bojCmd(ui, 'sam');
   else return false;
   return true;
 }

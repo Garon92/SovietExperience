@@ -21,6 +21,7 @@ export type Sfx =
   | 'step_floor'
   | 'door'
   | 'locked'
+  | 'klepani'
   | 'search'
   | 'loot'
   | 'loot_rare'
@@ -153,7 +154,7 @@ const bake = () => [
   'hum',
   'pad cold 40',
   ...row('pad reed', 55, 80, 5),
-  ...fx('creak thud drip loot_rare locked paper bark growl siren radio squeak breath'),
+  ...fx('creak thud drip loot_rare locked klepani paper bark growl siren radio squeak breath'),
   'dyn',
   ...dr('press pressS'),
   ...fx('belt steam place unplace dig repair'),

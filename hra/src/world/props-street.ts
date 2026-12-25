@@ -551,6 +551,9 @@ export function mound(g: GB, x: number, z: number, h: number, c: CF, o: { seg?: 
 }
 /** Sněhová čepice na obdélníku w×d (spodek y=0): nepravidelný okraj, tlustá hrana namodralá. */
 export function snow(g: GB, w: number, d: number, h: number, s = 0, seg = 14) {
+  // v létě na autě žádný sníh neleží, na jaře zbude tenká krusta
+  if (SEZ.snih < 0.3) return;
+  h *= 0.45 + 0.55 * SEZ.snih;
   const L: [number, number, C3][] = [
     [1, -0.004, C('#8fa1b2')],
     [0.975, 0.5, C('#b7c4d0')],
@@ -753,61 +756,14 @@ export function tyre(g: GB, R = 0.29, w = 0.165, rim: Cl | null = '#85847c', o: 
     );
   g.pop();
 }
-/** Plameny v kruhu o poloměru rad: jazyky zkroucené k jedné straně, nahoře tmavší, nad nimi jiskry. */
+/** Plameny v kruhu o poloměru rad: jeden velký uprostřed, menší kolem. Hoří v shaderu, každý jinak. */
 export function fire(g: GB, r: Rng, rad: number, h: number, n = 8) {
-  const wx = r.f(-0.22, 0.22),
-    wz = r.f(-0.22, 0.22),
-    D = 0.3,
-    L: [number, number, C3, number][] = (
-      [
-        [0.55, 0, '#ffd884', 0.52],
-        [1, 0.15, '#ffb441', 0.52],
-        [0.86, 0.34, '#ff8d27', 0.5],
-        [0.52, 0.56, '#f2651c', 0.44],
-        [0.24, 0.78, '#c23a12', 0.34],
-        [0, 1, '#701a0a', 0.2]
-      ] as [number, number, string, number][]
-    ).map(([q, y, c, e]) => [q, y, dk(c, D), e / D]);
-  for (let i = 0; i < n; i++) {
+  const k = Math.max(2, Math.min(6, Math.round(n / 2)));
+  g.plamen(0, -h * 0.05, 0, rad * 2.5, h * 1.5, r() * 19);
+  for (let i = 0; i < k; i++) {
     const a = i * 2.4 + r.f(-0.4, 0.4),
-      q = i ? rad * Math.sqrt((i + 0.3) / n) * 0.82 : 0,
-      H = h * (i ? r.f(0.34, 0.86) * (1.12 - (0.5 * q) / rad) : 1),
-      w = rad * r.f(0.19, 0.32) * (i ? 1 : 1.35),
-      f = r() * 6,
-      k = r.f(0.7, 1.3) * w,
-      tw = r.f(-1.6, 1.6);
-    g.push().t(Math.cos(a) * q, 0, Math.sin(a) * q);
-    patch(
-      g,
-      5,
-      5,
-      (u, v) => {
-        const l = L[Math.round(v * 5)],
-          y = l[1],
-          b = -u * TAU + y * tw;
-        return [
-          Math.cos(b) * w * l[0] + Math.sin(y * 5 + f) * k * y * 0.8 + wx * H * y * y - Math.cos(a) * q * y * 0.45,
-          H * y,
-          Math.sin(b) * w * l[0] * 0.7 + Math.cos(y * 4.4 + f) * k * y * 0.8 + wz * H * y * y - Math.sin(a) * q * y * 0.45
-        ];
-      },
-      (_, u, v) => dk(L[Math.round(v * 5)][2], i % 3 ? 1 : 1.12),
-      { wrap: true, e: (u, v) => L[Math.round(v * 5)][3], j: 0.1 }
-    );
-    g.pop();
-  }
-  for (let i = 0; i < 9; i++) {
-    const a = r() * TAU,
-      q = rad * r.f(0.1, 1),
-      y = h * r.f(0.75, 1.6);
-    g.push()
-      .t(Math.cos(a) * q + wx * y, y, Math.sin(a) * q + wz * y)
-      .ry(PI / 4)
-      .rz(r());
-    const e = r.f(0.005, 0.011),
-      c = dk('#ff9a38', D);
-    q4(g, [-e, -e, 0], [e, -e, 0], [e, e, 0], [-e, e, 0], c, c, c, c, 0.8 / D);
-    g.pop();
+      q = rad * r.f(0.42, 0.78);
+    g.plamen(Math.cos(a) * q, -h * 0.06, Math.sin(a) * q, rad * r.f(1.1, 1.7), h * r.f(0.7, 1.15), r() * 19);
   }
 }
 // Písmo ze šablony: tahy v mřížce 4×6 (dvojice číslic = bod).
@@ -1768,7 +1724,9 @@ export const STREET: Record<string, Draw> = {
     g.pop();
   },
   barel(g, r, o) {
-    const s = r.f(0, 40),
+    // za horkého dne nehoří: uvnitř je jen popel a saze
+    const hori = o.on !== false,
+      s = r.f(0, 40),
       c = r.pick(['#4a5f70', '#7a3f30', '#5c6446']),
       P = worn(c, 0.5, { s, low: 0.5 });
     patch(
@@ -1792,18 +1750,18 @@ export const STREET: Record<string, Draw> = {
         const a = -u * TAU;
         return [Math.cos(a) * 0.27, 0.88 - v * 0.3, Math.sin(a) * 0.27];
       },
-      (_, u, v) => dk(mx('#2a1a12', '#ff7a24', v), 0.4),
-      { wrap: true, flip: true, e: (u, v) => v * 1.3 }
+      (_, u, v) => (hori ? dk(mx('#2a1a12', '#ff7a24', v), 0.4) : mx('#2c2622', '#171412', v)),
+      { wrap: true, flip: true, e: (u, v) => (hori ? v * 1.3 : 0) }
     );
     g.at(0, 0.66, 0, g => {
       g.rx(-PI / 2);
-      disc(g, 0.27, dk('#c4481a', 0.3), { seg: 10, e: 1.8, mid: dk('#ff9a30', 0.3) });
+      disc(g, 0.27, hori ? dk('#c4481a', 0.3) : '#3a3531', { seg: 10, e: hori ? 1.8 : 0, mid: hori ? dk('#ff9a30', 0.3) : '#625c55' });
     });
     for (let i = 0; i < 6; i++) {
       const a = r() * TAU,
         y = r.f(0.12, 0.6);
       g.push().ry(a).t(0, y, 0.3);
-      disc(g, r.f(0.02, 0.035), dk('#ff7a24', 0.4), { seg: 5, e: 1.3, ry: r.f(0.03, 0.06) });
+      disc(g, r.f(0.02, 0.035), hori ? dk('#ff7a24', 0.4) : '#14110f', { seg: 5, e: hori ? 1.3 : 0, ry: r.f(0.03, 0.06) });
       g.pop();
     }
     for (let i = 0; i < 4; i++) {
@@ -1819,10 +1777,11 @@ export const STREET: Record<string, Draw> = {
         { seg: 5, cap: true }
       );
     }
-    g.at(0, 0.74, 0, g => fire(g, r, 0.27, 0.68, 11));
     debris(g, r, 5, 0.45, 0.42, 0.08, ['#2a231e', '#5a4632']);
+    if (hori) g.at(0, 0.74, 0, g => fire(g, r, 0.27, 0.68, 11));
   },
-  ohniste(g, r) {
+  ohniste(g, r, o) {
+    const hori = o.on !== false;
     g.at(0, 0.006, 0, g => mound(g, 0.44, 0.44, 0.05, (p, u, v) => mx('#4a4038', '#1b1715', v), { seg: 11, s: r() * 9 }));
     for (let i = 0; i < 11; i++) {
       const a = (i / 11) * TAU + r.f(-0.08, 0.08);
@@ -1845,10 +1804,10 @@ export const STREET: Record<string, Draw> = {
     }
     g.at(0, 0.05, 0, g => {
       g.push().rx(-PI / 2);
-      disc(g, 0.22, dk('#b43c14', 0.3), { seg: 9, e: 1.7, mid: dk('#ff9a30', 0.3) });
+      disc(g, 0.22, hori ? dk('#b43c14', 0.3) : '#3a3531', { seg: 9, e: hori ? 1.7 : 0, mid: hori ? dk('#ff9a30', 0.3) : '#625c55' });
       g.pop();
       g.t(0, 0.03, 0);
-      fire(g, r, 0.2, 0.62, 11);
+      if (hori) fire(g, r, 0.2, 0.62, 11);
     });
   },
   popelnice(g, r, o) {
@@ -5772,11 +5731,11 @@ function tree(g: GB, r: Rng, kind: 'briza' | 'topol') {
 }
 /** Listí v létě a na podzim: natočené kosočtverce v koruně, na podzim i spadané pod stromem. */
 function listi(g: GB, r: Rng, kde: (u: number, k: number) => [V3, number], n: number) {
-  const N = Math.round(n * SEZ.list);
+  const N = Math.round(n * 2.1 * SEZ.list);
   for (let i = 0; i < N; i++) {
     const [p, R] = kde(r(), Math.sqrt(r())),
       a = r() * TAU,
-      l = r.f(0.16, 0.34),
+      l = r.f(0.09, 0.21),
       x = p[0] + Math.cos(a) * R,
       z = p[2] + Math.sin(a) * R,
       y = p[1] + r.f(-0.3, 0.5),
@@ -5784,8 +5743,20 @@ function listi(g: GB, r: Rng, kde: (u: number, k: number) => [V3, number], n: nu
       q = r() * TAU,
       ux = Math.cos(q) * l,
       uz = Math.sin(q) * l,
-      h = r.f(-0.12, 0.12);
-    q4(g, [x - ux, y, z - uz], [x + uz * 0.6, y - 0.08 + h, z - ux * 0.6], [x + ux, y + 0.02, z + uz], [x - uz * 0.6, y + 0.1 - h, z + ux * 0.6], c);
+      h = r.f(-0.09, 0.09),
+      // list visí špičkou dolů a špička je světlejší
+      d = l * r.f(0.35, 0.95);
+    q4(
+      g,
+      [x - ux * 0.7, y + d * 0.6, z - uz * 0.7],
+      [x + uz * 0.5, y - 0.03 + h, z - ux * 0.5],
+      [x + ux, y - d, z + uz],
+      [x - uz * 0.5, y + 0.03 - h, z + ux * 0.5],
+      dk(c, 0.72),
+      c,
+      dk(c, 1.28),
+      c
+    );
   }
   if (SEZ.obd === 3)
     for (let i = 0; i < 26 * SEZ.list + 6; i++) {

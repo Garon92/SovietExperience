@@ -7,7 +7,10 @@ import type { Estate } from './estate';
 import { STAV, Obzor } from './stavebnice';
 import { SEZ } from './sezona';
 import { BREH } from './breh';
+import { addProp, PropKind } from './props';
+import { patch, pipe, q4, t3, dk, mx, lp, sst, nz, Cl, V3 } from './props-street';
 const PI = Math.PI,
+  TAU = PI * 2,
   UP = new THREE.Vector3(0, 1, 0);
 /** Vodní plochy i s pokračováním za hranu mapy. */
 export function vodniPlochy(s: Estate): [number, number, number, number][] {
@@ -134,12 +137,28 @@ function mosty(s: Estate, g: GB) {
 }
 // ——— předlohy pro stovky kopií ———
 type Druh = (g: GB, r: Rng) => void;
-const listy = (g: GB, r: Rng, n: number, y0: number, y1: number, R: number, bar = SEZ.barvy) => {
+/** Koruna z trsů listí: kosočtverce natočené do všech stran, dole a uvnitř tmavší. Místo dává `kde` podle výšky 0–1. */
+const koruna = (g: GB, r: Rng, n: number, kde: (t: number) => V3, l0: number, l1: number, bar: Cl[] = SEZ.barvy) => {
   for (let i = 0; i < n; i++) {
-    const t = i / n,
-      a = i * 2.4 + r.f(0, 1);
-    g.at(Math.cos(a) * R * 0.55, y0 + (y1 - y0) * t, Math.sin(a) * R * 0.55, g =>
-      g.sph(R * r.f(0.55, 0.85) * (1.1 - t * 0.5), bar[i % bar.length], { seg: 6, j: 0.2 })
+    const t = (i + r()) / n,
+      [x, y, z] = kde(t),
+      l = r.f(l0, l1),
+      a = r() * TAU,
+      ux = Math.cos(a) * l,
+      uz = Math.sin(a) * l,
+      vy = l * r.f(0.45, 1),
+      s = l * r.f(0.35, 0.7),
+      c = dk(bar[r.int(0, bar.length - 1)], r.f(0.78, 1.16) * lp(0.66, 1.24, t));
+    q4(
+      g,
+      [x - ux, y + vy * 0.5, z - uz],
+      [x - uz * 0.55, y - s, z + ux * 0.55],
+      [x + ux, y - vy * 0.6, z + uz],
+      [x + uz * 0.55, y + s, z - ux * 0.55],
+      dk(c, 0.72),
+      c,
+      dk(c, 1.24),
+      c
     );
   }
 };
@@ -163,84 +182,169 @@ const vetve = (g: GB, r: Rng, n: number, y0: number, y1: number, R: number, c: s
 };
 const DRUHY: Record<string, Druh> = {
   smrk(g, r) {
-    g.cyl(0.09, 0.17, 1.6, '#3a2c20', { seg: 5 });
-    for (let i = 0; i < 6; i++)
-      g.at(
-        0,
-        1 + i * 1.25,
-        0,
-        g =>
-          g.lathe(
-            [
-              [1.75 - i * 0.27, 0],
-              [0.12, 2]
-            ],
-            i % 2 ? '#27332a' : '#2c3a2e',
-            { seg: 7, j: 0.14, ao: 0.5 },
-            false
-          ),
-        i * 1.3 + r()
+    const s = r.f(0, 40),
+      N = 9;
+    g.cyl(0.05, 0.17, 8.8, '#3a2c20', { seg: 5 });
+    // patra převislých větví: střídavě dlouhý a krátký prst
+    for (let k = 0; k < N; k++) {
+      const t = k / (N - 1),
+        y = lp(1.5, 8.6, t ** 0.94),
+        R = lp(1.95, 0.32, t ** 0.86) * r.f(0.92, 1.06),
+        n = Math.round(lp(9, 5, t)) * 2,
+        f = r() * 6,
+        dh = lp(1.15, 0.75, t);
+      patch(
+        g,
+        n,
+        2,
+        (u, v) => {
+          const i = Math.round(u * n) % n,
+            q = (i % 2 ? 0.62 : 0.84 + 0.24 * nz(i * 1.7 + f, k)) * R * [1, 0.5, 0.03][Math.round(v * 2)],
+            a = -(u * TAU + f);
+          return [Math.cos(a) * q, [y - R * (i % 2 ? 0.3 : 0.5), y + dh * 0.12, y + dh][Math.round(v * 2)], Math.sin(a) * q];
+        },
+        (_, u, v) => mx(mx('#4c6a48', '#2e4a37', sst(0, 0.5, v)), '#16201a', sst(0.4, 1, v) * 0.8),
+        { wrap: true, j: 0.12 }
       );
+    }
+    void s;
   },
   smrcek(g, r) {
-    g.cyl(0.05, 0.09, 0.7, '#3a2c20', { seg: 4 });
-    for (let i = 0; i < 4; i++)
-      g.at(
-        r.f(-0.05, 0.05),
-        0.4 + i * 0.72,
-        0,
-        g =>
-          g.lathe(
-            [
-              [0.78 - i * 0.17, 0],
-              [0.07, 1.15]
-            ],
-            i % 2 ? '#34402f' : '#2e3a2c',
-            { seg: 6, j: 0.18, ao: 0.5 },
-            false
-          ),
-        i
+    g.cyl(0.03, 0.09, 3.1, '#3a2c20', { seg: 4 });
+    for (let k = 0; k < 6; k++) {
+      const t = k / 5,
+        y = lp(0.55, 3, t),
+        R = lp(0.85, 0.2, t) * r.f(0.85, 1.12),
+        n = k < 3 ? 12 : 8,
+        f = r() * 6;
+      patch(
+        g,
+        n,
+        1,
+        (u, v) => {
+          const i = Math.round(u * n) % n,
+            q = v ? 0.02 : (i % 2 ? 0.6 : 0.85 + 0.3 * nz(i * 1.7 + f, k)) * R,
+            a = -(u * TAU + f);
+          return [Math.cos(a) * q, v ? y + 0.62 : y - R * (i % 2 ? 0.25 : 0.45), Math.sin(a) * q];
+        },
+        (_, u, v) => mx('#46583f', '#1d2a20', v),
+        { wrap: true, j: 0.14 }
       );
+    }
   },
   briza(g, r) {
-    g.cyl(0.05, 0.12, 6.4, '#d8d3c6', { seg: 5, j: 0.25 });
-    for (let i = 0; i < 5; i++) g.at(0, 0.6 + i * 1.1, 0, g => g.cyl(0.115 - i * 0.012, 0.12 - i * 0.012, 0.12, '#2b2622', { seg: 5 }), i);
-    if (SEZ.list > 0.08) listy(g, r, 6, 3.2, 7, 1.35 * (0.6 + 0.4 * SEZ.list));
-    else vetve(g, r, 9, 2.6, 6, 1.5, '#5a4438');
+    const s = r.f(0, 30),
+      osa = (y: number): V3 => [0.16 * Math.sin(y * 0.5 + s) * (y / 7), y, 0.14 * Math.sin(y * 0.4 + s * 2) * (y / 7)];
+    pipe(
+      g,
+      [0, 0.3, 2, 4, 6, 7.4].map(osa),
+      [0.17, 0.115, 0.1, 0.075, 0.04, 0.012],
+      p => (nz(p[1] * 2.6 + s, Math.atan2(p[2], p[0])) > 0.62 || p[1] < 0.3 ? dk('#2b2622', 1) : dk('#dcd8cc', 0.9 + 0.2 * nz(p[1], s))),
+      { seg: 6 }
+    );
+    vetve(g, r, 8, 2.4, 6.2, 1.3, '#5a4438');
+    if (SEZ.list > 0.08)
+      koruna(
+        g,
+        r,
+        Math.round(150 * SEZ.list) + 20,
+        t => {
+          const a = r() * TAU,
+            R = 1.65 * Math.sin(Math.min(1, t * 0.82 + 0.16) * PI) ** 0.8 * Math.sqrt(r.f(0.25, 1)),
+            p = osa(2.5 + t * 5);
+          return [p[0] + Math.cos(a) * R, p[1] - R * 0.25, p[2] + Math.sin(a) * R];
+        },
+        0.16,
+        0.34
+      );
   },
   borovice(g, r) {
-    g.cyl(0.11, 0.19, 7.4, '#7a4e30', { seg: 6, j: 0.2 });
-    for (let i = 0; i < 5; i++) {
-      const a = i * 1.7;
-      g.at(Math.cos(a) * 0.85, 6.4 + i * 0.5, Math.sin(a) * 0.85, g => {
-        g.s(1, 0.52, 1);
-        g.sph(1.3 - i * 0.12, i % 2 ? '#2f3f2c' : '#364834', { seg: 7, j: 0.16 });
-      });
+    const s = r.f(0, 30),
+      osa = (y: number): V3 => [0.25 * Math.sin(y * 0.4 + s) * (y / 8), y, 0.2 * Math.sin(y * 0.33 + s * 2) * (y / 8)];
+    pipe(g, [0, 0.3, 2.5, 5, 7, 8.4].map(osa), [0.27, 0.19, 0.16, 0.13, 0.09, 0.03], p => mx('#5a4434', '#a8683c', sst(1.6, 4.2, p[1])), {
+      seg: 6,
+      j: 0.1
+    });
+    // ploché vějíře chvojí na vodorovných větvích
+    for (let k = 0; k < 9; k++) {
+      const t = k / 8,
+        o = osa(lp(5, 8.3, t)),
+        a = k * 2.4 + s,
+        L = lp(1.45, 0, t ** 1.4),
+        R = lp(1.15, 0.7, t) * r.f(0.9, 1.12),
+        p: V3 = [o[0] + Math.cos(a) * L, o[1] + L * 0.22, o[2] + Math.sin(a) * L];
+      if (L > 0.2) pipe(g, [o, p], [0.055, 0.02], '#7a5038', { seg: 3 });
+      for (let i = 0; i < 9; i++) {
+        const q = (i / 9) * TAU + k,
+          l = R * r.f(0.8, 1.15),
+          w = l * 0.34,
+          c = dk('#4a6446', r.f(0.8, 1.2)),
+          A: V3 = [p[0], p[1] + R * 0.32, p[2]],
+          T: V3 = [p[0] + Math.cos(q) * l, p[1] - r.f(0, 0.16), p[2] + Math.sin(q) * l],
+          M: V3 = [p[0] + Math.cos(q) * l * 0.55, p[1] - 0.02, p[2] + Math.sin(q) * l * 0.55];
+        t3(g, A, [M[0] - Math.sin(q) * w, M[1], M[2] + Math.cos(q) * w], T, dk(c, 0.7), c, dk(c, 1.4));
+        t3(g, A, T, [M[0] + Math.sin(q) * w, M[1], M[2] - Math.cos(q) * w], dk(c, 0.7), dk(c, 1.4), c);
+      }
     }
-    void r;
   },
   topol(g, r) {
-    g.cyl(0.08, 0.2, 9, '#6d6352', { seg: 5, j: 0.2 });
+    const s = r.f(0, 30),
+      osa = (y: number): V3 => [0.2 * Math.sin(y * 0.35 + s) * (y / 10), y, 0.18 * Math.sin(y * 0.3 + s * 2) * (y / 10)];
+    pipe(
+      g,
+      [0, 0.3, 3, 6, 9.2].map(osa),
+      [0.26, 0.18, 0.14, 0.09, 0.015],
+      p => dk('#7a705e', 0.75 + 0.5 * nz(p[1] * 3 + s, Math.atan2(p[2], p[0]))),
+      { seg: 6 }
+    );
+    // větve míří strmě vzhůru
+    for (let i = 0; i < 12; i++) {
+      const o = osa(1.4 + i * 0.55),
+        a = i * 2.4 + s,
+        l = 0.75 * (1.1 - i * 0.05);
+      pipe(
+        g,
+        [o, [o[0] + Math.cos(a) * l * 0.7, o[1] + 0.8, o[2] + Math.sin(a) * l * 0.7], [o[0] + Math.cos(a) * l, o[1] + 1.9, o[2] + Math.sin(a) * l]],
+        [0.045, 0.025, 0.004],
+        '#6b5c48',
+        { seg: 3 }
+      );
+    }
     if (SEZ.list > 0.08)
-      for (let i = 0; i < 6; i++)
-        g.at(0, 2.6 + i * 1.35, 0, g => (g.s(0.62, 1.15, 0.62), g.sph(1.35 - i * 0.14, SEZ.barvy[i % SEZ.barvy.length], { seg: 7, j: 0.2 })), i);
-    else vetve(g, r, 14, 1.6, 8, 1.1, '#5f5342');
+      koruna(
+        g,
+        r,
+        Math.round(190 * SEZ.list) + 20,
+        t => {
+          const a = r() * TAU,
+            R = 1.05 * Math.sin(Math.min(1, t * 0.86 + 0.13) * PI) ** 0.55 * Math.sqrt(r.f(0.3, 1)),
+            p = osa(1.7 + t * 8.4);
+          return [p[0] + Math.cos(a) * R, p[1], p[2] + Math.sin(a) * R];
+        },
+        0.17,
+        0.34
+      );
   },
-  cypris(g) {
+  cypris(g, r) {
+    const s = r.f(0, 30),
+      n = 14;
     g.cyl(0.08, 0.13, 0.8, '#4a3826', { seg: 5 });
-    g.at(0, 0.5, 0, g =>
-      g.lathe(
-        [
-          [0.3, 0],
-          [0.82, 1.3],
-          [0.7, 3.4],
-          [0.35, 5.6],
-          [0.04, 7]
-        ],
-        '#2b3a28',
-        { seg: 7, j: 0.2, ao: 0.4 },
-        false
-      )
+    // sloup z plamenů větví, každý druhý ustupuje
+    patch(
+      g,
+      n,
+      7,
+      (u, v) => {
+        const i = Math.round(u * n) % n,
+          a = -(u * TAU + v),
+          q = Math.max(
+            0.02,
+            (v < 0.3 ? lp(0.34, 0.72, v / 0.3) : 0.72 * (1 - ((v - 0.3) / 0.72) ** 1.7)) * (i % 2 ? 0.74 : 1.1) * (0.86 + 0.3 * nz(i * 2 + s, v * 5))
+          );
+        return [Math.cos(a) * q, 0.45 + v * 6.6, Math.sin(a) * q];
+      },
+      (_, u, v) => dk('#3f5f3a', lp(0.55, 1.15, v) * (Math.round(u * n) % 2 ? 0.62 : 1.1)),
+      { wrap: true, j: 0.12 }
     );
   },
   saxaul(g, r) {
@@ -256,11 +360,21 @@ const DRUHY: Record<string, Druh> = {
         '#7c6b52',
         { seg: 4 }
       );
-      if (SEZ.list > 0.1) g.at(Math.cos(a + 0.5) * 1.05, 1.35, Math.sin(a + 0.5) * 1.05, g => g.sph(0.42, '#7f8256', { seg: 5, j: 0.2 }));
+    }
+    // místo listí tenké šedozelené metličky
+    for (let i = 0; i < 46; i++) {
+      const a = r() * TAU,
+        R = r.f(0.4, 1.25),
+        y = r.f(0.9, 1.7),
+        x = Math.cos(a) * R,
+        z = Math.sin(a) * R,
+        h = r.f(0.35, 0.8),
+        c = dk('#7f8256', r.f(0.75, 1.25));
+      t3(g, [x - 0.05, y, z], [x + 0.05, y, z + 0.04], [x + Math.cos(a) * 0.25, y + h, z + Math.sin(a) * 0.25], dk(c, 0.7), dk(c, 0.7), c);
     }
   },
   trava(g, r) {
-    const c = SEZ.obd === 2 ? ['#8f9150', '#7d8647'] : SEZ.obd === 1 ? ['#7f9048', '#8c9a50'] : ['#a08a58', '#8d784c'];
+    const c = SEZ.rost === 2 ? ['#8f9150', '#7d8647'] : SEZ.rost === 1 ? ['#7f9048', '#8c9a50'] : ['#a08a58', '#8d784c'];
     for (let i = 0; i < 7; i++) {
       const a = i * 0.9 + r.f(0, 0.5),
         h = r.f(0.4, 0.95),
@@ -428,8 +542,10 @@ function cesta(s: Estate, x: number, z: number, o = 2.5) {
 }
 const mokro = (V: [number, number, number, number][], x: number, z: number, o = 2) =>
   V.some(v => x > v[0] - o && x < v[2] + o && z > v[1] - o && z < v[3] + o);
-/** Celé okolí mapy. */
-export function obzor(s: Estate): THREE.Group {
+/** Stromy, které má i město. */
+const STROMY = new Set(['smrk', 'briza', 'topol', 'borovice', 'cypris', 'saxaul']);
+/** Celé okolí mapy. `q` je kvalita obrazu: rychlý obraz si vystačí s předlohami do dálky. */
+export function obzor(s: Estate, q = 2): THREE.Group {
   const G = new THREE.Group(),
     K = STAV[s.kraj!] || STAV.stred,
     r = rng(s.seed ^ 0x0b20),
@@ -454,40 +570,58 @@ export function obzor(s: Estate): THREE.Group {
     }
   }
   if (V.length && !s.led) G.add(voda(s, V));
-  // les, tráva a kameny jako kopie jedné předlohy
-  const sada = (
-    d: string,
-    kolik: number,
-    o: { od?: number; do?: number; kde?: 'SZ' | 'JV'; m?: [number, number]; y?: (x: number, z: number) => number; hust?: number } = {}
-  ) => {
-    const g = new GB(17);
-    DRUHY[d](g, rng(hashS(d)));
-    const od = o.od ?? 1.5,
-      dd = o.do ?? 44,
-      im = new THREE.InstancedMesh(g.build(), wmat({ snow: SEZ.snih * 0.75, mask: false, double: true }), kolik),
-      M = new THREE.Matrix4(),
-      Q = new THREE.Quaternion(),
-      p = new THREE.Vector3(),
-      q = new THREE.Vector3();
-    let k = 0;
-    for (let t = 0; t < kolik * 14 && k < kolik; t++) {
-      const x = r.f(-dd, s.w + dd),
-        z = r.f(-dd, s.h + dd),
-        v = Math.max(-x, x - s.w, -z, z - s.h);
-      if (v < od || r.ch(v / (dd * 1.7))) continue;
-      if (o.kde === 'SZ' && !(x < 0 || z < 0)) continue;
-      if (o.kde === 'JV' && (x < 0 || z < 0)) continue;
-      if (cesta(s, x, z) || mokro(V, x, z)) continue;
-      if (o.hust && n(x * 0.06, z * 0.06) < o.hust) continue;
-      Q.setFromAxisAngle(UP, r.f(0, 6));
-      const c = r.f(...(o.m ?? ([0.75, 1.45] as [number, number])));
-      im.setMatrixAt(k++, M.compose(p.set(x, o.y ? o.y(x, z) - 0.1 : 0, z), Q, q.set(c, c * r.f(0.85, 1.25), c)));
-    }
-    im.count = k;
-    im.castShadow = im.receiveShadow = true;
-    im.computeBoundingSphere();
-    G.add(im);
-  };
+  // les, tráva a kameny jako kopie jedné předlohy; blízko u hrany stojí stejné stromy jako ve městě.
+  // Kopie jsou po čtvercích, ať se nekreslí ty, které nejsou vidět
+  const blizko = q > 0 ? 15 : 0,
+    ctverec = 46,
+    dal = wmat({ snow: SEZ.snih * 0.75, mask: false, double: true }),
+    bliz = wmat({ snow: SEZ.snih * 0.8, mask: false, double: true, occl: true, stav: true }),
+    sada = (
+      d: string,
+      kolik: number,
+      o: { od?: number; do?: number; kde?: 'SZ' | 'JV'; m?: [number, number]; y?: (x: number, z: number) => number; hust?: number } = {}
+    ) => {
+      const tvar: Record<string, THREE.BufferGeometry> = {},
+        L: Record<string, THREE.Matrix4[]> = {},
+        od = o.od ?? 1.5,
+        dd = o.do ?? 44,
+        Q = new THREE.Quaternion(),
+        p = new THREE.Vector3(),
+        s3 = new THREE.Vector3();
+      let k = 0;
+      for (let t = 0; t < kolik * 14 && k < kolik; t++) {
+        const x = r.f(-dd, s.w + dd),
+          z = r.f(-dd, s.h + dd),
+          v = Math.max(-x, x - s.w, -z, z - s.h);
+        if (v < od || r.ch(v / (dd * 1.7))) continue;
+        if (o.kde === 'SZ' && !(x < 0 || z < 0)) continue;
+        if (o.kde === 'JV' && (x < 0 || z < 0)) continue;
+        if (cesta(s, x, z) || mokro(V, x, z)) continue;
+        if (o.hust && n(x * 0.06, z * 0.06) < o.hust) continue;
+        Q.setFromAxisAngle(UP, r.f(0, 6));
+        const c = r.f(...(o.m ?? ([0.75, 1.45] as [number, number]))),
+          b = v < blizko && STROMY.has(d),
+          e = b ? 0.62 + c * 0.32 : c;
+        (L[`${b ? 1 + (k % 2) : 0}|${Math.floor(x / ctverec)}|${Math.floor(z / ctverec)}`] ||= []).push(
+          new THREE.Matrix4().compose(p.set(x, o.y ? o.y(x, z) - 0.1 : 0, z), Q, s3.set(e, e * r.f(0.88, 1.18), e))
+        );
+        k++;
+      }
+      for (const [kl, M] of Object.entries(L)) {
+        const j = +kl[0];
+        if (!tvar[j]) {
+          const g = new GB(17 + j);
+          if (j) addProp(g, d as PropKind, hashS(d) + j * 31);
+          else DRUHY[d](g, rng(hashS(d)));
+          tvar[j] = g.build();
+        }
+        const im = new THREE.InstancedMesh(tvar[j], j ? bliz : dal, M.length);
+        M.forEach((m, i) => im.setMatrixAt(i, m));
+        im.castShadow = im.receiveShadow = true;
+        im.computeBoundingSphere();
+        G.add(im);
+      }
+    };
   const kopce = (
     vys: (x: number, z: number, v: number) => number,
     bar: (x: number, y: number, z: number, s: number) => THREE.Color,
@@ -536,7 +670,7 @@ export function obzor(s: Estate): THREE.Group {
     trava = (t: number) =>
       zem[0]
         .clone()
-        .lerp(zem[3], SEZ.obd === 2 ? 0.8 : SEZ.obd === 1 ? 0.45 : 0)
+        .lerp(zem[3], SEZ.rost === 2 ? 0.8 : SEZ.rost === 1 ? 0.45 : 0)
         .lerp(zem[1], t);
   const udelej: Record<Obzor, (hl: boolean) => void> = {
     tajga(hl) {
@@ -661,7 +795,7 @@ export function obzor(s: Estate): THREE.Group {
     },
     mesto() {
       G.add(predmesti(s, r));
-      sada(SEZ.obd === 0 || s.kraj === 'sever' ? 'smrk' : 'briza', 90, { kde: 'JV' });
+      sada(SEZ.rost === 0 || s.kraj === 'sever' ? 'smrk' : 'briza', 90, { kde: 'JV' });
       sada('topol', 60, { do: 30 });
       sada('trava', 200, { do: 24 });
     }

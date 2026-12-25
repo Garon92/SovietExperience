@@ -29,3 +29,7 @@ export const KOZICH = `{ float t=torso(b,.22)-fold(b,3.)*.7; r=U(r,vec2(t*.85,20
 export const PARKA = (s: number) =>
   `{ float t=torso(b,.24)-fold(b,${s}.)*1.15; r=U(r,vec2(t*.80,20.)); r=U(r,vec2(lega(b,t-.02,.20),20.)); r=U(r,vec2(stand(b,-1.28,.34,.86,.10,.12)-fold(b*1.6,2.)*.25,21.)); r=U(r,vec2(furc(b,-1.18,1.12,.30,.62)*.75,24.)); }`;
 export const BUNDA = `{ float t=torso(b,.08)-fold(b,5.)*.8; r=U(r,vec2(t*.82,20.)); r=U(r,vec2(max(t-.03,abs(b.x-.05-.03*sin(b.y*3.))-.035),22.)); r=U(r,vec2(lapel(b,t,.62,.20,.74,.085)*.82,21.)); }`;
+/** Svetr s rolákem: v něm je, kdo nemá kabát. */
+export const SVETR = `{ float t=torso(b,.05)-fold(b,6.)*.45; r=U(r,vec2(t*.84,20.)); r=U(r,vec2(stand(b,-1.36,.17,.66,.10,.085)-.016*abs(sin(atan(b.x,b.z+.3)*22.)),21.)); }`;
+/** Gumový plášť a ochranný oblek. */
+export const PLAST = (s: number) => `{ float t=torso(b,.19)-fold(b,${s}.)*1.05; r=U(r,vec2(t*.80,20.)); r=U(r,vec2(lega(b,t-.01,.22),21.)); }`;

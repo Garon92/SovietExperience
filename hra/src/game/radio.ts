@@ -1,4 +1,5 @@
 // Rádio: co je odkud slyšet a k čemu to je. V noci a z rozsvícených měst se vlny nesou dál.
+import { tady } from './stanice';
 import type { Hra } from './base';
 import { S, cityS, clamp, dnes, has, pouzij, storm, sviti } from '../core/state';
 import { R } from '../core/rng';
@@ -17,13 +18,13 @@ const vysilac = () => !!S.moc?.st.some(q => q.id === 'vysilac' && q.hotovo);
 /** Z čeho se dá poslouchat: rádio v batohu, doma i vysílačka nebo rádio ve skladu, na cestě to v autě. */
 export const prijimac = (G: Hra) =>
   has(S.inv, 'radio') > 0 ||
-  (G.isHome() && (has(S.store, 'radio') > 0 || (cityS().stations.vysilacka || 0) > 0)) ||
+  (G.isHome() && (has(S.store, 'radio') > 0 || tady(G, 'vysilacka') > 0)) ||
   (!G.floor && autaTu().some(a => a.up.includes('radio')));
 export const prehravac = (G: Hra) => has(S.inv, 'magnetofon') > 0 || (G.isHome() && has(S.store, 'magnetofon') > 0);
 /** Jak čistě je kraj slyšet (0–1) a proč. */
 export function signal(G: Hra, k: string): { s: number; km: number; rad: [string, string, number?][] } {
   const km = kmM(S.city, HLAVNI[k]),
-    v = G.isHome() ? cityS().stations.vysilacka || 0 : 0,
+    v = tady(G, 'vysilacka'),
     noc = tma(),
     svit = sviti(HLAVNI[k]),
     dosah = (620 + v * 430) * (1 + noc * 0.55) * (svit ? 1.6 : 1) * (1 - storm() * 0.35),

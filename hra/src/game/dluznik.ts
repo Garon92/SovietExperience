@@ -1,7 +1,8 @@
 // Směnky: cizí dluhy se dají levně koupit a vymáhat. Dlužník bydlí v některém bytě tady ve městě.
+import { jmeno } from '../data/jmena';
 import { S, cityS, dayN } from '../core/state';
 import { rng, hash } from '../core/rng';
-import { ic } from '../ui/kit';
+import { misto } from '../data/mista';
 import { T } from '../ui/rozhovor';
 export interface Smenka {
   id: string;
@@ -12,9 +13,8 @@ export interface Smenka {
   key?: string;
   do: number;
 }
-const J = ['Rodion', 'Valentina', 'Arkadij', 'Zinaida', 'Prochor', 'Raisa', 'Demjan', 'Marfa', 'Filip', 'Ludmila', 'Gleb', 'Inna'];
 /** Najde byt, kde dlužník bydlí; nastaví ji hra při startu. */
-export const kdeBydli = { byt: (): string => '' };
+export const kdeBydli = { byt: (): string => '', kde: (key: string): string => key && '' };
 export const dluznik = {
   nabidka(): Smenka[] {
     const c = cityS(),
@@ -24,7 +24,14 @@ export const dluznik = {
     c.smenD = d;
     c.smen = [...Array(2)].map((_, i) => {
       const k = Math.round((r.f(60, 260) * (1 + S.lvl / 8)) / 10) * 10;
-      return { id: 's' + d + i, kdo: r.pick(J), kolik: k, za: Math.round((k * r.f(0.22, 0.5)) / 5) * 5, mesto: S.city, do: d + 20 };
+      return {
+        id: 's' + d + i,
+        kdo: jmeno(c.kraj || 'stred', r.ch(0.5), r).split(' ')[0],
+        kolik: k,
+        za: Math.round((k * r.f(0.22, 0.5)) / 5) * 5,
+        mesto: S.city,
+        do: d + 20
+      };
     });
     return c.smen!;
   },
@@ -39,24 +46,34 @@ export const dluznik = {
     const c = cityS();
     c.smen = c.smen!.filter(x => x !== s);
     this.moje().push({ ...s, key });
-    c.tips.push({ key, ic: 'coin' });
     return '';
   },
-  html(cz: (v: number) => string): string {
-    const M = this.moje(),
-      N = this.nabidka();
-    return (
-      M.map(
+  /** Kdo dluží hráči a kde ho najde. */
+  htmlMoje(cz: (v: number) => string): string {
+    return this.moje()
+      .map(
         s =>
-          `<div class="zak" style="grid-template-columns:1fr auto"><b>${s.kdo}</b><small style="grid-column:1">${s.mesto === S.city ? 'bydlí na mapě u mince' : 'v jiném městě'}</small><span class="od" style="grid-column:2">${cz(s.kolik)} ₽</span></div>`
-      ).join('') +
-      N.map(
+          `<div class="zak" style="grid-template-columns:1fr auto"><b>${s.kdo}</b><small style="grid-column:1">${s.mesto === S.city ? (s.key && kdeBydli.kde(s.key)) || 'bydlí tady ve městě' : 'bydlí jinde: ' + misto(s.mesto)?.cs}</small><span class="od" style="grid-column:2">${cz(s.kolik)} ₽</span></div>`
+      )
+      .join('');
+  },
+  /** Cizí dluhy na prodej. */
+  htmlNabidka(cz: (v: number) => string): string {
+    return this.nabidka()
+      .map(
         (s, i) =>
-          `<div class="zak" style="grid-template-columns:1fr auto;opacity:.92" ${T('Cizí dluh', 'Koupíš papír, zbytek si vymůžeš.', [['dluží', cz(s.kolik) + ' ₽', 1]] as any)}><b>${s.kdo} dluží ${cz(s.kolik)} ₽</b><small style="grid-column:1">směnka na prodej</small><button class="bt" style="grid-column:2" data-smen="${i}" ${S.rub >= s.za ? '' : 'disabled'}>${cz(s.za)} ₽</button></div>`
-      ).join('')
-    );
+          `<div class="zak" style="grid-template-columns:1fr auto;opacity:.92" ${T('Cizí dluh', 'Koupíš papír a peníze si pak vybereš u dlužníka doma. Bydlí tady ve městě.', [['dluží', cz(s.kolik) + ' ₽', 1]] as any)}><b>${s.kdo} dluží ${cz(s.kolik)} ₽</b><small style="grid-column:1">směnka na prodej</small><button class="bt" style="grid-column:2" data-smen="${i}" ${S.rub >= s.za ? '' : `disabled ${T('Koupit', 'Na to nemáš peníze.', [['zaplatíš', cz(s.za) + ' ₽', -1]] as any)}`}>Koupit za ${cz(s.za)} ₽</button></div>`
+      )
+      .join('');
+  },
+  /** Konec dluhu, ať už se zaplatil, nebo zmizel i s dlužníkem. Vrátí, co na směnce stálo. */
+  zrus(id?: string): number {
+    const s = id && (S.smenky || []).find(x => x.id === id);
+    if (!s) return 0;
+    S.smenky = S.smenky!.filter(x => x !== s);
+    cityS().tips = cityS().tips.filter(t => t.key !== s.key);
+    return s.kolik;
   },
   /** Bydlí v tomhle bytě někdo, kdo mi dluží? */
   tady: (key: string): Smenka | undefined => (S.smenky || []).find(s => s.mesto === S.city && s.key === key)
 };
-void ic;

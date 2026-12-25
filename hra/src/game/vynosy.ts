@@ -7,6 +7,7 @@ import type { BK } from '../world/panelak';
 import { zrusUc } from './ucinky';
 import { povest } from './rezie';
 import { slysel } from './obchod';
+import { lezi, pridejZdravi, zivoty } from './parta';
 interface Vynos {
   /** jedna věta do vysvětlivky */ t: string;
   /** věci za den */ L?: [string, number][];
@@ -32,7 +33,12 @@ export const VYNOS: Partial<Record<BK, Vynos>> = {
     t: 'léky a rychlejší hojení',
     L: [['obvaz', 1]],
     ob: [3, 'penicilin', 1],
-    f: (_, c) => c.crew.forEach(q => q.zran && (q.hp = Math.min(60, (q.hp || 30) + 15)))
+    f: (G, c) => {
+      for (const q of c.crew) {
+        if (lezi(q)) q.zran! -= 720;
+        else if (q.hp) pridejZdravi(G, q, zivoty(q) * 0.5);
+      }
+    }
   },
   urad: { t: 'propustky a dobré jméno', ob: [5, 'propustka', 1], f: () => povest('m', 1) },
   hotel: {
@@ -75,7 +81,7 @@ export const VYNOS: Partial<Record<BK, Vynos>> = {
   elektrarna: { t: 'proud pro celý dvůr' },
   laborator: { t: 'elektronky a čipy', ob: [2, 'elektronka', 1], ob2: [5, 'cip', 1], f: G => G.xp(10) },
   veznice: { t: 'dráty a klid v okolí', L: [['drat', 1]] },
-  benzinka: { t: 'nafta každý den', L: [['ropa', 2]] }
+  benzinka: { t: 'nafta každý den a občas kanystr benzínu', L: [['ropa', 2]], ob: [2, 'kanystr', 1] }
 };
 const NAHODA = ['tusonka', 'sul', 'mydlo', 'baterie', 'prkna', 'latka', 'cement', 'lozisko', 'guma', 'papir', 'trubka', 'kompot'];
 function prachy(n: number, kdo: string, N: string[]) {
@@ -115,7 +121,7 @@ export function ctvrtTady(G: Hra) {
   G.c.met[k] = 1;
   stat('ctvrti');
   const zb = L.filter(p => !G.c.met['ctv:' + p.x0 + ',' + p.z0]).length;
-  G.ui.ctvrt(q.cs, zb ? `ještě ${zb} ${zb === 1 ? 'čtvrť' : zb < 5 ? 'čtvrti' : 'čtvrtí'}` : 'znáš celé město');
+  G.ui.ctvrt(q.cs, zb ? `neznáš ještě ${zb} ${zb === 1 ? 'čtvrť' : zb < 5 ? 'čtvrti' : 'čtvrtí'} města` : 'znáš celé město');
   G.xp(zb ? 8 : 45);
   if (!zb) {
     povest('m', 3);

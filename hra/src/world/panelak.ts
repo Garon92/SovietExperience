@@ -1,7 +1,7 @@
 // Skořápky domů. Staví se lokálně: x podél délky, y nahoru, z ke průčelí; kreslí se jen strany, které kamera vidí.
 import { GB } from '../render/geo';
-import { rng, Rng, clamp } from '../core/rng';
-import { Tpl, runs, hasWindow, Run } from './plan';
+import { rng, Rng } from '../core/rng';
+import { Tpl, runs, hasWindow } from './plan';
 export const FH = 2.8;
 export type BK =
   | 'p5'
@@ -460,7 +460,7 @@ export const drift = (g: GB, r: Rng, x: number, z: number, w: number, d: number,
           s = Math.max(0, 1 - u * u);
         return [x + u * w, h * s * Math.pow(1 - v, 1.5) * (1 + 0.22 * Math.sin(a * 2.3 + w * 9)), z + v * d * (0.55 + 0.45 * s)];
       };
-      g.quad(H(i, j + 1), H(i + 1, j + 1), H(i + 1, j), H(i, j), '#b4c0ca', { j: 0.02 });
+      g.quad(H(i, j + 1), H(i + 1, j + 1), H(i + 1, j), H(i, j), '#b4c0ca', { j: 0.02, e: -7 });
     }
   void r;
 };

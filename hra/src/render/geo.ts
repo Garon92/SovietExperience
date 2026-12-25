@@ -245,6 +245,25 @@ export class GB {
     }
     return this;
   }
+  /** Ústí komínů (x, y, z, síla, kouří?). Kouř sám kreslí `kour.ts`. */ koure: [number, number, number, number, boolean][] = [];
+  kour(x: number, y: number, z: number, k: number, on = true) {
+    v.set(x, y, z).applyMatrix4(this.M);
+    this.koure.push([v.x, v.y, v.z, k, on]);
+    return this;
+  }
+  /** Živý plamen: obdélník čelem ke kameře, hoří v shaderu (viz `materials.ts`). Spodek je v bodě x, y, z. */
+  plamen(x: number, y: number, z: number, w: number, h: number, seed = 0) {
+    v.set(x, y, z).applyMatrix4(this.M);
+    const k = this.M.getMaxScaleOnAxis(),
+      s = Math.abs(seed * 7.31) % 19;
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      this.pos.push(v.x, v.y, v.z);
+      this.nor.push(0, 1, 0);
+      this.col.push(w * k, h * k, 1);
+      this.emi.push(100 + i * 20 + s);
+    }
+    return this;
+  }
   get tris() {
     return this.pos.length / 9;
   }

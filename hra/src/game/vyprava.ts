@@ -1,13 +1,13 @@
 // Výpravy: parta vyrazí bez hráče, za den dva se vrátí s nákladem, zprávou, nebo s obvazem na hlavě.
 import type { Hra } from './base';
-import { S, Crew, City, add, mk, um, cesta, dayN, stat, clamp, spend } from '../core/state';
+import { S, Crew, City, add, mk, um, cesta, dayN, stat, clamp, it, take } from '../core/state';
 import { maRys } from './lide';
 import { ITEMS } from '../data/items';
 import { misto } from '../data/mista';
 import { R } from '../core/rng';
 import type { Dov } from '../data/postava';
-import { platny } from './domov';
-import { roste } from './parta';
+import { platny, proLidi } from './domov';
+import { roste, ulehl } from './parta';
 import { objevU } from './cestuj';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
@@ -67,12 +67,12 @@ export function vysli(G: Hra, t: TypV, L: Crew[]): string {
   if (!L.length || L.length > 3) return 'Pošli jednoho až tři';
   if (L.some(q => !platny(q))) return 'Někdo stůně';
   const jidla = L.length * VYPRAVY[t].dni,
-    f = S.store.filter(s => ITEMS[s.i].food).sort((a, b) => ITEMS[a.i].val - ITEMS[b.i].val);
+    f = proLidi().sort((a, b) => it(a).val - it(b).val);
   if (f.reduce((a, s) => a + s.n, 0) < jidla) return `Na cestu chtějí ${jidla}× jídlo`;
   let n = jidla;
   for (const s of f) {
     const k = Math.min(n, s.n);
-    spend([S.store], s.i, k);
+    take(S.store, s, k);
     if ((n -= k) <= 0) break;
   }
   const v: Vyprava = { id: 'v' + Math.floor(S.t), typ: t, kdo: L.map(q => q.id), m: S.city, do: dayN() + VYPRAVY[t].dni };
@@ -110,7 +110,7 @@ export function denVyprav(G: Hra, N: string[]) {
         sum.set(w, (sum.get(w) || 0) + 1);
       }
       for (const [i, n] of sum) add(sk, mk(i, n, 20));
-      const vec = [...sum].sort((a, b) => ITEMS[b[0]].val * b[1] - ITEMS[a[0]].val * a[1]).slice(0, 3);
+      const vec = [...sum].sort((a, b) => ITEMS[b[0]].val * b[1] - ITEMS[a[0]].val * a[1]).slice(0, 6);
       N.push(
         `${jm} se vrátil${L.length > 1 ? 'i' : L[0].f ? 'a' : ''}: ` + (vec.map(([i, n]) => `${n}× ${ITEMS[i].cs.toLowerCase()}`).join(', ') || 'nic')
       );
@@ -125,7 +125,7 @@ export function denVyprav(G: Hra, N: string[]) {
     }
     if (zle) {
       const q = R.pick(L);
-      if (!maRys(q as any, 'hrdina')) q.zran = S.t + (um('lecHoji') ? 720 : 2160);
+      if (!maRys(q as any, 'hrdina')) ulehl(G as any, q, um('lecHoji') ? 720 : 2160);
       N.push(`${q.name} ${q.f ? 'přišla' : 'přišel'} s obvazem`);
     }
     roste(G as any, L, 18 + V.dni * 10);

@@ -742,7 +742,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
     }
   },
   ropna: {
-    cs: 'Ropné pole',
+    cs: 'Naftové pole',
     min: [50, 42],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
@@ -929,7 +929,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r;
       m.dlazba(X + 2, Z + 2, X + 22, Z + 20, 230);
-      m.vec('rampa', X + 11, Z + 10, 0, { on: true });
+      m.vec('rampa', X + 11, Z + 10, 0, { txt: 'bez' });
       const a = m.dum('hangar', X + 26, Z + 4, 0),
         b = m.dum('laborator', X + W - 30, Z + H - 15, 0);
       m.vec('antena_talir', X + W - 7, Z + 8, 0, { on: true });

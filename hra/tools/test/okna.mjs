@@ -1,0 +1,134 @@
+// Otevře všechna okna hry v různých velikostech obrazovky a hlídá, že se otevřou a že z nich nic nečouhá.
+//   node tools/build.mjs --robot && node tools/test/okna.mjs [okno…]
+import { open } from '../drive.mjs';
+import path from 'node:path';
+const K = path.join(import.meta.dirname, '../..'),
+  chci = process.argv.slice(2),
+  stavba = 'if (!se.ui.st.on) se.ui.yard();',
+  OKNA = {
+    batoh: `se.ui.cmd('bag')`,
+    dilna: 'se.ui.dilna()',
+    vybava: `se.ui.dilna('vybava')`,
+    domov: 'se.ui.base()',
+    lide: `se.ui.base('lide')`,
+    vchody: `se.ui.base('domy')`,
+    hrnec: 'se.ui.hrnec()',
+    postava: `se.ui.cmd('postava')`,
+    uroven: 'se.S.pts = 2; se.ui.level()',
+    mesto: `se.ui.map('mesto')`,
+    zeme: `se.ui.map('zeme')`,
+    moc: `se.ui.cmd('moc')`,
+    cas: 'se.ui.rest()',
+    zapisnik: `se.ui.cmd('zapisnik')`,
+    radio: `se.ui.cmd('radio')`,
+    nastaveni: 'se.ui.menu()',
+    klavesy: `se.ui.menu(); document.querySelector('#wn [data-kl]').click()`,
+    trziste: 'se.ui.trh()',
+    vykup: `se.ui.trh('vykup')`,
+    zakazky: `se.ui.trh('zakazky')`,
+    autoplac: 'se.ui.auta()',
+    vrak: `se.ui.auta((se.S.auta || []).filter(a => a.vrak).sort((a, b) => (b.t === 'zil' ? 1 : 0) - (a.t === 'zil' ? 1 : 0))[0]?.id)`,
+    nastenka: 'se.ui.board()',
+    zpravy: `se.ui.news([...'abcdefgh'].map(x => x.repeat(30)), 'DEN 5')`,
+    sirena: `se.ui.siren({ atk: 40, def: 30, n: 7, f: 'zlodeji' }, () => {}, () => {})`,
+    vchod: `se.ui.captured(Object.keys(se.G.c.houses)[0] || '0/0')`,
+    pad: 'se.ui.dead()',
+    stavba,
+    sablony: stavba + `se.ui.st.cmd('c:sab')`,
+    vyzkum: stavba + `se.ui.st.cmd('vy')`,
+    prehled: stavba + `se.ui.st.cmd('pr')`,
+    stroj: stavba + 'se.ui.st.machine(se.G.yard.y.m[0])'
+  };
+/** Běží ve stránce: vypíše, co je mimo obrazovku nebo useknuté a nedá se k tomu dorolovat. */
+function useknute() {
+  const o = new Set(),
+    H = innerHeight,
+    W = innerWidth;
+  for (const w of document.querySelectorAll('#wn .w, #st')) {
+    if (!w.offsetWidth) continue;
+    const r = w.getBoundingClientRect();
+    if (r.bottom > H + 2 || r.top < -2 || r.right > W + 2 || r.left < -2) o.add('okno přesahuje obrazovku');
+    for (const e of w.querySelectorAll('*')) {
+      if (e.children.length && !/^(BUTTON|KBD|INPUT)$/.test(e.tagName)) continue;
+      const b = e.getBoundingClientRect();
+      if (b.width < 3 || b.height < 3 || getComputedStyle(e).visibility === 'hidden') continue;
+      let roluje = false,
+        skryl = null;
+      for (let a = e.parentElement; a && a !== w.parentElement; a = a.parentElement) {
+        const c = getComputedStyle(a),
+          p = c.overflowX + c.overflowY;
+        if (/auto|scroll/.test(p)) {
+          roluje = true;
+          break;
+        }
+        const ar = a.getBoundingClientRect();
+        if (/hidden|clip/.test(p) && !skryl && (b.top >= ar.bottom - 2 || b.left >= ar.right - 2)) skryl = a;
+      }
+      const t = String(e.textContent || e.tagName)
+          .trim()
+          .slice(0, 30),
+        karta = e.parentElement.closest('.cd, .pp, .tm, .dk, .slip');
+      // co patří na kartu, to z ní nesmí čouhat, ani když se celé okno posouvá
+      if (karta && w.contains(karta) && !/absolute|fixed/.test(getComputedStyle(e).position)) {
+        const k = karta.getBoundingClientRect();
+        let volne = false;
+        for (let a = e.parentElement; a && a !== karta.parentElement; a = a.parentElement)
+          volne ||=
+            /auto|scroll|hidden|clip/.test(getComputedStyle(a).overflowX + getComputedStyle(a).overflowY) ||
+            /absolute|fixed/.test(getComputedStyle(a).position);
+        if (!volne && (b.bottom > k.bottom + 2 || b.right > k.right + 2)) o.add('čouhá z karty: ' + t);
+      }
+      // text nesmí být useknutý z boku, ani v okně, které se posouvá dolů
+      if (t && e.textContent.trim() && getComputedStyle(e).textOverflow !== 'ellipsis')
+        for (let a = e.parentElement; a && a !== w.parentElement; a = a.parentElement) {
+          const c = getComputedStyle(a);
+          if (c.overflowX === 'visible') continue;
+          // rozhraní se na velké obrazovce zvětšuje, šířky prvků jsou v původní míře
+          const ar = a.getBoundingClientRect(),
+            kraj = ar.left + (a.clientLeft + a.clientWidth) * (ar.width / a.offsetWidth);
+          if (c.textOverflow !== 'ellipsis' && b.right > kraj + 1.5) o.add(`useknuté zprava o ${Math.round(b.right - kraj)}: ${t}`);
+          break;
+        }
+      if (roluje) continue;
+      if (b.bottom > H + 2 || b.right > W + 2 || b.top < -2 || b.left < -2) o.add('mimo obrazovku: ' + t);
+      else if (skryl) o.add('useknuté: ' + t);
+    }
+  }
+  return [...o].slice(0, 5);
+}
+let vad = 0,
+  oken = 0;
+await Promise.all(
+  [
+    [1512, 860],
+    [1280, 640],
+    [1920, 1000]
+  ].map(async ([w, h]) => {
+    const p = await open(`file://${K}/.tmp/robot.html?auto=hornik&seed=777&q=0`, { w, h, limit: 100000, jenTohle: true }),
+      vada = (n, t) => (vad++, console.log(`VADA ${w}×${h} ${n}: ${t}`));
+    try {
+      await p.until('!!(window.bohaty && window.se && se.G && se.G.me && !se.G.lock)', 40000);
+      await p.eval('se.S.goals.uvod = 1; window.bezOken = 1; window.bohaty(0.62); 1');
+      await p.wait(900);
+      for (const [n, js] of Object.entries(OKNA)) {
+        if (chci.length && !chci.includes(n)) continue;
+        await p.eval(`(() => { se.ui.close(); if (se.ui.st.on && !${js.startsWith(stavba)}) se.ui.st.cmd('x'); ${js}; return 1 })()`);
+        // z domu se na dvůr nejdřív jde, a jak dlouho to trvá, záleží na počítači
+        if (js.startsWith(stavba)) await p.until('se.ui.st.on', 8000).catch(() => 0);
+        await p.wait(js.startsWith(stavba) || /map/.test(js) ? 800 : 350);
+        oken++;
+        if (!(await p.eval(js === stavba ? 'se.ui.st.on' : `!!se.ui.cur || se.ui.st.on || !!document.querySelector('.dd, #dead, #wn.on')`)))
+          vada(n, 'neotevřelo se');
+        for (const t of JSON.parse(await p.eval(`JSON.stringify((${useknute})())`))) vada(n, t);
+      }
+      for (const t of JSON.parse(await p.eval('JSON.stringify(Object.keys(window.O?.chyby || {}))'))) vada('konzole', t.slice(0, 300));
+      for (const t of JSON.parse(await p.eval('JSON.stringify([...(window.chybiIkony || [])])'))) vada('chybí ikona', t);
+    } catch (e) {
+      vada('spadlo', String(e).slice(0, 300));
+    } finally {
+      await p.close();
+    }
+  })
+);
+console.log(`${oken} oken, ${vad} vad`);
+process.exit(vad ? 1 : 0);

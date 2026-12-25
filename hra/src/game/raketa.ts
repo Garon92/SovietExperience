@@ -2,7 +2,7 @@
 import type { Hra } from './base';
 import { S, add, mk, stat } from '../core/state';
 import { obecM } from '../data/mista';
-import { DRUZICE, MAX_DRUZ, START, MAPY } from '../data/raketa';
+import { DRUZICE, MAX_DRUZ, START, MAPY, rampaTxt } from '../data/raketa';
 import type { DruzId } from '../data/raketa';
 import { poRuce } from './obchod';
 import { zPoRuky } from './doprava';
@@ -19,16 +19,14 @@ export const rak = () => (S.moc.rak ||= { dano: {}, n: 0, dru: {} });
 export const uRampy = () => !!rampaS() && obecM(S.city) === rampaS()!.m;
 export const chybi = (i: string, n: number) => Math.max(0, n - (rak().dano[i] || 0));
 export const nalozeno = () => START.every(([i, n]) => !chybi(i, n));
-/** Raketa na rampě stojí před prvním startem, a pak pokaždé, když jsou zase všechny díly. */
-export const stojiRaketa = () => {
-  const q = S.moc?.rak;
-  return !q || !q.n || (q.dano.dil_rak || 0) >= START[0][1];
-};
-/** Srovná rampu ve městě s tím, jestli na ní raketa je. */
-export function ukazRaketu(G: Hra, je = stojiRaketa()) {
-  const p = G.city.props.find(p => (p.k as string) === 'rampa' && !p.off);
-  if (!p || (p.txt === 'bez') === !je) return p;
-  p.txt = je ? undefined : 'bez';
+/** Kolik dílů rakety na rampě stojí. */
+export const dilu = () => Math.min(START[0][1], S.moc?.rak?.dano.dil_rak || 0);
+/** Srovná rampu ve městě s tím, kolik dílů rakety na ní je. */
+export function ukazRaketu(G: Hra, n = dilu()) {
+  const p = G.city.props.find(p => (p.k as string) === 'rampa' && !p.off),
+    t = rampaTxt(n);
+  if (!p || p.txt === t) return p;
+  p.txt = t;
   G.view.rechunk(p);
   return p;
 }
@@ -52,7 +50,6 @@ export function navezRaketu(G: Hra): number {
   return k;
 }
 export const druhu = (id: DruzId) => rak().dru[id] || 0;
-export const vsechnyDruzice = () => DRUZICE.every(d => druhu(d.id) >= MAX_DRUZ);
 /** Odečte náklad a připíše, co start přinesl. Film se pouští až potom, aby o start nešlo přijít. */
 export function odpal(G: Hra, id: DruzId): { n: number; stupen: number } | null {
   if (!uRampy() || !nalozeno()) return null;

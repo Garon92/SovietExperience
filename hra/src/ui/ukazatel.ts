@@ -1,4 +1,5 @@
 // Myš nad světem: co pod ní je, rohy na zemi kolem toho, správný kurzor a cedulka. V boji ukáže i cenu kroku.
+import { jmeno } from '../game/people';
 import * as THREE from 'three';
 import type { Ui } from './ui';
 import type { Unit } from '../game/units';
@@ -8,8 +9,9 @@ import { S, maxHp, weapon, it } from '../core/state';
 import { JOBS } from '../data/rules';
 import { FR } from '../data/moc';
 import { ic } from './kit';
+import { lezi, stavZdravi } from '../game/parta';
 import { stavStroje } from './stroj';
-import { LOZ_CS, Lozisko } from '../data/vyroba';
+import { LOZ_CS, NA_HALDE, Lozisko } from '../data/vyroba';
 
 /** Co leží pod bodem na obrazovce. Podle téhož se rozhoduje i kliknutí. */
 export interface Cil {
@@ -194,11 +196,11 @@ export class Ukazatel {
       this.rohy(c.h.x, c.h.z, 3, 3, Y, BARVY.stroj);
       const h = c.h as { x: number; z: number; k: Lozisko; q?: number };
       say = () => ({
-        ic: ic('hammer'),
+        ic: ic(NA_HALDE[h.k]?.ic || 'hammer'),
         h: LOZ_CS[h.k] || 'Halda',
-        p: 'Dá se kopat rukama, nebo k ní postav rypadlo.',
+        p: 'Ber to rukama, nebo hned vedle postav rypadlo.',
         r: h.q && h.q > 1 ? [['bohaté', '×' + String(h.q).replace('.', ',')] as [string, string]] : [],
-        d: 'Klik: kopat.'
+        d: 'Klik: ' + (NA_HALDE[h.k]?.l || 'kopat').toLowerCase() + '.'
       });
     } else if (G.lvl.in(c.x, c.z) && G.lvl.mine(() => G.lvl.free(c.x, c.z)) && (!G.floor || G.sees(c))) {
       k = 'z' + c.x + ',' + c.z;
@@ -220,7 +222,7 @@ export class Ukazatel {
       const f = say;
       this.ceka = window.setTimeout(
         () => {
-          if (this.klic === k && this.p && !ui.cur) ui.tip?.say(f(), this.p[0], this.p[1], !!F && k[0] === 'u');
+          if (this.klic === k && this.p && !ui.cur) ui.tip?.say(f(), this.p[0], this.p[1], !!F && k[0] === 'u', f);
         },
         F ? 120 : 320
       );
@@ -249,8 +251,9 @@ export class Ukazatel {
       return {
         ic: ic('hand'),
         h: q.name,
-        p: q.zran && q.zran > S.t ? 'Je zraněný člověk z tvé party.' : 'Tvoje parta.',
+        p: lezi(q) ? 'Je z tvé party a stůně.' : 'Tvoje parta.',
         r: [
+          ...(lezi(q) ? [] : [['životy', stavZdravi(G, q).join(' / ')] as [string, string]]),
           ['práce', JOBS[q.job]?.[0] || 'jde s tebou'],
           ['nálada', q.mood > 1 ? 'dobrá' : q.mood < -1 ? 'špatná' : 'ujde', q.mood > 1 ? 1 : q.mood < -1 ? -1 : 0]
         ]
@@ -260,7 +263,7 @@ export class Ukazatel {
       c = n.c;
     return {
       ic: ic('talk'),
-      h: zn ? n.name : 'Cizí člověk',
+      h: jmeno(n),
       s: n.trader ? 'obchoduje' : '',
       p: c?.fr && zn && FR[c.fr] ? FR[c.fr].cs + '.' : '',
       r:

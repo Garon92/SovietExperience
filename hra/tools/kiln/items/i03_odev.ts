@@ -1,7 +1,7 @@
 // Oblečení a výstroj – tesané z SDF hmoty.
 import * as THREE from 'three';
 import { I } from './reg';
-import { M, mod, tin, steel, iron, alu, brass, paint as pmet, wood, leather, cloth, rubber, bake, plast } from './mats';
+import { M, mod, steel, iron, brass, paint as pmet, leather, cloth, rubber, bake } from './mats';
 import {
   puv,
   hitS,
@@ -12,27 +12,19 @@ import {
   ext,
   shp,
   sweep,
-  rope,
   rbox,
   surf,
   sdf,
   split,
   sd,
-  puff,
-  round,
   warp,
-  crease,
-  paint,
   cyl,
   sph,
   tor,
   cr,
   rect,
   cnv,
-  txt,
   age,
-  tear,
-  blot,
   star,
   fb,
   n3,
@@ -41,20 +33,10 @@ import {
   ss,
   cl,
   mixc,
-  rgb,
-  rng,
-  F,
   TAU,
   PI,
-  D2R,
-  geo,
-  pshape,
-  merge,
-  move,
-  fil,
   type P3,
-  type P2,
-  type Geo
+  type P2
 } from './kit';
 /** Přezka na řemen. */
 const buckle = (g: THREE.Object3D, p: P3, r: P3, w = 0.13, h = 0.11, m = steel) => {

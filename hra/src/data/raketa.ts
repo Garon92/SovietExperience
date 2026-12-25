@@ -22,5 +22,7 @@ export const START: [string, number][] = [
   ['druzice', 1],
   ['ropa', 40]
 ];
+/** Jak rampa vypadá, když je na ní `n` dílů: prázdná, rozestavěná raketa, nebo celá. */
+export const rampaTxt = (n: number) => (n >= START[0][1] ? undefined : n > 0 ? 'd' + n : 'bez');
 /** Kolik hvězdných map jeden start pošle dolů. */
 export const MAPY = 100;

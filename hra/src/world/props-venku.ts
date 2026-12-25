@@ -165,7 +165,7 @@ const plachta = (
     { hole: o.hole, e: o.e }
   );
 /** Barva trávy podle období. */
-const travni = () => ['#8f7f58', '#7f9446', '#5f7638', '#9a8748'][SEZ.obd];
+const travni = () => ['#8f7f58', '#7f9446', '#5f7638', '#9a8748'][SEZ.rost];
 /** Trs trávy u paty věci: n stébel výšky h kolem bodu. */
 function trs(g: GB, r: Rng, x: number, z: number, h: number, n = 5, c: Cl = travni()) {
   for (let i = 0; i < n; i++) {
@@ -2396,17 +2396,17 @@ const rada = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, 
 export const DEF_VENKU = slovnik({
   // zahrady a vesnice
   zelnik: { w: 4, d: 2, h: 0.5, solid: false, cs: 'Zelný záhon' },
-  kolna: { w: 3, d: 3, h: 2.6, solid: true, box: 'dilna', cs: 'Kolna' },
-  sklenik: { w: 5, d: 3, h: 2.2, solid: true, box: 'sklep', cs: 'Skleník' },
+  kolna: { w: 3, d: 3, h: 2.6, solid: true, box: 'sklep', cs: 'Kolna' },
+  sklenik: { w: 5, d: 3, h: 2.2, solid: true, cs: 'Skleník' },
   plot_latkovy: { w: 3, d: 1, h: 1.1, solid: true, cs: 'Laťkový plot' },
   plot_proutek: { w: 3, d: 1, h: 1.2, solid: true, cs: 'Proutěný plot' },
   zed_hlina: { w: 3, d: 1, h: 1.6, solid: true, cs: 'Hliněná zeď' },
   drevnik: { w: 3, d: 1, h: 1.6, solid: true, cs: 'Dřevník' },
   kadibudka: { w: 1, d: 1, h: 2.2, solid: true, cs: 'Kadibudka' },
   psi_bouda: { w: 2, d: 1, h: 1.1, solid: true, cs: 'Psí bouda' },
-  kurnik: { w: 3, d: 2, h: 1.7, solid: true, box: 'zasoby', cs: 'Kurník' },
+  kurnik: { w: 3, d: 2, h: 1.7, solid: true, cs: 'Kurník' },
   vcelin: { w: 3, d: 1, h: 1.2, solid: true, cs: 'Včelí úly' },
-  ruina_domu: { w: 8, d: 6, h: 5, solid: true, box: 'sklep', cs: 'Vyhořelý dům' },
+  ruina_domu: { w: 8, d: 6, h: 5, solid: true, box: 'spaleniste', cs: 'Vyhořelý dům' },
   // stromy a pole
   jablon: { w: 1, d: 1, h: 3.2, solid: true, cs: 'Jabloň' },
   borovice: { w: 1, d: 1, h: 9, solid: true, cs: 'Borovice' },
@@ -2424,11 +2424,11 @@ export const DEF_VENKU = slovnik({
   kamen_velky: { w: 2, d: 2, h: 1.4, solid: true, cs: 'Velký kámen' },
   // sídliště a náměstí
   jerab_vez: { w: 5, d: 5, h: 26, solid: true, cs: 'Věžový jeřáb' },
-  staveniste: { w: 8, d: 6, h: 6, solid: true, box: 'dilna', cs: 'Staveniště' },
+  staveniste: { w: 8, d: 6, h: 6, solid: true, box: 'stavba', cs: 'Staveniště' },
   panely_hromada: { w: 4, d: 2, h: 1.6, solid: true, cs: 'Složené panely' },
   tabule_cti: { w: 4, d: 1, h: 2.4, solid: true, cs: 'Tabule cti' },
   plakatovaci_sloup: { w: 1, d: 1, h: 2.8, solid: true, cs: 'Plakátovací sloup' },
-  automat_voda: { w: 2, d: 1, h: 1.9, solid: true, box: 'pult', cs: 'Automat sodovky' },
+  automat_voda: { w: 2, d: 1, h: 1.9, solid: true, cs: 'Automat sodovky' },
   rozhlas: { w: 1, d: 1, h: 5, solid: true, cs: 'Pouliční rozhlas' },
   vlajky: { w: 3, d: 1, h: 6, solid: true, cs: 'Potrhané vlajky' },
   mozaika_zed: { w: 8, d: 1, h: 4.2, solid: true, cs: 'Mozaika' },
@@ -2441,23 +2441,23 @@ export const DEF_VENKU = slovnik({
   sachy: { w: 2, d: 2, h: 0.9, solid: true, cs: 'Šachový stolek' },
   stul_pingpong: { w: 3, d: 2, h: 0.9, solid: true, cs: 'Pingpongový stůl' },
   telefon_boudy: { w: 2, d: 1, h: 2.3, solid: true, cs: 'Telefonní budky' },
-  hrob: { w: 1, d: 2, h: 1.3, solid: true, box: 'trezor', cs: 'Hrob' },
+  hrob: { w: 1, d: 2, h: 1.3, solid: true, box: 'hrob', cs: 'Hrob' },
   // technika a průmysl
-  trafostanice: { w: 3, d: 3, h: 3.4, solid: true, box: 'dilna', cs: 'Trafostanice' },
+  trafostanice: { w: 3, d: 3, h: 3.4, solid: true, box: 'trafo', cs: 'Trafostanice' },
   stozar_vn: { w: 3, d: 3, h: 16, solid: true, cs: 'Stožár vedení' },
   radar: { w: 5, d: 5, h: 7, solid: true, cs: 'Pojízdný radar' },
   vodojem: { w: 4, d: 4, h: 13, solid: true, cs: 'Vodojem' },
-  lokomotiva: { w: 14, d: 3, h: 4.4, solid: true, box: 'kufr', cs: 'Lokomotiva' },
-  vagon_nakladni: { w: 12, d: 3, h: 4, solid: true, box: 'kufr', cs: 'Nákladní vagon' },
+  lokomotiva: { w: 14, d: 3, h: 4.4, solid: true, box: 'stroj', cs: 'Lokomotiva' },
+  vagon_nakladni: { w: 12, d: 3, h: 4, solid: true, box: 'naklad', cs: 'Nákladní vagon' },
   vagon_osobni: { w: 16, d: 3, h: 4, solid: true, box: 'kufr', cs: 'Osobní vagon' },
   vagon_cisterna: { w: 11, d: 3, h: 4, solid: true, cs: 'Cisternový vagon' },
-  kombajn: { w: 6, d: 4, h: 3.6, solid: true, box: 'dilna', cs: 'Kombajn' },
+  kombajn: { w: 6, d: 4, h: 3.6, solid: true, box: 'kombajn', cs: 'Kombajn' },
   sul_hromada: { w: 3, d: 3, h: 1.9, solid: true, cs: 'Hromada soli' },
-  pytle_bavlny: { w: 3, d: 2, h: 1.8, solid: true, box: 'krabice', cs: 'Pytle bavlny' },
+  pytle_bavlny: { w: 3, d: 2, h: 1.8, solid: true, box: 'bavlna', cs: 'Pytle bavlny' },
   sudy_voda: { w: 2, d: 1, h: 1.1, solid: true, cs: 'Sudy vody' },
-  boudicka_straz: { w: 2, d: 2, h: 2.6, solid: true, box: 'zbrane', cs: 'Strážní budka' },
+  boudicka_straz: { w: 2, d: 2, h: 2.6, solid: true, box: 'straz', cs: 'Strážní budka' },
   hnizdo: { w: 3, d: 2, h: 1.3, solid: true, box: 'zbrane', cs: 'Kulometné hnízdo' },
-  stan_voj: { w: 5, d: 4, h: 2.9, solid: true, box: 'zbrane', cs: 'Vojenský stan' },
+  stan_voj: { w: 5, d: 4, h: 2.9, solid: true, box: 'vojsko', cs: 'Vojenský stan' },
   klec_ven: { w: 3, d: 3, h: 2.4, solid: true, cs: 'Klec' },
   sibenice_vlajka: { w: 1, d: 1, h: 6, solid: true, cs: 'Znamení lupičů' }
 });
@@ -2481,7 +2481,7 @@ export const SVETLA_VENKU: Partial<Record<VecVenku, Svetlo & { x?: number }>> = 
   jeviste: { color: 0xffc27a, int: 11, dist: 12, y: 2.7, z: 0.4 },
   letni_kino: { color: 0xa9c8ff, int: 6, dist: 12, y: 3.5, z: 1.5, flicker: 0.35 },
   telefon_boudy: { color: 0xffd9a0, int: 2.2, dist: 6, y: 1.9, z: 0.9 },
-  hrob: { color: 0xff8a3a, int: 0.8, dist: 3.5, y: 0.45, z: 0.95, x: 0.25, flicker: 0.35 },
+  hrob: { color: 0xff9a4a, int: 2.6, dist: 5, y: 0.45, z: 0.95, x: 0.25, flicker: 0.35 },
   trafostanice: { color: 0xffd08a, int: 3.6, dist: 8, y: 2.2, z: 1.95, x: -0.3, flicker: 0.12 },
   radar: { color: 0xff6a4a, int: 2.8, dist: 8, y: 3.3, z: 0.95, x: 1.35 },
   vodojem: { color: 0xffb35a, int: 3, dist: 8, y: 1.9, z: 0.95, x: 0.95 },
@@ -2496,7 +2496,7 @@ export const SVETLA_VENKU: Partial<Record<VecVenku, Svetlo & { x?: number }>> = 
 export const VENKU: Record<VecVenku, Kresli> = {
   zelnik(g, r) {
     const s = r.f(0, 40),
-      O = SEZ.obd,
+      O = SEZ.rost,
       hl = O == 1 ? '#3f3226' : '#4a3c2c';
     for (let j = 0; j < 4; j++) {
       const z0 = -0.72 + j * 0.48;
@@ -2731,8 +2731,8 @@ export const VENKU: Record<VecVenku, Kresli> = {
       yH = 2.12,
       nx = 8,
       on = !!o.on,
-      zima = SEZ.obd == 0,
-      LI = zima ? '#8a7a48' : ['#6b8a3c', '#7fa04a', '#5f8a38', '#a08a3e'][SEZ.obd],
+      zima = SEZ.rost == 0,
+      LI = zima ? '#8a7a48' : ['#6b8a3c', '#7fa04a', '#5f8a38', '#a08a3e'][SEZ.rost],
       chyb = o.broken ? 0.5 : 0.2,
       RA = worn(r.pick(['#c6cbbf', '#c6cbbf', '#9fbfc0', '#a3b894']), 0.2, { s, rust: '#7d6f5c', dirt: 0.3 });
     // podezdívka
@@ -2884,7 +2884,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
         r.f(0.95, 1.35),
         LI,
         zima ? 4 : 7,
-        SEZ.obd == 2 ? '#c23a20' : SEZ.obd == 3 ? '#cf6a24' : null
+        SEZ.rost == 2 ? '#c23a20' : SEZ.rost == 3 ? '#cf6a24' : null
       );
     if (!zima) for (const x of [-1.2, 0.95]) sazenice(g, r, x, 1.62, 0.5, 0.42, LI, 5);
     // kouřovod kamínek
@@ -3076,7 +3076,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
     hrnec(q[0], '#b5683c', 1.1);
     if (r.ch(0.7)) hrnec(q[1], r.pick(['#8f4a2c', '#5f7f92', '#c2a070']), 0.95);
     for (let i = 0; i < 3; i++) trs(g, r, r.f(-1.4, 1.4), r.f(0.06, 0.2), r.f(0.2, 0.36), 4);
-    if (SEZ.obd == 3)
+    if (SEZ.rost == 3)
       (g.push().t(X(q[2]) + 0.1, 0.13, 0.27),
         blob(g, 0.2, 0.15, 0.2, p => mx('#c96f1e', '#8f4512', Math.abs(sin(Math.atan2(p[2], p[0]) * 4)) < 0.4 ? 1 : 0), { seg: 9, n: 4 }),
         nos(g, [0, 0.13, 0], [0.03, 0.2, 0], 0.03, 0.03, '#6b6a3a'),
@@ -3398,13 +3398,13 @@ export const VENKU: Record<VecVenku, Kresli> = {
     trs(g, r, 0.42, 0.44, 0.34);
     trs(g, r, -0.44, 0.4, 0.26);
     // lopuchy u paty
-    if (SEZ.obd)
+    if (SEZ.rost)
       for (let i = 0; i < 4; i++) {
         const a = -0.4 + i * 0.6,
           x = 0.42 + cos(a) * 0.03,
           z = 0.3 - sin(a) * 0.05,
           l = 0.16,
-          c = dk(SEZ.obd == 3 ? '#8f8a48' : '#5f8248', r.f(0.8, 1.2));
+          c = dk(SEZ.rost == 3 ? '#8f8a48' : '#5f8248', r.f(0.8, 1.2));
         q4(
           g,
           [x, 0.1, z],
@@ -3697,7 +3697,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
     g.push().t(1.03, 0, 0.36).s(1.2, 1.2, 1.2);
     slepice(g, 0, 0, 0, r.f(1.8, 3.2), '#b05a2a');
     g.pop();
-    if (!SEZ.obd || on) slepice(g, -0.98, y0, 0.18, -1.4, '#c99a52', true);
+    if (!SEZ.rost || on) slepice(g, -0.98, y0, 0.18, -1.4, '#c99a52', true);
     nos(g, [0.62, 0.05, 0.12], [0.92, 0.05, -0.02], 0.13, 0.08, '#8d938c');
     for (let i = 0; i < 7; i++)
       (g
@@ -3791,7 +3791,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
     );
     kv(g, -0.09, 0.02, 0, 0.05, 0.15, 0.1, '#7a4a2c');
     g.pop();
-    if (SEZ.obd)
+    if (SEZ.rost)
       for (let i = 0; i < 16; i++) {
         const q = 0.014;
         g.push()
@@ -3986,7 +3986,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
   },
   jablon(g, r, o) {
     const s = r.f(0, 40),
-      O = SEZ.obd,
+      O = SEZ.rost,
       KU = (p: V3): C3 => {
         const k = dk('#6a5846', 0.62 + 0.75 * nz(Math.atan2(p[2], p[0]) * 3 + s, p[1] * 5));
         // vybílený kmen
@@ -4091,7 +4091,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
       vetev(g, r, p, i * 2.4 + s, r.f(0.3, 0.75), r.f(-0.15, 0.1), 0.035, '#6b5848', { n: 2, seg: 3 });
     }
     // ploché vějíře chvojí na vodorovných větvích
-    const jeh = SEZ.obd == 1 ? '#5f8048' : SEZ.obd == 2 ? '#4d7042' : SEZ.obd == 3 ? '#566c3a' : '#4a6a4e',
+    const jeh = SEZ.rost == 1 ? '#5f8048' : SEZ.rost == 2 ? '#4d7042' : SEZ.rost == 3 ? '#566c3a' : '#4a6a4e',
       m = 10;
     for (let i = 0; i < m; i++) {
       const t = i / (m - 1),
@@ -4115,7 +4115,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
     const s = r.f(0, 40),
       k = r.f(0.92, 1.02),
       H = 7 * k,
-      Z = SEZ.obd == 1 ? '#4a6b3c' : SEZ.obd == 0 ? '#3a5540' : '#3f5f3a',
+      Z = SEZ.rost == 1 ? '#4a6b3c' : SEZ.rost == 0 ? '#3a5540' : '#3f5f3a',
       KU = drev('#6b5a4a', s, 0.7);
     if (o.broken) {
       pahyl(
@@ -4214,7 +4214,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
       { seg: 8 }
     );
     const T = osa(1),
-      zi = SEZ.obd == 0,
+      zi = SEZ.rost == 0,
       list = (az: number, zdvih: number, L: number, c: Cl, siroky: number) => {
         // oblouk řapíku a lístky do V na obě strany
         const n = 6,
@@ -4246,7 +4246,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
     g.push().t(T[0], T[1] + 0.02, T[2]);
     blob(g, 0.24, 0.26, 0.24, p => dk('#8a6a42', 0.7 + 0.6 * nz(p[0] * 14 + s, p[1] * 6, p[2] * 14)), { seg: 8, n: 4, amp: 0.2, s });
     g.pop();
-    if (SEZ.obd > 1)
+    if (SEZ.rost > 1)
       for (const a of [0.7, 2.5]) {
         const x = T[0] + cos(a + s) * 0.42,
           z = T[2] + sin(a + s) * 0.42;
@@ -4259,7 +4259,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
   },
   moruse(g, r, o) {
     const s = r.f(0, 40),
-      O = SEZ.obd,
+      O = SEZ.rost,
       KU = (p: V3): C3 => {
         const a = Math.atan2(p[2], p[0]);
         return dk(mx('#6d5a48', '#a08a68', sst(0.62, 0.8, nz2(a * 1.4 + s, p[1] * 3))), 0.55 + 0.85 * nz(a * 3.4 + p[1] * 2.6 + s, p[1] * 1.6));
@@ -4319,7 +4319,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
   },
   vrba(g, r, o) {
     const s = r.f(0, 40),
-      O = SEZ.obd,
+      O = SEZ.rost,
       KU = (p: V3): C3 => dk('#6f604c', 0.5 + 0.9 * nz(Math.atan2(p[2], p[0]) * 4 + s, p[1] * 1.7)),
       T: V3[] = [
         [0, 0, 0],
@@ -4397,7 +4397,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
     for (let i = 0; i < 3; i++) trs(g, r, cos(i * 2 + s) * 0.42, sin(i * 2 + s) * 0.42, 0.3, 4);
   },
   kukurice(g, r) {
-    const O = SEZ.obd,
+    const O = SEZ.rost,
       s = r.f(0, 40),
       Z = ['#b89c62', '#7fa04a', '#5f8a36', '#b8954e'][O];
     for (let j = 0; j < 3; j++) {
@@ -4474,7 +4474,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
     }
   },
   slunecnice(g, r) {
-    const O = SEZ.obd,
+    const O = SEZ.rost,
       s = r.f(0, 40),
       sm = 0.75 + r.f(-0.15, 0.15);
     for (let j = 0; j < 3; j++) {
@@ -4571,7 +4571,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
     }
   },
   vinice(g, r) {
-    const O = SEZ.obd,
+    const O = SEZ.rost,
       s = r.f(0, 40),
       KU = (p: V3): C3 => dk('#5a4636', 0.6 + 0.8 * nz(p[0] * 9 + s, p[1] * 5, p[2] * 9)),
       LI = SEZ.list;
@@ -4658,7 +4658,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
           g.pop());
   },
   bavlnik(g, r) {
-    const O = SEZ.obd,
+    const O = SEZ.rost,
       s = r.f(0, 40),
       K: Cl = O == 1 ? '#7fa04a' : O == 2 ? '#55753a' : O == 3 ? '#8a6a42' : '#6f5a44';
     for (let j = 0; j < 3; j++) {
@@ -4730,7 +4730,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
     }
   },
   cajovnik(g, r) {
-    const O = SEZ.obd,
+    const O = SEZ.rost,
       s = r.f(0, 40),
       T = O == 0 ? '#3f5f3c' : O == 1 ? '#56823c' : O == 2 ? '#467238' : '#4d6b38',
       SV = O == 1 ? '#a5c65a' : O == 2 ? '#86ad4a' : O == 3 ? '#8a9a4a' : '#5f7a4c';
@@ -4794,7 +4794,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
     g.pop();
   },
   rakosi(g, r) {
-    const O = SEZ.obd,
+    const O = SEZ.rost,
       s = r.f(0, 40),
       ST =
         O == 2
@@ -6125,7 +6125,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
     kv(g, 0.95, 0.24, 0.42, 3.5, 0.18, 0.6, BE, { b: 0.03 });
     kv(g, 0.95, 0.38, 0.42, 3.3, 0.06, 0.42, '#4a3a2a', { plain: true });
     const Z = travni(),
-      O = SEZ.obd;
+      O = SEZ.rost;
     if (O) {
       // zelený polštář a v něm květy ve dvou pásech
       patch(
@@ -8466,9 +8466,9 @@ export const VENKU: Record<VecVenku, Kresli> = {
       { lou: 4, seg: 8 }
     );
     g.pop();
-    louze(g, -1.15, 0.95, SEZ.obd ? '#3a464a' : '#a9bcc4', s, -0.9, 0.03, 9);
+    louze(g, -1.15, 0.95, SEZ.rost ? '#3a464a' : '#a9bcc4', s, -0.9, 0.03, 9);
     // zima: rampouchy z přepadu a ledový krunýř na dříku
-    if (SEZ.obd == 0) {
+    if (SEZ.rost == 0) {
       const od = g.nor.length;
       for (let i = 0; i < 26; i++) {
         const a = (i / 26) * TAU + r.f(-0.05, 0.05),
@@ -8528,7 +8528,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
       { seg: 9 }
     );
     g.pop();
-    if (SEZ.obd == 1 || SEZ.obd == 2) {
+    if (SEZ.rost == 1 || SEZ.rost == 2) {
       g.push()
         .t(0.02, 12.28, 0)
         .ry(0.4 + r.f(-0.6, 0.6))
@@ -9712,7 +9712,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
   },
   sudy_voda(g, r, o) {
     const s = r.f(0, 40),
-      zima = SEZ.obd == 0,
+      zima = SEZ.rost == 0,
       MO = worn(r.pick(['#3f7296', '#4f8a86', '#6a8450']), 0.26, { s, low: 0.3 }),
       xA = r.pick([-0.48, 0.12]),
       xB = xA < 0 ? 0.2 : -0.54,

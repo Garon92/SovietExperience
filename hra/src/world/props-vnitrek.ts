@@ -607,13 +607,13 @@ export const DEF_VNITREK = slovnik({
   // ——— důl ———
   vzpera: { w: 1, d: 1, h: 2.5, solid: true, cs: 'Důlní výdřeva' },
   zila_uhli: { w: 1, d: 1, h: 1.6, solid: true, box: 'dul', cs: 'Uhelná sloj' },
-  zila_ruda: { w: 1, d: 1, h: 1.6, solid: true, box: 'dul', cs: 'Rudná žíla' },
+  zila_ruda: { w: 1, d: 1, h: 1.6, solid: true, box: 'zila', cs: 'Rudná žíla' },
   vrtacka: { w: 1, d: 1, h: 1.3, solid: true, cs: 'Důlní vrtačka' },
   klec: { w: 2, d: 2, h: 2.6, solid: true, cs: 'Důlní klec' },
   koleje_dul: { w: 1, d: 1, h: 0.1, solid: false, cs: 'Důlní koleje' },
   // ——— bunkr ———
-  pult: { w: 3, d: 1, h: 1.3, solid: true, box: 'laborator', cs: 'Řídicí pult' },
-  salovy_pocitac: { w: 2, d: 1, h: 2, solid: true, box: 'laborator', cs: 'Sálový počítač' },
+  pult: { w: 3, d: 1, h: 1.3, solid: true, box: 'pocitac', cs: 'Řídicí pult' },
+  salovy_pocitac: { w: 2, d: 1, h: 2, solid: true, box: 'pocitac', cs: 'Sálový počítač' },
   mapa_stena: { w: 3, d: 1, h: 2.2, solid: true, cs: 'Svítící mapa' },
   bedna_munice: { w: 1, d: 1, h: 0.7, solid: true, box: 'zbrane', cs: 'Bedny munice' },
   stojan_zbrani: { w: 2, d: 1, h: 1.7, solid: true, box: 'zbrane', cs: 'Stojan zbraní' },
@@ -621,7 +621,7 @@ export const DEF_VNITREK = slovnik({
   // ——— kasárna ———
   palanda_voj: { w: 1, d: 2, h: 1.7, solid: true, box: 'postel', cs: 'Vojenská palanda' },
   stul_dlouhy: { w: 3, d: 1, h: 0.9, solid: true, cs: 'Jídelní stůl' },
-  kotel_kuchyn: { w: 1, d: 1, h: 1.2, solid: true, box: 'zasoby', cs: 'Varný kotel' },
+  kotel_kuchyn: { w: 1, d: 1, h: 1.2, solid: true, box: 'kotel', cs: 'Varný kotel' },
   // ——— hotel, lázně ———
   recepce: { w: 3, d: 1, h: 1.9, solid: true, box: 'kancelar', cs: 'Recepce' },
   bazen: { w: 4, d: 3, h: 0.6, solid: true, cs: 'Prázdný bazén' },
@@ -648,16 +648,16 @@ export const DEF_VNITREK = slovnik({
   // ——— nádraží ———
   lavice_cekarna: { w: 3, d: 1, h: 1, solid: true, cs: 'Nádražní lavice' },
   kufry: { w: 2, d: 1, h: 1, solid: true, box: 'kufr', cs: 'Hromada kufrů' },
-  pokladna: { w: 2, d: 1, h: 2.1, solid: true, box: 'pult', cs: 'Pokladna' },
+  pokladna: { w: 2, d: 1, h: 2.1, solid: true, box: 'kasa', cs: 'Pokladna' },
   vaha: { w: 1, d: 1, h: 1.4, solid: true, cs: 'Nádražní váha' },
   // ——— obchod ———
   pult_obchod: { w: 3, d: 1, h: 1.1, solid: true, box: 'pult', cs: 'Prodejní pult' },
-  mrazak: { w: 2, d: 1, h: 1, solid: true, box: 'lednice', cs: 'Mrazicí pult' },
-  kasa: { w: 1, d: 1, h: 1.2, solid: true, box: 'pult', cs: 'Kasa' },
+  mrazak: { w: 2, d: 1, h: 1, solid: true, box: 'mrazak', cs: 'Mrazicí pult' },
+  kasa: { w: 1, d: 1, h: 1.2, solid: true, box: 'kasa', cs: 'Kasa' },
   // ——— loď ———
   kormidlo: { w: 1, d: 1, h: 1.4, solid: true, cs: 'Kormidlo' },
   kajuta_postel: { w: 1, d: 2, h: 1.7, solid: true, box: 'postel', cs: 'Lodní kóje' },
-  hromada_siti: { w: 2, d: 1, h: 0.8, solid: true, box: 'paluba', cs: 'Hromada sítí' },
+  hromada_siti: { w: 2, d: 1, h: 0.8, solid: true, box: 'site', cs: 'Hromada sítí' },
   motor_lod: { w: 3, d: 2, h: 1.7, solid: true, box: 'stroj', cs: 'Lodní motor' },
   // ——— elektrárna ———
   turbina: { w: 4, d: 3, h: 2.4, solid: true, box: 'stroj', cs: 'Parní turbína' },
@@ -667,19 +667,19 @@ export const DEF_VNITREK = slovnik({
   stul_lab: { w: 2, d: 1, h: 1.3, solid: true, box: 'laborator', cs: 'Laboratorní stůl' },
   mraznicka_lab: { w: 1, d: 1, h: 1.9, solid: true, box: 'laborator', cs: 'Laboratorní mraznička' },
   // ——— venkov, sklep, jurta ———
-  pec_ruska: { w: 2, d: 2, h: 1.9, solid: true, box: 'kuchyn', cs: 'Ruská pec' },
-  truhla_malovana: { w: 2, d: 1, h: 0.8, solid: true, box: 'kufr', cs: 'Malovaná truhla' },
-  police_kompoty: { w: 2, d: 1, h: 1.9, solid: true, box: 'sklep', cs: 'Police kompotů' },
-  hromada_brambor: { w: 1, d: 1, h: 0.6, solid: true, box: 'sklep', cs: 'Hromada brambor' },
-  hromada_uhli: { w: 2, d: 2, h: 0.9, solid: true, box: 'dul', cs: 'Hromada uhlí' },
+  pec_ruska: { w: 2, d: 2, h: 1.9, solid: true, box: 'sporak', cs: 'Ruská pec' },
+  truhla_malovana: { w: 2, d: 1, h: 0.8, solid: true, box: 'truhla', cs: 'Malovaná truhla' },
+  police_kompoty: { w: 2, d: 1, h: 1.9, solid: true, box: 'kompoty', cs: 'Police kompotů' },
+  hromada_brambor: { w: 1, d: 1, h: 0.6, solid: true, box: 'brambory', cs: 'Hromada brambor' },
+  hromada_uhli: { w: 2, d: 2, h: 0.9, solid: true, box: 'uhlak', cs: 'Hromada uhlí' },
   ohniste_jurta: { w: 1, d: 1, h: 0.6, solid: true, cs: 'Otevřené ohniště' },
   lehatko_jurta: { w: 2, d: 1, h: 0.6, solid: true, box: 'postel', cs: 'Pestré lehátko' },
-  tkalcovsky_stav: { w: 2, d: 1, h: 1.5, solid: true, box: 'krabice', cs: 'Tkalcovský stav' },
+  tkalcovsky_stav: { w: 2, d: 1, h: 1.5, solid: true, box: 'siti', cs: 'Tkalcovský stav' },
   // ——— krypta, trezor ———
-  sarkofag: { w: 2, d: 1, h: 0.9, solid: true, box: 'trezor', cs: 'Sarkofág' },
+  sarkofag: { w: 2, d: 1, h: 0.9, solid: true, box: 'sarkofag', cs: 'Kamenná rakev' },
   trezor_velky: { w: 2, d: 1, h: 2, solid: true, box: 'trezor', cs: 'Velký trezor' },
   // ——— vězení, tábor ———
-  pricna: { w: 1, d: 2, h: 0.6, solid: true, box: 'postel', cs: 'Vězeňská pryčna' },
+  pricna: { w: 1, d: 2, h: 0.6, solid: true, box: 'pricna', cs: 'Vězeňská pryčna' },
   mriz: { w: 2, d: 1, h: 2.6, solid: true, cs: 'Mříž' },
   kamna_plech: { w: 1, d: 1, h: 1.2, solid: true, cs: 'Plechová kamna' }
 });

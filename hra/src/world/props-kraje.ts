@@ -337,50 +337,50 @@ const plachta = (
 // ═════════════ seznam ═════════════
 export const DEF_KRAJOVE = slovnik({
   // sever
-  uhelny_vozik: { w: 3, d: 1, h: 1.6, solid: true, box: 'dilna', cs: 'Uhelný vozík' },
+  uhelny_vozik: { w: 3, d: 1, h: 1.6, solid: true, box: 'uhlak', cs: 'Uhelný vozík' },
   susak_ryb: { w: 3, d: 1, h: 2, solid: true, cs: 'Sušák ryb' },
-  sane: { w: 3, d: 1, h: 1.3, solid: true, box: 'bedna', cs: 'Naložené saně' },
-  sudy_nafty: { w: 2, d: 2, h: 1.4, solid: true, box: 'garaz', cs: 'Sudy nafty' },
+  sane: { w: 3, d: 1, h: 1.3, solid: true, box: 'kozesiny', cs: 'Naložené saně' },
+  sudy_nafty: { w: 2, d: 2, h: 1.4, solid: true, box: 'nafta', cs: 'Sudy nafty' },
   // střed
   tramvaj: { w: 12, d: 3, h: 3.4, solid: true, box: 'autobus', cs: 'Tramvaj' },
   hodiny_ulice: { w: 1, d: 1, h: 4, solid: true, cs: 'Hodiny' },
   poutac: { w: 4, d: 1, h: 4, solid: true, cs: 'Poutač' },
   prekazky: { w: 3, d: 1, h: 1.3, solid: true, cs: 'Zátarasy' },
   // povolží
-  barka: { w: 12, d: 4, h: 3, solid: true, box: 'zasoby', cs: 'Říční bárka' },
-  pytle_obili: { w: 2, d: 1, h: 1, solid: true, box: 'zasoby', cs: 'Pytle obilí' },
+  barka: { w: 12, d: 4, h: 3, solid: true, box: 'naklad', cs: 'Říční bárka' },
+  pytle_obili: { w: 2, d: 1, h: 1, solid: true, box: 'obili', cs: 'Pytle obilí' },
   traktor: { w: 4, d: 2, h: 2.4, solid: true, box: 'auto', cs: 'Starý traktor' },
-  mlyn_vetrny: { w: 4, d: 4, h: 9, solid: true, box: 'zasoby', cs: 'Větrný mlýn' },
+  mlyn_vetrny: { w: 4, d: 4, h: 9, solid: true, box: 'obili', cs: 'Větrný mlýn' },
   // ural
   drat_ostnaty: { w: 3, d: 1, h: 1.1, solid: true, cs: 'Ostnatý drát' },
   hlidkova_vez: { w: 3, d: 3, h: 7, solid: true, box: 'vojsko', cs: 'Hlídková věž' },
   panev: { w: 3, d: 2, h: 2, solid: true, cs: 'Licí pánev' },
   ingoty: { w: 2, d: 1, h: 0.8, solid: true, cs: 'Ingoty' },
-  zavora: { w: 5, d: 2, h: 2.8, solid: true, box: 'vojsko', cs: 'Závora' },
+  zavora: { w: 5, d: 2, h: 2.8, solid: true, box: 'straz', cs: 'Budka u závory' },
   // západní sibiř
   ropovod: { w: 4, d: 1, h: 1.6, solid: true, cs: 'Ropovod' },
   cisterna: { w: 4, d: 4, h: 4, solid: true, cs: 'Nádrž' },
   chodnik_prkna: { w: 4, d: 2, h: 0.25, solid: false, cs: 'Prkenný chodník' },
-  sudy_ropy: { w: 2, d: 1, h: 1, solid: true, cs: 'Sudy ropy' },
+  sudy_ropy: { w: 2, d: 1, h: 1, solid: true, cs: 'Sudy z vrtu' },
   // východní sibiř
   klady: { w: 4, d: 2, h: 1.7, solid: true, cs: 'Hromada klád' },
-  pila_okruzni: { w: 3, d: 2, h: 1.5, solid: true, box: 'dilna', cs: 'Okružní pila' },
+  pila_okruzni: { w: 3, d: 2, h: 1.5, solid: true, box: 'truhlarna', cs: 'Okružní pila' },
   smrk: { w: 2, d: 2, h: 12, solid: true, cs: 'Smrk' },
   parez: { w: 1, d: 1, h: 1, solid: true, cs: 'Pařez' },
   // jakutsko
   teplovod: { w: 4, d: 1, h: 3, solid: true, cs: 'Teplovod' },
   teplovod_brana: { w: 1, d: 6, h: 5, solid: false /*nohy stojí jen na krajních dlaždicích, pod obloukem se projde*/, cs: 'Teplovod' },
-  sobi_sane: { w: 3, d: 1, h: 1.6, solid: true, box: 'bedna', cs: 'Sobí saně' },
+  sobi_sane: { w: 3, d: 1, h: 1.6, solid: true, box: 'kozesiny', cs: 'Sobí saně' },
   ledove_bloky: { w: 2, d: 1, h: 1.3, solid: true, cs: 'Ledové kvádry' },
   // dálný východ
-  kontejnery: { w: 6, d: 3, h: 5, solid: true, box: 'zasoby', cs: 'Lodní kontejnery' },
+  kontejnery: { w: 6, d: 3, h: 5, solid: true, box: 'naklad', cs: 'Lodní kontejnery' },
   site: { w: 3, d: 1, h: 2, solid: true, cs: 'Rybářské sítě' },
-  lodka: { w: 4, d: 2, h: 1, solid: true, box: 'bedna', cs: 'Loďka' },
+  lodka: { w: 4, d: 2, h: 1, solid: true, box: 'paluba', cs: 'Loďka' },
   majak: { w: 4, d: 4, h: 14, solid: true, cs: 'Maják' },
   // jih
   altan: { w: 4, d: 4, h: 5, solid: true, cs: 'Altán' },
   stoh: { w: 3, d: 3, h: 3.4, solid: true, cs: 'Stoh sena' },
-  stanek_melouny: { w: 3, d: 2, h: 2.7, solid: true, box: 'kiosek', cs: 'Stánek melounů' },
+  stanek_melouny: { w: 3, d: 2, h: 2.7, solid: true, box: 'ovoce', cs: 'Stánek melounů' },
   vuz: { w: 3, d: 2, h: 1.7, solid: true, cs: 'Selský vůz' },
   // ukrajina
   cedule_zareni: { w: 1, d: 1, h: 2.2, solid: true, cs: 'Pozor záření' },
@@ -393,20 +393,20 @@ export const DEF_KRAJOVE = slovnik({
   kasna: { w: 3, d: 3, h: 3, solid: true, cs: 'Zamrzlá kašna' },
   vyveska: { w: 1, d: 1, h: 3.2, solid: true, cs: 'Vývěska' },
   // kavkaz
-  stul_hostina: { w: 4, d: 2, h: 1.4, solid: true, box: 'kuchyn', cs: 'Prostřený stůl' },
+  stul_hostina: { w: 4, d: 2, h: 1.4, solid: true, cs: 'Prostřený stůl' },
   zidka_kamen: { w: 3, d: 1, h: 1.1, solid: true, cs: 'Kamenná zídka' },
-  sudy_vino: { w: 2, d: 1, h: 1.5, solid: true, box: 'zasoby', cs: 'Sudy vína' },
+  sudy_vino: { w: 2, d: 1, h: 1.5, solid: true, box: 'vino', cs: 'Sudy vína' },
   pec_tone: { w: 1, d: 1, h: 1.1, solid: true, cs: 'Hliněná pec' },
   // kazachstán
-  jurta: { w: 5, d: 5, h: 3.5, solid: true, box: 'obyvak', cs: 'Jurta' },
+  jurta: { w: 5, d: 5, h: 3.5, solid: true, box: 'jurta', cs: 'Jurta' },
   velbloud: { w: 2, d: 1, h: 2, solid: true, cs: 'Velbloud' },
   stupen_rakety: { w: 8, d: 3, h: 2.8, solid: true, cs: 'Raketový stupeň' },
   vetrnik: { w: 2, d: 2, h: 8, solid: true, cs: 'Větrná pumpa' },
   // střední asie
-  bazar: { w: 3, d: 2, h: 2.7, solid: true, box: 'kiosek', cs: 'Tržní stánek' },
+  bazar: { w: 3, d: 2, h: 2.7, solid: true, box: 'bazar', cs: 'Tržní stánek' },
   koberce: { w: 3, d: 1, h: 1.8, solid: true, cs: 'Koberce' },
-  dzbany: { w: 2, d: 1, h: 1.3, solid: true, box: 'zasoby', cs: 'Hliněné džbány' },
-  cajovna: { w: 3, d: 3, h: 2.8, solid: true, box: 'kuchyn', cs: 'Čajovna' },
+  dzbany: { w: 2, d: 1, h: 1.3, solid: true, box: 'dzbany', cs: 'Hliněné džbány' },
+  cajovna: { w: 3, d: 3, h: 2.8, solid: true, box: 'cajovna', cs: 'Čajovna' },
   saxaul: { w: 2, d: 2, h: 3, solid: true, cs: 'Saxaul' }
 });
 export type Rekvizita = keyof typeof DEF_KRAJOVE;

@@ -5,7 +5,8 @@ import { Splat, Biome } from './ground';
 import type { BK, Bld } from './panelak';
 import { DOMY, patro, pudorysy } from './domy';
 import { PROPS as PR, PropDef, PropKind, LIGHTS as LI } from './props';
-import { entU, Estate, HaldaDruh } from './estate';
+import { entU, Estate, HaldaDruh, Prop } from './estate';
+import { KRATER_VAL } from './kratery';
 export interface Ctv {
   x0: number;
   z0: number;
@@ -39,6 +40,23 @@ const ROSTE = new Set([
   'parez',
   'vinice',
   'rakosi'
+]);
+/** Co nikdy nestojí uprostřed silnice. */
+const MIMO_CESTU = new Set([
+  ...ROSTE,
+  'lampa_ulice',
+  'lucerna',
+  'telefon_boudy',
+  'budka',
+  'plakatovaci_sloup',
+  'automat_voda',
+  'poutac',
+  'rozhlas',
+  'sachy',
+  'zastavka',
+  'lavicka',
+  'nastenka',
+  'popelnice'
 ]);
 /** Jména věcí, které generátor chtěl a nemají model (hlídá test). */
 export const CHYBI = new Set<string>();
@@ -83,6 +101,7 @@ export class Stavitel {
       kraj,
       vel,
       voda: [],
+      kratery: [],
       koleje: [],
       ctvrti: [],
       start: [w >> 1, h - 4],
@@ -323,6 +342,62 @@ export class Stavitel {
       sp.rect(x0, z1 + 0.1, x1, z1 + 2.4, 2, 225, 0.25);
     }
   }
+  /** Nakonec úklid: co zbylo uprostřed silnice, ve dveřích nebo na záhonu, zmizí. */
+  uklid() {
+    const E = this.E,
+      L = this.lvl,
+      obrys = (p: Prop): Q4 => {
+        const d = PROPS[p.k],
+          sv = Math.abs(Math.round(Math.sin(p.ry))) === 1,
+          w = (sv ? d.d : d.w) / 2,
+          h = (sv ? d.w : d.d) / 2;
+        return [p.x - w, p.z - h, p.x + w, p.z + h];
+      },
+      kryje = (a: Q4, b: Q4) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.2 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.2,
+      dvere: Q4[] = E.entries.flatMap(e =>
+        [...e.tiles, [e.out[0] + (e.side === 'W' ? 1 : 0), e.out[1] + (e.side === 'W' ? 0 : 1)]].map(([x, z]) => [x, z, x + 1, z + 1] as Q4)
+      ),
+      B = E.props.map(p => [p, obrys(p)] as [Prop, Q4]),
+      pryc = B.filter(
+        ([p, q]) =>
+          (MIMO_CESTU.has(p.k) && E.roads.some(r => p.x > r[0] + 0.3 && p.x < r[2] - 0.3 && p.z > r[1] + 0.3 && p.z < r[3] - 0.3)) ||
+          (PROPS[p.k].solid && PROPS[p.k].w * PROPS[p.k].d <= 6 && dvere.some(d => kryje(d, q))) ||
+          (p.k === 'zelnik' && B.some(([o, b]) => o !== p && o.k !== 'zelnik' && kryje(q, b)))
+      );
+    for (const [p, q] of pryc) {
+      const l = LIGHTS[p.k];
+      if (PROPS[p.k].solid)
+        for (let z = Math.floor(q[1]); z < q[3]; z++)
+          for (let x = Math.floor(q[0]); x < q[2]; x++) if (L.in(x, z)) L.solid[L.i(x, z)] = L.low[L.i(x, z)] = 0;
+      if (l) {
+        const x = p.x + Math.sin(p.ry) * (l.z || 0) + Math.cos(p.ry) * (l.x || 0),
+          z = p.z + Math.cos(p.ry) * (l.z || 0) - Math.sin(p.ry) * (l.x || 0);
+        E.lamps = E.lamps.filter(k => Math.hypot(k.x - x, k.z - z) > 0.05);
+      }
+      L.boxes = L.boxes.filter(b => b.kind !== p.k || Math.hypot(b.x - q[0], b.z - q[1]) > 0.05);
+    }
+    if (pryc.length) {
+      const P = new Set(pryc.map(q => q[0]));
+      E.props = E.props.filter(p => !P.has(p));
+    }
+  }
+  /** Kde se obchoduje, tam visí i lístky s prací. */
+  nastenka() {
+    const E = this.E,
+      T = E.spots.filter(s => s.t === 'trh');
+    if (!T.length || E.props.some(p => p.k === 'nastenka')) return;
+    const C: [number, number, number][] = [];
+    for (const t of T)
+      for (let b = -13; b <= 13; b++)
+        for (let a = -13; a <= 13; a++) {
+          const x = t.x + a,
+            z = t.z + b,
+            d = Math.min(...T.map(q => Math.hypot(q.x - x, q.z - z)));
+          if (d >= 3.5) C.push([d, x, z]);
+        }
+    for (const [, x, z] of C.sort((a, b) => a[0] - b[0]))
+      if (!this.drzeno(x - 1.5, z - 1, x + 1.5, z + 2.5) && this.volno(x - 1, z - 1, x + 1, z + 2) && this.vec('nastenka', x, z)) return;
+  }
   /** Obrubníky až nakonec, když jsou známé všechny silnice (na křižovatkách nesmí být). */
   obrubniky() {
     const R = this.E.roads.filter(q => this.asfalt(q)),
@@ -354,10 +429,30 @@ export class Stavitel {
     }
     this.sp.line(q, 0.95, 1, 190);
   }
+  /** Kráter po bombě. Díra nesmí zasáhnout dům, cestu, vchod, strom ani nic jiného: když tu není místo, posune se nebo nebude. */
   krater(x: number, z: number, R: number) {
-    this.sp.blob(x, z, R, 3, 255);
-    this.sp.blob(x, z, R * 1.35, 1, 200);
-    this.kolem('sut', x, z, R * 0.8, 5);
+    const r = this.r;
+    for (let t = 0; t < 18; t++) {
+      const d = Math.max(1.6, R * (t < 9 ? 0.62 : 0.42)),
+        X = Math.round(x + (t ? r.f(-8, 8) : 0)) + 0.5,
+        Z = Math.round(z + (t ? r.f(-8, 8) : 0)) + 0.5,
+        k = d * KRATER_VAL + 0.2,
+        v = Math.ceil(d * 1.6);
+      if (X < v + 3 || Z < v + 3 || X > this.w - v - 3 || Z > this.h - v - 3) continue;
+      if (!this.volno(X - v, Z - v, X + v, Z + v) || this.drzeno(X - v, Z - v, X + v, Z + v) || this.tvrdo(X, Z)) continue;
+      if (this.E.spots.some(q => Math.hypot(q.x + 0.5 - X, q.z + 0.5 - Z) < k + 1.5)) continue;
+      const L = this.lvl;
+      for (let j = Math.floor(Z - k); j <= Z + k; j++)
+        for (let i = Math.floor(X - k); i <= X + k; i++) if (Math.hypot(i + 0.5 - X, j + 0.5 - Z) < k) L.solid[L.i(i, j)] = L.low[L.i(i, j)] = 1;
+      this.E.kratery!.push([X, Z, d]);
+      // spálená zem kolem díry ještě září
+      this.sp.blob(X, Z, d * 2.2, 3, 215);
+      this.sp.blob(X, Z, d * 3.1, 1, 190);
+      this.kolem('sut', X, Z, d * 2, 3);
+      this.drzi(X - k, Z - k, X + k, Z + k);
+      return true;
+    }
+    return false;
   }
   dlazba(x0: number, z0: number, x1: number, z1: number, v = 240) {
     this.sp.rect(x0, z0, x1, z1, 2, v, 0.5);

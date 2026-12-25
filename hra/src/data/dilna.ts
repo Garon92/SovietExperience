@@ -58,6 +58,9 @@ const JINAK: Record<string, string[]> = {
   hokejka: ['drevo', 'drevo', 'izolepa', 'latka'],
   obusek: ['guma', 'guma', 'drat', 'kuze'],
   kytara: ['drevo', 'drevo', 'drat', 'latka'],
+  pacidlo: ['ocel', 'guma', 'hrebiky', 'latka'],
+  hasak: ['ocel', 'guma', 'hrebiky', 'latka'],
+  bunda: ['kuze', 'latka', 'latka', 'drat'],
   kozich: ['kozesina', 'bavlna', 'latka', 'kuze'],
   papacha: ['kozesina', 'latka', 'latka', 'kuze'],
   usanka: ['kozesina', 'latka', 'latka', 'lano'],
@@ -84,6 +87,27 @@ export const druhVeci = (d: Item): Dr | null =>
           ? 'zada'
           : 'odev';
 export const puvodni = (d: Item): string[] => JINAK[d.id] || VYCHOZI[druhVeci(d) || 'odev'];
+/** Nůž nemá hlavu s topůrkem: díly se u některých věcí jmenují po svém. */
+const DILY_CS: Record<string, string[]> = {
+  nuz: ['čepel', 'rukojeť'],
+  savle: ['čepel', 'rukojeť'],
+  kosa: ['čepel', 'násada'],
+  krumpac: ['hlava', 'násada'],
+  lopatka: ['list', 'násada'],
+  pacidlo: ['hák', 'rukojeť'],
+  hasak: ['čelist', 'rukojeť'],
+  hokejka: ['čepel', 'hůl'],
+  obusek: ['tělo', 'rukojeť'],
+  kytara: ['tělo', 'krk', 'struny', 'popruh'],
+  kuse: ['lučiště', 'spoušť'],
+  valenky: ['svršek', 'stélka'],
+  bagancata: ['svršek', 'stélka'],
+  holinky: ['svršek', 'stélka']
+};
+/** Díly konkrétní věci i s jejich jmény. */
+export const dilyVeci = (d: Item): Dil[] => DILY[druhVeci(d)!].map((x, i) => (DILY_CS[d.id]?.[i] ? { ...x, cs: DILY_CS[d.id][i] } : x));
+/** Čtvrtý pád dílu: „vyměnit hlavu“. */
+export const dil4 = (cs: string) => (cs === 'záda' ? cs : cs.replace(/a$/, 'u'));
 /** Pevnost, váha, mráz, vodivost. Doplňuje Item.mat u věcí, které jsou materiál jen tady. */
 export const MAT: Record<string, P4> = {
   prkna: [3, 4, 7, 0],
@@ -169,6 +193,7 @@ export const UPRAVY: Uprava[] = [
     cs: 'Tlumič',
     ic: 'quiet',
     na: ['strel'],
+    jen: ['pistole', 'revolver', 'puska', 'samopal', 'ppsh', 'sks', 'svd'],
     need: [
       ['trubka', 1],
       ['guma', 1],
@@ -187,6 +212,7 @@ export const UPRAVY: Uprava[] = [
     cs: 'Puškohled',
     ic: 'eye',
     na: ['strel'],
+    jen: ['puska', 'samopal', 'sks', 'svd', 'kulomet', 'kuse'],
     need: [
       ['dalekohled', 1],
       ['drat', 1]
@@ -203,6 +229,7 @@ export const UPRAVY: Uprava[] = [
     cs: 'Velký zásobník',
     ic: 'ammo',
     na: ['strel'],
+    jen: ['pistole', 'samopal', 'ppsh', 'sks', 'svd', 'kulomet'],
     need: [
       ['ocel', 2],
       ['soucastky', 2]
@@ -219,6 +246,7 @@ export const UPRAVY: Uprava[] = [
     cs: 'Popruh',
     ic: 'bag',
     na: ['strel'],
+    jen: ['brokovnice', 'puska', 'samopal', 'ppsh', 'sks', 'svd', 'kulomet', 'kuse'],
     need: [
       ['kuze', 1],
       ['drat', 1]
@@ -266,6 +294,7 @@ export const UPRAVY: Uprava[] = [
     cs: 'Svítilna',
     ic: 'torch',
     na: ['strel'],
+    jen: ['pistole', 'revolver', 'brokovnice', 'obrez', 'puska', 'samopal', 'ppsh', 'sks', 'svd', 'kulomet', 'kuse'],
     need: [
       ['baterka', 1],
       ['izolepa', 1]
@@ -280,6 +309,7 @@ export const UPRAVY: Uprava[] = [
     cs: 'Pobité hřeby',
     ic: 'nail',
     na: ['blizko'],
+    jen: ['kladivo', 'hokejka', 'obusek', 'kytara'],
     need: [['hrebiky', 4]],
     t: 'každá třetí rána krvácí',
     f(o) {
@@ -308,6 +338,7 @@ export const UPRAVY: Uprava[] = [
     cs: 'Závaží',
     ic: 'weight',
     na: ['blizko'],
+    jen: ['sekera', 'pacidlo', 'hasak', 'kladivo', 'lopatka', 'hokejka', 'krumpac', 'obusek', 'kytara'],
     need: [
       ['srot', 3],
       ['drat', 1]
@@ -353,6 +384,7 @@ export const UPRAVY: Uprava[] = [
     cs: 'Zuby',
     ic: 'saw',
     na: ['blizko'],
+    jen: ['nuz', 'sekera', 'pacidlo', 'hasak', 'kladivo', 'kosa', 'lopatka', 'hokejka', 'savle', 'krumpac', 'obusek'],
     need: [
       ['pila', 1],
       ['hrebiky', 1]
@@ -368,6 +400,7 @@ export const UPRAVY: Uprava[] = [
     cs: 'Kyselá drážka',
     ic: 'acid',
     na: ['blizko'],
+    jen: ['nuz', 'sekera', 'pacidlo', 'hasak', 'kosa', 'lopatka', 'savle', 'krumpac'],
     need: [
       ['kyselina', 1],
       ['sklo', 1]
@@ -399,7 +432,7 @@ export const UPRAVY: Uprava[] = [
     cs: 'Všité pláty',
     ic: 'armor',
     na: ['odev'],
-    jen: ['telo', 'nohy', 'ruce'],
+    jen: ['vatnik', 'kozich', 'plast', 'kabat', 'parka', 'bunda', 'bagancata'],
     need: [
       ['ocel', 2],
       ['drat', 1]
@@ -416,7 +449,25 @@ export const UPRAVY: Uprava[] = [
     cs: 'Kožešina',
     ic: 'fur',
     na: ['odev', 'zelezo'],
-    jen: ['telo', 'hlava', 'nohy', 'ruce'],
+    jen: [
+      'vatnik',
+      'kozich',
+      'plast',
+      'kabat',
+      'parka',
+      'bunda',
+      'chalat',
+      'usanka',
+      'papacha',
+      'kulich',
+      'kepka',
+      'tankukla',
+      'helma',
+      'valenky',
+      'bagancata',
+      'holinky',
+      'rukavice'
+    ],
     need: [['kozesina', 1]],
     t: 'teplo +4',
     f(o) {
@@ -428,7 +479,7 @@ export const UPRAVY: Uprava[] = [
     cs: 'Bílé maskování',
     ic: 'snow',
     na: ['odev', 'zada'],
-    jen: ['telo', 'zada', 'hlava'],
+    jen: ['vatnik', 'kozich', 'plast', 'kabat', 'parka', 'bunda', 'oblek', 'batoh', 'krosna', 'usanka', 'papacha', 'kulich'],
     need: [
       ['barva', 1],
       ['latka', 1]
@@ -443,7 +494,7 @@ export const UPRAVY: Uprava[] = [
     cs: 'Pogumování',
     ic: 'rad',
     na: ['odev'],
-    jen: ['telo', 'nohy'],
+    jen: ['vatnik', 'kozich', 'plast', 'kabat', 'parka', 'bunda', 'chalat', 'valenky', 'bagancata'],
     need: [
       ['guma', 2],
       ['izolepa', 1]
@@ -525,6 +576,15 @@ export const UPRAVY: Uprava[] = [
   }
 ];
 export const UPR: Record<string, Uprava> = Object.fromEntries(UPRAVY.map(u => [u.id, u]));
+/** Dvě úpravy na stejném místě: na konci hlavně a na podrážce je místo jen pro jednu. */
+const VADI: [string, string][] = [
+  ['tlumic', 'bajonet'],
+  ['zkratit', 'bajonet'],
+  ['hroty', 'plst']
+];
+/** Která už nasazená úprava překáží té nové. */
+export const vadi = (id: string, up: string[] = []): string =>
+  VADI.map(([a, b]) => (a === id ? b : b === id ? a : '')).find(x => x && up.includes(x)) || '';
 /** Úpravy, které se na věc hodí. */
 export const hodiSe = (d: Item): Uprava[] => {
   const k = druhVeci(d);

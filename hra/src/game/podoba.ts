@@ -1,40 +1,24 @@
 // Podle portrétu vyrobí postavu do světa: kdo má na fotce šátek a brýle, má je i na ulici.
 import type { Look, Body, Head } from '../render/actors';
-import { postavicka } from '../data/postava';
+import { postavicka, SATY } from '../data/postava';
 import { PORTRAITS } from '../data/rules';
 import { tvarLidi } from '../render/portret/lide';
 import { it, Crew, temp, S } from '../core/state';
-/** Jak se kde chodí: [šance, co, 1 = jen muži, 2 = jen ženy]. */
+/** Místní kroj: [šance, co, 1 = jen muži, 2 = jen ženy]. Kde kroj není, má člověk na sobě totéž co na fotce. */
 const KROJ: Record<string, { t?: [number, Body, (1 | 2)?][]; h?: [number, Head, (1 | 2)?][] }> = {
   sever: {
-    t: [
-      [0.2, 'kozich'],
-      [0.12, 'monterky', 1]
-    ],
     h: [
       [0.4, 'usanka'],
       [0.08, 'hornicka', 1]
     ]
   },
-  stred: { t: [[0.14, 'kabat']], h: [[0.16, 'klobouk', 1]] },
-  povolzi: { t: [[0.1, 'monterky', 1]], h: [[0.25, 'satek', 2]] },
-  ural: { t: [[0.24, 'monterky', 1]], h: [[0.16, 'hornicka', 1]] },
-  zsibir: {
-    t: [
-      [0.2, 'monterky', 1],
-      [0.16, 'parka']
-    ],
-    h: [[0.3, 'usanka']]
-  },
-  vsibir: { t: [[0.2, 'kozich']], h: [[0.35, 'usanka']] },
-  jakut: { t: [[0.55, 'kozich']], h: [[0.7, 'usanka']] },
-  dalny: {
-    t: [
-      [0.2, 'natelnik', 1],
-      [0.14, 'plast']
-    ],
-    h: [[0.25, 'brigadyrka', 1]]
-  },
+  stred: { h: [[0.16, 'klobouk', 1]] },
+  povolzi: { h: [[0.25, 'satek', 2]] },
+  ural: { h: [[0.16, 'hornicka', 1]] },
+  zsibir: { h: [[0.3, 'usanka']] },
+  vsibir: { h: [[0.35, 'usanka']] },
+  jakut: { h: [[0.7, 'usanka']] },
+  dalny: { h: [[0.25, 'brigadyrka', 1]] },
   jih: {
     t: [[0.08, 'cerkeska', 1]],
     h: [
@@ -44,14 +28,12 @@ const KROJ: Record<string, { t?: [number, Body, (1 | 2)?][]; h?: [number, Head, 
     ]
   },
   ukraj: {
-    t: [[0.12, 'monterky', 1]],
     h: [
       [0.45, 'satek', 2],
       [0.16, 'klobouk', 1]
     ]
   },
   pobalti: {
-    t: [[0.18, 'plast']],
     h: [
       [0.3, 'klobouk', 1],
       [0.2, 'satek', 2]
@@ -96,6 +78,7 @@ export function podoba(por: string, seed = 1, kraj = ''): Look {
       { kind: 'clovek', body: 'bunda', head: 'cepice', face: 'oblicej', legs: i % 3 ? 'boty' : 'valenky', seed: 300 + i + (seed % 7) },
       t
     ),
+    F = { body: l.body, head: l.head },
     K = KROJ[kraj],
     kdo = t.zena ? 2 : 1,
     vyber = <X>(L: [number, X, (1 | 2)?][] | undefined, q: number): X | undefined => {
@@ -119,8 +102,20 @@ export function podoba(por: string, seed = 1, kraj = ''): Look {
     if (l.legs === 'valenky') l.legs = 'boty';
     l.rukavice = false;
   }
+  // oblečení z fotky má i barvu z fotky, jen každý trochu jinak obnošenou
+  const stejne = (x: string | undefined, z: string | undefined) => (x && x === z && SATY[x] ? odstin(SATY[x], 0.9 + (seed % 21) / 100) : undefined);
+  l.col = { ...l.col, body: stejne(l.body, F.body), head: stejne(l.head, F.head) };
   return l;
 }
+const odstin = (h: string, k: number) =>
+  '#' +
+  [1, 3, 5]
+    .map(i =>
+      Math.min(255, Math.round(parseInt(h.slice(i, i + 2), 16) * k))
+        .toString(16)
+        .padStart(2, '0')
+    )
+    .join('');
 /** Krosna a pláty mají vlastní model, ostatní batohy a vesty společný. */
 export const naTelo = (i: string): any => (i === 'krosna' ? 'krosna' : i === 'pancir' ? 'plat' : i !== 'avoska');
 /** Parťák nosí, co dostal od hráče. */

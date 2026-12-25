@@ -1,4 +1,7 @@
 // Okno rozhovoru: fotka, co o člověku vím, jeho věta a co s ním jde dělat.
+import { POMUZE } from '../game/civil';
+import { jmeno, znaJmeno } from '../game/people';
+import { misto } from '../data/mista';
 import type { Ui } from './ui';
 import type { Unit } from '../game/units';
 import type { Npc } from '../game/people';
@@ -7,8 +10,8 @@ import { ic, im, itm, por, pct } from './kit';
 import { audio } from '../audio/audio';
 import { promluv } from './hlas';
 import { moznosti, odpovez, vstup, Moz, Odp } from '../game/rozhovor';
-import { RYS, PAMET, PRN } from '../data/lide';
-import { rysJm, prace, praniJak, maRys } from '../game/lide';
+import { RYS, PRN } from '../data/lide';
+import { rysJm, prace, praniJak, maRys, rekni, odOka, VZT } from '../game/lide';
 import { KRAJ } from '../data/kraje';
 import { DOVCS } from '../data/postava';
 const q = (s: string) => s.replace(/"/g, '&quot;');
@@ -28,12 +31,14 @@ export const ROZCSS = `
 .rz .rvk{font:14px 'PT Mono';color:#b9ab7e;text-align:center;margin-top:3px}.rz .rch{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}.rz .chp{display:inline-flex;gap:4px;align-items:center;font:14px 'PT Sans Narrow';padding:3px 9px;border-radius:10px;background:#0a0c0acc;color:#e2d4a0;box-shadow:inset 0 0 0 1px #6b705c}.rz .chp svg{font-size:16px;color:#c9b06a}.rz .chp.no{color:#837c62;box-shadow:inset 0 0 0 1px #3c4035}.rz .chp.zl{box-shadow:inset 0 0 0 1px #8c4a34;color:#f0b89a}.rz .chp.nw{animation:chn 1.1s both}@keyframes chn{0%{transform:scale(0) rotate(-20deg);background:#d8a83a;color:#1a1200}55%{transform:scale(1.25)}100%{transform:none}}
 .rz .vzt{position:relative;height:9px;background:linear-gradient(90deg,#8c2f1c,#4a4434 48%,#4a4434 52%,#4f7a24);box-shadow:0 0 0 1px #0009;border-radius:4px;margin:3px 4px 1px}.rz .vzt i{position:absolute;top:-4px;width:5px;height:17px;margin-left:-2px;background:#f7e9b8;box-shadow:0 0 6px #000,0 0 5px #ffe9a0;border-radius:2px;transition:left .5s cubic-bezier(.3,1.5,.5,1)}.rz .pam{display:flex;gap:4px;justify-content:center;height:26px;align-items:center;font-size:20px;color:#b9a76c}.rz .pam span{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#0a0c0a99}.rz .pam .z{color:#d0765a}
 .rz .sp{min-height:86px;font-size:20px;display:flex;flex-direction:column;gap:6px;justify-content:center}.rz .pz{font:15px 'PT Mono';color:#6b2a1c}.rz .op{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start;min-height:206px}.rz .o{min-height:48px;position:relative;padding-left:32px}.rz .o .num{position:absolute;left:9px;top:50%;transform:translateY(-50%);font:14px 'PT Mono';color:#8d845f}.rz .o.pr1{box-shadow:inset 0 0 0 2px #c9a24a;background:linear-gradient(#5a451a66,#2a200a66),#1b1e19}.rz .o.zl{color:#eab9a0}.rz .o.zl svg{color:#c97b5c}.rz .o small{display:block;line-height:1.1}.rz .o .tx{flex:1;min-width:0}.rz .o .ar{margin-left:auto;font-size:15px!important;opacity:.6}
-.rz .o .it{width:38px;height:38px;margin:-5px 0;flex:none}.rz .dl{grid-column:1/-1}.rz .ci{font:14px 'PT Sans Narrow';color:#a59a78;text-transform:uppercase;letter-spacing:.08em;grid-column:1/-1;margin:2px 0 -1px}
+.rz .o .it{width:38px;height:38px;margin:-5px 0;flex:none}.rz .dl{grid-column:1/-1}.rz .ci{display:flex;align-items:center;gap:6px;font:14px 'PT Sans Narrow';color:#a59a78;text-transform:uppercase;letter-spacing:.08em;grid-column:1/-1;margin:2px 0 -1px}
 @media(max-width:760px){.rz{grid-template-columns:1fr;gap:10px}.rz .fo2{display:none}.rz .op{grid-template-columns:1fr;min-height:0}}
 `;
 const ZLE = ['okradl', 'hrozil', 'bil', 'lhal', 'zradil', 'odmitl', 'nechal', 'slyselz'];
 const PAMCS: Record<string, string> = {
-  dal: 'Něco dostal{|a}',
+  dal: 'Jídlo od tebe',
+  dar: 'Dárek od tebe',
+  dopis: 'Dopis do ruky',
   splnil: 'Splněné přání',
   pomohl: 'Pomoc v nouzi',
   zahral: 'Hráli jste spolu',
@@ -48,10 +53,13 @@ const PAMCS: Record<string, string> = {
   nechal: 'Tys nechal v nouzi',
   slysel: 'Slyšel{|a} o tobě dobré',
   slyselz: 'Slyšel{|a} o tobě zlé',
-  bojoval: 'Bojovali jste spolu'
+  bojoval: 'Bojovali jste spolu',
+  zil: 'Že žije'
 };
 const PAMIC: Record<string, string> = {
-  dal: 'gift',
+  dal: 'food',
+  dar: 'gift',
+  dopis: 'dopis',
   splnil: 'heart',
   pomohl: 'hand',
   zahral: 'dice',
@@ -66,14 +74,15 @@ const PAMIC: Record<string, string> = {
   nechal: 'flee',
   slysel: 'ear',
   slyselz: 'ear',
-  bojoval: 'swords'
+  bojoval: 'swords',
+  zil: 'hand'
 };
 const vztah = (v: number) =>
   v > 60 ? 'jako rodina' : v > 30 ? 'přátelství' : v > 10 ? 'sympatie' : v > -10 ? 'cizí' : v > -35 ? 'nedůvěra' : v > -65 ? 'zášť' : 'nenávist';
 /** Levý sloupec: kdo to je. */
 export function karta(n: Npc, novy = ''): string {
   const c = n.c!,
-    zna = n.known || n.trader || !!S.lide[c.id],
+    zna = znaJmeno(n),
     ch = c.rysy.map(r => {
       if (!c.zn.includes(r))
         return `<span class="chp no" ${T('Neznámá povaha', 'Poznáš ji řečí, u vodky nebo když na tebe něco zkusí.')}>${ic('dice')}?</span>`;
@@ -84,12 +93,31 @@ export function karta(n: Npc, novy = ''): string {
     nej = Object.entries(c.dov)
       .sort((a, b) => b[1]! - a[1]!)
       .slice(0, 3),
-    vz = Math.round(c.vz);
-  return `<div class="rzl"><div class="fo2">${por(n.por)}<b>${zna ? c.name : c.f ? 'Neznámá' : 'Neznámý'}</b></div><div class="rvk" ${T(
-    prace(c)[0].toUpperCase() + prace(c).slice(1),
-    'Co umí nejlíp:',
-    nej.map(([d, v]) => [DOVCS[d as 'mec'], Math.round(v!)])
-  )}>${c.vek} let · ${prace(c)}${c.kraj !== (S.cities[S.city].kraj || '') ? ' · ' + (KRAJ[c.kraj]?.cs || '') : ''}</div><div class="rch">${ch.join('')}</div><div><div class="vzt" ${T('Vztah: ' + vztah(vz), 'Mění ho každý čin. Pamatuje si posledních pět.', [['teď', zn(vz)]])}><i style="left:${50 + clamp(vz, -100, 100) / 2}%"></i></div></div><div class="pam">${c.pam
+    vz = Math.round(c.vz),
+    // příbuzní a známí, které hráč taky zná: co udělá jednomu, dozví se druhý
+    svi = (c.rod || [])
+      .map(q => [q.split(':')[0], S.lide[q.slice(q.indexOf(':') + 1)]] as const)
+      .filter(([, k]) => k && !k.mrtvy && zna)
+      .map(
+        ([d, k]) =>
+          `<span class="chp ${d === 'zast' ? 'zl' : ''}" ${T(`${VZT[d]}: ${k.name}`, d === 'zast' ? 'Co pomůže jednomu, naštve druhého.' : 'Co uděláš jednomu, dozví se i druhý.', [['místo', misto(k.mesto)?.cs || '?']])}>${ic(d === 'zast' ? 'swords' : d === 'dluh' ? 'coin' : 'people')}${VZT[d]}: ${k.name.split(' ')[0]}</span>`
+      );
+  // z tváře se pozná jen věk od oka; zbytek řekne, až dojde na řeč
+  const kdo = zna
+    ? `<div class="rvk" ${T(
+        prace(c)[0].toUpperCase() + prace(c).slice(1),
+        'Co umí nejlíp:',
+        nej.map(([d, v]) => [DOVCS[d as 'mec'], Math.round(v!)])
+      )}>${c.vek} let · ${prace(c)}${c.kraj !== (S.cities[S.city].kraj || '') ? ' · ' + (KRAJ[c.kraj]?.cs || '') : ''}</div>`
+    : `<div class="rvk" ${T('Neznáte se', 'Kdo to je a co umí, se dozvíš, až si promluvíte.')}>${odOka(c.vek)}</div>`;
+  return `<div class="rzl"><div class="fo2">${por(n.por)}<b>${jmeno(n)}</b></div>${kdo}<div class="rch">${ch.join('')}${svi.join('')}</div><div><div class="vzt" ${T(
+    'Vztah: ' + vztah(vz),
+    'Mění ho každý čin. Pamatuje si posledních pět.',
+    [
+      ['teď', zn(vz)],
+      ['v nouzi', vz >= POMUZE ? 'postaví se za tebe' : `pomůže od ${zn(POMUZE)}`]
+    ]
+  )}><i style="left:${50 + clamp(vz, -100, 100) / 2}%"></i></div></div><div class="pam">${c.pam
     .slice(-5)
     .map(
       ([x]) =>
@@ -120,7 +148,7 @@ export function rozhovor(ui: Ui, u: Unit) {
     if (v) {
       void ui.situace({ s: { id: 'vst', kde: ['ulice'], ic: v.ic, t: v.t, o: v.o as any }, k: { c, u } }, 'ulice').then(() => {
         if (n.gone || u.st === 'mrtvy' || G.mode === 'boj' || !G.units.includes(u)) return;
-        n.line = '…';
+        n.line = rekni('dal', c.f);
         rozhovor(ui, u);
       });
       return;
@@ -179,16 +207,17 @@ export function rozhovor(ui: Ui, u: Unit) {
     pozn = r.pozn || [];
     novy = r.rys || '';
     n.line = r.t;
-    u.play('talk');
+    if (u.cin !== 'sit') u.play('talk');
     promluv(c, line, r.ok === false ? -0.6 : c.vz / 60);
-    setTimeout(() => u.st !== 'mrtvy' && u.play('idle'), 1100);
+    setTimeout(() => u.st !== 'mrtvy' && u.klidne(), 1100);
     if (got.length) audio.sfx(got.some(s => (s.q || 0) > 1 || it(s).q > 1) ? 'loot_rare' : 'loot');
     if (r.ev === 'pryc' || r.ev === 'nabor') {
       konec = true;
       n.gone = true;
     }
     if (n.gone) konec = true;
-    if (!['dat', 'spolu'].includes(sub) || konec) sub = '';
+    // dokud je na co se ptát nebo co dát, nabídka zůstává otevřená
+    if (konec || sub === 'tlak' || !moznosti(G, u, sub).some(x => !x.off)) sub = '';
     draw();
     ui.hud();
     G.checkGoals();

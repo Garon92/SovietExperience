@@ -168,6 +168,7 @@ const KOV = -0.25,
 const zapec = (g: GB, od: number, L: Svetlo[]) => {
   const S = L.map(([x, y, z, R, k]) => ({ p: new THREE.Vector3(x, y, z).applyMatrix4(g.M), R, k }));
   for (let i = od; i < g.emi.length; i++) {
+    if (g.emi[i] > 90) continue; // živý plamen hoří v shaderu
     if (g.emi[i] > 0.6) {
       // žár: tmavší barva a o to silnější svit, aby ho blízká lampa hry nepřepálila do běla
       for (let j = 0; j < 3; j++) g.col[i * 3 + j] /= 6;
@@ -1764,27 +1765,8 @@ const rafinerie: Draw = (g, r, o) => {
   tyc(g, [0.1, 0.06, 0.3, 0.1, 1.72, 0.3, 0.1, 1.7, 0.42], 0.018, '#55534c', { seg: 4 });
   // plamen na fléře
   if (on) {
-    const ZL1 = dk('#ffa040', 0.36),
-      CE1 = dk('#ff5a18', 0.33);
-    g.push().t(kx, 4.0, kz);
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * PI;
-      g.push().ry(a + 0.4);
-      const P: V2[] = [
-        [-0.07, 0],
-        [0.07, 0],
-        [0.15, 0.22],
-        [0.1, 0.42],
-        [0.05, 0.6],
-        [0.02, 0.8]
-      ];
-      t3(g, [P[0][0], P[0][1], 0], [P[1][0], P[1][1], 0], [P[2][0], P[2][1], 0], ZL1, ZL1, ZAR, 1.7);
-      t3(g, [-0.07, 0, 0], [0.15, 0.22, 0], [-0.13, 0.25, 0], ZL1, ZAR, ZAR, 1.7);
-      t3(g, [-0.13, 0.25, 0], [0.15, 0.22, 0], [0.05, 0.52, 0], ZAR, ZAR, CE1, 1.6);
-      t3(g, [-0.13, 0.25, 0], [0.05, 0.52, 0], [-0.02, 0.74 - i * 0.07, 0], ZAR, CE1, dk('#d8300c', 0.3), 1.5);
-      g.pop();
-    }
-    g.pop();
+    g.plamen(kx, 3.92, kz, 0.62, 1.15, 1);
+    g.plamen(kx + 0.04, 3.95, kz + 0.03, 0.4, 0.8, 2);
   }
 };
 /** Ventilátor chladiče, osa y. */

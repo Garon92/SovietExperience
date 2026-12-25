@@ -123,7 +123,7 @@ export const SCHOP: Schop[] = [
   ]),
   ...A('riz', [
     ['Snih', 'Sníh nevadí', 'snow', 'Vánice ani závěje nezdrží.'],
-    ['Vlek', 'Na laně', 'rope', 'Odtáhneš vrak domů.'],
+    ['Vlek', 'Na laně', 'rope', 'Odtáhneš vrak. Doma ho spravíš za míň dílů.'],
     ['Kryt', 'Auto jako zeď', 'truck', 'Na silnici bojuješ z krytu.'],
     ['Nafta', 'Lehká noha', 'fuel', 'Poloviční spotřeba.'],
     ['Kolona', 'Kolona', 'truck', 'Jedno auto vede další tři.'],
@@ -227,7 +227,7 @@ export const CESTY: Cesta[] = [
     cs: 'Náčelník',
     ic: 'people',
     d: ['vel', 'rec'],
-    t: 'nejdeš sám',
+    t: 'vedeš ostatní',
     jak: 'V terénu máš o člověka víc, bereš zajatce a posíláš výpravy.',
     m: { veleni: 25, talk: 10 }
   }
@@ -273,6 +273,20 @@ export const STRANKY: Stranka[] = [
   { id: 'cejch', s: -1, cs: ['Byl v lágru', 'Byla v lágru'], ic: 'badge', t: 'armáda ti nevěří, vorové ano' }
 ];
 export const STR: Record<string, Stranka> = Object.fromEntries(STRANKY.map(s => [s.id, s]));
+/** Co si odporuje: noční pták se nebojí tmy, horník taky ne a doktor z krve neomdlí. */
+const NESPOLU: [string, string][] = [
+  ['nocni', 'tma'],
+  ['nocni', 'kratko'],
+  ['psi', 'strachpsi'],
+  ['kostky', 'smolar'],
+  ['plice', 'kurak'],
+  ['hornik', 'tma'],
+  ['doktorka', 'krev'],
+  ['veteran', 'krev']
+];
+/** S čím z vybraného (povolání i stránky) se stránka tluče; prázdné, když sedí. */
+export const tluceSe = (id: string, s: string[]): string =>
+  NESPOLU.map(([a, b]) => (a === id ? b : b === id ? a : '')).find(x => x && s.includes(x)) || '';
 export const BODY = 27;
 /** Mužský, nebo ženský tvar. */
 export const rodem = (cs: [string, string], z?: boolean) => cs[z ? 1 : 0];
@@ -309,7 +323,7 @@ export const POVOLANI: Pov[] = [
       ['drevo', 2],
       ['obvaz', 1]
     ],
-    eq: ['sekera', 'vatnik', 'baterka'],
+    eq: ['sekera', 'rukavice', 'baterka'],
     rub: 20
   },
   {
@@ -407,7 +421,7 @@ export const POVOLANI: Pov[] = [
       ['caj', 1],
       ['cigarety', 2]
     ],
-    eq: ['hasak', 'vatnik', 'baterka'],
+    eq: ['hasak', 'rukavice', 'baterka'],
     rub: 40
   },
   {
@@ -467,7 +481,7 @@ export const POVOLANI: Pov[] = [
       ['voda', 1],
       ['sachy', 1]
     ],
-    eq: ['nuz', 'usanka', 'baterka'],
+    eq: ['nuz', 'avoska', 'baterka'],
     rub: 35
   },
   {
@@ -503,6 +517,38 @@ export const VLASTNOSTI: Record<Attr, [string, string, string]> = {
 };
 export const STUPNE = [6, 8, 10] as const;
 
+/** Barvy oblečení a pokrývek hlavy z fotky v pase, ať má postavička na sobě totéž. */
+export const SATY: Record<string, string> = {
+  vatnik: '#5c553b',
+  kabat: '#424753',
+  parka: '#575c3f',
+  bunda: '#553a2c',
+  plast: '#6c695b',
+  kozich: '#896f56',
+  svetr: '#6a5c44',
+  satek: '#455967',
+  kapuce: '#5b6256',
+  cepice: '#555f6c',
+  usanka: '#43321f',
+  brigadyrka: '#75674f',
+  helma: '#5f664f'
+};
+/** Co je na fotce v pase, to má postava opravdu na sobě. Kapuce patří ke kabátu, na tu věc není. */
+export const Z_FOTKY = {
+  odev: { vatnik: 'vatnik', kabat: 'kabat', parka: 'parka', bunda: 'bunda', kozich: 'kabat' },
+  cepice: { ne: '', kapuce: '', usanka: 'usanka', kulich: 'kulich', kepka: 'kepka', satek: 'satek', helma: 'usanka' }
+} as const;
+export const zFotky = (t: Tvar): string[] => [Z_FOTKY.odev[t.odev || 'vatnik'], Z_FOTKY.cepice[t.cepice || 'ne']].filter(Boolean);
+/** Na tyhle dvě věci si musí přijít až ve hře: do pasu se s nimi nefotí. */
+export const doPasu = (t: Tvar): Tvar => ({ ...t, odev: t.odev === 'kozich' ? 'kabat' : t.odev, cepice: t.cepice === 'helma' ? 'usanka' : t.cepice });
+/** V čem se které povolání obvykle fotí. */
+export const typicky = (c: Pov, zena: boolean): Pick<Tvar, 'odev' | 'cepice'> => ({
+  odev: ({ plast: 'parka', kabat: 'kabat', bunda: 'bunda' } as const)[c.look.body as 'plast'] || 'vatnik',
+  cepice:
+    ({ usanka: 'usanka', cepice: 'kulich', brigadyrka: zena ? 'kulich' : 'kepka', satek: zena ? 'satek' : 'usanka' } as const)[
+      c.look.head as 'usanka'
+    ] || 'ne'
+});
 /** Postavička ve světě vypadá jako fotka v pase. */
 export function postavicka(b: Look, t: Tvar): Look {
   return {
@@ -511,11 +557,17 @@ export function postavicka(b: Look, t: Tvar): Look {
     head: ({ ne: 'nic', usanka: 'usanka', kulich: 'cepice', kepka: 'brigadyrka', helma: 'helma', satek: 'satek', kapuce: 'kapuce' } as const)[
       t.cepice || 'ne'
     ],
-    face: t.bryle ? 'bryle' : ['plne', 'dlouhe', 'kratke', 'kozi', 'knir'].includes(t.vousy || 'ne') ? 'vousy' : 'oblicej',
+    face: t.bryle ? 'bryle' : 'oblicej',
+    strih: t.vlasy || 'kratke',
+    vous: t.zena ? 'ne' : t.vousy || 'ne',
     female: !!t.zena,
     fat: t.tvar === 'kulaty' ? 0.4 : t.tvar === 'hubeny' ? -0.15 : 0,
     tall: t.tvar === 'dlouhy' ? 1.05 : 1,
-    col: { ...(b.col || {}), skin: ['#d3a386', '#c49070', '#ae7d58', '#9a6b48', '#b58560'][t.kuze ?? 1] }
+    col: {
+      ...(b.col || {}),
+      skin: ['#d3a386', '#c49070', '#ae7d58', '#9a6b48', '#b58560'][t.kuze ?? 1],
+      vlasy: ['#292420', '#45352a', '#68503a', '#8c7450', '#743f26', '#857e73', '#cfcbbf'][t.barva ?? 1]
+    }
   };
 }
 /** Jména dovedností. */

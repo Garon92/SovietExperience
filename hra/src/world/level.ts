@@ -67,10 +67,11 @@ export class Level {
   }
   /** soft = vlastní zábrany: projde jimi jen hráč (po dobu, co je pass zapnuté). */ soft?: Uint8Array;
   pass = false;
+  /** kout zastavěný nábytkem: není tam nic, ale dojít se tam nedá, tak tam nikdo nestojí a nic nespadne */ kout?: Uint8Array;
   free(x: number, z: number) {
     if (!this.in(x, z)) return false;
     const i = this.i(x, z);
-    return !this.solid[i] || (this.pass && !!this.soft?.[i]);
+    return (!this.solid[i] && !this.kout?.[i]) || (this.pass && !!this.soft?.[i]);
   }
   /** Provede f, jako by se ptal hráč. */ mine<T>(f: () => T): T {
     this.pass = true;

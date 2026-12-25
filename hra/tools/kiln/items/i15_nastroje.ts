@@ -1,5 +1,4 @@
 // Nástroje a výbava na cestu: kompas, triedr, kufřík, paklíče, prut, vařič, spacák, mapa, kazeta, vysílačka, lampa, svářečka, pila, film.
-import * as THREE from 'three';
 import { I } from './reg';
 import { M, mod, steel, brass, alu, chrome, paint as pmet, leather, cloth, rubber, bake, plast, glass, label } from './mats';
 import {

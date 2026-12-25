@@ -287,18 +287,18 @@ export function povysPlochu(
   x1: number,
   z1: number,
   pred: (x: number, z: number) => void
-): [number, number, boolean] {
+): [number, number, N | null] {
   const Y = G.yard,
     l = maVyz('pasy3') ? 2 : maVyz('pasy2') ? 1 : 0;
   let b = 0,
     s = 0,
-    chybi = false;
+    /** cena toho, na co už nezbylo */ chybi: N | null = null;
   if (l)
     for (const q of Y.y.b) {
       if (q.x < x0 || q.x > x1 || q.z < z0 || q.z > z1 || (q.l || 0) >= l) continue;
       const c = cenaStroje(l === 2 ? 'pas3' : 'pas2') as N;
       if (!(G as Dv).can(c)) {
-        chybi = true;
+        chybi = c;
         break;
       }
       pred(q.x, q.z);
@@ -314,7 +314,7 @@ export function povysPlochu(
     const d = dalsiStupen(m);
     if (!d || !maVyz(d.v)) continue;
     if (!(G as Dv).can(d.cena)) {
-      chybi = true;
+      chybi ||= d.cena;
       continue;
     }
     pred(m.x, m.z);
@@ -384,26 +384,34 @@ export function cenaSablony(G: Game, s: Sablona, lepsi = false): N {
   return [...o].filter(q => q[1]).sort((a, b) => b[1] - a[1]) as N;
 }
 /** Co šabloně na tomhle místě vadí; '' = nic. Rypadlo bez haldy se prostě vynechá. */
-export function sablonaJde(G: Game, s: Sablona, x: number, z: number): { vadi: string; bez: number } {
+export function sablonaJde(
+  G: Game,
+  s: Sablona,
+  x: number,
+  z: number,
+  /** co se před stavbou uklidí */ pryc?: (x: number, z: number) => boolean
+): { vadi: string; bez: number } {
   const Y = G.yard;
   let vadi = '',
     bez = 0;
   for (const m of s.m) {
     if (!umiStavet(m.k)) return { vadi: 'Chybí výzkum: ' + STAVBY[m.k as Stavba]!.cs, bez };
-    const w = Y.why(m.k as Stavba, x + m.x, z + m.z, m.r);
+    const w = Y.why(m.k as Stavba, x + m.x, z + m.z, m.r, undefined, pryc);
     if (w.startsWith('Musí stát') || w.startsWith('Tady není') || w.startsWith('Pod sněhem')) bez++;
     else if (w || Y.cells({ ...m, x: x + m.x, z: z + m.z }).some(([a, b]) => Y.at.has(b * 1000 + a))) vadi ||= w || 'Tady už něco stojí';
   }
   for (const b of s.b) {
     if (b.u && !umiStavet('podchod')) return { vadi: 'Chybí výzkum: Podchod', bez };
-    const w = Y.why('pas', x + b.x, z + b.z);
+    const w = Y.why('pas', x + b.x, z + b.z, 0, undefined, pryc);
     if (w || Y.at.has((z + b.z) * 1000 + x + b.x)) vadi ||= w || 'Tady už něco stojí';
   }
   for (const [a, b] of s.t || []) {
     if (!umiStavet('potrubi')) return { vadi: 'Chybí výzkum: Potrubí', bez };
-    const w = Y.why('potrubi', x + a, z + b);
+    const w = Y.why('potrubi', x + a, z + b, 0, undefined, pryc);
     if (w) vadi ||= w;
   }
+  // jednotlivě by průchod nechaly, dohromady ho zavřou
+  vadi ||= Y.zavre(s.m.filter(m => STAVBY[m.k as Stavba]!.solid && !ZABRANY.has(m.k)).flatMap(m => Y.cells({ ...m, x: x + m.x, z: z + m.z })));
   return { vadi, bez };
 }
 /** Stejný výrobek v tomhle kraji; když tu nejde, první recept, který jde. */

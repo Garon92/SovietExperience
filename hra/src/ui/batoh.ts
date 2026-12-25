@@ -1,32 +1,44 @@
 // Batoh a výbava: vlevo co neseš, doma vedle toho sklad, vpravo živá postava s místy na oblečení.
-// Klik = podrobnosti, dvojklik nebo pravé tlačítko = hned použít či obléct, Shift = přesunout, tažení = kamkoli.
+// Klik = podrobnosti, dvojklik nebo pravé tlačítko = hned použít či obléct, tažení = kamkoli.
+// Shift + klik přendá celou hromádku, Shift + pravé tlačítko jeden kus; stejně to platí ve všech oknech s věcmi.
+import { ucinkyJidla, jidloZ } from '../game/hrnec';
+import { venkuVydrzi } from '../game/pravidla';
 import type { Ui } from './ui';
 import type { St } from '../core/state';
-import { S, it, add, take, kg, maxKg, maxHp, maxAp, mod, val, lasts, temp } from '../core/state';
-import type { Cat, Slot } from '../data/items';
+import { S, it, same, add, take, kg, maxKg, kgOf, maxHp, maxAp, mod, val, temp, jeZam, zamkni, nosit, nastavNosit } from '../core/state';
+import { ITEMS, type Cat, type Slot } from '../data/items';
 import { uziti } from '../data/uziti';
-import { PERKS, MOD } from '../data/rules';
+import { PERKS, MOD, Mod } from '../data/rules';
 import { POV, rodem, postavicka } from '../data/postava';
-import { jdePouzit, kolemVoda } from '../game/pouziti';
-import { obdobi } from '../core/state';
-import { ic, im, itm, facts, qn, small, U } from './kit';
+import { jdePouzit, kolemVoda, kolikDa } from '../game/pouziti';
+import { AUT } from '../data/auta';
+import { autaTu, autoJm, kapacita, naplneno, nakladK, vejde, type Kam, hotove } from '../game/obchod';
+import { vedle, srovnej } from '../game/veci';
+import { volby, pis } from './menu';
+import { ic, im, itm, zamek, facts, qn, small, score, U, imK, sg } from './kit';
+import { jdeRozebrat, kPlanu, rozeber, zbytky } from '../game/dilna';
+import { druhVeci } from '../data/dilna';
 import { Figura } from './figura';
 import { audio } from '../audio/audio';
 
 export const BATCSS = `
 .btv{width:min(1240px,calc(100vw - 40px));height:min(720px,calc(100vh - 60px));display:grid;grid-template-columns:minmax(0,1fr) 356px;grid-template-rows:auto minmax(0,1fr) 116px;gap:10px 12px}
-.vyh{grid-column:1/3;display:flex;align-items:center;gap:6px;padding-right:38px}.vyh .tb{min-height:38px}.vyh .tb small{font:12px 'PT Mono';opacity:.75;margin-left:2px}.vyh input{margin-left:auto;width:176px;height:38px;border-radius:3px;border:0;background:#0d0f0b;color:#efe2b8;font:16px 'PT Mono';padding:0 12px;box-shadow:inset 0 0 0 1px #4d5444;user-select:text}.vyh input::placeholder{color:#7f785f}
+.vyh{grid-column:1/3;display:flex;align-items:center;gap:6px;padding-right:38px}.vyh .tb{min-height:38px}.vyh .tb small{font:12px 'PT Mono';opacity:.75;margin-left:2px}.vyh .raz{margin-left:auto;color:#c9bd93;background:#22261e;box-shadow:inset 0 0 0 1px #4d5444}.vyh input{width:160px;height:38px;border-radius:3px;border:0;background:#0d0f0b;color:#efe2b8;font:16px 'PT Mono';padding:0 12px;box-shadow:inset 0 0 0 1px #4d5444;user-select:text}.vyh input::placeholder{color:#7f785f}
 .btl{display:grid;grid-template-columns:1fr;gap:12px;min-height:0}.btl.dva{grid-template-columns:1fr 1fr}
 .vyp{display:flex;flex-direction:column;border-radius:3px;padding:10px 12px;min-height:0;min-width:0;transition:box-shadow .12s}.vyp.cil{box-shadow:inset 0 0 0 3px #7d9a3a,inset 0 0 40px #4a34149c}
-.vyp h3{display:flex;align-items:center;gap:8px;font-size:18px;color:#3a2611;margin-bottom:8px}.vyp h3 svg{font-size:22px;color:#6b2a1c}.vyp h3 .bt{margin-left:auto;min-height:32px;padding:3px 11px;font-size:13px}
+.vyp h3{display:flex;align-items:center;gap:8px;font-size:18px;color:#3a2611;margin-bottom:8px}.vyp h3 svg{font-size:22px;color:#6b2a1c}.vyp h3 .bt{min-height:32px;padding:3px 11px;font-size:13px}.vyp h3 .bt svg{font-size:18px;color:inherit}.vyp h3 .srv{margin-left:auto;display:flex;gap:5px;align-items:center}.vyp h3 .tb{min-height:32px;padding:4px 9px;font-size:13px;display:flex;gap:6px;align-items:center}.vyp h3 .tb svg{font-size:17px;color:inherit}
+.vym .nos{position:absolute;left:3px;top:2px;display:flex;align-items:center;gap:1px;font:12px 'Russo One';color:#2f4a14;text-shadow:0 0 3px #e4d4a4,0 0 3px #e4d4a4}.vym .nos.m{color:#a3301c}.vym .nos svg{font-size:11px}
 .vym{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,66px);gap:6px;align-content:start;justify-content:start;padding:3px;scrollbar-width:thin;scrollbar-color:#8a764a transparent}.vym .it{width:66px;height:66px;cursor:grab}.vym .it.tah{opacity:.35}.vym .it.nic{opacity:.22;pointer-events:none}
 .vyv{height:22px;border-radius:3px;background:#2a2113;box-shadow:inset 0 0 0 1px #6b572f;position:relative;overflow:hidden;margin-top:8px;flex:none}.vyv i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#9fb35a,#5c7a2a)}.vyv i.p{background:linear-gradient(#e08a4a,#a3301c)}.vyv span{position:absolute;inset:0;font:14px/22px 'Russo One';color:#fff3cf;text-align:center;text-shadow:0 1px 2px #000}
 .vyo{position:relative;border-radius:3px;padding:12px;display:flex;flex-direction:column;min-height:0;grid-row:2/4;grid-column:2}
-.vyo h2{font-size:21px;color:#f2e4b4;line-height:1.05}.vyo .kdo{font:15px 'PT Mono';color:#b3a67f;margin-top:2px}
+.vyo h2{font-size:21px;color:#f2e4b4;line-height:1.05}.vyo .kdo{font:15px 'PT Mono';color:#b3a67f;margin-top:2px}.vyo .rub{display:inline-flex;align-items:center;gap:5px;color:#f2c65a;align-self:flex-start}
 .vyf{position:relative;flex:1;min-height:0;margin:6px 0;border-radius:4px;background:radial-gradient(ellipse at 50% 34%,#4a4c44 0,#23251f 48%,#0c0d0a 100%);box-shadow:inset 0 0 0 1px #3d423a,inset 0 0 40px #000c;overflow:hidden}.vyf canvas{position:absolute;left:0;top:0;cursor:grab;touch-action:none}.vyf canvas:active{cursor:grabbing}
+.vyf .lep{position:absolute;left:50%;top:5px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:3px;background:#2f4a1ce6;box-shadow:inset 0 0 0 1px #86a850,0 2px 8px #000a;color:#e4f0c0;font:13px 'Russo One';white-space:nowrap;cursor:pointer;z-index:2}.vyf .lep:hover{background:#3f6326}.vyf .lep .i{font-size:15px}
 .vyf .sl{position:absolute;width:56px;height:56px}.vyf .sl .g{font-size:27px}.vyf .sl.cil{box-shadow:inset 0 0 0 3px #a8c85a,0 0 16px #a8c85a88}
 .btc{display:grid;grid-template-columns:1fr 1fr;gap:3px 16px;font:15px 'PT Sans Narrow';font-weight:700;color:#a99c78}.btc div{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff14;padding:1px 0}.btc b{font:400 16px 'Russo One';color:#f0e2b4}.btc b i{font-style:normal;font-size:13px;margin-left:5px}.btc .p{color:#a8d86a}.btc .m{color:#ff8a6a}
-.vyd{grid-column:1;border-radius:3px;padding:10px 14px;display:flex;gap:14px;align-items:center;min-width:0}.vyd .it{width:88px;height:88px}.vyd h3{font-size:20px;color:#2a1c0a}.vyd h3 small{font:14px 'PT Mono';margin-left:8px}.vyd .fa{display:flex;flex-wrap:wrap;gap:2px 14px;font:16px 'PT Sans Narrow';font-weight:700;color:#5a4520;margin-top:3px}.vyd .na{font:15px 'PT Mono';color:#7a5a2a;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vyd .ac{margin-left:auto;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:380px;flex:none}.vyd .ac .bt{min-height:42px;padding:5px 14px}.vyd .rad{display:flex;gap:22px;font:15px 'PT Mono';color:#6a5630;flex-wrap:wrap}.vyd .rad b{font:400 14px 'Russo One';color:#3a2611;margin-right:7px}
+.vyd{grid-column:1;border-radius:3px;padding:10px 14px;display:flex;gap:14px;align-items:center;min-width:0}.vyd .it{width:88px;height:88px}.vyd h3{font-size:20px;color:#2a1c0a}.vyd h3 small{font:14px 'PT Mono';margin-left:8px}.vyd .fa{display:flex;flex-wrap:wrap;gap:2px 14px;font:16px 'PT Sans Narrow';font-weight:700;color:#5a4520;margin-top:3px}.vyd .na{font:15px/1.15 'PT Mono';color:#7a5a2a;margin-top:4px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.vyd .zam{display:inline-flex;vertical-align:-4px;margin-left:9px;font-size:19px;color:#8a7448;opacity:.6}.vyd .zam:hover{opacity:1}.vyd .zam.on{color:#a3301c;opacity:1}.vyd .kns{margin-left:auto;flex:none;text-align:center;cursor:help}.vyd .kns small{display:block;font:13px 'PT Mono';color:#7a5a2a;margin-bottom:4px}.vyd .kns span{display:flex;align-items:center;box-shadow:inset 0 0 0 1px #6b572f;border-radius:3px;background:#2a211322}.vyd .kns button{width:30px;height:32px;font:20px 'PT Mono';color:#3a2611}.vyd .kns button:hover{background:#2a211333}.vyd .kns b{min-width:40px;font:400 17px 'Russo One';color:#2a1c0a;cursor:pointer;line-height:32px}
+.vyd .prs{display:flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:3px;background:#2a211322;box-shadow:inset 0 0 0 1px #6b572f}.vyd .prs i{display:flex;gap:6px;align-items:center;font:400 13px 'Russo One';color:#3a2611;margin-right:4px}.vyd .prs button{min-width:36px;height:34px;padding:0 9px;border-radius:3px;font:400 14px 'Russo One';color:#dccfa5;background:var(--metal) center/300px;box-shadow:inset 0 0 0 1px #4d5444,0 1px 3px #0008}.vyd .prs button:hover{filter:brightness(1.25)}
+.vyd .ac{margin-left:12px;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:400px;flex:none}.vyd .ac .bt{min-height:42px;padding:5px 14px}.vyd .rad{display:flex;gap:22px;font:15px 'PT Mono';color:#6a5630;flex-wrap:wrap}.vyd .rad b{font:400 14px 'Russo One';color:#3a2611;margin-right:7px}
 .dopl{left:12px;top:96px}.dopl h3{display:flex;gap:8px;align-items:center;font-size:17px;color:#e9dba9;margin-bottom:8px}.nd div{cursor:pointer}.nd div:hover{filter:brightness(1.35)}
 .vyt{position:fixed;z-index:60;pointer-events:none;width:66px;height:66px;margin:-33px 0 0 -33px;filter:drop-shadow(0 8px 10px #000a);transform:scale(1.12)}.vyt .im{position:absolute;inset:2px;background-repeat:no-repeat}
 @media(max-width:900px),(max-height:560px){.btv{height:auto;max-height:calc(100vh - 40px);overflow:auto;grid-template-columns:1fr;grid-template-rows:none}.vyh{grid-column:1;flex-wrap:wrap;padding-right:34px}.vyh input{display:none}.btl.dva{grid-template-columns:1fr}.vyo{grid-row:auto;grid-column:1}.vyf{flex:none;height:330px}.vym{max-height:40vh}.vyd{flex-wrap:wrap}.vyd .ac{max-width:none;margin-left:0}}
@@ -86,7 +98,7 @@ export function doplnOkno(ui: Ui, k: string) {
   const otev = ui.cur === 'dopl:' + k;
   ui.close();
   if (otev) return;
-  const kolik = (s: St) => (k === 'rad' ? -(it(s).rad || 0) : ((it(s) as any)[k] as number) || 0),
+  const kolik = (s: St) => kolikDa(G, s, k as 'food') * (k === 'rad' ? -1 : 1),
     e = document.createElement('div');
   e.className = 'pop2 pl dopl';
   ui.cur = 'dopl:' + k;
@@ -116,31 +128,50 @@ export function doplnOkno(ui: Ui, k: string) {
       const x = (ev.target as HTMLElement).closest('.it[data-k]') as HTMLElement,
         s = x && L[+x.dataset.k!];
       if (!s) return;
-      const z = S.inv.includes(s) ? null : s;
-      if (z) {
-        const n = take(S.store, z, 1);
-        if (!n) return ui.close();
-        add(S.inv, n);
-      }
-      if (G.use(z ? S.inv.find(q => q.i === z.i)! : s)) {
-        G.save();
-        ui.hud();
-      }
+      G.use(s);
       if (ui.cur === 'dopl:' + k) kresli();
     };
   };
   kresli();
 }
-export function batohOkno(ui: Ui, _sklad = false) {
+/** Jedna věta o tom, co srovnání udělalo. */
+export function hlasSrovnani(ui: Ui, r: { dal: number; vzal: number; chybi: [string, number][] }) {
+  const o = [r.dal ? `uklizeno ${r.dal}` : '', r.vzal ? `doplněno ${r.vzal}` : ''].filter(Boolean);
+  if (o.length) ui.toast('Batoh: ' + o.join(', '), 'bag', 1);
+  else if (!r.chybi.length) ui.toast('Batoh je srovnaný', 'check', 1);
+  if (r.chybi.length)
+    ui.toast(
+      'Ve skladu není: ' +
+        r.chybi
+          .slice(0, 3)
+          .map(([i, n]) => (n > 1 ? n + '× ' : '') + it(i).cs.toLowerCase())
+          .join(', '),
+      'crate',
+      -1
+    );
+}
+/** Podle čeho se věci řadí. */
+const RAZENI: [string, (a: St, b: St) => number][] = [
+  ['druh', (a, b) => poradi(a) - poradi(b)],
+  ['cena', (a, b) => val(b) - val(a)],
+  ['váha', (a, b) => it(b).kg * b.n - it(a).kg * a.n],
+  ['jméno', (a, b) => it(a).cs.localeCompare(it(b).cs, 'cs')]
+];
+/** Kolik kusů naráz přidá krok u „nosit u sebe“: náboje po deseti. */
+const krokN = (s: St) => (it(s).cat === 'naboje' ? 10 : 1);
+/** Batoh; vedle něj sklad nebo auto, podle toho, kde hráč stojí. `auto` = které auto má být vedle. */
+export function batohOkno(ui: Ui, auto?: string) {
   const G = ui.G,
     home = G.isHome();
-  let tab: Cat | 'vse' = 'vse',
+  let M = vedle(G, auto),
+    tab: Cat | 'vse' = 'vse',
     hled = '',
     sel: St | null = null,
-    kde: Kde = 'inv';
+    kde: Kde = 'inv',
+    /** co je vpravo: sklad, nebo auto */ kam: Kam | '' = auto && M.includes(auto) ? auto : M[0] || '';
   const e = ui.win(
       'bag',
-      `<div class="btv"><div class="vyh"></div><div class="btl ${home ? 'dva' : ''}"></div><div class="vyo dk"><h2>${S.name || rodem(POV[S.cls].cs, S.zena)}</h2><div class="kdo">${rodem(POV[S.cls].cs, S.zena)} · úroveň ${S.lvl}</div><div class="vyf"></div><div class="btc"></div></div><div class="vyd pp"></div></div>`
+      `<div class="btv"><div class="vyh"></div><div class="btl ${M.length ? 'dva' : ''}"></div><div class="vyo dk"><h2>${S.name || rodem(POV[S.cls].cs, S.zena)}</h2><div class="kdo">${rodem(POV[S.cls].cs, S.zena)} · úroveň ${S.lvl}</div><div class="kdo rub" data-tip="Peníze|Platí se jimi na tržišti, v autoplacu i lidem. Nic neváží.">${ic('coin')}${hotove(S.rub)} ₽</div><div class="vyf"></div><div class="btc"></div></div><div class="vyd pp"></div></div>`
     ).firstElementChild as HTMLElement,
     q = (s: string) => e.querySelector(s) as HTMLElement,
     F = q('.vyf');
@@ -149,7 +180,9 @@ export function batohOkno(ui: Ui, _sklad = false) {
     return G.look(postavicka(POV[S.cls].look, S.tvar));
   }
   const slotOf = (s: St) => (Object.entries(S.eq).find(x => x[1] === s) || [])[0] as Slot | undefined,
-    sada = (k: Kde) => (k === 'store' ? S.store : S.inv),
+    sada = (k: Kde) => (k === 'store' && kam ? nakladK(kam) : S.inv),
+    jmK = (k: Kam) => (k === 'sklad' ? 'Sklad' : autoJm(autaTu().find(a => a.id === k)!)),
+    icK = (k: Kam) => (k === 'sklad' ? 'crate' : AUT[autaTu().find(a => a.id === k)!.t].ic),
     sedi = (s: St) => {
       const d = it(s);
       return (
@@ -165,36 +198,107 @@ export function batohOkno(ui: Ui, _sklad = false) {
   let L: Record<string, St[]> = {};
   const hlava = () => {
     const n = (c: string) =>
-      [...S.inv, ...(home ? S.store : [])].filter(s => c === 'vse' || it(s).cat === c || (c === 'zbran' && it(s).cat === 'naboje')).length;
+      [...S.inv, ...(kam ? sada('store') : [])].filter(s => c === 'vse' || it(s).cat === c || (c === 'zbran' && it(s).cat === 'naboje')).length;
     q('.vyh').innerHTML =
       CATS.map(
         c =>
           `<button class="tb ${tab === c[0] ? 'on' : ''}" data-c="${c[0]}" data-tt="${c[2]}">${ic(c[1])}${small() ? '' : c[2]}<small>${n(c[0])}</small></button>`
-      ).join('') + `<input placeholder="hledat" value="${hled.replace(/"/g, '')}" maxlength="18">`;
+      ).join('') +
+      `<button class="tb raz" data-raz="1" data-tip="Řazení|Klik: druh, cena, váha, jméno.">${ic('vyhybka')}${RAZENI[volby.raz % 4][0]}</button><input placeholder="hledat" value="${hled.replace(/"/g, '')}" maxlength="18">`;
   };
   const mriz = () => {
-    const kus = (k: 'inv' | 'store', cs_: string, ic_: string) => {
+    odjelo();
+    const pruh = (t: string, p: number, tip: string, pres = false) =>
+      `<div class="vyv" data-tip="${tip}"><i class="${pres ? 'p' : ''}" style="width:${Math.min(100, p * 100)}%"></i><span>${t}</span></div>`;
+    const dole = (k: 'inv' | 'store') => {
+      if (k === 'inv') {
+        const w = kg(),
+          m = maxKg();
+        return pruh(
+          `${cs(w)} / ${cs(m)} kg${w > m ? ' · přetížený' : ''}`,
+          w / m,
+          `Váha batohu|Nad mez jdeš pomalu a rychleji se unavíš.|neseš=${cs(w)} kg;uneseš=${cs(m)} kg`,
+          w > m
+        );
+      }
+      const l = sada('store'),
+        cena = Math.round(l.reduce((a, s) => a + val(s), 0)).toLocaleString('cs');
+      if (kam === 'sklad')
+        return pruh(
+          `${l.length} druhů · ${Math.round(kgOf(l)).toLocaleString('cs')} kg · ${cena} ₽`,
+          0,
+          `Sklad|Vejde se do něj cokoli. Dílna, stavění i dvůr berou rovnou odsud.`
+        );
+      const a = autaTu().find(x => x.id === kam)!,
+        n = naplneno(a.nak),
+        m = kapacita(a);
+      return pruh(
+        `${cs(n)} / ${cs(m)} beden · ${cena} ₽`,
+        n / m,
+        `Náklad|Pojede s tebou, kam pojede auto.|naloženo=${cs(n)} beden;uveze=${cs(m)} beden`,
+        n > m
+      );
+    };
+    const kus = (k: 'inv' | 'store') => {
       const l = (L[k] = sada(k)
-          .filter(sedi)
-          .sort((a, b) => poradi(a) - poradi(b))),
-        w = kg(),
-        m = maxKg();
-      return `<div class="vyp pp" data-kam="${k}"><h3>${ic(ic_)}${cs_}${
-        k === 'inv' && home
-          ? `<button class="bt" data-vse="1" data-tip="Materiál do skladu|Všechen materiál z batohu přesuneš naráz.">${ic('crate')}Materiál do skladu</button>`
-          : ''
-      }</h3><div class="vym">${l.map((s, i) => itm(s, k + ':' + i, s === sel ? 'on' : '')).join('') || `<div class="mono" style="grid-column:1/-1;padding:14px 4px;font-size:15px">${hled || tab !== 'vse' ? 'Nic takového.' : 'Prázdno.'}</div>`}</div>${
+        .filter(sedi)
+        .sort(RAZENI[volby.raz % 4][1]));
+      return `<div class="vyp pp" data-kam="${k}"><h3>${
         k === 'inv'
-          ? `<div class="vyv" data-tip="Váha batohu|Nad mez jdeš pomalu a rychleji se unavíš.|neseš=${cs(w)} kg;uneseš=${cs(m)} kg"><i class="${w > m ? 'p' : ''}" style="width:${Math.min(100, (w / m) * 100)}%"></i><span>${cs(w)} / ${cs(m)} kg${w > m ? ' · přetížený' : ''}</span></div>`
+          ? `${ic('bag')}Batoh${
+              home
+                ? `<span class="srv"><button class="bt" data-srov="1" data-tip="Srovnat batoh|Materiál, cennosti a náhradní výbava do skladu. Co máš nosit u sebe, to se doplní.">${ic('sklad')}Srovnat</button><button class="tb ${S.samo ? 'on' : ''}" data-samo="1" data-tip="Srovnat vždy|Udělá se to samo, kdykoli přijdeš domů.|teď=${S.samo ? 'zapnuto' : 'vypnuto'}">vždy</button></span>`
+                : ''
+            }`
+          : M.length > 1
+            ? // víc aut se jmény se na řádek nevejde: jméno má jen to otevřené, ostatní pod myší
+              M.map(
+                m =>
+                  `<button class="tb ${m === kam ? 'on' : ''}" data-mi="${m}" data-tip="${jmK(m)}">${ic(icK(m))}${M.length < 4 || m === kam || m === 'sklad' ? jmK(m) : ''}</button>`
+              ).join('')
+            : `${ic(icK(kam))}${jmK(kam)}`
+      }${
+        k === 'store' && kam !== 'sklad' && home
+          ? `<span class="srv"><button class="bt" data-vyl="1" ${sada('store').length ? '' : 'disabled'} data-tip="Vyložit|Všechno z auta do skladu.">${ic('crate')}Vyložit</button></span>`
           : ''
-      }</div>`;
+      }</h3><div class="vym">${
+        l
+          .map((s, i) => {
+            const n = k === 'inv' ? nosit(s.i) : 0;
+            return itm(
+              s,
+              k + ':' + i,
+              s === sel ? 'on' : '',
+              zamek(s) + (n ? `<span class="nos ${s.n < n && !it(s).slot ? 'm' : ''}">${ic('bag')}${n}</span>` : '')
+            );
+          })
+          .join('') ||
+        `<div class="mono" style="grid-column:1/-1;padding:14px 4px;font-size:15px">${hled || tab !== 'vse' ? 'Nic takového.' : 'Prázdno.'}</div>`
+      }</div>${dole(k)}</div>`;
     };
     const sc = [...e.querySelectorAll('.vym')].map(x => x.scrollTop);
-    q('.btl').innerHTML = kus('inv', 'Batoh', 'bag') + (home ? kus('store', 'Sklad', 'crate') : '');
+    q('.btl').innerHTML = kus('inv') + (kam ? kus('store') : '');
     [...e.querySelectorAll('.vym')].forEach((x, i) => (x.scrollTop = sc[i] || 0));
   };
+  /** Pro každé místo na těle nejlepší kus, který je lepší než to, co na něm postava má. Zbraně si hráč vybírá sám. */
+  const lepsi = () => {
+    const o = new Map<Slot, [St, Kde]>();
+    for (const k of (kam === 'sklad' ? ['inv', 'store'] : ['inv']) as Kde[])
+      for (const s of sada(k)) {
+        const m = it(s).slot,
+          p = m && o.get(m);
+        if (m && m !== 'zbran' && ui.lepsi(s) && (!p || score(s) > score(p[0]))) o.set(m, [s, k]);
+      }
+    return [...o.values()];
+  };
   const telo = () => {
-    F.querySelectorAll('.sl').forEach(x => x.remove());
+    F.querySelectorAll('.sl,.lep').forEach(x => x.remove());
+    const lep = lepsi();
+    if (lep.length)
+      F.insertAdjacentHTML(
+        'beforeend',
+        `<button class="lep" data-lep="1" data-tip="Obléct lepší|Co máš na sobě teď, půjde do batohu.|${lep.map(([s]) => it(s).cs + '=lepší=1').join(';')}|">▲ Obléct lepší · ${lep.length}</button>`
+      );
     for (const [k, i, t, st] of MISTA) {
       const s = S.eq[k],
         d = document.createElement('div');
@@ -207,15 +311,15 @@ export function batohOkno(ui: Ui, _sklad = false) {
     }
     const ted = cisla(),
       jine = sel && kde !== 'eq' && it(sel).slot ? zkus(sel) : null,
-      v = lasts()[0];
+      [v, pak] = venkuVydrzi();
     q('.btc').innerHTML =
       ted
         .map(([n, a, j], i) => {
           const d = jine ? jine[i][1] - a : 0;
-          return `<div>${n}<b>${a}${j}${d ? `<i class="${d > 0 ? 'p' : 'm'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</i>` : ''}</b></div>`;
+          return `<div>${n}<b>${j === ' %' && a > 0 ? '+' : ''}${a}${j}${d ? `<i class="${d > 0 ? 'p' : 'm'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</i>` : ''}</b></div>`;
         })
         .join('') +
-      `<div style="grid-column:1/3;border:0">venku vydržíš<b style="${v < 150 ? 'color:#ff9a7a' : ''}">${v > 6000 ? 'dlouho' : v < 90 ? Math.round(v) + ' min' : Math.round(v / 60) + ' h'} <i style="color:#a99c78">${['zima', 'jaro', 'léto', 'podzim'][obdobi()]}, ${String(Math.round(temp())).replace('-', '−')}°</i></b></div>`;
+      `<div style="grid-column:1/3;border:0">venku při ${String(Math.round(temp())).replace('-', '−')}° vydržíš<b style="${v < 150 ? 'color:#ff9a7a' : ''}">${v > 6000 ? 'dlouho' : v < 90 ? Math.round(v) + ' min' : Math.round(v / 60) + ' h'}${v > 6000 ? '' : ` <i style="color:#a99c78">a pak ${pak}</i>`}</b></div>`;
   };
   /** Čísla postavy, kdyby tu věc měla na sobě. */
   const zkus = (s: St) => {
@@ -237,55 +341,103 @@ export function batohOkno(ui: Ui, _sklad = false) {
       const u = jdePouzit(s);
       if (d.slot) o.push(['on', 'check', d.slot === 'zbran' ? 'Do ruky' : 'Nasadit']);
       if (u) o.push(['use', ...u]);
-      if (home) o.push([kde === 'store' ? 'take' : 'put', 'crate', kde === 'store' ? 'Do batohu' : 'Do skladu']);
     }
-    if (d.slot && (s.o || 0) > 3) o.push(['opr', 'hammer', 'Opravit']);
-    if (d.slot) o.push(['upr', 'gears', 'Upravit']);
-    if (!n && !home) o.push(['drop', 'x', 'Zahodit']);
+    // co má díly, to se opravuje, upravuje i rozebírá v dílně
+    if (druhVeci(d)) {
+      if ((s.o || 0) > 3) o.push(['opr', 'hammer', 'Opravit']);
+      o.push(['upr', 'gears', 'Upravit']);
+    } else if (!n && !jeZam(s) && (kam === 'sklad' || kde !== 'store') && jdeRozebrat(s)) o.push(['roz', 'recycle', 'Rozebrat']);
+    return o;
+  };
+  /** Přendat a zahodit: po kuse, půlku, nebo všechno. */
+  const presuny = (s: St): [string, string, string][] => {
+    if (slotOf(s)) return [];
+    const o: [string, string, string][] = [];
+    if (kde === 'store') o.push(['take', 'bag', 'Do batohu']);
+    else {
+      if (kam) o.push(['put', icK(kam), kam === 'sklad' ? 'Do skladu' : 'Naložit']);
+      if (!home) o.push(['drop', 'x', 'Zahodit']);
+    }
     return o;
   };
   const detail = () => {
     const D = q('.vyd');
     if (!sel) {
-      D.innerHTML = `<div class="rad"><span><b>Pravé tlačítko</b>použít, obléct</span><span><b>Shift</b>${home ? 'do skladu a zpět' : 'zahodit'}</span><span><b>Tažení</b>na postavu nebo vedle</span><span><b>I</b>zavřít</span></div>${prk()}`;
+      D.innerHTML = `<div class="rad"><span><b>Pravé tlačítko</b>použít, obléct</span>${kam ? `<span><b>Shift + klik</b>přendat vše</span><span><b>Shift + pravé</b>jeden kus</span>` : ''}<span><b>Tažení</b>${kam ? 'na postavu nebo vedle' : 'na postavu, ven z okna zahodit'}</span></div>${prk()}`;
       return;
     }
     const s = sel,
       d = it(s),
-      U = uziti(s.i).slice(0, 5);
-    D.innerHTML = `<div class="it q${d.slot ? s.q || 0 : Math.min(3, d.q)}">${im(s.i)}</div><div style="min-width:0"><h3>${d.cs}${s.n > 1 ? ` <small>${s.n} ks</small>` : ''}${qn(s) ? `<small style="color:var(--q${s.q});filter:brightness(.72)">${qn(s)}</small>` : ''}<small style="color:#7a5a2a">${cs(val(s))} ₽</small></h3><div class="fa">${facts(
+      U = s.i === 'esus' && s.u ? ucinkyJidla(jidloZ(s)).map(([a, b]) => a.toLowerCase() + ' ' + b) : uziti(s.i).slice(0, 5),
+      n = nosit(s.i),
+      z = jeZam(s),
+      P = presuny(s);
+    D.innerHTML = `<div class="it q${d.slot ? s.q || 0 : Math.min(3, d.q)}">${imK(s)}</div><div style="min-width:0"><h3>${d.cs}${s.n > 1 ? ` <small>${s.n} ks</small>` : ''}${qn(s) ? `<small style="color:var(--q${s.q});filter:brightness(.72)">${qn(s)}</small>` : ''}<small style="color:#7a5a2a">${cs(val(s))} ₽</small><button class="zam ${z ? 'on' : ''}" data-zam="1" data-tip="${z ? 'Zamčené' : 'Zamknout'}|Zamčenou věc neprodáš, nerozebereš ani nezahodíš omylem.${d.food ? ' Doma ti ji nikdo nesní.' : ''}">${ic(z ? 'zamek' : 'zamek2')}</button></h3><div class="fa">${facts(
       s
     )
       .map(f => `<span>${f}</span>`)
       .join(
         ''
-      )}${d.slot && s.o ? `<span style="color:${s.o > 60 ? '#a3301c' : '#5a4520'}">opotřebení ${Math.round(s.o)} %</span>` : ''}</div>${U.length ? `<div class="na">${U.join(' · ')}</div>` : ''}</div><div class="ac">${co(
-      s
-    )
-      .map(a => `<button class="bt" data-x="${a[0]}">${ic(a[1])}${a[2]}</button>`)
-      .join('')}</div>`;
+      )}${d.slot && s.o ? `<span style="color:${s.o > 60 ? '#a3301c' : '#5a4520'}">opotřebení ${Math.round(s.o)} %</span>` : ''}</div>${U.length ? `<div class="na">${U.join(' · ')}</div>` : ''}</div>${
+      slotOf(s)
+        ? ''
+        : `<div class="kns" data-tip="Nosit u sebe|Kolik jich chceš mít v batohu. Doma to srovná jedno tlačítko.|v batohu=${S.inv.reduce((a, q) => a + (q.i === s.i ? q.n : 0), 0)}|Klik na číslo: tolik, kolik máš teď"><small>nosit u sebe</small><span><button data-nos="-1">−</button><b data-nos="0">${n || '–'}</b><button data-nos="1">+</button></span></div>`
+    }<div class="ac">${co(s)
+      .map(
+        a =>
+          `<button class="bt" data-x="${a[0]}"${
+            a[0] === 'roz'
+              ? ` data-tip="Rozebrat|Zbude: ${zbytky(s)
+                  .map(([i, k]) => `${k}× ${ITEMS[i].cs.toLowerCase()}`)
+                  .join(', ')}.${kPlanu(s.i) ? `|k plánu=${kPlanu(s.i)!.join(' z ')}` : ''}"`
+              : ''
+          }>${ic(a[1])}${a[2]}</button>`
+      )
+      .join('')}${P.map(a =>
+      s.n > 1
+        ? `<span class="prs"><i>${ic(a[1])}${a[2]}</i>${[1, ...(s.n > 3 ? [Math.floor(s.n / 2)] : []), s.n].map((k, j, A) => `<button data-x="${a[0]}" data-n="${k}">${j === A.length - 1 ? 'vše' : j ? '½' : '1'}</button>`).join('')}</span>`
+        : `<button class="bt" data-x="${a[0]}">${ic(a[1])}${a[2]}</button>`
+    ).join('')}</div>`;
   };
   const prk = () => {
     const P = PERKS.filter(p => S.perks[p.id]);
     return P.length
       ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-left:auto">${P.map(
           p =>
-            `<span class="tag" data-tip="${p.cs}|${Object.entries(p.m)
-              .map(([m, v]) => MOD[m as keyof typeof MOD][0] + ' +' + v! * S.perks[p.id])
-              .join(', ')}">${ic(p.ic)}${S.perks[p.id] > 1 ? S.perks[p.id] : ''}</span>`
+            `<span class="tag" data-tip="${p.cs}||${Object.entries(p.m)
+              .map(([m, v]) => `${MOD[m as Mod][0]}=${sg(v! * S.perks[p.id])}${MOD[m as Mod][1] === '%' ? ' %' : ''}`)
+              .join(';')}">${ic(p.ic)}${S.perks[p.id] > 1 ? S.perks[p.id] : ''}</span>`
         ).join('')}</div>`
       : '';
   };
+  /** Auto mohlo mezitím odjet. Vrátí, jestli vedle batohu už není to, co tam bylo. */
+  const odjelo = () => {
+    M = vedle(G, auto);
+    if (!kam || M.includes(kam)) return false;
+    kam = M[0] || '';
+    if (kde === 'store') ((sel = null), (kde = 'inv'));
+    q('.btl').classList.toggle('dva', !!kam);
+    return true;
+  };
   const kresli = () => {
+    odjelo();
     hlava();
     mriz();
     telo();
     detail();
   };
-  const jeste = (s: St) => S.inv.includes(s) || S.store.includes(s) || Object.values(S.eq).includes(s);
-  const udelej = (a: string, s: St, odkud: Kde) => {
+  const jeste = (s: St) => S.inv.includes(s) || (!!kam && sada('store').includes(s)) || Object.values(S.eq).includes(s);
+  const udelej = (a: string, s: St, odkud: Kde, n = s.n) => {
+    if (odjelo()) return kresli();
     const z = sada(odkud);
     if (a === 'use') {
+      // z auta se věc nejdřív vezme do ruky
+      if (odkud === 'store' && kam !== 'sklad') {
+        const x = take(z, s, 1);
+        if (!x) return;
+        add(S.inv, x);
+        s = S.inv.find(q => same(q, x))!;
+      }
       if (!G.use(s)) return;
     } else if (a === 'on') {
       ui.equip(s, z);
@@ -297,11 +449,19 @@ export function batohOkno(ui: Ui, _sklad = false) {
       if (k === 'svetlo') S.torch = false;
       G.dress();
     } else if (a === 'put' || a === 'take') {
-      const x = take(z, s, s.n);
-      if (x) add(a === 'put' ? S.store : S.inv, x);
+      const m = a === 'put' && kam && kam !== 'sklad' ? Math.min(n, vejde(kam, s.i)) : n;
+      if (a === 'put' && !kam) return;
+      if (m < 1) return ui.toast('Auto je plné', icK(kam), -1);
+      if (m < n) ui.toast(`Vešlo se jen ${m} z ${n}`, icK(kam), -1);
+      const x = take(z, s, m);
+      if (x) add(a === 'put' ? sada('store') : S.inv, x);
     } else if (a === 'drop') {
-      const x = take(S.inv, s, s.n);
+      if (jeZam(s)) return ui.toast('Je to zamčené', 'zamek', -1);
+      const x = take(S.inv, s, n);
       if (x) G.drop(G.me.x, G.me.z, [x], 'Hromádka');
+    } else if (a === 'roz') {
+      const z = rozeber(G, s);
+      if (z) ui.toast(z.map(([i, k]) => `+${k} ${ITEMS[i].cs}`).join(', '), 'recycle', 1);
     } else if (a === 'upr' || a === 'opr') return void ui.dilna('vybava', s);
     if (ui.cur !== 'bag') return;
     if (sel && !jeste(sel)) sel = null;
@@ -318,7 +478,7 @@ export function batohOkno(ui: Ui, _sklad = false) {
     if (k === 'eq') return udelej('off', s, k);
     if (d.slot) return udelej('on', s, k);
     if (u) return udelej('use', s, k);
-    if (home) return udelej(k === 'store' ? 'take' : 'put', s, k);
+    if (kam) return udelej(k === 'store' ? 'take' : 'put', s, k);
     ui.toast('Na tohle teď není použití', d.cat === 'material' ? 'gears' : 'bag', -1);
   };
   const najdi = (t: HTMLElement): [St, Kde] | null => {
@@ -385,6 +545,7 @@ export function batohOkno(ui: Ui, _sklad = false) {
       if (k === 'store' && x?.i === t.s.i) udelej('put', x, 'inv');
       return;
     } else if (k === 'ven' && t.k === 'inv' && !home) return udelej('drop', t.s, t.k);
+    else if (k === 'ven' && t.k === 'inv') ui.toast('Doma se nic nezahazuje', 'home', -1);
     kresli();
   };
   const pryc = () => {
@@ -398,11 +559,17 @@ export function batohOkno(ui: Ui, _sklad = false) {
     ev.preventDefault();
     ev.stopPropagation();
     const f = najdi(ev.target as HTMLElement);
-    if (f) {
-      ui.tip?.hide();
-      rychle(...f);
-    }
+    if (!f) return;
+    ui.tip?.hide();
+    if (ev.shiftKey) prendej(f, 1);
+    else rychle(...f);
   });
+  /** Shift: přendá n kusů na druhou stranu. */
+  const prendej = (f: [St, Kde], n = f[0].n) => {
+    if (f[1] === 'eq') return udelej('off', f[0], 'eq');
+    if (!kam) return ui.toast(G.floor ? 'Sklad je doma. Zahodíš tažením ven z okna' : 'Není kam. Sklad je doma, auto stojí u domu', 'crate', -1);
+    udelej(f[1] === 'store' ? 'take' : 'put', f[0], f[1], n);
+  };
   let last = 0,
     kdo: St | null = null;
   e.addEventListener('click', ev => {
@@ -410,29 +577,77 @@ export function batohOkno(ui: Ui, _sklad = false) {
     ev.stopPropagation();
     if (performance.now() - nedavno < 120) return;
     let x = t.closest('[data-x]') as HTMLElement;
-    if (x && sel) return udelej(x.dataset.x!, sel, kde);
+    if (x && sel) return udelej(x.dataset.x!, sel, kde, x.dataset.n ? +x.dataset.n : sel.n);
+    if (sel && t.closest('[data-zam]')) {
+      zamkni(sel);
+      audio.sfx(jeZam(sel) ? 'locked' : 'click', { vol: 0.5 });
+      G.save();
+      return kresli();
+    }
+    if (sel && (x = t.closest('[data-nos]') as HTMLElement)) {
+      const n = nosit(sel.i),
+        k = krokN(sel) * (ev.shiftKey ? 10 : 1),
+        ma = S.inv.reduce((a, s) => a + (s.i === sel!.i ? s.n : 0), 0);
+      nastavNosit(sel.i, +x.dataset.nos! ? Math.max(0, n + k * +x.dataset.nos!) : n ? 0 : ma || krokN(sel));
+      audio.sfx('click', { vol: 0.4 });
+      G.save();
+      return kresli();
+    }
+    if (t.closest('[data-lep]')) {
+      for (const [s, k] of lepsi()) ui.equip(s, sada(k));
+      sel = null;
+      audio.sfx('loot');
+      fig.hraj('search');
+      G.save();
+      return kresli();
+    }
+    if (t.closest('[data-raz]')) {
+      volby.raz = (volby.raz + 1) % 4;
+      pis();
+      audio.sfx('click', { vol: 0.4 });
+      return kresli();
+    }
+    if ((x = t.closest('[data-mi]') as HTMLElement)) {
+      kam = x.dataset.mi!;
+      sel = null;
+      audio.sfx('paper', { vol: 0.4 });
+      return kresli();
+    }
+    if (t.closest('[data-samo]')) {
+      if (S.samo) delete S.samo;
+      else S.samo = 1;
+      audio.sfx('click', { vol: 0.5 });
+      G.save();
+      return kresli();
+    }
+    if (t.closest('[data-vyl]')) {
+      for (const s of [...sada('store')]) {
+        const x = take(sada('store'), s, s.n);
+        if (x) add(S.store, x);
+      }
+      audio.sfx('loot', { vol: 0.6 });
+      G.save();
+      return kresli();
+    }
     if ((x = t.closest('[data-c]') as HTMLElement)) {
       tab = x.dataset.c as any;
       sel = null;
       audio.sfx('paper', { vol: 0.4 });
       return kresli();
     }
-    if (t.closest('[data-vse]')) {
-      let n = 0;
-      for (const s of [...S.inv])
-        if (it(s).cat === 'material') {
-          const x = take(S.inv, s, s.n);
-          if (x) add(S.store, x);
-          n++;
-        }
-      audio.sfx(n ? 'loot' : 'locked', { vol: 0.6 });
+    if (t.closest('[data-srov]')) {
+      const r = srovnej();
+      if (sel && !jeste(sel)) sel = null;
+      audio.sfx(r.dal || r.vzal ? 'loot' : 'locked', { vol: 0.6 });
+      hlasSrovnani(ui, r);
+      G.save();
       ui.hud();
       return kresli();
     }
     const f = najdi(t);
     if (!f) return;
     const now = performance.now();
-    if (ev.shiftKey) return udelej(f[1] === 'store' ? 'take' : f[1] === 'eq' ? 'off' : home ? 'put' : 'drop', f[0], f[1]);
+    if (ev.shiftKey) return prendej(f);
     if (kdo === f[0] && now - last < 350) {
       last = 0;
       return rychle(...f);

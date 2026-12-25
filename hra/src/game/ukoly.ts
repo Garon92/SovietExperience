@@ -1,12 +1,13 @@
 // Sliby: co hráč komu slíbil, jak daleko je a co za to dostane, až člověk přijde poděkovat.
+import { popisUkol, ukolCs } from './adresa';
 import type { Hra } from './base';
 import { S, Clovek, Ukol, St, mk, add, spend, has, it, dayN, clamp, stat, cityS } from '../core/state';
-import { R } from '../core/rng';
+import { R, hash } from '../core/rng';
 import { ITEMS } from '../data/items';
 import { MESTO } from '../data/cities';
-import { PRN, RYS } from '../data/lide';
+import { PRN, RYS, CO_CHCE } from '../data/lide';
 import { DOVCS, Dov } from '../data/postava';
-import { pamatuj, uloz, veta, praniJak, sklon, maRys } from './lide';
+import { pamatuj, uloz, veta, praniJak, sklon, maRys, nesplnitelne, praniRec } from './lide';
 import { povest } from './rezie';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
@@ -24,6 +25,12 @@ const CS: Record<string, string> = {
 /** Hráč něco slíbí. Vrátí větu, kterou člověk odpoví. */
 export function slib(G: Hra, c: Clovek): string {
   uloz(c);
+  // starší přání, které tady nejde splnit: řekne si o věc
+  if (nesplnitelne(c.prani)) {
+    c.prani = 'vec';
+    c.pn = CO_CHCE[hash(c.id) % CO_CHCE.length];
+    return praniRec(c);
+  }
   const k = c.prani!,
     n = k === 'pomsta' ? +(c.pn || 2) : k === 'svetlo' ? +(c.pn || 5) : 1,
     j = c.name.split(' ')[0],
@@ -44,8 +51,8 @@ export function slib(G: Hra, c: Clovek): string {
   if (k === 'vzkaz' || k === 'najit') {
     u.key = G.volnyByt() || undefined;
     if (!u.key) return 'Teď ne. Zítra.';
-    G.c.tips.push({ key: u.key, ic: 'quest' });
-    if (k === 'vzkaz') add(S.inv, mk('dopis', 1));
+    if (k === 'vzkaz') G.adresat(u.key);
+    popisUkol(G, u);
   }
   if (k === 'domu') {
     u.mesto = c.pn!;
@@ -53,13 +60,13 @@ export function slib(G: Hra, c: Clovek): string {
   }
   L().push(u);
   audio.sfx('paper');
-  G.ui.toast(u.cs, u.ic);
+  G.ui.toast(ukolCs(u) + (u.kde ? ' · ' + u.kde : ''), u.ic);
   return veta(
     {
       domu: 'Budu nést půlku věcí. Slibuju.',
       pomsta: 'Až to bude, řekni jim moje jméno.',
-      vzkaz: 'Dej jí to do ruky. Jen do ruky.',
-      najit: 'Tady bydlel{|a}. Dávej pozor.',
+      vzkaz: 'Dej to do ruky. Jen do ruky.',
+      najit: 'Tady bydlel. Dávej pozor.',
       svetlo: 'Budu se dívat každý večer.',
       klid: 'Když to dokážeš, přijdu.'
     }[k] || 'Platí.',
@@ -71,7 +78,7 @@ const splnen = (G: Hra, u: Ukol) => {
   u.h = u.n;
   u.hot = 1;
   audio.sfx('level_up', { vol: 0.6 });
-  G.ui.toast('Splněno: ' + u.cs, 'check', 2);
+  G.ui.toast((u.k === 'vzkaz' ? 'Doručeno: ' + (u.pro || u.cs) : 'Splněno: ' + u.cs) + '. Přijdou ti poděkovat', 'check', 2);
 };
 /** Něco se stalo; posune sliby, kterých se to týká. */
 export const vUkolech = {
@@ -80,11 +87,13 @@ export const vUkolech = {
       if (u.k === 'pomsta' && !u.hot && (['lupic', 'maroder'].includes(foe) || ['lupic', 'maroder'].includes(d)))
         (u.h++, u.h >= u.n ? splnen(G, u) : G.ui.toast(`${u.cs}: ${u.h}/${u.n}`, u.ic));
   },
+  /** Dopis je u adresáta. */
+  doruceno(G: Hra, u: Ukol) {
+    splnen(G, u);
+  },
   byt(G: Hra, key: string) {
     for (const u of L())
-      if (u.key === key && !u.hot && u.mesto === S.city) {
-        G.c.tips = G.c.tips.filter(t => t.key !== key);
-        if (u.k === 'vzkaz') spend([S.inv, S.store], 'dopis', 1);
+      if (u.key === key && !u.hot && u.mesto === S.city && u.k !== 'vzkaz') {
         if (u.k === 'najit') {
           const x = R();
           G.ui.toast(
@@ -106,7 +115,7 @@ export const vUkolech = {
         S.ukoly = L().filter(x => x !== u);
         const c = u.kdo && S.lide[u.kdo];
         if (c) pamatuj(c, 'lhal');
-        G.ui.toast('Nestihlo se: ' + u.cs, 'x', -1);
+        G.ui.toast('Nestihlo se: ' + ukolCs(u), 'x', -1);
       }
     }
   },

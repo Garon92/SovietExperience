@@ -1,14 +1,22 @@
+import { doNich, domuPak, napadni } from '../game/misto';
+import { T as TT } from './rozhovor';
 // Obrazovka hry: horní a spodní lišta, značky ve světě, mapka, hlášky, boj a malá okénka. Velká okna jsou v panels.ts.
+import { maDomov } from '../game/svet';
+import { jmeno } from '../game/people';
+import { RT_CS } from '../world/plan';
 import type { UI } from '../game/game';
 import { DRUHY_NAJEZDU } from '../data/najezdy';
 import { POR } from '../data/poruchy';
 import { ZABRANY } from '../game/yard';
 import { fk, hk } from '../game/game';
-import type { Hra } from '../game/base';
+import { hledany, kolik, nutne, shanim } from '../game/dilna';
+import { ITEMS } from '../data/items';
 import type { Unit } from '../game/units';
 import type { Box, Door } from '../world/level';
+import type { Entry } from '../world/estate';
 import type { Flat } from '../world/interior';
 import { jmenoDomu, jmenoPatra, obytny } from '../world/domy';
+import { adresa, cile, cilePodleVchodu, CIL_CS, napis, radkyCilu, tipJob, tipUkol, ukolCs } from '../game/adresa';
 import {
   S,
   St,
@@ -18,7 +26,6 @@ import {
   has,
   maxHp,
   maxKg,
-  maxAp,
   kg,
   need,
   clockS,
@@ -36,13 +43,13 @@ import {
   dobijSvetlo,
   svetloZ
 } from '../core/state';
-import { RULES, FOES, PNAMES, PORTRAITS } from '../data/rules';
+import { RULES, FOES, PNAMES, PORTRAITS, SPOTREBICE } from '../data/rules';
 import { boj, bojCmd } from './boj';
-import { el, ic, im, itm, por, porCss, facts, qn, small, pct, setBetter, asset, U, vw, vh, obr } from './kit';
+import { el, ic, im, itm, score, por, porCss, facts, qn, small, setBetter, asset, U, vw, vh, obr } from './kit';
 import { hrnec } from './hrnec';
 import { audio } from '../audio/audio';
 import { rng, hash, lerp } from '../core/rng';
-import { wait, SPD } from '../game/units';
+import { wait, SPD, tempo } from '../game/units';
 import { Panels } from './panels';
 import { Stavby } from './stavba';
 import { Tip } from './tip';
@@ -50,11 +57,29 @@ import { vyvojOkno } from './vyvoj';
 import { mocOkno, trafoPop } from './moc';
 import { raketaOkno } from './raketa';
 import { radioOkno } from './radio';
-import { ohni } from '../core/rod';
+import { doDni, ks, mn, ohni } from '../core/rod';
 import { ceka as mocCeka, rozsv, zijeProblem, postupPlanu } from '../game/moc';
 import { PROBL } from '../data/problemy';
 import { MESTO } from '../data/cities';
 import { ceka } from '../game/vyvoj';
+import { lezi, stavZdravi } from '../game/parta';
+import { doplnOkno } from './batoh';
+import { STAVBY, Stavba, Uzel, NA_HALDE, Lozisko, LOZ_CS, KOPANI } from '../data/vyroba';
+import { cil } from '../game/vyzkum';
+import { dverePop, vchodPop, nadPop, oknoPop, smiVic, trezorPop } from './vchod';
+import * as umim from '../game/umim';
+import { UCINKY } from '../data/ucinky';
+import { okolo, dlazdice, pouzijVenku, VENKU_D } from '../game/venku';
+import { DEF_AUTA } from '../world/auta3d';
+import { AUT } from '../data/auta';
+import { stavStroje } from './stroj';
+import { type Kam, kamByt, kamNastenka, kamUkol, kdoVadi, kObrane, strojUkolu } from './kam';
+import type { P2 } from '../world/level';
+import { POCASI, obloha } from '../game/nebe';
+import { PROPS } from '../world/props';
+import { MOD, Mod } from '../data/rules';
+import { CITIES } from '../data/cities';
+import { misto } from '../data/mista';
 interface Mk {
   k: string;
   p: [number, number, number];
@@ -70,19 +95,6 @@ const NEED: [keyof typeof S & string, string, string][] = [
   ['nrg', 'nrg', 'Odpočinek'],
   ['rad', 'rad', 'Záření']
 ] as any;
-import { doplnOkno } from './batoh';
-import { STAVBY, Uzel } from '../data/vyroba';
-import { cil } from '../game/vyzkum';
-import { dverePop, vchodPop, nadPop, oknoPop, smiVic, VCHCSS } from './vchod';
-import * as umim from '../game/umim';
-import { UCINKY } from '../data/ucinky';
-import { okolo, dlazdice, pouzijVenku } from '../game/venku';
-import { DEF_AUTA } from '../world/auta3d';
-import { AUT } from '../data/auta';
-import type { P2 } from '../world/level';
-import { POCASI } from '../game/nebe';
-import { PROPS } from '../world/props';
-import { MOD, Mod } from '../data/rules';
 export class Ui extends Panels implements UI {
   root: HTMLElement;
   mk: HTMLElement;
@@ -91,8 +103,12 @@ export class Ui extends Panels implements UI {
   rg: HTMLElement;
   fx: HTMLElement;
   R: Record<string, HTMLElement> = {};
-  marks = new Map<string, { e: HTMLElement; m: Mk; x: number; y: number }>();
-  fls: { e: HTMLElement; p: [number, number, number]; t: number; d: number; y: number }[] = [];
+  /** w = půl šířky popisku, u = kam naposledy značka uhnula */ marks = new Map<
+    string,
+    { e: HTMLElement; m: Mk; x: number; y: number; w: number; u: number }
+  >();
+  /** w = půl šířky bubliny řeči, u nápisů 0 */ fls: { e: HTMLElement; p: [number, number, number]; t: number; d: number; y: number; w: number }[] =
+    [];
   dirty = true;
   tS = 0;
   tM = 0;
@@ -110,14 +126,15 @@ export class Ui extends Panels implements UI {
     super();
     this.root = root;
     root.innerHTML = `<div id="mk"></div><div id="hud"><div class="me"><div class="face" data-a="postava"><i></i><b>1</b></div><div class="bars"><div class="hp" data-a="n:hp"><i></i><span></span></div><div class="xp"><i></i></div><div class="nd">${NEED.map(n => `<div data-n="${n[0]}" data-a="n:${n[0]}">${ic(n[1])}<span></span><i></i></div>`).join('')}</div></div></div><div class="tr"><div class="clk dk"><span class="w"></span><div><b class="t" style="font-weight:400"></b><small></small></div><div class="tm"></div><button class="ib" data-a="menu" style="width:32px;height:32px;font-size:17px">${ic('gear')}</button></div><div id="hrz"></div><div class="mini" data-a="map"><canvas width="300" height="300"></canvas></div><span class="mn-t"></span></div></div><div id="dum"></div><div id="gl"></div>
-    <div id="bar"><div class="wp"></div><div class="nav pl">${[
+    <div id="pth"></div><div id="bar"><div class="wp"></div><div class="nav pl">${[
       ['bag', 'bag', 'Batoh', 'I'],
       ['postava', 'body', 'Postava', 'K'],
       ['base', 'home', 'Domov', 'H'],
       ['stavba', 'stavba', 'Stavět', 'B'],
       ['map', 'map', 'Mapa', 'M'],
       ['moc', 'bulb', 'Moc', 'L'],
-      ['rest', 'moon', 'Čas', 'N']
+      ['rest', 'moon', 'Čas', 'N'],
+      ['zapisnik', 'zapisnik', 'Zápisník', 'J']
     ]
       .map(([a, i, t, k]) => `<button class="nb" data-a="${a}">${ic(i)}${t}<s>${k}</s></button>`)
       .join(
@@ -136,6 +153,7 @@ export class Ui extends Panels implements UI {
       hud: '#hud',
       bar: '#bar',
       gl: '#gl',
+      pth: '#pth',
       dum: '#dum',
       face: '.face i',
       lvl: '.face b',
@@ -165,6 +183,10 @@ export class Ui extends Panels implements UI {
     );
     for (let i = 0; i < 7; i++) {
       const e = el('<div class="ptr"><i></i><span></span></div>');
+      e.children[0].addEventListener('click', ev => {
+        ev.stopPropagation();
+        this.kSipce(i);
+      });
       this.mk.append(e);
       this.ptr.push(e);
     }
@@ -173,9 +195,19 @@ export class Ui extends Panels implements UI {
   }
   /** Je věc lepší než to, co má hráč na stejném místě na sobě? */
   lepsi(s: St) {
-    const d = it(s),
-      c = S?.eq[d.slot === 'zbran2' ? 'zbran' : d.slot!];
+    const c = this.misto(s);
     return !c || score(s) > score(c) + 0.4;
+  }
+  /** S čím se věc porovnává. U zbraní se střelná měří se střelnou a sečná se sečnou. */
+  misto(s: St): St | undefined {
+    const d = it(s);
+    if (d.slot !== 'zbran') return S?.eq[d.slot!] || undefined;
+    const dal = (x: St) => (it(x).rng || 1) > 3,
+      R = [S?.eq.zbran, S?.eq.zbran2].filter((x): x is St => !!x);
+    return R.filter(x => dal(x) === dal(s)).sort((a, b) => score(b) - score(a))[0];
+  }
+  tma(on: boolean) {
+    this.root.classList.toggle('tma', on);
   }
   show(on: boolean) {
     for (const k of ['hud', 'bar', 'gl', 'dum']) this.R[k].style.visibility = on ? '' : 'hidden';
@@ -192,10 +224,17 @@ export class Ui extends Panels implements UI {
     if (G.mode === 'boj') return a.startsWith('n:') ? undefined : bojCmd(this, a);
     if (a.startsWith('n:')) return G.lock || G.mode === 'konec' ? undefined : doplnOkno(this, a.slice(2));
     if (G.mode === 'konec' || G.lock) return;
+    if (a.startsWith('clovek:')) {
+      audio.sfx('open');
+      return this.base('lide', a.slice(7));
+    }
     if (a === 'stavba') return this.yard();
+    if (a === 'obrana') return this.st.on ? this.st.cmd('c:obrana') : kObrane(this);
     if (this.st.on) return;
+    if (a === 'donich') return doNich(G as any);
     const open = this.cur;
-    if (['bag', 'postava', 'base', 'map', 'moc', 'rest', 'level', 'radio'].includes(a)) {
+    if (a === 'pin') return S.pin ? this.dilna('vyrob', undefined, undefined, S.pin) : undefined;
+    if (['bag', 'postava', 'base', 'map', 'moc', 'rest', 'level', 'radio', 'zapisnik'].includes(a)) {
       audio.sfx(open === a ? 'close' : 'open');
       if (open) this.close();
       if (open === a) return;
@@ -231,10 +270,11 @@ export class Ui extends Panels implements UI {
       else this.toast(RULES[id].how, RULES[id].ic);
     } else super.pcmd(a, t);
   }
-  /** Stavět: z domu tě rovnou vyvede na dvůr. */
-  yard() {
+  /** Stavět: z domu tě rovnou vyvede na dvůr. `k` = stroj, který bude rovnou v ruce. */
+  yard(k: Stavba | null = null, kat = '') {
     const G = this.G,
-      F = G.floor;
+      F = G.floor,
+      neDvur = maDomov(G.c) ? 'Stavět jde na vlastním dvoře' : 'Tady nebydlíš. Dvůr budeš mít, až se tu usadíš';
     audio.sfx('open');
     this.close();
     if (F) {
@@ -243,15 +283,14 @@ export class Ui extends Panels implements UI {
         const t = setInterval(() => {
           if (G.floor || G.lock) return;
           clearInterval(t);
-          setTimeout(() => this.st.open(), 260);
+          setTimeout(() => this.st.open(k, kat), 260);
         }, 60);
         setTimeout(() => clearInterval(t), 4000);
-      } else this.toast('Stavět jde na vlastním dvoře', 'home', -1);
+      } else this.toast(neDvur, 'home', -1);
       return;
     }
-    if (!G.yard.inZone(G.me.x, G.me.z) && !G.yard.inZone(G.me.x + 4, G.me.z) && !G.yard.inZone(G.me.x, G.me.z + 4))
-      return this.toast('Stavět jde na vlastním dvoře', 'home', -1);
-    this.st.open();
+    if (!G.naDvore()) return this.toast(neDvur, 'home', -1);
+    this.st.open(k, kat);
   }
   popAt(p: [number, number, number], html: string, k: string) {
     return this.pop(p, html, k);
@@ -272,13 +311,45 @@ export class Ui extends Panels implements UI {
   stafeta: () => void = () => {};
   /** Hra se nahradila jinou (ze souboru, ze zálohy) a rozjede se od ní. Napojuje main.ts. */
   odZnova: () => void = () => {};
+  /** Kdo jde s hráčem: tvář, kolik mu zbývá a co mu je. */
+  private partaS() {
+    const G = this.G;
+    this.set(
+      this.R.pth,
+      S.parta
+        .map(q => {
+          const [h, m] = stavZdravi(G, q),
+            p = Math.round((h / m) * 100),
+            zle = lezi(q),
+            b = zle ? 'bandage' : (q.ver ?? 50) < 20 ? 'exit' : q.prani ? 'heart' : '';
+          return `<button data-a="clovek:${q.id}" class="${zle ? 'zle' : ''}" style="--p:${p}%;--b:${p > 60 ? '#8fae4a' : p > 30 ? '#d59a3a' : '#c0402c'}" ${TT(
+            q.name,
+            zle
+              ? 'Stůně a nebojuje.'
+              : p < 60
+                ? 'Potřebuje ošetřit nebo se vyspat.'
+                : q.prani
+                  ? 'Něco by chtěl' + (q.f ? 'a' : '') + '.'
+                  : 'Jde s tebou.',
+            [
+              ['zdraví', `${h} z ${m}`, p > 60 ? 1 : -1],
+              ['úroveň', q.lvl],
+              ['věrnost', Math.round(q.ver ?? 50)]
+            ],
+            'Klik: otevře kartu.'
+          )}>${por(q.por, true)}${b ? `<em>${ic(b)}</em>` : ''}</button>`;
+        })
+        .join('')
+    );
+    this.root.classList.toggle('sparta', S.parta.length > 0);
+  }
   private ucinky() {
     let e = this.root.querySelector('#uc') as HTMLElement;
     if (!e) {
       e = el('<div id="uc"></div>');
       this.root.querySelector('.me')!.append(e);
     }
-    const cas = (m: number) => (m > 1440 ? Math.round(m / 1440) + ' d' : m > 90 ? Math.round(m / 60) + ' h' : Math.max(1, Math.round(m)) + ' m');
+    const cas = (m: number) => (m > 1440 ? Math.round(m / 1440) + ' d' : m > 90 ? Math.round(m / 60) + ' h' : Math.max(1, Math.round(m)) + ' min');
     this.set(
       e,
       S.uc
@@ -286,7 +357,10 @@ export class Ui extends Panels implements UI {
         .map(u => {
           const d = UCINKY[u.id];
           return `<i class="${d.dob ? 'd' : ''}" data-tic="${d.ic}" data-tip="${d.cs}|${d.t}|${Object.entries(d.m || {})
-            .map(([m, v]) => `${MOD[m as Mod]?.[0] || m}=${v! > 0 ? '+' : '−'}${Math.abs(v! * (u.n || 1))}`)
+            .map(
+              ([m, v]) =>
+                `${MOD[m as Mod]?.[0] || m}=${v! > 0 ? '+' : '−'}${Math.abs(v! * (u.n || 1))}${MOD[m as Mod]?.[1] ? ' ' + MOD[m as Mod][1] : ''}`
+            )
             .concat(d.hp ? [`zdraví za hodinu=${String(d.hp).replace('-', '−')}`] : [])
             .join(';')}|${d.lek ? 'Pomůže: ' + d.lek.map(l => it(l).cs.toLowerCase()).join(', ') : ''}">${ic(d.ic)}${cas(u.do - S.t)}</i>`;
         })
@@ -305,8 +379,20 @@ export class Ui extends Panels implements UI {
     if (!G?.me) return;
     this.dirty = false;
     // odložená nová úroveň nepřekryje velký nápis uprostřed
-    if (this.lvlCeka && !this.cur && !this.st.on && G.mode === 'volno' && !G.lock && !G.rd && !this.bn.innerHTML)
-      setTimeout(() => this.lvlCeka && !this.cur && !this.bn.innerHTML && G.mode === 'volno' && this.level(), 500);
+    if (this.lvlCeka && !this.cur && !this.st.on && G.mode === 'volno' && !G.lock && !G.rd && !this.bn.innerHTML && !G.me.path.length)
+      setTimeout(
+        () =>
+          this.lvlCeka &&
+          !this.cur &&
+          !this.st.on &&
+          !this.bn.innerHTML &&
+          G.mode === 'volno' &&
+          !G.lock &&
+          !G.rd &&
+          !G.me.path.length &&
+          this.level(),
+        500
+      );
     const face = porCss('ja', true);
     if ((R.face as any)._s !== face) {
       R.face.style.cssText = face;
@@ -329,7 +415,7 @@ export class Ui extends Panels implements UI {
     }
     const nb = pocasi(),
       pj = nb.sila > 0.25 && nb.druh ? (nb.druh === 'snih' && nb.sila > 0.4 ? 'vanice' : nb.druh) : '';
-    this.set(R.sky, ic(pj ? POCASI[pj][1] : G.night() < 0.5 ? 'sun' : 'moon'));
+    this.set(R.sky, ic(pj ? POCASI[pj][1] : obloha()));
     this.set(R.time, clockS());
     this.set(R.day, 'den ' + dayN());
     this.set(R.temp, `<span style="${temp() < -10 && !G.floor ? 'color:#9fc8ff' : ''}">${String(temp()).replace('-', '−')}°</span>`);
@@ -338,8 +424,11 @@ export class Ui extends Panels implements UI {
       (['zbran', 'zbran2'] as const)
         .map((s, i) => {
           const w = S.eq[s],
-            d = w && it(w);
-          return `<div class="sl q${w?.q || 0} ${S.hold === s ? 'on' : ''}" data-a="w${i + 1}">${w ? im(w.i) : `<div class="g">${ic('fist')}</div>`}${d?.ammo ? `<span class="n" style="${has(S.inv, d.ammo) ? '' : 'color:#ff8a6a'}">${has(S.inv, d.ammo)}</span>` : ''}</div>`;
+            d = w && it(w),
+            z = d?.mag ? w!.z || 0 : 0,
+            u = d?.ammo ? has(S.inv, d.ammo) : 0;
+          // nabito v zbrani / u sebe
+          return `<div class="sl q${w?.q || 0} ${S.hold === s ? 'on' : ''}" data-a="w${i + 1}">${w ? im(w.i) : `<div class="g">${ic('fist')}</div>`}${d?.ammo ? `<span class="n" style="${z + u ? '' : 'color:#ff8a6a'}">${d.mag ? z + '/' : ''}${u}</span>` : ''}</div>`;
         })
         .join('')
     );
@@ -360,6 +449,7 @@ export class Ui extends Panels implements UI {
       ic('bag') + `<span style="${over ? 'color:#ff8a6a' : ''}">${Math.round(kg())}/${maxKg()} kg</span><s>I</s>`
     );
     this.ucinky();
+    this.partaS();
     this.set(this.root.querySelector('#hrz')!, this.hrozbaS());
     const F = G.floor;
     if (F && !G.isHome()) {
@@ -388,22 +478,85 @@ export class Ui extends Panels implements UI {
             : ''
         );
       }
-    } else this.set(R.dum, '');
+    } else this.set(R.dum, this.najezd());
     const c = G.c,
       J = (c.board || [])
         .filter(j => j.on)
+        .map(j => ({
+          cs: G.jobName(j),
+          ic: j.i === 'dopis' ? 'dopis' : j.k === 'byt' ? 'search' : 'quest',
+          n: j.n,
+          have: () => G.jobHave(j),
+          h: '',
+          t: G.jobHave(j) >= j.n ? 'zpět k nástěnce' : j.key ? adresa(G, j.key, false) : '',
+          tip: tipJob(G, j),
+          jdi: () => (G.jobHave(j) >= j.n ? kamNastenka(this) : kamByt(this, j.key))
+        })),
+      // co hráč někomu slíbil tady ve městě
+      sliby = (S.ukoly || [])
+        .filter(u => !u.hot && u.mesto === S.city)
         .slice(0, small() ? 1 : 2)
-        .map(j => ({ cs: G.jobName(j), ic: 'quest', n: j.n, have: () => G.jobHave(j), h: '' })),
-      g = [...G.goals().slice(0, small() || J.length ? 1 : 2), ...J];
+        .map(u => ({
+          cs: ukolCs(u),
+          ic: u.ic,
+          n: u.n,
+          have: () => u.h,
+          h: '',
+          t: u.do ? doDni(u.do - dayN()) : u.key ? adresa(G, u.key, false) : '',
+          tip: tipUkol(G, u),
+          jdi: () => kamByt(this, u.key)
+        })),
+      // dva cíle, sliby a lístky; dohromady nejvýš čtyři řádky
+      g = [
+        ...G.goals()
+          .slice(0, small() ? 1 : 2)
+          .map(x => ({ ...x, t: x.t || chybiCs(G.chybiNa(x.id)) || strojUkolu(this, x.id)?.cs || '', jdi: () => kamUkol(this, x.id) })),
+        ...sliby,
+        ...J.slice(0, small() ? 1 : 2 - sliby.length)
+      ].map(x => ({ t: '', tip: '', ...x }));
+    this.listky = g.map(x => x.jdi);
     this.set(
       R.gl,
       g
         .map(
-          x =>
-            `<div class="gl pp">${ic(x.ic)}<span>${x.cs}${x.h && S.lvl < 4 ? `<small>${x.h}</small>` : ''}</span>${x.n > 1 ? `<b>${Math.min(x.have(), x.n)}/${x.n}</b>` : ''}</div>`
+          (x, i) =>
+            `<div class="gl pp" data-a="zapisnik" data-li="${i}" ${x.tip ? `data-tip="${x.tip}" data-tic="${x.ic}"` : ''}>${ic(x.ic)}<span>${x.cs}${x.t || (x.h && S.lvl < 4) ? `<small>${x.t || x.h}</small>` : ''}</span>${x.n > 1 ? `<b>${Math.min(x.have(), x.n)}/${x.n}</b>` : ''}</div>`
         )
-        .join('') + this.mocLst()
+        .join('') +
+        this.pinLst() +
+        this.mocLst()
     );
+  }
+  /** Dojde ke vchodu a vejde. Kdo umí číst okna, pozná hlídku ještě před domem. */
+  vejdi(e: Entry, beh = false) {
+    const G = this.G;
+    G.act(
+      e.out,
+      false,
+      () => {
+        const k = um('strOkno') && !G.c.houses[hk(e.b, e.sec)]?.mine ? umim.oknem(G, e.b, e.sec) : '';
+        k ? oknoPop(this, e, k) : G.enter(e);
+      },
+      beh
+    );
+  }
+  /** Kam vede který lístek v rohu; pravé tlačítko tam hráče rovnou pošle. */ listky: (() => Kam | null)[] = [];
+  kListku(i: number) {
+    if (this.G.mode !== 'volno' || this.G.lock || this.st.on) return;
+    const k = this.listky[i]?.();
+    audio.sfx('click', { vol: 0.5 });
+    k ? k.f() : this.cmd('zapisnik');
+  }
+  /** Recept, na který hráč shání věci: co ještě chybí. */
+  private pinLst() {
+    const r = hledany();
+    if (!r) return '';
+    const C = nutne(r).filter(([i, n]) => kolik(this.G, i) < n);
+    return `<div class="gl gm zl pn" data-a="pin" data-tip="Sháníš: ${ITEMS[r.out].cs}|${C.length ? 'Věci, které chybí, mají v kořisti lísteček.' : 'Máš všechno.'}||Klik: otevře recept">${im(r.out)}<span>${ITEMS[r.out].cs}<small>${
+      C.slice(0, 3)
+        .map(([i, n]) => `${ITEMS[i].cs.toLowerCase()} ${kolik(this.G, i)}/${n}`)
+        .join('<br>') || 'jde vyrobit'
+    }</small></span></div>`;
   }
   /** Dva lístky z okna Moc: co hoří ve městě a jak jde pětiletka. */
   private mocLst() {
@@ -429,19 +582,36 @@ export class Ui extends Panels implements UI {
     if (!h.vi || h.at < S.t) return '';
     const D = DRUHY_NAJEZDU[h.f],
       vic = y.m.some(m => m.k === 'sirena' && G.yard.rt.get(m)?.st === 'jede');
-    return `<div class="hz dk ${h.def < h.atk ? 'zle' : ''}" data-tic="${D.ic}" data-tip="Dnes v noci|${h.stopa}. ${D.umi}|nejspíš=${D.cs.toLowerCase()};${vic ? `kolik=asi ${h.n};kdy=${String(Math.floor((h.at % 1440) / 60)).padStart(2, '0')}:${String(Math.floor(h.at % 60)).padStart(2, '0')};` : ''}oni=${h.atk};ty=${h.def}|Pomůže: ${D.rada}.">${ic(D.ic)}<span>Dnes v noci</span></div>`;
+    return `<div class="hz dk ${h.def < h.atk ? 'zle' : ''}" data-a="obrana" data-tic="${D.ic}" data-tip="Dnes v noci|${h.stopa}. ${D.umi}|nejspíš=${D.cs.toLowerCase()};${vic ? `kolik=asi ${h.n};kdy=${String(Math.floor((h.at % 1440) / 60)).padStart(2, '0')}:${String(Math.floor(h.at % 60)).padStart(2, '0')};` : ''}oni=${h.atk};ty=${h.def}|Pomůže: ${D.rada}. Klik: stavět obranu.">${ic(D.ic)}<span>Dnes v noci</span></div>`;
   }
   goal() {
     this.dirty = true;
   }
   // ——— hlášky ———
+  /** co zrovna svítí dole: text, kolikrát, kdy zhasne */ private oznamy = new Map<
+    HTMLElement,
+    { t: string; n: number; T?: ReturnType<typeof setTimeout> }
+  >();
   toast(t: string, i = '', q = 0) {
     t = ohni(t);
-    const e = el(`<div class="ts q${q}">${i ? ic(i) : ''}<span>${t}</span></div>`);
+    // to samé podruhé nepřibude jako další řádek, jen se připíše počet
+    let e = [...this.oznamy].find(([, o]) => o.t === t)?.[0];
+    if (!e) this.oznamy.set((e = el(`<div class="ts q${q}">${i ? ic(i) : ''}<span>${t}</span></div>`)), { t, n: 0 });
+    const o = this.oznamy.get(e)!;
+    if (++o.n > 1) {
+      e.querySelector('b')?.remove();
+      e.append(el(`<b>${o.n}×</b>`));
+    }
     this.ts.prepend(e);
-    while (this.ts.children.length > 4) this.ts.lastChild!.remove();
-    setTimeout(
+    while (this.ts.children.length > 4) {
+      const x = this.ts.lastChild as HTMLElement;
+      this.oznamy.delete(x);
+      x.remove();
+    }
+    clearTimeout(o.T);
+    o.T = setTimeout(
       () => {
+        this.oznamy.delete(e);
         e.style.transition = 'opacity .4s';
         e.style.opacity = '0';
         setTimeout(() => e.remove(), 400);
@@ -455,7 +625,7 @@ export class Ui extends Panels implements UI {
       e = el(`<div class="fl ${big ? 'b' : ''} ${say ? 'say' : ''}" style="color:${c}">${t}</div>`);
     this.mk.append(e);
     const n = this.fls.filter(f => Math.hypot(f.p[0] - p[0], f.p[2] - p[2]) < 1.5 && f.t < 0.5).length;
-    this.fls.push({ e, p: [...p], t: 0, d: say ? 1.6 + t.length * 0.06 : 1.15, y: n * 22 });
+    this.fls.push({ e, p: [...p], t: 0, d: say ? 1.6 + t.length * 0.06 : 1.15, y: n * 22, w: say ? e.offsetWidth / 2 + 3 : 0 });
   }
   banner(a: string, b = '') {
     this.bn.innerHTML = `<h1>${ohni(a)}</h1>${b ? `<p>${ohni(b)}</p>` : ''}`;
@@ -493,7 +663,7 @@ export class Ui extends Panels implements UI {
     const t0 = performance.now();
     return new Promise<boolean>(r => {
       const f = () => {
-        const k = Math.min(1, ((performance.now() - t0) * SPD.k) / ms);
+        const k = Math.min(1, ((performance.now() - t0) * tempo()) / ms);
         c.style.strokeDashoffset = 151 * (1 - k);
         const s = this.kde(this.G.me.px, this.G.me.y + 2.5, this.G.me.pz);
         this.rg.style.left = s.x + 'px';
@@ -519,30 +689,58 @@ export class Ui extends Panels implements UI {
       mid = (b: Box): [number, number, number] => [b.x + b.w / 2, y + Math.min(b.h || 0.8, 1.5) + 0.4, b.z + b.d / 2],
       c = G.c;
     let stored = false;
+    // první úkol chce dvě součástky a ty jsou doma ve sporáku
+    const naRypadlo = !S.goals.rypadlo && G.count('soucastky') < 2;
+    const zdeByt = F ? F.room(me.x, me.z)?.flat : undefined;
     for (const b of L.boxes) {
       const d = D(b.x + b.w / 2 - 0.5, b.z + b.d / 2 - 0.5);
       if (d > (F ? 12 : 13)) continue;
-      if (F ? !(b.room != null && G.visRooms.has(b.room)) : !G.vis[L.i(b.x, b.z)] && !G.boxTiles(b).some(t => G.vis[L.i(...t)])) continue;
-      const own = G.isStore(b),
-        e = G.empty(b);
+      const own = G.isStore(b);
+      if (F && !(b.room != null && G.visRooms.has(b.room))) continue;
+      // z chodby je vidět jen to, na co hráč opravdu dohlédne
+      if (!(F && (own || F.rooms[b.room!]?.flat === zdeByt)) && !G.vis[L.i(b.x, b.z)] && !G.boxTiles(b).some(t => G.vis[L.i(...t)])) continue;
+      const e = G.empty(b);
       if (e) {
-        if (own && !stored && d < 7) {
+        // starý sporák nebo lednička doma nejsou sklad, ale součástky
+        const stary = own && SPOTREBICE.has(b.kind as string);
+        if (own && !stary && !stored && d < 7) {
           stored = true;
-          o.push({ k: 'b' + b.id, p: mid(b), ic: 'crate', c: 'e', l: 'Sklad', f: () => this.bag(true) });
-        } else if (!own && d < 4.5 && G.scrap(b))
-          o.push({ k: 'x' + b.id, p: mid(b), ic: 'hammer', c: 'e s' + (d < 2.6 ? ' l' : ''), l: 'Rozebrat', f: () => G.takeApart(b) });
+          o.push({ k: 'b' + b.id, p: mid(b), ic: 'crate', c: 'e', l: 'Sklad', f: () => this.bag() });
+        } else if (d < (own ? (stary ? 7 : 2) : 4.5) && G.scrap(b))
+          o.push({
+            k: 'x' + b.id,
+            p: mid(b),
+            ic: 'hammer',
+            c: stary ? (naRypadlo ? 'p l' : 'l') : 'e s' + (d < 2.6 ? ' l' : ''),
+            l: 'Rozebrat',
+            f: () => G.takeApart(b)
+          });
         continue;
       }
-      const body = b.id.startsWith('u:') || b.id.startsWith('pytel');
+      const body = b.id.startsWith('u:') || b.id.startsWith('pytel'),
+        hrob = (b.kind as string) === 'hrob' && !G.opened(b);
+      // hřbitov není skladiště: nabídne se jen hrob, u kterého hráč stojí
+      if (hrob && d > 3.2) continue;
+      // z hromady venku se nabírá znovu a znovu, druhou značku nepotřebuje
+      if (!G.floor && VENKU_D[b.kind as string] && !hrob && (b.kind as string) !== 'hlidkova_vez') continue;
       o.push({
         k: 'b' + b.id,
         p: mid(b),
-        ic: body ? 'bag' : G.opened(b) ? 'crate' : b.tbl === 'trezor' ? 'lock' : 'search',
-        c: body ? 'p' : '',
+        ic: body ? 'bag' : hrob ? 'hrob' : G.opened(b) ? 'crate' : b.tbl === 'trezor' ? 'safe' : 'search',
+        c: body ? 'p' : hrob ? 'e s l' : '',
         l: b.cs,
         f: r => G.search(b, r)
       });
     }
+    for (const b of G.kRozebrani())
+      o.push({
+        k: 'x' + b.id,
+        p: mid(b),
+        ic: 'hammer',
+        c: 'e s',
+        l: (b.kind as string) === 'sut' ? 'Odklidit suť' : 'Rozebrat: ' + b.cs,
+        f: () => G.takeApart(b)
+      });
     for (const u of G.units) {
       if (!u.vis || u.st === 'mrtvy' || D(u.x, u.z) > 16) continue;
       const h: [number, number, number] = [u.px, u.y + 2.35, u.pz];
@@ -552,12 +750,19 @@ export class Ui extends Panels implements UI {
           p: h,
           ic: u.npc?.trader ? 'scales' : 'talk',
           c: 'p l',
-          l: u.npc?.trader ? 'Obchodník' : u.npc?.known ? u.npc.name : u.npc?.f ? 'Cizinka' : 'Cizinec',
+          l: u.npc?.trader ? (u.npc.f ? 'Obchodnice' : 'Obchodník') : u.cin === 'spi' ? 'Spí' : u.npc?.known ? jmeno(u.npc) : '',
           f: () => (smiVic(this, u) ? nadPop(this, u) : G.talk(u))
         });
       else if (u.side === 'druh') {
         if (D(u.x, u.z) < 5)
-          o.push({ k: 'u' + u.id, p: h, ic: 'people', c: 'e', l: u.crew?.name.split(' ')[0] || u.npc?.name, f: () => this.base('lide') });
+          o.push({
+            k: 'u' + u.id,
+            p: h,
+            ic: 'people',
+            c: 'e',
+            l: u.crew?.name.split(' ')[0] || u.npc?.name,
+            f: () => this.base('lide', u.crew?.id || u.id)
+          });
       } else if (u.a.look.kind === 'najemnik' && !u.angry) {
         if (u.greet < 2 && D(u.x, u.z) < 8) o.push({ k: 'u' + u.id, p: h, ic: 'talk', c: 't', l: 'Pozdravit', f: () => G.greet(u) });
       } else
@@ -567,7 +772,7 @@ export class Ui extends Panels implements UI {
           ic: 'swords',
           c: 'x l' + (u.elite ? ' el' : ''),
           l: (u.spi || 0) > S.t ? 'Spí' : u.name || u.foe?.cs,
-          f: () => (smiVic(this, u) ? nadPop(this, u) : G.fight(true))
+          f: () => (smiVic(this, u) ? nadPop(this, u) : napadni(G as any, u))
         });
     }
     for (const q of G.skryte)
@@ -603,12 +808,17 @@ export class Ui extends Panels implements UI {
       });
     if (F) {
       const rm = G.room(),
-        st = rm?.type === 'schody';
+        st = rm?.type === 'schody',
+        // byty, o kterých hráč slyšel nebo je má v úkolu: dveře i schody k nim svítí
+        tipy = cile(G)
+          .map(t => ({ ...t, q: t.k.split('/').map(Number) }))
+          .filter(t => t.q[0] === F.b.id && t.q[1] === F.sec);
       for (const d of L.doors) {
         if (d.kind !== 'byt') continue;
         const dd = D(d.x, d.z);
         if (dd > 9 || (!st && rm?.flat !== d.flat)) continue;
         const mine = c.own.includes(fk(F.b.id, F.sec, F.f, d.flat)),
+          cil = mine ? undefined : tipy.find(t => t.q[2] === F.f && t.q[3] === d.flat),
           p: [number, number, number] = d.side === 'N' ? [d.x + 0.5, y + 1.5, d.z] : [d.x, y + 1.5, d.z + 0.5];
         if (d.brick) {
           o.push({ k: 'd' + d.id, p, ic: 'brick', c: 'e d', l: 'Zazděno', f: r => G.atDoor(d, r) });
@@ -617,9 +827,9 @@ export class Ui extends Panels implements UI {
         o.push({
           k: 'd' + d.id,
           p,
-          ic: mine ? 'home' : d.lock && !d.open ? 'lock' : 'door',
-          c: 'd ' + (mine ? 'p' : d.open ? 'e' : '') + (st ? ' l' : ''),
-          l: mine ? 'Doma' : d.open ? 'Zavřít' : `Byt ${d.no ?? F.flat(d.flat)?.no ?? ''}`,
+          ic: mine ? 'home' : cil ? cil.ic : d.lock && !d.open ? 'zamek' : 'door',
+          c: 'd ' + (mine || cil ? 'p' : d.open ? 'e' : '') + (st || cil ? ' l' : ''),
+          l: mine ? 'Doma' : `Byt ${d.no ?? F.flat(d.flat)?.no ?? ''}` + (cil ? ' · ' + CIL_CS[cil.t] : d.open ? ' · zavřít' : ''),
           f: r => G.atDoor(d, r)
         });
       }
@@ -630,9 +840,24 @@ export class Ui extends Panels implements UI {
           k: 'up',
           p: [t[0] + 0.5, y + 1.7, t[1] + 0.5],
           ic: 'up',
-          c: 'l',
-          l: F.f + 2 + '. patro',
+          c: tipy.some(t => t.q[2] > F.f) ? 'p l' : 'l',
+          l: jmenoPatra(F.f + 1),
           f: r => G.act(F.up!.at, false, () => G.stairs(true), r)
+        });
+      }
+      // k sobě domů jedním klikem z kteréhokoliv patra
+      const zb = G.c.base,
+        sch = F.f < zb.floor ? F.up : F.down;
+      if (sch && F.b.id === zb.b && F.sec === zb.sec && F.f >= 0 && F.f !== zb.floor) {
+        const t = sch.tiles[0] || sch.at;
+        o.push({
+          k: 'domu',
+          // cestou dolů je pod schody ještě „Ven“, tak sedí nad nimi
+          p: sch === F.up ? [t[0] + 1.6, y + 1.1, t[1] + 1.6] : [t[0] + 0.5, y + 2, t[1] + 0.5],
+          ic: 'home',
+          c: 'p l',
+          l: 'Domů',
+          f: r => domuPak(G as any, () => {}, r)
         });
       }
       if (F.down && F.f > 0) {
@@ -640,11 +865,13 @@ export class Ui extends Panels implements UI {
         o.push({
           k: 'dn',
           p: [t[0] + 0.5, y + 0.9, t[1] + 0.5],
-          ic: 'dn',
-          c: 'l',
-          l: F.f === 1 ? 'Přízemí' : F.f + '. patro',
+          ic: 'dolu',
+          c: tipy.some(t => t.q[2] < F.f) ? 'p l' : 'l',
+          l: jmenoPatra(F.f - 1),
           f: r => G.act(F.down!.at, false, () => G.stairs(false), r)
         });
+        // z prvního patra je „Přízemí“ stejně blízko
+        if (F.f > 1 || G.mujVchod()) o.push({ k: 'ven', p: [t[0] + 1.6, y + 0.3, t[1] + 1.6], ic: 'exit', c: 'l', l: 'Ven', f: r => G.ven(r) });
       }
       if (F.exit)
         o.push({
@@ -697,102 +924,115 @@ export class Ui extends Panels implements UI {
             o.push({ k: 'sici', p: P, ic: 'sicistroj', c: '', l: 'Šít', f: () => this.dilna('vyrob', undefined, 'sici') });
           else if (k === 'vysilacka') o.push({ k: 'vys', p: P, ic: 'radio', c: '', l: 'Rádio', f: () => radioOkno(this) });
         }
-      } else if (rm?.flat && G.canSettle(F.b.id, F.sec, F.f, rm.flat) === 'ok') {
-        const r = F.rooms.filter(q => q.flat === rm.flat).sort((a, b) => b.cells.length - a.cells.length)[0];
-        if (G.visRooms.has(r.id))
+      }
+      const jde = rm?.flat && !G.isHome() ? G.canSettle(F.b.id, F.sec, F.f, rm.flat) : '',
+        vadi = jde === 'Někdo tu je' ? kdoVadi(G, rm!.flat) : null;
+      if (jde === 'ok' || vadi) {
+        // žárovka visí v největším pokoji, na který je zrovna vidět; když tu ještě někdo je, řekne kdo
+        const r = F.rooms.filter(q => q.flat === rm!.flat && G.visRooms.has(q.id)).sort((a, b) => b.cells.length - a.cells.length)[0];
+        if (r)
           o.push({
             k: 'set',
             p: [(r.x0 + r.x1) / 2 + 0.5, y + 2.2, (r.z0 + r.z1) / 2 + 0.5],
             ic: 'bulb',
-            c: 'p l',
-            l: 'Rozsvítit byt',
-            f: () => this.settle(rm.flat)
+            c: vadi ? 'l' : 'p l',
+            l: vadi ? vadi.cs : maDomov(c) ? 'Rozsvítit byt' : 'Zabydlet se',
+            f: () => (vadi ? vadi.jdi() : this.settle(rm!.flat))
           });
       }
     } else {
+      const vch = cilePodleVchodu(G);
       for (const e of G.city.entries) {
         const d = D(...e.out);
         if (d > 24) continue;
         const home = e.b === c.base.b && e.sec === c.base.sec,
           h = c.houses[hk(e.b, e.sec)],
-          tip = c.tips.find(t => t.key.startsWith(e.b + '/' + e.sec + '/'));
+          C = vch.get(e.b + '/' + e.sec),
+          tip = C && napis(G, C);
         o.push({
           k: 'e' + e.b + '/' + e.sec,
           p: [e.out[0] + 0.5 - (e.side === 'W' ? 1 : 0), 2.1, e.out[1] + 0.5 - (e.side === 'N' ? 1 : 0)],
-          ic: home ? 'home' : h?.mine ? 'flag' : tip ? 'crate' : h && h.klid < 30 ? 'skull' : 'door',
+          ic: home ? 'home' : tip ? tip.ic : h?.mine ? 'flag' : h && h.klid < 30 ? 'skull' : 'door',
           c: 'd ' + (home || h?.mine || tip ? 'p l' : h && h.klid < 30 ? 'x l' : d < 9 ? 'l' : ''),
-          l: home
-            ? 'Domů'
-            : tip
-              ? `Tip: ${+tip.key.split('/')[2] + 1}. patro`
-              : obytny(G.city.blds[e.b])
-                ? `Vchod ${e.sec + 1}`
-                : jmenoDomu(G.city.blds[e.b]),
-          f: r =>
-            G.act(
-              e.out,
-              false,
-              () => {
-                const k = um('strOkno') && !h?.mine && !home ? umim.oknem(G, e.b, e.sec) : '';
-                k ? oknoPop(this, e, k) : G.enter(e);
-              },
-              r
-            )
+          l: home ? 'Domů' : tip ? tip.l : obytny(G.city.blds[e.b]) ? `Vchod ${e.sec + 1}` : jmenoDomu(G.city.blds[e.b]),
+          f: r => {
+            if (home) return domuPak(G as any, () => {}, r);
+            this.vejdi(e, r);
+          }
         });
       }
-      const Y = G.yard;
+      const Y = G.yard,
+        mez = G.chybiPas();
+      if (mez.length) {
+        const [x, z] = mez[mez.length >> 1];
+        o.push({ k: 'mezera', p: [x + 0.5, 1, z + 0.5], ic: 'pas', c: 'p l', l: 'Chybí pás', f: () => this.yard() });
+      }
       for (const h of Y.heaps)
         if (!G.rd && D(h.x + 1, h.z + 1) < 11)
           o.push({
             k: 'h' + h.x + ',' + h.z,
             p: [h.x + 1.5, 1.9, h.z + 1.5],
-            ic: 'lopata',
+            ic: NA_HALDE[h.k as Lozisko]?.ic || 'lopata',
             c: D(h.x + 1, h.z + 1) < 5 ? 'l' : '',
-            l: 'Kopat',
+            l: NA_HALDE[h.k as Lozisko]?.l || 'Kopat',
             f: () => G.dig(h)
           });
+      // po nájezdu se neobíhá stroj po stroji: jedna značka spraví celý dvůr
+      const RZ = Y.y.m.filter(m => m.hp <= 0 && !m.oh && D(m.x, m.z) <= 15);
+      if (RZ.length > 2 && !G.rd) {
+        const S0 = RZ.map(m => Y.mid(m)),
+          px = S0.reduce((a, q) => a + q[0], 0) / S0.length,
+          pz = S0.reduce((a, q) => a + q[1], 0) / S0.length;
+        o.push({
+          k: 'opravse',
+          p: [px, 3.6, pz],
+          ic: 'oprava',
+          c: 'p l',
+          l: 'Opravit vše: ' + G.rozbite().L.length,
+          f: () => this.opravVse([px, 2.4, pz])
+        });
+      }
       for (const m of Y.y.m) {
         const d = D(m.x, m.z);
         if (d > 15 || (ZABRANY.has(m.k) && m.hp > 0)) continue;
+        // rozbitý dvůr: všechno zastane jedna značka, jednotlivé klíče jen na dosah
+        if (m.hp <= 0 && RZ.length > 2 && d > 4 && !(m.oh || 0)) continue;
         if ((m.oh || 0) > 0) {
           const [ox, oz] = Y.mid(m);
-          o.push({
-            k: 'o' + m.id,
-            p: [ox, 2.4, oz],
-            ic: 'ohen',
-            c: 'x l',
-            l: 'Uhasit',
-            f: run =>
-              this.G.act(
-                Y.cells(m),
-                true,
-                () => {
-                  G.me.face(ox - 0.5, oz - 0.5);
-                  G.me.play('search');
-                  G.uhas(m);
-                },
-                run
-              )
-          });
+          o.push({ k: 'o' + m.id, p: [ox, 2.4, oz], ic: 'ohen', c: 'x l', l: 'Uhasit', f: run => G.hasit(m, run) });
           continue;
         }
         const bad = m.hp <= 0,
           r = Y.rt.get(m),
           [cx, cz] = Y.mid(m),
-          warn = !bad && m.k === 'kulomet' && (m.am || 0) < 4;
+          warn = !bad && m.k === 'kulomet' && (m.am || 0) < 4,
+          plno = !bad && m.k === 'sklad' ? Y.ucpano(m) : '';
         if (
           !bad &&
           !warn &&
           !m.po &&
+          !(m.k === 'sklad' && r?.st === 'plno') &&
           (d > 7 || !r || r.st === 'jede' || ['sloup', 'reflektor', 'vez', 'delo', 'sirena', 'opravna', 'akumulator'].includes(m.k))
         )
           continue;
         o.push({
           k: 'm' + m.id,
           p: [cx, bad ? 1.7 : 2.3, cz],
-          ic: bad ? 'oprava' : m.po ? POR[m.po].ic : warn ? 'kulomet' : 'gears',
-          c: bad || m.po ? 'p l' : warn ? 'x' : 'e',
-          l: bad ? (G.can(Y.fixCost(m)) ? 'Opravit' : 'Rozbité') : m.po ? POR[m.po].cs : warn ? 'Nabít' : Y.def(m.k).cs,
+          ic: bad ? 'oprava' : m.po ? POR[m.po].ic : warn ? 'kulomet' : plno ? 'crate' : 'gears',
+          c: bad && RZ.length > 2 ? 'e' : bad || m.po || plno ? 'p l' : warn ? 'x' : 'e',
+          l: bad
+            ? G.can(Y.fixCost(m))
+              ? 'Opravit'
+              : 'Rozbité'
+            : m.po
+              ? POR[m.po].cs
+              : warn
+                ? 'Nabít'
+                : plno
+                  ? 'Plno: ' + it(plno).cs.toLowerCase()
+                  : r && r.st !== 'jede'
+                    ? `${Y.def(m.k).cs}: ${stavStroje(this, m)[0].replace(/^./, z => z.toLowerCase())}`
+                    : Y.def(m.k).cs,
           f: run =>
             this.G.act(
               Y.cells(m),
@@ -823,7 +1063,7 @@ export class Ui extends Panels implements UI {
             p: [v.x, Math.min(3.4, DEF_AUTA[v.t].h + 0.7), v.z],
             ic: AUT[v.t].ic,
             c: v.vrak ? 'e' : 'p',
-            l: v.vrak ? 'Vrak' : AUT[v.t].cs,
+            l: v.vrak ? 'Vrak' : S.auta?.find(a => a.id === v.id)?.jm || AUT[v.t].cs,
             f: r =>
               G.act(
                 v.cs.map(i => [i % G.lvl.w, Math.floor(i / G.lvl.w)] as P2),
@@ -858,23 +1098,57 @@ export class Ui extends Panels implements UI {
         });
       }
       for (const s of G.city.spots)
-        if (s.t === 'barel' && D(s.x, s.z) < 15)
-          o.push({
-            k: 'sud' + s.x,
-            p: [s.x + 0.5, 1.9, s.z + 0.5],
-            ic: 'fire',
-            c: 'p',
-            l: 'Ohřát se',
-            f: r => G.act([[Math.floor(s.x), Math.floor(s.z)]], true, () => G.warmUp(), r)
-          });
+        if (s.t === 'barel' && G.city.ohen && D(s.x, s.z) < 15) {
+          // stejně jako u kamen: komu je zima, ohřeje se, a vařit se tu dá vždycky
+          const u = (pak: () => unknown) => (r?: boolean) => G.act([[Math.floor(s.x), Math.floor(s.z)]], true, () => void pak(), r),
+            zima = S.warm < 97;
+          if (zima) o.push({ k: 'sud' + s.x, p: [s.x + 0.5, 1.9, s.z + 0.5], ic: 'fire', c: 'p', l: 'Ohřát se', f: u(() => G.warmUp()) });
+          if (!zima || D(s.x, s.z) < 7)
+            o.push({ k: 'svar' + s.x, p: [s.x + 0.9, 1.4, s.z + 0.2], ic: 'kotlik', c: '', l: 'Vařit', f: u(() => this.hrnec()) });
+        }
+    }
+    return o;
+  }
+  /** Lišta nájezdu: kdo přišel, kolik jich ještě zbývá a co už napáchali. */
+  private najezd(): string {
+    const r = this.G.rd;
+    if (!r) return '';
+    const D = DRUHY_NAJEZDU[r.f],
+      L = r.foes.filter(u => u.st !== 'mrtvy'),
+      kr = [...r.stolen.values()].reduce((a, b) => a + b, 0),
+      R: string[] = [`zbývá=${L.length} z ${r.all}`];
+    if (r.broke.length) R.push(`rozbili=${mn(r.broke.length, 'stroj', 'stroje', 'strojů')}=-1`);
+    if (kr) R.push(`odnesli=${ks(kr)}=-1`);
+    return `<div class="klid naj" data-tic="${D.ic}" data-tip="${D.cs}|${D.umi}|${R.join(';')}|Platí na ně: ${D.rada}."><i style="width:${(L.length / Math.max(1, r.all)) * 100}%;background:linear-gradient(#b83a2a,#661610)"></i><span>${
+      L.length && L.every(u => u.raid?.flee) ? 'UTÍKAJÍ' : 'NÁJEZD'
+    } · ${D.cs} ${L.length}/${r.all}</span></div>${
+      this.G.mode === 'volno' && L.length
+        ? `<button class="tb donich" data-a="donich" ${TT('Do nich!', 'Rozběhneš se k nejbližšímu a začne boj.')}>${ic('swords')}Do nich! <kbd>mezera</kbd></button>`
+        : ''
+    }`;
+  }
+  /** Mezerník: napřed neprohledané krabice, pak lidé a dveře. Schody nebo postel, jen když u nich hráč stojí. */
+  nejblizsi(): Mk | undefined {
+    const me = this.G.me;
+    let o: Mk | undefined,
+      min = 12;
+    for (const { m } of this.marks.values()) {
+      const kdo = m.k[0] === 'u' && m.k !== 'up';
+      if (m.c.includes('e') || (kdo && m.c.includes('x'))) continue;
+      const d = Math.hypot(m.p[0] - me.px, m.p[2] - me.pz),
+        v = d + (/^b(?!ed)/.test(m.k) ? 0 : kdo ? 1.5 : /^d(?!n|omu)/.test(m.k) ? 3 : d < 2.2 ? 5 : 99);
+      if (v < min) {
+        min = v;
+        o = m;
+      }
     }
     return o;
   }
   private place(dt: number) {
-    const e = this.G.e;
     this.tS -= dt;
     if (this.tS <= 0) {
       this.tS = 0.16;
+      if (this.G.rd && !this.G.floor) this.set(this.R.dum, this.najezd());
       const L = this.scan(),
         seen = new Set<string>();
       for (const m of L) {
@@ -882,7 +1156,7 @@ export class Ui extends Panels implements UI {
         let r = this.marks.get(m.k);
         if (!r) {
           const n = el(`<button class="mk"><span></span><em></em></button>`);
-          r = { e: n, m, x: 0, y: 0 };
+          r = { e: n, m, x: 0, y: 0, w: 0, u: 0 };
           this.marks.set(m.k, r);
           const R0 = r;
           n.addEventListener('click', ev => {
@@ -893,57 +1167,124 @@ export class Ui extends Panels implements UI {
             audio.sfx('click', { vol: 0.5 });
             R0.m.f(run);
           });
+          // pravé tlačítko doběhne, stejně jako na zemi
+          n.addEventListener('contextmenu', ev => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            audio.sfx('click', { vol: 0.5 });
+            R0.m.f(true);
+          });
           this.mk.append(n);
         }
         r.m = m;
         const cls = 'mk ' + m.c;
-        if (r.e.className.replace(' pod', '') !== cls) r.e.className = cls;
+        if (r.e.className.replace(/ (pod|pres)/g, '') !== cls) r.e.className = cls;
         this.set(
           r.e.children[0] as HTMLElement,
-          m.ic === 'up' || m.ic === 'dn' ? `<b style="font:17px 'Russo One'">${m.ic === 'up' ? '▲' : '▼'}</b>` : ic(m.ic)
+          m.ic === 'up' || m.ic === 'dolu' ? `<b style="font:17px 'Russo One'">${m.ic === 'up' ? '▲' : '▼'}</b>` : ic(m.ic)
         );
         const t = r.e.children[1] as HTMLElement;
-        if (t.textContent !== (m.l || '')) t.textContent = m.l || '';
+        if (t.textContent !== (m.l || '')) {
+          t.textContent = m.l || '';
+          r.w = t.offsetWidth / 2 + 1;
+        }
       }
       for (const [k, r] of this.marks)
         if (!seen.has(k)) {
           r.e.remove();
           this.marks.delete(k);
         }
-      this.cover = [...this.root.querySelectorAll('.me, .clk, .mini, #gl, #dum, #bar .nav, #bar .wp, #bar .tg')].map(obr).filter(b => b.width > 4);
+      this.cover = [...this.root.querySelectorAll('.me, .clk, .mini, .mn-t, #pth button, #gl, #dum, #bar .nav, #bar .wp, #bar .tg')]
+        .map(obr)
+        .filter(b => b.width > 4);
     }
-    const P: { x: number; y: number }[] = [];
-    for (const r of this.marks.values()) {
-      const s = this.kde(...r.m.p);
+    // každá značka drží místo i se svým popiskem
+    const P: { l: number; r: number; t: number; b: number }[] = [],
+      me = this.G.me,
+      hla = this.kde(me.px, me.y + 1.85, me.pz),
+      nohy = this.kde(me.px, me.y, me.pz);
+    // místo si berou napřed ty důležité, drobné se jim vyhnou
+    const jeMala = (r: { m: Mk }) => /^e\b/.test(r.m.c),
+      V = [...this.marks.values()];
+    for (const r of [...V.filter(r => !jeMala(r)), ...V.filter(jeMala)]) {
+      const s = this.kde(...r.m.p),
+        mala = jeMala(r),
+        lem = / l\b/.test(' ' + r.m.c),
+        [bok, nad, pod] = mala ? [10, 10, 10] : [Math.max(15, lem ? r.w : 0), 15, lem ? 28 : 15],
+        /* na obsazeném místě uhne nejkratší cestou; kterou si vybrala minule, té se drží, ať neskáče */ uhni = (svisle: boolean) => {
+          for (let i = 0; i < 8; i++) {
+            const q = P.find(q => s.x - bok < q.r && s.x + bok > q.l && s.y - nad < q.b && s.y + pod > q.t);
+            if (!q) return;
+            const K = [
+                [0, q.t - pod - s.y],
+                [0, q.b + nad - s.y],
+                [q.l - bok - s.x, 0],
+                [q.r + bok - s.x, 0]
+              ],
+              cena = K.map(([a, b], n) => Math.abs(a) + Math.abs(b) * (n === 1 ? 1.4 : 1) - (n === r.u ? 9 : 0)),
+              n = svisle ? (s.y > vh() / 2 ? 0 : 1) : cena.indexOf(Math.min(...cena));
+            if (!svisle) r.u = n;
+            s.x += K[n][0];
+            s.y += K[n][1];
+          }
+        };
+      let okraj = false;
       if (r.m.k === 'dn' || r.m.k === 'ex') {
-        const sm = small();
+        const sm = small(),
+          y0 = s.y;
         s.x = Math.max(34, Math.min(vw() - 34, s.x));
         s.y = Math.max(sm ? 170 : 96, Math.min(vh() - (sm ? 190 : 130), s.y));
+        okraj = s.y !== y0;
       }
-      /* cesta ven je vidět vždycky, třeba na okraji */ for (const q of P) if (Math.abs(q.x - s.x) < 27 && Math.abs(q.y - s.y) < 24) s.y = q.y - 26;
+      // velká značka nikdy nezakryje vlastní postavu: uhne jí nad hlavu
+      if (!mala && Math.abs(s.x - nohy.x) < (nohy.y - hla.y) * 0.3 + 14 && s.y > hla.y - 14 && s.y < nohy.y - 8) s.y = hla.y - 20;
+      const { x: x0, y: y0 } = s;
+      uhni(okraj);
       const cov = this.cover.find(b => s.x > b.left - 13 && s.x < b.right + 13 && s.y > b.top - 13 && s.y < b.bottom + 13),
-        imp = !!cov && / l\b/.test(' ' + r.m.c) && s.y < vh() + 60;
+        imp = !!cov && lem && s.y < vh() + 60;
       if (cov && imp) s.y = cov.top > vh() / 2 ? cov.top - 30 : cov.bottom + 20;
-      const hid = !!cov && !imp;
-      P.push(s);
+      // značky odsunuté na okraj se srovnají nad sebe
+      if (cov && imp) uhni(true);
+      // u kraje obrazovky by značka byla uříznutá, tam ji zastane šipka
+      // a drobná, která by musela daleko od své věci, se radši neukáže
+      const hid = (!!cov && !imp) || s.x < 24 || s.x > vw() - 24 || (mala && Math.hypot(s.x - x0, s.y - y0) > 26);
+      if (!hid) P.push({ l: s.x - bok, r: s.x + bok, t: s.y - nad, b: s.y + pod });
       r.x = s.x;
       r.y = s.y;
       r.e.classList.toggle('pod', hid);
+      // malá značka přes vlastní postavu zprůhlední
+      r.e.classList.toggle('pres', mala && s.y > hla.y - 8 && s.y < nohy.y + 4 && Math.abs(s.x - nohy.x) < (nohy.y - hla.y) * 0.3 + 10);
       r.e.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px)`;
     }
+  }
+  /** x, z, ikona, barva, kolik jich tam je, co tam hráče čeká */ sipky: [number, number, string, string, number?, [string, string][]?][] = [];
+  /** Klik na šipku na okraji: dojde tam. Domů i dovnitř, k cizím dveřím jen před ně. */
+  private kSipce(i: number) {
+    const G = this.G,
+      s = this.sipky[i];
+    if (!s || s[2] === 'skull' || G.mode !== 'volno' || G.lock) return;
+    audio.sfx('click', { vol: 0.5 });
+    const en = G.city.entries.find(e => e.out[0] === s[0] && e.out[1] === s[1]);
+    if (s[2] === 'home') domuPak(G as any, () => {});
+    else if (en) G.act(en.out, false, () => {}, true);
+    else G.act(G.around1(s[0], s[1]), false, () => {}, true);
   }
   /** Šipky na okraji obrazovky: domů a k tipům. */
   private point() {
     const G = this.G,
-      L: [number, number, string, string, number?][] = [];
+      L: [number, number, string, string, number?, [string, string][]?][] = (this.sipky = []);
     if (!G.floor && G.mode === 'volno' && (!this.st.on || G.rd)) {
       const h = G.city.entries.find(e => e.b === G.c.base.b && e.sec === G.c.base.sec);
       if (h) L.push([h.out[0], h.out[1], 'home', '#ffcf7a']);
-      for (const t of G.c.tips.slice(-3)) {
-        const [b, s] = t.key.split('/').map(Number),
+      // tři nejbližší vchody, kde má hráč něco zařídit
+      const kam: [number, number, string, string, number?, [string, string][]?][] = [];
+      for (const [v, C] of cilePodleVchodu(G)) {
+        const [b, s] = v.split('/').map(Number),
           e = G.city.entries.find(e => e.b === b && e.sec === s);
-        if (e) L.push([e.out[0], e.out[1], 'crate', '#e2d5a8']);
+        if (e) kam.push([e.out[0], e.out[1], napis(G, C).ic, '#e2d5a8', undefined, radkyCilu(G, C)]);
       }
+      const dal = (q: [number, number, ...any[]]) => Math.hypot(q[0] - G.me.x, q[1] - G.me.z);
+      L.push(...kam.sort((a, b) => dal(a) - dal(b)).slice(0, 3));
       const sp = !S.stats.mluvil && G.city.spots.find(s => s.t === 'barel');
       if (sp) L.push([sp.x, sp.z, 'fire', '#ff9a4a']);
       if (G.rd) {
@@ -954,7 +1295,10 @@ export class Ui extends Panels implements UI {
           else L.push([u.x, u.z, 'skull', '#ff6a4a', 1]);
         }
       }
+      // kdo hráče zahlédl a běží k němu
+      else for (const u of G.units) if (u.honi > 0 && u.st !== 'mrtvy') L.unshift([u.x, u.z, 'skull', '#ff6a4a', 1]);
     }
+    const stoji: [number, number][] = [];
     this.ptr.forEach((p, i) => {
       const t = L[i];
       if (!t) {
@@ -967,7 +1311,11 @@ export class Ui extends Panels implements UI {
         m = 46,
         top = small() ? 120 : 90,
         bot = small() ? 150 : 100;
-      if (s.x > m && s.x < W - m && s.y > top && s.y < H - bot) {
+      // co je vidět i se svou značkou, šipku nepotřebuje
+      const znacka = [...this.marks.values()].some(
+        r => !r.e.classList.contains('pod') && r.y > 24 && r.y < H - 60 && Math.hypot(r.x - s.x, r.y - s.y) < 70
+      );
+      if (znacka || (s.x > m && s.x < W - m && s.y > top && s.y < H - bot)) {
         p.style.display = 'none';
         return;
       }
@@ -975,15 +1323,37 @@ export class Ui extends Panels implements UI {
         cy = H / 2,
         dx = s.x - cx,
         dy = s.y - cy,
-        k = Math.min((W / 2 - m) / Math.abs(dx || 1), (dy < 0 ? cy - top : H - bot - cy) / Math.abs(dy || 1)),
-        x = cx + dx * k,
+        k = Math.min((W / 2 - m) / Math.abs(dx || 1), (dy < 0 ? cy - top : H - bot - cy) / Math.abs(dy || 1));
+      let x = cx + dx * k,
         y = cy + dy * k;
+      // pod mapku, hodiny ani lístky s úkoly šipka nezaleze a dvě stejným směrem nestojí přes sebe: nejbližší volné místo
+      const volno = (x: number, y: number) =>
+        !this.cover.some(b => x > b.left - 28 && x < b.right + 28 && y > b.top - 34 && y < b.bottom + 28) &&
+        !stoji.some(q => Math.abs(q[0] - x) < 46 && Math.abs(q[1] - y) < 46);
+      if (!volno(x, y)) {
+        const X = [x, ...this.cover.flatMap(b => [b.left - 30, b.right + 30]), ...stoji.flatMap(q => [q[0] - 50, q[0] + 50])],
+          Y = [y, ...this.cover.flatMap(b => [b.top - 36, b.bottom + 32]), ...stoji.flatMap(q => [q[1] - 48, q[1] + 48])],
+          [x0, y0] = [x, y];
+        let min = Infinity;
+        for (const a of X)
+          for (const b of Y) {
+            const d = Math.hypot(a - x0, b - y0);
+            if (d < min && a >= m && a <= W - m && b >= m && b <= H - bot && volno(a, b)) [min, x, y] = [d, a, b];
+          }
+      }
+      stoji.push([x, y]);
       p.style.display = '';
       p.dataset.k = t[2];
       p.style.color = t[3];
       p.style.transform = `translate(${x}px,${y}px)`;
       this.set(p.children[0] as HTMLElement, ic(t[2]));
-      p.children[1].textContent = (t[4]! > 1 ? t[4] + '× ' : '') + Math.round(Math.hypot(t[0] - G.me.x, t[1] - G.me.z)) + ' m';
+      // u nepřátel jde o to kolik jich je, ne jak dlouho se k nim jde
+      p.children[1].textContent =
+        t[2] === 'skull'
+          ? t[4]! > 1
+            ? t[4] + '×'
+            : ''
+          : (t[4]! > 1 ? t[4] + '× ' : '') + Math.max(1, Math.round(Math.hypot(t[0] - G.me.x, t[1] - G.me.z) * 0.48)) + ' min';
     });
   }
   // ——— mapka ———
@@ -1019,7 +1389,7 @@ export class Ui extends Panels implements UI {
           pa = sp.d[q + 1] > 90 || sp.d[q + 2] > 120,
           bu = sp.d[q + 3] > 100,
           s = C.lvl.solid[n];
-        const col = bu ? [72, 40, 30] : as ? [150, 140, 112] : pa ? [128, 116, 88] : s ? [66, 66, 50] : [92, 88, 66];
+        const col = bu ? [50, 44, 37] : as ? [150, 140, 112] : pa ? [128, 116, 88] : s ? [66, 66, 50] : [92, 88, 66];
         p[n * 4] = col[0];
         p[n * 4 + 1] = col[1];
         p[n * 4 + 2] = col[2];
@@ -1099,8 +1469,8 @@ export class Ui extends Panels implements UI {
       };
     const h = G.city.entries.find(e => e.b === G.c.base.b && e.sec === G.c.base.sec);
     if (h) dot(h.out[0], h.out[1], '#ffcf7a', 7);
-    for (const t of G.c.tips) {
-      const [b, s] = t.key.split('/').map(Number),
+    for (const v of cilePodleVchodu(G).keys()) {
+      const [b, s] = v.split('/').map(Number),
         e = G.city.entries.find(e => e.b === b && e.sec === s);
       if (e) dot(...e.out, '#cfe0ff', 5);
     }
@@ -1124,7 +1494,8 @@ export class Ui extends Panels implements UI {
     x.fill();
     x.restore();
     const F = G.floor;
-    this.set(this.R.mt, F ? jmenoDomu(F.b) + ' · ' + jmenoPatra(F.f) : cityName(G.c.id));
+    const r = F && G.room();
+    this.set(this.R.mt, F ? (r && r.flat > 0 && RT_CS[r.type] ? RT_CS[r.type] : jmenoDomu(F.b)) + ' · ' + jmenoPatra(F.f) : cityName(G.c.id));
   }
   frame(dt: number) {
     const G = this.G;
@@ -1132,20 +1503,32 @@ export class Ui extends Panels implements UI {
     if (this.dirty) this.draw();
     this.tip?.frame(dt);
     this.st.frame(dt);
-    this.place(dt);
-    this.point();
+    // mapa zakryje celou obrazovku, značky ani plánek pod ní nikdo nevidí
+    const pod = this.cur === 'map';
+    if (!pod) {
+      this.place(dt);
+      this.point();
+    }
+    // co říká jeden, nesmí zakrýt, co říká druhý: novější bublina sedí nad starší
+    const reci: [number, number, number][] = [];
     for (const f of this.fls) {
       f.t += dt;
       const k = f.t / f.d,
         s = this.kde(...f.p),
-        sy = s.y - f.y - (1 - (1 - Math.min(1, k * 1.6)) ** 3) * 34;
+        vys = s.y - (1 - (1 - Math.min(1, k * 1.6)) ** 3) * 34;
+      if (f.w) {
+        const q = reci.filter(q => Math.abs(q[0] - s.x) < q[2] + f.w && Math.abs(q[1] - (vys - f.y)) < 27).sort((a, b) => a[1] - b[1])[0];
+        if (q) f.y = vys - q[1] + 27;
+        reci.push([s.x, vys - f.y, f.w]);
+      }
+      const sy = vys - f.y;
       f.e.style.transform = `translate(-50%,-50%) translate(${s.x}px,${sy}px) scale(${lerp(0.6, 1, Math.min(1, f.t * 9))})`;
       f.e.style.opacity = String(k > 0.75 ? (1 - k) * 4 : 1);
       if (k >= 1) f.e.remove();
     }
     this.fls = this.fls.filter(f => f.t < f.d);
     this.tM -= dt;
-    if (this.tM <= 0) {
+    if (this.tM <= 0 && !pod) {
       this.tM = 0.12;
       this.planT -= 0.12;
       if (this.planT <= 0 || !this.plan) {
@@ -1194,28 +1577,46 @@ export class Ui extends Panels implements UI {
     const r = obr(e),
       W = vw(),
       H = vh(),
-      bot = small() ? 130 : 96;
+      // při stavění končí obrazovka nad řádkem s nápovědou
+      stav = this.st.on ? obr(document.querySelector('.sth') || document.querySelector('.stb')!).top : 0,
+      bot = stav > 0 ? H - stav + 8 : small() ? 130 : 96;
+    const Y = (y: number) => clamp(y, small() ? 92 : 60, Math.max(8, H - r.height - bot)),
+      me = this.G.me,
+      vlevo = s.x - r.width - 40,
+      // okénko nemá zakrýt postavu: když by na ni vpravo sedlo a vlevo ne, otevře se vlevo
+      kryje = (x: number, w: number) => {
+        const n = this.kde(me.px, me.y, me.pz),
+          h = this.kde(me.px, me.y + 1.8, me.pz),
+          t = Y(s.y - r.height / 2);
+        return n.x > x - 16 && n.x < x + w + 16 && n.y > t - 8 && h.y < t + r.height + 8;
+      };
     let x = s.x + 40,
       y = s.y - r.height / 2;
-    if (x + r.width > W - 8) x = s.x - r.width - 40;
+    if ((e as any)._l == null)
+      (e as any)._l = !!me && vlevo > 8 && kryje(x, Math.max(r.width, 230)) && !kryje(s.x - 40 - Math.max(r.width, 230), Math.max(r.width, 230));
+    if ((e as any)._l || x + r.width > W - 8) x = vlevo;
     if (x < 8) {
       x = (W - r.width) / 2;
       y = s.y + 50;
     }
     e.style.left = clamp(x, 6, Math.max(6, W - r.width - 6)) + 'px';
-    e.style.top = clamp(y, small() ? 92 : 60, Math.max(8, H - r.height - bot)) + 'px';
+    e.style.top = Y(y) + 'px';
   }
   async loot(b: Box, L: St[], first: boolean) {
     const G = this.G,
       own = G.isStore(b);
-    if (own && !L.length && !first) return this.bag(true);
+    if (own && !L.length && !first) return this.bag();
     const e = this.pop([b.x + b.w / 2, G.lvl.y + 1, b.z + b.d / 2], '', 'loot'),
       draw = (n: number) => {
         e.innerHTML = `<h3>${ic(b.id.startsWith('u:') ? 'bag' : 'crate')}${b.cs}<small>${Math.round(kg())}/${maxKg()} kg</small></h3><div class="gr">${
           L.slice(0, n)
-            .map((s, i) => itm(s, i, i === n - 1 && first ? 'pop' : ''))
+            .map((s, i) => itm(s, i, i === n - 1 && first ? 'pop' : '', shanim(G, s.i) ? `<span class="zk sh">${ic('note')}</span>` : ''))
             .join('') || (n || !L.length ? `<div style="padding:12px 8px;font:16px 'PT Mono';color:#a59a78">Prázdno.</div>` : '')
-        }</div>${L.length && n >= L.length ? `<button class="bt g" data-l="all" style="width:100%;margin-top:9px">${ic('hand')}Vzít vše</button>` : ''}<div class="tipx"></div>`;
+        }</div>${
+          L.length && n >= L.length
+            ? `<button class="bt g" data-l="all" style="width:100%;margin-top:9px">${ic('hand')}Vzít vše<kbd>mezera</kbd></button>${L.some(s => s.n > 1) ? '<div class="kpr">pravé tlačítko: jeden kus</div>' : ''}`
+            : ''
+        }<div class="tipx"></div>`;
         this.fit(e);
       };
     const grab = (s: St, n = s.n) => {
@@ -1250,6 +1651,20 @@ export class Ui extends Panels implements UI {
           G.save();
         } else draw(L.length);
       }
+    });
+    // pravé tlačítko bere po jednom, ať se batoh nemusí přetížit celou hromádkou
+    e.addEventListener('contextmenu', ev => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const i = (ev.target as HTMLElement).closest('.it') as HTMLElement,
+        s = i && L[+i.dataset.k!];
+      if (!s) return;
+      grab(s, 1);
+      first = false;
+      if (L.length) return draw(L.length);
+      this.close();
+      G.vybrano(b);
+      G.save();
     });
     e.addEventListener('pointerover', ev => {
       const i = (ev.target as HTMLElement).closest('.it') as HTMLElement,
@@ -1288,7 +1703,8 @@ export class Ui extends Panels implements UI {
       o = this.G.occ(F.b.id, F.sec, F.f, d.flat),
       r = rng(hash(d.id + 'ucho')),
       al = this.G.units.some(u => u.st !== 'mrtvy' && F.room(u.x, u.z)?.flat === d.flat),
-      ok = r() * 10 < 3.2 + S.a.roz * 0.9;
+      // po zaklepání se ozve každý, kdo uvnitř je
+      ok = r() * 10 < 3.2 + S.a.roz * 0.9 || !!this.G.house(F.b.id, F.sec).rung?.[d.id];
     if (!ok) return ['search', 'nic neslyšíš'];
     if (!al) return ['quiet', 'ticho'];
     return (
@@ -1310,11 +1726,41 @@ export class Ui extends Panels implements UI {
   door(d: Door, f: Flat) {
     dverePop(this, d, f);
   }
+  trezor(b: Box) {
+    trezorPop(this, b);
+  }
   trafo(i: number) {
     trafoPop(this, i);
   }
   rampa() {
     raketaOkno(this);
+  }
+  /** Celý dvůr najednou: co to bude stát a na co zrovna mám. */
+  opravVse(kde: [number, number, number]) {
+    const G = this.G,
+      { L, c } = G.rozbite(),
+      jde = L.some(m => G.can(G.yard!.fixCost(m))),
+      e = this.pop(
+        kde,
+        `<h3>${ic('oprava')}Opravit dvůr</h3><div class="pp" style="padding:9px 11px;margin-bottom:8px">${this.cost(c)}<div style="font:14px 'PT Mono';margin-top:6px">${mn(L.length, 'stroj', 'stroje', 'strojů')}. Nejdřív ty úplně rozbité.</div></div><button class="bt g" style="width:100%" ${jde ? '' : 'disabled ' + TT('Chybí materiál', 'Na žádný z nich ho není dost.')}>${ic('oprava')}${G.can(c) ? 'Opravit všechno' : 'Opravit, na co stačí'}</button>`,
+        'opravse'
+      );
+    e.querySelector('button')!.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if ((ev.currentTarget as HTMLButtonElement).disabled) return;
+      this.close();
+      const n = G.fixVse();
+      this.toast(n < L.length ? `Opraveno ${n} z ${L.length}, víc materiálu není` : 'Všechno opraveno', 'oprava', 1);
+      this.hud();
+    });
+  }
+  /** Co leží na dvoře, který k bytu patří. Bez šrotu se továrna rozjíždí těžko, tak ať to hráč ví předem. */
+  private naDvore(b: number, sec: number) {
+    const L = this.G.haldyU(b, sec, true),
+      srot = L.some(h => h.k === 'halda_srot');
+    return `<div class="nadv"><b>Na dvoře</b>${L.map(h => `<span ${TT(LOZ_CS[h.k], 'Dá se tu kopat a stavět rypadlo.', h.q > 1 ? [['bohaté', '×' + h.q]] : [])}>${im(KOPANI[h.k][0][0][0])}${h.n > 1 ? h.n + '×' : ''}</span>`).join('')}${
+      srot ? '' : `<span class="ne" ${TT('Šrot tu není', 'Dělá se z něj ocel i součástky. Budeš ho sem muset vozit.')}>${im('srot')}</span>`
+    }</div>`;
   }
   /** Rozsvícení dalšího bytu: ukáže cenu a rovnou to jde udělat. */
   settle(n: number) {
@@ -1322,9 +1768,10 @@ export class Ui extends Panels implements UI {
       F = G.floor!,
       r = F.rooms.filter(q => q.flat === n).sort((a, b) => b.cells.length - a.cells.length)[0],
       c = G.flatCost(),
+      novy = !maDomov(G.c),
       e = this.pop(
         [(r.x0 + r.x1) / 2, G.lvl.y + 1.5, (r.z0 + r.z1) / 2],
-        `<h3>${ic('bulb')}Rozsvítit byt</h3><div class="pp" style="padding:9px 11px;margin-bottom:8px">${this.cost(c)}<div style="font:14px 'PT Mono';margin-top:6px">+2 postele, další okno</div></div><button class="bt g" style="width:100%" ${G.can(c) ? '' : 'disabled'}>${ic('bulb')}Rozsvítit</button>`,
+        `<h3>${ic('bulb')}${novy ? 'Zabydlet se tady' : 'Rozsvítit byt'}</h3><div class="pp" style="padding:9px 11px;margin-bottom:8px">${this.cost(c)}<div style="font:14px 'PT Mono';margin-top:6px">${novy ? 'Domov: postel, sklad, dvůr' : '+2 postele, další okno'} · 1,5 h</div>${novy ? this.naDvore(F.b.id, F.sec) : ''}</div><button class="bt g" style="width:100%" ${G.can(c) ? '' : 'disabled ' + TT('Chybí materiál', 'Červená čísla ještě musíš sehnat.')}>${ic('bulb')}Rozsvítit</button>`,
         'settle'
       );
     e.querySelector('button')!.addEventListener('click', ev => {
@@ -1344,23 +1791,25 @@ export class Ui extends Panels implements UI {
       `<div style="text-align:center;pointer-events:auto"><h2 style="font-size:26px;color:#f0e2b4;margin-bottom:18px;text-shadow:0 2px 6px #000">DOMOVNÍ ŘÁD · ${(this.G.floor ? jmenoDomu(this.G.floor.b) : 'Dům ' + no).toUpperCase()}</h2><div class="sg big" style="justify-content:center;gap:16px;flex-wrap:wrap">${h.rules.map(r => `<div class="en">${ic(RULES[r].ic)}${RULES[r].cs}<small>${RULES[r].how}</small></div>`).join('')}</div><div class="mono" style="color:#b9ad88;margin:20px 0 14px;font-size:17px">Dodržuj ho a nájemníci tě nechají být.</div><button class="bt" style="margin:0 auto;min-width:180px">Rozumím</button></div>`
     );
     this.wn.append(e);
-    e.querySelector('button')!.addEventListener('click', () => {
-      this.close();
+    e.querySelector('button')!.addEventListener('click', () => this.close());
+    // cesta pokračuje, ať se okno zavře jakkoli
+    this.po = () => {
       if (h.rules.includes('zout') && S.boots) this.toast('Zuj se: tlačítko vpravo dole', 'slip');
       after?.();
-    });
+    };
   }
 }
-const score = (s: St) => {
-  const d = it(s);
-  return d.dmg
-    ? ((d.dmg[0] + d.dmg[1]) / 2 / d.ap!) * 3 + (d.rng! > 1 ? 4 : 0) + (s.q || 0) * 1.5
-    : (d.arm || 0) + (temp() > 20 ? (d.chlad || 0) * 0.8 - (d.heat || 0) * 0.3 : (d.heat || 0) * 0.5) + (d.cap || 0) * 0.4 + (s.q || 0) * 1.6;
-};
+/** „chybí 1× cihly, 2× drát“; co se na lístek nevejde, to se spočítá. */
+const chybiCs = (C: [string, number][]) =>
+  C.length
+    ? 'chybí ' +
+      C.slice(0, 2)
+        .map(([i, n]) => `${n}× ${ITEMS[i].cs.toLowerCase()}`)
+        .join(', ') +
+      (C.length > 2 ? ` +${C.length - 2}` : '')
+    : '';
 const cap = (s: string) =>
   (({ ГАСТРОНОМ: 'Gastronom', ШКОЛА: 'Škola', ПОЛИКЛИНИКА: 'Poliklinika', КОТЕЛЬНАЯ: 'Kotelna', КИНО: 'Kino' }) as any)[s] ||
   s.charAt(0) + s.slice(1).toLowerCase();
-import { CITIES } from '../data/cities';
-import { misto } from '../data/mista';
 export const cityName = (id: string) => CITIES.find(c => c.id === id)?.cs || misto(id)?.cs || id;
 export { FOES, PNAMES, PORTRAITS, mod, val, weapon, cap };

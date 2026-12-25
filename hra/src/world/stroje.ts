@@ -5,7 +5,6 @@ import { rng, hash, Rng } from '../core/rng';
 import {
   V2,
   V3,
-  C3,
   Cl,
   CF,
   PI,
@@ -2554,9 +2553,29 @@ const S: Record<Exclude<StrojKind, keyof typeof STROJE2 | keyof typeof STROJE3>,
   },
   halda_uhli(g, r) {
     const s = r.f(0, 40),
-      c = (p: V3) => mx('#0a090b', '#24242a', sst(0.4, 0.9, nz2(p[0] * 5 + s, p[1] * 6, p[2] * 5))),
-      Y = kopa(g, 1.4, 0.74, s, c, { seg: 18, n: 6, rough: 0.24, pow: 1.9 });
-    for (let i = 0; i < 60; i++) {
+      // uhlí je tmavé, ale lesklé: bez světlejších plošek vypadá halda jako díra v zemi
+      c = (p: V3) => mx('#25272d', '#4c515d', sst(0.35, 0.85, nz2(p[0] * 4 + s, p[1] * 6, p[2] * 4))),
+      Y = kopa(g, 1.34, 0.98, s, c, { seg: 18, n: 6, rough: 0.24, pow: 1.5 });
+    // ohrádka z prken vzadu, ať je na první pohled jasné, že je to hromada
+    for (const [o, L] of [
+      [0, 2.76],
+      [1, 2.76]
+    ])
+      for (let i = 0; i < 3; i++) {
+        const w = L - r.f(0, 0.16) - (i === 2 ? r.f(0.2, 0.9) : 0),
+          k = r.f(-0.03, 0.03) + (L - w) * (r.ch(0.5) ? 0.5 : -0.5),
+          b = r.pick(['#8a6a48', '#77593a', '#96774f', '#6b5238']);
+        g.push()
+          .t(o ? -1.42 : k, 0.05 + i * 0.215, o ? k : -1.42)
+          .rz(o ? 0 : r.f(-0.012, 0.012));
+        bx(g, 0, 0, 0, o ? 0.05 : w, 0.185, o ? w : 0.05, b);
+        g.pop();
+      }
+    for (const q of [-1.2, 0, 1.2]) {
+      bx(g, q, 0, -1.47, 0.09, 0.8 + r.f(0, 0.1), 0.07, '#5a4430');
+      bx(g, -1.47, 0, q, 0.07, 0.8 + r.f(0, 0.1), 0.09, '#5a4430');
+    }
+    for (let i = 0; i < 84; i++) {
       const a = r() * TAU,
         q = Math.sqrt(r.f(0.0, 1)) * 1.34,
         x = Math.cos(a) * q,
@@ -2566,7 +2585,7 @@ const S: Record<Exclude<StrojKind, keyof typeof STROJE2 | keyof typeof STROJE3>,
         .t(x, Math.max(0, Y(x, z) - k * 0.3), z)
         .ry(r() * TAU)
         .rz(r.f(-0.5, 0.5));
-      chunk(g, k * 1.15, k * 0.85, k, r.pick(['#0f0e10', '#17171b', '#1f1f25', '#2f2f38', '#0b0a0c']), r, 0.38);
+      chunk(g, k * 1.15, k * 0.85, k, r.pick(['#2a2c33', '#363a43', '#474c58', '#5d6575', '#8792a6', '#202228']), r, 0.38);
       g.pop();
     }
     // zapíchnutá lopata pro měřítko

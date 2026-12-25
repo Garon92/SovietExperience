@@ -844,7 +844,7 @@ export const DEF_DOMINANTY = slovnik({
   vysoka_pec: { w: 10, d: 10, h: 22, solid: true, cs: 'Vysoká pec' },
   // západní sibiř
   horak: { w: 3, d: 3, h: 18, solid: true, cs: 'Plynový hořák' },
-  pumpa: { w: 6, d: 3, h: 6, solid: true, cs: 'Ropná pumpa' },
+  pumpa: { w: 6, d: 3, h: 6, solid: true, cs: 'Naftové čerpadlo' },
   // východní sibiř
   hraz: { w: 18, d: 5, h: 14, solid: true, cs: 'Přehradní hráz' },
   srub: { w: 6, d: 5, h: 5, solid: true, cs: 'Srub' },
@@ -905,7 +905,10 @@ export const SVETLA_DOMINANTY: Partial<Record<Dominanta, Svetlo>> = {
 };
 
 /** Raketa sama: střední stupeň a čtyři kuželové bloky. Osa stojí v počátku, trysky jsou kousek nad zemí. */
-export function raketa(g: GB, s: number, on: boolean) {
+/** Raketa. `dily` = kolik dílů z deseti už na rampě je: střed, čtyři bloky, druhý a třetí stupeň, špička. */
+export function raketa(g: GB, s: number, on: boolean, dily = 10) {
+  const pater = dily >= 10 ? 4 : dily >= 8 ? 3 : dily >= 6 ? 2 : 1,
+    vrch = [8, 13.4, 17, 23][pater - 1];
   const r = rng(1 + Math.round(s * 1e5)),
     BI = worn('#cfcabb', 0.24, { s: s + 3, f: 0.9, rust: '#8a5a3c' }),
     SE = worn('#7f8c84', 0.32, { s: s + 5, f: 0.9 }),
@@ -963,9 +966,22 @@ export function raketa(g: GB, s: number, on: boolean) {
       ],
       0.05
     ]
-  ] as [V2[], number][])
+  ].slice(0, pater) as [V2[], number][])
     rot(g, P, pruh, { seg: 20, e: on ? e : 0 });
+  // nedostavěný stupeň je nahoře otevřený
+  if (pater < 4)
+    rot(
+      g,
+      [
+        [pater === 1 ? 1.02 : 1.12, vrch - 0.02],
+        [0.8, vrch - 0.3],
+        [0, vrch - 0.36]
+      ],
+      '#26221e',
+      { seg: 20 }
+    );
   for (const y of [4, 6, 8, 11.2, 13.4, 17.0, 18.6]) {
+    if (y > vrch) break;
     const q = y == 11.2 ? 1.2 : y == 13.4 ? 1.12 : y >= 17 ? (y == 17 ? 1.12 : 1.18) : 1.0;
     rot(
       g,
@@ -978,19 +994,19 @@ export function raketa(g: GB, s: number, on: boolean) {
       { seg: 20 }
     );
   }
-  // otevřený příhradový mezistupeň
-  pipe(
-    g,
-    [
-      [0, 21.9, 0],
-      [0, 23.1, 0]
-    ],
-    [0.09, 0.03],
-    TM,
-    { seg: 5 }
-  );
+  if (pater > 3)
+    pipe(
+      g,
+      [
+        [0, 21.9, 0],
+        [0, 23.1, 0]
+      ],
+      [0.09, 0.03],
+      TM,
+      { seg: 5 }
+    );
   // výškový nápis
-  'МИР'.split('').forEach((ch, i) => {
+  (pater > 1 ? 'МИР' : '').split('').forEach((ch, i) => {
     const y0 = 12.35 - i * 1.22;
     napis(g, ch, 0.95, worn('#b03524', 0.2, { s, f: 2 }), {
       t: 0.2,
@@ -1003,7 +1019,7 @@ export function raketa(g: GB, s: number, on: boolean) {
       }
     });
   });
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < Math.min(4, dily - 1); i++) {
     const a = (i * PI) / 2 + PI / 4,
       ca = Math.cos(a),
       sa = Math.sin(a);
@@ -1092,7 +1108,7 @@ export function raketa(g: GB, s: number, on: boolean) {
       g.pop());
   }
   // námraza a rampouchy na střední části
-  rampouchy(g, r, [Math.cos(1.5) * 1.2, 11.2, Math.sin(1.5) * 1.2], [Math.cos(0.1) * 1.2, 11.2, Math.sin(0.1) * 1.2], 12, 0.9);
+  if (pater > 1) rampouchy(g, r, [Math.cos(1.5) * 1.2, 11.2, Math.sin(1.5) * 1.2], [Math.cos(0.1) * 1.2, 11.2, Math.sin(0.1) * 1.2], 12, 0.9);
 }
 export const DOMINANTY: Record<Dominanta, Kresli> = {
   tezni_vez(g, r, o) {
@@ -2655,8 +2671,12 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
         '#2a2420',
         { seg: 4 }
       );
-    // plamen ohnutý větrem
-    if (on) plamen(g, r, 0, 13.95, 0, 0.62, 4.0, 1.15);
+    // živý plamen, hoří v shaderu
+    if (on) {
+      g.plamen(0.1, 13.75, 0, 2.3, 4.6, 1);
+      g.plamen(0.45, 13.95, 0.1, 1.5, 3.1, 2);
+      g.plamen(-0.25, 13.85, -0.1, 1.2, 2.3, 3);
+    }
     // potrubí u paty s ventilem
     const PO = worn('#7d7a70', 0.35, { s: s + 6, f: 2 });
     pipe(
@@ -6343,9 +6363,10 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
         const P = (t: number): V3 => [lp(a[0], b[0], t), 1.05, lp(a[1], b[1], t)];
         nos(g, P(i / 11), P((i + 1) / 11), 0.24, 0.12, i % 2 ? '#c9a030' : '#26221e', { cap: false });
       }
-    // raketa stojí, jen když ji má rampa čím být
+    // na rampě je tolik rakety, kolik se přivezlo dílů
     g.push().t(RX, 0, RZ);
-    if (o.txt !== 'bez') raketa(g, s, on);
+    const dily = o.txt === 'bez' ? 0 : o.txt?.[0] === 'd' ? +o.txt.slice(1) : 10;
+    if (dily) raketa(g, s, on, dily);
     // čtyři podpěrné okvětní nosníky; jeden odklopený
     for (let i = 0; i < 4; i++) {
       const a = (i * PI) / 2,
@@ -7406,61 +7427,6 @@ export function priruba(g: GB, p: V3, ax: V3, R: number, L: number, c: CF, seg =
 /** Hladina bez sněhu: normály bodů od indexu od se skloní ke kameře, materiál pak na olej, vodu a led sníh nepřidá. */
 export function bezSnehu(g: GB, od: number) {
   for (let i = od; i < g.nor.length; i += 3) ((g.nor[i] = 0.64), (g.nor[i + 1] = 0.42), (g.nor[i + 2] = 0.64));
-}
-/** Velký plynový plamen: jazyky podél ohnuté osy (vítr žene k +X), výška H, ohnutí k. */
-export function plamen(g: GB, r: Rng, x: number, y: number, z: number, R: number, H: number, k: number) {
-  const D = 0.3,
-    L: [number, number, Cl, number][] = [
-      [0.55, 0, '#ffd27a', 0.5],
-      [1.0, 0.12, '#ffbe55', 0.62],
-      [1.12, 0.28, '#ff9a30', 0.6],
-      [0.9, 0.46, '#ff7a1c', 0.52],
-      [0.6, 0.64, '#ee5514', 0.42],
-      [0.3, 0.82, '#b5340e', 0.28],
-      [0, 1, '#4a1408', 0.12]
-    ];
-  const osa = (t: number, h: number, f: number): V3 => [
-    k * h * 0.36 * t * t + Math.sin(t * 6 + f) * 0.1 * h * 0.3 * t,
-    h * (t - 0.12 * k * t * t),
-    Math.cos(t * 5 + f) * 0.07 * h * 0.3 * t - k * h * 0.06 * t * t
-  ];
-  for (let i = 0; i < 9; i++) {
-    const a = i * 2.4,
-      q = i ? R * 0.62 : 0,
-      h = H * (i ? r.f(0.42, 0.86) : 1),
-      w = R * (i ? r.f(0.34, 0.6) : 0.95),
-      f = i ? r() * 6 : 0;
-    patch(
-      g,
-      7,
-      6,
-      (u, v) => {
-        const l = L[Math.round(v * 6)],
-          o = osa(l[1], h, f),
-          b = -u * TAU + l[1] * 1.6;
-        return [
-          x + Math.cos(a) * q * (1 - l[1] * 0.5) + o[0] + Math.cos(b) * w * l[0],
-          y + o[1],
-          z + Math.sin(a) * q * (1 - l[1] * 0.5) + o[2] + Math.sin(b) * w * l[0]
-        ];
-      },
-      (_, u, v) => dk(L[Math.round(v * 6)][2], D),
-      { wrap: true, e: (u, v) => L[Math.round(v * 6)][3] / D, j: 0.1 }
-    );
-  }
-  // utržené kousky ohně
-  for (let i = 0; i < 9; i++) {
-    const t = r.f(0.75, 1.15),
-      o = osa(t, H, 0),
-      q = r.f(0.05, 0.14);
-    g.push()
-      .t(x + o[0] + r.f(-0.5, 0.7), y + Math.min(o[1] + r.f(-0.4, 0.3), H * 0.98), z + o[2] + r.f(-0.4, 0.4))
-      .ry(r() * 3)
-      .rz(r() * 3);
-    const c = dk('#ff7a1c', D);
-    t3(g, [-q, -q, 0], [q, -q * 0.4, 0], [0, q * 1.4, 0], c, c, c, 0.5 / D);
-    g.pop();
-  }
 }
 /** Prkenná bouda bez střechy (spodek y=0): svislá prkna, čtyři strany. */
 export function bouda(g: GB, w: number, h: number, d: number, c: CF) {

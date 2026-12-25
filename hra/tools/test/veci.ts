@@ -2,7 +2,7 @@
 // Příhody jen počítá a hlásí jejich id, texty nevypisuje (spoilery).
 import { ITEMS, LOOT, THEME } from '../../src/data/items';
 import { uziti } from '../../src/data/uziti';
-import { RECEPTY, ROZ } from '../../src/data/kraft';
+import { RECEPTY, ROZ, zbude } from '../../src/data/kraft';
 import { UPRAVY, DILY, MAT } from '../../src/data/dilna';
 import { JIDLA, DRUHY as DRUHYJ } from '../../src/data/kuchyne';
 import { STAVBY, VYZKUM } from '../../src/data/vyroba';
@@ -94,12 +94,16 @@ for (const [k, d] of Object.entries(THEME)) dvoj(d.add, 'téma ' + k);
 for (const [k, d] of Object.entries(KORIST as any) as any) if (Array.isArray(d)) dvoj(d, 'kořist kraje ' + k);
 for (const [k, L] of Object.entries(SCRAP)) dvoj(L, 'rozbití ' + k);
 for (const [k, L] of Object.entries(ROZ)) (vec(k, 'rozebrání'), dvoj(L, 'rozebrání ' + k));
+// co se nosí, z toho po rozebrání vždycky něco zbude
+for (const d of Object.values(ITEMS))
+  if (d.slot && RECEPTY.some(r => r.id === d.id) && !zbude(d.id).length) zle('rozebrání', d.id + ' jde nosit, ale ne rozebrat');
 for (const r of RECEPTY) {
   vec(r.out, 'recept ' + r.id);
   dvoj(r.need, 'recept ' + r.id);
   const c = r.need.reduce((a, [i, n]) => a + (ITEMS[i]?.val || 0) * n, 0),
     v = (ITEMS[r.out]?.val || 0) * r.n;
-  if (v / c < 0.7 || v / c > 4.5) zle('recept ' + r.id, `výrobek stojí ${(v / c).toFixed(2)}× surovin`);
+  // rozštípat prkna na topení je ztráta schválně: katr z dřeva udělá víc prken, než z kolika se dá naštípat
+  if (r.id !== 'drevo' && (v / c < 0.7 || v / c > 4.5)) zle('recept ' + r.id, `výrobek stojí ${(v / c).toFixed(2)}× surovin`);
 }
 for (const u of UPRAVY as any[]) dvoj(u.need || u.z, 'úprava ' + u.id);
 for (const [k, L] of Object.entries(DILY))

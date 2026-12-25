@@ -34,7 +34,7 @@ export async function filmStartu(G: Hra, id: DruzId, n: number, zisk: string[]) 
     d = DRUZICE.find(x => x.id === id)!,
     el = document.createElement('div');
   el.className = 'film';
-  el.innerHTML = `<div class="od"></div><div class="tx"><small>START ${n} · НА ОРБИТЕ</small><h2>${d.cs}</h2></div><div class="dl">klepnutím dál</div>`;
+  el.innerHTML = `<div class="od"></div><div class="tx"><small>START ${n} · НА ОРБИТЕ</small><h2>${d.cs}</h2></div><div class="dl">klik: dál</div>`;
   document.body.append(el);
   document.body.classList.add('kino');
   const zamek = G.lock,
@@ -156,7 +156,7 @@ export async function filmStartu(G: Hra, id: DruzId, n: number, zisk: string[]) 
       blizko = Math.min(e.h / 34, e.w / 30),
       daleko = Math.min(e.h / 62, e.w / 52);
     G.scena = { x: p.x, z: p.z, ppm: blizko, y: 9 };
-    ukazRaketu(G, true);
+    ukazRaketu(G, 10);
     G.view.reveal(p.x, p.z, 90);
     let T = -1,
       last = performance.now(),
@@ -234,7 +234,7 @@ export async function filmStartu(G: Hra, id: DruzId, n: number, zisk: string[]) 
       void od.offsetWidth;
       od.innerHTML = `<b style="color:#ffb84a">ПУСК</b>`;
       od.classList.add('ted');
-      ukazRaketu(G, false);
+      ukazRaketu(G, 0);
       e.scene.add(R);
       e.flash = 0.8;
       T = 0;
@@ -242,7 +242,7 @@ export async function filmStartu(G: Hra, id: DruzId, n: number, zisk: string[]) 
       await cekej(7400, 0);
     } finally {
       // přeskočený odpočet končí stejně: raketa je pryč
-      ukazRaketu(G, false);
+      ukazRaketu(G, 0);
       await plynule(0, 1, kl.n > 0 ? 260 : 900);
       bezi = false;
       e.lamps = e.lamps.filter(l => l !== L);

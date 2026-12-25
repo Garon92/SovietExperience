@@ -32,16 +32,16 @@ export const PROPS = {
   televize: { w: 1, d: 1, h: 1.35, solid: true, cs: 'Televize' },
   knihovna: { w: 1, d: 1, h: 1.95, solid: true, box: 'knihy', cs: 'Knihovna' },
   lednice: { w: 1, d: 1, h: 1.45, solid: true, box: 'lednice', cs: 'Lednice' },
-  sporak: { w: 1, d: 1, h: 0.9, solid: true, box: 'kuchyn', cs: 'Sporák' },
+  sporak: { w: 1, d: 1, h: 0.9, solid: true, box: 'sporak', cs: 'Sporák' },
   linka: { w: 2, d: 1, h: 2.15, solid: true, box: 'kuchyn', cs: 'Kuchyňská linka' },
   kuch_stul: { w: 1, d: 1, h: 0.95, solid: true, cs: 'Kuchyňský stůl' },
   vana: { w: 2, d: 1, h: 0.6, solid: true, cs: 'Vana' },
   zachod: { w: 1, d: 1, h: 1.9, solid: true, cs: 'Záchod' },
-  pracka: { w: 1, d: 1, h: 0.9, solid: true, box: 'koupelna', cs: 'Pračka' },
+  pracka: { w: 1, d: 1, h: 0.9, solid: true, box: 'pracka', cs: 'Pračka' },
   umyvadlo: { w: 1, d: 1, h: 1.8, solid: true, box: 'koupelna', cs: 'Umyvadlo' },
   piano: { w: 2, d: 1, h: 1.25, solid: true, cs: 'Piano' },
   postylka: { w: 1, d: 1, h: 0.95, solid: true, cs: 'Postýlka' },
-  siciak: { w: 1, d: 1, h: 1.05, solid: true, box: 'dilna', cs: 'Šicí stroj' },
+  siciak: { w: 1, d: 1, h: 1.05, solid: true, box: 'siti', cs: 'Šicí stroj' },
   kober_zem: { w: 3, d: 2, h: 0.02, solid: false, cs: 'Koberec' },
   kober_zed: { w: 2, d: 1, h: 2.2, solid: false, cs: 'Koberec' },
   radiator: { w: 1, d: 1, h: 0.75, solid: false, cs: 'Radiátor' },
@@ -52,7 +52,7 @@ export const PROPS = {
   trezor: { w: 1, d: 1, h: 1, solid: true, box: 'trezor', cs: 'Trezor' },
   kamna: { w: 1, d: 1, h: 2.3, solid: true, cs: 'Kamna' },
   sut: { w: 1, d: 1, h: 0.45, solid: true, cs: 'Suť' },
-  botnik: { w: 1, d: 1, h: 1.8, solid: true, box: 'satnik', cs: 'Botník' },
+  botnik: { w: 1, d: 1, h: 1.8, solid: true, box: 'botnik', cs: 'Botník' },
   kvetina: { w: 1, d: 1, h: 1.5, solid: true, cs: 'Květina' },
   radiotocka: { w: 1, d: 1, h: 1.75, solid: false, cs: 'Drátový rozhlas' },
   // ——— základna hráče ———
@@ -132,6 +132,14 @@ export const LIGHTS: Partial<Record<PropKind, { color: number; int: number; dist
   ohniste: { color: 0xff8436, int: 5, dist: 9, y: 1.3, flicker: 0.45 },
   ...SVETLA_DOMINANTY,
   ...SVETLA_KRAJOVE
+};
+/** Půdorys věci na zemi: levý horní roh, šířka, hloubka. */
+export const propBox = (p: { k: PropKind; x: number; z: number; ry: number }) => {
+  const d = PROPS[p.k],
+    sw = Math.abs(Math.round(Math.sin(p.ry))) === 1,
+    w = sw ? d.d : d.w,
+    h = sw ? d.w : d.d;
+  return { x: Math.round(p.x - w / 2), z: Math.round(p.z - h / 2), w, h };
 };
 type Kresli = (g: GB, r: ReturnType<typeof rng>, o: PropOpt) => void;
 const VOZY = Object.fromEntries(

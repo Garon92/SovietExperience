@@ -1,7 +1,6 @@
 // Fotka do pasu: poskládaný obličej se vyvolá na pozadí a vrátí se jako malý obrázek, který se ukládá s hrou.
 import { pec, Pec } from './pec';
-import { sloz } from './slozit';
-import type { Tvar } from '../../core/state';
+import { Podoba, sloz } from './slozit';
 let P: Pec | null | undefined,
   cislo = 0,
   S = 2,
@@ -9,7 +8,7 @@ let P: Pec | null | undefined,
 const cache = new Map<string, string>(),
   nap = (ms: number) => new Promise(r => setTimeout(r, ms));
 /** Vyvolá fotku. null = mezitím přišla novější, nebo prohlížeč neumí WebGL2. */
-export async function vyfot(t: Tvar, w = 240, h = 300): Promise<string | null> {
+export async function vyfot(t: Podoba, w = 240, h = 300): Promise<string | null> {
   const k = JSON.stringify(t) + w,
     c = cache.get(k),
     me = ++cislo;

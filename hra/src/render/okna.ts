@@ -5,13 +5,13 @@ import { WU } from './materials';
 
 const VERT = `
 attribute vec3 w1; attribute vec4 w2; attribute vec3 w3;
-varying vec3 L; varying vec3 W1; varying vec4 W2; varying vec3 W3; varying float Y;
-void main(){ L=vec3(uv,0.); W1=w1; W2=w2; W3=w3; vec4 p=modelMatrix*vec4(position,1.); Y=p.y; gl_Position=projectionMatrix*viewMatrix*p; }`;
+varying vec3 L; varying vec3 W1; varying vec4 W2; varying vec3 W3; varying vec3 V;
+void main(){ L=vec3(uv,0.); W1=w1; W2=w2; W3=w3; vec4 p=modelMatrix*vec4(position,1.); V=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }`;
 
 // W1 = šířka okna, výška okna, natočení · W2 = semínko, teplé/studené, nábytek, člověk · W3 = barva světla
 const FRAG = `precision highp float;
-varying vec3 L; varying vec3 W1; varying vec4 W2; varying vec3 W3; varying float Y;
-uniform sampler2D uNoise; uniform vec3 D; uniform float uTime,uK,uCutY;
+varying vec3 L; varying vec3 W1; varying vec4 W2; varying vec3 W3; varying vec3 V;
+uniform sampler2D uNoise; uniform vec3 D,uCutP,uViewDir; uniform float uTime,uK,uCutY,uCutR,uCutD,uRezY; uniform vec4 uRez;
 float h1(float n){ return fract(sin(n*127.1+11.7)*43758.5453); }
 vec3 pick(float s,vec3 a,vec3 b,vec3 c,vec3 d){ return s<.25?a:s<.5?b:s<.75?c:d; }
 
@@ -29,7 +29,10 @@ vec4 box(vec3 o,vec3 d,vec3 c,vec3 r){
   if(tn>tf||tf<0.) return vec4(1e5); return vec4(tn,-sign(d)*step(a.yzx,a.xyz)*step(a.zxy,a.xyz));
 }
 void main(){
-  if(Y>uCutY) discard;
+  if(V.y>uCutY) discard;
+  // když hráč stojí za domem, zmizí okna ve stejném kruhu jako zeď (materials.ts, occl)
+  if(uCutR*uCutD>.05){ vec3 d=V-uCutP; float t=dot(d,uViewDir),r=length(d-uViewDir*t); if(t>1.2&&r<uCutR*uCutD&&dot(d.xz,uViewDir.xz)>.55&&smoothstep(uCutR*uCutD*.86,uCutR*uCutD,r)<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }
+  if(uRez.z>uRez.x&&V.y>uRezY+.06){ vec2 q=V.xz-uViewDir.xz*((V.y-uRezY)/uViewDir.y); float m=min(min(q.x-uRez.x,q.y-uRez.y),min(uRez.z-q.x,uRez.w-q.y)); if(m>-1.4&&smoothstep(-1.4,0.,m)>=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }
   float s=W2.x, warm=W2.y, w=W1.x, h=W1.y;
   vec3 d=W1.z<.5?D:vec3(-D.z,D.y,D.x), o=vec3((L.x-.5)*w,(L.y-.5)*h,0.);
   float fl=-h*.5-.86, ce=h*.5+.36, dp=3.1+h1(s+1.)*.9, xl=-w*.5-.35-h1(s+2.)*.9, xr=w*.5+.35+h1(s+5.)*.9;
@@ -94,7 +97,19 @@ export const pokojMat = () =>
   new THREE.ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: FRAG,
-    uniforms: { uNoise: WU.uNoise, uTime: WU.uTime, D: { value: WU.uViewDir.value.clone().negate() }, uK: { value: 1 }, uCutY: { value: 1e4 } }
+    uniforms: {
+      uNoise: WU.uNoise,
+      uTime: WU.uTime,
+      uCutP: WU.uCutP,
+      uCutR: WU.uCutR,
+      uCutD: WU.uCutD,
+      uRez: WU.uRez,
+      uRezY: WU.uRezY,
+      uViewDir: WU.uViewDir,
+      D: { value: WU.uViewDir.value.clone().negate() },
+      uK: { value: 1 },
+      uCutY: { value: 1e4 }
+    }
   });
 
 /** Jeden kus geometrie pro všechna okna domu. */

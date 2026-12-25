@@ -1,6 +1,9 @@
 // Start: titul s vypínačem, výběr postavy, ovládání a hlavní smyčka.
+import { adresa } from './game/adresa';
 import { Engine, MOODS } from './render/engine';
+import { WU } from './render/materials';
 import { Hra } from './game/base';
+import { doNich } from './game/misto';
 import { Ui, cityName } from './ui/ui';
 import { CSS, textures } from './ui/css';
 import { FONTS, el, ic } from './ui/kit';
@@ -23,9 +26,11 @@ import { SITM } from './data/situace';
 import { odpovez, moznosti } from './game/rozhovor';
 import { PRICSS } from './ui/prihoda';
 import { LIDCSS } from './ui/lidi';
+import { ZPRCSS } from './ui/noviny';
 import { DILCSS } from './ui/dilna';
 import { HRNCSS } from './ui/hrnec';
 import { RADCSS } from './ui/radio';
+import { ZAPCSS } from './ui/zapisnik';
 import { TOVCSS } from './ui/tovarna';
 import { PRECSS } from './ui/prehled';
 import { RAKCSS } from './ui/raketa';
@@ -39,9 +44,10 @@ import { MAPCSS } from './ui/mapa';
 import { GARCSS } from './ui/garaz';
 import { MOCCSS } from './ui/moc';
 import { BATCSS } from './ui/batoh';
-import { MENCSS, meritko, volby, klavesyOkno, vyberHru, prevezmi } from './ui/menu';
+import { MENCSS, meritko, volby, klavesyOkno, vyberHru, vyberOdlozenou, prevezmi } from './ui/menu';
 import { Ukazatel, naCo } from './ui/ukazatel';
-import { jed } from './ui/kit';
+import { jed, klavesa } from './ui/kit';
+import { prepniSam } from './game/samo';
 import { semeno, misto } from './data/mista';
 import { velikost, zapomen } from './game/mesto';
 import { ulozSvaz } from './game/obchod';
@@ -52,7 +58,7 @@ import { okolo, pouzijVenku } from './game/venku';
 import { kmM } from './game/doprava';
 import { naladaVenku, mokro } from './game/nebe';
 import { kdeBydli } from './game/dluznik';
-import { loadIdb, obdobi } from './core/state';
+import { loadIdb, obdobi, odloz, odlozene } from './core/state';
 import { cloud, cloudOpen, cloudTake, cloudHold } from './core/cloud';
 import { hook, S, setS, setRaw, Save, Pas, newSave, loadRaw, save, dayN, cityS, it, kg, maxKg, pocasi } from './core/state';
 import { Game } from './game/game';
@@ -71,6 +77,7 @@ st.textContent =
       ROZCSS +
       PRICSS +
       LIDCSS +
+      ZPRCSS +
       DILCSS +
       HRNCSS +
       TOVCSS +
@@ -83,16 +90,19 @@ st.textContent =
       MOCCSS +
       BATCSS +
       MENCSS +
-      RADCSS
+      RADCSS +
+      ZAPCSS
   );
 meritko();
 addEventListener('resize', meritko);
 hook.pred = () => {
   G.yard?.naloz();
+  if (!title) G.zapisKde();
   ulozSvaz();
 };
 udalost.hotovo = u => vyzkumHotov(G, u);
 kdeBydli.byt = () => G.volnyByt() || '';
+kdeBydli.kde = k => adresa(G, k);
 hook.nacteno = () => {
   semeno(S.seed);
   for (const id of Object.keys(S.cities)) misto(id);
@@ -122,6 +132,10 @@ const obraz = () => {
 };
 const e = obraz();
 e.jas = volby.jas;
+if (volby.q != null && !P.has('q')) {
+  e.setQ(volby.q);
+  (e as any).userQ = true;
+}
 app.append(uiEl);
 const ui = new Ui(uiEl),
   G = new Hra(e, ui);
@@ -199,12 +213,20 @@ function backdrop() {
   G.load();
   G.view.cut(null);
   G.podzem(false);
+  // hra se načetla doma v bytě: na titulu je dům celý, ne otevřený
+  WU.uRez.value.set(0, 0, -1, -1);
   if (G.floor) G.floor.root.visible = false;
   G.me.a.root.visible = false;
   for (const u of G.units) u.a.root.visible = false;
   e.snowRect.value.set(0, 0, -1, -1);
   G.view.revealAll();
   G.view.setLit(new Map([...G.view.lit].filter(([k, c], i) => G.c.own.includes(k) || (c === 0x7db8ff ? i % 3 === 0 : i % 4 === 0))));
+  // kde někdo svítí, tam se i topí
+  G.view.kour.topi(
+    [...G.view.lit.keys()].map(k => [+k.split('/')[0], +k.split('/')[1], 1]),
+    true
+  );
+  G.view.kour.jas = 5;
   e.lamps = G.city.lamps.slice();
   e.setMood({ ...MOODS.noc, sunI: 2.1, hemI: 1.5, vig: 0.7, snow: 1 }, 0.01);
   const b = G.city.blds[G.c.base.b] || G.city.blds[0];
@@ -252,13 +274,18 @@ async function titleScreen() {
   sw.remove();
   const loc = loadRaw(),
     cs = await Promise.race([sky, wait(4500).then(() => undefined)]);
-  if (cs && cs.last > (loc?.last || 0) + 3000) setRaw(cs);
+  if (cs && cs.last > (loc?.last || 0) + 3000) {
+    // na jiném zařízení běží jiný svět: ten zdejší se neztratí
+    if (loc && loc.seed !== cs.seed) await odloz(loc);
+    setRaw(cs);
+  }
   // prohlížeč smazal běžné úložiště: zkus zálohu
   if (!loadRaw()) {
     const z = await Promise.race([loadIdb(), wait(1500).then(() => null)]);
     if (z) setRaw(z);
   }
   const old = loadRaw(),
+    jine = (await Promise.race([odlozene(old?.seed), wait(1500).then(() => [])])).length,
     L = 'SOVIET',
     M = 'EXPERIENCE';
   t.append(
@@ -269,7 +296,7 @@ async function titleScreen() {
   for (let i = 0; i < 4; i++) setTimeout(() => audio.sfx('static', { vol: 0.12, rate: 1.6 }), 200 + i * 330);
   await wait(1500);
   const m = el(
-    `<div class="mn">${old ? `<button class="bt g" data-g="go">${ic('bulb')}Pokračovat · den ${dayN(old.t)}</button>` : ''}<button class="bt ${old ? '' : 'g'}" data-g="new">${ic(old ? 'boots' : 'bulb')}Nová hra</button>${old ? '' : `<button class="bt" data-g="soubor">${ic('nahrat')}Nahrát ze souboru</button>`}</div>`
+    `<div class="mn">${old ? `<button class="bt g" data-g="go">${ic('bulb')}Pokračovat · den ${dayN(old.t)}</button>` : ''}<button class="bt ${old ? '' : 'g'}" data-g="new">${ic(old ? 'boots' : 'bulb')}Nová hra</button>${jine ? `<button class="bt" data-g="hry">${ic('book')}Odložené hry · ${jine}</button>` : ''}${old ? '' : `<button class="bt" data-g="soubor">${ic('nahrat')}Nahrát ze souboru</button>`}</div>`
   );
   m.style.animation = 'fd .8s both';
   t.append(m);
@@ -280,7 +307,8 @@ async function titleScreen() {
     if (b.dataset.g === 'go') {
       setS(loadRaw()!);
       start(t, false);
-    } else if (b.dataset.g === 'soubor') nahraj(t);
+    } else if (b.dataset.g === 'soubor') nahraj(t, vyberHru);
+    else if (b.dataset.g === 'hry') nahraj(t, vyberOdlozenou);
     else choose(t);
   });
 }
@@ -297,23 +325,25 @@ sky.then(s => {
 cloud.newer = s => {
   late = s;
 };
+cloud.velka = () => ui.toast('Na přenos mezi počítači je hra moc velká. V prohlížeči se ukládá dál', 'save', -1);
 setInterval(() => {
   if (!late || title || G.mode !== 'volno' || G.lock || ui.cur) return;
   const s = late;
   late = null;
   ui.newer(
     s,
-    () => {
+    async () => {
+      if (S && S.seed !== s.seed) await odloz(S);
       setRaw(s);
       setS(s);
       cloudTake(s.last);
-      start(document.createElement('i'), false);
+      void start(document.createElement('i'), false);
     },
     () => cloudTake(s.last)
   );
 }, 700);
 /** Hra ze souboru rovnou z titulu: pro toho, kdo přichází z jiné adresy nebo z jiného počítače. */
-function nahraj(t: HTMLElement) {
+function nahraj(t: HTMLElement, vyber: (e: HTMLElement, hotovo: (s: Save) => void, krome?: number) => void) {
   const V = [...t.querySelectorAll('.lg,.mn')] as HTMLElement[],
     o = el(`<div class="chs"><div class="w pl"><button class="ib x">${ic('x')}</button><div class="in"></div></div></div>`),
     zpet = () => {
@@ -332,11 +362,14 @@ function nahraj(t: HTMLElement) {
     audio.sfx('close');
     zpet();
   });
-  vyberHru(o.querySelector('.in')!, s => {
-    removeEventListener('keydown', esc);
-    prevezmi(s);
-    start(t, false);
-  });
+  vyber(
+    o.querySelector('.in')!,
+    s => {
+      removeEventListener('keydown', esc);
+      void prevezmi(s).then(() => start(t, false));
+    },
+    loadRaw()?.seed
+  );
 }
 /** Nová hra: nejdřív pas. */
 function choose(t: HTMLElement) {
@@ -348,9 +381,11 @@ function choose(t: HTMLElement) {
     zpet: () => {
       lg.style.display = mn.style.display = '';
     },
-    hotovo: p => {
+    hotovo: async p => {
+      // rozehraná hra se odloží, nová ji nesmí přepsat
+      await odloz(loadRaw());
       fresh(p, P.has('seed') ? +P.get('seed')! : Math.floor(Math.random() * 1e6));
-      start(t, true);
+      void start(t, true);
     }
   });
 }
@@ -561,7 +596,9 @@ uiEl.addEventListener('contextmenu', ev => {
   const t = ev.target as HTMLElement;
   if (t.closest('input,textarea')) return;
   ev.preventDefault();
-  if (t.id === 'wn' && ui.cur && !['captured', 'dead', 'rules', 'event'].includes(ui.cur)) {
+  const li = t.closest<HTMLElement>('#gl [data-li]');
+  if (li) return ui.kListku(+li.dataset.li!);
+  if (t.id === 'wn' && ui.cur && !['captured', 'dead', 'event'].includes(ui.cur)) {
     audio.sfx('close', { vol: 0.5 });
     ui.close();
   }
@@ -581,6 +618,7 @@ function tap(sx: number, sy: number, run: boolean) {
   ui.cancel = true;
   const { u: bu, m, h, b: box, x, z } = naCo(ui, sx, sy);
   if (G.mode === 'boj') {
+    if (G.F?.sam) return prepniSam(G.F, false);
     if (bu && G.F?.foes.includes(bu)) G.F.attack(bu);
     else G.F?.click(x, z);
     return;
@@ -614,16 +652,17 @@ function tap(sx: number, sy: number, run: boolean) {
 const keys = new Set<string>();
 addEventListener('keydown', ev => {
   if (title || !G.me) return;
-  const k = ev.key.toLowerCase();
+  const k = klavesa(ev);
   keys.add(k);
   if (ev.repeat) return;
   if (k === 'f1' || k === '?') {
     ev.preventDefault();
     if (ui.cur === 'klavesy') ui.close();
-    else if (!ui.st.on && !['event', 'dead', 'captured'].includes(ui.cur)) klavesyOkno(ui);
+    else if (!['event', 'dead', 'captured'].includes(ui.cur)) klavesyOkno(ui);
     return;
   }
-  if (ui.st.on) {
+  // příhoda nebo zprávy nad stavěním se ovládají stejně jako jindy
+  if (ui.st.on && !(G.mode === 'okno' && !['vyzkum', 'prehled'].includes(ui.cur))) {
     if (ui.st.keydown(k, ev)) ev.preventDefault();
     return;
   }
@@ -631,16 +670,20 @@ addEventListener('keydown', ev => {
     ev.preventDefault();
     return;
   }
+  // výsledek příhody má jediné tlačítko: zavře ho Escape, mezerník i Enter
+  const dal = ui.cur === 'event' ? uiEl.querySelectorAll<HTMLElement>('#wn [data-e]') : null;
+  if (k === 'escape' && dal?.length === 1) return dal[0].click();
   if (k === 'escape') {
     if (ui.cur && ui.zpet?.()) return void audio.sfx('close', { vol: 0.5 });
-    if (ui.cur && !['captured', 'dead', 'rules', 'event'].includes(ui.cur)) ui.close();
+    if (ui.cur && !['captured', 'dead', 'event'].includes(ui.cur)) ui.close();
     else if (!ui.cur) ui.menu();
     return;
   }
   if (k === ' ' || k === 'enter') {
     ev.preventDefault();
     if (ui.cur === 'event') {
-      (uiEl.querySelector('#wn [data-e]') as HTMLElement)?.click();
+      // rozhodnutí se nesmí odkliknout omylem při sbírání: jen když je co jediné
+      if (dal?.length === 1) dal[0].click();
       return;
     }
     const b = uiEl.querySelector('#wn [data-l=all], #wn .bt:not(:disabled)') as HTMLElement;
@@ -648,11 +691,9 @@ addEventListener('keydown', ev => {
       b.click();
       return;
     }
-    const m = [...ui.marks.values()]
-      .filter(r => !r.m.c.includes('e'))
-      .map(r => ({ r, d: Math.hypot(r.m.p[0] - G.me.px, r.m.p[2] - G.me.pz) }))
-      .sort((a, b) => a.d - b.d)[0];
-    if (m && m.d < 6) m.r.m.f(false);
+    // při nájezdu je nejbližší věc ten, kdo na dvoře krade
+    if (G.rd && !G.floor && G.mode === 'volno') doNich(G);
+    else ui.nejblizsi()?.f(false);
     return;
   }
   const a = (
@@ -665,6 +706,7 @@ addEventListener('keydown', ev => {
       n: 'rest',
       l: 'moc',
       p: 'radio',
+      j: 'zapisnik',
       t: 'torch',
       f: 'torch',
       x: 'boots',
@@ -673,19 +715,19 @@ addEventListener('keydown', ev => {
     } as any
   )[k];
   if (ui.cur && k >= '1' && k <= '9') {
-    const n = [...uiEl.querySelectorAll('#wn .o .num')].find(x => x.textContent === k);
-    if (n) return void (n.closest('.o') as HTMLElement).click();
+    const n = [...uiEl.querySelectorAll('#wn .o .num, #wn .pk .num')].find(x => x.textContent === k);
+    if (n) return void (n.closest('.o,[data-p]') as HTMLElement).click();
     if (ui.cur !== 'loot' && ui.cur !== 'door') return;
   }
   if (k === 'o' && !ui.cur && G.mode === 'volno') return void dojdi(G, 'trh');
   if (a) ui.cmd(a);
 });
-addEventListener('keyup', ev => keys.delete(ev.key.toLowerCase()));
+addEventListener('keyup', ev => keys.delete(klavesa(ev)));
 addEventListener('blur', () => keys.clear());
 function wasd() {
   if (ui.st.on) {
     const q = (a: string, b: string) => (keys.has(a) || keys.has(b) ? 1 : 0);
-    ui.st.pan = [q('d', 'arrowright') - q('a', 'arrowleft'), q('w', 'arrowup') - q('s', 'arrowdown')];
+    ui.st.pan = G.mode === 'okno' ? [0, 0] : [q('d', 'arrowright') - q('a', 'arrowleft'), q('w', 'arrowup') - q('s', 'arrowdown')];
     return;
   }
   if (G.mode !== 'volno' || G.lock || G.me.path.length || (ui.cur && ui.cur !== 'loot' && ui.cur !== 'door')) return;
@@ -719,7 +761,8 @@ let last = performance.now(),
   slow = 0,
   lag = 0,
   cnt = 0,
-  acc = 0;
+  acc = 0,
+  /** vteřiny od posledního nakresleného snímku */ odKresby = 0;
 function loop(now: number) {
   requestAnimationFrame(loop);
   const raw = (now - last) / 1000,
@@ -744,10 +787,18 @@ function loop(now: number) {
     ui.frame(dt);
     mys.tik();
   }
-  e.frame(dt);
+  // mapa zakryje celou obrazovku a město za ní se nekreslí; za oknem mu stačí 30 snímků a s klidnou kamerou 60 i na rychlejší obrazovce
+  odKresby += raw;
+  const okno = !title && !!ui.cur && ui.wn.classList.contains('dim');
+  if (okno && ui.cur === 'map') return void (odKresby = 0);
+  if (!title && e.klidna && odKresby < (okno ? 0.028 : 0.0095)) return;
+  const od = odKresby;
+  odKresby = 0;
+  e.frame(Math.min(0.05, od));
+  if (okno) return;
   // hlídání plynulosti: když nestíhá, ubere kvalitu
-  if (raw < 0.4) {
-    acc += raw;
+  if (od < 0.4) {
+    acc += od;
     cnt++;
   }
   if (cnt >= 70) {

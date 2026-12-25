@@ -146,10 +146,11 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
     P('palma');
     P('skrin_leky', { walls: 'NW' });
   },
-  umyvarna({ N, P }) {
+  umyvarna({ N, m, P }) {
+    N('zachod', 2, { walls: 'NWE' });
     N('umyvadlo', 4, { walls: 'NW' });
-    N('zachod', 2);
-    P('sut');
+    N('zachod', 1);
+    m(0.3, () => P('sut'));
   },
   // ——— úřad, hotel, kultura ———
   archiv({ N, P, M }) {
@@ -634,8 +635,9 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
 };
 /** Doplňky do místností, které existovaly už dřív, ale v nových budovách si zaslouží víc. */
 export const DOPLNKY: Partial<Record<RT, Fn>> = {
+  /** ve škole ani v ústavu se nekoupe */ koupelna: q => ZARIZENI.umyvarna!(q),
   trida({ M, N, P, r }) {
-    P('tabule', { walls: 'N' }) || P('tabule', { walls: 'W' });
+    P('tabule', { walls: 'N' }) || P('tabule', { walls: 'W' }) || P('tabule');
     M('lavice_skolni', 2, 2, { okraj: 1, n: 12, sance: 0.92 });
     N('zidle', 3, { mid: true });
     P('skrin', { walls: 'NW' });

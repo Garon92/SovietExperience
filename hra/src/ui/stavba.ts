@@ -1,19 +1,37 @@
 // Stavění na dvoře: nabídka strojů, pásy, podchody a potrubí tažením, řady strojů, kopírování, vylepšování a krok zpět.
+import { mn } from '../core/rod';
 import type { Ui } from './ui';
 import type { Stavba as K } from '../data/vyroba';
-import { STAVBY, PORADI, KATEG, NABOJE, UKLID, UZEL, JE_PAS, STUPEN_PASU, PODCHOD, DRAT, LOZ_CS, Lozisko, VYKRESY } from '../data/vyroba';
+import {
+  STAVBY,
+  PORADI,
+  KATEG,
+  NABOJE,
+  UKLID,
+  STROMY,
+  praceUklidu,
+  procZustane,
+  UZEL,
+  JE_PAS,
+  STUPEN_PASU,
+  PODCHOD,
+  DRAT,
+  LOZ_CS,
+  Lozisko,
+  VYKRESY
+} from '../data/vyroba';
 import { DIR, key, umiStavet } from '../game/yard';
 import * as tov from '../game/tovarna';
 import { cil, davek, hotovoD, otevreny } from '../game/vyzkum';
-import { VYZKUM } from '../data/vyroba';
+import { brzdy } from '../game/planovac';
+import { RUCNE, VYZKUM } from '../data/vyroba';
 import { vyzkumOkno } from './tovarna';
 import { prehledOkno } from './prehled';
 import { strojOkno, stavStroje } from './stroj';
 import { T } from './rozhovor';
 import type { Mach, Sablona } from '../core/state';
 import { S, it, save, clamp, add, mk } from '../core/state';
-import { PROPS } from '../world/props';
-import { propBox } from '../world/estate';
+import { PROPS, propBox } from '../world/props';
 import { ITEMS } from '../data/items';
 import { el, ic, im, small, U } from './kit';
 import { thumbs } from '../world/yardview';
@@ -62,6 +80,7 @@ interface Krok {
   s: Sablona;
 }
 const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b: [], t: [] } });
+const minuty = (m: number) => (m < 60 ? m + ' min' : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
 export class Stavby {
   on = false;
   tool: Tool = null;
@@ -98,7 +117,7 @@ export class Stavby {
   get Y() {
     return this.ui.G.yard;
   }
-  open(k: Tool = null) {
+  open(k: Tool = null, kat = '') {
     this.podokno = false;
     const G = this.G;
     if (this.on || !G.me || G.mode !== 'volno') return;
@@ -109,12 +128,22 @@ export class Stavby {
     G.cam = { x: G.me.px, z: G.me.pz + 2 };
     this.pic = thumbs(G.e);
     this.tool = k;
+    if (k && !NENI_STROJ.has(k) && STAVBY[k as K]) this.cat = STAVBY[k as K]!.cat;
+    // první pás: rovnou do ruky a pohled k místu, kde chybí
+    if (kat) this.cat = kat;
+    const D = (k && k !== 'pas') || kat ? [] : G.chybiPas();
+    if (D.length) {
+      const [x, z] = D[D.length >> 1];
+      this.cat = 'pasy';
+      this.tool = 'pas';
+      G.cam = { x, z: z + 2 };
+    }
     this.zpetL = [];
     this.vpredL = [];
     this.kotva = null;
     this.ui.root.classList.add('stavba');
     this.e = el(
-      `<div id="st"><div class="stm dk"></div><div class="stb pl"><div class="sth pp"></div><div class="stc"></div><div class="sts"></div></div></div>`
+      `<div id="st"><div class="stl"><div class="stm dk"></div></div><div class="stb pl"><div class="sth pp"></div><div class="stc"></div><div class="sts"></div></div></div>`
     );
     this.ui.root.append(this.e);
     this.e.addEventListener('click', ev => {
@@ -127,6 +156,7 @@ export class Stavby {
     G.look2();
     G.moodNow(0.5);
     audio.sfx('open');
+    this.dira();
     this.draw();
     this.mats();
     this.ui.tS = 0;
@@ -152,9 +182,11 @@ export class Stavby {
     this.ui.close();
     this.ui.root.classList.remove('stavba');
     G.cam = null;
+    G.mys = null;
     G.yv.grid.visible = false;
     G.yv.popisky = false;
     this.bezNahledu();
+    G.yv.showDira([]);
     G.fast = 1;
     G.look2();
     G.moodNow(0.5);
@@ -175,7 +207,11 @@ export class Stavby {
   private vem(t: Tool) {
     this.tool = t;
     this.kotva = null;
+    this.otocil = false;
     this.info = '';
+    // rozdělaný výběr plochy se zahodí i s rámečkem
+    if (this.obdel && this.mode === 'draw') this.mode = '';
+    this.obdel = this.vz0 = null;
     this.bezNahledu();
     if (t !== 'sablona') this.sab = null;
     if (t) this.ui.close();
@@ -191,6 +227,8 @@ export class Stavby {
       this.podokno = true;
       return vyzkumOkno(this.ui, a.slice(3));
     } else if (a === 'pr') {
+      // druhý klik okno zase zavře
+      if (this.ui.cur === 'prehled') return this.ui.close();
       this.vem(null);
       this.podokno = true;
       return prehledOkno(this.ui);
@@ -201,15 +239,34 @@ export class Stavby {
       this.sabI = +a.slice(2);
       this.sab = s || null;
     } else if (a.startsWith('sx:')) {
+      // zahozená šablona se nevrátí, tak napoprvé jen zčervená
+      if (this.sxJo !== +a.slice(3)) {
+        this.sxJo = +a.slice(3);
+        this.draw();
+        return void setTimeout(() => {
+          this.sxJo = -1;
+          this.draw();
+        }, 2500);
+      }
+      this.sxJo = -1;
       S.sablony?.splice(+a.slice(3), 1);
       this.vem(null);
       save();
+    } else if (a.startsWith('sj:')) {
+      return this.pojmenuj(+a.slice(3));
     } else if (a === 'r') this.turn();
     else if (a === 'z') return this.zpet();
     else if (a === 'zz') return this.vpred();
     else if (a === 'b') this.vem(this.tool === 'bourat' ? null : 'bourat');
     else if (a === 'f') this.G.fast = this.G.fast > 1 ? 1 : 5;
-    else if (a.startsWith('k:')) {
+    else if (a === 'vazne') return this.uzko.f();
+    else if (a === 'pz') this.G.fast = this.G.fast ? 0 : 1;
+    else if (a === 'opr') {
+      const z = this.roz,
+        n = this.G.fixVse();
+      this.ui.toast(n ? (n < z ? `Opraveno ${n} z ${z}, víc materiálu není` : 'Všechno opraveno') : 'Na opravu chybí materiál', 'oprava', n ? 1 : -1);
+      this.ui.hud();
+    } else if (a.startsWith('k:')) {
       const k = a.slice(2) as K;
       this.vzorM = null;
       this.vem(this.tool === k ? null : k);
@@ -227,7 +284,9 @@ export class Stavby {
       const m = this.Y.mach(this.hx, this.hz!) || this.near(this.gx!, this.gz!);
       if (m) return void this.otocStroj(m);
     }
+    if (!this.tool) return void this.ui.toast('Vyber, co stavíš, nebo najeď na stroj a stiskni R', 'tocit');
     this.r = (this.r + 1) % 4;
+    this.otocil = true;
     if (this.tool && !NENI_STROJ.has(this.tool) && this.gx != null) this.ghost(this.gx, this.gz!);
   }
   otocStroj(m: Mach): boolean {
@@ -330,13 +389,15 @@ export class Stavby {
   }
   // ——— lišta ———
   private draw() {
-    if (!this.on) return;
+    // překreslení by hráči vzalo rozepsané jméno šablony
+    if (!this.on || this.e.querySelector('.sjm')) return;
     const G = this.G,
       t = this.tool,
       q = (s: string) => this.e.querySelector(s) as HTMLElement,
       c = cil(),
       hot = c ? Math.min(1, hotovoD(c) / davek(c)) : 0;
     this.nv = this.vyzva();
+    this.roz = this.rozb().L.length;
     q('.stc').innerHTML =
       KATEG.map(([k, cs, i]) => `<button class="tb ${this.cat === k ? 'on' : ''}" data-s="c:${k}" ${T(cs)}>${ic(i)}<span>${cs}</span></button>`).join(
         ''
@@ -346,12 +407,20 @@ export class Stavby {
         c ? c.cs + ': ' + c.h + '.' : 'Vyber, na čem mají ústavy pracovat.',
         c ? [['hotovo', Math.floor(hot * 100) + ' %']] : [],
         'V'
-      )}>${ic('vyzkum')}<span>Výzkum</span>${this.nv ? '<em>!</em>' : ''}${c ? `<i class="vp" style="width:${hot * 100}%"></i>` : ''}</button><button class="tb" data-s="pr" ${T('Přehled', 'Kolik se čeho vyrobí za minutu, co brzdí a plánovač.', [], 'P')}>${ic('graf')}<span>Přehled</span></button><i class="gap"></i><button class="ib ${G.fast > 1 ? 'on' : ''}" data-s="f" ${T('Zrychlit čas', 'Pětkrát rychleji, dokud stavíš.')}><b>▶▶</b></button><button class="ib ${this.zpetL.length ? '' : 'off'}" data-s="z" ${T('Krok zpět', 'Vrátí poslední stavbu i bourání.', [], 'Ctrl Z')}>${ic('undo')}</button><button class="ib" data-s="r" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib ${t === 'povys' ? 'on' : ''}" data-s="povys" ${T('Vylepšit plochu', 'Táhni přes pásy a stroje.', [], 'U')}>${ic('stupen')}</button><button class="ib ${t === 'bourat' ? 'on' : ''}" data-s="b" ${T('Bourat', 'Materiál se vrátí. Se Shiftem celou plochu.', [], 'X')}>${ic('bourat')}</button><button class="bt g" data-s="x">${ic('check')}Hotovo</button>`;
+      )}>${ic('vyzkum')}<span>Výzkum</span>${this.nv ? '<em>!</em>' : ''}${c ? `<i class="vp" style="width:${hot * 100}%"></i>` : ''}</button><button class="tb" data-s="pr" ${T('Přehled', 'Kolik se čeho vyrobí za minutu, co brzdí a plánovač.', [], 'P')}>${ic('graf')}<span>Přehled</span></button><i class="gap"></i>${
+        this.roz
+          ? `<button class="ib opr ${G.can(this.rozb().c) ? '' : 'malo'}" data-s="opr" ${T(
+              'Opravit všechno',
+              `Poškozených strojů: ${this.roz}. Když je materiálu málo, začne se tím, co stojí.`,
+              this.rozb().c.map(([a, n]) => [it(a).cs, `${n} (máš ${G.count(a)})`] as [string, string])
+            )}>${ic('oprava')}<u>${this.roz}</u></button>`
+          : ''
+      }<button class="ib ${G.fast ? '' : 'on'}" data-s="pz" ${T('Pauza', 'Čas stojí, stavět můžeš dál. Nájezd nepočká.', [], 'mezerník')}><b style="font-size:11px;letter-spacing:.1em;text-indent:.1em">❚❚</b></button><button class="ib ${G.fast > 1 ? 'on' : ''}" data-s="f" ${T('Zrychlit čas', 'Pětkrát rychleji, dokud stavíš.')}><b>▶▶</b></button><button class="ib ${this.zpetL.length ? '' : 'off'}" data-s="z" ${T('Krok zpět', 'Vrátí poslední stavbu i bourání.', [], 'Ctrl Z')}>${ic('undo')}</button><button class="ib" data-s="r" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib ${t === 'povys' ? 'on' : ''}" data-s="povys" ${T('Vylepšit plochu', 'Táhni přes pásy a stroje.', [], 'U')}>${ic('stupen')}</button><button class="ib ${t === 'bourat' ? 'on' : ''}" data-s="b" ${T('Bourat', 'Materiál se vrátí. Se Shiftem celou plochu.', [], 'X')}>${ic('bourat')}</button><button class="bt g" data-s="x" ${T('Hotovo', 'Zpátky do světa. Stroje běží dál.', [], 'B')}>${ic('check')}Hotovo</button>`;
     const sc = q('.sts'),
       x = sc.scrollLeft;
     if (this.cat === 'sab') {
       sc.innerHTML =
-        `<button class="sk ${t === 'vzor' ? 'on' : ''}" data-s="vzor" ${T('Uložit kus dvora', 'Táhni myší přes stroje a pásy, které chceš uložit.')}><i class="ik">${ic('plus')}</i><b>Uložit kus dvora</b></button>` +
+        `<button class="sk ${t === 'vzor' ? 'on' : ''}" data-s="vzor" ${T('Nová šablona', 'Táhni myší přes stroje a pásy, které chceš uložit.')}><i class="ik">${ic('plus')}</i><b>Nová šablona</b></button>` +
         `<button class="sk ${t === 'kopie' ? 'on' : ''}" data-s="kopie" ${T('Kopírovat', 'Táhni přes kus dvora a postav ho hned vedle.', [], 'Ctrl C, Ctrl V')}><i class="ik">${ic('kopie')}</i><b>Kopírovat</b></button>` +
         `<button class="sk ${t === 'vystrih' ? 'on' : ''}" data-s="vystrih" ${T('Přestěhovat', 'Táhni přes kus dvora. Zbourá se a postavíš ho jinde.', [], 'Ctrl X')}><i class="ik">${ic('strih')}</i><b>Přestěhovat</b></button>` +
         (S.sablony || [])
@@ -359,13 +428,15 @@ export class Stavby {
             const c = tov.cenaSablony(G, s);
             return `<button class="sk ${t === 'sablona' && this.sabI === i ? 'on' : ''} ${G.can(c) ? '' : 'no'}" data-s="s:${i}" ${T(
               s.cs,
-              `${s.m.length} strojů a ${s.b.length} dílů pásu.`,
+              `${mn(s.m.length, 'stroj', 'stroje', 'strojů')} a ${mn(s.b.length, 'díl', 'díly', 'dílů')} pásu.`,
               c.map(([a, n]) => [it(a).cs, `${n} (máš ${G.count(a)})`] as [string, string]),
               'Klik: vzít do ruky. R otáčí.'
             )}><i class="ma">${this.mapka(s)}</i><b>${s.cs}</b><span>${c
               .slice(0, 3)
               .map(([a, n]) => `<u class="${G.count(a) >= n ? '' : 'no'}">${im(a)}${n}</u>`)
-              .join('')}</span><s data-s="sx:${i}" ${T('Zahodit šablonu')}>${ic('x')}</s></button>`;
+              .join(
+                ''
+              )}</span><s class="jm" data-s="sj:${i}" ${T('Přejmenovat')}>${ic('note')}</s><s class="${this.sxJo === i ? 'jo' : ''}" data-s="sx:${i}" ${T('Zahodit šablonu', 'Klikni dvakrát.')}>${ic('x')}</s></button>`;
           })
           .join('');
       sc.scrollLeft = x;
@@ -378,16 +449,17 @@ export class Stavby {
           cena = cenaStroje(k),
           ok = G.can(cena);
         if (!umiStavet(k))
-          return `<button class="sk zam" data-s="vy:${d.v}" ${T(d.cs, d.h[0].toUpperCase() + d.h.slice(1) + '.', [], 'Nejdřív výzkum: ' + UZEL[d.v!].cs + '. Klik ho ukáže.')}><i style="background-image:url(${this.pic[k]})"></i>${ic('lock')}<b>${d.cs}</b></button>`;
+          return `<button class="sk zam" data-s="vy:${d.v}" ${T(d.cs, d.h[0].toUpperCase() + d.h.slice(1) + '.', [], 'Nejdřív výzkum: ' + UZEL[d.v!].cs + '. Klik ho ukáže.')}><i style="background-image:url(${this.pic[k]})"></i>${ic('zamek')}<b>${d.cs}</b></button>`;
         return `<button class="sk ${t === k ? 'on' : ''} ${ok ? '' : 'no'} ${cena.length > 3 ? 'c4' : ''}" data-s="k:${k}" ${T(
           d.cs,
           d.h[0].toUpperCase() + d.h.slice(1) + '.',
           [
             ...cena.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string]),
             ...(d.kw ? [[d.kw > 0 ? 'bere' : 'dává', Math.abs(d.kw) + ' kW'] as [string, string]] : []),
-            ...(d.kour ? [['kouří', String(d.kour)] as [string, string]] : [])
+            ...(d.kour ? [['kouří', String(d.kour)] as [string, string]] : []),
+            ...(k === 'sklad' ? [['místa na každou věc', `${this.Y.cap()} → ${this.Y.cap() + 60}`] as [string, string]] : [])
           ],
-          this.Y.tally(k) ? 'Stojí ti jich tu ' + this.Y.tally(k) + '.' : ''
+          this.Y.tally(k) ? 'Na dvoře už stojí ' + this.Y.tally(k) + '.' : ''
         )}><i style="background-image:url(${this.pic[k]})"></i><b>${d.cs}</b><span>${cena.map(([i, n]) => `<u class="${G.count(i) >= n ? '' : 'no'}">${im(i)}${n}</u>`).join('')}</span></button>`;
       })
       .join('');
@@ -396,6 +468,32 @@ export class Stavby {
   }
   private nv = false;
   private sabI = -1;
+  /** šablona, u které už hráč jednou klikl na křížek */ private sxJo = -1;
+  /** Vlastní jméno šablony: píše se rovnou do dlaždice. */
+  private pojmenuj(i: number) {
+    const s = S.sablony?.[i],
+      b = this.e.querySelector(`.sk[data-s="s:${i}"] b`);
+    if (!s || !b) return;
+    const p = el(`<input class="sjm" maxlength="18" value="${s.cs.replace(/"/g, '')}">`) as HTMLInputElement;
+    b.replaceWith(p);
+    p.focus();
+    p.select();
+    let hot = false;
+    const uloz = () => {
+      if (hot) return;
+      hot = true;
+      p.classList.remove('sjm');
+      s.cs = p.value.replace(/[<>&"|;=]/g, '').trim() || s.cs;
+      save();
+      this.draw();
+    };
+    p.addEventListener('blur', uloz);
+    p.addEventListener('click', ev => ev.stopPropagation());
+    p.addEventListener('keydown', ev => {
+      ev.stopPropagation();
+      if (ev.key === 'Enter' || ev.key === 'Escape') uloz();
+    });
+  }
   /** Ústavy nemají co dělat, i když by mohly. */
   private vyzva() {
     return !cil() && (this.Y.tally('ustav') > 0 || this.G.count('v_cerv') > 0) && VYZKUM.some(otevreny);
@@ -420,33 +518,59 @@ export class Stavby {
       })
       .join('')}</svg>`;
   }
-  private hint(bad = '') {
+  /** Dokud chybí první pás, svítí políčka, kam patří. */
+  private mezera = 0;
+  private chybi: [number, number][] = [];
+  private dira() {
+    const D = this.G.chybiPas(),
+      n = this.mezera;
+    this.mezera = D.length;
+    this.chybi = D;
+    this.G.yv.showDira(D.map(([x, z]) => [x, z, this.smerPasu(x, z)]));
+    // rypadlo se právě rozjelo a chybí mu pás: rovnou do ruky, ať svítící políčka něco říkají
+    if (!n && D.length && !this.tool) {
+      this.cat = 'pasy';
+      this.tool = 'pas';
+      this.info = '';
+      this.draw();
+    }
+    if (!!n !== !!D.length) this.hint();
+  }
+  /** bad = proč to nejde; uklid = co stavba napřed uklidí */
+  private hint(bad = '', uklid = '') {
     if (!this.on) return;
     const h = this.e.querySelector('.sth') as HTMLElement,
       t = this.tool,
       d = t && !NENI_STROJ.has(t) ? STAVBY[t as K] : null,
       s =
         bad ||
+        uklid ||
         this.info ||
-        (t === 'bourat'
-          ? 'Klepni nebo táhni, co má zmizet. Shift bere celou plochu.'
-          : t === 'vzor'
-            ? 'Táhni myší přes kus dvora, který chceš uložit.'
-            : t === 'kopie'
-              ? 'Táhni přes kus dvora, který chceš zkopírovat.'
-              : t === 'vystrih'
-                ? 'Táhni přes kus dvora, který chceš přestěhovat.'
-                : t === 'povys'
-                  ? 'Táhni přes pásy a stroje, které chceš vylepšit.'
-                  : t === 'sablona'
-                    ? `<b>${this.sab?.cs}</b> · klikni, kam ji postavit. R otáčí.`
-                    : t === 'podchod' && this.kotva
-                      ? 'Teď klikni, kde má vyjet ven.'
-                      : d
-                        ? `<b>${d.cs}</b> · ${d.h}${d.kw && d.kw > 0 ? ` · ${d.kw} kW` : d.kw ? ` · dá ${-d.kw} kW` : ''}`
-                        : this.Y.y.m.length
-                          ? 'Q kapátko · R otočit · Ctrl C kopie · Shift+pravé nastavení'
-                          : 'Vyber stroj dole a klepni na dvůr.');
+        (!this.G.fast && !t
+          ? 'Čas stojí. Mezerník ho zase pustí.'
+          : t === 'bourat'
+            ? 'Klikni nebo táhni, co má zmizet. Shift bere celou plochu.'
+            : t === 'pas' && this.mezera
+              ? this.mezera > 1
+                ? 'Táhni myší po oranžových políčkách. Pás se natočí sám.'
+                : 'Klikni na oranžové políčko. Pás se natočí sám.'
+              : t === 'vzor'
+                ? 'Táhni myší přes kus dvora, který chceš uložit.'
+                : t === 'kopie'
+                  ? 'Táhni přes kus dvora, který chceš zkopírovat.'
+                  : t === 'vystrih'
+                    ? 'Táhni přes kus dvora, který chceš přestěhovat.'
+                    : t === 'povys'
+                      ? 'Táhni přes pásy a stroje, které chceš vylepšit.'
+                      : t === 'sablona'
+                        ? `<b>${this.sab?.cs}</b> · klikni, kam ji postavit. R otáčí.`
+                        : t === 'podchod' && this.kotva
+                          ? 'Teď klikni, kde má vyjet ven.'
+                          : d
+                            ? `<b>${d.cs}</b> · ${d.h}${d.kw && d.kw > 0 ? ` · ${d.kw} kW` : d.kw ? ` · dá ${-d.kw} kW` : ''}`
+                            : this.Y.y.m.length
+                              ? 'Q kapátko · R otočit · Ctrl C kopie · F1 všechny klávesy'
+                              : 'Vyber stroj dole a klikni na dvůr.');
     if ((h as any)._h !== s) {
       h.innerHTML = s;
       (h as any)._h = s;
@@ -456,18 +580,69 @@ export class Stavby {
   /** Řádek pod myší, když není nic v ruce: co to je a co mu je. */
   private popis(px: number, pz: number) {
     const Y = this.Y,
-      m = Y.mach(Math.floor(px), Math.floor(pz)) || this.near(px, pz);
+      v = this.pred(px, pz),
+      m = v < 0 && (Y.mach(Math.floor(px), Math.floor(pz)) || this.near(px, pz));
     if (m) {
       const [s, ok] = stavStroje(this.ui, m),
         r = Y.rec(m);
       this.info = `<b>${STAVBY[m.k as K]!.cs}</b> · ${r?.out ? it(r.out).cs.toLowerCase() + ' · ' : ''}<span class="${ok}">${s}</span>`;
+    } else if (v < 0 && Y.belt(Math.floor(px), Math.floor(pz))) {
+      // pás řekne, co veze, kam to jde a proč to případně stojí
+      const b = Y.belt(Math.floor(px), Math.floor(pz))!,
+        k = Y.konec(b),
+        L = [...new Set([...b.its.map(q => q[0]), ...(Y.src.get(b) || [])])].slice(0, 4).map(i => it(i).cs.toLowerCase()),
+        cs = k.m ? STAVBY[k.m.k as K]!.cs.toLowerCase() : '',
+        stoji = k.m && k.i && k.m.k !== 'vyhybka' && !Y.accept(k.m, k.i);
+      this.info = `<b>Pás</b> · ${L.join(', ') || 'prázdný'} · ${
+        !k.m
+          ? '<span class="no">nikam nevede</span>'
+          : stoji && k.m.k === 'sklad'
+            ? '<span class="no">sklad je plný</span>'
+            : stoji && !Y.rec(k.m)?.in.some(q => q[0] === k.i)
+              ? `<span class="no">${cs}: ${it(k.i).cs.toLowerCase()} sem nepatří</span>`
+              : `<span class="ok">→ ${cs}</span>`
+      }`;
     } else {
-      const h = Y.heaps.find(h => px >= h.x && px < h.x + 3 && pz >= h.z && pz < h.z + 3);
+      const h = v < 0 && Y.heaps.find(h => px >= h.x && px < h.x + 3 && pz >= h.z && pz < h.z + 3);
       this.info = h
         ? `<b>${LOZ_CS[h.k as Lozisko] || 'Halda'}</b> · ${h.q && h.q > 1 ? `kope se ${String(h.q).replace('.', ',')}× rychleji` : 'rypadlo musí stát hned vedle'}`
-        : '';
+        : this.popisVeci(px, pz);
     }
     this.hint();
+  }
+  /** Bourání: co zmizí, dostane červený rámeček a lišta to pojmenuje. */
+  private popisBourani(px: number, pz: number) {
+    const c = this.cil(px, pz);
+    this.G.yv.showRect(c ? c.r : null, true);
+    this.info = c
+      ? `<b>${c.cs}</b> · ${c.i == null ? 'zbourá se a materiál se vrátí celý' : 'uklidí se · ' + minuty(praceUklidu(this.Y.E.props[c.i].k)[0])}`
+      : '';
+    this.hint();
+  }
+  /** Co by se klikem zbouralo: stroj, pás, potrubí, nebo věc ze dvora. */
+  private cil(px: number, pz: number): { x: number; z: number; r: [number, number, number, number]; cs: string; i?: number } | null {
+    const Y = this.Y,
+      x = Math.floor(px),
+      z = Math.floor(pz),
+      v = this.pred(px, pz, true),
+      b = v < 0 ? Y.belt(x, z) : null,
+      m = v < 0 ? Y.mach(x, z) || (b ? null : this.near(px, pz)) : null;
+    if (m) {
+      const [w, d] = Y.size(m.k, m.r);
+      return { x: m.x, z: m.z, r: [m.x, m.z, m.x + w - 1, m.z + d - 1], cs: STAVBY[m.k as K]!.cs };
+    }
+    if (b || (v < 0 && Y.tr.has(key(x, z)))) return { x, z, r: [x, z, x, z], cs: b ? (b.u ? 'Podchod' : 'Pás') : 'Potrubí' };
+    const i = this.podMysi(px, pz, true);
+    if (i < 0) return null;
+    const q = propBox(Y.E.props[i]);
+    return { x, z, r: [q.x, q.z, q.x + q.w - 1, q.z + q.h - 1], cs: PROPS[Y.E.props[i].k].cs, i };
+  }
+  /** Strom, lavička nebo suť pod myší: jde to pryč? */
+  private popisVeci(px: number, pz: number): string {
+    const i = this.podMysi(px, pz);
+    if (i < 0) return '';
+    const k = this.Y.E.props[i].k;
+    return `<b>${PROPS[k].cs}</b> · ${UKLID[k] ? `klikni a ${STROMY.has(k) ? 'pokácej' : 'ukliď'} · ${minuty(praceUklidu(k)[0])}` : procZustane(k)}`;
   }
   /** Materiál, který se v téhle záložce hodí: napřed to, co chce nejvíc strojů. */
   private maty(): string[] {
@@ -508,10 +683,96 @@ export class Stavby {
       (h as any)._h = s;
     }
   }
+  /** Co výrobu brzdí, jednou větou. Klik udělá to, co pomůže. */
+  private uzko: { sig: string; f: () => void } = { sig: '', f: () => {} };
+  private vazne() {
+    const G = this.G,
+      Y = this.Y,
+      B = brzdy(Y),
+      male = (i: string) => ITEMS[i].cs.toLowerCase(),
+      // co si hráč omezil sám, to mu nikdo nevyčítá
+      P = B.filter(b => b.proc === 'plno' && b.out && Y.plny(b.out) && !(G.c.lim && b.out in G.c.lim)),
+      b = B.find(b => b.proc !== 'plno'),
+      n = P.reduce((a, b) => a + b.n, 0),
+      roz = this.rozb().L.filter(m => m.hp <= 0).length,
+      jm = b ? STAVBY[b.k as K]!.cs : '',
+      uz = b?.kde.m && b.proc !== 'proud' ? stavStroje(this.ui, b.kde.m)[0] : '',
+      // s jedním rypadlem a bez jediného zdroje proud ještě nikomu nechybí
+      bezZdroje = Y.kw <= 0,
+      brzy = b?.proc === 'proud' && bezZdroje && Y.y.m.filter(m => (STAVBY[m.k as K]?.kw || 0) > 0).length < 2,
+      mimo = b?.proc === 'proud' && !bezZdroje && !!b.kde.m && (Y.rt.get(b.kde.m)?.net ?? -1) < 0;
+    let q: { ic: string; t: string; zle?: boolean; tip: string; klik: string; f: () => void } | null = null;
+    if (roz)
+      q = {
+        ic: 'oprava',
+        zle: true,
+        t: `${mn(roz, 'stroj je rozbitý', 'stroje jsou rozbité', 'strojů je rozbitých')}`,
+        tip: 'Spraví se všechno naráz. Když je materiálu málo, začne se tím, co stojí.',
+        klik: 'Klik: opravit vše.',
+        f: () => this.cmd('opr')
+      };
+    else if (b && !brzy && (!n || b.n > n))
+      q =
+        b.proc === 'proud'
+          ? mimo
+            ? {
+                ic: 'bolt',
+                zle: true,
+                t: `${jm} není na síti`,
+                tip: `Nedosáhne na něj žádný sloup. Bez proudu jede na ${RUCNE * 100} %.`,
+                klik: 'Klik: ukáže to.',
+                f: () => this.ukaz(b.kde)
+              }
+            : {
+                ic: 'bolt',
+                zle: true,
+                t: bezZdroje ? 'Stroje jedou bez proudu' : `Málo proudu: ${Math.round(Y.kw)} z ${Math.round(Y.kwNeed)} kW`,
+                tip: bezZdroje ? `Rukama jedou jen na ${RUCNE * 100} %. Postav zdroj a spoj ho s nimi sloupy.` : 'Stroje jedou pomaleji nebo stojí.',
+                klik: 'Klik: co dává proud.',
+                f: () => this.cmd('c:proud')
+              }
+          : {
+              ic: 'uzka',
+              zle: true,
+              t: b.proc === 'konec' ? 'Podchod nemá druhý konec' : `${b.n > 1 ? b.n + '× ' : ''}${jm}: ${uz.charAt(0).toLowerCase()}${uz.slice(1)}`,
+              tip: 'Tady výroba vázne.',
+              klik: 'Klik: ukáže to.',
+              f: () => this.ukaz(b.kde)
+            };
+    else if (n) {
+      const L = P.map(b => male(b.out)),
+        muze = umiStavet('sklad');
+      q = {
+        ic: 'crate',
+        t: `Sklad je plný: ${L.slice(0, 3).join(', ')}${L.length > 3 ? ' a další' : ''}`,
+        tip: `Kvůli tomu stojí ${mn(n, 'stroj', 'stroje', 'strojů')}. Zásoby použij nebo prodej, případně postav další sklad: přidá 60 kusů od všeho.`,
+        klik: muze ? 'Klik: sklad do ruky.' : 'Klik: ukáže to.',
+        f: () => {
+          if (!muze) return this.ukaz(P[0].kde);
+          this.cat = STAVBY.sklad!.cat;
+          this.cmd('k:sklad');
+        }
+      };
+    }
+    const h = this.e.querySelector('.stl') as HTMLElement,
+      sig = q ? q.t + q.tip : '';
+    if (q) this.uzko.f = q.f;
+    if (sig === this.uzko.sig && !!h.querySelector('.stv') === !!q) return;
+    this.uzko.sig = sig;
+    h.querySelector('.stv')?.remove();
+    if (q)
+      h.append(el(`<button class="stv ${q.zle ? 'zle' : ''}" data-s="vazne" ${T(q.t, q.tip, [], q.klik)}>${ic(q.ic)}<span>${q.t}</span></button>`));
+  }
+  /** Poškozené stroje a cena opravy všech naráz. */
+  private rozb() {
+    return this.G.rozbite();
+  }
+  private roz = 0;
   frame(dt: number) {
     if (!this.on) return;
+    // výzkum, ranní zprávy, porucha stroje: stavění počká pod oknem a pak pokračuje
+    if (this.G.mode === 'okno') return void (this.podokno = true);
     if (this.podokno) {
-      if (this.G.mode === 'okno') return;
       this.podokno = false;
       if (this.G.mode === 'volno') this.draw();
     }
@@ -523,12 +784,16 @@ export class Stavby {
     if (this.tR <= 0) {
       this.tR = 0.4;
       this.mats();
+      this.vazne();
+      this.dira();
+      // řádek pod myší nesmí zestárnout, když se stroj mezitím opravil nebo zasekl
+      if (!this.tool && this.info && this.gx != null) this.popis(this.gx, this.gz!);
       this.e
         .querySelectorAll('.sk[data-s^="k:"]')
         .forEach(b => b.classList.toggle('no', !this.G.can(cenaStroje((b as HTMLElement).dataset.s!.slice(2) as K))));
       const c = cil(),
         vp = this.e.querySelector('.vp') as HTMLElement;
-      if (this.vyzva() !== this.nv || !!c !== !!vp) this.draw();
+      if (this.vyzva() !== this.nv || !!c !== !!vp || this.rozb().L.length !== this.roz) this.draw();
       else if (c && vp) vp.style.width = Math.min(100, (hotovoD(c) / davek(c)) * 100) + '%';
       this.G.look2();
     }
@@ -571,30 +836,89 @@ export class Stavby {
       z = Math.round(pz - d / 2),
       y = this.why(s, x, z),
       poor = !this.G.can(cenaStroje(s));
-    this.G.yv.showGhost(s, x, z, this.r, !y && !poor);
-    this.hint(y || (poor ? 'Chybí materiál' : ''));
+    this.G.yv.showGhost(s, x, z, JE_PAS(k) && !y ? this.smerPasu(x, z) : this.r, !y && !poor);
+    this.hint(y || (poor ? this.malo(cenaStroje(s)) : ''), this.uklidi(this.vCeste(this.Y.cells({ k: s, x, z, r: this.r }))));
+  }
+  /** Věci, které na těch políčkách stojí a jdou uklidit. */
+  private vCeste(C: P2[]): number[] {
+    const o = new Set<number>();
+    for (const [a, b] of C) {
+      const i = this.prop(a, b);
+      if (i >= 0) o.add(i);
+    }
+    return [...o];
+  }
+  /** Co se před stavbou uklidí a kolik to dá práce. */
+  private uklidi(I: number[]): string {
+    if (!I.length) return '';
+    const c = this.G.uklidCena(I),
+      n = new Map<string, number>();
+    for (const i of I) {
+      const cs = PROPS[this.Y.E.props[i].k].cs;
+      n.set(cs, (n.get(cs) || 0) + 1);
+    }
+    return `Napřed se uklidí: <b>${[...n].map(([cs, k]) => (k > 1 ? k + '× ' : '') + cs).join(', ')}</b> · ${minuty(c.min)} · odpočinek −${c.nrg}`;
+  }
+  /** Políčka, která zabere celá šablona. */
+  private polickaSablony(s: Sablona, x: number, z: number): P2[] {
+    return [
+      ...s.m.flatMap(m => this.Y.cells({ ...m, x: x + m.x, z: z + m.z })),
+      ...s.b.map(b => [x + b.x, z + b.z] as P2),
+      ...(s.t || []).map(([a, b]) => [x + a, z + b] as P2)
+    ];
+  }
+  /** Co na stavbu chybí a kolik toho je potřeba sehnat. */
+  private malo(c: [string, number][]) {
+    const L = c.filter(([i, n]) => this.G.count(i) < n).map(([i, n]) => `${it(i).cs.toLowerCase()} ${n - this.G.count(i)}×`);
+    return 'Chybí ' + L.slice(0, 3).join(', ') + (L.length > 3 ? ' a další' : '');
   }
   /** Šablona pod myší: kam padne a co jí vadí. */
   private plan(px: number, pz: number) {
     const s = this.sab!,
       x = Math.round(px - s.w / 2),
       z = Math.round(pz - s.d / 2),
-      j = tov.sablonaJde(this.G, s, x, z),
+      j = tov.sablonaJde(this.G, s, x, z, this.uklidim),
+      uklid = this.vCeste(this.polickaSablony(s, x, z)),
+      vadi = j.vadi || this.G.uklidCena(uklid).ne,
       poor = !this.G.can(tov.cenaSablony(this.G, s));
     this.gx = px;
     this.gz = pz;
-    this.G.yv.showPlan(s, x, z, !j.vadi && !poor);
-    this.hint(j.vadi || (poor ? 'Chybí materiál' : ''));
-    return { x, z, ok: !j.vadi && !poor };
+    this.G.yv.showPlan(s, x, z, !vadi && !poor);
+    this.hint(vadi || (poor ? this.malo(tov.cenaSablony(this.G, s)) : ''), this.uklidi(uklid));
+    return { x, z, uklid, ok: !vadi && !poor };
   }
-  private why(k: K, x: number, z: number) {
-    return this.Y.why(
-      k,
-      x,
-      z,
-      this.r,
-      (a, b) => !this.G.units.some(u => u.st !== 'mrtvy' && u.x === a && u.z === b) && !(this.G.me.x === a && this.G.me.z === b)
-    );
+  private uklidim = (a: number, b: number) => this.prop(a, b) >= 0;
+  private why(k: K, x: number, z: number): string {
+    const C = this.Y.cells({ k, x, z, r: this.r }),
+      w = this.Y.why(
+        k,
+        x,
+        z,
+        this.r,
+        (a, b) => !this.G.units.some(u => u.st !== 'mrtvy' && u.x === a && u.z === b) && !(this.G.me.x === a && this.G.me.z === b),
+        this.uklidim
+      );
+    return w === 'Překáží' ? this.coPrekazi(C) : w || this.G.uklidCena(this.vCeste(C)).ne;
+  }
+  /** Která věc nebo dům stavbě stojí v cestě a proč nejde pryč. */
+  private coPrekazi(C: P2[]): string {
+    const E = this.Y.E;
+    for (const [a, b] of C) {
+      if (!E.lvl.solid[E.lvl.i(a, b)] || this.uklidim(a, b)) continue;
+      if (E.blds.some(d => a >= d.x && b >= d.z && a < d.x + (d.dir ? d.D : d.L) && b < d.z + (d.dir ? d.L : d.D))) return 'Tady stojí dům';
+      if (this.Y.heaps.some(h => a >= h.x && a < h.x + 3 && b >= h.z && b < h.z + 3)) return 'Tady je halda, tu jen vykopeš';
+      const i = this.vec(a, b);
+      if (i >= 0) return `${PROPS[E.props[i].k].cs}: ${procZustane(E.props[i].k)}`;
+    }
+    return 'Tady je překážka';
+  }
+  /** Uvolní místo pro stavbu. */
+  private uvolni(C: P2[]): boolean {
+    const I = this.vCeste(C);
+    if (!I.length) return true;
+    if (!this.G.uklid(I)) return false;
+    if (this.G.yv.grid.visible) this.G.yv.zoneTex();
+    return true;
   }
   down(ev: PointerEvent) {
     this.pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
@@ -657,6 +981,8 @@ export class Stavby {
       this.mode = 'draw';
       this.last = null;
       this.had = false;
+      // chybějící pás: políčka mají směr dopředu, ať je hráč táhne odkud chce
+      this.trasa = new Map(this.chybi.map(([a, c]) => [key(a, c), this.smerPasu(a, c)]));
       const m = Y.mach(x, z),
         b = Y.belt(x, z);
       if (m) this.last = { x, z, mach: true };
@@ -665,7 +991,7 @@ export class Stavby {
         // rychlejší pás starý rovnou vylepší, stejný ho klepnutím otočí
         if ((STUPEN_PASU[t as K] || 0) > (b.l || 0)) this.lay(x, z, b.d);
         else this.had = true;
-      } else if (this.lay(x, z, this.r)) this.last = { x, z, own: true };
+      } else if (this.lay(x, z, this.smerPasu(x, z))) this.last = { x, z, own: true };
     } else if (t === 'podchod') {
       this.mode = 'draw';
       if (!this.kotva) {
@@ -694,10 +1020,13 @@ export class Stavby {
         this.G.yv.showRect([x, z, x, z], true);
         return;
       }
+      const c = this.cil(px, pz);
       this.zacniKrok();
       this.mode = 'erase';
       this.last = { x, z };
-      this.erase(x, z, true);
+      this.G.yv.showRect(null);
+      if (c?.i != null) this.clear(c.i);
+      else if (c) this.erase(c.x, c.z, true);
     } else if (t && OBDEL.has(t)) {
       this.mode = 'draw';
       this.obdel = t as Obdel;
@@ -728,13 +1057,15 @@ export class Stavby {
     if (!this.pts.has(ev.pointerId)) {
       if (ev.pointerType === 'mouse') {
         const p = this.at(...c);
+        this.G.mys = [p.x, p.z];
         this.hx = Math.floor(p.x);
         this.hz = Math.floor(p.z);
         if (!this.tool) {
           this.gx = p.x;
           this.gz = p.z;
           this.popis(p.x, p.z);
-        } else if (this.tool !== 'bourat' && !OBDEL.has(this.tool)) this.ghost(p.x, p.z);
+        } else if (this.tool === 'bourat') this.popisBourani(p.x, p.z);
+        else if (!OBDEL.has(this.tool)) this.ghost(p.x, p.z);
       }
       return;
     }
@@ -770,6 +1101,7 @@ export class Stavby {
     const p = this.at(...c),
       x = Math.floor(p.x),
       z = Math.floor(p.z);
+    if (ev.pointerType === 'mouse') this.G.mys = [p.x, p.z];
     this.hx = x;
     this.hz = z;
     if (this.mode === 'nastav') {
@@ -802,6 +1134,7 @@ export class Stavby {
     const w = this.why(k, x, z);
     if (w) return this.hint(w);
     if (!this.pay(k)) return;
+    this.uvolni([[x, z]]);
     this.dotkni(x, z);
     this.Y.trubka(x, z);
     this.sfx('belt', 0.6);
@@ -881,12 +1214,13 @@ export class Stavby {
         l = this.last;
       if (!this.moved && this.had && b && !b.x2 && !b.u) {
         this.dotkni(x, z);
-        b.d = (b.d + 1) % 4;
+        b.d = this.trasa.get(key(x, z)) ?? (b.d + 1) % 4;
         this.r = b.d;
         for (const i of b.its) i[2] = b.d;
         this.Y.index();
         this.sfx('belt');
-      } else if (l?.pend) {
+      } else if (l?.own && !this.trasa.size) this.dotoc(l.x, l.z);
+      else if (l?.pend && !this.trasa.size) {
         // poslední díl stejného směru se taky vylepší
         const q = this.Y.belt(l.x, l.z);
         if (q && q.d === l.d && (STUPEN_PASU[this.tool as K] || 0) > (q.l || 0)) this.lay(l.x, l.z, q.d);
@@ -926,8 +1260,12 @@ export class Stavby {
       this.zacniKrok();
       const [b, s, chybi] = tov.povysPlochu(G, x0, z0, x1, z1, (x, z) => this.dotkni(x, z));
       this.konecKroku();
-      const co = [b ? b + ' dílů pásu' : '', s ? s + (s === 1 ? ' stroj' : s < 5 ? ' stroje' : ' strojů') : ''].filter(Boolean).join(' a ');
-      this.ui.toast(co ? 'Vylepšeno: ' + co : chybi ? 'Chybí materiál' : 'Lepší už to nebude', 'stupen', co ? 2 : -1);
+      const co = [b ? mn(b, 'díl', 'díly', 'dílů') + ' pásu' : '', s ? mn(s, 'stroj', 'stroje', 'strojů') : ''].filter(Boolean).join(' a ');
+      this.ui.toast(
+        co ? 'Vylepšeno: ' + co + (chybi ? '. Na další chybí materiál' : '') : chybi ? this.malo(chybi) : 'Lepší už to nebude',
+        'stupen',
+        co ? 2 : -1
+      );
       return;
     }
     const s = t === 'vybour' ? null : tov.vystrihni(G, x0, z0, x1, z1);
@@ -978,14 +1316,9 @@ export class Stavby {
   private pay(k: K, c: [string, number][] = cenaStroje(k)) {
     const G = this.G;
     if (!G.can(c)) {
-      const m = c.find(([i, n]) => G.count(i) < n)!;
       if (performance.now() - this.said > 1500) {
         this.said = performance.now();
-        this.ui.toast(
-          'Chybí ' + it(m[0]).cs.toLowerCase() + (['srot', 'uhli', 'cihly', 'prkna'].includes(m[0]) ? '. Nakopej z hromady.' : ''),
-          'x',
-          -1
-        );
+        this.ui.toast(this.malo(c), 'x', -1);
         audio.sfx('miss', { vol: 0.5 });
       }
       return false;
@@ -994,6 +1327,28 @@ export class Stavby {
     return true;
   }
   /** Položí nebo vylepší díl pásu. Přes cizí pás rovně = křížení. Rychlejší pás se kreslením nezhorší. */
+  /** Kam se má nový pás dívat: po cestě, která chybí; jinak dál od pásu, který sem ústí; jinak do souseda, co na něj čeká. */
+  private smerPasu(x: number, z: number): number {
+    const Y = this.Y,
+      i = this.chybi.findIndex(p => p[0] === x && p[1] === z);
+    if (i >= 0) return Y.smery(this.chybi)[i];
+    // vede sem nějaký pás? pokračuj stejně, když je kam
+    let od = -1;
+    for (let d = 0; d < 4; d++) {
+      const q = Y.belt(x - DIR[d][0], z - DIR[d][1]);
+      if (q && q.d === d && !q.u) od = d;
+    }
+    if (od < 0 || this.otocil) return this.r;
+    const volno = (d: number) => {
+        const a = x + DIR[d][0],
+          b = z + DIR[d][1],
+          q = Y.belt(a, b);
+        return q ? q.d !== (d + 2) % 4 : !!Y.mach(a, b);
+      },
+      L = [od, (od + 1) % 4, (od + 3) % 4].filter(volno);
+    return L[0] ?? od;
+  }
+  /** Hráč si pás natočil sám (R): platí jeho směr. */ private otocil = false;
   private lay(x: number, z: number, d: number, cross = false) {
     const k = this.tool as K,
       Y = this.Y,
@@ -1015,12 +1370,29 @@ export class Stavby {
       // za starý díl se materiál vrátí; u podchodu jen za jeho dřívější vylepšení
       for (const [i, n] of c!.u ? (c!.l ? (cenaStroje('pas2') as [string, number][]) : []) : stare) add(S.store, mk(i, n));
     }
+    if (novy) this.uvolni([[x, z]]);
     this.dotkni(x, z);
     Y.lay(x, z, d, cross, l as 0 | 1 | 2);
     this.sfx('belt', 0.7);
     return true;
   }
   /** Pás se kreslí dlaždici po dlaždici; přes cizí pás rovně = křížení, konec na pásu = napojení. */
+  /** Směry políček, kam patří chybějící pás; platí po celé jedno tažení. */ private trasa = new Map<number, number>();
+  /** Konec tažení: když před pásem nic není a hned vedle začíná jiný, který vede odsud, zahne do něj. */
+  private dotoc(x: number, z: number) {
+    const Y = this.Y,
+      b = Y.belt(x, z);
+    if (!b || b.u || b.x2 || Y.belt(x + DIR[b.d][0], z + DIR[b.d][1]) || Y.mach(x + DIR[b.d][0], z + DIR[b.d][1])) return;
+    const L = [(b.d + 1) % 4, (b.d + 3) % 4].filter(s => {
+      const q = Y.belt(x + DIR[s][0], z + DIR[s][1]);
+      return q && q.d === s && !q.u && !Y.y.b.some(o => o !== q && o.x + DIR[o.d][0] === q.x && o.z + DIR[o.d][1] === q.z);
+    });
+    if (L.length !== 1) return;
+    this.dotkni(x, z);
+    b.d = this.r = L[0];
+    for (const i of b.its) i[2] = b.d;
+    Y.index();
+  }
   private extend(tx: number, tz: number) {
     for (let g = 0; g < 80; g++) {
       const l = this.last;
@@ -1044,7 +1416,9 @@ export class Stavby {
           return;
         }
       }
-      if (l.pend) {
+      if (l.pend && this.trasa.size) {
+        // po hotovém pásu se jen přejíždí, jeho směr zůstává
+      } else if (l.pend) {
         const o = this.Y.belt(l.x, l.z);
         if (o?.u && o.d !== d) {
           this.hint('Tady je podchod');
@@ -1053,7 +1427,7 @@ export class Stavby {
         if (o && l.d === d && o.d % 2 !== d % 2) {
           if (!this.lay(l.x, l.z, d, true)) return;
         } else if (!this.lay(l.x, l.z, d)) return;
-      } else if (l.own) {
+      } else if (l.own && !this.trasa.has(key(l.x, l.z)) && !(this.had && this.trasa.has(key(x, z)))) {
         const o = this.Y.belt(l.x, l.z);
         if (o && o.d !== d && !o.u) {
           this.dotkni(l.x, l.z);
@@ -1067,14 +1441,14 @@ export class Stavby {
         continue;
       }
       if (b) {
-        if (l.own && (b.d + 2) % 4 === d && !b.its.length && !b.u) {
+        if (l.own && !this.trasa.size && (b.d + 2) % 4 === d && !b.its.length && !b.u) {
           this.last = { x, z, own: true };
           continue;
         }
         this.last = { x, z, pend: true, d };
         continue;
       }
-      if (!this.lay(x, z, d)) return;
+      if (!this.lay(x, z, this.trasa.get(key(x, z)) ?? d)) return;
       this.last = { x, z, own: true };
     }
   }
@@ -1111,6 +1485,7 @@ export class Stavby {
       c = new Map<string, number>();
     for (const u of [1, 2] as const) for (const [i, n] of Y.cenaPasu({ l: l || undefined, u })) c.set(i, (c.get(i) || 0) + n);
     if (!this.pay('podchod', [...c])) return;
+    this.uvolni([k, [q.x, q.z]]);
     this.zacniKrok();
     for (const [a, b] of [k, [q.x, q.z] as P2]) {
       this.dotkni(a, b);
@@ -1136,8 +1511,10 @@ export class Stavby {
       return null;
     }
     if (!this.pay(k)) return null;
-    const Y = this.Y;
-    for (const [a, b] of Y.cells({ k, x, z, r: this.r })) this.dotkni(a, b);
+    const Y = this.Y,
+      C = Y.cells({ k, x, z, r: this.r });
+    this.uvolni(C);
+    for (const [a, b] of C) this.dotkni(a, b);
     const m = Y.put(k as any, x, z, this.r),
       vz = this.vzorM?.k === k ? this.vzorM : null,
       po = this.posl.get(k);
@@ -1167,6 +1544,7 @@ export class Stavby {
       const p = this.plan(px, pz),
         s = this.sab;
       if (p.ok) {
+        if (p.uklid.length) this.uvolni(this.polickaSablony(s, p.x, p.z));
         this.zacniKrok();
         for (const m of s.m) for (const [a, b] of this.Y.cells({ ...m, x: p.x + m.x, z: p.z + m.z })) this.dotkni(a, b);
         for (const b of s.b) this.dotkni(p.x + b.x, p.z + b.z);
@@ -1195,9 +1573,9 @@ export class Stavby {
       this.G.checkGoals();
       return;
     }
-    const m = this.Y.mach(x, z) || this.near(px, pz);
+    const m = this.pred(px, pz) < 0 && (this.Y.mach(x, z) || this.near(px, pz));
     if (m) return this.machine(m);
-    const i = this.prop(x, z);
+    const i = this.podMysi(px, pz);
     if (i >= 0) return this.ask(i);
     this.ui.close();
   }
@@ -1211,7 +1589,7 @@ export class Stavby {
     if (m) k = m.k as K;
     else if (b) k = b.u ? 'podchod' : b.l === 2 ? 'pas3' : b.l === 1 ? 'pas2' : 'pas';
     else if (Y.tr.has(key(this.hx, this.hz!))) k = 'potrubi';
-    if (k && !umiStavet(k)) return void this.ui.toast('Nejdřív výzkum: ' + UZEL[STAVBY[k]!.v!].cs, 'lock', -1);
+    if (k && !umiStavet(k)) return void this.ui.toast('Nejdřív výzkum: ' + UZEL[STAVBY[k]!.v!].cs, 'zamek', -1);
     this.vem(k);
     this.vzorM = m ? tov.opis(this.G, m) : null;
     if (k) {
@@ -1232,25 +1610,59 @@ export class Stavby {
     }
     return null;
   }
-  prop(x: number, z: number) {
+  /** Věc na dlaždici; jen = jenom to, co jde uklidit. */
+  private vec(x: number, z: number, jen = false): number {
     const P = this.Y.E.props;
     if (!this.Y.inZone(x, z)) return -1;
     for (let i = 0; i < P.length; i++) {
       const p = P[i];
-      if (p.off || !UKLID[p.k] || Math.abs(p.x - x) > 7 || Math.abs(p.z - z) > 7) continue;
+      if (p.off || (jen && !UKLID[p.k]) || Math.abs(p.x - x) > 11 || Math.abs(p.z - z) > 11) continue;
       const b = propBox(p);
       if (x >= b.x && x < b.x + b.w && z >= b.z && z < b.z + b.h) return i;
     }
     return -1;
   }
+  prop(x: number, z: number) {
+    return this.vec(x, z, true);
+  }
+  /** Věc pod myší: ta, co stojí vpředu, ta na dlaždici, nebo kmen a sloup, který dlaždici zakrývá. */
+  private podMysi(px: number, pz: number, jen = false): number {
+    const i = this.pred(px, pz, jen);
+    if (i >= 0) return i;
+    const k = this.vec(Math.floor(px), Math.floor(pz), jen);
+    return k >= 0 ? k : this.telo(px, pz, jen, true);
+  }
+  /** Nízká věc před strojem ho zakrývá: klik na její tělo patří jí. */
+  private pred(px: number, pz: number, jen = false) {
+    return this.telo(px, pz, jen, false);
+  }
+  /** Věc, jejímž tělem prochází pohled na tuhle dlaždici; tenke = kmeny a sloupy. */
+  private telo(px: number, pz: number, jen: boolean, tenke: boolean): number {
+    const P = this.Y.E.props;
+    for (let h = 2.1; h > 0.2; h -= 0.3) {
+      const x = px + h / 0.92,
+        z = pz + h / 0.92,
+        k = this.vec(Math.floor(x), Math.floor(z), jen);
+      if (k < 0) continue;
+      const d = PROPS[P[k].k];
+      if (d.h >= h && d.h >= 2.4 === tenke && (d.w * d.d > 1 || Math.hypot(x - P[k].x, z - P[k].z) < 0.45)) return k;
+    }
+    return -1;
+  }
   private ask(i: number) {
     const p = this.Y.E.props[i],
+      jde = UKLID[p.k],
+      c = jde ? this.G.uklidCena([i]) : { min: 0, nrg: 0, ne: '' },
       e = this.ui.popAt(
         [p.x, 1.2, p.z],
-        `<h3>${ic('bourat')}${PROPS[p.k].cs}</h3><div class="cst pp" style="padding:8px 10px;margin-bottom:8px">${UKLID[p.k].map(([k, n]) => `<span class="c1">${im(k)}+${n}</span>`).join('')}</div><button class="bt r" style="width:100%">${ic('bourat')}Uklidit</button>`,
+        `<h3>${ic('bourat')}${PROPS[p.k].cs}</h3>${
+          jde
+            ? `<div class="cst pp" style="padding:8px 10px;margin-bottom:8px">${jde.map(([k, n]) => `<span class="c1">${im(k)}+${n}</span>`).join('')}</div><button class="bt r" style="width:100%"${c.ne ? ' disabled' : ''}>${ic(STROMY.has(p.k) ? 'sekera' : 'bourat')}${STROMY.has(p.k) ? 'Pokácet' : 'Uklidit'}<small>${minuty(c.min)}</small></button><small style="display:block;margin-top:6px;text-align:center">${c.ne || 'odpočinek −' + c.nrg}</small>`
+            : `<p style="margin:0">Nechám to tak: ${procZustane(p.k)}.</p>`
+        }`,
         'uklid'
       );
-    e.querySelector('button')!.addEventListener('click', ev => {
+    e.querySelector('button')?.addEventListener('click', ev => {
       ev.stopPropagation();
       this.ui.close();
       this.clear(i);
@@ -1259,12 +1671,7 @@ export class Stavby {
   private clear(i: number) {
     const G = this.G,
       p = this.Y.E.props[i];
-    if (!p || p.off) return;
-    if (S.nrg < 3) {
-      this.ui.toast('Na to už nemáš sílu', 'nrg', -1);
-      return;
-    }
-    G.clean(i, UKLID[p.k]);
+    if (!p || p.off || !G.uklid([i])) return;
     if (this.G.yv.grid.visible) G.yv.zoneTex();
   }
   erase(x: number, z: number, first: boolean) {
@@ -1290,6 +1697,30 @@ export class Stavby {
     if (!this.pic.pas) this.pic = thumbs(this.G.e);
     strojOkno(this.ui, m, this.pic);
   }
+  /** Najede na místo na dvoře; je-li tam stroj, otevře jeho okénko. Z domu nejdřív vyjde ven. */
+  ukaz(k: { x: number; z: number; m?: Mach }) {
+    const G = this.G,
+      hra = S,
+      jdi = () => {
+        this.podokno = false;
+        const [x, z] = k.m ? this.Y.mid(k.m) : [k.x + 0.5, k.z + 0.5];
+        G.cam = { x, z: z + 2 };
+        this.draw();
+        setTimeout(() => {
+          if (!this.on || S !== hra) return;
+          if (k.m && k.m.hp > 0) this.machine(k.m);
+          else G.yv.showKruh([x, z, 1.2]);
+        }, 420);
+      };
+    if (this.on) return jdi();
+    this.ui.yard();
+    const t0 = performance.now(),
+      t = setInterval(() => {
+        if (!this.on && performance.now() - t0 < 5000) return;
+        clearInterval(t);
+        if (this.on && S === hra) jdi();
+      }, 80);
+  }
   /** Zbourá stroj z jeho okénka. */
   zbourej(m: Mach) {
     this.jakoKrok(() => this.erase(m.x, m.z, true));
@@ -1297,6 +1728,8 @@ export class Stavby {
   }
   keydown(k: string, ev?: KeyboardEvent) {
     const c = !!(ev?.ctrlKey || ev?.metaKey);
+    // pod oknem výzkumu a přehledu se nestaví, jen se přepíná a zavírá
+    if (this.podokno && this.ui.cur && !['escape', 'p', 'v'].includes(k)) return false;
     if (c) {
       if (k === 'z') ev!.shiftKey ? this.vpred() : this.zpet();
       else if (k === 'y') this.vpred();
@@ -1327,6 +1760,10 @@ export class Stavby {
       this.kapatko();
       return true;
     }
+    if (k === ' ') {
+      this.cmd('pz');
+      return true;
+    }
     if (k === 'x' || k === 'delete') {
       this.cmd('b');
       return true;
@@ -1337,6 +1774,12 @@ export class Stavby {
     }
     if (k === 'p') {
       this.cmd('pr');
+      return true;
+    }
+    // čím se stavění otevřelo, tím se i zavře
+    if (k === 'b') {
+      if (this.ui.cur) this.ui.close();
+      this.close();
       return true;
     }
     if (k === 'escape') {

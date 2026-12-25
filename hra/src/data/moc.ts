@@ -297,7 +297,7 @@ export const STAVBY5: Stavba5[] = [
     kde: 'svítící město od 200 tisíc lidí',
     smi: m => m.pop >= 3,
     f: [
-      ['Základy', co('cement:60 ocel:30'), 2],
+      ['Základy', co('cement:30 ocel:20 panel:10'), 2],
       ['Kotel', co('trubka:24 ocel:40'), 2],
       ['Turbína', co('turbina:1 lozisko:12'), 2],
       ['Vedení', co('cu:60 kabel:20'), 1]
@@ -343,9 +343,9 @@ export const STAVBY5: Stavba5[] = [
     smi: m => ['povolzi', 'vsibir', 'asie', 'kavkaz', 'zsibir', 'dalny'].includes(m.kraj) && m.pop >= 2,
     f: [
       ['Odklon řeky', co('drevo:140 srot:80'), 2],
-      ['Hráz', co('cement:180 ocel:40'), 3],
+      ['Hráz', co('cement:120 ocel:20 panel:20'), 3],
       ['Turbíny', co('turbina:2 trafo:2'), 2],
-      ['Stavidla', co('ocel:50 lozisko:14'), 1]
+      ['Stavidla', co('ocel:46 lozisko:6 motor:4'), 1]
     ],
     prop: 'hraz'
   },
@@ -357,10 +357,10 @@ export const STAVBY5: Stavba5[] = [
     kde: 'svítící město, odkud se létalo',
     smi: m => m.tags.includes('vesmir'),
     f: [
-      ['Rampa', co('cement:140 ocel:80'), 2],
-      ['Trup', co('hlinik:60 titan:12'), 3],
-      ['Hlava', co('cip:16 elektronka:40'), 2],
-      ['Palivo', co('ropa:220 plyn:12'), 1]
+      ['Rampa', co('cement:80 ocel:60 panel:20'), 2],
+      ['Obslužná věž', co('hlinik:60 titan:12'), 3],
+      ['Řízení letu', co('cip:16 elektronka:40'), 2],
+      ['Nádrže', co('ropa:220 plyn:12'), 1]
     ],
     prop: 'rampa'
   }

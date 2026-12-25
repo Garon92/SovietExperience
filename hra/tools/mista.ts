@@ -1,4 +1,5 @@
-// Pět poloh pro malá místa kolem každého města: na souši, uvnitř Svazu, ne v jezeře a ne na jiném městě. Výstup assets/mista.json (posun v km).
+// Pět poloh pro malá místa kolem každého města: na souši, uvnitř Svazu, ne v jezeře a ne na jiném městě.
+// Výstup assets/mista.json: posun v km a co je poblízku (1 moře nebo jezero, 2 řeka, 4 koleje, 8 hory), ať lodě neleží v tajze.
 // npx esbuild tools/mista.ts --bundle --platform=node --format=esm --loader:.woff2=empty | node --input-type=module -
 import M from '../assets/ussr.json';
 import { project } from '../src/map/worldmap';
@@ -38,6 +39,33 @@ const inside = (x: number, y: number) => {
     })
   );
 };
+/** Vzdálenost bodu od lomené čáry. */
+const kCare = (L: P[], x: number, y: number) => {
+  let m = 1e9;
+  for (let i = 1; i < L.length; i++) {
+    const [ax, ay] = L[i - 1],
+      dx = L[i][0] - ax,
+      dy = L[i][1] - ay,
+      t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    m = Math.min(m, Math.hypot(x - ax - dx * t, y - ay - dy * t));
+  }
+  return m;
+};
+const okraj = M.clip as number[],
+  naOkraji = (p: P) =>
+    Math.abs(p[0] - okraj[0]) < 3 || Math.abs(p[1] - okraj[1]) < 3 || Math.abs(p[0] - okraj[2]) < 3 || Math.abs(p[1] - okraj[3]) < 3,
+  // břeh: kousky obrysu pevniny, které neleží na okraji výřezu, a břehy jezer
+  BREH = [...(M.land as any[]).map(dec), ...J]
+    .flatMap(R => R.map((p, i) => [p, R[(i + 1) % R.length]] as P[]))
+    .filter(([p, q]) => !naOkraji(p) || !naOkraji(q)),
+  REKY = [...(M.rivers as any[]).map(l => dec(l.slice(2))), ...(M.dams as any[]).map(l => dec(l.slice(1)))],
+  KOLEJE = (M.rails as any[]).map(dec),
+  HORY = (M.ranges as any[]).map(l => [l[0], dec(l.slice(2))] as [number, P[]]);
+const poblizku = (x: number, y: number) =>
+  (BREH.some(L => kCare(L, x, y) < 24) ? 1 : 0) +
+  (REKY.some(L => kCare(L, x, y) < 16) ? 2 : 0) +
+  (KOLEJE.some(L => kCare(L, x, y) < 26) ? 4 : 0) +
+  (HORY.some(([w, L]) => kCare(L, x, y) < w * 0.6) ? 8 : 0);
 const C = CITIES.map(c => project(c.lat, c.lon) as P),
   vse: P[] = [];
 let spatne = 0;
@@ -55,7 +83,7 @@ const out = CITIES.map((c, i) => {
       if (!inside(x, y) || !inside(x + 6, y) || !inside(x - 6, y) || !inside(x, y + 6) || !inside(x, y - 6)) continue;
       if (C.some((q, j) => j !== i && Math.hypot(q[0] - x, q[1] - y) < 13) || vse.some(q => Math.hypot(q[0] - x, q[1] - y) < 13)) continue;
       vse.push([x, y]);
-      L.push(Math.round(x - C[i][0]), Math.round(y - C[i][1]));
+      L.push(Math.round(x - C[i][0]), Math.round(y - C[i][1]), poblizku(x, y));
       ok = true;
     }
     if (!ok) spatne++;
@@ -76,8 +104,19 @@ console.log(
   (JSON.stringify(out).length / 1024).toFixed(1)
 );
 console.log(
-  CITIES.map((c, i) => [c.id, out[i].length / 2] as const)
+  CITIES.map((c, i) => [c.id, out[i].length / 3] as const)
     .filter(x => x[1] < 3)
     .map(x => x.join(' '))
     .join(', ')
+);
+const F = out.flatMap(l => l.filter((_, i) => i % 3 === 2));
+console.log(
+  'u moře nebo jezera',
+  F.filter(f => f & 1).length,
+  'u řeky',
+  F.filter(f => f & 2).length,
+  'u kolejí',
+  F.filter(f => f & 4).length,
+  'v horách',
+  F.filter(f => f & 8).length
 );

@@ -1,4 +1,4 @@
-// Upeče všech 22 portrétů:  node tools/kiln/portraits.mjs   (vývojový server na :5183 musí běžet, sám ho nespouští)
+// Upeče všech 23 portrétů:  node tools/kiln/portraits.mjs   (vývojový server na :5183 musí běžet, sám ho nespouští)
 //   → assets/portraits.webp (atlas 5 sloupců, dlaždice 384×480) + assets/portraits.json {w,h,cols,ids}
 //   Mezivýsledek bez ztráty kvality zůstává v .tmp/portraits/atlas.png.
 import { execFileSync } from 'node:child_process';
@@ -11,7 +11,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..'),
   COLS = 5,
   T = Date.now();
 const IDS =
-  'hornik doktorka zlodejka veteran babka deda obchodnik kluk vojak zek vedkyne pop maskovany opilec najemnik najemnice domovnik pes vlk krysa maroder lupic'.split(
+  'hornik doktorka zlodejka veteran babka deda obchodnik kluk vojak zek vedkyne pop maskovany opilec najemnik najemnice domovnik pes vlk krysa maroder lupic medved'.split(
     ' '
   ); // pořadí je smlouva s hrou, neměnit
 const p = await open('http://localhost:5183/tools/kiln/portraits.html?still=1', { w: 500, h: 500, limit: 170000 });

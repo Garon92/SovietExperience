@@ -12,34 +12,41 @@ export interface Vuz {
   up: string[];
   vrak?: 1;
   /** naloženo 0–1 */ nak: number;
+  /** visí na laně za tímhle autem */ za?: string;
 }
 export interface Stani extends Vuz {
   x: number;
   z: number;
   ry: number;
   /** obsazené dlaždice */ cs: number[];
+  /** nízké: přes něj je vidět a dá se střílet */ lo: 0 | 1;
   mesh: THREE.Mesh;
   k: string;
 }
 export class Vozy {
   root = new THREE.Group();
   L = new Map<string, Stani>();
+  /** Políčka, která patří dvoru (stroje, pásy i mezera, kam pás teprve přijde): tam se neparkuje. */
+  dvur: (x: number, z: number) => boolean = () => false;
+  /** Kdo stojí na ulici: na lidech se neparkuje. */
+  lide: () => { x: number; z: number }[] = () => [];
   constructor(
     public E: Estate,
     private mat: THREE.Material,
     /** kde bydlí hráč, ať mu auta stojí u domu */ private dum: P2 | null
   ) {}
-  /** Volný obdélník kolem bodu, od nejbližšího. */
-  private misto(a: P2, w: number, d: number, me: P2, R: number): { x: number; z: number; ry: number } | null {
+  /** Volný obdélník kolem bodu, od nejbližšího. `od` = jak daleko od hráče nejblíž. */
+  private misto(a: P2, w: number, d: number, me: P2, R: number, od = 1.5): { x: number; z: number; ry: number } | null {
     const L = this.E.lvl,
+      U = new Set(this.lide().map(u => L.i(u.x, u.z))),
       ven = this.E.entries.map(e => e.out),
       ok = (x0: number, z0: number, W: number, D: number) => {
         for (let z = z0 - 1; z <= z0 + D; z++)
           for (let x = x0 - 1; x <= x0 + W; x++) {
             if (!L.in(x, z) || x < 3 || z < 3 || x > L.w - 4 || z > L.h - 4) return false;
             const i = L.i(x, z);
-            if (L.solid[i]) return false;
-            if (Math.abs(x - me[0]) < 1.5 && Math.abs(z - me[1]) < 1.5) return false;
+            if (L.solid[i] || U.has(i) || this.dvur(x, z)) return false;
+            if (Math.abs(x - me[0]) < od && Math.abs(z - me[1]) < od) return false;
           }
         return !ven.some(o => o[0] > x0 - 4 && o[0] < x0 + W + 4 && o[1] > z0 - 4 && o[1] < z0 + D + 4);
       };
@@ -58,13 +65,16 @@ export class Vozy {
     let zmena = false;
     const lvl = this.E.lvl,
       pryc = (s: Stani) => {
-        for (const i of s.cs) lvl.solid[i] = lvl.low[i] = 0;
+        // co mezitím zabral stroj, zůstane pevné
+        for (const i of s.cs) if (!this.zabral(i)) lvl.solid[i] = lvl.low[i] = 0;
         s.mesh.removeFromParent();
         s.mesh.geometry.dispose();
         this.L.delete(s.id);
         zmena = true;
       };
-    for (const s of [...this.L.values()]) if (!V.some(v => v.id === s.id)) pryc(s);
+    // koho si uvážeš na lano, ten se přistaví k autu
+    V = V.slice().sort((a, b) => +!!a.za - +!!b.za);
+    for (const s of [...this.L.values()]) if (!V.some(v => v.id === s.id && (!v.za || v.za === s.za)) || s.cs.some(i => this.zabral(i))) pryc(s);
     const S0 = this.E.spots,
       kde = (t: string): P2 | null => {
         const s = S0.find(s => s.t === t);
@@ -72,13 +82,14 @@ export class Vozy {
       },
       vjezd: P2 | null = this.E.auto ? [Math.round(this.E.auto.x), Math.round(this.E.auto.z)] : null;
     for (const v of V) {
-      const k = `${v.t}|${Math.round(v.st / 12)}|${v.up.join()}|${v.vrak || 0}|${Math.round(v.nak * 4)}`,
+      const k = `${v.t}|${Math.round(v.st / 12)}|${v.up.join()}|${v.vrak || 0}|${v.za || ''}|${Math.round(v.nak * 4)}`,
         s = this.L.get(v.id);
       if (s && s.k === k) continue;
       const d = DEF_AUTA[v.t];
       if (!d) continue;
       let p: { x: number; z: number; ry: number } | null = s || null,
         cs = s?.cs || [];
+      const lo = d.h < 1.3 ? 1 : 0;
       if (s) {
         s.mesh.removeFromParent();
         s.mesh.geometry.dispose();
@@ -94,8 +105,11 @@ export class Vozy {
                     ? [kde('garaze'), kde('silnice'), vjezd, this.dum]
                     : [this.dum, vjezd, kde('garaze'), kde('silnice')]
           ).filter(Boolean) as P2[],
-          r = rng(hash(v.id + v.t));
-        for (const a of A) if ((p = this.misto([a[0] + r.int(-3, 3), a[1] + r.int(3, 8)], d.w, d.d, me, 26))) break;
+          r = rng(hash(v.id + v.t)),
+          tahac = v.za ? this.L.get(v.za) : undefined;
+        // ne před hráče, to by přes vrak nebylo vidět
+        if (tahac) p = this.misto([Math.round(tahac.x), Math.round(tahac.z)], d.w, d.d, me, 12, 4.5);
+        if (!p) for (const a of A) if ((p = this.misto([a[0] + r.int(-3, 3), a[1] + r.int(3, 8)], d.w, d.d, me, 26))) break;
         if (!p) continue;
         const [W, D] = p.ry ? [d.d, d.w] : [d.w, d.d];
         cs = [];
@@ -104,7 +118,7 @@ export class Vozy {
             const i = lvl.i(Math.round(p.x - W / 2) + x, Math.round(p.z - D / 2) + z);
             cs.push(i);
             lvl.solid[i] = 1;
-            lvl.low[i] = d.h < 1.3 ? 1 : 0;
+            lvl.low[i] = lo;
           }
       }
       const g = new GB(hash(v.id));
@@ -115,10 +129,67 @@ export class Vozy {
       m.rotation.y = p!.ry;
       m.castShadow = m.receiveShadow = true;
       this.root.add(m);
-      this.L.set(v.id, { ...v, x: p!.x, z: p!.z, ry: p!.ry, cs, mesh: m, k });
+      this.L.set(v.id, { ...v, x: p!.x, z: p!.z, ry: p!.ry, cs, lo, mesh: m, k });
       zmena = true;
     }
+    if (zmena) this.lana();
     return zmena;
+  }
+  private lano?: THREE.Mesh;
+  /** Provaz mezi autem a vrakem, který potáhne. Leží na zemi, ať je vidět, že k sobě patří. */
+  private lana() {
+    this.lano?.removeFromParent();
+    this.lano?.geometry.dispose();
+    this.lano = undefined;
+    const g = new GB('lano');
+    let je = false;
+    for (const s of this.L.values()) {
+      const a = s.za ? this.L.get(s.za) : undefined;
+      if (!a || Math.hypot(a.x - s.x, a.z - s.z) > 14) continue;
+      const kraj = (q: Stani, k: Stani): [number, number] => {
+          // konec vozidla, který je blíž tomu druhému
+          const d = DEF_AUTA[q.t],
+            p = d.w / 2 - 0.15,
+            c = Math.cos(q.ry),
+            e = -Math.sin(q.ry);
+          return Math.hypot(q.x + c * p - k.x, q.z + e * p - k.z) < Math.hypot(q.x - c * p - k.x, q.z - e * p - k.z)
+            ? [q.x + c * p, q.z + e * p]
+            : [q.x - c * p, q.z - e * p];
+        },
+        A = kraj(a, s),
+        B = kraj(s, a),
+        m: [number, number, number][] = [];
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8,
+          v = Math.sin(t * Math.PI);
+        m.push([A[0] + (B[0] - A[0]) * t + v * 0.18, 0.42 - Math.min(0.37, v * 0.6), A[1] + (B[1] - A[1]) * t]);
+      }
+      g.tube(m, 0.035, '#a08a5c');
+      je = true;
+    }
+    if (!je) return;
+    this.lano = new THREE.Mesh(g.build(), this.mat);
+    this.lano.castShadow = true;
+    this.root.add(this.lano);
+  }
+  private zabral(i: number) {
+    const w = this.E.lvl.w;
+    return this.dvur(i % w, Math.floor(i / w));
+  }
+  /** Mřížka se počítala znovu: auta v ní zase stojí. Vrátí true, když některé stojí tam, kde se právě postavilo. */
+  usad(): boolean {
+    const { solid, low } = this.E.lvl;
+    let vadi = false;
+    for (const s of this.L.values())
+      for (const i of s.cs) {
+        if (this.zabral(i)) vadi = true;
+        else ((solid[i] = 1), (low[i] = s.lo));
+      }
+    return vadi;
+  }
+  /** Dlaždice pod všemi auty a vraky. */
+  pod(): number[] {
+    return [...this.L.values()].flatMap(s => s.cs);
   }
   /** Vozidlo pod dlaždicí. */
   na(x: number, z: number): Stani | null {

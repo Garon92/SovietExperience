@@ -26,12 +26,15 @@ export class Unit {
   greet = 0;
   /** do kdy se nezlobí, že ho hráč předběhl */ predb = 0;
   /** do kdy spí (uspaný plynem) */ spi = 0;
+  /** zahlédl hráče z dálky a běží k němu: kolik sekund mu to ještě stojí za to */ honi = 0;
+  /** v minulém boji se k hráči nedostal: začne si znovu, až k němu povede cesta */ marny = false;
   home?: P2[];
   seen = false;
   busyT = 0;
   vis = true;
   run = false;
   moving = false;
+  /** kolik sekund ještě svítí obrysem: právě o sobě dal vědět */ zjev = 0;
   angry = false;
   /** nezaútočí první: frakce, ke které patří, má hráče ráda */ pritel = false;
   /** pán kraje a jeho lidé: až hráče uvidí, nejdřív promluví */ rec = false;
@@ -43,13 +46,23 @@ export class Unit {
   /** účinky v boji: kolik kol ještě */ fx: Partial<Record<Fx, number>> = {};
   /** morálka 0–100 */ mor = 100;
   /** parťák, kterému postava patří */ crew?: Crew;
+  /** raněný z party: leží, i když není noc */ stune = false;
   /** přišel o zbraň */ bez = false;
+  /** dluží hráči podle směnky; zaplatí, až prohraje */ dluh = 0;
   /** domovní řád silného soupeře; zn = hráč ho už zná */ rad?: string;
   zn = false;
   /** co chystá na příští tah (hráč to vidí a může uhnout) */ plan?: { t: 'hod' | 'mir'; x: number; z: number };
   uteka = false;
+  /** běží se schovat; tady stál, než to začalo */ kryt?: P2;
+  /** pomáhá jen na jeden boj nebo nájezd */ docasny = false;
+  /** co měl v ruce, než vzal pušku */ ruka?: Look['hand'];
   /** kolik kol už utíká */ behu = 0;
   uhnul = 0;
+  /** co dělá, když ho nikdo neruší, a kam je při tom otočený */ cin?: Anim;
+  cinR = 0;
+  /** o kolik je výš než podlaha: leží v posteli */ dy = 0;
+  /** nechal toho, protože si všiml hráče */ vsiml = false;
+  /** s kým si povídá */ par?: Unit;
   /** Je na nájezdu: jde po strojích, ne po lidech. */ raid?: {
     t: number;
     m: Mach | null;
@@ -60,6 +73,7 @@ export class Unit {
     /** přimrzlý ještě tolik sekund */ led?: number;
     /** kolikrát už přimrzl */ zm?: number;
     /** jde do domu: 1 cestou, 2 páčí dveře */ dum?: number;
+    /** už začal vybírat sklad */ kutal?: boolean;
     /** stroje, ke kterým se nedostane */ ne?: Set<number>;
   };
   /** hlídač stojí na téhle věži */ vez?: Mach;
@@ -78,7 +92,7 @@ export class Unit {
     this.place();
   }
   place() {
-    this.a.root.position.set(this.px, this.y, this.pz);
+    this.a.root.position.set(this.px, this.y + this.dy, this.pz);
     this.a.root.rotation.y = this.ry;
   }
   at(x: number, z: number, y = this.y) {
@@ -89,7 +103,12 @@ export class Unit {
     this.y = y;
     this.path = [];
     this.moving = false;
+    this.dy = 0;
     this.place();
+  }
+  /** Vrátí se k tomu, co dělal. */
+  klidne() {
+    this.play(this.st === 'sedi' ? 'sit' : this.cin && !this.vsiml ? this.cin : 'idle');
   }
   face(x: number, z: number) {
     this.tr = Math.atan2(x + 0.5 - this.px, z + 0.5 - this.pz);
@@ -100,7 +119,7 @@ export class Unit {
       this.a.update(dt);
       return;
     }
-    let left = this.spd * dt * SPD.k;
+    let left = this.spd * dt * tempo();
     while (left > 0 && this.path.length) {
       const [x, z] = this.path[0],
         dx = x + 0.5 - this.px,
@@ -124,15 +143,16 @@ export class Unit {
     const mv = this.path.length > 0;
     if (mv !== this.moving) {
       this.moving = mv;
-      this.play(mv ? (this.run ? 'run' : 'walk') : this.st === 'sedi' ? 'sit' : 'idle');
+      if (mv) this.play(this.run ? 'run' : 'walk');
+      else this.klidne();
     }
     let d = this.tr - this.ry;
     while (d > Math.PI) d -= 2 * Math.PI;
     while (d < -Math.PI) d += 2 * Math.PI;
-    this.ry += d * Math.min(1, dt * 11);
+    this.ry += d * Math.min(1, dt * 11 * vBoji());
     this.place();
     this.a.root.visible = this.vis;
-    if (this.vis) this.a.update(dt);
+    if (this.vis) this.a.update(dt * vBoji());
   }
   play(a: Anim, o?: { speed?: number; once?: () => void }) {
     this.a.play(a, {
@@ -156,12 +176,16 @@ export class Unit {
         }
       };
       this.play(a, { once: f });
-      setTimeout(f, 1600 / SPD.k);
+      setTimeout(f, 1600 / tempo());
     });
   }
   goto(p: P2[]) {
     if (SPD.sim && p.length === 1) return this.at(p[0][0], p[0][1]);
     this.path = p;
+    if (p.length && (this.cin === 'sit' || this.cin === 'spi')) {
+      this.cin = undefined;
+      this.dy = 0;
+    }
     if (p.length && this.moving) this.play(this.run ? 'run' : 'walk');
   }
   dist(o: { x: number; z: number }) {
@@ -170,7 +194,13 @@ export class Unit {
   get head(): [number, number, number] {
     return [
       this.px,
-      this.y + (this.st === 'mrtvy' || (this.a.look.kind !== 'clovek' && this.a.look.kind !== 'najemnik') ? 0.9 : this.st === 'sedi' ? 1.45 : 2.0),
+      this.y +
+        this.dy +
+        (this.cin === 'spi' || this.st === 'mrtvy' || (this.a.look.kind !== 'clovek' && this.a.look.kind !== 'najemnik')
+          ? 0.9
+          : this.st === 'sedi' || this.cin === 'sit'
+            ? 1.45
+            : 2.0),
       this.pz
     ];
   }
@@ -178,7 +208,10 @@ export class Unit {
     this.a.dispose();
   }
 }
-/** Zrychlení pro zkušebního robota. sim = nečeká na pohyb ani na animace. */ export const SPD = { k: 1, sim: false };
+/** Zrychlení: k pro zkušebního robota, boj = jak rychle ubíhá souboj (volí si hráč), vb = právě se bojuje. sim = nečeká na pohyb ani na animace. */
+export const SPD = { k: 1, sim: false, boj: 1, vb: false, /** boj běží sám */ sam: 1 };
+const vBoji = () => (SPD.vb ? Math.max(SPD.boj, SPD.sam) : 1);
+export const tempo = () => SPD.k * vBoji();
 let kroku = 0;
-export const wait = (ms: number) => (SPD.sim && ++kroku % 50 ? Promise.resolve() : new Promise<void>(r => setTimeout(r, ms / SPD.k)));
+export const wait = (ms: number) => (SPD.sim && ++kroku % 50 ? Promise.resolve() : new Promise<void>(r => setTimeout(r, ms / tempo())));
 export { lerp };

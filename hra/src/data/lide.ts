@@ -27,7 +27,7 @@ export const RYSY: Rys[] = [
     cs: ['lhář', 'lhářka'],
     ic: 'x',
     p: { cest: -42, druz: 8 },
-    rec: ['Věř mi, já nikdy nelžu.', 'Vím o plném skladu. Vážně.', 'Kamaráde! Dlouho jsme se neviděli!'],
+    rec: ['Věř mi, já nikdy nelžu.', 'Vím o plném skladu. Vážně.', '[Kamaráde|Kamarádko]! Dlouho jsme se neviděli!'],
     t: 'Tipy si vymýšlí a zboží občas taky.',
     ne: ['poctivy', 'pobozny']
   },
@@ -291,7 +291,7 @@ export const RYSY: Rys[] = [
     cs: ['zimomřivý', 'zimomřivá'],
     ic: 'cold',
     p: {},
-    rec: ['Zuby mi hrajou hymnu.', 'Nemáš rukavice?'],
+    rec: ['Mně je zima i v červenci.', 'Nemáš deku navíc?'],
     t: 'V mrazu dělá pomaleji. Dej {mu|jí} kožich.',
     ne: ['otuzily']
   },
@@ -300,7 +300,7 @@ export const RYSY: Rys[] = [
     cs: ['otužilý', 'otužilá'],
     ic: 'snow',
     p: { odv: 8 },
-    rec: ['Tohle že je zima?', 'Ráno jsem se umyl{|a} sněhem.'],
+    rec: ['Kabát? Ten nosím jen na fotku.', 'Ráno se myju studenou. Vždycky.'],
     t: 'Zatopí až po půlnoci. Dřevo vydrží dvakrát déle.',
     ne: ['zimomrivy']
   },
@@ -318,7 +318,7 @@ export const RYSY: Rys[] = [
     ic: 'mask',
     p: { druz: 20 },
     rec: ['Víš, proč paneláky nemají stín? Styděly se.', 'Chceš slyšet vtip o frontě? Musíš počkat.'],
-    t: 'Kde je {on|ona}, tam klesá strach.',
+    t: 'Kde je {on|ona}, tam mají všichni lepší náladu.',
     ne: ['cernovidec'],
     um: { rec: 8 }
   },
@@ -405,24 +405,24 @@ export const PRANI: Prani[] = [
   {
     id: 'pomsta',
     cs: 'Chce pomstu',
-    ic: 'krize',
+    ic: 'vztek',
     rec: ['Ti s kudlami. Vzali mi bratra.', 'Zatoč s nimi. Dva stačí.'],
     jak: 'Poraz ve městě dva lupiče nebo marodéry.'
   },
-  { id: 'lek', cs: 'Někdo doma stůně', ic: 'nemoc', rec: ['Dcera hoří. Potřebuju {co}.', 'Bez {co} to do rána nevydrží.'], jak: 'Dones lék.' },
+  { id: 'lek', cs: 'Někdo doma stůně', ic: 'nemoc', rec: ['{dite} hoří. Potřebuju {co}.', 'Bez {co} to do rána nevydrží.'], jak: 'Dones lék.' },
   {
     id: 'prace',
     cs: 'Hledá práci',
     ic: 'hammer',
     rec: ['Nechci almužnu. Chci práci.', 'Umím {co}. Nikdo to teď nepotřebuje.'],
-    jak: 'Přijmi {ho|ji} domů, půjde hned.'
+    jak: 'Vezmi {ho|ji} k sobě, půjde hned.'
   },
   { id: 'vzkaz', cs: 'Má vzkaz', ic: 'dopis', rec: ['Dones to tam. Já se bojím.', 'Čeká na to celou zimu.'], jak: 'Doruč dopis do označeného bytu.' },
   {
     id: 'najit',
     cs: 'Někoho hledá',
     ic: 'search',
-    rec: ['Šel tam pro dřevo. Nevrátil se.', 'Zjisti, co se {mu|jí} stalo. Prosím.'],
+    rec: ['Šel tam pro dřevo. Nevrátil se.', 'Zjisti, co se mu stalo. Prosím.'],
     jak: 'Prohledej označený byt.'
   },
   {
@@ -571,9 +571,9 @@ export const TAJ: Taj[] = [
   },
   {
     id: 'rodina',
-    cs: 'Má někde dítě',
+    cs: 'Čeká na {něj|ni} dítě',
     ic: 'baby',
-    rec: 'Synovi je šest. Čeká v jiném městě.',
+    rec: '{syn} je šest. Čeká v jiném městě.',
     o: [['slibit', 'Slíbit, že {ho|ji} tam dovezeš', 'heart']]
   },
   {
@@ -623,9 +623,28 @@ export const PRACE: [string, string, Dov, string][] = [
   ['strojvedoucí', 'průvodčí', 'riz', 'train'],
   ['elektrikář', 'laborantka', 'mec', 'bolt']
 ];
+/** Komu ještě není jedenadvacet, ten se teprve učí. Pořadí jako v PRACE. */
+export const MLADI: [string, string][] = [
+  ['zámečnický učeň', 'zámečnická učnice'],
+  ['učeň u soustruhu', 'učnice u soustruhu'],
+  ['závozník', 'závoznice'],
+  ['student medicíny', 'studentka zdravotní školy'],
+  ['student chemie', 'studentka chemie'],
+  ['učeň z obchodu', 'učnice z obchodu'],
+  ['kuchařský učeň', 'kuchařská učnice'],
+  ['syn lovce', 'dcera lovce'],
+  ['boxer z oddílu', 'gymnastka z oddílu'],
+  ['recitátor', 'recitátorka'],
+  ['noční hlídač', 'noční hlídačka'],
+  ['oddílový vedoucí', 'oddílová vedoucí'],
+  ['hornický učeň', 'vazačka břemen'],
+  ['topič na lokomotivě', 'průvodčí'],
+  ['elektrikářský učeň', 'studentka fyziky']
+];
 /** Pozdrav podle toho, co si o hráči pamatuje. */
 export const PAMET: Record<string, string[]> = {
-  dal: ['Ten chleba mi zachránil týden.', 'Tys mi dal{o} najíst. Pamatuju.'],
+  dal: ['Tys mi dal{o} najíst. Pamatuju.', 'Po tom jídle od tebe jsem spal{|a} celou noc.'],
+  dar: ['Co jsi mi dal{o}, mám pořád u sebe.', 'Nikdo mi dlouho nic nedal. Až ty.'],
   splnil: ['Pro tebe mám dveře vždycky.', 'Kdybys něco potřeboval{o}, řekni.'],
   okradl: ['Ty! Ruce od kapes.', 'Počítám si věci, když jdeš kolem.'],
   hrozil: ['Zase ty. Nic už nemám.', 'Tentokrát mám kudlu taky.'],
@@ -634,15 +653,18 @@ export const PAMET: Record<string, string[]> = {
   zradil: ['Jak se můžeš podívat do zrcadla?'],
   zahral: ['Příště vyhraju já.', 'Kostky mám s sebou!'],
   pil: ['Hlava mě bolela dva dny!', 'Ještě kapku?'],
+  dopis: ['Ten dopis čtu každý večer.', 'Náš pošťák! Pojď dál.'],
+  zil: ['Mohl{o} jsi mě dorazit. A nic.', 'To jsi ty. Ještě mě bolí žebra.'],
   slysel: ['Povídá se, že nejsi zl{ý}.', 'O tobě tu mluví celý barák.'],
   slyselz: ['O tobě jsem slyšel{|a}. Nic pěkného.', 'Prý ti nemám otvírat.']
 };
 export const ODP: Record<string, string[]> = {
-  dik: ['To ti nezapomenu.', 'Zachránil{o} jsi mě.', 'Dneska budu spát s plným břichem.', 'Bůh ti to oplať. Nebo někdo.'],
+  dik: ['To ti nezapomenu.', 'Zachránil{o} jsi mě.', 'Děkuju. Vážně.', 'Bůh ti to oplať. Nebo někdo.'],
+  najedl: ['Dneska budu spát s plným břichem.', 'Jídlo. Opravdové jídlo.', 'To ani nebudu jíst všechno naráz.'],
   ne: ['Ne.', 'To nepůjde.', 'Zkus to jinde.', 'Dneska ne.'],
   urazil: ['Almužnu nechci.', 'Vypadám, že žebrám?'],
   utekl: ['Dej to sem!', 'Díky. A sbohem!'],
-  strach: ['Dobře, dobře! Ber!', 'Nestřílej, nechám ti to.', 'Vem si to a běž.'],
+  strach: ['Dobře, dobře! Ber!', 'Jen klid. Nechám ti to.', 'Vem si to a běž.'],
   smich: ['Ty? Na mě? Ha!', 'S tímhle strašíš vrány?'],
   utok: ['Tak to sis nabil{o}!', 'Špatná odpověď.', 'Tak pojď!'],
   pomoc: ['Chlapi! Sem!', 'Pomoc! Zloděj!'],
@@ -651,11 +673,21 @@ export const ODP: Record<string, string[]> = {
   tajne: ['Nikomu to neříkej.', 'Tohle ví jen sníh.'],
   nic: ['Nic nevím.', 'Kdybych něco věděl{|a}, mlčím.', 'Ptej se jinde.'],
   vyhra: ['Do háje. Ber.', 'Ty máš ale štěstí.'],
-  prohra: ['Haha! Sem s tím.', 'Štěstí chodí k {chudým|chudým}.'],
+  prohra: ['Haha! Sem s tím.', 'Štěstí chodí k chudým.'],
   remiza: ['Nikdo. Ještě?', 'Kostky spí.'],
+  dost: ['Nech si to. Vážně.', 'Dneska už ne. Zbylo by ti prázdno.'],
+  dal: ['Tak co dál?', 'Ještě něco?', 'No?', 'Poslouchám.'],
   napil: ['Na ty, co tu nejsou.', 'Hřeje to až v botách.', 'Aby bylo zítra.'],
   hra: ['Šach. Mat. Ještě jednu?', 'Hraješ jako můj bratr. Špatně.']
 };
+/** Co řekne ten, komu hráč právě přinesl dopis. */
+export const PO_DOPISE: string[] = [
+  'Čekal{|a} jsem na to celou zimu.',
+  'To písmo znám. Díky ti.',
+  'Myslel{|a} jsem, že už nikdo nepíše.',
+  'Přečtu si to, až budu {sám|sama}.',
+  'Pošta funguje. Kdo by to byl řekl.'
+];
 
 /** Jídlo, které lidé rádi dostanou. */
 export const JIDLO_DARY: string[] = [

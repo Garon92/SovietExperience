@@ -20,7 +20,7 @@ export function denDluhu(G: Hra, N: string[]) {
         ic: 'bandita',
         t: `${VERITEL[d.kdo] || 'Věřitel'} pozdravuje. Je to ${kolik} rublů.`,
         o: [
-          { cs: `Zaplatit ${kolik} ₽`, ic: 'coin', p: 100, rub: kolik, ok: { t: 'Přepočítali to dvakrát. Sedí.', fce: pryc } },
+          { cs: 'Zaplatit', ic: 'coin', p: 100, rub: kolik, ok: { t: 'Přepočítali to dvakrát. Sedí.', fce: pryc } },
           {
             cs: 'Slíbit zítřek',
             ic: 'conv',

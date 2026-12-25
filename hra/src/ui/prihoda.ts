@@ -1,11 +1,12 @@
 // Okno příhody: obrázek nebo tvář, jedna věta, volby a co z nich vyšlo.
+import { mn } from '../core/rod';
 import type { Ui } from './ui';
 import type { Fx, Vol } from '../data/events';
 import type { Sit, Kde } from '../data/situace';
-import { S, clamp } from '../core/state';
+import { S, clamp, temp } from '../core/state';
 import { el, ic, im, itm, por, pct } from './kit';
 import { audio } from '../audio/audio';
-import { Kdo, smi, sanceV, text, ucin, zaplat, povCs } from '../game/rezie';
+import { Kdo, smi, sanceV, text, ucin, zaplat, povCs, naSvych } from '../game/rezie';
 import { hod } from '../core/stesti';
 import { cvic } from '../game/vyvoj';
 import { T, rozpis } from './rozhovor';
@@ -30,6 +31,22 @@ const STAV: [keyof Fx, string, string][] = [
   ['nal', 'nálada doma', 'people'],
   ['xp', 'zkušenosti', 'star']
 ];
+/** Kdo nemá co dát, nikoho neodmítl: pověst ani vztahy tím netrpí. */
+const bezViny = (f: Fx): Fx => {
+  const o: Fx = { ...f };
+  if (o.pov) o.pov = Object.fromEntries(Object.entries(o.pov).filter(x => x[1] > 0));
+  for (const q of ['vz', 'ver', 'nal'] as const) if ((o[q] || 0) < 0) delete o[q];
+  return o;
+};
+/** Prochladnout se dá jen v zimě. Čím tepleji je, tím míň teplo ubývá; ve vedru dá stejná dřina místo toho žízeň. */
+export function podlePocasi(f: Fx, T = temp()): Fx {
+  if ((f.warm || 0) >= 0) return f;
+  const w = Math.round(f.warm! * clamp((18 - T) / 22, 0, 1)),
+    o: Fx = { ...f, warm: w };
+  if (!w) delete o.warm;
+  if (T > 25 && !f.water) o.water = Math.round(f.warm! * 0.4);
+  return o;
+}
 const pm = (n: number) => (n > 0 ? '+' : '−') + String(Math.abs(Math.round(n * 10) / 10)).replace('.', ',');
 /** Řádek s čísly, co se změnilo. */
 export function vysledek(f: Fx): string {
@@ -42,19 +59,29 @@ export function vysledek(f: Fx): string {
   if (f.uc && UCINKY[f.uc[0]]) o.push(`<span class="${UCINKY[f.uc[0]].dob ? 'd' : 'z'}">${ic(UCINKY[f.uc[0]].ic)}${UCINKY[f.uc[0]].cs}</span>`);
   return o.length ? `<div class="vys">${o.join('')}</div>` : '';
 }
+/** Co volba stojí, jednou větou. */
+const stoji = (o: Vol, i?: string) =>
+  o.da
+    ? 'Dáš: ' + o.da.map(([k, n]) => it(k).cs.toLowerCase() + (n > 1 ? ' ' + n + '×' : '')).join(', ')
+    : o.jid
+      ? `Dáš nejlevnější jídlo: ${it(i!).cs.toLowerCase()}${o.jid > 1 ? ' ' + o.jid + '×' : ''}`
+      : o.strel
+        ? `${it(i!).cs}, padnou ${mn(o.strel, 'náboj', 'náboje', 'nábojů')}`
+        : '';
 /** Ukáže situaci v daném hostiteli a počká, až ji hráč dohraje. Vrací boj, když z ní vznikl. */
 export function prihoda(ui: Ui, host: HTMLElement, v: { s: Pick<Sit, 't' | 'ic' | 'o'>; k: Kdo }, kde: Kde): Promise<{ boj?: [string, number] }> {
   return new Promise(done => {
     const G = ui.G,
       { s, k } = v,
       p = k.q || k.c,
-      V = (s.o as Vol[]).map((o, i) => ({ o, i, m: smi(o, G), s: sanceV(o) })).filter(x => x.m.vid),
+      V = (s.o as Vol[]).map((o, i) => ({ o, i, m: smi(o, G, kde), s: sanceV(o) })).filter(x => x.m.vid),
+      tx = (t: string) => text(kde === 'cesta' ? naSvych(t) : t, k),
       obr = p ? (k.q2 ? `<div class="dva">${por(p.por, true)}${por(k.q2.por, true)}</div>` : por(p.por, true)) : `<div class="obr">${ic(s.ic)}</div>`,
       e = el(
-        `<div class="w pl pri"><div class="hl">${obr}<div class="sp pp"><div>${text(s.t, k)}</div></div></div><div class="op">${V.map(
+        `<div class="w pl pri"><div class="hl">${obr}<div class="sp pp"><div>${tx(s.t)}</div></div></div><div class="op">${V.map(
           ({ o, i, m, s: q }, j) => {
-            const cs = text(o.cs, k);
-            return `<button class="o" data-v="${i}" ${m.ok ? '' : 'data-off="1" style="opacity:.42"'} ${m.ok ? (q.p < 100 ? rozpis(cs, q.p, q.z, 'Co se stane, uvidíš až potom.') : T(cs, m.dik ? 'Můžeš díky: ' + m.dik : o.da ? 'Spotřebuje se.' : '')) : T(cs, 'Teď to nejde.', [['proč', m.proc || '']])}><span class="num">${j + 1}</span>${m.im ? `<span class="it s">${im(m.im)}</span>` : ic(o.ic)}<span class="tx">${cs}${m.ok ? '' : `<small>${m.proc}</small>`}</span>${m.ok && m.dik ? `<span class="dik">${ic('star')}${m.dik}</span>` : ''}${o.rub ? `<span class="rb">${o.rub} ₽</span>` : ''}${m.ok && q.p < 100 ? pct(q.p) : ''}</button>`;
+            const cs = tx(o.cs);
+            return `<button class="o" data-v="${i}" ${m.ok ? '' : 'data-off="1" style="opacity:.42"'} ${m.ok ? (q.p < 100 ? rozpis(cs, q.p, q.z, stoji(o, m.im) || 'Co se stane, uvidíš až potom.') : T(cs, m.dik ? 'Můžeš díky: ' + m.dik : stoji(o, m.im))) : T(cs, 'Teď to nejde.', [['proč', m.proc || '']])}><span class="num">${j + 1}</span>${m.im ? `<span class="it s">${im(m.im)}</span>` : ic(o.ic)}<span class="tx">${cs}${m.ok ? '' : `<small>${m.proc}</small>`}</span>${m.ok && m.dik ? `<span class="dik">${ic('star')}${m.dik}</span>` : ''}${o.rub ? `<span class="rb">${o.rub} ₽</span>` : ''}${o.vp ? `<span class="rb">${o.vp}</span>` : ''}${m.ok && q.p < 100 ? pct(q.p) : ''}</button>`;
           }
         ).join('')}</div></div>`
       );
@@ -76,16 +103,18 @@ export function prihoda(ui: Ui, host: HTMLElement, v: { s: Pick<Sit, 't' | 'ic' 
         if (b.dataset.off) return void audio.sfx('locked', { vol: 0.35 });
         const x = V.find(y => y.i === +b.dataset.v!)!,
           h = x.s.p >= 100 ? { ok: true, znovu: false } : hod(x.s.p, 'prihoda'),
-          f = h.ok ? x.o.ok : x.o.no || x.o.ok;
+          nemel = V.length > 1 && V.every(y => y === x || (!y.m.ok && !!(y.o.da || y.o.ma || y.o.jid || y.o.rub || y.o.strel))),
+          f0 = h.ok ? x.o.ok : x.o.no || x.o.ok,
+          f = podlePocasi(nemel ? bezViny(f0) : f0);
         hotovo = true;
-        zaplat(x.o);
+        zaplat(x.o, kde, G);
         if (x.o.dov) cvic(x.o.dov[0], 22, 'prih');
         else if (x.o.m === 'talk') cvic('rec', 18, 'prih');
         const r = ucin(G, f, k, kde);
         vys = { boj: r.boj };
         audio.sfx(r.got.some(s => (s.q || 0) > 1 || it(s).q > 1) ? 'loot_rare' : h.ok ? 'loot' : 'hit');
         e.querySelector('.sp')!.innerHTML =
-          `<div>${text(f.t, k)}</div>${r.got.length ? `<div class="gr">${r.got.map((s, j) => itm(s, j, 'pop s')).join('')}</div>` : ''}${r.pozn.map(z => `<div class="pz">${z}</div>`).join('')}${vysledek(f)}`;
+          `<div>${tx(f.t)}</div>${r.got.length ? `<div class="gr">${r.got.map((s, j) => itm(s, j, 'pop s')).join('')}</div>` : ''}${r.pozn.map(z => `<div class="pz">${z}</div>`).join('')}${vysledek(f)}`;
         if (x.s.p < 100)
           e.append(
             el(

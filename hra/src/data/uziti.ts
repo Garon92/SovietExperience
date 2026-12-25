@@ -1,12 +1,13 @@
 // K čemu všemu je která věc dobrá. Z toho je řádek „Hodí se na“ ve vysvětlivce i kontrola, že nic není k ničemu.
 import { ITEMS } from './items';
-import { RECEPTY, ROZ } from './kraft';
+import { RECEPTY, RECM, zbude } from './kraft';
 import { MAT, UPRAVY, DILY } from './dilna';
 import { STATIONS } from './rules';
 import { STAVBY } from './vyroba';
 import { CO_CHCE, LEKY_CHCE, CO_DAR, JIDLO_DARY } from './lide';
 import { UCINKY } from './ucinky';
 import { JIDLA } from './kuchyne';
+import { STAVBY5 } from './moc';
 /** Co se dá s věcí udělat přímo a není to vidět z dat. */
 export const PRIMO: Record<string, string[]> = {
   noviny: ['ke čtení', 'izolace do kabátu'],
@@ -76,16 +77,15 @@ export const PRIMO: Record<string, string[]> = {
   sipky: ['půlka se po boji najde'],
   cip: ['oprava počítače', 'na černém trhu platí jako peníze'],
   svetlice: ['přivolá pomoc'],
-  uran: ['dva týdny proudu v kotli', 'na černém trhu platí jako peníze'],
-  turbina: ['velké stavby', 'zakázky'],
-  trafo: ['rozsvítí město', 'velké stavby'],
-  panel: ['velké stavby'],
-  kolej: ['oprava tratí', 'velké stavby'],
-  cement: ['velké stavby'],
-  motor: ['oprava aut', 'velké stavby'],
+  uran: ['palivo do turbogenerátoru', 'na černém trhu platí jako peníze'],
+  turbina: ['zakázky'],
+  trafo: ['rozsvítí město'],
+  kolej: ['oprava tratí'],
+  motor: ['oprava aut'],
   pneu: ['oprava aut'],
   aku: ['oprava aut'],
-  kanystr: ['palivo do auta', 'pohon generátoru'],
+  kanystr: ['palivo do auta', 'generátor doma', 'petrolejka'],
+  ropa: ['palivo do náklaďáku', 'agregát na dvoře', 'rafinerie'],
   obili: ['mouka', 'krmivo'],
   esus: ['jídlo s účinkem'],
   voda: ['vaření'],
@@ -96,6 +96,7 @@ export const PRIMO: Record<string, string[]> = {
   kaviar: ['na černém trhu platí jako peníze'],
   helma: ['chrání hlavu'],
   ruda: ['v peci z ní je měď'],
+  pisek: ['v peci z něj je sklo'],
   spoj: ['moduly', 'zlaté výkresy'],
   v_cerv: ['platí se jimi výzkum'],
   v_zel: ['platí se jimi výzkum'],
@@ -109,6 +110,17 @@ export const PRIMO: Record<string, string[]> = {
   dil_rak: ['start z kosmodromu'],
   druzice: ['start z kosmodromu']
 };
+/** Čtvrtý pád nemocí: „pomůže na…“ */
+const NA_CO: Record<string, string> = {
+  Krvácení: 'krvácení',
+  Zlomenina: 'zlomeninu',
+  Nachlazení: 'nachlazení',
+  Otrava: 'otravu',
+  'Nemoc z ozáření': 'ozáření',
+  Nákaza: 'nákazu',
+  Kocovina: 'kocovinu',
+  'Chybí cigarety': 'nervy'
+};
 /** Jeden důvod na řádek, nejdůležitější první. */
 export function uziti(i: string): string[] {
   const d = ITEMS[i],
@@ -116,8 +128,11 @@ export function uziti(i: string): string[] {
   if (d.slot && d.slot !== 'svetlo') U.push(d.slot === 'zbran' ? 'boj' : 'nošení');
   if (d.hod) U.push('do boje');
   if (d.cat === 'naboje') U.push('střelivo');
-  if (d.food || d.water || d.hp || d.rad || d.nrg || d.warm) U.push(d.hp || d.rad ? 'ošetření' : 'k snědku');
-  if (Object.values(UCINKY).some(u => u.lek?.includes(i))) U.push('léčí');
+  if (d.food || d.water || d.hp || d.rad || d.nrg || d.warm) U.push(d.hp || d.rad ? 'ošetření' : !d.food && d.water ? 'k pití' : 'k snědku');
+  const L = Object.values(UCINKY)
+    .filter(u => u.lek?.includes(i))
+    .map(u => NA_CO[u.cs] || u.cs.toLowerCase());
+  if (L.length) U.push('pomůže na ' + L.join(' a '));
   if (d.druh || JIDLA.some(j => j.z.some(z => z[0] === '=' && z.slice(1).split('/').includes(i)))) U.push('do hrnce');
   const V = [...new Set(RECEPTY.filter(r => r.need.some(n => n[0] === i)).map(r => ITEMS[r.out].cs.toLowerCase()))];
   if (V.length) U.push('výroba: ' + V.slice(0, 3).join(', '));
@@ -127,7 +142,8 @@ export function uziti(i: string): string[] {
   if (STATIONS.some(s => s.cost.some(c => c.some(n => n[0] === i)))) U.push('stavba doma');
   if (Object.values(STAVBY).some(s => s && ((s as any).cost?.some((n: any) => n[0] === i) || JSON.stringify(s).includes(`"${i}"`))))
     U.push('stroje na dvoře');
+  if (STAVBY5.some(s => s.f.some(f => f[1].some(n => n[0] === i)))) U.push('velké stavby');
   if (CO_CHCE.includes(i) || LEKY_CHCE.includes(i) || CO_DAR.includes(i) || JIDLO_DARY.includes(i)) U.push('dárek');
-  if (ROZ[i] || d.slot) U.push('rozebrat');
+  if (zbude(i).length || (d.slot && !RECM[i])) U.push('rozebrat');
   return [...new Set(U)];
 }

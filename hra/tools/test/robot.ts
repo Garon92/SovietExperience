@@ -9,7 +9,7 @@ import { S, St, it, has, add, mk, take, mod, maxHp, maxAp, maxKg, kg, dayN, um, 
 import { rng, R } from '../../src/core/rng';
 import { ITEMS } from '../../src/data/items';
 import { CESTY, dvojice, SCH, DOV, Dov } from '../../src/data/postava';
-import { STATIONS } from '../../src/data/rules';
+import { STATIONS, JOBS } from '../../src/data/rules';
 import { PERKS } from '../../src/data/rules';
 import { RECEPTY } from '../../src/data/kraft';
 import * as VYV from '../../src/game/vyvoj';
@@ -29,7 +29,11 @@ import { umiStavet } from '../../src/game/yard';
 import { VYZKUM } from '../../src/data/vyroba';
 import { cil, otevreny, zarad } from '../../src/game/vyzkum';
 import { obytny } from '../../src/world/domy';
+import { IC } from '../../src/ui/icons.gen';
 export type Styl = 'opatrny' | 'rvac' | 'kupec' | 'stavitel' | 'nahodny';
+/** Ikona, která neexistuje, se ve hře ukáže jako lupa a nikdo si toho nevšimne. Zkoušky je sbírají. */
+const bezIkony = ((window as any).chybiIkony = new Set<string>());
+Object.setPrototypeOf(IC, new Proxy({}, { get: (_, k) => (typeof k === 'string' && k !== 'toJSON' && k !== 'then' && bezIkony.add(k), undefined) }));
 const w = window as any,
   G = w.se.G as Hra,
   ui = w.se.ui;
@@ -46,6 +50,39 @@ const pust = () =>
     fronta.push(k);
     kanal.port2.postMessage(0);
   });
+/** Hlídá, aby se do stavu hry nikdy nedostalo něco, co není číslo. Zapíše, odkud to přišlo. */
+const hlidane = new WeakSet<object>();
+function hlidej() {
+  if (hlidane.has(S)) return;
+  hlidane.add(S);
+  for (const k of ['hp', 'food', 'water', 'warm', 'nrg', 'rad', 'rub', 'xp', 't', 'hluk'] as const) {
+    let v = (S as any)[k];
+    if (v === undefined) continue;
+    Object.defineProperty(S, k, {
+      enumerable: true,
+      configurable: true,
+      get: () => v,
+      set: x => {
+        if (typeof x === 'number' && !Number.isFinite(x)) {
+          const odkud = (new Error().stack || '')
+            .split('\n')
+            .slice(2, 8)
+            .map(s =>
+              s
+                .trim()
+                .replace(/^at /, '')
+                .replace(/file:.*?:(\d+):\d+/, '$1')
+            )
+            .join(' < ');
+          const c = `NENÍ ČÍSLO ${k}: ${odkud}`;
+          if (!Z.chyby.includes(c)) Z.chyby.push(c);
+          return;
+        }
+        v = x;
+      }
+    });
+  }
+}
 const spi = (ms: number) => new Promise<void>(k => setTimeout(k, ms));
 /** Odhad, kolik minut by u toho strávil člověk. */
 let hrano = 0;
@@ -77,6 +114,7 @@ const Z = {
   dny: [] as any[],
   smrti: [] as any[],
   novinky: [] as [number, number, string][],
+  /** úkol: den, kdy ho splnil */ cile: {} as Record<string, number>,
   pouzito: {} as Record<string, number>,
   udal: {} as Record<string, number>,
   chyby: [] as string[]
@@ -120,7 +158,7 @@ function okna() {
     ui.close();
   }
 }
-setInterval(okna, 4);
+setInterval(() => (window as any).bezOken || okna(), 4);
 
 // ——— výbava ———
 const leky = () => S.inv.filter(s => it(s).hp && it(s).cat === 'leky').sort((a, b) => it(b).hp! - it(a).hp!);
@@ -647,6 +685,24 @@ async function schranky(byt?: number) {
     void G.search(b);
     await klid(400);
     cas(3.5);
+    // trezor: dokud je čím a šance za to stojí
+    if (b.tbl === 'trezor' && !G.c.boxes[b.id])
+      for (let i = 0; i < 6 && G.mode === 'volno' && G.floor === F; i++) {
+        const o = UM.trezor(G)
+          .filter(o => !o.no && (o.p ?? 100) > 15)
+          .sort((a, b) => (b.p ?? 100) - (a.p ?? 100))[0];
+        if (!o) break;
+        uz('trezor:' + o.id);
+        ui.close();
+        const ok = await G.trezorDo(b, o.id);
+        cas(4);
+        await pust();
+        if (!ok) continue;
+        void G.search(b, false, true);
+        await klid(400);
+        cas(3.5);
+        break;
+      }
     if (G.mode !== 'volno') return;
     const L = G.c.boxes[b.id];
     ui.close();
@@ -892,7 +948,7 @@ async function doma() {
   await dilna();
   await vareni();
   oblec();
-  for (const q of c.crew) if (!q.job || (q.job as string) === 'nic') q.job = r.pick(G.jobs()) as any;
+  for (const q of c.crew) if (!q.job || (q.job as string) === 'nic') q.job = r.pick(Object.keys(JOBS)) as any;
   // nástěnka
   for (const j of G.jobs2()) {
     if (!j.on && r.ch(0.7)) G.jobTake(j);
@@ -1210,6 +1266,8 @@ export async function hraj(o: { styl: Styl; dni: number; ms: number; seed: numbe
   while (performance.now() - T < o.ms && dayN() <= o.dni && Z.chyby.length < 25) {
     beh++;
     try {
+      hlidej();
+      for (const g of Object.keys(S.goals)) Z.cile[g] ??= dayN();
       if (beh % 6 === 0) await spi(1);
       if (G.mode === 'konec') {
         const posledniSmrt =

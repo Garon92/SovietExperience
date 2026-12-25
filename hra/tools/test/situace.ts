@@ -44,7 +44,7 @@ function obsad(s: (typeof SIT)[number]) {
   while (G.c.crew.length < 3) if (!G.recruit(null)) break;
   if (!s.kdo) return {};
   if (s.kdo === 'cizi' || s.kdo === 'znamy')
-    return { c: (s.kdo === 'znamy' && znami(R)) || novyClovek('t' + Math.floor(R() * 1e9), R, G.c.kraj || 'sever') };
+    return { c: (s.kdo === 'znamy' && znami(R, S.city + '/zkouska')) || novyClovek('t' + Math.floor(R() * 1e9), R, G.c.kraj || 'sever') };
   const q = G.c.crew[0];
   if (s.rys) q.rysy = [s.rys[0], ...(q.rysy || []).filter((x: string) => x !== s.rys![0])].slice(0, 3);
   return s.kdo === 'dva' ? { q, q2: G.c.crew[1] } : { q };
@@ -66,13 +66,13 @@ w.Zs = Z;
 /** Ukáže jednu situaci, vybere danou volbu a dojde až na konec. */
 async function jedna(s: any, k: any, i: number, v: Vol, konec: any, kdo: string) {
   priprav(v, k);
-  const x = { ...v, p: 100, ok: konec },
-    m = smi(x, G);
-  if (!m.ok) return void Z.nejde.push(kdo + ': ' + (m.proc || 'není vidět'));
   G.mode = 'volno';
   G.lock = false;
-  const kde = s.kde.find((q: string) => (q === 'dum' || q === 'vytah' || q === 'noc') === !!G.floor) || s.kde[0],
-    pred = JSON.stringify(S);
+  const x = { ...v, p: 100, ok: konec },
+    kde = s.kde.find((q: string) => (q === 'dum' || q === 'vytah' || q === 'noc') === !!G.floor) || s.kde[0],
+    m = smi(x, G, kde);
+  if (!m.ok) return void Z.nejde.push(kdo + ': ' + (m.proc || 'není vidět'));
+  const pred = JSON.stringify(S);
   let konecno = false;
   void ui.situace({ s: { ...s, o: s.o.map((q: any, j: number) => (j === i ? x : q)) }, k }, kde).then(
     () => (konecno = true),

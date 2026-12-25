@@ -1,31 +1,38 @@
 // Vysvětlivky: jedna plovoucí cedulka pro celé rozhraní. Najede se myší (prstem podržet) a řekne, co to je, kolik to dělá a co s tím.
 // Pravidla jsou dole v RULE: [výběr prvku, co o něm říct]. Bere se nejbližší prvek směrem ven, který něco umí říct.
-import { ohni } from '../core/rod';
+import { maDomov } from '../game/svet';
+import { jedlici } from '../game/domov';
+import { stavZdravi, lezi } from '../game/parta';
+import { rysJm } from '../game/lide';
+import { HORI, hori, jeTreba, paliva, hreje } from '../game/stanice';
+import { odkudKratce } from '../data/odkud';
+import { ohni, mn } from '../core/rod';
 import type { Ui } from './ui';
 import { prizen, boureDne, propusti, prehrati, svetloZ } from '../core/state';
-import { S, St, it, has, kg, maxKg, maxHp, maxAp, mod, need, lasts, temp, pocasi, hour, clamp, val } from '../core/state';
-import { Slot, Cat, QN } from '../data/items';
+import { S, St, it, has, kg, maxKg, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
+import { Slot, Cat } from '../data/items';
 import { UPR } from '../data/dilna';
 import { JM } from '../data/pojmenovane';
 import { uziti } from '../data/uziti';
-import { jidloZ, sytost, ucinkyJidla } from '../game/hrnec';
-import { ATTR, Attr, FOES, JOBS, MOD, MYRULES, PERKS, RULES, STATIONS, TRAIT, Trait, rank, RANKS } from '../data/rules';
+import { jidloZ, ucinkyJidla } from '../game/hrnec';
+import { ATTR, Attr, FOES, MOD, MYRULES, PERKS, RULES, STATIONS, TRAIT, Trait, rank, RANKS } from '../data/rules';
 import { DRUHY_NAJEZDU } from '../data/najezdy';
-import { KULOMET, RUCNE, STAVBY } from '../data/vyroba';
+import { KULOMET, RUCNE, STAVBY, KOPANI, LOZ_CS, Lozisko } from '../data/vyroba';
 import { cenaStroje } from '../game/vliv';
 import type { Stavba } from '../data/vyroba';
 import { CITIES } from '../data/cities';
 import { POV, rodem } from '../data/postava';
 import { SKILL, KAM as MIR, Part } from '../game/combat';
-import { worth } from '../game/people';
-import { hodiny, slunce, POCASI } from '../game/nebe';
+import { worth, znaJmeno } from '../game/people';
+import { hodiny, slunce, obloha, POCASI } from '../game/nebe';
 import { VENKU_D } from '../game/venku';
 import { AUT } from '../data/auta';
-import { radkyKraje } from '../game/pravidla';
+import { radkyKraje, venkuVydrzi } from '../game/pravidla';
 import { krajS } from '../core/state';
 import type { Unit } from '../game/units';
 import { hk } from '../game/game';
-import { ic, im, facts, qn, U, vw, vh, obr } from './kit';
+import { bytCs, cile, radkyCilu } from '../game/adresa';
+import { dni, ic, im, facts, qn, U, vw, vh, obr, imK } from './kit';
 import { ITEMS } from '../data/items';
 
 type Row = [string, string | number, (1 | -1 | 0)?];
@@ -48,6 +55,18 @@ const cas = (min: number) =>
 const hod = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 const key = (k: string) => `Klávesa ${k}`;
 
+/** Zhaslé tlačítko bez vlastní cedulky: co chybí, se pozná z ceny vedle něj. */
+function zhasle(e: HTMLElement): T | null {
+  if (!(e instanceof HTMLButtonElement) || !e.disabled) return null;
+  let L: HTMLElement[] = [];
+  for (let b = e.parentElement, i = 0; b && !L.length && i < 3; b = b.parentElement, i++) L = [...b.querySelectorAll('.c1.no')] as HTMLElement[];
+  const co = L.map(x => {
+    const i = (x.querySelector('[data-i]') as HTMLElement)?.dataset.i,
+      m = /(\d+)\s*\/\s*(\d+)/.exec(x.textContent || '');
+    return i && m ? `${+m[2] - +m[1]}× ${it(i).cs}` : '';
+  }).filter(Boolean);
+  return co.length ? { h: e.textContent!.trim(), p: `Chybí ${co.join(', ')}.` } : null;
+}
 export class Tip {
   private e = document.createElement('div');
   private at: HTMLElement | null = null;
@@ -60,7 +79,7 @@ export class Tip {
   private hold = 0;
   private eat = false;
   /** kde se naposledy kliklo: dokud se myš nehne, bublina mlčí, ať nezakryje, co se pod ní otevřelo */ private ticho: [number, number] | null = null;
-  free: { t: T; x: number; y: number } | null = null;
+  free: { t: T; x: number; y: number; bok: boolean; zive?: () => T | null } | null = null;
   constructor(public ui: Ui) {
     this.e.id = 'tip';
     this.e.className = 'dk';
@@ -77,7 +96,10 @@ export class Tip {
       this.ticho = null;
       if (e.pointerType === 'mouse') this.over(e.target as HTMLElement);
     });
-    r.addEventListener('pointerleave', () => this.hide());
+    r.addEventListener('pointerleave', () => {
+      this.ticho = null;
+      this.hide();
+    });
     // prstem: podržet; ťuknutí po podržení už nic nespustí
     r.addEventListener(
       'pointerdown',
@@ -144,6 +166,8 @@ export class Tip {
           if (r) return [e, r];
         }
       if (e.dataset.tt) return [e, { h: e.dataset.tt }];
+      const z = zhasle(e);
+      if (z) return [e, z];
     }
     return null;
   }
@@ -172,17 +196,20 @@ export class Tip {
     this.free = null;
     this.e.classList.remove('on');
   }
-  /** Cedulka u myši, pro věci nakreslené na plátně (města na mapě). */
-  say(t: T | null, x = this.x, y = this.y, bok = false) {
+  /** Cedulka u myši, pro věci nakreslené na plátně (města na mapě). `zive` ji drží aktuální, dokud svítí. */
+  say(t: T | null, x = this.x, y = this.y, bok = false, zive?: () => T | null) {
     if (!t) {
       if (this.free) this.hide();
       return;
     }
     this.at = null;
-    this.free = { t, x, y };
+    this.free = { t, x, y, bok, zive };
     this.html = this.draw(t);
     this.e.innerHTML = this.html;
     this.e.classList.add('on');
+    this.kMysi(x, y, bok);
+  }
+  private kMysi(x: number, y: number, bok: boolean) {
     // v boji stojí stranou, ať nezakrývá, kdo kde stojí
     if (bok) {
       const w = this.e.offsetWidth,
@@ -219,8 +246,20 @@ export class Tip {
   }
   /** Rozhraní se překresluje pod rukou: cedulka se drží toho, co je zrovna pod myší, a čísla v ní žijí. */
   frame(dt: number) {
-    if (!this.at || (this.tick -= dt) > 0) return;
+    if ((!this.at && !this.free?.zive) || (this.tick -= dt) > 0) return;
     this.tick = 0.3;
+    const F = this.free;
+    if (F) {
+      const t = F.zive!();
+      if (!t) return this.hide();
+      const h = this.draw(t);
+      if (h !== this.html) {
+        this.html = h;
+        this.e.innerHTML = h;
+        this.kMysi(F.x, F.y, F.bok);
+      }
+      return;
+    }
     let r = this.at.isConnected ? this.find(this.at) : null;
     if (!r) r = this.find(document.elementFromPoint(this.x, this.y) as HTMLElement);
     if (!r) return this.hide();
@@ -254,25 +293,13 @@ const KAM: Partial<Record<Slot, string>> = {
   zada: 'na záda',
   svetlo: 'světlo'
 };
-const KDE: Record<string, string> = {
-  srot: 'Kopej z haldy šrotu, vraky na dvoře.',
-  uhli: 'Kopej z uhelné haldy.',
-  cihly: 'Kopej z rozvalin.',
-  prkna: 'Rozeber nábytek, kopej z rozvalin.',
-  ocel: 'Dělá ji pec ze šrotu a uhlí.',
-  soucastky: 'Dělá je dílna na dvoře, zbydou i ze spotřebičů.',
-  drat: 'Dělá ho dílna na dvoře z oceli.',
-  hrebiky: 'Dělá je dílna na dvoře z oceli.',
-  zarovka: 'Dělá je elektrodílna, visí v bytech.',
-  elektronka: 'Dělá je elektrodílna, bývají v rádiích.'
-};
 const vec = (s: St, e: HTMLElement, t: Tip): T => {
   const d = it(s),
     F = facts(s).filter(f => (f !== d.hint && !/ kg$/.test(f)) || /nosnost/.test(f));
   const r: Row[] = [];
   for (const f of F) {
     const a = f.match(/^(\d+) akce$/),
-      k = a ? ['', 'jedna rána', a[1] + ' akcí'] : f.match(/^(.*?)\s+([+−]?[\d–]+.*)$/);
+      k = a ? ['', 'jedna rána', mn(+a[1], 'akce', 'akce', 'akcí')] : f.match(/^(.*?)\s+([+−]?[\d–]+.*)$/);
     if (!k) {
       r.push([f, '']);
       continue;
@@ -285,30 +312,43 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
       o[1] = (String(o[1])[0] === '+' || v < 0 ? sg(v) : String(Math.round(v * 10) / 10)) + u;
     } else r.push([k[1], k[2], k[2][0] === '−' ? (k[1] === 'záření' ? 1 : -1) : 0]);
   }
-  if (d.ammo) r.push(['náboje', `${ITEMS[d.ammo].cs}, máš ${has(S.inv, d.ammo)}`, has(S.inv, d.ammo) ? 0 : -1]);
+  if (d.ammo) {
+    const u = has(S.inv, d.ammo),
+      doma = has(S.store, d.ammo),
+      cizi = !!e.closest('.trd');
+    r.push(['střílí', ITEMS[d.ammo].cs.toLowerCase()]);
+    if (d.mag && !cizi) r.push(['nabito', `${s.z || 0} z ${d.mag}`]);
+    r.push(['u sebe máš', u, u || s.z ? 0 : -1]);
+    if (doma) r.push(['ve skladu', doma]);
+  }
   r.push(['váha', `${cs(Math.round(d.kg * s.n * 100) / 100)} kg`]);
   const tr = e.closest('.trd') && t.ui.kup,
     k = e.dataset.k?.[0];
   if (tr && k) r.push(['cena tady', cs(Math.round(worth(tr, s, k === 'a' || k === 'x') * 10) / 10)]);
-  else r.push(['cena', Math.round(val(s))]);
-  const own = t.G ? t.G.count(s.i) : 0;
+  else r.push(['hodnota', Math.round(val(s)) + ' ₽']);
+  // výkup platí jen část hodnoty, tak ať je vidět, kolik doopravdy
+  const vyk = e.querySelector('.hdn')?.textContent;
+  if (vyk) r.push([s.n > 1 ? 'dají za kus' : 'dají za to', vyk + ' ₽', 1]);
+  const own = t.G && !e.closest('.pas') ? t.G.count(s.i) : 0,
+    mam = d.slot && !e.closest('.pas') ? t.ui.misto(s) : undefined;
   if (!d.slot && !e.closest('.btv,.trd') && own) r.push(['doma i u sebe', own]);
   if (s.o && s.o > 4) r.push(['opotřebení', Math.round(s.o) + ' %', s.o > 45 ? -1 : 0]);
   for (const u of s.up || []) r.push([UPR[u].cs.toLowerCase(), UPR[u].t, 1]);
   if (d.ochr) r.push(['proti záření', d.ochr + ' %', 1]);
   const jidlo = s.i === 'esus' && s.u ? jidloZ(s) : null;
-  if (jidlo) {
-    r.unshift(['jídlo', sg(sytost(s))]);
-    for (const [a, b] of ucinkyJidla(jidlo)) r.push([a.toLowerCase(), b, 1]);
-  }
+  if (jidlo) for (const [a, b] of ucinkyJidla(jidlo)) r.push([a.toLowerCase(), b, 1]);
   const U = uziti(s.i);
   return {
-    ic: `<i class="ti">${im(s.i)}</i>`,
-    h: (jidlo ? jidlo.cs : d.cs) + (s.n > 1 ? ` ×${s.n}` : ''),
+    ic: `<i class="ti">${imK(s)}</i>`,
+    h: d.cs + (s.n > 1 ? ` ×${s.n}` : ''),
     s: s.jm ? 'má jméno' : qn(s) || (d.slot ? KAM[d.slot] : ''),
-    p: s.jm ? cap(JM[s.jm].t) + '.' : d.hint ? cap(d.hint) + '.' : KDE[s.i] || '',
-    r: U.length && !jidlo ? [...r, ['hodí se', U.slice(0, 3).join(', ')]] : r,
-    d: d.slot && t.ui.lepsi(s) && !e.closest('.vyf,.wp') ? '▲ lepší, než co máš na sobě' : ''
+    p: s.jm ? cap(JM[s.jm].t) + '.' : d.hint ? cap(d.hint) + '.' : '',
+    r: [
+      ...r,
+      ...(U.length && !jidlo ? [['hodí se', U.slice(0, 3).join(', ')] as [string, string]] : []),
+      ...(!s.jm && !d.slot && !jidlo ? [['kde vzít', odkudKratce(s.i)] as [string, string]] : [])
+    ],
+    d: d.slot && !e.closest('.vyf,.wp,.pas') && t.ui.lepsi(s) ? (mam ? '▲ lepší než ' + it(mam).cs : '▲ nic takového nemáš') : ''
   };
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -320,6 +360,9 @@ const CO: Record<string, [string, string, string]> = {
   nrg: ['Odpočinek', 'Ubývá, dokud jsi vzhůru.', 'Vyspi se doma. Pomůže i sgušonka nebo čaj.'],
   rad: ['Záření', 'Přibývá v kráterech, samo nezmizí.', 'Pomůže jód. Plynovka ho zastaví skoro celé.']
 };
+/** Proč teploty přibývá nebo ubývá: oheň, kamna, nebo jen teplé oblečení. */
+const hrejeCo = (G: Tip['G'], f: number) =>
+  f < -0.02 ? 'mrzneš' : G.fireNear() ? 'hřeje tě oheň' : hreje(G) ? 'hřejí tě kamna' : f > 0.02 ? 'v oblečení je ti teplo' : 'teplo drží';
 const potreba: Say = (e, t) => {
   const k = e.dataset.n as 'food' | 'water' | 'warm' | 'nrg' | 'rad',
     v = S[k],
@@ -333,7 +376,7 @@ const potreba: Say = (e, t) => {
     f = k === 'food' ? -tj : k === 'water' ? -tv : k === 'nrg' ? -tn : -tt,
     ved = prehrati(!!t.G.floor);
   if (k === 'warm') {
-    r.push(['tady', f > 0.02 ? 'ohříváš se' : f < -0.02 ? 'mrzneš' : 'drží se', f > 0.02 ? 1 : f < -0.02 ? -1 : 0]);
+    r.push(['tady', hrejeCo(t.G, f), f > 0.02 ? 1 : f < -0.02 ? -1 : 0]);
     if (f < 0) r.push(['vydrží', cas(v / -f), v / -f < 90 ? -1 : 0]);
   } else r.push(['vydrží', cas(v / -f), v / -f < 120 ? -1 : 0]);
   if (ved >= 1 && (k === 'warm' || k === 'water' || k === 'nrg'))
@@ -429,7 +472,7 @@ const sance = (u: Unit, t: Tip): T => {
         : { strelec: 'střílí', smecka: 'smečka', odstrel: 'odstřelovač', velitel: 'velí', zblizka: 'zblízka' }[f.ai],
     p: f.hod ? 'Umí házet. Hlídej si červený kruh.' : '',
     r,
-    d: F.my ? 'Klikni a udeříš.' : ''
+    d: F.coKlik(u)
   };
 };
 const POVAHA: Record<Trait, string> = {
@@ -470,84 +513,190 @@ const vyroba = (k: Stavba, t: Tip): T => {
   }
   return { h: d.cs, p: cap(d.h) + '.', r, d: RADY_STROJ[k] || (d.recs && !umi.length ? 'V tomhle kraji nemá co dělat.' : '') };
 };
+/** Co klik opravdu udělá. Když se k tomu jde, pravé tlačítko tam doběhne. */
+const klik = (co: string, beh = true) => `Klik: ${co}.` + (beh ? ' Pravé tlačítko: poběžíš.' : '');
 const znacka: Say = (e, t) => {
   let k = '';
   for (const [a, r] of t.ui.marks) if (r.e === e) k = a;
   if (!k) return null;
   const G = t.G,
-    m = t.ui.marks.get(k)!.m,
-    run = 'Klik: dojdi tam. Dvojklik: běž.';
+    m = t.ui.marks.get(k)!.m;
   if (k[0] === 'u' && k !== 'up') {
     const u = G.units.find(q => 'u' + q.id === k);
     if (u?.side === 'zly')
       return {
         h: m.l || '',
         r: [
-          ['životy', u.max],
+          ['životy', u.hp < u.max ? `${Math.max(1, Math.ceil(u.hp))} / ${u.max}` : u.max],
           ['jeho rána', `${Math.round(u.foe!.dmg[0] * u.k)}–${Math.round(u.foe!.dmg[1] * u.k)}`]
         ],
         d: u.vis ? 'Klik: začít boj, první tah máš ty.' : ''
       };
-    return { h: m.l || '', p: u?.npc?.trader ? 'Má věci na výměnu.' : 'Nevíš, jak se zachová.', d: 'Klik: promluvit.' };
+    const q = u?.side === 'druh' ? u.crew : undefined;
+    if (q) {
+      const [z, max] = stavZdravi(G, q);
+      return {
+        h: q.name,
+        p: lezi(q) ? 'Stůně a nebojuje.' : 'Jde s tebou.',
+        r: [
+          ['zdraví', `${z} z ${max}`, z > max * 0.6 ? 1 : -1],
+          ['úroveň', q.lvl]
+        ],
+        d: 'Klik: otevře kartu.'
+      };
+    }
+    const c = u?.npc?.c,
+      zna = !!u?.npc && znaJmeno(u.npc),
+      vz = c?.vz || 0;
+    return {
+      h: m.l || '',
+      p: u?.npc?.trader
+        ? 'Má věci na výměnu.'
+        : !zna
+          ? 'Nevíš, jak se zachová.'
+          : vz > 30
+            ? 'Vidí tě rád' + (c!.f ? 'a' : '') + '.'
+            : vz > 8
+              ? 'Máte se docela rádi.'
+              : vz < -30
+                ? 'Nemůže tě vystát.'
+                : vz < -8
+                  ? 'Moc ti nevěří.'
+                  : 'Znáte se od vidění.',
+      r: zna && c && !u!.npc!.trader ? c.zn.slice(0, 3).map(x => ['povaha', rysJm(x, c.f)] as Row) : undefined,
+      d: 'Klik: promluvit.'
+    };
   }
   if (k[0] === 'e' && k !== 'ex') {
     const [b, s] = k.slice(1).split('/').map(Number),
       h = G.c.houses[hk(b, s)];
+    if (m.ic === 'home') return { h: 'Domů', p: 'Po schodech až do tvého bytu.', r: proc(t, b + '/' + s + '/'), d: klik('jít až domů') };
     return {
       h: m.l || 'Vchod',
       p: h?.mine ? 'Vchod je tvůj.' : h ? (h.klid < 30 ? 'Dům je vzhůru, čekají tě.' : 'Tady už jsi byl.') : 'Tady jsi ještě nebyl.',
-      r:
-        h && !h.mine
+      r: [
+        ...proc(t, b + '/' + s + '/'),
+        ...((h && !h.mine
           ? [['klid', Math.round(h.klid) + ' %', h.klid < 30 ? -1 : 0], ...(h.rules || []).map(q => ['pravidlo', RULES[q].how.toLowerCase()] as Row)]
-          : [],
-      d: run
+          : []) as Row[]),
+        // čím je vchod cenný: kdo ho ovládne, smí stavět u těchhle ložisek
+        ...(h?.mine ? [] : lozU(G, b, s))
+      ],
+      d: klik('vejít dovnitř')
     };
   }
-  if (k[0] === 'd' && k !== 'dn') {
-    const d = G.lvl.doors.find(q => 'd' + q.id === k);
-    if (m.ic === 'home') return { h: 'Tvůj byt', p: 'Tady svítíš ty.', d: run };
+  if (k[0] === 'd' && k !== 'dn' && k !== 'domu') {
+    const d = G.lvl.doors.find(q => 'd' + q.id === k),
+      F = G.floor;
+    if (m.ic === 'home')
+      return { h: 'Tvůj byt', p: 'Tady svítíš ty.', d: G.isHome() ? klik(d?.open ? 'zavřít dveře' : 'otevřít dveře', false) : klik('jít domů') };
     return {
-      h: m.l || 'Dveře',
-      p: d?.brick ? 'Zazděné. Projít nejde.' : d?.open ? 'Otevřeno.' : d?.lock ? 'Zamčeno.' : 'Odemčeno.',
-      r:
-        d && d.lock && !d.open
+      h: (m.l || 'Dveře').split(' · ')[0],
+      p: d?.brick ? 'Zazděné. Prokopat nebo prorazit se ale dá.' : d?.open ? 'Otevřeno.' : d?.lock ? 'Zamčeno.' : 'Odemčeno.',
+      r: [
+        ...(d && F ? proc(t, [F.b.id, F.sec, F.f, d.flat].join('/')) : []),
+        ...((d && d.lock && !d.open && !d.brick
           ? [
               ['zámek', '▮'.repeat(d.lock)],
-              ['šperhák', G.lockChance(d) + ' %'],
+              ['drátem', G.lockChance(d) + ' %'],
               ['silou', G.crowChance(d) + ' %, rámus']
             ]
-          : [],
-      d: 'Klik: poslechnout si, co je za nimi.'
+          : []) as Row[])
+      ],
+      d: d?.open
+        ? 'Klik: zavřít dveře.'
+        : d?.brick
+          ? 'Klik: jak na ně.'
+          : d?.lock
+            ? 'Klik: zaklepat, odemknout nebo vyrazit.'
+            : 'Klik: zaklepat, nebo otevřít.'
     };
   }
-  if (k[0] === 'h') return { h: 'Halda', p: 'Dá se kopat rukama, nebo k ní postav rypadlo a kope samo.', d: run };
-  if (k[0] === 'm')
+  if (/^h\d/.test(k)) {
+    const h = G.yard?.heaps.find(q => k === 'h' + q.x + ',' + q.z),
+      nas = !!h && G.yard!.inZone(h.x + 1, h.z + 1);
+    return {
+      h: h ? LOZ_CS[h.k as Lozisko] : 'Halda',
+      p: nas ? 'Rukama to jde do skladu. Rypadlo hned vedle kope samo.' : 'Co nabereš, to si odneseš v batohu.',
+      r: h ? KOPANI[h.k][0].map(([i, n]) => [it(i).cs, n + '×'] as Row) : [],
+      d: klik('dojít tam a kopat', false)
+    };
+  }
+  if (/^m\d/.test(k)) {
+    const s = G.yard?.y.m.find(q => k === 'm' + q.id),
+      plny = m.ic === 'crate';
     return {
       h: m.l || '',
-      p: m.c.includes('p') ? 'Rozbitý stroj. Oprava stojí míň než nový.' : m.c === 'x' ? 'Kulometu docházejí náboje.' : 'Stroj zrovna stojí.',
-      d: 'Klik: ukázat, co mu chybí.'
+      p: plny
+        ? 'Víc se nevejde a pás stojí. Postav další sklad, nebo zásoby použij či prodej.'
+        : s?.po
+          ? 'Porucha. Dokud ji nevyřešíš, stroj stojí.'
+          : m.c.includes('p')
+            ? 'Rozbitý stroj. Oprava stojí míň než nový.'
+            : m.c === 'x'
+              ? 'Kulometu docházejí náboje.'
+              : 'Stroj zrovna stojí.',
+      d: plny ? 'Klik: co se do skladu vejde.' : s?.po ? 'Klik: co s ní.' : 'Klik: ukázat, co mu chybí.'
     };
-  if (k[0] === 'x') return { h: 'Rozebrat', p: 'Prázdný nábytek. Zbude z něj materiál.', d: run };
-  if (k[0] === 'b')
+  }
+  if (k[0] === 'x') {
+    const q = k.match(/:([a-z_]+?)\d/)?.[1] || '',
+      cizi = !!G.floor && !G.isHome(),
+      b = [...G.lvl.boxes, ...G.kRozebrani()].find(b => 'x' + b.id === k),
+      z = b && G.zRozebrani(b);
+    return {
+      h: q === 'sut' ? 'Odklidit suť' : b ? 'Rozebrat: ' + b.cs : 'Rozebrat',
+      p: cizi && q !== 'sut' ? 'Nadělá to rámus. A pozor, ať tě nikdo nevidí.' : '',
+      r: [
+        ...(z?.co || []).map(c => [ITEMS[c.i].cs, c.od === c.do ? String(c.od) : `${c.od}–${c.do}`] as Row),
+        ...(z ? [['trvá', z.min + ' min'] as Row] : []),
+        ...(z && !z.cele ? [['bez páčidla, sekery a hasáku', 'jen polovina', -1] as Row] : [])
+      ],
+      d: klik(q === 'sut' ? 'dojít tam a odklidit ji' : 'dojít tam a rozebrat to', false)
+    };
+  }
+  // sklad, ošetřovna a palanda ve vlastním bytě nejsou nic k prohledání
+  if (m.l === 'Sklad' && m.c === 'e')
+    return { h: 'Sklad', p: 'Společný pro celý tvůj domov. Bere z něj dílna, stavění i opravy.', d: 'Klik: batoh a sklad.' };
+  if (k[0] === 'b' && k !== 'bed')
     return {
       h: m.l || '',
       p:
-        m.ic === 'lock'
-          ? 'Trezor. Chce to klíč nebo šikovné ruce.'
-          : m.ic === 'crate'
-            ? 'Tady jsi už hledal, něco tam zbylo.'
-            : 'Ještě neprohledané.',
-      d: run
+        m.ic === 'bag'
+          ? 'Jsou v něm věci. Odnes si je, než přijde někdo jiný.'
+          : m.ic === 'safe'
+            ? 'Zamčený. Klikni a uvidíš, čím na něj a s jakou šancí.'
+            : m.ic === 'crate'
+              ? 'Tady jsi už hledal, něco tam zbylo.'
+              : m.ic === 'hrob'
+                ? 'Zapálíš tu svíčku, nebo budeš kopat. To druhé lidi neodpouštějí.'
+                : 'Ještě neprohledané.',
+      d: klik(
+        m.ic === 'bag'
+          ? 'dojít tam a vzít si je'
+          : m.ic === 'safe'
+            ? 'dojít k němu'
+            : m.ic === 'crate'
+              ? 'dojít tam a vzít si zbytek'
+              : m.ic === 'hrob'
+                ? 'co s ním'
+                : 'dojít tam a prohledat to'
+      )
     };
   const X: Record<string, [string, string]> = {
     up: ['Nahoru', 'Čím výš, tím silnější nájemníci i lepší kořist.'],
     dn: ['Dolů', ''],
     ex: ['Ven', 'Na dvůr.'],
+    ven: ['Ven', 'Po schodech až dolů. Když někoho uvidíš, zastavíš se.'],
+    domu: ['Domů', 'Po schodech až do tvého bytu.'],
     gift: ['Dárek', 'Pravidlo domu: nech u vchodu nějakou věc.'],
     bed: ['Postel', 'Vyspat se nebo počkat.'],
     set: ['Rozsvítit byt', 'Připojí byt k tvým: další postele a další okno.'],
     ponk: ['Dílna', 'Výroba a vylepšování výbavy.'],
-    vys: ['Vysílačka', 'Mapa země a cesty do dalších měst.']
+    vys: ['Vysílačka', 'Mapa země a cesty do dalších měst.'],
+    sici: ['Šicí stroj', 'Oděv, batohy a záplaty.'],
+    vch: ['Celý vchod', 'Schránky, sklep a co se dá s domem udělat.'],
+    mezera: ['Chybí pás', 'Tady se to přetrhlo a nic neprojede.']
   };
   if (k.startsWith('voz')) {
     const v = t.G.vozy?.L.get(k.slice(3));
@@ -556,7 +705,7 @@ const znacka: Say = (e, t) => {
       return {
         ic: ic(A.ic),
         h: A.cs,
-        p: v.vrak ? 'Vrak. Dá se opravit nebo odtáhnout domů.' : 'Tvoje. Odveze tebe i náklad.',
+        p: v.vrak ? 'Vrak. Když ho opravíš, je tvůj.' : 'Tvoje. Odveze tebe i náklad.',
         r: v.vrak
           ? [
               ['uveze', cs(A.bedny) + ' beden'],
@@ -567,7 +716,7 @@ const znacka: Say = (e, t) => {
               ['naloženo', Math.round(v.nak * 100) + ' %'],
               ['za den', A.km + ' km']
             ],
-        d: run
+        d: klik(v.vrak ? 'dojít k němu, co mu chybí' : 'dojít k němu, opravit ho nebo naložit')
       };
     }
   }
@@ -585,31 +734,142 @@ const znacka: Say = (e, t) => {
           ['trvá', d.min + ' min'],
           ...(d.dny ? (d.dny >= 1 ? [['znovu za', d.dny === 1 ? 'den' : d.dny + ' dny'] as Row] : []) : [['', 'jen jednou'] as Row])
         ],
-        d: ne ? '' : run
+        d: ne ? '' : klik('dojít tam a pustit se do toho')
       };
+  }
+  // schody: co hráče čeká nad ním a pod ním
+  if ((k === 'up' || k === 'dn') && G.floor) {
+    const F = G.floor;
+    return {
+      h: m.l || X[k][0],
+      p: X[k][1],
+      r: cile(G)
+        .map(c => ({ c, q: c.k.split('/').map(Number) }))
+        .filter(({ q }) => q[0] === F.b.id && q[1] === F.sec && (k === 'up' ? q[2] > F.f : q[2] < F.f))
+        .map(({ c }) => [bytCs(G, c.k), c.cs] as Row),
+      d: klik(k === 'up' ? 'jít nahoru' : 'jít dolů')
+    };
+  }
+  if (k === 'set') {
+    const novy = !maDomov(G.c);
+    return {
+      h: novy ? 'Zabydlet se tady' : X.set[0],
+      p: novy ? 'Tvůj domov v tomhle městě: postel, sklad a dvůr.' : X.set[1],
+      r: [
+        ...G.flatCost().map(([i, n]) => {
+          const m = G.count(i);
+          return [ITEMS[i].cs, `${m}/${n}`, m < n ? -1 : 0] as Row;
+        }),
+        ...(novy && G.floor ? lozU(G, G.floor.b.id, G.floor.sec, true) : [])
+      ],
+      d: klik(m.l === 'Rozsvítit byt' ? 'rozsvítit ho' : m.l === 'Zabydlet se' ? 'zabydlet se' : 'nejdřív vyřešit tohle', false)
+    };
+  }
+  if (k === 'gift') {
+    const s = G.darek();
+    return {
+      h: X.gift[0],
+      p: X.gift[1],
+      r: [s ? ['necháš', it(s).cs] : ['teď ne', 'nemáš co dát', -1]],
+      d: s ? klik('nechat to u vchodu', false) : ''
+    };
+  }
+  if (k.startsWith('kamna') && G.floor) {
+    const P = paliva(),
+      h = P.reduce((a, [i, n]) => a + (HORI[i] * n) / 60, 0);
+    return {
+      h: 'Kamna',
+      p: hori(G)
+        ? 'Hoří a hřejí.'
+        : jeTreba(G)
+          ? h
+            ? 'Vyhasla. Zatopíš, když se u ní ohřeješ nebo něco uvaříš.'
+            : 'Studená. Není čím topit.'
+          : 'Je teplo, topit není třeba.',
+      r: [...P.map(([i, n]) => [ITEMS[i].cs, String(n), n ? 0 : -1] as Row), ['vydrží', h > 72 ? dni(Math.floor(h / 24)) : Math.round(h) + ' h']],
+      d: 'Klik: ohřát se, 20 minut.'
+    };
   }
   const q =
     X[k] ||
-    (k.startsWith('kamna') || k.startsWith('sud')
-      ? ['Oheň', 'Ohřeje tě. Trvá to 20 minut.']
-      : k.startsWith('nas')
-        ? ['Nástěnka', 'Úkoly za odměnu, každý den nové.']
-        : null);
-  return q ? { h: m.l || q[0], p: q[1], d: run } : { h: m.l || '', d: run };
+    (k.startsWith('sud')
+      ? ['Oheň', 'Ohřeje tě, trvá to 20 minut. Dá se na něm i vařit.']
+      : k.startsWith('svar')
+        ? ['Oheň v sudu', 'Uvaříš na něm jako doma na kamnech.']
+        : k.startsWith('nas')
+          ? ['Nástěnka', 'Úkoly za odměnu, každý den nové.']
+          : k.startsWith('hrnec')
+            ? ['Hrnec', 'Z obyčejného jídla uvaří teplé a vydatnější.']
+            : k.startsWith('mpast')
+              ? ['Tvoje past', 'Sebereš ji a položíš jinde.']
+              : k.startsWith('past')
+                ? ['Cizí past', 'Když to nevyjde, sklapne. Obejít ji jde taky.']
+                : k.startsWith('tr')
+                  ? ['Trafostanice', 'Bez nich se město nerozsvítí.']
+                  : /^o\d/.test(k)
+                    ? ['Hoří', 'Uhas to dřív, než oheň přeskočí na další stroj.']
+                    : k.startsWith('zed')
+                      ? ['Probourat', 'Projdeš rovnou do vedlejšího pokoje. Slyší to celý dům.']
+                      : null);
+  // [co klik udělá, jestli jde pravým doběhnout]
+  const K: [RegExp, string, boolean?][] = [
+    [/^sud/, 'dojít tam a ohřát se'],
+    [/^svar/, 'dojít tam a vařit'],
+    [/^nas/, 'dojít tam a vybrat si'],
+    [/^hrnec/, 'vařit', false],
+    [/^mpast/, 'sebrat ji', false],
+    [/^past/, 'zkusit ji zneškodnit', false],
+    [/^tr\d/, 'dojít tam, co k ní chybí'],
+    [/^o\d/, 'běžet hasit', false],
+    [/^zed/, 'pustit se do ní', false],
+    [/^ex$/, 'vyjít ven'],
+    [/^ven$/, 'jít až ven'],
+    [/^domu$/, 'jít až domů'],
+    [/^bed$/, 'vybrat, na jak dlouho', false],
+    [/^ponk$/, 'co se dá vyrobit', false],
+    [/^sici$/, 'co se dá ušít', false],
+    [/^vys$/, 'zapnout ji', false],
+    [/^vch$/, 'co se dá se vchodem'],
+    [/^mezera$/, 'položit pás', false]
+  ];
+  const co = K.find(([x]) => x.test(k)),
+    d = co ? klik(co[1], co[2]) : klik('dojít tam', false);
+  return q ? { h: m.l || q[0], p: q[1], d } : { h: m.l || '', d };
 };
 const SIPKA: Record<string, [string, string]> = {
-  home: ['Domů', 'Tudy k tvému vchodu.'],
-  crate: ['Tip', 'Byt, o kterém jsi slyšel nebo máš v úkolu.'],
+  home: ['Domů', 'Dojdeš až do svého bytu.'],
+  crate: ['Tip', 'Byt, o kterém jsi slyšel.'],
+  dopis: ['Dopis', 'Někdo tu na něj čeká.'],
+  search: ['Něco najít', 'Někdo o to stojí.'],
+  coin: ['Dluh', 'Tady bydlí, kdo ti dluží.'],
+  crown: ['Pán kraje', 'Tady sídlí.'],
+  bag: ['Tvoje věci', 'Zůstaly tady.'],
+  quest: ['Něco zařídit', 'Máš tu víc věcí najednou.'],
   fire: ['Oheň', 'U sudů stávají lidé.'],
   skull: ['Nájezdníci', 'Jdou odtud.']
 };
+/** Proč do toho domu nebo bytu jít: dopis, tip, dluh… */
+/** Ložiska, u kterých by šlo stavět, kdyby vchod patřil hráči. */
+const lozU = (G: Ui['G'], b: number, s: number, dum = false): Row[] => {
+  const L = G.haldyU(b, s, dum);
+  return L.length
+    ? [[dum ? 'na dvoře' : 'ložisko', L.map(h => LOZ_CS[h.k].toLowerCase()).join(', ')]]
+    : dum
+      ? [['na dvoře', 'žádné ložisko', -1]]
+      : [];
+};
+const proc = (t: Tip, zac: string): Row[] =>
+  radkyCilu(
+    t.G,
+    cile(t.G).filter(q => (q.k + '/').startsWith(zac.endsWith('/') ? zac : zac + '/'))
+  );
 const TAG: Record<string, string> = {
   velkomesto: 'velké město',
   vesmir: 'kosmodrom, družice',
   armada: 'armáda, zbraně',
   jadro: 'atom',
   pristav: 'přístav',
-  ropa: 'ropa a plyn',
+  ropa: 'nafta a plyn',
   ocel: 'hutě',
   zima: 'krutá zima',
   hory: 'hory',
@@ -649,10 +909,35 @@ const zapis = (e: HTMLElement): T | null => {
     : null;
 };
 const RULE: [string, Say][] = [
+  // lístky v rohu: co chtějí, a kam přesně dovede pravé tlačítko
+  [
+    '#gl [data-li]',
+    (e, t) => {
+      const i = +e.dataset.li!,
+        k = t.ui.listky[i]?.(),
+        x = t.G.goals()[i],
+        d = 'Klik: všechny úkoly.' + (k ? ` Pravé tlačítko: ${k.t[0].toLowerCase()}${k.t.slice(1)}` : '');
+      if (e.dataset.tip) return { ...zapis(e)!, d };
+      if (!x || !e.textContent!.includes(x.cs)) return null;
+      return {
+        ic: ic(x.ic),
+        h: x.cs,
+        p: x.h ? cap(x.h) + '.' : '',
+        r: [
+          ...(x.n > 1 ? [['hotovo', `${Math.min(x.have(), x.n)} z ${x.n}`] as Row] : []),
+          ...t.G.naUkol(x.id).map(([i, n]) => [`${n}× ${ITEMS[i].cs.toLowerCase()}`, `máš ${t.G.count(i)}`, t.G.count(i) < n ? -1 : 1] as Row)
+        ],
+        d
+      };
+    }
+  ],
   ['[data-tip]', zapis],
+  ['.ib.x', () => ({ h: 'Zavřít', d: 'Jde to i klávesou Esc nebo pravým tlačítkem vedle okna.' })],
   [
     '.it[data-i], .im[data-i]',
     (e, t) => {
+      // výbava má svůj popis i s kvalitou a zásobníkem
+      if (e.closest('.wp .sl, .vyf .sl')) return null;
       const o = (e.closest('.it[data-i], .sl[data-i]') || e) as HTMLElement;
       return vec(stack(o), o, t);
     }
@@ -696,16 +981,20 @@ const RULE: [string, Say][] = [
     '.clk .w, .clk > div:nth-child(2)',
     (_, t) => {
       const d = hodiny(),
-        n = t.G.night() > 0.5,
+        e = slunce(),
+        h0 = hour(),
+        // po západu už se nestmívá, čeká se na ráno
+        den = d.up != null && h0 >= d.up && h0 < d.dark!,
+        n = e < -5,
         nb = pocasi(),
         pj = nb.sila > 0.25 && nb.druh ? (nb.druh === 'snih' && nb.sila > 0.4 ? 'vanice' : nb.druh) : '';
       return {
-        ic: ic(pj ? POCASI[pj][1] : n ? 'moon' : 'sun'),
-        h: pj ? POCASI[pj][0] : n ? 'Tma' : 'Světlo',
+        ic: ic(pj ? POCASI[pj][1] : obloha(e)),
+        h: pj ? POCASI[pj][0] : n ? 'Tma' : e > 4 ? 'Den' : 'Šero',
         r: [
           ...((d.up == null
             ? [['slunce', slunce(12.6) > 0 ? 'nezapadá' : 'nevychází']]
-            : [[n ? 'svítá v' : 'stmívá se v', hod(n ? d.up : d.dark!)]]) as Row[]),
+            : [[den ? 'stmívá se v' : 'svítá v', hod(den ? d.dark! : d.up)]]) as Row[]),
           ...(prizen('vedci') >= 2 && boureDne() > hour() ? [['dnes vánice od', hod(boureDne()), -1] as Row] : [])
         ],
         p: pj ? POCASI[pj][2] : n ? 'V noci chodí víc nepřátel a je zima.' : 'Ve dne vidíš dál a je tepleji.'
@@ -721,7 +1010,7 @@ const RULE: [string, Say][] = [
         h: 'Venku ' + cs(temp()) + '°',
         r: [
           ['oblečení stačí do', `${cs(Math.round(16 - mod('heat')))}°`, temp() < 16 - mod('heat') ? -1 : 1],
-          ['tady, kde stojíš', f > 0.02 ? 'ohříváš se' : f < -0.02 ? 'mrzneš' : 'teplo drží', f > 0.02 ? 1 : f < -0.02 ? -1 : 0],
+          ['tady, kde stojíš', hrejeCo(t.G, f), f > 0.02 ? 1 : f < -0.02 ? -1 : 0],
           ...(prehrati(!!t.G.floor) >= 1 ? [['vedro ubírá vodu', `+${Math.round(prehrati(!!t.G.floor) * 6)} %`, -1] as Row] : [])
         ]
       };
@@ -761,7 +1050,7 @@ const RULE: [string, Say][] = [
           d: key(k)
         };
       const v = vec(s, e, t);
-      v.r = v.r!.filter(x => x[0] !== 'váha' && x[0] !== 'cena');
+      v.r = v.r!.filter(x => x[0] !== 'váha' && x[0] !== 'hodnota');
       v.d = S.hold === (k === '1' ? 'zbran' : 'zbran2') ? 'Máš ji v ruce.' : `${key(k)}: vzít do ruky.`;
       return v;
     }
@@ -789,14 +1078,14 @@ const RULE: [string, Say][] = [
           ['vydrží', cas(S.light / z.k), S.light < 15 ? -1 : 0],
           [lampa ? 'kanystry benzínu' : 'náhradní baterie', b, b ? 0 : -1]
         ],
-        d: `${key('T')}: ${S.torch ? 'zhasnout' : 'rozsvítit'}.`
+        d: `${key('F')}: ${S.torch ? 'zhasnout' : 'rozsvítit'}.`
       };
     }
   ],
   [
     '.nb[data-a=bag]',
     () => {
-      const [m, w] = lasts();
+      const [m, w] = venkuVydrzi();
       return {
         ic: ic('bag'),
         h: 'Batoh a postava',
@@ -817,6 +1106,7 @@ const RULE: [string, Say][] = [
   ],
   ['.nb[data-a=map]', () => ({ ic: ic('map'), h: 'Mapa', p: 'Plán města a celý Svaz.', d: key('M') })],
   ['.nb[data-a=rest]', () => ({ ic: ic('moon'), h: 'Čas', p: 'Počkat hodinu nebo se vyspat.', d: key('N') })],
+  ['.nb[data-a=zapisnik]', () => ({ ic: ic('zapisnik'), h: 'Zápisník', p: 'Co máš rozdělané, co se stalo a kde se co bere.', d: key('J') })],
   // dům
   [
     '#dum .klid',
@@ -846,24 +1136,15 @@ const RULE: [string, Say][] = [
       return { ic: ic(r.ic), h: r.cs, p: r.how + '.', d: bad ? 'Zrovna ho porušuješ.' : 'Dodržuješ ho.' };
     }
   ],
-  [
-    '#gl .gl',
-    (e, t) => {
-      const i = [...e.parentElement!.children].indexOf(e),
-        g = [...t.G.goals()].concat(),
-        n = g[i];
-      const x = n && e.textContent!.includes(n.cs) ? n : null;
-      return x
-        ? { ic: ic(x.ic), h: x.cs, p: x.h ? cap(x.h) + '.' : '', r: x.n > 1 ? [['hotovo', `${Math.min(x.have(), x.n)} z ${x.n}`]] : [] }
-        : { ic: ic('quest'), h: 'Úkol z nástěnky', p: 'Hotový odevzdej u nástěnky na dvoře.' };
-    }
-  ],
   ['.mk', znacka],
   [
     '.ptr',
-    e => {
-      const k = e.dataset.k || '';
-      return SIPKA[k] ? { ic: ic(k), h: SIPKA[k][0], p: SIPKA[k][1] } : null;
+    (e, t) => {
+      const k = e.dataset.k || '',
+        i = [...e.parentElement!.querySelectorAll('.ptr')].indexOf(e);
+      return SIPKA[k]
+        ? { ic: ic(k), h: SIPKA[k][0], p: SIPKA[k][1], r: t.ui.sipky[i]?.[5] as Row[] | undefined, d: k === 'skull' ? undefined : 'Klik: dojít tam.' }
+        : null;
     }
   ],
   // boj
@@ -921,12 +1202,23 @@ const RULE: [string, Say][] = [
         ic: ic(k.ic),
         h: k.cs,
         p: k.t,
-        r: [['stojí', k.ap + ' akcí'], ['znovu za', k.cd + ' tahy'], ...(F?.cd ? [['ještě čekáš', F.cd + ' tahy', -1] as Row] : [])]
+        r: [
+          ['stojí', mn(k.ap, 'akce', 'akce', 'akcí')],
+          ['znovu za', mn(k.cd, 'tah', 'tahy', 'tahů')],
+          ...(F?.cd ? [['ještě čekáš', mn(F.cd, 'tah', 'tahy', 'tahů'), -1] as Row] : [])
+        ]
       };
     }
   ],
   ['[data-a=end]', () => ({ h: 'Konec tahu', p: 'Zbylé akce propadnou a hrají oni.', d: key('mezerník') })],
-  ['[data-a=flee]', () => ({ h: 'Utéct', p: 'Jde to u dveří, na schodech, nebo když jsou daleko.', r: [['stojí', '2 akce']] })],
+  [
+    '[data-a=flee]',
+    e => ({
+      h: 'Utéct',
+      p: 'Uvnitř dveřmi nebo po schodech, venku když jsou aspoň deset kroků daleko.',
+      r: [['stojí', '2 akce'], ...(e.dataset.ne ? [['teď ne', e.dataset.ne, -1] as Row] : [])]
+    })
+  ],
   // batoh
   [
     '.btv .tb[data-c]',
@@ -1029,7 +1321,7 @@ const RULE: [string, Say][] = [
         };
       }
       if (k.startsWith('Jídlo'))
-        return { ic: ic('food'), h: 'Jídlo celkem', p: 'Doma i v batohu. Každý člověk sní jedno denně.', r: [['lidí', c.crew.length]] };
+        return { ic: ic('food'), h: 'Jídlo celkem', p: 'Doma i v batohu. Každý z party sní jedno denně.', r: [['strávníků', jedlici(c).length]] };
       return null;
     }
   ],
@@ -1050,39 +1342,9 @@ const RULE: [string, Say][] = [
       const n = t.ui.kdo;
       return n?.known
         ? { ic: ic(TRAIT[n.trait][1]), h: cap(TRAIT[n.trait][0]), p: POVAHA[n.trait] }
-        : { ic: ic('dice'), h: 'Povaha', p: 'Poznáš ji, až mu něco dáš nebo se zeptáš.' };
+        : { ic: ic('dice'), h: 'Povaha', p: 'Poznáš ji, až něco dáš nebo se zeptáš.' };
     }
   ],
-  [
-    '[data-o=hrozit]',
-    () => ({
-      ic: ic('threat'),
-      h: 'Pohrozit',
-      p: 'Buď dá všechno, nebo se začne prát.',
-      r: [
-        ['pomáhá', 'Síla, zbraň v ruce'],
-        ['škodí', 'drsná povaha', -1]
-      ]
-    })
-  ],
-  [
-    '[data-o=nabrat]',
-    (_, t) => ({
-      ic: ic('people'),
-      h: 'Vzít ho domů',
-      p: 'Bude u tebe pracovat a jíst.',
-      r: [
-        ['pomáhá', 'Výřečnost, dárky, dobrá nálada'],
-        ['volné postele', t.G.beds(), t.G.beds() > 0 ? 1 : -1]
-      ]
-    })
-  ],
-  ['[data-o=ptat]', () => ({ ic: ic('search'), h: 'Zeptat se', p: 'Prozradí tip na byt. Lhář si vymýšlí.' })],
-  ['[data-o=dat]', () => ({ ic: ic('food'), h: 'Dát jídlo', p: 'Zlepší mu náladu, líp se pak domluvíte.' })],
-  ['[data-o=zvonit]', () => ({ ic: ic('bell'), h: 'Zazvonit', p: 'Zjistíš, jestli někdo je doma. V domech s pravidlem povinné.' })],
-  ['[data-o=drat]', () => ({ ic: ic('lock'), h: 'Šperhák', p: 'Potichu. Drát se může zlomit.', r: [['pomáhá', 'Mrštnost']] })],
-  ['[data-o=pacidlo]', () => ({ ic: ic('crow'), h: 'Silou', p: 'Rychle, ale slyší to celý dům.', r: [['pomáhá', 'Síla, páčidlo, sekera']] })],
-  ['[data-o=klice]', () => ({ ic: ic('key'), h: 'Svazek klíčů', p: 'Otevře jistě a potichu. Jeden svazek na jedny dveře.' })],
   [
     '.trd [data-d=hagg]',
     () => ({ ic: ic('conv'), h: 'Smlouvat', p: 'Vyjde: spokojí se s míň. Nevyjde: urazí se, počtvrté odejde.', r: [['pomáhá', 'Výřečnost']] })

@@ -1,0 +1,133 @@
+// Okno Čas: jedním posuvníkem se určí, jak dlouho čekat nebo spát, a hned je vidět, co to bude stát.
+import type { Ui } from './ui';
+import { S, clamp, has, prizen, stranka, temp } from '../core/state';
+import { domuPak } from '../game/misto';
+import { hori, jeTreba, paliva, tady } from '../game/stanice';
+import { maDomov } from '../game/svet';
+import { ic } from './kit';
+import { audio } from '../audio/audio';
+import { T } from './rozhovor';
+/** „2 h 30 min“ */
+const trva = (h: number) => {
+  const m = Math.round(h * 60);
+  return [m >= 60 ? `${Math.floor(m / 60)} h` : '', m % 60 ? `${m % 60} min` : ''].filter(Boolean).join(' ');
+};
+const hodCs = (t: number) => `${Math.floor((t % 1440) / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+export function casOkno(ui: Ui) {
+  const G = ui.G,
+    doma = G.isHome(),
+    safe = doma || (G.vKostele() && prizen('verici') >= 2),
+    pytel = !safe && (has(S.inv, 'spacak') > 0 || S.a.vyd >= 8),
+    dang = G.hrozi(),
+    kdoTu = dang ? `Je tu ${dang.name || dang.foe!.cs}. ` : '',
+    kam = tady(G, 'kamna'),
+    wood = hori(G) || !jeTreba(G) || paliva().some(x => x[1] > 0),
+    hod = (S.t % 1440) / 60,
+    den = hod >= 5 && hod < 19,
+    // nahoru na celé minuty, ať „do rána“ neskončí v 5:59
+    doRana = Math.ceil(((30 - hod) % 24 || 24) * 60) / 60,
+    doVecera = Math.ceil((20 - hod) * 60) / 60,
+    KDE = safe
+      ? !doma || !jeTreba(G) || (wood && kam)
+        ? ['teplo a bezpečí', 1]
+        : G.tok({ rest: true })[2] <= 0
+          ? ['bezpečí, a v oblečení ti zima nebude', 1]
+          : [kam ? 'bezpečí, ale není čím topit' : 'bezpečí, ale zima', 0]
+      : [
+          pytel
+            ? (temp() > 4 ? 'zima ti nebude' : has(S.inv, 'spacak') ? 've spacáku nezmrzneš' : 'mráz vydržíš') + ', bezpečí to není'
+            : G.floor
+              ? G.mojePatro()
+                ? 'na schodech, doma je bezpečí'
+                : 'cizí dům, na vlastní riziko'
+              : 'venku, na vlastní riziko',
+          -1
+        ];
+  let h = den ? 1 : clamp(doRana, 0.5, 12);
+  const w = ui.win('rest', `<div class="cas"></div>`),
+    e = w.querySelector('.cas') as HTMLElement;
+  /** Jak na tom hráč bude: jídlo, voda, teplo a odpočinek po čekání nebo po spánku. */
+  const potom = (spat: boolean) => {
+    const u = G.tok({ rest: true, fire: spat && safe && !doma, pytel: spat && pytel }).map(x => x * h * 60);
+    return [
+      S.food - u[0],
+      S.water - u[1],
+      S.warm - u[2],
+      S.nrg + h * (spat ? (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1) : stranka('spi') ? 14 : 7)
+    ].map(v => clamp(v, 0, 100));
+  };
+  const cisla = () => {
+    const a = potom(false),
+      b = potom(true),
+      R: [string, string, number][] = [
+        ['food', 'jídlo', S.food],
+        ['water', 'voda', S.water],
+        ['warm', 'teplo', S.warm],
+        ['moon', 'odpočinek', S.nrg]
+      ];
+    return R.map(([i, t, ted], k) => {
+      const v = Math.round(k === 3 ? b[k] : Math.min(a[k], b[k])),
+        zle = v < 12 && v < ted;
+      return `<div class="${zle ? 'zle' : ''}" ${T(
+        t,
+        k === 3
+          ? Math.round(a[3]) < v
+            ? 'Když to prospíš. Čekání vynese míň: ' + Math.round(a[3]) + '.'
+            : 'Odpočineš si, i když budeš jen čekat.'
+          : zle
+            ? 'Tolik nevydržíš, nejdřív něco udělej.'
+            : '',
+        [
+          ['teď', Math.round(ted)],
+          ['potom', v, zle ? -1 : 0]
+        ] as any
+      )}>${ic(i)}<span>${Math.round(ted)}</span><i></i><b>${v}</b></div>`;
+    }).join('');
+  };
+  const draw = () => {
+    const chip = (t: string, n: number) =>
+      n >= 0.5 && n <= 16 ? `<button data-n="${n}" class="${Math.abs(n - h) < 0.02 ? 'on' : ''}">${t}</button>` : '';
+    e.innerHTML = `<h2>${ic('clock')}ČAS</h2>
+    <div class="cash"><b>${trva(h)}</b><span>teď ${hodCs(S.t)}, potom ${hodCs(S.t + h * 60)}</span></div>
+    <input type="range" min=".5" max="16" step=".5" value="${h}" aria-label="Jak dlouho">
+    <div class="casc">${chip('hodina', 1)}${den ? chip('do večera', doVecera) : ''}${chip('do rána', doRana)}${chip('8 hodin', 8)}</div>
+    <div class="casu">${cisla()}</div>
+    <div class="casb"><button class="bt" data-jdi="cekat" ${dang ? 'disabled' : ''} ${T('Počkat', dang ? kdoTu + 'Teď ne.' : 'Čas běží, dvůr pracuje. Když ti dojde jídlo, voda nebo teplo, nebo někdo přijde, čekání skončí.', [])}>${ic('wait')}Počkat</button>
+    <button class="bt ${(KDE[1] as number) < 0 && maDomov(G.c) && !doma ? '' : 'g'}" data-jdi="spat" ${dang ? 'disabled' : ''} ${T('Spát', dang ? kdoTu + 'Teď ne.' : KDE[0] + '. Doma tě vzbudí siréna, když někdo přijde na dvůr.', [])}>${ic('bed')}Spát</button></div>
+    <p class="${(KDE[1] as number) > 0 ? 'ok' : (KDE[1] as number) < 0 ? 'zle' : ''}">${dang ? kdoTu + 'Teď nejde čekat ani spát.' : 'Spánek: ' + KDE[0]}</p>
+    ${!doma && !dang && maDomov(G.c) ? `<button class="bt mal ${(KDE[1] as number) < 0 ? 'g' : ''}" data-jdi="domu" ${T('Spát doma', 'Dojdeš ke své posteli a pak si vybereš, jak dlouho.')}>${ic('home')}Spát doma</button>` : ''}
+    ${doma && kam ? `<button class="bt mal" data-jdi="ohrat" ${T('Ohřát se u kamen', !wood ? 'Není čím topit. Chce to dřevo nebo uhlí.' : S.warm > 96 ? 'Zima ti není.' : 'Dvacet minut u ohně.', [])} ${wood && S.warm <= 96 ? '' : 'disabled'}>${ic('fire')}Ohřát se u kamen, 20 min</button>` : ''}`;
+  };
+  draw();
+  const nastav = (n: number) => {
+    h = clamp(n, 0.5, 16);
+    draw();
+  };
+  w.addEventListener('input', ev => {
+    const x = ev.target as HTMLInputElement;
+    if (x.type !== 'range') return;
+    h = +x.value;
+    // posuvník se nepřekresluje pod rukou, jen čísla kolem něj
+    e.querySelector('.cash')!.innerHTML = `<b>${trva(h)}</b><span>teď ${hodCs(S.t)}, potom ${hodCs(S.t + h * 60)}</span>`;
+    e.querySelector('.casu')!.innerHTML = cisla();
+    for (const b of e.querySelectorAll<HTMLElement>('[data-n]')) b.classList.toggle('on', Math.abs(+b.dataset.n! - h) < 0.02);
+  });
+  w.addEventListener('click', ev => {
+    const q = (s: string) => (ev.target as HTMLElement).closest(s) as HTMLButtonElement | null;
+    ev.stopPropagation();
+    let x = q('[data-n]');
+    if (x) {
+      audio.sfx('click');
+      return nastav(+x.dataset.n!);
+    }
+    x = q('[data-jdi]');
+    if (!x || x.disabled) return;
+    ui.close();
+    if (x.dataset.jdi === 'domu') return void domuPak(G as any, () => casOkno(ui));
+    if (x.dataset.jdi === 'ohrat') return void G.warmUp();
+    if (x.dataset.jdi === 'spat') return void G.sleep(h);
+    const [n, proc] = G.pockej(h);
+    G.look2();
+    ui.toast(proc ? `Po ${trva(Math.max(1 / 60, n))} konec: ${proc}` : trva(h) + ' pryč', 'clock', proc ? -1 : 0);
+  });
+}

@@ -3,10 +3,11 @@ import { hash } from './rng';
 import { rodPodle } from './rod';
 import { ITEMS, Item, Slot, QN } from '../data/items';
 import { Attr, Mod, PERKS, MYRULES } from '../data/rules';
-import { BODY, CESTY, DOV, Dov, DOVN, POV, SCH, STR } from '../data/postava';
+import { BODY, CESTY, DOV, Dov, DOVN, POV, SCH, STR, zFotky } from '../data/postava';
 import { UCINKY } from '../data/ucinky';
 import { MESTO } from '../data/cities';
 import { slozeny } from '../data/dilna';
+import { receptZ } from '../data/kuchyne';
 import { JM } from '../data/pojmenovane';
 import { KRAJ } from '../data/kraje';
 import { STUPNE_F } from '../data/moc';
@@ -24,6 +25,7 @@ export interface St {
   up?: string[];
   /** pojmenovaná věc */ jm?: string;
   /** co je v ešusu, nahrávka na kazetě… */ u?: string[];
+  /** zamčená: neprodat, nerozebrat, nezahodit */ zam?: 1;
 }
 /** Podoba: z těchhle voleb skládačka obličejů vyrobí fotku do pasu. */
 export interface Tvar {
@@ -77,6 +79,14 @@ export interface Clovek {
   dov: Partial<Record<Dov, number>>;
   /** recept už prozradil */ rec?: 1;
   mrtvy?: 1;
+  /** co má dneska v ranci: [den, věci, rubly, nálada, co se spolu dělo, kolik dostal darů] */ dnes?: [
+    number,
+    St[],
+    number,
+    number,
+    Record<string, number>,
+    number
+  ];
 }
 /** Parťák: člověk, který jde s hráčem nebo pro něj pracuje doma. */
 export interface Crew {
@@ -122,6 +132,7 @@ export interface House {
   sklep?: number;
   schr?: number;
   /** jeden klíč už otevřel celý vchod */ klic?: number;
+  /** s kolika svazky klíčů už hráč které dveře zkusil */ kl?: Record<string, number>;
   /** kolik bytů tu hráč vybral, jestli se tu bojovalo a jestli už našel schovku */ vybr?: number;
   boj?: 1;
   schov?: 1;
@@ -151,6 +162,8 @@ export interface Ukol {
   h: number;
   mesto: string;
   key?: string;
+  /** adresa a komu je dopis: píše se i z jiného města */ kde?: string;
+  pro?: string;
   od: number;
   do?: number;
   /** hotovo, člověk přijde poděkovat */ hot?: 1;
@@ -168,15 +181,19 @@ export interface City {
   dead: Record<string, 1>;
   seen: string;
   stations: Record<string, number>;
+  /** ve kterém bytě která stanice stojí */ stan?: Record<string, string>;
+  /** do kdy hoří kamna a na kolik dní má generátor benzín */ topi?: number;
+  benz?: number;
   puts: Record<string, Put[]>;
   crew: Crew[];
   day: number;
   trail: P2[];
-  tips: { key: string; ic: string; bad?: boolean }[];
+  /** označené byty; co = co tam má být, bad = kdo to řekl, lhal */ tips: { key: string; ic: string; bad?: boolean; co?: string }[];
   news: string[];
   raid: number;
   met: Record<string, number>;
-  gone?: Record<string, 1>;
+  /** co zmizelo: 1 = nic nezbylo, 2 = po stromu zůstal pařez */ gone?: Record<string, 1 | 2>;
+  /** adresáti dopisů: byt → kdo tam bydlí */ adr?: Record<string, string>;
   board?: Job[];
   bday?: number;
   yard?: YardS;
@@ -193,6 +210,7 @@ export interface City {
   /** kolik vydělal prodej */ kasa?: number;
   /** ložiska: druh, místo, vydatnost */ loz?: [string, number, number, number][];
   /** nejvýš tolik kusů pustí sklad dovnitř */ lim?: Record<string, number>;
+  /** o čem už hráč ví, že se to do skladu nevejde */ plno?: string[];
   /** co dvůr přidá do skladu za minutu, když tu hráč není; tokV = dávek výzkumu */ tok?: Record<string, number>;
   tokV?: number;
   /** čísla města 0 až 100 */ cis?: Record<Cislo, number>;
@@ -218,6 +236,7 @@ export interface City {
   vyhlD?: number;
   /** kde sídlí pán kraje: 'dům/vchod'; prázdné = nikde */ sef?: string;
   /** co po vyřešených problémech ve městě zůstalo: [věc, x, z, otočení] */ nove?: [string, number, number, number][];
+  /** hroby, na kterých hoří hráčova svíčka: 'x/z' */ svicky?: string[];
 }
 export interface ProbS {
   id: string;
@@ -376,13 +395,20 @@ export interface YardS {
 }
 /** Úkol z nástěnky. */ export interface Job {
   id: string;
-  k: 'sezen' | 'zabij' | 'byt';
+  k: 'sezen' | 'zabij' | 'byt' | 'oprav';
   i: string;
   n: number;
   h: number;
   r: St[];
   on?: boolean;
   key?: string;
+  /** číslo domu ze starších her */ no?: number;
+  /** adresa a adresát: úkol se píše i v zápisníku, když je hráč v jiném městě */ kde?: string;
+  kdo?: string;
+  /** kdo lístek napsal */ od?: string;
+  /** hodnota práce: podle ní je odměna i zkušenost */ hod?: number;
+  /** k věcem i tolik rublů */ rub?: number;
+  /** ve městě je toho málo, proto víc platí */ mal?: 1;
 }
 export interface Save {
   v: 3;
@@ -391,7 +417,8 @@ export interface Save {
   // ——— postava ———
   zena?: boolean;
   tvar: Tvar;
-  /** hotová fotka z pasu (data URL) */ foto?: string;
+  /** hotová fotka (data URL) */ foto?: string;
+  /** co na sobě měl hráč, když se fotil */ fotoK?: string;
   /** rodný kraj */ rod: string;
   str: string[];
   dov: Record<Dov, number>;
@@ -451,10 +478,20 @@ export interface Save {
   /** co má přijít později: příhoda, den, s kým */ navaz?: { id: string; den: number; kdo?: string }[];
   /** pes, kočka */ zver?: string[];
   /** kolik čísel k trezorům zná */ kody?: number;
+  /** kde hráč při uložení stál: město a políčko, uvnitř i dům, vchod a patro */ kde?: {
+    m: string;
+    x: number;
+    z: number;
+    r: number;
+    b?: number;
+    s?: number;
+    f?: number;
+  };
   /** koho hráč veze a kam */ vezu?: { id: string; kam: string }[];
   /** auta: kde stojí, v jakém jsou stavu, co vezou */ auta?: any[];
   /** ekonomika: den, zásoby, otřesy */ svaz?: any;
   /** rozsvícená města: který den */ svit?: Record<string, number>;
+  /** do kdy je nebe čisté: večer, kdy se město rozsvítí */ jasno?: number;
   /** co hráč ví o cenách: město → [den, dvanáct znaků] */ cenik?: Record<string, [number, string]>;
   krivky?: Record<string, [number, string]>;
   /** známé otřesy */ zpr?: string[];
@@ -475,6 +512,13 @@ export interface Save {
   vyzN?: Record<string, number>;
   /** města, frakce, velké stavby, pětiletky */ moc: MocS;
   /** uložené kusy dvora */ sablony?: Sablona[];
+  /** kolik čeho chce hráč nosit u sebe */ nosit?: Record<string, number>;
+  /** recept, na který hráč shání věci */ pin?: string;
+  /** druhy věcí, které už měl v ruce */ znam?: string[];
+  /** věc na úkol → kolik skříní, kde bývá, bylo prohledáno marně */ marne?: Record<string, number>;
+  /** ranní zprávy: den, nadpis, řádky */ zpravy?: [number, string, string[]][];
+  /** batoh se srovná sám, když hráč přijde domů */ samo?: 1;
+  /** druhy věcí pod zámkem */ zamky?: string[];
   /** komu hráč dluží a do kterého dne */ dluhy?: { kdo: string; kolik: number; do: number; mesto: string; den?: number }[];
 }
 export const hook = { /** těsně před uložením */ pred: () => {}, saved: () => {}, /** nová hra nebo načtená */ nacteno: () => {} };
@@ -521,6 +565,15 @@ export function srovnej(q: any): Save | null {
   // tlačítko „Materiál do skladu“ kdysi hromádky vyprázdnilo; hráč za ně dostane náhradu
   for (const x of s.store || []) if (!(x.n > 0)) x.n = 8;
   s.inv = (s.inv || []).filter(x => x.n > 0);
+  // věc, kterou hra už nezná, by shodila batoh, sklad i boj
+  const zna = (x: any) => !x || !x.i || !!ITEMS[x.i];
+  s.inv = s.inv.filter(zna);
+  s.store = (s.store || []).filter(zna);
+  for (const k in s.eq as any) if (!zna((s.eq as any)[k])) delete (s.eq as any)[k];
+  for (const c of [...(s.parta || []), ...Object.values(s.cities).flatMap(c => c.crew || [])] as any[])
+    for (const k in c.eq || {}) if (!zna(c.eq[k])) delete c.eq[k];
+  // auto na trase kdysi vozilo jen jeden druh zboží
+  for (const t of s.trasy || []) if (typeof t.nak?.[0] === 'string') t.nak = [t.nak];
   for (const c of Object.values(s.cities)) c.kraj ??= MESTO[c.id.split(/[~#]/)[0]]?.kraj || 'stred';
   if (old) s.pts = (s.pts || 0) + 6; // nová postava má o šest bodů víc než stará
   return s;
@@ -543,11 +596,33 @@ const IDB = {
       q.onerror = () => no(q.error);
     }));
   },
-  async put(k: string, v: string) {
+  /** Zapíše a počká, až je to opravdu na disku. Vrátí, jestli se to povedlo. */
+  async put(k: string, v: string | null): Promise<boolean> {
     try {
       const d = await this.open();
-      d.transaction('hra', 'readwrite').objectStore('hra').put(v, k);
-    } catch {}
+      return await new Promise(ok => {
+        const t = d.transaction('hra', 'readwrite'),
+          o = t.objectStore('hra');
+        if (v === null) o.delete(k);
+        else o.put(v, k);
+        t.oncomplete = () => ok(true);
+        t.onerror = t.onabort = () => ok(false);
+      });
+    } catch {
+      return false;
+    }
+  },
+  async klice(): Promise<string[]> {
+    try {
+      const d = await this.open();
+      return await new Promise(ok => {
+        const q = d.transaction('hra').objectStore('hra').getAllKeys();
+        q.onsuccess = () => ok(q.result.map(String));
+        q.onerror = () => ok([]);
+      });
+    } catch {
+      return [];
+    }
   },
   async get(k: string): Promise<string | null> {
     try {
@@ -597,6 +672,41 @@ export const zalohy = async () =>
   (await Promise.all([0, 1, 2].map(async i => cti(await IDB.get('den' + i)))))
     .filter((s): s is Save => !!s && s.seed === S?.seed)
     .sort((a, b) => b.t - a.t);
+/** Některé prohlížeče zálohy nedovolí (třeba v soukromém okně), odložené hry pak drží běžné úložiště. */
+const STRANOU = 'sovietexperience.svet';
+const stranou = (): string[] => {
+  try {
+    return Object.keys(localStorage).filter(k => k.startsWith(STRANOU));
+  } catch {
+    return [];
+  }
+};
+/** Odloží hru stranou, aby ji nová nepřepsala. Každý svět je tam jednou, vždycky ten poslední stav. */
+export const odloz = async (s: Save | null | undefined): Promise<boolean> => {
+  if (!s) return false;
+  const j = JSON.stringify(s);
+  if (await IDB.put('svet' + s.seed, j)) return true;
+  try {
+    localStorage.setItem(STRANOU + s.seed, j);
+    return true;
+  } catch {
+    return false;
+  }
+};
+/** Odložené hry kromě té rozehrané, od naposledy hrané. */
+export const odlozene = async (krome?: number): Promise<Save[]> =>
+  [
+    ...(await Promise.all((await IDB.klice()).filter(k => k.startsWith('svet')).map(async k => cti(await IDB.get(k))))),
+    ...stranou().map(k => cti(ctiKlic(k)))
+  ]
+    .filter((s): s is Save => !!s && s.seed !== krome)
+    .sort((a, b) => (b.last || 0) - (a.last || 0));
+export const zahodHru = (seed: number) => {
+  try {
+    localStorage.removeItem(STRANOU + seed);
+  } catch {}
+  return IDB.put('svet' + seed, null);
+};
 /** Hra jako text do souboru a zpátky. */
 export const naText = () => {
   save();
@@ -612,10 +722,20 @@ export const wipe = () => {
   void IDB.put('ted', '');
 };
 const SLOZ = new Map<string, Item>();
+/** Jídlo z hrnce: jmenuje se podle receptu a zasytí podle toho, co do něj přišlo. */
+const uvarene = (u: string[]): Item => {
+  const k = 'esus|' + u.join('|');
+  let d = SLOZ.get(k);
+  if (!d) {
+    const j = receptZ(u[0]);
+    SLOZ.set(k, (d = { ...ITEMS.esus, cs: j.cs, hint: '', food: +(u[1] || 38), water: j.water, warm: j.warm || 8 }));
+  }
+  return d;
+};
 /** Co věc umí. Když prošla dílnou nebo má jméno, počítá se z dílů a pamatuje se. */
 export const it = (s: St | string): Item => {
   if (typeof s === 'string') return ITEMS[s];
-  if (!s.mt && !s.up && !s.jm) return ITEMS[s.i];
+  if (!s.mt && !s.up && !s.jm) return s.i === 'esus' && s.u ? uvarene(s.u) : ITEMS[s.i];
   const k = s.i + '|' + (s.mt || '') + '|' + (s.up || '') + '|' + (s.jm || '');
   let d = SLOZ.get(k);
   if (!d) SLOZ.set(k, (d = slozeny(ITEMS[s.i], s)));
@@ -656,9 +776,9 @@ const SIZE: Partial<Record<Mod, number>> = {
   dodge: 2.5,
   loot: 6
 };
-/** Vyrobí věc; u výbavy hodí kostkou kvalitu a bonusy. luck = bonus ke vzácnosti v %. */
 /** Přesně n kusů. mk() počítá náboje po krabičkách, na trhu a v nákladu se počítají po jednom. */
 export const kusy = (i: string, n: number, luck = 0, minQ?: number): St => (ITEMS[i].slot ? mk(i, 1, luck, minQ) : { i, n });
+/** Vyrobí věc; u výbavy hodí kostkou kvalitu a bonusy. luck = bonus ke vzácnosti v %. */
 export function mk(i: string, n = 1, luck = 0, minQ = 0): St {
   const d = ITEMS[i];
   if (!d.slot) return { i, n: d.cat === 'naboje' ? n * (d.stack || 1) : n };
@@ -678,12 +798,15 @@ export function mk(i: string, n = 1, luck = 0, minQ = 0): St {
   }
   return { i, n: 1, q, m };
 }
-export const same = (a: St, b: St) =>
-  a.i === b.i && !ITEMS[a.i].slot && !ITEMS[b.i].slot && !a.jm && !b.jm && String(a.u || '') === String(b.u || '');
+/** Uvařené jídlo je jedno a totéž, i když vyšlo jednou řidší a jednou hustší. */
+const coJeTo = (s: St) => (s.i === 'esus' ? s.u?.[0] || '' : String(s.u || ''));
+export const same = (a: St, b: St) => a.i === b.i && !ITEMS[a.i].slot && !ITEMS[b.i].slot && !a.jm && !b.jm && coJeTo(a) === coJeTo(b);
 export const add = (L: St[], s: St) => {
   const e = L.find(x => same(x, s));
-  if (e) e.n += s.n;
-  else L.push({ ...s });
+  if (!e) return void L.push({ ...s });
+  // stejné jídlo se slije dohromady, takže zasytí průměrně
+  if (e.i === 'esus' && e.u && s.u) e.u = [e.u[0], String(Math.round((+e.u[1] * e.n + +s.u[1] * s.n) / (e.n + s.n)))];
+  e.n += s.n;
 };
 export const take = (L: St[], s: St, n = 1) => {
   const k = L.indexOf(s);
@@ -694,7 +817,7 @@ export const take = (L: St[], s: St, n = 1) => {
   return { ...s, n: m };
 };
 /** Pojmenovaná ani upravená věc se nikdy nespotřebuje jako obyčejná surovina. */
-const svoje = (s: St) => !!s.jm || !!s.up?.length;
+export const svoje = (s: St) => !!s.jm || !!s.up?.length;
 /** Kolik kusů jde dát, prodat nebo zpracovat; bez pojmenovaných a upravených. */
 export const volne = (L: St[], i: string) => L.reduce((a, s) => a + (s.i === i && !svoje(s) ? s.n : 0), 0);
 const vzacna = (s: St) => !!s.jm && !ITEMS[s.i].slot && ITEMS[s.i].cat !== 'nastroj';
@@ -710,7 +833,31 @@ export const spend = (Ls: St[][], i: string, n: number) => {
   return n <= 0;
 };
 export const kgOf = (L: St[]) => L.reduce((a, s) => a + it(s).kg * s.n, 0);
-export const val = (s: St) => it(s).val * (1 + (s.q || 0) * 0.55) * (s.jm ? 4 : 1) * s.n;
+/** Cena věci: kvalita ji zvedá, opotřebení sráží až o půlku. */
+export const val = (s: St) => it(s).val * (1 + (s.q || 0) * 0.55) * (s.jm ? 4 : 1) * (1 - Math.min(100, s.o || 0) / 200) * s.n;
+// ——— zámek a „nosit u sebe“ ———
+/** Výbava a pojmenované věci se zamykají po kusech, ostatní po druzích. */
+const poKuse = (s: St) => !!ITEMS[s.i].slot || !!s.jm;
+/** Zamčená věc se neprodá, nedá z ruky, nerozebere ani nezahodí. */
+export const jeZam = (s: St): boolean => (poKuse(s) ? !!s.zam : !!S?.zamky?.includes(s.i));
+export const zamkni = (s: St) => {
+  if (poKuse(s)) {
+    if (s.zam) delete s.zam;
+    else s.zam = 1;
+    return;
+  }
+  const L = (S.zamky ||= []),
+    k = L.indexOf(s.i);
+  if (k < 0) L.push(s.i);
+  else L.splice(k, 1);
+};
+/** Kolik kusů chce hráč nosit u sebe; 0 = je mu to jedno. */
+export const nosit = (i: string) => S.nosit?.[i] || 0;
+export const nastavNosit = (i: string, n: number) => {
+  const N = (S.nosit ||= {});
+  if (n > 0) N[i] = Math.min(999, Math.round(n));
+  else delete N[i];
+};
 export const cityS = () => S.cities[S.city];
 /** Svět tvrdne s hráčem, aby ani domovské město nezevšednělo. Mění se přes noc. */
 export const tvrdne = () => Math.min(9, Math.floor(((S.lvl - 1) * 0.3 + Math.max(0, S.lvl - 8) * 0.15) * 2) / 2);
@@ -741,7 +888,6 @@ export const dnes = (k: string) => (S.dnes[k]?.[0] === dayN() ? S.dnes[k][1] : 0
   pouzij = (k: string) => {
     S.dnes[k] = [dayN(), dnes(k) + 1];
   };
-/** Součet všech bonusů: povolání, dovednosti, schopnosti, stránky, účinky, výbava, pravidla vlastních domů. */
 /** Platí dar kraje ('k:sever') nebo odměna z pětiletky ('vlak')? */
 export const dar = (k: string) => !!S?.moc?.dary.includes(k);
 /** Platí háček rozjeté pětiletky? */
@@ -761,6 +907,7 @@ export const prizen = (f: string) => {
 export const pan = (kraj = '') => Math.sign(S?.moc?.sef?.[kraj] || 0);
 /** Svítí město? Čtvrť svítí se svým městem. */
 export const sviti = (id = S.city) => !!S.svit?.[id.split('#')[0]];
+/** Součet všech bonusů: povolání, dovednosti, schopnosti, stránky, účinky, výbava, pravidla vlastních domů. */
 export function mod(m: Mod): number {
   let v = POV[S.cls]?.m[m] || 0;
   for (const d of DOVN) {
@@ -794,7 +941,7 @@ export function mod(m: Mod): number {
   if (m === 'hit') v += (a.mrs - 3) * 2;
   if (m === 'crit') v += a.ste * 1.5;
   if (m === 'dodge') v += (a.mrs - 2) * 2.5;
-  if (m === 'heat') v += 4 + druz('poc') + a.vyd + (!S.zena && (S.tvar?.vousy === 'plne' || S.tvar?.vousy === 'dlouhe') ? 2 : 0);
+  if (m === 'heat') v += druz('poc') + a.vyd + (!S.zena && (S.tvar?.vousy === 'plne' || S.tvar?.vousy === 'dlouhe') ? 2 : 0);
   if (m === 'loot') v += a.ste * 4;
   if (m === 'rare') v += a.ste * 7;
   if (m === 'lock') v += a.mrs * 5;
@@ -831,15 +978,32 @@ export const obdobi = (t = S.t) => Math.floor(((dayN(t) - 1) % 28) / 7),
     ['podzim', 'list']
   ];
 export const krajS = () => KRAJ[cityS()?.kraj || 'stred'] || KRAJ.stred;
-/** Vánice: některé dny na pár hodin, 0 až 1. V poušti místo ní písečná bouře. */
-/** Od kolika hodin ten den řádí vánice (trvá pět hodin), nebo −1. */
+/** Teplota bez vánice. Nikdy neskočí: přelom období trvá dva dny a výkyv jednoho dne přechází v druhý. */
+export const teplota = (t = S.t) => {
+  const m = krajS().mraz,
+    o = obdobi(t),
+    x = (t / 1440) % 7,
+    // první den hry žádné minulé období není
+    k = x < 1 && t >= 1440 ? 0.5 + x / 2 : x > 6 ? 1 - (x - 6) / 2 : 1,
+    u = t / 1440 - 0.5,
+    d = Math.floor(u),
+    f = (u - d) ** 2 * (3 - 2 * (u - d)),
+    vykyv = Math.sin((d + 1) * 2.3) * (1 - f) + Math.sin((d + 2) * 2.3) * f;
+  return (
+    m[o] * k + m[(o + (x < 1 ? 3 : 1)) % 4] * (1 - k) - (o === 0 && hacek('mraz') ? 8 : 0) + Math.cos(((hour(t) - 14) / 24) * 6.283) * 6 + vykyv * 4
+  );
+};
+/** Od kolika hodin ten den řádí vánice (trvá pět hodin), nebo −1. Přijde, jen když je po celou dobu kolem nuly nebo míň. */
 export const boureDne = (d = dayN()) => {
   const c = cityS();
-  if (!c || krajS().mraz[obdobi(d * 1440 - 720)] > 2) return -1;
-  const k = Math.abs(Math.sin(d * 127.1 + c.seed * 0.37) * 43758.5) % 1;
-  return d < 2 || k > 0.34 ? -1 : 6 + ((k * 40) % 12);
+  if (!c || d < 2) return -1;
+  const k = Math.abs(Math.sin(d * 127.1 + c.seed * 0.37) * 43758.5) % 1,
+    od = 6 + ((k * 40) % 12);
+  return k > 0.34 || [0, 2.5, 5].some(h => teplota((d - 1) * 1440 + (od + h) * 60) > 1.4) ? -1 : od;
 };
+/** Vánice: některé dny na pár hodin, 0 až 1. V poušti místo ní písečná bouře. */
 export const storm = () => {
+  if ((S.jasno || 0) > S.t) return 0;
   const a = boureDne(),
     h = hour();
   return a < 0 ? 0 : clamp(Math.min(h - a, a + 5 - h) * 1.2, 0, 1);
@@ -865,10 +1029,12 @@ const NEBE: Record<string, [number, number, number]> = {
   kazach: [0.1, 0.32, 0],
   asie: [0.04, 0.34, 0]
 };
+/** Obyčejné sněžení má nejvýš tuhle sílu, nad ní je to vánice. */
+export const SNEZI = 0.38;
 /** Počasí: stejný den a stejné město, stejné nebe. */
 export function pocasi(t = S.t): Pocasi {
   const c = cityS();
-  if (!c) return { druh: '', sila: 0 };
+  if (!c || (S.jasno || 0) > t) return { druh: '', sila: 0 };
   const b = storm();
   if (b > 0) return { druh: 'snih', sila: b };
   const d = dayN(t),
@@ -878,19 +1044,21 @@ export function pocasi(t = S.t): Pocasi {
     k = n(91.7, 1.13),
     od = 1 + n(37.3, 2.71) * 13,
     s = d < 2 ? 0 : clamp(Math.min(hour(t) - od, od + 4 + n(13.9, 0.77) * 8 - hour(t)) * 1.2, 0, 1);
+  // mlha patří k chladnému ránu: přijde v noci a s teplem se zvedne, u moře se drží až do odpoledne
+  if (d > 1 && m >= -30 && k >= de + (m > 2 ? pr : 0) && k < de + pr + ml) {
+    const more = c.kraj === 'dalny' || c.kraj === 'pobalti' ? 3.5 : 0,
+      ml1 = clamp(Math.min(hour(t) - n(37.3, 2.71) * 4, 9 + more + n(13.9, 0.77) * 3.5 - hour(t)) * 0.9, 0, 1) * clamp((18 - teplota(t)) / 4, 0, 1);
+    return ml1 > 0.02 ? { druh: 'mlha', sila: ml1 } : { druh: '', sila: 0 };
+  }
   if (!s) return { druh: '', sila: 0 };
   // v krutém mrazu zamrzne i dech: ledová mlha
   if (m < -30) return k < 0.42 ? { druh: 'mlha', sila: s } : { druh: '', sila: 0 };
-  if (k < de) return m > 1 ? { druh: 'dest', sila: s } : { druh: 'snih', sila: s * 0.12 };
+  // po vánici může ještě sněžit, ale nerozprší se
+  if (k < de) return teplota(t) <= 0.5 ? { druh: 'snih', sila: s * SNEZI } : boureDne(d) < 0 ? { druh: 'dest', sila: s } : { druh: '', sila: 0 };
   if (k < de + pr && m > 2) return { druh: 'prach', sila: s };
-  if (k < de + pr + ml) return { druh: 'mlha', sila: s };
   return { druh: '', sila: 0 };
 }
-export const temp = () => {
-  const h = hour(),
-    b = krajS().mraz[obdobi()] - (obdobi() === 0 && hacek('mraz') ? 8 : 0);
-  return Math.round(b + Math.cos(((h - 14) / 24) * 6.283) * 6 + Math.sin(dayN() * 2.3) * 4 - storm() * 9);
-};
+export const temp = () => Math.round(teplota() - storm() * 9);
 /** Jak v kterém kraji obvykle fouká. */
 const VITR: Record<string, number> = {
   sever: 0.52,
@@ -926,15 +1094,15 @@ export const prehrati = (uvnitr = false) => {
   return clamp(v * (uvnitr ? 0.3 : 1), 0, 14);
 };
 /** Kolik minut vydrží hráč venku, než mu něco dojde. */
-export const lasts = (): [number, string] => {
-  const T = temp(),
+export const lasts = (/** o kolik stupňů je mu líp, než ukazuje teploměr */ lip = 0, /** kolikrát větší žízeň */ zizen = 1): [number, string] => {
+  const T = temp() + lip,
     df = mod('heat') - (maJm('srdceledu') ? 0 : clamp(16 - T, 0, 60) * mrazV()),
     w = df * 0.011,
     eat = 1 + mod('eat') / 100,
     L: [number, string][] = [
       [w < 0 ? S.warm / Math.min(0.34, -w) : 1e9, 'zima'],
       [S.food / (0.047 * eat * hladV()), 'hlad'],
-      [S.water / (0.066 * eat * zizenV() * (1 + prehrati() * 0.06)), 'žízeň'],
+      [S.water / (0.066 * eat * zizen * zizenV() * (1 + prehrati() * 0.06)), 'žízeň'],
       [S.nrg / (0.055 * (1 + prehrati() * 0.05)), 'únava']
     ];
   return L.sort((a, b) => a[0] - b[0])[0];
@@ -998,6 +1166,8 @@ export function newSave(p: Pas, seed: number, cityId: string, city: City): Save 
       x = mk(i, 1, 0, i === c.eq[0] ? 1 : 0);
     s.eq[d.slot!] = x;
   }
+  // co má na fotce, to má i na sobě
+  for (const i of zFotky(p.tvar)) s.eq[ITEMS[i].slot!] ??= mk(i);
   add(s.store, mk('zarovka', 1));
   add(s.store, mk('prkna', 2));
   add(s.store, mk('drevo', 2));
@@ -1006,7 +1176,7 @@ export function newSave(p: Pas, seed: number, cityId: string, city: City): Save 
   s.pts = Math.max(0, BODY - Object.values(p.a).reduce((a, x) => a + x, 0) - p.str.reduce((a, x) => a + STR[x].s * 2, 0));
   s.pov['k:' + p.rod] = 20;
   // řidič má od začátku čím jezdit, i když to drží na drátu
-  if (p.cls === 'ridic') s.auta = [{ id: 'a0', t: 'ziguli', kde: cityId, st: 46, nak: [], up: [], bp: 1 }];
+  if (p.cls === 'ridic') s.auta = [{ id: 'a0', t: 'ziguli', kde: cityId, st: 46, nak: [], up: [], bp: 1, nad: 0.4 }];
   if (p.str.includes('cejch')) Object.assign(s.pov, { 'f:armada': -25, 'f:odbory': -12, 'f:vor': 18 });
   if (p.str.includes('dluh')) s.dluhy = [{ kdo: 'lichvar', kolik: 140, do: 6, mesto: cityId }];
   s.hp = maxHp();

@@ -35,7 +35,7 @@ export const KRAJE: KrajD[] = [
     'sever',
     ['uhli', 'ryby'],
     'Polární noc',
-    'v zimě se nerozední',
+    'v zimě pár hodin světla, v létě slunce nezapadá',
     'mráz tě v zimě tolik nebere',
     'vorkuta'
   ),

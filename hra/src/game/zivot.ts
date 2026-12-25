@@ -29,6 +29,13 @@ export const podNohama = (): 'snih' | 'voda' | 'prach' | null => {
   if (mokro() > 0.35) return 'voda';
   return pocasi().druh === 'prach' || ['jih', 'kazach', 'asie', 'povolzi', 'ukraj'].includes(c?.kraj || '') ? 'prach' : null;
 };
+/** Strom dopadl: podél kmene se zvedne sníh nebo prach. */
+export function dopad(G: Game, x: number, z: number, dx: number, dz: number, delka = 5) {
+  for (let i = 1; i <= delka; i++)
+    castice(G).dej(podNohama() || 'prach', x + dx * i, 0.15, z + dz * i, { n: 9, roz: 0.45, rv: 1.1, v: [dx * 0.4, 1.2, dz * 0.4], d: 1.1 });
+  G.e.shake = Math.max(G.e.shake, 0.22);
+  audio.sfx('wreck', { vol: 0.5, rate: 0.7 });
+}
 /** Krok venku: v běhu se za botami zvedne sníh, voda nebo prach. */
 export function krok(G: Game, u: Unit, beh: boolean) {
   if (G.floor) return;
@@ -95,14 +102,17 @@ export function zivot(G: Game, dt: number) {
   // potlučené stroje: pod polovinou čoudí, pod čtvrtinou i jiskří
   if (!G.floor && G.yard && (sT -= dt) < 0) {
     sT = 0.16;
+    // rozbitý dvůr čoudí jako celek: víc vraků, řidší kouř z každého, ať je přes něj vidět
+    const C = G.yard.y.m.filter(m => m.hp / G.yard!.hpMax(m.k) <= 0.5 && !NEKOURI.has(m.k)).length,
+      ridce = Math.min(1, 2.2 / Math.max(1, C));
     for (const m of G.yard.y.m) {
       const q = m.hp / G.yard.hpMax(m.k);
       if (q > 0.5 || NEKOURI.has(m.k) || Math.abs(m.x - e.target.x) + Math.abs(m.z - e.target.z) > 30) continue;
       const [w, d] = G.yard.size(m.k, m.r),
         x = m.x + w * (0.3 + 0.4 * Math.random()),
         z = m.z + d * (0.3 + 0.4 * Math.random());
-      if (Math.random() < 0.8 - q) K.dej('kour', x, 1.2, z, { n: 2, roz: 0.2, rv: 0.2, v: [0, 0.7, 0], d: 3, s: 1 });
-      if (q < 0.25 && Math.random() < 0.16) K.dej('jiskra', x, 0.9, z, { n: 7, roz: 0.08, rv: 1.4, v: [0, 1.4, 0], d: 0.5 });
+      if (Math.random() < (0.8 - q) * ridce) K.dej('kour', x, 1.2, z, { n: 2, roz: 0.2, rv: 0.2, v: [0, 0.7, 0], d: 3, s: 1 });
+      if (q < 0.25 && Math.random() < 0.16 * ridce) K.dej('jiskra', x, 0.9, z, { n: 7, roz: 0.08, rv: 1.4, v: [0, 1.4, 0], d: 0.5 });
     }
   }
   // ohně kolem: jiskry a kouř
@@ -130,5 +140,6 @@ export function zivot(G: Game, dt: number) {
       if (h.v > 0.85) e.shake = Math.max(e.shake, 0.35);
       return false;
     });
+  K.hrac.set(G.me.px, G.me.y + 0.9, G.me.pz, G.scena ? 0 : 1);
   K.tick(dt);
 }

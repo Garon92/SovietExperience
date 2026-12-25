@@ -20,7 +20,6 @@ import {
   HALA,
   TEZKE,
   PASY,
-  STUPEN_PASU,
   JE_PAS,
   PODCHOD,
   TEKUTE,
@@ -49,6 +48,7 @@ export interface Okoli {
   /** řeka zamrzla */ led: boolean;
   /** leží sníh, který jde roztavit */ snih: boolean;
   /** 0 zima, 1 jaro, 2 léto, 3 podzim */ obd: number;
+  /** pole je pod sněhem: v zimě všude, na Sibiři i na jaře */ spi?: boolean;
 }
 /** Je to vyzkoumané? */
 export const umiStavet = (k: string) => {
@@ -164,7 +164,7 @@ export class Yard {
   sver = 0;
   zone: Uint8Array;
   heaps: { k: StrojKind; x: number; z: number; q?: number }[];
-  full = new Set<string>();
+  /** pásy a stroje, které dávají rovnou do skladu */ private doS = new Map<Mach, (Belt | Mach)[]>();
   moved = 0;
   night = false;
   env: Okoli = { vitr: 0.5, T: -12, led: false, snih: true, obd: 0 };
@@ -299,21 +299,119 @@ export class Yard {
   }
   // ——— stavění ———
   /** Proč sem tohle nejde ('' = jde). */
-  why(k: Stavba, x: number, z: number, r = 0, free: (x: number, z: number) => boolean = () => true): string {
+  why(
+    k: Stavba,
+    x: number,
+    z: number,
+    r = 0,
+    free: (x: number, z: number) => boolean = () => true,
+    /** co tu stojí, se před stavbou uklidí */ pryc: (x: number, z: number) => boolean = () => false
+  ): string {
     const L = this.E.lvl,
+      // auto nepřekáží, to si přeparkuje samo
+      S0 = this.pevne || L.solid,
       pas = JE_PAS(k) || k === 'podchod',
-      cs = this.cells({ k, x, z, r });
+      cs = this.cells({ k, x, z, r }),
+      [w, d] = this.size(k, r);
     for (const [a, b] of cs) {
       if (!this.inZone(a, b)) return 'Mimo tvůj dvůr';
       const o = this.at.get(key(a, b));
       if (o && !this.isBelt(o)) return 'Tady už něco stojí';
-      if (!o && L.solid[L.i(a, b)]) return 'Překáží';
+      if (!o && S0[L.i(a, b)] && !pryc(a, b)) return 'Překáží';
       if (!pas && k !== 'potrubi' && !free(a, b)) return 'Někdo tu stojí';
     }
     if (k === 'rypadlo' && !this.heapBy(cs)) return 'Musí stát hned u haldy';
     if (k === 'vodni' && !this.uVody(cs)) return this.E.voda?.length ? 'Musí stát hned u vody' : 'Tady není řeka';
     if (k === 'pole' && ['jakut', 'sever'].includes(this.c.kraj || '')) return 'Pod sněhem nic neroste';
-    return '';
+    return this.pevna(k) ? this.zavre(cs, [w, d]) : '';
+  }
+  // ——— průchod: stroji se nesmí obestavět vchod ani hráč ———
+  /** Kde hráč venku stojí; nastavuje hra. */ ja: () => P2 | null = () => null;
+  /** Dlaždice pod auty; nastavuje hra. */ vozy3d: () => number[] = () => [];
+  private pru: { ver: string; z: Uint8Array | null; B: Uint8Array; hl: Uint8Array; od: number } | null = null;
+  /** Stroj, kterým se neprojde. Vlastními zábranami hráč projde. */
+  private pevna(k: string) {
+    return this.def(k).solid && !ZABRANY.has(k as StrojKind);
+  }
+  /** Kam se dá z políčka dojít, když je plné to, co je v B. */
+  private rozlij(B: Uint8Array, od: number, D = new Uint8Array(B.length)): number[] {
+    const { w, h } = this.E.lvl,
+      Q = [od];
+    D[od] = 1;
+    for (let i = 0; i < Q.length; i++) {
+      const c = Q[i],
+        x = c % w;
+      if (x && !B[c - 1] && !D[c - 1]) ((D[c - 1] = 1), Q.push(c - 1));
+      if (x < w - 1 && !B[c + 1] && !D[c + 1]) ((D[c + 1] = 1), Q.push(c + 1));
+      if (c >= w && !B[c - w] && !D[c - w]) ((D[c - w] = 1), Q.push(c - w));
+      if (c < w * (h - 1) && !B[c + w] && !D[c + w]) ((D[c + w] = 1), Q.push(c + w));
+    }
+    return Q;
+  }
+  /** Co stojí v cestě a který kus země je „venku“: ten největší. */
+  private pruchody() {
+    const z = this.pevne,
+      A = this.vozy3d(),
+      ver = [this.ver, A.length, A[0]].join();
+    if (this.pru?.ver === ver && this.pru.z === z) return this.pru;
+    const L = this.E.lvl,
+      B = (z || L.solid).slice();
+    for (const i of A) B[i] = 1;
+    for (const m of this.y.m) if (this.pevna(m.k)) for (const [x, y] of this.cells(m)) B[L.i(x, y)] = 1;
+    const vse = new Uint8Array(B.length);
+    let n: number[] = [];
+    for (let i = 0; i < B.length; i++) {
+      if (B[i] || vse[i]) continue;
+      const Q = this.rozlij(B, i, vse);
+      if (Q.length > n.length) n = Q;
+    }
+    const hl = new Uint8Array(B.length),
+      en = this.E.entries.find(e => e.b === this.c.base.b && e.sec === this.c.base.sec),
+      [a, b] = en?.out || [0, 0];
+    let od = -1,
+      dal = -1;
+    for (const c of n) {
+      hl[c] = 1;
+      const q = Math.hypot((c % L.w) - a, Math.floor(c / L.w) - b);
+      if (q > dal) {
+        dal = q;
+        od = c;
+      }
+    }
+    return (this.pru = { ver, z, B, hl, od });
+  }
+  /** Stojí tohle políčko odříznuté od ulice? Stává se jen ve starších hrách, dnes takhle stavět nejde. */
+  odriznuto(p: P2): boolean {
+    const P = this.pruchody(),
+      i = this.E.lvl.i(...p);
+    return P.od >= 0 && !P.B[i] && !P.hl[i];
+  }
+  /** Odřízla by nová stavba od ulice vchod, nebo hráče? wd = je to obdélník a takhle velký. */
+  zavre(cs: P2[], wd?: P2): string {
+    const L = this.E.lvl,
+      P = this.pruchody();
+    if (P.od < 0) return '';
+    if (wd) {
+      // rychlá zkouška: když je volno kolem dokola v jednom kuse, nic se odříznout nemůže
+      const [x, z] = cs[0],
+        [w, d] = wd,
+        K: P2[] = [];
+      for (let i = -1; i <= w; i++) K.push([x + i, z - 1]);
+      for (let i = 0; i <= d; i++) K.push([x + w, z + i]);
+      for (let i = w - 1; i >= -1; i--) K.push([x + i, z + d]);
+      for (let i = d - 1; i >= 0; i--) K.push([x - 1, z + i]);
+      const V = K.map(([a, b]) => L.in(a, b) && !P.B[L.i(a, b)]);
+      if (V.filter((v, i) => v && !V[(i + V.length - 1) % V.length]).length < 2) return '';
+    }
+    const N = cs.map(c => L.i(...c)).filter(i => !P.B[i] && i !== P.od);
+    if (!N.length) return '';
+    for (const i of N) P.B[i] = 1;
+    const D = new Uint8Array(P.B.length);
+    this.rozlij(P.B, P.od, D);
+    for (const i of N) P.B[i] = 0;
+    const pryc = (p: P2 | null) => !!p && L.in(...p) && !!P.hl[L.i(...p)] && !D[L.i(...p)];
+    if (this.E.entries.some(e => pryc(e.out))) return 'Zastavíš si cestu ke vchodu';
+    return pryc(this.ja()) ? 'Zavřeš se mezi stroji' : '';
   }
   put(k: StrojKind, x: number, z: number, r = 0, o: Partial<Mach> = {}): Mach {
     for (const [a, b] of this.cells({ k, x, z, r })) {
@@ -495,6 +593,12 @@ export class Yard {
       for (const t of tr) t.m.push(m);
     }
     this.vozovny = y.m.filter(m => m.k === 'vozovna');
+    this.doS.clear();
+    const dava = (n: Belt | Mach | null, z: Belt | Mach) => {
+      if (n && !this.isBelt(n) && n.k === 'sklad') this.doS.set(n, [...(this.doS.get(n) || []), z]);
+    };
+    for (const [b, n] of this.nx) dava(n, b);
+    for (const [m, r] of this.rt) for (const n of r.outs) dava(n, m);
     this.flow();
     this.grid();
     this.kap = this.cap();
@@ -906,6 +1010,51 @@ export class Yard {
   cap() {
     return 60 + 60 * this.y.m.filter(m => m.k === 'sklad' && m.hp > 0).length;
   }
+  /** Kolik se do skladu od téhle věci vejde. */
+  vejde(i: string) {
+    return Math.min(this.kap, this.c.lim?.[i] ?? Infinity) * kus(i);
+  }
+  /** Věc nemá kam: ve skladu je jí po strop. */
+  plny(i: string) {
+    return this.y.m.some(m => m.k === 'sklad') && this.misto(i) <= 0;
+  }
+  /** Co stojí před skladem, protože se to do něj už nevejde. */
+  ucpano(m: Mach): string {
+    for (const z of this.doS.get(m) || []) {
+      const i = this.isBelt(z) ? (z.its[0]?.[1] > 0.9 ? z.its[0][0] : '') : z.out > 0 && this.rt.get(z)?.st === 'plno' ? this.rec(z)?.out : '';
+      if (i && this.misto(i) <= 0 && !this.odvoz(i)) return i;
+    }
+    return '';
+  }
+  /** Co se od minula nově nevejde. Hlásí se jednou, dokud se ve skladu zase neuvolní místo. */
+  novePlne(): string[] {
+    const P = (this.c.plno ||= []),
+      N: string[] = [];
+    for (const i of [...P]) if (this.misto(i) > this.kap * 0.15) P.splice(P.indexOf(i), 1);
+    for (const m of this.y.m) {
+      const i = m.k === 'sklad' && m.hp > 0 ? this.ucpano(m) : '';
+      if (!i || P.includes(i)) continue;
+      P.push(i);
+      N.push(i);
+    }
+    return N;
+  }
+  /** Kam pás nakonec vede a co na jeho konci právě čeká. */
+  konec(b: Belt): { m: Mach | null; b: Belt; i: string } {
+    let c = b;
+    for (let g = 0; g < 300; g++) {
+      const n = this.nx.get(c);
+      if (!this.isBelt(n)) return { m: n || null, b: c, i: c.its[0]?.[1] > 0.9 ? c.its[0][0] : '' };
+      if (n === b) break;
+      c = n;
+    }
+    return { m: null, b: c, i: '' };
+  }
+  /** Co chce norma, to si stát odveze rovnou z pásu, i když je sklad plný. */
+  odvoz(i: string) {
+    const c = this.y.norma?.c.find(q => q[0] === i);
+    return !!c && (this.y.made[i] || 0) - c[2] < c[1];
+  }
   /** Kolik krabiček se ještě vejde domů: sklad má strop a hráč může dát svůj vlastní. */
   misto(i: string) {
     return Math.min(this.kap, this.c.lim?.[i] ?? Infinity) - has(S.store, i) / kus(i);
@@ -959,11 +1108,7 @@ export class Yard {
   accept(m: Mach, i: string): boolean {
     if (m.hp <= 0 || m.po) return false;
     if (m.k === 'sklad') {
-      if (this.misto(i) <= 0) {
-        this.full.add(i);
-        return false;
-      }
-      return true;
+      return this.misto(i) > 0 || this.odvoz(i);
     }
     if (m.k === 'vyhybka') return !m.f;
     if (m.k === 'kulomet') return !!NABOJE[i] && (m.am || 0) + NABOJE[i] <= KULOMET.max;
@@ -974,8 +1119,9 @@ export class Yard {
     return !!n && (m.in[i] || 0) < this.strop(m, n[1]);
   }
   give(m: Mach, i: string) {
-    if (m.k === 'sklad') this.doSkladu(i, 1);
-    else if (m.k === 'vyhybka') {
+    if (m.k === 'sklad') {
+      if (this.misto(i) > 0) this.doSkladu(i, 1);
+    } else if (m.k === 'vyhybka') {
       m.f = i;
       m.out = 1;
     } else if (m.k === 'kulomet') m.am = (m.am || 0) + NABOJE[i];
@@ -1221,7 +1367,7 @@ export class Yard {
       return this.set(r, this.night && n && n.sat > 0.4 ? 'jede' : 'stoji');
     }
     if (k === 'plot' || k === 'zed' || k === 'vez') return;
-    if (k === 'sklad') return this.set(r, 'jede');
+    if (k === 'sklad') return this.set(r, this.ucpano(m) ? 'plno' : 'jede');
     if (k === 'vetrnik' || k === 'vodni') return this.set(r, this.vykon(m) > 0 ? 'jede' : 'stoji');
     if (k === 'akumulator') return this.set(r, (m.e || 0) > 1 ? 'jede' : 'stoji');
     if (k === 'delo' || k === 'sirena' || k === 'rozhlas') {
@@ -1281,7 +1427,7 @@ export class Yard {
       // rychlý stroj podá víc kusů naráz, jinak by ho brzdily ruce
       for (let n = 1; n < Math.min(6, (dt * chvat) / 0.22) && m.out > 0 && this.push(m, R.out, r); n++) m.out--;
     }
-    if (k === 'pole' && this.env.obd === 0) return this.set(r, 'zima');
+    if (k === 'pole' && (this.env.obd === 0 || this.env.spi)) return this.set(r, 'zima');
     if (k === 'tavic' && !this.env.snih) return this.set(r, 'zima');
     r.sat = kw ? (r.net >= 0 ? this.nets[r.net].sat : 0) : 1;
     let zbyva = (dt * speed * (m.obl && um('mecTrikrat') ? 3 : 1) * r.k * (1 + r.b) * (RUCNE + (1 - RUCNE) * r.sat)) / R.t;
@@ -1706,10 +1852,61 @@ export class Yard {
     best.forEach((p, i) => {
       const n = best![i + 1] || end.find(c => Math.abs(c[0] - p[0]) + Math.abs(c[1] - p[1]) === 1)!,
         d = DIR.findIndex(([a, b]) => a === n[0] - p[0] && b === n[1] - p[1]);
-      if (i >= mid - 1 && i <= mid + 1 && best!.length > 7) return;
+      // v krátkém pásu chybí jen jeden díl, v delším tři
+      if (Math.abs(i - mid) <= (best!.length > 7 ? 1 : 0)) return;
       this.y.b.push({ x: p[0], z: p[1], d, its: [] });
     });
     this.index();
+  }
+  private zab: { ver: number; S: Set<number> } | null = null;
+  /** Patří to políčko dvoru? Stojí tam stroj, vede pás, nebo tam pás teprve chybí. */
+  zabrano(x: number, z: number) {
+    if (this.zab?.ver !== this.ver) this.zab = { ver: this.ver, S: new Set(this.dira().map(p => key(...p))) };
+    return this.at.has(key(x, z)) || this.zab.S.has(key(x, z));
+  }
+  /** Mezera v pásu: dlaždice od konce jednoho k začátku dalšího. Prázdné, když nikde nic nechybí. */
+  dira(max = 5): P2[] {
+    const L = this.E.lvl,
+      S0 = this.pevne || L.solid,
+      volno = (x: number, z: number) => this.inZone(x, z) && !S0[L.i(x, z)] && !this.at.has(key(x, z)),
+      krmeny = (b: Belt) => this.y.b.some(q => q !== b && q.x + DIR[q.d][0] === b.x && q.z + DIR[q.d][1] === b.z);
+    for (const b of this.y.b) {
+      const p: P2 = [b.x + DIR[b.d][0], b.z + DIR[b.d][1]];
+      if (b.u || !volno(...p)) continue;
+      // další pás začíná hned vedle, jen k němu tenhle není natočený
+      if ([(b.d + 1) % 4, (b.d + 3) % 4].some(s => ((n = this.belt(b.x + DIR[s][0], b.z + DIR[s][1])) => !!n && !n.u && n.d === s && !krmeny(n))()))
+        return [[b.x, b.z]];
+      const od = new Map<number, number>([[key(...p), -1]]),
+        Q: P2[] = [p];
+      for (let i = 0; i < Q.length; i++) {
+        const [x, z] = Q[i],
+          o: P2[] = [];
+        for (let k = key(x, z); k >= 0; k = od.get(k)!) o.push([k % 1000, Math.floor(k / 1000)]);
+        for (const [a, c] of DIR) {
+          const n = this.belt(x + a, z + c),
+            k = key(x + a, z + c);
+          if (n && n !== b && !krmeny(n) && (DIR[n.d][0] !== -a || DIR[n.d][1] !== -c)) return o.reverse();
+          if (o.length < max && !od.has(k) && volno(x + a, z + c)) {
+            od.set(k, key(x, z));
+            Q.push([x + a, z + c]);
+          }
+        }
+      }
+    }
+    return [];
+  }
+  /** Kudy pojede materiál po chybějících políčkách: k dalšímu z nich, z posledního do pásu, který na něj čeká. */
+  smery(D: P2[]): number[] {
+    return D.map(([x, z], i) => {
+      const n = D[i + 1],
+        o = D[i - 1];
+      if (n) return DIR.findIndex(([a, b]) => a === n[0] - x && b === n[1] - z);
+      const L = [0, 1, 2, 3].filter(d => {
+        const q = this.belt(x + DIR[d][0], z + DIR[d][1]);
+        return q && q.d !== (d + 2) % 4 && !(o && o[0] === q.x && o[1] === q.z);
+      });
+      return L.find(d => this.belt(x + DIR[d][0], z + DIR[d][1])!.d === d) ?? L[0] ?? 0;
+    });
   }
   /** Oprava: co to stojí. */
   fixCost(m: Mach): [string, number][] {

@@ -6,40 +6,22 @@ import { wmat } from '../render/materials';
 import type { Game } from './game';
 import { fk, hk } from './game';
 import type { Unit } from './units';
-import type { Door, P2 } from '../world/level';
+import type { Box, Door } from '../world/level';
 import { E_WALL } from '../world/level';
 import { obytny, jeByty } from '../world/domy';
-import {
-  S,
-  St,
-  Past,
-  add,
-  mk,
-  has,
-  spend,
-  take,
-  it,
-  mod,
-  um,
-  povol,
-  cesta,
-  stranka,
-  clamp,
-  stat,
-  dnes,
-  pouzij,
-  maxHp,
-  maJm,
-  storm
-} from '../core/state';
+import { S, St, Past, add, mk, has, spend, it, mod, um, povol, cesta, stranka, clamp, stat, dnes, pouzij, maxHp, maJm, storm } from '../core/state';
 import { FOES } from '../data/rules';
 import { R, rng, hash } from '../core/rng';
 import { hod } from '../core/stesti';
 import { cvic } from './vyvoj';
+import { povest } from './rezie';
+import { pouzijVenku } from './venku';
 import { dejUc } from './ucinky';
 import { audio } from '../audio/audio';
 import { say } from './people';
 import { jeSidlo } from './sefove';
+import { mn } from '../core/rod';
+import type { Bld } from '../world/panelak';
 /** Jedna možnost v malém okénku. p = šance, no = proč to nejde. */
 export interface Volba {
   id: string;
@@ -93,7 +75,14 @@ export function dvere(G: Game, d: Door): Volba[] {
     }
     return o;
   }
-  o.push({ id: 'zvonit', cs: 'Zazvonit', ic: 'bell', t: 'Slušnost. Živí lidé otevřou, ostatní se aspoň ozvou.' });
+  o.push({
+    id: 'zvonit',
+    cs: 'Zaklepat',
+    ic: 'klepat',
+    t: 'Slušnost. Živí lidé otevřou, ostatní se aspoň ozvou.',
+    // kdo neotevřel, neotevře ani za minutu
+    no: S.t - (h.rung?.[d.id] ?? -99) < 45 ? 'teď neotevřou' : ''
+  });
   if (!d.lock) {
     o.push({ id: 'otevrit', cs: 'Otevřít', ic: 'door', t: 'Je odemčeno.' });
     return o;
@@ -121,14 +110,16 @@ export function dvere(G: Game, d: Door): Volba[] {
     pozn: tise ? 'potichu' : 'rámus',
     zle: ticho && !tise
   });
-  if (ma('klice') || h.klic)
+  const kl = has(S.inv, 'klice');
+  if (kl || h.klic)
     o.push({
       id: 'klice',
-      cs: h.klic ? 'Klíč už máš' : 'Svazek klíčů',
+      cs: h.klic ? 'Klíč už máš' : 'Zkusit klíče',
       ic: 'key',
-      t: h.klic ? 'Jeden klíč otevře celý vchod.' : 'Jeden z nich určitě sedí.',
-      p: 100,
-      pozn: h.klic ? '' : has(S.inv, 'klice') + '×'
+      t: h.klic ? 'Jeden klíč otevře celý vchod.' : 'Potichu, klíč po klíči. Klíče ti zůstanou, ale na každé dveře je jen jeden pokus.',
+      p: h.klic ? 100 : sanceKlice(d),
+      no: !h.klic && (h.kl?.[d.id] || 0) >= kl ? 'žádný sem nesedl' : '',
+      pozn: h.klic ? '' : mn(kl, 'svazek', 'svazky', 'svazků')
     });
   if (S.a.mrs >= 6 && F.f > 0 && jeByty(F.b)) {
     const vedle = F.lvl.doors.some(x => x.kind === 'byt' && x.flat !== d.flat && (x.open || (!x.lock && !x.brick)));
@@ -147,7 +138,125 @@ export function dvere(G: Game, d: Door): Volba[] {
   if (ma('svarecka') && d.lock >= 2) o.push({ id: 'svarecka', cs: 'Svářečka', ic: 'hori', t: 'Panty odříznuté jako nic.', p: 100, pozn: 'smrad' });
   return o;
 }
+/** Co se neotvírá jen tak: trezor, hrob a kamenná rakev. */
+type Zvlast = 'trezor' | 'hrob' | 'sarkofag';
+export const zvlast = (b: Box): Zvlast | '' => {
+  const k = b.kind as string;
+  return k === 'hrob' || k === 'sarkofag' ? k : b.tbl === 'trezor' ? 'trezor' : '';
+};
+/** Ikona, nadpis a co se s tím dá dělat. */
+export function schranka(G: Game, b: Box): [string, string, Volba[]] {
+  const z = zvlast(b);
+  if (z === 'hrob') {
+    const n = has(S.inv, 'svicka'),
+      hori = G.city.props[hrobU(G, b)]?.on;
+    return [
+      'hrob',
+      'Hrob',
+      [
+        {
+          id: 'svicka',
+          cs: 'Zapálit svíčku',
+          ic: 'svicka',
+          t: 'Chvíle ticha. Svědomí i strach ze tmy se uklidní.',
+          no: hori ? 'už tu hoří' : n ? '' : 'nemáš svíčku',
+          pozn: n + '×'
+        },
+        {
+          id: 'kopat',
+          cs: 'Vykopat',
+          ic: 'lopata',
+          t: 'Co dali mrtvému s sebou. Když tě někdo uvidí, město ti to nezapomene.',
+          no: kopat() ? '' : 'chce to krumpáč, lopatku nebo palici',
+          pozn: '1 h'
+        }
+      ]
+    ];
+  }
+  if (z === 'sarkofag')
+    return [
+      'hrobka',
+      b.cs,
+      [
+        {
+          id: 'viko',
+          cs: 'Odsunout víko',
+          ic: 'fist',
+          t: 'Kámen o kámen. Uslyší to celá stavba.',
+          no: S.a.sil >= 7 || ma('pacidlo') || um('tezZed') ? '' : 'chce to sílu 7 nebo páčidlo',
+          pozn: 'rámus',
+          zle: G.rule('ticho')
+        }
+      ]
+    ];
+  return ['safe', 'Trezor', trezor(G)];
+}
+/** Svíčka na hrobě: ulehčí svědomí a zůstane tam hořet. */
+export async function svicka(G: Game, b: Box) {
+  const i = hrobU(G, b);
+  if (i >= 0) await pouzijVenku(G as any, i);
+}
+const hrobU = (G: Game, b: Box) =>
+  G.city.props.findIndex(p => (p.k as string) === 'hrob' && Math.abs(p.x - b.x - b.w / 2) < 0.8 && Math.abs(p.z - b.z - b.d / 2) < 0.8);
+/** Vykopat hrob: hodina práce. Kdo to vidí, ten to roznese. */
+export async function vykopat(G: Game) {
+  audio.sfx('clank', { vol: 0.5 });
+  if (!(await prace(G, 2400, 'Kopání', 'attack', 60))) return false;
+  S.nrg = clamp(S.nrg - 9, 0, 100);
+  cvic('tez', 30, 'hrob');
+  stat('hrobu');
+  const w = G.units.find(
+    u =>
+      (u.side === 'npc' || u.a.look.kind === 'najemnik') &&
+      !u.crew &&
+      u.st !== 'mrtvy' &&
+      u.cin !== 'spi' &&
+      u.dist(G.me) < 16 &&
+      G.lvl.los([u.x, u.z], [G.me.x, G.me.z])
+  );
+  if (w) {
+    G.ui.float(w.head, R.pick(['Nech je spát!', 'Hyeno!', 'Že se nestydíš!']), '#a9d2ff');
+    povest('m', -8);
+    G.ui.toast('Viděli tě u hrobu. Pověst −8', 'eye', -1);
+  }
+  return true;
+}
+/** Kamenné víko. */
+export async function viko(G: Game) {
+  audio.sfx('clank');
+  if (!(await prace(G, 1900, 'Víko', 'attack', 12))) return false;
+  G.e.shake = 0.35;
+  S.nrg = clamp(S.nrg - 5, 0, 100);
+  cvic('tez', 40, 'viko');
+  G.calm(-10, 'Rána', 'hrobka');
+  return true;
+}
+/** Jak na trezor: stejné okénko jako u dveří. */
+export function trezor(G: Game): Volba[] {
+  const o: Volba[] = [],
+    w = has(S.inv, 'drat'),
+    jiste = um('zamDrat') || povol('zlodejka') || ma('paklice');
+  if (S.kody) o.push({ id: 'kod', cs: 'Zadat kód', ic: 'safe', t: 'Číslo od někoho, kdo ho znal. Otevře jeden trezor.', p: 100 });
+  o.push({
+    id: 'drat',
+    cs: 'Šperhák',
+    ic: 'lock',
+    t: 'Dvanáct minut hmatání.' + (jiste ? ' Drát ti zůstane.' : ' Drát se při tom zničí.'),
+    p: G.sanceTrezor(),
+    z: G.trezorRozpis(),
+    no: w || ma('paklice') ? '' : 'chybí drát',
+    pozn: 'drát ' + w
+  });
+  if (S.a.sil >= 8)
+    o.push({ id: 'silou', cs: 'Vyrvat panty', ic: 'fist', t: 'Povolí určitě, ale uslyší to celý dům.', p: 100, pozn: 'rámus', zle: G.rule('ticho') });
+  if (um('zamKouzlo') && !dnes('kouzlo')) o.push({ id: 'kouzlo', cs: 'Kouzlo', ic: 'star', t: 'Jednou za den otevřeš cokoliv.', p: 100 });
+  return o;
+}
+/** Jestli některý klíč sedne: záleží na zámku a na tom, kolik svazků hráč nosí. */
+export const sanceKlice = (d: Door) => Math.round([95, 34, 20, 8][d.lock] * [0, 1, 1.6, 2, 2.3][Math.min(4, has(S.inv, 'klice'))]);
 // ——— vchod: sklep, rozvaděč, výtah, schránky ———
+/** Výtah mají jen vysoké domy. */
+export const maVytah = (b: Bld) => obytny(b) && b.floors > 5;
 export function vchod(G: Game): Volba[] {
   const F = G.floor!,
     h = G.house(F.b.id, F.sec),
@@ -170,14 +279,18 @@ export function vchod(G: Game): Volba[] {
   });
   if (um('zamDruhy') && B.tpl.length > 1)
     o.push({ id: 'chodbou', cs: 'Sklepem vedle', ic: 'sipka', t: 'Vyjdeš ve vedlejším vchodě. Nikdo tě neuvidí.' });
-  const tma = (h.tma || 0) > S.t;
-  o.push({
-    id: 'proud',
-    cs: tma ? 'Zapnout pojistky' : 'Vypnout pojistky',
-    ic: 'bolt',
-    t: tma ? 'Televize se zase rozsvítí.' : 'Na tři hodiny tma. Nájemníci si tě nevšimnou.',
-    no: umim ? '' : 'chce to elektrikáře nebo mechaniku 25'
-  });
+  const tma = (h.tma || 0) > S.t,
+    tece = G.tece(F.b.id, F.sec);
+  if (tece || tma)
+    o.push({
+      id: 'proud',
+      cs: tma ? 'Zapnout pojistky' : 'Vypnout pojistky',
+      ic: 'bolt',
+      t: tma
+        ? 'Proud se vrátí.' + (G.city.sviti ? '' : ' Odkud sem teče, to nikdo neví.')
+        : (G.city.sviti || h.mine ? '' : 'Proud sem pořád teče. ') + 'Na tři hodiny bude tma a nájemníci si tě nevšimnou.',
+      no: umim ? '' : 'chce to elektrikáře nebo mechaniku 25'
+    });
   if (h.mine) {
     const no = G.c.haly?.[F.b.id + '/' + F.sec] ? '' : halaJde(G, F.b.id + '/' + F.sec);
     o.unshift({
@@ -197,20 +310,28 @@ export function vchod(G: Game): Volba[] {
       cs: 'Koupit celý vchod',
       ic: 'keys',
       t: 'Podepíšou a do večera jsou pryč.',
-      no: S.rub >= c ? '' : `chybí ${c - S.rub} ₽`,
+      no: S.rub >= c ? '' : `chybí ${Math.ceil(c - S.rub)} ₽`,
       pozn: `${c} ₽`
     });
   }
-  if (top > 2 && byty)
+  if (h.vytah || (maVytah(B) && top > 2))
     o.push(
       h.vytah
-        ? { id: 'vytah', cs: 'Výtah', ic: 'up', t: 'Jede. Zastaví, kde řekneš.' }
+        ? { id: 'vytah', cs: 'Výtah', ic: 'up', t: 'Jede. Zastaví, kde řekneš.', no: tma ? 'pojistky jsou vypnuté' : tece ? '' : 'nejde sem proud' }
         : {
             id: 'vytah',
             cs: 'Opravit výtah',
             ic: 'up',
             t: 'Potom vyjedeš do kteréhokoliv patra.',
-            no: povol('elektrikar') ? '' : !umim ? 'chce to elektrikáře nebo mechaniku 25' : dil ? '' : 'chybí dvě součástky',
+            no: !tece
+              ? 'nejde sem proud'
+              : povol('elektrikar')
+                ? ''
+                : !umim
+                  ? 'chce to elektrikáře nebo mechaniku 25'
+                  : dil
+                    ? ''
+                    : 'chybí dvě součástky',
             pozn: povol('elektrikar') ? 'zadarmo' : '2 součástky'
           }
     );
@@ -306,6 +427,7 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
       cvic('mec', 52, 'vytah');
       G.xp(20);
       G.ui.toast('Výtah jede', 'up', 2);
+      G.opraveno(F.b.id + '/' + F.sec);
     } else {
       audio.sfx('vytah');
       void G.fade(() => {
@@ -636,7 +758,7 @@ export function omrac(G: Game, u: Unit) {
     } else {
       G.ui.float(u.head, '!', '#ff6a4a', true);
       u.angry = true;
-      G.fight(false);
+      G.fight(false, u);
     }
   });
 }

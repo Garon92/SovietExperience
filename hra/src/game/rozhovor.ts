@@ -1,10 +1,15 @@
 // POZOR, PROZRAZUJE: rozhovor: co jde s člověkem dělat a jak se zachová. Povaha, hlad, pověst, poslední zážitek a kostka.
+import { obytny } from '../world/domy';
+import { maDomov } from './svet';
+import { ukolCs } from './adresa';
+import { mn } from '../core/rod';
+import { dluznik } from './dluznik';
 import { obecM } from '../data/mista';
 import type { Hra } from './base';
 import type { Unit } from './units';
 import type { Npc } from './people';
-import { zClovek } from './people';
-import { S, St, Clovek, mk, add, take, spend, has, it, mod, um, clamp, stat, dayN, dnes, pouzij, stranka, val } from '../core/state';
+import { zClovek, znaJmeno } from './people';
+import { S, St, Clovek, mk, add, take, spend, has, it, mod, um, clamp, stat, dayN, dnes, pouzij, stranka, val, temp } from '../core/state';
 import { R } from '../core/rng';
 import { hod } from '../core/stesti';
 import { audio } from '../audio/audio';
@@ -13,7 +18,7 @@ import { TJ, RYS, CO_DAR, JIDLO_DARY } from '../data/lide';
 import { VSTUP } from '../data/situace';
 import type { Ev } from '../data/events';
 import { MESTO } from '../data/cities';
-import { ochota, pamatuj, poznej, praniRec, praniJak, rekni, veta, uloz, maRys, sklon, kostka, rysJm, prace } from './lide';
+import { ochota, pamatuj, poznej, praniRec, praniJak, rekni, veta, uloz, maRys, sklon, kostka, rysJm, praceRec, tajRec } from './lide';
 import { slib, splnPrani, ukolOd } from './ukoly';
 import { povest, zTabulky } from './rezie';
 import { cvic } from './vyvoj';
@@ -21,6 +26,7 @@ import { naucJidlo } from './hrnec';
 import { JIDLA } from '../data/kuchyne';
 import { dejUc, zrusUc } from './ucinky';
 import { smiOkrast, sanceOkrast } from './umim';
+import { kamNovy } from './parta';
 export interface Moz {
   id: string;
   cs: string;
@@ -55,7 +61,14 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
   if (sub === 'dat') {
     const L = [...S.inv].filter(s => !s.jm && !s.up?.length && (JIDLO_DAR.includes(s.i) || DARKY.includes(s.i) || s.i === c.pn));
     for (const s of L.sort((a, b) => val({ ...a, n: 1 }) - val({ ...b, n: 1 })).slice(0, 9))
-      o.push({ id: 'dej:' + s.i, cs: it(s).cs, ic: 'gift', im: s.i, n: s.n, t: 'Dáš jeden kus.' });
+      o.push({
+        id: 'dej:' + s.i,
+        cs: it(s).cs,
+        ic: 'gift',
+        im: s.i,
+        n: s.n,
+        t: n.hot.dar ? 'Dáš jeden kus. Dneska už potěší míň.' : 'Dáš jeden kus.'
+      });
     if (!o.length) o.push({ id: 'nic', cs: 'Nemáš co dát', ic: 'x', off: 'jídlo, tabák, čaj, drobnosti' });
     return o;
   }
@@ -90,7 +103,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
   }
   if (sub === 'spolu') {
     const kar = ochota(n, 'karty'),
-      max = Math.min(50, S.rub, n.rub),
+      max = Math.min(50, Math.floor(S.rub), n.rub),
       st = max >= 50 ? 50 : max >= 20 ? 20 : max >= 5 ? 5 : 0;
     o.push({
       id: 'karty',
@@ -114,10 +127,24 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
       ic: 'cup',
       im: 'caj',
       t: 'Zahřeje, nikoho neurazí.',
-      off: has(S.inv, 'caj') ? (n.hot.caj ? 'dnes stačilo' : undefined) : 'chybí čaj'
+      off: !has(S.inv, 'caj')
+        ? 'chybí čaj'
+        : n.hot.caj
+          ? 'dnes stačilo'
+          : !(G.floor && obytny(G.floor.b)) && !G.fireNear()
+            ? 'chce to oheň'
+            : undefined
     });
-    if (has(S.inv, 'sachy') || has(S.store, 'sachy'))
-      o.push({ id: 'sachy', cs: 'Šachy', ic: 'brain', im: 'sachy', t: 'Hodina ticha a jste přátelé.', off: n.hot.sachy ? 'dnes už ne' : undefined });
+    const sach = has(S.inv, 'sachy') || (G.isHome() && has(S.store, 'sachy'));
+    if (sach || has(S.store, 'sachy'))
+      o.push({
+        id: 'sachy',
+        cs: 'Šachy',
+        ic: 'sachy',
+        im: 'sachy',
+        t: 'Hodina ticha a jste přátelé.',
+        off: !sach ? 'máš je doma' : n.hot.sachy ? 'dnes už ne' : undefined
+      });
     if (['harmonika', 'kytara'].some(i => has(S.inv, i)))
       o.push({
         id: 'hudba',
@@ -161,6 +188,8 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
     return o;
   }
   // hlavní nabídka
+  const kam = kamNovy(G),
+    kamPujde = kam === 'parta' ? 'Půjde rovnou s tebou.' : kam ? 'Půjde k tobě domů.' : '';
   if ((n as any).sebral?.length)
     o.push({ id: 'vratit', cs: 'Vrátit věci', ic: 'swap', t: 'Nechá si, co měl' + (c.f ? 'a' : '') + '. Zapamatuje si to.' });
   const sm = n.dluzi ? (S.smenky || []).find(s => s.id === n.dluzi) : undefined;
@@ -180,7 +209,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
     o.push({ id: 'odpustit', cs: 'Odpustit dluh', ic: 'heart2', t: 'Nikdo tomu neuvěří.' });
   }
   const uk = S.lide[c.id] ? ukolOd(c.id) : undefined;
-  if (uk?.hot) o.push({ id: 'hotovo', cs: 'Je to hotové', ic: 'check', t: uk.cs });
+  if (uk?.hot) o.push({ id: 'hotovo', cs: 'Je to hotové', ic: 'check', t: ukolCs(uk) });
   else if (c.prani && !uk) {
     const p = c.prani;
     if (p === 'vec' || p === 'lek')
@@ -193,8 +222,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         off: S.rub >= +c.pn! ? undefined : `máš jen ${Math.floor(S.rub)} ₽`,
         t: praniJak(c)
       });
-    else if (p === 'prace')
-      o.push({ id: 'nabrat', cs: 'Práce by byla', ic: 'hammer', p: 100, off: G.beds() > 0 ? undefined : 'nemáš volnou postel', t: praniJak(c) });
+    else if (p === 'prace') o.push({ id: 'nabrat', cs: 'Práce by byla', ic: 'hammer', p: 100, off: kam ? undefined : neniKam(G), t: kamPujde });
     else if (p === 'hrob') {
       const t = ['krumpac', 'lopatka'].find(i => has(S.inv, i) || Object.values(S.eq).some(s => s?.i === i));
       o.push({
@@ -203,11 +231,11 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         ic: 'hrob',
         im: t || 'lopatka',
         off: t ? undefined : 'chybí lopatka nebo krumpáč',
-        t: 'Hodina a půl v mrazu.'
+        t: temp() < 0 ? 'Hodina a půl v mrazu.' : 'Hodina a půl s lopatou.'
       });
     } else if (p === 'spolecnost') o.push({ id: '>spolu', cs: 'Posedět spolu', ic: 'cup', sub: 'spolu', t: praniJak(c) });
     else o.push({ id: 'slib', cs: p === 'domu' ? 'Vzít do: ' + (MESTO[c.pn!]?.cs || '?') : 'Slíbit pomoc', ic: 'quest', t: praniJak(c) });
-  } else if (uk) o.push({ id: 'nic', cs: uk.cs, ic: uk.ic, off: 'ještě to není' });
+  } else if (uk) o.push({ id: 'nic', cs: ukolCs(uk), ic: uk.ic, off: 'ještě to není' });
   if (c.taj && c.tajz)
     for (const [id, cs, ic] of TJ[c.taj].o)
       o.push({
@@ -218,10 +246,26 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         t: 'Víš o ' + (c.f ? 'ní' : 'něm') + ' něco navíc.',
         zl: ['udat', 'vyhnat', 'vzit'].includes(id)
       });
-  if (n.goods.length || n.trader) o.push({ id: 'obchod', cs: 'Obchod', ic: 'scales', t: `Má ${n.goods.length} druhů věcí a ${n.rub} ₽.` });
-  o.push({ id: '>ptat', cs: 'Zeptat se', ic: 'talk', sub: 'ptat' });
-  o.push({ id: '>dat', cs: 'Dát něco', ic: 'gift', sub: 'dat' });
-  if (c.prani !== 'spolecnost') o.push({ id: '>spolu', cs: 'Posedět spolu', ic: 'cup', sub: 'spolu' });
+  if (n.goods.length || n.trader)
+    o.push({
+      id: 'obchod',
+      cs: n.id === 'trh' ? 'Kus za kus' : 'Obchod',
+      ic: n.id === 'trh' ? 'swap' : 'scales',
+      t: `${n.id === 'trh' ? 'Výměna z ruky do ruky. ' : ''}Má ${mn(n.goods.length, 'druh věcí', 'druhy věcí', 'druhů věcí')} a ${n.rub} ₽.`
+    });
+  o.push({ id: '>ptat', cs: 'Zeptat se', ic: 'talk', sub: 'ptat', t: 'Kdo to je, co ví a co potřebuje.' });
+  o.push({
+    id: '>dat',
+    cs: 'Dát něco',
+    ic: 'gift',
+    sub: 'dat',
+    off: (n.hot.dar || 0) > 2 ? 'dneska už si nic nevezme' : undefined,
+    t: 'Jídlo, lék nebo dárek. Zapamatuje si to.'
+  });
+  // s tím, kdo se před chvílí vzdal, se nesedí u čaje a nic neučí
+  const nepritel = !!n.byl && c.vz < 24;
+  if (c.prani !== 'spolecnost' && !nepritel)
+    o.push({ id: '>spolu', cs: 'Posedět spolu', ic: 'cup', sub: 'spolu', t: 'Čaj, vodka, kostky nebo šachy. Poznáte se.' });
   if (!n.hired && c.prani !== 'prace') {
     const a = ochota(n, 'nabor'),
       plat = (n as any).plat;
@@ -230,21 +274,22 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         id: 'plat',
         cs: `Najmout za ${plat} ₽`,
         ic: 'coin',
-        off: S.rub < plat ? `máš jen ${Math.floor(S.rub)} ₽` : G.beds() > 0 ? undefined : 'nemáš volnou postel'
+        off: S.rub < plat ? `máš jen ${Math.floor(S.rub)} ₽` : kam ? undefined : neniKam(G),
+        t: kamPujde
       });
     else
       o.push({
         id: 'nabrat',
-        cs: 'Pojď se mnou',
+        cs: kam === 'parta' ? 'Pojď se mnou' : 'Pojď k nám',
         ic: 'people',
         p: a.p,
         z: a.z,
-        off: G.beds() > 0 ? (n.hot.nabor ? 'dnes už ne' : undefined) : 'nemáš volnou postel',
-        t: `Umí: ${DOVCS[nej(c)[0]].toLowerCase()}.`
+        off: kam ? (n.hot.nabor ? 'dnes už ne' : undefined) : neniKam(G),
+        t: (znaJmeno(n) ? `Umí: ${DOVCS[nej(c)[0]].toLowerCase()}. ` : 'Co umí, se teprve ukáže. ') + kamPujde
       });
   }
   const [d, v] = nej(c);
-  if (v >= 30 && v > S.dov[d] + 6 && !n.hot.uc && (c.zn.length || n.known))
+  if (v >= 30 && v > S.dov[d] + 6 && !n.hot.uc && !nepritel && (c.zn.length || n.known))
     o.push({
       id: 'uc',
       cs: `Naučit se: ${DOVCS[d].toLowerCase()}`,
@@ -252,9 +297,11 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
       off: S.rub >= cenaUceni(c, v) ? undefined : `stojí ${cenaUceni(c, v)} ₽`,
       t: `Hodina a ${cenaUceni(c, v)} ₽. Má ${Math.round(v)}, ty ${Math.floor(S.dov[d])}.`
     });
-  o.push({ id: '>tlak', cs: 'Přitlačit', ic: 'fist', sub: 'tlak', zl: true });
+  o.push({ id: '>tlak', cs: 'Přitlačit', ic: 'fist', sub: 'tlak', zl: true, t: 'Pohrozit, vyprosit něco, sáhnout do kapsy.' });
   return o;
 }
+/** Proč se k hráči nemůže nikdo přidat. */
+const neniKam = (G: Hra) => (maDomov(G.c) ? 'nemáš volnou postel' : 'víc lidí s tebou nejde');
 /** Poslední zápis v deníku, dokud je čerstvý: dá se vyprávět dál. */
 const cerstva = (): string => {
   const L = (S.denik || []) as [number, string, string][],
@@ -274,6 +321,8 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
       .concat(moznosti(G, u, 'tlak'), moznosti(G, u, 'spolu'))
       .find(x => x.id === id),
     pryc = () => {
+      if (dluznik.zrus(n.dluzi)) G.ui.toast('Dlužník zmizel i s dluhem', 'coin', -1);
+      n.dluzi = undefined;
       n.left = true;
       n.gone = true;
       G.c.met[n.id] = 1;
@@ -289,8 +338,7 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
   if (n.dluzi && ['vymahat', 'splatky', 'odpustit'].includes(id)) {
     const sm = (S.smenky || []).find(s => s.id === n.dluzi)!,
       konec = () => {
-        S.smenky = S.smenky!.filter(s => s !== sm);
-        G.c.tips = G.c.tips.filter(t => t.key !== sm.key);
+        dluznik.zrus(sm.id);
         n.dluzi = undefined;
       };
     if (id === 'vymahat') {
@@ -318,7 +366,7 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
     povest('m', 9);
     c.vz = clamp(c.vz + 45, -100, 100);
     zrusUc('svedomi');
-    pamatuj(c, 'dar');
+    pamatuj(c, 'pomohl');
     return { t: rekni('dik', f), ev: 'dar', ok: true };
   }
   if (id === 'hotovo') {
@@ -333,7 +381,8 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
     if (c.prani === 'dluh') S.rub -= +c.pn!;
     if (c.prani === 'hrob') {
       hrej(90);
-      S.warm = clamp(S.warm - 16, 0, 100);
+      if (temp() < 8) S.warm = clamp(S.warm - 16, 0, 100);
+      else S.water = clamp(S.water - 10, 0, 100);
       S.nrg = clamp(S.nrg - 14, 0, 100);
       zrusUc('svedomi');
       povest('f:verici', 5);
@@ -400,7 +449,11 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
     cvic('var', 20, 'recept' + c.id);
     audio.sfx('paper');
     return {
-      t: R.pick(['Hlavně nešetřit cibulí.', 'Máma by mě zabila, že to říkám.', 'Piš si. A sůl až nakonec.']),
+      t: R.pick([
+        'Hlavně nešetřit cibulí.',
+        c.vek > 60 ? 'To mám ještě od babičky.' : 'Máma by mě zabila, že to říkám.',
+        'Piš si. A sůl až nakonec.'
+      ]),
       pozn: ['Nový recept: ' + j],
       rys: zjisti(),
       ok: true
@@ -418,16 +471,16 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
       return t ? { t, rys: zjisti(), ok: true } : { t: rekni('nic', f) };
     }
     if (id === 'zpravy') return { t: G.drb(maRys(c, 'lhar')), rys: zjisti(), ok: true };
-    if (id === 'lidi') return { t: G.kdoTuJe(maRys(c, 'lhar')), rys: zjisti(), ok: true };
+    if (id === 'lidi') return { t: G.kdoTuJe(maRys(c, 'lhar'), c), rys: zjisti(), ok: true };
     const s = ochota(n, 'tajemstvi');
     if (c.taj && !c.tajz && (um('recTajemstvi') || hod(s.p, 'taj').ok)) {
       c.tajz = 1;
       c.vz = clamp(c.vz + 5, -100, 100);
       audio.sfx('paper', { vol: 0.8 });
-      return { t: veta(TJ[c.taj].rec, f) + ' ' + rekni('tajne', f), pozn: [veta(TJ[c.taj].cs, f)], ok: true };
+      return { t: tajRec(c) + ' ' + rekni('tajne', f), pozn: [veta(TJ[c.taj].cs, f)], ok: true };
     }
     const x = zjisti(3);
-    if (n.hot.osobe === 1) return { t: `Dřív ${prace(c)}. Teď… co je potřeba.`, rys: x, ok: true };
+    if (n.hot.osobe === 1) return { t: veta(praceRec(c), f), rys: x, ok: true };
     return { t: c.prani ? praniRec(c) : R.pick(['Nic zvláštního. Žiju.', 'Nemám nikoho. A ty?', 'Zeptej se na něco veselejšího.']), rys: x };
   }
   if (id === 'karty') {
@@ -494,7 +547,7 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
     }
     if (id === 'vodka' && c.taj && !c.tajz && R.ch(0.6)) {
       c.tajz = 1;
-      t = veta(TJ[c.taj].rec, f);
+      t = tajRec(c);
       pozn = [veta(TJ[c.taj].cs, f)];
       audio.sfx('paper', { vol: 0.8 });
     }
@@ -598,7 +651,6 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
     if (ok) {
       const q = G.recruit(n);
       if (q) {
-        if (c.prani === 'prace') q.ver = clamp((q.ver || 50) + 15, 0, 100);
         pryc();
         n.hired = true;
         G.xp(35);
@@ -638,7 +690,10 @@ function dar(G: Hra, n: Npc, i: string, pryc: () => void, zjisti: (s?: number) =
     return { t: rekni('urazil', f), rys: 'hrdy' };
   }
   take(S.inv, s, 1);
-  let v = 4 + Math.sqrt(it(i).val) * 2.4;
+  // první dárek potěší, další týž den už míň
+  const kolik = n.hot.dar || 0;
+  n.hot.dar = kolik + 1;
+  let v = (4 + Math.sqrt(it(i).val) * 2.4) * ([1, 0.5, 0.25][kolik] ?? 0.1);
   if (jidlo) v *= maRys(c, 'zoufaly') ? 2 : 1.2;
   if (maRys(c, 'opilec') && ['vodka', 'vino'].includes(i)) v *= 2.6;
   if (maRys(c, 'stridmy') && ['vodka', 'vino'].includes(i)) v = 1;
@@ -649,7 +704,7 @@ function dar(G: Hra, n: Npc, i: string, pryc: () => void, zjisti: (s?: number) =
   if (i === 'sputnik') povest('f:vedci', 3);
   n.mood += v / 12;
   c.vz = clamp(c.vz + v, -100, 100);
-  pamatuj(c, 'dal');
+  if (kolik < 2) pamatuj(c, jidlo ? 'dal' : 'dar');
   if (jidlo && n.gave < 3) povest('m', 1);
   stat('dary');
   zrusUc('svedomi');
@@ -672,7 +727,7 @@ function dar(G: Hra, n: Npc, i: string, pryc: () => void, zjisti: (s?: number) =
     add(S.inv, g);
     return { t: rekni('dik', f), ev: 'dar', got: [g], rys: zjisti(1.5), ok: true };
   }
-  return { t: rekni('dik', f), rys: zjisti(1.5), ok: true };
+  return { t: rekni(kolik > 1 ? 'dost' : jidlo && R.ch(0.6) ? 'najedl' : 'dik', f), rys: zjisti(1.5), ok: true };
 }
 function tajemstvi(G: Hra, n: Npc, id: string, pryc: () => void): Odp {
   const c = n.c!,

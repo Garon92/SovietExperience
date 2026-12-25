@@ -50,7 +50,7 @@ export const PORUCHY: Porucha[] = [
     t: 'Zavylo to. Potom ticho. Něco se zadřelo.',
     o: [
       V('Nové ložisko', 'oprava', 100, { t: 'Točí se jako za mlada.', xp: 8 }, undefined, 'H', { da: [['lozisko', 1]] }),
-      V('Rozhýbat palicí', 'hammer', 56, { t: 'Třetí rána pomohla.', dov: ['mec', 3], nrg: -8 }, { t: 'Třetí rána byla moc.', nrg: -8 }, 'HP', {
+      V('Rozhýbat násilím', 'hammer', 56, { t: 'Třetí rána pomohla.', dov: ['mec', 3], nrg: -8 }, { t: 'Třetí rána byla moc.', nrg: -8 }, 'HP', {
         m: 'oprava'
       }),
       V('Nechat vychladnout', 'clock', 100, { t: 'Do rána to povolí.' }, undefined, 'D')
@@ -210,7 +210,7 @@ export const PORUCHY: Porucha[] = [
     ic: 'water',
     na: ['pec', 'dilna', 'elektro', 'slevarna', 'kotel', 'sklad', 'montaz'],
     w: 14,
-    kdy: k => k.env.obd === 1,
+    kdy: k => k.env.obd === 1 && k.env.snih,
     t: 'Sníh taje. Pod strojem je rybník.',
     o: [
       V('Vykopat strouhu', 'lopata', 100, { t: 'Odtéká to k sousedům.', nrg: -16, h: 1 }, undefined, 'H'),

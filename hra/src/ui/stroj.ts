@@ -41,6 +41,14 @@ const JEDE: Record<string, string> = {
   vozovna: 'Vozí',
   ustav: 'Zkoumá'
 };
+/** Čím a kolika kusy se kulomet nabije: napřed devítky, a teprve když nejsou, náboje do pušek. */
+function nabojiDo(ui: Ui, m: Mach): [string, number] | null {
+  const vejde = Math.floor(KULOMET.max - (m.am || 0)),
+    i = ['naboje9', 'naboje762', 'naboje12'].find(i => ui.G.count(i) > 0);
+  return i && vejde > 0 ? [i, Math.min(vejde, Math.floor(ui.G.count(i)))] : null;
+}
+/** Čeho je ve skladu po strop a dvůr to umí vyrobit nebo vykopat. */
+const plne = (ui: Ui) => ORDER.filter(i => ui.G.yard.y.made['>' + i] && ui.G.yard.plny(i));
 /** Co stroj právě dělá, jednou větou, a jestli je to v pořádku. */
 export function stavStroje(ui: Ui, m: Mach): [string, 'ok' | 'no'] {
   const Y = ui.G.yard,
@@ -48,11 +56,28 @@ export function stavStroje(ui: Ui, m: Mach): [string, 'ok' | 'no'] {
     q = Y.rec(m);
   if (m.hp <= 0) return ['Rozbité', 'no'];
   if (m.po) return [POR[m.po].cs + (tov.samaSeSpravi(m) ? ', zítra pojede' : ''), 'no'];
-  if (r.st === 'zima') return [m.k === 'tavic' ? 'Není sníh, co tavit' : 'V zimě nic neroste', 'no'];
-  if (r.st === 'jede') return [JEDE[m.k] || 'Jede', 'ok'];
+  if (r.st === 'zima') return [m.k === 'tavic' ? 'Není sníh, co tavit' : Y.env.obd ? 'Pod sněhem nic neroste' : 'V zimě nic neroste', 'no'];
+  if (r.st === 'jede' && m.k !== 'sklad') return [JEDE[m.k] || 'Jede', 'ok'];
+  if (r.st === 'ceka' && m.k === 'kulomet') return [nabojiDo(ui, m) ? 'Prázdný. Nabij ho' : 'Prázdný. Sežeň nebo vyrob náboje', 'no'];
   if (r.st === 'ceka')
-    return ['Chybí ' + (ITEMS[r.miss]?.cs || '').toLowerCase() + (Y.linked(m) || m.k === 'opravna' ? '' : '. Doveď sem pás'), 'no'];
-  if (r.st === 'plno') return ['Nemá kam dávat', 'no'];
+    // hned po načtení ještě stroj nic nezkusil: chybí mu první věc z receptu
+    return [
+      'Chybí ' +
+        (ITEMS[r.miss || q?.in?.[0]?.[0] || '']?.cs || 'materiál').toLowerCase() +
+        (Y.linked(m) || m.k === 'opravna' ? '' : '. Doveď sem pás'),
+      'no'
+    ];
+  if (m.k === 'sklad') {
+    const i = Y.ucpano(m);
+    return i ? [`Plno: ${it(i).cs.toLowerCase()} ${Math.floor(has(S.store, i))} z ${Y.vejde(i)}`, 'no'] : ['Přijímá', 'ok'];
+  }
+  if (r.st === 'plno')
+    return [
+      q?.out && Y.plny(q.out)
+        ? `Sklad je plný: ${it(q.out).cs.toLowerCase()} ${Math.floor(has(S.store, q.out))} z ${Y.vejde(q.out)}`
+        : 'Nemá kam dávat, pás je plný',
+      'no'
+    ];
   if (r.st === 'vyber') return [m.k === 'ustav' ? 'Vyber, co zkoumat' : 'Vyber, co vydávat', 'no'];
   if (m.k === 'vez') {
     const h = hlidac(ui, m);
@@ -121,7 +146,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
   G.yv.showKruh(DOSAHY[m.k] ? [cx, cz0, DOSAHY[m.k]] : null);
   const vyhybka = () => {
       if (!maVyz('trideni'))
-        return `<button class="bt" style="width:100%;margin-bottom:7px" data-m="vyz:trideni">${ic('lock')}Třídění: výzkum</button>`;
+        return `<button class="bt" style="width:100%;margin-bottom:7px" data-m="vyz:trideni">${ic('zamek')}Třídění: výzkum</button>`;
       const r = Y.rt.get(m)!;
       if (r.od.length < 2) return '<div class="mono sm">Veď z ní dva pásy, pak půjde třídit.</div>';
       return (
@@ -199,6 +224,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       fc = Y.fixCost(m),
       kw = Y.kwOf(m),
       ammo = m.k === 'kulomet',
+      nab = ammo ? nabojiDo(ui, m) : null,
       max = Y.hpMax(m.k),
       up = tov.dalsiStupen(m),
       pal = q && !q.out ? q.in[0][0] : '',
@@ -213,7 +239,9 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       (R.length > 1
         ? `<div class="rcs">${R.map((x, i) => {
             const o = x.out || x.in[0][0];
-            return `<button class="it s ${i === m.rec ? 'sel' : ''}" data-m="rec:${i}" ${T(it(o).cs, x.out ? '' : 'Tímhle se topí.', x.out ? [...x.in.map(([a, n]) => [it(a).cs, n + '×'] as [string, string]), ['vyrobí', `${x.n}× za ${cz(x.t)} s`]] : [])}>${im(o)}${x.n > 1 ? `<span class="n">${x.n}</span>` : ''}</button>`;
+            // stejná věc jde vyrobit dvěma způsoby: v rohu je vidět, z čeho
+            const jiny = x.out && R.filter(y => y.out === x.out).length > 1 ? x.in[0][0] : '';
+            return `<button class="it s ${i === m.rec ? 'sel' : ''}" data-m="rec:${i}" ${T(it(o).cs + (jiny ? ' z: ' + it(jiny).cs.toLowerCase() : ''), x.out ? '' : 'Tímhle se topí.', x.out ? [...x.in.map(([a, n]) => [it(a).cs, n + '×'] as [string, string]), ['vyrobí', `${x.n}× za ${cz(x.t)} s`]] : [])}>${im(o)}${jiny ? `<span class="zc">${im(jiny)}</span>` : ''}${x.n > 1 ? `<span class="n">${x.n}</span>` : ''}</button>`;
           }).join('')}</div>`
         : '') +
       (q && q.out
@@ -251,7 +279,18 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
               .join('') || '<small>Zásoby jsou prázdné.</small>'
           }</div>`
         : '') +
-      (m.k === 'sklad' ? `<div class="mono sm">Vejde se ${Y.cap()} od každého</div>` : '') +
+      (m.k === 'sklad'
+        ? `<div class="mono sm">Vejde se ${Y.cap()} od každého, další sklad přidá 60.</div>${
+            plne(ui).length
+              ? `<div class="flw pp" style="flex-wrap:wrap">${plne(ui)
+                  .map(
+                    i =>
+                      `<span class="c1 no" ${T(it(i).cs, 'Víc se nevejde.', [['v zásobách', `${skl(i)} z ${Y.vejde(i)}`]])}>${im(i)}${skl(i)}</span>`
+                  )
+                  .join('')}</div>`
+              : ''
+          }`
+        : '') +
       (ammo ? `<div class="flw pp"><span class="c1 ${m.am ? '' : 'no'}">${im('naboje9')}${Math.floor(m.am || 0)}/${KULOMET.max}</span></div>` : '') +
       (m.hp > 0 ? moduly() : '') +
       (kw > 0 && m.hp > 0 && m.k !== 'reflektor'
@@ -264,9 +303,10 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       (um('mecTrikrat') && d.recs && m.hp > 0
         ? `<div class="ac3 lep"><button class="bt ${m.obl ? 'g' : ''}" data-m="obl" ${T('Mazlíček', 'Jeden stroj na dvoře jede třikrát rychleji.')}>${ic('heart')}${m.obl ? 'Tvůj mazlíček' : 'Vybrat za mazlíčka'}</button></div>`
         : '') +
-      `<div class="ac3">${fc.length ? `<button class="bt g" data-m="fix" ${G.can(fc) ? '' : 'disabled'}>${ic('oprava')}Opravit</button><div class="cst">${ui.cost(fc)}</div>` : ''}${ammo ? `<button class="bt g" data-m="ammo" ${['naboje9', 'naboje762', 'naboje12'].some(i => G.count(i) > 0) && (m.am || 0) < KULOMET.max - 5 ? '' : 'disabled'}>${ic('kulomet')}Nabít</button>` : ''}${m.k === 'sklad' ? `<button class="bt" data-m="bag">${ic('crate')}Zásoby</button>` : ''}${jdeNap ? `<button class="bt" data-m="nap" ${T('Doplnit rukou', 'Naplní stroj tím, co je v zásobách.')}>${ic('crate')}Doplnit</button>` : ''}${vz ? `<button class="ib ${m.bv ? 'off' : 'on'}" data-m="bv" ${T('Vozíky', m.bv ? 'Sem nejezdí.' : 'Jezdí sem.', [], 'Klik: změnit.')}>${ic('vozik')}</button>` : ''}<button class="ib" data-m="turn" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib" data-m="del" ${T('Zbourat', 'Materiál se vrátí.')}>${ic('bourat')}</button></div>`;
+      `<div class="ac3">${fc.length ? `<button class="bt g" data-m="fix" ${G.can(fc) ? '' : 'disabled'}>${ic('oprava')}Opravit</button><div class="cst">${ui.cost(fc)}</div>` : ''}${ammo ? `<button class="bt g" data-m="ammo" ${nab ? '' : 'disabled'} ${T('Nabít', nab ? `Vezme ${nab[1]}× ${it(nab[0]).cs.toLowerCase()}.` : (m.am || 0) >= KULOMET.max - 1 ? 'Je plný.' : 'Nemáš náboje.')}>${ic('kulomet')}Nabít</button>` : ''}${m.k === 'sklad' ? `<button class="bt" data-m="bag">${ic('crate')}Zásoby</button>` : ''}${jdeNap ? `<button class="bt" data-m="nap" ${T('Doplnit rukou', 'Naplní stroj tím, co je v zásobách.')}>${ic('crate')}Doplnit</button>` : ''}${vz ? `<button class="ib ${m.bv ? 'off' : 'on'}" data-m="bv" ${T('Vozíky', m.bv ? 'Sem nejezdí.' : 'Jezdí sem.', [], 'Klik: změnit.')}>${ic('vozik')}</button>` : ''}<button class="ib" data-m="turn" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib" data-m="del" ${T('Zbourat', 'Materiál se vrátí.')}>${ic('bourat')}</button></div>`;
     const cele = h + h2;
-    if (cele !== sig) {
+    // držené tlačítko se pod prstem nevymění, klik by se ztratil
+    if (cele !== sig && !e.matches(':active')) {
       sig = cele;
       e.innerHTML = cele;
       ui.refit(e);
@@ -345,12 +385,12 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       });
     else if (a === 'fix') G.fix(m);
     else if (a === 'ammo') {
-      for (const i of ['naboje9', 'naboje762', 'naboje12'])
-        while ((m.am || 0) < KULOMET.max && G.count(i) > 0) {
-          spend([S.store, S.inv], i, 1);
-          m.am = (m.am || 0) + 1;
-        }
-      audio.sfx('reload');
+      const n = nabojiDo(ui, m);
+      if (n) {
+        spend([S.store, S.inv], n[0], n[1]);
+        m.am = (m.am || 0) + n[1];
+        audio.sfx('reload');
+      }
     } else if (a === 'turn') st.jakoKrok(() => (pred(), st.otocStroj(m)));
     else if (a === 'del') {
       ui.close();
@@ -359,7 +399,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
     } else if (a === 'bag') {
       ui.close();
       if (st.on) st.close();
-      ui.bag(true);
+      ui.bag();
       return;
     }
     L();

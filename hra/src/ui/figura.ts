@@ -14,12 +14,12 @@ function zaloz() {
   r = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
   r.setClearColor(0, 0);
   r.toneMapping = THREE.ACESFilmicToneMapping;
-  r.toneMappingExposure = 1.15;
+  r.toneMappingExposure = 0.95;
   r.shadowMap.enabled = true;
   r.shadowMap.type = THREE.PCFShadowMap;
   sc = new THREE.Scene();
   cam = new THREE.PerspectiveCamera(20, 1, 0.5, 30);
-  const kl = new THREE.DirectionalLight(0xffd9a6, 5.2),
+  const kl = new THREE.DirectionalLight(0xffe0b8, 4.6),
     pr = new THREE.DirectionalLight(0x7fb4ea, 5),
     vl = new THREE.DirectionalLight(0xff9a5a, 1.6);
   kl.position.set(-2.6, 4.2, 4);

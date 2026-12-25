@@ -285,8 +285,13 @@ export function ulice(m: Stavitel, K: KrajStav, S: [number, number, number, numb
       .shuf(['zastavka', 'budka', 'poutac', 'rozhlas', 'plakatovaci_sloup', 'automat_voda', 'kvas', 'telefon_boudy', 'sachy'])
       .slice(0, hl ? 6 : 2)) {
       const b = r.f(12, len - 12),
-        o = (r.ch(0.5) ? 1 : -1) * (ws + 2.4);
-      m.vec(k, sv ? s + o : x0 + b, sv ? z0 + b : s + o, sv ? (o > 0 ? -PI / 2 : PI / 2) : o > 0 ? PI : 0, { on: r.ch(0.4) });
+        // co má lícovou stranu, stojí na odvrácené straně ulice: kouká do ulice i na hráče
+        o = (r.ch(0.5) && !['poutac', 'automat_voda', 'telefon_boudy', 'budka', 'kvas'].includes(k) ? 1 : -1) * (ws + 2.4);
+      const x = sv ? s + o : x0 + b,
+        z = sv ? z0 + b : s + o,
+        on = r.ch(0.4);
+      // u vjezdu stojí jméno města a nic ho nesmí zakrýt
+      if (Math.hypot(x - m.E.start![0], z - m.E.start![1]) > 15) m.vec(k, x, z, sv ? (o > 0 ? -PI / 2 : PI / 2) : o > 0 ? PI : 0, { on });
     }
     if (r.ch(0.6)) m.misto(sv ? s : x0 + len * r.f(0.2, 0.8), sv ? z0 + len * r.f(0.2, 0.8) : s, 'silnice');
   }
@@ -311,11 +316,24 @@ export function vjezd(m: Stavitel, [x, z]: [number, number], svisle: boolean, ry
     Math.round(E.auto.z + (svisle ? 2.5 : 1))
   );
 }
+/** Tržiště je tam, kde stojí víc stánků pohromadě, ne u kiosku před metrem. */
+function trhDopredu(E: Estate) {
+  const T = E.spots.filter(s => s.t === 'trh'),
+    kolem = (s: { x: number; z: number }) => T.filter(q => Math.hypot(q.x - s.x, q.z - s.z) < 24).length,
+    n = T.slice().sort((a, b) => kolem(b) - kolem(a))[0];
+  if (!n || n === T[0]) return;
+  const i = E.spots.indexOf(T[0]),
+    j = E.spots.indexOf(n);
+  E.spots[i] = n;
+  E.spots[j] = T[0];
+}
 /** Poslední úpravy: volná místa pro lidi, start na volné dlaždici, dveře bez překážek. */
 export function dokonci(m: Stavitel): Estate {
   const E = m.E,
     L = m.lvl;
   if (E.led) for (const i of m.hladina) L.solid[i] = L.low[i] = 0;
+  m.uklid();
+  m.nastenka();
   const volne = (x: number, z: number) => L.in(x, z) && !L.solid[L.i(x, z)],
     najdi = (x: number, z: number): [number, number] => {
       for (let d = 0; d < 14; d++)
@@ -352,8 +370,10 @@ export function dokonci(m: Stavitel): Estate {
     const h = E.entries.find(e => e.b === E.home.b && e.sec === E.home.sec)!.out,
       d = (q: { x: number; z: number; t: string }) => Math.hypot(q.x - h[0], q.z - h[1]) + (q.t === 'barel' ? 0 : 60);
     E.spots.sort((a, b) => d(a) - d(b));
+    trhDopredu(E);
     return E;
   }
+  trhDopredu(E);
   const e = E.entries.find(e => D[L.i(...e.out)]) || E.entries[0];
   E.home = e ? { b: e.b, sec: e.sec, floor: 0, flat: 0 } : { b: 0, sec: 0, floor: 0, flat: 0 };
   return E;

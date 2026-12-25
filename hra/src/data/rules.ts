@@ -78,25 +78,25 @@ export const PERKS: Perk[] = [
   { id: 'zada', cs: 'Široká záda', ic: 'bag', q: 0, m: { kg: 8 }, max: 3 },
   { id: 'kozich', cs: 'Hroší kůže', ic: 'cold', q: 0, m: { heat: 4 }, max: 2 },
   { id: 'zdravi', cs: 'Tuhý kořínek', ic: 'hp', q: 0, m: { hp: 18 }, max: 4 },
-  { id: 'pes', cs: 'Hladový den', ic: 'food', q: 0, m: { eat: -20 }, max: 2 },
-  { id: 'ucho', cs: 'Kočičí krok', ic: 'quiet', q: 0, m: { quiet: 25 }, max: 2 },
+  { id: 'pes', cs: 'Málo stačí', ic: 'food', q: 0, m: { eat: -20 }, max: 2 },
+  { id: 'ucho', cs: 'Kočičí krok', ic: 'cat', q: 0, m: { quiet: 25 }, max: 2 },
   { id: 'pest', cs: 'Těžká ruka', ic: 'fist', q: 0, m: { melee: 18 }, max: 3 },
   { id: 'muska', cs: 'Klidná muška', ic: 'target', q: 0, m: { hit: 8 }, max: 3 },
   { id: 'nos', cs: 'Čich na věci', ic: 'search', q: 0, m: { loot: 20 }, max: 3 },
   { id: 'jazyk', cs: 'Hbitý jazyk', ic: 'conv', q: 0, m: { talk: 12, trade: 8 }, max: 3 },
   { id: 'svetlo', cs: 'Dobrý zrak', ic: 'eye', q: 0, m: { light: 4 }, max: 2 },
-  { id: 'zamky', cs: 'Zlaté ruce', ic: 'lock', q: 1, m: { lock: 25 }, max: 2 },
-  { id: 'strelec', cs: 'Střelec', ic: 'gun', q: 1, m: { gun: 20, crit: 4 }, max: 2 },
-  { id: 'rvac', cs: 'Rváč', ic: 'swords', q: 1, m: { melee: 25, crit: 4 }, max: 2 },
-  { id: 'felcar', cs: 'Felčar', ic: 'bandage', q: 1, m: { heal: 40 }, max: 2 },
-  { id: 'kupec', cs: 'Šmelinář', ic: 'scales', q: 1, m: { trade: 20 }, max: 2 },
+  { id: 'zamky', cs: 'Cit v prstech', ic: 'lock', q: 1, m: { lock: 25 }, max: 2 },
+  { id: 'strelec', cs: 'Těžká ráže', ic: 'gun', q: 1, m: { gun: 20, crit: 4 }, max: 2 },
+  { id: 'rvac', cs: 'Škola ulice', ic: 'swords', q: 1, m: { melee: 25, crit: 4 }, max: 2 },
+  { id: 'felcar', cs: 'Polní lazaret', ic: 'bandage', q: 1, m: { heal: 40 }, max: 2 },
+  { id: 'kupec', cs: 'Nos na kšefty', ic: 'scales', q: 1, m: { trade: 20 }, max: 2 },
   { id: 'uhyb', cs: 'Úskok', ic: 'flee', q: 1, m: { dodge: 9 }, max: 2 },
-  { id: 'domovnik', cs: 'Dobrý soused', ic: 'rule', q: 1, m: { quiet: 35, talk: 8 } },
+  { id: 'domovnik', cs: 'Dobré sousedství', ic: 'rule', q: 1, m: { quiet: 35, talk: 8 } },
   { id: 'zednik', cs: 'Pevnost', ic: 'brick', q: 1, m: { def: 12 }, max: 2 },
-  { id: 'stesti', cs: 'V košili zrozený', ic: 'luck', q: 2, m: { rare: 30, crit: 5 }, max: 2 },
+  { id: 'stesti', cs: 'Narození v košili', ic: 'luck', q: 2, m: { rare: 30, crit: 5 }, max: 2 },
   { id: 'rychly', cs: 'O krok napřed', ic: 'bolt', q: 2, m: { ap: 1 }, max: 2 },
   { id: 'pancir', cs: 'Pancíř', ic: 'armor', q: 2, m: { arm: 5 }, max: 2 },
-  { id: 'kniha', cs: 'Samouk', ic: 'book', q: 2, m: { xp: 25 } },
+  { id: 'kniha', cs: 'Čtení po nocích', ic: 'book', q: 2, m: { xp: 25 } },
   { id: 'kat', cs: 'Rozhodčí', ic: 'skull', q: 3, m: { crit: 14, melee: 12, gun: 12 } },
   { id: 'legenda', cs: 'Legenda sídliště', ic: 'crown', q: 4, m: { ap: 1, hp: 25, talk: 15, def: 15 } }
 ];
@@ -373,6 +373,17 @@ export const ELITE: Record<string, [string, number, number, number][]> = {
 };
 Object.assign(FOES, NEPRATELE);
 Object.assign(ELITE, ELITA2);
+/** Kdo má mezi lidmi jméno, ne funkci: každý takový je někdo jiný, mrtvý se podruhé nevrátí. */
+const OSOBNI = new Set(['Kolja Páčidlo', 'Žilet', 'Seržant Kosť', 'Tichý Mitěk', 'Poručík Zima', 'Slávik Tepláky', 'Železný Fedot', 'Bouchač']),
+  KRESTNI = 'Kolja Griša Váňa Slávik Mitěk Fedot Ljocha Saňa Žora Vitěk Tolik Paša Jura Geňa Rusik Arťom Semka Borja'.split(' '),
+  PREZDIVKY = 'Páčidlo Žilet Kosť Tepláky Zima Bouchač Hřebík Šrám Čáp Zub Klíč Sova Buran Kladivo Pilník Vlk Kotva Komár'.split(' ');
+export function jmenoElity(vzor: string, h: number, vojak: boolean): string {
+  if (!OSOBNI.has(vzor)) return vzor;
+  const p = PREZDIVKY[(h >>> 5) % PREZDIVKY.length];
+  return vojak ? (vzor.startsWith('Poručík') ? 'Poručík ' : 'Seržant ') + p : KRESTNI[h % KRESTNI.length] + ' ' + p;
+}
+/** Je to jméno člověka, ne popis („Soused z dvanáctky“)? */
+export const jeJmeno = (n = '') => /^(Seržant|Poručík) /.test(n) || KRESTNI.includes(n.split(' ')[0]);
 /** Hodnost podle rozsvícených oken ve všech městech. */
 export const RANKS: [number, string][] = [
   [1, 'Podnájemník'],
@@ -394,7 +405,7 @@ export interface Rule {
 export const RULES: Record<string, Rule> = {
   zout: { id: 'zout', cs: 'Zouvat se!', ic: 'slip', how: 'Uvnitř bez bot' },
   ticho: { id: 'ticho', cs: 'Ticho!', ic: 'quiet', how: 'Žádné páčidlo ani běh' },
-  zvon: { id: 'zvon', cs: 'Nejdřív zvonit', ic: 'bell', how: 'Zazvoň, pak otevři' },
+  zvon: { id: 'zvon', cs: 'Nejdřív klepat', ic: 'klepat', how: 'Zaklepej, pak otevři' },
   zhasni: { id: 'zhasni', cs: 'Zhasínat!', ic: 'bulb', how: 'Na schodech bez baterky' },
   pozdrav: { id: 'pozdrav', cs: 'Zdravit sousedy', ic: 'talk', how: 'Pozdrav, koho potkáš' },
   dvere: { id: 'dvere', cs: 'Zavírat dveře', ic: 'door', how: 'Zavři za sebou byt' },
@@ -444,7 +455,7 @@ export const STATIONS: Station[] = [
     cs: 'Kamna',
     ic: 'fire',
     prop: 'kamna',
-    fx: ['teplo, vaření', 'teplo celé noci', 'ústřední topení'],
+    fx: ['teplo a vaření na patře', 'hřejí víc', 'ústřední topení pro celý vchod'],
     cost: [
       [
         ['cihly', 3],
@@ -560,7 +571,7 @@ export const STATIONS: Station[] = [
     cs: 'Ošetřovna',
     ic: 'plus',
     prop: 'lekar',
-    fx: ['léčí při spánku', 'léčí rychle', 'postaví každého'],
+    fx: ['rány se hojí skoro dvakrát rychleji', 'zranění leží zhruba poloviční dobu', 'zraněný je do rána na nohou'],
     cost: [
       [
         ['latka', 4],
@@ -608,7 +619,7 @@ export const STATIONS: Station[] = [
     cs: 'Vysílačka',
     ic: 'radio',
     prop: 'vysilacka',
-    fx: ['mapa země, zprávy', 'svolává lidi', 'svolává obchodníky'],
+    fx: ['ceny a zprávy z celé země', 'svolává nové lidi', 'obchodníci chodí až před dům'],
     cost: [
       [
         ['elektronka', 3],
@@ -632,7 +643,7 @@ export const STATIONS: Station[] = [
     cs: 'Generátor',
     ic: 'bolt',
     prop: 'generator',
-    fx: ['proud: všechno +25 %', 'proud: všechno +50 %', 'proud: všechno +100 %'],
+    fx: ['práce lidí, zahrádka a obrana +25 %', 'práce lidí, zahrádka a obrana +50 %', 'práce lidí, zahrádka a obrana +100 %'],
     cost: [
       [
         ['soucastky', 8],
@@ -652,6 +663,8 @@ export const STATIONS: Station[] = [
     ]
   }
 ];
+/** Staré spotřebiče: doma to není sklad, ale zásoba součástek. */
+export const SPOTREBICE = new Set(['sporak', 'lednice', 'pracka', 'siciak', 'televize']);
 /** Co zbude z rozebraného nábytku. */
 export const SCRAP: Record<string, [string, number][]> = {
   stul: [
@@ -659,6 +672,7 @@ export const SCRAP: Record<string, [string, number][]> = {
     ['hrebiky', 1]
   ],
   kuch_stul: [['prkna', 2]],
+  sut: [['cihly', 2]],
   zidle: [['drevo', 1]],
   kreslo: [
     ['latka', 1],
@@ -737,30 +751,31 @@ export const JOBI: [string, number][] = [
     ['elektronka', 2],
     ['kniha', 4]
   ],
-  JOBF: [string, number, number][] = [
-    ['pes', 3, 1],
-    ['krysa', 4, 1],
-    ['lupic', 2, 1],
-    ['najemnik', 2, 1],
-    ['vlk', 2, 2],
-    ['maroder', 2, 2],
-    ['vojak', 1, 3]
-  ],
-  JOBR: [string, number][] = [
-    ['cihly', 5],
-    ['soucastky', 6],
-    ['drat', 5],
-    ['zarovka', 3],
-    ['naboje9', 2],
-    ['naboje12', 2],
-    ['elektronka', 3],
-    ['baterie', 3],
-    ['lekarnicka', 1],
-    ['tusonka', 3],
-    ['radio', 1],
-    ['kanystr', 1],
-    ['klice', 3]
+  /** kdo, kolik jich, od jakého nebezpečí, a jak to stojí na lístku */
+  JOBF: [string, number, number, string, string][] = [
+    ['pes', 3, 1, 'toulavé psy', 'toulavého psa'],
+    ['krysa', 4, 1, 'krysy', 'krysu'],
+    ['lupic', 2, 1, 'lupiče', 'lupiče'],
+    ['najemnik', 2, 1, 'nájemníky', 'nájemníka'],
+    ['vlk', 2, 2, 'vlky', 'vlka'],
+    ['maroder', 2, 2, 'marodéry', 'marodéra'],
+    ['vojak', 1, 3, 'dezertéry', 'dezertéra']
   ];
+/** Co chtějí najít v cizím bytě. */
+export const CO_HLEDAJI = [
+  'album fotek',
+  'babiččiny brýle',
+  'dědovy medaile',
+  'housle v pouzdře',
+  'sešit s recepty',
+  'rodný list',
+  'snubní prsten',
+  'vkladní knížku',
+  'dětské brusle',
+  'zubní protézu',
+  'klec po kanárovi',
+  'svazek dopisů'
+];
 export type Trait = 'poctivy' | 'lakomy' | 'zoufaly' | 'lhar' | 'blazen' | 'drsny' | 'hodny';
 export const TRAIT: Record<Trait, [string, string]> = {
   poctivy: ['poctivý', 'check'],
@@ -771,24 +786,12 @@ export const TRAIT: Record<Trait, [string, string]> = {
   drsny: ['drsný', 'fist'],
   hodny: ['hodný', 'heart']
 };
-export const SAY: Record<string, string[]> = {
-  ahoj_poctivy: ['Dobrý den. Nejdu ti po krku.', 'Klid. Taky jen hledám jídlo.', 'Zdravím, sousede.'],
-  ahoj_lakomy: ['Zadarmo ani kouř z komína.', 'Všechno má cenu. I tohle ahoj.', 'Co máš? Já se ptám první.'],
-  ahoj_zoufaly: ['Tři dny jsem nejedl…', 'Prosím. Aspoň kousek chleba.', 'Děti mají hlad.'],
-  ahoj_lhar: ['Vím o plném skladu. Vážně.', 'Věř mi, já nikdy nelžu.', 'Kamaráde! Dlouho jsme se neviděli!'],
-  ahoj_blazen: ['Slyšíš taky tu televizi?', 'Pst. Domovník počítá kroky.', 'Měsíc má dneska ušanku.'],
-  ahoj_drsny: ['Pěkný batoh. Škoda ho nosit.', 'Tohle je moje ulice.', 'Ruce ať vidím.'],
-  ahoj_hodny: ['Pojď se ohřát, je místo.', 'Čaj nemám, oheň ano.', 'Ty ještě žiješ? To je dobře.'],
-  dik: ['To ti nezapomenu.', 'Zachránils mě.', 'Dneska spím s plným břichem.'],
-  tip: ['Tam to stojí za to.', 'Zkus to, než přijdou jiní.', 'Já se tam bojím. Ty možná ne.'],
-  tip_spatny: ['Tam? Prázdno. Určitě.', 'Jdi rovnou, žádný strach.'],
-  ne: ['Ne.', 'To nepůjde.', 'Zkus to jinde.'],
-  strach: ['Dobře, dobře! Ber!', 'Nestřílej, nechám ti to.'],
-  utok: ['Tak to sis nabil!', 'Špatná odpověď.', 'Ber ho!'],
-  nabor: ['Mám jít s tebou? Tak jo.', 'Kde se svítí, tam se žije.', 'Už mě nebaví být sám.'],
-  urazka: ['Za tohle? Zbláznil ses.', 'Z toho si uvařím leda čaj.'],
-  obchod_ok: ['Platí.', 'Dobrý kšeft.', 'Rád jsem prodělal.'],
+export const SAY = {
+  dik: ['To ti nezapomenu.', 'Zachránil{o} jsi mě.', 'Zadarmo? Vážně?'],
+  obchod_ok: ['Platí.', 'Dobrý kšeft.', 'Aspoň něco.'],
   obchod_ne: ['Přihoď něco.', 'Málo.', 'Váha nelže.'],
+  smlouva: ['No dobře. Ale jen dneska.', 'S tebou jednou zkrachuju.', 'Budiž.'],
+  urazka: ['Za tohle? Zbláznil{o} ses.', 'Z toho si uvařím leda čaj.', 'Smlouvej doma s kamny.'],
   najemnik: ['Dobrý večer…', 'Máte čisté boty?', 'Tišeji, prosím.', 'Už hrajou hymnu.', 'Kdo zase nezhasl?']
 };
 export const PNAMES: [string, boolean][] = [
@@ -821,13 +824,14 @@ export const PORTRAITS: Record<string, { f: boolean; look: Look }> = {
   opilec: { f: false, look: C({ body: 'bunda', head: 'cepice', face: 'vousy', seed: 59 }) },
   doktorka: { f: true, look: C({ body: 'kabat', head: 'satek', face: 'bryle', female: true, seed: 60 }) }
 };
-export const JOBS: Record<string, [string, string]> = {
-  hleda: ['Hledá', 'search'],
-  hlida: ['Hlídá', 'gun'],
-  pestuje: ['Pěstuje', 'plant'],
-  leci: ['Léčí', 'plus'],
-  opravuje: ['Opravuje', 'hammer'],
-  vyrabi: ['Vyrábí', 'gears'],
-  vari: ['Vaří', 'pot'],
-  prodava: ['Prodává', 'scales']
+/** Práce doma: jméno, ikona a co z ní je. */
+export const JOBS: Record<string, [string, string, string]> = {
+  hleda: ['Hledá', 'search', 'Nosí domů materiál a jídlo, občas i něco vzácného.'],
+  hlida: ['Hlídá', 'gun', 'Při nájezdu střílí z okna a chrání dvůr.'],
+  pestuje: ['Pěstuje', 'plant', 'Stará se o zahrádku.'],
+  leci: ['Léčí', 'plus', 'Ráno ti vrátí zdraví a zraněné postaví na nohy dřív.'],
+  opravuje: ['Opravuje', 'hammer', 'Přes noc spraví stojící stroje, pak opotřebené věci ve skladu.'],
+  vyrabi: ['Vyrábí', 'gears', 'Stroje na dvoře jedou rychleji.'],
+  vari: ['Vaří', 'pot', 'Ze stejných zásob se nají víc lidí.'],
+  prodava: ['Prodává', 'scales', 'Nosí drobnosti na tržiště. Čím víc oken svítí, tím víc lidí zná.']
 };

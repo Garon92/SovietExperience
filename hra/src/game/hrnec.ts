@@ -1,9 +1,11 @@
 // Vaření v hrnci: na čem, z čeho, kolik porcí a co jídlo udělá, až ho někdo sní.
+import { jdeTopit, zatop } from './stanice';
 import type { Hra } from './base';
 import { nemocV } from './vliv';
-import { S, St, it, add, has, spend, um, povol, clamp, stat, maJm, mod, dayN, dnes, pouzij, stranka } from '../core/state';
+import { S, St, it, add, has, spend, um, povol, clamp, stat, maJm, mod, dayN, dnes, pouzij, stranka, mk, cityS, obdobi } from '../core/state';
+import { sezona } from '../world/sezona';
 import { ITEMS } from '../data/items';
-import { BRECKA, coZToho, doHrnce, JD, JIDLA, Jidlo } from '../data/kuchyne';
+import { BRECKA, coZToho, doHrnce, JIDLA, Jidlo, receptZ } from '../data/kuchyne';
 import { UCINKY } from '../data/ucinky';
 import { audio } from '../audio/audio';
 import { R } from '../core/rng';
@@ -13,10 +15,23 @@ import { dejUc, zrusUc } from './ucinky';
 const Z_JIDLA = ['maso', 'koren', 'zrno', 'koreni', 'ryba', 'sladke', 'borsc', 'hostina'];
 /** Na čem se dá vařit: kamna doma, oheň v sudu, nebo lihový vařič. */
 export function ohen(G: Hra): 'kamna' | 'sud' | 'varic' | '' {
-  if (G.isHome() && G.c.stations.kamna) return 'kamna';
+  if (jdeTopit(G)) return 'kamna';
   if (!G.floor && G.fireNear()) return 'sud';
   if (has(S.inv, 'varic')) return 'varic';
   return '';
+}
+/** Venku leží sníh, který jde rozpustit. */
+export const jeSnih = () => sezona(cityS()?.kraj || 'sever', obdobi()).snih > 0.04;
+/** Kastrol sněhu z ulice: jedna láhev vody. */
+export function rozpustSnih(G: Hra): boolean {
+  const na = ohen(G);
+  if (!na || !jeSnih() || (na === 'kamna' && !zatop(G))) return false;
+  add(S.inv, mk('voda', 1));
+  G.pass(na === 'kamna' ? 20 : 30);
+  audio.sfx('steam');
+  stat('snih');
+  G.checkGoals();
+  return true;
 }
 export const zasoby = (G: Hra): { i: string; n: number }[] => {
   const M = new Map<string, number>();
@@ -32,6 +47,7 @@ export function uvar(G: Hra, L: string[]): Jidlo | null {
     j = coZToho(X),
     na = ohen(G);
   if (!j || !na) return null;
+  if (na === 'kamna' && !zatop(G)) return null;
   const Q = G.isHome() ? [S.inv, S.store] : [S.inv];
   for (const i of new Set(X)) if (Q.reduce((a, l) => a + has(l, i), 0) < X.filter(x => x === i).length) return null;
   for (const i of X) if (i !== 'sekera') spend(Q, i, 1);
@@ -57,7 +73,7 @@ export function uvar(G: Hra, L: string[]): Jidlo | null {
   G.checkGoals();
   return j;
 }
-export const jidloZ = (s: St): Jidlo => JD[s.u?.[0] || ''] || (s.u?.[0] === 'brecka' ? BRECKA : JD.z_koren);
+export const jidloZ = (s: St): Jidlo => receptZ(s.u?.[0]);
 /** Kolik jídla je v jednom ešusu. */
 export const sytost = (s: St) => Math.round(+(s.u?.[1] || 38) * (1 + mod('jidlo') / 100));
 export const jakDlouho = (m: number) => Math.round(m * (1 + S.dov.var / 140) * (povol('kuchar') ? 1.6 : 1));

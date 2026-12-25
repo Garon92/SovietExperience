@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { I } from './reg';
 import { M, mod, steel, iron, brass, copper, alu, chrome, paint as pmet, wood, rubber, plast, label } from './mats';
-import { grp, put, sub, rbox, surf, cyl, sph, tor, rect, cnv, txt, star, age, rng, F, TAU, PI, type P3, type Ctx } from './kit';
+import { grp, put, sub, rbox, surf, cyl, sph, tor, rect, cnv, txt, star, age, rng, fb, ss, F, TAU, PI, type P3, type Ctx } from './kit';
 import { pl } from './i05_pristroje';
-import { bod, rot, tah, kv, kvh, dira } from './i14_zbrane2';
+import { ash, bod, rot, tah, kv, kvh, dira } from './i14_zbrane2';
 import { kus } from './i08_vyroba';
 
 const osa = (g: THREE.Object3D, s: string, m: any, p: P3 = [0, 0, 0], seg = 48, o: any = {}) => put(g, rot(s, seg, o), m, p, [0, 0, -PI / 2]);
@@ -101,6 +101,120 @@ I.ruda = () => {
   put(g, K[3], azur, [0.36, 1.18, 0.14], [0.6, 1.1, 2], 0.42);
   put(g, K[3], azur, [-0.6, 1.02, 0.16], [2.6, 0.1, 1], 0.34);
   return { g, v: { az: 18, el: 26, env: 1.15, fil: 1.3 } };
+};
+
+// ——— písek ———
+I.pisek = () => {
+  const g = grp(),
+    zrno = (o: any = {}) =>
+      M({
+        c: '#dca445',
+        c2: '#b87a2a',
+        pat: 1,
+        ps: 4,
+        pa: 0.45,
+        r: 1,
+        va: 0.4,
+        b: 1,
+        bs: 46,
+        ba: 0.34,
+        b2: 13,
+        bs2: 26,
+        ba2: 0.16,
+        w: 0.25,
+        wc: '#f3cf83',
+        wm: 0,
+        d: 0.3,
+        dc: '#5c3a14',
+        ...o
+      }),
+    cerv = pmet('#b5301f', { w: 0.6, wc: '#c9c4b8', ru: 0.1 }),
+    zlut = pmet('#e0a92c', { w: 0.45, wc: '#c9c4b8' }),
+    drat = mod(steel, { c: '#8d8e8c', ru: 0.2 });
+  // hromádka z pískoviště: nahoře otisk bábovky, po stranách sesutá
+  const vys = (x: number, z: number) => {
+    const q = Math.hypot(x / 1.02, z / 0.92);
+    return 0.74 * (0.5 + 0.5 * Math.cos(Math.min(1, q) * PI)) ** 0.8 + 0.07 * (fb(x * 2.6 + 3, z * 2.6, 2, 3) - 0.5) * ss(1, 0.7, q);
+  };
+  put(
+    g,
+    surf(
+      (u, v) => {
+        const f = u * TAU,
+          q = 1 - v,
+          R = 1 + 0.14 * (fb(Math.cos(f) * 1.5 + 2, Math.sin(f) * 1.5, 7, 3) - 0.5) * 2,
+          x = Math.cos(f) * 1.02 * R * q,
+          z = Math.sin(f) * 0.92 * R * q;
+        return [x, vys(x / R, z / R), z];
+      },
+      110,
+      44
+    ),
+    zrno()
+  );
+  // dětský kyblík s hvězdou, napůl plný
+  const k = sub(g, [-0.42, 0.24, 0.42], [0.36, 0.2, 0.3], 1.28),
+    T = cnv(1400, 420, (c, w, h) => {
+      c.fillStyle = '#b5301f';
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = '#e0a92c';
+      c.fillRect(0, h * 0.8, w, h * 0.07);
+      for (const x of [0.12, 0.37, 0.62, 0.87]) star(c, w * x, h * 0.44, h * 0.24, '#f0c24a');
+      age(c, w, h, 21, { st: 5, scr: 70, fade: 0.25, edge: 0.4, holes: 0, spots: 14 });
+    });
+  put(k, rot('.33 0, .345 .02 .01, .45 .7 .01, .475 .72 .015, .45 .745 .01, .43 .72, .325 .03, .3 .03', 80), cerv);
+  put(
+    k,
+    surf(
+      (u, v) => {
+        const f = u * TAU,
+          r = 0.349 + 0.1 * v;
+        return [Math.sin(f) * r, 0.03 + 0.66 * v, Math.cos(f) * r];
+      },
+      80,
+      4,
+      { cu: true }
+    ),
+    label(T, { m: 0.2, r: 0.35 })
+  );
+  put(k, rot('0 .02, .33 .02', 60), cerv);
+  put(
+    k,
+    surf(
+      (u, v) => {
+        const f = u * TAU,
+          q = 1 - v;
+        return [
+          Math.cos(f) * 0.415 * q,
+          0.6 + 0.17 * (1 - q * q) + 0.03 * (fb(Math.cos(f) * q * 4, Math.sin(f) * q * 4, 4, 2) - 0.5),
+          Math.sin(f) * 0.415 * q
+        ];
+      },
+      60,
+      16
+    ),
+    zrno({ c: '#d09a40' })
+  );
+  put(k, tah('-.46 .7 0, -.52 .92 .16, -.32 1.16 .34, 0 1.24 .4, .32 1.16 .34, .52 .92 .16, .46 .7 0', 0.016, { rs: 8 }), drat);
+  // lopatka zapíchnutá do písku
+  const l = sub(g, [0.54, 0.58, 0.4], [-0.3, 0.3, -0.34], 1.2);
+  put(
+    l,
+    surf(
+      (u, v) => {
+        // plechový list prohnutý do žlábku, dole zaoblený
+        const x = (u - 0.5) * 0.44,
+          y = 0.16 - v * (0.66 - 0.16 * Math.pow(Math.abs(u - 0.5) * 2, 3));
+        return [x, y, 0.09 * Math.pow(Math.abs(u - 0.5) * 2, 2) - 0.02 + 0.05 * v * v];
+      },
+      26,
+      20,
+      { th: 0.022 }
+    ),
+    zlut
+  );
+  put(l, rot('0 0, .035 0 .01, .032 .3, .04 .6 .02, .05 .66 .02, .03 .72 .01, 0 .72', 28), ash({ c: '#c9783a', c2: '#7a3f1a' }), [0, 0.12, 0.02]);
+  return { g, v: { az: 16, el: 24 } };
 };
 
 // ——— plošný spoj ———

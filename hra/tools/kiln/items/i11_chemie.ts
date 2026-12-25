@@ -1,13 +1,12 @@
 // Chemie a výbušniny: prachy, kyselina, světlice, plyn, granát, nálože, mina, past.
 import * as THREE from 'three';
 import { I } from './reg';
-import { M, mod, tin, steel, iron, brass, alu, wood, glass, liquid, label, paper, rubber, paint as pmet } from './mats';
+import { M, mod, steel, iron, brass, alu, glass, liquid, label, paper, rubber, paint as pmet } from './mats';
 import {
   grp,
   put,
   sub,
   lathe,
-  ext,
   sweep,
   rope,
   rbox,
@@ -26,15 +25,11 @@ import {
   tear,
   blot,
   merge,
-  move,
-  hitS,
   fb,
   n3,
-  rd,
   mix,
   ss,
   cl,
-  mixc,
   rng,
   F,
   TAU,

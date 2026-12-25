@@ -1,7 +1,7 @@
 // Cennosti, dárky a věci na výměnu.
 import * as THREE from 'three';
 import { I } from './reg';
-import { M, mod, steel, brass, chrome, wood, leather, cloth, rubber, bake, paper, glass, liquid, label } from './mats';
+import { M, mod, steel, brass, chrome, wood, leather, cloth, rubber, paper, glass, liquid, label } from './mats';
 import {
   geo,
   grp,
@@ -29,7 +29,6 @@ import {
   hitS,
   fb,
   n3,
-  rd,
   mix,
   ss,
   cl,

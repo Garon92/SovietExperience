@@ -48,15 +48,28 @@ const V = [
 ];
 /** Vesnice mluví místní řečí. */
 const VK: Record<string, string[]> = {
-  kavkaz: ['Zemo Kala', 'Mtisdziri', 'Nor Ajgi', 'Dilidža', 'Kvemo Čala', 'Gjul-Tepe', 'Tkviavi', 'Lernapat', 'Ardaši', 'Šuachevi'],
   asie: ['Kyzyl-Su', 'Ak-Kum', 'Karabulak', 'Jangi-Jer', 'Kok-Taš', 'Čul-Bulak', 'Urgut-Čaj', 'Toš-Kuduk', 'Sary-Čelek', 'Gazli-Kum'],
   kazach: ['Kara-Taš', 'Ak-Kol', 'Sary-Bulak', 'Žana-Žol', 'Kos-Aral', 'Temir-Kazyk', 'Uzun-Agač', 'Bes-Tau', 'Kyzyl-Žar', 'Aksaj'],
-  pobalti: ['Lielupe', 'Saulkalne', 'Miškinė', 'Vanamõisa', 'Bjarozy', 'Staryja Darohi', 'Kalnmuiža', 'Rasa', 'Valea Mare', 'Pušča'],
   ukraj: ['Vyšneve', 'Stepove', 'Červona Zirka', 'Zelenyj Haj', 'Sonjačne', 'Tychyj Chutir', 'Jabluneve', 'Bila Krynycja', 'Lypky', 'Novyj Svit'],
   jakut: ['Tojon-Ary', 'Ulachan-Kjujol', 'Byttach', 'Kyllach', 'Suntar-Ary', 'Taas-Jurjach', 'Čuranča-2', 'Bestjach'],
   povolzi: ['Volžanka', 'Staraja Majna', 'Kazačij Chutor', 'Zavolžje', 'Jurty Kalmyk', 'Tachtala', 'Krasnyj Bakeň', 'Peščanka', 'Utěs'],
   jih: ['Stanica Tichaja', 'Kazačij Brod', 'Goluboj Zaliv', 'Vinogradnaja', 'Stepnaja', 'Aul Čoch', 'Razdolje', 'Solnečnaja']
 };
+/** Kde se v jednom kraji mluví víc řečmi, patří vesnice k nejbližšímu městu. */
+const VZ: [string, string[]][] = [
+  [
+    'minsk gomel mogilev vitebsk polock bobrujsk brest grodno baranovici pinsk',
+    ['Bjarozy', 'Staryja Darohi', 'Pušča', 'Zalesse', 'Krynica', 'Azjory']
+  ],
+  ['vilnius kaunas klajpeda siauliai snieckus', ['Miškinė', 'Rasa', 'Ežerėliai', 'Pušynas', 'Paupys', 'Senoji Kalva']],
+  ['riga daugavpils liepaja ventspils', ['Lielupe', 'Saulkalne', 'Kalnmuiža', 'Priedes', 'Vecmuiža', 'Bērzkalni']],
+  ['tallinn paldiski parnu tartu narva', ['Vanamõisa', 'Kiviküla', 'Metsaääre', 'Mustjõe', 'Saareküla', 'Uusküla']],
+  ['kisinev belcy tiraspol', ['Valea Mare', 'Satul Nou', 'Poiana', 'Izvoare', 'Dumbrava']],
+  ['tbilisi kutaisi batumi poti suchumi', ['Zemo Kala', 'Mtisdziri', 'Kvemo Čala', 'Tkviavi', 'Šuachevi', 'Didi Vani']],
+  ['jerevan mecamor leninakan kirovakan', ['Nor Ajgi', 'Dilidža', 'Lernapat', 'Karmir Kar', 'Vardenut', 'Ajgehovit']],
+  ['baku sumgait kirovabad stepanakert nachicevan lenkoran', ['Gjul-Tepe', 'Jeni-Kend', 'Čaj-Kend', 'Kyzyl-Agač', 'Dag-Kesaman', 'Ardaši']]
+];
+const vesnice = (c: City) => VZ.find(([m]) => m.split(' ').includes(c.id))?.[1] || VK[c.kraj];
 const D = (
   id: string,
   cs: string,
@@ -228,7 +241,7 @@ export const DRUHY: DruhM[] = [
     'Turbína by se točila. Kdyby ji někdo pustil.',
     2,
     3,
-    ['Přehrada Mir', 'Hráz č. 2', 'Přehrada Sajany', 'Stará hráz'],
+    ['Přehrada Mir', 'Hráz č. 2', 'Velká hráz', 'Stará hráz'],
     { vsibir: 12, povolzi: 9, kavkaz: 5 },
     ['elektro', 0.35]
   ),
@@ -313,6 +326,30 @@ export const DRUHY: DruhM[] = [
   )
 ];
 export const DRUH: Record<string, DruhM> = Object.fromEntries(DRUHY.map(d => [d.id, d]));
+/** Co je poblízku místa, spočítané z mapy předem (tools/mista.ts). */
+const VODA = 1,
+  REKA = 2,
+  KOLEJE = 4,
+  HORY = 8;
+const CAJ = new Set(['soci', 'kutaisi', 'batumi', 'poti', 'suchumi', 'lenkoran']);
+/** Zeměpis: kolikrát častěji nebo řidčeji tam takové místo bývá. Lodě a rybáři jen u vody, vagony jen u kolejí, obilí ne v tundře. */
+const SEDI: Record<string, (c: City, f: number) => number> = {
+  vraky: (_, f) => (f & VODA ? 1.5 : 0),
+  rybarna: (_, f) => (f & VODA ? 1.5 : f & REKA ? 0.9 : 0),
+  hraz: (_, f) => (f & REKA ? 2 : 0),
+  nadrazi: (_, f) => (f & KOLEJE ? 1.2 : 0),
+  dul: (c, f) => (c.tags.includes('uhli') ? 2 : c.tags.includes('ocel') || f & HORY ? 1 : 0.3),
+  pec: c => (c.tags.includes('ocel') ? 3 : 0.5),
+  rafinerie: c => (c.tags.includes('ropa') ? 3 : 0.3),
+  pila: (c, f) => (c.lat > 67.3 || c.tags.includes('poust') ? 0 : ['asie', 'kazach'].includes(c.kraj) && !(f & HORY) ? 0.2 : 1),
+  kolchoz: c => (c.lat > 61 ? 0 : c.lat > 58 ? 0.6 : 1),
+  klaster: c => (c.kraj === 'asie' ? 0 : c.kraj === 'kazach' ? 0.3 : 1),
+  cajovna: c => (CAJ.has(c.id) ? 1.5 : 0),
+  bavlna: c => (c.lat < 45.5 ? 1 : 0),
+  solivar: (c, f) => (c.lat < 54 && (f & VODA || c.tags.includes('poust')) ? 1.3 : 0)
+};
+/** Jména, která patří jen k moři nebo k jezeru. */
+const U_VODY = /Zátoka|Majáku/;
 export interface Male extends City {
   typ: string;
   /** město, ke kterému patří */ u: string;
@@ -335,14 +372,16 @@ export function okoli(id: string): Male[] {
   const c = CITIES[CI[id]],
     o: Male[] = [];
   if (!c) return o;
+  // tři čísla na místo: posun na východ, na jih a co je poblízku
   const P = (POLOHY as number[][])[CI[id]],
     r = rng(hash('okoli' + SEM + id)),
     [X, Y] = project(c.lat, c.lon),
     n = c.pop > 3 ? 5 : c.pop > 1 ? 4 : 3 + (r.ch(0.5) ? 1 : 0),
     byl = new Set<string>(),
     jm = new Set<string>();
-  for (let k = 0; k < Math.min(n, P.length / 2); k++) {
-    const L = DRUHY.map(d => [d, byl.has(d.id) ? 0 : (d.kr?.[c.kraj] ?? d.v)] as const),
+  for (let k = 0; k < Math.min(n, P.length / 3); k++) {
+    const f = P[k * 3 + 2],
+      L = DRUHY.map(d => [d, byl.has(d.id) ? 0 : (d.kr?.[c.kraj] ?? d.v) * (SEDI[d.id]?.(c, f) ?? 1)] as const),
       tot = L.reduce((a, x) => a + x[1], 0);
     let q = r() * tot,
       d = L[0][0];
@@ -354,11 +393,11 @@ export function okoli(id: string): Male[] {
       }
     }
     byl.add(d.id);
-    const N = d.id === 'vesnice' ? VK[c.kraj] || d.jm : d.jm;
+    const N = (d.id === 'vesnice' ? vesnice(c) || d.jm : d.jm).filter(x => f & VODA || !U_VODY.test(x));
     let cs = r.pick(N);
     if (jm.has(cs)) cs = r.pick(N);
     jm.add(cs);
-    const [lat, lon] = unproject(X + P[k * 2], Y + P[k * 2 + 1]),
+    const [lat, lon] = unproject(X + P[k * 3], Y + P[k * 3 + 1]),
       m: Male = {
         id: id + '~' + k,
         cs,

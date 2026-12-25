@@ -1,6 +1,6 @@
 // Nebe nad městem: slunce podle zeměpisné šířky a dne v roce, světlo kraje a co padá z mraků.
 import { MOODS, mixMood, Mood } from '../render/engine';
-import { S, cityS, clamp, dayN, hour, storm, temp, pocasi } from '../core/state';
+import { S, SNEZI, cityS, clamp, dayN, hour, storm, temp, pocasi } from '../core/state';
 import { lerp } from '../core/rng';
 import { misto } from '../data/mista';
 import { sezona } from '../world/sezona';
@@ -18,6 +18,10 @@ export function slunce(h = hour(), lat = sirka(), d = dayN()): number {
 }
 /** Kolik je tmy: 0 den, 1 noc. Za polární noci je i v poledne jen šero, v bílých nocích se nesetmí. */
 export const tma = (h = hour()) => clamp((3.5 - slunce(h)) / 12.5, 0, 1);
+/** Sudy a ohniště na ulici hoří, když je zima nebo tma. Za horkého dne by u nich nikdo nestál. */
+export const ohneHori = () => temp() < 17 || tma() > 0.25;
+/** Ikona oblohy: slunce, šero (za polárního dne i v poledne), nebo měsíc. */
+export const obloha = (e = slunce()) => (e > -0.8 ? 'sun' : e > -7 ? 'sero' : 'moon');
 /** Hodiny, kdy se během dne mění světlo; null = ten den to nenastane. */
 export function hodiny(lat = sirka(), d = dayN()): { up: number | null; dark: number | null } {
   const f = lat * DEG,
@@ -60,6 +64,8 @@ export function mokro(): number {
   const s = c.kraj ? sezona(c.kraj, obdobi()) : null,
     T = temp();
   if (obdobi() === 1 && s && s.snih > 0.04 && T > -2) m = Math.max(m, 0.55);
+  // obleva i uprostřed zimy
+  else if (s && s.snih > 0.04 && T > 1) m = Math.max(m, 0.4);
   return T < -3 ? 0 : clamp(m, 0, 1);
 }
 /** Kolik toho počasí ubere z dohledu (1 = nic). */
@@ -110,7 +116,9 @@ export function naladaVenku(): Mood {
     m.hemI *= 1 + z * 0.22;
   }
   const s = c.kraj ? sezona(c.kraj, obdobi()) : null;
-  if (s && s.snih < 0.25) m.snow = 0;
+  // za jasna poletuje jen jinovatka a jen v mrazu, na oblevě nic
+  m.snow = s && s.snih < 0.25 ? 0 : m.snow * 0.7 * clamp((1 - temp()) / 3, 0, 1);
+  m.mraky = 0.32;
   const b = storm();
   if (b)
     m = {
@@ -123,16 +131,31 @@ export function naladaVenku(): Mood {
       sat: m.sat * (1 - b * 0.45),
       cold: m.cold + b * 0.1
     };
-  const { druh, sila: q } = pocasi();
-  if (druh === 'dest')
+  const { druh, sila: q } = pocasi(),
+    den = 1 - tma(h);
+  // holá zem odrazí míň světla než sníh, oko si na to přivykne
+  if (s) m.expo *= 1 + (1 - clamp(s.snih / 0.5, 0, 1)) * (0.08 + 0.14 * den);
+  if (druh === 'snih' && !b) {
+    const p = clamp(q / SNEZI, 0, 1);
+    m = {
+      ...m,
+      snow: lerp(m.snow, 0.95, p),
+      sunI: m.sunI * (1 - p * 0.38),
+      sat: m.sat * (1 - p * 0.08),
+      hazeA: lerp(m.hazeA, 0.9, p * 0.4),
+      fog: m.fog + p * 0.05,
+      sky: mix(m.sky, 0xaab8c2, p * 0.35 * (1 - tma(h)))
+    };
+  } else if (druh === 'dest')
     m = {
       ...m,
       snow: 0.9 * q,
       sunI: m.sunI * (1 - q * 0.62),
-      hemI: m.hemI * (1 + q * 0.04),
+      // zatažené nebe svítí ze všech stran: přes den je v dešti šedo, ne tma
+      hemI: m.hemI * (1 + q * (0.04 + 0.5 * den)),
       sat: m.sat * (1 - q * 0.14),
-      hazeA: lerp(m.hazeA, 0.85, q * 0.6),
-      fog: m.fog + q * 0.1,
+      hazeA: lerp(m.hazeA, 0.85, q * (0.6 - 0.25 * den)),
+      fog: m.fog + q * (0.1 - 0.04 * den),
       sky: mix(m.sky, 0x6f8494, q * 0.4)
     };
   else if (druh === 'mlha')
@@ -141,6 +164,7 @@ export function naladaVenku(): Mood {
       fog: m.fog + q * 0.55,
       hazeA: lerp(m.hazeA, 1, q * 0.75),
       sunI: m.sunI * (1 - q * 0.5),
+      hemI: m.hemI * (1 + q * 0.25 * den),
       sat: m.sat * (1 - q * 0.22),
       haze: mix(m.haze, 0xa9b4ba, q * 0.3 * (1 - tma(h)))
     };
@@ -162,7 +186,16 @@ export function naladaVenku(): Mood {
 export function naladaUvnitr(f: number): Mood {
   const M = MOODS.dum,
     n = tma();
-  if (f >= 0) return { ...M, hemI: M.hemI * (1.12 - n * 0.3), sunI: M.sunI * (1.1 - n * 0.5) };
+  if (f >= 0) {
+    // ve dne jde okny světlo: dům není černá díra a za okny je opravdu den
+    const V = naladaVenku(),
+      noc = { ...M, hemI: M.hemI * (1.12 - n * 0.3), sunI: M.sunI * (1.1 - n * 0.5) };
+    return mixMood(
+      noc,
+      { ...V, hemI: V.hemI * 2.7, sunI: V.sunI * 0.85, hazeA: 0.36, vig: 0.42, snow: 0, mraky: 0, fog: 0, expo: 1.08, cold: 0.05 },
+      (1 - n) * 0.85
+    );
+  }
   const h = Math.min(1, -f / 4);
   return {
     ...M,

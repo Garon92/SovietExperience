@@ -2,7 +2,7 @@
 import type { Hra } from './base';
 import type { Unit } from './units';
 import type { Auto } from './obchod';
-import { S, St, cityS, clamp, dayN, hour, temp, obdobi, krajS, mk, add, has, take, it, um, mod, stat, val, prizen } from '../core/state';
+import { S, cityS, clamp, dayN, hour, temp, obdobi, krajS, mk, add, has, take, it, um, mod, stat, prizen, lasts, storm } from '../core/state';
 import { R, hash } from '../core/rng';
 import { KRAJ } from '../data/kraje';
 import { MESTO, CITIES } from '../data/cities';
@@ -34,6 +34,8 @@ export function teploK(G: Hra | any): number {
   if (!G.floor && uTeplovodu(G)) t += 26;
   return t;
 }
+/** Jak dlouho hráč vydrží venku a co mu dojde první. Počítá totéž co ukazatel tepla, jen pro místo pod širým nebem. */
+export const venkuVydrzi = (): [number, string] => lasts(teploK({ floor: 1 }) + (S.a.vyd >= 6 ? storm() * 9 : 0), zizenK(false));
 export const uTeplovodu = (G: any) =>
   !G.floor &&
   G.city?.props.some(
@@ -117,9 +119,9 @@ function myto(a: Auto | null): Sit | null {
   return sit(
     'myto',
     'zavora',
-    R.pick(['Závora z kolejnice. „Tady se platí.“', 'Dva Žiguli přes cestu a stolek s pokladnou.', 'Chlap v čepici počítá auta. A lidi.']),
+    R.pick(['Závora z kolejnice. „Tady se platí.“', 'Dva žigulíky napříč a stolek s pokladnou.', 'Chlap v čepici počítá auta. A lidi.']),
     [
-      V(`Zaplatit ${c} ₽`, 'coin', 100, F('Dal ti stvrzenku. Platí tři dny.', { fce: zapl }), undefined, { rub: c }),
+      V('Zaplatit', 'coin', 100, F('Dal ti stvrzenku. Platí tři dny.', { fce: zapl }), undefined, { rub: c }),
       V(
         'Smlouvat',
         'conv',
@@ -262,7 +264,7 @@ function lod(): Sit | null {
   }
   if (t === 'lide')
     return sit('lod_l', 'lidi', 'Z lodi vystoupili lidé s jedním kufrem. Nemají kam jít.', [
-      V('Dát jim najíst', 'food', 100, F('Jedli mlčky. Pak plakali.', { pov: { m: 7, k: 3 }, xp: 40 }), undefined, { da: [['chleb', 2]] } as any),
+      V('Dát jim najíst', 'food', 100, F('Jedli mlčky. Pak plakali.', { pov: { m: 7, k: 3 }, xp: 40 }), undefined, { jid: 2 }),
       V(
         'Nabídnout místo',
         'home',
@@ -271,9 +273,7 @@ function lod(): Sit | null {
         F('Bojí se tě. Odešli k nádraží.'),
         { m: 'talk' }
       ),
-      V('Prodat jim jídlo draze', 'coin', 100, F('Zaplatili prstenem.', { rub: 60, pov: { m: -6 }, uc: ['svedomi', 1] }), undefined, {
-        da: [['chleb', 1]]
-      } as any),
+      V('Prodat jim jídlo draze', 'coin', 100, F('Zaplatili prstenem.', { rub: 60, pov: { m: -6 }, uc: ['svedomi', 1] }), undefined, { jid: 1 }),
       V('Jít dál', 'end', 100, F('Dívají se za tebou.'))
     ]);
   if (t === 'prazdna')
@@ -348,12 +348,17 @@ function zamrzne(N: string[]) {
     if (a.vrak || a.trasa || AUT[a.t].kudy !== 'silnice' || !AUT[a.t].pali || AUT[a.t].pali![0] === 'maso') continue;
     const m = misto(a.kde);
     if (m?.kraj !== 'jakut' || KRAJ.jakut.mraz[obdobi()] > -30) continue;
-    const L = a.kde === S.city ? [S.inv, S.store, a.nak] : [S.cities[a.kde]?.sklad || [], a.nak],
-      z = L.map(l => [l, l.find(s => s.i === 'ropa')] as const).find(x => x[1]);
-    if (z) take(z[0], z[1]!, Math.min(2, z[1]!.n));
-    else {
+    const benz = AUT[a.t].pali![0] === 'kanystr',
+      L = a.kde === S.city ? [S.inv, S.store, a.nak] : [S.cities[a.kde]?.sklad || [], a.nak],
+      z = L.map(l => [l, l.find(s => s.i === AUT[a.t].pali![0])] as const).find(x => x[1]);
+    // běží celou noc: dvě nafty, nebo necelá půlka kanystru
+    if (benz && (a.nad || 0) >= 0.4) a.nad = Math.round((a.nad! - 0.4) * 10) / 10;
+    else if (z) {
+      take(z[0], z[1]!, benz ? 1 : Math.min(2, z[1]!.n));
+      if (benz) a.nad = Math.round(((a.nad || 0) + 0.6) * 10) / 10;
+    } else {
       a.st = clamp(a.st - 22, 4, 100);
-      N.push(`${a.jm || AUT[a.t].cs} v noci zamrzl${AUT[a.t].cs.endsWith('a') ? 'a' : ''}. Chtěl${AUT[a.t].cs.endsWith('a') ? 'a' : ''} naftu`);
+      N.push(`${a.jm || AUT[a.t].cs} v noci zamrzl${AUT[a.t].cs.endsWith('a') ? 'a' : ''}. Chtěl${AUT[a.t].cs.endsWith('a') ? 'a' : ''} palivo`);
     }
   }
 }
@@ -402,7 +407,7 @@ export function blato(G: any, x: number, z: number): number {
 /** Co o kraji říct, když se na něj hráč zeptá myší: řádky pro vysvětlivku. */
 export function radkyKraje(): [string, string][] {
   const k = krajS(),
-    o: [string, string][] = [['pravidlo', k.pravidlo]];
+    o: [string, string][] = [[k.pravidlo.toLowerCase(), k.prav]];
   if (k.id === 'ukraj') o.push(['záření nejslabší', klidZony() + ':00']);
   if (k.id === 'jih' && (S.stats.myto || 0) >= dayN()) o.push(['mýto zaplacené do', (S.stats.myto || 0) + '. dne']);
   if (k.id === 'kavkaz' && (cityS().host || 0) > S.t) o.push(['jsi host', 'do zítřka']);

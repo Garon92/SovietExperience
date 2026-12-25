@@ -43,7 +43,7 @@ export function ucTik(min: number, ui: UI): number {
       const q = UCINKY[u.id];
       if (!q) continue;
       if (u.id === 'opily') dejUc('kocovina', 420);
-      ui.toast(q.dob ? q.cs + ' vyprchalo' : q.cs + ' přešlo', q.ic, q.dob ? undefined : 1);
+      ui.toast('Už nepůsobí: ' + q.cs.toLowerCase(), q.ic, q.dob ? undefined : 1);
     }
   }
   if (d < 0) S.hp = clamp(S.hp + d, 0, maxHp());

@@ -266,7 +266,7 @@ export const PROBLEMY: Problem[] = [
     'proud',
     'sloup',
     'Vedení spadlo',
-    'Drát leží ve sněhu a prská.',
+    'Drát leží přes silnici a prská.',
     ['Odehnat vlky od party', 'vlk', 4, 'Opraváři slezli ze sloupu.'],
     ['Dovézt měď', 'cu:10', 'Visí. Vrány už zkoušejí.'],
     ['Vztyčit sloupy', 'drevo:14 drat:8', 'mec', 16, 'Stojí skoro rovně. Skoro.'],
@@ -349,7 +349,7 @@ export const PROBLEMY: Problem[] = [
     'Dnes hrajeme s Kanadou. Prý.',
     ['Vzít televizi úřadu', 'strazny', 2, 'Koukali jste spolu. Prohráli jsme.'],
     ['Koupit televizi', 160, 'Prodloužení! Celý dvůr u okna.'],
-    ['Postavit anténu', 'drat:8 elektronka:3', 'mec', 25, 'Sníh na obraze, sníh na ulici.'],
+    ['Postavit anténu', 'drat:8 elektronka:3', 'mec', 25, 'Na obraze sněží. Góly ale vidět jsou.'],
     'letni_kino'
   ),
   P(

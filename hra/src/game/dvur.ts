@@ -1,10 +1,13 @@
 // Dvůr ve hře: opravy, kopání, úklid a noční nájezdy. Když u nájezdu jsi, běží živě; když ne, dopočítá se podle obrany.
+import { vejde } from './obchod';
+import { rozprchni, najezdPomoc, najezdKonec } from './civil';
 import { maDomov } from './svet';
-import { Game } from './game';
+import { Game, Kudy } from './game';
 import { Fight } from './combat';
-import { S, St, Mach, add, mk, has, spend, take, it, stat, dayN, clamp, mod, prizen, um, neb, cesta } from '../core/state';
+import { S, St, Mach, add, mk, has, spend, take, it, stat, dayN, clamp, mod, prizen, um, neb, cesta, pocasi } from '../core/state';
 import { najezdV, najezdSila } from './vliv';
-import { KULOMET, KOPANI, VEZ, DELO, STUPNE, KOUR_NAJEZD } from '../data/vyroba';
+import { KULOMET, KOPANI, NA_HALDE, Lozisko, VEZ, DELO, STUPNE, KOUR_NAJEZD, UKLID, STROMY, praceUklidu } from '../data/vyroba';
+import { propBox } from '../world/props';
 import { silaN } from './vyzkum';
 import { DRUHY_NAJEZDU, Forma, HORI, JIDLO_STROJE } from '../data/najezdy';
 import { ITEMS } from '../data/items';
@@ -33,6 +36,15 @@ export interface Raid {
   dead: number;
   /** kdo přišel */ f: Forma;
 }
+/** „Sklad, Pec, Sklad“ → „2× Sklad, Pec“. */
+const pohromade = (L: string[], max: number) => {
+  const P = new Map<string, number>();
+  for (const x of L) P.set(x, (P.get(x) || 0) + 1);
+  return [...P]
+    .slice(0, max)
+    .map(([x, n]) => (n > 1 ? `${n}× ${x}` : x))
+    .join(', ');
+};
 export class Dvur extends Game {
   rd: Raid | null = null;
   guards: Unit[] = [];
@@ -60,7 +72,21 @@ export class Dvur extends Game {
     add(S.store, mk(i, 1));
   }
   // ——— ruce na dvoře ———
-  fix(m: Mach): boolean {
+  /** Co všechno je na dvoře poškozené a kolik by stála oprava. */
+  rozbite(): { L: Mach[]; c: [string, number][] } {
+    const Y = this.yard,
+      L = (Y?.y.m || []).filter(m => Y.fixCost(m).length).sort((a, b) => (a.hp > 0 ? 1 : 0) - (b.hp > 0 ? 1 : 0)),
+      c = new Map<string, number>();
+    for (const m of L) for (const [i, n] of Y.fixCost(m)) c.set(i, (c.get(i) || 0) + n);
+    return { L, c: [...c] };
+  }
+  /** Opraví všechno, na co je materiál. Začne tím, co stojí. */
+  fixVse(): number {
+    let n = 0;
+    for (const m of this.rozbite().L) if (this.fix(m, n > 0)) n++;
+    return n;
+  }
+  fix(m: Mach, tise = false): boolean {
     const Y = this.yard,
       c = Y.fixCost(m),
       dead = m.hp <= 0;
@@ -70,7 +96,7 @@ export class Dvur extends Game {
     m.oh = 0;
     Y.index();
     this.solids();
-    audio.sfx('repair');
+    if (!tise) audio.sfx('repair');
     cvic('mec', dead ? 26 : 9, 'oprava:' + m.k);
     const [x, z] = Y.mid(m);
     this.yv.spark(x, z);
@@ -83,22 +109,73 @@ export class Dvur extends Game {
     this.save();
     return true;
   }
-  clean(i: number, back: [string, number][]) {
-    const p = this.city.props[i];
-    if (!p || p.off) return;
-    S.nrg = clamp(S.nrg - 3, 0, 100);
-    audio.sfx('wreck', { vol: 0.6 });
-    this.dropProp(i);
-    back.forEach(([k, n], j) => {
-      add(S.store, mk(k, n));
-      setTimeout(() => this.ui.float([p.x, 1.2, p.z], `+${n} ${ITEMS[k].cs}`, '#f0dca0'), j * 180);
-    });
-    this.pass(10);
-    this.xp(3);
-    stat('uklizeno');
+  /** Opravář přes noc: stojící stroje spraví ze skladu, potichu a bez hráče. Vrátí, kolik jich bylo. */
+  spraviSam(n: number): number {
+    const Y = this.yard;
+    let k = 0;
+    for (const m of this.rozbite().L) {
+      if (k >= n) break;
+      const c = Y.fixCost(m);
+      if (!c.every(([i, q]) => has(S.store, i) >= q)) continue;
+      for (const [i, q] of c) spend([S.store], i, q);
+      m.hp = Y.hpMax(m.k);
+      m.oh = 0;
+      k++;
+    }
+    if (k) {
+      Y.index();
+      this.solids();
+    }
+    return k;
+  }
+  /** Co obnáší úklid věcí na dvoře: minuty, odpočinek a proč to teď nejde. */
+  uklidCena(I: number[]): { min: number; nrg: number; ne: string } {
+    let min = 0,
+      nrg = 0,
+      strom = false;
+    for (const i of I) {
+      const p = this.city.props[i],
+        [a, b] = praceUklidu(p.k);
+      min += a;
+      nrg += b;
+      strom ||= STROMY.has(p.k);
+    }
+    const ma = (i: string) => this.count(i) > 0 || Object.values(S.eq).some(s => s?.i === i);
+    return { min, nrg, ne: strom && !ma('sekera') && !ma('pila') ? 'Na strom to chce sekeru nebo pilu' : S.nrg < nrg ? 'Na úklid nemáš sílu' : '' };
+  }
+  /** Uklidí věci ze dvora. Co z nich zbude i co v nich leželo, jde do skladu. */
+  uklid(I: number[]): boolean {
+    const P = I.map(i => ({ i, p: this.city.props[i] })).filter(q => q.p && !q.p.off),
+      c = this.uklidCena(P.map(q => q.i));
+    if (!P.length) return true;
+    if (c.ne) {
+      this.ui.toast(c.ne, S.nrg < c.nrg ? 'nrg' : 'sekera', -1);
+      return false;
+    }
+    S.nrg = clamp(S.nrg - c.nrg, 0, 100);
+    if (P.some(q => !STROMY.has(q.p.k))) audio.sfx('wreck', { vol: 0.6 });
+    for (const { i, p } of P) {
+      const { x, z } = propBox(p),
+        b = this.city.lvl.boxes.find(q => q.kind === p.k && q.x === x && q.z === z),
+        L: [string, number][] = [...(UKLID[p.k] || [])];
+      for (const [k, n] of UKLID[p.k] || []) add(S.store, mk(k, n));
+      if (b) {
+        for (const s of this.c.boxes[b.id] || this.roll(b)) {
+          add(S.store, s);
+          L.push([s.i, s.n]);
+        }
+        this.c.boxes[b.id] = [];
+      }
+      this.dropProp(i);
+      L.slice(0, 6).forEach(([k, n], j) => setTimeout(() => this.ui.float([p.x, 1.2, p.z], `+${n} ${ITEMS[k].cs}`, '#f0dca0'), j * 180));
+      this.xp(3);
+      stat('uklizeno');
+    }
+    this.pass(c.min);
     this.look2();
     this.ui.hud();
     this.save();
+    return true;
   }
   /** Kopání z haldy vlastníma rukama. Dá se, ale stroj to zvládne líp. */
   dig(h: { k: string; x: number; z: number }) {
@@ -109,17 +186,22 @@ export class Dvur extends Game {
         this.ui.toast('Nemáš sílu', 'nrg', -1);
         return;
       }
+      // na vlastním dvoře to jde rovnou do skladu, jinde se to musí odnést
+      const doma = this.yard.inZone(h.x + 1, h.z + 1),
+        L = R.pick(KOPANI[h.k]).map(([i, n]) => [i, doma ? n : Math.min(n, vejde('batoh', i))] as [string, number]);
+      if (!L.some(q => q[1] > 0)) return void this.ui.toast('Batoh je plný, víc neuneseš', 'weight', -1);
       this.me.face(h.x + 1, h.z + 1);
       this.lock = true;
       this.me.play('attack');
       audio.sfx('dig');
-      const ok = await this.ui.busy(1500, 'Kopu');
+      const ok = await this.ui.busy(1500, NA_HALDE[h.k as Lozisko]?.d || 'Kopu');
       this.lock = false;
       this.me.play('idle');
       if (!ok || this.mode !== 'volno') return;
       S.nrg = clamp(S.nrg - 4, 0, 100);
-      R.pick(KOPANI[h.k]).forEach(([i, n], j) => {
-        add(S.store, mk(i, n));
+      L.forEach(([i, n], j) => {
+        if (n <= 0) return;
+        add(doma ? S.store : S.inv, mk(i, n));
         setTimeout(() => this.ui.float([h.x + 1.5, 1.4, h.z + 1.5], `+${n} ${ITEMS[i].cs}`, '#f0dca0'), j * 200);
       });
       this.pass(15);
@@ -272,6 +354,21 @@ export class Dvur extends Game {
     this.venku(min);
   }
   /** Je čas? Přes den stopy, večer varování, v noci siréna. */
+  /** Na kolik procent se dvůr ubrání bez hráče: stejný výpočet jako v `auto`. */
+  ubrani(q = this.odds()) {
+    const k = (q.def * (um('velObrana') ? 1.35 : 1)) / Math.max(1, q.atk);
+    return Math.round(clamp((k - 0.75) / 0.55, 0, 1) * 100);
+  }
+  private tW = 0;
+  update(dt: number) {
+    super.update(dt);
+    // nájezd přijde včas, i když se zrovna nic neděje a čas neběží po hodinách
+    if ((this.tW -= dt) > 0) return;
+    this.tW = 1;
+    if (this.mode !== 'volno' || this.rd || this.lock || !this.yard || !this.me) return;
+    const at = this.raidAt();
+    if (at && S.t >= at) this.watch();
+  }
   watch() {
     if (this.rd || !this.yard || !this.me || this.mode === 'konec') return;
     const at = this.raidAt(),
@@ -354,7 +451,7 @@ export class Dvur extends Game {
                   zver
                     ? { cs: 'Nechat jim maso', ic: 'meat', p: 100, da: [['maso', 4]], ok: { t: 'Olizují se. Dnes už nikam nejdou.', fce: klid(2) } }
                     : {
-                        cs: `Poslat jim ${cena} ₽`,
+                        cs: 'Poslat jim peníze',
                         ic: 'coin',
                         p: 100,
                         rub: cena,
@@ -390,14 +487,14 @@ export class Dvur extends Game {
           ic: 'vor',
           t: 'Kluk se zlatým zubem: „Máš to tu hezké. Hoří to?“',
           o: [
-            { cs: `Zaplatit ${cena} ₽`, ic: 'coin', p: 100, rub: cena, ok: { t: '„S tebou je radost.“', pov: { 'f:vor': 6 }, fce: klid(3) } },
+            { cs: 'Zaplatit', ic: 'coin', p: 100, rub: cena, ok: { t: '„S tebou je radost.“', pov: { 'f:vor': 6 }, fce: klid(3) } },
             {
               cs: 'Smlouvat',
               ic: 'talk',
               p: 48,
               m: 'talk',
               rub: Math.round(cena / 2),
-              ok: { t: '„Dobře. Ale jen protože je zima.“', pov: { 'f:vor': 3 }, dov: ['rec', 5], fce: klid(2) },
+              ok: { t: '„Dobře. Dneska mám měkké srdce.“', pov: { 'f:vor': 3 }, dov: ['rec', 5], fce: klid(2) },
               no: { t: '„Tak v noci.“ Zlatý zub se blýskl.', rub: Math.round(cena / 2), fce: () => void this.yard.y.wave++ }
             },
             { cs: 'Vyhodit ho', ic: 'exit', p: 100, ok: { t: '„Tak v noci.“ Usmíval se.', pov: { 'f:vor': -4 }, nal: 1 } }
@@ -454,6 +551,8 @@ export class Dvur extends Game {
         }
       }
       const u = this.foe(spec[i] || rada[i % rada.length] || kind[0], 'n' + this.nid() + ':' + i, p, this.street, 0, 'klid', n > 2 ? 2 : n);
+      // pes, který přišel s lidmi, není toulavý
+      if (u.foe?.id === 'pes' && !kind.every(k => k === 'pes' || k === 'vlk' || k === 'medved')) u.name = 'Jejich pes';
       u.raid = { t: R.f(0, 1), m: null, home: p, flee: false, bad: 0 };
       u.spd *= u.a.look.kind === 'najemnik' ? 1.7 : 1.25;
       u.vis = this.sees(u);
@@ -471,6 +570,7 @@ export class Dvur extends Game {
     }
     this.units = this.street;
     this.guard();
+    for (const [i, u] of rozprchni(this, cx, cz, 34).entries()) if (i < 4) this.guards.push(najezdPomoc(this, u));
     audio.sfx('horn');
     this.ui.banner(
       maly ? 'V domě je zloděj' : 'NÁJEZD',
@@ -535,6 +635,10 @@ export class Dvur extends Game {
   }
   private unguard() {
     for (const u of this.guards) {
+      if (u.docasny) {
+        najezdKonec(u);
+        continue;
+      }
       u.dispose();
       for (const L of [this.street, this.units]) {
         const i = L.indexOf(u);
@@ -555,7 +659,11 @@ export class Dvur extends Game {
     this.rT -= dt;
     if (this.rT <= 0) {
       this.rT = 0.25;
-      for (const u of [...r.foes]) this.raider(u, 0.25, r);
+      for (const u of [...r.foes]) {
+        this.raider(u, 0.25, r);
+        // někdo si hráče všiml a začal boj: ostatní už nesmí dostat novou cestu
+        if ((this.mode as string) !== 'volno') return;
+      }
     }
     r.foes = r.foes.filter(u => u.st !== 'mrtvy' && u.side === 'zly');
     // siréna bere odvahu: stačí, když padne třetina
@@ -579,7 +687,8 @@ export class Dvur extends Game {
     if ((q.led = (q.led || 0) - dt) > 0) return; // přimrzl
     q.t -= dt;
     const near = u.dist(this.me);
-    if (near <= (q.flee ? 1 : u.foe!.ai === 'smecka' ? 4 : 2.5) && L.los([u.x, u.z], [this.me.x, this.me.z])) {
+    // smečka jde i po lidech, ostatní si hráče všimnou, až když jim stojí v cestě
+    if (near <= (q.flee ? 1 : u.foe!.ai === 'smecka' ? 6.5 : 3) && L.los([u.x, u.z], [this.me.x, this.me.z])) {
       u.angry = true;
       this.alarm(u);
       return;
@@ -590,7 +699,7 @@ export class Dvur extends Game {
         this.gone(u, r);
         return;
       }
-      const p = L.path([u.x, u.z], q.home, { busy: this.occu, max: 9000 }) || L.path([u.x, u.z], q.home, { max: 9000 });
+      const p = L.path([u.x, u.z], q.home, { busy: this.obsazeno(u), max: 9000 }) || L.path([u.x, u.z], q.home, { max: 9000 });
       if (p) u.goto(p);
       else q.bad += 3;
       return;
@@ -605,13 +714,20 @@ export class Dvur extends Game {
     }
     const C = Y.cells(q.m);
     if (C.some(([x, z]) => Math.abs(x - u.x) + Math.abs(z - u.z) === 1)) {
+      // vybrat sklad i nažrat se chvíli trvá, ať se to dá ještě stihnout
+      if (r.f === 'vorove' && q.m.k === 'sklad' && !q.kutal) {
+        q.kutal = true;
+        q.t = R.f(4, 6);
+        u.play('search');
+        if (u.vis) this.ui.float(u.head, 'Vybírá sklad', '#ffb09a');
+      }
       if (q.t <= 0) {
-        q.t = 1.1;
+        q.t = r.f === 'smecka' && !ZABRANY.has(q.m.k) ? 3 : 1.1;
         this.smash(u, q.m, r);
       }
       return;
     }
-    const p = L.path([u.x, u.z], C, { near: true, busy: this.occu, max: 9000 });
+    const p = L.path([u.x, u.z], C, { near: true, busy: this.obsazeno(u), max: 9000 });
     if (p?.length) {
       u.goto(p.slice(0, 12));
       return;
@@ -662,17 +778,35 @@ export class Dvur extends Game {
       else if (q.t > 0) u.play('search');
       return;
     }
-    const p = this.lvl.path([u.x, u.z], g, { near: true, busy: this.occu, max: 9000 });
+    const p = this.lvl.path([u.x, u.z], g, { near: true, busy: this.obsazeno(u), max: 9000 });
     if (p?.length) u.goto(p.slice(0, 14));
     else this.skrz(u, [g]);
+  }
+  /** Co si zloděj vezme: radši cenné než plevel, ale jen co unese a schová pod kabát. */
+  private lup(L: St[], dil: number): [St, number] | null {
+    const strop = 40 + this.bohatstvi() * 0.01,
+      V = L.map(s => {
+        const d = it(s),
+          n = Math.min(
+            Math.ceil(s.n),
+            Math.max(1, Math.ceil(s.n * dil)),
+            Math.max(1, Math.ceil(strop / Math.max(0.5, d.val))),
+            Math.max(1, Math.floor(15 / Math.max(0.05, d.kg)))
+          );
+        return [s, n, Math.sqrt(d.val * n)] as [St, number, number];
+      });
+    let q = R() * V.reduce((a, v) => a + v[2], 0);
+    const v = V.find(v => (q -= v[2]) <= 0) || V[0];
+    return v ? [v[0], v[1]] : null;
   }
   /** Sebere něco ze zásob a utíká s tím pryč. Vorové berou nejdražší. */
   private ukradni(u: Unit, r: Raid, dil: number) {
     const L = S.store.filter(s => !it(s).slot && !s.jm && s.n >= 1);
     u.raid!.flee = true;
     if (!L.length) return;
-    const s = r.f === 'vorove' ? L.sort((a, b) => it(b).val * Math.ceil(b.n * dil) - it(a).val * Math.ceil(a.n * dil))[0] : R.pick(L),
-      g = take(S.store, s, clamp(Math.ceil(s.n * dil), 1, 14));
+    const s = L.sort((a, b) => it(b).val * Math.ceil(b.n * dil) - it(a).val * Math.ceil(a.n * dil))[0],
+      [w, n] = r.f === 'vorove' ? [s, clamp(Math.ceil(s.n * dil), 1, 14)] : this.lup(L, dil)!,
+      g = take(S.store, w, n);
     if (!g) return;
     u.raid!.loot = g;
     r.stolen.set(g.i, (r.stolen.get(g.i) || 0) + g.n);
@@ -736,7 +870,8 @@ export class Dvur extends Game {
     if (!zabrana && r.f === 'zhari') {
       this.zapal(m, 1);
       u.raid!.m = null;
-      if (++u.raid!.bad > 2) u.raid!.flee = true;
+      // láhev měl jednu, málokdo dvě
+      if (++u.raid!.bad > 1 || R.ch(0.6)) u.raid!.flee = true;
       return;
     }
     if (!zabrana && r.f === 'smecka') {
@@ -800,12 +935,43 @@ export class Dvur extends Game {
     this.ui.float([x, 2, z], kdo || 'Uhašeno', '#a8d8f0', true);
     audio.sfx('steam', { vol: 0.6 });
   }
+  /** Hasí jeden stroj po druhém, dokud něco hoří nebo dokud hráč nejde jinam. */
+  hasit(m: Mach, run = false) {
+    const Y = this.yard;
+    this.act(
+      Y.cells(m),
+      true,
+      () => {
+        const [x, z] = Y.mid(m);
+        this.me.face(x - 0.5, z - 0.5);
+        this.me.play('search');
+        this.uhas(m);
+        setTimeout(() => {
+          if (this.mode !== 'volno' || !this.yard || this.me.path.length || this.goalAct) return;
+          const dal = Y.y.m
+            .filter(o => (o.oh || 0) > 0)
+            .map(o => [Math.hypot(Y.mid(o)[0] - this.me.px, Y.mid(o)[1] - this.me.pz), o] as [number, Mach])
+            .sort((a, b) => a[0] - b[0])[0];
+          if (dal) this.hasit(dal[1], true);
+        }, 380);
+      },
+      run
+    );
+  }
   private ohenT = 0;
+  private kyble = 3;
   private hori(dt: number) {
     const Y = this.yard,
       L = Y.y.m.filter(m => (m.oh || 0) > 0);
     if (!L.length) return;
     this.ohenT -= dt;
+    // lidi z domu nosí kýble sněhu: čím víc jich je, tím dřív je po ohni
+    const P = this.c.crew.filter(q => !q.vyp && !((q.zran || 0) > S.t));
+    if (P.length && (this.kyble -= dt) <= 0) {
+      this.kyble = 5.4 / (0.7 + P.length * 0.3);
+      const m = [...L].sort((a, b) => a.hp - b.hp)[0];
+      this.uhas(m, R.pick(P).name.split(' ')[0] + ' hasí');
+    }
     for (const m of L) {
       m.oh! -= dt;
       m.hp -= dt * Math.max(2.6, Y.hpMax(m.k) * 0.035);
@@ -817,15 +983,27 @@ export class Dvur extends Game {
     }
     if (this.ohenT > 0) return;
     this.ohenT = 2.2;
+    // jeden oheň zapálí průměrně jeden další, dřevo spíš než železo: dá se to stihnout uhasit, ale nesmí se čekat
+    const mokro = Y.env.snih || pocasi().druh ? 0.55 : 1;
     for (const m of L) {
-      if (!m.oh) continue;
-      const [x, z] = Y.mid(m);
-      for (const o of Y.y.m) {
-        if (o === m || o.hp <= 0 || o.oh || ZABRANY.has(o.k)) continue;
-        const [a, b] = Y.mid(o);
-        if (Math.hypot(a - x, b - z) < 3.4 && R.ch((HORI.has(o.k) ? 0.16 : 0.06) * (Y.env.snih ? 0.75 : 1))) this.zapal(o, 0.8);
-      }
+      if (!m.oh || !R.ch((HORI.has(m.k) ? 0.2 : 0.11) * mokro)) continue;
+      const [x, z] = Y.mid(m),
+        N = Y.y.m
+          .filter(o => o !== m && o.hp > 0 && !o.oh && !ZABRANY.has(o.k) && Math.hypot(Y.mid(o)[0] - x, Y.mid(o)[1] - z) < 3.4)
+          .flatMap(o => (HORI.has(o.k) ? [o, o, o] : [o]));
+      if (N.length) this.zapal(R.pick(N), 0.8);
     }
+  }
+  /** Obsazená políčka: kde kdo stojí i kam zrovna jde, ať si dva nestoupnou na sebe. */
+  private obsazeno(u: Unit) {
+    const B = new Set<number>();
+    for (const q of [...this.units, this.me]) {
+      if (q === u || q.st === 'mrtvy') continue;
+      B.add(q.x * 4096 + q.z);
+      const c = q.path[q.path.length - 1];
+      if (c) B.add(c[0] * 4096 + c[1]);
+    }
+    return (x: number, z: number) => B.has(x * 4096 + z);
   }
   private gone(u: Unit, r: Raid) {
     r.foes = r.foes.filter(x => x !== u);
@@ -1024,14 +1202,30 @@ export class Dvur extends Game {
       else this.ui.float(u.head, 'vedle', '#b9b29c');
       await wait(140);
     }
+    // hlídka a kamarádi nestojí s rukama v kapsách
+    for (const g of this.guards) {
+      if (F.over) return;
+      const b = F.foes
+        .filter(
+          u => u.st !== 'mrtvy' && Math.hypot(u.px - g.px, u.pz - g.pz) < (g.vez ? VEZ.dost : 11) && (g.vez || this.lvl.los([g.x, g.z], [u.x, u.z]))
+        )
+        .sort((a, c) => a.dist(g) - c.dist(g))[0];
+      if (!b) continue;
+      g.face(b.x, b.z);
+      g.play('shoot');
+      this.yv.shot(g.px + Math.sin(g.tr) * 0.8, g.vez ? 5.4 : 1.35, g.pz + Math.cos(g.tr) * 0.8, b.px, 1.1, b.pz);
+      audio.sfx('rifle', { vol: 0.6 });
+      if (R() < (g.vez ? 0.66 : 0.5) + g.k * 0.05) await F.harm(b, (g.vez ? R.f(...VEZ.dmg) : R.f(8, 13)) + g.k * 2);
+      else this.ui.float(b.head, 'vedle', '#b9b29c');
+      await wait(160);
+    }
   }
   // ——— konec nájezdu ———
   private finish() {
     const r = this.rd;
     if (!r) return;
     this.rd = null;
-    const y = this.yard.y,
-      B = r.broke,
+    const B = r.broke,
       ok = !B.length && !r.stolen.size;
     this.zapisNajezd(r.f);
     if (ok) stat('odrazeno');
@@ -1043,7 +1237,7 @@ export class Dvur extends Game {
           ? `Vyřazeno jich ${r.dead}`
           : 'Ani jeden neprošel'
         : B.length
-          ? (r.f === 'zhari' ? 'Shořelo: ' : 'Rozbito: ') + B.slice(0, 3).join(', ')
+          ? (r.f === 'zhari' ? 'Shořelo: ' : 'Rozbito: ') + pohromade(B, 3)
           : r.f === 'smecka'
             ? 'Nažrali se a šli'
             : 'Něco odnesli'
@@ -1078,7 +1272,7 @@ export class Dvur extends Game {
       // zástupce velí, i když hráč není doma
       k = (q.def * (um('velObrana') ? 1.35 : 1)) / Math.max(1, q.atk * R.f(0.75, 1.3)),
       N: string[] = [],
-      kolik = n === 1 ? 'přišel jeden' : n < 5 ? `přišli ${n}` : `přišlo jich ${n}`,
+      kolik = n === 1 ? 'v noci přišel jeden' : n < 5 ? `v noci přišli ${n}` : `v noci jich přišlo ${n}`,
       G = y.m.filter(m => m.k === 'kulomet' && m.hp > 0 && m.am);
     let s = n * 5;
     for (const m of G) {
@@ -1093,7 +1287,7 @@ export class Dvur extends Game {
     const doma = um('zamZavora');
     if (k >= 1) {
       stat('odrazeno');
-      N.push(`${Q.cs}: v noci ${kolik}. Neprošel nikdo.`);
+      N.push(`${Q.cs}: ${kolik}. Neprošel nikdo.`);
       this.xp(20 + n * 5);
       if (R.ch(0.6)) {
         const i = R.pick(
@@ -1126,8 +1320,9 @@ export class Dvur extends Game {
         vezmi = (L: St[], kusu: number, dil: number) => {
           const X: string[] = [];
           for (let i = 0; i < (doma ? 0 : kusu) && L.length; i++) {
-            const s = L.splice(f === 'vorove' ? 0 : R.int(0, L.length - 1), 1)[0],
-              g = S.store.includes(s) && take(S.store, s, Math.ceil(s.n * dil));
+            const [s, k] = f === 'vorove' || f === 'smecka' ? [L[0], Math.ceil(L[0].n * dil)] : this.lup(L, dil)!,
+              g = S.store.includes(s) && take(S.store, s, k);
+            L.splice(L.indexOf(s), 1);
             if (g) X.push(`${g.n}× ${it(g).cs}`);
           }
           return X;
@@ -1137,7 +1332,7 @@ export class Dvur extends Game {
         V: string[] = [];
       if (f === 'smecka')
         V = vezmi(
-          S.store.filter(s => it(s).food),
+          S.store.filter(s => it(s).food).sort(() => R() - 0.5),
           3,
           0.4
         );
@@ -1154,7 +1349,7 @@ export class Dvur extends Game {
           const [x, z] = this.yard.mid(o);
           X = rozbij(M.filter(m => Math.hypot(this.yard.mid(m)[0] - x, this.yard.mid(m)[1] - z) < 5).slice(0, b + 1), b + 1);
         }
-        vezmi(
+        V = vezmi(
           S.store.filter(s => ['uhli', 'drevo', 'prkna', 'papir', 'ropa', 'kanystr'].includes(s.i)),
           2,
           0.4
@@ -1173,8 +1368,8 @@ export class Dvur extends Game {
           0.3
         );
       }
-      N.push(`${Q.cs}: v noci ${kolik}.` + (X.length ? ` ${f === 'zhari' ? 'Shořelo' : 'Rozbito'}: ${X.slice(0, 4).join(', ')}.` : ''));
-      if (V.length) N.push((f === 'smecka' ? 'Snědli ' : 'Odnesli ') + V.join(', ') + '.');
+      N.push(`${Q.cs}: ${kolik}.` + (X.length ? ` ${f === 'zhari' ? 'Shořelo' : 'Rozbito'}: ${pohromade(X, 4)}.` : ''));
+      if (V.length) N.push((f === 'smecka' ? 'Snědli ' : f === 'zhari' ? 'Spálili ' : 'Odnesli ') + V.join(', ') + '.');
       else if (doma && f !== 'armada' && f !== 'tezky') N.push('Závora na dveřích držela.');
     }
     this.yard.index();
@@ -1192,9 +1387,9 @@ export class Dvur extends Game {
     return k >= 1;
   }
   sleeping = false;
-  enterFloor(b: number, sec: number, f: number, via: 'domu' | 'vchod' | 'nahoru' | 'dolu') {
+  enterFloor(b: number, sec: number, f: number, via: Kudy, na?: { x: number; z: number; r: number }) {
     const r = this.rd;
-    super.enterFloor(b, sec, f, via);
+    super.enterFloor(b, sec, f, via, na);
     if (r && r.foes.length) this.auto(r.foes.length);
     else if (r) this.finish();
   }

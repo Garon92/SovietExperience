@@ -22,6 +22,7 @@ export type Body =
   | 'bunda'
   | 'zupan'
   | 'natelnik'
+  | 'svetr'
   | 'plast'
   | 'oblek' /* gumový ochranný oblek s kapucí */
   | 'chalat'
@@ -98,7 +99,19 @@ export interface Look {
   /** false = holé ruce i v zimním */ rukavice?: boolean;
   /** co na postavě ulpělo */ povlak?: 'saze' | 'jinovatka' | 'zar';
   /** ozdoby, které má jen jedna postava */ znak?: string;
+  /** účes z pasu; bez něj ho vylosuje seed */ strih?: 'ne' | 'jezek' | 'kratke' | 'patka' | 'delsi' | 'dlouhe' | 'cop';
+  /** vousy z pasu; bez nich rozhoduje obličej a seed */ vous?: 'ne' | 'strniste' | 'knir' | 'kozi' | 'kratke' | 'plne' | 'dlouhe';
 }
+const STRIH = {
+    ne: [0, 0, 0.06],
+    jezek: [0, 0, 0.72],
+    kratke: [1, 0, 0.95],
+    patka: [2, 0, 0.95],
+    delsi: [2, 1, 0.95],
+    dlouhe: [2, 2, 0.95],
+    cop: [3, 3, 0.95]
+  },
+  VOUS = { ne: -1, strniste: -1, knir: -1, kratke: 0, plne: 1, dlouhe: 2, kozi: 3 };
 export type Anim =
   | 'idle'
   | 'walk'
@@ -125,6 +138,12 @@ export interface Actor {
   update(dt: number): void;
   setLook(l: Partial<Look>): void;
   setDim(v: number): void;
+  /** Světlý okraj a spodní hranice jasu: vlastní postava má být poznat i ve stínu a za tmy. 0 = nic. */
+  setRim(v: number): void;
+  /** Tmavá linka kolem postavy, tloušťka v metrech; 0 = žádná. */
+  setLinka(w: number): void;
+  /** Barva, kterou postava prosvítá skrz to, co stojí před ní; null = neprosvítá. */
+  setObrys(c: number | null, hrac?: boolean): void;
   dispose(): void;
 }
 
@@ -539,7 +558,7 @@ class SB extends GB {
 
 // ───────────────────────── materiál: wmat + látky postav. Vzory jsou v souřadnicích těla (neplavou, když postava jde).
 const F_PARS = `
-varying vec4 vAm; varying vec3 vLp,vLn; uniform float uATime,uSeed,uTv;
+varying vec4 vAm; varying vec3 vLp,vLn; uniform float uATime,uSeed,uTv,uRim;
 float ah(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float an(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(ah(i),ah(i+vec2(1.,0.)),f.x),mix(ah(i+vec2(0.,1.)),ah(i+vec2(1.,1.)),f.x),f.y); }
 float ael(vec2 p,vec2 c,vec2 r){ return length((p-c)/r); }`;
@@ -593,18 +612,19 @@ float aPx=max(length(dFdx(vViewPosition)),length(dFdy(vViewPosition)));
 const F_BUMP = `
 if(aH!=0.){ vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1); vec3 g=sign(dt)*(dFdx(aH)*r1+dFdy(aH)*r2); normal=normalize(abs(dt)*normal-g*1.15); }`;
 const F_GLOSS = `
-{ float aL=dot(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,vec3(.3333))/max(dot(diffuseColor.rgb,vec3(.3333)),.02); float sp=pow(max(dot(normal,normalize(vec3(-.45,.60,.66))),0.),aGp)*aGl,fr=pow(1.-max(normal.z,0.),3.2); outgoingLight+=min(aL,1.6)*(sp*vec3(1.,.96,.88)+fr*.075*vec3(.62,.72,.85)); }`;
-type AMat = WMat & { a: { uSeed: { value: number }; uTv: { value: number } } };
+{ float aL=dot(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,vec3(.3333))/max(dot(diffuseColor.rgb,vec3(.3333)),.02); float sp=pow(max(dot(normal,normalize(vec3(-.45,.60,.66))),0.),aGp)*aGl,fr=pow(1.-max(normal.z,0.),3.2); outgoingLight+=min(aL,1.6)*(sp*vec3(1.,.96,.88)+fr*.075*vec3(.62,.72,.85));
+  if(uRim>0.){ float hr=pow(1.-max(normal.z,0.),1.7)*(.30+.70*clamp(normal.y*.8+.4,0.,1.)); outgoingLight=max(outgoingLight,diffuseColor.rgb*.16*uRim+vec3(.010,.012,.015)*uRim); outgoingLight+=vec3(.20,.225,.25)*hr*uRim*(1.-min(aL,1.)*.85); } }`;
+type AMat = WMat & { a: { uSeed: { value: number }; uTv: { value: number }; uRim: { value: number } } };
 function amat(mask: boolean, share?: AMat): AMat {
   const m = wmat({ grunge: 0, mask }) as AMat;
   if (share) m.u = share.u;
-  m.a = share ? share.a : { uSeed: { value: 0 }, uTv: { value: 0 } };
+  m.a = share ? share.a : { uSeed: { value: 0 }, uTv: { value: 0 }, uRim: { value: 0 } };
   const base = m.onBeforeCompile,
     key = 'actor2|' + m.customProgramCacheKey();
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (sh, r) => {
     base.call(m, sh, r);
-    Object.assign(sh.uniforms, m.u, { uATime: WU.uTime, uSeed: m.a.uSeed, uTv: m.a.uTv });
+    Object.assign(sh.uniforms, m.u, { uATime: WU.uTime, uSeed: m.a.uSeed, uTv: m.a.uTv, uRim: m.a.uRim });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 am; varying vec4 vAm; varying vec3 vLp,vLn;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n vAm=am; vLp=position; vLn=normal;');
@@ -615,6 +635,33 @@ function amat(mask: boolean, share?: AMat): AMat {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=aEm;')
       .replace('#include <envmap_fragment>', '#include <envmap_fragment>\n' + F_GLOSS);
   };
+  return m;
+}
+
+/** Tenká tmavá linka kolem postavy: odlepí ji od stejně světlé země. Obrácený plášť, o kousek nafouknutý. */
+function linkaMat(w: { value: number }) {
+  const m = new THREE.MeshBasicMaterial({ color: 0x080706, fog: false, side: THREE.BackSide });
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uSir = w;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uSir;')
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed+=normalize(objectNormal)*uSir;');
+  };
+  m.customProgramCacheKey = () => 'linka';
+  return m;
+}
+/** Kreslí se jen tam, kde je něco před postavou: šikmé pruhy, ať je poznat, že za tím stojí. */
+function obrysMat() {
+  const m = new THREE.MeshBasicMaterial({ depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, side: THREE.FrontSide });
+  m.onBeforeCompile = sh => {
+    // kousek ke kameře: bota ve sněhu ještě není schovaná postava
+    sh.vertexShader = sh.vertexShader.replace(
+      '#include <project_vertex>',
+      '#include <project_vertex>\n mvPosition.z+=.55; gl_Position=projectionMatrix*mvPosition;'
+    );
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'void main() {\n if(fract((gl_FragCoord.x+gl_FragCoord.y)*.125)>.62) discard;');
+  };
+  m.customProgramCacheKey = () => 'obrys';
   return m;
 }
 
@@ -715,8 +762,10 @@ const PAL: Record<string, string[]> = {
   bunda: ['#5a453a', '#4a4a4c', '#664e39'],
   zupan: ['#8f4a4a', '#5c6a84', '#7d7050', '#6a5a74'],
   natelnik: ['#c4beaa', '#b5b1a2'],
+  svetr: ['#77694f', '#5b6472', '#7d4f3c'],
   plast: ['#767f66', '#5f6a62', '#898463'],
-  usanka: ['#7d6048', '#594b40', '#8a8172', '#9a7a54'],
+  // tmavší než kůže, jinak z dálky vypadá jako holá hlava
+  usanka: ['#54402f', '#3f352d', '#6a6257', '#5f4529'],
   satek: ['#9a3f3c', '#46566e', '#aa9f86', '#5d7760'],
   cepice: ['#5d6c7e', '#8f4642', '#6c6d60', '#5c5c62'],
   helma: ['#656d55', '#5c6358'],
@@ -758,7 +807,9 @@ const defs = (l: Look): Required<Look> => {
     seed: l.seed ?? 1,
     rukavice: l.rukavice ?? true,
     povlak: l.povlak,
-    znak: l.znak
+    znak: l.znak,
+    strih: l.strih,
+    vous: l.vous
   };
 };
 function style(l: Required<Look>) {
@@ -776,7 +827,8 @@ function style(l: Required<Look>) {
     c = r(),
     d = r(),
     e = r(),
-    head = l.body === 'oblek' && l.head === 'nic' ? 'kapuce' : l.head; // gumový oblek má kapuci na hlavě
+    head = l.body === 'oblek' && l.head === 'nic' ? 'kapuce' : l.head, // gumový oblek má kapuci na hlavě
+    st = STRIH[l.strih];
   return {
     kind: l.kind,
     body: l.body,
@@ -792,8 +844,11 @@ function style(l: Required<Look>) {
     cl: l.col.legs ?? (l.body === 'oblek' || l.body === 'monterky' || l.body === 'maskac' ? (l.col.body ?? cb) : lg),
     sk: l.col.skin ?? ['#bd8f70', '#b28466', '#c39b7e', '#a57a5e'][floor(a * 4)],
     hair: l.col.vlasy ?? hair,
-    hs: floor(b * 4) /* 0 vyholený 1 krátký 2 rozcuchaný 3 kouty / drdol */,
-    must: floor(c * 3) /* 0 hladký 1 strniště 2 knír */,
+    hs: st ? st[0] : floor(b * 4) /* 0 vyholený 1 krátký 2 rozcuchaný 3 kouty / drdol */,
+    strih: l.strih,
+    dl: st ? st[1] : l.female ? (floor(b * 4) === 3 ? 3 : 1) : 0 /* 0 krátké 1 na krk 2 dlouhé 3 svázané */,
+    must: l.vous ? (l.vous === 'knir' ? 2 : l.vous === 'ne' ? 0 : 1) : floor(c * 3) /* 0 hladký 1 strniště 2 knír */,
+    vo: l.vous ? VOUS[l.vous] : l.face === 'vousy' ? floor(d * 3) : -1 /* plnovous: -1 žádný 0 krátký 1 plný 2 dlouhý 3 bradka */,
     v: floor(d * 3),
     pom: e < 0.5,
     ak: l.col.akcent,
@@ -906,6 +961,18 @@ const CUT: Record<Body, { rows: number[][]; b: number; m: number; f: number; sl:
     m: ST,
     f: 0.008,
     sl: 0.8
+  },
+  svetr: {
+    rows: [
+      [0.8, 0.178, 0.14, 0.004],
+      [0.84, 0.19, 0.151, 0.004],
+      [0.92, 0.188, 0.148, 0.005],
+      [1.03, 0.177, 0.137, 0.008]
+    ],
+    b: 0.008,
+    m: KN,
+    f: 0.01,
+    sl: 1.06
   },
   plast: {
     rows: [
@@ -1163,7 +1230,10 @@ function buildHuman(S: Sty, det: number) {
     );
   }
   // záplata na plášti: kapsa, légа, klopa — okraje sednou na látku a jsou odřené do světla
-  const patch = (t0: number, t1: number, y0: number, y1: number, off: number, c: Cf | string, m: number, nu = 2, nv = 2, slope = 0) =>
+  const patch = (ta: number, tb: number, y0: number, y1: number, off: number, c: Cf | string, m: number, nu = 2, nv = 2, slope = 0) => {
+    // zrcadlená kapsa by jinak byla naruby: lícem dovnitř a zvenku černá
+    const t0 = min(ta, tb),
+      t1 = max(ta, tb);
     g.surf(
       (u, v, q) => {
         const e = min(u, 1 - u, v, 1 - v) * 9;
@@ -1171,6 +1241,7 @@ function buildHuman(S: Sty, det: number) {
       },
       { nu: nu + 2, nv: nv + 2, m, w: wB, c, uv: uvC }
     );
+  };
   const button = (th: number, y: number, c = '#4a4438', r = 0.011) => {
     H.pt(th, y, 0.008, Q0);
     const p = Q0.clone();
@@ -1456,7 +1527,7 @@ function buildHuman(S: Sty, det: number) {
   const bare = S.body === 'natelnik',
     zv = C.zv ?? 0,
     lem = S.body === 'chalat' ? (S.ak ?? '#c9a13e') : S.body === 'maskac' ? dark(cb, 0.8) : dark(cb, 0.66),
-    glove = bare || S.body === 'zupan' || !S.ruk ? '' : S.body === 'oblek' ? '#2e3230' : ['#5a4433', '#5d6457', '#46464a'][S.v];
+    glove = bare || S.body === 'zupan' || S.body === 'svetr' || !S.ruk ? '' : S.body === 'oblek' ? '#2e3230' : ['#5a4433', '#5d6457', '#46464a'][S.v];
   for (const s of [-1, 1]) {
     const O = shP(s),
       d = arD(s),
@@ -1913,7 +1984,7 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
         z = (p.z - HC.z) / HR[2],
         b = tone(sk, 0.07, 18)(p, u, v, n),
         h = max(ss(0.62, 0.74, y + max(0, -z) * 0.2), ss(-0.02, -0.25, z) * ss(-0.62, -0.4, y));
-      return mixc(b, mul(hr, 0.8), h * (S.hs == 0 && !hatted && !fem ? 0.35 : 0.95));
+      return mixc(b, mul(hr, 0.8), h * (S.strih ? STRIH[S.strih][2] : S.hs == 0 && !hatted && !fem ? 0.35 : 0.95));
     };
   if (full) {
     // GP-5: gumová maska přes celou hlavu, kulaté zorníky, filtr
@@ -2006,7 +2077,7 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
       w,
       c: ten ? (p, u, v, n) => mul(scalp(p, u, v, n), 0.7) : bal ? tone(sk, 0.07, 18) : scalp,
       uv: p => [(p.x - HC.x) / 0.0775, (p.y - HC.y) / 0.117],
-      k: (fem ? 10 : 0) + (S.face === 'vousy' ? 1 : fem ? 0 : min(1, S.must))
+      k: (fem ? 10 : 0) + (S.vo >= 0 ? 1 : fem ? 0 : min(1, S.must))
     });
   }
   if (!full && !bal && !['satek', 'kapuce', 'usanka'].includes(S.head))
@@ -2056,14 +2127,48 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
     );
   const hc = S.ch,
     hair = tone(S.hair, 0.25, 26);
+  /** Vlasy pod temenem: na krk, dlouhé na záda, nebo cop přes rameno. */
+  const zezadu = () => {
+    if (S.dl === 3)
+      return g.rope(
+        curve([
+          [HC.x - 0.03, HC.y - 0.035, HC.z - 0.1],
+          [HC.x - 0.092, HC.y - 0.092, HC.z - 0.05],
+          [HC.x - 0.112, HC.y - 0.13, HC.z + 0.045],
+          [HC.x - 0.1, HC.y - 0.2, HC.z + 0.142],
+          [HC.x - 0.088, HC.y - 0.33, HC.z + 0.178]
+        ]),
+        v => {
+          const r = (0.0165 + 0.0045 * abs(sin(v * 22))) * (v > 0.94 ? 0.55 : 1);
+          return [r, r * 1.15];
+        },
+        ro,
+        { nu: D(6), nv: D(22), m: HA, w: wNk, c: tone(S.hair, 0.3, 40, (p, u, v) => 0.74 + 0.4 * abs(sin(v * 22))) }
+      );
+    const L = S.dl === 2 ? 0.3 : fem ? 0.16 : 0.115,
+      sir = S.dl === 2 ? 0.7 : 0.62,
+      ven = S.dl === 2 ? 0.05 : 0.008;
+    g.surf(
+      (u, v, q) => {
+        const a = lerp(-sir, sir, u),
+          t = a * PI + PI,
+          kr = 1 - 0.12 * n3(u * 9, 3, 1) * v;
+        at(sin(t) * (0.092 + (ven + 0.004) * v), lerp(0.02, 0.02 - L * kr, v), -0.008 + cos(t) * (0.102 + ven * v), q);
+      },
+      { nu: D(14), nv: S.dl === 2 ? 7 : 4, m: HA, w: wNk, c: tone(S.hair, 0.3, 30, (p, u) => 0.82 + 0.3 * n3(u * 30, 1, 2)), flip: true }
+    );
+  };
+  // dlouhé vlasy koukají i zpod čepice
+  if (S.strih && S.dl && !full && ['usanka', 'cepice', 'brigadyrka', 'helma'].includes(S.head)) zezadu();
   if (S.head === 'nic' && !full) {
-    if (fem) {
+    if (S.dl) {
       shell(
         a => 0.86 + 0.3 * abs(sin(a)) * (abs(a) > 1.2 ? 1.2 : 1),
         () => 0.012,
         { nu: D(14), nv: D(6), a0: -2.2, a1: 2.2, c: hair, m: HA, nz: 0.1, sw: false }
       );
-      if (S.hs == 3 || ten)
+      if (S.strih) zezadu();
+      else if (S.hs == 3 || ten)
         g.surf(
           (u, v, q) => {
             const a = u * 2 * PI,
@@ -2080,10 +2185,20 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
           },
           { nu: D(12), nv: 4, m: HA, w: wNk, c: hair, flip: true }
         );
+    } else if (S.strih === 'jezek') {
+      shell(
+        a => 0.88 + 0.08 * abs(sin(a)) + (abs(a) > 1.35 ? 0.42 : 0) * ss(1.3, 1.6, abs(a)),
+        () => 0.003,
+        { nu: D(14), nv: D(6), a0: -1.9, a1: 1.9, c: tone(S.hair, 0.4, 90), m: HA, nz: 0.05 }
+      );
     } else if (S.hs > 0 && S.face !== 'obvaz' && S.face !== 'kominek') {
       shell(
         a =>
-          (S.hs == 3 ? 0.62 + 0.42 * gs(abs(a) - 0.62, 0.34) + 0.15 * abs(sin(a)) : 0.82 + 0.1 * abs(sin(a))) +
+          (S.strih === 'patka'
+            ? 0.6 + 0.2 * abs(sin(a - 0.35))
+            : S.hs == 3
+              ? 0.62 + 0.42 * gs(abs(a) - 0.62, 0.34) + 0.15 * abs(sin(a))
+              : 0.82 + 0.1 * abs(sin(a))) +
           (abs(a) > 1.35 ? 0.42 : 0) * ss(1.3, 1.6, abs(a)),
         () => (S.hs == 2 ? 0.014 : 0.007),
         { nu: D(14), nv: D(6), a0: -1.95, a1: 1.95, c: hair, m: HA, nz: S.hs == 2 ? 0.22 : 0.06 }
@@ -2424,7 +2539,7 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
         },
         { nu: D(8), nv: 2, m: WO, w, c: tone(dark(hc, f ? 0.4 : 0.75), 0.1), flip: !f }
       );
-  } else if (!(S.head === 'nic')) hlava2({ g, S, D, at, ro, wNk, skull, shell, skirt, hc, hair });
+  } else if (!(S.head === 'nic')) hlava2({ g, S, D, at, ro, wNk, skull, shell, skirt, hc, hair, zezadu });
 
   // obličej: vousy, knír, brýle, šála, respirátor
   const mous = (c: Cf, r0: number, dr: number, L: number) => {
@@ -2439,16 +2554,18 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
         { nu: 5, nv: D(4), m: HA, w, c, flip: s > 0 }
       );
   };
-  if (S.face === 'vousy') {
-    const L = [0.03, 0.075, 0.165][S.v],
+  const brada = S.vo === 3;
+  if (S.vo >= 0 && ['vousy', 'oblicej', 'bryle'].includes(S.face)) {
+    const L = [0.03, 0.075, 0.165, 0.035][S.vo],
+      sir = brada ? 0.4 : 1.42,
       c = tone(S.hair, 0.28, 34, (p, u, v) => 0.72 + 0.5 * v);
     g.surf(
       (u, v, q) => {
-        const a = lerp(-1.42, 1.42, u),
+        const a = lerp(-sir, sir, u),
           c = cos(a),
           t = clamp(v),
           len = lerp(0.055, 0.094 + L, pow(max(0, c), 0.8)),
-          y = -0.031 - 0.01 * c + 0.054 * pow(abs(sin(a)), 3) - t * len,
+          y = (brada ? -0.062 : -0.031) - 0.01 * c + 0.054 * pow(abs(sin(a)), 3) - t * len * (brada ? 0.75 : 1),
           bu = sin(pow(t, 0.75) * PI * 0.92),
           rx = 0.078 * (1 - ss(-0.04, -0.16 - L, y) * 0.55),
           rz = 0.103 - t * 0.022;
@@ -2467,9 +2584,9 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
       }
     );
     g.tufts(
-      D(30 + L * 160),
+      D(brada ? 12 : 30 + L * 160),
       (i, p, d) => {
-        const a = (g.r() - 0.5) * 2.5,
+        const a = (g.r() - 0.5) * (brada ? 0.7 : 2.5),
           c = cos(a),
           t = 0.35 + g.r() * 0.62,
           len = lerp(0.055, 0.094 + L, pow(max(0, c), 0.8));
@@ -2482,7 +2599,7 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
       w,
       HA
     );
-    mous(c, 0.011, 0.03, 0.048);
+    mous(c, brada ? 0.008 : 0.011, 0.03, brada ? 0.04 : 0.048);
   } else if (!fem && !ten && !full && !bal && S.must == 2 && (S.face === 'oblicej' || S.face === 'bryle'))
     mous(tone(S.hair, 0.28, 34), 0.0125, 0.026, 0.046);
   if (S.face === 'svarbryle' || S.face === 'obvaz' || S.face === 'kominek') tvar2({ g, S, D, at, ro, wNk, skull, shell, skirt, hc, hair });
@@ -2652,7 +2769,7 @@ function buildPack(g: SB, S: Sty, D: (n: number) => number, H: ReturnType<typeof
         t = v;
       q.set(x * (1 - 0.06 * t), 1.37 - t * t * 0.17 + 0.006 * cos(x * 20), z0 - 0.01 - sin(min(1, t * 1.25) * 1.5708) * 0.19 - 0.003);
     },
-    { nu: 4, nv: D(6), m: WO, w: CHE, c: tone(dark(c, 1.12), 0.2, 9, (p, u, v) => (v > 0.93 ? 0.7 : 1)), uv: (p, u, v) => [p.x, v * 0.3], flip: true }
+    { nu: 4, nv: D(6), m: WO, w: CHE, c: tone(dark(c, 1.12), 0.2, 9, (p, u, v) => (v > 0.93 ? 0.7 : 1)), uv: (p, u, v) => [p.x, v * 0.3] }
   );
   for (const s of [-1, 1]) {
     g.part(LE, CHE, g =>
@@ -3574,7 +3691,7 @@ function buildBeast(S: Sty, det: number) {
         k = 1 + (n3(sin(a) * 4 + 3, z * 40, cos(a) * 4) - 0.5) * 0.12;
       q.set(sin(a) * L(1) * k, L(3) + cos(a) * L(2) * k * (cos(a) < 0 ? 1 : 0.96), z);
     },
-    { nu: D(13), nv: D(n * 1.6), m: FB, w: wB, c: fur, uv: () => [0, 0] }
+    { nu: D(13), nv: D(n * 1.6), m: FB, w: wB, c: fur, uv: () => [0, 0], flip: true }
   );
   g.surf(
     (u, v, q) => {
@@ -3596,7 +3713,8 @@ function buildBeast(S: Sty, det: number) {
         return [bNEC, 1 - k, bHEA, k];
       },
       c: fur,
-      uv: () => [0, 0]
+      uv: () => [0, 0],
+      flip: true
     }
   );
   for (const x of [-1, 1]) {
@@ -4609,10 +4727,17 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
     mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), mat);
   mesh.boundingSphere = new THREE.Sphere(V3(0, quad ? 0.35 : 0.85, 0), quad ? (dim!.R ?? 1.3) : 1.75);
   mesh.castShadow = mesh.receiveShadow = true;
+  // napřed svět, pak obrys, nakonec lidé: za člověkem se nikdo neschovává, jen za domem nebo věcí
+  let rad = 2;
+  mesh.renderOrder = rad;
   rig.add(mesh);
   mesh.bind(skel, new THREE.Matrix4());
   const grip = new THREE.Group(),
     hand = new THREE.Object3D();
+  let obr: THREE.SkinnedMesh | null = null,
+    obC: number | null = null,
+    lin: THREE.SkinnedMesh | null = null;
+  const linW = { value: 0 };
   let tool: THREE.Mesh | null = null,
     gk = '',
     tk = '';
@@ -4681,6 +4806,7 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
         mat2
       );
       m.castShadow = m.receiveShadow = stin;
+      m.renderOrder = rad;
       kam.add(m);
       rek.push([k, m]);
       return m;
@@ -4727,6 +4853,7 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
           mat2
         );
         tool.castShadow = tool.receiveShadow = true;
+        tool.renderOrder = rad;
         grip.add(tool);
       }
     }
@@ -5046,6 +5173,47 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
     setDim(v: number) {
       mat.u.uDim.value = v;
     },
+    setRim(v: number) {
+      mat.a.uRim.value = v;
+    },
+    setLinka(w: number) {
+      linW.value = w;
+      if (!lin) {
+        if (!w) return;
+        lin = new THREE.SkinnedMesh(mesh.geometry, linkaMat(linW));
+        lin.boundingSphere = mesh.boundingSphere;
+        rig.add(lin);
+        lin.bind(skel, new THREE.Matrix4());
+      }
+      lin.geometry = mesh.geometry;
+      lin.visible = w > 0;
+    },
+    setObrys(c: number | null, hrac = false) {
+      // hráč patří ke světu, ať je vidět, kdo stojí za ním
+      const r = hrac ? 0.6 : 2;
+      if (r !== rad) {
+        rad = r;
+        mesh.renderOrder = rad;
+        if (tool) tool.renderOrder = rad;
+        for (const [, m] of rek) m.renderOrder = rad;
+      }
+      if (c === obC && (c == null || obr?.geometry === mesh.geometry)) return;
+      obC = c;
+      if (c == null) {
+        if (obr) obr.visible = false;
+        return;
+      }
+      if (!obr) {
+        obr = new THREE.SkinnedMesh(mesh.geometry, obrysMat());
+        obr.boundingSphere = mesh.boundingSphere;
+        obr.renderOrder = hrac ? 0.3 : 1;
+        rig.add(obr);
+        obr.bind(skel, new THREE.Matrix4());
+      }
+      obr.geometry = mesh.geometry;
+      obr.visible = true;
+      (obr.material as THREE.MeshBasicMaterial).color.setHex(c);
+    },
     dispose() {
       root.removeFromParent();
       if (gk) give(gk);
@@ -5053,6 +5221,8 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
       if (!quad) rekvizity('');
       gk = tk = '';
       skel.dispose();
+      (obr?.material as THREE.Material)?.dispose();
+      (lin?.material as THREE.Material)?.dispose();
       mat.dispose();
       mat2.dispose();
     }

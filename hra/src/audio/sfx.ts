@@ -419,6 +419,26 @@ export function sfxKit(
         return room(o, S, { rt: 1.1, mix: 0.2, size: 1.4, damp: 2200, tail: 0.9 });
       }
     ],
+    // klouby prstů na bytových dveřích, třikrát; schodiště to vrátí
+    klepani: [
+      3,
+      -19,
+      r => {
+        const o = N(1.1),
+          f = r.f(0.92, 1.08);
+        for (const [t, k] of [
+          [0, 0.8],
+          [0.21, 0.9],
+          [0.4, 1]
+        ]) {
+          const a = t + r.f(0, 0.012);
+          thud(o, a, 118 * f, 0.03, 1.1 * k);
+          thud(o, a, 236 * f, 0.018, 0.6 * k);
+          clack(o, a, r, 520 * f, 0.5 * k);
+        }
+        return room(o, S, { rt: 1.2, mix: 0.24, size: 1.4, damp: 2300, tail: 0.9, fade: 0.3 });
+      }
+    ],
     locked: [
       3,
       -21,

@@ -2,16 +2,18 @@
 import * as THREE from 'three';
 import { GB } from '../render/geo';
 import { wmat, WMat, WU } from '../render/materials';
-import type { Engine, Lamp } from '../render/engine';
-import { makeEstate, Estate } from './estate';
-import { Bld, Win, FH } from './panelak';
+import type { Engine } from '../render/engine';
+import { makeEstate, Estate, Prop } from './estate';
+import { Bld, Win } from './panelak';
 import { skorapka } from './domy3d';
 import { obzor, vodniPlochy } from './obzor';
 import { nastavSezonu, sezona } from './sezona';
-import { addProp, PROPS } from './props';
+import { addProp } from './props';
 import { makeGround } from './ground';
+import { kratery } from './kratery';
 import { Stopy } from '../render/stopy';
 import { pokojMat, pokoje, Pokoj } from '../render/okna';
+import { Kour, Komin } from '../render/kour';
 import { rng, hash, clamp } from '../core/rng';
 export interface Shell {
   b: Bld;
@@ -80,9 +82,10 @@ export class CityView {
   private litRoot = new THREE.Group();
   private cutId: number | null = null;
   private glowM: { m: any; a: number }[] = [];
-  litMat = wmat({ grunge: 0.2, emiBoost: 1.25 });
+  litMat = wmat({ grunge: 0.2, emiBoost: 1.25, occl: true });
   roomMat = pokojMat();
   trail: Stopy;
+  /** Kouř z komínů. */ kour: Kour;
   mats: WMat[] = [];
   mask: Uint8Array;
   maskTex: THREE.DataTexture;
@@ -93,6 +96,7 @@ export class CityView {
   ) {
     WU.uSnow.value = 0.4 + 0.27 * s.biome.snow;
     if (s.kraj) nastavSezonu(sezona(s.kraj, s.obd ?? 0));
+    const kom: Komin[] = [];
     for (const b of s.blds) {
       const { g, wins } = skorapka(b, s.biome.snow > 0.5),
         mat = wmat({ snow: s.biome.snow * 0.95, mask: true, occl: true, double: false }),
@@ -101,6 +105,10 @@ export class CityView {
       m.position.set(b.x, 0, b.dir ? b.z + b.L : b.z);
       if (b.dir) m.rotation.y = Math.PI / 2;
       m.updateMatrixWorld();
+      for (const [kx, ky, kz, k, stale] of g.koure) {
+        const p = new THREE.Vector3(kx, ky, kz).applyMatrix4(m.matrixWorld);
+        kom.push({ x: p.x, y: p.y, z: p.z, dum: b.id, sec: clamp(Math.floor(kx / b.secW), 0, b.tpl.length - 1), k, stale });
+      }
       const w = b.dir ? b.D : b.L,
         h = b.dir ? b.L : b.D,
         cap = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, h - 0.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x050608 }));
@@ -112,7 +120,7 @@ export class CityView {
     }
     const cg = new GB(5);
     for (const [x, z, l, d] of s.curbs) cg.at(x, 0, z, g => g.box(d ? 0.22 : l, 0.13, d ? l : 0.22, '#6d6b62', { j: 0.14 }));
-    const pm = (this.pm = wmat({ snow: s.biome.snow * 0.8, mask: true, occl: true, double: true }));
+    const pm = (this.pm = wmat({ snow: s.biome.snow * 0.8, mask: true, occl: true, stav: true, double: true }));
     this.mats.push(pm);
     {
       const m = new THREE.Mesh(cg.build(), pm);
@@ -120,10 +128,18 @@ export class CityView {
       this.root.add(m);
     }
     for (const k of new Set(s.props.map(p => this.chk(p)))) this.chunk(k);
-    if (s.gen === 2) this.root.add(obzor(s));
+    if (s.gen === 2) this.root.add(obzor(s, e.q));
     else this.les();
-    this.ground = makeGround(s.splat, s.biome, s.gen === 2 ? vodniPlochy(s) : [], s.led);
+    this.kour = new Kour(e, kom);
+    this.root.add(this.kour.mesh);
+    this.ground = makeGround(s.splat, s.biome, s.gen === 2 ? vodniPlochy(s) : [], s.led, s.kratery);
     this.root.add(this.ground, this.litRoot);
+    const kr = kratery(s);
+    if (kr) {
+      const m = new THREE.Mesh(kr.build(), pm);
+      m.castShadow = m.receiveShadow = true;
+      this.root.add(m);
+    }
     e.scene.add(this.root);
     this.mask = new Uint8Array(s.w * s.h * 4);
     this.want = new Uint8Array(s.w * s.h);
@@ -253,6 +269,47 @@ export class CityView {
   rechunk(p: { x: number; z: number }) {
     this.chunk(this.chk(p));
   }
+  /** Stromy, které zrovna padají. */
+  private pady: { o: THREE.Mesh; t: number; f?: () => void }[] = [];
+  /** Poražený strom padá od toho, kdo ho kácel, a na zemi se propadne do sněhu nebo do trávy. */
+  skacej(p: Prop, odX: number, odZ: number, dopad?: (x: number, z: number) => void) {
+    const g = new GB(p.seed),
+      a = Math.hypot(p.x - odX, p.z - odZ) > 0.3 ? Math.atan2(p.x - odX, p.z - odZ) : p.ry;
+    g.r = rng(p.seed);
+    g.at(
+      0,
+      0,
+      0,
+      g => {
+        if (p.s) g.s(p.s);
+        addProp(g, p.k, p.seed, { on: p.on, broken: p.broken });
+      },
+      p.ry - a
+    );
+    const o = new THREE.Mesh(g.build(), this.pm);
+    o.castShadow = o.receiveShadow = true;
+    o.position.set(p.x, 0, p.z);
+    o.rotation.set(0, a, 0, 'YXZ');
+    this.root.add(o);
+    this.pady.push({ o, t: 0, f: dopad && (() => dopad(Math.sin(a), Math.cos(a))) });
+  }
+  private padej(dt: number) {
+    for (const q of this.pady) {
+      const pred = q.t;
+      q.t += dt;
+      const k = Math.min(1, q.t / 1.1);
+      // chvíli se naklání, pak to jde rychle; po dopadu se ještě pohoupne
+      q.o.rotation.x =
+        k < 1 ? Math.PI * 0.485 * k ** 3.2 : Math.PI * (0.485 - 0.018 * Math.exp(-(q.t - 1.1) * 7) * Math.abs(Math.sin((q.t - 1.1) * 13)));
+      if (pred < 1.1 && q.t >= 1.1) q.f?.();
+      q.o.position.y = -Math.max(0, q.t - 2) * 1.5;
+      if (q.t > 3.4) {
+        q.o.removeFromParent();
+        q.o.geometry.dispose();
+      }
+    }
+    this.pady = this.pady.filter(q => q.t <= 3.4);
+  }
   /** Rozsvítí okna; klíč = b/sec/floor/flat/ch, hodnota = barva. */
   setLit(l: Map<string, number>) {
     this.lit = l;
@@ -338,12 +395,17 @@ export class CityView {
     }
     this.cut(this.cutId, this.cutY);
   }
+  /** Neony, žárovky nad vchody a majáčky na střechách: kterému domu jde proud. */
+  proud(jde: (dum: number) => boolean) {
+    for (const s of this.shells) s.mat.u.uEmi.value = jde(s.b.id) ? 1 : 0;
+  }
   /** Odkrývání mapy: R = teď vidím, G = už znám. */
   see(vis: (x: number, z: number) => number) {
     const { w, h } = this.s;
     for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) this.want[z * w + x] = Math.round(vis(x, z) * 255);
   }
   tick(dt: number) {
+    if (this.pady.length) this.padej(dt);
     const lk = clamp((this.e.lampK - 0.2) / 0.8, 0.1, 1);
     if (Math.abs(lk - this.lk) > 0.02) {
       this.lk = lk;
@@ -378,6 +440,7 @@ export class CityView {
   cut(id: number | null, y = 0) {
     this.cutId = id;
     this.cutY = y;
+    this.kour.rez(id);
     for (const [b, g] of this.litG) g.visible = b !== id;
     const inn = id != null;
     this.litMat.u.uEmi.value = inn ? 0.34 : 1;

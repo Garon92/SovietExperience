@@ -103,7 +103,9 @@ for (const [nm, n, id, mz] of [
   ['4 vlaky', 4, 'vlak', 160]
 ] as [string, number, string, number][]) {
   const a = AUT[id],
-    L = STARTY.map(k => hrac(n, a?.bedny ?? 3, a ? (id === 'vlak' ? 3500 : 1300) : 400, a?.km ?? 110, a?.pali?.[1] ?? 0, mz, k)),
+    L = STARTY.map(k =>
+      hrac(n, a?.bedny ?? 3, a ? (id === 'vlak' ? 3500 : 1300) : 400, a?.km ?? 110, (a?.pali?.[1] ?? 0) * (a?.pali?.[0] === 'kanystr' ? 5 : 1), mz, k)
+    ),
     q = Math.round(L.reduce((x, y) => x + y, 0) / L.length);
   console.log(' ', nm.padEnd(16), q, n > 1 ? `(na kus ${Math.round(q / n)})` : '', `od ${Math.min(...L)} do ${Math.max(...L)}`);
 }

@@ -60,12 +60,12 @@ const L: Item[] = [
   I('chleb', 'Černý chléb', 'jidlo', 0.6, 6, 0, { food: 26 }),
   I('sproty', 'Šproty', 'jidlo', 0.2, 8, 1, { food: 20 }),
   I('okurky', 'Okurky', 'jidlo', 1.6, 7, 0, { food: 14, water: 18 }),
-  I('pohanka', 'Pohanka', 'jidlo', 0.8, 6, 0, { food: 22, hint: 'uvařená dá víc' }),
+  I('pohanka', 'Pohanka', 'jidlo', 0.8, 6, 0, { food: 22, hint: 'syrová skoro nezasytí, uvař ji' }),
   I('caj', 'Čaj', 'jidlo', 0.05, 9, 1, { warm: 22, nrg: 6, water: 4 }),
   I('cukr', 'Cukr', 'jidlo', 0.5, 8, 1, { food: 10, nrg: 12 }),
   I('vodka', 'Vodka', 'jidlo', 0.6, 14, 1, { warm: 30, nrg: -10, water: -6 }),
   I('voda', 'Voda', 'jidlo', 0.7, 4, 0, { water: 42 }),
-  I('brambory', 'Brambory', 'jidlo', 1, 6, 0, { food: 24, hint: 'uvařené dají víc' }),
+  I('brambory', 'Brambory', 'jidlo', 1, 6, 0, { food: 24, hint: 'syrové skoro nezasytí, uvař je' }),
   I('cokolada', 'Čokoláda', 'jidlo', 0.1, 16, 2, { food: 16, nrg: 16 }),
   I('obvaz', 'Obvaz', 'leky', 0.05, 9, 0, { hp: 20 }),
   I('jod', 'Jód', 'leky', 0.05, 14, 1, { rad: -30 }),
@@ -155,15 +155,15 @@ const L: Item[] = [
   I('fotak', 'Foťák', 'cennost', 0.6, 34, 2),
   I('zarovka', 'Žárovka', 'material', 0.04, 10, 1, { hint: 'rozsvítí okno' }),
   I('elektronka', 'Elektronka', 'material', 0.04, 12, 1),
-  I('hra', 'Digihra', 'cennost', 0.1, 42, 3),
+  I('hra', 'Digihra', 'cennost', 0.1, 56, 3),
   I('hrebiky', 'Hřebíky', 'material', 0.2, 3, 0),
-  I('prkna', 'Prkna', 'material', 1.5, 4, 0),
+  I('prkna', 'Prkna', 'material', 1, 4, 0),
   I('drevo', 'Dřevo', 'material', 1.2, 3, 0, { hint: 'do kamen' }),
   I('latka', 'Látka', 'material', 0.3, 4, 0),
   I('drat', 'Drát', 'material', 0.3, 4, 0, { hint: 'i jako šperhák' }),
   I('izolepa', 'Modrá izolepa', 'material', 0.1, 9, 1),
   I('lano', 'Lano', 'material', 0.8, 7, 0),
-  I('kanystr', 'Benzín', 'material', 4, 30, 2),
+  I('kanystr', 'Benzín', 'material', 4, 30, 2, { hint: 'do auta, do lampy a do generátoru' }),
   I('soucastky', 'Součástky', 'material', 0.4, 7, 1),
   I('cigarety', 'Cigarety', 'cennost', 0.03, 10, 1),
   I('zapalky', 'Zápalky', 'nastroj', 0.02, 4, 0),
@@ -173,7 +173,7 @@ const L: Item[] = [
   I('matrjoska', 'Matrjoška', 'cennost', 0.3, 18, 1),
   I('odznak', 'Odznak', 'cennost', 0.02, 12, 1),
   I('harmonika', 'Harmonika', 'cennost', 4, 55, 2),
-  I('klice', 'Svazek klíčů', 'nastroj', 0.1, 14, 1, { hint: 'otevře jedny dveře' }),
+  I('klice', 'Svazek klíčů', 'nastroj', 0.1, 14, 1, { hint: 'možná sedne do dveří, čím víc svazků, tím spíš' }),
   I('noviny', 'Noviny', 'material', 0.1, 1, 0),
   I('kniha', 'Kniha', 'cennost', 0.4, 7, 0, { hint: 'přečti, zkušenosti' }),
   I('sachy', 'Šachy', 'cennost', 0.8, 15, 1),
@@ -230,6 +230,10 @@ const DOPLN: Record<string, Partial<Item>> = {
 };
 for (const i of L) Object.assign(i, DOPLN[i.id]);
 export const ITEMS: Record<string, Item> = Object.fromEntries([...L, ...VECI].map(i => [i.id, i]));
+/** Syrové skoro nezasytí, chce to uvařit. */
+export const SYROVE = new Set(['pohanka', 'brambory', 'maso', 'ryba', 'ryze', 'houby']);
+export const sytiSyrove = 0.4,
+  sytiVarene = 1.7;
 export const ORDER = [...L, ...VECI].map(i => i.id);
 /** Kořist podle druhu schránky: [věc, váha, max kusů]. */
 export const LOOT: Record<string, [string, number, number?][]> = {
@@ -433,9 +437,7 @@ export const LOOT: Record<string, [string, number, number?][]> = {
   odpad: [
     ['noviny', 10],
     ['latka', 6],
-    ['voda', 4],
     ['drat', 6],
-    ['okurky', 3],
     ['prkna', 6],
     ['zarovka', 2],
     ['chleb', 2],
@@ -506,7 +508,7 @@ export const THEME: Record<string, { cs: string; ic: string; add: [string, numbe
   },
   opilec: {
     cs: 'opilec',
-    ic: 'cig',
+    ic: 'vodka',
     add: [
       ['vodka', 14, 2],
       ['cigarety', 8],

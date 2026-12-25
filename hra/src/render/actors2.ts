@@ -3,43 +3,10 @@
 // Na nejvyšší úrovni jsou schválně jenom funkce a typy: oba soubory se odkazují navzájem a hodnoty se smí číst až za běhu.
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../core/rng';
-import { SB, V3, ss, gs, n3, f3, lin, mixc, mul, tone, dark, curve, tab, trim, gun, LATKY } from './actors';
-import {
-  RX,
-  RY,
-  RZ,
-  RP,
-  RW,
-  RR,
-  RS,
-  HX,
-  HY,
-  HZ,
-  HP,
-  HW,
-  HRo,
-  SP,
-  SW,
-  SR,
-  CP,
-  CW,
-  CR,
-  NP,
-  NW,
-  NR,
-  NS,
-  AR,
-  AL,
-  LR,
-  LL,
-  LG,
-  JW,
-  TW,
-  TU,
-  ANY
-} from './actors';
-import { kf, n1, set, stand, hold, gait, paw, HUMAN, Pose, Ctx, Sty, Dim, Anim, Look } from './actors';
-import { wT, wC, wN, wA, wL, HC, HR, PEL, SPI, CHE, HEA, URA, ULA, THR, THL, SKI, SKJ, HIPX, shP, arD, AA, CUT } from './actors';
+import { SB, V3, ss, gs, n3, f3, lin, mixc, mul, tone, dark, curve, tab, gun, LATKY } from './actors';
+import { RX, RY, RZ, RP, RR, HX, HY, HZ, HP, HW, HRo, SP, SW, SR, CP, CW, CR, NP, NW, NR, NS, AR, AL, LR, LL, LG, JW, TW, TU, ANY } from './actors';
+import { kf, n1, set, stand, paw, HUMAN, Pose, Ctx, Sty, Dim, Anim, Look } from './actors';
+import { wT, wC, wN, wA, wL, HC, PEL, SPI, CHE, HEA, URA, ULA, THR, THL, HIPX, shP, arD, AA, CUT } from './actors';
 
 type V = THREE.Vector3;
 type RGB = [number, number, number];
@@ -1442,8 +1409,9 @@ export function telo2(o: Telo) {
       3,
       4
     );
+    // odspodu nahoru, jinak by byl lem naruby
     const lem = (P: number[][], w: number, nv: number) => {
-      const K = curve(P.map(p => [p[0], p[1], 0])),
+      const K = curve([...P].sort((a, b) => a[1] - b[1]).map(p => [p[0], p[1], 0])),
         q0 = V3();
       g.surf(
         (u, v, q) => {
@@ -1601,6 +1569,11 @@ export function telo2(o: Telo) {
       { nu: 5, nv: 10, m: ME, k: 0.8, w: wC, c: (p, u, v) => lin(v < 0.28 ? '#3a2a1e' : v < 0.42 || v > 0.86 ? '#c2b88f' : '#1f1b1a') }
     );
     if (S.head !== 'kapuce') kapuceDolu(g, D, be, WO, 0.036, 0.9);
+  } else if (b === 'svetr') {
+    // rolák, žebrovaný lem a dva pruhy přes prsa
+    lim(1.505, 0.076, 0.074, 0.036, 0.015, dark(cb, 0.9), KN);
+    ring(H.y0 + 0.028, 0.05, 0.007, tone(dark(cb, 0.78), 0.16, 30), KN, 24, 0.006);
+    for (const y of [1.2, 1.245]) ring(y, 0.018, 0.004, tone('#c9bd9c', 0.14, 30), KN, 24, 0.003);
   } else if (b === 'monterky') {
     const c = S.cl,
       kv = '#d6ae4c',
@@ -1989,6 +1962,7 @@ interface Hlava {
   skirt: any;
   hc: string;
   hair: any;
+  zezadu?: () => void;
 }
 /** Plocha otočená kolem hlavy z profilu [výška, šířka, hloubka]; f ji může ještě pomačkat. */
 function dynko(
@@ -2029,7 +2003,8 @@ export function hlava2(o: Hlava) {
     h = S.head,
     ak = S.ak;
   if (h === 'kukla') return;
-  if (S.fem && h !== 'tankukla')
+  if (S.strih) S.dl && h !== 'tankukla' && o.zezadu?.();
+  else if (S.fem && h !== 'tankukla')
     g.surf(
       (u, v, q) => {
         const t = lerp(-0.62, 0.62, u) * PI + PI;

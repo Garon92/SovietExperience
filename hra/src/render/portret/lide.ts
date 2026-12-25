@@ -34,7 +34,10 @@ export function tvarLidi(i: number): Tvar {
         : r.pick(['ne', 'strniste', 'knir', 'kozi', 'kratke', 'plne', v === 3 ? 'dlouhe' : 'strniste'] as const);
     t.cepice = r.pick(['ne', 'ne', 'usanka', 'kulich', 'kepka', 'kapuce', r.ch(0.4) ? 'helma' : 'ne'] as const);
   }
-  if (t.cepice === 'satek') t.vlasy = 'ne';
+  // starší žena s krátkými vlasy pod čepicí: ať jí jsou šediny vidět
+  if (z && v === 3 && t.vlasy === 'kratke' && (t.cepice === 'usanka' || t.cepice === 'kulich' || t.cepice === 'kapuce')) t.vlasy = 'delsi';
+  // hladce oholený muž s dlouhými vlasy by v malém kolečku vypadal jako žena
+  if (!z && t.vlasy === 'delsi' && (t.vousy === 'ne' || t.vousy === 'strniste')) t.vlasy = 'patka';
   if (r.ch(0.13)) t.jizva = 1;
   if (r.ch(0.1)) t.omrzlina = 1;
   if (r.ch(0.14)) t.saze = 1;

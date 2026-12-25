@@ -1,9 +1,14 @@
 // Lidé na místě: kdo tu dneska stojí, co má v ranci a co si o věcech myslí při obchodu.
+import { jeZena } from '../data/jmena';
 import { rng, R, hash } from '../core/rng';
-import { S, St, Clovek, add, mk, val, mod, has, cityS, spend, take, it, krajS, dayN } from '../core/state';
+import { S, St, Clovek, add, mk, val, mod, has, cityS, spend, take, it, krajS, dayN, hour } from '../core/state';
 import { Trait, SAY } from '../data/rules';
 import { nasobek } from './obchod';
-import { novyClovek, pozdrav, ranec, znami, maRys, sklon } from './lide';
+import { novyClovek, pozdrav, ranec, znami, maRys, sklon, veta } from './lide';
+/** Zná hráč jeho jméno? Obchodníka zná každý, ostatní až od chvíle, kdy se s ním dal do řeči. */
+export const znaJmeno = (n: Npc) => !!(n.known || n.trader || S.lide[n.c?.id || '']);
+/** Jak se o něm všude píše. */
+export const jmeno = (n: Npc) => (znaJmeno(n) ? n.name : n.byl || n.cedule || (n.f ? 'Neznámá' : 'Neznámý'));
 export interface Npc {
   id: string;
   /** kdo to je; paměť a vztah drží on */ c?: Clovek;
@@ -28,10 +33,16 @@ export interface Npc {
   /** co dnes s tímhle člověkem hráč už dělal */ hot: Record<string, number>;
   hired?: boolean;
   beaten?: boolean;
+  /** protivník, který se vzdal: jak se mu říkalo, než řekl jméno */ byl?: string;
+  /** příjmení z cedulky na dveřích */ cedule?: string;
   gone?: boolean;
   /** id směnky, kterou hráči dluží */ dluzi?: string;
 }
-export const say = (k: string) => R.pick(SAY[k] || ['…']);
+/** Krátká replika: `f` = mluví žena. */
+export const say = (k: keyof typeof SAY, f = false) => {
+  const t = veta(R.pick(SAY[k]), f);
+  return hour() < 17 && hour() > 5 ? t.replace('Dobrý večer', 'Dobrý den') : t;
+};
 const STARE: Record<string, Trait> = {
   stedry: 'hodny',
   pobozny: 'hodny',
@@ -54,7 +65,7 @@ export function makeNpc(id: string, seed: number, trader = false, kraj = ''): Np
     kr = kraj || krajS().id,
     cid = S.city + '/' + id;
   let c = S.lide[cid];
-  if (!c && !trader && id[0] === 's') c = znami(r) as Clovek;
+  if (!c && !trader && id[0] === 's') c = znami(r, id) as Clovek;
   c ||= novyClovek(cid, r, kr, { obchod: trader });
   return zClovek(id, c, seed, trader);
 }
@@ -68,30 +79,71 @@ export function clovekTady(id: string, seed: number, trader = false): Npc {
   DNESNI.set(k, { d: dayN(), n });
   return n;
 }
+/** Člověk na objednávku (dlužník, adresát dopisu): pokaždé stejný, a když má dané jméno, sedí k němu i tvář. */
+export function objednany(id: string, seed: number, jm = ''): Npc {
+  const cid = S.city + '/' + id;
+  let i = 0;
+  if (jm && !S.lide[cid]) while (i < 40 && !!novyClovek(cid, rng(seed + i), krajS().id).f !== jeZena(jm)) i++;
+  const n = clovekTady(id, seed + i);
+  if (jm) n.name = n.c!.name = jm;
+  return n;
+}
+/** Protivník, který se vzdal: chlap v síle, a když měl jméno, tak pod ním. */
+export function vzdal(id: string, seed: number, byl: string, jm: string, zena: boolean): Npc {
+  const cid = S.city + '/' + id,
+    kr = krajS().id,
+    sedi = (c: Clovek) => c.f === zena && c.vek < 58;
+  let i = 0;
+  while (i < 60 && !sedi(novyClovek(cid, rng(seed + i), kr))) i++;
+  const c = novyClovek(cid, rng(seed + i), kr),
+    n = zClovek(id, c, seed);
+  if (jm) n.name = c.name = jm;
+  n.byl = byl;
+  return n;
+}
 /** Nová nebo načtená hra: nikdo z minula tu nestojí. */
-export const zapomenLidi = () => DNESNI.clear();
+export const zapomenLidi = () => {
+  DNESNI.clear();
+  ZIVI.clear();
+};
+/** S kým se hráč dneska mohl potkat. */
+const ZIVI = new Set<Npc>();
+/** Kdo hráče zná, tomu zůstane, co dneska měl, prodal a dostal, i když se hra zavře. */
+export function ulozRance() {
+  const d = dayN();
+  for (const n of ZIVI) {
+    const c = n.c;
+    if (!c || S.lide[c.id] !== c) continue;
+    if (n.hired || c.mrtvy) delete c.dnes;
+    else c.dnes = [d, n.goods, Math.round(n.rub), Math.round(n.mood * 10) / 10, n.hot, n.gave];
+  }
+  for (const c of Object.values(S.lide)) if (c.dnes && c.dnes[0] !== d) delete c.dnes;
+}
 export function zClovek(id: string, c: Clovek, seed: number, trader = false): Npc {
-  const r = rng(hash(seed + 'ranec'));
-  return {
-    id,
-    c,
-    por: c.por,
-    name: c.name,
-    f: c.f,
-    trait: povaha(c),
-    known: !!S.lide[c.id] || S.str.includes('pamet'),
-    mood: 0,
-    goods: ranec(c, r, trader),
-    rub: trader ? r.int(60, 260) : maRys(c, 'zoufaly') ? r.int(0, 6) : r.int(2, 46),
-    trader,
-    line: pozdrav(c),
-    asked: 0,
-    gave: 0,
-    stole: false,
-    lvl: c.lvl,
-    thr: 0,
-    hot: {}
-  };
+  const r = rng(hash(seed + 'ranec' + dayN())),
+    z = c.dnes?.[0] === dayN() ? c.dnes : null,
+    n: Npc = {
+      id,
+      c,
+      por: c.por,
+      name: c.name,
+      f: c.f,
+      trait: povaha(c),
+      known: !!S.lide[c.id] || S.str.includes('pamet'),
+      mood: z ? z[3] : 0,
+      goods: z ? z[1].map(s => ({ ...s })) : ranec(c, r, trader),
+      rub: z ? z[2] : trader ? r.int(60, 260) : maRys(c, 'zoufaly') ? r.int(0, 6) : r.int(2, 46),
+      trader,
+      line: pozdrav(c),
+      asked: 0,
+      gave: z ? z[5] : 0,
+      stole: false,
+      lvl: c.lvl,
+      thr: 0,
+      hot: z ? { ...z[4] } : {}
+    };
+  ZIVI.add(n);
+  return n;
 }
 /** Kolik si člověk cení věci: hladový platí za jídlo, sběratel za starožitnosti, lakomec za nic. */
 export const worth = (n: Npc, s: St, mine: boolean) => {

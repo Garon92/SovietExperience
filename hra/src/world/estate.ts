@@ -1,10 +1,10 @@
 // Generátor sídliště: čtyři kvartály kolem křižovatky. Stejné semínko = stejné město.
-import { rng, Rng } from '../core/rng';
-import { Level, P2, Box } from './level';
+import { rng } from '../core/rng';
+import { Level, P2 } from './level';
 import { Splat, BIOMES, Biome } from './ground';
-import { Bld, BK, FH } from './panelak';
-import { FLATS, SPECIAL, mirror, pickTpl, runs, Tpl } from './plan';
-import { PROPS, PropKind, LIGHTS } from './props';
+import { Bld, BK } from './panelak';
+import { SPECIAL, pickTpl, runs, Tpl } from './plan';
+import { PROPS, PropKind, LIGHTS, propBox } from './props';
 import type { Lamp } from '../render/engine';
 export interface Prop {
   k: PropKind;
@@ -17,6 +17,7 @@ export interface Prop {
   s?: number;
   txt?: string;
   /** uklizeno */ off?: boolean;
+  /** svítilo by, kdyby šel proud */ byl?: boolean;
 }
 export interface Entry {
   b: number;
@@ -55,6 +56,7 @@ export interface Estate {
   /** 1 malé místo, 2 střední, 3 velké město */ vel?: number;
   /** druh malého místa */ typ?: string;
   voda?: [number, number, number, number][];
+  /** krátery: střed a poloměr díry */ kratery?: [number, number, number][];
   /** voda zamrzla a unese člověka */ led?: boolean;
   /** roční období, ve kterém se město postavilo */ obd?: number;
   /** střed kolejí */ koleje?: [number, number, number, number][];
@@ -62,20 +64,14 @@ export interface Estate {
   /** kde hráč stojí po příjezdu */ start?: P2;
   /** kde parkuje jeho auto */ auto?: { x: number; z: number; ry: number };
   /** pořadí trafostanic mezi věcmi */ trafo?: number[];
+  /** jde sem proud: svítí lampy, neony i žárovky nad vchody */ sviti?: boolean;
+  /** hoří sudy a ohniště */ ohen?: boolean;
 }
 export type HaldaDruh = 'halda_uhli' | 'halda_srot' | 'halda_ruina' | 'halda_med' | 'halda_polom' | 'halda_letadla';
 export const entU = (t: Tpl) => {
   const f = runs(t, 'F'),
     q = f.find(r => r.type === 'schody') || f.find(r => t.doors.includes(r.ch + '!'))!;
   return (q.a + q.b) / 2;
-};
-/** Půdorys rekvizity: levý horní roh, šířka, hloubka. */
-export const propBox = (p: Prop) => {
-  const d = PROPS[p.k],
-    sw = Math.abs(Math.round(Math.sin(p.ry))) === 1,
-    w = sw ? d.d : d.w,
-    h = sw ? d.w : d.d;
-  return { x: Math.round(p.x - w / 2), z: Math.round(p.z - h / 2), w, h };
 };
 /** Odstraní rekvizitu ze světa (vykácený strom, rozebraný vrak). */
 export const dropProp = (E: Estate, i: number) => {
@@ -87,6 +83,16 @@ export const dropProp = (E: Estate, i: number) => {
   if (PROPS[p.k].solid) for (let b = z; b < z + h; b++) for (let a = x; a < x + w; a++) if (L.in(a, b)) L.solid[L.i(a, b)] = L.low[L.i(a, b)] = 0;
   L.boxes = L.boxes.filter(q => !(q.kind === p.k && q.x === x && q.z === z));
   E.lamps = E.lamps.filter(l => Math.hypot(l.x - p.x, l.z - p.z) > 1.6);
+};
+/** Z poraženého stromu zůstane pařez. */
+export const pokacProp = (E: Estate, i: number) => {
+  const p = E.props[i];
+  if (!p || p.off) return;
+  dropProp(E, i);
+  p.off = false;
+  p.k = 'parez';
+  const { x, z } = propBox(p);
+  if (E.lvl.in(x, z)) E.lvl.solid[E.lvl.i(x, z)] = E.lvl.low[E.lvl.i(x, z)] = 1;
 };
 const NAMES: Partial<Record<BK, string[]>> = {
   gastronom: ['ГАСТРОНОМ', 'МОЛОКО', 'ХЛЕБ'],

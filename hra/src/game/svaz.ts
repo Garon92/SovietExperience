@@ -3,7 +3,7 @@
 import { CITIES, MESTO } from '../data/cities';
 import { KRAJE } from '../data/kraje';
 import { ITEMS } from '../data/items';
-import { ZBOZI, ZB, ZBI, VYROBA, ZNACKA, OTRESY, BEDNA, Otres } from '../data/zbozi';
+import { ZBOZI, ZB, ZBI, koho, VYROBA, ZNACKA, OTRESY, BEDNA, Otres } from '../data/zbozi';
 import { clamp, hash, rng } from '../core/rng';
 
 export const N = CITIES.length,
@@ -140,7 +140,8 @@ export class Svaz {
     const r = rng((this.seed + this.d * 7919) >>> 0),
       ob = this.obdobi(),
       { s, u, p, m } = this;
-    this.otresy = this.otresy.filter(z => z[3] > this.d);
+    // co způsobil mráz, to s ním i končí
+    this.otresy = this.otresy.filter(z => z[3] > this.d && this.mrzne(OTRESY[z[0]], z[1]));
     for (const k in this.odriznuto) if (this.odriznuto[k] <= this.d) delete this.odriznuto[k];
     for (let q = 0; q < 7; q++) if (r() < 0.5) this.otres(r);
     if (r() < 0.05) this.odriznuto[r.int(0, KRAJE.length - 1)] = this.d + r.int(6, 14);
@@ -221,6 +222,7 @@ export class Svaz {
     this.s[q] = clamp(this.s[q] + n, this.u[q] * LO, this.u[q] * HI);
     this.m[q] = this.mul(q);
   }
+  private mrzne = (o: Otres, i: number) => o.mraz == null || KRAJE[KR[i]].mraz[this.obdobi()] <= o.mraz;
   private otres(r: ReturnType<typeof rng>) {
     const ob = this.obdobi(),
       W: Record<string, number> = {};
@@ -231,7 +233,7 @@ export class Svaz {
       o = OTRESY[x];
     for (let t = 0; t < 30; t++) {
       const i = Math.floor(r() * N);
-      if (o.tag && !CITIES[i].tags.includes(o.tag)) continue;
+      if ((o.tag && !CITIES[i].tags.includes(o.tag)) || !this.mrzne(o, i)) continue;
       if (this.otresy.some(z => z[1] === i)) continue;
       this.otresy.push([x, i, o.k ? ZBI[o.k] : r.int(0, M - 1), this.d + r.int(8, 24)]);
       return;
@@ -247,6 +249,8 @@ export class Svaz {
     const q = (IX[mestoZ(city)] ?? 0) * M + ZBI[zb];
     return this.s[q] / this.u[q];
   };
+  /** Kolik kusů zboží město spotřebuje za den. */
+  potrebaDne = (city: string, zb: string) => this.u[(IX[mestoZ(city)] ?? 0) * M + ZBI[zb]];
   otresVe = (city: string): [Otres, string][] => this.otresy.filter(z => z[1] === IX[mestoZ(city)]).map(z => [OTRESY[z[0]], ZBOZI[z[2]].id]);
 }
 /** Čtvrti a malá místa obchodují s městem, ke kterému patří. */
@@ -254,5 +258,5 @@ function mestoZ(id: string) {
   return id.split(/[~#]/)[0];
 }
 export const zprava = (z: [number, number, number, number]) =>
-  OTRESY[z[0]].t.replace('{m}', CITIES[z[1]].cs).replace('{z}', ZBOZI[z[2]].cs.toLowerCase());
+  OTRESY[z[0]].t.replace('{m}', CITIES[z[1]].cs).replace('{z}', ZBOZI[z[2]].cs.toLowerCase()).replace('{ko}', koho(ZBOZI[z[2]]));
 export { BASE, ZB, MESTO, hash, BEDNA };

@@ -20,10 +20,10 @@ varying vec2 v;
 uniform sampler2D tD, uNoise;
 uniform vec3 cO, cR, cU, cD, fogCol, tP, tN, tC, eye;
 uniform vec2 rng, tA, drift;
-uniform vec4 lP[NL];
+uniform vec4 lP[NL], uRez;
 uniform vec3 lC[NL];
 uniform float lD[NL];
-uniform float dens, vol, floorY, tR, seed;
+uniform float dens, vol, floorY, tR, tS, seed;
 
 float mist(vec3 p){
   vec2 q=p.xz*.021+drift*.010, r=p.xz*.067-drift*.017+p.y*.03;
@@ -60,7 +60,10 @@ void main(){
       float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+seed), sum=0.;
       if(st>0.) for(int i=0;i<NS;i++){
         vec3 q=O+cD*(a+(float(i)+j)*st)-tP; float r=length(q), c=dot(q/r,tN);
-        sum+=smoothstep(tA.x,tA.y,c)*pow(max(0.,1.-r/tR),1.6)/(1.+r*r*.16);
+        // uvnitř domu paprsek skončí na obvodové zdi
+        vec2 m=q.xz+tP.xz;
+        if(uRez.z>uRez.x&&(m.x<uRez.x||m.y<uRez.y||m.x>uRez.z||m.y>uRez.w)) continue;
+        sum+=smoothstep(tA.x,tA.y,c)*pow(max(0.,1.-r/tR),1.6)/(1.+r*r*.16)*smoothstep(tS+.5,tS,length(q.xz)); // za zeď ani za dveře nevidí
       }
       add+=tC*sum*st*(.5+n)*.0105*vol;
     }
@@ -89,6 +92,7 @@ export class Volum {
       {
         tD: { value: null },
         uNoise: WU.uNoise,
+        uRez: WU.uRez,
         cO: v3(),
         cR: v3(),
         cU: v3(),
@@ -108,6 +112,7 @@ export class Volum {
         vol: n(1),
         floorY: n(),
         tR: n(1),
+        tS: n(99),
         seed: n()
       },
       { NL: FOG_LAMPS, NS: steps }

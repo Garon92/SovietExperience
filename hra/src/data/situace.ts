@@ -1,7 +1,7 @@
 // POZOR, PROZRAZUJE: situace s podmínkami: kdo, kde, co komu chybí. Vybírá je režisér (game/rezie.ts). Obsah hráč číst nemá, ať na něj narazí až ve hře.
 // {jm} jméno člověka z příhody, {jm2} druhého, {muž|žena} podle něj, [muž|žena] podle hráče.
 import { Ev, Fx, Vol, ROAD, HOUSE, LIFT, HOME } from './events';
-import type { City, Crew, Clovek } from '../core/state';
+import type { City, Crew } from '../core/state';
 export type Kde = 'cesta' | 'ulice' | 'dum' | 'vytah' | 'noc' | 'parta' | 'mesto' | 'dvur';
 export interface Kon {
   den: number;
@@ -18,8 +18,18 @@ export interface Kon {
   okna: number;
   stroju: number;
   auto: boolean;
+  /** co pálí auto, kterým se jede: ropa = nafta, kanystr = benzín */ pal: string;
   jidla: number;
   rub: number;
+  /** kde se to má stát */ kde: Kde;
+  /** stupně venku; leží sníh */ T: number;
+  snih: boolean;
+  /** čím se právě cestuje: pesky, silnice, koleje, voda, vzduch */ cim: string;
+  /** doma: svítí se tu, hraje rádio, topí se, kolik má dům vchodů a jestli nade mnou ještě někdo je */ proud: boolean;
+  radio: boolean;
+  kamna: boolean;
+  vchodu: number;
+  nahore: boolean;
   /** člověk z příhody */ q?: Crew;
 }
 export interface Sit extends Ev {
@@ -30,6 +40,7 @@ export interface Sit extends Ev {
   /** kdo v příhodě vystupuje: někdo z party (rys: s jakou povahou), známý, cizí */ kdo?: 'parta' | 'dva' | 'cizi' | 'znamy';
   rys?: string[];
   kraj?: string[];
+  /** jen když se cestuje takhle; jinak pěšky a po silnici */ cim?: string[];
   jednou?: 1;
   /** jen jako pokračování jiné příhody */ jen?: 1;
   /** co hráči pomůže, když mu to chybí */ pro?: 'jidlo' | 'teplo' | 'leky' | 'rub' | 'lide' | 'dily' | 'klid';
@@ -60,7 +71,7 @@ export const NOVE: Sit[] = [
         'oprava',
         58,
         { t: 'Drží. Nedívej se na to.', h: 1, dov: ['mec', 2] },
-        { t: 'Lepilo zmrzlo. A ty skoro taky.', h: 4, warm: -18 },
+        { t: 'Záplata nedrží. Lepíš až do tmy.', h: 4, warm: -18 },
         { m: 'oprava' }
       ),
       V('Jet po ráfku', 'truck', 100, { t: 'Slyšeli tě v celém okrese.', h: 3, nrg: -10 })
@@ -163,7 +174,7 @@ export const NOVE: Sit[] = [
         { t: 'Obyčejné. Ale děti se smály.', pov: { k: 4 }, nrg: 6 },
         { rub: 5 }
       ),
-      V('Dát jim jídlo', 'food', 100, { t: 'Rozdělily to na čtyři díly.', pov: { k: 6 }, xp: 20, bez: 'svedomi' }, undefined, { da: [['chleb', 1]] }),
+      V('Dát jim jídlo', 'food', 100, { t: 'Rozdělily to na čtyři díly.', pov: { k: 6 }, xp: 20, bez: 'svedomi' }, undefined, { jid: 1 }),
       pryc('Zamávaly. I tak.', 'Jet dál')
     ],
     { nap: -1 }
@@ -173,7 +184,7 @@ export const NOVE: Sit[] = [
       'Vylézt tam',
       'rope',
       56,
-      { t: 'V kabině byla brašna a pistole.', loot: 'vojsko', n: 3 },
+      { t: 'V kabině byla brašna a pistole.', loot: 'vojsko', n: 2, give: 'pistole' },
       { t: 'Větev nevydržela.', hp: -20, uc: ['zlom', 3] },
       { m: 'dodge' }
     ),
@@ -197,9 +208,9 @@ export const NOVE: Sit[] = [
         { t: 'Chytil. Uhasil[|a] jsi ho kabátem.', hp: -14, warm: -10, h: 2 },
         { da: [['drevo', 2]] }
       ),
-      V('Čekat na slunce', 'sun', 100, { t: 'Vyšlo. Na chvíli.', h: 6, warm: -10 })
+      V('Počkat, až povolí', 'wait', 100, { t: 'Povolil. Po šesti hodinách.', h: 6, warm: -10 })
     ],
-    { kdy: k => k.auto && k.mraz }
+    { kdy: k => k.auto && k.pal === 'ropa' && k.mraz }
   ),
   S(
     'c_eskorta',
@@ -219,7 +230,7 @@ export const NOVE: Sit[] = [
       da: [['latka', 2]]
     }),
     V('Vzít jeden', 'hand', 100, { t: 'Svatý se dívá vyčítavě.', give: 'ikona', uc: ['svedomi', 2] }),
-    pryc('Sněží na krajinu se senem.')
+    pryc('Krajina se senem se dívala za tebou.')
   ]),
   S(
     'c_pohadka',
@@ -676,7 +687,7 @@ export const NOVE: Sit[] = [
     'hory',
     'Lanovka visí nad propastí. Prý drží.',
     [
-      V('Nastoupit', 'hand', 72, { t: 'Orel letěl vedle tebe.', h: -4, xp: 15 }, { t: 'Prý. Skočil[|a] jsi do sněhu.', hp: -22, h: 2 }),
+      V('Nastoupit', 'hand', 72, { t: 'Orel letěl vedle tebe.', h: -4, xp: 15 }, { t: 'Prý. Skočil[|a] jsi do příkopu.', hp: -22, h: 2 }),
       V('Opravit lano', 'wrench', 100, { t: 'Vesnice má zase školu.', h: -2, pov: { k: 9 } }, undefined, { da: [['lano', 1]], dov: ['mec', 12] }),
       V('Pěšky', 'walk', 100, { t: 'Kolena to nezapomenou.', h: 4, nrg: -18 })
     ],
@@ -728,7 +739,7 @@ export const NOVE: Sit[] = [
         { t: 'Palivo ještě spalo.', hp: -16, rad: 10 },
         { m: 'oprava' }
       ),
-      V('Zavolat vědce', 'veda', 100, { t: 'Přijeli za hodinu. S dortem.', pov: { 'f:vedci': 11 }, food: 25 }),
+      V('Zavolat vědce', 'veda', 100, { t: 'Přijeli za hodinu. S dortem.', pov: { 'f:vedci': 11 }, food: 25 }, undefined, { ma: ['vysilacka'] }),
       pryc('Praská, jak chladne.')
     ],
     { kraj: ['kazach'], pro: 'dily' }
@@ -908,7 +919,7 @@ export const NOVE: Sit[] = [
     'cat',
     'Kočka vede za sebou tři lidi. Jdou potichu.',
     [
-      V('Jít taky', 'walk', 62, { t: 'Zapomenutý sklad ryb. Kočka věděla.', loot: 'zasoby', n: 3 }, { t: 'Vedla vás na procházku.', h: 1, nrg: 5 }),
+      V('Jít taky', 'walk', 62, { t: 'Zapomenutý sklad ryb. Kočka věděla.', loot: 'ryby', n: 3 }, { t: 'Vedla vás na procházku.', h: 1, nrg: 5 }),
       V('Pohladit ji', 'hand', 45, { t: 'Od teď jde s tebou.', zver: 'kocka', xp: 15 }, { t: 'Podívala se skrz tebe.' })
     ],
     { nap: -1 }
@@ -1034,7 +1045,7 @@ export const NOVE: Sit[] = [
       V('Pokácet', 'sekera', 100, { t: 'Hoří jako obyčejné dřevo.', skl: [['drevo', 7]], pov: { m: -7 } }),
       pryc('Sníh na ní vypadá jako ozdoby.')
     ],
-    { kdy: k => k.rok === 0, nap: -1, jednou: 1 }
+    { kdy: k => k.rok === 0 && k.snih, nap: -1, jednou: 1 }
   ),
   S(
     'u_zubar',
@@ -1159,7 +1170,7 @@ export const NOVE: Sit[] = [
     ],
     { nap: -1 }
   ),
-  S('d_hospoda', 'dum', 'cup', 'Byt 12 je hospoda. Cedule: TICHO, PIJE SE.', [
+  S('d_hospoda', 'dum', 'cup', 'V kuchyni je hospoda. Cedule: TICHO, PIJE SE.', [
     V('Dát si jednu', 'vodka', 100, { t: 'Barman šeptá adresy.', uc: ['opily', 1], tip: true }, undefined, { rub: 6 }),
     V('Zahrát si', 'dice', 48, { t: 'Odcházíš bohatší a rychle.', rub: 26 }, { t: 'Kostky mají svůj názor.', rub: -18 }),
     V('Udat je', 'badge', 100, { t: 'Zavřeli. Celý dům tě nenávidí.', pov: { 'f:odbory': 6, 'f:vor': -9 }, calm: -30 })
@@ -1264,7 +1275,7 @@ export const NOVE: Sit[] = [
         { ma: ['krumpac', 'sekera'] }
       ),
       V('Rozmrazit', 'fire', 100, { t: 'Kape to až do sklepa.', loot: 'trezor', n: 2, h: 2, calm: 4 }, undefined, { da: [['drevo', 3]] }),
-      pryc('Na gauči zamrzl i ovladač.')
+      pryc('Na gauči zamrzly i noviny.')
     ],
     { kdy: k => k.mraz }
   ),
@@ -1368,7 +1379,7 @@ export const NOVE: Sit[] = [
     'face',
     'V zrcadle výtahu je vás o jednoho víc.',
     [
-      V('Pozdravit', 'hand', 64, { t: 'Podržel ti dveře.', calm: 10 }, { t: 'Vystoupil dřív. S tvou baterkou.', lose: 1 }),
+      V('Pozdravit', 'hand', 64, { t: 'Podržel ti dveře.', calm: 10 }, { t: 'Vystoupil dřív. S něčím z tvého batohu.', lose: 1 }),
       V('Vystoupit', 'stairs', 100, { t: 'Pěšky je to zdravější.', nrg: -5 })
     ],
     { nap: 1 }
@@ -1476,7 +1487,7 @@ export const NOVE: Sit[] = [
     'Máš dneska narozeniny. Nikdo to neví.',
     [
       V('Říct jim to', 'people', 100, { t: 'Našli i svíčku. Jednu za všechny roky.', nal: 1, uc: ['hostina', 1], xp: 20 }, undefined, { lidi: 1 }),
-      V('Nechat si to', 'gift', 100, { t: 'Čokoláda schovaná od léta. Je pořád dobrá.', give: 'cokolada', xp: 15 })
+      V('Nechat si to', 'gift', 100, { t: 'Čokoláda schovaná na tenhle den. Je pořád dobrá.', give: 'cokolada', xp: 15 })
     ],
     { jednou: 1, nap: -1, kdy: k => k.den > 4 }
   ),
@@ -1487,7 +1498,7 @@ export const NOVE: Sit[] = [
     'Kamna táhnou zpátky. Dům se plní kouřem.',
     [
       V('Vyčistit komín', 'hammer', 100, { t: 'Vylétla vrána. Naštvaná.', nrg: -14, xp: 10 }),
-      V('Větrat', 'window', 100, { t: 'Čerstvý vzduch, minus dvacet.', warm: -28 }),
+      V('Větrat', 'window', 100, { t: 'Čerstvý vzduch. Teplo odešlo s kouřem.', warm: -28 }),
       V('Spát', 'sleep', 40, { t: 'Přešlo to.' }, { t: 'Vzbudili tě kopancem. Naštěstí.', hp: -24, uc: ['otrava', 2] })
     ],
     { nap: 1, kdy: k => (k.c.stations.kamna || 0) > 0 }
@@ -1751,11 +1762,11 @@ export const NOVE: Sit[] = [
     'p_srna',
     'parta',
     'meat',
-    '{jm} přinesl{|a} srnu. Sám{|a} ji dotáhl{|a}.',
+    '{jm} přinesl{|a} úlovek. Sám{|a} ho dotáhl{|a}.',
     [
       V('Uvařit všem', 'pot', 100, { t: 'Ticho u stolu. Nejlepší pochvala.', nal: 1, food: 40, ver: 6 }),
       V('Do skladu', 'crate', 100, { t: 'Na horší časy.', skl: [['maso', 5]] }),
-      V('Prodat na rohu', 'coin', 100, { t: 'Zmizela za deset minut.', rub: 45, pov: { m: 3 } })
+      V('Prodat na rohu', 'coin', 100, { t: 'Za deset minut bylo pryč.', rub: 45, pov: { m: 3 } })
     ],
     { kdo: 'parta', rys: ['strelec', 'silak', 'hrdina', 'otuzily'], pro: 'jidlo', nap: -1 }
   ),
@@ -1779,7 +1790,7 @@ export const NOVE: Sit[] = [
     'vodka',
     '{jm} vypil{|a} líh z kompasu.',
     [
-      V('Na sníh s {ním|ní}', 'snow', 100, { t: 'Sever už ukazuje zase správně.', zran: 1, ver: -3 }),
+      V('Na vzduch s {ním|ní}', 'walk', 100, { t: 'Sever už ukazuje zase správně.', zran: 1, ver: -3 }),
       V('Dolít', 'vodka', 100, { t: 'Vyprávěl{|a} do rána. I o skladu.', tip: true, ver: 11, uc: ['opily', 1] }, undefined, { da: [['vodka', 1]] }),
       V('Vylít zbytek', 'x', 100, { t: 'Nenávist na dva dny, střízlivost na tři.', ver: -8 })
     ],
@@ -1906,7 +1917,7 @@ export const NOVE: Sit[] = [
     '{jm} tvrdí, že dům dýchá.',
     [
       V(
-        'Dýchat s ním',
+        'Dýchat s {ním|ní}',
         'quiet',
         62,
         { t: 'Našli jste zazděnou šachtu.', loot: 'bedna', n: 2, ver: 7 },
@@ -1946,7 +1957,7 @@ export const NOVE: Sit[] = [
         { t: 'Znal{|a}. A na konci stála bedna.', ver: 10, loot: 'bedna', n: 2 },
         { t: 'Zkratka vedla k tetě. Dala vám koláč.', h: 3, food: 25, ver: 4 }
       ),
-      V('Držet se cesty', 'walk', 100, { t: '{jm} mlčí celou ulici.', ver: -3 })
+      V('Držet se cesty', 'walk', 100, { t: '{jm} pak celou cestu mlčí.', ver: -3 })
     ],
     { kdo: 'parta', kdy: k => k.s.length > 0 }
   ),
@@ -1968,7 +1979,7 @@ export const NOVE: Sit[] = [
     'home',
     '{jm} se zastavil{|a}. Tady dřív bydlel{|a}.',
     [
-      V('Jít tam s {ním|ní}', 'door', 100, { t: 'Zbyla jen fotka a krabice.', h: 1, ver: 18, loot: 'postel', n: 2 }),
+      V('Jít tam s {ním|ní}', 'door', 100, { t: 'Zbyla jen fotka a krabice.', h: 1, ver: 18, loot: 'krabice', n: 2 }),
       V('Počkat venku', 'wait', 100, { t: 'Vrátil{|a} se s červenýma očima.', ver: 9 }),
       V('Není čas', 'run', 100, { t: '{Kývl|Kývla}. Otočil{|a} se ještě třikrát.', ver: -8 })
     ],
@@ -1982,7 +1993,7 @@ export const NOVE: Sit[] = [
     'Před domem stojí autobus lidí. Došla nafta.',
     [
       V('Pustit je dál', 'door', 100, { t: 'Večer svítilo o tři okna víc.', mesto: { lide: 7, jidlo: -10 }, pov: { m: 10 }, crew: true }),
-      V('Dát jim naftu', 'fuel', 100, { t: 'Zamávali celým autobusem.', pov: { m: 6, k: 6 } }, undefined, { da: [['kanystr', 1]] }),
+      V('Dát jim naftu', 'fuel', 100, { t: 'Zamávali celým autobusem.', pov: { m: 6, k: 6 } }, undefined, { da: [['ropa', 5]] }),
       V('Zhasnout a čekat', 'dark', 100, { t: 'K ránu odešli pěšky.', uc: ['svedomi', 3], pov: { m: -6 } })
     ],
     { pro: 'lide', kdy: k => k.okna > 2 }
@@ -2103,7 +2114,7 @@ export const NOVE: Sit[] = [
     'm_konec',
     'mesto',
     'radio',
-    'Rádio hlásí, že válka skončila. Zase.',
+    'Rozhlas na sloupu hlásí, že válka skončila. Zase.',
     [
       V('Slavit', 'vodka', 100, { t: 'Potřetí je to pořád hezké.', nal: 1, uc: ['hostina', 1], pov: { m: 5 } }, undefined, { da: [['vodka', 1]] }),
       V('Ověřit to', 'antena', 58, { t: 'Vysílač je za městem. A plný.', tip: true }, { t: 'Hlas se zakuckal. Je to páska.', xp: 10 })
@@ -2206,7 +2217,7 @@ export const NOVE: Sit[] = [
     [
       V('Zatopit pod nimi', 'fire', 100, { t: 'Rozjely se s vrzáním.', xp: 10 }, undefined, { da: [['drevo', 3]] }),
       V('Mlátit do nich', 'hammer', 62, { t: 'Zase jedou. Trochu křivě.', nrg: -12 }, { t: 'Něco křuplo.', rozbij: 1, nrg: -12 }, { m: 'oprava' }),
-      V('Počkat na slunce', 'sun', 100, { t: 'Přišlo v poledne.', stuj: 6 })
+      V('Počkat, až povolí', 'wait', 100, { t: 'Povolily až v poledne.', stuj: 6 })
     ],
     { kdy: k => k.mraz && k.stroju > 4 }
   ),
@@ -2254,7 +2265,7 @@ export const NOVE: Sit[] = [
     'gears',
     'Stroj vyrobil něco, co na výkrese není.',
     [
-      V('Vyzkoušet to', 'hand', 58, { t: 'Nikdo neví, co to je. Funguje to.', loot: 'trezor', n: 1, xp: 20 }, { t: 'Kouslo tě to.', hp: -10 }),
+      V('Vyzkoušet to', 'hand', 58, { t: 'Nikdo neví, jak to udělal. Funguje to.', loot: 'vynalez', n: 1, xp: 20 }, { t: 'Kouslo tě to.', hp: -10 }),
       V('Prodat to', 'coin', 100, { t: 'Kupec se neptal. Ty taky ne.', rub: 30 }),
       V('Pustit to znovu', 'gears', 100, { t: 'Zapsal[|a] sis postup.', plan: '?' }, undefined, { dov: ['mec', 25] })
     ],
@@ -2305,7 +2316,7 @@ export const NOVE: Sit[] = [
     'music',
     'Mezi šrotem ležel klavír. Hraje.',
     [
-      V('Nechat ho na dvoře', 'music', 100, { t: 'Lis teď buší v rytmu.', nal: 2, pov: { m: 6 }, uc: ['hudba', 1] }),
+      V('Nechat ho na dvoře', 'music', 100, { t: 'Stroje teď buší v rytmu.', nal: 2, pov: { m: 6 }, uc: ['hudba', 1] }),
       V('Roztavit', 'pec', 100, {
         t: 'Struny vydržely nejdéle.',
         skl: [
@@ -2327,7 +2338,14 @@ export const NOVE: Sit[] = [
       V('Pozvat ho dál', 'cup', 100, { t: 'Ukázal na tři chyby a jeden zázrak.', dov: ['mec', 12], plan: '?', h: 1 }, undefined, {
         da: [['caj', 1]]
       }),
-      V('Zeptat se na názor', 'talk', 60, { t: '„Pás máš obráceně.“ Měl pravdu.', dov: ['mec', 7] }, { t: 'Jen vzdychl.' }, { m: 'talk' }),
+      V(
+        'Zeptat se na názor',
+        'talk',
+        60,
+        { t: '„Támhleten stroj máš obráceně.“ Měl pravdu.', dov: ['mec', 7] },
+        { t: 'Jen vzdychl.' },
+        { m: 'talk' }
+      ),
       V(
         'Nabídnout místo',
         'people',
@@ -2340,6 +2358,199 @@ export const NOVE: Sit[] = [
     { jednou: 1, kdy: k => k.stroju > 4 }
   )
 ];
+/** Cesta vlakem, lodí a letadlem má svoje příhody. */
+const JINAK: Sit[] = [
+  S(
+    'j_stoji',
+    'cesta',
+    'kolej',
+    'Stojíš v polích. Návěst svítí červeně už od války.',
+    [
+      V('Počkat na zelenou', 'wait', 54, { t: 'Přepnula. Nikdo u ní není.', h: 3, xp: 15 }, { t: 'Nepřepnula.', h: 9, food: -10 }),
+      V('Rozbít žárovku', 'hammer', 100, { t: 'Tma znamená volno.', xp: 10 })
+    ],
+    { cim: ['koleje'] }
+  ),
+  S(
+    'j_babka',
+    'cesta',
+    'baby',
+    'Na nástupišti bez nádraží prodává babka pirožky.',
+    [
+      V('Koupit tašku', 'coin', 100, { t: 'Se zelím. A s knoflíkem.', food: 40, warm: 10 }, undefined, { rub: 6 }),
+      V('Svézt ji', 'people', 100, { t: 'Vystoupila uprostřed lesa. Poděkovala.', food: 25, xp: 15 }),
+      pryc('Mávala šátkem.', 'Nezastavovat')
+    ],
+    { cim: ['koleje'], pro: 'jidlo' }
+  ),
+  S(
+    'j_vyhybka',
+    'cesta',
+    'kolej',
+    'Výhybka je přehozená. Obě koleje jsou lesklé.',
+    [
+      V(
+        'Přehodit ji zpátky',
+        'wrench',
+        72,
+        { t: 'Cvaklo to. Správně.', xp: 20 },
+        { t: 'Zarezlá. Trvalo to do večera.', h: 7, nrg: -14 },
+        { m: 'oprava' }
+      ),
+      V(
+        'Jet, kam vede',
+        'train',
+        48,
+        { t: 'Zapomenutá vlečka. A na ní vagon.', loot: 'naklad', n: 5, xp: 25 },
+        { t: 'Konec trati. Couvalo se dlouho.', h: 8 }
+      )
+    ],
+    { cim: ['koleje'] }
+  ),
+  S(
+    'j_boje',
+    'cesta',
+    'bulb',
+    'Bóje svítí, i když proud tu není tři roky.',
+    [
+      V(
+        'Vytáhnout ji',
+        'rope',
+        58,
+        { t: 'Pod ní visela síť plná beden.', loot: 'bedna', n: 4, xp: 20 },
+        { t: 'Byla těžší než ty.', warm: -26, hp: -6 }
+      ),
+      pryc('Zhasla, až když ses otočil.', 'Obeplout')
+    ],
+    { cim: ['voda'] }
+  ),
+  S(
+    'j_mlha',
+    'cesta',
+    'mlha',
+    'Mlha nad vodou. Někdo v ní zvoní.',
+    [
+      V(
+        'Zazvonit zpátky',
+        'bell',
+        56,
+        { t: 'Rybář. Dal ti půl úlovku.', give: 'ryba', food: 20, xp: 15 },
+        { t: 'Zvonění se přiblížilo. Pak nic.', nrg: -10 }
+      ),
+      V('Stát tiše', 'quiet', 100, { t: 'Přešlo to kolem.', h: 2 })
+    ],
+    { cim: ['voda'] }
+  ),
+  S(
+    'j_svetla',
+    'cesta',
+    'window',
+    'Pod tebou svítí město. Na mapě žádné není.',
+    [
+      V('Sletět níž', 'dolu', 52, { t: 'Zamávali baterkami. A něco shodili nahoru, asi.', kod: 1, xp: 30 }, { t: 'Zhaslo. Celé naráz.', nrg: -8 }),
+      V('Zakreslit si ho', 'note', 100, { t: 'Křížek do prázdna.', xp: 20 })
+    ],
+    { cim: ['vzduch'] }
+  ),
+  S(
+    'j_vez',
+    'cesta',
+    'radio',
+    '„Letadlo bez čísla, ohlaste se,“ ozvalo se z rádia.',
+    [
+      V(
+        'Vymyslet si číslo',
+        'talk',
+        60,
+        { t: '„Vítejte zpátky,“ řekla věž dojatě.', xp: 25, nrg: 10 },
+        { t: 'To číslo spadlo v pětasedmdesátém.', nrg: -10 },
+        { m: 'talk' }
+      ),
+      V('Mlčet', 'mute', 100, { t: 'Volali ještě hodinu.' })
+    ],
+    { cim: ['vzduch'] }
+  )
+];
+/** Příhody na cestě, které jdou zažít i jinak než pěšky a po silnici. */
+const CIM: Record<string, string[]> = {
+  c6: ['pesky', 'silnice', 'koleje', 'voda', 'vzduch'],
+  c7: ['pesky'],
+  c9: ['pesky', 'silnice', 'koleje'],
+  c12: ['silnice'],
+  c_pohadka: ['silnice'],
+  c_vlak: ['silnice'],
+  c_nafta: ['silnice'],
+  c_pneu: ['silnice'],
+  r_dalny1: ['pesky', 'silnice', 'voda'],
+  r_dalny2: ['pesky', 'silnice', 'voda'],
+  r_povolzi2: ['pesky', 'silnice', 'voda'],
+  r_ukraj2: ['pesky', 'silnice', 'koleje'],
+  d_syn2: ['pesky', 'silnice', 'koleje']
+};
+const den = (k: Kon) => !k.noc,
+  vMeste = (k: Kon) => k.kde === 'ulice';
+/** Kdy příhoda dává smysl: denní doba, počasí, místo. Platí navíc k tomu, co má příhoda sama. */
+const SMYSL: Record<string, (k: Kon) => boolean> = {
+  // na ulici
+  u_fronta: den,
+  u_pohreb: den,
+  u_sachy: k => den(k) && k.T > -14,
+  u_stopy: k => k.snih,
+  u_opilec: k => k.T > -22,
+  u_kontrola: den,
+  u_petice: den,
+  u_slepec: den,
+  u_klice: den,
+  u_lednice: den,
+  u_fotograf: den,
+  u_odvod: den,
+  u_cisterna: k => den(k) && k.T > -8,
+  u_sirena: den,
+  u_zubar: k => den(k) && k.T > -4,
+  u_papousek: k => den(k) && k.T > -4,
+  u_kazatel: den,
+  u_stavka: den,
+  // kraje
+  r_sever1: k => k.noc,
+  r_sever2: k => k.mraz,
+  r_stred1: k => vMeste(k) && k.tag('velkomesto'),
+  r_povolzi2: k => !k.mraz,
+  r_ural2: k => !vMeste(k) || k.tag('ocel'),
+  r_zsibir1: k => k.mraz,
+  r_jakut1: k => k.T <= -42,
+  r_dalny1: k => k.noc && (!vMeste(k) || k.tag('pristav')),
+  r_kavkaz1: k => !vMeste(k),
+  r_asie1: den,
+  // na cestě
+  c7: k => k.snih && k.mraz,
+  c9: k => ['sever', 'jakut', 'dalny'].includes(k.kraj),
+  c15: k => k.mraz,
+  c_letadlo: k => !['asie', 'kazach'].includes(k.kraj),
+  c_pohadka: k => k.auto,
+  c6: k => k.radio,
+  // cizí byt
+  d20: k => k.mraz,
+  // doma v noci
+  h1: k => k.proud,
+  h3: k => k.snih && k.mraz,
+  h5: k => k.radio,
+  h7: k => k.kamna,
+  h8: k => !k.nahore,
+  h9: k => !k.ma('budik'),
+  h12: k => k.rok !== 2,
+  h_kour: k => k.T < 8,
+  h_kocka: k => k.kamna,
+  h_konzerva: k => k.jidla > 0,
+  h_brana: k => !!k.q && k.q.job === 'hlida',
+  p_more: k => !k.tag('pristav'),
+  // dvůr
+  y_pasy: k => (k.c.yard?.b.length || 0) > 3,
+  y_kabel: k => k.proud,
+  // město kolem domova
+  m_pozar: k => k.vchodu > 1,
+  m_svatba: k => k.vchodu > 2,
+  m_uprchlici: k => k.okna > 2
+};
 /** Starší příhody dostanou číslo podle pořadí a stejná pravidla. */
 const stare = (L: Ev[], p: string, kde: Kde): Sit[] => L.map((e, i) => ({ ...e, id: p + i, kde: [kde] }));
 export const SIT: Sit[] = [
@@ -2347,8 +2558,13 @@ export const SIT: Sit[] = [
   ...stare(HOUSE, 'd', 'dum'),
   ...stare(LIFT, 'v', 'vytah'),
   ...stare(HOME, 'h', 'noc'),
-  ...NOVE
-];
+  ...NOVE,
+  ...JINAK
+].map(s => {
+  const a = SMYSL[s.id],
+    b = s.kdy;
+  return { ...s, cim: s.cim || CIM[s.id], kdy: a ? (b ? (k: Kon) => a(k) && b(k) : a) : b };
+});
 export const SITM: Record<string, Sit> = Object.fromEntries(SIT.map(s => [s.id, s]));
 /** První chvíle s cizím člověkem: podle povahy se může stát tohle. */
 export const VSTUP: Record<string, Ev[]> = {
@@ -2520,7 +2736,7 @@ export const VSTUP: Record<string, Ev[]> = {
       ic: 'matr',
       t: '{jm} ti kouká na klopu. „Kde máš odznak?“',
       o: [
-        V('Dát svůj', 'gift', 100, { t: 'Rozbalil{|a} sbírku. Vyber si.', loot: 'trezor', n: 1, vz: 24 }, undefined, { da: [['odznak', 1]] }),
+        V('Dát svůj', 'gift', 100, { t: 'Rozbalil{|a} sbírku. Vyber si.', loot: 'sbirka', n: 1, vz: 24 }, undefined, { da: [['odznak', 1]] }),
         V('Obdivovat sbírku', 'eye', 100, { t: 'Hodina o razítkách. Něco z toho byla pravda.', h: 1, vz: 14, tip: true })
       ]
     }

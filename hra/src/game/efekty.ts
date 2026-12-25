@@ -1,6 +1,8 @@
 // Obrazové efekty v boji: kouř, oheň, výbuch, kruh pod chystanou ránou. Pravidla (kdo je v kouři a v ohni) počítá taky.
 import * as THREE from 'three';
 import type { Game } from './game';
+import { GB } from '../render/geo';
+import { wmat } from '../render/materials';
 import type { Unit } from './units';
 let TEX: THREE.Texture | null = null;
 const chuchvalec = () => {
@@ -41,17 +43,9 @@ export class Efekty {
   hori: Plamen[] = [];
   private plany = new Map<Unit, THREE.Object3D>();
   constructor(public G: Game) {}
-  private sprajt(col: number, op: number, add = false) {
-    return new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: chuchvalec(),
-        color: col,
-        transparent: true,
-        opacity: op,
-        depthWrite: false,
-        ...(add ? { blending: THREE.AdditiveBlending } : {})
-      })
-    );
+  private ohenM?: THREE.Material;
+  private sprajt(col: number, op: number) {
+    return new THREE.Sprite(new THREE.SpriteMaterial({ map: chuchvalec(), color: col, transparent: true, opacity: op, depthWrite: false }));
   }
   kour(x: number, z: number, r: number, kol: number, col = 0xb9bcb8) {
     const g = new THREE.Group(),
@@ -70,16 +64,18 @@ export class Efekty {
   }
   ohen(x: number, z: number, kol: number) {
     const g = new THREE.Group(),
-      y = this.G.lvl.y;
-    for (let i = 0; i < 12; i++) {
-      const s = this.sprajt(i % 3 ? 0xff7a2a : 0xffc04a, 0.8, true),
-        a = Math.random() * 6.28,
-        d = Math.random() * 1.1;
-      s.position.set(x + 0.5 + Math.cos(a) * d, y + 0.35 + Math.random() * 0.4, z + 0.5 + Math.sin(a) * d);
-      s.scale.setScalar(0.7 + Math.random() * 0.7);
-      s.userData = { a: Math.random() * 6, v: 5 + Math.random() * 5, y: s.position.y, o: s.scale.x };
-      g.add(s);
+      b = new GB(1);
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4 + Math.random() * 0.6,
+        d = i ? 0.35 + Math.random() * 0.75 : 0,
+        v = (i ? 0.75 : 1.35) + Math.random() * 0.45;
+      b.plamen(Math.cos(a) * d, -0.03, Math.sin(a) * d, v * 0.62, v, Math.random() * 19);
     }
+    const m = new THREE.Mesh(b.build(), (this.ohenM ||= wmat({ grunge: 0 })));
+    m.frustumCulled = false;
+    m.position.set(x + 0.5, this.G.lvl.y, z + 0.5);
+    g.add(m);
+    const y = this.G.lvl.y;
     this.G.e.scene.add(g);
     const L = { x: x + 0.5, y: y + 1.2, z: z + 0.5, color: 0xff8a3a, int: 70, dist: 12, prio: 98, flicker: 0.6 };
     this.G.e.lamps.unshift(L as any);
@@ -153,12 +149,6 @@ export class Efekty {
       for (const s of o.g.children as THREE.Sprite[]) {
         s.material.rotation = Math.sin(t * s.userData.v + s.userData.a) * 0.6;
         s.position.y += Math.sin(t * 0.8 + s.userData.a) * 0.0012;
-      }
-    for (const o of this.hori)
-      for (const s of o.g.children as THREE.Sprite[]) {
-        const k = 0.5 + 0.5 * Math.sin(t * s.userData.v + s.userData.a);
-        s.position.y = s.userData.y + k * 0.28;
-        s.scale.setScalar(s.userData.o * (0.75 + k * 0.45));
       }
     for (const o of this.plany.values()) ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.25 * Math.sin(t * 6);
   }
