@@ -4,9 +4,9 @@
 
 [![Zasněžený dvůr mezi paneláky, svítí jen lampa a sud s ohněm](hra/assets/nahled.jpg)](https://garon92.github.io/SovietExperience/)
 
-Země po válce je tmavá. Rozsvítíš okno, pak dům a nakonec celý Svaz. Světlo přitáhne lidi a obchod, ale i každého, kdo ti ho chce vzít.
+Země po válce je tmavá a ve tmě někdo volá. Zapneš rádio a jdeš za hlasy. Rozsvítíš okno, pak dům a nakonec třeba celý Svaz. Světlo přitáhne lidi a obchod, ale i každého, kdo ti ho chce vzít.
 
-Temné RPG o přežití pro jednoho hráče. Prohledáváš paneláky, bojuješ na tahy, na dvoře stavíš továrnu a obchoduješ po celé mapě Sovětského svazu. Konec nemá.
+Temné RPG o přežití pro jednoho hráče. Prohledáváš paneláky, bojuješ na tahy, na dvoře stavíš továrnu a cestuješ i obchoduješ po celé mapě Sovětského svazu. Bydlet můžeš kdekoliv, klidně ve vesnici o čtyřech domech. Konec to nemá.
 
 Hraje se zdarma, bez instalace, bez účtu a bez reklam. Nejlíp potmě, na počítači a se sluchátky.
 
@@ -16,12 +16,14 @@ Hraje se zdarma, bez instalace, bez účtu a bez reklam. Nejlíp potmě, na poč
 
 ## Co v ní je
 
+- **Rádio:** 84 velkých hlasů a desítky menších. Vidíš, jak jsou daleko a jestli na ně máš, ale ne jestli mluví pravdu.
 - **Postava:** ksicht ze skládačky, 10 povolání, 12 dovedností, 96 schopností a 6 cest.
 - **Domy:** každý vchod má svůj domovní řád. Kdo ho dodrží, projde bez boje.
-- **Továrna:** 47 strojů a staveb, pásy ve třech rychlostech, potrubí, moduly, 42 objevů a raketa.
-- **Obchod:** 343 měst s vlastními zásobami. Ceny a karavany se hýbou i bez tebe.
-- **Svaz:** 14 krajů s vlastními domy, počasím, pravidly a hudbou.
-- **Náhoda:** 220 situací s 554 volbami. Šanci na úspěch vždycky vidíš předem.
+- **Domov:** lidé přijdou sami, když mají světlo, teplo a jídlo. Dům po domě vyroste celé město.
+- **Továrna:** 57 strojů a staveb, pásy ve třech rychlostech, potrubí, moduly, 56 objevů a raketa.
+- **Obchod:** 343 skutečných měst, velkých podle sčítání z roku 1989. Ceny, vlaky a karavany se hýbou i bez tebe.
+- **Svaz:** 14 krajů s vlastními domy, počasím, pravidly, hudbou a věcí, kterou jinde nevyrobíš. A Moskva pro toho, kdo si troufne.
+- **Náhoda:** 250 situací s 619 volbami. Šanci na úspěch vždycky vidíš předem.
 
 Celý přehled s obrázky je v [PLAN.md](PLAN.md), pravidla a čísla v [NAVRH.md](hra/NAVRH.md).
 

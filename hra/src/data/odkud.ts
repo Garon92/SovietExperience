@@ -1,4 +1,5 @@
 // Kde se která věc bere. Počítá se rovnou z kořisti, receptů, strojů a trhu, takže se s hrou nikdy nerozejde.
+import { KRAJOVA, JEN_Z } from './krajove';
 import { ITEMS, LOOT } from './items';
 import { RECEPTY, Recept, VENKU_BERE, zbude } from './kraft';
 import { STAVBY, Lozisko, Rec } from './vyroba';
@@ -176,7 +177,10 @@ export function odkudJe(i: string): Zdroj[] {
         .map(f => male(f.cs))
         .join(', ')
     });
-  if (d.kr)
+  if (d.jen)
+    // krajová věc: napřed odkud je, teprve pak kde na ni narazit
+    Z.unshift({ ic: 'map', jak: 'jen', cs: `${KRAJ[d.jen].v}: ${KRAJOVA[JEN_Z[i]].kde} a trh` });
+  else if (d.kr)
     Z.push({
       ic: 'map',
       jak: 'hlavně',
@@ -197,7 +201,10 @@ const HALDU: Record<Lozisko, string> = {
   halda_ruina: 'haldu suti',
   halda_med: 'měděnou rudu',
   halda_polom: 'polom',
-  halda_letadla: 'hřbitov letadel'
+  halda_letadla: 'hřbitov letadel',
+  halda_vorkut: 'vorkutskou haldu',
+  halda_bauxit: 'haldu bauxitu',
+  halda_diamant: 'diamantovou zem'
 };
 /** Co dá ulice a příroda: stojí v seznamu první. */
 const ULICE: Record<string, Zdroj> = {
@@ -235,7 +242,7 @@ export const odkudKratce = (i: string): string => {
           ? z.cs
           : z.jak === 'na dvoře'
             ? 'dvůr: ' + z.cs.split(':')[0]
-            : z.jak + ': ' + z.cs
+            : z.jak + (z.jak === 'jen' ? ' ' : ': ') + z.cs
     )
     .filter((x, j, A) => A.indexOf(x) === j)
     .join(' · ');

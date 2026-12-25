@@ -1,4 +1,4 @@
-// Čtrnáct krajů: stupnice, témata, akordy, tempo, nástroje a bicí. Scény odtud jen čtou. Všechny melodie jsou vlastní.
+// Čtrnáct krajů a Moskva: stupnice, témata, akordy, tempo, nástroje a bicí. Scény odtud jen čtou. Všechny melodie jsou vlastní.
 // Noty jsou ve stupních: '5.4' = pátý stupeň na čtyři šestnáctiny, 8 = oktáva, 0 = sedmý pod základem, '#'/'b' = o půltón, '_' = pauza, ',' = nádech, '|' = takt.
 // Akordy taky: '1' = kvintakord na prvním stupni ze stupnice, dál 7 9 6 = přidané tóny, 2 4 = místo tercie, 5 = bez tercie, M m = tvrdá/měkká tercie, 'x_5' = pátý stupeň v base, 'x/y' = půl taktu a půl taktu.
 import { BARVY } from './barvy';
@@ -120,7 +120,7 @@ export function rada(txt: string, t: number, sc: number[], n?: number, lo?: numb
 /** Bicí: [buben, vzorky (X silně, x středně, o slabě), hlasitost, strana, rychlost]. Vzorek se vybírá pro každý takt. */
 export type Bic = [string, string[], number, number?, number?];
 /** Ozdoba ulice a domu: buben ve vzorku, nebo tóny akordu na nástroji (vzorek s čísly tónů, nebo `n` rozesetých). */
-export type Ozd = { d?: string; i?: string; p?: string[]; n?: number; v: number; pn?: number; up?: number; r?: number; ch?: number };
+type Ozd = { d?: string; i?: string; p?: string[]; n?: number; v: number; pn?: number; up?: number; r?: number; ch?: number };
 type Radek = {
   /** základ stupnice pro zpěv (MIDI) */ t: number;
   st: string;
@@ -206,19 +206,19 @@ const R: Record<string, Radek> = {
     ozd: [{ i: 'led', n: 4, v: 0.11, up: 24 }],
     forma: ['A1 M1 B1 M1', 'Z1 A1h B1s E1', 'A2 M0 K1 B1h', 'Z3r M1h B2s E1', 'A1h Z1 K2s M1', '-r A3 Z2h E1h', 'K1r B1 M2s Z1h', 'A3 M1 B1s E2h'],
     fx: 0,
-    db: [0, 0, 0, 0, 0, 0, -0.3, 0, 1.2]
+    db: [0.7, -0.3, 0.7, -1.5, -0.1, 0, -0.7, 0, 1.2]
   },
-  // Moskva: metro, smyčce, velký sbor
+  // Střed: březové aleje, housle a tulská harmonika, za městem kovárny
   stred: {
     t: 60,
     st: 'aeo',
     vitr: 0.45,
     sw: 0.08,
     bpm: [72, 66, 80, 132, 96, 104],
-    hlas: ['housle', 'synt'],
+    hlas: ['housle', 'jazycek'],
     arp: ['pizz', 0, 'ep', 1.5],
     pad: 'str',
-    sbor: 'vox',
+    sbor: 'choir',
     A: [
       '1 5 6 3 1 47 27/5M7 1',
       '5.4 | 8.6 9.2 10.4 9.4 | 8.4 7.4 5.8, | 6.6 7.2 8.4 7.4 | 5.12, 5.4 | 8.6 9.2 10.4 12.4 | 13.6 12.2 10.8, | 9.6 10.2 9.4 #7.4 | 8.12,'
@@ -257,19 +257,72 @@ const R: Record<string, Radek> = {
     figura: ['0.1.2...3.2.1...', '0...2.1.3...2.1.', '0.2.1.3.2.4.3.1.'],
     bic: [
       ['kickS', ['X.........X.....', 'X.......X.......'], 0.55],
-      ['kolej', ['X.x.....X.x.....', 'X.x.....o.o.....'], 0.42, -0.2],
+      ['ka', ['..o...o...o...o.', '..o...o...o..oo.'], 0.24, -0.25],
       ['metla', ['....x.......x...', '....x.......x.o.'], 0.42, 0.2]
     ],
     boj: [
-      ['kolej', ['X.xoX.xoX.xoX.xo'], 0.42, -0.25],
+      ['kovad', ['....X.......X...', '....X..x....X.x.'], 0.3, -0.25],
       ['tymp', ['X...............', 'X...........x.x.'], 0.5]
     ],
     ozd: [
-      { d: 'kolej', p: ['X.x.........X.x.', 'x.o.............'], v: 0.17, pn: -0.5, ch: 0.45, r: 0.8 },
+      { d: 'kovad', p: ['x.......o.......', 'o...............'], v: 0.045, pn: -0.6, ch: 0.35, r: 0.8 },
       { i: 'pizz', n: 5, v: 0.17 }
     ],
     fx: -2,
-    db: [1.5, 0.3, 0.7, -0.1, -0.4, -0.2, 0.3, 0, 1.3]
+    db: [1.1, 0.5, 0.3, 0.3, -0.3, -0.2, 0.4, 0, 1.3]
+  },
+  // Moskva: prázdno mezi věžemi, kov a široký zpěv, který tudy zní do celé země
+  moskva: {
+    t: 56,
+    st: 'aeo',
+    vitr: 1.35,
+    bpm: [70, 58, 76, 136, 90, 100],
+    hlas: ['trubka', 'synt'],
+    arp: ['bell', 0, 'pizz'],
+    pad: 'vox',
+    sbor: 'choir',
+    A: ['3 1 4 3 6 7 4/5 1', '14.8 12.8 | 15.12 14.4, | 13.8 11.8 | 12.14, _.2 | 10.6 11.2 12.8 | 11.6 12.2 14.8, | 13.8 12.4 11.4 | 8.14, _.2'],
+    B: [
+      '1 b2M 1 7 6 4 5M7 5M7',
+      '8.6 9.2 10.8 | 11.6 10.2 13.8, | 12.12 10.4 | 11.6 9.2 7.8, | 6.6 8.2 10.8 | 11.6 10.2 8.8, | 9.6 #7.2 5.8 | 5.4 #7.4 9.8,'
+    ],
+    K: [
+      '1 4 7 3 6 4 5M7 1',
+      '_.4 12.4 14.4 12.4 | 11.8 13.8, | _.4 11.4 14.4 11.4 | 10.8 12.8, | _.4 10.4 13.4 10.4 | 11.6 10.2 8.8, | 9.4 8.4 #7.4 9.4 | 8.14, _.2'
+    ],
+    W: [
+      '1 6 4 5M7 1 b2M 5M7 1',
+      '8.6 10.2 12.8 | 13.6 12.2 10.8, | 11.6 10.2 8.4 11.4 | 9.8 #7.4, 5.4 | 8.4 10.4 12.4 15.4 | 13.6 12.2 11.8, | 9.6 8.2 #7.4 9.4 | 8.12, _.4'
+    ],
+    S: [
+      '1 1 b2M b2M 4 5M7 b2M/5M7 1',
+      '8.12 9.4 | 10.8 9.4 8.4, | b9.12 10.4 | 11.8 10.4 b9.4, | 11.8 13.8 | 12.8 #7.8, | b9.8 #7.4 9.4 | 8.14, _.2'
+    ],
+    M: '5 6 4 3 7 3 4/5 1',
+    ul: ['19 19 6 b2M7 1 4 b2M7 1', '15 15 b2M7 15 4 15 54 15', '39 1 47 39 67 7 47 39'],
+    rif: ['1 1 b2M 1 4 1 5M 5M', '0.2 0.1 0.1 0.2 0.1 0.1 0.2 0.1 0.1 1.2 0.2 | 0.2 0.1 0.1 0.2 0.1 0.1 2.2 1.2 0.2 -1.2'],
+    bas: [
+      [[0, 0, 14]],
+      [
+        [0, 0, 9],
+        [10, 7, 5]
+      ]
+    ],
+    figura: ['0...2...4...2...', '0.....2.....4...', '0...3...2...4...'],
+    bic: [
+      ['kickS', ['X...............', 'X.........o.....'], 0.55],
+      ['metla', ['........x.......', '........x.....o.'], 0.4, 0.2]
+    ],
+    boj: [
+      ['tymp', ['X.......X.......', 'X...........x.x.'], 0.5],
+      ['press', ['X...............'], 0.34]
+    ],
+    ozd: [
+      { i: 'bell', p: ['0...............', '0.......2.......'], v: 0.07, up: -12, pn: -0.55, ch: 0.35 },
+      { d: 'press', p: ['X...............', '........x.......'], v: 0.07, pn: 0.6, ch: 0.4, r: 0.55 }
+    ],
+    fx: 0,
+    db: [1.7, 0.1, -0.4, -0.5, -0.9, 0, 0.2, 0, 0.9]
   },
   // Volha: akordeon, řeka, valčík
   povolzi: {
@@ -280,7 +333,7 @@ const R: Record<string, Radek> = {
     bar: 12,
     bpm: [92, 80, 92, 158, 104, 116],
     hlas: ['jazycek', 'synt'],
-    arp: ['kyt', 0, 'pluck'],
+    arp: ['bal', 0, 'kyt'],
     pad: 'warm',
     sbor: 'reed',
     A: ['1 5 4 6 47 6 5M7 1', '12.6 11.2 10.4 | 9.8 8.4, | 11.6 10.2 9.4 | 8.12, | 10.6 9.2 8.4 | 6.8 8.4, | 9.6 8.2 #7.4 | 9.4 8.8,'],
@@ -300,11 +353,11 @@ const R: Record<string, Radek> = {
     ],
     boj: [['tek', ['....X...X...', '....X..xX.x.'], 0.4, 0.3]],
     ozd: [
-      { i: 'kyt', n: 6, v: 0.13, up: 12 },
+      { i: 'bal', n: 6, v: 0.13, up: 12 },
       { i: 'pluck', p: ['0.1.2.3.4.3.', '4.3.2.1.0.1.'], v: 0.06, ch: 0.4 }
     ],
     fx: 0,
-    db: [1.5, -0.3, 1.1, 0.1, -0.6, -0.4, 0.3, -0.2, 0.8]
+    db: [0.9, 0.2, 1.2, -0.8, -0.5, -0.4, 0.4, -0.2, 0.8]
   },
   // Ural: hutě, kovové bicí, žestě
   ural: {
@@ -365,7 +418,7 @@ const R: Record<string, Radek> = {
       { d: 'press', p: ['X...............', '........X.......'], v: 0.13, pn: -0.4, ch: 0.5, r: 0.8 }
     ],
     fx: -1,
-    db: [1.2, 0.1, 0.1, -0.4, -0.3, -0.3, 0.1, -1, 1.6]
+    db: [0.8, 0.3, 0.9, -0.2, -0.3, -0.3, 0, -1, 1.6]
   },
   // Západní Sibiř: ropa, hluboký pulz, teremin nad bažinou
   zsibir: {
@@ -418,7 +471,7 @@ const R: Record<string, Radek> = {
       { i: 'ep', n: 3, v: 0.1 }
     ],
     fx: 3,
-    db: [0.6, -0.4, -0.9, -0.6, -1.2, -0.8, -0.3, -1, -0.7]
+    db: [1, -0.8, -0.4, -0.4, -1.6, -0.8, 0, -1, -0.7]
   },
   // Východní Sibiř: vlak, dálky, kytara u okna a violoncello
   vsibir: {
@@ -475,7 +528,7 @@ const R: Record<string, Radek> = {
       { i: 'kyt', p: ['0.2.1.3.........', '0...2...1.......'], v: 0.13, ch: 0.45, pn: -0.25 }
     ],
     fx: 2,
-    db: [0.7, -0.4, 0.3, -0.3, -0.6, -1.1, -0.2, 0, -0.1]
+    db: [0.8, -0.3, 0.7, -0.5, -0.6, -1.1, -0.1, 0, -0.1]
   },
   // Jakutsko: brumle, alikvóty, věčný mráz
   jakut: {
@@ -524,7 +577,7 @@ const R: Record<string, Radek> = {
       { i: 'led', n: 3, v: 0.1, up: 24 }
     ],
     fx: -2,
-    db: [0.4, -0.3, 0.1, -0.5, -1.1, -0.1, 0, -0.4, -0.5]
+    db: [0.2, -0.7, -0.5, -0.1, -1.4, -0.1, 0.6, -0.4, -0.5]
   },
   // Dálný východ: noční přístav, dusítková trubka, majáky
   dalny: {
@@ -581,7 +634,7 @@ const R: Record<string, Radek> = {
       { i: 'ep', p: ['(024).............', '........(024).....'], v: 0.08, ch: 0.35, pn: -0.3 }
     ],
     fx: 0,
-    db: [1.1, -0.2, 0.5, -0.4, 0, 0, 0, 0, 0.3]
+    db: [1.3, 0.2, 0.6, -0.1, 0.1, 0, 0.3, 0, 0.3]
   },
   // Jih: step, foukací harmonika, svižněji
   jih: {
@@ -643,7 +696,7 @@ const R: Record<string, Radek> = {
       { i: 'kyt', p: ['0..12...........', '........0..23...'], v: 0.13, ch: 0.4, pn: -0.3 }
     ],
     fx: -3,
-    db: [0.7, -0.2, 0.4, 0, -0.7, -1.2, -0.1, 0, -0.5]
+    db: [0.6, 0, 0.6, -0.7, -0.8, -1.2, -0.2, 0, -0.5]
   },
   // Ukrajina: bandura, dórská se zvýšenou kvartou
   ukraj: {
@@ -701,7 +754,7 @@ const R: Record<string, Radek> = {
       { i: 'band', n: 4, v: 0.1, up: 12 }
     ],
     fx: -3,
-    db: [0.8, -0.2, 0.7, 0.1, -0.5, -0.8, -0.1, 0, -0.2]
+    db: [1, 0, 0.6, 0.2, -0.6, -0.8, 0.2, 0, -0.2]
   },
   // Pobaltí: kantele, lydické světlo, déšť
   pobalti: {
@@ -747,7 +800,7 @@ const R: Record<string, Radek> = {
       { i: 'kant', p: ['0.2.4...........', '4.2.0...........'], v: 0.1, ch: 0.4, pn: -0.3 }
     ],
     fx: 0,
-    db: [0.2, -0.6, -0.8, -0.3, -0.3, -0.5, -0.6, -0.5, -1]
+    db: [1.1, -0.5, -0.7, -0.5, -0.5, -0.5, -0.2, -0.5, -1]
   },
   // Kavkaz: bručení a vícehlas, 6/8, duduk
   kavkaz: {
@@ -799,7 +852,7 @@ const R: Record<string, Radek> = {
       { i: 'dom', p: ['0.(12)...0.(12)...', '..(12)........'], v: 0.12, ch: 0.35, pn: -0.35 }
     ],
     fx: 1,
-    db: [0.7, 0, 0.6, -0.6, -1.1, -0.3, 0.1, 0, 0.7]
+    db: [0.9, 0, 0.8, -0.3, -1.1, -0.3, 0, 0, 0.7]
   },
   // Kazachstán: dombra v trysku, kosmické arpeggio
   kazach: {
@@ -853,7 +906,7 @@ const R: Record<string, Radek> = {
       { i: 'dom', p: ['0.110.11........', '0.110.110.110...'], v: 0.13, ch: 0.4, pn: 0.35 }
     ],
     fx: 1,
-    db: [1, 0.3, -0.7, -0.4, -0.6, -0.7, 0.1, 0, 1.6]
+    db: [1.1, 0.4, -0.2, -1, -0.6, -0.7, 0.3, 0, 1.6]
   },
   // Střední Asie: frygická dominantní, dutar, bubínky, ney, horko
   asie: {
@@ -916,7 +969,7 @@ const R: Record<string, Radek> = {
       { i: 'dut', p: ['012.0...........', '0.0120..........', '..2.1.0.........'], v: 0.14, ch: 0.5, pn: -0.3 }
     ],
     fx: 0,
-    db: [0.7, -0.2, -0.1, -0.2, -1, -0.6, -0.2, 0, 0.4]
+    db: [0.7, 0.1, 0.3, -0.5, -1.1, -0.6, -0.1, 0, 0.4]
   }
 };
 export const KRAJE = Object.keys(R);

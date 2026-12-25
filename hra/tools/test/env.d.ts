@@ -5,4 +5,9 @@ declare const process: {
   argv: string[];
   env: Record<string, string | undefined>;
   stdout: { write(t: string): void };
+  /** mikrosekundy práce procesoru */ cpuUsage(): { user: number; system: number };
 };
+declare module 'node:fs' {
+  const fs: { readFileSync(p: string): any };
+  export default fs;
+}

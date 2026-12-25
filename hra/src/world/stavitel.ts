@@ -118,8 +118,10 @@ export class Stavitel {
           L.solid[i] = 1;
           L.low[i] = low;
           this.hladina.delete(i);
+          this.mel.delete(i);
         }
   }
+  /** mělčina: brodí se přes ni v každé roční době */ mel = new Set<number>();
   /** dlaždice volné vody: až na konci se rozhodne, jestli po nich jde chodit */ hladina = new Set<number>();
   /** domov prvního města */ domov?: Estate['home'];
   volno(x0: number, z0: number, x1: number, z1: number) {
@@ -147,6 +149,7 @@ export class Stavitel {
     dir: 0 | 1 = 0,
     o: { n?: number; p?: number; ruin?: number; top?: number[]; pod?: number; mosaic?: boolean; name?: string; tesne?: boolean } = {}
   ): Bld | null {
+    if (this.kvota <= 0) return null;
     const r = this.r,
       d = DOMY[kind],
       n = d.byty ? (o.n ?? 1) : 1,
@@ -178,10 +181,12 @@ export class Stavitel {
         top: o.top,
         mosaic: (o.mosaic ?? (d.byty && r.ch(0.7))) ? r.int(0, 999) : undefined,
         name: o.name ?? (d.n ? r.pick(d.n) : undefined),
-        styl: this.kraj,
+        // Moskva staví po středoruském způsobu, vlastní má jen výškové domy
+        styl: this.kraj === 'moskva' ? 'stred' : this.kraj,
         y0: kul ? 1.2 : 0
       };
     this.cislo += 2;
+    this.kvota--;
     this.E.blds.push(b);
     this.zaber(x, z, x + w, z + h);
     let U = 0;
@@ -242,6 +247,18 @@ export class Stavitel {
   }
   // ——— rekvizity ———
   /** x, z = střed; ry v násobcích 90° drží mřížku. */
+  /** kolik domů ještě smí stát v čtvrti, která se právě staví */ kvota = Infinity;
+  /** porost a drobnosti čekají, až stojí všechny domy */ fronta: (() => void)[] | null = null;
+  potom(f: () => void) {
+    if (this.fronta) this.fronta.push(f);
+    else f();
+  }
+  /** Konec čekání: vysází, co se odložilo. */
+  dosad() {
+    const F = this.fronta;
+    this.fronta = null;
+    F?.forEach(f => f());
+  }
   vec(k: string, x: number, z: number, ry = 0, q: VecO = {}) {
     const d = PROPS[k];
     if (!d) return !CHYBI.add(k);
@@ -300,7 +317,7 @@ export class Stavitel {
   }
   /** Rozhází věci po obdélníku. */
   poli(k: string | [string, number][], q: Ctv, n: number, o: VecO & { ry?: () => number } = {}) {
-    return this.kolem(k, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2, (q.x1 - q.x0) / 2 - 1, n, { ...o, R2: (q.z1 - q.z0) / 2 - 1 });
+    this.potom(() => void this.kolem(k, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2, (q.x1 - q.x0) / 2 - 1, n, { ...o, R2: (q.z1 - q.z0) / 2 - 1 }));
   }
   lampa(x: number, z: number, ry = 0, on = false) {
     return this.vec(this.lampy, x, z, ry, { on });
@@ -345,27 +362,34 @@ export class Stavitel {
   /** Nakonec úklid: co zbylo uprostřed silnice, ve dveřích nebo na záhonu, zmizí. */
   uklid() {
     const E = this.E,
-      L = this.lvl,
-      obrys = (p: Prop): Q4 => {
-        const d = PROPS[p.k],
-          sv = Math.abs(Math.round(Math.sin(p.ry))) === 1,
-          w = (sv ? d.d : d.w) / 2,
-          h = (sv ? d.w : d.d) / 2;
-        return [p.x - w, p.z - h, p.x + w, p.z + h];
-      },
       kryje = (a: Q4, b: Q4) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.2 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.2,
       dvere: Q4[] = E.entries.flatMap(e =>
         [...e.tiles, [e.out[0] + (e.side === 'W' ? 1 : 0), e.out[1] + (e.side === 'W' ? 0 : 1)]].map(([x, z]) => [x, z, x + 1, z + 1] as Q4)
       ),
-      B = E.props.map(p => [p, obrys(p)] as [Prop, Q4]),
+      B = E.props.map(p => [p, this.obrys(p)] as [Prop, Q4]),
       pryc = B.filter(
         ([p, q]) =>
           (MIMO_CESTU.has(p.k) && E.roads.some(r => p.x > r[0] + 0.3 && p.x < r[2] - 0.3 && p.z > r[1] + 0.3 && p.z < r[3] - 0.3)) ||
           (PROPS[p.k].solid && PROPS[p.k].w * PROPS[p.k].d <= 6 && dvere.some(d => kryje(d, q))) ||
           (p.k === 'zelnik' && B.some(([o, b]) => o !== p && o.k !== 'zelnik' && kryje(q, b)))
       );
-    for (const [p, q] of pryc) {
-      const l = LIGHTS[p.k];
+    this.smaz(pryc.map(q => q[0]));
+  }
+  /** Půdorys věci. */
+  obrys(p: Prop): Q4 {
+    const d = PROPS[p.k],
+      sv = Math.abs(Math.round(Math.sin(p.ry))) === 1,
+      w = (sv ? d.d : d.w) / 2,
+      h = (sv ? d.w : d.d) / 2;
+    return [p.x - w, p.z - h, p.x + w, p.z + h];
+  }
+  /** Odklidí věci: uvolní dlaždice, zhasne jejich světla a vyprázdní bedny. */
+  smaz(pryc: Prop[]) {
+    const E = this.E,
+      L = this.lvl;
+    for (const p of pryc) {
+      const l = LIGHTS[p.k],
+        q = this.obrys(p);
       if (PROPS[p.k].solid)
         for (let z = Math.floor(q[1]); z < q[3]; z++)
           for (let x = Math.floor(q[0]); x < q[2]; x++) if (L.in(x, z)) L.solid[L.i(x, z)] = L.low[L.i(x, z)] = 0;
@@ -377,9 +401,89 @@ export class Stavitel {
       L.boxes = L.boxes.filter(b => b.kind !== p.k || Math.hypot(b.x - q[0], b.z - q[1]) > 0.05);
     }
     if (pryc.length) {
-      const P = new Set(pryc.map(q => q[0]));
+      const P = new Set(pryc);
       E.props = E.props.filter(p => !P.has(p));
     }
+  }
+  /** Ke každému vchodu se musí dát dojít. Kudy to jde jen přes harampádí, tudy se harampádí odklidí. Vrátí, kolik vchodů zůstalo zavřených. */
+  prujdi(z0: P2): number {
+    const L = this.lvl,
+      E = this.E,
+      [W, H] = [L.w, L.h],
+      // čí je dlaždice: 0 nic, −1 dům, voda nebo halda, jinak číslo věci + 1
+      kdo = new Int32Array(W * H),
+      zed = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) if (L.solid[i]) zed[i] = 1;
+    E.props.forEach((p, k) => {
+      if (!PROPS[p.k].solid) return;
+      const q = this.obrys(p);
+      for (let z = Math.floor(q[1] + 0.01); z < q[3] - 0.01; z++)
+        for (let x = Math.floor(q[0] + 0.01); x < q[2] - 0.01; x++) if (L.in(x, z)) kdo[L.i(x, z)] = k + 1;
+    });
+    for (const b of E.blds) {
+      const w = b.dir ? b.D : b.L,
+        h = b.dir ? b.L : b.D;
+      for (let z = b.z; z < b.z + h; z++) for (let x = b.x; x < b.x + w; x++) if (L.in(x, z)) kdo[L.i(x, z)] = 0;
+    }
+    const cena = (i: number) => (!zed[i] ? 0 : kdo[i] ? (PROPS[E.props[kdo[i] - 1].k].w * PROPS[E.props[kdo[i] - 1].k].d > 30 ? 40 : 6) : Infinity),
+      D = new Float32Array(W * H).fill(Infinity),
+      Z = new Int32Array(W * H).fill(-1),
+      s = L.i(Math.round(z0[0]), Math.round(z0[1])),
+      vedra: number[][] = [[s]];
+    D[s] = 0;
+    for (let c = 0; c < vedra.length; c++) {
+      const V = vedra[c];
+      if (!V) continue;
+      for (let j = 0; j < V.length; j++) {
+        const i = V[j];
+        if (D[i] !== c) continue;
+        const x = i % W;
+        for (const n of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) {
+          if (n < 0 || n >= W * H) continue;
+          const q = c + cena(n);
+          if (q < D[n]) {
+            D[n] = q;
+            Z[n] = i;
+            (vedra[q] ||= []).push(n);
+          }
+        }
+      }
+    }
+    const pryc = new Set<Prop>();
+    let zavrene = 0;
+    for (const e of E.entries) {
+      let i = L.i(...e.out);
+      if (!L.in(...e.out) || D[i] === Infinity) {
+        zavrene++;
+        continue;
+      }
+      for (; i >= 0 && D[i] > 0; i = Z[i]) if (zed[i] && kdo[i]) pryc.add(E.props[kdo[i] - 1]);
+    }
+    if (pryc.size) this.smaz([...pryc]);
+    return zavrene;
+  }
+  /** Nejbližší volný obdélník k bodu (levý horní roh). */
+  volnyKout(w: number, h: number, x: number, z: number): P2 | null {
+    let o: P2 | null = null,
+      d = Infinity;
+    for (let b = 3; b < this.h - h - 3; b += 2)
+      for (let a = 3; a < this.w - w - 3; a += 2) {
+        const q = Math.hypot(a + w / 2 - x, b + h / 2 - z);
+        if (q < d && !this.drzeno(a, b, a + w, b + h) && this.volno(a, b, a + w, b + h)) ((d = q), (o = [a, b]));
+      }
+    return o;
+  }
+  /** Stanice metra ve čtvrti: velkoměsta mají metro v každé své části. */ metro = false;
+  /** Molo do vody: dá se po něm chodit, i když je kolem voda. */
+  molo(x: number, z: number) {
+    if (!this.vec('molo', x, z, 0, { free: true })) return;
+    const L = this.lvl;
+    for (let j = Math.round(z - 4); j < Math.round(z + 4); j++)
+      for (let i = Math.round(x - 1.5); i < Math.round(x + 1.5); i++)
+        if (L.in(i, j)) {
+          L.solid[L.i(i, j)] = L.low[L.i(i, j)] = 0;
+          this.hladina.delete(L.i(i, j));
+        }
   }
   /** Kde se obchoduje, tam visí i lístky s prací. */
   nastenka() {
@@ -417,15 +521,30 @@ export class Stavitel {
       i = (Math.floor(((q[1] + q[3]) / 2) * s.s) * s.w * s.s + Math.floor(((q[0] + q[2]) / 2) * s.s)) * 4;
     return s.d[i] > 120;
   }
-  /** Vyšlapaná pěšina. */
+  /** Vyšlapaná pěšina. Kde mezitím vyrostl dům, tam končí. */
   pesina(...p: P2[]) {
+    this.potom(() => this.vyslap(p));
+  }
+  /** Stojí na bodě dům? */
+  vDome(x: number, z: number, m = 0) {
+    return this.E.blds.some(b => {
+      const w = b.dir ? b.D : b.L,
+        h = b.dir ? b.L : b.D;
+      return x > b.x - m && x < b.x + w + m && z > b.z - m && z < b.z + h + m;
+    });
+  }
+  private vyslap(p: P2[]) {
     const q: P2[] = [p[0]],
       r = this.r;
     for (let i = 1; i < p.length; i++) {
       const [a, b] = p[i - 1],
         [c, d] = p[i],
         n = Math.max(1, Math.ceil(Math.hypot(c - a, d - b) / 3.5));
-      for (let k = 1; k <= n; k++) q.push(k === n ? p[i] : [a + ((c - a) * k) / n + r.f(-0.7, 0.7), b + ((d - b) * k) / n + r.f(-0.7, 0.7)]);
+      for (let k = 1; k <= n; k++) {
+        const B: P2 = k === n ? p[i] : [a + ((c - a) * k) / n + r.f(-0.7, 0.7), b + ((d - b) * k) / n + r.f(-0.7, 0.7)];
+        if (this.vDome(B[0], B[1], 0.6)) return void (q.length > 1 && this.sp.line(q, 0.95, 1, 190));
+        q.push(B);
+      }
     }
     this.sp.line(q, 0.95, 1, 190);
   }
@@ -475,6 +594,27 @@ export class Stavitel {
         }
     this.drzi(x0 - 1, z0 - 1, x1 + 1, z1 + 1);
     this.sp.rect(x0 - 2.5, z0 - 2.5, x1 + 2.5, z1 + 2.5, 1, 170, 1.4);
+  }
+  /** Zatopená ulice: v zimě led, jinak voda po kotníky. */
+  melko(x0: number, z0: number, x1: number, z1: number) {
+    (this.E.melko ||= []).push([x0, z0, x1, z1]);
+    if (this.E.led) return this.voda(x0, z0, x1, z1, true);
+    const L = this.lvl;
+    for (let z = Math.floor(z0); z < z1; z++)
+      for (let x = Math.floor(x0); x < x1; x++)
+        if (L.in(x, z)) {
+          const i = L.i(x, z);
+          L.solid[i] = L.low[i] = 1;
+          this.mel.add(i);
+        }
+    this.drzi(x0 - 1, z0 - 1, x1 + 1, z1 + 1);
+    this.sp.rect(x0 - 1.5, z0 - 1.5, x1 + 1.5, z1 + 1.5, 1, 170, 1.4);
+  }
+  /** Prkna přes vodu: po nich se jde suchou nohou. */
+  lavka(x: number, z: number) {
+    if (!this.vec('chodnik_prkna', x, z, 0, { free: true })) return;
+    const p = this.E.props[this.E.props.length - 1];
+    (this.E.lavky ||= []).push([p.x - 2, p.z - 1, p.x + 2, p.z + 1]);
   }
   /** Trať podél osy x nebo z (střed koleje). */
   kolej(x0: number, z0: number, x1: number, z1: number) {

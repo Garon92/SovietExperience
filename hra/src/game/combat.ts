@@ -1,4 +1,6 @@
 // Tahový boj přímo ve světě: akce, procenta zásahu, části těla, účinky, morálka, parťáci, prostředí a domovní řády silných soupeřů.
+import { dojemStrach } from './dojem';
+import { domuLide, volnoDoma } from './obyvatele';
 import { jeJmeno } from '../data/rules';
 import { rozprchni, pridejSe } from './civil';
 import { cz } from './obchod';
@@ -44,7 +46,7 @@ import { audio } from '../audio/audio';
 import type { P2 } from '../world/level';
 import { obytny, jeDum } from '../world/domy';
 import { ITEMS, Item } from '../data/items';
-import { domu, druzinaSem, lezi, osetreni, osetri, roste, ulehl, zmizi } from './parta';
+import { domu, druzinaSem, lezi, osetreni, osetri, roste, ulehl, zmizi, kamNovy } from './parta';
 import { zajmi } from './umeni';
 import { zezadu } from './umim';
 import { FX, Fx, PAPIRY, RADY, SKILL, SLABINA, UMI_ZBRAN } from '../data/boj';
@@ -172,8 +174,10 @@ export function korist(G: Game, u: Unit): St[] {
   // pán kraje má u sebe věc, kterou nikdo jiný nemá
   if (f.id.startsWith('sef_')) {
     const jm = SEFOVE[f.id.slice(4)].jm;
-    S.stats['jm:' + jm] = 1;
-    add(L, jmenovana(jm));
+    if (jm) {
+      S.stats['jm:' + jm] = 1;
+      add(L, jmenovana(jm));
+    }
   }
   if (!T.length) return L;
   const n = R.int(1, 2) + (f.id === 'domovnik' ? 2 : 0),
@@ -268,6 +272,9 @@ export class Fight {
     G.goalAct = null;
     G.me.run = false;
     if (maJm('hrda')) for (const u of this.foes) u.mor -= 28;
+    // jak hráč vypadá, to soupeř vidí dřív než zbraň
+    const st = dojemStrach();
+    if (st) for (const u of this.foes) if (clovek(u)) u.mor -= st;
     if (cesta('strelec') && this.foes.length) {
       // léčka: než si všimnou, první dva zakopnou
       for (const u of this.foes.slice(0, 2)) u.slow = 2;
@@ -364,8 +371,12 @@ export class Fight {
     if (!first) {
       const d = Math.min(...this.foes.map(u => u.dist(this.G.me))),
         zver = this.foes.every(zvire),
-        jeden = this.foes.length === 1;
-      this.G.ui.banner(d <= 3 ? 'Přepadli tě' : zver ? (jeden ? 'Zavětřil tě' : 'Zavětřili tě') : jeden ? 'Všiml si tě' : 'Všimli si tě');
+        jeden = this.foes.length === 1,
+        // hlas, na který hráč přišel, byl nastražený
+        lecka = this.foes.some(u => u.hlas && this.G.c.met[`hl:${u.hlas}/past`]);
+      this.G.ui.banner(
+        lecka ? 'Léčka' : d <= 3 ? 'Přepadli tě' : zver ? (jeden ? 'Zavětřil tě' : 'Zavětřili tě') : jeden ? 'Všiml si tě' : 'Všimli si tě'
+      );
       await wait(500);
       this.my = false;
       await this.enemies();
@@ -558,7 +569,7 @@ export class Fight {
   }
   private pancir(u: Unit, d: Item) {
     const f = u.foe!;
-    let a = f.arm + this.G.c.danger;
+    let a = f.arm + (u.D ?? this.G.c.danger);
     if (u.rad === 'zout' && !S.boots) a = 0;
     if (u.rad === 'dvere' && this.dvereOtevrene(u)) a += 8;
     if (!this.hazi && weapon()?.jm === 'uralka') return 0;
@@ -959,7 +970,7 @@ export class Fight {
   async harm(u: Unit, k: number, cr = false, d?: Item) {
     const G = this.G;
     if (u.st === 'mrtvy') return;
-    const D = Math.max(1, Math.round((k * 100) / (100 + (d ? this.pancir(u, d) : u.foe!.arm + G.c.danger) * 6)));
+    const D = Math.max(1, Math.round((k * 100) / (100 + (d ? this.pancir(u, d) : u.foe!.arm + (u.D ?? G.c.danger)) * 6)));
     u.hp -= D;
     u.hurt = 1;
     delete u.fx.spi;
@@ -993,13 +1004,13 @@ export class Fight {
     G.ui.float(u.head, 'Vzdávám se!', '#ffe2b0', true);
     G.xp(Math.round(u.foe!.xp * 0.7));
     cvic('rec', 30, 'vzdal');
-    if (clovek(u) && um('lecNepritel') && (G as any).beds() > 0 && !dnes('prisaha') && spend([S.inv, S.store], 'obvaz', 1)) {
+    if (clovek(u) && um('lecNepritel') && (kamNovy() || volnoDoma()) && !dnes('prisaha') && spend([S.inv, S.store], 'obvaz', 1)) {
       // ošetřený nepřítel zůstane
       pouzij('prisaha');
-      const q = (G as any).recruit(u.npc!);
-      if (q) {
+      const q = kamNovy() ? (G as any).recruit(u.npc!) : null;
+      if (q || domuLide(1)) {
         u.npc!.goods = [];
-        G.ui.toast(`${q.name} jde s tebou domů`, 'people', 2);
+        G.ui.toast(q ? `${q.name} jde s tebou` : 'Jde bydlet k tobě domů', 'people', 2);
         setTimeout(() => u.st !== 'mrtvy' && this.over && zmizi(G, u), 2500);
       }
     } else if (clovek(u) && (um('velZajatci') || cesta('nacelnik')) && G.c.base) {
@@ -1036,7 +1047,7 @@ export class Fight {
     audio.sfx('death', { vol: 0.5 });
     S.stats.zabito = (S.stats.zabito || 0) + 1;
     S.stats['z:' + u.foe!.id] = (S.stats['z:' + u.foe!.id] || 0) + 1;
-    const x = Math.round(u.foe!.xp * (1 + (neb(G.c) - 1) * 0.15) * (u.elite ? 2.2 : 1));
+    const x = Math.round(u.foe!.xp * (1 + ((u.D ?? neb(G.c)) - 1) * 0.15) * (u.elite ? 2.2 : 1));
     setTimeout(() => G.ui.float(u.head, '+' + x + ' zk.', '#d8c56a'), 400);
     const L = this.drop(u);
     if (L.length) G.drop(u.x, u.z, L, u.name || u.foe!.cs, false);
@@ -1064,6 +1075,8 @@ export class Fight {
   }
   /** Padl šéf vchodu, nebo je horní patro zvláštní budovy prázdné: vchod patří hráči. */
   private dobyto(u: Unit, F: NonNullable<Game['floor']>) {
+    // věž nejde zabrat jako vchod, tu má na starosti moskva-vez
+    if (F.b.vez != null) return;
     const top = cilPatro(F.b, F.sec),
       nikdo = !this.G.units.some(q => q.side === 'zly' && q.st !== 'mrtvy' && q !== u);
     // správce nové budovy bývá i pod zemí; v chalupě stačí, že je prázdná
@@ -1109,7 +1122,7 @@ export class Fight {
       ch = 1 + (moje ? mod('chem') : 20) / 150,
       vsichni = (r: number) => [...this.foes, ...this.mates, G.me].filter(u => u.st !== 'mrtvy' && blizko(u, r));
     if (d.hod === 'ohen' || d.hod === 'vybuch') {
-      audio.sfx(d.hod === 'ohen' ? 'glass' : 'explosion');
+      if (d.hod === 'ohen') audio.sfx('glass');
       audio.sfx('explosion');
       G.e.shake = d.hod === 'ohen' ? 1 : 1.6;
       G.e.flash = 0.8;
@@ -1128,7 +1141,7 @@ export class Fight {
       this.hluk(24);
     } else if (d.hod === 'kour') {
       this.ef.kour(x, z, 2.6, 3);
-      audio.sfx('steam' as any, { vol: 0.5 });
+      audio.sfx('steam', { vol: 0.5 });
       G.ui.toast('V kouři netrefí skoro nikdo', 'smoke', 1);
     } else if (d.hod === 'kyselina') {
       audio.sfx('glass');
@@ -1139,7 +1152,7 @@ export class Fight {
         await this.harm(u, R.f(8, 16) * ch);
       }
     } else if (d.hod === 'zar') {
-      audio.sfx('flare' as any);
+      audio.sfx('svetlice');
       G.e.flash = 1;
       this.ef.zar(x, z);
       for (const u of vsichni(4.2)) {
@@ -1148,7 +1161,7 @@ export class Fight {
         } else if (u.side === 'zly') this.fx(u, 'oslepen', 2);
       }
     } else if (d.hod === 'plyn') {
-      audio.sfx('steam' as any);
+      audio.sfx('steam');
       this.ef.kour(x, z, 2.4, 2, 0xb8c84a);
       for (const u of vsichni(um('chePlyn') ? 4.5 : 2.6)) {
         if (u === G.me) {
@@ -1223,7 +1236,7 @@ export class Fight {
       await F(async () => {
         G.me.face(u.x, u.z);
         await G.me.anim('attack');
-        audio.sfx('steam' as any);
+        audio.sfx('steam');
         this.fx(u, 'omracen', 1);
         await this.harm(u, R.f(9, 16) * (1 + S.dov.var / 90));
       });
@@ -1349,7 +1362,9 @@ export class Fight {
   cenaUplatku(u: Unit) {
     return Math.max(
       8,
-      Math.round((u.foe!.xp * (1.1 + this.G.c.danger * 0.15) * (u.elite ? 2.4 : 1) * (0.5 + (u.hp / u.max) * 0.5)) / (1 + mod('trade') / 140))
+      Math.round(
+        (u.foe!.xp * (1.1 + (u.D ?? this.G.c.danger) * 0.15) * (u.elite ? 2.4 : 1) * (0.5 + (u.hp / u.max) * 0.5)) / (1 + mod('trade') / 140)
+      )
     );
   }
   sanceDost() {
@@ -1898,7 +1913,9 @@ export class Fight {
           continue;
         }
       }
-      if ((gun && see && d < f.see) || near) {
+      // z dálky nebo potmě by střílel jen do zdi: radši se přiblíží, když je kudy
+      const slepe = gun && see && !near && d > 4 && this.sanceNa(u, c, slepy ? -45 : 0, true) < 16 && !!this.cestaK(u, c, true)?.length;
+      if ((gun && see && d < f.see && !slepe) || near) {
         if (ap < 4) break;
         ap -= 4;
         const pack = f.ai === 'smecka' ? this.foes.filter(q => q !== u && q.st !== 'mrtvy' && q.dist(c) <= 1).length * 6 : 0;
@@ -1979,7 +1996,7 @@ export class Fight {
     const G = this.G,
       d = Math.hypot(u.x - c.x, u.z - c.z),
       ja = c === G.me;
-    let h = u.foe!.hit + (neb(G.c) - 1) * 2 + plus - (ja ? mod('dodge') : 6 + (c.crew?.lvl || 1) * 2) - (gun ? Math.max(0, d - 6) * 3.4 : 0);
+    let h = u.foe!.hit + ((u.D ?? neb(G.c)) - 1) * 2 + plus - (ja ? mod('dodge') : 6 + (c.crew?.lvl || 1) * 2) - (gun ? Math.max(0, d - 6) * 3.4 : 0);
     if (gun && (ja ? this.mycover(u) : this.kryt(c.x, c.z, u.x, u.z))) h -= 20;
     if (gun && this.ef.vKouri(u.x, u.z, c.x, c.z)) h -= 45;
     if (this.dark) h -= 24;

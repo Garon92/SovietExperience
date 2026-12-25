@@ -28,10 +28,25 @@ export class Pocasi {
   private sm: Record<string, Smyc> = {};
   private f: Record<string, BiquadFilterNode> = {};
   private dal: Record<string, number> = {};
+  /** Ptáci a cvrčci: když houstne napětí, zmlknou hned po psech. */
+  private tvor: GainNode;
+  /** Smějí psi štěkat? A co mají na jazyku: štěkot se rozvrhuje po kouskách, aby se dal utnout. */
+  private psi = true;
+  private stek: { t: number; i: number; v: number; pan: number; r: number }[] = [];
+  private nap = 0;
   constructor(private e: Engine) {
     this.ven = e.g(0);
     this.tl = e.flt('lowpass', 16000, 0.7);
-    this.tl.connect(this.ven).connect(e.sfxV);
+    this.tvor = e.g();
+    this.tvor.connect(this.tl);
+    this.tl.connect(this.ven).connect(e.okol);
+  }
+  /** Psi v dálce: `false` je umlčí uprostřed štěkotu, `true` je po chvíli zase pustí. */
+  pes(on: boolean) {
+    if (on === this.psi) return;
+    this.psi = on;
+    if (!on) this.stek = [];
+    this.dal.pes = this.e.c.currentTime + 4 + Math.random() * 9;
   }
   /** Volá se často; když se nic podstatného nezměnilo, nestojí nic. */
   set(o: Pocas) {
@@ -121,7 +136,7 @@ export class Pocasi {
     p.pan.value = pan;
     if (top) s.connect(this.e.flt('lowpass', top, 0.6)).connect(g);
     else s.connect(g);
-    g.connect(p).connect(this.tl);
+    g.connect(p).connect(this.tvor);
     if (this.e.misto === 'venku') p.connect(this.dalka());
     s.onended = () => p.disconnect();
     s.start(t);
@@ -136,7 +151,7 @@ export class Pocasi {
     d.delayTime.value = 0.23;
     i.connect(d)
       .connect(e.flt('lowpass', 1900, 0.6))
-      .connect(this.tl);
+      .connect(this.tvor);
     return i;
   }
   /** Je na `n` řada? Další přijde za `a`–`b` vteřin. */
@@ -157,6 +172,10 @@ export class Pocasi {
       R = Math.random,
       B = e.bank;
     let t = 0;
+    if (Math.abs(e.nap - this.nap) > 0.004) {
+      const x = clamp(((this.nap = e.nap) - 0.2) / 0.14);
+      this.tvor.gain.setTargetAtTime(1 - x * x * (3 - 2 * x), now, 0.25);
+    }
     if (sm.vitr && (t = this.rada('poryv', 1.2, 4, now))) {
       const p = R() ** 1.6;
       f.vitr.frequency.setTargetAtTime(230 + p * 620, t, 0.9);
@@ -184,7 +203,39 @@ export class Pocasi {
     const [sv] = ZDE[e.misto],
       h = o.hodina,
       sucho = clamp(1 - o.dest * 3 - o.bourka) * clamp(1.4 - o.vitr * 1.6) * (sv === 1 ? 1 : sv * 0.8);
-    if (sucho < 0.05 || this.sila < 0.05) return;
+    if (sucho < 0.05 || this.sila < 0.05) {
+      this.stek = [];
+      return;
+    }
+    // psi si odpovídají přes celé město: v noci pořád, ve dne jednou za čas. Jako první poznají, že něco jde
+    if (!this.psi || e.nap > 0.07) this.stek = [];
+    else {
+      const tma = kolem(h, 1, 8);
+      if (!this.stek.length && (t = this.rada('pes', 16 - 6 * tma, 90 - 58 * tma, now))) {
+        let q = t + 0.3;
+        const kdo = R() < 0.5 ? [0, 1, 2] : [2, 0, 1],
+          kolik = R() < 0.35 + tma * 0.3 ? 3 : 2;
+        for (let k = 0; k < kolik; k++) {
+          const p = kdo[k],
+            m = 1 + ((R() * 3.4) | 0);
+          for (let j = 0; j < m; j++, q += 0.62 + R() * 0.5)
+            this.stek.push({
+              t: q,
+              i: p + (R() < 0.6 ? 0 : 3),
+              v: [0.34, 0.2, 0.13][p] * (0.8 + R() * 0.4),
+              pan: [-0.65, 0.5, 0.1][p],
+              r: 0.96 + R() * 0.06
+            });
+          q += 0.5 + R() * 1.6;
+        }
+        this.dal.pes = q + 7 + R() * (60 - 40 * tma);
+      }
+      while (this.stek.length && this.stek[0].t < now + 0.25) {
+        const x = this.stek.shift(),
+          k = 'fx dal_pes ' + x.i;
+        if (B.ok(k)) this.zvuk(B.get(k), Math.max(now + 0.01, x.t), x.v * sucho, x.pan, x.r);
+      }
+    }
     // cvrčci za letních nocí: tři, každý má svůj rytmus a občas se odmlčí
     const noc = o.obdobi === 2 ? kolem(h, 0.5, 5.2) : o.obdobi === 3 ? kolem(h, 23, 3) * 0.4 : 0;
     if (noc > 0.02 && B.ok('cvrk 0') && B.ok('cvrk 1') && B.ok('cvrk 2'))

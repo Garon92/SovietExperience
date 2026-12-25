@@ -12364,3 +12364,5 @@ export const VNITREK: Record<VecVnitrek, Kresli> = {
     nos(g, [-0.4, 0.024, 0.37], [-0.33, 0.024, 0.37], 0.02, 0.02, '#6a645c');
   }
 };
+// stavebnice pro byty (props-byty.ts)
+export { fosna, nater, ob, vod, kr, kontr, lahev, sklenice, svicka, polstar, nadoba, knihy, list, latka, merak, obruc, vypln };

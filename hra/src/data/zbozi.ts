@@ -51,7 +51,8 @@ export const VYROBA: Record<string, Record<string, number>> = {
   pobalti: { elektro: 3.4, leky: 2.4, obili: 1 },
   kavkaz: { ropa: 4, caj: 9 },
   kazach: { obili: 2.2, uhli: 3, sul: 2.4, kov: 2 },
-  asie: { bavlna: 8, caj: 1.5, obili: 0.6 }
+  asie: { bavlna: 8, caj: 1.5, obili: 0.6 },
+  moskva: { elektro: 2.4, leky: 2 }
 };
 export const ZNACKA: Record<string, [string, number]> = { ropa: ['ropa', 2.5], uhli: ['uhli', 4], kov: ['ocel', 2.2], ryby: ['pristav', 1.8] };
 /** Otřesy: co se kde stane, komu stojí výroba a kdo skupuje. t = věta do rádia, {m} = město, {z} = zboží, {ko} = zboží ve čtvrtém pádě. */

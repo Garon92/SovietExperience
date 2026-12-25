@@ -27,18 +27,22 @@ import {
   sviti,
   pan,
   St,
-  boureDne
+  boureDne,
+  kdeSviti
 } from '../core/state';
 import { naladaV } from './vliv';
 import { klidZony } from './pravidla';
+import { chceMluvit } from './pani';
 import { ITEMS } from '../data/items';
-import { CITIES, MESTO, City as MestoD } from '../data/cities';
-import { KRAJ, KRAJE } from '../data/kraje';
+import { CITIES, MESTO, MEST_SVAZU, City as MestoD } from '../data/cities';
+import { KRAJ, KRAJE_SVAZU } from '../data/kraje';
+import { poKoleji } from '../data/auta';
 import { VYZKUM } from '../data/vyroba';
 import { misto, obecM, kMestu, jeMale, casti, DRUH, Male } from '../data/mista';
 import { HLAVNI, DAR, FRAKCE, FR, STUPNE_F, CISLA, Cislo5, VYH, ST5, Stavba5, PLANY5, P5, HODNOSTI } from '../data/moc';
 import { PROBLEMY, PROBL, Problem } from '../data/problemy';
 import { SEFOVE } from '../data/nepratele';
+import { topiMesto } from './krajove';
 import { SPRAVCI } from '../data/spravci';
 import { ZB, BEDNA } from '../data/zbozi';
 import { hash, rng, R } from '../core/rng';
@@ -50,7 +54,9 @@ import { zapis } from './denik';
 import { povest } from './rezie';
 import { objev } from './cestuj';
 import { audio } from '../audio/audio';
-import { maDomov, trafVeCtvrti, skladDoma } from './svet';
+import { maDomov, domov, trafVeCtvrti, skladDoma } from './svet';
+import { prijdou, zije, oken } from './obyvatele';
+import { krajSviti, panPryc, svetloSeZmenilo, vratSvetlo, zhaslo } from './tma';
 type N = [string, number][];
 export const mocS = () => S.moc;
 const M = (id: string) => MESTO[kMestu(id)] as MestoD;
@@ -68,7 +74,9 @@ export const spravovana = (): string[] => [
       .map(c => obecM(c.id))
   )
 ];
-export const kolikSviti = () => Object.keys(S.svit || {}).length;
+export const kolikSviti = () => kdeSviti().length;
+/** Kolik svítí z celého Svazu. Moskva je navíc, do součtu nepatří. */
+export const svitiSvaz = () => kdeSviti().filter(m => m !== 'moskva').length;
 
 // ——— proud ———
 /** Kolik kW město potřebuje podle velikosti. */
@@ -113,7 +121,7 @@ export function sit(kraj: string): { ma: number; chce: number; z: [string, numbe
     z: [string, number][] = [];
   let ma = 0,
     chce = 0;
-  for (const id of Object.keys(S.svit || {})) {
+  for (const id of kdeSviti()) {
     // města, která se rozsvítila s celým krajem, si proud najdou sama
     if (S.svit![id] < 0 || !L.has(M(id)?.kraj)) continue;
     const n = kwMesta(id);
@@ -134,7 +142,7 @@ export function sit(kraj: string): { ma: number; chce: number; z: [string, numbe
 /** Sousední kraje podle vzdálenosti hlavních měst: čtyři nejbližší. */
 const SOU: Record<string, string[]> = {};
 export const SOUSEDI = (k: string): string[] =>
-  (SOU[k] ||= KRAJE.map(x => x.id)
+  (SOU[k] ||= KRAJE_SVAZU.map(x => x.id)
     .filter(x => x !== k)
     .sort((a, b) => kmBetween(HLAVNI[k], HLAVNI[a]) - kmBetween(HLAVNI[k], HLAVNI[b]))
     .slice(0, 4));
@@ -145,7 +153,8 @@ export const trafa = (id: string) => ({
   ma: zaznamy(id).reduce((a, c) => a + bity(c.trafo || 0), 0),
   chce: casti(id).reduce((a, k) => a + trafVeCtvrti(k), 0)
 });
-export const jeHlavni = (id: string) => HLAVNI[M(id)?.kraj] === obecM(id);
+/** Hlavní město kraje. Moskva žádnému kraji nevelí, je sama za sebe. */
+export const jeHlavni = (id: string) => obecM(id) !== 'moskva' && HLAVNI[M(id)?.kraj] === obecM(id);
 export interface Rozsv {
   traf: { ma: number; chce: number };
   /** proud: kolik je ho k mání a kolik je potřeba, z čeho se skládá */ kw: { ma: number; chce: number; z: [string, number][] };
@@ -202,7 +211,7 @@ export function rozsv(G: Hra, id: string): Rozsv {
 export function nejblizsiSvetlo(id: string): string | undefined {
   let o: string | undefined,
     d = 1e9;
-  for (const k of Object.keys(S.svit || {})) {
+  for (const k of kdeSviti()) {
     if (S.svit![k] < 0 || k === obecM(id) || !M(k)) continue;
     const q = kmBetween(obecM(id), k);
     if (q < d) {
@@ -258,6 +267,11 @@ export function opravTrafo(G: Hra, k: number): string {
 export function rozsvit(G: Hra, id: string): { kraj?: string; got: string[] } {
   const m = M(id),
     got: string[] = [];
+  // co si tma vzala, to se jen nahodí: sláva i odměna už byly
+  if (zhaslo(id)) {
+    vratSvetlo(obecM(id), true);
+    return { got };
+  }
   (S.svit ||= {})[obecM(id)] = dayN();
   stat('svit');
   const c = hlavniZ(id)!;
@@ -275,6 +289,7 @@ export function rozsvit(G: Hra, id: string): { kraj?: string; got: string[] } {
   for (const q of S.parta) q.mood = clamp(q.mood + 1, -3, 3);
   zapisCeny();
   const kraj = zkusKraj(G, m.kraj) ? m.kraj : undefined;
+  svetloSeZmenilo();
   G.checkGoals();
   G.save();
   return { kraj, got };
@@ -284,12 +299,12 @@ export function rozsvit(G: Hra, id: string): { kraj?: string; got: string[] } {
 export const KRAJ_OSTATNI = 3;
 export function krajStav(k: string) {
   const L = CITIES.filter(c => c.kraj === k),
-    s = L.filter(c => S.svit?.[c.id]);
+    s = L.filter(c => sviti(c.id));
   return {
     hl: HLAVNI[k],
     sviti: s.length,
     z: L.length,
-    hlavni: !!S.svit?.[HLAVNI[k]],
+    hlavni: sviti(HLAVNI[k]),
     ostatni: s.filter(c => c.id !== HLAVNI[k]).length,
     pan: pan(k),
     cely: !!mocS().kraje[k]
@@ -302,6 +317,7 @@ export function zkusKraj(G: Hra, k: string): boolean {
   mocS().kraje[k] = dayN();
   for (const c of CITIES) if (c.kraj === k && !S.svit![c.id]) S.svit![c.id] = -dayN();
   mocS().dary.push('k:' + k);
+  krajSviti(k);
   stat('celychKraju');
   povest('k', 25);
   G.xp(900);
@@ -320,10 +336,12 @@ export function sefPadl(G: Hra, kraj: string) {
   G.xp(400);
   zapis('crown', `${SEFOVE[kraj].cs} už nevládne. ${KRAJ[kraj].cs}`);
   for (const c of Object.values(S.cities)) if (c.kraj === kraj && c.cis) c.cis.strach = clamp(c.cis.strach - 15, 0, 100);
+  panPryc(kraj);
 }
-/** Kolik chce pán kraje za to, že odejde do penze. */
+/** Kolik chce pán kraje za to, že odejde do penze. Kdo na domově několikrát pohořel, řekne si míň. */
 export const cenaSefa = (kraj: string) =>
-  Math.round(((900 + S.lvl * 90) * (um('recKraj') ? 0.6 : 1) * (1 - Math.min(40, povestKraje(kraj)) / 200)) / 10) * 10;
+  Math.round(((900 + S.lvl * 90) * (um('recKraj') ? 0.6 : 1) * (chceMluvit(kraj) ? 0.65 : 1) * (1 - Math.min(40, povestKraje(kraj)) / 200)) / 10) *
+  10;
 export const povestKraje = (k: string) => S.pov['k:' + k] || 0;
 export function sefDohoda(G: Hra, kraj: string) {
   mocS().sef[kraj] = -dayN();
@@ -332,6 +350,7 @@ export function sefDohoda(G: Hra, kraj: string) {
   frakce(G, 'vor', 6);
   G.xp(260);
   zapis('hand', `${SEFOVE[kraj].cs} šel do penze. ${KRAJ[kraj].cs}`);
+  panPryc(kraj);
 }
 
 // ——— pět čísel ———
@@ -376,7 +395,8 @@ export function cile(id: string): Record<Cislo5, { v: number; z: [string, number
     ['dřevo na trhu', zas(id, 'drevo') * 0.45],
     [['zima', 'jaro', 'léto', 'podzim'][ob], [0, 12, 34, 10][ob]],
     ['mráz v kraji', -Math.max(0, -KRAJ[k].mraz[ob] - 16) * 0.55],
-    ['kotelna', ma('kotelna') ? 14 : 0]
+    ['kotelna', ma('kotelna') ? 14 : 0],
+    ['tvoje teplárna', topiMesto(c) ? 26 : 0]
   ]);
   dej(
     'proud',
@@ -452,9 +472,10 @@ export function rady(G: Hra, id: string): Rada[] {
   zbozi('teplo', 'uhli', 0.55);
   zbozi('teplo', 'drevo', 0.45);
   const st = sit(m.kraj);
-  if (S.svit?.[o]! > 0 && st.ma < st.chce)
+  if (sviti(o) && st.ma < st.chce)
     L.push({ co: 'proud', o: 58 * (1 - st.ma / st.chce), t: 'Přidat proud', pod: `kraji chybí ${Math.ceil(st.chce - st.ma)} kW`, kam: 'stavby' });
-  if (!pan(m.kraj)) L.push({ co: 'strach', o: 12, t: 'Zbavit se pána kraje', pod: `${SEFOVE[m.kraj].cs}, ${M(HLAVNI[m.kraj]).cs}`, kam: 'panske' });
+  if (m.kraj !== 'moskva' && !pan(m.kraj))
+    L.push({ co: 'strach', o: 12, t: 'Zbavit se pána kraje', pod: `${SEFOVE[m.kraj].cs}, ${M(HLAVNI[m.kraj]).cs}`, kam: 'panske' });
   const pov = S.pov['m:' + o] || 0;
   if (pov < 60)
     L.push({
@@ -508,6 +529,8 @@ export function novyProblem(id: string, r = R): ProbS | null {
     V: Record<string, number> = {};
   for (const p of PROBLEMY) {
     if (!hodiSe(p, m) || dayN() - (mocS().bylo[p.id] ?? -99) < 24) continue;
+    // doma se odchází jen z hladu a ze zimy a ohlásí to okno Domov
+    if (p.id === 'odchod' && obecM(id) === obecM(domov())) continue;
     const n = p.co === 'strach' ? x.strach - 35 : 65 - x[p.co];
     V[p.id] = Math.max(1, n) * (p.kr || p.tag ? 1.7 : 1);
   }
@@ -594,7 +617,7 @@ export function opravProblem(G: Hra, p: ProbS): boolean | null {
   G.pass(90);
   if (ok) vyreseno(G, p, 'tech');
   else {
-    audio.sfx('wreck' as any);
+    audio.sfx('wreck');
     G.save();
   }
   return ok;
@@ -641,7 +664,7 @@ export function zadost(f: string): ZadF {
     return (Z[f] = { i, n: Math.max(1, Math.round(n * k)), do: dayN() + 6 });
   }
   // koleje chce jen od toho, kdo má čím po nich jezdit
-  const s = r.pick(F.skutek.map((_, j) => j).filter(j => F.skutek[j][0] !== 'trate' || (S.auta || []).some((a: any) => a.t === 'vlak'))),
+  const s = r.pick(F.skutek.map((_, j) => j).filter(j => F.skutek[j][0] !== 'trate' || (S.auta || []).some((a: any) => poKoleji(a.t)))),
     [p, n] = F.skutek[s];
   return (Z[f] = { s, n: n >= 6 ? Math.round(n * k) : n, od: mer(p), do: dayN() + 8 });
 }
@@ -675,6 +698,7 @@ export const cenaFaze = (s: Stavba5, f: number): N => s.f[f][1].map(([i, n]) => 
 /** Proč tu stavba nejde začít; '' = jde. */
 export function stavbaNe(s: Stavba5, id: string): string {
   const m = M(id);
+  if (s.id === 'vysilac' && obecM(id) === obecM(domov())) return stavbyZde(id).some(x => x.id === s.id) ? 'už tu stojí' : '';
   if (jeMale(id)) return 'jen ve městě';
   if (!sviti(id)) return 'město musí svítit';
   if (!s.smi(m)) return s.kde;
@@ -701,7 +725,7 @@ export function zacniStavbu(G: Hra, s: Stavba5): StavS | null {
   if (s.id === 'trat') x.kam = kamTrat(x.m);
   mocS().st.push(x);
   G.pridejVec(x.m, 'staveniste');
-  zapis(s.ic, `Začala stavba: ${s.cs}, ${M(x.m).cs}`);
+  zapis(s.ic, `Začala stavba: ${s.cs}, ${misto(x.m)!.cs}`);
   audio.sfx('razitko');
   audio.sfx('build');
   G.save();
@@ -732,7 +756,7 @@ export function navez(G: Hra, x: StavS): number {
 }
 function hotovaStavba(G: Hra, x: StavS, N: string[]) {
   const s = ST5[x.id],
-    m = M(x.m);
+    m = misto(x.m)!;
   x.hotovo = dayN();
   stat('stavby');
   G.xp(800);
@@ -749,62 +773,6 @@ function hotovaStavba(G: Hra, x: StavS, N: string[]) {
   G.poStavbe = x;
 }
 
-// ——— osady ———
-export const osada = (id: string) => mocS().osady[id];
-/** Proč z tohohle místa ještě nejde udělat osadu; '' = jde. */
-export function osadaNe(G: Hra): string {
-  const m = misto(S.city) as Male;
-  if (!jeMale(S.city) || !m) return 'jen malá místa';
-  if (!DRUH[m.typ]?.zb) return 'není tu co vyrábět';
-  if (osada(S.city)) return 'už je tvoje';
-  if (G.street.some(u => u.side === 'zly' && u.st !== 'mrtvy')) return 'ještě tu někdo je';
-  const b = G.city.blds.find(b => SPRAVCI[b.kind] && !G.c.houses[b.id + '/0']?.mine);
-  if (b) return 'nejdřív zaber hlavní budovu';
-  return '';
-}
-export const CENA_OSADY: N = [
-  ['prkna', 10],
-  ['tusonka', 4],
-  ['drat', 4]
-];
-export const NAJEM = 140;
-export function zalozOsadu(G: Hra, q: Crew | null): boolean {
-  if (osadaNe(G) || !mamNa(CENA_OSADY) || (!q && S.rub < NAJEM)) return false;
-  vezmi(CENA_OSADY);
-  if (q) {
-    S.parta = S.parta.filter(x => x !== q);
-    G.druzi.filter(u => u.crew === q).forEach(u => G.pustDruha(u));
-  } else S.rub -= NAJEM;
-  mocS().osady[S.city] = { den: dayN(), kdo: q ? q.name : undefined };
-  stat('osad');
-  povest('k', 6);
-  G.xp(150);
-  zapis('stan', `Osada ${misto(S.city)!.cs}`);
-  audio.sfx('pila');
-  G.pridejVec(S.city, 'vlajky');
-  G.checkGoals();
-  G.save();
-  return true;
-}
-/** Co osada dá za den: [věc, kusů]. */
-export function vynosOsady(id: string): [string, number] | null {
-  const m = misto(id) as Male,
-    o = osada(id),
-    zb = m && DRUH[m.typ]?.zb;
-  if (!zb || !o) return null;
-  const z = ZB[zb[0]];
-  return [z.i, Math.max(1, Math.round(zb[1] * z.ks * 0.55 * (o.kdo ? 1.25 : 1) * (dar('osady') ? 1.5 : 1)))];
-}
-export const cenaPomoci = () => 60 + dayN() * 2;
-export function pomozOsade(G: Hra, id: string): boolean {
-  const o = osada(id);
-  if (!o?.nouze || S.rub < cenaPomoci()) return false;
-  S.rub -= cenaPomoci();
-  o.nouze = undefined;
-  G.save();
-  return true;
-}
-
 // ——— pětiletky ———
 export const PET_KRAJU = 5;
 const syta = () => spravovana().filter(id => sviti(id) && cisla(hlavniZ(id)!).jidlo >= 55).length;
@@ -812,7 +780,7 @@ const syta = () => spravovana().filter(id => sviti(id) && cisla(hlavniZ(id)!).ji
 export function mer(co: string): number {
   if (co === 'svit') return kolikSviti();
   if (co === 'syta') return syta();
-  if (co === 'lidi') return S.parta.length + Object.values(S.cities).reduce((a, c) => a + c.crew.length, 0);
+  if (co === 'lidi') return Object.values(S.cities).reduce((a, c) => a + zije(c), 0);
   if (co === 'pratele') return FRAKCE.filter(f => prizen(f.id) >= 3).length;
   if (co === 'ukoly') return (S.stats.ukoly || 0) + (S.stats.prosby || 0);
   if (co === 'v:vse')
@@ -844,8 +812,8 @@ function dosazitelny(id: string): boolean {
   const n = cilPlanu(id),
     p = P5[id];
   if (id === 'veda') return VYZKUM.filter(u => !u.nek && !S.vyz.includes(u.id)).length >= n;
-  if (id === 'pani') return KRAJE.length - Object.keys(mocS().sef).length >= n;
-  if (id === 'svetlo') return CITIES.length - kolikSviti() >= n;
+  if (id === 'pani') return KRAJE_SVAZU.filter(k => !pan(k.id)).length >= n;
+  if (id === 'svetlo') return MEST_SVAZU - svitiSvaz() >= n;
   if (id === 'trat') return useky().length - trate().length >= n;
   return !p.stav || mer(p.mer) < n;
 }
@@ -921,10 +889,8 @@ export function denMoci(G: Hra, N: string[]) {
     dane += dan(c);
     if (c.vyhl === 'talony' && sviti(id)) tisk++;
     if (c.vyhl === 'brigada') for (const q of c.crew) q.mood = Math.max(-3, q.mood - 0.12 * naladaV());
-    if (c.vyhl === 'slavnost' && R.ch(0.3) && c === G.c && G.beds() > 0) {
-      const q = G.recruit(null);
-      if (q) N.push(`${q.name} přiš${q.f ? 'la' : 'el'} na slavnost a zůstává`);
-    }
+    // kde se slaví, tam se zůstává
+    if (c.vyhl === 'slavnost' && c.id === domov()) prijdou(c, R.int(1, 3), N, 'Ze slavnosti: ');
   }
   if (dane) {
     S.rub += dane;
@@ -933,37 +899,6 @@ export function denMoci(G: Hra, N: string[]) {
   m.infl = clamp(m.infl + tisk * 0.02 - (tisk ? 0 : 0.012), 0, 1);
   denProblemu(G, N);
   denStaveb(G, N);
-  // osady posílají zboží do skladu, kde hráč právě je doma; jinak do nejbližšího
-  const sum = new Map<string, number>();
-  for (const [id, o] of Object.entries(m.osady)) {
-    if (o.nouze) {
-      if (dayN() - o.nouze > 5) {
-        delete m.osady[id];
-        N.push(`Osada ${misto(id)?.cs || ''} je opuštěná`);
-      }
-      continue;
-    }
-    if (dayN() - o.den > 3 && R.ch(o.kdo ? 0.02 : 0.04)) {
-      o.nouze = dayN();
-      N.push(`Osada ${misto(id)?.cs || ''} volá o pomoc`);
-      continue;
-    }
-    const v = vynosOsady(id);
-    if (v) sum.set(v[0], (sum.get(v[0]) || 0) + v[1]);
-  }
-  for (const [i, n] of sum) get(i, n);
-  if (sum.size)
-    N.push(
-      'Osady: ' +
-        [...sum]
-          .slice(0, 4)
-          .map(([i, n]) => `+${n} ${it(i).cs.toLowerCase()}`)
-          .join(', ')
-    );
-  if (m.st.some(q => q.id === 'vysilac' && q.hotovo) && G.beds() > 0 && R.ch(0.3)) {
-    const q = G.recruit(null);
-    if (q) N.push(`${q.name} ${q.f ? 'slyšela' : 'slyšel'} tvůj vysílač a zůstává`);
-  }
   if (dar('k:zsibir')) get('ropa', 10);
   if (dar('k:vsibir')) get('drevo', 20);
   if (prizen('vedci') >= 3 && dayN() % 7 === 0) {
@@ -979,7 +914,7 @@ export function denMoci(G: Hra, N: string[]) {
     if (b >= 0) N.push(`Vědci hlásí: zítra vánice od ${h(b)} do ${h(b + 5)}`);
     if (M(S.city)?.kraj === 'ukraj') N.push(`Vědci hlásí: zóna dnes nejslabší kolem ${klidZony()}. hodiny`);
   }
-  for (const k of KRAJE) if (zkusKraj(G, k.id)) N.push(`${k.cs} svítí celý. ${DAR[k.id].cs}: ${DAR[k.id].t}`);
+  for (const k of KRAJE_SVAZU) if (zkusKraj(G, k.id)) N.push(`${k.cs} svítí celý. ${DAR[k.id].cs}: ${DAR[k.id].t}`);
   kontrolaPrizne(G);
 }
 function denProblemu(G: Hra, N: string[]) {
@@ -1003,7 +938,9 @@ function denProblemu(G: Hra, N: string[]) {
   if (dayN() < 4 || zijeProblem().length >= 3) return;
   for (const id of R.shuf(spravovana())) {
     const c = hlavniZ(id)!;
-    if (naProblem(id) || (!sviti(id) && zaznamy(id).reduce((a, x) => a + x.own.length, 0) < 5)) continue;
+    // v osadě se o všechno stará správce a po hráči nikdo nic nechce
+    if (zaznamy(id).some(x => S.moc.osady[x.id])) continue;
+    if (naProblem(id) || (!sviti(id) && zaznamy(id).reduce((a, x) => a + oken(x), 0) < 5)) continue;
     const x = cisla(c),
       nouze = CISLA.reduce((a, { id: k }) => a + Math.max(0, k === 'strach' ? x[k] - 58 : 40 - x[k]) / 40, 0);
     if (!R.ch(clamp(0.05 + nouze * 0.16, 0, 0.45))) continue;

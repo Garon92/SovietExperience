@@ -1,5 +1,6 @@
 // Ložiska: kromě hald u domova leží po městě ještě pár větších. Nejbližší je chudé, čím dál od domova, tím bohatší.
 // Leží vždycky na dostřel od nějakého vchodu: kdo ho ovládne, může u ložiska stavět.
+import { vTrati } from './trat-mesta';
 import type { City } from '../core/state';
 import type { Estate, HaldaDruh, Entry } from './estate';
 import type { P2 } from './level';
@@ -21,7 +22,7 @@ function misto(E: Estate, c: City, x0: number, z0: number, od: number, max: numb
       d = x + 4,
       e = z + 4;
     if (a < 2 || b < 2 || d > E.w - 2 || e > E.h - 2) return false;
-    if (kryje(E.roads, a, b, d, e) || kryje(E.voda, a, b, d, e) || kryje(E.koleje, a - 1, b - 1, d + 1, e + 1)) return false;
+    if (kryje(E.roads, a, b, d, e) || kryje(E.voda, a, b, d, e) || kryje(E.koleje, a - 1, b - 1, d + 1, e + 1) || vTrati(E, a, b, d, e)) return false;
     for (let j = b; j < e; j++) for (let i = a; i < d; i++) if (L.solid[L.i(i, j)] || stoji.has(j * 1000 + i)) return false;
     if (E.entries.some(q => Math.abs(q.out[0] - x - 1) < 5 && Math.abs(q.out[1] - z - 1) < 5)) return false;
     if (E.heaps.some(q => Math.hypot(q.x - x, q.z - z) < 8) || jina.some(q => Math.hypot(q[1] - x, q[2] - z) < 9)) return false;

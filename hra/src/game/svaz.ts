@@ -1,7 +1,7 @@
 // Živá ekonomika Svazu: 343 měst, 12 druhů zboží, zásoby, výroba, spotřeba, karavany, roční doby a otřesy.
 // Cena = základ × (zásoba na 20 dní / skutečná zásoba)^0,55. Hráč hýbe stejnými zásobami jako všichni ostatní.
 import { CITIES, MESTO } from '../data/cities';
-import { KRAJE } from '../data/kraje';
+import { KRAJE, KRAJE_SVAZU } from '../data/kraje';
 import { ITEMS } from '../data/items';
 import { ZBOZI, ZB, ZBI, koho, VYROBA, ZNACKA, OTRESY, BEDNA, Otres } from '../data/zbozi';
 import { clamp, hash, rng } from '../core/rng';
@@ -144,7 +144,7 @@ export class Svaz {
     this.otresy = this.otresy.filter(z => z[3] > this.d && this.mrzne(OTRESY[z[0]], z[1]));
     for (const k in this.odriznuto) if (this.odriznuto[k] <= this.d) delete this.odriznuto[k];
     for (let q = 0; q < 7; q++) if (r() < 0.5) this.otres(r);
-    if (r() < 0.05) this.odriznuto[r.int(0, KRAJE.length - 1)] = this.d + r.int(6, 14);
+    if (r() < 0.05) this.odriznuto[r.int(0, KRAJE_SVAZU.length - 1)] = this.d + r.int(6, 14);
     const P = new Float32Array(N * M).fill(1),
       U = new Float32Array(N * M).fill(1);
     for (const [o, i, k] of this.otresy) {

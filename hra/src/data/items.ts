@@ -1,6 +1,7 @@
 // Všechny věci ve hře. Pořadí a id odpovídá atlasu assets/items.webp. Druhá polovina je ve veci.ts.
 import { KORIST } from './korist';
 import { VECI } from './veci';
+import { BYDLELI } from './najemnici';
 export type Cat = 'jidlo' | 'leky' | 'zbran' | 'naboje' | 'odev' | 'nastroj' | 'material' | 'cennost';
 export type Slot = 'zbran' | 'zbran2' | 'hlava' | 'oblicej' | 'telo' | 'vesta' | 'ruce' | 'nohy' | 'zada' | 'svetlo';
 /** Druh suroviny do hrnce. */
@@ -45,6 +46,7 @@ export interface Item {
   chlad?: number;
   /** kraje, kde je běžná */ kr?: string[];
   /** jen pro příběh a zakázky, nejde koupit */ zvl?: 1;
+  /** jen z tohohle kraje: jinde se nekope, nevyrábí ani neprodává */ jen?: string;
   /** z dílny: násobek opotřebení, jak snáší mráz (0–10, běžně 5), o kolik míň se zasekává */ ot?: number;
   mz?: number;
   jam?: number;
@@ -482,110 +484,4 @@ export const LOOT: Record<string, [string, number, number?][]> = {
 };
 for (const k in KORIST) LOOT[k] = (LOOT[k] || []).concat(KORIST[k]);
 /** Kdo v bytě bydlel → co tam najdeš navíc. */
-export const THEME: Record<string, { cs: string; ic: string; add: [string, number, number?][]; lock: number }> = {
-  rodina: {
-    cs: 'rodina',
-    ic: 'people',
-    add: [
-      ['sguscenka', 5],
-      ['cokolada', 4],
-      ['hra', 1.5],
-      ['matrjoska', 4]
-    ],
-    lock: 0
-  },
-  duchodci: {
-    cs: 'důchodci',
-    ic: 'tea',
-    add: [
-      ['okurky', 8, 2],
-      ['prasky', 6],
-      ['caj', 6],
-      ['samovar', 2.5],
-      ['valenky', 4]
-    ],
-    lock: 0
-  },
-  opilec: {
-    cs: 'opilec',
-    ic: 'vodka',
-    add: [
-      ['vodka', 14, 2],
-      ['cigarety', 8],
-      ['okurky', 5]
-    ],
-    lock: 0
-  },
-  inzenyr: {
-    cs: 'inženýr',
-    ic: 'gears',
-    add: [
-      ['elektronka', 9, 2],
-      ['drat', 8, 2],
-      ['soucastky', 8, 2],
-      ['radio', 4],
-      ['magnetofon', 3],
-      ['dozimetr', 2]
-    ],
-    lock: 1
-  },
-  myslivec: {
-    cs: 'myslivec',
-    ic: 'target',
-    add: [
-      ['naboje12', 11, 3],
-      ['brokovnice', 3.5],
-      ['nuz', 6],
-      ['naboje762', 6, 2],
-      ['puska', 1.5]
-    ],
-    lock: 2
-  },
-  doktor: {
-    cs: 'doktorka',
-    ic: 'bandage',
-    add: [
-      ['obvaz', 10, 2],
-      ['penicilin', 6],
-      ['jod', 8],
-      ['lekarnicka', 5]
-    ],
-    lock: 1
-  },
-  ucitel: {
-    cs: 'učitel',
-    ic: 'book',
-    add: [
-      ['kniha', 14, 2],
-      ['sachy', 5],
-      ['caj', 5]
-    ],
-    lock: 0
-  },
-  smelinar: {
-    cs: 'šmelinář',
-    ic: 'crate',
-    add: [
-      ['cigarety', 10, 3],
-      ['hodinky', 7],
-      ['cokolada', 7, 2],
-      ['fotak', 6],
-      ['hra', 4],
-      ['magnetofon', 4],
-      ['vesta', 1]
-    ],
-    lock: 3
-  },
-  hudebnik: {
-    cs: 'muzikant',
-    ic: 'music',
-    add: [
-      ['harmonika', 6],
-      ['magnetofon', 7],
-      ['vodka', 6]
-    ],
-    lock: 0
-  },
-  prazdny: { cs: 'prázdný', ic: 'x', add: [], lock: 0 },
-  zaklad: { cs: 'domov', ic: 'home', add: [], lock: 0 }
-};
+export const THEME: Record<string, { cs: string; ic: string; add: [string, number, number?][]; lock: number }> = BYDLELI;

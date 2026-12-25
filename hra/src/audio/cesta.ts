@@ -2,12 +2,12 @@
 import type { Drum } from './bank';
 import { type Engine, type Ev, Pad, type Par, podhlas, Scn } from './engine';
 import { nota, rada } from './kraje';
-import { cink, dor, duck, figura, type Hit, Home, kvinta, Plan, po, takt } from './scenes';
+import { cink, dor, duck, figura, type Hit, Kapela, kvinta, Plan, po, takt } from './scenes';
 
 const AEO = [0, 2, 3, 5, 7, 8, 10];
 
 /** Jízda: hraje se to co doma, jen rychleji, a pod tím běží motor, kola a krajina za oknem. */
-export class Cesta extends Home {
+export class Cesta extends Kapela {
   private mot: BiquadFilterNode;
   constructor(e: Engine, p: Par) {
     super(e, p, 5);
@@ -173,10 +173,10 @@ export class Slavnost extends Scn {
     this.sbor = new Pad(this, L.sbor, this.K.sbor === 'vox' ? 'vox' : 'choir');
     this.ai = e.g();
     this.ai.connect(L.arp);
-    this.ai.connect(this.echo(L.arp, this.sd * 3, 0.4, 0.35, 3200));
+    this.ai.connect(this.echo(L.arp, this.sd * 3, 0.4, 0.7, 3200));
     this.zv = e.g();
     this.zv.connect(L.zvon);
-    this.zv.connect(this.echo(L.zvon, this.sd * 3, 0.45, 0.4, 3400));
+    this.zv.connect(this.echo(L.zvon, this.sd * 3, 0.45, 0.8, 3400));
     this.lead = e.g();
     this.lead.connect(L.lead);
     this.lead.connect(this.echo(L.lead, this.sd * 3, 0.3, 0.25, 2400, 400));

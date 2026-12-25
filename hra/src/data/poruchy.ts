@@ -36,10 +36,26 @@ const V = (cs: string, ic: string, p: number, ok: Fx, no: Fx | undefined, z: str
   z: [(z[0] || 'H') as Konec, (z[1] || '') as Konec],
   ...x
 });
-const TOCI = ['rypadlo', 'katr', 'dilna', 'slevarna', 'mlyn', 'kabelovna', 'tkalcovna', 'betonarka', 'vetrnik', 'vodni', 'montaz', 'municka'],
-  TRUBKY = ['tavic', 'vrt', 'rafinerie', 'betonarka', 'konzervarna', 'palirna', 'sklenik', 'agregat', 'delo'],
-  OHEN = ['pec', 'kotel', 'slevarna', 'pekarna', 'palirna', 'rafinerie'],
-  DRATY = ['elektro', 'kabelovna', 'montaz', 'reflektor', 'sirena', 'akumulator', 'agregat', 'dilna'];
+const TOCI = [
+    'rypadlo',
+    'katr',
+    'dilna',
+    'slevarna',
+    'mlyn',
+    'kabelovna',
+    'tkalcovna',
+    'betonarka',
+    'vetrnik',
+    'vodni',
+    'montaz',
+    'municka',
+    'hlubina',
+    'kombajn',
+    'prekladiste'
+  ],
+  TRUBKY = ['tavic', 'vrt', 'rafinerie', 'betonarka', 'konzervarna', 'palirna', 'sklenik', 'agregat', 'delo', 'teplarna'],
+  OHEN = ['pec', 'kotel', 'slevarna', 'pekarna', 'palirna', 'rafinerie', 'koksovna', 'teplarna'],
+  DRATY = ['elektro', 'kabelovna', 'montaz', 'reflektor', 'sirena', 'akumulator', 'agregat', 'dilna', 'elektrolyza', 'stozar', 'prekladiste'];
 export const PORUCHY: Porucha[] = [
   {
     id: 'lozisko',
@@ -177,7 +193,7 @@ export const PORUCHY: Porucha[] = [
     id: 'kontrola',
     cs: 'Zaplombováno',
     ic: 'zavora',
-    na: ['pec', 'kotel', 'palirna', 'rafinerie', 'montaz', 'municka', 'agregat'],
+    na: ['pec', 'kotel', 'palirna', 'rafinerie', 'montaz', 'municka', 'agregat', 'koksovna', 'elektrolyza', 'teplarna'],
     w: 6,
     kdy: k => k.den > 4,
     t: 'Přišla kontrola. Úřad nezná, že byla válka.',

@@ -4,8 +4,8 @@ import { ohni } from '../core/rod';
 import { ic, im } from './kit';
 import { T } from './rozhovor';
 export const ZPRCSS = `
-.zpr{display:grid;grid-template-columns:32px 1fr;gap:3px 12px;align-items:center;padding:8px 2px;border-bottom:1px solid #6b572f33;font:17px/1.25 'PT Mono';text-align:left}.zpr:last-child{border:0}.zpr>svg{font-size:27px;color:#7a5a24;align-self:start;margin-top:1px}.zpr.zle{color:#7d1f14}.zpr.zle>svg{color:#9c2b1b}.zpr.dobre>svg{color:#4c7a1f}
-.zpk{grid-column:2;display:flex;flex-wrap:wrap;gap:5px}.zpk>span{display:inline-flex;align-items:center;gap:3px;padding:2px 9px 2px 3px;border-radius:4px;background:#0000000f;box-shadow:inset 0 0 0 1px #6b572f40;font:700 16px 'PT Sans Narrow'}.zpk .im{width:32px;height:32px}.zpr.zle .zpk>span{background:#9c2b1b17;box-shadow:inset 0 0 0 1px #9c2b1b55}
+.zpr{display:grid;grid-template-columns:32px 1fr;gap:3px 12px;align-items:center;padding:8px 2px;border-bottom:1px solid #7a653633;font:17px/1.25 'PT Mono';text-align:left}.zpr:last-child{border:0}.zpr>svg{font-size:27px;color:#c1a86b;align-self:start;margin-top:1px}.zpr.zle{color:var(--zle)}.zpr.zle>svg{color:var(--zle)}.zpr.dobre>svg{color:var(--dobre)}
+.zpk{grid-column:2;display:flex;flex-wrap:wrap;gap:5px}.zpk>span{display:inline-flex;align-items:center;gap:3px;padding:2px 9px 2px 3px;border-radius:4px;background:var(--kar2);box-shadow:inset 0 0 0 1px #7a653640;font:700 16px 'PT Sans Narrow'}.zpk .im{width:32px;height:32px}.zpr.zle .zpk>span{background:#9c2b1b17;box-shadow:inset 0 0 0 1px #9c2b1b55}
 `;
 type Ton = '' | 'zle' | 'dobre';
 /** Co je o čem: první pravidlo, které sedí, dá řádku ikonu a barvu. */

@@ -1,12 +1,15 @@
 // Velká okna: batoh a postava, domov, rozhovor, obchod na vahách, mapa, nová úroveň, ranní zprávy.
-import { volnyByt } from './kam';
+import { uvodTicho } from '../game/uvod';
+import { hlasTady } from '../game/hlasy';
+import { jeNapeti } from '../game/neklid';
+import { lideDoma, domyTab, osadaTab } from './obyvatele';
 import { domuPak } from '../game/misto';
 import { jedlici, proLidi } from '../game/domov';
 import { LOZ_CS } from '../data/vyroba';
 import { novinka } from './noviny';
-import { coDa } from '../game/vynosy';
 import { kmM } from '../game/doprava';
-import { maDomov } from '../game/svet';
+import { maDomov, domov, jeOsada } from '../game/svet';
+import { snedi } from '../game/obyvatele';
 import { casOkno } from './cas';
 import { HORI, hori, jeTreba, kdeCs, NADRZ, paliva, proud, tady } from '../game/stanice';
 import { adresa, tipJob } from '../game/adresa';
@@ -15,9 +18,7 @@ import { mn } from '../core/rod';
 import type { Hra } from '../game/base';
 import type { Unit } from '../game/units';
 import { S, St, it, add, take, has, spend, kg, maxKg, maxHp, mod, val, dayN, save, stat, mk, clamp, cityS, um, jeZam, nosit } from '../core/state';
-import { DRUHY_NAJEZDU, Forma } from '../data/najezdy';
 import { halaOkno, vyzkumOkno } from './tovarna';
-import { halaJde } from '../game/tovarna';
 import { T as TT } from './rozhovor';
 import { ITEMS, Slot, Cat } from '../data/items';
 import { ATTR, Attr, MOD, PERKS, STATIONS, MYRULES, TRAIT } from '../data/rules';
@@ -27,16 +28,21 @@ import { R } from '../core/rng';
 import { worth, say, jmeno } from '../game/people';
 import { WorldMap } from '../map/worldmap';
 import { wait } from '../game/units';
+import { KLID, oddech, zavreno } from '../game/oddech';
 import type { Npc } from '../game/people';
 import { Kdo } from '../game/rezie';
 import type { Sit, Kde } from '../data/situace';
-import { prihoda } from './prihoda';
+import { prihoda, Vjev } from './prihoda';
 import { rozhovor } from './rozhovor';
 import { lideTab } from './lidi';
 import { zapisnikOkno } from './zapisnik';
 import { oknoDilna } from './dilna';
 import { trh, TrhTab } from './trh';
 import { mapaSvazu } from './mapa';
+import { nadraziOkno } from './nadrazi';
+import { stehovaniOkno } from './stehovani';
+import type { MapaS } from './mapa';
+import type { Cesta } from '../game/doprava';
 import { garaz } from './garaz';
 import { misto, obecM } from '../data/mista';
 import type { Tip } from './tip';
@@ -93,17 +99,20 @@ export class Panels {
   pcmd(_a: string, _t?: HTMLElement) {}
   /** co udělat, až se okno zavře, a krok zpátky uvnitř okna */ po: (() => void) | null = null;
   zpet: (() => boolean) | null = null;
+  /** klávesy, kterým rozumí jen otevřené okno; vrátí, jestli si tu vzalo */ klav: ((k: string, ev: KeyboardEvent) => boolean) | null = null;
+  /** otevřená mapa Svazu */ mapaS: MapaS | null = null;
   /** Hráč odchází jinam: okna, která patří k místu, se zavřou. */
   vyklid() {
-    if (this.cur && !['event', 'news', 'captured', 'level', 'siren', 'rules', 'uvod', 'dead', 'menu'].includes(this.cur)) this.close();
+    if (this.cur && !['event', 'news', 'captured', 'level', 'rules', 'uvod', 'dead', 'menu'].includes(this.cur)) this.close();
   }
   /** Obrazovku prohry zavře jen její tlačítko (prohra = true), jinak by hra zůstala stát bez okna. */
   close(prohra?: true) {
     if (this.cur === 'dead' && prohra !== true) return;
     const was = this.cur,
       po = this.po;
+    zavreno(was);
     this.cur = '';
-    this.po = this.zpet = null;
+    this.po = this.zpet = this.klav = null;
     po?.();
     this.kdo = this.kup = null;
     this.tip?.hide();
@@ -116,7 +125,7 @@ export class Panels {
     const G = this.G;
     if (G?.mode === 'okno') {
       G.mode = 'volno';
-      if (['trade', 'map', 'talk', 'trh', 'auta'].includes(was)) G.music();
+      if (['trade', 'map', 'radio', 'talk', 'trh', 'auta'].includes(was)) G.music();
     }
     this.hud();
   }
@@ -142,6 +151,11 @@ export class Panels {
   private ceka: { k: string; e: HTMLElement } | null = null;
   dalsi() {
     const c = this.ceka;
+    // zprávy se nehrnou hned po příhodě: počkají, až bude chvíli klid a volné ruce
+    if (c?.k === 'news' && (this.cur || this.G.mode !== 'volno' || this.G.lock || !oddech())) {
+      if (this.G.mode !== 'konec') setTimeout(() => this.ceka === c && this.dalsi(), 1500);
+      return;
+    }
     this.ceka = null;
     if (!c || this.cur || this.G.mode !== 'volno') return;
     this.cur = c.k;
@@ -154,7 +168,7 @@ export class Panels {
   win(k: string, html: string, o: { x?: boolean; cls?: string } = {}) {
     const G = this.G,
       prohra = this.cur === 'dead',
-      pozdeji = (prohra || this.cur === 'event') && ['news', 'captured', 'level', 'siren', 'rules', 'uvod'].includes(k);
+      pozdeji = (prohra || this.cur === 'event') && ['news', 'captured', 'level', 'rules', 'uvod'].includes(k);
     if (!pozdeji && !prohra) {
       this.close();
       this.bn.innerHTML = '';
@@ -216,19 +230,22 @@ export class Panels {
     oknoDilna(this as any, zal, s, kde as any, co);
   }
   /** @param kdo koho v záložce Lidé rovnou ukázat */
-  base(tab = 'stavba', kdo?: string) {
+  base(tab = 'lide', kdo?: string) {
     const G = this.G,
       home = G.isHome(),
       c = G.c,
-      dom = maDomov(c);
+      dom = maDomov(c),
+      osada = jeOsada(c);
+    // s někým konkrétním se mluví na kartě party
+    if (kdo && tab === 'lide') tab = 'parta';
     const e = this.win('base', `<div class="bs ${dom ? 'pev' : ''}"></div>`).firstElementChild as HTMLElement,
       draw = () => {
         const w = G.windows(),
           // lidé jedí jen ze skladu
           foodN = proLidi().reduce((a, s) => a + s.n, 0),
-          ji = jedlici(c).length;
+          ji = jedlici(c).length + Math.ceil(snedi(c));
         let b = '';
-        if (!dom && tab !== 'lide') b = this.bezDomova();
+        if (!dom && tab !== 'parta') b = this.bezDomova();
         else if (tab === 'stavba')
           b = `<div class="gd scr">${STATIONS.map(s => {
             const l = c.stations[s.id] || 0,
@@ -251,54 +268,36 @@ export class Panels {
                 ? `<button class="bt ${ne ? '' : 'g'}" data-b="${s.id}" ${ne ? 'disabled ' + TT(l ? 'Vylepšit' : 'Postavit', ne) : ''}>${ic('hammer')}${l ? 'Vylepšit' : po ? 'Zprovoznit' : 'Postavit'}</button>`
                 : ''
             }${sem ? `<button class="bt" data-pre="${s.id}" ${TT('Přestěhovat sem', 'Hodina práce, neztratí se nic.', [['teď stojí', kde]])}>${ic('hand')}Přestěhovat sem</button>` : ''}</div></div>`;
-          }).join(
-            ''
-          )}<div class="cd pp"><h3>${ic('window')}Další byt</h3><p>+2 postele, +1 okno</p>${this.cost(G.flatCost())}<div class="ac3"><button class="bt" data-byt="1" ${TT('Další byt', 'Dojdeš k nejbližšímu volnému bytu. Vevnitř klikni na žárovku.')}>${ic('door')}K volnému bytu</button></div></div></div>`;
-        else if (tab === 'lide') b = '<div class="tabh"></div>';
-        else {
-          const H = Object.entries(c.houses).filter(h => h[1].mine);
-          b = `<div class="gd scr" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${
-            H.map(([k, h]) => {
-              const [bi, s] = k.split('/').map(Number),
-                B = G.city.blds[bi],
-                r = MYRULES.find(x => x.id === h.my);
-              return `<div class="cd pp" style="min-height:0"><h3>${ic('flag')}Dům ${B.no}, vchod ${s + 1}</h3><p>${
-                r
-                  ? `Pravidlo: ${r.cs}<br><small>${Object.entries(r.m)
-                      .map(([m, v]) => MOD[m as keyof typeof MOD][0].toLowerCase() + ' ' + plus(v!))
-                      .join(', ')}</small>`
-                  : 'Bez pravidla'
-              }${coDa(B.kind) ? `<br><small>dává: ${coDa(B.kind)}</small>` : ''}</p><div class="ac3"><button class="bt" data-h="${k}">${ic('rule')}Pravidlo</button><button class="bt" data-hala="${k}" ${halaJde(G as any, k) && !G.c.haly?.[k] ? 'disabled' : ''} ${TT('Hala', G.c.haly?.[k] ? 'Vyrábí ze skladu do skladu.' : 'Patra bez lidí předěláš na výrobu.', G.c.haly?.[k] ? [['pater', String(G.c.haly[k].n)]] : [], halaJde(G as any, k) && !G.c.haly?.[k] ? 'Nejde to: ' + halaJde(G as any, k) + '.' : 'Vyrábí ze skladu do skladu, bez pásů.')}>${ic('hala')}Hala${G.c.haly?.[k] ? ' ' + G.c.haly[k].n : ''}</button></div></div>`;
-            }).join('') || prazdno('flag', 'Žádný vchod není tvůj', 'Nahoře v každém vchodě bydlí domovník. Když ho porazíš, vybíráš tu ty.')
-          }</div>`;
-        }
+          }).join('')}</div>`;
+        else b = '<div class="tabh"></div>';
         const hr = G.hrozba();
         e.innerHTML = `<div style="display:flex;gap:14px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><h2>${ic('home').replace('class="i"', 'class="i" style="display:inline-block;vertical-align:-3px"')} DOMOV</h2>${
           !dom
             ? ''
-            : `<span class="tag" ${TT('Rozsvícená okna', 'Každý zprovozněný byt = jedno okno. Světlo přitahuje lidi i nájezdníky.')}>${ic('window')}${w}</span><span class="tag" ${TT('Volné postele', 'Tolik lidí se k tobě ještě vejde.')}>${ic('bed')}${G.beds()}</span><span class="tag" ${TT('Obrana a hrozba', hr.def < hr.atk ? 'Kdyby teď přišli, neubráníš se.' : 'Na nájezd teď stačíš.')} style="${hr.def < hr.atk ? 'color:#ff9a7a' : 'color:#b5d676'}">${ic('armor')}${hr.def} / ${hr.atk}</span><span class="tag" ${TT(
+            : `<span class="tag" ${TT('Rozsvícená okna', 'Kde se svítí, tam se bydlí. Světlo přitahuje lidi i nájezdníky.')}>${ic('window')}${w}</span><span class="tag" ${TT('Obrana a hrozba', hr.def < hr.atk ? 'Kdyby teď přišli, neubráníš se.' : 'Na nájezd teď stačíš.')} style="${hr.def < hr.atk ? 'color:var(--zle)' : 'color:var(--dobre)'}">${ic('armor')}${hr.def} / ${hr.atk}</span><span class="tag" ${TT(
                 'Jídlo ve skladu',
                 ji
                   ? foodN < ji
                     ? 'Nestačí to ani na den.'
-                    : 'Ráno si každý z party vezme jeden kus. Uvařené jim zvedne náladu.'
+                    : 'Ráno si z něj vezme parta i lidé, kteří tu bydlí. Uvařené zvedne náladu.'
                   : 'Až tu bude někdo bydlet, bude jíst odsud.',
                 ji
                   ? [
-                      ['strávníků', String(ji)],
+                      ['snědí za den', String(ji)],
                       ['vydrží', dni(Math.floor(foodN / ji))]
                     ]
                   : []
-              )} style="${ji && foodN <= ji ? 'color:#ff9a7a' : ''}">${ic('food')}${foodN}</span>${home ? '' : dom ? `<button class="bt sm" data-domu="1" ${TT('Jít domů', 'Stavět jde jen doma. Dojdeš až k sobě a okno se otevře znovu.')}>${ic('home')}Jít domů</button>` : ''}`
+              )} style="${ji && foodN <= ji ? 'color:var(--zle)' : ''}">${ic('food')}${foodN}</span>${home ? '' : dom ? `<button class="bt sm" data-domu="1" ${TT('Jít domů', 'Stavět jde jen doma. Dojdeš až k sobě a okno se otevře znovu.')}>${ic('home')}Jít domů</button>` : ''}`
         }</div><div class="tabs">${[
-          ['stavba', dom ? 'hammer' : 'home', dom ? 'Stavba' : 'Bydlení'],
-          ['lide', 'people', 'Lidé'],
-          ['domy', 'flag', 'Vchody'],
+          ['lide', dom && !osada ? 'people' : 'stan', dom && !osada ? 'Lidé' : osada ? 'Osada' : 'Bydlení'],
+          ['parta', 'walk', 'Parta'],
+          ['stavba', 'hammer', 'Vybavení'],
+          ['domy', 'home', 'Domy'],
           // tyhle dvě otevřou vlastní okno, proto stojí stranou a mají šipku
           ['dilna', 'gears', 'Dílna'],
           ['vyzkum', 'vyzkum', 'Výzkum']
         ]
-          .filter(t => dom || !(t[0] === 'domy' || (t[0] === 'lide' && !S.parta.length)))
+          .filter(t => (t[0] === 'parta' ? S.parta.length + c.crew.length : t[0] === 'domy' ? dom && !osada : t[0] === 'stavba' ? dom : true))
           .map(
             t =>
               `<button class="tb ${tab === t[0] ? 'on' : ''} ${t[0] === 'dilna' || t[0] === 'vyzkum' ? 'tbo' : ''}" data-t="${t[0]}">${ic(t[1])}${t[2]}</button>`
@@ -307,7 +306,11 @@ export class Panels {
         const sc = e.querySelector('.scr') as HTMLElement;
         if (sc && !dom) sc.style.maxHeight = 'min(calc(var(--vh)*66),560px)';
         const th = e.querySelector('.tabh') as HTMLElement;
-        if (th && tab === 'lide') lideTab(this as any, th, kdo);
+        if (th)
+          if (tab === 'parta') lideTab(this as any, th, kdo);
+          else if (tab === 'domy') domyTab(this as any, th);
+          else if (osada) osadaTab(this as any, th);
+          else lideDoma(this as any, th);
       };
     e.addEventListener('click', async ev => {
       ev.stopPropagation();
@@ -330,7 +333,6 @@ export class Panels {
         return;
       }
       if ((x = q('[data-mapa]'))) return this.map('zeme', x.dataset.mapa);
-      if (q('[data-byt]')) return volnyByt(this as any)?.f();
       if (q('[data-domu]')) {
         this.close();
         return domuPak(G as any, () => this.base(tab));
@@ -344,18 +346,18 @@ export class Panels {
     });
     draw();
   }
-  /** Město, kde hráč nebydlí: jak se tu usadit a kde má domov. */
+  /** Místo, kde hráč nebydlí: jak se tu usadit a kde má domov. */
   bezDomova(): string {
     const G = this.G,
-      L = Object.values(S.cities)
-        .filter(x => x.id !== S.city && maDomov(x))
-        .map(x => ({ x, km: Math.round(kmM(S.city, x.id)) }))
-        .sort((a, b) => a.km - b.km),
+      d = S.cities[domov()],
       r = (i: string, t: string) => `<p class="kdes">${ic(i)}${t}</p>`;
-    return `<div class="gd scr"><div class="cd pp"><h3>${ic('bulb')}Zabydlet se tady</h3><p>Vejdi do prázdného bytu a klikni na žárovku. Sklad a dvůr má každý domov svůj.</p>${this.cost(G.flatCost())}</div>${L.map(
-      ({ x, km }) =>
-        `<div class="cd pp"><h3>${ic('home')}${misto(x.id)?.cs || ''}</h3>${r('dest', km + ' km odsud')}${r('window', 'svítí oken: ' + x.own.length)}${r('people', 'bydlí tam lidí: ' + x.crew.length)}<div class="ac3"><button class="bt" data-mapa="${x.id}">${ic('map')}Ukázat na mapě</button></div></div>`
-    ).join('')}</div>`;
+    return `<div class="gd scr"><div class="cd pp"><h3>${ic('bulb')}Zabydlet se tady</h3><p>${
+      d ? 'Bude z toho osada. Povede ji správce a po tobě nebude nic chtít.' : 'Vejdi do prázdného bytu a klikni na žárovku.'
+    }</p>${this.cost(G.flatCost())}${d ? r('door', 'Vejdi do prázdného bytu a klikni na žárovku') : ''}</div>${
+      d
+        ? `<div class="cd pp"><h3>${ic('home')}${misto(d.id)?.cs || ''}</h3>${r('dest', Math.round(kmM(S.city, d.id)) + ' km odsud')}${r('people', 'bydlí tam lidí: ' + (d.lidi || 0))}<div class="ac3"><button class="bt" data-mapa="${d.id}">${ic('map')}Ukázat na mapě</button></div></div>`
+        : ''
+    }</div>`;
   }
   /** Čím stanice žije: kamna topí dřevem a uhlím, generátor pálí benzín. */
   stavStanice(id: string, l: number): string {
@@ -386,16 +388,26 @@ export class Panels {
   }
   // ——— nová úroveň ———
   lvlCeka = false;
-  level() {
+  /** Je kolem klid na to, vybírat si novou úroveň? Kde někdo volá o pomoc nebo venku všechno ztichlo, tam ne. */
+  klid = () => !jeNapeti() && (this.G.isHome() || !hlasTady());
+  /** @param sama okno se otevírá samo, ne klepnutím hráče: hned po jiném takovém okně počká */
+  level(sama = false) {
+    // první večer se hráči nic nevysvětluje: úroveň počká, až dole cvakne proud a v rádiu někdo promluví
+    if (uvodTicho()) return void (this.lvlCeka = true);
     // uprostřed jiného okna, stavění nebo nájezdu nová úroveň počká, jen se ohlásí
     if (
       (this.cur && this.cur !== 'level') ||
       (this as any).st?.on ||
       (this.G.rd && this.G.mode !== 'boj') ||
-      document.body.classList.contains('kino')
+      document.body.classList.contains('kino') ||
+      !!this.bn.innerHTML ||
+      (sama && !oddech()) ||
+      !this.klid()
     ) {
       this.toast('Úroveň ' + S.lvl, 'up', 2);
       this.lvlCeka = true;
+      // čeká-li jen na klid, připomene se, i když hráč zrovna stojí
+      if (!oddech()) setTimeout(() => this.hud(), KLID + 100);
       return;
     }
     this.lvlCeka = false;
@@ -416,7 +428,7 @@ export class Panels {
     let a: Attr | null = null;
     const draw = () => {
       e.innerHTML =
-        `<h2 style="text-align:center;font-size:30px;color:#ffd98a;margin-bottom:14px">ÚROVEŇ ${Math.max(1, S.lvl - S.pts + 1)}</h2>${
+        `<h2 style="text-align:center;font-size:30px;color:var(--zar2);margin-bottom:14px">ÚROVEŇ ${Math.max(1, S.lvl - S.pts + 1)}</h2>${
           S.pts > 1
             ? `<div class="mono" style="position:absolute;left:16px;top:16px;opacity:.75">ještě ${mn(S.pts - 1, 'další', 'další', 'dalších')}</div>`
             : ''
@@ -628,7 +640,23 @@ export class Panels {
   }
   // ——— mapy ———
   wmPick?: (id: string) => void;
-  map(tab: 'mesto' | 'zeme' = 'mesto', cil?: string) {
+  /** Vyjede se hned: na otevřené mapě a po ní. */ wmJed?: (c: Cesta) => void;
+  vyjed(c: Cesta) {
+    this.map('zeme', c.kam);
+    this.wmJed?.(c);
+  }
+  /** Nádraží: koleje kolem města, příjezdy a odstavná kolej. */
+  nadrazi(nastoupit = false) {
+    nadraziOkno(this as any, nastoupit);
+  }
+  /** Stěhování domova; kam = místo, o kterém se zrovna mluví. */
+  stehovani(kam?: string) {
+    stehovaniOkno(this as any, kam);
+  }
+  /** Která polovina mapy se otevře klávesou: ta, na kterou se hráč díval naposled. */
+  private pul: 'mesto' | 'zeme' = 'zeme';
+  /** Mapa Svazu nebo plán města; `rd` = rovnou i s přijímačem. */
+  map(tab: 'mesto' | 'zeme' = this.pul, cil?: string, rd?: { prvni: boolean }) {
     const G = this.G;
     if (G.mode === 'konec' || G.mode === 'boj') return;
     this.close();
@@ -637,11 +665,14 @@ export class Panels {
     audio.scene('map');
     this.wn.className = 'on dim';
     this.wn.onclick = null;
-    const e = el(
-        `<div class="mp"><div class="hst"></div><h2 class="ttl"></h2><div class="tabs mpt"><button class="tb ${tab === 'mesto' ? 'on' : ''}" data-m="mesto">${ic('tower')}Město</button><button class="tb ${tab === 'zeme' ? 'on' : ''}" data-m="zeme">${ic('map')}Země</button>${tab === 'zeme' ? `<button class="tb" data-w data-tip="Celá země|Klik: oddálit na celou zemi a zase zpátky k sobě.">${ic('rozhled')}</button>` : ''}</div><button class="ib x">${ic('x')}</button></div>`
+    const zal = (k: string, i: string, t: string) => `<button class="tb ${tab === k ? 'on' : ''}" data-m="${k}">${ic(i)}${t}</button>`,
+      e = el(
+        `<div class="mp"><div class="hst"></div><h2 class="ttl"></h2><div class="tabs mpt">${zal('zeme', 'map', 'Svaz')}${zal('mesto', 'tower', 'Město')}${
+          tab === 'zeme' ? `<button class="tb" data-w ${TT('Celý Svaz', 'Dalším klikem se vrátíš tam, kde jsi.')}>${ic('rozhled')}</button>` : ''
+        }</div><button class="ib x">${ic('x')}</button></div>`
       ),
       hst = e.querySelector('.hst') as HTMLElement,
-      ttl = e.querySelector('.ttl')!;
+      ttl = e.querySelector('.ttl') as HTMLElement;
     this.wn.append(e);
     e.addEventListener('click', ev => {
       const t = ev.target as HTMLElement;
@@ -650,7 +681,8 @@ export class Panels {
         audio.sfx('close');
         return this.close();
       }
-      if (t.closest('[data-w]')) {
+      // Svaz podruhé = celá země, ať je na ní otevřené cokoliv
+      if (t.closest('[data-w]') || (tab === 'zeme' && t.closest('[data-m="zeme"]'))) {
         const w = this.wm;
         audio.sfx('paper', { vol: 0.5 });
         if (w) w.far ? w.focus(obecM(S.city), 1100) : w.whole(1100);
@@ -659,22 +691,16 @@ export class Panels {
       const m = t.closest('[data-m]') as HTMLElement;
       if (m && m.dataset.m !== tab) {
         audio.sfx('paper');
-        this.map(m.dataset.m as any);
+        this.map((this.pul = m.dataset.m as any));
       }
     });
-    const ct = misto(G.c.id)!;
-    if (tab === 'mesto') {
-      {
-        const E = G.city.entries.length,
-          m = Object.values(G.c.houses).filter(h => h.mine).length;
-        ttl.innerHTML =
-          ct.cs.toUpperCase() +
-          `<small class="mono" style="display:block;font-size:15px;color:#ffcf7a;margin-top:3px">tvoje vchody ${m}/${E} · okna ${G.windows()}</small>`;
-      }
-      this.cityMap(hst);
+    if (tab === 'zeme') {
+      this.mapaS = mapaSvazu(this as any, e, hst, ttl, cil, rd);
       return;
     }
-    mapaSvazu(this as any, e, hst, ttl as HTMLElement, cil);
+    const m = Object.values(G.c.houses).filter(h => h.mine).length;
+    ttl.innerHTML = `${misto(G.c.id)!.cs.toUpperCase()}<small>tvoje vchody ${m}/${G.city.entries.length} · okna ${G.windows()}</small>`;
+    this.cityMap(hst);
   }
   mapaPlan() {
     this.map('mesto');
@@ -686,7 +712,7 @@ export class Panels {
     setTimeout(() => this.wm === w && w?.focus(HLAVNI[k], 900), 60);
   }
   /** Situace přímo ve hře: jedna věta, pár voleb, kostka. */
-  async situace(v: { s: Pick<Sit, 'id' | 'kde' | 't' | 'ic' | 'o'>; k: Kdo }, kde: Kde) {
+  async situace(v: { s: Pick<Sit, 'id' | 'kde' | 't' | 'ic' | 'o'> & Vjev; k: Kdo }, kde: Kde) {
     const G = this.G;
     if (G.mode === 'konec' || G.mode === 'boj') return;
     this.close();
@@ -699,7 +725,8 @@ export class Panels {
     if (this.cur === 'event') this.close();
     this.dalsi();
     const u = v.k.u;
-    if (u && ((v.k as any).pryc || r.boj)) {
+    // u hlasu se bije s těmi, kdo přišli, ne s tím, kdo volal
+    if (u && ((v.k as any).pryc || (r.boj && kde !== 'hlas'))) {
       if (r.boj && G.units.includes(u)) {
         G.naNoze(u);
         G.save();
@@ -725,7 +752,7 @@ export class Panels {
         return `<div class="slip pp" data-tip="${tipJob(G, j).split('|').slice(0, 3).join('|')}" style="transform:rotate(${[-1.4, 0.8, -0.5][i % 3]}deg)"><i class="pin"></i><div class="sp1">${j.k === 'sezen' ? `<div class="it">${im(j.i)}</div>` : j.k === 'zabij' ? por(FOES[j.i].por, true) : `<div class="key">${ic(j.k === 'oprav' ? 'oprava' : 'search')}</div>`}</div><h3>${G.jobName(j)}</h3><div class="mono">${kde}</div><div class="rw">${j.r.map((s, q) => itm(s, q, 's')).join('')}${j.rub ? `<b class="rb">${j.rub} ₽</b>` : ''}</div>${j.od ? `<div class="od">${j.mal ? ic('up') : ''}${j.od}</div>` : ''}<button class="bt ${ok ? 'g' : ''}" data-j="${j.id}" ${!ok && !j.on && plno ? 'disabled ' + TT('Máš jich dost', 'Čtyři lístky najednou stačí. Nejdřív některý dodělej nebo vrať.') : j.on && !ok ? TT('Vrátit lístek', 'Úkol pustíš a vezme si ho někdo jiný.') : ''}>${ok ? ic('check') + 'Odevzdat' : j.on ? ic('undo') + 'Vrátit lístek' : ic('hand') + 'Vzít'}</button></div>`;
       },
       nad = (t: string, s = '') =>
-        `<h2 style="text-align:center;font-size:${s ? 20 : 26}px;color:#ffd98a;margin:${s ? '10px 0 8px' : '0 0 12px'}">${t}${s ? ` <small style="font:15px 'PT Mono';color:#a8986c">${s}</small>` : ''}</h2>`;
+        `<h2 style="text-align:center;font-size:${s ? 20 : 26}px;color:var(--zar2);margin:${s ? '10px 0 8px' : '0 0 12px'}">${t}${s ? ` <small style="font:15px 'PT Mono';color:var(--t3)">${s}</small>` : ''}</h2>`;
     const draw = () => {
       const L = G.jobs2(),
         nove = L.filter(j => !j.on),
@@ -765,7 +792,7 @@ export class Panels {
     if (this.G.mode === 'boj') return;
     const e = this.win(
       'news',
-      `<div class="pp" style="padding:20px 24px;min-width:min(420px,calc(var(--vw)*84));max-width:560px;max-height:min(70vh,640px);overflow:auto"><h2 style="color:#3a1a10;text-shadow:none;border-bottom:3px double #3a1a10;padding-bottom:8px;margin-bottom:12px;font-size:26px;text-align:center">${t.toUpperCase()}</h2>${L.map(novinka).join('')}</div><button class="bt" style="margin:12px auto 0;min-width:160px">${this.G.sleeping ? 'Vstávat' : 'Dál'}</button>`
+      `<div class="pp" style="padding:20px 24px;min-width:min(420px,calc(var(--vw)*84));max-width:560px;max-height:min(70vh,640px);overflow:auto"><h2 style="color:var(--t1);text-shadow:none;border-bottom:3px double #3a1a10;padding-bottom:8px;margin-bottom:12px;font-size:26px;text-align:center">${t.toUpperCase()}</h2>${L.map(novinka).join('')}</div><button class="bt" style="margin:12px auto 0;min-width:160px">${this.G.sleeping ? 'Vstávat' : 'Dál'}</button>`
     );
     audio.sfx('paper');
     e.querySelector('button')!.addEventListener('click', ev => {
@@ -774,32 +801,11 @@ export class Panels {
       this.close();
     });
   }
-  /** Siréna: jít ven, nebo věřit kulometům. */
-  siren(q: { atk: number; def: number; n: number; f: Forma }, out: () => void, stay: () => void) {
-    const p = this.G.ubrani(q as any),
-      sam = p >= 95 ? 'Dvůr je ubrání sám' : p <= 5 ? 'Dvůr je sám neubrání' : `Bez tebe se dvůr ubrání na ${p} %`,
-      m = Math.max(q.atk, q.def, 1),
-      B = (v: number, c: string, t: string) =>
-        `<div style="display:flex;align-items:center;gap:8px;margin:5px 0"><span class="mono" style="width:66px;text-align:right">${t}</span><div style="flex:1;height:16px;background:#0004"><i style="display:block;height:100%;width:${(v / m) * 100}%;background:${c}"></i></div><b class="mono" style="width:34px">${v}</b></div>`,
-      e = this.win(
-        'siren',
-        `<div class="pp" style="padding:18px 22px;width:min(420px,calc(var(--vw)*86));text-align:center"><h2 style="color:#8c1f16;text-shadow:none;font-size:32px;display:flex;gap:10px;justify-content:center;align-items:center">${ic('sirena')}SIRÉNA</h2><div style="display:flex;gap:12px;align-items:center;justify-content:center;margin:8px 0 12px"><span style="font-size:46px;color:#5a1a12;line-height:0">${ic(DRUHY_NAJEZDU[q.f].ic)}</span><p class="mono" style="font-size:18px;text-align:left;margin:0"><b>${DRUHY_NAJEZDU[q.f].cs}, ${q.n}×</b><br>${DRUHY_NAJEZDU[q.f].umi}</p></div>${B(q.atk, '#a3301c', 'Oni')}${B(q.def, '#4a6b26', 'Dvůr')}<p class="mono" style="margin:10px 0 0;font-size:17px;color:${p >= 70 ? '#3d5a1e' : p >= 30 ? '#7a5212' : '#8c1f16'}">${sam}</p></div><div style="display:flex;gap:8px;margin-top:12px"><button class="bt r" data-w="1" style="flex:1">${ic('swords')}Jít ven</button><button class="bt" data-w="0" style="flex:1">${ic('home')}Zůstat doma</button></div>`,
-        { x: false }
-      );
-    e.addEventListener('click', ev => {
-      ev.stopPropagation();
-      const b = (ev.target as HTMLElement).closest('[data-w]') as HTMLElement;
-      if (!b) return;
-      audio.sfx('click');
-      this.close();
-      b.dataset.w === '1' ? out() : stay();
-    });
-  }
   newer(s: Save, yes: () => void, no: () => void) {
     const d = Math.floor(s.t / 1440) + 1,
       e = this.win(
         'news',
-        `<div class="pp" style="padding:20px 24px;max-width:440px;text-align:center"><h2 style="color:#3a1a10;text-shadow:none;font-size:24px;margin-bottom:10px">NOVĚJŠÍ HRA</h2><p class="mono" style="margin:0;font-size:17px">Na jiném zařízení máš den ${d}.</p></div><div style="display:flex;gap:8px;margin-top:12px"><button class="bt g" data-w="1" style="flex:1">${ic('bulb')}Pokračovat dnem ${d}</button><button class="bt" data-w="0">Zůstat tady</button></div>`,
+        `<div class="pp" style="padding:20px 24px;max-width:440px;text-align:center"><h2 style="color:var(--t1);text-shadow:none;font-size:24px;margin-bottom:10px">NOVĚJŠÍ HRA</h2><p class="mono" style="margin:0;font-size:17px">Na jiném zařízení máš den ${d}.</p></div><div style="display:flex;gap:8px;margin-top:12px"><button class="bt g" data-w="1" style="flex:1">${ic('bulb')}Pokračovat dnem ${d}</button><button class="bt" data-w="0">Zůstat tady</button></div>`,
         {}
       );
     e.addEventListener('click', ev => {
@@ -819,9 +825,9 @@ export class Panels {
       LZ = H.length ? `Teď smíš stavět i tady: ${H.map(h => LOZ_CS[h.k].toLowerCase()).join(', ')}.<br>` : '';
     const e = this.win(
       'captured',
-      `<h2 style="text-align:center;font-size:28px;color:#ffd98a">${again ? 'NOVÉ PRAVIDLO' : 'VCHOD JE TVŮJ'}</h2><div class="mono" style="text-align:center;margin:6px 0 14px">${again ? '' : LZ}Dům ${B.no}, vchod ${s + 1}. Co tu bude platit?</div><div class="pk" style="width:min(680px,calc(var(--vw)*92))">${MYRULES.map(
+      `<h2 style="text-align:center;font-size:28px;color:var(--zar2)">${again ? 'NOVÉ PRAVIDLO' : 'VCHOD JE TVŮJ'}</h2><div class="mono" style="text-align:center;margin:6px 0 14px">${again ? '' : LZ}Dům ${B.no}, vchod ${s + 1}. Co tu bude platit?</div><div class="pk" style="width:min(680px,calc(var(--vw)*92))">${MYRULES.map(
         r =>
-          `<button class="pp" data-r="${r.id}" style="padding:12px 8px"><span style="color:#1f3f66">${ic(r.ic).replace('class="i"', 'class="i" style="font-size:46px"')}</span>${r.cs}<small>${Object.entries(
+          `<button class="pp" data-r="${r.id}" style="padding:12px 8px"><span style="color:var(--zle)">${ic(r.ic).replace('class="i"', 'class="i" style="font-size:46px"')}</span>${r.cs}<small>${Object.entries(
             r.m
           )
             .map(([m, v]) => MOD[m as keyof typeof MOD][0] + ' ' + plus(v!))

@@ -2279,7 +2279,9 @@ function hadr(g: GB, a: V3, b: V3, h: number, c: Cl, s: number, n = 4) {
 
 // ——— vlaky: stojí na kolejích podél X (kolejnice z = ±0,76, temeno y = 0,28), délka i se spřáhly ———
 /** Vlastní kus koleje pod vozem: na hotové trati zmizí v jejích kolejnicích a pražcích. */
-function trat(g: GB, r: Rng, L: number) {
+function trat(g: GB, r: Rng, L: number, o: object) {
+  // vůz, který po trati jede, si svoje koleje s sebou nevozí
+  if ('bezKoleji' in o) return;
   for (const z of [-0.76, 0.76]) nos(g, [-L / 2, 0.2, z], [L / 2, 0.2, z], 0.065, 0.145, '#8a6a55', { n: 4, e: -0.3 });
   const n = Math.round(L / 0.74);
   for (let i = 0; i < n; i++)
@@ -8573,7 +8575,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
         p[1] > YS + 0.05
           ? mx(dk('#6b6c64', 0.75 + 0.4 * nz2(p[0] * 0.8 + s, p[2] * 2)), '#2a2623', 0.6 * sst(1.6, 0.3, Math.abs(p[0] - 1.3)))
           : dk(PL(p), p[1] < 1.25 ? 0.7 : 1);
-    trat(g, r, 13.7);
+    trat(g, r, 13.7, o);
     for (const x of [-4.0, 3.55]) podvozek(g, x, [-1.36, 0, 1.36], 0.5, '#7a776c', s + x);
     sprahlo(g, 6.42, 1);
     sprahlo(g, -6.5, -1);
@@ -8882,7 +8884,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
       ba = r.pick(['#7d3f2c', '#6f4433', '#86492f', '#5f5a44']),
       RA = worn(dk(ba, 0.62), 0.3, { s, rust: '#7a4a32' }),
       chyb = o.broken ? 0.13 : 0.018;
-    trat(g, r, 11.8);
+    trat(g, r, 11.8, o);
     for (const x of [-3.7, 3.7]) podvozek(g, x, [-0.92, 0.92], 0.46, '#7d7466', s + x);
     for (const d of [-1, 1]) sprahlo(g, d * 5.5, d);
     // rám s nosníkem uprostřed
@@ -8987,7 +8989,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
       ba = r.pick(['#3f6b4c', '#3a6656', '#4a6f44']),
       PL = worn(ba, 0.2, { s, f: 0.9, rust: '#7a4a34' }),
       ZL = '#d2b45a';
-    trat(g, r, 15.8);
+    trat(g, r, 15.8, o);
     for (const x of [-5.3, 5.3]) podvozek(g, x, [-1.1, 1.1], 0.46, '#77736a', s + x);
     for (const d of [-1, 1]) sprahlo(g, d * 7.5, d);
     kv(g, 0, 0.94, 0, L - 0.3, 0.2, 2.5, '#2f2b27', { plain: true });
@@ -9197,7 +9199,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
           rez = sst(0.55, 0.78, nz2(p[0] * 1.6 + s, p[1] * 0.7, p[2])) * 0.75 + sst(-0.55, -1, dy) * 0.5;
         return mx(mx(dk(ba, 0.74 + 0.4 * nz2(p[0] * 0.7 + s, p[1] * 1.3)), '#7a4430', Math.min(0.85, rez)), '#1a1614', pod * 0.85);
       };
-    trat(g, r, 10.8);
+    trat(g, r, 10.8, o);
     for (const x of [-3.3, 3.3]) podvozek(g, x, [-0.92, 0.92], 0.46, '#77736a', s + x);
     for (const d of [-1, 1]) sprahlo(g, d * 5.0, d);
     // rám, plošinky na koncích, sedla

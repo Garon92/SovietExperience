@@ -1,6 +1,7 @@
 // Vysvětlivky: jedna plovoucí cedulka pro celé rozhraní. Najede se myší (prstem podržet) a řekne, co to je, kolik to dělá a co s tím.
 // Pravidla jsou dole v RULE: [výběr prvku, co o něm říct]. Bere se nejbližší prvek směrem ven, který něco umí říct.
-import { maDomov } from '../game/svet';
+import { oken, naHlidce } from '../game/obyvatele';
+import { maDomov, domov } from '../game/svet';
 import { jedlici } from '../game/domov';
 import { stavZdravi, lezi } from '../game/parta';
 import { rysJm } from '../game/lide';
@@ -16,7 +17,8 @@ import { JM } from '../data/pojmenovane';
 import { uziti } from '../data/uziti';
 import { jidloZ, ucinkyJidla } from '../game/hrnec';
 import { ATTR, Attr, FOES, MOD, MYRULES, PERKS, RULES, STATIONS, TRAIT, Trait, rank, RANKS } from '../data/rules';
-import { DRUHY_NAJEZDU } from '../data/najezdy';
+import { TAHY } from '../data/najezdy';
+import { jmenoPana, panDomova } from '../game/pani';
 import { KULOMET, RUCNE, STAVBY, KOPANI, LOZ_CS, Lozisko } from '../data/vyroba';
 import { cenaStroje } from '../game/vliv';
 import type { Stavba } from '../data/vyroba';
@@ -25,15 +27,18 @@ import { POV, rodem } from '../data/postava';
 import { SKILL, KAM as MIR, Part } from '../game/combat';
 import { worth, znaJmeno } from '../game/people';
 import { hodiny, slunce, obloha, POCASI } from '../game/nebe';
-import { VENKU_D } from '../game/venku';
+import { smiVic } from './vchod';
+import { delat } from '../game/venku';
 import { AUT } from '../data/auta';
 import { radkyKraje, venkuVydrzi } from '../game/pravidla';
-import { krajS } from '../core/state';
+import { krajS, obdobi, OBDOBI, dayN } from '../core/state';
 import type { Unit } from '../game/units';
 import { hk } from '../game/game';
 import { bytCs, cile, radkyCilu } from '../game/adresa';
+import { predpoved, topiMesto } from '../game/krajove';
 import { dni, ic, im, facts, qn, U, vw, vh, obr, imK } from './kit';
 import { ITEMS } from '../data/items';
+import { titul } from '../game/smery';
 
 type Row = [string, string | number, (1 | -1 | 0)?];
 /** ic = obrázek vlevo, h = nadpis, p = jedna věta, r = řádky s čísly, d = co s tím. */
@@ -52,6 +57,8 @@ const cs = (v: number) => String(v).replace('.', ',').replace('-', '−'),
   sg = (v: number) => (v > 0 ? '+' : '−') + cs(Math.abs(Math.round(v * 10) / 10));
 const cas = (min: number) =>
   !isFinite(min) || min > 5760 ? 'dlouho' : min < 90 ? Math.max(1, Math.round(min)) + ' min' : Math.round(min / 60) + ' h';
+/** Předpověď ze sondy: na který den je. */
+const DNY3 = ['zítra', 'pozítří', 'za tři dny'];
 const hod = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 const key = (k: string) => `Klávesa ${k}`;
 
@@ -88,9 +95,9 @@ export class Tip {
     r.addEventListener('pointerover', e => {
       if (e.pointerType === 'mouse' && !this.ticho) this.over(e.target as HTMLElement);
     });
+    // poloha se zapíše dřív, než se o ni řekne plátnu pod myší, jinak by cedulka naskočila na minulém místě
+    r.addEventListener('pointermove', e => ((this.x = e.clientX), (this.y = e.clientY)), true);
     r.addEventListener('pointermove', e => {
-      this.x = e.clientX;
-      this.y = e.clientY;
       const o = this.ticho;
       if (!o || e.buttons || Math.hypot(e.clientX - o[0], e.clientY - o[1]) < 5) return;
       this.ticho = null;
@@ -226,7 +233,7 @@ export class Tip {
     return ohni(this.kresba(t));
   }
   private kresba(t: T) {
-    return `<h4>${t.ic || ''}<span>${t.h}</span>${t.s ? `<small>${t.s}</small>` : ''}</h4>${t.p ? `<p>${t.p}</p>` : ''}${t.r?.length ? `<dl>${t.r.map(([a, b, q]) => `<dt>${a}</dt><dd class="${q === 1 ? 'ok' : q === -1 ? 'no' : ''}">${b}</dd>`).join('')}</dl>` : ''}${t.d ? `<em>${t.d}</em>` : ''}`;
+    return `<h4>${t.ic || ''}<span>${t.h}</span>${t.s && t.s !== t.h ? `<small>${t.s}</small>` : ''}</h4>${t.p ? `<p>${t.p}</p>` : ''}${t.r?.length ? `<dl>${t.r.map(([a, b, q]) => `<dt>${a}</dt><dd class="${q === 1 ? 'ok' : q === -1 ? 'no' : ''}">${b}</dd>`).join('')}</dl>` : ''}${t.d ? `<em>${t.d}</em>` : ''}`;
   }
   private fit(b: DOMRect) {
     const w = this.e.offsetWidth,
@@ -429,12 +436,50 @@ const STAT: Record<string, string> = {
   akce: 'Kolik toho stihneš v jednom tahu. Zvedá Mrštnost.',
   ochrana: 'O kolik je menší každá rána, kterou dostaneš.',
   teplo: 'Do jaké zimy tě oblečení udrží.',
-  přesnost: 'Přičítá se ke každé ráně.',
+  přesnost: 'Přičítá se k šanci, že zasáhneš.',
   kritický: 'Šance na ránu ×1,8.',
   úhyb: 'O kolik hůř tě trefí.',
+  nosnost: 'Kolik uneseš, než tě náklad zpomalí. Zvedá Síla, batoh a parta.',
   ticho: 'O kolik později si tě všimnou.'
 };
-const stats = (n: string): Row[] =>
+const CISLO: Record<string, () => number> = {
+  zdraví: maxHp,
+  akce: maxAp,
+  ochrana: () => mod('arm'),
+  teplo: () => mod('heat'),
+  přesnost: () => mod('hit'),
+  kritický: () => mod('crit'),
+  úhyb: () => mod('dodge'),
+  nosnost: maxKg,
+  ticho: () => mod('quiet')
+};
+/** Z čeho je číslo složené: spočítá se znovu bez výbavy, bez účinků a bez party, rozdíl je jejich díl. */
+const dily = (n: string): Row[] => {
+  const f = () => Math.round(CISLO[n]()),
+    { eq, uc, parta } = S,
+    a = f();
+  S.eq = {};
+  const b = f();
+  S.uc = [];
+  const c = f();
+  S.parta = [];
+  const d = f();
+  Object.assign(S, { eq, uc, parta });
+  const r = (
+    [
+      ['výbava', a - b],
+      ['účinky', b - c],
+      ['parta', c - d]
+    ] as [string, number][]
+  )
+    .filter(x => x[1])
+    .map(([k, v]): Row => [k, sg(v), v > 0 ? 1 : -1]);
+  // když je všechno z postavy, rozpis by jen zopakoval nadpis
+  return r.length ? [['postava', cs(d)], ...r] : [];
+};
+const stats = (n: string): Row[] => [...dily(n), ...navic(n)];
+/** Co číslo znamená v praxi. */
+const navic = (n: string): Row[] =>
   n === 'ochrana'
     ? [['rány menší o', Math.round((1 - propusti(mod('arm'))) * 100) + ' %', 1]]
     : n === 'teplo'
@@ -450,12 +495,12 @@ const sance = (u: Unit, t: Tip): T => {
     f = u.foe!,
     r: Row[] = [
       ['životy', `${Math.max(0, Math.ceil(u.hp))} / ${u.max}`],
-      ['jeho rána', `${Math.round(f.dmg[0] * u.k)}–${Math.round(f.dmg[1] * u.k)}`],
+      ['soupeřova rána', `${Math.round(f.dmg[0] * u.k)}–${Math.round(f.dmg[1] * u.k)}`],
       ['pancíř', f.arm]
     ];
   if (F.my) {
     const c = F.chance(u);
-    if (!c) r.push(['zásah', 'nedosáhneš na něj', -1]);
+    if (!c) r.push(['zásah', 'nedosáhneš', -1]);
     else {
       const [a, b] = F.odhad(u);
       r.push(['tvůj zásah', c + ' %', c > 74 ? 1 : c < 40 ? -1 : 0], ['tvoje rána', `${a}–${b}`]);
@@ -523,15 +568,18 @@ const znacka: Say = (e, t) => {
     m = t.ui.marks.get(k)!.m;
   if (k[0] === 'u' && k !== 'up') {
     const u = G.units.find(q => 'u' + q.id === k);
-    if (u?.side === 'zly')
+    if (u?.side === 'zly') {
+      // soused, který se nezlobí, má u sebe jen pozdrav; komu jde udělat i něco jiného než ránu, u toho klik otevře výběr
+      const soused = u.a.look.kind === 'najemnik' && !u.angry;
       return {
-        h: m.l || '',
+        h: (soused && (u.name || u.foe?.cs)) || m.l || '',
         r: [
           ['životy', u.hp < u.max ? `${Math.max(1, Math.ceil(u.hp))} / ${u.max}` : u.max],
-          ['jeho rána', `${Math.round(u.foe!.dmg[0] * u.k)}–${Math.round(u.foe!.dmg[1] * u.k)}`]
+          ['rána', `${Math.round(u.foe!.dmg[0] * u.k)}–${Math.round(u.foe!.dmg[1] * u.k)}`]
         ],
-        d: u.vis ? 'Klik: začít boj, první tah máš ty.' : ''
+        d: !u.vis ? '' : soused ? 'Klik: pozdravit.' : smiVic(t.ui, u) ? 'Klik: vybereš si, co dál.' : 'Klik: začít boj, první tah máš ty.'
       };
+    }
     const q = u?.side === 'druh' ? u.crew : undefined;
     if (q) {
       const [z, max] = stavZdravi(G, q);
@@ -564,7 +612,7 @@ const znacka: Say = (e, t) => {
                   ? 'Moc ti nevěří.'
                   : 'Znáte se od vidění.',
       r: zna && c && !u!.npc!.trader ? c.zn.slice(0, 3).map(x => ['povaha', rysJm(x, c.f)] as Row) : undefined,
-      d: 'Klik: promluvit.'
+      d: u && smiVic(t.ui, u) ? 'Klik: vybereš si, co dál.' : 'Klik: promluvit.'
     };
   }
   if (k[0] === 'e' && k !== 'ex') {
@@ -691,7 +739,7 @@ const znacka: Say = (e, t) => {
     domu: ['Domů', 'Po schodech až do tvého bytu.'],
     gift: ['Dárek', 'Pravidlo domu: nech u vchodu nějakou věc.'],
     bed: ['Postel', 'Vyspat se nebo počkat.'],
-    set: ['Rozsvítit byt', 'Připojí byt k tvým: další postele a další okno.'],
+    set: ['Zabydlet se tady', 'Tvůj domov: postel, sklad a dvůr.'],
     ponk: ['Dílna', 'Výroba a vylepšování výbavy.'],
     vys: ['Vysílačka', 'Mapa země a cesty do dalších měst.'],
     sici: ['Šicí stroj', 'Oděv, batohy a záplaty.'],
@@ -722,7 +770,7 @@ const znacka: Say = (e, t) => {
   }
   if (/^v\d+$/.test(k)) {
     const p = t.G.city.props[+k.slice(1)],
-      d = p && VENKU_D[p.k],
+      d = p && delat(p),
       ne = d?.ne?.(t.G, p);
     if (d)
       return {
@@ -751,18 +799,18 @@ const znacka: Say = (e, t) => {
     };
   }
   if (k === 'set') {
-    const novy = !maDomov(G.c);
+    const osada = !!domov();
     return {
-      h: novy ? 'Zabydlet se tady' : X.set[0],
-      p: novy ? 'Tvůj domov v tomhle městě: postel, sklad a dvůr.' : X.set[1],
+      h: osada ? 'Založit osadu' : X.set[0],
+      p: osada ? 'Postel, sklad a dvůr v tomhle městě. Povede je správce.' : X.set[1],
       r: [
         ...G.flatCost().map(([i, n]) => {
           const m = G.count(i);
           return [ITEMS[i].cs, `${m}/${n}`, m < n ? -1 : 0] as Row;
         }),
-        ...(novy && G.floor ? lozU(G, G.floor.b.id, G.floor.sec, true) : [])
+        ...(G.floor ? lozU(G, G.floor.b.id, G.floor.sec, true) : [])
       ],
-      d: klik(m.l === 'Rozsvítit byt' ? 'rozsvítit ho' : m.l === 'Zabydlet se' ? 'zabydlet se' : 'nejdřív vyřešit tohle', false)
+      d: klik(m.l === 'Zabydlet se' ? 'zabydlet se' : m.l === 'Založit osadu' ? 'založit osadu' : 'nejdřív vyřešit tohle', false)
     };
   }
   if (k === 'gift') {
@@ -844,6 +892,7 @@ const SIPKA: Record<string, [string, string]> = {
   coin: ['Dluh', 'Tady bydlí, kdo ti dluží.'],
   crown: ['Pán kraje', 'Tady sídlí.'],
   bag: ['Tvoje věci', 'Zůstaly tady.'],
+  window: ['Rozsvícené okno', 'Někdo tam svítí.'],
   quest: ['Něco zařídit', 'Máš tu víc věcí najednou.'],
   fire: ['Oheň', 'U sudů stávají lidé.'],
   skull: ['Nájezdníci', 'Jdou odtud.']
@@ -915,7 +964,7 @@ const RULE: [string, Say][] = [
     (e, t) => {
       const i = +e.dataset.li!,
         k = t.ui.listky[i]?.(),
-        x = t.G.goals()[i],
+        x = t.G.naListku()[i],
         d = 'Klik: všechny úkoly.' + (k ? ` Pravé tlačítko: ${k.t[0].toLowerCase()}${k.t.slice(1)}` : '');
       if (e.dataset.tip) return { ...zapis(e)!, d };
       if (!x || !e.textContent!.includes(x.cs)) return null;
@@ -950,7 +999,7 @@ const RULE: [string, Say][] = [
       ic: ic('body'),
       h: S.name || rodem(POV[S.cls].cs, S.zena),
       s: 'úroveň ' + S.lvl,
-      r: [['zkušenosti', `${S.xp} z ${need(S.lvl)}`]],
+      r: [['zkušenosti', `${S.xp} z ${need(S.lvl)}`], ...(titul() ? [['říkají ti', titul()!.cs.toLowerCase()] as [string, string]] : [])],
       d: S.pts ? 'Čeká na tebe nová úroveň.' : S.volby.length ? 'Můžeš si vybrat schopnost.' : `${key('K')}: vývoj postavy.`
     })
   ],
@@ -995,6 +1044,7 @@ const RULE: [string, Say][] = [
           ...((d.up == null
             ? [['slunce', slunce(12.6) > 0 ? 'nezapadá' : 'nevychází']]
             : [[den ? 'stmívá se v' : 'svítá v', hod(den ? d.dark! : d.up)]]) as Row[]),
+          ['období', `${OBDOBI[obdobi()][0]}, ${((dayN() - 1) % 7) + 1}. den ze 7`],
           ...(prizen('vedci') >= 2 && boureDne() > hour() ? [['dnes vánice od', hod(boureDne()), -1] as Row] : [])
         ],
         p: pj ? POCASI[pj][2] : n ? 'V noci chodí víc nepřátel a je zima.' : 'Ve dne vidíš dál a je tepleji.'
@@ -1011,6 +1061,10 @@ const RULE: [string, Say][] = [
         r: [
           ['oblečení stačí do', `${cs(Math.round(16 - mod('heat')))}°`, temp() < 16 - mod('heat') ? -1 : 1],
           ['tady, kde stojíš', hrejeCo(t.G, f), f > 0.02 ? 1 : f < -0.02 ? -1 : 0],
+          ...(topiMesto() ? [['v bytech topí', 'teplárna', 1] as Row] : []),
+          ...predpoved().map(
+            p => [DNY3[p.d - 1], `${cs(p.od)}° až ${cs(p.do)}°${p.boure < 0 ? '' : ', vánice od ' + hod(p.boure)}`, p.boure < 0 ? 0 : -1] as Row
+          ),
           ...(prehrati(!!t.G.floor) >= 1 ? [['vedro ubírá vodu', `+${Math.round(prehrati(!!t.G.floor) * 6)} %`, -1] as Row] : [])
         ]
       };
@@ -1023,9 +1077,9 @@ const RULE: [string, Say][] = [
       h: krajS().cs,
       r: [
         ...radkyKraje().map(([a, b]) => [a, b] as Row),
-        ['<i style="color:#ffcf7a">●</i>', 'domů'],
+        ['<i style="color:var(--zar2)">●</i>', 'domů'],
         ['<i style="color:#cfe0ff">●</i>', 'tip nebo úkol'],
-        ['<i style="color:#9fd67a">●</i>', 'lidé'],
+        ['<i style="color:var(--dobre)">●</i>', 'lidé'],
         ['<i style="color:#e0503a">●</i>', 'nepřátelé']
       ],
       d: `${key('M')}: mapa města i země.`
@@ -1104,7 +1158,8 @@ const RULE: [string, Say][] = [
     '.nb[data-a=stavba]',
     () => ({ ic: ic('stavba'), h: 'Stavět', p: 'Stroje, pásy a obrana na vlastním dvoře. Jede to samo, i když tu nejsi.', d: key('B') })
   ],
-  ['.nb[data-a=map]', () => ({ ic: ic('map'), h: 'Mapa', p: 'Plán města a celý Svaz.', d: key('M') })],
+  ['.nb[data-a=map]', () => ({ ic: ic('map'), h: 'Mapa', p: 'Celý Svaz a plán města.', d: key('M') })],
+  ['.nb[data-a=radio]', () => ({ ic: ic('radio'), h: 'Rádio', p: 'Kdo se ve tmě ozývá a odkud.', d: key('P') })],
   ['.nb[data-a=rest]', () => ({ ic: ic('moon'), h: 'Čas', p: 'Počkat hodinu nebo se vyspat.', d: key('N') })],
   ['.nb[data-a=zapisnik]', () => ({ ic: ic('zapisnik'), h: 'Zápisník', p: 'Co máš rozdělané, co se stalo a kde se co bere.', d: key('J') })],
   // dům
@@ -1250,10 +1305,11 @@ const RULE: [string, Say][] = [
   ],
   ['[data-a2]', e => vlastnost(e.dataset.a2 as Attr)],
   [
-    '.sts > div',
+    '.sts > div, .btc > div',
     e => {
       const n = e.firstChild?.textContent || '';
-      return STAT[n] ? { h: cap(n), s: e.querySelector('b')?.textContent || '', p: STAT[n], r: stats(n) } : null;
+      // v batohu stojí za číslem ještě rozdíl proti vybrané věci, ten do nadpisu nepatří
+      return STAT[n] ? { h: cap(n), s: e.querySelector('b')?.firstChild?.textContent || '', p: STAT[n], r: stats(n) } : null;
     }
   ],
   [
@@ -1276,7 +1332,7 @@ const RULE: [string, Say][] = [
   [
     '.doll .rank',
     () => {
-      const w = Object.values(S.cities).reduce((a, c) => a + c.own.length, 0),
+      const w = Object.values(S.cities).reduce((a, c) => a + oken(c), 0),
         n = RANKS.find(r => r[0] > w);
       return { h: rank(w), p: 'Hodnost podle rozsvícených oken ve všech městech.', r: [['okna', w], ...(n ? [[n[1], `od ${n[0]}`] as Row] : [])] };
     }
@@ -1292,32 +1348,40 @@ const RULE: [string, Say][] = [
           ic: ic('window'),
           h: 'Rozsvícená okna',
           s: String(t.G.windows()),
-          p: 'Každý byt navíc: 2 postele a vyšší hodnost.',
+          p: 'Tvůj byt a byty, kde bydlí lidé.',
           d: 'Víc světla taky víc láká nájezdníky.'
         };
-      if (k.startsWith('Volné'))
-        return { ic: ic('bed'), h: 'Volné postele', s: String(t.G.beds()), p: 'Kolik lidí ještě můžeš vzít k sobě. Přidají je byty a palandy.' };
       if (k.startsWith('Obrana')) {
         const q = t.G.hrozba(),
-          hl = c.crew.filter(x => x.job === 'hlida').length;
+          D = TAHY[q.t],
+          k0 = panDomova(c),
+          hl = c.crew.filter(x => x.job === 'hlida').length + naHlidce(c);
+        // pán kraje už nevládne: sem nikdo nechodí a je dobré to vědět
+        if (!q.vi && !k0) return { ic: ic('armor'), h: 'Klidné noci', p: 'V tomhle kraji už nikdo nikoho neposílá.', r: [['obrana', q.def]] };
         return {
           ic: ic('armor'),
           h: 'Příští nájezd',
           p: q.vi ? `Dnes v noci. ${q.stopa}.` : 'Dnes v noci klid. Tolik by jich přišlo příště.',
           r: [
-            ['oni', q.atk],
-            ['ty', q.def, q.def >= q.atk ? 1 : -1],
+            ...(D.jak === 'nic' && q.vi
+              ? []
+              : ([
+                  ['oni', q.atk],
+                  ['ty', q.def, q.def >= q.atk ? 1 : -1],
+                  ['dvůr se ubrání', t.G.ubrani(q) + ' %']
+                ] as Row[])),
             ['hlídači', hl],
             ...(q.n
               ? ([
                   ['kulomety', t.G.yard.y.m.filter(m => m.k === 'kulomet' && m.hp > 0).length],
                   ['zábrany a zdi', t.G.yard.tally('plot') + t.G.yard.tally('zed')],
-                  ...(t.G.kourem() >= 0.5 ? [['kouř přiláká', `+${Math.round(t.G.kourem())}`, -1]] : []),
-                  ...(q.vi ? [['nejspíš', DRUHY_NAJEZDU[q.f].cs.toLowerCase()]] : [])
+                  ...(t.G.kourem() >= 0.5 ? [['kouř přiláká', `+${Math.round(t.G.kourem())}`, -1]] : [])
                 ] as Row[])
-              : [])
+              : []),
+            ...((q.vi ? [['nejspíš', D.cs.toLowerCase()]] : []) as Row[]),
+            ...((k0 ? [['posílá je', jmenoPana(k0)]] : []) as Row[])
           ],
-          d: q.vi ? 'Pomůže: ' + DRUHY_NAJEZDU[q.f].rada + '.' : 'Pomůžou kulomety s náboji, zábrany, hlídači a zbrojnice.'
+          d: q.vi ? 'Pomůže: ' + D.rada + '.' : 'Pomůžou kulomety s náboji, zábrany, hlídači a zbrojnice.'
         };
       }
       if (k.startsWith('Jídlo'))
@@ -1365,7 +1429,7 @@ const RULE: [string, Say][] = [
   ['[data-w="1"]', e => (e.textContent!.includes('Jít ven') ? { h: 'Jít ven', p: 'Budeš u toho: opravuješ, dobíjíš a bojuješ. Dům pomáhá.' } : null)],
   ['[data-w="0"]', e => (e.textContent!.includes('Ubrání') ? { h: 'Nechat to na dvoru', p: 'Rozhodnou jen čísla nahoře a kousek štěstí.' } : null)],
   [
-    '[data-q]',
+    '.ra [data-q]',
     e => ({
       h: 'Obraz: ' + e.textContent,
       p: ['Pro slabší počítač: bez stínů lamp a mlhy.', 'Stíny a mlha, menší rozlišení.', 'Všechno.'][+e.dataset.q!]

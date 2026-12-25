@@ -12,6 +12,8 @@ import { ic } from './kit';
 import { lezi, stavZdravi } from '../game/parta';
 import { stavStroje } from './stroj';
 import { LOZ_CS, NA_HALDE, Lozisko } from '../data/vyroba';
+import { darPod } from '../game/kulisy';
+import { radkyDaru } from '../game/dary';
 
 /** Co leží pod bodem na obrazovce. Podle téhož se rozhoduje i kliknutí. */
 export interface Cil {
@@ -60,7 +62,7 @@ export function naCo(ui: Ui, sx: number, sy: number): Cil {
   if (b && (!G.floor || G.visRooms.has(b.room!)) && !(G.empty(b) && !G.isStore(b))) o.b = b;
   return o;
 }
-/** Jak těžký soupeř to pro hráče je: poměr ran, které kdo potřebuje. */
+/** Jak těžký soupeř to pro hráče je: poměr ran, které kdo potřebuje. Slova bez rodu, soupeř může být i žena. */
 export function hrozba(u: Unit): [string, 1 | 0 | -1] {
   const f = u.foe!,
     w = weapon(),
@@ -69,14 +71,14 @@ export function hrozba(u: Unit): [string, 1 | 0 | -1] {
     on = ((f.dmg[0] + f.dmg[1]) / 2) * u.k,
     q = u.max / ja / Math.max(0.5, maxHp() / on);
   return q < 0.35
-    ? ['slabý', 1]
+    ? ['mnohem slabší než ty', 1]
     : q < 0.8
-      ? ['zvládneš ho', 1]
+      ? ['slabší než ty', 1]
       : q < 1.5
-        ? ['vyrovnaný', 0]
+        ? ['asi jako ty', 0]
         : q < 2.6
           ? ['silnější než ty', -1]
-          : ['smrtelně nebezpečný', -1];
+          : ['smrtelné nebezpečí', -1];
 }
 const BARVY: Record<string, number> = { zly: 0xff5a3c, npc: 0xffd77a, druh: 0x8fd0ff, stroj: 0xffd77a, krok: 0xe9e0c0, ne: 0x7a6a58 };
 
@@ -149,6 +151,7 @@ export class Ukazatel {
       F = G.F;
     let k = '',
       cur = '',
+      dar: ReturnType<typeof darPod> = null,
       say: (() => any) | null = null;
     if (c.u) {
       const u = c.u;
@@ -180,7 +183,7 @@ export class Ukazatel {
           ic: ic('stavba'),
           h: G.yard.def(m.k).cs,
           p: t + '.',
-          r: m.hp < G.yard.hpMax(m.k) ? [['stav', Math.round((m.hp / G.yard.hpMax(m.k)) * 100) + ' %', m.hp < G.yard.hpMax(m.k) * 0.5 ? -1 : 0]] : [],
+          r: m.hp < G.yard.hpMax(m) ? [['stav', Math.round((m.hp / G.yard.hpMax(m)) * 100) + ' %', m.hp < G.yard.hpMax(m) * 0.5 ? -1 : 0]] : [],
           s: q === 'ok' ? '' : '!',
           d: 'Klik: ovládání.'
         };
@@ -202,6 +205,11 @@ export class Ukazatel {
         r: h.q && h.q > 1 ? [['bohaté', '×' + String(h.q).replace('.', ',')] as [string, string]] : [],
         d: 'Klik: ' + (NA_HALDE[h.k]?.l || 'kopat').toLowerCase() + '.'
       });
+    } else if (!G.floor && (dar = darPod(G.city, c.x, c.z)) && G.sees(dar)) {
+      const D = dar;
+      k = 'd' + D.id;
+      this.rohy(D.x, D.z, D.w, D.h, Y, BARVY.stroj);
+      say = () => ({ ic: ic(D.v.ic), h: D.v.cs, p: D.v.dar[1], r: radkyDaru(D.id) });
     } else if (G.lvl.in(c.x, c.z) && G.lvl.mine(() => G.lvl.free(c.x, c.z)) && (!G.floor || G.sees(c))) {
       k = 'z' + c.x + ',' + c.z;
       this.rohy(c.x, c.z, 1, 1, Y, BARVY.krok);
@@ -244,7 +252,7 @@ export class Ukazatel {
           ['životy', `${Math.max(0, Math.ceil(u.hp))} / ${u.max}`],
           ['síla', t, k]
         ],
-        d: u.a.look.kind === 'najemnik' && !u.angry ? (u.greet < 2 ? 'Klik: pozdravit.' : '') : 'Klik: začít boj.'
+        d: u.a.look.kind === 'najemnik' && !u.angry ? (u.greet === 2 ? 'Klik: prohodit slovo.' : 'Klik: pozdravit.') : 'Klik: začít boj.'
       };
     }
     if (q)

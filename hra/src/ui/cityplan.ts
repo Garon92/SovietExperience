@@ -13,16 +13,28 @@ import type { Tip } from './tip';
 import { mista, dojdi, keDverim, znamDum, Misto } from '../game/misto';
 import { IC } from './icons.gen';
 import { jmenoDomu, ikonaDomu, obytny, jeDum, hloubka } from '../world/domy';
-import { bytCs, cilePodleVchodu, napis, radkyCilu } from '../game/adresa';
+import { bytCs, cilePodleVchodu, MIN_KROK, napis, radkyCilu } from '../game/adresa';
 import { coDa } from '../game/vynosy';
-import { casti, jmenoCasti, doCastiJak, doCasti, JakCast } from '../game/cestuj';
+import { jmenoCasti, doCastiJak, doCasti, JakCast } from '../game/cestuj';
+import { kamMestem } from '../game/moskva';
+import { SLOVA, slovoM } from '../game/sila';
+import { petCs } from '../game/moskva-metro';
 import { maDomov } from '../game/svet';
 import { T } from './rozhovor';
 import { halaJde } from '../game/tovarna';
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0'),
   hhmm = (m: number) =>
     m < 60 ? Math.max(1, Math.round(m)) + ' min' : (m < 600 ? (m / 60).toFixed(1).replace('.0', '').replace('.', ',') : Math.round(m / 60)) + ' h';
-export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip?: Tip, naHalu?: (k: string) => void): void {
+/** Hráč vybírá místo pro nový dům: volné pozemky na plánu a obrys domu, který by na nich stál. */
+export interface Vyber {
+  L: { x: number; z: number; w: number; h: number }[];
+  /** kolik pater dům bude mít */ p: number;
+  sel: number;
+  klik: (i: number) => void;
+  tip: (i: number) => Parameters<Tip['say']>[0];
+  /** překreslí plán, když se výběr změní */ kresli?: () => void;
+}
+export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip?: Tip, naHalu?: (k: string) => void, vyber?: Vyber): void {
   const C = G.city,
     D = Math.min(2.5, (devicePixelRatio || 1) * U.k),
     W = vw(),
@@ -48,13 +60,15 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
     ox = -(me[0] - C.w / 2 - (me[1] - C.h / 2)) * k;
     oy = -(me[0] - C.w / 2 + (me[1] - C.h / 2)) * k * YS;
   }
+  // seznam domů vlevo zakrývá kus plánu: město se posune vedle něj
+  if (vyber && !sm) ox += 178;
   const sx = (a: number, b: number) => W / 2 + ox + (a - C.w / 2 - (b - C.h / 2)) * k,
     sy = (a: number, b: number, h = 0) => H / 2 + 26 + oy + (a - C.w / 2 + (b - C.h / 2)) * k * YS - h * k * HS,
     M = G.view.mask,
     night = G.night();
   const K = new Map(C.blds.map(b => [b.id, znamDum(G, b)]));
   const img = new Image();
-  const MI = mista(G),
+  const MI = vyber ? [] : mista(G),
     CE: Record<string, Path2D[]> = {},
     cesty = (k: string) => (CE[k] ||= [...(IC[k] || '').matchAll(/ d="([^"]+)"/g)].map(q => new Path2D(q[1]))),
     naMiste = (px: number, py: number) => MI.find(m => (([a, b]) => Math.hypot(a - px, b - py) < 22)(kde(m)));
@@ -69,7 +83,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
   };
   let hov: Misto | undefined;
   /** Proč kam jít: odznaky u vchodů, a kde na obrazovce zrovna jsou. */
-  const CI = cilePodleVchodu(G),
+  const CI = vyber ? (new Map() as ReturnType<typeof cilePodleVchodu>) : cilePodleVchodu(G),
     OD = new Map<(typeof C.entries)[0], [number, number]>(),
     cileU = (en: (typeof C.entries)[0]) => CI.get(en.b + '/' + en.sec) || [];
   /** Jak daleko je myš od vchodu nebo od jeho odznaku. */
@@ -121,6 +135,47 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
       p = K.find(([a, b]) => volno([a - w, b - 13, a + w, b + 4])) || K[0];
     OB.push([p[0] - w, p[1] - 13, p[0] + w, p[1] + 4]);
     txt(t, p[0], p[1], col, f);
+  };
+  /** Volné pozemky; na vybraném stojí dům, jak bude vypadat. */
+  let nadP = -1;
+  const pozemky = (Q: (a: number, b: number, h?: number) => [number, number]) =>
+    vyber!.L.forEach((q, i) => {
+      const on = i === vyber!.sel,
+        nad = i === nadP,
+        [a, b, c, d] = [q.x, q.z, q.x + q.w, q.z + q.h];
+      x.save();
+      if (on) {
+        x.shadowColor = '#ffb454';
+        x.shadowBlur = 18;
+      } else x.setLineDash([7, 5]);
+      poly(
+        [Q(a, b), Q(c, b), Q(c, d), Q(a, d)],
+        on ? 'rgba(255,180,84,.30)' : nad ? 'rgba(255,236,196,.30)' : 'rgba(246,236,208,.13)',
+        on ? '#ffb454' : '#f6ecd0',
+        on ? 2.6 : 1.7
+      );
+      x.restore();
+      if (!on && !nad) return;
+      const h = vyber!.p * 2.8;
+      x.save();
+      x.globalAlpha = on ? 0.82 : 0.45;
+      poly([Q(a, d), Q(c, d), Q(c, d, h), Q(a, d, h)], '#a4783a', '#ffcf86', 1);
+      poly([Q(c, d), Q(c, b), Q(c, b, h), Q(c, d, h)], '#7c5a2b', '#ffcf86', 1);
+      poly([Q(a, b, h), Q(c, b, h), Q(c, d, h), Q(a, d, h)], '#e0b061', '#ffcf86', 1);
+      for (let f = 0; f < vyber!.p; f++)
+        for (let u = 1.6; u < c - a - 1.8; u += 3.2) {
+          const y = f * 2.8 + 0.95;
+          poly([Q(a + u, d, y), Q(a + u + 1.5, d, y), Q(a + u + 1.5, d, y + 1.2), Q(a + u, d, y + 1.2)], '#ffe2a6');
+        }
+      x.restore();
+    });
+  /** Pozemek pod myší. */
+  const pozemekPod = (px: number, py: number) => {
+    const u = (px - W / 2 - ox) / k,
+      v = (py - H / 2 - 26 - oy) / (k * YS),
+      X = (u + v) / 2 + C.w / 2,
+      Z = (v - u) / 2 + C.h / 2;
+    return vyber!.L.findIndex(q => X > q.x - 1 && X < q.x + q.w + 1 && Z > q.z - 1 && Z < q.z + q.h + 1);
   };
   /** Jména domů, která se teprve napíšou. */ let JD: [string, number, number][] = [];
   const draw = () => {
@@ -230,7 +285,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
       for (const b of [...C.blds].sort((a, z) => a.x + a.z - (z.x + z.z))) {
         const w = b.dir ? b.D : b.L,
           d = b.dir ? b.L : b.D,
-          h = b.floors * 2.8,
+          h = b.vyska ? 58 : b.floors * 2.8,
           X0 = b.x,
           X1 = b.x + w,
           Z0 = b.z,
@@ -325,6 +380,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
         x.stroke();
         x.restore();
       }
+      if (vyber) pozemky(Q);
       OD.clear();
       for (const en of C.entries) {
         const L = cileU(en);
@@ -439,18 +495,18 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
       h = G.c.houses[hk(en.b, en.sec)],
       own = G.c.own.filter(o => o.startsWith(en.b + '/' + en.sec + '/')).length,
       p = C.lvl.path([Math.floor(me[0]), Math.floor(me[1])], en.out, { near: false }),
-      t = (p?.length || 0) * 0.42 * 2,
+      t = (p?.length || 0) * MIN_KROK * 2,
       [m, why] = venkuVydrzi(),
       fl = B.top?.[en.sec] ?? B.floors,
       title = jmenoDomu(B, en.sec),
       proc = cileU(en)
         .map(
           q =>
-            `<div style="display:flex;gap:7px;align-items:center;font:15px 'PT Sans Narrow';margin:3px 0;color:#6b2a1c">${ic(q.ic)}<span><b>${bytCs(G, q.k)}</b> · ${q.cs}</span></div>`
+            `<div style="display:flex;gap:7px;align-items:center;font:15px 'PT Sans Narrow';margin:3px 0;color:var(--zle)">${ic(q.ic)}<span><b>${bytCs(G, q.k)}</b> · ${q.cs}</span></div>`
         )
         .join(''),
       tam = t ? `<button class="bt" data-tam="1" style="margin-top:9px;width:100%">${ic('boots')}Dojít tam</button>` : '',
-      venku = `<div style="font:14px 'PT Sans Narrow';color:${t > m * 0.8 ? '#a3301c' : '#4d5a20'}">Venku vydržíš ${m > 6000 ? 'dlouho' : hhmm(m)} (${why})</div>`;
+      venku = `<div style="font:14px 'PT Sans Narrow';color:${t > m * 0.8 ? 'var(--zle)' : 'var(--dobre)'}">Venku vydržíš ${m > 6000 ? 'dlouho' : hhmm(m)} (${why})</div>`;
     card = el(
       !K.get(en.b)
         ? `<div class="crd pp" style="pointer-events:auto"><h3 style="font-size:20px">Neznámý dům</h3><div class="mono" style="font-size:14px;margin:8px 0;line-height:1.45">${t ? `Tam a zpět ${hhmm(t)}` : 'Stojíš u něj.'}</div>${proc}${venku}${tam}</div>`
@@ -491,6 +547,15 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
       .sort((a, b) => Math.hypot(a.out[0] - me[0], a.out[1] - me[1]) - Math.hypot(b.out[0] - me[0], b.out[1] - me[1]))[0] || null;
   /** Co je pod myší: vchod (tečka), jinak dům. */
   const najed = (px: number, py: number) => {
+    if (vyber) {
+      const i = pozemekPod(px, py);
+      if (i !== nadP) {
+        nadP = i;
+        ask();
+      }
+      c.style.cursor = i >= 0 ? 'pointer' : 'grab';
+      return tip?.say(i >= 0 ? vyber.tip(i) : null, px * U.k, py * U.k);
+    }
     const m = naMiste(px, py);
     if (m !== hov) {
       hov = m;
@@ -597,6 +662,11 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
     if (!pts.delete(e.pointerId)) return;
     pd = 0;
     if (moved > 9 || e.type === 'pointercancel') return;
+    if (vyber) {
+      const i = pozemekPod(e.clientX / U.k, e.clientY / U.k);
+      if (i >= 0) vyber.klik(i);
+      return;
+    }
     const m = naMiste(e.clientX / U.k, e.clientY / U.k);
     if (m) {
       audio.sfx('click');
@@ -644,18 +714,19 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
     .replace(/^url\(["']?/, '')
     .replace(/["']?\)$/, '');
   draw();
+  if (vyber) return void (vyber.kresli = ask);
   // velké město má víc čtvrtí: přepnutí stojí čas, mýto nebo nervy
-  const CA = casti(S.city);
+  const CA = kamMestem(S.city);
   if (CA.length > 1) {
     const e = el(`<div class="cvr"></div>`),
       kresli = (kam?: string) => {
         e.innerHTML =
-          `<div class="rad">${CA.map(id => `<button data-c="${id}" class="${id === S.city ? 'on' : id === kam ? 'vy' : ''}" ${T(jmenoCasti(id), id === S.city ? 'Tady jsi.' : S.cities[id] ? 'Už jsi tam byl.' : 'Tam jsi ještě nebyl.')}>${ic(id === S.city ? 'boots' : !S.cities[id] ? 'eye' : maDomov(S.cities[id]) ? 'home' : 'map')}${jmenoCasti(id)}</button>`).join('')}</div>` +
+          `<div class="rad">${CA.map(id => `<button data-c="${id}" class="${id === S.city ? 'on' : id === kam ? 'vy' : ''}" ${T(jmenoCasti(id), id === S.city ? 'Tady jsi.' : S.cities[id] ? 'Tam to znáš.' : 'Tam to ještě neznáš.', id === S.city ? [] : [['proti tomu, co máš', SLOVA[slovoM(id)].cs, SLOVA[slovoM(id)].k]])}>${ic(id === S.city ? 'boots' : !S.cities[id] ? 'eye' : maDomov(S.cities[id]) ? 'home' : 'map')}${jmenoCasti(id)}</button>`).join('')}</div>` +
           (kam
-            ? `<div class="jak">${doCastiJak(G)
+            ? `<div class="jak">${doCastiJak(G, kam)
                 .map(
                   j =>
-                    `<button data-j="${j.id}" ${j.ne ? 'disabled' : ''} ${T(j.cs, j.ne ? 'Nejde to: ' + j.ne : j.t)}>${ic(j.ic)}<b>${j.cs}</b><small>${j.min} min${j.cena ? ` · ${j.cena} ₽` : ''}</small></button>`
+                    `<button data-j="${j.id}" ${j.ne ? 'disabled' : ''} ${T(j.cs, j.ne ? 'Nejde to: ' + j.ne : j.t)}>${ic(j.ic)}<b>${j.cs}</b><small>${j.min} min${j.pet ? ` · ${petCs(j.pet)}` : ''}${j.cena ? ` · ${j.cena} ₽` : ''}</small></button>`
                 )
                 .join('')}</div>`
             : '');

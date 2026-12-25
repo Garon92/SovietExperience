@@ -1,10 +1,12 @@
 // Co postava umí ve světě: dveře, sklepy, rozvaděče a výtahy, pasti, omráčení a obírání. UI se ptá, co jde, a řekne, co z toho udělat.
+import { stopaOpravy } from './okoli';
+import { opravVchod } from './obyvatele';
 import { halaJde } from './tovarna';
 import * as THREE from 'three';
 import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
 import type { Game } from './game';
-import { fk, hk } from './game';
+import { fk, hk } from './klice';
 import type { Unit } from './units';
 import type { Box, Door } from '../world/level';
 import { E_WALL } from '../world/level';
@@ -247,6 +249,16 @@ export function trezor(G: Game): Volba[] {
     no: w || ma('paklice') ? '' : 'chybí drát',
     pozn: 'drát ' + w
   });
+  if (has(S.inv, 'vrtak'))
+    o.push({
+      id: 'vrtat',
+      cs: 'Provrtat',
+      ic: 'diamant',
+      t: 'Diamant projde vším. Korunka se při tom zničí.',
+      p: 100,
+      pozn: 'korunek ' + has(S.inv, 'vrtak'),
+      zle: G.rule('ticho')
+    });
   if (S.a.sil >= 8)
     o.push({ id: 'silou', cs: 'Vyrvat panty', ic: 'fist', t: 'Povolí určitě, ale uslyší to celý dům.', p: 100, pozn: 'rámus', zle: G.rule('ticho') });
   if (um('zamKouzlo') && !dnes('kouzlo')) o.push({ id: 'kouzlo', cs: 'Kouzlo', ic: 'star', t: 'Jednou za den otevřeš cokoliv.', p: 100 });
@@ -374,6 +386,27 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
     }, 420);
     return;
   }
+  if (id === 'el' || id === 'top') {
+    const [b, sec] = [F.b.id, F.sec];
+    audio.sfx(id === 'el' ? 'clank' : 'repair');
+    if (
+      !(await prace(
+        G,
+        id === 'el' ? 1900 : 2600,
+        id === 'el' ? 'Pojistky a dráty' : 'Kotel a trubky',
+        id === 'el' ? 'search' : 'attack',
+        id === 'el' ? 45 : 90
+      ))
+    )
+      return;
+    if (!opravVchod(G as any, b, sec, id)) return;
+    cvic('mec', 40, 'oprava');
+    G.xp(40);
+    stopaOpravy(G, b, sec, id);
+    G.checkGoals();
+    G.save();
+    return;
+  }
   if (id === 'schranky') {
     audio.sfx('paper');
     if (!(await prace(G, 900, 'Schránky', 'search', 6))) return;
@@ -433,6 +466,7 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
       void G.fade(() => {
         G.enterFloor(F.b.id, F.sec, kam, kam > F.f ? 'nahoru' : 'dolu');
         G.pass(1);
+        (G as unknown as { jelVytahem?(): void }).jelVytahem?.();
       });
     }
   }
@@ -657,7 +691,7 @@ export function sklapla(G: Game, t: Past['t'], x: number, z: number, u: Unit | n
   const y = G.lvl.y,
     P: [number, number, number] = [x + 0.5, y + 1.2, z + 0.5];
   if (t === 'mina') {
-    audio.sfx('explosion' as any);
+    audio.sfx('explosion');
     G.e.shake = 1.6;
     G.e.flash = 0.7;
     if (G.floor) G.calm(-35, 'Výbuch', 'burst');
@@ -751,7 +785,7 @@ export function omrac(G: Game, u: Unit) {
     G.me.play('attack');
     setTimeout(() => G.mode === 'volno' && G.me.play('idle'), 700);
     if (hod(sanceOmracit(G, u), 'omrac').ok) {
-      audio.sfx('punch' as any, { vol: 0.4 });
+      audio.sfx('hit', { vol: 0.4 });
       G.ui.float(u.head, 'Dobrou noc.', '#a9d2ff');
       G.potichu(u);
       cvic('tic', 62, 'omrac');
@@ -845,7 +879,7 @@ export async function strelDoOkna(G: Game, k: string) {
   if (w.z) w.z--;
   else spend([S.inv], it(w).ammo!, 1);
   G.me.play('shoot' as any);
-  audio.sfx('rifle' as any);
+  audio.sfx('rifle');
   G.pass(2);
   G.c.dead[k + ':0'] = 1;
   cvic('str', 60, 'okno');

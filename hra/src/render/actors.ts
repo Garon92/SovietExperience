@@ -13,6 +13,10 @@ import { wmat, WU, WMat } from './materials';
 import { rng, clamp, lerp, smooth } from '../core/rng';
 import { nastroje2, Nastroj, drz, rana, sedni, lehni, telo2, hlava2, tvar2, krosna, plat, povlak, zver2, Zver } from './actors2';
 import { hreje, kouri, prace, spi, cigareta, uhlik, UHLIK, znaky, looks2, naZadech } from './actors2';
+import { vystroj, Stup } from './vystroj';
+import { ozdob, Zbr } from './zbrane';
+import { KONANI, nastrojK, rekvizityK, schova, neseTed, drziNese, vekPozy, hlavaVeku } from './konani';
+import type { Cinnost, Nese, Hudba, Rek } from './konani';
 
 export type Body =
   | 'vatnik'
@@ -101,6 +105,12 @@ export interface Look {
   /** ozdoby, které má jen jedna postava */ znak?: string;
   /** účes z pasu; bez něj ho vylosuje seed */ strih?: 'ne' | 'jezek' | 'kratke' | 'patka' | 'delsi' | 'dlouhe' | 'cop';
   /** vousy z pasu; bez nich rozhoduje obličej a seed */ vous?: 'ne' | 'strniste' | 'knir' | 'kozi' | 'kratke' | 'plne' | 'dlouhe';
+  /** jak dobrou výbavu má na sobě; bez toho je oblečení obyčejné */ stup?: Stup;
+  /** jak dobrá je věc v ruce */ zb?: Zbr;
+  /** co nese, když zrovna nic nedělá */ nese?: Nese;
+  /** na co hraje */ hudba?: Hudba;
+  /** co má pod sebou, když sedí mimo lavičku */ pod?: 'spalek' | 'bedna' | 'vedro';
+  /** dítě má větší hlavu, starý chodí shrbený */ vek?: 'dite' | 'stary';
 }
 const STRIH = {
     ne: [0, 0, 0.06],
@@ -128,9 +138,12 @@ export type Anim =
   | 'hreje'
   | 'kouri'
   | 'prace'
-  | 'spi';
+  | 'spi'
+  /* další z konani.ts */
+  | Cinnost;
 export interface Actor {
   root: THREE.Group;
+  /** kolikrát při práci udeřil, zabral nebo zametl */ rany: number;
   look: Look;
   height: number;
   hand: THREE.Object3D /* ústí hlavně nebo baterka */;
@@ -234,11 +247,34 @@ class SB extends GB {
   bi: number[] = [];
   bw: number[] = [];
   am: number[] = [];
+  /** Trojúhelníky. Hladké plochy vrcholy sdílejí (třetina práce při stavbě i pro kartu), ostatní tvary jdou po řadě. */
+  private ix: number[] = [];
+  private po = 0;
   private wt(w: number[]) {
-    for (let i = 0; i < 4; i++) {
-      this.bi.push(w[i * 2] ?? 0);
-      this.bw.push(w[i * 2 + 1] ?? 0);
+    this.bi.push(w[0] ?? 0, w[2] ?? 0, w[4] ?? 0, w[6] ?? 0);
+    this.bw.push(w[1] ?? 0, w[3] ?? 0, w[5] ?? 0, w[7] ?? 0);
+  }
+  /** Vrcholy, které ještě v žádném trojúhelníku nejsou, jdou po třech za sebou. */
+  private rada() {
+    for (const n = this.pos.length / 3; this.po < n; this.po++) this.ix.push(this.po);
+  }
+  /** Přidá vrcholy, na které se budou trojúhelníky odkazovat; vrátí číslo prvního. */
+  private vrcholy(P: V[], N: V[], C: RGB[], W: number[][], A: [number, number][], m: number, k: number, e: number): number {
+    this.rada();
+    const z = this.po;
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i],
+        n = N[i],
+        q = C[i];
+      this.pos.push(p.x, p.y, p.z);
+      this.nor.push(n.x, n.y, n.z);
+      this.col.push(q[0], q[1], q[2]);
+      this.emi.push(e);
+      this.wt(W[i]);
+      this.am.push(A[i][0], A[i][1], m, k);
     }
+    this.po += P.length;
+    return z;
   }
   /** Hladká plocha f(u,v); vektor du×dv míří ven (flip = naopak). */
   surf(f: (u: number, v: number, o: V) => void, o: SO) {
@@ -311,25 +347,12 @@ class SB extends GB {
         }
       }
     }
-    const put = (i: number) => {
-      const p = P[i],
-        n = N[i],
-        q = C[i];
-      this.pos.push(p.x, p.y, p.z);
-      this.nor.push(n.x, n.y, n.z);
-      this.col.push(q[0], q[1], q[2]);
-      this.emi.push(o.e ?? 0);
-      this.wt(W[i]);
-      this.am.push(A[i][0], A[i][1], o.m, o.k ?? 0);
-    };
-    const tri = (i: number, j: number, k: number) => {
-      a.subVectors(P[j], P[i]);
-      b.subVectors(P[k], P[i]);
-      if (c.crossVectors(a, b).lengthSq() < 1e-13) return;
-      put(i);
-      put(j);
-      put(k);
-    };
+    const z = this.vrcholy(P, N, C, W, A, o.m, o.k ?? 0, o.e ?? 0),
+      tri = (i: number, j: number, k: number) => {
+        a.subVectors(P[j], P[i]);
+        b.subVectors(P[k], P[i]);
+        if (c.crossVectors(a, b).lengthSq() >= 1e-13) this.ix.push(z + i, z + j, z + k);
+      };
     for (let j = 0; j < nv; j++)
       for (let i = 0; i < nu; i++) {
         const q = j * (nu + 1) + i,
@@ -447,23 +470,18 @@ class SB extends GB {
           W.push(w(p, 0, 0));
           A.push(uv(p, q));
         }
-    const put = (i: number) => {
-      const p = P[i],
-        n = N[i],
-        q = C[i];
-      this.pos.push(p.x, p.y, p.z);
-      this.nor.push(n.x, n.y, n.z);
-      this.col.push(q[0], q[1], q[2]);
-      this.emi.push(0);
-      this.wt(W[i]);
-      this.am.push(A[i][0], A[i][1], m, 0);
-    };
-    const quad = (a: number, b: number, c: number, d: number, up: boolean) => {
-      if (a < 0 || b < 0 || c < 0 || d < 0) return;
-      if (!up) [b, d] = [d, b];
-      if (P[a].distanceToSquared(P[c]) < P[b].distanceToSquared(P[d])) [a, b, c, a, c, d].forEach(put);
-      else [a, b, d, b, c, d].forEach(put);
-    };
+    const z = this.vrcholy(P, N, C, W, A, m, 0, 0),
+      quad = (a: number, b: number, c: number, d: number, up: boolean) => {
+        if (a < 0 || b < 0 || c < 0 || d < 0) return;
+        if (!up) [b, d] = [d, b];
+        const kratsi = P[a].distanceToSquared(P[c]) < P[b].distanceToSquared(P[d]);
+        a += z;
+        b += z;
+        c += z;
+        d += z;
+        if (kratsi) this.ix.push(a, b, c, a, c, d);
+        else this.ix.push(a, b, d, b, c, d);
+      };
     for (let k = 1; k < nz - 1; k++)
       for (let j = 1; j < ny - 1; j++)
         for (let i = 1; i < nx - 1; i++) {
@@ -544,8 +562,10 @@ class SB extends GB {
     return this;
   }
   done(skin: boolean) {
+    this.rada();
     const g = super.build(),
       F = THREE.Float32BufferAttribute;
+    g.setIndex(this.ix);
     g.setAttribute('am', new F(this.am, 4));
     if (skin) {
       g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(this.bi, 4));
@@ -809,7 +829,13 @@ const defs = (l: Look): Required<Look> => {
     povlak: l.povlak,
     znak: l.znak,
     strih: l.strih,
-    vous: l.vous
+    vous: l.vous,
+    stup: l.stup,
+    zb: l.zb,
+    nese: l.nese,
+    hudba: l.hudba,
+    pod: l.pod,
+    vek: l.vek
   };
 };
 function style(l: Required<Look>) {
@@ -854,7 +880,8 @@ function style(l: Required<Look>) {
     ak: l.col.akcent,
     ruk: l.rukavice,
     pov: l.povlak,
-    znak: l.znak
+    znak: l.znak,
+    stup: l.stup
   };
 }
 export type Sty = ReturnType<typeof style>;
@@ -1909,6 +1936,7 @@ function buildHuman(S: Sty, det: number) {
       );
   }
   if (S.znak) znaky(g, S, D, H);
+  if (S.stup) vystroj(g, S, D, H);
   const sph = [
     [0, 1.63, 0, 0.1],
     [0, 1.36, 0, 0.15],
@@ -3870,6 +3898,10 @@ export interface Ctx {
   sd: number;
   spd: number;
   /** jak moc právě žhne cigareta */ zar?: number;
+  /** jak je roztažený měch */ mech?: number;
+  /** kde je právě list lopaty nebo sněhová koule */ list?: [number, number, number];
+  /** rány při práci a kde byl cyklus minule */ rany?: number;
+  mu?: number;
   /** umírá vleže */ lezi?: boolean;
   ph: number;
   /** věc v ruce */ nt?: Nastroj | null;
@@ -4400,7 +4432,8 @@ const HUMAN: Record<Anim, (P: Pose, t: number, k: number, c: Ctx) => void> = {
   hreje,
   kouri,
   prace,
-  spi
+  spi,
+  ...KONANI
 };
 const DUR: Partial<Record<Anim, number>> = { attack: 0.74, shoot: 0.42, hit: 0.46, die: 1.25 };
 /** O kolik se hlava zakloní, aby byl obličej pod pokrývkou vidět i shora. */ const KLON: Record<string, number> = {
@@ -4622,6 +4655,7 @@ const BEAST: Partial<Record<Anim, (P: Pose, t: number, k: number, c: Ctx) => voi
 const pohyby = (k: string) => {
   const t = { ...BEAST, ...zver(k)?.pohyb };
   t.hreje = t.kouri = t.prace = t.idle;
+  for (const c in KONANI) t[c as Cinnost] = t.idle;
   t.shoot = t.attack;
   t.spi ||= t.sit;
   return t;
@@ -4779,18 +4813,45 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
       return sk[i];
     };
 
-  // rekvizity činností: kladívko do pravé pěsti, cigareta s uhlíkem do levé
-  const rek: [string, THREE.Mesh][] = [];
+  // rekvizity činností a věci, které člověk nese: do pravé pěsti, do levé, na hrudník, nebo na zem vedle něj
+  const rek: [string, THREE.Mesh, Rek?][] = [];
   let leva: THREE.Group | null = null,
+    hrud: THREE.Group | null = null,
     uh: THREE.Mesh | null = null,
     rekA = '';
-  const spicka = () => {
-    const T = an === 'prace' ? TOOL.kladivko : L.hand ? TOOL[L.hand] : null;
-    hand.position.set(...(T ? T.tip : ([0, 0, 0.03] as [number, number, number])));
+  const doLeve = () => {
+    if (!leva) {
+      leva = new THREE.Group();
+      leva.position.copy(GRIP[1]);
+      leva.quaternion.copy(RZa[1]).multiply(RX90);
+      bones[ULA + 2].add(leva);
+    }
+    return leva;
   };
-  const rekvizity = (a: string) => {
-    if (a === rekA) return;
-    rekA = a;
+  const naHrud = () => {
+    if (!hrud) {
+      hrud = new THREE.Group();
+      hrud.position.copy(PIV[CHE]).negate();
+      bones[CHE].add(hrud);
+    }
+    return hrud;
+  };
+  /** Čím ruce zrovna vládnou: nástroj činnosti, nebo vlastní věc. */
+  const nastroj = () => {
+    const T = nastrojK(an) || (L.hand && !schova(an) ? TOOL[L.hand] : null);
+    ctx.nt = T;
+    ctx.cls = T ? T.cls : '';
+    return T;
+  };
+  const spicka = () => {
+    const T = nastroj(),
+      t = an === 'prace' ? TOOL.kladivko : T;
+    hand.position.set(...(t ? t.tip : ([0, 0, 0.03] as [number, number, number])));
+  };
+  const rekvizity = (a: Anim | '') => {
+    const klic = a && [a, neseTed(a, L.nese) ? L.nese + L.seed : '', L.pod, L.hudba].join();
+    if (klic === rekA) return;
+    rekA = klic;
     uh = null;
     for (const [k, m] of rek.splice(0)) {
       m.removeFromParent();
@@ -4813,15 +4874,19 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
     };
     if (a === 'prace') dej('tool|kladivko', grip, TOOL.kladivko.b, true);
     if (a === 'kouri') {
-      if (!leva) {
-        leva = new THREE.Group();
-        leva.position.copy(GRIP[1]);
-        leva.quaternion.copy(RZa[1]).multiply(RX90);
-        bones[ULA + 2].add(leva);
-      }
-      dej('rek|cigareta', leva, cigareta);
-      uh = dej('rek|uhlik', leva, uhlik);
+      dej('rek|cigareta', doLeve(), cigareta);
+      uh = dej('rek|uhlik', doLeve(), uhlik);
       uh.position.set(...UHLIK);
+    }
+    if (a) {
+      const T = nastrojK(a);
+      if (T) dej('konani|' + a, grip, T.b, true);
+      for (const r of rekvizityK(a, L)) {
+        const m = dej('rek|' + r.k, r.kam === 'prava' ? grip : r.kam === 'leva' ? doLeve() : r.kam === 'hrud' ? naHrud() : rig, r.b, r.stin);
+        if (r.p) m.position.set(...r.p);
+        if (r.r) m.rotation.set(r.r[0], r.r[1], r.r[2], 'YXZ');
+        rek[rek.length - 1][2] = r;
+      }
     }
     spicka();
   };
@@ -4835,7 +4900,8 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
       mesh.geometry = take(key, () => (quad ? (zver(L.kind)?.stav ?? (L.kind === 'krysa' ? buildBeast : buildDog))(st, det) : buildHuman(st, det)));
     }
     const h = quad ? null : L.hand,
-      k = h ? 'tool|' + h : '';
+      zb = L.zb,
+      k = h ? 'tool|' + h + (zb ? '|' + [zb.q, zb.kr, zb.jm].join() : '') : '';
     if (k !== tk) {
       if (tool) {
         grip.remove(tool);
@@ -4848,6 +4914,7 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
           take(k, () => {
             const g = new SB(3);
             TOOL[h].b(g);
+            if (zb) ozdob(g, h, zb);
             return g.done(false);
           }),
           mat2
@@ -4858,10 +4925,9 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
       }
     }
     if (!quad) {
-      const T = h ? TOOL[h] : null;
+      bones[HEA].scale.setScalar(hlavaVeku(L));
+      rekvizity(an);
       spicka();
-      ctx.cls = T ? T.cls : '';
-      ctx.nt = T;
     }
     mat.a.uSeed.value = (L.seed * 0.7548) % 1;
     mat.a.uTv.value = !quad && L.face === 'static' ? 1.3 : 0;
@@ -4905,7 +4971,7 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
       T.set(s * P[a], P[a + 1], P[a + 2])
         .applyQuaternion(Qc)
         .add(S);
-      const lg = i && P[LG] > 0 && L.hand && TOOL[L.hand].lg,
+      const lg = i && P[LG] > 0 && ctx.nt?.lg,
         ty = !!ctx.nt?.ty,
         J = B[b + 1].position,
         po = P[a + 7];
@@ -5044,6 +5110,22 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
         .multiply(E(0.12 * sin(time * 3.1), 0, 0.15 * sin(time * 2.3), qc));
       hand.position.set(0, -0.1, 0);
     }
+    for (const [, m, r] of rek) {
+      if (!r) continue;
+      if (r.visi) {
+        // visí rovně dolů a s krokem se zhoupne
+        const jde = an === 'walk' || an === 'run';
+        m.parent!.getWorldQuaternion(qa);
+        root.getWorldQuaternion(qb);
+        m.quaternion
+          .copy(qa.invert())
+          .multiply(qb)
+          .multiply(
+            E((jde ? 0.11 : 0.02) * sin(jde ? ctx.ph * 4 * PI : time * 1.7), 0, (jde ? 0.05 : 0.015) * sin(jde ? ctx.ph * 2 * PI : time * 1.3), qc)
+          );
+      }
+      r.hyb?.(m, time, ctx);
+    }
   }
   const PB = quad ? [bFR, bFL, bHR, bHL].map(b => limbBind(piv[b], piv[b + 1], piv[b + 2], b < bHR && !dim!.kol ? V3(0, 0, -1) : V3(0, 0, 1))) : [],
     PO = quad ? [bFR, bFL, bHR, bHL].map(b => piv[b + 2]) : [];
@@ -5113,6 +5195,7 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
   Object.assign(A, {
     root,
     look: { ...L },
+    rany: 0,
     height: 1.75,
     hand,
     play(a: Anim, q: { speed?: number; once?: () => void } = {}) {
@@ -5145,13 +5228,26 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
       } else time += dt * ctx.spd;
       const k = d ? min(1, time / d) : 0;
       table[an](tgt, d && an === 'die' ? min(time, d) : time, k, ctx);
+      if (!quad) {
+        if (neseTed(an, L.nese)) drziNese(tgt, time, ctx, an);
+        if (L.vek) vekPozy(tgt, ctx, an);
+        A.rany = ctx.rany || 0;
+      }
       if (!quad && an !== 'die' && an !== 'search' && an !== 'spi') tgt[NP] -= KLON[L.head] ?? 0.04;
       fade = min(1, fade + dt / fadeT);
       const f = smooth(fade);
       if (f < 1) for (let i = 0; i < NP_; i++) cur[i] = lerp(from[i], tgt[i], f);
       else cur.set(tgt);
-      if (tool && ctx.cls === 'mol' && an === 'attack') tool.visible = k < 0.5;
-      if (tool && (an === 'hreje' || an === 'prace' || an === 'spi' || (an === 'search' && ctx.nt?.ty))) tool.visible = false;
+      if (tool)
+        tool.visible = !(
+          (ctx.cls === 'mol' && an === 'attack' && k >= 0.5) ||
+          an === 'hreje' ||
+          an === 'prace' ||
+          an === 'spi' ||
+          schova(an) ||
+          neseTed(an, L.nese) ||
+          (an === 'search' && ctx.nt?.ty)
+        );
       if (uh) uh.scale.setScalar(0.85 + 0.95 * (ctx.zar || 0) + 0.1 * sin(time * 9));
       hem = quad ? 0 : 0.93 - CUT[L.body].rows[0][0];
       quad ? solveBeast(cur) : solveHuman(cur, dt);
@@ -5166,7 +5262,8 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
       }
     },
     setLook(l: Partial<Look>) {
-      L = defs({ ...L, ...l, kind: L.kind });
+      // kdo sáhne po zbrani, ten odloží, co nesl
+      L = defs({ ...L, ...(l.hand ? { nese: undefined } : {}), ...l, kind: L.kind });
       ctx.l = L;
       dress();
     },
@@ -5342,4 +5439,5 @@ export const LOOKS: Record<string, Look> = {
 export { SB, V3, ss, gs, n3, f3, lin, mixc, mul, tone, dark, curve, tab, trim, gun };
 export { wT, wC, wN, wA, wL, HC, HR, PEL, SPI, CHE, HEA, URA, ULA, THR, THL, SKI, SKJ, HIPX, shP, arD, AA, CUT };
 export { RX, RY, RZ, RP, RW, RR, RS, HX, HY, HZ, HP, HW, HRo, SP, SW, SR, CP, CW, CR, NP, NW, NR, NS, AR, AL, LR, LL, LG, JW, TW, TU, ANY };
-export { kf, n1, set, stand, hold, gait, paw, HUMAN };
+export { kf, n1, set, stand, hold, gait, paw, HUMAN, TOOL };
+export { sedne } from './konani';

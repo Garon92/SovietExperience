@@ -1,15 +1,18 @@
 // Lidé: kdo to je, co si o hráči myslí a jak se zachová. povaha + město + pověst + poslední zážitek + kostka.
+import { recNaDojem } from './dojem';
+import { oken } from './obyvatele';
 import { rng, Rng, R, clamp, hash } from '../core/rng';
 import { S, St, Clovek, mk, add, mod, has, cityS, it, stranka, um, povol, krajS, maJm } from '../core/state';
 import { LOOT } from '../data/items';
 import { DOVN, Dov, POV } from '../data/postava';
 import { RYS, RYSY, PRANI, TAJ, PRN, TJ, CO_CHCE, LEKY_CHCE, PRACE, MLADI, PAMET, ODP, Sklon, Rys } from '../data/lide';
 import { jmeno } from '../data/jmena';
-import { tvarLidi, LIDI } from '../render/portret/lide';
+import { tvarKraje, tvarLidi } from '../render/portret/lide';
 import { CITIES, MESTO } from '../data/cities';
 import { ohni, mn } from '../core/rod';
 import type { Npc } from './people';
 import { misto, obecM } from '../data/mista';
+import { povidaSe } from './smery';
 /** {muž|žena} podle mluvčího, [muž|žena] a {o} podle hráče. */
 export const veta = (t: string, f: boolean, co = '') =>
   ohni(t)
@@ -26,6 +29,8 @@ const VEK = [
   [43, 60],
   [62, 79]
 ];
+/** Do které ze čtyř skupin věk patří: 0 mladý až 3 starý. */
+export const vekSk = (v: number) => (v < 26 ? 0 : v < 42 ? 1 : v < 61 ? 2 : 3);
 /** Věk, jak ho řekne ten, kdo člověka jen vidí: „kolem třiceti“, „něco přes čtyřicet“. */
 export function odOka(vek: number): string {
   if (vek < 20) return 'sotva dvacet';
@@ -52,8 +57,7 @@ function noveJmeno(id: string, kraj: string, f: boolean, r: Rng): string {
 }
 /** Vylosuje člověka: tvář, jméno podle kraje, dvě až tři povahy, přání a každému čtvrtému tajemství. */
 export function novyClovek(id: string, r: Rng, kraj: string, o: { obchod?: boolean; tvar?: number } = {}): Clovek {
-  const jih = ['kavkaz', 'asie', 'kazach'].includes(kraj),
-    por = o.tvar ?? (jih && r.ch(0.75) ? r.int(LIDI - 48, LIDI - 1) : r.int(0, LIDI - 49)),
+  const por = o.tvar ?? tvarKraje(kraj, r),
     t = tvarLidi(por),
     f = !!t.zena,
     [a, b] = VEK[t.vek || 0],
@@ -94,6 +98,12 @@ export const mestoMa = { byty: true, domov: true };
 /** Přání, na která jsou potřeba byty nebo hráčův domov. V osadě o třech chalupách by nešla splnit. */
 export const nesplnitelne = (id?: string) =>
   (!mestoMa.byty && ['vzkaz', 'najit', 'svetlo', 'klid'].includes(id || '')) || (!mestoMa.domov && id === 'svetlo');
+/** Města kraje kromě toho, kde hráč zrovna je. Moskva je v kraji sama: odtud se chce kamkoliv. */
+const jinam = (kraj: string) => {
+  const tu = S?.city?.split(/[~#]/)[0],
+    L = CITIES.filter(m => m.kraj === kraj && m.id !== tu);
+  return L.length ? L : CITIES.filter(m => m.id !== tu);
+};
 export function dejPrani(c: Clovek, r: Rng) {
   const W: Record<string, number> = {
     vec: 26,
@@ -118,9 +128,9 @@ export function dejPrani(c: Clovek, r: Rng) {
       : id === 'lek'
         ? r.pick(LEKY_CHCE)
         : id === 'domu'
-          ? r.pick(CITIES.filter(m => m.kraj === c.kraj && m.id !== S?.city?.split(/[~#]/)[0])).id
+          ? r.pick(jinam(c.kraj)).id
           : id === 'svetlo'
-            ? String(Math.max(3, (S ? cityS()?.own.length || 1 : 1) + r.int(2, 4)))
+            ? String(Math.max(3, (S && cityS() ? oken(cityS()) || 1 : 1) + r.int(2, 4)))
             : id === 'dluh'
               ? String(r.int(3, 9) * 5)
               : id === 'pomsta'
@@ -246,7 +256,7 @@ export function ochota(n: Npc, co: 'nabor' | 'hrozba' | 'tajemstvi' | 'karty' | 
     P('co si o tobě myslí', c.vz * 0.55 + n.mood * 6);
     P('pověst', povestM() * 0.3 + povestK() * 0.15);
     P('hlad ve městě', hlad);
-    P('světla', Math.min(18, cityS().own.length * 1.5));
+    P('světla', Math.min(18, oken(cityS()) * 1.2));
     if (c.prani === 'prace') z.push(['hledá práci', 45]);
     if (povol('ucitel') && c.vek < 28) z.push(['učíš mladé', 15]);
   } else if (co === 'hrozba') {
@@ -305,7 +315,11 @@ export const kostka = (c: Clovek) => R.f(-1, 1) * (maRys(c, 'blazen') ? 55 : 20)
 export function pozdrav(c: Clovek): string {
   const m = [...c.pam].reverse().find(([k]) => PAMET[k]);
   if (m && R.ch(0.75)) return veta(R.pick(PAMET[m[0]]), c.f);
+  const d = recNaDojem();
+  if (d) return veta(d, c.f);
   if (povestM() < -25 && R.ch(0.5)) return veta(R.pick(PAMET.slyselz), c.f);
+  const s = povidaSe(c.id);
+  if (s) return veta(s, c.f);
   if (povestM() > 30 && R.ch(0.3)) return veta(R.pick(PAMET.slysel), c.f);
   const x = RYS[R.pick(c.rysy)] as Rys;
   return veta(R.pick(x.rec), c.f);

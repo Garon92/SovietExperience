@@ -110,7 +110,7 @@ export function makeGround(sp: Splat, bi: Biome, voda: [number, number, number, 
       ${
         voda.length
           ? led
-            ? `{ float ld=smoothstep(.5,-.3,vD); float pr=smoothstep(.022,.0,abs(vn(W*.17+3.)-.5))+smoothstep(.016,.0,abs(vn(W*.41+31.)-.5))*.7+smoothstep(.02,.0,abs(vn(W*.9+11.)-.5))*.25; vec3 li=mix(vec3(.20,.31,.37),vec3(.33,.45,.50),n2.r)*(.85+.3*n3.g); li=mix(li,vec3(.60,.70,.75),clamp(pr,0.,1.)*.7); float zs=smoothstep(.45,.72,dr*.7+n1.r*.45); li=mix(li,sc,zs*.85); q=mix(q,li,ld); gGl=mix(gGl,(1.-zs)*.9,ld); gH=mix(gH,zs*.05-pr*.02,ld); float kr=smoothstep(1.6,.0,abs(vD-.4)); q=mix(q,sc*.92,kr*.55*uSn); gH+=kr*.12; }`
+            ? `{ float ld=smoothstep(.5,-.3,vD); float pr=smoothstep(.022,.0,abs(vn(W*.17+3.)-.5))+smoothstep(.016,.0,abs(vn(W*.41+31.)-.5))*.7+smoothstep(.02,.0,abs(vn(W*.9+11.)-.5))*.25; vec3 li=mix(vec3(.085,.165,.215),vec3(.19,.31,.37),n2.r)*(.85+.3*n3.g); li=mix(li,vec3(.60,.72,.78),clamp(pr,0.,1.)*.75); float zs=smoothstep(.60,.84,dr*.7+n1.r*.45); li=mix(li,sc,zs*.8); q=mix(q,li,ld); gGl=mix(gGl,(1.-zs)*.9,ld); gH=mix(gH,zs*.05-pr*.02,ld); float kr=smoothstep(1.6,.0,abs(vD-.4)); q=mix(q,sc*.92,kr*.55*uSn); gH+=kr*.12; }`
             : `{ float br=smoothstep(3.4,.0,vD); q=mix(q,cD*(.42+.3*n3.g),br*.8); gH-=br*br*.25; gGl=max(gGl,smoothstep(1.2,.0,vD)*.35); }`
           : ''
       } q*=1.-smoothstep(4.,60.,out1)*.5; diffuseColor.rgb=q;`

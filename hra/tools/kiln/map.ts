@@ -1,4 +1,4 @@
-// Zkušebna mapy: /tools/kiln/map.html?here=vorkuta&v=vorkuta:1,inta:.4&known=…&sel=…&at=město (at = kam se podívat)
+// Zkušebna mapy: /tools/kiln/map.html?here=vorkuta&v=vorkuta:1,inta:.4&sel=…&at=město (at = kam se podívat)
 import { createWorldMap, kmBetween, MapState } from '../../src/map/worldmap';
 import { CITIES } from '../../src/data/cities';
 const q = new URLSearchParams(location.search),
@@ -13,7 +13,7 @@ const visited: Record<string, number> = Object.fromEntries(
       return [a, +(b ?? 1)];
     })
 );
-const st: MapState = { here: q.get('here') || 'vorkuta', visited, known: q.has('known') ? q.get('known')!.split(',').filter(Boolean) : undefined };
+const st: MapState = { here: q.get('here') || 'vorkuta', visited };
 w.picks = [];
 w.t0 = performance.now();
 w.map = createWorldMap(host, {

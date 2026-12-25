@@ -1,4 +1,5 @@
 // Sliby: co hráč komu slíbil, jak daleko je a co za to dostane, až člověk přijde poděkovat.
+import { oken } from './obyvatele';
 import { popisUkol, ukolCs } from './adresa';
 import type { Hra } from './base';
 import { S, Clovek, Ukol, St, mk, add, spend, has, it, dayN, clamp, stat, cityS } from '../core/state';
@@ -109,7 +110,7 @@ export const vUkolech = {
   den(G: Hra) {
     for (const u of L()) {
       if (u.hot) continue;
-      if (u.k === 'svetlo' && cityS().own.length >= u.n && u.mesto === S.city) splnen(G, u);
+      if (u.k === 'svetlo' && oken(cityS()) >= u.n && u.mesto === S.city) splnen(G, u);
       if (u.k === 'klid' && u.mesto === S.city && Object.values(G.c.houses).some(h => h.mine && h.klid > 70)) splnen(G, u);
       if (u.do && dayN() > u.do) {
         S.ukoly = L().filter(x => x !== u);

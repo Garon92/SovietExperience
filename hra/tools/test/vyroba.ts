@@ -16,13 +16,15 @@ import {
   STUPEN_PASU,
   V,
   GAP,
+  KONTEJNER,
   PASY
 } from '../../src/data/vyroba';
+import { KRAJOVE } from '../../src/data/krajove';
 import { davek, cil, zarad, zacni, vyndej, cesta, maVyz, stupenN } from '../../src/game/vyzkum';
 import { STROJE } from '../../src/world/stroje';
 import { makeEstate } from '../../src/world/estate';
 import { Yard, DIR } from '../../src/game/yard';
-import { newSave, S, has, add, mk } from '../../src/core/state';
+import { newSave, S, has, add, mk, dayN } from '../../src/core/state';
 let bad = 0,
   ok = 0;
 const T = (n: string, v: boolean, x: any = '') => {
@@ -44,8 +46,9 @@ for (const [k, d] of Object.entries(STAVBY)) {
     for (const [i] of r.in) T('surovina ' + i, !!ITEMS[i], k);
     if (!r.out) continue;
     T('výrobek ' + r.out, !!ITEMS[r.out], k);
+    if (r.b) T('vedlejší produkt ' + r.b[0], !!ITEMS[r.b[0]], k);
     const a = sum(r.in),
-      b = val(r.out) * r.n,
+      b = val(r.out) * r.n + (r.b ? sum([r.b]) : 0),
       m = a ? b / a : 0;
     rady.push(
       `${k.padEnd(12)}${(r.in.map(q => q[1] + '×' + q[0]).join(' + ') || '—').padEnd(44)} → ${(r.n + '×' + r.out).padEnd(14)} ${a ? '×' + m.toFixed(2) : '     '}  ${((b - a) / r.t).toFixed(2)} ₽/s`
@@ -56,9 +59,8 @@ for (const [k, d] of Object.entries(STAVBY)) {
 }
 if (process.argv.includes('-v')) console.log(rady.join('\n'));
 // ——— výzkum: strom bez smyček a s dosažitelnou cenou ———
-// co jde sehnat jinak než výrobou: z trhu, z domů nebo z rozebraných krámů
-const DOVOZ = new Set(['ropa', 'guma', 'bavlna', 'drevo', 'latka', 'sul', 'obili', 'maso', 'ryba']),
-  // hliník a titan leží jen v některých krajích a raketa bez nich není
+// co jde sehnat jinak než výrobou: z trhu, z domů nebo z rozebraných krámů. Krajové věci přivezeš z cest
+const DOVOZ = new Set(['ropa', 'guma', 'bavlna', 'drevo', 'latka', 'sul', 'obili', 'maso', 'ryba', ...KRAJOVE.map(k => k.vec)]),
   hotovo = new Set<string>(),
   umi = () => {
     // co jde opravdu složit: ne jen že stroj existuje, ale že má z čeho
@@ -68,7 +70,10 @@ const DOVOZ = new Set(['ropa', 'guma', 'bavlna', 'drevo', 'latka', 'sul', 'obili
       for (const d of Object.values(STAVBY)) {
         if (d!.v && !hotovo.has(d!.v)) continue;
         for (const r of d!.recs || [])
-          if (r.out && (!r.v || hotovo.has(r.v)) && (!TEZKE.includes(r.out) || hotovo.has('tezke')) && r.in.every(q => o.has(q[0]))) o.add(r.out);
+          if (r.out && (!r.v || hotovo.has(r.v)) && (!TEZKE.includes(r.out) || hotovo.has('tezke')) && r.in.every(q => o.has(q[0]))) {
+            o.add(r.out);
+            if (r.b) o.add(r.b[0]);
+          }
       }
     }
     return o;
@@ -168,6 +173,7 @@ const Y = new Yard(city, E),
     S.store.length = 0;
     Y.y.m = [];
     Y.y.b = [];
+    Y.y.tr = [];
     Y.y.made = {};
     Y.index();
   },
@@ -178,7 +184,7 @@ const Y = new Yard(city, E),
 void line;
 // každý stroj: suroviny ze skladu přes výdej, výrobek do skladu, proud z agregátu
 for (const [k, d] of Object.entries(STAVBY)) {
-  if (!d!.recs || ['rypadlo', 'kotel', 'agregat', 'turbo'].includes(k)) continue;
+  if (!d!.recs || ['rypadlo', 'kotel', 'agregat', 'turbo', 'teplarna', 'pochoden', 'cajovna', 'rampa'].includes(k)) continue;
   Y.umim(d!.recs).forEach((r, i) => {
     cisto();
     Y.env = { vitr: 0.6, T: -5, led: false, snih: true, obd: 2 };
@@ -186,7 +192,7 @@ for (const [k, d] of Object.entries(STAVBY)) {
       h = STROJE[k as keyof typeof STROJE].d;
     M(k, 40, 40, { rec: i });
     r.in.forEach(([q], j) => {
-      add(S.store, mk(q, 60));
+      add(S.store, mk(q, Math.max(60, Math.ceil((130 / r.t) * r.in[j][1]))));
       M('vydej', 40 + (j % w), j < w ? 39 : 40 + h, { f: q });
     });
     M('sklad', 40 + w, 40);
@@ -236,6 +242,8 @@ T('stupně', STUPNE.length === 3);
 cisto();
 city.haly = { [E.home.b + '/' + E.home.sec]: { k: 'dilna', rec: 0, n: 3, p: 0, mistr: 'x' } };
 city.crew = [{ id: 'x', lvl: 2 }];
+// tři patra chtějí šest lidí: kdo je nemá, tomu hala jede pomaleji
+city.lidi = 40;
 const en = E.entries.find(e => e.b === E.home.b && e.sec === E.home.sec)!;
 add(S.store, mk('ocel', 40));
 M('sloup', en.out[0] + 3, en.out[1] + 3);
@@ -289,10 +297,11 @@ T('zbourání vrátí i rozdělanou várku', vsaz > 0 && has(S.store, 'srot') - 
 // zkušenost jen za rekord
 T('rekord jen jednou', Y.rekord('zkouska', 1) && !Y.rekord('zkouska', 1) && Y.rekord('zkouska', 2));
 // ——— továrna 2 ———
+/** Milisekundy práce procesoru, ne hodin: na zatíženém počítači by jinak propadla i rychlá továrna. */
 const cas = (f: () => void) => {
-  const t = performance.now();
+  const t = process.cpuUsage().user;
   f();
-  return performance.now() - t;
+  return (process.cpuUsage().user - t) / 1000;
 };
 // rychlost pásů: kolik uveze za minutu
 const uveze = (l: 0 | 1 | 2) => {
@@ -393,14 +402,14 @@ const uveze = (l: 0 | 1 | 2) => {
   const vr = M('vrt', 40, 40);
   Y.vyber(
     vr,
-    Y.recs(vr).findIndex(r => r.out === 'ropa')
+    Y.recs(vr).findIndex(r => r.out === 'surova')
   );
   for (let x = 42; x < 50; x++) Y.trubka(x, 40);
   for (let z = 38; z < 44; z++) Y.lay(45, z, 2);
   const ra = M('rafinerie', 50, 40);
   Y.vyber(
     ra,
-    Y.recs(ra).findIndex(r => r.out === 'bakelit')
+    Y.recs(ra).findIndex(r => r.out === 'bakelit' && r.in[0][0] === 'surova')
   );
   M('sklad', 53, 40);
   M('sloup', 50, 43);
@@ -420,6 +429,173 @@ const uveze = (l: 0 | 1 | 2) => {
   Y.trubkaPryc(44, 40);
   T('přerušené potrubí jsou dva kusy', Y.trub.length === 2, Y.trub.length);
 }
+// ——— stroje krajů ———
+{
+  const agr = (x: number, z: number) => {
+      M('sloup', x, z);
+      M('agregat', x + 2, z, { in: { ropa: 80 } });
+    },
+    rec = (m: any, i: string, z?: string) =>
+      Y.vyber(
+        m,
+        Y.recs(m).findIndex(r => r.out === i && (!z || r.in[0][0] === z))
+      );
+  // koksovna: dehet nemá kam téct, tak se zastaví; s pochodní i se skladem jede dál
+  const koks = (kam: '' | 'sklad' | 'pochoden') => {
+    cisto();
+    const m = M('koksovna', 40, 40, { in: { vorkut: 9 } });
+    M('vydej', 39, 40, { f: 'vorkut' });
+    add(S.store, mk('vorkut', 400));
+    for (let x = 43; x < 47; x++) Y.lay(x, 40, 1);
+    M('sklad', 47, 40);
+    if (kam === 'sklad') M('sklad', 40, 42);
+    if (kam === 'pochoden') {
+      for (let x = 40; x < 45; x++) Y.trubka(x, 42);
+      M('pochoden', 45, 42);
+    }
+    Y.index();
+    Y.run(240);
+    return [Y.y.made['>koks'] || 0, m.ob || 0, Y.rt.get(m)!.st + Y.rt.get(m)!.miss, has(S.store, 'dehet')] as [number, number, string, number];
+  };
+  const k0 = koks(''),
+    k1 = koks('sklad'),
+    k2 = koks('pochoden');
+  T('bez odbytu dehtu se koksovna zastaví', k0[0] < 20 && k0[2] === 'plnodehet', k0);
+  T('sklad vedle dehet vezme', k1[0] > 80 && k1[3] > 40, k1);
+  T('pochodeň přebytek spálí', k2[0] > 80 && k2[3] === 0, k2);
+  // rafinerie: ropa jedním potrubím, mazut druhým rovnou do teplárny
+  cisto();
+  const ra = M('rafinerie', 40, 40);
+  rec(ra, 'ropa');
+  M('vydej', 39, 40, { f: 'surova' });
+  add(S.store, mk('surova', 600));
+  for (let x = 43; x < 48; x++) Y.trubka(x, 40);
+  M('sklad', 48, 40);
+  for (let x = 42; x < 48; x++) Y.trubka(x, 42);
+  const te = M('teplarna', 48, 42);
+  Y.vyber(
+    te,
+    Y.recs(te).findIndex(r => r.in[0][0] === 'mazut')
+  );
+  agr(38, 43);
+  Y.index();
+  Y.run(200);
+  const T2 = [Y.tr.get(43 * 1 + 40 * 1000)?.co, Y.tr.get(43 + 42 * 1000)?.co, te.in.mazut, Y.rt.get(te)!.st, Y.y.made['>ropa']];
+  T('každé potrubí drží svoje', Y.rt.get(te)!.st === 'jede' && (Y.y.made['>ropa'] || 0) > 60, T2);
+  T('teplárna dává proud', Y.vykon(te) >= 100, Y.vykon(te));
+  // elektrolýza: bez proudu lázeň ztuhne
+  cisto();
+  const el = M('elektrolyza', 40, 40, { in: { bauxit: 12, koks: 9 } });
+  for (const x of [44, 47, 50]) M('agregat', x, 44, { in: { ropa: 60 } });
+  M('sloup', 43, 43);
+  M('sklad', 43, 40);
+  Y.index();
+  let ztuhla = 0;
+  Y.hlas = (_m, co) => void (co === 'lazen' && ztuhla++);
+  Y.run(9);
+  const hl0 = Y.y.made.hlinik || 0;
+  for (const m of Y.y.m) if (m.k === 'agregat') m.in = {};
+  Y.run(80);
+  T('elektrolýza taví hliník', hl0 >= 2, hl0);
+  T('bez proudu lázeň ztuhne', ztuhla === 1 && el.p === 0, [ztuhla, el.p]);
+  // hlubinný vrt: ruda bez haldy
+  cisto();
+  const hv = M('hlubina', 40, 40, { in: { vrtak: 3 } });
+  rec(hv, 'ruda');
+  M('sklad', 42, 40);
+  agr(43, 43);
+  Y.index();
+  Y.run(60);
+  T('hlubinný vrt kope bez haldy', (Y.y.made['>ruda'] || 0) >= 24, Y.y.made);
+  // překladiště: náklad z trasy jde na pás, bez pásu do skladu
+  const prek = (pas: boolean) => {
+    cisto();
+    M('prekladiste', 40, 40);
+    if (pas) {
+      for (let x = 43; x < 47; x++) Y.lay(x, 41, 1);
+      M('sklad', 47, 41);
+    }
+    agr(40, 45);
+    Y.index();
+    Y.privez('caj', 30);
+    Y.run(60);
+    return has(S.store, 'caj');
+  };
+  T('překladiště vyloží na pás', prek(true) >= 28, prek(true));
+  T('překladiště bez pásu donese domů', prek(false) === 30, prek(false));
+  // kombajn: zaleje a sklidí pole kolem, z násypky na pás
+  const ur = (kom: boolean) => {
+    cisto();
+    for (let i = 0; i < 3; i++) M('pole', 40 + i * 5, 40, {});
+    for (const m of Y.y.m) rec(m, 'obili');
+    if (kom) {
+      M('kombajn', 45, 46);
+      for (let x = 48; x < 52; x++) Y.lay(x, 47, 1);
+      M('sklad', 52, 47);
+      agr(45, 51);
+      add(S.store, mk('voda', 300));
+    } else for (const m of Y.y.m) m.in.voda = 6;
+    Y.env = { vitr: 0.6, T: 12, led: false, snih: false, obd: 2 };
+    Y.index();
+    Y.run(240);
+    return [Y.y.made['>obili'] || 0, Y.y.m.reduce((a, m) => a + (m.k === 'pole' ? m.out : 0), 0)];
+  };
+  const u1 = ur(true);
+  T('kombajn sklízí tři pole', u1[0] > 60, u1);
+  Y.env = { vitr: 0.6, T: -5, led: false, snih: true, obd: 2 };
+  // rampa: jeden start za den
+  cisto();
+  const rp = M('rampa', 40, 40, { in: { kanystr: 6, srot: 12, sklo: 3 } });
+  agr(44, 44);
+  Y.index();
+  let starty = 0;
+  Y.hlas = (_m, co) => void (co === 'start' && starty++);
+  Y.run(300);
+  T('rampa vystřelí jednou denně', starty === 1 && rp.den === dayN(), [starty, rp.den]);
+  S.t += 1440;
+  Y.run(100);
+  T('druhý den znovu', starty === 2, starty);
+  Y.hlas = undefined;
+  // naplno: rychleji, ale s kouřem
+  const plny = (dor?: 1) => {
+    cisto();
+    const p = M('pec', 40, 40, { dor, in: { srot: 12, uhli: 9 } });
+    M('vydej', 40, 39, { f: 'srot' });
+    M('vydej', 41, 39, { f: 'uhli' });
+    add(S.store, mk('srot', 400));
+    add(S.store, mk('uhli', 400));
+    M('sklad', 42, 40);
+    Y.index();
+    Y.run(160);
+    return [Y.y.made.ocel || 0, Y.dym(p)];
+  };
+  const n0 = plny(),
+    n1 = plny(1);
+  T('naplno je rychlejší', n1[0] > n0[0] * 1.2, [n0, n1]);
+  T('naplno kouří víc', n1[1] > n0[1] * 2, [n0, n1]);
+  // přestavby
+  cisto();
+  const kap = Y.cap();
+  M('sklad', 40, 40, { pr: { ko: 2 } });
+  T('kontejnery na skladu', Y.cap() - kap === 60 + 2 * KONTEJNER, Y.cap() - kap);
+  T('plát vydrží víc', Y.hpMax({ k: 'pec', pr: { pl: 1 } }) > Y.hpMax('pec') * 2);
+  const pl0 = has(S.store, 'plat');
+  M('pec', 50, 40, { pr: { pl: 1 } });
+  Y.take(50, 40);
+  T('zbourání vrátí přestavbu', has(S.store, 'plat') === pl0 + 1);
+}
+// v každém kraji stojí první den jiný vrak a jde opravit tím, co je doma
+for (const k of KRAJOVE) {
+  cisto();
+  city.kraj = k.kraj;
+  Y.index();
+  Y.krajovyVrak();
+  const m = Y.y.m.find(m => m.kv);
+  T('vrak ' + k.kraj, !!m && m.k === k.vrak && m.hp === 0, Y.y.m.length);
+  if (!m) continue;
+  T('oprava vraku ' + k.kraj, JSON.stringify(Y.fixCost(m)) === JSON.stringify(k.dil), Y.fixCost(m));
+}
+city.kraj = 'zsibir';
 // moduly a rozhlas
 {
   const kolik = (mo?: string[], roz = false) => {

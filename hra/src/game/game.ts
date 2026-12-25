@@ -1,8 +1,17 @@
 // Hra: drží svět, hráče a čas. Každá akce stojí minuty; zbytek (boj, lidé, základna, UI) se k ní připojuje.
+import { partaNaDvore } from './sousede';
+import { lampyVchodu, oblecDomy } from './dum';
+import { odkryto } from './pristav';
+import { krokU, polozSvicku, uSvicky, uvodDen, uvodNalada, uvodAura, uvodTick, uvodTicho } from './uvod';
+import { okoliTick, zivyDvur, predDomem } from './okoli';
+import { bydli, oken, svetloOkna, tempoLidi } from './obyvatele';
 import { denniSvetlo } from '../world/paprsky';
-import { zij, vzbud, vstan, usadVenku, usadDoma } from './cinnost';
+import { hk, fk } from './klice';
+import { pohVKrabici } from './pohlednice';
+import { zij, vzbud, vstan, usadVenku, usadUCaje, usadDoma } from './cinnost';
 import { civilTick, rozpustSchovane, type Schovany } from './civil';
 import { hori, hreje, jeStanice, jeTreba, tady, topeni } from './stanice';
+import { hlasDvora, kabatyV, objevy, zacatekKraje, zapisKr } from './krajove';
 import { adresatN, bezAdresata } from './adresa';
 import { mestoMa } from './lide';
 import { hlasSrovnani } from '../ui/batoh';
@@ -16,6 +25,7 @@ import { CityView } from '../world/cityview';
 import { Vozy } from '../world/vozy';
 import { AUT } from '../data/auta';
 import { vezeCo } from './doprava';
+import { lampyVlaku, nadrazi, usadVlak } from './nadrazi';
 import { Floor, Flat, Room, MODRA } from '../world/interior';
 import { Level, P2, Box, Door, E_OPEN } from '../world/level';
 import { FH, Bld } from '../world/panelak';
@@ -85,8 +95,13 @@ import { dejUc, ucTik, zrusUc } from './ucinky';
 import { hod } from '../core/stesti';
 import { RADY } from '../data/boj';
 import { KRAJANE, DRUH } from '../data/nepratele';
+import { panUvod, ppmVeze, naladaVeze, tikVez, vezTed, vstupVez } from './moskva-vez';
+import { tikUlice } from './moskva-ulice';
+import { tikVystava, usadVystavu } from './moskva-vystava';
+import { naladaMetra, teploDole, tikMetro, vstupMetro } from './moskva-metro';
 import * as umim from './umim';
-import { podoba, naTelo } from './podoba';
+import { podoba, podobaVenku, naTelo } from './podoba';
+import { stupne, stupZbrane, uhneDojmu, vystrojSoupere } from './dojem';
 import { audio } from '../audio/audio';
 import type { Look } from '../render/actors';
 import './vzhledy';
@@ -94,23 +109,28 @@ import { POV, postavicka, SATY } from '../data/postava';
 import { Yard, ZABRANY } from './yard';
 import { sezona } from '../world/sezona';
 import { YardView } from '../world/yardview';
-import { dropProp, pokacProp } from '../world/estate';
+import { dropProp, klicVeci, odnes, pokacProp } from '../world/estate';
 import { STROMY } from '../data/vyroba';
 import type { Prop } from '../world/estate';
-import { mistoPro, ohne, opravRampu, pridej, zapal } from '../world/pridane';
+import { mistoPro, ohne, opravRampu, pridej, rozdelej, zapal } from '../world/pridane';
 import { obecM } from '../data/mista';
 import { SEFOVE } from '../data/nepratele';
 import { jeSidlo, sefCeka, sefUvod } from './sefove';
 import { hlavniZ } from './moc';
 import { plnovous } from './tvar';
 import { DOMY, bytyPatra, hloubka, jeByty, jeDum, obytny } from '../world/domy';
-import { postav, maDomov, prvni, jineObdobi } from './svet';
+import { postav, maDomov, prvni, jineObdobi, domov, jeDomov } from './svet';
 import { rozestav, smena } from './ulice';
+import { darPryc } from './kulisy';
+import { uHlasuZiji } from './hlasy';
+import { usad, hlidejHlas } from './uhlasu';
 import { naladaVenku, naladaUvnitr, tma, mokro, dohled, slunce, ohneHori } from './nebe';
 import { zivot, krok as krokV, dopad } from './zivot';
-import { svitMesta, zvukSveta } from './zvuk';
+import { prostor, svitMesta, zvukSveta } from './zvuk';
+import { dvereZvuk, krokCizi, krokZvuk } from './sluch';
 import { ctvrtTady } from './vynosy';
 import * as vliv from './vliv';
+import { silaD, tvrdost } from './sila';
 import { zajK } from './umeni';
 import { vidiK, dohledK, zizenK, teploK, smir, zareniK, blato } from './pravidla';
 import { obsad, oknoOcc, vDomku } from './obsazeni';
@@ -134,7 +154,7 @@ export interface UI {
   rules(h: House, no: number, after?: () => void): void;
   combat(on: boolean): void;
   dead(): void;
-  level(): void;
+  level(sama?: boolean): void;
   banner(a: string, b?: string): void;
   ctvrt(a: string, b: string): void;
   busy(ms: number, cs: string): Promise<boolean>;
@@ -142,10 +162,10 @@ export interface UI {
   goal(): void;
   /** ústav něco dokončil */ vyzkumHotov?(u: any): void;
   captured(k: string): void;
-  siren(q: { atk: number; def: number; n: number }, out: () => void, stay: () => void): void;
   flash(): void;
   situace(v: any, kde: any): Promise<void>;
   hrnec(): void;
+  /** vyfotí místo z pohlednice */ pohled(id: string): void;
   bag(): void;
   rest(): void;
   trh(tab?: any): void;
@@ -153,12 +173,14 @@ export interface UI {
   trafo(i: number): void;
   rampa(): void;
   auta(kdo?: string): void;
+  /** nádraží; nastoupit = klik na stojící vlak */ nadrazi(nastoupit?: boolean): void;
+  /** stěhování domova, rovnou s cílem */ stehovani(kam?: string): void;
   board(): void;
-  radio(): void;
+  radio(prvni?: boolean): void;
+  map(z?: any, id?: string): void;
 }
 export type Occ = 'nic' | 'najemnik' | 'najemnice' | 'dva' | 'lide' | 'lupici' | 'krysy' | 'psi' | 'marod' | 'domovnik';
-export const hk = (b: number, s: number) => b + '/' + s,
-  fk = (b: number, s: number, f: number, n: number) => [b, s, f, n].join('/');
+export { hk, fk };
 /** Příjmení na cedulku u dveří; dlužníka zná hráč jen křestním. */
 /** Kudy se na patro přišlo; „zpet“ = pokračuje se v uložené hře. */
 export type Kudy = 'domu' | 'vchod' | 'nahoru' | 'dolu' | 'zpet';
@@ -406,9 +428,10 @@ export class Game {
   private mesto(first = false) {
     const c = this.c;
     this.city = postav(c, first || prvni(c));
-    for (const [k, v] of Object.entries(c.gone || {})) if (/^p\d+$/.test(k)) (v === 2 ? pokacProp : dropProp)(this.city, +k.slice(1));
+    odnes(this.city, c.gone || {});
     ohne(this.city, ohneHori());
     this.adresy();
+    oblecDomy(this);
     mestoMa.byty = this.city.blds.some(obytny);
     mestoMa.domov = maDomov(c);
     this.yv?.dispose();
@@ -419,6 +442,7 @@ export class Game {
     this.yard = new Yard(c, this.city);
     this.yard.ja = () => (this.floor || !this.me ? null : [this.me.x, this.me.z]);
     this.yard.vozy3d = () => this.vozy?.pod() || [];
+    this.yard.hlas = (m, co) => hlasDvora(this as any, m, co);
     if (neu) this.starter();
     this.view = new CityView(this.e, this.city);
     this.yv = new YardView(this.e, this.yard, this.view.mask, this.city.biome.snow);
@@ -469,9 +493,40 @@ export class Game {
     this.street = [];
     this.spawnStreet();
   }
-  /** Tam, kde se hra otevírá: doma, nebo u vjezdu do města, kde hráč zatím nebydlí. */
+  /** Místo se změnilo hráči před očima: postaví se znovu a on zůstane stát, kde byl. */
+  obnovVen() {
+    if (this.floor || !this.me) return;
+    const { x, z, ry } = this.me;
+    this.packSeen();
+    druzinaPryc(this);
+    this.view.dispose();
+    this.mesto();
+    this.unpack(this.c.seen);
+    this.lit();
+    for (const u of this.street) u.dispose();
+    this.street = [];
+    this.units = this.street;
+    const L = this.city.lvl;
+    let kam: P2 = [x, z];
+    // kde teď něco stojí, tam se zůstat nedá
+    for (let r = 0; r < 14 && !L.free(...kam); r++)
+      for (let a = -r; a <= r && !L.free(...kam); a++)
+        for (let b = -r; b <= r && !L.free(...kam); b++) if (Math.max(Math.abs(a), Math.abs(b)) === r && L.free(x + a, z + b)) kam = [x + a, z + b];
+    this.naUlici(kam, ry);
+    this.spawnStreet();
+    this.look2();
+  }
+  /** právě dojel z cesty: domů se přichází z ulice, ať je vidět, že se tam svítí */ prijel = false;
+  /** Tam, kde se hra otevírá: doma, po návratu z cesty kus od domu, nebo u vjezdu do města, kde hráč zatím nebydlí. */
   domu() {
-    const b = this.c.base;
+    const b = this.c.base,
+      pred = this.prijel && predDomem(this);
+    if (pred) {
+      this.naUlici(pred.p, pred.ry);
+      this.spawnStreet();
+      this.look2();
+      return;
+    }
     if (maDomov(this.c)) {
       this.spawnStreet();
       this.enterFloor(b.b, b.sec, b.floor, 'domu');
@@ -495,6 +550,12 @@ export class Game {
     this.units = this.street;
     this.podzem(false);
     this.view.cut(null);
+    // co hráč mezitím opravil nebo kdo se nastěhoval, je vidět hned, jak vyjde ven
+    const jine = oblecDomy(this);
+    if (jine.length) {
+      this.view.prestav(jine);
+      this.lit();
+    }
     this.e.snowRect.value.set(0, 0, -1, -1);
     WU.uRez.value.set(0, 0, -1, -1);
     const o =
@@ -570,6 +631,12 @@ export class Game {
     this.view.rechunk(p);
     this.outLamps();
   }
+  /** Vyhaslé ohniště zase hoří a rozsvítí kus tmy kolem. */
+  rozdelejOhen(p: Prop) {
+    rozdelej(this.city, p);
+    this.view.rechunk(p);
+    this.outLamps();
+  }
   /** Změní pevné věci města, aniž by se do nich zapsaly stroje na dvoře. */
   bezDvora(f: () => void) {
     const L = this.city.lvl;
@@ -603,18 +670,19 @@ export class Game {
         return t > 0 && t < h && Math.abs(p.x - x - (p.z - z)) < 3.4 - (t / h) * 1.8;
       });
       if (!kryje) return;
-      (this.c.gone ||= {})['p' + i] = 1;
+      (this.c.gone ||= {})[klicVeci(E, i)] = 1;
       dropProp(E, i);
     });
   }
   /** První stroje na dvoře (jen v prvním městě). */ starter() {
     if (!prvni(this.c)) return;
     this.yard.starter();
+    zacatekKraje(this.c);
     this.vyhled();
     if (has(S.store, 'srot') + has(S.inv, 'srot') < 8) add(S.store, mk('srot', 8));
   }
   outLamps() {
-    if (!this.floor) this.e.lamps = [...this.city.lamps, ...this.yv.lamps, this.aura];
+    if (!this.floor) this.e.lamps = [...this.city.lamps, ...lampyVchodu(this), ...this.yv.lamps, ...lampyVlaku(this.city), this.aura];
   }
   /** Stroje překážejí v chůzi, zábrany jen cizím. */
   solids() {
@@ -624,6 +692,7 @@ export class Game {
     Y.pevne = this.base0[0];
     L.solid.set(this.base0[0]);
     L.low.set(this.base0[1]);
+    usadVlak(this.city);
     const s = (L.soft = L.soft?.fill(0) || new Uint8Array(L.solid.length));
     for (const m of Y.y.m) {
       const d = Y.def(m.k);
@@ -644,7 +713,9 @@ export class Game {
     const p = this.city.props[i];
     if (!p || p.off) return;
     if (STROMY.has(p.k)) this.view.skacej(p, this.me.px, this.me.pz, (x, z) => dopad(this, p.x, p.z, x, z));
-    (this.c.gone ||= {})['p' + i] = parez ? 2 : 1;
+    // co sem přišlo s hlasem nebo jako dárek, to příště stojí jinde nebo vůbec: pamatovat si číslo věci nemá smysl
+    if (p.dar) darPryc(p.dar);
+    else if (!p.hl && !p.sta) (this.c.gone ||= {})[klicVeci(this.city, i)] = parez ? 2 : 1;
     if (this.base0) {
       const L = this.city.lvl;
       L.solid.set(this.base0[0]);
@@ -667,15 +738,10 @@ export class Game {
       s = sezona(c.kraj || 'sever', o);
     this.yard.night = this.night() > 0.45;
     this.yard.env = { vitr: vitr(), T: temp(), led: !!this.city.led, snih: s.snih > 0.04, obd: o, spi: !s.rost };
+    zapisKr(this as any);
   }
   yspeed() {
-    return (
-      (1 + this.c.crew.filter(q => q.job === 'vyrabi').reduce((a, q) => a + 0.1 * platny(q), 0)) *
-      vliv.dvurV() *
-      zajK(this.c) *
-      (cesta('inzenyr') ? 1.2 : 1) *
-      prapor(this)
-    );
+    return (1 + tempoLidi(this.c)) * vliv.dvurV() * zajK(this.c) * kabatyV(temp()) * (cesta('inzenyr') ? 1.2 : 1) * prapor(this);
   }
   /** Vzhled hráče podle výbavy. */
   look(b: Look): Look {
@@ -696,6 +762,8 @@ export class Game {
       pack: q.zada ? naTelo(q.zada.i) : false,
       rukavice: !!q.ruce,
       vest: q.vesta ? naTelo(q.vesta.i) : false,
+      stup: stupne(q),
+      zb: stupZbrane(w),
       legs: !S.boots && this.floor ? 'papuce' : q.nohy ? (it(q.nohy).look as any) : b.legs
     };
   }
@@ -735,6 +803,11 @@ export class Game {
   }
   /** Kdo bydlí v bytě. Stejný výsledek pro modrá okna zvenku i pro patro uvnitř. */
   occ(b: number, sec: number, f: number, n: number): Occ {
+    const k = fk(b, sec, f, n);
+    return !this.c.own.includes(k) && bydli(this as any, k) ? 'lide' : this.occZaklad(b, sec, f, n);
+  }
+  /** Kdo by v bytě byl, kdyby se nikdo nenastěhoval. */
+  occZaklad(b: number, sec: number, f: number, n: number): Occ {
     const c = this.c,
       k = fk(b, sec, f, n);
     if (c.own.includes(k)) return 'nic';
@@ -744,6 +817,8 @@ export class Game {
       r = rng(hash(c.seed + '/kdo/' + k)),
       h = c.houses[hk(b, sec)];
     if (h?.mine) return 'nic';
+    // u hlasu nebydlí nikdo cizí: kde se svítí, tam jsou lidé z toho místa, jinak nanejvýš krysy
+    if (this.city.vlastni) return B.sv && !f && n === 1 && uHlasuZiji(c.id) ? 'lide' : r.ch(0.18) ? 'krysy' : 'nic';
     const flats = obytny(B),
       top = (B.top?.[sec] ?? B.floors) - 1;
     // do města, které svítí, se lidé vracejí
@@ -774,6 +849,8 @@ export class Game {
     const c = this.c,
       k = fk(b, s, f, n);
     if (c.own.includes(k)) return WARM;
+    if (this.city.vlastni) return this.city.blds[b].sv;
+    if (bydli(this as any, k)) return svetloOkna(k, c.seed) ?? WARM;
     // v obsazené budově pracují tvoji lidé
     if (c.houses[hk(b, s)]?.mine && f >= 0 && !obytny(this.city.blds[b])) return WARM;
     if (c.dead[k]) return;
@@ -787,13 +864,27 @@ export class Game {
   }
   /** Co se na patře svítí a topí. */
   private svetlaPatra(b: number, sec: number, f: number) {
-    return { proud: !!this.city.sviti, topi: hori(this), svetlo: (n: number) => this.svetloBytu(b, sec, f, n) };
+    return {
+      proud: !!this.city.sviti || !!this.c.houses[hk(b, sec)]?.el,
+      topi: hori(this) && !!this.c.stations.kamna,
+      bezProudu: this.bezProudu(b, sec),
+      novy: this.c.pristav?.some(p => p.b === b) ? (n: number) => !bydli(this as any, fk(b, sec, f, n)) : undefined,
+      svetlo: (n: number) => this.svetloBytu(b, sec, f, n)
+    };
+  }
+  /** Doma, kde ještě nikdo neopravil pojistky, svítí jen svíčka a kamna. */
+  private bezProudu(b: number, s: number) {
+    const c = this.c;
+    return c.id === domov() && !this.city.sviti && !c.stations.generator && !c.houses[hk(b, s)]?.el;
   }
   /** Jde do vchodu proud? Buď svítí město, nebo jsi tu pánem, nebo tu odkudsi teče do televize. */
   tece(b: number, s: number): boolean {
-    if (this.city.sviti || this.c.houses[hk(b, s)]?.mine) return true;
-    const B = this.city.blds[b];
-    for (let f = 0; f < (B.top?.[s] ?? B.floors); f++) for (const n of [1, 2]) if ([WARM, BLUE].includes(this.svetloBytu(b, s, f, n)!)) return true;
+    const h = this.c.houses[hk(b, s)],
+      B = this.city.blds[b];
+    // v obytném domě musí hráč napřed opravit pojistky, i když mu patří
+    if (this.city.sviti || h?.el || (h?.mine && !obytny(B))) return true;
+    for (let f = 0; f < (B.top?.[s] ?? B.floors); f++)
+      for (const n of [1, 2]) if (!this.c.own.includes(fk(b, s, f, n)) && [WARM, BLUE].includes(this.svetloBytu(b, s, f, n)!)) return true;
     return false;
   }
   /** V budově bez bytů a bez proudu svítí jen ten, kdo tu je: lampu má u sebe. */
@@ -814,13 +905,14 @@ export class Game {
   }
   /** Rozsvícená okna. */
   lit() {
-    const L = new Map<string, number>();
+    const L = new Map<string, number>(),
+      tma = krokU() === 'tma';
     for (const b of this.city.blds)
       for (let s = 0; s < b.tpl.length; s++)
         for (let f = 0; f < (b.top?.[s] ?? b.floors); f++)
           for (const n of [1, 2]) {
             const w = this.svetloBytu(b.id, s, f, n);
-            if (w !== undefined) L.set(fk(b.id, s, f, n), w);
+            if (w !== undefined && !(tma && this.c.own.includes(fk(b.id, s, f, n)))) L.set(fk(b.id, s, f, n), w);
           }
     this.view.setLit(L);
     this.proudDomu();
@@ -849,11 +941,14 @@ export class Game {
   }
   /** Bez proudu svítí jen dům, ve kterém hráč bydlí. `navic`: kam už došla vlna při rozsvícení města. */
   proudDomu(navic?: Set<number>) {
-    const moje = new Set(this.c.own.map(k => +k.split('/')[0]));
-    this.view.proud(id => moje.has(id) || (navic ? navic.has(id) : !!this.city.sviti));
+    const moje = new Set([
+      ...this.city.blds.filter(b => b.stav?.k.some(Boolean)).map(b => b.id),
+      ...[...this.c.own, ...Object.keys(this.c.houses).filter(k => this.c.houses[k].el)].map(k => +k.split('/')[0])
+    ]);
+    this.view.proud(id => moje.has(id) || (navic ? navic.has(id) : !!this.city.sviti || !!this.city.blds[id].sv));
   }
   windows() {
-    return this.c.own.length;
+    return oken(this.c);
   }
   /** Která směna je zrovna na ulici. */ private ulSm = '';
   /** Lidé a tvorové venku. `prubezne`: hráč se dívá, tak nikdo nezmizí ani se neobjeví před očima. */
@@ -866,8 +961,13 @@ export class Game {
     this.street = [...parta, ...zustane];
     this.ulSm = smena(this).k;
     rozestav(this, venku ? (x, z) => Math.hypot(x - this.me.x, z - this.me.z) < 27 : undefined);
+    usad(this as any);
+    usadVystavu(this as any);
     usadVenku(this, this.street);
+    usadUCaje(this, this.street);
+    partaNaDvore(this, this.street);
     if (!this.floor) this.units = this.street;
+    zivyDvur(this);
   }
   /** kdo se před rvačkou schoval do vchodu */ schovani: Schovany[] = [];
   /** Se soumrakem a s úsvitem se ulice vymění. */
@@ -876,17 +976,18 @@ export class Game {
     this.spawnStreet(true);
   }
   npc(n: any, p: P2, L: Unit[], y: number) {
-    const u = new Unit(n.id, podoba(n.por || 'maskovany', hash(n.id), this.c?.kraj), p[0], p[1], y, 'npc');
+    const u = new Unit(n.id, (this.floor ? podoba : podobaVenku)(n.por || 'maskovany', hash(n.id), this.c?.kraj), p[0], p[1], y, 'npc');
     u.npc = n;
     u.ry = u.tr = R.f(-1, 1.6);
     this.e.scene.add(u.a.root);
     L.push(u);
     return u;
   }
+  /** síla těch, kdo právě přicházejí odjinud (nájezd): místo síly města */ napor?: number;
   /** m = kolik jich přišlo pohromadě: v tlupě je každý o něco slabší, první dny taky. */
   foe(id: string, uid: string, p: P2, L: Unit[], y: number, st: Unit['st'] = 'bloudi', m = 1) {
     const f = FOES[id],
-      D = neb(this.c),
+      D = this.napor ?? neb(this.c),
       e = ELITE[id],
       // tlupa má jednoho vůdce, velká na každých šest lidí jednoho
       [sk, ix] = /^(.*):(\d+)$/.exec(uid)?.slice(1) || [uid, '0'],
@@ -894,27 +995,32 @@ export class Game {
       // první dva dny jsou na rozkoukání: vůdci chodí až od třetího
       pred = e && dayN() > 2 && vudce(uid) ? [...Array(+ix).keys()].filter(i => vudce(sk + ':' + i)).length : 99,
       el = e && pred < 1 + Math.floor(+ix / 6) ? e[(hash(uid) + pred) % e.length] : null,
-      // svět sílí každým dnem, ale jen tak rychle, jak hráč stíhá: kdo se opozdí, má kudy ho dohnat
+      // jak silný je, to určuje místo, ne den ani hráč: kdo zesílí, ten to doma pozná
       k =
-        (1 +
-          (D - 1) * 0.2 +
-          Math.min(0.85, (dayN() - 1) * 0.025, 0.06 + S.lvl * 0.042) +
-          (this.floor ? Math.abs(this.floor.f) * (this.floor.f < 0 ? 0.07 : 0.035) : 0)) *
+        (silaD(D) +
+          (this.floor && !(this.floor.b.stanic != null && this.floor.f < 0) ? Math.abs(this.floor.f) * (this.floor.f < 0 ? 0.07 : 0.035) : 0)) *
         [1, 1, 0.82, 0.68, 0.6][Math.min(4, m)] *
         Math.min(1, 0.82 + dayN() * 0.03) *
         [0.76, 1, 1.45][S.dif ?? 1] *
         vliv.soupeV(),
-      // první dva dny na rozkoukání, od osmého bijí naplno: víc rány než zdraví, ať se boj nevleče
-      tvrde = clamp(Math.min((dayN() - 2) / 6, (S.lvl - 1) / 5), 0, 1),
+      // v horších místech bijí tvrději: víc rány než zdraví, ať se boj nevleče
+      tvrde = tvrdost(D),
       u = new Unit(
         uid,
-        el ? { ...f.look[hash(uid) % f.look.length], tall: (f.look[0].tall || 1) * 1.1 } : f.look[hash(uid) % f.look.length],
+        vystrojSoupere(
+          el ? { ...f.look[hash(uid) % f.look.length], tall: (f.look[0].tall || 1) * 1.1 } : f.look[hash(uid) % f.look.length],
+          hash(sk + 'saty'),
+          D,
+          !!el,
+          this.c.kraj
+        ),
         p[0],
         p[1],
         y,
         'zly'
       );
     u.foe = f;
+    u.D = D;
     u.k = k * (1 + 0.42 * tvrde) * (el ? el[2] : 1);
     u.elite = el ? 1 + el[3] : 0;
     u.name = el ? jmenoElity(el[0], hash(uid + this.c.seed), /^(vojak|maroder)$/.test(id) && !/Mitěk/.test(el[0])) : f.cs;
@@ -924,7 +1030,7 @@ export class Game {
     if (id === 'omrzlik') u.angry = true;
     // slabší jdou z cesty tomu, kdo je dost velký strašák
     u.pritel =
-      (um('tezStrach') && u.max < maxHp() * 0.5 && !/^(sef|spr)_/.test(id)) ||
+      ((um('tezStrach') ? u.max < maxHp() * 0.5 : u.a.look.kind === 'clovek' && uhneDojmu(u.max, maxHp())) && !/^(sef|spr)_/.test(id)) ||
       vliv.pratelsky((f as any).fr, DRUH[id] || (id === 'lupic' ? 'lupic' : undefined), hash(uid + 'pratele'));
     u.t = R.f(0, 4);
     u.ry = u.tr = R.f(-3, 3);
@@ -954,9 +1060,10 @@ export class Game {
     return r.w(W);
   }
   // ——— přechody ———
-  dim(to: number, ms = 160) {
+  async dim(to: number, ms = 160) {
     const F = this.e.fade;
-    if (SPD.sim) return Promise.resolve();
+    if (SPD.sim) return;
+    if (to < 0.5 && F.value > 0.99) await this.e.zahrej();
     this.ui.tma(to > 0.5);
     return new Promise<void>(r => {
       const a = F.value,
@@ -1026,11 +1133,9 @@ export class Game {
     this.svitiSi(F);
     let p: P2 = F.lvl.kind ? [F.lvl.ox, F.lvl.oz] : [0, 0];
     if (via === 'domu') {
-      const R0 =
-        F.rooms
-          .filter(r => r.flat === c.base.flat)
-          .sort((x, y) => y.cells.length - x.cells.length)
-          .find(r => r.type === 'obyvak') || F.rooms[0];
+      const L0 = F.rooms.filter(r => r.flat === c.base.flat).sort((x, y) => y.cells.length - x.cells.length),
+        // v domku ani ubytovně obývák být nemusí: tak největší místnost bytu, ne chodba
+        R0 = L0.find(r => r.type === 'obyvak') || L0[0] || F.rooms[0];
       p = R0.cells
         .filter(q => F.lvl.free(...q))
         .sort(
@@ -1051,13 +1156,17 @@ export class Game {
     } else if (via === 'vchod') p = F.exit![1];
     else if (via === 'nahoru') p = F.down!.at;
     else p = F.up!.at;
+    const u = via === 'domu' ? uSvicky(this) : null;
+    if (u) p = u.p;
     this.me.at(p[0], p[1], F.y);
-    this.me.ry = this.me.tr = na?.r ?? 0.8;
+    this.me.ry = this.me.tr = na?.r ?? u?.r ?? 0.8;
     druzinaSem(this);
     umim.nastrazene(this);
     umim.kresliPasti(this);
     this.e.lamps = umim.vTme(this) ? [this.aura] : [...F.lamps, this.aura];
     this.e.snap(p[0] + 0.5, F.y + 0.6, p[1] + 0.5);
+    vstupVez(this as any, F);
+    vstupMetro(this as any, F);
     this.dress();
     this.look2();
     this.moodNow(0.4);
@@ -1079,7 +1188,8 @@ export class Game {
       S.torch = true;
       audio.sfx('light_on', { vol: 0.4 });
     }
-    if (!h.known && via === 'vchod') {
+    // první večer žádná okna s výkladem: řád visí nahoře v rohu, vysvětlí se, až se rozkouká
+    if (!h.known && via === 'vchod' && !uvodTicho(this)) {
       h.known = true;
       if (h.rules.length) this.ui.rules(h, B.no);
     }
@@ -1119,6 +1229,8 @@ export class Game {
     const c = this.c,
       r = rng(hash(F.lvl.id + c.seed + 'lidi')),
       B = F.b;
+    // věže a moskevské metro si lidi staví samy
+    if (B.vez != null || (B.stanic != null && f < 0)) return;
     // veřejné budovy a všechno pod zemí má vlastní obsazení po místnostech
     if (B.styl && (f < 0 || !(jeByty(B) || jeDum(B)))) {
       obsad(this, F, fk(b, sec, f, 1));
@@ -1243,18 +1355,26 @@ export class Game {
       for (const p of r.cells) {
         F.lvl.solid[F.lvl.i(...p)] = 0;
       }
-    const G = (t: string) => R0.find(r => r.type === t),
+    // vlastní náhoda: kde co stojí, nesmí záviset na tom, kolik se toho na patře předtím nakreslilo
+    const nahoda = rng(hash([c.seed, k, 'domov'].join('/'))),
+      G = (t: string) => R0.find(r => r.type === t),
       P = (t: string, k2: any, o: any = {}) => {
         const r = G(t);
-        if (r) F.place(r, k2, o);
+        return !!r && !!F.place(r, k2, { r: nahoda, ...o });
       };
     const n0 = F.puts.length;
+    polozSvicku(this, F, flat, nahoda);
     P('obyvak', 'pohovka', { walls: 'WN' });
+    P('obyvak', 'kamna', { on: false, walls: 'NW' });
     P('obyvak', 'lampa', { on: true, walls: 'NW' });
+    // přijímač nesmí chybět v žádném bytě, i kdyby měl stát v kuchyni; za úvodu se rozsvítí, až když se někdo ozve
+    for (const t of ['obyvak', 'loznice', 'kuchyn', 'predsin'])
+      if (P(t, 'prijimac', { on: !S.uvod, walls: 'NW' }) || P(t, 'prijimac', { on: !S.uvod })) break;
     P('obyvak', 'kober_zed', { walls: 'NW' });
     P('obyvak', 'kober_zem', { mid: true });
     P('obyvak', 'skrin', { walls: 'NW' });
-    P('obyvak', 'kufr');
+    // k přední zdi ne, tam je okno
+    P('obyvak', 'kufr', { walls: 'NWE' });
     P('kuchyn', 'linka', { walls: 'NW' });
     // starý sporák: z něj jsou první součástky na rypadlo
     P('kuchyn', 'sporak', { walls: 'NWE' });
@@ -1329,13 +1449,13 @@ export class Game {
       this.lit();
       this.save();
     });
-    audio.sfx('door');
+    dvereZvuk(F.b.kind);
   }
   enter(en: Entry) {
     if (this.lock || this.floor) return;
     this.lock = true;
     this.ui.vyklid();
-    audio.sfx('door');
+    dvereZvuk(this.city.blds[en.b]?.kind);
     this.fade(() => {
       this.lock = false;
       this.packSeen();
@@ -1463,16 +1583,16 @@ export class Game {
   /** Sudy na ulici: v zimě a v noci hoří, za tepla vyhasnou. */
   private sudy() {
     if (this.city.ohen === ohneHori()) return;
-    for (const u of this.street) if (u.cin === 'hreje') vstan(u);
+    for (const u of this.street) if (u.cin === 'hreje' || u.cin === 'uohne') vstan(u);
     for (const k of new Set(ohne(this.city, ohneHori()).map(p => Math.floor(p.x / 38) + ',' + Math.floor(p.z / 38)))) this.view.chunk(k);
     this.outLamps();
   }
   moodNow(sec = 2) {
     if (this.mode === 'volno') this.sudy();
-    let m: Mood = this.floor ? naladaUvnitr(this.floor.f) : naladaVenku();
+    let m: Mood = this.floor ? naladaMetra(naladaVeze(naladaUvnitr(this.floor.f))) : naladaVenku();
     if (this.floor && this.floor.f >= 0) {
       const p = pocasi();
-      denniSvetlo(1 - tma(), slunce(), (1 - storm()) * (p.druh ? 1 - p.sila * 0.9 : 1), naladaVenku().sky, sec < 0.5);
+      denniSvetlo((1 - tma()) * uvodDen(this), slunce(), (1 - storm()) * (p.druh ? 1 - p.sila * 0.9 : 1), naladaVenku().sky, sec < 0.5);
     }
     const nb = pocasi();
     this.e.wind = this.floor
@@ -1491,6 +1611,7 @@ export class Game {
     // scéna: čistý vzduch, ať jsou světla vidět až na konec města
     if (this.scena) m = { ...m, hazeA: m.hazeA * 0.3, fog: m.fog * 0.35, vig: m.vig * 0.6, hemI: m.hemI * 1.15 };
     if (this.mode === 'boj') m = { ...m, hemI: m.hemI * 1.2, expo: m.expo * 1.05, vig: m.vig * 0.8, hazeA: m.hazeA * 0.85 };
+    m = uvodNalada(this, m);
     this.e.lampK = this.floor ? 1 : 0.22 + 0.78 * this.night();
     this.e.setMood(m, sec);
   }
@@ -1625,13 +1746,23 @@ export class Game {
     let s = '';
     for (let i = 0; i < b.length; i += 4096) s += String.fromCharCode(...b.subarray(i, i + 4096));
     this.c.seen = btoa(s);
+    this.c.sir = this.city.w;
   }
   unpack(s: string) {
-    const M = this.view.mask;
+    const M = this.view.mask,
+      { w, h } = this.city;
     if (s) {
-      const b = atob(s);
-      for (let i = 0; i < this.city.w * this.city.h; i++) if ((b.charCodeAt(i >> 3) >> (i & 7)) & 1) M[i * 4 + 1] = 255;
+      const b = atob(s),
+        // s novou čtvrtí je mapa širší, než když se zapisovala
+        w0 = this.c.sir || w;
+      for (let i = 0; i < b.length * 8; i++)
+        if ((b.charCodeAt(i >> 3) >> (i & 7)) & 1) {
+          const x = i % w0,
+            z = Math.floor(i / w0);
+          if (x < w && z < h) M[(z * w + x) * 4 + 1] = 255;
+        }
     }
+    if (jeDomov(this.c)) for (const q of odkryto(this.c, this.city)) this.view.reveal(...q);
     this.view.maskTex.needsUpdate = true;
   }
   music() {
@@ -1639,16 +1770,14 @@ export class Game {
       audio.scene('combat', { danger: 0.5 });
       return;
     }
-    const n = this.night() > 0.5;
-    if (!this.floor)
-      audio.scene('street', {
-        night: n,
-        danger: this.units.some(u => u.side === 'zly' && u.st !== 'mrtvy' && u.dist(this.me) < 22) ? 0.6 : 0.1,
-        snow: Math.max(0.4, storm()),
-        factory: this.hum(),
-        svit: svitMesta(this)
-      });
-    else if (this.isHome()) audio.scene('home', { windows: this.windows(), night: n, factory: this.hum() });
+    const n = this.night() > 0.5,
+      V = this.floor && vezTed(),
+      zli = this.units.some(u => u.side === 'zly' && u.st !== 'mrtvy' && u.dist(this.me) < 22);
+    if (V) audio.scene('vez', { patro: V.f, danger: Math.max(zli ? 0.6 : 0.15, V.mer / 100), night: n });
+    else if (this.floor && this.c.kraj === 'moskva' && prostor(this) === 'metro') audio.scene('metro', { danger: zli ? 0.6 : 0.1 });
+    else if (!this.floor)
+      audio.scene('street', { night: n, danger: zli ? 0.6 : 0.1, snow: Math.max(0.4, storm()), factory: this.hum(), svit: svitMesta(this) });
+    else if (this.isHome()) audio.scene('home', { windows: this.windows(), topi: hori(this), night: n, factory: this.hum() });
     else audio.scene('house', { danger: 1 - this.house(this.floor.b.id, this.floor.sec).klid / 100, night: n });
   }
   /** Jak moc je dvůr slyšet v hudbě (0–1). */
@@ -1663,7 +1792,14 @@ export class Game {
     const home = this.isHome(),
       T = temp() + teploK(this) + (S.a.vyd >= 6 ? storm() * 9 : 0),
       kam = hreje(this),
-      room = o.fire || this.fireNear() ? 24 : home && kam ? 18 + kam * 3 : this.floor ? T * 0.35 + 2 + (o.rest ? (home ? 12 : 5) : home ? 3 : 0) : T,
+      room =
+        o.fire || this.fireNear() || teploDole()
+          ? 24
+          : home && kam
+            ? 18 + kam * 3
+            : this.floor
+              ? T * 0.35 + 2 + (o.rest ? (home ? 12 : 5) : home ? 3 : 0)
+              : T,
       needH = maJm('srdceledu') ? 0 : clamp(16 - room, 0, 60) * mrazV() * (o.pytel ? 0.25 : 1);
     return clamp((mod('heat') - needH) * 0.011 + (needH < 2 ? 0.5 : 0), -0.34, o.fire ? 1.6 : 0.6);
   }
@@ -1868,16 +2004,27 @@ export class Game {
   }
   xp(n: number) {
     S.xp += Math.round(n * (1 + mod('xp') / 100));
+    const pred = S.lvl;
     while (S.xp >= need(S.lvl)) {
       S.xp -= need(S.lvl);
       S.lvl++;
       S.pts++;
       S.hp = maxHp();
       S.pick = this.offer();
-      audio.sfx('level_up');
-      this.ui.level();
+      if (!uvodTicho()) audio.sfx('level_up');
     }
+    // okno s výběrem nechá napřed doznít, co se právě stalo: výsledek, hodnost, světla kolem
+    if (S.lvl > pred) SPD.sim ? this.ui.level() : this.povyseni();
     this.ui.hud();
+  }
+  private povysT = 0;
+  /** Výběr schopnosti počká, až dohraje scéna nebo pohled z očí a až se zavře okno, které je zrovna otevřené. */
+  private povyseni() {
+    clearTimeout(this.povysT);
+    this.povysT = window.setTimeout(() => {
+      if (!S?.pts || this.ui.cur === 'level') return;
+      this.scena || this.e.reziser || this.ui.cur ? this.povyseni() : this.ui.level(true);
+    }, 900);
   }
   offer(): string[] {
     const l = mod('rare'),
@@ -1901,7 +2048,7 @@ export class Game {
     h.klid = clamp(h.klid + d, 0, 100);
     if (Math.abs(d) >= 3) {
       this.ui.toast(why + ' ' + (d > 0 ? '+' : '−') + Math.abs(Math.round(d)), ic, d > 0 ? 1 : -1);
-      if (d < 0) audio.sfx('static', { vol: 0.35 });
+      if (d < 0) audio.sfx('topeni', { vol: 0.8, pan: R.f(-0.6, 0.6) });
     }
     if (a >= 30 && h.klid < 30) {
       this.ui.banner('Dům se probudil', 'Nájemníci už nejsou zdvořilí');
@@ -1923,7 +2070,7 @@ export class Game {
     this.wasHome = hm;
     if (F && !hm) {
       const h = this.house(F.b.id, F.sec);
-      if (!h.known && !h.mine) {
+      if (!h.known && !h.mine && !uvodTicho(this)) {
         h.known = true;
         if (h.rules.length) {
           const rest = u.path.slice(),
@@ -1943,7 +2090,7 @@ export class Game {
     if (!F) ctvrtTady(this as any);
     if (run) S.nrg = clamp(S.nrg - 0.035, 0, 100);
     if (kg() > maxKg()) S.nrg = clamp(S.nrg - 0.12, 0, 100);
-    audio.sfx(F ? 'step_floor' : 'step_snow', { vol: run ? 0.5 : F && !S.boots ? 0.12 : 0.3 });
+    krokZvuk(this, u, run);
     if (!F && this.city.biome.snow > 0.3) this.print(u);
     krokV(this, u, run);
     stat('kroky');
@@ -2006,7 +2153,8 @@ export class Game {
     if (this.uvod) return;
     // kouř, nebo „zmizet“: pár minut ho nikdo nevidí
     if ((S.stats.kourdo || 0) > S.t) return;
-    if (this.units.some(u => u.rec && u.vis && u.st !== 'mrtvy' && u.dist(this.me) <= 10)) return void sefUvod(this as any);
+    if (this.units.some(u => u.rec && u.vis && u.st !== 'mrtvy' && u.dist(this.me) <= 10))
+      return void (this.floor?.b.vez != null ? panUvod(this as any) : sefUvod(this as any));
     for (const u of this.units) {
       if (u.side !== 'zly' || u.st === 'mrtvy' || !u.vis || (u.spi || 0) > S.t) continue;
       if (stranka('psi') && (u.a.look.kind === 'pes' || u.foe!.id === 'ozarpes') && !u.angry) continue;
@@ -2065,6 +2213,8 @@ export class Game {
     return this.sees(u) && u.dist(this.me) <= u.foe!.see * 0.8 + 1;
   }
   alarm(u: Unit) {
+    // když má obraz scéna nebo pohled z očí, nikdo do nich neskočí. Nájezd ano, ten je naopak ukončí
+    if ((this.scena || this.e.reziser) && !u.raid) return;
     const zdalky = !u.raid && !this.naDosah(u);
     if (u.honi > 0 && zdalky) return;
     this.ui.float(u.head, '!', '#ff6a4a', true);
@@ -2324,6 +2474,7 @@ export class Game {
         const own = this.isStore(b);
         if (this.floor && !own && b.room != null && this.floor.rooms[b.room].flat > 0) {
           stat('byty');
+          pohVKrabici(b.tbl);
           this.searched(fk(this.floor.b.id, this.floor.sec, this.floor.f, this.floor.rooms[b.room].flat), L);
         }
         if (!own) this.xp(3);
@@ -2344,6 +2495,21 @@ export class Game {
     if (how === 'kod') {
       S.kody!--;
       this.ui.toast('Kód seděl', 'safe', 1);
+      return true;
+    }
+    if (how === 'vrtat') {
+      // diamant projde vším: jistota za cenu korunky a rámusu
+      if (!spend([S.inv], 'vrtak', 1)) return false;
+      this.lock = true;
+      this.me.play('search');
+      audio.sfx('svar');
+      await this.ui.busy(2200, 'Trezor');
+      this.lock = false;
+      this.me.play('idle');
+      this.pass(20);
+      cvic('mec', 40, 'trezor');
+      this.calm(-8, 'Vrtání', 'gears');
+      this.ui.toast('Provrtáno', 'safe', 1);
       return true;
     }
     const silou = how === 'silou',
@@ -2471,9 +2637,12 @@ export class Game {
       th = fl ? THEME[fl.theme] : null,
       base = LOOT[b.tbl] || LOOT.krabice,
       kraj = this.c.kraj,
-      T = base
-        .concat(th?.add.filter(a => patri(a[0], b.tbl)).map(a => [a[0], a[1] * 1.1, a[2]] as any) || [])
-        .concat(MISTNI[kraj].filter(i => patri(i, b.tbl)).map(i => [i, ITEMS[i].slot || ITEMS[i].q > 2 ? 0.5 : 1.4] as any)),
+      T = base.concat(th?.add.filter(a => patri(a[0], b.tbl)).map(a => [a[0], a[1] * 1.1, a[2]] as any) || []).concat(
+        (MISTNI[kraj] || [])
+          .filter(i => patri(i, b.tbl))
+          // čeho je v kraji plná halda, to neleží po jednom kusu
+          .map(i => [i, ITEMS[i].slot || ITEMS[i].q > 2 ? 0.5 : 1.4, ITEMS[i].jen && ITEMS[i].val < 10 ? 8 : undefined] as any)
+      ),
       luck = mod('rare'),
       W = (x: [string, number, number?]) => x[1] * (ITEMS[x[0]].q >= 2 ? 1 + luck / 160 : 1) * vKraji(ITEMS[x[0]].kr, kraj),
       out: St[] = [],
@@ -2563,7 +2732,7 @@ export class Game {
     const F = this.floor!;
     F.setDoor(d, open);
     this.c.doors[d.id] = open ? 1 : 2;
-    audio.sfx('door', { vol: how === 'pacidlo' ? 1 : 0.6 });
+    dvereZvuk(F.b.kind, { vol: how === 'pacidlo' ? 1 : 0.6, dovnitr: d.kind === 'byt', f: F.f });
     if (d.kind === 'byt' && open) {
       const h = this.house(F.b.id, F.sec),
         mine = this.c.own.includes(fk(F.b.id, F.sec, F.f, d.flat));
@@ -2793,7 +2962,7 @@ export class Game {
   private async doorSilou(d: Door, how: string, h: House) {
     this.lock = true;
     this.me.play(how === 'kouzlo' || how === 'kyselina' || how === 'balkon' ? 'search' : 'attack');
-    audio.sfx(how === 'kyselina' ? ('steam' as any) : how === 'kouzlo' ? 'locked' : how === 'balkon' ? 'step_snow' : 'clank');
+    audio.sfx(how === 'kyselina' ? 'steam' : how === 'kouzlo' ? 'locked' : how === 'balkon' ? 'step_snow' : 'clank');
     await this.ui.busy(
       how === 'kopat' ? 2600 : 900,
       {
@@ -2812,7 +2981,7 @@ export class Game {
     if (how === 'kyselina' && !(um('cheKyselina') && R.ch(0.6))) spend([S.inv], 'kyselina', 1);
     if (how === 'dynamit') {
       spend([S.inv], 'dynamit', 1);
-      audio.sfx('explosion' as any);
+      audio.sfx('explosion');
       this.e.shake = 1.4;
       this.e.flash = 0.6;
     }
@@ -2845,15 +3014,19 @@ export class Game {
     void h;
     return 'otevreno';
   }
+  /** Pozdraví souseda. Podruhé si s ním jen prohodí slovo, odměna je za první pozdrav a za včasný větší. */
   greet(u: Unit) {
+    const znovu = u.greet === 2,
+      vcas = u.greet < 2;
     u.greet = 2;
     this.me.face(u.x, u.z);
     this.me.play('talk');
     setTimeout(() => this.me.play('idle'), 900);
-    this.ui.float(this.me.head, R.pick(['Dobrý večer.', 'Zdravím, sousede.', 'Dobrý den.']), '#ffe2b0');
+    if (!znovu) this.ui.float(this.me.head, R.pick(['Dobrý večer.', 'Zdravím, sousede.', 'Dobrý den.']), '#ffe2b0');
     u.face(this.me.x, this.me.z);
-    setTimeout(() => this.ui.float(u.head, say('najemnik'), '#a9d2ff'), 650);
-    this.calm(this.rule('pozdrav') ? 9 : 4, 'Slušnost', 'talk');
+    setTimeout(() => this.ui.float(u.head, say('najemnik'), '#a9d2ff'), znovu ? 200 : 650);
+    if (znovu) return;
+    this.calm(this.rule('pozdrav') && vcas ? 9 : 4, 'Slušnost', 'talk');
     this.xp(2);
     cvic('rec', 16, 'pozdrav');
   }
@@ -2974,7 +3147,7 @@ export class Game {
       if (d && !d.open && (d.kind === 'vnitrni' || this.mine(d))) {
         this.floor.setDoor(d, true);
         this.c.doors[d.id] = 1;
-        audio.sfx('door', { vol: 0.35 });
+        dvereZvuk(this.floor.b.kind, { vol: 0.35, dovnitr: d.kind === 'byt', f: this.floor.f });
         this.look2();
       }
     }
@@ -2982,17 +3155,25 @@ export class Game {
     const ai = this.tAI <= 0;
     if (ai) this.tAI = 0.35;
     for (const u of this.units) {
-      u.tick(dt, u.side === 'zly' ? this.ustep : undefined);
+      u.tick(dt, u.side === 'zly' ? this.ustep : this.cstep);
       if (u.zjev > 0) u.zjev -= dt;
       if (ai && this.mode === 'volno' && u.st !== 'mrtvy' && !u.raid && !u.kryt) this.idle(u, 0.35);
     }
     if (ai) civilTick(this, 0.35);
+    okoliTick(this, dt);
+    uvodTick(this, dt);
     // dokud je otevřené okénko u dveří nebo skříně, patro se pod ním nemění
     if (ai && this.mode === 'volno' && !this.lock && !this.ui.cur && !me.path.length && !this.goalAct && this.kamnaJinak()) this.rebuild();
     if (ai) this.kouri();
     e.floorY = this.floor ? me.y : 0;
     zivot(this, dt);
+    tikVez(this as any, dt);
+    tikUlice(this as any, dt);
+    tikVystava(this as any);
+    tikMetro(this as any, dt);
+    nadrazi(this, dt);
     zvukSveta(this, dt);
+    hlidejHlas(this as any, dt);
     if (!this.floor)
       for (const u of [me, ...this.units])
         if (u.path.length && u.st !== 'mrtvy') {
@@ -3033,6 +3214,7 @@ export class Game {
     if (!this.floor) A.int *= 1 - 0.6 * e.uOhne(me.px, me.pz);
     A.dist = this.floor ? (this.mode === 'boj' ? 13 : 10) : 13;
     A.color = this.isHome() ? 0xffb870 : T ? 0xffd9a8 : 0x9fb8d6;
+    uvodAura(this, A);
     if (this.yard) {
       this.flowing = this.mode === 'volno' && this.atYard();
       if (this.yver !== this.yard.ver) this.solids();
@@ -3213,7 +3395,7 @@ export class Game {
   }
   /** Kam při stavění ukazuje myš (místo na zemi). */ mys: [number, number] | null = null;
   /** Stojí mezi kamerou a tímhle místem dům (2), stroj nebo jiná velká věc (1), nebo nic (0)? */
-  private hidden(px: number, pz: number): number {
+  hidden(px: number, pz: number): number {
     if (this.floor) return 0;
     const L = this.city.lvl;
     let co = 0;
@@ -3223,25 +3405,29 @@ export class Game {
       if (!L.in(x, z)) break;
       if (!L.solid[L.i(x, z)] || L.low[L.i(x, z)]) continue;
       const b = this.city.blds.find(b => x >= b.x && z >= b.z && x < b.x + (b.dir ? b.D : b.L) && z < b.z + (b.dir ? b.L : b.D));
-      if ((b ? b.floors * FH + 1 : 2.6) <= 1 + k * 0.92) continue;
+      if ((b ? (b.vyska ?? b.floors * FH + 1) : 2.6) <= 1 + k * 0.92) continue;
       if (b) return 2;
       co = 1;
     }
     return co;
   }
   basePpm() {
-    const m = Math.min(this.e.w, this.e.h * 1.5);
+    const m = Math.min(this.e.w, this.e.h * 1.5),
+      vez = ppmVeze(m);
+    if (this.floor && vez) return vez;
     return this.floor ? clamp(m / 17.5, 27, 86) : clamp(m / 28, 18, 52);
   }
   fstep: (u: Unit) => void = () => {};
+  private cstep = (u: Unit) => krokCizi(this, u);
   private ustep = (u: Unit) => {
     umim.doslapl(this, u);
+    krokCizi(this, u);
     u.vis = this.sees(u) || (this.floor == null && u.dist(this.me) < 3);
   };
   /** Co dělají ostatní, když se nebojuje. */
   private idle(u: Unit, dt: number) {
     u.vis = this.sees(u);
-    if (u.crew) return zaMnou(this, u);
+    if (u.crew && this.druzi.includes(u)) return zaMnou(this, u);
     u.t -= dt;
     // po boji se z něj mohl stát zajatec nebo někdo z tvých: ten už nikoho nehoní
     if (u.honi > 0 && (u.side !== 'zly' || !u.foe)) u.honi = 0;
@@ -3310,6 +3496,7 @@ export class Game {
     if (this.mode === 'konec') return;
     if (!this.floor) this.packSeen();
     poznej();
+    objevy(this as any);
     ulozRance();
     save();
   }

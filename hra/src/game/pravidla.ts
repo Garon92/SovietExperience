@@ -1,11 +1,12 @@
 // POZOR, PROZRAZUJE: pravidla krajů: čím se v kterém kraji žije jinak. Jádro hry se jich ptá na pár míst, příjezd a nové ráno je pouští.
+import { domuLide } from './obyvatele';
 import type { Hra } from './base';
 import type { Unit } from './units';
 import type { Auto } from './obchod';
 import { S, cityS, clamp, dayN, hour, temp, obdobi, krajS, mk, add, has, take, it, um, mod, stat, prizen, lasts, storm } from '../core/state';
 import { R, hash } from '../core/rng';
 import { KRAJ } from '../data/kraje';
-import { MESTO, CITIES } from '../data/cities';
+import { MESTO } from '../data/cities';
 import { misto, jeMale, kMestu } from '../data/mista';
 import { AUT } from '../data/auta';
 import type { Vol, Fx } from '../data/events';
@@ -14,6 +15,7 @@ import { povest } from './rezie';
 import { dejUc } from './ucinky';
 import { tma } from './nebe';
 import { zapis } from './denik';
+import { ZAVR } from './sila';
 import { mrazMotoru, mytoV } from './vliv';
 const tady = () => cityS()?.kraj || misto(S.city)?.kraj || 'stred';
 /** Hráč je v kraji, kde se narodil. */
@@ -84,12 +86,11 @@ export function cenaK(i: string, k: string): number {
 export const pultVsem = () => tady() === 'dalny';
 export const slevaPult = () => (tady() === 'dalny' && rodak() ? 0.82 : 1);
 
+// ——— Střed: zlaté ruce ———
+/** Ponk stojí v každém domě, tak se opravuje i bez vlastního a za polovinu. */
+export const ponkVsude = () => tady() === 'stred';
+
 // ——— zavřená města ———
-const ZAVR = new Set(
-  CITIES.filter(c => c.pop <= 2 && c.tags.includes('armada' as any) && (c.tags.includes('jadro' as any) || c.tags.includes('vesmir' as any))).map(
-    c => c.id
-  )
-);
 /** Město, které na mapě není. */
 export const zavrene = (id: string) => ZAVR.has(id);
 export const znaMesto = (id: string) => !ZAVR.has(id) || !!S.zna?.includes(id) || !!S.cities[id];
@@ -269,7 +270,7 @@ function lod(): Sit | null {
         'Nabídnout místo',
         'home',
         62,
-        F('Jeden zůstane. Umí šroubovat.', { fce: () => (hra?.recruit(null) ? 'Do party přibyl člověk' : 'Není volná postel'), xp: 30 }),
+        F('Jeden zůstane. Umí šroubovat.', { fce: () => (domuLide(1) ? 'Doma přibyl člověk' : 'Doma není volný byt'), xp: 30 }),
         F('Bojí se tě. Odešli k nádraží.'),
         { m: 'talk' }
       ),

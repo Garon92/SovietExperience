@@ -1,0 +1,411 @@
+// Kdo doma bydlí: jedno číslo, žádná jména. Nikdo je neverbuje. Přijdou sami, když je kam, čím topit, co jíst,
+// kdo je ohlídá a když je o tvém světle slyšet. Odejdou jen kvůli hladu nebo zimě, a dřív to řeknou.
+import { slysetZdi } from './pohlednice';
+import { kabatu, nalevaSe, topiMesto } from './krajove';
+import type { Hra } from './base';
+import { S, City, House, Crew, clamp, dayN, has, it, jeZam, mod, spend, stat, temp } from '../core/state';
+import { R, hash } from '../core/rng';
+import { mn } from '../core/rod';
+import { ITEMS } from '../data/items';
+import { bytyPatra, jeDum, obytny } from '../world/domy';
+import { platny } from './domov';
+import { kolikParty } from './parta';
+import { proud } from './stanice';
+import { skladV } from './dvory';
+import { domov, maDomov } from './svet';
+import { zapis } from './denik';
+import { zDaru } from './dary';
+import { verejnych } from './pristav';
+import { slysiVsichni } from './vysilani';
+/** Kolik lidí se vejde do bytu; v domku bydlí celá rodina a počítá se za dva byty. */
+export const NA_BYT = 3;
+/** Kolik lidí bydlí v jedné maringotce. */
+export const V_MARINGOTCE = 8;
+/** Tolik se jich uživí a zahřeje samo: mají svoje zásoby a svoje kamínka. */
+export const SAMI = 12;
+/** Čím déle tu žijí, tím víc si jich poradí bez hráčova skladu. Kdo z domova nejezdí, tomu dům pomalu přibývá. */
+export const sami = (c: City) => Math.min(36, SAMI + Math.floor(Math.max(0, dayN() - (c.lidiOd ?? dayN())) / 6));
+/** Kolik lidí ohřeje za den jedno uhlí a kolik jídla za den sní jeden člověk. */
+const NA_UHLI = 6,
+  JI = 0.5;
+/** Na kolik dní dopředu se chce mít zásoba, aby se lidé nebáli přijít. */
+const ZASOBA = 5;
+/** Kolik jídla a uhlí si lidé nechají pro hráče a jeho partu. */
+const REZ = { jidlo: 6, teplo: 4 };
+export type Smer = NonNullable<City['hlavne']>;
+export const SMERY: { id: Smer; cs: string; ic: string; t: string }[] = [
+  { id: 'stroje', cs: 'Stroje', ic: 'gears', t: 'Dvůr a haly jedou rychleji a v noci se opravují.' },
+  { id: 'hlidka', cs: 'Hlídka', ic: 'shield', t: 'Dům se lépe brání.' },
+  { id: 'sber', cs: 'Sběr', ic: 'crate', t: 'Každý den nanosí dřevo, dráty a cihly.' },
+  { id: 'zahrady', cs: 'Zahrady', ic: 'plant', t: 'Pěstují si jídlo sami.' }
+];
+const dum = (b: number, s: number) => b + '/' + s;
+/** Jde v domě proud i topení? Teprve pak se sem někdo nastěhuje. */
+export const opraveny = (h?: House) => !!(h?.el && h.top);
+/** Kdo má jméno: parta, která jde s hráčem, a pár lidí doma, ze kterých si vybírá. */
+export const kolikJmen = () => kolikParty() + 3;
+/** Kolik lidí se jménem by se ještě vešlo. */
+export const volnoJmen = () => Math.max(0, kolikJmen() - S.parta.length - Object.values(S.cities).reduce((a, c) => a + c.crew.length, 0));
+/** Kolik lidí tu žije i s partou. Hráč se nepočítá. */
+export const zije = (c: City) => (c.lidi || 0) + c.crew.length + (c.id === domov() ? S.parta.length : 0);
+/** Kolik bytů ve vchodě jde obydlet: pod halou, bez hráčova bytu a bez cizích. */
+export function bytuVe(G: Hra, b: number, s: number): number {
+  const B = G.city.blds[b];
+  if (!B) return 0;
+  if (jeDum(B)) return b === G.c.base.b ? 1 : 2;
+  if (!obytny(B)) return 0;
+  return volneByty(G, b, s).length;
+}
+/** Byty ve vchodě, kam se může někdo nastěhovat, odspoda. V domovním vchodě, dokud nahoře sedí domovník, jen do hráčova patra. */
+function volneByty(G: Hra, b: number, s: number): string[] {
+  const c = G.c,
+    B = G.city.blds[b],
+    h = c.houses[dum(b, s)],
+    // přistavěný dům se počítá celý, i když ho scéna ještě ukazuje rozestavěný
+    vse = (B.top?.[s] ?? c.pristav?.find(p => p.b === b)?.p ?? B.floors) - (c.haly?.[dum(b, s)]?.n || 0),
+    moje = b === c.base.b && s === c.base.sec,
+    top = h?.mine ? vse : moje ? Math.min(vse, c.base.floor + 1) : 0,
+    L: string[] = [];
+  for (let f = 0; f < top; f++)
+    for (const n of bytyPatra(B, s, f)) {
+      const k = `${b}/${s}/${f}/${n}`;
+      if (!c.own.includes(k) && !c.adr?.[k] && (h?.mine || G.occZaklad(b, s, f, n) === 'nic')) L.push(k);
+    }
+  return L;
+}
+/** Přepočítá byty v opravených vchodech; volá se, když je scéna města po ruce. */
+export function prepocti(G: Hra) {
+  if (!maDomov(G.c)) return;
+  const doma = dum(G.c.base.b, G.c.base.sec);
+  for (const [k, h] of Object.entries(G.c.houses))
+    if (opraveny(h) || k === doma) {
+      const [b, s] = k.split('/').map(Number);
+      h.byt = bytuVe(G, b, s);
+    }
+  KDE.k = '';
+}
+/** Kolik lidí by se do opravených domů vešlo. Palandy přidají místo, až když je aspoň jeden dům opravený. */
+export const mista = (c: City) => {
+  const b = Object.values(c.houses).reduce((a, h) => a + (opraveny(h) ? (h.byt || 0) * NA_BYT : 0), 0);
+  // vagon nebo autobus přivezený od hlasů je taky střecha nad hlavou
+  // a kdo přijel se stěhováním, bydlí v maringotce, než se pro něj opraví dům
+  return (b && b + [0, 3, 7, 12][c.stations.palanda || 0] + (c.id === domov() ? zDaru('luzka') : 0)) + (c.vag || 0) * V_MARINGOTCE;
+};
+/** Kolik bytů svítí: hráčovy a obydlené. */
+export const oken = (c: City) => c.own.length + Math.ceil(Math.min(c.lidi || 0, mista(c)) / NA_BYT);
+/** Jak moc svítící dům láká nájezdníky. První okna v tmavém městě bijí do očí nejvíc, padesáté už nic nepřidá. */
+export const lakadlo = (c: City) => Math.min(6, 1.6 * Math.sqrt(oken(c)));
+// ——— kdo kde bydlí ———
+const KDE = { k: '', s: new Set<string>() };
+/** Obydlené byty ve scéně. Kdo přijde dřív, bydlí níž a blíž k tobě; pořadí domů je dané, ať se nikdo nestěhuje. */
+export function obyvane(G: Hra): Set<string> {
+  const c = G.c,
+    k = [c.id, c.lidi || 0, c.own.length, Object.values(c.houses).reduce((a, h) => a + (opraveny(h) ? 1 + (h.byt || 0) : 0), 0)].join();
+  if (k === KDE.k) return KDE.s;
+  KDE.k = k;
+  const V = new Set<string>();
+  let n = Math.ceil((c.lidi || 0) / NA_BYT);
+  if (n)
+    for (const [d] of Object.entries(c.houses)
+      .filter(h => opraveny(h[1]))
+      .sort((a, b) => Math.max(a[1].el!, a[1].top!) - Math.max(b[1].el!, b[1].top!) || (a[0] < b[0] ? -1 : 1))) {
+      const [b, s] = d.split('/').map(Number),
+        B = G.city.blds[b];
+      if (!B) continue;
+      const L = jeDum(B) ? [`${b}/${s}/0/1`, `${b}/${s}/0/2`] : volneByty(G, b, s);
+      for (const x of L) if (n-- > 0) V.add(x);
+      if (n <= 0) break;
+    }
+  return (KDE.s = V);
+}
+export const bydli = (G: Hra, k: string) => !!G.c.lidi && obyvane(G).has(k);
+/** Kolik pater vchodu je obydlených: halu tam postavit nejde. */
+export const obydlenaPatra = (G: Hra, d: string) =>
+  new Set([...G.c.own, ...obyvane(G)].filter(o => o.startsWith(d + '/')).map(o => o.split('/')[2])).size;
+// ——— práce ———
+/** Pracují tři lidé z pěti. Polovina jde tam, co hráč označil, zbytek se rozdělí. */
+export function prace(c: City): Record<Smer, number> {
+  const n = Math.floor((c.lidi || 0) * 0.6),
+    h = c.hlavne,
+    v = (k: Smer) => Math.round(n * (h ? (k === h ? 0.55 : 0.15) : 0.25));
+  return { stroje: v('stroje'), hlidka: v('hlidka'), sber: v('sber'), zahrady: v('zahrady') };
+}
+/** O kolik rychleji jede dvůr: každý další člověk u strojů pomůže o něco míň. */
+export const tempoLidi = (c: City) => Math.min(0.9, 0.028 * prace(c).stroje ** 0.78) + c.crew.reduce((a, q) => a + 0.08 * platny(q, 'vyrabi'), 0);
+/** Kolik rukou má jedno patro haly, 0 až 1. Čtyři lidé na patro. */
+export function rukyHal(c: City): number {
+  const p = Object.values(c.haly || {}).reduce((a, h) => a + h.n, 0);
+  return p ? clamp((prace(c).stroje + c.crew.length) / (p * 2), 0, 1) : 1;
+}
+/** Kolik jídla si za den vypěstují. V mrazu jen ve sklepích a za okny. */
+export const zahrady = (c: City) => prace(c).zahrady * (temp() > 4 ? 1.1 : 0.55);
+/** Obrana domova: zbrojnice, hlídka, parta a hráč. */
+export function obranaM(c: City): number {
+  return Math.round(
+    (8 +
+      [0, 15, 30, 60][c.stations.zbrojnice || 0] +
+      6.5 * prace(c).hlidka ** 0.55 +
+      c.crew.reduce((a, q) => a + (lezi(q) ? 0 : 3 + 3 * platny(q, 'hlida')), 0) +
+      mod('def') +
+      (c.id === domov() ? zDaru('obrana') : 0) +
+      S.lvl * 1.5) *
+      proud(c)
+  );
+}
+const lezi = (q: Crew) => (q.zran || 0) > S.t;
+/** Kolik lidí z domu vyjde v noci s puškou před dveře. */
+export const naHlidce = (c: City) => Math.min(6, Math.floor(prace(c).hlidka / 4));
+const TVARE = ['l2', 'l5', 'l7', 'l3', 'l8', 'l4'];
+export const hlidaci = (c: City): Crew[] =>
+  Array.from(
+    { length: naHlidce(c) },
+    (_, i) => ({ id: 'dum' + i, por: TVARE[i], name: 'Soused', job: 'hlida', mood: 1, lvl: 2 + Math.floor(S.lvl / 6) }) as Crew
+  );
+/** Co na dvoře stojí a střílí: kdo to vidí, ten se nebojí přijít. */
+const zbrane = (c: City) => (c.yard?.m || []).reduce((a, m) => a + (m.hp > 0 ? { kulomet: 5, vez: 8, delo: 12 }[m.k as string] || 0 : 0), 0);
+// ——— kolik jich přijde ———
+export type Strop = 'misto' | 'teplo' | 'jidlo' | 'bezpeci' | 'dosah';
+export interface StropS {
+  k: Strop;
+  /** kolik lidí by to uneslo; Infinity = nevadí to */ n: number;
+}
+/** Kolik jídla ze skladu padne za den na lidi, kteří tu bydlí. */
+export const snedi = (c: City) => Math.max(0, Math.max(0, (c.lidi || 0) - sami(c)) * JI - zahrady(c));
+const jidla = (L: { i: string; n: number }[]) => L.reduce((a, s) => a + ((ITEMS[s.i]?.food || 0) > 4 && !jeZam(s as any) ? s.n : 0), 0);
+/** Kolik uhlí je po ruce; tři polena hřejí jako jedno uhlí. */
+const uhli = (L: any[]) => has(L, 'uhli') + Math.floor(has(L, 'drevo') / 3);
+/** Topí se jen v zimě. */
+export const topiSe = () => temp() < 5;
+/** Přikládá se do kamen? Komu topí teplárna, ten nemusí. */
+const kamna = (c: City) => topiSe() && !topiMesto(c);
+/** S kotelnou ohřeje jedno uhlí třikrát víc lidí, a kdo má teplý kabát, přikládá míň. */
+const naUhli = (c: City) => NA_UHLI * (c.druhy?.includes('kotelna') ? 3 : 1) * (1 + 0.5 * kabatu(c));
+/** Jak daleko je o domově slyšet: velikost města, vysílačka, opravené vysílače v krajích a to, co se o tobě povídá. */
+export function slyset(c: City): number {
+  if (S.moc?.st.some(q => q.id === 'vysilac' && q.hotovo) || (c.id === domov() && slysiVsichni())) return Infinity;
+  const h = S.hl,
+    hlasu = h ? Object.values(h.h).filter(x => x === 1).length : 0;
+  return Math.round(
+    (10 + 5 * (c.vel || 1)) *
+      [1, 3, 8, 20][c.stations.vysilacka || 0] *
+      (1 + 0.35 * (h?.pre.length || 0) + 0.06 * hlasu + 0.12 * verejnych(c) + (nalevaSe(c) ? 0.15 : 0) + (c.id === domov() ? slysetZdi() : 0))
+  );
+}
+/** Pět věcí, na kterých záleží, a kolik lidí každá unese. */
+export function stropy(c: City): StropS[] {
+  const L = skladV(c.id) || [],
+    strach = c.cis?.strach ?? 45;
+  return [
+    { k: 'misto', n: mista(c) },
+    { k: 'teplo', n: kamna(c) ? sami(c) + Math.floor(Math.max(0, uhli(L) - REZ.teplo) / ZASOBA) * naUhli(c) : Infinity },
+    { k: 'jidlo', n: sami(c) + Math.floor((Math.max(0, jidla(L) - REZ.jidlo) / ZASOBA + zahrady(c)) / JI) },
+    { k: 'bezpeci', n: Math.round((24 + 3.2 * (obranaM(c) + zbrane(c))) * clamp(1.45 - strach / 80, 0.4, 1.4)) },
+    { k: 'dosah', n: slyset(c) }
+  ];
+}
+/** Co drží počet lidí nejvíc zpátky. */
+export const brzda = (c: City): StropS => stropy(c).reduce((a, x) => (x.n < a.n ? x : a));
+/** Kolik lidí by tu teď žít mohlo. */
+export const kolikMuze = (c: City) => brzda(c).n;
+/** Kolik jich zítra přijde: domů, kde svítí hodně oken, jdou lidé ve větších skupinách. */
+export function prijdeZitra(c: City): number {
+  const n = c.lidi || 0,
+    m = kolikMuze(c) - n;
+  if (m <= 0) return 0;
+  return Math.min(m, Math.ceil(clamp(m * 0.25, 1, 2 + n * 0.35) * [1.25, 1, 0.75][S.dif ?? 1]));
+}
+/** Kolik dní vydrží bez jídla nebo v zimě. */
+export const trpi = () => [4, 3, 2][S.dif ?? 1];
+export interface DenLidi {
+  prislo: number;
+  odeslo: number;
+  /** co jim ten den chybělo */ chybi?: 'jidlo' | 'teplo';
+}
+/** Jeden den doma: najedí se, zatopí si, něco udělají, zaplatí a někdo nový přijde. `get` přidá věc do domácího skladu. */
+export function denLidi(G: Hra, c: City, N: string[], get: (i: string, n: number) => void, tady: boolean): DenLidi {
+  const D: DenLidi = { prislo: 0, odeslo: 0 },
+    L = skladV(c.id);
+  if (!L) return D;
+  const n0 = c.lidi || 0,
+    zle = (c.zle ||= {});
+  if (n0) {
+    // jídlo: napřed co si vypěstují, pak ze skladu od nejlevnějšího. Kus zásoby zůstane hráči
+    let ji = snedi(c);
+    ji = Math.floor(ji) + (R.ch(ji % 1) ? 1 : 0);
+    let hlad = ji;
+    for (const s of L.filter(s => (it(s).food || 0) > 4 && !jeZam(s)).sort((a, b) => it(a).val - it(b).val)) {
+      if (hlad <= 0) break;
+      const q = Math.min(hlad, s.n, Math.max(0, jidla(L) - REZ.jidlo));
+      if (q > 0) {
+        spend([L], s.i, q);
+        hlad -= q;
+      }
+    }
+    zmer(zle, 'jidlo', hlad > ji * 0.34 && hlad > 0);
+    // teplo
+    const u0 = kamna(c) ? Math.max(0, n0 - sami(c)) / naUhli(c) : 0;
+    let topi = Math.floor(u0) + (R.ch(u0 % 1) ? 1 : 0);
+    const celkem = topi;
+    const u = Math.min(topi, Math.max(0, has(L, 'uhli') - REZ.teplo));
+    if (u) (spend([L], 'uhli', u), (topi -= u));
+    const d = Math.min(topi, Math.floor(Math.max(0, has(L, 'drevo') - REZ.teplo) / 3));
+    if (d) (spend([L], 'drevo', d * 3), (topi -= d));
+    zmer(zle, 'teplo', topi > celkem * 0.34 && topi > 0);
+    pracuj(G, c, N, get, tady);
+  }
+  for (const k of ['jidlo', 'teplo'] as const) {
+    const z = zle[k] || 0;
+    if (!z) continue;
+    D.chybi = k;
+    if (z > trpi()) {
+      const o = Math.min(n0 - sami(c), Math.max(1, Math.round(n0 * 0.08)));
+      if (o > 0) D.odeslo = Math.max(D.odeslo, o);
+    } else N.push(varovani(k, trpi() - z + 1));
+  }
+  if (D.odeslo) {
+    c.lidi = Math.max(0, n0 - D.odeslo);
+    N.push(`${mn(D.odeslo, 'člověk odešel', 'lidé odešli', 'lidí odešlo')}: ${D.chybi === 'jidlo' ? 'nebylo co jíst' : 'nebylo čím topit'}`);
+    zapis('exit', `${mn(D.odeslo, 'člověk odešel', 'lidé odešli', 'lidí odešlo')} z domova`);
+  } else if (!D.chybi) {
+    D.prislo = prijdeZitra(c);
+    if (D.prislo) prijdou(c, D.prislo, N);
+  }
+  if (!n0) c.zle = undefined;
+  return D;
+}
+const zmer = (z: { jidlo?: number; teplo?: number }, k: 'jidlo' | 'teplo', zle: boolean) => {
+  z[k] = zle ? (z[k] || 0) + 1 : undefined;
+};
+const varovani = (k: 'jidlo' | 'teplo', dni: number) =>
+  (k === 'jidlo' ? 'Lidé doma mají hlad.' : 'Lidem doma je zima, došlo uhlí i dřevo.') + ` Vydrží ještě ${mn(dni, 'den', 'dny', 'dní')}`;
+/** Přistěhovalci: odkudkoliv, i z příhody. Vrátí, kolik jich opravdu zůstalo. */
+export function prijdou(c: City, n: number, N?: string[], odkud = ''): number {
+  const m = c.lidi || 0;
+  n = Math.min(n, Math.max(0, mista(c) - m));
+  if (n <= 0) return 0;
+  c.lidi = m + n;
+  const prvni = !c.lidiMax;
+  c.lidiOd ??= dayN();
+  c.lidiMax = Math.max(c.lidiMax || 0, c.lidi);
+  (c.stopy ||= {}).prisli = dayN();
+  stat('prislo', n);
+  if (prvni) zapis('people', 'První lidé se nastěhovali k tobě do domu');
+  N?.push(
+    prvni
+      ? `Přišli první lidé: ${n}. V domě se svítí a topí`
+      : `${odkud || ''}${mn(n, 'člověk se přistěhoval', 'lidé se přistěhovali', 'lidí se přistěhovalo')}. Žije vás tu ${c.lidi}`
+  );
+  return n;
+}
+/** Někdo z příhody jde bydlet k tobě domů. Vrátí, kolik jich zůstalo; 0 = není kam. */
+export const domuLide = (n: number, N?: string[], odkud = '') => {
+  const c = S.cities[domov()];
+  return c ? prijdou(c, n, N, odkud) : 0;
+};
+/** Kolik lidí by se doma ještě vešlo do opravených bytů. */
+export const volnoDoma = () => {
+  const c = S.cities[domov()];
+  return c ? Math.max(0, mista(c) - (c.lidi || 0)) : 0;
+};
+/** Co lidé za den udělají a zaplatí. */
+function pracuj(G: Hra, c: City, N: string[], get: (i: string, n: number) => void, tady: boolean) {
+  const P = prace(c),
+    n = Math.round(1.25 * P.sber ** 0.72),
+    // když dochází, čím topit, jde se napřed pro dřevo
+    mraz = kamna(c) && uhli(skladV(c.id) || []) < REZ.teplo + (2 * (c.lidi || 0)) / naUhli(c);
+  for (let i = 0; i < n; i++) get(mraz && R.ch(0.6) ? 'drevo' : sber(), 1);
+  if (tady && P.stroje > 2) {
+    const k = G.spraviSam(Math.min(12, Math.floor(P.stroje / 3)));
+    if (k) N.push(`V noci lidé opravili ${mn(k, 'stroj', 'stroje', 'strojů')}`);
+  }
+  const r = Math.round((c.lidi || 0) * 0.6 * R.f(0.85, 1.15));
+  if (r) {
+    S.rub += r;
+    c.kasa = (c.kasa || 0) + r;
+    N.push(`Nájem a služby: +${r} ₽`);
+  }
+}
+const SBER: [string, number][] = [
+  ['drevo', 22],
+  ['prkna', 13],
+  ['hrebiky', 9],
+  ['drat', 11],
+  ['cihly', 10],
+  ['latka', 6],
+  ['soucastky', 9],
+  ['uhli', 7],
+  ['sklo', 4],
+  ['zarovka', 3],
+  ['trubka', 3],
+  ['guma', 2],
+  ['papir', 2]
+];
+const sber = () => {
+  let k = R() * SBER.reduce((a, x) => a + x[1], 0);
+  for (const x of SBER) if ((k -= x[1]) <= 0) return x[0];
+  return 'drevo';
+};
+// ——— oprava domu ———
+export type Oprava = 'el' | 'top';
+/** Kolik vchodů už má to či ono opravené: každý další chce víc a lepších dílů. */
+const hotovo = (c: City, co: Oprava) => Object.values(c.houses).filter(h => h[co]).length;
+/** Cena opravy vchodu. První jde z toho, co se najde po bytech, další už z dílny. */
+export function cenaOpravy(c: City, co: Oprava, pater: number, dumek = false): [string, number][] {
+  const n = hotovo(c, co),
+    k = (dumek ? 0.6 : 0.5 + pater * 0.12) * (1 + n * 0.22),
+    v = (x: number) => Math.max(1, Math.round(x * k));
+  return (
+    co === 'el'
+      ? ([
+          ['drat', v(3)],
+          ['zarovka', v(1.6)],
+          ['soucastky', n ? v(2) : 1],
+          ['kabel', n > 1 ? v(0.9) : 0]
+        ] as [string, number][])
+      : ([
+          ['cihly', v(4)],
+          ['soucastky', v(2)],
+          ['trubka', n ? v(1.3) : 0],
+          ['drat', n ? 0 : 1]
+        ] as [string, number][])
+  ).filter(x => x[1]);
+}
+/** Jde vchod opravit? Prázdné = ano, jinak proč ne. */
+export function opravitJde(G: Hra, b: number, s: number): string {
+  const c = G.c,
+    B = G.city.blds[b],
+    h = c.houses[dum(b, s)];
+  if (c.id !== domov()) return maDomov(c) ? 'tady vede dům správce' : 'nejdřív tu bydlet';
+  if (!obytny(B) && !jeDum(B)) return 'tady se bydlet nedá';
+  if (h?.mine || (b === c.base.b && s === c.base.sec)) return '';
+  if (jeDum(B)) {
+    const o = G.occZaklad(b, s, 0, 1);
+    return o === 'nic' || c.dead[`${b}/${s}/0/1`] ? '' : o === 'lide' ? 'bydlí tu sousedé' : 'někdo tu je';
+  }
+  return 'nejdřív domovník';
+}
+/** Opraví proud nebo topení ve vchodě. Ráno je to poznat. */
+export function opravVchod(G: Hra, b: number, s: number, co: Oprava): boolean {
+  const c = G.c,
+    B = G.city.blds[b],
+    cena = cenaOpravy(c, co, B.top?.[s] ?? B.floors, jeDum(B));
+  if (opravitJde(G, b, s) || !G.can(cena)) return false;
+  const h = G.house(b, s);
+  if (h[co]) return false;
+  G.pay(cena);
+  h[co] = dayN();
+  if (jeDum(B)) h.mine = true;
+  if (opraveny(h)) {
+    prepocti(G);
+    // první nečekají do rána: šli za světlem a stojí před domem
+    if (!c.lidi) prijdou(c, Math.min(3, mista(c)));
+  }
+  (c.stopy ||= {})[co] = dayN();
+  stat('oprav');
+  return true;
+}
+/** Tóny světla v oknech: petrolejka, žárovka, tu a tam televize. */
+export const svetloOkna = (k: string, seed: number): number | undefined => {
+  const h = hash(k + seed + 'okno') % 100;
+  return h < 58 ? undefined : h < 90 ? 0xe08a3c : 0x7db8ff;
+};

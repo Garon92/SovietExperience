@@ -44,6 +44,7 @@ export class Figura {
   private drz = 0;
   private klid = 0;
   private t = 0;
+  private vyska = 2;
   constructor(look: Look, w: number, h: number, vyska = 1.92) {
     if (!r) zaloz();
     ziva?.konec();
@@ -52,12 +53,8 @@ export class Figura {
     r!.setPixelRatio(Math.min(2.5, (devicePixelRatio || 1) * U.k));
     r!.setSize(w, h);
     cam.aspect = w / h;
-    // celá postava i s čepicí a s místem na zbraň
-    const d = vyska / 2 / Math.tan((cam.fov * Math.PI) / 360);
-    cam.position.set(0, 1.45, d + 0.35);
-    cam.lookAt(0, vyska * 0.475, 0);
-    cam.updateProjectionMatrix();
     this.a = makeActor(look, { detail: 1 });
+    this.zaber((this.vyska = vyska));
     sc.add(this.a.root);
     this.a.play('idle');
     this.el.onpointerdown = e => {
@@ -96,6 +93,15 @@ export class Figura {
   }
   look(l: Look) {
     this.a.setLook(l);
+    this.zaber(this.vyska);
+  }
+  /** Celá postava i s čepicí a s místem na zbraň; stožár nebo paroží na zádech si řekne o větší odstup. */
+  private zaber(vyska: number) {
+    const v = Math.max(vyska, this.a.height + 0.12),
+      d = v / 2 / Math.tan((cam.fov * Math.PI) / 360);
+    cam.position.set(0, 1.45, d + 0.35);
+    cam.lookAt(0, v * 0.475, 0);
+    cam.updateProjectionMatrix();
   }
   /** Krátký pohyb: oblékl se, zkusil zbraň. */
   hraj(a: Anim) {

@@ -1,6 +1,8 @@
 // POZOR, PROZRAZUJE: rozhovor: co jde s člověkem dělat a jak se zachová. Povaha, hlad, pověst, poslední zážitek a kostka.
+import { pohU, pohOd } from './pohlednice';
 import { obytny } from '../world/domy';
-import { maDomov } from './svet';
+import { domov } from './svet';
+import { domuLide, volnoDoma } from './obyvatele';
 import { ukolCs } from './adresa';
 import { mn } from '../core/rod';
 import { dluznik } from './dluznik';
@@ -10,7 +12,7 @@ import type { Unit } from './units';
 import type { Npc } from './people';
 import { zClovek, znaJmeno } from './people';
 import { S, St, Clovek, mk, add, take, spend, has, it, mod, um, clamp, stat, dayN, dnes, pouzij, stranka, val, temp } from '../core/state';
-import { R } from '../core/rng';
+import { R, hash } from '../core/rng';
 import { hod } from '../core/stesti';
 import { audio } from '../audio/audio';
 import { DOVCS, Dov } from '../data/postava';
@@ -50,6 +52,12 @@ export interface Odp {
 }
 const JIDLO_DAR = JIDLO_DARY,
   DARKY = CO_DAR;
+const POH_CLOVEK = [
+    'Tam jsem {vyrostl|vyrostla}. Vezmi si ji, ty se tam možná dostaneš.',
+    'Znám ji nazpaměť, klidně si ji nech.',
+    'Chci, aby ji někdo viděl na tom místě. Já už tam nedojdu.'
+  ],
+  POH_STRAZCE = ['Nechal ji tu někdo, kdo šel dál. Třeba ho potkáš.', 'Tady se ještě svítí. Jak je to tam, nevím. Běž se podívat.'];
 const vlidne = (n: Npc) => (um('recVlidne') ? 1 : 0) + n.mood;
 const nej = (c: Clovek): [Dov, number] => (Object.entries(c.dov).sort((a, b) => b[1]! - a[1]!)[0] || ['mec', 5]) as any;
 /** Nabídka. sub = rozbalená skupina. */
@@ -188,8 +196,8 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
     return o;
   }
   // hlavní nabídka
-  const kam = kamNovy(G),
-    kamPujde = kam === 'parta' ? 'Půjde rovnou s tebou.' : kam ? 'Půjde k tobě domů.' : '';
+  const kam = kamNovy(),
+    kamPujde = kam === 'parta' ? 'Půjde rovnou s tebou.' : kam ? 'Počká na tebe doma.' : '';
   if ((n as any).sebral?.length)
     o.push({ id: 'vratit', cs: 'Vrátit věci', ic: 'swap', t: 'Nechá si, co měl' + (c.f ? 'a' : '') + '. Zapamatuje si to.' });
   const sm = n.dluzi ? (S.smenky || []).find(s => s.id === n.dluzi) : undefined;
@@ -222,7 +230,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         off: S.rub >= +c.pn! ? undefined : `máš jen ${Math.floor(S.rub)} ₽`,
         t: praniJak(c)
       });
-    else if (p === 'prace') o.push({ id: 'nabrat', cs: 'Práce by byla', ic: 'hammer', p: 100, off: kam ? undefined : neniKam(G), t: kamPujde });
+    else if (p === 'prace') o.push({ id: 'nabrat', cs: 'Práce by byla', ic: 'hammer', p: 100, off: kam ? undefined : PLNO, t: kamPujde });
     else if (p === 'hrob') {
       const t = ['krumpac', 'lopatka'].find(i => has(S.inv, i) || Object.values(S.eq).some(s => s?.i === i));
       o.push({
@@ -253,6 +261,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
       ic: n.id === 'trh' ? 'swap' : 'scales',
       t: `${n.id === 'trh' ? 'Výměna z ruky do ruky. ' : ''}Má ${mn(n.goods.length, 'druh věcí', 'druhy věcí', 'druhů věcí')} a ${n.rub} ₽.`
     });
+  if (pohU(n)) o.push({ id: 'pohled', cs: 'Co je to za obrázek?', ic: 'foto', t: 'Drží v ruce starou pohlednici.' });
   o.push({ id: '>ptat', cs: 'Zeptat se', ic: 'talk', sub: 'ptat', t: 'Kdo to je, co ví a co potřebuje.' });
   o.push({
     id: '>dat',
@@ -274,18 +283,29 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         id: 'plat',
         cs: `Najmout za ${plat} ₽`,
         ic: 'coin',
-        off: S.rub < plat ? `máš jen ${Math.floor(S.rub)} ₽` : kam ? undefined : neniKam(G),
+        off: S.rub < plat ? `máš jen ${Math.floor(S.rub)} ₽` : kam ? undefined : PLNO,
         t: kamPujde
       });
     else
       o.push({
         id: 'nabrat',
-        cs: kam === 'parta' ? 'Pojď se mnou' : 'Pojď k nám',
+        cs: 'Pojď se mnou',
         ic: 'people',
         p: a.p,
         z: a.z,
-        off: kam ? (n.hot.nabor ? 'dnes už ne' : undefined) : neniKam(G),
+        off: kam ? (n.hot.nabor ? 'dnes už ne' : undefined) : PLNO,
         t: (znaJmeno(n) ? `Umí: ${DOVCS[nej(c)[0]].toLowerCase()}. ` : 'Co umí, se teprve ukáže. ') + kamPujde
+      });
+    // bydlet může přijít kdokoliv, na to nemusí umět nic
+    if (domov())
+      o.push({
+        id: 'pozvat',
+        cs: 'Pozvat domů',
+        ic: 'home',
+        p: clamp(a.p + 25, 10, 98),
+        z: [...a.z, ['svítí se tam', 25]],
+        off: !volnoDoma() ? 'doma není volný byt' : n.hot.zvan ? 'dnes už ne' : undefined,
+        t: 'Bude u tebe bydlet a doma pomůže, s čím bude třeba.'
       });
   }
   const [d, v] = nej(c);
@@ -300,8 +320,8 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
   o.push({ id: '>tlak', cs: 'Přitlačit', ic: 'fist', sub: 'tlak', zl: true, t: 'Pohrozit, vyprosit něco, sáhnout do kapsy.' });
   return o;
 }
-/** Proč se k hráči nemůže nikdo přidat. */
-const neniKam = (G: Hra) => (maDomov(G.c) ? 'nemáš volnou postel' : 'víc lidí s tebou nejde');
+/** Proč se do party nemůže nikdo přidat. */
+const PLNO = 'parta je plná';
 /** Poslední zápis v deníku, dokud je čerstvý: dá se vyprávět dál. */
 const cerstva = (): string => {
   const L = (S.denik || []) as [number, string, string][],
@@ -375,6 +395,12 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
     const r = splnPrani(G, c);
     audio.sfx('loot_rare');
     return { ...r, ev: 'dar', ok: true };
+  }
+  if (id === 'pohled') {
+    const p = pohOd(n);
+    hrej(4);
+    c.vz = clamp(c.vz + 4, -100, 100);
+    return { t: veta(R.pick(n.id === 'div' ? POH_STRAZCE : POH_CLOVEK), f), ev: 'dar', ok: true, pozn: p ? ['Pohlednice: ' + p.cs] : [] };
   }
   if (id === 'slib') return { t: slib(G, c), ...(c.prani === 'domu' ? (pryc(), { ev: 'pryc' as const }) : {}) };
   if (id === 'prani') {
@@ -642,6 +668,17 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
     }
     pryc();
     return { t: rekni('smich', f), ev: 'pryc' };
+  }
+  if (id === 'pozvat') {
+    n.hot.zvan = 1;
+    cvic('vel', 14, 'pozvat');
+    const kolik = hod(m?.p ?? 60, 'nabor').ok ? domuLide(1 + (hash(c.id) % 3)) : 0;
+    if (!kolik) return { t: rekni('ne', f), rys: zjisti() };
+    uloz(c);
+    c.mesto = domov();
+    pryc();
+    G.xp(20);
+    return { t: rekni('stehovani', f), ev: 'nabor', ok: true, pozn: [kolik > 1 ? `Jde i s rodinou: ${kolik} lidé` : 'Jde bydlet k tobě domů'] };
   }
   if (id === 'nabrat' || id === 'plat') {
     n.hot.nabor = 1;

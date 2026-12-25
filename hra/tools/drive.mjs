@@ -5,6 +5,10 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+// zkoušky nemají brát výkon tomu, co na počítači zrovna běží
+try {
+  os.setPriority(12);
+} catch {}
 /** Kde je Chrome; jinou cestu dá proměnná CHROME. */
 const CH =
   process.env.CHROME ||
@@ -32,6 +36,44 @@ function profil() {
   }
   return fs.mkdtempSync(path.join(os.tmpdir(), 'se-chrome-'));
 }
+/** Najednou smí na počítači běžet jen pár skrytých Chromů, i když je pouští víc zkoušek naráz: víc by jich neunesl. */
+const MIST = () => {
+    let strop = 99;
+    try {
+      // strop pro celý počítač jde měnit i za běhu: číslo v tomhle souboru
+      strop = +fs.readFileSync(path.join(os.tmpdir(), 'se-chrome-max'), 'utf8') || 99;
+    } catch {}
+    return Math.min(strop, +(process.env.CHROMU || (process.env.CI ? 99 : 3)));
+  },
+  drzim = new Set();
+async function misto() {
+  const d = path.join(os.tmpdir(), 'se-chrome-mista'),
+    t0 = Date.now();
+  fs.mkdirSync(d, { recursive: true });
+  for (;;) {
+    for (let i = 0; i < MIST(); i++) {
+      const f = path.join(d, String(i));
+      try {
+        fs.writeFileSync(f, String(process.pid), { flag: 'wx' });
+        drzim.add(f);
+        return f;
+      } catch {
+        // po spadlé zkoušce místo nikdo neuvolnil
+        try {
+          process.kill(+fs.readFileSync(f, 'utf8'), 0);
+        } catch (e) {
+          if (e.code !== 'EPERM') fs.rmSync(f, { force: true });
+        }
+      }
+    }
+    // kdo potřebuje dva prohlížeče naráz, nesmí čekat navěky sám na sebe
+    if (Date.now() - t0 > 480000) return '';
+    await new Promise(r => setTimeout(r, 900 + Math.random() * 900));
+  }
+}
+const uvolni = f => {
+  if (f && drzim.delete(f)) fs.rmSync(f, { force: true });
+};
 /** Všechny Chromy, které tenhle proces spustil: když vyprší čas jednomu, nezůstane viset žádný. */
 const bezi = new Set();
 const zavriVse = () => {
@@ -39,12 +81,14 @@ const zavriVse = () => {
     try {
       q.kill('SIGKILL');
     } catch {}
+  for (const f of drzim) uvolni(f);
 };
 // ani po pádu zkoušky nebo přerušení zvenku nesmí zůstat viset
 process.on('exit', zavriVse);
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130));
 export async function open(url, { w = 1440, h = 900, dpr = 1, touch = false, args = [], limit = 100000, init = '', jenTohle = false } = {}) {
-  const dir = profil();
+  const drzene = await misto(),
+    dir = profil();
   const pr = spawn(
     CH,
     [
@@ -66,7 +110,10 @@ export async function open(url, { w = 1440, h = 900, dpr = 1, touch = false, arg
     { stdio: ['ignore', 'ignore', 'pipe'] }
   );
   bezi.add(pr);
-  pr.on('exit', () => bezi.delete(pr));
+  pr.on('exit', () => {
+    bezi.delete(pr);
+    uvolni(drzene);
+  });
   const dog = setTimeout(() => {
     console.error('drive: vypršel limit ' + limit + ' ms, zavírám Chrome');
     // u várky her se zavře jen ta zaseknutá, ostatní dohrají

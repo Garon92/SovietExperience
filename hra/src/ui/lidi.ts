@@ -1,5 +1,6 @@
 // Domov, záložka Lidé: kdo u mě žije, co umí, co dělá, co má na sobě a co by chtěl.
-import { maDomov } from '../game/svet';
+import { zpetOkno } from '../game/tahy';
+import { maDomov, domov } from '../game/svet';
 import { ukolCs } from '../game/adresa';
 import { mn } from '../core/rod';
 import type { Ui } from './ui';
@@ -10,7 +11,7 @@ import { DOVCS, DOV, Dov } from '../data/postava';
 import { RYS, PRN } from '../data/lide';
 import { JOBS } from '../data/rules';
 import { rysJm, prace, praniJak, pamatuj, veta } from '../game/lide';
-import { platny, smir, PRACED, jobsCs } from '../game/domov';
+import { platny, smir, PRACED, jobsCs, zakazniku } from '../game/domov';
 import { vem, kolikParty, naUroven, lezi, stavZdravi, osetreni, osetri } from '../game/parta';
 import { slib, ukolOd, hotovyUkol } from '../game/ukoly';
 import { VYPRAVY, TypV, vypravy, kolikVyprav, nebezpeci, vysli } from '../game/vyprava';
@@ -20,25 +21,25 @@ import { T } from './rozhovor';
 import { kamByt } from './kam';
 import type { Slot } from '../data/items';
 export const LIDCSS = `
-.ld{display:grid;grid-template-columns:300px 1fr;gap:12px;height:min(66vh,580px)}.ld .ls{display:flex;flex-direction:column;gap:8px;min-height:0}.ld .lsx{flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:5px;padding-right:3px}.ld .lsx>*{flex:none}.ld .lr{display:grid;grid-template-columns:54px 1fr auto;gap:9px;align-items:center;padding:6px 9px 6px 6px;border-radius:4px;background:#14170fcc;box-shadow:inset 0 0 0 1px #4a5040;text-align:left;color:#e2d5aa}.ld .lr:hover{background:#2a2f24}.ld .lr.on{background:#3b3a24;box-shadow:inset 0 0 0 2px #c9a24a}.ld .lr .por{width:54px;height:54px;border-radius:50%}.ld .lr b{font:400 15px 'Russo One';display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ld .lr small{font:14px 'PT Sans Narrow';color:#b3a67f;display:flex;gap:5px;align-items:center}.ld .lr .vr{height:4px;border-radius:2px;background:#0008;margin-top:4px}.ld .lr .vr i{display:block;height:100%;border-radius:2px;background:#8fae4a}.ld .lr .st{display:flex;flex-direction:column;gap:2px;font-size:17px;color:#e0a25a}
-.ld .dt{overflow:auto;padding:14px 16px;border-radius:4px;display:grid;grid-template-columns:172px 1fr;gap:12px 18px;align-content:start}.ld .dt .fo3 .por{width:172px;height:212px;box-shadow:0 0 0 6px #e6dbbb,0 5px 14px #0008}.ld .dt h3{font-size:22px;color:#2a1c0a;display:flex;gap:10px;align-items:baseline}.ld .dt h3 small{font:15px 'PT Mono';color:#6b5832}.ld .dvd{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin-top:8px}.ld .dvd div{display:grid;grid-template-columns:20px 108px 1fr 26px;gap:6px;align-items:center;font:15px 'PT Sans Narrow';color:#3a2b14}.ld .dvd svg{font-size:18px;color:#6b4a1c}.ld .dvd u{height:7px;background:#0002;box-shadow:inset 0 0 0 1px #6b572f66;display:block;text-decoration:none}.ld .dvd u i{display:block;height:100%;background:#7a5a24}.ld .dvd b{font:400 14px 'Russo One';text-align:right}
-.ld .pj{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.ld .pj button{display:grid;grid-template-columns:30px 1fr;gap:2px 8px;align-items:center;text-align:left;padding:7px 9px;border-radius:3px;background:#e9dcb4a0;box-shadow:inset 0 0 0 1px #6b572f;color:#2a1c0a;font:400 14px 'Russo One'}.ld .pj button svg{font-size:27px;color:#6b4a1c;grid-row:1/3}.ld .pj button small{font:14px 'PT Sans Narrow';color:#5a4520}.ld .pj button:hover{background:#f5ecd0}.ld .pj button.on{background:#5a2a1c;color:#f1dfb0}.ld .pj button.on svg,.ld .pj button.on small{color:#f1c98a}.ld .pj button:disabled{opacity:.4}
-.ld .vyb{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ld .vyb .sl{width:62px;height:62px;cursor:pointer}.ld .vyb .sl.on{box-shadow:0 0 0 3px #a3301c}.ld .vyb .gr{padding:6px;background:#0001;box-shadow:inset 0 0 0 1px #6b572f55;flex:1;min-height:62px}.ld .cn{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
-.prn{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:7px 10px 7px 12px;border-radius:4px;background:#4a35120f;box-shadow:inset 0 0 0 1px #6b583248;color:#3b2c13}
-.prn>svg{font-size:26px;color:#8a3a1c;flex:none}
+.ld{display:grid;grid-template-columns:300px 1fr;gap:12px;height:min(66vh,580px)}.ld .ls{display:flex;flex-direction:column;gap:8px;min-height:0}.ld .lsx{flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:5px;padding-right:3px}.ld .lsx>*{flex:none}.ld .lr{display:grid;grid-template-columns:54px 1fr auto;gap:9px;align-items:center;padding:6px 9px 6px 6px;border-radius:4px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);text-align:left;color:var(--t1)}.ld .lr:hover{background:var(--p3)}.ld .lr.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.ld .lr .por{width:54px;height:54px;border-radius:50%}.ld .lr b{font:400 15px 'Russo One';display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ld .lr small{font:14px 'PT Sans Narrow';color:#b3a67f;display:flex;gap:5px;align-items:center}.ld .lr .vr{height:4px;border-radius:2px;background:#0008;margin-top:4px}.ld .lr .vr i{display:block;height:100%;border-radius:2px;background:#8fae4a}.ld .lr .st{display:flex;flex-direction:column;gap:2px;font-size:17px;color:var(--zar)}
+.ld .dt{overflow:auto;padding:14px 16px;border-radius:4px;display:grid;grid-template-columns:172px 1fr;gap:12px 18px;align-content:start}.ld .dt .fo3 .por{width:172px;height:212px;box-shadow:0 0 0 6px var(--l1),0 5px 14px #0008}.ld .dt h3{font-size:22px;color:var(--t1);display:flex;gap:10px;align-items:baseline}.ld .dt h3 small{font:15px 'PT Mono';color:var(--t2)}.ld .dvd{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin-top:8px}.ld .dvd div{display:grid;grid-template-columns:20px 108px 1fr 26px;gap:6px;align-items:center;font:15px 'PT Sans Narrow';color:var(--t2)}.ld .dvd svg{font-size:18px;color:var(--t2)}.ld .dvd u{height:7px;background:#0002;box-shadow:inset 0 0 0 1px #7a653666;display:block;text-decoration:none}.ld .dvd u i{display:block;height:100%;background:#7a5a24}.ld .dvd b{font:400 14px 'Russo One';text-align:right}
+.ld .dela{grid-column:1/-1;display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:4px;background:var(--kar2);color:var(--t2);font:16px 'PT Sans Narrow'}.ld .dela svg{font-size:24px}.ld .dela b{font:400 15px 'Russo One';color:var(--t1)}
+.ld .vyb{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ld .vyb .sl{width:62px;height:62px;cursor:pointer}.ld .vyb .sl.on{box-shadow:0 0 0 2px var(--zar),0 0 14px #ffb45455}.ld .vyb .gr{padding:6px;background:#0001;box-shadow:inset 0 0 0 1px #7a653655;flex:1;min-height:62px}.ld .cn{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.prn{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:7px 10px 7px 12px;border-radius:4px;background:#4a35120f;box-shadow:inset 0 0 0 1px #7a653648;color:var(--t2)}
+.prn>svg{font-size:26px;color:var(--zle);flex:none}
 .prn p{margin:0;flex:1;min-width:0}
 .prn p b{display:block;font:400 15px 'Russo One'}
-.prn p span{font:14px 'PT Mono';color:#5c4925}
-.prn em{font:400 14px 'Russo One';color:#4f6a1e;display:flex;gap:4px;align-items:center;cursor:help}.ld .cn .bt{min-height:40px}.ld .chp{display:inline-flex;gap:4px;align-items:center;font:15px 'PT Sans Narrow';padding:3px 9px;border-radius:10px;background:#2a1c0a;color:#f0e0b0}.ld .chp.no{background:#0002;color:#6b5832}.ld .chp svg{font-size:16px}.ld .rch{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.ld .zv{display:flex;gap:8px;align-items:center;padding:7px 9px;font:15px 'PT Sans Narrow';color:#cdbf95}.ld .zv svg{font-size:24px;color:#c9a24a}
-.ld .vpr{flex:none;padding:9px 10px;border-radius:4px;background:#1a1d14cc;box-shadow:inset 0 0 0 1px #4a5040;display:grid;gap:6px}.ld .vpr h4{margin:0;font:400 15px 'Russo One';color:#e9dcae;display:flex;gap:7px;align-items:center}.ld .vpt{display:grid;grid-template-columns:1fr 1fr;gap:5px}.ld .vpt button{display:grid;grid-template-columns:22px 1fr;gap:1px 6px;align-items:center;text-align:left;padding:6px 8px;border-radius:3px;background:#2d3322;box-shadow:inset 0 0 0 1px #5a6440;color:#e6dcb4}.ld .vpt button:hover{background:#3b4429}.ld .vpt .i{font-size:20px;grid-row:1/3}.ld .vpt b{font:400 14px 'Russo One'}.ld .vpt small{font:14px 'PT Sans Narrow';color:#b3a67f}.ld .vpt small.zle{color:#ff9a7a}.ld .vpt button:disabled{opacity:.5}.ld .vpr h4 small{margin-left:auto;font:14px 'PT Sans Narrow';color:#b3a67f}.ld .vpr.zam{opacity:.75}.ld .vpl{display:flex;flex-wrap:wrap;gap:6px}.ld .vpl button{padding:0;border-radius:50%;opacity:.55;box-shadow:0 0 0 2px #0008}.ld .vpl button .por,.ld .vpv .por{width:42px;height:42px;border-radius:50%}.ld .vpl button:hover{opacity:.85}.ld .vpl button.on{opacity:1;box-shadow:0 0 0 3px #c9a24a}.ld .vpl button:disabled{opacity:.25;filter:grayscale(1)}.ld .vpv{display:flex;align-items:center;gap:5px;font:15px 'PT Sans Narrow';color:#e6dcb4}.ld .vpv>svg{font-size:22px;color:#c9a24a}.ld .vpv .por{width:34px;height:34px}.ld .vpv span{margin-left:auto;color:#b3a67f}
+.prn p span{font:14px 'PT Mono';color:var(--t2)}
+.prn em{font:400 14px 'Russo One';color:var(--dobre);display:flex;gap:4px;align-items:center;cursor:help}.ld .cn .bt{min-height:40px}.ld .chp{display:inline-flex;gap:4px;align-items:center;font:15px 'PT Sans Narrow';padding:3px 9px;border-radius:10px;background:var(--p2);color:var(--t1)}.ld .chp.no{background:#0002;color:var(--t2)}.ld .chp svg{font-size:16px}.ld .rch{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.ld .zv{display:flex;gap:8px;align-items:center;padding:7px 9px;font:15px 'PT Sans Narrow';color:var(--t2)}.ld .zv svg{font-size:24px;color:#c9a24a}
+.ld .vpr{flex:none;padding:9px 10px;border-radius:4px;background:#1d1b14cc;box-shadow:inset 0 0 0 1px var(--l2);display:grid;gap:6px}.ld .vpr h4{margin:0;font:400 15px 'Russo One';color:var(--t1);display:flex;gap:7px;align-items:center}.ld .vpt{display:grid;grid-template-columns:1fr 1fr;gap:5px}.ld .vpt button{display:grid;grid-template-columns:22px 1fr;gap:1px 6px;align-items:center;text-align:left;padding:6px 8px;border-radius:3px;background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1)}.ld .vpt button:hover{background:#493f2a}.ld .vpt .i{font-size:20px;grid-row:1/3}.ld .vpt b{font:400 14px 'Russo One'}.ld .vpt small{font:14px 'PT Sans Narrow';color:#b3a67f}.ld .vpt small.zle{color:var(--zle)}.ld .vpt button:disabled{opacity:.5}.ld .vpr h4 small{margin-left:auto;font:14px 'PT Sans Narrow';color:#b3a67f}.ld .vpr.zam{opacity:.75}.ld .vpl{display:flex;flex-wrap:wrap;gap:6px}.ld .vpl button{padding:0;border-radius:50%;opacity:.55;box-shadow:0 0 0 2px #0008}.ld .vpl button .por,.ld .vpv .por{width:42px;height:42px;border-radius:50%}.ld .vpl button:hover{opacity:.85}.ld .vpl button.on{opacity:1;box-shadow:0 0 0 3px #c9a24a}.ld .vpl button:disabled{opacity:.25;filter:grayscale(1)}.ld .vpv{display:flex;align-items:center;gap:5px;font:15px 'PT Sans Narrow';color:var(--t1)}.ld .vpv>svg{font-size:22px;color:#c9a24a}.ld .vpv .por{width:34px;height:34px}.ld .vpv span{margin-left:auto;color:#b3a67f}
 .ld .vyb .sl .up{display:none}
-@media(max-width:760px){.ld{grid-template-columns:1fr;height:auto}.ld .lsx{flex-direction:row}.ld .lr{min-width:200px}.ld .dt{grid-template-columns:1fr}.ld .pj{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.ld{grid-template-columns:1fr;height:auto}.ld .lsx{flex-direction:row}.ld .lr{min-width:200px}.ld .dt{grid-template-columns:1fr}}
 `;
 const n1 = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
 /** Co z něj v té práci bude, jedním krátkým číslem. */
 export const vynos = (G: any, q: Crew, j: string): string => {
   const k = platny(q, j);
-  if (!k) return q.vyp ? 'je na cestě' : 'stůně';
+  if (!k) return q.vyp === 'pan' ? 'není doma' : q.vyp ? 'je na cestě' : 'stůně';
   return (
     {
       hleda: `asi ${n1(1.15 * (1 + k))} věcí denně`,
@@ -48,7 +49,7 @@ export const vynos = (G: any, q: Crew, j: string): string => {
       opravuje: `spraví ${mn(Math.ceil(2 * k), 'věc', 'věci', 'věcí')} denně`,
       vyrabi: `stroje +${Math.round(10 * k)} %`,
       vari: `jídla ubude o ${Math.min(50, Math.round(22 * k))} % míň`,
-      prodava: `asi ${Math.round(6.5 * k * (0.6 + G.windows() * 0.06))} ₽ denně`
+      prodava: `asi ${Math.round(6.5 * k * zakazniku(G))} ₽ denně`
     } as Record<string, string>
   )[j];
 };
@@ -95,7 +96,6 @@ export function lideTab(ui: Ui, host: HTMLElement, kdo = '') {
         s1 = (q.ver ?? 50) | 0,
         ven = S.parta.includes(q),
         bydli = maDomov(c),
-        plno = c.crew.length >= G.postele(),
         zdr = stavZdravi(G, q),
         // ošetřit jde jen toho, kdo je na dosah
         pec = q.vyp || (!ven && !(G.isHome() || G.naDvore())) ? null : osetreni(G, q),
@@ -107,7 +107,7 @@ export function lideTab(ui: Ui, host: HTMLElement, kdo = '') {
       host.innerHTML = `<div class="ld"><div class="ls"><div class="lsx">${A.map((x, j) => {
         const v = x.ver ?? 50,
           st = [lezi(x) ? 'bandage' : '', v < 20 ? 'exit' : '', x.prani ? 'heart' : ''].filter(Boolean);
-        return `<button class="lr ${j === i ? 'on' : ''}" data-l="${j}">${por(x.por, true)}<span><b>${x.name}</b><small>${ic(x.vyp ? 'kompas' : S.parta.includes(x) ? 'walk' : x.job === 'hala' ? 'hala' : JOBS[x.job]?.[1] || 'hand')}${x.vyp ? 'na výpravě' : lezi(x) ? 'stůně' : S.parta.includes(x) ? 'jde s tebou' : jobsCs(x.job)} · ${x.lvl}. úr.</small><div class="vr"><i style="width:${v}%;background:${v < 25 ? '#c0502e' : v < 50 ? '#c9a24a' : '#8fae4a'}"></i></div></span><span class="st">${st.map(k => ic(k)).join('')}</span></button>`;
+        return `<button class="lr ${j === i ? 'on' : ''}" data-l="${j}">${por(x.por, true)}<span><b>${x.name}</b><small>${ic(x.vyp === 'pan' ? 'zamek' : x.vyp ? 'kompas' : S.parta.includes(x) ? 'walk' : JOBS[x.job]?.[1] || 'hand')}${x.vyp === 'pan' ? 'odvedli ' + (x.f ? 'ji' : 'ho') : x.vyp ? 'na výpravě' : lezi(x) ? 'stůně' : S.parta.includes(x) ? 'jde s tebou' : jobsCs(x.job)} · ${x.lvl}. úr.</small><div class="vr"><i style="width:${v}%;background:${v < 25 ? '#c0502e' : v < 50 ? '#c9a24a' : '#8fae4a'}"></i></div></span><span class="st">${st.map(k => ic(k)).join('')}</span></button>`;
       }).join(
         ''
       )}${zv}</div>${vypr()}</div><div class="dt pp"><div class="fo3">${por(q.por)}</div><div><h3>${q.name}<small>${cl ? prace(cl) + ', ' : ''}${q.vek ? q.vek + ' let' : ''}</small></h3><div class="rch">${(
@@ -140,12 +140,7 @@ export function lideTab(ui: Ui, host: HTMLElement, kdo = '') {
         .join('')}</div></div>${
         ven
           ? ''
-          : `<div class="pj">${Object.keys(JOBS)
-              .map(
-                j =>
-                  `<button data-job="${j}" class="${q.job === j ? 'on' : ''}" ${doma ? '' : 'disabled'} ${T(JOBS[j][0], JOBS[j][2], [[`${DOVCS[PRACED[j]]}: umí`, Math.round(q.dov?.[PRACED[j]] || 0)]], doma ? undefined : 'Práci rozdáš doma nebo na dvoře.')}>${ic(JOBS[j][1])}<span>${JOBS[j][0]}</span><small>${vynos(G, q, j)}</small></button>`
-              )
-              .join('')}</div>`
+          : `<div class="dela" ${T('Doma', 'Doma si práci najde. Dělá to, co umí nejlíp.', [[DOVCS[PRACED[q.job]] || 'umí', Math.round(q.dov?.[PRACED[q.job]] || 0)]])}>${ic(JOBS[q.job]?.[1] || 'hand')}<b>Doma ${JOBS[q.job]?.[0].toLowerCase() || 'pomáhá'}</b><span>${JOBS[q.job]?.[2] || ''}</span></div>`
       }<div class="vyb">${SLOTY.map(([sl, n, k]) => {
         const s = q.eq?.[sl];
         return `<div class="sl ${slot === sl ? 'on' : ''}" data-s="${sl}" ${s ? '' : T(n, 'Klikni a vyber, co má nosit.' + (sl === 'zbran' ? ' Náboje si shání sám.'.replace('sám', q.f ? 'sama' : 'sám') : ''))}>${s ? itm(s, 'e' + sl) : `<span class="g">${ic(k === 'sword' ? 'swords' : k)}</span>`}</div>`;
@@ -158,10 +153,10 @@ export function lideTab(ui: Ui, host: HTMLElement, kdo = '') {
           ? `<div class="gr">${
               vhodne(slot)
                 .map((s, j) => itm(s, 'v' + j, 's'))
-                .join('') || '<span class="mono" style="color:#6b5832">Nic takového nemáš.</span>'
+                .join('') || '<span class="mono" style="color:var(--t2)">Nic takového nemáš.</span>'
             }</div>`
           : ''
-      }</div>${prani(q)}<div class="cn"><button class="bt ${ven ? '' : 'g'}" data-c="ven" ${(ven ? !bydli || plno : !doma || S.parta.length >= kolikParty() || lezi(q) || !!q.vyp) ? 'disabled' : ''} ${T(ven ? 'Nechat doma' : 'Vzít s sebou', ven ? (!bydli ? 'Tady domov nemáš, nemá kde zůstat.' : plno ? 'Není kde spát. Rozsviť další byt nebo postav palandu.' : 'Vrátí se ke své práci.') : q.vyp ? 'Teď je na výpravě.' : !doma ? 'Musíš se pro něj zastavit doma.'.replace('něj', q.f ? 'ni' : 'něj') : lezi(q) ? 'Nejdřív se musí vyležet.' : S.parta.length >= kolikParty() ? 'Víc lidí s tebou nepůjde. Přidá to Velení.' : 'Bojuje po tvém boku.', [['venku', `${S.parta.length} z ${kolikParty()}`]])}>${ic(ven ? 'home' : 'walk')}${ven ? 'Nechat doma' : 'Vzít s sebou'}</button>${pec ? `<button class="bt ${pec.s ? 'g' : ''}" data-c="osetri" ${pec.s ? '' : 'disabled'} ${T('Ošetřit', lezi(q) ? 'Vstane z postele dřív.' : 'Přidá mu zdraví hned.'.replace('mu', q.f ? 'jí' : 'mu'), pec.s ? [['ubude', it(pec.s).cs.toLowerCase()], lezi(q) ? ['poleží o', `${pec.hod} h míň`, 1] : ['zdraví', '+' + pec.hp, 1]] : [], pec.s ? undefined : 'Chybí obvaz, zelenka, penicilin nebo lékárnička.')}>${ic('bandage')}Ošetřit</button>` : ''}<button class="bt r" data-c="pryc" style="margin-left:auto">${ic('exit')}${pryc ? 'Opravdu?' : 'Poslat pryč'}</button></div></div></div>`;
+      }</div>${q.vyp === 'pan' ? '' : prani(q)}<div class="cn">${q.vyp === 'pan' ? `<button class="bt g" data-c="zpet" ${T('Dostat zpátky', 'Zaplatit, dojít si, nebo počkat.')}>${ic('door')}Dostat zpátky</button>` : ''}<button class="bt ${ven ? '' : 'g'}" data-c="ven" ${(ven ? !domov() : !doma || S.parta.length >= kolikParty() || lezi(q) || !!q.vyp) ? 'disabled' : ''} ${T(ven ? 'Nechat doma' : 'Vzít s sebou', ven ? (domov() ? (c.id === domov() ? 'Zůstane doma a pomůže tam, kde je třeba.' : 'Vrátí se domů po svých.') : 'Zatím nemáš domov, nemá kde zůstat.') : q.vyp ? 'Teď je na výpravě.' : !doma ? 'Musíš se pro něj zastavit doma.'.replace('něj', q.f ? 'ni' : 'něj') : lezi(q) ? 'Nejdřív se musí vyležet.' : S.parta.length >= kolikParty() ? 'Víc lidí s tebou nepůjde. Přidá to Velení.' : 'Bojuje po tvém boku.', [['venku', `${S.parta.length} z ${kolikParty()}`]])}>${ic(ven ? 'home' : 'walk')}${ven ? 'Nechat doma' : 'Vzít s sebou'}</button>${pec ? `<button class="bt ${pec.s ? 'g' : ''}" data-c="osetri" ${pec.s ? '' : 'disabled'} ${T('Ošetřit', lezi(q) ? 'Vstane z postele dřív.' : 'Přidá mu zdraví hned.'.replace('mu', q.f ? 'jí' : 'mu'), pec.s ? [['ubude', it(pec.s).cs.toLowerCase()], lezi(q) ? ['poleží o', `${pec.hod} h míň`, 1] : ['zdraví', '+' + pec.hp, 1]] : [], pec.s ? undefined : 'Chybí obvaz, zelenka, penicilin nebo lékárnička.')}>${ic('bandage')}Ošetřit</button>` : ''}<button class="bt r" data-c="pryc" style="margin-left:auto">${ic('exit')}${pryc ? 'Opravdu?' : 'Poslat pryč'}</button></div></div></div>`;
       host.querySelector('.lsx')!.scrollTop = kde;
     },
     /** Kdo je venku a koho poslat dál. */
@@ -322,15 +317,6 @@ export function lideTab(ui: Ui, host: HTMLElement, kdo = '') {
       ui.toast('Vyrazili', 'kompas', 1);
       return draw();
     }
-    if ((x = f('[data-job]'))) {
-      if ((x as HTMLButtonElement).disabled) return;
-      q.job = x.dataset.job!;
-      // kdo jde jinam, ten už halu nevede
-      for (const h of Object.values(G.c.haly || {})) if (h.mistr === q.id) h.mistr = undefined;
-      audio.sfx('click');
-      G.save();
-      return draw();
-    }
     if ((x = f('.gr .it[data-k]')) && slot) {
       const s = vhodne(slot)[+x.dataset.k!.slice(1)],
         z = S.inv.includes(s) ? S.inv : S.store;
@@ -363,6 +349,11 @@ export function lideTab(ui: Ui, host: HTMLElement, kdo = '') {
       } else slot = slot === sl ? '' : sl;
       audio.sfx('click');
       return draw();
+    }
+    if ((x = f('[data-c="zpet"]'))) {
+      const k = Object.keys(S.pani || {}).find(k => S.pani![k].ma?.some(m => m.id === q.id));
+      ui.close();
+      return void (k && zpetOkno(G as any, k, q.id));
     }
     if ((x = f('[data-c]'))) {
       if ((x as HTMLButtonElement).disabled) return;

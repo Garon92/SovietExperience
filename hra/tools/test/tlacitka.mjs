@@ -12,6 +12,7 @@ const K = path.join(import.meta.dirname, '../..'),
     domov: 'se.ui.base()',
     lide: `se.ui.base('lide')`,
     vchody: `se.ui.base('domy')`,
+    novydum: `se.ui.base('domy'); document.querySelector('#wn [data-stav]').click()`,
     hrnec: 'se.ui.hrnec()',
     postava: `se.ui.cmd('postava')`,
     uroven: 'se.S.pts = 2; se.ui.level()',
@@ -41,15 +42,17 @@ const K = path.join(import.meta.dirname, '../..'),
   };
 /** Běží ve stránce: seznam živých tlačítek okna a otisk toho, co je vidět i uložené. */
 const POMOC = `
-window.TL = () => [...document.querySelectorAll('#wn .w button, #wn .w [data-t], #wn .w [data-a], #wn .w [data-x], #st button')].filter(b => {
+window.TL = () => [...document.querySelectorAll('#wn .w button, #wn .mp button, #wn .w [data-t], #wn .w [data-a], #wn .w [data-x], #st button')].filter(b => {
   if (b.disabled || b.closest('[disabled]') || !b.offsetWidth || /\\bon\\b/.test(b.className)) return false;
+  // data-x nese i pojmenovaná věc: její obrázek není tlačítko
+  if (/^{/.test(b.dataset.x || '') && !b.dataset.k) return false;
   const c = getComputedStyle(b);
   return c.visibility !== 'hidden' && c.pointerEvents !== 'none' && +c.opacity > 0.1;
 });
 window.OT = () => {
   const bez = e => (e ? e.innerHTML : '').replace(/ class="[^"]*hov[^"]*"/g, '');
   const s = { ...se.S, last: 0, t: 0, kde: 0 };
-  return [se.ui.cur, se.ui.st.on, bez(document.querySelector('#wn')), bez(document.querySelector('#st')), JSON.stringify(s), se.G.mode, se.G.lock, !!se.G.floor].join('~');
+  return [se.ui.cur, se.ui.st.on, bez(document.querySelector('#wn')), bez(document.querySelector('#st')), JSON.stringify(s), se.G.mode, se.G.lock, !!se.G.floor, se.ui.wm ? [se.ui.wm.view.x | 0, se.ui.wm.view.y | 0, se.ui.wm.view.s.toFixed(2)] : ''].join('~');
 };
 window.JM = b => (b.dataset.tip || b.textContent || b.className).trim().split('|')[0].replace(/\\s+/g, ' ').slice(0, 40) + ' [' + Object.entries(b.dataset).filter(([k]) => !/^(tip|tic|hov)/.test(k)).map(([k, v]) => k + '=' + String(v).slice(0, 18)).join(' ') + ']';
 window.HL = [];

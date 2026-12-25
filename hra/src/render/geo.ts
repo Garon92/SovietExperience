@@ -18,6 +18,47 @@ const cc = new THREE.Color(),
   tm = new THREE.Matrix4(),
   v = new THREE.Vector3(),
   nm = new THREE.Matrix3();
+/** Geometrie v původní poloze: body, normály, barvy a svit. */
+export interface Odlitek {
+  p: Float32Array;
+  n: Float32Array;
+  c: Float32Array;
+  e: Float32Array;
+}
+/** Koule kolem bodů; stejná jako computeBoundingSphere, jen bez vektoru pro každý bod. */
+function obal(P: Float32Array): THREE.Sphere {
+  let ax = Infinity,
+    ay = Infinity,
+    az = Infinity,
+    bx = -Infinity,
+    by = -Infinity,
+    bz = -Infinity,
+    R = 0;
+  for (let i = 0; i < P.length; i += 3) {
+    const x = P[i],
+      y = P[i + 1],
+      z = P[i + 2];
+    if (x < ax) ax = x;
+    if (x > bx) bx = x;
+    if (y < ay) ay = y;
+    if (y > by) by = y;
+    if (z < az) az = z;
+    if (z > bz) bz = z;
+  }
+  const S = new THREE.Sphere(new THREE.Vector3(), -1);
+  if (!P.length) return S;
+  S.center.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+  const { x: cx, y: cy, z: cz } = S.center;
+  for (let i = 0; i < P.length; i += 3) {
+    const x = P[i] - cx,
+      y = P[i + 1] - cy,
+      z = P[i + 2] - cz,
+      d = x * x + y * y + z * z;
+    if (d > R) R = d;
+  }
+  S.radius = Math.sqrt(R);
+  return S;
+}
 export class GB {
   pos: number[] = [];
   nor: number[] = [];
@@ -64,11 +105,16 @@ export class GB {
     f(this);
     return this.pop();
   }
+  /** Nejčastější řádky celé stavby: počítá se rovnou nad čísly, pomocné vektory by čtvrť zdržely o stovky ms. */
   private vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, r: number, g: number, b: number, e: number) {
-    v.set(x, y, z).applyMatrix4(this.M);
-    this.pos.push(v.x, v.y, v.z);
-    v.set(nx, ny, nz).applyMatrix3(nm).normalize();
-    this.nor.push(v.x, v.y, v.z);
+    const m = this.M.elements,
+      n = nm.elements,
+      a = n[0] * nx + n[3] * ny + n[6] * nz,
+      c = n[1] * nx + n[4] * ny + n[7] * nz,
+      d = n[2] * nx + n[5] * ny + n[8] * nz,
+      l = Math.sqrt(a * a + c * c + d * d) || 1;
+    this.pos.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]);
+    this.nor.push(a / l, c / l, d / l);
     this.col.push(r, g, b);
     this.emi.push(e);
   }
@@ -265,15 +311,56 @@ export class GB {
     return this;
   }
   get tris() {
-    return this.pos.length / 9;
+    return this.pos.length / 9 + this.kusy.reduce((a, k) => a + k.p.length / 9, 0);
+  }
+  /** Hotové kusy, které se jen přiloží: polohu mají už ve světě. */ kusy: Odlitek[] = [];
+  /** Přiloží odlitek tam, kde geometrie zrovna je. Jen pro posun a otočení, měřítko by pokřivilo normály. */
+  otiskni(o: Odlitek): Odlitek {
+    const m = this.M.elements,
+      { p, n } = o,
+      P = new Float32Array(p.length),
+      N = new Float32Array(p.length);
+    for (let i = 0; i < p.length; i += 3) {
+      const x = p[i],
+        y = p[i + 1],
+        z = p[i + 2],
+        a = n[i],
+        b = n[i + 1],
+        c = n[i + 2];
+      P[i] = m[0] * x + m[4] * y + m[8] * z + m[12];
+      P[i + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+      P[i + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+      N[i] = m[0] * a + m[4] * b + m[8] * c;
+      N[i + 1] = m[1] * a + m[5] * b + m[9] * c;
+      N[i + 2] = m[2] * a + m[6] * b + m[10] * c;
+    }
+    const k = { p: P, n: N, c: o.c, e: o.e };
+    this.kusy.push(k);
+    return k;
+  }
+  /** Odlije hotovou geometrii, aby šla otiskovat. */
+  odlij(): Odlitek {
+    return { p: Float32Array.from(this.pos), n: Float32Array.from(this.nor), c: Float32Array.from(this.col), e: Float32Array.from(this.emi) };
   }
   build(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('emi', new THREE.Float32BufferAttribute(this.emi, 1));
-    g.computeBoundingSphere();
+    const g = new THREE.BufferGeometry(),
+      K = this.kusy,
+      n = this.emi.length + K.reduce((a, k) => a + k.e.length, 0),
+      pole = (a: number[], q: 'p' | 'n' | 'c' | 'e', s: number) => {
+        const A = new Float32Array(n * s);
+        A.set(a);
+        let i = a.length;
+        for (const k of K) {
+          A.set(k[q], i);
+          i += k[q].length;
+        }
+        return new THREE.BufferAttribute(A, s);
+      };
+    g.setAttribute('position', pole(this.pos, 'p', 3));
+    g.setAttribute('normal', pole(this.nor, 'n', 3));
+    g.setAttribute('color', pole(this.col, 'c', 3));
+    g.setAttribute('emi', pole(this.emi, 'e', 1));
+    g.boundingSphere = obal(g.attributes.position.array as Float32Array);
     return g;
   }
 }

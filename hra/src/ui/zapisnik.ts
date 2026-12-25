@@ -1,4 +1,6 @@
 // Zápisník: co mám rozdělané, co se stalo, katalog všech věcí a čísla za celou cestu.
+import { pohAlbum } from './pohlednice';
+import { oken } from '../game/obyvatele';
 import { ohni } from '../core/rod';
 import { ikonaZpravy } from './noviny';
 import { ukolCs } from '../game/adresa';
@@ -8,7 +10,7 @@ import type { Ui } from './ui';
 import { S, clamp, dayN } from '../core/state';
 import { ITEMS, ORDER, QN, type Cat } from '../data/items';
 import { MESTO } from '../data/cities';
-import { KRAJE } from '../data/kraje';
+import { KRAJE_SVAZU } from '../data/kraje';
 import { PROBL } from '../data/problemy';
 import { ST5 } from '../data/moc';
 import { odkudJe } from '../data/odkud';
@@ -17,7 +19,9 @@ import { RECM } from '../data/kraft';
 import { mojeZak, zakJm, poRuce, cekaZak, VERITEL } from '../game/obchod';
 import { zijeProblem, postupPlanu, kolikSviti } from '../game/moc';
 import { hledany, kolik, nutne, znaPlan } from '../game/dilna';
-import { SMERY } from '../game/base';
+import { SMERY, smerCile } from '../data/smery';
+import type { SmerId } from '../data/smery';
+import { hodnost, jdiSmerem, jmenoSmeru, nazev, vyhoda } from '../game/smery';
 import { kamByt, kamNastenka, kamUkol, kProVec, strojUkolu } from './kam';
 import type { Kam } from './kam';
 import { poznej } from '../game/veci';
@@ -32,14 +36,15 @@ import { ic, im, por, facts, dni, porFoe } from './kit';
 import { T } from './rozhovor';
 
 export const ZAPCSS = `
-.zapi{width:min(1080px,calc(100vw - 60px));height:min(700px,calc(100vh - 110px));display:grid;grid-template-rows:auto 1fr;gap:10px}.zapi .hl{display:flex;gap:8px;align-items:center;padding-right:34px}.zapi .hl h2{margin-right:10px;display:flex;gap:9px;align-items:center}.zapi .hl input{margin-left:auto;width:200px;min-height:38px;padding:4px 12px;border-radius:4px;border:0;background:#22261e;box-shadow:inset 0 0 0 1px #5a5f4c;color:#f1e2b0;font:15px 'PT Mono'}
-.zapi .st{overflow:auto;min-height:0;border-radius:4px;padding:6px 20px 18px;color:#2a1c0a;background-color:#d9c99a}.zapi .st h3{font:400 18px 'Russo One';color:#6b2418;margin:16px 0 6px;display:flex;gap:8px;align-items:center;border-bottom:2px solid #6b241833;padding-bottom:4px}.zapi .st h3 small{font:14px 'PT Mono';color:#7a6236;margin-left:auto}
-.zu{display:grid;grid-template-columns:34px 1fr 150px 84px 128px;gap:12px;align-items:center;padding:6px 8px;border-radius:3px;min-height:46px}.zu.k{grid-template-columns:34px 1fr 150px}.zu.k>.cs,.zu.k>span:last-child{display:none}.zu:nth-child(even){background:#ffffff1c}.zu>svg{font-size:26px;color:#6b2a1c}.zu>.im{width:34px;height:34px}.zu b{font:400 16px/1.15 'Russo One';display:block}.zu small{font:15px/1.15 'PT Sans Narrow';color:#5d4a24}.zu .smr{display:inline-block;font:400 11px/16px 'Russo One';letter-spacing:.03em;color:#f0e4bd;background:#6b5a34;border-radius:2px;padding:0 6px;margin-right:7px;vertical-align:1px}.zu .chy{display:inline-flex;align-items:center;gap:3px;margin:-3px 0 -3px 6px;padding:0 7px 0 3px;border-radius:3px;font:15px/22px 'PT Sans Narrow';color:#4a2a12;background:#ffffff33;box-shadow:inset 0 0 0 1px #6b572f55}.zu .chy .im{width:20px;height:20px}.zu .chy:hover{background:#fff6d866;color:#7a2a14}.zu .prb{height:9px;border-radius:5px;background:#0000002b;overflow:hidden}.zu .prb i{display:block;height:100%;background:linear-gradient(#8a5a1c,#6b4310)}.zu .prb.ho i{background:linear-gradient(#6f9a35,#4b6b26)}.zu .cs{font:15px 'PT Mono';text-align:right;color:#5d4a24}.zu .cs.z{color:#a3301c}.zu .bt{min-height:34px;padding:3px 10px;font-size:13px}
-.zk1{display:grid;grid-template-columns:86px 1fr;gap:4px 16px;padding:10px 0;border-bottom:1px solid #6b572f44}.zk1 b{font:400 17px 'Russo One';color:#6b2418}.zk1 p{margin:0 0 4px;font:17px/1.25 'PT Sans Narrow';display:flex;gap:8px;align-items:baseline}.zk1 p svg{flex:none;font-size:16px;color:#7a5a24;align-self:center}.zk1 p u{text-decoration:none;font:14px 'PT Mono';color:#8a744a;min-width:42px}.zk1 p.zv{color:#5d4a24}
-.zapi .vc{display:grid;grid-template-columns:1fr 316px;gap:12px;min-height:0}.zapi .vm{overflow:auto;border-radius:4px;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,62px);grid-auto-rows:62px;gap:7px;align-content:start;justify-content:space-between}.zapi .vm .it{width:62px;height:62px;cursor:pointer}.zapi .vm .it.nz .im{filter:brightness(0) opacity(.34)}.zapi .vm .it.on{box-shadow:inset 0 0 0 3px #a3301c}.zapi .vd{overflow:auto;border-radius:4px;padding:14px 16px;background:#0f1216e8;box-shadow:inset 0 0 0 1px #3b4035;color:#e8dcb4;display:flex;flex-direction:column;gap:10px}.zapi .vd .nz1{display:grid;grid-template-columns:82px 1fr;gap:12px;align-items:center}.zapi .vd .nz1 .it{width:82px;height:82px}.zapi .vd .nz1 b{font:400 20px/1.1 'Russo One';color:#f1e2b0;display:block}.zapi .vd small{font:15px 'PT Sans Narrow';color:#b3a67f}.zapi .vd h4{font:14px 'PT Mono';color:#a59a78;margin:4px 0 -4px;font-weight:400}.zapi .vd p{margin:0;font:16px/1.25 'PT Sans Narrow'}.zapi .vd .zd{display:grid;grid-template-columns:20px 78px 1fr;gap:7px;font:16px/1.2 'PT Sans Narrow';text-align:left;color:inherit;padding:2px 0;align-items:start}.zapi .vd .zd svg{font-size:16px;color:#c9a24a;margin-top:2px}.zapi .vd .zd i{font:14px/1.35 'PT Mono';color:#a59a78}.zapi .vd button.zd{border-radius:3px}.zapi .vd button.zd:hover{background:#ffffff18}
-.zapi .kt{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}.zapi .kt button{padding:5px 10px;border-radius:3px;font:400 13px 'Russo One';color:#cfc298;background:#1b1e19;box-shadow:inset 0 0 0 1px #4a5040;display:flex;gap:6px;align-items:center}.zapi .kt button.on{background:#5a2a1c;color:#ffe9b8;box-shadow:inset 0 0 0 1px #c9a24a}
-.zcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:6px 34px}.zcs h3{margin-top:12px!important}.zcs p{margin:0;display:flex;justify-content:space-between;font:17px/1.5 'PT Sans Narrow';border-bottom:1px dotted #6b572f66}.zcs p b{font:400 16px 'Russo One'}
-.zso{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 14px}.zso>div{display:grid;grid-template-columns:74px 1fr;gap:10px;align-items:center;padding:6px;border-radius:4px;background:#ffffff1f}.zso .por{width:74px!important;height:74px!important}.zso b{font:400 16px/1.1 'Russo One';display:block}.zso small{display:block;font:15px/1.2 'PT Sans Narrow';color:#5d4a24}.zso span{display:flex;gap:3px;margin-top:3px}.zso span .im{width:24px;height:24px}
+.zapi{width:min(1080px,calc(100vw - 60px));height:min(700px,calc(100vh - 110px));display:grid;grid-template-rows:auto 1fr;gap:10px}.zapi .hl{display:flex;gap:8px;align-items:center;padding-right:34px}.zapi .hl h2{margin-right:10px;display:flex;gap:9px;align-items:center}.zapi .hl input{margin-left:auto;width:200px;min-height:38px;padding:4px 12px;border-radius:4px;border:0;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);font:15px 'PT Mono'}
+.zapi .st{overflow:auto;min-height:0;border-radius:4px;padding:6px 20px 18px;color:var(--t1);background-color:var(--p3)}.zapi .st h3{font:400 18px 'Russo One';color:var(--zar);margin:16px 0 6px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--l2);padding-bottom:4px}.zapi .st h3 small{font:14px 'PT Mono';color:#b6a67f;margin-left:auto}
+.zu{display:grid;grid-template-columns:34px 1fr 150px 84px 128px;gap:12px;align-items:center;padding:6px 8px;border-radius:3px;min-height:46px}.zu:nth-child(even){background:var(--kar2)}.zu>svg{font-size:26px;color:var(--zar)}.zu>.im{width:34px;height:34px}.zu b{font:400 16px/1.15 'Russo One';display:block}.zu small{font:15px/1.15 'PT Sans Narrow';color:var(--t2)}.zu .smr{display:inline-block;font:400 11px/16px 'Russo One';letter-spacing:.03em;color:var(--t1);background:#6b5a34;border-radius:2px;padding:0 6px;margin-right:7px;vertical-align:1px}.zu .chy{display:inline-flex;align-items:center;gap:3px;margin:-3px 0 -3px 6px;padding:0 7px 0 3px;border-radius:3px;font:15px/22px 'PT Sans Narrow';color:var(--t2);background:var(--kar2);box-shadow:inset 0 0 0 1px #7a653655}.zu .chy .im{width:20px;height:20px}.zu .chy:hover{background:#3a342566;color:var(--zle)}.zu .prb{height:9px;border-radius:5px;background:#0000002b;overflow:hidden}.zu .prb i{display:block;height:100%;background:linear-gradient(#8a5a1c,#6b4310)}.zu .prb.ho i{background:linear-gradient(#6f9a35,#4b6b26)}.zu .cs{font:15px 'PT Mono';text-align:right;color:var(--t2)}.zu .cs.z{color:var(--zle)}.zu .bt{min-height:34px;padding:3px 10px;font-size:13px}
+.smky{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin:10px 0 2px}.smk{position:relative;overflow:hidden;cursor:pointer;border:0;border-radius:4px;padding:15px 6px 11px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--t2);background:radial-gradient(120% 78% at 50% 0,rgb(255 180 84/calc(var(--j)*.42 + .03)),transparent 72%),var(--p1);box-shadow:inset 0 0 0 1px var(--l2);transition:background .25s,box-shadow .25s}.smk>svg{font-size:42px;margin-bottom:5px;color:color-mix(in srgb,var(--zar) calc(24% + var(--j)*76%),#4d4431);filter:drop-shadow(0 0 calc(var(--j)*16px) #ffb45499)}.smk b{font:400 16px/1.1 'Russo One';color:var(--t1)}.smk small{font:14px/1.2 'PT Sans Narrow';color:var(--zar2);min-height:17px}.smk span{display:flex;gap:6px;margin-top:4px}.smk u{width:9px;height:9px;border-radius:50%;background:#1a1812;box-shadow:inset 0 0 0 1px var(--l3)}.smk u.h{background:var(--zar2);box-shadow:0 0 9px 1px #ffb454}.smk:hover{box-shadow:inset 0 0 0 1px var(--l3)}.smk.on{box-shadow:var(--ons)}.smk.on:before{content:'';position:absolute;left:18%;right:18%;top:0;height:2px;background:var(--zar2);box-shadow:0 0 16px 3px #ffb454}
+.zk1{display:grid;grid-template-columns:86px 1fr;gap:4px 16px;padding:10px 0;border-bottom:1px solid #7a653644}.zk1 b{font:400 17px 'Russo One';color:var(--zar)}.zk1 p{margin:0 0 4px;font:17px/1.25 'PT Sans Narrow';display:flex;gap:8px;align-items:baseline}.zk1 p svg{flex:none;font-size:16px;color:#c1a86b;align-self:center}.zk1 p u{text-decoration:none;font:14px 'PT Mono';color:var(--t3);min-width:42px}.zk1 p.zv{color:var(--t2)}
+.zapi .vc{display:grid;grid-template-columns:1fr 316px;gap:12px;min-height:0}.zapi .vm{overflow:auto;border-radius:4px;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,62px);grid-auto-rows:62px;gap:7px;align-content:start;justify-content:space-between}.zapi .vm .it{width:62px;height:62px;cursor:pointer}.zapi .vm .it.nz .im{filter:brightness(0) opacity(.34)}.zapi .vm .it.on{box-shadow:inset 0 0 0 2px var(--zar),0 0 14px #ffb45455}.zapi .vd{overflow:auto;border-radius:4px;padding:14px 16px;background:#14130ee8;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);display:flex;flex-direction:column;gap:10px}.zapi .vd .nz1{display:grid;grid-template-columns:82px 1fr;gap:12px;align-items:center}.zapi .vd .nz1 .it{width:82px;height:82px}.zapi .vd .nz1 b{font:400 20px/1.1 'Russo One';color:var(--t1);display:block}.zapi .vd small{font:15px 'PT Sans Narrow';color:#b3a67f}.zapi .vd h4{font:14px 'PT Mono';color:var(--t3);margin:4px 0 -4px;font-weight:400}.zapi .vd p{margin:0;font:16px/1.25 'PT Sans Narrow'}.zapi .vd .zd{display:grid;grid-template-columns:20px 78px 1fr;gap:7px;font:16px/1.2 'PT Sans Narrow';text-align:left;color:inherit;padding:2px 0;align-items:start}.zapi .vd .zd svg{font-size:16px;color:#c9a24a;margin-top:2px}.zapi .vd .zd i{font:14px/1.35 'PT Mono';color:var(--t3)}.zapi .vd button.zd{border-radius:3px}.zapi .vd button.zd:hover{background:var(--kar2)}
+.zapi .kt{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}.zapi .kt button{padding:5px 10px;border-radius:3px;font:400 13px 'Russo One';color:var(--t2);background:var(--p2);box-shadow:inset 0 0 0 1px var(--l2);display:flex;gap:6px;align-items:center}.zapi .kt button.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}
+.zcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:6px 34px}.zcs h3{margin-top:12px!important}.zcs p{margin:0;display:flex;justify-content:space-between;font:17px/1.5 'PT Sans Narrow';border-bottom:1px dotted #7a653666}.zcs p b{font:400 16px 'Russo One'}
+.zso{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 14px}.zso>div{display:grid;grid-template-columns:74px 1fr;gap:10px;align-items:center;padding:6px;border-radius:4px;background:#ffffff1f}.zso .por{width:74px!important;height:74px!important}.zso b{font:400 16px/1.1 'Russo One';display:block}.zso small{display:block;font:15px/1.2 'PT Sans Narrow';color:var(--t2)}.zso span{display:flex;gap:3px;margin-top:3px}.zso span .im{width:24px;height:24px}
 @media(max-width:820px){.zapi{width:calc(100vw - 24px);height:calc(100vh - 90px)}.zapi .hl{flex-wrap:wrap}.zapi .hl h2{display:none}.zapi .vc{grid-template-columns:1fr;grid-template-rows:1fr auto}.zapi .vd{max-height:40vh}.zu{grid-template-columns:28px 1fr 62px auto}.zu .cs{display:none}.zapi .st{padding:4px 10px 12px}.zk1{grid-template-columns:1fr}}
 `;
 type Tab = 'ukoly' | 'kronika' | 'veci' | 'souperi' | 'cisla';
@@ -109,7 +114,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
     return `<div class="zu ${zb == null && !o.bt && (!o.kam || o.kam === S.city) ? 'k' : ''}">${o.ic}<div><b>${o.b}</b>${o.t ? `<small>${o.t}</small>` : ''}</div>${
       p >= 0
         ? `<div ${T(o.b, '', [['hotovo', `${cz(Math.min(o.ma!, o.n!))} z ${cz(o.n!)}`]])}><div class="prb ${p >= 1 ? 'ho' : ''}"><i style="width:${p * 100}%"></i></div><small>${cz(Math.min(o.ma!, o.n!))} / ${cz(o.n!)}</small></div>`
-        : `<div>${o.hot ? `<small style="color:#4b6b26">${ic('check')}</small>` : ''}</div>`
+        : `<div>${o.hot ? `<small style="color:var(--dobre)">${ic('check')}</small>` : ''}</div>`
     }<div class="cs ${zb != null && zb <= 2 ? 'z' : ''}">${zb == null ? '' : zb < 0 ? 'pozdě' : zb === 0 ? 'dnes' : dni(zb)}</div>${
       o.bt
         ? `<button class="bt" ${o.bt[0]}>${ic(o.bt[1])}${o.bt[2]}</button>`
@@ -129,6 +134,25 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
           return `<button class="chy" data-chy="${i}" ${T(ITEMS[i].cs, '', Z, 'Klik: všechno o téhle věci.')}>${im(i)}${ITEMS[i].cs.toLowerCase()}${n > 1 ? ' ' + n : ''}</button>`;
         }).join('')
       : '';
+  /** Kým se hráč stává. Karta svítí tím víc, čím dál v tom směru je; klik řekne, za čím teď jde. */
+  const karty = () => {
+    const jdu = S.smery?.jdu,
+      cs = new Map(G.vsechnyUkoly().map(g => [g.id, g.cs]));
+    return `<div class="smky">${SMERY.map(s => {
+      const n = hodnost(s.id),
+        hod = s.hod.map((h, i) => {
+          const ma = !!S.goals[h[2]];
+          return [
+            `${nazev(s.id, i + 1)}`,
+            `${ma ? '✓ ' : ''}${cs.get(h[2]) || (s.id === 'mosk' ? 'v Moskvě' : 'časem')} · ${vyhoda(s.id, i + 1)}`,
+            ma ? 1 : 0
+          ] as [string, string, number];
+        });
+      return `<button class="smk ${s.id === jdu ? 'on' : ''}" data-smer="${s.id}" style="--j:${n / 5}" ${T(jmenoSmeru(s.id), s.t, hod, s.id === jdu ? 'Klik: úkoly zase ze všech směrů.' : 'Klik: tudy teď jdu, tyhle úkoly napřed.')}>${ic(
+        s.ic
+      )}<b>${jmenoSmeru(s.id)}</b><small>${n ? nazev(s.id) : '&nbsp;'}</small><span>${s.hod.map((_, i) => `<u class="${i < n ? 'h' : ''}"></u>`).join('')}</span></button>`;
+    }).join('')}</div>`;
+  };
   const ukoly = () => {
     CESTY.length = 0;
     const B: [string, string, string, string][] = [],
@@ -155,12 +179,14 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       'Kam dál',
       `${Object.keys(S.goals).length} splněno`,
       g
-        .slice(0, 5)
+        .slice(0, S.smery?.jdu ? 6 : 5)
         .map(x => {
           return radek({
             ic: ic(x.ic),
             b: x.cs,
-            t: `<i class="smr">${SMERY[x.smer!] || ''}</i>` + (chybi(G.chybiNa(x.id)) || x.t || strojUkolu(ui, x.id)?.cs || x.h || ''),
+            t:
+              `<i class="smr">${smerCile[x.id] ? jmenoSmeru(smerCile[x.id]) : ''}</i>` +
+              (chybi(G.chybiNa(x.id)) || x.t || strojUkolu(ui, x.id)?.cs || x.h || ''),
             jdi: kamUkol(ui, x.id),
             ma: x.have(),
             n: x.n
@@ -307,7 +333,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
             }).join('')
         ]);
     }
-    return `<div class="st pp">${B.map(([i, h, s, t]) => `<h3>${ic(i)}${h}${s ? `<small>${s}</small>` : ''}</h3>${t}`).join('')}</div>`;
+    return `<div class="st pp">${karty()}${B.map(([i, h, s, t]) => `<h3>${ic(i)}${h}${s ? `<small>${s}</small>` : ''}</h3>${t}`).join('')}</div>`;
   };
   const kronika = () => {
     const D: Record<number, string[]> = {};
@@ -320,7 +346,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
     const K = Object.keys(D)
       .map(Number)
       .sort((a, b) => b - a);
-    return `<div class="st pp">${K.map(d => `<div class="zk1"><b>Den ${d}</b><div>${D[d].join('')}</div></div>`).join('') || '<p class="mono" style="padding:40px 0;text-align:center;color:#5d4a24">Zatím nic, co by stálo za zápis.</p>'}</div>`;
+    return `<div class="st pp">${K.map(d => `<div class="zk1"><b>Den ${d}</b><div>${D[d].join('')}</div></div>`).join('') || '<p class="mono" style="padding:40px 0;text-align:center;color:var(--t2)">Zatím nic, co by stálo za zápis.</p>'}</div>`;
   };
   const vypis = () => ORDER.filter(i => (kat === 'vse' || ITEMS[i].cat === kat) && (!hled || (jmenem(i) && bez(ITEMS[i].cs).includes(bez(hled)))));
   const veci = () => {
@@ -342,7 +368,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       n = kProVec(ui, [i]);
     return `<div class="nz1"><div class="it q${Math.min(3, d.q)} ${z ? '' : 'nz'}">${z ? im(i) : im(i).replace('class="im', 'style="filter:brightness(0) invert(.35)" class="im')}</div><div><b>${z ? d.cs : 'Neznámá věc'}</b><small>${znam.has(i) ? `${d.q ? QN[Math.min(d.q, 3)] + ' · ' : ''}${Math.round(d.val)} ₽${ma ? ' · máš ' + cz(ma) : ''}` : 'tu ještě nemáš v zápisníku'}</small></div></div>${
       z
-        ? `${d.hint ? `<p>${d.hint.charAt(0).toUpperCase() + d.hint.slice(1)}.</p>` : ''}<p style="color:#cfc298">${facts({ i, n: 1 })
+        ? `${d.hint ? `<p>${d.hint.charAt(0).toUpperCase() + d.hint.slice(1)}.</p>` : ''}<p style="color:var(--t2)">${facts({ i, n: 1 })
             .filter(f => f !== d.hint)
             .join(' · ')}</p>${U.length ? `<h4>k čemu je</h4><p>${U.slice(0, 7).join(' · ')}</p>` : ''}`
         : ''
@@ -370,7 +396,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
           sl = SLABINA[f.id] || f.slab,
           l = (f.loot || []).slice(0, 4).filter(x => znam.has(x[0]));
         return `<div>${por(porFoe(f), true)}<div><b>${f.cs}</b><small>${n}×${f.hp ? ` · zdraví ${f.hp}` : ''}</small><small>${!sl ? 'bez slabiny' : n >= 8 ? 'slabina: ' + (KAM[sl] || sl) : `slabinu poznáš ${n === 7 ? 'po dalším' : `po ${8 - n} dalších`}`}</small>${l.length ? `<span>${l.map(x => `<i ${T(ITEMS[x[0]].cs)}>${im(x[0])}</i>`).join('')}</span>` : ''}</div></div>`;
-      }).join('') || '<p class="mono" style="padding:30px 0;color:#5d4a24">Zatím nikdo.</p>'
+      }).join('') || '<p class="mono" style="padding:30px 0;color:var(--t2)">Zatím nikdo.</p>'
     }</div></div>`;
   };
   const cisla = () => {
@@ -378,16 +404,16 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       R = (h: string, i: string, L: [string, number | string][]) =>
         `<div><h3>${ic(i)}${h}</h3>${L.map(([a, b]) => `<p><span>${a}</span><b>${typeof b === 'number' ? cz(b) : b}</b></p>`).join('')}</div>`,
       mest = Object.keys(S.cities).filter(m => MESTO[m]).length,
-      kraju = new Set(Object.keys(S.cities).map(m => MESTO[m]?.kraj)).size;
+      kraju = KRAJE_SVAZU.filter(k => Object.keys(S.cities).some(m => MESTO[m]?.kraj === k.id)).length;
     return `<div class="st pp"><div class="zcs">${R('Cesta', 'map', [
       ['dní', dayN()],
       ['kilometrů', s('km')],
       ['měst', mest],
-      ['krajů', `${kraju} z ${KRAJE.length}`],
+      ['krajů', `${kraju} z ${KRAJE_SVAZU.length}`],
       ['kroků', s('kroky')],
       ['prohledaných skříní', s('prohledano')]
     ])}${R('Světlo', 'bulb', [
-      ['rozsvícených oken', Object.values(S.cities).reduce((a, c) => a + c.own.length, 0)],
+      ['rozsvícených oken', Object.values(S.cities).reduce((a, c) => a + oken(c), 0)],
       ['měst, která svítí', kolikSviti()],
       ['celých krajů', s('celychKraju')],
       ['velkých staveb', s('stavby')],
@@ -435,8 +461,9 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
         ['kronika', 'book', 'Kronika'],
         ['veci', 'crate', 'Věci'],
         ['souperi', 'swords', 'Soupeři'],
-        ['cisla', 'graf', 'Čísla']
-      ] as [Tab, string, string][]
+        ['cisla', 'graf', 'Čísla'],
+        ['album', 'foto', 'Pohlednice']
+      ] as [Tab | 'album', string, string][]
     )
       .map(([k, i, n]) => `<button class="tb ${k === tab ? 'on' : ''}" data-t="${k}">${ic(i)}${n}</button>`)
       .join('')}${tab === 'veci' ? `<input placeholder="hledat" value="${hled.replace(/"/g, '')}" maxlength="18">` : ''}</div>${t}`;
@@ -446,6 +473,10 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
     const q = (s: string) => (ev.target as HTMLElement).closest(s) as HTMLElement | null;
     let x = q('[data-t]');
     if (x) {
+      if (x.dataset.t === 'album') {
+        audio.sfx('paper', { vol: 0.4 });
+        return pohAlbum(ui);
+      }
       tab = x.dataset.t as Tab;
       audio.sfx('paper', { vol: 0.4 });
       return kresli();
@@ -458,6 +489,12 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       audio.sfx('paper', { vol: 0.4 });
       kresli();
       return ho.querySelector('.vm .on')?.scrollIntoView({ block: 'center' });
+    }
+    if ((x = q('[data-smer]'))) {
+      jdiSmerem(x.dataset.smer as SmerId);
+      audio.sfx('light_on', { vol: 0.5, rate: S.smery?.jdu ? 1 : 0.75 });
+      ui.hud();
+      return kresli();
     }
     if ((x = q('[data-mapa]'))) return ui.map('zeme', x.dataset.mapa!);
     if ((x = q('[data-jdi]'))) {

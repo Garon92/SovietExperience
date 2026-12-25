@@ -1,33 +1,62 @@
-// Mapa celé země: malovaný terén (WebGL, dlaždice pečené po úrovních přiblížení) a nad ním 2D plátno s městy, šipkou a hráčem.
+// Mapa celé země: malovaný terén (WebGL, dlaždice pečené po úrovních přiblížení) a nad ním 2D plátno s městy, cestou a hráčem.
 // Data dělá tools/build-map.mjs. Souřadnice světa jsou kilometry v rovině projekce: x doprava, y dolů.
 import { Earcut } from 'three/src/extras/Earcut.js';
 import M from '../../assets/ussr.json';
 import { CITIES, BOMBED, City, MESTO } from '../data/cities';
 import { rng, hash, clamp, lerp, smooth } from '../core/rng';
 // @ts-ignore písmo se balí jako data
-import ptLatin from '@fontsource/pt-mono/files/pt-mono-latin-400-normal.woff2';
+import ptLatin from '@fontsource/pt-sans-narrow/files/pt-sans-narrow-latin-700-normal.woff2';
 // @ts-ignore
-import ptExt from '@fontsource/pt-mono/files/pt-mono-latin-ext-400-normal.woff2';
+import ptExt from '@fontsource/pt-sans-narrow/files/pt-sans-narrow-latin-ext-700-normal.woff2';
 
 export interface MapState {
   here: string;
-  visited: Record<string, number>;
-  known?: string[];
+  /** kde hráč byl a kolik tam svítí: 0 tma, 1 celé město */ visited: Record<string, number>;
+}
+/** Pohled mapy: střed v km, měřítko a převody na obrazovku. */
+export interface Pohled {
+  x: number;
+  y: number;
+  s: number;
+  W: number;
+  H: number;
+  /** kde na obrazovce leží střed volné plochy */ cx: number;
+  cy: number;
+  /** kolik bodů obrazovky má jeden pixel */ D: number;
+  now: number;
+  X(x: number): number;
+  Y(y: number): number;
+}
+/** Čára po mapě v kilometrech: bod a směr podle toho, kolik je ujeto (0 až 1). */
+export interface Cara {
+  L: number;
+  at(t: number): [number, number];
+  smer(t: number): [number, number];
 }
 export interface WorldMap {
   update(s: MapState): void;
   /** Znovu rozmístí jména: změnilo se, na která města se ukazuje. */ rozloz(): void;
-  /** Jak velký odznak město zrovna má (poloměr v pixelech). */ polomer(id: string): number;
-  focus(id: string, ms?: number): void;
+  /** Místa, o kterých se hráč právě dozvěděl. */ pridej(L: City[]): void;
+  /** Jak velká tečka město zrovna je (poloměr v pixelech). */ polomer(id: string): number;
+  /** Kam je slyšet: [x, y, poloměr] v km. Tam je krajina vidět, jinde je tma. */ dosah(L: number[][]): void;
+  /** Jak dobře je místo slyšet, 0 až 1. */ slyset(x: number, y: number): number;
+  /** Co zakrývá kraje mapy (sloupec s přijímačem): střed se posune do volného místa. */ okraj(l: number, ms?: number): void;
+  /** Vynoření z tmy: 0 = nic, 1 = celá mapa. */ svit(v: number, ms?: number): void;
+  /** Kde je na obloze slunce: deklinace a hodinový úhel tam, kde hráč stojí. */ slunce(dek: number, uhel: number): void;
+  focus(id: string, ms?: number, s?: number): void;
+  /** Ukáže body (v km) tak, aby se vešly do volné plochy. */ vejdi(L: [number, number][], ms?: number, o?: { max?: number; min?: number }): void;
   /** Oddálí na celou zemi. */ whole(ms?: number): void;
   readonly far: boolean;
-  /** Kamera (střed v km a měřítko) pro vrstvy kreslené přes mapu. */ readonly view: { x: number; y: number; s: number };
+  /** Kamera pro vrstvy kreslené přes mapu. */ readonly view: Pohled;
   select(id: string | null): void;
+  /** Cesta k městu: po čem se jede a jak se kreslí. */ trasa(id: string): Cara | null;
   /** stops: v kterém místě cesty (0 až 1) se zastaví a počká. */ travel(
     toId: string,
     ms: number,
-    stops?: { k: number; f: () => Promise<void> }[]
+    stops?: { k: number; f: () => Promise<void> }[],
+    /** volá se každý snímek: kde na cestě se je (0 až 1) a jestli se stojí */ prubeh?: (k: number, stoji: boolean) => void
   ): Promise<void>;
+  /** Zbytek cesty uběhne tolikrát rychleji. */ pospes(kolikrat: number): void;
   resize(): void;
   destroy(): void;
 }
@@ -80,6 +109,54 @@ const dec = (o: number[], k = 0) => {
   }
   return p;
 };
+let OBR: P2[][] | null = null;
+/**
+ * Obrys Svazu po skutečném břehu. Soubor ho má zkrácený na dlouhé rovné kusy, jejich konce ale leží v podrobných
+ * čarách pevniny a hranic: každá rovná hrana se tak nahradí kusem té pravé čáry.
+ */
+export function obrysSvazu(): P2[][] {
+  if (OBR) return OBR;
+  const kl = (p: P2) => Math.round(p[0] * 10) + ',' + Math.round(p[1] * 10),
+    C = [...M.land.map(r => ({ L: dec(r), kruh: true })), ...M.border.map(r => ({ L: dec(r), kruh: false }))],
+    kde = new Map<string, [number, number][]>();
+  C.forEach(({ L }, i) =>
+    L.forEach((p, j) => {
+      const k = kl(p),
+        q = kde.get(k);
+      q ? q.push([i, j]) : kde.set(k, [[i, j]]);
+    })
+  );
+  /** Kus čáry i od bodu a k bodu b; delší než mez není ono. */
+  const kus = (i: number, a: number, b: number, d: number, mez: number): [number, P2[]] | null => {
+    const L = C[i].L,
+      o: P2[] = [];
+    let km = 0;
+    for (let j = a; ;) {
+      const q = (j + d + L.length) % L.length;
+      km += Math.hypot(L[q][0] - L[j][0], L[q][1] - L[j][1]);
+      if (km > mez) return null;
+      if (q === b) return [km, o];
+      o.push(L[(j = q)]);
+    }
+  };
+  return (OBR = M.ussr.map(r => {
+    const o: P2[] = [];
+    dec(r).forEach((A, n, r) => {
+      const B = r[(n + 1) % r.length];
+      let mez = Math.hypot(A[0] - B[0], A[1] - B[1]) * 4 + 60,
+        nej: P2[] = [];
+      for (const [i, a] of kde.get(kl(A)) || [])
+        for (const [j, b] of kde.get(kl(B)) || [])
+          if (i === j && a !== b)
+            for (const d of C[i].kruh ? [1, -1] : [a < b ? 1 : -1]) {
+              const q = kus(i, a, b, d, mez);
+              if (q) [mez, nej] = q;
+            }
+      o.push(A, ...nej);
+    });
+    return o;
+  }));
+}
 /** Hladká křivka přes body, krok v km, wob = neposednost (km). */
 function spline(p: P2[], step: number, wob: number, seed: number, closed = false) {
   const r = rng(seed),
@@ -169,7 +246,7 @@ function geo(): Geo {
     return new Float32Array(o);
   };
   const land = M.land.map(r => dec(r)),
-    ussr = M.ussr.map(r => dec(r)),
+    ussr = obrysSvazu(),
     lakes = M.lakes.map((r, i) => {
       const p = dec(r);
       return p.length > 40 ? p : spline(p, 9, 2.2, 50 + i, true);
@@ -411,7 +488,7 @@ const S = {
       vec2 gr=vec2(A(p+vec2(k,0)).r-A(p-vec2(k,0)).r,A(p+vec2(0,k)).r-A(p-vec2(0,k)).r)/(2.*k); float lit=dot(gr,LI),s=lit/(.5+abs(lit)),wa=sst(-.5,.5,wet/k);
       float wn=tn(p/(u*80.)).x,an=mix(-.5+wn*2.6,wn*.5,wa); vec2 pc,rd,bl; brush(p,u*mix(4.6,7.,wa),an,mix(vec2(1.7,.62),vec2(1.9,.5),wa),pc,rd,bl); vec2 pm=mix(p,pc,.8);
       float g1=tn(p/(u*1.5)).x,g2=tn(p/(u*3.3)+9.).x,imp=(dot(bl,vec2(-.35,-.9))*sst(.25,1.,dot(bl,bl)))*.5+tn(vec2(bl.x*1.3+rd.x*40.,bl.y*4.+rd.y*40.)).x*.55;
-      vec3 col;
+      vec3 col; float bre=0.;
       if(wa<1.){
         float n1=fb(pm,170.,u*6.,.6,5),n2=fb(pm+500.,u*64.,u*5.,.62,4),n3=fb(pm-900.,u*30.,u*4.,.6,3),li=fb(mix(p,pc,.35)+77.,u*38.,u*2.4,.68,5),dm=fb(p-333.,u*17.,u*2.,.7,4);
         vec3 e=mix(vec3(.475,.435,.345),vec3(.325,.332,.238),sst(-.3,.34,n1+n2*.5)); e=mix(e,vec3(.262,.232,.182),sst(.05,.5,n2*.8-n3*.5)*.7);
@@ -454,6 +531,12 @@ const S = {
         vec3 wc=mix(vec3(.335,.415,.40),vec3(.235,.335,.345),sst(0.,mix(5.,13.,sea),max(w,wm)+st*6.)); wc=mix(wc,vec3(.128,.198,.225),sst(.12,1.,dp+st*.2)*.92); wc=mix(wc,vec3(.33,.415,.405),rv*mix(.85,.35,thin));
         wc*=1.+st*.30+(rd.x-.5)*.16+imp*.15+g2*.05; wc=mix(wc,wc*1.32+.02,sst(.24,.42,st)*.35);
         vec2 id; float ic=sst(.84,1.04,b.b+st*.12+tn(p/170.).x*.34+tn(p/60.).x*.12)*sea; if(ic>.01){ float iz=.7+.6*step(0.,tn(p/(u*90.)).x); vec4 z=cell(p/(u*13.*iz)+W*.004+g2*.07,id); float fl=sst(.05,.13,z.x)*step(id.x,ic*.92); wc*=1.-.3*ic; wc=mix(wc,mix(vec3(.31,.385,.42),vec3(.50,.55,.555),.5-.5*dot(z.zw,LI)*1.4+(id.y-.5)*.4)*(1.+imp*.16+g2*.1),fl*.8); }
+        // na severu stojí u břehu led: vcelku, místy prasklý, a dál od pevniny se láme na kry
+        float fi=sst(.38,.54,b.b+st*.10)*sea; if(fi>.01){ float si=max(20.+38.*(.5+tn(p/52.+5.).x)+tn(p/11.).x*9.,5.),pa=fi*sst(1.14,.70,dp*160./si+g2*.10),ce=sst(.62,.92,pa); vec2 i2,i3;
+          vec4 z2=cell(p/(u*88.)+tn(p/(u*46.))*.5+W*.004,i2),z3=cell(p/(u*17.)+tn(p/(u*30.))*.35+W*.004,i3); float kr=(1.-sst(.004,.020,z2.x))*sst(-.12,.25,tn(p/(u*130.)+7.).x);
+          vec3 lc=mix(vec3(.47,.535,.575),vec3(.70,.725,.715),clamp(.5+tn(p/(u*30.)).x*1.1+(i2.y-.5)*.16,0.,1.))*(1.+g1*.06+imp*.10)*(1.-.36*kr*ce); wc=mix(wc,lc,max(ce,sst(.05,.14,z3.x)*step(i3.x,pa*1.1)*.9)*.86); }
+        // tištěný břeh: tenká linka a zblízka dvě slabší dál na vodě
+        bre=sea*(exp(-w*w/mix(2.4,.9,sst(0.,2.,lv)))+sst(1.,3.,lv)*(.34*exp(-pow((w-4.5)/.8,2.))+.17*exp(-pow((w-9.)/.9,2.))))*mix(1.,.3,sst(60.,320.,-US));
         wc*=1.-mix(.22,.60,max(sea,thin))*exp(-max(w,0.)/mix(.9,1.5,sea)); col=mix(col,wc,wa); }
       // sousedé mizí do tmy
       float nb=tn(p/170.).x*80.+tn(p/60.).x*30.,ou=sst(0.,1.,clamp((-US+nb)/620.,0.,1.)),ed=sst(8.,-30.,US)*(1.-wa); float lu=dot(col,vec3(.3,.55,.15)); col=mix(col,vec3(lu)*vec3(.98,.95,.92),ed*.5); col*=mix(1.,.72,ed)*mix(1.,mix(.10,.24,wa),ou);
@@ -462,27 +545,40 @@ const S = {
       vec2 wi; vec4 wz=cell(p/(u*210.)+W*.001,wi); col*=1.+dot(wz.zw,wi-.5)*.26-.05*exp(-wz.x*wz.x*5200.);
       for(int i=0;i<3;i++){ vec3 c=i==0?vec3(-2650.,1250.,300.):i==1?vec3(1750.,-900.,350.):vec3(3150.,1500.,250.); vec2 q=p-c.xy; float d=length(q)+tn(p/90.).x*9.,a=.35+.65*sst(-.3,.3,tn(normalize(q)*1.7+float(i)*9.).x); col*=1.-vec3(.10,.15,.22)*(exp(-pow((d-c.z)/9.,2.))*a*1.3+sst(c.z,c.z-60.,d)*.22); }
       col*=1.+(h2(ivec2(floor(p/k))).x-.5)*.055; lu=dot(col,vec3(.3,.56,.14)); col=mix(vec3(lu),col,.90)*vec3(1.03,1.,.95);
-      o=vec4(col,1); }`
+      // v průhlednosti si dlaždice nese čáru břehu: svítí i tam, kam noc oko nepustí
+      o=vec4(col,1.-bre*.9); }`
   ],
-  // skládání na obrazovku
+  // skládání na obrazovku: malovaný terén v noci. Vidět je jen to, kam dosáhne rádio, a barvy vrací krajině až svítící města.
   comp: [
     H +
       `in vec2 q; uniform vec4 V,tr,sr; out vec2 v,p; void main(){ vec2 a=q*.5+.5; p=tr.xy+a*tr.zw; v=sr.xy+a*sr.zw; gl_Position=vec4(p*V.xy+V.zw,0,1); }`,
     H +
-      `in vec2 v,p; out vec4 o; uniform sampler2D tT,tN,tS,tO; uniform vec4 bx; uniform vec2 res; uniform vec4 tk; uniform float al,tm,ms,dim,z,tab;
+      `in vec2 v,p; out vec4 o; uniform sampler2D tT,tN,tS,tO,tR; uniform vec4 bx,tk,pj,sl; uniform vec2 res; uniform float al,tm,ms,rm,z;
     float N(vec2 a,float f,vec2 d,int c){ return mix(texture(tN,a+d)[c],texture(tN,a*2.+d)[c],f); }
-    void main(){ float lz=log2(z*1000.),f=fract(lz); vec2 q=p*exp2(floor(lz))/1000./760.,d=vec2(tm*.0040,tm*.0013); vec2 e=min(p-bx.xy,bx.xy+1./bx.zw-p)*z; vec3 c; float a=1.;
-      vec2 sc=gl_FragCoord.xy/res; float vg=length((sc-vec2(.46,.56))*vec2(1.,.86)),far=smoothstep(.62,.16,z),lamp=mix(mix(1.20,1.45,far),mix(.52,.76,far),smoothstep(.18,.90,vg));
-      if(tab>.5){ vec2 w=p*z/vec2(1500.,92.)+vec2(0,.37); float r=fract(sin(floor(w.y)*91.7)*437.5),r2=fract(r*17.3); w.x+=r*5.; float gr=texture(tN,vec2(w.x*.55+r*.7,w.y*.21+r2)).a*.65+texture(tN,vec2(w.x*1.7+r2,w.y*.62+r)).a*.35; c=mix(vec3(.225,.158,.106),vec3(.082,.057,.040),smoothstep(.25,.72,gr)*.8+r*.28); c*=.62+.75*texture(tN,p*z/620.).r; float gp=abs(fract(w.y)-.5); c*=1.-.8*smoothstep(.485,.497,gp); vec2 h=max(-e-vec2(-5.,-9.),0.); c*=1.-.86*exp(-length(h)/30.); c*=lamp*1.25*(1.-.35*dim); o=vec4(c,1); return; }
-      c=texture(tT,v).rgb; float wl=N(q*.37+.6,f,d*.35,0); mat2 r1=mat2(.80,.60,-.60,.80),r2=mat2(.36,-.93,.93,.36); float w0=N(r1*q*1.25+.31,f,-d*.7,1),w1=N(r2*q*2.7+(vec2(w0,wl)-.5)*.45+.17,f,d*.9,0),cl=N(r2*q*.9+(wl-.5)*.3,f,d,0); vec2 sp=(p-bx.xy)*bx.zw+vec2(w0-.5,w1-.5)*.016; vec4 st=mix(texture(tO,sp),texture(tS,sp),ms); float td=length(p-tk.xy)+(w0-.5)*tk.z*.5; st.b=max(st.b,tk.w*smoothstep(tk.z,tk.z*.25,td)); float tq=length(p-tk.xy)*z,rr=fract(tm*.38);
-      // radiace a teplo navštívených měst
-      float ra=st.r*(.35+1.1*smoothstep(.32,.70,w0*.6+w1*.4)); c=mix(c,c*vec3(.80,.95,.56)+mix(vec3(.020,.044,.0),vec3(.075,.115,.010),far),ra*(.55+.08*sin(tm*1.7+p.x*.01)+.05*sin(tm*4.3))); c=c*(1.+st.g*.42)+vec3(.115,.062,.016)*st.g;
-      // stíny mraků, mlha neprobádaného
-      c*=1.-.27*smoothstep(.47,.66,cl)*(1.-.5*st.g); float un=1.-st.b,fs=smoothstep(.43,.70,w0*.55+w1*.45+(wl-.5)*.85),lu=dot(c,vec3(.3,.56,.14)); c=mix(c,mix(vec3(lu),c,.80)*mix(vec3(.76,.795,.83),vec3(.88,.91,.94),far),un); c=mix(c,mix(vec3(.078,.088,.096),vec3(.250,.262,.256),smoothstep(.42,.68,w1)),un*fs*mix(.60,.54,far));
-      c+=vec3(.105,.165,.035)*tk.w*(exp(-tq*tq/1500.)*.55+(1.-rr)*(1.-rr)*smoothstep(3.4,.4,abs(tq-19.-rr*40.)));
-      // okraj papíru
-      float tr=min(e.x,e.y)+(texture(tN,p*z/700.).r-.5)*22.+(texture(tN,p*z/170.+.4).g-.5)*8.+(texture(tN,p*z/60.).r-.5)*3.; a=smoothstep(0.,1.2,tr-5.); c=mix(c,c*.45+vec3(.27,.235,.17)*(.6+.7*w1),smoothstep(26.,2.,tr-5.)*.55); c=mix(c,vec3(.50,.45,.35)*(.75+.5*w1),smoothstep(4.4,1.,tr-5.)*.85);
-      c*=lamp*(1.-.42*dim); a*=al; o=vec4(c*a,a); }`
+    void main(){ float lz=log2(z*1000.),f=fract(lz); vec2 q=p*exp2(floor(lz))/1000./760.,d=vec2(tm*.0040,tm*.0013),e=min(p-bx.xy,bx.xy+1./bx.zw-p),uv=(p-bx.xy)*bx.zw;
+      vec4 t0=texture(tT,v); vec3 c=t0.rgb; float far=smoothstep(.62,.16,z);
+      float wl=N(q*.37+.6,f,d*.35,0); mat2 r1=mat2(.80,.60,-.60,.80),r2=mat2(.36,-.93,.93,.36); float w0=N(r1*q*1.25+.31,f,-d*.7,1),w1=N(r2*q*2.7+(vec2(w0,wl)-.5)*.45+.17,f,d*.9,0),cl=N(r2*q*.9+(wl-.5)*.3,f,d,0);
+      vec2 sp=uv+vec2(w0-.5,w1-.5)*.012; vec4 st=mix(texture(tO,sp),texture(tS,sp),ms); vec2 rf=texture(tR,uv).rg; float sg=mix(rf.g,rf.r,rm);
+      // kde je zrovna den: slunce obchází zemi a mez noci jde s ním
+      float R=length(vec2(p.x,p.y+pj.x)),la=2.*atan(pow(pj.y/R,pj.z))-1.5707963,lo=pj.w+atan(p.x,p.y+pj.x)*pj.z,sn=sin(la)*sl.x+cos(la)*sl.y*cos(sl.z+lo),den=smoothstep(-.09,.30,sn);
+      // měsíční světlo: z barev zbude studený stín, reliéf zůstane
+      float lu=dot(c,vec3(.3,.56,.14)),vi=smoothstep(0.,.60,sg); vec3 n=mix(vec3(lu),c,.34)*mix(vec3(.50,.68,1.05),vec3(.74,.86,1.02),den); n*=.60+1.05*lu;
+      n*=mix(mix(.105,.20,den),mix(.50,.86,den),vi)*mix(1.,1.35,far);
+      n+=vec3(.016,.027,.046)*vi*(1.-.5*den);
+      // mraky a mlha tam, kam nic nedosáhne
+      float fs=smoothstep(.42,.72,w0*.55+w1*.45+(wl-.5)*.85); n*=1.-.34*smoothstep(.46,.68,cl); n=mix(n,vec3(.022,.032,.047)*(1.+1.4*den),fs*(1.-vi)*.72);
+      n+=vec3(.42,.36,.27)*(1.-t0.a)*(1.-.4*den);
+      // rádiové vlny: řídké kruhy běží od každého zdroje ven a slábnou
+      float w=pow(.5+.5*sin((1.-sg)*40.-tm*1.25),14.)*smoothstep(0.,.16,sg)*smoothstep(1.,.55,sg); n+=vec3(.085,.062,.028)*w*(1.-.6*den);
+      // záření: mdlá zeleň, která dýchá
+      float ra=st.r*(.35+1.1*smoothstep(.32,.70,w0*.6+w1*.4)); n+=vec3(.012,.040,.006)*ra*(.40+.60*vi)*(1.+.12*sin(tm*1.7+p.x*.01));
+      // svítící města: pod lampami se krajině vrátí barvy
+      float g=st.g*(1.-.45*den); n=mix(n,c*vec3(1.80,1.14,.62)*(.42+.80*g),clamp(g*1.15,0.,.92)); n+=vec3(.150,.072,.019)*g*g;
+      // světlo toho, kdo je zrovna na cestě
+      float td=length(p-tk.xy); n+=(c*vec3(1.5,1.02,.6)*.85+vec3(.05,.026,.008))*tk.w*exp(-td*td/(tk.z*tk.z));
+      // okraj země se ztratí ve tmě
+      float ed=smoothstep(-20.,420.,min(e.x,e.y)+(texture(tN,p/4200.).r-.5)*420.); n*=ed*ed; n+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;
+      o=vec4(n*al,al); }`
   ]
 };
 
@@ -495,7 +591,9 @@ const T = 512,
   S0 = 0.16,
   LMAX = 6,
   GW = 1200,
-  GH = Math.round((GW * BH) / BW);
+  GH = Math.round((GW * BH) / BW),
+  /** mřížka doslechu */ SW = 320,
+  SH = Math.round((SW * BH) / BW);
 type Rect = [number, number, number, number];
 interface Tex {
   t: WebGLTexture;
@@ -833,8 +931,8 @@ class Terrain {
     return o;
   }
   St: [Tex, Tex] | null = null;
-  /** Stav světa do malé textury: R radiace, G teplo domova, B kam mlha nesahá. */
-  state(blobs: [Float32Array, Float32Array, Float32Array]) {
+  /** Stav světa do malé textury: R záření, G teplo rozsvícených měst. */
+  state(blobs: [Float32Array, Float32Array]) {
     const gl = this.gl,
       R: Rect = [BX, BY0, BW, BH];
     this.St ??= [this.tex(480, 316), this.tex(480, 316)];
@@ -844,6 +942,17 @@ class Terrain {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     blobs.forEach((s, i) => this.segs(s, R, 900, 2, 0, 1 << i, 1));
+  }
+  Rt: WebGLTexture | null = null;
+  /** Kam je slyšet: R teď, G předtím, ať se to prolne. */
+  slech(d: Float32Array) {
+    const gl = this.gl;
+    if (!this.Rt) {
+      this.Rt = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, this.Rt);
+      this.par(false);
+    } else gl.bindTexture(gl.TEXTURE_2D, this.Rt);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, SW, SH, 0, gl.RG, gl.FLOAT, d);
   }
   key = (L: number, i: number, j: number) => L * 1e6 + i * 1000 + j;
   get(L: number, i: number, j: number) {
@@ -877,8 +986,9 @@ class Terrain {
   }
 }
 
-// ───────────────────────── odznaky měst, jmenovky, hráč (2D) ─────────────────────────
+// ───────────────────────── jmenovky a světla měst (2D) ─────────────────────────
 type Ctx = CanvasRenderingContext2D;
+/** Obrázek z mezipaměti; ox, oy = bod, který sedí na zadaném místě. */
 interface Spr {
   c: HTMLCanvasElement;
   w: number;
@@ -895,590 +1005,58 @@ const mk = (w: number, h: number, d: number, f: (g: Ctx) => void, ox = w / 2, oy
   f(g);
   return { c, w: c.width / d, h: c.height / d, ox, oy };
 };
-const PAINT = '#d3c8a6',
-  WARM = '#ffb35a';
-/** Co má město ve znaku: nanejvýš dvě zvláštnosti podle značek. */
-const sigOf = (c: City) => {
-  const pr = ['jadro', 'vesmir', 'uhli', 'ropa', 'ocel', 'armada', 'pristav', 'poust', 'hory', 'zima'],
-    t = pr.filter(x => c.tags.includes(x)).slice(0, c.pop > 3 ? 1 : 2),
-    cz = c.id === 'pripjat' ? ['jadro', 'kolo'] : t;
-  return { pop: c.pop, t: cz, v: hash(c.id) % 3 };
-};
-/** Obrys města v jednotkovém kruhu (x −1..1, y dolů), g má měřítko poloměru. */
-function skyline(g: Ctx, s: ReturnType<typeof sigOf>, lit: boolean, fine: boolean, seed: number) {
-  const r = rng(seed),
-    y0 = 0.46,
-    win = (x: number, y: number, w: number, h: number) => {
-      if (!fine) return;
-      const nx = Math.max(2, Math.round(w / 0.1)),
-        ny = Math.max(2, Math.round(h / 0.13)),
-        a = w / nx,
-        b = h / ny;
-      for (let i = 0; i < nx; i++)
-        for (let j = 0; j < ny; j++) {
-          const on = lit && r() < 0.38;
-          g.fillStyle = on ? WARM : 'rgba(20,19,16,.78)';
-          g.fillRect(x + a * (i + 0.24), y + b * (j + 0.26), a * 0.54, b * 0.5);
-        }
-      g.fillStyle = PAINT;
-    };
-  const block = (x: number, w: number, h: number) => {
-    g.fillStyle = PAINT;
-    g.fillRect(x - w / 2, y0 - h, w, h);
-    g.fillStyle = 'rgba(30,26,20,.30)';
-    g.fillRect(x + w * 0.3, y0 - h, w * 0.2, h);
-    g.fillStyle = PAINT;
-    win(x - w / 2, y0 - h + 0.03, w, h - 0.05);
-    g.fillRect(x - w * 0.12, y0 - h - 0.06, w * 0.2, 0.07);
-  };
-  const poly = (...p: number[]) => {
-      g.beginPath();
-      for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
-      g.closePath();
-      g.fill();
-    },
-    bar = (x0: number, y0: number, x1: number, y1: number, w = 0.045) => {
-      g.lineWidth = w;
-      g.strokeStyle = PAINT;
-      g.beginPath();
-      g.moveTo(x0, y0);
-      g.lineTo(x1, y1);
-      g.stroke();
-    },
-    disc = (x: number, y: number, q: number) => {
-      g.beginPath();
-      g.arc(x, y, q, 0, 7);
-      g.fill();
-    },
-    circ = (x: number, y: number, q: number, w = 0.045) => {
-      g.lineWidth = w;
-      g.strokeStyle = PAINT;
-      g.beginPath();
-      g.arc(x, y, q, 0, 7);
-      g.stroke();
-    };
-  const smoke = (x: number, y: number) => {
-    g.save();
-    g.globalAlpha = 0.42;
-    disc(x + 0.05, y - 0.07, 0.06);
-    disc(x + 0.14, y - 0.15, 0.085);
-    disc(x + 0.27, y - 0.22, 0.11);
-    g.restore();
-  };
-  const special: Record<string, (x: number) => void> = {
-    jadro: x => {
-      g.beginPath();
-      g.moveTo(x - 0.24, y0);
-      g.quadraticCurveTo(x - 0.1, y0 - 0.3, x - 0.15, y0 - 0.56);
-      g.lineTo(x + 0.15, y0 - 0.56);
-      g.quadraticCurveTo(x + 0.1, y0 - 0.3, x + 0.24, y0);
-      g.fill();
-      g.fillStyle = 'rgba(30,26,20,.32)';
-      poly(x + 0.03, y0, x + 0.05, y0 - 0.56, x + 0.15, y0 - 0.56, x + 0.24, y0);
-      g.fillStyle = PAINT;
-      smoke(x, y0 - 0.56);
-      bar(x + 0.33, y0, x + 0.33, y0 - 0.82, 0.05);
-      if (fine) {
-        g.fillStyle = '#a8322a';
-        g.fillRect(x + 0.305, y0 - 0.8, 0.05, 0.1);
-        g.fillRect(x + 0.305, y0 - 0.58, 0.05, 0.1);
-        g.fillStyle = PAINT;
-      }
-    },
-    vesmir: x => {
-      g.beginPath();
-      g.moveTo(x, y0 - 1.04);
-      g.quadraticCurveTo(x + 0.13, y0 - 0.74, x + 0.1, y0 - 0.1);
-      g.lineTo(x - 0.1, y0 - 0.1);
-      g.quadraticCurveTo(x - 0.13, y0 - 0.74, x, y0 - 1.04);
-      g.fill();
-      poly(x - 0.1, y0 - 0.4, x - 0.22, y0, x - 0.06, y0);
-      poly(x + 0.1, y0 - 0.4, x + 0.22, y0, x + 0.06, y0);
-      bar(x + 0.33, y0, x + 0.33, y0 - 0.8, 0.04);
-      bar(x + 0.33, y0 - 0.62, x + 0.1, y0 - 0.62, 0.035);
-      bar(x + 0.33, y0 - 0.3, x + 0.12, y0 - 0.3, 0.035);
-    },
-    uhli: x => {
-      bar(x - 0.2, y0, x - 0.03, y0 - 0.74, 0.05);
-      bar(x + 0.28, y0, x + 0.03, y0 - 0.74, 0.05);
-      bar(x - 0.12, y0 - 0.3, x + 0.15, y0 - 0.3, 0.035);
-      circ(x, y0 - 0.76, 0.13, 0.045);
-      bar(x - 0.13, y0 - 0.76, x + 0.13, y0 - 0.76, 0.025);
-      bar(x, y0 - 0.89, x, y0 - 0.63, 0.025);
-      poly(x + 0.2, y0, x + 0.5, y0, x + 0.36, y0 - 0.2);
-    },
-    ropa: x => {
-      bar(x - 0.19, y0, x, y0 - 0.9, 0.045);
-      bar(x + 0.19, y0, x, y0 - 0.9, 0.045);
-      for (let i = 1; i < 4; i++) {
-        const k = (i / 4) * 0.95,
-          w = 0.19 * (1 - k);
-        bar(x - w, y0 - 0.9 * k, x + w, y0 - 0.9 * k, 0.03);
-      }
-      if (fine) {
-        g.fillStyle = lit ? WARM : '#c9643a';
-        poly(x - 0.05, y0 - 0.9, x + 0.02, y0 - 1.08, x + 0.06, y0 - 0.9);
-        g.fillStyle = PAINT;
-      }
-    },
-    ocel: x => {
-      bar(x - 0.24, y0, x - 0.22, y0 - 0.84, 0.085);
-      bar(x - 0.02, y0, x, y0 - 0.7, 0.085);
-      bar(x + 0.2, y0, x + 0.2, y0 - 0.56, 0.085);
-      g.fillRect(x - 0.32, y0 - 0.26, 0.66, 0.26);
-      smoke(x - 0.22, y0 - 0.84);
-      smoke(x + 0.2, y0 - 0.56);
-    },
-    armada: x => {
-      g.beginPath();
-      g.arc(x, y0 - 0.5, 0.27, 0.5, 3.65);
-      g.fill();
-      bar(x + 0.02, y0 - 0.5, x + 0.2, y0 - 0.76, 0.035);
-      bar(x - 0.12, y0, x - 0.06, y0 - 0.36, 0.05);
-      bar(x + 0.14, y0, x + 0.02, y0 - 0.34, 0.05);
-    },
-    pristav: x => {
-      bar(x - 0.2, y0, x - 0.1, y0 - 0.52, 0.05);
-      bar(x + 0.1, y0, x + 0.02, y0 - 0.52, 0.05);
-      g.fillRect(x - 0.14, y0 - 0.64, 0.2, 0.15);
-      bar(x, y0 - 0.58, x + 0.4, y0 - 0.94, 0.05);
-      bar(x + 0.38, y0 - 0.92, x + 0.38, y0 - 0.5, 0.02);
-      g.fillRect(x + 0.32, y0 - 0.5, 0.12, 0.08);
-    },
-    poust: x => {
-      g.beginPath();
-      g.moveTo(x - 0.21, y0);
-      g.lineTo(x - 0.21, y0 - 0.3);
-      g.quadraticCurveTo(x - 0.24, y0 - 0.5, x, y0 - 0.68);
-      g.quadraticCurveTo(x + 0.24, y0 - 0.5, x + 0.21, y0 - 0.3);
-      g.lineTo(x + 0.21, y0);
-      g.fill();
-      bar(x + 0.34, y0, x + 0.33, y0 - 0.74, 0.08);
-      disc(x + 0.33, y0 - 0.76, 0.06);
-      if (fine) {
-        g.fillStyle = lit ? WARM : 'rgba(20,19,16,.75)';
-        g.beginPath();
-        g.arc(x, y0 - 0.16, 0.08, Math.PI, 0);
-        g.lineTo(x + 0.08, y0);
-        g.lineTo(x - 0.08, y0);
-        g.fill();
-        g.fillStyle = PAINT;
-      }
-    },
-    hory: x => {
-      g.save();
-      g.globalAlpha = 0.55;
-      poly(x - 0.5, y0, x - 0.12, y0 - 0.62, x + 0.06, y0 - 0.36, x + 0.22, y0 - 0.54, x + 0.55, y0);
-      g.restore();
-    },
-    zima: x => {
-      for (const [a, h] of [
-        [-0.16, 0.42],
-        [0.1, 0.56]
-      ]) {
-        poly(x + a, y0 - h, x + a + 0.13, y0 - 0.06, x + a - 0.13, y0 - 0.06);
-        poly(x + a, y0 - h - 0.12, x + a + 0.09, y0 - h * 0.5, x + a - 0.09, y0 - h * 0.5);
-      }
-    },
-    kolo: x => {
-      circ(x, y0 - 0.5, 0.3, 0.04);
-      for (let i = 0; i < 8; i++) {
-        const a = (i * Math.PI) / 4;
-        bar(x, y0 - 0.5, x + Math.cos(a) * 0.3, y0 - 0.5 + Math.sin(a) * 0.3, 0.02);
-        disc(x + Math.cos(a) * 0.3, y0 - 0.5 + Math.sin(a) * 0.3, 0.045);
-      }
-      bar(x, y0 - 0.5, x - 0.16, y0, 0.035);
-      bar(x, y0 - 0.5, x + 0.16, y0, 0.035);
-    }
-  };
-  g.fillStyle = PAINT;
-  const [a, b] = s.t,
-    side = s.v % 2 ? 1 : -1;
-  if (a === 'hory' || b === 'hory') special.hory(side * 0.1);
-  const T = s.t.filter(t => t !== 'hory');
-  if (s.pop === 5) {
-    const x = -side * 0.12;
-    g.fillRect(x - 0.3, y0 - 0.42, 0.6, 0.42);
-    g.fillRect(x - 0.19, y0 - 0.7, 0.38, 0.3);
-    g.fillRect(x - 0.1, y0 - 0.88, 0.2, 0.2);
-    poly(x - 0.06, y0 - 0.86, x + 0.06, y0 - 0.86, x, y0 - 1.2);
-    win(x - 0.28, y0 - 0.4, 0.56, 0.36);
-    win(x - 0.17, y0 - 0.68, 0.34, 0.24);
-    block(-side * 0.62, 0.26, 0.5);
-    T[0] ? special[T[0]](side * 0.48) : block(side * 0.5, 0.3, 0.62);
-  } else if (s.pop === 4) {
-    block(-side * 0.5, 0.3, 0.7);
-    block(-side * 0.14, 0.3, 0.48);
-    T[0] ? special[T[0]](side * 0.36) : (block(side * 0.26, 0.26, 0.84), block(side * 0.6, 0.3, 0.42));
-  } else if (s.pop === 3) {
-    block(-side * 0.36, 0.38, 0.56);
-    T[0] ? special[T[0]](side * 0.28) : (block(side * 0.12, 0.3, 0.76), block(side * 0.52, 0.3, 0.4));
-  } else if (s.pop === 2) {
-    T[0]
-      ? (special[T[0]](side * 0.18), T[1] ? special[T[1]](-side * 0.42) : block(-side * 0.42, 0.32, 0.4))
-      : (block(-side * 0.2, 0.44, 0.46), block(side * 0.32, 0.26, 0.3));
-  } else {
-    if (T[0]) special[T[0]](side * (T[1] ? 0.3 : 0.12));
-    if (T[1]) special[T[1]](-side * 0.34);
-    if (!T[1])
-      for (const x of T[0] ? [-side * 0.44] : [-0.3, 0.22]) {
-        g.fillStyle = PAINT;
-        g.fillRect(x - 0.15, y0 - 0.22, 0.3, 0.22);
-        poly(x - 0.2, y0 - 0.2, x, y0 - 0.42, x + 0.2, y0 - 0.2);
-        g.fillRect(x + 0.06, y0 - 0.46, 0.06, 0.16);
-        if (fine) {
-          g.fillStyle = lit ? WARM : 'rgba(20,19,16,.75)';
-          g.fillRect(x - 0.06, y0 - 0.16, 0.1, 0.1);
-          g.fillStyle = PAINT;
-        }
-      }
-  }
-}
-/** home = něco tam svítí, znam = hráč tam byl, ale je tam tma, dark = jen o něm ví, hidden = ani to ne */
-type Look = 'dark' | 'home' | 'znam' | 'hidden';
-/** Kovový odznak o poloměru R. */
-function badge(R: number, d: number, c: City, look: Look) {
-  const pad = R * 0.5 + 3,
-    sig = sigOf(c),
-    r = rng('odznak' + c.id);
-  return mk(2 * (R + pad), 2 * (R + pad), d, g => {
-    g.translate(R + pad, R + pad);
-    let q = g.createRadialGradient(0, R * 0.16, R * 0.7, 0, R * 0.16, R * 1.38);
-    q.addColorStop(0, 'rgba(0,0,0,.85)');
-    q.addColorStop(0.45, 'rgba(0,0,0,.42)');
-    q.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = q;
-    g.beginPath();
-    g.arc(0, R * 0.16, R * 1.38, 0, 7);
-    g.fill();
-    const L = g.createLinearGradient(-R * 0.7, -R, R * 0.7, R);
-    if (look === 'home') {
-      L.addColorStop(0, '#c9a56a');
-      L.addColorStop(0.35, '#7c5a34');
-      L.addColorStop(0.7, '#3a2817');
-      L.addColorStop(1, '#6b4c2c');
-    } else {
-      const zn = look === 'znam';
-      L.addColorStop(0, look === 'hidden' ? '#6a6a62' : zn ? '#ded5b8' : '#9b9584');
-      L.addColorStop(0.35, look === 'hidden' ? '#3d3e3a' : zn ? '#8d8671' : '#57544a');
-      L.addColorStop(0.72, zn ? '#38352d' : '#1d1c19');
-      L.addColorStop(1, look === 'hidden' ? '#33342f' : zn ? '#7b7461' : '#474337');
-    }
-    g.fillStyle = L;
-    g.beginPath();
-    g.arc(0, 0, R, 0, 7);
-    g.fill();
-    g.fillStyle = '#0c0b0a';
-    g.beginPath();
-    g.arc(0, 0, R * 0.855, 0, 7);
-    g.fill();
-    g.save();
-    g.beginPath();
-    g.arc(0, 0, R * 0.81, 0, 7);
-    g.clip();
-    q = g.createRadialGradient(-R * 0.25, -R * 0.45, 0, 0, 0, R * 0.95);
-    if (look === 'home') {
-      q.addColorStop(0, '#5c4a33');
-      q.addColorStop(0.6, '#33281b');
-      q.addColorStop(1, '#17110b');
-    } else {
-      q.addColorStop(0, look === 'hidden' ? '#3a3e3f' : look === 'znam' ? '#66645a' : '#4b4a42');
-      q.addColorStop(0.6, look === 'hidden' ? '#22262a' : look === 'znam' ? '#3a3932' : '#2a2a26');
-      q.addColorStop(1, '#121211');
-    }
-    g.fillStyle = q;
-    g.fillRect(-R, -R, 2 * R, 2 * R);
-    if (R > 8) {
-      for (let i = 0; i < 7; i++) {
-        const a = r() * 6.28,
-          m = R * r.f(0.45, 0.85),
-          z = R * r.f(0.08, 0.3);
-        g.fillStyle = `rgba(${r.ch(0.6) ? '104,58,32' : '10,10,9'},${r.f(0.12, 0.38)})`;
-        g.beginPath();
-        g.ellipse(Math.cos(a) * m, Math.sin(a) * m, z, z * r.f(0.4, 0.9), a, 0, 7);
-        g.fill();
-      }
-      g.lineWidth = 0.5;
-      for (let i = 0; i < 9; i++) {
-        const x = r.f(-R, R),
-          y = r.f(-R, R),
-          a = r.f(-0.9, -0.4),
-          l = r.f(0.2, 0.8) * R;
-        g.strokeStyle = `rgba(${r.ch(0.5) ? '220,210,180' : '0,0,0'},${r.f(0.06, 0.2)})`;
-        g.beginPath();
-        g.moveTo(x, y);
-        g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
-        g.stroke();
-      }
-    }
-    if (look === 'hidden') {
-      g.fillStyle = 'rgba(178,186,184,.72)';
-      g.font = `bold ${R * 1.15}px "PT Mono",monospace`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText('?', 0, R * 0.06);
-    } else {
-      g.fillStyle = look === 'home' ? 'rgba(20,12,5,.55)' : 'rgba(8,8,7,.5)';
-      g.fillRect(-R, R * 0.36, 2 * R, R);
-      g.save();
-      g.translate(0, R * 0.05);
-      g.scale(R * 1.02, R * 1.02);
-      g.shadowColor = 'rgba(0,0,0,.6)';
-      g.shadowOffsetX = R * 0.05 * d;
-      g.shadowOffsetY = R * 0.05 * d;
-      g.globalAlpha = look === 'home' ? 1 : 0.92;
-      skyline(g, sig, look === 'home', R > 10.5, hash(c.id));
-      g.restore();
-      g.fillStyle = look === 'home' ? 'rgba(255,190,110,.20)' : 'rgba(211,200,166,.16)';
-      g.fillRect(-R, R * 0.375, 2 * R, Math.max(0.7, R * 0.035));
-    }
-    q = g.createLinearGradient(0, -R, 0, R * 0.3);
-    q.addColorStop(0, 'rgba(255,250,225,.20)');
-    q.addColorStop(1, 'rgba(255,250,225,0)');
-    g.fillStyle = q;
-    g.beginPath();
-    g.ellipse(0, -R * 0.62, R * 0.78, R * 0.5, 0, 0, 7);
-    g.fill();
-    g.restore();
-    g.lineWidth = Math.max(0.6, R * 0.035);
-    g.strokeStyle = 'rgba(255,248,220,.30)';
-    g.beginPath();
-    g.arc(0, 0, R * 0.965, 3.4, 5.2);
-    g.stroke();
-    g.strokeStyle = 'rgba(0,0,0,.75)';
-    g.beginPath();
-    g.arc(0, 0, R * 1.01, 0, 7);
-    g.stroke();
-    if (R > 11)
-      for (let i = 0; i < (c.pop > 3 ? 8 : 4); i++) {
-        const a = (i * Math.PI * 2) / (c.pop > 3 ? 8 : 4) + 0.39,
-          x = Math.cos(a) * R * 0.925,
-          y = Math.sin(a) * R * 0.925,
-          z = R * 0.042;
-        g.fillStyle = 'rgba(0,0,0,.6)';
-        g.beginPath();
-        g.arc(x + z * 0.4, y + z * 0.5, z * 1.15, 0, 7);
-        g.fill();
-        g.fillStyle = look === 'home' ? '#d8b27a' : '#a8a18d';
-        g.beginPath();
-        g.arc(x, y, z, 0, 7);
-        g.fill();
-      }
-    if (c.pop === 5 && R > 7.5 && look !== 'hidden') {
-      const Y = -R * 0.93,
-        z = R * 0.25;
-      g.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const a = -Math.PI / 2 + (i * Math.PI) / 5,
-          m = i % 2 ? z * 0.42 : z;
-        g.lineTo(Math.cos(a) * m, Y + Math.sin(a) * m);
-      }
-      g.closePath();
-      g.fillStyle = '#a8322a';
-      g.strokeStyle = 'rgba(15,8,6,.9)';
-      g.lineWidth = R * 0.07;
-      g.stroke();
-      g.fill();
-      g.fillStyle = 'rgba(255,190,160,.25)';
-      g.beginPath();
-      g.arc(-z * 0.2, Y - z * 0.2, z * 0.35, 0, 7);
-      g.fill();
-    }
-  });
-}
-/** Malé město zdálky: jen nýt. */
-const rivet = (R: number, d: number, look: Look) =>
-  mk(2 * R + 8, 2 * R + 8, d, g => {
-    g.translate(R + 4, R + 4);
-    let q = g.createRadialGradient(0, 1, R * 0.6, 0, 1, R + 3.4);
-    q.addColorStop(0, 'rgba(0,0,0,.9)');
-    q.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = q;
-    g.beginPath();
-    g.arc(0, 1, R + 3.4, 0, 7);
-    g.fill();
-    q = g.createRadialGradient(-R * 0.35, -R * 0.4, 0, 0, 0, R);
-    const c =
-      look === 'home' ? ['#ffd9a0', '#d98a3a', '#5a3214'] : look === 'hidden' ? ['#7d837f', '#4b504e', '#1d1f1f'] : ['#d5cdb4', '#8a836f', '#2c2a23'];
-    q.addColorStop(0, c[0]);
-    q.addColorStop(0.5, c[1]);
-    q.addColorStop(1, c[2]);
-    g.fillStyle = q;
-    g.beginPath();
-    g.arc(0, 0, R, 0, 7);
-    g.fill();
-  });
-/** Tmavé máznutí štětcem pod jméno. */
-function smear(w: number, h: number, seed: number, g: Ctx, a = 1) {
-  const r = rng(seed),
-    n = Math.round(h * 3.3);
-  for (let i = 0; i < n; i++) {
-    const t = i / (n - 1),
-      v = 1 - Math.abs(t * 2 - 1) ** 2.6,
-      e = h * (0.2 + 1.5 * r() * r()),
-      x0 = -e * (0.4 + r()),
-      x1 = w + e * (0.4 + r()),
-      y = t * h + r.f(-0.5, 0.5),
-      q = g.createLinearGradient(x0, 0, x1, 0),
-      k = a * v * r.f(0.16, 0.56),
-      m = Math.min(0.3, (h * 1.2) / w);
-    q.addColorStop(0, 'rgba(12,11,9,0)');
-    q.addColorStop(m, `rgba(12,11,9,${k})`);
-    q.addColorStop(1 - m, `rgba(12,11,9,${k})`);
-    q.addColorStop(1, 'rgba(12,11,9,0)');
-    g.fillStyle = q;
-    g.fillRect(x0, y, x1 - x0, r.f(0.7, 1.9));
-  }
-}
+const PIS = '"PT Sans Narrow","Arial Narrow",sans-serif';
 let mctx: Ctx | null = null;
 const TW = new Map<string, number>();
-/** Šířka strojopisu (písmo má pevnou šířku, stačí změřit jednou pro 100 px). */
+/** Šířka jména; stačí změřit jednou pro 100 px. */
 const textW = (s: string, f: number) => {
   let w = TW.get(s);
   if (w === undefined) {
     mctx ??= document.createElement('canvas').getContext('2d')!;
-    mctx.font = 'bold 100px "PT Mono","Courier New",monospace';
+    mctx.font = `700 100px ${PIS}`;
     TW.set(s, (w = mctx.measureText(s).width / 100));
   }
   return w * f;
 };
-/** Jmenovka: strojopis na máznutí, ox/oy = střed textu. */
-function label(txt: string, f: number, d: number, col: string, seed: number, strong = 1) {
-  const w = textW(txt, f),
-    h = f * 1.46,
-    px = f * 1.9;
-  return mk(
-    w + 2 * px,
-    h + 6,
-    d,
-    g => {
-      g.save();
-      g.translate(px, 3);
-      smear(w, h, seed, g, strong);
-      g.restore();
-      g.font = `bold ${f}px "PT Mono","Courier New",monospace`;
-      g.textBaseline = 'middle';
-      const y = 3 + h * 0.53;
-      g.fillStyle = 'rgba(0,0,0,.85)';
-      g.fillText(txt, px + 0.8, y + 1);
-      g.fillStyle = col;
-      g.fillText(txt, px, y);
-      g.globalCompositeOperation = 'source-atop';
-      const r = rng(seed + 5);
-      for (let i = 0; i < w / 5; i++) {
-        g.fillStyle = `rgba(20,17,12,${r.f(0.05, 0.3)})`;
-        g.fillRect(px + r() * w, 3 + r() * h, r.f(0.6, 2.4), r.f(0.4, 1.1));
-      }
-    },
-    w / 2 + px,
-    3 + h * 0.53
-  );
-}
-/** Hráč: zelený smaltovaný žeton s poutníkem v ušance. */
-const token = (R: number, d: number) =>
-  mk(2 * R + 14, 2 * R + 14, d, g => {
-    g.translate(R + 7, R + 7);
-    let q = g.createRadialGradient(0, 2, R * 0.7, 0, 2, R + 6);
-    q.addColorStop(0, 'rgba(0,0,0,.9)');
-    q.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = q;
-    g.beginPath();
-    g.arc(0, 2, R + 6, 0, 7);
-    g.fill();
-    g.fillStyle = '#12170c';
-    g.beginPath();
-    const n = 18;
-    for (let i = 0; i < n * 2; i++) {
-      const a = (i * Math.PI) / n,
-        m = i % 2 ? R * 0.93 : R * 1.03;
-      g.lineTo(Math.cos(a - 0.05) * m, Math.sin(a - 0.05) * m);
-      g.lineTo(Math.cos(a + 0.05) * m, Math.sin(a + 0.05) * m);
-    }
-    g.closePath();
-    g.fill();
-    q = g.createRadialGradient(-R * 0.3, -R * 0.5, 0, 0, 0, R * 0.95);
-    q.addColorStop(0, '#c4ec7c');
-    q.addColorStop(0.45, '#7cb236');
-    q.addColorStop(1, '#2f5512');
-    g.fillStyle = q;
-    g.beginPath();
-    g.arc(0, 0, R * 0.84, 0, 7);
-    g.fill();
-    g.save();
-    g.clip();
-    const r = rng(4);
-    for (let i = 0; i < 26; i++) {
-      g.fillStyle = `rgba(${r.ch(0.5) ? '20,34,8' : '226,255,170'},${r.f(0.05, 0.16)})`;
-      g.fillRect(r.f(-R, R), r.f(-R, R), r.f(1, R * 0.8), r.f(0.4, 1.3));
-    }
-    // ramena, obličej, šála, ušanka
-    const dk = '#16210b',
-      oval = (x: number, y: number, a: number, b: number, t = 0) => {
-        g.beginPath();
-        g.ellipse(x * R, y * R, a * R, b * R, t, 0, 7);
-        g.fill();
-      };
-    g.fillStyle = dk;
-    g.beginPath();
-    g.moveTo(-R * 0.7, R);
-    g.quadraticCurveTo(-R * 0.68, R * 0.42, -R * 0.24, R * 0.34);
-    g.lineTo(R * 0.24, R * 0.34);
-    g.quadraticCurveTo(R * 0.68, R * 0.42, R * 0.7, R);
-    g.fill();
-    g.fillStyle = '#b6dc7a';
-    oval(0, 0.04, 0.27, 0.3);
-    g.fillStyle = dk;
-    oval(-0.1, 0.015, 0.035, 0.045);
-    oval(0.1, 0.015, 0.035, 0.045);
-    g.fillStyle = '#2a3d14';
-    g.beginPath();
-    g.moveTo(-R * 0.36, R * 0.2);
-    g.quadraticCurveTo(0, R * 0.1, R * 0.36, R * 0.2);
-    g.lineTo(R * 0.38, R * 0.46);
-    g.quadraticCurveTo(0, R * 0.6, -R * 0.38, R * 0.46);
-    g.fill();
-    g.strokeStyle = 'rgba(182,220,122,.35)';
-    g.lineWidth = R * 0.035;
-    g.beginPath();
-    g.moveTo(-R * 0.3, R * 0.31);
-    g.quadraticCurveTo(0, R * 0.23, R * 0.3, R * 0.31);
-    g.stroke();
-    g.fillStyle = dk;
-    for (const k of [-1, 1]) oval(k * 0.36, 0.06, 0.125, 0.27, k * -0.12);
-    g.beginPath();
-    g.moveTo(-R * 0.37, -R * 0.14);
-    g.quadraticCurveTo(-R * 0.4, -R * 0.62, 0, -R * 0.63);
-    g.quadraticCurveTo(R * 0.4, -R * 0.62, R * 0.37, -R * 0.14);
-    g.closePath();
-    g.fill();
-    g.fillStyle = '#2c4115';
-    g.beginPath();
-    g.moveTo(-R * 0.44, -R * 0.08);
-    g.quadraticCurveTo(-R * 0.46, -R * 0.32, -R * 0.3, -R * 0.32);
-    g.quadraticCurveTo(0, -R * 0.4, R * 0.3, -R * 0.32);
-    g.quadraticCurveTo(R * 0.46, -R * 0.32, R * 0.44, -R * 0.08);
-    g.quadraticCurveTo(0, -R * 0.17, -R * 0.44, -R * 0.08);
-    g.fill();
-    g.fillStyle = '#d6f09c';
-    g.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const a = -Math.PI / 2 + (i * Math.PI) / 5,
-        m = R * (i % 2 ? 0.05 : 0.118);
-      g.lineTo(Math.cos(a) * m, -R * 0.245 + Math.sin(a) * m);
-    }
-    g.closePath();
-    g.fill();
-    g.restore();
-    g.strokeStyle = 'rgba(235,255,190,.55)';
-    g.lineWidth = R * 0.05;
-    g.beginPath();
-    g.arc(0, 0, R * 0.8, 3.5, 5.3);
-    g.stroke();
-    g.strokeStyle = 'rgba(8,14,3,.8)';
-    g.beginPath();
-    g.arc(0, 0, R * 0.85, 0, 7);
-    g.stroke();
+/** Jméno s tmavým obrysem, ať je čitelné nad světly i nad sněhem. */
+const label = (txt: string, f: number, d: number, col: string) =>
+  mk(textW(txt, f) + 10, f * 1.5, d, g => {
+    g.font = `700 ${f}px ${PIS}`;
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = f * 0.26;
+    g.strokeStyle = 'rgba(4,7,11,.86)';
+    g.strokeText(txt, 5, f * 0.77);
+    g.fillStyle = col;
+    g.fillText(txt, 5, f * 0.77);
   });
+/** Rozsvícené město z výšky: hrst teplých oken podél ulic, uprostřed hustěji. Velikost 1 až 5, šest podob. */
+function mesto(u: number, sem: number): Spr {
+  const Rr = 10 + u * 7,
+    W = Rr * 5;
+  return mk(W, W, 2, x => {
+    const r = rng(sem * 31 + u * 7),
+      gs = () => r() + r() + r() + r() - 2,
+      n = 26 + u * 52,
+      ulic = 3 + (sem % 3),
+      a0 = r() * 3;
+    x.translate(W / 2, W / 2);
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, Rr * 2.4);
+    g.addColorStop(0, `rgba(255,190,104,${0.32 + 0.06 * u})`);
+    g.addColorStop(0.32, `rgba(255,156,66,${0.12 + 0.02 * u})`);
+    g.addColorStop(1, 'rgba(255,140,50,0)');
+    x.fillStyle = g;
+    x.fillRect(-W / 2, -W / 2, W, W);
+    for (let i = 0; i < n; i++) {
+      const e = 0.5 + r() * 0.95,
+        w = Math.abs(gs()) * 1.2,
+        an = r() < 0.55 ? a0 + (r.int(0, ulic * 2 - 1) * Math.PI) / ulic + (gs() * 0.1) / (w + 0.3) : r() * 6.283;
+      x.fillStyle =
+        r() < 0.86 ? `rgba(255,${(190 + r() * 48) | 0},${(112 + r() * 70) | 0},${0.5 + r() * 0.5})` : `rgba(206,222,255,${0.35 + r() * 0.4})`;
+      x.fillRect(Math.cos(an) * w * Rr, Math.sin(an) * w * Rr * 0.82, e, e);
+    }
+  });
+}
 
 // ───────────────────────── nárys: rychlý podklad, než se namaluje terén (a náhrada bez WebGL2) ─────────────────────────
 function sketch(w: number) {
@@ -1598,6 +1176,10 @@ function sketch(w: number) {
   g.clip(land);
   g.drawImage(m, 0, 0, w, h);
   g.restore();
+  // stejná noc, jakou pak udělá shader
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = '#1c2836';
+  g.fillRect(0, 0, w, h);
   return c;
 }
 
@@ -1607,45 +1189,46 @@ let fonts: Promise<unknown> | null = null,
   SK: HTMLCanvasElement | null = null,
   SPRD = 0;
 const SPR = new Map<string, Spr & { t: number }>();
+/** Ve hře už písmo je; mapa sama (zkušebna) si ho natáhne. */
 const loadFonts = () =>
   (fonts ??= Promise.all(
     [
       [ptLatin, 'U+0000-00FF,U+2000-206F'],
       [ptExt, 'U+0100-02BA,U+1E00-1EFF']
     ].map(async ([src, unicodeRange]) => {
-      const f = new FontFace('PT Mono', `url(${src})`, { unicodeRange });
+      const f = new FontFace('PT Sans Narrow', `url(${src})`, { unicodeRange, weight: '700' });
       document.fonts.add(await f.load());
     })
   ).catch(() => 0));
-const STEPS = [7, 8.4, 10, 12, 14.4, 17.2, 20.6, 24.6, 29],
-  FIRST = [
-    'moskva',
-    'leningrad',
-    'kyjev',
-    'novosibirsk',
-    'taskent',
-    'sverdlovsk',
-    'vladivostok',
-    'baku',
-    'minsk',
-    'alma-ata',
-    'jakutsk',
-    'murmansk',
-    'norilsk',
-    'irkutsk',
-    'tbilisi',
-    'magadan',
-    'chabarovsk',
-    'krasnojarsk',
-    'petropavlovsk-kamcatskij',
-    'archangelsk',
-    'riga',
-    'vorkuta',
-    'magnitogorsk',
-    'toljatti',
-    'bajkonur',
-    'pripjat'
-  ];
+/** Města, která zná každý: jejich jméno je vidět i z dálky. */
+const FIRST = [
+  'moskva',
+  'leningrad',
+  'kyjev',
+  'novosibirsk',
+  'taskent',
+  'sverdlovsk',
+  'vladivostok',
+  'baku',
+  'minsk',
+  'alma-ata',
+  'jakutsk',
+  'murmansk',
+  'norilsk',
+  'irkutsk',
+  'tbilisi',
+  'magadan',
+  'chabarovsk',
+  'krasnojarsk',
+  'petropavlovsk-kamcatskij',
+  'archangelsk',
+  'riga',
+  'vorkuta',
+  'magnitogorsk',
+  'toljatti',
+  'bajkonur',
+  'pripjat'
+];
 const RAD_KM: Record<string, [number, number]> = {
   pripjat: [150, 1],
   cernobyl: [130, 0.9],
@@ -1653,28 +1236,90 @@ const RAD_KM: Record<string, [number, number]> = {
   'belusja-guba': [170, 0.95],
   'celjabinsk-40': [150, 1]
 };
+/** Obdélník, do kterého se vejde celý Svaz (km). */
+const UB = (() => {
+  let a = 1e9,
+    b = 1e9,
+    c = -1e9,
+    d = -1e9;
+  for (const r of M.ussr)
+    for (const [x, y] of dec(r)) {
+      a = Math.min(a, x);
+      b = Math.min(b, y);
+      c = Math.max(c, x);
+      d = Math.max(d, y);
+    }
+  return [a, b, c, d];
+})();
 interface Node {
   c: City;
   x: number;
   y: number;
-  ord: number;
-  imp: number;
+  /** jak brzy se na mapě ukáže jméno */ imp: number;
+  /** rozsvíceno 0–1, byl jsem tu, doslech 0–1 */ lit: number;
+  byl: boolean;
+  sg: number;
+  /** poloměr tečky a její dojezd k cíli */ R: number;
   r: number;
-  R: number;
+  /** vidět jméno: cíl a skutečnost */ lt: number;
   la: number;
-  lt: number;
   side: number;
   f: number;
-  look: Look;
-  sel: boolean;
   ls: Spr | null;
   lf: number;
-  bs: (Spr & { t: number }) | null;
-  bq: number;
+  /** jak hustě je kolem nasvíceno */ hus: number;
 }
-const fmt = (km: number) => String(km).replace(/\B(?=(\d{3})+$)/g, '\u2009') + ' km',
-  ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2),
-  out = (t: number) => 1 - (1 - t) ** 3;
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2),
+  out = (t: number) => 1 - (1 - t) ** 3,
+  /** rozjezd a dojezd toho, kdo cestuje */ jizda = (t: number) =>
+    t < 0.12 ? (t * t) / 0.24 / 0.88 : t > 0.88 ? 1 - (1 - t) ** 2 / 0.24 / 0.88 : (t - 0.06) / 0.88;
+/** Čára přes body v km. */
+export function lomena(P: P2[]): Cara {
+  const D = [0];
+  for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const L = D[D.length - 1] || 1,
+    kde = (t: number) => {
+      const d = clamp(t) * L;
+      let a = 1,
+        b = P.length - 1;
+      while (a < b) {
+        const m = (a + b) >> 1;
+        if (D[m] < d) a = m + 1;
+        else b = m;
+      }
+      return [a, (d - D[a - 1]) / (D[a] - D[a - 1] || 1)];
+    };
+  return {
+    L,
+    at(t) {
+      const [i, u] = kde(t);
+      return P.length < 2 ? P[0] : [lerp(P[i - 1][0], P[i][0], u), lerp(P[i - 1][1], P[i][1], u)];
+    },
+    smer(t) {
+      const [i] = kde(t);
+      if (P.length < 2) return [1, 0];
+      const x = P[i][0] - P[i - 1][0],
+        y = P[i][1] - P[i - 1][1],
+        q = Math.hypot(x, y) || 1;
+      return [x / q, y / q];
+    }
+  };
+}
+/** Mírně prohnutá cesta mezi dvěma místy: rovná čára by vypadala jako let. */
+export function oblouk(a: P2, b: P2): Cara {
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1],
+    k = 0.085 * (dx >= 0 ? 1 : -1),
+    mx = (a[0] + b[0]) / 2 + dy * k,
+    my = (a[1] + b[1]) / 2 - dx * k;
+  return lomena(
+    Array.from({ length: 33 }, (_, i) => {
+      const t = i / 32,
+        u = 1 - t;
+      return [u * u * a[0] + 2 * u * t * mx + t * t * b[0], u * u * a[1] + 2 * u * t * my + t * t * b[1]] as P2;
+    })
+  );
+}
 
 export function createWorldMap(
   host: HTMLElement,
@@ -1684,10 +1329,16 @@ export function createWorldMap(
     /** myš najela na město, nebo z něj sjela */ onHover?(id: string | null): void;
     /** malá místa navíc */ extra?: City[];
     /** města, která na mapě nejsou */ bez?(id: string): boolean;
-    /** noční podoba: terén ztmavne a mezi něj a jména se kreslí vrstva */ noc?: boolean;
+    /** kde hráč bydlí: na mapě má svítící okno */ doma?(): string;
     /** obdélníky [x0,y0,x1,y1] v pixelech při daném měřítku, kam se nesmí psát jména měst */ stitky?(k: number): number[][];
-    /** města, na která zrovna něco ukazuje (cena, zakázka, problém): kreslí se i se jménem při každém přiblížení */ treba?(k: number): Set<string>;
-    vrstva?(x: CanvasRenderingContext2D, v: { x: number; y: number; s: number }, W: number, H: number, D: number, now: number): boolean;
+    /** města, na která zrovna něco ukazuje (hlas, cena, zakázka): jsou vidět i se jménem při každém přiblížení */ treba?(k: number): Set<string>;
+    /** pod městy: hranice, koleje, dosah */ pod?(g: Ctx, v: Pohled): void;
+    /** nad městy: hlasy, trasy, odznaky */ nad?(g: Ctx, v: Pohled): void;
+    /** vlastní věci na mapě, na které jde ukázat; vrátí jejich jméno */ zasah?(x: number, y: number): string | null;
+    /** jak velké je to, co mapa nekreslí sama: o tolik se odsune jméno */ kolem?(id: string): number;
+    /** po čem se tam jede */ cara?(from: string, to: string): P2[] | null;
+    /** kdo cestuje: kreslí se do bodu 0,0 */ poutnik?(g: Ctx, smer: P2, now: number): void;
+    /** patří šipky na klávesnici mapě? (u přijímače jimi hráč ladí) */ sipky?(): boolean;
   }
 ): WorldMap {
   performance.mark('mapa:start');
@@ -1698,23 +1349,10 @@ export function createWorldMap(
     css = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block';
   cg.style.cssText = c2.style.cssText = css;
   c2.style.pointerEvents = 'none';
-  const cv = o.vrstva ? document.createElement('canvas') : null,
-    xv = cv?.getContext('2d') || null;
+  root.className = 'wmr';
   root.style.cssText =
-    'position:absolute;inset:0;overflow:hidden;background:#0d0a08;cursor:grab;outline:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent';
-  root.append(cg);
-  if (o.noc) {
-    cg.style.filter = 'brightness(.62) contrast(1.16) saturate(.5)';
-    const n = document.createElement('div');
-    n.style.cssText = 'position:absolute;inset:0;background:#8296c8;mix-blend-mode:multiply;pointer-events:none';
-    root.append(n);
-  }
-  if (cv) {
-    cv.style.cssText = css;
-    cv.style.pointerEvents = 'none';
-    root.append(cv);
-  }
-  root.append(c2);
+    'position:absolute;inset:0;overflow:hidden;background:#04070b;cursor:grab;outline:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent';
+  root.append(cg, c2);
   host.prepend(root);
   const g = c2.getContext('2d')!,
     calm = matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -1739,20 +1377,25 @@ export function createWorldMap(
     cur = -1,
     lay = 0,
     ms = 1,
-    dim = 0,
-    dimT = 0;
+    /** prolnutí doslechu */ rm = 1,
+    /** co vlevo zakrývá mapu, a kam to dojíždí */ okL = 0,
+    okA: null | { a: number; b: number; t0: number; ms: number } = null,
+    slun = [0, 1, Math.PI, 0];
   let sel: string | null = null,
     selT = 0,
     hover: string | null = null,
+    hovT = 0,
     trip: null | {
       from: string;
       to: string;
       t0: number;
       ms: number;
       k: number;
+      c: Cara;
       res: () => void;
       st?: { k: number; f: () => Promise<void> }[];
       stoji?: boolean;
+      prubeh?: (k: number, stoji: boolean) => void;
     } = null;
   let fly: null | { a: number[]; b: number[]; t0: number; ms: number } = null,
     zoom: null | { s: number; px: number; py: number } = null,
@@ -1760,29 +1403,29 @@ export function createWorldMap(
     vy = 0;
   const keys = new Set<string>(),
     pts = new Map<number, P2>();
-  for (const c of o.extra || []) POS[c.id] ||= project(c.lat, c.lon);
-  const N: Node[] = [...CITIES.filter(c => !o.bez?.(c.id)), ...(o.extra || [])].map((c, i) => {
-      const f = FIRST.indexOf(c.id);
-      return {
-        c,
-        x: POS[c.id][0],
-        y: POS[c.id][1],
-        ord: -c.pop * 1000 - (f < 0 ? 0 : f < 9 ? 1600 - f : 900 - f) - c.tags.length * 9 + i / 400,
-        imp: c.tags[0] === 'male' ? 0.55 : f < 0 ? c.pop : Math.max(c.pop + 0.7, 4.7),
-        r: 0,
-        R: 0,
-        la: 0,
-        lt: 0,
-        side: 0,
-        f: 12,
-        look: 'dark' as Look,
-        sel: false,
-        ls: null,
-        lf: 12,
-        bs: null,
-        bq: 7
-      };
-    }),
+  const uzel = (c: City): Node => {
+    const f = FIRST.indexOf(c.id),
+      p = (POS[c.id] ||= project(c.lat, c.lon));
+    return {
+      c,
+      x: p[0],
+      y: p[1],
+      imp: c.id.includes('~') ? 0.4 : (f < 0 ? c.pop : Math.max(c.pop + 0.8, 4.8) - f * 0.004) + Math.min(0.9, (c.n || 4) / 230),
+      lit: 0,
+      byl: false,
+      sg: 0,
+      R: 0,
+      r: 0,
+      lt: 0,
+      la: 0,
+      side: 0,
+      f: 13,
+      ls: null,
+      lf: 13,
+      hus: 1
+    };
+  };
+  const N: Node[] = [...CITIES.filter(c => !o.bez?.(c.id)), ...(o.extra || [])].map(uzel),
     ND: Record<string, Node> = Object.fromEntries(N.map(n => [n.c.id, n]));
   const spr = SPR,
     cap = touchy ? 340 : 620;
@@ -1798,78 +1441,109 @@ export function createWorldMap(
         const e = [...spr].sort((a, b) => a[1].t - b[1].t),
           old = tLast - 1500;
         for (const [q] of e.slice(0, (cap / 3) | 0)) if (q !== k) spr.delete(q);
-        for (const n of N) {
-          if (n.ls && (n.ls as any).t < old) n.ls = null;
-          if (n.bs && n.bs.t < old) n.bs = null;
-        }
+        for (const n of N) if (n.ls && (n.ls as any).t < old) n.ls = null;
       }
     }
     s.t = tLast;
     return s;
   };
-  const put = (s: Spr, x: number, y: number, k = 1, a = 1) => {
-    if (a <= 0.01) return;
-    g.globalAlpha = a;
-    g.drawImage(s.c, x - s.ox * k, y - s.oy * k, s.w * k, s.h * k);
-    g.globalAlpha = 1;
-  };
+  /** Na celé body obrazovky, jinak by se písmo při posunu rozmazalo. */
+  const px = (v: number) => Math.round(v * D) / D,
+    put = (s: Spr, x: number, y: number, k = 1, a = 1) => {
+      if (a <= 0.01) return;
+      g.globalAlpha = a;
+      if (k === 1) g.drawImage(s.c, px(x - s.ox), px(y - s.oy), s.w, s.h);
+      else g.drawImage(s.c, x - s.ox * k, y - s.oy * k, s.w * k, s.h * k);
+      g.globalAlpha = 1;
+    };
 
   // — stav světa —
-  const known = (id: string) => !S.known || S.known.includes(id) || id in S.visited || id === S.here;
-  const look = () => {
-    for (const n of N) {
-      const l: Look = S.visited[n.c.id] > 0 ? 'home' : n.c.id in S.visited ? 'znam' : known(n.c.id) ? 'dark' : 'hidden';
-      if (l !== n.look) {
-        n.look = l;
-        n.ls = n.bs = null;
+  let zdr: number[][] = [];
+  /** Doslech v bodě: kužele zdrojů se sčítají hladce, ať mezi nimi nejsou hrany. */
+  const slyset = (x: number, y: number) => {
+    let q = 1;
+    for (const [a, b, r] of zdr) q *= 1 - clamp(1.25 - (1.25 * Math.hypot(x - a, y - b)) / r);
+    return 1 - q;
+  };
+  const pole = new Float32Array(SW * SH * 2);
+  let poleOd = false;
+  const dosah = (L: number[][]) => {
+    zdr = L;
+    const kx = BW / SW,
+      ky = BH / SH;
+    // co platilo doteď, se prolne do nového
+    for (let i = 0; i < pole.length; i += 2) {
+      pole[i + 1] = lerp(pole[i + 1], pole[i], rm);
+      pole[i] = 1;
+    }
+    for (const [a, b, r] of L) {
+      const x0 = Math.max(0, Math.floor((a - r - BX) / kx - 0.5)),
+        x1 = Math.min(SW - 1, Math.ceil((a + r - BX) / kx)),
+        y0 = Math.max(0, Math.floor((b - r - BY0) / ky - 0.5)),
+        y1 = Math.min(SH - 1, Math.ceil((b + r - BY0) / ky));
+      for (let j = y0; j <= y1; j++) {
+        const dy = BY0 + (j + 0.5) * ky - b;
+        for (let i = x0; i <= x1; i++) {
+          const dx = BX + (i + 0.5) * kx - a,
+            v = 1.25 - (1.25 * Math.sqrt(dx * dx + dy * dy)) / r;
+          if (v > 0) pole[(j * SW + i) * 2] *= 1 - (v > 1 ? 1 : v);
+        }
       }
     }
+    for (let i = 0; i < pole.length; i += 2) pole[i] = 1 - pole[i];
+    if (!poleOd) for (let i = 0; i < pole.length; i += 2) pole[i + 1] = pole[i];
+    poleOd = true;
+    rm = 0;
+    for (const n of N) n.sg = slyset(n.x, n.y);
+    terr?.slech(pole);
+    lay = 0;
+    wake();
+  };
+  const look = () => {
+    for (const n of N) {
+      const l = clamp(S.visited[n.c.id] || 0),
+        b = n.c.id in S.visited;
+      if (l !== n.lit || b !== n.byl) n.ls = null;
+      n.lit = l;
+      n.byl = b;
+    }
+    husS = 0;
     lay = 0;
     dirty = true;
     if (!terr) return;
     const rad: number[] = [],
       warm: number[] = [],
-      clear: number[] = [],
       add = (a: number[], id: string, r: number, v: number) => a.push(...POS[id], r, ...POS[id], v);
-    for (const c of CITIES) {
-      if (c.tags.includes('jadro')) add(rad, c.id, ...(RAD_KM[c.id] || [95, 0.62]));
-      if (S.known?.includes(c.id)) add(clear, c.id, 330, 0.62);
-    }
+    for (const c of CITIES) if (c.tags.includes('jadro')) add(rad, c.id, ...(RAD_KM[c.id] || [95, 0.62]));
     for (const id of BOMBED) add(rad, id, 130, 0.85);
-    for (const id in S.visited)
-      if (POS[id]) {
-        const v = clamp(S.visited[id]);
-        // teplo jen tam, kde se svítí; navštívené město ve tmě zůstane tmavé
-        if (v > 0) add(warm, id, 95 + 130 * v, 0.4 + 0.6 * v);
-        add(clear, id, 640 + 220 * v, 1);
-      }
-    if (POS[S.here]) add(clear, S.here, 700, 1);
-    terr.state([rad, warm, clear].map(a => new Float32Array(a)) as any);
+    // teplo jen tam, kde se svítí; čím větší město, tím dál dosáhne
+    for (const n of N) if (n.lit > 0) add(warm, n.c.id, (70 + 16 * Math.sqrt(n.c.n || 4)) * (0.55 + 0.45 * n.lit), 0.25 + 0.75 * n.lit);
+    terr.state([new Float32Array(rad), new Float32Array(warm)]);
   };
 
   // — kamera —
-  const lim = () => {
-    const kk = clamp(Math.log2(Math.max(cam.s, sMin) / sMin) * 0.9 + 0.06),
-      sl = (v: number) => Math.min(v * 0.16, 420) * kk,
-      ax = (c: number, v: number, a: number, b: number) => {
-        const lo = a + v / 2 - sl(v),
-          hi = b - v / 2 + sl(v);
-        return lo > hi ? clamp(c, (a + b) / 2 - sl(v), (a + b) / 2 + sl(v)) : clamp(c, lo, hi);
+  const cx = () => okL + (W - okL) / 2,
+    cy = () => H / 2,
+    lim = () => {
+      const ax = (c: number, v: number, a: number, b: number) => {
+        const m = (a + b) / 2,
+          q = Math.max(0, (b - a) / 2 - v * 0.27);
+        return clamp(c, m - q, m + q);
       };
-    cam.s = clamp(cam.s, sMin, sMax);
-    cam.x = ax(cam.x, W / cam.s, BX, BX1);
-    cam.y = ax(cam.y, H / cam.s, BY0, BY1);
-  };
-  const sx = (x: number) => (x - cam.x) * cam.s + W / 2,
-    sy = (y: number) => (y - cam.y) * cam.s + H / 2,
-    wx = (px: number) => (px - W / 2) / cam.s + cam.x,
-    wy = (py: number) => (py - H / 2) / cam.s + cam.y;
+      cam.s = clamp(cam.s, sMin, sMax);
+      cam.x = ax(cam.x, (W - okL) / cam.s, UB[0], UB[2]);
+      cam.y = ax(cam.y, H / cam.s, UB[1], UB[3]);
+    };
+  const sx = (x: number) => (x - cam.x) * cam.s + cx(),
+    sy = (y: number) => (y - cam.y) * cam.s + cy(),
+    wx = (px: number) => (px - cx()) / cam.s + cam.x,
+    wy = (py: number) => (py - cy()) / cam.s + cam.y;
   const zoomAt = (s: number, px: number, py: number) => {
       const X = wx(px),
         Y = wy(py);
       cam.s = clamp(s, sMin, sMax);
-      cam.x = X - (px - W / 2) / cam.s;
-      cam.y = Y - (py - H / 2) / cam.s;
+      cam.x = X - (px - cx()) / cam.s;
+      cam.y = Y - (py - cy()) / cam.s;
       lim();
     },
     stop = () => {
@@ -1878,461 +1552,236 @@ export function createWorldMap(
     };
   const flyTo = (x: number, y: number, s: number, t: number) => {
     stop();
-    if (t <= 0) {
-      cam.x = x;
-      cam.y = y;
-      cam.s = s;
-      lim();
-      lay = 0;
-    } else {
-      const q = { ...cam };
-      cam.x = x;
-      cam.y = y;
-      cam.s = s;
-      lim();
+    const q = { ...cam };
+    cam.x = x;
+    cam.y = y;
+    cam.s = s;
+    lim();
+    if (t <= 0 || calm) lay = 0;
+    else {
       const b = [cam.x, cam.y, cam.s];
       Object.assign(cam, q);
       fly = { a: [cam.x, cam.y, cam.s], b, t0: performance.now(), ms: t };
     }
     wake();
   };
-  const homeS = () => clamp(W / clamp(W * 1.6, 850, 2500), sMin, sMax);
-
-  // — rozmístění odznaků a jmen: nic se nepřekrývá, nezávisí na posunu —
-  const radius = (n: Node, z: number) =>
-    Math.min(
-      5.4 + (n.imp + (n.look === 'home' ? 1.1 : n.look === 'znam' ? 0.7 : n.look === 'hidden' ? -0.4 : 0) + Math.max(z, -0.55) * 1.12 - 3.9) * 5,
-      15.5 + n.c.pop * 2.9
-    );
-  const nm = (n: Node) => (n.look === 'hidden' ? '???' : n.c.cs);
-  /** Vzdálenost jména od středu odznaku a samotné jméno: posun středu, půlka šířky a výšky. */
-  const lr = (n: Node, R: number) =>
-    n.c.id === S.here && !trip ? 24 : n.sel ? Math.max(R, 6) + 10 : R + (n.look === 'home' ? 6 : n.look === 'znam' ? 4 : 2);
-  const spot = (n: Node, r: number, i = n.side, f = n.f) => {
-    const w = textW(nm(n), f) / 2 + 3,
-      h = f * 0.62;
-    return [i < 2 ? 0 : i === 2 ? r + w : -r - w, i === 0 ? -r - h : i === 1 ? r + h + 1 : 0, w, h];
+  /** Měřítko, při kterém je vidět celý Svaz, a obvyklý pohled na okolí. */
+  const celek = () => Math.min((W - okL) / ((UB[2] - UB[0]) * 1.06), H / ((UB[3] - UB[1]) * 1.12)),
+    homeS = () => clamp((W - okL) / 2400, sMin, sMax);
+  const meze = () => {
+    sMin = celek() * 0.86;
+    sMax = clamp(Math.max(W, H) / 300, 2.2, 5.5);
   };
-  const boxed = (n: Node, x: number, y: number, r: number, i?: number, f?: number) => {
-      const d = spot(n, r, i, f);
-      return [x + d[0] - d[2], y + d[1] - d[3], x + d[0] + d[2], y + d[1] + d[3]];
-    },
-    covers = (B: number[][]) => (x: number, y: number) => B.some(q => x > q[0] - 8 && x < q[2] + 8 && y > q[1] - 8 && y < q[3] + 8);
-  let kmI = 0,
-    kmOn = true;
-  const goal = () => {
-    const t = trip ? trip.to : sel;
-    return t && t !== S.here && ND[S.here] ? ND[t] : null;
+
+  // — tečky a jména: nic se nepřekrývá, nezávisí to na posunu —
+  const bodR = (n: Node) => clamp(0.33 * Math.sqrt(n.c.n || 4) * (cam.s / 0.16) ** 0.42, 1, 8.5);
+  const doma = () => o.doma?.() || '',
+    /** odstup jména od středu */ lr = (n: Node) =>
+      Math.max(
+        n.c.id === S.here && !trip ? 17 : n.c.id === doma() ? 14 : (n.lit ? Math.max(n.R, 4) : n.R) + (n.c.id === sel || n.c.id === hover ? 9 : 4.5),
+        o.kolem?.(n.c.id) || 0
+      );
+  const spot = (n: Node, r: number, i = n.side, f = n.f) => {
+    const w = textW(n.c.cs, f) / 2,
+      h = f * 0.56;
+    return [i > 1 ? 0 : i ? -r - w : r + w, i < 2 ? 0 : i === 2 ? -r - h : r + h, w, h];
   };
   const layout = () => {
     lay = cam.s;
-    const z = Math.log2(cam.s / 0.15),
-      k = cam.s,
-      P: number[][] = [],
-      B: number[][] = [],
+    const k = cam.s,
+      z = Math.log2(k / 0.16),
+      dm = doma(),
       tr = o.treba?.(k) || new Set<string>(),
+      big = (n: Node) => n.c.id === S.here || n.c.id === sel || n.c.id === hover || n.c.id === dm,
       pr = (n: Node) =>
-        n.c.id === S.here ? -1e6 : n.c.id === sel ? -9e5 : tr.has(n.c.id) ? -8e5 + n.ord : n.c.id in S.visited ? n.ord - 2500 : n.ord,
-      L = N.slice().sort((a, b) => pr(a) - pr(b)),
-      free = (x: number, y: number, r: number) => {
-        for (const q of P) {
-          const a = q[0] - x,
-            b = q[1] - y,
-            m = q[2] + r;
-          if (a * a + b * b < m * m) return false;
-        }
-        return true;
-      };
-    for (const n of L) {
-      const me = n.c.id === S.here && !trip,
-        x = n.x * k,
-        y = n.y * k;
-      let r = me ? 19 : radius(n, z);
-      n.sel = n.c.id === sel;
-      if (n.sel) r = Math.max(r, 13);
-      else if (tr.has(n.c.id)) r = Math.max(r, 9);
-      else if (n.look === 'home') r = Math.max(r, 9);
-      else if (n.look === 'znam') r = Math.max(r, 8);
+        (n.c.id === S.here ? 1e5 : 0) +
+        (n.c.id === hover ? 9e4 : 0) +
+        (n.c.id === sel ? 8e4 : 0) +
+        (n.c.id === dm ? 7e4 : 0) +
+        (tr.has(n.c.id) ? 100 : 0) +
+        (n.lit ? 5 : n.byl ? 3 : 0) +
+        n.imp +
+        n.sg * 0.8,
+      prah = 5.35 - z * 1.32,
+      B: number[][] = [...(o.stitky?.(k) || [])],
+      P: number[][] = [];
+    for (const n of N) {
+      n.R = bodR(n);
       n.lt = 0;
-      if (r < 2.6) {
-        n.R = 0;
-        continue;
-      }
-      if (r >= 7 && !free(x, y, r + 2)) r = Math.min(r * 0.72, 9) >= 7 && free(x, y, Math.min(r * 0.72, 9) + 1.5) ? Math.min(r * 0.72, 9) : 3.4;
-      if (r < 7) {
-        r = Math.min(r, 4.6);
-        if (!free(x, y, r + 1.4)) {
-          n.R = 0;
-          continue;
-        }
-      }
-      n.R = r;
-      P.push([x, y, r]);
+      if (n.c.id === S.here && !trip) P.push([n.x * k, n.y * k, 13, 0]);
+      else P.push([n.x * k, n.y * k, n.lit ? Math.max(4, n.R) : n.R, n.R > 2.2 || n.lit ? 0 : 1]);
     }
-    const gap = z < 1 ? 5 : 2.5,
-      Q: number[][] = [],
-      touch = (a: number[], q: number[]) => {
-        const dx = Math.max(a[0] - q[0], 0, q[0] - a[2]),
-          dy = Math.max(a[1] - q[1], 0, q[1] - a[3]);
-        return dx * dx + dy * dy < (q[2] + 0.5) ** 2;
-      };
-    const hit = (a: number[], own: Node | null, big = false) => {
-      for (const b of B) if (a[0] < b[2] + gap && a[2] > b[0] - gap && a[1] < b[3] + gap * 0.6 && a[3] > b[1] - gap * 0.6) return true;
-      for (const q of P) if (!(big && q[2] < 7) && !(own && q[0] === own.x * k && q[1] === own.y * k) && touch(a, q)) return true;
-      if (!big) for (const q of Q) if (touch(a, q)) return true;
+    /** `jen`: 0 nesmí zakrýt ani tečku vedlejší vsi, 1 jen větší města, 2 hlídá se jen písmo */
+    const vadi = (a: number[], n: Node, jen: number) => {
+      for (const b of B) if (a[0] < b[2] + 5 && a[2] > b[0] - 5 && a[1] < b[3] + 2 && a[3] > b[1] - 2) return true;
+      if (jen < 2)
+        for (const q of P) {
+          if (q[3] && jen) continue;
+          if (q[0] === n.x * k && q[1] === n.y * k) continue;
+          const dx = Math.max(a[0] - q[0], 0, q[0] - a[2]),
+            dy = Math.max(a[1] - q[1], 0, q[1] - a[3]);
+          if (dx * dx + dy * dy < q[2] * q[2]) return true;
+        }
       return false;
     };
-    // jména startu a cíle, pak kilometry, pak teprve ostatní jména: šipce i číslu se vyhnou
-    const E = goal(),
-      M = ND[S.here];
-    let todo = !!E;
-    for (const q of o.stitky?.(k) || []) B.push(q);
-    kmI = 0;
-    kmOn = true;
-    if (M && !trip) Q.push([M.x * k, M.y * k, 23]);
-    if (sel) Q.push([ND[sel].x * k, ND[sel].y * k, Math.max(ND[sel].R, 13) + 10]);
-    const reserve = () => {
-      const a = ND[S.here],
-        b = E!,
-        A: P2 = [a.x * k, a.y * k],
-        C: P2 = [b.x * k, b.y * k],
-        rB = Math.max(b.R, 13) + 7,
-        G = span(A, C, 0, 1, 23, rB),
-        txt = fmt(kmBetween(S.here, b.c.id)),
-        w = textW(txt, 14.5) / 2 + 4;
-      kmOn = onArrow(G, txt, covers(B)) >= 0;
-      if (!kmOn || trip) {
-        const F = trip ? span(A, C, Math.max(0, 1 - (84 + rB) / G.q.L), 1, 24, rB) : G,
-          at = (i: number) => {
-            const [X, Y] = beside(F, (F.s0 + F.e1) / 2, w * 2 - 8, i);
-            return [X - w, Y - 10, X + w, Y + 10];
-          };
-        for (let i = 9; i >= 0; i--) if (!hit(at(i), null, true)) kmI = i;
-        B.push(at(kmI));
-      }
-      if (G.len > 8)
-        for (let i = 0, m = Math.min(80, 2 + ((G.len / 14) | 0)); i <= m; i++) {
-          const p = G.q.at(lerp(G.s0, G.e1, i / m));
-          Q.push([p[0], p[1], i > m - 3 ? 15 : 9]);
-        }
-    };
-    for (const n of L) {
-      const me = n.c.id === S.here,
-        big = n.sel || me || n.c.id === hover;
-      if (todo && !me && !n.sel) {
-        todo = false;
-        reserve();
-      }
-      if (!n.R && !big) continue;
-      if (n.R < 7 && !big && !(n.R >= 3.8 && n.c.pop > 3 && z > -0.2) && !(n.R && tr.has(n.c.id))) continue;
-      if (n.look === 'hidden' && !big && z < 2.4) continue;
-      const f = Math.round(clamp(10.4 + n.c.pop * 0.55 + z * 0.95, 11, 17) + (big ? 1.4 : 0)),
-        r = lr(n, n.R),
-        x = n.x * k,
-        y = n.y * k,
-        box = (i: number) => boxed(n, x, y, r, i, f),
-        ord = [0, 1, 2, 3];
-      // jméno startu a cíle uhne na stranu od šipky
-      if (E && (me || n === E)) {
-        const t = me ? E : M,
-          X = t.x - n.x,
-          Y = t.y - n.y,
-          q = Math.hypot(X, Y) || 1,
-          bad = (i: number) => i + ([-Y, Y, X, -X][i] / q > 0.3 ? 10 : 0);
-        ord.sort((a, b) => bad(a) - bad(b));
-      }
+    for (const n of N.slice().sort((a, b) => pr(b) - pr(a))) {
+      const v = big(n),
+        c = tr.has(n.c.id);
+      if (!v && !c && n.imp + (n.lit ? 1.2 : n.byl ? 1.8 : 0) + n.sg * 0.5 < prah) continue;
+      const f = Math.round(v ? 17 : clamp(11.6 + n.imp * 0.5 + z * 0.55 + (n.lit || n.byl || c ? 1 : 0), 13, 16)),
+        r = lr(n),
+        box = (i: number) => {
+          const d = spot(n, r, i, f);
+          return [n.x * k + d[0] - d[2], n.y * k + d[1] - d[3], n.x * k + d[0] + d[2], n.y * k + d[1] + d[3]];
+        };
       let ok = -1;
-      for (const i of ord)
-        if (!hit(box(i), n, big)) {
-          ok = i;
-          break;
-        }
-      if (big && ok < 0) ok = ord[0];
-      if (ok >= 0) B.push(box(ok));
+      for (let jen = 0; jen < 2 && ok < 0; jen++) ok = [n.side, 0, 1, 3, 2].find(i => !vadi(box(i), n, jen)) ?? -1;
+      if (ok < 0 && v) ok = [0, 1, 3, 2].find(i => !vadi(box(i), n, 2)) ?? 0;
       if (ok < 0) continue;
+      B.push(box(ok));
       n.lt = 1;
-      if (ok !== n.side || f !== n.f) {
-        if (ok !== n.side) n.la = Math.min(n.la, 0.15);
+      if (ok !== n.side) {
+        n.la = Math.min(n.la, 0.1);
         n.side = ok;
-        n.f = f;
       }
+      n.f = f;
+    }
+  };
+  // Čím víc světel vedle sebe, tím slabší záře každého z nich: hustý kraj svítí, ale nezbělá.
+  let husS = 0;
+  const zhusti = (z: number) => {
+    if (husS && Math.abs(cam.s / husS - 1) < 0.03) return;
+    husS = cam.s;
+    const L = N.filter(n => n.lit > 0),
+      r2 = (30 * z) ** 2;
+    for (const n of L) {
+      let q = 0;
+      for (const m of L) {
+        if (m === n) continue;
+        const d = (((n.x - m.x) * cam.s) ** 2 + ((n.y - m.y) * cam.s) ** 2) / r2;
+        if (d < 5) q += Math.exp(-d) * (0.4 + m.c.pop * 0.3 * m.lit);
+      }
+      n.hus = 1 / (1 + q * 0.62);
     }
   };
 
-  // — šipka: ohnutá, u hráče úzká a průhledná, na ní kilometry —
-  const bez = (a: P2, b: P2) => {
-    const dx = b[0] - a[0],
-      dy = b[1] - a[1],
-      L = Math.hypot(dx, dy) || 1,
-      k = Math.min(0.11, 26 / L + 0.06) * L * (dx >= 0 ? 1 : -1),
-      m: P2 = [(a[0] + b[0]) / 2 + (dy / L) * k, (a[1] + b[1]) / 2 - (dx / L) * k];
-    return {
-      L,
-      at: (t: number): P2 => {
-        const u = 1 - t;
-        return [u * u * a[0] + 2 * u * t * m[0] + t * t * b[0], u * u * a[1] + 2 * u * t * m[1] + t * t * b[1]];
-      },
-      dir: (t: number): P2 => {
-        const x = 2 * (1 - t) * (m[0] - a[0]) + 2 * t * (b[0] - m[0]),
-          y = 2 * (1 - t) * (m[1] - a[1]) + 2 * t * (b[1] - m[1]),
-          q = Math.hypot(x, y) || 1;
-        return [x / q, y / q];
-      }
-    };
-  };
-  type Span = ReturnType<typeof span>;
-  const span = (A: P2, E: P2, t0: number, t1: number, rA: number, rB: number) => {
-    const q = bez(A, E),
-      s0 = clamp(t0 + rA / q.L),
-      e1 = clamp(t1 - rB / q.L),
-      len = Math.max(0, (e1 - s0) * q.L),
-      hl = Math.min(34, len * 0.5);
-    return { q, s0, e1, len, hl, eb: e1 - hl / q.L };
-  };
-  /** Nejdelší kus šipky, kde nic nevadí (od–do), nebo null. */
-  const run = (G: Span, end: number, bad: (x: number, y: number) => boolean) => {
-    const no = (u: number) => {
-        const p = G.q.at(lerp(G.s0, end, u / 60));
-        return bad(p[0], p[1]);
-      },
-      edge = (ok: number, ko: number) => {
-        for (let i = 0; i < 5; i++) {
-          const m = (ok + ko) / 2;
-          if (no(m)) ko = m;
-          else ok = m;
-        }
-        return ok;
-      };
-    let a = -1,
-      b = -1,
-      c = -1;
-    for (let i = 0; i <= 60; i++)
-      if (no(i)) c = -1;
-      else {
-        if (c < 0) c = i;
-        if (i - c > b - a) {
-          a = c;
-          b = i;
-        }
-      }
-    if (a < 0) return null;
-    if (a > 0) a = edge(a, a - 1);
-    if (b < 60) b = edge(b, b + 1);
-    return [lerp(G.s0, end, a / 60), lerp(G.s0, end, b / 60)];
-  };
-  /** Kde na šipce mají být kilometry; −1 = nevejdou se. */
-  const onArrow = (G: Span, txt: string, bad: (x: number, y: number) => boolean) => {
-    const r = G.len > 40 ? run(G, G.eb, bad) : null;
-    return r && ((r[1] - r[0]) / (G.eb - G.s0)) * G.len > textW(txt, 16.5) + 26 ? lerp(r[0], r[1], 0.56) : -1;
-  };
-  /** Místo vedle šipky: sudé i = obvyklá strana, liché druhá, dál od šipky s rostoucím i. */
-  const beside = (G: Span, t: number, w: number, i: number): P2 => {
-    const c = G.q.at(t),
-      e = G.q.dir(t),
-      s = (Math.abs(e[0]) > 0.5 ? (e[0] > 0 ? -1 : 1) : e[1] > 0 ? 1 : -1) * (i & 1 ? -1 : 1),
-      nx = e[1] * s,
-      ny = -e[0] * s,
-      o = Math.abs(nx) * (w / 2 + 16) + Math.abs(ny) * 26 + (G.len < 40 ? 12 : 0) + (i >> 1) * 13;
-    return [c[0] + nx * o, c[1] + ny * o];
-  };
-  /** Kilometry: tmavě na šipce, nebo zeleně vedle ní. False = obrázek ještě není hotový. */
-  const kmText = (txt: string, G: Span, t: number, p: P2, a: number) => {
-    if (t < 0 && !trip) {
-      const L = sprite('km' + txt, () => label(txt, 14.5, D, '#c3ea84', 3, 1.2));
-      if (L) put(L, p[0], p[1], 1, a);
-      return !!L;
+  // — cesta: přerušovaná čára, po které se pojede —
+  const CA = new Map<string, Cara>();
+  const cara = (to: string): Cara | null => {
+    const a = ND[S.here],
+      b = ND[to];
+    if (!a || !b || a === b) return null;
+    let c = CA.get(S.here + '>' + to);
+    if (!c) {
+      const P = o.cara?.(S.here, to);
+      c = P && P.length > 2 ? lomena(P) : oblouk([a.x, a.y], [b.x, b.y]);
+      if (CA.size > 60) CA.clear();
+      CA.set(S.here + '>' + to, c);
     }
-    g.save();
-    g.globalAlpha = a;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.lineJoin = 'round';
-    g.lineWidth = 3.6;
-    if (t < 0) {
-      g.font = 'bold 14.5px "PT Mono",monospace';
-      g.strokeStyle = 'rgba(8,12,4,.8)';
-      g.strokeText(txt, p[0], p[1]);
-      g.fillStyle = '#c3ea84';
-      g.fillText(txt, p[0], p[1]);
-    } else {
-      const c = G.q.at(t),
-        e = G.q.dir(t);
-      let an = Math.atan2(e[1], e[0]);
-      if (an > 1.58 || an < -1.56) an += Math.PI;
-      g.translate(c[0], c[1]);
-      g.rotate(an);
-      g.font = 'bold 16.5px "PT Mono",monospace';
-      g.strokeStyle = 'rgba(176,226,92,.50)';
-      g.strokeText(txt, 0, 0.8);
-      g.fillStyle = '#0a1204';
-      g.fillText(txt, 0, 0.8);
-    }
-    g.restore();
-    return true;
+    return c;
   };
-  const arrow = (Z: Span, a: number) => {
-    const { q, s0, e1, len, hl, eb } = Z;
-    if (len < 8) return;
-    const hw = Math.min(21, 7 + hl * 0.42),
-      n = Math.min(90, 12 + Math.round(len / 24)),
-      fat = Math.min(1, len / 120 + 0.3),
-      w = (u: number) => lerp(5.2, 11.5, Math.min(1, u * 1.35)) * fat,
-      no = (i: number) => {
-        const h = Math.sin(i * 127.1 + 3) * 43758.5;
-        return h - Math.floor(h);
-      };
-    const off = (u: number, m: number): P2 => {
-        const t = lerp(s0, eb, u),
-          p = q.at(t),
-          d = q.dir(t);
-        return [p[0] - d[1] * m, p[1] + d[0] * m];
-      },
-      l: P2[] = [],
-      r: P2[] = [];
+  const tah = (c: Cara, t0: number, t1: number, a: number, now: number) => {
+    const L = c.L * cam.s,
+      z = t0 + 16 / L,
+      e = t1 - 11 / L;
+    if (e <= z) return;
+    const n = clamp(Math.round((L * (e - z)) / 9), 6, 220);
+    g.beginPath();
     for (let i = 0; i <= n; i++) {
-      const u = i / n,
-        m = w(u);
-      l.push(off(u, m * (0.93 + 0.13 * no(i))));
-      r.push(off(u, -m * (0.93 + 0.13 * no(i + 500))));
+      const p = c.at(lerp(z, e, i / n));
+      g.lineTo(sx(p[0]), sy(p[1]));
     }
-    const p = q.at(eb),
-      d = q.dir(eb),
-      tip = q.at(e1),
-      H: P2[] = [
-        [-5, hw],
-        [hl * 0.42, hw * 0.52],
-        [hl, 0],
-        [hl * 0.42, -hw * 0.52],
-        [-5, -hw]
-      ],
-      path = (ox: number, oy: number) => {
-        g.beginPath();
-        for (const v of l) g.lineTo(v[0] + ox, v[1] + oy);
-        for (const [x, y] of H) g.lineTo(p[0] + d[0] * x - d[1] * y + ox, p[1] + d[1] * x + d[0] * y + oy);
-        for (let i = r.length - 1; i >= 0; i--) g.lineTo(r[i][0] + ox, r[i][1] + oy);
-        g.closePath();
-      };
-    g.save();
-    g.globalAlpha = a;
+    g.lineCap = 'round';
     g.lineJoin = 'round';
-    const P0 = q.at(s0),
-      G = g.createLinearGradient(P0[0], P0[1], tip[0], tip[1]),
-      K = g.createLinearGradient(P0[0], P0[1], tip[0], tip[1]);
-    G.addColorStop(0, 'rgba(116,160,48,.10)');
-    G.addColorStop(0.22, 'rgba(126,176,46,.42)');
-    G.addColorStop(1, 'rgba(140,196,48,.60)');
-    K.addColorStop(0, 'rgba(6,10,2,0)');
-    K.addColorStop(0.25, 'rgba(6,10,2,.30)');
-    K.addColorStop(1, 'rgba(6,10,2,.44)');
-    path(1.5, 3.5);
-    g.fillStyle = K;
-    g.fill();
-    path(0, 0);
-    g.fillStyle = G;
-    g.fill();
-    g.lineWidth = 1.4;
-    g.strokeStyle = K;
+    g.lineWidth = 4;
+    g.strokeStyle = `rgba(4,7,11,${0.5 * a})`;
     g.stroke();
-    path(0, 0);
-    g.clip();
-    // jednotlivé štětiny: každá začíná a končí jinde
-    for (let k = 0; k < 13; k++) {
-      const v = no(k * 7 + 1),
-        o2 = lerp(-0.96, 0.96, k / 12),
-        b0 = no(k + 40) ** 2 * 0.5,
-        b1 = 1 - no(k + 80) * 0.16,
-        c0 = off(b0, 0),
-        c1 = off(b1, 0),
-        Q = g.createLinearGradient(c0[0], c0[1], c1[0], c1[1]),
-        c = k % 3 === 1 ? '24,44,6' : v > 0.6 ? '196,238,120' : '144,198,56',
-        m = k % 3 === 1 ? 0.16 + v * 0.2 : 0.1 + v * 0.2;
-      Q.addColorStop(0, `rgba(${c},0)`);
-      Q.addColorStop(0.12, `rgba(${c},${m})`);
-      Q.addColorStop(0.85, `rgba(${c},${m})`);
-      Q.addColorStop(1, `rgba(${c},0)`);
-      g.beginPath();
-      for (let i = 0; i <= n; i++) {
-        const u = lerp(b0, b1, i / n),
-          e = off(u, w(u) * o2 + (no(i + k * 31) - 0.5) * 1.1);
-        g.lineTo(e[0], e[1]);
-      }
-      g.lineWidth = 0.7 + v * 3.1;
-      g.strokeStyle = Q;
-      g.stroke();
-    }
-    g.restore();
+    g.setLineDash([5, 8]);
+    g.lineDashOffset = calm ? 0 : -now / 42;
+    g.lineWidth = 2.1;
+    g.strokeStyle = `rgba(255,232,196,${0.82 * a})`;
+    g.stroke();
+    g.setLineDash([]);
   };
 
-  // — města a jména —
-  const stepOf = (r: number) => {
-      for (const q of STEPS) if (q >= r * 0.95) return q;
-      return STEPS[STEPS.length - 1];
-    },
-    here = () => ND[S.here],
-    glow = mk(96, 96, 1, q => {
-      q.translate(48, 48);
-      const G = q.createRadialGradient(0, 0, 6, 0, 0, 48);
-      G.addColorStop(0, 'rgba(255,170,80,.62)');
-      G.addColorStop(0.4, 'rgba(255,140,50,.22)');
-      G.addColorStop(1, 'rgba(255,120,30,0)');
-      q.fillStyle = G;
-      q.fillRect(-48, -48, 96, 96);
-    });
-  const ring = (x: number, y: number, r: number, w: number, c: string, a = 0, b = 7) => {
+  const ring = (x: number, y: number, r: number, w: number, c: string) => {
     g.lineWidth = w;
     g.strokeStyle = c;
     g.beginPath();
-    g.arc(x, y, r, a, b);
+    g.arc(x, y, r, 0, 7);
     g.stroke();
   };
-  const tag = (n: Node, x: number, y: number, r: number, a: number) => {
-    const big = n.sel || n.c.id === S.here || n.c.id === hover,
-      txt = nm(n),
-      col = big ? '#f7edca' : n.look === 'home' ? '#ffcb86' : n.look === 'hidden' ? '#9ba29d' : n.look === 'znam' ? '#f3e9cb' : '#c6bea2',
-      nw = sprite('j' + txt + n.f + col, () => label(txt, n.f, D, col, hash(n.c.id), big ? 1.25 : 1)),
+  const zare = mk(96, 96, 1, q => {
+    q.translate(48, 48);
+    const G = q.createRadialGradient(0, 0, 0, 0, 0, 48);
+    G.addColorStop(0, 'rgba(255,196,110,.85)');
+    G.addColorStop(0.2, 'rgba(255,168,78,.36)');
+    G.addColorStop(0.55, 'rgba(255,140,56,.10)');
+    G.addColorStop(1, 'rgba(255,120,30,0)');
+    q.fillStyle = G;
+    q.fillRect(-48, -48, 96, 96);
+  });
+  /** Okno, za kterým se svítí: tady hráč bydlí. */
+  const okno = (x: number, y: number, now: number) => {
+    const m = calm ? 1 : 0.92 + 0.08 * Math.sin(now / 620) * Math.sin(now / 233);
+    g.globalCompositeOperation = 'lighter';
+    put(zare, x, y, 0.92, 0.95 * m);
+    g.globalCompositeOperation = 'source-over';
+    const X = px(x - 7),
+      Y = px(y - 8);
+    g.fillStyle = '#1b0f04';
+    g.fillRect(X - 1.5, Y - 1.5, 17, 19);
+    g.fillStyle = '#ffd58a';
+    g.fillRect(X, Y, 14, 16);
+    g.fillStyle = 'rgba(255,246,214,.75)';
+    g.fillRect(X, Y + 7, 6, 9);
+    g.fillStyle = '#6b3f12';
+    g.fillRect(X + 6, Y, 2, 16);
+    g.fillRect(X, Y + 5, 14, 2);
+  };
+  const jmeno = (n: Node, x: number, y: number, a: number) => {
+    const v = n.c.id === S.here || n.c.id === sel || n.c.id === hover,
+      col = v ? '#fff3d6' : n.lit || n.c.id === doma() ? '#ffd590' : n.byl ? '#e6dabb' : n.sg > 0.04 ? '#a9b8c6' : '#6f7c88',
+      nw = sprite('j' + n.c.cs + n.f + col, () => label(n.c.cs, n.f, D, col)),
       s = nw || n.ls;
     if (!s) return false;
     if (nw) {
       n.ls = nw;
       n.lf = n.f;
     }
-    const d = spot(n, r);
+    const d = spot(n, lr(n));
     put(s, x + d[0], y + d[1], n.f / n.lf, a);
     return !!nw;
   };
-  const token2 = (x: number, y: number, k = 1, rot = 0) => {
-    const s = sprite('já', () => token(20, D));
-    if (!s) return;
-    if (rot) {
-      g.save();
-      g.translate(x, y);
-      g.rotate(rot);
-      put(s, 0, 0, k);
-      g.restore();
-    } else put(s, x, y, k);
-  };
-  let hop: null | { x: number; y: number; t: number } = null;
-  const drawTop = (now: number, dt: number) => {
+  const pohled = (now: number): Pohled => ({ ...cam, W, H, cx: cx(), cy: cy(), D, now, X: sx, Y: sy });
+  const here = () => ND[S.here];
+  /** Celá vrstva nad terénem. Vrátí true, dokud se něco hýbe nebo chybí obrázek. */
+  const kresli = (now: number, dt: number) => {
     let busy = false;
+    const V = pohled(now),
+      dm = doma();
     g.setTransform(D, 0, 0, D, 0, 0);
     g.clearRect(0, 0, W, H);
     qEnd = performance.now() + (first ? 70 : pts.size || zoom || fly ? 3 : 6);
     if (Math.abs(Math.log(cam.s / (lay || 1e-9))) > 0.035) layout();
+    g.save();
+    o.pod?.(g, V);
+    g.restore();
+    g.setTransform(D, 0, 0, D, 0, 0);
     const e = 1 - Math.exp(-dt / 65),
       eL = 1 - Math.exp(-dt / 95),
-      da = 1 - 0.5 * dim,
-      T: [Node, number, number][] = [];
-    let S1: [Node, number, number] | null = null;
-    for (const n of DR) {
-      const me = n.c.id === S.here && !trip,
-        x = sx(n.x),
+      T: [Node, number, number][] = [],
+      Z: [Node, number, number][] = [];
+    // tmavá města: studené tečky, dál od rádia skoro neznatelné
+    for (const n of N) {
+      const x = sx(n.x),
         y = sy(n.y),
-        off = x < -90 || y < -50 || x > W + 90 || y > H + 50;
+        off = x < -160 || y < -160 || x > W + 160 || y > H + 160;
       if (off || first) {
         n.r = n.R;
         n.la = n.lt;
       } else {
-        if (Math.abs(n.r - n.R) > 0.06) {
+        if (Math.abs(n.r - n.R) > 0.05) {
           n.r += (n.R - n.r) * e;
           busy = true;
         } else n.r = n.R;
@@ -2342,158 +1791,122 @@ export function createWorldMap(
         } else n.la = n.lt;
       }
       if (off) continue;
-      if (n.r < 0.7 && n.la < 0.02) continue;
       if (n.la > 0.02) T.push([n, x, y]);
-      if (me) continue;
-      if (n.sel) {
-        S1 = [n, x, y];
-        continue;
-      }
-      if (n.r >= 0.7) disc(n, x, y, da) || (busy = true);
+      if (n.lit > 0) Z.push([n, x, y]);
+      if (n.lit >= 1 || (n.c.id === S.here && !trip) || n.c.id === dm) continue;
+      const a = 0.2 + 0.62 * smooth(clamp(n.sg * 2.2));
+      g.fillStyle = n.byl ? `rgba(232,214,170,${0.35 + 0.6 * a})` : `rgba(176,195,213,${a})`;
+      g.beginPath();
+      g.arc(x, y, n.r, 0, 7);
+      g.fill();
+      if (n.byl) ring(x, y, n.r + 3, 1.2, `rgba(232,214,170,${0.42 * a + 0.1})`);
     }
-    // šipka a místo pro kilometry se spočítají první, jména pod nimi zeslábnou
-    const h = here(),
-      hp: P2 = h ? [sx(h.x), sy(h.y)] : [0, 0],
-      ar: P2[] = [];
-    let G: Span | null = null,
-      kmS = '',
-      kmT = -1,
-      kmP: P2 = [0, 0],
-      grow = 1;
-    const b = goal();
-    if (b && h) {
-      const bp: P2 = [sx(b.x), sy(b.y)],
-        rB = Math.max(b.r, 13) + 7,
-        away = (x: number, y: number) => x < 50 || x > W - 50 || y < 34 || y > H - 34,
-        full = span(hp, bp, trip ? trip.k : 0, 1, trip ? 24 : 23, rB),
-        names = [boxed(b, bp[0], bp[1], lr(b, b.r))];
-      if (!trip) names.push(boxed(h, hp[0], hp[1], 24));
-      const over = covers(names);
-      grow = trip || calm ? 1 : clamp((now - selT) / 420);
-      G = grow < 1 ? span(hp, bp, 0, Math.max(0.02, out(grow)), 23, lerp(0, rB, grow)) : full;
-      kmS = fmt(Math.round(kmBetween(S.here, b.c.id) * (trip ? 1 - trip.k : 1)));
-      kmT = onArrow(G, kmS, (x, y) => away(x, y) || over(x, y));
-      if (kmT < 0) {
-        const r = run(full, full.e1, away),
-          w = textW(kmS, 14.5);
-        kmP = beside(full, r ? (r[0] + r[1]) / 2 : (full.s0 + full.e1) / 2, w, kmI);
-        if (grow < 1 && kmOn) kmS = '';
-        else for (let x = 6 - w / 2; x < w / 2; x += 9) ar.push([kmP[0] + x, kmP[1]]);
-      }
-      if (G.len > 8) for (let i = 0, n = Math.min(60, (6 + G.len / 26) | 0); i <= n; i++) ar.push(G.q.at(lerp(G.s0, G.e1, i / n)));
-    }
-    const under = (n: Node, x: number, y: number) => {
-      if (!ar.length) return 1;
-      const [X, Y, w, h] = spot(n, lr(n, n.r));
-      for (const p of ar) if (Math.abs(p[0] - x - X) < w + 8 && Math.abs(p[1] - y - Y) < h + 9) return 0.22;
-      return 1;
-    };
-    T.sort((a, b) => b[0].ord - a[0].ord);
-    for (const [n, x, y] of T)
-      if (!n.sel && n.c.id !== S.here && n.c.id !== hover) tag(n, x, y, lr(n, n.r), n.la * da * under(n, x, y)) || (busy = true);
-    const hn = hover && hover !== sel && hover !== S.here ? ND[hover] : null;
-    if (hn && hn.r > 0.7) {
-      const x = sx(hn.x),
-        y = sy(hn.y);
-      disc(hn, x, y, da, 1.08);
-      ring(x, y, hn.r * 1.08 + 2.5, 1.4, 'rgba(247,237,202,.75)');
-      tag(hn, x, y, hn.r + 4, Math.max(hn.la, 0.4) * da) || (busy = true);
-    }
-    let tp = hp;
-    if (trip && G) {
-      const q = G.q;
-      tp = q.at(trip.k);
-      const p0 = Math.max(0, trip.k - 20 / q.L);
-      g.fillStyle = 'rgba(168,220,84,.55)';
-      for (let d = 14; d < p0 * q.L; d += 11) {
-        const c = q.at(d / q.L);
+    // svítící města
+    if (Z.length) {
+      const z = clamp((cam.s / 0.16) ** 0.55, 0.7, 3.4);
+      zhusti(z);
+      g.globalCompositeOperation = 'lighter';
+      for (const [n, x, y] of Z) {
+        const u = clamp(Math.round(n.lit >= 1 ? n.c.pop : 1), 1, 5),
+          se = hash(n.c.id) % 6,
+          s = sprite('m' + u + '/' + se, () => mesto(u, se)),
+          bl = calm ? 1 : 0.94 + 0.06 * Math.sin(now / 900 + n.x);
+        if (!s) {
+          busy = true;
+          continue;
+        }
+        put(s, x, y, z * (n.lit < 1 ? 0.4 + 0.3 * n.lit : 0.5 + n.c.pop * 0.02), bl * Math.min(1, 0.6 + n.lit * 0.4) * n.hus);
+        g.globalAlpha = bl * 0.9;
+        g.fillStyle = '#ffe9b8';
         g.beginPath();
-        g.arc(c[0], c[1], 1.9, 0, 7);
+        g.arc(x, y, 0.8 + n.lit * (0.5 + n.c.pop * 0.22), 0, 7);
+        g.fill();
+        g.globalAlpha = 1;
+      }
+      g.globalCompositeOperation = 'source-over';
+    }
+    g.save();
+    o.nad?.(g, V);
+    g.restore();
+    g.setTransform(D, 0, 0, D, 0, 0);
+    // cesta k vybranému a k tomu, na co hráč zrovna ukazuje
+    if (trip) {
+      tah(trip.c, trip.k, 1, 0.9, now);
+      busy = true;
+    } else {
+      const c = sel && sel !== hover ? cara(sel) : null,
+        q = hover ? cara(hover) : null;
+      if (c) tah(c, 0, out(clamp((now - selT) / 420)), hover ? 0.45 : 1, now);
+      if (q) tah(q, 0, out(clamp((now - Math.max(hovT, hover === sel ? selT : 0)) / 300)), 1, now);
+      if (c || q) busy = true;
+    }
+    // jména: důležitá naposled, ať jsou navrchu
+    for (const [n, x, y] of T) if (n.c.id !== sel && n.c.id !== hover && n.c.id !== S.here) jmeno(n, x, y, n.la * (trip ? 0.45 : 1)) || (busy = true);
+    for (const id of new Set([sel, hover]))
+      if (id && ND[id] && id !== S.here) {
+        const n = ND[id],
+          x = sx(n.x),
+          y = sy(n.y),
+          r = Math.max(n.r, 4) + 5;
+        ring(x, y, r, 3.4, 'rgba(4,7,11,.6)');
+        ring(x, y, r, 1.7, id === sel ? '#ffd590' : 'rgba(255,240,204,.75)');
+        jmeno(n, x, y, Math.max(n.la, 0.4)) || (busy = true);
+      }
+    const d = ND[dm];
+    if (d) okno(sx(d.x), sy(d.y), now);
+    const h = here();
+    if (trip) {
+      const p = trip.c.at(trip.k),
+        x = sx(p[0]),
+        y = sy(p[1]),
+        q = trip.c.smer(trip.k);
+      // světla před sebou: kužel, ve kterém je vidět cesta
+      g.save();
+      g.translate(x, y);
+      g.save();
+      g.rotate(Math.atan2(q[1], q[0]));
+      const L = 92,
+        G = g.createRadialGradient(0, 0, 4, 0, 0, L);
+      G.addColorStop(0, 'rgba(255,214,140,.62)');
+      G.addColorStop(0.4, 'rgba(255,196,110,.22)');
+      G.addColorStop(1, 'rgba(255,180,90,0)');
+      g.globalCompositeOperation = 'lighter';
+      g.fillStyle = G;
+      g.beginPath();
+      g.moveTo(6, 0);
+      g.arc(0, 0, L, -0.3, 0.3);
+      g.closePath();
+      g.fill();
+      put(zare, 0, 0, 0.8, 0.8);
+      g.restore();
+      if (o.poutnik) o.poutnik(g, q, now);
+      else {
+        g.fillStyle = '#ffd58a';
+        g.beginPath();
+        g.arc(0, 0, 5, 0, 7);
         g.fill();
       }
-      if (h && trip.k > 0.02) disc(h, hp[0], hp[1], da * clamp(trip.k * 8));
+      g.restore();
       busy = true;
-    }
-    if (G) {
-      arrow(G, clamp(grow * 3));
-      if (grow < 1) busy = true;
-    }
-    if (S1) {
-      const [n, x, y] = S1,
-        r = Math.max(n.r, 6),
-        a = calm ? 0 : now / 2600;
-      disc(n, x, y, 1);
-      for (let i = 0; i < 4; i++) {
-        ring(x, y, r + 7.5, 4.6, 'rgba(8,14,3,.55)', a + i * 1.5708, a + i * 1.5708 + 1.02);
-        ring(x, y, r + 7.5, 2.4, '#a9dc4c', a + i * 1.5708 + 0.02, a + i * 1.5708 + 1);
+    } else if (h) {
+      const x = sx(h.x),
+        y = sy(h.y);
+      if (S.here !== dm) {
+        // na cestách: plamínek toho, kdo tu zrovna stojí
+        g.globalCompositeOperation = 'lighter';
+        put(zare, x, y, 0.8, 0.9);
+        g.globalCompositeOperation = 'source-over';
+        g.fillStyle = '#ffe7b4';
+        g.beginPath();
+        g.arc(x, y, 4.4, 0, 7);
+        g.fill();
       }
-      tag(n, x, y, lr(n, n.r), 1) || (busy = true);
-    }
-    if (G && kmS && !kmText(kmS, G, kmT, kmP, clamp(grow * 3))) busy = true;
-    if (hop) {
-      const t = (now - hop.t) / 700;
-      if (t >= 1) hop = null;
-      else {
-        ring(sx(hop.x), sy(hop.y), 20 + out(t) * 46, 3 * (1 - t), `rgba(180,230,90,${0.8 * (1 - t)})`);
-        busy = true;
-      }
-    }
-    if (h || trip) {
-      const w = trip ? Math.sin(now / 90) : 0;
-      token2(tp[0], tp[1] - Math.abs(w) * 2.4, 1, w * 0.07);
-      if (h && !trip) tag(h, hp[0], hp[1], 24, 1) || (busy = true);
+      const u = calm ? 0.4 : (now / 3200) % 1;
+      ring(x, y, 12 + u * 5, 1.5, `rgba(255,224,160,${0.62 * (1 - u) + 0.12})`);
+      jmeno(h, x, y, 1) || (busy = true);
     }
     return busy;
   };
-  /** Odznak nebo nýt; false = obrázek ještě není hotový. */
-  const disc = (n: Node, x: number, y: number, a: number, k = 1) => {
-    const home = n.look === 'home',
-      r = n.r * k;
-    if (home && r > 4) {
-      g.globalCompositeOperation = 'lighter';
-      put(glow, x, y, r / 17, a * 0.8);
-      g.globalCompositeOperation = 'source-over';
-    }
-    let q = r >= 6.2 ? stepOf(n.r) : 0,
-      s = q && sprite(n.c.id + q + n.look, () => badge(q, D, n.c, n.look));
-    const ok = !!s || !q;
-    if (s) {
-      n.bs = s;
-      n.bq = q;
-    } else if (q && n.bs) {
-      s = n.bs;
-      q = n.bq;
-    }
-    if (!s) {
-      const w = Math.max(2, Math.round(Math.min(r, 6) * 2) / 2),
-        v = spr.get('n' + w + n.look) || sprite('n' + w + n.look, () => rivet(w, D, n.look));
-      if (v) put(v, x, y, r / w, a);
-      return ok;
-    }
-    put(s, x, y, r / q, a);
-    if (n.look === 'znam') {
-      // tady už hráč byl
-      g.globalAlpha = a;
-      ring(x, y, r + 2.4, 1.5, 'rgba(243,233,203,.62)');
-      g.globalAlpha = 1;
-    }
-    if (home) {
-      const v = clamp(S.visited[n.c.id] || 0),
-        R = r + 3.1,
-        w = clamp(r * 0.17, 2, 3.8);
-      g.globalAlpha = a;
-      ring(x, y, R, w + 1.8, 'rgba(10,8,5,.74)');
-      ring(x, y, R, w, 'rgba(255,179,90,.20)');
-      if (v > 0.004) {
-        g.lineCap = 'round';
-        ring(x, y, R, w, v > 0.995 ? '#ffdf9c' : '#ffb35a', -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(v, 0.02));
-        g.lineCap = 'butt';
-      }
-      g.globalAlpha = 1;
-    }
-    return ok;
-  };
-  const DR = N.slice().sort((a, b) => a.imp - b.imp);
 
   // — terén: co je vidět, to se peče; hotová úroveň se prolne přes starou —
   let prev = -9,
@@ -2502,16 +1915,17 @@ export function createWorldMap(
     bakes = touchy ? 1.5 : 4,
     shown = false;
   const level = (s: number) => clamp(Math.round(Math.log2((s * dG) / S0)), Lb, LMAX),
-    view = (c: { x: number; y: number; s: number }, m = 0): Rect => {
-      const w = (W / c.s) * (1 + m),
-        h = (H / c.s) * (1 + m);
-      return [c.x - w / 2, c.y - h / 2, w, h];
-    };
+    view = (c: { x: number; y: number; s: number }, m = 0): Rect => [
+      c.x - (cx() + (W * m) / 2) / c.s,
+      c.y - (cy() + (H * m) / 2) / c.s,
+      (W * (1 + m)) / c.s,
+      (H * (1 + m)) / c.s
+    ];
   const aim = () => {
     if (fly) return { x: fly.b[0], y: fly.b[1], s: fly.b[2] };
     if (!zoom) return cam;
     const s = clamp(zoom.s, sMin, sMax);
-    return { x: wx(zoom.px) - (zoom.px - W / 2) / s, y: wy(zoom.py) - (zoom.py - H / 2) / s, s };
+    return { x: wx(zoom.px) - (zoom.px - cx()) / s, y: wy(zoom.py) - (zoom.py - cy()) / s, s };
   };
   const bakeSome = (now: number, idle: boolean) => {
     const t = terr!,
@@ -2548,35 +1962,36 @@ export function createWorldMap(
       v = view(cam),
       u = t.use('comp'),
       ex = (i: number, w: number) => wx(Math.round(sx(BX + i * w) * dG) / dG),
-      ey = (j: number, w: number) => wy(Math.round(sy(BY0 + j * w) * dG) / dG),
-      h = trip ? null : here();
+      ey = (j: number, w: number) => wy(Math.round(sy(BY0 + j * w) * dG) / dG);
     let tk = [0, 0, 1, 0];
-    if (h) tk = [h.x, h.y, 700, 1];
-    else if (trip) {
-      const b = ND[trip.to],
-        a = ND[trip.from],
-        p = bez([sx(a.x), sy(a.y)], [sx(b.x), sy(b.y)]).at(trip.k);
-      tk = [wx(p[0]), wy(p[1]), 640, 1];
+    if (trip) {
+      const p = trip.c.at(trip.k);
+      tk = [p[0], p[1], 105 / clamp(cam.s, 0.25, 1.6), 1];
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, cg.width, cg.height);
+    gl.clearColor(0.0157, 0.0275, 0.043, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
     gl.blendEquation(gl.FUNC_ADD);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform4f(u.V, 2 / v[2], -2 / v[3], -1 - (2 * v[0]) / v[2], 1 + (2 * v[1]) / v[3]);
+    const h = here();
     t.bindT(u, {
       tN: t.N,
       tS: t.St![1].t,
       tO: t.St![0].t,
+      tR: t.Rt,
       bx: [BX, BY0, 1 / BW, 1 / BH],
       res: [cg.width, cg.height],
+      pj: [r0, cF, 1 / cn, (PJ.lon0 - (h?.c.lon ?? PJ.lon0)) * RAD],
+      sl: slun,
       tk,
       tm: calm ? 20 : (now / 1000) % 5000,
       ms: smooth(clamp(ms)),
-      dim,
+      rm: smooth(clamp(rm)),
       z: cam.s,
-      al: 1,
-      tab: 0
+      al: 1
     });
     gl.uniform1i(u.tT, 6);
     gl.activeTexture(gl.TEXTURE6);
@@ -2587,12 +2002,6 @@ export function createWorldMap(
       gl.uniform1f(u.al, al);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     };
-    if (v[0] < BX + 60 / cam.s || v[1] < BY0 + 60 / cam.s || v[0] + v[2] > BX1 - 60 / cam.s || v[1] + v[3] > BY1 - 60 / cam.s) {
-      gl.bindTexture(gl.TEXTURE_2D, t.N);
-      gl.uniform1f(u.tab, 1);
-      quad(v[0], v[1], v[2], v[3], 0, 0, 1, 1);
-      gl.uniform1f(u.tab, 0);
-    }
     const lay1 = (L: number, al: number) => {
       const w = T / (S0 * 2 ** L);
       for (const [i, j] of t.cells(L, v)) {
@@ -2631,15 +2040,13 @@ export function createWorldMap(
     trip = null;
     S = { ...S, here: t.to };
     sel = null;
-    hop = { x: ND[t.to].x, y: ND[t.to].y, t: performance.now() };
     look();
     wake();
     t.res();
   };
   let sk: HTMLCanvasElement | null = null,
     vis = false,
-    timer: any = 0,
-    ambient = 0;
+    timer: any = 0;
   const wake = () => {
     dirty = true;
     if (!raf && !dead && W && H) raf = requestAnimationFrame(frame);
@@ -2654,6 +2061,12 @@ export function createWorldMap(
     const dt = Math.min(60, Math.max(1, now - (tLast || now - 16)));
     let act = false;
     tLast = now;
+    if (okA) {
+      const t = clamp((now - okA.t0) / okA.ms);
+      okL = lerp(okA.a, okA.b, ease(t));
+      if (t >= 1) okA = null;
+      act = true;
+    }
     if (keys.size && !trip) {
       const a = (k: string) => (keys.has(k) ? 1 : 0),
         f = Math.min(1, dt / 90),
@@ -2701,7 +2114,7 @@ export function createWorldMap(
     if (trip) {
       act = true;
       if (!trip.stoji) {
-        trip.k = ease2(clamp((now - trip.t0) / trip.ms));
+        trip.k = jizda(clamp((now - trip.t0) / trip.ms));
         const z = trip.st?.[0];
         if (z && trip.k >= z.k) {
           const t = trip,
@@ -2715,19 +2128,18 @@ export function createWorldMap(
           });
         } else if (now - trip.t0 >= trip.ms) finish();
       }
+      trip?.prubeh?.(trip.k, !!trip.stoji);
     }
-    dimT = trip ? 1 : 0;
-    if (Math.abs(dim - dimT) > 0.004) {
-      dim += (dimT - dim) * (1 - Math.exp(-dt / 160));
-      act = true;
-    } else dim = dimT;
     if (ms < 1) {
       ms = Math.min(1, ms + dt / 900);
       act = true;
     }
+    if (rm < 1) {
+      rm = Math.min(1, rm + dt / 700);
+      act = true;
+    }
     if (pts.size) act = true;
-    const quiet = !act && !dirty;
-    if (quiet && now - tDraw < (touchy ? 47 : 31)) {
+    if (!act && !dirty && now - tDraw < (touchy ? 47 : 31)) {
       raf = requestAnimationFrame(frame);
       return;
     }
@@ -2738,7 +2150,6 @@ export function createWorldMap(
       else if (slow > 18.5) bakes = 2;
       else bakes = Math.min(touchy ? 3 : 5, bakes + 0.1);
     }
-    const w = act || dirty || ambient > 0 || (sel && !calm);
     dirty = false;
     tDraw = now;
     if (terr) {
@@ -2746,48 +2157,40 @@ export function createWorldMap(
       drawGL(now);
     }
     if (sk) sk.style.transform = `translate(${sx(BX)}px,${sy(BY0)}px) scale(${(BW * cam.s) / sk.width})`;
-    if (w) {
-      ambient = drawTop(now, dt) ? 2 : Math.max(0, ambient - 1);
-      if (ambient > 0) act = true;
-    }
-    if (xv && cv) {
-      xv.setTransform(D, 0, 0, D, 0, 0);
-      xv.clearRect(0, 0, W, H);
-      if (o.vrstva!(xv, cam, W, H, D, now)) act = true;
-    }
+    if (kresli(now, dt)) act = true;
     if (first) {
       first = false;
       performance.mark('mapa:nárys');
     }
-    if (act || (terr && !calm) || (sel && !calm)) raf = requestAnimationFrame(frame);
+    if (act || !calm) raf = requestAnimationFrame(frame);
   };
-  const ease2 = (t: number) => (t < 0.12 ? (t * t) / 0.24 / 0.88 : t > 0.88 ? 1 - (1 - t) ** 2 / 0.24 / 0.88 : (t - 0.06) / 0.88);
 
-  // — myš, prsty, kolečko, šipky —
+  // — myš, prsty, kolečko, klávesy —
   const at = (e: { clientX: number; clientY: number }): P2 => {
     const r = root.getBoundingClientRect();
     return [(e.clientX - r.left) * (W / (r.width || 1)), (e.clientY - r.top) * (H / (r.height || 1))];
   };
-  const near = (px: number, py: number, touch: boolean) => {
+  /** Co je pod prstem: napřed vlastní věci mapy (hlasy), pak nejbližší město, pak jméno. */
+  const near = (px: number, py: number, touch: boolean): string | null => {
+    const q = o.zasah?.(px, py);
+    if (q) return q;
+    const h = here();
+    if (h && !trip && Math.hypot(sx(h.x) - px, sy(h.y) - py) < 15) return h.c.id;
     let b: Node | null = null,
       m = 1;
-    const h = here();
-    if (h && !trip && Math.hypot(sx(h.x) - px, sy(h.y) - py) < 21) return h;
     for (const n of N) {
-      if (n.R < 1 || n.c.id === S.here) continue;
-      const d = Math.hypot(sx(n.x) - px, sy(n.y) - py) / Math.max(n.R + (touch ? 12 : 5), touch ? 23 : 12);
+      if (n.c.id === S.here || (n.r < 1.2 && !n.lt && cam.s < 0.24)) continue;
+      const d = Math.hypot(sx(n.x) - px, sy(n.y) - py) / Math.max(n.r + (touch ? 14 : 6), touch ? 23 : n.lt ? 13 : 10);
       if (d < m) {
         m = d;
         b = n;
       }
     }
-    if (b) return b;
+    if (b) return b.c.id;
     for (const n of N)
-      if (n.la > 0.5 && n.R) {
-        const d = spot(n, lr(n, n.r)),
-          w = d[2] + 2,
-          h = n.f * 0.8;
-        if (Math.abs(sx(n.x) + d[0] - px) < w && Math.abs(sy(n.y) + d[1] - py) < h) return n;
+      if (n.la > 0.5) {
+        const d = spot(n, lr(n));
+        if (Math.abs(sx(n.x) + d[0] - px) < d[2] + 2 && Math.abs(sy(n.y) + d[1] - py) < n.f * 0.8) return n.c.id;
       }
     return null;
   };
@@ -2799,13 +2202,16 @@ export function createWorldMap(
       return { d: Math.max(12, Math.hypot(a[0] - b[0], a[1] - b[1])), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
     },
     setHover = (id: string | null) => {
-      if (hover === id) return;
-      hover = id;
+      if (hoverId === id) return;
+      hoverId = id;
+      hover = id && ND[id] && id !== S.here ? id : null;
+      hovT = performance.now();
       o.onHover?.(id);
       root.style.cursor = id ? 'pointer' : pts.size ? 'grabbing' : 'grab';
       lay = 0;
       wake();
     };
+  let hoverId: string | null = null;
   const L: [EventTarget, string, any, any?][] = [
     [
       root,
@@ -2834,15 +2240,15 @@ export function createWorldMap(
         const p = at(e),
           q = pts.get(e.pointerId);
         if (!q) {
-          if (e.pointerType === 'mouse' && !trip) setHover(near(p[0], p[1], false)?.c.id || null);
+          if (e.pointerType === 'mouse' && !trip) setHover(near(p[0], p[1], false));
           return;
         }
         if (pinch && pts.size >= 2) {
           pts.set(e.pointerId, p);
           const t = two();
           cam.s = clamp((pinch.s * t.d) / pinch.d, sMin, sMax);
-          cam.x = pinch.x - (t.x - W / 2) / cam.s;
-          cam.y = pinch.y - (t.y - H / 2) / cam.s;
+          cam.x = pinch.x - (t.x - cx()) / cam.s;
+          cam.y = pinch.y - (t.y - cy()) / cam.s;
           lim();
         } else if (down) {
           if (!down.far && Math.hypot(p[0] - down.x, p[1] - down.y) < (e.pointerType === 'mouse' ? 4 : 9)) return;
@@ -2890,16 +2296,16 @@ export function createWorldMap(
               }
               return;
             }
-            const again = e.timeStamp - tap.t < 330 && Math.hypot(p[0] - tap.x, p[1] - tap.y) < 34;
+            const n = trip ? null : near(p[0], p[1], e.pointerType !== 'mouse'),
+              again = !n && e.timeStamp - tap.t < 330 && Math.hypot(p[0] - tap.x, p[1] - tap.y) < 34;
             tap = again ? { t: -1e9, x: 0, y: 0 } : { t: e.timeStamp, x: p[0], y: p[1] };
             if (again) {
               zoom = { s: clamp(cam.s * 2.3, sMin, sMax), px: p[0], py: p[1] };
               return;
             }
-            const n = trip ? null : near(p[0], p[1], e.pointerType !== 'mouse');
             if (n) {
-              if (n.c.id !== S.here) pickSel(n.c.id);
-              o.onPick(n.c.id, kmBetween(S.here, n.c.id));
+              if (ND[n] && n !== S.here) pickSel(n);
+              o.onPick(n, ND[n] ? kmBetween(S.here, n) : 0);
             }
           }
         ] as [EventTarget, string, any]
@@ -2932,9 +2338,10 @@ export function createWorldMap(
       window,
       'keydown',
       (e: KeyboardEvent) => {
-        if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || !W || !root.getClientRects().length) return;
+        if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || !W || trip || !root.getClientRects().length) return;
         const a = document.activeElement as HTMLElement | null;
         if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
+        if (e.key.startsWith('Arrow') && o.sipky && !o.sipky()) return;
         if (sipka(e).startsWith('Arrow')) {
           e.preventDefault();
           if (!keys.size) stop();
@@ -2942,25 +2349,13 @@ export function createWorldMap(
           wake();
         } else if ('+=-'.includes(e.key) && e.key.length === 1) {
           fly = null;
-          zoom = { s: clamp((zoom ? zoom.s : cam.s) * (e.key === '-' ? 1 / 1.5 : 1.5), sMin, sMax), px: W / 2, py: H / 2 };
+          zoom = { s: clamp((zoom ? zoom.s : cam.s) * (e.key === '-' ? 1 / 1.5 : 1.5), sMin, sMax), px: cx(), py: cy() };
           wake();
         }
       }
     ],
-    [
-      window,
-      'keyup',
-      (e: KeyboardEvent) => {
-        keys.delete(sipka(e));
-      }
-    ],
-    [
-      window,
-      'blur',
-      () => {
-        keys.clear();
-      }
-    ],
+    [window, 'keyup', (e: KeyboardEvent) => keys.delete(sipka(e))],
+    [window, 'blur', () => keys.clear()],
     [
       document,
       'visibilitychange',
@@ -3011,21 +2406,15 @@ export function createWorldMap(
     if (d !== SPRD) {
       spr.clear();
       SPRD = d;
-      for (const n of N) n.ls = n.bs = null;
+      for (const n of N) n.ls = null;
     }
     D = d;
     dG = Math.min(2, d);
     c2.width = Math.round(W * D);
     c2.height = Math.round(H * D);
-    if (cv) {
-      cv.width = c2.width;
-      cv.height = c2.height;
-    }
     cg.width = Math.round(W * dG);
     cg.height = Math.round(H * dG);
-    sMin = Math.min(W / (BW * 1.03), H / (BH * 1.03));
-    if (sMin * BW < W * 0.72) sMin = Math.min((W * 0.72) / BW, H / (BH * 0.9));
-    sMax = clamp(Math.max(W, H) / 300, 2.2, 5.5);
+    meze();
     if (!old && !vis) {
       vis = true;
       const h = here();
@@ -3063,6 +2452,7 @@ export function createWorldMap(
         try {
           t.start();
           terr = t;
+          t.slech(pole);
           look();
           look();
           ms = 1;
@@ -3103,8 +2493,8 @@ export function createWorldMap(
   sk.style.cssText = 'display:block;position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform';
   root.prepend(sk);
   const vg = document.createElement('div');
-  vg.style.cssText = css + ';background:radial-gradient(75% 90% at 46% 44%,transparent 30%,rgba(5,5,6,.62));pointer-events:none';
-  sk.after(vg);
+  vg.style.cssText = css + ';background:radial-gradient(78% 92% at 52% 48%,transparent 42%,rgba(3,5,8,.72));pointer-events:none';
+  c2.before(vg);
   cg.style.opacity = '0';
   look();
   resize();
@@ -3112,7 +2502,7 @@ export function createWorldMap(
     if (!fontOk) {
       fontOk = true;
       TW.clear();
-      for (const k of [...spr.keys()]) if (/^j|^km/.test(k)) spr.delete(k);
+      for (const k of [...spr.keys()]) if (k[0] === 'j') spr.delete(k);
     }
     if (dead) return;
     for (const n of N) n.ls = null;
@@ -3146,33 +2536,95 @@ export function createWorldMap(
       if (terr) ms = 0;
       wake();
     },
-    polomer: id => (id === S.here ? 21 : (ND[id]?.R || 0) + (id === sel ? 9 : 0)),
-    rozloz() {
+    pridej(L) {
+      for (const c of L)
+        if (!ND[c.id]) {
+          const n = uzel(c);
+          n.sg = slyset(n.x, n.y);
+          N.push((ND[c.id] = n));
+        }
       lay = 0;
-      dirty = true;
       wake();
     },
-    focus(id, t = 750) {
+    dosah,
+    slyset,
+    slunce(d, u) {
+      slun = [Math.sin(d), Math.cos(d), u, 0];
+      wake();
+    },
+    okraj(l, t = 0) {
+      const s0 = celek();
+      if (t <= 0 || calm) {
+        okL = l;
+        okA = null;
+        meze();
+        lim();
+      } else {
+        okA = { a: okL, b: l, t0: performance.now(), ms: t };
+        const q = okL;
+        okL = l;
+        meze();
+        okL = q;
+        // kdo se díval na celou zemi, ten ji vidí celou i po odsunutí sloupce
+        if (cam.s < s0 * 1.1) {
+          okL = l;
+          flyTo((UB[0] + UB[2]) / 2, (UB[1] + UB[3]) / 2, celek(), t);
+          okL = q;
+        }
+      }
+      wake();
+    },
+    svit(v, t = 0) {
+      root.style.transition = t > 0 && !calm ? `opacity ${t}ms ease-in-out` : '';
+      root.style.opacity = String(v);
+    },
+    polomer: id => (id === S.here ? 15 : Math.max(ND[id]?.R || 0, ND[id]?.lit ? 5 : 0) + (id === sel || id === hover ? 6 : 0)),
+    rozloz() {
+      lay = 0;
+      wake();
+    },
+    focus(id, t = 750, s) {
       const n = ND[id];
-      if (n) flyTo(n.x, n.y, Math.max(cam.s, homeS()), calm ? 0 : t);
+      if (n) flyTo(n.x, n.y, s ?? Math.max(cam.s, homeS()), t);
+    },
+    vejdi(P, t = 900, q = {}) {
+      if (!P.length) return;
+      const x0 = Math.min(...P.map(p => p[0])),
+        x1 = Math.max(...P.map(p => p[0])),
+        y0 = Math.min(...P.map(p => p[1])),
+        y1 = Math.max(...P.map(p => p[1])),
+        s = Math.min((W - okL - 260) / Math.max(1, x1 - x0), (H - 300) / Math.max(1, y1 - y0));
+      flyTo((x0 + x1) / 2, (y0 + y1) / 2, clamp(s, q.min ?? sMin, q.max ?? homeS() * 1.5), t);
     },
     whole(t = 900) {
-      flyTo(0, 0, sMin, calm ? 0 : t);
+      flyTo((UB[0] + UB[2]) / 2, (UB[1] + UB[3]) / 2, celek(), t);
     },
     get view() {
-      return { ...cam };
+      return pohled(performance.now());
     },
     get far() {
-      return (fly ? fly.b[2] : cam.s) < sMin * 1.25;
+      return (fly ? fly.b[2] : cam.s) < celek() * 1.12;
     },
     select(id) {
+      // mohlo se změnit, čím se jede, a s tím i kudy
+      CA.clear();
       if (!trip) pickSel(id === S.here ? null : id);
     }, // při cestě zůstává vybraný cíl
-    travel(to, t, stops) {
+    trasa: cara,
+    pospes(q) {
+      if (!trip || trip.stoji) return;
+      const ted = performance.now(),
+        p = (ted - trip.t0) / trip.ms;
+      trip.ms /= q;
+      trip.t0 = ted - p * trip.ms;
+    },
+    travel(to, t, stops, prubeh) {
       if (trip) finish();
+      CA.clear();
       const a = here(),
-        b = ND[to];
-      if (!a || !b || a === b) {
+        b = ND[to],
+        c = cara(to);
+      if (!a || !b || !c) {
         if (b) {
           S = { ...S, here: to };
           look();
@@ -3183,13 +2635,16 @@ export function createWorldMap(
       return new Promise<void>(res => {
         pickSel(to);
         setHover(null);
-        const me = (trip = { from: a.c.id, to, t0: performance.now(), ms: Math.max(1, t), k: 0, res, st: stops?.slice() });
+        const me = (trip = { from: a.c.id, to, t0: performance.now(), ms: Math.max(1, t), k: 0, c, res, st: stops?.slice(), prubeh });
         lay = 0;
-        const out = [a, b].some(n => sx(n.x) < 70 || sy(n.y) < 70 || sx(n.x) > W - 70 || sy(n.y) > H - 70);
-        if (out) {
-          const s = Math.min(cam.s, (W - 150) / Math.max(1, Math.abs(a.x - b.x)), (H - 190) / Math.max(1, Math.abs(a.y - b.y)));
-          flyTo((a.x + b.x) / 2, (a.y + b.y) / 2, s, calm ? 0 : clamp(t * 0.3, 250, 900));
-        }
+        // celá cesta se musí vejít do okna, krátká zblízka
+        const P = [0, 0.25, 0.5, 0.75, 1].map(k => c.at(k)),
+          x0 = Math.min(...P.map(p => p[0])),
+          x1 = Math.max(...P.map(p => p[0])),
+          y0 = Math.min(...P.map(p => p[1])),
+          y1 = Math.max(...P.map(p => p[1])),
+          s = Math.min(((W - okL) * 0.62) / Math.max(1, x1 - x0), (H * 0.5) / Math.max(1, y1 - y0), homeS() * 2);
+        flyTo((x0 + x1) / 2, (y0 + y1) / 2, s, clamp(t * 0.35, 350, 1300));
         wake();
         if (!stops?.length)
           setTimeout(() => {
@@ -3212,7 +2667,7 @@ export function createWorldMap(
       terr = raw = null;
       root.remove();
       c2.width = c2.height = cg.width = cg.height = 0;
-      for (const n of N) n.ls = n.bs = null;
+      for (const n of N) n.ls = null;
       for (const [k] of [...spr].sort((a, b) => b[1].t - a[1].t).slice(140)) spr.delete(k);
     }
   };

@@ -1,4 +1,5 @@
 // Zvuk světa: co má hudba, počasí a ozvěna vědět o tom, kde hráč je. Hra sem jen občas nakoukne, audio si změny prolne samo.
+import { krajVystavy } from './moskva-vystava';
 import type { Game } from './game';
 import { audio } from '../audio/audio';
 import { S, cityS, clamp, dayN, dnes, hour, obdobi, pocasi, pouzij, sviti, temp, vitr } from '../core/state';
@@ -7,13 +8,14 @@ import { tma } from './nebe';
 import { obytny } from '../world/domy';
 import { KRAJ } from '../data/kraje';
 import { hlidejRadio } from './radio';
+import { dalky, kolem } from './sluch';
 
 /** Domy, kde se to rozléhá. */
 const HALA = new Set(
     'tovarna sklad stodola hangar nadrazi elektrarna sportak trznice kino kulturak stadion depo dilny kotelna garaze cirkus bazen'.split(' ')
   ),
   CHRAM = new Set(['kostel', 'medresa', 'mesita', 'chram', 'klaster']);
-type Kde = 'venku' | 'byt' | 'chodba' | 'hala' | 'sklep' | 'kostel' | 'metro';
+export type Kde = 'venku' | 'byt' | 'chodba' | 'hala' | 'sklep' | 'kostel' | 'metro';
 /** Jaký prostor hráče obklopuje. */
 export function prostor(G: Game): Kde {
   const F = G.floor;
@@ -49,7 +51,7 @@ export function zvukSveta(G: Game, dt: number) {
   const c = cityS();
   if (!c) return;
   hlidejRadio(G as any);
-  const k = c.kraj && KRAJ[c.kraj] ? c.kraj : 'sever';
+  const k = krajVystavy(G as any) || (c.kraj && KRAJ[c.kraj] ? c.kraj : 'sever');
   if (k !== kr) audio.kraj((kr = k));
   const p = prostor(G);
   if (p !== mi) audio.prostor((mi = p));
@@ -63,6 +65,8 @@ export function zvukSveta(G: Game, dt: number) {
     obdobi: obdobi() as 0,
     hodina: hour()
   });
+  kolem(G, p);
+  dalky(G, p);
   okoli(G);
 }
 // ——— co se ozve samo ———

@@ -92,7 +92,7 @@ const nap = ms => new Promise(r => setTimeout(r, ms)),
 const start = async () => {
   for (let n = 1; ; n++)
     try {
-      return await open('http://localhost:5183/tools/kiln/items.html', { w: 400, h: 300, limit: 300000 });
+      return await open(`http://localhost:${process.env.PORT || 5183}/tools/kiln/items.html`, { w: 400, h: 300, limit: 300000 });
     } catch (e) {
       for (const k of kids())
         try {

@@ -11,7 +11,7 @@ void main(){ L=vec3(uv,0.); W1=w1; W2=w2; W3=w3; vec4 p=modelMatrix*vec4(positio
 // W1 = šířka okna, výška okna, natočení · W2 = semínko, teplé/studené, nábytek, člověk · W3 = barva světla
 const FRAG = `precision highp float;
 varying vec3 L; varying vec3 W1; varying vec4 W2; varying vec3 W3; varying vec3 V;
-uniform sampler2D uNoise; uniform vec3 D,uCutP,uViewDir; uniform float uTime,uK,uCutY,uCutR,uCutD,uRezY; uniform vec4 uRez;
+uniform sampler2D uNoise; uniform vec3 D,uCutP,uViewDir,uP; uniform float uTime,uK,uCutY,uCutR,uCutD,uRezY,uMraz; uniform vec4 uRez;
 float h1(float n){ return fract(sin(n*127.1+11.7)*43758.5453); }
 vec3 pick(float s,vec3 a,vec3 b,vec3 c,vec3 d){ return s<.25?a:s<.5?b:s<.75?c:d; }
 
@@ -33,8 +33,8 @@ void main(){
   // když hráč stojí za domem, zmizí okna ve stejném kruhu jako zeď (materials.ts, occl)
   if(uCutR*uCutD>.05){ vec3 d=V-uCutP; float t=dot(d,uViewDir),r=length(d-uViewDir*t); if(t>1.2&&r<uCutR*uCutD&&dot(d.xz,uViewDir.xz)>.55&&smoothstep(uCutR*uCutD*.86,uCutR*uCutD,r)<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }
   if(uRez.z>uRez.x&&V.y>uRezY+.06){ vec2 q=V.xz-uViewDir.xz*((V.y-uRezY)/uViewDir.y); float m=min(min(q.x-uRez.x,q.y-uRez.y),min(uRez.z-q.x,uRez.w-q.y)); if(m>-1.4&&smoothstep(-1.4,0.,m)>=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }
-  float s=W2.x, warm=W2.y, w=W1.x, h=W1.y;
-  vec3 d=W1.z<.5?D:vec3(-D.z,D.y,D.x), o=vec3((L.x-.5)*w,(L.y-.5)*h,0.);
+  float s=abs(W2.x), warm=W2.y, w=W1.x, h=W1.y;
+  vec3 D_=isOrthographic?D:normalize(V-cameraPosition), d=W1.z<.5?D_:vec3(-D_.z,D_.y,D_.x), o=vec3((L.x-.5)*w,(L.y-.5)*h,0.);
   float fl=-h*.5-.86, ce=h*.5+.36, dp=3.1+h1(s+1.)*.9, xl=-w*.5-.35-h1(s+2.)*.9, xr=w*.5+.35+h1(s+5.)*.9;
 
   // stěny
@@ -72,11 +72,26 @@ void main(){
   vec3 col=c*lc*lum*(warm>.5?3.6:2.6)*fk;
   if(warm>.5){ float g=length(cross(d,lp-o)); col+=W3*(smoothstep(.13,.05,g)*2.4+.07/(1.+g*g*12.)); }
   else col+=W3*.05;
+  // parapet: kytky, zavařeniny nebo kočka; kdo pod okny uslyší kroky, přijde se podívat, kdo to jde. Všechno proti světlu
+  float kr=0., kx=0.;
+  { vec2 q=vec2(o.x+d.x*(-.08/d.z),o.y+d.y*(-.08/d.z)+h*.5); float sl=h1(s+70.), dr=0.; vec3 sc=vec3(0.);
+    if(warm>.5&&sl<.36) for(int i=0;i<2;i++){ float z=h1(s+71.+float(i)*3.); if(i==1&&z<.45) continue; vec2 u=q-vec2((h1(s+72.+float(i)*5.)-.5)*w*.42+(i==0?-.2:.2)*w,0.);
+        float pot=max(abs(u.x)-.048-u.y*.18,u.y-.10), lis=length((u-vec2(0.,.17+z*.10))/vec2(.10+.05*z,.10+.10*z))+(texture2D(uNoise,u*2.3+s*.31).g-.5)*1.5;
+        if(pot<0.){ dr=1.; sc=vec3(.13,.055,.03); } else if(lis<.9){ dr=1.; sc=vec3(.035,.062,.022)*(1.+smoothstep(.45,.9,lis)*2.2); } }
+    else if(warm>.5&&sl<.46){ float n=floor((q.x/w+.5)*w/.13), z=h1(s+n*1.7+73.); vec2 u=vec2(fract((q.x/w+.5)*w/.13)-.5,q.y); if(z<.62&&abs(u.x)<.36-.10*smoothstep(.11,.14,u.y)&&u.y<.12+.05*z){ dr=1.; sc=u.y>.11+.05*z?vec3(.10,.09,.07):pick(h1(z*9.),vec3(.34,.13,.03),vec3(.26,.035,.03),vec3(.13,.17,.04),vec3(.36,.20,.07)); } }
+    else if(warm>.5&&sl<.53){ vec2 u=q-vec2((h1(s+74.)-.5)*w*.5,0.); float hl=sin(uTime*.17+s)*.018, a=length((u-vec2(0.,.105))/vec2(.078,.125)), b=length((u-vec2(hl,.255))/vec2(.052,.047)), e=min(length((u-vec2(hl-.032,.300))/vec2(.017,.030)),length((u-vec2(hl+.032,.300))/vec2(.017,.030)));
+      float oc=abs(length(u-vec2(.075,.05+.012*sin(uTime*.9+s)))-.055)-.013; if(min(a,min(b,e))<1.||(oc<0.&&u.x>.05&&u.y<.07+.02*sin(uTime*.9+s))){ dr=1.; sc=pick(h1(s+75.),vec3(.03,.028,.025),vec3(.19,.09,.03),vec3(.10,.095,.09),vec3(.05,.035,.025)); } }
+    if(warm>.5&&who<1.5&&h1(s+80.)<.42) kr=smoothstep(10.5,6.5,distance(V.xz,uP.xz));
+    if(kr>.02){ float sg=h1(s+81.)<.5?-1.:1.; kx=sg*w*mix(.82,.17,kr); vec2 u=vec2(o.x+d.x*(-.26/d.z)-kx+sin(uTime*.6+s)*.012,o.y+d.y*(-.26/d.z)+h*.5);
+      float hd=length((u-vec2(0.,.80))/vec2(.098,.128)), rm=length((u-vec2(0.,.30))/vec2(.225,.36)), m=min(hd,rm); if(m<1.&&dr<.5){ dr=1.; sc=mix(pick(h1(s+82.),vec3(.05,.045,.035),vec3(.085,.035,.03),vec3(.04,.05,.065),vec3(.07,.06,.04)),vec3(.17,.10,.065),step(hd,rm))*(1.+smoothstep(.72,1.,m)*2.6); } }
+    col=mix(col,sc*lc*(.55+.6*W3)*1.5,dr); }
   // záclona a špinavé sklo
-  float cu=h1(s+60.); vec2 g=L.xy; float cs=cu<.55?max(smoothstep(.27,.20,g.x+.018*sin(g.y*9.+s)),smoothstep(.73,.80,g.x+.018*sin(g.y*8.+s))):cu<.72?.72:0.;
+  float cu=W2.x<0.?.6:h1(s+60.); vec2 g=L.xy; float cs=cu<.55?max(smoothstep(.27,.20,g.x+.018*sin(g.y*9.+s)),smoothstep(.73,.80,g.x+.018*sin(g.y*8.+s))):cu<.72?.72:0.;
   vec3 cc=pick(h1(s+61.),vec3(.62,.38,.19),vec3(.50,.20,.13),vec3(.55,.50,.36),vec3(.33,.36,.25))*lc*(.50+.26*sin(g.x*w*42.+s))*(.55+.7*g.y);
+  // kdo se jde podívat, záclonu si odhrne
+  cs*=1.-kr*smoothstep(.30,.12,abs(g.x-.5-kx/w));
   col=mix(col,cc*(warm>.5?1.:.30)*fk,cs*.92);
-  float ice=smoothstep(.42,.75,texture2D(uNoise,vec2(L.x*w,L.y*h)*.35+s*.37).r+max(0.,.30-L.y)*1.5); col=mix(col,W3*.42*lum+.02,ice*.45);
+  float ice=smoothstep(.42,.75,texture2D(uNoise,vec2(L.x*w,L.y*h)*.35+s*.37).r+max(0.,.30-L.y)*1.5); col=mix(col,W3*.42*lum+.02,ice*.45*uMraz);
   gl_FragColor=vec4(col*uK,1.);
 }`;
 
@@ -108,7 +123,9 @@ export const pokojMat = () =>
       uViewDir: WU.uViewDir,
       D: { value: WU.uViewDir.value.clone().negate() },
       uK: { value: 1 },
-      uCutY: { value: 1e4 }
+      uCutY: { value: 1e4 },
+      uP: WU.uP,
+      /** jinovatka na skle: 1 v mrazu, 0 v teple */ uMraz: { value: 1 }
     }
   });
 

@@ -18,6 +18,12 @@ export interface Prop {
   txt?: string;
   /** uklizeno */ off?: boolean;
   /** svítilo by, kdyby šel proud */ byl?: boolean;
+  /** ohniště, o které se nikdo nestará: hoří, až když ho hráč rozdělá */ zhasle?: boolean;
+  /** dárek z cest: od kterého hlasu */ dar?: string;
+  /** stojí tu jen kvůli tomu, kdo odsud volá */ hl?: boolean;
+  /** patří na stavbu domu a s ní zase odjede */ sta?: boolean;
+  /** je to komín: kterému domu a vchodu patří */ kour?: [number, number];
+  /** svítí samo, i když ve městě nejde proud */ vl?: boolean;
 }
 export interface Entry {
   b: number;
@@ -58,14 +64,42 @@ export interface Estate {
   voda?: [number, number, number, number][];
   /** krátery: střed a poloměr díry */ kratery?: [number, number, number][];
   /** voda zamrzla a unese člověka */ led?: boolean;
+  /** zatopené ulice: voda po kotníky, dá se jí brodit */ melko?: [number, number, number, number][];
+  /** prkna přes vodu a led */ lavky?: [number, number, number, number][];
   /** roční období, ve kterém se město postavilo */ obd?: number;
+  /** Moskva: číslo čtvrti, náměstí před věží, ulice a místa, kde platí zvláštní pravidlo čtvrti */ mosk?: {
+    c: number;
+    nam: [number, number, number, number];
+    zona: [number, number, number, number][];
+    sx: number[];
+    sz: number[];
+  };
+  /** jak vypadá okolí domova: stupeň, opravené domy, stavby */ okoli?: string;
+  /** pěšiny vyšlapané mezi domy, kde se bydlí */ cesty?: P2[][];
+  /** kolik věcí patří k městu odjakživa; co je za nimi, přidal domov, dárky nebo počasí */ stale?: number;
   /** střed kolejí */ koleje?: [number, number, number, number][];
+  /** trať podél kraje města: hlavní kolej, po které jezdí vlaky, odstavná kolej a nástupiště */ trat?: Trat;
   ctvrti?: { id: string; cs: string; x0: number; z0: number; x1: number; z1: number }[];
   /** kde hráč stojí po příjezdu */ start?: P2;
   /** kde parkuje jeho auto */ auto?: { x: number; z: number; ry: number };
   /** pořadí trafostanic mezi věcmi */ trafo?: number[];
   /** jde sem proud: svítí lampy, neony i žárovky nad vchody */ sviti?: boolean;
   /** hoří sudy a ohniště */ ohen?: boolean;
+  /** co ve městě ještě svítí, viz divy.ts */ div?: { k: string; x: number; z: number };
+  /** místo za hlasem: světla si řídí samo a bydlí tu jen ti, kdo k němu patří */ vlastni?: boolean;
+  /** výstaviště: pavilony, voda a věž, viz moskva-vystava.ts */ vyst?: import('./moskva-vystava').VystE;
+  /** čí hlas odsud zrovna volá, viz klicHlasu; podle toho se pozná, že se má město postavit znovu */ hl?: string;
+}
+export interface Trat {
+  /** vede ve směru osy z (jinak x) */ svisle: boolean;
+  /** kde napříč leží střed hlavní a odstavné koleje a nástupiště (od, do) */ hl: number;
+  od: number;
+  nast: [number, number];
+  /** odkud kam podél trati: celá trať, odstavná kolej, nástupiště */ a: [number, number];
+  ao: [number, number];
+  an: [number, number];
+  /** přejezdy: od, do podél trati */ pr: [number, number][];
+  /** konec v poli: tudy se odjíždí (malé a velké a) */ ven: [boolean, boolean];
 }
 export type HaldaDruh = 'halda_uhli' | 'halda_srot' | 'halda_ruina' | 'halda_med' | 'halda_polom' | 'halda_letadla';
 export const entU = (t: Tpl) => {
@@ -84,6 +118,22 @@ export const dropProp = (E: Estate, i: number) => {
   L.boxes = L.boxes.filter(q => !(q.kind === p.k && q.x === x && q.z === z));
   E.lamps = E.lamps.filter(l => Math.hypot(l.x - p.x, l.z - p.z) > 1.6);
 };
+/** Pod čím si hra pamatuje, že věc zmizela. Co k městu přibylo později, nemá stálé pořadí a pozná se podle místa. */
+export const klicVeci = (E: Estate, i: number) => (E.stale === undefined || i < E.stale ? 'p' + i : podleMista(E.props[i]));
+const podleMista = (p: Prop) => `v|${p.k}|${p.x.toFixed(1)}|${p.z.toFixed(1)}`;
+/** Věci, které hráč odnesl, porazil nebo rozebral, zase zmizí i z města postaveného znovu. */
+export function odnes(E: Estate, gone: Record<string, 1 | 2>) {
+  const nove = new Map<string, number>();
+  for (const [k, v] of Object.entries(gone)) {
+    let i = -1;
+    if (/^p\d+$/.test(k)) i = +k.slice(1) < (E.stale ?? Infinity) ? +k.slice(1) : -1;
+    else if (k.startsWith('v|')) {
+      if (!nove.size) E.props.forEach((p, j) => nove.set(podleMista(p), j));
+      i = nove.get(k) ?? -1;
+    }
+    if (i >= 0) (v === 2 ? pokacProp : dropProp)(E, i);
+  }
+}
 /** Z poraženého stromu zůstane pařez. */
 export const pokacProp = (E: Estate, i: number) => {
   const p = E.props[i];

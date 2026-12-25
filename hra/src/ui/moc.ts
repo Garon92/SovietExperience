@@ -4,15 +4,17 @@ import type { Ui } from './ui';
 import { S, dayN, it, has, clamp, prizen, sviti, pan } from '../core/state';
 import { ITEMS } from '../data/items';
 import { MESTO } from '../data/cities';
-import { KRAJE, KRAJ } from '../data/kraje';
+import { KRAJE_SVAZU, KRAJ } from '../data/kraje';
 import { misto, obecM, jeMale, DRUH, Male } from '../data/mista';
 import { CISLA, VYHLASKY, STAVBY5, ST5, FRAKCE, FR, STUPNE_F, DAR, PLANY5, P5 } from '../data/moc';
 import { PROBL } from '../data/problemy';
 import { SEFOVE } from '../data/nepratele';
 import { DOV } from '../data/postava';
 import * as M from '../game/moc';
+import * as O from '../game/osady';
 import { poRuce } from '../game/obchod';
-import { rozsvitScena, podleVyhlasky } from '../game/svetlo';
+import { rozsvitScena, podleVyhlasky, vratScena } from '../game/svetlo';
+import { cenaOpravy, coSTmou, ohrozene, slovoT, zhaslo } from '../game/tma';
 import { dojdi, keDverim } from '../game/misto';
 import { ic, im, dni, pct, por, coChybi } from './kit';
 import { T } from './rozhovor';
@@ -22,31 +24,31 @@ import type { ProbS } from '../core/state';
 import { krajObr } from './mapa';
 export const MOCCSS = `
 .mocw{width:min(1220px,calc(100vw - 40px))}.mcv{display:flex;flex-direction:column;gap:11px;height:min(712px,calc(100vh - 84px))}
-.mch{display:flex;align-items:center;gap:8px;padding-right:52px}.mch .tb{min-height:42px;padding:0 17px;border-radius:4px;font:18px 'Russo One';color:#c9bf97;background:#2a2e25;box-shadow:inset 0 0 0 1px #4b5040;display:flex;align-items:center;gap:9px}.mch .tb svg{font-size:23px;color:#d0b25c}.mch .tb.on{background:linear-gradient(#5d6a37,#3d4726);color:#fbf0c4;box-shadow:inset 0 0 0 1px #a5b45c}.mch .tb b{min-width:22px;height:22px;border-radius:11px;background:#c9482f;color:#fff;font:15px/22px 'Russo One';text-align:center;padding:0 6px}
-.mch .ho{margin-left:auto;display:flex;align-items:center;gap:9px;font:19px 'Russo One';color:#f3dc92}.mch .ho svg{font-size:27px;color:#e0b64c}.mch .ho small{font:16px 'PT Mono';color:#b3a67f}
+.mch{display:flex;align-items:center;gap:8px;padding-right:52px}.mch .tb{min-height:42px;padding:0 17px;border-radius:4px;font:18px 'Russo One';color:var(--t2);background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2);display:flex;align-items:center;gap:9px}.mch .tb svg{font-size:23px;color:#d0b25c}.mch .tb.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.mch .tb b{min-width:22px;height:22px;border-radius:11px;background:#c9482f;color:#fff;font:15px/22px 'Russo One';text-align:center;padding:0 6px}
+.mch .ho{margin-left:auto;display:flex;align-items:center;gap:9px;font:19px 'Russo One';color:var(--zar2)}.mch .ho svg{font-size:27px;color:var(--zar)}.mch .ho small{font:16px 'PT Mono';color:#b3a67f}
 .mct{flex:1;min-height:0;display:grid;gap:12px;overflow-y:auto;scrollbar-width:thin}.mct.mes{grid-template-columns:minmax(0,1.22fr) minmax(0,1fr)}.mct .dk,.mct .pp{border-radius:4px;padding:14px 16px;min-width:0}
-.mcl{display:flex;flex-direction:column;gap:12px;min-width:0}.mcn{display:flex;align-items:center;gap:12px}.mcn h2{font-size:27px;color:#f6e7b4}.mcn .lm{font-size:33px;color:#5c5f55}.mcn .lm.on{color:#ffd05e;filter:drop-shadow(0 0 9px #ffb93a)}.mcn em{font:normal 16px 'PT Mono';color:#b3a67f}.mcn .ot{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-height:108px;overflow-y:auto;scrollbar-width:thin}
-.mcm{min-height:32px;padding:0 10px;border-radius:3px;background:#2a2e25;box-shadow:inset 0 0 0 1px #4b5040;color:#cfc497;font:16px 'PT Sans Narrow';font-weight:700;display:flex;gap:6px;align-items:center}.mcm.on{background:#55612f;color:#fff2c4}.mcm svg{font-size:18px;color:#ff9a6a}.mcm.lit svg{color:#ffd05e}
-.mc5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}.mc5>div{position:relative;padding:8px 9px 10px;border-radius:4px;background:#20241d;box-shadow:inset 0 0 0 1px #454a3b}.mc5 .h{display:flex;align-items:center;gap:5px;font:15px 'Russo One';color:#cfc497}.mc5 .h svg{font-size:21px;color:var(--b)}.mc5 .h b{margin-left:auto;font:400 25px 'Russo One';color:#fff3cd}.mc5 .st{height:9px;margin-top:8px;border-radius:2px;background:#0d0f0b;position:relative}.mc5 .st i{position:absolute;inset:0 auto 0 0;border-radius:2px;background:var(--b)}.mc5 .st u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000a}.mc5 .sm{position:absolute;right:10px;bottom:20px;font:13px 'Russo One'}
-.mcs{display:grid;gap:7px}.mcr{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;min-height:50px;padding:5px 12px;border-radius:4px;background:#0000002a;box-shadow:inset 0 0 0 1px #ffffff12}.mcr>svg{font-size:29px;color:#b7ab84}.mcr.ok>svg{color:#a9d06a}.mcr b{font:400 18px 'Russo One';color:#efe2b3}.mcr small{display:block;font:15px 'PT Mono';color:#b3a67f;margin-top:1px}.mcr .bt{min-height:38px;padding:0 15px;font-size:16px}.mcr .li{height:9px;border-radius:2px;background:#0b0d09;margin-top:5px;overflow:hidden}.mcr .li i{display:block;height:100%;background:#7fd0ff}
-.mcz{min-height:62px;font-size:24px!important;display:flex;align-items:center;justify-content:center;gap:14px}.mcz svg{font-size:34px}.mcz.jde{animation:mcp 1.6s ease-in-out infinite}@keyframes mcp{50%{box-shadow:0 0 34px #ffc34d,inset 0 0 0 2px #fff1b8}}
-.mcy{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.mcy button{display:grid;grid-template-columns:32px 1fr;gap:1px 10px;align-items:center;align-content:center;text-align:left;padding:9px 11px;border-radius:4px;background:#23271f;box-shadow:inset 0 0 0 1px #4b5040;color:#d9cda0;min-height:98px}.mcy button svg{grid-row:1/4;font-size:31px;color:#b9a666}.mcy button em{font:normal 700 14px/1.05 'PT Sans Narrow';color:#e08a63}.mcy button b{font:400 17px 'Russo One'}.mcy button small{font:14px 'PT Sans Narrow';font-weight:700;color:#a8c66e;line-height:1.05}.mcy .on{background:linear-gradient(#5d6a37,#3d4726);box-shadow:inset 0 0 0 1px #b8c86a;color:#fff6d0}.mcy .on svg{color:#ffe08a}
-.mcq{display:flex;flex-direction:column;gap:11px;color:#3a2d17}.mcq .to{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center}.mcq .to>svg{font-size:58px;color:#8a3a20}.mcq h3{font-size:25px;color:#33240f}.mcq p{font:19px/1.2 'PT Serif',serif;color:#4d3d20;margin-top:3px}.mcq .dn{font:17px 'Russo One';color:#8a3a20;text-align:center}.mcq .dn b{display:block;font:400 30px 'Russo One'}
-.mcc{display:grid;gap:8px}.mcc button{display:grid;grid-template-columns:36px 1fr auto;gap:3px 13px;align-items:center;min-height:66px;padding:7px 14px;border-radius:4px;text-align:left;background:linear-gradient(#f6ecc8,#e2d3a2);box-shadow:inset 0 0 0 1px #a58f56,0 2px 5px #0004;color:#34270f}.mcc button>svg{grid-row:1/3;font-size:34px;color:#6b4a1c}.mcc b{font:400 19px 'Russo One'}.mcc .ce{display:flex;gap:4px 10px;flex-wrap:wrap;font:16px 'PT Sans Narrow';font-weight:700;color:#5b471f;align-items:center}.mcc .ce .im{width:24px;height:24px;display:inline-block;vertical-align:-7px;margin-right:2px}.mcc .ce .no{color:#a32d14}.mcc .sa{grid-row:1/3;grid-column:3;font:21px 'Russo One'}.mcc button[data-off]{opacity:.55;filter:saturate(.5)}.mcc button:not([data-off]):hover{filter:brightness(1.06)}
-.mvy{display:flex;align-items:center;gap:9px;font:20px 'Russo One';color:#4c7a1e}.mvy svg{font-size:30px}.mopt{display:flex;align-items:center;gap:7px;font:17px 'PT Sans Narrow';font-weight:700;color:#a3301c;margin:-4px 0 0 78px}.mpt svg{font-size:22px}.mra{display:flex;flex-direction:column;gap:8px}.mra.mcq{flex:1}.mra h3{margin-bottom:4px}.mra h4{font:400 18px 'Russo One';color:#5b471f;margin:10px 0 1px}.mra>div:not(.mck){display:grid;grid-template-columns:38px minmax(0,1fr) auto 44px;gap:12px;align-items:center;min-height:62px;padding:7px 10px 7px 12px;border-radius:4px;background:linear-gradient(#f6ecc8,#e8dab0);box-shadow:inset 0 0 0 1px #b8a269,0 1px 3px #0003}.mra>div>svg{font-size:33px;color:#6b4a1c}.mra b{font:400 18px 'Russo One';color:#33240f}.mra small{display:block;font:16px/1.15 'PT Sans Narrow';font-weight:700;color:#6d5a34}.mra span{font:17px 'Russo One';color:#4d6b1c;white-space:nowrap}.mra button{width:44px;height:44px;border-radius:4px;background:#5d6a37;color:#fbf0c4;font-size:25px;display:grid;place-items:center}.mra button:hover{filter:brightness(1.15)}
-.mck{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;text-align:center;color:#8f8763;font:18px 'PT Mono';flex:1}.mck svg{font-size:54px;opacity:.6}
-.mct.sva{grid-template-columns:1fr;grid-template-rows:auto 1fr;align-content:start}.mcg{display:grid;grid-template-columns:repeat(7,1fr);gap:9px}.mcg>div{position:relative;height:148px;border-radius:4px;background:radial-gradient(circle at 50% 38%,#262b2b,#15181a);box-shadow:inset 0 0 0 1px #3d423f;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:0 9px 8px;cursor:pointer}.mcg>div:hover{box-shadow:inset 0 0 0 2px #b9a666}.mcg .tv{position:absolute;left:0;right:0;top:4px;width:100%;height:calc(100% - 44px);object-fit:contain}.mcg .cel{box-shadow:inset 0 0 0 1px #e0b64c,0 0 18px #e0a83c44}.mcg .lit{background:radial-gradient(circle at 50% 38%,#33301f,#17160f)}
-.mcg b{font:400 16px 'Russo One';color:#eadfb4;position:relative;text-shadow:0 1px 3px #000;white-space:nowrap}.mcg .ri{display:flex;align-items:center;gap:7px;font:15px 'PT Mono';color:#a79d7c;position:relative}.mcg .ri svg{font-size:18px}.mcg .ri .c{margin-left:auto;display:flex;gap:5px}.mcg .ri .c{color:#565b52}.mcg .ri .c .y{color:#ffd05e}.mcg .ri .c .r{color:#e0694a}
-.mcd{display:grid;grid-template-columns:1.5fr 1fr;gap:12px;min-height:0}.mcp{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}.mcp>button{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:15px 12px 13px;border-radius:4px;background:linear-gradient(#f3e6bd,#d9c791);box-shadow:0 3px 9px #0007,inset 0 0 0 1px #9c854b;color:#33260f}.mcp>button>svg{font-size:47px;color:#a5371d}.mcp h3{font-size:19px;color:#2f210c}.mcp b{font:400 17px/1.15 'Russo One'}.mcp p{font:16px/1.15 'PT Sans Narrow';font-weight:700;display:flex;gap:6px;align-items:center;justify-content:center}.mcp p svg{font-size:21px;flex:none}.mcp .z{color:#9b2d14}.mcp .d{color:#3f6a14;margin-top:auto}.mcp>button:hover{filter:brightness(1.06);transform:translateY(-2px)}
+.mcl{display:flex;flex-direction:column;gap:12px;min-width:0}.mcn{display:flex;align-items:center;gap:12px}.mcn h2{font-size:27px;color:var(--t1)}.mcn .lm{font-size:33px;color:var(--t2)}.mcn .lm.on{color:var(--zar2);filter:drop-shadow(0 0 9px #ffb93a)}.mcn em{font:normal 16px 'PT Mono';color:#b3a67f}.mcn .ot{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-height:108px;overflow-y:auto;scrollbar-width:thin}
+.mcm{min-height:32px;padding:0 10px;border-radius:3px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font:16px 'PT Sans Narrow';font-weight:700;display:flex;gap:6px;align-items:center}.mcm.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.mcm svg{font-size:18px;color:var(--zle)}.mcm.lit svg{color:var(--zar2)}
+.mc5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}.mc5>div{position:relative;padding:8px 9px 10px;border-radius:4px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2)}.mc5 .h{display:flex;align-items:center;gap:5px;font:15px 'Russo One';color:var(--t2)}.mc5 .h svg{font-size:21px;color:var(--b)}.mc5 .h b{margin-left:auto;font:400 25px 'Russo One';color:var(--t0)}.mc5 .st{height:9px;margin-top:8px;border-radius:2px;background:var(--p0);position:relative}.mc5 .st i{position:absolute;inset:0 auto 0 0;border-radius:2px;background:var(--b)}.mc5 .st u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000a}.mc5 .sm{position:absolute;right:10px;bottom:20px;font:13px 'Russo One'}
+.mcs{display:grid;gap:7px}.mcr{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;min-height:50px;padding:5px 12px;border-radius:4px;background:#0000002a;box-shadow:inset 0 0 0 1px #ffffff12}.mcr>svg{font-size:29px;color:var(--t2)}.mcr.ok>svg{color:var(--dobre)}.mcr b{font:400 18px 'Russo One';color:var(--t1)}.mcr small{display:block;font:15px 'PT Mono';color:#b3a67f;margin-top:1px}.mcr .bt{min-height:38px;padding:0 15px;font-size:16px}.mcr .li{height:9px;border-radius:2px;background:var(--p0);margin-top:5px;overflow:hidden}.mcr .li i{display:block;height:100%;background:#7fd0ff}
+.mcz{min-height:62px;font-size:24px!important;display:flex;align-items:center;justify-content:center;gap:14px}.mcz svg{font-size:34px}.mcz.jde{animation:mcp 1.6s ease-in-out infinite}@keyframes mcp{50%{box-shadow:0 0 34px #ffc34d,inset 0 0 0 2px var(--l1)}}
+.mcy{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.mcy button{display:grid;grid-template-columns:32px 1fr;gap:1px 10px;align-items:center;align-content:center;text-align:left;padding:9px 11px;border-radius:4px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);min-height:98px}.mcy button svg{grid-row:1/4;font-size:31px;color:#b9a666}.mcy button em{font:normal 700 14px/1.05 'PT Sans Narrow';color:var(--zle)}.mcy button b{font:400 17px 'Russo One'}.mcy button small{font:14px 'PT Sans Narrow';font-weight:700;color:var(--dobre);line-height:1.05}.mcy .on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.mcy .on svg{color:var(--zar2)}
+.mcq{display:flex;flex-direction:column;gap:11px;color:var(--t2)}.mcq .to{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center}.mcq .to>svg{font-size:58px;color:var(--zar)}.mcq h3{font-size:25px;color:var(--t2)}.mcq p{font:19px/1.2 'PT Serif',serif;color:var(--t2);margin-top:3px}.mcq .dn{font:17px 'Russo One';color:var(--zle);text-align:center}.mcq .dn b{display:block;font:400 30px 'Russo One'}
+.mcc{display:grid;gap:8px}.mcc button{display:grid;grid-template-columns:36px 1fr auto;gap:3px 13px;align-items:center;min-height:66px;padding:7px 14px;border-radius:4px;text-align:left;background:var(--kar);box-shadow:inset 0 0 0 1px var(--l1),0 2px 5px #0004;color:var(--t2)}.mcc button>svg{grid-row:1/3;font-size:34px;color:var(--t2)}.mcc b{font:400 19px 'Russo One'}.mcc .ce{display:flex;gap:4px 10px;flex-wrap:wrap;font:16px 'PT Sans Narrow';font-weight:700;color:var(--t2);align-items:center}.mcc .ce .im{width:24px;height:24px;display:inline-block;vertical-align:-7px;margin-right:2px}.mcc .ce .no{color:var(--zle)}.mcc .sa{grid-row:1/3;grid-column:3;font:21px 'Russo One'}.mcc button[data-off]{opacity:.55;filter:saturate(.5)}.mcc button:not([data-off]):hover{filter:brightness(1.06)}
+.mvy{display:flex;align-items:center;gap:9px;font:20px 'Russo One';color:var(--dobre)}.mvy svg{font-size:30px}.mopt{display:flex;align-items:center;gap:7px;font:17px 'PT Sans Narrow';font-weight:700;color:var(--zle);margin:-4px 0 0 78px}.mra{display:flex;flex-direction:column;gap:8px}.mra.mcq{flex:1}.mra h3{margin-bottom:4px}.mra h4{font:400 18px 'Russo One';color:var(--t2);margin:10px 0 1px}.mra>div:not(.mck){display:grid;grid-template-columns:38px minmax(0,1fr) auto 44px;gap:12px;align-items:center;min-height:62px;padding:7px 10px 7px 12px;border-radius:4px;background:var(--kar);box-shadow:inset 0 0 0 1px var(--l1),0 1px 3px #0003}.mra>div>svg{font-size:33px;color:var(--t2)}.mra b{font:400 18px 'Russo One';color:var(--t2)}.mra small{display:block;font:16px/1.15 'PT Sans Narrow';font-weight:700;color:var(--t2)}.mra span{font:17px 'Russo One';color:var(--dobre);white-space:nowrap}.mra button{width:44px;height:44px;border-radius:4px;background:#5d6a37;color:var(--t0);font-size:25px;display:grid;place-items:center}.mra button:hover{filter:brightness(1.15)}
+.mck{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;text-align:center;color:var(--t3);font:18px 'PT Mono';flex:1}.mck svg{font-size:54px;opacity:.6}
+.mct.sva{grid-template-columns:1fr;grid-template-rows:auto 1fr;align-content:start}.mcg{display:grid;grid-template-columns:repeat(7,1fr);gap:9px}.mcg>div{position:relative;height:148px;border-radius:4px;background:radial-gradient(circle at 50% 38%,var(--p3),var(--p2));box-shadow:inset 0 0 0 1px var(--l2);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:0 9px 8px;cursor:pointer}.mcg>div:hover{box-shadow:inset 0 0 0 2px var(--l1)}.mcg .tv{position:absolute;left:0;right:0;top:4px;width:100%;height:calc(100% - 44px);object-fit:contain}.mcg .cel{box-shadow:inset 0 0 0 1px #e0b64c,0 0 18px #e0a83c44}.mcg .lit{background:radial-gradient(circle at 50% 38%,var(--p4),var(--p1))}
+.mcg b{font:400 16px 'Russo One';color:var(--t1);position:relative;text-shadow:0 1px 3px #000;white-space:nowrap}.mcg .ri{display:flex;align-items:center;gap:7px;font:15px 'PT Mono';color:var(--t3);position:relative}.mcg .ri svg{font-size:18px}.mcg .ri .c{margin-left:auto;display:flex;gap:5px}.mcg .ri .c{color:var(--t2)}.mcg .ri .c .y{color:var(--zar2)}.mcg .ri .c .r{color:#e0694a}
+.mcd{display:grid;grid-template-columns:1.5fr 1fr;gap:12px;min-height:0}.mcp{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}.mcp>button{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:15px 12px 13px;border-radius:4px;background:var(--kar);box-shadow:0 3px 9px #0007,inset 0 0 0 1px #231e15;color:var(--t2)}.mcp>button>svg{font-size:47px;color:var(--zar)}.mcp h3{font-size:19px;color:var(--t1)}.mcp b{font:400 17px/1.15 'Russo One'}.mcp p{font:16px/1.15 'PT Sans Narrow';font-weight:700;display:flex;gap:6px;align-items:center;justify-content:center}.mcp p svg{font-size:21px;flex:none}.mcp .z{color:var(--zle)}.mcp .d{color:var(--dobre);margin-top:auto}.mcp>button:hover{filter:brightness(1.06);transform:translateY(-2px)}
 .vzdp{position:absolute;right:0;top:-3px;font-size:15px;padding:3px 10px 4px}.mcx{position:relative}
-.mdr{display:grid;grid-template-columns:repeat(14,1fr);gap:6px;margin-top:18px}.mdr span{aspect-ratio:1;display:grid;place-items:center;border-radius:4px;background:#0c0e0a;box-shadow:inset 0 0 0 1px #3a3e33;color:#4d5146;font-size:25px}.mdr .ma{color:#ffd05e;background:radial-gradient(#4a3a14,#1b170b);box-shadow:inset 0 0 0 1px #c59a3c,0 0 12px #e0a83c33}.mcx{display:grid;grid-template-columns:86px 1fr;gap:6px 18px;align-items:center}.mcx>svg{font-size:80px;color:#e0b64c;grid-row:1/4}.mcx h2{font-size:27px;color:#f6e7b4}.mcx .li{height:22px;border-radius:3px;background:#0c0e0a;box-shadow:inset 0 0 0 1px #4b5040;position:relative;overflow:hidden}.mcx .li i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#e8a93a,#a8641a)}.mcx .li span{position:absolute;inset:0;text-align:center;font:15px/22px 'Russo One';color:#fff;text-shadow:0 1px 2px #000}.mcx .hk{display:flex;flex-wrap:wrap;gap:5px 16px;font:17px 'PT Sans Narrow';font-weight:700}.mcx .hk span{display:flex;gap:6px;align-items:center}.mcx .hk .z{color:#ff9a78}.mcx .hk .d{color:#b9d983}.mcx .hk svg{font-size:21px}
+.mdr{display:grid;grid-template-columns:repeat(14,1fr);gap:6px;margin-top:18px}.mdr span{aspect-ratio:1;display:grid;place-items:center;border-radius:4px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font-size:25px}.mdr .ma{color:var(--zar2);background:radial-gradient(#4a3a14,var(--p2));box-shadow:inset 0 0 0 1px #c59a3c,0 0 12px #e0a83c33}.mcx{display:grid;grid-template-columns:86px 1fr;gap:6px 18px;align-items:center}.mcx>svg{font-size:80px;color:var(--zar);grid-row:1/4}.mcx h2{font-size:27px;color:var(--t1)}.mcx .li{height:22px;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);position:relative;overflow:hidden}.mcx .li i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#e8a93a,#a8641a)}.mcx .li span{position:absolute;inset:0;text-align:center;font:15px/22px 'Russo One';color:var(--t0);text-shadow:0 1px 2px #000}.mcx .hk{display:flex;flex-wrap:wrap;gap:5px 16px;font:17px 'PT Sans Narrow';font-weight:700}.mcx .hk span{display:flex;gap:6px;align-items:center}.mcx .hk .z{color:var(--zle)}.mcx .hk .d{color:var(--dobre)}.mcx .hk svg{font-size:21px}
 .mco{display:flex;flex-direction:column;gap:6px;overflow-y:auto;scrollbar-width:thin}.mco .mcr{min-height:44px}.mco .mcr.no{box-shadow:inset 0 0 0 1px #d8603a;background:#5a24163a}
-.mct.sta{grid-template-columns:repeat(5,1fr);align-content:start}.mcb{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;min-height:250px}.mcb>svg{font-size:66px;color:#c4ae68}.mcb h3{font-size:21px;color:#f3e4b0}.mcb p{font:16px/1.15 'PT Sans Narrow';font-weight:700;color:#cfc6a4;min-height:37px}.mcb small{font:14px 'PT Mono';color:#a79d7c}.mcb .fz{display:grid;gap:5px;width:100%}.mcb .fz>div{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 9px;border-radius:3px;background:#0000002e;min-height:44px}.mcb .fz b{font:400 15px 'Russo One';color:#d9cda0;text-align:left}.mcb .fz span{display:flex;gap:7px;flex:none}.mcb .fz u{text-decoration:none;display:flex;align-items:center;gap:3px;font:15px 'Russo One';color:#cfc6a4}.mcb .fz .im{width:29px;height:29px}.mcb .bt{margin-top:auto;width:100%;font-size:17px}
-.mcf{display:flex;gap:4px;width:100%}.mcf i{flex:1;height:8px;border-radius:2px;background:#0c0e0a;box-shadow:inset 0 0 0 1px #4b5040;overflow:hidden}.mcf i u{display:block;height:100%;background:#e0a83c}.mcf i.ok u{background:#a9c85a}
-.mcw{grid-column:1/-1;display:grid;gap:9px}.mcw>div{display:grid;grid-template-columns:56px 1.1fr 2fr auto;gap:16px;align-items:center}.mcw>div>svg{font-size:50px;color:#e0b64c}.mcw h3{font-size:21px;color:#f6e7b4}.mcw .ce{display:flex;flex-wrap:wrap;gap:6px 14px}.mcw .ce>span{display:flex;align-items:center;gap:6px;font:17px 'Russo One';color:#efe2b3}.mcw .ce .im{width:34px;height:34px}.mcw .ce .no{color:#ff9a78}
-.mct.fra{grid-template-columns:repeat(3,1fr);align-content:start}.mce{display:flex;flex-direction:column;gap:10px}.mce{min-height:318px;justify-content:space-between}.mce .to{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:15px;align-items:start}.mce .to .por{width:104px;height:130px;border-radius:3px;box-shadow:0 0 0 2px var(--b),0 3px 9px #0009;filter:saturate(.85)}.mce h3{font-size:20px;color:#f6e7b4;display:flex;gap:9px;align-items:center;margin:4px 0 7px}.mce h3 svg{font-size:27px;color:var(--b)}.mce .to small{display:block;font:16px/1.2 'PT Sans Narrow';font-weight:700;color:#cfc6a4;margin-top:5px}.mce .to small+small{color:#9c9274}.mce .to b{font:400 26px 'Russo One';color:#fff3cd}
-.mce .ba{position:relative;height:12px;border-radius:2px;background:#0c0e0a;box-shadow:inset 0 0 0 1px #4b5040;margin:2px 0 26px}.mce .ba>i{position:absolute;top:0;bottom:0;background:var(--b);border-radius:2px}.mce .ba>u{position:absolute;top:-3px;bottom:-3px;left:50%;width:2px;background:#8d8769}.mce .ba>span{position:absolute;top:16px;transform:translateX(-50%);font-size:23px;color:#5d6154}.mce .ba>span.on{color:#ffd05e;filter:drop-shadow(0 0 5px #ffb93a88)}
-.mce .za{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;padding:8px 10px;border-radius:4px;background:#0000002e;min-height:64px}.mce .za .im,.mce .za>svg{width:46px;height:46px;font-size:38px;color:#c4ae68}.mce .za b{font:400 17px/1.1 'Russo One';color:#efe2b3}.mce .za small{display:block;font:15px 'PT Mono';color:#b3a67f}.mce .za .bt{min-height:40px;padding:0 15px;font-size:17px}
+.mct.sta{grid-template-columns:repeat(5,1fr);align-content:start}.mcb{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;min-height:250px}.mcb>svg{font-size:66px;color:var(--t2)}.mcb h3{font-size:21px;color:var(--t1)}.mcb p{font:16px/1.15 'PT Sans Narrow';font-weight:700;color:var(--t2);min-height:37px}.mcb small{font:14px 'PT Mono';color:var(--t3)}.mcb .fz{display:grid;gap:5px;width:100%}.mcb .fz>div{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 9px;border-radius:3px;background:#0000002e;min-height:44px}.mcb .fz b{font:400 15px 'Russo One';color:var(--t2);text-align:left}.mcb .fz span{display:flex;gap:7px;flex:none}.mcb .fz u{text-decoration:none;display:flex;align-items:center;gap:3px;font:15px 'Russo One';color:var(--t2)}.mcb .fz .im{width:29px;height:29px}.mcb .bt{margin-top:auto;width:100%;font-size:17px}
+.mcf{display:flex;gap:4px;width:100%}.mcf i{flex:1;height:8px;border-radius:2px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);overflow:hidden}.mcf i u{display:block;height:100%;background:#e0a83c}.mcf i.ok u{background:#a9c85a}
+.mcw{grid-column:1/-1;display:grid;gap:9px}.mcw>div{display:grid;grid-template-columns:56px 1.1fr 2fr auto;gap:16px;align-items:center}.mcw>div>svg{font-size:50px;color:var(--zar)}.mcw h3{font-size:21px;color:var(--t1)}.mcw .ce{display:flex;flex-wrap:wrap;gap:6px 14px}.mcw .ce>span{display:flex;align-items:center;gap:6px;font:17px 'Russo One';color:var(--t1)}.mcw .ce .im{width:34px;height:34px}.mcw .ce .no{color:var(--zle)}
+.mct.fra{grid-template-columns:repeat(3,1fr);align-content:start}.mce{display:flex;flex-direction:column;gap:10px}.mce{min-height:318px;justify-content:space-between}.mce .to{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:15px;align-items:start}.mce .to .por{width:104px;height:130px;border-radius:3px;box-shadow:0 0 0 2px var(--b),0 3px 9px #0009;filter:saturate(.85)}.mce h3{font-size:20px;color:var(--t1);display:flex;gap:9px;align-items:center;margin:4px 0 7px}.mce h3 svg{font-size:27px;color:var(--b)}.mce .to small{display:block;font:16px/1.2 'PT Sans Narrow';font-weight:700;color:var(--t2);margin-top:5px}.mce .to small+small{color:var(--t3)}.mce .to b{font:400 26px 'Russo One';color:var(--t0)}
+.mce .ba{position:relative;height:12px;border-radius:2px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);margin:2px 0 26px}.mce .ba>i{position:absolute;top:0;bottom:0;background:var(--b);border-radius:2px}.mce .ba>u{position:absolute;top:-3px;bottom:-3px;left:50%;width:2px;background:var(--p2)}.mce .ba>span{position:absolute;top:16px;transform:translateX(-50%);font-size:23px;color:var(--t2)}.mce .ba>span.on{color:var(--zar2);filter:drop-shadow(0 0 5px #ffb93a88)}
+.mce .za{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;padding:8px 10px;border-radius:4px;background:#0000002e;min-height:64px}.mce .za .im,.mce .za>svg{width:46px;height:46px;font-size:38px;color:var(--t2)}.mce .za b{font:400 17px/1.1 'Russo One';color:var(--t1)}.mce .za small{display:block;font:15px 'PT Mono';color:#b3a67f}.mce .za .bt{min-height:40px;padding:0 15px;font-size:17px}
 @media(max-width:980px){.mct.mes,.mcd{grid-template-columns:1fr}.mct.fra{grid-template-columns:1fr}.mct.sta{grid-template-columns:repeat(2,1fr)}.mcg{grid-template-columns:repeat(4,1fr)}.mcp{grid-template-columns:1fr}.mc5{grid-template-columns:repeat(3,1fr)}.mch .ho small{display:none}}
 `;
 const TVAR: Record<string, string> = { odbory: 'hornik', armada: 'vojak', koop: 'obchodnik', verici: 'pop', vedci: 'vedkyne', vor: 'zek' };
@@ -76,7 +78,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       const v = Math.round(x[q.id]),
         d = cil[q.id].v - v,
         dob = q.id === 'strach' ? d < 0 : d > 0;
-      return `<div style="--b:${q.bar}" ${T(q.cs, q.t, [...cil[q.id].z.map(([a, b]) => [a, sk(b), (q.id === 'strach' ? b < 0 : b > 0) ? 1 : -1] as any), ['spěje k', String(cil[q.id].v)]])}><div class="h">${ic(q.ic)}${q.cs}<b>${v}</b></div><div class="st"><i style="width:${v}%"></i><u style="left:${cil[q.id].v}%"></u></div>${Math.abs(d) > 4 ? `<span class="sm" style="color:${dob ? '#b9d983' : '#ff9a78'}">${d > 0 ? '▲' : '▼'}</span>` : ''}</div>`;
+      return `<div style="--b:${q.bar}" ${T(q.cs, q.t, [...cil[q.id].z.map(([a, b]) => [a, sk(b), (q.id === 'strach' ? b < 0 : b > 0) ? 1 : -1] as any), ['spěje k', String(cil[q.id].v)]])}><div class="h">${ic(q.ic)}${q.cs}<b>${v}</b></div><div class="st"><i style="width:${v}%"></i><u style="left:${cil[q.id].v}%"></u></div>${Math.abs(d) > 4 ? `<span class="sm" style="color:${dob ? 'var(--dobre)' : 'var(--zle)'}">${d > 0 ? '▲' : '▼'}</span>` : ''}</div>`;
     }).join('');
     const radek = (ok: boolean, i: string, cs: string, pod: string, tl = '', tip = '') =>
       `<div class="mcr ${ok ? 'ok' : ''}" ${tip}>${ic(ok ? 'check' : i)}<div><b>${cs}</b>${pod}</div>${tl}</div>`;
@@ -163,7 +165,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
           'Když proud nestačí, číslo Proud klesá všem.'
         )
       )}</div>
-      <h2 style="margin:13px 0 8px;font-size:19px;color:#d9c98e">Vyhláška</h2><div class="mcy">${VYHLASKY.map(v => `<button class="${c.vyhl === v.id ? 'on' : ''}" data-v="${v.id}" ${T(v.cs, v.plus[0].toUpperCase() + v.plus.slice(1) + '.', [['ale', v.minus, -1], ...CISLA.filter(q => v.c[q.id]).map(q => [q.cs, sk(v.c[q.id]!), (q.id === 'strach' ? v.c[q.id]! < 0 : v.c[q.id]! > 0) ? 1 : -1] as any)] as any, 'Platí jen jedna, změnit jde kdykoliv.')}>${ic(v.ic)}<b>${v.cs}</b><small>${v.plus}</small><em>${v.minus}</em></button>`).join('')}</div></div>`;
+      <h2 style="margin:13px 0 8px;font-size:19px;color:var(--t2)">Vyhláška</h2><div class="mcy">${VYHLASKY.map(v => `<button class="${c.vyhl === v.id ? 'on' : ''}" data-v="${v.id}" ${T(v.cs, v.plus[0].toUpperCase() + v.plus.slice(1) + '.', [['ale', v.minus, -1], ...CISLA.filter(q => v.c[q.id]).map(q => [q.cs, sk(v.c[q.id]!), (q.id === 'strach' ? v.c[q.id]! < 0 : v.c[q.id]! > 0) ? 1 : -1] as any)] as any, 'Platí jen jedna, změnit jde kdykoliv.')}>${ic(v.ic)}<b>${v.cs}</b><small>${v.plus}</small><em>${v.minus}</em></button>`).join('')}</div></div>`;
     }
     return `<div class="mct mes"><div class="mcl"><div class="mcn"><span class="lm ${sv ? 'on' : ''}">${ic('bulb')}</span><div><h2>${C.cs}</h2><em>${KRAJ[C.kraj].cs}${M.jeHlavni(m) ? ', hlavní město' : ''}</em></div><div class="ot">${
       L.length > 1
@@ -196,10 +198,10 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
   const problem = (p: ProbS | undefined, tu: boolean, sv = true) => {
     if (!p && sv) {
       const L = rady(tu, 7);
-      return `<div class="pp mcq mra"><h3>${L ? 'Co by lidem pomohlo' : 'Lidem nic nechybí'}</h3>${L || `<div class="mck" style="color:#7a6842">${ic('check')}Tohle město žije.</div>`}</div>`;
+      return `<div class="pp mcq mra"><h3>${L ? 'Co by lidem pomohlo' : 'Lidem nic nechybí'}</h3>${L || `<div class="mck" style="color:#b3a37d">${ic('check')}Tohle město žije.</div>`}</div>`;
     }
     if (!p)
-      return `<div class="pp mcq" style="flex:1"><div class="mck" style="color:#7a6842">${`${ic('people')}Lidi tě tu neznají.<br>Přijdou, až rozsvítíš.`}</div></div>`;
+      return `<div class="pp mcq" style="flex:1"><div class="mck" style="color:#b3a37d">${`${ic('people')}Lidi tě tu neznají.<br>Přijdou, až rozsvítíš.`}</div></div>`;
     const D = PROBL[p.id];
     if (p.jak)
       return `<div class="pp mcq" style="flex:1"><div class="to">${ic(D.ic)}<div><h3>${D.cs}</h3><p>${p.jak === 'sila' ? D.sila[3] : p.jak === 'obchod' ? D.obchod[2] : D.tech[4]}</p></div></div><div class="mvy">${ic('check')}Vyřešeno</div><div class="mra">${rady(tu, 4)}</div></div>`;
@@ -218,7 +220,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       R.obchod.zbo.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1] as any),
       R.obchod.ne
     )}>${ic('scales')}<b>${R.obchod.cs}</b><span class="ce">${ceny(R.obchod.zbo, R.obchod.rub)}</span></button>
-    <button data-r="tech" ${t.ne ? 'data-off="1"' : ''} ${T(t.cs, 'Cesta technikou, na hodinu a půl. Když se nepovede, půlka materiálu je pryč.', [[DOV[nej].cs, `${Math.round(Math.max(S.dov[nej], ...S.parta.map(q => q.dov?.[nej] || 0)))} z ${t.min}`, S.dov[nej] >= t.min ? 1 : -1], ...t.zbo.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1])] as any, t.ne)}>${ic('gears')}<b>${t.cs}</b><span class="ce">${ceny(t.zbo)}</span><span class="sa">${pct(t.sance)}</span></button></div>${tu ? '' : `<small style="font:15px 'PT Mono';color:#7a6842">Na místě by to bylo levnější.</small>`}${jeste ? `<div class="mra"><h4>Co ještě by pomohlo</h4>${jeste}</div>` : ''}</div>`;
+    <button data-r="tech" ${t.ne ? 'data-off="1"' : ''} ${T(t.cs, 'Cesta technikou, na hodinu a půl. Když se nepovede, půlka materiálu je pryč.', [[DOV[nej].cs, `${Math.round(Math.max(S.dov[nej], ...S.parta.map(q => q.dov?.[nej] || 0)))} z ${t.min}`, S.dov[nej] >= t.min ? 1 : -1], ...t.zbo.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1])] as any, t.ne)}>${ic('gears')}<b>${t.cs}</b><span class="ce">${ceny(t.zbo)}</span><span class="sa">${pct(t.sance)}</span></button></div>${tu ? '' : `<small style="font:15px 'PT Mono';color:#b3a37d">Na místě by to bylo levnější.</small>`}${jeste ? `<div class="mra"><h4>Co ještě by pomohlo</h4>${jeste}</div>` : ''}</div>`;
   };
   const jine = (m0: string) => {
     const L = M.zijeProblem().filter(p => p.m !== m0);
@@ -228,7 +230,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
   };
   // ——— Svaz ———
   const svaz = () => {
-    const dl = KRAJE.map(k => {
+    const dl = KRAJE_SVAZU.map(k => {
       const s = M.krajStav(k.id),
         D = DAR[k.id];
       return `<div class="${s.cely ? 'cel' : ''} ${s.sviti ? 'lit' : ''}" data-k="${k.id}" ${T(
@@ -246,11 +248,32 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
         'Klik ukáže kraj na mapě.'
       )}><i class="tv"></i><b${k.cs.length > 14 ? ' style="font-size:13.5px"' : ''}>${k.cs}</b><div class="ri">${s.sviti}/${s.z}<span class="c"><span class="${s.hlavni ? 'y' : ''}">${ic('star')}</span><span class="${s.pan ? '' : 'r'}">${ic('crown')}</span>${s.cely ? `<span class="y">${ic(D.ic)}</span>` : ''}</span></div></div>`;
     }).join('');
-    return `<div class="mct sva"><div class="mcg">${dl}</div><div class="mcd"><div class="dk">${plan()}</div><div class="dk mco">${osady()}</div></div></div>`;
+    return `<div class="mct sva"><div class="mcg">${dl}</div><div class="mcd">${okraj()}<div class="dk">${plan()}</div><div class="dk mco">${osady()}</div></div></div>`;
+  };
+  /** Okraj světla: co zhaslo a na co tma sahá. Klik nabídne, co s tím. */
+  const okraj = () => {
+    const L = ohrozene();
+    return L.length
+      ? `<div class="dk"><div class="mcs">${L.map(
+          o =>
+            `<div class="mcr" style="cursor:pointer" data-tma="${o.m}" ${T(
+              MESTO[o.m].cs,
+              o.stav === 'tma'
+                ? 'Tma. Světlo jde vrátit levněji než poprvé.'
+                : o.jen
+                  ? 'Lampy cukají. Zhasnout ale nezhasnou.'
+                  : 'Sahá sem tma. Dá se podržet.',
+              [
+                ['posílá ji', o.jm],
+                [o.stav === 'tma' ? 'samo se vrátí' : 'přijde', `za ${o.za} ${o.za === 1 ? 'noc' : o.za && o.za < 5 ? 'noci' : 'nocí'}`]
+              ] as any
+            )}>${ic(o.stav === 'tma' ? 'moon' : 'bulb')}<div><b>${MESTO[o.m].cs}</b><small>${o.stav === 'tma' ? (o.op ? 'opravář je na cestě' : 'tma') : o.p >= 100 ? 'vydrží' : slovoT(o.p)}</small></div></div>`
+        ).join('')}</div></div>`
+      : '';
   };
   /** Co už daly kraje, které svítí celé. */
   const dary = () =>
-    `<div class="mdr">${KRAJE.map(k => {
+    `<div class="mdr">${KRAJE_SVAZU.map(k => {
       const D = DAR[k.id],
         ma = !!S.moc.kraje[k.id];
       return `<span class="${ma ? 'ma' : ''}" ${T(D.cs, D.t + '.', [[k.cs, ma ? 'svítí celý' : 'zatím ne', ma ? 1 : -1]] as any)}>${ic(D.ic)}</span>`;
@@ -261,13 +284,13 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       h = (k: string) => PLANY5.find(q => q.hacek[0] === k)!.hacek;
     if (p) {
       const zb = 28 - p.den;
-      return `<div class="mcx">${ic(p.P.ic)}<h2>${p.P.cs}</h2><div class="li"><i style="width:${(p.ma / p.n) * 100}%"></i><span>${p.P.cil.replace('{n}', String(p.n))}: ${p.ma} z ${p.n}</span></div><div class="hk">${S.moc.hacky.map(k => `<span class="z">${ic(h(k)[1])}${h(k)[2]}</span>`).join('')}<span class="d">${ic(p.P.dar[1])}${p.P.dar[2]}</span><span style="color:#d9c98e" ${T('Předčasně', 'Splň plán do 28 dní a dostaneš i bod vlastnosti.')}>${ic('clock')}${zb > 0 ? `předčasně ještě ${dni(zb)}` : 'na čas už to není'}</span></div><button class="bt vzdp" data-vzdat ${T('Vzdát plán', 'Háčky zmizí, dar nepřijde. Pak si vybereš jiný.')}>${ic('x')}${vzdat ? 'Opravdu vzdát?' : 'Vzdát'}</button></div>${dary()}`;
+      return `<div class="mcx">${ic(p.P.ic)}<h2>${p.P.cs}</h2><div class="li"><i style="width:${(p.ma / p.n) * 100}%"></i><span>${p.P.cil.replace('{n}', String(p.n))}: ${p.ma} z ${p.n}</span></div><div class="hk">${S.moc.hacky.map(k => `<span class="z">${ic(h(k)[1])}${h(k)[2]}</span>`).join('')}<span class="d">${ic(p.P.dar[1])}${p.P.dar[2]}</span><span style="color:var(--t2)" ${T('Předčasně', 'Splň plán do 28 dní a dostaneš i bod vlastnosti.')}>${ic('clock')}${zb > 0 ? `předčasně ještě ${dni(zb)}` : 'na čas už to není'}</span></div><button class="bt vzdp" data-vzdat ${T('Vzdát plán', 'Háčky zmizí, dar nepřijde. Pak si vybereš jiný.')}>${ic('x')}${vzdat ? 'Opravdu vzdát?' : 'Vzdát'}</button></div>${dary()}`;
     }
     if (!M.petiletkaJde()) {
       const n = M.krajuCelych();
       return `<div class="mcx" style="opacity:.8">${ic('petiletka')}<h2>PĚTILETKA</h2><div class="li"><i style="width:${(n / M.PET_KRAJU) * 100}%"></i><span>${n} z ${M.PET_KRAJU} celých krajů</span></div><div class="hk"><span>Pak si začneš plánovat celou zemi.</span></div></div>${dary()}`;
     }
-    return `<h2 style="font-size:20px;color:#f3e4b0;margin-bottom:9px">Pětiletka ${S.moc.hot.length + 1}: vyber plán</h2><div class="mcp">${M.nabidka()
+    return `<h2 style="font-size:20px;color:var(--t1);margin-bottom:9px">Pětiletka ${S.moc.hot.length + 1}: vyber plán</h2><div class="mcp">${M.nabidka()
       .map(id => {
         const P = P5[id],
           na = M.hackyNavic(id);
@@ -280,40 +303,28 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       .join('')}</div>`;
   };
   const osady = () => {
-    const L = Object.entries(S.moc.osady),
-      ne = M.osadaNe(G),
-      zde = jeMale(S.city) && !M.osada(S.city);
-    let o = `<h2 style="font-size:19px;color:#d9c98e">Osady ${L.length || ''}</h2>`;
-    if (zde) {
-      const mm = misto(S.city) as Male,
-        ma = M.mamNa(M.CENA_OSADY);
-      o += `<div class="mcr">${ic('stan')}<div><b>${mm.cs}</b><small>${ne || 'pošli někoho z party, nebo najmi'}</small></div>${
+    const L = O.osady(),
+      ne = O.osadaNe(G),
+      zde = jeMale(S.city) && !O.osada(S.city),
+      ma = O.mamNaOsadu();
+    let o = `<h2 style="font-size:19px;color:var(--t2)">Osady ${L.length || ''}</h2>`;
+    if (zde)
+      o += `<div class="mcr">${ic('stan')}<div><b>${misto(S.city)!.cs}</b><small>${ne || 'nech tu lidi, správce se najde'}</small></div>${
         ne
           ? ''
-          : `<button class="bt" data-o="ja" ${ma && S.rub >= M.NAJEM ? '' : 'disabled'} ${T(
-              'Najmout lidi',
-              `${M.NAJEM} ₽ a materiál.`,
-              M.CENA_OSADY.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1] as any)
-            )}>${M.NAJEM} ₽</button>`
+          : `<button class="bt" data-o="1" ${ma ? '' : 'disabled '}${T(
+              'Založit osadu',
+              'Zůstanou tu lidé a co vyrobí, pošlou domů.',
+              O.CENA_OSADY.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1] as any)
+            )}>Založit</button>`
       }</div>`;
-      if (!ne)
-        o += S.parta
-          .map(
-            (q, i) =>
-              `<div class="mcr">${ic('hand')}<div><b>${q.name}</b><small>zůstane tu a dá o čtvrtinu víc</small></div><button class="bt" data-o="${i}" ${ma ? '' : 'disabled '}${T(
-                'Usadit',
-                ma ? 'Zůstane tu natrvalo.' : 'Chybí materiál.',
-                M.CENA_OSADY.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1] as any)
-              )}>Usadit</button></div>`
-          )
-          .join('');
+    for (const id of L) {
+      const v = O.vynosOsady(id),
+        mm = misto(id);
+      if (!mm) continue;
+      o += `<div class="mcr ok" ${T(mm.cs, `Vede ji ${O.osada(id).kdo}. Jednou za týden pošle zprávu.`, v ? [[ITEMS[v[0]].cs, v[1] + ' denně', 1]] : [])}>${ic(jeMale(id) ? DRUH[(mm as Male).typ].ic || 'stan' : 'home')}<div><b>${mm.cs}</b><small>${v ? ITEMS[v[0]].cs.toLowerCase() + ' ' + v[1] + ' denně' : 'dvůr a sklad'}</small></div></div>`;
     }
-    for (const [id, q] of L) {
-      const v = M.vynosOsady(id),
-        mm = misto(id) as Male;
-      o += `<div class="mcr ${q.nouze ? 'no' : 'ok'}" ${T(mm.cs, q.nouze ? 'Volají o pomoc. Za pár dní odejdou.' : 'Každé ráno pošlou, co vyrobí.', v ? [[ITEMS[v[0]].cs, v[1] + ' denně', 1]] : [])}>${ic(q.nouze ? 'threat' : DRUH[mm.typ].ic || 'stan')}<div><b>${mm.cs}</b><small>${q.nouze ? 'volají o pomoc' : v ? `${v[1]}× ${ITEMS[v[0]].cs.toLowerCase()} denně` : ''}</small></div>${q.nouze ? `<button class="bt r" data-n="${id}" ${S.rub >= M.cenaPomoci() ? '' : 'disabled'}>${M.cenaPomoci()} ₽</button>` : ''}</div>`;
-    }
-    if (!L.length && !zde) o += `<div class="mck">${ic('stan')}Vyčisti malé místo<br>a nech tam lidi.</div>`;
+    if (!L.length && !zde) o += `<div class="mck">${ic('stan')}Zabydli byt v jiném městě<br>nebo opuštěné místo.</div>`;
     return o;
   };
   // ——— velké stavby ———
@@ -354,9 +365,9 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
             const s = ST5[x.id],
               tu = obecM(S.city) === x.m;
             if (x.hotovo)
-              return `<div class="dk">${ic(s.ic)}<div><h3>${s.cs}</h3><small class="mono">${MESTO[x.m].cs}</small></div><div class="ce"><span style="color:#b9d983">${ic('check')}${s.t}</span></div>${x.id === 'kosmodrom' ? `<button class="bt g" data-rampa>Rampa</button>` : '<span></span>'}</div>`;
+              return `<div class="dk">${ic(s.ic)}<div><h3>${s.cs}</h3><small class="mono">${misto(x.m)!.cs}</small></div><div class="ce"><span style="color:var(--dobre)">${ic('check')}${s.t}</span></div>${x.id === 'kosmodrom' ? `<button class="bt g" data-rampa>Rampa</button>` : '<span></span>'}</div>`;
             const C = M.cenaFaze(s, x.f);
-            return `<div class="dk">${ic(s.ic)}<div><h3>${s.cs}</h3><small class="mono">${MESTO[x.m].cs}: ${s.f[x.f][0].toLowerCase()}</small><div class="mcf" style="margin-top:7px">${s.f.map((_, i) => `<i class="${i < x.f ? 'ok' : ''}"><u style="width:${i < x.f ? 100 : i > x.f ? 0 : x.do ? 100 : (C.reduce((a, [k, n]) => a + Math.min(1, (x.dano[k] || 0) / n), 0) / C.length) * 100}%"></u></i>`).join('')}</div></div>${
+            return `<div class="dk">${ic(s.ic)}<div><h3>${s.cs}</h3><small class="mono">${misto(x.m)!.cs}: ${s.f[x.f][0].toLowerCase()}</small><div class="mcf" style="margin-top:7px">${s.f.map((_, i) => `<i class="${i < x.f ? 'ok' : ''}"><u style="width:${i < x.f ? 100 : i > x.f ? 0 : x.do ? 100 : (C.reduce((a, [k, n]) => a + Math.min(1, (x.dano[k] || 0) / n), 0) / C.length) * 100}%"></u></i>`).join('')}</div></div>${
               x.do
                 ? `<div class="ce"><span>${ic('clock')}Staví se, ještě ${dni(Math.max(1, x.do - dayN()))}</span></div><span></span>`
                 : `<div class="ce">${C.map(
@@ -367,7 +378,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
                       ])}>${im(k)}${x.dano[k] || 0}/${n}</span>`
                   ).join(
                     ''
-                  )}</div><button class="bt g" data-w="${S.moc.st.indexOf(x)}" ${tu && C.some(([k, n]) => (x.dano[k] || 0) < n && poRuce(k) > 0) ? '' : 'disabled'} ${T('Navézt', tu ? 'Vezme, co je ve skladu, v batohu a v autech.' : `Musíš být ve městě ${MESTO[x.m].cs}.`)}>Navézt</button>`
+                  )}</div><button class="bt g" data-w="${S.moc.st.indexOf(x)}" ${tu && C.some(([k, n]) => (x.dano[k] || 0) < n && poRuce(k) > 0) ? '' : 'disabled'} ${T('Navézt', tu ? 'Vezme, co je ve skladu, v batohu a v autech.' : `Musíš být ve městě ${misto(x.m)!.cs}.`)}>Navézt</button>`
             }</div>`;
           }).join('')
         : `<div class="mck" style="display:flex;padding:22px">${ic('jerab')}Zatím se nestaví nic velkého.</div>`
@@ -418,6 +429,12 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       z = x.dataset.z as Zal;
       audio.sfx('paper', { vol: 0.6 });
       return kresli();
+    }
+    if ((x = q('[data-tma]'))) {
+      const o = coSTmou(G, x.dataset.tma!);
+      if (!o) return kresli();
+      ui.close();
+      return void ui.situace(o as any, 'mesto');
     }
     if ((x = q('[data-m]'))) {
       m = x.dataset.m!;
@@ -501,19 +518,12 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       return kresli();
     }
     if ((x = q('[data-o]'))) {
-      if (x.disabled) return;
-      const o = x.dataset.o!;
-      if (M.zalozOsadu(G, o === 'ja' ? null : S.parta[+o])) {
+      if (!x.disabled && O.zalozOsadu(G)) {
         ui.close();
         ui.banner('Nová osada', misto(S.city)!.cs);
         ui.hud();
       }
       return;
-    }
-    if ((x = q('[data-n]'))) {
-      if (!x.disabled && M.pomozOsade(G, x.dataset.n!)) audio.sfx('trade');
-      ui.hud();
-      return kresli();
     }
     if ((x = q('[data-s]'))) {
       if (x.disabled) return;
@@ -580,6 +590,35 @@ function ukazSidlo(ui: Ui) {
   G.save();
   ui.mapaPlan();
 }
+/** Trafostanice ve městě, které si vzala tma: vymění se pojistka a svítí se dál. */
+function nahodPop(ui: Ui, p: { x: number; z: number }) {
+  const G = ui.G,
+    C = cenaOpravy(obecM(S.city)).slice(1),
+    jde = M.mamNa(C),
+    e = ui.popAt(
+      [p.x, 2, p.z],
+      `<h3>${ic('moon')}Pojistky jsou studené</h3><button class="bt ${jde ? 'g' : ''}" style="width:100%;min-height:48px" ${
+        jde
+          ? T('Vyměnit pojistky', C.map(([i, n]) => ITEMS[i].cs + ' ' + n + '×').join(', ') + ' a půl hodiny práce.')
+          : `disabled ${T('Vyměnit', coChybi(poRuce, C))}`
+      }>${ic('bulb')}Nahodit světlo</button>`,
+      'trafo'
+    );
+  e.querySelector('button')!.addEventListener('click', async ev => {
+    ev.stopPropagation();
+    ui.close();
+    if (!M.mamNa(C)) return;
+    G.lock = true;
+    G.me.play('search');
+    audio.sfx('svar');
+    await ui.busy(1800, 'Měním pojistky');
+    G.lock = false;
+    G.me.play('idle');
+    M.vezmi(C);
+    G.pass(30);
+    void vratScena(G);
+  });
+}
 /** Okénko u trafostanice: oprava, nebo hlavní vypínač. */
 export function trafoPop(ui: Ui, i: number) {
   const G = ui.G,
@@ -591,6 +630,7 @@ export function trafoPop(ui: Ui, i: number) {
     C = M.cenaTrafa(),
     jde = M.mamNa(C);
   if (sviti()) return ui.toast('Bzučí. Město svítí', 'bolt', 1);
+  if (zhaslo(S.city)) return nahodPop(ui, p);
   const e = ui.popAt(
     [p.x, 2, p.z],
     `<h3>${ic('bolt')}Trafostanice ${r.traf.ma} z ${r.traf.chce}</h3><div class="pp" style="padding:10px 12px;margin-bottom:8px;min-width:270px">${
@@ -598,7 +638,7 @@ export function trafoPop(ui: Ui, i: number) {
         ? `<div class="mono" style="font-size:16px">${r.jde ? 'Všechno je připravené.' : 'Bzučí. Ještě chybí:'}</div>${r.jde ? '' : `<div style="font:17px 'Russo One';margin-top:7px;display:grid;gap:4px">${r.traf.ma < r.traf.chce ? `<span>trafostanice ${r.traf.ma} z ${r.traf.chce}</span>` : ''}${r.kw.ma < r.kw.chce ? `<span>proud ${Math.round(r.kw.ma)} z ${r.kw.chce} kW</span>` : ''}${r.pan ? '<span>vládne tu pán kraje</span>' : ''}</div>`}`
         : `<div style="display:flex;gap:14px;flex-wrap:wrap">${C.map(
             ([k, q]) =>
-              `<span style="display:flex;align-items:center;gap:6px;font:18px 'Russo One';${poRuce(k) < q ? 'color:#a32d14' : ''}" ${T(
+              `<span style="display:flex;align-items:center;gap:6px;font:18px 'Russo One';${poRuce(k) < q ? 'color:var(--zle)' : ''}" ${T(
                 ITEMS[k].cs,
                 '',
                 [

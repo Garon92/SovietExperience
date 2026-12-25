@@ -15,13 +15,13 @@ export interface Komin {
 const VS = `attribute vec4 aP; attribute vec3 aS; uniform float uDum; uniform vec3 uViewDir; varying vec2 U; varying float S,K; varying vec3 W;
 void main(){ K=aS.z*(abs(aS.y-uDum)<.5?0.:1.); S=aS.x; U=position.xy; vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
   float k=aP.w*mix(.55,1.,K); W=aP.xyz+R*(U.x+.72)*3.1*k+vec3(0.,U.y*6.6*k,0.)+uViewDir*.35; gl_Position=K<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(W,1.); }`;
-const FS = `uniform sampler2D uNoise,uMask; uniform vec4 uMaskInfo; uniform vec3 uFogCol,uAmb,uP,uViewDir; uniform float uTime,uVitr; varying vec2 U; varying float S,K; varying vec3 W;
+const FS = `uniform sampler2D uNoise,uMask; uniform vec4 uMaskInfo; uniform vec3 uFogCol,uAmb,uP,uViewDir; uniform float uTime,uVitr,uRano; varying vec2 U; varying float S,K; varying vec3 W;
 void main(){ float y=U.y,t=uTime*(.75+uVitr*.9)+S*9.;
-  float ax=-.72+(.95+.5*uVitr)*pow(y,1.55)+(texture2D(uNoise,vec2(S*.37+.1,y*.22-t*.020)).r-.5)*.8*y, hw=.075+.40*pow(y,.85), d=(U.x-ax)/hw;
+  float ax=-.72+(.95*(1.-.85*uRano)+.5*uVitr)*pow(y,1.55)+(texture2D(uNoise,vec2(S*.37+.1,y*.22-t*.020)).r-.5)*.8*y, hw=.075+.40*pow(y,.85), d=(U.x-ax)/hw;
   float n1=texture2D(uNoise,vec2(d*.05+S*.31,y*.36-t*.036)).r, n2=texture2D(uNoise,vec2(d*.11-S*.17,y*.80-t*.080)).r, n3=texture2D(uNoise,vec2(d*.23+S*.53,y*1.9-t*.17)).r;
   /* chomáče: kulaté boule místo rovného pruhu */
   float b2=1.-abs(2.*n2-1.), b3=1.-abs(2.*n3-1.), n=n1*.40+b2*.38+b3*.22, h=1.02-abs(d)+(n1-.5)*1.5*y+(b2-.62)*(.35+1.1*y)+(b3-.62)*(.2+.6*y), a=smoothstep(.0,.42,h);
-  a*=smoothstep(-.004,.03,y+(b3-.5)*.02)*(1.-smoothstep(.46,1.,y+(n1-.5)*.6))*(.96-.30*y)*K;
+  a*=smoothstep(-.004,.03,y+(b3-.5)*.02)*(1.-smoothstep(.46,1.,y+(n1-.5)*.6))*(.96-.30*y*(1.-uRano))*K;
   /* spodek je tmavý od sazí, nahoru se ředí; z boku na chomáče svítí slunce */
   vec3 c=mix(vec3(.040,.040,.043),vec3(.29,.305,.325),smoothstep(0.,.8,y+(n-.6)*.6))*(.18+1.35*n)*(1.+.6*smoothstep(-.2,.9,-d+(b2-.6)*1.6))*uAmb;
   vec4 mk=texture2D(uMask,(W.xz-uMaskInfo.xy)*uMaskInfo.zw); float vis=max(mk.r,mk.g*.5); c=mix(uFogCol+c*.3,c,vis); a*=mix(.55,1.,vis);
@@ -30,6 +30,7 @@ void main(){ float y=U.y,t=uTime*(.75+uVitr*.9)+S*9.;
 export class Kour {
   mesh: THREE.Mesh;
   /** úvodní obrazovka je tmavší než hra a kouř by se na ní ztratil */ jas = 1;
+  /** 0–1: za svítání vzduch stojí a kouř jde rovně vzhůru */ rano = 0;
   private cil: Float32Array;
   private S: THREE.InstancedBufferAttribute;
   private t = 0;
@@ -61,6 +62,7 @@ export class Kour {
         uTime,
         uDum: { value: -1 },
         uVitr: { value: 0 },
+        uRano: { value: 0 },
         uAmb: { value: new THREE.Color(1, 1, 1) }
       },
       vertexShader: VS,
@@ -74,12 +76,13 @@ export class Kour {
       const q = this.e.mood,
         dt = Math.min(0.1, uTime.value - this.t);
       this.t = uTime.value;
-      m.uniforms.uVitr.value = this.e.wind;
+      m.uniforms.uVitr.value = this.e.wind * (1 - this.rano * 0.8);
+      m.uniforms.uRano.value = this.rano;
       // okolní světlo: obloha a slunce, aby kouř ve tmě nesvítil
       m.uniforms.uAmb.value.setHex(q.sky, THREE.LinearSRGBColorSpace).multiplyScalar(q.hemI * 0.34);
       const a = m.uniforms.uAmb.value as THREE.Color;
       a.add(s.setHex(q.sun, THREE.LinearSRGBColorSpace).multiplyScalar(q.sunI * 0.13));
-      a.multiplyScalar(this.jas);
+      a.multiplyScalar(this.jas * (1 + this.rano * 0.45));
       if (dt > 0) this.nabeh(dt);
     };
   }

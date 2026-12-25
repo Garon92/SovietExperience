@@ -7,8 +7,8 @@ import { makeEstate, Estate, Prop } from './estate';
 import { Bld, Win } from './panelak';
 import { skorapka } from './domy3d';
 import { obzor, vodniPlochy } from './obzor';
-import { nastavSezonu, sezona } from './sezona';
-import { addProp } from './props';
+import { nastavSezonu, sezona, SEZ } from './sezona';
+import { addProp, PROPS } from './props';
 import { makeGround } from './ground';
 import { kratery } from './kratery';
 import { Stopy } from '../render/stopy';
@@ -73,8 +73,29 @@ const glowTex = (() => {
     return (t = new THREE.CanvasTexture(c));
   };
 })();
+/** Hotový tvar domu nebo čtverce věcí a to, co se s ním počítá. */
+interface Tvar {
+  g: THREE.BufferGeometry;
+  koure: GB['koure'];
+  wins: Win[];
+}
+/** Tvary naposledy postaveného místa. Když se staví znovu (spravil se dům, přišlo jaro o ulici dál), co zůstalo stejné, se znovu
+ *  nemodeluje: přestavba před očima hráče pak nezadrhne. */
+let pamet = new Map<string, Tvar>();
 export class CityView {
   root = new THREE.Group();
+  private stare = pamet;
+  private tvary = (pamet = new Map<string, Tvar>());
+  private tvar(klic: string, udelej: () => Tvar): Tvar {
+    const k = klic + JSON.stringify(SEZ),
+      t = this.tvary.get(k) || this.stare.get(k) || udelej();
+    this.tvary.set(k, t);
+    return t;
+  }
+  private zapomen(t: THREE.BufferGeometry) {
+    t.dispose();
+    for (const [k, o] of this.tvary) if (o.g === t) this.tvary.delete(k);
+  }
   shells: Shell[] = [];
   ground: THREE.Mesh;
   lit = new Map<string, number>();
@@ -96,28 +117,8 @@ export class CityView {
   ) {
     WU.uSnow.value = 0.4 + 0.27 * s.biome.snow;
     if (s.kraj) nastavSezonu(sezona(s.kraj, s.obd ?? 0));
-    const kom: Komin[] = [];
-    for (const b of s.blds) {
-      const { g, wins } = skorapka(b, s.biome.snow > 0.5),
-        mat = wmat({ snow: s.biome.snow * 0.95, mask: true, occl: true, double: false }),
-        m = new THREE.Mesh(g.build(), mat);
-      m.castShadow = m.receiveShadow = true;
-      m.position.set(b.x, 0, b.dir ? b.z + b.L : b.z);
-      if (b.dir) m.rotation.y = Math.PI / 2;
-      m.updateMatrixWorld();
-      for (const [kx, ky, kz, k, stale] of g.koure) {
-        const p = new THREE.Vector3(kx, ky, kz).applyMatrix4(m.matrixWorld);
-        kom.push({ x: p.x, y: p.y, z: p.z, dum: b.id, sec: clamp(Math.floor(kx / b.secW), 0, b.tpl.length - 1), k, stale });
-      }
-      const w = b.dir ? b.D : b.L,
-        h = b.dir ? b.L : b.D,
-        cap = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, h - 0.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x050608 }));
-      cap.position.set(b.x + w / 2, 0, b.z + h / 2);
-      cap.visible = false;
-      this.root.add(m, cap);
-      this.shells.push({ b, mesh: m, mat, cap, wins });
-      this.mats.push(mat);
-    }
+    this.roomMat.uniforms.uMraz.value = s.biome.snow > 0.3 ? 1 : 0.12;
+    for (const b of s.blds) this.dum(b);
     const cg = new GB(5);
     for (const [x, z, l, d] of s.curbs) cg.at(x, 0, z, g => g.box(d ? 0.22 : l, 0.13, d ? l : 0.22, '#6d6b62', { j: 0.14 }));
     const pm = (this.pm = wmat({ snow: s.biome.snow * 0.8, mask: true, occl: true, stav: true, double: true }));
@@ -130,7 +131,7 @@ export class CityView {
     for (const k of new Set(s.props.map(p => this.chk(p)))) this.chunk(k);
     if (s.gen === 2) this.root.add(obzor(s, e.q));
     else this.les();
-    this.kour = new Kour(e, kom);
+    this.kour = new Kour(e, [...this.kominy, ...this.roury()]);
     this.root.add(this.kour.mesh);
     this.ground = makeGround(s.splat, s.biome, s.gen === 2 ? vodniPlochy(s) : [], s.led, s.kratery);
     this.root.add(this.ground, this.litRoot);
@@ -147,11 +148,71 @@ export class CityView {
     this.maskTex.magFilter = this.maskTex.minFilter = THREE.LinearFilter;
     WU.uMask.value = this.maskTex;
     WU.uMaskInfo.value.set(0, 0, 1 / s.w, 1 / s.h);
-    this.trail = new Stopy(s.w, s.h, [6, 12, 24][e.q]);
+    // město s novými čtvrtěmi je dlouhé: textura stop se do karty musí vejít
+    this.trail = new Stopy(s.w, s.h, Math.min([6, 12, 24][e.q], 8000 / Math.max(s.w, s.h)));
     this.trail.clear(e.r);
     WU.uTrail.value = this.trail.rt.texture;
     e.trail = this.trail;
     this.old();
+    this.stare = new Map();
+  }
+  private kominy: Komin[] = [];
+  /** Panelák bez komína: kouří se z plechové roury, kterou vedle vchodu přidělali ti, kdo spravili topení. */
+  private roury(): Komin[] {
+    return this.s.props
+      .filter(p => p.kour && !p.off)
+      .map(p => ({ x: p.x, y: PROPS[p.k].h - 0.1, z: p.z, dum: p.kour![0], sec: p.kour![1], k: 0.8, stale: true }));
+  }
+  /** Postaví skořápku domu a zapíše, odkud se z něj kouří. */
+  private dum(b: Bld) {
+    // z domu, kterému se teprve kopou základy, ještě není co vidět
+    if (b.floors < 1) return;
+    const s = this.s,
+      zima = s.biome.snow > 0.5,
+      { g, koure, wins } = this.tvar('dum' + zima + JSON.stringify(b), () => {
+        const { g, wins } = skorapka(b, zima);
+        return { g: g.build(), koure: g.koure, wins };
+      }),
+      mat = wmat({ snow: s.biome.snow * 0.95, mask: true, occl: true, double: false }),
+      m = new THREE.Mesh(g, mat);
+    m.castShadow = m.receiveShadow = true;
+    m.position.set(b.x, 0, b.dir ? b.z + b.L : b.z);
+    if (b.dir) m.rotation.y = Math.PI / 2;
+    m.updateMatrixWorld();
+    for (const [kx, ky, kz, k, stale] of koure) {
+      const p = new THREE.Vector3(kx, ky, kz).applyMatrix4(m.matrixWorld);
+      this.kominy.push({ x: p.x, y: p.y, z: p.z, dum: b.id, sec: clamp(Math.floor(kx / b.secW), 0, b.tpl.length - 1), k, stale });
+    }
+    const w = b.dir ? b.D : b.L,
+      h = b.dir ? b.L : b.D,
+      cap = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, h - 0.1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x050608 }));
+    cap.position.set(b.x + w / 2, 0, b.z + h / 2);
+    cap.visible = false;
+    this.root.add(m, cap);
+    this.shells.push({ b, mesh: m, mat, cap, wins });
+    this.mats.push(mat);
+  }
+  /** Domy, které od minula vypadají jinak (hráč je opravil, někdo se nastěhoval), se postaví znovu. Okna a kouř potom rozsvítí `lit()`. */
+  prestav(L: Bld[]) {
+    for (const b of L) {
+      const i = this.shells.findIndex(q => q.b === b);
+      if (i < 0) continue;
+      const [q] = this.shells.splice(i, 1);
+      for (const o of [q.mesh, q.cap]) {
+        o.removeFromParent();
+        this.zapomen(o.geometry);
+      }
+      q.mat.dispose();
+      (q.cap.material as THREE.Material).dispose();
+      this.mats.splice(this.mats.indexOf(q.mat), 1);
+      this.kominy = this.kominy.filter(k => k.dum !== b.id);
+      this.dum(b);
+    }
+    this.kour.mesh.removeFromParent();
+    this.kour.mesh.geometry.dispose();
+    (this.kour.mesh.material as THREE.Material).dispose();
+    this.kour = new Kour(this.e, [...this.kominy, ...this.roury()]);
+    this.root.add(this.kour.mesh);
   }
   /** Les kolem města první generace. */
   private les() {
@@ -209,6 +270,11 @@ export class CityView {
     const s = this.s,
       r = rng(s.seed ^ 0x570b),
       E = s.entries;
+    // kudy se chodí každý den, tam je sníh udusaný
+    if (s.biome.snow >= 0.4)
+      for (const L of s.cesty || [])
+        for (let i = 1; i < L.length; i++)
+          for (const o of [-0.28, 0.28]) this.trail.rut(L[i - 1][0] + o, L[i - 1][1] - o, L[i][0] + o, L[i][1] - o, 0.95, 1);
     if (s.biome.snow < 0.4 || E.length < 2) return;
     for (const [x0, z0, x1, z1] of s.roads) {
       const v = x1 - x0 < z1 - z0;
@@ -241,27 +307,29 @@ export class CityView {
     const o = this.chunks.get(k);
     if (o) {
       o.removeFromParent();
-      o.geometry.dispose();
+      this.zapomen(o.geometry);
       this.chunks.delete(k);
     }
-    let g: GB | null = null;
-    for (const p of this.s.props) {
-      if (p.off || this.chk(p) !== k) continue;
-      g ||= new GB(p.seed);
-      g.r = rng(p.seed);
-      g.at(
-        p.x,
-        0,
-        p.z,
-        g => {
-          if (p.s) g.s(p.s);
-          addProp(g, p.k, p.seed, { on: p.on, broken: p.broken, txt: p.txt });
-        },
-        p.ry
-      );
-    }
-    if (!g) return;
-    const m = new THREE.Mesh(g.build(), this.pm);
+    const L = this.s.props.filter(p => !p.off && this.chk(p) === k);
+    if (!L.length) return;
+    const { g } = this.tvar(L.map(p => [p.k, p.x, p.z, p.ry, p.s, p.seed, p.on, p.broken, p.txt].join()).join(';'), () => {
+        const g = new GB(L[0].seed);
+        for (const p of L) {
+          g.r = rng(p.seed);
+          g.at(
+            p.x,
+            0,
+            p.z,
+            g => {
+              if (p.s) g.s(p.s);
+              addProp(g, p.k, p.seed, { on: p.on, broken: p.broken, txt: p.txt });
+            },
+            p.ry
+          );
+        }
+        return { g: g.build(), koure: [], wins: [] };
+      }),
+      m = new THREE.Mesh(g, this.pm);
     m.castShadow = m.receiveShadow = true;
     this.root.add(m);
     this.chunks.set(k, m);
@@ -394,6 +462,10 @@ export class CityView {
       }
     }
     this.cut(this.cutId, this.cutY);
+  }
+  /** Světla v oknech jednoho domu; pohled z očí si je půjčuje na své jeviště. */
+  svetla(dum: number) {
+    return this.litG.get(dum);
   }
   /** Neony, žárovky nad vchody a majáčky na střechách: kterému domu jde proud. */
   proud(jde: (dum: number) => boolean) {

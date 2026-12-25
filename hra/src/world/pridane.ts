@@ -1,5 +1,6 @@
 // Věci přidané do hotového města: trafostanice, co zůstalo po vyřešených problémech, velké stavby a rozsvícené lampy.
 // Rozvržení města se tím nemění: hledá se volné místo a nové věci jdou vždycky až na konec seznamu.
+import { vTrati } from './trat-mesta';
 import type { Estate, Prop } from './estate';
 import { PROPS, LIGHTS, propBox } from './props';
 import type { PropKind, PropDef } from './props';
@@ -35,7 +36,7 @@ export function najdiMisto(
         c = X + w + 1,
         e = Z + h + 1;
       if (a < 2 || b < 2 || c > E.w - 2 || e > E.h - 2 || o.vyhni?.(X + w / 2, Z + h / 2)) return false;
-      if (kryje(E.roads, a, b, c, e) || kryje(E.voda, a, b, c, e) || kryje(E.koleje, a - 1, b - 1, c + 1, e + 1)) return false;
+      if (kryje(E.roads, a, b, c, e) || kryje(E.voda, a, b, c, e) || kryje(E.koleje, a - 1, b - 1, c + 1, e + 1) || vTrati(E, a, b, c, e)) return false;
       for (let z = b; z < e; z++) for (let x = a; x < c; x++) if (L.solid[L.i(x, z)]) return false;
       if (E.entries.some(q => Math.abs(q.out[0] - X - w / 2) < w / 2 + 4 && Math.abs(q.out[1] - Z - h / 2) < h / 2 + 4)) return false;
       if (E.heaps.some(q => X < q.x + 5 && X + w > q.x - 2 && Z < q.z + 5 && Z + h > q.z - 2)) return false;
@@ -58,9 +59,9 @@ export function najdiMisto(
   return null;
 }
 /** Přidá věc: zabere místo, zapne lampu, dá se prohledat. Vrací její pořadí. */
-export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { on?: boolean } = {}): number {
+export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { on?: boolean; sta?: boolean } = {}): number {
   const d = PROPS[k as PropKind] as PropDef,
-    p: Prop = { k: k as PropKind, x, z, ry, seed: (hash(k + x + '/' + z) % 1e9) + 1, on: o.on } as Prop,
+    p: Prop = { k: k as PropKind, x, z, ry, seed: (hash(k + x + '/' + z) % 1e9) + 1, on: o.on, ...(o.sta ? { sta: true } : {}) } as Prop,
     { x: a, z: b, w, h } = propBox(p),
     L = E.lvl;
   if (d.solid)
@@ -118,7 +119,7 @@ const bezSvetla = (E: Estate, p: Prop) => {
 };
 /** Sudy a ohniště zapálí, nebo je nechá vyhasnout. Vrátí ty, u kterých se něco změnilo. */
 export function ohne(E: Estate, hori: boolean): Prop[] {
-  const L = E.props.filter(p => (p.k === 'barel' || p.k === 'ohniste') && !p.off && p.on !== hori);
+  const L = E.props.filter(p => (p.k === 'barel' || p.k === 'ohniste') && !p.off && !p.zhasle && p.on !== hori);
   for (const p of L) {
     bezSvetla(E, p);
     p.on = hori;
@@ -127,14 +128,23 @@ export function ohne(E: Estate, hori: boolean): Prop[] {
   E.ohen = hori;
   return L;
 }
+/** O tenhle oheň se nikdo nestará. */
+export function vyhasni(E: Estate, p: Prop) {
+  bezSvetla(E, p);
+  p.on = false;
+  p.zhasle = true;
+}
+/** Hráč ho rozdělal. */
+export function rozdelej(E: Estate, p: Prop) {
+  delete p.zhasle;
+  p.on = true;
+  svetlo(E, p);
+}
 /** Bez proudu zhasne všechno, co nehoří ohněm. Město pak vypadá tak, jak ho ukazuje mapa. */
 export function zhasni(E: Estate) {
   for (const p of E.props) {
-    if (!LAMPY.has(p.k)) continue;
-    if (p.on) {
-      bezSvetla(E, p);
-      p.byl = true;
-    }
+    if (!LAMPY.has(p.k) || p.vl) continue;
+    if (p.on) zhasniLampu(E, p);
     p.on = false;
   }
 }
@@ -144,13 +154,21 @@ export const zhasnute = (E: Estate, x: number, z: number): Prop[] =>
     // ingoty se s proudem rozžhaví jen ty čerstvé, ostatní jsou dávno studené
     .filter(p => LAMPY.has(p.k) && !p.on && !p.off && (p.byl || (!p.broken && (p.k as string) !== 'ingoty')))
     .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+/** Svítící lampy na proud, od nejbližší k danému bodu. */
+export const sviticiLampy = (E: Estate, x: number, z: number): Prop[] =>
+  E.props.filter(p => LAMPY.has(p.k) && p.on && !p.off).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+export function zhasniLampu(E: Estate, p: Prop) {
+  bezSvetla(E, p);
+  p.on = false;
+  p.byl = true;
+}
 export function rozsvitLampu(E: Estate, p: Prop) {
   p.on = true;
   svetlo(E, p);
 }
 /** Naskočí celé město. Když chybí proud, svítí jen každá druhá lampa. */
 export const rozsvitVse = (E: Estate, stav?: Stav) => zhasnute(E, 0, 0).forEach((p, i) => (!stav || stav.proud >= 30 || i % 2) && rozsvitLampu(E, p));
-const stred = (E: Estate): P2 => {
+export const stred = (E: Estate): P2 => {
   const s = E.spots.find(q => q.t === 'trh');
   return s ? [s.x, s.z] : [E.w / 2, E.h / 2];
 };
@@ -195,7 +213,8 @@ export function dopln(
     dvur = (x: number, z: number) => !!domov && Math.hypot(x - domov[0], z - domov[1]) < 37;
   // utajený objekt má vlastní zdroj, ten svítí pořád
   E.sviti = o.sviti || E.typ === 'objekt';
-  if (!E.sviti) zhasni(E);
+  // místo za hlasem svítí tak, jak se tam zrovna žije
+  if (!E.sviti && !E.vlastni) zhasni(E);
   E.trafo = [];
   if (o.trafa) {
     // co už stojí v zástavbě, se použije; zbytek dostane místo mimo dvůr
@@ -227,7 +246,7 @@ export function dopln(
     });
   }
   // pitná voda musí být v každém městě, i když není sníh ani proud
-  if (!E.props.some(p => (p.k as string) === 'studna' && !p.off)) {
+  if (!E.vlastni && !E.props.some(p => (p.k as string) === 'studna' && !p.off)) {
     const [x, z] = stred(E),
       p = najdiMisto(E, 'kolonka', x - 6, z + 4, { vyhni: dvur, max: 60 });
     if (p) pridej(E, 'kolonka', p[0], p[1]);

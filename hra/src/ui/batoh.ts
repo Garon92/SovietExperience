@@ -1,6 +1,7 @@
 // Batoh a výbava: vlevo co neseš, doma vedle toho sklad, vpravo živá postava s místy na oblečení.
 // Klik = podrobnosti, dvojklik nebo pravé tlačítko = hned použít či obléct, tažení = kamkoli.
 // Shift + klik přendá celou hromádku, Shift + pravé tlačítko jeden kus; stejně to platí ve všech oknech s věcmi.
+import { dojem, DOJEM } from '../game/dojem';
 import { ucinkyJidla, jidloZ } from '../game/hrnec';
 import { venkuVydrzi } from '../game/pravidla';
 import type { Ui } from './ui';
@@ -20,28 +21,30 @@ import { jdeRozebrat, kPlanu, rozeber, zbytky } from '../game/dilna';
 import { druhVeci } from '../data/dilna';
 import { Figura } from './figura';
 import { audio } from '../audio/audio';
+import { titul } from '../game/smery';
 
 export const BATCSS = `
 .btv{width:min(1240px,calc(100vw - 40px));height:min(720px,calc(100vh - 60px));display:grid;grid-template-columns:minmax(0,1fr) 356px;grid-template-rows:auto minmax(0,1fr) 116px;gap:10px 12px}
-.vyh{grid-column:1/3;display:flex;align-items:center;gap:6px;padding-right:38px}.vyh .tb{min-height:38px}.vyh .tb small{font:12px 'PT Mono';opacity:.75;margin-left:2px}.vyh .raz{margin-left:auto;color:#c9bd93;background:#22261e;box-shadow:inset 0 0 0 1px #4d5444}.vyh input{width:160px;height:38px;border-radius:3px;border:0;background:#0d0f0b;color:#efe2b8;font:16px 'PT Mono';padding:0 12px;box-shadow:inset 0 0 0 1px #4d5444;user-select:text}.vyh input::placeholder{color:#7f785f}
+.vyhl{grid-column:1/3;display:flex;align-items:center;gap:6px;padding-right:38px}.vyhl .tb{min-height:38px}.vyhl .tb small{font:12px 'PT Mono';opacity:.75;margin-left:2px}.vyhl .raz{margin-left:auto;color:var(--t2);background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2)}.vyhl input{width:160px;height:38px;border-radius:3px;border:0;background:var(--p0);color:var(--t1);font:16px 'PT Mono';padding:0 12px;box-shadow:inset 0 0 0 1px var(--l2);user-select:text}.vyhl input::placeholder{color:var(--t3)}
 .btl{display:grid;grid-template-columns:1fr;gap:12px;min-height:0}.btl.dva{grid-template-columns:1fr 1fr}
-.vyp{display:flex;flex-direction:column;border-radius:3px;padding:10px 12px;min-height:0;min-width:0;transition:box-shadow .12s}.vyp.cil{box-shadow:inset 0 0 0 3px #7d9a3a,inset 0 0 40px #4a34149c}
-.vyp h3{display:flex;align-items:center;gap:8px;font-size:18px;color:#3a2611;margin-bottom:8px}.vyp h3 svg{font-size:22px;color:#6b2a1c}.vyp h3 .bt{min-height:32px;padding:3px 11px;font-size:13px}.vyp h3 .bt svg{font-size:18px;color:inherit}.vyp h3 .srv{margin-left:auto;display:flex;gap:5px;align-items:center}.vyp h3 .tb{min-height:32px;padding:4px 9px;font-size:13px;display:flex;gap:6px;align-items:center}.vyp h3 .tb svg{font-size:17px;color:inherit}
-.vym .nos{position:absolute;left:3px;top:2px;display:flex;align-items:center;gap:1px;font:12px 'Russo One';color:#2f4a14;text-shadow:0 0 3px #e4d4a4,0 0 3px #e4d4a4}.vym .nos.m{color:#a3301c}.vym .nos svg{font-size:11px}
+.vyp{display:flex;flex-direction:column;border-radius:3px;padding:10px 12px;min-height:0;min-width:0;transition:box-shadow .12s}.vyp.cil{box-shadow:inset 0 0 0 3px #7d9a3a,inset 0 0 40px #4a41289c}
+.vyp h3{display:flex;align-items:center;gap:8px;font-size:18px;color:var(--t2);margin-bottom:8px}.vyp h3 svg{font-size:22px;color:var(--zar)}.vyp h3 .bt{min-height:32px;padding:3px 11px;font-size:13px}.vyp h3 .bt svg{font-size:18px;color:inherit}.vyp h3 .srv{margin-left:auto;display:flex;gap:5px;align-items:center}.vyp h3 .tb{min-height:32px;padding:4px 9px;font-size:13px;display:flex;gap:6px;align-items:center}.vyp h3 .tb svg{font-size:17px;color:inherit}
+.vyp h3.mnoho{flex-wrap:wrap;gap:4px}.vyp h3.mnoho .tb{padding:4px 6px}
+.vym .nos{position:absolute;left:3px;top:2px;display:flex;align-items:center;gap:1px;font:12px 'Russo One';color:var(--dobre);text-shadow:0 0 3px #000,0 0 3px #000}.vym .nos.m{color:var(--zle)}.vym .nos svg{font-size:11px}
 .vym{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,66px);gap:6px;align-content:start;justify-content:start;padding:3px;scrollbar-width:thin;scrollbar-color:#8a764a transparent}.vym .it{width:66px;height:66px;cursor:grab}.vym .it.tah{opacity:.35}.vym .it.nic{opacity:.22;pointer-events:none}
-.vyv{height:22px;border-radius:3px;background:#2a2113;box-shadow:inset 0 0 0 1px #6b572f;position:relative;overflow:hidden;margin-top:8px;flex:none}.vyv i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#9fb35a,#5c7a2a)}.vyv i.p{background:linear-gradient(#e08a4a,#a3301c)}.vyv span{position:absolute;inset:0;font:14px/22px 'Russo One';color:#fff3cf;text-align:center;text-shadow:0 1px 2px #000}
+.vyv{height:22px;border-radius:3px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l3);position:relative;overflow:hidden;margin-top:8px;flex:none}.vyv i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#9fb35a,#5c7a2a)}.vyv i.p{background:linear-gradient(#e08a4a,#a3301c)}.vyv span{position:absolute;inset:0;font:14px/22px 'Russo One';color:var(--t0);text-align:center;text-shadow:0 1px 2px #000}
 .vyo{position:relative;border-radius:3px;padding:12px;display:flex;flex-direction:column;min-height:0;grid-row:2/4;grid-column:2}
-.vyo h2{font-size:21px;color:#f2e4b4;line-height:1.05}.vyo .kdo{font:15px 'PT Mono';color:#b3a67f;margin-top:2px}.vyo .rub{display:inline-flex;align-items:center;gap:5px;color:#f2c65a;align-self:flex-start}
-.vyf{position:relative;flex:1;min-height:0;margin:6px 0;border-radius:4px;background:radial-gradient(ellipse at 50% 34%,#4a4c44 0,#23251f 48%,#0c0d0a 100%);box-shadow:inset 0 0 0 1px #3d423a,inset 0 0 40px #000c;overflow:hidden}.vyf canvas{position:absolute;left:0;top:0;cursor:grab;touch-action:none}.vyf canvas:active{cursor:grabbing}
-.vyf .lep{position:absolute;left:50%;top:5px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:3px;background:#2f4a1ce6;box-shadow:inset 0 0 0 1px #86a850,0 2px 8px #000a;color:#e4f0c0;font:13px 'Russo One';white-space:nowrap;cursor:pointer;z-index:2}.vyf .lep:hover{background:#3f6326}.vyf .lep .i{font-size:15px}
-.vyf .sl{position:absolute;width:56px;height:56px}.vyf .sl .g{font-size:27px}.vyf .sl.cil{box-shadow:inset 0 0 0 3px #a8c85a,0 0 16px #a8c85a88}
-.btc{display:grid;grid-template-columns:1fr 1fr;gap:3px 16px;font:15px 'PT Sans Narrow';font-weight:700;color:#a99c78}.btc div{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff14;padding:1px 0}.btc b{font:400 16px 'Russo One';color:#f0e2b4}.btc b i{font-style:normal;font-size:13px;margin-left:5px}.btc .p{color:#a8d86a}.btc .m{color:#ff8a6a}
-.vyd{grid-column:1;border-radius:3px;padding:10px 14px;display:flex;gap:14px;align-items:center;min-width:0}.vyd .it{width:88px;height:88px}.vyd h3{font-size:20px;color:#2a1c0a}.vyd h3 small{font:14px 'PT Mono';margin-left:8px}.vyd .fa{display:flex;flex-wrap:wrap;gap:2px 14px;font:16px 'PT Sans Narrow';font-weight:700;color:#5a4520;margin-top:3px}.vyd .na{font:15px/1.15 'PT Mono';color:#7a5a2a;margin-top:4px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.vyd .zam{display:inline-flex;vertical-align:-4px;margin-left:9px;font-size:19px;color:#8a7448;opacity:.6}.vyd .zam:hover{opacity:1}.vyd .zam.on{color:#a3301c;opacity:1}.vyd .kns{margin-left:auto;flex:none;text-align:center;cursor:help}.vyd .kns small{display:block;font:13px 'PT Mono';color:#7a5a2a;margin-bottom:4px}.vyd .kns span{display:flex;align-items:center;box-shadow:inset 0 0 0 1px #6b572f;border-radius:3px;background:#2a211322}.vyd .kns button{width:30px;height:32px;font:20px 'PT Mono';color:#3a2611}.vyd .kns button:hover{background:#2a211333}.vyd .kns b{min-width:40px;font:400 17px 'Russo One';color:#2a1c0a;cursor:pointer;line-height:32px}
-.vyd .prs{display:flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:3px;background:#2a211322;box-shadow:inset 0 0 0 1px #6b572f}.vyd .prs i{display:flex;gap:6px;align-items:center;font:400 13px 'Russo One';color:#3a2611;margin-right:4px}.vyd .prs button{min-width:36px;height:34px;padding:0 9px;border-radius:3px;font:400 14px 'Russo One';color:#dccfa5;background:var(--metal) center/300px;box-shadow:inset 0 0 0 1px #4d5444,0 1px 3px #0008}.vyd .prs button:hover{filter:brightness(1.25)}
-.vyd .ac{margin-left:12px;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:400px;flex:none}.vyd .ac .bt{min-height:42px;padding:5px 14px}.vyd .rad{display:flex;gap:22px;font:15px 'PT Mono';color:#6a5630;flex-wrap:wrap}.vyd .rad b{font:400 14px 'Russo One';color:#3a2611;margin-right:7px}
-.dopl{left:12px;top:96px}.dopl h3{display:flex;gap:8px;align-items:center;font-size:17px;color:#e9dba9;margin-bottom:8px}.nd div{cursor:pointer}.nd div:hover{filter:brightness(1.35)}
+.vyo h2{font-size:21px;color:var(--t1);line-height:1.05}.vyo .kdo{font:15px 'PT Mono';color:#b3a67f;margin-top:2px}.vyo .rub{display:inline-flex;align-items:center;gap:5px;color:var(--zar);align-self:flex-start}
+.vyf{position:relative;flex:1;min-height:0;margin:6px 0;border-radius:4px;background:radial-gradient(ellipse at 50% 34%,#4e4a42 0,var(--p3) 48%,var(--p0) 100%);box-shadow:inset 0 0 0 1px var(--l2),inset 0 0 40px #000c;overflow:hidden}.vyf canvas{position:absolute;left:0;top:0;cursor:grab;touch-action:none}.vyf canvas:active{cursor:grabbing}
+.vyf .lep{position:absolute;left:50%;top:5px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:3px;background:#2f4a1ce6;box-shadow:inset 0 0 0 1px #86a850,0 2px 8px #000a;color:var(--t1);font:13px 'Russo One';white-space:nowrap;cursor:pointer;z-index:2}.vyf .lep:hover{background:#3f6326}.vyf .lep .i{font-size:15px}
+.vyf .doj{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);font:13px 'PT Mono';color:var(--t3);white-space:nowrap}.vyf .doj i{width:7px;height:7px;border-radius:50%;background:var(--l3)}.vyf .doj i.on{background:var(--zar);box-shadow:0 0 6px var(--zar)}.vyf .doj span{margin-left:4px}.vyf .doj.z{color:var(--zar)}.vyf .sl{position:absolute;width:56px;height:56px}.vyf .sl .g{font-size:27px}.vyf .sl.cil{box-shadow:inset 0 0 0 3px #a8c85a,0 0 16px #a8c85a88}
+.btc{display:grid;grid-template-columns:1fr 1fr;gap:3px 16px;font:15px 'PT Sans Narrow';font-weight:700;color:var(--t3)}.btc div{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff14;padding:1px 0}.btc b{font:400 16px 'Russo One';color:var(--t1)}.btc b i{font-style:normal;font-size:13px;margin-left:5px}.btc .p{color:var(--dobre)}.btc .m{color:var(--zle)}
+.vyd{grid-column:1;border-radius:3px;padding:10px 14px;display:flex;gap:14px;align-items:center;min-width:0}.vyd .it{width:88px;height:88px}.vyd h3{font-size:20px;color:var(--t1)}.vyd h3 small{font:14px 'PT Mono';margin-left:8px}.vyd .fa{display:flex;flex-wrap:wrap;gap:2px 14px;font:16px 'PT Sans Narrow';font-weight:700;color:var(--t2);margin-top:3px}.vyd .na{font:15px/1.15 'PT Mono';color:#c1a86a;margin-top:4px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.vyd .zam{display:inline-flex;vertical-align:-4px;margin-left:9px;font-size:19px;color:var(--t3);opacity:.6}.vyd .zam:hover{opacity:1}.vyd .zam.on{color:var(--zle);opacity:1}.vyd .kns{margin-left:auto;flex:none;text-align:center;cursor:help}.vyd .kns small{display:block;font:13px 'PT Mono';color:#c1a86a;margin-bottom:4px}.vyd .kns span{display:flex;align-items:center;box-shadow:inset 0 0 0 1px var(--l3);border-radius:3px;background:var(--kar2)}.vyd .kns button{width:30px;height:32px;font:20px 'PT Mono';color:var(--t2)}.vyd .kns button:hover{background:var(--kar2)}.vyd .kns b{min-width:40px;font:400 17px 'Russo One';color:var(--t1);cursor:pointer;line-height:32px}
+.vyd .prs{display:flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:3px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l3)}.vyd .prs i{display:flex;gap:6px;align-items:center;font:400 13px 'Russo One';color:var(--t2);margin-right:4px}.vyd .prs button{min-width:36px;height:34px;padding:0 9px;border-radius:3px;font:400 14px 'Russo One';color:var(--t2);background:linear-gradient(#2d2a21,#1a1812);box-shadow:inset 0 0 0 1px var(--l2),0 1px 3px #0008}.vyd .prs button:hover{filter:brightness(1.25)}
+.vyd .ac{margin-left:12px;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:400px;flex:none}.vyd .ac .bt{min-height:42px;padding:5px 14px}.vyd .rad{display:flex;gap:22px;font:15px 'PT Mono';color:var(--t2);flex-wrap:wrap}.vyd .rad b{font:400 14px 'Russo One';color:var(--t2);margin-right:7px}
+.dopl{left:12px;top:96px}.dopl h3{display:flex;gap:8px;align-items:center;font-size:17px;color:var(--t1);margin-bottom:8px}.nd div{cursor:pointer}.nd div:hover{filter:brightness(1.35)}
 .vyt{position:fixed;z-index:60;pointer-events:none;width:66px;height:66px;margin:-33px 0 0 -33px;filter:drop-shadow(0 8px 10px #000a);transform:scale(1.12)}.vyt .im{position:absolute;inset:2px;background-repeat:no-repeat}
-@media(max-width:900px),(max-height:560px){.btv{height:auto;max-height:calc(100vh - 40px);overflow:auto;grid-template-columns:1fr;grid-template-rows:none}.vyh{grid-column:1;flex-wrap:wrap;padding-right:34px}.vyh input{display:none}.btl.dva{grid-template-columns:1fr}.vyo{grid-row:auto;grid-column:1}.vyf{flex:none;height:330px}.vym{max-height:40vh}.vyd{flex-wrap:wrap}.vyd .ac{max-width:none;margin-left:0}}
+@media(max-width:900px),(max-height:560px){.btv{height:auto;max-height:calc(100vh - 40px);overflow:auto;grid-template-columns:1fr;grid-template-rows:none}.vyhl{grid-column:1;flex-wrap:wrap;padding-right:34px}.vyhl input{display:none}.btl.dva{grid-template-columns:1fr}.vyo{grid-row:auto;grid-column:1}.vyf{flex:none;height:330px}.vym{max-height:40vh}.vyd{flex-wrap:wrap}.vyd .ac{max-width:none;margin-left:0}}
 `;
 const CATS: [Cat | 'vse', string, string][] = [
   ['vse', 'bag', 'Vše'],
@@ -111,10 +114,11 @@ export function doplnOkno(ui: Ui, k: string) {
       L.length
         ? `<div style="display:flex;flex-wrap:wrap;gap:6px;max-width:338px">${L.slice(0, 8)
             .map(
-              (s, i) => `<div style="text-align:center">${itm(s, i)}<b style="font:13px 'Russo One';color:#cfe08a">+${Math.round(kolik(s))}</b></div>`
+              (s, i) =>
+                `<div style="text-align:center">${itm(s, i)}<b style="font:13px 'Russo One';color:var(--dobre)">+${Math.round(kolik(s))}</b></div>`
             )
             .join('')}</div>`
-        : `<div class="mono" style="font-size:15px;color:#c9b98a;max-width:250px">${N[2]}</div>`
+        : `<div class="mono" style="font-size:15px;color:var(--t2);max-width:250px">${N[2]}</div>`
     }${kol ? `<button class="o" data-kolem="1" style="margin-top:9px;width:100%">${ic(kol.ic)}${kol.cs}<small>${kol.t}</small></button>` : ''}`;
     e.onclick = ev => {
       ev.stopPropagation();
@@ -169,9 +173,10 @@ export function batohOkno(ui: Ui, auto?: string) {
     sel: St | null = null,
     kde: Kde = 'inv',
     /** co je vpravo: sklad, nebo auto */ kam: Kam | '' = auto && M.includes(auto) ? auto : M[0] || '';
-  const e = ui.win(
+  const t = titul(),
+    e = ui.win(
       'bag',
-      `<div class="btv"><div class="vyh"></div><div class="btl ${M.length ? 'dva' : ''}"></div><div class="vyo dk"><h2>${S.name || rodem(POV[S.cls].cs, S.zena)}</h2><div class="kdo">${rodem(POV[S.cls].cs, S.zena)} · úroveň ${S.lvl}</div><div class="kdo rub" data-tip="Peníze|Platí se jimi na tržišti, v autoplacu i lidem. Nic neváží.">${ic('coin')}${hotove(S.rub)} ₽</div><div class="vyf"></div><div class="btc"></div></div><div class="vyd pp"></div></div>`
+      `<div class="btv"><div class="vyhl"></div><div class="btl ${M.length ? 'dva' : ''}"></div><div class="vyo dk"><h2>${S.name || rodem(POV[S.cls].cs, S.zena)}</h2><div class="kdo">${rodem(POV[S.cls].cs, S.zena)}${t ? ', ' + t.cs.toLowerCase() : ''} · úroveň ${S.lvl}</div><div class="kdo rub" data-tip="Peníze|Platí se jimi na tržišti, v autoplacu i lidem. Nic neváží.">${ic('coin')}${hotove(S.rub)} ₽</div><div class="vyf"></div><div class="btc"></div></div><div class="vyd pp"></div></div>`
     ).firstElementChild as HTMLElement,
     q = (s: string) => e.querySelector(s) as HTMLElement,
     F = q('.vyf');
@@ -199,7 +204,7 @@ export function batohOkno(ui: Ui, auto?: string) {
   const hlava = () => {
     const n = (c: string) =>
       [...S.inv, ...(kam ? sada('store') : [])].filter(s => c === 'vse' || it(s).cat === c || (c === 'zbran' && it(s).cat === 'naboje')).length;
-    q('.vyh').innerHTML =
+    q('.vyhl').innerHTML =
       CATS.map(
         c =>
           `<button class="tb ${tab === c[0] ? 'on' : ''}" data-c="${c[0]}" data-tt="${c[2]}">${ic(c[1])}${small() ? '' : c[2]}<small>${n(c[0])}</small></button>`
@@ -243,7 +248,7 @@ export function batohOkno(ui: Ui, auto?: string) {
       const l = (L[k] = sada(k)
         .filter(sedi)
         .sort(RAZENI[volby.raz % 4][1]));
-      return `<div class="vyp pp" data-kam="${k}"><h3>${
+      return `<div class="vyp pp" data-kam="${k}"><h3 ${k !== 'inv' && M.length > 7 ? 'class="mnoho"' : ''}>${
         k === 'inv'
           ? `${ic('bag')}Batoh${
               home
@@ -292,7 +297,13 @@ export function batohOkno(ui: Ui, auto?: string) {
     return [...o.values()];
   };
   const telo = () => {
-    F.querySelectorAll('.sl,.lep').forEach(x => x.remove());
+    F.querySelectorAll('.sl,.lep,.doj').forEach(x => x.remove());
+    const dj = dojem().n,
+      dc = rodem(DOJEM[dj][0], S.zena);
+    F.insertAdjacentHTML(
+      'beforeend',
+      `<div class="doj ${dj > 2 ? 'z' : ''}" data-tip="${dc}|${DOJEM[dj][1]}">${'<i class="on"></i>'.repeat(dj)}${'<i></i>'.repeat(4 - dj)}<span>${dc}</span></div>`
+    );
     const lep = lepsi();
     if (lep.length)
       F.insertAdjacentHTML(
@@ -319,7 +330,7 @@ export function batohOkno(ui: Ui, auto?: string) {
           return `<div>${n}<b>${j === ' %' && a > 0 ? '+' : ''}${a}${j}${d ? `<i class="${d > 0 ? 'p' : 'm'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</i>` : ''}</b></div>`;
         })
         .join('') +
-      `<div style="grid-column:1/3;border:0">venku při ${String(Math.round(temp())).replace('-', '−')}° vydržíš<b style="${v < 150 ? 'color:#ff9a7a' : ''}">${v > 6000 ? 'dlouho' : v < 90 ? Math.round(v) + ' min' : Math.round(v / 60) + ' h'}${v > 6000 ? '' : ` <i style="color:#a99c78">a pak ${pak}</i>`}</b></div>`;
+      `<div style="grid-column:1/3;border:0" data-tip="Venku|Za jak dlouho ti pod širým nebem dojde první potřeba. Potom začne ubývat zdraví.|v oblečení nemrzneš do=${String(Math.round(16 - mod('heat'))).replace('-', '−')}°||">venku při ${String(Math.round(temp())).replace('-', '−')}° vydržíš<b style="${v < 150 ? 'color:var(--zle)' : ''}">${v > 6000 ? 'dlouho' : v < 90 ? Math.round(v) + ' min' : Math.round(v / 60) + ' h'}${v > 6000 ? '' : ` <i style="color:var(--t3)">a pak ${pak}</i>`}</b></div>`;
   };
   /** Čísla postavy, kdyby tu věc měla na sobě. */
   const zkus = (s: St) => {
@@ -372,13 +383,13 @@ export function batohOkno(ui: Ui, auto?: string) {
       n = nosit(s.i),
       z = jeZam(s),
       P = presuny(s);
-    D.innerHTML = `<div class="it q${d.slot ? s.q || 0 : Math.min(3, d.q)}">${imK(s)}</div><div style="min-width:0"><h3>${d.cs}${s.n > 1 ? ` <small>${s.n} ks</small>` : ''}${qn(s) ? `<small style="color:var(--q${s.q});filter:brightness(.72)">${qn(s)}</small>` : ''}<small style="color:#7a5a2a">${cs(val(s))} ₽</small><button class="zam ${z ? 'on' : ''}" data-zam="1" data-tip="${z ? 'Zamčené' : 'Zamknout'}|Zamčenou věc neprodáš, nerozebereš ani nezahodíš omylem.${d.food ? ' Doma ti ji nikdo nesní.' : ''}">${ic(z ? 'zamek' : 'zamek2')}</button></h3><div class="fa">${facts(
+    D.innerHTML = `<div class="it q${d.slot ? s.q || 0 : Math.min(3, d.q)}">${imK(s)}</div><div style="min-width:0"><h3>${d.cs}${s.n > 1 ? ` <small>${s.n} ks</small>` : ''}${qn(s) ? `<small style="color:var(--q${s.q});filter:brightness(.72)">${qn(s)}</small>` : ''}<small style="color:#c1a86a">${cs(val(s))} ₽</small><button class="zam ${z ? 'on' : ''}" data-zam="1" data-tip="${z ? 'Zamčené' : 'Zamknout'}|Zamčenou věc neprodáš, nerozebereš ani nezahodíš omylem.${d.food ? ' Doma ti ji nikdo nesní.' : ''}">${ic(z ? 'zamek' : 'zamek2')}</button></h3><div class="fa">${facts(
       s
     )
       .map(f => `<span>${f}</span>`)
       .join(
         ''
-      )}${d.slot && s.o ? `<span style="color:${s.o > 60 ? '#a3301c' : '#5a4520'}">opotřebení ${Math.round(s.o)} %</span>` : ''}</div>${U.length ? `<div class="na">${U.join(' · ')}</div>` : ''}</div>${
+      )}${d.slot && s.o ? `<span style="color:${s.o > 60 ? 'var(--zle)' : 'var(--t2)'}">opotřebení ${Math.round(s.o)} %</span>` : ''}</div>${U.length ? `<div class="na">${U.join(' · ')}</div>` : ''}</div>${
       slotOf(s)
         ? ''
         : `<div class="kns" data-tip="Nosit u sebe|Kolik jich chceš mít v batohu. Doma to srovná jedno tlačítko.|v batohu=${S.inv.reduce((a, q) => a + (q.i === s.i ? q.n : 0), 0)}|Klik na číslo: tolik, kolik máš teď"><small>nosit u sebe</small><span><button data-nos="-1">−</button><b data-nos="0">${n || '–'}</b><button data-nos="1">+</button></span></div>`

@@ -1,5 +1,5 @@
 // Vyfotí vozidla do garáže a složí atlas:  node tools/kiln/auta.mjs [id id …] [--spp=24] [--big] [--atlas]
-//   bez id   = přepálí všech deset vozidel (jezdí i vrak) a složí assets/auta.webp: 10 sloupců × 2 řady dlaždic 320 × 200
+//   bez id   = přepálí všechna vozidla (jezdí i vrak) a složí assets/auta.webp: sloupec na vozidlo × 2 řady dlaždic 320 × 200
 //   s id     = přepálí jen vyjmenovaná (id = jezdí i vrak, id:0 = jen jezdí, id:1 = jen vrak) a atlas složí, když jsou hotové všechny dlaždice
 //   --atlas  = jen složit z hotových dlaždic;  --dlazdice = jen vypálit, neskládat;  --big uloží i velké náhledy
 // Dlaždice a kontrolní arch jsou v .tmp/auta3d/, stránku balí vývojový server na portu 5183.
@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'),
   TMP = ROOT + '/.tmp/auta3d',
-  LIMIT = 220000,
+  LIMIT = 300000,
   a = process.argv.slice(2),
   opt = Object.fromEntries(
     a
@@ -22,7 +22,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
   spp = +opt.spp || 24,
   t0 = Date.now();
 // pořadí sloupců = pořadí v seznamu vozidel
-const IDS = [...fs.readFileSync(ROOT + '/src/data/auta.ts', 'utf8').matchAll(/^\s*A\(\{ id: '(\w+)'/gm)].map(m => m[1]),
+const SEZNAM = fs.readFileSync(ROOT + '/src/data/auta.ts', 'utf8').split('export const AUTA')[1].split('\n];')[0],
+  IDS = [...SEZNAM.matchAll(/^\s*(?:A\(\{ )?id: '(\w+)'/gm)].map(m => m[1]),
   dlazdice = (id, vrak) => `${TMP}/dlazdice/${id}${vrak ? '_vrak' : ''}.png`,
   prace = (chci.length ? chci : IDS).flatMap(x => {
     const [id, r] = x.split(':');
@@ -35,7 +36,7 @@ const IDS = [...fs.readFileSync(ROOT + '/src/data/auta.ts', 'utf8').matchAll(/^\
       : [[id, r === '1']];
   });
 if (!opt.atlas) {
-  const p = await open('http://localhost:5183/tools/kiln/auta.html', { w: 400, h: 300, limit: 280000 });
+  const p = await open(`http://localhost:${process.env.PORT || 5183}/tools/kiln/auta.html`, { w: 400, h: 300, limit: 280000 });
   try {
     await p.until('window.K', 60000);
     for (const [id, vrak] of prace) console.log(await p.eval(`await K.fire('${id}',${vrak},{spp:${spp},big:${!!opt.big}})`));

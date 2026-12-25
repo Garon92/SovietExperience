@@ -4,7 +4,9 @@ import type { Estate } from './estate';
 import type { P2 } from './level';
 import { GB } from '../render/geo';
 import { rng, hash } from '../core/rng';
-import { AUTA3D, DEF_AUTA, SVETLA_AUTA } from './auta3d';
+import { AUTA3D, DEF_AUTA } from './auta3d';
+import { vTrati } from './trat-mesta';
+import { poKoleji } from '../data/auta';
 export interface Vuz {
   id: string;
   t: string;
@@ -41,6 +43,8 @@ export class Vozy {
       U = new Set(this.lide().map(u => L.i(u.x, u.z))),
       ven = this.E.entries.map(e => e.out),
       ok = (x0: number, z0: number, W: number, D: number) => {
+        // na kolejích se neparkuje
+        if (vTrati(this.E, x0, z0, x0 + W, z0 + D)) return false;
         for (let z = z0 - 1; z <= z0 + D; z++)
           for (let x = x0 - 1; x <= x0 + W; x++) {
             if (!L.in(x, z) || x < 3 || z < 3 || x > L.w - 4 || z > L.h - 4) return false;
@@ -59,6 +63,17 @@ export class Vozy {
         if (w < 16 && ok(x - (d >> 1), z - (w >> 1), d, w)) return { x: x - (d >> 1) + d / 2, z: z - (w >> 1) + w / 2, ry: -Math.PI / 2 };
       }
     return null;
+  }
+  /** Vozidla po kolejích stojí za sebou na odstavné koleji, to nejbližší výjezdu první. Co se nevejde, stojí za městem. */
+  private kolej(d: { w: number; d: number }): { x: number; z: number; ry: number } | null {
+    const T = this.E.trat!,
+      k = T.ven[1] ? 1 : -1,
+      konec = k > 0 ? T.ao[0] : T.ao[1];
+    let a = k > 0 ? T.ao[1] - 5 : T.ao[0] + 5;
+    for (const s of this.L.values()) if (poKoleji(s.t)) a = Math[k > 0 ? 'min' : 'max'](a, (T.svisle ? s.z : s.x) - k * (DEF_AUTA[s.t].w / 2 + 0.8));
+    const m = a - (k * d.w) / 2;
+    if ((m - (k * d.w) / 2 - konec) * k < 0) return null;
+    return T.svisle ? { x: T.od, z: m, ry: (-k * Math.PI) / 2 } : { x: m, z: T.od, ry: k > 0 ? 0 : Math.PI };
   }
   /** Srovná ulici se skutečností: co odjelo, zmizí, co přijelo, zaparkuje. Vrátí true, když se něco změnilo. */
   srovnej(V: Vuz[], me: P2): boolean {
@@ -95,7 +110,7 @@ export class Vozy {
         s.mesh.geometry.dispose();
       } else {
         const A = (
-            v.t === 'vlak'
+            poKoleji(v.t)
               ? [kde('nadrazi'), kde('tovarna'), vjezd]
               : v.t === 'lod'
                 ? [kde('pristav'), kde('nadrazi'), vjezd]
@@ -106,16 +121,19 @@ export class Vozy {
                     : [this.dum, vjezd, kde('garaze'), kde('silnice')]
           ).filter(Boolean) as P2[],
           r = rng(hash(v.id + v.t)),
+          naKolej = !!this.E.trat && poKoleji(v.t),
           tahac = v.za ? this.L.get(v.za) : undefined;
         // ne před hráče, to by přes vrak nebylo vidět
+        if (naKolej) p = this.kolej(d);
         if (tahac) p = this.misto([Math.round(tahac.x), Math.round(tahac.z)], d.w, d.d, me, 12, 4.5);
-        if (!p) for (const a of A) if ((p = this.misto([a[0] + r.int(-3, 3), a[1] + r.int(3, 8)], d.w, d.d, me, 26))) break;
+        if (!p && !naKolej) for (const a of A) if ((p = this.misto([a[0] + r.int(-3, 3), a[1] + r.int(3, 8)], d.w, d.d, me, 26))) break;
         if (!p) continue;
-        const [W, D] = p.ry ? [d.d, d.w] : [d.w, d.d];
+        const [W, D] = Math.abs(Math.sin(p.ry)) > 0.5 ? [d.d, d.w] : [d.w, d.d];
         cs = [];
         for (let z = 0; z < D; z++)
           for (let x = 0; x < W; x++) {
             const i = lvl.i(Math.round(p.x - W / 2) + x, Math.round(p.z - D / 2) + z);
+            if (cs.includes(i)) continue;
             cs.push(i);
             lvl.solid[i] = 1;
             lvl.low[i] = lo;
@@ -123,7 +141,7 @@ export class Vozy {
       }
       const g = new GB(hash(v.id));
       g.r = rng(hash(v.id));
-      AUTA3D[v.t](g, rng(hash(v.id) + 1), { st: v.st, up: v.up, vrak: !!v.vrak, nak: v.nak, on: false });
+      AUTA3D[v.t](g, rng(hash(v.id) + 1), { st: v.st, up: v.up, vrak: !!v.vrak, nak: v.nak, on: false, bezKoleji: !!this.E.trat });
       const m = new THREE.Mesh(g.build(), this.mat);
       m.position.set(p!.x, 0, p!.z);
       m.rotation.y = p!.ry;
@@ -203,4 +221,3 @@ export class Vozy {
     this.root.removeFromParent();
   }
 }
-void SVETLA_AUTA;

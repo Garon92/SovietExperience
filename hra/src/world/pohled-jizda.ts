@@ -1,0 +1,504 @@
+// Výhled na cestu: pod mapou je zboku vidět, co zrovna jede, krajem jaké krajiny a jak mezitím ubíhají hodiny a dny.
+import * as THREE from 'three';
+import type { Game } from '../game/game';
+import type { Kuzel, Lamp, Mood } from '../render/engine';
+import { makeActor, Actor, Look } from '../render/actors';
+import { podobaParty } from '../game/podoba';
+import { GB } from '../render/geo';
+import { S, storm, pocasi, obdobi, sviti } from '../core/state';
+import { clamp, hash, rng, R } from '../core/rng';
+import { audio } from '../audio/audio';
+import { MESTO } from '../data/cities';
+import { AUT } from '../data/auta';
+import { kMestu, misto } from '../data/mista';
+import { slunce, tma } from '../game/nebe';
+import { SEZ, sezona, nastavSezonu } from './sezona';
+import { AUTA3D, DEF_AUTA } from './auta3d';
+import { addProp } from './props';
+import type { PropKind } from './props';
+import type { Zaber } from './oci';
+import { naladaOci } from './pohled-ven';
+import { vzduch } from './jeviste';
+import { krajina, kolejnice, patniky, silnice, sloupy, vesnice } from './krajina';
+import { hladce, kus, V3, zareTex } from './pohled-ramy';
+import { sprezeni } from './pohled-vozy';
+
+export interface JizdaO {
+  /** čím se jede; prázdné = pěšky */ auto?: string;
+  up?: string[];
+  st?: number;
+  /** jak je naloženo, 0–1 */ nak?: number;
+  od: string;
+  kam: string;
+  /** kolik dní cesta zabere ve hře a kolik vteřin na obrazovce */ den: number;
+  s: number;
+}
+export interface Jizda {
+  z: Zaber;
+  /** kde na cestě se právě je (0–1) a jestli se stojí; nastavuje, kdo cestu vede */ kde: { k: number; stoji: boolean };
+}
+/** Rychlost v obraze (m/s), odkud se kouká a co na voze svítí. */
+interface Vzhled {
+  v: number;
+  /** jak daleko je kamera, jak vysoko a kolik metrů na výšku je v pruhu vidět */ d: number;
+  y: number;
+  h: number;
+  svetla?: { x: number; y: number; z?: number; barva?: number; int?: number };
+  /** odkud se kouří: x, y a barva kouře */ kour?: [number, number, number];
+  /** kdo je na voze vidět: x, y, z a co dělá */ lide?: [number, number, number, 'sit' | 'idle' | 'hreje' | 'walk'][];
+  /** kam se vejde parta; kdo jede naproti, je otočený (poslední číslo) */ druzi?: [
+    number,
+    number,
+    number,
+    'sit' | 'idle' | 'hreje' | 'walk',
+    number?
+  ][];
+}
+const VZHLED: Record<string, Vzhled> = {
+  pesky: {
+    ...{ v: 1.5, d: 8, y: 1.5, h: 3.6, lide: [[0, 0, 0, 'walk']] },
+    druzi: [
+      [-1.25, 0, 0.6, 'walk'],
+      [-2.3, 0, -0.35, 'walk'],
+      [-3.5, 0, 0.4, 'walk']
+    ]
+  },
+  kolo: { v: 4.5, d: 8, y: 1.5, h: 3.6, svetla: { x: 0.9, y: 0.9, int: 26 }, lide: [[-0.15, 0.52, 0, 'sit']] },
+  sane: {
+    v: 5.5,
+    d: 9,
+    y: 1.6,
+    h: 4,
+    svetla: { x: 0.2, y: 1.1, barva: 0xffb468, int: 20 },
+    lide: [[-0.28, 0.02, 0, 'sit']],
+    druzi: [[-1.2, 0.05, 0, 'idle']]
+  },
+  ural: { v: 11, d: 9, y: 1.7, h: 4, svetla: { x: 1.1, y: 0.95 }, lide: [[-0.26, 0.4, -0.44, 'sit']], druzi: [[0.02, 0.18, 0.34, 'sit']] },
+  ziguli: { v: 13, d: 11, y: 1.9, h: 4.8, svetla: { x: 2.1, y: 0.7, z: 0.6 }, kour: [-2.2, 0.35, 0x8a8a90] },
+  uaz: { v: 13, d: 11, y: 2, h: 5, svetla: { x: 2.1, y: 0.9, z: 0.62 }, kour: [-2.2, 0.4, 0x8a8a90] },
+  zil: { v: 12, d: 14, y: 2.3, h: 6, svetla: { x: 3.4, y: 1.05, z: 0.8 }, kour: [-3.6, 0.5, 0x77777c] },
+  kamaz: { v: 13, d: 16, y: 2.5, h: 6.6, svetla: { x: 4.3, y: 1.1, z: 0.9 }, kour: [-4.6, 0.6, 0x77777c] },
+  drezina: {
+    v: 6,
+    d: 9,
+    y: 1.8,
+    h: 4.2,
+    svetla: { x: 1.2, y: 1, int: 30 },
+    lide: [[-0.98, 0.62, 0, 'hreje']],
+    druzi: [[1.02, 0.62, 0, 'hreje', -1]]
+  },
+  motorova: { v: 14, d: 13, y: 2.3, h: 5.6, svetla: { x: 3.2, y: 1.6 }, kour: [-2.6, 2.9, 0x6c6c70] },
+  parni: { v: 14, d: 24, y: 3.1, h: 9.4, svetla: { x: 10.4, y: 2.9, int: 95 }, kour: [8.6, 4.6, 0xb9b6b2] },
+  vlak: { v: 16, d: 24, y: 3.1, h: 9.4, svetla: { x: 11, y: 2.5, int: 95 }, kour: [7, 4.2, 0x5c5c60] },
+  obrneny: { v: 14, d: 25, y: 3.2, h: 9.8, svetla: { x: 12, y: 2.4, int: 95 }, kour: [7, 4.4, 0x5c5c60] },
+  lod: { v: 5.5, d: 30, y: 4.4, h: 13, svetla: { x: 5.5, y: 5.5, int: 90 }, kour: [-2.6, 6.6, 0x5c5c60] },
+  an2: { v: 30, d: 25, y: 2.4, h: 10.5, svetla: { x: 5.6, y: 1.6, int: 60 } },
+  spoj: { v: 16, d: 26, y: 3.2, h: 10, svetla: { x: 21.5, y: 2.7, int: 95 }, kour: [18.5, 4.4, 0x9b9994] }
+};
+/** Osobní vlak: lokomotiva a dva vozy s teplými okny. */
+const SPOJ: [PropKind, number, number][] = [
+  ['lokomotiva', 14, 5],
+  ['vagon_osobni', 16.2, 1],
+  ['vagon_osobni', 16.2, 2]
+];
+/** Jak vysoko nad lesem letadlo letí. */
+const VYS = 34;
+const naZapad = (a: string, b: string) => (misto(b)?.lon ?? 0) < (misto(a)?.lon ?? 0);
+/** Moře v noci: tmavá hladina, na ní cesta měsíce, kry a daleko maják. */
+function more(x0: number, x1: number, r: ReturnType<typeof rng>) {
+  const g = new THREE.Group(),
+    m = new THREE.ShaderMaterial({
+      uniforms: {
+        t: { value: 0 },
+        L: { value: new THREE.Vector3(0, 1, 0) },
+        dno: { value: new THREE.Color() },
+        nebe: { value: new THREE.Color() },
+        svit: { value: new THREE.Color() },
+        lod: { value: new THREE.Vector2() }
+      },
+      vertexShader: `uniform float t; varying vec3 w; varying vec2 d;
+        void main(){ vec4 q=modelMatrix*vec4(position,1.); float a=q.x*.31+t*1.05, b=q.x*.12-q.z*.2+t*.66, c=q.z*.47+q.x*.08+t*1.35;
+        q.y+=sin(a)*.13+sin(b)*.24+sin(c)*.08; d=vec2(cos(a)*.04+cos(b)*.029+cos(c)*.006, -cos(b)*.048+cos(c)*.038); w=q.xyz; gl_Position=projectionMatrix*viewMatrix*q; }`,
+      fragmentShader: `uniform float t; uniform vec3 L,dno,nebe,svit; uniform vec2 lod; varying vec3 w; varying vec2 d;
+        float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+        float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+        void main(){ vec2 p=w.xz; float e=.12, k=n(p*1.7+t*.9)+.5*n(p*4.1-t*1.3), kx=n((p+vec2(e,0))*1.7+t*.9)+.5*n((p+vec2(e,0))*4.1-t*1.3), kz=n((p+vec2(0,e))*1.7+t*.9)+.5*n((p+vec2(0,e))*4.1-t*1.3);
+        vec3 N=normalize(vec3(-d.x-(kx-k)*.75,1.,-d.y-(kz-k)*.75)), V=normalize(cameraPosition-w);
+        float f=pow(1.-max(dot(N,V),0.),3.); vec3 c=mix(dno,nebe,f*.8);
+        c+=svit*(pow(max(dot(reflect(-L,N),V),0.),70.)*3.2+pow(max(dot(reflect(-L,N),V),0.),9.)*.1);
+        // brázda za lodí a pěna u boků
+        vec2 q=p-lod; float s=smoothstep(1.,-46.,q.x)*step(q.x,1.), b=exp(-pow((abs(q.y)-(1.6-q.x*.17))/(.7-q.x*.02),2.));
+        c+=nebe*2.2*s*(1.-s)*4.*b*smoothstep(.55,1.1,k); gl_FragColor=vec4(c,1.); }`
+    }),
+    voda = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 240, 300, Math.round((x1 - x0 + 240) / 2.6), 90).rotateX(-Math.PI / 2), m),
+    kry = new GB(9);
+  voda.position.set((x0 + x1) / 2, 0, 60);
+  voda.frustumCulled = false;
+  if (SEZ.snih > 0.3)
+    for (let i = 0; i < 26; i++) {
+      const s = r.f(0.8, 3.6);
+      kry.at(
+        r.f(x0, x1),
+        -0.16,
+        r.ch(0.75) ? r.f(9, 90) : r.f(-13, -7),
+        g => g.s(1, 1, r.f(0.55, 0.9)).cyl(s * 0.92, s, r.f(0.3, 0.5), '#c4d2de', { seg: r.int(5, 8), j: 0.06 }),
+        r.f(0, 6)
+      );
+    }
+  const maj = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: zareTex(), color: 0xffe2a8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  maj.position.set((x0 + x1) / 2, 11, 168);
+  g.add(voda, maj);
+  if (SEZ.snih > 0.3) g.add(kus(kry, { snih: 0.7, stin: false }));
+  return {
+    g,
+    tik(t: number, x: number, svit: V3, n: Mood, k: number) {
+      const U = m.uniforms;
+      U.t.value = t;
+      // moře se otáčí s celým krajem, proto se světlo počítá ve světě
+      U.L.value.set(...svit).normalize();
+      U.dno.value.setHex(n.haze).multiplyScalar(0.1);
+      U.nebe.value.setHex(n.haze).multiplyScalar(0.62);
+      U.svit.value.setHex(n.sun).multiplyScalar(0.45 * k);
+      U.lod.value.set(x, 0);
+      const o = Math.max(0, Math.sin(t * 1.3)) ** 24;
+      maj.scale.setScalar(5 + 16 * o);
+      maj.material.opacity = 0.16 + 0.84 * o;
+    }
+  };
+}
+/** Je na co se cestou dívat? */
+export const maVyhled = (auto?: string) => !auto || !!VZHLED[auto];
+
+export function jizda(G: Game, o: JizdaO): Jizda | null {
+  const t0 = o.auto || 'pesky',
+    V = VZHLED[t0],
+    A = misto(o.od),
+    B = misto(o.kam);
+  if (!V || !A || !B || !maVyhled(o.auto)) return null;
+  const e = G.e,
+    kudy = AUT[t0]?.kudy ?? 'pesky',
+    kolej = kudy === 'koleje',
+    voda = kudy === 'voda',
+    leti = kudy === 'vzduch',
+    zapad = naZapad(o.od, o.kam),
+    // na západ se jede doleva a kouká se z druhé strany; jinak se krajina jen otočí
+    k = zapad ? 1 : -1,
+    seed = hash('jizda' + o.od + o.kam) >>> 0,
+    r = rng(seed),
+    CELKEM = V.v * (o.s + 2.5),
+    J = new THREE.Group(),
+    Z = new THREE.Group(),
+    kraj = MESTO[kMestu(o.od)]?.kraj ?? A.kraj,
+    bylo = { ...SEZ },
+    kde = { k: 0, stoji: false },
+    Tz = S.t,
+    // u dlouhé cesty by se dny střídaly jako stroboskop: ukážou se nanejvýš dva, hodina na konci sedí
+    dny = (o.den % 1) + Math.min(Math.floor(o.den), o.den > 6 ? 2 : 1);
+  nastavSezonu(sezona(kraj, obdobi()));
+  try {
+    const x0 = zapad ? -90 : -CELKEM - 130,
+      x1 = zapad ? CELKEM + 130 : 90,
+      M = voda ? more(x0, x1, r) : null;
+    if (M) Z.add(M.g);
+    else {
+      const K = krajina({
+        kraj,
+        seed,
+        x0,
+        x1,
+        hloubka: leti ? 200 : 130,
+        cesta: kolej ? 'kolej' : 'silnice',
+        nasep: kolej ? 0.7 : 0.35,
+        q: e.q,
+        hust: leti ? 0.9 : 1,
+        holo: (_x, z) => !leti && Math.abs(z) < 8
+      });
+      Z.add(K.g);
+      // cestou se mine jedna vesnice a pár věcí u krajnice
+      const vx = (zapad ? 1 : -1) * CELKEM * r.f(0.45, 0.7);
+      Z.add(vesnice(K.Y, kraj, vx, leti ? 84 : 62, leti ? 9 : 5, sviti(kMestu(o.kam)) || sviti(kMestu(o.od)) ? 4 : 1, seed & 1023).g);
+      if (leti) Z.position.y = -VYS;
+      else {
+        Z.add(kolej ? kolejnice(x0, x1, 0) : silnice(x0, x1, seed & 1023), sloupy(K.Y, x0, x1, kolej ? 6.6 : 8.8, 42));
+        if (!kolej) Z.add(patniky(K.Y, x0, x1).g);
+        const g = new GB(seed & 511);
+        for (let i = 0; i < 4; i++) {
+          const x = (zapad ? 1 : -1) * CELKEM * (0.12 + i * 0.26) + r.f(-6, 6),
+            z = r.f(8.5, 13),
+            d = r.pick<PropKind>(kolej ? ['kontejner', 'barel', 'ker', 'sut_velka'] : ['vrak', 'pneu', 'barel', 'ker', 'zastavka']);
+          g.at(x, K.Y(x, z) - 0.12, z, g => addProp(g, d, 3 + i, {}), r.f(-1.2, 1.2));
+        }
+        Z.add(kus(g, { snih: SEZ.snih * 0.9 }));
+      }
+    }
+    if (!zapad) Z.rotation.y = Math.PI;
+    J.add(Z);
+    // ——— co jede ———
+    const W = new THREE.Group(),
+      sit = (nazev: string, x: number, s: number, f: (g: GB) => void) => {
+        const g = new GB(s);
+        g.r = rng(s + 77);
+        g.push().t(x, 0, 0);
+        f(g);
+        g.pop();
+        const m = kus(g, { snih: SEZ.snih * 0.55, pevne: true });
+        m.name = nazev;
+        W.add(m);
+      };
+    if (t0 === 'spoj') {
+      let x = 22;
+      for (const [q, d, s] of SPOJ) {
+        sit(q, x - d / 2, s, g => addProp(g, q, s, { on: true, bezKoleji: true } as object));
+        x -= d;
+      }
+    } else if (AUTA3D[t0])
+      sit(t0, 0, (hash(t0) & 255) + 3, g =>
+        AUTA3D[t0](g, g.r, { st: o.st ?? 80, up: o.up || [], nak: o.nak ?? 0.5, on: true, bezKoleji: true } as any)
+      );
+    J.add(W);
+    // roztočená vrtule je jen lesklý kotouč
+    const vrt = leti
+      ? new THREE.Mesh(
+          new THREE.CircleGeometry(1.75, 36).rotateY(Math.PI / 2),
+          new THREE.MeshBasicMaterial({ color: 0x9fb0c0, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+        )
+      : null;
+    if (vrt) {
+      vrt.position.set(5.05, 2.62, 0);
+      W.add(vrt);
+    }
+    const mraky = leti
+      ? Array.from({ length: 16 }, (_, i) => {
+          const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: zareTex(), transparent: true, depthWrite: false, opacity: 0.2 }));
+          s.scale.set(r.f(18, 40), r.f(3.5, 8), 1);
+          s.userData = { z: (i % 3 ? r.f(14, 60) : r.f(-9, -5)) * -k, v: r.f(0.7, 1), x: r.f(-60, 60) };
+          s.position.y = i % 3 ? r.f(-9, 5) : r.f(-5, 1);
+          J.add(s);
+          return s;
+        })
+      : [];
+    const lide: { q: Actor; a: 'sit' | 'idle' | 'hreje' | 'walk' }[] = [],
+      jede1 = (look: Look, x: number, y: number, z: number, a: (typeof lide)[0]['a'], smer = 1) => {
+        const q = makeActor(look);
+        q.root.position.set(x, y, z);
+        q.root.rotation.y = (Math.PI / 2) * smer;
+        q.play(a);
+        // každý jde svým krokem
+        q.update(lide.length * 0.37);
+        W.add(q.root);
+        lide.push({ q, a });
+      };
+    for (const [x, y, z, a] of V.lide || []) jede1({ ...G.me.a.look, seed: 7 }, x, y, z, a);
+    // parta je vidět všude, kde je vidět hráč
+    const parta = V.lide ? S.parta.filter(q => !q.vyp) : [];
+    const psi = t0 === 'sane' ? sprezeni(W, 2.5) : null;
+    if (psi) {
+      const p = new GB(4);
+      p.tube(
+        [
+          [1.4, 0.45, 0],
+          [3, 0.42, 0],
+          [5.2, 0.46, 0]
+        ],
+        0.014,
+        '#8c6a44',
+        { seg: 5 }
+      );
+      for (const x of [2.5, 4])
+        for (const s of [-1, 1])
+          p.tube(
+            [
+              [x - 0.75, 0.44, 0],
+              [x + 0.25, 0.46, s * 0.4]
+            ],
+            0.012,
+            '#8c6a44',
+            { seg: 4 }
+          );
+      W.add(kus(p, { stin: false }));
+    }
+    (V.druzi || []).slice(0, parta.length).forEach(([x, y, z, a, s], i) => jede1(podobaParty(parta[i]), x, y, t0 === 'pesky' ? z * k : z, a, s));
+    // ——— světla a kouř ———
+    const sv = V.svetla,
+      D = DEF_AUTA[t0],
+      delka = t0 === 'spoj' ? 46 : D?.w || 1,
+      dilna: Lamp = { x: 0, y: 0, z: 0, color: 0xffb070, int: 0, dist: delka > 15 ? 13 : 7, flicker: 0.05, prio: 200, quiet: true },
+      zadni: Lamp = { x: 0, y: 0, z: 0, color: 0xff3a1c, int: 0, dist: 5, flicker: 0, prio: 150, quiet: true },
+      dym = Array.from({ length: V.kour ? 16 : 8 }, () => {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: zareTex(), transparent: true, depthWrite: false, opacity: 0 }));
+        s.renderOrder = 45;
+        J.add(s);
+        return { s, t: 9, vx: 0, vy: 0, vel: 1 };
+      }),
+      n: Mood = naladaOci();
+    let X = 0,
+      v = V.v * 0.6,
+      dalsi = 0,
+      klap = 0,
+      krok = 0,
+      jede = true;
+    const c1 = new THREE.Color(),
+      c2 = new THREE.Color();
+    const z: Zaber = {
+      s: [9999, 9999],
+      jeviste: J,
+      nalada: n,
+      lampy: [dilna, zadni],
+      pred: V.d,
+      kus: 62,
+      dolu: 1.6,
+      kraj: [0.7, 0.3],
+      tik(t, _p, dt) {
+        // hodiny ubíhají podle mapy: světlo, hvězdy i počasí jsou takové, jaké v tu chvíli opravdu budou
+        const ted = S.t;
+        S.t = Tz + (o.den - dny + dny * kde.k) * 1440;
+        let tm = 0,
+          vys = 0,
+          pc = 0;
+        try {
+          Object.assign(n, naladaOci({ hazeA: 0.94, vig: 0.5 }, 0.9));
+          tm = clamp(tma() * 1.15 - 0.1, 0, 1);
+          vys = slunce();
+          vzduch(G);
+          const p = pocasi();
+          pc = clamp(storm() + (p.druh ? p.sila * 0.8 : 0), 0, 1);
+        } finally {
+          S.t = ted;
+        }
+        n.fog = Math.min(n.fog, 0.035);
+        n.expo = Math.max(n.expo, 1.55 + tm * 0.35);
+        // před příhodou se zabrzdí, po ní zase rozjede
+        const chce = kde.stoji ? 0 : V.v;
+        v += clamp(chce - v, -V.v * 1.6 * dt, V.v * 0.7 * dt);
+        if (jede !== !kde.stoji) {
+          jede = !kde.stoji;
+          if (!jede && V.v > 5) audio.sfx('brzdy', { vol: 0.35 });
+          for (const c of lide) c.q.play(jede || c.a === 'sit' ? c.a : 'idle');
+          psi?.bez(jede);
+        }
+        X = Math.min(X + v * dt, CELKEM + 30);
+        const houpe = V.v > 3 ? (Math.sin(X * 0.9) * 0.5 + Math.sin(X * 2.1) * 0.5) * 0.012 * Math.min(1, v / 6) : 0;
+        if (voda) {
+          W.position.set(X, -0.95 + Math.sin(t * 0.9) * 0.16, 0);
+          W.rotation.set(Math.sin(t * 0.7 + 1) * 0.03, 0, Math.sin(t * 0.9 - 0.7) * 0.022);
+        } else if (leti) {
+          W.position.set(X, Math.sin(t * 0.8) * 0.22 + Math.sin(t * 2.3) * 0.05 - 1.4, 0);
+          // na zemi stojí čumákem nahoru, ve vzduchu letí rovně
+          W.rotation.set(Math.sin(t * 0.63) * 0.05 * k, 0, -0.17 + Math.sin(t * 0.8 + 1) * 0.02);
+          vrt!.rotation.x = t * 40;
+          vrt!.material.opacity = 0.13 + 0.05 * Math.sin(t * 47);
+        } else {
+          W.position.set(X, (kolej ? 0.02 : 0) + Math.abs(houpe), 0);
+          W.rotation.z = kolej ? 0 : houpe * 0.35;
+        }
+        for (const s of mraky) {
+          // mraky se vracejí dokola, ať jich stačí pár
+          const u = s.userData;
+          s.position.x = X + ((((u.x - X * u.v) % 130) + 195) % 130) - 65;
+          s.position.z = u.z;
+          s.material.color.setHex(n.haze).multiplyScalar(0.9 + (1 - tm) * 1.6);
+          s.material.opacity = (u.z * -k < 0 ? 0.12 : 0.3) * hladce(65, 45, Math.abs(s.position.x - X));
+        }
+        // kola buší do spojů, kroky vržou
+        if (kolej && (klap -= v * dt) <= 0) {
+          klap = 12.5;
+          audio.sfx('koleje', { vol: 0.32 });
+        }
+        if (t0 === 'pesky' && (krok -= v * dt) <= 0) {
+          krok = 0.78;
+          audio.sfx(SEZ.snih > 0.3 ? 'step_snow' : 'step_floor', { vol: 0.35, rate: 0.9 + R() * 0.15 });
+        }
+        lide.forEach((c, i) => {
+          c.q.update(dt * (t0 === 'pesky' ? Math.max(0.2, v / V.v) : 1));
+          // na drezíně jde s pákou jeden nahoru a druhý dolů
+          if (t0 === 'drezina') c.q.root.position.y = 0.6 + Math.sin(X * 0.62) * 0.05 * (i ? -1 : 1);
+        });
+        psi?.krok(jede ? t : 0, dt);
+        // světla
+        const nabeh = 0.12 + 0.88 * tm;
+        e.kuzely = sv
+          ? (sv.z ? [-sv.z, sv.z] : [0]).map((q, i): Kuzel => ({
+              p: [X + sv.x, sv.y, q],
+              l: [X + sv.x + 16, 0.2, q * 1.6],
+              barva: sv.barva ?? (kolej ? 0xffe9c4 : 0xffe2b0),
+              int: (sv.int ?? 60) * nabeh * (sv.z ? 0.7 : 1),
+              uhel: 0.3,
+              dal: kolej ? 46 : 30,
+              mlha: 0.55 * (i ? 0.6 : 1)
+            }))
+          : [];
+        dilna.x = X + (t0 === 'pesky' ? 0.45 : t0 === 'spoj' ? 15 : ['parni', 'vlak', 'obrneny'].includes(t0) ? 5 : 0);
+        dilna.y = t0 === 'pesky' ? 1 : (D?.h ?? 3) * 0.75;
+        dilna.z = -k * (t0 === 'pesky' ? 0.3 : delka > 15 ? 4.2 : 1.9);
+        dilna.int = (t0 === 'pesky' || t0 === 'sane' ? 13 : delka > 15 ? 26 : 6) * nabeh;
+        zadni.x = X - delka / 2 - (t0 === 'spoj' ? 1 : 0.3);
+        zadni.y = 0.9;
+        zadni.int = V.v > 8 ? 4 * nabeh : 0;
+        // kouř z komína, u aut zvířený sníh
+        const snih = !voda && !leti && SEZ.snih > 0.25;
+        c1.setHex(n.haze).multiplyScalar(0.6 + (1 - tm) * 1.4);
+        if ((dalsi -= dt) <= 0 && (V.kour || snih)) {
+          dalsi = kolej ? 0.13 : 0.1;
+          const q = dym.reduce((a, b) => (a.t > b.t ? a : b));
+          q.t = 0;
+          const komin = V.kour && (kolej || !snih || R.ch(0.3)) ? V.kour : null;
+          q.s.position.set(X + (komin ? komin[0] : -delka / 2 + 0.4), komin ? komin[1] : 0.25, komin ? 0 : R.f(-0.8, 0.8));
+          q.vx = v * (komin ? 0.24 : 0.45);
+          q.vy = komin && kolej ? R.f(1.6, 2.5) : R.f(0.25, 0.7);
+          q.vel = komin && kolej ? 1.5 : 0.8;
+          q.s.material.color.copy(c2.setHex(komin ? komin[2] : 0xdfe6ee).multiply(c1));
+          if (v < 0.6 && !komin) q.t = 9;
+        }
+        for (const q of dym) {
+          q.t += dt;
+          const u = q.t / (q.vel > 1 ? 2.1 : 1.1);
+          if (u > 1) {
+            q.s.material.opacity = 0;
+            continue;
+          }
+          q.s.position.x += q.vx * dt * (1 - u);
+          q.s.position.y += q.vy * dt * (1 - u * 0.6);
+          q.s.scale.setScalar(q.vel * (0.7 + u * 3.2));
+          q.s.material.opacity = (q.vel > 1 ? 0.5 : 0.3) * hladce(0, 0.12, u) * (1 - u) ** 1.4;
+        }
+        // kamera jede vedle, trochu napřed, a lehce se vznáší
+        const dal = V.d,
+          kx = X + V.h * 0.42 + Math.sin(t * 0.23) * 0.5,
+          ky = V.y + Math.sin(t * 0.37) * 0.09,
+          va = clamp(tm > 0.5 ? 0.5 : (Math.max(3, vys) * Math.PI) / 180, 0.08, 1);
+        // na souši svítí měsíc přes rameno na to, co jede; na moři stojí proti nám a dělá na vodě cestu
+        const svit = (
+          voda ? [0.3 * Math.cos(va), Math.sin(va), k * 0.95 * Math.cos(va)] : [-0.85 * Math.cos(va), Math.sin(va), -k * 0.52 * Math.cos(va)]
+        ) as V3;
+        M?.tik(t, X, svit, n, (1 - 0.8 * pc) * (0.5 + tm));
+        return {
+          p: [kx, ky, -k * dal] as V3,
+          l: [kx - 0.25, ky - dal * (leti ? 0.1 : 0.028), 0] as V3,
+          f: (Math.atan(V.h / PRUH / 2 / dal) * 360) / Math.PI,
+          niz: 0.5 - PRUH / 2,
+          near: 0.5,
+          far: 480,
+          opar: leti ? 40 : 26,
+          dal: leti ? 210 : 150,
+          vlocky: 1.5,
+          box: 32,
+          hvezdy: tm * (1 - pc) ** 2,
+          den: 1 - tm,
+          mraky: 0.2 + 0.8 * pc,
+          svit
+        };
+      },
+      konec() {
+        for (const c of lide) (c.q as any).dispose?.();
+        psi?.konec();
+      }
+    };
+    return { z, kde };
+  } finally {
+    nastavSezonu(bylo);
+  }
+}
+/** Jak velkou část výšky obrazovky pruh s výhledem zabírá. */
+export const PRUH = 0.38;

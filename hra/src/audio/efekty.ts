@@ -815,7 +815,7 @@ export function efektyKit(H: Dilna): Efekty {
     // start rakety: zážeh, burácení, které praská a chvěje se, a nakonec odchází do výšky
     start: [
       1,
-      -10,
+      -11.5,
       r => {
         const s = 11.5,
           z = ruz(s, r),

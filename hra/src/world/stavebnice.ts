@@ -71,24 +71,40 @@ export const STAV: Record<string, KrajStav> = {
     ],
     ulice: ['zigulik', 'vrak', 'autobus', 'trolejbus', 'zigulik'],
     pomnik: ['pomnik_raketa', 'socha', 'pomnik_tank', 'mozaika_zed'],
-    musi: ['metro_ct'],
+    // zbrojíři a samovary: bez továrny není v Tule ani v Kaluze město městem
+    musi: ['tovarni'],
     ctvrti: {
-      krater_ct: 12,
-      kostelni: 10,
-      vedecka: 12,
+      krater_ct: 10,
+      kostelni: 13,
+      vedecka: 10,
       nemocnicni: 10,
       skolni: 10,
-      tovarni: 8,
-      zricenina: 12,
+      vojenska: 8,
+      zricenina: 11,
       park: 9,
-      nadrazni: 8,
-      vezaky: 10,
-      garaze: 7,
-      chalupy: 5
+      nadrazni: 9,
+      vezaky: 7,
+      garaze: 9,
+      chalupy: 9
     },
     voda: 0.2,
     zem: ['#4d4a34', '#6a6040', '#5a4a38', '#4f6233', '#72783f'],
     obzor: ['mesto', 'brizy', 'les']
+  }),
+  moskva: S({
+    byt: { stalinka: 45, p9: 24, vez: 21, p5: 10 },
+    rady: ['stalinka'],
+    strom: [
+      ['topol', 4],
+      ['briza', 1]
+    ],
+    ulice: ['trolejbus', 'vrak', 'autobus', 'trolejbus', 'zigulik'],
+    pomnik: ['pomnik_raketa', 'socha', 'mozaika_zed'],
+    musi: ['metro_ct'],
+    ctvrti: { krater_ct: 12, kostelni: 6, vedecka: 12, nemocnicni: 10, skolni: 10, tovarni: 8, zricenina: 14, park: 9, nadrazni: 8, vezaky: 12 },
+    voda: 0.2,
+    zem: ['#45433a', '#5d5847', '#4c443a', '#48562f', '#686c42'],
+    obzor: ['mesto']
   }),
   povolzi: S({
     byt: { p5: 32, p9: 28, stalinka: 18, mestan: 12, drevak: 10 },

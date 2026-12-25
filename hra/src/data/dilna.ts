@@ -225,6 +225,24 @@ export const UPRAVY: Uprava[] = [
     }
   },
   {
+    id: 'tulska',
+    cs: 'Tulská hlaveň',
+    ic: 'hlaven',
+    na: ['strel'],
+    jen: ['puska', 'samopal', 'ppsh', 'sks', 'svd', 'kulomet'],
+    need: [
+      ['hlaven', 1],
+      ['soucastky', 2]
+    ],
+    t: 'rána +22 %, dostřel +3',
+    dov: ['mec', 15],
+    f(o) {
+      rana(o, 1.22);
+      o.rng! += 3;
+      o.kg += 0.6;
+    }
+  },
+  {
     id: 'zasobnik',
     cs: 'Velký zásobník',
     ic: 'ammo',

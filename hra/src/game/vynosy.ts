@@ -1,13 +1,18 @@
 // Co dává obsazená budova: každá jiná pomoc, aby měl smysl každý dům na mapě.
+import { vynosMoskvy } from './moskva';
 import type { Hra } from './base';
 import { S, City, clamp, stat } from '../core/state';
 import { R } from '../core/rng';
 import { okoli, misto } from '../data/mista';
 import type { BK } from '../world/panelak';
 import { zrusUc } from './ucinky';
+import { vynosDaru } from './dary';
+import { jeDomov } from './svet';
 import { povest } from './rezie';
 import { slysel } from './obchod';
 import { lezi, pridejZdravi, zivoty } from './parta';
+import { prijdou } from './obyvatele';
+import { domov } from './svet';
 interface Vynos {
   /** jedna věta do vysvětlivky */ t: string;
   /** věci za den */ L?: [string, number][];
@@ -43,7 +48,7 @@ export const VYNOS: Partial<Record<BK, Vynos>> = {
   urad: { t: 'propustky a dobré jméno', ob: [5, 'propustka', 1], f: () => povest('m', 1) },
   hotel: {
     t: 'nájem a noví lidé',
-    f: (G, _, N) => (prachy(18, 'Hotel', N), R.ch(0.12) && G.beds() > 0 && N.push(G.recruit(null)!.name + ' se chce přidat'))
+    f: (_, c, N) => (prachy(18, 'Hotel', N), c.id === domov() && R.ch(0.3) && void prijdou(c, R.int(1, 2), N, 'Z hotelu: '))
   },
   lazne: { t: 'léčí ozáření a náladu', f: (_, c) => ((S.rad = clamp(S.rad - 12, 0, 100)), nalada(c, 0.08)) },
   kulturak: { t: 'hudba a lepší nálada', f: (_, c) => nalada(c, 0.18) },
@@ -93,6 +98,10 @@ function prachy(n: number, kdo: string, N: string[]) {
 }
 /** Denní výnos všech obsazených budov ve městě. */
 export function vynosDomu(G: Hra, c: City, get: (i: string, n?: number) => void, N: string[], den: number) {
+  if (jeDomov(c)) {
+    vynosDaru(get, den);
+    vynosMoskvy(get, den);
+  }
   for (const [k, h] of Object.entries(c.houses)) {
     if (!h.mine) continue;
     const B = G.city.blds[+k.split('/')[0]],

@@ -1,0 +1,33 @@
+// Jedna věta dole uprostřed: co teď svítí a proč. Nic víc první večer hráči do obrazu neleze.
+import type { Ui } from './ui';
+import { uvodTicho, uvodVeta } from '../game/uvod';
+import { ic } from './kit';
+let posl = '';
+/** Překreslí větu úvodu; vrací, jestli má v rohu mlčet seznam cílů. */
+export function uvodRadek(ui: Ui): boolean {
+  const v = uvodVeta(ui.G),
+    klic = v ? v.t + (v.n || '') : '';
+  let e = document.getElementById('uv');
+  if (klic !== posl || !e) {
+    posl = klic;
+    e?.remove();
+    if (v) {
+      e = document.createElement('div');
+      e.id = 'uv';
+      e.innerHTML = `${ic(v.ic)}<span>${v.t}</span>${v.n ? `<b>${v.n}</b>` : ''}`;
+      ui.root.append(e);
+    }
+  }
+  return uvodTicho();
+}
+export const UVOCSS = `
+#uv{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);display:flex;gap:12px;align-items:center;pointer-events:none!important;white-space:nowrap;font:400 23px 'PT Sans Narrow';letter-spacing:.3px;color:var(--t0);text-shadow:0 0 14px #000,0 1px 3px #000;animation:uvin 1.4s .25s both}
+#uv>svg{font-size:25px;color:var(--zar);filter:drop-shadow(0 0 9px #ffb45488)}#uv b{font:18px 'PT Mono';color:var(--t2)}
+#ui:has(#uv) #ts{bottom:calc(164px + var(--sb))}
+@keyframes uvin{from{opacity:0;transform:translate(-50%,9px)}}
+.mk.uvz>span{animation:uvz 1.9s ease-in-out infinite}.mk.uvz:before{content:'';position:absolute;inset:4px;border-radius:50%;box-shadow:0 0 0 2px var(--zar);animation:uvr 1.9s ease-out infinite;pointer-events:none}
+@keyframes uvz{50%{transform:scale(1.16);box-shadow:0 0 0 1.5px var(--zar2),0 0 22px #ffb454aa}}@keyframes uvr{from{opacity:.9;transform:scale(.7)}to{opacity:0;transform:scale(1.7)}}
+.uvtma #ui>*:not(#uv):not(#mk):not(#ts):not(#fx):not(#bn):not(.ok):not(.okno):not(#wn){opacity:0!important;pointer-events:none!important}
+@media(max-width:760px){#uv{font-size:18px;bottom:150px;white-space:normal;width:86vw;justify-content:center}}
+@media(prefers-reduced-motion:reduce){.mk.uvz>span,.mk.uvz:before{animation:none}}
+`;

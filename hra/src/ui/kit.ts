@@ -1,5 +1,5 @@
 // Stavební kostky rozhraní: písma, ikony, obrázky věcí, portréty.
-import { AUT } from '../data/auta';
+import { AUT, AUTA } from '../data/auta';
 import { IC } from './icons.gen';
 import { ORDER, QN, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import { MOD, Mod } from '../data/rules';
@@ -53,10 +53,11 @@ export const imK = (s: St) => {
   return im(s.i) + (h ? `<span class="zc">${im(h)}</span>` : '');
 };
 /** Obrázek vozidla; dokud není atlas, aspoň ikona. */
-const AUTAPOR = ['kolo', 'sane', 'ural', 'ziguli', 'uaz', 'zil', 'kamaz', 'vlak', 'lod', 'an2'];
+// pořadí sloupců v atlasu je pořadí v seznamu vozidel (tools/kiln/auta.mjs)
+const AUTAPOR = AUTA.map(a => a.id);
 export const autoIm = (t: string, vrak = false) =>
-  A['auta.webp']
-    ? `<div class="aim" style="background-position:${(AUTAPOR.indexOf(t) / 9) * 100}% ${vrak ? 100 : 0}%"></div>`
+  A['auta.webp'] && AUTAPOR.includes(t)
+    ? `<div class="aim" style="background-position:${(Math.max(0, AUTAPOR.indexOf(t)) / (AUTAPOR.length - 1)) * 100}% ${vrak ? 100 : 0}%"></div>`
     : ic(AUT[t]?.ic || 'truck');
 export const PORD = [
   'hornik',

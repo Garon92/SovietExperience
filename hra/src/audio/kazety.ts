@@ -13,6 +13,7 @@ type Styl = { f: string; t: string; b: number; bas: number; arp: number; gtr: nu
 const STYL: Record<string, Styl> = {
   sever: { f: 'IAKAMKVZ', t: 'ZK', b: 0, bas: 0, arp: 0, gtr: 0, uv: 0 },
   stred: { f: 'IAAKMKVZ', t: 'AK', b: 4, bas: 3, arp: 3, gtr: 2, uv: 1, mod: 2 },
+  moskva: { f: 'IKAMKVZ', t: 'KA', b: 5, bas: 2, arp: 1, gtr: 2, uv: 1 },
   povolzi: { f: 'IAKAKMAKVZ', t: 'AK', b: 5, bas: 5, arp: 4, gtr: 1, uv: 2, mod: 2 },
   ural: { f: 'IAKAKMKVZ', t: 'KB', b: 2, bas: 1, arp: 1, gtr: 3, uv: 3 },
   zsibir: { f: 'IAKMKVZ', t: 'AK', b: 3, bas: 2, arp: 2, gtr: 2, uv: 0 },
@@ -192,7 +193,7 @@ export class Kazeta extends Scn {
       this.lfo(f, [this.pas.delayTime, h], [mok.delayTime, h]);
     this.pf = this.lp24(900, 0.9);
     // šířku ani ozvěny kytary malé rádio nepřenese, tak ať nestojí výkon
-    this.pf.out.connect(radio ? L.pad : this.chorus(L.pad, { wet: 0.42, dry: 0.8 }));
+    this.pf.out.connect(radio ? L.pad : this.chorus(L.pad, { wet: 0.84, dry: 0.8 }));
     this.pad = new Pad(this, this.pf.in, 'warm');
     const sf = e.flt('highpass', 420, 0.7);
     sf.connect(L.str);
@@ -202,7 +203,7 @@ export class Kazeta extends Scn {
     this.bd.connect(L.bass);
     this.af = this.lp24(2200, 0.9);
     this.af.out.connect(L.arp);
-    this.af.out.connect(this.echo(L.arp, d3, 0.4, 0.42, 2800));
+    this.af.out.connect(this.echo(L.arp, d3, 0.4, 0.84, 2800));
     this.lfo(0.057, [this.pf.det[0], 420], [this.pf.det[1], 420], [this.af.det[0], -450], [this.af.det[1], -450]);
     this.gi = e.g();
     this.gi.connect(radio ? L.gtr : this.chorus(L.gtr, { wet: 0.62, dry: 0.6, depth: 0.0021, f: 0.7, d: 0.011 }));
@@ -213,7 +214,7 @@ export class Kazeta extends Scn {
     this.ld2 = L.lead2;
     this.zv = e.g();
     this.zv.connect(L.zvon);
-    if (!radio) this.zv.connect(this.echo(L.zvon, d3, 0.48, 0.45, 3000));
+    if (!radio) this.zv.connect(this.echo(L.zvon, d3, 0.48, 0.9, 3000));
   }
   private mok: DelayNode;
   /** Kolik vteřin smyčka trvá i se znělkou. */

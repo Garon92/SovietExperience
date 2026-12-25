@@ -13,7 +13,8 @@ export const STANICE: Record<string, Stanice> = {
   sever: s('Ленинград', 'Leningrad', 5, 164, 'Polární noc', 'VIA Závěj', '#8fb0c4'),
   pobalti: s('Минск', 'Minsk', 12, 198, 'Vlnolam', 'Trio Jantar', '#d0a24a'),
   ukraj: s('Киев', 'Kyjev', 18.5, 227, 'Slunečnice', 'VIA Stoh', '#e0c04a'),
-  stred: s('Москва', 'Moskva', 25, 261, 'Poslední metro', 'Orchestr Linka 5', '#c25840'),
+  stred: s('Тула', 'Tula', 25, 243, 'Samovar o půlnoci', 'Harmonikáři Zábřeží', '#b8863c'),
+  moskva: s('Москва', 'Moskva', 28.5, 261, 'Poslední metro', 'Orchestr Linka 5', '#c25840'),
   jih: s('Ростов', 'Rostov', 32, 549, 'Step po dešti', 'Bratři Kovylovi', '#b98a3e'),
   kavkaz: s('Тбилиси', 'Tbilisi', 38.5, 612, 'Dva břehy', 'Sbor z Horní', '#8c3f52'),
   povolzi: s('Волгоград', 'Volgograd', 45.5, 684, 'Řeka domů', 'Kvartet Přívoz', '#4f86a0'),
@@ -25,3 +26,19 @@ export const STANICE: Record<string, Stanice> = {
   jakut: s('Якутск', 'Jakutsk', 86, 1251, 'Padesát pod nulou', 'Hlasy ledu', '#a9c4d8'),
   dalny: s('Владивосток', 'Vladivostok', 93, 1395, 'Poslední přístav', 'Kapela Maják', '#6d6fae')
 };
+/** Moskva je na stupnici zvlášť: svítí mezi Tulou a Rostovem a každou noc volá. */
+export const MOSKVA_X = STANICE.moskva.x;
+/** Stanice krajů tak, jak stojí na stupnici vedle sebe. */
+export const NA_STUPNICI = Object.keys(STANICE)
+  .filter(k => k !== 'moskva')
+  .sort((a, b) => STANICE[a].x - STANICE[b].x);
+/** Kde na stupnici je místo pro hlas z kraje. */
+export const xKraje = (k: string) => STANICE[k]?.x ?? MOSKVA_X;
+/** Kolik kHz ukazuje jehla. */
+export function khz(x: number): number {
+  const L = Object.values(STANICE).sort((a, b) => a.x - b.x),
+    i = Math.min(L.length - 1, Math.max(1, L.findIndex(q => q.x >= x) < 0 ? L.length - 1 : L.findIndex(q => q.x >= x))),
+    a = L[i - 1],
+    b = L[i];
+  return Math.round(Math.max(150, a.khz + ((b.khz - a.khz) * (x - a.x)) / (b.x - a.x)));
+}

@@ -1,13 +1,12 @@
 // POZOR, PROZRAZUJE: prohra pokračuje: kdo tě porazil, rozhodne, kde se probudíš a o co přijdeš. Konec hry jen v tvrdém režimu.
 import type { Hra } from './base';
-import { fk } from './game';
 import { S, St, add, it, take, mod, maxHp, clamp, stat, um, stranka, val, krajS, maEf, prizen } from '../core/state';
 import { R } from '../core/rng';
 import { dejUc, zrusUc } from './ucinky';
 import { zapis } from './denik';
 import { cvic } from './vyvoj';
 export interface Porazka {
-  id: 'okraden' | 'zajeti' | 'zver' | 'dum' | 'mraz' | 'hlad';
+  id: 'okraden' | 'zajeti' | 'zver' | 'dum' | 'dvur' | 'mraz' | 'hlad';
   /** velký nápis a jedna věta */ cs: string;
   t: string;
   ic: string;
@@ -58,17 +57,29 @@ export function porazka(G: Hra): Porazka {
       }
       dejUc('nachlaz', 1440);
     }
-    G.dluh(Z('Zachránce', 'Zachránce'), zachr, 6);
+    G.dluh('Zachránce', zachr, 6);
     L.push(['note', 'Dluh ' + zachr + ' ₽ za záchranu']);
     return {
       id: mraz ? 'mraz' : 'hlad',
-      cs: mraz ? 'Málem ses nevrátil'.replace('vrátil', Z('vrátil', 'vrátila')) : Z('Padl jsi vysílením', 'Padla jsi vysílením'),
+      cs: mraz ? 'Málem ses ' + Z('nevrátil', 'nevrátila') : Z('Padl jsi vysílením', 'Padla jsi vysílením'),
       t: mraz ? 'Někdo tě odtáhl k ohni a nechal lístek s částkou.' : 'Někdo tě nakrmil lžičkou. A zapsal si to.',
       ic: mraz ? 'cold' : 'food',
       L,
       o: []
     };
   }
+  // na vlastním dvoře si pro něj dojdou jeho lidé: nájezd si vezme, na co má, ale kapsy hráči nikdo neobrátí
+  if (G.rd && !F)
+    return {
+      id: 'dvur',
+      cs: 'Odtáhli tě domů',
+      t: G.c.crew.some(q => !q.vyp)
+        ? 'Vlastní lidé tě vzali pod paže. Dvůr dobojovali bez tebe.'
+        : 'Soused z přízemí tě vzal za límec. A zamkl za vámi.',
+      ic: 'home',
+      L,
+      o: []
+    };
   if (zver) {
     const x = vezmou(0.35, false).concat();
     if (x.length) {
@@ -138,15 +149,8 @@ export function porazka(G: Hra): Porazka {
     const k = G.skrysGangu(x);
     L.push(['bag', x.length + '× z batohu' + (k ? ': víš, kam to odnesli' : '')]);
   }
-  if (klid) return { id: 'okraden', cs: Z('Našli tě včas', 'Našli tě včas'), t: 'Dvě babky, sáňky a deka. Nic nechybí.', ic: 'svicka', L, o: [] };
-  return {
-    id: 'okraden',
-    cs: Z('Okradli tě', 'Okradli tě'),
-    t: 'Probouzíš se v ' + (F ? 'cizí předsíni' : 'závěji') + '. Kapsy naruby.',
-    ic: 'mask',
-    L,
-    o: []
-  };
+  if (klid) return { id: 'okraden', cs: 'Našli tě včas', t: 'Dvě babky, sáňky a deka. Nic nechybí.', ic: 'svicka', L, o: [] };
+  return { id: 'okraden', cs: 'Okradli tě', t: 'Probouzíš se v ' + (F ? 'cizí předsíni' : 'závěji') + '. Kapsy naruby.', ic: 'mask', L, o: [] };
 }
 /** Co bude dál, až hráč panel zavře. */
 export function dal(G: Hra, p: Porazka, id = ''): string {
@@ -174,7 +178,7 @@ export function dal(G: Hra, p: Porazka, id = ''): string {
     cvic('mec', 70, '');
     S.nrg = 30;
     zprava = 'Dva dny pryč';
-  } else S.t += p.id === 'dum' ? 60 : p.id === 'zver' ? 300 : 480;
+  } else S.t += p.id === 'dum' ? 60 : p.id === 'dvur' ? 180 : p.id === 'zver' ? 300 : 480;
   S.hp = Math.max(1, Math.round(maxHp() * (p.id === 'zajeti' ? 0.7 : 0.42)));
   S.food = Math.max(p.id === 'hlad' ? 45 : 30, S.food);
   S.water = Math.max(p.id === 'hlad' ? 45 : 30, S.water);
@@ -182,6 +186,5 @@ export function dal(G: Hra, p: Porazka, id = ''): string {
   S.nrg = Math.max(35, S.nrg);
   S.rad = Math.min(S.rad, 40);
   zrusUc('krvaci');
-  void fk;
   return zprava;
 }

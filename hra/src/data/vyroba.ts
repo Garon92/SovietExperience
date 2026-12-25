@@ -12,6 +12,8 @@ export interface Rec {
   /** jen u téhle haldy */ h?: StrojKind;
   /** jen v těchhle krajích */ kr?: string[];
   /** co se musí nejdřív vyzkoumat */ v?: string;
+  /** vedlejší produkt: teče z toho samo a musí to mít kam. Vždycky tekuté */ b?: [string, number];
+  /** jednou při přepnutí: sazenice se do záhonu zasadí */ z?: N;
 }
 export type Skupina = 'vyroba' | 'dily' | 'veda' | 'jidlo' | 'proud' | 'pasy' | 'obrana';
 export interface Def {
@@ -42,9 +44,8 @@ const D = (cat: Skupina, cs: string, ic: string, cost: string, hp: number, h: st
   solid: true,
   ...o
 });
-const NAFTA = ['zsibir', 'kavkaz', 'povolzi'],
-  SOLNE = ['jih', 'ukraj', 'kazach', 'asie'],
-  ZRNO = ['jih', 'ukraj', 'kazach', 'povolzi', 'stred', 'ural', 'zsibir', 'pobalti'];
+const SOLNE = ['jih', 'ukraj', 'kazach', 'asie'],
+  ZRNO = ['jih', 'ukraj', 'kazach', 'povolzi', 'stred', 'moskva', 'ural', 'zsibir', 'pobalti'];
 /** Výkresy: barvy, kterými se platí výzkum. Písmeno v ceně uzlu → věc. */
 export const BARVY: Record<string, string> = { c: 'v_cerv', z: 'v_zel', m: 'v_modr', k: 'v_cern', l: 'v_zlat', h: 'v_hvez' };
 export const VYKRESY = Object.values(BARVY);
@@ -60,6 +61,11 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
       R('', 'prkna', 1, 2.6, { h: 'halda_ruina' }),
       R('', 'ruda', 1, 1.7, { h: 'halda_med' }),
       R('', 'drevo', 1, 2, { h: 'halda_polom' }),
+      R('', 'vorkut', 1, 2.4, { h: 'halda_vorkut' }),
+      R('', 'uhli', 1, 1.8, { h: 'halda_vorkut' }),
+      R('', 'bauxit', 1, 1.5, { h: 'halda_bauxit' }),
+      R('', 'diamant', 1, 40, { h: 'halda_diamant' }),
+      R('', 'pisek', 1, 1.6, { h: 'halda_diamant' }),
       R('', 'hlinik', 1, 7, { h: 'halda_letadla' }),
       R('', 'titan', 1, 28, { h: 'halda_letadla' }),
       R('', 'pisek', 1, 1.9, { h: 'halda_ruina' })
@@ -67,13 +73,19 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
   }),
   pec: D('vyroba', 'Pec', 'pec', 'cihly:8 srot:4', 140, 'taví ocel, sklo a měď', {
     kour: 3,
-    recs: [R('srot:2 uhli', 'ocel', 1, 4), R('pisek:2 uhli', 'sklo', 3, 5), R('ruda:2 uhli', 'cu', 1, 3.2), R('srot:3 uhli', 'cu', 1, 6)]
+    recs: [
+      R('srot:2 uhli', 'ocel', 1, 4),
+      R('pisek:2 uhli', 'sklo', 3, 5),
+      R('ruda:2 uhli', 'cu', 1, 3.2),
+      R('srot:3 uhli', 'cu', 1, 6),
+      R('srot:3 koks', 'ocel', 3, 7.2, { v: 'k_sever' })
+    ]
   }),
   vrt: D('vyroba', 'Vrt', 'fuel', 'trubka:4 ocel:6 soucastky:6', 120, 'tahá ze země, co v kraji je', {
     kw: 20,
     v: 'vrt',
     mraz: -25,
-    recs: [R('', 'ropa', 1, 3.2, { kr: NAFTA }), R('', 'sul', 1, 3.4, { kr: SOLNE }), R('', 'voda', 1, 2.6)]
+    recs: [R('', 'surova', 1, 1.6, { kr: ['zsibir'] }), R('', 'sul', 1, 3.4, { kr: SOLNE }), R('', 'voda', 1, 2.6)]
   }),
   katr: D('vyroba', 'Katr', 'saw', 'srot:14 soucastky:4', 100, 'z klád řeže prkna a papír', {
     kw: 12,
@@ -84,12 +96,43 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
     kw: 20,
     kour: 4,
     v: 'slevarna',
-    recs: [R('ocel:2', 'trubka', 2, 5), R('ocel soucastky uhli', 'lozisko', 2, 7), R('ocel:5 uhli:2', 'kolej', 2, 11)]
+    recs: [
+      R('ocel:2', 'trubka', 2, 5),
+      R('ocel soucastky uhli', 'lozisko', 2, 7),
+      R('ocel:5 uhli:2', 'kolej', 2, 11),
+      R('ocel:5 uhli:3', 'plat', 1, 24, { kr: ['ural'] }),
+      R('ocel:3 trubka', 'hlaven', 1, 18, { kr: ['stred'] })
+    ]
+  }),
+  koksovna: D('vyroba', 'Koksovna', 'koks', 'cihly:24 ocel:8 soucastky:4', 170, 'z uhlí koks. Dehet z ní musí mít kam téct', {
+    kour: 9,
+    v: 'k_sever',
+    recs: [R('vorkut:3', 'koks', 3, 7.2, { b: ['dehet', 2] }), R('uhli:3', 'koks', 1, 6, { b: ['dehet', 1] })]
+  }),
+  elektrolyza: D('vyroba', 'Elektrolýza', 'hlinik', 'ocel:20 cu:12 cihly:16 drat:10', 180, 'z bauxitu hliník. Bez proudu lázeň ztuhne', {
+    kw: 150,
+    kour: 2,
+    v: 'k_vsibir',
+    recs: [R('bauxit:4 koks', 'hlinik', 2, 6), R('bauxit:3 uhli', 'hlinik', 1, 5)]
+  }),
+  hlubina: D('vyroba', 'Hlubinný vrt', 'vrtak', 'ocel:24 motor trubka:10 vrtak:2', 200, 'kope kdekoliv a bez haldy, jen žere korunky', {
+    kw: 85,
+    kour: 1,
+    v: 'k_jakut',
+    recs: [R('vrtak', 'ruda', 24, 24), R('vrtak', 'uhli', 24, 24), R('vrtak', 'titan', 2, 36), R('vrtak', 'sul', 13, 24)]
   }),
   // ——— díly ———
   dilna: D('dily', 'Dílna', 'gears', 'ocel:6 prkna:4', 110, 'z oceli součástky, hřebíky, drát', {
     kw: 15,
-    recs: [R('ocel', 'soucastky', 2, 4), R('ocel', 'hrebiky', 4, 2.6), R('ocel', 'drat', 3, 2.6)]
+    recs: [
+      R('ocel', 'soucastky', 2, 4),
+      R('ocel', 'hrebiky', 4, 2.6),
+      R('ocel', 'drat', 3, 2.6),
+      R('ocel:4 soucastky:2', 'lista', 1, 16, { kr: ['jih'] }),
+      R('diamant ocel:2 soucastky', 'vrtak', 4, 12, { v: 'k_jakut' }),
+      // diamantovým prachem se kuličky brousí po desítkách: z jednoho kamene ložiska na celý vlak
+      R('diamant ocel:6', 'lozisko', 14, 18, { v: 'k_jakut' })
+    ]
   }),
   elektro: D('dily', 'Elektrodílna', 'bulb', 'ocel:6 soucastky:6 drat:4', 90, 'žárovky, elektronky, plošné spoje', {
     kw: 20,
@@ -98,13 +141,20 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
       R('drat sklo', 'zarovka', 2, 6.5),
       R('drat:2 sklo:2', 'elektronka', 2, 5),
       R('uhli drat', 'baterie', 2, 6),
-      R('bakelit cu drat', 'spoj', 1, 6, { v: 'spoje' })
+      R('bakelit cu drat', 'spoj', 1, 6, { v: 'spoje' }),
+      R('pisek:8 drat:2 civka', 'krystal', 1, 18, { kr: ['pobalti'] })
     ]
   }),
-  tkalcovna: D('dily', 'Tkalcovna', 'needle', 'prkna:12 soucastky:6', 90, 'látka, lana a taky džíny', {
+  tkalcovna: D('dily', 'Tkalcovna', 'needle', 'prkna:12 soucastky:6', 90, 'látka, lana, džíny a zimníky', {
     kw: 12,
     v: 'tkalcovna',
-    recs: [R('bavlna:2', 'latka', 4, 5), R('latka:2', 'lano', 2, 5), R('latka:4 barva:2', 'dziny', 1, 16)]
+    recs: [
+      R('bavlna:2', 'latka', 4, 5),
+      R('latka:2', 'lano', 2, 5),
+      R('latka:4 barva:2', 'dziny', 1, 16),
+      R('latka:4', 'vatnik', 1, 12),
+      R('dlbavlna:3', 'kabat', 1, 6, { v: 'k_asie' })
+    ]
   }),
   betonarka: D('dily', 'Betonárka', 'wall', 'ocel:10 soucastky:4', 130, 'cement a panely na velké stavby', {
     kw: 18,
@@ -113,7 +163,7 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
     kour: 2,
     recs: [R('cihly:2 uhli', 'cement', 3, 5), R('cement:3 ocel voda', 'panel', 1, 9)]
   }),
-  rafinerie: D('dily', 'Rafinerie', 'retort', 'ocel:16 trubka:8 cihly:10', 160, 'z nafty benzín, guma, bakelit, barva', {
+  rafinerie: D('dily', 'Rafinerie', 'retort', 'ocel:16 trubka:8 cihly:10', 160, 'z nafty benzín, guma, bakelit, barva. Z ropy i nafta', {
     kw: 25,
     v: 'rafinerie',
     mraz: -30,
@@ -123,7 +173,13 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
       R('ropa:2', 'guma', 2, 4.5),
       R('ropa:2', 'bakelit', 2, 4),
       R('ropa uhli', 'barva', 2, 6),
-      R('guma:2', 'pneu', 1, 6)
+      R('guma:2', 'pneu', 1, 6),
+      R('surova:5', 'ropa', 4, 4, { b: ['mazut', 2], v: 'k_zsibir' }),
+      R('surova:3', 'guma', 3, 4.8, { b: ['mazut', 1], v: 'k_zsibir' }),
+      R('surova:3', 'bakelit', 3, 4.8, { b: ['mazut', 1], v: 'k_zsibir' }),
+      R('mazut:2', 'bakelit', 1, 4, { v: 'k_zsibir' }),
+      R('dehet:3', 'guma', 2, 10.8, { v: 'k_sever' }),
+      R('dehet:3', 'barva', 2, 10.8, { v: 'k_sever' })
     ]
   }),
   kabelovna: D('dily', 'Kabelovna', 'wire', 'ocel:10 soucastky:10 lozisko:2', 110, 'kabely a cívky z mědi', {
@@ -145,8 +201,13 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
       R('spoj:2 civka', 'm_tempo', 1, 14, { v: 'moduly' }),
       R('spoj:2 aku', 'm_uspora', 1, 14, { v: 'moduly' }),
       R('spoj:3 lozisko:2', 'm_vytezek', 1, 18, { v: 'moduly' }),
-      R('hlinik:3 titan spoj:2 trubka', 'dil_rak', 1, 30, { v: 'raketa' }),
-      R('hlinik:6 spoj:10 vysilacka:2 aku:2', 'druzice', 1, 90, { v: 'raketa' })
+      R('lozisko:3 ocel:8 trubka:2', 'podvozek', 1, 40, { kr: ['povolzi'] }),
+      R('motor lozisko:4 trubka:3', 'letmotor', 1, 40, { kr: ['ukraj'] }),
+      R('titan ocel:4 trubka:2', 'tryska', 1, 40, { kr: ['kazach'] }),
+      R('letmotor trubka:2', 'turbina', 1, 20, { v: 'k_ukraj' }),
+      R('krystal elektronka:2 bakelit', 'vysilacka', 3, 14, { v: 'k_pobalti' }),
+      R('hlinik:4 tryska spoj:2 trubka', 'dil_rak', 1, 40, { v: 'raketa' }),
+      R('hlinik:8 krystal:2 spoj:8 aku:2', 'druzice', 1, 90, { v: 'raketa' })
     ]
   }),
   // ——— výzkum ———
@@ -161,12 +222,25 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
     ]
   }),
   ustav: D('veda', 'Ústav', 'vyzkum', 'prkna:10 soucastky:6 drat:6', 100, 'z výkresů dělá výzkum. Čím víc, tím rychleji', { kw: 15 }),
+  stozar: D('veda', 'Stožár', 'krystal', 'krystal:2 ocel:20 kabel:3 cihly:8', 130, 'rádio s ním slyší přes půl Svazu', { kw: 30, v: 'k_pobalti' }),
+  rampa: D('veda', 'Rampa', 'tryska', 'tryska ocel:20 cihly:16 kabel', 170, 'jednou denně vystřelí sondu: nebe se vyjasní a víš, co přijde', {
+    kw: 10,
+    v: 'k_kazach',
+    recs: [R('kanystr:2 srot:4 sklo', '', 0, 60)]
+  }),
   rozhlas: D('veda', 'Rozhlas', 'rozhlas', 'ocel:12 spoj:6 civka:6 kabel:4', 80, 'budovatelské písně zrychlí stroje kolem', { kw: 40, v: 'rozhlas' }),
   // ——— jídlo ———
   tavic: D('jidlo', 'Tavič sněhu', 'water', 'ocel:3 cihly:4', 90, 'uhlí a sníh mění na vodu', { kour: 1, recs: [R('uhli', 'voda', 2, 7)] }),
   sklenik: D('jidlo', 'Skleník', 'plant', 'ocel:4 prkna:6 zarovka', 60, 'z vody brambory i v zimě', {
     kw: 10,
-    recs: [R('voda', 'brambory', 2, 11), R('voda', 'cibule', 4, 11), R('voda', 'bylinky', 2, 13), R('voda sul', 'okurky', 3, 14)]
+    recs: [
+      R('voda', 'brambory', 2, 11),
+      R('voda', 'cibule', 4, 11),
+      R('voda', 'bylinky', 2, 13),
+      R('voda sul', 'okurky', 3, 14),
+      R('voda:2', 'caj', 2, 12, { v: 'k_kavkaz', z: c('sazenice') }),
+      R('voda:3', 'vino', 1, 24, { v: 'k_kavkaz', z: c('sazenice') })
+    ]
   }),
   pole: D('jidlo', 'Pole', 'obili', 'srot:6 prkna:6', 60, 'roste na něm, co dá kraj. Pod sněhem nic', {
     solid: false,
@@ -174,8 +248,10 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
     recs: [
       R('voda', 'obili', 4, 11, { kr: ZRNO }),
       R('voda:2', 'bavlna', 5, 14, { kr: ['asie'] }),
+      R('voda:2', 'dlbavlna', 4, 14, { kr: ['asie'] }),
       R('voda:2', 'caj', 2, 12, { kr: ['kavkaz'] }),
-      R('voda', 'repa', 4, 11, { kr: ['ukraj', 'povolzi', 'stred', 'pobalti'] }),
+      R('voda:2', 'sazenice', 1, 30, { kr: ['kavkaz'] }),
+      R('voda', 'repa', 4, 11, { kr: ['ukraj', 'povolzi', 'stred', 'moskva', 'pobalti'] }),
       R('voda', 'brambory', 3, 11)
     ]
   }),
@@ -195,11 +271,19 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
     v: 'palirna',
     recs: [R('brambory:2 voda', 'vodka', 2, 12), R('obili:3 voda', 'vodka', 2, 12)]
   }),
+  kombajn: D('jidlo', 'Kombajn', 'lista', 'lista srot:20 ocel:6 soucastky:8', 160, 'pole kolem zaleje i sklidí sám a dají víc', {
+    kw: 10,
+    v: 'k_jih'
+  }),
+  cajovna: D('jidlo', 'Čajovna', 'samovar', 'sazenice prkna:16 cihly:6 ocel:2', 110, 'večer se u ní sejde celý dům', {
+    v: 'k_kavkaz',
+    recs: [R('caj', '', 0, 90), R('vino', '', 0, 180), R('bylinky', '', 0, 60)]
+  }),
   // ——— proud ———
   kotel: D('proud', 'Kotel', 'kotel', 'cihly:6 ocel:4 soucastky:2', 160, 'z uhlí nebo dřeva dělá proud', {
     kw: -60,
     kour: 5,
-    recs: [R('uhli', '', 0, 9), R('drevo', '', 0, 6)]
+    recs: [R('uhli', '', 0, 9), R('drevo', '', 0, 6), R('vorkut', '', 0, 18)]
   }),
   vetrnik: D('proud', 'Větrník', 'vitr', 'prkna:16 ocel:4 soucastky:6 drat:4', 90, 'zadarmo, když fouká', { kw: -35, v: 'vetrnik' }),
   agregat: D('proud', 'Agregát', 'agregat', 'ocel:10 soucastky:10 trubka:4', 110, 'silný, ale pije naftu. Mráz ho dusí', {
@@ -207,28 +291,49 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
     v: 'agregat',
     mraz: -28,
     kour: 5,
-    recs: [R('ropa', '', 0, 8), R('kanystr', '', 0, 48)]
+    recs: [R('ropa', '', 0, 8), R('kanystr', '', 0, 48), R('surova', '', 0, 5)]
+  }),
+  teplarna: D('proud', 'Teplárna', 'teplo', 'cihly:20 ocel:16 trubka:8', 200, 'proud a teplo do všech oken. V mrazu žere víc', {
+    kw: -120,
+    v: 'k_sever',
+    kour: 8,
+    recs: [R('vorkut', '', 0, 10), R('uhli', '', 0, 4.5), R('mazut', '', 0, 5), R('dehet', '', 0, 5), R('drevo', '', 0, 3)]
   }),
   turbo: D('proud', 'Turbogenerátor', 'turbina', 'turbina trafo ocel:24 panel:4', 220, 'jako sedm kotlů, ale žere jen za pět', {
     kw: -420,
     v: 'turbo',
     kour: 14,
-    recs: [R('uhli', '', 0, 1.8), R('ropa', '', 0, 2.2), R('uran', '', 0, 3360)]
+    recs: [R('uhli', '', 0, 1.8), R('ropa', '', 0, 2.2), R('mazut', '', 0, 1.9), R('uran', '', 0, 3360)]
   }),
   vodni: D('proud', 'Vodní kolo', 'vodnik', 'prkna:24 lozisko:2 soucastky:6', 120, 'stojí u vody. Pod ledem spí', { kw: -50, v: 'vodni' }),
   akumulator: D('proud', 'Akumulátor', 'battery', 'aku:2 drat:4 srot:6', 70, 'schová přebytek na horší chvíli', { kw: -60, v: 'akumulator' }),
   sloup: D('proud', 'Sloup', 'sloup', 'prkna:2 drat', 50, 'natáhne proud a svítí'),
+  pochoden: D('proud', 'Pochodeň', 'pochoden', 'trubka:6 ocel:4', 90, 'spálí tekutý přebytek, ať stroje nestojí. Je ji vidět daleko', {
+    kour: 12,
+    v: 'k_zsibir'
+  }),
   // ——— pásy ———
   pas: { cs: 'Pás', ic: 'pas', cat: 'pasy', cost: [['srot', 1]], hp: 1, h: 'táhni myší, kudy má vést', solid: false },
   pas2: D('pasy', 'Rychlý pás', 'pas', 'srot soucastky', 1, 'uveze dvakrát tolik. Jde natáhnout přes starý', { solid: false, v: 'pasy2' }),
   pas3: D('pasy', 'Expresní pás', 'pas', 'ocel lozisko', 1, 'uveze třikrát tolik', { solid: false, v: 'pasy3' }),
   podchod: D('pasy', 'Podchod', 'podchod', 'srot:4 soucastky', 1, 'pás projede pod zemí. Táhni rovně', { solid: false, v: 'podchod' }),
-  potrubi: D('pasy', 'Potrubí', 'potrubi', 'srot:2', 1, 'voda a nafta tečou samy, i pod pásem', { solid: false, v: 'potrubi' }),
+  potrubi: D('pasy', 'Potrubí', 'potrubi', 'srot:2', 1, 'co je tekuté, teče samo, i pod pásem', { solid: false, v: 'potrubi' }),
   sklad: D('pasy', 'Sklad', 'sklad', 'prkna:4 srot:2', 120, 'co přijede, máš doma v zásobách'),
   vyhybka: D('pasy', 'Výhybka', 'vyhybka', 'srot:3 soucastky', 40, 'rozdělí pás, umí i třídit', { low: true }),
   vydej: D('pasy', 'Výdej', 'crate', 'prkna:2 srot:3', 60, 'dává věci ze zásob na pás', { low: true }),
   opravna: D('pasy', 'Údržba', 'oprava', 'ocel:10 soucastky:10 lozisko:2', 110, 'sama opravuje stroje kolem, chce součástky', { v: 'udrzba', kw: 8 }),
   vozovna: D('pasy', 'Vozovna', 'vozik', 'ocel:16 motor aku:2 prkna:10', 130, 'vozíky dovezou, co strojům kolem chybí', { v: 'vozovna', kw: 10 }),
+  prekladiste: D('pasy', 'Překladiště', 'lodnik', 'lodnik ocel:16 prkna:12 lozisko:4', 180, 'auta z tras vyloží rovnou na pás. Otevírá kontejnery', {
+    kw: 15,
+    v: 'k_dalny',
+    recs: [
+      R('', 'lodnik', 1, 240, { kr: ['dalny'] }),
+      R('lodnik', 'kava', 9, 30),
+      R('lodnik', 'cip', 5, 30),
+      R('lodnik', 'pneu', 9, 30),
+      R('lodnik', 'ryze', 26, 30)
+    ]
+  }),
   // ——— obrana ———
   plot: D('obrana', 'Zábrana', 'drat', 'prkna hrebiky', 70, 'ty projdeš, oni ne', { low: true }),
   zed: D('obrana', 'Betonová zeď', 'wall', 'panel', 420, 'vydrží šestkrát víc než zábrana', { v: 'beton', low: true }),
@@ -244,12 +349,12 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
   sirena: D('obrana', 'Siréna', 'sirena', 'ocel:4 civka drat:4', 60, 'ví o nich dřív a bere jim odvahu', { kw: 3, v: 'sirena' })
 };
 export const PORADI: Stavba[] = [
-  ...(['rypadlo', 'pec', 'katr', 'vrt'] as Stavba[]),
+  ...(['rypadlo', 'pec', 'katr', 'vrt', 'koksovna', 'elektrolyza', 'hlubina'] as Stavba[]),
   ...(['dilna', 'elektro', 'slevarna', 'betonarka', 'tkalcovna', 'rafinerie', 'kabelovna', 'montaz'] as Stavba[]),
-  ...(['kreslirna', 'ustav', 'rozhlas'] as Stavba[]),
-  ...(['tavic', 'sklenik', 'pekarna', 'palirna', 'pole', 'mlyn', 'konzervarna'] as Stavba[]),
-  ...(['kotel', 'sloup', 'vetrnik', 'vodni', 'agregat', 'akumulator', 'turbo'] as Stavba[]),
-  ...(['pas', 'pas2', 'pas3', 'podchod', 'vyhybka', 'sklad', 'vydej', 'potrubi', 'opravna', 'vozovna'] as Stavba[]),
+  ...(['kreslirna', 'ustav', 'rozhlas', 'stozar', 'rampa'] as Stavba[]),
+  ...(['tavic', 'sklenik', 'pekarna', 'palirna', 'pole', 'mlyn', 'konzervarna', 'kombajn', 'cajovna'] as Stavba[]),
+  ...(['kotel', 'sloup', 'vetrnik', 'vodni', 'agregat', 'akumulator', 'teplarna', 'turbo', 'pochoden'] as Stavba[]),
+  ...(['pas', 'pas2', 'pas3', 'podchod', 'vyhybka', 'sklad', 'vydej', 'potrubi', 'opravna', 'vozovna', 'prekladiste'] as Stavba[]),
   ...(['plot', 'kulomet', 'municka', 'reflektor', 'zed', 'vez', 'sirena', 'delo'] as Stavba[])
 ];
 export const KATEG: [Skupina, string, string][] = [
@@ -278,10 +383,47 @@ export const STUPNE: { k: number; kw: number; cena: N; v: string; cs: string }[]
   { k: 1.4, kw: 1.2, cena: c('lozisko:2 soucastky:4'), v: 'mazani', cs: 'Mazaný' },
   { k: 2, kw: 1.5, cena: c('kabel:2 spoj:2'), v: 'automaty', cs: 'Automat' }
 ];
+// ——— přestavby: krajová věc se přidělá na stroj, který už stojí ———
+export type PrestId = 'hl' | 'pl' | 'pv' | 'ko';
+export interface Prestavba {
+  id: PrestId;
+  cs: string;
+  /** věc, kterou to spolkne */ i: string;
+  /** na co jde; prázdné = na všechno, co má co ztratit */ na: Stavba[];
+  v: string;
+  /** kolikrát */ max: number;
+  t: string;
+}
+export const PRESTAVBY: Prestavba[] = [
+  { id: 'hl', cs: 'Tulská hlaveň', i: 'hlaven', na: ['kulomet', 'vez'], v: 'k_stred', max: 1, t: 'dostřelí o třetinu dál a bere o třetinu víc' },
+  { id: 'pl', cs: 'Uralský plát', i: 'plat', na: [], v: 'k_ural', max: 1, t: 'vydrží dvaapůlkrát víc' },
+  { id: 'pv', cs: 'Velké podvozky', i: 'podvozek', na: ['vozovna'], v: 'k_povolzi', max: 1, t: 'každý vozík uveze třikrát tolik' },
+  { id: 'ko', cs: 'Kontejner navrch', i: 'lodnik', na: ['sklad'], v: 'k_dalny', max: 2, t: 'do skladu se vejde o 180 kusů víc' }
+];
+/** Kam plát nejde: pás ho neunese a zdi a pole ho nepotřebují. */
+const BEZ_PLATU = ['plot', 'zed', 'pole', 'sloup', 'vyhybka', 'vydej', 'potrubi', 'podchod', 'pas', 'pas2', 'pas3'];
+export const jdePrestavet = (p: Prestavba, k: string) => (p.na.length ? p.na.includes(k as Stavba) : !BEZ_PLATU.includes(k));
+/** Co přestavba dělá v číslech. */
+/** Kulomet a věž i s přestavbou: s tulskou hlavní dostřelí dál a bolí víc. */
+export const zbranV = (m?: { pr?: { hl?: number } }) => (m?.pr?.hl ? HLAVEN : { dost: 1, dmg: 1 });
+export const HLAVEN = { dost: 1.34, dmg: 1.34 },
+  PLAT = 2.5,
+  VOZIK3 = 3,
+  KONTEJNER = 180;
+/** Naplno: o kolik rychleji, kolikrát víc kouře, kolikrát častěji se to pokazí a o kolik víc to spálí. */
+export const NAPLNO = { t: 1.35, kour: 3, porucha: 2.5, pal: 1.15 };
+/** Kdo to umí hnát naplno: všechno, co kouří. */
+export const jdeNaplno = (k: string) => !!STAVBY[k as Stavba]?.kour && k !== 'pochoden' && k !== 'tavic';
+/** Teplárna: kolik hřeje i bez odběru proudu a o kolik víc sní za každých deset stupňů mrazu. */
+export const TEPLARNA = { min: 0.35, mraz: 0.25 };
+/** Elektrolýza: pod tímhle proudem lázeň tuhne a za tolik vteřin je várka pryč. */
+export const LAZEN = { sat: 0.6, s: 12 };
+/** Kombajn: dosah, o kolik rychleji pole rostou, kolik naveze za vteřinu a kolik unese. */
+export const KOMBAJN = { r: 12, t: 1.5, s: 3, n: 40 };
 /** Kdo se dá vylepšit: všechno, co vyrábí, a obrana. */
 export const jdeLep = (k: string) => !!STAVBY[k as Stavba]?.recs?.some(r => r.out) || ['kulomet', 'delo', 'vetrnik', 'ustav'].includes(k);
 // ——— haly v domech ———
-export const HALA = { patro: c('panel ocel:6 drat:4 trubka:2'), max: 6, kw: 14, bez: 0.4 };
+export const HALA = { patro: c('panel ocel:6 drat:4 trubka:2'), max: 6, kw: 14, /** tempo bez lidí a s plnou směnou */ bez: 0.4, plna: 1.25 };
 /** Co jde vyrábět v hale: jen patra dva a tři, suroviny do domu nepatří. */
 export const DO_HALY: Stavba[] = [
   'dilna',
@@ -300,8 +442,11 @@ export const DO_HALY: Stavba[] = [
 export const STUPEN_PASU: Partial<Record<Stavba, 0 | 1 | 2>> = { pas: 0, pas2: 1, pas3: 2 };
 export const JE_PAS = (k: string) => k in STUPEN_PASU;
 /** Kolik dlaždic smí být mezi vjezdem a výjezdem podchodu. */ export const PODCHOD = 6;
+/** Co spálí pochodeň a kolik vteřin jí jeden sud vydrží. */
+export const PALI = ['mazut', 'dehet', 'ropa', 'surova'],
+  PALI_S = 1.6;
 /** Co teče potrubím a kolik se vejde na dlaždici. */
-export const TEKUTE = ['voda', 'ropa'],
+export const TEKUTE = ['voda', 'ropa', 'surova', 'dehet', 'mazut'],
   POTRUBI = 6;
 export interface Modul {
   /** rychlost, spotřeba, kus navíc, kouř: o kolik víc nebo míň */ t: number;
@@ -325,7 +470,7 @@ export const VOZY = { r: 18, v: 3.4, n: 8, zaklad: 2, max: 6, cena: c('aku pneu:
 /** Kolik kouře přitáhne jednoho nájezdníka navíc. */ export const KOUR_NAJEZD = 22;
 
 // ——— výzkum: platí se výkresy, které spolkne ústav ———
-export type Vetev = 'dily' | 'mozek' | 'doprava' | 'proud' | 'obrana' | 'jidlo' | 'konec';
+export type Vetev = 'dily' | 'mozek' | 'doprava' | 'proud' | 'obrana' | 'jidlo' | 'svaz1' | 'svaz2' | 'konec';
 export interface Uzel {
   id: string;
   cs: string;
@@ -387,6 +532,21 @@ export const VYZKUM: Uzel[] = [
   U('pole', 'jidlo', 2, 'Pole', 'obili', 'pekarna', '15 c 5', 'pole', 'roste, co dá kraj'),
   U('mlyn', 'jidlo', 3, 'Mlýn', 'mill', 'pole', '20 cz 8', 'mlyn', 'mouka, dvakrát víc chleba'),
   U('konzervarna', 'jidlo', 4, 'Konzervárna', 'can', 'slevarna pekarna', '25 cz 8', 'konzervarna', 'jídlo, které se dá prodat'),
+  // co se přiveze z krajů: uzel je vidět, až když tu věc někdy držíš v ruce
+  U('k_sever', 'svaz1', 0, 'Koks', 'koks', '', '15 c 5', 'koksovna teplarna', 'třikrát víc oceli a teplo do všech oken'),
+  U('k_stred', 'svaz1', 1, 'Tulská hlaveň', 'hlaven', '', '15 c 5', '', 'kulomety a věže dostřelí dál'),
+  U('k_ural', 'svaz1', 2, 'Uralský plát', 'plat', '', '15 c 5', '', 'každý stroj jde opancéřovat'),
+  U('k_zsibir', 'svaz1', 3, 'Ropa', 'surova', '', '20 cz 8', 'pochoden', 'z jedné ropy nafta i mazut'),
+  U('k_vsibir', 'svaz1', 4, 'Hliník', 'hlinik', '', '25 cz 8', 'elektrolyza', 'kov na křídla a rakety'),
+  U('k_povolzi', 'svaz1', 5, 'Podvozky', 'podvozek', '', '25 cz 8', '', 'vlastní náklaďáky a velké vozíky'),
+  U('k_jakut', 'svaz1', 6, 'Hlubina', 'diamant', '', '40 czm 10', 'hlubina', 'kopat jde kdekoliv a ložiska se brousí po tuctech'),
+  U('k_jih', 'svaz2', 0, 'Kombajn', 'lista', '', '15 c 5', 'kombajn', 'pole se zalévají a sklízejí sama'),
+  U('k_kavkaz', 'svaz2', 1, 'Čaj a réva', 'sazenice', '', '15 c 5', 'cajovna', 'čaj a víno ze skleníku, večer čajovna'),
+  U('k_asie', 'svaz2', 2, 'Zimníky', 'dlbavlna', '', '15 c 5', '', 'teplý kabát pro každého'),
+  U('k_dalny', 'svaz2', 3, 'Kontejnery', 'lodnik', '', '20 cz 8', 'prekladiste', 'auta vyloží rovnou na pás'),
+  U('k_pobalti', 'svaz2', 4, 'Krystaly', 'krystal', '', '20 cz 8', 'stozar', 'rádio slyší přes půl Svazu'),
+  U('k_ukraj', 'svaz2', 5, 'Letecké motory', 'vrtule', '', '25 cz 8', '', 'vlastní letadlo a levnější turbíny'),
+  U('k_kazach', 'svaz2', 6, 'Sondy', 'tryska', '', '40 czm 10', 'rampa', 'jasné nebe a předpověď na tři dny'),
   U('n_tezba', 'konec', 0, 'Těžba', 'pick', 'mazani', '40 cz 10', '', 'rypadla a vrty rychlejší o 10 %', 10),
   U('n_palba', 'konec', 1, 'Palba', 'kulomet', 'pancir', '50 czk 10', '', 'kulomety, věže a děla silnější o 10 %', 10),
   U('n_uspora', 'konec', 2, 'Úspora', 'bolt', 'moduly', '80 czm 12', '', 'stroje berou o 5 % míň proudu', 5),
@@ -404,26 +564,30 @@ export const VETVE: [Vetev, string, string][] = [
   ['proud', 'Proud', 'bolt'],
   ['obrana', 'Obrana', 'shield'],
   ['jidlo', 'Jídlo', 'food'],
+  ['svaz1', 'Ze Svazu', 'krabice'],
+  ['svaz2', 'Ze Svazu', 'map'],
   ['konec', 'Bez konce', 'star']
 ];
 // ——— ložiska: co se dá kopat kromě tří hald u domova ———
-export type Lozisko = 'halda_uhli' | 'halda_srot' | 'halda_ruina' | 'halda_med' | 'halda_polom' | 'halda_letadla';
+export type Lozisko =
+  'halda_uhli' | 'halda_srot' | 'halda_ruina' | 'halda_med' | 'halda_polom' | 'halda_letadla' | 'halda_vorkut' | 'halda_bauxit' | 'halda_diamant';
 /** Jaká ložiska leží v kterém kraji. */
 export const LOZISKA: Record<string, Lozisko[]> = {
-  sever: ['halda_uhli', 'halda_polom', 'halda_srot'],
+  sever: ['halda_vorkut', 'halda_polom', 'halda_srot'],
   stred: ['halda_srot', 'halda_polom', 'halda_ruina'],
   povolzi: ['halda_srot', 'halda_polom', 'halda_uhli'],
   ural: ['halda_med', 'halda_srot', 'halda_uhli'],
   zsibir: ['halda_polom', 'halda_srot', 'halda_letadla'],
-  vsibir: ['halda_med', 'halda_polom', 'halda_letadla'],
-  jakut: ['halda_polom', 'halda_uhli', 'halda_letadla'],
+  vsibir: ['halda_bauxit', 'halda_med', 'halda_polom'],
+  jakut: ['halda_diamant', 'halda_uhli', 'halda_polom'],
   dalny: ['halda_med', 'halda_polom', 'halda_srot'],
   jih: ['halda_srot', 'halda_uhli', 'halda_ruina'],
   ukraj: ['halda_uhli', 'halda_srot', 'halda_ruina'],
   pobalti: ['halda_polom', 'halda_srot', 'halda_ruina'],
   kavkaz: ['halda_med', 'halda_ruina', 'halda_srot'],
   kazach: ['halda_med', 'halda_letadla', 'halda_uhli'],
-  asie: ['halda_med', 'halda_srot', 'halda_letadla']
+  asie: ['halda_med', 'halda_srot', 'halda_letadla'],
+  moskva: ['halda_srot', 'halda_ruina', 'halda_polom']
 };
 export const LOZ_CS: Record<Lozisko, string> = {
   halda_uhli: 'Uhlí',
@@ -431,7 +595,10 @@ export const LOZ_CS: Record<Lozisko, string> = {
   halda_ruina: 'Suť',
   halda_med: 'Měděná ruda',
   halda_polom: 'Polom',
-  halda_letadla: 'Hřbitov letadel'
+  halda_letadla: 'Hřbitov letadel',
+  halda_vorkut: 'Vorkutské uhlí',
+  halda_bauxit: 'Bauxit',
+  halda_diamant: 'Diamantová zem'
 };
 /** Co zbude z věcí, které na dvoře překážejí. */
 export const UKLID: Record<string, [string, number][]> = {
@@ -711,7 +878,15 @@ export const UKLID: Record<string, [string, number][]> = {
   transformator: [
     ['cu', 4],
     ['srot', 8]
-  ]
+  ],
+  lampa_vchod: [['drat', 1]],
+  roura: [['srot', 2]],
+  snura: [['prkna', 1]],
+  snehulak: [],
+  kocarek: [['srot', 1]],
+  sanky: [['prkna', 1]],
+  hracky: [],
+  uhli_dvur: [['uhli', 2]]
 };
 /** Kolik dá úklid práce: minuty a odpočinek podle toho, kolik toho z věci zbude. */
 export const praceUklidu = (k: string): [number, number] => {
@@ -741,7 +916,10 @@ export const NA_HALDE: Record<Lozisko, { l: string; ic: string; d: string }> = {
   halda_ruina: { l: 'Rozebrat suť', ic: 'cihla', d: 'Rozebírám suť' },
   halda_med: { l: 'Kopat rudu', ic: 'pick', d: 'Kopu rudu' },
   halda_polom: { l: 'Nasekat dřevo', ic: 'sekera', d: 'Sekám dřevo' },
-  halda_letadla: { l: 'Rozebrat vrak', ic: 'wrench', d: 'Rozebírám vrak' }
+  halda_letadla: { l: 'Rozebrat vrak', ic: 'wrench', d: 'Rozebírám vrak' },
+  halda_vorkut: { l: 'Kopat uhlí', ic: 'lopata', d: 'Kopu uhlí' },
+  halda_bauxit: { l: 'Kopat bauxit', ic: 'pick', d: 'Kopu bauxit' },
+  halda_diamant: { l: 'Prosívat písek', ic: 'lopata', d: 'Prosívám písek' }
 };
 /** Ruční kopání z haldy. */
 export const KOPANI: Record<string, [string, number][][]> = {
@@ -766,5 +944,8 @@ export const KOPANI: Record<string, [string, number][][]> = {
       ['hlinik', 1],
       ['srot', 4]
     ]
-  ]
+  ],
+  halda_vorkut: [[['vorkut', 5]]],
+  halda_bauxit: [[['bauxit', 6]]],
+  halda_diamant: [[['pisek', 5]]]
 };

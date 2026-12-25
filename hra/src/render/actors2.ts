@@ -23,7 +23,7 @@ export interface Nastroj {
   raz?: number;
 }
 /** Dřevěná násada podél Y, na konci zesílená. */
-const nasada = (g: SB, y0: number, y1: number, r: number, c: string, bow = 0, kn = 0.22, nv = 6) =>
+export const nasada = (g: SB, y0: number, y1: number, r: number, c: string, bow = 0, kn = 0.22, nv = 6) =>
   g.rope(
     (v, o) => o.set(0, lerp(y0, y1, v), bow * sin(v * PI)),
     v => {
@@ -39,7 +39,7 @@ const hrana = (a: number, x: number, z: number): [number, number] => {
   return [x * k, z * k];
 };
 /** Plochý kus z obrysu [y, z] v rovině YZ, tloušťka podél X; kraj může mít jinou barvu a střed může být prohnutý. */
-function deska(
+export function deska(
   g: SB,
   P: [number, number][],
   th: number,
@@ -3969,6 +3969,47 @@ export function znaky(g: SB, S: Sty, D: (n: number) => number, H: any) {
     );
     g.pop();
   } else if (z === 'sef_stred') {
+    // kožená zástěra, náboje křížem přes prsa, na krku mosazný kohoutek od samovaru a lupa na šňůrce
+    zastera(H.y0 + 0.02, 1.06, 0.74, '#5a3a24');
+    for (const s of [-1, 1]) {
+      popruh(
+        g,
+        H,
+        [
+          [s * 0.46, 1.45],
+          [s * 0.22, 1.3],
+          [-s * 0.12, 1.14],
+          [-s * 0.44, 1.02]
+        ],
+        '#3b2a1b',
+        0.017,
+        0.026
+      );
+      for (let i = 0; i < 9; i++) {
+        const t = i / 8,
+          [x, y, Z] = na(s * lerp(0.4, -0.38, t), lerp(1.415, 1.035, t), 0.042);
+        g.push().t(x, y, Z).ry(atan2(x, Z));
+        g.part(ME, wT, g => g.box(0.011, 0.034, 0.011, '#c79a45', { ao: 0 }), 0.9);
+        g.pop();
+      }
+    }
+    const [, , Z] = na(0, 1.3, 0.05);
+    g.push().t(0, 1.262, Z);
+    g.part(
+      ME,
+      wT,
+      g => {
+        g.at(0, 0.03, 0, g => g.box(0.074, 0.012, 0.012, '#e0b452', { ao: 0 }));
+        g.at(0, 0.008, 0, g => g.box(0.013, 0.036, 0.013, '#e0b452', { ao: 0 }));
+        g.at(0, -0.012, 0, g => g.box(0.026, 0.026, 0.024, '#cf9f3c', { ao: 0 }));
+        g.at(0, -0.026, 0.02, g => g.box(0.015, 0.015, 0.044, '#e0b452', { ao: 0 }));
+        g.at(0, -0.042, 0.038, g => g.box(0.015, 0.022, 0.014, '#e0b452', { ao: 0 }));
+      },
+      0.95
+    );
+    g.pop();
+    for (const s of [-1, 1]) popruhRukav(g, S, s, 0.4, '#a2382c');
+  } else if (z === 'sef_moskva') {
     // obrovský zlatý klíč na řetězu, šňůry a řada vyznamenání
     for (const s of [-1, 1])
       popruh(
@@ -4803,6 +4844,18 @@ export function looks2(): Record<string, Look> {
       seed: 201
     }),
     sef_stred: sef('sef_stred', {
+      body: 'monterky',
+      head: 'satek',
+      face: 'bryle',
+      legs: 'boty',
+      hand: 'puska',
+      female: true,
+      fat: 0.9,
+      tall: 1.12,
+      col: { body: '#3f4a3c', head: '#9a3326', akcent: '#c79a45', skin: '#bf9a82', vlasy: '#8d8478', legs: '#2a2622' },
+      seed: 215
+    }),
+    sef_moskva: sef('sef_moskva', {
       body: 'uniforma',
       head: 'furazka',
       face: 'bryle',

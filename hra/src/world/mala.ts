@@ -3,33 +3,16 @@ import type { BK, Bld } from './panelak';
 import type { P2 } from './level';
 import { Stavitel, Ctv } from './stavitel';
 import { CTVRTE } from './ctvrte';
-import { KrajStav, zeme } from './stavebnice';
+import { KrajStav, STAV, zeme } from './stavebnice';
+import { SEVERNI, DefH, doboku, nalezy } from './hlasova';
+import { JIZNI, VYSILAC } from './hlasova2';
 import type { Sezona } from './sezona';
 import type { MestoO } from './mesto2';
-type Stavba = (m: Stavitel, K: KrajStav, s: Sezona) => void;
+import { q, kPrichodu, prijezd, okolo } from './mala-pomoc';
+import { ROZMER, vystaviste } from './moskva-vystava';
+type Stavba = (m: Stavitel, K: KrajStav, s: Sezona, po?: boolean, o?: MestoO) => void;
 type Def = { w: [number, number]; h: [number, number]; f: Stavba };
 const PI = Math.PI;
-const q = (x0: number, z0: number, x1: number, z1: number): Ctv => ({ x0, z0, x1, z1 });
-const kPrichodu = (m: Stavitel, b: Bld | null, kam: P2) => {
-  if (!b) return;
-  const v = m.vchod(b);
-  m.pesina([v[0], v[1] + 1], [(v[0] + kam[0]) / 2 + m.r.f(-2, 2), (v[1] + kam[1]) / 2], kam);
-};
-/** Cesta podél jižního okraje; po ní se přijede a vlevo pokračuje pryč. */
-function prijezd(m: Stavitel, z: number, o: { hlina?: boolean } = {}) {
-  m.silnice(0, z, m.w, z + 6, { hlina: o.hlina, chodnik: false });
-  const x = m.w - 12;
-  m.E.auto = { x, z: z + 1.6, ry: PI };
-  m.zaber(x - 2.5, z + 0.6, x + 2.5, z + 2.6);
-  m.E.start = [x - 4, z + 4];
-  m.drzi(x - 8, z - 2, m.w, z + 8);
-}
-/** Porost okolo a drobnosti, ať není prázdno. */
-function okolo(m: Stavitel, K: KrajStav, stromu: number, drob = 8, o: Ctv = q(2, 2, m.w - 2, m.h - 10)) {
-  m.poli(K.strom, o, stromu, { ry: () => m.r.f(0, 6) });
-  m.poli('ker', o, Math.round(stromu * 0.6), { ry: () => m.r.f(0, 6) });
-  m.poli(K.drob, o, drob);
-}
 const ohen = (m: Stavitel, x: number, z: number, t: string, k = 'barel') => {
   m.vec(k, x, z, 0, { on: true });
   m.misto(x + 2, z + 1, t);
@@ -764,8 +747,30 @@ export const LAYOUT: Record<string, Def> = {
     }
   }
 };
+/** Místa za hlasy: druh je „h_“ a jméno hlasu, vysílače mají společné rozvržení. */
+const ZA_HLASY: Record<string, Def> = Object.fromEntries(
+  [...Object.entries({ ...SEVERNI, ...JIZNI }), ...Object.keys(STAV).map(k => ['vys_' + k, VYSILAC] as [string, DefH])].map(([id, d]) => [
+    'h_' + id,
+    {
+      w: [d.w, d.w],
+      h: [d.h, d.h],
+      f(m, K, s, po) {
+        m.E.vlastni = true;
+        d.f(m, K, !!po);
+        nalezy(m, id);
+        doboku(m);
+      }
+    } as Def
+  ])
+);
+/** Výstaviště je jen jedno a svoje světla zná z uložené hry. */
+const VYSTAVA: Def = {
+  w: [ROZMER.w, ROZMER.w],
+  h: [ROZMER.h, ROZMER.h],
+  f: (m, _K, _s, _po, o) => vystaviste(m, o?.vyst || { st: {}, voda: false, vez: false })
+};
 export const MALA: Record<string, (seed: number, K: KrajStav, o: MestoO, s: Sezona) => Stavitel> = Object.fromEntries(
-  Object.entries(LAYOUT).map(([typ, d]) => [
+  Object.entries({ ...LAYOUT, ...ZA_HLASY, vystava: VYSTAVA }).map(([typ, d]) => [
     typ,
     (seed: number, K: KrajStav, o: MestoO, s: Sezona) => {
       const pr = new Stavitel(seed ^ 0x51f3, 1, 1, zeme(o.kraj, o.obd ?? 0), o.kraj, 0, 1).r,
@@ -774,7 +779,7 @@ export const MALA: Record<string, (seed: number, K: KrajStav, o: MestoO, s: Sezo
       m.E.led = s.led;
       m.E.obd = o.obd ?? 0;
       m.E.typ = typ;
-      d.f(m, K, s);
+      d.f(m, K, s, o.po, o);
       m.obrubniky();
       return m;
     }

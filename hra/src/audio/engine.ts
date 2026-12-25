@@ -6,7 +6,19 @@ import { cents, mtof } from './dsp';
 import { type Kraj, kraj } from './kraje';
 import type { Ch, Line, Nt } from './score';
 /** `factory` 0–1: kolik strojů na dvoře běží; `svit` 0–1: kolik města svítí; `sef`: boj s pánem kraje. */
-export type Par = { windows: number; night: boolean; danger: number; snow: number; factory: number; svit?: number; sef?: boolean };
+export type Par = {
+  windows: number;
+  night: boolean;
+  danger: number;
+  snow: number;
+  factory: number;
+  svit?: number;
+  sef?: boolean;
+  /** které kraje svítí */ kraje?: string[];
+  /** hoří v kamnech */ topi?: boolean;
+  /** jak vysoko na věži */ patro?: number;
+  hodina?: number;
+};
 /** Místo: dozvuk hudby [délka, výšky, síla] a ozvěna efektů [délka, velikost, výšky, síla]. */
 const MISTA: Record<string, number[]> = {
   venku: [3.3, 3700, 1, 1.1, 1.7, 1500, 0.1],
@@ -26,10 +38,66 @@ const curve = (f: (x: number) => number, n = 4097) => {
   return a;
 };
 
+/** Tvary vln, ze kterých hrají oscilátory. */
+function tvary(c: BaseAudioContext) {
+  const w: Record<string, PeriodicWave> = {};
+  const H = (n: number, f: (h: number) => number) => Array.from({ length: n }, (_, i) => f(i + 1)),
+    pw = (n: string, h: number[]) => {
+      const im = new Float32Array(h.length + 1);
+      h.forEach((x, i) => (im[i + 1] = x));
+      w[n] = c.createPeriodicWave(new Float32Array(h.length + 1), im);
+    };
+  // „…/2“ = vlna o oktávu níž, první složka je spodní oktáva; oscilátor tak zpívá i s podkladem
+  const sub = (k: number, h: number[]) => {
+    const o = new Array(h.length * 2).fill(0);
+    o[0] = k;
+    h.forEach((x, i) => (o[i * 2 + 1] = x));
+    return o;
+  };
+  pw(
+    'bass',
+    H(28, h => (h === 1 ? 1.3 : 1) / h ** 1.05)
+  );
+  pw(
+    'drive',
+    H(36, h => (h === 1 ? 1.2 : 1) / h ** 0.92)
+  );
+  pw(
+    'pluck',
+    H(30, h => Math.abs(Math.sin(Math.PI * h * 0.31)) / h ** 0.95)
+  );
+  pw(
+    'soft',
+    H(6, h => 1 / h ** 2.2)
+  );
+  pw(
+    'lead/2',
+    sub(
+      0.16,
+      H(24, h => (h % 2 ? 1 : 0.6) / h ** 1.4)
+    )
+  );
+  pw(
+    'bright/2',
+    sub(
+      0.1,
+      H(32, h => 1 / h ** 1.1)
+    )
+  );
+  for (const n in VLNY) pw(n, VLNY[n]);
+  return w;
+}
+
 export class Engine {
   mus: GainNode;
   musV: GainNode;
   sfxV: GainNode;
+  /** Stažení hudby, když má být ticho (ztis). */
+  stah: GainNode;
+  /** Okolí: počasí, věci kolem hráče a dálky. Stahuje se spolu s hudbou. */
+  okol: GainNode;
+  /** Hlasy, éter a srdce: ticho kolem se jich netýká. */
+  hlasy: GainNode;
   verb: GainNode;
   plateOut: GainNode;
   out: GainNode;
@@ -45,6 +113,10 @@ export class Engine {
   private ozv: { g: GainNode; d: DelayNode[]; f: BiquadFilterNode[]; z: GainNode[]; out: GainNode; on: number };
   private smy: { d: number; g: GainNode; f: BiquadFilterNode }[] = [];
   misto: Prostor = 'venku';
+  /** Napětí 0–1, které právě platí, a kam se plíží (viz `napni`). */
+  nap = 0;
+  napCil = 0;
+  private napT = 0;
   private wow: DelayNode;
   private tape: AudioBufferSourceNode = null;
   private sway: [AudioParam, number][] = [];
@@ -55,6 +127,9 @@ export class Engine {
     this.mus = this.g(0.5);
     this.musV = this.g();
     this.sfxV = this.g();
+    this.stah = this.g();
+    this.okol = this.g();
+    this.hlasy = this.g();
     this.out = this.g();
     // hudba: páskové nasycení → kolísání → zastřené výšky → jemné slepení
     const sat = c.createWaveShaper();
@@ -69,7 +144,7 @@ export class Engine {
     co.knee.value = 16;
     co.attack.value = 0.03;
     co.release.value = 0.3;
-    this.mus.connect(sat).connect(this.wow).connect(hp).connect(lp).connect(co).connect(this.musV);
+    this.mus.connect(sat).connect(this.wow).connect(hp).connect(lp).connect(co).connect(this.stah).connect(this.musV);
     // společný výstup s měkkým stropem pod −1 dB
     const half = this.g(0.5),
       clip = c.createWaveShaper();
@@ -79,6 +154,8 @@ export class Engine {
     });
     this.musV.connect(half);
     this.sfxV.connect(half);
+    this.okol.connect(this.sfxV);
+    this.hlasy.connect(this.sfxV);
     half.connect(clip).connect(this.out).connect(c.destination);
     this.plateOut = this.g();
     this.plateOut.connect(this.mus);
@@ -86,50 +163,16 @@ export class Engine {
     this.fx = this.g();
     this.fx.connect(this.sfxV);
     this.ozvena();
-    const H = (n: number, f: (h: number) => number) => Array.from({ length: n }, (_, i) => f(i + 1)),
-      pw = (n: string, h: number[]) => {
-        const im = new Float32Array(h.length + 1);
-        h.forEach((x, i) => (im[i + 1] = x));
-        this.w[n] = c.createPeriodicWave(new Float32Array(h.length + 1), im);
-      };
-    // „…/2“ = vlna o oktávu níž, první složka je spodní oktáva; oscilátor tak zpívá i s podkladem
-    const sub = (k: number, h: number[]) => {
-      const o = new Array(h.length * 2).fill(0);
-      o[0] = k;
-      h.forEach((x, i) => (o[i * 2 + 1] = x));
-      return o;
-    };
-    pw(
-      'bass',
-      H(28, h => (h === 1 ? 1.3 : 1) / h ** 1.05)
-    );
-    pw(
-      'drive',
-      H(36, h => (h === 1 ? 1.2 : 1) / h ** 0.92)
-    );
-    pw(
-      'pluck',
-      H(30, h => Math.abs(Math.sin(Math.PI * h * 0.31)) / h ** 0.95)
-    );
-    pw(
-      'soft',
-      H(6, h => 1 / h ** 2.2)
-    );
-    pw(
-      'lead/2',
-      sub(
-        0.16,
-        H(24, h => (h % 2 ? 1 : 0.6) / h ** 1.4)
-      )
-    );
-    pw(
-      'bright/2',
-      sub(
-        0.1,
-        H(32, h => 1 / h ** 1.1)
-      )
-    );
-    for (const n in VLNY) pw(n, VLNY[n]);
+    this.w = tvary(c);
+  }
+  /** Malý stroj, kterým se hlasy a písničky pečou do zásoby: jen nářadí a dozvuk dlouhý `rt` vteřin, bez pásky, slepení a stropu. */
+  static maly(c: BaseAudioContext, bank: Bank, out: AudioNode, K: Kraj, rt = 0): Engine {
+    const e: Engine = Object.create(Engine.prototype);
+    Object.assign(e, { c, bank, w: tvary(c), kr: K, cur: null, old: [], solo: null, late: 0, nap: 0, smy: [], sway: [] });
+    e.mus = e.g();
+    e.mus.connect(out);
+    e.verb = rt ? e.plate(e.mus, rt) : e.g();
+    return e;
   }
   g(v = 1) {
     const n = this.c.createGain();
@@ -146,32 +189,44 @@ export class Engine {
     for (const p of [n.frequency, n.detune, n.Q, n.gain]) p.automationRate = 'k-rate';
     return n;
   }
-  /** Deskový dozvuk: krátká konvoluce zvuk rozptýlí, čtyři křížené smyčky ho protáhnou. Stojí osminu dlouhé konvoluce. */
+  /** Rozptyl: zpoždění, které zvuku nemění barvu, jen ho v čase přeháze. */
+  private rozptyl(x: AudioNode, ms: number, k: number) {
+    // Do smyčky se smí sahat jen v jednom místě. Prohlížeč ji rozetne o 128 vzorků dál podle toho, odkud do ní přijde,
+    // a ze dvou odboček by se z rozptylu stal pokaždé jiný hřeben; takhle je to týž vzorec rozepsaný na součet.
+    const v = this.g(),
+      d = this.c.createDelay(0.05),
+      out = this.g();
+    d.delayTime.value = Math.round((ms / 1000) * this.c.sampleRate) / this.c.sampleRate;
+    x.connect(v).connect(d).connect(this.g(k)).connect(v);
+    v.connect(this.g(1 / k - k)).connect(out);
+    x.connect(this.g(-1 / k)).connect(out);
+    return out;
+  }
+  /** Deskový dozvuk: krátká konvoluce zvuk rozptýlí, čtyři křížené smyčky ho protáhnou. Stojí osminu dlouhé konvoluce. Počítá se jen jedna, levá a pravá strana z ní vzniknou přeházením. */
   private plate(out: AudioNode, rt = 3.3) {
     const c = this.c,
-      i = this.g(),
+      i = mono(this.g()),
       pre = c.createDelay(0.1),
       cv = c.createConvolver(),
-      sp = c.createChannelSplitter(2),
+      rane = c.createChannelMerger(2),
       mg = c.createChannelMerger(2),
       x = this.g(-0.5);
-    i.channelCount = 1;
-    i.channelCountMode = 'explicit';
     pre.delayTime.value = 0.016;
     cv.normalize = false;
     cv.buffer = this.bank.ir(c.sampleRate);
     i.connect(this.flt('highpass', 240, 0.7))
       .connect(pre)
       .connect(cv);
-    cv.connect(this.g(0.85)).connect(out);
-    cv.connect(sp);
-    mg.connect(this.g(0.6)).connect(out);
+    const LR = [this.rozptyl(cv, 22.3, 0.58), this.rozptyl(cv, 22.3, -0.58)];
+    LR.forEach((y, k) => y.connect(rane, 0, k));
+    rane.connect(this.g(0.85)).connect(out);
+    mg.connect(this.g(0.48)).connect(out);
     [0.1993, 0.2311, 0.2677, 0.3041].forEach((d, k) => {
       const l = c.createDelay(0.4),
         f = this.flt('lowpass', 3700, 0.6),
         g = this.g(10 ** ((-3 * d) / rt));
       l.delayTime.value = Math.round(d * c.sampleRate) / c.sampleRate;
-      sp.connect(l, k % 2);
+      LR[k % 2].connect(l);
       this.smy.push({ d, g, f });
       l.connect(f).connect(g);
       g.connect(l);
@@ -266,9 +321,20 @@ export class Engine {
       s.enter(t, fadeIn, k, skip);
     }
   }
+  /** Napětí nikdy neskočí: nahoru za necelé čtyři vteřiny, zpátky dvakrát pomaleji, ať je slyšet, jak se nástroje vracejí. */
+  private napni(now: number) {
+    const dt = clamp(now - this.napT, 0, 0.5),
+      d = this.napCil - this.nap;
+    this.napT = now;
+    if (!d) return;
+    this.nap = Math.abs(d) < 0.004 ? this.napCil : this.nap + clamp(d, -0.13 * dt, 0.27 * dt);
+    this.cur?.napni(this.nap);
+    for (const s of this.old) s.napni(this.nap);
+  }
   /** Volat často: naplánuje vše do `ahead` sekund dopředu a uklidí dohrané scény. */
   tick(ahead: number) {
     const now = this.c.currentTime;
+    this.napni(now);
     if (this.ozv.on && now > this.ozv.on) {
       this.ozv.on = 0;
       this.fx.disconnect(this.ozv.g);
@@ -299,6 +365,12 @@ export type Voice = {
   /** o kolik centů zdola tón naběhne */ sc?: number;
   /** o kolik se s nádechem otevře filtr */ ote?: number;
 };
+/** Uzel, který si stereo na vstupu sečte: filtry a zpoždění pak stojí polovinu. */
+export const mono = <T extends AudioNode>(n: T): T => {
+  n.channelCount = 1;
+  n.channelCountMode = 'explicit';
+  return n;
+};
 export abstract class Scn {
   c: BaseAudioContext;
   dry: GainNode;
@@ -328,6 +400,11 @@ export abstract class Scn {
   /** Přeladění bubnů (jsou v d moll), aby seděly do tóniny kraje. */
   lad = 1;
   private fo: { t: number; v: number; d: number } = null;
+  /** Napětí: v jakém pořadí vrstvy mizí. Skupiny dělí mezera, vrstvy ve skupině čárka; co tu není, to zůstane (vítr, srdce). */
+  mizi = '';
+  /** Buší v téhle hudbě srdce samo? Pak se k němu to hráčovo nepřidává. */
+  srdce = false;
+  private np: Record<string, GainNode> = {};
   /** První průchod po vstupu do scény; `pick` = délka předtaktí v krocích. */
   fresh = true;
   pick = 0;
@@ -377,6 +454,7 @@ export abstract class Scn {
     this.t = t - skip * this.sd + 1e-5;
     while (this.q < this.ev.length && this.ev[this.q].s < skip) this.q++;
     this.begin(t);
+    this.napni(this.e.nap, true);
     this.update();
   }
   /** Kde scéna právě je: průchod a krok. */
@@ -403,6 +481,20 @@ export abstract class Scn {
     this.ev = [...zb, ...p.ev].sort((a, b) => a.s - b.s);
     this.len = p.len;
     this.q = 0;
+  }
+  /** Utne hudbu na nejbližší těžké době a vrátí, kdy to bude. Co zazní potom, musí jít rovnou do `exD` a `exW`. */
+  utni() {
+    const n = this.c.currentTime + 0.03,
+      g = 4 * this.sd,
+      t = this.t + Math.ceil((n - this.t) / g) * g;
+    for (const { gain } of [this.dry, this.wet]) {
+      gain.cancelScheduledValues(t);
+      gain.setTargetAtTime(0, t, 0.012);
+    }
+    this.ev = [];
+    this.q = 0;
+    this.len = 1e9;
+    return t;
   }
   /** Utne rozehraný průchod na nejbližším násobku `g` kroků, aby se nový plán chytil brzy a v taktu. */
   recut(g: number) {
@@ -449,7 +541,7 @@ export abstract class Scn {
       s.disconnect();
     }
     this.live.clear();
-    for (const g of [this.dry, this.wet, this.exD, this.exW, ...Object.values(this.bus)]) g.disconnect();
+    for (const g of [this.dry, this.wet, this.exD, this.exW, ...Object.values(this.bus), ...Object.values(this.np)]) g.disconnect();
   }
 
   // ——— cesty ———
@@ -459,10 +551,29 @@ export abstract class Scn {
     return s && !s.includes(n) ? 0 : v;
   }
   layer(n: string, v: number, wet = 0, to: AudioNode = this.dry) {
-    const g = this.e.g(this.vol(n, v));
-    g.connect(to);
-    if (wet) g.connect(this.e.g(wet)).connect(this.wet);
+    const g = this.e.g(this.vol(n, v)),
+      q = (this.np[n] = this.e.g());
+    g.connect(q).connect(to);
+    if (wet) q.connect(this.e.g(wet)).connect(this.wet);
     return (this.bus[n] = g);
+  }
+  /** Kolik z vrstvy při napětí `v` zbývá: skupiny odcházejí jedna po druhé, každá se stačí ztratit, než začne další. */
+  zbyva(n: string, v: number) {
+    const S = this.mizi.split(' '),
+      i = S.findIndex(q => q.split(',').includes(n)),
+      w = 0.84 / S.length,
+      x = clamp((v - 0.06 - w * i) / w);
+    return i < 0 ? 1 : 1 - x * x * (3 - 2 * x);
+  }
+  napni(v: number, hned = false) {
+    if (!this.mizi) return;
+    const t = this.c.currentTime;
+    for (const n in this.np) {
+      const g = this.np[n].gain,
+        z = this.zbyva(n, v);
+      if (hned) g.value = z;
+      else g.setTargetAtTime(z, t, 0.18);
+    }
   }
   /** Míchací pult scény: vrstva → [hlasitost, podíl dozvuku]. */
   desk<K extends string>(o: Record<K, number[]>, to?: AudioNode) {
@@ -484,6 +595,22 @@ export abstract class Scn {
       tail?.disconnect();
     };
     return s;
+  }
+  private pany = new Map<AudioNode, Record<string, AudioNode>>();
+  /** Kde v prostoru nota stojí. Všechny, které hrají odtamtud, sdílejí jeden posuvník; pro každou zvlášť by to bylo to nejdražší na celé hudbě. */
+  private kam(x: number, out: AudioNode, ch: number): AudioNode {
+    if (!x) return out;
+    const q = Math.round(clamp(x, -1, 1) * 6) / 6,
+      k = ch + ' ' + q,
+      m = this.pany.get(out) || {};
+    if (!m[k]) {
+      const p = this.c.createStereoPanner();
+      p.pan.value = q;
+      p.connect(out);
+      m[k] = p;
+      this.pany.set(out, m);
+    }
+    return m[k];
   }
   pan(x: number, out: AudioNode): AudioNode {
     if (!x) return out;
@@ -521,7 +648,7 @@ export abstract class Scn {
       z = o.depth || 0.0016;
     if (o.dry !== 0) i.connect(this.e.g(o.dry ?? 0.75)).connect(out);
     const l = [-1, 1].map(s => {
-      const l = this.c.createDelay(0.06);
+      const l = mono(this.c.createDelay(0.06));
       l.delayTime.value = (o.d || 0.0085) + s * 0.0013;
       i.connect(l)
         .connect(this.e.g(o.wet ?? 0.5))
@@ -531,10 +658,10 @@ export abstract class Scn {
     this.lfo(o.f || 0.45, [l[0], z], [l[1], -z]);
     return i;
   }
-  /** Ozvěna, která skáče zleva doprava. */
+  /** Ozvěna, která skáče zleva doprava. Dovnitř jde mono, šířku udělá skákání. */
   echo(out: AudioNode, sec: number, fb: number, wet: number, top = 3200, low = 320) {
     const c = this.c,
-      i = this.e.g(wet),
+      i = mono(this.e.g(wet)),
       a = c.createDelay(2),
       b = c.createDelay(2),
       f = this.e.flt('lowpass', top, 0.7);
@@ -553,7 +680,7 @@ export abstract class Scn {
       g = this.e.g(v);
     s.buffer = b;
     s.playbackRate.value = r;
-    s.connect(g).connect(this.pan(pan, out));
+    s.connect(g).connect(this.kam(pan, out, b.numberOfChannels));
     if (cut) g.gain.setTargetAtTime(0, t + cut, rel);
     this.run(s, t, cut ? Math.min(t + cut + rel * 6, t + b.duration / r) : undefined, g);
     return g;
@@ -561,7 +688,7 @@ export abstract class Scn {
   drum(out: AudioNode, n: Drum, t: number, v: number, r = 1, pan = 0) {
     return this.shot(out, this.e.bank.drum(n), t, v, /^(ki|sn|tom|press|dum)/.test(n) ? r * this.lad : r, pan);
   }
-  /** Drnknutí nástrojem z banky (ep, kyt, band, dom…); `cut` = kdy ho ztlumit. */
+  /** Drnknutí nástrojem z banky (ep, kyt, bal, dom…); `cut` = kdy ho ztlumit. */
   drnk(out: AudioNode, n: string, m: number, t: number, v: number, pan = 0, cut = 0, rel = 0.05) {
     const { b, r } = this.e.bank.at(n, m);
     return this.shot(out, b, t, v, r, pan, cut, rel);
@@ -579,7 +706,7 @@ export abstract class Scn {
     g.gain.linearRampToValueAtTime(v, t + 0.016);
     g.gain.setTargetAtTime(v * 0.82, t + 0.05, 0.12);
     g.gain.setTargetAtTime(0, t + d, 0.022);
-    s.connect(g).connect(this.pan(pan, out));
+    s.connect(g).connect(this.kam(pan, out, b.numberOfChannels));
     this.run(s, t, t + d + 0.15, g, (m * 0.31 + t * 0.17) % b.duration);
   }
   loop(out: AudioNode, b: AudioBuffer, t: number, r = 1, off = 0) {
@@ -652,16 +779,18 @@ export abstract class Scn {
       const x = c.createOscillator();
       x.setPeriodicWave(this.e.w[w]);
       x.detune.value = d as number;
+      // chvění i klouzání stačí po třech milisekundách, neslyšně a za zlomek práce
+      x.detune.automationRate = x.frequency.automationRate = 'k-rate';
       vb.connect(x.detune);
       x.connect(f);
       return this.run(x, t, end + rel * 5, i ? vb : g);
     });
     f.connect(g).connect(out);
     // dech: šum pásky zúžený kolem zpívaného tónu
-    const bp = o.air && this.e.bank.m.has('hiss') && this.e.flt('bandpass', 1000, 2.2);
+    const bp = o.air && this.e.bank.m.has('hiss') && mono(this.e.flt('bandpass', 1000, 2.2));
     if (bp) {
       const n = this.loop(bp, this.e.bank.hiss(), t, 1, t % 3),
-        k = this.e.g(o.air * 6);
+        k = this.e.g(o.air * 8.5);
       n.stop(end + rel * 5);
       bp.connect(k).connect(g);
     }
@@ -722,8 +851,8 @@ export abstract class Scn {
     n: string,
     out: AudioNode,
     v: number,
-    /** `abs` = pevný posun v půltónech místo hledání polohy, `cut` = násobek filtru */
-    o: { tr?: number; abs?: number; k?: string; kdy?: () => boolean; pan?: number; late?: number; cut?: number } = {}
+    /** `abs` = pevný posun v půltónech místo hledání polohy, `cut` = násobek filtru, `sbor` = jeden z mnoha: bez zdvojení a bez dechu, stejně by zapadly */
+    o: { tr?: number; abs?: number; k?: string; kdy?: () => boolean; pan?: number; late?: number; cut?: number; sbor?: boolean } = {}
   ) {
     const B = BARVY[n],
       tr = o.abs ?? this.poloha(l, n, o.tr),
@@ -732,6 +861,10 @@ export abstract class Scn {
     if (B && n !== 'jazycek') {
       const { telo: _, doma: _d, v: bv, ...V } = B;
       if (o.cut) V.cut *= o.cut;
+      if (o.sbor) {
+        if (!V.one) v *= 1.4;
+        Object.assign(V, { one: true, air: 0 });
+      }
       const l2 = tr ? { ...l, n: l.n.map(x => ({ ...x, m: x.m + tr })) } : l;
       this.phrases(ev, l2, at, (p, t) => on() && this.sing(this.telo(n, out), p, t + (o.late || 0), v * (bv || 1), V), k);
       return;
@@ -748,7 +881,7 @@ export abstract class Scn {
           if (!on()) return;
           if (B) return void this.reed(out, m, t + (o.late || 0), d * (x.end ? 0.8 : 0.95), v * 1.7, o.pan || 0);
           this.drnk(out, n, m, t, v * (x.s % 8 ? 1.5 : 1.8), o.pan);
-          if (/^d/.test(n)) for (let i = 2; i < x.d - 1; i += 2) this.drnk(out, n, m, t + i * this.sd, v * (i % 4 ? 0.75 : 0.95), o.pan); // dombra a dutar dlouhý tón opakují
+          if (/^(d|bal)/.test(n)) for (let i = 2; i < x.d - 1; i += 2) this.drnk(out, n, m, t + i * this.sd, v * (i % 4 ? 0.75 : 0.95), o.pan); // dombra, dutar a balalajka dlouhý tón opakují
         }
       });
     }

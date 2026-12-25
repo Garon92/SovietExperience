@@ -14,7 +14,8 @@ import { cvic } from './vyvoj';
 import { ucniV, naladaV } from './vliv';
 import { R } from '../core/rng';
 import { podobaParty } from './podoba';
-import { maDomov, domovMesto } from './svet';
+import { domov } from './svet';
+import { volnoJmen } from './obyvatele';
 import { zapis } from './denik';
 import { audio } from '../audio/audio';
 /** Kolik lidí jde ven s hráčem. */
@@ -95,8 +96,8 @@ export function osetri(G: Game, q: Crew): string {
 }
 /** Odejde od hráče domů, i z cizího města. Kde není kam, zůstane s ním a vrátí ne. */
 export function domu(G: Game, q: Crew): boolean {
-  const c = S.cities[domovMesto()];
-  if (!S.parta.includes(q) || !maDomov(c)) return false;
+  const c = S.cities[domov()];
+  if (!c || !S.parta.includes(q)) return false;
   for (const u of G.druzi.filter(u => u.crew === q)) pustDruha(G, u);
   S.parta = S.parta.filter(x => x !== q);
   c.crew.push(q);
@@ -104,7 +105,7 @@ export function domu(G: Game, q: Crew): boolean {
 }
 /** Kdo padl, jde se domů vyležet. Kdo domov nemá, belhá se dál s hráčem a nebojuje. Vrátí, jak to s ním bude. */
 export function ulehl(G: Game, q: Crew, min: number): string {
-  const doma = maDomov(S.cities[domovMesto()]);
+  const doma = !!domov();
   q.zran = Math.max(q.zran || 0, S.t + min);
   q.hp = undefined;
   domu(G, q);
@@ -168,7 +169,13 @@ const volno = (G: Game, x: number, z: number): P2 | null => {
 export function druzinaSem(G: Game) {
   for (const q of S.parta) {
     if (q.vyp || G.druzi.some(u => u.crew === q)) continue;
-    const p = volno(G, G.me.x, G.me.z);
+    // koho si hráč vzal od práce na dvoře nebo z čajovny, ten vyjde odtamtud a nestojí tam podruhé
+    const byl = G.floor ? undefined : G.units.find(u => u.crew === q);
+    if (byl) {
+      G.units = G.street = G.units.filter(u => u !== byl);
+      byl.dispose();
+    }
+    const p = byl && G.lvl.free(byl.x, byl.z) ? ([byl.x, byl.z] as P2) : volno(G, G.me.x, G.me.z);
     if (p) druhSem(G, q, p).ry = G.me.ry;
   }
 }
@@ -202,8 +209,10 @@ export function zaMnou(G: Game, u: Unit) {
 export function vem(q: Crew): boolean {
   const c = cityS();
   if (S.parta.includes(q)) {
+    const d = S.cities[domov()];
+    if (!d) return false;
     S.parta = S.parta.filter(x => x !== q);
-    if (!c.crew.includes(q)) c.crew.push(q);
+    if (!d.crew.includes(q)) d.crew.push(q);
     return true;
   }
   if (S.parta.length >= kolikParty() || !zdravy(q)) return false;
@@ -238,8 +247,8 @@ export function roste(G: Game, L: Crew[], n: number) {
     }
   }
 }
-/** Kam s dalším člověkem: má u hráče postel, nebo půjde rovnou s partou. Prázdné = nikam se nevejde. */
-export const kamNovy = (G: { beds(): number }): 'doma' | 'parta' | '' => (G.beds() > 0 ? 'doma' : S.parta.length < kolikParty() ? 'parta' : '');
+/** Kam s novým parťákem: jde rovnou s hráčem, nebo počká doma. Prázdné = parta je plná a další už jen mezi obyvatele. */
+export const kamNovy = (): 'doma' | 'parta' | '' => (S.parta.length < kolikParty() ? 'parta' : domov() && volnoJmen() > 0 ? 'doma' : '');
 /** Odejde z místa po svých a zmizí. Kdo se právě přidal k partě, ten zůstane stát jako parťák. */
 export function zmizi(G: Game, u: Unit) {
   const q = u.npc && S.parta.find(x => x.id === u.npc!.c?.id);

@@ -1,15 +1,15 @@
 # SovietExperience: podrobná pravidla
 
-Jak funguje hotová hra, verze 1.3. Krátký přehled s obrázky je v [PLAN.md](../PLAN.md). Příhody, jedinečná místa a pojmenované věci tu schválně nejsou, ať na ně hráč narazí až ve hře.
+Jak funguje hotová hra, verze 2.0. Krátký přehled s obrázky je v [PLAN.md](../PLAN.md). Příhody, jedinečná místa a pojmenované věci tu schválně nejsou, ať na ně hráč narazí až ve hře.
 
 ## 1. Páteř
 
-**Rozsviť Svaz.** Mapa je na začátku tmavá. Každé město, kam dostaneš proud, se na ní natrvalo rozsvítí.
+**Ve tmě někdo volá.** Večer zapneš rádio, vybereš si hlas a jdeš za ním. Přivezeš si odtud věc, světlo nebo člověka a doma je to vidět. Mapa je na začátku tmavá a každé město, kam dostaneš proud, se na ní rozsvítí.
 
 | Světlo přidá | Světlo vezme |
 |---|---|
 | lidi (přicházejí tam, kde se svítí) | palivo a proud |
-| trh (víc lidí víc kupuje i prodává) | klid (`hrozba = světlo^0,8 × danger × rozruch`) |
+| trh (víc lidí víc kupuje i prodává) | klid (o světle se dozví pán kraje) |
 | náladu, hodnost, nové zakázky | tmu, ve které by ses schoval |
 
 Každý večer je z toho jedno rozhodnutí: **svítit, nebo zatemnit?** Zatemněné město nikdo nenajde, ale nevyrábí a lidem klesá nálada.
@@ -51,7 +51,24 @@ Tlačítko, které zrovna nejde, vždycky řekne proč. Co se nedá vzít zpátk
 
 Lístky v rohu jsou vždycky z různých směrů, z každého jeden další krok: **dvůr, domov, lidé, svět, moc.** Kdo nechce stavět, má pořád co dělat. Každý lístek umí hráče dovést na místo pravým tlačítkem a nikdy nechce nic, co v tom městě zrovna nejde. Splní se i to, co hráč udělá dřív, než na to přijde řada. Když chybí materiál, lístek napíše který a dovede k nejbližšímu zdroji: k nábytku, který jde rozebrat, k haldě, suti nebo stromu, ke skříni, kde ta věc bývá, nebo do cizího vchodu. Co poblíž není, u toho zápisník ukáže, kde se to shání. Co hráč shání na úkol, to se po pár marných skříních opravdu najde, ale jen tam, kde to bývá. Když už stroj z úkolu stojí a nejede, lístek řekne, na čem to vázne, a ukáže ho. K „volnému“ bytu vede jen tam, kde nikdo nebydlí; když je v něm havěť, řekne to předem.
 
-## 2. Matice propojení
+## 2. Rádio a hlasy
+
+Rádio je večerní rozhodnutí: **kam zítra.** Na stupnici je naráz jen pár hlasů a každý večer přijde další.
+
+| Co karta hlasu ukáže | Proč |
+|---|---|
+| jak je to daleko a za jak dlouho tam jsi | cesta je polovina rozhodnutí |
+| **zvládneš**, **těsně**, nebo **ještě ne** | počítá se z tvojí výbavy, zdraví a party, ne z úrovně |
+| co po tobě chtějí a co z toho máš | vezmeš to s sebou, nebo jdeš jinam |
+| jestli hlasu věříš | tlačítkem si poznamenáš, že je podezřelý; pravda se ukáže až na místě |
+
+- **Čtyři důvody, proč někdo volá:** má něco, nabízí se, potřebuje pomoct, nebo lže. Dopředu to poznáš jen ze stop: v hlase, na místě a podle toho, co kdo chce.
+- **Hlasy čekají.** Prosba s termínem to řekne předem, ostatní vydrží, dokud nepřijdeš.
+- **Kdo zůstane doma, nic neprohraje.** Dům roste dál, jen pomaleji, a hlasy volají i tak.
+- **Dosah** je zpočátku 620 kilometrů a v noci nejlepší. Zvedá ho anténa, výzkum, krajová věc a rozsvícené věže; bouřka ho srazí.
+- **Kdo ti dluží, ten přijde.** Zachránění se objeví doma, u vlaku nebo v boji, když je to zrovna potřeba.
+
+## 3. Matice propojení
 
 Čte se po řádcích: co část vlevo dává ostatním. Pravidlo pro všechno nové: **každá část musí aspoň tři jiné krmit a z aspoň tří brát, jinak do hry nepatří.**
 
@@ -65,7 +82,7 @@ Lístky v rohu jsou vždycky z různých směrů, z každého jeden další krok
 | **Lidé** | parťáci, triky | tipy, klíče | obsluha | zprávy o cenách | průvodci | | členové, zrada |
 | **Frakce** | trenéři, výbava | ochrana, nebo zákaz | plány strojů | clo, černý trh | průjezd | spojenci, nájezdy | |
 
-## 3. Postava
+## 4. Postava
 
 ### Vznik
 
@@ -148,7 +165,13 @@ Cesta se nabídne, když je hlavní dovednost na 50. Druhá od úrovně 20. Dáv
 
 **Předat štafetu.** Kdo chce začít jinak, předá město někomu z party a hraje dál za nového člověka ve stejném světě. Stará postava v něm žije jako náčelník.
 
-## 4. Lidé
+## 5. Lidé
+
+**Jméno mají jen ti, na kterých záleží.** Ostatní jsou jedno číslo: kolik lidí u tebe žije. Nikdo je neverbuje. Přijdou sami, když je kde bydlet, čím topit, co jíst a když je o tvém světle slyšet. Prvních dvanáct si vystačí samo, víc jich potřebuje tvůj sklad. Odejdou jen kvůli hladu nebo zimě a dřív to řeknou. Kolik jich je, poznáš z ulice: lampa u dveří, kouř, prádlo, děti na houpačce, stánek.
+
+Kdo má dům plný, staví další: z prken chalupu, z panelů věžák, potom školu a obchod. Místo vybereš na plánu a dům roste každý den o kus. Domov jde i sbalit na vlak nebo na náklaďáky a přestěhovat do jiného města; staré místo zůstane jako osada se správcem a jednou týdně pošle, co vyrobí.
+
+Jmenovitě znáš partu, sousedy a ty, které potkáš za hlasem:
 
 | Vrstva | Co obsahuje |
 |---|---|
@@ -168,12 +191,12 @@ Cesta se nabídne, když je hlavní dovednost na 50. Druhá od úrovně 20. Dáv
 - **Cizí člověk je cizí.** Jméno, povolání a povahu hráč pozná, až když se s ním baví.
 - **Dárky slábnou:** druhý stejný den platí polovinu, třetí čtvrtinu.
 - **Nástěnka** visí v každém městě. Odměna se počítá z práce a z toho, čeho mají lidé málo.
-- **Situace:** 220 a dohromady 554 voleb, každá s podmínkami (kdo, kde, co ti chybí). Neopakuje se dřív než za 30 herních dní.
+- **Situace:** 250 a dohromady 619 voleb, každá s podmínkami (kdo, kde, co ti chybí). Neopakuje se dřív než za 30 herních dní.
 - **Texty:** jedna věta, nejvýš 90 znaků, tři odpovědi.
 
-## 5. Věci a kraftění
+## 6. Věci a kraftění
 
-- **218 věcí, 106 receptů, 24 úprav, 52 jídel.** Každá věc má aspoň dvě použití, hlídá to kontrola.
+- **236 věcí, 113 receptů, 24 úprav, 52 jídel.** Každá věc má aspoň dvě použití, hlídá to kontrola.
 - **Ani cetky nejsou jen na prodej:** budík (odláká celý dům), foťák (důkaz do zakázek), samovar (teplo a nálada), matrjoška (skrýš při přepadení), odznak (respekt u vojáků), harmonika (nálada), noviny (izolace do kabátu), šachy (rychlejší přátelství).
 - **Kořist odpovídá místu.** V šatníku jsou šaty, v troubě jídlo a v lékárničce léky. Záleží i na tom, kdo v bytě žil, a na kraji. V kapse po soupeři je to, čím bojoval.
 - **Stanice platí tam, kde stojí.** Kamna hřejí svoje patro a potřebují topit, ponk je v bytě, kam ho hráč dal. Jdou přestěhovat.
@@ -187,7 +210,7 @@ Cesta se nabídne, když je hlavní dovednost na 50. Druhá od úrovně 20. Dáv
 - **Chemie** zlepšuje, co najdeš. Výbušniny, plyn a silné léky se nevyrábí: jdou jen najít, koupit nebo ukrást.
 - **Pojmenované věci:** každá mění jedno pravidlo. Nejde je vyrobit, jen najít, vyměnit nebo ukrást.
 
-## 6. Ekonomika
+## 7. Ekonomika
 
 Žije v ní 343 měst a 12 druhů zboží: zásoby, výroba, spotřeba, roční doby, nehody a karavany, které jedou skutečný čas.
 
@@ -221,28 +244,42 @@ Zisk je s dokonalou znalostí cen, takže skutečný hráč vydělá míň. Plyn
 | Talóny | vlastní peníze; čím víc jich natiskneš, tím míň platí |
 | Dluh | kdo dluží tobě a komu ty; dluhy se dají koupit |
 
-## 7. Svaz
+## 8. Svaz
 
 ### Čtrnáct krajů
 
-| Kraj | Vozí se odtud | Místní pravidlo | Poznáš ho podle |
+| Kraj | Jen odtud | Co to změní doma | Co tam platí |
 |---|---|---|---|
-| Sever | uhlí, ryby | v zimě se nerozední | těžní věže, polární záře |
-| Střed | elektronika, léky | město pod městem, krátery | metro, výškové domy |
-| Povolží | obilí, součástky | řeka je silnice, v zimě led | přehrady, sila |
-| Ural | ocel, zbraně | některá města nejsou na mapě | hutě, ploty, ostnatý drát |
-| Západní Sibiř | nafta | bažiny jdou přejet jen v mrazu | hořící komíny plynu |
-| Východní Sibiř | dřevo, kov | dálky bez města | tajga, obří hráze |
-| Jakutsko | kov, kožešiny | −50 °C, motor se nesmí vypnout | domy na kůlech, mlha |
-| Dálný východ | ryby, zboží z ciziny | pašeráci a moře | přístav, vraky lodí |
-| Jih | obilí, sůl | gangy a mýto | step, stanice, lázně |
-| Ukrajina | uhlí, obilí | záření a zóny | haldy, chladicí věže |
-| Pobaltí, Bělorusko, Moldavsko | elektronika, léky | lidé v lesích | staré město, rašelina |
-| Kavkaz | čaj, nafta | klany a pohostinnost | hory, lanovky |
-| Kazachstán | obilí, uhlí | step bez úkrytu, kosmodrom | rampy, jurty |
-| Střední Asie | bavlna | písek a voda na příděl | mozaiky, bazary, poušť |
+| Sever | vorkutské uhlí | topí se celou zimu a ve všech oknech je teplo | v zimě pár hodin světla, v létě slunce nezapadá |
+| Střed | tulská hlaveň | kulomety a věže dostřelí dál | v každém domě stojí ponk, opravuje se za polovinu |
+| Povolží | podvozek | před domem stojí vlastní náklaďák a vozíky uvezou trojnásobek | řeka je silnice, v zimě se jede po ledě |
+| Ural | uralský plát | co je opancéřované, to noc přežije | některá místa nejsou na mapě |
+| Západní Sibiř | ropa | lampy a stroje jedou, ani když dojde uhlí | bažiny přejedeš jen v mrazu |
+| Východní Sibiř | bauxit | hliník na křídla, stožáry a rakety je z vlastního | mezi městy nikdo není |
+| Jakutsko | jakutský diamant | dvoru nikdy nedojde, co kopat | −50 °C, motor se nesmí vypnout |
+| Dálný východ | lodní kontejner | na dvoře stojí barevné kontejnery a doma voní cizí káva | pašeráci, z moře přijde cokoliv |
+| Jih Ruska | žací lišta | pole se sklízí samo a chleba je pro celý dům | na silnici se platí |
+| Ukrajina | letecký motor | za domem stojí vlastní letadlo | záření má svoje hodiny |
+| Pobaltí a Bělorusko | rižský krystal | rádio slyší přes půl Svazu | v lese někdo žije |
+| Kavkaz | kavkazské sazenice | večer se sejde celý dům na čaj | host je svatý, zrada taky |
+| Kazachstán | raketový motor | víš tři dny dopředu, jaké přijde počasí | step, vidí tě na kilometry |
+| Střední Asie | dlouhá bavlna | každý na ulici má teplý kabát a mráz nikoho nezažene | voda je dražší než chleba |
 
 Každý kraj má vlastní domy, světlo, půdu, hudbu, variantu domovního řádu a věci, které jinde nenajdeš.
+
+### Moskva
+
+Patnáctý kraj a jediné místo, kam nevede žádný úkol. Je v ní sedm čtvrtí, v každé vysotka s vlastním pánem a nahoře maják. S pánem se dá domluvit, spojit nebo bít; do věže se leze patro po patře a mezi patry si každý rozhodne, jestli jde ještě výš. Pod městem jezdí drezína, žije tam druhé město a platí se pětníky. Kdo tam nikdy nepřijde, má všechno ostatní bez rozdílu.
+
+### Jak velké je město
+
+Počet domů vychází ze sčítání lidu 1989, jen je stlačený, ať se dá projít: nejmenší město má čtyři domy, Vorkuta 12, Kyjev 77, Leningrad 107 a Moskva 210. Větší města mají čtvrti, v malých se zná každý s každým.
+
+### Jak je kde zle
+
+**Síla místa je daná hned na začátku a tvoje cesty ji nezvedají.** Počítá se z pořadí: kolikáté nejbližší město od začátku to je. První dvě jsou na začátečníka, kolem dvacátého začíná trojka, na druhém konci země osmička. Krajské a uzavřené město je o stupeň horší, vesnice o stupeň klidnější, okraj města klidnější než střed. Rozsvícené město je bezpečné a bez pána se uklidní celý kraj.
+
+Mapa to neřekne číslem, ale třemi slovy: **zvládneš, těsně, ještě ne.** Berou se z toho, co máš zrovna na sobě a u sebe.
 
 ### Tři velikosti míst
 
@@ -267,7 +304,7 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 
 **Teplota je skutečná.** Kraj, roční doba, hodina a vánice dají stupně a z nich vychází všechno ostatní: prochladnutí, zamrzlé potrubí i to, jestli leží sníh. V horku tělo místo tepla ztrácí vodu. V mrazu sněží, v teple prší, záhony kvetou, až když sejde sníh, mlha patří k chladnému ránu a sudy na ulici hoří, jen když je zima nebo tma.
 
-## 8. Továrna
+## 9. Továrna
 
 - **Každý krok přidá hodnotu.** Žádný stroj neprodělává, hlídá to 1 196 kontrol výroby.
 - **Tři patra výroby:** suroviny → díly → výrobky. Třetí patro potřebuje aspoň jednu surovinu z jiného kraje.
@@ -282,7 +319,7 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 | Zlatý | motor, spoje, kabely | trasu pro měď z jiného kraje |
 | Hvězdný | sto kusů z každého startu | raketu |
 
-- **Výzkum** dělá ústav: 42 objevů a 6 řad bez konce (těžba, palba, úspora, vozíky, tempo, znak kvality).
+- **Výzkum** dělá ústav: 56 objevů a 6 řad bez konce (těžba, palba, úspora, vozíky, tempo, znak kvality).
 - **Ložiska** se nevyčerpají. To u domova je chudé, bohatá leží dál a stavět u nich smíš, až ovládneš vchod poblíž.
 - **Tempo:** celý výzkum je asi 28 hodin práce jednoho stroje a 5 hodin práce jednoho ústavu. Se třiceti stroji a čtyřmi ústavy je to něco přes hodinu provozu, zbytek času stavíš.
 - **Haly v domech:** ovládnutý vchod se dá přestavět, patra spojí potrubí a výtah.
@@ -296,9 +333,13 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 - **Stavění:** pauza, krok zpět, kopírování, šablony se jmény a oprava všeho naráz. Přehled najede rovnou na stroj, který výrobu brzdí. Při stavění to nahoře stojí i jednou větou (plný sklad, chybí uhlí, málo proudu, rozbité stroje) a klik udělá to, co pomůže. Cedulka nad strojem má rudý lem, když mu něco chybí, a žlutý, když nemá kam dávat. Strojem nejde zastavět vchod ani zavřít sám sebe.
 - **Porucha je situace,** ne jen červená kontrolka: zamrzlé potrubí, stávka, krysy v obilí.
 
-## 9. Obrana a boj
+## 10. Obrana a boj
 
-- **Nájezdy.** Síla vychází ze světla, bohatství a pověsti. Zloději berou to, co má cenu, a chvíli jim to trvá: tlačítkem „Do nich!“ to ještě stihneš. Kdo přijde, poznáš předem ze stop.
+- **Nájezd není náhoda, posílá ho pán kraje.** Každý má svůj způsob, pamatuje si, co na tebe platilo, a neopakuje se. Den předem se dozvíš, co chystá. Mezi dvěma útoky jsou nejmíň tři noci a často víc. Kdo pána porazí nebo se s ním dohodne, má od něj klid napořád.
+- **Síla nájezdu** vychází ze světla, bohatství a pověsti. Zloději berou to, co má cenu, a chvíli jim to trvá: tlačítkem „Do nich!“ to ještě stihneš.
+- **Když jsi pryč,** ukáže se nad domovem záře a šance, že se dvůr ubrání sám. Vrátíš se, nebo mu věříš. Nikdy nepřijdeš o všechno a rozbité jde opravit.
+- **Okraj světla.** Tma si umí vzít zpátky jen město na kraji rozsvíceného území, nejvýš jedno za noc a nikdy domov. Předem je vidět, které to je a na kolik procent vydrží; pomůže opravená trať, hlídka nebo proud. Zhaslé město jde vždycky rozsvítit znovu a po čase se vrátí i samo.
+- **Strach má pravidla.** Než někdo přijde, ztichnou psi, zhasne lampa na konci ulice a z hudby mizí nástroje. Někdy to tak začne a nepřijde nikdo. Velké leknutí je nejvýš jedno za noc.
 - **Každá frakce útočí jinak:** jedni střihnou dráty, druzí zapálí sklad, třetí se nejdřív dohodnou s někým z tvých.
 - **Stavby drží jen s lidmi.** Kulomet potřebuje střelivo, reflektor proud, zeď opravu.
 - **Boj je na tahy** a má účinky (krvácí, hoří, mrzne, omráčený, v panice), prostředí (led, sud, světlo, dveře, okno) a morálku. Soupeř pod třetinou zdraví nejčastěji prosí nebo utíká. Kdo hráče zahlédne z dálky, běží k němu a boj začne, až doběhne: do té doby se dá schovat nebo utéct.
@@ -306,7 +347,7 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 - **Boss má vlastní domovní řád.** Kdo ho pochopí, má souboj napůl vyhraný.
 - **Prohra pokračuje:** zajetí, ztráta věcí, jizva, dluh. Konec hry jen tomu, kdo si zapne tvrdý režim.
 
-## 10. Moc
+## 11. Moc
 
 | Frakce | Chce | Dá |
 |---|---|---|
@@ -321,7 +362,7 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 - **Velké stavby** změní celou zemi. Staví se z třetího patra výroby několika krajů, včetně panelů a motorů.
 - **Pětiletka:** po ovládnutí třetiny země. Ze tří plánů vybereš jeden, má cíl, háček a odměnu navždy. Háčky se kombinují, takže čtvrtá pětiletka se hraje jinak než třetí.
 
-## 11. Náhoda s pamětí
+## 12. Náhoda s pamětí
 
 | Zásada | Jak |
 |---|---|
@@ -331,7 +372,7 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 | Náhoda se hlásí dopředu | stopy, rádio, chování lidí |
 | Režisér hlídá pestrost | každých 20 až 30 minut něco nového; vybírá podle toho, co hráč dlouho neviděl a co mu chybí |
 
-## 12. Pravidla proti nudě
+## 13. Pravidla proti nudě
 
 1. Každý postup otevře nový způsob hraní, ne jen větší číslo.
 2. Co hráč zvládl desetkrát, může předat lidem nebo strojům.
@@ -340,40 +381,42 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 5. Růst jedné věci se zpomaluje, spojení dvou se zrychluje.
 6. Čekání nikdy není herní mechanika.
 
-## 13. Obraz a zvuk
+## 14. Obraz a zvuk
 
 | | Ve hře |
 |---|---|
 | Světlo | slunce podle roční doby, objemová mlha, kužely lamp se stíny, poskakující stíny ohně, blesky, polární záře, pokoje za okny |
 | Povrch | stopy ve sněhu, kaluže na asfaltu a hlíně, bláto, led na řekách, prach, déšť i vánice |
-| Domy | vlastní zástavba pro 14 krajů, veřejné budovy s vlastními interiéry. Dům ve výhledu se rozestoupí, v boji přede všemi, kdo se perou |
-| Postavy | tváře ze skládačky a na nich věk: vrásky, povadlé tváře, šediny. Výbava je vidět na těle |
+| Domy | vlastní zástavba pro 14 krajů a Moskvu, veřejné budovy s vlastními interiéry. Každý dům má svůj osud: někdo ho opravil, někde hořelo. Dům ve výhledu se rozestoupí, v boji přede všemi, kdo se perou |
+| Postavy | tváře ze skládačky a na nich věk: vrásky, povadlé tváře, šediny. Výbava je vidět na těle a lidé na ni reagují |
+| Pohled z očí | jen vzácné chvíle, které se jinak ukázat nedají: svíčka v okně, cizí schodiště, příjezd vlakem do nového kraje. Jde vypnout |
+| Okna | tmavý kov a dřevo osvětlené shora. Jantarová svítí jen na tom, co je zapnuté nebo se má stisknout, červená je zlá, zelená dobrá, modrá studená. Papír je jen to, co někdo napsal |
 | Mapa | noční mapa země, která se rozsvěcí. Teple svítí jen to, co hráč opravdu rozsvítil, navštívené město ve tmě má jen světlý kroužek |
-| Hudba | motiv pro každý kraj, kazety jako nález, stanice v rádiu, vrstvy podle místa a nebezpečí |
+| Hudba | motiv pro každý kraj, kazety jako nález, vrstvy podle místa a nebezpečí. Rozsvícený kraj přidá do hlavní písničky svůj nástroj, zhasnutý v ní nechá díru |
+| Éter | každý hlas má vlastní nosnou vlnu, šum a vzdálenost. Všechno se počítá za běhu, ve hře není jediná nahrávka |
 | Zvuk | ozvěna podle místa, počasí, stroje, hlasy jako mumlání |
 
-Změřeno na M1 Pro v rozlišení 1512 × 860: 60 snímků za sekundu i v noční Moskvě, město se načte do vteřiny. Celá hra je jeden soubor, 9,8 MB.
+Změřeno na M1 Pro v rozlišení 1512 × 860: 60 snímků za sekundu i v noční Moskvě, město se načte do vteřiny. Celá hra je jeden soubor, asi 12 MB, po síti kolem sedmi.
 
-## 14. Vyvážení
+## 15. Vyvážení
 
-Hraje pět stylů robotů: opatrný, rváč, kupec, stavitel a náhodný. Ukládají, co získali, čím umřeli a co nepoužili.
+Hraje sedm stylů robotů: opatrný, rváč, kupec, stavitel, náhodný, poutník, který jde za hlasy, a domased, který nevyjde z domu. Ukládají, co získali, čím umřeli a co nepoužili.
 
-| Měří se | Cíl | Vyšlo |
+| Měří se ve verzi 2.0 | Cíl | Vyšlo |
 |---|---|---|
-| Vyhrané boje, běžné nebezpečí | 75 až 85 % | 86 % z 1 701 bojů |
-| První dva dny | skoro bez prohry | 95 % z 319 bojů |
-| Od devátého dne | napínavé | 82 % z 498 bojů, ve čtyřicetidenních hrách 80 % z 686 |
-| Menší a větší nebezpečí | znatelný rozdíl | 90 % a 79 %, smrt jednou za 39 a za 8 bojů |
-| Schopnost, která nic nedělá | žádná | žádná z 96 |
-| Náhodné klikání | bez pádu | přes 800 tisíc akcí bez pádu, posledních 460 tisíc bez jediné chyby |
-| Všechny situace a volby | bez vady | 220 a 554 |
-| Nejdelší hra robota | bez zaseknutí | 91 dní |
+| Vyhrané boje za třicet dní, šest stylů | víc než tři čtvrtiny | 91 % z 291 bojů |
+| Slova o síle místa: „zvládneš“, „těsně“, „ještě ne“ | jistota, půl na půl, radši ne | 96 %, 46 až 59 %, 6 až 9 % |
+| Kdo čtyřicet dní nevyjde z domu | přežije | 61 z 62 bojů, bez smrti |
+| Kolik nocí z prvních čtrnácti je klidných | většina | 9 až 10 |
+| Kolik míst za noc zhasne | nejvýš jedno, domov nikdy | drží |
+| Schopnost, která nic nedělá | žádná | žádná |
+| Všechny situace a volby | bez vady | 250 a 619 |
 
 **Svět tvrdne s hráčem.** Každé ráno se k nebezpečí města přičte kousek podle úrovně, takže ani domovské město nezevšední. Místa, která jsou zlá sama od sebe, tvrdnou míň. Ceny, kořist a odměny se tím nemění. Soupeři sílí i s každým dnem, ale jen tak rychle, jak hráč stíhá: kdo se opozdí, má kudy je dohnat.
 
 Robot nepozná zábavu. Proto má dojem člověka, který hru dohraje, přednost před čísly.
 
-## 15. Technika
+## 16. Technika
 
 - **Kód:** TypeScript rozdělený na moduly, formátuje ho Prettier, jména jsou česky.
 - **Uložené hry:** staré se převedou bez ztráty. Hra se zálohuje sama a jde uložit do souboru i načíst, třeba při přesunu na jiný počítač. Nová hra tu starou nepřepíše, odloží ji stranou.

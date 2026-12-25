@@ -1,0 +1,290 @@
+// POZOR, PROZRAZUJE: pohlednice: kde se najdou, jak se pozná jejich místo, vlastní fotka odtamtud a co udělá dvojice doma na zdi.
+import { plat } from './obchod';
+import type { Hra } from './base';
+import type { Npc } from './people';
+import { S, cityS, clamp, dayN, obrazek, stat, sviti, uklidObrazky, ulozObrazek, type Poh } from '../core/state';
+import { R, hash, rng, type Rng } from '../core/rng';
+import { POHLED, POHLEDY, pohMesto, type Pohled } from '../data/pohlednice';
+import { KRAJ } from '../data/kraje';
+import { jeMale, kMestu } from '../data/mista';
+import { zaber, type Zaber } from '../world/pohmista';
+import { fotoTehdy, fotoTed, fotoZnovu } from '../world/pohlednice';
+import { domov, postav, zaMlada } from './svet';
+import { domuLide } from './obyvatele';
+import { kmM } from './doprava';
+import { zapis } from './denik';
+/** Rozměr jednoho obrázku; na zdi i v albu se jen zmenší. */
+export const SIRKA = 840,
+  VYSKA = 560;
+export const maPoh = (id: string) => !!S.poh?.[id];
+const zaznam = (id: string): Poh | undefined => S.poh?.[id];
+/** Všechno, co hráč našel, v pořadí krajů. */
+export const nalezene = (): Pohled[] => POHLEDY.filter(p => maPoh(p.id));
+/** Dvojice: stará fotka i jeho vlastní. */
+export const dvojice = (): Pohled[] => POHLEDY.filter(p => zaznam(p.id)?.t != null);
+/** Co už visí doma, v tom pořadí, jak to tam hráč pověsil. */
+export const naZdi = (): Pohled[] =>
+  Object.entries(S.poh || {})
+    .filter(([id, q]) => q.v && POHLED[id])
+    .sort((a, b) => a[1].v! - b[1].v!)
+    .map(([id]) => POHLED[id]);
+/** Co čeká na pověšení. */
+export const kPovesu = (): Pohled[] => dvojice().filter(p => !zaznam(p.id)!.v);
+
+// ——— odkud se pohlednice vezme ———
+const zbyva = () => POHLEDY.filter(p => !maPoh(p.id) && pohMesto(p));
+/** Která bude další: úplně první je z nejbližšího místa, ať je kam dojít, ostatní spíš zblízka než přes celý Svaz. */
+function dalsi(od: string, kraj = '', r: Rng = R): Pohled | undefined {
+  const vse = zbyva(),
+    m = kMestu(od),
+    km = (p: Pohled) => kmM(m, kMestu(p.m));
+  if (!vse.length) return;
+  const zKraje = vse.filter(p => p.kraj === kraj),
+    L = zKraje.length ? zKraje : vse;
+  if (!nalezene().length) return L.reduce((a, b) => (km(b) < km(a) ? b : a));
+  const V = L.map(p => 1 / (km(p) + 150) ** 1.5);
+  let x = r() * V.reduce((a, b) => a + b, 0);
+  return L.find((_, i) => (x -= V[i]) <= 0) || L[L.length - 1];
+}
+/** Pohlednice, které hráč ještě nedržel v ruce: ukážou se, až bude klid. */
+export const NOVE: string[] = [];
+/** Dá hráči pohlednici: danou (když ji už má, jinou ze stejného kraje), z daného kraje, nebo odněkud zblízka. Vrátí ji, nebo nic, když už má všechny. */
+export function dejPohlednici(id = '', kraj = ''): Pohled | null {
+  const p = (POHLED[id] && !maPoh(id) && POHLED[id]) || dalsi(S.city, POHLED[id]?.kraj || kraj);
+  if (!p) return null;
+  (S.poh ||= {})[p.id] = { d: dayN() };
+  stat('pohlednice');
+  zapis('foto', 'Pohlednice: ' + p.cs);
+  NOVE.push(p.id);
+  return p;
+}
+/** Kde lidé pohlednice nechávali: v kufrech, mezi knihami, pod postelí. */
+const SCHOVKA = /^(kufr|knihy|postel|satnik|obyvak|loznice|detsky|kancelar|truhla|pokladnice)$/;
+/** Hráč prohledal krabici v cizím bytě. První pohlednici najde brzo, další jednou za pár domů. */
+export function pohVKrabici(tbl: string) {
+  const s = S.stats,
+    n = (s.pohHled = (s.pohHled || 0) + 1),
+    p = maNejakou() ? (n > 75 ? 1 : SCHOVKA.test(tbl) ? 0.032 : 0.012) : n >= 7 ? 1 : n >= 4 ? 0.3 : 0;
+  if (R.ch(p) && dejPohlednici()) s.pohHled = 0;
+}
+const maNejakou = () => !!Object.keys(S.poh || {}).length;
+/** Má ji u sebe tenhle člověk? Bývá odtamtud, odkud je on sám. Kdo hlídá světlo ve městě, mívá ji od těch, co šli dál. */
+export const pohU = (n: Npc): boolean => {
+  const c = n.c;
+  if (!c || S.stats['pohOd:' + c.id] || !zbyva().length) return false;
+  return n.id === 'div' ? !S.stats.pohOdStrazce || hash(c.id + S.seed) % 2 === 0 : c.vz >= 8 && hash(c.id + S.seed + 'poh') % 100 < 8;
+};
+export function pohOd(n: Npc): Pohled | null {
+  S.stats['pohOd:' + n.c!.id] = 1;
+  if (n.id === 'div') stat('pohOdStrazce');
+  return dejPohlednici('', n.id === 'div' ? '' : n.c!.kraj);
+}
+const tyden = () => Math.floor(dayN() / 7);
+/** Co dnes na trhu leží mezi starými krámy: ve třetině měst, každý týden jiná. */
+export function pohNaTrhu(): { p: Pohled; cena: number } | null {
+  const r = rng(hash(S.city + S.seed + 'poh' + tyden()));
+  if (jeMale(S.city) || S.stats['pohTrh:' + S.city] === tyden() || r() > 0.34) return null;
+  const p = dalsi(S.city, '', r);
+  return p ? { p, cena: 18 + Math.round(Math.min(40, kmM(kMestu(S.city), kMestu(p.m)) / 70)) } : null;
+}
+export function kupPoh(): boolean {
+  const q = pohNaTrhu();
+  if (!q || !plat(q.cena)) return false;
+  S.stats['pohTrh:' + S.city] = tyden();
+  dejPohlednici(q.p.id);
+  return true;
+}
+
+// ——— kde to je ———
+const ZAB = new Map<string, Zaber | null>();
+/** Odkud se fotilo. Počítá se z hráčova města jednou za hru. */
+export function zaberPoh(id: string): Zaber | null {
+  const k = (x: string) => S.seed + '/' + x;
+  if (!ZAB.has(k(id))) {
+    const m = POHLED[id].m,
+      E = zaMlada(m);
+    for (const p of POHLEDY) if (p.m === m) ZAB.set(k(p.id), zaber(E, p));
+  }
+  return ZAB.get(k(id)) || null;
+}
+/** Jak blízko se musí dojít, aby to sedělo. */
+export const dosahPoh = (Z: Zaber) => clamp(Z.w * 0.33, 8, 15);
+/** Pohlednice odtud, ke kterým chybí jeho fotka. Potmě vyfocené jde vzít znovu, když už se tu svítí. */
+export const zdejsi = (m = S.city): Pohled[] =>
+  POHLEDY.filter(p => p.m === m && maPoh(p.id) && (zaznam(p.id)!.t == null || (sviti(p.m) && !zaznam(p.id)!.s)));
+export interface UPohledu {
+  p: Pohled;
+  Z: Zaber;
+  /** kolik metrů chybí */ d: number;
+  /** 0 daleko, 1 tady */ teplo: number;
+  tady: boolean;
+  /** druhá fotka téhož místa, tentokrát za světla */ znovu: boolean;
+}
+/** Které místo z pohlednice je hráči nejblíž. */
+export function uPohledu(G: Hra): UPohledu | null {
+  if (G.floor || !G.me) return null;
+  let o: UPohledu | null = null;
+  for (const p of zdejsi()) {
+    const Z = zaberPoh(p.id);
+    if (!Z) continue;
+    const d = Math.hypot(G.me.px - Z.x, G.me.pz - Z.z),
+      r = dosahPoh(Z);
+    if (!o || d < o.d) o = { p, Z, d, teplo: clamp(1 - (d - r) / 62, 0, 1), tady: d <= r, znovu: zaznam(p.id)!.t != null };
+  }
+  return o;
+}
+/** Města, odkud má pohlednici a ještě tam nefotil: tiché přání na mapě. */
+export const mestaPoh = (): string[] => [
+  ...new Set(
+    nalezene()
+      .filter(p => zaznam(p.id)!.t == null && pohMesto(p))
+      .map(p => kMestu(p.m))
+  )
+];
+/** Kudy hráč prošel, tam už to místo viděl: na plánu města je pak napíchnuté. */
+export function pohNaPlanu(G: Hra): { p: Pohled; x: number; z: number }[] {
+  const l = G.city.lvl,
+    M = G.view.mask;
+  return zdejsi()
+    .map(p => ({ p, Z: zaberPoh(p.id)! }))
+    .filter(q => {
+      if (!q.Z) return false;
+      const x = Math.floor(q.Z.x),
+        z = Math.floor(q.Z.z);
+      return l.in(x, z) && [0, 4, 8].some(d => l.in(x, z + d) && M[l.i(x, z + d) * 4 + 1] > 60);
+    })
+    .map(q => ({ p: q.p, x: Math.floor(q.Z.x), z: Math.floor(q.Z.z) }));
+}
+
+// ——— obrázky ———
+const PAM = new Map<string, string>(),
+  CEKA = new Map<string, Promise<string>>();
+let rada: Promise<unknown> = Promise.resolve(),
+  uklizeno = false;
+const doTextu = (k: HTMLCanvasElement) => {
+    const u = k.toDataURL('image/webp', 0.84);
+    // Safari webp neumí zapsat a potichu vrátí mnohem větší PNG
+    return u.startsWith('data:image/webp') ? u : k.toDataURL('image/jpeg', 0.84);
+  },
+  chvilku = () => new Promise<void>(r => setTimeout(r, 24));
+/** Obrázek z paměti, z disku, nebo nově nakreslený. Kreslí se po jednom, ať hra mezi nimi stačí dýchat. */
+function obraz(k: string, kresli: () => HTMLCanvasElement | null): Promise<string> {
+  const kl = S.seed + '/' + k;
+  if (PAM.has(kl)) return Promise.resolve(PAM.get(kl)!);
+  if (!CEKA.has(kl)) {
+    if (!uklizeno) {
+      uklizeno = true;
+      void uklidObrazky();
+    }
+    const p = (async () => {
+      let u = await obrazek(k);
+      if (!u) {
+        const minuly = rada;
+        let hotovo = () => {};
+        rada = new Promise<void>(r => (hotovo = r));
+        await minuly;
+        await chvilku();
+        try {
+          const c = kresli();
+          if (c) {
+            u = doTextu(c);
+            void ulozObrazek(k, u);
+          }
+        } finally {
+          hotovo();
+        }
+      }
+      if (u) PAM.set(kl, u);
+      return u || '';
+    })();
+    CEKA.set(kl, p);
+    void p.finally(() => CEKA.delete(kl));
+  }
+  return CEKA.get(kl)!;
+}
+/** Jak to tam vypadalo. */
+export const obrazTehdy = (G: Hra, id: string) =>
+  obraz('t' + id, () => {
+    const Z = zaberPoh(id);
+    return Z && fotoTehdy(G.e, zaMlada(POHLED[id].m), Z, POHLED[id], SIRKA, VYSKA);
+  });
+/** Jeho fotka. Když ji nemá s sebou (hra přenesená jinam), vyfotí se to město znovu, jak stojí. */
+export const obrazTed = (G: Hra, id: string) =>
+  obraz('n' + id, () => {
+    const Z = zaberPoh(id),
+      c = S.cities[POHLED[id].m];
+    return Z && c ? fotoZnovu(G.e, postav(c), Z, SIRKA, VYSKA, !!zaznam(id)?.s) : null;
+  });
+/** Už nakreslený obrázek hned, bez čekání. */
+export const hned = (id: string, ted = false) => PAM.get(S.seed + '/' + (ted ? 'n' : 't') + id) || '';
+
+// ——— fotka ———
+/** Cvakne to, co je zrovna před kamerou, a zapíše dvojici. */
+export function cvakni(G: Hra, id: string): string {
+  const p = POHLED[id],
+    q = zaznam(id)!,
+    Z = zaberPoh(id)!,
+    znovu = q.t != null,
+    u = doTextu(fotoTed(G.e, Z, SIRKA, VYSKA));
+  PAM.set(S.seed + '/n' + id, u);
+  void ulozObrazek('n' + id, u);
+  q.t = dayN();
+  if (sviti(p.m)) q.s = 1;
+  stat('fotky');
+  if (!znovu) {
+    stat('dvojice');
+    zapis('foto', p.cs + ': tehdy a teď');
+    G.xp(Math.round(40 * (1 + S.lvl * 0.12)));
+  }
+  G.pass(5);
+  G.save();
+  return u;
+}
+
+// ——— doma na zdi ———
+/** Pověsí dvojici. Vrátí, co to doma udělalo. */
+export function poves(G: Hra, id: string): string {
+  const p = POHLED[id],
+    q = zaznam(id);
+  if (!q || q.v || q.t == null) return '';
+  q.v = naZdi().length + 1;
+  stat('povesene');
+  if (p.ef === 'lide') {
+    q.l = 2 + (hash(id + S.seed) % 3);
+    const N: string[] = [];
+    prijedou(id, N);
+    return N[0] || `Z města ${pohMesto(p).cs} se k tobě někdo chystá`;
+  }
+  if (p.ef === 'pisen') {
+    const P = (S.pasky ||= []);
+    if (!P.includes(p.kraj)) {
+      P.push(p.kraj);
+      zapis('music', 'Kazeta: ' + KRAJ[p.kraj].cs);
+      G.hrajKazetu(p.kraj);
+      return 'Vzadu v rámečku byla kazeta: ' + KRAJ[p.kraj].cs;
+    }
+  }
+  return 'Doma je zas o něco veseleji';
+}
+/** Dorazí, kdo se na cestu chystal, pokud je doma místo. */
+function prijedou(id: string, N: string[]) {
+  const q = zaznam(id)!,
+    n = domuLide(q.l!, N, pohMesto(POHLED[id]).cs + ': ');
+  if (n) delete q.l;
+}
+/** Den: lidé z pohlednic dojedou, jakmile je pro ně doma byt. Po jednom městě za den. */
+export function denPohlednic(N: string[]) {
+  const id = Object.keys(S.poh || {}).find(k => S.poh![k].l && POHLED[k]);
+  if (id && domov()) prijedou(id, N);
+}
+/** O kolik víc zábavy je doma, když se je na co dívat. */
+export const zabavaZdi = () => naZdi().filter(p => p.ef !== 'lide').length * 0.12;
+/** Kolikrát dál je o domově slyšet: kdo z kraje přijel, píše domů. */
+export const slysetZdi = () => 0.05 * naZdi().filter(p => p.ef === 'lide').length;
+/** Celý kraj už visí? */
+export const krajCely = (kraj: string) => {
+  const L = POHLEDY.filter(p => p.kraj === kraj);
+  return L.length > 0 && L.every(p => zaznam(p.id)?.v);
+};
+/** Jsem doma, kde zeď visí? Osady ji nemají. */
+export const doma = (G: Hra) => !!G.floor && G.isHome() && cityS().id === domov();

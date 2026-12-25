@@ -1,4 +1,5 @@
 // Kde se co povaluje, nad rámec základních tabulek v items.ts. Věci s krajem (Item.kr) jsou doma častější a jinde vzácné.
+import { KAM_BYTY } from './najemnici';
 type L = [string, number, number?][];
 const T = (s: string): L =>
   s
@@ -198,8 +199,24 @@ const PATRI: Record<string, string> = {
   cu: 'krabice bedna sklep garaz dilna',
   hlinik: 'krabice bedna sklep garaz dilna',
   titan: 'bedna garaz dilna',
-  cip: 'krabice kufr trezor pocitac'
+  cip: 'krabice kufr trezor pocitac',
+  // co má jen jeden kraj: doma se na to narazí i ve skříni, jinde nikdy
+  vorkut: 'uhlak dul',
+  hlaven: 'dilna garaz zbrane bedna',
+  podvozek: 'garaz stroj',
+  plat: 'stroj vojsko',
+  surova: 'nafta',
+  bauxit: 'zila dul',
+  diamant: 'zila dul trezor',
+  lodnik: 'paluba naklad',
+  lista: 'kombajn garaz',
+  letmotor: 'stroj',
+  krystal: 'laborator pocitac dilna',
+  sazenice: 'ovoce vino',
+  tryska: 'stroj laborator',
+  dlbavlna: 'bavlna siti'
 };
 /** Co je pro kraj typické, to tam leží častěji. Jinde skoro vůbec. */
 export const vKraji = (kr: string[] | undefined, kraj: string) => (kr ? (kr.includes(kraj) ? 2.4 : 0.12) : 1);
+Object.assign(PATRI, KAM_BYTY);
 export const patri = (i: string, t: string) => !!PATRI[i]?.split(' ').includes(t);

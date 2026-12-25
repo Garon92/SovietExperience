@@ -102,11 +102,17 @@ export const RECEPTY: Recept[] = [
     pneu*|1|guma:2 drat|3|60|mec 40
     televizor*|1|elektronka:6 sklo:2 civka:2 bakelit:2|3|150|mec 60
     cip*|1|cu sklo kyselina|3|90|mec 70
-    pancir*|1|titan:2 kuze:2|3|150|mec 65`
+    pancir*|1|titan:2 kuze:2|3|150|mec 65
+    pancir.p*|1|plat:2 kuze:3|2|120|mec 40
+    radio.k|4|krystal drat:6 bakelit|1|60
+    vysilacka.k|2|krystal elektronka:2 baterie:4|2|90|mec 25
+    kosa.l|3|lista prkna:3|1|40`
   ),
   ...L(
     'sici',
     `latka|3|bavlna:2|1|15
+    latka.d|4|dlbavlna:3|1|12
+    kabat.d|1|dlbavlna:4 latka:2|1|50
     lano.b|2|bavlna:2|1|15
     batoh|1|latka:4 lano|1|40
     avoska|1|lano|1|15
@@ -155,7 +161,8 @@ export const RECEPTY: Recept[] = [
     sks*|1|ocel:6 soucastky:6 prkna:2|3|160|mec 55
     samopal*|1|ocel:7 soucastky:8 prkna:2|3|200|mec 65
     svd*|1|ocel:7 soucastky:8 prkna:2 dalekohled|3|240|mec 75
-    raketnice|1|trubka soucastky:2 bakelit|2|40`
+    raketnice|1|trubka soucastky:2 bakelit|2|40
+    kulomet.h*|1|hlaven ocel:5 soucastky:6|3|180|mec 55`
   ),
   ...L(
     'kamna',
@@ -224,7 +231,8 @@ export const ROZ: Record<string, [string, number][]> = Object.fromEntries(
   avoska latka:1
   papacha kozesina:1
   bagancata kuze:1
-  holinky guma:1`
+  holinky guma:1
+  vatnik latka:1 bavlna:1`
     .trim()
     .split('\n')
     .map(r => {

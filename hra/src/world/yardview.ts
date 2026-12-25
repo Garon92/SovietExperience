@@ -10,6 +10,8 @@ import { ORDER } from '../data/items';
 import { asset } from '../ui/kit';
 import { JE_PAS, Stavba, V } from '../data/vyroba';
 import { kresliHlavici, kresliTrubku, kresliVozik } from './stroje3';
+import { kresliVozik3 } from './stroje4';
+import { vyrobSondu, DvorKraje } from './dvorkraje';
 import { hash, lerp } from '../core/rng';
 const PY = 0.34,
   HW = 0.4,
@@ -42,6 +44,10 @@ const geo = (k: StrojKind, on: boolean) => {
     }
     return g;
   };
+/** Kde na stroji končí drát, když to není skoro nahoře. */
+const DRAT: Record<string, number> = { sloup: 3.62, stozar: 1.3, hlubina: 1.4, rampa: 1, teplarna: 2.9, prekladiste: 3.7, elektrolyza: 1.5 };
+/** Čím menší číslo, tím černější kouř. */
+const CERNY: Record<string, number> = { agregat: 0.05, koksovna: 0.07, pochoden: 0.03, teplarna: 0.16 };
 /** Nejvíc věcí na pásech a nejvíc cedulek nad stroji, co se kreslí naráz. */
 const VECI = 9000,
   CEDULE = 720;
@@ -112,6 +118,7 @@ export class YardView {
   private gm: THREE.MeshLambertMaterial;
   private rot = 0;
   relight = false;
+  /** pláty, hlavně, kontejnery a sondy */ private kr!: DvorKraje;
   /** cedulky s výrobky nad stroji; při stavění svítí samy, Alt je přepne */ popisky = false;
   private trubM: THREE.Mesh | null = null;
   private voziky: THREE.InstancedMesh | null = null;
@@ -144,6 +151,14 @@ export class YardView {
       frag: `if(vEmi>5.){ float lv=floor((vEmi-10.)/20.); float q=fract((vEmi-12.-lv*20.-uBelt*(1.+lv))*3.); float s=smoothstep(0.,.1,q)*smoothstep(.44,.34,q); diffuseColor.rgb=mix(diffuseColor.rgb*.72,diffuseColor.rgb*2.5+vec3(.035,.03,.02),s); }`
     });
     this.beltMat.u.uEmi.value = 0;
+    this.kr = new DvorKraje({
+      root: this.root,
+      mat: this.mat,
+      y,
+      aim: this.aim,
+      kour: (x, y, z, s, k) => void (this.puffs.length < 290 && this.puffs.push({ x, y, z, t: 0, d: 2.4 + Math.random() * 2, s, v: 0.3, k })),
+      svetla: () => (this.sver = -1)
+    });
     const hg = new GB(11);
     for (const h of y.heaps) hg.at(h.x + 1.5, 0, h.z + 1.5, g => addStroj(g, h.k, hash(h.k) % 999));
     if (y.heaps.length) {
@@ -380,7 +395,7 @@ export class YardView {
         m = this.im(k, () => geo(id as StrojKind, s === '1'), s === 'x' ? this.bad : this.mat, L.length)!;
       L.forEach((q, i) => {
         m.setMatrixAt(i, this.base(q));
-        const d = q.hp / this.y.hpMax(q.k),
+        const d = q.hp / this.y.hpMax(q),
           c = q.hp <= 0 ? 1 : 0.55 + 0.45 * Math.min(1, d * 1.3);
         m.setColorAt(i, CC.setRGB(c, c, c));
         this.idx.set(q.id, [m, i, c]);
@@ -388,7 +403,8 @@ export class YardView {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
-    this.lamps = [];
+    this.kr.sync();
+    this.lamps = [...this.kr.lampy];
     this.beams = [];
     for (const m of this.y.y.m) {
       if ((m.oh || 0) > 0) {
@@ -414,6 +430,25 @@ export class YardView {
       else if (m.k === 'turbo') L(-0.6, 1.4, 1.3, 0xffa050, 20, 9, { flicker: 0.15, prio: 2 });
       else if (m.k === 'rozhlas') L(0, 4.3, 0.3, 0xff6a48, 9, 7);
       else if (m.k === 'vez') L(0.4, 4.6, 0.6, 0xffd08a, 18, 9);
+      else if (m.k === 'koksovna') L(-0.3, 0.9, 1.5, 0xff7a2c, 24, 9, { flicker: 0.35, prio: 3 });
+      else if (m.k === 'teplarna') {
+        L(-0.4, 1.5, 2.0, 0xffb060, 26, 10, { flicker: 0.08, prio: 3 });
+        L(1.9, 1.8, 0.2, 0xffc880, 12, 7);
+      } else if (m.k === 'pochoden') L(0, 5.6, 0, 0xff8a30, 70, 24, { flicker: 0.5, prio: 5 });
+      else if (m.k === 'elektrolyza') L(-0.1, 1.7, 0.9, 0xffc48a, 20, 8, { flicker: 0.12, prio: 2 });
+      else if (m.k === 'hlubina') L(0.4, 2.2, 0.8, 0xffd9a0, 14, 8);
+      else if (m.k === 'prekladiste') {
+        L(0.9, 3.2, 0.7, 0xffdfa8, 18, 9);
+        L(-0.9, 3.2, 0.4, 0xffdfa8, 14, 8);
+      } else if (m.k === 'stozar') {
+        L(0, 9.9, 0, 0xff4a30, 14, 9, { flicker: 0.15 });
+        L(0.3, 1.2, 1.2, 0xffd9a0, 10, 6);
+      } else if (m.k === 'kombajn') L(0, 1.9, 1.6, 0xffe0a8, 20, 10);
+      else if (m.k === 'cajovna') {
+        // výš, ať hosté u stolu nejsou bílí jako papír
+        L(0.1, 2.55, 0.2, 0xffb45a, 21, 11, { prio: 4 });
+        L(0, 2.0, 1.5, 0xff9a5a, 12, 7);
+      } else if (m.k === 'rampa') L(-0.7, 1.4, 1.2, 0xffe0b0, 14, 8);
       else if (m.k === 'sirena') L(0, 4.2, 0, 0xff5a3a, 8, 6, { flicker: 0.2 });
       else if (m.k === 'reflektor') {
         for (const d of [3, 7]) {
@@ -566,7 +601,7 @@ export class YardView {
     }
     const w = new GB(4),
       by = new Map(Y.y.m.map(m => [m.id, m])),
-      top = (m: Mach) => (m.k === 'sloup' ? 3.62 : STROJE[m.k as StrojKind].h * 0.82);
+      top = (m: Mach) => DRAT[m.k] ?? STROJE[m.k as StrojKind].h * 0.82;
     for (const [a, b, drop] of Y.wires) {
       const A = by.get(a),
         B = by.get(b);
@@ -942,13 +977,26 @@ export class YardView {
       if (!r) continue;
       const [w] = Y.size(m.k, m.r),
         i =
-          m.k === 'vydej' ? m.f : m.k === 'vyhybka' ? Object.values(m.vf || {}).find(q => q !== '-') : m.k === 'sklad' ? Y.ucpano(m) : Y.rec(m)?.out,
+          m.k === 'vydej'
+            ? m.f
+            : m.k === 'vyhybka'
+              ? Object.values(m.vf || {}).find(q => q !== '-')
+              : m.k === 'sklad'
+                ? Y.ucpano(m)
+                : m.pri?.length
+                  ? m.pri[0][0]
+                  : Y.rec(m)?.out,
         chyba = m.hp <= 0 || !!m.po,
         // lem cedulky: žádný, když jede; rudý, když něco chybí; žlutý, když nemá kam dávat
         c = chyba || r.st === 'ceka' || r.st === 'vyber' ? 0xe8502f : r.st === 'plno' ? 0xe9ab33 : 0,
         h = Math.min(STROJE[m.k as StrojKind].h * 0.55 + 0.35, 2.1) + (c ? 0.2 : 0),
         s = (w > 1 ? 0.92 : 0.6) * (c ? 1.25 : 1);
       if (!i && !(r.st === 'ceka' && r.miss) && !chyba) continue;
+      // vedlejší produkt nemá kam: ukáže se on, ne to, co se dělá
+      if (r.st === 'plno' && r.miss) {
+        cedule(r.miss, x, h, z, s, c);
+        continue;
+      }
       if (i) cedule(i, x, h, z, s, c);
       // chybějící surovina menší vedle
       if (r.st === 'ceka' && r.miss) cedule(r.miss, x + (i ? 0.5 : 0), h + (i ? 0.12 : 0), z - (i ? 0.5 : 0), i ? s * 0.66 : s, 0xe8502f);
@@ -961,7 +1009,8 @@ export class YardView {
   /** Vozíky na cestě: jedou po dlaždicích, přes pás se zhoupnou. Vrací, co vezou, ať se to nakreslí s ostatními věcmi. */
   private jezdi(dt: number, vec: (i: string, x: number, y: number, z: number) => void) {
     const Y = this.y,
-      L: [number, number, number, number][] = [];
+      L: [number, number, number, number][] = [],
+      /** vozíky na volžských podvozcích */ V: typeof L = [];
     for (const m of Y.y.m) {
       if (m.k !== 'vozovna') continue;
       for (const v of Y.rt.get(m)?.vz || []) {
@@ -981,29 +1030,40 @@ export class YardView {
         this.vy.set(v, y);
         const smer = dx || dz ? Math.atan2(-dx, -dz) : ((v as any).u ?? 0);
         (v as any).u = smer;
-        L.push([x, y, z, smer]);
-        if (v.n) vec(v.i, x, y + 0.62, z);
-        else if (v.zn) vec(v.zi, x, y + 0.62, z);
+        (m.pr?.pv ? V : L).push([x, y, z, smer]);
+        const h = m.pr?.pv ? 0.72 : 0.62;
+        if (v.n) vec(v.i, x, y + h, z);
+        else if (v.zn) vec(v.zi, x, y + h, z);
       }
     }
+    this.voziky = this.flotila(this.voziky, L, kresliVozik);
+    this.velke = this.flotila(this.velke, V, kresliVozik3);
+  }
+  private velke: THREE.InstancedMesh | null = null;
+  private flotila(m: THREE.InstancedMesh | null, L: [number, number, number, number][], f: (g: GB) => void) {
     if (!L.length) {
-      if (this.voziky) this.voziky.visible = false;
-      return;
+      if (m) m.visible = false;
+      return m;
     }
-    if (!this.voziky || this.voziky.instanceMatrix.count < L.length) {
-      this.voziky?.removeFromParent();
-      this.voziky?.dispose();
+    if (!m || m.instanceMatrix.count < L.length) {
+      m?.removeFromParent();
+      m?.dispose();
       const g = new GB(9);
-      kresliVozik(g);
-      this.voziky = new THREE.InstancedMesh(g.build(), this.mat, Math.max(12, L.length * 2));
-      this.voziky.frustumCulled = false;
-      this.voziky.castShadow = true;
-      this.root.add(this.voziky);
+      f(g);
+      m = new THREE.InstancedMesh(g.build(), this.mat, Math.max(12, L.length * 2));
+      m.frustumCulled = false;
+      m.castShadow = true;
+      this.root.add(m);
     }
-    this.voziky.visible = true;
-    this.voziky.count = L.length;
-    L.forEach(([x, y, z, u], i) => this.voziky!.setMatrixAt(i, W3.compose(P3.set(x, y, z), QQ.setFromAxisAngle(UP, u), S1)));
-    this.voziky.instanceMatrix.needsUpdate = true;
+    m.visible = true;
+    m.count = L.length;
+    L.forEach(([x, y, z, u], i) => m!.setMatrixAt(i, W3.compose(P3.set(x, y, z), QQ.setFromAxisAngle(UP, u), S1)));
+    m.instanceMatrix.needsUpdate = true;
+    return m;
+  }
+  /** Sonda z rampy vzlétne. */
+  sonda(x: number, z: number, r = 0) {
+    this.kr.start(x, z, r);
   }
   tick(dt: number, run: boolean) {
     const Y = this.y,
@@ -1017,6 +1077,7 @@ export class YardView {
     this.coneU.k.value = Math.min(1, this.e.lampK);
     if (this.diraM?.visible) (this.diraM.material as THREE.MeshBasicMaterial).opacity = 0.8 + 0.2 * Math.sin(performance.now() / 260);
     this.fx(dt);
+    this.kr.tick(dt);
     if (run) {
       this.dist.value = (this.dist.value + dt * V) % 1000;
       this.ang += dt;
@@ -1116,7 +1177,7 @@ export class YardView {
       for (const m of Y.y.m) {
         // vraky čoudí v zivot.ts, tady jen to, co jede
         const o = KOUR[m.k as StrojKind];
-        if (!o || m.hp <= 0 || Y.rt.get(m)?.st !== 'jede' || this.puffs.length > 290 || Math.random() < 0.35) continue;
+        if (!o || m.hp <= 0 || Y.rt.get(m)?.st !== 'jede' || this.puffs.length > 290 || Math.random() < (m.dor ? 0 : 0.35)) continue;
         const [cx, cz] = Y.mid(m),
           a = (-m.r * Math.PI) / 2,
           [ox, oy, oz] = o;
@@ -1126,9 +1187,9 @@ export class YardView {
           z: cz - ox * Math.sin(a) + oz * Math.cos(a),
           t: 0,
           d: 2.6 + Math.random() * 1.6,
-          s: 0.5,
+          s: m.dor ? 0.85 : 0.5,
           v: 0.75 + Math.random() * 0.4,
-          k: ['tavic', 'palirna', 'konzervarna', 'turbo'].includes(m.k) ? 1 : m.k === 'agregat' ? 0.05 : 0.22
+          k: ['tavic', 'palirna', 'konzervarna', 'turbo', 'cajovna'].includes(m.k) ? 1 : (CERNY[m.k] ?? 0.22) * (m.dor ? 0.4 : 1)
         });
       }
     }
@@ -1166,6 +1227,8 @@ export class YardView {
     this.wireM?.geometry.dispose();
     this.trubM?.geometry.dispose();
     this.voziky?.dispose();
+    this.velke?.dispose();
+    this.kr.dispose();
     this.ced.p.dispose();
     this.ced.i.dispose();
     this.items.dispose();
@@ -1248,6 +1311,7 @@ export function thumbs(e: Engine): Record<string, string> {
       q.position.set(c.x, c.y, c.z);
       g.add(q);
     }
+    if (k === 'rampa') g.add(new THREE.Mesh(vyrobSondu(), mat));
     foto(k, g, Math.max(d.w, d.d) * 0.62 + d.h * 0.32, d.h / 2);
   }
   // pásy, podchod a potrubí nejsou stroje, vyfotí se jejich kousek

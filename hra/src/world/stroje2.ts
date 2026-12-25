@@ -170,9 +170,10 @@ const zapec = (g: GB, od: number, L: Svetlo[]) => {
   for (let i = od; i < g.emi.length; i++) {
     if (g.emi[i] > 90) continue; // živý plamen hoří v shaderu
     if (g.emi[i] > 0.6) {
-      // žár: tmavší barva a o to silnější svit, aby ho blízká lampa hry nepřepálila do běla
-      for (let j = 0; j < 3; j++) g.col[i * 3 + j] /= 6;
-      g.emi[i] *= 6;
+      // žár: tmavší barva a o to silnější svit, aby ho blízká lampa hry nepřepálila do běla. Nad pět už materiál kreslí oblohu za oknem
+      const k = Math.max(1, Math.min(6, 4.8 / g.emi[i]));
+      for (let j = 0; j < 3; j++) g.col[i * 3 + j] /= k;
+      g.emi[i] = Math.min(4.8, g.emi[i] * k);
     }
     if (g.emi[i] > 0.02) continue;
     let s = 0;

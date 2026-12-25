@@ -3,6 +3,8 @@ import { CITIES, City, MESTO } from './cities';
 import POLOHY from '../../assets/mista.json';
 import { project, unproject } from '../map/worldmap';
 import { hash, rng } from '../core/rng';
+import { VSECHNY, VEL } from './hlasy';
+import { VYSTAVISTE } from './moskva';
 export interface DruhM {
   id: string;
   cs: string;
@@ -326,6 +328,18 @@ export const DRUHY: DruhM[] = [
   )
 ];
 export const DRUH: Record<string, DruhM> = Object.fromEntries(DRUHY.map(d => [d.id, d]));
+/** Místa za hlasy z rádia: každé je jedno jediné, náhoda je nikdy nevybere. */
+for (const v of VSECHNY) if (v.d !== 'cesta') DRUH['h_' + v.id] = { id: 'h_' + v.id, cs: v.ru, ic: v.ic, t: v.t, v: 0, neb: v.neb, jm: [v.cs] };
+/** Výstaviště Svazu za posledními domy Moskvy: taky jedno jediné. */
+DRUH.vystava = {
+  id: 'vystava',
+  cs: 'Výstava Svazu',
+  ic: 'fontana',
+  t: 'Čtrnáct pavilonů kolem vodotrysku a nad nimi televizní věž.',
+  v: 0,
+  neb: 0,
+  jm: ['Výstaviště']
+};
 /** Co je poblízku místa, spočítané z mapy předem (tools/mista.ts). */
 const VODA = 1,
   REKA = 2,
@@ -404,6 +418,8 @@ export function okoli(id: string): Male[] {
         ru: d.cs,
         lat,
         lon,
+        lidi: 40 + (hash('lidi' + SEM + id + k) % 460),
+        n: 3,
         pop: 1,
         tags: ['male', d.id, ...c.tags.filter(t => t === 'zima' || t === 'poust' || t === 'hory')],
         kraj: c.kraj,
@@ -413,8 +429,56 @@ export function okoli(id: string): Male[] {
     MESTO[m.id] = m;
     o.push(m);
   }
+  // místo za hlasem stojí pořád stejně: s hlasem nezmizí a dá se najít i bez rádia
+  for (const v of VSECHNY)
+    if (v.u === id && v.d !== 'cesta') {
+      const [lat, lon] = unproject(X + v.p[0], Y + v.p[1]);
+      o.push(
+        (MESTO[id + '~' + v.id] = {
+          id: id + '~' + v.id,
+          cs: v.cs,
+          ru: v.ru,
+          lat,
+          lon,
+          lidi: 3 + (hash('lidi' + SEM + v.id) % 40),
+          n: 1,
+          pop: 1,
+          tags: ['male', 'hlas', ...c.tags.filter(t => t === 'zima' || t === 'poust' || t === 'hory')],
+          kraj: c.kraj,
+          typ: 'h_' + v.id,
+          u: id
+        } as Male)
+      );
+    }
+  if (id === 'moskva') {
+    const [lat, lon] = unproject(X + 12, Y - 12),
+      d = DRUH.vystava;
+    o.push(
+      (MESTO[VYSTAVISTE] = {
+        id: VYSTAVISTE,
+        cs: d.jm[0],
+        ru: d.cs,
+        lat,
+        lon,
+        lidi: 40,
+        n: 1,
+        pop: 1,
+        tags: ['male', d.id],
+        kraj: c.kraj,
+        typ: d.id,
+        u: id
+      } as Male)
+    );
+  }
   return (HOT[id] = o);
 }
+/** Id místa za hlasem → id hlasu. */
+export const hlasMista = (id: string) => {
+  const k = id.split('~')[1];
+  return k && VEL[k] ? k : undefined;
+};
+/** Id hlasu → id místa, kam vede. */
+export const mistoHlasu = (h: string) => VEL[h].u + '~' + h;
 /** Id malého místa → záznam. Volá se všude, kde může přijít id z uložené hry. */
 export function misto(id: string): City | undefined {
   if (!MESTO[id]) {
@@ -422,8 +486,15 @@ export function misto(id: string): City | undefined {
     else if (id.includes('#')) {
       const [b, n] = id.split('#'),
         m = MESTO[b];
-      if (m) MESTO[id] = { ...m, id, cs: m.cs + ', ' + jmenoCasti(id), ru: m.ru, pop: Math.max(2, m.pop - 1) as 2 | 3 | 4 };
-      void n;
+      if (m && +n <= casti(b).length)
+        MESTO[id] = {
+          ...m,
+          id,
+          cs: m.cs + ', ' + jmenoCasti(id),
+          n: domuCasti(id),
+          lidi: Math.round((m.lidi * domuCasti(id)) / m.n),
+          pop: Math.max(2, m.pop - 1) as 2 | 3 | 4
+        };
     }
   }
   return MESTO[id];
@@ -433,30 +504,72 @@ export const jeMale = (id: string) => id.includes('~');
 export const jeCast = (id: string) => id.includes('#');
 /** Města s obchodem a cenami: čtvrť patří ke svému městu, malé místo je samo za sebe. */
 export const obecM = (id: string) => (jeCast(id) ? id.split('#')[0] : id);
-const JMC: Record<string, string[]> = {
-  '': ['Zářečí', 'Dělnická', 'Za tratí', 'Nový Svět', 'Slobodka', 'Horní Město', 'Za mostem', 'U závodu'],
-  dalny: ['Přístavní', 'Na sopce', 'Za mysem', 'Námořnická'],
-  asie: ['Stará medína', 'Nové Město', 'Za kanálem', 'Hliněná'],
-  kavkaz: ['Horní Město', 'Za řekou', 'Kamenná', 'Vinařská'],
-  pobalti: ['Staré Město', 'Přístavní', 'Za hradbami', 'Borová'],
-  jakut: ['Na kůlech', 'Za řekou', 'Letiště', 'Ledová'],
-  sever: ['Šachetní', 'Za teplovodem', 'Přístavní', 'Polární'],
-  kazach: ['Stepní', 'Za sily', 'Hvězdná', 'Nové Město']
+/** Povaha čtvrti: s sídliště, p závody, v staré uličky, u ústavy a školy, r voda, d doly, n nádraží. */
+export type Povaha = 's' | 'p' | 'v' | 'u' | 'r' | 'd' | 'n';
+/** Skutečné čtvrti velkých měst, jak se jim říkalo. První část je vždycky střed; Moskva má každou podle její vysotky. */
+const CTVRTI: Record<string, string> = {
+  moskva: 'n Komsomolská|s Krasnyje Vorota|r Kotělniky|v Presňa|p Dorogomilovo|u Vrabčí hory|v Arbat',
+  leningrad: 'v Něvský|r Vasiljevský ostrov|p Vyborgská strana|s Kupčino',
+  kyjev: 'v Chreščatyk|v Podil|p Darnycja',
+  taskent: 'v Střed|v Staré Město|s Čilanzar',
+  charkov: '|s Saltovka',
+  minsk: '|p Traktorový závod',
+  gorkij: '|p Sormovo',
+  novosibirsk: '|u Akademgorodok',
+  sverdlovsk: '|p Uralmaš',
+  kujbysev: '|p Bezymjanka',
+  tbilisi: '|v Avlabari',
+  jerevan: '|s Erebuni',
+  dnepropetrovsk: '|p Južmaš',
+  celjabinsk: '|p Traktorozavod',
+  omsk: '|p Něfťaniki',
+  baku: '|p Černé Město',
+  'alma-ata': '|v Medeo',
+  kazan: '|v Tatarská slobodka',
+  perm: '|p Motovilicha',
+  ufa: '|p Černikovka',
+  doneck: '|d Petrovka',
+  odesa: '|v Moldavanka',
+  'rostov-na-donu': '|p Rostselmaš',
+  volgograd: '|p Barrikady',
+  saratov: '|p Zavodskoj',
+  krasnojarsk: '|p Pravý břeh',
+  riga: '|s Purvciems',
+  voronez: '|p Levý břeh',
+  zaporozi: '|p Socgorod',
+  lvov: '|s Sychiv',
+  'krivoj-rog': '|d Terny',
+  kisinev: '|s Botanika',
+  jaroslavl: '|s Bragino',
+  izevsk: '|p Ižmaš',
+  uljanovsk: '|p Zavolžje',
+  toljatti: '|p Avtozavod',
+  irkutsk: '|u Akademgorodok',
+  vladivostok: '|r Mys Čurkin',
+  krasnodar: '|s Jubilejnyj',
+  frunze: '|s Asanbaj'
 };
-/** Všechny čtvrti města: první je střed, velká mají dvě nebo tři. */
+/** Kolik domů unese jedna část města; větší město se dělí. */
+const DOMU_CAST = 32;
+/** Všechny části města: první je střed, velká města jich mají víc. */
 export function casti(id: string): string[] {
   const b = kMestu(id),
     m = MESTO[b],
-    n = !m || jeMale(id) ? 1 : m.pop >= 5 ? 3 : m.pop >= 4 ? 2 : 1;
+    n = !m || jeMale(id) || m.n <= DOMU_CAST ? 1 : Math.ceil(m.n / 30);
   return Array.from({ length: n }, (_, i) => (i ? b + '#' + (i + 1) : b));
 }
-export function jmenoCasti(id: string): string {
-  const [b, n] = id.split('#');
-  if (!n) return 'Střed';
-  const L = JMC[MESTO[b]?.kraj] || JMC[''],
-    r = rng(hash('casti' + b)),
-    P = r.shuf(L.slice());
-  return P[(+n - 2) % P.length];
+/** Kolik domů stojí v jedné části. Zbytek po dělení dostane střed. */
+export function domuCasti(id: string): number {
+  const [b, k] = id.split('#'),
+    m = MESTO[b],
+    n = m ? casti(b).length : 1;
+  return m ? Math.floor(m.n / n) + ((+k || 1) <= m.n % n ? 1 : 0) : 4;
 }
+const zaznamC = (id: string) => {
+  const [b, n] = id.split('#');
+  return (CTVRTI[b] || '').split('|')[(+n || 1) - 1] || '';
+};
+export const povahaCasti = (id: string): Povaha | undefined => (zaznamC(id)[0] as Povaha) || undefined;
+export const jmenoCasti = (id: string): string => (jeMale(id) && misto(id)?.cs) || zaznamC(id).slice(2) || (jeCast(id) ? 'Za tratí' : 'Střed');
 /** Město, ke kterému místo patří (město samo sobě). */
 export const kMestu = (id: string) => id.split(/[~#]/)[0];

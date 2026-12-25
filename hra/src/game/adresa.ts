@@ -1,7 +1,7 @@
 // Adresy: kam jít a proč je který byt označený. Čerpá z toho mapa, dveře, šipky, seznam úkolů i zápisník, ať všude stojí totéž.
 import { kdeZije } from './ulice';
 import type { Hra } from './base';
-import { S, Job, Ukol, Clovek } from '../core/state';
+import { S, Job, Ukol, Clovek, kg, maxKg } from '../core/state';
 import { hash } from '../core/rng';
 import { flatNo } from '../world/interior';
 import { jmenoDomu, jmenoPatra, obytny } from '../world/domy';
@@ -24,6 +24,20 @@ export function adresa(G: Game, k: string, byt = true): string {
   const d = jmenoDomu(B, s);
   if (f === undefined) return d[0].toLowerCase() + d.slice(1);
   return [d[0].toLowerCase() + d.slice(1), jmenoPatra(f), byt && obytny(B) ? bytCs(G, k) : ''].filter(Boolean).join(', ');
+}
+/** Kolik minut stojí jeden krok venku. */
+export const MIN_KROK = 0.42;
+/** Kolikrát rychleji, než se jde, se dostane tam, kam hráč klepne z dálky: běží, dokud má sílu a není přetížený. */
+const poklus = () => (kg() > maxKg() ? 0.6 : S.nrg > 3 ? 1.65 : 1);
+/** Kolik minut stojí jedno pole vzdušnou čarou, když se klepne na šipku. */
+export const minPole = () => 0.48 / poklus();
+/** Jak dlouho se na adresu jde pěšky (minuty); kdo je v domě, počítá se mu to od vchodu. */
+export function chuzeMin(G: Game, k: string): number {
+  const [b, s] = cast(k),
+    ven = (b: number, s: number) => G.city.entries.find(e => e.b === b && e.sec === s)?.out,
+    od: [number, number] | undefined = G.floor ? ven(G.floor.b.id, G.floor.sec) : [G.me.x, G.me.z],
+    kam = ven(b, s);
+  return od && kam ? Math.round((G.city.lvl.path(od, kam, { near: false })?.length || 0) * (MIN_KROK / poklus())) : 0;
 }
 /** Jméno, které už na dopise do tohohle bytu stojí. */
 const naObalce = (G: Game, k: string) =>
@@ -129,6 +143,7 @@ export function cile(G: Hra): Cil[] {
       else if (['crate', 'skull'].includes(t.ic)) dej(t.key, 'tip', 'crate', 'Prý jsou tu ' + (TIPY[t.co || '']?.[0] || 'zásoby'));
       else if (['quest', 'dopis', 'coin'].includes(t.ic))
         continue; // zbytek po hotovém úkolu
+      else if (t.ic === 'window') dej(t.key, 'tip', 'window', 'Svítí se tu');
       else dej(t.key, 'veci', 'bag', 'Tady leží tvoje věci');
     }
   return o;

@@ -41,7 +41,7 @@ function priprav(v: Vol, k: any) {
   void k;
 }
 function obsad(s: (typeof SIT)[number]) {
-  while (G.c.crew.length < 3) if (!G.recruit(null)) break;
+  while (G.c.crew.length < 3) G.c.crew.push(G.novyCrew(null));
   if (!s.kdo) return {};
   if (s.kdo === 'cizi' || s.kdo === 'znamy')
     return { c: (s.kdo === 'znamy' && znami(R, S.city + '/zkouska')) || novyClovek('t' + Math.floor(R() * 1e9), R, G.c.kraj || 'sever') };

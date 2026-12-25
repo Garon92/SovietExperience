@@ -6,6 +6,7 @@ import { STATIONS } from '../data/rules';
 import { maRys } from './lide';
 import { teploK } from './pravidla';
 import { adresa } from './adresa';
+import { topiMesto } from './krajove';
 
 const vec = (id: string) => STATIONS.find(s => s.id === id)!.prop;
 /** Klíč bytu, kde stanice stojí. Starší hry to zapsané nemají, najde se podle nábytku. */
@@ -41,7 +42,7 @@ export function jeStanice(c: City, k: string, b: { kind: any; x: number; z: numb
 }
 // ——— kamna ———
 /** Kolik minut vydrží jeden kus v kamnech. */
-export const HORI: Record<string, number> = { uhli: 240, drevo: 150 };
+export const HORI: Record<string, number> = { uhli: 240, vorkut: 480, drevo: 150 };
 export const paliva = () => Object.keys(HORI).map(i => [i, has(S.store, i) + has(S.inv, i)] as [string, number]);
 /** Je venku tak, že se vyplatí topit? */
 export const jeTreba = (G: Game) => temp() + teploK(G) < 14;
@@ -49,8 +50,8 @@ export const jeTreba = (G: Game) => temp() + teploK(G) < 14;
 export const hori = (G: Game) => (G.c.topi || 0) > S.t;
 /** Přiloží jeden kus. Uhlí má přednost, když je ho dost; otužilec v partě hlídá, aby se zbytečně netopilo. */
 function priloz(G: Game): number {
-  const [u, d] = paliva().map(x => x[1]),
-    i = u >= 10 || (u && !d) ? 'uhli' : d ? 'drevo' : '';
+  const P = paliva().filter(x => x[1] > 0),
+    i = (P.find(x => x[0] !== 'drevo' && x[1] >= 10) || P.find(x => x[0] === 'drevo') || P[0])?.[0];
   if (!i) return 0;
   spend([S.store, S.inv], i, 1);
   return HORI[i] * (G.c.crew.some(q => maRys(q, 'otuzily')) ? 1.5 : 1);
@@ -58,7 +59,7 @@ function priloz(G: Game): number {
 /** Dokud je někdo doma a je zima, přikládá se samo. Volá se, když uplyne čas. */
 export function topeni(G: Game, min: number) {
   const c = G.c;
-  if (!tady(G, 'kamna') || !jeTreba(G)) return;
+  if (!tady(G, 'kamna') || !jeTreba(G) || topiMesto(c)) return;
   let t = Math.max(c.topi || 0, S.t - min);
   for (let i = 0; i < 40 && t < S.t; i++) {
     const d = priloz(G);
@@ -75,8 +76,8 @@ export function zatop(G: Game): boolean {
   if (d) G.c.topi = S.t + d;
   return !!d;
 }
-/** Kamna, která hřejí právě teď: stupeň, nebo nula. */
-export const hreje = (G: Game) => (hori(G) ? tady(G, 'kamna') : 0);
+/** Co doma hřeje právě teď: kamna podle stupně, nebo radiátor z teplárny. Nula = nic. */
+export const hreje = (G: Game) => Math.max(hori(G) ? tady(G, 'kamna') : 0, G.floor && G.isHome() && topiMesto(G.c) ? 3 : 0);
 /** Dá se tu vařit? Buď hoří, nebo je čím zatopit. */
 export const jdeTopit = (G: Game) => !!tady(G, 'kamna') && (hori(G) || paliva().some(x => x[1] > 0));
 // ——— generátor ———

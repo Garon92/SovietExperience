@@ -263,7 +263,7 @@ export const NEPRATELE: Record<string, Foe> = {
         ['houby', 5],
         ['kabel', 3]
       ],
-      kr: ['stred']
+      kr: ['moskva']
     }
   ),
   prevoznik: F(
@@ -618,9 +618,15 @@ export const KRAJANE: Record<string, [string, number, number][]> = {
     ['omrzlik', 2, 3]
   ],
   stred: [
+    ['strazny', 5, 2],
+    ['rvac', 4, 1],
+    ['snajpr', 2, 3]
+  ],
+  moskva: [
     ['metrar', 6, 2],
     ['strazny', 3, 2],
-    ['snajpr', 1.5, 4]
+    ['chemik', 2, 3],
+    ['snajpr', 2, 4]
   ],
   povolzi: [
     ['prevoznik', 6, 1],
@@ -722,7 +728,7 @@ export interface Sef {
 }
 export const SEFOVE: Record<string, Sef> = {
   sever: { cs: 'Starý Štajgr', foe: 'havir', k: 4.2, d: 1.5, rad: ['zhasni', 'ticho'], s: ['havir', 'havir'], jm: 'lampa' },
-  stred: { cs: 'Ředitel metra', foe: 'velitel', k: 3.4, d: 1.5, rad: ['papir', 'fronta'], s: ['metrar', 'metrar', 'strazny'], jm: 'zlatyklic' },
+  stred: { cs: 'Teta Kohoutková', foe: 'snajpr', k: 4.8, d: 1.2, rad: ['poradek', 'zhasni'], s: ['strazny', 'rvac'], jm: 'zlatyklic' },
   povolzi: { cs: 'Kapitán Omut', foe: 'prevoznik', k: 4.4, d: 1.6, rad: ['pozdrav', 'poradek'], s: ['prevoznik', 'rvac'], jm: 'kotva' },
   ural: { cs: 'Mistr Slévač', foe: 'plechovy', k: 2.9, d: 1.4, rad: ['zout', 'zpravy'], s: ['ostraha', 'ostraha'], jm: 'uralka' },
   zsibir: { cs: 'Hořící Tomáš', foe: 'vrtar', k: 4, d: 1.5, rad: ['zhasni', 'dvere'], s: ['vrtar', 'metac'], jm: 'plamen' },
@@ -734,5 +740,7 @@ export const SEFOVE: Record<string, Sef> = {
   pobalti: { cs: 'Tichá Vilma', foe: 'partyzan', k: 4, d: 1.5, rad: ['ticho', 'dvere'], s: ['partyzan', 'partyzan'], jm: 'jantar' },
   kavkaz: { cs: 'Dědeček Irakli', foe: 'horal', k: 4, d: 1.4, rad: ['pozdrav', 'poradek'], s: ['horal', 'horal'], jm: 'dyka' },
   kazach: { cs: 'Major Rampa', foe: 'velitel', k: 3.6, d: 1.6, rad: ['papir', 'zpravy'], s: ['jezdec', 'kulometcik'], jm: 'skafandr' },
-  asie: { cs: 'Chán bazaru', foe: 'basmac', k: 4.2, d: 1.5, rad: ['fronta', 'zout'], s: ['basmac', 'basmac', 'rvac'], jm: 'turban' }
+  asie: { cs: 'Chán bazaru', foe: 'basmac', k: 4.2, d: 1.5, rad: ['fronta', 'zout'], s: ['basmac', 'basmac', 'rvac'], jm: 'turban' },
+  // Moskva má pánů sedm; tohle je ten osmý, dole pod nimi. Nic, co by jinde nebylo, po něm nezbude.
+  moskva: { cs: 'Ředitel metra', foe: 'velitel', k: 3.6, d: 1.5, rad: ['papir', 'fronta'], s: ['metrar', 'metrar', 'strazny'], jm: '' }
 };

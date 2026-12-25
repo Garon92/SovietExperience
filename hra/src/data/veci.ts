@@ -1,7 +1,11 @@
 // Druhá polovina věcí: suroviny do hrnce, chemie, další zbraně a oblečení, materiály z krajů, díly a výrobky, cennosti.
 // Pravidlo: každá věc má aspoň dvě použití (hlídá tools/test/veci.mjs).
 import type { Item, Cat } from './items';
+import { JEN_Z } from './krajove';
 const I = (id: string, cs: string, cat: Cat, kg: number, val: number, q: number, o: Partial<Item> = {}): Item => ({ id, cs, cat, kg, val, q, ...o });
+/** Věc, kterou má jen jeden kraj. */
+const J = (id: string, cs: string, kg: number, val: number, q: number, hint: string): Item =>
+  I(id, cs, 'material', kg, val, q, { hint, kr: [JEN_Z[id]], jen: JEN_Z[id] });
 export const VECI: Item[] = [
   // ——— jídlo a suroviny ———
   I('maso', 'Maso', 'jidlo', 0.8, 9, 1, { food: 18, druh: 'maso', hint: 'syrové opatrně, nebo jako návnada' }),
@@ -255,13 +259,13 @@ export const VECI: Item[] = [
   I('guma', 'Guma', 'material', 0.7, 9, 0, { zb: 'ropa', mat: [3, 3, 2, 0] }),
   I('sklo', 'Sklo', 'material', 0.6, 5, 0, { mat: [1, 4, 4, 0] }),
   I('cu', 'Měď', 'material', 0.7, 12, 1, { zb: 'kov', mat: [4, 8, 5, 10], kr: ['ural', 'kazach', 'vsibir'] }),
-  I('hlinik', 'Hliník', 'material', 0.3, 15, 1, { zb: 'kov', mat: [5, 3, 6, 8], kr: ['vsibir', 'zsibir'] }),
+  I('hlinik', 'Hliník', 'material', 0.3, 15, 1, { zb: 'kov', mat: [5, 3, 6, 8], hint: 'na křídla, stožáry a rakety', kr: ['vsibir', 'zsibir'] }),
   I('titan', 'Titan', 'material', 0.4, 60, 3, { zb: 'kov', mat: [10, 4, 9, 2], kr: ['ural'] }),
   I('bavlna', 'Bavlna', 'material', 0.5, 5, 0, { zb: 'bavlna', kr: ['asie'] }),
   I('ropa', 'Nafta', 'material', 1, 6, 0, {
     zb: 'ropa',
     hint: 'do náklaďáku a do agregátu na dvoře, v rafinerii i na benzín',
-    kr: ['zsibir', 'kavkaz']
+    kr: ['zsibir', 'kavkaz', 'povolzi']
   }),
   I('cement', 'Cement', 'material', 1.6, 5, 0, { hint: 'na zdi, které vydrží' }),
   I('bakelit', 'Bakelit', 'material', 0.3, 8, 0, { mat: [3, 2, 4, 0], hint: 'pažby, telefony, vypínače' }),
@@ -318,9 +322,29 @@ export const VECI: Item[] = [
   I('m_tempo', 'Modul tempa', 'material', 0.3, 115, 2, { hint: 'stroj o 30 % rychlejší' }),
   I('m_uspora', 'Modul úspory', 'material', 0.3, 145, 2, { hint: 'o třetinu míň proudu a kouře' }),
   I('m_vytezek', 'Modul výtěžku', 'material', 0.3, 175, 3, { hint: 'každý desátý kus zadarmo' }),
-  I('dil_rak', 'Díl rakety', 'material', 22, 250, 3, { hint: 'na kosmodrom jich vezmou deset' }),
+  I('dil_rak', 'Díl rakety', 'material', 22, 450, 3, { hint: 'na kosmodrom jich vezmou deset' }),
   I('druzice', 'Družice', 'material', 60, 840, 4, { hint: 'kouká shora na tvoje světla' }),
   I('pisek', 'Písek', 'material', 1.6, 3, 0, { hint: 'v peci z něj je sklo' }),
+  // ——— co má jen jeden kraj ———
+  J('vorkut', 'Vorkutské uhlí', 0.8, 6, 1, 'hoří dvakrát déle a je z něj koks'),
+  J('hlaven', 'Tulská hlaveň', 3, 70, 2, 'na kulomet, na věž i na pušku'),
+  J('podvozek', 'Podvozek', 40, 220, 3, 'základ náklaďáku, vagonu i velkého vozíku'),
+  J('plat', 'Uralský plát', 18, 90, 2, 'co má na sobě, to jen tak něco nerozbije'),
+  J('surova', 'Ropa', 1, 4, 0, 'rafinerie ji rozdělí na naftu a mazut'),
+  J('bauxit', 'Bauxit', 1.2, 2, 0, 'elektrolýza z něj udělá hliník'),
+  J('diamant', 'Jakutský diamant', 0.01, 75, 3, 'dílna z něj udělá vrtné korunky'),
+  J('lodnik', 'Lodní kontejner', 40, 160, 3, 'je v něm cizí zboží, a prázdný je skvělý sklad'),
+  J('lista', 'Žací lišta', 14, 80, 1, 'bez ní není kombajn'),
+  J('letmotor', 'Letecký motor', 36, 300, 4, 'do letadla, nebo na turbínu'),
+  J('krystal', 'Rižský krystal', 0.05, 80, 3, 'rádio s ním slyší přes půl Svazu'),
+  J('sazenice', 'Kavkazské sazenice', 0.3, 25, 1, 've skleníku z nich je čaj a víno'),
+  J('tryska', 'Raketový motor', 40, 200, 3, 'bez něj se nic od země neodlepí'),
+  J('dlbavlna', 'Dlouhá bavlna', 0.5, 6, 1, 'na zimníky a na plátno křídel'),
+  // co z nich vzniká cestou
+  I('koks', 'Koks', 'material', 0.6, 8, 1, { zb: 'uhli', hint: 'v peci z něj je třikrát víc oceli' }),
+  I('dehet', 'Dehet', 'material', 1, 4, 0, { zb: 'ropa', hint: 'teče z koksovny, rafinerie z něj udělá gumu' }),
+  I('mazut', 'Mazut', 'material', 1, 3, 0, { zb: 'ropa', hint: 'zbude z ropy, hoří v teplárně' }),
+  I('vrtak', 'Diamantová korunka', 'material', 2, 40, 2, { hint: 'pro hlubinný vrt, provrtá i trezor' }),
   // v čem se lidé fotí do pasu
   I('kabat', 'Zimník', 'odev', 2.4, 26, 1, { slot: 'telo', heat: 7, look: 'kabat', mm: [['talk', 5]], hint: 'v něm tě lidi berou vážně' }),
   I('parka', 'Parka', 'odev', 1.8, 28, 1, { slot: 'telo', heat: 6, look: 'parka', mm: [['kg', 4]], hint: 'samá kapsa' }),

@@ -1,0 +1,158 @@
+// Trať podél kraje města: hlavní kolej, po které jezdí vlaky samy (world/vlaky.ts), odstavná kolej pro vozidla hráče,
+// nástupiště s čekárnou a přejezdy, kde ji kříží ulice. Pruh stojí na straně, odkud se hráč dívá, ať vlak nic neschová.
+import type { GB } from '../render/geo';
+import type { Stavitel } from './stavitel';
+import type { Pruh, Ulice } from './rozvrh';
+import type { Estate, Trat } from './estate';
+import { nos } from './dominanty';
+import { rng } from '../core/rng';
+const PI = Math.PI,
+  /** napříč pruhem od města ven: odstavná kolej, hlavní kolej, nástupiště */ OD = 2.8,
+  HL = 7.1,
+  N0 = 9.2,
+  N1 = 12.4,
+  SIR = 13;
+/** Položí trať do města dřív, než v něm cokoliv vyroste. */
+export function trat(m: Stavitel, T: Pruh, S: Ulice[], start: [number, number], jm?: string) {
+  const sv = T.svisle,
+    s = T.s0,
+    P = (a: number, b: number): [number, number] => (sv ? [b, a] : [a, b]),
+    konec = sv ? m.h : m.w,
+    r = rng(m.seed ^ 0x7a71),
+    pr = S.filter(q =>
+      sv ? q[2] - q[0] > q[3] - q[1] && q[2] > s + 1 && q[0] < s + SIR : q[3] - q[1] > q[2] - q[0] && q[3] > s + 1 && q[1] < s + SIR
+    )
+      .map(q => (sv ? [q[1], q[3]] : [q[0], q[2]]) as [number, number])
+      .sort((a, b) => a[0] - b[0]),
+    // mezi přejezdy: nástupiště stojí v nejdelší mezeře poblíž vjezdu
+    meze = [T.a0 + 4, ...pr.flatMap(q => [q[0] - 4, q[1] + 4]), T.a1 - 4],
+    M: [number, number][] = [];
+  for (let i = 0; i < meze.length; i += 2) if (meze[i + 1] - meze[i] > 20) M.push([meze[i], meze[i + 1]]);
+  const u = sv ? start[1] : start[0],
+    dal = (q: [number, number]) => Math.max(q[0] - u, 0, u - q[1]),
+    g = M.sort((a, b) => Math.min(66, b[1] - b[0]) - dal(b) * 0.12 - (Math.min(66, a[1] - a[0]) - dal(a) * 0.12))[0] || [T.a0 + 4, T.a1 - 4],
+    len = g[1] - g[0],
+    // výhybka míří k tomu konci, kudy se vyjíždí do polí
+    ven: [boolean, boolean] = [T.a0 <= 0, T.a1 >= konec],
+    lo = Math.min(58, len - 17),
+    ao: [number, number] = ven[1] ? [g[1] - 15 - lo, g[1] - 15] : [g[0] + 15, g[0] + 15 + lo],
+    ln = Math.min(40, len - 14),
+    stred = (ao[0] + ao[1]) / 2,
+    a0 = Math.max(g[0] + 1, Math.min(g[1] - ln - 8, stred - ln / 2 - 2)),
+    t: Trat = { svisle: sv, hl: s + HL, od: s + OD, nast: [s + N0, s + N1], a: [T.a0, T.a1], ao, an: [a0, a0 + ln], pr, ven };
+  m.E.trat = t;
+  const [x0, z0] = P(T.a0, s),
+    [x1, z1] = P(T.a1, s + SIR);
+  m.drzi(x0, z0, x1, z1);
+  m.kolej(...P(T.a0, t.hl), ...P(T.a1, t.hl));
+  m.kolej(...P(ao[0], t.od), ...P(ao[1], t.od));
+  const pas = (a: number, b: number, c: number, d: number, f: (x0: number, z0: number, x1: number, z1: number) => void) => f(...P(a, b), ...P(c, d));
+  pas(t.an[0] - 1, t.nast[0], t.an[1] + 1, t.nast[1], (a, b, c, d) => m.dlazba(a, b, c, d, 235));
+  // čekárna na konci nástupiště, čelem k hráči; u ní cedule, lavičky, hodiny a lampy
+  const ry = sv ? PI / 2 : 0,
+    dej = (k: string, a: number, b: number, o: { on?: boolean; txt?: string } = {}, y = 0) => m.vec(k, ...P(a, b), ry + y, o),
+    c = t.an[0] + 3.5;
+  dej('cekarna', c, s + 10.9, { on: r.ch(0.7), txt: jm });
+  dej('cedule_stanice', c + 8.5, s + 11.9, { txt: jm });
+  dej('hodiny_ulice', c + 13.5, s + 11.7, { on: true });
+  for (const k of [17, 26]) if (c + k < t.an[1] - 2) dej('lavicka', c + k, s + 11.6);
+  for (const k of [5.2, 15.4, 23, 31]) if (c + k < t.an[1]) m.lampa(...P(c + k, s + 11.9), ry + PI, r.ch(0.6));
+  if (c + 20 < t.an[1]) dej('barel', c + 20.5, s + 11.7, { on: r.ch(0.6) });
+  for (const [a, z] of [
+    [t.an[0] - 8, 1],
+    [t.an[1] + 7, 0]
+  ])
+    if (a > T.a0 + 2 && a < T.a1 - 2 && !pr.some(q => a > q[0] - 2 && a < q[1] + 2)) dej('semafor_trat', a, s + (z ? 9.6 : 4.95), { on: r.ch(0.5) });
+  for (const q of pr) {
+    dej('kriz_prejezd', q[0] - 1.6, s + 0.4, { on: true }, PI);
+    dej('kriz_prejezd', q[1] + 1.6, s + 11, { on: true });
+  }
+  m.misto(...P(c + 10, s + 10.4), 'nadrazi');
+  m.misto(...P(stred + 9, s + 0.4), 'nadrazi');
+}
+/** Zasahuje obdélník do pruhu trati? Tam se nesmí stavět ani hloubit. */
+export const vTrati = (E: Estate, x0: number, z0: number, x1: number, z1: number) => {
+  const t = E.trat;
+  if (!t) return false;
+  const [a, b, c, d] = t.svisle ? [x0, x1, z0, z1] : [z0, z1, x0, x1];
+  return b > t.od - 1.8 && a < t.nast[1] + 0.2 && d > t.a[0] && c < t.a[1];
+};
+/** Leží dlaždice na kolejích (hlavní nebo odstavné)? Tudy jezdí vlaky a nic tu stát nesmí. */
+export const naKolejich = (E: Estate, x: number, z: number) => {
+  const t = E.trat;
+  if (!t) return false;
+  const [p, q] = t.svisle ? [z + 0.5, x + 0.5] : [x + 0.5, z + 0.5];
+  return (Math.abs(q - t.hl) < 1.7 && p > t.a[0] && p < t.a[1]) || (Math.abs(q - t.od) < 1.7 && p > t.ao[0] && p < t.ao[1]);
+};
+/** Všechno, co k trati patří a není to věc: odstavná kolej, výhybka, prkna na přejezdech, hrana nástupiště. */
+export function trat3d(E: Estate, g: GB) {
+  const t = E.trat;
+  if (!t) return;
+  const r = rng(E.seed ^ 0x2f11),
+    sv = t.svisle,
+    P = (a: number, y: number, s: number): [number, number, number] => (sv ? [s, y, a] : [a, y, s]),
+    /** délka podél trati, výška, šířka napříč */
+    kv = (a: number, y: number, s: number, l: number, h: number, w: number, c: string, o: object = {}, ry = 0) =>
+      g.at(...P(a, y, s), g => g.box(sv ? w : l, h, sv ? l : w, c, o), ry),
+    prazec = (a: number, s: number, w = 2.3) =>
+      kv(a, 0, s + r.f(-0.05, 0.05), 0.26, 0.13, w + r.f(-0.12, 0.12), r.pick(['#4a3a2a', '#54432f', '#3e3126']), { j: 0.2 }, r.f(-0.03, 0.03)),
+    kolej = (a: number, b: number, s: number) => {
+      for (const o of [-0.76, 0.76]) {
+        kv((a + b) / 2, 0.12, s + o, b - a, 0.05, 0.15, '#4d3a30', { e: -0.2 });
+        kv((a + b) / 2, 0.16, s + o, b - a, 0.12, 0.075, '#8d8a86', { e: -0.55 });
+      }
+    };
+  for (let a = t.ao[0] + 0.3; a < t.ao[1]; a += 0.72) if (!r.ch(0.05)) prazec(a, t.od);
+  kolej(t.ao[0], t.ao[1], t.od);
+  // výhybka na hlavní kolej: esíčko, na straně, kudy se vyjíždí
+  const k = t.ven[1] ? 1 : -1,
+    od = k > 0 ? t.ao[1] : t.ao[0],
+    N = 12,
+    B = Array.from({ length: N + 1 }, (_, i) => {
+      const q = i / N;
+      return [od + k * 14 * q, t.od + (t.hl - t.od) * q * q * (3 - 2 * q)] as [number, number];
+    });
+  for (let i = 0; i < N; i++) {
+    const [a, b] = [B[i], B[i + 1]];
+    for (const o of [-0.76, 0.76]) {
+      const n = Math.hypot(b[0] - a[0], b[1] - a[1]),
+        ox = (-(b[1] - a[1]) / n) * o * k,
+        os = ((b[0] - a[0]) / n) * o * k;
+      nos(g, P(a[0] + ox, 0.21, a[1] + os), P(b[0] + ox, 0.21, b[1] + os), 0.075, 0.13, '#8d8a86', { e: -0.55 });
+    }
+    prazec((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, i > 8 ? 3 : 2.4);
+  }
+  // stojan výhybky se závažím
+  g.at(...P(od + k * 13, 0, t.od - 0.4), g => {
+    g.box(0.5, 0.16, 0.5, '#3a3f42', { j: 0.1 });
+    g.at(0, 0.16, 0, g => g.cyl(0.04, 0.05, 0.75, '#4a5054', { seg: 8 }));
+    g.at(0.2, 0.62, 0, g => g.sph(0.13, '#23282b', { seg: 8 }));
+    g.at(0, 0.92, 0, g => g.box(0.24, 0.24, 0.04, '#e8e2d2', { j: 0.05 }));
+  });
+  // zarážka na konci odstavné koleje
+  g.at(...P(k > 0 ? t.ao[0] : t.ao[1], 0, t.od), g => {
+    if (sv) g.box(2.3, 0.28, 0.4, '#5c4630', { j: 0.1 });
+    else g.box(0.4, 0.28, 2.3, '#5c4630', { j: 0.1 });
+    for (const o of [-0.76, 0.76]) g.at(sv ? o : 0, 0.2, sv ? 0 : o, g => g.box(0.22, 0.85, 0.22, '#5c4630', { j: 0.1 }));
+    g.at(0, 0.82, 0, g => (sv ? g.box(2.4, 0.34, 0.3, '#9a3524', { j: 0.08 }) : g.box(0.3, 0.34, 2.4, '#9a3524', { j: 0.08 })));
+  });
+  // přejezdy: mezi kolejnicemi prkna, kolem nich taky
+  for (const [a, b] of t.pr)
+    for (const s of [t.hl, t.od]) {
+      if (s === t.od && (b < t.ao[0] || a > t.ao[1])) continue;
+      for (const o of [-1.12, -0.42, -0.02, 0.4, 1.12])
+        for (let q = a - 0.4; q < b + 0.4; q += 2.05) if (!r.ch(0.04)) kv(q + 1, 0.12 + r.f(0, 0.02), s + o, 2, 0.11, 0.34, r.pick(['#5b4a36', '#66533c', '#4f402f']), { j: 0.14 }); // prettier-ignore
+    }
+  // nástupiště: nízká hrana s bílým pruhem
+  const [a0, a1] = t.an;
+  for (let q = a0; q < a1 - 0.1; q += 2)
+    kv(q + 1, 0, t.nast[0] - 0.1, 1.97, 0.26 + r.f(-0.02, 0.02), 0.42, r.pick(['#8d887c', '#98928a', '#7f7b72']), { j: 0.1 });
+  for (let q = a0 + 0.2; q < a1 - 1; q += 1.4) if (!r.ch(0.18)) kv(q + 0.4, 0.262, t.nast[0] - 0.12, 0.84, 0.012, 0.2, '#d8d2c2', { j: 0.05 });
+  // hromádka pražců a kolejnic pro toho, kdo chce trať spravit
+  const h = P((t.ao[0] + t.ao[1]) / 2 - 6, 0, t.od - 2.2);
+  g.at(h[0], 0, h[2], g => {
+    if (sv) g.ry(PI / 2);
+    for (let y = 0; y < 3; y++) for (let i = 0; i < 4 - y; i++) g.at(r.f(-0.08, 0.08), y * 0.2, (i - (3 - y) / 2) * 0.3, g => g.box(2.4, 0.18, 0.26, r.pick(['#4a3a2a', '#5a4833', '#3e3126']), { j: 0.16 }), r.f(-0.04, 0.04)); // prettier-ignore
+    for (let i = 0; i < 3; i++) g.at(4.6, 0.02, (i - 1) * 0.22, g => g.box(5.2, 0.14, 0.1, '#6d625a', { e: -0.4, j: 0.08 }), r.f(-0.02, 0.02));
+  });
+}

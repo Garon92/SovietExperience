@@ -14,7 +14,7 @@ const IDS =
   'hornik doktorka zlodejka veteran babka deda obchodnik kluk vojak zek vedkyne pop maskovany opilec najemnik najemnice domovnik pes vlk krysa maroder lupic medved'.split(
     ' '
   ); // pořadí je smlouva s hrou, neměnit
-const p = await open('http://localhost:5183/tools/kiln/portraits.html?still=1', { w: 500, h: 500, limit: 170000 });
+const p = await open(`http://localhost:${process.env.PORT || 5183}/tools/kiln/portraits.html?still=1`, { w: 500, h: 500, limit: 170000 });
 let info, fail;
 try {
   await p.until('window.ok', 20000);

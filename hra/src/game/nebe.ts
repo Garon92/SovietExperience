@@ -21,6 +21,8 @@ export const tma = (h = hour()) => clamp((3.5 - slunce(h)) / 12.5, 0, 1);
 /** Sudy a ohniště na ulici hoří, když je zima nebo tma. Za horkého dne by u nich nikdo nestál. */
 export const ohneHori = () => temp() < 17 || tma() > 0.25;
 /** Ikona oblohy: slunce, šero (za polárního dne i v poledne), nebo měsíc. */
+/** Jak moc je zrovna svítání: 0 v noci a ve dne, 1 když slunce leze přes obzor. */
+export const svitani = () => (hour() > 12 ? 0 : clamp(1 - Math.abs(slunce() - 0.5) / 8, 0, 1));
 export const obloha = (e = slunce()) => (e > -0.8 ? 'sun' : e > -7 ? 'sero' : 'moon');
 /** Hodiny, kdy se během dne mění světlo; null = ten den to nenastane. */
 export function hodiny(lat = sirka(), d = dayN()): { up: number | null; dark: number | null } {
@@ -46,7 +48,8 @@ const SVETLO: Record<string, { barva: number; k: number; opar?: number; mlha?: n
   pobalti: { barva: 0xa0b4b8, k: 0.16, mlha: 0.12, syt: 0.96 },
   kavkaz: { barva: 0xe8b98a, k: 0.18, syt: 1.1, tep: 0.03 },
   kazach: { barva: 0xe4d0a0, k: 0.22, opar: 0.12, syt: 0.94, tep: 0.02 },
-  asie: { barva: 0xf0b468, k: 0.24, syt: 1.12, tep: 0.05, jas: 1.04 }
+  asie: { barva: 0xf0b468, k: 0.24, syt: 1.12, tep: 0.05, jas: 1.04 },
+  moskva: { barva: 0xa39c98, k: 0.16, opar: 0.16, mlha: 0.05, syt: 0.88 }
 };
 const mix = (a: number, b: number, t: number) => {
   const c = (s: number) => Math.round(lerp((a >> s) & 255, (b >> s) & 255, t)) << s;
@@ -88,14 +91,59 @@ export function zare(): number {
   const p = pocasi();
   return clamp((lat - 60) / 7, 0, 1) * (0.5 + 0.5 * Math.sin(S.t / 23)) * clamp((-6 - e) / 6, 0, 1) * (p.druh ? 1 - p.sila : 1) * (1 - storm());
 }
-/** Světlo venku teď: noc, úsvit, den a soumrak podle výšky slunce, přes to barva kraje. */
+/** Měsíc: 1 úplněk, 0 nov, za čtrnáct nocí dokola. První noci jsou světlé, pak ubývá. */
+export const mesic = (n = Math.floor((S.t - 720) / 1440)) => 0.5 + 0.5 * Math.cos(((n + 0.6) / 14) * 2 * Math.PI);
+const hladce = (x: number) => ((x = clamp(x, 0, 1)), x * x * (3 - 2 * x));
+/** Odkud svítí: ráno zprava, v poledne zpoza hráče, večer zleva; čím níž, tím delší stíny. */
+function odkud(h: number, vyska: number): [number, number, number] {
+  const az = clamp(118 + (((h + 24 - POLEDNE + 12) % 24) - 12) * 12.5, 8, 174) * DEG,
+    v = vyska * DEG,
+    // doprava po obrazovce je [1,0,-1], k hráči [1,0,1]
+    p = Math.cos(az) * Math.SQRT1_2 * Math.cos(v),
+    k = Math.sin(az) * Math.SQRT1_2 * Math.cos(v);
+  return [p + k, Math.sin(v), k - p];
+}
+/** Mezi kterými tvářemi dne zrovna je, podle výšky slunce. Ráno jde přes růžovou, večer přes jantar. */
+const TVARE = (rano: boolean): [number, Mood][] =>
+  rano
+    ? [
+        [-10, MOODS.noc],
+        [-5, MOODS.svitani],
+        [2, MOODS.usvit],
+        [11, MOODS.den]
+      ]
+    : [
+        [-9.5, MOODS.noc],
+        [-4, MOODS.soumrak],
+        [2.5, MOODS.podvecer],
+        [12.5, MOODS.den]
+      ];
+function tvar(e: number, rano: boolean): Mood {
+  const L = TVARE(rano);
+  if (e <= L[0][0]) return L[0][1];
+  for (let i = 1; i < L.length; i++) if (e < L[i][0]) return mixMood(L[i - 1][1], L[i][1], hladce((e - L[i - 1][0]) / (L[i][0] - L[i - 1][0])));
+  return L[3][1];
+}
+/** Mlha, která nepřišla s počasím, ale s někým. 0–1 */
+export const sMlhou = { k: 0 };
+/** Světlo venku teď: tvář dne podle výšky slunce, v noci měsíc, přes to barva kraje a počasí. */
 export function naladaVenku(): Mood {
   const e = slunce(),
     h = hour(),
-    M = MOODS,
-    kraj = M[h < POLEDNE ? 'usvit' : 'soumrak'],
-    c = cityS();
-  let m: Mood = e < -9 ? M.noc : e < -1 ? mixMood(M.noc, kraj, (e + 9) / 8) : e < 9 ? mixMood(kraj, M.den, (e + 1) / 10) : M.den;
+    c = cityS(),
+    // kolem poledne a půlnoci se ranní a večerní barvy prolnou: na severu je v zimě celý den šero
+    x = (h - POLEDNE + 36) % 24,
+    vecer = hladce((x - 10.8) / 2.4) * (1 - hladce((x - 23) / 1)) + (x < 1 ? 1 - hladce(x) : 0);
+  let m: Mood = vecer <= 0 ? tvar(e, true) : vecer >= 1 ? tvar(e, false) : mixMood(tvar(e, true), tvar(e, false), vecer);
+  const luna = mesic(),
+    noci = hladce((-5.5 - e) / 4);
+  m = {
+    ...m,
+    // slunce a měsíc si místo předají, když nesvítí ani jeden: stíny se nepřetočí před očima
+    sunI: m.sunI * (e > -4.8 ? 1 : noci * (0.12 + 0.88 * luna)),
+    hemI: m.hemI * (1 - noci * 0.22 * (1 - luna)),
+    smer: e > -4.8 ? odkud(h, clamp(e, 19, 50)) : odkud((h + 12) % 24, 38 + 14 * luna)
+  };
   const k = SVETLO[c.kraj || ''];
   m = { ...m };
   if (k) {
@@ -111,9 +159,9 @@ export function naladaVenku(): Mood {
   // polární záře: noc na severu se pomalu přelévá do zelena
   const z = zare();
   if (z > 0) {
-    m.sky = mix(m.sky, 0x3fae7c, z * 0.6);
+    m.sky = mix(m.sky, 0x2c7a58, z * 0.5);
     m.haze = mix(m.haze, 0x1f5a4a, z * 0.35);
-    m.hemI *= 1 + z * 0.22;
+    m.hemI *= 1 + z * 0.1;
   }
   const s = c.kraj ? sezona(c.kraj, obdobi()) : null;
   // za jasna poletuje jen jinovatka a jen v mrazu, na oblevě nic
@@ -179,6 +227,15 @@ export function naladaVenku(): Mood {
       fog: m.fog + q * 0.2,
       sunI: m.sunI * (1 - q * 0.4),
       warm: m.warm + q * 0.05
+    };
+  if (sMlhou.k)
+    m = {
+      ...m,
+      fog: m.fog + sMlhou.k * 0.85,
+      hazeA: lerp(m.hazeA, 1, sMlhou.k * 0.8),
+      sunI: m.sunI * (1 - sMlhou.k * 0.55),
+      haze: mix(m.haze, 0x8fa6b4, sMlhou.k * 0.4),
+      sat: m.sat * (1 - sMlhou.k * 0.2)
     };
   return m;
 }

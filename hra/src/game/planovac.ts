@@ -4,6 +4,7 @@ import type { Yard } from './yard';
 import type { Rec, Stavba } from '../data/vyroba';
 import { STAVBY, PORADI, MODULY, RUCNE } from '../data/vyroba';
 import { S } from '../core/state';
+import { ITEMS } from '../data/items';
 import { umiStavet } from './yard';
 import { silaN } from './vyzkum';
 export interface Radek {
@@ -20,6 +21,7 @@ export interface Radek {
 }
 export interface Plan {
   L: Radek[];
+  /** co při tom vznikne navíc a musí mít kam téct: kusů za minutu */ vedl: [string, number][];
   kw: number;
   kour: number;
 }
@@ -41,7 +43,9 @@ export function cimSeDela(Y: Yard, i: string): { k: Stavba; r: Rec; zam: boolean
       if (r.out !== i || (r.kr && !r.kr.includes(Y.c.kraj || ''))) continue;
       if (r.h && !Y.heaps.some(h => h.k === r.h)) continue;
       const zam = !umiStavet(k) || (!!r.v && !S.vyz.includes(r.v)) || !Y.umim([{ ...r, h: undefined }]).length,
-        b = stroje(Y, k, r).length * 10 + (zam ? 0 : 5) + (k === 'rypadlo' ? 2 : 1);
+        // z domácího napřed: recept na věc odjinud se nabídne, až když jiný není
+        dalek = r.in.some(([j]) => ITEMS[j].jen && ITEMS[j].jen !== Y.c.kraj) ? 3 : 0,
+        b = stroje(Y, k, r).length * 10 + (zam ? 0 : 5) + (k === 'rypadlo' ? 2 : 1) - dalek;
       if (!o || b > o.b) o = { k, r, zam, b };
     }
   }
@@ -90,8 +94,12 @@ export function spocitej(Y: Yard, cil: string, zaMin: number, lide = 1): Plan {
       zam: d.zam
     };
   });
+  // vedlejší produkty: co z nich plán sám spotřebuje, to se odečte
+  const V = new Map<string, number>();
+  for (const q of L) if (q.r?.b) V.set(q.r.b[0], (V.get(q.r.b[0]) || 0) + (q.n / q.r.n) * q.r.b[1]);
+  const vedl = [...V].map(([i, n]) => [i, n - (need.get(i)?.n || 0)] as [string, number]).filter(q => q[1] > 0.05);
   L.sort((a, b) => a.h - b.h || b.n - a.n);
-  return { L, kw: L.reduce((a, q) => a + q.kw, 0), kour: L.reduce((a, q) => a + q.kour, 0) };
+  return { L, vedl, kw: L.reduce((a, q) => a + q.kw, 0), kour: L.reduce((a, q) => a + q.kour, 0) };
 }
 const navicPrumer = (Y: Yard, k: Stavba, r: Rec) => {
   const M = stroje(Y, k, r);
@@ -103,7 +111,7 @@ export interface Brzda {
   out: string;
   n: number;
   /** průměrné vytížení */ use: number;
-  /** nejčastější důvod: 'ceka:věc', 'plno', 'stoji', 'proud', 'rozbity', 'konec' */ proc: string;
+  /** nejčastější důvod: 'ceka:věc', 'vedl:věc' (přebytek nemá kam téct), 'plno', 'stoji', 'proud', 'rozbity', 'konec' */ proc: string;
   /** kterého se to týká nejvíc: sem se dá skočit */ kde: { x: number; z: number; m?: Mach };
 }
 /** Skupiny strojů, které stojí víc, než je zdravé, od nejhorší. */
@@ -123,7 +131,17 @@ export function brzdy(Y: Yard): Brzda[] {
     const proc = (m: Mach) => {
       const r = Y.rt.get(m)!,
         malo = !!STAVBY[k as Stavba]!.kw && (r.net < 0 || (Y.nets[r.net]?.sat ?? 0) < 0.95);
-      return m.hp <= 0 ? 'rozbity' : r.st === 'ceka' ? 'ceka:' + r.miss : r.st === 'jede' ? (malo ? 'proud' : '') : r.st;
+      return m.hp <= 0
+        ? 'rozbity'
+        : r.st === 'ceka'
+          ? 'ceka:' + r.miss
+          : r.st === 'jede'
+            ? malo
+              ? 'proud'
+              : ''
+            : r.st === 'plno' && r.miss
+              ? 'vedl:' + r.miss
+              : r.st;
     };
     for (const m of M) {
       const p = proc(m);

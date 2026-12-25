@@ -1,4 +1,6 @@
 // Obchod: živé ceny pro celou hru, nákup a prodej ve velkém, co se ví o cenách jinde, zakázky, půjčky a pult pod pultem.
+import { dojemCena } from './dojem';
+import { oken } from './obyvatele';
 import { mn } from '../core/rod';
 import { maDomov, domovMesto } from './svet';
 import { obecM, kMestu } from '../data/mista';
@@ -30,7 +32,9 @@ import {
   obdobi,
   prizen,
   kusy,
-  volne
+  volne,
+  kdeSviti,
+  sviti as jeSvetlo
 } from '../core/state';
 import { STAVBY } from '../data/vyroba';
 import { silaN } from './vyzkum';
@@ -43,6 +47,7 @@ import { povestM } from './lide';
 import { cenaK, pultVsem, slevaPult, rodak } from './pravidla';
 import { pojmenovana, MISTNI } from './nalezy';
 import { UPR } from '../data/dilna';
+import { kupciDoma, VYS } from './vysilani';
 import type { Hra } from './base';
 
 // ——— jediná ekonomika pro celou hru ———
@@ -64,7 +69,7 @@ export function svaz(): Svaz {
 export const sviti = () => {
   if (!E) return;
   E.svit.fill(0);
-  for (const id in S.svit || {}) if (IX[id] !== undefined) E.svit[IX[id]] = 1;
+  for (const id of kdeSviti()) if (IX[id] !== undefined) E.svit[IX[id]] = 1;
 };
 /** Zavolá se před uložením hry. */
 export const ulozSvaz = () => {
@@ -95,6 +100,8 @@ export function nasobek(i: string, mesto = S.city): number {
   const k = MESTO[mesto]?.kraj,
     kr = cenaK(i, k);
   if (kr !== 1) return kr;
+  // co je jen z jednoho kraje, není ani tam za hubičku, zato jinde se o to poperou
+  if (d.jen) return d.jen === k ? 0.85 : 1.35;
   if (d.kr) return d.kr.includes(k) ? 0.72 : 1.45;
   if (d.heat && d.heat > 3) return { jakut: 1.35, sever: 1.25, vsibir: 1.2, zsibir: 1.15, asie: 0.6, jih: 0.8, kavkaz: 0.75 }[k] || 1;
   if (d.cat === 'zbran') return { ural: 0.82, povolzi: 0.88, kavkaz: 1.25, asie: 1.2, dalny: 1.15 }[k] || 1;
@@ -109,7 +116,9 @@ export const prirazka = () =>
   maJm('perla')
     ? 0
     : clamp(
-        (0.17 - mod('trade') / 700 - povestM() / 900 - (cityS()?.kraj === 'asie' && rodak('asie') ? 0.05 : 0)) * prirazkaV() - prirazkaM(),
+        (0.17 - mod('trade') / 700 - povestM() / 900 - (cityS()?.kraj === 'asie' && rodak('asie') ? 0.05 : 0)) * prirazkaV() -
+          prirazkaM() -
+          dojemCena(),
         0.02,
         0.26
       );
@@ -128,24 +137,27 @@ export const znakKvality = (i: string) => (VYRABI.has(i) ? 1 + silaN('n_znak') :
 const VYRABI = new Set(Object.values(STAVBY).flatMap(d => (d.recs || []).map(r => r.out)));
 export function cenaProdeje(s: St, n = s.n, mesto = S.city): number {
   const d = it(s),
+    // koho hráč pozval rádiem, ten u něj doma platí líp
+    kupci = kupciDoma(mesto) ? 1 + VYS.drazsi : 1,
     // koupit a hned tady prodat se nikdy nevyplatí, ať má hráč jakékoli slevy
     x = Math.min(
       (1 - prirazka()) *
         vykupV() *
+        kupci *
         (d.zb === 'obili' ? nakupV('obili') / nakupV() : 1) *
-        (um('obcJediny') && cityS().own.length >= 12 ? 1.25 : 1) *
+        (um('obcJediny') && oken(cityS()) >= 12 ? 1.25 : 1) *
         znakKvality(s.i),
       (1 + prirazka()) * nakupV(d.zb) * 0.98
     ),
     v = val({ ...s, n });
   if (s.i === 'zlato') return v * 0.9;
-  if (!d.zb) return v * nasobek(s.i, mesto) * MENE * vykupV() * (1 + mod('trade') / 260) * znakKvality(s.i);
+  if (!d.zb) return v * nasobek(s.i, mesto) * MENE * vykupV() * kupci * (1 + mod('trade') / 260) * znakKvality(s.i);
   return (pevna(d.zb) ?? svaz().prumer(ix(mesto), ZBI[d.zb], -ekv(d, n)) / ITEMS[ZB[d.zb].i].val) * v * x * (i0(s) ? 1 : 0.8);
 }
 /** Základní věc skupiny se vykupuje za plnou cenu, ostatní o kousek hůř. */
 const i0 = (s: St) => ZB[it(s).zb!].i === s.i;
 /** V malých místech peníze neplatí, dokud se tam nerozsvítí. */
-export const smena = (mesto = S.city) => (MESTO[mesto]?.pop || 1) <= 1 && !S.svit?.[mesto] && !um('obcPenize');
+export const smena = (mesto = S.city) => (MESTO[mesto]?.pop || 1) <= 1 && !jeSvetlo(mesto) && !um('obcPenize');
 export const naUctu = () => (smena() ? cityS().ucet || 0 : S.rub);
 export function plat(n: number): boolean {
   n = naCenu(n);
@@ -185,6 +197,7 @@ export interface Auto {
   /** ještě nejede */ vrak?: 1;
   /** visí na laně za tímhle autem */ vlek?: string;
   /** nemá papíry: vykoupí ho jen na šrot */ bp?: 1;
+  /** staví se doma od kostry: co ještě chce, než pojede */ dil?: [string, number][];
   /** benzín v nádrži: kolik zbylo z posledního kanystru (0 až 1) */ nad?: number;
 }
 export const autaTu = (mesto = S.city): Auto[] => ((S.auta || []) as Auto[]).filter(a => a.kde === mesto && !a.trasa && !a.vrak);
@@ -622,7 +635,7 @@ export interface Pult {
   L: { s: St; c: number; up?: string }[];
 }
 /** Co se z kraje vyplatí schovávat. Ruda, nafta ani bavlna to není, ty se vozí na trh po vagonech. */
-const vzacne = (kr: string) => MISTNI[kr].filter(i => ITEMS[i].val > 10);
+const vzacne = (kr: string) => (MISTNI[kr] || []).filter(i => ITEMS[i].val > 10 && !ITEMS[i].jen);
 /** Kdo ví, kde zaklepat: pověst u vorů, zkušenost, nebo ti to někdo řekl. */
 export const znamPult = () => pultVsem() || prizen('vor') >= 1 || S.dov.obc >= 20 || !!cityS().pultik;
 export function podPultem(): Pult {

@@ -1,4 +1,4 @@
-// Čtrnáct krajů Svazu: podnebí, co se odtud vozí, místní pravidlo, jména lidí. Stavebnice domů je ve world/stavebnice.
+// Čtrnáct krajů Svazu a Moskva: podnebí, co se odtud vozí, místní pravidlo, jména lidí. Stavebnice domů je ve world/stavebnice.
 export interface KrajD {
   id: string;
   cs: string;
@@ -43,13 +43,13 @@ export const KRAJE: KrajD[] = [
     'stred',
     'Střed',
     've Středu',
-    'metro',
+    'anvil',
     [-11, 1, 14, 3],
     'stred',
     ['elektro', 'leky'],
-    'Město pod městem',
-    'metrem projdeš, kam nejde ulicí',
-    'znáš vchody do metra',
+    'Zlaté ruce',
+    'v každém domě stojí ponk: opravuje se za polovinu',
+    'opravíš o kus líp než ostatní',
     'tula'
   ),
   K(
@@ -207,6 +207,22 @@ export const KRAJE: KrajD[] = [
     'voda je dražší než chleba',
     'na bazaru tě znají',
     'samarkand'
+  ),
+  // Moskva je navíc: poslední v pořadí, ať se číslům ostatních krajů nic nestane. Nová hra tu nezačíná.
+  K(
+    'moskva',
+    'Moskva',
+    'v Moskvě',
+    'metro',
+    [-11, 1, 14, 3],
+    'stred',
+    ['leky', 'elektro'],
+    'Město pod městem',
+    'nahoře trosky a záření, dole teplo, světlo a pětníky',
+    '',
+    'moskva'
   )
 ];
 export const KRAJ: Record<string, KrajD> = Object.fromEntries(KRAJE.map(k => [k.id, k]));
+/** Celý Svaz je těchhle čtrnáct krajů. Moskva se do něj nepočítá nikde: ani v úkolech, ani v hodnostech, ani v součtech. */
+export const KRAJE_SVAZU: KrajD[] = KRAJE.filter(k => k.id !== 'moskva');

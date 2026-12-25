@@ -1,21 +1,21 @@
-// Dvory v ostatních městech: jedou dál podle toho, co uměly, když tu hráč byl naposledy. Bez obrany je občas někdo vybere.
+// Dvory tam, kde hráč zrovna není: jedou dál podle toho, co uměly, když u nich byl naposledy. O ostatní se stará správce.
+import { tempoLidi } from './obyvatele';
 import type { Hra } from './base';
 import type { City } from '../core/state';
-import { S, add, mk, has, it, spend, stat, clamp } from '../core/state';
+import { S, add, mk, has, it, spend, stat } from '../core/state';
 import { R } from '../core/rng';
-import { misto } from '../data/mista';
-import { STAVBY, Stavba } from '../data/vyroba';
+import { KONTEJNER } from '../data/vyroba';
 import { ITEMS } from '../data/items';
 import { pridejDavky, cil } from './vyzkum';
-import { maDomov } from './svet';
-import { zapis } from './denik';
+import { maDomov, domov } from './svet';
+import { denOsad, doTydne, prodejPrebytek } from './osady';
 /** Kolik minut práce dvora se vejde do dne, kdy na něj nikdo nedohlíží. */
 export const MIN_DEN = 14.4;
 /** Kolik minut práce udělá dvůr v cizím městě za den; lidé u strojů pomáhají i bez tebe. */
-export const denK = (c: City) => MIN_DEN * (1 + Math.min(0.6, c.crew.filter(q => q.job === 'vyrabi').length * 0.15));
+export const denK = (c: City) => MIN_DEN * (1 + Math.min(0.6, tempoLidi(c)));
 const kus = (i: string) => it(i).stack || 1;
 /** Kolik krabiček jedné věci se vejde do skladů na dvoře. */
-export const kapDvora = (c: City) => 60 + 60 * (c.yard?.m || []).filter(m => m.k === 'sklad' && m.hp > 0).length;
+export const kapDvora = (c: City) => (c.yard?.m || []).reduce((a, m) => a + (m.k === 'sklad' && m.hp > 0 ? 60 + KONTEJNER * (m.pr?.ko || 0) : 0), 60);
 export const mujSklad = (m: string) => !!S.cities[m] && maDomov(S.cities[m]);
 export const skladV = (m: string) => (m === S.city ? S.store : S.cities[m] ? (S.cities[m].sklad ||= []) : null);
 /** Kolik se ještě vejde do skladu v jiném městě. */
@@ -40,18 +40,6 @@ export function zapisTok(G: Hra) {
   for (const [i, n] of Object.entries(q.s)) if (ITEMS[i] && Math.abs(n) > 0.02) c.tok[i] = Math.round(n * 100) / 100;
   c.tokV = Math.round(q.v * 100) / 100 || undefined;
 }
-/** Jak je dvůr hlídaný, od 0 do 1. */
-const hlidani = (c: City) => {
-  const M = c.yard?.m || [];
-  return clamp(
-    M.filter(m => m.k === 'kulomet' && m.hp > 0).length * 0.22 +
-      M.filter(m => m.k === 'plot' || m.k === 'zed').length * 0.006 +
-      (M.some(m => m.k === 'sirena') ? 0.1 : 0) +
-      c.crew.filter(q => q.job === 'hlida').length * 0.2,
-    0,
-    1
-  );
-};
 /** Jeden den dvorů, u kterých hráč není. cesta = hráč je na cestě, počítá se i město, kam jede. */
 export function denDvoru(G: Hra, N: string[], cesta = false) {
   const sum = new Map<string, number>();
@@ -70,20 +58,22 @@ export function denDvoru(G: Hra, N: string[], cesta = false) {
         if (!q) continue;
         if (t < 0) spend([L], i, Math.min(has(L, i), q * kus(i)));
         else {
-          const m = Math.min(q, Math.floor(volnoV(id, i) / kus(i)));
-          if (m <= 0) continue;
+          const m = Math.max(0, Math.min(q, Math.floor(volnoV(id, i) / kus(i))));
+          // co se nevejde, prodá se; rozbitý sklad nikdo nenechá přetéct
+          if (q > m) prodejPrebytek(i, q - m);
+          if (!m) continue;
           add(L, mk(i, m));
           c.yard.made['>' + i] = (c.yard.made['>' + i] || 0) + m;
-          sum.set(i, (sum.get(i) || 0) + m);
+          if (id === domov()) sum.set(i, (sum.get(i) || 0) + m);
+          else doTydne(i, m);
         }
       }
       if (c.tokV && cil()) pridejDavky(c.tokV * k * f);
     }
-    zlodeji(id, c, N);
   }
   if (sum.size)
     N.push(
-      'Dvory: ' +
+      'Doma vyrobili: ' +
         [...sum]
           .sort((a, b) => b[1] * it(b[0]).val - a[1] * it(a[0]).val)
           .slice(0, 4)
@@ -91,22 +81,6 @@ export function denDvoru(G: Hra, N: string[], cesta = false) {
           .join(', ')
     );
   if (n) stat('dvoruDni', n);
+  denOsad(N);
   void G;
-}
-/** Kdo dvůr nehlídá, toho občas vyberou: zmizí část nejcennějšího a pár strojů stojí. */
-function zlodeji(id: string, c: City, N: string[]) {
-  const stroju = c.yard!.m.filter(m => STAVBY[m.k as Stavba]?.recs).length;
-  if (stroju < 5 || (c.klidDo || 0) > Math.floor(S.t / 1440)) return;
-  if (!R.ch(clamp((0.02 + stroju * 0.0012) * (1 - hlidani(c)), 0, 0.09))) return;
-  const L = skladV(id)!,
-    V = [...L].sort((a, b) => it(b).val * b.n - it(a).val * a.n).slice(0, 4);
-  for (const s of V) if (!it(s).slot) spend([L], s.i, Math.floor(s.n * R.f(0.15, 0.4)));
-  const M = c.yard!.m.filter(m => STAVBY[m.k as Stavba]?.recs && m.hp > 0);
-  for (let i = 0; i < Math.min(3, 1 + M.length / 12); i++) {
-    const m = R.pick(M);
-    if (m) m.hp = 0;
-  }
-  c.klidDo = Math.floor(S.t / 1440) + 6;
-  N.push(`${misto(id)?.cs || ''}: vykradli dvůr`);
-  zapis('skull', `Vykradený dvůr: ${misto(id)?.cs || ''}`);
 }

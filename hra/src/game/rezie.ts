@@ -1,5 +1,7 @@
 // Režisér: vybere situaci podle toho, kde hráč je, co mu chybí a co dlouho neviděl. Umí i následky.
-import { obecM, misto } from '../data/mista';
+import { dejPohlednici } from './pohlednice';
+import { domuLide, volnoDoma, oken } from './obyvatele';
+import { kMestu, obecM, misto, jeMale, hlasMista, type Male } from '../data/mista';
 import type { Hra } from './base';
 import type { Unit } from './units';
 import {
@@ -43,15 +45,23 @@ import { mn } from '../core/rod';
 import { kamNovy, kolikParty, ulehl } from './parta';
 import { zapis } from './denik';
 import { AUT } from '../data/auta';
-import { maDomov } from './svet';
-import type { Auto } from './obchod';
+import { maDomov, domov, jeOsada } from './svet';
+import { Auto, autaTu, vejde } from './obchod';
+import { novaIdA } from './doprava';
+import { objev, objevU, zna } from './cestuj';
+import { jmenovana, pojmenovana } from './nalezy';
+import { hl, uzavri, vel } from './hlasy';
+import { hk } from './klice';
+import { radkyDaru } from './dary';
 import { sezona } from '../world/sezona';
-import { proud } from './stanice';
+import { proud, topeni } from './stanice';
 export interface Kdo {
   c?: Clovek;
   q?: Crew;
   q2?: Crew;
   u?: Unit;
+  /** hlas z rádia, u kterého hráč zrovna stojí */ hlas?: string;
+  /** kdo se přidá, když to není ten, s kým hráč mluví */ jde?: () => Clovek | null;
 }
 export type { Sit, Kde };
 const zasoby = () => [S.inv, S.store];
@@ -60,14 +70,16 @@ let CESTA: { auto: Auto | null; cs: string; ic: string; kam: string; den: number
 export const naCeste = (c: typeof CESTA) => void (CESTA = c);
 export const cim = () =>
   !CESTA ? 'pesky' : CESTA.auto ? AUT[CESTA.auto.t].kudy : /vlak/i.test(CESTA.cs) || CESTA.ic === 'train' ? 'koleje' : 'pesky';
-const motor = () => !!CESTA?.auto && !['kolo', 'sane'].includes(CESTA.auto.t);
-/** Kam hráč při příhodě dosáhne: venku a v cizím bytě jen do batohu, na cestě i do auta, doma i do skladu. */
+const motor = () => !!CESTA?.auto && !['kolo', 'sane', 'drezina'].includes(CESTA.auto.t);
+/** Kam hráč při příhodě dosáhne: venku a v cizím bytě jen do batohu, na cestě a u hlasu i do auta, doma i do skladu. */
 const dosah = (kde: Kde | undefined, G?: Hra): St[][] =>
   kde === 'ulice' || kde === 'dum' || kde === 'vytah' || (kde === 'noc' && !!G && !G.isHome())
     ? [S.inv]
     : kde === 'cesta'
       ? [S.inv, ...(CESTA?.auto ? [CESTA.auto.nak] : [])]
-      : zasoby();
+      : kde === 'hlas'
+        ? [S.inv, ...autaTu().map(a => a.nak)]
+        : zasoby();
 /** Zvířata doma se v podmínkách píšou #pes, #kocka. */
 const maVec = (i: string, n = 1, L = zasoby()) =>
   i[0] === '#' ? !!S.zver?.includes(i.slice(1)) : L.reduce((a, l) => a + has(l, i), 0) + Object.values(S.eq).filter(s => s?.i === i).length >= n;
@@ -95,11 +107,17 @@ const PESKY: Record<string, string> = {
 export const naSvych = (t: string) => (!motor() && BEZ_MOTORU[t]) || (cim() === 'pesky' && PESKY[t]) || t;
 /** Lidé, kteří u toho opravdu jsou: venku a na cestě jen parta, doma i ostatní. */
 const uToho = (kde: Kde | undefined, G?: Hra): Crew[] =>
-  [...S.parta, ...(G && !(['cesta', 'ulice', 'dum', 'vytah'] as (Kde | undefined)[]).includes(kde) ? G.c.crew : [])].filter(q => !q.vyp);
+  [...S.parta, ...(G && !(['cesta', 'ulice', 'dum', 'vytah', 'hlas'] as (Kde | undefined)[]).includes(kde) ? G.c.crew : [])].filter(q => !q.vyp);
+/** Kde ve vsi někdo bydlí, tam se stane i ledacos z města. Jinde za městem jde za hráčem nanejvýš pes. */
+const VE_VSI = new Set(['vesnice', 'kolchoz', 'nadrazi', 'cajovna', 'rybarna']),
+  Z_MESTA = new Set(['u_pes', 'u_sachy', 'u_opilec', 'u_kocka', 'u_koule', 'u_slepec', 'u_pohreb', 'u_zlodej']);
+/** Hodí se městská příhoda sem? Ve městě každá, za městem jen to, co se může stát i u cesty. */
+const sediSem = (s: Sit) =>
+  !jeMale(S.city) || s.kde.includes('cesta') || s.id === 'u_pes' || (Z_MESTA.has(s.id) && VE_VSI.has((misto(S.city) as Male | undefined)?.typ || ''));
 export function kontext(G: Hra, kde: Kde): Kon {
   const c = G.c,
-    m = MESTO[S.city.split(/[~#]/)[0]],
     cesta = kde === 'cesta',
+    m = !cesta && jeMale(S.city) ? misto(S.city) : MESTO[S.city.split(/[~#]/)[0]],
     cil = cesta && CESTA ? MESTO[CESTA.kam.split(/[~#]/)[0]] : null,
     B = maDomov(c) ? G.city.blds[c.base.b] : null;
   return {
@@ -110,6 +128,7 @@ export function kontext(G: Hra, kde: Kde): Kon {
     T: temp(),
     snih: sezona(c.kraj || 'sever', obdobi()).snih > 0.2,
     cim: cesta ? cim() : 'pesky',
+    vuz: (cesta && CESTA?.auto?.t) || '',
     proud: proud(c) > 1,
     // na cestě hraje jen to, co je s sebou: rádio v batohu, nebo v kabině
     radio: cesta ? motor() || maVec('radio', 1, dosah(kde, G)) : (c.stations.vysilacka || 0) > 0 || maVec('radio'),
@@ -124,7 +143,7 @@ export function kontext(G: Hra, kde: Kde): Kon {
     ma: (i, n = 1) => maVec(i, n),
     lidi: uToho(kde, G),
     s: S.parta,
-    okna: c.own.length,
+    okna: oken(c),
     stroju: G.yard?.y.m.length || 0,
     auto: cesta && cim() === 'silnice' && motor(),
     pal: (cesta && CESTA?.auto && AUT[CESTA.auto.t].pali?.[0]) || '',
@@ -141,7 +160,7 @@ function nouze(G: Hra, k: Kon): Set<string> {
   if (S.warm < 45 || (k.mraz && !k.ma('drevo', 2) && !k.ma('uhli', 3))) o.add('teplo');
   if (S.hp < maxHp() * 0.5 || !k.ma('obvaz') || S.uc.some(u => ['otrava', 'nakaza', 'krvaci', 'nachlaz'].includes(u.id))) o.add('leky');
   if (S.rub < 25) o.add('rub');
-  if (kamNovy(G) && k.lidi.length < 3) o.add('lide');
+  if ((kamNovy() && k.lidi.length < 3) || volnoDoma()) o.add('lide');
   if (!k.ma('soucastky', 5) || !k.ma('ocel', 3)) o.add('dily');
   if (S.nrg < 35) o.add('klid');
   return o;
@@ -172,6 +191,9 @@ function obsad1(k: Kon, s: Sit, kde: Kde): Kdo | null {
 }
 /** Vybere situaci pro dané místo. Nic, co hráč viděl za posledních třicet dní. */
 export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): { s: Sit; k: Kdo } | null {
+  // dokud někdo volá, patří místo jen jemu
+  const h = hlasMista(S.city);
+  if (kde === 'ulice' && h && !S.hl?.h[h]) return null;
   const k = kontext(G, kde),
     den = k.den,
     cekaji = (S.navaz || []).filter(n => n.den <= den && SITM[n.id]?.kde.includes(kde));
@@ -191,6 +213,7 @@ export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): { s: Sit; 
     for (const s of SIT) {
       if (!s.kde.includes(kde) || s.jen || (s.kraj && !s.kraj.includes(k.kraj))) continue;
       if (kde === 'cesta' && !(s.cim || ['pesky', 'silnice']).includes(k.cim)) continue;
+      if (kde === 'ulice' && !sediSem(s)) continue;
       const v = S.vid[s.id];
       if (v != null && (s.jednou || den - v < cekej)) continue;
       if (o.mirne && s.o.some(x => x.ok.boj || x.no?.boj)) continue;
@@ -217,11 +240,33 @@ export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): { s: Sit; 
   return { s: z[0], k: z[1] };
 }
 /** Doplní jména a rod. */
+/** „Do poledne“ trvá podle toho, kolik je teď. */
+export function doKdy(f: Fx): Fx {
+  if (f.do === undefined) return f;
+  const { do: d, ...o } = f,
+    h = d - ((S.t / 60) % 24);
+  return { ...o, h: Math.max(1, Math.round(h > 0.5 ? h : h + 24)) };
+}
+/** Část dne podle hodin ve hře: [do kolika hodin, do kdy, kdy, k čemu, jak dlouho]. */
+const DOBY: [number, string, string, string, string][] = [
+  [4, 'do půlnoci', 'v noci', 'k půlnoci', 'půl noci'],
+  [10, 'do rána', 'ráno', 'k ránu', 'celou noc'],
+  [14, 'do poledne', 'v poledne', 'k polednímu', 'celé dopoledne'],
+  [21, 'do večera', 'večer', 'k večeru', 'celý den'],
+  [24, 'do půlnoci', 'v noci', 'k půlnoci', 'celý večer']
+];
+/** Slova o čase řekne až hra podle hodin: kdo přijde ráno a stráví tu osm hodin, tomu oheň nehoří „do rána“, ale do večera. Velké písmeno na začátku věty: {Do}. */
+const dobou = (t: string) =>
+  t.replace(/\{(do|kdy|k|celou)\}/gi, (_, w: string) => {
+    const h = S ? (S.t / 60) % 24 : 7,
+      o = DOBY.find(x => h < x[0])![({ do: 1, kdy: 2, k: 3, celou: 4 } as Record<string, 1 | 2 | 3 | 4>)[w.toLowerCase()]];
+    return /^[A-Z]/.test(w) ? o[0].toUpperCase() + o.slice(1) : o;
+  });
 export function text(t: string, k: Kdo = {}): string {
   const p = k.q || k.c,
     j = (x?: { name: string }) => (x ? x.name.split(' ')[0] : 'Někdo');
   return veta(
-    t
+    dobou(t)
       .replace(/\{jm\}/g, j(p))
       .replace(/\{jm2\}/g, j(k.q2))
       .replace(/\{\|\}/g, ''),
@@ -298,6 +343,7 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
       : { ok: false, vid: true, proc: `${ATTR[v.a[0]][0]} ${v.a[1]}, máš ${S.a[v.a[0]]}` };
   if (v.lidi && uToho(kde, G).length < v.lidi) return { ok: false, vid: false };
   if (v.rub && S.rub < v.rub) return { ok: false, vid: true, proc: `máš jen ${Math.floor(S.rub)} ₽` };
+  if (v.pet && (S.mos?.pet || 0) < v.pet) return { ok: false, vid: true, proc: `v kapse ${S.mos?.pet || 0}× pětník` };
   return { ok: true, vid: true };
 }
 /** Šance i s rozpisem. */
@@ -342,7 +388,8 @@ export function zTabulky(tbl: string, n: number, bonus = 0): St[] {
 }
 /** Pověst: klíč m = tohle město, k = kraj, jinak přímo f:frakce. Co se stane cestou, to se vypráví tam, kam jedeš. */
 export function povest(kl: string, n: number) {
-  const k = kl === 'm' ? 'm:' + obecM(CESTA?.kam || S.city) : kl === 'k' ? 'k:' + ((CESTA ? misto(CESTA.kam)?.kraj : cityS().kraj) || 'stred') : kl;
+  const k =
+    kl === 'm' ? 'm:' + obecM(kMestu(CESTA?.kam || S.city)) : kl === 'k' ? 'k:' + ((CESTA ? misto(CESTA.kam)?.kraj : cityS().kraj) || 'stred') : kl;
   // v kukle tě pozná jen půlka svědků
   if (n < 0 && /^[mk]:/.test(k) && S.eq.oblicej?.i === 'kukla') n *= 0.5;
   S.pov[k] = clamp((S.pov[k] || 0) + n, -100, 100);
@@ -359,11 +406,47 @@ export const FRAKCE_CS: Record<string, string> = {
 };
 export const povCs = (k: string) =>
   k === 'm' ? (CESTA ? 'pověst, ' + misto(CESTA.kam)!.cs : 'pověst tady') : k[0] === 'k' ? 'pověst v kraji' : FRAKCE_CS[k.slice(2)] || k;
+/** Větší náklad od hlasu: nejdřív do auta, zbytek dovezou domů. Kdo nemá auto ani domov, ten si odnese, co unese. */
+function odvez(i: string, n: number, kam: { auto: boolean; dny: number }) {
+  for (const a of autaTu()) {
+    const v = Math.min(n, vejde(a.id, i));
+    if (v < 1) continue;
+    add(a.nak, mk(i, v));
+    n -= v;
+    kam.auto = true;
+  }
+  if (n < 1) return;
+  const d = domov();
+  if (!d) return void add(S.inv, mk(i, n));
+  kam.dny ||= R.int(2, 4);
+  (S.dodavky ||= []).push({ i, n, do: dayN() + kam.dny, kam: d });
+}
+/** Hodiny strávené příhodou stojí totéž co čekání jinde: jí se, pije, doma se topí a dvůr pracuje. Ublížit samy neumí. */
+function hodiny(G: Hra, min: number, kde?: Kde) {
+  if (kde !== 'cesta' && kde !== 'hlas') {
+    if (G.yard && !(S.t < (G.c.stoji || 0))) {
+      G.okoliDvora();
+      G.yard.run(min, G.yspeed());
+    }
+    topeni(G, min);
+  }
+  const u = G.tok({ rest: true });
+  S.food = clamp(S.food - u[0] * min, 0, 100);
+  S.water = clamp(S.water - u[1] * min, 0, 100);
+  // venku a u cizích kamen řekne o teple příhoda sama
+  if (kde !== 'cesta' && G.isHome()) S.warm = clamp(S.warm - u[2] * min, 0, 100);
+}
+/** Nejlepší kvalita, v jaké hráč takovou věc už má; −1 = nemá ji. */
+export const mamQ = (i: string) => Math.max(-1, ...[...Object.values(S.eq), ...S.inv, ...S.store].map(s => (s?.i === i ? s.q || 0 : -1)));
+const prvniVeta = (t: string) => t.split(/(?<=[.!?…])\s/)[0].replace(/\.$/, '');
 /** Provede následky a vrátí, co se hráči ukáže. */
 export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: string[]; boj?: [string, number] } {
   const got: St[] = [],
     pozn: string[] = [],
-    c = G.c;
+    c = G.c,
+    uHlasu = kde === 'hlas',
+    // co se stane u hlasu, to doma pocítí doma, ne v cizím městě
+    dom = uHlasu ? S.cities[domov()] : undefined;
   if (f.loot) {
     const L = zTabulky(f.loot, f.n || 3, 40);
     for (const s of L) {
@@ -372,7 +455,8 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     }
   }
   if (f.give) {
-    const s = mk(f.give, 1, 30);
+    // výstroj, kterou už hráč má, dostane jedině lepší
+    const s = mk(f.give, 1, 30, it(f.give).slot ? Math.min(4, mamQ(f.give) + 1) : 0);
     got.push({ ...s });
     add(S.inv, s);
   }
@@ -386,9 +470,51 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
       take(S.inv, s, n);
     }
   for (const [i, n] of f.vez || []) spend(dosah(kde, G), i, n);
+  const kam = { auto: false, dny: 0 };
   for (const [i, n] of f.skl || []) {
     got.push({ i, n });
-    add(S.store, mk(i, n));
+    if (uHlasu) odvez(i, n, kam);
+    else add(S.store, mk(i, n));
+  }
+  if (kam.dny) pozn.push(`${kam.auto ? 'Auto je plné, zbytek' : 'Náklad'} dovezou domů za ${mn(kam.dny, 'den', 'dny', 'dní')}`);
+  else if (kam.auto) pozn.push('Naloženo do auta');
+  if (f.jm) {
+    const s = f.jm !== '?' && !S.stats['jm:' + f.jm] ? jmenovana(f.jm) : pojmenovana(c.kraj || 'stred', 1);
+    if (s) {
+      if (!S.stats['jm:' + s.jm]) {
+        S.stats['jm:' + s.jm] = 1;
+        stat('jmenovane');
+      }
+      got.push({ ...s });
+      add(S.inv, s);
+    }
+  }
+  if (f.auto) {
+    const a: Auto = { id: novaIdA(), t: f.auto, kde: S.city, st: 52, nak: [], up: [] };
+    if (AUT[f.auto].pali?.[0] === 'kanystr') a.nad = 0.5;
+    ((S.auta ||= []) as Auto[]).push(a);
+    stat('auta');
+    zapis(AUT[f.auto].ic, `${AUT[f.auto].cs} je tvoje. ${misto(S.city)!.cs}`);
+    pozn.push(`${AUT[f.auto].cs} je tvoje`);
+    G.vozySem();
+  }
+  if (f.objev && !zna(f.objev)) {
+    objev(f.objev);
+    pozn.push(`Na mapě přibylo: ${misto(f.objev)!.cs}`);
+  }
+  if (f.mapa) {
+    // u hlasu žádné město není: poslední známé je to, od kterého se k němu jde
+    const L = objevU(S.city, f.mapa);
+    if (L.length) pozn.push('Na mapě přibylo: ' + L.map(m => m.cs).join(', '));
+  }
+  if (f.poh) {
+    const k = f.poh === 1 ? '' : f.poh,
+      p = dejPohlednici(k, k);
+    if (p) pozn.push('Pohlednice: ' + p.cs);
+  }
+  if (f.dosah) {
+    hl().dosah += f.dosah;
+    pozn.push(`Rádio chytá o ${f.dosah} km dál`);
   }
   if (f.ztr) {
     const L = S.store.filter(s => it(s).food);
@@ -410,15 +536,23 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   if (f.food) S.food = clamp(S.food + f.food, 0, 100);
   if (f.water) S.water = clamp(S.water + f.water, 0, 100);
   if (f.rad) S.rad = clamp(S.rad + f.rad * (stranka('plice') && f.rad > 0 ? 0.5 : 1), 0, 100);
+  if (f.do !== undefined) f = doKdy(f);
   if (f.h) {
-    const d = dayN();
+    const d = dayN(),
+      t = S.t;
     S.t = f.h < 0 ? Math.max(Math.floor(S.t / 1440) * 1440, S.t + f.h * 60) : S.t + f.h * 60;
+    if (S.t > t) hodiny(G, S.t - t, kde);
     if (dayN() !== d) G.newDay();
     G.smenaUlice();
   }
   if (f.nrg) S.nrg = clamp(S.nrg + f.nrg, 0, 100);
   if (f.calm && G.floor) G.calm(f.calm, f.calm > 0 ? 'Klid' : 'Neklid', 'quiet');
-  if (f.xp) G.xp(f.xp);
+  else if (f.calm && dom) {
+    const h = dom.houses[hk(dom.base.b, dom.base.sec)];
+    if (h && !h.mine) h.klid = clamp(h.klid + f.calm, 0, 100);
+  }
+  // za hlasem se chodí daleko: každý musí hráče znatelně posunout, i když už je silný
+  if (f.xp) G.xp(Math.round(k.hlas ? f.xp * (1 + S.lvl * 0.35) : f.xp));
   if (f.fce) {
     const z = f.fce();
     if (z) pozn.push(z);
@@ -454,22 +588,22 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     }
   } else if (f.odejde && k.u) (k as any).pryc = true;
   if (f.nal)
-    for (const x of [...S.parta, ...c.crew]) {
+    for (const x of [...S.parta, ...(dom && dom !== c ? dom.crew : []), ...c.crew]) {
       x.mood = clamp(x.mood + f.nal, -3, 3);
       x.ver = clamp((x.ver ?? 50) + f.nal * 3, 0, 100);
     }
   if (f.crew || f.jde) {
-    const venku = kde === 'cesta' && S.parta.length < kolikParty(),
-      n = venku ? G.novyCrew(k.c || null) : G.recruit(k.c ? ({ c: k.c } as any) : null);
-    if (n && venku) S.parta.push(n);
-    pozn.push(
-      n
-        ? `${n.name} ${S.parta.includes(n) ? 'jde s tebou' : 'zůstává u tebe'}`
-        : maDomov(c)
-          ? 'Není kam: nemáš volnou postel'
-          : 'Není kam: víc lidí s tebou nejde'
-    );
-    if (n && k.u) (k as any).pryc = true;
+    // koho hráč zná jménem, jde s partou. Ostatní, a pro koho v ní není místo, dojdou k němu domů po svých
+    const venku = (kde === 'cesta' || uHlasu) && S.parta.length < kolikParty(),
+      kdo = (k.jde ? k.jde() : k.c) || null,
+      n = !kdo ? null : venku ? G.novyCrew(kdo) : kamNovy() ? G.recruit({ c: kdo } as any) : null;
+    if (n && venku) {
+      S.parta.push(n);
+      if (uHlasu) stat('parta');
+    }
+    const d = n ? 0 : domuLide(1);
+    pozn.push(n ? `${n.name} ${S.parta.includes(n) ? 'jde s tebou' : 'počká doma'}` : d ? 'Jde bydlet k tobě domů' : 'Není kam: doma není volný byt');
+    if ((n || d) && k.u && (!k.jde || kdo === k.c)) (k as any).pryc = true;
   }
   if (f.tip) {
     const t = G.tip(k.c ? ({ c: k.c } as any) : ({ trait: 'poctivy' } as any));
@@ -487,13 +621,15 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     (S.dluhy ||= []).push({ kdo: 'lichvar', kolik: f.dluh, do: dayN() + 7, mesto: S.city });
     pozn.push(`Dlužíš ${f.dluh} ₽`);
   }
-  if (f.najezd) {
+  // nájezdy chodí domů, ať se příhoda stala kdekoliv
+  const D = f.najezd ? S.cities[domov()] : undefined;
+  if (f.najezd && D) {
     if (f.najezd > 0) {
-      c.klidDo = Math.max(c.klidDo || 0, dayN()) + f.najezd;
+      D.klidDo = Math.max(D.klidDo || 0, dayN()) + f.najezd;
       pozn.push('Nájezd se odkládá');
     } else {
       // po osmé večer už se to týká až zítřejší noci
-      c.vynuc = dayN() + Math.max(S.t % 1440 >= 1200 ? 1 : 0, 1 + f.najezd);
+      D.vynuc = dayN() + Math.max(S.t % 1440 >= 1200 ? 1 : 0, 1 + f.najezd);
       pozn.push('Přijdou brzy');
     }
   }
@@ -516,6 +652,17 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     pozn.push(f.zver === 'pes' ? 'Máš psa' : 'Máš kočku');
     zapis(f.zver === 'pes' ? 'dog' : 'cat', f.zver === 'pes' ? 'Přidal se pes' : 'Přidala se kočka');
   }
+  if (f.hl && k.hlas) {
+    const v = vel(k.hlas);
+    uzavri(G, k.hlas, f.hl);
+    if (f.hl === 1 && v?.dar[0] && v.dar[1])
+      pozn.push(
+        `${dom ? 'U tebe doma bude stát' : 'Až budeš mít domov, bude u něj stát'}: ${prvniVeta(v.dar[1])}${radkyDaru(v.id)
+          .map(([a, b]) => (a === 'přinese' ? ` (${b})` : ` (${a} ${b})`))
+          .join('')}`
+      );
+    if (f.hl === 1 && v?.d === 'ticho') pozn.push('Vysílač znovu běží. V celém kraji teď slyšíš dál');
+  }
   if (f.dal) (S.navaz ||= []).push({ id: f.dal[0], den: dayN() + f.dal[1], kdo: q?.id || (k.c && S.lide[k.c.id] ? k.c.id : undefined) });
   if (pozn.some(x => /Máš|odešel|odešla/.test(x))) G.ui.hud();
   return { got, pozn, boj: f.boj };
@@ -524,6 +671,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
 export function zaplat(v: Vol, kde?: Kde, G?: Hra) {
   for (const [i, n] of v.da || []) spend(dosah(kde, G), i, n);
   if (v.rub) S.rub = Math.max(0, S.rub - v.rub);
+  if (v.pet && S.mos) S.mos.pet = Math.max(0, S.mos.pet - v.pet);
   const L = dosah(kde, G);
   for (let n = v.jid || 0; n > 0; n--) {
     const s = jidlo(L)[0];

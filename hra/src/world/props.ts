@@ -6,9 +6,18 @@ import { STREET } from './props-street';
 import { FURN } from './props-furniture';
 import { DEF_DOMINANTY, DOMINANTY, SVETLA_DOMINANTY } from './dominanty';
 import { DEF_KRAJOVE, KRAJOVE, SVETLA_KRAJOVE } from './props-kraje';
+import { DEF_MESTO, MESTSKE, SVETLA_MESTO } from './props-mesto';
+import { DEF_HLASY, HLASOVE, SVETLA_HLASY } from './props-hlasy';
+import { DEF_MOSKVA, MOSKEVSKE, SVETLA_MOSKVA } from './props-moskva';
+import { DEF_VYSTAVA, SVETLA_VYSTAVA, VYSTAVNI, miniatury } from './props-vystava';
+import { rozmeryVeci } from './moskva-vez';
+import { DEF_DOMOV, DOMOVNI, SVETLA_DOMOV } from './props-domov';
 import { DEF_AUTA, AUTA3D, SVETLA_AUTA } from './auta3d';
 import { DEF_VNITREK, VNITREK, SVETLA_VNITREK } from './props-vnitrek';
 import { DEF_VENKU, VENKU, SVETLA_VENKU } from './props-venku';
+import { DEF_TRAT, TRATNI, SVETLA_TRAT } from './props-trat';
+import { BYTOVE, DEF_BYTY, SVETLA_BYTY } from './props-byty';
+import { DEF_DVORY, DVORNI, SVETLA_DVORY } from './props-dvory';
 
 export interface PropDef {
   w: number;
@@ -103,12 +112,23 @@ export const PROPS = {
   pneu: { w: 1, d: 1, h: 0.7, solid: true, cs: 'Pneumatiky' },
   popelnice: { w: 1, d: 1, h: 0.95, solid: true, box: 'odpad', cs: 'Popelnice' },
   // ——— vozidla jako kulisa ———
-  ...(DEF_AUTA as Record<'kolo' | 'ural' | 'ziguli' | 'uaz' | 'zil' | 'kamaz' | 'vlak' | 'an2', PropDef>),
+  ...(DEF_AUTA as Record<
+    'kolo' | 'ural' | 'ziguli' | 'uaz' | 'zil' | 'kamaz' | 'drezina' | 'motorova' | 'parni' | 'vlak' | 'obrneny' | 'an2',
+    PropDef
+  >),
   ...DEF_VNITREK,
+  ...DEF_BYTY,
+  ...DEF_DVORY,
   ...DEF_VENKU,
+  ...DEF_TRAT,
   // ——— kraje ———
   ...DEF_DOMINANTY,
-  ...DEF_KRAJOVE
+  ...DEF_KRAJOVE,
+  ...DEF_MESTO,
+  ...DEF_HLASY,
+  ...DEF_DOMOV,
+  ...DEF_MOSKVA,
+  ...DEF_VYSTAVA
 } satisfies Record<string, PropDef>;
 export type PropKind = keyof typeof PROPS;
 export interface PropOpt {
@@ -121,7 +141,10 @@ export interface PropOpt {
 export const LIGHTS: Partial<Record<PropKind, { color: number; int: number; dist: number; y: number; x?: number; z?: number; flicker?: number }>> = {
   ...(SVETLA_AUTA as object),
   ...SVETLA_VNITREK,
+  ...SVETLA_BYTY,
+  ...SVETLA_DVORY,
   ...SVETLA_VENKU,
+  ...SVETLA_TRAT,
   lampa: { color: 0xffb35a, int: 4.8, dist: 8, y: 1.95, z: 0.06 },
   televize: { color: 0x8fc7ff, int: 3.2, dist: 6, y: 0.95, z: 0.75, flicker: 0.6 },
   kamna: { color: 0xff8436, int: 3.6, dist: 6, y: 0.6, z: 0.6, flicker: 0.35 },
@@ -129,9 +152,14 @@ export const LIGHTS: Partial<Record<PropKind, { color: number; int: number; dist
   vysilacka: { color: 0xffa04a, int: 1.4, dist: 3, y: 1.1, z: 0.45 },
   lampa_ulice: { color: 0xffb35a, int: 60, dist: 14, y: 6.7, z: 1.1 },
   barel: { color: 0xff8436, int: 5.5, dist: 10, y: 2.1, flicker: 0.4 },
-  ohniste: { color: 0xff8436, int: 5, dist: 9, y: 1.3, flicker: 0.45 },
+  ohniste: { color: 0xff8436, int: 9, dist: 13, y: 1.4, flicker: 0.42 },
   ...SVETLA_DOMINANTY,
-  ...SVETLA_KRAJOVE
+  ...SVETLA_KRAJOVE,
+  ...SVETLA_MESTO,
+  ...SVETLA_HLASY,
+  ...SVETLA_DOMOV,
+  ...SVETLA_MOSKVA,
+  ...SVETLA_VYSTAVA
 };
 /** Půdorys věci na zemi: levý horní roh, šířka, hloubka. */
 export const propBox = (p: { k: PropKind; x: number; z: number; ry: number }) => {
@@ -141,6 +169,7 @@ export const propBox = (p: { k: PropKind; x: number; z: number; ry: number }) =>
     h = sw ? d.w : d.d;
   return { x: Math.round(p.x - w / 2), z: Math.round(p.z - h / 2), w, h };
 };
+rozmeryVeci(k => [PROPS[k as PropKind].w, PROPS[k as PropKind].d]);
 type Kresli = (g: GB, r: ReturnType<typeof rng>, o: PropOpt) => void;
 const VOZY = Object.fromEntries(
   Object.keys(AUTA3D).map(k => [
@@ -148,7 +177,23 @@ const VOZY = Object.fromEntries(
     ((g, r, o) => AUTA3D[k](g, r as any, { on: o.on, vrak: o.broken, st: o.broken ? 8 : 74, nak: o.broken ? 0 : 0.5 })) as Kresli
   ])
 );
-const KRESLI = { ...VOZY, ...VENKU, ...VNITREK, ...FURN, ...STREET, ...DOMINANTY, ...KRAJOVE } as Record<string, Kresli>;
+const KRESLI = {
+  ...VOZY,
+  ...VENKU,
+  ...VNITREK,
+  ...BYTOVE,
+  ...DVORNI,
+  ...FURN,
+  ...STREET,
+  ...DOMINANTY,
+  ...KRAJOVE,
+  ...MESTSKE,
+  ...HLASOVE,
+  ...DOMOVNI,
+  ...TRATNI,
+  ...MOSKEVSKE,
+  ...VYSTAVNI
+} as Record<string, Kresli>;
 
 export function addProp(g: GB, kind: PropKind, seed: number, o: PropOpt = {}): void {
   // vlastní náhoda věci: přestavba místnosti nezmění vzhled ostatních věcí v ní
@@ -158,3 +203,4 @@ export function addProp(g: GB, kind: PropKind, seed: number, o: PropOpt = {}): v
   KRESLI[kind](g, rng(id + 1), o);
   g.r = keep;
 }
+miniatury((g, k, seed, o) => addProp(g, k as PropKind, seed, o));

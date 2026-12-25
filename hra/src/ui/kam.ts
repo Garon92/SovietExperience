@@ -1,4 +1,5 @@
 // Tlačítko u úkolu: dovede hráče na místo, nebo otevře okno, kde se úkol plní.
+import { stavetDum } from './pristav';
 import type { Ui } from './ui';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
@@ -12,7 +13,7 @@ import { fk, hk } from '../game/game';
 import type { Box, Door } from '../world/level';
 import { umiStavet } from '../game/yard';
 import { az, dojdi, dojdiK, domuPak, keDverim, napadni, zvenku } from '../game/misto';
-import { domovMesto, maDomov } from '../game/svet';
+import { domovMesto, maDomov, jeDomov } from '../game/svet';
 import { bytyPatra, obytny } from '../world/domy';
 import { nejblizVenku } from '../game/venku';
 import { RECEPTY } from '../data/kraft';
@@ -21,6 +22,7 @@ import { kdeStoji } from '../game/stanice';
 import { mocOkno } from './moc';
 import { stavStroje, takt } from './stroj';
 import { vyzkumOkno } from './tovarna';
+import { KRAJOVA } from '../data/krajove';
 import { prehledOkno } from './prehled';
 export interface Kam {
   ic: string;
@@ -81,6 +83,7 @@ const BYT: Record<string, string> = { kamna: 'kamna', dilna: 'ponk', radio: 'vys
   VYZKUM = ['vyzkum', 'stupen', 'hala', 'moduly', 'bezkonce'],
   PLAN = ['domovnik', 'domy'],
   ZEME = ['cesta', 'mesto', 'osada', 'pan'],
+  /** úkoly, ke kterým vede cesta přes rádio */ POSLECH = ['poslech', 'hlasem', 'hlasy5', 'hlasy25', 'vysilac'],
   MOC: Record<string, 'mesto' | 'svaz' | 'stavby' | 'frakce'> = {
     svetlo: 'mesto',
     problem: 'mesto',
@@ -359,8 +362,9 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
     const m = G.yard?.y.m.find(m => m.k === 'rypadlo');
     return m ? pesky('pas', 'Ukáže rypadlo a pás.', () => naDvur(ui, () => ui.st.ukaz({ x: m.x, z: m.z, m }))) : null;
   }
+  const domu = okno('map', 'Mapa', 'Ukáže cestu domů.', () => ui.map('zeme', domovMesto()));
   if (k) {
-    if (!maDomov(G.c)) return domovMesto() ? okno('map', 'Mapa', 'Ukáže cestu domů.', () => ui.map('zeme', domovMesto())) : null;
+    if (!jeDomov(G.c)) return domu;
     if (!umiStavet(k)) return okno('vyzkum', 'Výzkum', 'Nejdřív se to musí vyzkoumat.', () => vyzkumOkno(ui, STAVBY[k]!.v));
     if (sehnat) return sehnat;
     // stroj už stojí a na něčem vázne: ukáže se on, další se do ruky nedává
@@ -372,15 +376,17 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
     if (!naSvem(ui)) return pesky('home', 'Dojdeš na svůj dvůr a začneš stavět.', () => naDvur(ui, () => ui.yard(k)));
     return okno('hammer', 'Stavět', STAVBY[k]!.cs + ' do ruky.', () => ui.yard(k));
   }
-  if (id === 'rypadlo') {
+  if (id === 'rypadlo' || id === 'vrak') {
     const Y = G.yard,
-      m = Y?.y.m.find(m => m.k === 'rypadlo');
+      co = id === 'vrak' ? KRAJOVA[G.c.kraj || '']?.vrak : id,
+      m = Y?.y.m.find(m => m.k === co);
     if (!Y || !m) return null;
-    if (m.hp <= 0 && G.count('soucastky') < 2) {
+    if (id === 'vrak' && sehnat) return sehnat;
+    if (id === 'rypadlo' && m.hp <= 0 && G.count('soucastky') < 2) {
       const k = keSporaku(ui);
       if (k) return k;
     }
-    return pesky('oprava', 'Dojdeš k rypadlu na dvoře.', () =>
+    return pesky('oprava', id === 'vrak' ? 'Dojdeš k němu na dvoře.' : 'Dojdeš k rypadlu na dvoře.', () =>
       zvenku(G, () =>
         G.act(
           Y.cells(m),
@@ -396,16 +402,19 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
     );
   }
   if (id === 'krabice') {
-    if (!maDomov(G.c)) return null;
+    if (!jeDomov(G.c)) return domu;
     if (!G.isHome()) return pesky('home', 'Dojdeš až k sobě domů.', () => domuPak(G, () => {}));
     const dal = (b: Box) => Math.hypot(b.x - G.me.x, b.z - G.me.z),
       b = G.lvl.boxes.filter(b => G.isStore(b) && !G.c.boxes[b.id]).sort((a, b) => dal(a) - dal(b))[0];
     return b ? pesky('search', 'Dojdeš k nejbližší skříni a podíváš se dovnitř.', () => void G.search(b)) : null;
   }
-  if (id === 'okno' || /^o\d/.test(id)) return sehnat || volnyByt(ui);
+  if (id === 'okno' || id === 'topeni') return jeDomov(G.c) ? sehnat || okno('hammer', 'Opravit', 'Domy, které jsou tvoje, a co chtějí.', () => ui.base('domy')) : domu;
+  if (id === 'pristav' || id === 'ctvrt')
+    return jeDomov(G.c) ? okno('jerab', 'Postavit', 'Vybereš dům a místo, kde bude stát.', () => stavetDum(ui, id === 'ctvrt')) : domu;
+  if (/^(o|lidi)\d/.test(id)) return !jeDomov(G.c) ? domu : okno('people', 'Domov', 'Co chybí, aby přišli další lidé.', () => ui.base());
   if (VYZKUM.includes(id)) return okno('vyzkum', 'Výzkum', 'Otevře výzkum.', () => vyzkumOkno(ui));
   if (BYT[id]) {
-    if (!maDomov(G.c)) return domovMesto() ? okno('map', 'Mapa', 'Ukáže cestu domů.', () => ui.map('zeme', domovMesto())) : null;
+    if (!jeDomov(G.c)) return domu;
     if (sehnat) return sehnat;
     // stavět jde jen doma: kdo má všechno u sebe, toho tam tlačítko rovnou dovede
     const k = G.cenaStanice(BYT[id]);
@@ -428,6 +437,7 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
         : pesky('door', 'Dojdeš k nejbližšímu cizímu vchodu.', () => keDverim(G, e.e));
   }
   if (PLAN.includes(id) || id === 'vchod') return okno('map', 'Plán', 'Plán města: na dům se dá kliknout.', () => ui.map('mesto'));
+  if (POSLECH.includes(id)) return okno('radio', 'Rádio', 'Kdo volá a odkud. Na kartě hlasu je cesta k němu.', () => ui.radio());
   if (ZEME.includes(id)) return okno('map', 'Mapa', 'Mapa země: na město se dá kliknout.', () => ui.map('zeme'));
   if (id === 'norma') return okno('prapor', 'Norma', 'Plán závodu.', () => prehledOkno(ui, 'norma'));
   if (MOC[id]) return okno('bulb', 'Moc', 'Otevře okno Moc.', () => mocOkno(ui, MOC[id]));
@@ -497,37 +507,6 @@ interface Volny {
   n: number;
   /** 0 = prázdný, 1 = havěť, 2 = někdo tam je a sám nepůjde */ r: number;
 }
-/** Byty, které jde rozsvítit, od nejsnazšího: u sebe na patře a hned vedle něj, a v ovládnutých vchodech. */
-function volneByty(G: Ui['G']): Volny[] {
-  const c = G.c,
-    B0 = c.base,
-    F = G.floor,
-    V: [number, number, number[]][] = [[B0.b, B0.sec, [B0.floor, B0.floor - 1, B0.floor + 1]]],
-    L: Volny[] = [];
-  if (F) for (const q of F.flats) q.brick ? ZED.add(fk(F.b.id, F.sec, F.f, q.n)) : ZED.delete(fk(F.b.id, F.sec, F.f, q.n));
-  for (const k in c.houses) {
-    const [b, sec] = k.split('/').map(Number),
-      B = G.city.blds[b];
-    if (c.houses[k].mine && B && obytny(B)) V.push([b, sec, Array.from({ length: B.top?.[sec] ?? B.floors }, (_, f) => f)]);
-  }
-  const videl = new Set<string>();
-  for (const [b, sec, P] of V) {
-    const B = G.city.blds[b];
-    for (const f of P) {
-      if (f < 0 || f >= (B.top?.[sec] ?? B.floors)) continue;
-      for (const n of bytyPatra(B, sec, f)) {
-        const k = fk(b, sec, f, n);
-        if (videl.has(k) || c.own.includes(k) || ZED.has(k)) continue;
-        videl.add(k);
-        const o = c.dead[k] ? 'nic' : G.occ(b, sec, f, n);
-        if (o !== 'lide' && o !== 'domovnik') L.push({ b, sec, f, n, r: o === 'nic' ? 0 : o === 'krysy' || o === 'psi' ? 1 : 2 });
-      }
-    }
-  }
-  // napřed prázdné, pak co nejblíž k domovu
-  const dal = (q: Volny) => (q.b === B0.b && q.sec === B0.sec ? 0 : 50) + Math.abs(q.f - B0.floor);
-  return L.sort((x, y) => x.r - y.r || dal(x) - dal(y));
-}
 /** Kdo v bytě vadí, aby se dal rozsvítit, a cesta k nejbližšímu z nich. */
 export function kdoVadi(G: Ui['G'], byt: number): { cs: string; jdi: () => void } | null {
   const F = G.floor,
@@ -535,81 +514,6 @@ export function kdoVadi(G: Ui['G'], byt: number): { cs: string; jdi: () => void 
     N = new Map<string, number>();
   for (const u of L) N.set(u.name || u.foe!.cs, (N.get(u.name || u.foe!.cs) || 0) + 1);
   return L.length ? { cs: 'Obsazeno: ' + [...N].map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)).join(', '), jdi: () => napadni(G, L[0]) } : null;
-}
-/** K bytu, který jde rozsvítit. Zazděný se pozná až na místě, pak se jde k dalšímu. */
-export function volnyByt(ui: Ui): Kam | null {
-  const G = ui.G;
-  if (!maDomov(G.c)) return null;
-  // stojí v bytě, kde ještě někdo straší: napřed s ním skoncovat
-  const F0 = G.floor,
-    zde = F0?.room(G.me.x, G.me.z)?.flat,
-    jde = zde ? G.canSettle(F0!.b.id, F0!.sec, F0!.f, zde) : '',
-    vadi = jde === 'Někdo tu je' ? kdoVadi(G, zde!) : null;
-  if (jde === 'ok')
-    return {
-      ic: 'bulb',
-      cs: 'Rozsvítit',
-      t: 'Byt, ve kterém stojíš, je volný. Můžeš v něm rozsvítit.',
-      f: () => {
-        ui.close();
-        ui.settle(zde!);
-      }
-    };
-  if (vadi)
-    return {
-      ic: 'swords',
-      cs: 'Dojít',
-      t: `${vadi.cs}. Dokud tu někdo je, byt nerozsvítíš. Jdeš na něj.`,
-      f: () => {
-        ui.close();
-        vadi.jdi();
-      }
-    };
-  const L = volneByty(G);
-  if (!L.length)
-    return { ic: 'map', cs: 'Plán', t: 'Vedle tebe už volný byt není. Další okna rozsvítíš v domě, který ovládneš.', f: () => ui.map('mesto') };
-  const vynech = new Set<string>(),
-    klic = (q: Volny) => fk(q.b, q.sec, q.f, q.n),
-    kBytu = (q: Volny): void => {
-      const d = G.lvl.doors.find(d => d.kind === 'byt' && d.flat === q.n);
-      if (!d || G.floor!.flat(q.n)?.brick) return (vynech.add(klic(q)), jdi());
-      if (!d.open) return G.atDoor(d);
-      // dveře dokořán: rovnou dovnitř, kde se svítí
-      const r = G.floor!.rooms.filter(r => r.flat === q.n).sort((a, b) => b.cells.length - a.cells.length)[0];
-      G.act(r.cells, false, () => {});
-    },
-    jdi = (): void => {
-      const q = volneByty(G).find(q => !vynech.has(klic(q))),
-        F = G.floor,
-        en = q && G.city.entries.find(e => e.b === q.b && e.sec === q.sec);
-      if (!q || !en) return ui.toast('Poblíž není volný byt', 'door', -1);
-      const nahoru = () => G.naPatro(q.f, false, () => kBytu(q));
-      if (F && F.b.id === q.b && F.sec === q.sec) return nahoru();
-      zvenku(G, () =>
-        G.act(
-          en.out,
-          false,
-          () => {
-            G.enter(en);
-            az(G, () => !!G.floor, nahoru);
-          },
-          true
-        )
-      );
-    };
-  return {
-    ic: 'door',
-    cs: 'Dojít',
-    t: [
-      'Dojdeš k volnému bytu u sebe v domě.',
-      'V nejbližším volném bytě je havěť. Dojdeš ke dveřím.',
-      'Prázdný byt tu není. V tomhle někdo je a sám odtud nepůjde.'
-    ][L[0].r],
-    f: () => {
-      ui.close();
-      jdi();
-    }
-  };
 }
 /** V cizím domě: k neprohledané skříni v otevřeném bytě, jinak ke dveřím dalšího bytu, nakonec o patro výš. */
 function cizByt(ui: Ui): Kam {

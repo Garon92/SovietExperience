@@ -5,6 +5,8 @@ import { WU } from './materials';
 
 /** Kolik lamp umí mlha a vločky prosvítit najednou. */
 export const FOG_LAMPS = 9;
+/** Kolik baterek a světlometů umí při pohledu z očí. */
+export const KUZELU = 3;
 
 /** Světla sdílená mlhou a vločkami. pos.w = dosah, dir = 1 svítí dolů, 0 do všech stran. */
 export const FL = {
@@ -23,29 +25,31 @@ uniform vec2 rng, tA, drift;
 uniform vec4 lP[NL], uRez;
 uniform vec3 lC[NL];
 uniform float lD[NL];
-uniform float dens, vol, floorY, tR, tS, seed;
+uniform float dens, vol, floorY, tR, tS, seed, per;
+uniform vec2 nf;
+uniform vec3 kP[NK], kN[NK], kC[NK], kA[NK];
 
 float mist(vec3 p){
   vec2 q=p.xz*.021+drift*.010, r=p.xz*.067-drift*.017+p.y*.03;
   return texture2D(uNoise,q).r*.62+texture2D(uNoise,r).r*.38;
 }
 void main(){
-  float tE=rng.x+texture2D(tD,v).r*rng.y;
-  vec3 O=cO+cR*(v.x-.5)+cU*(v.y-.5), P=O+cD*tE;
-  float n=smoothstep(.28,.72,mist(P));
+  float z0=texture2D(tD,v).r, tE; vec3 O, dd; if(per>.5){ dd=normalize(cD+cR*(v.x-.5)+cU*(v.y-.5)); O=cO; tE=nf.x*nf.y/(nf.y-z0*(nf.y-nf.x))/dot(dd,cD); } else { dd=cD; O=cO+cR*(v.x-.5)+cU*(v.y-.5); tE=rng.x+z0*rng.y; }
+  vec3 P=O+dd*tE;
+  float n=smoothstep(.28,.72,mist(per>.5?O+dd*min(tE,26.):P));
 
   // přízemní opar: kolik ho paprsek protne, než narazí na povrch
-  float len=max(0.,2.4-max(P.y-floorY,0.))/max(.2,-cD.y);
+  float len; if(per>.5){ float top=floorY+2.4,a_=0.,b_=min(tE,90.); if(abs(dd.y)>1e-4){ float th=(top-O.y)/dd.y; if(dd.y>0.) b_=min(b_,max(th,0.)); else a_=max(0.,th); } else if(O.y>top) b_=0.; len=max(0.,b_-a_)*.42; } else len=max(0.,2.4-max(P.y-floorY,0.))/max(.2,-cD.y);
   float f=(1.-exp(-len*dens*(.10+1.8*n)))*(.22+.78*smoothstep(5.,24.,length(P.xz-eye.xz)));
   vec3 add=fogCol*f;
 
   // lampy: přesný součet rozptýleného světla podél paprsku; hodně lamp u sebe se nasytí
   vec3 lm=vec3(0.);
   for(int i=0;i<NL;i++){
-    float R=lP[i].w; vec3 w=lP[i].xyz-O; float t0=dot(w,cD), h2=dot(w,w)-t0*t0;
+    float R=lP[i].w; vec3 w=lP[i].xyz-O; float t0=dot(w,dd), h2=dot(w,w)-t0*t0;
     if(h2>R*R||lC[i].r+lC[i].g+lC[i].b<=0.) continue;
-    float h=sqrt(h2+.10), a=(atan((tE-t0)/h)-atan(-R/h))/h, s=1.-h2/(R*R); a*=s*s;
-    vec3 cp=O+cD*min(t0,tE), d=(cp-lP[i].xyz)/h;
+    float h=sqrt(h2+.10), a=(atan((tE-t0)/h)-atan(per>.5?max(-R,-t0)/h:-R/h))/h, s=1.-h2/(R*R); a*=s*s;
+    vec3 cp=O+dd*min(t0,tE), d=(cp-lP[i].xyz)/h;
     float cone=mix(1.,smoothstep(.12,.70,-d.y)*.95+.05*smoothstep(1.2,.2,h),lD[i]);
     lm+=lC[i]*max(a,0.)*cone*(.45+1.1*smoothstep(.2,.8,mist(cp*1.7+3.)))*.0105*vol;
   }
@@ -54,12 +58,12 @@ void main(){
 
   // baterka: pár kroků kuželem
   if(tC.r>0.){
-    vec3 w=tP-O; float t0=dot(w,cD), h2=dot(w,w)-t0*t0;
+    vec3 w=tP-O; float t0=dot(w,dd), h2=dot(w,w)-t0*t0;
     if(h2<tR*tR){
       float half_=sqrt(tR*tR-h2), a=max(0.,t0-half_), b=min(tE,t0+half_), st=(b-a)/float(NS);
       float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+seed), sum=0.;
       if(st>0.) for(int i=0;i<NS;i++){
-        vec3 q=O+cD*(a+(float(i)+j)*st)-tP; float r=length(q), c=dot(q/r,tN);
+        vec3 q=O+dd*(a+(float(i)+j)*st)-tP; float r=length(q), c=dot(q/r,tN);
         // uvnitř domu paprsek skončí na obvodové zdi
         vec2 m=q.xz+tP.xz;
         if(uRez.z>uRez.x&&(m.x<uRez.x||m.y<uRez.y||m.x>uRez.z||m.y>uRez.w)) continue;
@@ -67,6 +71,19 @@ void main(){
       }
       add+=tC*sum*st*(.5+n)*.0105*vol;
     }
+  }
+  // baterky a světlomety při pohledu z očí
+  if(per>.5) for(int k=0;k<NK;k++){
+    if(kC[k].r<=0.) continue;
+    float R=kA[k].z; vec3 w=kP[k]-O; float t0=dot(w,dd), h2=dot(w,w)-t0*t0;
+    if(h2>R*R) continue;
+    float half_=sqrt(R*R-h2), a=max(0.,t0-half_), b=min(tE,t0+half_), st=(b-a)/float(NS*2);
+    float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+seed), sum=0.;
+    if(st>0.) for(int i=0;i<NS*2;i++){
+      vec3 q=O+dd*(a+(float(i)+j)*st)-kP[k]; float r=length(q);
+      sum+=smoothstep(kA[k].x,kA[k].y,dot(q/r,kN[k]))*pow(max(0.,1.-r/R),1.4)/(1.+r*r*.022);
+    }
+    add+=kC[k]*sum*st*(.45+n)*.0105*vol;
   }
   gl_FragColor=vec4(add,f);
 }`;
@@ -115,7 +132,7 @@ export class Volum {
         tS: n(99),
         seed: n()
       },
-      { NL: FOG_LAMPS, NS: steps }
+      { NL: FOG_LAMPS, NK: KUZELU, NS: steps }
     );
   }
 

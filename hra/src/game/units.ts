@@ -1,5 +1,5 @@
 // Jednotka = kdokoli, kdo stojí ve světě: hráč, nepřítel, člověk k řeči.
-import { makeActor, Actor, Look, Anim } from '../render/actors';
+import { makeActor, sedne, Actor, Look, Anim } from '../render/actors';
 import type { P2 } from '../world/level';
 import type { Mach, St, Crew } from '../core/state';
 import type { Fx } from '../data/boj';
@@ -41,6 +41,7 @@ export class Unit {
   lure?: P2;
   hurt = 0;
   k = 1;
+  /** síla místa, ze kterého přišel: podle ní bije, mine a stojí za zkušenosti */ D?: number;
   elite = 0;
   name = '';
   /** účinky v boji: kolik kol ještě */ fx: Partial<Record<Fx, number>> = {};
@@ -75,7 +76,10 @@ export class Unit {
     /** jde do domu: 1 cestou, 2 páčí dveře */ dum?: number;
     /** už začal vybírat sklad */ kutal?: boolean;
     /** stroje, ke kterým se nedostane */ ne?: Set<number>;
+    /** zvěd: u kolikátého stanoviště je; 1 = jde tam, 2 = kouká */ kolo?: number;
+    ceka?: number;
   };
+  /** patří k hlasu z rádia */ hlas?: string;
   /** hlídač stojí na téhle věži */ vez?: Mach;
   constructor(
     public id: string,
@@ -182,7 +186,7 @@ export class Unit {
   goto(p: P2[]) {
     if (SPD.sim && p.length === 1) return this.at(p[0][0], p[0][1]);
     this.path = p;
-    if (p.length && (this.cin === 'sit' || this.cin === 'spi')) {
+    if (p.length && (this.cin === 'sit' || this.cin === 'spi' || sedne(this.cin))) {
       this.cin = undefined;
       this.dy = 0;
     }
@@ -198,7 +202,7 @@ export class Unit {
         this.dy +
         (this.cin === 'spi' || this.st === 'mrtvy' || (this.a.look.kind !== 'clovek' && this.a.look.kind !== 'najemnik')
           ? 0.9
-          : this.st === 'sedi' || this.cin === 'sit'
+          : this.st === 'sedi' || this.cin === 'sit' || sedne(this.cin)
             ? 1.45
             : 2.0),
       this.pz

@@ -1,4 +1,4 @@
-// Autoplac: moje auta, vraky, co je na prodej. Oprava, vylepšení, náklad, odtah.
+// Autoplac: moje auta, vraky, co je na prodej a co jde postavit. Oprava, vylepšení, náklad, odtah.
 import { maDomov } from '../game/svet';
 import type { Ui } from './ui';
 import { S, it, um, clamp } from '../core/state';
@@ -8,40 +8,45 @@ import { MESTO } from '../data/cities';
 import { AUT, VYL, VylD } from '../data/auta';
 import * as O from '../game/obchod';
 import * as D from '../game/doprava';
+import { dilaTu, zalozDilo } from '../game/krajove';
+import type { Dilo } from '../data/krajove';
 import { T } from './rozhovor';
 import { misto } from '../data/mista';
 import { DOV } from '../data/postava';
 const cz = O.cz;
 export const GARCSS = `
 .gar{width:min(1200px,95vw);height:min(86vh,760px);display:grid;grid-template-rows:auto 1fr;gap:9px}.gar .plate{margin:0;display:flex;align-items:center;gap:14px;padding-right:46px}.gar .plate b{font-size:23px}.gar .plate span{margin-left:auto;font:400 19px 'Russo One'}
-.gar .tl{display:grid;grid-template-columns:1fr 372px;gap:10px;min-height:0}.gar .lst{overflow:auto;padding:6px 12px 12px}.gar .lst h4{font:400 17px 'Russo One';color:#3a2a10;margin:10px 0 7px;display:flex;gap:8px;align-items:center}.gar .lst h4 i{font:14px 'PT Mono';color:#6b5227;font-style:normal}
+.gar .tl{display:grid;grid-template-columns:1fr 372px;gap:10px;min-height:0}.gar .lst{overflow:auto;padding:6px 12px 12px}.gar .lst h4{font:400 17px 'Russo One';color:var(--t2);margin:10px 0 7px;display:flex;gap:8px;align-items:center}.gar .lst h4 i{font:14px 'PT Mono';color:var(--t2);font-style:normal}
 .gar .mr{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:9px}
-.akr{position:relative;border-radius:4px;overflow:hidden;background:linear-gradient(#33302a,#1b1913);box-shadow:inset 0 0 0 1px #6b572f,0 2px 5px #0007;text-align:left;color:#e6d9ae;padding:0;display:block;width:100%}.akr:hover{filter:brightness(1.13)}.akr.on{box-shadow:inset 0 0 0 2.5px #e2c26a,0 2px 7px #000a}
-.akr .aft{height:112px;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 70%,#6a5d3d,#2a261c 72%);color:#0d0b07;font-size:66px}.akr .aim{height:112px;aspect-ratio:1.6}.akr b{display:block;font:400 16px 'Russo One';padding:6px 10px 0}.akr .rd{display:flex;gap:4px 9px;padding:3px 10px 8px;font:14px 'PT Mono';letter-spacing:-.3px;color:#b9ab80;white-space:nowrap}.akr .rd span{display:inline-flex;gap:4px;align-items:center}.akr .rd svg{font-size:16px;color:#d9b45a}
-.akr .ce{position:absolute;right:7px;top:7px;background:#e9dcb4;color:#2a1c0a;font:400 15px 'Russo One';padding:3px 8px;border-radius:3px;box-shadow:0 1px 3px #000a}.akr .ce.m{background:#a3301c;color:#ffe6d2}.akr .sv{position:absolute;left:0;bottom:0;height:4px;background:#7f9a34}
-.gar .bok{overflow:auto;border-radius:4px;padding:12px 14px}.gar .bok .aim{width:100%;height:auto;aspect-ratio:1.6;max-height:196px}.gar .bok .aft{height:170px;display:flex;align-items:center;justify-content:center;border-radius:4px;background:radial-gradient(ellipse at 50% 72%,#7b6b46,#25221a 74%);font-size:98px;color:#0d0b07;overflow:hidden}
-.gar .bok h3{font-size:22px;margin:9px 0 1px}.gar .bok p{font:16px 'PT Sans Narrow';color:#bcae83;margin:0 0 8px}.gar .fk{display:grid;grid-template-columns:auto auto;gap:3px 12px;margin-bottom:9px}.gar .fk div{white-space:nowrap;letter-spacing:-.3px;display:flex;gap:6px;align-items:center;font:15.5px 'PT Mono';color:#d8caa0;border-bottom:1px solid #6b6a4e55;padding:4px 0;cursor:help}.gar .fk svg{color:#d9b45a;font-size:19px;flex:none}.gar .fk b{margin-left:auto;font:inherit;color:#f3e7c0}.gar .fk .z b{color:#ff9a7a}
-.gar .slt{display:flex;gap:6px;margin:4px 0 9px;align-items:center}.gar .slt:empty{display:none}.gar .slt button{width:52px;height:52px;border-radius:3px;background:#0f120cbb;box-shadow:inset 0 0 0 1px #4a5040;color:#6d7058;font-size:26px;display:flex;align-items:center;justify-content:center}.gar .slt button.no{width:auto;height:40px;padding:0 13px;font:400 14px 'Russo One';color:#cdbf95;gap:7px}.gar .slt button.no .i{font-size:17px}.gar .slt button.no.on{color:#e2c26a;box-shadow:inset 0 0 0 1px #b48f45}.gar .slt button.m{color:#e2c26a;background:#3b3016;box-shadow:inset 0 0 0 1px #b48f38}.gar .slt button.no{color:#8a8a6a}.gar .slt button:not(.m):hover{color:#e2c26a}
-.gar .vyl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 9px}.gar .vyl button{height:62px;border-radius:3px;background:#0f120cbb;box-shadow:inset 0 0 0 1px #4a5040;color:#cdbf95;font:400 12px 'Russo One';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px;line-height:1.05}.gar .vyl button svg{font-size:24px;color:#e2c26a}.gar .vyl button.ne{opacity:.45}
-.gar .dl{display:flex;flex-wrap:wrap;gap:6px 9px;margin:2px 0 10px}.gar .dl span{display:inline-flex;gap:5px;align-items:center;font:15.5px 'PT Mono';color:#d8caa0;cursor:help}.gar .dl .im{width:32px;height:32px}.gar .dl .z{color:#ff9a7a}.gar .bts{display:flex;gap:8px;flex-wrap:wrap}.gar .bts .bt{flex:1 1 40%}.gar .jma{display:flex;align-items:center;gap:9px}.gar .jma button{font-size:18px;color:#8f835c;display:flex}.gar .jma button:hover{color:#f0dfa8}.gar .jma input{width:100%;font:400 20px 'Russo One';color:#f0e2b4;background:#0d0f0b;border:0;border-radius:3px;padding:4px 9px;box-shadow:inset 0 0 0 1px #6b705c;user-select:text}
-.gar .jin{display:flex;gap:8px;flex-wrap:wrap}.gar .jin span{display:inline-flex;gap:7px;align-items:center;background:#2a211322;box-shadow:inset 0 0 0 1px #6b572f88;border-radius:3px;padding:5px 9px;font:15px 'PT Mono';color:#3a2a10;cursor:help}
-.gar.sam{width:min(1000px,95vw);height:min(78vh,620px)}.gar.sam .vel{border-radius:4px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 66%,#8a7850,#2a261c 74%);box-shadow:inset 0 0 60px #000a}.gar.sam .vel .aim{width:100%;height:auto;aspect-ratio:1.6}.gar.sam .bok>.aft{display:none}
+.akr{position:relative;border-radius:4px;overflow:hidden;background:var(--kar);box-shadow:inset 0 0 0 1px var(--l3),0 2px 5px #0007;text-align:left;color:var(--t1);padding:0;display:block;width:100%}.akr:hover{filter:brightness(1.13)}.akr.on{box-shadow:inset 0 0 0 2.5px #e2c26a,0 2px 7px #000a}
+.akr .aft{height:112px;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 70%,#6a5d3d,var(--p3) 72%);color:var(--t1);font-size:66px}.akr .aim{height:112px;aspect-ratio:1.6}.akr b{display:block;font:400 16px 'Russo One';padding:6px 10px 0}.akr .rd{display:flex;gap:4px 9px;padding:3px 10px 8px;font:14px 'PT Mono';letter-spacing:-.3px;color:var(--t2);white-space:nowrap}.akr .rd span{display:inline-flex;gap:4px;align-items:center}.akr .rd svg{font-size:16px;color:var(--zar)}
+.akr .ce{position:absolute;right:7px;top:7px;background:var(--p3);color:var(--t1);font:400 15px 'Russo One';padding:3px 8px;border-radius:3px;box-shadow:0 1px 3px #000a}.akr .ce.m{background:#a3301c;color:var(--t0)}.akr .sv{position:absolute;left:0;bottom:0;height:4px;background:#7f9a34}
+.gar .bok{overflow:auto;border-radius:4px;padding:12px 14px}.gar .bok .aim{width:100%;height:auto;aspect-ratio:1.6;max-height:196px}.gar .bok .aft{height:170px;display:flex;align-items:center;justify-content:center;border-radius:4px;background:radial-gradient(ellipse at 50% 72%,#7b6b46,var(--p3) 74%);font-size:98px;color:var(--t1);overflow:hidden}
+.gar .bok h3{font-size:22px;margin:9px 0 1px}.gar .bok p{font:16px 'PT Sans Narrow';color:var(--t2);margin:0 0 8px}.gar .fk{display:grid;grid-template-columns:auto auto;gap:3px 12px;margin-bottom:9px}.gar .fk div{white-space:nowrap;letter-spacing:-.3px;display:flex;gap:6px;align-items:center;font:15.5px 'PT Mono';color:var(--t2);border-bottom:1px solid #7a653655;padding:4px 0;cursor:help}.gar .fk svg{color:var(--zar);font-size:19px;flex:none}.gar .fk b{margin-left:auto;font:inherit;color:var(--t1)}.gar .fk .z b{color:var(--zle)}
+.gar .slt{display:flex;gap:6px;margin:4px 0 9px;align-items:center}.gar .slt:empty{display:none}.gar .slt button,.gar .slt .m{width:52px;height:52px;border-radius:3px;background:#14130ebb;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t3);font-size:26px;display:flex;align-items:center;justify-content:center}.gar .slt button.no{width:auto;height:40px;padding:0 13px;font:400 14px 'Russo One';color:var(--t2);gap:7px}.gar .slt button.no .i{font-size:17px}.gar .slt button.no.on{color:var(--zar);box-shadow:inset 0 0 0 1px #b48f45}.gar .slt .m{color:var(--zar);background:var(--p4);box-shadow:inset 0 0 0 1px #b48f38}.gar .slt button.no{color:var(--t3)}.gar .slt button:hover{color:var(--zar)}
+.gar .vyl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 9px}.gar .vyl button{height:62px;border-radius:3px;background:#14130ebb;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font:400 12px 'Russo One';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px;line-height:1.05}.gar .vyl button svg{font-size:24px;color:var(--zar)}.gar .vyl button.ne{opacity:.45}
+.gar .dl{display:flex;flex-wrap:wrap;gap:6px 9px;margin:2px 0 10px}.gar .dl span{display:inline-flex;gap:5px;align-items:center;font:15.5px 'PT Mono';color:var(--t2);cursor:help}.gar .dl .im{width:32px;height:32px}.gar .dl .z{color:var(--zle)}.gar .bts{display:flex;gap:8px;flex-wrap:wrap}.gar .bts .bt{flex:1 1 40%}.gar .jma{display:flex;align-items:center;gap:9px}.gar .jma button{font-size:18px;color:var(--t3);display:flex}.gar .jma button:hover{color:var(--t1)}.gar .jma input{width:100%;font:400 20px 'Russo One';color:var(--t1);background:var(--p0);border:0;border-radius:3px;padding:4px 9px;box-shadow:inset 0 0 0 1px var(--l3);user-select:text}
+.gar .stv{font:400 14px 'Russo One';color:var(--t3);margin:4px 0 2px}.gar .jin{display:flex;gap:8px;flex-wrap:wrap}.gar .jin span{display:inline-flex;gap:7px;align-items:center;background:var(--kar2);box-shadow:inset 0 0 0 1px #7a653688;border-radius:3px;padding:5px 9px;font:15px 'PT Mono';color:var(--t2);cursor:help}
+.gar.sam{width:min(1000px,95vw);height:min(78vh,620px)}.gar.sam .vel{border-radius:4px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 66%,var(--p2),var(--p3) 74%);box-shadow:inset 0 0 60px #000a}.gar.sam .vel .aim{width:100%;height:auto;aspect-ratio:1.6}.gar.sam .bok>.aft{display:none}
 @media(max-width:900px){.gar .tl{grid-template-columns:1fr;overflow:auto}}
 `;
-type Co = { d: 'moje' | 'vrak'; a: O.Auto } | { d: 'prodej'; n: D.NabA };
+type Co = { d: 'moje' | 'vrak'; a: O.Auto } | { d: 'prodej'; n: D.NabA } | { d: 'stavba'; s: Dilo } | { d: 'postav'; t: string };
 export function garaz(ui: Ui, kdo?: string) {
   const G = ui.G,
     w = ui.win('gar', '<div class="gar"></div>', {}),
     e = w.querySelector('.gar') as HTMLElement;
   // přímo u auta: jen ono samo, kupovat a prodávat se chodí na autoplac
-  const sam = !!kdo;
+  const sam = !!kdo && !kdo.startsWith('st:');
   if (!sam) audio.scene('trade');
   let vyb: string | null = kdo || null,
     vyl = false,
     /** zrovna se přepisuje jméno auta */ jmeno = false;
   const najdi = (): Co | null => {
+    const s = dilaTu().find(d => 'st:' + d.t === vyb);
+    if (s) return { d: 'stavba', s };
     const a = ((S.auta || []) as O.Auto[]).find(x => x.id === vyb);
     if (a) return { d: a.vrak ? 'vrak' : 'moje', a };
+    if (vyb?.startsWith('stav:')) return { d: 'postav', t: vyb.slice(5) };
     const n = D.nabidkaAut().find(x => x.id === vyb);
     return n ? { d: 'prodej', n } : null;
   };
@@ -85,11 +90,22 @@ export function garaz(ui: Ui, kdo?: string) {
   const bok = () => {
     const c = najdi();
     if (!c) return `<p style="text-align:center;padding:60px 10px">Vyber auto.</p>`;
+    if (c.d === 'stavba') {
+      const s = c.s,
+        A = AUT[s.t],
+        L = [...s.kos, ...s.dil];
+      return `<div class="aft">${autoIm(s.t, true)}</div><h3>${s.cs}</h3><p>${s.p}</p>${fakta(s.t, 97, s.up || [])}<h4 class="stv">Kostra</h4>${dily(s.kos)}<h4 class="stv">Potom ještě</h4>${dily(s.dil)}
+      <div class="bts"><button class="bt" data-zaloz ${staci(s.kos) ? '' : 'disabled'} ${T(
+        'Založit kostru',
+        staci(s.kos) ? `Bude stát venku a dodělá se jako vrak: ${A.cs.toLowerCase()} od prvního šroubu.` : 'Na kostru ještě něco chybí.',
+        [['celkem druhů', L.length]]
+      )}>${ic('hammer')}Založit kostru</button></div>`;
+    }
     if (c.d === 'prodej') {
       const n = c.n,
         A = AUT[n.t],
         vi = n.vada && D.vidiVadu();
-      return `<div class="aft">${autoIm(n.t, false)}</div><h3>${A.cs}</h3><p>${A.t}</p>${fakta(n.t, vi ? n.st - n.vada! : n.st, n.up)}${n.up.length ? `<div class="slt">${n.up.map(u => `<button class="m" ${T(VYL[u].cs, VYL[u].t)}>${ic(VYL[u].ic)}</button>`).join('')}</div>` : ''}${vi ? `<p style="color:#ff9a7a">${ic('x')} Prodavač lže. Je to o ${n.vada} % horší.</p>` : ''}
+      return `<div class="aft">${autoIm(n.t, false)}</div><h3>${A.cs}</h3><p>${A.t}</p>${fakta(n.t, vi ? n.st - n.vada! : n.st, n.up)}${n.up.length ? `<div class="slt">${n.up.map(u => `<span class="m" ${T(VYL[u].cs, VYL[u].t)}>${ic(VYL[u].ic)}</span>`).join('')}</div>` : ''}${vi ? `<p style="color:var(--zle)">${ic('x')} Prodavač lže. Je to o ${n.vada} % horší.</p>` : ''}
       <div class="bts"><button class="bt" data-koup ${O.naUctu() >= n.cena ? '' : 'disabled '}${T(
         'Koupit',
         O.naUctu() >= n.cena ? 'Auto bude hned tvoje.' : 'Na tohle nemáš.',
@@ -98,6 +114,13 @@ export function garaz(ui: Ui, kdo?: string) {
           ['máš', O.hotove(O.naUctu()), O.naUctu() >= n.cena ? 1 : -1]
         ]
       )}>${ic('coin')}Koupit ${cz(n.cena)}${O.smena() ? '' : ' ₽'}</button></div>`;
+    }
+    if (c.d === 'postav') {
+      const A = AUT[c.t],
+        L = D.cenaStavby(A),
+        ok = staci(L);
+      return `<div class="aft">${autoIm(c.t, false)}</div><h3>${A.cs}</h3><p>${A.t}</p>${fakta(c.t, D.stavPoStavbe(), [])}${dily(L)}
+      <div class="bts"><button class="bt" data-stav ${ok ? '' : 'disabled'} ${T('Postavit', ok ? 'Bude hned tvoje a postaví se na kolej u nádraží.' : 'Chybí díly. Které, je vidět nahoře.', [['zabere', D.hodinStavby(A) + ' h']])}>${ic('hammer')}Postavit</button></div>`;
     }
     const a = c.a,
       A = AUT[a.t];
@@ -123,7 +146,7 @@ export function garaz(ui: Ui, kdo?: string) {
     }
     const n = D.cenaOpravy(a),
       m = O.poRuce('soucastky'),
-      sl = a.up.map(u => `<button class="m" ${T(VYL[u].cs, VYL[u].t)}>${ic(VYL[u].ic)}</button>`);
+      sl = a.up.map(u => `<span class="m" ${T(VYL[u].cs, VYL[u].t)}>${ic(VYL[u].ic)}</span>`);
     // na autě je místo pro tři úpravy
     if (a.up.length < 3 && D.vylPro(a).length)
       sl.push(
@@ -174,10 +197,12 @@ export function garaz(ui: Ui, kdo?: string) {
     const M = O.autaTu(),
       V = D.vrakyTu(),
       N = D.nabidkaAut(),
-      jinde = ((S.auta || []) as O.Auto[]).filter(a => !a.vrak && (a.kde !== S.city || a.trasa));
+      jinde = ((S.auta || []) as O.Auto[]).filter(a => !a.vrak && (a.kde !== S.city || a.trasa)),
+      B = dilaTu(),
+      B1 = D.stavitelna();
     if (sam) {
       const c = najdi();
-      if (!c || c.d === 'prodej') return ui.close();
+      if (!c || c.d === 'prodej' || c.d === 'stavba' || c.d === 'postav') return ui.close();
       e.classList.add('sam');
       e.innerHTML = `<div class="plate"><b>${c.d === 'vrak' ? 'VRAK' : 'MOJE AUTO'}</b></div><div class="tl"><div class="vel">${autoIm(c.a.t, c.d === 'vrak')}</div><div class="bok dk">${bok()}</div></div>`;
       return;
@@ -186,7 +211,12 @@ export function garaz(ui: Ui, kdo?: string) {
     e.innerHTML = `<div class="plate"><b>AUTOPLAC ${misto(S.city)!.cs.toUpperCase()}</b><span ${O.smena() ? T('Věc za věc', 'Dokud město nesvítí, rubly tu neberou. Co prodáš, za to si něco vybereš.') : ''}>${O.smena() ? 'rubly neberou · máš u nich ' + O.hotove(O.naUctu()) : O.hotove(O.naUctu()) + ' ₽'}</span></div>
     <div class="tl"><div class="lst pp">${M.length ? `<h4>Moje</h4><div class="mr">${M.map(a => karta(a.id, a.t, a.st, a.up, false, a.nak.length ? 'naloženo' : '', false, O.autoJm(a))).join('')}</div>` : ''}
     ${V.length ? `<h4>Vraky<i>spravíš, je tvoje</i></h4><div class="mr">${V.map(a => karta(a.id, a.t, a.st, a.up, true, O.autaTu().some(x => x.id === a.vlek) ? 'na laně' : 'vrak', true)).join('')}</div>` : ''}
-    <h4>Na prodej<i>za ${dni(D.dalsiAuta())} jiné</i></h4>${N.length ? `<div class="mr">${N.map(n => karta(n.id, n.t, n.st, n.up, false, cz(n.cena) + ' ₽')).join('')}</div>` : '<p style="color:#5d4a24">Dneska nikdo neprodává.</p>'}
+    ${
+      B.length + B1.length
+        ? `<h4>Postavit<i>z tvého materiálu</i></h4><div class="mr">${B1.map(d => karta('stav:' + d.id, d.id, D.stavPoStavbe(), [], false, staci(D.cenaStavby(d)) ? 'máš na to' : '')).join('')}${B.map(d => karta('st:' + d.t, d.t, staci(d.kos) ? 60 : 5, [], true, staci(d.kos) ? 'kostra' : '', false, d.cs)).join('')}</div>`
+        : ''
+    }
+    <h4>Na prodej<i>za ${dni(D.dalsiAuta())} jiné</i></h4>${N.length ? `<div class="mr">${N.map(n => karta(n.id, n.t, n.st, n.up, false, cz(n.cena) + ' ₽')).join('')}</div>` : '<p style="color:var(--t2)">Dneska nikdo neprodává.</p>'}
     ${
       jinde.length
         ? `<h4>Jinde</h4><div class="jin">${jinde
@@ -236,7 +266,18 @@ export function garaz(ui: Ui, kdo?: string) {
       G.save();
       return kresli();
     }
-    if (c.d === 'prodej') return;
+    if (c.d === 'postav') {
+      if (q.stav === undefined) return;
+      const r = D.postavVozidlo(G, c.t);
+      if (r === 'ok') vyb = S.auta![S.auta!.length - 1].id;
+      return hotovo(r, `${AUT[c.t].cs}: hotovo`, AUT[c.t].ic, 'svar');
+    }
+    if (q.zaloz !== undefined && c.d === 'stavba') {
+      const r = zalozDilo(G, c.s);
+      if (r === 'ok') vyb = S.auta![S.auta!.length - 1].id;
+      return hotovo(r, `${c.s.cs}: kostra stojí venku`, 'hammer');
+    }
+    if (c.d === 'prodej' || c.d === 'stavba') return;
     if (q.vrak !== undefined) return hotovo(D.opravVrak(G, c.a), `${O.autoJm(c.a)} zase jede`, AUT[c.a.t].ic, 'motor');
     if (q.vlek !== undefined) {
       if (O.autaTu().some(x => x.id === c.a.vlek)) delete c.a.vlek;

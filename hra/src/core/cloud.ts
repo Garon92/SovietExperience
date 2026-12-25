@@ -41,7 +41,7 @@ export async function cloudOpen(C: any = (globalThis as any).claude): Promise<Sa
     const [db, user] = await Promise.all([C.use('db'), C.use('user')]),
       id = db && user ? await user.id() : null;
     if (!id) return null;
-    ref = db.doc(`data/users/${id}/hra`);
+    ref = db.doc(`data/users/${id}/hra4`);
     return await new Promise<Save | null>(res => {
       let first = true;
       ref.onSnapshot(
@@ -104,10 +104,13 @@ hook.saved = () => {
   dirty = true;
   if (performance.now() - sent > 12000) void cloudFlush();
 };
-setInterval(() => {
-  if (dirty && performance.now() - sent > 12000) void cloudFlush();
-}, 4000);
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) setTimeout(() => void cloudFlush(), 60);
-});
-addEventListener('pagehide', () => void cloudFlush());
+// zkoušky pravidel běží bez stránky a není kam ukládat
+if (typeof document !== 'undefined') {
+  setInterval(() => {
+    if (dirty && performance.now() - sent > 12000) void cloudFlush();
+  }, 4000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) setTimeout(() => void cloudFlush(), 60);
+  });
+  addEventListener('pagehide', () => void cloudFlush());
+}

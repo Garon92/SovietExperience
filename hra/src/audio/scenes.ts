@@ -2,10 +2,11 @@
 import { rng, type Rng } from '../core/rng';
 import type { Drum } from './bank';
 import { db, midi, mtof } from './dsp';
-import { type Engine, type Ev, Pad, type Par, podhlas, Scn } from './engine';
-import type { Bic, Dil, Kraj } from './kraje';
+import { type Engine, type Ev, mono, Pad, type Par, podhlas, Scn } from './engine';
+import { type Bic, type Dil, type Kraj, kraj } from './kraje';
 import * as S from './score';
 import type { Ch, CN, Line, Nt } from './score';
+import { cinkot, ZNELKA } from './vlny';
 
 export type Hit = (t: number, v: number) => void;
 const tones = (s: string) => s.split(' ').map(midi);
@@ -22,7 +23,7 @@ export const po = (ch: Ch[][], bar: number, f: (c: Ch, s: number, d: number, b: 
 /** Vzorek psaný na 16 kroků → takt kraje: valčík vynechá druhou dobu, šestiosminový konce půlek. */
 export const takt = (t: string, K: Kraj) =>
   K.bar === 16 || t.length <= 12 ? t : K.doby.length === 2 ? t.slice(0, 6) + t.slice(8, 14) : t.slice(0, 4) + t.slice(8, 16);
-export const doTaktu = (q: number, K: Kraj) =>
+const doTaktu = (q: number, K: Kraj) =>
   K.bar === 16 ? q : K.doby.length === 2 ? (q % 8 < 6 ? (q >> 3) * 6 + (q % 8) : -1) : q < 4 ? q : q > 7 ? q - 4 : -1;
 /** Drnkání psané znaky: číslo = tón akordu, (024) = víc najednou, tečka = nic. */
 export const figura = (t: string) => [...t.matchAll(/\((\d+)\)|(\d)|\./g)].map(m => [...(m[1] || m[2] || '')].map(Number));
@@ -55,11 +56,11 @@ export const cely = (ch: Ch[][], bar: number) => {
 };
 
 /** Útržky témat kraje (jednotlivé fráze), ze kterých si ulice a mezihry skládají ozvěny. */
-export type Utr = { n: Nt[]; len: number };
+export type Utr = { n: Nt[]; len: number; /** ze kterého dílu je */ z: string };
 const utr: Record<string, Utr[]> = {};
 export function utrzky(K: Kraj): Utr[] {
   if (utr[K.id]) return utr[K.id];
-  const o: Utr[] = K.id === 'sever' ? Object.values(S.FRAG) : [];
+  const o: Utr[] = K.id === 'sever' ? Object.values(S.FRAG).map(f => ({ ...f, z: 'F' })) : [];
   for (const k of ['M', 'A', 'B', 'K', 'Z']) {
     let p: Nt[] = [];
     for (const x of K.D[k]?.lead.n || []) {
@@ -68,7 +69,7 @@ export function utrzky(K: Kraj): Utr[] {
       if (p.length > 2 && p.length < 8 && !(K.id === 'sever' && k !== 'Z' && k !== 'K')) {
         const s = p[0].s,
           n = p.map((y, i) => ({ ...y, s: y.s - s, d: i === p.length - 1 ? y.d + 4 : y.d }));
-        o.push({ n, len: n[n.length - 1].s + n[n.length - 1].d });
+        o.push({ n, len: n[n.length - 1].s + n[n.length - 1].d, z: k });
       }
       p = [];
     }
@@ -105,6 +106,12 @@ export const vyber = (r: Rng, F: Utr[], at: number, cells: Cell[], uz: Map<Utr, 
   uz.set(best.f, (uz.get(best.f) || 0) + 1);
   return best;
 };
+/** Tón složený po oktávách do polohy. */
+export const slozit = (m: number, lo: number, hi: number) => {
+  while (m < lo) m += 12;
+  while (m > hi) m -= 12;
+  return m;
+};
 /** Bicí kraje podle tabulky: vzorek se vybírá znovu pro každý takt. */
 export const bici = (P: Plan, s: number, B: Bic[], K: Kraj, hit: (n: Drum, g: number, pan: number, rt: number) => Hit, bez: string[] = []) => {
   for (const [n, p, g, pan = 0, rt = 1] of B) {
@@ -127,7 +134,7 @@ export const cink = (s: Scn, out: AudioNode, n: string, m: number, t: number, v:
   if (s.e.bank.ok('brum ' + m)) s.shot(out, s.e.bank.get('brum ' + m), t, v, 2 ** ((s.zb - 39) / 12), pan);
 };
 /** Pískavé hlasy v dlouhých tónech trčí, jazýček se ztrácí: čím je v klidné hudbě vynásobit. */
-const klidne = (n: string) => ({ teremin: 0.72, hvizd: 0.72, flet: 0.78, jazycek: 1.25 })[n] || 1;
+export const klidne = (n: string) => ({ teremin: 0.72, hvizd: 0.72, flet: 0.78, jazycek: 1.25 })[n] || 1;
 /** Ozdoby kraje: buben z dálky, rozeseté tóny akordu, kousek figury. `hust` = kolikrát častěji. */
 const ozdoby = (s: Scn, P: Plan, cells: Cell[], bars: number, out: AudioNode, g = 1, hust = 1) => {
   const { K } = s,
@@ -184,7 +191,7 @@ export class Title extends Scn {
     this.padD = e.g();
     this.padD.connect(L.pad);
     this.pf = this.lp24(240, 1);
-    this.pf.out.connect(this.chorus(this.padD, { wet: 0.42, dry: 0.8 }));
+    this.pf.out.connect(this.chorus(this.padD, { wet: 0.84, dry: 0.8 }));
     this.pad = new Pad(this, this.pf.in, 'warm');
     const sf = e.flt('highpass', 480, 0.7);
     sf.connect(L.str);
@@ -193,14 +200,14 @@ export class Title extends Scn {
     this.bassD.connect(L.bass);
     this.af = this.lp24(700, 1.1);
     this.af.out.connect(L.arp);
-    this.af.out.connect(this.echo(L.arp, d3, 0.42, 0.5, 2800));
+    this.af.out.connect(this.echo(L.arp, d3, 0.42, 1.0, 2800));
     this.lfo(0.061, [this.pf.det[0], 420], [this.pf.det[1], 420], [this.af.det[0], -500], [this.af.det[1], -500]);
     this.lead = e.g();
     this.lead.connect(L.lead);
     this.lead.connect(this.echo(L.lead, d3, 0.34, 0.3, 2400, 420));
     this.bell = e.g();
     this.bell.connect(L.bell);
-    this.bell.connect(this.echo(L.bell, d3, 0.5, 0.5, 3000));
+    this.bell.connect(this.echo(L.bell, d3, 0.5, 1.0, 3000));
   }
   begin(t: number) {
     this.loop(this.bus.hiss, this.e.bank.hiss(), t, 1, 0.4);
@@ -451,6 +458,8 @@ class Works {
       d3 = s.sd * 3;
     this.f = s.lp24(wall ? 420 : 5200, wall ? 1 : 0.7);
     g.connect(this.f.in);
+    // přes zeď není odkud kam
+    if (wall) mono(g).gain.value = 1.25;
     this.f.out.connect(s.dry);
     this.f.out.connect(e.g(wall ? 0.35 : 0.24)).connect(s.wet);
     this.mix = wall
@@ -460,7 +469,6 @@ class Works {
           belt: [1, 1, 0.2],
           pipe: [0.17, 2, 0.2],
           fbass: [0.4, 2, 0.1],
-          fstr: [1, 3, 0],
           flead: [0.5, 3, 0],
           fkit: [0.36, 3, 0]
         }
@@ -477,17 +485,18 @@ class Works {
           fkit: [0.47, 3, 0]
         };
     this.L = s.desk(Object.fromEntries(Object.keys(this.mix).map(k => [k, [0]])), g);
-    const sf = e.flt('highpass', wall ? 120 : 420, 0.7);
-    sf.connect(this.L.fstr);
-    this.str = new Pad(s, sf, 'str', wall ? 0 : 12);
     this.bd = e.g();
     this.bd.connect(this.L.fbass);
     this.ld = e.g();
     this.ld.connect(this.L.flead);
+    // smyčce by se přes zeď jen rozmazaly do hučení, doma je zastoupí pozadí písně
     if (!wall) {
+      const sf = e.flt('highpass', 420, 0.7);
+      sf.connect(this.L.fstr);
+      this.str = new Pad(s, sf, 'str', 12);
       this.ai = e.g();
       this.ai.connect(this.L.farp);
-      this.ai.connect(s.echo(this.L.farp, d3, 0.42, 0.5, 2800));
+      this.ai.connect(s.echo(this.L.farp, d3, 0.42, 1.0, 2800));
       this.ld.connect(s.echo(this.L.flead, d3, 0.34, 0.3, 2400, 420));
     }
   }
@@ -536,7 +545,7 @@ class Works {
         (n: number, pn: number): Hit =>
         (t, v) => {
           const q = v > 0.5 ? n : 0;
-          if (this.on(1) && B.ok('fx belt ' + q)) s.shot(L.belt, B.fx('belt', q), t, v, W ? 0.5 : 1, pn);
+          if (this.on(1) && B.ok('fx belt ' + q)) s.shot(L.belt, B.fx('belt', q), t, v, W ? 0.5 : 1, W ? 0 : pn);
         },
       pipe = (out: AudioNode, m: number, t: number, v: number, pn = 0) => {
         if (B.ok('pipe ' + Math.round(m / 3) * 3)) {
@@ -666,14 +675,9 @@ class Works {
         }
       }
     }
-    for (const { c, s: q, l } of cells)
-      P.add(
-        q,
-        t => (this.on(3) ? this.str.chord(this.str.can(c.p.slice(W ? -2 : -3)), t, 0.05, 0.9, 1.2) : this.str.off(t)),
-        'fstr',
-        c.p.slice(W ? -2 : -3),
-        l
-      );
+    if (!W)
+      for (const { c, s: q, l } of cells)
+        P.add(q, t => (this.on(3) ? this.str.chord(this.str.can(c.p.slice(-3)), t, 0.05, 0.9, 1.2) : this.str.off(t)), 'fstr', c.p.slice(-3), l);
     if (lead)
       if (o.ring)
         for (const n of lead.n)
@@ -737,7 +741,9 @@ const FORMY = [
   'M3r B1 K1 A1h',
   'A1s M1h B2 -r'
 ];
-export class Home extends Scn {
+/** Místní kapela: témata kraje na jeho nástroje. Doma je z ní jedna sloka písně (domov.ts), na cestě hraje celou dobu. */
+export class Kapela extends Scn {
+  mizi = 'lead drums arp sbor bass,flead,fkit,fstr pad,press,belt,pipe,fbass dyn';
   pad: Pad;
   sbor: Pad;
   pf;
@@ -749,9 +755,9 @@ export class Home extends Scn {
   base: Record<string, number>;
   fac: Works;
   uz = new Map<Utr, number>();
-  /** `i` = které tempo z tabulky kraje (0 doma, 5 na cestě). */
-  constructor(e: Engine, p: Par, i = 0) {
-    super(e, p, e.kr.bpm[i], (i ? 0.58 : 0.7) * dor(e, i && 6));
+  /** `i` = které tempo z tabulky kraje (0 doma, 5 na cestě). Ozvěny se ladí podle tempa, proto se musí znát hned. */
+  constructor(e: Engine, p: Par, i = 0, bpm = e.kr.bpm[i]) {
+    super(e, p, bpm, (i ? 0.55 : 0.7) * dor(e, i && 6));
     const K = this.K;
     this.swing = K.sw ?? 0.12;
     this.pick = 4;
@@ -768,7 +774,7 @@ export class Home extends Scn {
     this.base = Object.fromEntries(Object.entries(L).map(([k, g]) => [k, g.gain.value]));
     for (const k in L) L[k as keyof typeof L].gain.value = 0;
     this.pf = this.lp24(420, 0.9);
-    this.pf.out.connect(this.chorus(L.pad, { wet: 0.4, dry: 0.8, f: 0.32 }));
+    this.pf.out.connect(this.chorus(L.pad, { wet: 0.8, dry: 0.8, f: 0.32 }));
     this.pad = new Pad(this, this.pf.in, K.pad);
     this.sbor = new Pad(this, L.sbor, K.sbor || 'choir');
     this.lfo(0.05, [this.pf.det[0], 320], [this.pf.det[1], 320]);
@@ -778,7 +784,7 @@ export class Home extends Scn {
     this.af = this.lp24(K.arp[0] === 'ep' ? 1900 : 3400, 0.8);
     this.ep.connect(this.af.in);
     this.af.out.connect(L.arp);
-    this.af.out.connect(this.echo(L.arp, d3, 0.36, 0.34, 1900));
+    this.af.out.connect(this.echo(L.arp, d3, 0.36, 0.68, 1900));
     this.lead = e.g();
     this.lead.connect(L.lead);
     this.lead.connect(this.echo(L.lead, d3, 0.32, 0.26, 1800, 420));
@@ -806,123 +812,128 @@ export class Home extends Scn {
     this.fac.set(this.p.factory, this.p.night);
   }
   plan(k: number) {
+    const F = this.K.forma || FORMY,
+      P = new Plan('domov' + k + this.K.id);
+    F[k % F.length].split(' ').forEach((x, j) => {
+      P.at = j * 8 * this.K.bar;
+      this.dil(P, x, 'domov' + k + j);
+    });
+    return { len: 32 * this.K.bar, ev: P.ev };
+  }
+  /** Osm taktů od `P.at`. */
+  dil(P: Plan, x: string, id: string) {
     const { K } = this,
       { bar, D, hlas } = K,
       [a1, posun, a2] = K.arp,
-      F = K.forma || FORMY,
-      P = new Plan('domov' + k + K.id),
-      r = P.r;
-    F[k % F.length].split(' ').forEach((x, j) => {
-      const mez = x[0] === '-',
-        kdo = mez ? 0 : +x[1],
-        has = (z: string) => x.includes(z),
-        d = D[mez ? 'A' : x[0]],
-        ref = x[0] === 'B',
-        cells = cely(d.ch, bar),
-        at = celek(cells);
-      P.at = j * 8 * bar;
-      for (const { c, s, l } of cells) P.add(s, t => this.pad.chord(c.p, t, 0.21, 0.7, 1.1), 'pad', c.p, l);
-      for (const { c, s, l } of cells)
-        P.add(s, t => this.sbor.chord(has('s') || mez ? c.p.slice(-3) : [], t, 0.13, 1.5, 2), has('s') ? 'sbor' : undefined, c.p.slice(-3), l);
-      // bas: figura kraje, na konci taktu občas nakročí k dalšímu akordu
-      for (let b = 0; b < 8; b++) {
-        const C = cells.filter(c => c.s >= b * bar && c.s < (b + 1) * bar),
-          f = C.length > 1 ? (bar === 16 ? [[0, 0, 5], [6, 0, 2]] : [[0, 0, 5]]) : r.pick(K.bas), // prettier-ignore
-          dal = d.ch[(b + 1) % 8][0];
-        for (const { c, s } of C)
-          for (const [i, o, n] of f) {
-            const m = i >= bar - 4 && dal.b !== c.b && r.ch(0.3) ? nakrok(K, c.b, dal.b) : c.b + (o === 7 ? kvinta(c) : o);
-            P.add(
-              s + i,
-              t => {
-                if (this.on.bass)
-                  this.note(this.bassD, 'bass', m, t, n * this.sd * 0.9, i ? 0.23 : 0.28, {
-                    cut: 250,
-                    env: 1.9,
-                    fd: 0.1,
-                    a: 0.012,
-                    sus: 0.7,
-                    dec: 0.4,
-                    rel: 0.06
-                  });
-              },
-              'bass',
-              [m],
-              n
-            );
-          }
-      }
-      // drnkání: když vede melodii, doprovod převezme druhý nástroj
-      const sh = figura(r.pick(K.figura)),
-        n1 = kdo === 3 ? a2 : a1,
-        up = kdo === 3 ? (n1 === 'led' ? 12 : 0) : posun;
-      for (let b = 0; b < 8; b++)
-        sh.forEach((q, i) => {
-          if (i >= bar || (has('r') && i % 4 && r.ch(0.4))) return;
-          q.forEach((y, h) => {
-            const c = at(b * bar + i),
-              m = c.a[y % c.a.length] + up,
-              v = (i % 8 ? 0.13 : 0.17) * (n1 === a1 ? K.arp[3] || 1 : 1) * r.f(0.85, 1.1) * (q.length > 1 ? 0.75 : 1),
-              late = r.f(0, 0.012) + h * 0.014;
-            P.add(
-              b * bar + i,
-              t => {
-                if (this.on.arp) this.drnk(this.ep, n1, m, t + late, v, i % 4 ? 0.2 : -0.2, this.sd * (n1 === 'ep' ? 4 : 6), 0.18);
-              },
-              'arp',
-              [m],
-              2
-            );
-          });
-        });
-      const o = { kdy: () => this.on.lead, k: 'lead', cut: ref ? 1.13 : 0.9 };
-      if (mez)
-        // mezihra: drnkání si vzpomene na dva útržky, druhý hlas odpoví
-        for (const [q, n] of [
-          [1, a1],
-          [5, hlas[1]]
-        ] as [number, string][]) {
-          const { f } = vyber(r, utrzky(K), q * bar, cells, this.uz);
-          this.hraj(P.ev, f, P.at + q * bar, n, this.lead, 0.11, o);
+      r = P.r,
+      mez = x[0] === '-',
+      kdo = mez ? 0 : +x[1],
+      has = (z: string) => x.includes(z),
+      d = D[mez ? 'A' : x[0]],
+      ref = x[0] === 'B',
+      cells = cely(d.ch, bar),
+      at = celek(cells);
+    for (const { c, s, l } of cells) P.add(s, t => this.pad.chord(c.p, t, 0.21, 0.7, 1.1), 'pad', c.p, l);
+    for (const { c, s, l } of cells)
+      P.add(s, t => this.sbor.chord(has('s') || mez ? c.p.slice(-3) : [], t, 0.13, 1.5, 2), has('s') ? 'sbor' : undefined, c.p.slice(-3), l);
+    // bas: figura kraje, na konci taktu občas nakročí k dalšímu akordu
+    for (let b = 0; b < 8; b++) {
+      const C = cells.filter(c => c.s >= b * bar && c.s < (b + 1) * bar),
+        f = C.length > 1 ? (bar === 16 ? [[0, 0, 5], [6, 0, 2]] : [[0, 0, 5]]) : r.pick(K.bas), // prettier-ignore
+        dal = d.ch[(b + 1) % 8][0];
+      for (const { c, s } of C)
+        for (const [i, o, n] of f) {
+          const m = i >= bar - 4 && dal.b !== c.b && r.ch(0.3) ? nakrok(K, c.b, dal.b) : c.b + (o === 7 ? kvinta(c) : o);
+          P.add(
+            s + i,
+            t => {
+              if (this.on.bass)
+                this.note(this.bassD, 'bass', m, t, n * this.sd * 0.9, i ? 0.23 : 0.28, {
+                  cut: 250,
+                  env: 1.9,
+                  fd: 0.1,
+                  a: 0.012,
+                  sus: 0.7,
+                  dec: 0.4,
+                  rel: 0.06
+                });
+            },
+            'bass',
+            [m],
+            n
+          );
         }
-      else if (kdo) {
-        const n = kdo === 3 ? a1 : hlas[kdo - 1],
-          tr = this.poloha(d.lead, n);
-        this.hraj(P.ev, d.lead, P.at, n, this.lead, (ref ? 0.13 : 0.14) * klidne(n), { ...o, abs: tr });
-        if (has('h'))
-          this.hraj(P.ev, podhlas(d.lead, d.ch, bar), P.at, hlas[kdo === 1 ? 1 : 0], this.lead, 0.075, { ...o, abs: tr, late: 0.018, k: 'lead2' });
+    }
+    // drnkání: když vede melodii, doprovod převezme druhý nástroj
+    const sh = figura(r.pick(K.figura)),
+      n1 = kdo === 3 ? a2 : a1,
+      up = kdo === 3 ? (n1 === 'led' ? 12 : 0) : posun;
+    for (let b = 0; b < 8; b++)
+      sh.forEach((q, i) => {
+        if (i >= bar || (has('r') && i % 4 && r.ch(0.4))) return;
+        q.forEach((y, h) => {
+          const c = at(b * bar + i),
+            m = c.a[y % c.a.length] + up,
+            v = (i % 8 ? 0.13 : 0.17) * (n1 === a1 ? K.arp[3] || 1 : 1) * r.f(0.85, 1.1) * (q.length > 1 ? 0.75 : 1),
+            late = r.f(0, 0.012) + h * 0.014;
+          P.add(
+            b * bar + i,
+            t => {
+              if (this.on.arp) this.drnk(this.ep, n1, m, t + late, v, i % 4 ? 0.2 : -0.2, this.sd * (n1 === 'ep' ? 4 : 6), 0.18);
+            },
+            'arp',
+            [m],
+            2
+          );
+        });
+      });
+    const o = { kdy: () => this.on.lead, k: 'lead', cut: ref ? 1.13 : 0.9 };
+    if (mez)
+      // mezihra: drnkání si vzpomene na dva útržky, druhý hlas odpoví
+      for (const [q, n] of [
+        [1, a1],
+        [5, hlas[1]]
+      ] as [number, string][]) {
+        const { f } = vyber(r, utrzky(K), q * bar, cells, this.uz);
+        this.hraj(P.ev, f, P.at + q * bar, n, this.lead, 0.11, o);
       }
-      const D2 =
-          (n: Drum, g: number, pan = 0, rt = 1): Hit =>
-          (t, v) => {
-            if (this.on.drums) this.drum(this.bus.drums, n, t, g * v * r.f(0.92, 1.06), rt, pan);
-          },
-        hit = (n: Drum, g: number, pan: number, rt: number): Hit => {
-          const f = D2(n, g, pan, rt);
-          return n !== 'kickS'
-            ? f
-            : (t, v) => {
-                f(t, v);
-                if (this.on.drums) duck(this.bassD.gain, t, 0.5);
-              };
-        };
-      for (let b = 0; b < 8; b++) {
-        const s = b * bar;
-        if (has('r') && b < 6) continue;
-        bici(P, s, K.bic, K, hit, ref ? ['rim', 'snareS'] : []);
-        if (ref) P.pat(s, takt('....X.......X...', K), D2('snareS', K.id === 'sever' ? 0.5 : 0.34), 'snare');
-        if (b === 7) P.pat(s, takt('.............ox.', K), D2('tomL', 0.3, 0.2));
-      }
-      const i = K.id === 'sever' ? 'AMBE'.indexOf(x[0]) : -1,
-        lo = podhlas(d.lead, d.ch, bar);
-      this.fac.plan(P, 'domov' + k + j, cells, 8, { low: S.WORKS.home[i] || { ...lo, n: lo.n.map(y => ({ ...y, m: y.m - 12 })) } });
-    });
-    return { len: 32 * bar, ev: P.ev };
+    else if (kdo) {
+      const n = kdo === 3 ? a1 : hlas[kdo - 1],
+        tr = this.poloha(d.lead, n);
+      this.hraj(P.ev, d.lead, P.at, n, this.lead, (ref ? 0.13 : 0.14) * klidne(n), { ...o, abs: tr });
+      if (has('h'))
+        this.hraj(P.ev, podhlas(d.lead, d.ch, bar), P.at, hlas[kdo === 1 ? 1 : 0], this.lead, 0.075, { ...o, abs: tr, late: 0.018, k: 'lead2' });
+    }
+    const D2 =
+        (n: Drum, g: number, pan = 0, rt = 1): Hit =>
+        (t, v) => {
+          if (this.on.drums) this.drum(this.bus.drums, n, t, g * v * r.f(0.92, 1.06), rt, pan);
+        },
+      hit = (n: Drum, g: number, pan: number, rt: number): Hit => {
+        const f = D2(n, g, pan, rt);
+        return n !== 'kickS'
+          ? f
+          : (t, v) => {
+              f(t, v);
+              if (this.on.drums) duck(this.bassD.gain, t, 0.5);
+            };
+      };
+    for (let b = 0; b < 8; b++) {
+      const s = b * bar;
+      if (has('r') && b < 6) continue;
+      bici(P, s, K.bic, K, hit, ref ? ['rim', 'snareS'] : []);
+      if (ref) P.pat(s, takt('....X.......X...', K), D2('snareS', K.id === 'sever' ? 0.5 : 0.34), 'snare');
+      if (b === 7) P.pat(s, takt('.............ox.', K), D2('tomL', 0.3, 0.2));
+    }
+    const i = K.id === 'sever' ? 'AMBE'.indexOf(x[0]) : -1,
+      lo = podhlas(d.lead, d.ch, bar);
+    this.fac.plan(P, id, cells, 8, { low: S.WORKS.home[i] || { ...lo, n: lo.n.map(y => ({ ...y, m: y.m - 12 })) } });
   }
 }
 
 // ————————————————————————————————————————————————————————————— ulice: řídko, vítr, útržky z dálky; jak se město rozsvěcí, přibývá tepla
 export class Street extends Scn {
+  mizi = 'okna,podpis,ozd,flead,farp far,fbell,fstr tick,fkit tep,ten,pipe,belt choir,fbass,press pad,steam sub,pulse,hiss,dyn';
   pad: Pad;
   tep: Pad;
   choir: Pad;
@@ -941,8 +952,10 @@ export class Street extends Scn {
   uz = new Map<Utr, number>();
   /** 0 = pustá ulice, 1 = směna ve dne, 2 = noční směna. */
   shift = 0;
+  /** Tmavá ulice v noci: skoro bez hudby, ať je slyšet, co se kde pohne. */
+  tma = false;
   constructor(e: Engine, p: Par) {
-    super(e, p, e.kr.bpm[1], 0.93 * dor(e, 1));
+    super(e, p, e.kr.bpm[1], 0.86 * dor(e, 1));
     const K = this.K,
       L = this.desk({
         pad: [0.52, 0.5],
@@ -951,6 +964,7 @@ export class Street extends Scn {
         sub: [0.5, 0],
         far: [0.26, 1.3],
         ozd: [0.62, 0.9],
+        podpis: [0.5, 0.8],
         okna: [0.5, 0.35],
         tick: [0.55, 0.8],
         wind: [0.6, 0.1],
@@ -970,7 +984,7 @@ export class Street extends Scn {
     this.ten = new Pad(this, L.ten, 'str');
     this.far = e.g();
     this.far.connect(L.far);
-    this.far.connect(this.echo(L.far, this.sd * 3, 0.5, 0.6, 1800));
+    this.far.connect(this.echo(L.far, this.sd * 3, 0.5, 1.2, 1800));
     const h = e.flt('highpass', 240, 0.7),
       sklo = e.flt('lowpass', 1050, 1.1);
     h.connect(sklo).connect(this.pan(0.45, L.okna));
@@ -987,7 +1001,11 @@ export class Street extends Scn {
     this.fac = new Works(this);
     this.swing = K.sw || 0;
     this.shift = this.want;
+    this.tma = this.potme;
     this.pick = 4;
+  }
+  private get potme() {
+    return this.p.night && this.svit <= 0.4 && !this.want;
   }
   /** Od šesti desetin vede skladbu továrna (s malou vůlí, ať to na hraně nepřeskakuje). */
   get want() {
@@ -1015,9 +1033,11 @@ export class Street extends Scn {
       set = (n: string, v: number, tau: number) => this.to(this.bus[n].gain, this.vol(n, v), tau, t),
       top = (night ? 560 : 1050) * (1 + 0.5 * q);
     this.pf.set(top, 1.5, t);
-    set('pad', 0.52 * (1 - 0.2 * q), 2);
+    const tm = this.potme;
+    set('pad', (tm ? 0.3 : 0.52) * (1 - 0.2 * q), 2);
     set('tep', q * 0.5, 2);
-    set('choir', (night ? 0.85 : 0.35) * (1 - 0.3 * q), 2);
+    set('choir', (tm ? 0.4 : night ? 0.85 : 0.35) * (1 - 0.3 * q), 2);
+    set('sub', tm ? 0.3 : 0.5, 2);
     set('snow', snow * 0.42, 1.5);
     set('wind', (0.55 * vt + snow * 0.35 + this.gale * 0.25) * (1 - 0.35 * q), 1.5);
     set('pulse', d * 0.5 + d * d * 0.3, 0.5);
@@ -1025,6 +1045,10 @@ export class Street extends Scn {
     this.fac.set(this.p.factory, night);
     if (this.shift) this.pf.set(top * (1 + 0.7 * this.fac.lv[2]), 1.5, t);
     const w = this.want;
+    if (tm !== this.tma) {
+      this.tma = tm;
+      if (w === this.shift) this.recut(4 * this.K.bar);
+    }
     if (w !== this.shift) {
       const g = (w && this.shift ? 4 : 2) * this.K.bar;
       this.shift = w;
@@ -1038,8 +1062,29 @@ export class Street extends Scn {
     if (this.p.danger > 0.3) this.ten.chord(this.p.night ? [z + 19, z + 20, z + dev] : [z + 19, z + dev], t, 0.035, 1, 2);
     else this.ten.off(t, 2);
   }
+  /** Podpis kraje na začátku každého oblouku: jeho nástroje a věta z jeho písně, zblízka. Kdo zavře oči, do pár vteřin ví, kde je. V noci z něj zbudou tři tóny, před celým tématem jen brnknutí. */
+  private podpis(P: Plan, cells: Cell[], jak: 'den' | 'noc' | 'tema') {
+    const { K } = this,
+      out = this.bus.podpis,
+      [dr, up] = K.arp,
+      hrej = (q: number, m: number, v: number) => P.add(q, t => cink(this, out, dr, m, t, v, 0.2), 'podpis', [m], 3);
+    // znělka, kterou celá země zná z rádia, se v Moskvě rozléhá mezi domy
+    if (K.id === 'moskva' && jak !== 'tema')
+      for (const [d, m] of ZNELKA.slice(0, jak === 'noc' ? 3 : 6)) {
+        const x = slozit(m + this.z0 - 62, 74, 88);
+        P.add(2 + Math.round(d * 4), t => cinkot(this, out, x, t, jak === 'noc' ? 0.13 : 0.36), 'podpis', [x], 4);
+      }
+    const { f } = vyber(P.r, utrzky(K).filter(u => u.z !== 'M' && u.len <= 2.5 * K.bar), 2, cells, this.uz); // prettier-ignore
+    if (jak === 'noc') {
+      if (K.id !== 'moskva') for (const x of f.n.slice(0, 3)) hrej(4 + x.s * 1.5, x.m + up, 0.14);
+      return;
+    }
+    cells[0].c.a.slice(0, 4).forEach((m, i) => hrej(i, m + up, 0.2 - i * 0.025));
+    if (K.id !== 'moskva' && jak === 'den') this.hraj(P.ev, f, 2, K.hlas[0], out, 0.1, { k: 'podpis', cut: 0.85 });
+  }
   plan(k: number) {
     if (this.shift) return this.work(k);
+    if (this.tma) return this.noc(k);
     const { K } = this,
       { bar, D, hlas } = K,
       n = this.p.night,
@@ -1096,12 +1141,13 @@ export class Street extends Scn {
         );
       p = c;
     });
+    this.podpis(P, cells, tema ? 'tema' : 'den');
     if (tema) this.okna(P, d, cells, k);
     // vzdálené útržky: jednou zvonek nebo drnknutí, jindy osamělý hlas, někdy na něj něco odpoví
     const zn = sev ? ['bell', 'bell', 'led'] : [K.arp[0], K.arp[0], K.arp[2]],
       F = utrzky(K),
       at = celek(cells);
-    for (let b = tema ? 9 : 1; b < 15; b += r.int(3, 5)) {
+    for (let b = tema ? 9 : 4; b < 15; b += r.int(3, 5)) {
       const q = b * bar + r.pick([0, 4, 8]),
         zv = r.ch(0.45),
         dol = n ? -12 : zv && r.ch(0.25) ? 12 : 0,
@@ -1112,7 +1158,9 @@ export class Street extends Scn {
           tr = dol + (i === 'led' ? 12 : 0);
         for (const x of f.n) P.add(q + x.s, t => cink(this, this.far, i, x.m + tr, t, i === 'bell' ? 0.17 : 0.21, pn), 'far', [x.m + tr], x.d);
       } else {
-        const h = hlas[r.ch(0.7) ? 0 : 1];
+        // čím víc krajů svítí, tím častěji je zdálky slyšet cizí nástroj
+        const cizi = (this.p.kraje || []).filter(x => x !== K.id),
+          h = cizi.length && r.ch(0.15 + 0.04 * cizi.length) ? kraj(r.pick(cizi)).hlas[0] : hlas[r.ch(0.7) ? 0 : 1];
         this.hraj(P.ev, f, q, h, this.far, 0.06, {
           k: 'far',
           cut: 0.72,
@@ -1160,19 +1208,51 @@ export class Street extends Scn {
     );
     return { len: 16 * bar, ev: P.ev };
   }
+  /** Noc bez světel: dlouho nic, jeden držený tón, tři čtyři noty motivu a zase nic. */
+  private noc(k: number) {
+    const { K } = this,
+      { bar } = K,
+      P = new Plan('noc' + k + K.id),
+      r = P.r,
+      g = K.ul[1],
+      seq = g[k % g.length],
+      cells: Cell[] = seq.map((c, i) => ({ c, s: i * 2 * bar, l: 2 * bar })),
+      zni = r.pick([[0, 5], [2, 6], [1, 5]]); // prettier-ignore
+    cells.forEach(({ c, s, l }, i) => {
+      const hr = zni.includes(i),
+        b = c.b < 34 ? c.b + 12 : c.b;
+      P.add(s, t => {
+        // z akordu zbyly dva tóny a mezi nimi prázdno
+        this.pad.chord(hr ? c.p.slice(0, 2) : [], t, 0.26, 3.5, 7);
+        this.choir.chord(hr && k % 2 ? c.p.slice(-1) : [], t, 0.1, 4, 7);
+        this.tep.off(t, 3);
+        this.napeti(t);
+      }, 'pad', hr ? c.p.slice(0, 2) : [], l); // prettier-ignore
+      if (hr) P.add(s, t => this.note(this.bus.sub, 'soft', b, t, this.sd * l * 0.9, 0.16, { cut: 200, a: 1.2, sus: 0.7, dec: 3, rel: 1.4 }), 'bass', [b], l); // prettier-ignore
+    });
+    const q = (zni[1] + 1) * 2 * bar + r.pick([0, 4]),
+      { f } = vyber(r, utrzky(K), q, cells, this.uz, [0, -12]),
+      pn = r.f(-0.7, 0.7),
+      n = K.id === 'sever' || r.ch(0.5) ? 'bell' : K.arp[0];
+    this.podpis(P, cells, 'noc');
+    for (const x of f.n.slice(0, 4)) P.add(q + x.s * 1.5, t => cink(this, this.far, n, x.m, t, 0.13, pn), 'far', [x.m], x.d);
+    for (let i = 0; i < 16; i++) this.air(P, i);
+    this.fac.plan(P, 'noc' + k, cells.map(x => ({ ...x, c: x.c.a.length < 5 || K.id === 'sever' ? five(x.c) : x.c })), 16); // prettier-ignore
+    return { len: 16 * bar, ev: P.ev };
+  }
   /** Celé téma zdálky. V temném městě osamělý hlas, v rozsvíceném hraje někdo za oknem i s doprovodem. */
   okna(P: Plan, d: Dil, cells: Cell[], k: number) {
     const { K } = this,
       { bar, hlas } = K,
       r = P.r,
-      h = hlas[k % 4 < 2 ? 0 : 1],
+      h = hlas[((k / 3) | 0) % 2],
       l = d.lead,
       ven = () => this.svit <= 0.4,
       za = () => this.svit > 0.4,
       tr = this.poloha(l, h) - (this.p.night && this.poloha(l, h) >= 0 ? 12 : 0);
     this.hraj(P.ev, l, 0, h, this.far, 0.058, { k: 'far', cut: 0.72, kdy: ven, abs: tr });
     this.hraj(P.ev, l, 0, h, this.okno, 0.16, { k: 'okna', kdy: za });
-    const i = /^(ep|kyt|band|kant|d|pizz)/.test(K.arp[0]) ? K.arp[0] : 'ep',
+    const i = /^(ep|kyt|bal|band|kant|d|pizz)/.test(K.arp[0]) ? K.arp[0] : 'ep',
       q = r.pick(K.doby.length === 4 ? [[4, 12], [4, 10, 14], [2, 6, 10, 14]] : K.doby.length === 3 ? [[4, 8]] : [[4, 10], [2, 4, 8, 10]]); // prettier-ignore
     for (const { c, s, l: len } of cells.filter(x => x.s < 8 * bar)) {
       const m = c.b < 36 ? c.b + 12 : c.b;
@@ -1286,6 +1366,8 @@ const smena = (K: Kraj, x: string, n: boolean): { ch: Ch[][]; lead?: Line; low?:
 
 // ————————————————————————————————————————————————————————————— uvnitř tmavého domu
 export class House extends Scn {
+  mizi = 'ozd,radio ten hum dr creak';
+  srdce = true;
   dr: Pad;
   ten: Pad;
   rPad: Pad;
@@ -1374,7 +1456,8 @@ export class House extends Scn {
       )
     );
     // dvakrát za průchod zahraje kousek písně, jinak ticho
-    const p = r.pick([0, 2 * bar]),
+    // nejdřív brzy, ať je poznat, kde dům stojí; podruhé si dá na čas
+    const p = k ? r.pick([0, 2 * bar]) : -bar / 2,
       konec = (4 * bar * 15) / 16,
       song = (at: number, x: string) => {
         const l = x === 'A' && sev ? S.TITLE.A.lead : D[x].lead,
@@ -1469,12 +1552,13 @@ const RYT: Record<number, { kick: string[]; sn: string; fil: string; hat: string
   }
 };
 /** V = hnací rif, N = rif a nad ním volání útržků, W = bojové téma, M = motiv hry, K a B = témata kraje v plném běhu, S = téma pána kraje, I = jeho příchod. */
-const BOJE = ['VWNM', 'NWVK', 'VMNW', 'NBVW', 'VWMN', 'NKVW', 'VBMW', 'NWKV'],
+const BOJE = ['VWNM', 'NWVK', 'WVMN', 'KNVW', 'VMNW', 'NBWV', 'MVNW', 'WKVN'],
   BOJE_SEF = ['SVWS', 'NSKS', 'SWNS', 'VSMS', 'SNBS'];
 /** Vorkuta má boj zapsaný ručně. */
 const SB = (d: { ch: CN[][] }): Ch[][] =>
   d.ch.map(b => b.map(n => ({ b: S.C[n].b, p: [S.C[n].b + 12, ...tones(S.COMBAT.pad[n])], a: tones(S.COMBAT.arp[n]) })));
 export class Combat extends Scn {
+  srdce = true;
   str: Pad;
   sbor: Pad;
   sf;
@@ -1552,6 +1636,19 @@ export class Combat extends Scn {
   private hit(l: string, n: Drum, g: number, pan = 0, rt = 1): Hit {
     return (t, v) => this.drum(this.bus[l], n, t, g * v, rt, pan);
   }
+  /** Konec boje: místo vytracení jedna rána na základním tónu. Vrátí, jak dlouho doznívá. */
+  zaver() {
+    const t = this.utni(),
+      z = this.zb,
+      B = this.e.bank,
+      buch = (n: Drum, v: number, r = 1) => B.ok('drum ' + n) && [this.exD, this.exW].forEach((o, i) => this.drum(o, n, t, v * (i ? 0.5 : 1), r));
+    buch('kickD', 0.5);
+    buch('tymp', 0.42);
+    buch('crash', 0.1, 0.72);
+    for (const [m, v, w] of [[z, 0.2, 'drive'], [z + 12, 0.07, 'bass'], [z + 19, 0.05, 'bass']] as [number, number, string][])
+      for (const o of [this.exD, this.exW]) this.note(o, w, m, t, 0.5, v * (o === this.exD ? 1 : 0.6), { cut: 420, env: 2.4, fd: 0.3, a: 0.005, sus: 0.5, dec: 0.5, rel: 0.55 });
+    return t - this.c.currentTime + 2.8;
+  } // prettier-ignore
   /** Příchod pána kraje: čtyři takty, prodleva, kotle a první věta jeho tématu na žestě. */
   private prichod(P: Plan) {
     const { bar, D } = this.K,
@@ -1619,7 +1716,7 @@ export class Combat extends Scn {
         });
       }
     // kytara, nebo struny kraje
-    const str = /^(kyt|band|dom|dut|kant|pizz)/.test(K.arp[0]) ? K.arp[0] : 'gtr',
+    const str = /^(kyt|bal|band|dom|dut|kant|pizz)/.test(K.arp[0]) ? K.arp[0] : 'gtr',
       zes = str === 'gtr' ? 1 : 0.62,
       drn = (s: number, m: number, v: number) =>
         P.add(s, t => this.drnk(this.gi, str, m, t, v * zes, 0, this.sd * (str === 'gtr' ? 2 : 3), 0.028), 'gtr', [m], 2);
@@ -1711,6 +1808,7 @@ export class Combat extends Scn {
 
 // ————————————————————————————————————————————————————————————— obchod: harmonika a bicí automat
 export class Trade extends Scn {
+  mizi = 'reed oom low drums bass';
   lad = 1; // hraje všude ve své tónině
   bd: GainNode;
   constructor(e: Engine, p: Par) {
@@ -1728,7 +1826,7 @@ export class Trade extends Scn {
       P = new Plan('trh' + k),
       r = P.r,
       L = this.bus,
-      dr = /^(kyt|band|kant|d|pizz)/.test(this.K.arp[0]) && this.K.id !== 'povolzi' ? this.K.arp[0] : '', // přiznávky drnká, co se v kraji drnká
+      dr = /^(kyt|bal|band|kant|d|pizz)/.test(this.K.arp[0]) && this.K.id !== 'povolzi' ? this.K.arp[0] : '', // přiznávky drnká, co se v kraji drnká
       sing = (l: Line, out: AudioNode, v: number, pn: number, tag: string, ch?: string[]) => {
         for (const n of l.n) {
           const d = n.d * this.sd * (n.st ? 0.42 : 0.9),
@@ -1821,7 +1919,7 @@ export class MapS extends Scn {
   a2: GainNode;
   bell: GainNode;
   constructor(e: Engine, p: Par) {
-    super(e, p, e.kr.bpm[2], 0.76 * dor(e, 3));
+    super(e, p, e.kr.bpm[2], 0.7 * dor(e, 3));
     const L = this.desk({
       hiss: [0.03, 0],
       pad: [0.95, 0.4],
@@ -1832,18 +1930,18 @@ export class MapS extends Scn {
       drums: [0.42, 0.12]
     });
     this.pf = this.lp24(900, 0.8);
-    this.pf.out.connect(this.chorus(L.pad, { wet: 0.4, f: 0.25 }));
+    this.pf.out.connect(this.chorus(L.pad, { wet: 0.8, f: 0.25 }));
     this.pad = new Pad(this, this.pf.in, 'str');
     this.lfo(0.045, [this.pf.det[0], 600], [this.pf.det[1], 600]);
     this.ai = e.g();
     this.ai.connect(L.arp);
-    this.ai.connect(this.echo(L.arp, this.sd * 3, 0.5, 0.6, 3000));
+    this.ai.connect(this.echo(L.arp, this.sd * 3, 0.5, 1.2, 3000));
     this.a2 = e.g();
     this.a2.connect(this.pan(-0.45, L.arp2));
-    this.a2.connect(this.echo(L.arp2, this.sd * 4, 0.45, 0.5, 2600));
+    this.a2.connect(this.echo(L.arp2, this.sd * 4, 0.45, 1.0, 2600));
     this.bell = e.g();
     this.bell.connect(L.bell);
-    this.bell.connect(this.echo(L.bell, this.sd * 6, 0.45, 0.4));
+    this.bell.connect(this.echo(L.bell, this.sd * 6, 0.45, 0.8));
   }
   begin(t: number) {
     this.loop(this.bus.hiss, this.e.bank.hiss(), t, 1, 0.8);
@@ -1940,6 +2038,7 @@ export class MapS extends Scn {
 
 // ————————————————————————————————————————————————————————————— nájezd: tep, hodiny, siréna kdesi nad sídlištěm
 export class Raid extends Scn {
+  srdce = true;
   lad = 1; // hraje všude ve své tónině
   dr: Pad;
   str: Pad;
@@ -1975,7 +2074,7 @@ export class Raid extends Scn {
     this.str = new Pad(this, this.sf.in, 'str');
     this.cel = e.g();
     this.cel.connect(L.cel);
-    this.cel.connect(this.echo(L.cel, this.sd * 3, 0.3, 0.22, 1800));
+    this.cel.connect(this.echo(L.cel, this.sd * 3, 0.3, 0.44, 1800));
   }
   begin(t: number) {
     if (this.e.bank.ok('hiss')) this.loop(this.bus.hiss, this.e.bank.hiss(), t, 0.9, 0.6);
@@ -2043,12 +2142,15 @@ export class Raid extends Scn {
         (d: number, h: Hit): Hit =>
         (t, v) => {
           if (this.p.danger > d) h(t, v);
-        };
+        },
+      // první nájezd nezačne zdí zvuku: nejdřív srdce a hluboký tón, pak po dvou taktech přibývá všechno ostatní
+      prvni = this.fresh,
+      uz = (b: number, kdy: number) => !prvni || b >= kdy;
     // akord se v půlce zopakuje: co už zní, zůstane, a co se teprve dopeklo, to se přidá
     R.ch.forEach((c, i) => {
       const f = (t: number) => {
         this.dr.chord(this.dr.can(c.p), t, 0.28, i ? 1.2 : 0.6, 1.6);
-        this.str.chord(this.str.can(c.s), t, 0.1, 0.9, 1);
+        if (uz(i * 2, 6)) this.str.chord(this.str.can(c.s), t, 0.1, 0.9, 1);
       };
       P.add(i * 32, f, 'pad', [...c.p, ...c.s], 32);
       P.add(i * 32 + 16, f);
@@ -2079,7 +2181,7 @@ export class Raid extends Scn {
           'heart'
         );
       [...kr].forEach((x, q) => {
-        if (x === '.' || (stop && q > 7)) return;
+        if (x === '.' || (stop && q > 7) || !uz(b, 4)) return;
         const m = b % 2 && q === 14 ? c.b + 1 : c.b;
         P.add(
           s + q,
@@ -2098,11 +2200,11 @@ export class Raid extends Scn {
           1
         );
       });
-      P.pat(s, 'x...o...x...o...', D('tick', 'wood', 0.16, 0.3));
-      P.pat(s, '..o...o...o...o.', D('tick', 'rim', 0.2, -0.3));
-      P.pat(s, '.o.o.o.o.o.o.o.o', over(0.45, D('tick', 'hat', 0.5, 0.2)));
-      P.pat(s, stop ? 'X..x..X.........' : end ? 'X..x..X...X.X.XX' : 'X..x..X...X.....', D('tom', 'tomL', 0.42));
-      P.pat(s, stop ? '....x........xXX' : end ? '....x.....x..x.x' : '....x.......x...', D('tom', 'tomM', 0.34, 0.25));
+      if (uz(b, 2)) P.pat(s, 'x...o...x...o...', D('tick', 'wood', 0.16, 0.3));
+      if (uz(b, 3)) P.pat(s, '..o...o...o...o.', D('tick', 'rim', 0.2, -0.3));
+      if (uz(b, 6)) P.pat(s, '.o.o.o.o.o.o.o.o', over(0.45, D('tick', 'hat', 0.5, 0.2)));
+      if (uz(b, 5)) P.pat(s, stop ? 'X..x..X.........' : end ? 'X..x..X...X.X.XX' : 'X..x..X...X.....', D('tom', 'tomL', 0.42));
+      if (uz(b, 6)) P.pat(s, stop ? '....x........xXX' : end ? '....x.....x..x.x' : '....x.......x...', D('tom', 'tomM', 0.34, 0.25));
       if (b % 4 === 0) P.pat(s, 'X', D('hit', 'press', b ? 0.5 : 0.7));
       if (end)
         P.add(s + 16 - 2.4 / this.sd, t => {

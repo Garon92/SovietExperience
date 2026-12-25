@@ -19,3 +19,4 @@ import './i16_material2';
 import './i17_dily';
 import './i18_tovarna';
 import './i19_odev3';
+import './i20_kraje';

@@ -10,6 +10,8 @@ import { DOVCS, Dov } from '../data/postava';
 import { audio } from '../audio/audio';
 import { cvic } from './vyvoj';
 import { R } from '../core/rng';
+import { ponkVsude, rodak } from './pravidla';
+import { jakoNove } from './vliv';
 /** Jak dobré místo má teď po ruce. Kufřík s nářadím je malý ponk na cesty. */
 export function uroven(G: Hra, st: Misto): number {
   if (st === 'ruce') return 9;
@@ -200,11 +202,16 @@ export function sundej(G: Hra, s: St, id: string) {
 }
 /** Pod jaké opotřebení se s dnešními schopnostmi dostane. */
 export const dnoOpravy = (G: Hra) =>
-  S.a.roz >= 8 ? 0 : Math.max(0, Math.round((G.isHome() || um('mecDilna') ? 28 : 42) - S.dov.mec * 0.45 - uroven(G, 'ponk') * 6));
-export const cenaOpravy = (s: St): [string, number][] => opravaZa(ITEMS[s.i], s.mt, s.o || 0, um('mecLevne'));
+  S.a.roz >= 8 || jakoNove()
+    ? 0
+    : Math.max(
+        0,
+        Math.round((G.isHome() || um('mecDilna') || ponkVsude() ? 28 : 42) - S.dov.mec * 0.45 - uroven(G, 'ponk') * 6 - (rodak('stred') ? 10 : 0))
+      );
+export const cenaOpravy = (s: St): [string, number][] => opravaZa(ITEMS[s.i], s.mt, s.o || 0, um('mecLevne') || ponkVsude());
 export function braniOprave(G: Hra, s: St): string {
   if ((s.o || 0) <= dnoOpravy(G) + 1) return (s.o || 0) < 2 ? 'jako nová' : 'líp to neumíš';
-  if (!dosah(G, s)) return 'chybí ponk';
+  if (!dosah(G, s) && !ponkVsude()) return 'chybí ponk';
   if (!mamSur(G, cenaOpravy(s))) return 'chybí suroviny';
   return '';
 }
@@ -261,6 +268,13 @@ export function rozeber(G: Hra, s: St): [string, number][] | null {
   return Z;
 }
 export const jmenoPlanu = (id: string) => (id.startsWith('up:') ? UPR[id.slice(3)]?.cs : ITEMS[RECM[id]?.out || id]?.cs) || id;
+/** Plán, který hráč ještě nemá: ze tří náhodných ten na nejlevnější věc. Recept se nemusí jmenovat jako to, co z něj je. */
+export function dalsiPlan(id?: string): string | undefined {
+  const cena = (p: string) => ITEMS[RECM[p].out].val;
+  return R.shuf(PLANY.filter(p => !S.plany.includes(p) && (!id || p === id)))
+    .slice(0, 3)
+    .sort((a, b) => cena(a) - cena(b))[0];
+}
 export function novyPlan(G: Hra, id: string) {
   if (S.plany.includes(id)) return;
   S.plany.push(id);

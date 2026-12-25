@@ -2,6 +2,7 @@
 import { GB } from '../render/geo';
 import { rng, Rng } from '../core/rng';
 import { Tpl, runs, hasWindow } from './plan';
+import type { OsudDomu } from './osud';
 export const FH = 2.8;
 export type BK =
   | 'p5'
@@ -39,7 +40,9 @@ export type BK =
   | 'elektrarna'
   | 'laborator'
   | 'veznice'
-  | 'benzinka';
+  | 'benzinka'
+  /* moskevská věž: moskva-vez.ts */
+  | 'vysotka';
 export interface Bld {
   id: number;
   kind: BK;
@@ -61,6 +64,16 @@ export interface Bld {
   /** o kolik je dům nad zemí (kůly na věčně zmrzlé půdě) */ y0?: number;
   /** vlastní půdorysy pater: [sekce][patro] */ patra?: Tpl[][];
   /** patra pod zemí, shora dolů */ pod?: Tpl[];
+  /** barva světla ve všech oknech, i když sem proud nejde */ sv?: number;
+  /** moskevská věž: které čtvrti patří */ vez?: number;
+  /** vchod do moskevského metra: pod kterou čtvrtí je */ stanic?: number;
+  /** kolik metrů dům opravdu má, když to nejde poznat z pater */ vyska?: number;
+  /** co se domu stalo (osud.ts); null = nic */ osud?: OsudDomu | null;
+  /** co pro dům udělal hráč a kdo v něm bydlí (game/dum.ts) */ stav?: StavDomu;
+}
+export interface StavDomu {
+  /** stupeň každého vchodu: 0 vybydlený, 1 zabydlený, 2 opravený, 3 natřený, 4 zvelebený */ k: number[];
+  /** obydlené byty 'vchod/patro/byt': 1 někdo cizí, 2 hráč */ byt: Record<string, number>;
 }
 /** Okno, které jde rozsvítit. p = střed ve světě, n = směr ven (0 = +Z, 1 = +X). */
 export interface Win {

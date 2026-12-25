@@ -11,7 +11,7 @@ import { AUTA, VYLEPSENI } from '../../src/data/auta';
 import { RADY } from '../../src/data/boj';
 import { FOES, RULES, STATIONS, SCRAP, RAD_BYT, RAD_KRAJE, MOD } from '../../src/data/rules';
 import { NEPRATELE, KRAJANE, SEFOVE } from '../../src/data/nepratele';
-import { DRUHY_NAJEZDU } from '../../src/data/najezdy';
+import { TAHY } from '../../src/data/najezdy';
 import { SIT, SITM } from '../../src/data/situace';
 import { PROBLEMY } from '../../src/data/problemy';
 import { PORUCHY } from '../../src/data/poruchy';
@@ -57,7 +57,7 @@ for (const [n, d] of Object.entries({
   RULES,
   STATIONS,
   NEPRATELE,
-  DRUHY_NAJEZDU,
+  TAHY,
   SIT,
   PROBLEMY,
   PORUCHY,
@@ -185,7 +185,7 @@ for (const c of CITIES) {
 for (const k of KRAJE) {
   if (!MESTO[k.start]) zle('kraj ' + k.id, 'neznámý začátek');
   if (!MESTO[HLAVNI[k.id]]) zle('kraj ' + k.id, 'neznámé hlavní město');
-  if (!STANICE[k.id]) zle('kraj ' + k.id, 'chybí stanice');
+  if (!STANICE[k.id] && k.id !== 'moskva') zle('kraj ' + k.id, 'chybí stanice');
   if (!SEFOVE[k.id]) zle('kraj ' + k.id, 'chybí pán');
 }
 

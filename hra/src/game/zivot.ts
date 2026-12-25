@@ -1,10 +1,11 @@
 // Drobný život venku i uvnitř: dech v mrazu, jiskry a kouř z ohňů, co se zvedá pod nohama, bouřka.
+import { hreje } from './stanice';
 import type { Game } from './game';
 import type { Unit } from './units';
 import { Castice } from '../render/castice';
 import { S, cityS, temp, pocasi, obdobi, maxHp } from '../core/state';
 import { sezona } from '../world/sezona';
-import { mokro, zare } from './nebe';
+import { mokro, svitani, zare } from './nebe';
 import { audio } from '../audio/audio';
 
 const NEKOURI = new Set(['plot', 'zed', 'pas', 'vyhybka', 'rozdvojka', 'podjezd', 'sklad', 'pole', 'brana', 'sloup']);
@@ -69,7 +70,7 @@ const kapT = new WeakMap<Unit, number>();
 export function zivot(G: Game, dt: number) {
   const K = castice(G),
     e = G.e,
-    T = G.floor ? (G.isHome() ? 15 : temp() + 9) : temp();
+    T = G.floor ? (G.isHome() ? (hreje(G as any) ? 15 : temp() + 3) : temp() + 9) : temp();
   // dech: co dvě tři vteřiny, v běhu častěji
   if (T < 1)
     for (const u of [G.me, ...G.units]) {
@@ -103,10 +104,10 @@ export function zivot(G: Game, dt: number) {
   if (!G.floor && G.yard && (sT -= dt) < 0) {
     sT = 0.16;
     // rozbitý dvůr čoudí jako celek: víc vraků, řidší kouř z každého, ať je přes něj vidět
-    const C = G.yard.y.m.filter(m => m.hp / G.yard!.hpMax(m.k) <= 0.5 && !NEKOURI.has(m.k)).length,
+    const C = G.yard.y.m.filter(m => m.hp / G.yard!.hpMax(m) <= 0.5 && !NEKOURI.has(m.k)).length,
       ridce = Math.min(1, 2.2 / Math.max(1, C));
     for (const m of G.yard.y.m) {
-      const q = m.hp / G.yard.hpMax(m.k);
+      const q = m.hp / G.yard.hpMax(m);
       if (q > 0.5 || NEKOURI.has(m.k) || Math.abs(m.x - e.target.x) + Math.abs(m.z - e.target.z) > 30) continue;
       const [w, d] = G.yard.size(m.k, m.r),
         x = m.x + w * (0.3 + 0.4 * Math.random()),
@@ -115,14 +116,23 @@ export function zivot(G: Game, dt: number) {
       if (q < 0.25 && Math.random() < 0.16 * ridce) K.dej('jiskra', x, 0.9, z, { n: 7, roz: 0.08, rv: 1.4, v: [0, 1.4, 0], d: 0.5 });
     }
   }
-  // ohně kolem: jiskry a kouř
+  // ohně kolem: jiskry a kouř. Za svítání je vzduch studený a stojí, kouř z přiložených ohňů jde rovně vzhůru a je ho vidět zdaleka
+  const rano = G.floor ? 0 : svitani();
   for (const l of e.lamps) {
     if (l.on === false || (l.flicker || 0) < 0.35 || l.color >> 16 < 0xe0 || (l.color & 255) > 0x70) continue;
     if (Math.abs(l.x - e.target.x) + Math.abs(l.z - e.target.z) > 34) continue;
     const s = Math.min(1.6, l.int / 6);
     if (Math.random() < dt * 5 * s) K.dej('jiskra', l.x, l.y - 0.25, l.z, { roz: 0.22, rv: 0.5, v: [0, 0.9, 0], d: 1.5 });
-    if (!G.floor && Math.random() < dt * 2.6 * s) K.dej('kour', l.x, l.y + 0.1, l.z, { roz: 0.15, rv: 0.2, v: [0, 0.5, 0], d: 3.4, s: 0.85 });
+    if (!G.floor && Math.random() < dt * (2.6 + rano * 4.5) * s)
+      K.dej('kour', l.x, l.y + 0.1, l.z, {
+        roz: 0.15,
+        rv: 0.2 - rano * 0.1,
+        v: [0, 0.5 + rano * 0.75, 0],
+        d: 3.4 + rano * 3.2,
+        s: 0.85 + rano * 0.5
+      });
   }
+  G.view.kour.rano = rano;
   e.zare = G.floor ? 0 : zare() * (G.cam ? 0.6 : 1);
   // bouřka: v teplé půlce roku při silném dešti
   const p = pocasi(),
@@ -136,7 +146,7 @@ export function zivot(G: Game, dt: number) {
   if (hromy.length)
     hromy = hromy.filter(h => {
       if ((h.t -= dt) > 0) return true;
-      audio.sfx('hrom' as any, { vol: Math.max(0.3, h.v), rate: 0.85 + Math.random() * 0.3 });
+      audio.sfx('hrom', { vol: Math.max(0.3, h.v), rate: 0.85 + Math.random() * 0.3 });
       if (h.v > 0.85) e.shake = Math.max(e.shake, 0.35);
       return false;
     });

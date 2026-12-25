@@ -4760,12 +4760,15 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
   chladici_vez(g, r, o) {
     const s = r.f(0, 40),
       on = !!o.on,
+      // na staré pohlednici je věž ještě celá
+      cela = o.txt === 'cele',
       YB = 2.9,
       YT = 23.6,
       RR = (y: number) => 4.35 * Math.sqrt(1 + ((y - 16.6) / 11.4) ** 2),
       // ulomený okraj: velký zub vpravo vpředu, menší vlevo
       TOP = (a: number) => {
         const d = (x: number) => Math.abs(((a - x + 3 * PI) % TAU) - PI);
+        if (cela) return YT;
         return YT - 8.6 * sst(0.78, 0.16, d(-0.14) + (nz(a * 9 + s, 1) - 0.5) * 0.34) - 1.6 * sst(0.4, 0.05, d(1.95)) - 0.55 * nz(a * 7 + s, 4);
       },
       YY = [YB, 3.4, 4.6, 5.8, 7, 8.2, 9.4, 10.6, 11.8, 13, 14.2, 15.4, 16.6, 17.8, 18.95, 19, 20.45, 20.5, 21.95, 22, YT],
@@ -4809,7 +4812,7 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
     );
     patch(g, SE, 1, (u, v) => P(u, 0, (1 - v) * 0.3), '#4a443a', { wrap: true, flat: true });
     // armatura trčící z ulomeného okraje
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < (cela ? 0 : 40); i++) {
       const a = i < 32 ? -0.14 + r.f(-0.8, 0.8) : 1.95 + r.f(-0.35, 0.35),
         y = TOP(a),
         R = RR(y) - 0.15,
@@ -4852,14 +4855,16 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
         w *= 0.93;
       }
     };
-    prask(0.1, TOP(0.1) - 0.05, 4.6, 0.36, 1);
-    prask(-0.5, TOP(-0.5) - 0.05, 7, 0.26, -1);
-    prask(1.2, 17.5, 8.2, 0.22, 0.2);
-    prask(1.95, TOP(1.95) - 0.05, 14, 0.2, 0);
+    if (!cela) {
+      prask(0.1, TOP(0.1) - 0.05, 4.6, 0.36, 1);
+      prask(-0.5, TOP(-0.5) - 0.05, 7, 0.26, -1);
+      prask(1.2, 17.5, 8.2, 0.22, 0.2);
+      prask(1.95, TOP(1.95) - 0.05, 14, 0.2, 0);
+    }
     // díra v plášti vepředu dole
     const da = 1.12,
       dy = 6.8;
-    prorva(
+    if (!cela) prorva(
       g,
       r,
       13,
@@ -4875,7 +4880,7 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
     const m = 22;
     for (let i = 0; i < m; i++)
       for (const q of [-1, 1]) {
-        if (i == 17 && q > 0) continue;
+        if (i == 17 && q > 0 && !cela) continue;
         const a = -((i + 0.5) / m) * TAU,
           b = a + (q * PI) / m;
         nos(
@@ -5863,7 +5868,7 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
       nv: 9,
       tl: 0.1,
       lem: '#5a3024',
-      dira: (S, i, k) => S > 0 && Math.hypot((i - 8.5) / 2.2, (k - 5) / 2.4) + ((i * 5 + k * 7) % 4) * 0.08 < 1
+      dira: o.txt === 'cele' ? undefined : (S, i, k) => S > 0 && Math.hypot((i - 8.5) / 2.2, (k - 5) / 2.4) + ((i * 5 + k * 7) % 4) * 0.08 < 1
     });
     g.pop();
     for (let i = 0; i < 5; i++)

@@ -1,8 +1,10 @@
 // Rejstřík budov druhé generace: jak se jmenují, jak jsou velké a jaká mají patra. Půdorysy jsou písmenkové mapy jako v plan.ts,
 // navíc smí mít každé patro vlastní a budova může pokračovat pod zem (patra −1, −2…).
 import { rng, Rng } from '../core/rng';
-import { FL, FLATS, mirror, RT, SPECIAL, Tpl } from './plan';
+import { mirror, RT, SPECIAL, Tpl } from './plan';
+import { patraBytu } from './byty';
 import type { BK, Bld } from './panelak';
+import { patraVeze, VEZ_D, VEZ_L, VEZ_P } from './moskva-vez';
 const rep = (r: [string, number][]) => r.flatMap(([s, n]) => Array(n).fill(s) as string[]);
 /** r = [řádek, kolikrát], map = písmeno → místnost, doors = dvojice s dveřmi ('X!' = vchod), volne = dvojice bez zdi. */
 const T = (r: [string, number][], map: Record<string, RT>, doors: string, volne = ''): Tpl => ({
@@ -11,81 +13,6 @@ const T = (r: [string, number][], map: Record<string, RT>, doors: string, volne 
   doors: doors.split(' ').filter(Boolean),
   volne: volne.split(' ').filter(Boolean)
 });
-const F = (r: [string, number][], doors: string[] = []): Tpl => ({ rows: rep(r), map: FL, doors });
-/** Byty 16×11 navíc k těm z první generace. */
-export const BYTY16: Tpl[] = [
-  ...FLATS,
-  F([
-    ['KKKKBBBBbbbbkkkk', 3],
-    ['TTTHHHHHhhhhhttt', 2],
-    ['DDDHHHHHhhhhhddd', 1],
-    ['DDDLLL0000lllddd', 2],
-    ['LLLLLL0000llllll', 3]
-  ]),
-  F([
-    ['BBBBDDDDKKKKTTtt', 3],
-    ['BBBBDDDDKKKKHHhh', 1],
-    ['HHHHHHHHHHHHHHhh', 1],
-    // předsíň obou bytů musí sahat ke schodišti, jinak nemají dveře
-    ['LLLLLHHHHhhhhhhh', 1],
-    ['LLLLLL0000kkklll', 5]
-  ]),
-  F([
-    ['TTBBBBBKKkkbbbbb', 3],
-    ['HHBBBBBKKkkbbbbb', 1],
-    ['HHHHHHHHhhhhhhhh', 1],
-    ['DDDDHHHHhhhhhhtt', 1],
-    ['DDDDLL0000llltll', 0],
-    ['DDDDLL0000lllltt', 1],
-    ['LLLLLL0000llllll', 4]
-  ])
-];
-/** Stalinské domy: vyšší měšťanské byty 20×12. */
-export const BYTY20: Tpl[] = [
-  F([
-    ['BBBBBKKKTTttkkkbbbbb', 4],
-    ['HHHHHHHHHHhhhhhhhhhh', 2],
-    ['LLLLLDDD0000dddlllll', 6]
-  ]),
-  F([
-    ['KKKKBBBBTTttbbbbkkkk', 4],
-    ['HHHHHHHHHHhhhhhhhhhh', 2],
-    ['LLLLLLLL0000llllllll', 6]
-  ]),
-  F([
-    ['DDDBBBBKKTTttkkkdddd', 4],
-    ['HHHHHHHHHHhhhhhhhhhh', 2],
-    ['LLLLLLLL0000lllllbbb', 6]
-  ])
-];
-/** Dřevěné dvoupatrové domy 16×9. */
-export const BYTY9: Tpl[] = [
-  F([
-    ['BBBBKKKTtkkkbbbb', 3],
-    ['HHHHHHHHhhhhhhhh', 1],
-    ['LLLLLH0000hlllll', 1],
-    ['LLLLLL0000llllll', 4]
-  ]),
-  F([
-    ['KKKBBBBTtbbbbkkk', 3],
-    ['HHHHHHHHhhhhhhhh', 1],
-    ['LLLLLL0000llllll', 5]
-  ])
-];
-/** Městské domy: jeden byt na patře, 9×11. */
-export const BYTY_M: Tpl[] = [
-  F([
-    ['KKKKBBBBB', 4],
-    ['TTHHHHHHH', 2],
-    ['LLLLL0000', 5]
-  ]),
-  F([
-    ['BBBBBKKKK', 4],
-    ['HHHHHHHTT', 1],
-    ['HHHHHHHTT', 1],
-    ['LLLLL0000', 5]
-  ])
-];
 // ——— venkov ———
 const CHALUPA: Tpl[] = [
   T(
@@ -654,17 +581,17 @@ export const DOMY: Record<BK, DruhB> = {
   gastronom: D('Obchod', 'cart', 18, 11, [1, 1], { n: ['ГАСТРОНОМ', 'МОЛОКО', 'ХЛЕБ', 'ТОВАРЫ'], t: [SPECIAL.gastronom] }),
   trznice: D('Tržnice', 'trade', 24, 12, [1, 1], { n: ['РЫНОК', 'БАЗАР'], t: [TRZ0] }),
   skola: D('Škola', 'book', 30, 11, [2, 3], { n: ['ШКОЛА'], t: [SPECIAL.skola], rad: ['ticho'] }),
-  poliklinika: D('Poliklinika', 'heal', 20, 11, [2, 4], { n: ['ПОЛИКЛИНИКА', 'АПТЕКА'], t: [SPECIAL.poliklinika] }),
+  poliklinika: D('Poliklinika', 'leky', 20, 11, [2, 4], { n: ['ПОЛИКЛИНИКА', 'АПТЕКА'], t: [SPECIAL.poliklinika] }),
   kotelna: D('Kotelna', 'fire', 14, 11, [1, 2], { t: [SPECIAL.kotelna] }),
-  kino: D('Kino', 'film', 18, 13, [1, 2], { n: ['КИНО МИР', 'РОДИНА', 'СПУТНИК'], t: [SPECIAL.kino] }),
-  nemocnice: D('Nemocnice', 'heal', 28, 12, [3, 5], { n: ['БОЛЬНИЦА'], t: [NEM0, NEM1], tp: [NEM_P], pod: [1, 1], rad: ['zout'] }),
+  kino: D('Kino', 'tv', 18, 13, [1, 2], { n: ['КИНО МИР', 'РОДИНА', 'СПУТНИК'], t: [SPECIAL.kino] }),
+  nemocnice: D('Nemocnice', 'leky', 28, 12, [3, 5], { n: ['БОЛЬНИЦА'], t: [NEM0, NEM1], tp: [NEM_P], pod: [1, 1], rad: ['zout'] }),
   urad: D('Úřad', 'star', 24, 12, [3, 3], { n: ['ГОРСОВЕТ', 'ПОЧТА'], t: [URAD0, URAD1, URAD2], rad: ['papir', 'fronta'] }),
   hotel: D('Hotel', 'bed', 26, 12, [5, 8], { n: ['ГОСТИНИЦА', 'ОТЕЛЬ'], t: [HOTEL0, HOTEL1], rad: ['pozdrav'] }),
-  lazne: D('Sanatorium', 'heal', 26, 12, [3, 5], { n: ['САНАТОРИЙ'], t: [LAZNE0, HOTEL1], rad: ['zout'] }),
-  kulturak: D('Kulturní dům', 'film', 26, 14, [2, 2], { n: ['ДОМ КУЛЬТУРЫ', 'КЛУБ'], t: [KULT0, KULT1], rad: ['ticho'] }),
+  lazne: D('Sanatorium', 'leky', 26, 12, [3, 5], { n: ['САНАТОРИЙ'], t: [LAZNE0, HOTEL1], rad: ['zout'] }),
+  kulturak: D('Kulturní dům', 'tv', 26, 14, [2, 2], { n: ['ДОМ КУЛЬТУРЫ', 'КЛУБ'], t: [KULT0, KULT1], rad: ['ticho'] }),
   tovarna: D('Továrna', 'hut', 34, 14, [2, 2], { n: ['ЗАВОД'], t: [TOV0, TOV1] }),
   sklad: D('Sklad', 'crate', 24, 12, [1, 1], { n: ['СКЛАД'], t: [SKLAD0] }),
-  stodola: D('Stodola', 'corn', 20, 11, [1, 1], { t: [STODOLA0] }),
+  stodola: D('Stodola', 'obili', 20, 11, [1, 1], { t: [STODOLA0] }),
   hangar: D('Hangár', 'plane', 22, 14, [1, 1], { t: [HANGAR0] }),
   nadrazi: D('Nádraží', 'train', 26, 11, [2, 2], { n: ['ВОКЗАЛ'], t: [NADR0, NADR1] }),
   kasarna: D('Kasárna', 'gun', 28, 11, [2, 3], { n: ['ЧАСТЬ'], t: [KAS0, KAS1], rad: ['poradek', 'pozdrav'] }),
@@ -677,7 +604,8 @@ export const DOMY: Record<BK, DruhB> = {
   elektrarna: D('Elektrárna', 'elektro', 28, 14, [2, 2], { n: ['ГЭС', 'ТЭЦ'], t: [ELE0, ELE1] }),
   laborator: D('Ústav', 'atom', 26, 11, [3, 4], { n: ['ИНСТИТУТ', 'НИИ'], t: [LAB0, LAB1], tp: [LAB_P], pod: [1, 1], rad: ['papir'] }),
   veznice: D('Věznice', 'lock', 28, 12, [2, 3], { t: [VEZ0, VEZ1], rad: ['fronta', 'ticho'] }),
-  benzinka: D('Benzinka', 'fuel', 10, 7, [1, 1], { n: ['АЗС'], t: [BENZ0] })
+  benzinka: D('Benzinka', 'fuel', 10, 7, [1, 1], { n: ['АЗС'], t: [BENZ0] }),
+  vysotka: D('Věž', 'majak', VEZ_L, VEZ_D, [VEZ_P, VEZ_P], { t: patraVeze(0) })
 };
 /** Má budova byty se dveřmi a sousedy? */
 export const jeByty = (b: { kind: BK }) => !!DOMY[b.kind].byty;
@@ -715,8 +643,8 @@ export function pudorysy(kind: BK, r: Rng, n: number, floors: number, o: { pod?:
     mir = (t: Tpl) => (r.ch(0.5) ? mirror(t) : t);
   let tpl: Tpl[], patra: Tpl[][] | undefined;
   if (d.byty) {
-    const S = kind === 'stalinka' ? BYTY20 : kind === 'drevak' ? BYTY9 : kind === 'mestan' ? BYTY_M : BYTY16;
-    tpl = Array.from({ length: n }, () => mir(r.pick(S)));
+    patra = Array.from({ length: n }, () => patraBytu(kind, r, floors, mirror));
+    tpl = patra.map(p => p[0]);
   } else if (d.dum) {
     const sk = kind === 'chalupa' && r.ch(0.4);
     tpl = [mir(sk ? r.pick(CHALUPA_S) : r.pick(d.t!))];

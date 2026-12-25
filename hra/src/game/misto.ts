@@ -4,6 +4,8 @@ import { S, cityS } from '../core/state';
 import type { P2 } from '../world/level';
 import type { Unit } from './units';
 import { autaTu } from './obchod';
+import { otevriHlas } from './uhlasu';
+import { pohNaPlanu } from './pohlednice';
 export interface Misto {
   id: string;
   cs: string;
@@ -23,6 +25,7 @@ export function mista(G: Hra): Misto[] {
     o.push({ id: 'auta', cs: 'Autoplac', ic: 'truck', p: [a.x, a.z], t: autaTu().length ? 'Stojí tu tvoje auta.' : 'Auta na prodej a na cestu.' });
   for (const s of C.spots)
     if ((s as any).cs) o.push({ id: s.t, cs: (s as any).cs, ic: (s as any).ic || 'eye', p: [s.x, s.z], t: (s as any).tx || '' });
+  for (const q of pohNaPlanu(G)) o.push({ id: 'poh' + q.p.id, cs: q.p.cs, ic: 'foto', p: [q.x, q.z], t: 'Máš odtud pohlednici.' });
   return o;
 }
 /** Už hráč ten dům aspoň z jedné strany viděl? Neznámé domy jsou na plánu jen půdorys. */
@@ -167,7 +170,9 @@ export function otevri(G: Hra, id: string) {
   if (id === 'trh') G.ui.trh();
   else if (id === 'auta') G.ui.auta();
   else if (id === 'nastenka') G.ui.board();
+  else if (id === 'hlas') void otevriHlas(G);
   else if (id === 'rampa') G.ui.rampa();
   else if (id.startsWith('trafo')) G.ui.trafo(+id.slice(5));
+  else if (id.startsWith('poh')) G.ui.pohled(id.slice(3));
 }
 void S;

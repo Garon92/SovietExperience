@@ -2,6 +2,7 @@
 // a dominanty.ts. Počátek = střed půdorysu na zemi, záda k −Z, čelo k +Z. Jen barvy vrcholů a svit; sníh přidává materiál.
 import type { GB } from '../render/geo';
 import type { Rng } from '../core/rng';
+import { SEZ } from './sezona';
 import {
   V2,
   V3,
@@ -2902,7 +2903,8 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
       nos(g, [x, 0.55, -0.32], [x, 1.55, 0.28], 0.05, 0.05, RZ2, { cap: false });
       nos(g, [x, 2.06, -0.48], [x, 2.06, 0.48], 0.2, 0.14, RZ2, { n: 2 });
     }
-    // rampouchy a velký ledopád z prasklého místa
+    if (SEZ.snih < 0.3) return;
+    // v mrazu rampouchy a velký ledopád z prasklého místa
     rampouchy(g, r, [-1.9, 2.14, 0.24], [1.9, 2.14, 0.24], 26, 0.62);
     rampouchy(g, r, [-1.9, 2.14, -0.24], [1.9, 2.14, -0.24], 10, 0.5);
     ledopad(g, r, 0.18, 2.2, 0.26, s);
@@ -2943,9 +2945,11 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
     }
     for (const z of [-0.42, 0.42]) nos(g, [-1.62, 4.28, z], [1.62, 4.28, z], 0.08, 0.12, RZ2, { n: 3 });
     for (const x of [-1.2, 0, 1.2]) nos(g, [x, 4.26, -0.46], [x, 4.26, 0.46], 0.1, 0.1, RZ2, { cap: false });
-    rampouchy(g, r, [-1.9, 4.27, 0.3], [1.9, 4.27, 0.3], 20, 0.72);
-    rampouchy(g, r, [-1.9, 4.27, -0.3], [1.9, 4.27, -0.3], 18, 0.72);
-    for (const x of [-2.78, 2.78]) rampouchy(g, r, [x - 0.18, 2.14, 0.22], [x + 0.18, 2.14, 0.22], 4, 0.5);
+    if (SEZ.snih > 0.3) {
+      rampouchy(g, r, [-1.9, 4.27, 0.3], [1.9, 4.27, 0.3], 20, 0.72);
+      rampouchy(g, r, [-1.9, 4.27, -0.3], [1.9, 4.27, -0.3], 18, 0.72);
+      for (const x of [-2.78, 2.78]) rampouchy(g, r, [x - 0.18, 2.14, 0.22], [x + 0.18, 2.14, 0.22], 4, 0.5);
+    }
     g.pop();
     // cedulka s výškou průjezdu
     g.push()

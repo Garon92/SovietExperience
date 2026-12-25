@@ -1,0 +1,446 @@
+// POZOR, PROZRAZUJE: co se může stát ve vlaku, na vlastních kolejích, na moři a ve vzduchu.
+// Cesty mezi městy: každý způsob cestování má vlastní příhody. Osobním vlakem se jede mezi lidmi, vlastní stroj se musí starat sám.
+import type { Fx, Vol } from './events';
+import type { Kon, Sit } from './situace';
+
+const V = (cs: string, ic: string, p: number, ok: Fx, no?: Fx, x: Partial<Vol> = {}): Vol => ({ cs, ic, p, ok, no, ...x });
+const C = (id: string, ic: string, t: string, o: Vol[], x: Partial<Sit>): Sit => ({ id, kde: ['cesta'], ic, t, o, ...x });
+/** V osobním vlaku, v kupé. */
+const kupe = (k: Kon) => k.vuz === 'spoj';
+/** Na vlastním stroji po kolejích; drezína nemá motor ani komín. */
+const vlastni = (k: Kon) => k.vuz !== 'spoj';
+const strojem = (k: Kon) => vlastni(k) && k.vuz !== 'drezina';
+const parou = (k: Kon) => k.vuz === 'parni';
+const KOLEJ = { cim: ['koleje'] },
+  VODA = { cim: ['voda'] },
+  VZDUCH = { cim: ['vzduch'] };
+
+export const NA_CESTE: Sit[] = [
+  // ——— v kupé ———
+  C(
+    't_caj',
+    'tea',
+    'Průvodčí nese čaj ve stříbrném držáku. Lžička cinká do taktu.',
+    [
+      V('Vypít ho', 'tea', 100, { t: 'Hořký. Nejlepší na světě.', warm: 25, water: 10 }),
+      V('Přidat jí cukr do zásoby', 'gift', 100, { t: 'Do konce cesty měl každý sladký.', warm: 25, nrg: 15, pov: { k: 5 }, xp: 20 }, undefined, {
+        da: [['cukr', 1]]
+      })
+    ],
+    { ...KOLEJ, kdy: kupe, w: 1.2, nap: -1 }
+  ),
+  C(
+    't_sachy',
+    'sachy',
+    'Soused v kupé rozložil cestovní šachy. Místo dámy má knoflík.',
+    [
+      V(
+        'Hrát o konzervu',
+        'sach',
+        46,
+        { t: 'Mat knoflíkem. Dlouho si ho prohlížel.', give: 'tusonka', xp: 25 },
+        { t: '„Knoflíky se nesmí podceňovat.“', food: -8, xp: 10 },
+        { m: 'talk' }
+      ),
+      V('Jen se dívat', 'eye', 100, { t: 'Vyhrál sám nad sebou. Měl radost.', nrg: 10 })
+    ],
+    { ...KOLEJ, kdy: kupe, nap: -1 }
+  ),
+  C(
+    't_revizor',
+    'badge',
+    'Revizor. Uprostřed zimy, uprostřed ničeho, revizor.',
+    [
+      V('Ukázat jízdenku', 'note', 100, { t: 'Procvakl ji. Slavnostně, jako vyznamenání.', nrg: 6, xp: 10 }),
+      V('Zeptat se, kde vzal kleštičky', 'talk', 100, { t: 'Po tátovi. Ví taky, co kde stojí u trati.', mapa: 1, xp: 15 })
+    ],
+    { ...KOLEJ, kdy: k => kupe(k) && k.mraz, nap: -1 }
+  ),
+  C(
+    't_kufr',
+    'bag',
+    'V síti nad hlavou jede kufr. Nikomu z vagonu nepatří.',
+    [
+      V(
+        'Otevřít ho',
+        'lock',
+        62,
+        { t: 'Někdo si sbalil na celý život.', loot: 'kufr', n: 3, xp: 15 },
+        { t: 'Prázdný. Jen lístek: „Už ho mám.“', nrg: -6 }
+      ),
+      V('Dát ho průvodčí', 'hand', 100, { t: 'Majitel čekal na příští stanici. Třetí rok.', pov: { k: 8 }, xp: 25 })
+    ],
+    { ...KOLEJ, kdy: kupe }
+  ),
+  C(
+    't_pisen',
+    'music',
+    'Zpívá celý vagon. Druhou sloku nezná nikdo, jen ty.',
+    [
+      V('Zazpívat ji', 'music', 100, { t: 'Naučili se ji do další stanice.', nrg: 20, xp: 20, pov: { k: 4 } }),
+      V('Nechat si ji pro sebe', 'quiet', 100, { t: 'Zpívali první sloku. Pořád dokola.', nrg: 6 })
+    ],
+    { ...KOLEJ, kdy: kupe, nap: -1 }
+  ),
+  C(
+    't_okno',
+    'window',
+    'Holčička kreslí na zamrzlé okno dům. „Chybí mu něco?“',
+    [
+      V('Domalovat komín', 'fire', 100, { t: 'A z něj kouř. „Teď už je tam teplo.“', warm: 8, nrg: 12, xp: 15 }),
+      V('Rozsvítit mu okna', 'bulb', 100, { t: 'Prstem, jedno po druhém. Vydržela až domů.', nrg: 18, xp: 15 })
+    ],
+    { ...KOLEJ, kdy: k => kupe(k) && k.mraz, nap: -1 }
+  ),
+  C(
+    't_brzda',
+    'sirena',
+    'Někdo zatáhl za záchrannou brzdu. Venku jen břízy.',
+    [
+      V(
+        'Jít se podívat',
+        'boots',
+        64,
+        { t: 'Stařík. Odjakživa tu vystupuje. Vlaky na to zapomněly.', pov: { k: 6 }, give: 'houby', xp: 20 },
+        { t: 'Nikdo. Jen otevřené dveře a stopy pryč.', warm: -14, nrg: -6 }
+      ),
+      V('Zůstat v teple', 'warm', 100, { t: 'Za hodinu se jelo dál. O jednoho míň.', h: 1 })
+    ],
+    { ...KOLEJ, kdy: kupe, nap: 1 }
+  ),
+  C(
+    't_cisla',
+    'sleep',
+    'Spolucestující mluví ze spaní. Samá čísla.',
+    [
+      V(
+        'Zapsat si je',
+        'note',
+        58,
+        { t: 'Čtyři číslice pořád dokola. Něco otevírají.', kod: 1, xp: 20 },
+        { t: 'Počítal ovce. Došel k milionu.', nrg: 8 }
+      ),
+      V('Přikrýt ho', 'sleep', 100, { t: 'Ztichl. Ráno ti nechal na sedadle půlku chleba.', give: 'chleb', nrg: 6 })
+    ],
+    { ...KOLEJ, kdy: k => kupe(k) && k.noc }
+  ),
+  C(
+    't_rozhlas',
+    'radio',
+    'Nástupiště bez jména. Rozhlas hlásí vlaky, které nejezdí.',
+    [
+      V(
+        'Vystoupit a poslouchat',
+        'ear',
+        60,
+        { t: 'Mezi vlaky četl i polohy skladů.', mapa: 1, xp: 20 },
+        { t: 'Ohlásil tvůj vlak. „Odjezd včera.“', nrg: -10, warm: -8 }
+      ),
+      V('Zatáhnout závěs', 'window', 100, { t: 'Hlas se vzdaloval ještě dlouho.', nrg: -4 })
+    ],
+    { ...KOLEJ, kdy: kupe, nap: 1 }
+  ),
+  // ——— na vlastních kolejích ———
+  C(
+    'k_los',
+    'meat',
+    'Na kolejích stojí los. Dívá se do světla a přemýšlí.',
+    [
+      V('Zahoukat', 'sirena', 66, { t: 'Odešel. Důstojně.', xp: 12 }, { t: 'Lehl si.', h: 3, nrg: -6 }, { vp: 'nebo počká' }),
+      V('Zhasnout a čekat', 'moon', 100, { t: 'Ve tmě ho to přestalo bavit.', h: 1, nrg: 4 }),
+      V(
+        'Vystřelit',
+        'gun',
+        58,
+        { t: 'Zásoba na celý měsíc.', skl: [['maso', 9]], xp: 25 },
+        { t: 'Vedle. Utekl i s parohy.', h: 1 },
+        { strel: 2, m: 'gun' }
+      )
+    ],
+    { ...KOLEJ, kdy: k => strojem(k) && k.snih }
+  ),
+  C(
+    'k_smrk',
+    'wood',
+    'Přes trať leží smrk. Ještě voní.',
+    [
+      V('Rozřezat ho', 'hammer', 100, { t: 'Do kamen až do jara.', skl: [['drevo', 14]], h: 2, nrg: -14, xp: 15 }, undefined, {
+        ma: ['sekera', 'pila']
+      }),
+      V(
+        'Odvalit ho',
+        'fist',
+        56,
+        { t: 'Skutálel se ze svahu i se sněhem.', nrg: -10, xp: 15 },
+        { t: 'Nehnul se. Záda ano.', h: 4, hp: -8, nrg: -18 },
+        { m: 'melee' }
+      )
+    ],
+    { ...KOLEJ, kdy: vlastni }
+  ),
+  C(
+    'k_zizen',
+    'water',
+    'Kotel má žízeň a vodní jeřáb u trati je samý led.',
+    [
+      V('Zapálit pod ním oheň', 'fire', 100, { t: 'Rozbrečel se a pustil.', h: 1, xp: 20 }, undefined, { da: [['uhli', 3]] }),
+      V('Nanosit sníh v kýblech', 'cold', 100, { t: 'Sto dvacet kýblů. Kotel si říhl.', h: 4, nrg: -22, warm: -12, xp: 15 })
+    ],
+    { ...KOLEJ, kdy: k => parou(k) && k.mraz }
+  ),
+  C(
+    'k_vlecka',
+    'kolej',
+    'Odbočka do lesa, kterou mapa nezná. Výhybka je namazaná.',
+    [
+      V(
+        'Zajet tam',
+        'train',
+        60,
+        { t: 'Rampa, vrata a za nimi bedny. Nikdo je nehlídal, už ne.', loot: 'naklad', n: 6, xp: 30 },
+        { t: 'Zarážedlo pod sněhem. Trochu to křuplo.', h: 5, hp: -6 }
+      ),
+      V('Zakreslit si ji', 'note', 100, { t: 'Křížek a otazník.', mapa: 1, xp: 15 })
+    ],
+    { ...KOLEJ, kdy: vlastni, w: 1.2 }
+  ),
+  C(
+    'k_hradlo',
+    'zavora',
+    'V domku u trati staví hradlařka návěst. Ručně, tři roky, pro nikoho.',
+    [
+      V('Nechat jí jídlo', 'food', 100, { t: '„Tak přece někdo jede.“ Dala ti zelenou až do města.', pov: { k: 12 }, xp: 30, nrg: 10 }, undefined, {
+        jid: 2
+      }),
+      V('Zamávat na pozdrav', 'hand', 100, { t: 'Zasalutovala praporkem.', xp: 12, nrg: 6 })
+    ],
+    { ...KOLEJ, kdy: vlastni, nap: -1 }
+  ),
+  C(
+    'k_most',
+    'wrench',
+    'Most přes řeku hučí na jeden šroub.',
+    [
+      V(
+        'Dotáhnout ho',
+        'wrench',
+        72,
+        { t: 'Přestal hučet. Trochu si i zpívá.', h: 1, xp: 25, dov: ['mec', 3] },
+        { t: 'Šroub spadl. Dlouho nic a pak žbluňk.', h: 3, nrg: -12 },
+        { m: 'oprava' }
+      ),
+      V('Přejet krokem', 'boots', 100, { t: 'Hodinu nikdo nedýchal.', h: 1 }),
+      V(
+        'Naplno a nedívat se dolů',
+        'volant',
+        58,
+        { t: 'Na druhé straně se ti ještě chvíli třásly ruce.', xp: 25 },
+        { t: 'Skoro. Spravovalo se do tmy.', h: 6, hp: -10 }
+      )
+    ],
+    { ...KOLEJ, kdy: vlastni, nap: 1 }
+  ),
+  C(
+    'k_posta',
+    'note',
+    'Na odstavné koleji stojí poštovní vůz. Plný. Nedoručený.',
+    [
+      V('Prohledat balíky', 'search', 100, { t: 'Babičky posílaly vnukům všechno.', loot: 'krabice', n: 4, xp: 15 }),
+      V('Vzít dopisy s sebou', 'hand', 100, { t: 'Nejmíň jeden někdo čeká. A pohled z dovolené.', poh: 1, pov: { k: 8 }, xp: 25 })
+    ],
+    { ...KOLEJ, kdy: vlastni, jednou: 1 }
+  ),
+  C(
+    'k_tunel',
+    'moon',
+    'Tunel. Světlo na jeho konci je vidět. Teď zhaslo.',
+    [
+      V(
+        'Zavolat do tmy',
+        'talk',
+        55,
+        { t: 'Něco zavolalo zpátky. A uhnulo to.', xp: 25 },
+        { t: 'Ozvěna se vrátila pětkrát. Pokaždé blíž.', nrg: -14 }
+      ),
+      V('Zastavit a poslouchat', 'ear', 100, { t: 'Kapky. Pak zase světlo, jako by nic.', h: 2, nrg: -4, xp: 10 }),
+      V('Jet, tma je jen tma', 'train', 100, { t: 'Venku na sněhu čerstvé stopy. Vedou do tunelu.', nrg: -8, xp: 15 })
+    ],
+    { ...KOLEJ, kdy: vlastni, nap: 2 }
+  ),
+  C(
+    'k_deti',
+    'people',
+    'U závor stojí děti a mávají. Školní autobus už nejezdí.',
+    [
+      V('Svézt je do školy', 'train', 100, { t: 'Řídily všechny naráz.', h: 1, pov: { k: 12 }, nrg: 15, xp: 25 }),
+      V('Zamávat jim', 'hand', 100, { t: 'Za horizont ještě mávaly.', nrg: 8, xp: 8 })
+    ],
+    { ...KOLEJ, kdy: k => vlastni(k) && !k.noc, nap: -1 }
+  ),
+  C(
+    'k_zavej',
+    'cold',
+    'Trať končí v závěji. Za ní zase začíná.',
+    [
+      V(
+        'Prorazit ji',
+        'volant',
+        58,
+        { t: 'Bílo, ticho, a pak slunce. Nebo aspoň lampa.', xp: 20 },
+        { t: 'Uprostřed se to zaseklo.', h: 6, warm: -18, nrg: -12 }
+      ),
+      V('Prokopat se', 'hammer', 100, { t: 'Dvě stě lopat. Někdo je počítal.', h: 3, nrg: -16, warm: 6, xp: 12 })
+    ],
+    { ...KOLEJ, kdy: k => vlastni(k) && k.snih }
+  ),
+  // ——— na vodě ———
+  C(
+    'w_lahev',
+    'flask',
+    'Láhev s dopisem. Datum je zítřejší.',
+    [
+      V('Přečíst ho', 'note', 100, { t: '„Zahni dřív, než uvidíš skálu.“ Byla tam.', xp: 25, mapa: 1 }),
+      V('Hodit ji zpátky', 'water', 100, { t: 'Plavala vedle lodi. Ráno byla pryč.', nrg: -6, xp: 8 })
+    ],
+    { ...VODA, jednou: 1 }
+  ),
+  C(
+    'w_kry',
+    'cold',
+    'Kry se zavírají. Mezi nimi zbývá ulička na šířku lodi.',
+    [
+      V('Proklouznout', 'volant', 56, { t: 'Škrábla jen barva.', xp: 25 }, { t: 'Sevřely loď. Praskala do rána.', h: 9, warm: -16, nrg: -10 }),
+      V('Počkat na proud', 'wait', 100, { t: 'Rozešly se samy. Neomluvily se.', h: 5 })
+    ],
+    { ...VODA, kdy: k => k.T < 2, nap: 1 }
+  ),
+  C(
+    'w_tulen',
+    'ryby',
+    'Na palubě leží tuleň. Nastoupil v noci.',
+    [
+      V('Dát mu rybu', 'ryby', 100, { t: 'Tleskal. Doopravdy.', nrg: 18, xp: 15 }, undefined, { da: [['ryba', 1]] }),
+      V('Nechat ho spát', 'sleep', 100, { t: 'Vystoupil u majáku. Asi tam měl schůzku.', xp: 10, nrg: 6 }),
+      V('Shodit ho', 'fist', 40, { t: 'Podíval se tak, že to bylo horší než rána.', nrg: -8 }, { t: 'Shodil on tebe.', warm: -30, hp: -8 })
+    ],
+    { ...VODA, nap: -1 }
+  ),
+  C(
+    'w_majak',
+    'bulb',
+    'Maják bliká. Krátká, dlouhá, krátká. Pořád dokola.',
+    [
+      V(
+        'Odpovědět baterkou',
+        'torch',
+        62,
+        { t: '„Kdo tam?“ „Já.“ Řekl, co slyší ze své věže.', dosah: 40, xp: 30 },
+        { t: 'Zmátlo ho to. Zhasl.', nrg: -6 }
+      ),
+      V('Držet se od něj dál', 'volant', 100, { t: 'Proto tam přece svítí.', xp: 8 })
+    ],
+    { ...VODA, kdy: k => k.noc }
+  ),
+  C(
+    'w_rez',
+    'lod',
+    'Rezavá loď jede vedle tvojí. Na můstku nikdo.',
+    [
+      V(
+        'Přeskočit na ni',
+        'boots',
+        52,
+        { t: 'Kafe v kajutě bylo ještě teplé. Náklad taky.', loot: 'naklad', n: 5, xp: 30 },
+        { t: 'Zábradlí bylo jen rez.', warm: -28, hp: -10 }
+      ),
+      V('Popřát jí šťastnou plavbu', 'hand', 100, { t: 'Zahoukala.', nrg: -8, xp: 12 })
+    ],
+    { ...VODA, nap: 2 }
+  ),
+  // ——— ve vzduchu ———
+  C(
+    'a_led',
+    'cold',
+    'Na křídlech roste led. Letadlo ztěžklo a zticha klesá.',
+    [
+      V('Umýt křídla vodkou', 'vodka', 100, { t: 'Letadlo se vzneslo. Skoro zpívalo.', xp: 20 }, undefined, { da: [['vodka', 1]] }),
+      V(
+        'Klesnout do tepla',
+        'dolu',
+        62,
+        { t: 'Nad řekou odpadl. Celý naráz.', h: 1, xp: 15 },
+        { t: 'Vzalo to špičky borovic. Doslova.', hp: -14, h: 3 }
+      )
+    ],
+    { ...VZDUCH, kdy: k => k.mraz, nap: 1 }
+  ),
+  C(
+    'a_husy',
+    'plane',
+    'Husy letí stejným směrem. Zadní se ohlédla.',
+    [
+      V('Zařadit se', 'plane', 100, { t: 'V klínu se letí samo. Dvě hodiny jsi byl[|a] husa.', nrg: 18, xp: 20 }),
+      V('Předletět je', 'volant', 100, { t: 'Kejhaly. Asi sprostě.', xp: 8 })
+    ],
+    { ...VZDUCH, kdy: k => !k.noc, nap: -1 }
+  ),
+  C(
+    'a_zare',
+    'star',
+    'Nebe se rozhořelo zeleně a kompas tančí.',
+    [
+      V('Letět za hvězdou', 'star', 60, { t: 'Severka drží slovo.', xp: 25, nrg: 10 }, { t: 'Nebyla to Severka.', h: 5 }, { m: 'light' }),
+      V('Držet se kolejí dole', 'kolej', 100, { t: 'Koleje vedou vždycky někam.', h: 1, xp: 10 })
+    ],
+    { ...VZDUCH, kdy: k => k.noc && k.mraz }
+  ),
+  C(
+    'a_padak',
+    'crate',
+    'V korunách visí padák. Na něm bedna, pečeť celá.',
+    [
+      V(
+        'Přistát na mýtině',
+        'dolu',
+        58,
+        { t: 'Čekala tu na někoho. Teď na tebe.', loot: 'zasoby', n: 5, xp: 30 },
+        { t: 'Mýtina byla kratší, než vypadala.', hp: -12, h: 5 }
+      ),
+      V('Zapsat si místo', 'note', 100, { t: 'Křížek do lesa.', mapa: 1, xp: 12 })
+    ],
+    { ...VZDUCH }
+  ),
+  C(
+    'a_ticho',
+    'gear',
+    'Motor zakašlal a ztichl. Tak zní doopravdy ticho.',
+    [
+      V(
+        'Klouzat a startovat znova',
+        'wrench',
+        66,
+        { t: 'Napotřetí naskočil. Srdce taky.', xp: 30, dov: ['mec', 3] },
+        { t: 'Dosedlo na zamrzlé jezero. Led držel.', h: 7, warm: -16, nrg: -14 },
+        { m: 'oprava' }
+      ),
+      V('Hned dosednout na silnici', 'dolu', 100, { t: 'Zastavilo ti auto. Řidič nic neřekl.', h: 4, nrg: -6 })
+    ],
+    { ...VZDUCH, nap: 2 }
+  )
+];
+
+/** Nabídka bydlení na lepším místě: proč (větší město, nebo trať) a co se stane po „ano“. Přijde jednou, a kdo nechce, tomu už to nikdo nepřipomene. */
+export const NABIDKA = (proc: 'dvur' | 'trat', ano: () => void): Sit => {
+  const T0: Record<typeof proc, [string, string, string]> = {
+    dvur: ['key', 'Domovnice odemyká prázdný vchod. Teplo do něj jde, jen lidi chybí.', '„Doveďte si svoje. I s kamny.“'],
+    trat: ['key', 'Přednosta ukazuje na tři tmavá okna nad peronem. Klíče nosí v kapse už rok.', '„Přijeďte vlakem. Vyložíme vás rovnou pod okny.“']
+  };
+  const [ikona, t, ano1] = T0[proc];
+  return {
+    id: 'steh_' + proc,
+    kde: ['mesto'],
+    ic: ikona,
+    t,
+    o: [V('Přestěhovat se sem', 'home', 100, { t: ano1, fce: ano }), V('Až jindy', 'end', 100, { t: 'Klíče nechali na hřebíku u dveří.' })]
+  };
+};

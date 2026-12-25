@@ -6,16 +6,17 @@ import type { Sit, Kde } from '../data/situace';
 import { S, clamp, temp } from '../core/state';
 import { el, ic, im, itm, por, pct } from './kit';
 import { audio } from '../audio/audio';
-import { Kdo, smi, sanceV, text, ucin, zaplat, povCs, naSvych } from '../game/rezie';
+import { Kdo, smi, sanceV, text, ucin, zaplat, povCs, naSvych, doKdy } from '../game/rezie';
 import { hod } from '../core/stesti';
 import { cvic } from '../game/vyvoj';
 import { T, rozpis } from './rozhovor';
 import { UCINKY } from '../data/ucinky';
 import { it } from '../core/state';
 export const PRICSS = `
-.pri{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,94vw);padding:0!important;overflow:visible}.pri .hl{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;padding:16px 18px 12px}.pri .obr{width:118px;height:118px;border-radius:50%;display:grid;place-items:center;font-size:70px;color:#e2bd62;background:radial-gradient(circle at 40% 30%,#3a3520,#12140f 72%);box-shadow:inset 0 0 0 2px #000,0 0 0 2px #6b5c34,inset 0 0 30px #000}.pri .obr svg{filter:drop-shadow(0 3px 5px #000)}.pri .por{width:118px;height:118px;border-radius:50%;box-shadow:inset 0 0 0 2px #000,0 0 0 2px #6b5c34}.pri .dva{display:flex}.pri .dva .por+.por{margin-left:-44px;margin-top:26px}
-.pri .sp{margin:0;min-height:96px;font-size:20px;display:flex;flex-direction:column;justify-content:center;gap:7px}.pri .op{padding:0 18px 18px;gap:7px}.pri .o{min-height:50px;position:relative;padding-left:34px;font-size:16px}.pri .o .num{position:absolute;left:11px;font:14px 'PT Mono';color:#8d845f}.pri .o .it{width:40px;height:40px;margin:-4px 0;flex:none}.pri .o .tx{flex:1}.pri .o small{display:block;line-height:1.15}.pri .o .dik{margin-left:auto;font:14px 'PT Sans Narrow';color:#ffd98a;display:flex;gap:4px;align-items:center}.pri .o .dik+.p{margin-left:10px}.pri .o .rb{margin-left:auto;font:15px 'PT Mono';color:#e8b36a}
-.pri .vys{display:flex;flex-wrap:wrap;gap:4px 14px;font:15px 'Russo One'}.pri .vys span{display:inline-flex;gap:4px;align-items:center}.pri .vys svg{font-size:17px}.pri .vys .d{color:#3f6a14}.pri .vys .z{color:#a3301c}.pri .pz{font:15px 'PT Mono';color:#5a3a16}.pri .kos{position:absolute;right:18px;top:-26px;width:52px;height:52px;border-radius:8px;display:grid;place-items:center;font:20px 'Russo One';background:linear-gradient(145deg,#f2ead0,#bfae7e);color:#2a1c0a;box-shadow:0 5px 14px #000a,inset 0 0 0 2px #8d7c52;animation:kos .5s cubic-bezier(.2,1.5,.4,1) both}.pri .kos.z{background:linear-gradient(145deg,#d8866a,#8c3a24);color:#fff0dc}@keyframes kos{0%{transform:translateY(-70px) rotate(-260deg) scale(.4);opacity:0}100%{transform:rotate(-7deg)}}
+.pri{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,94vw);padding:0!important;overflow:visible}.pri .hl{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;padding:16px 18px 12px}.pri .obr{width:118px;height:118px;border-radius:50%;display:grid;place-items:center;font-size:70px;color:var(--zar);background:radial-gradient(circle at 40% 30%,var(--p4),var(--p1) 72%);box-shadow:inset 0 0 0 2px #000,0 0 0 2px var(--l3),inset 0 0 30px #000}.pri .obr svg{filter:drop-shadow(0 3px 5px #000)}.pri .por{width:118px;height:118px;border-radius:50%;box-shadow:inset 0 0 0 2px #000,0 0 0 2px var(--l3)}.pri .dva{display:flex}.pri .dva .por+.por{margin-left:-44px;margin-top:26px}
+.pri .sp{margin:0;min-height:96px;font-size:20px;display:flex;flex-direction:column;justify-content:center;gap:7px}.pri .op{padding:0 18px 18px;gap:7px}.pri .o{min-height:50px;position:relative;padding-left:34px;font-size:16px}.pri .o .num{position:absolute;left:11px;font:14px 'PT Mono';color:var(--t3)}.pri .o .it{width:40px;height:40px;margin:-4px 0;flex:none}.pri .o .tx{flex:1}.pri .o small{display:block;line-height:1.15}.pri .o .dik{margin-left:auto;font:14px 'PT Sans Narrow';color:var(--zar2);display:flex;gap:4px;align-items:center}.pri .o .dik+.p{margin-left:10px}.pri .o .rb{margin-left:auto;font:15px 'PT Mono';color:var(--zar)}
+.pri .pas3{display:flex;gap:7px;padding:0 18px 12px;flex-wrap:wrap}.pri .pas3>span{flex:1;min-width:104px;display:flex;align-items:center;gap:9px;padding:7px 11px;border-radius:5px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l1);font:16px 'Russo One';color:var(--t1)}.pri .pas3 svg{font-size:20px;color:var(--t2);flex:none}.pri .pas3 small{display:block;font:13px 'PT Mono';color:var(--t3)}.pri .pas3 .zle{color:var(--zle)}.pri .pas3 .dob{color:var(--dobre)}
+.pri .vys{display:flex;flex-wrap:wrap;gap:4px 14px;font:15px 'Russo One'}.pri .vys span{display:inline-flex;gap:4px;align-items:center}.pri .vys svg{font-size:17px}.pri .vys .d{color:var(--dobre)}.pri .vys .z{color:var(--zle)}.pri .pz{font:15px 'PT Mono';color:var(--t2)}.pri .kos{position:absolute;right:18px;top:-26px;width:52px;height:52px;border-radius:8px;display:grid;place-items:center;font:20px 'Russo One';background:var(--kar);color:var(--t1);box-shadow:0 5px 14px #000a,inset 0 0 0 2px #211d13;animation:kos .5s cubic-bezier(.2,1.5,.4,1) both}.pri .kos.z{background:linear-gradient(145deg,#d8866a,#8c3a24);color:#fff0dc}@keyframes kos{0%{transform:translateY(-70px) rotate(-260deg) scale(.4);opacity:0}100%{transform:rotate(-7deg)}}
 `;
 const STAV: [keyof Fx, string, string][] = [
   ['hp', 'zdraví', 'heart'],
@@ -68,22 +69,33 @@ const stoji = (o: Vol, i?: string) =>
       : o.strel
         ? `${it(i!).cs}, padnou ${mn(o.strel, 'náboj', 'náboje', 'nábojů')}`
         : '';
+/** Situace do okna. Navíc smí mít vlastní obrázek místo ikony a řádek s čísly mezi větou a volbami. */
+export type Vjev = Pick<Sit, 't' | 'ic' | 'o'> & { obr?: string; pas?: string };
 /** Ukáže situaci v daném hostiteli a počká, až ji hráč dohraje. Vrací boj, když z ní vznikl. */
-export function prihoda(ui: Ui, host: HTMLElement, v: { s: Pick<Sit, 't' | 'ic' | 'o'>; k: Kdo }, kde: Kde): Promise<{ boj?: [string, number] }> {
+export function prihoda(ui: Ui, host: HTMLElement, v: { s: Vjev; k: Kdo }, kde: Kde): Promise<{ boj?: [string, number] }> {
   return new Promise(done => {
     const G = ui.G,
       { s, k } = v,
       p = k.q || k.c,
       V = (s.o as Vol[]).map((o, i) => ({ o, i, m: smi(o, G, kde), s: sanceV(o) })).filter(x => x.m.vid),
       tx = (t: string) => text(kde === 'cesta' ? naSvych(t) : t, k),
-      obr = p ? (k.q2 ? `<div class="dva">${por(p.por, true)}${por(k.q2.por, true)}</div>` : por(p.por, true)) : `<div class="obr">${ic(s.ic)}</div>`,
+      obr = p
+        ? k.q2
+          ? `<div class="dva">${por(p.por, true)}${por(k.q2.por, true)}</div>`
+          : por(p.por, true)
+        : s.obr || `<div class="obr">${ic(s.ic)}</div>`,
       e = el(
-        `<div class="w pl pri"><div class="hl">${obr}<div class="sp pp"><div>${tx(s.t)}</div></div></div><div class="op">${V.map(
+        `<div class="w pl pri"><div class="hl">${obr}<div class="sp pp"><div>${tx(s.t)}</div></div></div>${s.pas ? `<div class="pas3">${s.pas}</div>` : ''}<div class="op">${V.map(
           ({ o, i, m, s: q }, j) => {
             const cs = tx(o.cs);
             return `<button class="o" data-v="${i}" ${m.ok ? '' : 'data-off="1" style="opacity:.42"'} ${m.ok ? (q.p < 100 ? rozpis(cs, q.p, q.z, stoji(o, m.im) || 'Co se stane, uvidíš až potom.') : T(cs, m.dik ? 'Můžeš díky: ' + m.dik : stoji(o, m.im))) : T(cs, 'Teď to nejde.', [['proč', m.proc || '']])}><span class="num">${j + 1}</span>${m.im ? `<span class="it s">${im(m.im)}</span>` : ic(o.ic)}<span class="tx">${cs}${m.ok ? '' : `<small>${m.proc}</small>`}</span>${m.ok && m.dik ? `<span class="dik">${ic('star')}${m.dik}</span>` : ''}${o.rub ? `<span class="rb">${o.rub} ₽</span>` : ''}${o.vp ? `<span class="rb">${o.vp}</span>` : ''}${m.ok && q.p < 100 ? pct(q.p) : ''}</button>`;
           }
-        ).join('')}</div></div>`
+        ).join('')}${
+          // komu u hlasu něco chybí, ten pro to může odejít a vrátit se
+          kde === 'hlas' && V.some(x => !x.m.ok)
+            ? `<button class="o" data-e="0" ${T('Zatím to nechat', 'Nic se nestane. Můžeš se sem vrátit.')}><span class="num">${V.length + 1}</span>${ic('zpet')}Zatím to nechat</button>`
+            : ''
+        }</div></div>`
       );
     let vys: { boj?: [string, number] } = {},
       hotovo = false;
@@ -105,13 +117,18 @@ export function prihoda(ui: Ui, host: HTMLElement, v: { s: Pick<Sit, 't' | 'ic' 
           h = x.s.p >= 100 ? { ok: true, znovu: false } : hod(x.s.p, 'prihoda'),
           nemel = V.length > 1 && V.every(y => y === x || (!y.m.ok && !!(y.o.da || y.o.ma || y.o.jid || y.o.rub || y.o.strel))),
           f0 = h.ok ? x.o.ok : x.o.no || x.o.ok,
-          f = podlePocasi(nemel ? bezViny(f0) : f0);
+          f = doKdy(podlePocasi(nemel ? bezViny(f0) : f0));
         hotovo = true;
         zaplat(x.o, kde, G);
         if (x.o.dov) cvic(x.o.dov[0], 22, 'prih');
         else if (x.o.m === 'talk') cvic('rec', 18, 'prih');
         const r = ucin(G, f, k, kde);
         vys = { boj: r.boj };
+        if (x.o.hned) {
+          clearInterval(hlid);
+          e.remove();
+          return done(vys);
+        }
         audio.sfx(r.got.some(s => (s.q || 0) > 1 || it(s).q > 1) ? 'loot_rare' : h.ok ? 'loot' : 'hit');
         e.querySelector('.sp')!.innerHTML =
           `<div>${tx(f.t)}</div>${r.got.length ? `<div class="gr">${r.got.map((s, j) => itm(s, j, 'pop s')).join('')}</div>` : ''}${r.pozn.map(z => `<div class="pz">${z}</div>`).join('')}${vysledek(f)}`;
@@ -121,6 +138,7 @@ export function prihoda(ui: Ui, host: HTMLElement, v: { s: Pick<Sit, 't' | 'ic' 
               `<div class="kos ${h.ok ? '' : 'z'}" ${T(h.ok ? 'Vyšlo to' : 'Nevyšlo to', 'Šance byla ' + x.s.p + ' %.' + (h.znovu ? ' Napodruhé, díky štěstí.' : ''))}>${ic(h.ok ? 'check' : 'x')}</div>`
             )
           );
+        e.querySelector('.pas3')?.remove();
         e.querySelector('.op')!.innerHTML =
           `<button class="o pr1" data-e="1"><span class="num">1</span>${ic(r.boj ? 'swords' : 'end')}${r.boj ? 'Do boje' : 'Dál'}</button>`;
         ui.hud();

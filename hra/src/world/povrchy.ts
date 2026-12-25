@@ -106,6 +106,48 @@ export const POVRCH: Partial<Record<RT, Povrch>> = {
   jeskyne: { p: 'skala', s: 'skala', z: [0x8fc8ff, 4, 9, 0.7, 0.2] },
   sklep: { p: 'beton', s: 'cihla' }
 };
+/** Moskevské věže: každá má svoje podlahy a zdi, ať se patro pozná na první pohled. Pořadí = čtvrti. */
+const VEZNI: Partial<Record<RT, Povrch[]>> = {
+  v_hala: [
+    { p: 'mramor', s: 'cihla' },
+    { p: 'mramor', s: 'mramor', c: '#b4b8b8' },
+    { p: 'mramor', s: 'mozaika', c: '#3f7a74' },
+    { p: 'mramor', s: 'mramor', c: '#9ea6ac' },
+    { p: 'sach', s: 'nater', c: '#7a3a30' },
+    { p: 'mramor', s: 'omitka', c: '#c2bda2' },
+    { p: 'mramor', s: 'nater', c: '#3f3660' }
+  ],
+  v_sal: [
+    { p: 'prkna', s: 'cihla' },
+    { p: 'parkety', s: 'nater', c: '#6f7d86' },
+    { p: 'prkna', s: 'nater', c: '#3f6f6a' },
+    { p: 'beton', s: 'beton' },
+    { p: 'parkety', s: 'nater', c: '#8a4632' },
+    { p: 'kachle', s: 'omitka', c: '#b5b394' },
+    { p: 'palubovka', s: 'nater', c: '#463c6a' }
+  ],
+  v_pokoj: [
+    { p: 'prkna', s: 'nater', c: '#7a6a4a' },
+    { p: 'parkety', s: 'nater', c: '#7f8a90' },
+    { p: 'prkna', s: 'prkna' },
+    { p: 'prkna', s: 'nater', c: '#6f7a80' },
+    { p: 'parkety', s: 'nater', c: '#a0683a' },
+    { p: 'prkna', s: 'omitka', c: '#a9b08a' },
+    { p: 'parkety', s: 'nater', c: '#6a3a4a' }
+  ]
+};
+const VEZNI_VSUDE: Partial<Record<RT, Povrch>> = {
+  v_stroj: { p: 'plech', s: 'cihla' },
+  v_voda: { p: 'kachle', s: 'kachle' },
+  v_zahrada: { p: 'kachle', s: 'omitka', c: '#c9cbb0' },
+  v_podium: { p: 'palubovka', s: 'nater', c: '#241c38' },
+  v_sklad: { p: 'beton', s: 'nater', c: '#6a6656' },
+  v_tma: { p: 'beton', s: 'nater', c: '#4a4f4c' },
+  v_strecha: { p: 'beton', s: 'beton' }
+};
+/** Čím je místnost vyložená. Věže mají v každé čtvrti svoje, ostatní domy se ptají rejstříku. */
+export const povrchDomu = (T: RT, b: { vez?: number }): Povrch | undefined =>
+  b.vez == null ? POVRCH[T] : VEZNI[T]?.[b.vez] || VEZNI_VSUDE[T] || POVRCH[T];
 type Q4 = (g: GB, x0: number, y0: number, x1: number, y1: number, z: number, c: string, sh?: [number, number, number, number], j?: number) => void;
 const plocha = (g: GB, x0: number, z0: number, x1: number, z1: number, c: string, j = 0.08, y = 0) =>
   g.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], c, { j });

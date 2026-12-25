@@ -26,6 +26,22 @@ export type RT =
   | RT2;
 /** Místnosti druhé generace: venkov, veřejné budovy, podzemí. */
 export type RT2 =
+  | 'v_hala'
+  | 'v_sal'
+  | 'v_stroj'
+  | 'v_voda'
+  | 'v_zahrada'
+  | 'v_podium'
+  | 'v_pokoj'
+  | 'v_sklad'
+  | 'v_tma'
+  | 'v_dira'
+  | 'v_strecha'
+  | 'm_hala'
+  | 'm_tunel'
+  | 'pokoj'
+  | 'spiz'
+  | 'lodzie'
   | 'kuchyn_pec'
   | 'sin'
   | 'svetnice'
@@ -115,6 +131,19 @@ export type RT2 =
   | 'jeskyne'
   | 'skala';
 export const RT_CS: Record<RT, string> = {
+  v_hala: 'Hala',
+  v_sal: 'Sál',
+  v_stroj: 'Strojovna',
+  v_voda: 'Zatopené patro',
+  v_zahrada: 'Zimní zahrada',
+  v_podium: 'Jeviště',
+  v_pokoj: 'Pokoj',
+  v_sklad: 'Komora',
+  v_tma: 'Tmavá chodba',
+  v_dira: 'Propast',
+  v_strecha: 'Střecha',
+  m_hala: 'Stanice',
+  m_tunel: 'Tunel',
   obyvak: 'Obývák',
   loznice: 'Ložnice',
   detsky: 'Dětský pokoj',
@@ -136,6 +165,9 @@ export const RT_CS: Record<RT, string> = {
   sklep: 'Sklep',
   satna: 'Šatna',
   jidelna: 'Jídelna',
+  pokoj: 'Pokoj',
+  spiz: 'Spíž',
+  lodzie: 'Lodžie',
   kuchyn_pec: 'Kuchyně s pecí',
   sin: 'Síň',
   svetnice: 'Světnice',
@@ -245,6 +277,19 @@ export const FL: Record<string, RT> = {
   k: 'kuchyn',
   t: 'koupelna',
   h: 'predsin',
+  E: 'loznice',
+  e: 'loznice',
+  S: 'pokoj',
+  s: 'pokoj',
+  M: 'pokoj',
+  m: 'pokoj',
+  N: 'pokoj',
+  n: 'pokoj',
+  R: 'garsonka',
+  P: 'spiz',
+  p: 'spiz',
+  O: 'lodzie',
+  o: 'lodzie',
   r: 'garsonka',
   q: 'predsin',
   z: 'koupelna',
@@ -333,7 +378,8 @@ export function runs(t: Tpl, side: 'F' | 'B' | 'L' | 'R'): Run[] {
 }
 const BEZ_OKEN = new Set<RT>([
   ...(['koupelna', 'schody', 'predsin', 'sal', 'sklep', 'sklad'] as RT[]),
-  ...(['rentgen', 'komora', 'zbrojnice', 'promitac', 'sklad_v', 'stodola', 'archiv', 'poklad', 'skala', 'sin', 'sklad_l', 'umyvarna'] as RT[])
+  ...(['v_dira', 'v_strecha', 'v_tma', 'v_podium', 'm_hala', 'm_tunel'] as RT[]),
+  ...(['rentgen', 'komora', 'spiz', 'zbrojnice', 'promitac', 'sklad_v', 'stodola', 'archiv', 'poklad', 'skala', 'sin', 'sklad_l', 'umyvarna'] as RT[])
 ]);
 export const hasWindow = (t: RT) => !BEZ_OKEN.has(t);
 export const pickTpl = (r: Rng) => {

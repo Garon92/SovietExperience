@@ -1,4 +1,5 @@
 // Život doma: co kdo za den udělal, co snědl, kdo si s kým nesedl a kdo to vzdá.
+import { zabavaZdi } from './pohlednice';
 import type { Hra } from './base';
 import { naladaV } from './vliv';
 import { S, Crew, Clovek, St, mk, add, take, spend, has, it, jeZam, clamp, dayN, maxHp, cityS, temp, um, povol, maJm } from '../core/state';
@@ -7,9 +8,14 @@ import { RYS } from '../data/lide';
 import { DOVCS, Dov } from '../data/postava';
 import { JOBS } from '../data/rules';
 import { denZdravi, lezi, roste, ulehl } from './parta';
-import { maDomov } from './svet';
+import { maDomov, domov, jeDomov } from './svet';
+import { cenaOpravy, denLidi, Oprava } from './obyvatele';
+import { skladV } from './dvory';
+import { jeDum } from '../world/domy';
 import { maRys } from './lide';
 import { zapis } from './denik';
+/** Komu se doma prodává: za prvních čtyřicet oken víc, dál už jeden pult víc lidí neobslouží. */
+export const zakazniku = (G: { windows(): number }) => 0.6 + Math.min(40, G.windows()) * 0.06;
 /** Co lidi doma jedí: jídlo ve skladu, i uvařené. Zamčené nechají být. */
 export const proLidi = (z: St[] = S.store): St[] => z.filter(s => (it(s).food || 0) > 4 && !jeZam(s));
 /** Kdo si ráno vezme jídlo ze skladu: lidé doma i ti, co jdou s hráčem a doma spí. Kdo je na výpravě, má svoje. */
@@ -25,16 +31,19 @@ export const PRACED: Record<string, Dov> = {
   vari: 'var',
   prodava: 'obc'
 };
+/** Co doma dělá sám od sebe: to, co mu jde nejlíp. Nikdo mu práci nepřiděluje. */
+export const naCo = (dov: Partial<Record<Dov, number>> = {}) => {
+  const nej = Object.entries(dov).sort((a, b) => b[1]! - a[1]!)[0]?.[0];
+  return Object.entries(PRACED).find(([k, d]) => d === nej && k !== 'vari')?.[0] || 'hleda';
+};
 /** Z člověka parťák. Paměť, povaha i přání jdou s ním. */
 export function novyCrew(c: Clovek, lvl = c.lvl): Crew {
-  const nej = (Object.entries(c.dov).sort((a, b) => b[1]! - a[1]!)[0]?.[0] || 'zam') as Dov,
-    job = (Object.entries(PRACED).find(([k, d]) => d === nej && k !== 'opravuje' && k !== 'vari') || ['hleda'])[0];
   return {
     id: c.id,
     name: c.name,
     por: c.por,
     f: c.f,
-    job,
+    job: naCo(c.dov),
     lvl,
     mood: 1,
     ver: clamp(46 + c.vz * 0.35 + (maRys(c, 'verny') ? 15 : 0), 15, 95),
@@ -134,7 +143,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
       const g = c.stations.truhlik || 0;
       if (g) get(R.pick(['brambory', 'cibule', 'repa', 'cesnek']), Math.max(1, Math.round(g * k * P)));
     } else if (q.job === 'prodava') {
-      const r = Math.round(R.f(4, 9) * k * (0.6 + G.windows() * 0.06));
+      const r = Math.round(R.f(4, 9) * k * zakazniku(G));
       S.rub += r;
       c.kasa = (c.kasa || 0) + r;
       N.push(`${j(q)}: tržba +${r} ₽`);
@@ -223,8 +232,31 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
 }
 /** Čím se doma dá zabavit: každý druh se počítá jednou, víc než pět už nikdo nevnímá. */
 export const ZABAVA = ['sachy', 'hra', 'mic', 'misa', 'harmonika', 'kytara', 'magnetofon', 'deska', 'televizor', 'samovar', 'ikona'];
-export const zabava = () => Math.min(5, ZABAVA.filter(i => S.store.some(s => s.i === i)).length);
+export const zabava = () => Math.min(5, ZABAVA.filter(i => S.store.some(s => s.i === i)).length) + (jeDomov(cityS()) ? zabavaZdi() : 0);
 /** Kdo z lidí doma předem pozná nájezd. */
 export const predtucha = () => cityS().crew.some(q => maRys(q, 'cernovidec')) || !!S.zver?.includes('pes');
-export const jobsCs = (id: string) => (id === 'hala' ? 'Vede halu' : JOBS[id]?.[0] || id);
+export const jobsCs = (id: string) => JOBS[id]?.[0] || id;
+/** Den domova: lidé, kteří tu bydlí. `get` přidá věc do skladu a ohlásí ji; na cestách se jen tiše uloží doma. */
+export function denDomova(G: Hra, N: string[], get?: (i: string, n?: number) => void) {
+  const c = S.cities[domov()];
+  if (!c) return;
+  const tady = c.id === S.city && !!get,
+    L: string[] = [],
+    D = denLidi(G, c, tady ? N : L, tady ? get! : (i, n) => add(skladV(c.id)!, mk(i, n)), tady);
+  if (tady) {
+    if (D.prislo || D.odeslo) G.lit();
+    return;
+  }
+  // z dálky se hráč dozví jen to, co stojí za řeč
+  if (D.prislo) N.push(`Doma přibylo lidí: ${D.prislo}`);
+  if (D.odeslo) N.push(`Doma ubylo lidí: ${D.odeslo}`);
+  if (D.chybi) N.push(D.chybi === 'jidlo' ? 'Doma dochází jídlo' : 'Doma dochází uhlí');
+}
+/** Kolik bude stát další oprava: napřed vlastní vchod, potom ten, který hráč zabral. */
+export function cenaDalsi(G: Hra, co: Oprava): [string, number][] {
+  const c = S.cities[domov()];
+  if (!c) return [];
+  const B = c === G.c ? G.city.blds[c.base.b] : undefined;
+  return cenaOpravy(c, co, B ? (B.top?.[c.base.sec] ?? B.floors) : 5, B ? jeDum(B) : false);
+}
 export { DOVCS, um, has, mk, add };

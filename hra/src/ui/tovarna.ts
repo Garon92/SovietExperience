@@ -1,8 +1,11 @@
 // Okna továrny: strom výzkumu a hala ve vchodě.
+import { KRAJ } from '../data/kraje';
+import { KRAJOVA } from '../data/krajove';
+import { rukyHal, obyvane } from '../game/obyvatele';
 import type { Ui } from './ui';
 import { S, has, it, add, mk } from '../core/state';
 import { VYZKUM, UZEL, VETVE, STAVBY, HALA, VYKRESY, Uzel } from '../data/vyroba';
-import { barvy, cil, davek, hotovoD, maVyz, otevreny, stupenN, vyndej, zacni, zarad } from '../game/vyzkum';
+import { barvy, cil, davek, hotovoD, maVyz, otevreny, stupenN, vyndej, zacni, zarad, cekaVec } from '../game/vyzkum';
 import { skl } from '../game/yard';
 import { ic, im, por, obr, dni, coChybi } from './kit';
 import { mn } from '../core/rod';
@@ -11,16 +14,18 @@ import { audio } from '../audio/audio';
 import { thumbs } from '../world/yardview';
 import * as tov from '../game/tovarna';
 export const TOVCSS = `
-.vz{width:min(1340px,calc(100vw - 50px));display:flex;flex-direction:column;gap:9px}.vz .hl{display:flex;gap:14px;align-items:center}.vz .hl small{font:15px 'PT Mono';color:#cfc7a6;margin:0 54px 0 auto}.vz .zas{display:flex;gap:4px;margin-left:10px}.vz .zas span{display:flex;align-items:center;gap:3px;font:15px 'PT Sans Narrow';font-weight:700;color:#e9dfba;padding:0 9px 0 3px;height:30px;border-radius:3px;background:#1b1f18;box-shadow:inset 0 0 0 1px #474c3d}.vz .zas .im{width:28px;height:28px}.vz .zas .no{color:#8d8872}.vz .zas .no .im{opacity:.5}
-.vz .ted{display:flex;align-items:center;gap:14px;padding:9px 14px;border-radius:4px;background:linear-gradient(#3a4130,#262b20);box-shadow:inset 0 0 0 1px #5d6552;color:#e9dfba;min-height:74px}.vz .ted>i{width:62px;height:56px;flex:none;background:center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:40px;color:#d9c98e}.vz .ted>div:nth-child(2){flex:1;min-width:150px}.vz .ted b{font:19px 'Russo One';font-weight:400}.vz .ted p{margin:1px 0 5px;font:15px 'PT Sans Narrow';color:#cfc7a6}.vz .vbar{height:10px;border-radius:5px;background:#11140f;box-shadow:inset 0 0 0 1px #4b5040;overflow:hidden}.vz .vbar i{display:block;height:100%;background:linear-gradient(90deg,#9a7a28,#ffd062)}.vz .cis{display:flex;flex-direction:column;gap:3px;font:15px 'PT Mono';white-space:nowrap}.vz .cis .no{color:#ff9a78}.vz .ted .bar{display:flex;gap:7px;background:none;box-shadow:none}.vz .ted .c1{color:#e9dfba;display:flex;align-items:center;font:16px 'Russo One'}.vz .ted .c1.no{color:#ff9a78}.vz .ted .c1 .im{width:36px;height:36px}.vz .ted .bt .im{width:28px;height:28px;margin:-6px 0}.vz .fr{min-width:34px;height:34px;border-radius:17px;background:#6b4a1c;box-shadow:inset 0 0 0 1px #e0b64c;font:16px/34px 'Russo One';text-align:center;cursor:help}
-.vz .vs{position:relative;display:grid;grid-template-columns:96px repeat(8,1fr);gap:9px 15px;padding:12px;border-radius:4px;background:radial-gradient(circle at 60% 20%,#31362b,#171a15 80%);box-shadow:inset 0 0 0 1px #474c3d;max-height:calc(100vh - 262px);overflow:auto}
-.vz .vs svg.spj{position:absolute;inset:0;pointer-events:none;overflow:visible}.vz .rd{display:flex;align-items:center;gap:6px;font:15px 'Russo One';color:#d9c98e}.vz .rd svg{font-size:23px;flex:none}
-.vz .uz{position:relative;z-index:1;height:74px;border-radius:4px;background:#23271f;box-shadow:inset 0 0 0 1px #4b5040;color:#e9dfba;cursor:pointer;padding:5px 6px 4px;overflow:hidden;min-width:0}.vz .uz b{display:block;font:13px 'Russo One';font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}.vz .uz .dl{display:flex;align-items:center;gap:4px;height:48px;margin-top:1px}.vz .uz .dl>i{width:50px;height:50px;flex:none;background:center/contain no-repeat;display:flex;align-items:center;justify-content:center;color:#c9b77a;font-size:31px}
-.vz .uz .ce{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font:16px 'PT Sans Narrow';font-weight:700;min-width:0}.vz .uz .ce u{text-decoration:none;line-height:1}.vz .uz .ce span{display:flex;gap:2px}.vz .uz .ce span i{width:9px;height:13px;border-radius:2px;box-shadow:inset 0 0 0 1px #ffffff59,0 1px 2px #0008}.vz .uz .ce svg{font-size:24px;color:#c7dd8a}.vz .uz em{position:absolute;right:4px;top:22px;min-width:20px;height:20px;border-radius:10px;background:#4d6b2a;font:13px/20px 'Russo One';font-style:normal;text-align:center}.vz .uz em.po{background:#8a5a1c}.vz .uz s{position:absolute;left:0;bottom:0;height:4px;background:#ffd062}
-.vz .uz.za{opacity:.62;filter:saturate(.35)}.vz .uz.ma{background:linear-gradient(#48522e,#2b321d);box-shadow:inset 0 0 0 1px #8ea04f;cursor:default}.vz .uz.fr{box-shadow:inset 0 0 0 2px #a9773a}.vz .uz.ot{box-shadow:inset 0 0 0 1px #b9a86a}.vz .uz.jd{box-shadow:inset 0 0 0 2px #e0b64c,0 0 18px #e0a83c55;animation:vzp 1.9s ease-in-out infinite}.vz .uz:hover{filter:brightness(1.18)}
+.vz{width:min(1340px,calc(100vw - 50px));display:flex;flex-direction:column;gap:9px}.vz .hl{display:flex;gap:14px;align-items:center}.vz .hl small{font:15px 'PT Mono';color:var(--t2);margin:0 54px 0 auto}.vz .zas{display:flex;gap:4px;margin-left:10px}.vz .zas span{display:flex;align-items:center;gap:3px;font:15px 'PT Sans Narrow';font-weight:700;color:var(--t1);padding:0 9px 0 3px;height:30px;border-radius:3px;background:var(--p2);box-shadow:inset 0 0 0 1px var(--l2)}.vz .zas .im{width:28px;height:28px}.vz .zas .no{color:var(--t3)}.vz .zas .no .im{opacity:.5}
+.vz .ted{display:flex;align-items:center;gap:14px;padding:9px 14px;border-radius:4px;background:var(--kar);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);min-height:74px}.vz .ted>i{width:62px;height:56px;flex:none;background:center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:40px;color:var(--t2)}.vz .ted>div:nth-child(2){flex:1;min-width:150px}.vz .ted b{font:19px 'Russo One';font-weight:400}.vz .ted p{margin:1px 0 5px;font:15px 'PT Sans Narrow';color:var(--t2)}.vz .vbar{height:10px;border-radius:5px;background:var(--p1);box-shadow:inset 0 0 0 1px var(--l2);overflow:hidden}.vz .vbar i{display:block;height:100%;background:linear-gradient(90deg,#9a7a28,#ffd062)}.vz .cis{display:flex;flex-direction:column;gap:3px;font:15px 'PT Mono';white-space:nowrap}.vz .cis .no{color:var(--zle)}.vz .ted .bar{display:flex;gap:7px;background:none;box-shadow:none}.vz .ted .c1{color:var(--t1);display:flex;align-items:center;font:16px 'Russo One'}.vz .ted .c1.no{color:var(--zle)}.vz .ted .c1 .im{width:36px;height:36px}.vz .ted .bt .im{width:28px;height:28px;margin:-6px 0}.vz .fr{min-width:34px;height:34px;border-radius:17px;background:#6b4a1c;box-shadow:inset 0 0 0 1px #e0b64c;font:16px/34px 'Russo One';text-align:center;cursor:help}
+.vz .vs{position:relative;display:grid;grid-template-columns:96px repeat(8,1fr);gap:9px 15px;padding:12px;border-radius:4px;background:radial-gradient(circle at 60% 20%,var(--p4),var(--p2) 80%);box-shadow:inset 0 0 0 1px var(--l2);max-height:calc(100vh - 262px);overflow:auto}
+.vz .vs svg.spj{position:absolute;inset:0;pointer-events:none;overflow:visible}.vz .rd{display:flex;align-items:center;gap:6px;font:15px 'Russo One';color:var(--t2)}.vz .rd svg{font-size:23px;flex:none}
+.vz .uz{position:relative;z-index:1;height:74px;border-radius:4px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);cursor:pointer;padding:5px 6px 4px;overflow:hidden;min-width:0}.vz .uz b{display:block;font:13px 'Russo One';font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}.vz .uz .dl{display:flex;align-items:center;gap:4px;height:48px;margin-top:1px}.vz .uz .dl>i{width:50px;height:50px;flex:none;background:center/contain no-repeat;display:flex;align-items:center;justify-content:center;color:var(--t2);font-size:31px}
+.vz .uz .ce{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font:16px 'PT Sans Narrow';font-weight:700;min-width:0}.vz .uz .ce u{text-decoration:none;line-height:1}.vz .uz .ce span{display:flex;gap:2px}.vz .uz .ce span i{width:9px;height:13px;border-radius:2px;box-shadow:inset 0 0 0 1px #ffffff59,0 1px 2px #0008}.vz .uz .ce svg{font-size:24px;color:var(--dobre)}.vz .uz em{position:absolute;right:4px;top:22px;min-width:20px;height:20px;border-radius:10px;background:#4d6b2a;font:13px/20px 'Russo One';font-style:normal;text-align:center}.vz .uz em.po{background:#8a5a1c}.vz .uz s{position:absolute;left:0;bottom:0;height:4px;background:#ffd062}
+.vz .uz.za{opacity:.62;filter:saturate(.35)}.vz .uz.ma{background:linear-gradient(#48522e,var(--p4));box-shadow:inset 0 0 0 1px #8ea04f;cursor:default}.vz .uz.fr{box-shadow:inset 0 0 0 2px #a9773a}.vz .uz.ot{box-shadow:inset 0 0 0 1px var(--l1)}.vz .uz.jd{box-shadow:inset 0 0 0 2px #e0b64c,0 0 18px #e0a83c55;animation:vzp 1.9s ease-in-out infinite}.vz .uz:hover{filter:brightness(1.18)}
+.vz .uz.cizi{background:#14130e;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t3)}.vz .uz.cizi .im{width:46px;height:46px;flex:none;filter:brightness(0) drop-shadow(0 0 5px #c9a25c66) drop-shadow(0 0 1px #c9a25c88)}.vz .uz.cizi .ce{font:26px 'Russo One';font-weight:400;color:var(--t3);align-items:center;justify-content:center;flex:1}.vz .uz.cizi:hover{box-shadow:inset 0 0 0 1px var(--l1);color:var(--t1)}
+.flw .vdl{padding-left:10px;border-left:1px solid var(--l2);color:var(--t2)}.prh .rp.vedl{color:var(--t2)}.prh .rp.vedl b{font-weight:400}
 @keyframes vzp{50%{box-shadow:inset 0 0 0 2px #ffdc7d,0 0 26px #ffc34d88}}.vz .uz.ny{animation:vzn .9s ease-out}@keyframes vzn{0%{filter:brightness(3.4)}}
-.ha{width:min(860px,calc(100vw - 50px));display:grid;grid-template-columns:190px 1fr;gap:14px}.ha .du{position:relative;border-radius:4px;background:linear-gradient(#26303a,#151a1f);display:flex;flex-direction:column-reverse;padding:12px 26px 0;min-height:330px;justify-content:flex-start;gap:4px}.ha .pa{height:40px;border-radius:2px;background:#3a3f3a;box-shadow:inset 0 0 0 1px #575c50;display:flex;align-items:center;justify-content:space-evenly}.ha .pa i{width:20px;height:22px;background:#12171b;box-shadow:inset 0 0 0 2px #2a302c}.ha .pa.ha1{background:#4c4a38}.ha .pa.ha1 i{background:#ffd37a;box-shadow:0 0 12px #ffb74a}.ha .pa.ob i{background:#ffb35a}.ha .pa svg{font-size:20px;color:#241c0c}.ha .pa.nx{outline:2px dashed #e0b64c;outline-offset:-2px}
-.ha .hpr{display:flex;flex-direction:column;gap:10px;min-width:0}.ha .hpr>div{border-radius:3px;padding:10px 12px}.ha .vy{display:flex;flex-wrap:wrap;gap:5px}.ha .pp.ac3 .cst .c1{color:#41581c;text-shadow:none}.ha .pp.ac3 .cst .c1.no{color:#a3301c}.ha .hpr>div:first-child{padding-right:44px}.ha .to{display:flex;align-items:center;gap:10px;font:17px 'Russo One'}.ha .to .c1{display:inline-flex;align-items:center}.ha .hpo{font:17px/1.35 'PT Sans Narrow';margin:0 0 8px}.ha .to small{font:15px 'PT Mono';margin-left:auto}.ha .mi{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ha .mi .por{width:50px;height:50px;cursor:pointer;border-radius:50%}.ha .mi .por.on{box-shadow:0 0 0 3px #e0b64c}.ha .sta{font:16px 'PT Mono'}.ha .sta.no{color:#a3301c}
+.ha{width:min(860px,calc(100vw - 50px));display:grid;grid-template-columns:190px 1fr;gap:14px}.ha .du{position:relative;border-radius:4px;background:var(--kar);display:flex;flex-direction:column-reverse;padding:12px 26px 0;min-height:330px;justify-content:flex-start;gap:4px}.ha .pa{height:40px;border-radius:2px;background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3);display:flex;align-items:center;justify-content:space-evenly}.ha .pa i{width:20px;height:22px;background:var(--p1);box-shadow:inset 0 0 0 2px var(--l1)}.ha .pa.ha1{background:#4f483b}.ha .pa.ha1 i{background:#ffd37a;box-shadow:0 0 12px #ffb74a}.ha .pa.ob i{background:#ffb35a}.ha .pa svg{font-size:20px;color:var(--t1)}.ha .pa.nx{outline:2px dashed #e0b64c;outline-offset:-2px}
+.ha .hpr{display:flex;flex-direction:column;gap:10px;min-width:0}.ha .hpr>div{border-radius:3px;padding:10px 12px}.ha .vy{display:flex;flex-wrap:wrap;gap:5px}.ha .pp.ac3 .cst .c1{color:var(--dobre);text-shadow:none}.ha .pp.ac3 .cst .c1.no{color:var(--zle)}.ha .hpr>div:first-child{padding-right:44px}.ha .to{display:flex;align-items:center;gap:10px;font:17px 'Russo One'}.ha .to .c1{display:inline-flex;align-items:center}.ha .hpo{font:17px/1.35 'PT Sans Narrow';margin:0 0 8px}.ha .to small{font:15px 'PT Mono';margin-left:auto}.ha .mi{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ha .mi .por{width:50px;height:50px;cursor:pointer;border-radius:50%}.ha .mi .por.on{box-shadow:0 0 0 3px #e0b64c}.ha .sta{font:16px 'PT Mono'}.ha .sta.no{color:var(--zle)}
 @media(max-width:1000px){.vz .vs{grid-template-columns:40px repeat(8,112px)}.vz .rd span{display:none}.vz .ted{flex-wrap:wrap}.ha{grid-template-columns:1fr}.ha .du{min-height:0;display:none}}
 `;
 /** Strom výzkumu: nahoře na čem ústavy dělají, dole všechno, co ještě jde objevit. Klik dá uzel do fronty i s tím, co mu chybí. */
@@ -43,6 +48,17 @@ export function vyzkumOkno(ui: Ui, kam = '') {
         .map(i => `<i style="background:${BARVA[i]}"></i>`)
         .join('')}</span>`;
   let nove = '';
+  /** Větev, ke které chybí věc z cizího kraje: vidět je jen obrys a odkud ho přivézt. */
+  const neznamyUzel = (u: Uzel, r: number) => {
+    const k = KRAJOVA[u.id.slice(2)],
+      cs = KRAJ[k.kraj].cs;
+    return `<div class="uz cizi" data-u="${u.id}" style="grid-row:${r};grid-column:${u.x + 2}" ${T(
+      cs,
+      'Něco odtud by doma hodně změnilo. Přivez to a uvidíš co.',
+      [],
+      velke(k.kde)
+    )}><b>${cs}</b><div class="dl">${im(k.vec)}<span class="ce">?</span></div></div>`;
+  };
   /** Karta nahoře: co se zkoumá, jak rychle a co k tomu chybí. */
   const nahore = () => {
     const u = cil(),
@@ -79,6 +95,7 @@ export function vyzkumOkno(ui: Ui, kam = '') {
         `<div class="rd" style="grid-row:${r + 1};grid-column:1">${ic(i)}<span>${cs}</span></div>` +
         VYZKUM.filter(u => u.v === v)
           .map(u => {
+            if (cekaVec(u.id)) return neznamyUzel(u, r + 1);
             const ma = maVyz(u.id) && !u.nek,
               ot = otevreny(u),
               f = F.indexOf(u.id),
@@ -179,6 +196,10 @@ export function vyzkumOkno(ui: Ui, kam = '') {
     const id = (t.closest('[data-u]') as HTMLElement)?.dataset.u,
       u = id && UZEL[id];
     if (!u || (maVyz(id) && !u.nek)) return;
+    if (cekaVec(id)) {
+      ui.toast('Tohle je potřeba přivézt: ' + KRAJ[id.slice(2)].cs, 'map', 0);
+      return audio.sfx('click');
+    }
     nove = id;
     if (cil() === u || S.vyzF?.includes(id)) {
       vyndej(id);
@@ -231,12 +252,15 @@ export function halaOkno(ui: Ui, k: string) {
             : h.st?.startsWith('ceka')
               ? ['Chybí ' + it(h.st.slice(5)).cs.toLowerCase(), 'no']
               : ['Jede', ''],
-      M = h ? tov.mistri(G, h) : [],
+      ruce = rukyHal(G.c),
+      OB = [...G.c.own, ...obyvane(G as any)],
       ne = coChybi(i => G.count(i), c);
     const s = `<div class="du">${Array.from({ length: Math.min(patra, 9) }, (_, i) => {
-      const ob = G.c.own.some(o => o.startsWith(k + '/' + i + '/')),
-        hala = !!h && i < h.n;
-      return `<div class="pa ${hala ? 'ha1' : ob ? 'ob' : ''} ${!hala && h && i === h.n && max > h.n ? 'nx' : ''}">${hala ? ic('gears') : '<i></i><i></i><i></i>'}</div>`;
+      // bydlí se odspoda, hala bere patra shora
+      const ob = OB.some(o => o.startsWith(k + '/' + i + '/')),
+        od = Math.min(patra, 9) - (h?.n || 0),
+        hala = !!h && i >= od;
+      return `<div class="pa ${hala ? 'ha1' : ob ? 'ob' : ''} ${!hala && h && i === od - 1 && max > h.n ? 'nx' : ''}">${hala ? ic('gears') : '<i></i><i></i><i></i>'}</div>`;
     }).join(
       ''
     )}</div><div class="hpr"><div class="pp"><div class="to"><b>${adr}${h ? ` · hala, ${mn(h.n, 'patro', 'patra', 'pater')}` : ''}</b><small class="sta ${st[1]}">${st[0]}</small></div></div>${
@@ -252,15 +276,15 @@ export function halaOkno(ui: Ui, k: string) {
             R
               ? `<div class="pp to">${R.in.map(([i, m]) => `<span class="c1 ${has(S.store, i) >= m ? '' : 'no'}">${im(i)}${has(S.store, i)}</span>`).join('')}<b>→</b><span class="c1">${im(R.out)}${has(S.store, R.out)}</span><small ${T(
                   'Tempo',
-                  'Patra krát mistr krát proud.',
+                  'Patra krát ruce krát proud.',
                   [
                     ['pater', String(h.n)],
-                    ['mistr', G.c.crew.some(q => q.id === h.mistr) ? 'má' : 'nemá, jede na 40 %'],
+                    ['ruce', ruce < 1 ? `${Math.round(ruce * 100)} %, chce to víc lidí u strojů` : 'plná směna'],
                     ['proud', n ? Math.round(n.sat * 100) + ' %' : 'chybí sloup u vchodu']
                   ]
                 )}>${tempo.toFixed(tempo < 10 ? 1 : 0).replace('.', ',')} za min</small></div>`
               : ''
-          }<div class="pp mi"><b style="font:16px 'Russo One'">${G.c.crew.some(q => q.id === h.mistr) ? 'Mistr' : 'Chybí mistr'}</b>${M.map(q => `<span data-m="${q.id}" class="${h.mistr === q.id ? 'on' : ''}" ${T(q.name, 'S mistrem jede hala dvakrát rychleji.', [['úroveň', String(q.lvl)]], h.mistr === q.id ? 'Klik: odvolat.' : 'Klik: postavit do čela.')}>${por(q.por, true, h.mistr === q.id ? 'on' : '')}</span>`).join('') || '<small>Nejdřív si najdi parťáka.</small>'}</div>`
+          }<div class="pp mi">${ic('people')}<span>${ruce < 1 ? `Směna není plná: ${Math.round(ruce * 100)} %. Přibudou s lidmi, kteří tu bydlí.` : 'Směna je plná.'}</span></div>`
         : `<div class="pp"><p class="hpo">Přestavěné patro vyrábí jako stroj na dvoře, jen bez pásů: bere ze skladu a hotové tam vrací. Umí tohle:</p><div class="vy">${tov
             .vyrobyHaly()
             .flatMap(q =>
@@ -297,12 +321,6 @@ export function halaOkno(ui: Ui, k: string) {
       h.rec = +i;
       h.co = undefined;
       h.p = 0;
-      audio.sfx('click');
-    } else if (h && q('m')) {
-      h.mistr = h.mistr === q('m') ? undefined : q('m');
-      const c = G.c.crew.find(x => x.id === h.mistr);
-      if (c) c.job = 'hala';
-      for (const x of G.c.crew) if (x.job === 'hala' && !Object.values(G.c.haly || {}).some(y => y.mistr === x.id)) x.job = 'vyrabi';
       audio.sfx('click');
     }
     G.save();

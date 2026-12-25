@@ -3,7 +3,7 @@ import type { BK } from '../world/panelak';
 /** Hlavní město kraje: sídlí v něm pán kraje a odtud se kraj rozsvěcí. */
 export const HLAVNI: Record<string, string> = {
   sever: 'leningrad',
-  stred: 'moskva',
+  stred: 'tula',
   povolzi: 'volgograd',
   ural: 'sverdlovsk',
   zsibir: 'novosibirsk',
@@ -15,12 +15,13 @@ export const HLAVNI: Record<string, string> = {
   pobalti: 'minsk',
   kavkaz: 'tbilisi',
   kazach: 'alma-ata',
-  asie: 'taskent'
+  asie: 'taskent',
+  moskva: 'moskva'
 };
-/** Kde pán kraje sídlí. Vezme se první budova, která ve městě stojí. */
+/** Kde pán kraje sídlí. Vezme se první budova, která ve městě stojí. Moskva svého pána nemá, má jich sedm (data/moskva.ts). */
 export const SIDLO: Record<string, BK[]> = {
   sever: ['dul', 'metro', 'kulturak', 'urad'],
-  stred: ['metro', 'urad', 'hotel'],
+  stred: ['tovarna', 'bunkr', 'kasarna', 'urad'],
   povolzi: ['lod', 'tovarna', 'hotel', 'nadrazi'],
   ural: ['tovarna', 'bunkr', 'laborator', 'sklad'],
   zsibir: ['elektrarna', 'kotelna', 'tovarna', 'hangar'],
@@ -37,7 +38,7 @@ export const SIDLO: Record<string, BK[]> = {
 /** Co se stane, když kraj svítí celý: dar, který platí všude a navždy. */
 export const DAR: Record<string, { cs: string; ic: string; t: string }> = {
   sever: { cs: 'Polární výstroj', ic: 'cold', t: 'mráz ti bere o třetinu míň' },
-  stred: { cs: 'Metro', ic: 'metro', t: 'mezi čtvrtěmi jezdíš hned a zadarmo' },
+  stred: { cs: 'Tulští mistři', ic: 'anvil', t: 'co opravíš, je zase jako nové' },
   povolzi: { cs: 'Splav', ic: 'lod', t: 'lodě uvezou o polovinu víc' },
   ural: { cs: 'Uralská ocel', ic: 'hut', t: 'zbraně i zbroj se opotřebí o polovinu míň' },
   zsibir: { cs: 'Ropovod', ic: 'ropa', t: 'deset ropy denně do skladu' },
@@ -294,8 +295,9 @@ export const STAVBY5: Stavba5[] = [
     cs: 'Elektrárna',
     ic: 'jaderka',
     t: 'Čtyři sta kW pro celý kraj.',
-    kde: 'svítící město od 200 tisíc lidí',
-    smi: m => m.pop >= 3,
+    kde: 'svítící velké nebo hlavní město',
+    // v Jakutsku velké město není, proto i hlavní
+    smi: m => m.pop >= 3 || HLAVNI[m.kraj] === m.id,
     f: [
       ['Základy', co('cement:30 ocel:20 panel:10'), 2],
       ['Kotel', co('trubka:24 ocel:40'), 2],
@@ -308,14 +310,15 @@ export const STAVBY5: Stavba5[] = [
     id: 'vysilac',
     cs: 'Vysílač',
     ic: 'vysilac',
-    t: 'Slyšíš ceny celé země a lidé jdou za hlasem.',
-    kde: 'svítící hlavní město kraje',
+    t: 'Mluvíš k celému Svazu, znáš jeho ceny a lidé jdou za hlasem.',
+    // doma stojí i v nejmenší vsi: mluvit do éteru smí každý, ne jen hlavní města
+    kde: 'doma, nebo svítící hlavní město',
     smi: m => HLAVNI[m.kraj] === m.id,
     f: [
-      ['Patky', co('cement:40 ocel:20'), 1],
-      ['Stožár', co('ocel:60 lano:12'), 2],
-      ['Vysílačka', co('elektronka:24 cip:4'), 2],
-      ['Studio', co('kazeta:6 kabel:12'), 1]
+      ['Patky', co('cement:40 plat:4'), 1],
+      ['Stožár', co('hlinik:24 ocel:40 lano:12'), 2],
+      ['Vysílačka', co('krystal:6 elektronka:24 cip:4'), 2],
+      ['Studio', co('lodnik:1 kazeta:6 kabel:12'), 1]
     ],
     prop: 'antena_talir'
   },
@@ -357,10 +360,10 @@ export const STAVBY5: Stavba5[] = [
     kde: 'svítící město, odkud se létalo',
     smi: m => m.tags.includes('vesmir'),
     f: [
-      ['Rampa', co('cement:80 ocel:60 panel:20'), 2],
+      ['Rampa', co('cement:80 ocel:60 plat:8'), 2],
       ['Obslužná věž', co('hlinik:60 titan:12'), 3],
-      ['Řízení letu', co('cip:16 elektronka:40'), 2],
-      ['Nádrže', co('ropa:220 plyn:12'), 1]
+      ['Řízení letu', co('krystal:8 cip:16 elektronka:40'), 2],
+      ['Nádrže', co('ropa:180 mazut:60 plyn:12'), 1]
     ],
     prop: 'rampa'
   }

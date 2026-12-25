@@ -4,7 +4,7 @@ import { rng, R, hash } from '../core/rng';
 import { S, St, Clovek, add, mk, val, mod, has, cityS, spend, take, it, krajS, dayN, hour } from '../core/state';
 import { Trait, SAY } from '../data/rules';
 import { nasobek } from './obchod';
-import { novyClovek, pozdrav, ranec, znami, maRys, sklon, veta } from './lide';
+import { novyClovek, pozdrav, ranec, znami, maRys, sklon, veta, vekSk } from './lide';
 /** Zná hráč jeho jméno? Obchodníka zná každý, ostatní až od chvíle, kdy se s ním dal do řeči. */
 export const znaJmeno = (n: Npc) => !!(n.known || n.trader || S.lide[n.c?.id || '']);
 /** Jak se o něm všude píše. */
@@ -79,11 +79,13 @@ export function clovekTady(id: string, seed: number, trader = false): Npc {
   DNESNI.set(k, { d: dayN(), n });
   return n;
 }
-/** Člověk na objednávku (dlužník, adresát dopisu): pokaždé stejný, a když má dané jméno, sedí k němu i tvář. */
-export function objednany(id: string, seed: number, jm = ''): Npc {
-  const cid = S.city + '/' + id;
+/** Člověk na objednávku (dlužník, adresát dopisu, hlas z rádia): pokaždé stejný, a když má dané jméno nebo věk, sedí k němu i tvář. */
+export function objednany(id: string, seed: number, jm = '', o: { vek?: number; zena?: boolean } = {}): Npc {
+  const cid = S.city + '/' + id,
+    zena = jm ? jeZena(jm) : o.zena,
+    sedi = (c: Clovek) => (zena == null || !!c.f === zena) && (o.vek == null || vekSk(c.vek) === o.vek);
   let i = 0;
-  if (jm && !S.lide[cid]) while (i < 40 && !!novyClovek(cid, rng(seed + i), krajS().id).f !== jeZena(jm)) i++;
+  if ((zena != null || o.vek != null) && !S.lide[cid]) while (i < 240 && !sedi(novyClovek(cid, rng(seed + i), krajS().id))) i++;
   const n = clovekTady(id, seed + i);
   if (jm) n.name = n.c!.name = jm;
   return n;

@@ -40,6 +40,7 @@ import {
 } from './props-street';
 import { STROJE2, CASTI2, KOUR2, KRESLI2, DILY2 } from './stroje2';
 import { STROJE3, CASTI3, KOUR3, KRESLI3, DILY3 } from './stroje3';
+import { STROJE4, CASTI4, KOUR4, KRESLI4, DILY4 } from './stroje4';
 
 export interface StrojDef {
   w: number;
@@ -69,7 +70,8 @@ export const STROJE = {
   halda_srot: { w: 3, d: 3, h: 1.2, cs: 'Hromada šrotu' },
   halda_ruina: { w: 3, d: 3, h: 1.1, cs: 'Suť' },
   ...STROJE2,
-  ...STROJE3
+  ...STROJE3,
+  ...STROJE4
 } as const satisfies Record<string, StrojDef>;
 export type StrojKind = keyof typeof STROJE;
 
@@ -77,6 +79,7 @@ export type StrojKind = keyof typeof STROJE;
 export const CASTI: Partial<Record<StrojKind, { x: number; y: number; z: number; ax: 'x' | 'y' | 'z'; sp: number; kyv?: number }>> = {
   ...CASTI2,
   ...CASTI3,
+  ...CASTI4,
   rypadlo: { x: 0.46, y: 0.92, z: -0.34, ax: 'x', sp: 0.2 },
   kotel: { x: 0.84, y: 0.72, z: -0.12, ax: 'x', sp: 0.9 },
   dilna: { x: 0.86, y: 0.98, z: 0.36, ax: 'x', sp: 2.2 },
@@ -89,6 +92,7 @@ export const CASTI: Partial<Record<StrojKind, { x: number; y: number; z: number;
 export const KOUR: Partial<Record<StrojKind, [number, number, number]>> = {
   ...KOUR2,
   ...KOUR3,
+  ...KOUR4,
   rypadlo: [-0.62, 1.75, -0.42],
   kotel: [-0.55, 3.62, -0.76],
   pec: [0, 2.42, -0.08],
@@ -490,7 +494,7 @@ export const bochnik = (g: GB, r: Rng, L: number) => {
 };
 
 // ═════════════ stroje ═════════════
-const S: Record<Exclude<StrojKind, keyof typeof STROJE2 | keyof typeof STROJE3>, Draw> = {
+const S: Record<Exclude<StrojKind, keyof typeof STROJE2 | keyof typeof STROJE3 | keyof typeof STROJE4>, Draw> = {
   rypadlo(g, r, o) {
     const s = r.f(0, 40),
       Y = worn(r.pick(['#c79a34', '#bd8f2e', '#cda444']), 0.24, { s, dirt: 0.2 }),
@@ -3148,12 +3152,13 @@ export function addStroj(g: GB, kind: StrojKind, seed: number, o: { on?: boolean
   g.r = rng(id);
   if (kind in KRESLI2) KRESLI2[kind as keyof typeof KRESLI2](g, rng(id + 1), o);
   else if (kind in KRESLI3) KRESLI3[kind as keyof typeof KRESLI3](g, rng(id + 1), o);
+  else if (kind in KRESLI4) KRESLI4[kind as keyof typeof KRESLI4](g, rng(id + 1), o);
   else S[kind as keyof typeof S](g, rng(id + 1), o);
   g.r = keep;
 }
 export function addCast(g: GB, kind: StrojKind): void {
   const keep = g.r;
   g.r = rng(7);
-  (DILY2[kind as keyof typeof DILY2] || DILY3[kind as keyof typeof DILY3] || D[kind])?.(g);
+  (DILY2[kind as keyof typeof DILY2] || DILY3[kind as keyof typeof DILY3] || DILY4[kind as keyof typeof DILY4] || D[kind])?.(g);
   g.r = keep;
 }

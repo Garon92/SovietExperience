@@ -108,6 +108,10 @@ for (const o of V) {
         .join(', ')
     );
   if (E.SMRTI) console.log('    smrti', JSON.stringify(o.Z.smrti));
+  if (o.Z.hlasy.length)
+    console.log(
+      `    hlasů ${o.Z.hlasy.length} (velkých ${o.Z.hlasy.filter(x => x[1][1] !== ':').length}), krajů ${new Set(o.Z.hlasy.map(x => x[2])).size}: ${[...new Set(o.Z.hlasy.map(x => x[2]))].join(' → ')}, zle ${o.Z.hlasy.filter(x => x[3] === 'zle').length}`
+    );
   if (E.UDAL) console.log('    ', JSON.stringify(o.Z.udal));
   if (E.NOVE) console.log('    ', o.Z.novinky.map(n => n.join(':')).join(', '));
   for (const c of [...new Set(o.Z.chyby)].slice(0, 6)) console.log('    !!', c);

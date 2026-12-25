@@ -24,7 +24,11 @@ const POHLED: Record<string, View> = {
   uaz: { az: 36, el: 16 },
   zil: { az: 36, el: 17 },
   kamaz: { az: 37, el: 18 },
+  drezina: { az: 38, el: 20 },
+  motorova: { az: 38, el: 18 },
+  parni: { az: 44, el: 20 },
   vlak: { az: 44, el: 20 },
+  obrneny: { az: 45, el: 20 },
   lod: { az: 35, el: 18 },
   an2: { az: 41, el: 21 }
 };

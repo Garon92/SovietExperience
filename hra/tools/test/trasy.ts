@@ -9,7 +9,7 @@ import { objem } from '../../src/data/zbozi';
 import { CITIES, MESTO } from '../../src/data/cities';
 import { AUT } from '../../src/data/auta';
 import { R, rng } from '../../src/core/rng';
-const G: any = { ui: { hud() {}, toast() {} }, xp() {}, pass() {}, isHome: () => true, save() {}, beds: () => 0, c: { crew: [] } };
+const G: any = { ui: { hud() {}, toast() {} }, xp() {}, pass() {}, isHome: () => true, save() {}, c: { crew: [] } };
 /** Hráč ve městě m: nováček, zběhlý, nebo mistr obchodu. */
 function svet(m: string, seed: number, dov: number, umi: string[] = []) {
   setS({ cities: {}, city: m, seed, zna: [], stats: {}, moc: undefined } as any);

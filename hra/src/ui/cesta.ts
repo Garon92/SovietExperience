@@ -1,0 +1,317 @@
+// Cesta: nahoře mapa, pod ní výhled na to, co jede. Tam dvě nebo tři překvapení, zpátky nejvýš jedno a rychleji. Potom příjezd.
+import type { Ui } from './ui';
+import type { Hra } from '../game/base';
+import type { WorldMap } from '../map/worldmap';
+import { S, clamp, dayN, sviti } from '../core/state';
+import { R } from '../core/rng';
+import { AUT } from '../data/auta';
+import { KRAJ } from '../data/kraje';
+import { misto, jeMale, kMestu, hlasMista } from '../data/mista';
+import { audio } from '../audio/audio';
+import type { Cesta } from '../game/doprava';
+import { jeSpoj } from '../game/koleje';
+import { prepadeni, porucha, ledPraskl } from '../game/prepad';
+import { vyber, naCeste } from '../game/rezie';
+import { cestuj, nocNaCeste } from '../game/cestuj';
+import { domov } from '../game/svet';
+import { uOdstavne, vyklid, vystupTady } from '../game/nadrazi';
+import { zOci, smiOci } from '../world/oci';
+import { jeviste, potme } from '../world/jeviste';
+import { jizda, Jizda, PRUH } from '../world/pohled-jizda';
+import { prihoda } from './prihoda';
+import { el, ic } from './kit';
+
+const P100 = PRUH * 100;
+export const CESCSS = `
+.jed{position:absolute;left:50%;top:calc(18px + var(--st));transform:translateX(-50%);display:flex;gap:14px;align-items:center;padding:9px 18px;border-radius:4px;font:17px 'PT Mono';color:var(--t1);white-space:nowrap;z-index:6}.jed svg{font-size:22px;color:var(--zar2)}.jed b{font:400 18px 'Russo One'}.jed .jp{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--l2)}.jed .jp i{display:block;height:100%;width:100%;transform-origin:0 0;background:var(--zar)}
+.mp.ces{background:none;cursor:pointer}.mp.ces .hst{bottom:${P100}%}.mp.ces .jed{top:auto;bottom:${P100}%;transform:translate(-50%,50%)}.mp.ces .pri{top:36%}
+.nacestach #ui>*:not(#wn):not(#ts){visibility:hidden!important}.nacestach #ui #ts{bottom:auto;top:calc(10px + var(--st));flex-direction:column}
+.mp .cvy{position:absolute;left:0;right:0;bottom:0;height:${P100}%;pointer-events:none;box-shadow:inset 0 1px 0 #2a2318,inset 0 16px 22px -12px #000,inset 0 -30px 34px -22px #000}
+.film .nz{position:absolute;left:7vw;bottom:17vh;text-shadow:0 2px 18px #000,0 0 3px #000;animation:nzin 5.6s 1.5s both}.film .nz b{display:block;font:400 min(9vw,64px)/1.05 'Russo One';letter-spacing:.02em;color:#f4ead0}.film .nz small{font:19px 'PT Mono';color:#d8c49a}@keyframes nzin{0%{opacity:0;transform:translateY(8px)}22%{opacity:1;transform:none}100%{opacity:1}}
+.mp .cma{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .26s;z-index:5}.mp .cma.on{opacity:1}
+`;
+export interface Vyjezd {
+  ui: Ui;
+  /** okno s mapou */ e: HTMLElement;
+  wm: WorldMap;
+  /** hlas, za kterým se jede, cestou sílí; null = ztichne */ hlas: (k: number | null) => void;
+}
+type Zastavka = { k: number; f: () => Promise<void> };
+const cekej = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+
+/** Zpátky mezi svoje: domů nebo tam, kde už svítí. */
+const mezi = (id: string) => id === domov() || kMestu(id) === kMestu(domov()) || sviti(kMestu(id));
+/** Kolik vteřin je cesta vidět, když se nic nestane. */
+export const doba = (c: Cesta) => (3.4 + Math.min(4.8, c.km / 420)) * (mezi(c.kam) ? 0.62 : 1);
+/** Kolik překvapení smí na cestě nejvýš potkat a kolik jich doopravdy bude bez přepadení a poruch. */
+export function kolik(c: Cesta): [number, number] {
+  if (mezi(c.kam)) return [1, R.ch(c.km < 120 ? 0.2 : 0.45) ? 1 : 0];
+  if (c.km < 90) return [2, R.ch(0.45) ? 1 : 0];
+  if (c.km < 320) return [2, R.ch(0.4) ? 2 : 1];
+  return [3, c.km > 900 && R.ch(0.45) ? 3 : 2];
+}
+/** Co se cestou stane a kdy; ví se to předem jen ve hře. */
+function prekvapeni(G: Hra, c: Cesta, sit: (v: { s: any; k: any } | null) => Promise<void>): Zastavka[] {
+  const [max, n] = kolik(c),
+    F: (() => Promise<void>)[] = [];
+  if (R.ch(c.neb / 100)) F.push(() => sit(prepadeni(G, c)));
+  if (c.led && R.ch(c.led / 100)) F.push(() => sit(ledPraskl(G, c)));
+  if (c.por && R.ch(c.por / 100)) F.push(() => sit(porucha(G, c)));
+  F.length = Math.min(F.length, max);
+  while (F.length < n) F.push(() => sit(vyber(G, 'cesta')));
+  // rozloží se po celé cestě, ne na jednu hromadu
+  R.shuf(F);
+  return F.map((f, i) => ({ k: clamp((i + R.f(0.25, 0.85)) / F.length, 0.12, 0.9), f }));
+}
+const ZVUK: Record<string, string> = { silnice: 'motor', koleje: 'vlak', vzduch: 'vrtule', voda: 'lod' };
+
+/** Vyjede se: od zavření karty na mapě až po první kroky v cíli. */
+export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
+  const G = ui.G as unknown as Hra,
+    E = G.e,
+    kd = misto(c.kam)!,
+    od = S.city,
+    cim = c.auto?.t,
+    kudy = c.auto ? AUT[c.auto.t].kudy : '',
+    boje: [string, number][] = [],
+    tma = el('<div class="cma"></div>'),
+    // jen k přečtení: co jede, kam a kolikátého je
+    pruh = el(`<div class="jed pl">${ic(c.ic)}<b>${kd.cs}</b><span class="jd"></span><span class="jp"><i></i></span></div>`),
+    jd = pruh.querySelector('.jd') as HTMLElement,
+    jp = pruh.querySelector('.jp i') as HTMLElement,
+    d0 = dayN(),
+    s = doba(c),
+    zije = () => e.isConnected;
+  let J: Jizda | null = null,
+    svet: ReturnType<typeof jeviste> | null = null,
+    k = 0;
+  const zatmi = async (na: boolean) => {
+      tma.classList.toggle('on', na);
+      await cekej(280);
+    },
+    /** Výhled skončí a svět se vrátí; může se zavolat i dvakrát. */ sklid = () => {
+      if (!svet) return;
+      E.reziser = null;
+      svet.vrat();
+      svet = null;
+    };
+  naCeste(c);
+  document.body.classList.add('nacestach');
+  e.append(tma, pruh);
+  jd.textContent = `den ${d0}`;
+  jp.style.transform = 'scaleX(0)';
+  // klávesa cestu popožene, ale volby v příhodě na cestě patří příhodě
+  ui.klav = () => ui.cur !== 'event' && (wm.pospes(3), true);
+  ui.zpet = () => (wm.pospes(3), true);
+  await zatmi(true);
+  if (zije()) {
+    try {
+      J = jizda(G as any, {
+        auto: cim,
+        up: c.auto?.up,
+        st: c.auto?.st,
+        nak: c.auto ? clamp((c.auto.nak?.length || 0) / 12) : 0,
+        od,
+        kam: c.kam,
+        den: c.den,
+        s
+      });
+    } catch (x) {
+      // výhled je navíc: bez něj se jede po mapě
+      console.warn('výhled', x);
+    }
+    if (J) {
+      const Z = J.z;
+      svet = jeviste(G as any, Z);
+      svet.prehod();
+      let t = 0;
+      E.reziser = dt => {
+        t += dt;
+        svet!.drz();
+        const q = Z.tik(t, k, Math.min(dt, 0.05));
+        E.nalada(Z.nalada);
+        svet!.divej(q);
+        E.fade.value = 0;
+      };
+      e.classList.add('ces');
+      e.append(el('<div class="cvy"></div>'));
+      ui.wn.classList.remove('dim');
+    }
+    wm.resize();
+  }
+  const sit = async (v: { s: any; k: any } | null) => {
+      if (!v || !zije()) return;
+      if (J) J.kde.stoji = true;
+      audio.sfx(kudy === 'koleje' ? 'houkani' : kudy === 'silnice' ? 'brzdy' : 'horn', { vol: 0.3 });
+      // napřed je vidět, že se zastavilo, a pak proč
+      await cekej(J ? 620 : 120);
+      const r = zije() ? await prihoda(ui as any, e, v, 'cesta') : {};
+      if (r.boj) boje.push(r.boj);
+      if (J) J.kde.stoji = false;
+      ui.hud();
+    },
+    L = prekvapeni(G, c, sit),
+    noc = nocNaCeste(c.den);
+  // dlouhá cesta poprvé: na chvíli je hráč doopravdy za volantem. Osobní vlak, loď ani letadlo neřídí
+  if (
+    !jeSpoj(c.auto) &&
+    c.km > 220 &&
+    noc >= 0 &&
+    kudy !== 'voda' &&
+    kudy !== 'vzduch' &&
+    smiOci(G as any, 'vuz') &&
+    (!S.oci?.vuz || (c.km > 900 && !mezi(c.kam) && R.ch(0.16)))
+  )
+    L.push({
+      k: noc,
+      f: async () => {
+        await zatmi(true);
+        const moje = E.reziser;
+        E.reziser = null;
+        E.fade.value = 1;
+        e.style.visibility = 'hidden';
+        ui.wn.classList.remove('dim');
+        await zOci(G as any, 'vuz', { auto: cim, mesto: c.kam, potme: true, cas: S.t + c.den * 1440 * noc });
+        e.style.visibility = '';
+        E.reziser = moje;
+        E.fade.value = 0;
+        if (!moje) ui.wn.classList.add('dim');
+        await zatmi(false);
+      }
+    });
+  L.sort((a, b) => a.k - b.k);
+  for (let i = 1; i < L.length; i++) L[i].k = Math.max(L[i].k, L[i - 1].k + 0.07);
+  audio.sfx((ZVUK[kudy] || (cim === 'sane' ? 'bark' : 'step_snow')) as any);
+  audio.scene('cesta', { danger: clamp(c.neb / 100, 0.05, 1) });
+  void zatmi(false);
+  const rychle = () => wm.pospes(3);
+  e.addEventListener('pointerdown', rychle);
+  if (zije())
+    await wm.travel(
+      c.kam,
+      s * 1000,
+      L.filter(q => q.k < 0.97),
+      (q, stoji) => {
+        k = q;
+        if (J) J.kde.k = q;
+        if (stoji) return;
+        jp.style.transform = `scaleX(${q.toFixed(3)})`;
+        jd.textContent = `den ${Math.max(d0, Math.round(d0 + c.den * q))}`;
+        hlas(q);
+      }
+    );
+  // ——— příjezd ———
+  hlas(null);
+  await zatmi(true);
+  E.fade.value = 1;
+  sklid();
+  naCeste(null);
+  document.body.classList.remove('nacestach');
+  // než se v novém městě rozední, je tma a v ní nemá svítit lišta
+  document.body.classList.add('scena');
+  let nov = false,
+    dal = () => {};
+  const r = cestuj(G, c, (n, f) => {
+    nov = n;
+    dal = f;
+  });
+  ui.close();
+  if (r !== 'ok') {
+    document.body.classList.remove('scena');
+    void G.dim(0, 500);
+    return void ui.toast(r, 'food', -1);
+  }
+  G.lock = true;
+  try {
+    await prijezd(G, c, od, nov, dal, boje);
+  } finally {
+    G.lock = false;
+    document.body.classList.remove('scena');
+    if (E.fade.value > 0.5) void G.dim(0, 400);
+  }
+}
+/** Poprvé z očí, jindy shora: vystoupí se tam, kde to zastavilo, a teprve pak se ozvou zprávy. */
+async function prijezd(G: Hra, c: Cesta, od: string, nov: boolean, dal: () => void, boje: [string, number][]) {
+  const kd = misto(S.city)!,
+    koleje = c.auto && AUT[c.auto.t].kudy === 'koleje',
+    kraj = KRAJ[kd.kraj]?.cs || '',
+    podtitul = (kraj && kraj !== kd.cs ? `${kraj} · ` : '') + `den ${dayN()}`;
+  if (koleje) {
+    const st = jeSpoj(c.auto) ? vystupTady(G as any, kMestu(od)) : uOdstavne(G.city);
+    if (st) {
+      G.naUlici(st.p, st.ry);
+      vyklid(G as any, [st.p], 17);
+      G.view.reveal(st.p[0], st.p[1], 24);
+    }
+  }
+  await potme(G as any);
+  if (boje.length) {
+    dal();
+    G.lock = false;
+    void G.dim(0, 700);
+    G.ui.banner(kd.cs, podtitul);
+    await cekej(1500);
+    if (G.mode !== 'volno') return;
+    G.ui.toast(boje[0][1] > 1 ? 'Šli za tebou až k městu' : 'Šlo to za tebou až k městu', 'swords', -1);
+    return G.jump(boje[0][0], boje[0][1]);
+  }
+  // k hlasu a domů má příjezd svoji vlastní chvíli
+  if ((nov && hlasMista(S.city)) || S.city === domov()) {
+    dal();
+    G.lock = false;
+    void G.dim(0, 900);
+    return G.ui.banner(kd.cs, podtitul);
+  }
+  // z okna kupé se kouká jen ten, koho veze někdo jiný
+  const vlakem = jeSpoj(c.auto) && !(S.vlakK ||= []).includes(kd.kraj);
+  if (vlakem && smiOci(G as any, 'vlak')) {
+    S.vlakK!.push(kd.kraj);
+    await zOci(G as any, 'vlak', { potme: true });
+    G.lock = true;
+  } else if (nov && !jeMale(S.city)) {
+    // z očí jen tam, kde to za to stojí: první cizí město, nový kraj, milionové město. Jinde stačí pohled shora
+    const velke = !S.oci?.mesto || kd.pop >= 5 || Object.keys(S.cities).filter(q => misto(q)?.kraj === kd.kraj).length < 2;
+    if (!velke || !(await zOci(G as any, 'mesto', { napis: [kd.cs, podtitul] }))) await rozhled(G, kd.cs, podtitul);
+  }
+  G.lock = false;
+  if (G.e.fade.value > 0.5) {
+    void G.dim(0, 800);
+    G.ui.banner(kd.cs, podtitul);
+  }
+  dal();
+}
+/** První pohled na nové město: ticho, z dálky jen střechy, a pak kamera sjede k jedinému světlu, a to je hráčovo. Klik ho přeskočí. */
+async function rozhled(G: Hra, cs: string, pod: string) {
+  const x = G.me.px,
+    z = G.me.pz,
+    kryt = el('<div style="position:fixed;inset:0;z-index:61;cursor:pointer"></div>');
+  let hned = false;
+  const klik = (ev: Event) => {
+    ev.stopPropagation();
+    ev.preventDefault();
+    hned = true;
+  };
+  kryt.addEventListener('pointerdown', klik);
+  addEventListener('keydown', klik, true);
+  document.body.append(kryt);
+  document.body.classList.add('scena');
+  audio.ztis?.(0.8, 0.4);
+  const S0 = (G.scena = { x, z, ppm: G.basePpm() * 0.46, y: 0.9 });
+  G.e.snap(x, 0.9, z);
+  G.e.ppm = S0.ppm;
+  void G.dim(0, 1300);
+  G.ui.banner(cs, pod);
+  const t0 = performance.now(),
+    MS = 4200;
+  while (!hned && G.scena === S0 && G.mode === 'volno' && !G.rd) {
+    const t = clamp((performance.now() - t0 - 900) / MS);
+    S0.ppm = G.basePpm() * (0.46 + 0.54 * t * t * (3 - 2 * t));
+    if (t >= 1) break;
+    await new Promise(r => requestAnimationFrame(r));
+  }
+  audio.ztis?.(0, 1.5);
+  removeEventListener('keydown', klik, true);
+  kryt.remove();
+  document.body.classList.remove('scena');
+  if (G.scena === S0) G.scena = null;
+}

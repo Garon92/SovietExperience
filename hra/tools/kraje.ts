@@ -1,8 +1,8 @@
-// Hranice krajů na mapě: každý bod patří kraji, jehož města jsou nejblíž. Výstup assets/kraje.json (km, posuny).
+// Hranice krajů na mapě: každý bod patří kraji, jehož města jsou nejblíž; Moskva je malý kruh uvnitř Středu. Výstup assets/kraje.json (km, posuny).
 // npx esbuild tools/kraje.ts --bundle --platform=node --format=esm --loader:.woff2=empty | node --input-type=module -
 import { project } from '../src/map/worldmap';
 import { CITIES } from '../src/data/cities';
-import { KRAJE } from '../src/data/kraje';
+import { KRAJE_SVAZU as KRAJE } from '../src/data/kraje';
 import M from '../assets/ussr.json';
 import { writeFileSync } from 'node:fs';
 type P = [number, number];
@@ -11,7 +11,8 @@ const [X0, Y0, X1, Y1] = M.box as number[],
   gw = Math.ceil((X1 - X0) / G),
   gh = Math.ceil((Y1 - Y0) / G);
 const pt = CITIES.map(c => project(c.lat, c.lon) as P),
-  kr = CITIES.map(c => KRAJE.findIndex(k => k.id === c.kraj));
+  // Moskva se mezi čtrnáct krajů neplete, půda kolem ní patří Středu
+  kr = CITIES.map(c => KRAJE.findIndex(k => k.id === (c.kraj === 'moskva' ? 'stred' : c.kraj)));
 const id = new Int8Array((gw + 2) * (gh + 2)).fill(-1),
   at = (i: number, j: number) => id[(j + 1) * (gw + 2) + i + 1];
 for (let j = 0; j < gh; j++)
@@ -111,6 +112,8 @@ const pl = KRAJE.map((_, k) =>
     .filter(l => l.length > 8)
     .map(l => kod(dp(hladce(l, true), 9)))
 );
+const [mx, my] = pt[CITIES.findIndex(c => c.id === 'moskva')];
+pl.push([kod(Array.from({ length: 20 }, (_, i): P => [mx + Math.cos((i / 20) * 2 * Math.PI) * 30, my + Math.sin((i / 20) * 2 * Math.PI) * 30]))]);
 writeFileSync('assets/kraje.json', JSON.stringify({ hr, pl }));
 console.log(
   'hranic',

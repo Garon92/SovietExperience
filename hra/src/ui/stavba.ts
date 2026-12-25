@@ -1,4 +1,5 @@
 // Stavění na dvoře: nabídka strojů, pásy, podchody a potrubí tažením, řady strojů, kopírování, vylepšování a krok zpět.
+import { dilaTu, neznamy } from '../game/krajove';
 import { mn } from '../core/rod';
 import type { Ui } from './ui';
 import type { Stavba as K } from '../data/vyroba';
@@ -33,9 +34,9 @@ import type { Mach, Sablona } from '../core/state';
 import { S, it, save, clamp, add, mk } from '../core/state';
 import { PROPS, propBox } from '../world/props';
 import { ITEMS } from '../data/items';
-import { el, ic, im, small, U } from './kit';
+import { autoIm, el, ic, im, small, U } from './kit';
 import { thumbs } from '../world/yardview';
-import { audio } from '../audio/audio';
+import { audio, type Sfx } from '../audio/audio';
 import { cvic } from '../game/vyvoj';
 import { cenaStroje } from '../game/vliv';
 import type { P2 } from '../world/level';
@@ -80,6 +81,8 @@ interface Krok {
   s: Sablona;
 }
 const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b: [], t: [] } });
+/** Co z věci na dvoře zbude, když se uklidí. Co patří na stavbu domu, to se nerozebírá. */
+const uklidit = (p: { k: string; sta?: boolean }) => (p.sta ? undefined : UKLID[p.k]);
 const minuty = (m: number) => (m < 60 ? m + ' min' : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
 export class Stavby {
   on = false;
@@ -222,6 +225,10 @@ export class Stavby {
     if (a.startsWith('c:')) {
       this.cat = a.slice(2);
       this.vem(null);
+    } else if (a.startsWith('dilo:')) {
+      this.vem(null);
+      this.podokno = true;
+      return this.ui.auta('st:' + a.slice(5));
     } else if (a === 'vy' || a.startsWith('vy:')) {
       this.vem(null);
       this.podokno = true;
@@ -365,7 +372,7 @@ export class Stavby {
     }
     for (const m of q.s.m) {
       const n = Y.mach(m.x, m.z);
-      if (n && m.hp) n.hp = Math.min(Y.hpMax(n.k), m.hp);
+      if (n && m.hp) n.hp = Math.min(Y.hpMax(n), m.hp);
     }
     Y.index();
     G.solids();
@@ -442,7 +449,8 @@ export class Stavby {
       sc.scrollLeft = x;
       return this.hint();
     }
-    sc.innerHTML = PORADI.filter(k => STAVBY[k]!.cat === this.cat)
+    // o strojích z cizích krajů se dozvíš, až když jejich věc jednou držíš v ruce
+    sc.innerHTML = PORADI.filter(k => STAVBY[k]!.cat === this.cat && !neznamy(k))
       .sort((a, b) => +!umiStavet(a) - +!umiStavet(b))
       .map(k => {
         const d = STAVBY[k]!,
@@ -463,6 +471,18 @@ export class Stavby {
         )}><i style="background-image:url(${this.pic[k]})"></i><b>${d.cs}</b><span>${cena.map(([i, n]) => `<u class="${G.count(i) >= n ? '' : 'no'}">${im(i)}${n}</u>`).join('')}</span></button>`;
       })
       .join('');
+    // co se staví od podvozku, neleží na dvoře, ale v ruce to začíná stejně
+    if (this.cat === 'pasy')
+      sc.innerHTML += dilaTu(this.G.c)
+        .map(
+          d =>
+            `<button class="sk ${G.can(d.kos) ? '' : 'no'}" data-s="dilo:${d.t}" ${T(
+              d.cs,
+              d.p,
+              d.kos.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string])
+            )}>${autoIm(d.t, true)}<b>${d.cs}</b><span>${d.kos.map(([i, n]) => `<u class="${G.count(i) >= n ? '' : 'no'}">${im(i)}${n}</u>`).join('')}</span></button>`
+        )
+        .join('');
     sc.scrollLeft = x;
     this.hint();
   }
@@ -641,8 +661,9 @@ export class Stavby {
   private popisVeci(px: number, pz: number): string {
     const i = this.podMysi(px, pz);
     if (i < 0) return '';
-    const k = this.Y.E.props[i].k;
-    return `<b>${PROPS[k].cs}</b> · ${UKLID[k] ? `klikni a ${STROMY.has(k) ? 'pokácej' : 'ukliď'} · ${minuty(praceUklidu(k)[0])}` : procZustane(k)}`;
+    const p = this.Y.E.props[i],
+      k = p.k;
+    return `<b>${PROPS[k].cs}</b> · ${p.sta ? 'patří to na stavbu' : UKLID[k] ? `klikni a ${STROMY.has(k) ? 'pokácej' : 'ukliď'} · ${minuty(praceUklidu(k)[0])}` : procZustane(k)}`;
   }
   /** Materiál, který se v téhle záložce hodí: napřed to, co chce nejvíc strojů. */
   private maty(): string[] {
@@ -908,7 +929,7 @@ export class Stavby {
       if (E.blds.some(d => a >= d.x && b >= d.z && a < d.x + (d.dir ? d.D : d.L) && b < d.z + (d.dir ? d.L : d.D))) return 'Tady stojí dům';
       if (this.Y.heaps.some(h => a >= h.x && a < h.x + 3 && b >= h.z && b < h.z + 3)) return 'Tady je halda, tu jen vykopeš';
       const i = this.vec(a, b);
-      if (i >= 0) return `${PROPS[E.props[i].k].cs}: ${procZustane(E.props[i].k)}`;
+      if (i >= 0) return `${PROPS[E.props[i].k].cs}: ${E.props[i].sta ? 'patří to na stavbu' : procZustane(E.props[i].k)}`;
     }
     return 'Tady je překážka';
   }
@@ -1309,8 +1330,8 @@ export class Stavby {
     c.z -= q.z - p.z;
     this.lim();
   }
-  private sfx(n: string, vol = 1) {
-    (audio.sfx as any)(n, { vol, rate: 0.94 + Math.random() * 0.12 });
+  private sfx(n: Sfx, vol = 1) {
+    audio.sfx(n, { vol, rate: 0.94 + Math.random() * 0.12 });
   }
   // ——— co prst udělá ———
   private pay(k: K, c: [string, number][] = cenaStroje(k)) {
@@ -1529,6 +1550,16 @@ export class Stavby {
     if (!quiet) cvic('mec', k === 'plot' || k === 'sloup' ? 4 : 16, 'stavba:' + k);
     return m;
   }
+  /** Přistaví ke stroji sklad, ať má vedlejší produkt kam téct. */
+  skladK(m: Mach) {
+    const p = tov.mistoSkladu(this.G, m),
+      r = this.r;
+    if (!p) return;
+    this.r = 0;
+    this.jakoKrok(() => this.put('sklad', p[0], p[1]));
+    this.r = r;
+    this.G.save();
+  }
   /** Po položení jednoho stroje se otevře výběr výrobku; podruhé už si ho pamatuje. */
   private popoloz(m: Mach) {
     if (this.vzorM?.k === m.k || (this.posl.has(m.k) && m.k !== 'vydej')) return;
@@ -1616,7 +1647,7 @@ export class Stavby {
     if (!this.Y.inZone(x, z)) return -1;
     for (let i = 0; i < P.length; i++) {
       const p = P[i];
-      if (p.off || (jen && !UKLID[p.k]) || Math.abs(p.x - x) > 11 || Math.abs(p.z - z) > 11) continue;
+      if (p.off || (jen && !uklidit(p)) || Math.abs(p.x - x) > 11 || Math.abs(p.z - z) > 11) continue;
       const b = propBox(p);
       if (x >= b.x && x < b.x + b.w && z >= b.z && z < b.z + b.h) return i;
     }
@@ -1651,14 +1682,14 @@ export class Stavby {
   }
   private ask(i: number) {
     const p = this.Y.E.props[i],
-      jde = UKLID[p.k],
+      jde = uklidit(p),
       c = jde ? this.G.uklidCena([i]) : { min: 0, nrg: 0, ne: '' },
       e = this.ui.popAt(
         [p.x, 1.2, p.z],
         `<h3>${ic('bourat')}${PROPS[p.k].cs}</h3>${
           jde
             ? `<div class="cst pp" style="padding:8px 10px;margin-bottom:8px">${jde.map(([k, n]) => `<span class="c1">${im(k)}+${n}</span>`).join('')}</div><button class="bt r" style="width:100%"${c.ne ? ' disabled' : ''}>${ic(STROMY.has(p.k) ? 'sekera' : 'bourat')}${STROMY.has(p.k) ? 'Pokácet' : 'Uklidit'}<small>${minuty(c.min)}</small></button><small style="display:block;margin-top:6px;text-align:center">${c.ne || 'odpočinek −' + c.nrg}</small>`
-            : `<p style="margin:0">Nechám to tak: ${procZustane(p.k)}.</p>`
+            : `<p style="margin:0">Nechám to tak: ${p.sta ? 'patří to na stavbu' : procZustane(p.k)}.</p>`
         }`,
         'uklid'
       );

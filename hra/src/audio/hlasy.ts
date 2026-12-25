@@ -7,6 +7,11 @@ export type Mluva = {
   vek?: number;
   /** −1 zlý nebo smutný, 0 klidný, 1 veselý */ nalada?: number;
   n?: number;
+  /** kolikátá věta: stejné číslo = slovo od slova totéž; bez něj pokaždé něco jiného */ co?: number;
+  /** 1 = určitě otázka, 0 = určitě ne */ otazka?: 0 | 1;
+  /** násobek rychlosti řeči */ tempo?: number;
+  /** kolik dechu je v hlase navíc (0–1) */ dech?: number;
+  /** násobek výšky hlasu */ vyska?: number;
   vol?: number;
   pan?: number;
 };
@@ -45,20 +50,21 @@ export function mluv(e: Engine, out: AudioNode, t0: number, seed: string | numbe
     star = clamp((vek - 58) / 22),
     zaklad = dite ? k.f(250, 330) - vek * 4 : zena ? k.f(176, 232) * (1 - star * 0.12) : k.f(92, 138) * (1 + star * 0.16),
     usta = (dite ? 1.34 - vek * 0.012 : zena ? 1.17 : 1) * k.f(0.94, 1.07),
-    tempo = k.f(0.85, 1.18) * (1 - star * 0.22) * (dite ? 1.12 : 1),
+    tempo = k.f(0.85, 1.18) * (1 - star * 0.22) * (dite ? 1.12 : 1) * (o.tempo || 1),
     chrapot = clamp(k.f(0, 0.5) + star * 0.4 - (zena || dite ? 0.15 : 0)),
     zpev = k.f(0.7, 1.5),
     oblib = [k.pick(['a', 'e', 'o']), k.pick(['a', 'u', 'y', 'e']), k.pick(['i', 'o', 'a'])],
     sykot = k.pick(['s', 'c', 'ch', 'k']);
-  // co zrovna říká: pokaždé něco jiného
-  const x = (kolikrat.get(id) || 0) + 1;
-  kolikrat.set(id, x);
+  // co zrovna říká: pokaždé něco jiného, pokud si o větu někdo neřekl
+  const x = o.co ?? (kolikrat.get(id) || 0) + 1;
+  if (o.co === undefined) kolikrat.set(id, x);
   const r = rng('rec' + id + '#' + x),
     nal = clamp(o.nalada ?? 0, -1, 1),
     zly = Math.max(0, -nal),
-    n = Math.max(1, Math.min(9, o.n || r.int(2, 5))),
-    otazka = r.ch(0.22 + nal * 0.1),
-    f0 = zaklad * (1 + nal * 0.09),
+    n = Math.max(1, Math.min(14, o.n || r.int(2, 5))),
+    sama = r.ch(0.22 + nal * 0.1),
+    otazka = o.otazka === undefined ? sama : !!o.otazka,
+    f0 = zaklad * (1 + nal * 0.09) * (o.vyska || 1),
     os = c.createOscillator(),
     chv = c.createOscillator(),
     hl = e.g(0),
@@ -67,7 +73,7 @@ export function mluv(e: Engine, out: AudioNode, t0: number, seed: string | numbe
     sum = c.createBufferSource(),
     sf = e.flt('bandpass', 2000, 1),
     sg = e.g(0),
-    dech = e.g(0.05 + chrapot * 0.12);
+    dech = e.g(0.05 + chrapot * 0.12 + (o.dech || 0) * 0.3);
   os.setPeriodicWave(e.w.hrdlo);
   chv.frequency.value = star > 0.3 ? 5.6 : 4.8;
   chv.connect(e.g(10 + star * 45)).connect(os.detune);

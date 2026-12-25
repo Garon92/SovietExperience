@@ -61,10 +61,12 @@ export function nz(x: number, y: number, z = 0) {
   const i = Math.floor(x),
     j = Math.floor(y),
     k = Math.floor(z),
-    s = (t: number) => t * t * (3 - 2 * t),
-    a = s(x - i),
-    b = s(y - j),
-    c = s(z - k);
+    ta = x - i,
+    tb = y - j,
+    tc = z - k,
+    a = ta * ta * (3 - 2 * ta),
+    b = tb * tb * (3 - 2 * tb),
+    c = tc * tc * (3 - 2 * tc);
   return lp(
     lp(lp(hs(i, j, k), hs(i + 1, j, k), a), lp(hs(i, j + 1, k), hs(i + 1, j + 1, k), a), b),
     lp(lp(hs(i, j, k + 1), hs(i + 1, j, k + 1), a), lp(hs(i, j + 1, k + 1), hs(i + 1, j + 1, k + 1), a), b),
@@ -104,18 +106,36 @@ export const worn =
 export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
   add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 export const crs = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
-  len = (a: V3) => Math.hypot(a[0], a[1], a[2]),
+  len = (a: V3) => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]),
   nrm = (a: V3): V3 => {
     const l = len(a) || 1;
     return [a[0] / l, a[1] / l, a[2] / l];
   };
+/** Jeden vrchol. Volá se statisíckrát na čtvrť, proto rovnou nad čísly. */
 const put = (g: GB, p: V3, n: V3, c: C3, q: number, e: number) => {
-  _v.set(p[0], p[1], p[2]).applyMatrix4(g.M);
-  g.pos.push(_v.x, _v.y, _v.z);
-  _v.set(n[0], n[1], n[2]).applyMatrix3(_n).normalize();
-  g.nor.push(_v.x, _v.y, _v.z);
+  const m = g.M.elements,
+    N = _n.elements,
+    x = p[0],
+    y = p[1],
+    z = p[2],
+    nx = n[0],
+    ny = n[1],
+    nz = n[2],
+    a = N[0] * nx + N[3] * ny + N[6] * nz,
+    b = N[1] * nx + N[4] * ny + N[7] * nz,
+    d = N[2] * nx + N[5] * ny + N[8] * nz,
+    l = Math.sqrt(a * a + b * b + d * d) || 1;
+  g.pos.push(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]);
+  g.nor.push(a / l, b / l, d / l);
   g.col.push(c[0] * q, c[1] * q, c[2] * q);
   g.emi.push(e);
+};
+/** Dva body tak blízko, že z nich trojúhelník nebude. */
+const splyva = (a: V3, b: V3) => {
+  const x = a[0] - b[0],
+    y = a[1] - b[1],
+    z = a[2] - b[2];
+  return x * x + y * y + z * z < 1e-10;
 };
 /** Čtyřúhelník proti směru hodin s barvou v každém rohu. */
 export function q4(g: GB, a: V3, b: V3, c: V3, d: V3, A: Cl, B: Cl = A, Q: Cl = B, D: Cl = A, e = 0, j = 0.03) {
@@ -192,21 +212,19 @@ export function patch(g: GB, nu: number, nv: number, f: (u: number, v: number) =
         b = a + 1,
         d = a + W,
         z = d + 1,
-        q = 1 + (g.r() - 0.5) * 2 * j,
-        T = o.flip
-          ? [
-              [a, z, b],
-              [a, d, z]
-            ]
-          : [
-              [a, b, z],
-              [a, z, d]
-            ];
-      for (const t of T) {
-        const [x, y, w] = t.map(i => P[i]);
-        if (len(sub(x, y)) < 1e-5 || len(sub(y, w)) < 1e-5 || len(sub(x, w)) < 1e-5) continue;
+        q = 1 + (g.r() - 0.5) * 2 * j;
+      for (let t = 0; t < 2; t++) {
+        const A = a,
+          B = t ? (o.flip ? d : z) : o.flip ? z : b,
+          D = t ? (o.flip ? z : d) : o.flip ? b : z,
+          x = P[A],
+          y = P[B],
+          w = P[D];
+        if (splyva(x, y) || splyva(y, w) || splyva(x, w)) continue;
         const n = o.flat ? nrm(crs(sub(y, x), sub(w, x))) : null;
-        for (const i of t) put(g, P[i], n ?? N[i], Q[i], q, E((i % W) / nu, Math.floor(i / W) / nv));
+        put(g, x, n ?? N[A], Q[A], q, E((A % W) / nu, Math.floor(A / W) / nv));
+        put(g, y, n ?? N[B], Q[B], q, E((B % W) / nu, Math.floor(B / W) / nv));
+        put(g, w, n ?? N[D], Q[D], q, E((D % W) / nu, Math.floor(D / W) / nv));
       }
     }
   if (o.both) patch(g, nu, nv, f, c, { ...o, both: false, flip: !o.flip });

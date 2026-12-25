@@ -227,6 +227,8 @@ const HLUBINA: BK[] = ['metro', 'bunkr', 'dul', 'kostel', 'lod', 'laborator'];
 /** Patro, které se musí vyčistit, aby budova byla hráčova. */
 export const cilPatro = (b: Bld, sec = 0) => {
   const top = (b.top?.[sec] ?? b.floors) - 1;
+  // moskevské metro patří lidem, co v něm žijí: žádný správce, nedá se zabrat
+  if (b.stanic != null) return 99;
   if (HLUBINA.includes(b.kind) && hloubka(b)) return -hloubka(b);
   return top > 0 && !b.patra && !jeByty(b) && !maSchody(b, sec) ? 0 : top;
 };

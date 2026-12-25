@@ -2,7 +2,7 @@
 // Všechno na jednom místě. Ostatní pravidla se sem jen ptají na násobek nebo na ano/ne.
 import type { Stavba } from '../data/vyroba';
 import { STAVBY } from '../data/vyroba';
-import { S, dar, druz, hacek, prizen, sviti, hour, um } from '../core/state';
+import { S, dar, druz, hacek, prizen, spojenecM, sviti, hour, um } from '../core/state';
 import { obecM } from '../data/mista';
 type N = [string, number][];
 /** Vyhláška platí pro celé město, i pro jeho čtvrti. */
@@ -11,6 +11,8 @@ const vyhl = () => S.cities[obecM(S.city)]?.vyhl;
 // ——— tělo ———
 /** Ural: zbraně i zbroj se opotřebí o polovinu míň. */
 export const opotrV = () => (dar('k:ural') ? 0.5 : 1);
+/** Střed: co opravíš, je zase jako nové. */
+export const jakoNove = () => dar('k:stred');
 /** Ukrajina: záření ublíží o třetinu míň. */
 export const zareniV = () => (dar('k:ukraj') ? 0.67 : 1);
 /** Nemoci v pětiletce vědy chodí dvakrát častěji. */
@@ -32,7 +34,7 @@ export const prirazkaV = () => (prizen('koop') >= 1 ? 0.8 : 1);
 export const prirazkaM = () => (dar('prirazka') ? 0.03 : 0);
 /** Neúroda zdvojnásobí obilí, horší odbyt srazí výkup. Tisk talónů zvedá všechny ceny stejně. */
 export const nakupV = (zb?: string) => (1 + (S.moc?.infl || 0)) * (zb === 'obili' && hacek('neuroda') ? 2 : 1);
-export const vykupV = () => (1 + (S.moc?.infl || 0) * 0.5) * (hacek('odbyt') ? 6 / 7 : 1) * (1 + 0.03 * druz('spoj'));
+export const vykupV = () => (1 + (S.moc?.infl || 0) * 0.5) * (hacek('odbyt') ? 6 / 7 : 1) * (1 + 0.03 * druz('spoj')) * (spojenecM(4) ? 1.06 : 1);
 export const pultNavic = () => (dar('k:dalny') ? 3 : 0);
 /** Zákaz vycházení: po šesté večer je trh prázdný. */
 export const trhZavren = () => vyhl() === 'vychazeni' && (hour() >= 18 || hour() < 7);
@@ -56,7 +58,8 @@ export const poruchyV = () => (hacek('poruchy') ? 2 : 1);
 
 // ——— nájezdy a soupeři ———
 /** Jak často nájezd přijde. Světlo je vidět z dálky, zatemnění ho schová. */
-export const najezdV = () => (vyhl() === 'tma' ? 0.15 : 1) * (hacek('najezdy') ? 1.5 : 1) * (sviti() ? 1.15 : 1) * (um('velMesto') ? 0.6 : 1);
+export const najezdV = () =>
+  (vyhl() === 'tma' ? 0.15 : 1) * (hacek('najezdy') ? 1.5 : 1) * (sviti() ? 1.15 : 1) * (um('velMesto') ? 0.6 : 1) * (spojenecM(3) ? 0.67 : 1);
 /** Kolik jich přijde. */
 export const najezdSila = () => (dar('klid') ? 0.8 : 1) * (sviti() ? 1.12 : 1) * (1 - 0.05 * druz('pruz'));
 export const soupeV = () => (hacek('sila') ? 1.2 : 1);
@@ -68,4 +71,4 @@ export const pratelsky = (fr: string | undefined, druh: string | undefined, h: n
 export const pravidelNavic = () => (hacek('rady') ? 1 : 0);
 export const ucniV = () => (dar('ucni') ? 2 : 1);
 /** Jak moc klesá nálada: věřící ji podrží, háček ji zdvojnásobí. */
-export const naladaV = () => (prizen('verici') >= 3 ? 0 : hacek('nalada') ? 2 : 1);
+export const naladaV = () => (prizen('verici') >= 3 ? 0 : hacek('nalada') ? 2 : 1) * (spojenecM(6) ? 0.5 : 1);

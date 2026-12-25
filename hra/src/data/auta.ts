@@ -15,6 +15,10 @@ export interface AutoD {
   t: string;
   /** od které velikosti města se prodává */ od: number;
   /** vrak: co je potřeba na opravu */ vrak?: [string, number][];
+  /** po kolejích: jakou částí rychlosti projede i rozbitou tratí; chybí = jen po opravené */ rozbita?: number;
+  /** kolik lidí chce, aby se hnul: počítá se parta i lidé z města, kde stojí */ lidi?: number;
+  /** co je potřeba, když si ho hráč postaví sám, a kolik hodin to trvá */ stavba?: [string, number][];
+  hodin?: number;
 }
 const A = (d: AutoD) => d;
 export const AUTA: AutoD[] = [
@@ -155,20 +159,119 @@ export const AUTA: AutoD[] = [
     od: 4
   }),
   A({
+    id: 'drezina',
+    cs: 'Drezína',
+    ic: 'vozik',
+    cena: 160,
+    bedny: 4,
+    km: 230,
+    pali: null,
+    mist: 3,
+    snih: 0.75,
+    bahno: 1,
+    kudy: 'koleje',
+    teplo: 0,
+    t: 'Pumpuješ rukama. Projede i rozbitou tratí a cestou ji spravíš.',
+    od: 1,
+    rozbita: 0.55,
+    vrak: [
+      ['prkna', 4],
+      ['soucastky', 3]
+    ],
+    stavba: [
+      ['ocel', 4],
+      ['prkna', 8],
+      ['soucastky', 4]
+    ],
+    hodin: 3
+  }),
+  A({
+    id: 'motorova',
+    cs: 'Motorová drezína',
+    ic: 'kolej',
+    cena: 2100,
+    bedny: 18,
+    km: 430,
+    pali: ['kanystr', 0.4],
+    mist: 5,
+    snih: 0.85,
+    bahno: 1,
+    kudy: 'koleje',
+    teplo: 13,
+    t: 'Budka, motor a vozík za ní. Trať spraví rychleji než ručně.',
+    od: 2,
+    rozbita: 0.42,
+    vrak: [
+      ['motor', 1],
+      ['soucastky', 12],
+      ['aku', 1]
+    ],
+    stavba: [
+      ['motor', 1],
+      ['ocel', 10],
+      ['prkna', 12],
+      ['soucastky', 16],
+      ['aku', 1]
+    ],
+    hodin: 9
+  }),
+  A({
+    id: 'parni',
+    cs: 'Parní lokomotiva',
+    ic: 'para',
+    cena: 17000,
+    bedny: 150,
+    km: 520,
+    pali: ['uhli', 17],
+    mist: 14,
+    snih: 0.9,
+    bahno: 1,
+    kudy: 'koleje',
+    teplo: 26,
+    t: 'Jen po opravené trati. Topí se uhlím a je u ní teplo.',
+    od: 3,
+    lidi: 2,
+    vrak: [
+      ['ocel', 20],
+      ['trubka', 8],
+      ['soucastky', 26]
+    ]
+  }),
+  A({
     id: 'vlak',
-    cs: 'Vlak',
+    cs: 'Dieselový vlak',
     ic: 'train',
     cena: 58000,
     bedny: 320,
     km: 800,
-    pali: ['uhli', 26],
+    pali: ['ropa', 13],
     mist: 20,
     snih: 0.95,
     bahno: 1,
     kudy: 'koleje',
-    teplo: 26,
+    teplo: 24,
     t: 'Jen po opravené trati. Uveze půl města.',
-    od: 4
+    od: 4,
+    lidi: 3
+  }),
+  A({
+    id: 'obrneny',
+    cs: 'Obrněný vlak',
+    ic: 'tank',
+    cena: 120000,
+    bedny: 230,
+    km: 640,
+    pali: ['uhli', 24],
+    mist: 30,
+    snih: 1,
+    bahno: 1,
+    kudy: 'koleje',
+    teplo: 30,
+    t: 'Nikdo si na něj netroufne. Koleje si veze s sebou a rozbitou trať spraví za jízdy.',
+    od: 9,
+    // neprodává se: staví se doma z krajových věcí (data/krajove.ts)
+    rozbita: 0.6,
+    lidi: 3
   }),
   A({
     id: 'lod',
@@ -199,11 +302,31 @@ export const AUTA: AutoD[] = [
     bahno: 1,
     kudy: 'vzduch',
     teplo: 6,
+    // letadlo nikdo neprodává: vrak se opraví, nebo se doma postaví (data/krajove.ts)
     t: 'Sedne i na louku. Trochu se třese.',
-    od: 4
+    od: 9
   })
 ];
-export const AUT: Record<string, AutoD> = Object.fromEntries(AUTA.map(a => [a.id, a]));
+/** Osobní vlak nepatří nikomu: jezdí sám po opravené trati a hráč se v něm jen veze. */
+export const SPOJ: AutoD = A({
+  id: 'spoj',
+  cs: 'Osobní vlak',
+  ic: 'train',
+  cena: 0,
+  bedny: 0,
+  km: 560,
+  pali: null,
+  mist: 99,
+  snih: 0.95,
+  bahno: 1,
+  kudy: 'koleje',
+  teplo: 26,
+  t: 'Jezdí sám po opravené trati. Vezme tě s batohem.',
+  od: 99
+});
+export const AUT: Record<string, AutoD> = Object.fromEntries([...AUTA, SPOJ].map(a => [a.id, a]));
+/** Po kolejích jezdí jen tohle. */
+export const poKoleji = (t: string) => AUT[t]?.kudy === 'koleje';
 export interface VylD {
   id: string;
   cs: string;
@@ -223,7 +346,7 @@ export const VYLEPSENI: VylD[] = [
       ['soucastky', 10],
       ['trubka', 4]
     ],
-    ne: ['kolo', 'sane']
+    ne: ['kolo', 'sane', 'drezina']
   },
   {
     id: 'korba',
@@ -246,7 +369,7 @@ export const VYLEPSENI: VylD[] = [
       ['ocel', 16],
       ['srot', 10]
     ],
-    ne: ['kolo', 'sane', 'an2']
+    ne: ['kolo', 'sane', 'drezina', 'an2', 'obrneny']
   },
   {
     id: 'kulomet',
@@ -258,7 +381,7 @@ export const VYLEPSENI: VylD[] = [
       ['ocel', 4],
       ['lozisko', 1]
     ],
-    ne: ['kolo', 'sane']
+    ne: ['kolo', 'sane', 'drezina', 'obrneny']
   },
   {
     id: 'pluh',
@@ -281,7 +404,7 @@ export const VYLEPSENI: VylD[] = [
       ['trubka', 2],
       ['cihly', 6]
     ],
-    ne: ['kolo', 'sane']
+    ne: ['kolo', 'sane', 'drezina']
   },
   {
     id: 'skrys',
@@ -293,7 +416,7 @@ export const VYLEPSENI: VylD[] = [
       ['prkna', 6],
       ['hrebiky', 8]
     ],
-    ne: ['kolo', 'sane']
+    ne: ['kolo', 'sane', 'drezina']
   },
   {
     id: 'radio',
@@ -305,7 +428,7 @@ export const VYLEPSENI: VylD[] = [
       ['drat', 6],
       ['aku', 1]
     ],
-    ne: ['kolo', 'sane']
+    ne: ['kolo', 'sane', 'drezina']
   }
 ];
 export const VYL: Record<string, VylD> = Object.fromEntries(VYLEPSENI.map(v => [v.id, v]));

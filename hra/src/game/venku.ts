@@ -2,7 +2,7 @@
 import type { Hra } from './base';
 import type { P2 } from '../world/level';
 import type { Prop as Put } from '../world/estate';
-import { S, add, mk, has, take, it, clamp, dayN, stat, stranka, temp, obdobi, um, maxHp, mod, cityS, sviti } from '../core/state';
+import { S, add, mk, has, spend, take, it, clamp, dayN, stat, stranka, temp, obdobi, um, maxHp, mod, cityS, sviti } from '../core/state';
 import { KOPANI, NA_HALDE, Lozisko } from '../data/vyroba';
 import { PROPS } from '../world/props';
 import { R } from '../core/rng';
@@ -15,6 +15,7 @@ import { zapis } from './denik';
 import { vyber, povest } from './rezie';
 import { objevU } from './cestuj';
 import { sezona } from '../world/sezona';
+import { odkud, studio } from './vysilani';
 /** Zkouška: šance 0–1. */
 const hod = (p: number, k: string) => kostka(Math.round(p * 100), k).ok;
 type Vysl = {
@@ -41,9 +42,32 @@ interface VecV {
   /** po práci věc z ulice zmizí; ze stromu zůstane pařez */ pryc?: boolean | 'parez';
   /** nabídne se, až když u toho hráč stojí (stromů je plná ulice) */ dosah?: number;
   f: (G: Hra, p: Put) => Vysl | void;
+  /** v jiném stavu se s věcí dělá něco jiného */ jinak?: (p: Put) => VecV | undefined;
+  /** jen otevře okno: netrvá to a nejde to vyčerpat */ hned?: (G: Hra) => void;
 }
+/** Co se s věcí dá dělat právě teď. */
+export const delat = (p: Put): VecV | undefined => VENKU_D[p.k]?.jinak?.(p) || VENKU_D[p.k];
 /** Ohřát se jde jen tomu, komu je zima. */
 const jeZima = () => S.warm < 97;
+/** Vyhaslé ohniště: poleno a zápalka, a je kolem čeho sedět. */
+const ROZDELAT: VecV = {
+  cs: 'Rozdělat oheň',
+  ic: 'fire',
+  t: 'Stačí dřevo nebo uhlí.',
+  min: 20,
+  dny: 0.02,
+  dela: 'Rozdělávám oheň',
+  ne: () => (has(S.inv, 'drevo') + has(S.inv, 'uhli') ? '' : 'Chce to dřevo nebo uhlí'),
+  f: (G, p) => {
+    spend([S.inv], has(S.inv, 'drevo') ? 'drevo' : 'uhli', 1);
+    audio.sfx('zapalka');
+    setTimeout(() => audio.sfx('ohen', { vol: 0.7 }), 500);
+    G.rozdelejOhen(p);
+    return { warm: 40, xp: 4 };
+  }
+};
+/** Vlastní vysílač: z cizího talíře se berou elektronky, do svého se mluví. */
+const VYSILAT: VecV = { cs: 'Vysílat', ic: 'vysilac', t: 'Odsud tě slyší celý Svaz.', min: 0, dny: 0, hned: studio, f: () => {} };
 /** Rostliny a včely spí: v zimě všude, na severu i na jaře a na podzim, dokud leží sníh. */
 const zima = () => sezona(cityS()?.kraj || 'sever', obdobi()).rost === 0,
   /** venku mrzne voda */ mrzne = (od = -2) => temp() < od,
@@ -155,7 +179,7 @@ const strom = (n: number): VecV => ({
   f: () => (sila(10), cvic('mec', 10, 'stipani'), { dej: [['drevo', ma('pila') ? n + 1 : n]], xp: 3 })
 });
 /** Je poblíž někdo, s kým se dá mluvit nebo hrát? */
-const nekdo = (G: Hra) => G.c.crew.length > 0 || G.units.some(u => u.npc && u.st !== 'mrtvy' && u.dist(G.me) < 14);
+const nekdo = (G: Hra) => G.c.crew.length > 0 || !!G.c.lidi || G.units.some(u => u.npc && u.st !== 'mrtvy' && u.dist(G.me) < 14);
 const lavice = (cs: string): VecV => ({
   cs,
   ic: 'nrg',
@@ -466,6 +490,7 @@ export const VENKU_D: Record<string, VecV> = {
     )
   },
   antena_talir: {
+    jinak: p => (odkud() && cityS().nove?.some(q => q[0] === p.k && q[1] === p.x && q[2] === p.z) ? VYSILAT : undefined),
     cs: 'Vymontovat elektroniku',
     ic: 'bolt',
     t: 'Nikdo už neposlouchá. Elektronky ještě svítí.',
@@ -704,7 +729,8 @@ export const VENKU_D: Record<string, VecV> = {
     dny: 0.04,
     kdy: jeZima,
     ne: (_, p) => (p.on === false ? 'Je vyhaslé' : ''),
-    f: () => ({ warm: 40 })
+    f: () => ({ warm: 40 }),
+    jinak: p => (p.zhasle ? ROZDELAT : undefined)
   },
   stul_hostina: {
     cs: 'Přisednout ke stolu',
@@ -759,7 +785,7 @@ export function okolo(G: Hra, r = 7): VenkuZn[] {
   const o: VenkuZn[] = [],
     m = G.me;
   G.city.props.forEach((p, i) => {
-    const d = VENKU_D[p.k];
+    const d = delat(p);
     // hrob má vlastní okénko: svíčka, nebo lopata
     if (!d || p.off || p.broken || (p.k as string) === 'hrob' || Math.abs(p.x - m.px) > r + 3 || Math.abs(p.z - m.pz) > r + 3) return;
     if (p.k === 'raketa' && (PROPS[p.k] as any).h < 1) return;
@@ -806,7 +832,7 @@ export function nejblizVenku(G: Hra, i: string): Nejbliz | null {
   const K = VENKU_DA[i];
   if (K)
     G.city.props.forEach((p, n) => {
-      const d = K.includes(p.k) && VENKU_D[p.k];
+      const d = K.includes(p.k) && delat(p);
       if (!d || p.off || p.broken || hotovo(n) > S.t || d.kdy?.(G, p) === false || d.ne?.(G, p)) return;
       dej(d.cs, d.ic, p.x, p.z, () => G.act(dlazdice(p), true, () => void pouzijVenku(G, n), true));
     });
@@ -824,10 +850,11 @@ export function dlazdice(p: Put): P2[] {
 /** Hráč už stojí u věci: udělá to. */
 export async function pouzijVenku(G: Hra, i: number) {
   const p = G.city.props[i],
-    d = p && VENKU_D[p.k];
+    d = p && delat(p);
   if (!d || G.mode !== 'volno' || G.lock) return;
   const ne = d.ne?.(G, p);
   if (ne) return G.ui.toast(ne, d.ic, -1);
+  if (d.hned) return d.hned(G);
   G.lock = true;
   G.me.face(Math.floor(p.x), Math.floor(p.z));
   G.me.play('search');

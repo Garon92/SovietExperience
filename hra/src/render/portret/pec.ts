@@ -161,7 +161,27 @@ export function pec(S = 2) {
       R = m(m(Y, X), Z);
     return `mat3(${R.flat().map(f).join(',')})`;
   } // GLSL je po sloupcích, takže R zapsané po řádcích = transpozice = inverze
-  const MIRY = { FW: 1, JW: 1, CK: 0, AGE: 0.3, NL: 1, NW: 1, NB: 0, BR: 1, EO: 1, LF: 1, MC: 0, CH: 1, FAT: 0, GX: 0, GY: 0, BT: 0, MW: 1 };
+  const MIRY = {
+    FW: 1,
+    JW: 1,
+    CK: 0,
+    AGE: 0.3,
+    NL: 1,
+    NW: 1,
+    NB: 0,
+    BR: 1,
+    EO: 1,
+    LF: 1,
+    MC: 0,
+    CH: 1,
+    FAT: 0,
+    GX: 0,
+    GY: 0,
+    BT: 0,
+    MW: 1,
+    SL: 0,
+    EPI: 0
+  };
   /** Hodnoty pro shader: míry obličeje a barvy. */
   const hodnoty = (c: Cast): Record<string, any> => ({ ...MIRY, ...c.face, ...c.uni });
   function sources(c: Cast) {

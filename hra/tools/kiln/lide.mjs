@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { open } from '../drive.mjs';
 const T = '.tmp/lide',
-  N = 160;
+  N = 256;
 fs.mkdirSync(T, { recursive: true });
 if (process.argv[2] === '--atlas') {
   const L = Array.from({ length: N }, (_, i) => `${T}/${i}.png`);
@@ -14,12 +14,14 @@ if (process.argv[2] === '--atlas') {
 } else {
   const a = +(process.argv[2] ?? 0),
     b = +(process.argv[3] ?? N);
-  for (let i = a; i < b; i += 40) {
-    const p = await open('http://localhost:5183/tools/kiln/ksicht.html?still=1', { w: 400, h: 300, limit: 170000 });
+  // jedna tvář se maluje dvě vteřiny; po dávce se prohlížeč zavře, ať se neucpe paměť grafiky
+  const D = 130;
+  for (let i = a; i < b; i += D) {
+    const p = await open(`http://localhost:${process.env.PORT || 5183}/tools/kiln/ksicht.html?still=1`, { w: 400, h: 300, limit: 560000 });
     try {
       await p.until('window.ksicht', 20000);
-      for (let k = i; k < Math.min(b, i + 40); k++) await p.eval(`await kiln.save(ksicht.clovek(${k}),'${T}/${k}.png')`);
-      console.log('hotovo do', Math.min(b, i + 40));
+      for (let k = i; k < Math.min(b, i + D); k++) await p.eval(`await kiln.save(ksicht.clovek(${k}),'${T}/${k}.png')`);
+      console.log('hotovo do', Math.min(b, i + D));
     } finally {
       await p.close();
     }

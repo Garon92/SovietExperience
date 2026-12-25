@@ -33,7 +33,7 @@ vec2 head(vec3 p){
   d=smin(d,cap(q,vec3(.60,-.08,.10),vec3(.50*JW,-.54,.06),.115,.125+.05*FAT),.20);
   d=smin(d,el(q-vec3(0.,-1.0,.69),vec3(.19*JW,.145*CH,.165+.03*(CH-1.))),.13);
   if(FAT>.3) d=smin(d,el(q-vec3(0.,-1.02,.28),vec3(.42,.20,.42)*FAT),.25);
-  d=smin(d,cap(q,vec3(.40,-.12,.61),vec3(.665,-.04,.08),.125,.080),.16);
+  d=smin(d,cap(q,vec3(.40,-.12,.61),vec3(.665,-.04,.08),.125+.028*EPI,.080+.018*EPI),.16);
   d=smin(d,el(q-vec3(.35,-.38,.59),vec3(.21,.23,.20)*(1.+.25*FAT-.25*CK)),.16);
   if(CK>0.) d=smax(d,-el(q-vec3(.66,-.52,.66),vec3(.17,.30,.40)*(.7+.5*CK)),.34*CK+.01);
   // nadočnicové oblouky, očnice
@@ -41,13 +41,15 @@ vec2 head(vec3 p){
   d=smax(d,-el(q-vec3(.318,.000,.905),vec3(.200,.125,.200)),.11);
   d=smax(d,-el(q-vec3(.100,.02,.92),vec3(.060,.11,.115)),.11);
   // víčka
-  vec3 e=q-EC; e.y-=.012*(e.x/.155); float x=clamp(e.x/.158,-1.2,1.2),up=lidUp(x),lo=lidLo(x),re=length(e);
+  vec3 e=q-EC; e.y-=(.012+SL)*(e.x/.155); float x=clamp(e.x/.158,-1.2,1.2),up=lidUp(x),lo=lidLo(x),re=length(e);
   float lid=smax(re-.157,-max(e.y-up,lo-e.y),.012);
   d=smin(d,lid,.045);
   d=smax(d,-(length(vec2(e.y-up-.045,re-.172))-.012),.028);
   if(BT>0.) d=smin(d,el(e-vec3(.01,-.125,.090),vec3(.15,.045,.055)*BT),.05);
+  // stepní oko: plné horní víčko, které překrývá vnitřní koutek
+  if(EPI>0.){ d=smin(d,cap(e,vec3(-.150,.018,.150),vec3(.015,.098,.172),.026*EPI,.020*EPI),.045); d=smin(d,cap(e,vec3(.015,.098,.172),vec3(.165,.060,.055),.020*EPI,.014*EPI),.045); }
   // nos
-  float ny=-.28*NL; float n=cap(q,vec3(0.,.15,.785),vec3(0.,ny+.06,.975),.070*NW,.088*NW);
+  float ny=-.28*NL; float n=cap(q,vec3(0.,.15,.785-.040*EPI),vec3(0.,ny+.06,.975),.070*NW,.088*NW);
   n=smin(n,el(q-vec3(0.,-.06*NL,.915+NB*.05),vec3(.066*NW,.10,.06)),.08);
   n=smin(n,el(q-vec3(0.,ny,.995),vec3(.102*NW,.094,.102)),.08);
   n=smin(n,el(q-vec3(.112*NW,ny-.032,.905),vec3(.070*NW,.066,.100)),.055);

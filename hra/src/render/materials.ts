@@ -106,6 +106,8 @@ export interface WO {
   /** při stavění zprůhlední */ stav?: boolean;
   /** nábytek: co z vedlejší místnosti zakrývá tu, ve které hráč stojí, se rozplyne (půdorys v `uPred`) */ pred?: boolean;
   double?: boolean;
+  /** věc se hýbe: špína a sníh drží na ní, ne na místě, kudy projíždí */ pevne?: boolean;
+  /** totéž pro věc, která jede městem: jen se posouvá a mapa viděného i výřez kolem hráče platí dál */ jede?: boolean;
   emiBoost?: number;
   transparent?: boolean;
   opacity?: number;
@@ -151,6 +153,7 @@ export function wmat(o: WO = {}): WMat {
       +(o.occl || 0),
       o.stav ? 1 : 0,
       o.pred ? 1 : 0,
+      o.pevne ? 1 : o.jede ? 2 : 0,
       o.vert ? o.vert.length : 0,
       o.frag ? o.frag.length : 0,
       o.pre ? o.pre.length : 0,
@@ -162,7 +165,7 @@ export function wmat(o: WO = {}): WMat {
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\nattribute float emi; uniform float uCutY; varying float vEmi; varying vec3 vWp; varying vec3 vWn; varying vec3 vPl; varying vec2 vPw;`
+        `#include <common>\nattribute float emi; uniform float uCutY; varying float vEmi; varying vec3 vWp; ${o.jede ? 'varying vec3 vWl; ' : ''}varying vec3 vWn; varying vec3 vPl; varying vec2 vPw;`
       )
       .replace(
         '#include <begin_vertex>',
@@ -186,17 +189,17 @@ export function wmat(o: WO = {}): WMat {
             vPw*=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
           #endif
           vPl=vec3(c,1.+emi-100.-q*20.+fract(dot(vWp.xz,vec2(.371,.737)))*9.);
-          vec3 o=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*c.x*vPw.x*.5+vec3(0.,c.y*vPw.y,0.)+vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])*.18;
-          vWp+=o; mvPosition=viewMatrix*vec4(vWp,1.); gl_Position=projectionMatrix*mvPosition; } }`
+          vec3 o=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*c.x*vPw.x*.5+vec3(0.,c.y*vPw.y,0.)+vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])*(projectionMatrix[3][3]>.5?.18:.004);
+          vWp+=o; mvPosition=viewMatrix*vec4(vWp,1.); gl_Position=projectionMatrix*mvPosition; } ${o.pevne ? 'vWp=transformed;' : o.jede ? 'vWl=transformed;' : ''} }`
       );
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-      varying float vEmi; varying vec3 vWp; varying vec3 vWn; varying vec3 vPl; varying vec2 vPw; vec3 gPl=vec3(0.); uniform sampler2D uNoise,uMask; uniform vec3 uSky,uOkno; uniform vec2 uAur; uniform float uCloud,uWet; ${LESK} uniform vec4 uMaskInfo; uniform float uStav,uTime,uSnow,uCutY,uDim,uCutR,uCutD,uEmi,uRezY; uniform vec4 uPred; uniform vec4 uRez; uniform vec3 uFogCol,uP,uCutP,uViewDir,uTint; ${o.stav ? 'uniform vec4 uBoj[6];' : ''}
+      varying float vEmi; varying vec3 vWp; ${o.jede ? 'varying vec3 vWl; ' : ''}varying vec3 vWn; varying vec3 vPl; varying vec2 vPw; vec3 gPl=vec3(0.); uniform sampler2D uNoise,uMask; uniform vec3 uSky,uOkno; uniform vec2 uAur; uniform float uCloud,uWet; ${LESK} uniform vec4 uMaskInfo; uniform float uStav,uTime,uSnow,uCutY,uDim,uCutR,uCutD,uEmi,uRezY; uniform vec4 uPred; uniform vec4 uRez; uniform vec3 uFogCol,uP,uCutP,uViewDir,uTint; ${o.stav ? 'uniform vec4 uBoj[6];' : ''}
       ${PLAMEN}
       ${o.decl || ''}
-      vec4 tri3(float k){ vec3 a=abs(vWn); a/=a.x+a.y+a.z; return texture2D(uNoise,vWp.zy*k)*a.x+texture2D(uNoise,vWp.xz*k)*a.y+texture2D(uNoise,vWp.xy*k)*a.z; }`
+      vec4 tri3(float k){ vec3 a=abs(vWn); a/=a.x+a.y+a.z; return texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.zy*k)*a.x+texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.xz*k)*a.y+texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.xy*k)*a.z; }`
       )
       .replace(
         '#include <clipping_planes_fragment>',
@@ -228,7 +231,7 @@ export function wmat(o: WO = {}): WMat {
         diffuseColor.rgb*=mix(1.,.66+a.r*.68,g)*mix(1.,.80+b.g*.40,g);
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.55,.46),a.a*.55*g);
         diffuseColor.rgb*=mix(1.,.86+.28*b.b,g*.6); /* zhaslý neon: bledé trubice, ať jde nápis přečíst */ if(uEmi<.01&&vEmi>.2&&vEmi<5.) diffuseColor.rgb=diffuseColor.rgb*1.8+vec3(.115,.108,.095); gGl=max(gGl,vEmi<-5.?0.:-vEmi); gH+=(b.g*.012+b.b*.008)*g;
-        float ksn=0.; float sn=${sn}*uSnow; if(sn>0.){ float up=smoothstep(.45,.85,vWn.y); float k=up*smoothstep(1.-sn*1.25,1.12-sn*.95,a.r*.62+b.r*.38+.12); ksn=k; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.75,.80)*(.86+.2*b.g),k); gGl*=1.-k; gH=mix(gH,.05*smoothstep(0.,1.,k)+a.r*.10+b.g*.012,k); }
+        float ksn=0.; float sn=${sn}*uSnow; if(sn>0.){ float up=smoothstep(.45,.85,vWn.y); float k=up*smoothstep(1.-sn*1.25,1.12-sn*.95,a.r*.62+b.r*.38+.12); /* led, který někdo zametl (emi −0.92) */ if(abs(vEmi+.92)<.006) k*=.3*a.r; ksn=k; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.75,.80)*(.86+.2*b.g),k); gGl*=1.-k; gH=mix(gH,.05*smoothstep(0.,1.,k)+a.r*.10+b.g*.012,k); }
         diffuseColor.rgb*=uTint; ${o.frag || ''}
         if(uWet>0.){ float up=smoothstep(.5,.92,vWn.y),pd=up*(gLo<0.?smoothstep(.50,.64,a.g*.62+a.b*.2+b.r*.14+uWet*.06):gLo),w=uWet*(1.-ksn); diffuseColor.rgb*=1.-w*(.20+.20*up)*gMo; gGl=max(gGl,w*mix((.10+.16*up)*gMo,.92,pd)); gH*=1.-w*pd*.92; } }`
       )

@@ -1,9 +1,13 @@
 // Spustí zkoušku napsanou v TypeScriptu: node tools/test/spust.mjs ekonomika
 import { build } from 'esbuild';
 import path from 'node:path';
-import { tmpdir } from 'node:os';
+import { tmpdir, setPriority } from 'node:os';
 import { writeFileSync, rmSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+// běží na pozadí: přednost má to, co člověk zrovna dělá
+try {
+  setPriority(12);
+} catch {}
 const f = process.argv[2],
   r = await build({
     entryPoints: [path.join(import.meta.dirname, f + '.ts')],

@@ -71,6 +71,8 @@ export function nastrojeKit({
     kant: { s: 2.3, p: 0.36, a: 1.35, d: 1.5, h: 0.2, hf: 3600, B: 2e-5, det: 1.3, t: [[260, 120, 0.6], [560, 200, 0.6], [1500, 600, 0.3]], n: [2600, 0.04], at: 0.0016 }, // prettier-ignore
     // dombra: dřevo, střeva, krátce
     dom: { s: 0.8, p: 0.29, a: 1.12, d: 0.3, h: 0.14, hf: 2300, B: 3e-5, det: 0.9, t: [[245, 80, 1], [480, 140, 0.8], [1150, 380, 0.5]], n: [1500, 0.2], k: [190, 0.34] }, // prettier-ignore
+    // balalajka: malé trojhranné dřevo, tři krátké jasné struny
+    bal: { s: 0.8, p: 0.16, a: 0.95, d: 0.27, h: 0.1, hf: 4300, B: 4e-5, det: 3.2, t: [[390, 120, 1], [820, 220, 0.9], [1750, 500, 0.65], [3200, 800, 0.4]], n: [3100, 0.16], k: [260, 0.2] }, // prettier-ignore
     // dutar: hedvábí, dvě struny proti sobě, bzučí
     dut: { s: 1.05, p: 0.08, a: 0.72, d: 0.44, h: 0.07, hf: 3900, B: 5e-5, det: 4.2, t: [[310, 110, 0.7], [760, 220, 0.8], [1900, 600, 0.6], [3300, 800, 0.4]], n: [2900, 0.14], k: [230, 0.18], buz: 1.6 }, // prettier-ignore
     // smyčce prstem

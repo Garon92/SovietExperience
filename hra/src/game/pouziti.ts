@@ -233,7 +233,7 @@ const POUZIJ: Record<string, Fn> = {
         u.path = [];
         n++;
       }
-    audio.sfx('steam' as any);
+    audio.sfx('steam');
     G.ui.toast(n ? `Spí: ${n}` : 'Nikdo tu nebyl', 'sleep', n ? 1 : 0);
     cvic('che', 55, 'plyn');
     G.pass(2);
@@ -242,7 +242,7 @@ const POUZIJ: Record<string, Fn> = {
     if (G.floor) return chyba(G, 'Venku', 'flare');
     take(S.inv, s);
     G.e.flash = 1;
-    audio.sfx('flare' as any);
+    audio.sfx('svetlice');
     G.pass(8);
     const noc = G.night() > 0.5,
       k = R.w({ nikdo: noc ? 24 : 55, obchod: 26, clovek: 22, lupic: 28 }),
@@ -263,7 +263,7 @@ const POUZIJ: Record<string, Fn> = {
     if (!nej.length) return chyba(G, 'Není před kým', 'smoke');
     take(S.inv, s);
     S.stats.kourdo = S.t + 12;
-    audio.sfx('steam' as any);
+    audio.sfx('steam');
     G.ui.toast('Chvíli tě nikdo neuvidí', 'smoke', 1);
   },
   mydlo: (G, s) => {

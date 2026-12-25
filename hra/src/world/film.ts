@@ -1,7 +1,7 @@
 // Film ze startu: odpočet a zážeh na rampě ve městě, pak oběžná dráha. Klepnutím se dá přeskočit na další záběr.
 import * as THREE from 'three';
 import type { Hra } from '../game/base';
-import { S, obdobi } from '../core/state';
+import { S, obdobi, sviti } from '../core/state';
 import { rng, hash, clamp } from '../core/rng';
 import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
@@ -64,7 +64,7 @@ export async function filmStartu(G: Hra, id: DruzId, n: number, zisk: string[]) 
   requestAnimationFrame(() => el.classList.add('jo'));
   const O = (() => {
     const kde = obecM(S.city);
-    return new Orbita({ sviti: x => !!S.svit?.[x], osady: Object.keys(S.moc.osady), ved: S.moc.ved, kde, zima: obdobi() === 0, druz: id });
+    return new Orbita({ sviti, osady: Object.keys(S.moc.osady), ved: S.moc.ved, kde, zima: obdobi() === 0, druz: id });
   })();
   let jede = true;
   try {

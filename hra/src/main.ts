@@ -1,13 +1,14 @@
 // Start: titul s vypínačem, výběr postavy, ovládání a hlavní smyčka.
 import { adresa } from './game/adresa';
 import { Engine, MOODS } from './render/engine';
+import { Hlidac } from './render/hlidac';
 import { WU } from './render/materials';
 import { Hra } from './game/base';
 import { doNich } from './game/misto';
 import { Ui, cityName } from './ui/ui';
 import { CSS, textures } from './ui/css';
 import { FONTS, el, ic } from './ui/kit';
-import { audio } from './audio/audio';
+import { audio, peek } from './audio/audio';
 import { POV } from './data/postava';
 import { KRAJ } from './data/kraje';
 import { VYVCSS } from './ui/vyvoj';
@@ -25,23 +26,55 @@ import { novyClovek } from './game/lide';
 import { SITM } from './data/situace';
 import { odpovez, moznosti } from './game/rozhovor';
 import { PRICSS } from './ui/prihoda';
+import { PFCSS } from './ui/panfoto';
+import { PHCSS, panHlas } from './ui/panhlas';
+import { ZARCSS } from './game/daleko';
+import { NEKCSS } from './game/neklid';
+import { NHCSS } from './ui/nochud';
+import { zkusJev } from './game/nevysvetlene';
+import { denPanu, nastavTah, pamet } from './game/pani';
+import { prijeli } from './game/tahy';
+import { denTmy, nocT, ohrozene, svetloSeZmenilo } from './game/tma';
+import { svetylka } from './world/svetylka';
 import { LIDCSS } from './ui/lidi';
 import { ZPRCSS } from './ui/noviny';
 import { DILCSS } from './ui/dilna';
 import { HRNCSS } from './ui/hrnec';
-import { RADCSS } from './ui/radio';
+import { NASCSS } from './ui/naslouch';
+import { MERCSS } from './ui/mer';
+import { ZAMCSS } from './ui/zamek';
+import { STUCSS } from './ui/studio';
 import { ZAPCSS } from './ui/zapisnik';
 import { TOVCSS } from './ui/tovarna';
 import { PRECSS } from './ui/prehled';
 import { RAKCSS } from './ui/raketa';
 import { FILMCSS } from './world/film';
+import { zOci } from './world/oci';
 import { Orbita } from './world/orbita';
 import { VYZKUM } from './data/vyroba';
 import { vyzkumHotov } from './game/tovarna';
 import { udalost } from './game/vyzkum';
 import { TRHCSS } from './ui/trh';
+import { MOSCSS } from './ui/moskva';
+import { MPLCSS } from './ui/moskva-plan';
+import * as MOSO from './ui/moskva';
+import * as MOS from './game/moskva';
+import * as MOSV from './game/moskva-vez';
+import * as MOSU from './game/moskva-ulice';
+import * as MOSM from './game/moskva-metro';
+import * as MOST from './game/moskva-tunely';
+import * as MOSP from './ui/moskva-plan';
 import { MAPCSS } from './ui/mapa';
+import { TRASACSS } from './ui/trasa';
+import { CESCSS } from './ui/cesta';
 import { GARCSS } from './ui/garaz';
+import { NADCSS } from './ui/nadrazi';
+import { STEHCSS } from './ui/stehovani';
+import * as steh from './game/stehovani';
+import * as stehfilm from './game/stehfilm';
+import * as koleje from './game/koleje';
+import * as nadr from './game/nadrazi';
+import * as doprava from './game/doprava';
 import { MOCCSS } from './ui/moc';
 import { BATCSS } from './ui/batoh';
 import { MENCSS, meritko, volby, klavesyOkno, vyberHru, vyberOdlozenou, prevezmi } from './ui/menu';
@@ -52,17 +85,29 @@ import { semeno, misto } from './data/mista';
 import { velikost, zapomen } from './game/mesto';
 import { ulozSvaz } from './game/obchod';
 import { dojdi } from './game/misto';
-import { prestup, dorazil } from './game/cestuj';
+import { prestup, dorazil, nove } from './game/cestuj';
 import * as PRAV from './game/pravidla';
 import { okolo, pouzijVenku } from './game/venku';
 import { kmM } from './game/doprava';
 import { naladaVenku, mokro } from './game/nebe';
+import { OBYCSS } from './ui/obyvatele';
+import { SILCSS } from './ui/silueta';
+import { UVOCSS } from './ui/uvod';
+import { PRISCSS } from './ui/pristav';
+import { POHCSS, klavesaV } from './ui/pohlednice';
+import { VYSCSS } from './ui/moskva-vystava';
+import * as POH from './game/pohlednice';
+import * as PR from './game/pristav';
+import * as OB from './game/obyvatele';
+import * as OS from './game/osady';
+import { zacniUvod } from './game/uvod';
 import { kdeBydli } from './game/dluznik';
-import { loadIdb, obdobi, odloz, odlozene } from './core/state';
+import { loadIdb, obdobi, odloz, odlozene, staraHra, sviti } from './core/state';
 import { cloud, cloudOpen, cloudTake, cloudHold } from './core/cloud';
 import { hook, S, setS, setRaw, Save, Pas, newSave, loadRaw, save, dayN, cityS, it, kg, maxKg, pocasi } from './core/state';
 import { Game } from './game/game';
-import { lerp, clamp } from './core/rng';
+import { lerp, clamp, hash } from './core/rng';
+import { VEL } from './data/hlasy';
 import { wait, SPD } from './game/units';
 import * as EV from './data/events';
 const st = document.createElement('style');
@@ -76,7 +121,18 @@ st.textContent =
       VCHCSS +
       ROZCSS +
       PRICSS +
+      PFCSS +
+      PHCSS +
+      ZARCSS +
+      NEKCSS +
+      NHCSS +
       LIDCSS +
+      OBYCSS +
+      SILCSS +
+      UVOCSS +
+      PRISCSS +
+      POHCSS +
+      VYSCSS +
       ZPRCSS +
       DILCSS +
       HRNCSS +
@@ -86,12 +142,21 @@ st.textContent =
       FILMCSS +
       TRHCSS +
       MAPCSS +
+      TRASACSS +
+      CESCSS +
       GARCSS +
+      NADCSS +
+      STEHCSS +
       MOCCSS +
       BATCSS +
       MENCSS +
-      RADCSS +
-      ZAPCSS
+      NASCSS +
+      MERCSS +
+      ZAMCSS +
+      STUCSS +
+      ZAPCSS +
+      MOSCSS +
+      MPLCSS
   );
 meritko();
 addEventListener('resize', meritko);
@@ -106,6 +171,8 @@ kdeBydli.kde = k => adresa(G, k);
 hook.nacteno = () => {
   semeno(S.seed);
   for (const id of Object.keys(S.cities)) misto(id);
+  // hudba i trh se po načtení řídí tím, co opravdu svítí
+  svetloSeZmenilo();
 };
 zapomen.nove = (id, seed, danger, m) => {
   return Game.fresh(id, seed, danger, KRAJ[m.kraj].biome, { kraj: m.kraj, vel: velikost(m), cast: +(id.split('#')[1] || 1) - 1 });
@@ -124,7 +191,7 @@ const obraz = () => {
     document.getElementById('nac')?.remove();
     app.append(
       el(
-        `<div style="position:fixed;inset:0;display:grid;place-content:center;gap:10px;text-align:center;font:18px 'PT Mono',monospace;color:#b3a67f"><b style="font:28px 'Russo One',sans-serif;color:#e6d8ae">Hra potřebuje WebGL 2</b>Zapni v prohlížeči hardwarovou akceleraci.</div>`
+        `<div style="position:fixed;inset:0;display:grid;place-content:center;gap:10px;text-align:center;font:18px 'PT Mono',monospace;color:#b3a67f"><b style="font:28px 'Russo One',sans-serif;color:var(--t1)">Hra potřebuje WebGL 2</b>Zapni v prohlížeči hardwarovou akceleraci.</div>`
       )
     );
     throw x;
@@ -134,7 +201,7 @@ const e = obraz();
 e.jas = volby.jas;
 if (volby.q != null && !P.has('q')) {
   e.setQ(volby.q);
-  (e as any).userQ = true;
+  e.userQ = true;
 }
 app.append(uiEl);
 const ui = new Ui(uiEl),
@@ -147,17 +214,32 @@ ui.G = G;
   ui,
   G,
   audio,
+  /** co zvuk zrovna dělá, pro zkoušky */ zvuk: peek,
   SPD,
   IT: it,
   kg,
   maxKg,
+  /** noc zvenku: testy a fotky si řeknou, co má přijít */ noc: {
+    nastavTah,
+    prijeli,
+    zkusJev,
+    denPanu,
+    denTmy,
+    ohrozene,
+    pamet,
+    svetylka,
+    panHlas,
+    nocT
+  },
+  /** cesty zvenku: koleje, vlaky ve městě a doprava pro zkoušky a fotky */ cesta: { koleje, nadr, doprava, steh, stehfilm, obchod: OBCH },
   T: {
     VYZKUM,
+    PR,
+    OB,
+    OS,
     orbita: (druz: any, delka?: number) =>
-      new Orbita(
-        { sviti: x => !!S.svit?.[x], osady: Object.keys(S.moc.osady), ved: S.moc.ved, kde: S.city.split('#')[0], zima: obdobi() === 0, druz },
-        delka
-      ),
+      new Orbita({ sviti, osady: Object.keys(S.moc.osady), ved: S.moc.ved, kde: S.city.split('#')[0], zima: obdobi() === 0, druz }, delka),
+    nove,
     prestup,
     dorazil,
     PRAV,
@@ -166,6 +248,7 @@ ui.G = G;
     pocasi,
     mokro,
     naladaVenku,
+    zOci,
     makeNpc,
     vyber,
     SITM,
@@ -175,7 +258,9 @@ ui.G = G;
     MOC,
     MISTA,
     OBCH,
-    VYPR
+    VYPR,
+    MOS: { ...MOS, ...MOSU, ...MOSV, ...MOSO, ...MOSM, ...MOST, ...MOSP, misto0: () => misto(MOS.domovM())!.cs },
+    POH
   },
   get S() {
     return S;
@@ -229,8 +314,10 @@ function backdrop() {
   G.view.kour.jas = 5;
   e.lamps = G.city.lamps.slice();
   e.setMood({ ...MOODS.noc, sunI: 2.1, hemI: 1.5, vig: 0.7, snow: 1 }, 0.01);
-  const b = G.city.blds[G.c.base.b] || G.city.blds[0];
-  e.snap(b.x + (b.dir ? b.D : b.L) / 2 + 6, 5, b.z + (b.dir ? b.L : b.D) + 6);
+  const b = G.city.blds[G.c.base.b] || G.city.blds[0],
+    s = G.city.start || [G.city.w / 2, G.city.h / 2];
+  if (b) e.snap(b.x + (b.dir ? b.D : b.L) / 2 + 6, 5, b.z + (b.dir ? b.L : b.D) + 6);
+  else e.snap(s[0], 5, s[1]);
 }
 function fresh(p: Pas, seed: number) {
   const k = KRAJ[p.rod];
@@ -285,18 +372,20 @@ async function titleScreen() {
     if (z) setRaw(z);
   }
   const old = loadRaw(),
+    stara = staraHra(),
     jine = (await Promise.race([odlozene(old?.seed), wait(1500).then(() => [])])).length,
     L = 'SOVIET',
     M = 'EXPERIENCE';
   t.append(
     el(
-      `<div class="lg"><h1><b>${[...L].map((c, i) => `<span class="fz" style="animation-delay:${(0.1 + ((i * 7) % 6) * 0.13).toFixed(2)}s">${c}</span>`).join('')}</b><br>${[...M].map((c, i) => `<span class="fz" style="animation-delay:${(0.5 + ((i * 7) % 10) * 0.11).toFixed(2)}s">${c}</span>`).join('')}</h1><p>Rozsviť okno. Pak dům. Pak celou zemi.</p></div>`
+      `<div class="lg"><h1><b>${[...L].map((c, i) => `<span class="fz" style="animation-delay:${(0.1 + ((i * 7) % 6) * 0.13).toFixed(2)}s">${c}</span>`).join('')}</b><br>${[...M].map((c, i) => `<span class="fz" style="animation-delay:${(0.5 + ((i * 7) % 10) * 0.11).toFixed(2)}s">${c}</span>`).join('')}</h1><p class="sum"></p></div>`
     )
   );
-  for (let i = 0; i < 4; i++) setTimeout(() => audio.sfx('static', { vol: 0.12, rate: 1.6 }), 200 + i * 330);
+  for (let i = 0; i < 4; i++) setTimeout(() => audio.sfx('static', { vol: 0.35, rate: 1.6 }), 200 + i * 330);
+  setTimeout(() => vetaVSumu(t.querySelector('.sum')!, kdoVola(old)), 1300);
   await wait(1500);
   const m = el(
-    `<div class="mn">${old ? `<button class="bt g" data-g="go">${ic('bulb')}Pokračovat · den ${dayN(old.t)}</button>` : ''}<button class="bt ${old ? '' : 'g'}" data-g="new">${ic(old ? 'boots' : 'bulb')}Nová hra</button>${jine ? `<button class="bt" data-g="hry">${ic('book')}Odložené hry · ${jine}</button>` : ''}${old ? '' : `<button class="bt" data-g="soubor">${ic('nahrat')}Nahrát ze souboru</button>`}</div>`
+    `<div class="mn">${old ? `<button class="bt g" data-g="go">${ic('bulb')}Pokračovat · den ${dayN(old.t)}</button>` : ''}<button class="bt ${old ? '' : 'g'}" data-g="new">${ic(old ? 'boots' : 'bulb')}Nová hra</button>${jine ? `<button class="bt" data-g="hry">${ic('book')}Odložené hry · ${jine}</button>` : ''}${old ? '' : `<button class="bt" data-g="soubor">${ic('nahrat')}Nahrát ze souboru</button>`}${!old && stara ? `<p class="st">${stara.name || 'Tvoje hra'}, den ${stara.den}: ta hra je ze starého světa. Zůstala uložená, tady začínáš znovu.</p>` : ''}</div>`
   );
   m.style.animation = 'fd .8s both';
   t.append(m);
@@ -311,6 +400,30 @@ async function titleScreen() {
     else if (b.dataset.g === 'hry') nahraj(t, vyberOdlozenou);
     else choose(t);
   });
+}
+/** Kdo je právě slyšet v uložené hře: tím se hráč vrací tam, kde přestal. Jinak jen to, o co v celé hře jde. */
+function kdoVola(old: Save | null): string {
+  const h = (old?.hl?.L || []).filter(h => h.st !== 2 && VEL[h.id]).sort((a, b) => (b.s || 0) - (a.s || 0))[0];
+  return h ? VEL[h.id].v : 'Ve tmě někdo volá.';
+}
+/** Věta se vynořuje ze šumu po slovech, stejně jako v rádiu. */
+function vetaVSumu(e: HTMLElement, t: string) {
+  const W = t.split(' ').slice(0, 14),
+    P = W.map((_, i) => i).sort((a, b) => (hash(W[a] + a) % 97) - (hash(W[b] + b) % 97)),
+    je = new Set<number>();
+  P.forEach((i, n) =>
+    setTimeout(
+      () => {
+        if (!e.isConnected) return;
+        je.add(i);
+        e.textContent = W.map((w, j) => (je.has(j) ? w : '…'))
+          .filter((w, j, a) => w !== '…' || a[j - 1] !== '…')
+          .join(' ');
+        if (n % 2 === 0) audio.sfx('static', { vol: 0.2, rate: 1.2 + (n % 5) * 0.12 });
+      },
+      260 + n * Math.min(300, 2400 / P.length)
+    )
+  );
 }
 /** Hra uložená na claude.ai z jiného zařízení. */
 const sky = cloudOpen();
@@ -413,6 +526,7 @@ const SVET = [
   'pasky',
   'stanice',
   'album',
+  'poh',
   'svaz',
   'svit',
   'moc',
@@ -428,7 +542,15 @@ const SVET = [
   'plany',
   'vypravy',
   'zver',
-  'hrnec'
+  'hrnec',
+  'dom',
+  'osy',
+  'hl',
+  'zac',
+  'vyzN',
+  'vyzP',
+  'vyzT',
+  'vyzF'
 ];
 /** Co si z počítadel svět nepamatuje: vousy, cigarety, léky. */
 const MOJE = ['holeni', 'kour', 'kourdo', 'morfium'];
@@ -446,6 +568,14 @@ ui.stafeta = () => {
       ui.show(true);
     },
     hotovo: p => {
+      // nový člověk přichází domů, ne tam, kde ten před ním zůstal ležet
+      const D = old.cities[old.dom];
+      if (D && old.dom !== old.city && D.base?.b >= 0) {
+        old.cities[old.city].sklad = old.store;
+        old.city = old.dom;
+        old.store = D.sklad || [];
+        delete D.sklad;
+      }
       const n: any = newSave(p, old.seed, old.city, old.cities[old.city]),
         auta = n.auta || [],
         dluhy = n.dluhy || [];
@@ -455,6 +585,8 @@ ui.stafeta = () => {
       for (const d of dluhy) (n.dluhy ||= []).push({ ...d, do: d.do + dayN(old.t) - 1 });
       n.stats = { ...old.stats, stafeta: (old.stats.stafeta || 0) + 1 };
       for (const k of MOJE) delete n.stats[k];
+      // nový člověk přichází do domu, kde už se svítí
+      n.uvod = undefined;
       for (const [k, v] of Object.entries({ prohledano: 2, mluvil: 1, byty: 1, prihody: 1, spal: 1 })) n.stats[k] = Math.max(n.stats[k] || 0, v);
       n.goals = { ...old.goals };
       // parta zůstává doma, ať velel kdokoli
@@ -480,18 +612,24 @@ ui.stafeta = () => {
   });
 };
 async function start(t: HTMLElement, neu: boolean) {
+  let uvod = false;
   started = true;
   if (cloud.on) cloudTake(Math.max(cloud.seen, ((await Promise.race([sky, wait(1)])) as Save | null)?.last || 0));
   else if (!neu) cloud.seen = S.last || 0;
   t.style.pointerEvents = 'none';
   t.style.transition = 'opacity .5s';
   t.style.opacity = '0';
+  // pod mizejícím titulem nesmí probliknout prázdná lišta
+  ui.show(false);
   await G.fade(() => {
     title = false;
     t.remove();
     G.view?.dispose();
     (G as any).view = undefined;
     G.load(neu);
+    // zavřelo se to uprostřed stěhování: co bylo na cestě, se vyloží teď
+    if (S.steh) steh.vyloz(G);
+    uvod = zacniUvod(G);
     const off = neu ? [] : G.offline();
     G.mode = 'volno';
     G.lock = false;
@@ -500,7 +638,7 @@ async function start(t: HTMLElement, neu: boolean) {
     if (off.length) ui.news(off, 'Mezitím');
   }, 520);
   if (neu) {
-    ui.banner(cityName(G.c.id), 'Válka skončila. Topení taky.');
+    if (!uvod) ui.banner(cityName(G.c.id), 'Válka skončila. Topení taky.');
     save();
   }
   G.music();
@@ -626,10 +764,7 @@ function tap(sx: number, sy: number, run: boolean) {
   if (bu) {
     if (bu.side === 'npc') return G.talk(bu);
     if (bu.side === 'zly') {
-      if (bu.a.look.kind === 'najemnik' && !bu.angry) {
-        if (bu.greet < 2) G.greet(bu);
-        return;
-      }
+      if (bu.a.look.kind === 'najemnik' && !bu.angry) return G.greet(bu);
       return G.fight(true);
     }
   }
@@ -650,6 +785,11 @@ function tap(sx: number, sy: number, run: boolean) {
   G.walk(x, z, run);
 }
 const keys = new Set<string>();
+/** Okno, kde je na výběr jediné tlačítko (křížek se nepočítá): to se zmáčkne i z klávesnice. */
+const jedine = (): HTMLButtonElement | null => {
+  const L = ui.cur ? [...uiEl.querySelectorAll<HTMLButtonElement>('#wn button:not(.ib.x)')].filter(b => b.getClientRects().length) : [];
+  return L.length === 1 && !L[0].disabled && !L[0].dataset.off ? L[0] : null;
+};
 addEventListener('keydown', ev => {
   if (title || !G.me) return;
   const k = klavesa(ev);
@@ -661,6 +801,8 @@ addEventListener('keydown', ev => {
     else if (!['event', 'dead', 'captured'].includes(ui.cur)) klavesyOkno(ui);
     return;
   }
+  // okno, které má vlastní klávesy (ladění přijímače, mapa), si je bere první; Esc zůstává všem stejný
+  if (ui.cur && k !== 'escape' && ui.klav?.(k, ev)) return void ev.preventDefault();
   // příhoda nebo zprávy nad stavěním se ovládají stejně jako jindy
   if (ui.st.on && !(G.mode === 'okno' && !['vyzkum', 'prehled'].includes(ui.cur))) {
     if (ui.st.keydown(k, ev)) ev.preventDefault();
@@ -687,10 +829,12 @@ addEventListener('keydown', ev => {
       return;
     }
     const b = uiEl.querySelector('#wn [data-l=all], #wn .bt:not(:disabled)') as HTMLElement;
-    if (b && ['loot', 'rules', 'news', 'dead', 'settle'].includes(ui.cur)) {
+    if (b && ['loot', 'rules', 'news', 'dead', 'settle', 'pohled'].includes(ui.cur)) {
       b.click();
       return;
     }
+    const j = jedine();
+    if (j) return j.click();
     // při nájezdu je nejbližší věc ten, kdo na dvoře krade
     if (G.rd && !G.floor && G.mode === 'volno') doNich(G);
     else ui.nejblizsi()?.f(false);
@@ -717,9 +861,12 @@ addEventListener('keydown', ev => {
   if (ui.cur && k >= '1' && k <= '9') {
     const n = [...uiEl.querySelectorAll('#wn .o .num, #wn .pk .num')].find(x => x.textContent === k);
     if (n) return void (n.closest('.o,[data-p]') as HTMLElement).click();
+    const j = k === '1' ? jedine() : null;
+    if (j) return j.click();
     if (ui.cur !== 'loot' && ui.cur !== 'door') return;
   }
   if (k === 'o' && !ui.cur && G.mode === 'volno') return void dojdi(G, 'trh');
+  if (k === 'v') return klavesaV(ui);
   if (a) ui.cmd(a);
 });
 addEventListener('keyup', ev => keys.delete(klavesa(ev)));
@@ -757,11 +904,8 @@ function wasd() {
     }
 }
 // ——— smyčka ———
+const hlidac = new Hlidac(e);
 let last = performance.now(),
-  slow = 0,
-  lag = 0,
-  cnt = 0,
-  acc = 0,
   /** vteřiny od posledního nakresleného snímku */ odKresby = 0;
 function loop(now: number) {
   requestAnimationFrame(loop);
@@ -789,35 +933,16 @@ function loop(now: number) {
   }
   // mapa zakryje celou obrazovku a město za ní se nekreslí; za oknem mu stačí 30 snímků a s klidnou kamerou 60 i na rychlejší obrazovce
   odKresby += raw;
-  const okno = !title && !!ui.cur && ui.wn.classList.contains('dim');
-  if (okno && ui.cur === 'map') return void (odKresby = 0);
+  // pohled z očí si město kreslí sám, i když je pod ním otevřená mapa
+  const okno = !title && !!ui.cur && !e.reziser && ui.wn.classList.contains('dim');
+  if (okno && (ui.cur === 'map' || ui.cur === 'radio')) return void (odKresby = 0);
   if (!title && e.klidna && odKresby < (okno ? 0.028 : 0.0095)) return;
   const od = odKresby;
   odKresby = 0;
   e.frame(Math.min(0.05, od));
-  if (okno) return;
-  // hlídání plynulosti: když nestíhá, ubere kvalitu
-  if (od < 0.4) {
-    acc += od;
-    cnt++;
-  }
-  if (cnt >= 70) {
-    const f = acc / cnt;
-    acc = cnt = 0;
-    (window as any).se.ms = Math.round(f * 1000);
-    if (f > 0.0188 && e.res > 0.65) {
-      if (++lag >= 3) {
-        lag = 0;
-        e.setRes(e.res - 0.12);
-      }
-    } else lag = 0;
-    if (!(e as any).userQ && f > 0.034 && e.q > 0) {
-      if (++slow >= 3) {
-        slow = 0;
-        e.setQ((e.q - 1) as any);
-      }
-    } else slow = 0;
-  }
+  if (okno || e.reziser) return hlidac.zahod();
+  const f = hlidac.snimek(od);
+  if (f) (window as any).se.ms = Math.round(f * 1000);
 }
 addEventListener('pagehide', () => {
   if (!title) G.save();
@@ -833,6 +958,7 @@ if (P.has('auto')) {
   fresh(vychozi(P.get('auto') || 'hornik'), +(P.get('seed') || 777));
   title = false;
   G.load(true);
+  zacniUvod(G, !P.has('uvod'));
   G.mode = 'volno';
   e.fade.value = 0;
   ui.show(true);
@@ -840,6 +966,7 @@ if (P.has('auto')) {
   requestAnimationFrame(loop);
 } else {
   backdrop();
+  void e.zahrej(5000);
   requestAnimationFrame(loop);
   titleScreen();
 }

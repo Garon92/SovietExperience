@@ -8,11 +8,12 @@ import { rng, hash, clamp } from '../core/rng';
 import type { Stav } from '../world/pridane';
 import { FOES } from '../data/rules';
 import { makeNpc } from './people';
+import { kupciDoma } from './vysilani';
 import { maDomov, prvni, stavM } from './svet';
 /** kdo, váha, přírůstek za nebezpečí, od, do, jen v noci (1) nebo ve dne (2) */
 type Kdo = [string, number, number, number, number, (1 | 2)?];
 const ZLE = ['lupic', 'maroder', 'pes', 'vlk', 'vojak'];
-const MISTA: Record<string, Kdo[]> = {
+export const MISTA: Record<string, Kdo[]> = {
   barel: [
     ['clovek', 58, 0, 1, 2],
     ['obchodnik', 14, 0, 1, 1],
@@ -319,6 +320,8 @@ export function rozestav(G: Game, mimo?: (x: number, z: number) => boolean) {
     return [s.x, s.z];
   };
   nikdoNestoji(ulice);
+  // na místo za hlasem nikdo nezabloudí: kdo tam je, toho tam postaví hlas sám
+  if (E.vlastni) return;
   if (trh && !c.dead['trh'] && !ulice.some(u => u.id === 'trh')) {
     // na tržišti stojí pořád stejný člověk
     const n = makeNpc('trh', hash('trh' + c.seed), true);
@@ -393,7 +396,7 @@ export function rozestav(G: Game, mimo?: (x: number, z: number) => boolean) {
     for (let a = -5; a <= 5; a++)
       for (let b = -5; b <= 5; b++) if (Math.hypot(a, b) > 2.2 && volne(he[0] + a, he[1] + b)) M.push([he[0] + a, he[1] + b]);
     r.shuf(M)
-      .slice(0, r.ch(0.4) ? 2 : 1)
+      .slice(0, kupciDoma(c.id) || r.ch(0.4) ? 2 : 1)
       .forEach((p, j) => {
         const k = `s${sm}:v${j}`;
         if (!c.met[k] && !c.dead[k] && !stoji(k)) G.npc(makeNpc(k, hash(k + c.seed), true), p, ulice, 0);
@@ -401,8 +404,8 @@ export function rozestav(G: Game, mimo?: (x: number, z: number) => boolean) {
   }
   if (st) chodci(G, st, mimo);
 }
-/** Vysílačka třetího stupně zve obchodníky až před dům. Za tmy a ve vánici nikdo nejde. */
-export const svolaniObchodnici = (c: City, noc = false) => (c.stations.vysilacka || 0) > 2 && !noc && storm() <= 0.45;
+/** Vysílačka třetího stupně nebo pozvánka do éteru přivede obchodníky až před dům. Za tmy a ve vánici nikdo nejde. */
+export const svolaniObchodnici = (c: City, noc = false) => ((c.stations.vysilacka || 0) > 2 || kupciDoma(c.id)) && !noc && storm() <= 0.45;
 /** Kolemjdoucí rozsvíceného města. Když dochází jídlo, stojí frontu. */
 function chodci(G: Game, st: Stav, mimo?: (x: number, z: number) => boolean) {
   const c = G.c,

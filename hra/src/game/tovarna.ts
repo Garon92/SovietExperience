@@ -1,10 +1,30 @@
 // Továrna: výzkum, vylepšování strojů, haly v domech, poruchy a uložené šablony. Pravidla bez oken.
+import { jeDomov } from './svet';
+import { obydlenaPatra, prace } from './obyvatele';
 import type { Game } from './game';
-import { S, Mach, Hala, Sablona, Crew, stat, dayN, clamp, add, mk } from '../core/state';
+import { S, Mach, Belt, Hala, Sablona, Crew, stat, dayN, clamp, add, mk } from '../core/state';
 import type { Rec } from '../data/vyroba';
-import { STAVBY, Stavba, STUPNE, VYZKUM, Uzel, HALA, DO_HALY, jdeLep, slotu, MODULY, VOZY } from '../data/vyroba';
+import {
+  STAVBY,
+  Stavba,
+  STUPNE,
+  VYZKUM,
+  Uzel,
+  HALA,
+  DO_HALY,
+  jdeLep,
+  slotu,
+  MODULY,
+  VOZY,
+  PRESTAVBY,
+  PrestId,
+  Prestavba,
+  jdePrestavet,
+  jdeNaplno,
+  NAPLNO
+} from '../data/vyroba';
 import { POR, PORUCHY, PorKon } from '../data/poruchy';
-import { PORUCHY_SAMY, umiStavet, ZABRANY, rid } from './yard';
+import { PORUCHY_SAMY, umiStavet, ZABRANY, key, rid } from './yard';
 import { R } from '../core/rng';
 import { poruchyV, cenaStroje } from './vliv';
 import { maVyz, stupenN } from './vyzkum';
@@ -60,7 +80,7 @@ export function vlozModul(G: Game, m: Mach, i: string): boolean {
   (m.mo ||= []).push(i);
   stat('modulu');
   cvic('mec', 20, 'modul');
-  audio.sfx('place' as any, { vol: 0.7 });
+  audio.sfx('place', { vol: 0.7 });
   const [x, z] = G.yard.mid(m);
   G.yv.spark(x, z, 4);
   G.yard.index();
@@ -89,6 +109,37 @@ export function pridejVozik(G: Game, m: Mach): boolean {
   G.save();
   return true;
 }
+// ——— přestavby krajovou věcí a naplno ———
+/** Které přestavby na stroj ještě jdou. Dokud krajovou věc neznáš, nenabídne se nic. */
+export const prestavby = (m: Mach): Prestavba[] => PRESTAVBY.filter(p => jdePrestavet(p, m.k) && maVyz(p.v) && (m.pr?.[p.id] || 0) < p.max);
+export function prestav(G: Game, m: Mach, id: PrestId): boolean {
+  const p = prestavby(m).find(p => p.id === id);
+  if (!p || m.hp <= 0 || !(G as Dv).can([[p.i, 1]])) return false;
+  (G as Dv).pay([[p.i, 1]]);
+  const plny = m.hp >= G.yard.hpMax(m);
+  m.pr = { ...m.pr, [id]: (m.pr?.[id] || 0) + 1 };
+  // oplátovaný stroj je rovnou celý, jinak by hned chtěl opravit
+  if (plny) m.hp = G.yard.hpMax(m);
+  stat('prestaveb');
+  cvic('mec', 40, 'prestavba');
+  if (G.yard.rekord('pr' + id, G.yard.y.m.filter(q => q.pr?.[id]).length)) G.xp(30);
+  audio.sfx('build');
+  const [x, z] = G.yard.mid(m);
+  G.yv.spark(x, z, 8);
+  G.ui.float([x, 2, z], p.cs, '#ffd77a', true);
+  G.yard.index();
+  G.save();
+  return true;
+}
+/** Naplno: rychleji, ale s kouřem a poruchami. Přepíná se za chodu. */
+export function naplno(G: Game, m: Mach): boolean {
+  if (!jdeNaplno(m.k)) return false;
+  m.dor = m.dor ? undefined : 1;
+  audio.sfx(m.dor ? 'motor_nahoru' : 'click', { vol: 0.6 });
+  G.yard.index();
+  G.save();
+  return true;
+}
 /** Nakreslí červený výkres od ruky; chvíle času a pár součástek. */
 export function nakresli(G: Game, n = 1): boolean {
   const c = RUKA.z.map(([i, k]) => [i, k * n]) as N;
@@ -110,8 +161,7 @@ export const patraVchodu = (G: Game, k: string) => {
 };
 /** Kolik pater jde přestavět: obydlená zůstanou lidem. */
 export const halaMax = (G: Game, k: string) => {
-  const obyd = new Set(G.c.own.filter(o => o.startsWith(k + '/')).map(o => o.split('/')[2]));
-  return Math.min(HALA.max, Math.max(0, patraVchodu(G, k) - obyd.size));
+  return Math.min(HALA.max, Math.max(0, patraVchodu(G, k) - obydlenaPatra(G as any, k)));
 };
 export const halaJde = (G: Game, k: string): string =>
   !maVyz('haly') ? 'nejdřív výzkum Haly' : !G.c.houses[k]?.mine ? 'vchod musí být tvůj' : halaMax(G, k) < 1 ? 'všude se bydlí' : '';
@@ -133,16 +183,14 @@ export function pridejPatro(G: Game, k: string): boolean {
   return true;
 }
 export const vyrobyHaly = () => DO_HALY.filter(umiStavet);
-/** Kdo může halu vést: kdokoliv z domu, kdo ještě nevede jinou. */
-export const mistri = (G: Game, h: Hala): Crew[] =>
-  G.c.crew.filter(q => q.id === h.mistr || !Object.values(G.c.haly || {}).some(x => x.mistr === q.id));
 // ——— poruchy ———
-const naladaDomu = (G: Game) => (G.c.crew.length ? G.c.crew.reduce((a, q) => a + q.mood, 0) / G.c.crew.length : 1);
+/** Jak se lidem doma daří, 1 = nic jim nechybí. */
+const naladaDomu = (G: Game) => 1 - 0.9 * Math.max(G.c.zle?.jidlo || 0, G.c.zle?.teplo || 0);
 export const kontext = (G: Game, m: Mach): PorKon => ({
   env: G.yard.env,
   mraz: STAVBY[m.k as Stavba]?.mraz ?? -24,
   izolace: maVyz('izolace'),
-  lidi: G.c.crew.length,
+  lidi: Math.round(prace(G.c).stroje / 3) + G.c.crew.length,
   nal: naladaDomu(G),
   okna: G.windows(),
   kraj: G.c.kraj || '',
@@ -152,6 +200,8 @@ export const kontext = (G: Game, m: Mach): PorKon => ({
 export function denPoruch(G: Game, N: string[]) {
   const Y = G.yard;
   if (!Y) return;
+  // v osadě je to starost správce: do rána všechno spraví a hráči nic nehlásí
+  if (!jeDomov(G.c)) return void Y.y.m.forEach(m => (m.po = m.pd = undefined));
   // co se spraví samo přes noc
   for (const m of Y.y.m)
     if (m.po && m.pd && m.pd <= dayN()) {
@@ -161,7 +211,9 @@ export function denPoruch(G: Game, N: string[]) {
   const L = Y.y.m.filter(m => m.hp > 0 && !m.po && Y.rt.get(m)?.st === 'jede' && STAVBY[m.k as Stavba]),
     ted = Y.y.m.filter(m => m.po).length;
   if (dayN() < 3 || L.length < 4 || ted > 1) return;
-  if (!R.ch(clamp(0.1 + L.length * 0.012, 0, 0.42) * poruchyV())) return;
+  // hnaný stroj se počítá za víc než jeden
+  const hnane = L.filter(m => m.dor).length;
+  if (!R.ch(clamp(0.1 + L.length * 0.012 + hnane * 0.03, 0, 0.55) * poruchyV())) return;
   const m = porouchej(G);
   if (m) N.push(`${STAVBY[m.k as Stavba]!.cs}: ${POR[m.po!].cs.toLowerCase()}`);
 }
@@ -171,7 +223,8 @@ export function porouchej(G: Game, id?: string): Mach | null {
   for (const m of Y.y.m) {
     if (m.hp <= 0 || m.po || ZABRANY.has(m.k)) continue;
     const k = kontext(G, m);
-    for (const p of PORUCHY) if ((id ? p.id === id : p.w > 0 && (!p.kdy || p.kdy(k))) && p.na.includes(m.k)) V.push([id ? 1 : p.w, m, p.id]);
+    for (const p of PORUCHY)
+      if ((id ? p.id === id : p.w > 0 && (!p.kdy || p.kdy(k))) && p.na.includes(m.k)) V.push([id ? 1 : p.w * (m.dor ? NAPLNO.porucha : 1), m, p.id]);
   }
   if (!V.length) return null;
   const s = V.reduce((a, v) => a + v[0], 0);
@@ -213,6 +266,30 @@ export function poruchaSit(G: Game, m: Mach): Pick<Sit, 't' | 'ic' | 'o'> {
   };
 }
 export const samaSeSpravi = (m: Mach) => !!m.pd;
+/** Kam těsně ke stroji přistavit sklad, aby do něj stekl vedlejší produkt: celou hranou a pokud to jde, ne na pásy kolem. */
+export function mistoSkladu(G: Game, m: Mach): [number, number] | null {
+  const Y = G.yard!,
+    [w, d] = Y.size('sklad'),
+    [W, D] = Y.size(m.k, m.r);
+  let naj: [number, number] | null = null,
+    b = 1e9;
+  for (let x = m.x - w; x <= m.x + W; x++)
+    for (let z = m.z - d; z <= m.z + D; z++) {
+      const a = Math.min(x + w, m.x + W) - Math.max(x, m.x),
+        c = Math.min(z + d, m.z + D) - Math.max(z, m.z);
+      // dotýkat se musí stěnou, roh nestačí
+      if (!((a > 0 && !c) || (c > 0 && !a))) continue;
+      const C = Y.cells({ k: 'sklad', x, z, r: 0 });
+      if (C.some(([i, j]) => Y.at.has(key(i, j))) || Y.why('sklad', x, z)) continue;
+      const pasu = Y.y.b.filter(q => q.x >= x - 1 && q.x <= x + w && q.z >= z - 1 && q.z <= z + d).length,
+        s = pasu * 2 - Math.max(a, c);
+      if (s < b) {
+        b = s;
+        naj = [x, z];
+      }
+    }
+  return naj;
+}
 export { PORUCHY_SAMY };
 // ——— šablony ———
 type MSab = Sablona['m'][number];
@@ -232,7 +309,9 @@ export const opis = (G: Game, m: Mach, ax = 0, az = 0): MSab => {
     vp: m.vp,
     lv: m.lv || undefined,
     voz: m.voz,
-    bv: m.bv
+    bv: m.bv,
+    dor: m.dor,
+    pr: m.pr && { ...m.pr }
   };
 };
 /** Nastaví stroj podle jiného stejného: výrobek, třídění, vozíky a moduly, které jsou v zásobách. */
@@ -252,6 +331,8 @@ export function nastavPodle(G: Game, m: Mach, s: MSab, moduly = true): boolean {
   m.vf = s.vf && { ...s.vf };
   m.vp = s.vp;
   m.bv = s.bv;
+  m.dor = s.dor;
+  if (moduly && s.pr) m.pr = { ...m.pr, ...vezmiPr(G, m, s.pr) };
   if (moduly)
     for (const i of s.mo || [])
       if ((m.mo?.length || 0) < mistaM(m) && (m.mo || []).filter(x => x === i).length < s.mo!.filter(x => x === i).length && (G as Dv).count(i) > 0) {
@@ -261,10 +342,28 @@ export function nastavPodle(G: Game, m: Mach, s: MSab, moduly = true): boolean {
   Y.index();
   return true;
 }
-/** Přepne výrobek a co bylo uvnitř, vrátí domů. */
-export function zmenVyrobek(G: Game, m: Mach, n: number) {
+/** Přestavby podle vzoru, na které jsou v zásobách věci. */
+const vezmiPr = (G: Game, m: Mach, vzor: NonNullable<Mach['pr']>): Mach['pr'] => {
+  const o: Mach['pr'] = {};
+  for (const p of prestavby(m))
+    for (let n = m.pr?.[p.id] || 0; n < (vzor[p.id] || 0) && (G as Dv).can([[p.i, 1]]); n++) {
+      (G as Dv).pay([[p.i, 1]]);
+      o[p.id] = n + 1;
+    }
+  return Object.keys(o).length ? o : undefined;
+};
+/** Přepne výrobek a co bylo uvnitř, vrátí domů. Co se sází, stojí jednou sazenice; po vykopání se vrátí. */
+export function zmenVyrobek(G: Game, m: Mach, n: number): boolean {
   const Y = G.yard,
-    r = Y.rec(m);
+    r = Y.rec(m),
+    novy = Y.recs(m)[n];
+  if (novy?.z && novy !== r) {
+    if (!(G as Dv).can(novy.z)) return false;
+    (G as Dv).pay(novy.z);
+  }
+  if (r?.z && novy !== r) for (const [i, k] of r.z) add(S.store, mk(i, k));
+  if (r?.b && m.ob) add(S.store, mk(r.b[0], m.ob));
+  m.ob = undefined;
   if (r?.out && m.out > 0) add(S.store, mk(r.out, m.out));
   // rozdělaná várka se vrátí celá
   if (m.p > 0 && r?.out) for (const [i, k] of r.in) add(S.store, mk(i, k));
@@ -278,6 +377,7 @@ export function zmenVyrobek(G: Game, m: Mach, n: number) {
       delete m.in[i];
     }
   Y.index();
+  return true;
 }
 /** Vylepší všechno v obdélníku: pásy na nejrychlejší vyzkoumané, stroje o stupeň. Vrací [pásů, strojů, chybí]. */
 export function povysPlochu(
@@ -338,18 +438,27 @@ export function vystrihni(G: Game, x0: number, z0: number, x1: number, z1: numbe
     M = Y.y.m.filter(m => m.hp > 0 && Y.cells(m).every(([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1)),
     B = Y.y.b.filter(b => b.x >= x0 && b.x <= x1 && b.z >= z0 && b.z <= z1),
     P = (Y.y.tr || []).map(k => [k % 1000, Math.floor(k / 1000)] as [number, number]).filter(([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+  return kusDvora(G, M, B, P)?.s || null;
+}
+/** Z těchhle strojů, pásů a potrubí udělá kus, který jde postavit znovu. x a z říkají, kde jeho roh stál. */
+export function kusDvora(G: Game, M: Mach[], B: Belt[], P: [number, number][]): { s: Sablona; x: number; z: number } | null {
+  const Y = G.yard;
   if (M.length + B.length + P.length < 1) return null;
   const C = [...M.flatMap(m => Y.cells(m)), ...B.map(b => [b.x, b.z]), ...P],
     ax = Math.min(...C.map(c => c[0])),
     az = Math.min(...C.map(c => c[1])),
     hl = M.filter(m => STAVBY[m.k as Stavba]?.recs).sort((a, b) => STAVBY[b.k as Stavba]!.cost.length - STAVBY[a.k as Stavba]!.cost.length)[0];
   return {
-    cs: hl ? STAVBY[hl.k as Stavba]!.cs : M[0] ? STAVBY[M[0].k as Stavba]!.cs : B.length ? 'Pásy' : 'Potrubí',
-    w: Math.max(...C.map(c => c[0])) - ax + 1,
-    d: Math.max(...C.map(c => c[1])) - az + 1,
-    m: M.map(m => opis(G, m, ax, az)),
-    b: B.map(b => ({ x: b.x - ax, z: b.z - az, d: b.d, x2: b.x2, l: b.l, u: b.u })),
-    t: P.length ? P.map(([x, z]) => [x - ax, z - az]) : undefined
+    x: ax,
+    z: az,
+    s: {
+      cs: hl ? STAVBY[hl.k as Stavba]!.cs : M[0] ? STAVBY[M[0].k as Stavba]!.cs : B.length ? 'Pásy' : 'Potrubí',
+      w: Math.max(...C.map(c => c[0])) - ax + 1,
+      d: Math.max(...C.map(c => c[1])) - az + 1,
+      m: M.map(m => opis(G, m, ax, az)),
+      b: B.map(b => ({ x: b.x - ax, z: b.z - az, d: b.d, x2: b.x2, l: b.l, u: b.u })),
+      t: P.length ? P.map(([x, z]) => [x - ax, z - az]) : undefined
+    }
   };
 }
 export function ulozSablonu(G: Game, x0: number, z0: number, x1: number, z1: number): Sablona | null {
@@ -440,8 +549,13 @@ export function postavSablonu(G: Game, s: Sablona, x: number, z: number, tise = 
   }
   for (const m of M) {
     const L = Y.recs({ k: m.k, x: x + m.x, z: z + m.z, r: m.r }),
-      n = receptTady(L, m),
       mo: string[] = [];
+    let n = receptTady(L, m);
+    if (L[n]?.z) {
+      if ((G as Dv).can(L[n].z!)) (G as Dv).pay(L[n].z!);
+      else n = 0;
+    }
+    const pr = m.pr && vezmiPr(G, { k: m.k } as Mach, m.pr);
     // moduly se doplní, když jsou v zásobách
     for (const i of m.mo || [])
       if (mo.length < (maVyz('moduly') ? slotu(m.k, lep ? stupenTed(m) : 0) : 0) && (G as Dv).count(i) > 0) {
@@ -454,7 +568,7 @@ export function postavSablonu(G: Game, s: Sablona, x: number, z: number, tise = 
       x: x + m.x,
       z: z + m.z,
       r: m.r,
-      hp: Y.hpMax(m.k),
+      hp: Y.hpMax({ k: m.k, pr }),
       rec: n,
       co: L[n] && rid(L[n]),
       in: {},
@@ -466,6 +580,8 @@ export function postavSablonu(G: Game, s: Sablona, x: number, z: number, tise = 
       vp: m.vp,
       voz: m.k === 'vozovna' ? (lep && m.voz) || VOZY.zaklad : undefined,
       bv: m.bv,
+      dor: m.dor,
+      pr,
       lv: (lep && stupenTed(m)) || undefined,
       am: m.k === 'kulomet' ? 0 : undefined
     });
@@ -477,7 +593,7 @@ export function postavSablonu(G: Game, s: Sablona, x: number, z: number, tise = 
   stat('sablon');
   G.xp(4 * M.filter(m => Y.rekord(m.k, Y.tally(m.k))).length);
   G.e.shake = Math.max(G.e.shake, 0.4);
-  audio.sfx('place' as any);
+  audio.sfx('place');
   G.save();
   return true;
 }

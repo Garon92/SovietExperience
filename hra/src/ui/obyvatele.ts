@@ -1,0 +1,267 @@
+// Okno Domov: kolik lidí tu žije, kolik by jich mohlo a co jediné chybí. A domy: kde už se dá bydlet a co chtějí ostatní.
+import { maSiluetu, silueta } from './silueta';
+import type { Ui } from './ui';
+import type { Hra } from '../game/base';
+import { S, cityS, dayN } from '../core/state';
+import { mn } from '../core/rod';
+import { ITEMS } from '../data/items';
+import { MYRULES, MOD } from '../data/rules';
+import { jeDum, jmenoDomu, ikonaDomu, obytny } from '../world/domy';
+import type { Bld } from '../world/panelak';
+import { coDa } from '../game/vynosy';
+import { halaJde } from '../game/tovarna';
+import { topiMesto } from '../game/krajove';
+import {
+  brzda,
+  cenaOpravy,
+  kolikMuze,
+  NA_BYT,
+  opraveny,
+  opravVchod,
+  Oprava,
+  prace,
+  prijdeZitra,
+  SMERY,
+  Smer,
+  Strop,
+  stropy,
+  topiSe,
+  trpi,
+  obranaM
+} from '../game/obyvatele';
+import { stopaOpravy } from '../game/okoli';
+import { rozestavene, STAVENI } from '../game/pristav';
+import { stavetDum } from './pristav';
+import { audio } from '../audio/audio';
+import { ic, prazdno } from './kit';
+import { T } from './rozhovor';
+const bytovy = (B?: Bld) => !!B && (obytny(B) || jeDum(B));
+const plus = (v: number) => (v > 0 ? '+' : '−') + Math.abs(Math.round(v * 10) / 10);
+/** Pět věcí, na kterých záleží, jestli někdo přijde. */
+const VECI: Record<Strop, { cs: string; ic: string; t: string }> = {
+  misto: { cs: 'Byty', ic: 'window', t: 'Kde jde proud a topení, tam se dá bydlet.' },
+  teplo: { cs: 'Teplo', ic: 'fire', t: 'V zimě se topí uhlím a dřevem ze skladu.' },
+  jidlo: { cs: 'Jídlo', ic: 'food', t: 'Prvních pár lidí se uživí samo, ostatní jedí ze skladu.' },
+  bezpeci: { cs: 'Bezpečí', ic: 'shield', t: 'Obrana domu a strach ve městě.' },
+  dosah: { cs: 'Je o tobě slyšet', ic: 'radio', t: 'Vysílačka a opravené vysílače volají další lidi.' }
+};
+export interface Chybi {
+  ic: string;
+  t: string;
+  /** tlačítko, které tam dovede */ cs: string;
+  f: () => void;
+}
+/** Jedna věta: co drží domov zpátky, a kam s tím. */
+export function coChybiDoma(ui: Ui): Chybi {
+  const G = ui.G,
+    c = G.c,
+    b = brzda(c),
+    H = Object.values(c.houses),
+    h = c.houses[c.base.b + '/' + c.base.sec],
+    kde = (i: string) => () => ui.zapisnik('veci', i),
+    domy = () => ui.base('domy');
+  if (c.zle?.jidlo)
+    return {
+      ic: 'food',
+      t: `Lidé mají hlad. Vydrží ještě ${mn(Math.max(1, trpi() - c.zle.jidlo + 1), 'den', 'dny', 'dní')}.`,
+      cs: 'Kde sehnat',
+      f: kde('brambory')
+    };
+  if (c.zle?.teplo)
+    return {
+      ic: 'fire',
+      t: `Lidem je zima. Vydrží ještě ${mn(Math.max(1, trpi() - c.zle.teplo + 1), 'den', 'dny', 'dní')}.`,
+      cs: 'Kde sehnat',
+      f: kde('uhli')
+    };
+  if (!H.some(opraveny))
+    return {
+      ic: h?.el ? 'fire' : 'bolt',
+      t: h?.el ? 'Svítí se. Teď ještě topení a někdo přijde.' : 'Oprav v domě proud a topení. Kde se svítí a topí, tam lidé přijdou.',
+      cs: 'Ukázat',
+      f: domy
+    };
+  if (b.k === 'misto') {
+    const dalsi = Object.entries(c.houses).some(([k, q]) => q.mine && !opraveny(q) && bytovy(G.city.blds[+k.split('/')[0]]));
+    return dalsi
+      ? { ic: 'window', t: 'Všechny byty jsou plné. Oprav další vchod.', cs: 'Ukázat', f: domy }
+      : { ic: 'jerab', t: 'Všechny byty jsou plné. Postav dům, nebo si zaber další vchod.', cs: 'Postavit', f: () => stavetDum(ui) };
+  }
+  if (b.k === 'teplo') return { ic: 'fire', t: 'Víc lidí se neohřeje. Dej do skladu uhlí nebo dřevo.', cs: 'Kde sehnat', f: kde('uhli') };
+  if (b.k === 'jidlo') return { ic: 'food', t: 'Víc lidí se nenají. Dej do skladu jídlo.', cs: 'Kde sehnat', f: kde('brambory') };
+  if (b.k === 'bezpeci') return { ic: 'shield', t: 'Další se bojí přijít. Chce to lepší obranu.', cs: 'Zbrojnice', f: () => ui.base('stavba') };
+  return { ic: 'radio', t: 'Dál o tobě nikdo neví. Pomůže silnější vysílačka.', cs: 'Vysílačka', f: () => ui.base('stavba') };
+}
+const kolik = (n: number) => (n === Infinity ? '∞' : String(Math.max(0, n)));
+export function lideDoma(ui: Ui, host: HTMLElement) {
+  const G = ui.G,
+    c = G.c,
+    n = c.lidi || 0,
+    N = S.parta.length + c.crew.length,
+    V = stropy(c),
+    b = brzda(c),
+    ch = coChybiDoma(ui),
+    hlad = !!(c.zle?.jidlo || c.zle?.teplo),
+    z = hlad ? 0 : prijdeZitra(c),
+    P = prace(c),
+    muze = kolikMuze(c);
+  host.innerHTML = `<div class="oby"><div class="obn pp"><b class="${n ? '' : 'nul'}">${n}</b><span>${
+    n ? (n === 1 ? 'člověk tu bydlí' : n < 5 ? 'lidé tu bydlí' : 'lidí tu bydlí') : 'nikdo další tu nebydlí'
+  }</span><small class="${n > muze && hlad ? 'zle' : ''}" ${n || muze ? '' : 'hidden'} ${T('Kolik by jich mohlo být', 'Tolik lidí teď tvůj domov unese. Víc jich nepřijde, dokud něco nezlepšíš.')}>${ic('home')}${
+    n < muze ? `vešlo by se ${kolik(muze)}` : hlad ? `udrží se jen ${kolik(muze)}` : 'víc jich teď nepřijde'
+  }</small>${
+    z ? `<small class="ok">${ic('walk')}zítra ${z === 1 ? 'přijde' : z < 5 ? 'přijdou' : 'přijde'} ${z}</small>` : ''
+  }${N ? `<button class="obp" data-t="parta">${ic('people')}a ${mn(N, 'člověk', 'lidé', 'lidí')} z tvojí party</button>` : ''}</div><div class="obs"><div class="obv pp ${hlad ? 'zle' : ''}">${ic(ch.ic)}<p>${ch.t}</p><button class="bt g" data-ch="1">${ch.cs}</button></div>${V.map(
+    x => {
+      const v = VECI[x.k],
+        p = x.n === Infinity ? 1 : x.n > 0 ? Math.min(1, n / x.n) : 1,
+        r: [string, string | number, number?][] = [['unese lidí', kolik(x.n)]];
+      if (x.k === 'misto') r.push(['opravených vchodů', Object.values(c.houses).filter(opraveny).length]);
+      if (x.k === 'bezpeci') r.push(['obrana', obranaM(c)], ['strach ve městě', Math.round(c.cis?.strach ?? 45)]);
+      if (x.k === 'teplo' && !topiSe()) r.push(['teď je teplo', 'netopí se']);
+      else if (x.k === 'teplo' && topiMesto(c)) r.push(['teplárna', 'topí všem', 1]);
+      return `<div class="obrd ${x.k === b.k ? 'brz' : ''}" ${T(v.cs, v.t, r)}>${ic(v.ic)}<span>${v.cs}</span><u><i style="width:${Math.round(p * 100)}%"></i></u><b>${kolik(x.n)}</b></div>`;
+    }
+  ).join('')}</div><div class="obh"><h4>Na co se lidé vrhnou nejdřív</h4><div class="obm">${SMERY.map(
+    s =>
+      `<button data-sm="${s.id}" class="${c.hlavne === s.id ? 'on' : ''}" ${n ? '' : 'disabled'} ${T(s.cs, s.t, n ? [['dělá to lidí', P[s.id]]] : [], n ? (c.hlavne === s.id ? 'Dalším kliknutím si práci rozdělí rovným dílem.' : undefined) : 'Až tu někdo bude bydlet.')}>${ic(s.ic)}<b>${s.cs}</b><small>${P[s.id]}</small></button>`
+  ).join('')}</div></div>${maSiluetu(G) ? `<div class="sil" data-t="domy">${silueta(G)}</div>` : ''}</div>`;
+  host.onclick = ev => {
+    const q = (s: string) => (ev.target as HTMLElement).closest(s) as HTMLButtonElement | null,
+      x = q('[data-sm]');
+    if (q('[data-ch]')) {
+      ev.stopPropagation();
+      audio.sfx('click');
+      return ch.f();
+    }
+    if (!x || x.disabled) return;
+    ev.stopPropagation();
+    c.hlavne = c.hlavne === x.dataset.sm ? undefined : (x.dataset.sm as Smer);
+    audio.sfx('click');
+    G.save();
+    lideDoma(ui, host);
+  };
+}
+/** Vchody, které jsou tvoje: kde se už bydlí, co chtějí opravit a co v nich platí. */
+export function domyTab(ui: Ui, host: HTMLElement) {
+  const G = ui.G,
+    c = G.c,
+    doma = c.base.b + '/' + c.base.sec,
+    L = [
+      ...new Set([
+        doma,
+        ...Object.entries(c.houses)
+          .filter(h => h[1].mine)
+          .map(h => h[0])
+      ])
+    ];
+  // napřed to, co čeká na opravu, pak obydlené, nakonec dílny a úřady
+  const rad = (k: string) => {
+    const B = G.city.blds[+k.split('/')[0]];
+    return !B ? 9 : k === doma ? 0 : !obytny(B) && !jeDum(B) ? 3 : opraveny(c.houses[k]) ? 2 : 1;
+  };
+  L.sort((a, b) => rad(a) - rad(b));
+  const R = rozestavene(c);
+  host.innerHTML = `<button class="obp2 pp" data-stav="1">${ic('jerab')}<span><b>Postavit dům</b><small>${
+    R.length
+      ? `Staví se: ${R.map(p => STAVENI.find(s => s.k === p.k)?.cs.toLowerCase() + ', ještě ' + mn(Math.max(1, p.do - dayN()), 'den', 'dny', 'dní')).join('; ')}`
+      : 'Z prken, cihel nebo panelů, na volné místo ve městě.'
+  }</small></span><span class="bt">${ic('map')}Vybrat místo</span></button><div class="gd scr obd">${L.map(k => karta(ui, G, k, k === doma)).join('')}</div>`;
+  host.onclick = ev => {
+    if ((ev.target as HTMLElement).closest('[data-stav]')) {
+      ev.stopPropagation();
+      return stavetDum(ui);
+    }
+    const x = (ev.target as HTMLElement).closest('[data-op]') as HTMLButtonElement | null;
+    if (!x || x.disabled) return;
+    ev.stopPropagation();
+    const [k, co] = x.dataset.op!.split('|'),
+      [b, s] = k.split('/').map(Number);
+    if (!opravVchod(G, b, s, co as Oprava)) return;
+    G.pass(co === 'el' ? 45 : 90);
+    stopaOpravy(G, b, s, co as Oprava);
+    ui.hud();
+    G.checkGoals();
+    G.save();
+    domyTab(ui, host);
+  };
+}
+/** Tlačítko opravy i s cenou; stejné v okně domů i dole u dveří. */
+export function oprava(ui: Ui, k: string, co: Oprava, ne = ''): string {
+  const G = ui.G,
+    c = G.c,
+    [b, s] = k.split('/').map(Number),
+    B = G.city.blds[b],
+    cs = co === 'el' ? 'Proud' : 'Topení',
+    ik = co === 'el' ? 'bolt' : 'fire';
+  if (c.houses[k]?.[co]) return `<div class="obo ok">${ic(ik)}<b>${cs}</b><span>${ic('check')}jde</span></div>`;
+  const cena = cenaOpravy(c, co, B.top?.[s] ?? B.floors, jeDum(B)),
+    ma = G.can(cena);
+  return `<div class="obo">${ic(ik)}<b>${cs}</b>${ui.cost(cena)}<button class="bt ${!ne && ma ? 'g' : ''}" data-op="${k}|${co}" ${
+    ne || !ma ? 'disabled' : ''
+  } ${T(co === 'el' ? 'Opravit proud' : 'Opravit topení', co === 'el' ? 'Nové pojistky, vedení a žárovky na schody.' : 'Kotel ve sklepě, trubky a kamínka.', [], ne || (ma ? undefined : 'Chybí materiál.'))}>${ic('hammer')}Opravit</button></div>`;
+}
+function karta(ui: Ui, G: Hra, k: string, doma: boolean): string {
+  const c = G.c,
+    [b, s] = k.split('/').map(Number),
+    B = G.city.blds[b],
+    h = c.houses[k],
+    r = MYRULES.find(x => x.id === h?.my),
+    byt = B && (obytny(B) || jeDum(B));
+  if (!B) return '';
+  const plno = opraveny(h),
+    hala = c.haly?.[k];
+  return `<div class="cd pp obk ${plno ? 'sv' : ''}"><h3>${ic(byt ? 'home' : ikonaDomu(B))}${byt ? `Dům ${B.no}${B.tpl.length > 1 ? ', vchod ' + (s + 1) : ''}` : jmenoDomu(B)}${doma ? '<small>tady bydlíš</small>' : ''}</h3>${
+    byt ? `<div class="obos">${oprava(ui, k, 'el')}${oprava(ui, k, 'top')}</div>` : ''
+  }<p>${
+    byt
+      ? plno
+        ? h!.byt
+          ? `místo pro ${mn(h!.byt * NA_BYT, 'člověka', 'lidi', 'lidí')}${h!.mine || jeDum(B) ? '' : '. Zbytek domu drží domovník'}`
+          : h!.mine || jeDum(B)
+            ? 'volný byt tu není'
+            : 'byty tu drží domovník'
+        : 'ještě se tu bydlet nedá'
+      : 'dává: ' + (coDa(B.kind) || 'nic')
+  }${
+    r
+      ? `<br><small>${r.cs}: ${Object.entries(r.m)
+          .map(([m, v]) => MOD[m as keyof typeof MOD][0].toLowerCase() + ' ' + plus(v!))
+          .join(', ')}</small>`
+      : ''
+  }</p><div class="ac3">${h?.mine && byt ? `<button class="bt sm" data-h="${k}">${ic('rule')}${r ? 'Změnit pravidlo' : 'Pravidlo'}</button>` : ''}${
+    h?.mine && (hala || !halaJde(G as any, k))
+      ? `<button class="bt sm" data-hala="${k}">${ic('hala')}Hala${hala ? ' ' + hala.n + ' p.' : ''}</button>`
+      : ''
+  }</div></div>`;
+}
+/** Osada, do které hráč zrovna přišel: kdo ji vede a co posílá. */
+export function osadaTab(ui: Ui, host: HTMLElement) {
+  const c = cityS(),
+    o = S.moc.osady[c.id],
+    V = Object.entries(c.tok || {})
+      .filter(x => x[1] > 0.02)
+      .sort((a, b) => ITEMS[b[0]].val * b[1] - ITEMS[a[0]].val * a[1])
+      .slice(0, 4);
+  host.innerHTML = o
+    ? `<div class="gd"><div class="cd pp"><h3>${ic('stan')}Osada</h3><p>Vede ji ${o.kdo}. Dvůr hlídá, opravuje a co se nevejde do skladu, prodá.</p>${
+        V.length ? `<p class="kdes">${ic('gears')}${V.map(([i]) => ITEMS[i].cs.toLowerCase()).join(', ')}</p>` : ''
+      }${c.lidi ? `<p class="kdes">${ic('people')}${mn(c.lidi, 'člověk', 'lidé', 'lidí')}</p>` : ''}</div></div>${maSiluetu(ui.G) ? `<div class="sil">${silueta(ui.G)}</div>` : ''}`
+    : prazdno('stan', 'Tady nic nemáš', 'Zabydli prázdný byt a bude z toho osada.');
+}
+export const OBYCSS = `
+.oby{display:grid;grid-template-columns:230px 1fr;gap:12px;align-items:start}
+.obn{display:grid;justify-items:center;align-content:center;gap:5px;padding:20px 12px;border-radius:4px;text-align:center;min-height:236px}
+.obn>b{font:400 78px/0.95 'Russo One';color:var(--t0);text-shadow:0 0 34px #ffb45444}.obn>b.nul{color:var(--t3);text-shadow:none}
+.obn>span{font:400 17px 'PT Sans Narrow';color:var(--t1)}.obn small{display:flex;gap:6px;align-items:center;font:16px 'PT Sans Narrow';color:var(--t2)}.obn small.ok{color:var(--dobre)}.obn small.zle{color:var(--zle)}.obn small[hidden]{display:none}
+.obn .obp{margin-top:8px;display:flex;gap:6px;align-items:center;font:16px 'PT Sans Narrow';color:var(--t2);padding:5px 10px;border-radius:3px;box-shadow:inset 0 0 0 1px var(--l2)}.obn .obp:hover{color:var(--t0);background:var(--p4)}
+.obs{display:grid;gap:5px}
+.obv{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:11px 12px 11px 14px;border-radius:4px;margin-bottom:4px;min-height:0}.obv>svg{font-size:30px;color:var(--t2)}.obv.zle>svg,.obv.zle p{color:var(--zle)}.obv p{margin:0;font:400 18px/1.3 'PT Sans Narrow';color:var(--t0)}
+.obrd{display:grid;grid-template-columns:24px 136px 1fr 46px;gap:10px;align-items:center;padding:6px 14px;border-radius:3px;font:16px 'PT Sans Narrow';color:var(--t2);background:var(--kar2)}.obrd svg{font-size:20px}.obrd u{height:7px;border-radius:4px;background:#0009;display:block;overflow:hidden}.obrd u i{display:block;height:100%;background:var(--t2);opacity:.75}.obrd b{font:400 16px 'Russo One';text-align:right;color:var(--t1)}
+.obrd.brz{color:var(--t0);box-shadow:inset 0 0 0 1px var(--l3)}.obrd.brz u i{background:var(--zle);opacity:1}
+.obh{grid-column:1/-1}.obh h4{margin:4px 0 7px;font:400 16px 'PT Sans Narrow';color:var(--t2)}.obm{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.obm button{display:grid;grid-template-columns:30px 1fr auto;gap:9px;align-items:center;text-align:left;padding:11px 13px;border-radius:4px;background:var(--kar);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1)}.obm button:hover{background:var(--p4)}.obm button svg{font-size:25px;color:var(--t2)}.obm button b{font:400 16px 'Russo One'}.obm button small{font:400 17px 'Russo One';color:var(--t2)}.obm button.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.obm button.on svg,.obm button.on small{color:var(--zar2)}.obm button:disabled{opacity:.45}
+.obd{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))!important}.obk{min-height:0!important}.obk h3 small{margin-left:auto;font:15px 'PT Sans Narrow';color:var(--t2)}.obk.sv h3>svg{color:var(--t0)}
+.obos{display:grid;gap:5px;margin:2px 0 6px}.obo{display:grid;grid-template-columns:22px 62px 1fr auto;gap:8px;align-items:center;padding:5px 7px 5px 9px;border-radius:3px;background:#0003;min-height:42px}.obo>svg{font-size:20px;color:var(--t3)}.obo b{font:400 15px 'PT Sans Narrow';color:var(--t1)}.obo .cst{margin:0;gap:3px}.obo.ok>svg{color:var(--dobre)}.obo.ok span{grid-column:3/-1;justify-self:end;display:flex;gap:5px;align-items:center;font:15px 'PT Sans Narrow';color:var(--dobre)}.obo .bt{min-height:32px;padding:4px 11px;font-size:14px}
+@media(max-width:760px){.oby{grid-template-columns:1fr}.obm{grid-template-columns:1fr 1fr}.obn{min-height:0}.obo{grid-template-columns:22px 56px 1fr}.obo .bt{grid-column:1/-1}}
+`;

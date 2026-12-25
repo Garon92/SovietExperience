@@ -1,4 +1,6 @@
 // Malá okénka u dveří, u vchodu a nad lidmi: co všechno s tím jde udělat, s jakou šancí a proč.
+import { uvodVchod } from '../game/uvod';
+import { oken } from '../game/obyvatele';
 import { jmeno } from '../game/people';
 import { napadni } from '../game/misto';
 import { jmenoPatra } from '../world/domy';
@@ -16,6 +18,9 @@ import { porazka, dal } from '../game/porazka';
 import { audio } from '../audio/audio';
 import { el, ic, pct, dni } from './kit';
 import type { Volba } from '../game/umim';
+import { opravitJde } from '../game/obyvatele';
+import { jeOsada } from '../game/svet';
+import { oprava } from './obyvatele';
 /** Jedna možnost jako tlačítko; vysvětlivka rozepíše, z čeho je šance. */
 export const volba = (v: Volba) =>
   `<button class="o" data-o="${v.id}" ${v.no ? 'disabled' : ''} data-tic="${v.ic}" data-tip="${v.cs}|${v.no ? 'Nejde to: ' + v.no + '.' : v.t}|${(
@@ -24,7 +29,7 @@ export const volba = (v: Volba) =>
     .map(([a, b]) => `${a}=${b > 0 ? '+' : '−'}${Math.abs(b)}`)
     .join(
       ';'
-    )}">${ic(v.ic)}${v.cs}${v.no ? `<small>${v.no}</small>` : v.pozn ? `<small style="${v.zle ? 'color:#ff9a7a' : ''}">${v.pozn}</small>` : ''}${v.p != null && !v.no ? pct(v.p) : ''}</button>`;
+    )}">${ic(v.ic)}${v.cs}${v.no ? `<small>${v.no}</small>` : v.pozn ? `<small style="${v.zle ? 'color:var(--zle)' : ''}">${v.pozn}</small>` : ''}${v.p != null && !v.no ? pct(v.p) : ''}</button>`;
 export function dverePop(U: Ui, d: Door, f: Flat) {
   const G = U.G,
     e = U.popAt([d.x + 0.5, G.lvl.y + 1.4, d.z + 0.5], '', 'door');
@@ -119,12 +124,19 @@ export function vchodPop(U: Ui) {
     F = G.floor!,
     p = F.exit?.[1] || [G.me.x, G.me.z],
     e = U.popAt([p[0] + 0.5, G.lvl.y + 1.4, p[1] + 0.5], '', 'vchod');
+  const k = F.b.id + '/' + F.sec,
+    /** Proud a topení: tím začíná každý dům, kde se má bydlet. */
+    opravy = () => {
+      const ne = opravitJde(G, F.b.id, F.sec);
+      return ne || jeOsada(G.c) ? '' : `<div class="obos vop">${oprava(U, k, 'el')}${oprava(U, k, 'top')}</div>`;
+    };
   let patra = false;
+  uvodVchod();
   const draw = () => {
     const top = (F.b.top?.[F.sec] ?? F.b.floors) - 1;
     e.innerHTML = patra
       ? `<h3>${ic('up')}Do kterého patra?</h3><div class="gr" style="max-width:260px">${Array.from({ length: top }, (_, i) => `<button class="bt" style="min-width:56px" data-f="${i + 1}">${i + 1}.</button>`).join('')}</div>`
-      : `<h3>${ic('keys')}Vchod</h3><div class="op">${umim.vchod(G).map(volba).join('')}</div>`;
+      : `<h3>${ic('keys')}Vchod</h3>${opravy()}<div class="op">${umim.vchod(G).map(volba).join('')}</div>`;
     U.refit(e);
   };
   draw();
@@ -135,6 +147,11 @@ export function vchodPop(U: Ui) {
     if (f) {
       U.close();
       return void umim.udelejVchod(G, 'vytah', +f.dataset.f!);
+    }
+    const op = T.closest('[data-op]') as HTMLButtonElement;
+    if (op && !op.disabled && !G.lock && G.mode === 'volno') {
+      U.close();
+      return void umim.udelejVchod(G, op.dataset.op!.split('|')[1]);
     }
     const t = T.closest('[data-o]') as HTMLButtonElement;
     if (!t || t.disabled || G.lock || G.mode !== 'volno') return;
@@ -201,6 +218,8 @@ export function prohraOkno(U: Ui) {
     U.wn.style.background = '';
     audio.sfx('light_on');
     U.close(true);
+    // nájezd, u kterého hráč padl, dobojuje dvůr bez něj
+    if (G.rd) G.auto(G.rd.foes.length);
     G.revive();
     G.dohon(t0);
     U.dalsi();
@@ -217,7 +236,7 @@ export function konecOkno(U: Ui) {
   U.wn.style.background = '#000';
   const e = el(
     `<div class="phr"><i>${ic('hrob')}</i><h1>${S.name || 'Bez jména'}</h1><p>${dni(Math.floor(S.t / 1440) + 1)} · ${mn(
-      Object.values(S.cities).reduce((a, c) => a + c.own.length, 0),
+      Object.values(S.cities).reduce((a, c) => a + oken(c), 0),
       'okno',
       'okna',
       'oken'
@@ -234,6 +253,6 @@ export function konecOkno(U: Ui) {
   void dnes;
 }
 export const VCHCSS = `
-.phr{text-align:center;pointer-events:auto;animation:fd 1.6s both;max-width:min(560px,92vw)}.phr>i{display:flex;justify-content:center;font-size:64px;color:#a33a26;filter:drop-shadow(0 0 22px rgba(200,60,30,.35))}.phr h1{font-size:clamp(30px,5.4vw,60px);color:#e2cfa4;margin:6px 0 8px;text-shadow:0 3px 18px #000}.phr p{font:19px 'PT Sans Narrow';color:#a99d7e;margin:0 0 18px}.phl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:20px}.phl span{display:flex;align-items:center;gap:8px;padding:7px 12px;background:rgba(120,44,28,.28);border:1px solid rgba(200,96,64,.35);border-radius:3px;font:16px 'PT Sans Narrow';color:#e8c7ae}.phr .op{max-width:420px;margin:0 auto;text-align:left}.phr>.bt{margin:0 auto;min-width:200px}
-#uc{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;max-width:250px}#uc i{display:flex;align-items:center;gap:3px;height:22px;padding:0 6px 0 4px;border-radius:3px;font:12px 'PT Mono';font-style:normal;color:#ffcfae;background:rgba(96,32,20,.82);border:1px solid rgba(220,110,70,.4)}#uc i.d{color:#dff0b8;background:rgba(46,62,24,.82);border-color:rgba(150,190,90,.4)}#uc i svg{width:15px;height:15px}
+.phr{text-align:center;pointer-events:auto;animation:fd 1.6s both;max-width:min(560px,92vw)}.phr>i{display:flex;justify-content:center;font-size:64px;color:var(--zar);filter:drop-shadow(0 0 22px rgba(200,60,30,.35))}.phr h1{font-size:clamp(30px,5.4vw,60px);color:var(--t2);margin:6px 0 8px;text-shadow:0 3px 18px #000}.phr p{font:19px 'PT Sans Narrow';color:var(--t3);margin:0 0 18px}.phl{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:20px}.phl span{display:flex;align-items:center;gap:8px;padding:7px 12px;background:rgba(120,44,28,.28);border:1px solid rgba(200,96,64,.35);border-radius:3px;font:16px 'PT Sans Narrow';color:var(--t2)}.phr .op{max-width:420px;margin:0 auto;text-align:left}.phr>.bt{margin:0 auto;min-width:200px}
+#uc{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;max-width:250px}#uc i{display:flex;align-items:center;gap:3px;height:22px;padding:0 6px 0 4px;border-radius:3px;font:12px 'PT Mono';font-style:normal;color:var(--zar2);background:rgba(96,32,20,.82);border:1px solid rgba(220,110,70,.4)}#uc i.d{color:var(--t1);background:rgba(46,62,24,.82);border-color:rgba(150,190,90,.4)}#uc i svg{width:15px;height:15px}
 `;

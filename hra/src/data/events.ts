@@ -15,6 +15,7 @@ export interface Fx {
   xp?: number;
   /** přidá se někdo nový */ crew?: boolean;
   h?: number;
+  /** čas uteče až do téhle hodiny; spočítá se z ní h, viz doKdy() */ do?: number;
   nrg?: number;
   /** klid domu */ calm?: number;
   /** označí byt na mapě */ tip?: boolean;
@@ -46,6 +47,13 @@ export interface Fx {
   /** ví číslo k trezoru */ kod?: 1;
   /** zvíře zůstane doma */ zver?: string;
   /** situace složené za běhu: co se ještě stane, vrátí poznámku */ fce?: () => string | void;
+  /** hlas z rádia: 1 = dopadl dobře a něco z něj zůstane doma, 2 = je po něm; bez hl volá dál */ hl?: 1 | 2;
+  /** pojmenovaná věc; '?' = některá, kterou ještě nemáš */ jm?: string;
+  /** vozidlo, zůstane stát tam, kde jsi */ auto?: string;
+  /** místo, o kterém se dosud nevědělo */ objev?: string;
+  /** kolik dalších míst se ukáže na mapě */ mapa?: number;
+  /** o kolik kilometrů dál od teď slyšíš */ dosah?: number;
+  /** pohlednice: 1 = odněkud zblízka, jinak její id (data/pohlednice.ts) nebo kraj */ poh?: 1 | string;
 }
 /** Volba. Co chybí, to je vidět zašedlé, nebo vůbec. */
 export interface Vol {
@@ -60,6 +68,7 @@ export interface Vol {
   /** kolik kusů jídla to stojí; vezme se nejlevnější */ jid?: number;
   /** chce nabitou zbraň; kolik ran padne */ strel?: number;
   rub?: number;
+  /** kolik pětníků to stojí: v moskevském metru se rubly neberou */ pet?: number;
   um?: string;
   cls?: string;
   dov?: [Dov, number];
@@ -68,6 +77,7 @@ export interface Vol {
   rys?: string;
   /** potřebuje s sebou aspoň tolik lidí */ lidi?: number;
   /** vpravo na tlačítku: co je vidět předem */ vp?: string;
+  /** okno se po volbě rovnou zavře, bez věty a bez potvrzení */ hned?: 1;
 }
 export interface Ev {
   ic: string;
@@ -119,10 +129,10 @@ export const ROAD: Ev[] = [
         no: { t: 'Jeden tě stihl.', hp: -24 }
       },
       {
-        cs: 'Přikládat do rána',
+        cs: 'Nenechat ho zhasnout',
         ic: 'fire',
         p: 80,
-        ok: { t: 'Do rána to vydrželo.', warm: -15, h: 5 },
+        ok: { t: '{Do} to vydrželo.', warm: -15, h: 5 },
         no: { t: 'Oheň zhasl první.', hp: -14, warm: -30 }
       }
     ]
@@ -162,7 +172,13 @@ export const ROAD: Ev[] = [
         ok: { t: 'Plný pytlů a beden.', loot: 'zasoby', n: 6, xp: 30 },
         no: { t: 'Zámek nepovolil.', h: 3 }
       },
-      { cs: 'Přespat ve voze', ic: 'bed', p: 85, ok: { t: 'Teplo jako v kupé.', warm: 30, h: 8 }, no: { t: 'Ráno chyběl batoh sucharů.', lose: 2 } }
+      {
+        cs: 'Přespat ve voze',
+        ic: 'bed',
+        p: 85,
+        ok: { t: 'Teplo jako v kupé.', warm: 30, h: 8 },
+        no: { t: 'Po probuzení chyběl batoh sucharů.', lose: 2 }
+      }
     ]
   },
   {
@@ -197,7 +213,7 @@ export const ROAD: Ev[] = [
         ic: 'search',
         p: 60,
         m: 'loot',
-        ok: { t: 'Někdo se stěhoval ve spěchu.', loot: 'kufr', n: 4, xp: 20 },
+        ok: { t: 'Někdo se stěhoval ve spěchu.', poh: 1, loot: 'kufr', n: 4, xp: 20 },
         no: { t: 'Jedno se rozjelo za tebou.', hp: -16 }
       },
       { cs: 'Projet zhasnutý', ic: 'moon', p: 100, ok: { t: 'Poslední ti zablikalo.', xp: 8 } }
@@ -913,7 +929,7 @@ export const HOME: Ev[] = [
         ic: 'search',
         p: 64,
         m: 'loot',
-        ok: { t: 'Poukázka na příděl. Platí.', loot: 'zasoby', n: 3, xp: 10 },
+        ok: { t: 'Poukázka na příděl. Platí.', poh: 1, loot: 'zasoby', n: 3, xp: 10 },
         no: { t: 'Předvolání. Na včera.', nrg: -8 }
       },
       { cs: 'Nechat ležet', ic: 'end', p: 100, ok: { t: 'Listonoš zasalutoval.', xp: 6 } }

@@ -1,7 +1,10 @@
 // Čtvrti měst druhé generace. Každá dostane obdélník mezi silnicemi a zaplní ho: vysoké dozadu (sever, západ), otevřené k hráči.
 import type { BK, Bld } from './panelak';
 import type { P2 } from './level';
-import { BYTY16, DOMY } from './domy';
+import { DOMY } from './domy';
+import { bytDomov } from './byty';
+import { osudDomu } from './osud';
+import { kolikStop, stopy, velkyVyjev } from './dvorky';
 import type { Ctv, Stavitel } from './stavitel';
 import type { HaldaDruh } from './estate';
 export interface Stavebnice {
@@ -22,23 +25,25 @@ export interface Stavebnice {
   more?: boolean;
 }
 export type Ctvrt = (m: Stavitel, q: Ctv, K: Stavebnice) => void;
-const PI = Math.PI,
-  R = (q: Ctv) => ({ X: q.x0, Z: q.z0, W: q.x1 - q.x0, H: q.z1 - q.z0, cx: (q.x0 + q.x1) / 2, cz: (q.z0 + q.z1) / 2 });
-const zbytek = (q: Ctv, z: number, x = 0): Ctv => ({ ...q, x0: q.x0 + x, z0: q.z0 + z });
+const PI = Math.PI;
+export const R = (q: Ctv) => ({ X: q.x0, Z: q.z0, W: q.x1 - q.x0, H: q.z1 - q.z0, cx: (q.x0 + q.x1) / 2, cz: (q.z0 + q.z1) / 2 });
+export const zbytek = (q: Ctv, z: number, x = 0): Ctv => ({ ...q, x0: q.x0 + x, z0: q.z0 + z });
 /** Pěšina od vchodu k jižnímu okraji nebo k bodu. */
-const kVchodu = (m: Stavitel, b: Bld | null, kam: P2, sec = 0) => {
+export const kVchodu = (m: Stavitel, b: Bld | null, kam: P2, sec = 0) => {
   if (!b) return;
   const v = m.vchod(b, Math.min(sec, b.tpl.length - 1));
   m.pesina([v[0], v[1] + 1], [(v[0] + kam[0]) / 2 + m.r.f(-3, 3), (v[1] + kam[1]) / 2], kam);
 };
 /** Zeleň a harampádí po celé čtvrti; volá se až nakonec. */
-const zaroste = (m: Stavitel, q: Ctv, K: Stavebnice, stromu: number, drob: number) => {
+export const zaroste = (m: Stavitel, q: Ctv, K: Stavebnice, stromu: number, drob: number) => {
+  m.potom(() => stopy(m, q, kolikStop(m, q)));
   m.poli(K.strom, q, stromu, { ry: () => m.r.f(0, 6) });
   m.poli('ker', q, Math.round(stromu * 0.8), { ry: () => m.r.f(0, 6) });
   m.poli(K.drob, q, drob);
 };
 /** Dvůr mezi domy: pokaždé k něčemu jinému. */
-function dvur(m: Stavitel, q: Ctv, K: Stavebnice) {
+export function dvur(m: Stavitel, q: Ctv, K: Stavebnice) {
+  if (velkyVyjev(m, q, 70)) return;
   const { X, Z, W, H, cx, cz } = R(q),
     r = m.r,
     d = r.w({
@@ -119,7 +124,7 @@ function dvur(m: Stavitel, q: Ctv, K: Stavebnice) {
   void Z;
 }
 /** Domácí drobnosti u vchodů. */
-const uDomu = (m: Stavitel, q: Ctv, z: number) => {
+export const uDomu = (m: Stavitel, q: Ctv, z: number) => {
   const { X, W } = R(q),
     r = m.r;
   m.vec('klepac', X + r.f(12, W - 20), z);
@@ -130,15 +135,22 @@ const uDomu = (m: Stavitel, q: Ctv, z: number) => {
   m.lampa(X + W * 0.3, z, 0, r.ch(0.35));
   m.lampa(X + W * 0.72, z, 0, r.ch(0.2));
 };
-const spoj = (m: Stavitel, L: (Bld | null)[], q: Ctv) => {
+export const spoj = (m: Stavitel, L: (Bld | null)[], q: Ctv) => {
   const { X, W, H, Z } = R(q);
   for (const b of L) if (b) for (let s = 0; s < b.tpl.length; s += 2) kVchodu(m, b, [X + W * m.r.f(0.3, 0.75), Z + H - 2], s);
 };
-export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvrt }> = {
+export interface CtvrtDef {
+  cs: string;
+  min: [number, number];
+  /** kolik domů unese: nejmíň, obvykle, nejvíc */ d: [number, number, number];
+  f: Ctvrt;
+}
+export const CTVRTE: Record<string, CtvrtDef> = {
   // ——— bydlení ———
   sidliste: {
     cs: 'Sídliště',
     min: [54, 44],
+    d: [2, 3, 5],
     f(m, q, K) {
       const { X, Z, W, H } = R(q),
         r = m.r,
@@ -160,6 +172,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   domov: {
     cs: 'Domovské sídliště',
     min: [60, 46],
+    d: [2, 2, 3],
     f(m, q, K) {
       const { X, Z, W, H } = R(q),
         r = m.r,
@@ -169,10 +182,10 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
         a = m.dum(k, X + 9, Z + 2, 0, { n, p: k === 'p5' ? 5 : undefined, ruin: Math.min(0.3, m.ruin * 0.7) });
       if (!a) return CTVRTE.sidliste.f(m, q, K);
       const s = Math.min(1, n - 1);
-      // na patře musí být dva byty; schodiště mají všechny půdorysy na stejném místě
-      const dva = (t: { rows: string[] }) => ['H', 'h'].every(c => t.rows.some(x => x.includes(c)));
-      if (!dva(a.tpl[s])) a.tpl[s] = r.pick(BYTY16.filter(t => dva(t) && t.rows.length === a.D));
+      // na patře domova musí být dva byty a v tom prvním všechno, co k domovu patří
+      a.patra![s][2] = bytDomov(k, r, a.patra![s][2]);
       m.domov = { b: a.id, sec: s, floor: 2, flat: 1 };
+      osudDomu(a, s);
       const [hx, hz] = m.vchod(a, s),
         vedle = m.dum('p5', X + 1, Z + 19, 1, { n: H > 54 ? 2 : 1, ruin: m.ruin });
       m.vec('barel', hx - 5, hz + 5, 0, { on: true });
@@ -213,6 +226,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   rady: {
     cs: 'Obytné řady',
     min: [50, 44],
+    d: [3, 4, 7],
     f(m, q, K) {
       const { X, Z, W, H } = R(q),
         r = m.r,
@@ -242,6 +256,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   vezaky: {
     cs: 'Věžáky',
     min: [62, 44],
+    d: [2, 3, 4],
     f(m, q, K) {
       const { X, Z, W, H, cx } = R(q),
         r = m.r,
@@ -265,6 +280,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   chalupy: {
     cs: 'Chalupy',
     min: [40, 34],
+    d: [3, 5, 9],
     f(m, q, K) {
       const { X, Z, W, H } = R(q),
         r = m.r,
@@ -309,6 +325,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   stare_mesto: {
     cs: 'Staré město',
     min: [50, 44],
+    d: [5, 7, 12],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r;
@@ -348,6 +365,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   namesti: {
     cs: 'Náměstí',
     min: [58, 46],
+    d: [2, 3, 4],
     f(m, q, K) {
       const { X, Z, W, H } = R(q),
         r = m.r,
@@ -400,6 +418,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   skolni: {
     cs: 'U školy',
     min: [56, 44],
+    d: [1, 2, 3],
     f(m, q, K) {
       const { X, Z, W, H } = R(q),
         r = m.r,
@@ -433,6 +452,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   nemocnicni: {
     cs: 'Nemocnice',
     min: [54, 44],
+    d: [1, 2, 4],
     f(m, q, K) {
       const { X, Z, W, H, cx } = R(q),
         r = m.r,
@@ -459,6 +479,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   park: {
     cs: 'Park',
     min: [46, 40],
+    d: [1, 1, 2],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r,
@@ -485,6 +506,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   nadrazni: {
     cs: 'Nádraží',
     min: [54, 42],
+    d: [1, 2, 2],
     f(m, q, K) {
       const { X, Z, W, H } = R(q),
         r = m.r,
@@ -521,6 +543,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   tovarni: {
     cs: 'Továrny',
     min: [58, 46],
+    d: [2, 3, 3],
     f(m, q, K) {
       const { X, Z, W, H, cx } = R(q),
         r = m.r,
@@ -548,6 +571,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   garaze: {
     cs: 'Garážová kolonie',
     min: [40, 36],
+    d: [1, 1, 1],
     f(m, q, K) {
       const { X, Z, W, H } = R(q),
         r = m.r,
@@ -571,6 +595,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   vojenska: {
     cs: 'Vojenský prostor',
     min: [58, 46],
+    d: [2, 3, 3],
     f(m, q, K) {
       const { X, Z, W, H, cx } = R(q),
         r = m.r,
@@ -610,6 +635,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   zricenina: {
     cs: 'Zřícenina',
     min: [54, 44],
+    d: [1, 2, 3],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r,
@@ -640,6 +666,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   metro_ct: {
     cs: 'U metra',
     min: [56, 46],
+    d: [2, 3, 4],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r,
@@ -666,6 +693,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   krater_ct: {
     cs: 'Kráter',
     min: [50, 40],
+    d: [1, 2, 2],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r;
@@ -691,6 +719,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   dulni: {
     cs: 'Šachta',
     min: [56, 46],
+    d: [2, 3, 3],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r;
@@ -718,6 +747,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   hutni: {
     cs: 'Hutě',
     min: [58, 48],
+    d: [2, 2, 2],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r;
@@ -744,6 +774,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   ropna: {
     cs: 'Naftové pole',
     min: [50, 42],
+    d: [1, 2, 2],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r;
@@ -778,6 +809,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   pily: {
     cs: 'Pila',
     min: [48, 42],
+    d: [2, 3, 5],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r,
@@ -800,6 +832,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   hraze: {
     cs: 'U přehrady',
     min: [54, 44],
+    d: [2, 2, 3],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         a = m.dum('elektrarna', X + 4, Z + 4, 0),
@@ -822,6 +855,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   ledova: {
     cs: 'Dům na kůlech',
     min: [54, 44],
+    d: [2, 3, 5],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r,
@@ -845,6 +879,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   pristav: {
     cs: 'Přístav',
     min: [56, 42],
+    d: [2, 3, 3],
     f(m, q, K) {
       const { X, Z, W, H, cx } = R(q),
         r = m.r,
@@ -873,6 +908,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   obilna: {
     cs: 'U sila',
     min: [52, 42],
+    d: [2, 3, 4],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r;
@@ -897,6 +933,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   zona: {
     cs: 'Zóna',
     min: [56, 46],
+    d: [1, 2, 3],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r;
@@ -925,6 +962,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   kosmicka: {
     cs: 'Raketový polygon',
     min: [56, 46],
+    d: [2, 2, 2],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r;
@@ -954,6 +992,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   medresova: {
     cs: 'Staré medíny',
     min: [54, 44],
+    d: [3, 5, 7],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r,
@@ -980,6 +1019,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   horska: {
     cs: 'Horské uličky',
     min: [54, 44],
+    d: [3, 5, 7],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r;
@@ -1007,6 +1047,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   kostelni: {
     cs: 'U kostela',
     min: [46, 40],
+    d: [1, 3, 4],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r,
@@ -1029,6 +1070,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   lazenska: {
     cs: 'Lázně',
     min: [54, 44],
+    d: [1, 1, 2],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r,
@@ -1054,6 +1096,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   vedecka: {
     cs: 'Ústav',
     min: [54, 44],
+    d: [1, 2, 3],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r,
@@ -1078,6 +1121,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   vezenska: {
     cs: 'Věznice',
     min: [54, 44],
+    d: [1, 2, 2],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r,
@@ -1103,6 +1147,7 @@ export const CTVRTE: Record<string, { cs: string; min: [number, number]; f: Ctvr
   bazarova: {
     cs: 'Bazar',
     min: [50, 42],
+    d: [1, 2, 4],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r,

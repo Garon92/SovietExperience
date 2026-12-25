@@ -2,11 +2,15 @@
 import type { Rng } from '../core/rng';
 import { type Arr, D as K, type Dsp } from './dsp';
 import { type Dilna, type Efekty, efektyKit } from './efekty';
+import { dalsiKit } from './dalsi';
+import { krokyKit } from './kroky';
+import { nocniKit } from './nocni';
+import { majakyKit } from './majaky';
 export type Fx = { n: number; make: (r: Rng, v?: number) => { sr: number; c: Arr[] } };
-/** Uzavřená funkce, běží i ve vedlejším vlákně: zvenku smí jen to, co dostane v `K`; `dal` = další sada efektů. */
+/** Uzavřená funkce, běží i ve vedlejším vlákně: zvenku smí jen to, co dostane v `K`; `dal` = další sady efektů. */
 export function sfxKit(
   { arr, BP, cents, db, drive, edges, filt, gain, HP, loud, LP, mix, mtof, nodc, peak, pink, PK, ring, rms, room, SVF, TAU, white }: Dsp,
-  dal?: (h: Dilna) => Efekty
+  ...dal: ((h: Dilna) => Efekty)[]
 ) {
   const S = 48000,
     E = Math.exp,
@@ -230,23 +234,22 @@ export function sfxKit(
   type D = Efekty;
   // jméno: [variant, hlasitost dB, výroba]
   const DEF: D = {
+    // ——— ovládání: jedna tichá rodina, bakelit, relé, papír a smalt ———
     click: [
       5,
-      -27,
+      -31,
       r => {
-        const o = N(0.09);
-        modes(o, 0.001, 1850 * r.f(0.93, 1.08), [
-          [1, 0.6, 0.006],
-          [1.71, 0.45, 0.004],
-          [2.9, 0.25, 0.0025]
-        ]);
-        thud(o, 0.001, 235, 0.011, 0.55);
-        return room(o, S, { rt: 0.12, mix: 0.12, size: 0.3, tail: 0.1 });
+        const o = N(0.16),
+          k = r.f(0.94, 1.07);
+        modes(o, 0.001, 520 * k, [[1, 0.9, 0.011], [2.3, 0.5, 0.007], [3.7, 0.34, 0.004]], 0.9); // prettier-ignore
+        thud(o, 0.001, 210 * k, 0.012, 0.6);
+        clack(o, 0.0015, r, 2300 * k, 0.12);
+        return room(filt(o, [LP(5200, 0.6, S)]), S, { rt: 0.14, mix: 0.06, size: 0.4, tail: 0.08 });
       }
     ],
     open: [
       3,
-      -25,
+      -29,
       r => {
         const o = N(0.32);
         mix(
@@ -267,7 +270,7 @@ export function sfxKit(
     ],
     close: [
       3,
-      -25,
+      -30,
       r => {
         const o = N(0.32);
         mix(
@@ -286,24 +289,26 @@ export function sfxKit(
         return room(o, S, { rt: 0.25, mix: 0.16, size: 0.5, tail: 0.2 });
       }
     ],
+    // list papíru: krátké zašustění, žádné skřípání
     paper: [
       5,
-      -27,
+      -31,
       r => {
-        const o = N(0.42);
-        grit(o, 0, 0.36, 46, r, [1900, 7200], [0.0006, 0.004], 0.8, x => 0.35 + 0.65 * Math.abs(sin(x * 9 + r() * 0.4)));
+        const o = N(0.3),
+          k = r.f(0.88, 1.14),
+          m = r.f(0.05, 0.08);
         mix(
           o,
           cloth(
-            0.4,
+            0.26,
             r,
-            t => 3600 + 1500 * sin(t * 19),
-            t => 0.35 * bell(t, 0.16, 0.1),
-            0.8
+            t => (1800 + 1400 * sin(t * 17)) * k,
+            t => bell(t, m, 0.035) + 0.45 * bell(t, m + 0.09, 0.03),
+            0.7
           )
         );
-        filt(o, [HP(900, 0.7, S), LP(8500, 0.7, S)]);
-        return room(o, S, { rt: 0.16, mix: 0.08, size: 0.35, tail: 0.1 });
+        grit(o, 0.01, 0.2, 14, r, [1500, 4200], [0.0006, 0.002], 0.3, x => bell(x, m, 0.06));
+        return room(filt(o, [LP(6200, 0.6, S), HP(500, 0.7, S)]), S, { rt: 0.16, mix: 0.06, size: 0.35, tail: 0.08 });
       }
     ],
     clank: [
@@ -1669,10 +1674,10 @@ export function sfxKit(
       }
     ]
   };
-  if (dal)
+  for (const f of dal)
     Object.assign(
       DEF,
-      dal({
+      f({
         S,
         N,
         ns,
@@ -1762,4 +1767,4 @@ export function sfxKit(
     ])
   ) as Record<string, Fx>;
 }
-export const FX = sfxKit(K, efektyKit);
+export const FX = sfxKit(K, efektyKit, krokyKit, dalsiKit, majakyKit, nocniKit);

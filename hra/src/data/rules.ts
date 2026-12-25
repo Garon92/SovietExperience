@@ -1,4 +1,5 @@
 // Pravidla světa: postavy, vlastnosti, schopnosti, nepřátelé, domovní řád, stanice v základně, lidé.
+import { ROZBIT_BYTY } from './najemnici';
 import { NEPRATELE, ELITA2 } from './nepratele';
 import type { Look } from '../render/actors';
 export type Attr = 'sil' | 'mrs' | 'vyd' | 'roz' | 'vyr' | 'ste';
@@ -430,7 +431,8 @@ export const RAD_KRAJE: Record<string, string> = {
   pobalti: 'ticho',
   kavkaz: 'darek',
   kazach: 'zout',
-  asie: 'zout'
+  asie: 'zout',
+  moskva: 'zvon'
 };
 /** Vlastní pravidlo, které si vyhlásíš v ovládnutém vchodě. */
 export const MYRULES: { id: string; cs: string; ic: string; m: Partial<Record<Mod, number>> }[] = [
@@ -478,7 +480,7 @@ export const STATIONS: Station[] = [
     cs: 'Palandy',
     ic: 'bed',
     prop: 'palanda',
-    fx: ['+2 lidi', '+4 lidi', '+6 lidí'],
+    fx: ['+3 lidi', '+7 lidí', '+12 lidí'],
     cost: [
       [
         ['prkna', 4],
@@ -736,6 +738,7 @@ export const SCRAP: Record<string, [string, number][]> = {
     ['drat', 1]
   ]
 };
+Object.assign(SCRAP, ROZBIT_BYTY);
 /** Úkoly na nástěnce: co sehnat, koho zahnat, čím se platí. */
 export const JOBI: [string, number][] = [
     ['prkna', 6],

@@ -18,7 +18,9 @@ export const barvy = (u: Uzel): string[] => {
 export const davek = (u: Uzel) =>
   Math.max(1, Math.ceil(u.n * (um('mecPlan') ? 0.8 : 1) * (S.a.roz >= 10 ? 0.5 : 1) * vyzkumV() * (u.nek ? 1.5 ** stupenN(u.id) : 1) - 1e-6));
 export const hotovoD = (u: Uzel) => S.vyzP?.[u.id] || 0;
-export const otevreny = (u: Uzel) => (!!u.nek || !maVyz(u.id)) && u.po.every(maVyz);
+/** Uzel cizího kraje čeká, až hráč jeho věc poprvé podrží v ruce. */
+export const cekaVec = (id: string) => id.startsWith('k_') && !maVyz(id) && S.krj?.[id.slice(2)] == null;
+export const otevreny = (u: Uzel) => (!!u.nek || !maVyz(u.id)) && u.po.every(maVyz) && !cekaVec(u.id);
 export const cil = (): Uzel | undefined => (S.vyzT ? UZEL[S.vyzT] : undefined);
 /** Co všechno se musí vyzkoumat dřív, od prvního. */
 export function cesta(id: string, o: string[] = []): string[] {
@@ -32,6 +34,7 @@ export function cesta(id: string, o: string[] = []): string[] {
 export const udalost = { hotovo: (_u: Uzel) => {}, zmena: () => {} };
 /** Dá uzel do fronty i se vším, co mu chybí. Vrací, kolik uzlů přibylo. */
 export function zarad(id: string): number {
+  if (cesta(id).some(cekaVec)) return 0;
   const F = (S.vyzF ||= []),
     L = cesta(id).filter(x => x !== S.vyzT && !F.includes(x));
   F.push(...L);

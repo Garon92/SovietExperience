@@ -5,7 +5,7 @@ const L = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')),
   out = process.argv[3],
   cols = +(process.argv[4] || 5),
   k = +(process.argv[5] || 0.5);
-const p = await open('http://localhost:5183/tools/kiln/ksicht.html?still=1', { w: 500, h: 500, limit: 110000 });
+const p = await open(`http://localhost:${process.env.PORT || 5183}/tools/kiln/ksicht.html?still=1`, { w: 500, h: 500, limit: 110000 });
 let fail;
 try {
   await p.until('window.ksicht', 20000);

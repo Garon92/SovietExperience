@@ -1,5 +1,8 @@
 // Opice: v bohatém rozehraném světě náhodně kliká do všeho. Hledá pády, zaseknutí a nesmysly v textech.
 //   node tools/build.mjs --robot && node tools/test/opice.mjs
+import { TAHY, Tah } from '../../src/data/najezdy';
+import { nastavTah } from '../../src/game/pani';
+import { prijeli } from '../../src/game/tahy';
 import { G as G0, ui as ui0, pust, spi, klid, tah, Z, nemackej } from './robot';
 import { S, add, mk, val, dayN, kg, maxHp } from '../../src/core/state';
 import { SPD } from '../../src/game/units';
@@ -16,6 +19,7 @@ import { KRAJE } from '../../src/data/kraje';
 import { CITIES } from '../../src/data/cities';
 import { AUTA, VYL } from '../../src/data/auta';
 import * as MOC from '../../src/game/moc';
+import { zalozOsadu } from '../../src/game/osady';
 import { vyber } from '../../src/game/rezie';
 import { prestup, dorazil, objevU, nove } from '../../src/game/cestuj';
 import { okolo, pouzijVenku } from '../../src/game/venku';
@@ -23,6 +27,11 @@ import { makeNpc } from '../../src/game/people';
 import { okoli, obecM } from '../../src/data/mista';
 import './situace';
 import './zive';
+import './hlasyzive';
+import './radiozive';
+import './souboje';
+import './noci';
+import './zvukzive';
 
 const G = G0 as any,
   ui = ui0 as any,
@@ -130,8 +139,7 @@ function bohaty(stupen: number) {
       .filter(v => !v.ne?.includes(a.id) && r.ch(0.3))
       .map(v => v.id)
   }));
-  if (k > 0.5)
-    for (let i = 0; i < 4; i++) zkus('nábor', () => G.recruit(r.ch(0.5) ? null : makeNpc('o' + i, r.int(1, 1e9), false, c.kraj || 'sever')));
+  if (k > 0.5) for (let i = 0; i < 4; i++) zkus('nábor', () => G.recruit(makeNpc('o' + i, r.int(1, 1e9), false, c.kraj || 'sever')));
   if (k > 0.4) {
     const M = r.shuf(CITIES.map(x => x.id)).slice(0, r.int(1, 24));
     if (r.ch(0.6)) M.push(S.city);
@@ -150,7 +158,7 @@ const videt = (e: HTMLElement) => {
   return b.width > 2 && b.height > 2 && b.right > 0 && b.bottom > 0 && b.left < innerWidth && b.top < innerHeight;
 };
 const JDE =
-  'button,input,select,textarea,.it,.sl,.o,.bt,.tb,[data-v],[data-k],[data-i],[data-t],[data-z],[data-o],[data-j],[data-m],[data-u],[data-a],[data-id],[data-e],[data-c],[data-n],[data-w],[data-r],canvas';
+  'button,input,select,textarea,.it,.sl,.o,.bt,.tb,[data-v],[data-k],[data-i],[data-t],[data-z],[data-o],[data-j],[data-m],[data-u],[data-a],[data-id],[data-e],[data-c],[data-n],[data-w],[data-r],[data-h],[data-jet],[data-ver],[data-mo],[data-zp],[data-ka],[data-kz],canvas';
 const popis = (e: HTMLElement) =>
   e.tagName.toLowerCase() +
   (e.className ? '.' + String(e.className).split(' ')[0] : '') +
@@ -307,6 +315,11 @@ const KL = [
   'a',
   's',
   'd',
+  'p',
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
   'F1',
   '?'
 ];
@@ -363,6 +376,7 @@ const CINY: Record<string, [number, () => any]> = {
     () => (ui.st.on || G.floor ? 0 : ui.st.open(), ui.st.on && ui.st.cmd(r.pick(['pr', 'vy', 'c:veda', 'c:pasy', 'kopie', 'povys', 'z', 'zz'])))
   ],
   mapa: [5, () => ui.map(r.pick(['zeme', 'mesto']))],
+  radio: [7, () => ui.radio(r.ch(0.25))],
   mapaKraj: [2, () => ui.mapaKraj(r.pick(Object.keys(KRAJE)))],
   trafo: [3, () => G.city.trafo?.length && !G.floor && ui.trafo(0)],
   zakladna: [5, () => ui.base(r.pick(['stavba', 'lide', 'sklad', 'dvur', 'vyzkum']))],
@@ -454,24 +468,23 @@ const CINY: Record<string, [number, () => any]> = {
     () => {
       const Y = G.yard;
       if (!Y || G.floor || G.rd) return;
-      const f = r.pick(['zlodeji', 'armada', 'vorove', 'smecka', 'zhari', 'tezky']);
-      nyni = 'nájezd ' + f;
-      Y.y.kdo = f;
-      Y.y.stopa = G.nid();
+      const t = r.pick(Object.keys(TAHY)) as Tah;
+      nyni = 'nájezd ' + t;
+      nastavTah(G.c, t);
       Y.y.wave = r.int(0, 12);
       G.live();
     }
   ],
-  sirena: [
-    2,
-    () =>
-      G.isHome() &&
-      G.yard &&
-      ui.siren(
-        G.odds(),
-        () => G.exit(),
-        () => G.auto()
-      )
+  // totéž přes rozhodovací okno: doma, na dvoře i z druhého konce města
+  noc: [
+    3,
+    () => {
+      if (!G.yard || G.rd || G.mode !== 'volno') return;
+      const t = r.pick(Object.keys(TAHY)) as Tah;
+      nyni = 'noc ' + t;
+      nastavTah(G.c, t);
+      void prijeli(G, false);
+    }
   ],
   dvur: [
     4,
@@ -517,7 +530,7 @@ const CINY: Record<string, [number, () => any]> = {
   ],
   vyhlas: [2, () => MOC.vyhlas(G, S.city, r.pick(VYHLASKY).id)],
   plan: [1, () => r.pick(MOC.nabidka()) && MOC.zacniPlan(G, r.pick(MOC.nabidka()))],
-  osada: [2, () => MOC.zalozOsadu(G, r.pick(G.c.crew) || null)],
+  osada: [2, () => zalozOsadu(G)],
   vyprava: [2, () => VYP.vysli(G, r.pick(['sber', 'lov', 'pruzkum', 'karty']), r.shuf([...G.c.crew]).slice(0, 2))],
   tyden: [
     1,

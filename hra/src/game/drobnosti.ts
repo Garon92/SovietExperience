@@ -1,4 +1,5 @@
 // Drobnosti, které něco otevřou: noviny, dopisy, kazety, mapy, fotky, ryby. Každá vede k něčemu dalšímu.
+import { uPohledu } from './pohlednice';
 import { obecM } from '../data/mista';
 import type { Hra } from './base';
 import { S, St, Job, add, mk, it, stat, dnes, pouzij, um, clamp, krajS, hour, obdobi, mod, dayN, temp } from '../core/state';
@@ -78,7 +79,14 @@ export function mapaKraje(G: Hra) {
 }
 /** Fotka domu: album jde na dlouho a redakce platí. */
 export function vyfot(G: Hra): boolean {
-  const A = (S.album ||= []);
+  const A = (S.album ||= []),
+    q = uPohledu(G);
+  // na místě z pohlednice cvakne ta pravá fotka a film zůstane
+  if (q?.tady) {
+    add(S.inv, mk('film', 1));
+    G.ui.pohled(q.p.id);
+    return false;
+  }
   if (G.floor) {
     G.ui.toast('Uvnitř je málo světla', 'foto', -1);
     add(S.inv, mk('film', 1));

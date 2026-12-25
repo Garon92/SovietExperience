@@ -1,8 +1,13 @@
 // Nástroje: všechno se spočítá jednou do paměti (žádné nahrávky) a pak už se jen přehrává. Peče se předem ve vedlejším vlákně.
 import { type Arr, D, type Dsp, dspKit } from './dsp';
 import { efektyKit } from './efekty';
+import { krokyKit } from './kroky';
+import { dalsiKit } from './dalsi';
+import { nocniKit } from './nocni';
+import { majakyKit } from './majaky';
 import { nastrojeKit } from './nastroje';
 import { FX, sfxKit } from './sfx';
+import { smyckyKit } from './smycky';
 export type Tone = 'warm' | 'cold' | 'str' | 'choir' | 'reed' | 'vox' | 'hum';
 export type Drum =
   | 'kick'
@@ -41,7 +46,8 @@ type Rec = { sr: number; c: Arr[] };
 export function bankKit(
   { rng, arr, BP, cents, drive, edges, ensemble, filt, gain, HP, HS, LP, mix, mtof, nodc, peak, pink, PK, ring, rms, TAU, white }: Dsp,
   FX: ReturnType<typeof sfxKit>,
-  N: ReturnType<typeof nastrojeKit>
+  N: ReturnType<typeof nastrojeKit>,
+  O: ReturnType<typeof smyckyKit>
 ) {
   const SR = 48000;
   const bump = (f: number, c: number, w: number) => Math.exp(-0.5 * ((f - c) / w) ** 2);
@@ -581,38 +587,36 @@ export function bankKit(
         gain(0.2 / rms(x), x);
         return { sr: SR, c: [x] };
       },
-      // rozptyl deskového dozvuku (0,42 s); dlouhý chvost z něj dělají smyčky ve stroji. Musí mít vzorkovačku kontextu
+      // rozptyl deskového dozvuku (0,42 s); dlouhý chvost z něj dělají smyčky ve stroji. Jen jednou, do stran ho rozdělí stroj. Musí mít vzorkovačku kontextu
       ir: q => {
         const sr = +q,
           n = (sr * 0.42) | 0,
-          c = [0, 1].map(ch => {
-            const r = rng('plate' + ch),
-              o = new Float32Array(n);
-            let a = 0,
-              b = 0,
-              k = 0;
-            for (let i = 0; i < n; i++) {
-              const t = i / sr;
-              if (i % 32 === 0) k = 1 - Math.exp((-TAU * (2600 + 6200 * Math.exp(-t / 0.12))) / sr);
-              a += (r() * 2 - 1 - a) * k;
-              b += (a - b) * k;
-              o[i] = b * (1 - Math.exp(-t / 0.009)) * 10 ** ((-3 * t) / 3) * (t < 0.17 ? 1 : Math.cos(((Math.PI / 2) * (t - 0.17)) / 0.25) ** 2);
-            }
-            return filt(o, [PK(420, 0.8, -2.5, sr), PK(3000, 0.8, -2, sr)]);
-          });
-        let e = 0;
-        for (const x of c) for (let i = 0; i < n; i++) e += x[i] * x[i];
-        gain(1 / Math.sqrt(e / 2), ...c);
-        return { sr, c };
+          r = rng('plate0'),
+          o = new Float32Array(n);
+        let a = 0,
+          b = 0,
+          k = 0,
+          e = 0;
+        for (let i = 0; i < n; i++) {
+          const t = i / sr;
+          if (i % 32 === 0) k = 1 - Math.exp((-TAU * (2600 + 6200 * Math.exp(-t / 0.12))) / sr);
+          a += (r() * 2 - 1 - a) * k;
+          b += (a - b) * k;
+          o[i] = b * (1 - Math.exp(-t / 0.009)) * 10 ** ((-3 * t) / 3) * (t < 0.17 ? 1 : Math.cos(((Math.PI / 2) * (t - 0.17)) / 0.25) ** 2);
+        }
+        const x = filt(o, [PK(420, 0.8, -2.5, sr), PK(3000, 0.8, -2, sr)]);
+        for (const v of x) e += v * v;
+        return { sr, c: [gain(1 / Math.sqrt(e), x)[0]] };
       },
-      fx: (n, v) => FX[n].make(rng(n + '#' + v), +v)
+      fx: (n, v) => FX[n].make(rng(n + '#' + v), +v),
+      okl: n => O[n]()
     };
   return (k: string) => {
     const [a, b, c] = k.split(' ');
     return MAKE[a](b, c);
   };
 }
-export const makeKey = bankKit(D, FX, nastrojeKit(D));
+const makeKey = bankKit(D, FX, nastrojeKit(D), smyckyKit(D));
 /** Po kolika půltónech se nástroj peče; mezi tím ho dožene rychlost přehrávání. */
 const STEP: Record<string, number> = { gtr: 2 },
   krok = (n: string) => STEP[n] || (n[3] === ' ' ? 5 : 3);
@@ -626,6 +630,7 @@ const ZA: Record<string, string> = {
   'pad str': 'pad warm',
   kyt: 'gtr',
   dom: 'gtr',
+  bal: 'gtr',
   band: 'pluck',
   kant: 'pluck',
   dut: 'gtr',
@@ -709,11 +714,26 @@ export class Bank {
     this.warm([k]);
     this.soon([k]);
   }
+  private chybi: Set<string> = null;
+  /** Spustí `f` nasucho: místo zvuků, které tu ještě nejsou, dostane ticho, a vrátí se jejich seznam. */
+  nasucho(f: () => void) {
+    const S = (this.chybi = new Set<string>());
+    try {
+      f();
+    } finally {
+      this.chybi = null;
+    }
+    return [...S];
+  }
   get(k: string) {
     let b = this.m.get(k);
     if (b) {
       if (!this.base.has(k)) this.use.set(k, performance.now());
       return b;
+    }
+    if (this.chybi && this.lazy) {
+      this.chybi.add(k);
+      return new AudioBuffer({ length: 1, sampleRate: k.startsWith('ir ') ? +k.slice(3) : 24000, numberOfChannels: 1 });
     }
     const z = this.lazy && this.m.get(ZA[k]);
     if (z) {
@@ -729,7 +749,7 @@ export class Bank {
     const step = krok(n),
       k = Math.round(m / step) * step,
       T = (q: number) => ({ b: this.get(n + ' ' + q), r: 2 ** ((m - q) / 12) });
-    if (!this.lazy || this.m.has(n + ' ' + k)) return T(k);
+    if (!this.lazy || this.chybi || this.m.has(n + ' ' + k)) return T(k);
     this.order([n + ' ' + k]);
     for (let i = step; i < step * 5; i += step) for (const q of [k - i, k + i]) if (this.m.has(n + ' ' + q)) return T(q);
     return ZA[n] ? this.at(ZA[n], m) : T(k);
@@ -824,7 +844,7 @@ export class Bank {
         const u = URL.createObjectURL(
             new Blob(
               [
-                `const D=(${dspKit})(),M=(${bankKit})(D,(${sfxKit})(D,${efektyKit}),(${nastrojeKit})(D)),C=new MessageChannel(),H=new Set();let Q=[],on=0;C.port1.onmessage=()=>{const k=Q.shift();if(!k){on=0;return}if(!H.has(k)){H.add(k);const r=M(k);postMessage({k,r},[...new Set(r.c.map(x=>x.buffer))])}C.port2.postMessage(0)};onmessage=e=>{Q=[...new Set([...e.data,...Q])];if(!on){on=1;C.port2.postMessage(0)}}`
+                `const D=(${dspKit})(),M=(${bankKit})(D,(${sfxKit})(D,${efektyKit},${krokyKit},${dalsiKit},${majakyKit},${nocniKit}),(${nastrojeKit})(D),(${smyckyKit})(D)),C=new MessageChannel(),H=new Set();let Q=[],on=0;C.port1.onmessage=()=>{const k=Q.shift();if(!k){on=0;return}if(!H.has(k)){H.add(k);const r=M(k);postMessage({k,r},[...new Set(r.c.map(x=>x.buffer))])}C.port2.postMessage(0)};onmessage=e=>{Q=[...new Set([...e.data,...Q])];if(!on){on=1;C.port2.postMessage(0)}}`
               ],
               { type: 'text/javascript' }
             )

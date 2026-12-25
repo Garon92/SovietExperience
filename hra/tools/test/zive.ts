@@ -8,7 +8,7 @@ import { SPD } from '../../src/game/units';
 import { ITEMS } from '../../src/data/items';
 import { PROBLEMY } from '../../src/data/problemy';
 import { CITIES } from '../../src/data/cities';
-import { KRAJE } from '../../src/data/kraje';
+import { KRAJE_SVAZU as KRAJE } from '../../src/data/kraje';
 import * as MOC from '../../src/game/moc';
 import { VENKU_D, pouzijVenku } from '../../src/game/venku';
 import { prestup, nove } from '../../src/game/cestuj';
@@ -24,11 +24,15 @@ import { zClovek } from '../../src/game/people';
 import { R, rng } from '../../src/core/rng';
 import { bytyPatra, hloubka, obytny, jeDum, patro } from '../../src/world/domy';
 import { PROPS } from '../../src/world/props';
-import { maDomov, postav } from '../../src/game/svet';
+import { domov, jeDomov, jeOsada, maDomov, postav } from '../../src/game/svet';
 import { denDoma } from '../../src/game/domov';
 import { druzinaPryc, druzinaSem, hojeni, lezi, osetri } from '../../src/game/parta';
 import { okoli } from '../../src/data/mista';
 import { Yard } from '../../src/game/yard';
+import { SMERY, UKOLY, smerCile } from '../../src/data/smery';
+import { hl } from '../../src/game/hlasy';
+import { stehovani, trateZeStartu } from './zive-cesta';
+import { hodnost, jdiSmerem, nazev, titul, vyhoda, zkusHodnosti } from '../../src/game/smery';
 
 const G = G0 as any,
   ui = ui0 as any,
@@ -293,8 +297,8 @@ async function drobnosti() {
     await klid();
   }
 }
-// ——— domov jinde ———
-/** Zabydlí se v prvním bytě města, kde to jde. */
+// ——— osady ———
+/** Zabydlí se v prvním bytě města, kde to jde: poprvé je to domov, dál už jen osady. */
 async function domaTady(): Promise<boolean> {
   await venku();
   for (const [i, n] of [
@@ -320,26 +324,38 @@ async function domaTady(): Promise<boolean> {
   return false;
 }
 async function domovy() {
+  if (!domov()) return vada('osady: hráč nemá domov');
+  const D = S.dom,
+    doma = S.cities[D!];
   for (const k of KRAJE) {
     const m = CITIES.find(c => c.kraj === k.id && c.id !== S.city && !(S.cities[c.id]?.own || []).length && c.pop >= 2)!;
     await jdi(m.id);
-    if (!(await domaTady())) vada('domov v kraji ' + k.id + ' (' + m.id + ') nejde založit');
+    const parta0 = doma.crew.length + S.parta.length,
+      lidi0 = doma.lidi || 0;
+    if (!(await domaTady())) vada('osada v kraji ' + k.id + ' (' + m.id + ') nejde založit');
     else {
-      ano('domov');
-      if (!maDomov(G.c)) vada('domov ' + k.id + ' se nezapsal');
-      if (!G.isHome()) vada('domov ' + k.id + ' není doma');
+      ano('osada');
+      if (!maDomov(G.c)) vada('osada ' + k.id + ' se nezapsala');
+      if (!G.isHome()) vada('osada ' + k.id + ' není doma');
+      if (S.dom !== D || !jeOsada(G.c) || !S.moc.osady[m.id]) vada('osada ' + k.id + ' nemá správce, nebo přebila domov');
       // dvůr u nového domova
       await pokus('dvůr ' + k.id, () => (G.yard.setZone(), G.yv?.refresh?.()));
       if (!G.yard.zone && !G.yard.z) Z.pozn.push('dvůr bez zóny ' + k.id);
-      for (let i = 0; i < 2; i++) await pokus('den v novém domově ' + k.id, () => G.newDay());
+      for (let i = 0; i < 2; i++) await pokus('den v osadě ' + k.id, () => G.newDay());
+      if (G.raidAt() > 0) vada('osada ' + k.id + ' čeká nájezd');
+      if (G.c.crew.length) vada('osada ' + k.id + ' má vlastní partu');
+      if (doma.crew.length + S.parta.length < parta0) vada('osada ' + k.id + ' stála doma člověka z party');
+      if ((doma.lidi || 0) < lidi0 - 3) vada('osada ' + k.id + ' vyhnala lidi z domova');
     }
-    zpravy('domov ' + k.id);
+    zpravy('osada ' + k.id);
     await klid();
   }
 }
 // ——— parta: raněný leží doma, uzdravený zase bojuje, ošetření pomáhá, kdo jde s hráčem, ten jí ———
 async function parta() {
   await venku();
+  // parta bydlí jen v hlavním domově
+  if (!jeDomov(G.c) && domov()) await jdi(domov()!);
   if (!maDomov(G.c)) await domaTady();
   if (!maDomov(G.c)) return vada('parta: není kde bydlet');
   for (const i of ['obvaz', 'lekarnicka', 'brambory', 'suchary']) add(S.store, mk(i, 30));
@@ -947,6 +963,52 @@ async function raketa() {
     ano('kosmodrom');
   }
 }
+// ——— pět směrů: každý úkol existuje, hodnosti jdou za sebou, Moskva se nevnucuje a dárek stojí doma ———
+async function smery() {
+  await klid();
+  const V = () => new Map<string, any>(G.vsechnyUkoly().map((g: any) => [g.id, g])),
+    chci = (t: string, ok: any) => (ok ? ano('směr') : vada('směry: ' + t));
+  const u = V();
+  for (const s of SMERY) {
+    for (const id of UKOLY[s.id]) if (!u.has(id)) (s.id === 'mosk' ? Z.pozn : Z.vady).push('úkol, který neexistuje: ' + id);
+    for (const h of s.hod) if (!UKOLY[s.id].includes(h[2])) vada('hodnost mimo směr: ' + h[2]);
+  }
+  for (const g of u.values()) {
+    if (!smerCile[g.id]) vada('úkol bez směru: ' + g.id);
+    if (!(g.n > 0) || VADA.test(g.cs + (g.h || ''))) vada('úkol je vadný: ' + g.id + ' ' + g.cs);
+  }
+  if (!maDomov(G.c)) await domaTady();
+  for (const s of SMERY) {
+    S.goals = { uvod: 1 } as any;
+    S.smery = undefined;
+    chci('Moskva se vnucuje', !G.goals().some((g: any) => smerCile[g.id] === 'mosk'));
+    jdiSmerem(s.id);
+    const L = G.naListku();
+    if (s.id !== 'mosk') chci(s.id + ': první na lístku není jeho', smerCile[L[0].id] === s.id && smerCile[L[1].id] !== s.id);
+    for (const [i, h] of s.hod.entries()) {
+      S.goals[h[2]] = 1;
+      zkusHodnosti(G, true);
+      chci(s.id + ': hodnost ' + (i + 1), hodnost(s.id) === i + 1 && nazev(s.id) && vyhoda(s.id, i + 1));
+    }
+    chci(s.id + ': titul', titul()?.id === s.id);
+    chci(
+      s.id + ': dárek nepřišel',
+      hl().dary.some(d => d.id === 's:' + s.id)
+    );
+    hl().dary = hl().dary.filter(d => d.id === 's:' + s.id);
+    await venku();
+    G.obnovVen();
+    await spi(5);
+    chci(
+      s.id + ': dárek doma nestojí',
+      G.city.props.some((p: any) => p.dar === 's:' + s.id)
+    );
+    await pokus('zápisník ' + s.id, () => ui.cmd('zapisnik'));
+    chci(s.id + ': v zápisníku není pět karet', document.querySelectorAll('.smk').length === 5 && document.querySelector('.smk.on'));
+    zpravy('směr ' + s.id);
+    await klid();
+  }
+}
 export async function zive(casti: string[]) {
   nemackej();
   SPD.k = 1e6;
@@ -957,6 +1019,7 @@ export async function zive(casti: string[]) {
   S.svit ||= {};
   nesmrtelny();
   poslouchej();
+  const P = { ano, vada, klid, pozn: (t: string) => void Z.pozn.push(t.slice(0, 340)) };
   const C: Record<string, () => Promise<any>> = {
     problemy,
     ulice,
@@ -972,7 +1035,10 @@ export async function zive(casti: string[]) {
     rozhovory,
     raketa,
     patra,
-    obyvatele
+    obyvatele,
+    smery,
+    stehovani: () => stehovani(P),
+    trate: () => trateZeStartu(P)
   };
   for (const c of casti) await pokus(c, C[c]);
   return JSON.stringify(Z);

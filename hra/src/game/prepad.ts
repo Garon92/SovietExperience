@@ -15,6 +15,10 @@ import type { Vol, Fx } from '../data/events';
 const KDO: Record<string, [string, [number, number], string[]][]> = {
   stred: [
     ['maroder', [2, 4], ['Přes cestu leží strom. Čerstvě pokácený.', 'Zátaras z pneumatik. Hoří.']],
+    ['strazny', [2, 3], ['Stůl přes cestu. Na něm pušky a čaj.', 'Závora. Dva chlapi leští nové hlavně.']]
+  ],
+  moskva: [
+    ['maroder', [2, 4], ['Přes okruh leží trolejbusy. Schválně.']],
     ['metrar', [2, 3], ['Z kanálu lezou lidé a mávají.']]
   ],
   sever: [

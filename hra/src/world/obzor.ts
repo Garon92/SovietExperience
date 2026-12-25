@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
+import { trat3d } from './trat-mesta';
 import { rng, Rng, clamp } from '../core/rng';
 import type { Estate } from './estate';
 import { STAV, Obzor } from './stavebnice';
@@ -64,6 +65,8 @@ function koleje(s: Estate, g: GB) {
       A = a <= 0 ? a - 60 : a,
       B = b >= (sv ? s.h : s.w) ? b + 60 : b,
       r = rng((x0 * 31 + z0 * 7) | 0);
+    // odstavnou kolej s výhybkou kreslí trat3d
+    if (s.trat && (sv ? x0 : z0) === s.trat.od) continue;
     for (let t = A + 0.4; t < B; t += 0.72) {
       if (r.ch(0.03)) continue;
       const w = 2.3 + r.f(-0.12, 0.12),
@@ -180,7 +183,8 @@ const vetve = (g: GB, r: Rng, n: number, y0: number, y1: number, R: number, c: s
     );
   }
 };
-const DRUHY: Record<string, Druh> = {
+/** Předlohy rostlin a kamenů; berou si z nich i pohledy z vlaku a z auta. */
+export const DRUHY: Record<string, Druh> = {
   smrk(g, r) {
     const s = r.f(0, 40),
       N = 9;
@@ -455,7 +459,7 @@ function teren(
   return g;
 }
 /** Vyhlazený šum pro kopce (0 až 1). */
-function sum2(seed: number) {
+export function sum2(seed: number) {
   const h = (x: number, z: number) => {
       let n = (x * 374761393 + z * 668265263 + seed * 1274126177) | 0;
       n = Math.imul(n ^ (n >>> 13), 1274126177);
@@ -560,6 +564,7 @@ export function obzor(s: Estate, q = 2): THREE.Group {
     lin = (c: string) => new THREE.Color(c);
   const gb = new GB(s.seed);
   koleje(s, gb);
+  trat3d(s, gb);
   mosty(s, gb);
   if (gb.build) {
     const g = gb.build();

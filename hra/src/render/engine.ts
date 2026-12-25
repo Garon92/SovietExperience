@@ -1,7 +1,7 @@
 // Engine: izometrická kamera, světla, „malovaný“ obraz (AO + záře + Kuwahara + barevné ladění), sníh, výběr ukazatelem.
 import * as THREE from 'three';
 import { WU } from './materials';
-import { Volum, FL, FOG_LAMPS } from './volum';
+import { Volum, FL, FOG_LAMPS, KUZELU } from './volum';
 import type { Stopy } from './stopy';
 import { clamp, lerp } from '../core/rng';
 export interface Lamp {
@@ -15,6 +15,7 @@ export interface Lamp {
   on?: boolean;
   prio?: number;
   /** pomocné světlo u hráče, v mlze není vidět */ quiet?: boolean;
+  /** plamen, který má vrhat skutečné stíny, i když nehoří na zemi */ plamen?: boolean;
 }
 /** Nálada: barva a síla světel, mlha, ladění. */
 export interface Mood {
@@ -35,80 +36,156 @@ export interface Mood {
   /** přízemní opar a světlo v mlze */ fog: number;
   vol: number;
   /** stíny mraků na zemi; bez udání jen tam, kde poletuje sníh */ mraky?: number;
+  /** odkud svítí slunce nebo měsíc (jednotkový směr); bez udání zleva a dost shora */ smer?: [number, number, number];
 }
+const ODKUD: [number, number, number] = [-0.44, 0.707, 0.554];
+/** Pohled z očí: místo shora se svět kreslí odsud. */
+export interface Oko {
+  /** kde je oko a kam se dívá */ p: V3;
+  l: V3;
+  /** svislý úhel záběru ve stupních */ f: number;
+  /** naklonění hlavy */ roll?: number;
+  /** o kolik výšek obrazu níž leží střed pohledu: když horní část obrazovky zakrývá něco jiného */ niz?: number;
+  /** co je blíž nebo dál, nekreslí se */ near?: number;
+  far?: number;
+  /** odkud svítí měsíc nebo slunce; bez udání jako při pohledu shora */ svit?: V3;
+  /** od kolika metrů začíná opar a na jaké délce v něm všechno zmizí */ opar?: number;
+  dal?: number;
+  /** nebe: hvězdy, kolik je v něm denního světla, mraky (vše 0–1) */ hvezdy?: number;
+  den?: number;
+  mraky?: number;
+  /** jak velké jsou vločky a z jakého prostoru kolem oka se berou */ vlocky?: number;
+  box?: number;
+}
+type V3 = [number, number, number];
+/** Baterka nebo světlomet před očima; na rozdíl od lamp je vidět i jeho kužel ve vzduchu. */
+export interface Kuzel {
+  p: V3;
+  l: V3;
+  barva: number;
+  int: number;
+  /** poloviční úhel v radiánech */ uhel: number;
+  dal: number;
+  /** jak silně je kužel vidět v mlze */ mlha: number;
+}
+/** Ruční baterka hráče. */
+const BATERKA = { barva: 0xffe0b0, uhel: 0.62, okraj: 0.6, utlum: 0.6 };
 const mraky = (m: Mood) => m.mraky ?? (m.snow > 0 ? 0.32 : 0);
+/** Pět tváří dne (rozbřesk a úsvit jsou jedna, jen se přelévají): jdou za sebou podle výšky slunce, viz nebe.ts. */
 export const MOODS: Record<string, Mood> = {
+  // práce: čistý vzduch, bledé světlo, všechno je vidět
   den: {
-    sun: 0xffddb2,
-    sunI: 4.7,
-    sky: 0x9ab0c4,
-    gnd: 0x544e44,
-    hemI: 2.2,
-    haze: 0x9fa29a,
-    hazeA: 0.62,
-    bg: 0x62635c,
-    expo: 0.84,
-    sat: 0.84,
-    warm: 0.055,
-    cold: 0.07,
-    snow: 0.5,
-    vig: 0.46,
-    fog: 0.05,
-    vol: 0.5
+    sun: 0xfff0da,
+    sunI: 4.9,
+    sky: 0xa4bace,
+    gnd: 0x56514a,
+    hemI: 2.15,
+    haze: 0xaab2b2,
+    hazeA: 0.5,
+    bg: 0x676b6b,
+    expo: 0.86,
+    sat: 0.88,
+    warm: 0.02,
+    cold: 0.09,
+    snow: 0.45,
+    vig: 0.38,
+    fog: 0.035,
+    vol: 0.45
   },
+  // rozbřesk: ještě modro, ale už se dá dýchat
+  svitani: {
+    sun: 0x8ea2cc,
+    sunI: 0.4,
+    sky: 0x54709a,
+    gnd: 0x23252e,
+    hemI: 2.0,
+    haze: 0x66769a,
+    hazeA: 0.86,
+    bg: 0x262f42,
+    expo: 1.0,
+    sat: 0.86,
+    warm: 0.03,
+    cold: 0.24,
+    snow: 0.6,
+    vig: 0.68,
+    fog: 0.21,
+    vol: 1
+  },
+  // úsvit: růžová na sněhu, mlha u země a kouř z komínů
   usvit: {
-    sun: 0xffb184,
-    sunI: 3.7,
-    sky: 0x7f94ac,
-    gnd: 0x42352f,
-    hemI: 2.1,
-    haze: 0xa38f88,
-    hazeA: 0.75,
-    bg: 0x5a5356,
+    sun: 0xffa592,
+    sunI: 4.4,
+    sky: 0x8b9ac2,
+    gnd: 0x45373a,
+    hemI: 1.95,
+    haze: 0xc39c9e,
+    hazeA: 0.72,
+    bg: 0x5c525c,
+    expo: 0.96,
+    sat: 0.92,
+    warm: 0.05,
+    cold: 0.12,
+    snow: 0.5,
+    vig: 0.54,
+    fog: 0.19,
+    vol: 1
+  },
+  // před setměním: dlouhé stíny a jantarové hrany, je čas se vracet
+  podvecer: {
+    sun: 0xff9a48,
+    sunI: 5.4,
+    sky: 0x76819f,
+    gnd: 0x46352c,
+    hemI: 1.6,
+    haze: 0xb98058,
+    hazeA: 0.62,
+    bg: 0x56463f,
     expo: 0.95,
-    sat: 0.8,
-    warm: 0.08,
+    sat: 0.98,
+    warm: 0.1,
     cold: 0.1,
     snow: 0.5,
-    vig: 0.6,
-    fog: 0.17,
+    vig: 0.62,
+    fog: 0.07,
     vol: 0.9
   },
+  // večer: sníh je modrý a okna teplá
   soumrak: {
-    sun: 0xffb489,
-    sunI: 2.7,
-    sky: 0x55779a,
-    gnd: 0x26262b,
-    hemI: 2.15,
-    haze: 0x747682,
-    hazeA: 0.82,
-    bg: 0x353a45,
+    sun: 0x8ea4d6,
+    sunI: 0.35,
+    sky: 0x4a72ac,
+    gnd: 0x1c2029,
+    hemI: 1.95,
+    haze: 0x43587e,
+    hazeA: 0.74,
+    bg: 0x1a2334,
     expo: 1.0,
-    sat: 0.78,
-    warm: 0.07,
-    cold: 0.2,
-    snow: 0.75,
-    vig: 0.72,
-    fog: 0.13,
-    vol: 0.8
-  },
-  noc: {
-    sun: 0x86a9d6,
-    sunI: 1.7,
-    sky: 0x2f4a68,
-    gnd: 0x12151b,
-    hemI: 1.75,
-    haze: 0x23364a,
-    hazeA: 0.8,
-    bg: 0x0c131b,
-    expo: 1.05,
-    sat: 0.84,
-    warm: 0.04,
-    cold: 0.26,
-    snow: 0.85,
-    vig: 0.82,
+    sat: 0.96,
+    warm: 0.05,
+    cold: 0.24,
+    snow: 0.7,
+    vig: 0.74,
     fog: 0.12,
-    vol: 0.8
+    vol: 0.95
+  },
+  // noc: skoro černá, svítí jen lampy, okna a měsíc
+  noc: {
+    sun: 0xa4bce2,
+    sunI: 1.5,
+    sky: 0x223a58,
+    gnd: 0x0c0e13,
+    hemI: 1.15,
+    haze: 0x101a28,
+    hazeA: 0.8,
+    bg: 0x05080c,
+    expo: 1.05,
+    sat: 0.86,
+    warm: 0.05,
+    cold: 0.2,
+    snow: 0.85,
+    vig: 0.84,
+    fog: 0.1,
+    vol: 1
   },
   dum: {
     sun: 0xa9c0d8,
@@ -150,7 +227,8 @@ export const mixMood = (a: Mood, b: Mood, t: number): Mood => ({
   vig: lerp(a.vig, b.vig, t),
   fog: lerp(a.fog, b.fog, t),
   vol: lerp(a.vol, b.vol, t),
-  mraky: lerp(mraky(a), mraky(b), t)
+  mraky: lerp(mraky(a), mraky(b), t),
+  smer: [0, 1, 2].map(i => lerp((a.smer || ODKUD)[i], (b.smer || ODKUD)[i], t)) as [number, number, number]
 });
 const FS = `varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }`;
 const pass = (frag: string, u: Record<string, any>, def: any = {}) =>
@@ -162,12 +240,35 @@ const pass = (frag: string, u: Record<string, any>, def: any = {}) =>
     depthWrite: false,
     defines: def
   });
-const DIR = new THREE.Vector3(1, 0.92, 1).normalize();
+const DIR = new THREE.Vector3(1, 0.92, 1).normalize(),
+  v3 = new THREE.Vector3();
 export class Engine {
   r: THREE.WebGLRenderer;
   scene = new THREE.Scene();
   cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
   target = new THREE.Vector3();
+  /** Pohled z očí; null = díváme se shora. */ oko: Oko | null = null;
+  /** Kdo pohled z očí zrovna režíruje: zavolá se těsně před každým snímkem, až když hra nastavila svoje. */ reziser: ((dt: number) => void) | null =
+    null;
+  /** Baterky a světlomety pro pohled z očí, nejvýš tři. Půjčí si stínová světla lamp, ať se kvůli nim nic nepřekládá. */ kuzely: Kuzel[] = [];
+  /** Kamera pohledu z očí. */ okoCam = new THREE.PerspectiveCamera(50, 1, 0.1, 620);
+  /** Hodnoty pohledu z očí společné pro obraz, stíny v koutech, mlhu i vločky. */
+  private U = {
+    per: { value: 0 },
+    /** 0 = ještě shora, 1 = už z očí */ bliz: { value: 0 },
+    nf: { value: new THREE.Vector2(1, 600) },
+    vF: { value: new THREE.Vector3() },
+    vR: { value: new THREE.Vector3() },
+    vU: { value: new THREE.Vector3() },
+    nebe: { value: new THREE.Color() },
+    svit: { value: new THREE.Color() },
+    svD: { value: new THREE.Vector3().fromArray(ODKUD).normalize() },
+    /** hvězdy, mraky, polární záře, čas */ neb: { value: new THREE.Vector4() },
+    kP: { value: Array.from({ length: KUZELU }, () => new THREE.Vector3(0, -99, 0)) },
+    kN: { value: Array.from({ length: KUZELU }, () => new THREE.Vector3(0, 0, 1)) },
+    kC: { value: Array.from({ length: KUZELU }, () => new THREE.Vector3()) },
+    /** kosinus okraje a středu kužele, dosah */ kA: { value: Array.from({ length: KUZELU }, () => new THREE.Vector3(0.86, 0.985, 34)) }
+  };
   goal = new THREE.Vector3();
   ppm = 34;
   ppmGoal = 34;
@@ -185,7 +286,7 @@ export class Engine {
   private vo!: Volum;
   /** Stopy ve sněhu; v domě null. */ trail: Stopy | null = null;
   lamps: Lamp[] = [];
-  torch = new THREE.SpotLight(0xffe0b0, 0, 17, 0.62, 0.6, 0.6);
+  torch = new THREE.SpotLight(BATERKA.barva, 0, 17, BATERKA.uhel, BATERKA.okraj, BATERKA.utlum);
   /** Jak daleko před baterkou je první zeď: kužel v mlze za ní končí. */ torchStop = 99;
   mood: Mood = MOODS.den;
   private mTo: Mood = MOODS.den;
@@ -285,10 +386,10 @@ export class Engine {
     this.fsq.frustumCulled = false;
     this.fsc.add(this.fsq);
     this.pAO = pass(
-      `uniform sampler2D tD; uniform vec2 px; uniform vec4 sz; uniform float ppm,seed;
-      float D(vec2 u){ return texture2D(tD,u).r*sz.w; }
-      void main(){ float d=D(v); vec3 p=vec3((v-.5)*sz.xy,-d); vec2 e=px; vec3 a=vec3((v+vec2(e.x,0.)-.5)*sz.xy,-D(v+vec2(e.x,0.)))-p,b=vec3((v+vec2(0.,e.y)-.5)*sz.xy,-D(v+vec2(0.,e.y)))-p,a2=p-vec3((v-vec2(e.x,0.)-.5)*sz.xy,-D(v-vec2(e.x,0.))),b2=p-vec3((v-vec2(0.,e.y)-.5)*sz.xy,-D(v-vec2(0.,e.y))); if(abs(a2.z)<abs(a.z))a=a2; if(abs(b2.z)<abs(b.z))b=b2; vec3 n=normalize(cross(a,b));
-        float o=0.,W=0.,rnd=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283; for(int i=0;i<N;i++){ float f=float(i)+.5,R=i<N/2?1.1:3.4,k=sqrt(fract(f*2./float(N)))*R,g=f*2.39996+rnd; vec2 u=vec2(cos(g),sin(g))*k; vec2 q=v+u/sz.xy; vec3 s=vec3((q-.5)*sz.xy,-D(q))-p; float l=length(s)+1e-4; float c=max(0.,dot(n,s)/l-.12)*smoothstep(R*2.2,0.,l); o+=c; W+=1.; } gl_FragColor=vec4(vec3(clamp(1.-o/W*2.35,0.,1.)),1.); }`,
+      `uniform sampler2D tD; uniform vec2 px; uniform vec4 sz; uniform float ppm,seed,per; uniform vec2 nf; float LD(float z){ return per>.5? nf.x*nf.y/(nf.y-z*(nf.y-nf.x)) : z*sz.w; }
+      float D(vec2 u){ return LD(texture2D(tD,u).r); } vec3 PP(vec2 u){ float d=D(u); return vec3((u-.5)*sz.xy*(per>.5?d:1.),-d); }
+      void main(){ float d=D(v); vec3 p=PP(v); vec2 e=px; vec3 a=PP(v+vec2(e.x,0.))-p,b=PP(v+vec2(0.,e.y))-p,a2=p-PP(v-vec2(e.x,0.)),b2=p-PP(v-vec2(0.,e.y)); if(abs(a2.z)<abs(a.z))a=a2; if(abs(b2.z)<abs(b.z))b=b2; vec3 n=normalize(cross(a,b));
+        float o=0.,W=0.,rnd=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283; for(int i=0;i<N;i++){ float f=float(i)+.5,R=i<N/2?1.1:3.4,k=sqrt(fract(f*2./float(N)))*R,g=f*2.39996+rnd; if(per>.5){ float m=clamp(d/7.,.05,1.); k*=m; R*=m; } vec2 u=vec2(cos(g),sin(g))*k; vec2 q=v+u/(sz.xy*(per>.5?d:1.)); vec3 s=PP(q)-p; float l=length(s)+1e-4; float c=max(0.,dot(n,s)/l-.12)*smoothstep(R*2.2,0.,l); o+=c; W+=1.; } gl_FragColor=vec4(vec3(clamp(1.-o/W*2.35,0.,1.)),1.); }`,
       { tD: null, px: new THREE.Vector2(), sz: new THREE.Vector4(), ppm: 1, seed: 0 },
       { N: this.q > 1 ? 14 : 8 }
     );
@@ -305,10 +406,22 @@ export class Engine {
       { t: null, b: null, px: new THREE.Vector2(), k: 1 }
     );
     this.pMix = pass(
-      `uniform sampler2D t,ao,bl,tD,fog; uniform vec4 sz; uniform vec3 haze; uniform float hazeA,expo,sat,warm,cold,dT,span,flash,focus; uniform vec2 px;
+      `uniform sampler2D t,ao,bl,tD,fog; uniform vec4 sz,neb; uniform vec3 haze; uniform float hazeA,expo,sat,warm,cold,dT,span,flash,focus,per; uniform vec2 px,nf; uniform vec3 vF,vR,vU,nebe,svit,svD;
+      float LD(float z){ return per>.5? nf.x*nf.y/(nf.y-z*(nf.y-nf.x)) : z*sz.w; }
+      float hh(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+      float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+vec2(1.,1.)),f.x),f.y); }
+      /* nebe při pohledu z očí: soumrak u obzoru, hvězdy, měsíc, mraky a polární záře */
+      vec3 obloha(vec3 w){ float e=max(w.y,0.); vec3 s=mix(haze*1.15,nebe,smoothstep(0.,.42,e)); float m=max(dot(w,svD),0.);
+        vec2 q=w.xz/(e+.16); float c=n2(q*1.1+vec2(neb.w*.012,0.))*.55+n2(q*2.7+vec2(neb.w*.020,3.))*.29+n2(q*6.3+vec2(neb.w*.03,7.))*.16, k=smoothstep(.70-.55*neb.y,.95-.40*neb.y,c)*smoothstep(0.,.16,e)*step(.01,neb.y);
+        vec2 g=vec2(atan(w.x,w.z)*90.,w.y*110.),gi=floor(g); float st=hh(gi); vec2 o=fract(g)-.5-.35*(vec2(hh(gi+3.),hh(gi+7.))-.5);
+        s+=neb.x*(1.-k)*step(.93,st)*smoothstep(.10,0.,length(o))*(.25+1.6*fract(st*77.))*smoothstep(.06,.3,e);
+        s+=svit*((smoothstep(.99930,.99955,m)*5.*(.75+.25*n2(w.xy*70.))+pow(m,420.)*.55)*(1.-k*.8)+pow(m,26.)*.09);
+        s=mix(s,mix(haze,nebe,.35)*(.45+.75*c)+svit*pow(m,40.)*.22*(1.-k),k*.78);
+        if(neb.z>.01){ float a=atan(w.x,w.z),b=a*2.3+n2(vec2(a*2.1,neb.w*.04))*1.9,f=pow(.5+.5*sin(b*3.1+neb.w*.07),3.),r=n2(vec2(a*64.+neb.w*.25,neb.w*.4))*.6+.5; s+=mix(vec3(.05,.85,.42),vec3(.42,.16,.80),smoothstep(.12,.50,e))*f*r*smoothstep(.03,.13,e)*exp(-max(e-.10,0.)*5.2)*neb.z*.62*(1.-k*.7); }
+        return s; }
       vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
       void main(){ vec3 c=texture2D(t,v).rgb; float o=texture2D(ao,v).r, l0=max(c.r,max(c.g,c.b)); c*=mix(o*o*.35+o*.65,1.,smoothstep(1.,3.,l0)); c=mix(c,c*vec3(.9,.95,1.06),1.-o);
-        float d=texture2D(tD,v).r*sz.w-dT; float hz=smoothstep(-.12*span,1.05*span,d)*hazeA; hz*=hz*.55+.6; c=mix(c,haze,clamp(hz,0.,.86)*smoothstep(3.2,.5,l0)); vec4 fg=texture2D(fog,v); c=c*(1.-fg.a*.8*smoothstep(4.,.6,l0))+fg.rgb; c+=texture2D(bl,v).rgb*.62; c+=flash*vec3(1.,.8,.55)*.35;
+        float z0=texture2D(tD,v).r, d=LD(z0)-dT; bool pryc=per>.5&&z0>.99999; if(pryc){ c+=obloha(normalize(vF+vR*(v.x-.5)+vU*(v.y-.5))); l0=0.; } float hz=smoothstep(-.12*span,1.05*span,d)*hazeA; hz*=hz*.55+.6; c=mix(c,haze,clamp(hz,0.,.86)*smoothstep(3.2,.5,l0)*(pryc?0.:1.)); vec4 fg=texture2D(fog,v); c=c*(1.-fg.a*.8*smoothstep(4.,.6,l0))+fg.rgb; c+=texture2D(bl,v).rgb*.62; c+=flash*vec3(1.,.8,.55)*.35;
         c=aces(c*expo*.92); float l=dot(c,vec3(.27,.6,.13)); c=mix(vec3(l),c,sat); c+=vec3(-.018,.006,.03)*cold*(1.-l)*2.4*smoothstep(0.,.2,l+.06); c*=mix(vec3(1.),vec3(1.09,1.0,.84),warm*4.*smoothstep(.12,.85,l)); c=mix(c,smoothstep(vec3(-.015),vec3(1.02),c),.42);
         gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2)),1.); }`,
       {
@@ -356,10 +469,14 @@ export class Engine {
       },
       { R: this.q > 1 ? 2 : 1 }
     );
+    // pohled z očí mění obraz, stíny v koutech, mlhu i vločky podle jedněch hodnot
+    for (const p of [this.pAO, this.pMix, this.vo.fog]) Object.assign(p.uniforms, this.U);
     this.mkSnow();
+    this.zaklad = new Set(this.scene.children);
     this.resize();
     addEventListener('resize', () => this.resize());
   }
+  /** Světla a vločky: to jediné, co ve scéně zůstává, i když je v ní zrovna něco jiného než město. */ zaklad: Set<THREE.Object3D>;
   /** Vítr 0–1: vánice zrychlí a protáhne vločky a přes obraz žene sněhové závoje. */ wind = 0;
   /** Co padá: 0 sníh, 1 déšť, 2 prach. */ pada = 0;
   private wn = 0;
@@ -398,10 +515,11 @@ export class Engine {
         lC: FL.col,
         lD: FL.dir
       },
-      defines: { NL: FOG_LAMPS },
-      vertexShader: `uniform vec4 lP[NL]; uniform vec3 lC[NL]; uniform float lD[NL]; varying vec3 G; attribute float s; uniform float t,box,sz,w,wt,dr; uniform vec3 c; uniform vec4 rect; uniform float ry; varying float A; void main(){ vec3 q=position*vec3(box,box*.62,box); float ra=step(.5,dr)*step(dr,1.5),du=step(1.5,dr); q.x+=t*(1.1+s*.9)+sin(t*.7+s*40.)*.5*(1.-ra)+du*t*(8.+s*7.); q.z+=t*(.35+s*.4)+cos(t*.6+s*31.)*.4*(1.-ra)+du*t*(2.+s*2.); q.y-=t*(1.5+s*1.6)*(1.-du*.9)*(1.+ra*9.); q.x+=wt*(15.+s*9.); q.z+=wt*(5.+s*3.); q.y-=wt*(1.5+s*2.); q=mod(q-c,vec3(box,box*.62,box))-vec3(box*.5,2.,box*.5)+c; A=(.35+.65*s); vec2 pq=q.xz-vec2((q.y-ry)/.92); if((pq.x>rect.x&&pq.x<rect.z&&pq.y>rect.y&&pq.y<rect.w)||(q.x>rect.x&&q.x<rect.z&&q.z>rect.y&&q.z<rect.w))A=0.; G=vec3(0.); for(int i=0;i<NL;i++){ vec3 d=q-lP[i].xyz; float r=length(d),k=max(0.,1.-r/lP[i].w); G+=lC[i]*k*k/(1.+r*r*.55)*mix(1.,smoothstep(-.1,.6,-d.y/max(r,.01)),lD[i]); } gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); gl_PointSize=sz*(.6+s*1.1)*(1.+w*3.2)*(1.+ra*4.2)*(1.+du*7.); A*=1.-du*.86*(.5+.5*s); }`,
+      defines: { NL: FOG_LAMPS, NK: KUZELU },
+      vertexShader: `uniform vec4 lP[NL]; uniform vec3 lC[NL]; uniform float lD[NL]; varying vec3 G; attribute float s; uniform float t,box,sz,w,wt,dr,per,bliz; uniform vec3 c,kP[NK],kN[NK],kC[NK],kA[NK]; uniform vec4 rect; uniform float ry; varying float A; void main(){ vec3 q=position*vec3(box,box*.62,box); float ra=step(.5,dr)*step(dr,1.5),du=step(1.5,dr); q.x+=t*(1.1+s*.9)+sin(t*.7+s*40.)*.5*(1.-ra)+du*t*(8.+s*7.); q.z+=t*(.35+s*.4)+cos(t*.6+s*31.)*.4*(1.-ra)+du*t*(2.+s*2.); q.y-=t*(1.5+s*1.6)*(1.-du*.9)*(1.+ra*9.); q.x+=wt*(15.+s*9.); q.z+=wt*(5.+s*3.); q.y-=wt*(1.5+s*2.); q=mod(q-c,vec3(box,box*.62,box))-vec3(box*.5,2.,box*.5)+c; A=(.35+.65*s); vec2 pq=q.xz-vec2((q.y-ry)/.92); if((pq.x>rect.x&&pq.x<rect.z&&pq.y>rect.y&&pq.y<rect.w)||(q.x>rect.x&&q.x<rect.z&&q.z>rect.y&&q.z<rect.w))A=0.; G=vec3(0.); for(int i=0;i<NL;i++){ vec3 d=q-lP[i].xyz; float r=length(d),k=max(0.,1.-r/lP[i].w); G+=lC[i]*k*k/(1.+r*r*.55)*mix(1.,smoothstep(-.1,.6,-d.y/max(r,.01)),lD[i]); } gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); gl_PointSize=sz*(.6+s*1.1)*(1.+w*3.2)*(1.+ra*4.2)*(1.+du*7.); A*=1.-du*.86*(.5+.5*s); if(per>.5){ float dz=-(viewMatrix*vec4(q,1.)).z; gl_PointSize=mix(gl_PointSize,clamp(sz*(.5+s)*20./max(dz,.3),sz*.8,sz*9.)*(1.+ra*2.6)*(1.+w*1.2),bliz); A*=mix(1.,smoothstep(1.,3.6,dz)*mix(.85,.5,smoothstep(8.,40.,dz)),bliz); for(int k=0;k<NK;k++){ if(kC[k].r<=0.) continue; vec3 d=q-kP[k]; float r=length(d); G+=kC[k]*smoothstep(kA[k].x,kA[k].y,dot(d/max(r,.01),kN[k]))*pow(max(0.,1.-r/kA[k].z),1.4)/(1.+r*r*.03)*4.5; } } }`,
       fragmentShader: `uniform vec3 col; uniform float a,w,dr; uniform vec2 wd; varying float A; varying vec3 G; void main(){ vec2 p=gl_PointCoord-.5; float d=length(vec2(dot(p,wd),dot(p,vec2(-wd.y,wd.x))*(1.+w*4.5))); if(dr>.5&&dr<1.5)d=length(vec2((p.x-p.y*.10)*15.,p.y)); if(dr>1.5)d=length(p); if(A<=0.)discard; gl_FragColor=vec4(col+min(G*.30,vec3(3.)),smoothstep(.5,.12,d)*A*a); }`
     });
+    Object.assign(m.uniforms, this.U);
     this.snow = new THREE.Points(g, m);
     this.snow.frustumCulled = false;
     this.snow.renderOrder = 50;
@@ -412,9 +530,36 @@ export class Engine {
     this.res = clamp(r, 0.64, 1);
     this.resize(true);
   }
+  /** Kvalitu si vybral hráč: hlídač plynulosti ji nemění. */ userQ = false;
   setQ(q: 0 | 1 | 2) {
     this.q = q;
     this.resize(true);
+  }
+  private drzim = new WeakSet<object>();
+  private drzimN = 0;
+  /** Přeložené shadery zůstávají: jinak by je odchod z města zahodil a každý příjezd překládal znovu. Různých je jen pár desítek. */
+  private drzPreklady() {
+    const P = this.r.info.programs;
+    if (!P || P.length === this.drzimN) return;
+    for (const p of P as any[])
+      if (!this.drzim.has(p)) {
+        this.drzim.add(p);
+        p.usedTimes++;
+      }
+    this.drzimN = P.length;
+  }
+  /** Shadery nového místa se právě překládají: obraz je stejně černý, tak se zatím nekreslí a hra neztuhne. */ hreje = false;
+  /** Přeloží vedle hry všechno, co ve scéně přibylo; volá se do úplné tmy, než se obraz rozsvítí. */
+  async zahrej(nejdyl = 2500) {
+    if (this.hreje) return;
+    this.hreje = true;
+    // stín od plamene má vlastní shadery: jednou se do tmy spočítá i bez ohně, ať hra neztuhne až u prvního sudu
+    if (this.ohen && !this.ohL) {
+      this.ohen.position.set(this.goal.x, this.goal.y + 0.8, this.goal.z);
+      this.ohen.shadow.needsUpdate = true;
+    }
+    await Promise.race([this.r.compileAsync(this.scene, this.cam).catch(() => 0), new Promise(r => setTimeout(r, nejdyl))]);
+    this.hreje = false;
   }
   resize(force = false) {
     const w = this.host.clientWidth || innerWidth,
@@ -452,6 +597,11 @@ export class Engine {
     this.mD = sec;
   }
   /** Skočí kamerou bez plynulého přejezdu. */
+  /** Náladu změní hned, bez přechodu. */
+  nalada(m: Mood) {
+    this.mood = this.mFrom = this.mTo = m;
+    this.mT = 1;
+  }
   snap(x: number, y: number, z: number) {
     this.goal.set(x, y, z);
     this.target.copy(this.goal);
@@ -471,6 +621,8 @@ export class Engine {
   get klidna() {
     return (
       !this.film &&
+      !this.oko &&
+      !this.reziser &&
       this.shake <= 0 &&
       this.blT > 1.2 &&
       Math.abs(this.ppm - this.ppmGoal) < this.ppmGoal * 0.004 &&
@@ -479,8 +631,10 @@ export class Engine {
     );
   }
   frame(dt: number) {
+    if (this.hreje) return;
     this.t += dt;
     if (this.film) return this.filmovy(dt);
+    this.reziser?.(dt);
     this.bylo.copy(this.offset);
     WU.uTime.value = this.t;
     WU.uFlick.value = 0.85 + 0.15 * Math.sin(this.t * 13) * Math.sin(this.t * 7.3);
@@ -511,6 +665,7 @@ export class Engine {
     c.lookAt(T);
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
+    this.kameraOci(hw, hh);
     // slunce a jeho stín sledují záběr
     const span = Math.max(hw, hh * 1.35) * 1.12 + 14,
       S = this.sun;
@@ -518,7 +673,7 @@ export class Engine {
     S.intensity = m.sunI;
     this.blT += dt;
     const bl = this.blT < 1.2 ? Math.exp(-this.blT * 13) + (this.blT > 0.13 ? 0.75 * Math.exp(-(this.blT - 0.13) * 8) : 0) : 0;
-    WU.uAur.value.x += (this.zare * 0.72 - WU.uAur.value.x) * (1 - Math.exp(-dt * 0.8));
+    WU.uAur.value.x += (this.zare * 0.42 - WU.uAur.value.x) * (1 - Math.exp(-dt * 0.8));
     WU.uAur.value.y = this.t;
     this.hemi.color.setHex(m.sky);
     this.hemi.groundColor.setHex(m.gnd);
@@ -538,7 +693,10 @@ export class Engine {
       tx = Math.round(this.target.x / step) * step,
       tz = Math.round(this.target.z / step) * step;
     S.target.position.set(tx, this.target.y, tz);
-    S.position.set(tx - 46, this.target.y + 74, tz + 58);
+    // z očí svítí měsíc podle pohledu, shora podle denní doby
+    const sv = this.oko?.svit || m.smer || ODKUD;
+    S.position.set(tx + sv[0] * 105, this.target.y + sv[1] * 105, tz + sv[2] * 105);
+    this.U.svD.value.fromArray(sv).normalize();
     const sc = S.shadow.camera;
     sc.left = sc.bottom = -span;
     sc.right = sc.top = span;
@@ -575,12 +733,14 @@ export class Engine {
     });
     this.glows();
     this.scene.background = null;
-    this.r.setClearColor(cA.setHex(m.bg), 1);
+    // z očí se nebe přikresluje až nakonec: pod ním musí být tma, ať na něm zůstane záře, která nic nezakrývá
+    this.r.setClearColor(this.oko ? 0x000000 : cA.setHex(m.bg), 1);
     const u = (this.snow.material as THREE.ShaderMaterial).uniforms;
     u.t.value = this.t;
     u.c.value.copy(this.target);
-    u.box.value = Math.max(hw * 1.5, hh * 2.4, 20) * 1.55;
-    u.sz.value = clamp(this.ppm * 0.075, 1.5, 6) * this.dpr;
+    const oko = this.oko;
+    u.box.value = oko ? (oko.box ?? 44) : Math.max(hw * 1.5, hh * 2.4, 20) * 1.55;
+    u.sz.value = clamp(this.ppm * 0.075, 1.5, 6) * this.dpr * (oko?.vlocky ?? 1);
     u.a.value = clamp(m.snow, 0, 1);
     u.dr.value = this.pada;
     u.col.value
@@ -594,9 +754,16 @@ export class Engine {
     u.wt.value = this.wT;
     {
       const n = this.snow.geometry.getAttribute('position').count;
-      this.snow.geometry.setDrawRange(0, Math.round(n * (0.42 + 0.58 * this.wn)));
-      const a = this.worldToScreen(0, 0, 0),
-        b = this.worldToScreen(19, -2.5, 6.5),
+      this.snow.geometry.setDrawRange(0, Math.round(n * (oko ? 1 : 0.42 + 0.58 * this.wn)));
+      // kudy vločky letí po obrazu; z očí se to měří kus před kamerou
+      const K = this.okoCam.position,
+        q = this.U.vF.value,
+        [a, b] = oko
+          ? [
+              this.naObraz(K.x + q.x * 20, K.y + q.y * 20, K.z + q.z * 20),
+              this.naObraz(K.x + q.x * 20 + 1.9, K.y + q.y * 20 - 0.25, K.z + q.z * 20 + 0.65)
+            ]
+          : [this.worldToScreen(0, 0, 0), this.worldToScreen(19, -2.5, 6.5)],
         l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       this.wdir.set((b.x - a.x) / l, (b.y - a.y) / l);
       u.wd.value.copy(this.wdir);
@@ -607,6 +774,52 @@ export class Engine {
     this.trail?.flush(this.r, dt, this.wn);
     this.r.info.reset();
     this.render(span);
+  }
+  /** Nastaví kameru z očí a všechno, co se jí řídí. */
+  private kameraOci(hw: number, hh: number) {
+    const o = this.oko,
+      U = this.U,
+      m = this.mood;
+    void hw;
+    if (!o) {
+      if (U.per.value) {
+        U.per.value = 0;
+        WU.uViewDir.value.copy(DIR);
+      }
+      return;
+    }
+    const q = this.okoCam,
+      f = Math.tan((o.f * Math.PI) / 360),
+      D = Math.hypot(o.p[0] - o.l[0], o.p[1] - o.l[1], o.p[2] - o.l[2]);
+    q.fov = o.f;
+    q.aspect = this.w / this.h;
+    q.position.fromArray(o.p);
+    q.near = o.near ?? clamp((o.opar ?? D) * 0.15, 0.06, 60);
+    q.far = o.far ?? 620;
+    q.lookAt(o.l[0], o.l[1], o.l[2]);
+    if (o.roll) q.rotateZ(o.roll);
+    if (o.niz) q.setViewOffset(this.w, this.h, 0, -o.niz * this.h, this.w, this.h);
+    else if (q.view) q.clearViewOffset();
+    q.updateProjectionMatrix();
+    q.updateMatrixWorld();
+    U.per.value = 1;
+    // než kamera sjede, je pohled skoro stejný jako shora; vločky a mlha se podle toho přelijí
+    U.bliz.value = 1 - THREE.MathUtils.smoothstep(D * f, 6, Math.max(12, hh));
+    U.nf.value.set(q.near, q.far);
+    q.getWorldDirection(U.vF.value);
+    U.vR.value.setFromMatrixColumn(q.matrixWorld, 0).multiplyScalar(2 * f * q.aspect);
+    U.vU.value.setFromMatrixColumn(q.matrixWorld, 1).multiplyScalar(2 * f);
+    WU.uViewDir.value.copy(U.vF.value).negate();
+    if (o.niz) U.vF.value.addScaledVector(U.vU.value, o.niz);
+    const den = o.den ?? 0;
+    U.nebe.value.setHex(m.haze).multiplyScalar(0.1).lerp(cB.setHex(m.sky).multiplyScalar(0.62), den);
+    U.svit.value.setHex(m.sun).multiplyScalar((1 - (o.mraky ?? 0) * 0.55) * (den > 0.5 ? 1.5 : 0.55));
+    U.neb.value.set(o.hvezdy ?? 0, o.mraky ?? 0, WU.uAur.value.x, this.t);
+  }
+  /** Bod světa na obrazu při pohledu z očí. */
+  private naObraz(x: number, y: number, z: number) {
+    v3.set(x, y, z).project(this.okoCam);
+    return { x: (v3.x * 0.5 + 0.5) * this.w, y: (-v3.y * 0.5 + 0.5) * this.h };
   }
   private tl = new Map<Lamp, number>();
   private tlL: Lamp[] | null = null;
@@ -630,8 +843,15 @@ export class Engine {
   }
   /** Sloupové lampy blízko kamery dostanou světlo se skutečným stínem. Lampa si místo drží, aby stíny neblikaly. */
   private lights(near: Lamp[]) {
-    const S = this.spots,
-      pole = near.filter(l => l.y > 2.6 && l.dist >= 6 && !l.prio),
+    let n = 0;
+    if (this.kuzely.length || this.meliKuzel) {
+      // při pohledu z očí patří všechna stínová světla baterkám; shora si světlomet vlaku vezme jen svoje a zbytek zůstane lampám
+      if (this.oko) return this.svetlomety();
+      this.svetlomety((n = Math.min(this.kuzely.length, Math.max(0, this.spots.length - 1))));
+    }
+    const S = n ? this.spots.slice(n) : this.spots;
+    if (this.slot.length !== S.length) this.slot = S.map((_, i) => this.slot[i] ?? null);
+    const pole = near.filter(l => l.y > 2.6 && l.dist >= 6 && !l.prio),
       keep = new Set(pole.slice(0, S.length + 1));
     this.fno++;
     this.slot = this.slot.map(l => (l && keep.has(l) ? l : null));
@@ -656,17 +876,56 @@ export class Engine {
       if (this.fno % S.length === i) s.shadow.needsUpdate = true;
     });
   }
+  private meliKuzel = false;
+  /** Při pohledu z očí svítí stínová světla jako baterky a světlomety; po něm se zase vrátí lampám. */
+  private svetlomety(jen = 99) {
+    const K = this.kuzely,
+      U = this.U;
+    this.meliKuzel = K.length > 0;
+    this.fno++;
+    if (jen > 9) this.slot.fill(null);
+    // slabší obraz nemá pro lampy stínová světla žádná: tam z očí svítí ruční baterka, shora ji hráč drží dál
+    const pole = this.spots.length > 0,
+      S = pole ? this.spots : jen > 9 || !K.length ? [this.torch] : [];
+    S.forEach((s, i) => {
+      const q = i < jen ? K[i] : undefined;
+      if (jen > 9 || q) s.intensity = q?.int ?? 0;
+      s.angle = q?.uhel ?? (pole ? 1.22 : BATERKA.uhel);
+      s.penumbra = q ? 0.75 : pole ? 0.55 : BATERKA.okraj;
+      s.decay = q ? 0.9 : pole ? 1.6 : BATERKA.utlum;
+      if (!q) return;
+      s.position.set(...q.p);
+      s.target.position.set(...q.l);
+      s.color.setHex(q.barva);
+      s.distance = q.dal;
+      if (q.int > 0 && (this.fno + i) % 2 === 0) s.shadow.needsUpdate = true;
+    });
+    if (!pole && !K.length) this.torch.color.setHex(BATERKA.barva);
+    for (let i = 0; i < KUZELU; i++) {
+      const q = K[i],
+        c = U.kC.value[i];
+      if (!q || q.mlha <= 0 || q.int <= 0) {
+        c.set(0, 0, 0);
+        continue;
+      }
+      U.kP.value[i].set(...q.p);
+      U.kN.value[i].set(q.l[0] - q.p[0], q.l[1] - q.p[1], q.l[2] - q.p[2]).normalize();
+      cA.setHex(q.barva);
+      c.set(cA.r, cA.g, cA.b).multiplyScalar(17 * q.mlha);
+      U.kA.value[i].set(Math.cos(q.uhel * 1.25), Math.cos(q.uhel * 0.42), Math.min(q.dal, 44));
+    }
+  }
   /** Nejbližší oheň vrhá skutečné, poskakující stíny. */
   private plamen(L: { l: Lamp; d: number }[]) {
     const p = this.ohen;
     if (!p) return;
-    const je = (l: Lamp) => (l.flicker || 0) >= 0.25 && l.y < 2.7 && l.color >> 16 > 0xe0 && (l.color & 255) < 0x70 && l.int > 1;
+    const je = (l: Lamp) => l.plamen || ((l.flicker || 0) >= 0.25 && l.y < 2.7 && l.color >> 16 > 0xe0 && (l.color & 255) < 0x70 && l.int > 1);
     if (!this.ohL || !L.some(e => e.l === this.ohL && e.d < 22)) {
       this.ohL = L.find(e => e.d < 17 && je(e.l))?.l || null;
       if (this.ohL) p.shadow.needsUpdate = true;
     }
     const l = this.ohL;
-    p.visible = !!l;
+    // světlo ze scény nemizí, jen zhasne: s jiným počtem světel by se musel znovu přeložit každý materiál a hra by na vteřinu ztuhla
     p.intensity = 0;
     if (!l) return;
     const t = this.t,
@@ -706,7 +965,7 @@ export class Engine {
       FL.col.value[n].set(p.color.r, p.color.g, p.color.b).multiplyScalar(p.intensity * this.clona(p.position));
       FL.dir.value[n++] = dir;
     };
-    for (const s of this.spots) add(s, 1);
+    if (!this.meliKuzel) for (const s of this.spots) add(s, 1);
     if (this.ohen?.visible) add(this.ohen, 0);
     for (const p of this.pool) add(p, p.userData.pole || 0);
     for (; n < FOG_LAMPS; n++) {
@@ -725,10 +984,15 @@ export class Engine {
       W = this.rt.width,
       H = this.rt.height;
     u.tD.value = this.rt.depthTexture;
-    u.cO.value.copy(c.position);
+    u.cO.value.copy(this.oko ? this.okoCam.position : c.position);
     u.cR.value.copy(this.right).multiplyScalar(c.right - c.left);
     u.cU.value.copy(this.up).multiplyScalar(c.top - c.bottom);
     u.cD.value.copy(DIR).negate();
+    if (this.oko) {
+      u.cR.value.copy(this.U.vR.value);
+      u.cU.value.copy(this.U.vU.value);
+      u.cD.value.copy(this.U.vF.value);
+    }
     u.rng.value.set(c.near, c.far - c.near);
     u.fogCol.value.setHex(m.haze).multiplyScalar(1.15);
     u.dens.value = m.fog * (1 + this.wn);
@@ -739,7 +1003,7 @@ export class Engine {
     u.eye.value.copy(this.target);
     u.tP.value.copy(T.position);
     u.tN.value.copy(T.target.position).sub(T.position).normalize();
-    u.tC.value.set(T.color.r, T.color.g, T.color.b).multiplyScalar(T.visible ? T.intensity : 0);
+    u.tC.value.set(T.color.r, T.color.g, T.color.b).multiplyScalar(T.visible && !this.oko ? T.intensity : 0);
     u.tR.value = T.distance || 17;
     u.tS.value = this.torchStop;
     u.tA.value.set(Math.cos(T.angle), Math.cos(T.angle * (1 - T.penumbra)));
@@ -763,9 +1027,12 @@ export class Engine {
       c = this.cam;
     r.setRenderTarget(this.rt);
     r.clear();
-    r.render(this.scene, c);
+    r.render(this.scene, this.oko ? this.okoCam : c);
     r.shadowMap.autoUpdate = true;
-    const sz = new THREE.Vector4(c.right - c.left, c.top - c.bottom, 1, c.far - c.near);
+    this.drzPreklady();
+    const oko = this.oko,
+      T2 = oko ? 2 * Math.tan((oko.f * Math.PI) / 360) : 0,
+      sz = oko ? new THREE.Vector4(T2 * this.okoCam.aspect, T2, 1, 1) : new THREE.Vector4(c.right - c.left, c.top - c.bottom, 1, c.far - c.near);
     let u = this.pAO.uniforms;
     u.tD.value = this.rt.depthTexture;
     u.px.value.set(2 / W, 2 / H);
@@ -790,8 +1057,8 @@ export class Engine {
     u.sat.value = m.sat;
     u.warm.value = m.warm;
     u.cold.value = m.cold;
-    u.dT.value = 260 - c.near;
-    u.span.value = Math.max(22, (c.top - c.bottom) * 0.95);
+    u.dT.value = oko ? (oko.opar ?? 9) : 260 - c.near;
+    u.span.value = oko ? (oko.dal ?? 75) : Math.max(22, (c.top - c.bottom) * 0.95);
     this.flash = Math.max(0, this.flash - 0.08);
     u.flash.value = this.flash;
     this.q2(this.pMix, this.c1);

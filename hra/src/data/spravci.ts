@@ -81,7 +81,7 @@ export function zapisSpravce(vzhled: (kraj: string) => Look) {
 /** Pán kraje při prvním setkání: pozdrav, co řekne po dohodě, a když dohoda nebude. */
 export const SLOVO: Record<string, [string, string, string]> = {
   sever: ['Světlo? Dole jsme ho neviděli čtyřicet let. Nechybí nám.', 'Jen mi nech baterku. Ze zvyku.', 'Zhasni. Tady se mluví potmě.'],
-  stred: ['Příští stanice: tvůj konec. Výstup vpravo.', 'Převezmi grafikon. Zpoždění nestrpím.', 'Jízdenku! Nemáš? Tak pokutu.'],
+  stred: ['Kohoutek mám na čaj i na tebe. Který chceš?', 'Dobře. Budu dělat už jenom samovary.', 'Tak na tebe. Stůj rovně.'],
   povolzi: ['Volha je moje. I ta pod ledem.', 'Koupím si rybník. Ten aspoň neuteče.', 'Do vody s tebou. Nejdřív díru.'],
   ural: ['Člověk rezaví. Já jsem si vybral líp.', 'Dobře. Roztavím se až v penzi.', 'Měkký materiál. Překovat.'],
   zsibir: ['Zima? Neznám. Já hořím.', 'Tak já dohořím u moře.', 'Tobě je zima? To spravím.'],
@@ -93,5 +93,6 @@ export const SLOVO: Record<string, [string, string, string]> = {
   pobalti: ['Pst. Les poslouchá.', 'Dobře. Ale potichu.', 'Mluvíš moc.'],
   kavkaz: ['Sedni. Jez. Pak tě zabiju.', 'Host, který platí! Na tebe přípitek!', 'Nedojedl[|a] jsi. To se neodpouští.'],
   kazach: ['Odpočet začal. Deset. Devět. Nespěchej.', 'Start odložen. Natrvalo.', 'Tři. Dva.'],
-  asie: ['Všechno je na prodej. I ty.', 'To je cena! Plakal bych, kdybych uměl.', 'Málo. Pod cenou. Urážíš mě.']
+  asie: ['Všechno je na prodej. I ty.', 'To je cena! Plakal bych, kdybych uměl.', 'Málo. Pod cenou. Urážíš mě.'],
+  moskva: ['Příští stanice: tvůj konec. Výstup vpravo.', 'Převezmi grafikon. Zpoždění nestrpím.', 'Jízdenku! Nemáš? Tak pokutu.']
 };
