@@ -13,7 +13,7 @@ import { hk, fk } from './klice';
 import { Dvur } from './dvur';
 import { Fight } from './combat';
 import { DRUH } from '../data/nepratele';
-import { prizen, storm } from '../core/state';
+import { tuzsi, prizen, storm } from '../core/state';
 import { denVyprav } from './vyprava';
 import { denUmeni } from './umeni';
 import { S, City, Crew, add, mk, has, spend, take, mod, save, dayN, it, maxHp, clamp, stat, St, hour, kgOf, temp } from '../core/state';
@@ -1458,6 +1458,7 @@ export class Hra extends Dvur {
         out.set(i, (out.get(i) || 0) + n);
       };
     if (bezel && !jede && jeDomov(c)) N.push('Generátor stojí. Došel benzín');
+    if (dayN() % 28 === 1 && tuzsi()) N.push('Začíná zima. Bude tužší než ta loni');
     const g = c.stations.truhlik || 0;
     if (g) get('brambory', Math.round([0, 1, 2, 4][g] * P));
     denStavby(N);

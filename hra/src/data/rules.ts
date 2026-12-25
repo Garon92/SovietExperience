@@ -621,7 +621,7 @@ export const STATIONS: Station[] = [
     cs: 'Vysílačka',
     ic: 'radio',
     prop: 'vysilacka',
-    fx: ['ceny a zprávy z celé země', 'svolává nové lidi', 'obchodníci chodí až před dům'],
+    fx: ['hlasy uslyšíš o 430 km dál', 'stanici chytíš rychleji a přijde víc lidí', 'slyšíš půl Svazu a obchodníci chodí až před dům'],
     cost: [
       [
         ['elektronka', 3],

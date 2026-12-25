@@ -9,6 +9,7 @@ import { VYSTAVISTE } from '../data/moskva';
 import { MOSKVA, VEL, VSECHNY, VELKE } from '../data/hlasy';
 import type { Druh, StupenMoskvy, Velky } from '../data/hlasy';
 import { MALE } from '../data/hlasy-male';
+import { RECM } from '../data/kraft';
 import type { Maly } from '../data/hlasy-male';
 import { STANICE, xKraje } from '../data/radio';
 import { AUT } from '../data/auta';
@@ -268,6 +269,13 @@ function kandidati(H: HlasyS, kd: number): Kand[] {
   }
   return o;
 }
+/** Kolikrát radši se ozve ten, kdo dává věc, která hráči chybí do připnutého receptu. */
+function shani(): (vez: string[]) => number {
+  const r = S.pin && RECM[S.pin],
+    mam = (i: string) => [...S.inv, ...S.store].reduce((a, s) => a + (s.i === i ? s.n : 0), 0),
+    chce = new Set(r ? r.need.filter(q => mam(q[0]) < q[1]).map(q => q[0]) : []);
+  return vez => (vez.some(i => chce.has(i)) ? 2.4 : 1);
+}
 /** Malý hlas z některého města kolem: na skok, většinou tam, kde hráč ještě nebyl. */
 function maly(H: HlasyS, r: Rng, kd: number, od = 0, max = 1.3): string | null {
   const tu = kMestu(S.city),
@@ -304,7 +312,8 @@ function maly(H: HlasyS, r: Rng, kd: number, od = 0, max = 1.3): string | null {
           (!m.obd || m.obd.includes(obdobi())) &&
           !(m.id === 'mlade' && pes && kocka)
       ),
-    m = vaha(r, P(true).length ? P(true) : P(false), x => x.w ?? 1);
+    chci = shani(),
+    m = vaha(r, P(true).length ? P(true) : P(false), x => (x.w ?? 1) * chci(x.vez));
   if (!m) return null;
   // kdo má psa, tomu nabídnou kotě
   const j = m.id === 'mlade' && (pes || kocka) ? pes : !!m.jinak && r.ch(0.27);
@@ -318,7 +327,8 @@ export function vyberHlas(sl: 0 | 1 | 2): string | null {
     K = kandidati(H, kd),
     // kde už hráč hodně hlasů našel, odtud volá čím dál míň lidí a víc jich volá zdaleka
     tady = (x: Kand) => VELKE.filter(v => v.kraj === x.v.kraj && H.h[v.id]).length,
-    nov = (x: Kand) => (x.nov ? 2.2 : 1 / (1 + 0.35 * tady(x)));
+    chci = shani(),
+    nov = (x: Kand) => (x.nov ? 2.2 : 1 / (1 + 0.35 * tady(x))) * chci(x.v.vez);
   if (sl === 0) {
     // úplně první hlas je z rodného kraje a je to k němu kousek
     const prvni = VEL[MESTO[zacatek()].kraj + '0'];

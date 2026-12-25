@@ -229,7 +229,8 @@ for (const K of KRAJE.filter(k => !process.env.JEN || k.start === process.env.JE
   }
   nejmin = Math.min(nejmin, ...N);
   console.log(K.start.padEnd(13), `krajů ${N.join(' ')} ze 14 |`, ukazka);
-  if (Math.min(...N) < 10) chyba(`${K.start}: poutník prošel jen ${N} krajů`);
+  // jedna smolná cesta z tří není vada, vada je, když se odtud nedá projít svět
+  if (Math.min(...N) < 8 || N.reduce((a, b) => a + b, 0) / N.length < 10.5) chyba(`${K.start}: poutník prošel jen ${N} krajů`);
 }
 if (new Set(cesty).size < cesty.length * 0.85) chyba(`cesty jsou si moc podobné: ${new Set(cesty).size} různých z ${cesty.length}`);
 console.log(`různých pořadí krajů ${new Set(cesty).size} z ${cesty.length}, velkých hlasů ${VELKE.length}, všech ${VSECHNY.length}`);

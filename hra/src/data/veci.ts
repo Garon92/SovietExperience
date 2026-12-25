@@ -248,7 +248,7 @@ export const VECI: Item[] = [
   I('spacak', 'Spací pytel', 'nastroj', 1.8, 30, 1, { hint: 'spánek venku bez omrzlin' }),
   I('mapa', 'Vojenská mapa', 'nastroj', 0.1, 38, 2, { hint: 'ukáže celý kraj' }),
   I('kazeta', 'Kazeta', 'cennost', 0.05, 16, 2, { hint: 'do magneťáku, na každé něco jiného' }),
-  I('vysilacka', 'Ruční vysílačka', 'nastroj', 0.9, 64, 3, { zb: 'elektro', hint: 'ceny z okolí rovnou do ucha' }),
+  I('vysilacka', 'Ruční vysílačka', 'nastroj', 0.9, 64, 3, { zb: 'elektro', hint: 'hlasy i ceny rovnou do ucha' }),
   I('petrolejka', 'Petrolejka', 'nastroj', 0.9, 18, 1, { slot: 'svetlo', heat: 1, hint: 'svítí i hřeje, pije benzín' }),
   I('svarecka', 'Svářečka', 'nastroj', 6, 90, 3, { zb: 'elektro', hint: 'panty odřízne, ať je zámek jakýkoli' }),
   I('pila', 'Pila', 'nastroj', 0.9, 16, 0, { hint: 'z nábytku víc dřeva' }),

@@ -691,6 +691,7 @@ export interface Save {
   zak?: any[];
   trasy?: any[];
   /** opravené úseky kolejí a rozdělané práce v kraji */ trate?: string[];
+  /** projeté cesty mezi městy, každá jednou: 'a|b' podle abecedy */ pout?: string[];
   /** města, kde podle železničářů stojí v depu stará pára */ depa?: string[];
   prace?: { typ: string; k: string; do: number }[];
   /** koupená auta z nabídek, ať se neobjeví znovu */ koupA?: string[];
@@ -1213,6 +1214,8 @@ export const obdobi = (t = S.t) => Math.floor(((dayN(t) - 1) % 28) / 7),
     ['podzim', 'list']
   ];
 export const krajS = () => KRAJ[cityS()?.kraj || 'stred'] || KRAJ.stred;
+/** O kolik je letošní zima tužší než ta první: každý rok o kousek, nejvýš o deset stupňů. */
+export const tuzsi = (t = S.t) => (obdobi(t) === 0 ? Math.min(10, 1.5 * Math.floor((dayN(t) - 1) / 28)) : 0);
 /** Teplota bez vánice. Nikdy neskočí: přelom období trvá dva dny a výkyv jednoho dne přechází v druhý. */
 export const teplota = (t = S.t) => {
   const m = krajS().mraz,
@@ -1223,9 +1226,15 @@ export const teplota = (t = S.t) => {
     u = t / 1440 - 0.5,
     d = Math.floor(u),
     f = (u - d) ** 2 * (3 - 2 * (u - d)),
-    vykyv = Math.sin((d + 1) * 2.3) * (1 - f) + Math.sin((d + 2) * 2.3) * f;
+    vykyv = Math.sin((d + 1) * 2.3) * (1 - f) + Math.sin((d + 2) * 2.3) * f,
+    // sousední období se přidává pozvolna, i s tím, o kolik je ta která zima tužší
+    t2 = x < 1 ? t - 1440 : t + 1440;
   return (
-    m[o] * k + m[(o + (x < 1 ? 3 : 1)) % 4] * (1 - k) - (o === 0 && hacek('mraz') ? 8 : 0) + Math.cos(((hour(t) - 14) / 24) * 6.283) * 6 + vykyv * 4
+    (m[o] - tuzsi(t)) * k +
+    (m[(o + (x < 1 ? 3 : 1)) % 4] - (k < 1 ? tuzsi(t2) : 0)) * (1 - k) -
+    (o === 0 && hacek('mraz') ? 8 : 0) +
+    Math.cos(((hour(t) - 14) / 24) * 6.283) * 6 +
+    vykyv * 4
   );
 };
 /** Od kolika hodin ten den řádí vánice (trvá pět hodin), nebo −1. Přijde, jen když je po celou dobu kolem nuly nebo míň. */

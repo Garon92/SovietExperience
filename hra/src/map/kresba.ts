@@ -408,6 +408,20 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
       x.lineWidth = 1.1 * px;
       x.stroke(T.kol);
       x.globalCompositeOperation = 'lighter';
+      // kudy hráč putoval: tenká teplá stopa mezi městy
+      for (const k of S.pout || []) {
+        const [a, b] = k.split('|').map(bod);
+        if (!a || !b) continue;
+        x.beginPath();
+        x.moveTo(a[0], a[1]);
+        x.quadraticCurveTo((a[0] + b[0]) / 2 + (b[1] - a[1]) * 0.07, (a[1] + b[1]) / 2 - (b[0] - a[0]) * 0.07, b[0], b[1]);
+        x.strokeStyle = 'rgba(255,150,60,.07)';
+        x.lineWidth = 6 * px;
+        x.stroke();
+        x.strokeStyle = 'rgba(255,196,128,.34)';
+        x.lineWidth = 1.2 * px;
+        x.stroke();
+      }
       // opravené koleje svítí
       const op = S.trate || [];
       for (const k of op) {

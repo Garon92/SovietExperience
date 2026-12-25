@@ -21,7 +21,8 @@ import { audio } from '../audio/audio';
 
 const vysilac = () => !!S.moc?.st.some(q => q.id === 'vysilac' && q.hotovo);
 /** Z čeho se dá poslouchat: doma stojí přijímač na kličku od začátku, jinde rádio z batohu a na cestě to v autě. */
-export const prijimac = (G: Hra) => G.isHome() || has(S.inv, 'radio') > 0 || (!G.floor && autaTu().some(a => a.up.includes('radio')));
+export const prijimac = (G: Hra) =>
+  G.isHome() || has(S.inv, 'radio') > 0 || has(S.inv, 'vysilacka') > 0 || (!G.floor && autaTu().some(a => a.up.includes('radio')));
 export const prehravac = (G: Hra) => has(S.inv, 'magnetofon') > 0 || (G.isHome() && has(S.store, 'magnetofon') > 0);
 /** Dům, kde se musí mlčet: rádio by hráče prozradilo. */
 export const tichyDum = (G: Hra) => !!G.floor && !G.isHome() && G.house(G.floor.b.id, G.floor.sec).rules.includes('ticho');

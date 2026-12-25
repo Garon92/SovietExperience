@@ -1,5 +1,27 @@
 // Doprava: čím, jak dlouho a za co se dostaneš jinam. Cesta, palivo, zima, nebezpečí, opravy aut a tratí.
-import { pan, S, take, mod, um, it, dayN, stat, cityS, kg, maxKg, clamp, obdobi, maxHp, val, maJm, prizen, hacek, mrazV, sviti } from '../core/state';
+import {
+  pan,
+  S,
+  take,
+  mod,
+  um,
+  it,
+  dayN,
+  stat,
+  cityS,
+  kg,
+  maxKg,
+  clamp,
+  obdobi,
+  maxHp,
+  val,
+  maJm,
+  prizen,
+  hacek,
+  tuzsi,
+  mrazV,
+  sviti
+} from '../core/state';
 import { palivoV, cestaV, mrazMotoru, nemocV, trhZavren } from './vliv';
 import { KRAJ } from '../data/kraje';
 import { dejUc } from './ucinky';
@@ -372,7 +394,7 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
     jidlo = Math.ceil(den * 2 * lidi * (1 + mod('eat') / 100) * (um('varCesta') ? 0.5 : 1) * (poRuce('udice') ? 0.8 : 1) * tajga - 0.35),
     mam = [...S.inv, ...S.store, ...(auto?.nak || [])].filter(s => it(s).food).reduce((a, s) => a + s.n, 0);
   // zima: nejhorší konec, noc a vítr, proti tomu oblečení a auto
-  const m0 = Math.min(K[0].mraz[o], K[1].mraz[o]) - (den > 0.6 ? 7 : 3) - (o === 0 && hacek('mraz') ? 8 : 0),
+  const m0 = Math.min(K[0].mraz[o], K[1].mraz[o]) - (den > 0.6 ? 7 : 3) - (o === 0 && hacek('mraz') ? 8 : 0) - tuzsi(),
     mraz = Math.round(m0 < 16 ? 16 - (16 - m0) * mrazV() : m0),
     topi = d ? d.teplo + (auto!.up.includes('kamna') ? 14 : 0) : (poRuce('spacak') ? 9 : 0) + (poRuce('varic') ? 6 : 0) + (poRuce('zapalky') ? 5 : 0),
     zima = Math.max(0, Math.round(16 - mraz - mod('heat') - topi));

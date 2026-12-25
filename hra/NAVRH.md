@@ -49,7 +49,7 @@ Tlačítko, které zrovna nejde, vždycky řekne proč. Co se nedá vzít zpátk
 
 ### Pět směrů
 
-Lístky v rohu jsou vždycky z různých směrů, z každého jeden další krok: **dvůr, domov, lidé, svět, moc.** Kdo nechce stavět, má pořád co dělat. Každý lístek umí hráče dovést na místo pravým tlačítkem a nikdy nechce nic, co v tom městě zrovna nejde. Splní se i to, co hráč udělá dřív, než na to přijde řada. Když chybí materiál, lístek napíše který a dovede k nejbližšímu zdroji: k nábytku, který jde rozebrat, k haldě, suti nebo stromu, ke skříni, kde ta věc bývá, nebo do cizího vchodu. Co poblíž není, u toho zápisník ukáže, kde se to shání. Co hráč shání na úkol, to se po pár marných skříních opravdu najde, ale jen tam, kde to bývá. Když už stroj z úkolu stojí a nejede, lístek řekne, na čem to vázne, a ukáže ho. K „volnému“ bytu vede jen tam, kde nikdo nebydlí; když je v něm havěť, řekne to předem.
+Lístky v rohu jsou vždycky z různých směrů, z každého jeden další krok: **zakladatel, světlonoš, konstruktér, obchodník a Moskva.** Kdo nechce stavět, má pořád co dělat. Každý lístek umí hráče dovést na místo pravým tlačítkem a nikdy nechce nic, co v tom městě zrovna nejde. Splní se i to, co hráč udělá dřív, než na to přijde řada. Když chybí materiál, lístek napíše který a dovede k nejbližšímu zdroji: k nábytku, který jde rozebrat, k haldě, suti nebo stromu, ke skříni, kde ta věc bývá, nebo do cizího vchodu. Co poblíž není, u toho zápisník ukáže, kde se to shání. Co hráč shání na úkol, to se po pár marných skříních opravdu najde, ale jen tam, kde to bývá. Když už stroj z úkolu stojí a nejede, lístek řekne, na čem to vázne, a ukáže ho. K „volnému“ bytu vede jen tam, kde nikdo nebydlí; když je v něm havěť, řekne to předem.
 
 ## 2. Rádio a hlasy
 
@@ -326,7 +326,7 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 - **Proud:** uhlí, nafta, voda, vítr. Každý zdroj má slabinu (mráz, zásoby, led, bezvětří).
 - **Kouř** z pecí a kotlů přivede až o čtyři nájezdníky víc.
 - **Lidé u strojů:** mistr zrychlí linku, plán závodu se dá splnit, nebo přikrášlit a doufat.
-- **Dvory v jiných městech** jedou dál i bez tebe, trasy mezi nimi vozí ze skladu do skladu. Bez hlídky je někdo vybere.
+- **Dvory v jiných městech** jedou dál i bez tebe, trasy mezi nimi vozí ze skladu do skladu. Nájezdy chodí jen tam, kde hráč bydlí.
 - **Raketa:** deset dílů, družice a čtyřicet nafty na jeden start. Pět družic, každá má pět stupňů.
 - **Terén:** rypadlo po sobě nechává jámu, strom jde pokácet na dřevo a stavba harampádí uklidí. Co stavbě opravdu překáží, řekne jménem.
 - **Pás se natočí sám** podle toho, odkud a kam vede. Když v něm kus chybí, bliká to na místě.
@@ -412,14 +412,14 @@ Hraje sedm stylů robotů: opatrný, rváč, kupec, stavitel, náhodný, poutní
 | Schopnost, která nic nedělá | žádná | žádná |
 | Všechny situace a volby | bez vady | 250 a 619 |
 
-**Svět tvrdne s hráčem.** Každé ráno se k nebezpečí města přičte kousek podle úrovně, takže ani domovské město nezevšední. Místa, která jsou zlá sama od sebe, tvrdnou míň. Ceny, kořist a odměny se tím nemění. Soupeři sílí i s každým dnem, ale jen tak rychle, jak hráč stíhá: kdo se opozdí, má kudy je dohnat.
+**Svět má pevnou sílu.** Místa netvrdnou s úrovní hráče, každé je tak zlé, jak je (viz „Jak je kde zle“). Horní konec drží velkoměsto, páni krajů, pětiletky, které s každou splněnou rostou, a zimy: každý další rok je zima o 1,5 °C tužší, nejvýš o deset stupňů.
 
 Robot nepozná zábavu. Proto má dojem člověka, který hru dohraje, přednost před čísly.
 
 ## 16. Technika
 
 - **Kód:** TypeScript rozdělený na moduly, formátuje ho Prettier, jména jsou česky.
-- **Uložené hry:** staré se převedou bez ztráty. Hra se zálohuje sama a jde uložit do souboru i načíst, třeba při přesunu na jiný počítač. Nová hra tu starou nepřepíše, odloží ji stranou.
+- **Uložené hry:** hra z verze 1 zůstane uložená stranou, ve 2.0 se začíná znovu. Hra se zálohuje sama a jde uložit do souboru i načíst, třeba při přesunu na jiný počítač. Nová hra tu starou nepřepíše, odloží ji stranou.
 - **Den celého Svazu** se spočítá za 5 ms, takže se obraz nezasekne.
 - **Kontroly:** typy, věci a recepty, materiál z ničeho, peníze, stálé trasy, výroba, ekonomika, schopnosti, počasí, modely postav, roboti, náhodné klikání a průchod začátkem hry opravdovými kliky. Zvlášť se zkouší, že každá adresa, lístek, přání i první cíle jdou splnit ve všech městech, že se dá dojít všude, kde něco leží nebo někdo stojí, i na dvůr zastavěný stroji, a že se každé okno vejde na obrazovku.
 - **Soubory s obsahem příhod** jsou označené, aby si hráč v kódu nic neprozradil omylem.

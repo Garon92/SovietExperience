@@ -61,7 +61,10 @@ export function prestup(G: Hra, id: string, od: number) {
   zapisTok(G);
   c.left = od;
   c.sklad = S.store;
-  const nov = !S.cities[id];
+  const nov = !S.cities[id],
+    usek = [kMestu(S.city), kMestu(id)].sort();
+  // po mapě zůstane vidět, kudy hráč putoval
+  if (usek[0] !== usek[1] && !(S.pout ||= []).includes(usek.join('|'))) S.pout.push(usek.join('|'));
   odjelH();
   if (nov) S.cities[id] = nove(id);
   S.city = id;

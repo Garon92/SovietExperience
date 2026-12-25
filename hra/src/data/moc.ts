@@ -357,7 +357,7 @@ export const STAVBY5: Stavba5[] = [
     cs: 'Kosmodrom',
     ic: 'raketa',
     t: 'Družice ukáže celou zemi. A ona uvidí tvoje světla.',
-    kde: 'svítící město, odkud se létalo',
+    kde: 'svítící město, které stavělo pro vesmír',
     smi: m => m.tags.includes('vesmir'),
     f: [
       ['Rampa', co('cement:80 ocel:60 plat:8'), 2],

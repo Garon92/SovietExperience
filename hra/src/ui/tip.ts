@@ -741,7 +741,7 @@ const znacka: Say = (e, t) => {
     bed: ['Postel', 'Vyspat se nebo počkat.'],
     set: ['Zabydlet se tady', 'Tvůj domov: postel, sklad a dvůr.'],
     ponk: ['Dílna', 'Výroba a vylepšování výbavy.'],
-    vys: ['Vysílačka', 'Mapa země a cesty do dalších měst.'],
+    vys: ['Rádio', 'Poslechnout si, kdo dneska volá.'],
     sici: ['Šicí stroj', 'Oděv, batohy a záplaty.'],
     vch: ['Celý vchod', 'Schránky, sklep a co se dá s domem udělat.'],
     mezera: ['Chybí pás', 'Tady se to přetrhlo a nic neprojede.']

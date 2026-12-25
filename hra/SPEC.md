@@ -36,7 +36,7 @@ Když Chrome není na obvyklém místě, řekne cestu k němu proměnná `CHROME
 - Jedna jednotka je metr, Y míří nahoru, +X na východ, +Z na jih. Postavy s natočením 0 hledí k +Z.
 - Ulice i patro domu mají stejné rozhraní `Level`: jedno hledání cesty, jedna viditelnost, jeden boj.
 - Všechno náhodné ve světě jde přes `rng(seed)`, stejné číslo dá stejné město. Uložené hry na tom stojí: pořadí tahů v generátoru se nesmí měnit, nové věci se přidávají na konec.
-- Verze uložené hry je v `Save.v`, převod ze starších v `srovnej()`.
+- Verze uložené hry je v `Save.v`. Hru ze starší verze `srovnej()` nenačte, zůstane uložená stranou.
 - Texty pro hráče: nejvýš osm slov v okně, dvanáct v rozhovoru. Rod podle postavy řeší `[muž|žena]` a `{muž|žena}`.
 - Formát hlídá Prettier (`.prettierrc.json`).
 - Vzhled: špinavé malované barvy, teplé světlo znamená člověka, studené blikání nájemníka. Žádní vůdci, žádná propaganda.

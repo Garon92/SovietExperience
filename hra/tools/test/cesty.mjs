@@ -69,6 +69,8 @@ try {
     for (;;) {
       await p.wait(120);
       s = await stav();
+      // nová úroveň se ukáže sama a čeká na hráče
+      if (s.cur === 'level') await p.eval('se.G.ui.close(),1');
       if (s.pri) {
         const t1 = Date.now(),
           tx =
@@ -98,7 +100,8 @@ try {
       continue;
     }
     // zprávy, brána nebo mýto po příjezdu: zavřít a podívat se, jestli je hra v pořádku
-    for (let q = 0; q < 14; q++) {
+    // první příjezd do velkoměsta je delší scéna, na tu se počká
+    for (let q = 0; q < 14 || (q < 75 && (s = await stav()).scena); q++) {
       await p.wait(400);
       await p.eval(
         `(()=>{const w=document.querySelector('.pri');if(w){const b=w.querySelector('[data-e]')||w.querySelector('[data-v]:not([data-off])');b&&b.click();return 1}if(se.G.ui.cur)se.G.ui.close();return 0})()`
