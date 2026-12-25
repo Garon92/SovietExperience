@@ -393,6 +393,8 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
     const uk = ukolOd(c.id)!;
     S.ukoly = S.ukoly!.filter(x => x !== uk);
     const r = splnPrani(G, c);
+    // kdo se dozvěděl to nejhorší, neděkuje a nechlubí se
+    if (uk.zle) return { t: veta('Já to tušil{|a}. Aspoň vím, kde je. Vezmi si to, bylo to pro něj.', f), got: r.got, ev: 'dar', ok: true };
     audio.sfx('loot_rare');
     return { ...r, ev: 'dar', ok: true };
   }

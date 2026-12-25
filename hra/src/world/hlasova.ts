@@ -417,7 +417,8 @@ export const SEVERNI: Record<string, DefH> = {
     m.vec('vagon_cisterna', 46, 32, 0.32, { broken: true });
     klic(m, 48, 37);
     m.vec('kamaz', 62, 27, 0.7, { broken: true });
-    m.sp.blob(44, 37, 7, 3, 200);
+    // vyteklá nafta: tmavá, ale nezáří
+    m.sp.blob(44, 37, 7, 3, 86);
     m.pas('kukurice', 20, 16, 84, 16, 5);
     m.pas('kukurice', 20, 20, 40, 20, 5);
     m.pas('slunecnice', 62, 46, 86, 46, 5);

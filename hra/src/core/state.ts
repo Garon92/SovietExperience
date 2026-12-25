@@ -199,6 +199,7 @@ export interface Ukol {
   od: number;
   do?: number;
   /** hotovo, člověk přijde poděkovat */ hot?: 1;
+  /** hledaný člověk nežije */ zle?: 1;
 }
 export interface City {
   id: string;
@@ -660,6 +661,7 @@ export interface Save {
   neklid?: NeklidS;
   /** kolikrát už hráč viděl který pohled z očí: napoprvé trvá déle */ oci?: Record<string, number>;
   /** který pohled z očí byl poslední: dvakrát po sobě se neukáže */ ociP?: string;
+  /** a kdy to bylo */ ociT?: number;
   /** kraje, kam už hráč přijel vlakem */ vlakK?: string[];
   /** město, kde má hráč hlavní domov */ dom?: string;
   mapy?: string[];

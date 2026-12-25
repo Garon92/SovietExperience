@@ -1837,12 +1837,14 @@ export class Ui extends Panels implements UI {
       ok = r() * 10 < 3.2 + S.a.roz * 0.9 || !!this.G.house(F.b.id, F.sec).rung?.[d.id];
     if (!ok) return ['search', 'nic neslyšíš'];
     if (!al) return ['quiet', 'ticho'];
+    // bez proudu televize nehraje, slyšet je jen člověk
+    const tv = this.G.maProud(F.b.id);
     return (
       (
         {
-          najemnik: ['tv', 'hraje televize'],
-          najemnice: ['tv', 'hraje televize'],
-          dva: ['tv', 'televize a kroky'],
+          najemnik: tv ? ['tv', 'hraje televize'] : ['people', 'někdo kašle'],
+          najemnice: tv ? ['tv', 'hraje televize'] : ['people', 'cinkla lžička'],
+          dva: tv ? ['tv', 'televize a kroky'] : ['people', 'tichý hovor'],
           domovnik: ['skull', 'těžké kroky'],
           lide: ['people', 'hlasy'],
           lupici: ['threat', 'šramot'],
@@ -1918,7 +1920,7 @@ export class Ui extends Panels implements UI {
     audio.sfx('clank', { vol: 0.6 });
     this.wn.className = 'on dim';
     const e = el(
-      `<div style="text-align:center;pointer-events:auto"><h2 style="font-size:26px;color:var(--t1);margin-bottom:18px;text-shadow:0 2px 6px #000">DOMOVNÍ ŘÁD · ${(this.G.floor ? jmenoDomu(this.G.floor.b) : 'Dům ' + no).toUpperCase()}</h2><div class="sg big" style="justify-content:center;gap:16px;flex-wrap:wrap">${h.rules.map(r => `<div class="en">${ic(RULES[r].ic)}${RULES[r].cs}<small>${RULES[r].how}</small></div>`).join('')}</div><div class="mono" style="color:var(--t2);margin:20px 0 14px;font-size:17px">Dodržuj ho a nájemníci tě nechají být.</div><button class="bt" style="margin:0 auto;min-width:180px">Rozumím</button></div>`
+      `<div style="text-align:center;pointer-events:auto"><h2 style="font-size:26px;color:var(--t1);margin-bottom:18px;text-shadow:0 2px 6px #000">DOMOVNÍ ŘÁD · ${(this.G.floor ? jmenoDomu(this.G.floor.b, this.G.floor.sec) : 'Dům ' + no).toUpperCase()}</h2><div class="sg big" style="justify-content:center;gap:16px;flex-wrap:wrap">${h.rules.map(r => `<div class="en">${ic(RULES[r].ic)}${RULES[r].cs}<small>${RULES[r].how}</small></div>`).join('')}</div><div class="mono" style="color:var(--t2);margin:20px 0 14px;font-size:17px">Dodržuj ho a nájemníci tě nechají být.</div><button class="bt" style="margin:0 auto;min-width:180px">Rozumím</button></div>`
     );
     this.wn.append(e);
     e.querySelector('button')!.addEventListener('click', () => this.close());

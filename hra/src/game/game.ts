@@ -947,6 +947,18 @@ export class Game {
     ]);
     this.view.proud(id => moje.has(id) || (navic ? navic.has(id) : !!this.city.sviti || !!this.city.blds[id].sv));
   }
+  /** Jde v domě proud? Podle stejného pravidla svítí okna. */
+  maProud(b: number) {
+    const B = this.city.blds[b],
+      sem = (k: string) => +k.split('/')[0] === b;
+    return !!(
+      this.city.sviti ||
+      B.sv ||
+      B.stav?.k.some(Boolean) ||
+      this.c.own.some(sem) ||
+      Object.keys(this.c.houses).some(k => sem(k) && this.c.houses[k].el)
+    );
+  }
   windows() {
     return oken(this.c);
   }

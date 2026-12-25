@@ -102,6 +102,7 @@ export const vUkolech = {
             x < 0.4 ? 'hrob' : x < 0.75 ? 'heart' : 'note',
             x < 0.4 ? -1 : 1
           );
+          if (x < 0.4) u.zle = 1;
           if (x < 0.75 && x >= 0.4) povest('m', 4);
         }
         splnen(G, u);

@@ -495,6 +495,8 @@ export function podDomy(m: Stavitel) {
     if (o) podDomem(m, b, o);
   }
 }
+/** Spálená zem, která nezáří: záření začíná až nad 89, viz Game.rad(). */
+const JEN_SPALENE = 86;
 function podDomem(m: Stavitel, b: Bld, o: NonNullable<ReturnType<typeof osudDomu>>) {
   const r = rng(hash(b.seed + '/pod')),
     tw = b.tpl[o.s].rows[0].length;
@@ -521,7 +523,7 @@ function podDomem(m: Stavitel, b: Bld, o: NonNullable<ReturnType<typeof osudDomu
     };
   if (o.d === 'otevreny' || o.d === 'zasah' || o.d === 'panel') {
     const [x, z] = kam(um, 2.4);
-    m.sp.blob(x, z, o.d === 'otevreny' ? 5 : 3.4, 3, 210);
+    m.sp.blob(x, z, o.d === 'otevreny' ? 5 : 3.4, 3, JEN_SPALENE);
     if (o.d === 'otevreny') dej('sut_velka', um, 2.6, 3.4);
     dej('panel_lezi', um + r.f(-1.5, 1.5), o.d === 'otevreny' ? 5.6 : 2, 2.2, r.ch(0.4) ? PI / 2 : 0);
     if (o.d !== 'panel' && r.ch(0.7)) dej(r.pick(['ohen_nabytek', 'zavazadla', 'barikada']), um + r.f(-3, 3), 7, 2.6);
@@ -532,7 +534,7 @@ function podDomem(m: Stavitel, b: Bld, o: NonNullable<ReturnType<typeof osudDomu
   } else if (o.d === 'ledopad') zavri(1, 1);
   else if (o.d === 'pozar') {
     const [x, z] = kam(um, 1.5);
-    m.sp.blob(x, z, 3.6, 3, 170);
+    m.sp.blob(x, z, 3.6, 3, JEN_SPALENE);
     if (r.ch(0.6)) dej('ohen_nabytek', um, 4, 2.2);
   }
 }

@@ -56,9 +56,17 @@ export const vOcich = () => !!bezi;
 /** Pohled hned skončí (boj, konec hry). */
 export const zavriOci = () => bezi?.(true);
 
-/** Ukázal by se teď tenhle pohled? Vzácná chvíle nesmí přijít dvakrát po sobě stejná. */
+/** Ukázal by se teď tenhle pohled? Vzácná chvíle nesmí přijít dvakrát po sobě stejná; výhled z věže a to, co je déle než tři dny, ano. */
 export const smiOci = (G: Game, k: Pohled) =>
-  !SPD.sim && volby.oci && !bezi && !G.e.film && !!G.me && !G.rd && G.mode !== 'boj' && G.mode !== 'konec' && S.ociP !== k;
+  !SPD.sim &&
+  volby.oci &&
+  !bezi &&
+  !G.e.film &&
+  !!G.me &&
+  !G.rd &&
+  G.mode !== 'boj' &&
+  G.mode !== 'konec' &&
+  (S.ociP !== k || k === 'vez' || S.t - (S.ociT ?? S.t) > 4320);
 /** Na chvíli jsou hodiny jinde: světlo, hvězdy i počasí se počítají pro čas pohledu. */
 function vCase<T>(o: VolbyPohledu, f: () => T): T {
   if (o.cas === undefined) return f();
@@ -83,6 +91,7 @@ export async function zOci(G: Game, k: Pohled, o: VolbyPohledu = {}): Promise<bo
   if (!z) return false;
   const n = ((S.oci ||= {})[k] = (S.oci[k] || 0) + 1);
   S.ociP = k;
+  S.ociT = S.t;
   await promitni(G, k, z, o, n > 1);
   return true;
 }

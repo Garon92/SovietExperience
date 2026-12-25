@@ -17,7 +17,7 @@ import { prijimac } from './radio';
 import { objednany, Npc } from './people';
 import { podoba } from './podoba';
 import { SPD, Unit } from './units';
-import { bylLek, rozsvit, stin, zachvej, zhasinej } from './strach';
+import { bylLek, smiLek, rozsvit, stin, zachvej, zhasinej } from './strach';
 import type { Kdo } from './rezie';
 
 type V = Velky & { maly?: Maly };
@@ -327,6 +327,7 @@ const LEKNI: Record<Lek, (G: Hra, v: V, sp: { x: number; z: number }) => number>
   }
 };
 function lekni(G: Hra, v: V, sp: { x: number; z: number }) {
+  if (!smiLek()) return;
   G.c.met[zn(v.id, 'lek')] = 1;
   bylLek();
   if (hraje) audio.vlna(null);

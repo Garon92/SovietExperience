@@ -1538,13 +1538,13 @@ export class Hra extends Dvur {
         por: d.c.por,
         known: true,
         goods: [],
-        line: veta('Klepu. Doufám, že nebudím{|}. Je to hotové, slyšel{|a} jsem.', d.c.f)
+        line: d.u.zle ? 'Tak co? Našla se nějaká stopa?' : veta('Doufám, že nebudím. Je to hotové, slyšel{|a} jsem.', d.c.f)
       });
-      const p = this.floor ? this.volnePole(3) : null;
+      const p = this.uDveri();
       if (p) {
         this.npc(n, p, this.units, this.me.y);
         this.look2();
-        this.ui.toast(d.c.name.split(' ')[0] + ' klepe na dveře', 'door', 1);
+        this.ui.toast(`${d.c.name.split(' ')[0]} klepe. Pouštíš ${d.c.f ? 'ji' : 'ho'} dál`, 'door', 1);
         return;
       }
     }
@@ -1560,6 +1560,22 @@ export class Hra extends Dvur {
     this.look2();
   }
   /** Volné místo pár kroků od hráče. */
+  /** Místo co nejblíž domovním dveřím, kam je z postele vidět: tam zůstane stát ranní návštěva. */
+  private uDveri(): P2 | null {
+    const F = this.floor,
+      d = F?.lvl.doors.find(d => d.kind === 'byt' && d.flat === this.c.base.flat),
+      ja: P2 = [this.me.x, this.me.z];
+    if (!F || !d) return F ? this.volnePole(3) : null;
+    let p: P2 | null = null,
+      q = 1e9;
+    for (let z = ja[1] - 12; z <= ja[1] + 12; z++)
+      for (let x = ja[0] - 12; x <= ja[0] + 12; x++) {
+        if (F.room(x, z)?.flat !== d.flat || !F.lvl.free(x, z) || this.occu(x, z) || Math.hypot(x - ja[0], z - ja[1]) < 2) continue;
+        const l = Math.abs(Math.hypot(x - d.x, z - d.z) - 1.5);
+        if (l < q && F.lvl.los(ja, [x, z])) ((p = [x, z]), (q = l));
+      }
+    return p || this.volnePole(3);
+  }
   volnePole(r0 = 2): P2 | null {
     for (let r = r0; r < 7; r++)
       for (let a = -r; a <= r; a++)
