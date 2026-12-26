@@ -285,6 +285,7 @@ export class Fight {
     const pan = this.foes.some(u => u.foe!.id.startsWith('sef_'));
     if (pan) audio.sfx('gong', { vol: 0.7 });
     audio.scene('combat', { danger: clamp(this.foes.length * 0.25, 0.2, 1), sef: pan });
+    G.ui.odsun('boj');
     G.ui.close();
     G.ui.combat(true);
     G.moodNow(0.7);
@@ -422,7 +423,15 @@ export class Fight {
     if (this.cd) this.cd--;
     this.join();
     this.calc();
+    this.G.look2();
     this.G.ui.combat(true);
+    // zbyl jen někdo ve tmě: hráč má vědět, proč boj neskončil
+    const N = this.foes.length;
+    if (N && !this.used.has('tma') && !this.foes.some(u => u.vis)) {
+      this.used.add('tma');
+      const f = this.foes[0];
+      this.G.ui.toast(N === 1 ? (f.name || f.foe!.cs) + ' je mimo dohled' : `Mimo dohled: ${N}×`, 'ear', -1);
+    }
   }
   occ = (x: number, z: number) => this.G.units.some(u => u.st !== 'mrtvy' && u.x === x && u.z === z);
   /** Parťák, se kterým se dá prohodit místo. Kdo leží u kulometu, ten se nehne. */
@@ -1732,8 +1741,12 @@ export class Fight {
           continue;
         }
         if (!p?.length || ap < 1) return;
+        // nehoní nikoho do tmy: drží se nablízku a počká, až přijdou. Na střelce si dojde.
+        const odMe = Math.hypot(p[0][0] - G.me.x, p[0][1] - G.me.z);
+        if (r > 3 && odMe > (f.foe!.ai === 'strelec' || f.foe!.ai === 'odstrel' ? 14 : 8) && odMe > u.dist(G.me)) return;
         ap -= p[0][0] !== u.x && p[0][1] !== u.z ? 1.4 : 1;
         await this.krok(u, p[0]);
+        G.look2();
       }
     }
   }
@@ -1768,7 +1781,8 @@ export class Fight {
     }
     const o = u.spd;
     u.spd = Math.max(o * 2.1, 4.6);
-    u.vis = G.sees(u);
+    // kdo ze tmy zrovna vychází, ten je vidět už od prvního kroku
+    u.vis = G.sees(u) || G.sees({ x: s[0], z: s[1] });
     u.goto([s]);
     let q = 0;
     while (u.path.length && q++ < 90) await wait(u.vis ? 16 : 1);
@@ -1851,7 +1865,7 @@ export class Fight {
     if (this.klid) this.klid--;
     G.pass(1);
     if (S.hp <= 0 || this.over) return;
-    this.far = this.foes.some(u => u.dist(me) < 12 && G.lvl.los([u.x, u.z], [me.x, me.z])) ? 0 : this.far + 1;
+    this.far = this.foes.some(u => [me, ...this.mates].some(c => u.dist(c) < 12 && G.lvl.los([u.x, u.z], [c.x, c.z]))) ? 0 : this.far + 1;
     if (this.far >= 2) return this.end('Setřásl jsi je');
     if (this.marnost()) return this.end('Nemůžou k tobě');
     this.mine();

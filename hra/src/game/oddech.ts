@@ -4,6 +4,8 @@ import { SPD } from './units';
 const SAMA = ['event', 'news', 'captured', 'level', 'rules', 'pohled'];
 /** Jak dlouho je pak klid (skutečné milisekundy). */
 export const KLID = 12000;
+/** Co hráč musí stihnout přečíst: svět i jeho postava zatím počkají a okno smí zavřít jen on. */
+export const cteSe = (k: string) => k === 'news' || k === 'captured' || k === 'level';
 let zhaslo = -1e9;
 /** Zavřelo se okno `k`. */
 export function zavreno(k: string) {

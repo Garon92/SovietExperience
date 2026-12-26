@@ -19,7 +19,7 @@ export const BOJCSS = `
 .ub{position:relative;width:62px;height:62px;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:25px;color:var(--zar2);background:linear-gradient(#ffffff10,#0004),var(--p3);box-shadow:inset 0 0 0 1px var(--l3),0 2px 6px #0009}.ub em{font:normal 11px 'PT Sans Narrow';color:var(--t2);white-space:nowrap;max-width:60px;overflow:hidden;text-overflow:ellipsis}.ub b{position:absolute;right:3px;top:2px;font:12px 'Russo One';font-weight:400;color:var(--t1)}.ub i{position:absolute;left:4px;top:2px;font:normal 11px 'Russo One';color:var(--t3)}.ub:hover:not(.off){background:#4c4538;color:var(--t0)}.ub.off{opacity:.42}.ub.cls{color:var(--t1);box-shadow:inset 0 0 0 2px #b8892e,0 2px 6px #0009}.ub.rad{color:#ffb79a;box-shadow:inset 0 0 0 2px #a3452e,0 2px 6px #0009}
 .ubs{display:flex;gap:6px;flex-wrap:wrap;max-width:min(560px,60vw)}.cbx .it.s{width:62px;height:62px}.cbx .it.s.sel{outline:3px solid #ffb35a}
 .apx{max-width:none;flex-direction:column;align-items:center;gap:5px;flex-wrap:nowrap}.apx>div{display:flex;gap:4px;flex-wrap:wrap;max-width:118px;justify-content:center}.apx b{font:22px 'Russo One';font-weight:400;color:var(--zar2)}
-.fm .fxm{display:flex;justify-content:center;gap:2px;font-size:15px;filter:drop-shadow(0 1px 2px #000);margin-top:3px}.fm .fxm:empty{display:none}
+.fm .fxm{display:flex;justify-content:center;gap:2px;font-size:15px;filter:drop-shadow(0 1px 2px #000);margin-top:3px}.fm .fxm:empty{display:none}.fm .slys{display:none}.fm.tma>b,.fm.tma>i,.fm.tma>.fxm{display:none}.fm.tma .slys{display:block;font-size:26px;color:#ff8a6a;filter:drop-shadow(0 0 5px #000);animation:slys 1.6s ease-in-out infinite}.fm.tma .slys b{font-size:15px;color:#ffb99a}@keyframes slys{50%{opacity:.45;transform:scale(.9)}}.fc.nevid{opacity:.72}.fc.nevid .pc{color:#ff8a6a}#ui.boj .ptr[data-k=skull] i{cursor:pointer}
 .trn small{font:14px 'PT Mono';letter-spacing:0;margin-left:9px;opacity:.75}
 #ui.miri #cb .haz{display:block}.haz{display:none;position:absolute;left:50%;bottom:118px;transform:translateX(-50%);padding:6px 16px;border-radius:3px;font:16px 'PT Mono';background:#0b0b08e6;color:var(--zar2);box-shadow:0 0 0 1px #c9963a}
 @media(max-width:900px){.fc .fi{width:120px}.ub{width:50px;height:50px;font-size:20px}.prt .ib{width:44px;height:50px}.cbb{flex-wrap:wrap}.cbx{min-height:0}}
@@ -100,7 +100,7 @@ export function boj(ui: Ui, on: boolean) {
   const karta = (u: Unit, i: number) => {
     const c = F.my ? F.chance(u) : 0,
       [a, b] = c ? F.odhad(u) : [0, 0];
-    return `<button class="fc ${F.tgt === u ? 'act' : ''} ${cil === u ? 'cil' : ''} ${u.foe!.boss ? 'sef' : u.elite ? 'elt' : ''}" data-a="f:${i}">${por(porFoe(u.foe!, u.a.look), true)}<div class="fi"><div class="fn">${u.name || u.foe!.cs}</div><div class="hp"><i style="width:${(u.hp / u.max) * 100}%"></i><span>${Math.max(0, Math.ceil(u.hp))}</span></div>${u.foe!.boss || u.foe!.stroj ? '' : `<div class="mor" ${T('Morálka', 'Když spadne, uteče nebo se vzdá.', 'teď=' + Math.max(0, Math.round(u.mor)))}><i style="width:${Math.max(0, u.mor)}%"></i></div>`}<div class="fxr">${stitky(ui, u)}</div></div><div class="pc ${c >= 75 ? 'hi' : c < 40 ? 'lo' : ''}">${F.my ? (c ? c + ' %' : '–') : ''}${c ? `<small>${a}–${b}</small>` : ''}</div></button>`;
+    return `<button class="fc ${F.tgt === u ? 'act' : ''} ${u.vis ? '' : 'nevid'} ${cil === u ? 'cil' : ''} ${u.foe!.boss ? 'sef' : u.elite ? 'elt' : ''}" data-a="f:${i}">${por(porFoe(u.foe!, u.a.look), true)}<div class="fi"><div class="fn">${u.name || u.foe!.cs}</div><div class="hp"><i style="width:${(u.hp / u.max) * 100}%"></i><span>${Math.max(0, Math.ceil(u.hp))}</span></div>${u.foe!.boss || u.foe!.stroj ? '' : `<div class="mor" ${T('Morálka', 'Když spadne, uteče nebo se vzdá.', 'teď=' + Math.max(0, Math.round(u.mor)))}><i style="width:${Math.max(0, u.mor)}%"></i></div>`}<div class="fxr">${stitky(ui, u)}</div></div><div class="pc ${c >= 75 ? 'hi' : c < 40 ? 'lo' : ''}">${!u.vis ? ic('ear') : F.my ? (c ? c + ' %' : '–') : ''}${c ? `<small>${a}–${b}</small>` : !u.vis || F.my ? `<small>${Math.round(u.dist(G.me))} m</small>` : ''}</div></button>`;
   };
   ui.setHtml(
     ui.cb,
@@ -152,7 +152,7 @@ export function boj(ui: Ui, on: boolean) {
   for (const u of F.foes) {
     let e = ui.fms.get(u);
     if (!e) {
-      e = el('<button class="fm"><b></b><i><s></s></i><div class="fxm"></div></button>');
+      e = el('<button class="fm"><b></b><i><s></s></i><div class="fxm"></div><span class="slys"></span></button>');
       e.addEventListener('click', ev => {
         ev.stopPropagation();
         if (F.sam) prepniSam(F, false);

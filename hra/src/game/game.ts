@@ -1,4 +1,5 @@
 // Hra: drží svět, hráče a čas. Každá akce stojí minuty; zbytek (boj, lidé, základna, UI) se k ní připojuje.
+import { cteSe } from './oddech';
 import { partaNaDvore } from './sousede';
 import { lampyVchodu, oblecDomy } from './dum';
 import { odkryto } from './pristav';
@@ -156,6 +157,7 @@ export interface UI {
   close(): void;
   rules(h: House, no: number, after?: () => void): void;
   combat(on: boolean): void;
+  /** Rozečtený přehled odloží stranou a vrátí ho, až se zavře to, co ho překrylo. */ odsun(k: string): void;
   dead(): void;
   level(sama?: boolean): void;
   banner(a: string, b?: string): void;
@@ -1654,14 +1656,13 @@ export class Game {
       R0 = this.sight(),
       mx = this.me.x,
       mz = this.me.z;
-    V[L.i(mx, mz)] = 1;
-    const ray = (tx: number, tz: number) => {
-      const steps = Math.max(Math.abs(tx - mx), Math.abs(tz - mz));
-      let px = mx,
-        pz = mz;
+    const ray = (ox: number, oz: number, tx: number, tz: number) => {
+      const steps = Math.max(Math.abs(tx - ox), Math.abs(tz - oz));
+      let px = ox,
+        pz = oz;
       for (let i = 1; i <= steps; i++) {
-        const x = Math.round(mx + ((tx - mx) * i) / steps),
-          z = Math.round(mz + ((tz - mz) * i) / steps);
+        const x = Math.round(ox + ((tx - ox) * i) / steps),
+          z = Math.round(oz + ((tz - oz) * i) / steps);
         if (!L.in(x, z)) return;
         if (!L.los([px, pz], [x, z])) {
           V[L.i(x, z)] = Math.max(V[L.i(x, z)], L.kind === 'ulice' ? 1 : 0);
@@ -1669,16 +1670,22 @@ export class Game {
         }
         V[L.i(x, z)] = 1;
         if (L.solid[L.i(x, z)] && !L.low[L.i(x, z)]) return;
-        if (Math.hypot(x - mx, z - mz) > R0) return;
+        if (Math.hypot(x - ox, z - oz) > R0) return;
         px = x;
         pz = z;
       }
     };
-    for (let i = -R0; i <= R0; i++) {
-      ray(mx + i, mz - R0);
-      ray(mx + i, mz + R0);
-      ray(mx - R0, mz + i);
-      ray(mx + R0, mz + i);
+    // v boji vidí hráč i to, co vidí jeho parťáci
+    const oci: [number, number][] = [[mx, mz]];
+    for (const m of (this as any).F?.mates || []) if (m.st !== 'mrtvy' && L.in(m.x, m.z)) oci.push([m.x, m.z]);
+    for (const [ox, oz] of oci) {
+      V[L.i(ox, oz)] = 1;
+      for (let i = -R0; i <= R0; i++) {
+        ray(ox, oz, ox + i, oz - R0);
+        ray(ox, oz, ox + i, oz + R0);
+        ray(ox, oz, ox - R0, oz + i);
+        ray(ox, oz, ox + R0, oz + i);
+      }
     }
     if (!this.floor) {
       this.glow(V);
@@ -3139,6 +3146,21 @@ export class Game {
     this.pass(1);
     void F;
   }
+  /** cesta přerušená oknem, které vyskočilo samo */ private zbytek: P2[] | null = null;
+  /** Dokud hráč čte, postava dokročí a stojí. Pak dojde, kam měla namířeno, a teprve tam něco otevře. */
+  private pocka(cte: boolean) {
+    const me = this.me;
+    if (cte) {
+      if (me.path.length > 1) this.zbytek = me.path.splice(1);
+      return;
+    }
+    const z = this.zbytek;
+    if (!z) return;
+    this.zbytek = null;
+    const [x, y] = me.path[0] || [me.x, me.z];
+    if (this.mode === 'volno' && !this.lock && Math.max(Math.abs(z[0][0] - x), Math.abs(z[0][1] - y)) === 1) me.path.push(...z);
+    else if (this.mode === 'volno') this.goalAct = null;
+  }
   // ——— snímek ———
   private cilT = 0;
   update(dt: number) {
@@ -3146,13 +3168,16 @@ export class Game {
     if (!me) return;
     const e = this.e;
     SPD.vb = this.mode === 'boj';
+    const cte = this.mode === 'okno' && cteSe(this.ui.cur);
+    this.pocka(cte);
     me.tick(dt, this.mode === 'boj' ? this.fstep : this.step);
     // co je splněné, to se odškrtne hned, i když hráč zrovna nikde nic nestaví
     if (this.mode === 'volno' && !this.lock && (this.cilT += dt) > 3) {
       this.cilT = 0;
       this.checkGoals();
+      this.ranoTed();
     }
-    if (this.mode !== 'boj' && !me.path.length && this.goalAct) {
+    if (this.mode !== 'boj' && !cte && !me.path.length && this.goalAct) {
       const f = this.goalAct;
       this.goalAct = null;
       f();

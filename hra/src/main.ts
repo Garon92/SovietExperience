@@ -930,7 +930,8 @@ function loop(now: number) {
     wasd();
     // ani na zasekaném počítači se nechodí pomaleji: až do deseti snímků za vteřinu dojde každý stejně daleko
     G.update(Math.min(0.1, raw));
-    if (G.me.path.length && !down) {
+    // za chůze a při tahu soupeře se pohled vrátí k postavě
+    if ((G.me.path.length || (G.F && !G.F.my)) && !down) {
       const k = 1 - Math.exp(-dt * 4);
       e.offset.x = lerp(e.offset.x, 0, k);
       e.offset.y = lerp(e.offset.y, 0, k);

@@ -527,7 +527,7 @@ const sance = (u: Unit, t: Tip): T => {
       : u.elite
         ? 'silnější kus'
         : { strelec: 'střílí', smecka: 'smečka', odstrel: 'odstřelovač', velitel: 'velí', zblizka: 'zblízka' }[f.ai],
-    p: f.hod ? 'Umí házet. Hlídej si červený kruh.' : '',
+    p: !u.vis ? 'Mimo dohled, prozradil se zvukem.' : f.hod ? 'Umí házet. Hlídej si červený kruh.' : '',
     r,
     d: F.coKlik(u)
   };
@@ -1210,6 +1210,18 @@ const RULE: [string, Say][] = [
     (e, t) => {
       const k = e.dataset.k || '',
         i = [...e.parentElement!.querySelectorAll('.ptr')].indexOf(e);
+      // v boji ukazuje na konkrétního soupeře
+      const F = t.G.F,
+        s = t.ui.sipky[i];
+      if (F && s) {
+        const u = F.foes.find(u => u.x === s[0] && u.z === s[1]);
+        return {
+          ic: ic('skull'),
+          h: s[4]! > 1 ? s[4] + '× soupeř' : u ? u.name || u.foe!.cs : 'Soupeř',
+          p: u && !u.vis ? 'Mimo dohled, prozradil se zvukem.' : 'Mimo obrazovku.',
+          d: 'Klik: ukáže, kde je.'
+        };
+      }
       return SIPKA[k]
         ? { ic: ic(k), h: SIPKA[k][0], p: SIPKA[k][1], r: t.ui.sipky[i]?.[5] as Row[] | undefined, d: k === 'skull' ? undefined : 'Klik: dojít tam.' }
         : null;

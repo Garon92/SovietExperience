@@ -28,7 +28,7 @@ import { R } from '../core/rng';
 import { worth, say, jmeno } from '../game/people';
 import { WorldMap } from '../map/worldmap';
 import { wait } from '../game/units';
-import { KLID, oddech, zavreno } from '../game/oddech';
+import { KLID, cteSe, oddech, zavreno } from '../game/oddech';
 import type { Npc } from '../game/people';
 import { Kdo } from '../game/rezie';
 import type { Sit, Kde } from '../data/situace';
@@ -149,22 +149,31 @@ export class Panels {
     this.zpet = jdi;
   }
   /** Okno, které přišlo uprostřed příhody nebo prohry: počká, až skončí. */
-  private ceka: { k: string; e: HTMLElement } | null = null;
+  private ceka: { k: string; e: HTMLElement; /** hráč ho už četl a něco mu ho překrylo */ zpet?: true }[] = [];
   dalsi() {
-    const c = this.ceka;
+    const c = this.ceka[0];
+    if (!c) return;
     // zprávy se nehrnou hned po příhodě: počkají, až bude chvíli klid a volné ruce
-    if (c?.k === 'news' && (this.cur || this.G.mode !== 'volno' || this.G.lock || !oddech())) {
-      if (this.G.mode !== 'konec') setTimeout(() => this.ceka === c && this.dalsi(), 1500);
+    if (this.cur || this.G.mode !== 'volno' || this.G.lock || (c.k === 'news' && !c.zpet && !oddech())) {
+      if (this.G.mode !== 'konec') setTimeout(() => this.ceka[0] === c && this.dalsi(), c.zpet ? 300 : 1500);
       return;
     }
-    this.ceka = null;
-    if (!c || this.cur || this.G.mode !== 'volno') return;
+    this.ceka.shift();
     this.odkdy = performance.now();
     this.cur = c.k;
     this.G.mode = 'okno';
     this.wn.className = 'on dim';
     this.wn.append(c.e);
     this.wn.onclick = c.e.querySelector('.x') ? ev => void (ev.target === this.wn && this.close()) : null;
+    if (this.ceka.length) setTimeout(() => this.dalsi(), 1500);
+  }
+  /** Otevírá se jiné okno: přehled, který hráč ještě nezavřel, se odloží stranou a vrátí se po něm. */
+  odsun(k: string) {
+    const e = this.wn?.querySelector<HTMLElement>(':scope > .w');
+    if (!e || this.cur === k || !cteSe(this.cur) || this.cur === 'level') return;
+    this.ceka.unshift({ k: this.cur, e, zpet: true });
+    e.remove();
+    setTimeout(() => this.dalsi(), 300);
   }
   /** Velké okno: zastaví svět, zavře se křížkem, klepnutím vedle nebo Esc. */
   win(k: string, html: string, o: { x?: boolean; cls?: string } = {}) {
@@ -172,6 +181,7 @@ export class Panels {
       prohra = this.cur === 'dead',
       pozdeji = (prohra || this.cur === 'event') && ['news', 'captured', 'level', 'rules', 'uvod'].includes(k);
     if (!pozdeji && !prohra) {
+      this.odsun(k);
       this.close();
       this.bn.innerHTML = '';
       this.cur = k;
@@ -181,7 +191,7 @@ export class Panels {
     }
     const e = el(`<div class="w pl ${o.cls || ''}">${o.x === false ? '' : `<button class="ib x">${ic('x')}</button>`}<div class="in"></div></div>`);
     (e.querySelector('.in') as HTMLElement).innerHTML = html;
-    if (pozdeji) this.ceka = { k, e };
+    if (pozdeji) this.ceka.push({ k, e });
     else if (!prohra) this.wn.append(e);
     if (o.x !== false)
       e.querySelector('.x')!.addEventListener('click', ev => {

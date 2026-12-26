@@ -1323,7 +1323,11 @@ export class Ui extends Panels implements UI {
           r.e.remove();
           this.marks.delete(k);
         }
-      this.cover = [...this.root.querySelectorAll('.me, .clk, .mini, .mn-t, #pth button, #gl, #dum, #bar .nav, #bar .wp, #bar .tg')]
+      this.cover = [
+        ...this.root.querySelectorAll(
+          '.me, .clk, .mini, .mn-t, #pth button, #gl, #dum, #bar .nav, #bar .wp, #bar .tg, .fo .fc, .mt2>div, .cbb .cbx, .trn'
+        )
+      ]
         .map(obr)
         .filter(b => b.width > 4);
     }
@@ -1392,6 +1396,16 @@ export class Ui extends Panels implements UI {
   private kSipce(i: number) {
     const G = this.G,
       s = this.sipky[i];
+    // v boji ukáže, kde soupeř je: kamera se k němu posune a s prvním krokem se vrátí
+    if (s && G.F) {
+      const p = this.kde(s[0] + 0.5, 0.8, s[1] + 0.5),
+        o = G.e.offset;
+      o.set(
+        clamp(o.x + (p.x - vw() / 2) * U.k, -innerWidth * 0.6, innerWidth * 0.6),
+        clamp(o.y - (p.y - vh() / 2) * U.k, -innerHeight * 0.6, innerHeight * 0.6)
+      );
+      return;
+    }
     if (!s || s[2] === 'skull' || G.mode !== 'volno' || G.lock) return;
     audio.sfx('click', { vol: 0.5 });
     const en = G.city.entries.find(e => e.out[0] === s[0] && e.out[1] === s[1]);
@@ -1428,6 +1442,13 @@ export class Ui extends Panels implements UI {
       // kdo hráče zahlédl a běží k němu
       else for (const u of G.units) if (u.honi > 0 && u.st !== 'mrtvy') L.unshift([u.x, u.z, 'skull', '#ff6a4a', 1]);
     }
+    // v boji ke každému, kdo je mimo obrazovku
+    if (G.F)
+      for (const u of [...G.F.foes].sort((a, b) => a.dist(G.me) - b.dist(G.me))) {
+        const g = L.find(l => Math.hypot(l[0] - u.x, l[1] - u.z) < 4);
+        if (g) g[4]!++;
+        else L.push([u.x, u.z, 'skull', '#ff6a4a', 1]);
+      }
     const stoji: [number, number][] = [];
     this.ptr.forEach((p, i) => {
       const t = L[i];
@@ -1480,9 +1501,7 @@ export class Ui extends Panels implements UI {
       // u nepřátel jde o to kolik jich je, ne jak dlouho se k nim jde
       p.children[1].textContent =
         t[2] === 'skull'
-          ? t[4]! > 1
-            ? t[4] + '×'
-            : ''
+          ? (t[4]! > 1 ? t[4] + '× ' : '') + (G.F ? Math.round(Math.hypot(t[0] - G.me.x, t[1] - G.me.z)) + ' m' : '')
           : (t[4]! > 1 ? t[4] + '× ' : '') + Math.max(1, Math.round(Math.hypot(t[0] - G.me.x, t[1] - G.me.z) * minPole())) + ' min';
     });
   }
@@ -1604,7 +1623,8 @@ export class Ui extends Panels implements UI {
         e = G.city.entries.find(e => e.b === b && e.sec === s);
       if (e) dot(...e.out, '#cfe0ff', 5);
     }
-    if (!G.floor) for (const u of G.units) if (u.vis && u.st !== 'mrtvy') dot(u.px, u.pz, u.side === 'zly' ? '#e0503a' : '#9fd67a', 5);
+    if (!G.floor)
+      for (const u of G.units) if ((u.vis || G.F?.foes.includes(u)) && u.st !== 'mrtvy') dot(u.px, u.pz, u.side === 'zly' ? '#e0503a' : '#9fd67a', 5);
     x.save();
     x.translate(n / 2, n / 2);
     const a = G.me.ry,
@@ -1678,7 +1698,10 @@ export class Ui extends Panels implements UI {
       for (const [u, e] of this.fms) {
         const s = this.kde(...u.head);
         e.style.transform = `translate(-50%,-100%) translate(${s.x}px,${s.y - 8}px)`;
-        e.style.display = u.vis && G.F.foes.includes(u) ? '' : 'none';
+        // koho nevidí, toho aspoň slyší: ucho a vzdálenost v místě, kde je
+        e.style.display = G.F.foes.includes(u) ? '' : 'none';
+        e.classList.toggle('tma', !u.vis);
+        if (!u.vis) this.set(e.children[3] as HTMLElement, ic('ear') + `<b>${Math.round(u.dist(G.me))} m</b>`);
       }
     }
   }
@@ -1701,6 +1724,7 @@ export class Ui extends Panels implements UI {
     const e = el(`<div class="pop2 pl">${html}</div>`),
       s = this.kde(...p);
     if (this.cur === 'dead') return e;
+    this.odsun(k);
     this.close();
     this.cur = k;
     this.wn.className = 'on';

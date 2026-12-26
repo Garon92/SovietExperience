@@ -1517,6 +1517,8 @@ export class Hra extends Dvur {
   /** @param vstal právě se probudil: zprávy nečekají na šestou */
   ranoTed(vstal = false) {
     const N = this.cekaRano || (this.morning.length ? [] : null);
+    // cestou ho nezdržuje: počká, až dojde a udělá, pro co šel
+    if (!vstal && (this.me.path.length || this.goalAct)) return;
     if (!N || this.sleeping || hour() < (vstal ? 3 : 6) || this.mode !== 'volno' || this.lock || this.rd || this.F || this.ui.cur || !oddech())
       return;
     // za hlasem ve tmě se noviny nečtou: počkají, až bude vyřešený, nebo na příští město
