@@ -42,6 +42,9 @@ const K = path.join(import.meta.dirname, '../..'),
     sablony: stavba + `se.ui.st.cmd('c:sab')`,
     vyzkum: stavba + `se.ui.st.cmd('vy')`,
     prehled: stavba + `se.ui.st.cmd('pr')`,
+    rizeni:
+      stavba +
+      `se.G.yard.y.sig = [{ p: [{ k: 'z', i: 'uhli', o: -1, n: 50, m: 200 }, { k: 'n' }, { k: 's', s: 2 }], h: 1 }]; for (const v of ['cidla', 'prednost', 'velin']) if (!se.S.vyz.includes(v)) se.S.vyz.push(v); se.ui.st.cmd('pr'); setTimeout(() => document.querySelector('[data-t="rizeni"]')?.click(), 60)`,
     stroj: stavba + 'se.ui.st.machine(se.G.yard.y.m[0])'
   };
 /** Běží ve stránce: vypíše, co je mimo obrazovku nebo useknuté a nedá se k tomu dorolovat. */

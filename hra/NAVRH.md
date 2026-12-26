@@ -1,6 +1,6 @@
 # SovietExperience: podrobná pravidla
 
-Jak funguje hotová hra, verze 2.3. Krátký přehled s obrázky je v [PLAN.md](../PLAN.md). Příhody, jedinečná místa a pojmenované věci tu schválně nejsou, ať na ně hráč narazí až ve hře.
+Jak funguje hotová hra, verze 2.4. Krátký přehled s obrázky je v [PLAN.md](../PLAN.md). Příhody, jedinečná místa a pojmenované věci tu schválně nejsou, ať na ně hráč narazí až ve hře.
 
 ## 1. Páteř
 
@@ -327,9 +327,11 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 | Zlatý | motor, spoje, kabely | trasu pro měď z jiného kraje |
 | Hvězdný | sto kusů z každého startu | raketu |
 
-- **Výzkum** dělá ústav: 56 objevů a 6 řad bez konce (těžba, palba, úspora, vozíky, tempo, znak kvality).
+- **Výzkum** dělá ústav: 59 objevů a 6 řad bez konce (těžba, palba, úspora, vozíky, tempo, znak kvality).
 - **Ložiska** se nevyčerpají. To u domova je chudé, bohatá leží dál a stavět u nich smíš, až ovládneš vchod poblíž.
 - **Tempo:** celý výzkum je asi 28 hodin práce jednoho stroje a 5 hodin práce jednoho ústavu. Se třiceti stroji a čtyřmi ústavy je to něco přes hodinu provozu, zbytek času stavíš.
+- **Dvůr se řídí sám.** Každý stroj a hala může mít až tři čidla (zásoba, akumulátory, noc, nájezd, teplota, kouř) a jede, jen když řeknou ano: „jeď, když je ocel pod 50, až do 200“. Velín přidá šest barevných signálů, na které se dá napojit cokoliv. U proudu se volí, kdo ho dostane první a kdo až to, co zbude; při nájezdu má přednost obrana.
+- **Nechat si doma:** u každé věci jde nastavit, kolik má zůstat. Pod tu hranici ji neprodáš a řidiči ji neodvezou.
 - **Haly v domech:** ovládnutý vchod se dá přestavět, patra spojí potrubí a výtah.
 - **Proud:** uhlí, nafta, voda, vítr. Každý zdroj má slabinu (mráz, zásoby, led, bezvětří).
 - **Kouř** z pecí a kotlů přivede až o čtyři nájezdníky víc.

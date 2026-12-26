@@ -307,6 +307,7 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
     stan: {} as Record<string, number>,
     kusy: dvur ? [dvur] : [],
     lim: o.lim,
+    min: o.min,
     komora: undefined as typeof o.komora
   });
   o.lidi = Math.max(0, (o.lidi || 0) - H.lidi);
@@ -364,6 +365,7 @@ export function vyloz(G: Hra): { lidi: number; stroju: number; rozebrano: number
   if (!maDomov(n)) return null;
   staneSeDomovem(n);
   if (H.lim && !n.lim) n.lim = H.lim;
+  if (H.min && !n.min) n.min = H.min;
   n.lidi = (n.lidi || 0) + H.lidi;
   // kdo se stěhuje, ten se o sebe umí postarat stejně jako doma
   if (H.odk != null) n.lidiOd = Math.min(n.lidiOd ?? H.odk, H.odk);

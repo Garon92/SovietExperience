@@ -71,6 +71,7 @@ export const STROJE4 = {
   kombajn: { w: 3, d: 3, h: 2.9, cs: 'Kombajn' },
   cajovna: { w: 3, d: 3, h: 3.1, cs: 'Čajovna' },
   rampa: { w: 3, d: 3, h: 5.4, cs: 'Rampa' },
+  velin: { w: 2, d: 2, h: 3.1, cs: 'Velín' },
   halda_vorkut: { w: 3, d: 3, h: 1.2, cs: 'Vorkutské uhlí' },
   halda_bauxit: { w: 3, d: 3, h: 1.2, cs: 'Bauxit' },
   halda_diamant: { w: 3, d: 3, h: 1, cs: 'Diamantová zem' }
@@ -133,6 +134,10 @@ const SVETLA: Partial<Record<K, Svetlo[]>> = {
     [-0.7, 1.9, 0.9, 1.9, 1.1],
     [0.8, 1.9, 0.9, 1.9, 1.1],
     [0.1, 1.5, -0.4, 1.9, 0.9]
+  ],
+  velin: [
+    [0, 1.3, 0.2, 1.7, 1.2],
+    [0.4, 1.6, -0.4, 1.2, 0.7]
   ],
   rampa: [
     [-1.0, 2.2, -0.8, 1.2, 0.7],
@@ -1814,6 +1819,119 @@ export const kresliVozik3 = (g: GB) => {
   for (const x of [-0.2, 0.2]) v(g, x, 0.4, 0.592, () => disc(g, 0.04, TEPLO, { seg: 7, e: 1.6 }));
 };
 
+// ═════════════ velín ═════════════
+/** Kde na velínu visí signální žárovky: šest vedle sebe na břevnu nad střechou, v soustavě stroje. */
+export const ZAROVKY: V3[] = Array.from({ length: 6 }, (_, i) => [(i - 2.5) * 0.28, 2.66, 0]);
+/** Velín: cihlová podezdívka, prkenná budka s velkým oknem, za ním pult s páčkami a budíky. Nad střechou břevno se signály. */
+const velin: Draw = (g, r, o) => {
+  const on = o.on,
+    s = r.f(0, 40),
+    prk = (p: V3) => mx(fosna('#5d6f66', 1, s)(p), '#3a332a', 0.26 * nz(p[0] * 3 + s, p[1] * 3)),
+    ZE = worn('#6f7566', 0.24, { s, dirt: 0.24 });
+  suse(g, () => deska(g, 1.94, 1.94, 0.1, beton(s), 6));
+  // podezdívka
+  v(g, 0, 0.1, 0, () => {
+    for (let q = 0; q < 4; q++) strana(g, q, 0.84, g => zdivo(g, 1.68, 0.42, 6, 4));
+    BB(g, 0, 0.4, 0, 1.74, 0.06, 1.74, beton(s + 3, '#8b8578'), 0.012);
+  });
+  // záda z prken s dveřmi, zbylé tři strany jsou samé okno: velín má vidět na celý dvůr
+  BB(g, 0, 0.56, -0.79, 1.64, 1.36, 0.08, prk, 0.012);
+  for (const q of [-1, 1]) {
+    BB(g, q * 0.79, 0.56, 0, 0.08, 0.34, 1.58, prk, 0.012);
+    BB(g, q * 0.79, 0.9, -0.62, 0.08, 1.02, 0.34, prk, 0.012);
+    BB(g, q * 0.79, 1.84, 0.1, 0.09, 0.09, 1.4, '#4a3a2a', 0.01);
+    BB(g, q * 0.79, 0.56, 0.79, 0.09, 1.36, 0.09, '#4a3a2a', 0.01);
+    BB(g, q * 0.79, 0.88, 0.12, 0.1, 0.04, 1.3, '#d5cfc0', 0.006);
+  }
+  BB(g, 0, 0.56, 0.79, 1.64, 0.34, 0.08, prk, 0.012);
+  BB(g, 0, 1.84, 0.79, 1.66, 0.09, 0.09, '#4a3a2a', 0.01);
+  BB(g, 0, 0.88, 0.8, 1.6, 0.04, 0.1, '#d5cfc0', 0.006);
+  // vnitřek: podlaha, svítící zadní stěna, pult
+  q4(g, [-0.75, 0.58, 0.75], [0.75, 0.58, 0.75], [0.75, 0.58, -0.75], [-0.75, 0.58, -0.75], '#4b3a28');
+  q4(
+    g,
+    [-0.75, 0.6, -0.74],
+    [0.75, 0.6, -0.74],
+    [0.75, 1.9, -0.74],
+    [-0.75, 1.9, -0.74],
+    on ? dk(TEPLO, 0.7) : '#3b3a33',
+    undefined,
+    undefined,
+    undefined,
+    on ? 0.85 : 0
+  );
+  for (const q of [-1, 1]) BB(g, q * 0.73, 0.92, -0.62, 0.03, 0.96, 0.3, on ? dk(TEPLO, 0.55) : '#35342e', 0.004);
+  // rozvodná deska na zádech: budíky, kontrolky, pojistky
+  BB(g, -0.08, 1.02, -0.68, 1.24, 0.78, 0.07, ZE, 0.012);
+  for (let i = 0; i < 4; i++) budik(g, -0.5 + i * 0.28, 1.6, -0.636, 0.09, 0.4 + i * 0.7, on ? 0.7 : 0);
+  for (let j = 0; j < 2; j++)
+    for (let i = 0; i < 6; i++)
+      kontrolka(g, -0.58 + i * 0.19, 1.2 + j * 0.16, -0.636, !!on && (i + j) % 4 !== 3, [RUDE, ZELENE, TEPLO][(i * 2 + j) % 3], 0.05);
+  // pult s páčkami, šikmý panel k oknu
+  BB(g, -0.05, 0.6, 0.3, 1.3, 0.38, 0.5, ZE, 0.015);
+  v(g, -0.05, 0.98, 0.3, () => {
+    g.rx(0.3);
+    BB(g, 0, 0, 0, 1.34, 0.05, 0.54, '#3f453c', 0.012);
+    for (let i = 0; i < 7; i++) {
+      const x = -0.54 + i * 0.18,
+        a = i % 3 === 1 ? 0.5 : -0.45;
+      BB(g, x, 0.05, 0.06, 0.05, 0.02, 0.18, '#1f1e1b', 0.004);
+      tyc(g, [x, 0.05, 0.06, x, 0.2, 0.06 + a * 0.16], 0.011, '#c4c0b3', { seg: 4 });
+      v(g, x, 0.215, 0.06 + a * 0.17, () => blob(g, 0.026, 0.026, 0.026, i % 2 ? '#a8321f' : '#1d1b19', { seg: 6 }));
+      kontrolka(g, x, 0.056, -0.16, !!on && i % 3 !== 2, i % 2 ? ZELENE : RUDE, 0.036);
+    }
+  });
+  // židle a hrnek čaje
+  BB(g, 0.1, 0.6, -0.26, 0.3, 0.32, 0.28, '#5a4030', 0.02);
+  BB(g, 0.1, 0.92, -0.39, 0.3, 0.34, 0.04, '#5a4030', 0.012);
+  vl(g, 0.55, 1.06, 0.18, 'y', 0.036, 0.075, '#d5cfc0', { seg: 8 });
+  // okna: tenké příčky
+  for (const x of [-0.4, 0, 0.4]) ln(g, [x, 0.9, 0.8], [x, 1.86, 0.8], 0.03, [0, 0, 1], '#d5cfc0');
+  ln(g, [-0.76, 1.42, 0.8], [0.76, 1.42, 0.8], 0.03, [0, 0, 1], '#d5cfc0');
+  for (const q of [-1, 1]) {
+    ln(g, [q * 0.8, 1.42, -0.44], [q * 0.8, 1.42, 0.76], 0.03, [q, 0, 0], '#d5cfc0');
+    ln(g, [q * 0.8, 0.9, 0.16], [q * 0.8, 1.86, 0.16], 0.03, [q, 0, 0], '#d5cfc0');
+  }
+  // dveře vzadu, nad nimi lampa
+  v(
+    g,
+    0.3,
+    0.5,
+    -0.835,
+    () => {
+      BB(g, 0, 0.06, 0, 0.52, 1.24, 0.03, fosna('#7a3b2a', 1, s + 2), 0.008);
+      vl(g, 0.18, 0.68, 0.03, 'z', 0.02, 0.03, MOSAZ, { seg: 6 });
+      okno(g, 0, 0.86, 0.018, 0.26, 0.28, on, 1, 1, '#d5cfc0');
+      BB(g, 0, -0.18, 0.06, 0.6, 0.14, 0.14, beton(s + 5, '#7d776b'), 0.012);
+    },
+    PI
+  );
+  okno(g.push().t(-0.4, 1.1, -0.835).ry(PI), 0, 0, 0, 0.4, 0.42, on, 2, 1, '#d5cfc0');
+  g.pop();
+  // střecha z plechu, komínek od kamínek, porcelán na drátech
+  g.push().t(0, 1.95, 0).rx(0.07);
+  BB(g, 0, 0, 0, 1.98, 0.06, 1.96, worn('#5b625b', 0.32, { s }), 0.014);
+  for (let i = 0; i < 6; i++) BB(g, -0.82 + i * 0.33, 0.06, 0, 0.03, 0.025, 1.94, '#4a4f49', 0.004);
+  g.pop();
+  vl(g, -0.56, 2.24, -0.6, 'y', 0.07, 0.56, '#3a3632', { seg: 8 });
+  vl(g, -0.56, 2.54, -0.6, 'y', 0.11, 0.05, '#2c2926', { seg: 8 });
+  for (const x of [0.35, 0.6]) {
+    tyc(g, [x, 2.0, -0.7, x, 2.26, -0.7], 0.014, '#77736a', { seg: 4 });
+    vl(g, x, 2.3, -0.7, 'y', 0.04, 0.09, '#d8d2c2', { seg: 7 });
+  }
+  // břevno se signály: žárovky stojí nahoře na něm, ať jsou vidět odkudkoliv
+  suse(g, () => {
+    for (const x of [-0.8, 0.8]) tyc(g, [x, 1.95, 0, x, 2.5, 0], 0.03, '#4a4640', { seg: 5 });
+    for (const x of [-0.8, 0.8]) tyc(g, [x, 2.42, 0, x * 0.7, 2.02, 0], 0.016, '#4a4640', { seg: 4 });
+    BB(g, 0, 2.44, 0, 1.78, 0.1, 0.15, '#2f3632', 0.012);
+    for (const [x, y, z] of ZAROVKY) {
+      vl(g, x, y - 0.1, z, 'y', 0.062, 0.08, MOSAZ, { seg: 8 });
+      v(g, x, y, z, () => blob(g, 0.095, 0.105, 0.095, '#39403c', { seg: 9 }));
+    }
+  });
+  hadice(g, [0.86, 2.48, 0, 0.92, 2.2, -0.2, 0.84, 1.9, -0.6], 6, 0.014, '#201e1d', { seg: 3 });
+};
+
 const TELA: Record<K, Draw> = {
   koksovna,
   teplarna,
@@ -1825,6 +1943,7 @@ const TELA: Record<K, Draw> = {
   kombajn,
   cajovna,
   rampa,
+  velin,
   halda_vorkut: haldaVorkut,
   halda_bauxit: haldaBauxit,
   halda_diamant: haldaDiamant

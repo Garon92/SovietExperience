@@ -51,6 +51,8 @@ import { STUCSS } from './ui/studio';
 import { ZAPCSS } from './ui/zapisnik';
 import { TOVCSS } from './ui/tovarna';
 import { PRECSS } from './ui/prehled';
+import { RIZCSS } from './ui/rizeni';
+import { VYBCSS } from './ui/vyber';
 import { RAKCSS } from './ui/raketa';
 import { FILMCSS } from './world/film';
 import { zOci } from './world/oci';
@@ -147,6 +149,8 @@ st.textContent =
       HRNCSS +
       TOVCSS +
       PRECSS +
+      RIZCSS +
+      VYBCSS +
       RAKCSS +
       FILMCSS +
       TRHCSS +

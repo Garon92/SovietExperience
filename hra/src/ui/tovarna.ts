@@ -3,11 +3,12 @@ import { KRAJ } from '../data/kraje';
 import { KRAJOVA } from '../data/krajove';
 import { rukyHal, obyvane } from '../game/obyvatele';
 import type { Ui } from './ui';
-import { S, has, it, add, mk } from '../core/state';
+import { S, has, it, add, mk, type Hala } from '../core/state';
+import { htmlKdy, klikRizeni, slovyR, type Rozklik } from './rizeni';
 import { VYZKUM, UZEL, VETVE, STAVBY, HALA, VYKRESY, Uzel } from '../data/vyroba';
 import { barvy, cil, davek, hotovoD, maVyz, otevreny, stupenN, vyndej, zacni, zarad, cekaVec } from '../game/vyzkum';
 import { skl } from '../game/yard';
-import { ic, im, por, obr, dni, coChybi } from './kit';
+import { ic, im, por, obr, dni, coChybi, prekresli } from './kit';
 import { mn } from '../core/rod';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
@@ -233,6 +234,11 @@ export function halaOkno(ui: Ui, k: string) {
     adr = `Dům ${G.city.blds[dum]?.no}, vchod ${vchod + 1}`,
     e = ui.win('hala', '<div class="ha"></div>').firstElementChild as HTMLElement;
   let sig = '';
+  const roz: Rozklik = {},
+    blizke = (h: Hala) => {
+      const R = G.yard.halaRec(h);
+      return R ? [R.out, ...R.in.map(q => q[0])] : [];
+    };
   const kresli = () => {
     if (!e.isConnected) return false;
     const h = G.c.haly?.[k],
@@ -247,11 +253,13 @@ export function halaOkno(ui: Ui, k: string) {
         ? ['prázdný', '']
         : !R
           ? ['Vyber výrobek', 'no']
-          : h.st === 'plno'
-            ? ['Sklad je plný', 'no']
-            : h.st?.startsWith('ceka')
-              ? ['Chybí ' + it(h.st.slice(5)).cs.toLowerCase(), 'no']
-              : ['Jede', ''],
+          : h.st === 'vypnuto'
+            ? ['Čeká: ' + (h.kdy ? slovyR(h.kdy) : ''), '']
+            : h.st === 'plno'
+              ? ['Sklad je plný', 'no']
+              : h.st?.startsWith('ceka')
+                ? ['Chybí ' + it(h.st.slice(5)).cs.toLowerCase(), 'no']
+                : ['Jede', ''],
       ruce = rukyHal(G.c),
       OB = [...G.c.own, ...obyvane(G as any)],
       ne = coChybi(i => G.count(i), c);
@@ -280,11 +288,11 @@ export function halaOkno(ui: Ui, k: string) {
                   [
                     ['pater', String(h.n)],
                     ['ruce', ruce < 1 ? `${Math.round(ruce * 100)} %, chce to víc lidí u strojů` : 'plná směna'],
-                    ['proud', n ? Math.round(n.sat * 100) + ' %' : 'chybí sloup u vchodu']
+                    ['proud', n && h ? Math.round(n.s[Y.tridaH(h)] * 100) + ' %' : 'chybí sloup u vchodu']
                   ]
                 )}>${tempo.toFixed(tempo < 10 ? 1 : 0).replace('.', ',')} za min</small></div>`
               : ''
-          }<div class="pp mi">${ic('people')}<span>${ruce < 1 ? `Směna není plná: ${Math.round(ruce * 100)} %. Přibudou s lidmi, kteří tu bydlí.` : 'Směna je plná.'}</span></div>`
+          }<div class="pp mi">${ic('people')}<span>${ruce < 1 ? `Směna není plná: ${Math.round(ruce * 100)} %. Přibudou s lidmi, kteří tu bydlí.` : 'Směna je plná.'}</span></div><div class="pp">${htmlKdy(Y, h, roz, 'ri', blizke(h), { proud: true })}</div>`
         : `<div class="pp"><p class="hpo">Přestavěné patro vyrábí jako stroj na dvoře, jen bez pásů: bere ze skladu a hotové tam vrací. Umí tohle:</p><div class="vy">${tov
             .vyrobyHaly()
             .flatMap(q =>
@@ -301,7 +309,7 @@ export function halaOkno(ui: Ui, k: string) {
     }<div class="pp ac3">${(h?.n || 0) < max ? `<button class="bt g" data-p="1" ${ne ? 'disabled ' : ''}${T(h ? 'Další patro' : 'Přestavět na halu', ne || (h ? 'Vyrobí toho o to víc.' : 'Přestaví jedno patro. Obydlená zůstanou lidem.'))}>${ic('hala')}${h ? 'Další patro' : 'Přestavět na halu'}</button><div class="cst">${ui.cost(c)}</div>` : `<small>Víc pater už nejde přestavět.</small>`}</div>${h ? `<div class="mono sm">${n ? `bere ${HALA.kw * h.n} kW` : 'Postav sloup u vchodu, bez proudu jede na půl'}</div>` : ''}</div>`;
     if (s !== sig && !e.matches(':active')) {
       sig = s;
-      e.innerHTML = s;
+      prekresli(e, s);
     }
     return true;
   };
@@ -313,7 +321,8 @@ export function halaOkno(ui: Ui, k: string) {
       q = (a: string) => (b.closest(`[data-${a}]`) as HTMLElement)?.dataset[a];
     if (q('p')) {
       if (tov.pridejPatro(G, k)) ui.toast('Hala stojí', 'hala', 2);
-    } else if (h && q('r')) {
+    } else if (h && q('ri')) klikRizeni(q('ri')!.slice(3), h, roz, blizke(h));
+    else if (h && q('r')) {
       const [a, i] = q('r')!.split(':'),
         r0 = G.yard.halaRec(h);
       if (h.p > 0 && r0?.out) for (const [z, n] of r0.in) add(S.store, mk(z, n));

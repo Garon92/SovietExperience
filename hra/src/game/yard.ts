@@ -47,13 +47,14 @@ import { naKolejich } from '../world/trat-mesta';
 import type { Estate } from '../world/estate';
 import type { P2 } from '../world/level';
 import { barvy, cil, pridejDavky, silaN } from './vyzkum';
+import { Hodnoty, bezi, rozsvit, trida } from './rizeni';
 export const DIR: P2[] = [
   [0, -1],
   [1, 0],
   [0, 1],
   [-1, 0]
 ];
-export type Stav = 'jede' | 'ceka' | 'plno' | 'rozbity' | 'vyber' | 'stoji' | 'porucha' | 'zima';
+export type Stav = 'jede' | 'ceka' | 'plno' | 'rozbity' | 'vyber' | 'stoji' | 'porucha' | 'zima' | 'vypnuto';
 /** Co na dvůr fouká, mrzne a teče. Nastavuje hra, aby šla logika zkoušet i bez ní. */
 export interface Okoli {
   /** 0 bezvětří, 1 vichr */ vitr: number;
@@ -62,6 +63,15 @@ export interface Okoli {
   /** leží sníh, který jde roztavit */ snih: boolean;
   /** 0 zima, 1 jaro, 2 léto, 3 podzim */ obd: number;
   /** pole je pod sněhem: v zimě všude, na Sibiři i na jaře */ spi?: boolean;
+  /** na dvoře je nájezd */ najezd?: boolean;
+}
+/** Síť drátů: kolik dává, kolik chce, a jak se dělí: první, běžní, co zbude. */
+export interface Sit {
+  have: number;
+  need: number;
+  sat: number;
+  n: [number, number, number];
+  s: [number, number, number];
 }
 /** Je to vyzkoumané? */
 export const umiStavet = (k: string) => {
@@ -78,7 +88,7 @@ const TOPI = new Set(['kotel', 'agregat', 'turbo', 'teplarna']);
 /** Kdo má plnou náruč různých věcí a rozdává, co zrovna drží. */
 const NARUC = new Set(['prekladiste', 'kombajn']);
 /** Co bere proud pořád, i když zrovna nic nedělá. */
-const STALE = new Set(['delo', 'sirena', 'rozhlas', 'vozovna', 'stozar']);
+const STALE = new Set(['delo', 'sirena', 'rozhlas', 'vozovna', 'stozar', 'velin']);
 /** Co nic nevyrábí a neposílá dál. */
 const TICHE = new Set([
   'sloup',
@@ -103,8 +113,12 @@ const TICHE = new Set([
   'pochoden',
   'cajovna',
   'stozar',
-  'rampa'
+  'rampa',
+  'velin'
 ]);
+/** Co nejde řídit čidlem: stojí to samo od sebe, nebo se to vypnout nedá. */
+const NERIDIT = new Set(['sloup', 'plot', 'zed', 'vez', 'sklad', 'kulomet', 'vetrnik', 'vodni', 'potrubi', 'velin']);
+export const jdeRidit = (k: string) => !NERIDIT.has(k);
 /** Co se dá vozíkem naložit, i když to nemá recept. */
 const TEZBA = new Set(['rypadlo', 'vrt']);
 export const ZABRANY = new Set(['plot', 'zed']);
@@ -165,6 +179,7 @@ interface Rt {
   b: number;
   /** stálý násobek rychlosti: stupeň, moduly, výzkum, ložisko */ k: number;
   /** jak moc je vytížený, 0 až 1 */ use: number;
+  /** čidla říkají, že teď běžet nemá */ vyp?: boolean;
   /** vozovna: vozíky, koho obslouží, kudy se kam jede */ vz?: Vuz[];
   kol?: { m: Mach; d: number; c: P2[] }[];
   pv?: number;
@@ -183,7 +198,7 @@ export class Yard {
   nx = new Map<Belt, Belt | Mach | null>();
   /** jak dlouhý je díl pásu: podchod víc než jednu dlaždici */ ln = new Map<Belt, number>();
   wires: [number, number, number, number][] = [];
-  nets: { have: number; need: number; sat: number }[] = [];
+  nets: Sit[] = [];
   ver = 0;
   sver = 0;
   zone: Uint8Array;
@@ -195,6 +210,9 @@ export class Yard {
   /** kolik proudu berou haly a z které sítě */ halaNet = new Map<string, number>();
   /** posledních patnáct minut po deseti vteřinách */ kyb: Kybl[] = [kybl()];
   /** má se po kroku přepočítat mřížka? */ znovu = false;
+  /** které signály svítí, bit po bitu */ svit = 0;
+  /** svítí velín? Bez něj jsou signály zhasnuté */ velin = false;
+  /** signál se právě rozsvítil a má se ohlásit. Nastavuje hra. */ hlasSig?: (s: number) => void;
   /** co překáží samo od sebe, bez strojů; nastavuje hra */ pevne: Uint8Array | null = null;
   constructor(
     public c: City,
@@ -616,6 +634,7 @@ export class Yard {
         b: 0,
         k: 1,
         use: o?.use || 0,
+        vyp: o?.vyp,
         vz: o?.vz
       };
       this.rt.set(m, r);
@@ -1005,7 +1024,7 @@ export class Yard {
       const r = f(i);
       if (!id.has(r)) {
         id.set(r, this.nets.length);
-        this.nets.push({ have: 0, need: 0, sat: 0 });
+        this.nets.push({ have: 0, need: 0, sat: 0, n: [0, 0, 0], s: [0, 0, 0] });
       }
     });
     for (const m of this.y.m) {
@@ -1061,7 +1080,7 @@ export class Yard {
     const kw = -(this.def(m.k).kw || 0),
       E = this.env,
       l = STUPNE[m.lv || 0];
-    if (m.hp <= 0 || m.po) return 0;
+    if (m.hp <= 0 || m.po || this.rt.get(m)?.vyp) return 0;
     // hoří jen vybrané palivo, zbytek jiného v kotli nehřeje
     const pal = this.rec(m)?.in[0]?.[0],
       hori = m.p > 0 || (!!pal && (m.in[pal] || 0) >= 1);
@@ -1079,6 +1098,65 @@ export class Yard {
     let k = 1;
     for (const i of m.mo || []) k += MODULY[i]?.kw || 0;
     return (kw + Math.max(0, (m.voz || 0) - VOZY.zaklad) * 4) * STUPNE[m.lv || 0].kw * Math.max(0.2, k) * 0.95 ** (silaN('n_uspora') * 20);
+  }
+  /** Kdo dostane proud první: při nájezdu obrana, jinak jak si hráč řekl. */
+  private bojuje = false;
+  trida(m: Mach) {
+    return trida(m.pt, this.def(m.k).cat === 'obrana', m.k === 'velin', this.bojuje);
+  }
+  tridaH = (h: Hala) => trida(h.pt, false, false, this.bojuje);
+  /** Kolik z proudu, co chce, stroj opravdu dostane: 0 až 1. */
+  satM(m: Mach): number {
+    const n = this.rt.get(m)?.net ?? -1;
+    return n >= 0 ? this.nets[n].s[this.trida(m)] : 0;
+  }
+  // ——— řízení ———
+  /** Co čidla vidí. Zásoby se v jednom kroku počítají jen jednou. */
+  private zas = new Map<string, number>();
+  hodnoty: Hodnoty = {
+    zasoba: i => {
+      let n = this.zas.get(i);
+      if (n == null) this.zas.set(i, (n = skl(i)));
+      return n;
+    },
+    aku: 0,
+    noc: false,
+    najezd: false,
+    T: 0,
+    kour: 0,
+    signal: s => this.velin && !!this.y.sig?.[s]?.on
+  };
+  /** Projde čidla a signály: kdo má teď stát. */
+  private ridi() {
+    const H = this.hodnoty,
+      A = this.y.m.filter(m => m.k === 'akumulator' && m.hp > 0);
+    this.zas.clear();
+    H.aku = A.length ? (A.reduce((a, m) => a + (m.e || 0), 0) / (A.length * AKU)) * 100 : 0;
+    H.noc = this.night;
+    H.najezd = !!this.env.najezd;
+    H.T = this.env.T;
+    // jen kouř, celý průměr by se tu počítal zbytečně pořád dokola
+    let kt = 0,
+      kd = 0;
+    for (let i = Math.max(0, this.kyb.length - 19); i < this.kyb.length; i++) {
+      kt += this.kyb[i].t;
+      kd += this.kyb[i].d * this.kyb[i].t;
+    }
+    H.kour = kt ? kd / kt : 0;
+    this.bojuje = H.najezd && this.y.obr !== 0 && S.vyz.includes('prednost');
+    this.velin = this.y.m.some(m => m.k === 'velin' && this.rt.get(m)?.st === 'jede');
+    if (this.y.sig && this.velin) for (const s of rozsvit(this.y.sig, H)) if (this.y.sig[s].h) this.hlasSig?.(s);
+    // žárovky na břevnu se překreslí, jen když se některá změnila
+    const sv = this.velin ? (this.y.sig || []).reduce((a, q, i) => a | (q?.on ? 1 << i : 0), 0) : 0;
+    if (sv !== this.svit) {
+      this.svit = sv;
+      this.sver++;
+    }
+    for (const m of this.y.m) {
+      const r = this.rt.get(m)!;
+      if (m.kdy) r.vyp = !bezi(m.kdy, H);
+      else if (r.vyp) r.vyp = undefined;
+    }
   }
   /** Kolik vydrží. Opancéřovaný stroj víc, proto se ptej strojem, ne jen druhem. */
   hpMax(m: string | Pick<Mach, 'k' | 'pr'>) {
@@ -1191,7 +1269,7 @@ export class Yard {
     if (m.k === 'sklad') {
       return this.misto(i) > 0 || this.odvoz(i);
     }
-    if (m.k === 'vyhybka') return !m.f;
+    if (m.k === 'vyhybka') return !m.f && !this.rt.get(m)?.vyp;
     if (m.k === 'kulomet') return !!NABOJE[i] && (m.am || 0) + NABOJE[i] <= KULOMET.max;
     if (m.k === 'ustav') return VYKRESY.includes(i) && (m.in[i] || 0) < USTAV_MAX;
     if (m.k === 'kombajn') return i === 'voda' && (m.in.voda || 0) < KOMBAJN.n;
@@ -1308,7 +1386,11 @@ export class Yard {
       this.kyb.push((K = kybl()));
       if (this.kyb.length > 91) this.kyb.shift();
     }
-    for (const n of this.nets) n.have = n.need = 0;
+    this.ridi();
+    for (const n of this.nets) {
+      n.have = n.need = 0;
+      n.n[0] = n.n[1] = n.n[2] = 0;
+    }
     const A: Mach[] = [];
     for (const m of y.m) {
       const r = this.rt.get(m)!,
@@ -1318,11 +1400,17 @@ export class Yard {
       if (m.k === 'akumulator') {
         if (!m.po) A.push(m);
       } else if (kw < 0) N.have += this.vykon(m);
-      else if (kw && (r.st === 'jede' || (m.k === 'reflektor' && this.night) || (STALE.has(m.k) && !m.po))) N.need += kw;
+      else if (kw && (r.st === 'jede' || (!r.vyp && ((m.k === 'reflektor' && this.night) || (STALE.has(m.k) && !m.po))))) {
+        N.need += kw;
+        N.n[this.trida(m)] += kw;
+      }
     }
     for (const [k, h] of Object.entries(this.c.haly || {})) {
       const n = this.nets[this.halaNet.get(k) ?? -1];
-      if (n && h.st === 'jede') n.need += HALA.kw * h.n;
+      if (n && h.st === 'jede') {
+        n.need += HALA.kw * h.n;
+        n.n[this.tridaH(h)] += HALA.kw * h.n;
+      }
     }
     // akumulátor: přebytek schová, výpadek doplní
     for (const m of A) {
@@ -1334,7 +1422,8 @@ export class Yard {
         const p = Math.min(max, d, (AKU - (m.e || 0)) / dt);
         m.e = (m.e || 0) + p * dt;
         N.need += p;
-      } else if (d < 0 && (m.e || 0) > 0) {
+        N.n[2] += p;
+      } else if (d < 0 && (m.e || 0) > 0 && !this.rt.get(m)!.vyp) {
         const p = Math.min(max, -d, m.e! / dt);
         m.e = Math.max(0, m.e! - p * dt);
         N.have += p;
@@ -1345,6 +1434,12 @@ export class Yard {
       d = 0;
     for (const n of this.nets) {
       n.sat = n.need ? Math.min(1, n.have / n.need) : n.have ? 1 : 0;
+      // napřed ti s předností, dál se dělí, co po nich zbylo
+      let zb = n.have;
+      for (const t of [0, 1, 2] as const) {
+        n.s[t] = n.n[t] ? Math.min(1, zb / n.n[t]) : zb > 0.01 ? 1 : 0;
+        zb = Math.max(0, zb - n.n[t]);
+      }
       kw += n.have;
       kn += n.need;
     }
@@ -1393,7 +1488,10 @@ export class Yard {
             n.its.push([h[0], p, b.d]);
             continue;
           }
-        } else if (n && (n.k === 'vyhybka' && !n.f ? n.hp > 0 && !n.po && this.push(n, h[0], this.rt.get(n)!) : this.accept(n, h[0]))) {
+        } else if (
+          n &&
+          (n.k === 'vyhybka' && !n.f ? n.hp > 0 && !n.po && !this.rt.get(n)!.vyp && this.push(n, h[0], this.rt.get(n)!) : this.accept(n, h[0]))
+        ) {
           L.shift();
           if (n.k !== 'vyhybka' || n.f) this.give(n, h[0]);
           continue;
@@ -1423,7 +1521,7 @@ export class Yard {
     for (const q of r.rb) {
       const s = this.rt.get(q);
       if (s?.st !== 'jede' || n >= ROZHLAS.b.length) continue;
-      b += ROZHLAS.b[n++] * (s.net >= 0 ? this.nets[s.net]?.sat || 0 : 0);
+      b += ROZHLAS.b[n++] * this.satM(q);
     }
     r.b = b;
   }
@@ -1464,22 +1562,21 @@ export class Yard {
     if (m.po) return this.set(r, 'porucha');
     r.cool -= dt;
     const k = m.k;
+    // vozíky dojedou domů, rozdělaná lázeň se dodělá a akumulátor se nabíjí dál
+    if (r.vyp && k !== 'vozovna' && k !== 'akumulator' && !(k === 'elektrolyza' && m.p > 0)) return this.set(r, 'vypnuto');
     if (k === 'sloup') {
       const n = this.nets[r.net];
       return this.set(r, n && n.have > 0 ? 'jede' : 'stoji');
     }
     if (k === 'reflektor') {
-      const n = this.nets[r.net];
-      return this.set(r, this.night && n && n.sat > 0.4 ? 'jede' : 'stoji');
+      return this.set(r, this.night && this.satM(m) > 0.4 ? 'jede' : 'stoji');
     }
     if (k === 'plot' || k === 'zed' || k === 'vez') return;
     if (k === 'sklad') return this.set(r, this.ucpano(m) ? 'plno' : 'jede');
     if (k === 'vetrnik' || k === 'vodni') return this.set(r, this.vykon(m) > 0 ? 'jede' : 'stoji');
-    if (k === 'akumulator') return this.set(r, (m.e || 0) > 1 ? 'jede' : 'stoji');
-    if (k === 'delo' || k === 'sirena' || k === 'rozhlas' || k === 'stozar') {
-      const n = this.nets[r.net];
-      return this.set(r, n && n.sat > 0.4 ? 'jede' : 'stoji');
-    }
+    if (k === 'akumulator') return this.set(r, (m.e || 0) > 1 ? (r.vyp ? 'vypnuto' : 'jede') : 'stoji');
+    if (k === 'delo' || k === 'sirena' || k === 'rozhlas' || k === 'stozar' || k === 'velin')
+      return this.set(r, this.satM(m) > 0.4 ? 'jede' : 'stoji');
     if (k === 'opravna') return this.udrzba(m, r, dt);
     if (k === 'kombajn') return this.sklizen(m, r, dt);
     if (k === 'vozovna') return this.vozy(m, r, dt);
@@ -1548,13 +1645,14 @@ export class Yard {
     if (k === 'rampa' && m.p <= 0 && m.den === dayN()) return this.set(r, 'plno');
     if (k === 'pole' && (this.env.obd === 0 || this.env.spi)) return this.set(r, 'zima');
     if (k === 'tavic' && !this.env.snih) return this.set(r, 'zima');
-    r.sat = kw ? (r.net >= 0 ? this.nets[r.net].sat : 0) : 1;
+    r.sat = kw ? this.satM(m) : 1;
     const kom = !!r.kom && this.rt.get(r.kom)?.st === 'jede';
     let zbyva = (dt * speed * (m.obl && um('mecTrikrat') ? 3 : 1) * r.k * (1 + r.b) * (kom ? KOMBAJN.t : 1) * (RUCNE + (1 - RUCNE) * r.sat)) / R.t;
     if (k === 'elektrolyza' && !this.lazen(m, r, dt)) return;
     // rychlý stroj a krátký recept: za jeden krok může být i víc várek
     for (let g = 0; g < 8; g++) {
       if (m.p <= 0) {
+        if (r.vyp) return this.set(r, 'vypnuto');
         if (m.out >= Math.max(2, R.n * Math.max(1, Math.min(3, chvat)))) return this.set(r, kam ? 'plno' : 'stoji');
         if (R.b && (m.ob || 0) + R.b[1] > this.stropB(R)) return this.set(r, 'plno', R.b[0]);
         const mi = R.in.find(([i, n]) => (m.in[i] || 0) < n);
@@ -1680,7 +1778,7 @@ export class Yard {
   private sklizen(m: Mach, r: Rt, dt: number) {
     const P = r.pol || [],
       L = (m.pri ||= []),
-      sat = r.net >= 0 ? this.nets[r.net].sat : 0;
+      sat = this.satM(m);
     if (!P.length) return this.set(r, 'ceka', 'pole');
     if (this.env.obd === 0 || this.env.spi) return this.set(r, 'zima');
     if (r.cool <= 0 && L.length) {
@@ -1738,7 +1836,7 @@ export class Yard {
       }
     const u = cil();
     if (!u) return this.set(r, 'vyber');
-    r.sat = r.net >= 0 ? this.nets[r.net].sat : 0;
+    r.sat = this.satM(m);
     if (m.p <= 0) {
       const B = barvy(u),
         mi = B.find(i => (m.in[i] || 0) < 1);
@@ -1893,14 +1991,14 @@ export class Yard {
   private vozy(m: Mach, r: Rt, dt: number) {
     const V = (r.vz ||= []),
       n = Math.min(VOZY.max, m.voz || VOZY.zaklad),
-      sat = r.net >= 0 ? this.nets[r.net].sat : 0;
+      sat = this.satM(m);
     while (V.length < n) V.push({ st: 0, c: [], s: 0, i: '', n: 0, zi: '', zn: 0 });
     if (sat < 0.15) return this.set(r, 'stoji');
     const krok = VOZY.v * (1 + silaN('n_vozy')) * (0.4 + 0.6 * sat) * dt;
     let jede = false;
     for (const v of V) {
       if (v.st === 0) {
-        if (r.cool > 0) continue;
+        if (r.vyp || r.cool > 0) continue;
         if (!this.ukol(m, r, v)) {
           r.cool = 0.6;
           continue;
@@ -1923,7 +2021,7 @@ export class Yard {
         }
       }
     }
-    this.set(r, jede ? 'jede' : 'plno');
+    this.set(r, jede ? 'jede' : r.vyp ? 'vypnuto' : 'plno');
   }
   /** Co vozíky zrovna vezou, ať to při uložení hry nezmizí. */
   naloz() {
@@ -1949,7 +2047,7 @@ export class Yard {
   /** Údržba: každou chvíli opraví nejbližší stroj, co to potřebuje. Bere součástky ze skladu. */
   private udrzba(m: Mach, r: Rt, dt: number) {
     // bez proudu jen čeká
-    m.p += (dt / 24) * (r.net >= 0 ? this.nets[r.net].sat : 0);
+    m.p += (dt / 24) * this.satM(m);
     if (m.p >= 1) {
       m.p = 1;
       const [x, z] = this.mid(m),
@@ -1987,13 +2085,13 @@ export class Yard {
   }
   /** Jak rychle hala jede: patra krát ruce krát proud. 1 = jeden stroj na dvoře. */
   halaTempo(k: string, h: Hala) {
-    const n = this.nets[this.halaNet.get(k) ?? -1];
+    const n = this.halaNet.get(k) ?? -1;
     return (
       (h.n + halaV()) *
       0.8 *
       (1 + silaN('n_tempo')) *
       (HALA.bez + (HALA.plna - HALA.bez) * rukyHal(this.c)) *
-      (n ? RUCNE + (1 - RUCNE) * n.sat : RUCNE)
+      (RUCNE + (1 - RUCNE) * (n >= 0 ? this.nets[n].s[this.tridaH(h)] : 0))
     );
   }
   /** Hala bere z domácích zásob a zase je tam dává. */
@@ -2007,6 +2105,10 @@ export class Yard {
     };
     for (const [k, h] of Object.entries(this.c.haly!)) {
       const R = this.halaRec(h);
+      if (h.kdy && !bezi(h.kdy, this.hodnoty)) {
+        h.st = 'vypnuto';
+        continue;
+      }
       if (!R || h.n < 1) {
         h.st = 'vyber';
         continue;

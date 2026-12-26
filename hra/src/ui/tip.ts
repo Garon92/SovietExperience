@@ -679,7 +679,7 @@ const znacka: Say = (e, t) => {
       nas = !!h && G.yard!.inZone(h.x + 1, h.z + 1);
     return {
       h: h ? LOZ_CS[h.k as Lozisko] : 'Halda',
-      p: nas ? 'Rukama to jde do skladu. Rypadlo hned vedle kope samo.' : 'Co nabereš, to si odneseš v batohu.',
+      p: (nas ? 'Rukama to jde do skladu. Rypadlo hned vedle kope samo.' : 'Co nabereš, to si odneseš v batohu.') + ' Nikdy se nevytěží.',
       r: h ? KOPANI[h.k][0].map(([i, n]) => [it(i).cs, n + '×'] as Row) : [],
       d: klik('dojít tam a kopat', false)
     };

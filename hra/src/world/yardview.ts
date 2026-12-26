@@ -10,7 +10,8 @@ import { ORDER } from '../data/items';
 import { asset } from '../ui/kit';
 import { JE_PAS, Stavba, V } from '../data/vyroba';
 import { kresliHlavici, kresliTrubku, kresliVozik } from './stroje3';
-import { kresliVozik3 } from './stroje4';
+import { kresliVozik3, ZAROVKY } from './stroje4';
+import { SIGNALY } from '../game/rizeni';
 import { vyrobSondu, DvorKraje } from './dvorkraje';
 import { hash, lerp } from '../core/rng';
 import { pust } from '../render/uklid';
@@ -377,6 +378,31 @@ export class YardView {
     const [x, z] = this.y.mid(m);
     return W3.compose(P3.set(x, y, z), QQ.setFromAxisAngle(UP, (-m.r * Math.PI) / 2), S1);
   }
+  /** Signální žárovky na velínech: svítí jen ty, které mají. */
+  private zarM: THREE.InstancedMesh | null = null;
+  private zarovky() {
+    const L = this.y.svit ? this.y.y.m.filter(m => m.k === 'velin' && m.hp > 0) : [];
+    if (this.zarM) this.zarM.visible = !!L.length;
+    if (!L.length) return;
+    if (!this.zarM || this.zarM.instanceMatrix.count < L.length * ZAROVKY.length) {
+      this.zarM?.removeFromParent();
+      this.zarM?.dispose();
+      this.zarM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.115, 12, 9), new THREE.MeshBasicMaterial(), L.length * ZAROVKY.length);
+      this.zarM.frustumCulled = false;
+      this.root.add(this.zarM);
+    }
+    const P = new THREE.Matrix4();
+    let n = 0;
+    for (const m of L)
+      ZAROVKY.forEach((z, i) => {
+        if (!(this.y.svit & (1 << i))) return;
+        this.zarM!.setMatrixAt(n, P.makeTranslation(z[0], z[1], z[2]).premultiply(this.base(m)));
+        this.zarM!.setColorAt(n++, CC.setHex(SIGNALY[i].hex).multiplyScalar(1.7));
+      });
+    this.zarM.count = n;
+    this.zarM.instanceMatrix.needsUpdate = true;
+    if (this.zarM.instanceColor) this.zarM.instanceColor.needsUpdate = true;
+  }
   /** Rozmístí stroje podle stavu (běží, stojí, rozbitý). */
   private sync() {
     this.sver = this.y.sver;
@@ -407,6 +433,7 @@ export class YardView {
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
     this.kr.sync();
+    this.zarovky();
     this.lamps = [...this.kr.lampy];
     this.beams = [];
     for (const m of this.y.y.m) {
@@ -452,7 +479,11 @@ export class YardView {
         L(0.1, 2.55, 0.2, 0xffb45a, 21, 11, { prio: 4 });
         L(0, 2.0, 1.5, 0xff9a5a, 12, 7);
       } else if (m.k === 'rampa') L(-0.7, 1.4, 1.2, 0xffe0b0, 14, 8);
-      else if (m.k === 'sirena') L(0, 4.2, 0, 0xff5a3a, 8, 6, { flicker: 0.2 });
+      else if (m.k === 'velin') {
+        L(0, 1.5, 0.5, 0xffd9a0, 17, 9);
+        // barevný odlesk na střeše a na sněhu kolem
+        ZAROVKY.forEach(([zx, zy, zz], i) => this.y.svit & (1 << i) && L(zx * 1.5, zy + 0.3, zz, SIGNALY[i].hex, 5, 5));
+      } else if (m.k === 'sirena') L(0, 4.2, 0, 0xff5a3a, 8, 6, { flicker: 0.2 });
       else if (m.k === 'reflektor') {
         for (const d of [3, 7]) {
           const l: Lamp = { x, y: 3, z, color: 0xeaf4ff, int: d > 4 ? 10 : 7, dist: 11, prio: 3 };
@@ -957,12 +988,12 @@ export class YardView {
         M[n * 16 + 14] = z;
         M[n * 16 + 15] = 1;
       },
-      cedule = (i: string, x: number, y: number, z: number, s: number, lem: number) => {
+      cedule = (i: string, x: number, y: number, z: number, s: number, lem: number, klid = false) => {
         const k = ORDER.indexOf(i);
         if (a + 1 >= CEDULE || b >= CEDULE) return;
         if (lem) {
           mat(A, a, x, y, z, s * 1.2);
-          p.setColorAt(a++, CC.setHex(lem).multiplyScalar(0.72 + bl * 0.28));
+          p.setColorAt(a++, CC.setHex(lem).multiplyScalar(klid ? 0.62 : 0.72 + bl * 0.28));
         }
         mat(A, a, x, y, z, s);
         p.setColorAt(a++, CC.setHex(0x14180f));
@@ -990,11 +1021,17 @@ export class YardView {
                   ? m.pri[0][0]
                   : Y.rec(m)?.out,
         chyba = m.hp <= 0 || !!m.po,
+        /** stojí na povel: lem má barvu signálu a nebliká */ off = r.st === 'vypnuto' && !chyba,
         // lem cedulky: žádný, když jede; rudý, když něco chybí; žlutý, když nemá kam dávat
         c = chyba || r.st === 'ceka' || r.st === 'vyber' ? 0xe8502f : r.st === 'plno' ? 0xe9ab33 : 0,
         h = Math.min(STROJE[m.k as StrojKind].h * 0.55 + 0.35, 2.1) + (c ? 0.2 : 0),
         s = (w > 1 ? 0.92 : 0.6) * (c ? 1.25 : 1);
       if (!i && !(r.st === 'ceka' && r.miss) && !chyba) continue;
+      if (off) {
+        const q = m.kdy?.p.find(q => q.k === 's');
+        if (i) cedule(i, x, h, z, s, q ? SIGNALY[q.s || 0].hex : 0x8d9aa2, true);
+        continue;
+      }
       // vedlejší produkt nemá kam: ukáže se on, ne to, co se dělá
       if (r.st === 'plno' && r.miss) {
         cedule(r.miss, x, h, z, s, c);

@@ -640,7 +640,7 @@ export class Stavby {
     } else {
       const h = v < 0 && Y.heaps.find(h => px >= h.x && px < h.x + 3 && pz >= h.z && pz < h.z + 3);
       this.info = h
-        ? `<b>${LOZ_CS[h.k as Lozisko] || 'Halda'}</b> · ${h.q && h.q > 1 ? `kope se ${String(h.q).replace('.', ',')}× rychleji` : 'rypadlo musí stát hned vedle'}`
+        ? `<b>${LOZ_CS[h.k as Lozisko] || 'Halda'}</b> · ${h.q && h.q > 1 ? `kope se ${String(h.q).replace('.', ',')}× rychleji` : 'rypadlo musí stát hned vedle'} · nevytěží se`
         : this.popisVeci(px, pz);
     }
     this.hint();
@@ -1555,7 +1555,8 @@ export class Stavby {
       vz = this.vzorM?.k === k ? this.vzorM : null,
       po = this.posl.get(k);
     if (vz) tov.nastavPodle(this.G, m, vz);
-    else if (po) tov.nastavPodle(this.G, m, { ...po, vf: undefined, vp: undefined, mo: undefined, bv: undefined }, false);
+    else if (po)
+      tov.nastavPodle(this.G, m, { ...po, vf: undefined, vp: undefined, mo: undefined, bv: undefined, kdy: undefined, pt: undefined }, false);
     this.G.solids();
     this.sfx('place', k === 'plot' || k === 'zed' ? 0.5 : 1);
     this.G.e.shake = Math.max(this.G.e.shake, k === 'plot' ? 0.08 : 0.28);
@@ -1579,6 +1580,12 @@ export class Stavby {
   private popoloz(m: Mach) {
     if (this.vzorM?.k === m.k || (this.posl.has(m.k) && m.k !== 'vydej')) return;
     if ((this.Y.recs(m).length > 1 && m.k !== 'kotel') || m.k === 'vydej') setTimeout(() => this.on && this.machine(m), 60);
+  }
+  /** Čidla si příští stroj sám nenastaví, na to je kapátko; jen se uloží hra. */
+  pamatujRizeni(m: Mach) {
+    const p = this.posl.get(m.k);
+    if (p) p.kdy = p.pt = undefined;
+    this.G.save();
   }
   /** Hráč v okénku stroje něco vybral: příští stejný bude stejný. */
   pamatuj(m: Mach) {

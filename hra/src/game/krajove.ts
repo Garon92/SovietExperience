@@ -12,6 +12,7 @@ import { ITEMS } from '../data/items';
 import { poKoleji } from '../data/auta';
 import { maVyz } from './vyzkum';
 import { rid } from './yard';
+import { SIGNALY, slovyR } from './rizeni';
 import { maDomov } from './svet';
 import { skladV } from './dvory';
 import { zapis } from './denik';
@@ -235,6 +236,13 @@ export const predpoved = (): Den3[] =>
           return { d, od: Math.round(teplota(t0 + 240)), do: Math.round(teplota(t0 + 840)), boure: boureDne(dayN() + d) };
         });
 /** Co se na dvoře stalo a stojí za řeč. */
+/** Signál, který má dát vědět, se rozsvítil. */
+export function hlasSignal(G: Hra, s: number) {
+  const q = G.yard.y.sig?.[s];
+  if (G.sleeping || !q) return;
+  audio.sfx('miss', { vol: 0.4 });
+  G.ui.toast(`Svítí ${SIGNALY[s].cs}: ${slovyR(q)}`, 'bulb', 0);
+}
 export function hlasDvora(G: Hra, m: Mach, co: 'lazen' | 'start') {
   if (co === 'start') return startSondy(G, m);
   if (G.sleeping) return;

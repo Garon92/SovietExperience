@@ -14,7 +14,7 @@ import { oznacPosledni, pohVKrabici } from './pohlednice';
 import { zij, vzbud, vstan, usadVenku, usadUCaje, usadDoma } from './cinnost';
 import { civilTick, rozpustSchovane, type Schovany } from './civil';
 import { hori, hreje, jeStanice, jeTreba, tady, topeni } from './stanice';
-import { hlasDvora, kabatyV, objevy, zacatekKraje, zapisKr } from './krajove';
+import { hlasDvora, hlasSignal, kabatyV, objevy, zacatekKraje, zapisKr } from './krajove';
 import { adresatN, bezAdresata } from './adresa';
 import { mestoMa } from './lide';
 import { hlasSrovnani } from '../ui/batoh';
@@ -456,6 +456,7 @@ export class Game {
     this.yard.ja = () => (this.floor || !this.me ? null : [this.me.x, this.me.z]);
     this.yard.vozy3d = () => this.vozy?.pod() || [];
     this.yard.hlas = (m, co) => hlasDvora(this as any, m, co);
+    this.yard.hlasSig = s => hlasSignal(this as any, s);
     if (neu) this.starter();
     this.view = new CityView(this.e, this.city);
     this.yv = new YardView(this.e, this.yard, this.view.mask, this.city.biome.snow);
@@ -777,7 +778,7 @@ export class Game {
       o = obdobi(),
       s = sezona(c.kraj || 'sever', o);
     this.yard.night = this.night() > 0.45;
-    this.yard.env = { vitr: vitr(), T: temp(), led: !!this.city.led, snih: s.snih > 0.04, obd: o, spi: !s.rost };
+    this.yard.env = { vitr: vitr(), T: temp(), led: !!this.city.led, snih: s.snih > 0.04, obd: o, spi: !s.rost, najezd: !!(this as any).rd };
     zapisKr(this as any);
   }
   yspeed() {

@@ -222,6 +222,7 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
     ]
   }),
   ustav: D('veda', 'Ústav', 'vyzkum', 'prkna:10 soucastky:6 drat:6', 100, 'z výkresů dělá výzkum. Čím víc, tím rychleji', { kw: 15 }),
+  velin: D('veda', 'Velín', 'velin', 'ocel:12 civka:6 drat:10 zarovka:6', 120, 'rozsvěcí signály, na které čekají stroje', { kw: 6, v: 'velin' }),
   stozar: D('veda', 'Stožár', 'krystal', 'krystal:2 ocel:20 kabel:3 cihly:8', 130, 'rádio s ním slyší přes půl Svazu', { kw: 30, v: 'k_pobalti' }),
   rampa: D('veda', 'Rampa', 'tryska', 'tryska ocel:20 cihly:16 kabel', 170, 'jednou denně vystřelí sondu: nebe se vyjasní a víš, co přijde', {
     kw: 10,
@@ -351,7 +352,7 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
 export const PORADI: Stavba[] = [
   ...(['rypadlo', 'pec', 'katr', 'vrt', 'koksovna', 'elektrolyza', 'hlubina'] as Stavba[]),
   ...(['dilna', 'elektro', 'slevarna', 'betonarka', 'tkalcovna', 'rafinerie', 'kabelovna', 'montaz'] as Stavba[]),
-  ...(['kreslirna', 'ustav', 'rozhlas', 'stozar', 'rampa'] as Stavba[]),
+  ...(['kreslirna', 'ustav', 'velin', 'rozhlas', 'stozar', 'rampa'] as Stavba[]),
   ...(['tavic', 'sklenik', 'pekarna', 'palirna', 'pole', 'mlyn', 'konzervarna', 'kombajn', 'cajovna'] as Stavba[]),
   ...(['kotel', 'sloup', 'vetrnik', 'vodni', 'agregat', 'akumulator', 'teplarna', 'turbo', 'pochoden'] as Stavba[]),
   ...(['pas', 'pas2', 'pas3', 'podchod', 'vyhybka', 'sklad', 'vydej', 'potrubi', 'opravna', 'vozovna', 'prekladiste'] as Stavba[]),
@@ -470,7 +471,7 @@ export const VOZY = { r: 18, v: 3.4, n: 8, zaklad: 2, max: 6, cena: c('aku pneu:
 /** Kolik kouře přitáhne jednoho nájezdníka navíc. */ export const KOUR_NAJEZD = 22;
 
 // ——— výzkum: platí se výkresy, které spolkne ústav ———
-export type Vetev = 'dily' | 'mozek' | 'doprava' | 'proud' | 'obrana' | 'jidlo' | 'svaz1' | 'svaz2' | 'konec';
+export type Vetev = 'dily' | 'mozek' | 'rizeni' | 'doprava' | 'proud' | 'obrana' | 'jidlo' | 'svaz1' | 'svaz2' | 'konec';
 export interface Uzel {
   id: string;
   cs: string;
@@ -506,6 +507,9 @@ export const VYZKUM: Uzel[] = [
   U('spoje', 'mozek', 5, 'Plošné spoje', 'spoj', 'kabelovna', '40 czm 10', '', 'základ modulů. A zlaté výkresy'),
   U('moduly', 'mozek', 6, 'Moduly', 'modul', 'spoje montaz', '70 czm 12', '', 'do strojů: tempo, úspora, výtěžek'),
   U('automaty', 'mozek', 7, 'Automaty', 'chip', 'montaz mazani', '90 czm 12', '', 'stroje jdou vylepšit podruhé'),
+  U('cidla', 'rizeni', 1, 'Čidla', 'cidlo', 'elektro', '15 c 5', '', 'stroj běží, jen když má'),
+  U('prednost', 'rizeni', 2, 'Přednost', 'bolt', 'cidla slevarna', '20 cz 8', '', 'kdo dostane proud první. V nájezdu obrana'),
+  U('velin', 'rizeni', 4, 'Velín', 'velin', 'prednost rafinerie', '30 cz 8', 'velin', 'jeden signál řídí celou linku'),
   U('podchod', 'doprava', 0, 'Podchod', 'podchod', '', '10 c 5', 'podchod', 'pás pod stroji i pod pásy'),
   U('trideni', 'doprava', 1, 'Třídění', 'vyhybka', 'podchod', '15 c 5', '', 'výhybce řekneš, co kam'),
   U('pasy2', 'doprava', 2, 'Rychlé pásy', 'pas', 'trideni slevarna', '30 cz 8', 'pas2', 'uvezou dvakrát tolik'),
@@ -560,6 +564,7 @@ export const UZEL: Record<string, Uzel> = Object.fromEntries(VYZKUM.map(u => [u.
 export const VETVE: [Vetev, string, string][] = [
   ['dily', 'Výroba', 'gears'],
   ['mozek', 'Provoz', 'oprava'],
+  ['rizeni', 'Řízení', 'cidlo'],
   ['doprava', 'Doprava', 'pas'],
   ['proud', 'Proud', 'bolt'],
   ['obrana', 'Obrana', 'shield'],

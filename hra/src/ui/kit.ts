@@ -38,6 +38,31 @@ export const el = (html: string): HTMLElement => {
   t.innerHTML = html.trim();
   return t.content.firstElementChild as HTMLElement;
 };
+/** Překreslí okno a nechá na místě všechno, co se nezměnilo: posun seznamů, rozjeté kolečko, najetou myš i rozepsané pole. */
+export function prekresli(e: Element, html: string) {
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  deti(e, t.content);
+}
+function deti(a: Node, b: Node) {
+  const B = [...b.childNodes];
+  for (const [i, n] of B.entries()) {
+    const s = a.childNodes[i];
+    if (!s) a.appendChild(n);
+    else if (s.nodeType !== n.nodeType || s.nodeName !== n.nodeName) a.replaceChild(n, s);
+    else if (n.nodeType !== 1) {
+      if (s.nodeValue !== n.nodeValue) s.nodeValue = n.nodeValue;
+    } else {
+      const x = s as Element,
+        y = n as Element;
+      if (x.outerHTML === y.outerHTML) continue;
+      for (const { name } of [...x.attributes]) if (!y.hasAttribute(name)) x.removeAttribute(name);
+      for (const { name, value } of [...y.attributes]) if (x.getAttribute(name) !== value) x.setAttribute(name, value);
+      deti(x, y);
+    }
+  }
+  while (a.childNodes.length > B.length) a.lastChild!.remove();
+}
 export const ic = (k: string) => `<svg class="i" viewBox="0 0 512 512">${IC[k] || IC.search}</svg>`;
 const IW = 9,
   IH = Math.ceil(ORDER.length / IW);

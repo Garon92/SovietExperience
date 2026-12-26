@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const J = createRequire(import.meta.url)('@iconify-json/game-icons/icons.json');
 const M = {
+  cidlo: 'movement-sensor',
+  velin: 'control-tower',
   kam: 'position-marker',
   uMne: 'backup',
   gauc: 'sofa',

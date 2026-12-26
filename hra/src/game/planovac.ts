@@ -130,18 +130,21 @@ export function brzdy(Y: Yard): Brzda[] {
       c = new Map<string, number>();
     const proc = (m: Mach) => {
       const r = Y.rt.get(m)!,
-        malo = !!STAVBY[k as Stavba]!.kw && (r.net < 0 || (Y.nets[r.net]?.sat ?? 0) < 0.95);
+        malo = !!STAVBY[k as Stavba]!.kw && Y.satM(m) < 0.95;
       return m.hp <= 0
         ? 'rozbity'
-        : r.st === 'ceka'
-          ? 'ceka:' + r.miss
-          : r.st === 'jede'
-            ? malo
-              ? 'proud'
-              : ''
-            : r.st === 'plno' && r.miss
-              ? 'vedl:' + r.miss
-              : r.st;
+        : // co stojí na povel, to nic nebrzdí
+          r.st === 'vypnuto'
+          ? ''
+          : r.st === 'ceka'
+            ? 'ceka:' + r.miss
+            : r.st === 'jede'
+              ? malo
+                ? 'proud'
+                : ''
+              : r.st === 'plno' && r.miss
+                ? 'vedl:' + r.miss
+                : r.st;
     };
     for (const m of M) {
       const p = proc(m);

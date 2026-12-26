@@ -18,6 +18,10 @@ const kus = (i: string) => it(i).stack || 1;
 export const kapDvora = (c: City) => (c.yard?.m || []).reduce((a, m) => a + (m.k === 'sklad' && m.hp > 0 ? 60 + KONTEJNER * (m.pr?.ko || 0) : 0), 60);
 export const mujSklad = (m: string) => !!S.cities[m] && maDomov(S.cities[m]);
 export const skladV = (m: string) => (m === S.city ? S.store : S.cities[m] ? (S.cities[m].sklad ||= []) : null);
+/** Kolik kusů si hráč ve městě nechává doma: to se neprodá a řidiči to neodvezou. */
+export const necha = (m: string, i: string) => (S.cities[m]?.min?.[i] || 0) * kus(i);
+/** Kolik věci jde ze skladu ve městě pryč. */
+export const kPrevozu = (m: string, i: string) => Math.max(0, has(skladV(m) || [], i) - necha(m, i));
 /** Kolik se ještě vejde do skladu v jiném městě. */
 export const volnoV = (m: string, i: string) => {
   const c = S.cities[m],

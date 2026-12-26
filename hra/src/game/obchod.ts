@@ -3,6 +3,7 @@ import { dojemCena } from './dojem';
 import { oken } from './obyvatele';
 import { mn } from '../core/rod';
 import { maDomov, domovMesto } from './svet';
+import { kPrevozu } from './dvory';
 import { obecM, kMestu } from '../data/mista';
 import { Svaz, IX, N, M, kmI, zprava, silnice } from './svaz';
 import { CITIES, MESTO } from '../data/cities';
@@ -234,9 +235,12 @@ export function koupit(G: Hra, i: string, n: number, kam: Kam): number {
   G.ui.hud();
   return n;
 }
+/** Kolik věci smí z téhle hromady na pult: ve skladu zůstane, co si hráč nechává. */
+export const naProdej = (kam: Kam, i: string) =>
+  kam === 'sklad' ? Math.floor(kPrevozu(S.city, i)) : Math.floor(nakladK(kam).reduce((a, s) => a + (s.i === i ? s.n : 0), 0));
 export function prodat(G: Hra, s: St, n: number, kam: Kam): number {
   const L = nakladK(kam);
-  n = Math.min(n, s.n);
+  n = Math.min(n, s.n, naProdej(kam, s.i));
   if (n < 1 || !L.includes(s)) return 0;
   const c = naCenu(cenaProdeje(s, n)),
     d = it(s);

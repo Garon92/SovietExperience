@@ -257,6 +257,7 @@ export interface City {
   /** kolik vydělal prodej */ kasa?: number;
   /** ložiska: druh, místo, vydatnost */ loz?: [string, number, number, number][];
   /** nejvýš tolik kusů pustí sklad dovnitř */ lim?: Record<string, number>;
+  /** kolik si nechat doma: pod tuhle hranici se nic neprodá ani neodveze */ min?: Record<string, number>;
   /** o čem už hráč ví, že se to do skladu nevejde */ plno?: string[];
   /** co dvůr přidá do skladu za minutu, když tu hráč není; tokV = dávek výzkumu */ tok?: Record<string, number>;
   tokV?: number;
@@ -384,6 +385,25 @@ export const novaMoc = (): MocS => ({
   hacky: [],
   hot: []
 });
+/** Čidlo: na co se dívá a kdy řekne ano. z zásoba věci, a akumulátory v %, n noc, r nájezd, t teplota, k kouř, s signál z velínu. */
+export interface Cidlo {
+  k: 'z' | 'a' | 'n' | 'r' | 't' | 'k' | 's';
+  /** věc, na kterou se dívá */ i?: string;
+  /** 1 nad, −1 pod hranicí */ o?: 1 | -1;
+  n?: number;
+  /** až sem to má dojet, než zase vypne */ m?: number;
+  /** číslo signálu */ s?: number;
+  /** opak: ve dne, v klidu, když nesvítí */ ne?: 1;
+  /** paměť: právě říká ano */ on?: 1;
+}
+/** Kdy má něco běžet. a = stačí jedno čidlo. */ export interface Rizeni {
+  p: Cidlo[];
+  a?: 1;
+}
+/** Signál z velínu: žárovka, na kterou čekají stroje. h = dát vědět, když se rozsvítí. */ export interface Signal extends Rizeni {
+  on?: 1;
+  h?: 1;
+}
 /** Stroj na dvoře. in = zásoba vstupů, out = hotové kusy, p = rozdělaná práce 0–1, f = co vydává (výdej), am = rány v kulometu. */ export interface Mach {
   id: number;
   k: string;
@@ -420,6 +440,8 @@ export const novaMoc = (): MocS => ({
   /** překladiště a kombajn: co má na rampě nebo v násypce */ pri?: [string, number][];
   /** elektrolýza: kolik vteřin už lázeň tuhne */ zt?: number;
   /** rampa: kdy naposled vystřelila */ den?: number;
+  /** kdy má běžet; bez něj pořád */ kdy?: Rizeni;
+  /** proud dostane: 1 první, −1 až co zbude */ pt?: 1 | -1;
 }
 /** Hala v ovládnutém vchodě: která stavba, který recept, kolik pater. */ export interface Hala {
   k: string;
@@ -428,6 +450,8 @@ export const novaMoc = (): MocS => ({
   p: number;
   st?: string;
   co?: string;
+  kdy?: Rizeni;
+  pt?: 1 | -1;
 }
 /** Šablona: kus dvora, který jde postavit znovu. */ export interface Sablona {
   cs: string;
@@ -451,6 +475,8 @@ export const novaMoc = (): MocS => ({
     bv?: 1;
     dor?: 1;
     pr?: Mach['pr'];
+    kdy?: Rizeni;
+    pt?: 1 | -1;
   }[];
   b: { x: number; z: number; d: number; x2?: 1; l?: 1 | 2; u?: 1 | 2 }[];
   /** potrubí */ t?: [number, number][];
@@ -480,6 +506,8 @@ export interface YardS {
   /** co mají vozíky zrovna naložené, ať se to při zavření hry neztratí */ nv?: [string, number][];
   /** plán závodu: co, kolik, kolik už bylo na začátku */ norma?: Norma;
   /** kolik plánů po sobě je splněných */ serie?: number;
+  /** signály z velínu */ sig?: Signal[];
+  /** 0 = při nájezdu nemá obrana přednost */ obr?: 0;
 }
 /** Plán závodu na pár dní. */ export interface Norma {
   od: number;
@@ -721,6 +749,7 @@ export interface Save {
     stan: Record<string, number>;
     kusy: Sablona[];
     lim?: Record<string, number>;
+    min?: Record<string, number>;
     komora?: Kus[];
   };
   /** kde už hráči nabídli, ať se přistěhuje, a kdy naposled */ nabK?: string[];

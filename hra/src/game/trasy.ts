@@ -8,7 +8,7 @@ import { misto, jeMale, kMestu } from '../data/mista';
 import { AUT, poKoleji } from '../data/auta';
 import { ZB, ZBI, ZBOZI, objem } from '../data/zbozi';
 import { Auto, autoJm, kapacita, naplneno, svaz, znama, prirazka, znakKvality, cz, beden, cenaKoupe } from './obchod';
-import { denK, skladV, volnoV } from './dvory';
+import { denK, kPrevozu, skladV, volnoV } from './dvory';
 import { denneJen, odeberJen, zasobaJen } from './jentady';
 import { kmM, planCesty, stavCest, poKolejich, poVode, naftaV } from './doprava';
 import { BASE, IX, M } from './svaz';
@@ -436,7 +436,7 @@ export function odhad(G: Hra, a: Auto, x: string, y: string, tam: string, zpet: 
       spotreba: (m, k) => E.u[I[m] + k],
       hni: () => {},
       jede: () => 0,
-      doma: (m, i) => has(skladV(J[m]) || [], i),
+      doma: (m, i) => kPrevozu(J[m], i),
       volno: (m, i) => volnoV(J[m], i),
       vezmi: () => {},
       uloz: () => {},
@@ -641,7 +641,7 @@ function doopravdy(G: Hra, t: Trasa): Dvojice {
           ? q
           : q + (x.nak || []).reduce((w, n) => (n[0] === ZBOZI[k].id ? w + n[1] * ZBOZI[k].ks : w), 0);
       }, 0),
-    doma: (m, i) => has(skladV(J[m]) || [], i),
+    doma: (m, i) => kPrevozu(J[m], i),
     volno: (m, i) => volnoV(J[m], i),
     vezmi: (m, i, n) => void spend([skladV(J[m])!], i, n),
     // kde stojí překladiště, tam se vykládá na jeho rampu a odtud rovnou na pás

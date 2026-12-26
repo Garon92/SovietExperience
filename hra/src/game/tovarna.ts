@@ -25,6 +25,7 @@ import {
 } from '../data/vyroba';
 import { POR, PORUCHY, PorKon } from '../data/poruchy';
 import { PORUCHY_SAMY, umiStavet, ZABRANY, key, rid } from './yard';
+import { opisR } from './rizeni';
 import { R } from '../core/rng';
 import { poruchyV, cenaStroje } from './vliv';
 import { maVyz, stupenN } from './vyzkum';
@@ -311,7 +312,9 @@ export const opis = (G: Game, m: Mach, ax = 0, az = 0): MSab => {
     voz: m.voz,
     bv: m.bv,
     dor: m.dor,
-    pr: m.pr && { ...m.pr }
+    pr: m.pr && { ...m.pr },
+    kdy: opisR(m.kdy),
+    pt: m.pt
   };
 };
 /** Nastaví stroj podle jiného stejného: výrobek, třídění, vozíky a moduly, které jsou v zásobách. */
@@ -332,6 +335,8 @@ export function nastavPodle(G: Game, m: Mach, s: MSab, moduly = true): boolean {
   m.vp = s.vp;
   m.bv = s.bv;
   m.dor = s.dor;
+  m.kdy = opisR(s.kdy);
+  m.pt = s.pt;
   if (moduly && s.pr) m.pr = { ...m.pr, ...vezmiPr(G, m, s.pr) };
   if (moduly)
     for (const i of s.mo || [])
