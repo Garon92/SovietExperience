@@ -36,6 +36,7 @@ export const TRIK: Record<string, Trik> = {
   vlk: 'skok',
   medved: 'skok',
   ozarpes: 'skok',
+  bledy: 'skok',
   krysa: 'svetlo',
   metrar: 'svetlo',
   gopnik: 'kapsar',

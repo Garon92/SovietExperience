@@ -15,6 +15,7 @@ import { povest } from './rezie';
 import { zapis } from './denik';
 import { audio } from '../audio/audio';
 import { denZast } from './zastavky';
+import { denPodz } from './podzemi';
 type N = [string, number][];
 /** Všechny osady, malé i městské. */
 export const osady = () => Object.keys(S.moc.osady);
@@ -134,6 +135,7 @@ export function denOsad(N: string[]) {
     doTydne(v[0], v[1]);
   }
   denZast(N);
+  denPodz();
   if (dayN() - T.od < 7) return;
   const V = Object.entries(T.v)
     .sort((a, b) => it(b[0]).val * b[1] - it(a[0]).val * a[1])

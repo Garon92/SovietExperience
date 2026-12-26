@@ -90,6 +90,8 @@ import * as VAN from './game/vanice';
 import * as SLI from './game/slidy';
 import { SLIDY } from './data/slidy';
 import { SLCSS } from './ui/slidy';
+import { PODZCSS } from './ui/podzemi';
+import * as PODZ from './game/podzemi';
 import * as zast from './game/zastavky';
 import * as stojan from './game/stojan';
 import { klicTrati, opraveno, sousedi, trate } from './game/koleje';
@@ -184,6 +186,7 @@ st.textContent =
       ZASTCSS +
       VANCSS +
       SLCSS +
+      PODZCSS +
       NADCSS +
       STEHCSS +
       MOCCSS +
@@ -296,6 +299,7 @@ ui.G = G;
     zastavkaOkno,
     vanice: VAN,
     slidy: SLI,
+    podz: PODZ,
     slidyD: SLIDY,
     vanOkno,
     preckej,

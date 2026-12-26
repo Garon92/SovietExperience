@@ -2,10 +2,48 @@
 import type { GB } from '../render/geo';
 import type { Rng } from '../core/rng';
 import type { RT } from './plan';
+import type { DruhP } from '../data/podzemi';
+import { povrchP } from './podzemi';
 export type Podlaha =
-  'parkety' | 'kachle' | 'sach' | 'beton' | 'prkna' | 'kamen' | 'hlina' | 'mramor' | 'plech' | 'mozaika' | 'pisek' | 'palubovka' | 'skala';
+  | 'parkety'
+  | 'kachle'
+  | 'sach'
+  | 'beton'
+  | 'prkna'
+  | 'kamen'
+  | 'hlina'
+  | 'mramor'
+  | 'plech'
+  | 'mozaika'
+  | 'pisek'
+  | 'palubovka'
+  | 'skala'
+  // pod velkými městy
+  | 'cihlak'
+  | 'vapenec'
+  | 'solna'
+  | 'ledova'
+  | 'rost'
+  | 'kocky'
+  | 'tyrkys';
 export type Stena =
-  'tapeta' | 'nater' | 'kachle' | 'prkna' | 'beton' | 'cihla' | 'kamen' | 'mramor' | 'plech' | 'plst' | 'mozaika' | 'srub' | 'omitka' | 'skala';
+  | 'tapeta'
+  | 'nater'
+  | 'kachle'
+  | 'prkna'
+  | 'beton'
+  | 'cihla'
+  | 'kamen'
+  | 'mramor'
+  | 'plech'
+  | 'plst'
+  | 'mozaika'
+  | 'srub'
+  | 'omitka'
+  | 'skala'
+  | 'klenba'
+  | 'trubky'
+  | 'goticka';
 export interface Povrch {
   p: Podlaha;
   s: Stena;
@@ -156,8 +194,8 @@ const VEZNI_VSUDE: Partial<Record<RT, Povrch>> = {
   v_strecha: { p: 'beton', s: 'beton' }
 };
 /** Čím je místnost vyložená. Věže mají v každé čtvrti svoje, ostatní domy se ptají rejstříku. */
-export const povrchDomu = (T: RT, b: { vez?: number }): Povrch | undefined =>
-  b.vez == null ? POVRCH[T] : VEZNI[T]?.[b.vez] || VEZNI_VSUDE[T] || POVRCH[T];
+export const povrchDomu = (T: RT, b: { vez?: number; podz?: { d: DruhP } }): Povrch | undefined =>
+  T.startsWith('p_') ? povrchP(T, b.podz?.d) : b.vez == null ? POVRCH[T] : VEZNI[T]?.[b.vez] || VEZNI_VSUDE[T] || POVRCH[T];
 type Q4 = (g: GB, x0: number, y0: number, x1: number, y1: number, z: number, c: string, sh?: [number, number, number, number], j?: number) => void;
 const plocha = (g: GB, x0: number, z0: number, x1: number, z1: number, c: string, j = 0.08, y = 0) =>
   g.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], c, { j });
@@ -238,6 +276,110 @@ export function podlaha(g: GB, p: Podlaha, x: number, z: number, r: Rng) {
       if (r.ch(0.16))
         g.at(x + r.f(0.2, 0.8), 0, z + r.f(0.2, 0.8), g => g.box(r.f(0.12, 0.3), r.f(0.08, 0.18), r.f(0.12, 0.3), '#4c4338', { j: 0.3 }), r.f(0, 3));
       break;
+    case 'cihlak': {
+      // cihly na ležato, vyšlapané doprostřed
+      const o = (x + z) & 1;
+      for (let i = 0; i < 4; i++)
+        for (let j = 0; j < 2; j++) {
+          const a = i / 4,
+            q = j / 2;
+          if (o) plocha(g, x + a + 0.008, z + q + 0.008, x + a + 0.242, z + q + 0.492, r.pick(['#5d4236', '#543b31', '#664a3c', '#4b382f']), 0.12);
+          else plocha(g, x + q + 0.008, z + a + 0.008, x + q + 0.492, z + a + 0.242, r.pick(['#5d4236', '#543b31', '#664a3c', '#4b382f']), 0.12);
+        }
+      break;
+    }
+    case 'vapenec':
+      for (let i = 0; i < 2; i++)
+        for (let j = 0; j < 2; j++)
+          plocha(g, x + i / 2, z + j / 2, x + (i + 1) / 2, z + (j + 1) / 2, r.pick(['#8d7b59', '#83724f', '#978563', '#7a6a4a']), 0.13);
+      // stopy po pile
+      if (r.ch(0.4))
+        for (let i = 0; i < 3; i++) {
+          const a = z + 0.2 + i * 0.22;
+          g.quad([x + 0.05, 0.003, a + 0.02], [x + 0.95, 0.003, a + 0.03], [x + 0.95, 0.003, a], [x + 0.05, 0.003, a], '#5f5138');
+        }
+      break;
+    case 'solna':
+      for (let i = 0; i < 2; i++)
+        for (let j = 0; j < 2; j++)
+          g.quad(
+            [x + i / 2, 0, z + (j + 1) / 2],
+            [x + (i + 1) / 2, 0, z + (j + 1) / 2],
+            [x + (i + 1) / 2, 0, z + j / 2],
+            [x + i / 2, 0, z + j / 2],
+            r.pick(['#a79a94', '#9a8c88', '#b3a7a0', '#8f7f7d']),
+            { j: 0.12, e: -0.28 }
+          );
+      break;
+    case 'ledova':
+      for (let i = 0; i < 2; i++)
+        for (let j = 0; j < 2; j++)
+          g.quad(
+            [x + i / 2, 0, z + (j + 1) / 2],
+            [x + (i + 1) / 2, 0, z + (j + 1) / 2],
+            [x + (i + 1) / 2, 0, z + j / 2],
+            [x + i / 2, 0, z + j / 2],
+            r.pick(['#4d6b7c', '#587a8d', '#425e70', '#66899b']),
+            { j: 0.1, e: -0.6 }
+          );
+      // praskliny
+      if (r.ch(0.3)) {
+        const a = r.f(0, 0.4);
+        g.quad([x + a, 0.004, z + 1], [x + a + 0.02, 0.004, z + 1], [x + a + 0.42, 0.004, z], [x + a + 0.4, 0.004, z], '#b8d6e2');
+      }
+      break;
+    case 'rost':
+      plocha(g, x, z, x + 1, z + 1, '#2f2b28', 0.08);
+      for (let i = 0; i < 6; i++) {
+        const a = z + i / 6;
+        g.quad([x, 0.012, a + 0.05], [x + 1, 0.012, a + 0.05], [x + 1, 0.012, a], [x, 0.012, a], '#6b6257', { e: -0.35, j: 0.08 });
+      }
+      for (const a of [0, 0.5])
+        g.quad([x + a, 0.016, z + 1], [x + a + 0.04, 0.016, z + 1], [x + a + 0.04, 0.016, z], [x + a, 0.016, z], '#7a7064', { e: -0.35 });
+      break;
+    case 'kocky':
+      // kočičí hlavy, každá jinak ošlapaná
+      plocha(g, x, z, x + 1, z + 1, '#2c2823', 0.05, -0.01);
+      for (let i = 0; i < 4; i++)
+        for (let j = 0; j < 4; j++) {
+          const a = x + i / 4 + 0.012,
+            q = z + j / 4 + 0.012 + (i & 1 ? 0.06 : 0),
+            h = r.f(0.004, 0.026);
+          g.quad(
+            [a, h, Math.min(z + 1, q + 0.225)],
+            [a + 0.226, h, Math.min(z + 1, q + 0.225)],
+            [a + 0.226, h, q],
+            [a, h, q],
+            r.pick(['#5e574c', '#6a6256', '#544d44', '#716859']),
+            { j: 0.12, e: -0.12 }
+          );
+        }
+      break;
+    case 'tyrkys':
+      // osmihranné dlaždice s modrou hvězdou
+      for (let i = 0; i < 2; i++)
+        for (let j = 0; j < 2; j++) {
+          const a = x + i / 2,
+            q = z + j / 2,
+            c = (i + j + x + z) & 1;
+          g.quad(
+            [a + 0.006, 0, q + 0.494],
+            [a + 0.494, 0, q + 0.494],
+            [a + 0.494, 0, q + 0.006],
+            [a + 0.006, 0, q + 0.006],
+            c ? '#3f8f90' : '#c9bfa2',
+            { j: 0.09, e: -0.4 }
+          );
+          g.quad(
+            [a + 0.1, 0.003, q + 0.25],
+            [a + 0.25, 0.003, q + 0.4],
+            [a + 0.4, 0.003, q + 0.25],
+            [a + 0.25, 0.003, q + 0.1],
+            c ? '#e0d6b8' : '#1f5f74',
+            { j: 0.08, e: -0.4 }
+          );
+        }
+      break;
     case 'beton':
       for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) plocha(g, x + i / 2, z + j / 2, x + (i + 1) / 2, z + (j + 1) / 2, '#6e6b62', 0.07);
       if (r.ch(0.07)) plocha(g, x + 0.2, z + 0.2, x + r.f(0.5, 0.9), z + r.f(0.5, 0.9), '#33302a', 0.1, 0.004);
@@ -285,6 +427,78 @@ export function stena(Q: Q4, g: GB, s: Stena, c: string | undefined, a: number, 
           Q(g, u + (k & 1 ? 0.02 : 0.005), p, v - 0.012, q, zf, r.pick(['#7a4734', '#6d3f2f', '#85503b', '#73453a']), [0.85, 0.85, 1, 1], 0.12)
         );
       break;
+    case 'klenba':
+      // cihelný tunel: nahoře se zeď stáčí do klenby, dole je mokrá a zelená
+      for (let k = 0; k < 15; k++) {
+        const kl = (y: number) => zf + (y > 1.45 ? 0.62 * (1 - Math.sqrt(Math.max(0, 1 - ((y - 1.45) / 1.25) ** 2))) : 0);
+        pas(k * 0.176, (k + 1) * 0.176 - 0.012, 0.334, (_i, u, v, p, q) => {
+          const s = k & 1 ? 0.09 : 0,
+            c = k < 2 ? r.pick(['#3f4a35', '#4a4a36', '#56493a']) : r.pick(['#6e4636', '#61402f', '#7a4e3b', '#5a3a2e', '#6a4a3c']);
+          g.quad(
+            [u + 0.005 + s, p, kl(p)],
+            [Math.min(b, v - 0.007 + s), p, kl(p)],
+            [Math.min(b, v - 0.007 + s), q, kl(q)],
+            [u + 0.005 + s, q, kl(q)],
+            c,
+            { j: 0.13, e: k < 3 ? -0.3 : 0 }
+          );
+        });
+      }
+      pas(0, 9, 1, (_i, u, v, p, q) => Q(g, u, p, v, Math.min(q, 1.5), zf - 0.012, '#2a211b'));
+      break;
+    case 'goticka':
+      // lomový kámen, nahoře cihelný oblouk
+      for (let k = 0; k < 8; k++)
+        pas(k * 0.23, (k + 1) * 0.23 - 0.02, 0.38, (_i, u, v, p, q) =>
+          Q(
+            g,
+            u + r.f(0, 0.02),
+            p,
+            v - r.f(0.008, 0.03),
+            q,
+            zf + r.f(0, 0.035),
+            r.pick(['#6d6558', '#5f584c', '#7a7163', '#544e44']),
+            [0.78, 0.78, 1, 1],
+            0.15
+          )
+        );
+      for (let k = 0; k < 5; k++) {
+        const o = (y: number) => zf + 0.5 * ((y - 1.84) / 0.8) ** 2;
+        pas(1.84 + k * 0.16, 1.84 + (k + 1) * 0.16 - 0.012, 0.25, (_i, u, v, p, q) =>
+          g.quad([u + 0.005, p, o(p)], [v - 0.005, p, o(p)], [v - 0.005, q, o(q)], [u + 0.005, q, o(q)], r.pick(['#7c5240', '#6e4838', '#87594a']), {
+            j: 0.12
+          })
+        );
+      }
+      pas(0, 9, 1, (_i, u, v, p, q) => Q(g, u, p, v, q, zf - 0.012, '#2c2822'));
+      break;
+    case 'trubky':
+      // betonová stěna, po které vedou trubky v izolaci
+      pas(0, 9, 1, (_i, u, v, p, q) => Q(g, u + 0.005, p, v - 0.005, q, zf, r.pick(['#5b544b', '#544d45', '#635b51']), [0.7, 0.7, 0.95, 0.95], 0.08));
+      if (y1 - y0 > 2)
+        for (const [h, R, c] of [
+          [2.12, 0.15, '#8a8172'],
+          [1.72, 0.11, '#7d4a35']
+        ] as [number, number, string][]) {
+          for (let i = 0; i < 6; i++) {
+            const A = (i / 6) * 6.283,
+              B = ((i + 1) / 6) * 6.283,
+              zc = zf + R + 0.05;
+            g.quad(
+              [a, h + Math.sin(A) * R, zc + Math.cos(A) * R],
+              [b, h + Math.sin(A) * R, zc + Math.cos(A) * R],
+              [b, h + Math.sin(B) * R, zc + Math.cos(B) * R],
+              [a, h + Math.sin(B) * R, zc + Math.cos(B) * R],
+              c,
+              { j: 0.05 }
+            );
+          }
+          if (r.ch(0.4)) {
+            const m = r.f(a + 0.2, b - 0.2);
+            Q(g, m - 0.05, h - R - 0.02, m + 0.05, h + R + 0.02, zf + 2 * R + 0.07, '#4a4038');
+          }
+        }
+      break;
     case 'kamen':
       for (let k = 0; k < 7; k++)
         pas(k * 0.38, (k + 1) * 0.38 - 0.03, 0.55, (_i, u, v, p, q) =>
@@ -330,42 +544,37 @@ export function stena(Q: Q4, g: GB, s: Stena, c: string | undefined, a: number, 
     }
   }
 }
-/** Sloupec skály 1×1 m: vyplní místo mezi štolami, lícem k jihu a východu. */
-export function kusSkaly(g: GB, x: number, z: number, h: number, r: Rng, jih = true, vychod = true) {
-  const c = () => r.pick(['#4a4136', '#3f372d', '#544a3d', '#383129']),
-    o = () => r.f(-0.16, 0.05),
-    P = (a: [number, number, number], b: [number, number, number], d: [number, number, number], e: [number, number, number]) =>
-      g.quad(a, b, d, e, c(), { j: 0.22 });
-  const n = 3;
-  if (jih) {
-    const D = [0, 0.5, 1].map(() => [o(), o(), o(), o()]);
-    for (let i = 0; i < 2; i++)
-      for (let k = 0; k < n; k++) {
-        const y0 = (h * k) / n,
-          y1 = (h * (k + 1)) / n;
-        P(
-          [x + i / 2, y0, z + 1 + D[i][k]],
-          [x + (i + 1) / 2, y0, z + 1 + D[i + 1][k]],
-          [x + (i + 1) / 2, y1, z + 1 + D[i + 1][k + 1]],
-          [x + i / 2, y1, z + 1 + D[i][k + 1]]
-        );
-      }
-  }
-  if (vychod) {
-    const D = [0, 0.5, 1].map(() => [o(), o(), o(), o()]);
-    for (let i = 0; i < 2; i++)
-      for (let k = 0; k < n; k++) {
-        const y0 = (h * k) / n,
-          y1 = (h * (k + 1)) / n;
-        P(
-          [x + 1 + D[i][k], y0, z + 1 - i / 2],
-          [x + 1 + D[i + 1][k], y0, z + 1 - (i + 1) / 2],
-          [x + 1 + D[i + 1][k + 1], y1, z + 1 - (i + 1) / 2],
-          [x + 1 + D[i][k + 1], y1, z + 1 - i / 2]
-        );
-      }
-  }
-  g.quad([x - 0.02, h, z + 1], [x + 1, h, z + 1], [x + 1, h, z - 0.02], [x - 0.02, h, z - 0.02], '#16130f', { j: 0.3 });
+/** Hrubá skála jedné buňky. Vrcholy se posouvají podle místa v mapě, ne podle buňky: sousední kusy na sebe navazují beze spár. */
+export function kusSkaly(g: GB, x: number, z: number, h: number, r: Rng, jih = true, vychod = true, skala?: string[]) {
+  const c = () => r.pick(skala || ['#4a4136', '#3f372d', '#544a3d', '#383129']),
+    sum = (a: number, b: number, k: number, q: number) => {
+      const s = Math.sin(a * 127.1 + b * 311.7 + k * 74.7 + q * 53.9) * 43758.5453;
+      return s - Math.floor(s);
+    },
+    n = h > 1 ? 4 : 2,
+    // spáry po výšce nejsou vodorovné, hrana nahoře se vlní
+    V = (a: number, b: number, k: number): [number, number, number] => [
+      a + (sum(a, b, k, 1) - 0.62) * 0.2,
+      k === 0 ? 0 : k === n ? h + (sum(a, b, 9, 3) - 0.5) * (h > 1 ? 0.32 : 0.1) : (h * (k + (sum(a, b, k, 3) - 0.5) * 0.55)) / n,
+      b + (sum(a, b, k, 2) - 0.62) * 0.2
+    ],
+    P = (a: [number, number, number], b: [number, number, number], d: [number, number, number], e: [number, number, number]) => {
+      const q = c();
+      g.tri(a, b, d, q, { j: 0.16 });
+      g.tri(a, d, e, q, { j: 0.16 });
+    };
+  for (let i = 0; i < 2; i++)
+    for (let k = 0; k < n; k++) {
+      if (jih) P(V(x + i / 2, z + 1, k), V(x + (i + 1) / 2, z + 1, k), V(x + (i + 1) / 2, z + 1, k + 1), V(x + i / 2, z + 1, k + 1));
+      if (vychod) P(V(x + 1, z + 1 - i / 2, k), V(x + 1, z + 0.5 - i / 2, k), V(x + 1, z + 0.5 - i / 2, k + 1), V(x + 1, z + 1 - i / 2, k + 1));
+    }
+  for (const [a, b] of [
+    [0, 0],
+    [0.5, 0],
+    [0, 0.5],
+    [0.5, 0.5]
+  ])
+    g.quad(V(x + a, z + b + 0.5, n), V(x + a + 0.5, z + b + 0.5, n), V(x + a + 0.5, z + b, n), V(x + a, z + b, n), '#16130f', { j: 0.3 });
 }
 /** Tapety podle kraje; bez kraje platí původní. */
 export const TAPETY: Record<string, [string, string, string][]> = {

@@ -1,5 +1,6 @@
 // Kdo doma bydlí: jedno číslo, žádná jména. Nikdo je neverbuje. Přijdou sami, když je kam, čím topit, co jíst,
 // kdo je ohlídá a když je o tvém světle slyšet. Odejdou jen kvůli hladu nebo zimě, a dřív to řeknou.
+import { darPodz } from './podzemi';
 import { slysetZdi } from './pohlednice';
 import { kabatu, nalevaSe, topiMesto } from './krajove';
 import { topiVanice, trpeli, zuri } from './vanice';
@@ -180,7 +181,7 @@ export const topiSe = () => temp() < 5;
 /** Přikládá se do kamen? Komu topí teplárna, ten nemusí. */
 const kamna = (c: City) => topiSe() && !topiMesto(c);
 /** S kotelnou ohřeje jedno uhlí třikrát víc lidí, a kdo má teplý kabát, přikládá míň. */
-const naUhli = (c: City) => NA_UHLI * (c.druhy?.includes('kotelna') ? 3 : 1) * (1 + 0.5 * kabatu(c));
+const naUhli = (c: City) => (darPodz('kolektor', c.id) ? 1.5 : 1) * NA_UHLI * (c.druhy?.includes('kotelna') ? 3 : 1) * (1 + 0.5 * kabatu(c));
 /** Kolik uhlí za den spálí lidé, kteří tu bydlí. */
 export const uhliDen = (c: City) => (c.lidi && kamna(c) ? Math.max(0, c.lidi - sami(c)) / naUhli(c) : 0);
 /** Jak daleko je o domově slyšet: velikost města, vysílačka, opravené vysílače v krajích a to, co se o tobě povídá. */

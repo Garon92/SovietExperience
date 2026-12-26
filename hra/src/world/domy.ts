@@ -639,6 +639,8 @@ export function bytyPatra(b: Bld, sec: number, f: number): number[] {
 }
 /** Kolik pater vede pod zem. */
 export const hloubka = (b: Bld) => b.pod?.length ?? 0;
+/** Do podzemí pod městem vedou schody jen z jednoho vchodu. */
+export const hloubkaV = (b: Bld, sec: number) => hloubka(b) - (b.podz && b.podz.sec !== sec ? 1 : 0);
 /** Vybere půdorysy nové budovy. n = počet sekcí (jen bytové domy). */
 export function pudorysy(kind: BK, r: Rng, n: number, floors: number, o: { pod?: number } = {}): Pick<Bld, 'tpl' | 'patra' | 'pod'> {
   if (kind === 'souprava') {

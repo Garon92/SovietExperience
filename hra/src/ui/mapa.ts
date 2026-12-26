@@ -23,6 +23,7 @@ import type { Zast } from '../data/zastavky';
 import { misto, okoli, jeMale, DRUH, Male, kMestu, obecM, odVlaku } from '../data/mista';
 import { AUT } from '../data/auta';
 import { ZBOZI, ZB } from '../data/zbozi';
+import { DRUHY_P, podzemiM } from '../data/podzemi';
 import { ic, el, im, dni } from './kit';
 import { audio } from '../audio/audio';
 import { T } from './rozhovor';
@@ -408,6 +409,11 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
     const q = jeMale(id) ? undefined : jizdniRad(id).find(q => !q.nakl);
     return q ? ['vlak', q.za ? 'přijede za ' + jak(q.za / 1440) : 'stojí v nádraží'] : null;
   };
+  const podzO = (id: string): [string, string, number] | null => {
+    const d = jeMale(id) ? undefined : podzemiM(id),
+      pz = S.cities[id]?.pz;
+    return d ? ['podzemí', DRUHY_P[d].cs + (pz?.x ? ': ' + DRUHY_P[d].dar.cs.toLowerCase() : pz?.byl ? ', rozdělané' : ''), pz?.x ? 1 : 0] : null;
+  };
   /** Cedulka města: jméno, velikost, co tam bylo, co se tam vyplatí a jestli na to stačíš. */
   const oMeste = (id: string) => {
     const m = misto(id)!,
@@ -442,6 +448,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           .filter(u => u.hl && u.mesto === id)
           .map(u => ['slib', u.cs[0].toLowerCase() + u.cs.slice(1), 1] as [string, string, number]),
         ...(odlozeno(S.cities[id]).length ? [['odložené věci', kolikJe(odlozeno(S.cities[id]).flatMap(q => q.L))] as [string, string]] : []),
+        ...(podzO(id) ? [podzO(id)!] : []),
         ...(oTme(id) ? [oTme(id)!] : []),
         ...(oVlaku(id) ? [oVlaku(id)!] : []),
         ...(dr.length ? [['draho', veci(dr)]] : []),

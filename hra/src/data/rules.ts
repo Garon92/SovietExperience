@@ -127,6 +127,7 @@ export interface Foe {
   loot: [string, number, number?][];
   see: number;
   spd: number;
+  /** nevidí, jen slyší */ slepy?: 1;
 }
 const N = (o: Partial<Look>): Look => ({ kind: 'najemnik', face: 'static', body: 'zupan', head: 'nic', legs: 'papuce', seed: 1, ...o }),
   C = (o: Partial<Look>): Look => ({ kind: 'clovek', body: 'bunda', head: 'cepice', face: 'sala', legs: 'boty', seed: 1, ...o });
@@ -361,6 +362,7 @@ export const ELITE: Record<string, [string, number, number, number][]> = {
   domovnik: [['Hlavní domovník', 1.5, 1.25, 1]],
   pes: [['Vůdce smečky', 1.9, 1.35, 1]],
   vlk: [['Starý vlk', 1.8, 1.3, 1]],
+  bledy: [['Bílá máma', 2.6, 1.4, 2]],
   krysa: [['Krysí král', 3.4, 1.8, 2]],
   lupic: [
     ['Kolja Páčidlo', 1.6, 1.3, 1],

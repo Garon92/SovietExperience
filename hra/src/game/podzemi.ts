@@ -1,0 +1,539 @@
+// POZOR, PROZRAZUJE: podzemí velkých měst. Kudy se dolů leze, co se tam dá spravit, kdo tam žije a co z toho má hráč napořád.
+import * as THREE from 'three';
+import type { Hra } from './base';
+import type { City } from '../core/state';
+import type { Estate } from '../world/estate';
+import type { Floor } from '../world/interior';
+import type { Mood } from '../render/engine';
+import type { P2 } from '../world/level';
+import { S, add, clamp, cityS, dayN, has, it, mk, stat, dnes, pouzij, maxHp } from '../core/state';
+import { DRUHY_P, podzemiM, type DruhP } from '../data/podzemi';
+import { hash, R, rng } from '../core/rng';
+import { audio } from '../audio/audio';
+import { obytny, hloubka } from '../world/domy';
+import { najdiMisto, pridej, svetlo } from '../world/pridane';
+import { pudorysP, sloupSvetla, vodaMesh, vodyP } from '../world/podzemi';
+import { jeMale, obecM } from '../data/mista';
+import { maDomov, domov } from './svet';
+import { doTydne, prodejPrebytek } from './osady';
+import { clovekTady } from './people';
+import { castice } from './zivot';
+import { dejUc, zrusUc } from './ucinky';
+import { slunce, tma } from './nebe';
+import { SPD } from './units';
+
+export interface Pz {
+  /** dům a vchod, ze kterého sklepa se tam sejde */ b: number;
+  sec: number;
+  /** poklopy na ulici */ p: P2[];
+  /** které poklopy jdou zvednout i shora */ o: number[];
+  /** hráč tam už byl */ byl?: number;
+  sv?: 1;
+  vo?: 1;
+  sr?: 1;
+  /** kdy to celé dal do pořádku */ x?: number;
+}
+export const pzTady = (): Pz | undefined => cityS()?.pz;
+export const druhTady = () => podzemiM(S.city);
+/** Je podzemí města v pořádku a patří k tomuhle druhu? */
+export const darPodz = (d: DruhP, mesto = S.city) => {
+  const id = obecM(mesto);
+  return podzemiM(id) === d && !!S.cities[id]?.pz?.x;
+};
+
+// ——— postavit do města ———
+const PLANY = new Map<string, ReturnType<typeof pudorysP>>();
+const planP = (d: DruhP, seed: number) => {
+  const k = d + seed;
+  let t = PLANY.get(k);
+  if (!t) PLANY.set(k, (t = pudorysP(d, seed)));
+  return t;
+};
+/** Najde dům se sklepem a tři poklopy; podruhé je dá na stejné místo. */
+export function postavPodzemi(c: City, E: Estate) {
+  const d = podzemiM(c.id);
+  if (!d || c.gen !== 2) return;
+  let pz = c.pz;
+  const maSklep = (i: number) => !!E.blds[i] && obytny(E.blds[i]) && hloubka(E.blds[i]) === 1;
+  if (!pz) {
+    const vlastni = maDomov(c) && maSklep(c.base.b),
+      L = E.blds.filter(b => maSklep(b.id)),
+      r = rng(hash(c.id + c.seed + 'pz')),
+      sx = E.w / 2,
+      sz = E.h / 2,
+      // dál od středu, ať podzemí něco zkrátí
+      b = vlastni
+        ? E.blds[c.base.b]
+        : L.sort((a, q) => Math.hypot(q.x - sx, q.z - sz) - Math.hypot(a.x - sx, a.z - sz))[r.int(0, Math.min(3, L.length - 1))];
+    if (!b) return;
+    pz = c.pz = { b: b.id, sec: vlastni ? c.base.sec : 0, p: [], o: [0] };
+  }
+  const B = E.blds[pz.b];
+  if (!B?.pod || !maSklep(pz.b)) return;
+  B.podz = { sec: pz.sec, d };
+  B.pod = [B.pod[0], planP(d, c.seed)];
+  const vch = E.entries.find(e => e.b === pz!.b && e.sec === pz!.sec)?.out || [E.w / 2, E.h / 2],
+    kotvy: P2[] = [
+      [E.w / 2, E.h / 2],
+      // na opačném konci města než dům se sklepem
+      [E.w - vch[0], E.h - vch[1]],
+      [vch[0] + 6, vch[1] + 5]
+    ];
+  for (let i = 0; i < 3; i++) {
+    const [x, z] = pz.p[i] || kotvy[i],
+      jiny = (a: number, b: number) => pz!.p.some((q, j) => j !== i && Math.hypot(q[0] - a, q[1] - b) < 16),
+      m = najdiMisto(E, 'p_poklop', x, z, { max: 90, vyhni: pz.p[i] ? undefined : jiny });
+    if (!m) continue;
+    pz.p[i] = m;
+    pridej(E, 'p_poklop', m[0], m[1], 0, { on: pz.o.includes(i) });
+  }
+}
+/** Přepne poklop na ulici, když ho hráč otevřel zespoda. */
+function otevriPoklop(G: Hra, i: number) {
+  const pz = pzTady()!,
+    [x, z] = pz.p[i],
+    p = G.city.props.find(q => (q.k as string) === 'p_poklop' && q.x === x && q.z === z);
+  if (!pz.o.includes(i)) pz.o.push(i);
+  if (p) {
+    p.on = true;
+    svetlo(G.city, p);
+    G.view.rechunk(p);
+  }
+}
+
+// ——— dole ———
+interface Dole {
+  G: Hra;
+  F: Floor;
+  d: DruhP;
+  pz: Pz;
+  g: THREE.Group;
+  stoji: THREE.Mesh[];
+  tece: THREE.Mesh[];
+  sloupy: THREE.Mesh[];
+  /** kolik vteřin ještě poběží čerpadlo */ cerpa: number;
+  zv: number;
+  hluk: number;
+  kap: number;
+}
+let D: Dole | null = null;
+export const dole = () => D;
+const CERPA = 16;
+/** Volné místo u důležité věci v podzemí. */
+export function mistoU(F: Floor, k: string): P2 | null {
+  const b = F.body?.[k];
+  if (!b) return null;
+  const L: P2[] = [];
+  for (let x = -2; x <= 2; x++)
+    for (let z = -2; z <= 2; z++)
+      if (F.lvl.in(Math.floor(b[0]) + x, Math.floor(b[1]) + z) && F.lvl.free(Math.floor(b[0]) + x, Math.floor(b[1]) + z))
+        L.push([Math.floor(b[0]) + x, Math.floor(b[1]) + z]);
+  return L.sort((p, q) => Math.hypot(p[0] + 0.5 - b[0], p[1] + 0.5 - b[1]) - Math.hypot(q[0] + 0.5 - b[0], q[1] + 0.5 - b[1]))[0] || null;
+}
+export function pryc() {
+  const q = D;
+  if (!q) return;
+  D = null;
+  // čerpadlo doběhne i bez hráče
+  if (q.cerpa > 0) q.pz.vo = 1;
+  q.g.removeFromParent();
+  q.g.traverse((o: any) => {
+    o.geometry?.dispose();
+    o.material?.dispose?.();
+  });
+}
+/** Patro stojí: přidat vodu a světlo ze šachet. Volá se i po překreslení. */
+export function vstupPodz(G: Hra, F: Floor) {
+  const bezi = D?.cerpa || 0;
+  if (D && D.F !== F && bezi) D.cerpa = 0;
+  pryc();
+  if (!F.b.podz || F.f !== -2) return;
+  const pz = pzTady();
+  if (!pz) return;
+  const d = F.b.podz.d,
+    q: Dole = (D = { G, F, d, pz, g: new THREE.Group(), stoji: [], tece: [], sloupy: [], cerpa: bezi, zv: 3, hluk: 0, kap: 1 });
+  G.e.scene.add(q.g);
+  if (!SPD.sim) {
+    const V = vodyP(F),
+      mr = (F as unknown as { mr: { u: any }[] }).mr;
+    if (!pz.vo)
+      for (const { R: r, c } of V.stoji) {
+        const m = vodaMesh(c, F.y + 0.42, d === 'led' ? '#16384c' : d === 'lazne' ? '#1c5a58' : '#122420', mr[r.id]);
+        q.stoji.push(m);
+        q.g.add(m);
+      }
+    for (const { R: r, c } of V.tece) {
+      const m = vodaMesh(c, F.y + 0.035, '#152621', mr[r.id]);
+      q.tece.push(m);
+      q.g.add(m);
+    }
+    const den = clamp(slunce(), 0, 1),
+      noc = tma();
+    for (let i = 0; i < 3; i++) {
+      const b = F.body?.['z' + i];
+      if (!b) continue;
+      const s = sloupSvetla(b[0], b[1], F.y, noc > 0.6 ? 0x5f7fb0 : 0xdfe6e0, (pz.o.includes(i) ? 0.95 : 0.4) * (0.45 + 0.55 * den));
+      s.userData.r = F.room(Math.floor(b[0]), Math.floor(b[1]))?.id;
+      q.sloupy.push(s);
+      q.g.add(s);
+    }
+  }
+  // zahrada v šachtě žije z denního světla
+  const sr = F.body?.srdce;
+  if (d === 'karez' && sr && !SPD.sim && slunce() > 0.05) {
+    const s = sloupSvetla(sr[0], sr[1], F.y, 0xffe9b8, 0.8, 1.6);
+    s.userData.r = F.room(Math.floor(sr[0]), Math.floor(sr[1]) + 2)?.id;
+    q.sloupy.push(s);
+    q.g.add(s);
+  }
+  if (!pz.byl) {
+    pz.byl = dayN();
+    stat('podzemi');
+    G.xp(Math.round(60 * (1 + S.lvl * 0.08)));
+    if (!SPD.sim) setTimeout(() => D === q && G.ui.banner(DRUHY_P[d].cs, DRUHY_P[d].tx), 500);
+  }
+}
+/** Nálada: po tmě skoro nic, rozsvícené má každé podzemí svoji barvu. */
+export function naladaPodz(M: Mood): Mood {
+  const q = D;
+  if (!q) return M;
+  const [sky, gnd, hemI, hazeA] = q.pz.sv ? DRUHY_P[q.d].sv : DRUHY_P[q.d].tma;
+  return {
+    ...M,
+    sky,
+    gnd,
+    hemI: M.hemI * hemI,
+    sun: DRUHY_P[q.d].lampa,
+    sunI: q.pz.sv ? 0.5 : 0.16,
+    haze: gnd,
+    hazeA,
+    bg: 0x030303,
+    vig: q.pz.sv ? 0.7 : 0.95,
+    cold: q.d === 'led' ? 0.24 : 0,
+    warm: q.d === 'kolektor' || q.d === 'karez' ? 0.14 : 0.04
+  };
+}
+/** Kolik je dole stupňů; nahoře nic neříká. */
+export const teploPodz = (): number | null => (D ? DRUHY_P[D.d].teplo : null);
+
+// ——— kdo tam je ———
+export function obsadPodz(G: Hra, F: Floor, k: string) {
+  const c = G.c,
+    pz = pzTady(),
+    d = F.b.podz!.d,
+    P = DRUHY_P[d],
+    tyden = Math.floor(dayN() / 6),
+    r = rng(hash(k + c.seed + tyden)),
+    // u schodů a u žebříků se nečeká: hráč má mít kam sejít
+    ex = [F.up?.at, ...[0, 1, 2].map(i => F.body?.['z' + i] as number[] | undefined)].filter(Boolean) as number[][],
+    volne = (t: (R: Floor['rooms'][0]) => boolean, dal = 7) =>
+      F.rooms
+        .filter(t)
+        .flatMap(R => R.cells)
+        .filter(
+          p => F.lvl.free(...p) && !ex.some(e => Math.hypot(e[0] - p[0], e[1] - p[1]) < dal) && !G.units.some(u => u.x === p[0] && u.z === p[1])
+        );
+  if (!pz) return;
+  if (pz.x) {
+    // hotové podzemí ožije: sejdou se tu lidé
+    for (let i = 0; i < 3 + (r.ch(0.5) ? 1 : 0); i++) {
+      const id = `${k}:lid${tyden}.${i}`,
+        L = volne(R => /^p_.*[23]$/.test(R.type) || R.type === 'p_stroj', 2);
+      if (!L.length || c.met[id] || c.dead[id]) continue;
+      G.npc(clovekTady(id, hash(id + c.seed), i === 0), r.pick(L), G.units, F.y);
+    }
+    return;
+  }
+  for (const [i, [kdo, a, b]] of P.kdo.entries()) {
+    const n = r.int(a, b),
+      L = volne(R => /^p_.*2$/.test(R.type) || R.type === 'p_stroj' || (R.type as string) === 'p_' + d);
+    if (!L.length) break;
+    const s = r.pick(L),
+      kolem = L.filter(p => Math.hypot(p[0] - s[0], p[1] - s[1]) < 5);
+    for (let j = 0; j < n; j++) {
+      const uid = `${k}:p${tyden}${i}:${j}`;
+      if (c.dead[uid] || !kolem.length) continue;
+      const u = G.foe(kdo, uid, kolem.splice(r.int(0, kolem.length - 1), 1)[0], G.units, F.y, 'bloudi', n);
+      u.home = L.filter(p => Math.hypot(p[0] - s[0], p[1] - s[1]) < 7);
+    }
+  }
+  // ti, co nevidí: potulují se po chodbách a poslouchají
+  const CH = volne(R => (R.type as string) === 'p_' + d || /^p_.*2$/.test(R.type), 10),
+    ns = r.int(...P.slepi);
+  for (let i = 0; i < ns && CH.length; i++) {
+    const uid = `${k}:s:${i}`;
+    if (c.dead[uid]) continue;
+    const u = G.foe('bledy', uid, r.pick(CH), G.units, F.y, 'bloudi', ns);
+    u.home = CH;
+  }
+  // za vodou hlídá srdce ta nejstarší
+  const H = volne(R => (R.type as string) === 'p_' + d + '3', 0),
+    uid = k + ':matka';
+  if (H.length && !c.dead[uid] && !pz.sr) {
+    const pr = G.velitel;
+    G.velitel = uid;
+    const u = G.foe('bledy', uid, r.pick(H), G.units, F.y, 'bloudi', 1);
+    G.velitel = pr;
+    u.home = H;
+  }
+}
+const slepi = (G: Hra) => G.units.filter(u => u.foe?.slepy && u.st !== 'mrtvy' && u.side === 'zly');
+/** Hluk, který se rozlehne po celém podzemí: kdo slyší, jde za ním. */
+export function hluk(G: Hra, x: number, z: number, r = 60) {
+  for (const u of slepi(G)) {
+    if ((u.honi || 0) > 0 || Math.hypot(u.x - x, u.z - z) > r) continue;
+    if (!u.lure || Math.hypot(u.lure[0] - x, u.lure[1] - z) > 5) G.ui.float(u.head, '?', '#ffd86a', true);
+    u.st = 'bloudi';
+    u.lure = [x + R.int(-2, 2), z + R.int(-2, 2)];
+    u.t = 0;
+    u.slys = 4;
+  }
+}
+
+// ——— co se dá dole udělat ———
+/** Klikou potichu a dlouho, startérem hned a nahlas. */
+export async function nahod(G: Hra, rucne: boolean) {
+  const q = D;
+  if (!q || q.pz.sv) return;
+  const b = q.F.body!.stroj;
+  G.lock = true;
+  G.me.play('search');
+  audio.sfx(rucne ? 'vlece' : 'start', { vol: 0.8 });
+  await G.ui.busy(rucne ? 2600 : 1300, rucne ? 'Točím klikou' : 'Startuju');
+  G.lock = false;
+  G.me.play('idle');
+  G.pass(rucne ? 50 : 4);
+  if (rucne) S.nrg = Math.max(4, S.nrg - 9);
+  if (D !== q || G.mode !== 'volno') return;
+  q.pz.sv = 1;
+  audio.sfx('motor_nahoru', { vol: rucne ? 0.35 : 0.9 });
+  G.rebuild();
+  // světla naskakují po řadě od agregátu
+  const F = G.floor!,
+    L = F.lamps.map(l => [l, l.int, Math.hypot(l.x - b[0], l.z - b[1])] as const).sort((a, c) => a[2] - c[2]);
+  if (!SPD.sim)
+    L.forEach(([l, i], n) => {
+      l.int = 0;
+      setTimeout(
+        () => {
+          if (G.floor !== F) return;
+          l.int = i;
+          if (n < 9) audio.sfx('light_on', { vol: 0.55 - n * 0.05, pan: clamp((l.x - G.me.px) / 16, -0.8, 0.8) });
+        },
+        260 + n * 170
+      );
+    });
+  G.moodNow(3);
+  G.xp(Math.round(70 * (1 + S.lvl * 0.1)));
+  stat('agregat');
+  if (!rucne) hluk(G, b[0], b[1]);
+  G.ui.toast('Podzemí má světlo', 'bulb', 1);
+  G.ui.hud();
+  G.save();
+}
+/** Čerpadlo běží samo a je ho slyšet všude. */
+export function cerpej(G: Hra) {
+  const q = D;
+  if (!q || q.pz.vo || q.cerpa || !q.pz.sv) return;
+  q.cerpa = CERPA;
+  q.hluk = 0;
+  audio.sfx('motor_nahoru', { vol: 0.9, rate: 0.8 });
+  G.ui.toast('Čerpadlo běží. Je ho slyšet všude', 'ear', -1);
+  G.ui.hud();
+}
+function odcerpano(q: Dole) {
+  const G = q.G;
+  q.cerpa = 0;
+  q.pz.vo = 1;
+  audio.sfx('splouch', { vol: 0.7 });
+  G.rebuild();
+  G.xp(Math.round(110 * (1 + S.lvl * 0.1)));
+  G.ui.toast('Voda je pryč. Cesta dál je volná', 'water', 1);
+  // kamera se na chvíli podívá, co se otevřelo
+  const R0 = G.floor!.rooms.find(r => r.type === 'p_voda');
+  if (R0 && !SPD.sim && G.mode === 'volno') {
+    const z = (G.scena = { x: (R0.x0 + R0.x1) / 2, z: (R0.z0 + R0.z1) / 2, ppm: Math.min(G.e.w, G.e.h * 1.4) / 17, y: G.floor!.y });
+    G.visRooms.add(R0.id);
+    setTimeout(() => {
+      if (G.scena === z) G.scena = null;
+    }, 1900);
+  }
+  G.ui.hud();
+  G.save();
+}
+/** Poslední místo: podzemí je hotové a něco z něj zůstane napořád. */
+export function srdce(G: Hra) {
+  const q = D;
+  if (!q || q.pz.sr || !q.pz.vo) return null;
+  const P = DRUHY_P[q.d];
+  q.pz.sr = 1;
+  q.pz.x = dayN();
+  const got = P.srdce.vec.map(([i, n]) => mk(i, n));
+  for (const s of got) add(S.inv, { ...s });
+  G.xp(Math.round(P.srdce.xp * (1 + S.lvl * 0.1)));
+  stat('podzemi2');
+  // kdo tu žil po tmě, ten se zatím vytratí
+  for (const u of slepi(G))
+    if (!u.vis) {
+      G.units = G.units.filter(o => o !== u);
+      u.dispose();
+    }
+  G.rebuild();
+  audio.sfx('objev', { vol: 0.8 });
+  if (!SPD.sim) setTimeout(() => G.ui.banner(P.srdce.cs, `${P.dar.cs}: ${P.dar.tx.charAt(0).toLowerCase()}${P.dar.tx.slice(1)}`), 700);
+  G.ui.hud();
+  G.checkGoals?.();
+  G.save();
+  return got;
+}
+/** Lázeň: jednou denně. */
+export function koupel(G: Hra) {
+  if (!darPodz('lazne') || dnes('lazen')) return;
+  pouzij('lazen');
+  S.hp = maxHp();
+  S.warm = 100;
+  S.nrg = Math.min(100, S.nrg + 20);
+  for (const u of ['nachlaz', 'otrava']) zrusUc(u);
+  dejUc('cisty', 1200);
+  audio.sfx('splouch', { vol: 0.7 });
+  audio.sfx('heal', { vol: 0.5 });
+  G.ui.toast('Vykoupaný. Zdraví, teplo i nálada jsou zpátky', 'bubliny', 2);
+  G.ui.hud();
+}
+
+// ——— dolů a nahoru ———
+export function sejdi(G: Hra, i: number) {
+  const pz = pzTady();
+  if (!pz || G.lock || G.mode !== 'volno') return;
+  G.lock = true;
+  G.ui.vyklid();
+  audio.sfx('dvere_kov', { vol: 0.6 });
+  G.fade(() => {
+    G.lock = false;
+    G.packSeen();
+    if (S.eq.svetlo && S.light > 3 && !S.torch) {
+      S.torch = true;
+      audio.sfx('light_on', { vol: 0.4 });
+    }
+    G.enterFloor(pz.b, pz.sec, -2, 'sachta', { x: i, z: 0, r: 0.4 });
+    G.pass(2);
+    G.save();
+  });
+}
+/** Po žebříku na ulici. Zrezlý poklop povolí jen zespoda. */
+export function vylez(G: Hra, i: number) {
+  const pz = pzTady(),
+    m = pz?.p[i];
+  if (!pz || !m || G.lock || G.mode !== 'volno') return;
+  const poprve = !pz.o.includes(i);
+  G.lock = true;
+  G.ui.vyklid();
+  audio.sfx(poprve ? 'paka' : 'dvere_kov', { vol: 0.8 });
+  G.fade(() => {
+    G.lock = false;
+    if (poprve) otevriPoklop(G, i);
+    if (G.night() < 0.45) S.torch = false;
+    G.naUlici([Math.round(m[0]), Math.round(m[1]) + 1], 0.4);
+    G.lit();
+    G.pass(poprve ? 6 : 2);
+    if (poprve) {
+      G.xp(Math.round(30 * (1 + S.lvl * 0.08)));
+      G.ui.toast('Poklop povolil. Odteď tudy jde i dolů', 'podzemi', 1);
+    }
+    G.save();
+  });
+}
+/** Hotovým podzemím se projde bez zdržení: z poklopu rovnou k jinému. */
+export function projdi(G: Hra, i: number) {
+  const pz = pzTady(),
+    m = pz?.p[i];
+  if (!m || !pz!.x || G.lock || G.mode !== 'volno') return;
+  G.lock = true;
+  G.ui.vyklid();
+  audio.sfx('dvere_kov', { vol: 0.6 });
+  G.fade(() => {
+    G.lock = false;
+    const d = Math.hypot(m[0] - G.me.x, m[1] - G.me.z);
+    G.naUlici([Math.round(m[0]), Math.round(m[1]) + 1], 0.4);
+    G.lit();
+    G.pass(Math.max(3, Math.round(d / 14)));
+    G.save();
+  });
+}
+/** Kam který poklop vede, řečeno podle toho, co je kolem. */
+export function kamPoklop(G: Hra, i: number): string {
+  if (i === 0) return 'Střed města';
+  if (i === 2) return pzTady()?.b === G.c.base.b && maDomov(G.c) ? 'U domu' : `U domu ${G.city.blds[pzTady()!.b]?.no ?? ''}`;
+  return 'Druhý konec města';
+}
+
+// ——— každý snímek ———
+const ZVUKY: Record<string, [Parameters<typeof audio.sfx>[0], number][]> = {
+  kapky: [['kapky', 0.5], ['kapky', 0.35], ['splouch', 0.12], ['dal_kroky', 0.2]], // prettier-ignore
+  para: [['steam', 0.22], ['topeni', 0.35], ['kapky', 0.3], ['dal_rana', 0.12]], // prettier-ignore
+  pruvan: [['vitr', 0.3], ['skrip', 0.2], ['dal_rana', 0.16], ['dal_kroky', 0.22]], // prettier-ignore
+  led: [['led_praska', 0.4], ['dal_led', 0.35], ['vitr', 0.2]], // prettier-ignore
+  ticho: [['dal_kroky', 0.24], ['skrip', 0.16], ['klepani_zem', 0.22], ['dal_rana', 0.1]] // prettier-ignore
+};
+export function tikPodz(G: Hra, dt: number) {
+  const q = D;
+  if (!q) return;
+  if (G.floor !== q.F) return pryc();
+  const volno = G.mode === 'volno' && !G.lock;
+  if (volno && q.cerpa > 0) {
+    q.cerpa -= dt;
+    const b = q.F.body!.cerp,
+      k = clamp(q.cerpa / CERPA, 0, 1);
+    for (const m of q.stoji) m.position.y = -0.46 * (1 - k);
+    if ((q.hluk -= dt) < 0) {
+      q.hluk = 2.2;
+      hluk(G, b[0], b[1]);
+      audio.sfx('motor', {
+        vol: 0.5 * clamp(1.2 - Math.hypot(G.me.px - b[0], G.me.pz - b[1]) / 34, 0.15, 1),
+        pan: clamp((b[0] - G.me.px) / 18, -0.8, 0.8),
+        rate: 0.8
+      });
+      castice(G).dej('para', b[0] - 0.9, q.F.y + 1.5, b[1] - 0.3, { n: 3, roz: 0.2, rv: 0.3, d: 1.6 });
+    }
+    if (q.cerpa <= 0) return odcerpano(q);
+  }
+  if (SPD.sim) return;
+  for (const m of q.sloupy) m.visible = G.visRooms.has(m.userData.r);
+  if (!volno) return;
+  if ((q.zv -= dt) < 0) {
+    q.zv = R.f(3.5, 9);
+    const [k, v] = R.pick(ZVUKY[DRUHY_P[q.d].zv]);
+    audio.sfx(k, { vol: v * R.f(0.5, 1), pan: R.f(-0.8, 0.8), rate: R.f(0.85, 1.1), tlum: 0.25 });
+  }
+  if ((q.kap -= dt) < 0) {
+    q.kap = R.f(0.12, 0.4);
+    const x = G.me.px + R.f(-9, 9),
+      z = G.me.pz + R.f(-7, 7),
+      r = G.floor.room(Math.floor(x), Math.floor(z));
+    if (!r || !G.visRooms.has(r.id) || r.type === 'skala' || (r.type as string) === 'p_zem') return;
+    const zv = DRUHY_P[q.d].zv,
+      y = G.floor.y;
+    if (zv === 'para') castice(G).dej('para', x, y + R.f(0.1, 1.2), z, { n: 1, roz: 0.3, rv: 0.2, d: 2.6 });
+    else if (zv === 'kapky') castice(G).dej('voda', x, y + 2.4, z, { n: 2, roz: 0.03, rv: 0.05, d: 0.9 });
+    else if (zv === 'led') castice(G).dej('snih', x, y + 2.3, z, { n: 2, roz: 0.3, rv: 0.1, v: [0, -0.1, 0], d: 1.6 });
+    else castice(G).dej('prach', x, y + R.f(0.3, 1.8), z, { n: 1, roz: 0.4, rv: 0.1, d: 2.6 });
+  }
+}
+
+// ——— každý den ———
+/** Co hotová podzemí posílají domů. */
+export function denPodz() {
+  const d = S.cities[domov()],
+    L = d ? (d.id === S.city ? S.store : (d.sklad ||= [])) : null;
+  for (const c of Object.values(S.cities)) {
+    const k = c.pz?.x && !jeMale(c.id) ? podzemiM(c.id) : undefined,
+      v = k && DRUHY_P[k].dar.den;
+    if (!v) continue;
+    if (!L || has(L, v[0]) > it(v[0]).stack * 60) prodejPrebytek(v[0], v[1]);
+    else {
+      add(L, mk(v[0], v[1]));
+      doTydne(v[0], v[1]);
+    }
+  }
+}
+export const chybiPodz = (pz: Pz) => (pz.x ? 0 : !pz.sv ? 1 : !pz.vo ? 2 : 3);

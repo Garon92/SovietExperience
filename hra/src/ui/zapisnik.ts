@@ -436,7 +436,8 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       ['měst', mest],
       ['krajů', `${kraju} z ${KRAJE_SVAZU.length}`],
       ['kroků', s('kroky')],
-      ['prohledaných skříní', s('prohledano')]
+      ['prohledaných skříní', s('prohledano')],
+      ['podzemí v pořádku', s('podzemi2')]
     ])}${R('Světlo', 'bulb', [
       ['rozsvícených oken', Object.values(S.cities).reduce((a, c) => a + oken(c), 0)],
       ['měst, která svítí', kolikSviti()],

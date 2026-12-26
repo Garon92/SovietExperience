@@ -880,6 +880,7 @@ function style(l: Required<Look>) {
     must: l.vous ? (l.vous === 'knir' ? 2 : l.vous === 'ne' ? 0 : 1) : floor(c * 3) /* 0 hladký 1 strniště 2 knír */,
     vo: l.vous ? VOUS[l.vous] : l.face === 'vousy' ? floor(d * 3) : -1 /* plnovous: -1 žádný 0 krátký 1 plný 2 dlouhý 3 bradka */,
     v: floor(d * 3),
+    /** pes, který nevypadá jako pes z ulice */ srst: l.kind === 'pes' ? l.col.body : undefined,
     pom: e < 0.5,
     ak: l.col.akcent,
     ruk: l.rukavice,
@@ -3420,10 +3421,11 @@ function buildDog(S: Sty, det: number) {
     wolf = S.kind === 'vlk',
     s = d.s,
     P = d.piv,
-    base = wolf ? ['#7b7e85', '#63666e', '#857d72'][S.v] : ['#8a6b46', '#5a4d40', '#8a7352'][S.v],
-    belly = wolf ? '#bdb9b2' : '#b0966e',
-    back = wolf ? '#2c2e35' : ['#46382a', '#2e2823', '#54432f'][S.v],
-    bare = '#9c6e60';
+    bily = !!S.srst && lin(S.srst)[0] > 0.4,
+    base = wolf ? ['#7b7e85', '#63666e', '#857d72'][S.v] : (S.srst ?? ['#8a6b46', '#5a4d40', '#8a7352'][S.v]),
+    belly = wolf ? '#bdb9b2' : bily ? '#d8c4ba' : S.srst ? '#8f8f70' : '#b0966e',
+    back = wolf ? '#2c2e35' : bily ? '#8e8580' : S.srst ? '#2b3026' : ['#46382a', '#2e2823', '#54432f'][S.v],
+    bare = bily ? '#c98f86' : '#9c6e60';
   const w = wolf ? 1 : 0,
     K: number[][] = [
       [0, 0.478, -0.272, 0.074, 0, 0.487, -0.15, 0.08, bPEL, 1.18, 0],
@@ -3603,7 +3605,11 @@ function buildDog(S: Sty, det: number) {
       ey.x -= ((sdf(ey.x + e, ey.y, ey.z) - sdf(ey.x - e, ey.y, ey.z)) / (2 * e)) * v;
       ey.z -= ((sdf(ey.x, ey.y, ey.z + e) - sdf(ey.x, ey.y, ey.z - e)) / (2 * e)) * v;
     }
-    g.part(PL, bHEA, g => g.at(ey.x, ey.y, ey.z, g => g.sph(0.007 * s, wolf ? '#ffc25a' : '#c08f48', { seg: 6, e: wolf ? 1.1 : 0.2 })));
+    g.part(PL, bHEA, g =>
+      g.at(ey.x, ey.y, ey.z, g =>
+        g.sph((bily ? 0.0085 : 0.007) * s, wolf ? '#ffc25a' : bily ? '#e8ece6' : '#c08f48', { seg: 6, e: wolf ? 1.1 : bily ? 0.5 : 0.2 })
+      )
+    );
     const fl = !wolf && (x > 0 || S.v == 0) ? 1 : 0,
       H = d.ear,
       E = curve(

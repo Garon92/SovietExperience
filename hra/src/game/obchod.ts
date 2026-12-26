@@ -1,4 +1,5 @@
 // Obchod: živé ceny pro celou hru, nákup a prodej ve velkém, co se ví o cenách jinde, zakázky, půjčky a pult pod pultem.
+import { darPodz } from './podzemi';
 import { dojemCena } from './dojem';
 import { oken } from './obyvatele';
 import { mn } from '../core/rod';
@@ -154,8 +155,15 @@ export function cenaProdeje(s: St, n = s.n, mesto = S.city): number {
     ),
     v = val({ ...s, n });
   if (s.i === 'zlato') return v * 0.9;
-  if (!d.zb) return v * nasobek(s.i, mesto) * MENE * vykupV() * kupci * (1 + mod('trade') / 260) * znakKvality(s.i);
-  return (pevna(d.zb) ?? svaz().prumer(ix(mesto), ZBI[d.zb], -ekv(d, n)) / ITEMS[ZB[d.zb].i].val) * v * x * (i0(s) ? 1 : 0.8);
+  // z katakomb jde zboží mimo celnici
+  const pod = darPodz('kata', mesto) ? 1.08 : 1;
+  if (!d.zb) return v * nasobek(s.i, mesto) * MENE * vykupV() * kupci * pod * (1 + mod('trade') / 260) * znakKvality(s.i);
+  return (
+    (pevna(d.zb) ?? svaz().prumer(ix(mesto), ZBI[d.zb], -ekv(d, n)) / ITEMS[ZB[d.zb].i].val) *
+    v *
+    Math.min(x * pod, (1 + prirazka()) * nakupV(d.zb) * 0.98) *
+    (i0(s) ? 1 : 0.8)
+  );
 }
 /** Základní věc skupiny se vykupuje za plnou cenu, ostatní o kousek hůř. */
 const i0 = (s: St) => ZB[it(s).zb!].i === s.i;

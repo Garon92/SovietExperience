@@ -1,4 +1,5 @@
 // Skořápky domů. Staví se lokálně: x podél délky, y nahoru, z ke průčelí; kreslí se jen strany, které kamera vidí.
+import type { DruhP } from '../data/podzemi';
 import { GB } from '../render/geo';
 import { rng, Rng } from '../core/rng';
 import { Tpl, runs, hasWindow } from './plan';
@@ -70,6 +71,7 @@ export interface Bld {
   /** moskevská věž: které čtvrti patří */ vez?: number;
   /** vchod do moskevského metra: pod kterou čtvrtí je */ stanic?: number;
   /** kolik metrů dům opravdu má, když to nejde poznat z pater */ vyska?: number;
+  /** pod tímhle vchodem vede ze sklepa cesta do podzemí pod městem */ podz?: { sec: number; d: DruhP };
   /** co se domu stalo (osud.ts); null = nic */ osud?: OsudDomu | null;
   /** co pro dům udělal hráč a kdo v něm bydlí (game/dum.ts) */ stav?: StavDomu;
 }

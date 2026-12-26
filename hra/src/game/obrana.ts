@@ -1,5 +1,6 @@
 // Nájezd v číslech: kolik jich přijde, co udrží dvůr a co se stane, když to neudrží.
 // Počítá se jen z toho, co je v uložené hře, takže stejně platí doma, z cizího města, na cestě i v testu.
+import { darPodz } from './podzemi';
 import { dilKraje } from './zastavky';
 import { S, City, Crew, Mach, St, clamp, dayN, has, it, mod, prizen, spend, take, um } from '../core/state';
 import { najezdSila } from './vliv';
@@ -185,7 +186,7 @@ export function skoda(d: Dvorek, t: Tah, zle: number, zavora = false): Skoda {
         const v = naj ? ([L[0], clamp(Math.ceil(L[0].n * dil), 1, 14)] as [St, number]) : lup(L, dil, bo);
         if (!v) return;
         L.splice(L.indexOf(v[0]), 1);
-        const g = take(d.sklad, v[0], v[1]);
+        const g = take(d.sklad, v[0], darPodz('kryt', c.id) ? Math.ceil(v[1] / 2) : v[1]);
         if (g) o.vzal.push(`${g.n}× ${it(g).cs}`);
       }
     },

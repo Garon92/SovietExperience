@@ -1,4 +1,5 @@
 // Dvůr ve hře: opravy, kopání, úklid a noční nájezdy. Když u nájezdu jsi, běží živě; když ne, dopočítá se podle obrany.
+import { darPodz } from './podzemi';
 import { naHlidce, hlidaci, lakadlo } from './obyvatele';
 import { zuri } from './vanice';
 import { vejde } from './obchod';
@@ -939,7 +940,8 @@ export class Dvur extends Game {
     if (!L.length) return;
     const s = L.sort((a, b) => it(b).val * Math.ceil(b.n * dil) - it(a).val * Math.ceil(a.n * dil))[0],
       [w, n] = r.f === 'podil' ? [s, clamp(Math.ceil(s.n * dil), 1, 14)] : lup(L, dil, bohatstvi(S.store))!,
-      g = take(S.store, w, n);
+      // část zásob stihli schovat do krytu
+      g = take(S.store, w, darPodz('kryt') ? Math.ceil(n / 2) : n);
     if (!g) return;
     u.raid!.loot = g;
     r.stolen.set(g.i, (r.stolen.get(g.i) || 0) + g.n);

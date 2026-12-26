@@ -222,6 +222,19 @@ export const NEPRATELE: Record<string, Foe> = {
     ],
     { por: 'pes', slab: 'telo', ai: 'smecka', ap: 9, step: 0.8, spd: 2.5, dodge: 10, fx: ['krvaci', 30], loot: [], kr: ['ukraj', 'ural'] }
   ),
+  // žije pod velkými městy: oči nemá, uši ano
+  bledy: F(
+    'bledy',
+    'Slepý pes',
+    46,
+    [9, 16],
+    30,
+    [
+      { kind: 'pes', seed: 84, col: { body: '#cfc6ba' } },
+      { kind: 'pes', seed: 85, col: { body: '#bdb4ae' } }
+    ],
+    { por: 'pes', slab: 'hlava', ai: 'smecka', ap: 9, step: 0.8, spd: 2.3, dodge: 14, fx: ['krvaci', 24], loot: [], slepy: 1 }
+  ),
   // ——— kraje ———
   havir: F(
     'havir',
@@ -714,7 +727,8 @@ export const DRUH: Record<string, 'lupic' | 'maroder' | 'pes' | 'vlk' | 'vojak'>
   plechovy: 'vojak',
   kulometcik: 'vojak',
   ozarpes: 'pes',
-  medved: 'vlk'
+  medved: 'vlk',
+  bledy: 'pes'
 };
 /** Šéf kraje: jméno, z koho vychází, kolikrát víc životů a rány, dva domovní řády, ochranka a co po něm zbude. */
 export interface Sef {

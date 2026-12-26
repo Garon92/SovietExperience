@@ -71,14 +71,16 @@ export function slysiKrok(G: Game) {
     r = dalekKrok(G);
   for (const u of G.units) {
     if (!u.foe || u.side !== 'zly' || u.st === 'mrtvy' || u.raid || u.slys > 0) continue;
-    const d = Math.hypot(u.px - me.px, u.pz - me.pz);
-    if (d > r) continue;
+    // kdo nevidí, slyší o to líp a pokaždé
+    const sl = u.foe.slepy ? 1.75 : 1,
+      d = Math.hypot(u.px - me.px, u.pz - me.pz);
+    if (d > r * sl) continue;
     const vid = G.lvl.los([u.x, u.z], [me.x, me.z]);
-    if (d > r * (vid ? 1 : 0.62) || !nevi(G, u)) continue;
+    if (d > r * sl * (vid ? 1 : 0.62) || !nevi(G, u)) continue;
     // přikrčeného zblízka zaslechne jen občas
-    if (!R.ch(me.run ? 0.55 : me.pliz ? 0.12 : 0.2)) continue;
+    if (!R.ch(sl > 1 ? (me.pliz ? 0.3 : 0.9) : me.run ? 0.55 : me.pliz ? 0.12 : 0.2)) continue;
     if (me.pliz) u.pozor = Math.min(0.9, u.pozor + 0.3);
-    zpozorni(G, u, me.x, me.z, me.run || me.pliz);
+    zpozorni(G, u, me.x, me.z, me.run || me.pliz || sl > 1);
   }
 }
 /** Hodí kamínek: kdo ho slyší, jde se tam podívat. */

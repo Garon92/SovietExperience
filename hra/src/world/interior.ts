@@ -14,10 +14,12 @@ import { Box, Level, P2, Door, E_WALL, E_SHUT, E_OPEN, E_WIN, E_LOCK } from './l
 import type { Pamet } from '../game/pamet';
 import { addProp, PROPS, PropKind, LIGHTS } from './props';
 import { entU } from './estate';
-import { hloubka, jeByty, jeDum, patro } from './domy';
+import { hloubkaV, jeByty, jeDum, patro } from './domy';
 import { kusSkaly, podlaha, povrchDomu, stena, TAPETY } from './povrchy';
 import { zaridVez } from './moskva-vez';
 import { zaridMetro } from './moskva-metro';
+import { kresliP, skalaP, zaridP } from './podzemi';
+import type { DruhP } from '../data/podzemi';
 import { DOPLNKY, PO, ZARIZENI } from './zarizeni';
 import { doplnDum, najemnik, najemnikDomu, NASTENNE, stopyStavu, stylNajemnika, zaridPokoj } from './najemnici';
 import { podlahaBytu, proMistnost, Stav, StylBytu, stylBytu, SVETLE, tapeta, zaves } from './stylbytu';
@@ -104,7 +106,7 @@ const OHNE = new Set<string>(['kamna', 'kamna_plech', 'pec_ruska', 'kotel_kuchyn
 const ELEKTRO = new Set<string>(['lampa', 'lampicka', 'televize', 'lednicka']);
 const ODSTUP: Record<string, number> = { svicka: 0 };
 /** Věci, u kterých hráč něco dělá: musí se k nim dát dojít stejně jako ke skříním a bednám. */
-const KE_KTEREMU = new Set<string>(['kamna', 'prijimac', 'svicka', 'vysilacka', 'ponk', 'postel']);
+const KE_KTEREMU = new Set<string>(['p_zebrik', 'p_agregat', 'p_cerpadlo', 'kamna', 'prijimac', 'svicka', 'vysilacka', 'ponk', 'postel']);
 /** Omítka sahá 6 cm do místnosti. O kolik kus popotáhnout, aby jeho záda (koberec, zrcadlo, police) nezmizela v ní. */
 export function odZdi(k: PropKind) {
   if (k in ODSTUP) return ODSTUP[k];
@@ -208,6 +210,7 @@ export class Floor {
       kraj?: string;
       /** jak vysoko je na oknech sníh z velké vánice, 0–1 */ snih?: number;
       /** město svítí, proud jde do každé zásuvky */ proud?: boolean;
+      /** podzemí pod městem: jde agregát, je odčerpáno, je hráčovo srdce */ pz?: { sv?: 1; vo?: 1; sr?: 1 };
       /** v hráčově bytě ještě nejde proud: lampy jsou tmavé */ bezProudu?: boolean;
       /** čím svítí okno bytu: teplá = lidé, MODRA = televize, nic = tma */ svetlo?: (flat: number) => number | undefined;
       /** hoří hráčova kamna? */ topi?: boolean;
@@ -283,7 +286,7 @@ export class Floor {
           w = at(x - 1, z);
         if (c !== n && !this.volne.has(c + n)) L.setEdge(x, z, 'N', E_WALL);
         if (c !== w && !this.volne.has(c + w)) L.setEdge(x, z, 'W', E_WALL);
-        if (t.map[c] === 'skala') L.solid[L.i(x, z)] = 1;
+        if (t.map[c] === 'skala' || t.map[c] === 'p_zem') L.solid[L.i(x, z)] = 1;
         // nad dírou v podlaze je vidět na druhou stranu, jen se přes ni nechodí
         if (t.map[c] === 'v_dira') L.solid[L.i(x, z)] = L.low[L.i(x, z)] = 1;
       }
@@ -529,7 +532,7 @@ export class Floor {
     const vez = this.b.vez != null,
       R = this.rooms.find(q => q.type === 'schody');
     if (!R) return;
-    if (!vez) return this.schodisteV(R, this.f < this.b.floors - 1, this.f > 0 || (this.nova && -this.f < hloubka(this.b)));
+    if (!vez) return this.schodisteV(R, this.f < this.b.floors - 1, this.f > 0 || (this.nova && -this.f < hloubkaV(this.b, this.sec)));
     // ve věži se dolů a nahoru chodí každým koncem patra
     for (const q of this.rooms) if (q.type === 'schody') this.schodisteV(q, q.ch !== '0' && this.f < this.b.floors - 1, q.ch === '0', q.ch === '2');
   }
@@ -716,8 +719,9 @@ export class Floor {
   }
   /** Zařízení místnosti v nových budovách. */
   private zarid(R: Room): boolean {
+    const podz = R.type.startsWith('p_');
     const f =
-      (this.b.vez != null && /^v_/.test(R.type) ? zaridVez : /^m_/.test(R.type) ? zaridMetro : ZARIZENI[R.type]) ||
+      (podz ? zaridP : this.b.vez != null && /^v_/.test(R.type) ? zaridVez : /^m_/.test(R.type) ? zaridMetro : ZARIZENI[R.type]) ||
       (jeByty(this.b) || jeDum(this.b) ? undefined : DOPLNKY[R.type]);
     if (!f) return false;
     const r = this.r,
@@ -753,10 +757,10 @@ export class Floor {
         if (r.ch(p)) f();
       }
     });
-    if (r.ch(this.b.ruin * 0.5)) P('sut');
+    if (!podz && r.ch(this.b.ruin * 0.5)) P('sut');
     // světlo pod stropem
     const z = povrchDomu(R.type, this.b)?.z;
-    if (z && r.ch(z[3]) && (SVICE.has(R.type) || this.ziva(R)))
+    if (z && r.ch(z[3]) && (podz ? this.o.pz?.sv : SVICE.has(R.type) || this.ziva(R)))
       this.lamps.push({ x: (R.x0 + R.x1) / 2, y: this.y + 2.3, z: (R.z0 + R.z1) / 2, color: z[0], int: z[1], dist: z[2], flicker: z[4], room: R.id });
     return true;
   }
@@ -1198,7 +1202,7 @@ export class Floor {
         if (hole) continue;
         const T = R.type,
           pv = this.nova ? povrchDomu(T, this.b) : undefined;
-        if (T === 'skala') continue;
+        if (T === 'skala' || T === 'p_zem') continue;
         if (T === 'v_dira') {
           this.propast(g, x, z);
           continue;
@@ -1280,6 +1284,7 @@ export class Floor {
             }
       }
     }
+    if (this.b.podz && this.f === -2) kresliP(this, g0);
     for (const p of this.puts) {
       // co visí na zdi, zmizí i s ní, když se místnost ukáže jen jako obrys
       const zed = NASTENNE.has(p.k),
@@ -1516,6 +1521,12 @@ export class Floor {
           this.skalni(x, z, g0, out);
           continue;
         }
+        if (R.type === 'p_zem') {
+          // za zdí je jen zem: zvenku je vidět rub zdi
+          if (n) wall(out, undefined, x, z, 'N', n, true);
+          if (w) wall(out, undefined, x, z, 'W', w, true);
+          continue;
+        }
         if (this.sk(x, z - 1) || this.sk(x - 1, z)) {
           // za zdí je skála: líc kreslí kus skály, ne omítka
           if (n && !this.sk(x, z - 1)) wall(g0(R.id).w, R, x, z, 'N', n, z === L.oz);
@@ -1742,17 +1753,26 @@ export class Floor {
         const R = this.room(x + a, z + b);
         return R && R.type !== 'skala' ? R : undefined;
       },
+      /** 2 vysoká, 1 nízká, 0 nic */
+      jaka = (a: number, b: number) =>
+        vz(a, b)
+          ? 0
+          : vz(a, b + 1) || vz(a + 1, b) || vz(a + 1, b + 1)
+            ? 2
+            : vz(a, b - 1) || vz(a - 1, b) || vz(a - 1, b - 1) || vz(a + 1, b - 1) || vz(a - 1, b + 1)
+              ? 1
+              : 0,
+      ja = jaka(0, 0),
       za = vz(0, 1) || vz(1, 0) || vz(1, 1);
-    if (za) {
-      const g = g0(za.id).w;
-      g.push().t(0, this.y, 0);
-      kusSkaly(g, x, z, 2.5 + this.r.f(-0.25, 0.2), this.r);
-      g.pop();
-    } else if (vz(0, -1) || vz(-1, 0) || vz(-1, -1) || vz(1, -1) || vz(-1, 1)) {
-      out.push().t(0, this.y, 0);
-      kusSkaly(out, x, z, 0.5 + this.r.f(-0.12, 0.1), this.r);
-      out.pop();
-    }
+    if (!ja) return;
+    // mezi dvěma stejně vysokými kusy se stěna nekreslí: v řezu by trčela uprostřed
+    const jih = jaka(0, 1) < ja,
+      vychod = jaka(1, 0) < ja,
+      B = skalaP(this.b.podz?.d),
+      g = za ? g0(za.id).w : out;
+    g.push().t(0, this.y, 0);
+    kusSkaly(g, x, z, ja === 2 ? 2.4 : 0.47, this.r, jih, vychod, B);
+    g.pop();
   }
   setDoor(d: Door, open: boolean) {
     d.open = open;

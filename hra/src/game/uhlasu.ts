@@ -408,7 +408,7 @@ async function zaklapni(G: Hra, v: V) {
   G.look2();
   if (!L.length) return void zpet();
   // první, co z nich je, jsou kroky a hlas; vidět jsou, až když světla zase naskočí
-  const zvire = ['vlk', 'pes', 'krysa', 'medved', 'ozarpes'].includes(L[0].foe!.id);
+  const zvire = ['vlk', 'pes', 'krysa', 'medved', 'ozarpes', 'bledy'].includes(L[0].foe!.id);
   for (let i = 0; i < Math.min(4, L.length + 1); i++) {
     const u = L[i % L.length];
     audio.sfx(zvire ? 'growl' : 'step_snow', {

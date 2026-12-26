@@ -26,6 +26,7 @@ import { oblec, postavDary, ohenUHlasu } from './kulisy';
 import { oblecObdobi } from './obdobi';
 import { klicZavati, zavej } from './zavate';
 import { polozKonec } from './slidy';
+import { postavPodzemi } from './podzemi';
 import { klicOkoli, oblecDomov } from './okoli';
 import { drzMista, postavPristav } from './pristav';
 import { divM } from './divy';
@@ -70,6 +71,7 @@ export function postav(c: City, first = prvni(c)): Estate {
   // kde stojí hráčovy domy, tam se nesmí usadit nic, co se po městě rozmisťuje každý den znovu
   const pust = S && drzMista(c, E);
   polozLoziska(c, E);
+  postavPodzemi(c, E);
   postavDary(c, E);
   oblec(c, E);
   oblecObdobi(c, E);

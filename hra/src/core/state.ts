@@ -214,6 +214,7 @@ export interface Ukol {
 export interface City {
   id: string;
   /** co tu hráč našel svítit, viz world/divy.ts */ div?: string;
+  /** podzemí pod velkým městem (game/podzemi.ts) */ pz?: import('../game/podzemi').Pz;
   seed: number;
   danger: number;
   biome: string;

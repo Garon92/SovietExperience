@@ -1,4 +1,5 @@
 // Základna, dny, ovládnutí domů, cesta do jiného města. Rozšiřuje jádro hry.
+import { darPodz } from './podzemi';
 import { dejUc } from './ucinky';
 import { dorovnejPalandy, zUtulna } from './zarid';
 import { sedne } from '../render/actors';
@@ -1424,7 +1425,7 @@ export class Hra extends Dvur {
     if (kam && jeTreba(this) && !hori(this)) this.ui.toast('Kamna vyhasla. Chybí dřevo nebo uhlí', 'fire', -1);
     this.sleeping = false;
     S.nrg = clamp(S.nrg + (naspal + zbyva) * (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1), 0, 100);
-    if (safe) S.hp = clamp(S.hp + maxHp() * (0.16 + lek * 0.2), 0, maxHp());
+    if (safe) S.hp = clamp(S.hp + maxHp() * (0.16 + lek * 0.2) * (darPodz('klaster') ? 1.5 : 1), 0, maxHp());
     const ut = zUtulna(this);
     if (ut && naspal + zbyva >= 4) dejUc('doma', 960, ut);
     this.lock = false;

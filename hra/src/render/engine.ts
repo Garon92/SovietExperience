@@ -614,12 +614,16 @@ export class Engine {
     this.mT = 0;
     this.mD = sec;
   }
-  /** Skočí kamerou bez plynulého přejezdu. */
+  /** Rozběhnutý přechod nálady rovnou dokončí. */
+  naladaHned() {
+    this.nalada(this.mTo);
+  }
   /** Náladu změní hned, bez přechodu. */
   nalada(m: Mood) {
     this.mood = this.mFrom = this.mTo = m;
     this.mT = 1;
   }
+  /** Skočí kamerou bez plynulého přejezdu. */
   snap(x: number, y: number, z: number) {
     this.goal.set(x, y, z);
     this.target.copy(this.goal);

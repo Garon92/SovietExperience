@@ -37,6 +37,7 @@ import { naVlaku, vlakJa } from '../game/souprava';
 import { vagony } from './vlak';
 import { pruhVanice, zasypaneDvere } from './vanice';
 import { znackySlidy } from './slidy';
+import { planPodz, pruhPodz, znackyPodz } from './podzemi';
 import { adresa, cile, cilePodleVchodu, CIL_CS, minPole, napis, radkyCilu, tipJob, tipUkol, ukolCs } from '../game/adresa';
 import {
   S,
@@ -283,7 +284,8 @@ export class Ui extends Panels implements UI {
     if (this.st.on) return;
     if (a === 'donich') return doNich(G as any);
     const open = this.cur;
-    if (a === 'map' && !open && mapaDole(G as any)) return;
+    if (a === 'map' && !open && (mapaDole(G as any) || planPodz(this))) return;
+    if (a === 'map' && open === 'podzemi') return void (audio.sfx('close'), this.close());
     if (a === 'pin') return S.pin ? this.dilna('vyrob', undefined, undefined, S.pin) : undefined;
     if (['bag', 'postava', 'base', 'map', 'moc', 'rest', 'level', 'radio', 'zapisnik'].includes(a)) {
       audio.sfx(open === a ? 'close' : 'open');
@@ -538,12 +540,13 @@ export class Ui extends Panels implements UI {
     this.ucinky();
     this.partaS();
     pruhVanice(this);
+    pruhPodz(this);
     hlidejCestu(this);
     this.set(this.root.querySelector('#hrz')!, this.hrozbaS());
     const F = G.floor;
     if (F && !G.isHome()) {
       const H = G.house(F.b.id, F.sec);
-      if (H.mine) this.set(R.dum, '');
+      if (H.mine || (F.b.podz && F.f === -2)) this.set(R.dum, '');
       else {
         const k = H.klid,
           bad = (id: string) =>
@@ -1292,7 +1295,7 @@ export class Ui extends Panels implements UI {
     }
     o.push(...(F ? pohDoma(this) : pohZnacky(this)));
     if (G.city.vyst && !F) o.push(...znackyVystavy(G as any));
-    return znackyMetro(G as any, znackyUlice(G as any, znackyVez(G as any, uvodZnacky(G as any, o) as Mk[])));
+    return znackyPodz(this, znackyMetro(G as any, znackyUlice(G as any, znackyVez(G as any, uvodZnacky(G as any, o) as Mk[]))));
   }
   /** Místo z pohlednice: stará fotka přes dnešek a vlastní snímek. */
   pohled(id: string) {

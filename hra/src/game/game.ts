@@ -105,6 +105,7 @@ import { panUvod, ppmVeze, naladaVeze, tikVez, vezTed, vstupVez } from './moskva
 import { tikUlice } from './moskva-ulice';
 import { tikVystava, usadVystavu } from './moskva-vystava';
 import { naladaMetra, teploDole, tikMetro, vstupMetro } from './moskva-metro';
+import { mistoU, naladaPodz, obsadPodz, teploPodz, tikPodz, vstupPodz } from './podzemi';
 import * as umim from './umim';
 import { podoba, podobaVenku, naTelo } from './podoba';
 import { stupne, stupZbrane, uhneDojmu, vystrojSoupere } from './dojem';
@@ -201,7 +202,7 @@ export type Occ = 'nic' | 'najemnik' | 'najemnice' | 'dva' | 'lide' | 'lupici' |
 export { hk, fk };
 /** Příjmení na cedulku u dveří; dlužníka zná hráč jen křestním. */
 /** Kudy se na patro přišlo; „zpet“ = pokračuje se v uložené hře. */
-export type Kudy = 'domu' | 'vchod' | 'nahoru' | 'dolu' | 'zpet';
+export type Kudy = 'domu' | 'vchod' | 'nahoru' | 'dolu' | 'zpet' | 'sachta';
 const prijmeni = (jm: string) => jm.split(' ').slice(1).join(' ');
 const WARM = 0xffb35a,
   BLUE = MODRA;
@@ -932,6 +933,7 @@ export class Game {
   private svetlaPatra(b: number, sec: number, f: number) {
     return {
       proud: !!this.city.sviti || !!this.c.houses[hk(b, sec)]?.el,
+      pz: this.c.pz,
       topi: hori(this) && !!this.c.stations.kamna,
       snih: snihNaOknech(this.c.kraj),
       bezProudu: this.bezProudu(b, sec),
@@ -1241,7 +1243,8 @@ export class Game {
         F.down?.at ||
         F.exit?.[1] ||
         p;
-    } else if (via === 'vchod') p = F.exit![1];
+    } else if (via === 'sachta') p = mistoU(F, 'z' + na!.x) || F.up!.at;
+    else if (via === 'vchod') p = F.exit![1];
     else if (via === 'nahoru') p = F.down!.at;
     else p = F.up!.at;
     const u = via === 'domu' ? uSvicky(this) : null;
@@ -1269,9 +1272,12 @@ export class Game {
     }
     vstupVez(this as any, this.floor);
     vstupMetro(this as any, this.floor);
+    vstupPodz(this as any, this.floor);
     this.dress();
     this.look2();
+    // do podzemí se vchází rovnou do tmy, ne přes šedou mlhu z ulice
     this.moodNow(0.4);
+    if (teploPodz() != null) this.e.naladaHned();
     this.music();
     sefCeka(this as any);
     if (
@@ -1333,6 +1339,7 @@ export class Game {
       B = F.b;
     // věže a moskevské metro si lidi staví samy
     if (B.vez != null || (B.stanic != null && f < 0) || B.kind === 'souprava') return;
+    if (B.podz && f === -2) return obsadPodz(this as any, F, fk(b, sec, f, 1));
     // veřejné budovy a všechno pod zemí má vlastní obsazení po místnostech
     if (B.styl && (f < 0 || !(jeByty(B) || jeDum(B)))) {
       obsad(this, F, fk(b, sec, f, 1));
@@ -1520,6 +1527,7 @@ export class Game {
       N.setDoor(d, s === 1);
     }
     this.e.scene.add(N.root);
+    vstupPodz(this as any, N);
     this.svitiSi(N);
     this.e.lamps = umim.vTme(this) ? [this.aura] : [...N.lamps, this.aura];
     for (const p of this.skryte) if (p.m) N.root.add(p.m);
@@ -1699,7 +1707,7 @@ export class Game {
   }
   moodNow(sec = 2) {
     if (this.mode === 'volno') this.sudy();
-    let m: Mood = this.floor ? naladaVlaku(naladaMetra(naladaVeze(naladaUvnitr(this.floor.f)))) : naladaVenku();
+    let m: Mood = this.floor ? naladaVlaku(naladaPodz(naladaMetra(naladaVeze(naladaUvnitr(this.floor.f))))) : naladaVenku();
     if (this.floor && this.floor.f >= 0) {
       const p = pocasi();
       denniSvetlo((1 - tma()) * uvodDen(this), slunce(), (1 - storm()) * (p.druh ? 1 - p.sila * 0.9 : 1), naladaVenku().sky, sec < 0.5);
@@ -1913,11 +1921,13 @@ export class Game {
       room =
         o.fire || this.fireNear() || teploDole()
           ? 24
-          : home && kam
-            ? 18 + kam * 3
-            : this.floor
-              ? T * 0.35 + 2 + (o.rest ? (home ? 12 : 5) : home ? 3 : 0)
-              : T,
+          : teploPodz() != null
+            ? teploPodz()!
+            : home && kam
+              ? 18 + kam * 3
+              : this.floor
+                ? T * 0.35 + 2 + (o.rest ? (home ? 12 : 5) : home ? 3 : 0)
+                : T,
       needH = maJm('srdceledu') ? 0 : clamp(16 - room, 0, 60) * mrazV() * (o.pytel ? 0.25 : 1);
     return clamp((mod('heat') - needH) * 0.011 + (needH < 2 ? 0.5 : 0), -0.34, o.fire ? 1.6 : 0.6);
   }
@@ -2161,7 +2171,8 @@ export class Game {
     const F = this.floor;
     if (!F) return;
     const h = this.house(F.b.id, F.sec);
-    if (h.mine || (!h.rules.length && d < 0 && d > -15)) return;
+    // pod městem už domovní řád neplatí
+    if (h.mine || teploPodz() != null || (!h.rules.length && d < 0 && d > -15)) return;
     if (d < 0) d *= (um('ticKlid') ? 0.15 : 1) * (h.tv ? 0.4 : 1);
     const a = h.klid;
     h.klid = clamp(h.klid + d, 0, 100);
@@ -2178,7 +2189,7 @@ export class Game {
   }
   rule(id: string) {
     const F = this.floor;
-    return !!F && this.house(F.b.id, F.sec).rules.includes(id) && !this.house(F.b.id, F.sec).mine;
+    return !!F && teploPodz() == null && this.house(F.b.id, F.sec).rules.includes(id) && !this.house(F.b.id, F.sec).mine;
   }
   // ——— krok hráče ———
   private step = (u: Unit) => {
@@ -2187,7 +2198,7 @@ export class Game {
       hm = !!F && this.isHome();
     if (hm && !this.wasHome) S.torch = false;
     this.wasHome = hm;
-    if (F && !hm) {
+    if (F && !hm && teploPodz() == null) {
       const h = this.house(F.b.id, F.sec);
       if (!h.known && !h.mine && !uvodTicho(this)) {
         h.known = true;
@@ -2316,6 +2327,8 @@ export class Game {
     if ((S.stats.kourdo || 0) > S.t) return 0;
     if (u.a.look.kind === 'najemnik' && !u.angry && h && (h.klid >= 30 || vTme)) return 0;
     if (!u.angry && smir(u)) return 0;
+    // kdo nevidí, ten pozná jen toho, do koho skoro narazí; přikrčeného ani to
+    if (u.foe!.slepy) return pliz ? 0 : 1.4;
     const see =
       (u.raid ? Math.min(4.5, u.foe!.see) : u.foe!.see) *
       (this.floor ? 1 : vidiK() * dohled()) *
@@ -3334,6 +3347,7 @@ export class Game {
     tikUlice(this as any, dt);
     tikVystava(this as any);
     tikMetro(this as any, dt);
+    tikPodz(this as any, dt);
     this.tikVlak(dt);
     nadrazi(this, dt);
     tikObdobi(this, dt);

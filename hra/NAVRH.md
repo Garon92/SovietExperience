@@ -480,3 +480,13 @@ Robot nepozná zábavu. Proto má dojem člověka, který hru dohraje, přednost
 - **Den celého Svazu** se spočítá za 5 ms, takže se obraz nezasekne.
 - **Kontroly:** typy, věci a recepty, materiál z ničeho, peníze, stálé trasy, výroba, ekonomika, schopnosti, počasí, modely postav, roboti, náhodné klikání a průchod začátkem hry opravdovými kliky. Zvlášť se zkouší, že každá adresa, lístek, přání i první cíle jdou splnit ve všech městech, že se dá dojít všude, kde něco leží nebo někdo stojí, i na dvůr zastavěný stroji, a že se každé okno vejde na obrazovku.
 - **Soubory s obsahem příhod** jsou označené, aby si hráč v kódu nic neprozradil omylem.
+
+## 17. Podzemí velkých měst
+
+Pod devadesáti městy je vlastní podzemí, deset druhů podle kraje. Leze se tam poklopem z ulice (plán města ho ukazuje) nebo ze sklepa jednoho domu.
+
+- **Tři kroky pokaždé:** světlo (klikou potichu a dlouho, startérem hned a nahlas), voda (čerpadlo běží samo a slyší ho všichni), srdce (poslední síň).
+- **Slepí** nevidí, ale slyší. Plížení a hozený kámen tu platí nejvíc, světlo jim nevadí.
+- **Dva další poklopy** jsou zrezlé a jdou otevřít jen zespoda. Hotovým podzemím se pak dá projít rovnou na druhý konec města.
+- **Dar napořád:** každý druh dává něco jiného a platí to, i když tam hráč není.
+- Kód: `data/podzemi.ts` (druhy), `world/podzemi.ts` (chodby a zařízení), `world/props-podzemi.ts` (modely), `game/podzemi.ts` (pravidla), `ui/podzemi.ts` (pruh, plán, značky), zkouška `test:podzemi`.

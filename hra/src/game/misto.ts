@@ -9,6 +9,8 @@ import { pohNaPlanu } from './pohlednice';
 import { kolikJe, odlozeno } from './odlozene';
 import { jmenoDomu } from '../world/domy';
 import { naVlaku } from './souprava';
+import { DRUHY_P } from '../data/podzemi';
+import { druhTady } from './podzemi';
 export interface Misto {
   id: string;
   cs: string;
@@ -28,6 +30,19 @@ export function mista(G: Hra): Misto[] {
     o.push({ id: 'auta', cs: 'Autoplac', ic: 'truck', p: [a.x, a.z], t: autaTu().length ? 'Stojí tu tvoje auta.' : 'Auta na prodej a na cestu.' });
   for (const s of C.spots)
     if ((s as any).cs) o.push({ id: s.t, cs: (s as any).cs, ic: (s as any).ic || 'eye', p: [s.x, s.z], t: (s as any).tx || '' });
+  // kudy se leze do podzemí; zrezlé poklopy se ukážou, až povolí
+  const D = druhTady(),
+    pz = D && G.c.pz;
+  if (pz)
+    for (const i of pz.o)
+      if (pz.p[i])
+        o.push({
+          id: 'podz' + i,
+          cs: DRUHY_P[D].cs,
+          ic: 'podzemi',
+          p: [Math.round(pz.p[i][0]), Math.round(pz.p[i][1]) + 1],
+          t: pz.x ? 'Podzemím se odtud dostaneš k ostatním poklopům.' : 'Poklopem se tu dá slézt pod město.'
+        });
   for (const q of pohNaPlanu(G)) o.push({ id: 'poh' + q.p.id, cs: q.p.cs, ic: 'foto', p: [q.x, q.z], t: 'Máš odtud pohlednici.' });
   odlozeno(G.c).forEach((q, i) => {
     const en = q.dum && C.entries.find(e => e.b === q.dum![0] && e.sec === q.dum![1]),

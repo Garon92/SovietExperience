@@ -18,6 +18,7 @@ import { DEF_VENKU, VENKU, SVETLA_VENKU } from './props-venku';
 import { DEF_TRAT, TRATNI, SVETLA_TRAT } from './props-trat';
 import { DEF_ZAST, SVETLA_ZAST, ZASTAVKOVE } from './props-zast';
 import { DEF_SNIH, SNEHOVE, SVETLA_SNIH } from './props-snih';
+import { DEF_PODZ, PODZEMNI, SVETLA_PODZ } from './props-podzemi';
 import { BYTOVE, DEF_BYTY, SVETLA_BYTY } from './props-byty';
 import { DEF_PAMET, PAMETNI } from './props-pamet';
 import { DEF_DVORY, DVORNI, SVETLA_DVORY } from './props-dvory';
@@ -127,6 +128,7 @@ export const PROPS = {
   ...DEF_TRAT,
   ...DEF_ZAST,
   ...DEF_SNIH,
+  ...DEF_PODZ,
   // ——— kraje ———
   ...DEF_DOMINANTY,
   ...DEF_KRAJOVE,
@@ -153,6 +155,7 @@ export const LIGHTS: Partial<Record<PropKind, { color: number; int: number; dist
   ...SVETLA_TRAT,
   ...SVETLA_ZAST,
   ...SVETLA_SNIH,
+  ...SVETLA_PODZ,
   lampa: { color: 0xffb35a, int: 4.8, dist: 8, y: 1.95, z: 0.06 },
   televize: { color: 0x8fc7ff, int: 3.2, dist: 6, y: 0.95, z: 0.75, flicker: 0.6 },
   kamna: { color: 0xff8436, int: 3.6, dist: 6, y: 0.6, z: 0.6, flicker: 0.35 },
@@ -202,6 +205,7 @@ const KRESLI = {
   ...TRATNI,
   ...ZASTAVKOVE,
   ...SNEHOVE,
+  ...PODZEMNI,
   ...MOSKEVSKE,
   ...VYSTAVNI
 } as Record<string, Kresli>;

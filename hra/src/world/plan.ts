@@ -1,7 +1,10 @@
 // Půdorysy domů z písmenkových map. Jeden znak = 1 m². Velké písmeno = byt 1, malé = byt 2, číslice = společné.
 // Řádek 0 je zadní stěna, poslední řádek průčelí se vchodem.
 import { Rng } from '../core/rng';
+import type { RTP } from '../data/podzemi';
+import { RTP_CS } from '../data/podzemi';
 export type RT =
+  | RTP
   | 'obyvak'
   | 'loznice'
   | 'detsky'
@@ -275,7 +278,8 @@ export const RT_CS: Record<RT, string> = {
   zaval: 'Zával',
   dilna_d: 'Důlní dílna',
   jeskyne: 'Jeskyně',
-  skala: 'Skála'
+  skala: 'Skála',
+  ...RTP_CS
 };
 export interface Tpl {
   rows: string[];

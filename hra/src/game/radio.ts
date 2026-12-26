@@ -25,7 +25,8 @@ export const prijimac = (G: Hra) =>
   G.isHome() || has(S.inv, 'radio') > 0 || has(S.inv, 'vysilacka') > 0 || (!G.floor && autaTu().some(a => a.up.includes('radio')));
 export const prehravac = (G: Hra) => has(S.inv, 'magnetofon') > 0 || (G.isHome() && has(S.store, 'magnetofon') > 0);
 /** Dům, kde se musí mlčet: rádio by hráče prozradilo. */
-export const tichyDum = (G: Hra) => !!G.floor && !G.isHome() && G.house(G.floor.b.id, G.floor.sec).rules.includes('ticho');
+export const tichyDum = (G: Hra) =>
+  !!G.floor && !G.isHome() && !(G.floor.b.podz && G.floor.f === -2) && G.house(G.floor.b.id, G.floor.sec).rules.includes('ticho');
 
 // ——— co potřebuje ten, kdo volá ———
 export interface Chteji {
