@@ -1,5 +1,5 @@
 // Pas: tady vzniká postava. Vlevo doklad s fotkou, vpravo volby k tomu, na co hráč v dokladu klepne.
-import { el, ic, im, porCss, vw, vh } from './kit';
+import { asset, el, ic, im, porCss, vw, vh } from './kit';
 import { audio } from '../audio/audio';
 import { rng, Rng } from '../core/rng';
 import type { Pas, Tvar } from '../core/state';
@@ -10,18 +10,20 @@ import { MESTO } from '../data/cities';
 import { jmeno } from '../data/jmena';
 import { DO_PASU, jizniTvar, tvarLidi, tvarPas } from '../render/portret/lide';
 import { ITEMS } from '../data/items';
+import { ZAC, ZACATKY, type ZacId } from '../data/zacatky';
 import { mn } from '../core/rod';
 import { vyfot, zavri } from '../render/portret/foto';
 import type { Podoba } from '../render/portret/slozit';
 
-type Tab = 'ksicht' | 'pov' | 'rod' | 'str';
+type Tab = 'ksicht' | 'pov' | 'rod' | 'str' | 'zac';
 const AT = Object.keys(ATTR) as Attr[];
 /** Záložky vpravo: k obličeji se dá kdykoliv vrátit, i když hráč zrovna vybírá povolání. */
 const ZAL: [Tab, string, string][] = [
   ['ksicht', 'head', 'Ksicht'],
   ['pov', 'hammer', 'Povolání'],
   ['rod', 'map', 'Rodiště'],
-  ['str', 'star', 'Stránky']
+  ['str', 'star', 'Stránky'],
+  ['zac', 'moon', 'Začátek']
 ];
 const VOL: [keyof Tvar, string, any[], string[]][] = [
   ['tvar', 'Tvar', ['hubeny', 'kulaty', 'hranaty', 'dlouhy'], ['hubený', 'kulatý', 'hranatý', 'dlouhý']],
@@ -62,6 +64,10 @@ export const mody = (m?: Partial<Record<Mod, number>>) =>
     .join(';');
 /** Dlouhé jméno se zmenší, ať je v pase vidět celé. */
 const velJm = (n: string) => Math.max(13, Math.min(21, Math.floor(345 / Math.max(1, n.length)))) + 'px';
+/** Karty začátků: obrázky jsou z těch míst, v pořadí jako tady. */
+const DOMA_Z = { id: '', cs: 'Doma ve tmě', ic: 'svicka', t: 'Tvůj byt, svíčka a kamna. Nejklidnější začátek.', plus: '', minus: '' };
+const kartaZ = (z: { id: string; cs: string; ic: string; t: string; plus: string; minus: string }, i: number, on: boolean, jen: string) =>
+  `<button class="zkarta ${on ? 'on' : ''}" data-zc="${z.id}"><i style="background-image:url(${asset('zacatky.webp')});background-position:0 ${i * 25}%"></i><div><b>${ic(z.ic)}${z.cs}</b><small>${z.t}</small>${z.plus ? `<em><s class="d">+ ${z.plus}</s><s class="z">− ${z.minus}</s></em>` : ''}${jen ? `<u>${jen}</u>` : ''}</div></button>`;
 /** Rozepíše body: součet je vždy v pořádku, zbytek si hráč může přidat sám. */
 export function nahodnyPas(r: Rng): Pas {
   const i = r.int(0, DO_PASU - 1),
@@ -221,6 +227,13 @@ export function pasOkno(root: HTMLElement, o: PasVolby) {
         zav('Kde se vzbudíš') +
         `<div class="kar kr2">${KRAJE_SVAZU.map(k => `<button class="pvk ${k.id === p.rod ? 'on' : ''}" data-r="${k.id}" data-tip="${k.cs}|${k.pravidlo}: ${k.prav}.|začínáš=${MESTO[k.start].cs};v zimě ve dne=${stupne(k.mraz[0] + 6)};v zimě v noci=${stupne(k.mraz[0] - 6)};v létě ve dne=${stupne(k.mraz[2] + 6)};víš navíc=${k.rodak}">${ic(k.ic)}<div><b>${k.cs}</b><small>${k.prav}</small></div><em class="${k.mraz[0] < -20 ? 'c' : k.mraz[0] > -5 ? 't' : ''}">${stupne(k.mraz[0])}</em></button>`).join('')}</div>`
       );
+    if (tab === 'zac')
+      return `<p class="mt">Jak začneš první noc. Pak se vždycky dostaneš domů.</p><div class="zcl">${[DOMA_Z, ...ZACATKY]
+        .map((z, i) => {
+          const jede = !z.id || ZAC[z.id].kr.includes(p.rod);
+          return kartaZ(z, i, (p.zac || '') === z.id, jede ? '' : `začneš v kraji ${KRAJ[ZAC[z.id].kr[0]].cs}`);
+        })
+        .join('')}</div>`;
     return `<p class="mt">Silná stojí dva body, slabá dva vrátí.</p><div class="kar st3">${[1, -1]
       .map(
         q =>
@@ -338,8 +351,18 @@ export function pasOkno(root: HTMLElement, o: PasVolby) {
       dorovnej();
       audio.sfx('paper');
       void fot();
+    } else if ((x = q('[data-zc]'))) {
+      const id = (x.dataset.zc || undefined) as ZacId | undefined;
+      p.zac = id;
+      // co se v kraji stát nemůže, to si s sebou přinese i kraj
+      if (id && !ZAC[id].kr.includes(p.rod)) {
+        p.rod = ZAC[id].kr[0];
+        p.name = jmeno(p.rod, p.zena, r);
+      }
+      audio.sfx('paper');
     } else if ((x = q('[data-r]'))) {
       p.rod = x.dataset.r!;
+      if (p.zac && !ZAC[p.zac].kr.includes(p.rod)) p.zac = undefined;
       p.name = jmeno(p.rod, p.zena, r);
       audio.sfx('paper');
     } else if ((x = q('[data-s]'))) {
@@ -379,10 +402,13 @@ export const PASCSS = `
 .pas .pol{position:relative;display:grid;gap:3px}.pas .po{display:block;text-align:left;border-bottom:1.5px dotted var(--l3);padding:6px 8px;border-radius:3px;width:100%}.pas .po:hover{background:var(--kar2)}.pas .po.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.pas .po small{display:block;font:14px 'PT Mono';color:#b6a67f}.pas .po b{font:400 20px/1.15 'Russo One';color:var(--t1);display:block}.pas .po i{display:block;font:normal 16px/1.2 'PT Sans Narrow';color:var(--dobre);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pas .po.sl2 i{color:var(--zle)}
 .pas .vyb{position:relative;margin-top:7px}.pas .vyb small{font:14px 'PT Mono';color:#b6a67f}.pas .vyb>div{display:flex;gap:4px;align-items:center;margin-top:3px}.pas .vyb .it.s{width:43px;height:43px;flex:0 1 43px;min-width:0}.pas .vyb b{position:absolute;right:2px;top:0;font:400 17px 'Russo One';color:var(--t2)}.pas .vlj{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:6px 8px;margin-top:auto}.pas .vl{display:flex;align-items:center;justify-content:space-between;background:var(--kar2);border-radius:4px;box-shadow:inset 0 0 0 1px #7a653633}.pas .vl div{display:grid;grid-template-columns:auto auto;gap:0 6px;align-items:center;justify-content:center;font:20px 'Russo One';color:var(--t1);padding:5px 0}.pas .vl svg{font-size:20px;color:var(--zar)}.pas .vl b{font-weight:400}.pas .vl small{grid-column:1/3;font:14px 'PT Sans Narrow';color:var(--t2);text-align:center}.pas .vl button{width:32px;height:46px;font:22px 'Russo One';color:var(--zar)}.pas .vl button:hover{background:var(--kar2)}.pas .vl button:disabled{opacity:.25}.pas .zb{position:relative;text-align:center;font:15px 'PT Mono';color:var(--dobre);margin-top:5px}.pas .zb.no{color:var(--zle)}
 .pas .nah{border-radius:5px;padding:9px 11px;display:flex;gap:8px;align-items:center}.pas .kk{width:86px;height:92px;display:grid;place-items:center;align-content:center;gap:4px;border-radius:4px;background:radial-gradient(110% 80% at 50% 0,#ffb45438,transparent 70%),var(--p2);color:var(--t1);box-shadow:inset 0 0 0 1px var(--l3)}.pas .kk svg{font-size:42px;color:var(--zar)}.pas .kk span{font:15px 'Russo One'}.pas .kk:hover,.pas .th:hover{filter:brightness(1.2)}.pas .th{flex:1;aspect-ratio:4/5;max-width:82px;border-radius:3px;box-shadow:0 0 0 1px var(--l3),0 2px 6px #000}
-.pas .vpr{border-radius:5px;padding:16px 18px;display:flex;flex-direction:column;min-height:0}.pas .zal{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:12px}.pas .zal button{display:grid;justify-items:center;gap:3px;padding:7px 2px 6px;border-radius:3px;font:14px 'Russo One';color:#b3a67f;box-shadow:inset 0 0 0 1px var(--l3)}.pas .zal svg{font-size:23px}.pas .zal button:hover{filter:brightness(1.25)}.pas .zal .on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.pas .vpr h2{font-size:23px;color:var(--t1);margin-bottom:8px}.pas .vpr .scr{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:4px}.pas .mt{font:16px/1.25 'PT Sans Narrow';color:#b3a67f;margin:8px 0}
+.pas .vpr{border-radius:5px;padding:16px 18px;display:flex;flex-direction:column;min-height:0}.pas .zal{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:12px}.pas .zal button{display:grid;justify-items:center;gap:3px;padding:7px 2px 6px;border-radius:3px;font:14px 'Russo One';color:#b3a67f;box-shadow:inset 0 0 0 1px var(--l3)}.pas .zal svg{font-size:23px}.pas .zal button:hover{filter:brightness(1.25)}.pas .zal .on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.pas .vpr h2{font-size:23px;color:var(--t1);margin-bottom:8px}.pas .vpr .scr{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:4px}.pas .mt{font:16px/1.25 'PT Sans Narrow';color:#b3a67f;margin:8px 0}
 .pas .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}.pas .seg button{padding:8px;border-radius:3px;font:15px 'Russo One';color:#b3a67f;box-shadow:inset 0 0 0 1px var(--l3)}.pas .seg .on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}
 .pas .vo{display:grid;grid-template-columns:64px 1fr 66px;align-items:center;height:35px;font:16px 'PT Mono';color:var(--t2)}.pas .vo.zp{opacity:.6}.pas .vo.zp div{font:15px 'PT Sans Narrow';color:var(--t3)}.pas .vo div{display:flex;gap:5px;align-items:center}.pas .vo em{font:normal 14px 'PT Sans Narrow';color:var(--t3);text-align:right}.pas .vo u{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #221d14;cursor:pointer;margin:4px 1px}.pas .vo u:hover{background:#ffcf7a66}.pas .vo u.on{background:#ffcf7a;box-shadow:0 0 10px #ffb35a}.pas .vo s{width:23px;height:23px;border-radius:3px;box-shadow:inset 0 0 0 1px #0008;cursor:pointer}.pas .vo s.on{box-shadow:0 0 0 2px #ffcf7a,0 0 10px #ffb35a88}
 .pas .kar{display:grid;gap:5px}.pas .pvk{display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center;text-align:left;padding:6px 9px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--l3);min-height:52px}.pas .pvk svg{font-size:32px;color:var(--zar)}.pas .pvk b{display:block;font:400 16px 'Russo One';color:var(--t1)}.pas .pvk small{font:15px/1.1 'PT Sans Narrow';color:#b3a67f}.pas .pvk:hover{background:#ffffff0f}.pas .pvk.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.pas .kr2{gap:4px}.pas .kr2 .pvk{min-height:37px;padding:1px 9px}.pas .kr2 svg{font-size:26px}.pas .pvk em{font:normal 15px 'Russo One';color:#b3a67f}.pas .pvk em.c{color:var(--chlad)}.pas .pvk em.t{color:var(--zar)}
+.pas .zcl{display:grid;gap:9px}.pas .zkarta{display:block;position:relative;overflow:hidden;border-radius:6px;text-align:left;box-shadow:inset 0 0 0 1px var(--l2);transition:transform .16s}.pas .zkarta>i{display:block;aspect-ratio:8/3;background-size:100% 500%;filter:brightness(.82) saturate(.95);transition:filter .25s,transform .5s}.pas .zkarta:hover>i{filter:none;transform:scale(1.03)}.pas .zkarta>div{position:absolute;left:0;right:0;bottom:0;padding:26px 13px 9px;background:linear-gradient(#0000,#060605d9 46%,#060605f2)}
+.pas .zkarta b{display:flex;align-items:center;gap:8px;font:400 18px 'Russo One';color:var(--t1)}.pas .zkarta b svg{font-size:19px;color:var(--zar)}.pas .zkarta small{display:block;font:16px/1.15 'PT Sans Narrow';color:#e2d9bd}.pas .zkarta em{display:flex;flex-wrap:wrap;gap:0 12px;font:normal 15px/1.2 'PT Sans Narrow'}.pas .zkarta s{text-decoration:none}.pas .zkarta .d{color:var(--dobre)}.pas .zkarta .z{color:#e08a72}.pas .zkarta u{position:absolute;right:9px;top:-56px;text-decoration:none;font:14px 'PT Mono';color:#d8cfae;background:#0009;padding:3px 7px;border-radius:3px}
+.pas .zkarta.on{box-shadow:0 0 0 2px var(--zar),0 0 24px #ffb45444}.pas .zkarta.on>i{filter:brightness(1.12)}.pas .zkarta.on:after{content:'✓';position:absolute;right:10px;top:8px;width:27px;height:27px;border-radius:50%;background:var(--zar);color:#1c1208;display:grid;place-items:center;font:17px 'Russo One'}
 .pas .st3{grid-template-columns:1fr 1fr;gap:6px}.pas .stk{display:flex;gap:7px;align-items:center;width:100%;min-height:36px;padding:3px 7px;margin-bottom:4px;border-radius:3px;font:15px/1.05 'PT Sans Narrow';text-align:left;color:var(--t2);box-shadow:inset 0 0 0 1px var(--l3)}.pas .stk svg{font-size:20px;flex:none}.pas .stk.si svg{color:var(--dobre)}.pas .stk.sl2 svg{color:var(--zle)}.pas .stk:hover{background:#ffffff0f}.pas .stk.on.si{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.pas .stk.on.sl2{background:#7c2a22;color:var(--t1)}.pas .stk.ne{opacity:.42;cursor:default}
 .pas .tvr{display:flex;align-items:center;gap:7px;font:15px 'PT Mono';color:var(--t3);margin:9px 0;cursor:pointer}.pas .tvr svg{font-size:18px}.pas .tvr input{accent-color:#a8322a;width:17px;height:17px}.pas .ko{display:flex;gap:8px}.pas .ko .bt.r{flex:1;min-height:54px;font-size:19px}
 @media(max-width:759px){.pas{overflow-y:auto}.pas-in{display:block;padding:10px}.pas .dok{display:block;transform:none}.pas .st1{height:430px;border-radius:8px}.pas .st2{border-radius:8px;margin-top:8px}.pas .pfo{left:50%;margin-left:-116px}.pas .vpr{margin-top:10px}.pas .vpr .scr{max-height:none}.pas .nah{overflow-x:auto}.pas .th{flex:none;width:64px}}

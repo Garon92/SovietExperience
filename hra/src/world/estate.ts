@@ -89,6 +89,7 @@ export interface Estate {
   /** co na městě nechala velká vánice, viz klicZavati */ van?: number;
   /** zastávka na trati: nad čím visí klíč k opravě [x, výška, z] */ oprava?: [number, number, number];
   ctvrti?: { id: string; cs: string; x0: number; z0: number; x1: number; z1: number }[];
+  /** jiné začátky: pojmenovaná místa, kde se něco stane, viz mala-zacatky.ts */ zac?: Record<string, P2>;
   /** kde hráč stojí po příjezdu */ start?: P2;
   /** kde parkuje jeho auto */ auto?: { x: number; z: number; ry: number };
   /** pořadí trafostanic mezi věcmi */ trafo?: number[];

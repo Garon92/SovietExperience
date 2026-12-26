@@ -17,6 +17,7 @@ import { vecerHlasu } from './hlasy';
 import { opravitJde } from './obyvatele';
 import { zapis } from './denik';
 import { audio } from '../audio/audio';
+import { zacBezi, zacTick, zacVeta, zacZnacky } from './zacatky';
 export type KrokU = UvodS['k'];
 /** Kdy se na stupnici objeví první hlas: za tmy, nejdřív v podvečer. */
 const VECER = 17 * 60 + 40;
@@ -28,6 +29,7 @@ let mimo = false;
 const uSebe = (G: Game) => G.floor?.b.id === G.c.base.b && G.floor?.sec === G.c.base.sec;
 /** Dokud úvod běží, nehlásí se o slovo nic jiného: cíle v rohu, zprávy z rádia. S `G` platí místo, kam hráč právě vešel. */
 export const uvodTicho = (G?: Game) => {
+  if (zacBezi()) return true;
   const k = krokU();
   return !!k && k !== 'vecer' && !(G ? !uSebe(G) : mimo);
 };
@@ -39,7 +41,7 @@ let videt = 1,
   cil = 1,
   zablesk = 0;
 const JAS: Record<KrokU, number> = { tma: 0.05, kamna: 0.6, okno: 0.86, skrine: 1, vchod: 1, vecer: 1, radio: 1 };
-const uKoho = (G: Game) => !!G.floor && G.floor.f >= 0 && G.isHome();
+const uKoho = (G: Game) => !!G.floor && G.floor.f >= 0 && G.isHome() && !zacBezi();
 /** Ztlumí náladu místnosti: ve tmě zbude jen modrý přísvit od okna. */
 export function uvodNalada(G: Game, m: Mood): Mood {
   if (cil >= 1 || !uKoho(G)) return m;
@@ -121,6 +123,7 @@ export interface Napoveda {
 }
 /** Jedna věta k tomu, co právě svítí. */
 export function uvodVeta(G: Game): Napoveda | null {
+  if (zacBezi()) return zacVeta(G);
   const k = krokU();
   if (!k || k === 'vecer' || mimo || G.lock || G.scena || G.mode !== 'volno') return null;
   const doma_ = G.isHome();
@@ -184,6 +187,7 @@ function znacka(G: Game, k: KrokU, O: Zn[]): Zn | null {
 }
 /** Během úvodu svítí jen to, co je na řadě; ostatní značky ztichnou, ve tmě nejsou vidět vůbec. */
 export function uvodZnacky(G: Game, O: Zn[]): Zn[] {
+  if (zacBezi()) return zacZnacky(G, O);
   const k = krokU();
   if (!k || k === 'vecer' || mimo) return O;
   const z = znacka(G, k, O);
@@ -224,6 +228,7 @@ export function zacniUvod(G: Game, bez = false): boolean {
   videt = cil = JAS[S.uvod.k];
   tmaVBytu(G);
   G.moodNow(0.01);
+  if (zacBezi()) return false;
   if (S.uvod.k === 'tma') audio.ztis(0.1);
   return S.uvod.k === 'tma';
 }
@@ -449,6 +454,7 @@ let prah = 0,
 /** Hlídá, co už hráč udělal sám, a kdy se setmí. Volá se každý snímek. */
 export function uvodTick(G: Game, dt: number) {
   if (videt !== cil) videt = Math.abs(videt - cil) < 0.004 ? cil : videt + (cil - videt) * Math.min(1, dt * 1.5);
+  if (zacBezi()) return zacTick(G, dt);
   const k = krokU();
   if (!k) return;
   if (mimo === uSebe(G)) {

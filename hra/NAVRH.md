@@ -520,3 +520,13 @@ Před domem si hráč zařídí vlastní dvůr. Věci stojí venku napořád a j
 - **Život:** lidé si na věci sedají, děti si u nich hrají a na parketu se tančí. Lampy svítí jen s proudem.
 - **Rozebrání** vrátí všechno, co věc stála. Cestu od domu zastavět nejde.
 - Kód: `data/ulice.ts`, `game/mojeulice.ts` (pravidla), `ui/ulice.ts` (editor), `world/props-ulice.ts`, zkouška `test:ulice`.
+
+## 21. Jiné začátky
+
+V pasu je záložka **Začátek**. Kromě obyčejného začátku doma jsou tu čtyři jiné první noci: polární stanice, vězení, uvízlý vlak a návrat z oběžné dráhy. Každá trvá pár minut, odehraje se na vlastním místě a pokaždé skončí doma. Potom už běží stejná hra jako vždycky.
+
+- **Co je jinak.** Každý začátek něco dá (společníka, sáně, lidi do domu, znalost okolí) a něco vezme. Na konci se vybírá, co z místa odvézt: vejdou se jen dvě nebo tři věci a každá volba má podobnou cenu.
+- **Kraje.** Začátek jde vybrat jen tam, kde dává smysl. Kdo si vybere jiný, tomu pas sám nabídne kraj, ve kterém se to mohlo stát.
+- **První noc nikdo neumírá.** Kdo padne, probere se o kus dál a pokračuje, i když má zapnuté „smrt je konec“.
+- **Technika.** Data jsou v `src/data/zacatky.ts`, místa v `src/world/mala-zacatky.ts`, průběh v `src/game/zacatky.ts`, okna v `src/ui/zacatky.ts`. Uložený stav je v `S.prolog` a po příchodu domů zmizí. Zkouška `npm run test:zacatky` projde všechny kraje.
+

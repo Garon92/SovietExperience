@@ -14,6 +14,7 @@ export interface Lamp {
   flicker?: number;
   on?: boolean;
   prio?: number;
+  /** úzký kužel světlometu místo širokého kruhu lampy */ uhel?: number;
   /** pomocné světlo u hráče, v mlze není vidět */ quiet?: boolean;
   /** plamen, který má vrhat skutečné stíny, i když nehoří na zemi */ plamen?: boolean;
 }
@@ -902,6 +903,7 @@ export class Engine {
       s.target.position.set(l.x + 0.02, l.y - 6, l.z + 0.02);
       s.color.setHex(l.color);
       s.distance = l.dist * 1.3;
+      if (s.angle !== (l.uhel ?? 1.22)) ((s.angle = l.uhel ?? 1.22), (s.penumbra = l.uhel ? 0.3 : 0.55));
       s.intensity = l.int * (this.tl.get(l) ?? 1) * 0.82 * this.lampK * (1 - (l.flicker || 0) * (0.5 + 0.5 * Math.sin(this.t * 11 + l.x * 7)));
       if (this.fno % S.length === i) s.shadow.needsUpdate = true;
     });

@@ -191,6 +191,7 @@ function obsad1(k: Kon, s: Sit, kde: Kde): Kdo | null {
 }
 /** Vybere situaci pro dané místo. Nic, co hráč viděl za posledních třicet dní. */
 export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): { s: Sit; k: Kdo } | null {
+  if (S.prolog) return null;
   // dokud někdo volá, patří místo jen jemu
   const h = hlasMista(S.city);
   if (kde === 'ulice' && h && !S.hl?.h[h]) return null;

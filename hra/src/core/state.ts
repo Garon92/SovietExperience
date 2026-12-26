@@ -216,6 +216,7 @@ export interface City {
   /** co tu hráč našel svítit, viz world/divy.ts */ div?: string;
   /** svatební stůl na dvoře stojí do tohoto dne a kde (game/vztahy.ts) */ svatba?: number;
   svm?: [number, number];
+  /** co se na místě jiného začátku změnilo (game/zacatky.ts) */ prolog?: Record<string, number>;
   /** podzemí pod velkým městem (game/podzemi.ts) */ pz?: import('../game/podzemi').Pz;
   seed: number;
   danger: number;
@@ -767,6 +768,7 @@ export interface Save {
   /** rozjetá cesta, když ji něco přerušilo */ jede?: any;
   /** 0 = s obytným vlakem se cestuje postaru, po mapě */ uvnitr?: 0;
   /** velká vánice: ohlášená, nebo už zuří */ van?: VanS;
+  /** jiný začátek: hraje se první noc mimo domov, viz game/zacatky.ts */ prolog?: import('../game/zacatky').ZacS;
   /** stopa ve sněhu, kterou hráč našel */ sl?: SlidaS;
   /** po velké vánici: kdy skončila, odkdy byla a kde */ povan?: { d: number; od: number; kr: string };
   /** vlak stojí mezi městy: kde, odkdy, kdy k němu někdo přijde a jestli už to hráč ví */ vst?: { id: string; od: number; v: number; h?: 1 };
@@ -1528,6 +1530,7 @@ export interface Pas {
   str: string[];
   a: Record<Attr, number>;
   tvrdy?: boolean;
+  /** jiný začátek než doma ve tmě, viz data/zacatky.ts */ zac?: import('../data/zacatky').ZacId;
 }
 export function newSave(p: Pas, seed: number, cityId: string, city: City): Save {
   const c = POV[p.cls],

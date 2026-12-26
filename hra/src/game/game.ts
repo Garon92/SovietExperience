@@ -8,6 +8,7 @@ import { vratTelefon } from './venku';
 import { partaNaDvore } from './sousede';
 import { lampyVchodu, oblecDomy } from './dum';
 import { odkryto } from './pristav';
+import { zacPad, zacPatro, zacTma, zacTu, zacUlice } from './zacatky';
 import { krokU, polozSvicku, uSvicky, uvodDen, uvodNalada, uvodAura, uvodTick, uvodTicho } from './uvod';
 import { okoliTick, zivyDvur, predDomem } from './okoli';
 import { bydli, oken, svetloOkna, tempoLidi } from './obyvatele';
@@ -984,6 +985,7 @@ export class Game {
   }
   /** Rozsvícená okna. */
   lit() {
+    if (zacTu() && zacTma(this)) return this.view.setLit(new Map());
     const L = new Map<string, number>(),
       tma = krokU() === 'tma';
     for (const b of this.city.blds)
@@ -1051,6 +1053,11 @@ export class Game {
     for (const u of this.street) if (!parta.includes(u) && !zustane.includes(u)) u.dispose();
     this.street = [...parta, ...zustane];
     if (naVlaku()) return;
+    if (zacTu()) {
+      zacUlice(this);
+      if (!this.floor) this.units = this.street;
+      return;
+    }
     this.ulSm = smena(this).k;
     rozestav(this, venku ? (x, z) => Math.hypot(x - this.me.x, z - this.me.z) < 27 : undefined);
     usad(this as any);
@@ -1345,6 +1352,7 @@ export class Game {
     const c = this.c,
       r = rng(hash(F.lvl.id + c.seed + 'lidi')),
       B = F.b;
+    if (zacTu()) return zacPatro(this, F);
     // věže a moskevské metro si lidi staví samy
     if (B.vez != null || (B.stanic != null && f < 0) || B.kind === 'souprava') return;
     if (B.podz && f === -2) return obsadPodz(this as any, F, fk(b, sec, f, 1));
@@ -2114,6 +2122,7 @@ export class Game {
     this.ui.hud();
   }
   async die() {
+    if (zacTu()) return zacPad(this);
     this.mode = 'konec';
     this.lock = true;
     this.me.path = [];

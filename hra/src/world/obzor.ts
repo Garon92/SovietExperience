@@ -530,7 +530,7 @@ function predmesti(s: Estate, r: Rng) {
     if (mimo(-1, z + d / 2) && mimo(-1, z) && mimo(-1, z + d)) dum(-15 - r.f(0, 9), z + d / 2, 12, h, d);
     z += d + r.f(8, 18);
   }
-  const m = new THREE.Mesh(g.build(), wmat({ snow: SEZ.snih * 0.95, mask: false }));
+  const m = new THREE.Mesh(g.build(), wmat({ snow: SEZ.snih * 0.95, okraj: true }));
   m.castShadow = m.receiveShadow = true;
   return m;
 }
@@ -579,8 +579,8 @@ export function obzor(s: Estate, q = 2): THREE.Group {
   // Kopie jsou po čtvercích, ať se nekreslí ty, které nejsou vidět
   const blizko = q > 0 ? 15 : 0,
     ctverec = 46,
-    dal = wmat({ snow: SEZ.snih * 0.75, mask: false, double: true }),
-    bliz = wmat({ snow: SEZ.snih * 0.8, mask: false, double: true, occl: true, stav: true }),
+    dal = wmat({ snow: SEZ.snih * 0.75, okraj: true, double: true }),
+    bliz = wmat({ snow: SEZ.snih * 0.8, okraj: true, double: true, occl: true, stav: true }),
     sada = (
       d: string,
       kolik: number,
@@ -651,7 +651,7 @@ export function obzor(s: Estate, q = 2): THREE.Group {
         }
         return v <= 0 ? -0.4 : vys(x, z, v) * e * e * (3 - 2 * e) - 0.12;
       },
-      mat = wmat({ snow: (o.snih ?? 1) * SEZ.snih, mask: false, grunge: 1 }),
+      mat = wmat({ snow: (o.snih ?? 1) * SEZ.snih, okraj: true, grunge: 1 }),
       p = 78,
       pas: [number, number, number, number][] = o.sz
         ? [
@@ -794,7 +794,7 @@ export function obzor(s: Estate, q = 2): THREE.Group {
           r.f(0, 3)
         );
       }
-      const m = new THREE.Mesh(g.build(), wmat({ snow: SEZ.snih * 0.35, mask: false, grunge: 0.3 }));
+      const m = new THREE.Mesh(g.build(), wmat({ snow: SEZ.snih * 0.35, okraj: true, grunge: 0.3 }));
       m.receiveShadow = true;
       G.add(m);
     },

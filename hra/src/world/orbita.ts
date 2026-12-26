@@ -22,7 +22,7 @@ export interface OrbitaData {
   /** vedení: město → odkud do něj vede */ ved: Record<string, string>;
   /** zeměpisný střed toho, co je vidět */ kde: string;
   zima: boolean;
-  druz: DruzId;
+  /** null = padá se dolů v kapsli */ druz: DruzId | null;
 }
 /** Bod na kouli: sever nahoru, východ doprava. */
 const bod = (lat: number, lon: number, r = RZ) =>
@@ -454,6 +454,31 @@ export function druzGeo(id: DruzId) {
   DRUZ3D[id](g);
   return g.build();
 }
+/** Návratová kapsle: zvon s ohořelým štítem, kulatým oknem a poklopem, na kterém ještě visí kus lodi. */
+function kapsleGeo() {
+  const g = new GB(8);
+  g.push();
+  g.lathe([[0, -0.62], [0.5, -0.6], [0.82, -0.46], [0.9, -0.3], [0.86, 0.1], [0.62, 0.62], [0.42, 0.8], [0, 0.86]], '#8b8577', { seg: 28, e: -0.2 }, false); // prettier-ignore
+  g.at(0, -0.44, 0, g => g.lathe([[0, -0.22], [0.55, -0.18], [0.88, -0.02], [0.92, 0.12]], '#241c17', { seg: 28, e: -0.1 }, false)); // prettier-ignore
+  g.at(0, 0.84, 0, g => g.cyl(0.36, 0.3, 0.22, '#5d5a50', { seg: 18 }));
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.1 + 0.5;
+    g.push().ry(-a).t(0.79, 0.12, 0).rz(-1.25);
+    g.cyl(0.16, 0.16, 0.05, KOV, { seg: 14 });
+    g.at(0, 0.03, 0, g => g.cyl(0.11, 0.11, 0.03, i ? '#1a2430' : '#ffcf86', { seg: 14, e: i ? 0 : 1.4 }));
+    g.pop();
+  }
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9;
+    g.push().ry(-a).t(0.87, -0.16, 0).rz(-0.12);
+    g.box(0.03, 0.36, 0.05, i % 2 ? '#a8a292' : '#6b3a2c');
+    g.pop();
+  }
+  g.tube([[0.2, 0.92, 0], [0.5, 1.3, 0.2], [0.4, 1.75, 0.5], [0.8, 2.1, 0.5]], 0.014, KOV); // prettier-ignore
+  g.tube([[-0.1, 0.92, 0.1], [-0.4, 1.4, 0.1], [-0.3, 1.9, -0.2]], 0.012, RUDA); // prettier-ignore
+  g.pop();
+  return g.build();
+}
 /** Půlka aerodynamického krytu, která se odklopí. */
 function kryt() {
   const g = new GB(3),
@@ -507,8 +532,8 @@ export class Orbita {
     this.L0 = clamp(w ? s / w : MESTO[D.kde]?.lon || 60, 42, 112);
     const mat = wmat({ grunge: 0.16 });
     mat.side = THREE.DoubleSide;
-    this.sat.add(new THREE.Mesh(druzGeo(D.druz), mat));
-    for (const z of [0, 1]) {
+    this.sat.add(new THREE.Mesh(D.druz ? druzGeo(D.druz) : kapsleGeo(), mat));
+    for (const z of D.druz ? [0, 1] : []) {
       const k = new THREE.Mesh(kryt(), mat);
       k.rotation.y = z * Math.PI;
       this.kr.push(k);
@@ -587,7 +612,7 @@ export class Orbita {
     (this.led.material as THREE.PointsMaterial).opacity = od > 0 ? Math.max(0, 0.9 - od * 0.13) : 0;
     // čím blíž je východ, tím víc ho družice chytá
     this.slunko.color.setRGB(1, lerp(0.86, 0.7, k), lerp(0.9, 0.42, k));
-    this.slunko.intensity = lerp(1.1, 3.8, smooth(0.35, 1, k));
+    this.slunko.intensity = lerp(this.D.druz ? 1.1 : 2.6, 3.8, smooth(0.35, 1, k));
     this.slunko.position
       .copy(this.sat.position)
       .addScaledVector(X, lerp(5, 1.5, k))

@@ -245,7 +245,7 @@ export class CityView {
       for (let i = 0; i < 4; i++) sg.at(sr.f(-0.7, 0.7), 2.4 + i * 0.6, sr.f(-0.7, 0.7), g => g.sph(1.1, '#59603c', { seg: 6, j: 0.15 }));
     }
     const N = 620,
-      im = new THREE.InstancedMesh(sg.build(), wmat({ snow: s.biome.snow * 0.7, mask: false, double: true }), N),
+      im = new THREE.InstancedMesh(sg.build(), wmat({ snow: s.biome.snow * 0.7, okraj: true, double: true }), N),
       M = new THREE.Matrix4(),
       QQ = new THREE.Quaternion(),
       V = new THREE.Vector3(),

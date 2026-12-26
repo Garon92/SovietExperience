@@ -109,6 +109,7 @@ export interface WO {
   grunge?: number;
   snow?: number;
   mask?: boolean;
+  /** krajina za hranou mapy: navazuje na tmu, kterou hráč ještě neprošel */ okraj?: boolean;
   /** průhled na hráče: 1 = v domě díra, menší číslo = užší kruh, ve kterém stroj jen zprůhlední */ occl?: boolean | number;
   /** při stavění zprůhlední */ stav?: boolean;
   /** nábytek: co z vedlejší místnosti zakrývá tu, ve které hráč stojí, se rozplyne (půdorys v `uPred`) */ pred?: boolean;
@@ -156,7 +157,7 @@ export function wmat(o: WO = {}): WMat {
     key = [
       gr,
       sn,
-      o.mask ? 1 : 0,
+      o.mask ? 1 : o.okraj ? 2 : 0,
       +(o.occl || 0),
       o.stav ? 1 : 0,
       o.pred ? 1 : 0,
@@ -263,7 +264,9 @@ export function wmat(o: WO = {}): WMat {
         o.mask
           ? `{ vec4 mk=texture2D(uMask,(vWp.xz-uMaskInfo.xy)*uMaskInfo.zw); float vis=mk.r,ex=mk.g; float gl=dot(totalEmissiveRadiance,vec3(.333)); vec3 mem=mix(vec3(dot(outgoingLight,vec3(.3,.59,.11))),outgoingLight,.55)*vec3(.50,.54,.60); float hi=clamp((vWp.y-1.)/16.,0.,1.);
         vec3 unk=uFogCol+mem*(.05+.16*hi)+totalEmissiveRadiance*.35; outgoingLight=mix(mix(unk,mem+totalEmissiveRadiance*.4,ex),outgoingLight,vis); }`
-          : ''
+          : o.okraj
+            ? /* krajina za hranou mapy: tma neuvidaného místa v ní doznívá, nekončí ostrou čarou */ `{ vec2 uvM=(vWp.xz-uMaskInfo.xy)*uMaskInfo.zw, uvC=clamp(uvM,vec2(.004),vec2(.996)); float dO=length((uvM-uvC)/uMaskInfo.zw); if(uMaskInfo.z>.001){ vec4 mk=texture2D(uMask,uvC); float vis=max(max(mk.r,mk.g*.45),smoothstep(0.,26.,dO+6.*(texture2D(uNoise,vWp.xz*.011).r-.5))); outgoingLight=mix(uFogCol+outgoingLight*.12,outgoingLight,vis); } }`
+            : ''
       }
       { vec3 em=totalEmissiveRadiance, dl=max(outgoingLight-em,0.); float m=max(dl.r,max(dl.g,dl.b)); /* víc lamp u sebe povrch nespálí do bíla */ if(m>.62) outgoingLight=em+dl*((.62+.62*(1.-exp(-(m-.62)/.62)))/m); }
       outgoingLight*=uDim;

@@ -19,7 +19,7 @@ interface Osa {
   /** kde začíná pruh trati */ s: number;
 }
 /** Koleje na jihu, nad nimi cesta pro auta a hráčův vjezd vpravo. mezera = místo mezi cestou a kolejemi. */
-function osa(m: Stavitel, o: { mezera?: number; prejezd?: number; jm?: string } & TratO): Osa {
+export function osa(m: Stavitel, o: { mezera?: number; prejezd?: number; jm?: string } & TratO): Osa {
   const s = m.h - 14,
     z = s - 8 - (o.mezera || 0),
     S: [number, number, number, number][] = o.prejezd ? [[o.prejezd - 3, z, o.prejezd + 3, m.h]] : [];

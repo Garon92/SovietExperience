@@ -135,6 +135,8 @@ import { naladaVenku, mokro } from './game/nebe';
 import { OBYCSS } from './ui/obyvatele';
 import { SILCSS } from './ui/silueta';
 import { UVOCSS } from './ui/uvod';
+import { ZACCSS } from './ui/zacatky';
+import { zacniZac, zacTu, zalozZac } from './game/zacatky';
 import { PRISCSS } from './ui/pristav';
 import { POHCSS, klavesaV } from './ui/pohlednice';
 import { VYSCSS } from './ui/moskva-vystava';
@@ -180,6 +182,7 @@ st.textContent =
       OBYCSS +
       SILCSS +
       UVOCSS +
+      ZACCSS +
       PRISCSS +
       POHCSS +
       VYSCSS +
@@ -434,6 +437,7 @@ function fresh(p: Pas, seed: number) {
   newSave(p, seed, k.start, Game.fresh(k.start, seed, 1, k.biome, { kraj: k.id, vel: velikost(misto(k.start)!), prvni: true }));
   // rodák z Uralu zná jedno město, které na mapě není
   if (p.rod === 'ural') PRAV.prozrad(k.start, kmM);
+  if (p.zac) zalozZac(p.zac);
 }
 async function titleScreen() {
   title = true;
@@ -746,10 +750,11 @@ async function start(t: HTMLElement, neu: boolean) {
     G.lock = false;
     ui.show(true);
     ui.hud();
+    if (neu && S.prolog) void zacniZac(G);
     if (off.length) ui.news(off, 'Mezitím');
   }, 520);
   if (neu) {
-    if (!uvod) ui.banner(cityName(G.c.id), 'Válka skončila. Topení taky.');
+    if (!uvod && !S.prolog) ui.banner(cityName(G.c.id), 'Válka skončila. Topení taky.');
     save();
   }
   G.music();
@@ -988,6 +993,7 @@ addEventListener('keydown', ev => {
       '2': 'w2'
     } as any
   )[k];
+  if (a && zacTu() && !['bag', 'postava', 'torch', 'boots', 'pliz', 'w1', 'w2'].includes(a)) return;
   if (ui.cur && k >= '1' && k <= '9') {
     const n = [...uiEl.querySelectorAll('#wn .o .num, #wn .pk .num')].find(x => x.textContent === k);
     if (n) return void (n.closest('.o,[data-p]') as HTMLElement).click();
@@ -995,6 +1001,7 @@ addEventListener('keydown', ev => {
     if (j) return j.click();
     if (ui.cur !== 'loot' && ui.cur !== 'door') return;
   }
+  if (k === 'o' && zacTu()) return;
   if (k === 'o' && !ui.cur && G.mode === 'volno') return void dojdi(G, 'trh');
   // kamínek letí k myši; bez myši kousek před hráče
   if (k === 'g' && !ui.cur && G.mode === 'volno') {
@@ -1097,11 +1104,12 @@ setInterval(() => {
 }, 20000);
 if (P.has('auto')) {
   document.getElementById('nac')?.remove();
-  fresh(vychozi(P.get('auto') || 'hornik'), +(P.get('seed') || 777));
+  fresh({ ...vychozi(P.get('auto') || 'hornik'), ...(P.has('zac') ? { zac: P.get('zac') as any } : {}) }, +(P.get('seed') || 777));
   title = false;
   G.load(true);
-  zacniUvod(G, !P.has('uvod'));
+  zacniUvod(G, !P.has('uvod') && !P.has('zac'));
   G.mode = 'volno';
+  if (P.has('zac')) void zacniZac(G);
   e.fade.value = 0;
   ui.show(true);
   ui.hud();

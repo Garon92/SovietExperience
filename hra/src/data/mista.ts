@@ -1,4 +1,5 @@
 // POZOR, PROZRAZUJE: malá místa kolem měst: vesnice, benzinky, doly, objekty bez jména. Polohy jsou předpočítané, druh a jméno dá semínko světa.
+import { ZAC, ZACATKY } from './zacatky';
 import { CITIES, City, MESTO } from './cities';
 import POLOHY from '../../assets/mista.json';
 import { project, unproject } from '../map/worldmap';
@@ -333,6 +334,8 @@ export const DRUH: Record<string, DruhM> = Object.fromEntries(DRUHY.map(d => [d.
 for (const v of VSECHNY) if (v.d !== 'cesta') DRUH['h_' + v.id] = { id: 'h_' + v.id, cs: v.ru, ic: v.ic, t: v.t, v: 0, neb: v.neb, jm: [v.cs] };
 /** Zastávky na trati: vybírá je trať sama, ne okolí měst. */
 for (const d of ZASTAVKY) DRUH[d.id] = { id: d.id, cs: d.cs, ic: d.ic, t: d.t, v: 0, neb: d.neb, jm: [d.cs] };
+/** Místa, kde začínají jiné začátky: `město~n.polar`. */
+for (const z of ZACATKY) DRUH['n_' + z.id] = { id: 'n_' + z.id, cs: z.misto, ic: z.ic, t: z.t, v: 0, neb: 1, jm: [z.misto] };
 /** Hráčův vlak zevnitř; na mapě sám o sobě není. */
 DRUH.souprava = { id: 'souprava', cs: 'Vlak', ic: 'train', t: 'Tvůj vlak.', v: 0, neb: 0, jm: ['Vlak'] };
 /** Výstaviště Svazu za posledními domy Moskvy: taky jedno jediné. */
@@ -492,6 +495,7 @@ export function misto(id: string): City | undefined {
       const m = misto(odVlaku(id));
       if (m) MESTO[id] = { ...m, id, cs: 'Vlak', typ: 'souprava', u: kMestu(id), n: 1, pop: 1, lidi: 0, tags: ['male', 'souprava'] } as Male;
     } else if (jeZast(id)) zastM(id);
+    else if (jeZacM(id)) zacM(id);
     else if (id.includes('~')) okoli(id.split('~')[0]);
     else if (id.includes('#')) {
       const [b, n] = id.split('#'),
@@ -510,6 +514,23 @@ export function misto(id: string): City | undefined {
   return MESTO[id];
 }
 export const jeMale = (id: string) => id.includes('~');
+/** Místo jiného začátku. Kdo tam nezačínal, ten ho na mapě nemá. */
+export const jeZacM = (id: string) => id.includes('~n.');
+function zacM(id: string) {
+  const [u, k] = id.split('~n.'),
+    c = MESTO[u],
+    z = ZAC[k];
+  if (!c || !z) return;
+  const [X, Y] = project(c.lat, c.lon),
+    [lat, lon] = unproject(X + z.d[0], Y + z.d[1]),
+    m = {
+      ...{ id, cs: z.misto, ru: z.misto, lat, lon, lidi: 0, n: 1, pop: 1, kraj: c.kraj, typ: 'n_' + k, u },
+      tags: ['male', 'zacatek', ...c.tags.filter(t => t === 'zima' || t === 'poust' || t === 'hory')]
+    } as Male,
+    L = okoli(u);
+  MESTO[id] = m;
+  if (!L.some(q => q.id === id)) L.push(m);
+}
 /** Další čtvrť velkého města má v id křížek. */
 export const jeCast = (id: string) => id.includes('#');
 /** Města s obchodem a cenami: čtvrť patří ke svému městu, malé místo je samo za sebe. */

@@ -1,6 +1,7 @@
 // Jedna věta dole uprostřed: co teď svítí a proč. Nic víc první večer hráči do obrazu neleze.
 import type { Ui } from './ui';
 import { uvodTicho, uvodVeta } from '../game/uvod';
+import { zacTu } from '../game/zacatky';
 import { ic } from './kit';
 let posl = '';
 /** Překreslí větu úvodu; vrací, jestli má v rohu mlčet seznam cílů. */
@@ -8,6 +9,8 @@ export function uvodRadek(ui: Ui): boolean {
   const v = uvodVeta(ui.G),
     klic = v ? v.t + (v.n || '') : '';
   let e = document.getElementById('uv');
+  // na místě jiného začátku není domov, mapa ani moc: lišta ukazuje jen to, co tam k něčemu je
+  if (ui.root.classList.contains('prol') !== zacTu()) ui.root.classList.toggle('prol', zacTu());
   if (klic !== posl || !e) {
     posl = klic;
     e?.remove();
@@ -28,6 +31,7 @@ export const UVOCSS = `
 .mk.uvz>span{animation:uvz 1.9s ease-in-out infinite}.mk.uvz:before{content:'';position:absolute;inset:4px;border-radius:50%;box-shadow:0 0 0 2px var(--zar);animation:uvr 1.9s ease-out infinite;pointer-events:none}
 @keyframes uvz{50%{transform:scale(1.16);box-shadow:0 0 0 1.5px var(--zar2),0 0 22px #ffb454aa}}@keyframes uvr{from{opacity:.9;transform:scale(.7)}to{opacity:0;transform:scale(1.7)}}
 .uvtma #ui>*:not(#uv):not(#mk):not(#ts):not(#fx):not(#bn):not(.ok):not(.okno):not(#wn){opacity:0!important;pointer-events:none!important}
+.prol #vanp,.prol #dum,.prol #bar .nb:not([data-a=bag]):not([data-a=postava]){display:none!important}
 @media(max-width:760px){#uv{font-size:18px;bottom:150px;white-space:normal;width:86vw;justify-content:center}}
 @media(prefers-reduced-motion:reduce){.mk.uvz>span,.mk.uvz:before{animation:none}}
 `;

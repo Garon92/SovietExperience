@@ -6,6 +6,7 @@ import { dorovnejPalandy, zUtulna } from './zarid';
 import { sedne } from '../render/actors';
 import { dalsiPlan, jmenoPlanu } from './dilna';
 import { uvodTicho } from './uvod';
+import { mluvZac } from './zacatky';
 import { vstan, vzbud } from './cinnost';
 import { Lozisko } from '../data/vyroba';
 import { novyListek, zkusenost } from './nastenka';
@@ -373,6 +374,8 @@ export class Hra extends Dvur {
   // ——— příhody ———
   /** Kdy se naposledy něco stalo (skutečný čas), ať příhody nechodí v houfu. */
   private evT = 0;
+  /** Příhody, které čekají na volné ruce. */
+  private prihCeka = new Set<string>();
   /** Zkusí najít situaci pro dané místo a pustí ji. */
   prihoda(kde: 'ulice' | 'dum' | 'vytah' | 'noc' | 'parta' | 'mesto' | 'dvur', p = 1, zpozdeni = 480): boolean {
     // ve věži se děje jen to, co patří věži, a v moskevském metru jen to, co metru
@@ -387,22 +390,27 @@ export class Hra extends Dvur {
   }
   /** Pustí danou situaci, jakmile má hráč volné ruce. `chtel` = řekl si o ni sám, na klid po jiném okně se nečeká. */
   spust(v: { s: any; k: any }, kde: any, zpozdeni = 480, chtel = false) {
+    // dvojklik na totéž místo: jedna a ta samá příhoda se neotevře podruhé
+    const id = v.s.id as string;
+    if (id && this.prihCeka.has(id)) return;
+    if (id) this.prihCeka.add(id);
+    const konec = () => void this.prihCeka.delete(id);
     this.evT = performance.now();
     let n = 0;
     const mesto = S.city,
       hra = S;
     const pust = () => {
       // kdo mezitím odjel, toho už se to netýká
-      if (S !== hra || S.city !== mesto) return;
+      if (S !== hra || S.city !== mesto) return konec();
       // rozestavěný dvůr nikdo neruší, počká se, až hráč skončí
       if (this.ui.st.on || this.ui.zar?.on) return void setTimeout(pust, 1500);
-      if (this.mode !== 'volno' || this.lock) return void (n++ < 40 && setTimeout(pust, 1500));
+      if (this.mode !== 'volno' || this.lock) return void (n++ < 40 ? setTimeout(pust, 1500) : konec());
       // otevřená skříň nebo okénko u dveří: příhoda počká, až si hráč vezme, co našel
-      if (this.ui.cur) return void (n++ < 60 && setTimeout(pust, 600));
+      if (this.ui.cur) return void (n++ < 60 ? setTimeout(pust, 600) : konec());
       if (!chtel && !oddech()) return void setTimeout(pust, 600);
       this.me.path = [];
       this.goalAct = null;
-      void this.ui.situace(v, kde);
+      void Promise.resolve(this.ui.situace(v, kde)).finally(konec);
     };
     setTimeout(pust, zpozdeni);
   }
@@ -1761,7 +1769,7 @@ export class Hra extends Dvur {
   }
   // ——— lidé ———
   talk(u: Unit, run = false) {
-    if (u.st === 'mrtvy' || !u.npc || mluvVez(this, u) || mluvMetro(this, u)) return;
+    if (u.st === 'mrtvy' || !u.npc || mluvZac(this as any, u) || mluvVez(this, u) || mluvMetro(this, u)) return;
     // kdo volal z rádia, ten nejdřív řekne, proč
     if (mluviHlas(u)) return void this.act([[u.x, u.z]], true, () => void otevriHlas(this), run);
     const osloveni = () => {
