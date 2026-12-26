@@ -2,7 +2,7 @@
 import type { GB } from '../render/geo';
 import type { Rng } from '../core/rng';
 import type { PropDef } from './props';
-import { PI, C, dk, hx, sst, lp, nz, nz2, q4, patch, pn, ext, disc, type V3, type C3, type Cl, type CF } from './props-street';
+import { PI, C, dk, hx, mx, sst, lp, nz, nz2, q4, patch, pn, ext, disc, type V3, type C3, type Cl, type CF } from './props-street';
 import { zar, rot, valec, napis, type Svetlo } from './dominanty';
 import {
   GUMA,
@@ -50,6 +50,8 @@ import {
   type AutoOpt,
   type Stav
 } from './auta-dily';
+import { lakVozu, natery, platy, vybava } from './vlak-vybava';
+import { barvaV, vzhled } from '../data/tuning';
 
 /** Parní lokomotiva s tendrem a nízkostěnným vagonem, stojí na kousku vlastní koleje. */
 function parni(g: GB, r: Rng, o: AutoOpt) {
@@ -57,12 +59,13 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
     V = q.vrak,
     up = q.up,
     yK = 0.2,
-    P = lak('#46564a', q, { bl: 0, f: 1.1 }),
+    N = natery(o.up, '#46564a', '#d0c7ac'),
+    P = lak(N[0], q, { bl: 0, f: 1.1 }),
     CK = lak('#33342f', q, { bl: 0, f: 1.3, k: 0.9, s: 6 }),
     RU = lak('#a23a28', q, { bl: 0, f: 1.5, k: 0.7, s: 2 }),
-    KR = lak('#d0c7ac', q, { bl: 0, f: 2, k: 0.7, s: 3 }),
+    KR = lak(N[1], q, { bl: 0, f: 2, k: 0.7, s: 3 }),
     MO = '#a88442',
-    D = lak('#7d4634', q, { bl: 0, f: 1.3, k: 0.5, s: 8 }),
+    D = lak(lakVozu(o.up, '#7d4634', 1), q, { bl: 0, f: 1.3, k: 0.5, s: 8 }),
     w = drev('#7a5a3a', q);
   if (!o.bezKoleji) kolejX(g, r, -10.95, 10.75, q);
   // ═══ lokomotiva ═══
@@ -280,13 +283,21 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
         [4.98, 6.92],
         [6.98, 8.72]
       ])
-        pancir(g, [a, 1.71, 1.42, b, 1.71, 1.42, b - 0.03, 2.62, 1.36, a + 0.03, 2.62, 1.36], q, { ny: 6, pr: [0.3, 0.52, 0.7, 0.64], c: '#6b6c66' });
-      pancir(g, [0.98, 2.3, 1.425, 2.52, 2.3, 1.425, 2.52, 3.36, 1.425, 0.98, 3.36, 1.425], q, { ny: 5, pr: [0.15, 0.42, 0.85, 0.56] });
+        pancir(g, [a, 1.71, 1.42, b, 1.71, 1.42, b - 0.03, 2.62, 1.36, a + 0.03, 2.62, 1.36], q, {
+          ny: 6,
+          pr: [0.3, 0.52, 0.7, 0.64],
+          c: platy(o.up, '#6b6c66')
+        });
+      pancir(g, [0.98, 2.3, 1.425, 2.52, 2.3, 1.425, 2.52, 3.36, 1.425, 0.98, 3.36, 1.425], q, {
+        ny: 5,
+        pr: [0.15, 0.42, 0.85, 0.56],
+        c: platy(o.up, '#76756f')
+      });
     });
-  if (up('kulomet'))
+  if (up('kulomet') && !up('kulomet2'))
     g.at(1.62, 3.9, 0, g => (rot(g, B2([0.5, 0, 0.5, 0.07, 0.42, 0.07]), '#4a4c40', { seg: 12 }), kulomet(g, q, { h: 0.32, k: 1.3 })));
-  if (up('radio')) antena(g, 0.62, 3.66, -0.86, 2.1);
-  if (up('pluh') && !V) pluh(g, 10.99, 0.27, 1.42, 0.95, 0.62, q, { zad: 0.28 });
+  if (up('radio') && !up('radio2')) antena(g, 0.62, 3.66, -0.86, 2.1);
+  if (up('pluh') && !up('pluh2') && !V) pluh(g, 10.99, 0.27, 1.42, 0.95, 0.62, q, { zad: 0.28 });
   g.pop();
   if (V) {
     // hranice z pražců pod předkem, vypadlé kolo vedle
@@ -380,7 +391,7 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
   ohrada(g, vA, vB, hv, 1.26, 1.05, 5, D, { sl: 6, ks: '#3a3430', chybi: V ? 0.3 : 0 });
   for (const z of [-1, 1]) lat(g, [vA, 2.33, z * hv, vB, 2.33, z * hv], 0.07, 0.05, '#3a3430', { n: 1 });
   obe(g, sd => {
-    naBok(g, sd, -6.5, 1.5, hv + 0.045, () => napis(g, '40-268', 0.3, p => dk(KR([p[0], p[1], 3]), 0.95), { t: 0.05 }));
+    if (!vzhled(o.up, 'v')) naBok(g, sd, -6.5, 1.5, hv + 0.045, () => napis(g, '40-268', 0.3, p => dk(KR([p[0], p[1], 3]), 0.95), { t: 0.05 }));
     for (const x of [-9.3, -5.4]) {
       if (V && x < -9) continue;
       g.at(x, yK + 0.48, 0.76, g => zelkolo(g, 0.48, dk('#6a4030', 1), { seg: 12 }));
@@ -437,8 +448,9 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
       [-6.4, 1.8, 1.4, 0.9, 0, -0.05, 0.08],
       [-8.6, 2.0, -1.4, 0.8, 0, 0, -0.14]
     ]);
-  const kab2 = up('korba') ? -7.05 : vB;
-  if (up('korba')) {
+  const korba = up('korba') && !up('korba2'),
+    kab2 = korba ? -7.05 : vB;
+  if (korba) {
     // nástavba: prkenná bouda s plechovou střechou přes půl vagonu
     const n = drev('#94754a', q, 2);
     obe(g, sd => {
@@ -484,20 +496,21 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
     strecha(g, kab2 - 0.16, vB + 0.18, hv + 0.1, 3.58, 0.44, lak('#6d6a62', q, { bl: 0, k: 1.3 }));
   }
   if (up('kamna')) {
-    if (up('korba')) kominek(g, -5.9, 3.92, -0.5, 0.85, q, { R: 0.09 });
+    if (korba) kominek(g, -5.9, 3.92, -0.5, 0.85, q, { R: 0.09 });
     else {
       dil(g, -4.62, 1.27, 0.92, 0.5, 0.62, 0.5, '#2c2a27', { b: 0.05, e: KOV });
       kominek(g, -4.62, 1.89, 0.92, 1.75, q, { R: 0.09 });
     }
   }
-  if (q.nak > 0) {
-    const m = up('korba') ? kab2 : -6.35;
+  if (q.nak > 0 && !up('korba3')) {
+    const m = korba ? kab2 : -6.35;
     if (!up('korba')) kupa(g, q, m, up('kamna') ? -5.0 : vB - 0.06, hv - 0.05, 2.1, 2.45 + 0.7 * q.nak, 1.3, '#66684a');
     naklad(g, r, q, bud + 0.05, m - 0.12, -1.28, 1.28, 1.27, 3, { krok: 0.86, h: 0.6, sud: true, hrube: true, nak: q.nak * 0.85 });
   }
   if (up('skrys')) skrys(g, -7.4, 0.46, 0, 1.6, 0.46, 1.7, q);
   g.pop();
   if (V) for (let i = 0; i < 4; i++) dil(g, -9.3, yK + i * 0.19, 0, i % 2 ? 0.26 : 1.3, 0.18, i % 2 ? 2.0 : 0.26, w, { rovny: true });
+  vybava(g, 'parni', q, o.up, ['#46564a', '#d0c7ac']);
 }
 /** Temeno kolejí a čelo rámu s nárazníky, spřáhlem a trubkami; dir = +1 předek. */
 const YK = 0.2;
@@ -633,8 +646,9 @@ function motorova(g: GB, r: Rng, o: AutoOpt) {
   const q = stav(r, o),
     V = q.vrak,
     up = q.up,
-    P = lak('#c07a2a', q, { bl: 0.9, f: 1.7 }),
-    KR = lak('#d8ceb0', q, { bl: 0, f: 1.9, k: 0.8, s: 3 }),
+    N = natery(o.up, '#c07a2a', '#d8ceb0'),
+    P = lak(N[0], q, { bl: 0.9, f: 1.7 }),
+    KR = lak(N[1], q, { bl: 0, f: 1.9, k: 0.8, s: 3 }),
     CK = lak('#33342f', q, { bl: 0, f: 1.8, k: 0.9, s: 6 }),
     w = drev('#7a5a3a', q),
     hc = 1.22,
@@ -694,7 +708,7 @@ function motorova(g: GB, r: Rng, o: AutoOpt) {
     }
     okno(g, r, q, [[1.42, yS + 0.08, hc], [1.98, yS + 0.08, hc], [1.92, yT - 0.12, hc - 0.05], [1.42, yT - 0.12, hc - 0.05]], { sv: 0.6, w: 0.04 }); // prettier-ignore
     okno(g, r, q, [[0.26, yS + 0.08, hc], [0.58, yS + 0.08, hc], [0.58, yT - 0.12, hc - 0.05], [0.26, yT - 0.12, hc - 0.05]], { sv: 0.5, w: 0.04 }); // prettier-ignore
-    naBok(g, sd, 1.68, yR + 0.24, hc + 0.012, () => napis(g, '07', 0.3, p => KR(p), { t: 0.055 }));
+    if (!vzhled(o.up, 'v')) naBok(g, sd, 1.68, yR + 0.24, hc + 0.012, () => napis(g, '07', 0.3, p => KR(p), { t: 0.055 }));
   });
   pn(g, [X1, yR, hc], [X1, yR, -hc], [X1, yS, -hc], [X1, yS, hc], 4, 2, P);
   pn(g, [X1, yS, hc], [X1, yS, -hc], [X1 - 0.1, yT, -hc + 0.06], [X1 - 0.1, yT, hc - 0.06], 4, 2, KR);
@@ -715,8 +729,8 @@ function motorova(g: GB, r: Rng, o: AutoOpt) {
   const kA = -3.14,
     kB = 0.06;
   latka(g, DREVO, () => pn(g, [kA, yR + 0.02, hc], [kB, yR + 0.02, hc], [kB, yR + 0.02, -hc], [kA, yR + 0.02, -hc], 4, 2, p => dk(w([p[0], 7, p[2]]), 0.75))); // prettier-ignore
-  const vy = up('korba') ? 0.95 : 0.5;
-  ohrada(g, kA, kB, hc, yR + 0.03, vy, up('korba') ? 4 : 2, P, { sl: 4, ks: '#3a3430', chybi: V ? 0.35 : 0 });
+  const vy = up('korba') && !up('korba2') ? 0.95 : 0.5;
+  ohrada(g, kA, kB, hc, yR + 0.03, vy, up('korba') && !up('korba2') ? 4 : 2, P, { sl: 4, ks: '#3a3430', chybi: V ? 0.35 : 0 });
   if (!up('kamna')) {
     tyc(g, [-0.24, yR, -0.86, -0.24, 2.72, -0.86], 0.065, KR, { seg: 7 });
     tyc(g, [-0.24, 2.66, -0.86, -2.1, 3.0, -0.3], 0.045, KR, { seg: 6 });
@@ -724,20 +738,20 @@ function motorova(g: GB, r: Rng, o: AutoOpt) {
     if (!V) (tyc(g, [-2.06, 2.98, -0.31, -2.06, 2.24, -0.31], 0.012, '#8f8b82', { seg: 3 }), g.at(-2.06, 2.12, -0.31, g => rot(g, B2([0.05, 0, 0.05, 0.08, 0, 0.12]), RED, { seg: 6 }))); // prettier-ignore
   }
   if (q.nak > 0) {
-    if (up('korba')) kupa(g, q, kA + 0.08, kB - 0.1, hc - 0.05, yR + 0.9, yR + 1.05 + 0.6 * q.nak, yR + 0.55, '#66684a');
+    if ((up('korba') && !up('korba2'))) kupa(g, q, kA + 0.08, kB - 0.1, hc - 0.05, yR + 0.9, yR + 1.05 + 0.6 * q.nak, yR + 0.55, '#66684a');
     else naklad(g, r, q, kA + 0.1, kB - 0.3, -hc + 0.12, hc - 0.12, yR + 0.03, 2, { krok: 0.62, h: 0.42, sud: true, hrube: true });
   } else if (!V) for (let i = 0; i < 3; i++) lat(g, [kA + 0.2, yR + 0.1 + i * 0.03, 0.5 + i * 0.16, kB - 0.4, yR + 0.1 + i * 0.03, 0.42 + i * 0.16], 0.07, 0.12, '#7a5a48', { n: 2, e: KOV * 0.5 }); // prettier-ignore
   if (up('kamna')) kominek(g, 0.5, yT + 0.12, -0.62, 0.8, q, { R: 0.08 });
   if (up('nadrz')) nadrz(g, -1.4, 0.52, 1.12, 0.2, 1.4, '#8c3b28', q);
   if (up('skrys')) skrys(g, 0, 0.36, 0, 1.4, 0.34, 1.4, q);
-  if (up('radio')) antena(g, 0.42, yT + 0.12, 0.7, 1.7);
-  if (up('kulomet')) g.at(1.2, yT + 0.17, 0, g => (rot(g, B2([0.42, 0, 0.42, 0.06, 0.34, 0.06]), '#4a4c40', { seg: 12 }), kulomet(g, q, { h: 0.3, k: 1.1 }))); // prettier-ignore
+  if (up('radio') && !up('radio2')) antena(g, 0.42, yT + 0.12, 0.7, 1.7);
+  if (up('kulomet') && !up('kulomet2')) g.at(1.2, yT + 0.17, 0, g => (rot(g, B2([0.42, 0, 0.42, 0.06, 0.34, 0.06]), '#4a4c40', { seg: 12 }), kulomet(g, q, { h: 0.3, k: 1.1 }))); // prettier-ignore
   if (up('pancir'))
     obe(g, () => {
-      pancir(g, [X0 + 0.06, yR + 0.1, hc + 0.03, X1 - 0.1, yR + 0.1, hc + 0.03, X1 - 0.14, yT - 0.3, hc + 0.01, X0 + 0.06, yT - 0.3, hc + 0.01], q, { ny: 6, pr: [0.24, 0.68, 0.66, 0.82], c: '#6b6c66' }); // prettier-ignore
-      pancir(g, [kA + 0.1, yR + 0.04, hc + 0.05, kB - 0.1, yR + 0.04, hc + 0.05, kB - 0.1, yR + 0.8, hc + 0.05, kA + 0.1, yR + 0.8, hc + 0.05], q, { ny: 6, c: '#6b6c66' }); // prettier-ignore
+      pancir(g, [X0 + 0.06, yR + 0.1, hc + 0.03, X1 - 0.1, yR + 0.1, hc + 0.03, X1 - 0.14, yT - 0.3, hc + 0.01, X0 + 0.06, yT - 0.3, hc + 0.01], q, { ny: 6, pr: [0.24, 0.68, 0.66, 0.82], c: platy(o.up, '#6b6c66') }); // prettier-ignore
+      pancir(g, [kA + 0.1, yR + 0.04, hc + 0.05, kB - 0.1, yR + 0.04, hc + 0.05, kB - 0.1, yR + 0.8, hc + 0.05, kA + 0.1, yR + 0.8, hc + 0.05], q, { ny: 6, c: platy(o.up, '#6b6c66') }); // prettier-ignore
     });
-  if (up('pluh') && !V) pluh(g, 4.16, YK + 0.05, 1.34, 0.72, 0.5, q, { zad: 0.2 });
+  if (up('pluh') && !up('pluh2') && !V) pluh(g, 4.16, YK + 0.05, 1.34, 0.72, 0.5, q, { zad: 0.2 });
   if (q.zle)
     buch(g, od, [
       [2.9, 1.5, 0.8, 0.6, -0.12, -0.08, -0.06],
@@ -746,18 +760,20 @@ function motorova(g: GB, r: Rng, o: AutoOpt) {
     ]);
   g.pop();
   if (V) for (let i = 0; i < 3; i++) dil(g, 1.95, YK + i * 0.14, i % 2 ? 0 : 0.2, i % 2 ? 1.0 : 0.22, 0.13, i % 2 ? 0.22 : 1.3, w, { rovny: true });
+  vybava(g, 'motorova', q, o.up, ['#c07a2a', '#d8ceb0']);
 }
 /** Dieselová lokomotiva s dlouhou kapotou a krytý vagon: tahoun, který se rozjede na první zatočení. */
 function vlak(g: GB, r: Rng, o: AutoOpt) {
   const q = stav(r, o),
     V = q.vrak,
     up = q.up,
-    P = lak('#35604a', q, { bl: 0, f: 1.1 }),
-    ZL = lak('#d8b04a', q, { bl: 0, f: 1.6, k: 0.8, s: 3 }),
+    N = natery(o.up, '#35604a', '#d8b04a'),
+    P = lak(N[0], q, { bl: 0, f: 1.1 }),
+    ZL = lak(N[1], q, { bl: 0, f: 1.6, k: 0.8, s: 3 }),
     CK = lak('#33342f', q, { bl: 0, f: 1.3, k: 0.9, s: 6 }),
     RU = lak('#a23a28', q, { bl: 0, f: 1.5, k: 0.7, s: 2 }),
     KR = lak('#d0c7ac', q, { bl: 0, f: 2, k: 0.7, s: 8 }),
-    D = lak('#7d4634', q, { bl: 0, f: 1.2, k: 0.5, s: 8 }),
+    D = lak(lakVozu(o.up, '#7d4634', 1), q, { bl: 0, f: 1.2, k: 0.5, s: 8 }),
     w = drev('#6f5a44', q);
   if (!o.bezKoleji) kolejX(g, r, -11.4, 11.2, q);
   // ═══ lokomotiva ═══
@@ -798,7 +814,7 @@ function vlak(g: GB, r: Rng, o: AutoOpt) {
       q4(g, [a, y0, hk + 0.007], [b, y0, hk + 0.007], [b, y1, hk + 0.007], [a, y1, hk + 0.007], '#12100e');
       for (let i = 0; i < 6; i++) lat(g, [a, lp(y0, y1, (i + 0.5) / 6), hk + 0.02, b, lp(y0, y1, (i + 0.5) / 6), hk + 0.02], 0.03, 0.035, '#53584f', { cap: false }); // prettier-ignore
     }
-    naBok(g, sd, 7.45, 2.36, hk + 0.012, () => napis(g, '3-52', 0.34, p => ZL(p), { t: 0.06 }));
+    if (!o.up?.some(u => u.startsWith('j:'))) naBok(g, sd, 7.45, 2.36, hk + 0.012, () => napis(g, '3-52', 0.34, p => ZL(p), { t: 0.06 }));
     // ochoz se zábradlím a schůdky
     zabradli(g, hA + 0.1, xB - 0.12, yL, 1.36, 0.86, 7, ZL);
     for (const x of [xB - 0.3, xA + 0.34]) for (const y of [0.52, 0.9]) dil(g, x, y, 1.24, 0.42, 0.035, 0.26, CK, { rovny: true });
@@ -873,14 +889,14 @@ function vlak(g: GB, r: Rng, o: AutoOpt) {
         pancir(g, [a, 1.5, hk + 0.05, b, 1.5, hk + 0.05, b, 2.7, hk + 0.05, a, 2.7, hk + 0.05], q, {
           ny: 6,
           pr: [0.3, 0.6, 0.7, 0.72],
-          c: '#6b6c66'
+          c: platy(o.up, '#6b6c66')
         });
-      pancir(g, [c0 + 0.03, 2.3, hz + 0.05, c1 - 0.03, 2.3, hz + 0.05, c1 - 0.03, 3.4, hz + 0.05, c0 + 0.03, 3.4, hz + 0.05], q, { ny: 6, pr: [0.15, 0.42, 0.85, 0.56] }); // prettier-ignore
+      pancir(g, [c0 + 0.03, 2.3, hz + 0.05, c1 - 0.03, 2.3, hz + 0.05, c1 - 0.03, 3.4, hz + 0.05, c0 + 0.03, 3.4, hz + 0.05], q, { ny: 6, pr: [0.15, 0.42, 0.85, 0.56] , c: platy(o.up, '#76756f') }); // prettier-ignore
     });
-  if (up('kulomet')) g.at(2.3, yC + 0.24, 0, g => (rot(g, B2([0.5, 0, 0.5, 0.07, 0.42, 0.07]), '#4a4c40', { seg: 12 }), kulomet(g, q, { h: 0.32, k: 1.3 }))); // prettier-ignore
-  if (up('radio')) antena(g, 1.62, yC + 0.12, -0.9, 2.1);
+  if (up('kulomet') && !up('kulomet2')) g.at(2.3, yC + 0.24, 0, g => (rot(g, B2([0.5, 0, 0.5, 0.07, 0.42, 0.07]), '#4a4c40', { seg: 12 }), kulomet(g, q, { h: 0.32, k: 1.3 }))); // prettier-ignore
+  if (up('radio') && !up('radio2')) antena(g, 1.62, yC + 0.12, -0.9, 2.1);
   if (up('nadrz')) nadrz(g, 1.02, 2.6, 0, 0.28, 1.7, '#8c3b28', q, true);
-  if (up('pluh') && !V) pluh(g, 11.62, 0.27, 1.42, 0.95, 0.62, q, { zad: 0.28 });
+  if (up('pluh') && !up('pluh2') && !V) pluh(g, 11.62, 0.27, 1.42, 0.95, 0.62, q, { zad: 0.28 });
   g.pop();
   if (V) for (let i = 0; i < 3; i++) for (const s of [-1, 1]) dil(g, 2.55 + (i % 2 ? s * 0.4 : 0), YK + i * 0.2, i % 2 ? 0 : s * 0.4, i % 2 ? 0.24 : 1.2, 0.19, i % 2 ? 1.2 : 0.24, w, { rovny: true }); // prettier-ignore
 
@@ -956,13 +972,14 @@ function vlak(g: GB, r: Rng, o: AutoOpt) {
       [-3.4, 2.4, 1.4, 0.9, 0, -0.05, -0.1],
       [-9.6, 2.0, 1.4, 0.8, 0, 0, -0.14]
     ]);
-  if (up('korba')) {
+  if (up('korba') && !up('korba2')) {
     kupa(g, q, vA + 0.5, vB - 0.5, 1.2, yN + 0.12, yN + 0.78, yN + 0.05, '#66684a');
   }
   if (up('kamna')) kominek(g, vB - 2.3, yN + 0.3, 0.5, 0.95, q, { R: 0.09 });
   if (up('skrys')) skrys(g, vm, 0.46, 0, 1.6, 0.46, 1.7, q);
   g.pop();
   tyc(g, [vB + 0.1, 1.06, 0, -0.1, 0.96, 0, xA, 1.06, 0], 0.05, '#4b4742', { seg: 5, e: KOV });
+  vybava(g, 'vlak', q, o.up, ['#35604a', '#d8b04a']);
 }
 /** Zábradlí napříč (rovina x = konst.). */
 function zabradliX(g: GB, x: number, y: number, hz: number, h: number, c: CF) {
@@ -1039,11 +1056,13 @@ function obrneny(g: GB, r: Rng, o: AutoOpt) {
   const q = stav(r, o),
     V = q.vrak,
     up = q.up,
-    C1 = '#5b6350',
-    C2 = '#666d5c',
+    lakB = barvaV(o.up, 'b'),
+    // lak na plátech je matnější, ať pod ním zůstane ocel
+    C1 = lakB ? hx(mx(lakB, '#5b6350', 0.22)) : '#5b6350',
+    C2 = lakB ? hx(dk(mx(lakB, '#666d5c', 0.3), 1.1)) : '#666d5c',
     CK = lak('#2f312c', q, { bl: 0, f: 1.3, k: 0.9, s: 6 }),
     RU = lak('#8a3626', q, { bl: 0, f: 1.5, k: 0.7, s: 2 }),
-    KR = lak('#d8d0b8', q, { bl: 0, f: 2, k: 0.7, s: 3 });
+    KR = lak(barvaV(o.up, 'p') ?? '#d8d0b8', q, { bl: 0, f: 2, k: 0.7, s: 3 });
   if (!o.bezKoleji) kolejX(g, r, -12.7, 12.6, q);
   g.push();
   // ═══ dělový vůz vpředu ═══
@@ -1073,7 +1092,7 @@ function obrneny(g: GB, r: Rng, o: AutoOpt) {
     }
   for (const s of [1, -1]) reflektor(g, a1 + 0.05, 1.62, s * 0.98, 0.15, q, { pryc: V, kruh: KR, hl: 0.08 });
   celnik(g, a1 + 0.02, 0.92, 1, RU, q);
-  pluh(g, 12.95, 0.27, 1.42, 0.8, 0.6, q, { zad: 0.26 });
+  if (up('pluh') && !up('pluh2') && !V) pluh(g, 12.95, 0.27, 1.42, 0.8, 0.6, q, { zad: 0.26 });
   // ═══ lokomotiva v pancíři ═══
   const l0 = -3.7,
     l1 = 4.2;
@@ -1109,7 +1128,11 @@ function obrneny(g: GB, r: Rng, o: AutoOpt) {
     const [c, e] = zar('#ff9a3c', 0.8);
     for (const a of [0.2, -0.9, -1.8]) (g.push().ry(a), dil(g, 0.555, 0.13, 0, 0.02, 0.07, 0.3, q.on ? c : TMA, { rovny: true, ao: 0, e: q.on ? e : 0 }), g.pop()); // prettier-ignore
   });
-  obe(g, sd => naBok(g, sd, 1.45, 1.36, 1.44, () => napis(g, '7', 0.6, p => KR(p), { t: 0.12 })));
+  obe(
+    g,
+    sd =>
+      vzhled(o.up, 'v') || o.up?.some(u => u.startsWith('j:')) || naBok(g, sd, 1.45, 1.36, 1.44, () => napis(g, '7', 0.6, p => KR(p), { t: 0.12 }))
+  );
   celnik(g, l1 + 0.02, 0.92, 1, RU, q);
   // ═══ vůz pro lidi ═══
   const b0 = -12.1,
@@ -1133,8 +1156,8 @@ function obrneny(g: GB, r: Rng, o: AutoOpt) {
   kominek(g, -9.0, 3.16, -0.4, 0.85, q, { R: 0.09 });
   antena(g, -11.2, 3.18, -0.7, 2.2);
   kupa(g, q, -10.9, -9.5, 0.9, 3.2, 3.2 + 0.34 + 0.4 * q.nak, 3.16, '#5d6148');
-  if (up('korba')) kupa(g, q, -8.5, -6.9, 0.95, 3.2, 3.75, 3.16, '#66684a');
-  if (up('radio')) antena(g, -10.6, 3.18, 0.8, 2.7, { ohyb: 0.2 });
+  if (up('korba') && !up('korba2')) kupa(g, q, -8.5, -6.9, 0.95, 3.2, 3.75, 3.16, '#66684a');
+  if (up('radio') && !up('radio2')) antena(g, -10.6, 3.18, 0.8, 2.7, { ohyb: 0.2 });
   if (up('nadrz')) nadrz(g, -4.0, 1.7, 0, 0.26, 2.0, '#8c3b28', q, true);
   if (up('skrys')) skrys(g, -8.2, 0.4, 0, 1.6, 0.44, 1.7, q);
   celnik(g, b1 + 0.02, 0.92, 1, dk('#3a3430', 1), q);
@@ -1142,6 +1165,7 @@ function obrneny(g: GB, r: Rng, o: AutoOpt) {
   for (const s of [1, -1]) svetylko(g, b0 - 0.03, 1.5, s * 1.1, 0.14, 0.14, '#a02a20', q.on, -1, 0.06);
   g.pop();
   for (const x of [4.47, -3.95]) tyc(g, [x + 0.34, 0.96, 0, x, 0.84, 0, x - 0.34, 0.96, 0], 0.055, '#4b4742', { seg: 5, e: KOV });
+  vybava(g, 'obrneny', q, o.up, ['#5b6350', '#d8d0b8']);
 }
 export const DEF_TRATNI: Record<string, PropDef> = {
   drezina: { w: 3, d: 2, h: 1.9, solid: true, cs: 'Drezína' },

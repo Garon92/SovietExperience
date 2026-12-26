@@ -1,5 +1,6 @@
 // Nastoupit, jet a vystoupit: vlak je po celou cestu domov, ve kterém se dá spát, vařit i bojovat.
 import type { Hra } from './base';
+import { hlasV } from '../data/tuning';
 import type { P2 } from '../world/level';
 import { S, add, clamp, dayN, mk, stat } from '../core/state';
 import { cvic } from './vyvoj';
@@ -16,10 +17,11 @@ import { zacatek } from '../data/vagony';
 import { VLAK_X, VLAK_Z } from '../world/souprava';
 import { dorazil, dozen, nocNaCeste, nove } from './cestuj';
 import { odjelH, prijelH } from './hlasy';
-import { kmM, odjezdi, opraveno, planCesty, spalPalivo, vrakyTu } from './doprava';
+import { kmM, naCesteZ, odjezdi, opraveno, planCesty, spalPalivo, vrakyTu } from './doprava';
 import type { Cesta } from './doprava';
 import { hotovyUsek, klicTrati, podilU, rekniDepo, usek, zaplatUsek } from './koleje';
-import { jeZast, naUseku, opravenaZ, zastM } from './zastavky';
+import { jeZast, naUseku, opravenaZ, uklidZatar, zastM, zatarZ } from './zastavky';
+import { maFrezu } from './tuning';
 import { naCeste, vyber } from './rezie';
 import { porucha, prepadeni } from './prepad';
 import { uOdstavne } from './nadrazi';
@@ -172,7 +174,7 @@ export function rozjed(G: Hra, c: Cesta): string {
   };
   delete a.dal;
   delete S.vst;
-  audio.sfx('houkani', { vol: 0.5 });
+  audio.sfx(hlasV(a.up), { vol: 0.5 });
   audio.sfx('steam', { vol: 0.3 });
   G.ui.hud();
   G.save();
@@ -288,6 +290,19 @@ async function zastav(G: Hra, a: Auto, j: JizdaV) {
   }
   G.save();
 }
+/** Fréza na čele: závěje, které už vlak minul, jsou pryč. */
+function uklidFrezou(G: Hra, a: Auto, j: JizdaV, k: number) {
+  if (!S.zatar?.length || !maFrezu(a)) return;
+  for (const q of cestouZ(j).concat({ id: j.kam, k: 1 })) {
+    if (q.k > k || zatarZ(q.id)?.t !== 'zavej') continue;
+    uklidZatar(q.id);
+    audio.sfx('steam', { vol: 0.5, rate: 0.7 });
+    G.ui.toast('Fréza prohrábla závěj. Trať je volná', 'zavej', 1);
+    G.xp(40);
+  }
+  // co zapadlo na úseku, jehož zastávku vlak nemíjí
+  if (k >= 1) for (const z of naCesteZ(j.pres)) if (z.t === 'zavej') uklidZatar(z.z);
+}
 /** Vlak zastavil v cíli. */
 function dojel(G: Hra, a: Auto, j: JizdaV) {
   const V = S.vlak!,
@@ -311,6 +326,7 @@ function dojel(G: Hra, a: Auto, j: JizdaV) {
   if (dvoj[0] !== dvoj[1] && !(S.pout ||= []).includes(dvoj.join('|'))) S.pout.push(dvoj.join('|'));
   vlakU(a, j.kam);
   mesto = '';
+  uklidFrezou(G, a, j, 1);
   audio.sfx('steam', { vol: 0.4 });
   G.ui.banner(misto(j.kam)!.cs, jeZast(j.kam) ? 'Vlak stojí na trati. Venku je ticho' : 'Vlak stojí ve stanici');
   G.ui.hud();
@@ -365,6 +381,7 @@ export function tikVlak(G: Hra, dt: number) {
       minul = z.id;
       V!.nastupiste(135, zastM(z.id)!.typ, opravenaZ(z.id), true);
     }
+    uklidFrezou(G, a, j, k);
     const m = nejbliz(j);
     if (m !== mesto) {
       mesto = m;

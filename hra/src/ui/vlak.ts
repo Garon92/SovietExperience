@@ -20,9 +20,15 @@ import { T } from './rozhovor';
 import { zvenku } from '../game/vlak-pohled';
 import { ROZTEC } from '../world/vagony3d';
 import { delkaLoko, fotoLoko, fotoVagonu, VYSKA } from './vagon3d';
+import { htmlNater, htmlVybava, jeSlot, tunSt, TUNCSS } from './tuning';
+import { SLOT, STUP, stupen, upV, type Vzhl } from '../data/tuning';
+import { dalsiSt, hotovoSt, jeStroj, namontuj, natri } from '../game/tuning';
+import { zahoukej } from '../game/stojan';
+import { zrusObraz } from '../game/vlak-obraz';
 
 const cz = (n: number) => O.cz(n);
-export const VLAKCSS = `
+export const VLAKCSS = `${TUNCSS}
+.vgn .tabs{margin:0}.vgn .tb{min-height:38px;padding:6px 16px;font:400 15px 'Russo One'}.vgn .tb u{text-decoration:none;font:14px 'PT Mono';opacity:.75}
 #vjz{position:absolute;left:50%;top:calc(12px + var(--st));transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:12px;padding:8px 10px 8px 16px;border-radius:4px;font:16px 'PT Mono';color:var(--t1);white-space:nowrap;pointer-events:auto}
 #vjz>.i{font-size:20px;color:var(--zar)}#vjz b{font:400 17px 'Russo One'}#vjz .pr{position:relative;width:170px;height:6px;border-radius:3px;background:#0009}#vjz .pr i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--zar)}#vjz .pr u{position:absolute;top:-6px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:var(--t1)}
 #vjz .n{color:var(--zar)}#vjz .z{color:var(--zle)}#vjz .tp{display:flex;gap:3px}#vjz button{height:32px;min-width:36px;padding:0 10px;border:0;border-radius:3px;background:#14130ebb;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font:400 14px 'Russo One';display:inline-flex;gap:6px;align-items:center;cursor:pointer}#vjz button:hover{color:var(--t0)}#vjz button.on{background:var(--zar);color:#1a1408}#vjz button.g{background:var(--zar);color:#1a1408}
@@ -46,15 +52,19 @@ function nejdeTu(a: Auto): string {
   if (a.kde !== odVlaku(S.city)) return 'Vlak stojí jinde';
   return jeMale(odVlaku(S.city)) ? 'Vagony mají jen ve městech' : '';
 }
-export function vagony(ui: Ui, a: Auto) {
+type Zal = 'vagony' | 'vybava' | 'nater';
+/** @param kam která záložka se otevře; jméno místa na vlaku otevře výbavu přímo na něm */
+export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony') {
   const G = ui.G as unknown as Hra,
     e = ui.win('vagony', '<div class="vgn"></div>').firstElementChild as HTMLElement;
+  let zal: Zal = jeSlot(kam) ? 'vybava' : jeStroj(a.t) ? (kam as Zal) : 'vagony';
+  const Q = tunSt(a, jeSlot(kam) ? kam : 'stroj');
   let ptam = -1,
     /** právě připojený vagon přijede */ novy = -1;
   const V = a.vag || [],
     mat = G.view.pm,
     /** celá souprava i s volnými místy se vejde vedle sebe, vozy jsou ve správném poměru */ sir = (m: number) =>
-      ((m / Math.max(62, delkaLoko(a.t) + (V.length + (volnoVag(a) ? 1 : 0)) * ROZTEC)) * 100).toFixed(3) + '%';
+      ((m / Math.max(62, delkaLoko(a.t, a.up) + (V.length + (volnoVag(a) ? 1 : 0)) * ROZTEC)) * 100).toFixed(3) + '%';
   const proc = (v: VagonD): string => {
     const V = a.vag || [];
     if (v.id !== 'sluzba' && !V.includes('sluzba')) return 'nejdřív služební vůz';
@@ -70,12 +80,33 @@ export function vagony(ui: Ui, a: Auto) {
     const V = a.vag || [],
       tu = nejdeTu(a),
       nast = nejdeNastoupit(a);
-    e.innerHTML = `<div class="plate"><b>${O.autoJm(a).toUpperCase()}</b><i>${V.length} z ${vagTah(a)} vagonů</i><span>${cz(Math.floor(S.rub))} ₽</span></div>
-    <div class="vgs"><div class="rad"><div style="width:${sir(delkaLoko(a.t))}"><img src="${fotoLoko(a, mat)}" alt=""></div>${V.map((id, i) => {
-      const v = VAG[id],
-        drzi = i === 0 && V.length > 1;
-      return `<button class="vz1 ${tu || drzi ? 'pr0' : ''} ${i === novy ? 'novy' : ''}" style="width:${sir(ROZTEC)}" data-od="${i}" ${T(v.cs, drzi ? 'Drží celou soupravu. Odpojí se až poslední.' : tu || 'Klikni a depo ho vykoupí. Co je uvnitř navíc, zmizí s ním.', [['dají', cz(vykupVagonu(id)) + ' ₽']])}><img src="${fotoVagonu(id, mat)}" alt=""><em>${ptam === i ? 'opravdu prodat?' : ''}</em></button>`;
-    }).join(
+    const hot = hotovoSt(a),
+      hlava = `<div class="plate"><b>${O.autoJm(a).toUpperCase()}</b><span>${cz(Math.floor(S.rub))} ₽</span></div>${
+        jeStroj(a.t)
+          ? `<div class="tabs">${(
+              [
+                ['vagony', 'vlak', 'Vagony', `${V.length}/${vagTah(a)}`],
+                ['vybava', 'wrench', 'Výbava', hot.join('/')],
+                ['nater', 'barva', 'Nátěr', '']
+              ] as const
+            )
+              .map(([k, i, cs, n]) => `<button class="tb ${zal === k ? 'on' : ''}" data-zal="${k}">${ic(i)}${cs}${n ? `<u>${n}</u>` : ''}</button>`)
+              .join('')}</div>`
+          : ''
+      }`;
+    if (zal !== 'vagony') {
+      e.innerHTML = hlava + (zal === 'vybava' ? htmlVybava(a, Q, mat) : htmlNater(a, Q, mat));
+      Q.nove = false;
+      return;
+    }
+    e.innerHTML = `${hlava}
+    <div class="vgs"><div class="rad"><div style="width:${sir(delkaLoko(a.t, a.up))}"><img src="${fotoLoko({ ...a, up: upV(a) }, mat)}" alt=""></div>${V.map(
+      (id, i) => {
+        const v = VAG[id],
+          drzi = i === 0 && V.length > 1;
+        return `<button class="vz1 ${tu || drzi ? 'pr0' : ''} ${i === novy ? 'novy' : ''}" style="width:${sir(ROZTEC)}" data-od="${i}" ${T(v.cs, drzi ? 'Drží celou soupravu. Odpojí se až poslední.' : tu || 'Klikni a depo ho vykoupí. Co je uvnitř navíc, zmizí s ním.', [['dají', cz(vykupVagonu(id)) + ' ₽']])}><img src="${fotoVagonu(id, mat, a.up, i)}" alt=""><em>${ptam === i ? 'opravdu prodat?' : ''}</em></button>`;
+      }
+    ).join(
       ''
     )}${`<div class="vol" style="width:${sir(ROZTEC - 0.6)}" ${T('Volné místo', 'Sem se dá připojit další vagon.')}></div>`.repeat(Math.min(1, volnoVag(a)))}</div></div>
     ${tu && !S.vagNaz?.length ? `<p style="text-align:center;font:18px 'PT Sans Narrow';color:var(--t2);margin:0">${tu}.</p>` : ''}
@@ -84,15 +115,82 @@ export function vagony(ui: Ui, a: Auto) {
         nz = !kdePr(v.id) && proc(v),
         /** druhý stejný vůz se nehodí: depo ho vykoupí */ vyk = zd && !tu && !!nz && nz !== 'nejdřív služební vůz' && nz !== 'víc jich neutáhne',
         ne = vyk ? '' : kdePr(v.id) || nz;
-      return `<button class="nb1 ${zd ? 'zd' : ''}" data-pr="${v.id}" ${ne ? 'disabled' : ''}><img src="${fotoVagonu(v.id, mat)}" alt="" style="aspect-ratio:${ROZTEC}/${VYSKA}"><b>${v.cs}</b><p>${v.t}</p><i class="${ne === 'málo rublů' ? 'z' : ''}">${ne && ne !== 'málo rublů' && (!tu || zd) ? ne.toLowerCase() : vyk ? `z trati, prodat za ${cz(vykupVagonu(v.id))} ₽` : zd ? 'z trati, zdarma' : cz(v.cena) + ' ₽'}</i></button>`;
+      return `<button class="nb1 ${zd ? 'zd' : ''}" data-pr="${v.id}" ${ne ? 'disabled' : ''}><img src="${fotoVagonu(v.id, mat, a.up)}" alt="" style="aspect-ratio:${ROZTEC}/${VYSKA}"><b>${v.cs}</b><p>${v.t}</p><i class="${ne === 'málo rublů' ? 'z' : ''}">${ne && ne !== 'málo rublů' && (!tu || zd) ? ne.toLowerCase() : vyk ? `z trati, prodat za ${cz(vykupVagonu(v.id))} ₽` : zd ? 'z trati, zdarma' : cz(v.cena) + ' ₽'}</i></button>`;
     }).join('')}</div>
     ${naVlaku() ? '' : `<div class="bts"><button class="bt g" data-nast ${nast || a.kde !== S.city ? 'disabled' : ''} ${T('Nastoupit', nast || 'Ve vlaku se dá spát, vařit a pracovat. Město zůstane, jak je.')}>${ic('train')}Nastoupit</button></div>`}`;
   };
+  /** Po každé změně na vlaku: město i pohled z okna ho ukážou nový. */
+  const zmena = () => {
+    if (naVlaku()) zrusObraz();
+    else (G as any).vozySem?.();
+    ui.hud();
+    G.save();
+    kresli();
+  };
+  /** Kliknutí ve výbavě a v nátěru; pravda = bylo to tam. */
+  const tuning = (q: DOMStringMap): boolean => {
+    if (q.zal) {
+      zal = q.zal as Zal;
+      audio.sfx('click', { vol: 0.5 });
+      kresli();
+    } else if (q.ms) {
+      Object.assign(Q, tunSt(a, q.ms), { vz: Q.vz, posl: Q.posl });
+      audio.sfx('click', { vol: 0.5 });
+      kresli();
+    } else if (q.mon !== undefined) {
+      const d = dalsiSt(a, Q.slot)!,
+        r = namontuj(G, a, Q.slot);
+      if (r !== 'ok') return (ui.toast(r, 'wrench', -1), true);
+      audio.sfx('svar');
+      audio.sfx('clank');
+      if (Q.slot === 'pistala') setTimeout(() => audio.sfx(('pistala' + STUP[d.id].n) as 'pistala1', { vol: 0.6 }), 700);
+      else if (STUP[d.id].n > 1) setTimeout(() => audio.sfx('objev', { vol: 0.5 }), 500);
+      ui.toast(d.cs, SLOT[Q.slot].ic, 1);
+      Object.assign(Q, { nove: true, n: stupen(a.up, Q.slot) });
+      zmena();
+    } else if (q.vz) {
+      const [k, id] = q.vz.split(':') as [Vzhl, string];
+      Q.vz[k] = id;
+      Q.posl = k;
+      audio.sfx('click', { vol: 0.5 });
+      kresli();
+    } else if (q.zpet !== undefined) {
+      Q.vz = {};
+      kresli();
+    } else if (q.natri !== undefined) {
+      for (const [k, id] of Object.entries(Q.vz) as [Vzhl, string][]) {
+        const r = natri(a, k, id);
+        if (r !== 'ok') return (ui.toast(r, 'barva', -1), true);
+      }
+      Q.vz = {};
+      Q.nove = true;
+      Q.posl = 'b';
+      audio.sfx('trade');
+      ui.toast('Vlak má nový kabát', 'barva', 1);
+      zmena();
+    } else return false;
+    return true;
+  };
   kresli();
+  e.addEventListener('change', ev => {
+    const i = ev.target as HTMLInputElement;
+    if (i.tagName !== 'INPUT') return;
+    a.jm = i.value.replace(/[<>&"]/g, '').trim() || undefined;
+    Q.posl = 'b';
+    zmena();
+  });
   e.addEventListener('click', ev => {
     const b = (ev.target as HTMLElement).closest('button') as HTMLButtonElement | null,
-      q = b?.dataset;
+      q = b?.dataset,
+      nh = (ev.target as HTMLElement).closest<HTMLElement>('[data-nh]')?.dataset.nh;
+    if (!b && nh) {
+      Q.n = +nh;
+      if (Q.slot === 'pistala') audio.sfx(('pistala' + nh) as 'pistala1', { vol: 0.35 });
+      else audio.sfx('click', { vol: 0.5 });
+      return kresli();
+    }
     if (!b || !q) return;
+    if (tuning(q)) return;
     if (q.nast !== undefined) {
       ui.close();
       return void nastup(G, a);
@@ -203,16 +301,17 @@ export function lista(G: Hra, j: JizdaV | null) {
       else if (q.co === 'stuj') zabrzdi(G);
       else if (q.co === 'mapa') ui.map('zeme', a.dal?.kam);
       else if (q.co === 'vagony') ui.cmd('base');
+      else if (q.co === 'houkni') zahoukej(G);
       else if (q.co === 'ven') G.act(G.floor!.exit![0], false, () => G.exit());
       klic = '';
     });
   }
   P.innerHTML = j
     ? `${ic('train')}<b>${misto(j.kam)!.cs}</b><span class="pr"><i style="width:${(k * 100).toFixed(1)}%"></i><u style="left:${(k * 100).toFixed(1)}%"></u></span><span>${k >= 1 ? 'vjíždí' : 'za ' + trva(Math.max(5, Math.ceil(min / (min > 90 ? 30 : 5)) * (min > 90 ? 30 : 5)) / 60)}</span>
-      <span class="tp">${TEMPO.map((_, i) => `<button data-t="${i}" class="${(S.vlak!.tempo ?? 1) === i ? 'on' : ''}" ${T(['Pomalu', 'Normálně', 'Rychle'][i], 'Jak rychle ve vlaku utíká čas.')}>${'▶'.repeat(i + 1)}</button>`).join('')}</span><button data-co="zvenku" ${T('Podívat se zvenku', 'Tvůj vlak v krajině. Zpátky dovnitř kliknutím.', [], 'V')}>${ic('eye')}Zvenku</button>${zastBtn(j, dalsi)}<button data-co="dojed" ${T('Počkat', 'Přečká cestu až do cíle. Když se něco stane, vlak zastaví.')}>${ic('clock')}Dojet</button>`
+      <span class="tp">${TEMPO.map((_, i) => `<button data-t="${i}" class="${(S.vlak!.tempo ?? 1) === i ? 'on' : ''}" ${T(['Pomalu', 'Normálně', 'Rychle'][i], 'Jak rychle ve vlaku utíká čas.')}>${'▶'.repeat(i + 1)}</button>`).join('')}</span><button data-co="zvenku" ${T('Podívat se zvenku', 'Tvůj vlak v krajině. Zpátky dovnitř kliknutím.', [], 'V')}>${ic('eye')}Zvenku</button>${zastBtn(j, dalsi)}<button data-co="dojed" ${T('Počkat', 'Přečká cestu až do cíle. Když se něco stane, vlak zastaví.')}>${ic('clock')}Dojet</button><button data-co="houkni" ${T('Zahoukat', stupen(a.up, 'pistala') ? 'Kdo jde po kolejích, ten se zdrží.' : 'Jen tak pro radost. Lepší houkačka jde koupit mezi výbavou.')}>${ic('sirena')}</button>`
     : `${ic('train')}<b>${misto(odVlaku(S.city))!.cs}</b>${
         st
           ? `<span class="${st.zle ? 'z' : st.h > 3 ? 'n' : ''}" ${T('Vlak stojí na trati', 'Svítí a kouří, je vidět zdaleka. Čím déle stojí, tím spíš k němu někdo přijde. U opravené zastávky je klid.', [['stojí', trva(Math.max(0.5, Math.round(st.h * 2) / 2))]])}>${st.t}</span>`
           : ''
-      }<button data-co="mapa" class="g" ${T('Vyrazit', a.dal ? 'Původní cíl je na mapě vybraný, změnit ho můžeš.' : 'Vyber na mapě, kam vlak pojede.', [], 'M')}>${ic('map')}${a.dal ? 'Dál: ' + misto(a.dal.kam)!.cs : 'Vyrazit'}</button><button data-co="vagony" ${T('Vagony', 'Připojit nový nebo prodat starý.', [], 'H')}>${ic('vlak')}Vagony</button><button data-co="ven" ${T('Vystoupit', 'Ven do města.')}>${ic('exit')}Vystoupit</button>`;
+      }<button data-co="mapa" class="g" ${T('Vyrazit', a.dal ? 'Původní cíl je na mapě vybraný, změnit ho můžeš.' : 'Vyber na mapě, kam vlak pojede.', [], 'M')}>${ic('map')}${a.dal ? 'Dál: ' + misto(a.dal.kam)!.cs : 'Vyrazit'}</button><button data-co="vagony" ${T('Vlak', 'Vagony, vylepšení a nátěr.', [], 'H')}>${ic('vlak')}Vlak</button><button data-co="houkni" ${T('Zahoukat', stupen(a.up, 'pistala') ? 'Kdo jde po kolejích, ten se zdrží.' : 'Jen tak pro radost. Lepší houkačka jde koupit mezi výbavou.')}>${ic('sirena')}</button><button data-co="ven" ${T('Vystoupit', 'Ven do města.')}>${ic('exit')}Vystoupit</button>`;
 }

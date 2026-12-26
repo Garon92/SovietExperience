@@ -771,7 +771,13 @@ export interface Save {
   /** jiný začátek: hraje se první noc mimo domov, viz game/zacatky.ts */ prolog?: import('../game/zacatky').ZacS;
   /** stopa ve sněhu, kterou hráč našel */ sl?: SlidaS;
   /** po velké vánici: kdy skončila, odkdy byla a kde */ povan?: { d: number; od: number; kr: string };
-  /** vlak stojí mezi městy: kde, odkdy, kdy k němu někdo přijde a jestli už to hráč ví */ vst?: { id: string; od: number; v: number; h?: 1 };
+  /** vlak stojí mezi městy: kde, odkdy, kdy k němu někdo přijde a jestli už to hráč ví */ vst?: {
+    id: string;
+    od: number;
+    v: number;
+    h?: 1;
+    /** už na ně hráč zahoukal */ p?: 1;
+  };
   /** hráč je ve svém vlaku; j = kam vlak zrovna jede, km = kolik ujel od posledního vystoupení, od = kde to bylo, tempo = jak rychle za jízdy utíká čas */ vlak?: {
     a: string;
     tempo?: number;

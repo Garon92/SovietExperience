@@ -5,6 +5,10 @@ import { clamp, hash, rng } from '../core/rng';
 import { AUTA3D, DEF_AUTA } from './auta3d';
 import { MUSTEK, VAG, VAG_D, VAG_L, zacatek } from '../data/vagony';
 import { VLAK_X, VLAK_Z } from './souprava';
+import { barvaV, rychlU, stupen, vzhled } from '../data/tuning';
+import { frezaKolo, kdeDyza, kdeFreza, lakVozu, vzor } from './vlak-vybava';
+import { zar } from './dominanty';
+import { hx } from './props-street';
 import { krajina, kolejnice, sloupy, vesnice, Krajina } from './krajina';
 import { nastavSezonu, sezona, SEZ } from './sezona';
 import { DRUHY } from './obzor';
@@ -124,6 +128,14 @@ export class VlakVen {
   private kour: Kour;
   private zar: THREE.Sprite[] = [];
   /** jiskry z komína: jen za tmy a jen tam, kde se topí uhlím */ private jiskry: { s: THREE.Sprite; t: number; v: number; h: number }[] = [];
+  /** kolo sněhové frézy a sníh, který hází stranou */ private freza: {
+    m: THREE.Mesh;
+    k: number;
+    w: number;
+    sn: { s: THREE.Sprite; t: number; v: number }[];
+  } | null = null;
+  /** plamen za turbínou a pára z topení mezi vozy */ private dyza: THREE.Sprite | null = null;
+  private para: { s: THREE.Sprite; t: number; x: number }[] = [];
   /** vločky, které se za jízdy míhají kolem, a prach zvířený koly */ private vitr!: THREE.InstancedMesh;
   private vl: { x: number; y: number; z: number; v: number }[] = [];
   private prach: { s: THREE.Sprite; t: number; x: number; z: number }[] = [];
@@ -143,11 +155,12 @@ export class VlakVen {
     // ——— lokomotiva jede doleva nahoru, komínem napřed ———
     const g = new GB(hash(o.t) & 255);
     g.r = rng(hash(o.t) & 1023);
-    AUTA3D[o.t](g, g.r, { st: o.st, up: o.up, nak: o.nak, on: true, bezKoleji: true } as any);
+    AUTA3D[o.t](g, g.r, { st: o.st, up: [...o.up, '*toci'], nak: o.nak, on: true, bezKoleji: true } as any);
     const lok = kus(g, { snih: SEZ.snih * 0.55, pevne: true });
     lok.rotation.y = Math.PI;
     lok.position.set(VLAK_X - 1.1 - D.w / 2, 0, STRED);
     this.root.add(lok, this.podvozky(konec));
+    this.stroje(lok);
     // ——— trať pod vlakem a dráty podél ní ———
     this.koleje = kolejnice(this.x0 - 4, this.x1 + 4, 0);
     this.koleje.position.z = STRED;
@@ -176,11 +189,12 @@ export class VlakVen {
         this.pas.add(m);
       }
     });
-    // ——— světlomet a záře u komína ———
-    const cx = VLAK_X - 1.1 - D.w;
+    // ——— světlomet a záře u komína: čím lepší světla, tím dál je vidět ———
+    const cx = VLAK_X - 1.1 - D.w,
+      sv = stupen(o.up, 'svetla');
     for (const [x, y, k, c] of [
-      [cx - 0.4, 2.4, 5, 0xffe9c4],
-      [cx - 9, 0.4, 15, 0xffe0b0]
+      [cx - 0.4, 2.4, 5 + sv, 0xffe9c4],
+      [cx - 9 - sv * 2.5, 0.4, 15 + sv * 6, sv > 1 ? 0xfff0d2 : 0xffe0b0]
     ]) {
       const s = new THREE.Sprite(
         new THREE.SpriteMaterial({ map: zareTex(), color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 })
@@ -190,7 +204,7 @@ export class VlakVen {
       this.zar.push(s);
       this.root.add(s);
     }
-    this.lampy = [{ x: cx - 6, y: 1.6 + ZEM, z: STRED, color: 0xffe2b0, int: 0, dist: 15, flicker: 0.02, prio: 40, quiet: true }];
+    this.lampy = [{ x: cx - 6, y: 1.6 + ZEM, z: STRED, color: 0xffe2b0, int: 0, dist: 15 + sv * 5, flicker: 0.02, prio: 40, quiet: true }];
     this.kour = new Kour(this.o.t === 'parni', 1.7);
     this.root.add(this.kour.root);
     this.napln();
@@ -251,17 +265,36 @@ export class VlakVen {
       r = rng(7),
       Y0 = -ZEM,
       ocel = '#2a2826',
+      U = this.o.up,
+      odp = stupen(U, 'odpr'),
+      osv = stupen(U, 'osv'),
+      vz = vzhled(U, 'v'),
       box = (x: number, y: number, z: number, w: number, h: number, d: number, c: string, j = 0.05) => g.at(x, y, z, g => g.box(w, h, d, c, { j }));
     // hlavní nosník pod celým vlakem
     box((VLAK_X + konec) / 2, Y0 - 0.42, STRED, konec - VLAK_X, 0.26, 1.4, '#1c1a18');
     this.o.vag.forEach((v, i) => {
       const x = VLAK_X + zacatek(i),
         c = x + VAG_L / 2,
-        [skrin, pruh] = VAG[v]?.b || ['#4a5a3c', '#8a7a3c'];
+        [sk0, pr0] = VAG[v]?.b || ['#4a5a3c', '#8a7a3c'],
+        skrin = lakVozu(U, sk0, i),
+        pruh = barvaV(U, 'p') ?? pr0;
       // bok vozu, jak je vidět zepředu pod podlahou
       box(c, Y0 - 0.16, PRED + 0.05, VAG_L + 0.1, 0.4, 0.1, skrin);
       for (let q = 0; q < VAG_L; q++) box(x + q + 0.5, Y0 - 0.16, PRED + 0.11, 0.05, 0.4, 0.03, skrin, 0.12);
+      if (vz) g.at(0, 0, 0, g => vzor(g, vz, x, x + VAG_L, Y0 - 0.36, Y0 - 0.055, PRED + 0.13, pruh, skrin));
       box(c, Y0 - 0.02, PRED + 0.115, VAG_L + 0.1, 0.07, 0.03, pruh, 0.03);
+      if (osv > 1)
+        for (let q = 0; q <= 14; q++) {
+          // girlanda pod prahem vozu
+          const X = x + 0.3 + (q / 14) * (VAG_L - 0.6),
+            Y = Y0 - 0.44 - 0.14 * Math.sin(((q % 7) / 7) * Math.PI),
+            [k, e] = zar(['#ffb95e', '#ffd890', '#ff9a4a'][q % 3], 1.7);
+          g.at(X, Y, PRED + 0.16, g => g.box(0.075, 0.1, 0.075, hx(k), { j: 0, e }));
+        }
+      if (osv > 2) {
+        const [k, e] = zar('#ffd49a', 0.95);
+        g.at(c, Y0 - 0.39, PRED + 0.14, g => g.box(VAG_L - 0.2, 0.045, 0.03, hx(k), { j: 0, e }));
+      }
       box(c, Y0 - 0.4, PRED - 0.06, VAG_L - 0.2, 0.12, 0.16, ocel);
       box(x - 0.02, Y0 - 0.2, STRED, 0.12, 0.44, VAG_D + 0.1, skrin);
       box(x + VAG_L + 0.02, Y0 - 0.2, STRED, 0.12, 0.44, VAG_D + 0.1, skrin);
@@ -275,10 +308,20 @@ export class VlakVen {
         box(p, Y0 - 0.66, PRED - 0.12, 2.9, 0.16, 0.14, '#26231f');
         for (const q of [-0.95, 0.95]) {
           g.at(p + q, Y0 - 0.83, PRED - 0.28, g => g.rx(Math.PI / 2).cyl(0.45, 0.45, 0.16, '#3b3632', { seg: 16, j: 0.03 }));
-          g.at(p + q, Y0 - 0.83, PRED - 0.19, g => g.rx(Math.PI / 2).cyl(0.36, 0.36, 0.04, '#57504a', { seg: 16, j: 0.03 }));
+          if (odp > 1) g.at(p + q, Y0 - 0.83, PRED - 0.2, g => g.rx(Math.PI / 2).cyl(0.44, 0.44, 0.045, '#eee7d4', { seg: 18, j: 0.03 }));
+          g.at(p + q, Y0 - 0.83, PRED - 0.185, g => g.rx(Math.PI / 2).cyl(0.36, 0.36, 0.05, '#57504a', { seg: 16, j: 0.03 }));
           box(p + q, Y0 - 0.8, PRED - 0.08, 0.26, 0.26, 0.14, '#4a443c');
         }
-        for (const q of [-0.24, 0, 0.24]) g.at(p + q, Y0 - 0.76, PRED - 0.1, g => g.cyl(0.07, 0.07, 0.32, '#5c554b', { seg: 7 }));
+        for (const q of [-0.24, 0, 0.24])
+          g.at(p + q, Y0 - 0.76, PRED - 0.1, g => g.cyl(odp ? 0.09 : 0.07, odp ? 0.09 : 0.07, 0.32, odp ? '#e0b23c' : '#5c554b', { seg: 7 }));
+        if (odp > 1)
+          for (const q of [-0.5, 0.5])
+            for (let j = 0; j < 3; j++) g.at(p + q, Y0 - 0.62 - j * 0.09, PRED - 0.08, g => g.cyl(0.13, 0.13, 0.07, '#23211f', { seg: 9 }));
+      }
+      if (odp > 2) {
+        // zakrytý spodek mezi podvozky
+        box(c, Y0 - 0.66, PRED + 0.02, VAG_L - 6.9, 0.62, 0.06, skrin, 0.06);
+        box(c, Y0 - 0.95, PRED + 0.03, VAG_L - 7, 0.05, 0.07, pruh, 0.02);
       }
       // měch a spřáhlo k dalšímu vozu; první můstek má schůdky
       if (i) {
@@ -301,6 +344,50 @@ export class VlakVen {
       g.at(konec + 0.14, Y0 + 0.02, STRED + s * 1.6, g => g.box(0.12, 0.2, 0.2, '#ff4a2a', { e: 2.2 }));
     }
     return kus(g, { snih: SEZ.snih * 0.3 });
+  }
+  /** Co se na vylepšeném vlaku za jízdy hýbe: kolo frézy, plamen za turbínou a pára z topení. */
+  private stroje(lok: THREE.Object3D) {
+    const { t, up, vag } = this.o,
+      zare = (color: number, add = true) => {
+        const s = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: zareTex(),
+            color,
+            transparent: true,
+            blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
+            depthWrite: false,
+            opacity: 0
+          })
+        );
+        s.renderOrder = 46;
+        this.root.add(s);
+        return s;
+      },
+      F = stupen(up, 'pluh') > 2 && kdeFreza(t),
+      Z = stupen(up, 'stroj') > 2 && kdeDyza(t);
+    if (F) {
+      const g = new GB(5);
+      frezaKolo(g, 0, 0, barvaV(up, 'p') ?? '#d8b04a');
+      const m = kus(g, {}) as unknown as THREE.Mesh;
+      m.scale.setScalar(F[2]);
+      m.position.set(F[0], F[1], 0);
+      lok.add(m);
+      this.freza = {
+        m,
+        k: F[2],
+        w: 0,
+        sn: Array.from({ length: 30 }, (_, i) => ({ s: zare(0xffffff, false), t: i / 30, v: 0.75 + ((i * 7) % 11) / 22 }))
+      };
+    }
+    if (Z) {
+      this.dyza = zare(0xff8a3a);
+      this.dyza.position.set(lok.position.x - Z[0] + 0.4, Z[1], STRED);
+      this.dyza.userData.k = Z[2];
+    }
+    if (stupen(up, 'kamna') > 1)
+      vag.forEach((_, i) => {
+        for (let q = 0; q < 4; q++) this.para.push({ s: zare(0xffffff, false), t: q / 4 + i * 0.13, x: VLAK_X + zacatek(i) - 1 });
+      });
   }
   /** Stojí v tomhle kusu krajiny odstavené vagony? */
   private vyhybna(k: number) {
@@ -571,11 +658,44 @@ export class VlakVen {
       ((q as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = noc * (0.2 + 0.05 * Math.sin(t * 3 + i));
     this.zar[0].material.opacity = 0.25 + 0.6 * noc;
     this.zar[1].material.opacity = 0.3 * noc;
-    this.lampy[0].int = 26 * noc;
+    const sv = stupen(this.o.up, 'svetla');
+    this.lampy[0].int = (26 + sv * 12) * noc;
     // kouř se snáší za vlak, na opačnou stranu, než odkud se hráč dívá
     const [kx, ky] = this.komin(),
       D = DEF_AUTA[this.o.t];
     this.kour.tik(dt, { x: VLAK_X - 1.1 - D.w + kx, y: ky + 0.2, z: STRED, v: this.v, bok: -1.1, noc, nebe });
+    // ——— fréza, turbína, pára z topení ———
+    const F = this.freza;
+    if (F) {
+      F.w += (Math.min(jede, 1.2) * 11 - F.w) * Math.min(1, dt * 1.5);
+      F.m.rotation.x += F.w * dt;
+      const x = VLAK_X - 1.1 - D.w - 1.2 * F.k;
+      for (const q of F.sn) {
+        q.t += dt * 0.62 * q.v;
+        if (q.t >= 1) q.t -= 1;
+        // oblouk přes trať na odvrácenou stranu
+        const T = q.t,
+          r = 0.7 + T * 3.4;
+        q.s.position.set(x + T * 6 * jede + Math.sin(q.v * 40) * 0.5, 3.3 * F.k + Math.sin(T * 2.7) * 3.6 * q.v, STRED - 0.5 - T * 10 * q.v);
+        q.s.scale.set(r, r * 0.8, 1);
+        q.s.material.color.copy(nebe).lerp(BILA, 0.5 - 0.25 * noc);
+        q.s.material.opacity = Math.min(1, F.w / 7) * Math.min(1, T * 7) * (1 - T) * 0.62 * (SEZ.snih > 0.25 ? 1 : 0.12);
+      }
+    }
+    if (this.dyza) {
+      const k = this.dyza.userData.k * (0.75 + 0.7 * jede + 0.14 * Math.sin(t * 31) + 0.1 * Math.sin(t * 47));
+      this.dyza.scale.set(k * 2.1, k * 1.2, 1);
+      this.dyza.material.opacity = (0.35 + 0.5 * noc) * (0.45 + 0.55 * Math.min(1, jede));
+    }
+    for (const q of this.para) {
+      q.t += dt * 0.42;
+      if (q.t >= 1) q.t %= 1;
+      const T = q.t;
+      q.s.position.set(q.x + T * (0.4 + 5 * jede), 0.7 + T * 1.5, STRED + VAG_D / 2 + 0.35 + T * 0.5);
+      q.s.scale.set(0.5 + T * 2, 0.45 + T * 1.5, 1);
+      q.s.material.color.copy(nebe).lerp(BILA, 0.6 - 0.3 * noc);
+      q.s.material.opacity = Math.sin(T * Math.PI) * 0.2;
+    }
     // ——— vločky a zvířený sníh ———
     const bile = SEZ.snih > 0.25,
       mv = this.vitr.material as THREE.MeshBasicMaterial;

@@ -1,0 +1,88 @@
+// Vylepšování vlaku: co se dá namontovat, za kolik a kde, a co z toho má jízda.
+import type { Hra } from './base';
+import { S, it, sviti } from '../core/state';
+import { SLOT, SLOTY, STUP, VELIKOST, VZHLED, jeUprava, stupen, type Stup, type Vzhl } from '../data/tuning';
+import { VYL } from '../data/auta';
+import { jeMale, kMestu, odVlaku } from '../data/mista';
+import { poRuce, plat, type Auto } from './obchod';
+import { zMist } from './koleje';
+import { cvic } from './vyvoj';
+import { zapis } from './denik';
+import { stat } from '../core/state';
+
+/** Vlak, který se vylepšuje po stupních; drezína a auta mají pořád jen tři úpravy. */
+export const jeStroj = (t: string) => !!VELIKOST[t];
+/** Místa, která na tomhle vlaku jsou. */
+export const slotyPro = (t: string) => SLOTY.filter(s => !s.ne?.includes(t));
+/** Další stupeň na tom místě, nebo nic, když je hotovo. */
+export const dalsiSt = (a: Auto, slot: string): Stup | undefined => SLOT[slot].L[stupen(a.up, slot)];
+/** Kolik stojí: rubly a materiál podle velikosti stroje. */
+export function cenaSt(a: { t: string }, d: Stup): { rub: number; c: [string, number][]; h: number } {
+  const [r, m] = VELIKOST[a.t] || [1, 1];
+  return {
+    rub: Math.round((d.rub * r) / 10) * 10,
+    c: d.c.map(([i, n]) => [i, Math.max(1, Math.round(n * m))]),
+    h: Math.max(1, Math.round((d.h * (0.5 + r / 2)) / (1 + S.dov.mec / 90)))
+  };
+}
+/** Proč se tady vlak vylepšit nedá; prázdné = dá. */
+export function nejdeDilna(a: Auto, n = 1): string {
+  const tu = odVlaku(S.city);
+  if (S.vlak?.j) return 'Vlak jede';
+  if (a.trasa) return 'Vlak jezdí na trase';
+  if (a.vrak) return 'Vlak ještě nejede';
+  if (a.kde !== tu) return 'Vlak stojí jinde';
+  if (jeMale(tu)) return 'Depo mají jen ve městech';
+  // na druhý a třetí stupeň je potřeba jeřáb a proud
+  if (n > 1 && !sviti(kMestu(tu))) return 'Depo tu nemá proud. Větší práce jen ve městě, které svítí';
+  return '';
+}
+/** Proč se další stupeň nedá namontovat; prázdné = dá. */
+export function nejdeSt(a: Auto, slot: string): string {
+  const d = dalsiSt(a, slot);
+  if (!d) return 'Víc už to nejde';
+  const ne = nejdeDilna(a, STUP[d.id].n);
+  if (ne) return ne;
+  const c = cenaSt(a, d);
+  if (S.rub < c.rub) return 'Málo rublů';
+  const ch = c.c.find(([i, n]) => poRuce(i) < n);
+  return ch ? `Chybí ${it(ch[0]).cs.toLowerCase()}` : '';
+}
+export function namontuj(G: Hra, a: Auto, slot: string): string {
+  const ne = nejdeSt(a, slot);
+  if (ne) return ne;
+  const d = dalsiSt(a, slot)!,
+    c = cenaSt(a, d);
+  if (!plat(c.rub)) return 'Málo rublů';
+  for (const [i, n] of c.c) zMist(i, n);
+  a.up.push(d.id);
+  G.pass(c.h * 60);
+  cvic('mec', 60 + 70 * STUP[d.id].n, 'autoup');
+  stat('tuning');
+  if (STUP[d.id].n > 1) zapis('train', `${d.cs}: ${(a.jm || 'vlak').toLowerCase() === 'vlak' ? 'vlak' : a.jm} má nový kus`);
+  return 'ok';
+}
+/** Za kolik je nátěr nebo ozdoba na tomhle vlaku. Zpátky na původní je zadarmo. */
+export const cenaVzhl = (a: { t: string }, k: Vzhl, id: string) =>
+  Math.round(((VZHLED[k].L.find(x => x.id === id)?.cena || 0) * (0.4 + 0.6 * (VELIKOST[a.t]?.[0] || 1))) / 10) * 10;
+export const sVzhledem = (up: string[], k: Vzhl, id: string) => [...up.filter(u => !u.startsWith(k + ':')), ...(id ? [k + ':' + id] : [])];
+export function natri(a: Auto, k: Vzhl, id: string): string {
+  const ne = nejdeDilna(a);
+  if (ne) return ne;
+  if (!plat(cenaVzhl(a, k, id))) return 'Málo rublů';
+  a.up = sVzhledem(a.up, k, id);
+  return 'ok';
+}
+/** Cena úprav při prodeji: část rublů i materiálu se vrátí. Nátěr nikdo nezaplatí. */
+export const cenaUprav = (t: string, up: string[] = []) =>
+  up.filter(jeUprava).reduce((s, u) => {
+    const q = jeStroj(t) && STUP[u] ? cenaSt({ t }, STUP[u].d) : VYL[u] ? { rub: 0, c: VYL[u].c } : { rub: 0, c: [] };
+    return s + q.rub * 0.5 + q.c.reduce((b, [i, n]) => b + it(i).val * n, 0) * 0.6;
+  }, 0);
+/** Kolik stupňů z kolika už vlak má. */
+export const hotovoSt = (a: Auto): [number, number] => {
+  const L = slotyPro(a.t);
+  return [L.reduce((s, q) => s + stupen(a.up, q.id), 0), L.reduce((s, q) => s + q.L.length, 0)];
+};
+/** Projede závějí: má na čele frézu. */
+export const maFrezu = (a?: { t: string; up: string[] } | null) => !!a && jeStroj(a.t) && stupen(a.up, 'pluh') > 2;

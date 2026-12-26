@@ -32,6 +32,7 @@ import { Estate, Entry } from '../world/estate';
 import { CityView } from '../world/cityview';
 import { Vozy } from '../world/vozy';
 import { AUT } from '../data/auta';
+import { upV } from '../data/tuning';
 import { vezeCo } from './doprava';
 import { lampyVlaku, nadrazi, usadVlak } from './nadrazi';
 import { Floor, Flat, Room, MODRA } from '../world/interior';
@@ -505,7 +506,7 @@ export class Game {
         id: a.id,
         t: a.t,
         st: a.st,
-        up: a.up,
+        up: upV(a),
         vrak: a.vrak,
         nak: Math.min(1, vezeCo(a) / (AUT[a.t].bedny || 1)),
         vag: a.vag,

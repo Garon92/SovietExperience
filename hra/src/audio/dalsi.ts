@@ -84,6 +84,173 @@ export function dalsiKit(H: Dilna): Efekty {
       },
       1
     ],
+    // výfuk parního stroje: rána páry do komína, každý čtvrtý výfuk je silnější
+    v_buch: [
+      4,
+      -17,
+      (r, v) => {
+        const o = N(0.62),
+          k = [1, 0.74, 0.84, 0.7][v];
+        thud(o, 0, 74, 0.07, 0.55 * k);
+        sum(o, 0, 0.5, r, [BP(230, 0.8, S)], t => (1 - E(-t / 0.006)) * E(-t / 0.075), 1.1 * k);
+        sum(o, 0.004, 0.55, r, [BP(820 + 90 * v, 0.6, S)], t => (1 - E(-t / 0.012)) * E(-t / 0.095), 0.62 * k);
+        sum(o, 0.012, 0.6, r, [HP(2400, 0.6, S)], t => (1 - E(-t / 0.03)) * E(-t / 0.13), 0.11 * k);
+        drive(o, 1.7);
+        return [o];
+      },
+      1
+    ],
+    // spřáhla: vlna cvaknutí běží soupravou od stroje dozadu
+    v_sprahla: [
+      3,
+      -19,
+      (r, v) => {
+        const o = N(2.2);
+        for (let i = 0, t = 0.02; i < 6; i++, t += r.f(0.13, 0.22) * (1 - i * 0.04)) {
+          const k = 0.95 * 0.76 ** i;
+          thud(o, t, 92 - i * 5, 0.045, 0.6 * k);
+          modes(o, t, r.f(190, 240) - i * 6, METAL, 0.2 * k);
+          sum(o, t, 0.05, r, [BP(2100, 0.7, S)], t => E(-t / 0.008), 0.4 * k);
+        }
+        return room(filt(o, [LP(5200, 0.6, S)]), S, { rt: 0.6, mix: 0.2 + v * 0.02, size: 1.4, tail: 0.5 });
+      },
+      1
+    ],
+    // vagon zavrže v oblouku: dřevo skříně a péro
+    v_vrz: [
+      4,
+      -27,
+      (r, v) => {
+        const d = r.f(0.5, 1.1),
+          o = N(d + 0.3);
+        let p = 0,
+          f = r.f(150, 260) * (v % 2 ? 1.5 : 1);
+        for (let i = 0; i < d * S; i++) {
+          const t = i / S,
+            u = t / d;
+          f *= 1 + (r() - 0.5) * 0.0016;
+          p += (TAU * f * (1 + 0.35 * u)) / S;
+          // tře se po skocích, proto pila a ne sinus
+          const w = ((p / TAU) % 1) * 2 - 1;
+          o[i] = w * w * w * sin(Math.PI * u) ** 1.5 * (0.5 + 0.5 * sin(t * 46 + 3 * sin(t * 9)));
+        }
+        return room(filt(o, [BP(720, 1.4, S), LP(2600, 0.7, S)]), S, { rt: 0.25, mix: 0.16, size: 0.5, tail: 0.2 });
+      },
+      1
+    ],
+    // trojhlas: tři leštěné trouby v durovém sextakordu, dlouze a krátce
+    pistala1: [
+      2,
+      -16,
+      (r, v) => {
+        const o = N(3.1),
+          hra = (at: number, d: number) => {
+            for (const [f, g, zp] of [
+              [311.1, 1, 0],
+              [392, 0.85, 0.03],
+              [523.3, 0.6, 0.055]
+            ]) {
+              let p = r() * TAU;
+              for (let i = 0; i < (d + 0.4) * S; i++) {
+                const t = i / S - zp;
+                if (t < 0) continue;
+                const a = (1 - E(-t / 0.035)) * (t < d ? 1 : E(-(t - d) / 0.08)),
+                  n = Math.floor(at * S) + i;
+                if (n >= o.length) break;
+                p += (TAU * f * (1 - 0.03 * E(-t / 0.05) + 0.0018 * sin(t * 34))) / S;
+                // mosaz: jas přichází až s tlakem
+                const j = 1 - E(-t / 0.11);
+                o[n] +=
+                  g * a * (sin(p) + 0.7 * sin(2 * p) + j * (0.52 * sin(3 * p) + 0.34 * sin(4 * p) + 0.24 * sin(5 * p) + 0.14 * sin(6 * p))) * 0.26;
+              }
+            }
+            sum(o, at, d + 0.2, r, [BP(2100, 0.5, S)], t => (1 - E(-t / 0.02)) * (t < d ? 1 : E(-(t - d) / 0.05)), 0.1);
+          };
+        if (v) (hra(0, 0.32), hra(0.52, 0.32), hra(1.04, 1.3));
+        else (hra(0, 1.35), hra(1.7, 0.9));
+        drive(o, 1.6);
+        return dalka(o, 3400, 0.4, 3.6, 2.8);
+      },
+      1
+    ],
+    // parníková siréna: hluboký zvon, dlouho se nadechuje a pára z ní syčí
+    pistala2: [
+      1,
+      -14,
+      r => {
+        const d = 3.3,
+          o = N(d + 1);
+        for (const [f, g] of [
+          [98, 1],
+          [146.8, 0.8],
+          [196, 0.62],
+          [247, 0.3]
+        ]) {
+          let p = r() * TAU,
+            q = r() * TAU;
+          for (let i = 0; i < o.length; i++) {
+            const t = i / S,
+              a = (1 - E(-t / 0.22)) * (t < d ? 1 : E(-(t - d) / 0.16)),
+              gl = 1 - 0.16 * E(-t / 0.18) - (t > d ? (t - d) * 0.3 : 0);
+            p += (TAU * f * gl) / S;
+            q += (TAU * f * 1.0045 * gl) / S;
+            o[i] += g * a * (0.7 + 0.1 * sin(t * 21 + f)) * (sin(p) + 0.6 * sin(q) + 0.5 * sin(2 * p) + 0.3 * sin(3 * p) + 0.12 * sin(5 * p)) * 0.24;
+          }
+        }
+        sum(o, 0, d + 0.7, r, [HP(500, 0.6, S), LP(2600, 0.6, S)], t => (0.3 + 0.7 * E(-t / 0.3)) * (t < d ? 1 : E(-(t - d) / 0.3)), 0.24);
+        drive(o, 1.5);
+        return dalka(o, 1900, 0.5, 5, 4);
+      },
+      1
+    ],
+    // parní varhany: devět píšťal zahraje krátkou melodii v moll, každý tón si lupne ventilem
+    pistala3: [
+      2,
+      -16,
+      (r, v) => {
+        // [kdy, jak dlouho, tóny]
+        const Q: [number, number, number[]][] = v
+            ? [
+                [0, 0.3, [62, 74]],
+                [0.36, 0.3, [69]],
+                [0.72, 0.3, [70, 65]],
+                [1.08, 0.62, [69, 62]],
+                [1.8, 0.3, [67, 58]],
+                [2.16, 0.3, [65]],
+                [2.52, 0.3, [64, 57]],
+                [2.88, 1.5, [62, 57, 74, 50]]
+              ]
+            : [
+                [0, 0.42, [69, 62]],
+                [0.5, 0.2, [69]],
+                [0.75, 0.42, [74, 65]],
+                [1.25, 0.2, [72]],
+                [1.5, 0.42, [70, 62]],
+                [2.0, 0.2, [69]],
+                [2.25, 0.42, [67, 58]],
+                [2.75, 0.2, [69]],
+                [3.0, 1.6, [62, 65, 69, 50]]
+              ],
+          o = N(5.4);
+        for (const [at, d, M] of Q)
+          for (const m of M) {
+            const f = mtof(m) * (1 + r.f(-0.004, 0.004));
+            let p = r() * TAU;
+            const a0 = Math.floor((at + r.f(0, 0.012)) * S);
+            for (let i = 0; i < (d + 0.3) * S && a0 + i < o.length; i++) {
+              const t = i / S,
+                a = (1 - E(-t / 0.018)) * (t < d ? 1 : E(-(t - d) / 0.045));
+              p += (TAU * f * (1 - 0.05 * E(-t / 0.02) + 0.004 * sin(t * 36 + m))) / S;
+              o[a0 + i] += a * (sin(p) + 0.28 * sin(2 * p) + 0.34 * sin(3 * p) + 0.08 * sin(5 * p)) * (m < 56 ? 0.34 : 0.24);
+            }
+            sum(o, at, d + 0.15, r, [BP(Math.min(5200, f * 4), 1.4, S)], t => (0.35 + E(-t / 0.03)) * (t < d ? 1 : E(-(t - d) / 0.04)), 0.12);
+            thud(o, at + 0.002, 190, 0.012, 0.18);
+          }
+        drive(o, 1.25);
+        return dalka(o, 4200, 0.36, 3.4, 2.6);
+      },
+      1
+    ],
     // brzdy: špalky se rozezpívají, zpívají níž a níž, a nakonec vagony dosednou na sebe
     brzdy: [
       2,

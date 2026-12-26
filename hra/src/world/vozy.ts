@@ -180,7 +180,7 @@ export class Vozy {
       const g = new GB(hash(v.id));
       g.r = rng(hash(v.id));
       AUTA3D[v.t](g, rng(hash(v.id) + 1), { st: v.st, up: v.up, vrak: !!v.vrak, nak: v.nak, on: false, bezKoleji: !!this.E.trat });
-      if (za.length) soupravaZa(g, d.w, za, { on: true });
+      if (za.length) soupravaZa(g, d.w, za, { on: true, up: v.up });
       const m = new THREE.Mesh(g.build(), this.mat);
       m.position.set(p!.x, 0, p!.z);
       m.rotation.y = p!.ry;

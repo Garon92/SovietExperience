@@ -8889,7 +8889,8 @@ export const VENKU: Record<VecVenku, Kresli> = {
       W = 1.36,
       Y0 = 1.24,
       Y1 = 3.32,
-      ba = r.pick(['#7d3f2c', '#6f4433', '#86492f', '#5f5a44']),
+      ba0 = r.pick(['#7d3f2c', '#6f4433', '#86492f', '#5f5a44']),
+      ba = (o as { ba?: string }).ba ?? ba0,
       RA = worn(dk(ba, 0.62), 0.3, { s, rust: '#7a4a32' }),
       chyb = o.broken ? 0.13 : 0.018;
     trat(g, r, 11.8, o);

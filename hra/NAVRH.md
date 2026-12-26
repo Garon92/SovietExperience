@@ -530,3 +530,20 @@ V pasu je záložka **Začátek**. Kromě obyčejného začátku doma jsou tu č
 - **První noc nikdo neumírá.** Kdo padne, probere se o kus dál a pokračuje, i když má zapnuté „smrt je konec“.
 - **Technika.** Data jsou v `src/data/zacatky.ts`, místa v `src/world/mala-zacatky.ts`, průběh v `src/game/zacatky.ts`, okna v `src/ui/zacatky.ts`. Uložený stav je v `S.prolog` a po příchodu domů zmizí. Zkouška `npm run test:zacatky` projde všechny kraje.
 
+
+## 22. Vlastní stroj
+
+**Vlak je cíl pro střední a pozdní hru.** Lokomotiva má devět až jedenáct míst, vozy další tři. Každé má jeden až tři stupně, dohromady 39 dílů. Montuje se v depu, větší práce jen ve městě, které svítí.
+
+| Místo | Co přidá |
+|---|---|
+| Stroj, kola, palivo | rychlost, víc vagonů, menší spotřeba |
+| Předek | pluh, klín a fréza, která uklidí zapadlou trať |
+| Světla, pancíř, zbraně, houkačka | míň přepadení, míň škody, čas navíc u stojícího vlaku |
+| Náklad, skrýš, vysílačka | víc beden, propašované věci, víc cestujících |
+| Topení, odpružení, osvětlení | teplo, míň poruch, dražší jízdenky |
+
+- **Všechno je vidět:** v okně ještě před koupí, v garáži, na nádraží, na mapě tras i za jízdy. Fréza se točí a metá sníh, turbína šlehá, girlandy svítí.
+- **Kabát:** lak, pruh, vzor, ozdoba na čele a jméno na boku, napsané azbukou.
+- **Zvuk se skládá z toho, co na vlaku je.** Pára buší výfuky podle rychlosti, diesel přidává podle plynu, turbína píská, odpružení utiší kola a houkačka má čtyři hlasy.
+- **Ceny:** první stupeň vydělá vlak za den obchodu, druhý za jeden až dva, třetí za pět až sedm. Kompletní souprava stojí kolem 300 000 ₽ a hodně vzácného materiálu.

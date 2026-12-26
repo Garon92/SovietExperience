@@ -465,6 +465,90 @@ export function smyckyKit({ rng, BP, filt, gain, HP, HS, LP, mtof, PK, pink, rin
       for (let k = 0; k < 14; k++) praskot(x, (r() * (n - 400)) | 0, r() * 0.9, 1400, 0.001, r);
       return srovnej(-37, x);
     },
+    // kola na kolejích: hluboké dunění, zpěv oceli a šustění vzduchu pod vagonem
+    v_valeni: () => {
+      const r = rng('valeni'),
+        n = 7 * S,
+        lo = filt(white(n, r), [LP(140, 0.7, S), PK(62, 1.4, 7, S)], true),
+        mi = filt(pink(n, r), [BP(310, 0.8, S), PK(420, 2.5, 6, S)], true),
+        hi = filt(pink(n, r), [BP(2300, 0.5, S)], true),
+        x = N(7.3),
+        a = vln(n, 'va1', [[2, 0.14], [5, 0.12], [11, 0.1], [31, 0.09]]), // prettier-ignore
+        b = vln(n, 'va2', [[1, 0.3], [3, 0.3], [4, 0.2]]); // prettier-ignore
+      gain(0.17 / rms(lo), lo);
+      gain(0.055 / rms(mi), mi);
+      gain(0.016 / rms(hi), hi);
+      for (let i = 0; i < n; i++) {
+        // ocel občas zazpívá v oblouku
+        const z = Math.max(0, b(i) - 0.25);
+        x[i] =
+          lo[i] * (0.85 + a(i)) +
+          mi[i] * (0.8 + a(i)) +
+          hi[i] +
+          z * 0.012 * (sin((TAU * 1171 * i) / S + 2 * sin((TAU * 2 * i) / n)) + 0.6 * sin((TAU * 1743 * i) / S));
+      }
+      for (let k = 0; k < 16; k++) ring(x, (r() * n) | 0, (TAU * r.f(48, 82)) / S, r.f(0.05, 0.16), 0, 60, 0.07 * S);
+      return srovnej(-29, sval(x, n));
+    },
+    // kotel pod parou: sykot ventilu, vaření a občas kapka na plotnu
+    v_kotel: () => {
+      const r = rng('kotelv'),
+        n = 6 * S,
+        s1 = filt(white(n, r), [HP(1800, 0.6, S), LP(6800, 0.6, S)], true),
+        s2 = filt(white(n, r), [BP(420, 1.1, S)], true),
+        s3 = filt(white(n, r), [LP(90, 0.8, S)], true),
+        a = vln(n, 'ko1', [[1, 0.25], [3, 0.2], [7, 0.12]]), // prettier-ignore
+        b = vln(n, 'ko2', [[19, 0.3], [27, 0.3], [41, 0.2]]), // prettier-ignore
+        x = N(6.4);
+      gain(0.045 / rms(s1), s1);
+      gain(0.05 / rms(s2), s2);
+      gain(0.07 / rms(s3), s3);
+      for (let i = 0; i < n; i++) x[i] = s1[i] * Math.max(0.15, 0.6 + a(i)) + s2[i] * Math.max(0, 0.5 + b(i)) + s3[i];
+      for (let k = 0; k < 9; k++) praskot(x, (r() * n) | 0, r.f(0.05, 0.14), r.f(1400, 3200), 0.02, r);
+      return srovnej(-33, filt(sval(x, n), [LP(7000, 0.6, S)], true));
+    },
+    // dvanáct válců na volnoběh: nerovné rány, pod nimi dlouhá vlna skříně
+    v_diesel: () => {
+      const r = rng('dieselv'),
+        n = 5 * S,
+        x = N(5.5),
+        z = N(5.5),
+        P = [1, 0.8, 0.93, 0.74, 0.97, 0.7, 1.04, 0.82, 0.9, 0.77, 0.95, 0.72],
+        sum = filt(pink(n, r), [BP(760, 0.6, S)], true),
+        a = vln(n, 'dv', [[2, 0.12], [3, 0.1], [7, 0.08]]); // prettier-ignore
+      gain(0.03 / rms(sum), sum);
+      // 192 zápalů na smyčku, 38 za vteřinu
+      for (let k = 0; k < 192; k++) {
+        const at = Math.max(0, ((k / 192) * n + r.f(-0.0009, 0.0009) * S) | 0),
+          v = P[k % 12] * r.f(0.92, 1.06);
+        ring(x, at, (TAU * 57) / S, v * 0.9, 0, 50, 0.032 * S);
+        ring(x, at, (TAU * 114) / S, v * 0.6, 0.4, 24, 0.018 * S);
+        ring(x, at, (TAU * 243) / S, v * 0.26, 0.2, 14, 0.009 * S);
+        ring(z, at + 40, (TAU * 890) / S, v * 0.05, 0, 5, 0.004 * S);
+        if (k % 12 === 5) praskot(z, at + 90, 0.07, 1500, 0.004, r);
+      }
+      for (let i = 0; i < n; i++) x[i] = x[i] * (0.9 + a(i)) + z[i] + sum[i];
+      return srovnej(-27, filt(sval(x, n), [LP(3800, 0.7, S), PK(180, 1, 3, S)], true));
+    },
+    // turbína: dva čisté tóny, které spolu lehce zápolí, a vzduch v lopatkách
+    v_turbo: () => {
+      const r = rng('turbo'),
+        n = 4 * S,
+        h = filt(white(n, r), [BP(2900, 1.2, S)], true),
+        v = filt(white(n, r), [BP(900, 0.7, S)], true),
+        a = vln(n, 'tu', [[1, 0.1], [3, 0.12], [13, 0.08]]), // prettier-ignore
+        x = N(4);
+      gain(0.03 / rms(h), h);
+      gain(0.03 / rms(v), v);
+      for (let i = 0; i < n; i++) {
+        const t = i / S;
+        x[i] =
+          (1 + a(i)) * (0.05 * sin(TAU * 1460 * t) + 0.034 * sin(TAU * 1463.5 * t + 1) + 0.018 * sin(TAU * 2920 * t) + 0.024 * sin(TAU * 730 * t)) +
+          h[i] +
+          v[i];
+      }
+      return srovnej(-32, x);
+    },
     // jedoucí náklaďák: motor na dlouhý převod, pérování a plachta
     jizda: () => {
       const r = rng('jizda'),

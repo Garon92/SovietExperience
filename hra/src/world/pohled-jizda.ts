@@ -260,7 +260,7 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
     } else if (AUTA3D[t0])
       sit(t0, 0, (hash(t0) & 255) + 3, g => {
         AUTA3D[t0](g, g.r, { st: o.st ?? 80, up: o.up || [], nak: o.nak ?? 0.5, on: true, bezKoleji: true } as any);
-        if (o.vag?.length) soupravaZa(g, DEF_AUTA[t0].w, o.vag, { on: true });
+        if (o.vag?.length) soupravaZa(g, DEF_AUTA[t0].w, o.vag, { on: true, up: o.up });
       });
     J.add(W);
     // roztočená vrtule je jen lesklý kotouč

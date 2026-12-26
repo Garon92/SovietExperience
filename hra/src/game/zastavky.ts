@@ -7,6 +7,7 @@ import { KRAJ } from '../data/kraje';
 import { misto } from '../data/mista';
 import { DZ, Zast, cenaZast, jeZast, naUseku, usekZ, zastM } from '../data/zastavky';
 import { VAG, VAGONY } from '../data/vagony';
+import { cestU, stupen } from '../data/tuning';
 import { klicTrati, naTrat, naTrati, opraveno, poKolejich, trate, useky, zMist, zatarM } from './koleje';
 import { zapis } from './denik';
 import { domov } from './svet';
@@ -116,9 +117,18 @@ export function denZatarasu(N: string[]) {
       Z.splice(Z.indexOf(q), 1);
       N.push(`Trať ${usekCs(q.k)} zase jede`);
     }
-  // vlaky na trasách před zátarasem čekají
-  for (const t of (S.trasy || []) as { a: string; b: string; auto: string; stoji?: number }[])
+  // vlaky na trasách před zátarasem čekají; kdo má frézu, závěj cestou uklidí
+  for (const t of (S.trasy || []) as { a: string; b: string; auto: string; stoji?: number }[]) {
+    if (Z.length && stupen((S.auta as { id: string; up: string[] }[] | undefined)?.find(a => a.id === t.auto)?.up, 'pluh') > 2) {
+      const q = naTrati(t.a) && naTrati(t.b) ? poKolejich(t.a, t.b, true, 1.6, true) : null;
+      for (const z of [...Z])
+        if (z.t === 'zavej' && q?.L.some((m, i) => i && klicTrati(q.L[i - 1], m) === z.k)) {
+          Z.splice(Z.indexOf(z), 1);
+          N.push(`Fréza prohrabala trať ${usekCs(z.k)}`);
+        }
+    }
     if (Z.length && naTrati(t.a) && naTrati(t.b) && !poKolejich(t.a, t.b) && poKolejich(t.a, t.b, true, 1.6, true)) t.stoji = dayN() + 1;
+  }
   const T = trate(),
     zima = obdobi() === 0;
   if (T.length < 3 || Z.length >= 1 + Math.floor(T.length / 18) || !R.ch(zima ? 0.1 : 0.06)) return;
@@ -288,9 +298,16 @@ export const krajeVelke = () => [...new Set((velka()?.L || []).map(m => MESTO[m]
 // ——— cestující ———
 const MIST: Record<string, number> = { spaci: 6, salonni: 4, jidelni: 0, sluzba: 2 };
 /** Kolik vydělá vlastní vlak na cestujících po opravené trati: lůžka, jídelní vůz a kolik lidí v těch městech je. */
-export function cestujici(vag: string[] | undefined, od: string, kam: string, km: number, lidi: number): { n: number; rub: number; mist: number } {
+export function cestujici(
+  vag: string[] | undefined,
+  od: string,
+  kam: string,
+  km: number,
+  lidi: number,
+  up?: string[]
+): { n: number; rub: number; mist: number } {
   const m = Math.max(0, (vag || []).reduce((a, v) => a + (MIST[v] ?? 0), 0) - lidi),
     zaj = (id: string) => (jeZast(id) ? (stavi(id) ? 2 : 0) : id.includes('~') ? 0 : (MESTO[id.split('#')[0]]?.pop || 1) * 2.5),
     n = zaj(od) && zaj(kam) ? Math.min(m, Math.floor((zaj(od) + zaj(kam)) / 2)) : 0;
-  return { n, mist: m, rub: Math.round(n * km * 0.05 * (vag?.includes('jidelni') ? 1.4 : 1) * (vag?.includes('salonni') ? 1.2 : 1)) };
+  return { n, mist: m, rub: Math.round(n * km * 0.05 * (vag?.includes('jidelni') ? 1.4 : 1) * (vag?.includes('salonni') ? 1.2 : 1) * cestU(up)) };
 }

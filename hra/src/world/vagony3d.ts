@@ -4,6 +4,8 @@ import { hash, rng } from '../core/rng';
 import { VAG, VAG_L } from '../data/vagony';
 import { addProp } from './props';
 import type { VuzO } from './props-venku';
+import { barvaV } from '../data/tuning';
+import { lakVozu, vybavaVozu } from './vlak-vybava';
 /** Rozteč vozů za lokomotivou. */
 export const ROZTEC = VAG_L + 0.75;
 const W = 1.42,
@@ -125,7 +127,7 @@ const svetlej = (c: string) =>
     )
     .join('');
 /** Zavřený vůz se středem v x, koly na zemi. */
-export function vuzZvenku(g: GB, id: string, x: number, o: { on?: boolean } = {}) {
+export function vuzZvenku(g: GB, id: string, x: number, o: { on?: boolean; up?: string[]; i?: number } = {}) {
   const v = VAG[id];
   if (!v) return;
   const s = hash(id + '#' + Math.round(x)) & 1023;
@@ -134,20 +136,36 @@ export function vuzZvenku(g: GB, id: string, x: number, o: { on?: boolean } = {}
   const r0 = g.r;
   g.r = rng(s);
   if (id === 'nakladni') {
-    g.s(VAG_L / 11.1, 1, 1);
-    addProp(g, 'vagon_nakladni', s, { bezKoleji: true } as object);
+    const lak = barvaV(o.up, 'b') && lakVozu(o.up, '', o.i);
+    g.push().s(VAG_L / 11.1, 1, 1);
+    addProp(g, 'vagon_nakladni', s, { bezKoleji: true, ba: lak || undefined } as object);
+    g.pop();
+    vybavaVozu(g, o.up, {
+      L: VAG_L,
+      W: 1.42,
+      okna: [],
+      telo: lak || '#7d3f2c',
+      pruh: '#d2b45a',
+      on: !!o.on,
+      f: x,
+      pas: [1.3, 1.78],
+      dv: VAG_L / 2 - 0.4,
+      nakl: true
+    });
   } else {
     // okna podle toho, kde jsou uvnitř; u dveří a mezi pláty se uhnou
     const okna = [...new Set(v.okna.map(q => Math.max(-4.15, Math.min(4.15, q + 0.5 - VAG_L / 2))))].filter((q, i, L) => !i || q - L[i - 1] > 0.92);
-    const vuz: VuzO = { L: VAG_L, ba: svetlej(v.b[0]), pruh: v.b[1], okna, txt: TXT[id] || '' };
+    const telo = lakVozu(o.up, svetlej(v.b[0]), o.i),
+      vuz: VuzO = { L: VAG_L, ba: telo, pruh: barvaV(o.up, 'p') ?? v.b[1], okna, txt: TXT[id] || '' };
     addProp(g, 'vagon_osobni', s, { bezKoleji: true, on: !!o.on, vuz } as object);
     NAVIC[id]?.(g, (a, y, z, w, h, d, c, j = 0.05, e = 0) => g.at(a, y, z, g => g.box(w, h, d, c, { j, e })), !!o.on);
+    vybavaVozu(g, o.up, { L: VAG_L, W, okna, telo, pruh: v.b[1], on: !!o.on, f: x, pas: [1.2, 1.88], dv: VAG_L / 2 - 0.775 });
   }
   g.r = r0;
   g.pop();
 }
 /** Celá souprava za lokomotivou, která stojí středem v nule a dívá se doprava. Vrátí, kolik metrů za sebou táhne. */
-export function soupravaZa(g: GB, delkaLok: number, vag: string[], o: { on?: boolean } = {}) {
-  vag.forEach((id, i) => vuzZvenku(g, id, -delkaLok / 2 - 0.5 - VAG_L / 2 - i * ROZTEC, o));
+export function soupravaZa(g: GB, delkaLok: number, vag: string[], o: { on?: boolean; up?: string[] } = {}) {
+  vag.forEach((id, i) => vuzZvenku(g, id, -delkaLok / 2 - 0.5 - VAG_L / 2 - i * ROZTEC, { ...o, i }));
   return vag.length * ROZTEC;
 }

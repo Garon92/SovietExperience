@@ -6,8 +6,9 @@ import { audio } from '../audio/audio';
 import { odVlaku } from '../data/mista';
 import { naUseku, opravenaZ, zastM } from './zastavky';
 import { panD } from './pani';
-import { naVlaku } from './souprava';
+import { naVlaku, vlakJa } from './souprava';
 import type { P2 } from '../world/level';
+import { hlasV, houkU, stupen } from '../data/tuning';
 
 /** Kolik minut předem jsou slyšet. */
 const PREDEM = 25;
@@ -28,6 +29,22 @@ export function stojiJak(): { h: number; t: string; zle: boolean } | null {
   const h = (S.t - S.vst!.od) / 60,
     zb = S.vst!.v - S.t;
   return { h, t: zb < PREDEM ? 'někdo jde po kolejích' : h > 3 ? 'už dlouho svítí a kouří' : 'zatím klid', zle: zb < PREDEM };
+}
+let houklV = 0;
+/** Zahoukat. Kdo jde po kolejích ke stojícímu vlaku, ten si to jednou rozmyslí; za jízdy je to jen pro radost. */
+export function zahoukej(G: Hra): boolean {
+  if (performance.now() - houklV < 3800) return false;
+  houklV = performance.now();
+  const a = vlakJa(),
+    n = stupen(a?.up, 'pistala');
+  audio.sfx(hlasV(a?.up), { vol: 0.8 });
+  if (n && uNej() && !S.vst!.p) {
+    S.vst!.p = 1;
+    S.vst!.v += houkU(a!.up) * 60;
+    delete S.vst!.h;
+    G.ui.toast('Ozvěna běží po trati. Kdo tam je, počká', 'sirena', 1);
+  }
+  return true;
 }
 /** Jednou za vteřinu, když hráč u stojícího vlaku je. */
 export function krokStani(G: Hra) {

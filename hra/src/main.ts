@@ -14,6 +14,8 @@ import { jedeVlak, vlakU } from './game/souprava';
 import { zvenku } from './game/vlak-pohled';
 import { vlakVen } from './game/vlak-obraz';
 import { soupravaZa } from './world/vagony3d';
+import { AUTA3D, DEF_AUTA } from './world/auta3d';
+import { fotoLoko, fotoVagonu, fotoVylep } from './ui/vagon3d';
 import { GB } from './render/geo';
 import { Mesh } from 'three';
 import { nastup, vystup } from './game/jizda-vlaku';
@@ -339,9 +341,10 @@ ui.G = G;
     uvolnit,
     oslava,
     stojan,
-    /** souprava zvenku na zkušebním místě, pro fotky */ vystavVagony(V: string[], x: number, z: number) {
+    /** souprava zvenku na zkušebním místě, pro fotky */ vystavVagony(V: string[], x: number, z: number, t = '', up: string[] = []) {
       const g = new GB(3);
-      soupravaZa(g, 0, V, { on: true });
+      if (t) AUTA3D[t](g, g.r, { st: 90, up, nak: 0.6, on: true, bezKoleji: true } as object);
+      soupravaZa(g, t ? DEF_AUTA[t].w : 0, V, { on: true, up });
       const m = new Mesh(g.build(), G.view.pm);
       m.position.set(x, 0, z);
       m.castShadow = m.receiveShadow = true;
@@ -354,6 +357,9 @@ ui.G = G;
       ui.hud();
     },
     vagony,
+    fotoLoko: (t: string, up: string[], st = 90) => fotoLoko({ t, st, up }, G.view.pm),
+    fotoVylep: (t: string, up: string[], z: any, vag: string[] = [], w = 1650, h = 480) => fotoVylep({ t, st: 90, up, vag }, G.view.pm, z, [w, h]),
+    fotoVagonu: (id: string, up: string[], i = 0) => fotoVagonu(id, G.view.pm, up, i),
     // sousední města po kolejích, tratě k nim hned spravené
     kolejeZ: () => {
       const m = odVlaku(S.city);

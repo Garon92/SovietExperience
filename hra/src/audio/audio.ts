@@ -10,6 +10,7 @@ import { Kazeta } from './kazety';
 import { type Kraj, kraj } from './kraje';
 import { Metro, Vez } from './metro';
 import { Okolo, Srdce, type Zdroj } from './okolo';
+import { Vlak, type VlakZ } from './vlak';
 import { type Pocas, Pocasi } from './pocasi';
 import { Combat, House, MapS, Raid, Street, Title, Trade } from './scenes';
 import { FX } from './sfx';
@@ -172,6 +173,9 @@ export type Sfx =
   | 'dal_metro'
   | 'koleje'
   | 'houkani'
+  | 'pistala1'
+  | 'pistala2'
+  | 'pistala3'
   | 'brzdy'
   | 'wind'
   | 'deti'
@@ -354,6 +358,7 @@ let c: AudioContext = null,
   oslava: Oslava = null,
   nebe: Pocasi = null,
   okolo: Okolo = null,
+  vlak: Vlak = null,
   srd: Srdce = null,
   vlny: Vlny = null,
   eter: Eter = null,
@@ -491,10 +496,10 @@ function beat() {
     ztlum(0.9);
   }
   e.tick(AHEAD);
-  for (const x of [nebe, okolo, srd, vlny, eter]) x.tick();
+  for (const x of [nebe, okolo, vlak, srd, vlny, eter]) x.tick();
   uhni();
   if (++uklid % 90 === 0) bank.trim(180, 28 * MB);
-  if (!e.cur && !e.old.length && mluvi < c.currentTime && ![nebe, okolo, srd, vlny, eter].some(x => x.zni)) {
+  if (!e.cur && !e.old.length && mluvi < c.currentTime && ![nebe, okolo, vlak, srd, vlny, eter].some(x => x.zni)) {
     if (++idle > 60) {
       clearInterval(timer);
       timer = 0;
@@ -625,7 +630,7 @@ const zaZdi = (tl: number) => {
   return f;
 };
 /** Pohled dovnitř pro dílnu. */
-export const peek = () => ({ e, c, now, timer, klic, nos, nebe, okolo, srd, vlny, eter, par, ticho, ustup });
+export const peek = () => ({ e, c, now, timer, klic, nos, nebe, okolo, vlak, srd, vlny, eter, par, ticho, ustup });
 
 export const audio = {
   ready: false,
@@ -645,6 +650,7 @@ export const audio = {
       nebe.set(pocas);
       nebe.pes(stekaji);
       okolo = new Okolo(e);
+      vlak = new Vlak(e);
       srd = new Srdce(e);
       vlny = new Vlny(e);
       eter = new Eter(e, vlny);
@@ -838,6 +844,12 @@ export const audio = {
     if (!e || !audio.ready) return;
     if (L.length) wake();
     okolo.set(L);
+  },
+  /** Vlastní vlak, když v něm hráč je nebo na něj kouká. Volat klidně každý snímek, `null` ho nechá odjet. */
+  vlak(o: VlakZ | null) {
+    if (!e || !audio.ready) return;
+    if (o) wake();
+    vlak.set(o);
   },
   /** Psi v dálce: false je umlčí (něco se blíží), true je po chvíli zase pustí. */
   psi(on: boolean) {

@@ -12,6 +12,7 @@ import { ITEMS, Item } from '../data/items';
 import { ZBOZI, ZB, ZBI, koho, OTRESY, objem } from '../data/zbozi';
 import { AUT } from '../data/auta';
 import { VAG } from '../data/vagony';
+import { korbaU } from '../data/tuning';
 import type { City } from '../core/state';
 import {
   maJm,
@@ -219,7 +220,7 @@ export interface Auto {
 export const autaTu = (mesto = S.city): Auto[] => ((S.auta || []) as Auto[]).filter(a => a.kde === mesto && !a.trasa && !a.vrak);
 /** Kolik beden přidají vagony. */
 export const bednyVag = (a: Auto) => (a.vag || []).reduce((n, v) => n + (VAG[v]?.bedny || 0), 0);
-export const kapacita = (a: Auto) => (AUT[a.t].bedny * (a.up.includes('korba') ? 1.33 : 1) + bednyVag(a)) * korbaV(AUT[a.t].kudy);
+export const kapacita = (a: Auto) => (AUT[a.t].bedny * korbaU(a.up) + bednyVag(a)) * korbaV(AUT[a.t].kudy);
 export const naplneno = (L: St[]) => L.reduce((a, s) => a + objem(s.i) * s.n, 0);
 /** Počet beden slovy: 9 beden, 1 bedna, 4,5 bedny. */
 export const beden = (v: number) => {

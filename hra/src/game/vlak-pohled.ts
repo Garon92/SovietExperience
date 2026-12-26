@@ -3,6 +3,7 @@ import type { Game } from './game';
 import { S, clamp } from '../core/state';
 import { audio } from '../audio/audio';
 import { AUT } from '../data/auta';
+import { hlasV, upV } from '../data/tuning';
 import { VAG_L } from '../data/vagony';
 import { jizda } from '../world/pohled-jizda';
 import { jeviste } from '../world/jeviste';
@@ -64,7 +65,7 @@ export function zvenku(G: Game, dlouho = DLOUHO): boolean {
     try {
       J = jizda(G, {
         auto: a.t,
-        up: a.up,
+        up: upV(a),
         st: a.st,
         nak: clamp(vezeCo(a) / (AUT[a.t].bedny || 1), 0, 1),
         vag: a.vag,
@@ -103,14 +104,14 @@ export function zvenku(G: Game, dlouho = DLOUHO): boolean {
       if (t > dlouho) konec();
     };
   });
-  audio.sfx('houkani', { vol: 0.35 });
+  audio.sfx(hlasV(a.up), { vol: 0.35 });
   return true;
 }
 /** Nová souprava se při prvním odjezdu ukáže celá. */
 export function ukazSoupravu(G: Game) {
   const a = vlakJa();
   if (!a) return;
-  const k = a.t + (a.vag || []).join();
+  const k = a.t + (a.vag || []).join() + a.up.join();
   if (a.ukaz === k) return;
   a.ukaz = k;
   setTimeout(() => jedeVlak() && S && zvenku(G, 13), 2600);

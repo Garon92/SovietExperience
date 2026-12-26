@@ -12,6 +12,7 @@ import { uNastupiste } from '../game/nadrazi';
 import { domov } from '../game/svet';
 import { audio } from '../audio/audio';
 import { ic, im, autoIm, dni } from './kit';
+import { mojeIm } from './vagon3d';
 import { T } from './rozhovor';
 
 export const NADCSS = `
@@ -216,7 +217,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false) {
                 .join(', ')
             : AUT[a!.t].t),
         c.rych as any
-      )}>${autoIm(a!.t)}<b>${O.autoJm(a!)}</b><small class="${ne ? 'z' : ''}">${ne || dal.join(' · ') || `${c.km} km`}</small><em>${c.ne ? '' : jizda(c.den)}</em></button>`;
+      )}>${mojeIm(a!, G.view.pm)}<b>${O.autoJm(a!)}</b><small class="${ne ? 'z' : ''}">${ne || dal.join(' · ') || `${c.km} km`}</small><em>${c.ne ? '' : jizda(c.den)}</em></button>`;
     }).join('')}</div>`;
   };
   const bok = () => {

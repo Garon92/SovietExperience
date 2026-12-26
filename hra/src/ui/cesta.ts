@@ -5,6 +5,7 @@ import type { WorldMap } from '../map/worldmap';
 import { S, clamp, dayN, sviti } from '../core/state';
 import { R } from '../core/rng';
 import { AUT } from '../data/auta';
+import { hlasV, upV } from '../data/tuning';
 import { KRAJ } from '../data/kraje';
 import { misto, jeMale, kMestu, hlasMista } from '../data/mista';
 import { audio } from '../audio/audio';
@@ -108,7 +109,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
     try {
       J = jizda(G as any, {
         auto: cim,
-        up: c.auto?.up,
+        up: c.auto && upV(c.auto),
         st: c.auto?.st,
         nak: c.auto ? clamp((c.auto.nak?.length || 0) / 12) : 0,
         vag: c.auto?.vag,
@@ -143,7 +144,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
   const sit = async (v: { s: any; k: any } | null) => {
       if (!v || !zije()) return;
       if (J) J.kde.stoji = true;
-      audio.sfx(kudy === 'koleje' ? 'houkani' : kudy === 'silnice' ? 'brzdy' : 'horn', { vol: 0.3 });
+      audio.sfx(kudy === 'koleje' ? hlasV(c.auto?.up) : kudy === 'silnice' ? 'brzdy' : 'horn', { vol: 0.3 });
       // napřed je vidět, že se zastavilo, a pak proč
       await cekej(J ? 620 : 120);
       const r = zije() ? await prihoda(ui as any, e, v, 'cesta') : {};

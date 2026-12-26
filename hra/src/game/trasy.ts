@@ -7,6 +7,7 @@ import { R } from '../core/rng';
 import { misto, jeMale, kMestu } from '../data/mista';
 import { AUT, poKoleji } from '../data/auta';
 import { ZB, ZBI, ZBOZI, objem } from '../data/zbozi';
+import { ranaU, stupen, usporaU } from '../data/tuning';
 import { Auto, autoJm, kapacita, naplneno, svaz, znama, prirazka, znakKvality, cz, beden, cenaKoupe } from './obchod';
 import { denK, kPrevozu, skladV, volnoV } from './dvory';
 import { denneJen, odeberJen, zasobaJen } from './jentady';
@@ -301,14 +302,12 @@ function jedDen(t: Jizda, W: Dvojice, j: { km: number; v: number }, a: Vuz, ujel
 const palivoZa = (a: Auto, cena = 1) => {
   const d = AUT[a.t];
   return (km: number) =>
-    d.pali
-      ? (km / 100) * d.pali[1] * (a.up.includes('nadrz') ? 0.67 : 1) * naftaV() * palivoV() * it(d.pali[0]).val * (it(d.pali[0]).zb ? cena : 1)
-      : 0;
+    d.pali ? (km / 100) * d.pali[1] * usporaU(a.up) * naftaV() * palivoV() * it(d.pali[0]).val * (it(d.pali[0]).zb ? cena : 1) : 0;
 };
 /** Šance, že auto za den jízdy přepadnou: podle kraje, ceny nákladu, stráže a světla. A jestli se ubrání. */
 const riziko = (j: Jede, cena: number, straz: number) =>
   clamp((j.neb / 100) * Math.min(1, j.v / j.km) * (0.5 + Math.min(1, cena / 1500)) * Math.pow(0.62, straz) * 0.55, 0, 0.4);
-const ubrani = (a: Auto, straz: number) => 0.18 + straz * 0.24 + (a.up.includes('kulomet') ? 0.25 : 0);
+const ubrani = (a: Auto, straz: number) => 0.18 + straz * 0.24 + [0, 0.25, 0.35, 0.45][stupen(a.up, 'kulomet')];
 /** Kolik stojí spravit auto o tolik procent. */
 const oprava = (a: Auto, st: number) => st * 0.4 * Math.sqrt(AUT[a.t].cena / 100);
 const opotrebi = (t: { a: string; b: string }, km: number) => (km / 100) * (stavCest(t.a, t.b) === 'sucho' ? 0.35 : 0.5);
@@ -662,7 +661,7 @@ function prepadena(t: Trasa, a: Auto, N: string[]) {
     ubr = R.ch(ubrani(a, t.straz));
   stat('prepadene');
   if (ubr) return void N.push(`${u}: přepadení odraženo`);
-  a.st = Math.max(4, a.st - (a.up.includes('pancir') ? 9 : 22));
+  a.st = Math.max(4, a.st - (stupen(a.up, 'pancir') ? 18 * ranaU(a.up) : 22));
   if (t.nak?.length) {
     // ztráta má vždycky důvod, a tím i radu, co s tím
     N.push(

@@ -97,7 +97,8 @@ import type { Job } from '../core/state';
 import { nalodeni, tikVlak, vystup } from './jizda-vlaku';
 import { krokStani } from './stojan';
 import { denVanice, krokVanice } from './vanice';
-import { jedeVlak, maVagon, naVlaku } from './souprava';
+import { jedeVlak, maVagon, naVlaku, vlakJa } from './souprava';
+import { stupen, zivotU } from '../data/tuning';
 export interface Goal {
   id: string;
   cs: string;
@@ -524,7 +525,7 @@ export class Hra extends Dvur {
   jump(id: string, n: number, sam = false) {
     const me = this.me,
       P: P2[] = naVlaku() ? nalodeni(this, n) : [];
-    if (naVlaku() && maVagon('radio')) sam = true;
+    if (naVlaku() && (maVagon('radio') || (tma() > 0.5 && stupen(vlakJa()?.up, 'svetla') > 2))) sam = true;
     for (let r = 1; r < 6 && P.length < n; r++)
       for (let a = -r; a <= r; a++)
         for (let b = -r; b <= r; b++)
@@ -543,7 +544,7 @@ export class Hra extends Dvur {
       const u = this.foe(id, g + ':' + i, p, this.units, me.y, 'zly', P.length);
       u.angry = true;
       // kulomet v okně obranného vozu je přivítal už venku
-      if (naVlaku() && maVagon('obranny')) u.hp = Math.max(1, Math.round(u.hp * 0.7));
+      if (naVlaku()) u.hp = Math.max(1, Math.round(u.hp * (maVagon('obranny') ? 0.7 : 1) * zivotU(vlakJa()?.up)));
     });
     this.look2();
     this.fight(sam);
@@ -1545,7 +1546,7 @@ export class Hra extends Dvur {
     denVysilani(this, N);
     denVztahu(this);
     // ve spacím voze se vyspí každý
-    if (maVagon('spaci')) for (const q of S.parta) q.mood = Math.min(3, q.mood + 0.4);
+    if (maVagon('spaci')) for (const q of S.parta) q.mood = Math.min(3, q.mood + 0.4 + (stupen(vlakJa()?.up, 'kamna') > 2 ? 0.3 : 0));
     // co se přes noc změnilo, je ráno z okna vidět
     if (jineObdobi(this.city) && this.floor) this.prekresli();
     if (svolaniObchodnici(c) && !S.stats.svolani) {

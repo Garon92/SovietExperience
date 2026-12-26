@@ -6,6 +6,7 @@ import { mn } from '../core/rod';
 import { hash, rng } from '../core/rng';
 import { ITEMS } from '../data/items';
 import { AUT } from '../data/auta';
+import { hlasV } from '../data/tuning';
 import { ZBOZI } from '../data/zbozi';
 import { misto } from '../data/mista';
 import * as D from '../game/doprava';
@@ -15,6 +16,7 @@ import { mujSklad, skladV } from '../game/dvory';
 import { jenProRidice, zasobaJen } from '../game/jentady';
 import { audio } from '../audio/audio';
 import { autoIm, dni, el, ic, im, por } from './kit';
+import { mojeIm } from './vagon3d';
 import { T } from './rozhovor';
 
 export const TRASACSS = `
@@ -216,7 +218,7 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
           ? `<b class="d">${ic(kudy === 'koleje' ? 'kolej' : 'shield')}klid</b>`
           : `<b class="${o.neb > 9 ? 'z' : ''}">${ic('bandita')}${Math.max(1, Math.round(o.neb))} % za den</b>`
       }</div>
-      ${veze(o.tam, 'kam', 't', tam)}${veze(o.zpet, 'zpet', 'z', zpet)}<div class="trvz">${autoIm(a.t)}</div></div>
+      ${veze(o.tam, 'kam', 't', tam)}${veze(o.zpet, 'zpet', 'z', zpet)}<div class="trvz">${mojeIm(a, G.view.pm)}</div></div>
     ${
       vozy.length > 1
         ? `<div class="ra"><span>čím</span><div class="vy">${vozy
@@ -226,7 +228,7 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
               return `<button class="voz ${q === a ? 'on' : ''}" data-voz="${q.id}" ${T(O.autoJm(q), '', [
                 ['uveze', Math.round(O.kapacita(q)) + ' beden'],
                 ['stav', Math.round(q.st) + ' %']
-              ])}>${autoIm(q.t)}<b>${O.autoJm(q)}</b><small class="${t.ne || t.stare === undefined ? '' : t.den < 0 ? 'z' : 'd'}">${t.ne ? 'nejede' : t.stare === undefined ? Math.round(O.kapacita(q)) + ' beden' : rub(t.den * 7)}</small></button>`;
+              ])}>${mojeIm(q, G.view.pm)}<b>${O.autoJm(q)}</b><small class="${t.ne || t.stare === undefined ? '' : t.den < 0 ? 'z' : 'd'}">${t.ne ? 'nejede' : t.stare === undefined ? Math.round(O.kapacita(q)) + ' beden' : rub(t.den * 7)}</small></button>`;
             })
             .join('')}</div></div>`
         : ''
@@ -294,7 +296,7 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
       const L = odhady(a),
         r = TR.zalozTrasu(G as any, a, x, y, tam, zpet, straz < 0 || straz >= L.length ? nej(L) : straz, K, rid);
       if (r !== 'ok') return ui.toast(r, 'karavana', -1);
-      audio.sfx(AUT[a.t].kudy === 'koleje' ? 'houkani' : AUT[a.t].kudy === 'voda' ? 'horn' : 'klakson');
+      audio.sfx(AUT[a.t].kudy === 'koleje' ? hlasV(a.up) : AUT[a.t].kudy === 'voda' ? 'horn' : 'klakson');
       ui.toast(`${misto(x)!.cs} – ${misto(y)!.cs}: trasa jede`, 'karavana', 1);
       G.save();
       zavri();

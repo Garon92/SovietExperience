@@ -4,12 +4,16 @@ import { GB } from '../render/geo';
 import { WU } from '../render/materials';
 import { hash, rng } from '../core/rng';
 import { AUTA3D, DEF_AUTA } from '../world/auta3d';
-import { ROZTEC, vuzZvenku } from '../world/vagony3d';
+import { ROZTEC, soupravaZa, vuzZvenku } from '../world/vagony3d';
+import { kolejnice } from '../world/krajina';
+import { stupen, upV } from '../data/tuning';
+import { AUT, poKoleji } from '../data/auta';
+import { autoIm } from './kit';
 
 /** Kolik metrů na výšku je v obrázku a kolik bodů má metr. */
 export const VYSKA = 6.6;
 const BILA = WU.uMask.value;
-const PX = 46,
+const PX = 60,
   pamet = new Map<string, string>();
 let r: THREE.WebGLRenderer | null = null,
   sc: THREE.Scene,
@@ -32,21 +36,37 @@ function zaloz() {
   sc.add(kl, pr, sp, new THREE.HemisphereLight(0x9fb4c4, 0x3b3026, 1.9));
 }
 /** Vyfotí jeden vůz. `m` je jeho délka i s mezerou, takže se obrázky dají klást těsně za sebe. */
-function foto(klic: string, m: number, mat: THREE.Material, postav: (g: GB) => void): string {
+const foto = (klic: string, m: number, mat: THREE.Material, postav: (g: GB) => void, posun = 0): string =>
+  vyfot(klic, Math.round(m * PX), Math.round(VYSKA * PX), mat, postav, () => {
+    Object.assign(cam, { left: -m / 2 + posun, right: m / 2 + posun, top: VYSKA / 2, bottom: -VYSKA / 2 });
+    cam.position.set(0, VYSKA / 2 - 0.35 + 4.4, 30);
+    cam.lookAt(0, VYSKA / 2 - 0.35, 0);
+    cam.updateProjectionMatrix();
+    return cam;
+  });
+function vyfot(
+  klic: string,
+  w: number,
+  h: number,
+  mat: THREE.Material,
+  postav: (g: GB) => void,
+  kamera: () => THREE.Camera,
+  dalsi?: () => THREE.Object3D
+): string {
   const je = pamet.get(klic);
   if (je) return je;
+  // zkoušení barev nadělá obrázků hodně, nejstarší se zahodí
+  if (pamet.size > 220) for (const k of [...pamet.keys()].slice(0, 60)) pamet.delete(k);
   try {
     if (!r) zaloz();
     const g = new GB(hash(klic) & 1023);
     g.r = rng(hash(klic) & 1023);
     postav(g);
-    const q = new THREE.Mesh(g.build(), mat);
+    const q: THREE.Object3D = new THREE.Group().add(new THREE.Mesh(g.build(), mat));
+    if (dalsi) q.add(dalsi());
     sc.add(q);
-    r!.setSize(Math.round(m * PX), Math.round(VYSKA * PX), false);
-    Object.assign(cam, { left: -m / 2, right: m / 2, top: VYSKA / 2, bottom: -VYSKA / 2 });
-    cam.position.set(0, VYSKA / 2 - 0.35 + 4.4, 30);
-    cam.lookAt(0, VYSKA / 2 - 0.35, 0);
-    cam.updateProjectionMatrix();
+    r!.setSize(w, h, false);
+    const cam = kamera();
     // město nesmí obrázek ztmavit tím, co v něm hráč ještě nezná
     const s = [WU.uSnow.value, WU.uWet.value, WU.uMask.value] as const,
       i = WU.uMaskInfo.value.clone(),
@@ -62,7 +82,7 @@ function foto(klic: string, m: number, mat: THREE.Material, postav: (g: GB) => v
     WU.uMaskInfo.value.copy(i);
     WU.uP.value.copy(z);
     sc.remove(q);
-    q.geometry.dispose();
+    q.traverse((x: any) => x.geometry?.dispose());
     pamet.set(klic, r!.domElement.toDataURL('image/webp', 0.9));
   } catch (x) {
     console.warn('obrázek vlaku', x);
@@ -77,9 +97,85 @@ function foto(klic: string, m: number, mat: THREE.Material, postav: (g: GB) => v
   }, 4000);
   return pamet.get(klic)!;
 }
-export const fotoVagonu = (id: string, mat: THREE.Material) => foto('v:' + id, ROZTEC, mat, g => vuzZvenku(g, id, 0, { on: true }));
-export const delkaLoko = (t: string) => (DEF_AUTA[t]?.w || 10) + 0.8;
-export const fotoLoko = (a: { t: string; st: number; up: string[] }, mat: THREE.Material) =>
-  foto(`l:${a.t}:${Math.round(a.st / 20)}:${a.up.join()}`, delkaLoko(a.t), mat, g =>
-    AUTA3D[a.t](g, g.r, { st: a.st, up: a.up, nak: 0.6, on: true, bezKoleji: true } as any)
+/** `i` = kolikátý v soupravě: vzor na bocích pak jde plynule z vozu na vůz. */
+export const fotoVagonu = (id: string, mat: THREE.Material, up: string[] = [], i = 0) => {
+  const V = up.filter(u => /^(kamna|odpr|osv|[bpv]:)/.test(u));
+  return foto(
+    `v:${id}:${V.length ? i + V.join() : ''}`,
+    ROZTEC,
+    mat,
+    g => (g.push().t(i * ROZTEC, 0, 0), vuzZvenku(g, id, -i * ROZTEC, { on: true, up: V, i }), g.pop())
   );
+};
+/** Klín a fréza trčí dopředu, obrázek je o ně delší. */
+const predek = (t: string, up?: string[]) => [0, 0, 1.6, 2][stupen(up, 'pluh')] * (t === 'motorova' ? 0.6 : 1);
+export const delkaLoko = (t: string, up?: string[]) => (DEF_AUTA[t]?.w || 10) + 0.8 + predek(t, up);
+export const fotoLoko = (a: { t: string; st: number; up: string[] }, mat: THREE.Material) =>
+  foto(
+    `l:${a.t}:${Math.round(a.st / 20)}:${a.up.join()}`,
+    delkaLoko(a.t, a.up),
+    mat,
+    g => AUTA3D[a.t](g, g.r, { st: a.st, up: a.up, nak: 0.6, on: true, bezKoleji: true } as any),
+    predek(a.t, a.up) / 2
+  );
+/** Odkud se na vylepšovaný vlak kouká: celý stroj, jen předek, vozy za ním, nebo jedna ozdoba. */
+export type Zaber = 'lok' | 'celo' | 'zad' | 'vuz' | 'oz';
+/** Velký obrázek do okna vylepšování: vlak stojí na koleji, zepředu z boku. `px` = šířka a výška v bodech. */
+export function fotoVylep(a: { t: string; st: number; up: string[]; vag?: string[] }, mat: THREE.Material, zb: Zaber, px: [number, number]): string {
+  const w = DEF_AUTA[a.t].w,
+    fx = w / 2,
+    maly = a.t === 'motorova',
+    m = maly ? 0.55 : 1,
+    V = zb === 'oz' ? [] : (a.vag?.length ? a.vag : zb === 'vuz' ? ['sluzba'] : []).slice(0, 3),
+    Z: Record<Zaber, [number[], number[], number]> = {
+      lok: [[fx + 8 * m, 7.4 * m + 0.6, 20 * m], [fx - 10.2 * m, 1.75, 0], maly ? 27 : 25],
+      celo: [[fx + 11 * m, 4.6 * m + 0.4, 9.4 * m], [fx - 2.6 * m, 1.9 * m + 0.2, 0], 24],
+      zad: [[-fx + 8 * m, 7.6 * m + 0.6, 17 * m], [-fx + 6.5 * m, 1.9, 0], 26],
+      vuz: [[-fx - 0.5, 6.4, 19], [-fx - 9.5, 1.75, 0], 24],
+      oz: [[fx + 6.5 * m, 3.4 * m + 0.4, 4.4 * m], [fx - 2 * m, a.t === 'motorova' ? 1.34 : 2.1, 0], 17]
+    };
+  return vyfot(
+    `h:${zb}:${a.t}:${Math.round(a.st / 20)}:${V.join()}:${a.up.join()}:${px.join()}`,
+    px[0],
+    px[1],
+    mat,
+    g => {
+      AUTA3D[a.t](g, g.r, { st: a.st, up: a.up, nak: 0.6, on: true, bezKoleji: true } as any);
+      if (V.length) soupravaZa(g, w, V, { on: true, up: a.up });
+    },
+    () => {
+      // na úzkém displeji se obraz odtáhne, ať se vlak vejde na šířku
+      const c = new THREE.PerspectiveCamera(Z[zb][2] * Math.max(1, Math.min(2.2, 2.5 / (px[0] / px[1]))), px[0] / px[1], 0.5, 120);
+      c.position.fromArray(Z[zb][0]);
+      c.lookAt(new THREE.Vector3().fromArray(Z[zb][1]));
+      return c;
+    },
+    () => kolejnice(-fx - 36, fx + 14, 0)
+  );
+}
+
+/** Vlastní auto nebo stroj tak, jak zrovna vypadá: s barvou, jménem a vším, co je na něm přidělané. Na pozadí okna, poměr stran 1,6. */
+export function fotoMoje(a: { t: string; st: number; up: string[] }, mat: THREE.Material): string {
+  const { w, h } = DEF_AUTA[a.t],
+    kol = poKoleji(a.t),
+    d = w * (kol ? 0.74 : 0.7) + 1.9;
+  return vyfot(
+    `m:${a.t}:${Math.round(a.st / 20)}:${a.up.join()}`,
+    640,
+    400,
+    mat,
+    g => AUTA3D[a.t](g, g.r, { st: a.st, up: a.up, nak: 0.6, on: true, bezKoleji: true } as any),
+    () => {
+      const c = new THREE.PerspectiveCamera(26, 1.6, 0.5, 160);
+      c.position.set(d * 0.95, d * 0.62 + h * 0.4, d * 1.12);
+      c.lookAt(kol ? w * 0.05 : w * 0.02, h * 0.4, 0);
+      return c;
+    },
+    kol ? () => kolejnice(-w / 2 - 0.4, w / 2 + 0.4, 0) : undefined
+  );
+}
+/** Obrázek vlastního auta do okna; dokud na něm nic není, stačí ten společný. */
+export const mojeIm = (a: { t: string; st: number; up: string[]; jm?: string }, mat: THREE.Material): string =>
+  /silnice|koleje/.test(AUT[a.t].kudy) && upV(a).length
+    ? `<img class="aim" style="background:none;object-fit:contain" src="${fotoMoje({ ...a, up: upV(a) }, mat)}" alt="">`
+    : autoIm(a.t);
