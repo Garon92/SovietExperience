@@ -116,6 +116,7 @@ Surf surf(int tri,vec2 bc,vec3 rd,vec3 P,bool det){
   if(m6.w>0.||m7.w>0.)cv=1.-vis(P+No*.002,cosH(No,r.zw),.13,false).x;
   if(m8.w>0.){float k=scr(pl2(q,ln)*3.4)*m8.w*(.4+.6*n3);s.alb=mix(s.alb,m7.rgb,k*.8);s.rough=mix(s.rough,.5,k*.5);N=normalize(N+T*k*.25);}
   if(m6.x>0.){float pw=1.13-m6.x*.42+.2*smoothstep(.74,.5,m6.x),k=max(ed*smoothstep(1.02-m6.x,1.14-m6.x,n2*.7+.45),smoothstep(pw,pw+.03,n2*.5+n3*.62));s.alb=mix(s.alb,m7.rgb*(.75+.5*v2),k);s.metal=mix(s.metal,m6.z,k);s.rough=mix(s.rough,m6.y,k);s.coat*=1.-k;}
+  if(mD.w>0.){gB=true;gN=No;vec4 r2=rnd();float R=.035+.03*mD.w,k=1.-vis(P-No*.002,cosH(-No,r2.xy),R,false).x,k2=1.-vis(P-No*.002,cosH(-No,r2.zw),R,false).x;gB=false;k=mD.w>1.?mix(k*k2,max(k,k2),min(1.,mD.w-1.)):k*k2*mD.w;s.alb=mix(s.alb,m7.rgb,k);s.metal=mix(s.metal,1.,k);s.rough=mix(s.rough,m6.y,k);s.coat*=1.-k;}
   if(m7.w>0.){float ru=m7.w,gr=nrm(fbm(q*24.,3)),x=n3*.42+n2*.46+gr*.12+cv*.2+ed*.1,k=smoothstep(1.-ru,1.09-ru,x);vec3 rc=mix(vec3(.040,.018,.011),vec3(.150,.060,.026),gr);rc=mix(rc,vec3(.022,.012,.009),smoothstep(1.16-ru,1.42-ru,x)*.75);s.alb=mix(s.alb,rc,k);s.metal*=1.-k;s.rough=mix(s.rough,.93,k);s.coat*=1.-k;float e=.012;float h0=fbm(q*30.,2);N=normalize(N-k*.35*(T*(fbm((q+qT*e)*30.,2)-h0)+B*(fbm((q+qB*e)*30.,2)-h0))/.36);}
   if(m6.w>0.){float k=m6.w*clamp(cv*(.35+.9*n2)+smoothstep(.62,1.,n3)*.42*(.4+.6*v2),0.,1.);s.alb=mix(s.alb,m8.rgb,k*.85);s.rough=mix(s.rough,.85,k*.7);s.coat*=1.-k*.7;s.metal*=1.-k*.75;}
  }

@@ -27,6 +27,7 @@ export type Mt = {
   wc?: string;
   wr?: number;
   wm?: number; // odřené hrany
+  le?: number; // kovový lem po hranách, barva a lesk z wc a wr
   d?: number;
   dc?: string;
   ru?: number;
@@ -98,7 +99,7 @@ export function packMats(ms: Mt[], layer: (c: HTMLCanvasElement) => number) {
         m.b2 ?? 0,
         m.bs2 ?? 60,
         m.ba2 ?? 0.15,
-        0
+        m.le ?? 0
       ],
       i * MW * 4
     );

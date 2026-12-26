@@ -59,6 +59,10 @@ Verze 1.3 a 1.2 přinesly dveře v každém bytě, denní režim lidí, zraněno
 | **Náklad** | každé kilo navíc zpomalí jen o trochu, žádný skok |
 | **Plynulost** | paměť po hodinách hraní neroste |
 
+## Co přidala verze 2.2
+
+Lepší věci jsou vidět. Každý kus výbavy má pět podob, od rzi a záplat po černý kov se zlatým kováním, a stejně vypadá na obrázku, na postavě i v ruce.
+
 ## Jak to do sebe zapadá
 
 ![Schéma: světlo uprostřed, kolem továrna, obchod, kraje, frakce, lidé, postava a domy](plan/propojeni.jpg)

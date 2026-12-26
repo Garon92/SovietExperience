@@ -865,8 +865,11 @@ function style(l: Required<Look>) {
     vest: l.vest,
     fem: l.female,
     fat: round(l.fat * 5) / 5,
-    cb: l.col.body ?? cb,
-    ch: l.col.head ?? (head === 'kapuce' ? (l.col.body ?? cb) : ch || hair),
+    cb: stupBarva(l.col.body ?? cb, l.stup?.telo),
+    ch:
+      head === 'nic'
+        ? (l.col.head ?? hair)
+        : stupBarva(l.col.head ?? (head === 'kapuce' ? (l.col.body ?? cb) : ch || hair), head === 'kapuce' ? l.stup?.telo : l.stup?.hlava),
     cl: l.col.legs ?? (l.body === 'oblek' || l.body === 'monterky' || l.body === 'maskac' ? (l.col.body ?? cb) : lg),
     sk: l.col.skin ?? ['#bd8f70', '#b28466', '#c39b7e', '#a57a5e'][floor(a * 4)],
     hair: l.col.vlasy ?? hair,
@@ -1161,6 +1164,23 @@ function hull(S: Sty) {
   return { pt, row, fold, y0, C, R };
 }
 const dark = (h: string, k: number) => '#' + tc.set(h).multiplyScalar(k).getHexString();
+/** K čemu barva kusu s úrovní táhne: přimíchaná barva, kolik jí a násobek sytosti. Stejná řada jako obrázky věcí (tools/kiln/items/jakost.ts). */
+const STUPNICE: ([string, number, number] | undefined)[] = [
+    ['#827862', 0.34, 0.6],
+    undefined,
+    ['#2b566f', 0.46, 1.3],
+    ['#3d2852', 0.68, 1.2],
+    ['#1c191a', 0.82, 1]
+  ],
+  hsl = { h: 0, s: 0, l: 0 },
+  tcs = new THREE.Color();
+/** Barva látky, kůže či kovu podle toho, jak dobrý kus to je; bez stupně zůstane, jaká je. */
+const stupBarva = (h: string, q?: number) => {
+  const d = q == null ? undefined : STUPNICE[q];
+  if (!d) return h;
+  tc.set(h).lerp(tcs.set(d[0]), d[1]).getHSL(hsl);
+  return '#' + tc.setHSL(hsl.h, Math.min(1, hsl.s * d[2]), hsl.l).getHexString();
+};
 /** Hladká křivka danými body, v = 0..1. */
 const curve = (P: number[][]) => {
   const n = P.length - 1;
@@ -1554,7 +1574,10 @@ function buildHuman(S: Sty, det: number) {
   const bare = S.body === 'natelnik',
     zv = C.zv ?? 0,
     lem = S.body === 'chalat' ? (S.ak ?? '#c9a13e') : S.body === 'maskac' ? dark(cb, 0.8) : dark(cb, 0.66),
-    glove = bare || S.body === 'zupan' || S.body === 'svetr' || !S.ruk ? '' : S.body === 'oblek' ? '#2e3230' : ['#5a4433', '#5d6457', '#46464a'][S.v];
+    glove =
+      bare || S.body === 'zupan' || S.body === 'svetr' || !S.ruk
+        ? ''
+        : stupBarva(S.body === 'oblek' ? '#2e3230' : ['#5a4433', '#5d6457', '#46464a'][S.v], S.stup?.ruce);
   for (const s of [-1, 1]) {
     const O = shP(s),
       d = arD(s),
@@ -1758,15 +1781,18 @@ function buildHuman(S: Sty, det: number) {
         uv: (p, u, v) => [u * 0.5, p.y]
       }
     );
-    const bc = val
-        ? ['#857c6d', '#5c5650', '#6d6458'][S.v]
-        : pyj
-          ? ['#7a3634', '#46566c', '#6b563c'][S.v]
-          : hol
-            ? ['#3b4a42', '#31353b', '#5b4a30'][S.v]
-            : bo === 'boty'
-              ? '#38302a'
-              : ['#4a382b', '#3a342e', '#54412f'][S.v],
+    const bc = stupBarva(
+        val
+          ? ['#857c6d', '#5c5650', '#6d6458'][S.v]
+          : pyj
+            ? ['#7a3634', '#46566c', '#6b563c'][S.v]
+            : hol
+              ? ['#3b4a42', '#31353b', '#5b4a30'][S.v]
+              : bo === 'boty'
+                ? '#38302a'
+                : ['#4a382b', '#3a342e', '#54412f'][S.v],
+        S.stup?.nohy
+      ),
       bm = val ? WO : pyj ? PD : hol ? RU : LE;
     const F = val
         ? [
@@ -1904,7 +1930,7 @@ function buildHuman(S: Sty, det: number) {
   else if (S.pack) buildPack(g, S, D, H);
   if (S.vest === 'plat') plat(g, S, D, H, uvC);
   else if (S.vest) {
-    const vc = '#6a7054';
+    const vc = stupBarva('#6a7054', S.stup?.vesta);
     g.surf(
       (u, v, q) => {
         H.pt((u - 0.5) * 2 * PI, lerp(1.0, 1.4, v), 0.014 + 0.012 * sin(clamp(v) * PI), q);
@@ -2761,7 +2787,7 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
   }
 }
 function buildPack(g: SB, S: Sty, D: (n: number) => number, H: ReturnType<typeof hull>) {
-  const c = ['#75714f', '#626c4d', '#80704f'][S.v],
+  const c = stupBarva(['#75714f', '#626c4d', '#80704f'][S.v], S.stup?.zada),
     back = H.row(1.22),
     z0 = -(back[2] - back[3]) - 0.012,
     bag = (cx: number, cy: number, cz: number, a: number, h: number, b: number, col: string, nu: number, nv: number, e = 0.42) =>
@@ -5436,7 +5462,7 @@ export const LOOKS: Record<string, Look> = {
 };
 
 // společná stavebnice pro actors2.ts
-export { SB, V3, ss, gs, n3, f3, lin, mixc, mul, tone, dark, curve, tab, trim, gun };
+export { stupBarva, SB, V3, ss, gs, n3, f3, lin, mixc, mul, tone, dark, curve, tab, trim, gun };
 export { wT, wC, wN, wA, wL, HC, HR, PEL, SPI, CHE, HEA, URA, ULA, THR, THL, SKI, SKJ, HIPX, shP, arD, AA, CUT };
 export { RX, RY, RZ, RP, RW, RR, RS, HX, HY, HZ, HP, HW, HRo, SP, SW, SR, CP, CW, CR, NP, NW, NR, NS, AR, AL, LR, LL, LG, JW, TW, TU, ANY };
 export { kf, n1, set, stand, hold, gait, paw, HUMAN, TOOL };

@@ -339,7 +339,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
       d.style.cssText = st;
       d.dataset.s = k;
       d.dataset.tt = t;
-      d.innerHTML = s ? im(s.i) : `<div class="g">${ic(i)}</div>`;
+      d.innerHTML = s ? imK(s) : `<div class="g">${ic(i)}</div>`;
       F.append(d);
     }
     const ted = cisla(),
@@ -557,7 +557,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
       if (Math.hypot(ev.clientX - tah.x, ev.clientY - tah.y) < 7) return;
       tah.g = document.createElement('div');
       tah.g.className = 'vyt';
-      tah.g.innerHTML = im(tah.s.i);
+      tah.g.innerHTML = imK(tah.s);
       ui.root.append(tah.g);
       tah.od.classList.add('tah');
       ui.tip?.hide();

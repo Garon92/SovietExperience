@@ -3,7 +3,7 @@
 // Na nejvyšší úrovni jsou schválně jenom funkce a typy: oba soubory se odkazují navzájem a hodnoty se smí číst až za běhu.
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../core/rng';
-import { SB, V3, ss, gs, n3, f3, lin, mixc, mul, tone, dark, curve, tab, gun, LATKY } from './actors';
+import { stupBarva, SB, V3, ss, gs, n3, f3, lin, mixc, mul, tone, dark, curve, tab, gun, LATKY } from './actors';
 import { RX, RY, RZ, RP, RR, HX, HY, HZ, HP, HW, HRo, SP, SW, SR, CP, CW, CR, NP, NW, NR, NS, AR, AL, LR, LL, LG, JW, TW, TU, ANY } from './actors';
 import { kf, n1, set, stand, paw, HUMAN, Pose, Ctx, Sty, Dim, Anim, Look } from './actors';
 import { wT, wC, wN, wA, wL, HC, PEL, SPI, CHE, HEA, URA, ULA, THR, THL, HIPX, shP, arD, AA, CUT } from './actors';
@@ -1673,9 +1673,9 @@ export function telo2(o: Telo) {
 /** Vesta ze svařených ocelových plátů. */
 export function plat(g: SB, S: Sty, D: (n: number) => number, H: any, uvC: any) {
   const { ME, LE } = LATKY,
-    c0 = lin('#6a7270'),
+    c0 = lin(stupBarva('#6a7270', S.stup?.vesta)),
     rez = lin('#7a4526'),
-    kraj = lin('#a3aaa6'),
+    kraj = lin((S.stup?.vesta ?? 0) > 3 ? '#d9a040' : '#a3aaa6'),
     mez = (x: number, n: number) => (x < 1 ? x * 0.05 : x > n - 1 ? 1 - 0.05 * (n - x) : lerp(0.05, 0.95, (x - 1) / (n - 2))),
     kus = (t0: number, t1: number, y0: number, y1: number, off: number, nu: number, nv: number, k = 1) =>
       g.surf(
@@ -1767,7 +1767,7 @@ export function plat(g: SB, S: Sty, D: (n: number) => number, H: any, uvC: any) 
 /** Krosna: velký batoh na trubkovém rámu, pod ním srolovaná karimatka. */
 export function krosna(g: SB, S: Sty, D: (n: number) => number, H: any) {
   const { WO, LE, ME, PL, FU } = LATKY,
-    c = ['#a5532f', '#5d7048', '#41648c'][S.v],
+    c = stupBarva(['#a5532f', '#5d7048', '#41648c'][S.v], S.stup?.zada),
     km = ['#4f9090', '#c09437', '#b04a2a'][S.v],
     al = '#c2c7c2',
     back = H.row(1.22),

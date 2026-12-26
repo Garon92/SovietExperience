@@ -5,7 +5,7 @@ import { odkudJe } from '../data/odkud';
 import type { Ui } from './ui';
 import { S, St, it, clamp, jeZam, has } from '../core/state';
 import { ITEMS, QN } from '../data/items';
-import { ic, im, itm } from './kit';
+import { ic, im, imK, itm } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
 import { MISTA, Misto, RECEPTY, Recept, RECM, VENKU_BERE } from '../data/kraft';
@@ -256,20 +256,20 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
         pod.length > 1
           ? `<button class="bt hrm ${jist === 'pod' ? 'r' : ''}" data-hrom="pod" ${T('Rozebrat podřadné', 'Běžné kusy bez úprav, které jsou horší než to, co nosíš. Zamčené nechá být.', [['kusů', pod.length]])}>${ic('recycle')}${jist === 'pod' ? 'Opravdu?' : 'Podřadné'} <small>${pod.length}</small></button>`
           : ''
-      }${V.map((x, i) => `<button class="vb ${x === s ? 'on' : ''}" data-v="${i}"><span class="it q${x.q || 0}">${im(x.i)}</span><span><b>${it(x).cs}</b><div class="op">${jakost(x)}</div></span>${Object.values(S.eq).includes(x) ? `<i class="nasv">${ic('body')}</i>` : ''}</button>`).join('')}</div><div class="ob"><div class="vkr pp"><h3>${a.cs}<small>${s.jm ? JM[s.jm].t : (QN[s.q || 0] || '') + (s.o ? ` · opotřebení ${Math.round(s.o)} %` : '')}</small></h3><svg class="ca" viewBox="0 0 100 100" preserveAspectRatio="none" stroke="#6b2418" stroke-width="1.4" fill="none">${[
+      }${V.map((x, i) => `<button class="vb ${x === s ? 'on' : ''}" data-v="${i}"><span class="it q${x.q || 0}">${imK(x)}</span><span><b>${it(x).cs}</b><div class="op">${jakost(x)}</div></span>${Object.values(S.eq).includes(x) ? `<i class="nasv">${ic('body')}</i>` : ''}</button>`).join('')}</div><div class="ob"><div class="vkr pp"><h3>${a.cs}<small>${s.jm ? JM[s.jm].t : (QN[s.q || 0] || '') + (s.o ? ` · opotřebení ${Math.round(s.o)} %` : '')}</small></h3><svg class="ca" viewBox="0 0 100 100" preserveAspectRatio="none" stroke="#6b2418" stroke-width="1.4" fill="none">${[
         [30, 30, 43, 42],
         [70, 30, 58, 40],
         [30, 80, 42, 62],
         [70, 80, 57, 60]
       ]
         .map(q => `<path vector-effect="non-scaling-stroke" d="M${q[0]} ${q[1]}L${q[2]} ${q[3]}"/>`)
-        .join('')}</svg><div class="vel">${im(s.i)}</div>${P.map((x, j) => {
+        .join('')}</svg><div class="vel">${imK(s)}</div>${P.map((x, j) => {
         const [l, t] = XY[j],
           m = X[j];
         return `<button class="dl ${rezim === 'dil' && j === dil ? 'on' : ''}" data-d="${j}" style="${l > 0 ? `left:${l}px` : `right:16px`};${t > 0 ? `top:${t}px` : `bottom:16px`}"><span class="it s">${im(ITEMS[m] ? m : 'latka')}</span><span><small>${x.cs}</small><b>${ITEMS[m]?.cs || ''}</b><i>${x.k}</i></span></button>`;
       }).join(
         ''
-      )}</div><div class="su pp">${suroviny}</div></div><div class="de"><div class="nz"><div class="it q${s.q || 0}">${im(s.i)}</div><div><b>${a.cs}</b><small>${nove === s ? 'jak je teď' : 'jaká bude'}</small></div></div>${radky(a, b)}<small style="font:15px 'PT Mono';color:#b3a67f">úpravy ${(s.up || []).length} z ${mist}</small><div class="mo">${[
+      )}</div><div class="su pp">${suroviny}</div></div><div class="de"><div class="nz"><div class="it q${s.q || 0}">${imK(s)}</div><div><b>${a.cs}</b><small>${nove === s ? 'jak je teď' : 'jaká bude'}</small></div></div>${radky(a, b)}<small style="font:15px 'PT Mono';color:#b3a67f">úpravy ${(s.up || []).length} z ${mist}</small><div class="mo">${[
         0, 1, 2
       ]
         .map(j => {

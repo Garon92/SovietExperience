@@ -95,7 +95,7 @@ export function boj(ui: Ui, on: boolean) {
       zas = d?.ammo ? has(S.inv, d.ammo) : 0,
       // nabito v zbrani / u sebe, stejně jako mimo boj
       n = d?.mag ? `${F.nabito(w!)}/${zas}` : '';
-    return `<div class="sl q${w?.q || 0} ${S.hold === s ? 'on' : ''}" data-a="w${i + 1}">${w ? im(w.i) : `<div class="g">${ic('fist')}</div>`}<span class="k">${d ? d.ap : 3}</span>${d?.ammo ? `<span class="n ${(d.mag ? F.nabito(w!) : zas) ? '' : 'red'}">${n || zas}</span>` : ''}${w?.o ? `<span class="ot"><i class="${w.o > 55 ? 'zl' : ''}" style="width:${100 - w.o}%"></i></span>` : ''}</div>`;
+    return `<div class="sl q${w?.q || 0} ${S.hold === s ? 'on' : ''}" data-a="w${i + 1}">${w ? imK(w) : `<div class="g">${ic('fist')}</div>`}<span class="k">${d ? d.ap : 3}</span>${d?.ammo ? `<span class="n ${(d.mag ? F.nabito(w!) : zas) ? '' : 'red'}">${n || zas}</span>` : ''}${w?.o ? `<span class="ot"><i class="${w.o > 55 ? 'zl' : ''}" style="width:${100 - w.o}%"></i></span>` : ''}</div>`;
   };
   const karta = (u: Unit, i: number) => {
     const c = F.my ? F.chance(u) : 0,

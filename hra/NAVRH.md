@@ -1,6 +1,6 @@
 # SovietExperience: podrobná pravidla
 
-Jak funguje hotová hra, verze 2.1. Krátký přehled s obrázky je v [PLAN.md](../PLAN.md). Příhody, jedinečná místa a pojmenované věci tu schválně nejsou, ať na ně hráč narazí až ve hře.
+Jak funguje hotová hra, verze 2.2. Krátký přehled s obrázky je v [PLAN.md](../PLAN.md). Příhody, jedinečná místa a pojmenované věci tu schválně nejsou, ať na ně hráč narazí až ve hře.
 
 ## 1. Páteř
 
@@ -207,6 +207,7 @@ Jmenovitě znáš partu, sousedy a ty, které potkáš za hlasem:
 - **Čtyři místa na materiál a tři na úpravy.** Každý materiál má pevnost, váhu, mráz a vodivost. Z uralské oceli a ze šrotu vznikne jiná hlaveň, ne jen horší.
 - **Opotřebení:** věc se nerozpadne, jen začne selhávat. Oprava ukáže, na čem je.
 - **Batoh se srovná jedním tlačítkem.** U věci si nastavíš, kolik jí chceš nosit, zbytek jde do skladu. Zamčená věc se neprodá, nerozebere ani nezahodí. Batoh i sklad jdou filtrovat podle úrovně věci.
+- **Lepší věc je vidět.** Každý kus výbavy má pět podob: rez a záplaty, obyčejný kus, vyleštěná ocel, tmavý kov se stříbrnými hranami a černý kov se zlatým kováním. Stejně vypadá na obrázku, na postavě i v ruce, a platí to i pro soupeře: podle šatů se pozná, na koho si dát pozor.
 - **Odložit se dá kdekoli.** Mimo domov je vedle batohu místo „Odložit tady“, u cizí skříně tlačítko „Dát sem něco“. Nic se neztratí: místo je na plánu města i na kartě města na velké mapě a nikdo ho nevybere.
 - **Náklad zpomaluje plynule.** Do meze nic, nad ní každé kilo o kousek; běh vyprchá do 160 % meze, dvojnásobek bere 45 % rychlosti.
 - **Bonusy dávají obě zbraně.** Jen to, co patří k ráně (síla, přesnost, kritický zásah, hluk), platí pro tu v ruce.

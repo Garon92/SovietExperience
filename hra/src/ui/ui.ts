@@ -57,7 +57,7 @@ import {
 } from '../core/state';
 import { RULES, FOES, PNAMES, PORTRAITS, SPOTREBICE } from '../data/rules';
 import { boj, bojCmd } from './boj';
-import { el, ic, im, itm, score, por, porCss, small, setBetter, asset, U, vw, vh, obr } from './kit';
+import { el, ic, im, imK, itm, score, por, porCss, small, setBetter, asset, U, vw, vh, obr } from './kit';
 import { hrnec } from './hrnec';
 import { audio } from '../audio/audio';
 import { rng, hash, lerp } from '../core/rng';
@@ -194,7 +194,11 @@ export class Ui extends Panels implements UI {
       if (t) this.cmd(t.dataset.a!, t);
     });
     // arch věcí je na proměnnou v CSS moc dlouhý (mez 2 MB), proto vlastní pravidlo
-    document.head.append(Object.assign(document.createElement('style'), { textContent: `.im{background-image:url(${asset('items.webp')})}` }));
+    document.head.append(
+      Object.assign(document.createElement('style'), {
+        textContent: `.im{background-image:url(${asset('items.webp')})}.im.imu{background-image:url(${asset('urovne.webp')})}`
+      })
+    );
     document.documentElement.style.setProperty('--por', `url(${asset('portraits.webp')})`);
     document.documentElement.style.setProperty('--lide', `url(${asset('lide.webp')})`);
     document.head.append(
@@ -473,7 +477,7 @@ export class Ui extends Panels implements UI {
             z = d?.mag ? w!.z || 0 : 0,
             u = d?.ammo ? has(S.inv, d.ammo) : 0;
           // nabito v zbrani / u sebe
-          return `<div class="sl q${w?.q || 0} ${S.hold === s ? 'on' : ''}" data-a="w${i + 1}">${w ? im(w.i) : `<div class="g">${ic('fist')}</div>`}${d?.ammo ? `<span class="n" style="${z + u ? '' : 'color:var(--zle)'}">${d.mag ? z + '/' : ''}${u}</span>` : ''}</div>`;
+          return `<div class="sl q${w?.q || 0} ${S.hold === s ? 'on' : ''}" data-a="w${i + 1}">${w ? imK(w) : `<div class="g">${ic('fist')}</div>`}${d?.ammo ? `<span class="n" style="${z + u ? '' : 'color:var(--zle)'}">${d.mag ? z + '/' : ''}${u}</span>` : ''}</div>`;
         })
         .join('')
     );

@@ -19,7 +19,7 @@ const r = await esbuild.build({
   legalComments: 'none'
 });
 const A = {};
-for (const f of ['items.webp', 'portraits.webp', 'lide.webp', 'auta.webp']) {
+for (const f of ['items.webp', 'urovne.webp', 'portraits.webp', 'lide.webp', 'auta.webp']) {
   const p = R + '/assets/' + f;
   if (fs.existsSync(p)) A[f] = 'data:image/webp;base64,' + fs.readFileSync(p).toString('base64');
   else console.warn('chybí', f);

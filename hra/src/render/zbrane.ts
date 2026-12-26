@@ -277,8 +277,8 @@ export function ozdob(g: SB, h: string, z: Zbr) {
     }
   }
   const rez = lin('#7a4526'),
-    ocel = lin(J ? J.ko : ['#7a6a5a', '#8d9498', '#a9b2b6', '#4a4f55', '#2e3238'][q]),
-    dub = lin(J?.dr || ['#7d6f5c', '#7a5634', '#6b3f22', '#4a2a1a', '#2c1d16'][q]);
+    ocel = lin(J ? J.ko : ['#7a6a5a', '#8d9498', '#a9b6be', '#45405a', '#221f1d'][q]),
+    dub = lin(J?.dr || ['#7d6f5c', '#7a5634', '#8a4420', '#5e1c22', '#2a1610'][q]);
   prebarvi(
     g,
     n,
@@ -321,7 +321,7 @@ export function ozdob(g: SB, h: string, z: Zbr) {
   if (q === 1 && !J) omot('#4a3020', LE, 6, 0.004, 0.012);
   if (q >= 2 || J) {
     omot(J ? '#2a1d16' : q > 2 ? '#2f2119' : '#5b3a24', LE, 7, 0.004, 0.01);
-    for (const t of S.kr) prsten(t, R0 + 0.001, J ? J.sv : mt.kov, 0.009);
+    for (const t of S.kr) prsten(t, R0 + 0.001, J ? J.sv : q > 3 ? '#f0a93a' : q > 2 ? '#e6dff0' : mt.kov, 0.009);
     // stuha v barvách kraje: dva cípy od kroužku
     const t = S.kr[0],
       c1 = J?.stuha || mt.a,

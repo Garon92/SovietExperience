@@ -63,6 +63,13 @@ const base = ['kit.ts', 'mat.ts', 'mats.ts', 'glsl.ts', 'pt.ts', 'bvh.ts'].map(r
   cell = id => `${CELLS}/${id}.png`;
 const miss = IDS.filter(id => !blk[id]);
 if (miss.length) console.log('bez zdroje:', miss.join(' '));
+// --podepis = dlaždice platí dál, jen se změnil společný základ, který je nemění
+if (opt.podepis) {
+  for (const id of IDS) if (blk[id] && done[id]) done[id] = sig(id);
+  fs.writeFileSync(MF, JSON.stringify(done));
+  console.log('podepsáno', IDS.length);
+  process.exit(0);
+}
 const todo = want.length ? want : opt.atlas ? [] : IDS.filter(id => blk[id] && (opt.force || done[id] !== sig(id) || !fs.existsSync(cell(id))));
 // zavírání Chromu umí narazit na ještě nedopsaný dočasný profil (ENOTEMPTY); to nesmí shodit pálení
 const shut = async p => {

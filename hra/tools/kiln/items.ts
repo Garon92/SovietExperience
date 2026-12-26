@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Kiln } from './items/pt';
 import { I, IDS } from './items/reg';
+import { jakost } from './items/jakost';
 import './items/vse'; // seznam píše items.mjs podle toho, co ve složce je
 
 const FF = '/node_modules/@fontsource/',
@@ -41,13 +42,15 @@ async function boot() {
 }
 const ready = boot();
 /** Vypálí jeden předmět, uloží dlaždici (a na přání velký náhled). */
-async function fire(id: string, o: { spp?: number; big?: boolean } = {}) {
+async function fire(id: string, o: { spp?: number; big?: boolean; q?: number } = {}) {
   await ready;
   const t = performance.now(),
     it = I[id](),
     tb = performance.now() - t,
-    r = kiln.render(it.g, it.v, Math.round((o.spp ?? 28) * ((it.v as any).q ?? 1)), o.big);
-  await post(`.tmp/items/cells/${id}.png`, await png(r.cell));
+    kam = o.q == null ? id : `q${o.q}/${id}`;
+  if (o.q != null) jakost(it.g, o.q);
+  const r = kiln.render(it.g, it.v, Math.round((o.spp ?? 28) * ((it.v as any).q ?? 1)), o.big);
+  await post(`.tmp/items/cells/${kam}.png`, await png(r.cell));
   if (r.big) await post(`.tmp/items/big/${id}.png`, await png(r.big));
   return `${id} ${r.tris}△ stavba ${tb | 0} ms, BVH ${r.ms[0]}, světlo ${r.ms[1]}, malba ${r.ms[2]}`;
 }

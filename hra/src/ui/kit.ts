@@ -1,7 +1,7 @@
 // Stavební kostky rozhraní: písma, ikony, obrázky věcí, portréty.
 import { AUT, AUTA } from '../data/auta';
 import { IC } from './icons.gen';
-import { ORDER, QN, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
+import { ITEMS, ORDER, QN, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import { MOD, Mod } from '../data/rules';
 import { S, St, it, jeZam, mod, temp } from '../core/state';
 import { POV } from '../data/postava';
@@ -47,8 +47,23 @@ export const im = (id: string) => {
     y = Math.floor(k / IW);
   return `<div class="im" data-i="${id}" style="background-size:${IW * 100}% ${IH * 100}%;background-position:${(x / (IW - 1)) * 100}% ${(y / (IH - 1)) * 100}%"></div>`;
 };
-/** Obrázek konkrétního kusu: na kotlíku s jídlem je vidět, z čeho je. */
+// atlas úrovní (tools/kiln/urovne.mjs): pět kusů výbavy na řádek, každý ve čtyřech úrovních vedle sebe
+const VYB = ORDER.filter(i => ITEMS[i].slot),
+  UR: Record<number, number> = { 0: 0, 2: 1, 3: 2, 4: 3 },
+  UW = 20,
+  UH = Math.ceil(VYB.length / 5);
+/** Výbava vypadá podle úrovně: od rzi a záplat po černý kov se zlatým kováním. Obyčejný dobrý kus je v hlavním atlasu. */
+const imQ = (id: string, q: number) => {
+  const k = VYB.indexOf(id),
+    l = UR[q];
+  if (k < 0 || l === undefined || !A['urovne.webp']) return im(id);
+  const x = (k % 5) * 4 + l,
+    y = Math.floor(k / 5);
+  return `<div class="im imu u${q}" data-i="${id}" style="background-size:${UW * 100}% ${UH * 100}%;background-position:${(x / (UW - 1)) * 100}% ${(y / (UH - 1)) * 100}%"></div>`;
+};
+/** Obrázek konkrétního kusu: výbava podle úrovně, na kotlíku s jídlem je vidět, z čeho je. */
 export const imK = (s: St) => {
+  if (it(s).slot) return imQ(s.i, s.q || 0);
   const h = s.i === 'esus' && s.u ? hlavniSur(s.u[0]) : null;
   return im(s.i) + (h ? `<span class="zc">${im(h)}</span>` : '');
 };
