@@ -52,7 +52,9 @@ export class Unit {
   /** dluží hráči podle směnky; zaplatí, až prohraje */ dluh = 0;
   /** domovní řád silného soupeře; zn = hráč ho už zná */ rad?: string;
   zn = false;
-  /** co chystá na příští tah (hráč to vidí a může uhnout) */ plan?: { t: 'hod' | 'mir'; x: number; z: number };
+  /** co chystá na příští tah (hráč to vidí a může uhnout) */ plan?: { t: 'hod' | 'mir' | 'skok'; x: number; z: number };
+  /** kolik ran mu ještě zbývá, než bude přebíjet */ ran?: number;
+  /** co hráči sebral z batohu */ lup?: St;
   uteka = false;
   /** běží se schovat; tady stál, než to začalo */ kryt?: P2;
   /** pomáhá jen na jeden boj nebo nájezd */ docasny = false;

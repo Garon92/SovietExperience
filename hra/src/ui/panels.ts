@@ -1,4 +1,7 @@
 // Velká okna: batoh a postava, domov, rozhovor, obchod na vahách, mapa, nová úroveň, ranní zprávy.
+import { bodyUtulna, jdeZaridit, utulno } from '../game/zarid';
+import { STUPNE_UTULNA } from '../data/nabytek';
+import { mista } from '../game/obyvatele';
 import { uvodTicho } from '../game/uvod';
 import { hlasTady } from '../game/hlasy';
 import { jeNapeti } from '../game/neklid';
@@ -22,6 +25,7 @@ import { halaOkno, vyzkumOkno } from './tovarna';
 import { T as TT } from './rozhovor';
 import { ITEMS, Slot, Cat } from '../data/items';
 import { ATTR, Attr, MOD, PERKS, STATIONS, MYRULES, TRAIT } from '../data/rules';
+import { drz } from './drz';
 import { dni, el, ic, im, itm, por, pct, zamek, prazdno, coChybi } from './kit';
 import { audio } from '../audio/audio';
 import { R } from '../core/rng';
@@ -259,8 +263,11 @@ export class Panels {
           ji = jedlici(c).length + Math.ceil(snedi(c));
         let b = '';
         if (!dom && tab !== 'parta') b = this.bezDomova();
-        else if (tab === 'stavba')
-          b = `<div class="gd scr">${STATIONS.map(s => {
+        else if (tab === 'stavba') {
+          const u = utulno(c),
+            smi = jdeZaridit(G as any),
+            byt = `<div class="dk byt"><span class="utl" ${TT('Útulno', 'V útulném bytě se líp vyspíš a parta je veselejší. Přidej nábytek, který tu ještě není.', [['teď', String(bodyUtulna(c))]])}>${ic('home')}<b>${STUPNE_UTULNA[u][1]}</b></span><button class="bt ${smi ? 'g' : ''}" data-zar="1" ${smi ? TT('Zařídit byt', 'Přenes nábytek, kam chceš, nebo vyrob nový.') : 'disabled ' + TT('Zařídit byt', 'Jde to jen ve vlastním bytě.')}>${ic('gauc')}Zařídit byt <kbd>Z</kbd></button></div>`;
+          b = `${byt}<div class="gd scr">${STATIONS.map(s => {
             const l = c.stations[s.id] || 0,
               k = G.cenaStanice(s.id),
               po = !l && !!G.zaklad(s.id),
@@ -275,14 +282,14 @@ export class Panels {
                     ? coChybi(i => G.count(i), k)
                     : '';
             return `<div class="cd pp"><h3>${ic(s.ic)}${s.cs}<span class="lv">${[1, 2, 3].map(i => `<i class="${l >= i ? 'f' : ''}"></i>`).join('')}</span></h3><p>${k ? (l ? 'Dál: ' : '') + s.fx[l] : s.fx[2]}</p>${po ? `<p class="kdes tu">${ic('check')}v bytě už stojí, stačí ho spravit</p>` : ''}${
-              l ? `<p class="kdes ${tu ? 'tu' : ''}">${ic(tu ? 'check' : 'dest')}${tu ? 'stojí tady' : kde}</p>` : ''
+              l ? `<p class="kdes ${tu ? 'tu' : ''}">${ic(tu ? 'check' : 'kam')}${tu ? 'stojí tady' : kde}</p>` : ''
             }${this.stavStanice(s.id, l)}${k ? this.cost(k) : ''}<div class="ac3">${
               k
                 ? `<button class="bt ${ne ? '' : 'g'}" data-b="${s.id}" ${ne ? 'disabled ' + TT(l ? 'Vylepšit' : 'Postavit', ne) : ''}>${ic('hammer')}${l ? 'Vylepšit' : po ? 'Zprovoznit' : 'Postavit'}</button>`
                 : ''
             }${sem ? `<button class="bt" data-pre="${s.id}" ${TT('Přestěhovat sem', 'Hodina práce, neztratí se nic.', [['teď stojí', kde]])}>${ic('hand')}Přestěhovat sem</button>` : ''}</div></div>`;
           }).join('')}</div>`;
-        else b = '<div class="tabh"></div>';
+        } else b = '<div class="tabh"></div>';
         const hr = G.hrozba();
         e.innerHTML = `<div style="display:flex;gap:14px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><h2>${ic('home').replace('class="i"', 'class="i" style="display:inline-block;vertical-align:-3px"')} DOMOV</h2>${
           !dom
@@ -345,6 +352,7 @@ export class Panels {
         if (await G.build(id)) this.toast(STATIONS.find(s => s.id === id)!.cs + ': hotovo', 'hammer', 1);
         return;
       }
+      if (q('[data-zar]')) return (this as any).cmd('zarid');
       if ((x = q('[data-mapa]'))) return this.map('zeme', x.dataset.mapa);
       if (q('[data-domu]')) {
         this.close();
@@ -368,7 +376,7 @@ export class Panels {
       d ? 'Bude z toho osada. Povede ji správce a po tobě nebude nic chtít.' : 'Vejdi do prázdného bytu a klikni na žárovku.'
     }</p>${this.cost(G.flatCost())}${d ? r('door', 'Vejdi do prázdného bytu a klikni na žárovku') : ''}</div>${
       d
-        ? `<div class="cd pp"><h3>${ic('home')}${misto(d.id)?.cs || ''}</h3>${r('dest', Math.round(kmM(S.city, d.id)) + ' km odsud')}${r('people', 'bydlí tam lidí: ' + (d.lidi || 0))}<div class="ac3"><button class="bt" data-mapa="${d.id}">${ic('map')}Ukázat na mapě</button></div></div>`
+        ? `<div class="cd pp"><h3>${ic('home')}${misto(d.id)?.cs || ''}</h3>${r('kam', Math.round(kmM(S.city, d.id)) + ' km odsud')}${r('people', 'bydlí tam lidí: ' + (d.lidi || 0))}<div class="ac3"><button class="bt" data-mapa="${d.id}">${ic('map')}Ukázat na mapě</button></div></div>`
         : ''
     }</div>`;
   }
@@ -386,6 +394,12 @@ export class Panels {
           (h ? `, palivo na ${h > 72 ? dni(Math.floor(h / 24)) : Math.round(h) + ' h'}` : ', chybí dřevo nebo uhlí'),
         !h
       );
+    }
+    if (id === 'palanda') {
+      const m = mista(G.c),
+        v = Math.max(0, m - (G.c.lidi || 0));
+      // kde se to projeví: sám hráč vidí jen palandu u sebe
+      return x(ic('people') + (m ? `spí na nich lidé v opravených domech, volných míst ${v}` : 'začnou platit, až opravíš první dům'), !m);
     }
     if (id === 'generator')
       return x(ic('bolt') + (proud(G.c) > 1 ? 'běží' : 'stojí') + `, benzín ${G.count('kanystr')}, kanystr na ${NADRZ} dny`, proud(G.c) === 1);
@@ -558,6 +572,28 @@ export class Panels {
           q.append(el(`<i class="hdn ${r > 1.08 ? 'up' : r < 0.8 ? 'dn' : ''}">${w1 < 10 ? w1.toFixed(1).replace('.', ',') : Math.round(w1)}</i>`));
         });
     };
+    // pravé tlačítko dělá totéž co klik; když ho hráč drží, kusy jedou samy
+    drz(e, ev => {
+      const k = ((ev.target as HTMLElement).closest('.it[data-k]') as HTMLElement)?.dataset.k,
+        L = k && ('ax'.includes(k[0]) ? A : B),
+        s = L && L[+k!.slice(1)];
+      if (!s) return null;
+      if (k![0] === 'a' && jeZam(s)) return () => (this.toast('Je to zamčené. Odemkneš v batohu', 'zamek', -1), 0);
+      const M = 'ax'.includes(k![0]) ? my : his,
+        tam = 'ab'.includes(k![0]);
+      this.tip?.hide();
+      return n => {
+        const ma = M.get(s) || 0,
+          m = Math.min(n, tam ? s.n - ma : ma);
+        if (m < 1) return 0;
+        if (tam || ma > m) M.set(s, ma + (tam ? m : -m));
+        else M.delete(s);
+        audio.sfx('scale', { vol: 0.4 });
+        draw();
+        return m;
+      };
+    });
+    e.addEventListener('contextmenu', ev => ev.preventDefault());
     e.addEventListener('click', ev => {
       ev.stopPropagation();
       const t = ev.target as HTMLElement,

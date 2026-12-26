@@ -480,7 +480,7 @@ export const STATIONS: Station[] = [
     cs: 'Palandy',
     ic: 'bed',
     prop: 'palanda',
-    fx: ['+3 lidi', '+7 lidí', '+12 lidí'],
+    fx: ['místo pro 3 lidi navíc', 'druhá palanda, místo pro 7 lidí', 'třetí palanda, místo pro 12 lidí'],
     cost: [
       [
         ['prkna', 4],

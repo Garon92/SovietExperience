@@ -141,7 +141,7 @@ export class Ukazatel {
     const ui = this.ui,
       G = ui.G;
     if (!this.p) return;
-    if (!G.me || G.lock || G.scena || ui.cur || ui.st.on || (G.mode !== 'volno' && G.mode !== 'boj')) {
+    if (!G.me || G.lock || G.scena || ui.cur || ui.st.on || ui.zar.on || (G.mode !== 'volno' && G.mode !== 'boj')) {
       if (this.klic || this.o.visible) this.zhasni();
       return;
     }

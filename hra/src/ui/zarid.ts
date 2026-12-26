@@ -1,0 +1,459 @@
+// Zařídit byt: klik zvedne kus nábytku, myš ho nese, R otočí, další klik ho postaví. Dole komora a co jde vyrobit.
+import * as THREE from 'three';
+import type { Ui } from './ui';
+import type { Hra } from '../game/base';
+import { audio } from '../audio/audio';
+import { clamp, it } from '../core/state';
+import { E_WALL } from '../world/level';
+import { GB } from '../render/geo';
+import { NASTENNE } from '../world/najemnici';
+import { PROPS, addProp, type PropKind } from '../world/props';
+import { odZdi, type Put } from '../world/interior';
+import { fotak } from '../world/yardview';
+import { STUPNE_UTULNA, UTULNE, VYROBIT, cenaKusu } from '../data/nabytek';
+import {
+  bodyUtulna,
+  doKomory,
+  doKomoryNe,
+  jdeZaridit,
+  mojeByty,
+  podMysi,
+  poloz,
+  priprav,
+  stanicePutu,
+  utulno,
+  vratNaMisto,
+  zKomory,
+  zvedni,
+  type VRuce
+} from '../game/zarid';
+import { T } from './rozhovor';
+import { coChybi, el, ic, im } from './kit';
+const PIC: Record<string, string> = {};
+const STRANY = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+const V = new THREE.Vector3();
+export class Zarid {
+  on = false;
+  pan: [number, number] = [0, 0];
+  private e!: HTMLElement;
+  /** co drží */ private v: VRuce | null = null;
+  private r = 0;
+  /** otočil hráč kus sám? Dokud ne, natáčí se zády ke zdi */ private sam = false;
+  private mys: [number, number] | null = null;
+  private pod: Put | null = null;
+  private duch = new THREE.Group();
+  private gk = '';
+  private mat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.8 });
+  private mriz: THREE.LineSegments | null = null;
+  private tah: { x: number; y: number; ox: number; oy: number; m: boolean; p: boolean } | null = null;
+  private misto: { x: number; z: number; ok: boolean } | null = null;
+  constructor(public ui: Ui) {}
+  get G() {
+    return this.ui.G as unknown as Hra;
+  }
+  open() {
+    const G = this.G;
+    if (this.on) return;
+    if (!jdeZaridit(G)) return this.ui.toast('Zařizuje se jen ve vlastním bytě', 'gauc', -1);
+    this.ui.close();
+    this.on = true;
+    G.me.path = [];
+    G.goalAct = null;
+    priprav(G);
+    this.fotky();
+    this.ui.root.classList.add('stavba');
+    this.e = el('<div id="st" class="zar"><div class="stb pl"><div class="sth pp"></div><div class="stc"></div><div class="sts"></div></div></div>');
+    this.ui.root.append(this.e);
+    this.e.addEventListener('click', ev => {
+      const t = (ev.target as HTMLElement).closest('[data-s]') as HTMLElement;
+      if (t) this.cmd(t.dataset.s!);
+    });
+    const F = G.floor!,
+      R = F.rooms.filter(r => mojeByty(G).includes([F.b.id, F.sec, F.f, r.flat].join('/')) && r.flat === G.room()?.flat),
+      x0 = Math.min(...R.map(r => r.x0)),
+      x1 = Math.max(...R.map(r => r.x1)),
+      z0 = Math.min(...R.map(r => r.z0)),
+      z1 = Math.max(...R.map(r => r.z1));
+    // lišta dole zabírá místo: byt patří doprostřed toho, co nad ní zbývá
+    G.cam = { x: (x0 + x1) / 2 + 1, z: (z0 + z1) / 2 + 1 };
+    G.e.offset.set(0, 0);
+    this.duch.visible = false;
+    G.e.scene.add(this.duch);
+    this.kresliMriz();
+    G.look2();
+    G.moodNow(0.4);
+    audio.sfx('open');
+    this.draw();
+    this.ui.tS = 0;
+  }
+  close() {
+    if (!this.on) return;
+    const G = this.G;
+    this.vrat();
+    this.on = false;
+    this.e.remove();
+    this.ui.root.classList.remove('stavba');
+    G.cam = null;
+    G.pokoj = null;
+    G.e.scene.remove(this.duch);
+    this.uklidDucha();
+    if (this.mriz) {
+      G.e.scene.remove(this.mriz);
+      this.mriz.geometry.dispose();
+      this.mriz = null;
+    }
+    // koho nábytek zastavěl, ten o kus uhne
+    const L = G.lvl;
+    if (G.floor)
+      for (const u of G.units)
+        if (u.st !== 'mrtvy' && !u.cin && !L.free(u.x, u.z)) {
+          const q = G.floor
+            .room(u.x, u.z)
+            ?.cells.filter(c => L.free(...c) && !G.occu(...c))
+            .sort((a, b) => Math.hypot(a[0] - u.x, a[1] - u.z) - Math.hypot(b[0] - u.x, b[1] - u.z))[0];
+          if (q) u.at(...q);
+        }
+    G.look2();
+    G.moodNow(0.4);
+    audio.sfx('close');
+    this.ui.hud();
+    this.ui.tS = 0;
+    G.save();
+  }
+  /** Obrázky nábytku, každý se vyfotí jednou. */
+  private fotky() {
+    const K = [...new Set([...VYROBIT, ...(this.G.c.komora || []).map(q => q.k)])].filter(k => !PIC[k] && PROPS[k as PropKind]);
+    if (!K.length) return;
+    const F = fotak(this.G.e, 176);
+    for (const k of K) {
+      const g = new GB(7),
+        d = PROPS[k as PropKind];
+      addProp(g, k as PropKind, 3, {});
+      const m = g.build();
+      PIC[k] = F.foto(new THREE.Mesh(m, F.mat), Math.max(0.7, Math.max(d.w, d.d) * 0.5 + d.h * 0.34), d.h * (NASTENNE.has(k) ? 0.62 : 0.5));
+      m.dispose();
+    }
+    F.konec();
+  }
+  private kresliMriz() {
+    const G = this.G,
+      F = G.floor!,
+      M = mojeByty(G),
+      P: number[] = [],
+      y = F.y + 0.035;
+    for (const R of F.rooms) {
+      if (!M.includes([F.b.id, F.sec, F.f, R.flat].join('/'))) continue;
+      const C = new Set(R.cells.map(c => c.join()));
+      for (const [x, z] of R.cells) {
+        if (C.has(x + 1 + ',' + z)) P.push(x + 1, y, z, x + 1, y, z + 1);
+        if (C.has(x + ',' + (z + 1))) P.push(x, y, z + 1, x + 1, y, z + 1);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    this.mriz = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffe0a8, transparent: true, opacity: 0.16, depthWrite: false }));
+    G.e.scene.add(this.mriz);
+  }
+  private uklidDucha() {
+    this.duch.traverse(o => (o as THREE.Mesh).geometry?.dispose());
+    this.duch.clear();
+    this.gk = '';
+  }
+  /** Průhledný kus pod myší. `t` = 1 jde to, 0 nejde, 2 jen ukazuje, co se zvedne. */
+  private ukaz(q: { k: PropKind; seed: number; on?: boolean; broken?: boolean }, x: number, z: number, ry: number, t: 0 | 1 | 2) {
+    const d = PROPS[q.k],
+      id = [q.k, q.seed, t].join(),
+      sw = Math.abs(Math.round(Math.sin(ry))) === 1;
+    if (this.gk !== id) {
+      this.uklidDucha();
+      this.gk = id;
+      const p = new THREE.Mesh(
+        new THREE.PlaneGeometry(d.w - 0.06, d.d - 0.06).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: [0xe0452e, 0x8fd06a, 0xffcf7a][t], transparent: true, opacity: t === 2 ? 0.5 : 0.42, depthWrite: false })
+      );
+      p.position.y = 0.05;
+      this.duch.add(p);
+      const g = new GB(7);
+      addProp(g, q.k, q.seed, { on: q.on, broken: q.broken });
+      this.mat.emissive.setHex([0x5a0f08, 0x18300f, 0x6a4a14][t]);
+      this.mat.opacity = t === 2 ? 0.45 : 0.82;
+      const m = new THREE.Mesh(g.build(), this.mat);
+      m.position.z = odZdi(q.k);
+      if (t === 2) m.scale.setScalar(1.015);
+      this.duch.add(m);
+    }
+    this.duch.position.set(x + (sw ? d.d : d.w) / 2, this.G.floor!.y, z + (sw ? d.w : d.d) / 2);
+    this.duch.rotation.y = ry;
+    this.duch.visible = true;
+  }
+  private bod(h: number) {
+    return this.G.e.screenToPlane(this.mys![0], this.mys![1], this.G.floor!.y + h);
+  }
+  /** Zeď, ke které se kus sám otočí zády. */
+  private keZdi(k: PropKind, x: number, z: number): number {
+    const L = this.G.lvl,
+      d = PROPS[k];
+    let naj = this.r,
+      nej = 9;
+    for (const ry of STRANY) {
+      const sw = Math.abs(Math.round(Math.sin(ry))) === 1,
+        [w, h] = sw ? [d.d, d.w] : [d.w, d.d],
+        X = Math.round(x - w / 2),
+        Z = Math.round(z - h / 2),
+        [dx, dz] = [Math.round(-Math.sin(ry)), Math.round(-Math.cos(ry))];
+      let n = 0;
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (L.in(X + i, Z + j) && L.edge(X + i, Z + j, dx, dz) === E_WALL) n++;
+      const s = (n ? 2 - n / (sw ? h : w) : 5) + (this.G.floor!.smi(k, X, Z, ry) ? 1.5 : 0) + (ry === this.r ? -0.1 : 0);
+      if (s < nej) [nej, naj] = [s, ry];
+    }
+    return naj;
+  }
+  /** Nejbližší místo na zdi, kam se kus vejde: natočení a střed. */
+  private zed(k: PropKind, x: number, z: number): [number, number, number] | null {
+    const F = this.G.floor!,
+      d = PROPS[k];
+    let naj: [number, number, number] | null = null,
+      nej = 2.4;
+    for (const ry of this.sam ? [this.r] : STRANY) {
+      const sw = Math.abs(Math.round(Math.sin(ry))) === 1,
+        [w, h] = sw ? [d.d, d.w] : [d.w, d.d];
+      for (let j = -2; j <= 2; j++)
+        for (let i = -2; i <= 2; i++) {
+          const X = Math.round(x - w / 2) + i,
+            Z = Math.round(z - h / 2) + j,
+            // vzdálenost ke zdi samotné, ne ke středu dlaždice
+            s = Math.hypot(X + w / 2 - Math.sin(ry) * 0.5 - x, Z + h / 2 - Math.cos(ry) * 0.5 - z);
+          if (s < nej && !F.smi(k, X, Z, ry)) [nej, naj] = [s, [ry, X + w / 2, Z + h / 2]];
+        }
+    }
+    return naj;
+  }
+  /** Přepočítá, co je pod myší. */
+  private hni() {
+    const G = this.G;
+    if (!this.on || !G.floor) return;
+    if (!this.mys) return this.hint();
+    // zdi stojí tam, kam míří myš: jinak by kryly pokoj za sebou a nebylo by vidět, co na nich visí
+    const b = this.bod(this.v && NASTENNE.has(this.v.k) ? 1.2 : 0.4),
+      R = G.floor.room(Math.floor(b.x), Math.floor(b.z));
+    if (R && mojeByty(G).some(q => q.endsWith('/' + R.flat))) G.pokoj = R.id;
+    if (!this.v) {
+      this.misto = null;
+      this.pod = podMysi(G, this.bod(0), this.bod(1));
+      if (!this.pod) {
+        this.duch.visible = false;
+        return this.hint();
+      }
+      const p = this.pod,
+        d = PROPS[p.k],
+        sw = Math.abs(Math.round(Math.sin(p.ry))) === 1;
+      this.ukaz(p, p.x - (sw ? d.d : d.w) / 2, p.z - (sw ? d.w : d.d) / 2, p.ry, 2);
+      const st = stanicePutu(G, p);
+      return this.hint(`<b>${d.cs}</b> · klik zvedne${st ? '' : UTULNE[p.k] ? ` · útulno +${UTULNE[p.k]}` : ''}`);
+    }
+    const k = this.v.k,
+      d = PROPS[k],
+      // co visí na zdi, to se drží ve výšce očí
+      a = this.bod(NASTENNE.has(k) ? 1.2 : 0);
+    if (NASTENNE.has(k)) {
+      // co visí, to samo skočí na nejbližší volnou zeď
+      const n = this.zed(k, a.x, a.z);
+      if (n) [this.r, a.x, a.z] = n;
+    } else if (!this.sam) this.r = this.keZdi(k, a.x, a.z);
+    const sw = Math.abs(Math.round(Math.sin(this.r))) === 1,
+      [w, h] = sw ? [d.d, d.w] : [d.w, d.d],
+      x = Math.round(a.x - w / 2),
+      z = Math.round(a.z - h / 2),
+      kdo = d.solid && G.units.find(u => u.st !== 'mrtvy' && u.x >= x && u.x < x + w && u.z >= z && u.z < z + h),
+      vadi = G.floor.smi(k, x, z, this.r) || (kdo ? 'Někdo tu stojí' : '') || (this.v.novy ? coChybi(i => G.count(i), cenaKusu(k)) : '');
+    this.misto = { x, z, ok: !vadi };
+    this.ukaz(this.v, x, z, this.r, vadi ? 0 : 1);
+    this.hint(vadi || `<b>${d.cs}</b> · klik postaví · R otočí · pravé tlačítko vrátí`, !!vadi);
+  }
+  private hint(s = '', bad = false) {
+    const h = this.e.querySelector('.sth') as HTMLElement & { _h?: string };
+    s ||= 'Klikni na nábytek a přenes ho jinam. Nebo vyber něco dole.';
+    if (h._h !== s) h.innerHTML = h._h = s;
+    h.classList.toggle('bad', bad);
+  }
+  private draw() {
+    if (!this.on) return;
+    const G = this.G,
+      c = G.c,
+      q = (s: string) => this.e.querySelector(s) as HTMLElement,
+      n = bodyUtulna(c),
+      u = utulno(c),
+      dal = STUPNE_UTULNA[u + 1],
+      od = STUPNE_UTULNA[u][0],
+      ne = this.v ? doKomoryNe(this.v) : 'Nejdřív něco zvedni';
+    q('.stc').innerHTML = `<span class="utl" ${T(
+      'Útulno',
+      'Každý druh nábytku se počítá jednou. V útulném bytě se líp vyspíš a parta je veselejší.',
+      [['teď', `${n}`], ...(dal ? [['další stupeň', `${dal[0]}`] as [string, string]] : [])]
+    )}>${ic('home')}<b>${STUPNE_UTULNA[u][1]}</b><u>${n}${dal ? '/' + dal[0] : ''}</u><i><s style="width:${dal ? ((n - od) / (dal[0] - od)) * 100 : 100}%"></s></i></span><span class="gap"></span><button class="ib ${
+      this.v ? '' : 'off'
+    }" data-s="r" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib ${ne || this.v?.novy || this.v?.komora != null ? 'off' : ''}" data-s="k" ${T(
+      'Uklidit do komory',
+      ne || 'Počká tam, než pro něj najdeš místo.',
+      [],
+      'X'
+    )}>${ic('crate')}</button><button class="bt g" data-s="x" ${T('Hotovo', '', [], 'Z')}>${ic('check')}Hotovo</button>`;
+    const s = q('.sts'),
+      x = s.scrollLeft,
+      vic = (k: string) => (UTULNE[k] ? `útulno +${UTULNE[k]}` : '');
+    s.innerHTML =
+      (c.komora || [])
+        .map(
+          (p, i) =>
+            `<button class="sk kom ${this.v?.komora === i ? 'on' : ''}" data-s="z:${i}" ${T(PROPS[p.k as PropKind].cs, 'Čeká v komoře. ' + vic(p.k))}><i style="background-image:url(${PIC[p.k]})"></i><b>${PROPS[p.k as PropKind].cs}</b><span>${ic('crate')}v komoře</span></button>`
+        )
+        .join('') +
+      VYROBIT.map(k => {
+        const C = cenaKusu(k);
+        return `<button class="sk ${G.can(C) ? '' : 'no'} ${this.v?.novy && this.v.k === k ? 'on' : ''}" data-s="n:${k}" ${T(
+          PROPS[k as PropKind].cs,
+          vic(k),
+          C.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string])
+        )}><i style="background-image:url(${PIC[k]})"></i><b>${PROPS[k as PropKind].cs}</b><span>${C.map(
+          ([i, n]) => `<u class="${G.count(i) >= n ? '' : 'no'}">${im(i)}${n}</u>`
+        ).join('')}</span></button>`;
+      }).join('');
+    s.scrollLeft = x;
+    this.hni();
+  }
+  /** Co drží, vrátí tam, odkud to vzal. */
+  private vrat() {
+    const v = this.v;
+    this.v = null;
+    if (!v?.odkud) return;
+    vratNaMisto(this.G.c, v);
+    this.G.rebuild();
+  }
+  private vem(v: VRuce | null, r?: number) {
+    this.v = v;
+    this.sam = false;
+    if (r != null) this.r = r;
+    this.uklidDucha();
+    this.duch.visible = false;
+    this.draw();
+  }
+  cmd(a: string) {
+    const [k, x] = a.split(':');
+    if (k === 'x') return this.close();
+    if (k === 'r') return this.otoc();
+    if (k === 'k') return this.komora();
+    this.vrat();
+    if (k === 'z') this.vem(zKomory(this.G, +x));
+    else if (k === 'n') this.vem({ k: x as PropKind, seed: 1 + Math.floor(Math.random() * 1e6), on: x !== 'televize', novy: true });
+    audio.sfx('paper', { vol: 0.5 });
+  }
+  private otoc() {
+    if (!this.v) return;
+    this.sam = true;
+    this.r = STRANY[(STRANY.findIndex(q => Math.abs(q - this.r) < 0.1) + 1) % 4];
+    audio.sfx('paper', { vol: 0.4 });
+    this.hni();
+  }
+  private komora() {
+    const v = this.v;
+    if (!v || v.novy || v.komora != null) return;
+    const ne = doKomoryNe(v);
+    if (ne) return this.ui.toast(ne, 'crate', -1);
+    doKomory(this.G, v);
+    this.fotky();
+    audio.sfx('clank', { vol: 0.4 });
+    this.vem(null);
+    this.G.save();
+  }
+  private klik() {
+    const G = this.G;
+    if (!this.v) {
+      if (!this.pod) return;
+      const r = this.pod.ry,
+        v = zvedni(G, this.pod);
+      if (!v) return;
+      audio.sfx('search', { vol: 0.4 });
+      this.vem(v, STRANY.find(q => Math.abs(Math.sin(q) - Math.sin(r)) + Math.abs(Math.cos(q) - Math.cos(r)) < 0.1) ?? 0);
+      return;
+    }
+    if (!this.misto?.ok) return void audio.sfx('locked', { vol: 0.35 });
+    const v = this.v;
+    if (!poloz(G, v, this.misto.x, this.misto.z, this.r)) return;
+    audio.sfx('build', { vol: 0.6 });
+    if (v.novy) G.pass(20);
+    this.vem(null);
+    G.save();
+  }
+  down(ev: PointerEvent) {
+    const o = this.G.cam!;
+    this.tah = { x: ev.clientX, y: ev.clientY, ox: o.x, oy: o.z, m: false, p: ev.button === 2 };
+    this.move(ev);
+  }
+  move(ev: PointerEvent) {
+    this.mys = [ev.clientX, ev.clientY];
+    const t = this.tah;
+    if (t && !t.m && Math.hypot(ev.clientX - t.x, ev.clientY - t.y) > 9) t.m = true;
+    if (t?.m) {
+      const a = this.G.e.screenToPlane(t.x, t.y, 0),
+        b = this.G.e.screenToPlane(ev.clientX, ev.clientY, 0),
+        c = this.G.cam!;
+      c.x -= b.x - a.x;
+      c.z -= b.z - a.z;
+      t.x = ev.clientX;
+      t.y = ev.clientY;
+      this.lim();
+    }
+    this.hni();
+  }
+  up(ev: PointerEvent) {
+    const t = this.tah;
+    this.tah = null;
+    if (!t || t.m || ev.type === 'pointercancel') return;
+    if (t.p) return this.zpet();
+    this.klik();
+  }
+  /** Pravé tlačítko a Escape: napřed odložit, co drží, pak zavřít. */
+  private zpet() {
+    if (!this.v) return this.close();
+    this.vrat();
+    this.vem(null);
+    audio.sfx('close', { vol: 0.4 });
+  }
+  keydown(k: string): boolean {
+    if (k === 'escape') this.zpet();
+    else if (k === 'z' || k === 'enter') this.close();
+    else if (k === 'r') this.otoc();
+    else if (k === 'x' || k === 'delete' || k === 'backspace') this.komora();
+    else if (+k >= 1 && +k <= 9) {
+      const q = (this.e.querySelectorAll('.sk')[+k - 1] as HTMLElement)?.dataset.s;
+      if (q) this.cmd(q);
+    } else return false;
+    return true;
+  }
+  private lim() {
+    const c = this.G.cam!,
+      [x0, z0, x1, z1] = this.G.floor!.pudorys();
+    c.x = clamp(c.x, x0, x1);
+    c.z = clamp(c.z, z0, z1);
+  }
+  frame(dt: number) {
+    if (!this.on) return;
+    const G = this.G;
+    if (G.mode === 'okno') return;
+    // boj, odchod nebo cokoliv, co hráče odvolá: nábytek se vrátí na místo
+    if (G.mode !== 'volno' || !G.floor || !G.cam || G.rd) return this.close();
+    const [r, u] = this.pan;
+    if (r || u) {
+      const v = (dt * 9) / G.zoom;
+      G.cam.x += (r - u) * v * 0.7;
+      G.cam.z += (-r - u) * v * 0.7;
+      this.lim();
+    }
+    // kamera dojíždí: kus se drží myši, i když se obraz pod ní hýbe
+    if (this.mys && !G.e.klidna && !V.equals(G.e.target)) {
+      V.copy(G.e.target);
+      this.hni();
+    }
+  }
+}
+export const BYTCSS = `.zar .sk{width:116px}.zar .sk>i{inset:2px 8px 38px}.zar .sk.kom{box-shadow:inset 0 0 0 1px #c18a35,inset 0 0 14px #000a}.zar .sk.kom span{font:13px 'PT Sans Narrow';color:var(--zar2)}.zar .sk b{max-width:112px;overflow:hidden;text-overflow:ellipsis}`;

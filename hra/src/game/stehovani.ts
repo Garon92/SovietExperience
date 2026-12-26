@@ -1,5 +1,6 @@
 // Stěhování domova. Co se vejde do vagonů nebo na náklaďáky, jede s hráčem; zbytek zůstane v osadě, kterou převezme správce.
 // Nic se cestou neztratí: co je zrovna naložené, leží v S.steh, a kdyby se hra uprostřed zavřela, vyloží se to při dalším spuštění.
+import { dorovnejPalandy } from './zarid';
 import type { Hra } from './base';
 import type { City, Sablona, St } from '../core/state';
 import { S, add, mk, has, it, spend, stat, sviti, dayN, jeZam } from '../core/state';
@@ -305,7 +306,8 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
     odk: o.lidiOd,
     stan: {} as Record<string, number>,
     kusy: dvur ? [dvur] : [],
-    lim: o.lim
+    lim: o.lim,
+    komora: undefined as typeof o.komora
   });
   o.lidi = Math.max(0, (o.lidi || 0) - H.lidi);
   if (jede('vybava')) {
@@ -315,10 +317,17 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
         N = (kde && o.puts[kde]) || [],
         i = N.findLastIndex(q => q.k === STATIONS.find(s => s.id === id)?.prop);
       if (i >= 0) N.splice(i, 1);
+      // s palandami jedou všechny kusy, na novém místě se zase postaví samy
+      if (id === 'palanda') {
+        for (const q of o.own) if (o.puts[q]) o.puts[q] = o.puts[q].filter(p => p.k !== 'palanda');
+        o.komora = o.komora?.filter(q => q.k !== 'palanda');
+      }
       H.stan[id] = l;
     }
     o.stations = {};
     o.stan = {};
+    H.komora = o.komora;
+    delete o.komora;
   }
   for (const a of doma(o)) if (silnicni(a) ? !P.vlak || jede('auta') : poKoleji(a.t) && P.vlak) a.kde = P.kam;
   for (const d of S.dodavky || []) if (d.kam === o.id) d.kam = P.kam;
@@ -364,6 +373,8 @@ export function vyloz(G: Hra): { lidi: number; stroju: number; rozebrano: number
   G.yard.setZone();
   G.enterFloor(n.base.b, n.base.sec, n.base.floor, 'domu');
   for (const [id, l] of Object.entries(H.stan)) vybavBy(G, id, l);
+  if (H.komora?.length) n.komora = [...H.komora, ...(n.komora || [])];
+  dorovnejPalandy(G);
   G.rebuild();
   prepocti(G);
   n.vag = Math.max(0, Math.ceil((n.lidi - mista({ ...n, vag: 0 })) / V_MARINGOTCE)) || undefined;

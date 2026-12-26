@@ -63,6 +63,16 @@ Verze 1.3 a 1.2 přinesly dveře v každém bytě, denní režim lidí, zraněno
 
 Lepší věci jsou vidět. Každý kus výbavy má pět podob, od rzi a záplat po černý kov se zlatým kováním, a stejně vypadá na obrázku, na postavě i v ruce.
 
+## Co přidala verze 2.3
+
+| Kde | Co je nové |
+|---|---|
+| **Byt** | nábytek zvedneš, otočíš a postavíš jinam, nový si stlučeš nebo ho odneseš z cizího bytu. V útulném bytě se líp vyspíš |
+| **Palandy** | každý stupeň je jedna opravdová palanda a okno Domov řekne, kde jejich místa platí |
+| **Boj** | parťáci mají čtyři rozkazy, zvolený platí pořád. Soupeři mají vlastní triky a zezadu se dávají větší rány |
+| **Tma** | kroky, které nevidíš, uslyšíš: rozplynou se jako kruh na zemi. Kdo stojí, slyší nejdál |
+| **Přesuny** | podržené pravé tlačítko bere kus za kusem, čím déle, tím rychleji |
+
 ## Jak to do sebe zapadá
 
 ![Schéma: světlo uprostřed, kolem továrna, obchod, kraje, frakce, lidé, postava a domy](plan/propojeni.jpg)

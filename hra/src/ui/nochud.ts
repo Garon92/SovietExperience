@@ -41,7 +41,7 @@ export function nocniHud(ui: Ui) {
     for (const k of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(k, ziv, { passive: true, capture: true });
   }
   const G = ui.G,
-    noc = !!G?.me && tma() > 0.7 && G.mode === 'volno' && !ui.st.on;
+    noc = !!G?.me && tma() > 0.7 && G.mode === 'volno' && !ui.st.on && !ui.zar.on;
   koren.classList.toggle('nocni', noc && !G.floor);
   const klid = noc && !ui.cur && !G.rd && !G.lock && performance.now() - naposled > (jeNapeti() ? NAPETI : KLID);
   koren.classList.toggle('ustup', klid);

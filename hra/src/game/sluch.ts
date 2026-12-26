@@ -4,7 +4,7 @@ import type { Game } from './game';
 import type { Unit } from './units';
 import type { PropKind } from '../world/props';
 import { audio, type Sfx, type ZvukVeci } from '../audio/audio';
-import { S, cityS, clamp, hour, kg, maxKg, obdobi, temp, vitr } from '../core/state';
+import { S, cityS, clamp, hour, kg, maxKg, obdobi, storm, temp, vitr } from '../core/state';
 import { hash, R } from '../core/rng';
 import { kMestu } from '../data/mista';
 import { jezdiVlaky } from './koleje';
@@ -237,6 +237,20 @@ export function krokZvuk(G: Game, u: Unit, beh: boolean) {
     audio.sfx('dech_mraz', { vol: beh ? 0.34 : 0.16 });
   }
 }
+/** Krok, který hráč ve tmě nebo za zdí jen slyší. Kdo stojí, slyší nejdál; kdo běží, slyší hlavně sebe. Vánice kroky přehluší. */
+function neviden(G: Game, u: Unit, d: number, dal: number) {
+  const me = G.me;
+  if (u.side === 'druh' || G.mode !== 'volno' || G.sees(u) || (!G.floor && tma() < 0.55)) return;
+  // doma jsou cizí jen ti, kdo přišli ublížit
+  if (u.side !== 'zly' && G.isHome()) return;
+  const kam = dal * (me.moving ? (me.run ? 0.4 : 0.72) : 1) * (G.floor ? 1 : 1 - 0.4 * storm());
+  if (d > kam || d < 1.5) return;
+  G.ui.krokVeTme(u.id, u.px, G.lvl.y, u.pz, d, kam);
+  if (!S.goals.sluch) {
+    S.goals.sluch = 1;
+    G.ui.toast('Slyšíš kroky. Když se zastavíš, uslyšíš dál', 'ear');
+  }
+}
 /** poslední cizí krok: kdy a jak silný */
 let posledni = [0, 0];
 /** Kroky ostatních: slyšet jsou i za zdí a dřív, než je vidět, kdo to jde. */
@@ -247,6 +261,7 @@ export function krokCizi(G: Game, u: Unit) {
   const d = Math.hypot(u.px - me.px, u.pz - me.pz),
     dal = G.floor ? 13 : 17,
     lidsky = k === 'clovek' || k === 'najemnik';
+  neviden(G, u, d, dal * (lidsky ? 1 : 0.85));
   if (d > dal || (!lidsky && R.ch(0.5))) return;
   const ted = performance.now(),
     [zv, v, r] = KROK[povrch(G, u.x, u.z)],

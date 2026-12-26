@@ -86,7 +86,7 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
         .slice(0, 5)
         .map(z =>
           z.r
-            ? `<button data-na="${z.r.id}">${ic(z.ic)}<b>${z.jak}</b><span>${D.znaPlan(z.r) ? z.cs : 'chybí plán'}</span>${ic('dest')}</button>`
+            ? `<button data-na="${z.r.id}">${ic(z.ic)}<b>${z.jak}</b><span>${D.znaPlan(z.r) ? z.cs : 'chybí plán'}</span>${ic('kam')}</button>`
             : `<p>${ic(z.ic)}<b>${z.jak}</b><span>${z.cs}</span></p>`
         )
         .join('')}</div>`,

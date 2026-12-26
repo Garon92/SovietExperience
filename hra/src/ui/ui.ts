@@ -1,3 +1,6 @@
+import { Zarid } from './zarid';
+import { krokVeTme, uchoFrame } from './ucho';
+import { kOdneseni, odnes } from '../game/zarid';
 import { uvodZnacky, uvodRadio, uvodTicho, zapalSvicku, krokU } from '../game/uvod';
 import { znackyVez } from '../game/moskva-vez';
 import { znackyUlice } from '../game/moskva-ulice';
@@ -57,6 +60,7 @@ import {
 } from '../core/state';
 import { RULES, FOES, PNAMES, PORTRAITS, SPOTREBICE } from '../data/rules';
 import { boj, bojCmd } from './boj';
+import { drz } from './drz';
 import { el, ic, im, imK, itm, score, por, porCss, small, setBetter, asset, U, vw, vh, obr } from './kit';
 import { hrnec } from './hrnec';
 import { audio } from '../audio/audio';
@@ -139,6 +143,7 @@ export class Ui extends Panels implements UI {
   cancel = false;
   lastTap: [number, string] = [0, ''];
   st = new Stavby(this);
+  zar = new Zarid(this);
   private mocT = 0;
   constructor(root: HTMLElement) {
     super();
@@ -251,6 +256,8 @@ export class Ui extends Panels implements UI {
       audio.sfx('open');
       return this.base('lide', a.slice(7));
     }
+    if (a === 'zarid') return this.zar.open();
+    if (this.zar.on) return;
     if (a === 'stavba') return this.yard();
     if (a === 'zpet') {
       const k = Object.keys(S.pani || {}).find(k => S.pani![k].ma?.length);
@@ -422,6 +429,7 @@ export class Ui extends Panels implements UI {
       this.klid() &&
       !this.cur &&
       !this.st.on &&
+      !this.zar.on &&
       G.mode === 'volno' &&
       !G.lock &&
       !G.rd &&
@@ -434,6 +442,7 @@ export class Ui extends Panels implements UI {
           this.lvlCeka &&
           !this.cur &&
           !this.st.on &&
+          !this.zar.on &&
           !this.bn.innerHTML &&
           G.mode === 'volno' &&
           !G.lock &&
@@ -601,7 +610,7 @@ export class Ui extends Panels implements UI {
   }
   /** Kam vede který lístek v rohu; pravé tlačítko tam hráče rovnou pošle. */ listky: (() => Kam | null)[] = [];
   kListku(i: number) {
-    if (this.G.mode !== 'volno' || this.G.lock || this.st.on) return;
+    if (this.G.mode !== 'volno' || this.G.lock || this.st.on || this.zar.on) return;
     const k = this.listky[i]?.();
     audio.sfx('click', { vol: 0.5 });
     k ? k.f() : this.cmd('zapisnik');
@@ -762,7 +771,7 @@ export class Ui extends Panels implements UI {
       o: Mk[] = [],
       F = G.floor,
       y = L.y;
-    if (G.mode !== 'volno' || G.lock || this.st.on) return o;
+    if (G.mode !== 'volno' || G.lock || this.st.on || this.zar.on) return o;
     const D = (x: number, z: number) => Math.hypot(x - me.x, z - me.z),
       mid = (b: Box): [number, number, number] => [b.x + b.w / 2, y + Math.min(b.h || 0.8, 1.5) + 0.4, b.z + b.d / 2],
       c = G.c;
@@ -810,6 +819,15 @@ export class Ui extends Panels implements UI {
         f: r => G.search(b, r)
       });
     }
+    for (const b of kOdneseni(G as any))
+      o.push({
+        k: 'odn' + b.id,
+        p: [b.x + b.w / 2, y + Math.min(b.h || 0.8, 1.5) + 1, b.z + b.d / 2],
+        ic: 'presun',
+        c: 'e s',
+        l: 'Odnést domů: ' + b.cs,
+        f: () => odnes(G as any, b)
+      });
     for (const b of G.kRozebrani())
       o.push({
         k: 'x' + b.id,
@@ -1658,6 +1676,8 @@ export class Ui extends Panels implements UI {
     if (this.dirty) this.draw();
     this.tip?.frame(dt);
     this.st.frame(dt);
+    this.zar.frame(dt);
+    uchoFrame(this, dt);
     // mapa zakryje celou obrazovku, značky ani plánek pod ní nikdo nevidí
     const pod = this.cur === 'map' || this.cur === 'radio';
     if (!pod) {
@@ -1705,6 +1725,9 @@ export class Ui extends Panels implements UI {
       }
     }
   }
+  krokVeTme(id: string, x: number, y: number, z: number, d: number, dal: number) {
+    krokVeTme(this, id, x, y, z, d, dal);
+  }
   // ——— boj ———
   combat(on: boolean) {
     boj(this, on);
@@ -1740,7 +1763,7 @@ export class Ui extends Panels implements UI {
       W = vw(),
       H = vh(),
       // při stavění končí obrazovka nad řádkem s nápovědou
-      stav = this.st.on ? obr(document.querySelector('.sth') || document.querySelector('.stb')!).top : 0,
+      stav = this.st.on || this.zar.on ? obr(document.querySelector('.sth') || document.querySelector('.stb')!).top : 0,
       bot = stav > 0 ? H - stav + 8 : small() ? 130 : 96;
     const Y = (y: number) => clamp(y, small() ? 92 : 60, Math.max(8, H - r.height - bot)),
       me = this.G.me,
@@ -1779,7 +1802,7 @@ export class Ui extends Panels implements UI {
           ).join('') || `<div style="padding:12px 8px;font:16px 'PT Mono';color:var(--t3)">Prázdno.</div>`
         }</div>${
           L.length
-            ? `<button class="bt g ${n < L.length ? 'ceka' : ''}" data-l="all" style="width:100%;margin-top:9px">${ic('hand')}Vzít vše<kbd>mezera</kbd></button>${L.some(s => s.n > 1) ? `<div class="kpr ${n < L.length ? 'ceka' : ''}">pravé tlačítko: jeden kus</div>` : ''}`
+            ? `<button class="bt g ${n < L.length ? 'ceka' : ''}" data-l="all" style="width:100%;margin-top:9px">${ic('hand')}Vzít vše<kbd>mezera</kbd></button>${L.some(s => s.n > 1) ? `<div class="kpr ${n < L.length ? 'ceka' : ''}">pravé tlačítko: jeden kus, drž a jedou další</div>` : ''}`
             : ''
         }${sem ? `<button class="tb" data-l="sem" style="width:100%;margin-top:6px;justify-content:center" data-tip="Dát sem svoje věci|Počkají tu na tebe. Místo najdeš na plánu města.">${ic('bag')}Dát sem něco</button>` : ''}`;
       };
@@ -1825,19 +1848,31 @@ export class Ui extends Panels implements UI {
       }
     });
     // pravé tlačítko bere po jednom, ať se batoh nemusí přetížit celou hromádkou
-    e.addEventListener('contextmenu', ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const i = (ev.target as HTMLElement).closest('.it') as HTMLElement,
-        s = i && L[+i.dataset.k!];
-      if (!s) return;
-      grab(s, 1);
-      first = false;
-      if (L.length) return draw(L.length);
-      this.close();
-      G.vybrano(b);
-      G.save();
-    });
+    drz(
+      e,
+      ev => {
+        const i = (ev.target as HTMLElement).closest('.it') as HTMLElement,
+          s = i && L[+i.dataset.k!];
+        if (!s) return null;
+        this.tip?.hide();
+        return n => {
+          const m = L.includes(s) ? Math.min(n, s.n) : 0;
+          if (!m) return 0;
+          grab(s, m);
+          first = false;
+          if (L.length) draw(L.length);
+          return m;
+        };
+      },
+      m => {
+        if (!m || !e.isConnected) return;
+        if (L.length) return;
+        this.close();
+        G.vybrano(b);
+        G.save();
+      }
+    );
+    e.addEventListener('contextmenu', ev => ev.preventDefault());
     draw(first ? 0 : L.length);
     this.fit(e);
     if (!first) return;

@@ -22,6 +22,36 @@ export const SKILL: Record<string, { cs: string; ic: string; ap: number; cd: num
   ucitel: { cs: 'Slovo autority', ic: 'conv', ap: 3, cd: 4, t: 'Jeden soupeř poslechne a kolo stojí.' },
   hudebnik: { cs: 'Falešný tón', ic: 'music', ap: 3, cd: 4, t: 'Všem soupeřům spadne morálka.' }
 };
+/** Čím je který soupeř jiný. Hráč to vidí na jeho kartě od první chvíle, ať na to může myslet. */
+export type Trik = 'skok' | 'svetlo' | 'kapsar' | 'bok' | 'nabiji' | 'zada';
+export const TRIKY: Record<Trik, { cs: string; ic: string; t: string }> = {
+  skok: { cs: 'Skáče', ic: 'wolf', t: 'Přikrčí se a příští tah skočí tam, kde teď stojíš. Uhni a zůstane ležet.' },
+  svetlo: { cs: 'Bojí se světla', ic: 'bulb', t: 'S rozsvícenou baterkou má o tři akce míň a hůř trefí.' },
+  kapsar: { cs: 'Kapsář', ic: 'hand', t: 'Když tě trefí, může ti něco sebrat a utéct s tím. Dostaň ho a máš to zpátky.' },
+  bok: { cs: 'Obchází kryt', ic: 'walk', t: 'Schovaného tě nenechá: přejde tam, odkud na tebe vidí.' },
+  nabiji: { cs: 'Musí nabíjet', ic: 'ammo', t: 'Po pěti ranách přebíjí a přijde o půlku tahu.' },
+  zada: { cs: 'Plech jen zepředu', ic: 'shield', t: 'Zezadu ho pancíř skoro nechrání. Ať se bije s parťákem, a obejdi ho.' }
+};
+export const TRIK: Record<string, Trik> = {
+  vlk: 'skok',
+  medved: 'skok',
+  ozarpes: 'skok',
+  krysa: 'svetlo',
+  metrar: 'svetlo',
+  gopnik: 'kapsar',
+  lupic: 'kapsar',
+  maroder: 'bok',
+  stalker: 'bok',
+  partyzan: 'bok',
+  horal: 'bok',
+  paserak: 'bok',
+  vojak: 'nabiji',
+  strazny: 'nabiji',
+  ostraha: 'nabiji',
+  kulometcik: 'nabiji',
+  basmac: 'nabiji',
+  plechovy: 'zada'
+};
 /** Domovní řád silného soupeře: co zakřičí, jak se toho dá využít. Kdo ho pochopí, má souboj napůl vyhraný. */
 export interface Rad {
   id: string;

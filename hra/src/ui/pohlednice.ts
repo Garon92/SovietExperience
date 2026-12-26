@@ -229,7 +229,7 @@ let karta: HTMLElement | null = null,
 /** Volá se několikrát za vteřinu: ukáže nově nalezenou pohlednici a v rohu drží tu, jejíž místo je někde poblízku. */
 export function pohVedle(ui: Ui) {
   const G = ui.G as any as Hra & { rd?: unknown },
-    volno = G.mode === 'volno' && !ui.cur && !G.lock && !ui.st.on && !G.rd;
+    volno = G.mode === 'volno' && !ui.cur && !G.lock && !ui.st.on && !ui.zar.on && !G.rd;
   if (SPD.sim) return;
   const nova = P.neukazana();
   if (!nova || !volno || uvodTicho(G as any) || !oddech()) klid = 0;

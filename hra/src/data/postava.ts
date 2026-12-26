@@ -153,7 +153,7 @@ export const SCHOP: Schop[] = [
   ]),
   ...A('vel', [
     ['Druhy', 'Ve třech', 'people', 'Vezmeš s sebou druhého parťáka.'],
-    ['Cil', 'Na toho!', 'target', 'Parťáci jdou po tom, na koho ukážeš.'],
+    ['Cil', 'Na toho!', 'target', 'Koho máš vybraného, toho parťáci trefí o 15 % líp.'],
     ['Obrana', 'Zástupce', 'shield', 'Parta ubrání dvůr bez tebe.'],
     ['Vyprava', 'Výprava', 'map', 'Pošleš partu na výpravu bez sebe.'],
     ['Oddily', 'Dva oddíly', 'flag', 'Dvě výpravy naráz.'],

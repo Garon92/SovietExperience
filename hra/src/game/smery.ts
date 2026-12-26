@@ -89,9 +89,9 @@ export function ukolySmeru(): [string, Goal][] {
         h: 'vraky na ulici jdou opravit'
       }
     ],
-    ['auto', { id: 'trasa', cs: 'Pusť stálou trasu', ic: 'dest', n: 1, have: st('tras'), xp: 240, h: 'Garáž, záložka Trasy' }],
+    ['auto', { id: 'trasa', cs: 'Pusť stálou trasu', ic: 'kam', n: 1, have: st('tras'), xp: 240, h: 'Garáž, záložka Trasy' }],
     ['trasa', { id: 'vydelek', cs: 'Vydělej 25 000 ₽', ic: 'coin', n: 25000, have: vydelano, xp: 600 }],
-    ['vydelek', { id: 'trasy5', cs: 'Měj pět tras najednou', ic: 'dest', n: 5, have: () => trasy().length, xp: 900 }],
+    ['vydelek', { id: 'trasy5', cs: 'Měj pět tras najednou', ic: 'kam', n: 5, have: () => trasy().length, xp: 900 }],
     [
       'trasy5',
       {
@@ -123,7 +123,10 @@ export function ukolySmeru(): [string, Goal][] {
     ['m_dojed', { id: 'm_ctvrt1', cs: 'Rozsviť jednu věž', ic: 'vysilac', n: 1, have: majaku, xp: 900 }],
     ['m_ctvrt1', { id: 'm_dolu', cs: 'Sejdi do metra', ic: 'metro', n: 1, have: () => (Object.keys(S.mos?.st || {}).length ? 1 : 0), xp: 400 }],
     ...(misto(VYSTAVISTE)
-      ? ([['m_dolu', { id: 'm_vysilej', cs: 'Promluv k celému Svazu', ic: 'radio', n: 1, have: () => (S.mos?.byl.ostankino ? 1 : 0), xp: 2200 }]] as [string, Goal][])
+      ? ([['m_dolu', { id: 'm_vysilej', cs: 'Promluv k celému Svazu', ic: 'radio', n: 1, have: () => (S.mos?.byl.ostankino ? 1 : 0), xp: 2200 }]] as [
+          string,
+          Goal
+        ][])
       : []),
     ['m_ctvrt1', { id: 'm_ctvrt3', cs: 'Rozsviť tři věže', ic: 'vysilac', n: 3, have: majaku, xp: 3500 }],
     ['m_ctvrt3', { id: 'm_ctvrt7', cs: 'Rozsviť všech sedm věží', ic: 'crown', n: 7, have: majaku, xp: 14000 }],

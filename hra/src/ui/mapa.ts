@@ -559,7 +559,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           p = TR.kdeJe(t);
         return `<div class="ta ${otev === t.id ? 'on' : ''}" data-t="${t.id}">${ic(a ? AUT[a.t].ic : 'truck')}<b>${misto(t.b)!.cs}</b>${st ? '<u class="z">stojí</u>' : v.length ? `<u class="${d < 0 ? 'z' : 'd'}">${d < 0 ? '−' : '+'}${cz(Math.abs(d * 7))} ₽</u>` : '<u class="d">vyjíždí</u>'}<small>${t.ceka && t.ceka > 1 && !st && otev !== t.id ? TR.coDela(t) : TR.popisT(t)}</small>${
           otev === t.id
-            ? `<div class="tad"><div class="tap"><i style="left:${p * 100}%">${ic(t.smer > 0 ? 'dest' : 'zpet')}</i></div><p><span>${misto(t.a)!.cs}</span><span>${cz(km)} km</span><span>${misto(t.b)!.cs}</span></p>
+            ? `<div class="tad"><div class="tap"><i style="left:${p * 100}%">${ic(t.smer > 0 ? 'truck' : 'zpet')}</i></div><p><span>${misto(t.a)!.cs}</span><span>${cz(km)} km</span><span>${misto(t.b)!.cs}</span></p>
             <small>${a ? O.autoJm(a) : 'Auto'}: ${st ? `spravuje se, ${dni(t.stoji! - dayN())}` : `stav ${Math.round(a?.st ?? 0)} %`} · řídí ${t.ridic || 'najatý'}${t.straz ? ` · stráž ${t.straz}` : ''}</small>
             <small>${TR.coDela(t)}${t.tdo ? ' · tam do skladu' : ''}${t.zdo ? ' · zpět do skladu' : ''}</small>
             <div><button class="bt" data-tuk="${t.id}">${ic('map')}Ukázat</button><button class="bt r" data-tzr="${t.id}">${ic('x')}Zrušit</button></div></div>`

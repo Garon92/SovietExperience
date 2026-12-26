@@ -1,4 +1,5 @@
 // Stav hry: hráč, zásoby, města. Ukládá se do prohlížeče, čte se z něj všechno ostatní.
+import type { Kus, VRuce } from '../game/zarid';
 import { hash } from './rng';
 import { rodPodle } from './rod';
 import { ITEMS, Item, Slot, QN } from '../data/items';
@@ -229,6 +230,8 @@ export interface City {
   /** do kdy hoří kamna a na kolik dní má generátor benzín */ topi?: number;
   benz?: number;
   puts: Record<string, Put[]>;
+  /** uklizený nábytek, čeká na místo */ komora?: Kus[];
+  /** kus zvednutý ze země, dokud ho hráč nepostaví: kdyby se hra zavřela, vrátí se zpátky */ vruce?: VRuce;
   crew: Crew[];
   day: number;
   trail: P2[];
@@ -718,6 +721,7 @@ export interface Save {
     stan: Record<string, number>;
     kusy: Sablona[];
     lim?: Record<string, number>;
+    komora?: Kus[];
   };
   /** kde už hráči nabídli, ať se přistěhuje, a kdy naposled */ nabK?: string[];
   nabD?: number;
@@ -740,6 +744,7 @@ export interface Save {
   /** ranní zprávy: den, nadpis, řádky */ zpravy?: [number, string, string[]][];
   /** batoh se srovná sám, když hráč přijde domů */ samo?: 1;
   /** druhy věcí pod zámkem */ zamky?: string[];
+  /** co dělají parťáci v boji; bez záznamu bojují po svém */ rozkaz?: 'sami' | 'umne' | 'kryj' | 'cil';
   /** komu hráč dluží a do kterého dne */ dluhy?: { kdo: string; kolik: number; do: number; mesto: string; den?: number }[];
 }
 export const hook = { /** těsně před uložením */ pred: () => {}, saved: () => {}, /** nová hra nebo načtená */ nacteno: () => {} };

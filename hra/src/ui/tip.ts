@@ -1,5 +1,7 @@
 // Vysvětlivky: jedna plovoucí cedulka pro celé rozhraní. Najede se myší (prstem podržet) a řekne, co to je, kolik to dělá a co s tím.
 // Pravidla jsou dole v RULE: [výběr prvku, co o něm říct]. Bere se nejbližší prvek směrem ven, který něco umí říct.
+import { kOdneseni, minutOdnest } from '../game/zarid';
+import { UTULNE } from '../data/nabytek';
 import { oken, naHlidce } from '../game/obyvatele';
 import { maDomov, domov } from '../game/svet';
 import { jedlici } from '../game/domov';
@@ -713,6 +715,15 @@ const znacka: Say = (e, t) => {
         ...(z && !z.cele ? [['bez páčidla, sekery a hasáku', 'jen polovina', -1] as Row] : [])
       ],
       d: klik(q === 'sut' ? 'dojít tam a odklidit ji' : 'dojít tam a rozebrat to', false)
+    };
+  }
+  if (k.startsWith('odn')) {
+    const b = kOdneseni(G as any).find(b => 'odn' + b.id === k);
+    return {
+      h: m.l || '',
+      p: 'Uložíš si ho doma do komory a klávesou Z ho postavíš.',
+      r: [...(b ? [['trvá', minutOdnest(b) + ' min'] as Row, ['útulno', '+' + (UTULNE[b.kind as string] || 0)] as Row] : [])],
+      d: klik('dojít tam a odnést to', false)
     };
   }
   // sklad, ošetřovna a palanda ve vlastním bytě nejsou nic k prohledání

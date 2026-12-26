@@ -216,7 +216,7 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
           ? `<b class="d">${ic(kudy === 'koleje' ? 'kolej' : 'shield')}klid</b>`
           : `<b class="${o.neb > 9 ? 'z' : ''}">${ic('bandita')}${Math.max(1, Math.round(o.neb))} % za den</b>`
       }</div>
-      ${veze(o.tam, 'dest', 't', tam)}${veze(o.zpet, 'zpet', 'z', zpet)}<div class="trvz">${autoIm(a.t)}</div></div>
+      ${veze(o.tam, 'kam', 't', tam)}${veze(o.zpet, 'zpet', 'z', zpet)}<div class="trvz">${autoIm(a.t)}</div></div>
     ${
       vozy.length > 1
         ? `<div class="ra"><span>čím</span><div class="vy">${vozy

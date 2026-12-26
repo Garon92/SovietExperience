@@ -3,7 +3,8 @@ import type { Ui } from './ui';
 import type { Unit } from '../game/units';
 import { prepniSam, samNe } from '../game/samo';
 import { Part, KAM, SKILL } from '../game/combat';
-import { FX, Fx, RADY, UMI_ZBRAN } from '../data/boj';
+import { FX, Fx, RADY, TRIK, TRIKY, UMI_ZBRAN } from '../data/boj';
+import { ROZKAZY, dalsiRozkaz, nastavRozkaz, rozkaz, type Rozkaz } from '../game/rozkazy';
 import { S, it, has, maxAp, weapon, dnes, stranka } from '../core/state';
 import { el, ic, im, por, small, porFoe, imK } from './kit';
 import { audio } from '../audio/audio';
@@ -20,6 +21,9 @@ export const BOJCSS = `
 .ubs{display:flex;gap:6px;flex-wrap:wrap;max-width:min(560px,60vw)}.cbx .it.s{width:62px;height:62px}.cbx .it.s.sel{outline:3px solid #ffb35a}
 .apx{max-width:none;flex-direction:column;align-items:center;gap:5px;flex-wrap:nowrap}.apx>div{display:flex;gap:4px;flex-wrap:wrap;max-width:118px;justify-content:center}.apx b{font:22px 'Russo One';font-weight:400;color:var(--zar2)}
 .fm .fxm{display:flex;justify-content:center;gap:2px;font-size:15px;filter:drop-shadow(0 1px 2px #000);margin-top:3px}.fm .fxm:empty{display:none}.fm .slys{display:none}.fm.tma>b,.fm.tma>i,.fm.tma>.fxm{display:none}.fm.tma .slys{display:block;font-size:26px;color:#ff8a6a;filter:drop-shadow(0 0 5px #000);animation:slys 1.6s ease-in-out infinite}.fm.tma .slys b{font-size:15px;color:#ffb99a}@keyframes slys{50%{opacity:.45;transform:scale(.9)}}.fc.nevid{opacity:.72}.fc.nevid .pc{color:#ff8a6a}#ui.boj .ptr[data-k=skull] i{cursor:pointer}
+.mt2 .roz{gap:4px;padding:4px;align-self:flex-start}.roz button{width:38px;height:34px;border-radius:3px;display:grid;place-items:center;font-size:20px;color:var(--t2);background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2)}.roz button:hover{color:var(--t1)}.roz button.on{color:#211a0c;background:linear-gradient(#e0b45c,#b9853a);box-shadow:inset 0 0 0 1px #ffe0a0}
+.roz.pop{display:flex;gap:6px;flex-wrap:wrap}.roz.pop button{width:auto;height:36px;padding:0 12px;display:flex;gap:7px;align-items:center;font:14px 'Russo One'}.roz.pop button svg{font-size:18px}
+.fxr .tr2{color:var(--t2);background:var(--p3)}.fxr .tr2.on{color:#211a0c;background:#e0b45c}
 .trn small{font:14px 'PT Mono';letter-spacing:0;margin-left:9px;opacity:.75}
 #ui.miri #cb .haz{display:block}.haz{display:none;position:absolute;left:50%;bottom:118px;transform:translateX(-50%);padding:6px 16px;border-radius:3px;font:16px 'PT Mono';background:#0b0b08e6;color:var(--zar2);box-shadow:0 0 0 1px #c9963a}
 @media(max-width:900px){.fc .fi{width:120px}.ub{width:50px;height:50px;font-size:20px}.prt .ib{width:44px;height:50px}.cbb{flex-wrap:wrap}.cbx{min-height:0}}
@@ -31,14 +35,35 @@ const CASTI: [Part, string][] = [
   ['nohy', 'leg']
 ];
 const T = (h: string, p = '', r = '', k = '') => `data-tip="${[h, p, r, k].join('|').replace(/"/g, '&quot;')}"`;
+/** Parťák, který poslouchá; rozložený kulomet ne. */
+const muzeRozkaz = (u: Unit) => !!u.crew && !(u as any).kulomet;
+/** Čtyři rozkazy vedle sebe. Zapnutý platí pořád, i v dalších bojích. */
+export const prepinacRozkazu = (popis = false) =>
+  `<div class="roz ${popis ? 'pop' : ''}">${ROZKAZY.map(
+    r =>
+      `<button class="${rozkaz() === r.id ? 'on' : ''}" data-a="rz:${r.id}" ${T(r.cs, r.t, '', popis ? '' : 'T: další rozkaz. Platí, dokud ho nezměníš.')}>${ic(r.ic)}${popis ? r.cs : ''}</button>`
+  ).join('')}</div>`;
+/** Co soupeř chystá na příští tah a jak se tomu vyhnout. */
+const CHYSTA: Record<string, [string, string, string]> = {
+  hod: ['granat', 'Bude házet', 'Uhni z červeného kruhu.'],
+  mir: ['target', 'Míří', 'Schovej se mu z dohledu.'],
+  skok: ['wolf', 'Skočí', 'Odejdi z červeného kruhu. Když tě mine, zůstane ležet.']
+};
 /** Účinky, řád a slabina jako malé štítky. */
 const stitky = (ui: Ui, u: Unit) => {
   const F = ui.G.F!,
     o: string[] = [];
-  if (u.plan)
+  if (u.plan) {
+    const [i, h, p] = CHYSTA[u.plan.t];
+    o.push(`<span class="pl2" ${T(h, p)}>${ic(i)}</span>`);
+  }
+  const tr = TRIK[u.foe!.id];
+  if (tr && !(tr === 'nabiji' && u.bez))
     o.push(
-      `<span class="pl2" ${T(u.plan.t === 'hod' ? 'Bude házet' : 'Míří', u.plan.t === 'hod' ? 'Uhni z červeného kruhu.' : 'Schovej se mu z dohledu.')}>${ic(u.plan.t === 'hod' ? 'granat' : 'target')}</span>`
+      `<span class="tr2 ${F.oslnen(u) || (tr === 'nabiji' && u.ran === 0) ? 'on' : ''}" ${T(TRIKY[tr].cs, TRIKY[tr].t, tr === 'nabiji' ? (u.ran === 0 ? 'příští tah=přebíjí' : 'do přebití=' + (u.ran ?? 5)) : '')}>${ic(TRIKY[tr].ic)}${tr === 'nabiji' ? (u.ran ?? 5) : ''}</span>`
     );
+  if (u.lup) o.push(`<span class="pl2" ${T('Má tvoje věci', `Sebral ti: ${it(u.lup).cs}. Než uteče, dostaň ho.`)}>${ic('bag')}</span>`);
+  if (F.zady(u)) o.push(`<span style="color:var(--dobre)" ${T('Je k tobě zády', 'Rána sedne líp a bolí o čtvrtinu víc.')}>${ic('eye')}</span>`);
   if (u.rad && (u.zn || S.a.roz >= 6)) o.push(`<span class="rd2" ${T(RADY[u.rad].cs, RADY[u.rad].t)}>${ic(RADY[u.rad].ic)}</span>`);
   for (const [k, n] of Object.entries(u.fx) as [Fx, number][])
     o.push(`<span style="color:${FX[k].col}" ${T(FX[k].cs, FX[k].t, 'ještě kol=' + n)}>${ic(FX[k].ic)}${n}</span>`);
@@ -105,7 +130,7 @@ export function boj(ui: Ui, on: boolean) {
   ui.setHtml(
     ui.cb,
     `<div class="trn ${F.my ? 'pp' : 'dk'}" style="${F.my ? '' : 'color:var(--zle)'}">${F.my ? 'TVŮJ TAH' : 'NEPŘÍTEL'}<small>${F.round}. kolo</small></div>
-    <div class="mt2">${[...F.mates, ...F.down].map(u => `<div class="${F.down.includes(u) ? 'dn2' : ''}">${por(u.crew!.por, true)}<div><b>${u.name.split(' ')[0]}</b><div class="hp"><i style="width:${Math.max(0, (u.hp / u.max) * 100)}%"></i></div></div></div>`).join('')}</div>
+    <div class="mt2">${[...F.mates, ...F.down].map(u => `<div class="${F.down.includes(u) ? 'dn2' : ''}">${por(u.crew!.por, true)}<div><b>${u.name.split(' ')[0]}</b><div class="hp"><i style="width:${Math.max(0, (u.hp / u.max) * 100)}%"></i></div></div></div>`).join('')}${F.mates.some(muzeRozkaz) ? prepinacRozkazu() : ''}</div>
     <div class="fo">${F.foes.map(karta).join('')}</div><div class="haz">Kam to hodíš?</div>
     <div class="cbb"><div class="cbx pl"><div class="wp">${zbran('zbran', 0)}${zbran('zbran2', 1)}</div><div class="prt">${CASTI.map(
       ([p, i]) =>
@@ -167,13 +192,22 @@ export function boj(ui: Ui, on: boolean) {
     ui.setHtml(
       e.children[2] as HTMLElement,
       (Object.keys(u.fx) as Fx[]).map(k => `<span style="color:${FX[k].col}">${ic(FX[k].ic)}</span>`).join('') +
-        (u.plan ? `<span style="color:#ff5a3a">${ic(u.plan.t === 'hod' ? 'granat' : 'target')}</span>` : '')
+        (u.plan ? `<span style="color:#ff5a3a">${ic(CHYSTA[u.plan.t][0])}</span>` : '')
     );
   }
 }
 export function bojCmd(ui: Ui, a: string) {
   const F = ui.G.F;
   if (!F) return;
+  // rozkaz parťákům se dá změnit kdykoliv, i když boj běží sám nebo je na tahu soupeř
+  if (a.startsWith('rz:')) {
+    const r = ROZKAZY.find(x => x.id === a.slice(3))!,
+      m = F.mates.find(u => muzeRozkaz(u) && u.vis);
+    nastavRozkaz(r.id as Rozkaz);
+    audio.sfx('click');
+    if (m) ui.G.ui.float(m.head, r.cs, '#ffe2b0');
+    return ui.combat(true);
+  }
   // kdo sáhne do boje, který běží sám, převezme velení
   if (a === 'sam' || F.sam) {
     audio.sfx('click');
@@ -212,7 +246,7 @@ export function bojCmd(ui: Ui, a: string) {
 export function bojKlavesa(ui: Ui, k: string): boolean {
   const F = ui.G.F;
   if (!F) return false;
-  if (F.sam && k !== 'b') {
+  if (F.sam && k !== 'b' && k !== 't') {
     // jakákoli klávesa boje vrátí velení hráči
     if (!/^[1-9rqu ]$|^(tab|enter|escape)$/.test(k)) return false;
     prepniSam(F, false);
@@ -239,7 +273,10 @@ export function bojKlavesa(ui: Ui, k: string): boolean {
   } else if (k === ' ') bojCmd(ui, 'end');
   else if (k === 'u') F.sam ? prepniSam(F, false) : F.flee();
   else if (k === 'b') bojCmd(ui, 'sam');
-  else return false;
+  else if (k === 't' && F.mates.some(muzeRozkaz)) {
+    dalsiRozkaz();
+    bojCmd(ui, 'rz:' + rozkaz());
+  } else return false;
   return true;
 }
 export { weapon, dnes, stranka, UMI_ZBRAN };

@@ -114,8 +114,9 @@ export class Efekty {
       y = this.G.lvl.y + 0.07,
       m = new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
     let o: THREE.Object3D;
-    if (p.t === 'hod') {
-      o = new THREE.Mesh(new THREE.RingGeometry(1.35, 1.6, 40).rotateX(-Math.PI / 2), m);
+    if (p.t !== 'mir') {
+      const r = p.t === 'hod' ? 1.35 : 0.95;
+      o = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.2, 40).rotateX(-Math.PI / 2), m);
       o.position.set(p.x + 0.5, y, p.z + 0.5);
     } else {
       const l = Math.hypot(p.x + 0.5 - u.px, p.z + 0.5 - u.pz);

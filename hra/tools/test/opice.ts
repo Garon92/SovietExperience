@@ -120,7 +120,7 @@ function bohaty(stupen: number) {
   }
   for (const [q, d] of Object.entries(ITEMS))
     if (d.slot && r.ch(0.12)) (S.eq as any)[d.slot === 'zbran' && d.ammo ? 'zbran2' : d.slot] = mk(q, 1, r.int(0, 60), r.int(0, 3));
-  for (const q of Object.keys(STATIONS)) c.stations[q] = r.int(0, 3);
+  for (const q of STATIONS.map(s => s.id)) c.stations[q] = r.int(0, 3);
   for (const f of FRAKCE) S.pov['f:' + f.id] = r.int(-70, 95);
   for (const q of Object.values(KRAJE)) S.pov['k:' + q.id] = r.int(-60, 95);
   S.pasky = Object.values(KRAJE)

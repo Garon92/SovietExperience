@@ -60,7 +60,7 @@ export function stavetDum(ui: Ui, ctvrt = false) {
     tip: i => {
       const q = L[i];
       return {
-        ic: ic('dest'),
+        ic: ic('kam'),
         h: 'Volné místo',
         p: q.pryc ? `Kvůli stavbě odtud ${q.pryc === 1 ? 'zmizí jedna věc' : `zmizí ${mn(q.pryc, 'věc', 'věci', 'věcí')}`}.` : 'Nic tu nepřekáží.',
         d: i === sel ? 'Tady to bude stát.' : 'Klik: postavit sem.'

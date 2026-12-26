@@ -103,7 +103,7 @@ const ODSTUP: Record<string, number> = { svicka: 0 };
 /** Věci, u kterých hráč něco dělá: musí se k nim dát dojít stejně jako ke skříním a bednám. */
 const KE_KTEREMU = new Set<string>(['kamna', 'prijimac', 'svicka', 'vysilacka', 'ponk', 'postel']);
 /** Omítka sahá 6 cm do místnosti. O kolik kus popotáhnout, aby jeho záda (koberec, zrcadlo, police) nezmizela v ní. */
-function odZdi(k: PropKind) {
+export function odZdi(k: PropKind) {
   if (k in ODSTUP) return ODSTUP[k];
   const g = new GB(1);
   addProp(g, k, 1, {});
@@ -208,6 +208,8 @@ export class Floor {
       /** čím svítí okno bytu: teplá = lidé, MODRA = televize, nic = tma */ svetlo?: (flat: number) => number | undefined;
       /** hoří hráčova kamna? */ topi?: boolean;
       /** dům, který hráč postavil: ve kterém bytě ještě nikdo nebydlí */ novy?: (flat: number) => boolean;
+      /** stupeň paland a ve kterém bytě bydlí hráčovi lidé */ palandy?: number;
+      bydli?: (flat: number) => boolean;
     } = {}
   ) {
     const r = (this.r = rng(hash([seed, b.id, sec, f].join('/')))),
@@ -420,6 +422,7 @@ export class Floor {
     this.rooms.forEach(() => this.geo.push({ g: new GB(r.int(1, 1e9)), w: new GB(r.int(1, 1e9)) }));
     this.stairs();
     this.furnish();
+    this.palandyLidem();
     // v novém domě není co hledat: je tu jen to, co si lidé přinesli
     if (o.novy) L.boxes = [];
     if (o.gone) this.strip(o.gone);
@@ -654,6 +657,57 @@ export class Floor {
     const p: Put = { k: k as PropKind, x: x + w / 2, z: z + h / 2, ry, seed: this.r.int(1, 1e9), on: o.on, broken: o.broken, room: R.id };
     this.add(p, x, z, w, h);
     return p;
+  }
+  /** Šlo by sem věc postavit? Nic nemění. Vrací, co vadí, nebo prázdno. */
+  smi(k: PropKind, x: number, z: number, ry: number): string {
+    const L = this.lvl,
+      d = PROPS[k],
+      R = this.room(x, z),
+      sw = Math.abs(Math.round(Math.sin(ry))) === 1,
+      w = sw ? d.d : d.w,
+      h = sw ? d.w : d.d,
+      zed = NASTENNE.has(k),
+      T: number[] = [];
+    if (!R || !this.o.own?.has(R.flat)) return 'Sem ne, tohle není tvůj byt';
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) {
+        const X = x + i,
+          Z = z + j,
+          q = L.in(X, Z) ? L.i(X, Z) : -1;
+        if (q < 0 || this.map[q] !== R.id) return 'Sem se to nevejde';
+        if (zed && L.edge(X, Z, Math.round(-Math.sin(ry)), Math.round(-Math.cos(ry))) !== E_WALL) return 'Patří to na zeď';
+        if (d.solid && L.solid[q]) return 'Něco tu už stojí';
+        if (d.solid && this.keep.has(q)) return 'Tudy se chodí';
+        if (this.prekazi(k, q))
+          return zed ? (this.visi.has(q) ? 'Tady už něco visí' : 'Za tou věcí by to nebylo vidět') : 'Zakrylo by to, co visí na zdi';
+        T.push(q);
+      }
+    // dva koberce na jednom místě se perou
+    if (!d.solid && !zed)
+      for (const p of this.puts) {
+        if (PROPS[p.k].solid || NASTENNE.has(p.k)) continue;
+        const o = obrys(p);
+        if (o.x < x + w && o.x + o.w > x && o.z < z + h && o.z + o.d > z) return 'Tady už něco leží';
+      }
+    if (!d.solid) return '';
+    T.forEach(i => (L.solid[i] = 1));
+    const ok = this.conn(R, (d as { box?: string }).box || KE_KTEREMU.has(k) ? [{ x, z, w, d: h }] : []);
+    T.forEach(i => (L.solid[i] = 0));
+    return ok ? '' : 'Nedalo by se tu projít';
+  }
+  /** V bytech, kde bydlí lidé od hráče, stojí i palandy, které jim nechal postavit. */
+  private palandyLidem() {
+    const n = this.o.palandy || 0;
+    if (!n || !this.o.bydli) return;
+    for (const f of this.flats) {
+      if (f.brick || this.o.own?.has(f.n) || !this.o.bydli(f.n)) continue;
+      const r = rng(hash(this.lvl.id + 'palandy' + f.n));
+      let k = Math.min(2, n);
+      for (const R of this.rooms
+        .filter(q => q.flat === f.n && !['koupelna', 'schody', 'predsin', 'skala'].includes(q.type))
+        .sort((a, b) => +(b.type === 'loznice') - +(a.type === 'loznice') || b.cells.length - a.cells.length))
+        while (k > 0 && this.place(R, 'palanda', { walls: 'NWE', r })) k--;
+    }
   }
   /** Zařízení místnosti v nových budovách. */
   private zarid(R: Room): boolean {

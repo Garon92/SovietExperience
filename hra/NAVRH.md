@@ -1,6 +1,6 @@
 # SovietExperience: podrobná pravidla
 
-Jak funguje hotová hra, verze 2.2. Krátký přehled s obrázky je v [PLAN.md](../PLAN.md). Příhody, jedinečná místa a pojmenované věci tu schválně nejsou, ať na ně hráč narazí až ve hře.
+Jak funguje hotová hra, verze 2.3. Krátký přehled s obrázky je v [PLAN.md](../PLAN.md). Příhody, jedinečná místa a pojmenované věci tu schválně nejsou, ať na ně hráč narazí až ve hře.
 
 ## 1. Páteř
 
@@ -216,6 +216,8 @@ Jmenovitě znáš partu, sousedy a ty, které potkáš za hlasem:
 - **Chemie** zlepšuje, co najdeš. Výbušniny, plyn a silné léky se nevyrábí: jdou jen najít, koupit nebo ukrást.
 - **Pojmenované věci:** každá mění jedno pravidlo. Nejde je vyrobit, jen najít, vyměnit nebo ukrást.
 
+**Zařízení bytu (Z).** Klik zvedne kus, R ho otočí, další klik postaví. Co se nehodí, počká v komoře. Nábytek jde vyrobit, nebo odnést z cizího bytu ve městě, kde hráč bydlí. Každý druh se do útulna počítá jednou, takže rozhoduje pestrost, ne počet. Útulno přidává po vyspání zdraví, trefu a řeč a zvedá náladu partě.
+
 ## 7. Ekonomika
 
 Žije v ní 343 měst a 12 druhů zboží: zásoby, výroba, spotřeba, roční doby, nehody a karavany, které jedou skutečný čas.
@@ -352,6 +354,12 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 - **Jasný boj doběhne sám.** Bije se tím, co držíš, granáty ani léky neutratí a v nebezpečí ti vrátí velení. U velitelů to nejde.
 - **Boss má vlastní domovní řád.** Kdo ho pochopí, má souboj napůl vyhraný.
 - **Prohra pokračuje:** zajetí, ztráta věcí, jizva, dluh. Konec hry jen tomu, kdo si zapne tvrdý režim.
+
+**Rozkazy.** Parťáci mají jeden ze čtyř rozkazů: po svém, drž se u mě, kryj mě, na něj. Přepíná se klávesou T nebo v Partě a platí i v dalších bojích, hra se na něj neptá.
+
+**Záda a triky.** Zezadu je lepší trefa i rána a pancíř tolik nepomůže. Každý druh soupeře má jeden trik a hráč ho pozná podle štítku nebo červeného kruhu dřív, než přijde.
+
+**Sluch.** Kdo jde ve tmě nebo za zdí, ten je slyšet: jeho krok se na chvíli ukáže jako kruh na zemi. Stojící hráč slyší nejdál, běžící skoro nic a vánice kroky přehluší. Z dálky je místo jen přibližné.
 
 ## 11. Moc
 

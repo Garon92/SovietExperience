@@ -1,4 +1,5 @@
 // Hra: drží svět, hráče a čas. Každá akce stojí minuty; zbytek (boj, lidé, základna, UI) se k ní připojuje.
+import { dorovnejPalandy, vratNaMisto } from './zarid';
 import { cteSe } from './oddech';
 import { vratTelefon } from './venku';
 import { partaNaDvore } from './sousede';
@@ -152,6 +153,8 @@ export interface UI {
   float(p: [number, number, number], t: string, c?: string, big?: boolean): void;
   loot(b: Box, L: St[], first: boolean): void;
   /** stavění na dvoře; `on`, když je otevřené */ st: { on: boolean };
+  /** zařizování bytu */ zar: { on: boolean };
+  /** kroky, které hráč jen slyší */ krokVeTme(id: string, x: number, y: number, z: number, d: number, dal: number): void;
   door(d: Door, f: Flat): void;
   /** zamčený trezor: čím na něj */ trezor(b: Box): void;
   talk(u: Unit): void;
@@ -250,6 +253,7 @@ export class Game {
   vis = new Uint8Array(1);
   visRooms = new Set<number>();
   curRoom = -1;
+  /** při zařizování: pokoj pod myší, jeho zdi stojí celé */ pokoj: number | null = null;
   /** byl hráč při posledním rozhlédnutí doma? null = ještě se nerozhlédl */ private doma: boolean | null = null;
   goalAct: (() => void) | null = null;
   zoom = 1;
@@ -878,7 +882,9 @@ export class Game {
       topi: hori(this) && !!this.c.stations.kamna,
       bezProudu: this.bezProudu(b, sec),
       novy: this.c.pristav?.some(p => p.b === b) ? (n: number) => !bydli(this as any, fk(b, sec, f, n)) : undefined,
-      svetlo: (n: number) => this.svetloBytu(b, sec, f, n)
+      svetlo: (n: number) => this.svetloBytu(b, sec, f, n),
+      palandy: this.c.stations.palanda,
+      bydli: (n: number) => bydli(this as any, fk(b, sec, f, n))
     };
   }
   /** Doma, kde ještě nikdo neopravil pojistky, svítí jen svíčka a kamna. */
@@ -1119,6 +1125,8 @@ export class Game {
     this.goalAct = null;
     this.floor?.dispose();
     if (this.floor) this.units.forEach(u => u.dispose());
+    // hra se zavřela s nábytkem v ruce: stojí zase tam, kde stál
+    if (c.vruce) vratNaMisto(c, c.vruce);
     const own = new Set<number>(),
       fixed: any = {};
     for (const n of [1, 2]) {
@@ -1186,8 +1194,9 @@ export class Game {
     umim.kresliPasti(this);
     this.e.lamps = umim.vTme(this) ? [this.aura] : [...F.lamps, this.aura];
     this.e.snap(p[0] + 0.5, F.y + 0.6, p[1] + 0.5);
-    vstupVez(this as any, F);
-    vstupMetro(this as any, F);
+    if (own.size && dorovnejPalandy(this as any)) this.rebuild();
+    vstupVez(this as any, this.floor);
+    vstupMetro(this as any, this.floor);
     this.dress();
     this.look2();
     this.moodNow(0.4);
@@ -1450,7 +1459,7 @@ export class Game {
       if (q.length) this.me.at(...q[q.length - 1]);
     }
     this.look2();
-    N.view(this.visRooms, this.curRoom, 9);
+    N.view(this.visRooms, this.pokoj ?? this.curRoom, 9);
   }
   exit() {
     if (this.lock || !this.floor) return;
@@ -1627,7 +1636,10 @@ export class Game {
     WU.uWet.value = this.floor ? 0 : mokro();
     if (this.cam) {
       const n = this.night();
-      m = { ...m, hemI: m.hemI * (1 + n * 0.55), vig: m.vig * 0.7, hazeA: m.hazeA * 0.6 };
+      // při zařizování musí být vidět i do pokoje, kde se nesvítí
+      m = this.floor
+        ? { ...m, hemI: m.hemI * 2.4, vig: m.vig * 0.45, hazeA: 0 }
+        : { ...m, hemI: m.hemI * (1 + n * 0.55), vig: m.vig * 0.7, hazeA: m.hazeA * 0.6 };
     }
     // scéna: čistý vzduch, ať jsou světla vidět až na konec města
     if (this.scena) m = { ...m, hazeA: m.hazeA * 0.3, fog: m.fog * 0.35, vig: m.vig * 0.6, hemI: m.hemI * 1.15 };
@@ -2586,7 +2598,10 @@ export class Game {
   }
   /** Jde ten kus rozebrat? Vlastní nábytek taky, jen ne postavená stanice: ta se stěhuje. */
   scrap(b: Box) {
-    return !!SCRAP[b.kind as string] && !!this.floor && b.room != null && !(this.isStore(b) && jeStanice(this.c, this.klicBytu(b), b));
+    if (!SCRAP[b.kind as string] || !this.floor || b.room == null) return false;
+    if (!this.isStore(b)) return true;
+    // k palandám patří všechny, které jejich vylepšením přibyly
+    return !jeStanice(this.c, this.klicBytu(b), b) && !((b.kind as string) === 'palanda' && this.c.stations.palanda);
   }
   /** Co z toho kusu bude: nejmíň a nejvíc. Bez nářadí se půlka zničí, doma je ale na všechno čas. */
   zRozebrani(b: Box) {
@@ -3289,7 +3304,7 @@ export class Game {
       this.yv.tick(dt, this.flowing && (this.fast > 0 || !!this.rd));
     }
     if (this.floor) {
-      this.floor.view(this.visRooms, this.curRoom, dt, this.mode === 'boj');
+      this.floor.view(this.visRooms, this.pokoj ?? this.curRoom, dt, this.mode === 'boj');
       for (const u of this.units) u.a.setDim?.(1);
     } else this.view.tick(dt);
     this.obrysy();
@@ -3341,11 +3356,14 @@ export class Game {
       }
     }
     if (this.scena) e.goal.set(this.scena.x, this.scena.y ?? 0.9, this.scena.z);
-    else if (this.cam) e.goal.set(this.cam.x, 0.9, this.cam.z);
+    else if (this.cam) e.goal.set(this.cam.x, this.floor ? y + 0.6 : 0.9, this.cam.z);
     else e.goal.set(gx, y + (this.floor ? 0.6 : 0.9), gz);
     e.ppmGoal = this.scena
       ? this.scena.ppm
-      : this.basePpm() * this.zoom * boj * (this.cam ? (this.e.w < 700 ? 1.22 : 0.84) : this.rd && !this.floor && this.mode === 'volno' ? 0.82 : 1);
+      : this.basePpm() *
+        this.zoom *
+        boj *
+        (this.cam ? (this.floor ? 1.05 : this.e.w < 700 ? 1.22 : 0.84) : this.rd && !this.floor && this.mode === 'volno' ? 0.82 : 1);
     this.ring.position.set(me.px, y + 0.04, me.pz);
     const m = this.mark.material as any;
     m.opacity = Math.max(0, m.opacity - dt * 1.1);

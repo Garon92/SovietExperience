@@ -28,6 +28,7 @@ export const UCINKY: Record<string, UcD> = {
   zvyk: { cs: 'Tělo si zvyklo', ic: 'leky', t: 'Chce to další dávku. Vydrž dva dny.', m: { hit: -8, talk: -8, hp: -8 } },
   svedomi: { cs: 'Špatné svědomí', ic: 'heart2', t: 'Pomoz někomu, přejde to dřív.', m: { talk: -12, xp: -10 } },
   tma: { cs: 'Strach ze tmy', ic: 'dark', t: 'Rozsviť si.', m: { hit: -10, dodge: -6 } },
+  doma: { cs: 'Vyspalý doma', ic: 'home', t: 'Čím útulnější byt, tím víc to pomáhá.', dob: 1, m: { hp: 3, hit: 1, talk: 1 } },
   vyspany: { cs: 'Odpočinuto', ic: 'sleep', t: 'Hlava funguje, ruce taky.', dob: 1, m: { xp: 10, hit: 3 } },
   maso: { cs: 'Maso v břiše', ic: 'syty', t: 'Silnější rány.', dob: 1, m: { melee: 12 } },
   koren: { cs: 'Kořenová zelenina', ic: 'syty', t: 'Hřeje zevnitř.', dob: 1, m: { heat: 5 } },

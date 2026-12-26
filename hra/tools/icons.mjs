@@ -3,6 +3,13 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const J = createRequire(import.meta.url)('@iconify-json/game-icons/icons.json');
 const M = {
+  kam: 'position-marker',
+  uMne: 'backup',
+  gauc: 'sofa',
+  police: 'bookshelf',
+  lampa: 'desk-lamp',
+  presun: 'move',
+  otoc: 'clockwise-rotation',
   koks: 'coal-pile',
   hlinik: 'metal-plate',
   teplo: 'heat-haze',

@@ -7,6 +7,7 @@ import { doDni } from '../core/rod';
 import { misto, obecM } from '../data/mista';
 import type { Ui } from './ui';
 import { S, St, it, cityS, dayN, kg, maxKg, val, um, clamp, take, jeZam, nosit } from '../core/state';
+import { drz } from './drz';
 import { ic, im, itm, zamek, el, dni, score } from './kit';
 import { trhZavren, nakupV } from '../game/vliv';
 import { audio } from '../audio/audio';
@@ -186,7 +187,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         C = hromadne ? cennosti() : [],
         B = hromadne ? slabsi() : [],
         p = zpet[zpet.length - 1];
-      return `<div class="vkh"><span class="mono">klik: jeden kus · Shift + klik: všechny</span>${p ? `<button class="bt" data-zpet ${T('Vzít zpátky', it(p.s).cs + (p.s.n > 1 ? ' ×' + p.s.n : '') + ' za stejné peníze.')}>${ic('undo')}−${cz(p.c)}</button>` : ''}${
+      return `<div class="vkh"><span class="mono">klik: jeden kus · Shift + klik: všechny · drž pravé: jedou samy</span>${p ? `<button class="bt" data-zpet ${T('Vzít zpátky', it(p.s).cs + (p.s.n > 1 ? ' ×' + p.s.n : '') + ' za stejné peníze.')}>${ic('undo')}−${cz(p.c)}</button>` : ''}${
         C.length
           ? `<button class="bt" data-cen ${T('Prodat cennosti', 'Všechno, co se jinak nehodí. Zamčené věci nechá být.')}>${ic('coin')}Cennosti +${cz(C.reduce((a, q) => a + cena(q.s), 0))}</button>`
           : ''
@@ -333,6 +334,43 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
     audio.sfx('trade', { vol: 0.6 });
     return c;
   };
+  // držené pravé tlačítko prodává kus za kusem; vzít zpátky jde pak všechno najednou
+  let kusy = 0,
+    zaTo = 0,
+    co: St | null = null;
+  drz(
+    w,
+    ev => {
+      const x = (ev.target as HTMLElement).closest('.vyk .it[data-k]') as HTMLElement,
+        v = x && V[+x.dataset.k!.slice(1)];
+      if (!v) return null;
+      if (jeZam(v.s)) return () => (ui.toast('Je to zamčené. Odemkneš v batohu', 'zamek', -1), 0);
+      ui.tip?.hide();
+      kusy = zaTo = 0;
+      co = v.s;
+      return n => {
+        const m = O.nakladK(v.k).includes(v.s) ? Math.min(n, v.s.n) : 0,
+          c = m && prodej(v, m, true);
+        if (!c) return 0;
+        const b = zpet[zpet.length - 1],
+          a = kusy ? zpet[zpet.length - 2] : null;
+        if (a) {
+          zpet.pop();
+          a.s = { ...a.s, n: a.s.n + b.s.n };
+          a.c = Math.round((a.c + b.c) * 10) / 10;
+        }
+        kusy += m;
+        zaTo += c;
+        draw();
+        return m;
+      };
+    },
+    m => {
+      if (m && co) ui.toast(`${it(co).cs}${m > 1 ? ' ×' + m : ''}: +${castka(Math.round(zaTo * 10) / 10)}`, 'coin', 1);
+      co = null;
+    }
+  );
+  w.addEventListener('contextmenu', ev => ev.preventDefault());
   w.addEventListener('click', ev => {
     const q = (s: string) => (ev.target as HTMLElement).closest(s) as HTMLButtonElement | null;
     let x: HTMLButtonElement | null;

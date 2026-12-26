@@ -19,6 +19,8 @@ import { dni } from './kit';
 import { dayN } from '../core/state';
 import { T } from './rozhovor';
 import { kamByt } from './kam';
+import { prepinacRozkazu } from './boj';
+import { nastavRozkaz, type Rozkaz } from '../game/rozkazy';
 import type { Slot } from '../data/items';
 export const LIDCSS = `
 .ld{display:grid;grid-template-columns:300px 1fr;gap:12px;height:min(66vh,580px)}.ld .ls{display:flex;flex-direction:column;gap:8px;min-height:0}.ld .lsx{flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:5px;padding-right:3px}.ld .lsx>*{flex:none}.ld .lr{display:grid;grid-template-columns:54px 1fr auto;gap:9px;align-items:center;padding:6px 9px 6px 6px;border-radius:4px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);text-align:left;color:var(--t1)}.ld .lr:hover{background:var(--p3)}.ld .lr.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.ld .lr .por{width:54px;height:54px;border-radius:50%}.ld .lr b{font:400 15px 'Russo One';display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ld .lr small{font:14px 'PT Sans Narrow';color:#b3a67f;display:flex;gap:5px;align-items:center}.ld .lr .vr{height:4px;border-radius:2px;background:#0008;margin-top:4px}.ld .lr .vr i{display:block;height:100%;border-radius:2px;background:#8fae4a}.ld .lr .st{display:flex;flex-direction:column;gap:2px;font-size:17px;color:var(--zar)}
@@ -110,7 +112,7 @@ export function lideTab(ui: Ui, host: HTMLElement, kdo = '') {
         return `<button class="lr ${j === i ? 'on' : ''}" data-l="${j}">${por(x.por, true)}<span><b>${x.name}</b><small>${ic(x.vyp === 'pan' ? 'zamek' : x.vyp ? 'kompas' : S.parta.includes(x) ? 'walk' : JOBS[x.job]?.[1] || 'hand')}${x.vyp === 'pan' ? 'odvedli ' + (x.f ? 'ji' : 'ho') : x.vyp ? 'na výpravě' : lezi(x) ? 'stůně' : S.parta.includes(x) ? 'jde s tebou' : jobsCs(x.job)} · ${x.lvl}. úr.</small><div class="vr"><i style="width:${v}%;background:${v < 25 ? '#c0502e' : v < 50 ? '#c9a24a' : '#8fae4a'}"></i></div></span><span class="st">${st.map(k => ic(k)).join('')}</span></button>`;
       }).join(
         ''
-      )}${zv}</div>${vypr()}</div><div class="dt pp"><div class="fo3">${por(q.por)}</div><div><h3>${q.name}<small>${cl ? prace(cl) + ', ' : ''}${q.vek ? q.vek + ' let' : ''}</small></h3><div class="rch">${(
+      )}${zv}</div>${S.parta.length ? `<div class="vpr"><h4>${ic('swords')}V boji</h4>${prepinacRozkazu(true)}</div>` : ''}${vypr()}</div><div class="dt pp"><div class="fo3">${por(q.por)}</div><div><h3>${q.name}<small>${cl ? prace(cl) + ', ' : ''}${q.vek ? q.vek + ' let' : ''}</small></h3><div class="rch">${(
         q.rysy || []
       )
         .map(r =>
@@ -297,6 +299,11 @@ export function lideTab(ui: Ui, host: HTMLElement, kdo = '') {
       return draw();
     }
     if (!q) return;
+    if ((x = f('[data-a^="rz:"]'))) {
+      nastavRozkaz(x.dataset.a!.slice(3) as Rozkaz);
+      audio.sfx('click');
+      return draw();
+    }
     if ((x = f('[data-vj]'))) {
       const id = x.dataset.vj!;
       if (jdou.has(id)) jdou.delete(id);

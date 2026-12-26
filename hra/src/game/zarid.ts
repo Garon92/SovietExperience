@@ -1,0 +1,248 @@
+// Zařízení bytu: zvednout kus nábytku, postavit ho jinam, uklidit do komory, vyrobit nový nebo si ho přinést z cizího bytu.
+// Kde co stojí, je v City.puts; stanice je v seznamu vždycky poslední svého druhu, viz stanice.ts.
+import type { Hra } from './base';
+import type { City, St } from '../core/state';
+import { S, add, clamp } from '../core/state';
+import { audio } from '../audio/audio';
+import type { Box } from '../world/level';
+import { STATIONS } from '../data/rules';
+import { PEVNE, STUPNE_UTULNA, UTULNE, cenaKusu } from '../data/nabytek';
+import { PROPS, type PropKind } from '../world/props';
+import { obrys, type Put } from '../world/interior';
+import { jeStanice, kdeStoji } from './stanice';
+import { maDomov } from './svet';
+type G = Hra;
+/** Kus uložený v komoře. */
+export interface Kus {
+  k: string;
+  seed: number;
+  broken?: boolean;
+  /** ještě do něj nikdo nesáhl */ plny?: 1;
+}
+/** Kus v ruce: odkud je a co je v něm. */
+export interface VRuce {
+  k: PropKind;
+  seed: number;
+  on?: boolean;
+  broken?: boolean;
+  /** stanice, kterou ten kus je */ stan?: string;
+  /** kde stál, než ho hráč zvedl */ odkud?: { byt: string; p: Put; i: number; id: string };
+  /** ze kterého místa komory je */ komora?: number;
+  /** vyrábí se teprve teď */ novy?: boolean;
+  obsah?: St[];
+  plny?: boolean;
+}
+const KLIC = (b: number, s: number, f: number, n: number) => [b, s, f, n].join('/');
+/** Vlastní byty na patře, kde hráč stojí. */
+export function mojeByty(G: G): string[] {
+  const F = G.floor;
+  return F ? F.flats.map(q => KLIC(F.b.id, F.sec, F.f, q.n)).filter(k => G.c.own.includes(k)) : [];
+}
+/** Stojí hráč ve vlastním bytě, takže má co zařizovat? */
+export const jdeZaridit = (G: G) => {
+  const F = G.floor;
+  return !!F && G.mode !== 'boj' && !G.lock && mojeByty(G).includes(KLIC(F.b.id, F.sec, F.f, G.room()?.flat || 0));
+};
+const byt = (G: G, p: { room: number }) => {
+  const F = G.floor!;
+  return KLIC(F.b.id, F.sec, F.f, F.rooms[p.room].flat);
+};
+/** Seznamy nábytku musí být zapsané, než se s čím hýbe; a u každé stanice, ve kterém je bytě. */
+export function priprav(G: G) {
+  const F = G.floor!;
+  for (const k of mojeByty(G)) G.c.puts[k] ||= F.puts.filter(q => byt(G, q) === k).map(q => ({ ...q }));
+  for (const s of STATIONS) kdeStoji(G.c, s.id);
+}
+const stejny = (a: Put, b: Put) => a.k === b.k && Math.abs(a.x - b.x) < 0.1 && Math.abs(a.z - b.z) < 0.1;
+const cislo = (G: G, p: Put) => {
+  const o = obrys(p);
+  return `${G.lvl.id}:${p.k}${o.x},${o.z}`;
+};
+export const stanicePutu = (G: G, p: Put) => jeStanice(G.c, byt(G, p), { kind: p.k, ...obrys(p) });
+/** Kus nábytku pod paprskem myši: `a` je bod na podlaze, `b` o metr výš. Bere se ten, který je nejblíž k oku. */
+export function podMysi(G: G, a: { x: number; z: number }, b: { x: number; z: number }): Put | null {
+  const F = G.floor!,
+    M = new Set(mojeByty(G));
+  let naj: Put | null = null,
+    nej = -1;
+  for (const p of F.puts) {
+    if (PEVNE.has(p.k) || !M.has(byt(G, p))) continue;
+    const o = obrys(p),
+      h = Math.max(0.05, Math.min(PROPS[p.k].h, 2.3)),
+      // u zdi visí jen tenká věc: klikat jde na celou zeď nad jejím místem
+      [x1, z1] = [o.x + o.w, o.z + o.d];
+    // výška, ve které paprsek kvádrem prochází
+    let od = 0,
+      po = h;
+    for (const [s, d, q, r] of [
+      [a.x, b.x - a.x, o.x, x1],
+      [a.z, b.z - a.z, o.z, z1]
+    ]) {
+      if (Math.abs(d) < 1e-6) {
+        if (s < q || s > r) po = -1;
+        continue;
+      }
+      const t0 = (q - s) / d,
+        t1 = (r - s) / d;
+      od = Math.max(od, Math.min(t0, t1));
+      po = Math.min(po, Math.max(t0, t1));
+    }
+    if (po < od) continue;
+    // koberec se bere, jen když na něm nic nestojí
+    const v = h < 0.15 ? 0 : po;
+    if (v > nej) [nej, naj] = [v, p];
+  }
+  return naj;
+}
+/** Zvedne kus ze země. */
+export function zvedni(G: G, p: Put): VRuce | null {
+  const c = G.c,
+    k = byt(G, p),
+    L = c.puts[k] || [],
+    i = L.findIndex(q => stejny(q, p));
+  if (i < 0) return null;
+  const stan = stanicePutu(G, p) || undefined,
+    id = cislo(G, p),
+    v: VRuce = { k: p.k, seed: p.seed, on: L[i].on, broken: p.broken, stan, odkud: { byt: k, p: { ...L[i] }, i, id } };
+  if ((PROPS[p.k] as { box?: string }).box) {
+    v.obsah = c.boxes[id];
+    v.plny = !c.boxes[id];
+    delete c.boxes[id];
+  }
+  L.splice(i, 1);
+  c.vruce = v;
+  G.rebuild();
+  return v;
+}
+function zapisMisto(c: City, v: VRuce, k: string, p: Put, id: string, i = 0) {
+  const L = (c.puts[k] ||= []);
+  // stanice je v seznamu poslední svého druhu, obyčejný kus nesmí skončit až za ní
+  if (v.stan) {
+    L.push(p);
+    (c.stan ||= {})[v.stan] = k;
+  } else L.splice(i, 0, p);
+  if (c.gone) delete c.gone[id];
+  if ((PROPS[p.k] as { box?: string }).box) {
+    if (v.obsah) c.boxes[id] = v.obsah;
+    else if (v.plny) delete c.boxes[id];
+    else c.boxes[id] = [];
+  }
+  delete c.vruce;
+}
+/** Postaví kus z ruky na místo, které už prošlo přes Floor.smi. */
+export function poloz(G: G, v: VRuce, x: number, z: number, ry: number): boolean {
+  const F = G.floor!,
+    d = PROPS[v.k],
+    sw = Math.abs(Math.round(Math.sin(ry))) === 1,
+    w = sw ? d.d : d.w,
+    h = sw ? d.w : d.d,
+    R = F.room(x, z);
+  if (!R) return false;
+  if (v.novy) {
+    const c = cenaKusu(v.k);
+    if (!G.can(c)) return false;
+    G.pay(c);
+  }
+  if (v.komora != null) G.c.komora?.splice(v.komora, 1);
+  const p: Put = { k: v.k, x: x + w / 2, z: z + h / 2, ry, seed: v.seed, on: v.on, broken: v.broken, room: R.id };
+  zapisMisto(G.c, v, KLIC(F.b.id, F.sec, F.f, R.flat), p, cislo(G, p));
+  G.rebuild();
+  return true;
+}
+/** Vrátí kus, kde stál. */
+export function vratNaMisto(c: City, v: VRuce) {
+  if (v.odkud) zapisMisto(c, v, v.odkud.byt, v.odkud.p, v.odkud.id, v.odkud.i);
+}
+/** Stanice, rádio a svíčka musí někde stát. */
+export const doKomoryNe = (v: { k: string; stan?: string }) =>
+  v.stan
+    ? 'Tohle potřebuješ, musí to někde stát'
+    : v.k === 'prijimac'
+      ? 'Bez rádia by tu bylo ticho'
+      : v.k === 'svicka'
+        ? 'Svíčka zůstane v okně'
+        : '';
+/** Uklidí kus z ruky do komory. Co v něm bylo, jde do skladu. */
+export function doKomory(G: G, v: VRuce) {
+  if (v.novy || v.komora != null) return;
+  for (const s of v.obsah || []) add(S.store, s);
+  delete G.c.vruce;
+  (G.c.komora ||= []).unshift({ k: v.k, seed: v.seed, broken: v.broken, ...(v.plny ? { plny: 1 as const } : {}) });
+}
+export const zKomory = (G: G, i: number): VRuce | null => {
+  const q = G.c.komora?.[i];
+  return q ? { k: q.k as PropKind, seed: q.seed, broken: q.broken, on: q.k !== 'televize', komora: i, plny: !!q.plny } : null;
+};
+// ——— útulno ———
+/** Body útulna domova: každý druh nábytku se počítá jednou, ať je pestro, a ne plno. */
+export function bodyUtulna(c: City): number {
+  const V = new Set(c.own.flatMap(k => (c.puts[k] || []).filter(p => !p.broken).map(p => p.k as string)));
+  return [...V].reduce((a, k) => a + (UTULNE[k] || 0), 0);
+}
+export const utulno = (c: City): number => STUPNE_UTULNA.filter(([n]) => bodyUtulna(c) >= n).length - 1;
+// ——— z cizího bytu domů ———
+/** Doma je útulno: ráno se to pozná na hráči. */
+export const zUtulna = (G: G) => (G.isHome() ? utulno(G.c) : 0);
+/** Kusy na dosah, které stojí za to odnést domů. Skříň musí být napřed prázdná. */
+export function kOdneseni(G: G): Box[] {
+  const F = G.floor;
+  if (!F || G.me.moving || G.isHome() || !maDomov(G.c)) return [];
+  const d = (b: Box) => Math.hypot(b.x + b.w / 2 - G.me.px, b.z + b.d / 2 - G.me.pz) - (b.w + b.d - 2) * 0.25;
+  return [...G.lvl.boxes.filter(b => G.opened(b) && G.empty(b)), ...F.nabytek()]
+    .filter(b => UTULNE[b.kind as string] && !PEVNE.has(b.kind as string) && G.visRooms.has(b.room!) && d(b) < 1.8)
+    .filter(b => !F.puts.find(p => p.k === b.kind && Math.abs(p.x - b.x - b.w / 2) < 0.1 && Math.abs(p.z - b.z - b.d / 2) < 0.1)?.broken)
+    .sort((a, b) => d(a) - d(b))
+    .slice(0, 1);
+}
+export const minutOdnest = (b: Box) => 15 + b.w * b.d * 10;
+/** Odnese kus z cizího bytu domů do komory. */
+export function odnes(G: G, b: Box) {
+  G.act(G.boxTiles(b), true, async () => {
+    G.me.face(b.x + (b.w - 1) / 2, b.z + (b.d - 1) / 2);
+    G.lock = true;
+    G.me.play('search');
+    audio.sfx('search');
+    const ok = await G.ui.busy(1400, 'Odnáším domů');
+    G.lock = false;
+    G.me.play('idle');
+    if (!ok || G.mode !== 'volno') return;
+    const p = G.floor!.puts.find(q => q.k === b.kind && Math.abs(q.x - b.x - b.w / 2) < 0.1 && Math.abs(q.z - b.z - b.d / 2) < 0.1);
+    G.pass(minutOdnest(b));
+    S.nrg = clamp(S.nrg - 3 - b.w * b.d, 0, 100);
+    G.calm(G.rule('ticho') ? -10 : -4, 'Stěhuješ jim nábytek', 'presun');
+    G.svedek(1.3);
+    (G.c.gone ||= {})[b.id] = 1;
+    (G.c.komora ||= []).unshift({ k: b.kind as string, seed: p?.seed || 1 });
+    G.rebuild();
+    G.ui.toast(`${b.cs}: doma v komoře. Postavíš klávesou Z`, 'gauc', 1);
+    G.ui.hud();
+    G.save();
+  });
+}
+// ——— palandy ———
+/** Každý stupeň je jedna opravdová palanda. Co se nevejde, počká v komoře. Vrátí, jestli se v bytě něco změnilo. */
+export function dorovnejPalandy(G: G): boolean {
+  const c = G.c,
+    F = G.floor,
+    n = c.stations.palanda || 0;
+  if (!F || n < 2) return false;
+  const k = kdeStoji(c, 'palanda')!;
+  let je =
+      c.own.reduce((a, q) => a + (c.puts[q] || []).filter(p => p.k === 'palanda').length, 0) + (c.komora || []).filter(q => q.k === 'palanda').length,
+    zmena = false;
+  if (je >= n || !k.startsWith(`${F.b.id}/${F.sec}/${F.f}/`) || !c.puts[k]) return false;
+  const R = F.rooms
+    .filter(r => KLIC(F.b.id, F.sec, F.f, r.flat) === k && !['koupelna', 'schody', 'kuchyn', 'predsin'].includes(r.type))
+    .sort((a, b) => +(b.type === 'loznice') - +(a.type === 'loznice') || b.cells.length - a.cells.length);
+  for (; je < n; je++) {
+    const seed = 100 + je;
+    let p: Put | null = null;
+    for (const r of R) if ((p = F.place(r, 'palanda', { walls: 'NW', seed }) || F.place(r, 'palanda', { seed }))) break;
+    if (p) {
+      c.boxes[cislo(G, p)] = [];
+      c.puts[k].unshift({ ...p });
+      zmena = true;
+    } else (c.komora ||= []).unshift({ k: 'palanda', seed });
+  }
+  return zmena;
+}

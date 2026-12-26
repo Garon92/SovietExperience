@@ -1,4 +1,6 @@
 // Základna, dny, ovládnutí domů, cesta do jiného města. Rozšiřuje jádro hry.
+import { dejUc } from './ucinky';
+import { dorovnejPalandy, zUtulna } from './zarid';
 import { sedne } from '../render/actors';
 import { dalsiPlan, jmenoPlanu } from './dilna';
 import { uvodTicho } from './uvod';
@@ -386,7 +388,7 @@ export class Hra extends Dvur {
       // kdo mezitím odjel, toho už se to netýká
       if (S !== hra || S.city !== mesto) return;
       // rozestavěný dvůr nikdo neruší, počká se, až hráč skončí
-      if (this.ui.st.on) return void setTimeout(pust, 1500);
+      if (this.ui.st.on || this.ui.zar?.on) return void setTimeout(pust, 1500);
       if (this.mode !== 'volno' || this.lock) return void (n++ < 40 && setTimeout(pust, 1500));
       // otevřená skříň nebo okénko u dveří: příhoda počká, až si hráč vezme, co našel
       if (this.ui.cur) return void (n++ < 60 && setTimeout(pust, 600));
@@ -1096,7 +1098,8 @@ export class Hra extends Dvur {
     this.c.stations[id] = l + 1;
     stat('postaveno');
     if (id === 'generator' && !l) this.c.benz = NADRZ;
-    if (!l) this.rebuild();
+    // každý stupeň paland je jedna skutečná palanda v bytě
+    if ((id === 'palanda' && dorovnejPalandy(this)) || !l) this.rebuild();
     this.xp(25 + l * 25);
     this.checkGoals();
     this.save();
@@ -1397,6 +1400,8 @@ export class Hra extends Dvur {
     this.sleeping = false;
     S.nrg = clamp(S.nrg + (naspal + zbyva) * (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1), 0, 100);
     if (safe) S.hp = clamp(S.hp + maxHp() * (0.16 + lek * 0.2), 0, maxHp());
+    const ut = zUtulna(this);
+    if (ut && naspal + zbyva >= 4) dejUc('doma', 960, ut);
     this.lock = false;
     void this.dim(0, 700);
     if (!safe && R.ch(stranka('chrape') ? 0.7 : 0.3)) this.vzbudi();
@@ -1609,6 +1614,7 @@ export class Hra extends Dvur {
       // do ticha před nájezdem se nikdo nepřimotá
       jeNapeti() ||
       this.ui.st.on ||
+      this.ui.zar?.on ||
       !!this.cam ||
       // na vlastním dvoře se pracuje, příhody počkají za plotem
       (!!this.yard && this.yard.inZone(this.me.x, this.me.z)) ||

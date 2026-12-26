@@ -15,6 +15,9 @@ import { KRAJ } from './data/kraje';
 import { VYVCSS } from './ui/vyvoj';
 import { PASCSS, pasOkno } from './ui/pas';
 import { BOJCSS, bojKlavesa } from './ui/boj';
+import { DRZCSS } from './ui/drz';
+import { BYTCSS } from './ui/zarid';
+import { UCHOCSS } from './ui/ucho';
 import { VCHCSS } from './ui/vchod';
 import { ROZCSS } from './ui/rozhovor';
 import { makeNpc } from './game/people';
@@ -121,6 +124,9 @@ st.textContent =
       PASCSS +
       VYVCSS +
       BOJCSS +
+      DRZCSS +
+      BYTCSS +
+      UCHOCSS +
       VCHCSS +
       ROZCSS +
       PRICSS +
@@ -665,6 +671,10 @@ let pinch = 0;
 const cv = e.r.domElement,
   mys = new Ukazatel(ui, cv);
 cv.addEventListener('pointerdown', ev => {
+  if (!title && ui.zar.on) {
+    cv.setPointerCapture?.(ev.pointerId);
+    return ui.zar.down(ev);
+  }
   if (!title && ui.st.on) {
     cv.setPointerCapture?.(ev.pointerId);
     ui.st.down(ev);
@@ -679,6 +689,7 @@ cv.addEventListener('pointerdown', ev => {
   } else down = { x: ev.clientX, y: ev.clientY, t: performance.now(), ox: e.offset.x, oy: e.offset.y, m: false, p: ev.button === 2 };
 });
 cv.addEventListener('pointermove', ev => {
+  if (!title && ui.zar.on) return ui.zar.move(ev);
   if (!title && ui.st.on) return ui.st.move(ev);
   if (ev.pointerType === 'mouse' && !title) down?.m ? mys.pryc() : mys.pohyb(ev.clientX, ev.clientY);
   if (!pts.has(ev.pointerId)) return;
@@ -698,6 +709,7 @@ cv.addEventListener('pointermove', ev => {
   }
 });
 const up = (ev: PointerEvent) => {
+  if (!title && ui.zar.on) return ui.zar.up(ev);
   if (!title && ui.st.on) {
     pts.clear();
     down = null;
@@ -814,6 +826,10 @@ addEventListener('keydown', ev => {
     if (ui.st.keydown(k, ev)) ev.preventDefault();
     return;
   }
+  if (ui.zar.on && G.mode === 'volno') {
+    if (ui.zar.keydown(k)) ev.preventDefault();
+    return;
+  }
   if (G.mode === 'boj' && !ui.cur && bojKlavesa(ui, k)) {
     ev.preventDefault();
     return;
@@ -875,14 +891,16 @@ addEventListener('keydown', ev => {
   }
   if (k === 'o' && !ui.cur && G.mode === 'volno') return void dojdi(G, 'trh');
   if (k === 'v') return klavesaV(ui);
+  if (k === 'z' && !ui.cur && G.mode === 'volno' && G.floor && G.isHome()) return ui.zar.open();
   if (a) ui.cmd(a);
 });
 addEventListener('keyup', ev => keys.delete(klavesa(ev)));
 addEventListener('blur', () => keys.clear());
 function wasd() {
-  if (ui.st.on) {
+  if (ui.st.on || ui.zar.on) {
     const q = (a: string, b: string) => (keys.has(a) || keys.has(b) ? 1 : 0);
-    ui.st.pan = G.mode === 'okno' ? [0, 0] : [q('d', 'arrowright') - q('a', 'arrowleft'), q('w', 'arrowup') - q('s', 'arrowdown')];
+    (ui.st.on ? ui.st : ui.zar).pan =
+      G.mode === 'okno' ? [0, 0] : [q('d', 'arrowright') - q('a', 'arrowleft'), q('w', 'arrowup') - q('s', 'arrowdown')];
     return;
   }
   if (G.mode !== 'volno' || G.lock || G.me.path.length || (ui.cur && ui.cur !== 'loot' && ui.cur !== 'door')) return;

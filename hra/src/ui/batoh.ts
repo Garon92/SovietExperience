@@ -1,6 +1,6 @@
 // Batoh a výbava: vlevo co neseš, doma vedle toho sklad, vpravo živá postava s místy na oblečení.
 // Klik = podrobnosti, dvojklik nebo pravé tlačítko = hned použít či obléct, tažení = kamkoli.
-// Shift + klik přendá celou hromádku, Shift + pravé tlačítko jeden kus; stejně to platí ve všech oknech s věcmi.
+// Shift + klik přendá celou hromádku, Shift + pravé tlačítko jeden kus a při držení jede dál; stejně to platí ve všech oknech s věcmi.
 import { dojem, DOJEM } from '../game/dojem';
 import { ucinkyJidla, jidloZ } from '../game/hrnec';
 import { venkuVydrzi } from '../game/pravidla';
@@ -19,6 +19,7 @@ import { vedle, srovnej } from '../game/veci';
 import { HROMADKA, uNohou, zapis } from '../game/odlozene';
 import { volby, pis } from './menu';
 import { ic, im, itm, zamek, facts, qn, small, score, U, imK, sg } from './kit';
+import { drz } from './drz';
 import { jdeRozebrat, kPlanu, rozeber, zbytky } from '../game/dilna';
 import { druhVeci } from '../data/dilna';
 import { Figura } from './figura';
@@ -396,7 +397,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
   const detail = () => {
     const D = q('.vyd');
     if (!sel) {
-      D.innerHTML = `<div class="rad"><span><b>Pravé tlačítko</b>použít, obléct</span>${kam ? `<span><b>Shift + klik</b>přendat vše</span><span><b>Shift + pravé</b>jeden kus</span>` : ''}<span><b>Tažení</b>${kam ? 'na postavu nebo vedle' : 'na postavu, ven z okna odložit'}</span></div>${prk()}`;
+      D.innerHTML = `<div class="rad"><span><b>Pravé tlačítko</b>použít, obléct</span>${kam ? `<span><b>Shift + klik</b>přendat vše</span><span><b>Shift + pravé</b>jeden kus, drž a jedou další</span>` : ''}<span><b>Tažení</b>${kam ? 'na postavu nebo vedle' : 'na postavu, ven z okna odložit'}</span></div>${prk()}`;
       return;
     }
     const s = sel,
@@ -598,14 +599,44 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
   };
   addEventListener('pointermove', pohyb);
   addEventListener('pointerup', pust);
+  drz(
+    e,
+    ev => {
+      const f = ev.shiftKey ? najdi(ev.target as HTMLElement) : null;
+      if (!f) return null;
+      ui.tip?.hide();
+      if (f[1] === 'eq' || !kam) return () => (prendej(f, 1), 0);
+      const [s, k] = f,
+        d: Kde = k === 'store' ? 'inv' : 'store';
+      return n => {
+        if (odjelo() || !sada(k).includes(s)) return 0;
+        const m = Math.min(n, s.n, d === 'store' && kam !== 'sklad' && kam !== TADY ? vejde(kam!, s.i) : n);
+        if (m < 1) return (ui.toast('Auto je plné', icK(kam!), -1), 0);
+        const x = take(sada(k), s, m);
+        if (!x) return 0;
+        if (d === 'store' && kam === TADY) odloz(x);
+        else add(sada(d), x);
+        audio.sfx('click', { vol: 0.5 });
+        if (sel && !jeste(sel)) sel = null;
+        kresli();
+        return m;
+      };
+    },
+    m => {
+      if (!m || ui.cur !== 'bag') return;
+      if (kam === TADY && !skrin && G.c.boxes[zem] && !G.c.boxes[zem].length) ((zem = ''), G.bags());
+      G.save();
+      ui.hud();
+      kresli();
+    }
+  );
   e.addEventListener('contextmenu', ev => {
     ev.preventDefault();
     ev.stopPropagation();
     const f = najdi(ev.target as HTMLElement);
     if (!f) return;
     ui.tip?.hide();
-    if (ev.shiftKey) prendej(f, 1);
-    else rychle(...f);
+    rychle(...f);
   });
   /** Shift: přendá n kusů na druhou stranu. */
   const prendej = (f: [St, Kde], n = f[0].n) => {
