@@ -1,4 +1,5 @@
 // Přijímač vedle mapy: jehla sama prohledá stupnici, chytí hlas, slovo po slově ho přepíše a mapa ukáže, odkud volá.
+import { cimTam, kudyTam } from '../game/kudytam';
 import { ic, el, im, U, obr } from './kit';
 import { T } from './rozhovor';
 import type { MapaS } from './mapa';
@@ -51,6 +52,7 @@ export const NASCSS = `
 .nkc .ndl{padding:0 12px 11px;display:grid;gap:8px}.nkc.velky .ndl{padding:0 13px 12px}.nkc .ndl p{margin:0;font:17px/1.22 'PT Sans Narrow';color:var(--t2)}.nkc .nvz{display:flex;gap:6px;align-items:center;font:14px 'PT Mono';color:var(--t3)}.nkc .nvz span{display:grid;place-items:center;width:38px;height:38px;border-radius:3px;background:#0b0a08cc;box-shadow:inset 0 0 0 1px var(--l2);font-size:23px;color:var(--zar2);cursor:help}.nkc .nvz .im{width:34px;height:34px}.nkc .nhl .nvz span{width:28px;height:28px;font-size:18px}.nkc .nhl .nvz .im{width:26px;height:26px}
 .nkc .nob{display:flex;flex-wrap:wrap;gap:7px 16px}.nkc .nob .nvz{flex-wrap:wrap}.nvz em,.cht em{font:400 16px 'PT Sans Narrow';color:var(--t2);margin-right:1px}.nkc .nvz .chc{width:auto;display:flex;align-items:center;gap:6px;padding:0 9px 0 3px;font:400 16px 'PT Sans Narrow'}.nkc .nhl .nvz .chc{width:28px;padding:0;justify-content:center}.chc{color:var(--t1)!important}.chc.z{box-shadow:inset 0 0 0 1.5px #a5482e!important}.chc.d{box-shadow:inset 0 0 0 1.5px #6f8a45!important}.nkc .chc b,.cesp .chc b{font:400 16px 'Russo One';text-shadow:none}.nkc .chc.z b,.cesp .chc.z b{color:var(--zle)}.nkc .chc.d b,.cesp .chc.d b{color:var(--dobre)}.nsi{width:0;height:0;border:5px solid transparent;border-left:7px solid var(--t3);margin:0 -4px 0 1px}
 .nkc .npo{display:flex;gap:8px;align-items:center;color:var(--t1)}.nkc .npo svg{font-size:19px;color:var(--t3)}.nkc .nbt{display:flex;gap:8px}.nkc .nbt .bt{flex:1;min-height:40px}.nkc .nbt .tb{min-height:40px;padding:5px 12px}.nkc .nbt .tb.on{color:var(--zle);background:linear-gradient(#3a150c,#24100a);box-shadow:inset 0 0 0 1px #a5482e}.nkc .bt.vola,.cesp .bt.vola{animation:nvola 2.2s ease-in-out infinite}@keyframes nvola{50%{box-shadow:inset 0 0 0 1px #ffc56b,inset 0 1px 0 #ffe0a044,0 0 34px #ffb45470}}
+.nkc .ncim{display:inline-block;vertical-align:-3px;margin-right:5px;font-size:17px;line-height:1;color:var(--t3)}.nkc .ncim.z{color:var(--zle)}
 .nkc.nez{height:48px;background:#0a0908d9;box-shadow:inset 0 0 0 1px #2a261d;animation:none}.nkc.nez .sum{position:absolute;inset:0;width:auto;height:auto;opacity:.1}.nkc.nez:hover .sum{opacity:.2}.nkc.nez.on .sum{opacity:.3}.nkc.nez i:last-child{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#6d6047;font-size:21px;display:grid}
 .nti{display:flex;gap:12px;align-items:center;padding:10px 12px;font:17px/1.25 'PT Sans Narrow';color:var(--t3)}.nti svg{font-size:24px;flex:none}
 .ndo{flex:none;display:flex;gap:9px;align-items:stretch}.nmo{flex:1;display:grid;grid-template-columns:34px 1fr auto;gap:0 9px;align-items:center;padding:7px 12px 7px 8px;border-radius:4px;background:linear-gradient(90deg,#1b0e0aee,#0f0b0ae0);box-shadow:inset 0 0 0 1px #4b261b;color:#c98a72;text-align:left;transition:box-shadow .18s}.nmo:hover,.nmo.on{box-shadow:inset 0 0 0 1px #c25a3a}.nmo svg{font-size:24px;justify-self:center}.nmo b{font:400 15px 'Russo One';letter-spacing:.14em;color:#ff9b78}.nmo small{font:14px 'PT Mono';color:#96705f}.ndo .ib{width:46px;height:46px;font-size:22px;align-self:center}.ndo .ib:disabled{opacity:.4;cursor:default}.ndo .ib.vola{color:var(--zar2);box-shadow:0 0 0 1px var(--zar),0 0 16px #ffb45455}.ndo .ib.on{color:var(--zar2);box-shadow:0 0 0 1.5px var(--zar)}
@@ -209,7 +211,10 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
         km = kmM(S.city, m),
         pot = w.trasa && !tady ? potkani(w) : null,
         ch = tady ? [] : chteji(h),
-        cas = tady ? 'jsi tady' : `${jak(dnyH(h))} · ${k ? 'asi ' + cz(Math.round(km / 50) * 50) : cz(km)} km`;
+        kud = tady ? null : kudyTam(pot ? pot.m : h.m),
+        cas = tady
+          ? 'jsi tady'
+          : `<i class="ncim ${kud!.malo ? 'z' : ''}" ${T('Nejrychleji', cimTam(kud!)[1][0].toUpperCase() + cimTam(kud!)[1].slice(1) + (kud!.malo ? '. Chybí palivo.' : '.'))}>${ic(cimTam(kud!)[0])}</i>${jak(dnyH(h))} · ${k ? 'asi ' + cz(Math.round(km / 50) * 50) : cz(km)} km`;
       return `<div class="nkc ${w.maly ? (w.maly.moc ? 'moc' : '') : 'velky'} ${na ? 'on' : ''}" data-h="${h.id}">${w.maly ? '' : `<u class="nvm">${ic(w.ic)}</u>`}<div class="nhl"><i class="nik" ${T(
         D.cs[0].toUpperCase() + D.cs.slice(1),
         D.t

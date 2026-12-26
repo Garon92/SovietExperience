@@ -104,8 +104,10 @@ export function vynosDomu(G: Hra, c: City, get: (i: string, n?: number) => void,
   }
   for (const [k, h] of Object.entries(c.houses)) {
     if (!h.mine) continue;
-    const B = G.city.blds[+k.split('/')[0]],
-      v = B && VYNOS[B.kind as BK];
+    // z dálky dům vidět není, platí, co se zapsalo při odchodu
+    const tady = c.id === S.city && !c.bez,
+      kind = (tady && G.city.blds[+k.split('/')[0]]?.kind) || h.druh,
+      v = kind && VYNOS[kind as BK];
     if (!v) continue;
     // kde pracují lidé, které odtud hráč dostal, tam je všeho dvakrát tolik
     for (let j = 0; j < (h.lide ? 2 : 1); j++) {
@@ -114,6 +116,10 @@ export function vynosDomu(G: Hra, c: City, get: (i: string, n?: number) => void,
       v.f?.(G, c, N);
     }
   }
+}
+/** Než hráč odejde: které budovy tu drží, ať se jejich výnos dá počítat i bez něj. */
+export function zapisDruhy(G: Hra) {
+  for (const [k, h] of Object.entries(G.c.houses)) if (h.mine) h.druh = G.city?.blds[+k.split('/')[0]]?.kind;
 }
 export const coDa = (kind: string) => VYNOS[kind as BK]?.t || '';
 /** Kolik budov daného druhu tu hráč drží. */

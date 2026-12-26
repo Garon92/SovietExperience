@@ -1,5 +1,7 @@
 // Zkušební robot: hraje celou hru zrychleně a zapisuje, jak je těžká a co se v ní používá.
 //   node tools/build.mjs --robot && node tools/test/roboti.mjs
+import { namape, soused } from '../../src/game/dalsikraj';
+import { jenTu, koupitJen } from '../../src/game/jentady';
 import '../../src/main';
 import type { Hra } from '../../src/game/base';
 import type { Unit } from '../../src/game/units';
@@ -1234,7 +1236,14 @@ async function cesta(kam?: string) {
           .slice(0, 8);
   if (!kam) for (const m of r.shuf(CITIES).slice(0, 60)) if (DO.kmM(S.city, m.id) < (A ? 700 : 160) && m.id !== S.city) M.push(m.id);
   for (const id of r.shuf(M)) {
-    const c = DO.planCesty(G, id, A);
+    // když ví, kam chce, vezme to nejrychlejší, čím to jde, jako hráč na kartě cesty
+    const c =
+      (kam &&
+        DO.cim(id)
+          .map(a => DO.planCesty(G, id, a))
+          .filter(c => !c.ne && !(c.pal && c.pal[2] < c.pal[1]) && DO.dopad(c).hp < S.hp * 0.95)
+          .sort((a, b) => a.den - b.den)[0]) ||
+      DO.planCesty(G, id, A);
     if (c.ne || (c.pal && c.pal[2] < c.pal[1]) || (c.den > 4 && !kam)) {
       if (kam) (ud('tam to nejde: ' + (c.ne || 'palivo')), w.TR?.push(`${dayN()} ${kam} nejde ${c.ne || 'palivo'}`));
       continue;
@@ -1290,7 +1299,8 @@ async function kOhni(): Promise<boolean> {
 }
 /** Kde nejsou domy, tam se nedá přespat ani nic sehnat: odtud se jde pryč, dokud to jde. */
 async function pryc(): Promise<boolean> {
-  if (G.floor || G.city.entries.length || hlasTady()) return false;
+  // u hlasu, ke kterému se ani popáté nedostal, nezůstane sedět bez vody
+  if (G.floor || G.city.entries.length || (hlasTady() && (marne[hlasTady().v.id] || 0) < 5)) return false;
   const t = S.city,
     dom = domov();
   await kOhni();
@@ -1301,6 +1311,16 @@ async function pryc(): Promise<boolean> {
   }
   return false;
 }
+/** Kam vede úkol s věcí od sousedů, když ho hráč zrovna vidí a jde to stihnout. */
+function zaVeci(): string {
+  const g = G.goals().find(q => q.id === 'soused'),
+    s = g && soused();
+  if (!s || styl === 'domased') return '';
+  if (!Z.udal['úkol: věc od sousedů, den']) Z.udal['úkol: věc od sousedů, den'] = dayN();
+  return s.den <= 6 ? s.m : '';
+}
+let marneJen = '';
+const drzi = (i: string) => [S.inv, S.store, ...OB.autaTu().map(a => a.nak)].some(l => has(l, i) > 0);
 async function poutnik(h: number): Promise<boolean> {
   Z.kde = 'poutník';
   await kOhni();
@@ -1379,6 +1399,7 @@ let posl = 0;
 function denik() {
   if (posl === dayN()) return;
   posl = dayN();
+  if (Object.keys(S.mapaD || {}).length > 1 + (S.mapaD?.ma ? 1 : 0)) Z.udal['doma svítí cizí kraj, den'] ||= dayN();
   Z.dny.push({
     d: dayN(),
     min: Math.round(hrano),
@@ -1507,6 +1528,19 @@ export async function hraj(o: { styl: Styl; dni: number; ms: number; seed: numbe
         await auto();
         continue;
       }
+      // v sousedním kraji koupí, co doma nemají
+      if (G.c.base.b < 0 && jenTu() && !namape()[G.c.kraj!] && !drzi(jenTu()) && G.city.spots.some(s => s.t === 'trh') && h > 7 && h < 20) {
+        const kam = OB.autaTu()[0]?.id || 'batoh';
+        let n = koupitJen(G as any, 1, kam);
+        if (!n && marneJen !== S.city + dayN()) {
+          // za rubly tu nic není nebo chybí peníze: napřed se něco prodá
+          marneJen = S.city + dayN();
+          await trh();
+          n = koupitJen(G as any, 1, kam);
+        }
+        ud(n ? 'koupil věc od sousedů' : 'na věc od sousedů nemá');
+        nove('kraj ' + G.c.kraj);
+      }
       if (G.c.base.b < 0 && dayN() >= navrat && h > 5 && h < 16) {
         // z výpravy domů; když to nejde, sežene se jídlo a zkusí se to zítra
         navrat = dayN() + 1;
@@ -1521,7 +1555,9 @@ export async function hraj(o: { styl: Styl; dni: number; ms: number; seed: numbe
       }
       if (G.c.base.b >= 0 && dayN() >= cestaDen && dayN() > 4 && h > 5 && h < 13 && S.hp > maxHp() * 0.7) {
         cestaDen = dayN() + (styl === 'kupec' ? 2 : 4);
-        if (r.ch(0.8)) await cesta();
+        const s = zaVeci();
+        if (s) await cesta(s);
+        else if (r.ch(0.8)) await cesta();
         navrat = dayN() + r.int(1, 2);
         continue;
       }

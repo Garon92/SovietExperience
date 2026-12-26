@@ -11,7 +11,7 @@ import { CITIES, MESTO } from '../data/cities';
 import { ITEMS, Item } from '../data/items';
 import { ZBOZI, ZB, ZBI, koho, OTRESY, objem } from '../data/zbozi';
 import { AUT } from '../data/auta';
-import { VAG, type LokN } from '../data/vagony';
+import { VAG, type LokN, type StrojSvuj } from '../data/vagony';
 import { korbaU } from '../data/tuning';
 import type { City } from '../core/state';
 import {
@@ -217,6 +217,7 @@ export interface Auto {
   /** benzín v nádrži: kolik zbylo z posledního kanystru (0 až 1) */ nad?: number;
   /** vagony za lokomotivou, kolik jich je už zařízených a vlak jako místo k bydlení */ vag?: string[];
   /** lokomotivy navíc, vpředu nebo vzadu */ lok?: LokN[];
+  /** co patří stroji v čele samotnému: jméno a úpravy z doby, kdy nebyl hlavní. Vrátí se mu, až zase pojede druhý */ vl?: StrojSvuj;
   /** kam vlak mířil, než zabrzdil u zastávky, a co mu tam zaplatí cestující */ dal?: { kam: string; cest?: [number, number] };
   vyb?: number;
   ves?: City;

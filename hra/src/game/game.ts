@@ -3,6 +3,8 @@ import { vztahTik } from './vztahy';
 import { kramTick } from './pult';
 import { dorovnejPalandy, vratNaMisto } from './zarid';
 import { dorovnejTrofeje, zabydli } from './pamet';
+import { dorovnejMapu, prinesl } from './dalsikraj';
+import { KRAJ } from '../data/kraje';
 import { cteSe } from './oddech';
 import { vratTelefon } from './venku';
 import { partaNaDvore } from './sousede';
@@ -1281,16 +1283,23 @@ export class Game {
     this.e.snap(p[0] + 0.5, F.y + 0.6, p[1] + 0.5);
     if (own.size && !naVlaku()) {
       const pal = dorovnejPalandy(this as any),
+        kraj = prinesl(),
+        mapa = dorovnejMapu(this.c),
         nove = dorovnejTrofeje(this.c),
         kdo = uvodTicho() ? '' : zabydli(this as any);
-      if (pal || kdo) this.rebuild();
-      const zprava = kdo
-        ? `${kdo} má u tebe svůj kout`
-        : nove.length > 1
-          ? `V komoře čeká ${nove.length} ${nove.length < 5 ? 'trofeje' : 'trofejí'}. Pověsíš je klávesou Z`
-          : nove.length
-            ? `${nove[0]} čeká v komoře. Pověsíš klávesou Z`
-            : '';
+      if (pal || kdo || mapa === 2) this.rebuild();
+      const zprava =
+        mapa === 1
+          ? 'V komoře čeká světelná mapa. Pověsíš ji klávesou Z'
+          : mapa === 2 && kraj
+            ? `Na mapě se rozsvítil kraj: ${KRAJ[kraj].cs}`
+            : kdo
+              ? `${kdo} má u tebe svůj kout`
+              : nove.length > 1
+                ? `V komoře čeká ${nove.length} ${nove.length < 5 ? 'trofeje' : 'trofejí'}. Pověsíš je klávesou Z`
+                : nove.length
+                  ? `${nove[0]} čeká v komoře. Pověsíš klávesou Z`
+                  : '';
       if (zprava) setTimeout(() => this.isHome() && this.ui.toast(zprava, kdo ? 'gauc' : 'trophy', 1), 1400);
     }
     vstupVez(this as any, this.floor);

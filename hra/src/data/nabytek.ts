@@ -18,7 +18,7 @@ export const PEVNE = new Set([
 export const UTULNE: Record<string, number> = Object.fromEntries(
   `1 pohovka kreslo stul kuch_stul knihovna stenka skrin botnik kober_zem kober_zed lampa kvetina vesak obrazy linka lednice plakaty
 1 kolo_zed kresby radiotocka hracky skrabadlo sazenice telefon tabule_doma cinky knihy_hromada mapa_spendliky siciak zehlici
-2 koutek trofej zbran_zed televize sachy_stolek samovar_stolek hodiny_zed letadylka citronik parohy loutky violoncello stromek fotky_rodina ikona_kout
+2 koutek trofej zbran_zed mapa_svaz televize sachy_stolek samovar_stolek hodiny_zed letadylka citronik parohy loutky violoncello stromek fotky_rodina ikona_kout
 2 stojan police_namornik psaci_stroj aparat hodinar_stul platna fotky panna sedacka_auto visuta_sit
 3 piano gramofon akvarium vlacky hvezdar kuze_medvedi`
     .split('\n')

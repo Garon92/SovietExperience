@@ -1,6 +1,7 @@
 // Batoh a výbava: vlevo co neseš, doma vedle toho sklad, vpravo živá postava s místy na oblečení.
 // Klik = podrobnosti, dvojklik nebo pravé tlačítko = hned použít či obléct, tažení = kamkoli.
 // Shift + klik přendá celou hromádku, Shift + pravé tlačítko jeden kus a při držení jede dál; stejně to platí ve všech oknech s věcmi.
+import { jasneLepsi, vymena } from './porovnej';
 import { dojem, DOJEM } from '../game/dojem';
 import { ucinkyJidla, jidloZ } from '../game/hrnec';
 import { venkuVydrzi } from '../game/pravidla';
@@ -315,7 +316,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
       for (const s of sada(k)) {
         const m = it(s).slot,
           p = m && o.get(m);
-        if (m && m !== 'zbran' && ui.lepsi(s) && (!p || score(s) > score(p[0]))) o.set(m, [s, k]);
+        if (m && m !== 'zbran' && jasneLepsi(s, S.eq[m]) && (!p || score(s) > score(p[0]))) o.set(m, [s, k]);
       }
     return [...o.values()];
   };
@@ -331,7 +332,9 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
     if (lep.length)
       F.insertAdjacentHTML(
         'beforeend',
-        `<button class="lep" data-lep="1" data-tip="Obléct lepší|Co máš na sobě teď, půjde do batohu.|${lep.map(([s]) => it(s).cs + '=lepší=1').join(';')}|">▲ Obléct lepší · ${lep.length}</button>`
+        `<button class="lep" data-lep="1" data-tip="Obléct lepší|Co máš na sobě teď, půjde do batohu.|${lep
+          .map(([s]) => `${it(s).cs}=${(S.eq[it(s).slot!] && vymena(s, S.eq[it(s).slot!]!, 2)) || 'lepší'}=1`)
+          .join(';')}|Co něco ubírá, to si vybereš jen ručně.">▲ Obléct lepší · ${lep.length}</button>`
       );
     for (const [k, i, t, st] of MISTA) {
       const s = S.eq[k],

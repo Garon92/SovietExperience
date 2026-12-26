@@ -577,3 +577,23 @@ Nastavení → **Přenést hru**, na titulu **Přinést hru odjinud**. Nic nejde
 - Kousky se dají složit z libovolných zachycených snímků, stačí jich o dva víc, než je dílů. Kde prohlížeč kódy číst neumí, nabídne se soubor.
 - Fotky z alba a pohlednic zůstávají na zařízení, kde vznikly.
 - Kód: `core/qr.ts` (kreslení kódu), `core/prenos.ts` (skládání), `ui/prenos.ts`, zkouška `test:prenos`.
+
+## 25. Cesta z prvního kraje
+
+Putovat má dávat smysl i tomu, kdo se zabydlel. Nic z toho není povinné a nic nemá termín.
+
+- **Domov si řekne o věc odjinud.** Úkol se objeví podle toho, jak daleko to k sousedům je: blízko kolem osmého dne, daleko až když se hráč zabydlí nebo má čím jet. Vede na nejbližší místo podle skutečné doby cesty; jakmile hráč věc veze, vede domů.
+- **Světelná mapa na zdi.** Za první přivezenou věc čeká v komoře dispečerská deska. Rozsvítí se na ní každý kraj, odkud doma něco je, a od domova k němu vede drát.
+- **Konec pána otevře trať.** Z hlavního města se spraví cesta k sousedům (nejvýš kolem 700 km), začne tam jezdit osobní vlak a příští večer se odtamtud někdo ozve. Kdo pána porazil dřív, dostane trať taky.
+- **Rádio slibuje totéž co mapa.** Dny na kartě hlasu počítá stejný plán cesty jako mapa, pro nejrychlejší dopravu, kterou hráč má. Červená ikona znamená, že na ni chybí palivo.
+- **Kontrola:** robot, který jde za úkolem, dojede do cizího kraje z většiny začátků kolem dvacátého dne (`npm run test:dalsikraj`, `tools/test/roboti.mjs`).
+
+## 26. Co hra slíbí, to platí
+
+- Pás se smíšeným zbožím nepustí jednu surovinu do cizího podílu, takže se linka neucpe. Rozdělaná bedna se při změně receptu vrátí.
+- Úroda, nájem a práce doma běží, i když je hráč pryč, a nic se nezapočítá dvakrát.
+- Do vlaku se před odjezdem naloží nafta, materiál na trať i jídlo. Když se to nevejde, řekne to tlačítko dřív, než se nastoupí.
+- Hromadný prodej, rozebrání a oblékání porovnávají výbavu po vlastnostech: nosnost, opotřebení a zvláštní schopnosti nezmizí v jednom čísle.
+- Lokomotiva si své jméno a úpravy nese i cizím vlakem.
+- Úpravy zbraní jsou vidět na modelu a tlumič i slyšet. Hlídka na dvoře má v ruce to, co jí hráč dal.
+

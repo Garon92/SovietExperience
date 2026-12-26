@@ -23,6 +23,8 @@ import { mocOkno } from './moc';
 import { stavStroje, takt } from './stroj';
 import { vyzkumOkno } from './tovarna';
 import { KRAJOVA } from '../data/krajove';
+import { soused, vezu } from '../game/dalsikraj';
+import { MESTO } from '../data/cities';
 import { prehledOkno } from './prehled';
 export interface Kam {
   ic: string;
@@ -402,6 +404,16 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
         )
       )
     );
+  }
+  if (/^soused/.test(id)) {
+    // věc už má: teď ji jenom donést domů
+    if (vezu()) return jeDomov(G.c) ? pesky('home', 'Dojdeš až k sobě domů.', () => domuPak(G, () => {})) : domu;
+    const s = soused();
+    return s ? okno('map', 'Mapa', 'Ukáže cestu: ' + MESTO[s.m].cs + '.', () => ui.map('zeme', s.m)) : null;
+  }
+  if (id === 'zatrat') {
+    const t = Object.values(S.moc?.trat || {}).sort((a, b) => b.den - a.den)[0];
+    return t ? okno('map', 'Mapa', 'Ukáže cestu: ' + MESTO[t.m].cs + '.', () => ui.map('zeme', t.m)) : null;
   }
   if (id === 'krabice') {
     if (!jeDomov(G.c)) return domu;

@@ -140,6 +140,7 @@ export interface House {
   rules: string[];
   known?: boolean;
   mine?: boolean;
+  /** co je to za budovu: výnos se počítá, i když je hráč v jiném městě */ druh?: string;
   my?: string;
   left: number;
   boss?: boolean;
@@ -226,6 +227,11 @@ export interface City {
   houses: Record<string, House>;
   doors: Record<string, 0 | 1 | 2>;
   boxes: Record<string, St[]>;
+  /** hráč je pryč: kolik dní už doma odpracovali, co za ně přibylo a co se tam stalo */ bez?: {
+    dni: number;
+    co: Record<string, number>;
+    N: string[];
+  };
   /** skříně a hromádky, do kterých hráč dal svoje věci (klíče z boxes) */ odl?: string[];
   dead: Record<string, 1>;
   seen: string;
@@ -366,6 +372,10 @@ export interface MosS {
 export interface MocS {
   /** kraj → kdy padl jeho pán (kladné), nebo kdy se s ním hráč dohodl (záporné) */ sef: Record<string, number>;
   /** kraje, které svítí celé */ kraje: Record<string, number>;
+  /** trať k sousedům, která se otevřela, když skončil pán: kraj → kam vede */ trat?: Record<
+    string,
+    { k: string; m: string; po: string; den: number }
+  >;
   prob: ProbS[];
   /** kdy se který problém naposledy stal */ bylo: Record<string, number>;
   zad: Record<string, ZadF>;
@@ -451,6 +461,7 @@ export interface Cidlo {
   /** přestavby krajovou věcí: tulská hlaveň, uralský plát, velké podvozky, kontejnery navrch */ pr?: Partial<
     Record<'hl' | 'pl' | 'pv' | 'ko', number>
   >;
+  /** bedna u stroje: co mu smíšený pás podal navíc */ bed?: Record<string, number>;
   /** vrak z prvního dne: opraví se jinými díly než ostatní stroje */ kv?: 1;
   /** překladiště a kombajn: co má na rampě nebo v násypce */ pri?: [string, number][];
   /** elektrolýza: kolik vteřin už lázeň tuhne */ zt?: number;
@@ -583,6 +594,7 @@ export interface HlasyS {
   /** jak který dopadl: 1 dobře, 2 je po něm */ h: Record<string, 1 | 2>;
   /** kdy se na kterém místě stupnice ozve další */ dal: [number, number, number];
   /** kraje, kde hráč opravil vysílač */ pre: string[];
+  /** kraj, odkud se má někdo ozvat jako další */ zve?: string;
   dary: DarS[];
   /** o kolik kilometrů dál slyší */ dosah: number;
   /** poslední předlohy malých hlasů, ať se hned neopakují */ mal: string[];
@@ -816,6 +828,7 @@ export interface Save {
   /** recept, na který hráč shání věci */ pin?: string;
   /** druhy věcí, které už měl v ruce */ znam?: string[];
   /** krajové věci, které už držel: kraj → den */ krj?: Record<string, number>;
+  /** světelná mapa doma: kraj → den, kdy z něj hráč něco přinesl domů; `ma` = mapu už dostal */ mapaD?: Record<string, number>;
   /** do kterého dne platí předpověď ze sondy */ sonda?: number;
   /** věc na úkol → kolik skříní, kde bývá, bylo prohledáno marně */ marne?: Record<string, number>;
   /** ranní zprávy: den, nadpis, řádky */ zpravy?: [number, string, string[]][];

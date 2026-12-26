@@ -13,7 +13,8 @@ import { DOVCS, Dov } from '../data/postava';
 import { JOBS } from '../data/rules';
 import { denZdravi, lezi, roste, ulehl } from './parta';
 import { maDomov, domov, jeDomov } from './svet';
-import { cenaOpravy, denLidi, Oprava } from './obyvatele';
+import { cenaOpravy, denLidi, oken, Oprava } from './obyvatele';
+import { vynosDomu } from './vynosy';
 import { skladV } from './dvory';
 import { jeDum } from '../world/domy';
 import { maRys } from './lide';
@@ -219,7 +220,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
   if (sneh.length) N.push('Parta snídala z tvého batohu: ' + sneh.join(', '));
   if (hlad) N.push((doma ? 'Chybí jídlo: ' : 'Parta nemá co jíst: ') + hlad + '×');
   // kdo má dost, odejde; zrádce přitom něco vezme
-  for (const q of lidi.concat(S.parta)) {
+  for (const q of bezTebe ? lidi : lidi.concat(S.parta)) {
     if ((q.ver ?? 50) > 4 || (q.mood > -2.4 && (q.ver ?? 50) > 0)) continue;
     // línému se balit nechce, odejde jen po hladu
     if (maRys(q, 'liny') && !hlad) continue;
@@ -246,13 +247,53 @@ export const zabava = () => Math.min(5, ZABAVA.filter(i => S.store.some(s => s.i
 /** Kdo z lidí doma předem pozná nájezd. */
 export const predtucha = () => cityS().crew.some(q => maRys(q, 'cernovidec')) || !!S.zver?.includes('pes');
 export const jobsCs = (id: string) => JOBS[id]?.[0] || id;
+/**
+ * Den domova, u kterého hráč není: truhlíky, zabrané budovy a parta doma. Počítá se hned ten den, ať je z čeho jíst;
+ * co přibylo a co se stalo, se hráč dozví, až se vrátí.
+ */
+function denBezTebe(G: Hra, c: ReturnType<typeof cityS>) {
+  // starší hra, ve které se ještě nezapsalo, co hráč drží: dopočítá se jako dřív, až při návratu
+  if (Object.values(c.houses).some(h => h.mine && !h.druh)) return;
+  const B = (c.bez ||= { dni: 0, co: {}, N: [] }),
+    tu = S.cities[S.city],
+    mesto = S.city,
+    puv = tu?.sklad,
+    N: string[] = [],
+    get = (i: string, n = 1) => {
+      add(S.store, mk(i, n, 10));
+      B.co[i] = (B.co[i] || 0) + n;
+    };
+  B.dni++;
+  // pravidla domova čtou město a sklad, ve kterém hráč zrovna je: na chvilku je to tohle
+  let venku = S.store;
+  if (tu) tu.sklad = venku;
+  S.store = skladV(c.id)!;
+  S.city = c.id;
+  try {
+    const H = Object.create(G, { c: { value: c }, spraviSam: { value: () => 0 }, windows: { value: () => oken(c) } }) as Hra,
+      g = c.stations.truhlik || 0;
+    if (g) get('brambory', Math.round([0, 1, 2, 4][g] * H.power()));
+    vynosDomu(H, c, get, [], dayN());
+    if (c.crew.length) denDoma(H, N, get, true);
+  } finally {
+    // na cestě domů už je hráčovo město tohle a sklad je jeho
+    if (tu === c) venku = S.store;
+    else c.sklad = S.store;
+    S.city = mesto;
+    S.store = venku;
+    if (tu) puv ? (tu.sklad = puv) : delete tu.sklad;
+  }
+  B.N.push(...N.filter(x => /odeš|zmiz|domlá|umř/.test(x)));
+}
 /** Den domova: lidé, kteří tu bydlí. `get` přidá věc do skladu a ohlásí ji; na cestách se jen tiše uloží doma. */
 export function denDomova(G: Hra, N: string[], get?: (i: string, n?: number) => void) {
   const c = S.cities[domov()];
   if (!c) return;
   const tady = c.id === S.city && !!get,
-    L: string[] = [],
-    D = denLidi(G, c, tady ? N : L, tady ? get! : (i, n) => add(skladV(c.id)!, mk(i, n)), tady);
+    L: string[] = [];
+  // napřed práce a sklizeň, teprve potom se jí: stejně jako když je hráč doma
+  if (!tady) denBezTebe(G, c);
+  const D = denLidi(G, c, tady ? N : L, tady ? get! : (i, n) => add(skladV(c.id)!, mk(i, n)), tady);
   if (tady) {
     if (D.prislo || D.odeslo) G.lit();
     return;

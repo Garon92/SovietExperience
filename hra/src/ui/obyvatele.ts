@@ -81,6 +81,23 @@ export function coChybiDoma(ui: Ui): Chybi {
       cs: 'Ukázat',
       f: domy
     };
+  // dokud lidé přicházejí, je to výhled, ne potíž
+  const jeste = b.n - (c.lidi || 0),
+    pro = mn(jeste, 'člověka', 'lidi', 'lidí');
+  if (jeste > 0) {
+    if (b.k === 'misto') return { ic: 'home', t: `Místa je ještě pro ${pro}. Potom bude potřeba další vchod nebo dům.`, cs: 'Ukázat', f: domy };
+    if (b.k === 'teplo') return { ic: 'fire', t: `Teplo stačí ještě pro ${pro}. Potom přidej uhlí nebo dřevo.`, cs: 'Kde sehnat', f: kde('uhli') };
+    if (b.k === 'jidlo') return { ic: 'food', t: `Jídlo stačí ještě pro ${pro}. Potom ho přidej do skladu.`, cs: 'Kde sehnat', f: kde('brambory') };
+    if (b.k === 'bezpeci')
+      return { ic: 'shield', t: `Bezpečí stačí ještě pro ${pro}. Potom to chce lepší obranu.`, cs: 'Zbrojnice', f: () => ui.base('stavba') };
+    if (jeste < Infinity)
+      return {
+        ic: 'radio',
+        t: `Uslyší tě ještě ${mn(jeste, 'člověk', 'lidé', 'lidí')}. Potom pomůže silnější vysílačka.`,
+        cs: 'Vysílačka',
+        f: () => ui.base('stavba')
+      };
+  }
   if (b.k === 'misto') {
     const dalsi = Object.entries(c.houses).some(([k, q]) => q.mine && !opraveny(q) && bytovy(G.city.blds[+k.split('/')[0]]));
     return dalsi
@@ -124,7 +141,7 @@ export function lideDoma(ui: Ui, host: HTMLElement) {
     }
   ).join('')}</div><div class="obh"><h4>Na co se lidé vrhnou nejdřív</h4><div class="obm">${SMERY.map(
     s =>
-      `<button data-sm="${s.id}" class="${c.hlavne === s.id ? 'on' : ''}" ${n ? '' : 'disabled'} ${T(s.cs, s.t, n ? [['dělá to lidí', P[s.id]]] : [], n ? (c.hlavne === s.id ? 'Dalším kliknutím si práci rozdělí rovným dílem.' : undefined) : 'Až tu někdo bude bydlet.')}>${ic(s.ic)}<b>${s.cs}</b><small>${P[s.id]}</small></button>`
+      `<button data-sm="${s.id}" class="${c.hlavne === s.id ? 'on' : ''}" ${n ? '' : 'disabled'} ${T(s.cs, s.t, n ? [['dělá to lidí', String(Math.round(P[s.id] * 10) / 10).replace('.', ',')]] : [], n ? (c.hlavne === s.id ? 'Dalším kliknutím si práci rozdělí rovným dílem.' : undefined) : 'Až tu někdo bude bydlet.')}>${ic(s.ic)}<b>${s.cs}</b><small>${String(Math.round(P[s.id] * 10) / 10).replace('.', ',')}</small></button>`
   ).join('')}</div></div>${maSiluetu(G) ? `<div class="sil" data-t="domy">${silueta(G)}</div>` : ''}</div>`;
   host.onclick = ev => {
     const q = (s: string) => (ev.target as HTMLElement).closest(s) as HTMLButtonElement | null,

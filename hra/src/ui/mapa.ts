@@ -1,4 +1,5 @@
 // Svaz v noci: města, hlasy a cesty nad skutečným terénem. Karta cesty a cesta sama. Kresba je v map/kresba, přijímač v naslouch.
+import { cimTam, kudyTam } from '../game/kudytam';
 import { kolikJe, odlozeno } from '../game/odlozene';
 import { oken as okenM } from '../game/obyvatele';
 import { nalezeny } from '../game/divy';
@@ -389,6 +390,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       r: [
         ['proti tomu, co máš', SLOVA[s].cs, SLOVA[s].k],
         ['cesta', jak(dnyH(h))],
+        ...(m && m.id !== S.city ? [['nejrychleji', cimTam(kudyTam(m.id))[1]] as [string, string]] : []),
         ...chteji(h).map(q => ['chtějí', `<span class="mtv">${im(q.i)}</span> ${Math.min(q.ma, q.n)}/${q.n}`, q.ma >= q.n ? 1 : -1]),
         ...(rz != null ? [['jdou tam taky', rz <= 0 ? 'už tam jsou' : 'budou tam za ' + jak(rz), -1]] : [])
       ],
@@ -726,7 +728,10 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       kusu = (n: number) => String(n).replace('.', ','),
       smrt = dop.hp >= S.hp,
       zak = O.mojeZak().filter(z => z.kam === id),
-      ok = !c.ne && !malo && !smrt,
+      /** jede se uvnitř: co leží jen na nádraží, se musí napřed naložit */
+      nal = uvnitr(c) && c.pal && !malo ? D.nalozit(c.auto!, c) : null,
+      nalJ = (nal?.L || []).filter(q => it(q[0]).food).reduce((n, q) => n + q[1], 0),
+      ok = !c.ne && !malo && !smrt && !nal?.ne,
       // četu jde poslat jen odtud, kde je koho poslat
       hlas = hl().L.find(q => q.st && !kruh(q) && cilH(q) === id),
       ch = hlas ? chteji(hlas, c.auto || null) : [],
@@ -765,8 +770,10 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           ['třeba kusů', c.jidlo],
           ...(c.lidi > 1 ? [['jí z toho', mn(c.lidi, 'člověk', 'lidé', 'lidí')] as [string, string]] : []),
           ['máš', c.mam],
+          ...(nalJ ? [['při odjezdu se naloží', nalJ] as [string, number]] : []),
+          ...(c.zamc ? [['zamčené zůstane', c.zamc] as [string, number]] : []),
           ...(dop.hlad ? [['hlad tě stojí', dop.hlad + ' zdraví'] as [string, string]] : [])
-        ])}>${ic('food')}<span>jídlo${c.lidi > 1 ? ' pro ' + (['dva', 'tři', 'čtyři'][c.lidi - 2] || c.lidi) : ''}</span><b>${c.mam}/${c.jidlo}</b></div>
+        ])}>${ic('food')}<span>jídlo</span><b>${c.mam}/${c.jidlo}</b></div>
         ${
           c.jizdne != null
             ? `<div ${T('Jízdenka', 'Platí pro celou partu. Kolo, sáně a drezínu vezme zavazadlový vůz.')}>${ic('coin')}<span>jízdenka</span><b>${c.jizdne ? cz(c.jizdne) + ' ₽' : 'zadarmo'}</b></div>`
@@ -780,8 +787,10 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                 [
                   [c.pal[0] === 'kanystr' ? 'spálí kanystrů' : 'spálí', kusu(c.pal[1])],
                   ['máš', kusu(c.pal[2])],
-                  ...(c.auto?.nad ? [['z toho v nádrži', kusu(c.auto.nad)] as [string, string]] : [])
-                ]
+                  ...(c.auto?.nad ? [['z toho v nádrži', kusu(c.auto.nad)] as [string, string]] : []),
+                  ...(nal?.L.filter(q => q[0] === c.pal![0]).map(q => ['při odjezdu se naloží', kusu(q[1])] as [string, string]) || [])
+                ],
+                nal?.ne || undefined
               )}>${ic(c.pal[0] === 'uhli' ? 'uhli' : c.pal[0] === 'maso' ? 'meat' : 'fuel')}<span>${it(c.pal[0]).cs.toLowerCase()}</span><b>${kusu(c.pal[2])}/${kusu(c.pal[1])}</b></div>`
             : ''
         }
@@ -832,7 +841,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
             }</div>`
           : ''
       }
-      <div class="bts"><button class="bt g ${ok ? poprve() : ''}" data-jed ${ok ? '' : 'disabled'}>${ic(c.ic)}Vyrazit</button>${
+      <div class="bts"><button class="bt g ${ok ? poprve() : ''}" data-jed ${ok ? '' : 'disabled'} ${nal?.ne ? T('Vlak je plný', nal.ne + '.') : ''}>${ic(c.ic)}Vyrazit</button>${
         O.mamRadio() && !naVlaku() && !jeMale(id) && O.znama(id, 'uhli')
           ? `<button class="bt" data-rad ${T('Obchod po rádiu', 'Zboží přijde s karavanou.', [
               ['za', dni(O.dnyRadio(id))],
@@ -922,11 +931,16 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
     }
     // vlak s vagony: nastoupí se a cesta se prožije uvnitř
     if (uvnitr(c)) {
+      const a = c.auto!,
+        nal = D.nalozit(a, c);
+      if (nal.ne) return void ui.toast(nal.ne, 'crate', -1);
       ui.close();
-      const a = c.auto!;
+      // co na cestu chybí ve voze, to se z nádraží přeloží dřív, než se nastoupí
+      D.naloz(a, nal.L);
       return void nastup(G as any, a, () => {
         const r = rozjed(G as any, D.planCesty(G, c.kam, a, zde, opravit));
         if (r !== 'ok') ui.toast(r, 'train', -1);
+        else if (nal.L.length) ui.toast('Naloženo: ' + nal.L.map(([i, n]) => `${it(i).cs.toLowerCase()} ${n}×`).join(', '), 'crate', 1);
       });
     }
     jede = true;

@@ -14,8 +14,8 @@ import { prijelMoc, slozMoc, volaMoc } from './hlas-moc';
 import { RECM } from '../data/kraft';
 import type { Maly } from '../data/hlasy-male';
 import { STANICE, xKraje } from '../data/radio';
-import { AUT } from '../data/auta';
 import { kmM } from './doprava';
+import { dnyTam } from './kudytam';
 import { silaTed, skore, slovo, slovoM, zacatek } from './sila';
 import type { Slovo } from './sila';
 import { objev } from './cestuj';
@@ -101,24 +101,17 @@ export function rad(v: Velky, n = 6, t = S.t): Zastavka[] {
     return { m: T[i < T.length ? i : c - i], od: z + j * D, do: z + (j + 1) * D };
   });
 }
-/** Kolik kilometrů denně hráč zrovna ujede: autem, co tu stojí, jinak po svých a stopem. */
-export function kmDen(): number {
-  let v = 92;
-  for (const a of (S.auta || []) as any[])
-    if (a.kde === S.city && !a.trasa && !a.vrak && a.st >= 8 && ['silnice', 'vzduch'].includes(AUT[a.t]?.kudy)) v = Math.max(v, AUT[a.t].km * 0.75);
-  return v;
-}
 /** Kde ho hráč dožene nejdřív: město, za kolik dní tam bude a do kdy tam počká. */
-export function potkani(v: Velky, kd = kmDen()): Zastavka & { den: number } {
+export function potkani(v: Velky, kd = dnyTam): Zastavka & { den: number } {
   const L = rad(v, 14);
   let nej: (Zastavka & { den: number }) | null = null;
   for (const z of L) {
-    const cesta = (kmM(S.city, z.m) / kd) * 1440,
+    const cesta = kd(z.m) * 1440,
       tam = Math.max(S.t + cesta, z.od);
     if (S.t + cesta > z.do - 180) continue;
     if (!nej || tam < S.t + nej.den * 1440) nej = { ...z, den: (tam - S.t) / 1440 };
   }
-  return nej || { ...L[0], den: kmM(S.city, L[0].m) / kd };
+  return nej || { ...L[0], den: kd(L[0].m) };
 }
 /** Místo, kam se za hlasem jede právě teď. */
 export function cilH(h: HlasS): string {
@@ -210,9 +203,9 @@ export const slovoTam = (id: string): Slovo => {
 /** Velké místo za hlasem hlídá jen ten, kdo volá. Kde nikdo zlý být nemá, tam se jde snáz. */
 const slovoK = (v: Velky & { maly?: Maly }, m: string): Slovo => slovo(skore(silaTed(m)) + (!v.maly && !v.trasa && v.neb <= 1 ? 1.5 : 0));
 /** Kolik dní je to tam. */
-export const dnyH = (h: HlasS, kd = kmDen()): number => {
+export const dnyH = (h: HlasS, kd = dnyTam): number => {
   const v = vel(h.id);
-  return v?.trasa ? potkani(v, kd).den : kmM(S.city, h.m) / kd;
+  return v?.trasa ? potkani(v, kd).den : kd(h.m);
 };
 /** Kdy tam bude soupeř: záporné = už tam je tolik dní. */
 export const souperZa = (h: HlasS) => (h.r == null ? null : (h.r - S.t) / 1440);
@@ -248,7 +241,7 @@ function vaha<T>(r: Rng, L: T[], w: (x: T) => number): T | null {
   return L[L.length - 1];
 }
 /** Velké hlasy, které se teď můžou ozvat, i s tím, jak je to k nim daleko a jestli na to hráč stačí. */
-function kandidati(H: HlasyS, kd: number): Kand[] {
+function kandidati(H: HlasyS, kd: typeof dnyTam): Kand[] {
   const druhy = new Set(H.L.map(h => SKUP[vel(h.id)!.d])),
     N = navstivene(),
     Z = zdroje(1, 0),
@@ -261,14 +254,7 @@ function kandidati(H: HlasyS, kd: number): Kand[] {
     const z = v.trasa ? potkani(v, kd) : null,
       m = z ? z.m : mistoHlasu(v.id);
     if (m === S.city) continue;
-    o.push({
-      v,
-      m,
-      dny: z ? z.den : kmM(S.city, m) / kd,
-      sl: slovoK(v, m),
-      nov: !N.has(misto(m)!.kraj),
-      s: v.d === 'ticho' ? 1 : sig(z ? rad(v, 1)[0].m : m, Z)
-    });
+    o.push({ v, m, dny: z ? z.den : kd(m), sl: slovoK(v, m), nov: !N.has(misto(m)!.kraj), s: v.d === 'ticho' ? 1 : sig(z ? rad(v, 1)[0].m : m, Z) });
   }
   return o;
 }
@@ -280,12 +266,12 @@ function shani(): (vez: string[]) => number {
   return vez => (vez.some(i => chce.has(i)) ? 2.4 : 1);
 }
 /** Malý hlas z některého města kolem: na skok, většinou tam, kde hráč ještě nebyl. */
-function maly(H: HlasyS, r: Rng, kd: number, od = 0, max = 1.3): string | null {
+function maly(H: HlasyS, r: Rng, kd: typeof dnyTam, od = 0, max = 1.3): string | null {
   const tu = kMestu(S.city),
     druhy = new Set(H.L.map(h => SKUP[vel(h.id)!.d])),
     N = navstivene(),
     volno = (id: string) => !H.L.some(h => h.m === id),
-    blizko = (L: City[]) => L.map(c => ({ c, dny: kmM(S.city, c.id) / kd })).sort((a, b) => a.dny - b.dny),
+    blizko = (L: City[]) => L.map(c => ({ c, dny: kd(c.id) })).sort((a, b) => a.dny - b.dny),
     // vesnice, kolchozy a další místa kolem města, kde hráč je: na Sibiři je to jediné, co je po ruce
     M = blizko(okoli(tu).filter(c => !hlasMista(c.id) && c.id !== VYSTAVISTE && c.id !== S.city && volno(c.id))),
     V = blizko(CITIES.filter(c => c.id !== tu && c.id !== 'moskva' && volno(c.id)));
@@ -325,13 +311,21 @@ function maly(H: HlasyS, r: Rng, kd: number, od = 0, max = 1.3): string | null {
 /** Vybere hlas na jedno ze tří míst: blízký, na který hráč stačí, troufalý a daleký. Stejná hra ve stejný den vybere pokaždé stejně. */
 export function vyberHlas(sl: 0 | 1 | 2): string | null {
   const H = hl(),
-    kd = kmDen(),
+    kd = dnyTam,
     r = rng(hash(S.seed + '/hlas/' + sl + '/' + dayN() + '/' + Object.keys(H.h).length + '/' + H.mal.length)),
     K = kandidati(H, kd),
     // kde už hráč hodně hlasů našel, odtud volá čím dál míň lidí a víc jich volá zdaleka
     tady = (x: Kand) => VELKE.filter(v => v.kraj === x.v.kraj && H.h[v.id]).length,
     chci = shani(),
     nov = (x: Kand) => (x.nov ? 2.2 : 1 / (1 + 0.35 * tady(x))) * chci(x.v.vez);
+  // otevřela se trať k sousedům: odtamtud se ozve někdo, ať je za čím jet
+  if (H.zve && sl) {
+    const Z = K.filter(x => x.v.kraj === H.zve && !['ticho', 'cesta'].includes(x.v.d)).sort(
+      (a, b) => +(a.sl === 'jestene') - +(b.sl === 'jestene') || a.dny - b.dny
+    )[0];
+    delete H.zve;
+    if (Z) return Z.v.id;
+  }
   if (sl === 0) {
     // úplně první hlas je z rodného kraje a je to k němu kousek
     const prvni = VEL[MESTO[zacatek()].kraj + '0'];
@@ -395,7 +389,7 @@ export function pridejHlas(sl: 0 | 1 | 2, id = vyberHlas(sl)): HlasS | null {
     return null;
   }
   const m = v.trasa ? rad(v, 1)[0].m : v.maly ? v.u : mistoHlasu(v.id),
-    dny = v.trasa ? potkani(v).den : kmM(S.city, m) / kmDen(),
+    dny = v.trasa ? potkani(v).den : dnyTam(m),
     d = dayN(),
     daleko = !v.maly && dny > 9,
     h: HlasS = { id: v.id, m, x: naStupnici(H, v, sl), od: d, do: d + clamp(Math.ceil(dny * 1.8 + 5), 7, daleko ? 45 : 15), st: 0, sl };

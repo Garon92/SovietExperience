@@ -168,9 +168,13 @@ export function denPraci(G: Hra, N: string[]) {
 }
 /** Práce party doma za dny, kdy tam hráč nebyl. */
 function doma(G: Hra, dni: number, N: string[]) {
-  const c = G.c;
-  if (dni < 1) return;
-  const out = new Map<string, number>(),
+  const c = G.c,
+    B = c.bez;
+  delete c.bez;
+  // dny, které už domov prožil, se podruhé nepočítají
+  dni -= B?.dni || 0;
+  if (dni < 1 && !B) return;
+  const out = new Map<string, number>(Object.entries(B?.co || {})),
     L: string[] = [];
   const get = (i: string, n = 1) => {
     add(S.store, mk(i, n, 10));
@@ -184,7 +188,7 @@ function doma(G: Hra, dni: number, N: string[]) {
   denUmeni(G, N, get);
   const V = [...out].sort((a, b) => b[1] * it(b[0]).val - a[1] * it(a[0]).val).slice(0, 4);
   if (V.length) N.push('Doma přibylo: ' + V.map(([i, n]) => `${it(i).cs} ${n}×`).join(', '));
-  for (const x of L.filter(x => /odeš|zmiz|domlá|umř/.test(x)).slice(0, 3)) N.push(x);
+  for (const x of [...(B?.N || []), ...L.filter(x => /odeš|zmiz|domlá|umř/.test(x))].slice(0, 3)) N.push(x);
 }
 /** Vyjede a dorazí. Vrátí 'ok', nebo proč to nejde. Kdo má pro příjezd vlastní chvíli, dostane, co se má stát po ní. */
 export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => void) => void): string {
@@ -222,7 +226,7 @@ export function dozen(G: Hra): string[] {
     const g = G.catchUp(n.tok ? Math.min(pryc0, S.t % 1440) : pryc0);
     if (g) N.push(g);
     doma(G, Math.floor(pryc0 / 1440), N);
-  }
+  } else delete n.bez;
   return N;
 }
 /** Co se do příjezdu změnilo: zprávy, ceny, sliby, nová místa na mapě. */
@@ -383,7 +387,7 @@ export async function doCasti(G: Hra, id: string, jak: JakCast, zdola = false) {
     const g = G.catchUp(n.tok ? Math.min(pryc0, S.t % 1440) : pryc0);
     if (g) N.push(g);
     doma(G, Math.floor(pryc0 / 1440), N);
-  }
+  } else delete n.bez;
   if (jak === 'metro') {
     const b = G.city.blds.find(b => b.kind === 'metro'),
       en = b && G.city.entries.find(e => e.b === b.id);

@@ -47,6 +47,7 @@ export function jmenoPameti(k: string, p: Pamet): string {
   if (k === 'trofej') return vezT(p.txt)?.vez || CO[p.txt || ''] || 'Trofej';
   if (k === 'zbran_zed' && p.vec) return it(p.vec).cs;
   if (k === 'koutek' && p.od) return 'Koutek: ' + p.od;
+  if (k === 'mapa_svaz') return 'Světelná mapa';
   return '';
 }
 const kdeJe = (id?: string) => S.parta.some(q => q.id === id) || Object.values(S.cities).some(c => c.crew?.some(q => q.id === id));
@@ -54,6 +55,7 @@ const kdeJe = (id?: string) => S.parta.some(q => q.id === id) || Object.values(S
 export function vetaPameti(k: string, p: Pamet): string {
   if (k === 'trofej') return vezT(p.txt) ? `${vezT(p.txt)!.cs}. Zase svítí.` : SEFOVE[p.txt || ''] ? `${SEFOVE[p.txt!].cs} už nevládne.` : '';
   if (k === 'zbran_zed') return 'Odsloužila si své.';
+  if (k === 'mapa_svaz') return 'Svítí kraje, odkud už doma něco máš.';
   // kdo odešel nebo padl, po tom kout zůstane
   if (k === 'koutek') return kdeJe(p.kdo) ? 'Tady je doma.' : 'Nikdo na to od té doby nesáhl.';
   return '';
@@ -121,7 +123,7 @@ export const zbraneNaZed = (): St[] =>
     .sort((a, b) => +!!b.jm - +!!a.jm || (b.q || 0) - (a.q || 0) || (it(b).val || 0) - (it(a).val || 0));
 export const txtZbrane = (s: St) => {
   const z = stupZbrane(s)!;
-  return [it(s).look, z.q, z.kr || '', z.jm || ''].join('|');
+  return [it(s).look, z.q, z.kr || '', z.jm || '', ...(z.up ? [z.up.join('+')] : [])].join('|');
 };
 /** Vezme zbraň z batohu nebo skladu, aby mohla na zeď. */
 export function sundejZeSkladu(s: St): St | null {

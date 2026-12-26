@@ -31,7 +31,7 @@ import { jmenoPameti, txtZbrane, vetaPameti, zbraneNaZed, type Pamet } from '../
 import { T } from './rozhovor';
 import { coChybi, el, ic, im, imK } from './kit';
 const PIC: Record<string, string> = {};
-const ZBLIZKA: Record<string, [number, number]> = { trofej: [0.62, 1.62], zbran_zed: [0.78, 1.56], koutek: [0.52, 0.42] };
+const ZBLIZKA: Record<string, [number, number]> = { trofej: [0.62, 1.62], zbran_zed: [0.78, 1.56], mapa_svaz: [1.02, 1.72], koutek: [0.52, 0.42] };
 /** Podle čeho se pozná fotka: trofej a kout vypadá pokaždé jinak. */
 const pk = (p: { k: string; txt?: string }) => p.k + (p.txt ?? '');
 const jm = (p: { k: string } & Pamet) => jmenoPameti(p.k, p) || PROPS[p.k as PropKind].cs;

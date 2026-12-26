@@ -14,7 +14,7 @@ import { rng, clamp, lerp, smooth } from '../core/rng';
 import { nastroje2, Nastroj, drz, rana, sedni, lehni, telo2, hlava2, tvar2, krosna, plat, povlak, zver2, Zver } from './actors2';
 import { hreje, kouri, prace, spi, cigareta, uhlik, UHLIK, znaky, looks2, naZadech } from './actors2';
 import { vystroj, Stup } from './vystroj';
-import { ozdob, Zbr } from './zbrane';
+import { delkaTlumice, nastavby, ozdob, Zbr } from './zbrane';
 import { KONANI, nastrojK, rekvizityK, schova, neseTed, drziNese, vekPozy, hlavaVeku } from './konani';
 import type { Cinnost, Nese, Hudba, Rek } from './konani';
 
@@ -4881,6 +4881,7 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
     const T = nastroj(),
       t = an === 'prace' ? TOOL.kladivko : T;
     hand.position.set(...(t ? t.tip : ([0, 0, 0.03] as [number, number, number])));
+    if (t === T && L.hand && L.zb?.up?.includes('tlumic')) hand.position.z += delkaTlumice(L.hand);
   };
   const rekvizity = (a: Anim | '') => {
     const klic = a && [a, neseTed(a, L.nese) ? L.nese + L.seed : '', L.pod, L.hudba].join();
@@ -4935,7 +4936,7 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
     }
     const h = quad ? null : L.hand,
       zb = L.zb,
-      k = h ? 'tool|' + h + (zb ? '|' + [zb.q, zb.kr, zb.jm].join() : '') : '';
+      k = h ? 'tool|' + h + (zb ? '|' + [zb.q, zb.kr, zb.jm, ...(zb.up || [])].join() : '') : '';
     if (k !== tk) {
       if (tool) {
         grip.remove(tool);
@@ -4948,7 +4949,7 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
           take(k, () => {
             const g = new SB(3);
             TOOL[h].b(g);
-            if (zb) ozdob(g, h, zb);
+            if (zb) (ozdob(g, h, zb), nastavby(g, h, zb, TOOL[h].tip));
             return g.done(false);
           }),
           mat2
@@ -5501,14 +5502,15 @@ export interface ZbranTvar {
   tvar: Odlitek;
 }
 const naZed = new Map<string, ZbranTvar | null>();
-export function zbranOdlitek(h: string, q = 0, kr?: string, jm?: string): ZbranTvar | null {
-  const k = [h, q, kr, jm].join();
+export function zbranOdlitek(h: string, q = 0, kr?: string, jm?: string, up?: string[]): ZbranTvar | null {
+  const k = [h, q, kr, jm, ...(up || [])].join();
   if (naZed.has(k)) return naZed.get(k)!;
   let t: ZbranTvar | null = null;
   if (TOOL[h]) {
     const s = new SB(3);
     TOOL[h].b(s);
     ozdob(s, h, { q, kr, jm });
+    nastavby(s, h, { q, up }, TOOL[h].tip);
     const i = s.done(false),
       g = i.toNonIndexed(),
       B = i.boundingBox!,

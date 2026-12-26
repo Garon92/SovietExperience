@@ -16,7 +16,7 @@ import { LOZ_CS } from '../data/vyroba';
 import { novinka } from './noviny';
 import { kmM } from '../game/doprava';
 import { maDomov, domov, jeOsada } from '../game/svet';
-import { snedi } from '../game/obyvatele';
+import { dniJidla, PORCI_TOBE, snedi } from '../game/obyvatele';
 import { casOkno } from './cas';
 import { HORI, hori, jeTreba, kdeCs, NADRZ, paliva, proud, tady } from '../game/stanice';
 import { adresa, tipJob } from '../game/adresa';
@@ -268,7 +268,9 @@ export class Panels {
         const w = G.windows(),
           // lidé jedí jen ze skladu
           foodN = proLidi().reduce((a, s) => a + s.n, 0),
-          ji = jedlici(c).length + Math.ceil(snedi(c));
+          sni = Math.ceil(snedi(c)),
+          ji = jedlici(c).length + sni,
+          dnu = dniJidla(c, jedlici(c).length);
         let b = '';
         if (!dom && tab !== 'parta') b = this.bezDomova();
         else if (tab === 'stavba') {
@@ -306,17 +308,18 @@ export class Panels {
             : `<span class="tag" ${TT('Rozsvícená okna', 'Kde se svítí, tam se bydlí. Světlo přitahuje lidi i nájezdníky.')}>${ic('window')}${w}</span><span class="tag" ${TT('Obrana a hrozba', hr.def < hr.atk ? 'Kdyby teď přišli, neubráníš se.' : 'Na nájezd teď stačíš.')} style="${hr.def < hr.atk ? 'color:var(--zle)' : 'color:var(--dobre)'}">${ic('armor')}${hr.def} / ${hr.atk}</span><span class="tag" ${TT(
                 'Jídlo ve skladu',
                 ji
-                  ? foodN < ji
+                  ? dnu < 1
                     ? 'Nestačí to ani na den.'
                     : 'Ráno si z něj vezme parta i lidé, kteří tu bydlí. Uvařené zvedne náladu.'
                   : 'Až tu bude někdo bydlet, bude jíst odsud.',
                 ji
                   ? [
                       ['snědí za den', String(ji)],
-                      ['vydrží', dni(Math.floor(foodN / ji))]
+                      ['vydrží', dni(dnu)],
+                      ...(sni ? [['sousedé nechají tobě', mn(PORCI_TOBE, 'porci', 'porce', 'porcí')] as [string, string]] : [])
                     ]
                   : []
-              )} style="${ji && foodN <= ji ? 'color:var(--zle)' : ''}">${ic('food')}${foodN}</span>${home ? '' : dom ? `<button class="bt sm" data-domu="1" ${TT('Jít domů', 'Stavět jde jen doma. Dojdeš až k sobě a okno se otevře znovu.')}>${ic('home')}Jít domů</button>` : ''}`
+              )} style="${ji && dnu < 2 ? 'color:var(--zle)' : ''}">${ic('food')}${foodN}</span>${home ? '' : dom ? `<button class="bt sm" data-domu="1" ${TT('Jít domů', 'Stavět jde jen doma. Dojdeš až k sobě a okno se otevře znovu.')}>${ic('home')}Jít domů</button>` : ''}`
         }</div><div class="tabs">${[
           ['lide', dom && !osada ? 'people' : 'stan', dom && !osada ? 'Lidé' : osada ? 'Osada' : 'Bydlení'],
           ['parta', 'walk', 'Parta'],

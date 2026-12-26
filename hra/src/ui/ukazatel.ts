@@ -216,7 +216,7 @@ export class Ukazatel {
       k = 'p' + p.k + o.x + ',' + o.z;
       this.rohy(o.x, o.z, o.w, o.d, Y, BARVY.stroj);
       say = () => ({
-        ic: ic(p.k === 'trofej' ? 'trophy' : p.k === 'koutek' ? 'gauc' : 'swords'),
+        ic: ic(p.k === 'trofej' ? 'trophy' : p.k === 'mapa_svaz' ? 'map' : p.k === 'koutek' ? 'gauc' : 'swords'),
         h: jmenoPameti(p.k, p),
         p: vetaPameti(p.k, p),
         r: p.den ? [['od dne', String(p.den)] as [string, string]] : []

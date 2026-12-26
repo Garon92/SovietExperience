@@ -64,6 +64,7 @@ export type Sfx =
   | 'hit_flesh'
   | 'miss'
   | 'pistol'
+  | 'tlumeny'
   | 'rifle'
   | 'shotgun'
   | 'reload'
@@ -284,7 +285,7 @@ const bake = () => [
   ...row('pipe', 51, 90, 3),
   ...dr('kickD snareD wood'),
   ...row('gtr', 62, 82, 2),
-  ...fx('hit hit_flesh miss pistol rifle shotgun reload trade scale heal glass geiger explosion death'),
+  ...fx('hit hit_flesh miss pistol tlumeny rifle shotgun reload trade scale heal glass geiger explosion death'),
   ...row('pad str', 45, 70, 5),
   ...fx('horn turret wreck'),
   // drobnosti, které mají zaznít hned; velké a vzácné zvuky se dopečou, až když jsou potřeba

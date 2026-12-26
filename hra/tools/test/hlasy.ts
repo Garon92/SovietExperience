@@ -2,24 +2,8 @@
 import { velikost, zapomen } from '../../src/game/mesto';
 import { S, setS, newSave, mk, dayN } from '../../src/core/state';
 import { nove } from '../../src/game/cestuj';
-import {
-  vecerHlasu,
-  hl,
-  vel,
-  dnyH,
-  slovoH,
-  sigH,
-  uzavri,
-  denHlasu,
-  slova,
-  presne,
-  slys,
-  cilH,
-  kruh,
-  rad,
-  potkani,
-  kmDen
-} from '../../src/game/hlasy';
+import { vecerHlasu, hl, vel, dnyH, slovoH, sigH, uzavri, denHlasu, slova, presne, slys, cilH, kruh, rad, potkani } from '../../src/game/hlasy';
+import { dnyTam } from '../../src/game/kudytam';
 import { VSECHNY, VELKE } from '../../src/data/hlasy';
 import { misto, kMestu } from '../../src/data/mista';
 // nová hra začíná v některém ze čtrnácti krajů, v Moskvě ne
@@ -198,7 +182,7 @@ for (const K of KRAJE.filter(k => !process.env.JEN || k.start === process.env.JE
         // koho je slyšet slabě, za tím jde aspoň směrem, odkud volá
         const p = presne(h),
           m = p ? cilH(h) : bliz(h);
-        return { h, p, m, w: slovoH(h), d: p ? dnyH(h) : kmM(S.city, m) / kmDen(), k: MESTO[kMestu(m)].kraj };
+        return { h, p, m, w: slovoH(h), d: p ? dnyH(h) : dnyTam(m), k: MESTO[kMestu(m)].kraj };
       }).filter(x => x.w !== 'jestene' && x.m !== S.city);
       if (!L.length) {
         S.t += 1440;

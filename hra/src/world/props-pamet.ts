@@ -4,6 +4,9 @@ import type { GB } from '../render/geo';
 import { zbranOdlitek } from '../render/actors';
 import { PANI } from '../data/pani';
 import { CTVRTI_M } from '../data/moskva';
+import { HLAVNI } from '../data/moc';
+import { MESTO } from '../data/cities';
+import { obrysSvazu, project } from '../map/worldmap';
 import { C, V2, V3, Cl, PI, TAU, mx, dk, lp, patch, pipe, crv, ext, disc, blob, chunk } from './props-street';
 import { Kresli, slovnik, zar, nos, rot, valec, kv } from './dominanty';
 
@@ -14,7 +17,8 @@ const MOS = '#b8903c',
 export const DEF_PAMET = slovnik({
   trofej: { w: 1, d: 1, h: 2.3, solid: false, cs: 'Trofej' },
   zbran_zed: { w: 2, d: 1, h: 2, solid: false, cs: 'Zbraň na zdi' },
-  koutek: { w: 1, d: 1, h: 0.9, solid: true, cs: 'Koutek' }
+  koutek: { w: 1, d: 1, h: 0.9, solid: true, cs: 'Koutek' },
+  mapa_svaz: { w: 2, d: 1, h: 2.2, solid: false, cs: 'Světelná mapa' }
 });
 /** Kruh z bodů. */
 const kruh = (r: number, n: number, z = 0, a = 0): V3[] =>
@@ -541,7 +545,102 @@ function prapor(g: GB, barva: Cl) {
     { both: true }
   );
 }
+/** Obrys Svazu přepočítaný na desku 1,6 × 0,8 m: řídké body, jen velké kusy země. */
+let DESKA: { L: V2[][]; na: (lat: number, lon: number) => V2 } | null = null;
+function deska() {
+  if (DESKA) return DESKA;
+  const P = obrysSvazu(),
+    x = P.flat().map(p => p[0]),
+    y = P.flat().map(p => p[1]),
+    a = mx2(x),
+    b = mx2(y),
+    k = Math.min(1.56 / (a[1] - a[0]), 0.8 / (b[1] - b[0])),
+    na = (p: [number, number]): V2 => [(p[0] - (a[0] + a[1]) / 2) * k, (p[1] - (b[0] + b[1]) / 2) * k * SMER_Y],
+    // bod se nechá, až když je od posledního kousek
+    ridce = (L: V2[]) =>
+      L.filter(((p: V2 | null) => (q: V2) => (!p || Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.014 ? ((p = q), true) : false))(null));
+  DESKA = { L: P.map(q => ridce(q.map(na))).filter(q => q.length > 7), na: (lat, lon) => na(project(lat, lon)) };
+  return DESKA;
+}
+/** Projekce mapy má sever nahoře v záporném y. */
+const SMER_Y = -1;
+const mx2 = (L: number[]): [number, number] => L.reduce((o, v) => [Math.min(o[0], v), Math.max(o[1], v)] as [number, number], [1e9, -1e9]);
+/** Dispečerská deska: plech, mosazný obrys Svazu a žárovka za každý kraj. Rodný svítí červeně, odkud hráč něco má, ten teple. */
+function svetelnaMapa(g: GB, txt: string) {
+  const z = -0.44,
+    D = deska(),
+    sviti = txt.split(',').filter(k => HLAVNI[k]),
+    kde = (k: string) => D.na(MESTO[HLAVNI[k]].lat, MESTO[HLAVNI[k]].lon);
+  kv(g, 0, 1.12, z - 0.03, 1.78, 1.02, 0.04, '#2a1c13', { b: 0.012 });
+  kv(g, 0, 1.165, z - 0.004, 1.69, 0.93, 0.02, '#111a18', { b: 0.004 });
+  for (const m of [-1, 1])
+    for (const n of [0, 1]) {
+      valec(g, [m * 0.86, 1.15 + n * 0.96, z], [m * 0.86, 1.15 + n * 0.96, z + 0.014], 0.011, MOS, 8, { e: LESK });
+    }
+  g.push().t(0, 1.63, z + 0.018);
+  for (const L of D.L) {
+    // země je o stupeň světlejší než moře a po břehu běží mosazný drát
+    ext(g, L, 0.004, '#22322c', '#1a2622');
+    pipe(
+      g,
+      [...L, L[0]].map(([x, y]) => [x, y, 0.006] as V3),
+      0.0032,
+      '#a8843c',
+      { seg: 4, e: LESK }
+    );
+  }
+  // mřížka poledníků: tenké rysky, ať je vidět, že je to přístroj, a ne obraz
+  for (let i = -3; i <= 3; i++) kv(g, i * 0.24, -0.44, -0.004, 0.0022, 0.88, 0.003, '#2c3d38', { plain: true });
+  for (let i = -1; i <= 1; i++) kv(g, 0, i * 0.24, -0.004, 1.62, 0.0022, 0.003, '#2c3d38', { plain: true });
+  const doma = sviti[0] && kde(sviti[0]);
+  for (const k of sviti.slice(1)) {
+    // vlákno od domova ke každému kraji, prohnuté jako drát na tabuli
+    const q = kde(k),
+      [c, e] = zar('#ff9a3c', 1.1);
+    if (doma)
+      pipe(
+        g,
+        crv(
+          [
+            [doma[0], doma[1], 0.012],
+            [(doma[0] + q[0]) / 2, (doma[1] + q[1]) / 2 + 0.03, 0.02],
+            [q[0], q[1], 0.012]
+          ],
+          10
+        ),
+        0.0034,
+        c,
+        { seg: 4, e }
+      );
+  }
+  for (const k of Object.keys(HLAVNI)) {
+    if (!MESTO[HLAVNI[k]] || k === 'moskva') continue;
+    const [x, y] = kde(k),
+      ma = sviti.includes(k),
+      [c, e] = ma ? zar(k === sviti[0] ? '#ff4a30' : '#ffc061', 2.6) : [C('#3a3a34'), 0];
+    valec(g, [x, y, 0.002], [x, y, 0.014], ma ? 0.03 : 0.02, MOS, 10, { e: LESK });
+    // kolem rozsvícené žárovky je na plechu vidět záře
+    if (ma) {
+      const [h, f] = zar(k === sviti[0] ? '#c8341c' : '#c9782a', 0.5);
+      valec(g, [x, y, 0.004], [x, y, 0.0075], 0.052, h, 16, { e: f });
+    }
+    valec(g, [x, y, 0.012], [x, y, ma ? 0.044 : 0.026], ma ? 0.021 : 0.0125, c, 10, { e, R2: ma ? 0.014 : 0.008 });
+    disc(g.push().t(x, y, ma ? 0.0445 : 0.0265), ma ? 0.0145 : 0.0085, c, { seg: 10, e });
+    g.pop();
+    if (ma) {
+      const [h, f] = zar(k === sviti[0] ? '#c8341c' : '#c9782a', 0.5);
+      disc(g.push().t(x, y, 0.0078), 0.052, h, { seg: 16, e: f });
+      g.pop();
+    }
+  }
+  g.pop();
+  // štítek a páčka: patřilo to na nádraží
+  kv(g, 0, 1.135, z + 0.012, 0.3, 0.032, 0.006, MOS, { b: 0.002, e: LESK });
+  valec(g, [0.7, 1.15, z + 0.012], [0.7, 1.15, z + 0.03], 0.016, '#5c5f60', 9);
+  nos(g, [0.7, 1.15, z + 0.03], [0.715, 1.18, z + 0.055], 0.008, 0.008, '#8a2f22');
+}
 export const PAMETNI: Record<string, Kresli> = {
+  mapa_svaz: (g, _r, o) => svetelnaMapa(g, o.txt || 'stred'),
   trofej(g, r, o) {
     const k = o.txt || 'sever',
       m = /^m(\d)$/.exec(k);
@@ -552,7 +651,7 @@ export const PAMETNI: Record<string, Kresli> = {
     g.pop();
   },
   zbran_zed(g, r, o) {
-    const [h, q, kr, jm] = (o.txt || 'puska').split('|'),
+    const [h, q, kr, jm, up] = (o.txt || 'puska').split('|'),
       z = -0.4;
     // světlé plátno v dřevěném rámu, aby tmavá zbraň vynikla, dva háky a mosazný štítek
     kv(g, 0, 1.36, z - 0.05, 1.72, 0.62, 0.02, '#b9a67c', { b: 0.004 });
@@ -574,7 +673,7 @@ export const PAMETNI: Record<string, Kresli> = {
         OCEL,
         { seg: 6, cap: true }
       );
-    const T = zbranOdlitek(h, +q || 0, kr || undefined, jm || undefined);
+    const T = zbranOdlitek(h, +q || 0, kr || undefined, jm || undefined, up ? up.split('+') : undefined);
     if (!T) return;
     // na délku vodorovně, naplocho ke zdi: co je široké do stran (kuše, kosa), to se otočí
     const { o: osa, s, t, r: R } = T,
@@ -841,4 +940,4 @@ export const PAMETNI: Record<string, Kresli> = {
     g.pop();
   }
 };
-export const NA_ZDI_PAMET = ['trofej', 'zbran_zed'];
+export const NA_ZDI_PAMET = ['trofej', 'zbran_zed', 'mapa_svaz'];

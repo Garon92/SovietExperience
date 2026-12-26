@@ -123,7 +123,7 @@ export const VAGONY: VagonD[] = [
     cs: 'Dílna na kolech',
     ic: 'hammer',
     cena: 5400,
-    t: 'Ponk a šicí stroj. Všechno, co umíš vyrobit doma, vyrobíš i na trati.',
+    t: 'Ponk a malý šicí stroj. Na trati spravíš výstroj i zbraně a ušiješ batoh. Na nejlepší kusy je potřeba velký stroj doma.',
     r: 'w_dilna',
     max: 1,
     b: ['#474d50', '#80623c'],
@@ -489,6 +489,12 @@ export const TAH_NAVIC: Record<string, number> = { motorova: 1, parni: 3, vlak: 
 /** Nejdelší souprava: víc vagonů by se nevešlo ani do stanice. */
 export const MAX_VAGONU = 20,
   /** i s hlavní */ MAX_LOK = 4;
+/** Co patří jednomu stroji, i když je zrovna v cizím vlaku: jméno a úpravy. Uvnitř může být ještě to, co měl předtím. */
+export interface StrojSvuj {
+  jm?: string;
+  up?: string[];
+  vl?: StrojSvuj;
+}
 /** Lokomotiva navíc: vpředu (přípřež), nebo vzadu (postrk). */
 export interface LokN {
   t: string;
@@ -497,6 +503,7 @@ export interface LokN {
   /** vlastní stroj, jak stál v depu: po odpojení je zase celý */ up?: string[];
   jm?: string;
   bp?: 1;
+  vl?: StrojSvuj;
 }
 /** Za kolik vagon koupí zpátky. */
 export const vykupVagonu = (id: string) => Math.round((VAG[id]?.cena || 0) * 0.6);

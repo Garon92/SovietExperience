@@ -92,6 +92,7 @@ import { denHlasu } from './hlasy';
 import { denVysilani } from './vysilani';
 import { denStavby, ukolyDomova } from './pristav';
 import { podleSmeru, ukolySmeru, zkusHodnosti } from './smery';
+import { ukolyCesty } from './dalsikraj';
 import { smerCile } from '../data/smery';
 import type { Job } from '../core/state';
 import { nalodeni, tikVlak, vystup } from './jizda-vlaku';
@@ -1004,7 +1005,7 @@ export class Hra extends Dvur {
         za,
         { id: 'o' + n, cs: `Rozsviť ${n} oken`, ic: 'window', n, have: () => Object.values(S.cities).reduce((a, x) => a + oken(x), 0), xp: n * 14 }
       ]);
-    V.push(...ukolySmeru(), ...ukolyDomova(), ...ukolVraku(this));
+    V.push(...ukolySmeru(), ...ukolyDomova(), ...ukolVraku(this), ...ukolyCesty());
     for (const [za, g] of V) G.splice(G.findIndex(x => x.id === za) + 1, 0, g);
     return G;
   }
@@ -1436,7 +1437,13 @@ export class Hra extends Dvur {
     if (kam && jeTreba(this) && !hori(this)) this.ui.toast('Kamna vyhasla. Chybí dřevo nebo uhlí', 'fire', -1);
     this.sleeping = false;
     S.nrg = clamp(S.nrg + (naspal + zbyva) * (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1), 0, 100);
-    if (safe) S.hp = clamp(S.hp + maxHp() * (0.16 + lek * 0.2) * (darPodz('klaster') ? 1.5 : 1) * (maVagon('lazne') ? 1.25 : 1), 0, maxHp());
+    // zdraví přibývá za naspaný čas: po pěti hodinách celá dávka, dvě půlhodiny dají stejně jako jedna hodina
+    if (safe)
+      S.hp = clamp(
+        S.hp + Math.min(1, (naspal + zbyva) / 5) * maxHp() * (0.16 + lek * 0.2) * (darPodz('klaster') ? 1.5 : 1) * (maVagon('lazne') ? 1.25 : 1),
+        0,
+        maxHp()
+      );
     const ut = zUtulna(this);
     if (ut && naspal + zbyva >= 4) dejUc('doma', 960, ut);
     this.lock = false;

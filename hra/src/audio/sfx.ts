@@ -597,6 +597,16 @@ export function sfxKit(
       }
     ],
     pistol: [3, -13, r => shotgun(r, { crack: 1.5, body: 1.2, low: 0.8, lf: 88, ld: 0.045, echo: 0.15, rt: 1.3, len: 1.1, top: 9000 })],
+    // výstřel přes tlumič: krátké plácnutí a cvaknutí závěru
+    tlumeny: [
+      3,
+      -21,
+      r => {
+        const o = shotgun(r, { crack: 0.18, body: 0.7, low: 0.55, lf: 74, ld: 0.03, echo: 0.05, rt: 0.5, len: 0.4, top: 2600 });
+        for (const x of o) clack(x, 0.055, r, 1150, 0.3);
+        return o;
+      }
+    ],
     rifle: [3, -11.5, r => shotgun(r, { crack: 2, body: 1.4, low: 1, lf: 66, ld: 0.07, echo: 0.2, rt: 1.9, len: 1.6, top: 11000 })],
     shotgun: [3, -11, r => shotgun(r, { crack: 1.2, body: 2, low: 1.5, lf: 58, ld: 0.1, echo: 0.2, rt: 1.6, len: 1.4, top: 6500 })],
     reload: [

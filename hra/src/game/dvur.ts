@@ -20,6 +20,8 @@ import type { Unit } from './units';
 import { SPD, wait } from './units';
 import { oddech } from './oddech';
 import { platny, predtucha } from './domov';
+import { podobaParty } from './podoba';
+import { silaHlidky, zvukZbrane } from './strelba';
 import { ZABRANY } from './yard';
 import { poruchaSit } from './tovarna';
 import { cvic } from './vyvoj';
@@ -561,7 +563,16 @@ export class Dvur extends Game {
         u.vez = vez;
       }
       u.side = 'druh';
-      u.a.setLook({ ...((PORTRAITS as any)[q.por]?.look || u.a.look), hand: 'samopal' });
+      // parťák má na sobě i v ruce to svoje; kdo pušku nemá, dostane na hlídku samopal ze stojanu
+      const zb = q.eq?.zbran,
+        d = zb && it(zb),
+        svou = !!d?.ammo && !d.hod;
+      u.a.setLook(
+        q.eq
+          ? { ...podobaParty(q), ...(svou ? {} : { hand: 'samopal', zb: undefined }) }
+          : { ...((PORTRAITS as any)[q.por]?.look || u.a.look), hand: 'samopal' }
+      );
+      u.str = svou ? { k: silaHlidky(d!), sfx: zvukZbrane(d!) } : undefined;
       u.k = q.lvl;
       u.t = R();
       this.guards.push(u);
@@ -1242,9 +1253,9 @@ export class Dvur extends Game {
       this.yv.shot(g.px + Math.sin(g.tr) * 0.8, g.vez ? 5.4 : 1.35, g.pz + Math.cos(g.tr) * 0.8, b.px, 1.1, b.pz);
       if (this.boom <= 0) {
         this.boom = 0.07;
-        audio.sfx('rifle', { vol: 0.5 });
+        audio.sfx(g.str?.sfx || 'rifle', { vol: 0.5 });
       }
-      if (hit) this.wound(b, (g.vez ? R.f(...VEZ.dmg) * zbranV(g.vez).dmg : R.f(8, 13)) + g.k * 2);
+      if (hit) this.wound(b, (g.vez ? R.f(...VEZ.dmg) * zbranV(g.vez).dmg : R.f(8, 13)) * (g.str?.k || 1) + g.k * 2);
     }
   }
   /** Vodní dělo: hasí, v mrazu přimrazí k zemi, jinak odhodí. Bere vodu ze zásob. */
@@ -1365,8 +1376,9 @@ export class Dvur extends Game {
       g.face(b.x, b.z);
       g.play('shoot');
       this.yv.shot(g.px + Math.sin(g.tr) * 0.8, g.vez ? 5.4 : 1.35, g.pz + Math.cos(g.tr) * 0.8, b.px, 1.1, b.pz);
-      audio.sfx('rifle', { vol: 0.6 });
-      if (R() < (g.vez ? 0.66 : 0.5) + g.k * 0.05) await F.harm(b, (g.vez ? R.f(...VEZ.dmg) * zbranV(g.vez).dmg : R.f(8, 13)) + g.k * 2);
+      audio.sfx(g.str?.sfx || 'rifle', { vol: 0.6 });
+      if (R() < (g.vez ? 0.66 : 0.5) + g.k * 0.05)
+        await F.harm(b, (g.vez ? R.f(...VEZ.dmg) * zbranV(g.vez).dmg : R.f(8, 13)) * (g.str?.k || 1) + g.k * 2);
       else this.ui.float(b.head, 'vedle', '#b9b29c');
       await wait(160);
     }

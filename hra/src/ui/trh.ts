@@ -1,4 +1,5 @@
 // Tržiště: dvanáct druhů zboží se živou cenou, vlastní věci na prodej, zakázky, půjčky, dluhy a pult pod pultem.
+import { jasneHorsi } from './porovnej';
 import { pohNaTrhu, kupPoh } from '../game/pohlednice';
 import { obr } from './pohlednice';
 import { KRAJ } from '../data/kraje';
@@ -8,7 +9,7 @@ import { misto, obecM } from '../data/mista';
 import type { Ui } from './ui';
 import { S, St, it, cityS, dayN, kg, maxKg, val, um, clamp, take, jeZam, nosit } from '../core/state';
 import { drz } from './drz';
-import { ic, im, itm, zamek, el, dni, score } from './kit';
+import { ic, im, itm, zamek, el, dni } from './kit';
 import { trhZavren, nakupV } from '../game/vliv';
 import { audio } from '../audio/audio';
 import { ITEMS } from '../data/items';
@@ -170,8 +171,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       V.filter(({ s }) => {
         const m = it(s).slot;
         if (!m || jeZam(s) || s.jm || nosit(s.i)) return false;
-        const ma = m === 'zbran' ? [S.eq.zbran, S.eq.zbran2] : [S.eq[m]];
-        return ma.every(x => !!x && score(x) >= score(s));
+        return jasneHorsi(s, m === 'zbran' ? [S.eq.zbran, S.eq.zbran2] : [S.eq[m]]);
       }),
     /** Všechno, co jde prodat, z batohu, skladu i z aut. */
     prodejna = (jde: (s: St) => boolean, cena: (s: St) => number, hromadne: boolean) => {
@@ -195,7 +195,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
           : ''
       }${
         B.length
-          ? `<button class="bt" data-sla ${T('Prodat slabší výbavu', 'Zbraně a oblečení horší, než co máš na sobě. Zamčené a pojmenované věci nechá být.', [['kusů', B.reduce((a, q) => a + q.s.n, 0)]] as any)}>${ic('armor')}Slabší výbava +${cz(B.reduce((a, q) => a + cena(q.s), 0))}</button>`
+          ? `<button class="bt" data-sla ${T('Prodat slabší výbavu', 'Horší ve všem, než co máš na sobě. Kusy, které v něčem vynikají, zamčené a pojmenované nechá být.', [['kusů', B.reduce((a, q) => a + q.s.n, 0)]] as any)}>${ic('armor')}Slabší výbava +${cz(B.reduce((a, q) => a + cena(q.s), 0))}</button>`
           : ''
       }</div>${L || '<p class="mono" style="color:var(--t2)">Nic, co by chtěli.</p>'}`;
     };

@@ -38,7 +38,8 @@ export const DEF_DOMOV = slovnik({
   hracky: { w: 2, d: 1, h: 0.4, solid: false, cs: 'Hračky' }
 });
 type K = keyof typeof DEF_DOMOV;
-export const SVETLA_DOMOV: Partial<Record<K, Svetlo>> = {
+export const SVETLA_DOMOV: Partial<Record<K, Svetlo>> & { mapa_svaz: Svetlo } = {
+  mapa_svaz: { color: 0xffa04a, int: 3.4, dist: 5.5, y: 1.6, z: 0.25 },
   svicka: { color: 0xff9440, int: 15, dist: 9.5, y: 1.55, z: 0.34, flicker: 0.34 },
   prijimac: { color: 0xffa040, int: 1.6, dist: 3.4, y: 0.92, z: 0.45 },
   lampa_vchod: { color: 0xffb35a, int: 26, dist: 10, y: 2.45, z: 0.42 },

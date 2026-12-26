@@ -23,7 +23,12 @@ import {
   hacek,
   tuzsi,
   mrazV,
-  sviti
+  sviti,
+  add,
+  jeZam,
+  kusy,
+  spend,
+  volne
 } from '../core/state';
 import { palivoV, cestaV, mrazMotoru, nemocV, trhZavren } from './vliv';
 import { mrazM } from '../data/podnebi';
@@ -236,6 +241,7 @@ export interface Cesta {
   /** palivo: věc, kolik je třeba, kolik je po ruce; benzín na desetiny kanystru */ pal: [string, number, number] | null;
   jidlo: number;
   mam: number;
+  /** porce, které má hráč zamčené: na cestu se neberou */ zamc?: number;
   /** kolik lidí cestou jí */ lidi: number;
   mraz: number;
   /** kolik stupňů chybí do tepla */ zima: number;
@@ -456,7 +462,10 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
   // jídlo pro všechny
   const tajga = S.rod === 'vsibir' && K.some(k => k.id === 'vsibir') ? 0.4 : 1,
     jidlo = Math.ceil(den * 2 * lidi * (1 + mod('eat') / 100) * (um('varCesta') ? 0.5 : 1) * (poRuce('udice') ? 0.8 : 1) * tajga - 0.35),
-    mam = [...S.inv, ...S.store, ...(auto && auto.nak !== S.store ? auto.nak : [])].filter(s => it(s).food).reduce((a, s) => a + s.n, 0);
+    porce = [...S.inv, ...S.store, ...(auto && auto.nak !== S.store ? auto.nak : [])].filter(s => it(s).food),
+    // co si hráč zamkl, na to cesta nesáhne
+    mam = porce.filter(s => !jeZam(s)).reduce((a, s) => a + s.n, 0),
+    zamc = porce.filter(jeZam).reduce((a, s) => a + s.n, 0);
   // zima: nejhorší konec, noc a vítr, proti tomu oblečení a auto
   const m0 = Math.min(mrazM(od)[o], mrazM(kam)[o]) - (den > 0.6 ? 7 : 3) - (o === 0 && hacek('mraz') ? 8 : 0) - tuzsi(),
     mraz = Math.round(m0 < 16 ? 16 - (16 - m0) * mrazV() : m0),
@@ -530,6 +539,7 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
     pal,
     jidlo,
     mam,
+    zamc,
     lidi,
     mraz,
     zima,
@@ -564,6 +574,59 @@ export function spalPalivo(i: string, n: number, a?: Auto | null) {
   zPoRuky(i, k);
   if (a && k > n) a.nad = d1(k - n);
   if (n > k && um('varPalenka')) zPoRuky('vodka', Math.min(Math.ceil((n - k) * 5), poRuce('vodka')));
+}
+/** Co leží ve městě a do vlaku se to musí napřed přeložit. */
+const naNadrazi = (a: Auto) =>
+  [
+    S.store,
+    ...autaTu()
+      .filter(x => x !== a)
+      .map(x => x.nak)
+  ].filter(l => l && l !== a.nak);
+/** Co se musí před odjezdem přeložit do vlaku, protože to leží jen na nádraží. `ne` = proč to nejde. */
+export function nalozit(a: Auto, c: Cesta): { L: [string, number][]; ne: string } {
+  const L: [string, number][] = [],
+    uvnitr = (i: string) => volne(S.inv, i) + volne(a.nak, i),
+    venku = (i: string) => poRuce(i) - uvnitr(i);
+  let misto = kapacita(a) - naplneno(a.nak),
+    ne = '';
+  const dej = (i: string, n: number) => {
+    n = Math.min(Math.ceil(n), venku(i));
+    if (n <= 0) return 0;
+    if (n * objem(i) > misto + 1e-6) ne = `Do vlaku se nevejde ${it(i).cs.toLowerCase()} ${n}×. Něco vylož`;
+    misto -= n * objem(i);
+    L.push([i, n]);
+    return n;
+  };
+  if (c.pal) dej(c.pal[0], c.pal[1] - (a.nad || 0) - uvnitr(c.pal[0]));
+  for (const [i, n] of c.oprava?.co || []) {
+    let zb = n - uvnitr(i);
+    if (i === 'ocel') zb -= uvnitr('kolej') * 5;
+    if (zb > 0 && i === 'ocel') zb -= dej('kolej', zb / 5) * 5;
+    if (zb > 0) dej(i, zb);
+  }
+  // jídlo od nejlevnějšího, kolik se vejde. Bez něj se jet dá, jen o hladu
+  let chybi = c.jidlo - [...S.inv, ...a.nak].filter(s => it(s).food && !jeZam(s)).reduce((n, s) => n + s.n, 0);
+  for (const i of [...new Set(naNadrazi(a).flatMap(l => l.filter(s => it(s).food && !jeZam(s)).map(s => s.i)))].sort(
+    (x, y) => it(x).val - it(y).val
+  )) {
+    if (chybi <= 0) break;
+    chybi -= dej(i, Math.min(chybi, Math.floor(Math.max(0, misto) / objem(i) + 1e-6)));
+  }
+  return { L, ne };
+}
+/** Přeloží to: ze skladu, z batohu a z ostatních aut do vlaku. */
+export function naloz(a: Auto, L: [string, number][]) {
+  for (const [i, n] of L) {
+    let zb = n;
+    for (const l of naNadrazi(a)) {
+      const k = Math.min(zb, volne(l, i));
+      if (k <= 0) continue;
+      spend([l], i, k);
+      zb -= k;
+    }
+    add(a.nak, kusy(i, n - zb));
+  }
 }
 /** Kolik ujede na kanystr nebo kolik spálí na sto kilometrů, slovy. */
 export const spotreba = (t: string, up: string[] = []): [string, string, string, string] => {
@@ -623,7 +686,7 @@ export function zaplatCestu(G: Hra, c: Cesta) {
   let n = Math.min(c.jidlo, c.mam);
   const L = [S.inv, ...(c.auto && c.auto.nak !== S.store ? [c.auto.nak] : []), S.store];
   // nejdřív to nejlevnější, konzervy a dobroty zůstanou
-  const f = L.flatMap(l => l.filter(s => it(s).food).map(s => [l, s] as const)).sort((a, b) => it(a[1]).val - it(b[1]).val);
+  const f = L.flatMap(l => l.filter(s => it(s).food && !jeZam(s)).map(s => [l, s] as const)).sort((a, b) => it(a[1]).val - it(b[1]).val);
   for (const [l, s] of f) {
     if (n <= 0) break;
     const m = Math.min(n, s.n);
@@ -733,7 +796,8 @@ export const vykupAuta = (a: Auto) =>
   Math.round(
     (cenaAuta(a.t, a.st, a.up) * (a.bp ? 0.09 : 0.72 - prirazka() / 2) +
       (a.vag || []).reduce((x, v) => x + vykupVagonu(v), 0) +
-      (a.lok || []).reduce((x, l) => x + cenaAuta(l.t, l.st, l.up) * 0.6, 0)) /
+      (a.lok || []).reduce((x, l) => x + cenaAuta(l.t, l.st, l.up) * 0.6, 0) +
+      (cenaAuta(a.t, a.st, a.vl?.up) - cenaAuta(a.t, a.st)) * 0.6) /
       5
   ) * 5;
 export function prodejAuto(a: Auto): boolean {

@@ -7,7 +7,7 @@ import { JM } from '../data/pojmenovane';
 import { KRAJE } from '../data/kraje';
 import { hash, clamp, R } from '../core/rng';
 import type { Stup } from '../render/vystroj';
-import type { Zbr } from '../render/zbrane';
+import { VIDET_NA_ZBRANI, type Zbr } from '../render/zbrane';
 
 type Eq = Partial<Record<Slot, St | null | undefined>>;
 /** Kde byla věc ušitá. Starší kusy to napsané nemají, tak si to pamatují podle svých vlastností. */
@@ -32,8 +32,9 @@ export function stupne(e: Eq): Stup | undefined {
 }
 export const stupZbrane = (s: St | null | undefined): Zbr | undefined => {
   if (!s) return;
-  const q = stupen(s);
-  return { q, ...(q > 1 ? { kr: krajVeci(s) } : {}), ...(s.jm ? { jm: s.jm } : {}) };
+  const q = stupen(s),
+    up = s.up?.filter(u => VIDET_NA_ZBRANI.includes(u));
+  return { q, ...(q > 1 ? { kr: krajVeci(s) } : {}), ...(s.jm ? { jm: s.jm } : {}), ...(up?.length ? { up } : {}) };
 };
 
 /** Čím je v místě hůř, tím líp jsou soupeři oblečení; vůdce tlupy o stupeň líp a s krajovým střihem. h = číslo tlupy. */

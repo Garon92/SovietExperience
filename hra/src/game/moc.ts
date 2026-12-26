@@ -1,4 +1,5 @@
 // Moc: rozsvěcení měst, jejich pět čísel a problémy, pánové krajů, frakce, velké stavby, osady a pětiletky.
+import { denTrati, otevriTrat, tratVzkaz } from './dalsikraj';
 import { znamDum } from './misto';
 import type { Hra } from './base';
 import {
@@ -342,6 +343,7 @@ export function sefPadl(G: Hra, kraj: string) {
   for (const c of Object.values(S.cities)) if (c.kraj === kraj && c.cis) c.cis.strach = clamp(c.cis.strach - 15, 0, 100);
   panPryc(kraj);
   splnenoMoc(G, 'pan', kraj);
+  volnaTrat(G, kraj);
   vedi('pan', q => MESTO[obecM(q.mesto)]?.kraj === kraj);
 }
 /** Kolik chce pán kraje za to, že odejde do penze. Kdo na domově několikrát pohořel, řekne si míň. */
@@ -364,6 +366,12 @@ export function sefDohoda(G: Hra, kraj: string) {
   zapis('hand', `${SEFOVE[kraj].cs} šel do penze. ${KRAJ[kraj].cs}`);
   panPryc(kraj);
   splnenoMoc(G, 'pan', kraj);
+  volnaTrat(G, kraj);
+}
+/** Trať, kterou pán držel zavřenou, se otevře. Řekne se to, až se dočte, že skončil. */
+function volnaTrat(G: Hra, kraj: string) {
+  const t = otevriTrat(kraj);
+  if (t) setTimeout(() => G.ui?.toast(tratVzkaz(t, kraj), 'train', 2), 4200);
 }
 
 // ——— pět čísel ———
@@ -893,6 +901,7 @@ export function denMoci(G: Hra, N: string[]) {
   const m = mocS(),
     get = (i: string, n: number) => add(skladDoma(), mk(i, n));
   zmer(G);
+  denTrati(N);
   let dane = 0,
     tisk = 0;
   for (const id of spravovana()) {

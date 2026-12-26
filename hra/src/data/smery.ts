@@ -95,7 +95,9 @@ export const UKOLY: Record<SmerId, string[]> = {
   zakl: 'krabice sud vchod kamna okno topeni dilna clovek domovnik kulomet najezd domy radio mesto osada o5 o10 o20 pristav lidi50 o35 o60 ctvrt lidi200 o100 o200 o500'.split(
     ' '
   ),
-  svet: 'poslech hlasem trafo svetlo problem frakce hlasy5 mesta3 vysilac pan kraj stavba5 hlasy25 kraje5 petiletka svaz mest343'.split(' '),
+  svet: 'poslech hlasem soused trafo svetlo problem frakce hlasy5 mesta3 vysilac pan zatrat soused5 kraj stavba5 hlasy25 kraje5 soused13 petiletka svaz mest343'.split(
+    ' '
+  ),
   kons: 'rypadlo pas srot vrak pec ocel proud kreslirna cervene ustav vyzkum zarovky stupen hala hotove zelene norma modre voziky moduly zlate raketa druzice5 bezkonce'.split(
     ' '
   ),

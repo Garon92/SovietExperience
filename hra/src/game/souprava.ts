@@ -5,7 +5,7 @@ import { S, dayN, zavesVlak } from '../core/state';
 import { AUT } from '../data/auta';
 import { jeVlak, odVlaku, VLAK, misto } from '../data/mista';
 import { MAX_LOK, MAX_VAGONU, MUSTEK, TAH, TAH_NAVIC, VAG, VAG_L, zacatek } from '../data/vagony';
-import { stupen, VELIKOST } from '../data/tuning';
+import { SLOTY, STUP, stupen, VELIKOST } from '../data/tuning';
 import { presunNater } from '../data/nater';
 import { PROPS } from '../world/props';
 import { VLAK_X, VLAK_Z } from '../world/souprava';
@@ -157,7 +157,7 @@ export const volneLok = (a: Auto): Auto[] =>
   );
 /** Připojí stroj, který hráč má: z jeho seznamu zmizí a jede s vlakem. */
 export function pripojLok(a: Auto, x: Auto) {
-  (a.lok ||= []).push({ t: x.t, st: x.st, up: x.up, jm: x.jm, bp: x.bp });
+  (a.lok ||= []).push({ t: x.t, st: x.st, up: x.up, jm: x.jm, bp: x.bp, ...(x.vl ? { vl: x.vl } : {}) });
   S.auta = (S.auta as Auto[]).filter(q => q !== x) as typeof S.auta;
 }
 /** Odpojí stroj: zase stojí v depu sám. Prázdné = povedlo se. */
@@ -174,16 +174,30 @@ export function odpojLok(a: Auto, i: number, id: string): string {
     nak: [],
     up: L.up || [],
     ...(L.jm ? { jm: L.jm } : {}),
-    ...(L.bp ? { bp: 1 as const } : {})
+    ...(L.bp ? { bp: 1 as const } : {}),
+    ...(L.vl ? { vl: L.vl } : {})
   });
+  // stroj v čele zůstal sám: co na něm bylo jeho a vlak to nemá lepší, to se zase používá
+  if (!a.lok && a.vl) {
+    const maji = (a.vl.up || []).filter(u => STUP[u]),
+      nove = maji.filter(u => STUP[u].n > stupen(a.up, STUP[u].s.id));
+    a.up = [...a.up, ...nove];
+    const zbylo = (a.vl.up || []).filter(u => !nove.includes(u));
+    const { jm, vl } = a.vl;
+    a.vl = jm || vl || zbylo.length ? { ...(jm ? { jm } : {}), up: zbylo, ...(vl ? { vl } : {}) } : undefined;
+  }
   return '';
 }
-/** Přeložit výbavu na větší stroj něco stojí, na menší nic. */
-export const cenaVymeny = (a: Auto, t: string) =>
-  Math.max(
-    0,
-    Math.round((((VELIKOST[t]?.[0] || 1) - (VELIKOST[a.t]?.[0] || 1)) * (1500 + a.up.filter(u => !u.includes(':')).length * 2200)) / 10) * 10
-  );
+/**
+ * Přeložit výbavu na větší stroj: doplatí se tři pětiny toho, oč by tam každý stupeň vyšel dráž. Na menší nic.
+ * Věrnost prvnímu stroji se vyplatí, ale turbína přes drezínu není zadarmo.
+ */
+export function cenaVymeny(a: Auto, t: string): number {
+  const r = (VELIKOST[t]?.[0] || 1) - (VELIKOST[a.t]?.[0] || 1);
+  if (r <= 0) return 0;
+  const dily = SLOTY.reduce((n, s) => n + s.L.slice(0, stupen(a.up, s.id)).reduce((q, d) => q + d.rub, 0), 0);
+  return Math.round((r * (1500 + dily * 0.6)) / 10) * 10;
+}
 /** Stroj číslo i se postaví do čela jako hlavní; ten dosavadní jede dál jako druhý. */
 export function doCela(a: Auto, i: number): string {
   const L = a.lok![i],
@@ -191,7 +205,12 @@ export function doCela(a: Auto, i: number): string {
   if ((a.vag?.length || 0) > vagTah(n)) return 'Tolik vagonů by v čele neutáhl';
   const st = a.st,
     bp = a.bp;
-  a.lok![i] = { t: a.t, st, ...(L.zad ? { zad: 1 as const } : {}), ...(bp ? { bp } : {}) };
+  // výbava a jméno vlaku zůstávají vlaku; co je stroje samotného, to si nese s sebou
+  a.lok![i] = { t: a.t, st, ...a.vl, ...(L.zad ? { zad: 1 as const } : {}), ...(bp ? { bp } : {}) };
+  a.vl =
+    L.jm || L.up?.length || L.vl
+      ? { ...(L.jm ? { jm: L.jm } : {}), ...(L.up?.length ? { up: L.up } : {}), ...(L.vl ? { vl: L.vl } : {}) }
+      : undefined;
   a.t = L.t;
   a.st = L.st;
   if (L.bp) a.bp = 1;

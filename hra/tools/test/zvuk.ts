@@ -4,6 +4,7 @@ import { bank, go, type Scene, type VlnaD } from '../../src/audio/audio';
 import { Engine, type Par, type Scn } from '../../src/audio/engine';
 import { kraj } from '../../src/audio/kraje';
 import { MAJAKY } from '../../src/audio/majaky';
+import { CO_SVITI } from '../../src/world/divy';
 import { Okolo } from '../../src/audio/okolo';
 import { Vlny } from '../../src/audio/vlny';
 import { Eter } from '../../src/audio/eter';
@@ -347,6 +348,7 @@ export async function okoli() {
     if (!V.smy && !V.co) chyby.push(`div ${k} nemá čím znít`);
     for (const n of V.co || []) if (!FX[n]) chyby.push(`div ${k}: neznámý zvuk ${n}`);
   }
+  for (const k of CO_SVITI) if (!MAJAKY[k]) chyby.push(`div ${k} mlčí`);
   await upec(['okl kino', 'okl ohen']);
   const L: number[] = [];
   for (const v of [1, 0.5]) {

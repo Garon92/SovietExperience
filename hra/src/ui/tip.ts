@@ -1,5 +1,6 @@
 // Vysvětlivky: jedna plovoucí cedulka pro celé rozhraní. Najede se myší (prstem podržet) a řekne, co to je, kolik to dělá a co s tím.
 // Pravidla jsou dole v RULE: [výběr prvku, co o něm říct]. Bere se nejbližší prvek směrem ven, který něco umí říct.
+import { vymena, vynika } from './porovnej';
 import { kOdneseni, minutOdnest } from '../game/zarid';
 import { UTULNE } from '../data/nabytek';
 import { oken, naHlidce } from '../game/obyvatele';
@@ -369,8 +370,14 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
       ...(U.length && !jidlo ? [['hodí se', U.slice(0, 3).join(', ')] as [string, string]] : []),
       ...(!s.jm && !d.slot && !jidlo ? [['kde vzít', odkudKratce(s.i)] as [string, string]] : [])
     ],
-    d: d.slot && !e.closest('.vyf,.wp,.pas') && t.ui.lepsi(s) ? (mam ? '▲ lepší než ' + it(mam).cs : '▲ nic takového nemáš') : ''
+    d: d.slot && !e.closest('.vyf,.wp,.pas') ? proti(s, mam, t.ui.lepsi(s)) : ''
   };
+};
+/** Jak si kus stojí proti tomu, co má hráč na sobě: co přidá i co ubere. */
+const proti = (s: St, mam: St | undefined, lepsi: boolean) => {
+  if (!mam) return lepsi ? '▲ nic takového nemáš' : '';
+  const v = mam !== s && (lepsi || vynika(s, mam)) ? vymena(s, mam) : '';
+  return lepsi ? `▲ lepší než ${it(mam).cs}${v ? ': ' + v : ''}` : v ? `Proti ${it(mam).cs}: ${v}` : '';
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 

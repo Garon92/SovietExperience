@@ -70,6 +70,7 @@ import {
 import { RULES, FOES, PNAMES, PORTRAITS, SPOTREBICE } from '../data/rules';
 import { boj, bojCmd } from './boj';
 import { drz } from './drz';
+import { jasneLepsi } from './porovnej';
 import { el, ic, im, imK, itm, score, por, porCss, small, setBetter, asset, U, vw, vh, obr } from './kit';
 import { karty } from './karty';
 import { STOLKY, spoluhraci } from '../game/karty';
@@ -242,7 +243,7 @@ export class Ui extends Panels implements UI {
   /** Je věc lepší než to, co má hráč na stejném místě na sobě? */
   lepsi(s: St) {
     const c = this.misto(s);
-    return !c || score(s) > score(c) + 0.4;
+    return jasneLepsi(s, c);
   }
   /** S čím se věc porovnává. U zbraní se střelná měří se střelnou a sečná se sečnou. */
   misto(s: St): St | undefined {

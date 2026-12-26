@@ -31,6 +31,7 @@ export interface Item {
   hit?: number;
   crit?: number;
   noise?: number;
+  /** výstřel přes tlumič */ tich?: boolean;
   ammo?: string;
   use?: number;
   quiet?: number;

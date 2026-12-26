@@ -126,19 +126,21 @@ export const bydli = (G: Hra, k: string) => !!G.c.lidi && obyvane(G).has(k);
 export const obydlenaPatra = (G: Hra, d: string) =>
   new Set([...G.c.own, ...obyvane(G)].filter(o => o.startsWith(d + '/')).map(o => o.split('/')[2])).size;
 // ——— práce ———
-/** Pracují tři lidé z pěti. Polovina jde tam, co hráč označil, zbytek se rozdělí. */
+/** Pracují tři lidé z pěti. Polovina jde tam, co hráč označil, zbytek se rozdělí. Když je jich málo, střídají se: půl člověka je půl dne. */
 export function prace(c: City): Record<Smer, number> {
   const n = Math.floor((c.lidi || 0) * 0.6),
     h = c.hlavne,
-    v = (k: Smer) => Math.round(n * (h ? (k === h ? 0.55 : 0.15) : 0.25));
+    v = (k: Smer) => n * (h ? (k === h ? 0.55 : 0.15) : 0.25);
   return { stroje: v('stroje'), hlidka: v('hlidka'), sber: v('sber'), zahrady: v('zahrady') };
 }
 /** O kolik rychleji jede dvůr: každý další člověk u strojů pomůže o něco míň. */
 export const tempoLidi = (c: City) => Math.min(0.9, 0.028 * prace(c).stroje ** 0.78) + c.crew.reduce((a, q) => a + 0.08 * platny(q, 'vyrabi'), 0);
+/** Kdo z party je doma a na nohou: raněný ani ten, kdo je na výpravě, u stroje nestojí. */
+export const rukyParty = (c: City) => c.crew.filter(q => !q.vyp && !lezi(q)).length;
 /** Kolik rukou má jedno patro haly, 0 až 1. Čtyři lidé na patro. */
 export function rukyHal(c: City): number {
   const p = Object.values(c.haly || {}).reduce((a, h) => a + h.n, 0);
-  return p ? clamp((prace(c).stroje + c.crew.length) / (p * 2), 0, 1) : 1;
+  return p ? clamp((prace(c).stroje + rukyParty(c)) / (p * 2), 0, 1) : 1;
 }
 /** Kolik jídla si za den vypěstují. V mrazu jen ve sklepích a za okny. */
 export const zahrady = (c: City) => prace(c).zahrady * (temp() > 4 ? 1.1 : 0.55);
@@ -148,7 +150,7 @@ export function obranaM(c: City): number {
     (8 +
       [0, 15, 30, 60][c.stations.zbrojnice || 0] +
       6.5 * prace(c).hlidka ** 0.55 +
-      c.crew.reduce((a, q) => a + (lezi(q) ? 0 : 3 + 3 * platny(q, 'hlida')), 0) +
+      c.crew.reduce((a, q) => a + (lezi(q) || q.vyp ? 0 : 3 + 3 * platny(q, 'hlida')), 0) +
       mod('def') +
       (c.id === domov() ? zDaru('obrana') : 0) +
       S.lvl * 1.5) *
@@ -175,6 +177,23 @@ export interface StropS {
 /** Kolik jídla ze skladu padne za den na lidi, kteří tu bydlí. */
 export const snedi = (c: City) => Math.max(0, Math.max(0, (c.lidi || 0) - sami(c)) * JI - zahrady(c));
 const jidla = (L: { i: string; n: number }[]) => L.reduce((a, s) => a + ((ITEMS[s.i]?.food || 0) > 4 && !jeZam(s as any) ? s.n : 0), 0);
+/**
+ * Kolik dní jídlo doma vydrží, než bude někdo hladový. Parta sní cokoliv, sousedé nechají posledních pár porcí hráči.
+ * Počítá se bez toho, co mezitím přibude.
+ */
+export function dniJidla(c: City, parta: number): number {
+  const s = Math.ceil(snedi(c));
+  let f = jidla(skladV(c.id) || []),
+    n = 0;
+  if (parta + s <= 0) return Infinity;
+  for (; n < 999; n++) {
+    f -= parta;
+    if (f < 0 || Math.max(0, f - REZ.jidlo) < s) break;
+    f -= s;
+  }
+  return n;
+}
+export const PORCI_TOBE = REZ.jidlo;
 /** Kolik uhlí je po ruce; tři polena hřejí jako jedno uhlí. */
 const uhli = (L: any[]) => has(L, 'uhli') + Math.floor(has(L, 'drevo') / 3);
 /** Topí se jen v zimě. */
@@ -202,7 +221,7 @@ export function stropy(c: City): StropS[] {
     strach = c.cis?.strach ?? 45;
   return [
     { k: 'misto', n: mista(c) },
-    { k: 'teplo', n: kamna(c) ? sami(c) + Math.floor(Math.max(0, uhli(L) - REZ.teplo) / ZASOBA) * naUhli(c) : Infinity },
+    { k: 'teplo', n: kamna(c) ? sami(c) + Math.floor(Math.floor(Math.max(0, uhli(L) - REZ.teplo) / ZASOBA) * naUhli(c) + 1e-6) : Infinity },
     { k: 'jidlo', n: sami(c) + Math.floor((Math.max(0, jidla(L) - REZ.jidlo) / ZASOBA + zahrady(c)) / JI) },
     { k: 'bezpeci', n: Math.round((24 + 3.2 * (obranaM(c) + zbrane(c))) * clamp(1.45 - strach / 80, 0.4, 1.4)) },
     { k: 'dosah', n: slyset(c) }
@@ -231,6 +250,8 @@ export function denLidi(G: Hra, c: City, N: string[], get: (i: string, n: number
   const D: DenLidi = { prislo: 0, odeslo: 0 },
     L = skladV(c.id);
   if (!L) return D;
+  // ve starších hrách se uměl nastěhovat i zlomek člověka
+  if (c.lidi) c.lidi = Math.floor(c.lidi + 1e-6);
   const n0 = c.lidi || 0,
     zle = (c.zle ||= {});
   if (n0) {
@@ -287,7 +308,7 @@ const varovani = (k: 'jidlo' | 'teplo', dni: number) =>
 /** Přistěhovalci: odkudkoliv, i z příhody. Vrátí, kolik jich opravdu zůstalo. */
 export function prijdou(c: City, n: number, N?: string[], odkud = ''): number {
   const m = c.lidi || 0;
-  n = Math.min(n, Math.max(0, mista(c) - m));
+  n = Math.floor(Math.min(n, Math.max(0, mista(c) - m)) + 1e-6);
   if (n <= 0) return 0;
   c.lidi = m + n;
   const prvni = !c.lidiMax;

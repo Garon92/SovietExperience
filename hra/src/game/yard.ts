@@ -161,6 +161,8 @@ export interface Kybl {
 export const KYBL = 10;
 const kybl = (): Kybl => ({ t: 0, m: {}, u: {}, s: {}, v: 0, kw: 0, kn: 0, d: 0 });
 /** Co si stroj pamatuje jen za běhu. */
+/** Kolik kusů jedné věci se vejde do bedny u stroje. */
+export const BEDNA = 20;
 interface Rt {
   st: Stav;
   miss: string;
@@ -180,6 +182,7 @@ interface Rt {
   /** stálý násobek rychlosti: stupeň, moduly, výzkum, ložisko */ k: number;
   /** jak moc je vytížený, 0 až 1 */ use: number;
   /** čidla říkají, že teď běžet nemá */ vyp?: boolean;
+  /** co se před strojem vyhazuje, protože to nemá kam jít, a ještě kolik sekund se o tom mluví */ vyh?: [string, number];
   /** vozovna: vozíky, koho obslouží, kudy se kam jede */ vz?: Vuz[];
   kol?: { m: Mach; d: number; c: P2[] }[];
   pv?: number;
@@ -549,7 +552,7 @@ export class Yard {
     } else {
       for (const c of cenaStroje(o.k as any)) back.push([c[0], c[1]]);
       for (let l = 1; l <= (o.lv || 0); l++) for (const c of STUPNE[l].cena) back.push([c[0], c[1]]);
-      for (const [i, n] of Object.entries(o.in)) if (n > 0) back.push([i, Math.floor(n)]);
+      for (const L of [o.in, o.bed || {}]) for (const [i, n] of Object.entries(L)) if (n > 0) back.push([i, Math.floor(n)]);
       for (const i of o.mo || []) back.push([i, 1]);
       for (let n = VOZY.zaklad; n < (o.voz || 0); n++) for (const c of VOZY.cena) back.push([c[0], c[1]]);
       for (const v of this.rt.get(o)?.vz || []) {
@@ -587,6 +590,7 @@ export class Yard {
     this.nx.clear();
     this.ln.clear();
     this.memo.clear();
+    this.trat.clear();
     for (const b of y.b) this.nx.set(b, this.ahead(b));
     const seen = new Set<Belt>();
     this.ord = [];
@@ -825,6 +829,44 @@ export class Yard {
       return !!k && (x.in[i] || 0) + n >= Math.max(4, k[1] * 3);
     }
     return false;
+  }
+  /** Celý pás od téhle dlaždice až ke stroji na konci: kolik se na něj vejde a jestli po něm jede směs. */
+  private trat = new Map<Belt, { L: Belt[]; m: Mach | null; kap: number; mix: boolean }>();
+  private kudy(b: Belt) {
+    let t = this.trat.get(b);
+    if (t) return t;
+    const L = [b],
+      S1 = new Set(L);
+    let m: Mach | null = null,
+      kap = this.ln.get(b) || 1;
+    for (let x = this.nx.get(b); x; x = this.nx.get(x)) {
+      if (!this.isBelt(x)) {
+        m = x;
+        break;
+      }
+      if (S1.has(x)) break;
+      L.push(x);
+      S1.add(x);
+      kap += this.ln.get(x) || 1;
+    }
+    this.trat.set(b, (t = { L, m, kap: kap / GAP, mix: (this.src.get(L[L.length - 1])?.size || 0) > 1 }));
+    return t;
+  }
+  /**
+   * Na smíšený pás se podává jen to, co se na konci ještě hodí: každá věc smí zabrat svůj díl podle receptu a zbude místo pro ostatní.
+   * Kdo vozí víc, počká, a na pásu se nic nehromadí ani nezahazuje.
+   */
+  private dost(b: Belt, i: string): boolean {
+    const t = this.kudy(b),
+      m = t.m;
+    if (!t.mix || !m) return false;
+    if (m.k === 'sklad') return this.misto(i) <= 0 && !this.odvoz(i);
+    const R = this.rec(m),
+      k = R?.in.find(q => q[0] === i);
+    if (!k || R!.in.length < 2) return false;
+    let n = (m.in[i] || 0) + (m.bed?.[i] || 0);
+    for (const c of t.L) for (const q of c.its) if (q[0] === i) n++;
+    return n >= this.strop(m, k[1]) + (0.6 * t.kap * k[1]) / R!.in.reduce((a, q) => a + q[1], 0);
   }
   /** Končí pás ve skladu? Výhybka mu dává až přebytek. */
   private spare(q: Belt | Mach) {
@@ -1303,7 +1345,7 @@ export class Yard {
       if (sort && (m.vp != null ? r.od[a] !== m.vp : this.spare(q)) !== j >= n) continue;
       if (m.k === 'vyhybka' && !this.pusti(m, r.od[a], i)) continue;
       if (this.isBelt(q)) {
-        if (m.k === 'vyhybka' && (this.leads(q, i) < 0 || (!m.vf && this.enough(q, i)))) continue;
+        if (m.k === 'vyhybka' ? this.leads(q, i) < 0 || (!m.vf && this.enough(q, i)) : this.dost(q, i)) continue;
         const l = q.its[q.its.length - 1],
           side = this.sideOf(m, q),
           p0 = side === q.d ? 0 : 0.3 / (this.ln.get(q) || 1);
@@ -1525,7 +1567,10 @@ export class Yard {
     }
     r.b = b;
   }
-  /** Na pásu je směs a přední věci má stroj plno: po chvíli ji zahodí, aby se pás navždy neucpal. */
+  /**
+   * Na pásu je směs a přední věci má stroj plno. Aby se pás neucpal, odloží ji do bedny vedle stroje a bere si ji odtud zpátky.
+   * Plnou bednu někdo odnese do skladu. Zahodí se až to, čeho je plno i tam, a stroj to řekne.
+   */
   private wait = new Map<Belt, number>();
   private stuck(b: Belt, m: Mach, i: string, dt: number) {
     const s = this.src.get(b),
@@ -1542,7 +1587,22 @@ export class Yard {
     this.wait.delete(b);
     // výkres nikdo nevyhodí, někdo ho odnese domů
     if (VYKRESY.includes(i)) this.doSkladu(i, 1);
+    else if (m.k !== 'sklad' && (m.bed?.[i] || 0) < BEDNA) (m.bed ||= {})[i] = (m.bed[i] || 0) + 1;
+    // zdroje už stojí, na pásu dojíždí posledních pár kusů: ty se do skladu ještě vtěsnají
+    else if (this.misto(i) > (m.k === 'sklad' ? -BEDNA : 0)) this.doSkladu(i, 1);
+    else r.vyh = [i, 45];
     return true;
+  }
+  /** Co stroj odložil do bedny, to si vezme dřív než z pásu. */
+  private zBedny(m: Mach, R: Rec) {
+    for (const [i, n] of R.in) {
+      const k = Math.min(m.bed![i] || 0, this.strop(m, n) - (m.in[i] || 0));
+      if (k <= 0) continue;
+      m.in[i] = (m.in[i] || 0) + k;
+      m.bed![i] -= k;
+      if (m.bed![i] <= 0) delete m.bed![i];
+    }
+    if (!Object.keys(m.bed!).length) delete m.bed;
   }
   /** Vede do stroje pás, nebo mu něco podává soused? */
   linked(m: Mach) {
@@ -1561,6 +1621,7 @@ export class Yard {
     if (m.hp <= 0) return this.set(r, 'rozbity');
     if (m.po) return this.set(r, 'porucha');
     r.cool -= dt;
+    if (r.vyh && (r.vyh[1] -= dt) <= 0) r.vyh = undefined;
     const k = m.k;
     // vozíky dojedou domů, rozdělaná lázeň se dodělá a akumulátor se nabíjí dál
     if (r.vyp && k !== 'vozovna' && k !== 'akumulator' && !(k === 'elektrolyza' && m.p > 0)) return this.set(r, 'vypnuto');
@@ -1655,6 +1716,7 @@ export class Yard {
         if (r.vyp) return this.set(r, 'vypnuto');
         if (m.out >= Math.max(2, R.n * Math.max(1, Math.min(3, chvat)))) return this.set(r, kam ? 'plno' : 'stoji');
         if (R.b && (m.ob || 0) + R.b[1] > this.stropB(R)) return this.set(r, 'plno', R.b[0]);
+        if (m.bed) this.zBedny(m, R);
         const mi = R.in.find(([i, n]) => (m.in[i] || 0) < n);
         if (mi) return this.set(r, 'ceka', mi[0]);
         for (const [i, n] of R.in) {

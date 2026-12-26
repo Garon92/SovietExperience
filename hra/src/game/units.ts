@@ -58,6 +58,7 @@ export class Unit {
   /** co hráči sebral z batohu */ lup?: St;
   uteka = false;
   /** běží se schovat; tady stál, než to začalo */ kryt?: P2;
+  /** hlídka s vlastní zbraní: kolik zmůže a jak je slyšet */ str?: { k: number; sfx: 'step_snow' | 'tlumeny' | 'shotgun' | 'pistol' | 'rifle' };
   /** pomáhá jen na jeden boj nebo nájezd */ docasny = false;
   /** co měl v ruce, než vzal pušku */ ruka?: Look['hand'];
   /** kolik kol už utíká */ behu = 0;

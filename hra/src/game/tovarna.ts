@@ -1,6 +1,6 @@
 // Továrna: výzkum, vylepšování strojů, haly v domech, poruchy a uložené šablony. Pravidla bez oken.
 import { jeDomov } from './svet';
-import { obydlenaPatra, prace } from './obyvatele';
+import { obydlenaPatra, prace, rukyParty } from './obyvatele';
 import type { Game } from './game';
 import { S, Mach, Belt, Hala, Sablona, Crew, stat, dayN, clamp, add, mk } from '../core/state';
 import type { Rec } from '../data/vyroba';
@@ -191,7 +191,7 @@ export const kontext = (G: Game, m: Mach): PorKon => ({
   env: G.yard.env,
   mraz: STAVBY[m.k as Stavba]?.mraz ?? -24,
   izolace: maVyz('izolace'),
-  lidi: Math.round(prace(G.c).stroje / 3) + G.c.crew.length,
+  lidi: Math.round(prace(G.c).stroje / 3) + rukyParty(G.c),
   nal: naladaDomu(G),
   okna: G.windows(),
   kraj: G.c.kraj || '',
@@ -380,6 +380,11 @@ export function zmenVyrobek(G: Game, m: Mach, n: number): boolean {
     if (k > 0 && !q?.in.some(x => x[0] === i)) {
       add(S.store, mk(i, Math.floor(k)));
       delete m.in[i];
+    }
+  for (const [i, k] of Object.entries(m.bed || {}))
+    if (!q?.in.some(x => x[0] === i)) {
+      add(S.store, mk(i, k));
+      delete m.bed![i];
     }
   Y.index();
   return true;

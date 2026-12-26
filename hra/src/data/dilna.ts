@@ -204,6 +204,7 @@ export const UPRAVY: Uprava[] = [
     dov: ['mec', 35],
     f(o) {
       o.noise = Math.round((o.noise || 10) * 0.3);
+      o.tich = true;
       rana(o, 0.92);
     }
   },

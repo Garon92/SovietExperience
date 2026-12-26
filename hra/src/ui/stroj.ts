@@ -104,6 +104,7 @@ export function stavStroje(ui: Ui, m: Mach): [string, 'ok' | 'no'] {
   if (m.hp <= 0) return ['Rozbité', 'no'];
   if (m.po) return [POR[m.po].cs + (tov.samaSeSpravi(m) ? ', zítra pojede' : ''), 'no'];
   if (r.st === 'vypnuto') return [(m.k === 'akumulator' ? 'Drží zásobu. Čeká: ' : 'Čeká: ') + (m.kdy ? slovyR(m.kdy) : ''), 'ok'];
+  if (r.vyh && m.k !== 'sklad') return [`Na pásu je moc: ${it(r.vyh[0]).cs.toLowerCase()} se vyhazuje, sklad je plný`, 'no'];
   if (r.st === 'zima') return [m.k === 'tavic' ? 'Není sníh, co tavit' : Y.env.obd ? 'Pod sněhem nic neroste' : 'V zimě nic neroste', 'no'];
   if (r.st === 'jede' && m.k !== 'sklad') return [JEDE[m.k] || 'Jede', 'ok'];
   if (r.st === 'ceka' && m.k === 'kulomet') return [nabojiDo(ui, m) ? 'Prázdný. Nabij ho' : 'Prázdný. Sežeň nebo vyrob náboje', 'no'];
@@ -122,6 +123,7 @@ export function stavStroje(ui: Ui, m: Mach): [string, 'ok' | 'no'] {
   }
   if (m.k === 'sklad') {
     const i = Y.ucpano(m);
+    if (r.vyh) return [`Plno: ${it(r.vyh[0]).cs.toLowerCase()} z pásu se vyhazuje`, 'no'];
     return i ? [`Plno: ${it(i).cs.toLowerCase()} ${Math.floor(has(S.store, i))} z ${Y.vejde(i)}`, 'no'] : ['Přijímá', 'ok'];
   }
   if (r.st === 'plno' && r.miss && q?.b?.[0] === r.miss)
@@ -371,7 +373,12 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
                   ]
                 )}>+${im(q.b[0])}${m.ob || 0}</span>`
               : ''
-          }</div>`
+          }${Object.entries(m.bed || {})
+            .map(
+              ([i, n]) =>
+                `<span class="c1 bed" ${T(`${it(i).cs} v bedně`, 'Pás jí podává víc, než stroj stíhá. Vezme si ji z bedny, plnou bednu někdo odnese do skladu.')}>${ic('crate')}${im(i)}${n}</span>`
+            )
+            .join('')}</div>`
         : '') +
       (tk
         ? `<div class="takt" ${T('Tempo', 'Tolik dá, když má z čeho a kam.', tk.z)}><b>${cz(tk.n, tk.n < 10 ? 1 : 0)}</b> za min<i><s style="width:${Math.round(r.use * 100)}%"></s></i><span ${T('Vytížení', 'Jak velkou část času opravdu pracuje.')}>${Math.round(r.use * 100)} %</span></div>`

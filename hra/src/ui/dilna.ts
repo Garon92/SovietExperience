@@ -1,4 +1,5 @@
 // Okno Dílna. Vyrobit: místa vlevo, výrobky uprostřed, detail vpravo. Výbava: věc rozebraná na díly, suroviny pod ní, výsledek vpravo.
+import { jasneHorsi } from './porovnej';
 import { kdeCs, tady } from '../game/stanice';
 import { ks } from '../core/rod';
 import { odkudJe } from '../data/odkud';
@@ -104,7 +105,15 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
     /** Běžné kusy navíc, které hráči k ničemu nejsou. */
     podradne = () =>
       [...S.inv, ...(G.isHome() ? S.store : [])].filter(
-        x => druhVeci(ITEMS[x.i]) && !x.q && !x.jm && !x.up?.length && !x.mt && !jeZam(x) && !ui.lepsi(x) && D.jdeRozebrat(x)
+        x =>
+          druhVeci(ITEMS[x.i]) &&
+          !x.q &&
+          !x.jm &&
+          !x.up?.length &&
+          !x.mt &&
+          !jeZam(x) &&
+          jasneHorsi(x, it(x).slot === 'zbran' ? [S.eq.zbran, S.eq.zbran2] : [S.eq[it(x).slot!]]) &&
+          D.jdeRozebrat(x)
       ),
     jakost = (x: St) =>
       `<i style="width:${100 - (x.o || 0)}%;background:${(x.o || 0) > 60 ? '#c0502e' : (x.o || 0) > 35 ? '#c9a24a' : '#8fae4a'}"></i>`,

@@ -182,7 +182,7 @@ export class Vlak {
     this.vse.gain.setTargetAtTime((ven ? 1 : 0.62) * (o.k ?? 1), t, 0.35);
     // pláty a zavřené okenice pohltí výšky, dole zůstane jen dunění
     this.stroj.frequency.setTargetAtTime(ven ? 9000 : (950 + 350 * plyn) * (1 - 0.13 * opan), t, 0.3);
-    this.kola.frequency.setTargetAtTime(ven ? 7000 : (2700 - 420 * o.odpr) * (1 - 0.16 * opan), t, 0.3);
+    this.kola.frequency.setTargetAtTime(ven ? 7000 : (2700 - 420 * o.odpr) * (1 - 0.21 * opan), t, 0.3);
     const tis = [1, 0.84, 0.66, 0.46][o.odpr];
     this.smy('v_valeni', 1.15 * tis * (1 + 0.25 * tiha) * Math.min(1.2, v) ** 0.8, (0.55 + 0.5 * v) * (1 - 0.14 * tiha), this.kola);
     // ——— stroje: každý hraje za sebe, dva stejné se o kousek rozcházejí ———
@@ -265,8 +265,8 @@ export class Vlak {
     const jizda = Math.min(1.2, v) ** 0.7;
     this.smy(
       'v_pancir',
-      ([0, 0.24, 0.6, 1][pan] * 0.7 * A + [0, 0.22, 0.55, 0.95][opan]) * jizda * (0.6 + 0.4 * tis),
-      0.82 + 0.2 * v,
+      ([0, 0.26, 0.72, 1.05][pan] * 0.7 * A + [0, 0.24, 0.7, 1][opan]) * jizda * (0.6 + 0.4 * tis),
+      0.78 + 0.2 * v,
       this.kola,
       0.6
     );

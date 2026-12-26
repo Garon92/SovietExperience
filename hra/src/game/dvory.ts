@@ -8,6 +8,7 @@ import { KONTEJNER } from '../data/vyroba';
 import { ITEMS } from '../data/items';
 import { pridejDavky, cil } from './vyzkum';
 import { maDomov, domov } from './svet';
+import { zapisDruhy } from './vynosy';
 import { denOsad, doTydne, prodejPrebytek } from './osady';
 /** Kolik minut práce dvora se vejde do dne, kdy na něj nikdo nedohlíží. */
 export const MIN_DEN = 14.4;
@@ -32,6 +33,7 @@ export const volnoV = (m: string, i: string) => {
 export function zapisTok(G: Hra) {
   const c = G.c,
     Y = G.yard;
+  zapisDruhy(G);
   if (!Y?.live()) {
     delete c.tok;
     delete c.tokV;

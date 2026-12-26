@@ -3,6 +3,7 @@ import { poBojiV, vedle, vykrik, vztah, zuri } from './vztahy';
 import { zahod } from '../render/uklid';
 import { dojemStrach } from './dojem';
 import { domuLide, volnoDoma } from './obyvatele';
+import { zvukZbrane } from './strelba';
 import { jeJmeno } from '../data/rules';
 import { rozprchni, pridejSe } from './civil';
 import { svedci, znamyPadl, znamySeVzdal, znamyVBoji } from './osudy';
@@ -999,23 +1000,16 @@ export class Fight {
       a.play('aim');
       await wait(240);
       a.play('shoot');
-      const tich = d.id === 'kuse';
-      audio.sfx(
-        tich
-          ? 'step_snow'
-          : d.id === 'brokovnice' || d.id === 'obrez'
-            ? 'shotgun'
-            : ['pistole', 'revolver', 'raketnice'].includes(d.id) || d.wpn === 'pistol'
-              ? 'pistol'
-              : 'rifle'
-      );
+      const tich = d.id === 'kuse',
+        tl = !tich && !!d.tich;
+      audio.sfx(zvukZbrane(d));
       const L = {
         x: a.px + Math.sin(a.ry) * 0.9,
         y: a.y + 1.35,
         z: a.pz + Math.cos(a.ry) * 0.9,
         color: 0xffd08a,
         // ve dne je záblesk sotva vidět, potmě osvítí celou ulici
-        int: tich ? 0 : G.floor ? 42 : 14 + 46 * G.night(),
+        int: tich ? 0 : tl ? 5 : G.floor ? 42 : 14 + 46 * G.night(),
         dist: 13,
         prio: 99
       };
@@ -1024,8 +1018,8 @@ export class Fight {
         sz = Math.cos(a.ry),
         Ca = castice(G);
       if (!tich) {
-        G.e.shake = Math.max(G.e.shake, 0.25);
-        Ca.dej('jiskra', L.x, L.y, L.z, { n: 9, roz: 0.05, rv: 1.6, v: [sx * 5, 0.4, sz * 5], d: 0.22, s: 1.3 });
+        G.e.shake = Math.max(G.e.shake, tl ? 0.08 : 0.25);
+        Ca.dej('jiskra', L.x, L.y, L.z, { n: tl ? 2 : 9, roz: 0.05, rv: 1.6, v: [sx * 5, 0.4, sz * 5], d: 0.22, s: 1.3 });
         Ca.dej('dym', L.x, L.y, L.z, { n: 5, roz: 0.08, rv: 0.4, v: [sx * 1.3, 0.25, sz * 1.3], d: 1.5 });
       }
       const g = new THREE.BufferGeometry().setFromPoints([
@@ -1903,14 +1897,15 @@ export class Fight {
     u.st = 'mrtvy';
     u.play('die');
     this.mates = this.mates.filter(q => q !== u);
-    if (u.docasny) return;
+    // kdo k domu nepatří, toho není kam odnést
+    if (u.docasny || !u.crew) return;
     this.down.push(u);
     for (const x of this.mates)
       if (zuri(x, u)) {
         this.zuri.add(x);
         setTimeout(() => G.ui.float(x.head, vykrik('zuri'), '#ff8a5a', true), 420);
       }
-    u.crew!.zran = S.t + 2880;
+    u.crew.zran = S.t + 2880;
     G.ui.toast(u.name + ' leží na zemi', 'people', -1);
   }
   // ——— nepřátelé ———

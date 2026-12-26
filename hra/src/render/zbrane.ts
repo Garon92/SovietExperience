@@ -13,7 +13,12 @@ export interface Zbr {
   q: number;
   kr?: string;
   jm?: string;
+  /** úpravy z dílny, které jsou na zbrani vidět */ up?: string[];
 }
+/** Úpravy, které mění tvar zbraně. */
+export const VIDET_NA_ZBRANI = ['tlumic', 'zasobnik', 'optika', 'bajonet', 'svitilna', 'tulska'];
+/** O kolik se s úpravou posune ústí. */
+export const delkaTlumice = (h: string) => (h === 'pistole' || h === 'revolver' ? 0.15 : 0.2);
 interface Mira {
   /** kudy vede osa */ o: 'y' | 'z';
   /** úsek, který se omotává, výška nebo hloubka osy a poloměr */ ru: [number, number, number, number];
@@ -430,5 +435,265 @@ export function ozdob(g: SB, h: string, z: Zbr) {
       { nu: 4, nv: 3, m: KN, w: 0, c: '#8f7c52' }
     );
     g.part(PL, 0, g => g.at(Q.x, Q.y, Q.z, g => g.sph(0.017, J!.sv, { seg: 7, e: 1.2 * SV, ao: 0 })), 0.8);
+  }
+}
+/** Kde má která zbraň zásobník: x, y a z ústí šachty, sklon a rozměry nástavce; talíř a buben jen přirostou. */
+const SACHTY: Record<string, [number, number, number, number, number, number]> = {
+  pistole: [0, -0.1, -0.034, 0.18, 0.022, 0.09],
+  samopal: [0, -0.1, 0.17, -0.42, 0.026, 0.13],
+  sks: [0, -0.07, 0.115, 0.12, 0.024, 0.13],
+  svd: [0, -0.09, 0.15, 0.16, 0.024, 0.12]
+};
+/** Přidá na zbraň, co na ni hráč v dílně namontoval. tip = kde má zbraň ústí. */
+export function nastavby(g: SB, h: string, z: Zbr, tip: number[]) {
+  const U = z.up || [],
+    { ME, PL, LE } = LATKY,
+    [, ty, tz] = tip,
+    mala = h === 'pistole' || h === 'revolver';
+  if (!U.length) return;
+  const valec = (x: number, y: number, z0: number, P: [number, number][], c: string, m = ME, k = 0.8, e = 0) => {
+    g.push()
+      .t(x, y, z0)
+      .rx(PI / 2);
+    g.part(m, 0, g => g.lathe(P, c, { seg: 10, ao: 0, e }), k);
+    g.pop();
+  };
+  if (U.includes('tlumic')) {
+    // tlustá matná trubka omotaná látkou, na konci tmavý otvor
+    const l = delkaTlumice(h),
+      r = mala ? 0.019 : 0.024;
+    valec(
+      0,
+      ty,
+      tz - 0.02,
+      [
+        [r * 0.6, 0],
+        [r, 0.012],
+        [r, l],
+        [r * 0.8, l + 0.02],
+        [r * 0.34, l + 0.02],
+        [r * 0.3, l + 0.004]
+      ],
+      '#26292b',
+      ME,
+      0.35
+    );
+    for (const t of [0.34, 0.62])
+      valec(
+        0,
+        ty,
+        tz - 0.02 + l * t,
+        [
+          [r, -0.016],
+          [r + 0.004, -0.012],
+          [r + 0.004, 0.012],
+          [r, 0.016]
+        ],
+        '#6d6047',
+        LE,
+        0.1
+      );
+  } else if (U.includes('tulska')) {
+    // delší hlaveň s úsťovou brzdou a mosazným kroužkem
+    valec(
+      0,
+      ty,
+      tz - 0.05,
+      [
+        [0.013, 0],
+        [0.013, 0.06],
+        [0.021, 0.07],
+        [0.021, 0.095],
+        [0.013, 0.1],
+        [0.013, 0.108],
+        [0.021, 0.113],
+        [0.021, 0.14],
+        [0.007, 0.14]
+      ],
+      '#8d979b',
+      ME,
+      0.95
+    );
+    valec(
+      0,
+      ty,
+      tz - 0.066,
+      [
+        [0.014, 0],
+        [0.019, 0.003],
+        [0.019, 0.013],
+        [0.014, 0.016]
+      ],
+      '#b88a35',
+      ME,
+      0.95
+    );
+  }
+  if (U.includes('zasobnik')) {
+    if (h === 'ppsh')
+      // druhý, silnější buben před prvním
+      valec(
+        0,
+        -0.045,
+        0.206,
+        [
+          [0, 0],
+          [0.094, 0],
+          [0.1, 0.008],
+          [0.1, 0.05],
+          [0.09, 0.058],
+          [0.03, 0.058],
+          [0.026, 0.066],
+          [0, 0.066]
+        ],
+        '#4b5356'
+      );
+    else if (h === 'rpk') {
+      // na talíři leží ještě jeden
+      g.push().t(0, 0.132, 0.13);
+      g.part(
+        ME,
+        0,
+        g =>
+          g.lathe(
+            [
+              [0.05, 0],
+              [0.128, 0.004],
+              [0.134, 0.014],
+              [0.13, 0.024],
+              [0.05, 0.036],
+              [0, 0.04]
+            ],
+            '#4b5356',
+            { seg: 16, ao: 0 }
+          ),
+        0.85
+      );
+      g.pop();
+    } else if (SACHTY[h]) {
+      const [x, y, zz, rx, s, d] = SACHTY[h];
+      g.push().t(x, y, zz).rx(rx);
+      g.part(
+        ME,
+        0,
+        g => {
+          g.at(0, -d / 2, 0, g => g.box(s, d, mala ? 0.034 : 0.062, '#33383b', { bottom: true }));
+          for (const t of [0.3, 0.55, 0.8]) g.at(0, -d * t, 0, g => g.box(s + 0.004, 0.006, mala ? 0.036 : 0.064, '#1f2224', { bottom: true }));
+          g.at(0, -d, 0, g => g.box(s + 0.01, 0.014, mala ? 0.042 : 0.074, '#a37b34', { bottom: true }));
+        },
+        0.7
+      );
+      g.pop();
+    }
+  }
+  const y0 = ty + (h === 'rpk' ? 0.13 : 0.075);
+  if (U.includes('optika')) {
+    // puškohled z dalekohledu, ke zbrani přidrátovaný; kdo má lepší zbraň, má na něm i světlejší sklo
+    valec(
+      0,
+      y0,
+      -0.06,
+      [
+        [0.022, 0],
+        [0.026, 0.008],
+        [0.026, 0.04],
+        [0.016, 0.06],
+        [0.016, 0.15],
+        [0.03, 0.2],
+        [0.03, 0.235],
+        [0.026, 0.236]
+      ],
+      '#23272a',
+      ME,
+      0.7
+    );
+    valec(
+      0,
+      y0,
+      0.17,
+      [
+        [0, 0],
+        [0.026, 0],
+        [0.026, 0.008],
+        [0, 0.009]
+      ],
+      '#86b4c4',
+      PL,
+      1,
+      0.7
+    );
+    for (const t of [0.01, 0.09])
+      g.part(
+        ME,
+        0,
+        g => {
+          g.at(0, (ty + y0) / 2 + 0.004, t, g => g.box(0.013, y0 - ty - 0.016, 0.016, '#2c3034', { ao: 0 }));
+          g.at(0, y0, t, g => g.box(0.038, 0.012, 0.01, '#8a6a34', { ao: 0 }));
+        },
+        0.7
+      );
+  }
+  if (U.includes('bajonet'))
+    // nůž přidrátovaný pod ústí
+    g.part(
+      ME,
+      0,
+      g => {
+        g.at(0, ty - 0.026, tz - 0.07, g => g.box(0.018, 0.024, 0.11, '#3a2a1e', { bottom: true }));
+        g.at(0, ty - 0.026, tz + 0.08, g => g.box(0.006, 0.026, 0.19, '#dfe6e6', { bottom: true }));
+        g.at(0, ty - 0.02, tz + 0.19, g => g.box(0.005, 0.013, 0.05, '#eef3f3', { bottom: true }));
+        for (const t of [-0.1, -0.05]) g.at(0, ty - 0.012, tz + t, g => g.box(0.03, 0.046, 0.007, '#b9a07a', { ao: 0 }));
+      },
+      0.95
+    );
+  if (U.includes('svitilna')) {
+    // kapesní svítilna přilepená páskou k boku
+    const zl = mala ? 0.02 : h === 'obrez' ? 0.18 : Math.min(0.34, tz * 0.5),
+      x = h === 'ppsh' || h === 'obrez' ? 0.045 : 0.034;
+    valec(
+      x,
+      ty - 0.022,
+      zl,
+      [
+        [0.013, 0],
+        [0.015, 0.006],
+        [0.015, 0.09],
+        [0.024, 0.115],
+        [0.024, 0.13]
+      ],
+      '#7d2a20',
+      ME,
+      0.6
+    );
+    valec(
+      x,
+      ty - 0.022,
+      zl + 0.126,
+      [
+        [0, 0],
+        [0.021, 0],
+        [0.019, 0.009],
+        [0, 0.012]
+      ],
+      '#fff0c0',
+      PL,
+      0.6,
+      1.7 * SV
+    );
+    for (const t of [0.025, 0.07])
+      valec(
+        x,
+        ty - 0.022,
+        zl + t,
+        [
+          [0.015, -0.007],
+          [0.0175, -0.005],
+          [0.0175, 0.005],
+          [0.015, 0.007]
+        ],
+        '#c9c4b2',
+        LE,
+        0.1
+      );
   }
 }

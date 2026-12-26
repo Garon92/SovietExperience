@@ -57,7 +57,14 @@ export const MAJAKY: Record<string, Vec> = {
   bazen: { s: 1, u: 0.88, z: 0.3, smy: 'voda', r: 0.9 },
   snehy: { s: 0.9, u: 0.8, smy: 'pruvan', r: 1.25, co: ['maj_led'], kus: [1.8, 5], kv: 1 },
   strom: { s: 1, u: 0.5, smy: 'pruvan', co: ['maj_hraci'], kus: [5, 13], kv: 0.8, ladi: true },
-  studna: { s: 1.1, co: ['maj_studna'], kus: [2.2, 6.5], kv: 0.9 }
+  studna: { s: 1.1, co: ['maj_studna'], kus: [2.2, 6.5], kv: 0.9 },
+  kluziste: { s: 0.9, u: 0.8, smy: 'pruvan', r: 1.12, co: ['maj_led'], kus: [2.6, 8], kv: 0.9, kr: 0.85 },
+  kotel: { ...ohen, kr: 0.82, kus: [5, 14] },
+  pokoj: { s: 1.5, smy: 'hodiny', r: 1.05, co: ['maj_hraci'], kus: [11, 26], kv: 0.6, ladi: true },
+  archa: sten(0.74, 1.1),
+  skola: { ...papir, r: 1.14, co: ['maj_ctvrt'], kus: [22, 48], kv: 0.4, kr: 1.3 },
+  krmitka: { s: 1, u: 0.88, smy: 'pruvan', r: 1.2, co: ['maj_kolo'], kus: [2.4, 7], kv: 0.7, kr: 1.55 },
+  padak: { s: 1, u: 0.8, smy: 'pruvan', r: 0.94, co: ['maj_platno'], kus: [1.8, 5.5], kv: 1.2 }
 };
 
 export function majakyKit(H: Dilna): Efekty {

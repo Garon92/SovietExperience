@@ -16,7 +16,6 @@ import { rozsvitLampu } from '../world/pridane';
 import { domov, trafVeCtvrti } from './svet';
 import { domuLide } from './obyvatele';
 import { slovoM } from './sila';
-import { kmM } from './doprava';
 import { hl, uzavri, vel } from './hlasy';
 import type { Velky } from './hlasy';
 import { povest } from './rezie';
@@ -52,14 +51,14 @@ export function slozMoc(m: Maly, j: string, u: string, r: Rng): Maly {
 /** Kolikrát větší je potíž ve větším městě; stejně to počítá okno Moc. */
 const velikost = (id: string) => +(0.7 + 0.2 * (MESTO[kMestu(id)]?.pop || 1)).toFixed(2);
 /** Vybere hlas, který někam vede. null = teď nikdo takový není. */
-export function volaMoc(r: Rng, kd: number, sl: 0 | 1 | 2): string | null {
+export function volaMoc(r: Rng, kd: (m: string) => number, sl: 0 | 1 | 2): string | null {
   if (!S.moc || dayN() < 3 || !(S.stats.hlasu || 0) || sliby().length >= SLIBU) return null;
   const H = hl();
   if (H.L.some(h => vel(h.id)?.maly?.moc)) return null;
   const tu = kMestu(S.city),
     max = sl === 0 ? 1.6 : 4.5,
     volno = (id: string) => id !== tu && id !== 'moskva' && !H.L.some(h => h.m === id) && !sliby().some(u => u.mesto === id),
-    dny = (id: string) => kmM(S.city, id) / kd,
+    dny = kd,
     // kdo kraj prochodil, toho volají odjinud: v Jakutsku by jinak nikdy nevyšel z prvních pár měst
     prosel = (k: string) => Object.keys(S.cities).filter(id => MESTO[kMestu(id)]?.kraj === k).length,
     doma = MESTO[tu]?.kraj,
