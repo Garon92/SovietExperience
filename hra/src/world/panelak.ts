@@ -41,6 +41,8 @@ export type BK =
   | 'laborator'
   | 'veznice'
   | 'benzinka'
+  /* hráčův vlak zevnitř: souprava.ts */
+  | 'souprava'
   /* moskevská věž: moskva-vez.ts */
   | 'vysotka';
 export interface Bld {

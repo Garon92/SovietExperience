@@ -27,6 +27,8 @@ export interface KrajinaO {
   /** kde jen nerostou stromy, ať je kudy vidět */ holo?: (x: number, z: number) => boolean;
   /** hustota porostu */ hust?: number;
   /** kvalita obrazu */ q?: number;
+  /** kus delšího pásu, který se posouvá: terén na sebe navazuje podle seed, stromy má každý kus svoje */ kus?: number;
+  /** předlohy stromů, ať se pro každý kus nevyrábějí znovu */ predloha?: Map<string, THREE.BufferGeometry>;
 }
 export interface Krajina {
   g: THREE.Group;
@@ -104,7 +106,7 @@ export function krajina(o: KrajinaO): Krajina {
   const G = new THREE.Group(),
     K = STAV[o.kraj] || STAV.stred,
     typ = K.obzor[0] === 'mesto' ? (K.obzor[1] ?? 'brizy') : K.obzor[0],
-    r = rng(o.seed ^ 0x4b1d),
+    r = rng(o.kus == null ? o.seed ^ 0x4b1d : hash(o.seed + 'kus' + o.kus)),
     n = sum2(o.seed),
     nasep = o.nasep ?? 0.9,
     HL = o.hloubka ?? 390,
@@ -201,7 +203,7 @@ export function krajina(o: KrajinaO): Krajina {
     g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     g.setAttribute('emi', new THREE.BufferAttribute(new Float32Array(P.length / 3), 1));
     g.setIndex(I);
-    const m = new THREE.Mesh(g, wmat({ snow: SEZ.snih, mask: false, grunge: 1 }));
+    const m = new THREE.Mesh(g, wmat({ snow: SEZ.snih, mask: false, grunge: 1, pevne: o.kus != null }));
     m.receiveShadow = true;
     // hory vrhají stín samy na sebe
     m.castShadow = typ === 'hory' || typ === 'poust';
@@ -235,9 +237,19 @@ export function krajina(o: KrajinaO): Krajina {
     },
     hust = (o.hust ?? 1) * (q > 1 ? 1 : q ? 0.75 : 0.5) * (o.obe ? 1.5 : 1);
   for (const [d, dil, od, haj] of POROST[typ]) zasad(d, Math.round(L * 3.1 * dil * hust), od, Math.min(HL, 330), haj, [0.75, 1.5], q > 1 ? 62 : 40);
-  for (const [d, dil] of DROBNE[typ] ?? []) zasad(d, Math.round(L * 1.6 * dil * hust), 5.2, 46, 0.2, [0.7, 1.6], 99);
-  const mat = wmat({ snow: SEZ.snih * 0.78, mask: false, double: true }),
-    predloha = new Map<string, THREE.BufferGeometry>();
+  // zblízka z vlaku by velké balvany vypadaly jako kulisa: je jich míň a jsou menší
+  for (const [d, dil] of DROBNE[typ] ?? [])
+    zasad(
+      d,
+      Math.round(L * 1.6 * dil * (d === 'kamen' && o.kus != null ? 0.8 : hust)),
+      5.2,
+      46,
+      0.2,
+      d === 'kamen' && o.kus != null ? [0.25, 0.7] : [0.7, 1.6],
+      99
+    );
+  const mat = wmat({ snow: SEZ.snih * 0.78, mask: false, double: true, pevne: o.kus != null }),
+    predloha = o.predloha || new Map<string, THREE.BufferGeometry>();
   for (const [kl, M] of mista) {
     const [d, b] = kl.split('|'),
       k = d + b;
@@ -347,16 +359,24 @@ export function patniky(Y: Krajina['Y'], x0: number, x1: number, krok = 25): { g
   return { g: kus(g, { snih: SEZ.snih * 0.7 }), odrazky: L };
 }
 /** Telegrafní sloupy s prověšenými dráty podél osy X. */
-export function sloupy(Y: Krajina['Y'], x0: number, x1: number, z: number, krok = 42, volno: (x: number) => boolean = () => false): THREE.Mesh {
+export function sloupy(
+  Y: Krajina['Y'],
+  x0: number,
+  x1: number,
+  z: number,
+  krok = 42,
+  volno: (x: number) => boolean = () => false,
+  /** všechny stejné: dají se posouvat dokola */ stejne = false
+): THREE.Mesh {
   const g = new GB(12),
     r = rng(8),
     H = 7.6,
     DREVO = '#4a3c2e',
     hlavy: V3[][] = [];
   for (let x = x0, i = 0; x <= x1; x += krok, i++) {
-    const X = x + r.f(-1, 1),
+    const X = x + (stejne ? 0 : r.f(-1, 1)),
       y = Y(X, z) - 0.4,
-      nah = r.f(-0.025, 0.025),
+      nah = stejne ? 0 : r.f(-0.025, 0.025),
       P: V3[] = [];
     if (volno(X)) {
       hlavy.push([]);

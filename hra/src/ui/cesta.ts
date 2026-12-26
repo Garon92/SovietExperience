@@ -111,6 +111,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
         up: c.auto?.up,
         st: c.auto?.st,
         nak: c.auto ? clamp((c.auto.nak?.length || 0) / 12) : 0,
+        vag: c.auto?.vag,
         od,
         kam: c.kam,
         den: c.den,

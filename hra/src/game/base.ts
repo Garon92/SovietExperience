@@ -4,7 +4,7 @@ import { dorovnejPalandy, zUtulna } from './zarid';
 import { sedne } from '../render/actors';
 import { dalsiPlan, jmenoPlanu } from './dilna';
 import { uvodTicho } from './uvod';
-import { vzbud } from './cinnost';
+import { vstan, vzbud } from './cinnost';
 import { Lozisko } from '../data/vyroba';
 import { novyListek, zkusenost } from './nastenka';
 import { denPrespolnich, kolikPadlo, parta, vyhralTu } from './prespolni';
@@ -91,6 +91,8 @@ import { denStavby, ukolyDomova } from './pristav';
 import { podleSmeru, ukolySmeru, zkusHodnosti } from './smery';
 import { smerCile } from '../data/smery';
 import type { Job } from '../core/state';
+import { nalodeni, tikVlak, vystup } from './jizda-vlaku';
+import { maVagon, naVlaku } from './souprava';
 export interface Goal {
   id: string;
   cs: string;
@@ -509,7 +511,8 @@ export class Hra extends Dvur {
   /** Boj hned teď: nepřátelé vylezou kousek od hráče. `sam` = začal si ho hráč, takže je na tahu první. */
   jump(id: string, n: number, sam = false) {
     const me = this.me,
-      P: P2[] = [];
+      P: P2[] = naVlaku() ? nalodeni(this, n) : [];
+    if (naVlaku() && maVagon('radio')) sam = true;
     for (let r = 1; r < 6 && P.length < n; r++)
       for (let a = -r; a <= r; a++)
         for (let b = -r; b <= r; b++)
@@ -521,10 +524,14 @@ export class Hra extends Dvur {
             !this.occu(me.x + a, me.z + b)
           )
             P.push([me.x + a, me.z + b]);
+    // kdo spí nebo sedí, ten vyskočí
+    if (naVlaku()) this.druzi.forEach(vstan);
     const g = 'ev' + Math.floor(R() * 1e8);
     P.forEach((p, i) => {
       const u = this.foe(id, g + ':' + i, p, this.units, me.y, 'zly', P.length);
       u.angry = true;
+      // kulomet v okně obranného vozu je přivítal už venku
+      if (naVlaku() && maVagon('obranny')) u.hp = Math.max(1, Math.round(u.hp * 0.7));
     });
     this.look2();
     this.fight(sam);
@@ -681,6 +688,8 @@ export class Hra extends Dvur {
     // kde někdo volá, tam je jen jedna věc
     const H = listekHlasu();
     if (H) return [H];
+    // co se dělá ve městě, to ve vlaku nejde
+    if (naVlaku()) return [];
     const L = this.goals(),
       jdu = S.smery?.jdu,
       a = jdu && L.find(g => smerCile[g.id] === jdu),
@@ -1358,7 +1367,7 @@ export class Hra extends Dvur {
       S.nrg = clamp(S.nrg + (stranka('spi') ? 14 : 7) * k, 0, 100);
       n += k;
       if (S.hp <= 0) return [n, ''];
-      if (at && S.t >= at) return [n, 'venku je najednou ticho'];
+      if (at && S.t >= at) return [n, naVlaku() ? 'vlak brzdí' : 'venku je najednou ticho'];
       const kdo = this.hrozi();
       if (kdo) return [n, 'je tu ' + (kdo.name || kdo.foe!.cs)];
       const z = S.water < 14 ? 'máš žízeň' : S.food < 14 ? 'máš hlad' : S.warm < 14 ? 'je ti zima' : '';
@@ -1386,7 +1395,7 @@ export class Hra extends Dvur {
     if (safe) {
       stat('spal');
       // noční příhody jen v noci: kdo si zdřímne odpoledne, má klid
-      if ((hour() >= 19 || hour() < 4) && h > 2 && (!S.stats.snil || R.ch(0.3))) {
+      if (!naVlaku() && (hour() >= 19 || hour() < 4) && h > 2 && (!S.stats.snil || R.ch(0.3))) {
         await wait(350);
         const v = vyber(this, 'noc');
         if (v) {
@@ -1425,6 +1434,7 @@ export class Hra extends Dvur {
     this.ui.hud();
     if (doma && !wake) zaspal(this);
     this.ranoTed(!wake);
+    if (wake && naVlaku()) return this.ui.toast('Vlak brzdí. Něco je na trati', 'train', -1);
     if (wake) {
       this.nap = end;
       this.ui.toast('Něco tě vzbudilo', 'moon', -1);
@@ -1447,13 +1457,20 @@ export class Hra extends Dvur {
   predNoci(t: Tah) {
     predNoci(this, t);
   }
+  zVlaku() {
+    vystup(this);
+  }
+  tikVlak(dt: number) {
+    tikVlak(this, dt);
+  }
   prijeli(pozde: boolean) {
     void prijeli(this, pozde);
   }
   nocniKrok() {
     if (this.mode === 'konec' || !this.me) return;
     denPanu();
-    if (!smiNoc()) return;
+    // na kolejích tma nikoho nedohoní
+    if (naVlaku() || !smiNoc()) return;
     krokTmy(this);
     zDalky(this);
     krokNeklidu(this);
@@ -1511,6 +1528,8 @@ export class Hra extends Dvur {
     denTvare(this, N);
     denHlasu(N);
     denVysilani(this, N);
+    // ve spacím voze se vyspí každý
+    if (maVagon('spaci')) for (const q of S.parta) q.mood = Math.min(3, q.mood + 0.4);
     // co se přes noc změnilo, je ráno z okna vidět
     if (jineObdobi(this.city) && this.floor) this.prekresli();
     if (svolaniObchodnici(c) && !S.stats.svolani) {

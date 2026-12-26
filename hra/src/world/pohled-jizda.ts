@@ -14,6 +14,8 @@ import { kMestu, misto } from '../data/mista';
 import { slunce, tma } from '../game/nebe';
 import { SEZ, sezona, nastavSezonu } from './sezona';
 import { AUTA3D, DEF_AUTA } from './auta3d';
+import { ROZTEC, soupravaZa } from './vagony3d';
+import { Kour } from './kour';
 import { addProp } from './props';
 import type { PropKind } from './props';
 import type { Zaber } from './oci';
@@ -28,6 +30,7 @@ export interface JizdaO {
   up?: string[];
   st?: number;
   /** jak je naloženo, 0–1 */ nak?: number;
+  /** vagony za lokomotivou */ vag?: string[];
   od: string;
   kam: string;
   /** kolik dní cesta zabere ve hře a kolik vteřin na obrazovce */ den: number;
@@ -198,8 +201,9 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
     dny = (o.den % 1) + Math.min(Math.floor(o.den), o.den > 6 ? 2 : 1);
   nastavSezonu(sezona(kraj, obdobi()));
   try {
-    const x0 = zapad ? -90 : -CELKEM - 130,
-      x1 = zapad ? CELKEM + 130 : 90,
+    const zad = (o.vag?.length || 0) * ROZTEC,
+      x0 = zapad ? -90 - zad : -CELKEM - 130,
+      x1 = zapad ? CELKEM + 130 : 90 + zad,
       M = voda ? more(x0, x1, r) : null;
     if (M) Z.add(M.g);
     else {
@@ -254,9 +258,10 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
         x -= d;
       }
     } else if (AUTA3D[t0])
-      sit(t0, 0, (hash(t0) & 255) + 3, g =>
-        AUTA3D[t0](g, g.r, { st: o.st ?? 80, up: o.up || [], nak: o.nak ?? 0.5, on: true, bezKoleji: true } as any)
-      );
+      sit(t0, 0, (hash(t0) & 255) + 3, g => {
+        AUTA3D[t0](g, g.r, { st: o.st ?? 80, up: o.up || [], nak: o.nak ?? 0.5, on: true, bezKoleji: true } as any);
+        if (o.vag?.length) soupravaZa(g, DEF_AUTA[t0].w, o.vag, { on: true });
+      });
     J.add(W);
     // roztočená vrtule je jen lesklý kotouč
     const vrt = leti
@@ -340,7 +345,11 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
       krok = 0,
       jede = true;
     const c1 = new THREE.Color(),
-      c2 = new THREE.Color();
+      c2 = new THREE.Color(),
+      c3 = new THREE.Color(),
+      // velké lokomotivy mají pořádný oblak, malá vozidla jen obláček
+      vlakK = V.kour && ['parni', 'vlak', 'obrneny', 'spoj'].includes(t0) ? new Kour(t0 === 'parni' || t0 === 'spoj', 1, true) : null;
+    if (vlakK) J.add(vlakK.root);
     const z: Zaber = {
       s: [9999, 9999],
       jeviste: J,
@@ -439,11 +448,13 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
         // kouř z komína, u aut zvířený sníh
         const snih = !voda && !leti && SEZ.snih > 0.25;
         c1.setHex(n.haze).multiplyScalar(0.6 + (1 - tm) * 1.4);
-        if ((dalsi -= dt) <= 0 && (V.kour || snih)) {
+        if (vlakK) e.barvaKoure(vlakK.barva);
+        if (vlakK) vlakK.tik(dt, { x: X + V.kour![0], y: V.kour![1] - 0.2, z: 0, v, svet: true, bok: 0.5 * k, noc: tm, nebe: c3.setHex(n.haze) });
+        if ((dalsi -= dt) <= 0 && ((V.kour && !vlakK) || snih)) {
           dalsi = kolej ? 0.13 : 0.1;
           const q = dym.reduce((a, b) => (a.t > b.t ? a : b));
           q.t = 0;
-          const komin = V.kour && (kolej || !snih || R.ch(0.3)) ? V.kour : null;
+          const komin = V.kour && !vlakK && (kolej || !snih || R.ch(0.3)) ? V.kour : null;
           q.s.position.set(X + (komin ? komin[0] : -delka / 2 + 0.4), komin ? komin[1] : 0.25, komin ? 0 : R.f(-0.8, 0.8));
           q.vx = v * (komin ? 0.24 : 0.45);
           q.vy = komin && kolej ? R.f(1.6, 2.5) : R.f(0.25, 0.7);

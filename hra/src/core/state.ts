@@ -744,6 +744,14 @@ export interface Save {
   /** známá malá místa */ zna?: string[];
   /** zboží koupené po rádiu na cestě */ dodavky?: { i: string; n: number; do: number; kam: string }[];
   /** rozjetá cesta, když ji něco přerušilo */ jede?: any;
+  /** 0 = s obytným vlakem se cestuje postaru, po mapě */ uvnitr?: 0;
+  /** hráč je ve svém vlaku; j = kam vlak zrovna jede, km = kolik ujel od posledního vystoupení, od = kde to bylo, tempo = jak rychle za jízdy utíká čas */ vlak?: {
+    a: string;
+    tempo?: number;
+    km?: number;
+    od?: string;
+    j?: JizdaV;
+  };
   /** co je při stěhování domova zrovna na cestě */ steh?: {
     kam: string;
     od: string;
@@ -785,8 +793,26 @@ export interface Save {
 export const hook = { /** těsně před uložením */ pred: () => {}, saved: () => {}, /** nová hra nebo načtená */ nacteno: () => {} };
 export let S: Save = null as any;
 rodPodle(() => !!S?.zena);
+/** Kam vlak jede a co ho cestou čeká. */
+export interface JizdaV {
+  od: string;
+  kam: string;
+  /** odjezd a příjezd (S.t) */ t0: number;
+  t1: number;
+  km: number;
+  /** města, kolem kterých jede */ pres: string[];
+  /** co se cestou stane: podíl cesty a druh */ ud: [number, string][];
+}
+/** Vlak, ve kterém hráč zrovna je, visí mezi městy jen potichu: patří k vozidlu, ne na mapu, a ukládá se s ním. */
+export function zavesVlak(s: Save) {
+  const a = s?.vlak && s.auta?.find(q => q.id === s.vlak!.a);
+  if (!a?.ves) return;
+  Object.defineProperty(s.cities, s.city, { value: a.ves, enumerable: false, configurable: true, writable: true });
+  s.store = a.nak;
+}
 export const setS = (s: Save) => {
   S = s;
+  zavesVlak(s);
   hook.nacteno();
 };
 /** Verze uložené hry. Čtyřka má jiná města, starší hry se do ní nevejdou: zůstanou, kde jsou, a nikdo na ně nesáhne. */

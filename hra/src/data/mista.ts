@@ -330,6 +330,8 @@ export const DRUHY: DruhM[] = [
 export const DRUH: Record<string, DruhM> = Object.fromEntries(DRUHY.map(d => [d.id, d]));
 /** Místa za hlasy z rádia: každé je jedno jediné, náhoda je nikdy nevybere. */
 for (const v of VSECHNY) if (v.d !== 'cesta') DRUH['h_' + v.id] = { id: 'h_' + v.id, cs: v.ru, ic: v.ic, t: v.t, v: 0, neb: v.neb, jm: [v.cs] };
+/** Hráčův vlak zevnitř; na mapě sám o sobě není. */
+DRUH.souprava = { id: 'souprava', cs: 'Vlak', ic: 'train', t: 'Tvůj vlak.', v: 0, neb: 0, jm: ['Vlak'] };
 /** Výstaviště Svazu za posledními domy Moskvy: taky jedno jediné. */
 DRUH.vystava = {
   id: 'vystava',
@@ -482,7 +484,10 @@ export const mistoHlasu = (h: string) => VEL[h].u + '~' + h;
 /** Id malého místa → záznam. Volá se všude, kde může přijít id z uložené hry. */
 export function misto(id: string): City | undefined {
   if (!MESTO[id]) {
-    if (id.includes('~')) okoli(id.split('~')[0]);
+    if (jeVlak(id)) {
+      const m = misto(odVlaku(id));
+      if (m) MESTO[id] = { ...m, id, cs: 'Vlak', typ: 'souprava', u: kMestu(id), n: 1, pop: 1, lidi: 0, tags: ['male', 'souprava'] } as Male;
+    } else if (id.includes('~')) okoli(id.split('~')[0]);
     else if (id.includes('#')) {
       const [b, n] = id.split('#'),
         m = MESTO[b];
@@ -503,7 +508,11 @@ export const jeMale = (id: string) => id.includes('~');
 /** Další čtvrť velkého města má v id křížek. */
 export const jeCast = (id: string) => id.includes('#');
 /** Města s obchodem a cenami: čtvrť patří ke svému městu, malé místo je samo za sebe. */
-export const obecM = (id: string) => (jeCast(id) ? id.split('#')[0] : id);
+export const obecM = (id: string) => (jeCast(id) ? id.split('#')[0] : odVlaku(id));
+/** Hráč je ve svém vlaku: místo se jmenuje podle města, u kterého vlak zrovna je. */
+export const VLAK = '~vlak';
+export const jeVlak = (id: string) => id.endsWith(VLAK);
+export const odVlaku = (id: string) => (jeVlak(id) ? id.slice(0, -VLAK.length) : id);
 /** Povaha čtvrti: s sídliště, p závody, v staré uličky, u ústavy a školy, r voda, d doly, n nádraží. */
 export type Povaha = 's' | 'p' | 'v' | 'u' | 'r' | 'd' | 'n';
 /** Skutečné čtvrti velkých měst, jak se jim říkalo. První část je vždycky střed; Moskva má každou podle její vysotky. */

@@ -1,6 +1,7 @@
 // Okno Moc: město a jeho čísla, celý Svaz s pětiletkou, velké stavby a frakce.
 import { ks } from '../core/rod';
 import type { Ui } from './ui';
+import { naVlaku } from '../game/souprava';
 import { S, dayN, it, has, clamp, prizen, sviti, pan } from '../core/state';
 import { ITEMS } from '../data/items';
 import { MESTO } from '../data/cities';
@@ -15,7 +16,7 @@ import * as O from '../game/osady';
 import { poRuce } from '../game/obchod';
 import { rozsvitScena, podleVyhlasky, vratScena } from '../game/svetlo';
 import { cenaOpravy, coSTmou, ohrozene, slovoT, zhaslo } from '../game/tma';
-import { dojdi, keDverim } from '../game/misto';
+import { dojdi, keDverim, zvenku } from '../game/misto';
 import { ic, im, dni, pct, por, coChybi } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
@@ -480,6 +481,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       ui.close();
       if (a === 'zap') return void zapni(ui);
       if (a === 'trafo') {
+        if (naVlaku()) return zvenku(G as any, () => dojdi(G as any, 'trafo0'));
         const k = (G.city.trafo || []).findIndex((_, i) => !((G.c.trafo || 0) & (1 << i)));
         if (k >= 0) dojdi(G, 'trafo' + k);
         else ui.toast('Zbylé stojí v jiné čtvrti', 'map', 1);

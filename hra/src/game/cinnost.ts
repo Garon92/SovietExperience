@@ -43,6 +43,7 @@ const LUZKA: Record<string, { x?: 1 | -1; z?: 1 | -1; y: number }> = {
   postel: { x: -1, y: 0.4 },
   pohovka: { x: -1, y: 0.36 },
   lehatko_jurta: { x: -1, y: 0.4 },
+  palanda: { x: -1, y: 0.5 },
   luzko: { z: -1, y: 0.5 },
   pricna: { z: -1, y: 0.4 }
 };
@@ -455,6 +456,47 @@ export function usadDoma(G: Game, F: Floor) {
   }
 }
 /** Zvedne se od toho, co dělal. */
+/** Parta ve vlaku: nechodí hráči v patách, ale sedne si, v noci si lehne a občas se projde. */
+export function partakVeVlaku(G: Game, u: Unit, dt: number) {
+  const L = G.units,
+    F = G.floor!,
+    noc = spiSe();
+  if (u.cin) {
+    if ((u.cin === 'spi') !== noc && (u.cin === 'spi' || !u.stune)) {
+      u.t -= dt;
+      if (u.t > 0) return;
+      vstan(u);
+      u.t = 0.6;
+    }
+    return;
+  }
+  if (u.path.length || u.moving) return;
+  u.t -= dt;
+  if (u.t > 0) return;
+  const V = F.puts as unknown as (Vec & { broken?: boolean })[],
+    h = hash(u.id + 'vlak' + Math.floor(S.t / 240)),
+    volne = (p: Vec) => !L.some(q => q !== u && Math.hypot(q.px - p.x, q.pz - p.z) < 0.7),
+    /** v noci lůžko, ve dne židle; každý chvíli jinde */ M = V.filter(p => !p.broken && (noc ? LUZKA[p.k] : SEDADLA[p.k]) && volne(p)).sort(
+      (a, b) => (hash(a.x + '/' + h) % 97) - (hash(b.x + '/' + h) % 97)
+    )[0],
+    kde = M && uVeci(G, L, M, u);
+  u.t = 5 + (h % 5);
+  if (!M || !kde) return;
+  if (Math.hypot(u.x - kde[0], u.z - kde[1]) < 1.5) {
+    if (noc) {
+      const l = LUZKA[M.k];
+      zacni(u, 'spi', l.x ? M.ry - (l.x * Math.PI) / 2 : M.ry + (l.z! < 0 ? 0 : Math.PI), M.x, M.z, l.y);
+    } else posad(G, L, u, [M], 9);
+    u.t = 1 + (h % 40) / 10;
+    return;
+  }
+  const p = G.lvl.path([u.x, u.z], kde, { near: true, shut: true, max: 4000 });
+  if (!p?.length) return;
+  u.run = false;
+  u.spd = 1.9;
+  u.goto(p);
+  u.t = 0.3;
+}
 export function vstan(u: Unit) {
   if (!u.cin) return;
   if (u.cin === 'spi' || u.cin === 'sit' || sedne(u.cin)) {

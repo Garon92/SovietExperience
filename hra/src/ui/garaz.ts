@@ -13,6 +13,10 @@ import type { Dilo } from '../data/krajove';
 import { T } from './rozhovor';
 import { misto } from '../data/mista';
 import { DOV } from '../data/postava';
+import { TAH } from '../data/vagony';
+import { nejdeNastoupit } from '../game/souprava';
+import { nastup } from '../game/jizda-vlaku';
+import { vagony } from './vlak';
 const cz = O.cz;
 export const GARCSS = `
 .gar{width:min(1200px,95vw);height:min(86vh,760px);display:grid;grid-template-rows:auto 1fr;gap:9px}.gar .plate{margin:0;display:flex;align-items:center;gap:14px;padding-right:46px}.gar .plate b{font-size:23px}.gar .plate span{margin-left:auto;font:400 19px 'Russo One'}
@@ -190,7 +194,11 @@ export function garaz(ui: Ui, kdo?: string) {
             .join('')}</div>`
         : ''
     }
-    <div class="bts"><button class="bt" data-nak ${T('Náklad', 'Otevře batoh a vedle něj auto.')}>${ic('crate')}Nakládat</button><button class="bt" data-vyklad ${a.nak.length && maDomov(G.c) ? '' : 'disabled'} ${T('Vyložit', maDomov(G.c) ? 'Všechno z auta do skladu.' : 'Tady sklad nemáš. Vyložíš doma, nebo to prodej na trhu.')}>${ic('sklad')}Vyložit</button><button class="bt" data-opr ${a.st > 97 || !m ? 'disabled' : ''} ${T('Oprava', a.st > 97 ? 'Jede jako nové.' : 'Čím lepší mechanik, tím líp se povede.', [['součástek', `${Math.min(m, n)}/${n}`]])}>${ic('wrench')}Opravit</button>${sam ? '' : `<button class="bt" data-pro ${a.nak.length ? 'disabled' : ''} ${T('Prodat', a.nak.length ? 'Nejdřív vylož náklad.' : a.bp ? 'Nemá papíry, vykoupí ho jen na šrot.' : 'Dostaneš hned na ruku.')}>${ic('coin')}Prodat ${cz(D.vykupAuta(a))} ₽</button>`}</div>`;
+    <div class="bts">${
+      TAH[a.t]
+        ? `<button class="bt g" data-nast ${nejdeNastoupit(a) ? 'disabled' : ''} ${T('Nastoupit', nejdeNastoupit(a) ? nejdeNastoupit(a) + '. Koupíš ho mezi vagony.' : 'Ve vlaku se dá bydlet a jet s ním, kam vedou koleje.')}>${ic('train')}Nastoupit</button><button class="bt" data-vag ${T('Vagony', 'Spací vůz, kuchyň, dílna, kulomet… Z vlaku je pojízdný domov.', [['připojené', `${a.vag?.length || 0} z ${TAH[a.t]}`]])}>${ic('vlak')}Vagony</button>`
+        : ''
+    }<button class="bt" data-nak ${T('Náklad', 'Otevře batoh a vedle něj auto.')}>${ic('crate')}Nakládat</button><button class="bt" data-vyklad ${a.nak.length && maDomov(G.c) ? '' : 'disabled'} ${T('Vyložit', maDomov(G.c) ? 'Všechno z auta do skladu.' : 'Tady sklad nemáš. Vyložíš doma, nebo to prodej na trhu.')}>${ic('sklad')}Vyložit</button><button class="bt" data-opr ${a.st > 97 || !m ? 'disabled' : ''} ${T('Oprava', a.st > 97 ? 'Jede jako nové.' : 'Čím lepší mechanik, tím líp se povede.', [['součástek', `${Math.min(m, n)}/${n}`]])}>${ic('wrench')}Opravit</button>${sam ? '' : `<button class="bt" data-pro ${a.nak.length ? 'disabled' : ''} ${T('Prodat', a.nak.length ? 'Nejdřív vylož náklad.' : a.bp ? 'Nemá papíry, vykoupí ho jen na šrot.' : 'Dostaneš hned na ruku.')}>${ic('coin')}Prodat ${cz(D.vykupAuta(a))} ₽</button>`}</div>`;
   };
   const kresli = () => {
     G.vozySem();
@@ -312,6 +320,11 @@ export function garaz(ui: Ui, kdo?: string) {
         if (ev.key === 'Enter' || ev.key === 'Escape') uloz();
       });
       return;
+    }
+    if (q.vag !== undefined) return vagony(ui, c.a);
+    if (q.nast !== undefined) {
+      ui.close();
+      return void nastup(G as any, c.a);
     }
     if (q.nak !== undefined) return ui.bag(c.a.id);
     if (q.vyklad !== undefined) {

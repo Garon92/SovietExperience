@@ -210,6 +210,20 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
   prijezd ? prijezd(nov, dal) : dal();
   return 'ok';
 }
+/** Dožene, co se tu dělo, když tu hráč nebyl. */
+export function dozen(G: Hra): string[] {
+  const n = G.c,
+    N: string[] = [],
+    pryc0 = (dlouho = n.left ? S.t - n.left : 0);
+  delete n.left;
+  if (pryc0 > 60) {
+    // celé dny už dvůr odpracoval, dožene se jen dnešek
+    const g = G.catchUp(n.tok ? Math.min(pryc0, S.t % 1440) : pryc0);
+    if (g) N.push(g);
+    doma(G, Math.floor(pryc0 / 1440), N);
+  }
+  return N;
+}
 /** Co se do příjezdu změnilo: zprávy, ceny, sliby, nová místa na mapě. */
 export function dorazil(
   G: Hra,
@@ -236,15 +250,7 @@ export function dorazil(
     if (!jeMale(S.city) && smena()) N.push('Rubly tu neberou, jen věc za věc');
   }
   vUkolech.mesto(G, S.city);
-  N.push(...G.vzkazy.splice(0));
-  const pryc0 = (dlouho = n.left ? S.t - n.left : 0);
-  delete n.left;
-  if (pryc0 > 60) {
-    // celé dny už dvůr odpracoval, dožene se jen dnešek
-    const g = G.catchUp(n.tok ? Math.min(pryc0, S.t % 1440) : pryc0);
-    if (g) N.push(g);
-    doma(G, Math.floor(pryc0 / 1440), N);
-  }
+  N.push(...G.vzkazy.splice(0), ...dozen(G));
   svaz();
   if (!jeMale(S.city)) zapisCeny();
   // cestou je vidět, co leží u silnice

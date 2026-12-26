@@ -22,6 +22,7 @@ import { doplnDum, najemnik, najemnikDomu, NASTENNE, stopyStavu, stylNajemnika, 
 import { podlahaBytu, proMistnost, Stav, StylBytu, stylBytu, SVETLE, tapeta, zaves } from './stylbytu';
 import { BYDLELI } from '../data/najemnici';
 import type { Lamp } from '../render/engine';
+import { oknaVagonu } from '../data/vagony';
 export interface Room {
   id: number;
   ch: string;
@@ -418,6 +419,7 @@ export class Floor {
           const [x, z] = dir ? [L.ox, L.oz + tw - 1 - i] : [L.ox + i, L.oz];
           L.setEdge(x, z, dir ? 'W' : 'N', E_WIN);
         });
+    if (b.kind === 'souprava') for (const R of this.rooms) for (const q of oknaVagonu(R.type)) L.setEdge(R.x0 + q, L.oz, 'N', E_WIN);
     if (f >= 0 && dir === 0 && sec === 0) for (const q of runs(t, 'L')) mark(q, i => L.setEdge(L.ox, L.oz + i, 'W', E_WIN));
     if (f >= 0 && dir === 1 && sec === b.tpl.length - 1) for (const q of runs(t, 'R')) mark(q, i => L.setEdge(L.ox + i, L.oz, 'N', E_WIN));
     this.rooms.forEach(() => this.geo.push({ g: new GB(r.int(1, 1e9)), w: new GB(r.int(1, 1e9)) }));
@@ -1409,28 +1411,37 @@ export class Floor {
       } else if (e === E_WIN) {
         face(0, 1, 0, 0.88);
         face(0, 1, 2.32, H);
-        back(0, 1, 0, H);
-        Q(g, 0, 0.88, 1, 2.32, zf - 0.14, '#26394a', [1.1, 1.1, 1.9, 1.9]);
+        // z vagonu je oknem opravdu vidět ven: krajina za ním ubíhá
+        const vagon = this.b.kind === 'souprava';
+        if (vagon) {
+          back(0, 1, 0, 0.88);
+          back(0, 1, 2.32, H);
+        } else {
+          back(0, 1, 0, H);
+          Q(g, 0, 0.88, 1, 2.32, zf - 0.14, '#26394a', [1.1, 1.1, 1.9, 1.9]);
+        }
         // obloha za sklem: svítí podle toho, co je venku; dole je vidět kus sídliště
-        g.quad(
-          [0, 1.16, zf - 0.138],
-          [1, 1.16, zf - 0.138],
-          [1, 2.32, zf - 0.138],
-          [0, 2.32, zf - 0.138],
-          '#ffffff',
-          { e: 9, j: 0 },
-          [0.62, 0.62, 1, 1]
-        );
-        g.quad(
-          [0, 0.88, zf - 0.138],
-          [1, 0.88, zf - 0.138],
-          [1, 1.16, zf - 0.138],
-          [0, 1.16, zf - 0.138],
-          '#8f97a0',
-          { e: 9, j: 0 },
-          [0.5, 0.5, 0.75, 0.75]
-        );
-        if (R && (!S || SVETLE.has(S.zav))) this.okna.push({ x, z, s, id: R.id });
+        if (!vagon)
+          g.quad(
+            [0, 1.16, zf - 0.138],
+            [1, 1.16, zf - 0.138],
+            [1, 2.32, zf - 0.138],
+            [0, 2.32, zf - 0.138],
+            '#ffffff',
+            { e: 9, j: 0 },
+            [0.62, 0.62, 1, 1]
+          );
+        if (!vagon)
+          g.quad(
+            [0, 0.88, zf - 0.138],
+            [1, 0.88, zf - 0.138],
+            [1, 1.16, zf - 0.138],
+            [0, 1.16, zf - 0.138],
+            '#8f97a0',
+            { e: 9, j: 0 },
+            [0.5, 0.5, 0.75, 0.75]
+          );
+        if (R && !vagon && (!S || SVETLE.has(S.zav))) this.okna.push({ x, z, s, id: R.id });
         g.quad([0, 0.88, zf - 0.14], [0, 0.88, zf], [0, 0.88, zf], [0, 0.88, zf - 0.14], '#888');
         const f = '#a59f8c';
         for (const q of [0, 0.5, 0.96]) Q(g, q, 0.88, q + 0.045, 2.32, zf - 0.1, f);
@@ -1713,12 +1724,14 @@ export class Floor {
     denniTik(dt);
     const k = 1 - Math.exp(-dt * 7),
       y = this.y,
-      M = this.rooms[cur];
+      M = this.rooms[cur],
+      // vagony stojí za sebou a nezakrývají se: celý vlak je vidět a svítí naráz
+      vlak = this.b.kind === 'souprava';
     this.rooms.forEach((R, i) => {
-      const v = vis.has(i),
+      const v = vlak || vis.has(i),
         d = i === cur ? 1 : v ? 0.92 : R.seen ? 0.3 : 0.045,
         // stěny ostatních místností jen jako obrys, v boji ještě nižší: nikdo za nimi nesmí zmizet
-        h = i === cur ? 2.64 : boj ? 0.24 : 0.62;
+        h = i === cur || (vlak && !boj) ? 2.64 : boj ? 0.24 : 0.62;
       if (v) R.seen = true;
       const a = this.mr[i].u,
         w = this.mw[i].u;
@@ -1732,7 +1745,7 @@ export class Floor {
       if (this.pr[i]) svitDoMistnosti(this.pr[i], i === cur ? (boj ? 0.55 : 1) : v ? 0.5 : 0);
     });
     for (const [d, l] of this.leaf) l.o.rotation.y = lerp(l.o.rotation.y, l.a + (d.open ? 1.75 : 0), k);
-    for (const l of this.lamps) l.on = vis.has(l.room);
+    for (const l of this.lamps) l.on = vlak || vis.has(l.room);
     this.cur = cur;
   }
   dispose() {

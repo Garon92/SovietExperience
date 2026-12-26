@@ -8,6 +8,7 @@ import { otevriHlas } from './uhlasu';
 import { pohNaPlanu } from './pohlednice';
 import { kolikJe, odlozeno } from './odlozene';
 import { jmenoDomu } from '../world/domy';
+import { naVlaku } from './souprava';
 export interface Misto {
   id: string;
   cs: string;
@@ -63,6 +64,7 @@ export function znamDum(G: Hra, b: { id: number; x: number; z: number; dir: numb
 }
 /** Dojde na místo a otevře, co tam je. */
 export function dojdi(G: Hra, id: string) {
+  if (naVlaku()) return zVlakuPak(G, () => dojdi(G, id));
   const m = mista(G).find(x => x.id === id);
   if (!m) return;
   zvenku(G, () =>
@@ -115,7 +117,14 @@ export function domuPak(G: Hra, pak: () => void, beh = true) {
   az(G, () => G.isHome(), pak);
 }
 /** Udělá něco venku; kdo je v domě, nejdřív z něj vyjde. Klik nebo klávesa cestu zruší. */
+/** Z vlaku se nejdřív vystoupí a cesta začne až na nástupišti. Za jízdy to nejde a hra to řekne. */
+function zVlakuPak(G: Hra, jdi: () => void) {
+  G.exit();
+  if (S.vlak?.j) return;
+  az(G, () => !naVlaku() && !G.lock && !G.floor, jdi);
+}
 export function zvenku(G: Hra, jdi: () => void) {
+  if (naVlaku()) return zVlakuPak(G, jdi);
   if (!G.floor) return jdi();
   const F = G.floor,
     b = cityS().base;

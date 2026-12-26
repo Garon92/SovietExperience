@@ -39,6 +39,16 @@ export type RT2 =
   | 'v_strecha'
   | 'm_hala'
   | 'm_tunel'
+  | 'w_tambur'
+  | 'w_sluzba'
+  | 'w_spaci'
+  | 'w_jidelna'
+  | 'w_dilna'
+  | 'w_naklad'
+  | 'w_radio'
+  | 'w_zbroj'
+  | 'w_lekar'
+  | 'w_salon'
   | 'pokoj'
   | 'spiz'
   | 'lodzie'
@@ -233,6 +243,16 @@ export const RT_CS: Record<RT, string> = {
   silo: 'Raketové silo',
   strojovna: 'Strojovna',
   trezorova: 'Trezorová místnost',
+  w_tambur: 'Můstek',
+  w_sluzba: 'Služební vůz',
+  w_spaci: 'Spací vůz',
+  w_jidelna: 'Jídelní vůz',
+  w_dilna: 'Dílna na kolech',
+  w_naklad: 'Nákladní vůz',
+  w_radio: 'Radiovůz',
+  w_zbroj: 'Obranný vůz',
+  w_lekar: 'Zdravotní vůz',
+  w_salon: 'Salonní vůz',
   kajuta: 'Kajuta',
   chodba_l: 'Chodba',
   sklad_l: 'Lodní sklad',
@@ -378,6 +398,8 @@ export function runs(t: Tpl, side: 'F' | 'B' | 'L' | 'R'): Run[] {
 }
 const BEZ_OKEN = new Set<RT>([
   ...(['koupelna', 'schody', 'predsin', 'sal', 'sklep', 'sklad'] as RT[]),
+  // vagony mají okna rozmístěná po svém: interior.ts
+  ...(['w_tambur', 'w_sluzba', 'w_spaci', 'w_jidelna', 'w_dilna', 'w_naklad', 'w_radio', 'w_zbroj', 'w_lekar', 'w_salon'] as RT[]),
   ...(['v_dira', 'v_strecha', 'v_tma', 'v_podium', 'm_hala', 'm_tunel'] as RT[]),
   ...(['rentgen', 'komora', 'spiz', 'zbrojnice', 'promitac', 'sklad_v', 'stodola', 'archiv', 'poklad', 'skala', 'sin', 'sklad_l', 'umyvarna'] as RT[])
 ]);

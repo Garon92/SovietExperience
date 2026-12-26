@@ -12,7 +12,7 @@ import { bydli, oken, svetloOkna, tempoLidi } from './obyvatele';
 import { denniSvetlo } from '../world/paprsky';
 import { hk, fk } from './klice';
 import { oznacPosledni, pohVKrabici } from './pohlednice';
-import { zij, vzbud, vstan, usadVenku, usadUCaje, usadDoma } from './cinnost';
+import { zij, vzbud, vstan, partakVeVlaku, usadVenku, usadUCaje, usadDoma } from './cinnost';
 import { civilTick, rozpustSchovane, type Schovany } from './civil';
 import { hori, hreje, jeStanice, jeTreba, tady, topeni } from './stanice';
 import { hlasDvora, hlasSignal, kabatyV, objevy, zacatekKraje, zapisKr } from './krajove';
@@ -144,6 +144,8 @@ import { zajK } from './umeni';
 import { vidiK, dohledK, zizenK, teploK, smir, zareniK, blato } from './pravidla';
 import { obsad, oknoOcc, straze, vDomku } from './obsazeni';
 import { RAD_KDO } from '../data/spravci';
+import { naVlaku } from './souprava';
+import { naladaVlaku, postavObraz, zrusObraz } from './vlak-obraz';
 /** Kde může ležet cihla nebo hrst součástek. */
 /** Kde je na první pohled vidět, že je plno. */
 const PLNE = ['uhlak', 'obili', 'bavlna', 'kozesiny', 'vojsko', 'hrob', 'kompoty', 'brambory', 'zila', 'truhlarna', 'sarkofag'];
@@ -382,6 +384,7 @@ export class Game {
     this.vzkazy = [];
     druzinaPryc(this);
     this.goalAct = null;
+    zrusObraz();
     this.view?.dispose();
     this.floor?.dispose();
     this.floor = null;
@@ -498,6 +501,7 @@ export class Game {
         up: a.up,
         vrak: a.vrak,
         nak: Math.min(1, vezeCo(a) / (AUT[a.t].bedny || 1)),
+        vag: a.vag,
         za: a.vrak && L.some(q => !q.vrak && q.id === a.vlek) ? a.vlek : undefined
       })),
       this.me && !this.floor ? [this.me.x, this.me.z] : [-9, -9]
@@ -550,6 +554,11 @@ export class Game {
       this.naUlici(pred.p, pred.ry);
       this.spawnStreet();
       this.look2();
+      return;
+    }
+    if (naVlaku()) {
+      this.spawnStreet();
+      this.enterFloor(0, 0, 0, 'vchod');
       return;
     }
     if (maDomov(this.c)) {
@@ -1027,6 +1036,7 @@ export class Game {
       zustane = venku ? this.street.filter(u => !parta.includes(u) && (u.vis || !!u.raid || u.dist(this.me) < 24)) : [];
     for (const u of this.street) if (!parta.includes(u) && !zustane.includes(u)) u.dispose();
     this.street = [...parta, ...zustane];
+    if (naVlaku()) return;
     this.ulSm = smena(this).k;
     rozestav(this, venku ? (x, z) => Math.hypot(x - this.me.x, z - this.me.z) < 27 : undefined);
     usad(this as any);
@@ -1183,7 +1193,8 @@ export class Game {
     const F = (this.floor = new Floor(this.city.blds[b], sec, f, c.seed, { own, fixed, gone: c.gone, kraj: c.kraj, ...this.svetlaPatra(b, sec, f) }));
     this.lvl = F.lvl;
     this.e.scene.add(F.root);
-    this.podzem(f < 0);
+    this.podzem(f < 0 || naVlaku());
+    if (naVlaku()) postavObraz(this);
     this.view.cut(f < 0 ? null : b, F.y);
     const B = this.city.blds[b];
     this.e.snowRect.value.set(B.x, B.z, B.x + (B.dir ? B.D : B.L), B.z + (B.dir ? B.L : B.D));
@@ -1238,7 +1249,7 @@ export class Game {
     umim.kresliPasti(this);
     this.e.lamps = umim.vTme(this) ? [this.aura] : [...F.lamps, this.aura];
     this.e.snap(p[0] + 0.5, F.y + 0.6, p[1] + 0.5);
-    if (own.size) {
+    if (own.size && !naVlaku()) {
       const pal = dorovnejPalandy(this as any),
         nove = dorovnejTrofeje(this.c),
         kdo = uvodTicho() ? '' : zabydli(this as any);
@@ -1317,7 +1328,7 @@ export class Game {
       r = rng(hash(F.lvl.id + c.seed + 'lidi')),
       B = F.b;
     // věže a moskevské metro si lidi staví samy
-    if (B.vez != null || (B.stanic != null && f < 0)) return;
+    if (B.vez != null || (B.stanic != null && f < 0) || B.kind === 'souprava') return;
     // veřejné budovy a všechno pod zemí má vlastní obsazení po místnostech
     if (B.styl && (f < 0 || !(jeByty(B) || jeDum(B)))) {
       obsad(this, F, fk(b, sec, f, 1));
@@ -1522,6 +1533,7 @@ export class Game {
   }
   exit() {
     if (this.lock || !this.floor) return;
+    if (naVlaku()) return void this.zVlaku();
     this.lock = true;
     this.ui.vyklid();
     if (this.night() < 0.45) S.torch = false;
@@ -1539,6 +1551,10 @@ export class Game {
       this.save();
     });
     dvereZvuk(F.b.kind);
+  }
+  /** Vystoupit z vlaku a jet jím; umí to až vyšší vrstva. */ zVlaku() {}
+  tikVlak(dt: number) {
+    void dt;
   }
   enter(en: Entry) {
     if (this.lock || this.floor) return;
@@ -1678,7 +1694,7 @@ export class Game {
   }
   moodNow(sec = 2) {
     if (this.mode === 'volno') this.sudy();
-    let m: Mood = this.floor ? naladaMetra(naladaVeze(naladaUvnitr(this.floor.f))) : naladaVenku();
+    let m: Mood = this.floor ? naladaVlaku(naladaMetra(naladaVeze(naladaUvnitr(this.floor.f)))) : naladaVenku();
     if (this.floor && this.floor.f >= 0) {
       const p = pocasi();
       denniSvetlo((1 - tma()) * uvodDen(this), slunce(), (1 - storm()) * (p.druh ? 1 - p.sila * 0.9 : 1), naladaVenku().sky, sec < 0.5);
@@ -2550,6 +2566,8 @@ export class Game {
   }
   empty(b: Box) {
     const L = this.c.boxes[b.id];
+    // zařízení vagonů je koupené z depa, ne cizí byt: slouží jako sklad
+    if (naVlaku() && this.isStore(b)) return true;
     // vlastní ponk nebo ošetřovna nic neschovává, i když do ní hráč ještě nesáhl
     return L ? !L.length : this.isStore(b) && !!jeStanice(this.c, this.klicBytu(b), b);
   }
@@ -2680,6 +2698,7 @@ export class Game {
   scrap(b: Box) {
     if (!SCRAP[b.kind as string] || !this.floor || b.room == null) return false;
     if (!this.isStore(b)) return true;
+    if (naVlaku()) return false;
     // k palandám patří všechny, které jejich vylepšením přibyly
     return !jeStanice(this.c, this.klicBytu(b), b) && !((b.kind as string) === 'palanda' && this.c.stations.palanda);
   }
@@ -3310,6 +3329,7 @@ export class Game {
     tikUlice(this as any, dt);
     tikVystava(this as any);
     tikMetro(this as any, dt);
+    this.tikVlak(dt);
     nadrazi(this, dt);
     tikObdobi(this, dt);
     tikLidi(this, dt);
@@ -3572,7 +3592,12 @@ export class Game {
   /** Co dělají ostatní, když se nebojuje. */
   private idle(u: Unit, dt: number) {
     u.vis = this.sees(u);
-    if (u.crew && this.druzi.includes(u)) return zaMnou(this, u);
+    if (u.crew && this.druzi.includes(u)) {
+      if (!naVlaku()) return zaMnou(this, u);
+      // vagony jsou otevřené: parťák je vidět i vedle
+      u.vis = true;
+      return partakVeVlaku(this, u, dt);
+    }
     u.t -= dt;
     // po boji se z něj mohl stát zajatec nebo někdo z tvých: ten už nikoho nehoní
     if (u.honi > 0 && (u.side !== 'zly' || !u.foe)) u.honi = 0;

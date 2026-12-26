@@ -7,6 +7,7 @@ import { hlasTady } from '../game/hlasy';
 import { jeNapeti } from '../game/neklid';
 import { lideDoma, domyTab, osadaTab } from './obyvatele';
 import { domuPak } from '../game/misto';
+import { pis, volby } from '../core/volby';
 import { jedlici, proLidi } from '../game/domov';
 import { LOZ_CS } from '../data/vyroba';
 import { novinka } from './noviny';
@@ -26,6 +27,7 @@ import { T as TT } from './rozhovor';
 import { ITEMS, Slot, Cat } from '../data/items';
 import { ATTR, Attr, MOD, PERKS, STATIONS, MYRULES, TRAIT } from '../data/rules';
 import { drz } from './drz';
+import { naVlaku } from '../game/souprava';
 import { dni, el, ic, im, itm, por, pct, zamek, prazdno, coChybi } from './kit';
 import { audio } from '../audio/audio';
 import { R } from '../core/rng';
@@ -248,6 +250,9 @@ export class Panels {
   }
   /** @param kdo koho v záložce Lidé rovnou ukázat */
   base(tab = 'lide', kdo?: string) {
+    // ve vlaku je z domova jen parta, ostatní zůstalo v bytě
+    const vlak = naVlaku();
+    if (vlak) tab = 'parta';
     const G = this.G,
       home = G.isHome(),
       c = G.c,
@@ -291,7 +296,7 @@ export class Panels {
           }).join('')}</div>`;
         } else b = '<div class="tabh"></div>';
         const hr = G.hrozba();
-        e.innerHTML = `<div style="display:flex;gap:14px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><h2>${ic('home').replace('class="i"', 'class="i" style="display:inline-block;vertical-align:-3px"')} DOMOV</h2>${
+        e.innerHTML = `<div style="display:flex;gap:14px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><h2>${ic('home').replace('class="i"', 'class="i" style="display:inline-block;vertical-align:-3px"')} ${vlak ? 'PARTA' : 'DOMOV'}</h2>${
           !dom
             ? ''
             : `<span class="tag" ${TT('Rozsvícená okna', 'Kde se svítí, tam se bydlí. Světlo přitahuje lidi i nájezdníky.')}>${ic('window')}${w}</span><span class="tag" ${TT('Obrana a hrozba', hr.def < hr.atk ? 'Kdyby teď přišli, neubráníš se.' : 'Na nájezd teď stačíš.')} style="${hr.def < hr.atk ? 'color:var(--zle)' : 'color:var(--dobre)'}">${ic('armor')}${hr.def} / ${hr.atk}</span><span class="tag" ${TT(
@@ -317,7 +322,17 @@ export class Panels {
           ['dilna', 'gears', 'Dílna'],
           ['vyzkum', 'vyzkum', 'Výzkum']
         ]
-          .filter(t => (t[0] === 'parta' ? S.parta.length + c.crew.length : t[0] === 'domy' ? dom && !osada : t[0] === 'stavba' ? dom : true))
+          .filter(t =>
+            vlak
+              ? t[0] === 'dilna' || t[0] === 'vyzkum'
+              : t[0] === 'parta'
+                ? S.parta.length + c.crew.length
+                : t[0] === 'domy'
+                  ? dom && !osada
+                  : t[0] === 'stavba'
+                    ? dom
+                    : true
+          )
           .map(
             t =>
               `<button class="tb ${tab === t[0] ? 'on' : ''} ${t[0] === 'dilna' || t[0] === 'vyzkum' ? 'tbo' : ''}" data-t="${t[0]}">${ic(t[1])}${t[2]}</button>`
@@ -707,8 +722,10 @@ export class Panels {
   private pul: 'mesto' | 'zeme' = 'zeme';
   /** Mapa Svazu nebo plán města; `rd` = rovnou i s přijímačem. */
   map(tab: 'mesto' | 'zeme' = this.pul, cil?: string, rd?: { prvni: boolean }) {
-    const G = this.G;
+    const G = this.G,
+      /** vlak nemá město: z něj se kouká jen na Svaz */ vlak = naVlaku();
     if (G.mode === 'konec' || G.mode === 'boj') return;
+    if (vlak) tab = 'zeme';
     this.close();
     this.cur = 'map';
     G.mode = 'okno';
@@ -717,8 +734,10 @@ export class Panels {
     this.wn.onclick = null;
     const zal = (k: string, i: string, t: string) => `<button class="tb ${tab === k ? 'on' : ''}" data-m="${k}">${ic(i)}${t}</button>`,
       e = el(
-        `<div class="mp"><div class="hst"></div><h2 class="ttl"></h2><div class="tabs mpt">${zal('zeme', 'map', 'Svaz')}${zal('mesto', 'tower', 'Město')}${
-          tab === 'zeme' ? `<button class="tb" data-w ${TT('Celý Svaz', 'Dalším klikem se vrátíš tam, kde jsi.')}>${ic('rozhled')}</button>` : ''
+        `<div class="mp"><div class="hst"></div><h2 class="ttl"></h2><div class="tabs mpt">${zal('zeme', 'map', 'Svaz')}${vlak ? '' : zal('mesto', 'tower', 'Město')}${
+          tab === 'zeme'
+            ? `<button class="tb" data-w ${TT('Celý Svaz', 'Dalším klikem se vrátíš tam, kde jsi.')}>${ic('rozhled')}</button>`
+            : `<button class="tb ${volby.zive ? 'on' : ''}" data-zive ${TT('Naživo', 'Skutečné město shora, jak zrovna vypadá. Dalším klikem se vrátí kresba.', [], 'V')}>${ic('foto')}Naživo</button>`
         }</div><button class="ib x">${ic('x')}</button></div>`
       ),
       hst = e.querySelector('.hst') as HTMLElement,
@@ -738,6 +757,7 @@ export class Panels {
         if (w) w.far ? w.focus(obecM(S.city), 1100) : w.whole(1100);
         return;
       }
+      if (t.closest('[data-zive]')) return this.prepniZive();
       const m = t.closest('[data-m]') as HTMLElement;
       if (m && m.dataset.m !== tab) {
         audio.sfx('paper');
@@ -750,8 +770,22 @@ export class Panels {
     }
     const m = Object.values(G.c.houses).filter(h => h.mine).length;
     ttl.innerHTML = `${misto(G.c.id)!.cs.toUpperCase()}<small>tvoje vchody ${m}/${G.city.entries.length} · okna ${G.windows()}</small>`;
-    this.cityMap(hst);
+    const P = this.cityMap(hst),
+      zive = (on: boolean) => {
+        volby.zive = on ? 1 : 0;
+        P.zive(on);
+        e.querySelector('[data-zive]')!.classList.toggle('on', on);
+      };
+    this.po = () => P.konec();
+    this.prepniZive = () => {
+      audio.sfx('foto', { vol: 0.5 });
+      zive(!volby.zive);
+      pis();
+    };
+    this.klav = k => k === 'v' && (this.prepniZive(), true);
+    if (volby.zive) zive(true);
   }
+  private prepniZive = () => {};
   mapaPlan() {
     this.map('mesto');
   }
@@ -834,7 +868,7 @@ export class Panels {
     });
   }
   private cityMap(host: HTMLElement) {
-    cityPlan(host, this.G, this.drawPlan(6), this.tip, k => halaOkno(this as any, k));
+    return cityPlan(host, this.G, this.drawPlan(6), this.tip, k => halaOkno(this as any, k));
   }
   news(L: string[], t: string) {
     // co ráno přišlo, najde hráč později v zápisníku

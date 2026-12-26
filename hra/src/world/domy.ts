@@ -5,6 +5,7 @@ import { mirror, RT, SPECIAL, Tpl } from './plan';
 import { patraBytu } from './byty';
 import type { BK, Bld } from './panelak';
 import { patraVeze, VEZ_D, VEZ_L, VEZ_P } from './moskva-vez';
+import { pudorysVlaku, VAG_D, vlakTed } from '../data/vagony';
 const rep = (r: [string, number][]) => r.flatMap(([s, n]) => Array(n).fill(s) as string[]);
 /** r = [řádek, kolikrát], map = písmeno → místnost, doors = dvojice s dveřmi ('X!' = vchod), volne = dvojice bez zdi. */
 const T = (r: [string, number][], map: Record<string, RT>, doors: string, volne = ''): Tpl => ({
@@ -605,6 +606,7 @@ export const DOMY: Record<BK, DruhB> = {
   laborator: D('Ústav', 'atom', 26, 11, [3, 4], { n: ['ИНСТИТУТ', 'НИИ'], t: [LAB0, LAB1], tp: [LAB_P], pod: [1, 1], rad: ['papir'] }),
   veznice: D('Věznice', 'lock', 28, 12, [2, 3], { t: [VEZ0, VEZ1], rad: ['fronta', 'ticho'] }),
   benzinka: D('Benzinka', 'fuel', 10, 7, [1, 1], { n: ['АЗС'], t: [BENZ0] }),
+  souprava: D('Vlak', 'train', 14, VAG_D, [1, 1]),
   vysotka: D('Věž', 'majak', VEZ_L, VEZ_D, [VEZ_P, VEZ_P], { t: patraVeze(0) })
 };
 /** Má budova byty se dveřmi a sousedy? */
@@ -639,6 +641,10 @@ export function bytyPatra(b: Bld, sec: number, f: number): number[] {
 export const hloubka = (b: Bld) => b.pod?.length ?? 0;
 /** Vybere půdorysy nové budovy. n = počet sekcí (jen bytové domy). */
 export function pudorysy(kind: BK, r: Rng, n: number, floors: number, o: { pod?: number } = {}): Pick<Bld, 'tpl' | 'patra' | 'pod'> {
+  if (kind === 'souprava') {
+    const p = pudorysVlaku(vlakTed.vag);
+    return { tpl: [T([[p.radek, VAG_D]], p.map, p.doors.join(' '))] };
+  }
   const d = DOMY[kind],
     mir = (t: Tpl) => (r.ch(0.5) ? mirror(t) : t);
   let tpl: Tpl[], patra: Tpl[][] | undefined;

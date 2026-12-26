@@ -314,6 +314,10 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 | 6 h | vlak | pás mezi městy; trať se musí opravit a hlídat |
 | 12 h | letadlo, loď | odříznutá místa, ostrovy, pašování |
 
+**Vlak je pojízdný domov.** Za lokomotivu se dají přivěsit vagony: služební, spací, jídelní, dílna, nákladní, rádiový, lékařský, obranný a salonní. Uvnitř se chodí jako v domě, skříně jsou jeden společný sklad a parta jede s tebou. Krajina ubíhá za okny podle kraje a denní doby, jet jde třemi tempy a kdykoliv se podívat zvenku (`V`). V noci může někdo naskočit. Kdo nechce, jede jako dřív přes mapu (přepínač „Jet uvnitř“). Dvůr a stavění zůstávají doma, vlak je na cestu.
+
+**Mapa města má dvě podoby:** kresbu a pohled naživo, tedy skutečné město shora s počasím, stíny a okny, která právě svítí (`V`). Hra si volbu pamatuje. Co hráč nezná, zůstává v obou ve tmě.
+
 **Rok má 28 dní.** Zima otevře zamrzlé řeky, jaro rozbahní cesty, léto suší step, podzim je sklizeň. Každá změna je vidět a slyšet: poprvé napadne sníh, led praská, přijde bouřka. Teplota se mezi dny i městy mění plynule.
 
 **Teplota je skutečná.** Kraj, roční doba, hodina a vánice dají stupně a z nich vychází všechno ostatní: prochladnutí, zamrzlé potrubí i to, jestli leží sníh. V horku tělo místo tepla ztrácí vodu. V mrazu sněží, v teple prší, záhony kvetou, až když sejde sníh, mlha patří k chladnému ránu a sudy na ulici hoří, jen když je zima nebo tma.

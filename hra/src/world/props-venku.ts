@@ -2277,6 +2277,14 @@ function hadr(g: GB, a: V3, b: V3, h: number, c: Cl, s: number, n = 4) {
   );
 }
 
+/** Osobní vůz na přání: hráčovy vagony mají svoje barvy, okna i nápis. */
+export interface VuzO {
+  L: number;
+  ba: string;
+  pruh: string;
+  okna: number[];
+  txt: string;
+}
 // ——— vlaky: stojí na kolejích podél X (kolejnice z = ±0,76, temeno y = 0,28), délka i se spřáhly ———
 /** Vlastní kus koleje pod vozem: na hotové trati zmizí v jejích kolejnicích a pražcích. */
 function trat(g: GB, r: Rng, L: number, o: object) {
@@ -8982,16 +8990,19 @@ export const VENKU: Record<VecVenku, Kresli> = {
   vagon_osobni(g, r, o) {
     const s = r.f(0, 40),
       on = !!o.on,
-      L = 14.9,
+      /** hráčův vagon si řekne o délku, barvy, okna a nápis */ V = (o as { vuz?: VuzO }).vuz,
+      L = V?.L ?? 14.9,
       W = 1.42,
       Y0 = 1.12,
       Y1 = 3.18,
-      ba = r.pick(['#3f6b4c', '#3a6656', '#4a6f44']),
+      ba0 = r.pick(['#3f6b4c', '#3a6656', '#4a6f44']),
+      ba = V?.ba ?? ba0,
+      DX = L / 2 - 0.775,
       PL = worn(ba, 0.2, { s, f: 0.9, rust: '#7a4a34' }),
-      ZL = '#d2b45a';
+      ZL = V?.pruh ?? '#d2b45a';
     trat(g, r, 15.8, o);
-    for (const x of [-5.3, 5.3]) podvozek(g, x, [-1.1, 1.1], 0.46, '#77736a', s + x);
-    for (const d of [-1, 1]) sprahlo(g, d * 7.5, d);
+    for (const x of [-(L / 2 - 2.15), L / 2 - 2.15]) podvozek(g, x, [-1.1, 1.1], 0.46, '#77736a', s + x);
+    for (const d of [-1, 1]) sprahlo(g, d * (L / 2 + 0.05), d);
     kv(g, 0, 0.94, 0, L - 0.3, 0.2, 2.5, '#2f2b27', { plain: true });
     // skříně pod podlahou
     for (const [x, w, z] of [
@@ -9002,23 +9013,23 @@ export const VENKU: Record<VecVenku, Kresli> = {
       [1.6, 1.7, -0.75]
     ])
       kv(g, x, 0.46, z, w, 0.46, 0.8, worn('#4d4a43', 0.3, { s: s + x }), { b: 0.03 });
-    const OX = Array.from({ length: 9 }, (_, i) => -5.0 + i * 1.25),
+    const OX = V?.okna ?? Array.from({ length: 9 }, (_, i) => -5.0 + i * 1.25),
       ow = 0.46,
       od = 2.02,
       dO = 2.86;
     for (const S of [0, 2])
       strana(g, L, 2 * W, S, g => {
-        const X = [-L / 2, -7.05, -6.3, ...OX.flatMap(x => [x - ow, x + ow]), 6.3, 7.05, L / 2],
+        const X = [-L / 2, -DX - 0.375, -DX + 0.375, ...OX.flatMap(x => [x - ow, x + ow]), DX - 0.375, DX + 0.375, L / 2],
           Y = [Y0, 1.45, 1.74, od, dO, Y1],
-          dv = (x: number) => Math.abs(Math.abs(x) - 6.675) < 0.36,
+          dv = (x: number) => Math.abs(Math.abs(x) - DX) < 0.36,
           ok = (x: number) => OX.some(q => Math.abs(q - x) < 0.3);
         zed(g, X, Y, (x, y) => [x, y, 0], PL, { dira: (x, y) => (ok(x) && y > od && y < dO) || (dv(x) && y < dO + 0.3) });
         // vodorovné prolisy a pruhy
         for (const y of [1.26, 1.39, 1.52, 1.65, 1.78])
           for (const [a, b] of [
-            [-L / 2, -7.07],
-            [-6.28, 6.28],
-            [7.07, L / 2]
+            [-L / 2, -DX - 0.395],
+            [-DX + 0.395, DX - 0.395],
+            [DX + 0.395, L / 2]
           ])
             nos(g, [a, y, 0.008], [b, y, 0.008], 0.03, 0.045, p => dk(PL(p), 0.86), { n: b - a > 3 ? 6 : 1, cap: false });
         for (const [y, h] of [
@@ -9026,9 +9037,9 @@ export const VENKU: Record<VecVenku, Kresli> = {
           [3.02, 0.05]
         ])
           for (const [a, b] of [
-            [-L / 2, -7.07],
-            [-6.28, 6.28],
-            [7.07, L / 2]
+            [-L / 2, -DX - 0.395],
+            [-DX + 0.395, DX - 0.395],
+            [DX + 0.395, L / 2]
           ])
             pn(g, [a, y - h / 2, 0.012], [b, y - h / 2, 0.012], [b, y + h / 2, 0.012], [a, y + h / 2, 0.012], b - a > 3 ? 8 : 1, 1, p =>
               dk(ZL, 0.72 + 0.4 * nz2(p[0] * 1.7 + s, S))
@@ -9037,7 +9048,8 @@ export const VENKU: Record<VecVenku, Kresli> = {
         OX.forEach((x, i) => {
           const n = nz(i * 3.7 + S * 5, s, 2),
             sv = on && n > 0.2,
-            roz = n < (o.broken ? 0.45 : 0.1),
+            // depo prodává vagony se skly, jen něco potáhl mráz
+            roz = !V && n < (o.broken ? 0.45 : 0.1),
             [c, e] = zar(i % 3 == 1 ? '#ffc98a' : '#ffb35a', 0.55);
           q4(
             g,
@@ -9111,7 +9123,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
             nos(g, [x + a, b, 0.012], [x + c2, d, 0.012], 0.045, 0.045, '#b5b8a8', { cap: false, up: [0, 0, 1], e: -0.3 });
         });
         // krajní dveře se schůdky a žlutými madly
-        for (const x of [-6.675, 6.675]) {
+        for (const x of [-DX, DX]) {
           pn(g, [x - 0.36, Y0, -0.06], [x + 0.36, Y0, -0.06], [x + 0.36, dO + 0.32, -0.06], [x - 0.36, dO + 0.32, -0.06], 2, 4, p => dk(PL(p), 0.8));
           q4(
             g,
@@ -9132,9 +9144,10 @@ export const VENKU: Record<VecVenku, Kresli> = {
         }
         // směrová tabule a číslo vozu
         kv(g, 0, 1.38, 0.03, 1.7, 0.34, 0.03, '#e2dac2', { plain: true });
-        napis(g.push().t(0, 1.45, 0.05), r.pick(['ДАЛЬНИЙ', 'СЕВЕР', 'ВОСТОК']), 0.2, '#8f2a1c', { t: 0.035 });
+        const T = r.pick(['ДАЛЬНИЙ', 'СЕВЕР', 'ВОСТОК']);
+        napis(g.push().t(0, 1.45, 0.05), V?.txt ?? T, 0.2, '#8f2a1c', { t: 0.035 });
         g.pop();
-        napis(g.push().t(-5.72, 2.32, 0.014), String(r.int(2, 9)), 0.36, ZL, { t: 0.06 });
+        napis(g.push().t(V ? -DX + 0.62 : -5.72, 2.32, 0.014), String(r.int(2, 9)), 0.36, ZL, { t: 0.06 });
         g.pop();
       });
     // čela s přechodovým měchem
@@ -9149,13 +9162,13 @@ export const VENKU: Record<VecVenku, Kresli> = {
     // střecha s větráky, komínkem kotle a sazemi kolem něj
     strechaVozu(g, L + 0.1, 1.47, Y1, 3.86, 9, 14, p =>
       dk(
-        mx('#a3a59a', '#4a4640', 0.8 * sst(1.7, 0.2, Math.abs(p[0] + 6.1)) + 0.45 * sst(0.55, 0.75, nz2(p[0] * 0.8 + s, p[2] * 1.4))),
+        mx('#a3a59a', '#4a4640', 0.8 * sst(1.7, 0.2, Math.abs(p[0] + L / 2 - 1.35)) + 0.45 * sst(0.55, 0.75, nz2(p[0] * 0.8 + s, p[2] * 1.4))),
         0.78 + 0.34 * nz2(p[0] * 0.7 + s, p[2] * 2)
       )
     );
     for (let i = 0; i < 7; i++)
       (rot(
-        g.push().t(-4.6 + i * 1.62, 3.82, i % 2 ? 0.34 : -0.34),
+        g.push().t((-4.6 + i * 1.62) * (L / 14.9), 3.82, i % 2 ? 0.34 : -0.34),
         [
           [0.1, 0],
           [0.1, 0.05],
@@ -9170,15 +9183,17 @@ export const VENKU: Record<VecVenku, Kresli> = {
     pipe(
       g,
       [
-        [-6.1, 3.7, 0.5],
-        [-6.1, 3.98, 0.5]
+        [-L / 2 + 1.35, 3.7, 0.5],
+        [-L / 2 + 1.35, 3.98 + (V ? 0.25 : 0), 0.5]
       ],
       0.09,
       '#3a3631',
       { seg: 8, cap: true }
     );
     for (let i = 0; i < 8; i++)
-      nos(g, [-6.6 + i * 1.89, Y1 + 0.02, 1.475], [-6.6 + i * 1.89, Y1 + 0.42, 1.18], 0.05, 0.03, '#7a7c73', { cap: false });
+      nos(g, [(-6.6 + i * 1.89) * (L / 14.9), Y1 + 0.02, 1.475], [(-6.6 + i * 1.89) * (L / 14.9), Y1 + 0.42, 1.18], 0.05, 0.03, '#7a7c73', {
+        cap: false
+      });
   },
   vagon_cisterna(g, r, o) {
     const s = r.f(0, 40),

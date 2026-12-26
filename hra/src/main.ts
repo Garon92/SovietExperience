@@ -1,4 +1,11 @@
 // Start: titul s vypínačem, výběr postavy, ovládání a hlavní smyčka.
+import { jedeVlak, vlakU } from './game/souprava';
+import { zvenku } from './game/vlak-pohled';
+import { vlakVen } from './game/vlak-obraz';
+import { soupravaZa } from './world/vagony3d';
+import { GB } from './render/geo';
+import { Mesh } from 'three';
+import { nastup, vystup } from './game/jizda-vlaku';
 import { adresa } from './game/adresa';
 import { Engine, MOODS } from './render/engine';
 import { Hlidac } from './render/hlidac';
@@ -76,6 +83,9 @@ import { MAPCSS } from './ui/mapa';
 import { TRASACSS } from './ui/trasa';
 import { CESCSS } from './ui/cesta';
 import { GARCSS } from './ui/garaz';
+import { VLAKCSS, vagony } from './ui/vlak';
+import { klicTrati, opraveno, sousedi, trate } from './game/koleje';
+import { odVlaku } from './data/mista';
 import { NADCSS } from './ui/nadrazi';
 import { STEHCSS } from './ui/stehovani';
 import * as steh from './game/stehovani';
@@ -114,7 +124,7 @@ import { zacniUvod } from './game/uvod';
 import { kdeBydli } from './game/dluznik';
 import { loadIdb, obdobi, odloz, odlozene, staraHra, sviti } from './core/state';
 import { cloud, cloudOpen, cloudTake, cloudHold } from './core/cloud';
-import { hook, S, setS, setRaw, Save, Pas, newSave, loadRaw, save, dayN, cityS, it, kg, maxKg, pocasi } from './core/state';
+import { hook, S, setS, setRaw, srovnej, Save, Pas, newSave, loadRaw, save, dayN, cityS, it, kg, maxKg, pocasi } from './core/state';
 import { Game } from './game/game';
 import { lerp, clamp, hash } from './core/rng';
 import { VEL } from './data/hlasy';
@@ -161,6 +171,7 @@ st.textContent =
       TRASACSS +
       CESCSS +
       GARCSS +
+      VLAKCSS +
       NADCSS +
       STEHCSS +
       MOCCSS +
@@ -266,6 +277,30 @@ ui.G = G;
     naladaVenku,
     zOci,
     makeNpc,
+    vlakU,
+    vlakAkce: { nastup, vystup },
+    vlakVen,
+    /** souprava zvenku na zkušebním místě, pro fotky */ vystavVagony(V: string[], x: number, z: number) {
+      const g = new GB(3);
+      soupravaZa(g, 0, V, { on: true });
+      const m = new Mesh(g.build(), G.view.pm);
+      m.position.set(x, 0, z);
+      m.castShadow = m.receiveShadow = true;
+      G.view.root.add(m);
+    },
+    /** uložená hra tam a zpátky, jako po obnovení stránky */ znovu() {
+      setS(srovnej(JSON.parse(JSON.stringify(S)))!);
+      S.kde = undefined;
+      G.load();
+      ui.hud();
+    },
+    vagony,
+    // sousední města po kolejích, tratě k nim hned spravené
+    kolejeZ: () => {
+      const m = odVlaku(S.city);
+      for (const k of sousedi(m)) if (!opraveno(m, k)) trate().push(klicTrati(m, k));
+      return sousedi(m);
+    },
     vyber,
     SITM,
     novyClovek,
@@ -909,6 +944,7 @@ addEventListener('keydown', ev => {
     const c = mys.kde();
     return void hodKamen(G, ...(c || ([Math.round(G.me.x + Math.sin(G.me.ry) * 7), Math.round(G.me.z + Math.cos(G.me.ry) * 7)] as [number, number])));
   }
+  if (k === 'v' && !ui.cur && jedeVlak()) return void zvenku(G);
   if (k === 'v') return klavesaV(ui);
   if (k === 'z' && !ui.cur && G.mode === 'volno' && G.floor && G.isHome()) return ui.zar.open();
   if (a) ui.cmd(a);

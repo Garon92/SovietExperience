@@ -264,6 +264,7 @@ export class Engine {
     vR: { value: new THREE.Vector3() },
     vU: { value: new THREE.Vector3() },
     nebe: { value: new THREE.Color() },
+    /** barva kouře z lokomotivy */ dymC: { value: new THREE.Color() },
     svit: { value: new THREE.Color() },
     svD: { value: new THREE.Vector3().fromArray(ODKUD).normalize() },
     /** hvězdy, mraky, polární záře, čas */ neb: { value: new THREE.Vector4() },
@@ -412,7 +413,7 @@ export class Engine {
       { t: null, b: null, px: new THREE.Vector2(), k: 1 }
     );
     this.pMix = pass(
-      `uniform sampler2D t,ao,bl,tD,fog; uniform vec4 sz,neb; uniform vec3 haze; uniform float hazeA,expo,sat,warm,cold,dT,span,flash,focus,per; uniform vec2 px,nf; uniform vec3 vF,vR,vU,nebe,svit,svD;
+      `uniform sampler2D t,ao,bl,tD,fog; uniform vec4 sz,neb; uniform vec3 haze; uniform float hazeA,expo,sat,warm,cold,dT,span,flash,focus,per; uniform vec2 px,nf; uniform vec3 vF,vR,vU,nebe,svit,svD,dymC;
       float LD(float z){ return per>.5? nf.x*nf.y/(nf.y-z*(nf.y-nf.x)) : z*sz.w; }
       float hh(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+vec2(1.,1.)),f.x),f.y); }
@@ -426,8 +427,9 @@ export class Engine {
         if(neb.z>.01){ float a=atan(w.x,w.z),b=a*2.3+n2(vec2(a*2.1,neb.w*.04))*1.9,f=pow(.5+.5*sin(b*3.1+neb.w*.07),3.),r=n2(vec2(a*64.+neb.w*.25,neb.w*.4))*.6+.5; s+=mix(vec3(.05,.85,.42),vec3(.42,.16,.80),smoothstep(.12,.50,e))*f*r*smoothstep(.03,.13,e)*exp(-max(e-.10,0.)*5.2)*neb.z*.62*(1.-k*.7); }
         return s; }
       vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
-      void main(){ vec3 c=texture2D(t,v).rgb; float o=texture2D(ao,v).r, l0=max(c.r,max(c.g,c.b)); c*=mix(o*o*.35+o*.65,1.,smoothstep(1.,3.,l0)); c=mix(c,c*vec3(.9,.95,1.06),1.-o);
-        float z0=texture2D(tD,v).r, d=LD(z0)-dT; bool pryc=per>.5&&z0>.99999; if(pryc){ c+=obloha(normalize(vF+vR*(v.x-.5)+vU*(v.y-.5))); l0=0.; } float hz=smoothstep(-.12*span,1.05*span,d)*hazeA; hz*=hz*.55+.6; c=mix(c,haze,clamp(hz,0.,.86)*smoothstep(3.2,.5,l0)*(pryc?0.:1.)); vec4 fg=texture2D(fog,v); c=c*(1.-fg.a*.8*smoothstep(4.,.6,l0))+fg.rgb; c+=texture2D(bl,v).rgb*.62; c+=flash*vec3(1.,.8,.55)*.35;
+      /* kouř z očí: v alfě obrazu je, kolik toho za ním ještě prosvítá; nebe a opar se tak dostanou jen za něj, ne přes něj */
+      void main(){ vec4 c4=texture2D(t,v); vec3 c=c4.rgb; float za=per>.5?clamp(c4.a,0.,1.):1., o=texture2D(ao,v).r, l0=max(c.r,max(c.g,c.b)); c*=mix(o*o*.35+o*.65,1.,smoothstep(1.,3.,l0)); c=mix(c,c*vec3(.9,.95,1.06),1.-o);
+        float z0=texture2D(tD,v).r, d=LD(z0)-dT; bool pryc=per>.5&&z0>.99999; if(pryc){ c+=obloha(normalize(vF+vR*(v.x-.5)+vU*(v.y-.5)))*za; l0=0.; } float hz=smoothstep(-.12*span,1.05*span,d)*hazeA; hz*=hz*.55+.6; float hk=clamp(hz,0.,.86)*smoothstep(3.2,.5,l0)*(pryc?0.:1.); c=c*(1.-hk)+hk*(haze*za+dymC*(1.-za)); vec4 fg=texture2D(fog,v); c=c*(1.-fg.a*.8*smoothstep(4.,.6,l0))+fg.rgb; c+=texture2D(bl,v).rgb*.62; c+=flash*vec3(1.,.8,.55)*.35;
         c=aces(c*expo*.92); float l=dot(c,vec3(.27,.6,.13)); c=mix(vec3(l),c,sat); c+=vec3(-.018,.006,.03)*cold*(1.-l)*2.4*smoothstep(0.,.2,l+.06); c*=mix(vec3(1.),vec3(1.09,1.0,.84),warm*4.*smoothstep(.12,.85,l)); c=mix(c,smoothstep(vec3(-.015),vec3(1.02),c),.42);
         gl_FragColor=vec4(pow(max(c,0.),vec3(1./2.2)),1.); }`,
       {
@@ -621,6 +623,10 @@ export class Engine {
   snap(x: number, y: number, z: number) {
     this.goal.set(x, y, z);
     this.target.copy(this.goal);
+  }
+  /** Jakou barvu má kouř, přes který se dívá pohled z očí. */
+  barvaKoure(c: THREE.Color) {
+    this.U.dymC.value.copy(c);
   }
   worldToScreen(x: number, y: number, z: number) {
     const p = new THREE.Vector3(x, y, z).project(this.cam);

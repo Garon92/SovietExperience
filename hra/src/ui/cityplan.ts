@@ -22,6 +22,11 @@ import { petCs } from '../game/moskva-metro';
 import { maDomov } from '../game/svet';
 import { T } from './rozhovor';
 import { halaJde } from '../game/tovarna';
+import { shora, SKLON, VYSKA, type Shora } from './mesto-shora';
+export interface Plan {
+  /** kresba, nebo skutečné město shora */ zive(on: boolean): void;
+  konec(): void;
+}
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0'),
   hhmm = (m: number) =>
     m < 60 ? Math.max(1, Math.round(m)) + ' min' : (m < 600 ? (m / 60).toFixed(1).replace('.0', '').replace('.', ',') : Math.round(m / 60)) + ' h';
@@ -34,17 +39,19 @@ export interface Vyber {
   tip: (i: number) => Parameters<Tip['say']>[0];
   /** překreslí plán, když se výběr změní */ kresli?: () => void;
 }
-export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip?: Tip, naHalu?: (k: string) => void, vyber?: Vyber): void {
+export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip?: Tip, naHalu?: (k: string) => void, vyber?: Vyber): Plan {
   const C = G.city,
     D = Math.min(2.5, (devicePixelRatio || 1) * U.k),
     W = vw(),
     H = vh(),
     c = document.createElement('canvas'),
     x = c.getContext('2d')!,
-    YS = 0.56,
-    HS = 0.92,
     sm = small(),
     R = C.w + C.h;
+  /** kolik ze sklonu a z výšky je vidět: kresba má svoje, skutečné město podle kamery hry */
+  let YS = 0.56,
+    HS = 0.92,
+    Z: Shora | null = null;
   c.width = W * D;
   c.height = H * D;
   c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab';
@@ -184,6 +191,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
       req = 0;
       x.setTransform(D, 0, 0, D, 0, 0);
       x.globalCompositeOperation = 'source-over';
+      if (Z) return zivy();
       x.fillStyle = '#0e0d0a';
       x.fillRect(0, 0, W, H);
       x.lineJoin = 'round';
@@ -357,7 +365,45 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
           x.restore();
         }
       }
-      // vchody
+      znacky();
+    },
+    /** Skutečné město je pod mapou: tady jen jména domů, čísla a co hráč ještě nezná. */
+    zivy = () => {
+      x.clearRect(0, 0, W, H);
+      x.lineJoin = 'round';
+      x.textAlign = 'center';
+      const Q = (a: number, b: number, h = 0): [number, number] => [sx(a, b), sy(a, b, h)];
+      for (const b of C.blds) {
+        const w = b.dir ? b.D : b.L,
+          d = b.dir ? b.L : b.D,
+          h = b.vyska ? 58 : b.floors * 2.8,
+          mx = b.x + w / 2,
+          mz = b.z + d / 2;
+        if (!K.get(b.id)) {
+          txt('?', sx(mx, mz), sy(mx, mz) + 6, '#8e866f', `${sm ? 17 : 22}px 'Russo One'`);
+          continue;
+        }
+        if (b.id === G.c.base.b) {
+          // domov má teplý obrys střechy, ať je hned vidět
+          x.save();
+          x.shadowColor = '#ffb454';
+          x.shadowBlur = 16;
+          poly(
+            [Q(b.x, b.z, h), Q(b.x + w, b.z, h), Q(b.x + w, b.z + d, h), Q(b.x, b.z + d, h)],
+            'rgba(255,180,84,.08)',
+            'rgba(255,196,110,.85)',
+            1.6
+          );
+          x.restore();
+        }
+        if (!obytny(b) && !jeDum(b)) JD.push([jmenoDomu(b), sx(mx, mz), sy(mx, mz, h) + 4]);
+        else txt(String(b.no), sx(mx, mz), sy(mx, mz, h) + 5, '#f0e6c8', `${Math.max(11, Math.min(20, k * 3.2))}px 'Russo One'`, 3.5);
+      }
+      znacky();
+    },
+    /** Vchody, úkoly, místa a hráč: stejné na kresbě i nad skutečným městem. */
+    znacky = () => {
+      const Q = (a: number, b: number, h = 0): [number, number] => [sx(a, b), sy(a, b, h)];
       for (const en of C.entries) {
         if (!K.get(en.b)) continue;
         const h = G.c.houses[hk(en.b, en.sec)],
@@ -479,7 +525,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
       }
       const g = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.72);
       g.addColorStop(0, 'rgba(6,5,2,0)');
-      g.addColorStop(1, 'rgba(4,3,1,.86)');
+      g.addColorStop(1, Z ? 'rgba(4,3,1,.6)' : 'rgba(4,3,1,.86)');
       x.fillStyle = g;
       x.fillRect(0, 0, W, H);
     },
@@ -713,8 +759,50 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
     .trim()
     .replace(/^url\(["']?/, '')
     .replace(/["']?\)$/, '');
+  /** Střed obrazovky na zemi a měřítko pro kameru hry. */
+  const kamera = () => {
+      const u = -ox / k + (C.w - C.h) / 2,
+        v = -(26 + oy) / (k * YS) + (C.w + C.h) / 2;
+      return { x: (u + v) / 2, z: (v - u) / 2, ppm: k * U.k * Math.SQRT2 };
+    },
+    ovl: Plan = {
+      zive(on) {
+        if (on === !!Z) return;
+        // starý obrázek se rozplyne do nového
+        const s = document.createElement('canvas'),
+          y = oy / YS;
+        s.width = c.width;
+        s.height = c.height;
+        s.getContext('2d')!.drawImage(c, 0, 0);
+        s.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .5s';
+        host.append(s);
+        requestAnimationFrame(() => requestAnimationFrame(() => (s.style.opacity = '0')));
+        setTimeout(() => s.remove(), 700);
+        YS = on ? SKLON : 0.56;
+        HS = on ? VYSKA : 0.92;
+        oy = y * YS;
+        if (on) Z = shora(G, kamera);
+        else {
+          Z!.konec();
+          Z = null;
+        }
+        // kresba leží na stole, skutečné město je za sklem
+        host.parentElement!.classList.toggle('zive', on);
+        document.getElementById('ui')!.classList.toggle('mzive', on);
+        draw();
+      },
+      konec() {
+        cancelAnimationFrame(req);
+        document.getElementById('ui')!.classList.remove('mzive');
+        Z?.konec();
+        Z = null;
+      }
+    };
   draw();
-  if (vyber) return void (vyber.kresli = ask);
+  if (vyber) {
+    vyber.kresli = ask;
+    return ovl;
+  }
   // velké město má víc čtvrtí: přepnutí stojí čas, mýto nebo nervy
   const CA = kamMestem(S.city);
   if (CA.length > 1) {
@@ -753,5 +841,5 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
   }
   void S;
   void mod;
-  void R;
+  return ovl;
 }

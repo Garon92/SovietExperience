@@ -10,6 +10,8 @@ import { CITIES, MESTO } from '../data/cities';
 import { ITEMS, Item } from '../data/items';
 import { ZBOZI, ZB, ZBI, koho, OTRESY, objem } from '../data/zbozi';
 import { AUT } from '../data/auta';
+import { VAG } from '../data/vagony';
+import type { City } from '../core/state';
 import {
   maJm,
   S,
@@ -200,9 +202,15 @@ export interface Auto {
   /** nemá papíry: vykoupí ho jen na šrot */ bp?: 1;
   /** staví se doma od kostry: co ještě chce, než pojede */ dil?: [string, number][];
   /** benzín v nádrži: kolik zbylo z posledního kanystru (0 až 1) */ nad?: number;
+  /** vagony za lokomotivou, kolik jich je už zařízených a vlak jako místo k bydlení */ vag?: string[];
+  vyb?: number;
+  ves?: City;
+  /** soupravu v téhle podobě už hráč zvenku viděl */ ukaz?: string;
 }
 export const autaTu = (mesto = S.city): Auto[] => ((S.auta || []) as Auto[]).filter(a => a.kde === mesto && !a.trasa && !a.vrak);
-export const kapacita = (a: Auto) => AUT[a.t].bedny * (a.up.includes('korba') ? 1.33 : 1) * korbaV(AUT[a.t].kudy);
+/** Kolik beden přidají vagony. */
+export const bednyVag = (a: Auto) => (a.vag || []).reduce((n, v) => n + (VAG[v]?.bedny || 0), 0);
+export const kapacita = (a: Auto) => (AUT[a.t].bedny * (a.up.includes('korba') ? 1.33 : 1) + bednyVag(a)) * korbaV(AUT[a.t].kudy);
 export const naplneno = (L: St[]) => L.reduce((a, s) => a + objem(s.i) * s.n, 0);
 /** Počet beden slovy: 9 beden, 1 bedna, 4,5 bedny. */
 export const beden = (v: number) => {
@@ -212,10 +220,13 @@ export const beden = (v: number) => {
 export const autoJm = (a: Auto) => a.jm || AUT[a.t].cs;
 export type Kam = 'batoh' | 'sklad' | string;
 /** Sklad je jen tam, kde hráč bydlí; ve starší hře mohl něco nechat i jinde. */
-export const kamy = (): Kam[] => ['batoh', ...(maDomov(cityS()) || S.store.length ? ['sklad'] : []), ...autaTu().map(a => a.id)];
+export const kamy = (): Kam[] => ['batoh', ...(maDomov(cityS()) || S.store.length || S.vlak ? ['sklad'] : []), ...autaTu().map(a => a.id)];
 export const nakladK = (k: Kam): St[] => (k === 'batoh' ? S.inv : k === 'sklad' ? S.store : ((S.auta || []) as Auto[]).find(a => a.id === k)!.nak);
 /** Kolik kusů se tam ještě vejde. Do batohu se dá přetížit o čtvrtinu. */
 export function vejde(k: Kam, i: string): number {
+  // ve vlaku je skladem jeho náklad, a ten má strop
+  const v = k === 'sklad' && S.vlak && ((S.auta || []) as Auto[]).find(x => x.nak === S.store);
+  if (v) return Math.max(0, Math.floor((kapacita(v) - naplneno(v.nak)) / objem(i) + 1e-6));
   if (k === 'sklad') return 9999;
   if (k === 'batoh') return Math.max(0, Math.floor((maxKg() * 1.25 - kg()) / Math.max(0.01, ITEMS[i].kg)));
   const a = ((S.auta || []) as Auto[]).find(x => x.id === k)!;

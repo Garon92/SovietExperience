@@ -1187,6 +1187,10 @@ const RULE: [string, Say][] = [
     }
   ],
   ['.nb[data-a=postava]', () => ({ ic: ic('body'), h: 'Postava', p: 'Dovednosti, schopnosti a tvoje cesta.', d: key('K') })],
+  [
+    '.vevl .nb[data-a=base]',
+    () => ({ ic: ic('train'), h: 'Vagony', p: 'Tvoje souprava. Ve městech se dají vagony připojit i prodat.', d: key('H') })
+  ],
   ['.nb[data-a=base]', () => ({ ic: ic('home'), h: 'Domov', p: 'Vybavení bytu, výroba, lidé a tvoje vchody.', d: key('H') })],
   [
     '.nb[data-a=stavba]',

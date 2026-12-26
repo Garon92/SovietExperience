@@ -232,7 +232,7 @@ export function prehledOkno(ui: Ui, t = '') {
             ''
           )}</div><div class="sge"><div class="mono sm" style="margin:0 0 7px">Rozsvítí se, když</div>${htmlCidla(y, q, roz, 'ri', [], { bezS: sig0 })}${
           q?.p.length
-            ? `<div class="cid"><button class="cb ${q.h ? 'on' : ''}" data-hl="1" ${T('Dát vědět', 'Když se rozsvítí, ozve se hláška, ať jsi kdekoliv na dvoře.')}>${ic('tlampac')} dát vědět</button><button class="cb" data-ny="1" ${T('Připojit stroj', 'Otevři stroj, klikni na „Jede pořád“ a vyber žárovku.')}>${ic('bulb')} ${kdo(sig0) ? mn(kdo(sig0), 'stroj čeká', 'stroje čekají', 'strojů čeká') : 'zatím nikdo nečeká'}</button></div>`
+            ? `<div class="cid"><button class="cb ${q.h ? 'on' : ''}" data-hl="1" ${T('Dát vědět', 'Když se rozsvítí, ozve se hláška, ať jsi kdekoliv na dvoře.')}>${ic('tlampac')} dát vědět</button><span class="ck" ${T('Připojit stroj', 'Otevři stroj, klikni na „Jede pořád“ a vyber žárovku.')}>${ic('bulb')} ${kdo(sig0) ? mn(kdo(sig0), 'stroj čeká', 'stroje čekají', 'strojů čeká') : 'zatím nikdo nečeká'}</span></div>`
             : ''
         }</div></div>`;
     const T3 = ['první', 'běžně', 'co zbude'],
@@ -378,8 +378,7 @@ export function prehledOkno(ui: Ui, t = '') {
       const s = Y().y.sig![sig0];
       s.h = s.h ? undefined : 1;
       G.save();
-    } else if (q('ny')) return;
-    else if (q('ob')) {
+    } else if (q('ob')) {
       Y().y.obr = Y().y.obr === 0 ? undefined : 0;
       G.save();
     } else if (q('uz')) {

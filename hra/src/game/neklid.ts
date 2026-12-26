@@ -1,5 +1,6 @@
 // POZOR, PROZRAZUJE: režie strachu. Než někdo přijde, ztichnou psi, z hudby mizí nástroje, zhasne lampa na konci ulice a v mlze se něco pohne.
 // Stejně začíná i noc, kdy nepřijde nikdo. Plán noci je předem daný a stačí na něj pár čísel v S.neklid.
+import { naVlaku, zastavka } from './souprava';
 import type { Hra } from './base';
 import { S, NeklidS, temp } from '../core/state';
 import { R, hash, rng } from '../core/rng';
@@ -63,6 +64,7 @@ export function planNoci(G: Hra): Noc {
 }
 /** Kdy spáče doma něco probudí; 0 = prospí to. Planý poplach budí málokdy, aby se dalo i spát. */
 export function vzbudit(G: Hra): number {
+  if (naVlaku()) return zastavka();
   const at = G.yard?.live() ? G.raidAt() : 0;
   if (SPD.sim || !smiNoc()) return at;
   if (at) return Math.max(Math.min(at, S.t + 1), at - PREDEM);

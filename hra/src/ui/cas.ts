@@ -8,7 +8,7 @@ import { ic } from './kit';
 import { audio } from '../audio/audio';
 import { T } from './rozhovor';
 /** „2 h 30 min“ */
-const trva = (h: number) => {
+export const trva = (h: number) => {
   const m = Math.round(h * 60);
   return [m >= 60 ? `${Math.floor(m / 60)} h` : '', m % 60 ? `${m % 60} min` : ''].filter(Boolean).join(' ');
 };

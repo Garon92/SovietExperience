@@ -11,7 +11,7 @@ import { T } from './rozhovor';
 import { Vyber } from './vyber';
 export const RIZCSS = `
 .cid{display:flex;align-items:center;gap:5px;margin-bottom:5px;min-height:42px}.cid .it{width:42px;height:42px;flex:none}.cid>i.ci{width:42px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;font-size:25px;color:var(--t2);font-style:normal}.cid.ano>i.ci{color:var(--zar)}
-.cid u{flex:1;text-decoration:none}.cid button.cb{height:34px;min-width:44px;padding:0 9px;border-radius:3px;background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);font:15px 'PT Sans Narrow';cursor:pointer;white-space:nowrap}.cid button.cb:hover{filter:brightness(1.25)}.cid button.cb.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.cid button.cb.sl0{color:var(--t2)}.cid button.cb svg{display:inline-block;font-size:17px;vertical-align:-3px;margin-right:3px}
+.cid u{flex:1;text-decoration:none}.cid button.cb{height:34px;min-width:44px;padding:0 9px;border-radius:3px;background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);font:15px 'PT Sans Narrow';cursor:pointer;white-space:nowrap}.cid button.cb:hover{filter:brightness(1.25)}.cid button.cb.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.cid button.cb.sl0{color:var(--t2)}.cid .ck{color:var(--t2);font:15px 'PT Sans Narrow';padding:0 6px;cursor:help;white-space:nowrap}.cid .ck svg{display:inline-block;font-size:17px;vertical-align:-3px;margin-right:3px}.cid .kr0 button:disabled{opacity:.3;cursor:default}.cid button.cb svg{display:inline-block;font-size:17px;vertical-align:-3px;margin-right:3px}
 .cid .kr0{display:inline-flex;align-items:center;gap:1px;font:16px 'PT Mono'}.cid .kr0 b{min-width:36px;text-align:center;font-weight:400}.cid .kr0 button{width:23px;height:34px;border-radius:3px;background:var(--p3);color:var(--t1);font:18px/1 'PT Mono';cursor:pointer}.cid .kr0 button:hover{filter:brightness(1.35)}.cid .kr0.zle b{color:var(--zle)}
 .cid .led{width:12px;height:12px;border-radius:50%;flex:none;background:#2f2c22;box-shadow:inset 0 0 0 1px #0008}.cid.ano .led{background:var(--dobre);box-shadow:0 0 8px #b5d67699}.cid .kz{width:28px;height:34px;flex:none;background:none;color:var(--t3);font-size:15px;display:flex;align-items:center;justify-content:center;cursor:pointer}.cid .kz:hover{color:var(--zle)}
 .cid .zrs{display:flex;gap:4px}.zr{width:26px;height:26px;border-radius:50%;flex:none;background:radial-gradient(circle at 36% 30%,#ffffff40,transparent 46%),var(--c);opacity:.34;cursor:pointer;box-shadow:inset 0 0 0 1px #0007;border:0;padding:0}.zr.on{opacity:1;box-shadow:0 0 12px var(--c)}.zr.sel{outline:2px solid var(--zar2);outline-offset:2px}
@@ -53,8 +53,14 @@ export function htmlCidla(Y: Yard, q: Rizeni | undefined, R: Rozklik, d: string,
     a = (s: string) => `data-${d}="ri:${s}"`,
     cislo = (c: Cidlo, j: number, kde: 'n' | 'm') => {
       const n = (kde === 'n' ? c.n : c.m) || 0,
-        moc = c.k === 'z' && n > Y.vejde(c.i!) && ((c.o || -1) > 0 || kde === 'm');
-      return `<span class="kr0 ${moc ? 'zle' : ''}" ${moc ? T('Tolik se nevejde', `Sklad pustí jen ${Y.vejde(c.i!)}.`) : ''}><button ${a(`-${kde}:${j}`)}>−</button><b>${cis(c, n)}</b><button ${a(`+${kde}:${j}`)}>+</button></span>`;
+        moc = c.k === 'z' && n > Y.vejde(c.i!) && ((c.o || -1) > 0 || kde === 'm'),
+        // na konci stupnice tlačítko zhasne, ať nejde mačkat naprázdno
+        konec = (o: 1 | -1) => {
+          const k = { ...c };
+          posun(k, kde, o);
+          return k.n === c.n && k.m === c.m ? 'disabled' : '';
+        };
+      return `<span class="kr0 ${moc ? 'zle' : ''}" ${moc ? T('Tolik se nevejde', `Sklad pustí jen ${Y.vejde(c.i!)}.`) : ''}><button ${konec(-1)} ${a(`-${kde}:${j}`)}>−</button><b>${cis(c, n)}</b><button ${konec(1)} ${a(`+${kde}:${j}`)}>+</button></span>`;
     };
   const radky = L.map((c, j) => {
     const telo =

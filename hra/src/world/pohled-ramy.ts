@@ -31,7 +31,7 @@ export function hlava(t: number, klid = 1): { x: number; y: number; lx: number; 
   };
 }
 
-const platno = (w: number, h: number, f: (g: CanvasRenderingContext2D, w: number, h: number) => void) => {
+export const platno = (w: number, h: number, f: (g: CanvasRenderingContext2D, w: number, h: number) => void) => {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;

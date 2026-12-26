@@ -1,4 +1,5 @@
 // Vaření v hrnci: na čem, z čeho, kolik porcí a co jídlo udělá, až ho někdo sní.
+import { maVagon } from './souprava';
 import { jdeTopit, zatop } from './stanice';
 import type { Hra } from './base';
 import { nemocV } from './vliv';
@@ -53,7 +54,11 @@ export function uvar(G: Hra, L: string[]): Jidlo | null {
   for (const i of X) if (i !== 'sekera') spend(Q, i, 1);
   const p = j === BRECKA ? 1 : porci(X.length),
     zaklad = X.reduce((a, i) => a + (ITEMS[i].food || 0), 0);
-  add(S.inv, { i: 'esus', n: p, u: [j.id, String(Math.round((zaklad * 1.25) / Math.max(1, p * 0.75) + j.food))] });
+  add(S.inv, {
+    i: 'esus',
+    n: p,
+    u: [j.id, String(Math.round(((zaklad * 1.25) / Math.max(1, p * 0.75) + j.food) * (maVagon('jidelni') ? 1.25 : 1)))]
+  });
   if (j !== BRECKA && !S.hrnec.includes(j.id)) {
     S.hrnec.push(j.id);
     G.xp(j.id.startsWith('z_') ? 4 : 16);

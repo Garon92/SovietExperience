@@ -111,7 +111,7 @@ export function prepadeni(G: Hra, c: Cesta): { s: any; k: any } {
     lod = kudy !== 'silnice',
     [kdo, [a, b], vety] = lod ? [JINDE[kudy][0], [2, 4], JINDE[kudy][1]] : R.pick(KDO[kr] || KDO.stred),
     zvire = kdo === 'vlk' || kdo === 'medved',
-    n = kdo === 'medved' ? 1 : clamp(R.int(a, b) + (S.parta.length > 1 ? 1 : 0), 1, 6),
+    n = kdo === 'medved' ? 1 : clamp(Math.round((R.int(a, b) + (S.parta.length > 1 ? 1 : 0)) * (c.auto?.vag?.includes('obranny') ? 0.67 : 1)), 1, 6),
     naraz = NARAZ[c.auto && NARAZ[c.auto.t] ? c.auto.t : kudy],
     mt = (t: string) => (n === 1 && SAM[t]) || t,
     cena = naOcich(c.auto),

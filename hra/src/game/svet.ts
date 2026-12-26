@@ -7,7 +7,8 @@ import { zeme } from '../world/stavebnice';
 import { sezona } from '../world/sezona';
 import { VYSTAVISTE } from '../data/moskva';
 import { vystO } from './vystava-stav';
-import { misto, jeMale, kMestu, obecM, casti, domuCasti, povahaCasti, hlasMista, Male } from '../data/mista';
+import { postavVlak } from '../world/souprava';
+import { misto, jeVlak, jeMale, kMestu, obecM, casti, domuCasti, povahaCasti, hlasMista, Male } from '../data/mista';
 import { MESTO } from '../data/cities';
 import { HLAVNI, SIDLO } from '../data/moc';
 import { SPRAVCI } from '../data/spravci';
@@ -50,6 +51,7 @@ export const prvni = (c: City) => c.seed === S.seed;
 export const trafVeCtvrti = (id: string) =>
   jeMale(id) || kMestu(id) === 'moskva' ? 0 : casti(id).length > 1 ? 1 : (MESTO[kMestu(id)]?.n || 4) >= 14 ? 2 : 1;
 export function postav(c: City, first = prvni(c)): Estate {
+  if (jeVlak(c.id)) return postavVlak(c.seed, c.kraj || 'stred', obdobi(), (S.auta || []).find(a => a.ves === c)?.vag || ['sluzba']);
   const E = zaklad(c, first);
   dominanty(E, c.id, first, () => zaMlada(c.id, c, first));
   dopln(E, {
