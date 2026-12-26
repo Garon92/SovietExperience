@@ -93,6 +93,7 @@ import { smerCile } from '../data/smery';
 import type { Job } from '../core/state';
 import { nalodeni, tikVlak, vystup } from './jizda-vlaku';
 import { krokStani } from './stojan';
+import { denVanice, krokVanice } from './vanice';
 import { jedeVlak, maVagon, naVlaku } from './souprava';
 export interface Goal {
   id: string;
@@ -1471,6 +1472,7 @@ export class Hra extends Dvur {
     if (this.mode === 'konec' || !this.me) return;
     denPanu();
     krokStani(this);
+    krokVanice(this);
     // na kolejích tma nikoho nedohoní
     if (naVlaku() || !smiNoc()) return;
     krokTmy(this);
@@ -1529,6 +1531,7 @@ export class Hra extends Dvur {
     denNoci(this, N);
     denTvare(this, N);
     denHlasu(N);
+    denVanice(N);
     denVysilani(this, N);
     // ve spacím voze se vyspí každý
     if (maVagon('spaci')) for (const q of S.parta) q.mood = Math.min(3, q.mood + 0.4);

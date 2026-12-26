@@ -6,6 +6,7 @@ import { GB, Odlitek } from '../render/geo';
 import { pust } from '../render/uklid';
 import { wmat, WMat } from '../render/materials';
 import { rng, Rng, hash, lerp } from '../core/rng';
+import { clamp } from '../core/state';
 import { Bld, FH } from './panelak';
 import { RT, Tpl, runs, hasWindow } from './plan';
 import { paprsky, svitDoMistnosti, denniTik, type Okno } from './paprsky';
@@ -193,7 +194,7 @@ export class Floor {
   /** patro s byty (ne škola ani sklep) */ private byty = false;
   /** někdo probořil zeď k sousedům */ private dira?: { x: number; z: number; s: 'N' | 'W' };
   private zpet = false;
-  private okna: Okno[] = [];
+  okna: Okno[] = [];
   private pr: ReturnType<typeof paprsky>[] = [];
   constructor(
     public b: Bld,
@@ -205,6 +206,7 @@ export class Floor {
       own?: Set<number>;
       gone?: Record<string, 1 | 2>;
       kraj?: string;
+      /** jak vysoko je na oknech sníh z velké vánice, 0–1 */ snih?: number;
       /** město svítí, proud jde do každé zásuvky */ proud?: boolean;
       /** v hráčově bytě ještě nejde proud: lampy jsou tmavé */ bezProudu?: boolean;
       /** čím svítí okno bytu: teplá = lidé, MODRA = televize, nic = tma */ svetlo?: (flat: number) => number | undefined;
@@ -1442,6 +1444,43 @@ export class Floor {
             [0.5, 0.5, 0.75, 0.75]
           );
         if (R && !vagon && (!S || SVETLE.has(S.zav))) this.okna.push({ x, z, s, id: R.id });
+        if (this.o.snih && !vagon) {
+          // sníh nafoukaný na sklo: hřeben jde plynule přes sousední okna, nad ním po rozích jinovatka
+          const snih = this.o.snih,
+            w0 = s === 'N' ? x : -z,
+            vr = (u: number) => {
+              const q = w0 + u;
+              return (
+                0.96 +
+                1.12 * snih * (0.62 + 0.22 * Math.sin(q * 0.9 + this.f * 2.1) + 0.13 * Math.sin(q * 2.7 + this.f) + 0.05 * Math.sin(q * 7.3)) -
+                0.05 * this.f
+              );
+            },
+            zs = zf - 0.125;
+          for (let i = 0; i < 6; i++) {
+            const a = i / 6,
+              b = (i + 1) / 6,
+              ya = clamp(vr(a), 0.9, 2.3),
+              yb = clamp(vr(b), 0.9, 2.3);
+            g.quad([a, 0.88, zs], [b, 0.88, zs], [b, yb, zs], [a, ya, zs], '#aebfce', { e: -0.22, j: 0.03 }, [0.62, 0.62, 1.12, 1.12]);
+            g.quad([a, ya, zs], [b, yb, zs], [b, yb + 0.05, zs - 0.01], [a, ya + 0.05, zs - 0.01], '#e3ebf2', { e: -0.35, j: 0 });
+          }
+          // jinovatka roste z rohů skla jako vějíř, každý jinak veliký
+          for (const k of [0, 1]) {
+            const X = (q: number) => (k ? 1 - q : q),
+              P = Array.from({ length: 6 }, (_, i): [number, number, number] => {
+                const a = (i / 5) * 1.5708,
+                  d = (0.13 + 0.17 * snih) * (0.72 + 0.4 * Math.abs(Math.sin(w0 * 3.1 + i * 2.4 + k)));
+                return [X(0.03 + Math.sin(a) * d), 2.29 - Math.cos(a) * d * 1.35, zs];
+              });
+            for (let i = 0; i < 5; i++) {
+              const [a, b] = k ? [P[i + 1], P[i]] : [P[i], P[i + 1]];
+              g.tri([X(0.03), 2.29, zs], a, b, i % 2 ? '#c3d2dd' : '#b2c3d0', { e: -0.26, j: 0.03 });
+            }
+          }
+          // co profouklo škvírou, leží na parapetu
+          if (r.ch(0.3 * snih)) g.at(r.f(0.3, 0.7), 0.885, zf - 0.03, g => (g.s(1, 0.22, 0.4), g.sph(0.2, '#d6e0e9', { seg: 7 })));
+        }
         g.quad([0, 0.88, zf - 0.14], [0, 0.88, zf], [0, 0.88, zf], [0, 0.88, zf - 0.14], '#888');
         const f = '#a59f8c';
         for (const q of [0, 0.5, 0.96]) Q(g, q, 0.88, q + 0.045, 2.32, zf - 0.1, f);

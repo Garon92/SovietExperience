@@ -2,6 +2,7 @@
 // kdo je ohlídá a když je o tvém světle slyšet. Odejdou jen kvůli hladu nebo zimě, a dřív to řeknou.
 import { slysetZdi } from './pohlednice';
 import { kabatu, nalevaSe, topiMesto } from './krajove';
+import { topiVanice, trpeli, zuri } from './vanice';
 import type { Hra } from './base';
 import { S, City, House, Crew, clamp, dayN, has, it, jeZam, mod, spend, stat, temp } from '../core/state';
 import { R, hash } from '../core/rng';
@@ -180,6 +181,8 @@ export const topiSe = () => temp() < 5;
 const kamna = (c: City) => topiSe() && !topiMesto(c);
 /** S kotelnou ohřeje jedno uhlí třikrát víc lidí, a kdo má teplý kabát, přikládá míň. */
 const naUhli = (c: City) => NA_UHLI * (c.druhy?.includes('kotelna') ? 3 : 1) * (1 + 0.5 * kabatu(c));
+/** Kolik uhlí za den spálí lidé, kteří tu bydlí. */
+export const uhliDen = (c: City) => (c.lidi && kamna(c) ? Math.max(0, c.lidi - sami(c)) / naUhli(c) : 0);
 /** Jak daleko je o domově slyšet: velikost města, vysílačka, opravené vysílače v krajích a to, co se o tobě povídá. */
 export function slyset(c: City): number {
   if (S.moc?.st.some(q => q.id === 'vysilac' && q.hotovo) || (c.id === domov() && slysiVsichni())) return Infinity;
@@ -243,7 +246,7 @@ export function denLidi(G: Hra, c: City, N: string[], get: (i: string, n: number
     }
     zmer(zle, 'jidlo', hlad > ji * 0.34 && hlad > 0);
     // teplo
-    const u0 = kamna(c) ? Math.max(0, n0 - sami(c)) / naUhli(c) : 0;
+    const u0 = uhliDen(c) * topiVanice(c);
     let topi = Math.floor(u0) + (R.ch(u0 % 1) ? 1 : 0);
     const celkem = topi;
     const u = Math.min(topi, Math.max(0, has(L, 'uhli') - REZ.teplo));
@@ -257,7 +260,8 @@ export function denLidi(G: Hra, c: City, N: string[], get: (i: string, n: number
     const z = zle[k] || 0;
     if (!z) continue;
     D.chybi = k;
-    if (z > trpi()) {
+    if (trpeli()) N.push(k === 'jidlo' ? 'Lidé ve vánici hladoví' : 'Lidem je ve vánici zima, není čím topit');
+    else if (z > trpi()) {
       const o = Math.min(n0 - sami(c), Math.max(1, Math.round(n0 * 0.08)));
       if (o > 0) D.odeslo = Math.max(D.odeslo, o);
     } else N.push(varovani(k, trpi() - z + 1));
@@ -266,7 +270,7 @@ export function denLidi(G: Hra, c: City, N: string[], get: (i: string, n: number
     c.lidi = Math.max(0, n0 - D.odeslo);
     N.push(`${mn(D.odeslo, 'člověk odešel', 'lidé odešli', 'lidí odešlo')}: ${D.chybi === 'jidlo' ? 'nebylo co jíst' : 'nebylo čím topit'}`);
     zapis('exit', `${mn(D.odeslo, 'člověk odešel', 'lidé odešli', 'lidí odešlo')} z domova`);
-  } else if (!D.chybi) {
+  } else if (!D.chybi && !zuri(c.kraj)) {
     D.prislo = prijdeZitra(c);
     if (D.prislo) prijdou(c, D.prislo, N);
   }

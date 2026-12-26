@@ -84,6 +84,7 @@ export interface Estate {
   /** trať podél kraje města: hlavní kolej, po které jezdí vlaky, odstavná kolej a nástupiště */ trat?: Trat;
   /** kde na trati leží zátaras nebo závěj */ zatar?: P2;
   /** v jakém stavu zastávka stojí, viz klicZast */ zt?: string;
+  /** co na městě nechala velká vánice, viz klicZavati */ van?: number;
   /** zastávka na trati: nad čím visí klíč k opravě [x, výška, z] */ oprava?: [number, number, number];
   ctvrti?: { id: string; cs: string; x0: number; z0: number; x1: number; z1: number }[];
   /** kde hráč stojí po příjezdu */ start?: P2;

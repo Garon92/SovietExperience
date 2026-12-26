@@ -7,6 +7,7 @@ import { maRys } from './lide';
 import { teploK } from './pravidla';
 import { adresa } from './adresa';
 import { topiMesto } from './krajove';
+import { topiVanice } from './vanice';
 
 const vec = (id: string) => STATIONS.find(s => s.id === id)!.prop;
 /** Klíč bytu, kde stanice stojí. Starší hry to zapsané nemají, najde se podle nábytku. */
@@ -64,7 +65,8 @@ export function topeni(G: Game, min: number) {
   for (let i = 0; i < 40 && t < S.t; i++) {
     const d = priloz(G);
     if (!d) break;
-    t += d;
+    // ve velké vánici to z kamen vytahuje komín
+    t += d / topiVanice(c);
   }
   c.topi = t;
 }

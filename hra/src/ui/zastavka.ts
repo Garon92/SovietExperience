@@ -1,4 +1,5 @@
 // Okno zastávky na trati: co je tu rozbité, z čeho se to spraví a co to dá napořád.
+import { trate } from '../game/koleje';
 import type { Ui } from './ui';
 import { S, it } from '../core/state';
 import { audio } from '../audio/audio';
@@ -71,7 +72,8 @@ export function zastavkaOkno(ui: Ui) {
     });
   });
 }
-async function prace(ui: Ui, ms: number, cs: string, zvuk: string, min: number) {
+/** Chvíle práce: postava pracuje, nahoře běží ukazatel. */
+export async function prace(ui: Ui, ms: number, cs: string, zvuk: string, min: number) {
   const G = ui.G as unknown as Hra;
   G.lock = true;
   G.me.play('search');
@@ -116,6 +118,15 @@ export function oslava(ui: Ui) {
   G.xp(Math.round((o.expres ? 2500 : 500) * (1 + S.lvl * 0.15)));
   ui.hud();
   G.save();
+}
+let useku = -1;
+/** Přibyl opravený úsek: možná se tím Velká cesta zase o kus prodloužila. Počká, až hráč nic jiného nedělá. */
+export function hlidejCestu(ui: Ui) {
+  const n = trate().length;
+  if (useku < 0 || n < useku) useku = n;
+  if (n === useku || ui.cur || ui.G.lock || ui.G.mode !== 'volno') return;
+  useku = n;
+  oslava(ui);
 }
 /** Značky nad tím, co se tu dá spravit nebo uklidit. */
 export function znackyZast(ui: Ui, D: (x: number, z: number) => number, cely: (x: number, z: number, r: number) => [number, number][]) {

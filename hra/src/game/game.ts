@@ -15,6 +15,7 @@ import { oznacPosledni, pohVKrabici } from './pohlednice';
 import { zij, vzbud, vstan, partakVeVlaku, usadVenku, usadUCaje, usadDoma } from './cinnost';
 import { civilTick, rozpustSchovane, type Schovany } from './civil';
 import { hori, hreje, jeStanice, jeTreba, tady, topeni } from './stanice';
+import { snihNaOknech, zimaNavic } from './vanice';
 import { hlasDvora, hlasSignal, kabatyV, objevy, zacatekKraje, zapisKr } from './krajove';
 import { adresatN, bezAdresata } from './adresa';
 import { mestoMa } from './lide';
@@ -125,6 +126,7 @@ import { hlavniZ } from './moc';
 import { plnovous } from './tvar';
 import { DOMY, bytyPatra, hloubka, jeByty, jeDum, obytny } from '../world/domy';
 import { tikObdobi } from './obdobi';
+import { tikSlidy } from './slidy';
 import { tikLidi } from './osudy';
 import { postav, maDomov, prvni, jineObdobi, domov, jeDomov } from './svet';
 import { rozestav, smena } from './ulice';
@@ -179,6 +181,7 @@ export interface UI {
   captured(k: string): void;
   flash(): void;
   situace(v: any, kde: any): Promise<void>;
+  /** dveře zapadly sněhem: nejdřív se musí odházet, potom `pak` */ zasypano(pak: () => void): boolean;
   hrnec(): void;
   /** vyfotí místo z pohlednice */ pohled(id: string): void;
   bag(): void;
@@ -930,6 +933,7 @@ export class Game {
     return {
       proud: !!this.city.sviti || !!this.c.houses[hk(b, sec)]?.el,
       topi: hori(this) && !!this.c.stations.kamna,
+      snih: snihNaOknech(this.c.kraj),
       bezProudu: this.bezProudu(b, sec),
       novy: this.c.pristav?.some(p => p.b === b) ? (n: number) => !bydli(this as any, fk(b, sec, f, n)) : undefined,
       svetlo: (n: number) => this.svetloBytu(b, sec, f, n),
@@ -1534,6 +1538,7 @@ export class Game {
   exit() {
     if (this.lock || !this.floor) return;
     if (naVlaku()) return void this.zVlaku();
+    if (this.ui.zasypano(() => this.exit())) return;
     this.lock = true;
     this.ui.vyklid();
     if (this.night() < 0.45) S.torch = false;
@@ -1903,7 +1908,7 @@ export class Game {
   /** O kolik se za minutu hráč ohřeje (nebo prochladne) tam, kde zrovna je. */
   warmFlow(o: { rest?: boolean; fire?: boolean; pytel?: boolean } = {}) {
     const home = this.isHome(),
-      T = temp() + teploK(this) + (S.a.vyd >= 6 ? storm() * 9 : 0),
+      T = temp() + teploK(this) - zimaNavic(this) + (S.a.vyd >= 6 ? storm() * 9 : 0),
       kam = hreje(this),
       room =
         o.fire || this.fireNear() || teploDole()
@@ -3332,6 +3337,7 @@ export class Game {
     this.tikVlak(dt);
     nadrazi(this, dt);
     tikObdobi(this, dt);
+    tikSlidy(this as any, dt);
     tikLidi(this, dt);
     zvukSveta(this, dt);
     hlidejHlas(this as any, dt);

@@ -35,6 +35,8 @@ import { dlazdiceVeci, type Flat } from '../world/interior';
 import { jmenoDomu, jmenoPatra, obytny } from '../world/domy';
 import { naVlaku, vlakJa } from '../game/souprava';
 import { vagony } from './vlak';
+import { pruhVanice, zasypaneDvere } from './vanice';
+import { znackySlidy } from './slidy';
 import { adresa, cile, cilePodleVchodu, CIL_CS, minPole, napis, radkyCilu, tipJob, tipUkol, ukolCs } from '../game/adresa';
 import {
   S,
@@ -93,7 +95,7 @@ import { UCINKY } from '../data/ucinky';
 import { okolo, dlazdice, pouzijVenku, VENKU_D } from '../game/venku';
 import { kdoTo, mluviHlas, otevriHlas, znacka } from '../game/uhlasu';
 import { znackyNadrazi } from '../game/nadrazi';
-import { znackyZast } from './zastavka';
+import { hlidejCestu, znackyZast } from './zastavka';
 import { noveHlasy } from '../game/hlasy';
 import { prijimac } from '../game/radio';
 import { oddech } from '../game/oddech';
@@ -363,6 +365,9 @@ export class Ui extends Panels implements UI {
     if (!prvni && uvodRadio(this.G as any)) return;
     this.map('zeme', undefined, { prvni });
   }
+  zasypano(pak: () => void) {
+    return zasypaneDvere(this, pak);
+  }
   hrnec(L: string[] = []) {
     hrnec(this as any, L);
   }
@@ -532,6 +537,8 @@ export class Ui extends Panels implements UI {
     );
     this.ucinky();
     this.partaS();
+    pruhVanice(this);
+    hlidejCestu(this);
     this.set(this.root.querySelector('#hrz')!, this.hrozbaS());
     const F = G.floor;
     if (F && !G.isHome()) {
@@ -1251,6 +1258,14 @@ export class Ui extends Panels implements UI {
             const L: P2[] = [];
             for (let a = -r; a <= r; a++)
               for (let b = -r; b <= r; b++) if (G.lvl.free(Math.floor(x) + a, Math.floor(z) + b)) L.push([Math.floor(x) + a, Math.floor(z) + b]);
+            return L;
+          })
+        );
+      if (S.sl)
+        o.push(
+          ...znackySlidy(this, D, (x, z, r) => {
+            const L: P2[] = [];
+            for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (G.lvl.free(x + a, z + b)) L.push([x + a, z + b]);
             return L;
           })
         );

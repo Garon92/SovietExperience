@@ -339,6 +339,14 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 
 **Rok má 28 dní.** Zima otevře zamrzlé řeky, jaro rozbahní cesty, léto suší step, podzim je sklizeň. Každá změna je vidět a slyšet: poprvé napadne sníh, led praská, přijde bouřka. Teplota se mezi dny i městy mění plynule.
 
+**Velká vánice** přijde zhruba jednou za rok tam, kde mrzne. Rádio ji ohlásí den a půl předem, první trvá přes den, další dva až čtyři. Pruh nahoře odpočítává a okno ukazuje, kolik jídla a topiva doma je a kolik bude potřeba.
+- Nikam se nejede a nikdo nepřepadá. Topí se o polovinu víc, utěsněná okna to skoro srovnají.
+- Dveře zapadnou a musí se odházet. Lano přes dvůr dovolí vyjít ven k práci.
+- **Přečkat** posune čas k tomu, co se v domě stane. Kdo se připravil, tomu to lidé vrátí; o světle v oknech se ve městě mluví.
+- Sníh roste na oknech, po vánici zůstanou závěje, zavátá auta a prokopaná cesta ke dveřím.
+
+**Stopy ve sněhu.** Venku občas začíná čerstvá stopa. Poznat se dá podle otisků: saně, lyže, zvěř, někdo zraněný. Rozum 5 z ní vyčte víc. Vede přes půl města a na konci vždycky něco je. Obráceně může někdo jít po stopách hráče: slyší ho, může ho setřást v domě, utéct, nebo si na něj přikrčený počkat.
+
 **Teplota je skutečná.** Kraj, roční doba, hodina a vánice dají stupně a z nich vychází všechno ostatní: prochladnutí, zamrzlé potrubí i to, jestli leží sníh. V horku tělo místo tepla ztrácí vodu. V mrazu sněží, v teple prší, záhony kvetou, až když sejde sníh, mlha patří k chladnému ránu a sudy na ulici hoří, jen když je zima nebo tma.
 
 ## 9. Továrna

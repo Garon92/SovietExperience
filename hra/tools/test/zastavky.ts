@@ -43,10 +43,23 @@ const den = (n: number) => 1440 * n + 600;
     z = zastM(id) || zastM(id2);
   ok('zastávka se pozná podle jména v uložené hře', !!z && jeZast(z.id) && misto(z.id) === z);
   const V = useky().flatMap(q => naUseku(q[0], q[1]));
-  ok('jména míst se neopakují na jednom úseku', useky().every(q => new Set(naUseku(q[0], q[1]).map(z => z.cs)).size === naUseku(q[0], q[1]).length));
-  ok('každý druh je v zemi aspoň dvacetkrát', ZASTAVKY.every(d => V.filter(z => z.typ === d.id).length >= 20), `celkem ${V.length}`);
-  ok('leží mezi svými městy', V.every(z => Math.abs(usek(z.a, z.id)[2] + usek(z.id, z.b)[2] - usek(z.a, z.b)[2]) < 2 && z.p > 0.1 && z.p < 0.9));
-  ok('patří k jednomu z obou měst', V.every(z => [z.a, z.b].includes(kMestu(z.id))));
+  ok(
+    'jména míst se neopakují na jednom úseku',
+    useky().every(q => new Set(naUseku(q[0], q[1]).map(z => z.cs)).size === naUseku(q[0], q[1]).length)
+  );
+  ok(
+    'každý druh je v zemi aspoň dvacetkrát',
+    ZASTAVKY.every(d => V.filter(z => z.typ === d.id).length >= 20),
+    `celkem ${V.length}`
+  );
+  ok(
+    'leží mezi svými městy',
+    V.every(z => Math.abs(usek(z.a, z.id)[2] + usek(z.id, z.b)[2] - usek(z.a, z.b)[2]) < 2 && z.p > 0.1 && z.p < 0.9)
+  );
+  ok(
+    'patří k jednomu z obou měst',
+    V.every(z => [z.a, z.b].includes(kMestu(z.id)))
+  );
 }
 // ——— jak vypadá ———
 {
@@ -66,7 +79,8 @@ const den = (n: number) => 1440 * n + 600;
           dojde = (E: typeof a, x: number, z: number) => {
             const D = E.lvl.dosah(...(E.start as P2));
             for (let i = -3; i <= 3; i++)
-              for (let j = -3; j <= 3; j++) if (E.lvl.in(Math.floor(x) + i, Math.floor(z) + j) && D[E.lvl.i(Math.floor(x) + i, Math.floor(z) + j)]) return true;
+              for (let j = -3; j <= 3; j++)
+                if (E.lvl.in(Math.floor(x) + i, Math.floor(z) + j) && D[E.lvl.i(Math.floor(x) + i, Math.floor(z) + j)]) return true;
             return false;
           },
           jm = d.id + s + kraj;
@@ -141,7 +155,11 @@ const den = (n: number) => 1440 * n + 600;
 {
   svet('gorkij', 13);
   const c0 = Z.velka()!;
-  ok('cesta vede od západu k oceánu a Moskvě se vyhne', c0.L.length > 15 && c0.km > 7000 && !c0.L.includes('moskva') && c0.p === 0, `${c0.L.length} měst, ${c0.km} km`);
+  ok(
+    'cesta vede od západu k oceánu a Moskvě se vyhne',
+    c0.L.length > 15 && c0.km > 7000 && !c0.L.includes('moskva') && c0.p === 0,
+    `${c0.L.length} měst, ${c0.km} km`
+  );
   const slavnost: string[] = [];
   let kroku = 0;
   for (; kroku < 200; kroku++) {
@@ -156,7 +174,11 @@ const den = (n: number) => 1440 * n + 600;
     const p = Z.pokrok();
     if (p) slavnost.push(p.cs);
   }
-  ok('jde dokončit a každý milník přijde jednou', Z.velka()!.p >= 1 && slavnost.length === 4 && new Set(slavnost).size === 4, `${kroku} kroků: ${slavnost.join(', ')}`);
+  ok(
+    'jde dokončit a každý milník přijde jednou',
+    Z.velka()!.p >= 1 && slavnost.length === 4 && new Set(slavnost).size === 4,
+    `${kroku} kroků: ${slavnost.join(', ')}`
+  );
   const r = S.rub;
   S.t += 1440;
   Z.denZast([]);

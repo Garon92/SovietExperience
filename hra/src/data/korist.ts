@@ -126,6 +126,7 @@ export const KORIST: Record<string, L> = {
   dzbany: T('vino:5:2 voda:4:2 kompot:3:2 med:2 ryze:2:2 sul:2'),
   ovoce: T('kompot:8:3 cukr:2:2 bylinky:2 avoska:2 noviny:1 talony:2:8'),
   siti: T('latka:9:4 bavlna:3:3 kuze:1.4 sala:1.4 rukavice:1.6 dziny:0.4 usanka:0.8'),
+  zverina: T('maso:7:3 kuze:3 kozesina:3'),
   kozesiny: T('kozesina:6:2 kuze:4:2 maso:4:2 ryba:3:2 lano:2 valenky:1.5 papacha:0.5 kozich:0.4'),
   stavba: T(
     'prkna:6:4 hrebiky:6:6 cihly:6:4 cement:5:3 pisek:4:4 drat:2:3 rukavice:2 lano:1.6 barva:1.4 lopatka:1 krumpac:1 helma:1 kladivo:0.8 vodka:0.8'

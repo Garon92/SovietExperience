@@ -35,6 +35,7 @@ import { misto, jeMale, kMestu, DRUH, Male } from '../data/mista';
 import { AUT, AUTA, AutoD, VYL, VylD } from '../data/auta';
 import { Auto, autaTu, kapacita, naplneno, cenaKoupe, poRuce, naSklade, vejde, svaz, prirazka, plat, pripis, autoJm } from './obchod';
 import { IX, M as MZ } from './svaz';
+import { nejedeSe } from './vanice';
 import { ZBI, objem } from '../data/zbozi';
 import { cvic } from './vyvoj';
 import {
@@ -326,6 +327,9 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
     chybi: [string, string] | undefined,
     roz = 0,
     oprava: OpravaC | undefined;
+  // kdo to v závějích umí, ten autem projede
+  const van = !(d?.kudy === 'silnice' && um('rizSnih')) && nejedeSe(od, kam);
+  if (van) ne = van;
   const krat = (k: number, cs: string) => {
     if (Math.abs(k - 1) < 0.02) return 1;
     rych.push([cs, ks(k - 1)]);

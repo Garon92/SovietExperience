@@ -1,5 +1,6 @@
 // Dvůr ve hře: opravy, kopání, úklid a noční nájezdy. Když u nájezdu jsi, běží živě; když ne, dopočítá se podle obrany.
 import { naHlidce, hlidaci, lakadlo } from './obyvatele';
+import { zuri } from './vanice';
 import { vejde } from './obchod';
 import { rozprchni, najezdPomoc, najezdKonec } from './civil';
 import { jeDomov } from './svet';
@@ -287,7 +288,8 @@ export class Dvur extends Game {
   /** Minuta, kdy dnes v noci přijdou, nebo 0. Rozhoduje pán kraje (game/pani), pro danou noc vždycky stejně. */
   raidAt(): number {
     // na osadu nikdo nechodí, tam hlídá správce; a první večer patří úvodu
-    return this.yard && jeDomov(this.c) && smiNoc() ? kdyPrijde(this.c, this.nid()) : 0;
+    // a do velké vánice taky nikdo nejde
+    return this.yard && jeDomov(this.c) && smiNoc() && !zuri(this.c.kraj) ? kdyPrijde(this.c, this.nid()) : 0;
   }
   /** Dvůr, jak ho uvidí nájezd: co opravdu běží, to se počítá. */
   dvorek(): Dvorek {

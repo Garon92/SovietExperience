@@ -750,6 +750,9 @@ export interface Save {
   /** zboží koupené po rádiu na cestě */ dodavky?: { i: string; n: number; do: number; kam: string }[];
   /** rozjetá cesta, když ji něco přerušilo */ jede?: any;
   /** 0 = s obytným vlakem se cestuje postaru, po mapě */ uvnitr?: 0;
+  /** velká vánice: ohlášená, nebo už zuří */ van?: VanS;
+  /** stopa ve sněhu, kterou hráč našel */ sl?: SlidaS;
+  /** po velké vánici: kdy skončila, odkdy byla a kde */ povan?: { d: number; od: number; kr: string };
   /** vlak stojí mezi městy: kde, odkdy, kdy k němu někdo přijde a jestli už to hráč ví */ vst?: { id: string; od: number; v: number; h?: 1 };
   /** hráč je ve svém vlaku; j = kam vlak zrovna jede, km = kolik ujel od posledního vystoupení, od = kde to bylo, tempo = jak rychle za jízdy utíká čas */ vlak?: {
     a: string;
@@ -799,6 +802,30 @@ export interface Save {
 export const hook = { /** těsně před uložením */ pred: () => {}, saved: () => {}, /** nová hra nebo načtená */ nacteno: () => {} };
 export let S: Save = null as any;
 rodPodle(() => !!S?.zena);
+/** Velká vánice. */
+export interface SlidaS {
+  id: string;
+  /** město, ve kterém leží */ c: string;
+  /** která ze dvou nebo tří věcí je na konci */ kn: number;
+  /** kudy vede, po dlaždicích */ L: [number, number][];
+  /** kam až po ní hráč došel */ i: number;
+  od: number;
+  do: number;
+  jde?: 1;
+  /** co leželo cestou, už má */ vz?: 1;
+}
+export interface VanS {
+  od: number;
+  do: number;
+  kr: string;
+  /** kdy přijde další díl */ dal: number;
+  /** co už se stalo */ b: string[];
+  /** začala */ zac?: 1;
+  /** utěsněná okna, lano přes dvůr */ ut?: 1;
+  lano?: 1;
+  /** kdy hráč naposledy odházel dveře */ dv?: number;
+  /** kolik dní bylo doma zle */ zle?: number;
+}
 /** Přehrazená trať: pán kraje na ni poslal lidi, nebo ji zavál sníh. */
 export interface ZatarS {
   /** úsek a zastávka, u které to je */ k: string;
@@ -1352,6 +1379,9 @@ export const boureDne = (d = dayN()) => {
 /** Vánice: některé dny na pár hodin, 0 až 1. V poušti místo ní písečná bouře. */
 export const storm = () => {
   if ((S.jasno || 0) > S.t) return 0;
+  // velká vánice trvá dny a patří celému kraji
+  const v = S.van;
+  if (v && S.t > v.od && S.t < v.do && cityS()?.kraj === v.kr) return clamp(Math.min(S.t - v.od, v.do - S.t) / 90, 0.3, 1);
   const a = boureDne(),
     h = hour();
   return a < 0 ? 0 : clamp(Math.min(h - a, a + 5 - h) * 1.2, 0, 1);

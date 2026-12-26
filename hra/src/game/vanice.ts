@@ -1,0 +1,256 @@
+// Velká vánice: několik dní, kdy je dům sám. Předem se ví, že přijde, a na každém kroku je vidět, na co je kdo připravený.
+import type { Hra } from './base';
+import type { City } from '../core/state';
+import { S, cityS, clamp, dayN, has, spend, stat, teplota, mrazS } from '../core/state';
+import { mn } from '../core/rod';
+import { R } from '../core/rng';
+import { VANICE, POJ } from '../data/vanice';
+import { audio } from '../audio/audio';
+import { MESTO } from '../data/cities';
+import { misto, obecM } from '../data/mista';
+import { domov, jeDomov, maDomov } from './svet';
+import { domuLide, snedi, uhliDen } from './obyvatele';
+import { skladV } from './dvory';
+import { HORI } from './stanice';
+import { topiMesto } from './krajove';
+import { proLidi, jedlici } from './domov';
+import { zapis } from './denik';
+import { kontext } from './rezie';
+import { SPD } from './units';
+import { naVlaku } from './souprava';
+import { zachvej } from './strach';
+import { castice } from './zivot';
+
+const krajM = (id: string) => MESTO[id]?.kraj || misto(id)?.kraj || '';
+/** Zuří právě teď v tomhle kraji? */
+export const zuri = (kraj = cityS()?.kraj || krajM(S.city), t = S.t) => !!S.van && t >= S.van.od && t < S.van.do && S.van.kr === kraj;
+/** Jak vysoko sahá sníh na oknech, 0–1. Po vánici ještě dva dny zbytek. */
+export const snihNaOknech = (kraj = '') =>
+  zuri(kraj) ? clamp(0.3 + (S.t - S.van!.od) / 2600, 0.3, 1) : S.povan?.kr === kraj && S.t - S.povan.d < 2880 ? 0.35 : 0;
+/** Je na cestě, ale ještě nezačala? */
+export const blizi = () => !!S.van && S.t < S.van.od;
+/** Kolik hodin ještě potrvá, nebo za kolik začne. */
+export const zbyvaH = () => (S.van ? ((blizi() ? S.van.od : S.van.do) - S.t) / 60 : 0);
+/** Proč se teď odtud nebo tam nedá jet. */
+export function nejedeSe(od: string, kam: string): string {
+  if (!S.van || S.t < S.van.od || S.t >= S.van.do) return '';
+  const h = Math.max(1, Math.ceil(zbyvaH()));
+  return krajM(od) === S.van.kr
+    ? `Zuří velká vánice. Vyrazit půjde za ${h} h`
+    : krajM(kam) === S.van.kr
+      ? `V kraji zuří velká vánice ještě ${h} h`
+      : '';
+}
+
+// ——— kdy přijde ———
+/** Nejmíň tolik dní mezi dvěma. */
+const PAUZA = 21;
+/** Ráno: přijde za pár dní velká? Jen tam, kde má hráč domov a kde po celou dobu mrzne. */
+export function denVanice(N: string[]) {
+  const v = S.van;
+  if (v) {
+    if (S.t >= v.do) return;
+    if (blizi()) N.push(`Rádio: velká vánice za ${Math.max(1, Math.round(zbyvaH()))} h. Potrvá ${kolikD(v.do - v.od)}`);
+    return;
+  }
+  const c = S.cities[domov()];
+  if (!c || !maDomov(c) || !jeDomov(cityS()) || dayN() < 5 || S.lvl < 3 || (S.stats.vanice || -99) > dayN() - PAUZA) return;
+  // ta první je krátká, na vyzkoušení
+  const prvni = !S.stats.vanice,
+    od = Math.ceil(S.t / 60) * 60 + R.int(34, 44) * 60,
+    kolikH = prvni ? R.int(30, 38) : R.int(48, 66) + Math.min(24, Math.floor(dayN() / 28) * 6);
+  if (mrazS()[0] > -4) return;
+  for (let h = 0; h <= kolikH; h += 6) if (teplota(od + h * 60) > -2) return;
+  S.van = { od, do: od + kolikH * 60, kr: c.kraj, dal: od + R.int(3, 5) * 60, b: [] };
+  S.stats.vanice = dayN();
+  N.unshift(`Rádio hlásí velkou vánici. Začne za ${Math.round((od - S.t) / 60)} h a potrvá ${kolikD(kolikH * 60)}`);
+  zapis('snow', 'Blíží se velká vánice');
+}
+/** Dny po půlkách: 2 dny, 2,5 dne, 5 dní. */
+export const dny = (d: number) => {
+  const k = Math.round(d * 2) / 2;
+  return k % 1 ? `${String(k).replace('.', ',')} dne` : mn(k, 'den', 'dny', 'dní');
+};
+const kolikD = (min: number) => (min >= 2160 ? dny(min / 1440) : `${Math.round(min / 60)} hodin`);
+
+// ——— na co je dům připravený ———
+export interface Rada {
+  k: 'jidlo' | 'teplo';
+  /** kolik toho je */ ma: number;
+  /** kolik je potřeba na celou dobu */ treba: number;
+  /** kolik dní to vydrží */ dni: number;
+}
+/** Jídlo a topivo doma proti tomu, co vánice spotřebuje. */
+export function priprava(): Rada[] {
+  const c = S.cities[domov()],
+    v = S.van;
+  if (!c || !v) return [];
+  const L = skladV(c.id) || S.store,
+    tady = c.id === obecM(S.city),
+    zas = tady ? L.concat(S.inv) : L,
+    d = Math.max(0.1, (v.do - Math.max(S.t, v.od)) / 1440),
+    // hráč sní za den zhruba tři jídla
+    jDen = snedi(c) + jedlici(c).length + (tady ? 3 : 0),
+    jMa = proLidi(zas).reduce((a, s) => a + s.n, 0),
+    tDen = (uhliDen(c) + (c.stations.kamna ? 1440 / HORI.uhli : 0)) * topiNavic(c),
+    tMa = has(zas, 'uhli') + has(zas, 'vorkut') * 2 + Math.floor(has(zas, 'drevo') * (HORI.drevo / HORI.uhli)),
+    o: Rada[] = [{ k: 'jidlo', ma: jMa, treba: Math.ceil(jDen * d), dni: jDen ? jMa / jDen : 99 }];
+  if (!topiMesto(c)) o.push({ k: 'teplo', ma: tMa, treba: Math.ceil(tDen * d), dni: tDen ? tMa / tDen : 99 });
+  return o;
+}
+/** Kolikrát víc se ve vánici spálí. Utěsněná okna to skoro srovnají. */
+export const topiNavic = (c: City) => (S.van && c.kraj === S.van.kr && c.id === domov() ? (S.van.ut ? 1.15 : 1.6) : 1);
+/** Totéž, ale jen dokud zuří. */
+export const topiVanice = (c: City) => (zuri(c.kraj) ? topiNavic(c) : 1);
+export type Ukon = 'ut' | 'lano';
+export const UKONY: Record<Ukon, { cs: string; ic: string; t: string; da: [string, number][]; min: number }> = {
+  ut: { cs: 'Utěsnit okna', ic: 'latka', t: 'Ve vánici se spálí o třetinu míň.', da: [['latka', 4], ['papir', 3]], min: 90 }, // prettier-ignore
+  lano: {
+    cs: 'Natáhnout lano přes dvůr',
+    ic: 'lano',
+    t: 'Na dvůr půjde vyjít i ve vánici. Držíš se lana a neztratíš se.',
+    da: [['lano', 1]],
+    min: 30
+  }
+};
+export const chybiU = (k: Ukon) => UKONY[k].da.filter(([i, n]) => has(S.inv, i) + has(S.store, i) < n);
+export function udelejU(G: Hra, k: Ukon): boolean {
+  const v = S.van;
+  if (!v || v[k] || chybiU(k).length || !jeDomov(G.c)) return false;
+  for (const [i, n] of UKONY[k].da) spend([S.store, S.inv], i, n);
+  v[k] = 1;
+  G.pass(UKONY[k].min);
+  G.xp(20);
+  G.save();
+  return true;
+}
+
+// ——— dveře ———
+/** Po kolika hodinách je zase zasypou. */
+const ZAPADNOU = 5 * 60;
+/** Jsou dveře domu pod sněhem? */
+export const zasypane = (G: Hra) => !!S.van && zuri() && jeDomov(G.c) && !!G.mujVchod() && S.t - (S.van.dv ?? S.van.od - 1e4) > ZAPADNOU;
+/** Kolik minut dá odházet je. */
+export const odhazetMin = () => (has(S.inv, 'lopatka') || has(S.store, 'lopatka') ? 35 : 80);
+export function odhazej() {
+  if (!S.van) return;
+  S.nrg = clamp(S.nrg - 10, 0, 100);
+  S.van.dv = S.t;
+}
+/** O kolik stupňů je venku hůř než v obyčejné vánici. U lana se jde rovnou a v závětří. */
+export const zimaNavic = (G: { floor: any; yard?: any; me: any }) =>
+  !G.floor && zuri() ? (S.van!.lano && G.yard?.inZone(G.me.x, G.me.z) ? 0 : 12) : 0;
+
+// ——— co se mezitím děje ———
+/** Další díl: co se doma stane. Vrátí false, když teď nemá co. */
+export function dalsiDil(G: Hra): boolean {
+  const v = S.van;
+  if (!v || !zuri() || !G.isHome()) return false;
+  const K = kontext(G, 'noc'),
+    p = (S.t - v.od) / (v.do - v.od),
+    L = VANICE.filter(q => !v.b.includes(q.id) && (q.od || 0) <= p && (!q.kdy || q.kdy(K)));
+  v.dal = S.t + R.int(6, 9) * 60;
+  if (!L.length) return false;
+  const q = R.pick(L);
+  v.b.push(q.id);
+  audio.sfx('wind', { vol: 0.6 });
+  G.spust({ s: { id: 'van_' + q.id, kde: ['noc'], ic: q.ic, t: q.t, o: q.o }, k: {} }, 'noc', 200, true);
+  return true;
+}
+/** Přečkat: čas uběhne k dalšímu dílu nebo do konce, nejvýš osm hodin. Vrátí, co ho zastavilo. */
+export function precka(G: Hra): string {
+  const v = S.van;
+  if (!v || !zuri()) return '';
+  const h = clamp((Math.min(v.dal, v.do + 1) - S.t) / 60, 0.25, 8),
+    [, proc] = G.pockej(h);
+  krokVanice(G);
+  return proc;
+}
+/** Poryv: okna zaskučí, světlo se zachvěje a škvírou se dovnitř prosype sníh. */
+function poryv(G: Hra) {
+  if (!R.ch(0.13)) return;
+  const F = G.floor!,
+    O = (F.okna || []).filter(o => F.rooms[o.id]?.seen !== false && Math.hypot(o.x - G.me.px, o.z - G.me.pz) < 9),
+    o = O.length ? R.pick(O) : null;
+  audio.sfx('wind', { vol: R.f(0.25, 0.6), rate: R.f(0.75, 1.15), pan: o ? clamp((o.x - o.z - G.me.px + G.me.pz) / 9, -0.8, 0.8) : 0 });
+  if (R.ch(0.45)) setTimeout(() => audio.sfx('squeak', { vol: 0.14, rate: R.f(0.5, 0.8), tlum: 0.5 }), 500);
+  zachvej(G, G.me.px, G.me.pz, 8, R.int(180, 520));
+  if (!o || S.van!.ut) return;
+  for (let i = 0; i < 10; i++)
+    castice(G).dej('snih', o.x + (o.s === 'N' ? R.f(0.1, 0.9) : 0.3), F.y + R.f(1.1, 2.1), o.z + (o.s === 'W' ? R.f(0.1, 0.9) : 0.3), {
+      v: o.s === 'N' ? [R.f(-0.2, 0.2), -0.1, R.f(0.6, 1.5)] : [R.f(0.6, 1.5), -0.1, R.f(-0.2, 0.2)],
+      d: R.f(1.2, 2.4)
+    });
+}
+/** Bouře začala nebo skončila, zatímco hráč něco dělal. Volá se jednou za vteřinu. */
+export function krokVanice(G: Hra) {
+  const v = S.van;
+  if (!v || SPD.sim) return;
+  if (!v.zac && S.t >= v.od && S.t < v.do) {
+    v.zac = 1;
+    if (zuri()) {
+      audio.sfx('wind', { vol: 1 });
+      // na oknech je najednou sníh
+      prekresliDum(G);
+      G.ui.banner('Velká vánice', jeDomov(G.c) ? `Potrvá ${kolikD(v.do - S.t)}. Drž se doma.` : 'Schovej se.');
+    }
+    return;
+  }
+  if (S.t >= v.do) return konec(G);
+  if (v.zac && G.floor && !G.lock && zuri() && !naVlaku()) poryv(G);
+  if (v.zac && S.t >= v.dal && G.mode === 'volno' && !G.lock && !G.ui.cur && G.isHome()) dalsiDil(G);
+}
+/** Sníh na oknech i venku je hned vidět, hráč zůstane stát, kde je. */
+function prekresliDum(G: Hra) {
+  if (!G.floor || G.mode !== 'volno' || naVlaku()) return;
+  G.prekresli();
+  G.rebuild();
+}
+function konec(G: Hra) {
+  const v = S.van!,
+    c = S.cities[domov()];
+  delete S.van;
+  if (!v.zac || !c) return;
+  const zle = v.zle || 0,
+    N: string[] = [];
+  stat('vanice2');
+  // vítr přestal: město je zaváté a po pár dní to na něm bude vidět
+  S.povan = { d: S.t, od: v.od, kr: v.kr };
+  for (const q of c.crew.concat(S.parta)) q.ver = clamp((q.ver ?? 50) + (zle ? -3 : 8), 0, 100);
+  if (zle && c.lidi) {
+    const o = Math.min(c.lidi, Math.round(c.lidi * Math.min(0.3, 0.08 * zle)));
+    c.lidi -= o;
+    if (o) N.push(`${o}× odešli, ve vánici jim byla zima a hlad`);
+  } else {
+    // o domě, který svítil celou dobu, se mluví
+    const p = domuLide(R.int(2, 4) + Math.floor((c.lidi || 0) / 15));
+    if (p) N.push(`Za světlem z tvých oken přišlo ${mn(p, 'člověk', 'lidé', 'lidí')}`);
+  }
+  G.xp(Math.round((zle ? 60 : 160) * (1 + S.lvl * 0.12)));
+  zapis('sun', zle ? 'Velká vánice přešla. Bylo to zlé' : 'Dům přečkal velkou vánici');
+  prekresliDum(G);
+  if (G.mode === 'volno') G.ui.banner('Vánice přešla', N[0] || (zle ? 'Doma byla zima a hlad.' : 'Všichni jsou v pořádku.'));
+  else G.vzkazy.push('Vánice přešla', ...N);
+  audio.sfx('zvon', { vol: 0.2, rate: 0.7, tlum: 0.6 });
+  G.ui.hud();
+  G.save();
+}
+/** Lidé ve vánici neodejdou, není kam. Zapamatují si to. */
+export function trpeli(): boolean {
+  if (!zuri(S.cities[domov()]?.kraj)) return false;
+  S.van!.zle = (S.van!.zle || 0) + 1;
+  return true;
+}
+POJ.lidi = n => {
+  const z = domuLide(n);
+  if (z >= n) return `Bydlí teď u tebe: +${z}`;
+  return z ? `Zůstali ${z}, na ostatní nezbyl opravený byt` : 'Nemáš pro ně opravený byt. Po vánici půjdou dál';
+};
+POJ.topivo = n => {
+  const L = [S.store, S.inv],
+    u = Math.min(n, has(S.store, 'uhli') + has(S.inv, 'uhli'));
+  if (u) spend(L, 'uhli', u);
+  const d = Math.min((n - u) * 2, has(S.store, 'drevo') + has(S.inv, 'drevo'));
+  if (d) spend(L, 'drevo', d);
+  return [u ? `−${u} uhlí` : '', d ? `−${d} dřeva` : ''].filter(Boolean).join(', ') || 'Nebylo čím';
+};

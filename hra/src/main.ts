@@ -85,6 +85,11 @@ import { CESCSS } from './ui/cesta';
 import { GARCSS } from './ui/garaz';
 import { VLAKCSS, vagony } from './ui/vlak';
 import { ZASTCSS, oslava, uvolnit, zastavkaOkno } from './ui/zastavka';
+import { VANCSS, vanOkno, preckej } from './ui/vanice';
+import * as VAN from './game/vanice';
+import * as SLI from './game/slidy';
+import { SLIDY } from './data/slidy';
+import { SLCSS } from './ui/slidy';
 import * as zast from './game/zastavky';
 import * as stojan from './game/stojan';
 import { klicTrati, opraveno, sousedi, trate } from './game/koleje';
@@ -177,6 +182,8 @@ st.textContent =
       GARCSS +
       VLAKCSS +
       ZASTCSS +
+      VANCSS +
+      SLCSS +
       NADCSS +
       STEHCSS +
       MOCCSS +
@@ -287,6 +294,11 @@ ui.G = G;
     vlakVen,
     zast,
     zastavkaOkno,
+    vanice: VAN,
+    slidy: SLI,
+    slidyD: SLIDY,
+    vanOkno,
+    preckej,
     uvolnit,
     oslava,
     stojan,

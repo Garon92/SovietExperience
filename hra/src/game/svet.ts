@@ -24,6 +24,8 @@ import { hash } from '../core/rng';
 import { dominanty } from '../world/pohmista';
 import { oblec, postavDary, ohenUHlasu } from './kulisy';
 import { oblecObdobi } from './obdobi';
+import { klicZavati, zavej } from './zavate';
+import { polozKonec } from './slidy';
 import { klicOkoli, oblecDomov } from './okoli';
 import { drzMista, postavPristav } from './pristav';
 import { divM } from './divy';
@@ -77,6 +79,8 @@ export function postav(c: City, first = prvni(c)): Estate {
     postavPristav(c, E);
   }
   oblecDomov(c, E);
+  zavej(c, E);
+  if (S?.sl?.c === c.id) polozKonec(E, true);
   // na rampě je tolik rakety, kolik se tam přivezlo dílů
   for (const p of E.props) if ((p.k as string) === 'rampa') p.txt = rampaTxt(p.on ? S?.moc?.rak?.dano.dil_rak || 0 : 0);
   return E;
@@ -151,5 +155,6 @@ export const jineObdobi = (E: Estate) =>
   (E.obd != null && E.obd !== obdobi()) ||
   (E.hl != null && E.hl !== klicHlasu(S.city)) ||
   (E.okoli != null && E.okoli !== klicOkoli(S.cities[S.city])) ||
-  (E.oprava != null && E.zt !== klicZast(S.city));
+  (E.oprava != null && E.zt !== klicZast(S.city)) ||
+  (E.van ?? 0) !== klicZavati(S.cities[S.city]);
 const klicZast = (id: string) => (S.zast?.[id] ? 1 : 0) + (S.zatar?.find(q => q.z === id)?.t || '');
