@@ -398,6 +398,8 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 
 **Záda a triky.** Zezadu je lepší trefa i rána a pancíř tolik nepomůže. Každý druh soupeře má jeden trik a hráč ho pozná podle štítku nebo červeného kruhu dřív, než přijde.
 
+**Kdo v domě zůstal.** Nájemníci v bytech nejsou jeden jako druhý. Každý má svou povahu, svůj trik v boji a jiný vzhled, a čím déle hra trvá, tím častěji hráč potká ty zvláštní.
+
 **Sluch.** Kdo jde ve tmě nebo za zdí, ten je slyšet: jeho krok se na chvíli ukáže jako kruh na zemi. Stojící hráč slyší nejdál, běžící skoro nic a vánice kroky přehluší. Z dálky je místo jen přibližné.
 
 **Plížení (C).** V podřepu je hráč pomalý a tichý: kruh kolem něj ukazuje, jak daleko je zrovna slyšet. Soupeřům je vidět, kam se dívají, zdi jim ve výhledu brání. Koho něco upoutá, ten zpozorní, a teprve když se oko naplní, začne boj. Kamínek (G) ho odláká jinam. Zezadu ho hráč omráčí, nebo začne boj první a silnější ranou.
@@ -459,7 +461,7 @@ Hraje sedm stylů robotů: opatrný, rváč, kupec, stavitel, náhodný, poutní
 
 | Měří se ve verzi 2.0 | Cíl | Vyšlo |
 |---|---|---|
-| Vyhrané boje za třicet dní, šest stylů | víc než tři čtvrtiny | 91 % z 291 bojů |
+| Vyhrané boje za třicet dní, šest stylů | víc než tři čtvrtiny | 91 % z 291 bojů; ve verzi 2.16 za 21 dní a pět stylů 93 % z 1171 |
 | Slova o síle místa: „zvládneš“, „těsně“, „ještě ne“ | jistota, půl na půl, radši ne | 96 %, 46 až 59 %, 6 až 9 % |
 | Kdo čtyřicet dní nevyjde z domu | přežije | 61 z 62 bojů, bez smrti |
 | Kolik nocí z prvních čtrnácti je klidných | většina | 9 až 10 |
@@ -533,20 +535,22 @@ V pasu je záložka **Začátek**. Kromě obyčejného začátku doma jsou tu č
 
 ## 22. Vlastní stroj
 
-**Vlak je cíl pro střední a pozdní hru.** Lokomotiva má devět až jedenáct míst, vozy další tři. Každé má jeden až tři stupně, dohromady 39 dílů. Montuje se v depu, větší práce jen ve městě, které svítí.
+**Vlak je cíl pro střední a pozdní hru.** Začíná jako ošuntělá drezína s jedním vagonem a může skončit jako temný obrněný kolos se čtyřmi lokomotivami a dvaceti vagony. Nic na něm není hračka: ocel, rez, saze a nýty.
 
-| Místo | Co přidá |
-|---|---|
-| Stroj, kola, palivo | rychlost, víc vagonů, menší spotřeba |
-| Předek | pluh, klín a fréza, která uklidí zapadlou trať |
-| Světla, pancíř, zbraně, houkačka | míň přepadení, míň škody, čas navíc u stojícího vlaku |
-| Náklad, skrýš, vysílačka | víc beden, propašované věci, víc cestujících |
-| Topení, odpružení, osvětlení | teplo, míň poruch, dražší jízdenky |
+| Stupeň | Čím to je | Kolik vagonů utáhne sám | Zhruba stojí i s vozy a výbavou |
+|---|---|---|---|
+| Motorová drezína | plechová budka a vozík | 2 | 3 000 ₽ |
+| Parní lokomotiva | kouř, uhlí, teplo | 5 | 32 000 ₽ |
+| Dieselový vlak | rychlost a náklad | 8 | 180 000 ₽ |
+| Obrněný vlak | staví se doma z krajových věcí | 9 | 340 000 ₽ |
+| Kolos | staví se doma, dva pancéřové díly | 12 | 1 750 000 ₽ se vším všudy |
 
-- **Všechno je vidět:** v okně ještě před koupí, v garáži, na nádraží, na mapě tras i za jízdy. Fréza se točí a metá sníh, turbína šlehá, girlandy svítí.
-- **Kabát:** lak, pruh, vzor, ozdoba na čele a jméno na boku, napsané azbukou.
-- **Zvuk se skládá z toho, co na vlaku je.** Pára buší výfuky podle rychlosti, diesel přidává podle plynu, turbína píská, odpružení utiší kola a houkačka má čtyři hlasy.
-- **Ceny:** první stupeň vydělá vlak za den obchodu, druhý za jeden až dva, třetí za pět až sedm. Kompletní souprava stojí kolem 300 000 ₽ a hodně vzácného materiálu.
+- **Souprava je volná.** Osmnáct druhů vagonů, až tři lokomotivy navíc vpředu jako přípřež nebo vzadu jako postrk. Vagony se přetahují myší, i když v nich někdo bydlí: vybavení se stěhuje s nimi.
+- **Šestnáct míst výbavy, 45 dílů.** Tři z nich patří vozům: světla, pancíř, střílny a věže. Montuje se v depu, větší práce jen ve městě, které svítí.
+- **Každý díl je vidět zvenku i uvnitř.** Pláty zakryjí stěny a okna se zúží na štěrbiny, u střílen visí zbraně, topení vede trubky, lampy mění barvu světla. Fréza se točí a metá sníh.
+- **Nátěr na jedno kliknutí.** Deset hotových nátěrů pro celý vlak. Kdo chce, natře zvlášť lokomotivy nebo jeden vagon a namíchá si základ, druhou barvu, vzor a nápisy. K tomu věc na čelo a jméno na boku, napsané azbukou.
+- **Zvuk se skládá z toho, co na vlaku je.** Drezína vynechává a skřípe, pára buší podle rychlosti, diesel kvílí v převodech, kolos je víc cítit než slyšet. Dva stroje se o kousek rozcházejí a při houkání si odpovídají. Pancíř ubere výšky a přidá dunění, cisterna šplouchá, v jídelním voze cinkají sklenice. Stroj slábne s každým vagonem, který je mezi ním a hráčem.
+- **Ceny:** první stupeň výbavy vydělá vlak za den obchodu, druhý za jeden až tři, třetí za šest až deset. Hlídá to `test:tuning`.
 
 ## 23. Karty a fotorežim
 

@@ -296,7 +296,7 @@ export function pokrok(): { cs: string; t: string; expres?: boolean } | null {
 export const krajeVelke = () => [...new Set((velka()?.L || []).map(m => MESTO[m].kraj))].map(k => KRAJ[k]?.cs || k);
 
 // ——— cestující ———
-const MIST: Record<string, number> = { spaci: 6, salonni: 4, jidelni: 0, sluzba: 2 };
+const MIST: Record<string, number> = { spaci: 6, salonni: 4, jidelni: 0, sluzba: 2, kasarna: 4 };
 /** Kolik vydělá vlastní vlak na cestujících po opravené trati: lůžka, jídelní vůz a kolik lidí v těch městech je. */
 export function cestujici(
   vag: string[] | undefined,
@@ -309,5 +309,11 @@ export function cestujici(
   const m = Math.max(0, (vag || []).reduce((a, v) => a + (MIST[v] ?? 0), 0) - lidi),
     zaj = (id: string) => (jeZast(id) ? (stavi(id) ? 2 : 0) : id.includes('~') ? 0 : (MESTO[id.split('#')[0]]?.pop || 1) * 2.5),
     n = zaj(od) && zaj(kam) ? Math.min(m, Math.floor((zaj(od) + zaj(kam)) / 2)) : 0;
-  return { n, mist: m, rub: Math.round(n * km * 0.05 * (vag?.includes('jidelni') ? 1.4 : 1) * (vag?.includes('salonni') ? 1.2 : 1) * cestU(up)) };
+  return {
+    n,
+    mist: m,
+    rub: Math.round(
+      n * km * 0.05 * (vag?.includes('jidelni') ? 1.4 : 1) * (vag?.includes('salonni') ? 1.2 : 1) * (vag?.includes('lazne') ? 1.15 : 1) * cestU(up)
+    )
+  };
 }

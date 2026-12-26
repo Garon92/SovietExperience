@@ -11,7 +11,7 @@ import { CITIES, MESTO } from '../data/cities';
 import { ITEMS, Item } from '../data/items';
 import { ZBOZI, ZB, ZBI, koho, OTRESY, objem } from '../data/zbozi';
 import { AUT } from '../data/auta';
-import { VAG } from '../data/vagony';
+import { VAG, type LokN } from '../data/vagony';
 import { korbaU } from '../data/tuning';
 import type { City } from '../core/state';
 import {
@@ -169,7 +169,11 @@ export function cenaProdeje(s: St, n = s.n, mesto = S.city): number {
 /** Základní věc skupiny se vykupuje za plnou cenu, ostatní o kousek hůř. */
 const i0 = (s: St) => ZB[it(s).zb!].i === s.i;
 /** V malých místech peníze neplatí, dokud se tam nerozsvítí. */
-export const smena = (mesto = S.city) => (MESTO[mesto]?.pop || 1) <= 1 && !jeSvetlo(mesto) && !um('obcPenize');
+export const smena = (mesto = S.city) => {
+  // ve vlaku se platí v tom městě, kde vlak stojí
+  const m = mesto.replace('~vlak', '');
+  return (MESTO[m]?.pop || 1) <= 1 && !jeSvetlo(m) && !um('obcPenize');
+};
 export const naUctu = () => (smena() ? cityS().ucet || 0 : S.rub);
 export function plat(n: number): boolean {
   n = naCenu(n);
@@ -212,6 +216,7 @@ export interface Auto {
   /** staví se doma od kostry: co ještě chce, než pojede */ dil?: [string, number][];
   /** benzín v nádrži: kolik zbylo z posledního kanystru (0 až 1) */ nad?: number;
   /** vagony za lokomotivou, kolik jich je už zařízených a vlak jako místo k bydlení */ vag?: string[];
+  /** lokomotivy navíc, vpředu nebo vzadu */ lok?: LokN[];
   /** kam vlak mířil, než zabrzdil u zastávky, a co mu tam zaplatí cestující */ dal?: { kam: string; cest?: [number, number] };
   vyb?: number;
   ves?: City;

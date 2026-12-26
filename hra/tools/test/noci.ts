@@ -242,6 +242,14 @@ async function zpatky() {
     // pán může mít z předchozích nocí i něco jiného, mluví se o tom posledním
     const rub = S.rub,
       x = S.pani![k].ma!.at(-1)!;
+    // co čeká ve frontě z předchozích nocí, by se otevřelo místo výkupného
+    for (let i = 0; i < 80 && (G as any).prihCeka?.size; i++) {
+      if (document.querySelector('.pri, .phr')) await odpovez(r, Z);
+      else if (ui.cur) ui.close();
+      await krok(0);
+      await spi(40);
+    }
+    await doKlidu();
     if (!zpetOkno(G, k, x.id)) vada('o zajatci se nemluví: ' + typ);
     // okno umí počkat, až se zavře to předchozí; cizí příhody se cestou odbudou
     const naVykup = () => [...document.querySelectorAll('.pri')].find(x => /výkupné/.test(x.textContent || ''));
@@ -257,7 +265,7 @@ async function zpatky() {
     if (!b)
       vada(`výkupné není na výběr: ${(P?.textContent || 'okno se neotevřelo').slice(0, 120)} (${G.mode} ${G.lock} ${ui.cur} ${ui.st.on} ${S.city})`);
     b?.click();
-    await spi(60);
+    for (let i = 0; i < 40 && S.pani?.[k]?.ma?.includes(x); i++) await spi(40);
     await doKlidu();
     if (S.pani?.[k]?.ma?.includes(x)) vada('zaplaceno a nic se nevrátilo: ' + typ);
     if (b && S.rub >= rub) vada('výkupné nic nestálo');

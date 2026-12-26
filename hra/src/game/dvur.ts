@@ -890,7 +890,17 @@ export class Dvur extends Game {
   zpet(m: Mach): boolean {
     const Y = this.yard;
     // vrací se i ve chvíli, kdy je hráč uvnitř: dívat se musí na ulici, ne na byt
-    if (Y.cells(m).some(([x, z]) => Y.mach(x, z) || Y.belt(x, z) || !this.city.lvl.free(x, z))) return false;
+    const L = this.city.lvl,
+      // na uvolněné místo mohlo mezitím zajet auto: to přeparkuje, stroj má přednost
+      auta = new Set(this.vozy?.pod());
+    // a závěj z poslední vánice se odhází
+    const C = Y.cells(m);
+    this.city.props.forEach((p, i) => {
+      if (p.off || !/^zavej/.test(p.k)) return;
+      const b = propBox(p);
+      if (C.some(([x, z]) => x >= b.x && x < b.x + b.w && z >= b.z && z < b.z + b.h)) this.dropProp(i);
+    });
+    if (C.some(([x, z]) => Y.mach(x, z) || Y.belt(x, z) || (!L.free(x, z) && !auta.has(L.i(x, z))))) return false;
     Y.y.m.push(m);
     Y.index();
     this.solids();

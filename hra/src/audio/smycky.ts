@@ -549,6 +549,256 @@ export function smyckyKit({ rng, BP, filt, gain, HP, HS, LP, mtof, PK, pink, rin
       }
       return srovnej(-32, x);
     },
+    // motor drezíny: dva válce, každý jde jinak, občas vynechá a kapota na něm drnčí
+    v_motorak: () => {
+      const r = rng('motorak'),
+        n = 4 * S,
+        x = N(4.5),
+        z = N(4.5),
+        sum = filt(pink(n, r), [BP(900, 0.6, S)], true),
+        a = vln(n, 'mo', [[1, 0.2], [3, 0.14], [5, 0.1]]); // prettier-ignore
+      gain(0.022 / rms(sum), sum);
+      for (let k = 0; k < 56; k++) {
+        const at = Math.max(0, ((k / 56) * n + r.f(-0.005, 0.005) * S) | 0),
+          v = (k % 2 ? 0.62 : 1) * r.f(0.82, 1.1) * (k % 19 === 9 ? 0.12 : 1);
+        ring(x, at, (TAU * 84) / S, v * 0.8, 0, 40, 0.024 * S);
+        ring(x, at, (TAU * 171) / S, v * 0.5, 0.4, 20, 0.015 * S);
+        ring(x, at, (TAU * 430) / S, v * 0.2, 0.2, 10, 0.008 * S);
+        praskot(z, at + 70 + ((r() * 260) | 0), 0.07 * v, r.f(1300, 2500), 0.006, r);
+        if (k % 2) ring(z, at + 190, (TAU * 1260) / S, v * 0.05, 0, 6, 0.014 * S);
+        if (k % 19 === 10) praskot(x, at, 0.8, 300, 0.012, r);
+      }
+      for (let i = 0; i < n; i++) x[i] = x[i] * (0.85 + a(i)) + z[i] * (0.8 + 1.4 * a(i)) + sum[i];
+      return srovnej(-28, filt(sval(x, n), [LP(4600, 0.7, S), PK(150, 1, 3, S)], true));
+    },
+    // ruční drezína: páka nahoru a dolů, skřípe čep, cvaká rohatka a lomoz rámu
+    v_pumpa: () => {
+      const r = rng('pumpa'),
+        n = 4 * S,
+        x = N(4.8),
+        z = N(4.8);
+      for (let k = 0; k < 4; k++) {
+        const t0 = k * S,
+          f0 = k % 2 ? 236 : 318;
+        let p = 0;
+        for (let i = 0; i < 0.62 * S; i++) {
+          const u = i / (0.62 * S);
+          p += (TAU * f0 * (1 + 0.28 * u + 0.02 * sin(u * 40))) / S;
+          const w = ((p / TAU) % 1) * 2 - 1;
+          z[t0 + i] += w * w * w * sin(Math.PI * u) ** 2 * (0.5 + 0.5 * sin(u * 95 + 2 * sin(u * 17))) * (k % 2 ? 0.3 : 0.42);
+        }
+        ring(x, (t0 + 0.66 * S) | 0, (TAU * 128) / S, 0.55, 0, 30, 0.045 * S);
+        praskot(x, (t0 + 0.66 * S) | 0, 0.4, 900, 0.007, r);
+        for (let j = 0; j < 6; j++) praskot(x, (t0 + (0.08 + j * 0.095) * S) | 0, 0.1, 2300, 0.0022, r);
+        for (let j = 0; j < 5; j++) praskot(x, (t0 + r() * 0.95 * S) | 0, r.f(0.05, 0.16), r.f(380, 900), 0.012, r);
+      }
+      const q = filt(z, [BP(1050, 0.8, S), LP(3400, 0.7, S)]);
+      for (let i = 0; i < x.length; i++) x[i] += q[i] * 1.5;
+      return srovnej(-31, sval(x, n));
+    },
+    // dva lodní diesely kolosu: hluboké nerovné dunění, které je víc cítit než slyšet, a ventilátory
+    v_kolos: () => {
+      const r = rng('kolosv'),
+        n = 6 * S,
+        x = N(6.6),
+        z = N(6.6),
+        P = [1, 0.86, 0.95, 0.78, 1.05, 0.82, 0.92, 0.88],
+        v1 = filt(pink(n, r), [BP(420, 0.5, S)], true),
+        lo = filt(white(n, r), [LP(75, 0.8, S)], true),
+        a = vln(n, 'kl1', [[1, 0.16], [2, 0.12], [5, 0.08]]), // prettier-ignore
+        b = vln(n, 'kl2', [[2, 0.2], [3, 0.16]]); // prettier-ignore
+      gain(0.045 / rms(v1), v1);
+      gain(0.08 / rms(lo), lo);
+      // dva motory: 144 a 141 ran na smyčku, tak se do sebe pomalu zakusují
+      for (const [m, w] of [
+        [144, 1],
+        [141, 0.8]
+      ])
+        // prettier-ignore
+        for (let k = 0; k < m; k++) {
+          const at = Math.max(0, ((k / m) * n + r.f(-0.0014, 0.0014) * S) | 0),
+            v = w * P[k % 8] * r.f(0.92, 1.06);
+          ring(x, at, (TAU * 41) / S, v * 1.0, 0, 90, 0.05 * S);
+          ring(x, at, (TAU * 82) / S, v * 0.72, 0.3, 40, 0.032 * S);
+          ring(x, at, (TAU * 163) / S, v * 0.34, 0.2, 20, 0.014 * S);
+          ring(z, at + 60, (TAU * 610) / S, v * 0.05, 0, 6, 0.005 * S);
+        }
+      for (let i = 0; i < n; i++) {
+        const t = i / S;
+        x[i] = x[i] * (0.85 + a(i)) + z[i] + v1[i] * (0.9 + b(i)) + lo[i] + 0.02 * sin(TAU * 291 * t) * (1 + b(i)) + 0.012 * sin(TAU * 582 * t + 1);
+      }
+      return srovnej(-26, filt(sval(x, n), [LP(3000, 0.7, S), PK(90, 1, 3, S)], true));
+    },
+    // trakční motory pod podlahou: kvílení, které stoupá s rychlostí, a zuby převodů
+    v_trakce: () => {
+      const r = rng('trakce'),
+        n = 5 * S,
+        h = filt(white(n, r), [BP(1500, 1.4, S)], true),
+        a = vln(n, 'tr1', [[1, 0.16], [2, 0.14], [7, 0.08]]), // prettier-ignore
+        b = vln(n, 'tr2', [[3, 0.25], [4, 0.2]]), // prettier-ignore
+        x = N(5);
+      gain(0.02 / rms(h), h);
+      for (let i = 0; i < n; i++) {
+        const t = i / S,
+          m = 1 + 0.35 * sin(TAU * 26 * t);
+        x[i] =
+          (1 + a(i)) *
+            (0.05 * sin(TAU * 420 * t) + 0.036 * sin(TAU * 422.4 * t + 1) + 0.03 * sin(TAU * 840 * t) * m + 0.02 * sin(TAU * 1264 * t + 2)) +
+          (0.7 + b(i)) * 0.014 * sin(TAU * 1900 * t) * m +
+          h[i] * (0.6 + b(i));
+      }
+      return srovnej(-33, filt(x, [LP(4200, 0.7, S)], true));
+    },
+    // tuny pancíře: trup duní jako sud, pláty a řetězy o sebe klepou
+    v_pancir: () => {
+      const r = rng('pancirv'),
+        n = 7 * S,
+        x = N(7.8),
+        lo = filt(white(n, r), [BP(47, 2.2, S)], true),
+        mi = filt(white(n, r), [BP(92, 3, S)], true),
+        a = vln(n, 'pn1', [[1, 0.24], [3, 0.2], [5, 0.15]]); // prettier-ignore
+      gain(0.14 / rms(lo), lo);
+      gain(0.07 / rms(mi), mi);
+      for (let i = 0; i < n; i++) x[i] = lo[i] * (0.85 + a(i)) + mi[i] * (0.8 - a(i));
+      for (let k = 0; k < 15; k++) {
+        const t = r() * n,
+          f = r.pick([212, 337, 518, 266]);
+        for (let j = 0, m = r.int(2, 6); j < m; j++) {
+          const at = (t + j * r.f(0.05, 0.11) * S) | 0,
+            v = r.f(0.03, 0.1) * 0.8 ** j;
+          ring(x, at, (TAU * f) / S, v, 0, 5, 0.05 * S);
+          ring(x, at, (TAU * f * 2.76) / S, v * 0.5, 0, 4, 0.02 * S);
+          praskot(x, at, v * 1.1, 1500, 0.003, r);
+        }
+      }
+      return srovnej(-29, filt(sval(x, n), [LP(4800, 0.6, S)], true));
+    },
+    // brzdy: litinové špalky na obručích
+    v_brzda: () => {
+      const r = rng('brzda'),
+        n = 5 * S,
+        h = filt(white(n, r), [BP(2600, 0.8, S)], true),
+        lo = filt(white(n, r), [BP(320, 1, S)], true),
+        a = vln(n, 'br1', [[1, 0.3], [2, 0.25], [5, 0.2]]), // prettier-ignore
+        b = vln(n, 'br2', [[2, 0.35], [3, 0.3]]), // prettier-ignore
+        f = vln(n, 'br3', [[1, 0.0015], [2, 0.001]]), // prettier-ignore
+        x = N(5);
+      gain(0.035 / rms(h), h);
+      gain(0.05 / rms(lo), lo);
+      for (let i = 0; i < n; i++) {
+        const t = i / S,
+          d = f(i) * 900,
+          k = 0.6 + 0.4 * sin(TAU * 31 * t + 3 * sin(TAU * 2 * t));
+        x[i] =
+          Math.max(0, 0.5 + a(i)) * k * (0.05 * sin(TAU * 1860 * t + d) + 0.03 * sin(TAU * 2790 * t + 1.5 * d)) +
+          Math.max(0, 0.4 + b(i)) * 0.045 * sin(TAU * 1240 * t + d * 0.7) * k +
+          h[i] * (0.7 + 0.5 * a(i)) +
+          lo[i];
+      }
+      return srovnej(-32, x);
+    },
+    // agregát elektrárny za přepážkou: brum padesáti hertzů a klidné dvě rány za vteřinu navíc
+    v_agregat: () => {
+      const r = rng('agregatv'),
+        n = 4 * S,
+        x = N(4.4),
+        a = vln(n, 'av', [[1, 0.1], [3, 0.08]]); // prettier-ignore
+      for (let k = 0; k < 72; k++) {
+        const at = ((k / 72) * n) | 0,
+          v = (k % 3 ? 0.8 : 1) * r.f(0.94, 1.05);
+        ring(x, at, (TAU * 72) / S, v * 0.36, 0, 40, 0.03 * S);
+        ring(x, at, (TAU * 218) / S, v * 0.12, 0, 14, 0.01 * S);
+      }
+      for (let i = 0; i < n; i++) {
+        const t = i / S;
+        x[i] += (1 + a(i)) * (0.1 * sin(TAU * 50 * t) + 0.12 * sin(TAU * 100 * t + 1) + 0.05 * sin(TAU * 150 * t) + 0.045 * sin(TAU * 300 * t + 2));
+      }
+      return srovnej(-32, filt(sval(x, n), [LP(2400, 0.7, S)], true));
+    },
+    // cisterna: tuny nafty se převalují od čela k čelu
+    v_nadrz: () => {
+      const r = rng('nadrzv'),
+        n = 9 * S,
+        x = N(9.8),
+        s = filt(white(n, r), [BP(260, 0.9, S)], true),
+        q = filt(white(n, r), [BP(900, 1.2, S)], true),
+        a = vln(n, 'na1', [[2, 0.5], [3, 0.4]]), // prettier-ignore
+        b = vln(n, 'na2', [[5, 0.4], [7, 0.4]]); // prettier-ignore
+      gain(0.08 / rms(s), s);
+      gain(0.03 / rms(q), q);
+      for (let i = 0; i < n; i++) x[i] = s[i] * Math.max(0.05, 0.4 + a(i)) + q[i] * Math.max(0, b(i) + 0.2 * a(i));
+      for (let k = 0; k < 26; k++) {
+        // bubliny a pleskání o přepážku
+        const at = (r() * n) | 0,
+          f = r.f(180, 520);
+        for (let i = 0; i < 0.09 * S; i++)
+          x[at + i] += r.f(0.9, 1) * 0.07 * sin((TAU * f * (1 + (1.6 * i) / (0.09 * S)) * i) / S) * E(-i / (0.026 * S)) * Math.min(1, i / 60);
+      }
+      for (let k = 0; k < 4; k++) ring(x, (((k + 0.4) / 4) * n) | 0, (TAU * r.f(66, 84)) / S, 0.3, 0, 200, 0.16 * S);
+      return srovnej(-32, sval(x, n));
+    },
+    // kuchyně za jízdy: sklenice v držácích, příbory a hrnce na hácích
+    v_nadobi: () => {
+      const r = rng('nadobi'),
+        n = 8 * S,
+        x = N(8.8);
+      for (let k = 0; k < 30; k++) {
+        const t = r() * n,
+          sklo = r() < 0.6,
+          f = sklo ? r.f(2100, 4300) : r.f(620, 1300),
+          m = r.int(1, sklo ? 7 : 3);
+        for (let j = 0; j < m; j++) {
+          const at = (t + j * r.f(0.045, 0.075) * S) | 0,
+            v = r.f(0.03, 0.13) * 0.82 ** j;
+          ring(x, at, (TAU * f) / S, v, 0, 3, (sklo ? 0.07 : 0.16) * S);
+          ring(x, at, (TAU * f * (sklo ? 2.31 : 2.72)) / S, v * 0.4, 0, 3, (sklo ? 0.03 : 0.06) * S);
+          if (!sklo) praskot(x, at, v, 1900, 0.003, r);
+        }
+      }
+      return srovnej(-38, sval(x, n));
+    },
+    // řetězy, hák a volné nářadí
+    v_retezy: () => {
+      const r = rng('retezy'),
+        n = 7 * S,
+        x = N(7.8);
+      for (let k = 0; k < 9; k++) {
+        const t = r() * n;
+        for (let j = 0, m = r.int(5, 14); j < m; j++) {
+          const at = (t + j * r.f(0.02, 0.06) * S) | 0,
+            f = r.f(1100, 2700),
+            v = r.f(0.02, 0.09);
+          ring(x, at, (TAU * f) / S, v, 0, 3, 0.028 * S);
+          ring(x, at, (TAU * f * 1.62) / S, v * 0.6, 0, 3, 0.018 * S);
+          praskot(x, at, v * 0.6, 3000, 0.0014, r);
+        }
+        if (k % 3 === 0) {
+          ring(x, (t + 0.3 * S) | 0, (TAU * 118) / S, 0.24, 0, 20, 0.09 * S);
+          ring(x, (t + 0.3 * S) | 0, (TAU * 402) / S, 0.12, 0, 8, 0.12 * S);
+        }
+      }
+      return srovnej(-37, sval(x, n));
+    },
+    // topení v parních trubkách: tiché syčení a cvakání, jak se kov roztahuje
+    v_trubky: () => {
+      const r = rng('trubky'),
+        n = 10 * S,
+        x = N(10.8),
+        s = filt(white(n, r), [HP(2600, 0.6, S), LP(7000, 0.6, S)], true),
+        a = vln(n, 'ty', [[2, 0.4], [3, 0.3], [7, 0.15]]); // prettier-ignore
+      gain(0.014 / rms(s), s);
+      for (let i = 0; i < n; i++) x[i] = s[i] * Math.max(0.1, 0.5 + a(i));
+      for (let k = 0; k < 7; k++) {
+        const t = r() * n,
+          f = r.f(480, 900);
+        for (let j = 0, m = r.int(1, 4); j < m; j++) {
+          const at = (t + j * r.f(0.18, 0.5) * S) | 0;
+          ring(x, at, (TAU * f) / S, 0.09 * 0.8 ** j, 0, 4, 0.05 * S);
+          ring(x, at, (TAU * f * 2.4) / S, 0.05 * 0.8 ** j, 0, 3, 0.02 * S);
+        }
+      }
+      return srovnej(-40, sval(x, n));
+    },
     // jedoucí náklaďák: motor na dlouhý převod, pérování a plachta
     jizda: () => {
       const r = rng('jizda'),

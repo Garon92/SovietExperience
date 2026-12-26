@@ -380,7 +380,7 @@ export function vuz(G: Game, o: VolbyPohledu): Zaber | null {
           zni = 1;
           if (['ziguli', 'uaz', 'zil', 'kamaz', 'ural', 'motorova'].includes(o.auto ?? '')) audio.sfx('motor', { vol: 0.4 });
           if (o.auto === 'sane') audio.sfx('bark', { vol: 0.4 });
-          if (['parni', 'vlak', 'obrneny'].includes(o.auto ?? '')) audio.sfx('steam', { vol: 0.5 });
+          if (['parni', 'vlak', 'obrneny', 'kolos'].includes(o.auto ?? '')) audio.sfx('steam', { vol: 0.5 });
         }
         V.g.position.set(X, hazi * 0.6, Zv);
         V.g.rotation.set(Math.sin(X * 0.5) * 0.004 * V.tres, -zat * (kolej ? 0 : 0.018), Math.sin(X * 0.8) * 0.004 * V.tres);

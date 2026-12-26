@@ -116,6 +116,26 @@ export function dalsiKit(H: Dilna): Efekty {
       },
       1
     ],
+    // vzduch z brzd: 0 = zastavení, dlouhý výdech a cvaknutí; 1 = odbrzdění
+    v_syk: [
+      2,
+      -23,
+      (r, v) => {
+        const o = N(v ? 1.1 : 2.4),
+          d = v ? 0.16 : 0.5;
+        sum(o, 0.03, v ? 0.9 : 2.2, r, [HP(1500, 0.6, S), LP(7600, 0.6, S)], t => (1 - E(-t / 0.02)) * E(-t / d), 0.5);
+        sum(o, 0.03, v ? 0.6 : 1.6, r, [BP(620, 1.4, S)], t => (1 - E(-t / 0.03)) * E(-t / (d * 0.7)), 0.3);
+        thud(o, 0, 120, 0.03, 0.3);
+        modes(o, 0.004, 430, METAL, 0.09);
+        if (!v)
+          for (let i = 0; i < 3; i++) {
+            const t = 1.1 + i * 0.32;
+            sum(o, t, 0.2, r, [BP(3100, 0.8, S)], u => E(-u / 0.03), 0.09);
+          }
+        return [filt(o, [LP(7000, 0.6, S)])];
+      },
+      1
+    ],
     // vagon zavrže v oblouku: dřevo skříně a péro
     v_vrz: [
       4,

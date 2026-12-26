@@ -3,8 +3,11 @@ import type { Game } from './game';
 import { S, clamp } from '../core/state';
 import { audio } from '../audio/audio';
 import { AUT } from '../data/auta';
-import { hlasV, upV } from '../data/tuning';
+import { upV } from '../data/tuning';
+import { zahoukej } from './houkani';
+import { kamera } from './vlak-obraz';
 import { VAG_L } from '../data/vagony';
+import { rozmeryVlaku } from '../world/vlak-celek';
 import { jizda } from '../world/pohled-jizda';
 import { jeviste } from '../world/jeviste';
 import { DEF_AUTA } from '../world/auta3d';
@@ -79,7 +82,8 @@ export function zvenku(G: Game, dlouho = DLOUHO): boolean {
     }
     if (!J) return konec();
     const Z = J.z,
-      delka = DEF_AUTA[a.t].w + (a.vag?.length || 0) * (VAG_L + 0.75);
+      [zad, pred] = rozmeryVlaku(a.t, a.vag || [], upV(a)),
+      delka = zad + pred;
     svet = jeviste(G, Z);
     svet.prehod();
     let t = 0;
@@ -95,7 +99,8 @@ export function zvenku(G: Game, dlouho = DLOUHO): boolean {
       const u = clamp((t - 1.2) / (dlouho - 3.5), 0, 1),
         h = u * u * (3 - 2 * u),
         dal = 1.32 + 0.3 * Math.sin(Math.min(1, t / dlouho) * Math.PI),
-        dx = -(delka - 16) * (1 - h) - 3 + 5 * h;
+        dx = pred - DEF_AUTA[a.t].w / 2 - (delka - 16) * (1 - h) - 3 + 5 * h;
+      kamera.celo = h;
       q.p = [q.p[0] + dx, q.p[1] + 0.9 * dal, q.p[2] * dal];
       q.l = [q.l[0] + dx - 4 * (1 - h) + 1.5, q.l[1] + 3.1, q.l[2]];
       q.niz = 0;
@@ -104,14 +109,14 @@ export function zvenku(G: Game, dlouho = DLOUHO): boolean {
       if (t > dlouho) konec();
     };
   });
-  audio.sfx(hlasV(a.up), { vol: 0.35 });
+  zahoukej({ ...a, up: upV(a) }, 0.35);
   return true;
 }
 /** Nová souprava se při prvním odjezdu ukáže celá. */
 export function ukazSoupravu(G: Game) {
   const a = vlakJa();
   if (!a) return;
-  const k = a.t + (a.vag || []).join() + a.up.join();
+  const k = a.t + (a.vag || []).join() + upV(a).join();
   if (a.ukaz === k) return;
   a.ukaz = k;
   setTimeout(() => jedeVlak() && S && zvenku(G, 13), 2600);

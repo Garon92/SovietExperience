@@ -6,7 +6,8 @@ import { mn } from '../core/rod';
 import { hash, rng } from '../core/rng';
 import { ITEMS } from '../data/items';
 import { AUT } from '../data/auta';
-import { hlasV } from '../data/tuning';
+import { upV } from '../data/tuning';
+import { zahoukej } from '../game/houkani';
 import { ZBOZI } from '../data/zbozi';
 import { misto } from '../data/mista';
 import * as D from '../game/doprava';
@@ -296,7 +297,8 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
       const L = odhady(a),
         r = TR.zalozTrasu(G as any, a, x, y, tam, zpet, straz < 0 || straz >= L.length ? nej(L) : straz, K, rid);
       if (r !== 'ok') return ui.toast(r, 'karavana', -1);
-      audio.sfx(AUT[a.t].kudy === 'koleje' ? hlasV(a.up) : AUT[a.t].kudy === 'voda' ? 'horn' : 'klakson');
+      if (AUT[a.t].kudy === 'koleje') zahoukej({ ...a, up: upV(a) }, 0.8);
+      else audio.sfx(AUT[a.t].kudy === 'voda' ? 'horn' : 'klakson');
       ui.toast(`${misto(x)!.cs} – ${misto(y)!.cs}: trasa jede`, 'karavana', 1);
       G.save();
       zavri();

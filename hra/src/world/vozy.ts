@@ -8,6 +8,7 @@ import { AUTA3D, DEF_AUTA } from './auta3d';
 import { vTrati } from './trat-mesta';
 import { poKoleji } from '../data/auta';
 import { ROZTEC, soupravaZa } from './vagony3d';
+import { delkaNavic, strojeVpredu, zaStrojem } from './vlak-celek';
 export interface Vuz {
   id: string;
   t: string;
@@ -69,13 +70,14 @@ export class Vozy {
     return null;
   }
   /** Vozidla po kolejích stojí za sebou na odstavné koleji, to nejbližší výjezdu první. Co se nevejde, stojí za městem. */
-  private kolej(d: { w: number; d: number }): { x: number; z: number; ry: number } | null {
+  private kolej(d: { w: number; d: number }, pred = 0): { x: number; z: number; ry: number } | null {
     const T = this.E.trat!,
       k = T.ven[1] ? 1 : -1,
       konec = k > 0 ? T.ao[0] : T.ao[1];
     let a = k > 0 ? T.ao[1] - 5 : T.ao[0] + 5;
     for (const s of this.L.values())
       if (poKoleji(s.t)) a = Math[k > 0 ? 'min' : 'max'](a, (T.svisle ? s.z : s.x) - k * (DEF_AUTA[s.t].w / 2 + 0.8 + (s.zad || 0)));
+    a -= k * pred;
     const m = a - (k * d.w) / 2;
     if ((m - (k * d.w) / 2 - konec) * k < 0) return null;
     return T.svisle ? { x: T.od, z: m, ry: (-k * Math.PI) / 2 } : { x: m, z: T.od, ry: k > 0 ? 0 : Math.PI };
@@ -101,9 +103,15 @@ export class Vozy {
         return s ? [Math.round(s.x), Math.round(s.z)] : null;
       },
       vjezd: P2 | null = this.E.auto ? [Math.round(this.E.auto.x), Math.round(this.E.auto.z)] : null;
-    for (const v of V) {
-      const k = `${v.t}|${Math.round(v.st / 12)}|${v.up.join()}|${v.vrak || 0}|${v.za || ''}|${Math.round(v.nak * 4)}|${(v.vag || []).join()}`,
-        s = this.L.get(v.id);
+    const klic = (v: Vuz) =>
+      `${v.t}|${Math.round(v.st / 12)}|${v.up.join()}|${v.vrak || 0}|${v.za || ''}|${Math.round(v.nak * 4)}|${(v.vag || []).join()}`;
+    // na koleji stojí vlaky těsně za sebou: když se jeden prodlouží, srovnají se všechny znovu
+    const kol = [...this.L.values()].filter(s => poKoleji(s.t));
+    if (this.E.trat && kol.some(s => V.some(v => v.id === s.id && klic(v) !== s.k))) kol.forEach(pryc);
+    for (const v0 of V) {
+      const k = klic(v0),
+        s = this.L.get(v0.id);
+      let v = v0;
       if (s && s.k === k) continue;
       const d = DEF_AUTA[v.t];
       if (!d) continue;
@@ -130,7 +138,12 @@ export class Vozy {
           naKolej = !!this.E.trat && poKoleji(v.t),
           tahac = v.za ? this.L.get(v.za) : undefined;
         // ne před hráče, to by přes vrak nebylo vidět
-        if (naKolej) p = this.kolej(d);
+        if (naKolej) {
+          const pred = delkaNavic(v.up)[0];
+          p = this.kolej(d, pred);
+          // na krátké koleji zůstanou přípřeže v depu, vlak ale musí být vidět
+          if (!p && pred && (p = this.kolej(d))) v = { ...v, up: v.up.filter(u => !u.startsWith('k:')) };
+        }
         if (tahac) p = this.misto([Math.round(tahac.x), Math.round(tahac.z)], d.w, d.d, me, 12, 4.5);
         if (!p && !naKolej) for (const a of A) if ((p = this.misto([a[0] + r.int(-3, 3), a[1] + r.int(3, 8)], d.w, d.d, me, 26))) break;
         if (!p) continue;
@@ -147,9 +160,11 @@ export class Vozy {
       }
       // za lokomotivou stojí tolik vagonů, kolik se jich na odstavnou kolej vejde
       let zad = 0,
+        cely = true,
         za: string[] = [];
       const T = this.E.trat;
-      if (v.vag?.length && T && poKoleji(v.t)) {
+      const [predL, zadL] = T && poKoleji(v.t) ? delkaNavic(v.up) : [0, 0];
+      if ((v.vag?.length || predL || zadL) && T && poKoleji(v.t)) {
         const kk = T.ven[1] ? 1 : -1,
           stred = T.svisle ? p!.z : p!.x;
         // ta samá kolej může patřit i dalším vlakům, které přijely dřív
@@ -160,14 +175,18 @@ export class Vozy {
             if ((stred - w) * kk > 0) konec = Math[kk > 0 ? 'max' : 'min'](konec, w + (kk * DEF_AUTA[q.t].w) / 2 + kk);
           }
         const n = Math.max(0, Math.floor(((stred - konec) * kk - d.w / 2) / ROZTEC));
-        za = v.vag.slice(0, n);
-        zad = za.length * ROZTEC;
+        za = (v.vag || []).slice(0, n);
+        // postrk je vidět, jen když se za vozy vejde
+        const postrk = zadL && za.length === (v.vag?.length || 0) && (stred - konec) * kk - d.w / 2 > za.length * ROZTEC + zadL + 0.5;
+        zad = za.length * ROZTEC + (postrk ? zadL + 0.5 : 0);
+        cely = !!postrk || !zadL;
         const L0 = lvl;
         cs = s ? cs.filter(i => !(s.csv || []).includes(i)) : cs;
         for (const i of s?.csv || []) if (!this.zabral(i)) L0.solid[i] = L0.low[i] = 0;
         const csv: number[] = [];
-        for (let a = 0; a < zad; a++)
+        for (let a = -Math.ceil(d.w + predL); a < zad; a++)
           for (let b = -1; b <= 1; b++) {
+            if (a < 0 && a >= -d.w) continue;
             const m = Math.round(stred - kk * (d.w / 2 + 0.5 + a)),
               i = T.svisle ? L0.i(Math.floor(p!.x) + b, m) : L0.i(m, Math.floor(p!.z) + b);
             if (cs.includes(i) || csv.includes(i)) continue;
@@ -179,8 +198,11 @@ export class Vozy {
       }
       const g = new GB(hash(v.id));
       g.r = rng(hash(v.id));
-      AUTA3D[v.t](g, rng(hash(v.id) + 1), { st: v.st, up: v.up, vrak: !!v.vrak, nak: v.nak, on: false, bezKoleji: !!this.E.trat });
-      if (za.length) soupravaZa(g, d.w, za, { on: true, up: v.up });
+      if (poKoleji(v.t) && T) {
+        const vz = { st: v.st, up: v.up, vrak: !!v.vrak, nak: v.nak, on: false, bezKoleji: true, s: (hash(v.id) & 1023) + 1 };
+        strojeVpredu(g, v.t, vz);
+        cely ? zaStrojem(g, v.t, za, { ...vz, on: true }) : soupravaZa(g, d.w, za, { on: true, up: v.up });
+      } else AUTA3D[v.t](g, rng(hash(v.id) + 1), { st: v.st, up: v.up, vrak: !!v.vrak, nak: v.nak, on: false, bezKoleji: !!this.E.trat });
       const m = new THREE.Mesh(g.build(), this.mat);
       m.position.set(p!.x, 0, p!.z);
       m.rotation.y = p!.ry;

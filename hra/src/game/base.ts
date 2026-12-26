@@ -18,7 +18,7 @@ import { UI } from './game';
 import { hk, fk } from './klice';
 import { Dvur } from './dvur';
 import { Fight } from './combat';
-import { DRUH } from '../data/nepratele';
+import { DRUH, NAJEMNICI_FOE } from '../data/nepratele';
 import { tuzsi, prizen, storm } from '../core/state';
 import { denVyprav } from './vyprava';
 import { denUmeni } from './umeni';
@@ -98,7 +98,8 @@ import { nalodeni, tikVlak, vystup } from './jizda-vlaku';
 import { krokStani } from './stojan';
 import { denVanice, krokVanice } from './vanice';
 import { jedeVlak, maVagon, naVlaku, vlakJa } from './souprava';
-import { stupen, zivotU } from '../data/tuning';
+import { stupen } from '../data/tuning';
+import { vcas, zivotV } from './sila-vlaku';
 export interface Goal {
   id: string;
   cs: string;
@@ -525,7 +526,7 @@ export class Hra extends Dvur {
   jump(id: string, n: number, sam = false) {
     const me = this.me,
       P: P2[] = naVlaku() ? nalodeni(this, n) : [];
-    if (naVlaku() && (maVagon('radio') || (tma() > 0.5 && stupen(vlakJa()?.up, 'svetla') > 2))) sam = true;
+    if (naVlaku() && (vcas(vlakJa()) || (tma() > 0.5 && (stupen(vlakJa()?.up, 'svetla') > 2 || maVagon('svetlomet'))))) sam = true;
     for (let r = 1; r < 6 && P.length < n; r++)
       for (let a = -r; a <= r; a++)
         for (let b = -r; b <= r; b++)
@@ -544,7 +545,7 @@ export class Hra extends Dvur {
       const u = this.foe(id, g + ':' + i, p, this.units, me.y, 'zly', P.length);
       u.angry = true;
       // kulomet v okně obranného vozu je přivítal už venku
-      if (naVlaku()) u.hp = Math.max(1, Math.round(u.hp * (maVagon('obranny') ? 0.7 : 1) * zivotU(vlakJa()?.up)));
+      if (naVlaku()) u.hp = Math.max(1, Math.round(u.hp * zivotV(vlakJa())));
     });
     this.look2();
     this.fight(sam);
@@ -631,7 +632,7 @@ export class Hra extends Dvur {
   }
   killed(id: string) {
     // místní jméno nevadí: horal je taky lupič nebo marodér a nájemnice je nájemník
-    const d = DRUH[id] || (id === 'najemnice' ? 'najemnik' : id);
+    const d = DRUH[id] || (NAJEMNICI_FOE.has(id) ? 'najemnik' : id);
     vUkolech.zabit(this, id, d);
     // frakce si všímají, koho máš na svědomí
     if (FOES[id]?.fr) povest('f:' + FOES[id].fr, -3);
@@ -1435,7 +1436,7 @@ export class Hra extends Dvur {
     if (kam && jeTreba(this) && !hori(this)) this.ui.toast('Kamna vyhasla. Chybí dřevo nebo uhlí', 'fire', -1);
     this.sleeping = false;
     S.nrg = clamp(S.nrg + (naspal + zbyva) * (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1), 0, 100);
-    if (safe) S.hp = clamp(S.hp + maxHp() * (0.16 + lek * 0.2) * (darPodz('klaster') ? 1.5 : 1), 0, maxHp());
+    if (safe) S.hp = clamp(S.hp + maxHp() * (0.16 + lek * 0.2) * (darPodz('klaster') ? 1.5 : 1) * (maVagon('lazne') ? 1.25 : 1), 0, maxHp());
     const ut = zUtulna(this);
     if (ut && naspal + zbyva >= 4) dejUc('doma', 960, ut);
     this.lock = false;
@@ -1546,6 +1547,11 @@ export class Hra extends Dvur {
     denVysilani(this, N);
     denVztahu(this);
     // ve spacím voze se vyspí každý
+    if (maVagon('sklenik')) {
+      get('okurky', 2);
+      get('brambory', 2);
+    }
+    if (maVagon('lazne')) for (const q of S.parta) q.mood = Math.min(3, q.mood + 0.4);
     if (maVagon('spaci')) for (const q of S.parta) q.mood = Math.min(3, q.mood + 0.4 + (stupen(vlakJa()?.up, 'kamna') > 2 ? 0.3 : 0));
     // co se přes noc změnilo, je ráno z okna vidět
     if (jineObdobi(this.city) && this.floor) this.prekresli();

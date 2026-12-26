@@ -8,7 +8,8 @@ import { naUseku, opravenaZ, zastM } from './zastavky';
 import { panD } from './pani';
 import { naVlaku, vlakJa } from './souprava';
 import type { P2 } from '../world/level';
-import { hlasV, houkU, stupen } from '../data/tuning';
+import { houkU, stupen, upV } from '../data/tuning';
+import { zahoukej as houkni } from './houkani';
 
 /** Kolik minut předem jsou slyšet. */
 const PREDEM = 25;
@@ -37,7 +38,7 @@ export function zahoukej(G: Hra): boolean {
   houklV = performance.now();
   const a = vlakJa(),
     n = stupen(a?.up, 'pistala');
-  audio.sfx(hlasV(a?.up), { vol: 0.8 });
+  if (a) houkni({ ...a, up: upV(a) }, 0.8);
   if (n && uNej() && !S.vst!.p) {
     S.vst!.p = 1;
     S.vst!.v += houkU(a!.up) * 60;

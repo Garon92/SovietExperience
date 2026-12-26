@@ -274,6 +274,25 @@ export const AUTA: AutoD[] = [
     lidi: 3
   }),
   A({
+    id: 'kolos',
+    cs: 'Kolos',
+    ic: 'tank',
+    cena: 260000,
+    bedny: 420,
+    km: 760,
+    pali: ['ropa', 19],
+    mist: 34,
+    snih: 1,
+    bahno: 1,
+    kudy: 'koleje',
+    teplo: 32,
+    t: 'Dva pancéřové díly a věže. Utáhne dvanáct vagonů, na rozbité trati skoro nezpomalí a nikdo si na něj netroufne.',
+    od: 9,
+    // neprodává se: staví se doma jako obrněný vlak
+    rozbita: 0.75,
+    lidi: 4
+  }),
+  A({
     id: 'lod',
     cs: 'Loď',
     ic: 'lod',

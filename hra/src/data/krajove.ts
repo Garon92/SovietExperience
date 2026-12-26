@@ -180,6 +180,14 @@ export const DILA: Dilo[] = [
     p: 'Uralský plát, tulské hlavně, podvozky z Volhy. Takový nikdo nezastaví.'
   },
   {
+    t: 'kolos',
+    v: 'k_ural',
+    cs: 'Kolos',
+    kos: n('podvozek:6 ocel:80'),
+    dil: n('plat:26 hlaven:4 motor:8 trafo:3 titan:16 kabel:40'),
+    p: 'Dvě lokomotivy v jednom pancíři. Větší stroj po kolejích nejezdí.'
+  },
+  {
     t: 'an2',
     v: 'k_ukraj',
     cs: 'Letadlo',

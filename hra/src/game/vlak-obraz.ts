@@ -6,7 +6,9 @@ import { audio } from '../audio/audio';
 import { hash } from '../core/rng';
 import { RYCHLOST, VlakVen } from '../world/jizda-vlaku';
 import { AUT } from '../data/auta';
-import { rychlU, stupen, upV } from '../data/tuning';
+import { lokV, rychlU, stupen, upV } from '../data/tuning';
+import { MUSTEK, VAG_L } from '../data/vagony';
+import { VLAK_X } from '../world/souprava';
 import { vezeCo } from './doprava';
 import { jedeVlak, naVlaku, vlakJa } from './souprava';
 import { naladaVenku, tma } from './nebe';
@@ -16,6 +18,8 @@ let V: VlakVen | null = null,
   T = 0,
   klap = 0;
 export const vlakVen = () => V;
+/** Při pohledu zvenku: jak blízko je kamera ke stroji (0 = u posledního vozu). */
+export const kamera = { celo: 1 };
 export function zrusObraz() {
   audio.vlak(null);
   V?.dispose();
@@ -64,7 +68,27 @@ export function tikObraz(G: Game, dt: number, chce: number) {
   if (!G.e.reziser && !G.e.lamps.includes(v.lampy[0])) G.e.lamps = [...G.e.lamps, ...v.lampy];
   const a = vlakJa()!,
     odpr = stupen(a.up, 'odpr');
-  audio.vlak({ t: a.t, v: v.v / RYCHLOST, stroj: stupen(a.up, 'stroj'), odpr, venku: !!G.e.reziser });
+  const vag = a.vag || [],
+    { vpredu, vzadu } = lokV(upV(a)),
+    up = a.up || [];
+  audio.vlak({
+    t: a.t,
+    v: v.v / RYCHLOST,
+    stroj: stupen(up, 'stroj'),
+    odpr,
+    vpredu,
+    vzadu,
+    vag,
+    kde: Math.floor((G.me.px - VLAK_X) / (VAG_L + MUSTEK)),
+    pancir: stupen(up, 'pancir'),
+    opan: stupen(up, 'opan'),
+    zbrane: Math.max(stupen(up, 'ostr'), stupen(up, 'kulomet')),
+    kamna: stupen(up, 'kamna'),
+    retezy: up.includes('c:retezy'),
+    ojety: clamp((70 - a.st) / 60, 0, 1),
+    venku: !!G.e.reziser,
+    celo: kamera.celo
+  });
   // kola na spojích: čím rychleji, tím častěji
   if (v.v > 0.6 && (klap -= v.v * dt) <= 0) {
     klap = 12.5;

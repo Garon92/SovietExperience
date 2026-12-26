@@ -44,6 +44,7 @@ export interface AutoOpt extends PropOpt {
   /** vrak: bez kol, vybité sklo, otevřená kapota */ vrak?: boolean;
   /** kolik je naloženo 0–1: bedny a pytle na korbě, na střeše, ve vagonu */ nak?: number;
   /** vlak si kreslí i kousek koleje; true = koleje už na místě jsou */ bezKoleji?: boolean;
+  /** jen samotná lokomotiva bez pevných vagonů: přípřež nebo postrk */ jen?: boolean;
 }
 
 // ═════════════ stavebnice ═════════════
@@ -51,7 +52,7 @@ export interface AutoOpt extends PropOpt {
 export const GUMA = -0.002,
   DREVO = -0.004,
   PLACHTA = -0.006,
-  KOV = -0.32,
+  KOV = -0.21,
   SKLO = -0.92;
 export const TM = '#1b1917',
   GUM = '#242220',
@@ -812,12 +813,16 @@ export function skrys(g: GB, x: number, y: number, z: number, w: number, h: numb
   });
 }
 /** Navařený plech s nýty; pr = průzor [u0, v0, u1, v1] v poměru k plechu. Rohy zvenku proti směru hodin. */
-export function pancir(g: GB, a: number[], q: Stav, o: { pr?: number[]; c?: Cl; t?: number; ny?: number } = {}) {
+export function pancir(g: GB, a: number[], q: Stav, o: { pr?: number[]; c?: CF; t?: number; ny?: number } = {}) {
   const P = B3(a),
     n = nrm(crs(sub(P[1], P[0]), sub(P[3], P[0]))),
-    c = lak(o.c ?? '#76756f', q, { k: 1.25, bl: 0.3, f: 3.2, s: a[0] * 2 }),
+    // nátěr soupravy jde přes pláty plynule, každý plát je jen o chlup jiný
+    ton = 0.88 + 0.24 * nz(a[0] * 3.1, a[1] * 2.7, a[2] * 1.9),
+    fce = typeof o.c === 'function' ? o.c : null,
+    c = fce ? (p: V3) => dk(bar(fce, p), ton) : lak((o.c as Cl) ?? '#76756f', q, { k: 1.25, bl: 0.3, f: 3.2, s: a[0] * 2 }),
+    deli = (A: V3, B: V3) => (fce ? Math.max(2, Math.ceil(Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]) / 0.42)) : 2),
     M = (u: number, v: number, d: number): V3 => add([0, 1, 2].map(i => lp(lp(P[0][i], P[1][i], u), lp(P[3][i], P[2][i], u), v)) as V3, n, d);
-  plech(g, a, o.t ?? 0.02, c, { nu: 2, nv: 2, e: KOV * 0.6 });
+  plech(g, a, o.t ?? 0.02, c, { nu: deli(P[0], P[1]), nv: deli(P[0], P[3]), e: KOV * 0.14 });
   if (o.pr) {
     const [u0, v0, u1, v1] = o.pr,
       R = [M(u0, v0, 0.004), M(u1, v0, 0.004), M(u1, v1, 0.004), M(u0, v1, 0.004)];
@@ -834,7 +839,7 @@ export function pancir(g: GB, a: number[], q: Stav, o: { pr?: number[]; c?: Cl; 
       dk(K, 0.8),
       K,
       K,
-      KOV * 0.6
+      KOV * 0.2
     );
   }
   const m = o.ny ?? 3;
@@ -864,7 +869,7 @@ export function pancir(g: GB, a: number[], q: Stav, o: { pr?: number[]; c?: Cl; 
           [-1, -1]
         ]
       ])
-        t3(g, S, F(A[0], A[1]), F(B[0], B[1]), '#a09a8c', '#5b564d', '#5b564d', KOV);
+        t3(g, S, F(A[0], A[1]), F(B[0], B[1]), '#7d786c', '#3c3933', '#3c3933', KOV * 0.7);
     }
 }
 /** Válcová nádrž s pásy: osa podél X (nebo Z), střed v x,y,z. */
@@ -1215,7 +1220,7 @@ export const rotX = (g: GB, x: number, y: number, z: number, P: number[], c: CF,
 /** Železniční kolo s okolkem v rovině XY, líc k +Z: lou = počet loukotí (0 = plné), prot = protizávaží. */
 export function zelkolo(g: GB, R: number, c: CF, o: { lou?: number; prot?: number; seg?: number } = {}) {
   const seg = o.seg ?? 16,
-    bila = '#b9b3a4';
+    bila = '#77726a';
   g.push().rx(PI / 2);
   rot(
     g,

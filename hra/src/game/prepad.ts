@@ -9,6 +9,7 @@ import { AUT } from '../data/auta';
 import { Cesta, naOcich } from './doprava';
 import { poRuce } from './obchod';
 import { ranaU, stupen } from '../data/tuning';
+import { kolikV, prorazV, skodaV } from './sila-vlaku';
 import { mytoV } from './vliv';
 import { sezona } from '../world/sezona';
 import type { Vol, Fx } from '../data/events';
@@ -112,18 +113,7 @@ export function prepadeni(G: Hra, c: Cesta): { s: any; k: any } {
     lod = kudy !== 'silnice',
     [kdo, [a, b], vety] = lod ? [JINDE[kudy][0], [2, 4], JINDE[kudy][1]] : R.pick(KDO[kr] || KDO.stred),
     zvire = kdo === 'vlk' || kdo === 'medved',
-    n =
-      kdo === 'medved'
-        ? 1
-        : clamp(
-            Math.round(
-              (R.int(a, b) + (S.parta.length > 1 ? 1 : 0)) *
-                (c.auto?.vag?.includes('obranny') ? 0.67 : 1) *
-                (stupen(c.auto?.up, 'pancir') > 2 ? 0.8 : 1)
-            ),
-            1,
-            6
-          ),
+    n = kdo === 'medved' ? 1 : clamp(Math.round((R.int(a, b) + (S.parta.length > 1 ? 1 : 0)) * (kudy === 'koleje' ? kolikV(c.auto) : 1)), 1, 6),
     naraz = NARAZ[c.auto && NARAZ[c.auto.t] ? c.auto.t : kudy],
     mt = (t: string) => (n === 1 && SAM[t]) || t,
     cena = naOcich(c.auto),
@@ -131,7 +121,7 @@ export function prepadeni(G: Hra, c: Cesta): { s: any; k: any } {
     boj: [string, number] = [kdo, n],
     ub = (k: number) => () => {
       if (!c.auto) return;
-      c.auto.st = clamp(c.auto.st - k * ranaU(c.auto.up), 3, 100);
+      c.auto.st = clamp(c.auto.st - k * ranaU(c.auto.up) * skodaV(c.auto), 3, 100);
       return `${AUT[c.auto.t].cs} ${Math.round(c.auto.st)} %`;
     },
     o: Vol[] = [];
@@ -140,7 +130,7 @@ export function prepadeni(G: Hra, c: Cesta): { s: any; k: any } {
       cs: lod ? 'Plný výkon' : mt('Projet je'),
       ic: 'volant',
       // klín na čele odhodí kládu i s tím, kdo ji tam dal
-      p: Math.min(95, Math.round(38 + S.dov.riz * 0.45 + [0, 0, 22, 30][stupen(c.auto.up, 'pluh')])),
+      p: Math.min(95, Math.round(38 + S.dov.riz * 0.45 + prorazV(c.auto))),
       ok: F(mt(naraz[0]), { fce: ub(4), xp: 25 }),
       no: F(mt(naraz[1]), { fce: ub(18), boj })
     } as Vol);

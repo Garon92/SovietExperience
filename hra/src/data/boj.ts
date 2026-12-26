@@ -23,14 +23,21 @@ export const SKILL: Record<string, { cs: string; ic: string; ap: number; cd: num
   hudebnik: { cs: 'Falešný tón', ic: 'music', ap: 3, cd: 4, t: 'Všem soupeřům spadne morálka.' }
 };
 /** Čím je který soupeř jiný. Hráč to vidí na jeho kartě od první chvíle, ať na to může myslet. */
-export type Trik = 'skok' | 'svetlo' | 'kapsar' | 'bok' | 'nabiji' | 'zada';
+export type Trik = 'skok' | 'svetlo' | 'kapsar' | 'bok' | 'nabiji' | 'zada' | 'namesic' | 'zare' | 'buseni';
 export const TRIKY: Record<Trik, { cs: string; ic: string; t: string }> = {
   skok: { cs: 'Skáče', ic: 'wolf', t: 'Přikrčí se a příští tah skočí tam, kde teď stojíš. Uhni a zůstane ležet.' },
   svetlo: { cs: 'Bojí se světla', ic: 'bulb', t: 'S rozsvícenou baterkou má o tři akce míň a hůř trefí.' },
   kapsar: { cs: 'Kapsář', ic: 'hand', t: 'Když tě trefí, může ti něco sebrat a utéct s tím. Dostaň ho a máš to zpátky.' },
   bok: { cs: 'Obchází kryt', ic: 'walk', t: 'Schovaného tě nenechá: přejde tam, odkud na tebe vidí.' },
   nabiji: { cs: 'Musí nabíjet', ic: 'ammo', t: 'Po pěti ranách přebíjí a přijde o půlku tahu.' },
-  zada: { cs: 'Plech jen zepředu', ic: 'shield', t: 'Zezadu ho pancíř skoro nechrání. Ať se bije s parťákem, a obejdi ho.' }
+  zada: { cs: 'Plech jen zepředu', ic: 'shield', t: 'Zezadu ho pancíř skoro nechrání. Ať se bije s parťákem, a obejdi ho.' },
+  namesic: {
+    cs: 'Je náměsíčný',
+    ic: 'sleep',
+    t: 'Dokud se ho nikdo nedotkne, spí. Rána ho probudí a pak má o tři akce víc. Nech si ho nakonec, nebo ho nech být.'
+  },
+  zare: { cs: 'Oslňuje', ic: 'tv', t: 'Tvář se mu rozzáří a kdo na něj vidí, další tah skoro netrefí. Schovej se, nebo ho včas trefi do hlavy.' },
+  buseni: { cs: 'Svolává dům', ic: 'wrench', t: 'Buší do topení a sousedi přijdou za ním. Trefi ho do rukou a zmlkne.' }
 };
 export const TRIK: Record<string, Trik> = {
   vlk: 'skok',
@@ -51,7 +58,10 @@ export const TRIK: Record<string, Trik> = {
   ostraha: 'nabiji',
   kulometcik: 'nabiji',
   basmac: 'nabiji',
-  plechovy: 'zada'
+  plechovy: 'zada',
+  spac: 'namesic',
+  hlasatel: 'zare',
+  topenar: 'buseni'
 };
 /** Domovní řád silného soupeře: co zakřičí, jak se toho dá využít. Kdo ho pochopí, má souboj napůl vyhraný. */
 export interface Rad {

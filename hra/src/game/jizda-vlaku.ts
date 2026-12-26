@@ -1,6 +1,7 @@
 // Nastoupit, jet a vystoupit: vlak je po celou cestu domov, ve kterém se dá spát, vařit i bojovat.
 import type { Hra } from './base';
-import { hlasV } from '../data/tuning';
+import { upV } from '../data/tuning';
+import { zahoukej } from './houkani';
 import type { P2 } from '../world/level';
 import { S, add, clamp, dayN, mk, stat } from '../core/state';
 import { cvic } from './vyvoj';
@@ -174,7 +175,7 @@ export function rozjed(G: Hra, c: Cesta): string {
   };
   delete a.dal;
   delete S.vst;
-  audio.sfx(hlasV(a.up), { vol: 0.5 });
+  zahoukej({ ...a, up: upV(a) }, 0.5);
   audio.sfx('steam', { vol: 0.3 });
   G.ui.hud();
   G.save();

@@ -16,6 +16,7 @@ import { DEF_AUTA, AUTA3D, SVETLA_AUTA } from './auta3d';
 import { DEF_VNITREK, VNITREK, SVETLA_VNITREK } from './props-vnitrek';
 import { DEF_VENKU, VENKU, SVETLA_VENKU } from './props-venku';
 import { DEF_TRAT, TRATNI, SVETLA_TRAT } from './props-trat';
+import { DEF_VLAK, SVETLA_VLAK, VLAKOVE } from './props-vlak';
 import { DEF_ZAST, SVETLA_ZAST, ZASTAVKOVE } from './props-zast';
 import { DEF_SNIH, SNEHOVE, SVETLA_SNIH } from './props-snih';
 import { DEF_PODZ, PODZEMNI, SVETLA_PODZ } from './props-podzemi';
@@ -120,7 +121,7 @@ export const PROPS = {
   popelnice: { w: 1, d: 1, h: 0.95, solid: true, box: 'odpad', cs: 'Popelnice' },
   // ——— vozidla jako kulisa ———
   ...(DEF_AUTA as Record<
-    'kolo' | 'ural' | 'ziguli' | 'uaz' | 'zil' | 'kamaz' | 'drezina' | 'motorova' | 'parni' | 'vlak' | 'obrneny' | 'an2',
+    'kolo' | 'ural' | 'ziguli' | 'uaz' | 'zil' | 'kamaz' | 'drezina' | 'motorova' | 'parni' | 'vlak' | 'obrneny' | 'kolos' | 'an2',
     PropDef
   >),
   ...DEF_VNITREK,
@@ -129,6 +130,7 @@ export const PROPS = {
   ...DEF_DVORY,
   ...DEF_VENKU,
   ...DEF_TRAT,
+  ...DEF_VLAK,
   ...DEF_ZAST,
   ...DEF_SNIH,
   ...DEF_PODZ,
@@ -158,6 +160,7 @@ export const LIGHTS: Partial<Record<PropKind, { color: number; int: number; dist
   ...SVETLA_DVORY,
   ...SVETLA_VENKU,
   ...SVETLA_TRAT,
+  ...SVETLA_VLAK,
   ...SVETLA_ZAST,
   ...SVETLA_SNIH,
   ...SVETLA_PODZ,
@@ -216,6 +219,7 @@ const KRESLI = {
   ...HLASOVE,
   ...DOMOVNI,
   ...TRATNI,
+  ...VLAKOVE,
   ...ZASTAVKOVE,
   ...SNEHOVE,
   ...PODZEMNI,

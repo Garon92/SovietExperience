@@ -104,7 +104,7 @@ import { platny } from './domov';
 import { dejUc, ucTik, zrusUc } from './ucinky';
 import { hod } from '../core/stesti';
 import { RADY } from '../data/boj';
-import { KRAJANE, DRUH } from '../data/nepratele';
+import { KRAJANE, DRUH, POVAHY } from '../data/nepratele';
 import { panUvod, ppmVeze, naladaVeze, tikVez, vezTed, vstupVez } from './moskva-vez';
 import { tikUlice } from './moskva-ulice';
 import { tikVystava, usadVystavu } from './moskva-vystava';
@@ -1162,6 +1162,13 @@ export class Game {
     for (const [f, w] of L) W[f] = w * 1.5;
     return r.w(W);
   }
+  /** Který z nájemníků to je: v lepších domech jsou všichni stejní, v horších má každý svoje. */
+  sousedKdo(id: string, klic: string, D = neb(this.c)): string {
+    if (id !== 'najemnik' && id !== 'najemnice') return id;
+    const W: Record<string, number> = { [id]: 7 };
+    for (const [f, w, od, za] of POVAHY) if (D >= od && za.includes(id)) W[f] = w * (1 + Math.min(4, D - od) * 0.45);
+    return rng(hash(klic + this.c.seed + 'povaha')).w(W);
+  }
   // ——— přechody ———
   async dim(to: number, ms = 160) {
     const F = this.e.fade;
@@ -1394,9 +1401,13 @@ export class Game {
       if (P) postavPartu(this as any, P, (id, i) => F1(id, i, 'bloudi', undefined, P.n));
       else if (o === 'najemnik' || o === 'najemnice' || o === 'dva') {
         const ks = o === 'dva' ? ['najemnik', 'najemnice'] : [o];
-        ks.forEach((q, i) => {
-          const s = F.seats.filter(s => F.room(s.x, s.z)?.flat === fl.n && s.tv)[i];
-          if (s && r.ch(0.75) && !c.dead[k + ':' + i]) {
+        // ve vlastním vchodě jsou jen ti obyčejní
+        const doma = b === c.base.b && sec === c.base.sec;
+        ks.forEach((q0, i) => {
+          const q = doma ? q0 : this.sousedKdo(q0, k + i),
+            s =
+              q !== 'najemnik' && q !== 'najemnice' && q !== 'hlasatel' ? undefined : F.seats.filter(s => F.room(s.x, s.z)?.flat === fl.n && s.tv)[i];
+          if (r.ch(0.75) && s && !c.dead[k + ':' + i]) {
             const u = F1(q, i, 'sedi', [s.x, s.z], ks.length)!;
             u.px = s.x + 0.5;
             u.ry = u.tr = s.ry;

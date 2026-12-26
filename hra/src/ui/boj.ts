@@ -47,7 +47,9 @@ export const prepinacRozkazu = (popis = false) =>
 const CHYSTA: Record<string, [string, string, string]> = {
   hod: ['granat', 'Bude házet', 'Uhni z červeného kruhu.'],
   mir: ['target', 'Míří', 'Schovej se mu z dohledu.'],
-  skok: ['wolf', 'Skočí', 'Odejdi z červeného kruhu. Když tě mine, zůstane ležet.']
+  skok: ['wolf', 'Skočí', 'Odejdi z červeného kruhu. Když tě mine, zůstane ležet.'],
+  zare: ['tv', 'Oslní tě', 'Schovej se mu z dohledu, nebo ho trefi do hlavy.'],
+  buseni: ['wrench', 'Svolá sousedy', 'Trefi ho do rukou nebo ho dostaň dřív, než dobuší.']
 };
 /** Účinky, řád a slabina jako malé štítky. */
 const stitky = (ui: Ui, u: Unit) => {

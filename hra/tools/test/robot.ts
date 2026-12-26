@@ -884,8 +884,10 @@ async function dum(e: any) {
     if (G.mode !== 'volno' || !G.floor) break;
     await potreby();
     rust();
-    const F = G.floor,
-      horni = !F.up,
+    // při potřebách mohl robot z domu vyjít
+    const F = G.floor;
+    if (!F) break;
+    const horni = !F.up,
       silny = S.lvl >= 4 + c.danger || styl === 'rvac';
     if (NEJDU() || kg() > maxKg() * 0.97 || horni) break;
     // nejvyšší patro patří domovníkovi: tam se chodí, až na to je

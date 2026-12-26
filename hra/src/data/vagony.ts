@@ -36,8 +36,8 @@ export const VAGONY: VagonD[] = [
     cena: 1100,
     t: 'Kamna, dvě lůžka a stůl. Základ, bez kterého se ve vlaku bydlet nedá.',
     r: 'w_sluzba',
-    max: 1,
-    b: ['#4a5a3c', '#8a7a3c'],
+    max: 2,
+    b: ['#4c4a3a', '#7d7252'],
     okna: [2, 3, 6, 9, 10],
     bedny: 8,
     st: { kamna: 1 },
@@ -66,8 +66,8 @@ export const VAGONY: VagonD[] = [
     cena: 3200,
     t: 'Šest lůžek. Parta se vyspí a lidi v ní mají lepší náladu.',
     r: 'w_spaci',
-    max: 2,
-    b: ['#2f4a3a', '#c9a24a'],
+    max: 4,
+    b: ['#3b463e', '#7f7658'],
     okna: [1, 3, 5, 7, 9, 11],
     luzka: 6,
     utul: 2,
@@ -97,7 +97,7 @@ export const VAGONY: VagonD[] = [
     t: 'Kuchyň a prostřené stoly. Jídlo uvařené ve vlaku zasytí víc.',
     r: 'w_jidelna',
     max: 1,
-    b: ['#5a2f2a', '#d8b46a'],
+    b: ['#4d3a33', '#8a7a5a'],
     okna: [4, 6, 8, 10],
     st: { kuchyn: 1 },
     utul: 3,
@@ -126,7 +126,7 @@ export const VAGONY: VagonD[] = [
     t: 'Ponk a šicí stroj. Všechno, co umíš vyrobit doma, vyrobíš i na trati.',
     r: 'w_dilna',
     max: 1,
-    b: ['#3d4650', '#b8782e'],
+    b: ['#474d50', '#80623c'],
     okna: [5, 6, 9],
     st: { ponk: 2, sici: 1 },
     veci: [
@@ -149,8 +149,8 @@ export const VAGONY: VagonD[] = [
     cena: 1800,
     t: 'O šedesát beden víc nákladu.',
     r: 'w_naklad',
-    max: 3,
-    b: ['#6a3a2a', '#54301f'],
+    max: 12,
+    b: ['#5a4033', '#7a6a50'],
     okna: [],
     bedny: 60,
     veci: [
@@ -176,7 +176,7 @@ export const VAGONY: VagonD[] = [
     t: 'Vysílačka slyší celou trať. O přepadení víš předem a začínáš boj první.',
     r: 'w_radio',
     max: 1,
-    b: ['#34424a', '#7a9aa4'],
+    b: ['#3e484b', '#7d8685'],
     okna: [4, 5, 8, 9],
     st: { vysilacka: 1 },
     veci: [
@@ -201,7 +201,7 @@ export const VAGONY: VagonD[] = [
     t: 'Lékárnička a lůžka pro raněné. Spánek tu vrátí o hodně víc zdraví.',
     r: 'w_lekar',
     max: 1,
-    b: ['#c8c6b8', '#a3301c'],
+    b: ['#7d7d70', '#7a3a2c'],
     okna: [3, 6, 9],
     st: { lekar: 2 },
     luzka: 2,
@@ -222,10 +222,10 @@ export const VAGONY: VagonD[] = [
     cs: 'Obranný vůz',
     ic: 'tank',
     cena: 8500,
-    t: 'Plechy a kulomet v okně. Kdo vlak přepadne, přijde jich o třetinu míň a pocuchaní.',
+    t: 'Bunkr na kolech. Lupičů přijde o třetinu míň a pocuchaní.',
     r: 'w_zbroj',
-    max: 1,
-    b: ['#3a3f38', '#22251f'],
+    max: 3,
+    b: ['#454a41', '#7d7a66'],
     okna: [3, 8],
     luzka: 1,
     veci: [
@@ -241,14 +241,222 @@ export const VAGONY: VagonD[] = [
     ]
   },
   {
+    id: 'kasarna',
+    cs: 'Kasárenský vůz',
+    ic: 'sleep',
+    cena: 2600,
+    t: 'Palandy až ke stropu a střílny mezi nimi. Lupičů přijde o desetinu míň.',
+    r: 'w_kasarna',
+    max: 3,
+    b: ['#45483a', '#7d7252'],
+    okna: [3, 7],
+    luzka: 10,
+    veci: [
+      ['palanda_voj', 0, 0],
+      ['palanda_voj', 2, 0],
+      ['palanda_voj', 4, 0],
+      ['palanda_voj', 6, 0],
+      ['palanda_voj', 8, 0],
+      ['stojan_zbrani', 10, 0],
+      ['kamna_plech', 1, 0, 0, 1],
+      ['bedna', 5, 0],
+      ['skrinky', 0, 3, Z],
+      ['stul_dlouhy', 5, 3, Z],
+      ['lampa', 11, 3, Z, 1]
+    ]
+  },
+  {
+    id: 'cisterna',
+    cs: 'Cisterna',
+    ic: 'fuel',
+    cena: 4200,
+    t: 'Palivo z velkého. Vlak spálí o 12 % míň.',
+    r: 'w_cisterna',
+    max: 3,
+    b: ['#3f4140', '#8a6a48'],
+    okna: [],
+    veci: [
+      ['nadrz_vuz', 0, 0],
+      ['nadrz_vuz', 4, 0],
+      ['nadrz_vuz', 8, 0],
+      ['p_ventil', 3, 3, Z],
+      ['barel', 7, 3, Z],
+      ['barel', 8, 3, Z],
+      ['lampa', 11, 3, Z, 1]
+    ]
+  },
+  {
+    id: 'elektrarna',
+    cs: 'Elektrárna',
+    ic: 'bulb',
+    cena: 11000,
+    t: 'Proud pro celý vlak. V noci ho přepadnou o 15 % míň a je v něm o 10 stupňů tepleji.',
+    r: 'w_elektro',
+    max: 1,
+    b: ['#43474a', '#8f7a3e'],
+    okna: [4, 9],
+    veci: [
+      ['p_agregat', 0, 0, 0, 1],
+      ['ventilator', 3, 0, 0, 1],
+      ['p_agregat', 5, 0, 0, 1],
+      ['rozvodna', 8, 0, 0, 1],
+      ['rozvadec', 11, 0],
+      ['barel', 0, 3, Z],
+      ['barel', 1, 3, Z],
+      ['skrinky', 7, 3, Z],
+      ['lampa', 11, 3, Z, 1]
+    ]
+  },
+  {
+    id: 'sklenik',
+    cs: 'Skleník',
+    ic: 'plant',
+    cena: 7400,
+    t: 'Pod sklem roste, i když venku mrzne. Každé ráno čerstvá zelenina.',
+    r: 'w_sklenik',
+    max: 2,
+    b: ['#3c4338', '#7c8060'],
+    okna: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    veci: [
+      ['truhlik_rajce', 0, 0],
+      ['sazenice', 2, 0, 0, 1],
+      ['vana_zahradka', 4, 0],
+      ['truhlik_rajce', 6, 0],
+      ['sazenice', 8, 0, 0, 1],
+      ['truhlik_rajce', 10, 0],
+      ['vana_zahradka', 1, 3, Z],
+      ['citronik', 4, 3, Z],
+      ['vana_zahradka', 7, 3, Z],
+      ['kybliky', 10, 3, Z]
+    ]
+  },
+  {
+    id: 'lazne',
+    cs: 'Umývárna',
+    ic: 'water',
+    cena: 5200,
+    t: 'Horká voda a pára. Parta má lepší náladu a rány se líp hojí.',
+    r: 'w_lazen',
+    max: 1,
+    b: ['#4a4038', '#7a7a6a'],
+    okna: [4, 8],
+    veci: [
+      ['kamna_plech', 0, 0, 0, 1],
+      ['kotel_kuchyn', 1, 0, 0, 1],
+      ['vana', 2, 0],
+      ['vana', 5, 0],
+      ['umyvadlo', 7, 0],
+      ['umyvadlo', 8, 0],
+      ['pracka', 9, 0],
+      ['zachod', 11, 0],
+      ['susak', 2, 3, Z],
+      ['lavicka', 6, 3, Z],
+      ['lampa', 11, 3, Z, 1]
+    ]
+  },
+  {
+    id: 'velitelsky',
+    cs: 'Velitelský vůz',
+    ic: 'map',
+    cena: 18000,
+    t: 'Z kupole je vidět daleko. Boj začínáš první a zátarasy se líp prorážejí.',
+    r: 'w_velitel',
+    max: 1,
+    b: ['#3d4238', '#8a7f5e'],
+    okna: [3, 8],
+    veci: [
+      ['mapa_stena', 0, 0],
+      ['psaci_stul', 3, 0],
+      ['kreslo', 5, 0],
+      ['periskop', 6, 0],
+      ['salovy_pocitac', 7, 0, 0, 1],
+      ['kartoteka', 9, 0],
+      ['telefon', 10, 0],
+      ['trezor', 11, 0],
+      ['kober_zem', 4, 1],
+      ['lampa', 0, 3, Z, 1],
+      ['kufry', 8, 3, Z]
+    ]
+  },
+  {
+    id: 'svetlomet',
+    cs: 'Světlometný vůz',
+    ic: 'flare',
+    cena: 9800,
+    t: 'Dva protiletadlové světlomety. V noci vlak přepadnou o pětinu míň.',
+    r: 'w_svetlo',
+    max: 2,
+    b: ['#40453f', '#8a8468'],
+    okna: [2, 9],
+    veci: [
+      ['p_agregat', 0, 0, 0, 1],
+      ['rozvadec', 3, 0],
+      ['reflektor_maly', 4, 0],
+      ['reflektor_maly', 5, 0],
+      ['regal_dily', 6, 0],
+      ['bedna', 8, 0],
+      ['palanda', 9, 0],
+      ['bedna', 1, 3, Z],
+      ['lampa', 11, 3, Z, 1]
+    ]
+  },
+  {
+    id: 'jerabovy',
+    cs: 'Opravárenský vůz',
+    ic: 'wrench',
+    cena: 14500,
+    t: 'Jeřáb, kolejnice a pražce. Oprava trati stojí o třetinu míň.',
+    r: 'w_jerab',
+    max: 1,
+    b: ['#474641', '#8c6a3a'],
+    okna: [5],
+    bedny: 20,
+    veci: [
+      ['kolejnice', 0, 0],
+      ['kolejnice', 2, 0],
+      ['regal_dily', 4, 0],
+      ['ponk', 6, 0],
+      ['regal_dily', 8, 0],
+      ['barel', 10, 0],
+      ['bedna', 11, 0],
+      ['kolejnice', 3, 3, Z],
+      ['lampa', 11, 3, Z, 1]
+    ]
+  },
+  {
+    id: 'delovy',
+    cs: 'Dělový vůz',
+    ic: 'hlaven',
+    cena: 32000,
+    t: 'Dělo v otočné věži. Lupičů přijde o čtvrtinu míň a zátaras rozstřílí.',
+    r: 'w_delo',
+    max: 3,
+    b: ['#42463f', '#7f7b66'],
+    okna: [],
+    veci: [
+      ['vez_kos', 5, 0, 0, 1],
+      ['bedna_munice', 0, 0],
+      ['bedna_munice', 1, 0],
+      ['bedna_munice', 2, 0],
+      ['stojan_zbrani', 3, 0],
+      ['bedna_munice', 8, 0],
+      ['bedna_munice', 9, 0],
+      ['zbrojnice', 10, 0],
+      ['rozvadec', 11, 0],
+      ['bedna_munice', 2, 3, Z],
+      ['pytle', 9, 3, Z],
+      ['lampa', 0, 3, Z, 1]
+    ]
+  },
+  {
     id: 'salonni',
     cs: 'Salonní vůz',
     ic: 'crown',
     cena: 24000,
     t: 'Koberce, piano a knihovna. Kdo tu usne, vstává odpočatý a v klidu.',
     r: 'w_salon',
-    max: 1,
-    b: ['#5a1f2a', '#e0bc62'],
+    max: 2,
+    b: ['#3c2c2c', '#8f7c56'],
     okna: [2, 3, 6, 7, 10],
     luzka: 2,
     utul: 6,
@@ -275,11 +483,25 @@ export const VAGONY: VagonD[] = [
 ];
 export const VAG: Record<string, VagonD> = Object.fromEntries(VAGONY.map(v => [v.id, v]));
 /** Kolik vagonů co utáhne. Co tu není, vagony netahá. */
-export const TAH: Record<string, number> = { motorova: 2, parni: 5, vlak: 8, obrneny: 7 };
+export const TAH: Record<string, number> = { motorova: 2, parni: 5, vlak: 8, obrneny: 9, kolos: 12 };
+/** Kolik vagonů přidá lokomotiva navíc, vpředu nebo vzadu. */
+export const TAH_NAVIC: Record<string, number> = { motorova: 1, parni: 3, vlak: 5, obrneny: 5, kolos: 7 };
+/** Nejdelší souprava: víc vagonů by se nevešlo ani do stanice. */
+export const MAX_VAGONU = 20,
+  /** i s hlavní */ MAX_LOK = 4;
+/** Lokomotiva navíc: vpředu (přípřež), nebo vzadu (postrk). */
+export interface LokN {
+  t: string;
+  st: number;
+  zad?: 1;
+  /** vlastní stroj, jak stál v depu: po odpojení je zase celý */ up?: string[];
+  jm?: string;
+  bp?: 1;
+}
 /** Za kolik vagon koupí zpátky. */
 export const vykupVagonu = (id: string) => Math.round((VAG[id]?.cena || 0) * 0.6);
 /** Z jakých vagonů je vlak, který se právě staví. */
-export const vlakTed = { vag: [] as string[] };
+export const vlakTed = { vag: [] as string[], /** výbava a nátěr: je vidět i uvnitř */ up: [] as string[] };
 /** Vlak jako půdorys: vpředu můstek k lokomotivě, pak vagon a zase můstek. */
 export function pudorysVlaku(V: string[]) {
   const PIS = 'ABCDEFGHIJKLMNOPQRSTUVWYZabcdefghijklmnopqrstuvwyz';

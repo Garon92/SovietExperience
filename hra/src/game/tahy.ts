@@ -504,7 +504,8 @@ export function zpetOkno(G: Hra, k: string, id?: string, sama = false): boolean 
   G.spust(
     {
       s: {
-        id: 'zpet',
+        // každý zajatec má svoje okno: druhé se nesmí ztratit jen proto, že se to první teprve zavírá
+        id: 'zpet:' + x.id,
         kde: ['dvur'],
         ic: cl ? 'person' : 'truck',
         obr: tvarPana(k),

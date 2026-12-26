@@ -25,7 +25,9 @@ import { doplnDum, najemnik, najemnikDomu, NASTENNE, stopyStavu, stylNajemnika, 
 import { podlahaBytu, proMistnost, Stav, StylBytu, stylBytu, SVETLE, tapeta, zaves } from './stylbytu';
 import { BYDLELI } from '../data/najemnici';
 import type { Lamp } from '../render/engine';
-import { oknaVagonu } from '../data/vagony';
+import { MUSTEK, oknaVagonu, VAG_L, vlakTed } from '../data/vagony';
+import { vybavaUvnitr } from './vlak-vnitrek';
+import { stupen } from '../data/tuning';
 export interface Room {
   id: number;
   ch: string;
@@ -1493,7 +1495,9 @@ export class Floor {
         Q(g, 0, 0.88, 1, 0.93, zf - 0.1, f);
         Q(g, 0, 2.27, 1, 2.32, zf - 0.1, f);
         g.quad([0, 0.88, zf + 0.08], [1, 0.88, zf + 0.08], [1, 0.88, zf - 0.14], [0, 0.88, zf - 0.14], '#b5b0a0');
-        if (S) {
+        if (vagon && stupen(vlakTed.up, 'opan') > 1) {
+          // okno zakryl pancíř, závěs tu nemá co dělat
+        } else if (S) {
           // u dvojokna visí závěs jen po krajích
           const vedle = (k: number) => (s === 'N' ? L.in(x + k, z) && L.edge(x + k, z, 0, -1) : L.in(x, z - k) && L.edge(x, z - k, -1, 0)) === E_WIN;
           zaves(Q, g, S, zf, r, !vedle(-1), !vedle(1));
@@ -1564,6 +1568,17 @@ export class Floor {
         );
       g.pop();
     }
+    if (this.b.kind === 'souprava')
+      // co je na vlaku namontované, je vidět i zevnitř
+      for (const R of this.rooms) {
+        const i = Math.floor((R.x0 - L.ox) / (VAG_L + MUSTEK)); // kolikátý vagon
+        if (R.x1 - R.x0 < VAG_L - 1) continue;
+        const g = g0(R.id).w;
+        g.push().t(R.x0, y, L.oz);
+        for (const l of vybavaUvnitr(g, vlakTed.up, i, oknaVagonu(R.type), rng(hash(L.id + 'vyb' + i))))
+          this.lamps.push({ ...l, x: R.x0 + l.x, y: y + l.y, z: L.oz + l.z, room: R.id });
+        g.pop();
+      }
     const ex = (x: number, z: number) => this.exit?.some(p => p[0] === x && p[1] === z);
     for (let x = L.ox; x < L.ox + L.w && !metro; x++) if (this.side || !ex(x, L.oz + L.h - 1)) wall(out, undefined, x, L.oz + L.h, 'N', E_WALL, true);
     for (let z = L.oz; z < L.oz + L.h && !metro; z++)

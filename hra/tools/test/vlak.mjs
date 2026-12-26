@@ -124,13 +124,29 @@ function vStrance(co) {
       ok(vagonu() === 5, 'vagon se ve vlaku nepřipojil');
       const veci = F().puts.length;
       klik('[data-od="1"]');
+      klik('[data-ven]');
       ok(vagonu() === 5, 'odpojil bez ptaní');
-      klik('[data-od="1"]');
+      klik('[data-ven]');
       ok(vagonu() === 4 && !vlak().vag.includes('spaci'), 'vagon se neodpojil');
       ok(F().puts.length < veci, 'věci z prodaného vagonu zůstaly');
       const mimo = F().puts.filter(p => !F().lvl.in(Math.floor(p.x), Math.floor(p.z)));
       ok(!mimo.length, 'věci mimo vlak: ' + mimo.map(p => p.k));
       klik('[data-pr=spaci]');
+      // přesun, přípřež a nátěr celého vlaku
+      const rada = vlak().vag.join();
+      klik('[data-od="1"]');
+      klik('[data-po="1"]');
+      ok(vlak().vag.join() !== rada && vagonu() === 5, 'vagon se neposunul');
+      klik('[data-nab=lok]');
+      klik('[data-kup=motorova]');
+      ok(
+        vlak().lok?.length === 1,
+        'lokomotiva se nepřipojila: ' + (document.querySelector('[data-kup=motorova]')?.textContent || 'není v seznamu') + ' ' + S.rub
+      );
+      klik('[data-zal=nater]');
+      klik('[data-nat=tajga]');
+      klik('[data-natri]');
+      ok(vlak().up.includes('n:tajga'), 'vlak se nenatřel: ' + (document.querySelector('.tun .dol')?.textContent || 'okno není') + ' ' + S.rub);
       G.ui.close();
       ok(G.isHome(), 've vlaku není doma');
       // spánek

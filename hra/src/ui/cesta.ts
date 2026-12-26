@@ -5,7 +5,8 @@ import type { WorldMap } from '../map/worldmap';
 import { S, clamp, dayN, sviti } from '../core/state';
 import { R } from '../core/rng';
 import { AUT } from '../data/auta';
-import { hlasV, upV } from '../data/tuning';
+import { upV } from '../data/tuning';
+import { zahoukej } from '../game/houkani';
 import { KRAJ } from '../data/kraje';
 import { misto, jeMale, kMestu, hlasMista } from '../data/mista';
 import { audio } from '../audio/audio';
@@ -144,7 +145,8 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
   const sit = async (v: { s: any; k: any } | null) => {
       if (!v || !zije()) return;
       if (J) J.kde.stoji = true;
-      audio.sfx(kudy === 'koleje' ? hlasV(c.auto?.up) : kudy === 'silnice' ? 'brzdy' : 'horn', { vol: 0.3 });
+      if (kudy === 'koleje') zahoukej(c.auto && { ...c.auto, up: upV(c.auto) }, 0.3);
+      else audio.sfx(kudy === 'silnice' ? 'brzdy' : 'horn', { vol: 0.3 });
       // napřed je vidět, že se zastavilo, a pak proč
       await cekej(J ? 620 : 120);
       const r = zije() ? await prihoda(ui as any, e, v, 'cesta') : {};

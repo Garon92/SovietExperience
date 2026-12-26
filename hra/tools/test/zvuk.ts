@@ -7,6 +7,8 @@ import { MAJAKY } from '../../src/audio/majaky';
 import { Okolo } from '../../src/audio/okolo';
 import { Vlny } from '../../src/audio/vlny';
 import { Eter } from '../../src/audio/eter';
+import { FX } from '../../src/audio/sfx';
+import { Vlak, type VlakZ } from '../../src/audio/vlak';
 import { VELKE } from '../../src/data/hlasy';
 
 const SR = 48000,
@@ -377,4 +379,72 @@ export async function okoli() {
   if (sila(9, 11) > sila(2, 4) - 25) chyby.push(`v napětí nezmlkne (${sila(2, 4).toFixed(0)} → ${sila(9, 11).toFixed(0)} dB)`);
   if (ok.zni) chyby.push('po odchodu zůstalo něco běžet');
   return { chyby, popis: `u věci ${L[0].toFixed(1)}, opodál ${L[1].toFixed(1)} LUFS, v napětí ${sila(9, 11).toFixed(0)} dB` };
+}
+
+/** Vlaky: každá souprava musí znít jinak, žádná nesmí řvát ani lupat a po odjezdu musí být ticho. Rozjezd, jízda, brzdění, stání. */
+const SOUPRAVY: [string, Partial<VlakZ>][] = [
+  ['drezína', { t: 'motorova' }],
+  ['pára', { t: 'parni', vag: ['sluzba', 'nakladni'] }],
+  ['dvě páry', { t: 'parni', vpredu: ['parni'], vag: ['sluzba', 'nakladni', 'jidelni'], kde: 2 }],
+  ['nafta', { t: 'vlak', stroj: 2, odpr: 1, vag: ['sluzba', 'spaci', 'cisterna'], kde: 1 }],
+  ['obrněnec', { t: 'obrneny', pancir: 2, opan: 2, zbrane: 2, vag: ['sluzba', 'delovy', 'kasarna'] }],
+  [
+    'kolos',
+    { t: 'kolos', stroj: 3, odpr: 2, pancir: 3, opan: 3, zbrane: 3, kamna: 3, vpredu: ['kolos'], vzadu: ['vlak', 'parni'], vag: 'sluzba elektrarna delovy cisterna obranny jerabovy jidelni spaci'.split(' '), kde: 1 } // prettier-ignore
+  ],
+  ['kolos zvenku', { t: 'kolos', stroj: 3, pancir: 3, opan: 3, zbrane: 3, vpredu: ['kolos'], vag: ['elektrarna', 'delovy'], venku: true }]
+];
+export async function vlaky(vlny = false) {
+  const chyby: string[] = [],
+    L: string[] = [],
+    W: Record<string, string> = {},
+    rysy: number[][] = [];
+  await upec(
+    'valeni kotel diesel turbo motorak pumpa kolos trakce pancir brzda agregat nadrz nadobi retezy trubky'.split(' ').map(n => 'okl v_' + n)
+  );
+  await upec(['v_buch', 'v_sprahla', 'v_vrz', 'v_syk'].flatMap(n => Array.from({ length: FX[n].n }, (_, i) => `fx ${n} ${i}`)));
+  for (const [jm, z] of SOUPRAVY) {
+    let V: Vlak;
+    const jizda = (t: number) => (t < 1 ? 0 : t < 8 ? (t - 1) / 7 : t < 14 ? 1 : t < 18 ? Math.max(0, 1 - (t - 14) / 3.6) : 0),
+      { b } = await beh({
+        dur: 24,
+        pred: e => (V = new Vlak(e)),
+        krok: (e, t) => {
+          V.set(t < 20 ? ({ stroj: 0, odpr: 0, ...z, v: jizda(t) } as VlakZ) : null);
+          V.tick();
+        }
+      }),
+      x = b.getChannelData(0),
+      sila = (od: number, po: number) => dB(x.subarray(od * SR, po * SR).reduce((a, v) => a + v * v, 0) / ((po - od) * SR)),
+      l = hlasitost(b),
+      p = spicka(b),
+      lup = lupnuti(b).length;
+    // hrubé spektrum ustálené jízdy: šestnáct půloktáv od 40 Hz
+    const E = Array.from({ length: 16 }, (_, k) => {
+      const c = 2 * Math.cos((2 * Math.PI * 40 * 2 ** (k / 2)) / SR);
+      let s = 0;
+      for (let a = 10 * SR; a + 4096 < 14 * SR; a += 7000) {
+        let [p, q] = [0, 0];
+        for (let i = 0; i < 4096; i++) [q, p] = [p, x[a + i] + c * p - q];
+        s += p * p + q * q - c * p * q;
+      }
+      return dB(s);
+    });
+    const m = E.reduce((a, v) => a + v, 0) / E.length;
+    rysy.push(E.map(v => v - m));
+    L.push(`${jm} ${l.toFixed(1)}/${p.toFixed(1)}`);
+    if (l < -38 || l > -17) chyby.push(`${jm}: ${l.toFixed(1)} LUFS, má být -38 až -17`);
+    if (p > -1.5) chyby.push(`${jm}: špička ${p.toFixed(1)} dBFS`);
+    if (lup > 2) chyby.push(`${jm}: ${lup} lupnutí`);
+    if (sila(10, 14) < sila(19, 20) + 3)
+      chyby.push(`${jm}: jízda ${sila(10, 14).toFixed(0)} dB není slyšet přes stání ${sila(19, 20).toFixed(0)} dB`);
+    if (sila(23, 24) > -62) chyby.push(`${jm}: po odjezdu nezmlkl (${sila(23, 24).toFixed(0)} dB)`);
+    if (vlny) W[jm] = btoa(Array.from(new Uint8Array(Int16Array.from(x.filter((_, i) => !(i % 2)), v => Math.max(-1, Math.min(1, v)) * 32767).buffer), c => String.fromCharCode(c)).join('')); // prettier-ignore
+  }
+  for (let i = 0; i < rysy.length; i++)
+    for (let j = 0; j < i; j++) {
+      const d = Math.sqrt(rysy[i].reduce((a, v, k) => a + (v - rysy[j][k]) ** 2, 0) / 16);
+      if (d < 1.6) chyby.push(`${SOUPRAVY[i][0]} a ${SOUPRAVY[j][0]} zní skoro stejně (${d.toFixed(1)} dB)`);
+    }
+  return { chyby, popis: L.join(', '), ...(vlny ? { W } : {}) };
 }

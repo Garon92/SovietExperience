@@ -1,4 +1,4 @@
-// Zkouška zvuku: node tools/test/zvuk.mjs [část…]   (asi minuta; části: jmena hlasitosti napeti kraje svy hlasy okoli)
+// Zkouška zvuku: node tools/test/zvuk.mjs [část…]   (asi minuta; části: jmena hlasitosti napeti kraje svy hlasy okoli vlaky)
 // Nic nepřehrává. Všechno se vykreslí mimo reproduktor ve skrytém Chromu a změří; jména zvuků se ověří rovnou ve zdrojácích.
 import { build } from 'esbuild';
 import fs from 'node:fs';
@@ -64,7 +64,7 @@ if (!chci.length || chci.includes('jmena')) {
   const t = Date.now();
   vysledek('jmena', await jmena(), t);
 }
-const CASTI = ['hlasitosti', 'napeti', 'kraje', 'svy', 'hlasy', 'okoli'].filter(c => !chci.length || chci.includes(c));
+const CASTI = ['hlasitosti', 'napeti', 'kraje', 'svy', 'hlasy', 'okoli', 'vlaky'].filter(c => !chci.length || chci.includes(c));
 if (CASTI.length) {
   const f = path.join(tmpdir(), `se-zvuk-${process.pid}.html`),
     js = await zabal({ entryPoints: [path.join(import.meta.dirname, 'zvuk.ts')] }, 'zvuk');
@@ -74,7 +74,10 @@ if (CASTI.length) {
     await p.until('window.zvuk', 20000);
     for (const c of CASTI) {
       const t = Date.now();
-      vysledek(c, await p.eval(`await zvuk.${c}()`), t);
+      const v = await p.eval(`await zvuk.${c}(${c === 'vlaky' && !!process.env.VLNY})`);
+      vysledek(c, v, t);
+      // VLNY=složka uloží nahrávky vlaků (16 bitů, 24 kHz)
+      for (const k in v.W || {}) fs.writeFileSync(path.join(process.env.VLNY, k.replaceAll(' ', '-') + '.raw'), Buffer.from(v.W[k], 'base64'));
     }
     const log = p.logs.filter(l => !/AudioContext was not allowed/.test(l));
     if (log.length) vysledek('konzole', { chyby: log.slice(0, 5).map(l => String(l).slice(0, 200)), popis: 'stránka hlásila potíže' }, Date.now());

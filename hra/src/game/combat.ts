@@ -911,6 +911,12 @@ export class Fight {
     if (this.zeTmy && this.zaloha) G.ui.float(u.head, 'Ze tmy!', '#ffd86a', true);
     if (p === 'nohy') u.slow = 2;
     if (p === 'ruce') u.fx.oslepen = Math.max(u.fx.oslepen || 0, 1);
+    // dobře mířená rána mu to překazí
+    if ((u.plan?.t === 'zare' && p === 'hlava') || (u.plan?.t === 'buseni' && p === 'ruce')) {
+      G.ui.float(u.head, u.plan.t === 'zare' ? 'Obraz zhasl!' : 'Hasák mu vypadl!', '#a8d060', true);
+      this.ef.zrusPlan(u);
+      u.plan = undefined;
+    }
     if (Z.nohy && R() * 100 < Z.nohy) u.slow = 2;
     if (Z.fx && R() * 100 < Z.fx[1]) this.fx(u, Z.fx[0], Z.fx[0] === 'omracen' ? 1 : 3);
     if (d.ef?.krvaci && R() * 100 < d.ef.krvaci && !u.foe!.stroj) this.fx(u, 'krvaci', 3);
@@ -2072,6 +2078,23 @@ export class Fight {
     if (this.zlomi(u)) return;
     if (u.uteka) return this.prchni(u, ap);
     if (this.klid && clovek(u)) return;
+    if (TRIK[f.id] === 'namesic' && !u.vzhuru) {
+      if (u.hp < u.max) {
+        u.vzhuru = true;
+        G.ui.float(u.head, 'Probuzený!', '#ff8a6a', true);
+        audio.sfx('klepani');
+        ap += 3;
+        await wait(260);
+      } else if (this.koho(u).dist(u) > 1.5) {
+        // ostatní jsou pryč a tenhle o ničem neví
+        if (this.round > 1 && this.foes.every(q => TRIK[q.foe!.id] === 'namesic' && !q.vzhuru && q.hp >= q.max))
+          return this.end('Spí dál. Nech ho být');
+        G.ui.float(u.head, R.pick(['Zzz…', 'Ještě pět minut…', 'Mami?']), '#a9d2ff');
+        const V = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => [u.x + x, u.z + z] as P2).filter(q => G.lvl.free(...q) && !this.busyFor(u)(...q) && G.lvl.path([u.x, u.z], q, { max: 40 })?.length === 1); // prettier-ignore
+        if (V.length && R.ch(0.6)) await this.krok(u, R.pick(V));
+        return;
+      }
+    }
     if (u.plan) {
       const p = u.plan;
       this.ef.zrusPlan(u);
@@ -2083,6 +2106,13 @@ export class Fight {
         await this.dopad(ITEMS[f.hod || 'molotov'], p.x, p.z, u);
         u.play('idle');
         if (this.over || S.hp <= 0) return;
+      } else if (p.t === 'zare') {
+        ap -= 4;
+        await this.zazari(u);
+      } else if (p.t === 'buseni') {
+        ap -= 4;
+        await this.svola(u);
+        if (this.over) return;
       } else if (p.t === 'skok') {
         ap -= 5;
         if (!(await this.skoc(u, p)) || this.over || S.hp <= 0) return;
@@ -2119,6 +2149,23 @@ export class Fight {
         u.plan = { t: 'mir', x: c.x, z: c.z };
         this.ef.plan(u);
         G.ui.float(u.head, 'Míří na tebe', '#ff6a4a', true);
+        return;
+      }
+      if (TRIK[f.id] === 'buseni' && !u.plan && !this.used.has('t' + u.id) && ap >= 3) {
+        this.used.add('t' + u.id);
+        u.plan = { t: 'buseni', x: u.x, z: u.z };
+        this.ef.plan(u);
+        G.ui.float(u.head, 'Buší do topení', '#ff6a4a', true);
+        audio.sfx('klepani');
+        return;
+      }
+      if (TRIK[f.id] === 'zare' && see && d > 1.5 && d < 7 && !u.plan && !this.used.has('z' + u.id + (this.round >> 1)) && R.ch(0.65) && ap >= 3) {
+        this.used.add('z' + u.id + (this.round >> 1));
+        u.plan = { t: 'zare', x: u.x, z: u.z };
+        u.face(c.x, c.z);
+        this.ef.plan(u);
+        G.ui.float(u.head, 'Tvář mu sílí', '#ff6a4a', true);
+        audio.sfx('static', { vol: 0.5 });
         return;
       }
       if (f.hod && see && d > 2.4 && d < 9 && !u.plan && !this.used.has('h' + u.id) && R.ch(0.45) && ap >= 3) {
@@ -2200,6 +2247,55 @@ export class Fight {
         if (this.ef.vOhni(u.x, u.z) && !u.fx.hori) this.fx(u, 'hori', 2);
       }
     }
+  }
+  /** Obrazovka místo tváře se rozzáří: kdo na ni vidí, chvíli skoro nic netrefí. */
+  private async zazari(u: Unit) {
+    const G = this.G;
+    await u.anim('attack');
+    audio.sfx('static');
+    G.e.flash = 0.9;
+    const vidi = (c: Unit) => c.st !== 'mrtvy' && u.dist(c) < 7.5 && G.lvl.los([u.x, u.z], [c.x, c.z]);
+    if (vidi(G.me)) {
+      if (S.eq.oblicej?.i === 'svarbryle') G.ui.float(G.me.head, 'Brýle to vydržely', '#a8d060', true);
+      else this.fx(G.me, 'oslepen', 2);
+    } else G.ui.float(G.me.head, 'Nevidíš na něj', '#a8d060', true);
+    for (const m of this.mates) if (vidi(m)) this.fx(m, 'oslepen', 1);
+    u.play('idle');
+    await wait(260);
+  }
+  /** Rány do trubek slyší celý vchod: přijdou sousedi z patra, a když žádní nejsou, jeden ze schodů. */
+  private async svola(u: Unit) {
+    const G = this.G,
+      F = G.floor;
+    for (let i = 0; i < 3; i++) {
+      audio.sfx('clank');
+      G.e.shake = 0.3;
+      await wait(150);
+    }
+    const L = G.units
+      .filter(
+        q => q.side === 'zly' && q.st !== 'mrtvy' && !q.pritel && najemnik(q) && !this.foes.includes(q) && q.foe!.id !== 'domovnik' && q.dist(u) < 20
+      )
+      .filter(q => G.lvl.path([q.x, q.z], [u.x, u.z], { boj: true, shut: true, max: 5000 }))
+      .sort((a, b) => a.dist(u) - b.dist(u))
+      .slice(0, 2);
+    if (!L.length && F && (F.up || F.down)) {
+      const at = (F.down || F.up)!.at,
+        p = [0, 1, 2, 3]
+          .flatMap(r => [...Array((2 * r + 1) ** 2).keys()].map(i => [at[0] + (i % (2 * r + 1)) - r, at[1] + Math.floor(i / (2 * r + 1)) - r] as P2))
+          .find(([x, z]) => G.lvl.in(x, z) && G.lvl.free(x, z) && ![G.me, ...G.units].some(q => q.st !== 'mrtvy' && q.x === x && q.z === z));
+      if (p) L.push(G.foe('najemnik', 'dum:' + u.id, p, G.units, F.y, 'zly', 2));
+    }
+    if (!L.length) return G.ui.float(u.head, 'Nikdo nejde…', '#b9b29c');
+    for (const q of L) {
+      q.vzhuru = true;
+      this.pridej(q);
+      G.ui.float(q.head, R.pick(['Co je to za rámus?!', 'Už jdu!', 'Kdo to tam řádí?']), '#ff8a6a', true);
+    }
+    G.ui.toast(L.length > 1 ? 'Přišli sousedi' : 'Přišel soused', 'people', -1);
+    G.look2();
+    G.ui.combat(true);
+    await wait(320);
   }
   /** Cesta na dosah ruky. Když je kolem cíle plno, aspoň co nejblíž. */
   private cestaK(u: Unit, c: Unit, shut: boolean): P2[] | null {

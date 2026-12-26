@@ -4,8 +4,9 @@ import type { City } from '../core/state';
 import { S, dayN, zavesVlak } from '../core/state';
 import { AUT } from '../data/auta';
 import { jeVlak, odVlaku, VLAK, misto } from '../data/mista';
-import { MUSTEK, TAH, VAG, VAG_L, zacatek } from '../data/vagony';
-import { stupen } from '../data/tuning';
+import { MAX_LOK, MAX_VAGONU, MUSTEK, TAH, TAH_NAVIC, VAG, VAG_L, zacatek } from '../data/vagony';
+import { stupen, VELIKOST } from '../data/tuning';
+import { presunNater } from '../data/nater';
 import { PROPS } from '../world/props';
 import { VLAK_X, VLAK_Z } from '../world/souprava';
 import { hash } from '../core/rng';
@@ -29,7 +30,8 @@ export const zastavka = () => {
 export const jedeVlak = () => (naVlaku() ? S.vlak!.j : undefined);
 export const maVagon = (id: string, a = vlakJa()) => !!a?.vag?.includes(id);
 /** Kolik vagonů ještě utáhne. */
-export const vagTah = (a: Auto) => (TAH[a.t] || 0) + (TAH[a.t] ? stupen(a.up, 'tah') : 0);
+export const vagTah = (a: Auto) =>
+  TAH[a.t] ? Math.min(MAX_VAGONU, TAH[a.t] + stupen(a.up, 'tah') + (a.lok || []).reduce((n, l) => n + (TAH_NAVIC[l.t] || 0), 0)) : 0;
 export const volnoVag = (a: Auto) => Math.max(0, vagTah(a) - (a.vag?.length || 0));
 /** Proč se nedá nastoupit; prázdné = dá. */
 export function nejdeNastoupit(a: Auto): string {
@@ -122,10 +124,88 @@ export function pripoj(a: Auto, id: string) {
   (a.vag ||= []).push(id);
   if (a.ves) zarid(a);
 }
+/** Přesune vagon na jiné místo v soupravě i se vším, co v něm stojí. */
+export function presun(a: Auto, z: number, na: number) {
+  const V = a.vag || [];
+  na = Math.max(0, Math.min(V.length - 1, na));
+  if (z === na || !V[z]) return;
+  if (a.ves) zarid(a);
+  const P = V.map((_, i) => i);
+  P.splice(na, 0, ...P.splice(z, 1));
+  /** kde vagon stál → kde stojí teď */ const kam = V.map((_, i) => P.indexOf(i));
+  a.vag = P.map(i => V[i]);
+  a.up = presunNater(a.up, kam);
+  if (!a.ves) return;
+  const krok = VAG_L + MUSTEK,
+    L = a.ves.puts[BYT_V] as any[] | undefined;
+  if (L)
+    a.ves.puts[BYT_V] = L.map(p => {
+      const i = Math.floor((p.x - VLAK_X - MUSTEK) / krok);
+      return kam[i] === undefined || kam[i] === i ? p : { ...p, x: p.x + (kam[i] - i) * krok };
+    });
+  a.ves.doors = {};
+}
+
+// ——— lokomotivy navíc ———
+/** Proč se další lokomotiva nedá připojit; prázdné = dá. */
+export const nejdeLok = (a: Auto): string =>
+  !TAH[a.t] ? 'Tenhle stroj další neutáhne' : (a.lok?.length || 0) >= MAX_LOK - 1 ? `Víc než ${MAX_LOK} lokomotivy do soupravy nejdou` : '';
+/** Vlastní stroje, co stojí na stejném nádraží a dají se připojit. */
+export const volneLok = (a: Auto): Auto[] =>
+  ((S.auta || []) as Auto[]).filter(
+    x => x !== a && x.kde === a.kde && TAH_NAVIC[x.t] && !x.trasa && !x.vrak && !x.vag?.length && !x.lok?.length && !x.nak.length
+  );
+/** Připojí stroj, který hráč má: z jeho seznamu zmizí a jede s vlakem. */
+export function pripojLok(a: Auto, x: Auto) {
+  (a.lok ||= []).push({ t: x.t, st: x.st, up: x.up, jm: x.jm, bp: x.bp });
+  S.auta = (S.auta as Auto[]).filter(q => q !== x) as typeof S.auta;
+}
+/** Odpojí stroj: zase stojí v depu sám. Prázdné = povedlo se. */
+export function odpojLok(a: Auto, i: number, id: string): string {
+  const L = a.lok![i],
+    bez = { ...a, lok: a.lok!.filter((_, k) => k !== i) } as Auto;
+  if ((a.vag?.length || 0) > vagTah(bez)) return 'Zbytek by tolik vagonů neutáhl';
+  a.lok = bez.lok!.length ? bez.lok : undefined;
+  (S.auta as Auto[]).push({
+    id,
+    t: L.t,
+    kde: a.kde,
+    st: L.st,
+    nak: [],
+    up: L.up || [],
+    ...(L.jm ? { jm: L.jm } : {}),
+    ...(L.bp ? { bp: 1 as const } : {})
+  });
+  return '';
+}
+/** Přeložit výbavu na větší stroj něco stojí, na menší nic. */
+export const cenaVymeny = (a: Auto, t: string) =>
+  Math.max(
+    0,
+    Math.round((((VELIKOST[t]?.[0] || 1) - (VELIKOST[a.t]?.[0] || 1)) * (1500 + a.up.filter(u => !u.includes(':')).length * 2200)) / 10) * 10
+  );
+/** Stroj číslo i se postaví do čela jako hlavní; ten dosavadní jede dál jako druhý. */
+export function doCela(a: Auto, i: number): string {
+  const L = a.lok![i],
+    n = { ...a, t: L.t, lok: a.lok!.map((q, k) => (k === i ? { ...q, t: a.t } : q)) } as Auto;
+  if ((a.vag?.length || 0) > vagTah(n)) return 'Tolik vagonů by v čele neutáhl';
+  const st = a.st,
+    bp = a.bp;
+  a.lok![i] = { t: a.t, st, ...(L.zad ? { zad: 1 as const } : {}), ...(bp ? { bp } : {}) };
+  a.t = L.t;
+  a.st = L.st;
+  if (L.bp) a.bp = 1;
+  else delete a.bp;
+  return '';
+}
 /** Odpojí vagon: co stojí za ním, se posune dopředu. */
 export function odpoj(a: Auto, i: number) {
   const x0 = VLAK_X + zacatek(i),
     krok = VAG_L + MUSTEK;
+  a.up = presunNater(
+    a.up,
+    a.vag!.map((_, k) => (k === i ? -1 : k > i ? k - 1 : k))
+  );
   a.vag!.splice(i, 1);
   if (!a.ves) return;
   const P = a.ves.puts[BYT_V] as any[] | undefined;

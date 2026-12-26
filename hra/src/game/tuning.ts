@@ -1,7 +1,8 @@
 // Vylepšování vlaku: co se dá namontovat, za kolik a kde, a co z toho má jízda.
 import type { Hra } from './base';
 import { S, it, sviti } from '../core/state';
-import { SLOT, SLOTY, STUP, VELIKOST, VZHLED, jeUprava, stupen, type Stup, type Vzhl } from '../data/tuning';
+import { SLOT, SLOTY, STUP, VELIKOST, jeUprava, stupen, type Stup } from '../data/tuning';
+import { CELA, NATER, celoV, naterV, rozloz, sNaterem, type Kam } from '../data/nater';
 import { VYL } from '../data/auta';
 import { jeMale, kMestu, odVlaku } from '../data/mista';
 import { poRuce, plat, type Auto } from './obchod';
@@ -62,15 +63,29 @@ export function namontuj(G: Hra, a: Auto, slot: string): string {
   if (STUP[d.id].n > 1) zapis('train', `${d.cs}: ${(a.jm || 'vlak').toLowerCase() === 'vlak' ? 'vlak' : a.jm} má nový kus`);
   return 'ok';
 }
-/** Za kolik je nátěr nebo ozdoba na tomhle vlaku. Zpátky na původní je zadarmo. */
-export const cenaVzhl = (a: { t: string }, k: Vzhl, id: string) =>
-  Math.round(((VZHLED[k].L.find(x => x.id === id)?.cena || 0) * (0.4 + 0.6 * (VELIKOST[a.t]?.[0] || 1))) / 10) * 10;
-export const sVzhledem = (up: string[], k: Vzhl, id: string) => [...up.filter(u => !u.startsWith(k + ':')), ...(id ? [k + ':' + id] : [])];
-export function natri(a: Auto, k: Vzhl, id: string): string {
+const NASOB = (a: { t: string }) => 0.4 + 0.6 * (VELIKOST[a.t]?.[0] || 1);
+/** Za kolik je nátěr: celá souprava podle délky, jeden díl za zlomek. Zpátky na původní je zadarmo. */
+export function cenaNatru(a: Pick<Auto, 't' | 'up' | 'vag' | 'lok'>, kam: Kam, id: string): number {
+  if (!id || naterV(a.up, kam) === id || !rozloz(id)) return 0;
+  const c = (NATER[id]?.cena ?? 800) * NASOB(a);
+  return Math.round((kam === '' ? c * (1 + 0.12 * (a.vag?.length || 0) + 0.3 * (a.lok?.length || 0)) : kam === 'L' ? c * 0.5 : c * 0.22) / 10) * 10;
+}
+export function natri(a: Auto, kam: Kam, id: string): string {
   const ne = nejdeDilna(a);
   if (ne) return ne;
-  if (!plat(cenaVzhl(a, k, id))) return 'Málo rublů';
-  a.up = sVzhledem(a.up, k, id);
+  if (!plat(cenaNatru(a, kam, id))) return 'Málo rublů';
+  a.up = sNaterem(a.up, kam, id);
+  return 'ok';
+}
+/** Co visí na čele. */
+export const cenaCela = (a: Pick<Auto, 't' | 'up'>, id: string) =>
+  !id || celoV(a.up) === id ? 0 : Math.round(((CELA.find(x => x.id === id)?.cena || 0) * NASOB(a)) / 10) * 10;
+export const sCelem = (up: string[], id: string) => [...up.filter(u => !u.startsWith('c:')), ...(id ? ['c:' + id] : [])];
+export function ozdob(a: Auto, id: string): string {
+  const ne = nejdeDilna(a);
+  if (ne) return ne;
+  if (!plat(cenaCela(a, id))) return 'Málo rublů';
+  a.up = sCelem(a.up, id);
   return 'ok';
 }
 /** Cena úprav při prodeji: část rublů i materiálu se vrátí. Nátěr nikdo nezaplatí. */

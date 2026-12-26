@@ -898,7 +898,7 @@ export function vozidlo(id: string, druh?: Crew): Vuz | null {
   if (id === 'kolo' || id === 'ural') return riditka(id);
   if (id === 'sane') return sane();
   if (id === 'drezina') return drezina(druh);
-  if (id === 'parni' || id === 'vlak' || id === 'obrneny') return lokomotiva(id === 'obrneny');
+  if (id === 'parni' || id === 'vlak' || id === 'obrneny' || id === 'kolos') return lokomotiva(id === 'obrneny' || id === 'kolos');
   if (id === 'pesky') return pesky();
   return null;
 }

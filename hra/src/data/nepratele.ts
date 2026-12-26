@@ -27,7 +27,116 @@ const C = (o: Partial<Look>): Look => ({ kind: 'clovek', body: 'bunda', head: 'c
     spd: 1.8,
     ...o
   });
+/** Soused z paneláku: místo tváře obrazovka. */
+const N = (o: Partial<Look>): Look => ({ kind: 'najemnik', face: 'static', body: 'zupan', head: 'nic', legs: 'papuce', seed: 1, ...o }),
+  /** co mají společného všichni, kdo v domě zůstali */
+  BYT = { por: 'najemnik', dodge: 0, spd: 0.9 };
 export const NEPRATELE: Record<string, Foe> = {
+  // ——— po bytech ———
+  hospodyne: F(
+    'hospodyne',
+    'Hospodyně',
+    56,
+    [8, 14],
+    34,
+    [
+      N({ body: 'zupan', head: 'satek', female: true, fat: 0.7, hand: 'kladivo', seed: 301, col: { body: '#8a5a3a', head: '#a8432f' } }),
+      N({ body: 'chalat', head: 'natacky', female: true, fat: 0.4, hand: 'kladivo', seed: 302, col: { body: '#5a6f58' } }),
+      N({ body: 'zupan', head: 'satek', female: true, fat: 0.9, tall: 0.94, hand: 'kladivo', seed: 303, col: { body: '#6a4a6a', head: '#d0b070' } })
+    ],
+    {
+      ...BYT,
+      por: 'najemnice',
+      ap: 8,
+      arm: 1,
+      dodge: 4,
+      step: 1.3,
+      fx: ['omracen', 16],
+      loot: [
+        ['tusonka', 7],
+        ['chleb', 6],
+        ['sul', 4],
+        ['brambory', 4],
+        ['kladivo', 1.5]
+      ]
+    }
+  ),
+  spac: F(
+    'spac',
+    'Náměsíčník',
+    78,
+    [13, 21],
+    40,
+    [
+      N({ body: 'natelnik', fat: 0.3, tall: 1.08, seed: 311, col: { body: '#c9c4b2', legs: '#6f7f92' } }),
+      N({ body: 'zupan', head: 'natacky', female: true, tall: 1.04, seed: 312, col: { body: '#8f9db0' } }),
+      N({ body: 'natelnik', fat: 0.8, seed: 313, col: { body: '#a8a08c', legs: '#7a5a5a' } })
+    ],
+    {
+      ...BYT,
+      slab: 'hlava',
+      ap: 6,
+      arm: 0,
+      step: 1.4,
+      see: 3,
+      loot: [
+        ['prasky', 5],
+        ['cigarety', 5, 3],
+        ['latka', 3],
+        ['hodinky', 1.2]
+      ]
+    }
+  ),
+  hlasatel: F(
+    'hlasatel',
+    'Hlasatel',
+    48,
+    [8, 13],
+    42,
+    [
+      N({ body: 'oblek', legs: 'boty', tall: 1.05, seed: 321, col: { body: '#3a4256' } }),
+      N({ body: 'oblek', legs: 'boty', female: true, seed: 322, col: { body: '#5c2f3a' } }),
+      N({ body: 'oblek', legs: 'papuce', fat: 0.5, seed: 323, col: { body: '#4a4a40' } })
+    ],
+    {
+      ...BYT,
+      slab: 'hlava',
+      ap: 7,
+      step: 1.5,
+      see: 12,
+      loot: [
+        ['elektronka', 5, 2],
+        ['noviny', 5],
+        ['drat', 5, 2],
+        ['kazeta', 1.5]
+      ]
+    }
+  ),
+  topenar: F(
+    'topenar',
+    'Topenář',
+    60,
+    [10, 16],
+    44,
+    [
+      N({ body: 'monterky', head: 'cepice', legs: 'boty', hand: 'hasak', fat: 0.4, seed: 331, col: { body: '#4b5c6e' } }),
+      N({ body: 'natelnik', legs: 'boty', hand: 'hasak', tall: 1.06, seed: 332, col: { body: '#8a7f66' } }),
+      N({ body: 'monterky', head: 'nic', legs: 'boty', hand: 'hasak', fat: 0.8, seed: 333, col: { body: '#6b5236' } })
+    ],
+    {
+      ...BYT,
+      slab: 'ruce',
+      ap: 7,
+      arm: 3,
+      step: 1.4,
+      loot: [
+        ['trubka', 6, 2],
+        ['hasak', 2],
+        ['soucastky', 6, 2],
+        ['vodka', 4]
+      ]
+    }
+  ),
   // ——— všude ———
   gopnik: F(
     'gopnik',
@@ -623,6 +732,15 @@ export const ELITA2: Record<string, [string, number, number, number][]> = {
   omrzlik: [['Ledový domovník', 1.7, 1.3, 1]],
   ostraha: [['Velitel směny', 1.5, 1.3, 1]]
 };
+/** Povahy nájemníků: [kdo, váha, od jaké síly místa, koho zastoupí]. S každým stupněm jich přibývá, ať není každý byt stejný. */
+export const POVAHY: [string, number, number, ('najemnik' | 'najemnice')[]][] = [
+  ['spac', 1.8, 1.1, ['najemnik', 'najemnice']],
+  ['hospodyne', 2.6, 1.4, ['najemnice']],
+  ['topenar', 2.2, 1.9, ['najemnik']],
+  ['hlasatel', 2, 2.4, ['najemnik', 'najemnice']]
+];
+/** Kdo ještě patří mezi nájemníky, když se počítá, koho už hráč dostal. */
+export const NAJEMNICI_FOE = new Set(['najemnice', ...POVAHY.map(p => p[0])]);
 /** Kdo žije ve kterém kraji: [soupeř, váha, od jakého nebezpečí]. Míchá se do obecného losu. */
 export const KRAJANE: Record<string, [string, number, number][]> = {
   sever: [
