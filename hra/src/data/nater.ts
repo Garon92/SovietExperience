@@ -7,7 +7,7 @@ export interface BarvaD {
 }
 export const BARVY: BarvaD[] = [
   { id: 'ocel', cs: 'Ocel', b: '#666d6e' },
-  { id: 'saze', cs: 'Saze', b: '#34373a' },
+  { id: 'saze', cs: 'Saze', b: '#2d3032' },
   { id: 'oliva', cs: 'Oliva', b: '#4a513c' },
   { id: 'khaki', cs: 'Khaki', b: '#73694c' },
   { id: 'hlina', cs: 'Hlína', b: '#5c4837' },
@@ -42,7 +42,7 @@ export interface Nater {
 }
 export const NATERY: Nater[] = [
   { id: 'holy', cs: 'Holá ocel', n: ['ocel', 'saze', 'nic', 'kost'], cena: 300 },
-  { id: 'saze', cs: 'Saze', n: ['saze', 'popel', 'nahoz', 'seda'], cena: 300 },
+  { id: 'saze', cs: 'Saze', n: ['saze', 'ocel', 'nic', 'seda'], cena: 300 },
   { id: 'rez', cs: 'Rez', n: ['rez', 'saze', 'oprys', 'pisek'], cena: 300 },
   { id: 'tajga', cs: 'Tajga', n: ['oliva', 'saze', 'skvrny', 'kost'], cena: 600 },
   { id: 'zima', cs: 'Zimní vápno', n: ['vapno', 'oliva', 'nahoz', 'cerna'], cena: 600 },

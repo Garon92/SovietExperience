@@ -156,8 +156,8 @@ export function obe(g: GB, f: (sd: number) => void) {
     g.emi[i + 2] = t;
   }
 }
-/** Otočí líc všech trojúhelníků od vrcholu `od` (nápisy položené naležato). */
-export function prevrat(g: GB, od: number) {
+/** Otočí líc všech trojúhelníků od vrcholu `od` (nápisy položené naležato). `nor` = i to, odkud na ně jde světlo. */
+export function prevrat(g: GB, od: number, nor = true) {
   for (let i = od; i < g.pos.length; i += 9)
     for (let k = i + 3; k < i + 6; k++)
       for (const A of [g.pos, g.nor, g.col]) {
@@ -165,7 +165,7 @@ export function prevrat(g: GB, od: number) {
         A[k] = A[k + 3];
         A[k + 3] = t;
       }
-  for (let i = od; i < g.nor.length; i++) g.nor[i] = -g.nor[i];
+  if (nor) for (let i = od; i < g.nor.length; i++) g.nor[i] = -g.nor[i];
 }
 /** Nápis na bok uvnitř obe(): na levém boku se otočí ještě jednou, ať se dá číst i odtud. */
 export function naBok(g: GB, sd: number, x: number, y: number, z: number, f: () => void) {
@@ -173,7 +173,8 @@ export function naBok(g: GB, sd: number, x: number, y: number, z: number, f: () 
   g.push().t(x, y, z).s(sd, 1, 1);
   f();
   g.pop();
-  if (sd < 0) prevrat(g, od);
+  // zrcadlení boku a zrcadlení nápisu se vyruší: líc se otočit musí, světlo už sedí
+  if (sd < 0) prevrat(g, od, false);
 }
 /** Promáčkne hotové tvary od vrcholu `od`: v každé bouli střed, poloměr a posun; pohnuté plošky dostanou novou normálu. */
 export function buch(g: GB, od: number, D: number[][]) {
