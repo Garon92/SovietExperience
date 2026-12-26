@@ -116,6 +116,7 @@ export type Sfx =
   | 'potlesk'
   | 'mince'
   | 'karty'
+  | 'karta'
   | 'foto'
   | 'zapalka'
   | 'ohen'

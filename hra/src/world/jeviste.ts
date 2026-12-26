@@ -15,6 +15,7 @@ export interface Jeviste {
   /** Svět ustoupí. Volá se, když ho není vidět: ve tmě nebo za oknem. */ prehod(): void;
   /** Co platí v každém snímku: hra si je mezitím nastavila po svém. */ drz(): void;
   /** Nastaví oko a drží u něj světla, stíny i vločky. */ divej(q: Oko, ppm?: number, pred?: number): void;
+  /** Tohle se neschová, i když se to jinak schovává. */ ukaz(q: THREE.Object3D): void;
   /** Vrátí svět. */ vrat(): void;
   /** Uklidí, co si záběr vyrobil; samo i při návratu. */ skonci(): void;
 }
@@ -68,6 +69,11 @@ export function jeviste(G: Game, z: Zaber): Jeviste {
   return {
     puv,
     skonci,
+    ukaz(q) {
+      const i = skryte.indexOf(q);
+      if (i >= 0) skryte.splice(i, 1);
+      q.visible = true;
+    },
     prehod() {
       lampy = e.lamps;
       if (z.jeviste) {

@@ -8,6 +8,7 @@ import type { Unit } from '../game/units';
 import type { Npc } from '../game/people';
 import { S, St, add, it, clamp } from '../core/state';
 import { ic, im, itm, por, pct } from './kit';
+import { karty } from './karty';
 import { audio } from '../audio/audio';
 import { promluv } from './hlas';
 import { moznosti, odpovez, vstup, Moz, Odp } from '../game/rozhovor';
@@ -224,6 +225,7 @@ export function rozhovor(ui: Ui, u: Unit) {
     }
     if (id === 'obchod') return ui.trade(u);
     if (id === 'trh') return ui.trh();
+    if (id === 'durak') return karty(ui, u, () => !n.gone && G.units.includes(u) && rozhovor(ui, u));
     const r: Odp = odpovez(G, u, id);
     line = r.t;
     got = r.got || [];

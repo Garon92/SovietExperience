@@ -549,6 +549,29 @@ export function efektyKit(H: Dilna): Efekty {
       },
       2
     ],
+    // jedna karta dopadne na stůl: šustne a plácne
+    karta: [
+      4,
+      -24,
+      (r, v) => {
+        const o = N(0.24);
+        mix(
+          o,
+          cloth(
+            0.07,
+            r,
+            q => 2300 + 26000 * q,
+            q => bell(q, 0.03, 0.015)
+          ),
+          0.004 * S,
+          0.8
+        );
+        thud(o, 0.058, 190 + v * 14, 0.013, 0.8);
+        clack(o, 0.058, r, 1700 + v * 160, 0.4);
+        return dil(o, 0.08, 0.2);
+      },
+      2
+    ],
     // zrcadlovka: zrcátko, lamely, natažení filmu
     foto: [
       2,

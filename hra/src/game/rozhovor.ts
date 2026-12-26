@@ -143,6 +143,13 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
       off: !st ? (S.rub < 5 ? 'nemáš na sázku' : 'nemá na sázku') : (n.hot.karty || 0) > 2 ? 'už má dost' : undefined
     });
     o.push({
+      id: 'durak',
+      cs: 'Karty: durak',
+      ic: 'karty',
+      t: 'O peníze, o věc, o to, co ví, nebo jen tak.',
+      off: (n.hot.durak || 0) > 2 ? 'už má dost' : undefined
+    });
+    o.push({
       id: 'vodka',
       cs: 'Napít se spolu',
       ic: 'vodka',
@@ -295,7 +302,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
   // s tím, kdo se před chvílí vzdal, se nesedí u čaje a nic neučí
   const nepritel = !!n.byl && c.vz < 24;
   if (c.prani !== 'spolecnost' && !nepritel)
-    o.push({ id: '>spolu', cs: 'Posedět spolu', ic: 'cup', sub: 'spolu', t: 'Čaj, vodka, kostky nebo šachy. Poznáte se.' });
+    o.push({ id: '>spolu', cs: 'Posedět spolu', ic: 'cup', sub: 'spolu', t: 'Karty, čaj, vodka nebo šachy. Poznáte se.' });
   if (!n.hired && c.prani !== 'prace') {
     const a = ochota(n, 'nabor'),
       plat = (n as any).plat;

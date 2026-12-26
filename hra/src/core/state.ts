@@ -769,6 +769,7 @@ export interface Save {
   /** 0 = s obytným vlakem se cestuje postaru, po mapě */ uvnitr?: 0;
   /** velká vánice: ohlášená, nebo už zuří */ van?: VanS;
   /** jiný začátek: hraje se první noc mimo domov, viz game/zacatky.ts */ prolog?: import('../game/zacatky').ZacS;
+  /** karty: kolikrát se hrálo, výhry, prohry a kolikrát dnes */ karty?: { n: number; v: number; p: number; den?: number; dnes?: number };
   /** stopa ve sněhu, kterou hráč našel */ sl?: SlidaS;
   /** po velké vánici: kdy skončila, odkdy byla a kde */ povan?: { d: number; od: number; kr: string };
   /** vlak stojí mezi městy: kde, odkdy, kdy k němu někdo přijde a jestli už to hráč ví */ vst?: {
@@ -1069,6 +1070,15 @@ export const zahodHru = (seed: number) => {
 const OBR = 'obr/';
 export const obrazek = (k: string) => IDB.get(OBR + S.seed + '/' + k);
 export const ulozObrazek = (k: string, v: string | null) => IDB.put(OBR + S.seed + '/' + k, v);
+/** Klíče uložených obrázků, které začínají na `p`, od nejstaršího. */
+export const snimky = async (p: string): Promise<string[]> => {
+  const z = OBR + S.seed + '/';
+  return (await IDB.klice())
+    .filter(k => k.startsWith(z + p))
+    .map(k => k.slice(z.length))
+    .sort();
+};
+export const smazObrazek = (k: string) => IDB.put(OBR + S.seed + '/' + k, null);
 /** Po hrách, které už nejsou, nezůstanou ani obrázky. */
 export async function uklidObrazky() {
   const K = await IDB.klice(),

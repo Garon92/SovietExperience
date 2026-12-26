@@ -71,6 +71,8 @@ import { RULES, FOES, PNAMES, PORTRAITS, SPOTREBICE } from '../data/rules';
 import { boj, bojCmd } from './boj';
 import { drz } from './drz';
 import { el, ic, im, imK, itm, score, por, porCss, small, setBetter, asset, U, vw, vh, obr } from './kit';
+import { karty } from './karty';
+import { STOLKY, spoluhraci } from '../game/karty';
 import { hrnec } from './hrnec';
 import { audio } from '../audio/audio';
 import { rng, hash, lerp } from '../core/rng';
@@ -1058,7 +1060,8 @@ export class Ui extends Panels implements UI {
       if (F.f === 0 && F.exit && G.rule('darek') && !G.house(F.b.id, F.sec).gift)
         o.push({ k: 'gift', p: [F.exit[1][0] + 1.5, y + 1, F.exit[1][1] - 0.5], ic: 'gift', c: 'p l', l: 'Nechat dárek', f: () => G.gift() });
       if (G.isHome()) {
-        let bed = 0;
+        let bed = 0,
+          stul = 0;
         for (const p of F.puts) {
           if (F.rooms[p.room]?.flat !== rm?.flat && !G.visRooms.has(p.room)) continue;
           const P: [number, number, number] = [p.x, y + 1.5, p.z],
@@ -1088,6 +1091,16 @@ export class Ui extends Panels implements UI {
           else if (!bed && ['postel', 'palanda', 'pohovka'].includes(k)) {
             bed = 1;
             o.push({ k: 'bed', p: P, ic: 'bed', c: '', l: 'Spát', f: () => G.act(dlazdiceVeci(p), true, () => this.rest()) });
+          } else if (!stul && STOLKY.has(k) && spoluhraci(G as any).length) {
+            stul = 1;
+            o.push({
+              k: 'karty',
+              p: [p.x, y + 1.25, p.z],
+              ic: 'karty',
+              c: '',
+              l: 'Karty',
+              f: () => G.act(dlazdiceVeci(p), true, () => karty(this as any))
+            });
           } else if (k === 'ponk') o.push({ k: 'ponk', p: P, ic: 'hammer', c: '', l: 'Dílna', f: () => this.dilna() });
           else if (k === 'siciak' && G.c.stations.sici)
             o.push({ k: 'sici', p: P, ic: 'sicistroj', c: '', l: 'Šít', f: () => this.dilna('vyrob', undefined, 'sici') });

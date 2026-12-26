@@ -36,7 +36,7 @@ export const TRASACSS = `
 .tro .dole{display:flex;gap:14px;align-items:center;margin:14px 18px 0;padding-top:12px;border-top:1px solid var(--l1)}.tro .od{flex:1;font:400 30px/1 'Russo One';color:var(--dobre);white-space:nowrap}.tro .od small{display:inline-block;font:16px 'PT Mono';color:var(--t2);margin-left:10px}.tro .od.z{color:var(--zle)}.tro .od.n{font:17px 'PT Mono';color:var(--t1);white-space:normal}.tro .dole .bt{min-width:190px}
 @media(max-width:720px){.tro .ra{grid-template-columns:1fr;gap:2px}.tro .ra>span{line-height:1.4}.tro .dole{flex-wrap:wrap}.tro .trob .nk{display:none}}
 `;
-const cz = O.cz,
+const cz = (v: number) => O.cz(v),
   /** peníze se znaménkem */ rub = (n: number) => `${n < 0 ? '−' : '+'}${cz(Math.abs(Math.round(n)))} ₽`;
 
 const cele = (r: { f(a: number, b: number): number }, a: number, b: number) => Math.floor(r.f(a, b + 1));

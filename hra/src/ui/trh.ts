@@ -21,7 +21,7 @@ import { T } from './rozhovor';
 import { kmI } from '../game/svaz';
 import { kmM } from '../game/doprava';
 import { dluznik, kdeBydli } from '../game/dluznik';
-const cz = O.cz;
+const cz = (v: number) => O.cz(v);
 export const TRHCSS = `
 .trh{width:min(1180px,95vw);height:min(86vh,760px);display:grid;grid-template-rows:auto auto 1fr;gap:9px}.trh .plate{margin:0;display:flex;align-items:center;gap:14px;padding-right:46px}.trh .plate b{font-size:23px}.trh .plate span{margin-left:auto;font:400 19px 'Russo One'}
 .trh .tl{display:grid;grid-template-columns:1fr 318px;gap:10px;min-height:0}.trh .lst{overflow:auto;scrollbar-gutter:stable;padding:4px 10px 8px}.trh .bok{overflow:auto;display:flex;flex-direction:column;gap:9px}.trh .bok .dk{padding:10px 12px;border-radius:4px}.trh .bok h3{font-size:16px;color:var(--t1);margin:0 0 7px;display:flex;gap:8px;align-items:center}.trh .bok h3 .i{color:var(--zar);font-size:19px}

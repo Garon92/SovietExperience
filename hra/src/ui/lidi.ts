@@ -1,5 +1,7 @@
 // Domov, záložka Lidé: kdo u mě žije, co umí, co dělá, co má na sobě a co by chtěl.
 import { vsichni } from '../game/vztahy';
+import { spoluhraci } from '../game/karty';
+import { karty } from './karty';
 import { vztahyTab } from './vztahy';
 import { zpetOkno } from '../game/tahy';
 import { maDomov, domov } from '../game/svet';
@@ -72,18 +74,27 @@ const lezeni = (q: Crew) => {
 /** Parta má dvě stránky: lidi po jednom a nástěnku, kdo s kým. */
 let nast = false;
 export function lideTab(ui: Ui, host0: HTMLElement, kdo = '') {
-  if (vsichni().length < 2) return lidePoJednom(ui, host0, kdo);
+  const sam = vsichni().length < 2,
+    hrat = spoluhraci(ui.G as any).length
+      ? `<button class="bt sm" data-karty style="margin-left:auto" ${T('Zahrát karty', 'Durak s partou. Sblíží vás to.')}>${ic('karty')}Karty</button>`
+      : '';
+  if (sam && !hrat) return lidePoJednom(ui, host0, kdo);
+  if (sam) nast = false;
   const kresli = (id = kdo) => {
-    host0.innerHTML = `<div class="vzp">${[
-      ['', 'people', 'Lidé'],
-      ['1', 'love', 'Kdo s kým']
-    ]
+    host0.innerHTML = `<div class="vzp">${(sam
+      ? []
+      : [
+          ['', 'people', 'Lidé'],
+          ['1', 'love', 'Kdo s kým']
+        ]
+    )
       .map(([k, i, cs]) => `<button class="bt sm ${!!k === nast ? 'g' : ''}" data-nast="${k}">${ic(i)}${cs}</button>`)
-      .join('')}</div><div class="ldh"></div>`;
+      .join('')}${hrat}</div><div class="ldh"></div>`;
     const h = host0.querySelector('.ldh') as HTMLElement;
     if (nast) vztahyTab(ui, h, id => ((nast = false), kresli(id)));
     else lidePoJednom(ui, h, id);
     host0.querySelector('.vzp')!.addEventListener('click', ev => {
+      if ((ev.target as HTMLElement).closest('[data-karty]')) return (ev.stopPropagation(), karty(ui));
       const b = (ev.target as HTMLElement).closest('[data-nast]') as HTMLElement | null;
       if (!b) return;
       ev.stopPropagation();

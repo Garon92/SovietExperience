@@ -547,3 +547,18 @@ V pasu je záložka **Začátek**. Kromě obyčejného začátku doma jsou tu č
 - **Kabát:** lak, pruh, vzor, ozdoba na čele a jméno na boku, napsané azbukou.
 - **Zvuk se skládá z toho, co na vlaku je.** Pára buší výfuky podle rychlosti, diesel přidává podle plynu, turbína píská, odpružení utiší kola a houkačka má čtyři hlasy.
 - **Ceny:** první stupeň vydělá vlak za den obchodu, druhý za jeden až dva, třetí za pět až sedm. Kompletní souprava stojí kolem 300 000 ₽ a hodně vzácného materiálu.
+
+## 23. Karty a fotorežim
+
+**Durak** se hraje doma u stolu, ve vagonu, s partou i s cizím člověkem, který si s tebou sedne.
+
+- **O co:** o nic, o peníze, o věc nebo o to, co ten druhý ví. Vsadit jde jen to, co oba opravdu mají.
+- **Každý hraje jinak** podle povahy: opatrně, drze, nebo podvádí. Podvod jde chytit klepnutím na kartu, křivé obvinění mrzí.
+- **Vzhled:** pět stolů podle místa, pět rubů, figury kreslené pro hru.
+- Kód: `game/durak.ts` (pravidla a soupeři), `game/karty.ts` (sázky), `ui/karty.ts`, `data/karty.ts`, zkouška `test:durak`.
+
+**Fotorežim** je na klávese U a v nastavení. Svět se zastaví a kamera jde kamkoliv kolem postavy.
+
+- Osm filmů, šest rámečků, devět světel a počasí, blesk, deset póz a společná fotka s partou.
+- Obrázek se uloží jako soubor a zůstane i v albu vedle pohlednic (nejvýš 60).
+- Kód: `ui/foto.ts`, `data/filmy.ts`.

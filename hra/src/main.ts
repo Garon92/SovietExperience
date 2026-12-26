@@ -98,6 +98,9 @@ import { MAPCSS } from './ui/mapa';
 import { TRASACSS } from './ui/trasa';
 import { CESCSS } from './ui/cesta';
 import { GARCSS } from './ui/garaz';
+import { druzinaSem } from './game/parta';
+import { KARTYCSS, karty } from './ui/karty';
+import { FOTOCSS, fotiSe, fotky, fotorezim, smiFotit } from './ui/foto';
 import { VLAKCSS, vagony } from './ui/vlak';
 import { ZASTCSS, oslava, uvolnit, zastavkaOkno } from './ui/zastavka';
 import { VANCSS, vanOkno, preckej } from './ui/vanice';
@@ -200,7 +203,9 @@ st.textContent =
       TRHCSS +
       MAPCSS +
       TRASACSS +
-      CESCSS +
+      GARCSS +
+      KARTYCSS +
+      FOTOCSS +
       GARCSS +
       VLAKCSS +
       ZASTCSS +
@@ -357,6 +362,10 @@ ui.G = G;
       ui.hud();
     },
     vagony,
+    karty,
+    fotorezim,
+    fotky,
+    druzinaSem,
     fotoLoko: (t: string, up: string[], st = 90) => fotoLoko({ t, st, up }, G.view.pm),
     fotoVylep: (t: string, up: string[], z: any, vag: string[] = [], w = 1650, h = 480) => fotoVylep({ t, st: 90, up, vag }, G.view.pm, z, [w, h]),
     fotoVagonu: (id: string, up: string[], i = 0) => fotoVagonu(id, G.view.pm, up, i),
@@ -920,7 +929,7 @@ const jedine = (): HTMLButtonElement | null => {
   return L.length === 1 && !L[0].disabled && !L[0].dataset.off ? L[0] : null;
 };
 addEventListener('keydown', ev => {
-  if (title || !G.me) return;
+  if (title || !G.me || fotiSe()) return;
   const k = klavesa(ev);
   keys.add(k);
   if (ev.repeat) return;
@@ -948,6 +957,7 @@ addEventListener('keydown', ev => {
   // výsledek příhody má jediné tlačítko: zavře ho Escape, mezerník i Enter
   const dal = ui.cur === 'event' ? uiEl.querySelectorAll<HTMLElement>('#wn [data-e]') : null;
   if (k === 'escape' && dal?.length === 1) return dal[0].click();
+  if (k === 'u' && smiFotit(ui) && (!ui.cur || !['event', 'dead', 'captured'].includes(ui.cur))) return fotorezim(ui);
   if (k === 'escape') {
     if (ui.cur && ui.zpet?.()) return void audio.sfx('close', { vol: 0.5 });
     if (ui.cur && !['captured', 'dead', 'event'].includes(ui.cur)) ui.close();
@@ -1072,6 +1082,9 @@ function loop(now: number) {
     e.ppm = e.ppmGoal;
     e.offset.set(Math.sin(camT * 0.06) * 60, Math.cos(camT * 0.05) * 20 + innerHeight * 0.1);
     G.view?.tick(dt);
+  } else if (G.me && fotiSe()) {
+    // fotí se: svět stojí, hýbe se jen kamera, sníh a světla
+    ui.frame(0);
   } else if (G.me) {
     wasd();
     // ani na zasekaném počítači se nechodí pomaleji: až do deseti snímků za vteřinu dojde každý stejně daleko

@@ -15,6 +15,7 @@ import { domov } from '../game/svet';
 import { fk } from '../game/klice';
 import { audio } from '../audio/audio';
 import * as P from '../game/pohlednice';
+import { fotky } from './foto';
 import { el, ic, im } from './kit';
 import { T } from './rozhovor';
 export const POHCSS = `
@@ -169,10 +170,14 @@ export function pohAlbum(ui: Ui) {
     },
     ho = ui.win(
       'album',
-      `<div class="pva"><div class="hl"><h2>${ic('foto')} POHLEDNICE</h2><span ${T('Nalezené a vyfocené', '', [
-        ['pohlednic', `${M}/${POHLEDY.length}`],
-        ['dvojic', P.dvojice().length]
-      ])}>${M}/${POHLEDY.length}</span></div><div class="pvag">${KR.map(x => {
+      `<div class="pva"><div class="hl"><h2>${ic('foto')} POHLEDNICE</h2><button class="tb on">${ic('pohlednice')}Pohlednice</button><button class="tb" data-moje>${ic('fotak')}Moje fotky</button><span ${T(
+        'Nalezené a vyfocené',
+        '',
+        [
+          ['pohlednic', `${M}/${POHLEDY.length}`],
+          ['dvojic', P.dvojice().length]
+        ]
+      )}>${M}/${POHLEDY.length}</span></div><div class="pvag">${KR.map(x => {
         const L = POHLEDY.filter(p => p.kraj === x);
         return `<div class="pvak ${x === 'moskva' ? 'pmo' : ''} ${L.some(p => P.maPoh(p.id)) ? 'on' : ''} ${P.krajCely(x) ? 'cel' : ''}"><h3>${kraj(x)}</h3><div class="pvar">${L.map(maly).join('')}</div></div>`;
       }).join('')}</div></div>`
@@ -182,6 +187,7 @@ export function pohAlbum(ui: Ui) {
   ui.po = P.prohlednuto;
   ho.addEventListener('click', ev => {
     ev.stopPropagation();
+    if ((ev.target as HTMLElement).closest('[data-moje]')) return void fotky(ui);
     const b = (ev.target as HTMLElement).closest('[data-p]') as HTMLElement | null;
     if (!b) return;
     audio.sfx('paper', { vol: 0.5 });

@@ -20,7 +20,7 @@ import { hotovoSt, jeStroj, slotyPro } from '../game/tuning';
 import { korbaU, rychlU, stupen, teploU } from '../data/tuning';
 import { nastup } from '../game/jizda-vlaku';
 import { vagony } from './vlak';
-const cz = O.cz;
+const cz = (v: number) => O.cz(v);
 export const GARCSS = `
 .gar{width:min(1200px,95vw);height:min(86vh,760px);display:grid;grid-template-rows:auto 1fr;gap:9px}.gar .plate{margin:0;display:flex;align-items:center;gap:14px;padding-right:46px}.gar .plate b{font-size:23px}.gar .plate span{margin-left:auto;font:400 19px 'Russo One'}
 .gar .tl{display:grid;grid-template-columns:1fr 372px;gap:10px;min-height:0}.gar .lst{overflow:auto;padding:6px 12px 12px}.gar .lst h4{font:400 17px 'Russo One';color:var(--t2);margin:10px 0 7px;display:flex;gap:8px;align-items:center}.gar .lst h4 i{font:14px 'PT Mono';color:var(--t2);font-style:normal}
