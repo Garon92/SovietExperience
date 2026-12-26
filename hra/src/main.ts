@@ -959,12 +959,13 @@ function loop(now: number) {
     ui.frame(dt);
     mys.tik();
   }
-  // mapa zakryje celou obrazovku a město za ní se nekreslí; za oknem mu stačí 30 snímků a s klidnou kamerou 60 i na rychlejší obrazovce
+  // mapa zakryje celou obrazovku a město za ní se nekreslí; za oknem mu stačí 30 snímků a jinak 60 i na rychlejší obrazovce:
+  // na stovce by grafika za chůze dělala dvakrát tolik a začala by zmeškávat
   odKresby += raw;
   // pohled z očí si město kreslí sám, i když je pod ním otevřená mapa
   const okno = !title && !!ui.cur && !e.reziser && ui.wn.classList.contains('dim');
   if (okno && (ui.cur === 'map' || ui.cur === 'radio')) return void (odKresby = 0);
-  if (!title && e.klidna && odKresby < (okno ? 0.028 : 0.0095)) return;
+  if (!title && odKresby < (okno && e.klidna ? 0.028 : 0.0095)) return;
   const od = odKresby;
   odKresby = 0;
   e.frame(Math.min(0.05, od));

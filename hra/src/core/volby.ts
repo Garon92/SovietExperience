@@ -6,7 +6,7 @@ export interface Volby {
   /** řazení věcí v batohu */ raz: number;
   /** tempo boje */ boj: number;
   /** pohledy z očí ve vzácných chvílích */ oci: number;
-  /** jemnost obrazu; dokud ji hráč nezvolí, řídí se hra sama */ q?: 0 | 1 | 2;
+  /** jemnost obrazu; bez ní se hra řídí sama */ q?: 0 | 1 | 2;
 }
 function cti(k: string) {
   try {

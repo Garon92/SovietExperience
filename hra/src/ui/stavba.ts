@@ -31,6 +31,7 @@ import { prehledOkno } from './prehled';
 import { strojOkno, stavStroje } from './stroj';
 import { T } from './rozhovor';
 import type { Mach, Sablona } from '../core/state';
+import type { Uklizeno } from '../game/dvur';
 import { S, it, save, clamp, add, mk } from '../core/state';
 import { PROPS, propBox } from '../world/props';
 import { ITEMS } from '../data/items';
@@ -79,8 +80,10 @@ const rozmer = (k: string, r: number): [number, number] => {
 interface Krok {
   c: Set<number>;
   s: Sablona;
+  /** co se při tom uklidilo (stromy, harampádí) */ u: Uklizeno[];
+  /** co se má uklidit znovu, když se jde zase vpřed */ z: number[];
 }
-const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b: [], t: [] } });
+const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b: [], t: [] }, u: [], z: [] });
 /** Co z věci na dvoře zbude, když se uklidí. Co patří na stavbu domu, to se nerozebírá. */
 const uklidit = (p: { k: string; sta?: boolean }) => (p.sta ? undefined : UKLID[p.k]);
 const minuty = (m: number) => (m < 60 ? m + ' min' : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
@@ -338,7 +341,7 @@ export class Stavby {
   private konecKroku() {
     const q = this.krok;
     this.krok = null;
-    if (!q?.c.size) return;
+    if (!q || (!q.c.size && !q.u.length)) return;
     this.zpetL.push(q);
     if (this.zpetL.length > 60) this.zpetL.shift();
     this.vpredL = [];
@@ -360,6 +363,18 @@ export class Stavby {
     for (const [x, z] of T0) {
       if (Y.at.has(key(x, z))) Y.take(x, z);
       if (Y.tr.has(key(x, z))) Y.trubkaPryc(x, z);
+    }
+    // strom i harampádí se vrátí na svoje místo, při kroku vpřed zase zmizí
+    const nejde = [...q.u].reverse().filter(u => {
+      const ok = G.neuklid(u);
+      if (ok) o.z.unshift(u.i);
+      return !ok;
+    });
+    if (nejde.length) this.ui.toast(`${nejde[0].cs}: materiál už je pryč, nejde to vrátit`, 'x', -1);
+    if (q.z.length) G.uklid(q.z, o.u);
+    if (q.u.length || q.z.length) {
+      G.yv.zoneTex();
+      this.ui.hud();
     }
     if ((q.s.m.length || q.s.b.length || q.s.t!.length) && !tov.postavSablonu(G, q.s, 0, 0, true)) {
       // na všechno materiál není: vrátí se, co jde
@@ -937,7 +952,7 @@ export class Stavby {
   private uvolni(C: P2[]): boolean {
     const I = this.vCeste(C);
     if (!I.length) return true;
-    if (!this.G.uklid(I)) return false;
+    if (!this.G.uklid(I, this.krok?.u)) return false;
     if (this.G.yv.grid.visible) this.G.yv.zoneTex();
     return true;
   }
@@ -1696,13 +1711,13 @@ export class Stavby {
     e.querySelector('button')?.addEventListener('click', ev => {
       ev.stopPropagation();
       this.ui.close();
-      this.clear(i);
+      this.jakoKrok(() => this.clear(i));
     });
   }
   private clear(i: number) {
     const G = this.G,
       p = this.Y.E.props[i];
-    if (!p || p.off || !G.uklid([i])) return;
+    if (!p || p.off || !G.uklid([i], this.krok?.u)) return;
     if (this.G.yv.grid.visible) G.yv.zoneTex();
   }
   erase(x: number, z: number, first: boolean) {

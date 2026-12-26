@@ -60,14 +60,15 @@ export function menuOkno(ui: Ui) {
         volby.hlasy
       )}</div>
       <label class="ra">${ic('bulb')}Jas<input type="range" min=".8" max="1.5" step=".02" value="${volby.jas}" data-r="jas"></label>
-      <div class="ra" data-tip="Obraz|Když hra nestíhá, sama ubere na jemnosti. Tady jí můžeš pomoct.">${ic('eye')}Obraz${vyb(
+      <div class="ra" data-tip="Obraz|${G.e.res < 0.99 || (!G.e.userQ && G.e.q < 2) ? 'Grafika teď nestíhá, tak hra na chvíli kreslí hruběji. Až to půjde, vrátí to sama.' : 'Sám: hra kreslí naplno, a když grafika nestíhá, na chvíli ubere.'}">${ic('eye')}Obraz${vyb(
         'q',
         [
+          [G.e.res < 0.99 || (!G.e.userQ && G.e.q < 2) ? 'šetří' : 'sám', -1],
           ['rychlý', 0],
           ['střední', 1],
           ['plný', 2]
         ],
-        G.e.q
+        G.e.userQ ? G.e.q : -1
       )}</div>
       <div class="ra" data-tip="Pohled z očí|Ve vzácných chvílích se kamera snese až k tobě a chvíli se díváš vlastníma očima. Klik ji vrátí nahoru.">${ic('okno2')}Pohled z očí${vyb(
         'oc',
@@ -138,9 +139,12 @@ export function menuOkno(ui: Ui) {
     const q = (s: string) => (ev.target as HTMLElement).closest(s) as HTMLElement;
     let x: HTMLElement;
     if ((x = q('[data-q]'))) {
-      G.e.setQ((volby.q = +x.dataset.q! as 0 | 1 | 2));
+      const v = +x.dataset.q!;
+      volby.q = v < 0 ? undefined : (v as 0 | 1 | 2);
+      G.e.userQ = v >= 0;
+      G.e.res = 1;
+      G.e.setQ(volby.q ?? (G.e.mobile ? 1 : 2));
       pis();
-      G.e.userQ = true;
       return kresli();
     }
     if ((x = q('[data-hl]'))) {

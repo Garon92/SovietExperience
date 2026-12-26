@@ -7,7 +7,7 @@ import { Game, Kudy } from './game';
 import { Fight } from './combat';
 import { S, City, St, Mach, Crew, add, mk, has, spend, take, it, stat, clamp, prizen, um, pocasi } from '../core/state';
 import { KULOMET, KOPANI, NA_HALDE, Lozisko, VEZ, DELO, STUPNE, UKLID, STROMY, praceUklidu, zbranV } from '../data/vyroba';
-import { propBox } from '../world/props';
+import { PROPS, propBox } from '../world/props';
 import { silaN } from './vyzkum';
 import { HORI, JIDLO_STROJE, Jak, TAHY, Tah } from '../data/najezdy';
 import { ITEMS } from '../data/items';
@@ -49,6 +49,14 @@ import { rozsvitLampu, sviticiLampy, zhasniLampu } from '../world/pridane';
 import type { Prop } from '../world/estate';
 /** Kolik člověkosekund trvá naložit stroj. */
 const NAKLAD = 34;
+/** Co se uklidilo a jak to dát zpátky. */
+export interface Uklizeno {
+  i: number;
+  cs: string;
+  vzal: [string, number][];
+  nrg: number;
+  zpet: () => void;
+}
 export interface Raid {
   foes: Unit[];
   all: number;
@@ -172,8 +180,8 @@ export class Dvur extends Game {
     const ma = (i: string) => this.count(i) > 0 || Object.values(S.eq).some(s => s?.i === i);
     return { min, nrg, ne: strom && !ma('sekera') && !ma('pila') ? 'Na strom to chce sekeru nebo pilu' : S.nrg < nrg ? 'Na úklid nemáš sílu' : '' };
   }
-  /** Uklidí věci ze dvora. Co z nich zbude i co v nich leželo, jde do skladu. */
-  uklid(I: number[]): boolean {
+  /** Uklidí věci ze dvora. Co z nich zbude i co v nich leželo, jde do skladu. Do `zaz` zapíše, jak to vzít zpátky. */
+  uklid(I: number[], zaz?: Uklizeno[]): boolean {
     const P = I.map(i => ({ i, p: this.city.props[i] })).filter(q => q.p && !q.p.off),
       c = this.uklidCena(P.map(q => q.i));
     if (!P.length) return true;
@@ -189,6 +197,7 @@ export class Dvur extends Game {
         L: [string, number][] = [...(UKLID[p.k] || [])];
       // co hráč přivezl z cest, to se na prkna nerozebírá: jen se to přestěhuje kus dál
       if (p.dar) L.length = 0;
+      const vzal = [...L];
       for (const [k, n] of L) add(S.store, mk(k, n));
       if (b) {
         for (const s of this.c.boxes[b.id] || this.roll(b)) {
@@ -197,15 +206,28 @@ export class Dvur extends Game {
         }
         this.c.boxes[b.id] = [];
       }
-      this.dropProp(i);
+      const zpet = this.dropProp(i);
+      if (zpet && !p.dar) zaz?.push({ i, cs: PROPS[p.k].cs, vzal, nrg: praceUklidu(p.k)[1], zpet });
       L.slice(0, 6).forEach(([k, n], j) => setTimeout(() => this.ui.float([p.x, 1.2, p.z], `+${n} ${ITEMS[k].cs}`, '#f0dca0'), j * 180));
-      this.xp(3);
-      stat('uklizeno');
+      // vrátit a uklidit znovu se za práci nepočítá
+      if (!p.uz) {
+        this.xp(3);
+        stat('uklizeno');
+      }
+      p.uz = true;
     }
     this.pass(c.min);
     this.look2();
     this.ui.hud();
     this.save();
+    return true;
+  }
+  /** Krok zpět: uklizená věc zase stojí, kde stála, a co z ní bylo, se vezme ze skladu. Co leželo uvnitř, už hráči zůstane. */
+  neuklid(u: Uklizeno): boolean {
+    if (u.vzal.some(([k, n]) => has(S.store, k) < n)) return false;
+    for (const [k, n] of u.vzal) spend([S.store], k, n);
+    S.nrg = clamp(S.nrg + u.nrg, 0, 100);
+    u.zpet();
     return true;
   }
   /** Kopání z haldy vlastníma rukama. Dá se, ale stroj to zvládne líp. */

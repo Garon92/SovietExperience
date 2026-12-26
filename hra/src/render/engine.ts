@@ -242,6 +242,9 @@ const pass = (frag: string, u: Record<string, any>, def: any = {}) =>
   });
 const DIR = new THREE.Vector3(1, 0.92, 1).normalize(),
   v3 = new THREE.Vector3();
+/** Kolik z jemnosti plátna má scéna pod malbou. Štětec stejně rozmaže všechno menší než dva body, takže se scéna kreslí
+ *  hrubší a plnou jemnost dostane až malba: na obrazu to není znát a grafika má skoro o polovinu míň práce. */
+const MALBA = [1, 0.85, 0.75];
 export class Engine {
   r: THREE.WebGLRenderer;
   scene = new THREE.Scene();
@@ -274,7 +277,8 @@ export class Engine {
   ppmGoal = 34;
   w = 1;
   h = 1;
-  dpr = 1;
+  /** jemnost, ve které se kreslí scéna; plátno samo je jemnější (viz MALBA) */ dpr = 1;
+  /** jemnost plátna */ private odpr = 1;
   t = 0;
   q: 0 | 1 | 2 = 2;
   sun = new THREE.DirectionalLight(0xffffff, 2);
@@ -312,6 +316,7 @@ export class Engine {
   private ao!: THREE.WebGLRenderTarget[];
   private bl: THREE.WebGLRenderTarget[] = [];
   private c1!: THREE.WebGLRenderTarget;
+  /** průměr okolí a jak je pestré: podklad pro malbu */ private c2!: THREE.WebGLRenderTarget;
   private fsq: THREE.Mesh;
   private fsc = new THREE.Scene();
   private fcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -320,6 +325,7 @@ export class Engine {
   private pDown;
   private pUp;
   private pMix;
+  private pTahy;
   private pPaint;
   offset = new THREE.Vector2();
   right = new THREE.Vector3(1, 0, -1).normalize();
@@ -444,17 +450,22 @@ export class Engine {
         px: new THREE.Vector2()
       }
     );
+    this.pTahy = pass(
+      `uniform sampler2D t; uniform vec2 px; uniform float k; void main(){ vec3 m=vec3(0.),s=m; for(int y=0;y<=R;y++)for(int x=0;x<=R;x++){ vec3 c=texture2D(t,v+(vec2(x,y)-float(R)*.5)*1.5*px*k).rgb; m+=c; s+=c*c; }
+      float N=float((R+1)*(R+1)); m/=N; vec3 q=abs(s/N-m*m); gl_FragColor=vec4(m,q.r+q.g+q.b); }`,
+      { t: null, px: new THREE.Vector2(), k: 1 },
+      { R: this.q > 1 ? 2 : 1 }
+    );
     this.pPaint = pass(
-      `uniform sampler2D t; uniform vec2 px,res; uniform float time,vig,fade,k,wnd,wt; uniform vec2 pan,wd; uniform vec3 veil;
+      `uniform sampler2D t,tah; uniform vec2 px,res; uniform float time,vig,fade,k,wnd,wt; uniform vec2 pan,wd; uniform vec3 veil;
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); } float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y); }
-      void main(){ vec3 m[4],s[4]; for(int i=0;i<4;i++){m[i]=vec3(0.);s[i]=vec3(0.);} 
-        for(int y=0;y<=R;y++)for(int x=0;x<=R;x++){ vec2 o=(vec2(x,y)*1.5+.25)*px*k; /* odběr mezi body = průměr čtyř, stačí jich míň */ vec3 a=texture2D(t,v+vec2(-o.x,-o.y)).rgb,b=texture2D(t,v+vec2(o.x,-o.y)).rgb,c=texture2D(t,v+vec2(-o.x,o.y)).rgb,d=texture2D(t,v+o).rgb; m[0]+=a;s[0]+=a*a;m[1]+=b;s[1]+=b*b;m[2]+=c;s[2]+=c*c;m[3]+=d;s[3]+=d*d; }
-        float N=float((R+1)*(R+1)); vec3 acc=vec3(0.); float W=0.; for(int i=0;i<4;i++){ m[i]/=N; vec3 q=abs(s[i]/N-m[i]*m[i]); float w=1./(1.+pow((q.r+q.g+q.b)*900.,2.2)); acc+=m[i]*w; W+=w; } vec3 p=acc/W, c0=texture2D(t,v).rgb; vec3 c=mix(c0,p,.8); vec3 bl=(texture2D(t,v+px*vec2(2.2,0.)).rgb+texture2D(t,v-px*vec2(2.2,0.)).rgb+texture2D(t,v+px*vec2(0.,2.2)).rgb+texture2D(t,v-px*vec2(0.,2.2)).rgb)*.25; c+=(c-bl)*.34;
+      void main(){ /* štětec: ze čtyř sousedních tahů vyhraje ten nejklidnější */ vec3 acc=vec3(0.); float W=0.; for(int i=0;i<4;i++){ vec4 a=texture2D(tah,v+vec2(i%2==0?-1.:1.,i<2?-1.:1.)*KUS*px*k); float w=1./(1.+pow(a.a*900.,2.2)); acc+=a.rgb*w; W+=w; } vec3 p=acc/W, c0=texture2D(t,v).rgb; vec3 c=mix(c0,p,.8); vec3 bl=(texture2D(t,v+px*vec2(2.2,0.)).rgb+texture2D(t,v-px*vec2(2.2,0.)).rgb+texture2D(t,v+px*vec2(0.,2.2)).rgb+texture2D(t,v-px*vec2(0.,2.2)).rgb)*.25; c+=(c-bl)*.34;
         vec2 q=(gl_FragCoord.xy)/res.y*900.; float cv=(n2(q*vec2(.35,1.4))+n2(q*vec2(1.5,.4)))*.5; c*=.955+.09*cv; c+=(h(q+fract(time)*61.)-.5)*.028;
         if(wnd>.003){ vec2 a=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)/res.y, b=vec2(dot(a,wd),dot(a,vec2(-wd.y,wd.x))); float f=n2(vec2(b.x*1.5-wt*1.9,b.y*4.6+wt*.12))*.62+n2(vec2(b.x*3.4-wt*3.1,b.y*13.+4.))*.38; f=smoothstep(.3,.86,f); float m2=n2(vec2(b.x*.9-wt*.75,b.y*1.6+9.)); c=mix(c,veil,wnd*clamp(.16+.52*f*(.45+.75*m2),0.,.8)); }
         vec2 u=(v-.5)*vec2(min(1.35,res.x/res.y),1.15); float vg=smoothstep(.28,1.0,length(u)*1.12); c*=1.-vg*vig; c=mix(c,c*vec3(.92,.97,1.05),vg*.6); c*=1.-fade; gl_FragColor=vec4(c,1.); }`,
       {
         t: null,
+        tah: null,
         px: new THREE.Vector2(),
         res: new THREE.Vector2(),
         time: 0,
@@ -467,7 +478,7 @@ export class Engine {
         veil: new THREE.Color(),
         pan: new THREE.Vector2()
       },
-      { R: this.q > 1 ? 2 : 1 }
+      { KUS: this.q > 1 ? '1.75' : '1.' }
     );
     // pohled z očí mění obraz, stíny v koutech, mlhu i vločky podle jedněch hodnot
     for (const p of [this.pAO, this.pMix, this.vo.fog]) Object.assign(p.uniforms, this.U);
@@ -525,9 +536,9 @@ export class Engine {
     this.snow.renderOrder = 50;
     this.scene.add(this.snow);
   }
-  /** Jemnost obrazu 0.64–1: když počítač nestíhá 60 snímků, ubere se nejdřív tady, na efektech se neušetří. */ res = 1;
+  /** Jemnost scény 0,7–1: když počítač nestíhá 60 snímků, ubere se nejdřív tady, na efektech se neušetří. */ res = 1;
   setRes(r: number) {
-    this.res = clamp(r, 0.64, 1);
+    this.res = clamp(r, 0.7, 1);
     this.resize(true);
   }
   /** Kvalitu si vybral hráč: hlídač plynulosti ji nemění. */ userQ = false;
@@ -565,16 +576,19 @@ export class Engine {
   resize(force = false) {
     const w = this.host.clientWidth || innerWidth,
       h = this.host.clientHeight || innerHeight,
-      dpr = Math.min(devicePixelRatio || 1, this.q === 2 ? 1.6 : this.q === 1 ? 1.35 : 1) * this.res;
-    if (!force && w === this.w && h === this.h && dpr === this.dpr && this.rt) return;
+      odpr = Math.min(devicePixelRatio || 1, [1, 1.35, 1.6][this.q]),
+      // film nikdo nepřemalovává, ten potřebuje celou jemnost; obyčejná obrazovka nemá kde ubírat
+      dpr = Math.max(Math.min(1, odpr), odpr * (this.film ? 1 : MALBA[this.q])) * this.res;
+    if (!force && w === this.w && h === this.h && dpr === this.dpr && odpr === this.odpr && this.rt) return;
     this.w = w;
     this.h = h;
     this.dpr = dpr;
-    this.r.setPixelRatio(dpr);
+    this.odpr = odpr;
+    this.r.setPixelRatio(odpr);
     this.r.setSize(w, h, false);
     const W = Math.round(w * dpr),
       H = Math.round(h * dpr);
-    for (const x of [this.rt, this.c1, ...(this.ao || []), ...this.bl]) x?.dispose();
+    for (const x of [this.rt, this.c1, this.c2, ...(this.ao || []), ...this.bl]) x?.dispose();
     const dt = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
     this.rt = new THREE.WebGLRenderTarget(W, H, {
       type: THREE.HalfFloatType,
@@ -584,6 +598,7 @@ export class Engine {
     });
     const o = { depthBuffer: false, type: THREE.UnsignedByteType };
     this.c1 = new THREE.WebGLRenderTarget(W, H, o);
+    this.c2 = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, type: THREE.HalfFloatType });
     this.ao = [0, 1].map(() => new THREE.WebGLRenderTarget(W >> 1, H >> 1, o));
     this.vo.resize(W, H);
     this.bl = [];
@@ -634,6 +649,10 @@ export class Engine {
   frame(dt: number) {
     if (this.hreje) return;
     this.t += dt;
+    if (!!this.film !== this.bylFilm) {
+      this.bylFilm = !!this.film;
+      this.resize();
+    }
     if (this.film) return this.filmovy(dt);
     this.reziser?.(dt);
     this.bylo.copy(this.offset);
@@ -1063,10 +1082,20 @@ export class Engine {
     this.flash = Math.max(0, this.flash - 0.08);
     u.flash.value = this.flash;
     this.q2(this.pMix, this.c1);
+    // malba má plnou jemnost plátna; tahy pod ní se počítají ve velikosti scény
+    const pw = this.r.domElement.width,
+      ph = this.r.domElement.height,
+      tk = Math.max(0.75, this.odpr * 0.8);
+    u = this.pTahy.uniforms;
+    u.t.value = this.c1.texture;
+    u.px.value.set(1 / pw, 1 / ph);
+    u.k.value = tk;
+    this.q2(this.pTahy, this.c2);
     u = this.pPaint.uniforms;
     u.t.value = this.c1.texture;
-    u.px.value.set(1 / W, 1 / H);
-    u.res.value.set(W, H);
+    u.tah.value = this.c2.texture;
+    u.px.value.set(1 / pw, 1 / ph);
+    u.res.value.set(pw, ph);
     u.time.value = this.t % 100;
     u.vig.value = m.vig;
     u.wnd.value = this.wn;
@@ -1074,7 +1103,7 @@ export class Engine {
     u.wd.value.copy(this.wdir);
     u.veil.value.setHex(mix(m.haze, 0xc9d6e2, 0.3), THREE.LinearSRGBColorSpace);
     u.fade.value = this.fade.value;
-    u.k.value = Math.max(0.75, this.dpr * 0.8);
+    u.k.value = tk;
     this.q2(this.pPaint, null);
   }
   /** Kvetení světel: obraz se po půlkách zmenší a zase složí. */
@@ -1111,6 +1140,7 @@ export class Engine {
     tik(dt: number, w: number, h: number): void;
   } | null = null;
   private pFilm?: THREE.ShaderMaterial;
+  private bylFilm = false;
   private filmovy(dt: number) {
     const F = this.film!,
       r = this.r,

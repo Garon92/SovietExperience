@@ -32,7 +32,7 @@ import { lampyVlaku, nadrazi, usadVlak } from './nadrazi';
 import { Floor, Flat, Room, MODRA } from '../world/interior';
 import { Level, P2, Box, Door, E_OPEN } from '../world/level';
 import { FH, Bld } from '../world/panelak';
-import { PROPS } from '../world/props';
+import { PROPS, propBox } from '../world/props';
 import {
   S,
   City,
@@ -722,9 +722,20 @@ export class Game {
     this.yver = Y.ver;
   }
   /** Věc zmizí z ulice. Strom se skácí a může po něm zůstat pařez. */
-  dropProp(i: number, parez = false) {
+  dropProp(i: number, parez = false): (() => void) | undefined {
     const p = this.city.props[i];
     if (!p || p.off) return;
+    // jak to tu vypadalo, ať jde úklid na dvoře vzít zpátky
+    const E = this.city,
+      { x: X, z: Z, w: W, h: H } = propBox(p),
+      druh = p.k,
+      klic = klicVeci(E, i),
+      B = this.base0 || [E.lvl.solid, E.lvl.low],
+      bunky: [number, number, number][] = [],
+      lampy = E.lamps,
+      skrine = E.lvl.boxes.filter(q => q.kind === p.k && q.x === X && q.z === Z);
+    for (let b = Z; b < Z + H; b++)
+      for (let a = X; a < X + W; a++) if (E.lvl.in(a, b)) bunky.push([E.lvl.i(a, b), B[0][E.lvl.i(a, b)], B[1][E.lvl.i(a, b)]]);
     if (STROMY.has(p.k)) this.view.skacej(p, this.me.px, this.me.pz, (x, z) => dopad(this, p.x, p.z, x, z));
     // co sem přišlo s hlasem nebo jako dárek, to příště stojí jinde nebo vůbec: pamatovat si číslo věci nemá smysl
     if (p.dar) darPryc(p.dar);
@@ -739,6 +750,22 @@ export class Game {
     this.solids();
     this.view.rechunk(p);
     this.outLamps();
+    return () => {
+      p.off = false;
+      p.k = druh;
+      if (this.c.gone) delete this.c.gone[klic];
+      this.bezDvora(() => {
+        for (const [q, s, l] of bunky) {
+          E.lvl.solid[q] = s;
+          E.lvl.low[q] = l;
+        }
+      });
+      E.lvl.boxes.push(...skrine.filter(q => !E.lvl.boxes.includes(q)));
+      E.lamps = [...E.lamps, ...lampy.filter(l => !E.lamps.includes(l))];
+      this.view.nepadej(p);
+      this.view.rechunk(p);
+      this.outLamps();
+    };
   }
   /** Jsem na svém dvoře, kde něco běží? Tam plyne čas sám. */
   atYard() {

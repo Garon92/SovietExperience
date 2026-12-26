@@ -340,7 +340,7 @@ export class CityView {
     this.chunk(this.chk(p));
   }
   /** Stromy, které zrovna padají. */
-  private pady: { o: THREE.Mesh; t: number; f?: () => void }[] = [];
+  private pady: { o: THREE.Mesh; t: number; p: Prop; f?: () => void }[] = [];
   /** Poražený strom padá od toho, kdo ho kácel, a na zemi se propadne do sněhu nebo do trávy. */
   skacej(p: Prop, odX: number, odZ: number, dopad?: (x: number, z: number) => void) {
     const g = new GB(p.seed),
@@ -361,7 +361,17 @@ export class CityView {
     o.position.set(p.x, 0, p.z);
     o.rotation.set(0, a, 0, 'YXZ');
     this.root.add(o);
-    this.pady.push({ o, t: 0, f: dopad && (() => dopad(Math.sin(a), Math.cos(a))) });
+    this.pady.push({ o, t: 0, p, f: dopad && (() => dopad(Math.sin(a), Math.cos(a))) });
+  }
+  /** Strom zase stojí (krok zpět): jeho pád se zruší. */
+  nepadej(p: Prop) {
+    for (const q of this.pady)
+      if (q.p === p) {
+        q.t = 9;
+        q.o.removeFromParent();
+        q.o.geometry.dispose();
+      }
+    this.pady = this.pady.filter(q => q.p !== p);
   }
   private padej(dt: number) {
     for (const q of this.pady) {

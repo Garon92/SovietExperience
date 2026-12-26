@@ -17,6 +17,7 @@ export interface Prop {
   s?: number;
   txt?: string;
   /** uklizeno */ off?: boolean;
+  /** už jednou uklizeno a vráceno krokem zpět */ uz?: boolean;
   /** svítilo by, kdyby šel proud */ byl?: boolean;
   /** ohniště, o které se nikdo nestará: hoří, až když ho hráč rozdělá */ zhasle?: boolean;
   /** dárek z cest: od kterého hlasu */ dar?: string;
