@@ -800,7 +800,7 @@ export class Panels {
         const h = Math.min(j.n, G.jobHave(j)),
           ok = h >= j.n && (j.on || j.k === 'sezen'),
           kde = j.key ? (j.h >= j.n ? 'hotovo' : adresa(G, j.key, false)) : `${h} / ${j.n}`;
-        return `<div class="slip pp" data-tip="${tipJob(G, j).split('|').slice(0, 3).join('|')}" style="transform:rotate(${[-1.4, 0.8, -0.5][i % 3]}deg)"><i class="pin"></i><div class="sp1">${j.k === 'sezen' ? `<div class="it">${im(j.i)}</div>` : j.k === 'zabij' ? por(FOES[j.i].por, true) : `<div class="key">${ic(j.k === 'oprav' ? 'oprava' : j.k === 'parta' ? 'swords' : 'search')}</div>`}</div><h3>${G.jobName(j)}</h3><div class="mono">${kde}</div><div class="rw">${j.r.map((s, q) => itm(s, q, 's')).join('')}${j.rub ? `<b class="rb">${j.rub} ₽</b>` : ''}</div>${j.od ? `<div class="od">${j.mal ? ic('up') : ''}${j.od}</div>` : ''}${j.k === 'parta' && !ok ? `<div class="mono">odtáhnou po dni ${j.do}</div>` : `<button class="bt ${ok ? 'g' : ''}" data-j="${j.id}" ${!ok && !j.on && plno ? 'disabled ' + TT('Máš jich dost', 'Čtyři lístky najednou stačí. Nejdřív některý dodělej nebo vrať.') : j.on && !ok ? TT('Vrátit lístek', 'Úkol pustíš a vezme si ho někdo jiný.') : ''}>${ok ? ic('check') + 'Odevzdat' : j.on ? ic('undo') + 'Vrátit lístek' : ic('hand') + 'Vzít'}</button>`}</div>`;
+        return `<div class="slip pp" data-tip="${tipJob(G, j).split('|').slice(0, 3).join('|')}" style="transform:rotate(${[-1.4, 0.8, -0.5][i % 3]}deg)"><i class="pin"></i><div class="sp1">${j.k === 'sezen' ? `<div class="it">${im(j.i)}</div>` : j.k === 'zabij' ? por(FOES[j.i].por, true) : `<div class="key">${ic(j.k === 'oprav' ? 'oprava' : j.k === 'parta' ? 'swords' : 'search')}</div>`}</div><h3>${G.jobName(j)}</h3><div class="mono">${kde}</div><div class="rw">${j.r.map((s, q) => itm(s, q, 's')).join('')}${j.rub ? `<b class="rb">${j.rub} ₽</b>` : ''}</div>${j.od ? `<div class="od">${j.mal ? ic('up') : ''}${j.od}</div>` : ''}${j.k === 'parta' && !ok ? `<div class="doD">odtáhnou po dni ${j.do}</div>` : `<button class="bt ${ok ? 'g' : ''}" data-j="${j.id}" ${!ok && !j.on && plno ? 'disabled ' + TT('Máš jich dost', 'Čtyři lístky najednou stačí. Nejdřív některý dodělej nebo vrať.') : j.on && !ok ? TT('Vrátit lístek', 'Úkol pustíš a vezme si ho někdo jiný.') : ''}>${ok ? ic('check') + 'Odevzdat' : j.on ? ic('undo') + 'Vrátit lístek' : ic('hand') + 'Vzít'}</button>`}</div>`;
       },
       nad = (t: string, s = '') =>
         `<h2 style="text-align:center;font-size:${s ? 20 : 26}px;color:var(--zar2);margin:${s ? '10px 0 8px' : '0 0 12px'}">${t}${s ? ` <small style="font:15px 'PT Mono';color:var(--t3)">${s}</small>` : ''}</h2>`;
@@ -811,7 +811,7 @@ export class Panels {
         plno = G.mamListku() >= 4;
       e.innerHTML = `${nad('NÁSTĚNKA')}<div class="mono bab">Odměny hlídá bába z přízemí.</div><div class="slips">${nove.map((j, i) => listek(j, i, plno)).join('') || '<div class="mono">Všechno pryč. Ráno přibudou nové.</div>'}</div>${
         moje.length
-          ? nad('VZAL' + (S.zena ? 'A' : '') + ' SIS', `${G.mamListku()} ze 4`) +
+          ? nad('VZAL' + (S.zena ? 'A' : '') + ' SIS', plno ? 'víc jich neuneseš' : `můžeš vzít ještě ${4 - G.mamListku()}`) +
             `<div class="slips moje">${moje.map((j, i) => listek(j, i + 1, plno)).join('')}</div>`
           : ''
       }`;
