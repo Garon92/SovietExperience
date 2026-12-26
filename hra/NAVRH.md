@@ -562,3 +562,14 @@ V pasu je záložka **Začátek**. Kromě obyčejného začátku doma jsou tu č
 - Osm filmů, šest rámečků, devět světel a počasí, blesk, deset póz a společná fotka s partou.
 - Obrázek se uloží jako soubor a zůstane i v albu vedle pohlednic (nejvýš 60).
 - Kód: `ui/foto.ts`, `data/filmy.ts`.
+
+## 24. Přenos hry mezi zařízeními
+
+Nastavení → **Přenést hru**, na titulu **Přinést hru odjinud**. Nic nejde přes server ani přes účet.
+
+- **Kamerou:** jedno zařízení promítá hru jako běžící QR kód, druhé ho čte. Telefonu stačí namířit foťák, kód mu hru rovnou otevře. Trvá to pár vteřin a každý zachycený díl rozsvítí okna v domě.
+- **Souborem:** stáhnout, sdílet, zkopírovat, nebo hodit soubor do okna.
+- **Nic se neztratí.** Jiná hra na druhém zařízení se odloží. Stejná hra, která tam byla dál, jde vrátit přes „Vrátit se o den“.
+- Kousky se dají složit z libovolných zachycených snímků, stačí jich o dva víc, než je dílů. Kde prohlížeč kódy číst neumí, nabídne se soubor.
+- Fotky z alba a pohlednic zůstávají na zařízení, kde vznikly.
+- Kód: `core/qr.ts` (kreslení kódu), `core/prenos.ts` (skládání), `ui/prenos.ts`, zkouška `test:prenos`.

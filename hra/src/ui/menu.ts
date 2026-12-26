@@ -2,10 +2,11 @@
 import { misto } from '../data/mista';
 import { VERZE, DOMU } from '../core/verze';
 import type { Ui } from './ui';
-import { S, save, wipe, zalohy, naText, zTextu, staraHra, setRaw, setS, dayN, loadRaw, odloz, odlozene, zahodHru, type Save } from '../core/state';
+import { S, save, wipe, zalohy, setRaw, setS, dayN, loadRaw, odloz, odlozene, zahodHru, odlozPred, predPrenosem, type Save } from '../core/state';
 import { cloud } from '../core/cloud';
 import { audio } from '../audio/audio';
 import { ic, el, dni, U } from './kit';
+import { prenosOkno } from './prenos';
 import { fotorezim, smiFotit } from './foto';
 import { SPD } from '../game/units';
 import { volby, pis } from '../core/volby';
@@ -17,7 +18,7 @@ export const MENCSS = `
 .men footer{grid-column:1/3;font:14px 'PT Sans Narrow';color:var(--t3)}
 .kla{width:min(1120px,calc(var(--vw)*100 - 60px));max-height:calc(var(--vh)*100 - 60px);overflow:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.kla h2{grid-column:1/-1}.kla section{padding:10px 13px;border-radius:3px}.kla p+h3{margin-top:12px}.kla kbd{height:24px;min-width:24px}.kla h3{font-size:17px;color:var(--t1);margin-bottom:8px;display:flex;gap:8px;align-items:center}.kla p{display:flex;align-items:center;gap:8px;font:16px 'PT Sans Narrow';font-weight:700;color:var(--t2);padding:2px 0;border-bottom:1px solid #ffffff10}.kla p span{margin-left:auto;text-align:right}
 kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;border-radius:4px;background:var(--kar);box-shadow:0 2px 0 var(--l3),0 3px 6px #0008;font:13px 'Russo One';color:var(--t1)}
-.sou{width:min(560px,calc(100vw - 44px));display:flex;flex-direction:column;gap:9px}.sou textarea{height:120px;border:0;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font:13px 'PT Mono';padding:9px;resize:none;user-select:text}
+.sou{width:min(560px,calc(100vw - 44px));display:flex;flex-direction:column;gap:9px}
 .odl{display:flex;flex-direction:column;gap:6px;max-height:56vh;overflow:auto}.oh{display:flex;gap:6px;align-items:stretch}.oh>button:first-child{flex:1;display:grid;grid-template-columns:46px 1fr auto;gap:0 11px;align-items:center;text-align:left;padding:7px 11px;border-radius:3px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1)}.oh>button:first-child:hover{background:var(--p4)}.oh i{grid-row:1/3;width:46px;height:46px;border-radius:3px;background:var(--p1) 50% 22%/155% auto no-repeat;display:grid;place-items:center;font-size:24px;color:var(--t3)}.oh b{font:400 17px 'Russo One'}.oh small{grid-column:2;font:14px 'PT Mono';color:#b3a67f}.oh em{grid-row:1/3;grid-column:3;font:normal 14px 'PT Mono';color:var(--t3)}.oh .ib{align-self:center}.oh .ib.on{color:var(--zle)}
 @media(max-width:1000px){.kla{grid-template-columns:1fr 1fr}}@media(max-width:760px){.men,.kla{grid-template-columns:1fr}.men h2,.men footer{grid-column:1}}
 `;
@@ -115,8 +116,7 @@ export function menuOkno(ui: Ui) {
         ],
         volby.boj
       )}</div>
-      <button class="ra" data-s="ven">${ic('disketa')}Uložit do souboru</button>
-      <button class="ra" data-s="dov">${ic('nahrat')}Nahrát ze souboru</button>
+      <button class="ra" data-s="pren" data-tip="Přenést hru|Na telefon, na počítač nebo do souboru. Tam i zpátky.">${ic('mobil')}Přenést hru</button>
       ${hra ? `<button class="ra" data-s="den" ${boj ? 'disabled ' : ''}data-tip="Vrátit se o den|${boj ? 'V boji to nejde.' : 'Hra se vrátí na včerejší ráno.'}">${ic('zpet')}Vrátit se o den</button>` : ''}
       ${hra && !boj ? `<button class="ra" data-s="staf" style="${sure === 'staf' ? 'color:var(--zar2)' : ''}" data-tip="Předat štafetu|Ve stejném světě začneš s někým jiným. Tahle postava zůstane jako hlídač.">${ic('people')}${sure === 'staf' ? 'Opravdu začít s někým jiným?' : 'Předat štafetu'}</button>` : ''}
       ${boj ? '' : `<button class="ra" data-s="nova" style="${sure === 'nova' ? 'color:var(--zle)' : ''}">${ic(sure === 'nova' && !odlozi ? 'skull' : 'boots')}${sure === 'nova' ? (odlozi ? 'Tuhle hru odložit a začít novou?' : 'Opravdu smazat a začít znovu?') : 'Nová hra'}</button><button class="ra" data-s="hry" data-tip="Odložené hry|Když začneš novou, stará se schová sem.">${ic('book')}Odložené hry</button>`}
@@ -187,8 +187,7 @@ export function menuOkno(ui: Ui) {
     if ((x = q('[data-s]'))) {
       const a = x.dataset.s!;
       audio.sfx('click');
-      if (a === 'ven') return ven(ui);
-      if (a === 'dov') return dovnitr(ui);
+      if (a === 'pren') return prenosOkno(ui, s => void nasad(ui, s));
       if (a === 'den') return void oDen(ui);
       if (a === 'hry') return void jineHry(ui);
       if (sure !== a) {
@@ -216,86 +215,6 @@ export function menuOkno(ui: Ui) {
         ui.onNew();
       })();
     }
-  });
-}
-/** Uloží soubor do počítače a řekne, jestli to vyšlo. Na claude.ai to smí jen okolní stránka (`okoli`), jinde stačí obyčejný odkaz. */
-async function stahni(okoli: Promise<any> | null, jm: string, t: string): Promise<'ano' | 'nechtel' | 'nejde'> {
-  if (okoli) {
-    const d = await okoli;
-    if (!d) return 'nejde';
-    try {
-      await d.save({ filename: jm, data: t });
-      return 'ano';
-    } catch (e: any) {
-      return e?.code === 'declined' ? 'nechtel' : 'nejde';
-    }
-  }
-  const u = URL.createObjectURL(new Blob([t], { type: 'application/json' })),
-    l = el(`<a download="${jm}" href="${u}"></a>`) as HTMLAnchorElement;
-  document.body.append(l);
-  l.click();
-  l.remove();
-  setTimeout(() => URL.revokeObjectURL(u), 5000);
-  return 'ano';
-}
-/** Uložená hra jako soubor; kde ho prohlížeč nepustí, zbude schránka. */
-function ven(ui: Ui) {
-  const t = naText(),
-    jm = `SovietExperience-den-${dayN()}.json`,
-    C = (globalThis as any).claude,
-    okoli = C?.use ? Promise.race([C.use('downloads').catch(() => null), new Promise(r => setTimeout(() => r(null), 9000))]) : null,
-    e = ui.win(
-      'soubor',
-      `<div class="sou"><h2>ULOŽIT DO SOUBORU</h2><textarea readonly></textarea><div style="display:flex;gap:8px"><button class="bt g" data-a="s">${ic('disketa')}Stáhnout</button><button class="bt" data-a="k">${ic('papir')}Zkopírovat</button></div></div>`
-    );
-  const ta = e.querySelector('textarea')!;
-  ta.value = t;
-  e.addEventListener('click', ev => {
-    ev.stopPropagation();
-    const a = ((ev.target as HTMLElement).closest('[data-a]') as HTMLElement)?.dataset.a;
-    if (a === 's') {
-      void stahni(okoli, jm, t).then(v => {
-        if (v === 'ano') ui.toast('Uloženo jako ' + jm, 'disketa', 1);
-        else if (v === 'nejde') ui.toast('Tady to nejde. Zkopíruj ji', 'papir', -1);
-      });
-    } else if (a === 'k') {
-      ta.select();
-      const ok = () => ui.toast('Zkopírováno. Vlož to třeba do poznámek', 'papir', 1);
-      if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, () => document.execCommand('copy') && ok());
-      else if (document.execCommand('copy')) ok();
-    }
-  });
-}
-const dovnitr = (ui: Ui) => vyberHru(ui.win('soubor', ''), s => void nasad(ui, s));
-/** Výběr uložené hry ze souboru nebo ze schránky. Je v nastavení i na titulu, kde ho otevře ten, kdo přichází odjinud. */
-export function vyberHru(e: HTMLElement, hotovo: (s: Save) => void) {
-  e.innerHTML = `<div class="sou"><h2>NAHRÁT ZE SOUBORU</h2><input type="file" accept=".json,application/json,text/plain" style="display:none"><button class="bt" data-a="f">${ic('nahrat')}Vybrat soubor</button><textarea placeholder="nebo sem vlož zkopírovanou hru"></textarea><button class="bt g" data-a="o" disabled>${ic('check')}Hrát tuhle hru</button><div class="mono" style="font-size:15px;min-height:20px;color:#b3a67f"></div></div>`;
-  const f = e.querySelector('input')!,
-    ta = e.querySelector('textarea')!,
-    ok = e.querySelector('[data-a="o"]') as HTMLButtonElement,
-    zp = e.querySelector('.mono') as HTMLElement;
-  let s: Save | null = null;
-  const zkus = (t: string) => {
-    s = t.trim() ? zTextu(t) : null;
-    ok.disabled = !s;
-    zp.textContent = s
-      ? `${s.name || 'Bez jména'}, úroveň ${s.lvl}, den ${dayN(s.t)}`
-      : t.trim()
-        ? staraHra(t)
-          ? 'Tahle hra je ze staršího světa. Do nového se nevejde.'
-          : 'Tohle není uložená hra.'
-        : '';
-  };
-  ta.addEventListener('input', () => zkus(ta.value));
-  ta.addEventListener('keydown', ev => ev.stopPropagation());
-  f.addEventListener('change', async () => {
-    if (f.files?.[0]) zkus(await f.files[0].text());
-  });
-  e.addEventListener('click', ev => {
-    ev.stopPropagation();
-    const a = ((ev.target as HTMLElement).closest('[data-a]') as HTMLElement)?.dataset.a;
-    if (a === 'f') f.click();
-    else if (a === 'o' && s) hotovo(s);
   });
 }
 /** Seznam odložených her: jméno, úroveň, den, kde stojí a kdy se hrála. Smazání chce druhé klepnutí. */
@@ -337,6 +256,8 @@ const jineHry = (ui: Ui) => vyberOdlozenou(ui.win('soubor', ''), s => void nasad
 export const prevezmi = async (s: Save) => {
   const o = loadRaw();
   if (o && o.seed !== s.seed) await odloz(o);
+  // stejná hra z jiného zařízení: ta zdejší zůstane po ruce, kdyby v ní byl hráč dál
+  else if (o && Math.abs(o.t - s.t) > 5) await odlozPred(o);
   s.last = Date.now();
   setRaw(s);
   setS(s);
@@ -349,15 +270,16 @@ const nasad = async (ui: Ui, s: Save) => {
 };
 const G0 = (ui: Ui) => !!ui.G.me && ui.G.mode === 'volno';
 async function oDen(ui: Ui) {
-  const L = (await zalohy()).filter(s => dayN(s.t) < dayN()),
+  const pred = await predPrenosem(),
+    L = (await zalohy()).filter(s => dayN(s.t) < dayN()),
     e = ui.win(
       'soubor',
-      `<div class="sou"><h2>VRÁTIT SE O DEN</h2>${L.length ? L.map((s, i) => `<button class="bt" data-i="${i}">${ic('zpet')}Den ${dayN(s.t)}, úroveň ${s.lvl}<span style="margin-left:auto;font:14px 'PT Mono';color:#b3a67f">před ${dni(dayN() - dayN(s.t))}</span></button>`).join('') : '<div class="mono" style="font-size:16px;color:#b3a67f">Zatím není kam. Hra si pamatuje tři dny zpátky.</div>'}</div>`
+      `<div class="sou"><h2>VRÁTIT SE O DEN</h2>${L.length ? L.map((s, i) => `<button class="bt" data-i="${i}">${ic('zpet')}Den ${dayN(s.t)}, úroveň ${s.lvl}<span style="margin-left:auto;font:14px 'PT Mono';color:#b3a67f">před ${dni(dayN() - dayN(s.t))}</span></button>`).join('') : pred ? '' : '<div class="mono" style="font-size:16px;color:#b3a67f">Zatím není kam. Hra si pamatuje tři dny zpátky.</div>'}${pred ? `<button class="bt" data-i="pred">${ic('mobil')}Den ${dayN(pred.t)}, úroveň ${pred.lvl}<span style="margin-left:auto;font:14px 'PT Mono';color:#b3a67f">před přenosem</span></button>` : ''}</div>`
     );
   e.addEventListener('click', ev => {
     ev.stopPropagation();
     const x = (ev.target as HTMLElement).closest('[data-i]') as HTMLElement;
-    if (x) void nasad(ui, L[+x.dataset.i!]);
+    if (x) void nasad(ui, x.dataset.i === 'pred' ? pred! : L[+x.dataset.i!]);
   });
 }
 const K = (k: string, t: string) =>

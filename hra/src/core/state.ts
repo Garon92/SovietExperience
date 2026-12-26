@@ -1031,6 +1031,12 @@ export const zalohy = async () =>
   (await Promise.all([0, 1, 2].map(async i => cti(await IDB.get(ZAL + 'den' + i)))))
     .filter((s): s is Save => !!s && s.seed === S?.seed)
     .sort((a, b) => b.t - a.t);
+/** Hra, kterou nahradila novější nebo starší z jiného zařízení. Drží se jen ta poslední. */
+export const odlozPred = (s: Save) => IDB.put(ZAL + 'pred', JSON.stringify(s));
+export const predPrenosem = async () => {
+  const s = cti(await IDB.get(ZAL + 'pred'));
+  return s && s.seed === S?.seed ? s : null;
+};
 /** Některé prohlížeče zálohy nedovolí (třeba v soukromém okně), odložené hry pak drží běžné úložiště. */
 const STRANOU = 'sovietexperience.v4svet';
 const stranou = (): string[] => {

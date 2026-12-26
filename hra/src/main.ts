@@ -124,7 +124,8 @@ import * as nadr from './game/nadrazi';
 import * as doprava from './game/doprava';
 import { MOCCSS } from './ui/moc';
 import { BATCSS } from './ui/batoh';
-import { MENCSS, meritko, volby, klavesyOkno, vyberHru, vyberOdlozenou, prevezmi } from './ui/menu';
+import { MENCSS, meritko, volby, klavesyOkno, vyberOdlozenou, prevezmi } from './ui/menu';
+import { PRENOSCSS, prenosOkno, prijemTitul, zOdkazu } from './ui/prenos';
 import { Ukazatel, naCo } from './ui/ukazatel';
 import { jed, klavesa } from './ui/kit';
 import { prepniSam } from './game/samo';
@@ -206,6 +207,7 @@ st.textContent =
       GARCSS +
       KARTYCSS +
       FOTOCSS +
+      PRENOSCSS +
       GARCSS +
       VLAKCSS +
       ZASTCSS +
@@ -365,6 +367,7 @@ ui.G = G;
     karty,
     fotorezim,
     fotky,
+    prenosOkno,
     druzinaSem,
     fotoLoko: (t: string, up: string[], st = 90) => fotoLoko({ t, st, up }, G.view.pm),
     fotoVylep: (t: string, up: string[], z: any, vag: string[] = [], w = 1650, h = 480) => fotoVylep({ t, st: 90, up, vag }, G.view.pm, z, [w, h]),
@@ -514,7 +517,7 @@ async function titleScreen() {
   setTimeout(() => vetaVSumu(t.querySelector('.sum')!, kdoVola(old)), 1300);
   await wait(1500);
   const m = el(
-    `<div class="mn">${old ? `<button class="bt g" data-g="go">${ic('bulb')}Pokračovat · den ${dayN(old.t)}</button>` : ''}<button class="bt ${old ? '' : 'g'}" data-g="new">${ic(old ? 'boots' : 'bulb')}Nová hra</button>${jine ? `<button class="bt" data-g="hry">${ic('book')}Odložené hry · ${jine}</button>` : ''}${old ? '' : `<button class="bt" data-g="soubor">${ic('nahrat')}Nahrát ze souboru</button>`}${!old && stara ? `<p class="st">${stara.name || 'Tvoje hra'}, den ${stara.den}: ta hra je ze starého světa. Zůstala uložená, tady začínáš znovu.</p>` : ''}</div>`
+    `<div class="mn">${old ? `<button class="bt g" data-g="go">${ic('bulb')}Pokračovat · den ${dayN(old.t)}</button>` : ''}<button class="bt ${old ? '' : 'g'}" data-g="new">${ic(old ? 'boots' : 'bulb')}Nová hra</button>${jine ? `<button class="bt" data-g="hry">${ic('book')}Odložené hry · ${jine}</button>` : ''}<button class="bt" data-g="odjinud">${ic('mobil')}Přinést hru odjinud</button>${!old && stara ? `<p class="st">${stara.name || 'Tvoje hra'}, den ${stara.den}: ta hra je ze starého světa. Zůstala uložená, tady začínáš znovu.</p>` : ''}</div>`
   );
   m.style.animation = 'fd .8s both';
   t.append(m);
@@ -526,10 +529,12 @@ async function titleScreen() {
     if (b.dataset.g === 'go') {
       setS(loadRaw()!);
       start(t, false);
-    } else if (b.dataset.g === 'soubor') nahraj(t, vyberHru);
+    } else if (b.dataset.g === 'odjinud') nahraj(t, prijemTitul);
     else if (b.dataset.g === 'hry') nahraj(t, vyberOdlozenou);
     else choose(t);
   });
+  // foťák telefonu otevřel hru z kódu na druhém zařízení
+  if (zOdkazu()) nahraj(t, prijemTitul);
 }
 /** Kdo je právě slyšet v uložené hře: tím se hráč vrací tam, kde přestal. Jinak jen to, o co v celé hře jde. */
 function kdoVola(old: Save | null): string {
