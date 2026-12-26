@@ -865,6 +865,11 @@ addEventListener('keydown', ev => {
       b.click();
       return;
     }
+    // prázdnou skříň mezerník jen zavře a na věci, které se teprve objevují, počká: „Dát sem něco“ se mačká jen schválně
+    if (ui.cur === 'loot') {
+      if (!uiEl.querySelector('#wn .bt')) ui.close();
+      return;
+    }
     const j = jedine();
     if (j) return j.click();
     // při nájezdu je nejbližší věc ten, kdo na dvoře krade

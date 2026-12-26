@@ -56,6 +56,27 @@ const vady = (
           T.add(await tvar());
           await p.wait(100);
         }
+        // mezerník u prázdného místa okénko jen zavře, batoh neotevírá; u plného vezme všechno a dál nemačká nic
+        const mezera = async (n, poprve) => {
+          await otevri(n, KDE.střed, poprve);
+          const C = [];
+          for (let i = 0; i < 6; i++) {
+            await p.wait(110);
+            await p.eval(
+              `dispatchEvent(new KeyboardEvent('keydown',{key:' ',code:'Space',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{key:' ',code:'Space'}));1`
+            );
+            C.push(await p.eval(`se.ui.cur||'-'`));
+            if (!C.at(-1).startsWith('loot')) break;
+          }
+          if (C.some(c => c !== 'loot' && c !== '-') || C.at(-1) !== '-')
+            V.push(`${w}: mezerník u ${n} věcí${poprve ? ' poprvé' : ''} otevřel ${C.join(' → ')}`);
+          await p.eval('se.G.ui.close();se.G.me.path=[];se.G.goalAct=null;1');
+        };
+        await mezera(0, false);
+        await mezera(0, true);
+        await mezera(3, false);
+        await otevri(6, KDE.vpravo, false);
+        await p.wait(260);
         // a pak je hráč bere ze stejného místa
         const [[x, y]] = await veci();
         for (let i = 0; i < 4; i++) {

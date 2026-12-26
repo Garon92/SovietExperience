@@ -46,6 +46,12 @@ const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
 black.needsUpdate = true;
 const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 white.needsUpdate = true;
+/** GLSL: jak hluboko je bod před patrem, do kterého se hráč dívá (m > 0 = překrývá ho). Počítá se s celou místností až po hlavu:
+ *  co stojí před budovou, by jinak schovalo toho, kdo je u zadní zdi, a zbyla by po něm jen značka. */
+export const rezM = (
+  v: string
+) => `vec2 q=${v}.xz-uViewDir.xz*((${v}.y-uRezY)/uViewDir.y); float m=min(min(q.x-uRez.x,q.y-uRez.y),min(uRez.z-q.x,uRez.w-q.y));
+        if(${v}.x>uRez.z||${v}.z>uRez.w){ float a=uViewDir.x,I=min(uRez.z-${v}.x,uRez.w-${v}.z),O=min(${v}.x-uRez.x,${v}.z-uRez.y),s=clamp((O-I)/(2.*a),max(0.,(${v}.y-uRezY-2.4)/uViewDir.y),(${v}.y-uRezY)/uViewDir.y); m=max(m,min(I+a*s,O-a*s)); }`;
 export const WU = {
   uNoise: { value: noiseTex() as THREE.Texture },
   uMask: { value: white as THREE.Texture },
@@ -215,7 +221,7 @@ export function wmat(o: WO = {}): WMat {
       ${o.stav ? 'if(uStav>.01&&vWp.y>.8&&uStav*.8*smoothstep(.8,1.8,vWp.y)>fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;' : ''}
       ${
         o.occl
-          ? `if(uRez.z>uRez.x&&vEmi>-5.&&vWp.y>uRezY+.06){ vec2 q=vWp.xz-uViewDir.xz*((vWp.y-uRezY)/uViewDir.y); float m=min(min(q.x-uRez.x,q.y-uRez.y),min(uRez.z-q.x,uRez.w-q.y)); if(m>-1.4&&smoothstep(-1.4,0.,m)>=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; } if(uCutR>.05){ vec3 d=vWp-uCutP; float t=dot(d,uViewDir),r=length(d-uViewDir*t); if(t>1.2 && r<uCutR*${+(o.occl || 0) < 1 ? (+(o.occl || 0)).toFixed(2) : 'uCutD'} && dot(d.xz,uViewDir.xz)>.55){ float k=${+o.occl < 1 ? `mix(.36,1.,smoothstep(uCutR*${(+o.occl * 0.6).toFixed(3)},uCutR*${(+o.occl).toFixed(2)},r))` : 'smoothstep(uCutR*uCutD*.86,uCutR*uCutD,r)'}; if(k<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; } } ${
+          ? `if(uRez.z>uRez.x&&vEmi>-5.&&vWp.y>uRezY+.06){ ${rezM('vWp')} if(m>-1.4&&smoothstep(-1.4,0.,m)>=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; } if(uCutR>.05){ vec3 d=vWp-uCutP; float t=dot(d,uViewDir),r=length(d-uViewDir*t); if(t>1.2 && r<uCutR*${+(o.occl || 0) < 1 ? (+(o.occl || 0)).toFixed(2) : 'uCutD'} && dot(d.xz,uViewDir.xz)>.55){ float k=${+o.occl < 1 ? `mix(.36,1.,smoothstep(uCutR*${(+o.occl * 0.6).toFixed(3)},uCutR*${(+o.occl).toFixed(2)},r))` : 'smoothstep(uCutR*uCutD*.86,uCutR*uCutD,r)'}; if(k<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; } } ${
               // listí, lampa nebo plachta přímo před hráčem se rozestoupí, ať je na něj pořád vidět; vrak a boudička jen zprůhlední, ať z nich nezbudou cáry
               o.stav
                 ? '{ vec3 d=vWp-uP; float t=dot(d,uViewDir),r=length(d-uViewDir*t); if(t>.45&&vWp.y>uP.y+.25&&mix(.34-.34*smoothstep(1.7,2.5,vWp.y-uP.y),1.,smoothstep(.72,1.4,r))<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; for(int i=0;i<6;i++) if(uBoj[i].w>.01){ vec3 e=vWp-uBoj[i].xyz; float s=dot(e,uViewDir); if(s>.45&&vWp.y>uBoj[i].y+.1&&1.-uBoj[i].w*(1.-smoothstep(.62,1.25,length(e-uViewDir*s)))*(.66+.34*smoothstep(1.7,2.5,vWp.y-uBoj[i].y))<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; } }'
