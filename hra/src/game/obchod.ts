@@ -203,6 +203,7 @@ export interface Auto {
   /** staví se doma od kostry: co ještě chce, než pojede */ dil?: [string, number][];
   /** benzín v nádrži: kolik zbylo z posledního kanystru (0 až 1) */ nad?: number;
   /** vagony za lokomotivou, kolik jich je už zařízených a vlak jako místo k bydlení */ vag?: string[];
+  /** kam vlak mířil, než zabrzdil u zastávky, a co mu tam zaplatí cestující */ dal?: { kam: string; cest?: [number, number] };
   vyb?: number;
   ves?: City;
   /** soupravu v téhle podobě už hráč zvenku viděl */ ukaz?: string;

@@ -84,6 +84,9 @@ import { TRASACSS } from './ui/trasa';
 import { CESCSS } from './ui/cesta';
 import { GARCSS } from './ui/garaz';
 import { VLAKCSS, vagony } from './ui/vlak';
+import { ZASTCSS, oslava, uvolnit, zastavkaOkno } from './ui/zastavka';
+import * as zast from './game/zastavky';
+import * as stojan from './game/stojan';
 import { klicTrati, opraveno, sousedi, trate } from './game/koleje';
 import { odVlaku } from './data/mista';
 import { NADCSS } from './ui/nadrazi';
@@ -130,6 +133,7 @@ import { lerp, clamp, hash } from './core/rng';
 import { VEL } from './data/hlasy';
 import { wait, SPD } from './game/units';
 import * as EV from './data/events';
+import * as ZAST from './data/zastavky';
 const st = document.createElement('style');
 st.textContent =
   FONTS +
@@ -172,6 +176,7 @@ st.textContent =
       CESCSS +
       GARCSS +
       VLAKCSS +
+      ZASTCSS +
       NADCSS +
       STEHCSS +
       MOCCSS +
@@ -280,6 +285,11 @@ ui.G = G;
     vlakU,
     vlakAkce: { nastup, vystup },
     vlakVen,
+    zast,
+    zastavkaOkno,
+    uvolnit,
+    oslava,
+    stojan,
     /** souprava zvenku na zkušebním místě, pro fotky */ vystavVagony(V: string[], x: number, z: number) {
       const g = new GB(3);
       soupravaZa(g, 0, V, { on: true });
@@ -313,7 +323,8 @@ ui.G = G;
     MOS: { ...MOS, ...MOSU, ...MOSV, ...MOSO, ...MOSM, ...MOST, ...MOSP, misto0: () => misto(MOS.domovM())!.cs },
     POH,
     OBD,
-    OSU
+    OSU,
+    ZAST
   },
   get S() {
     return S;

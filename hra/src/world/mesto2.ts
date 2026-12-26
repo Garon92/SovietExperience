@@ -11,6 +11,7 @@ import type { Povaha } from '../data/mista';
 import type { BK, Bld } from './panelak';
 import { DOMY } from './domy';
 import { rng, Rng } from '../core/rng';
+import { TRATOVA, stavZast } from './mala-trat';
 import { MALA } from './mala';
 import type { VystO } from './moskva-vystava';
 import { postavDiv } from './divy';
@@ -30,7 +31,8 @@ export interface MestoO {
   /** první město hry: má hotový domov, dvůr a haldy */ prvni?: boolean;
   /** jméno azbukou na stélu u vjezdu */ jm?: string;
   /** pevně dané čtvrti (zkušebna) */ ctvrti?: string[];
-  /** hlas, který sem vedl, je už vyřízený */ po?: boolean;
+  /** hlas, který sem vedl, je už vyřízený, nebo je zastávka opravená */ po?: boolean;
+  /** trať je tu přehrazená nebo zapadlá */ zatar?: 'pan' | 'zavej';
   /** true = podél města vede trať, false = koleje sem nevedou a nádraží tu není */ trat?: boolean;
   /** co ve městě ještě svítí, viz divy.ts */ div?: string;
   /** výstaviště: které kraje svítí */ vyst?: VystO;
@@ -467,7 +469,12 @@ export function makeMesto(seed: number, o: MestoO): Estate {
   if (o.vel === 1 || o.typ) {
     const obd = o.obd ?? 0,
       K = STAV[o.kraj] || STAV.stred;
-    return dokonci((MALA[o.typ || 'vesnice'] || MALA.vesnice)(seed, K, { ...o, obd }, sezona(o.kraj, obd)));
+    const E = dokonci((MALA[o.typ || 'vesnice'] || MALA.vesnice)(seed, K, { ...o, obd }, sezona(o.kraj, obd)));
+    if ((o.typ || '') in TRATOVA) {
+      stavZast(E, !!o.po, K.lampa, o.zatar);
+      E.zt = (o.po ? 1 : 0) + (o.zatar || '');
+    }
+    return E;
   }
   return o.kraj === 'moskva' && !o.ctvrti ? mestoMoskvy(seed, o) : mesto(seed, o);
 }

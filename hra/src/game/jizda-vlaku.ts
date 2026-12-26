@@ -1,7 +1,7 @@
 // Nastoupit, jet a vystoupit: vlak je po celou cestu domov, ve kterém se dá spát, vařit i bojovat.
 import type { Hra } from './base';
 import type { P2 } from '../world/level';
-import { S, clamp, dayN, stat } from '../core/state';
+import { S, add, clamp, dayN, mk, stat } from '../core/state';
 import { cvic } from './vyvoj';
 import type { JizdaV } from '../core/state';
 import { R } from '../core/rng';
@@ -18,10 +18,12 @@ import { dorazil, dozen, nocNaCeste, nove } from './cestuj';
 import { odjelH, prijelH } from './hlasy';
 import { kmM, odjezdi, opraveno, planCesty, spalPalivo, vrakyTu } from './doprava';
 import type { Cesta } from './doprava';
-import { hotovyUsek, klicTrati, rekniDepo, zaplatUsek } from './koleje';
+import { hotovyUsek, klicTrati, podilU, rekniDepo, usek, zaplatUsek } from './koleje';
+import { jeZast, naUseku, opravenaZ, zastM } from './zastavky';
 import { naCeste, vyber } from './rezie';
 import { porucha, prepadeni } from './prepad';
 import { uOdstavne } from './nadrazi';
+import { zacniStat } from './stojan';
 import { kolik } from '../ui/cesta';
 import { lista } from '../ui/vlak';
 import { ukazSoupravu, venku, zpatkyDovnitr } from './vlak-pohled';
@@ -164,8 +166,12 @@ export function rozjed(G: Hra, c: Cesta): string {
     t1: S.t + Math.max(10, Math.round(c.den * 1440)),
     km: c.km,
     pres: c.pres && c.pres.length > 1 ? c.pres : [od, c.kam],
-    ud: udalosti(c)
+    ud: udalosti(c),
+    cest: a.dal?.kam === c.kam ? a.dal.cest : c.cest?.rub ? [c.cest.n, c.cest.rub] : undefined,
+    pal: c.pal ? [c.pal[0], c.pal[1]] : undefined
   };
+  delete a.dal;
+  delete S.vst;
   audio.sfx('houkani', { vol: 0.5 });
   audio.sfx('steam', { vol: 0.3 });
   G.ui.hud();
@@ -175,16 +181,73 @@ export function rozjed(G: Hra, c: Cesta): string {
 }
 /** Kde na trati zrovna je: 0 na začátku, 1 v cíli. */
 export const kdeJede = (j: JizdaV) => clamp((S.t - j.t0) / Math.max(1, j.t1 - j.t0), 0, 1);
+/** Kilometry mezi dvěma místy na cestě: po kolejích, a kde je hra nezná, vzdušnou čarou. */
+const kmU = (a: string, b: string) => usek(a, b)?.[2] || kmM(a, b);
 /** U kterého města po cestě je vlak nejblíž. */
 function nejbliz(j: JizdaV): string {
-  const D = j.pres.slice(1).map((m, i) => kmM(j.pres[i], m)),
+  const D = j.pres.slice(1).map((m, i) => kmU(j.pres[i], m)),
     L = D.reduce((a, b) => a + b, 0) || 1;
   let x = kdeJede(j) * L;
+  const mesto = (m: string) => (jeZast(m) && m !== odVlaku(S.city) ? kMestu(m) : m);
   for (let i = 0; i < D.length; i++) {
-    if (x <= D[i]) return x < D[i] / 2 ? j.pres[i] : j.pres[i + 1];
+    if (x <= D[i]) return mesto(x < D[i] / 2 ? j.pres[i] : j.pres[i + 1]);
     x -= D[i];
   }
-  return j.kam;
+  return mesto(j.kam);
+}
+/** Zastávky, které vlak na cestě mine, a kde: 0 na začátku, 1 v cíli. */
+export function cestouZ(j: JizdaV): { id: string; k: number }[] {
+  const o: { id: string; k: number }[] = [],
+    L = j.pres.slice(1).reduce((a, m, i) => a + kmU(j.pres[i], m), 0) || 1;
+  let s = 0;
+  for (let i = 1; i < j.pres.length; i++) {
+    const [x, y] = [j.pres[i - 1], j.pres[i]],
+      km = kmU(x, y),
+      kl = klicTrati(x, y),
+      u = podilU(x, kl),
+      v = podilU(y, kl),
+      Z = naUseku(...(kl.split('|') as [string, string])).filter(z => z.p > Math.min(u, v) + 0.01 && z.p < Math.max(u, v) - 0.01);
+    if (v < u) Z.reverse();
+    for (const z of Z) o.push({ id: z.id, k: (s + (km * Math.abs(z.p - u)) / Math.abs(v - u)) / L });
+    s += km;
+  }
+  return o;
+}
+/** Kterou zastávku vlak mine jako další; na zabrzdění musí zbýt pár minut. */
+export function pristi(j: JizdaV) {
+  const k = kdeJede(j) + 6 / Math.max(6, j.t1 - j.t0);
+  return cestouZ(j.puv ? { ...j, ...j.puv } : j).find(q => q.k > k && (!j.puv || q.id === j.kam));
+}
+/** Vlak má zastavit u zastávky, kterou by jinak minul. Podruhé se to zase zruší. */
+export function zabrzdi(G: Hra) {
+  const j = jedeVlak();
+  if (!j) return;
+  if (j.puv) {
+    const { puv } = j;
+    delete j.puv;
+    Object.assign(j, puv, { ud: puv.ud.filter(q => q[0] > kdeJede({ ...j, ...puv })) });
+  } else {
+    const q = pristi(j);
+    if (!q) return;
+    const { od, t0, ...puv } = j,
+      i = j.pres.findIndex((m, n) => n > 0 && podleKm(j, n) > q.k);
+    j.puv = JSON.parse(JSON.stringify(puv));
+    j.pres = [...j.pres.slice(0, i), q.id];
+    j.kam = q.id;
+    j.t1 = Math.round(t0 + (puv.t1 - t0) * q.k);
+    j.km = Math.max(1, Math.round(puv.km * q.k));
+    j.ud = j.ud.filter(u => u[0] < q.k - 0.02).map(u => [u[0] / q.k, u[1]]);
+    j.cest = undefined;
+    void od;
+  }
+  G.ui.hud();
+  G.save();
+}
+/** Podíl cesty, na kterém leží n-té místo z pres. */
+function podleKm(j: JizdaV, n: number) {
+  const D = j.pres.slice(1).map((m, i) => kmU(j.pres[i], m)),
+    L = D.reduce((a, b) => a + b, 0) || 1;
+  return D.slice(0, n).reduce((a, b) => a + b, 0) / L;
 }
 /** Kde se objeví ten, kdo do vlaku vleze: mezi vagony, pár kroků od hráče a na očích. */
 export function nalodeni(G: Hra, n: number): P2[] {
@@ -204,7 +267,8 @@ export function nalodeni(G: Hra, n: number): P2[] {
 }
 let zbyva = 0,
   /** právě se řeší, co vlak zastavilo */ resi = false,
-  mesto = '';
+  mesto = '',
+  /** zastávka, která už se za oknem mihla */ minul = '';
 async function zastav(G: Hra, a: Auto, j: JizdaV) {
   resi = true;
   const [, typ] = j.ud.shift()!;
@@ -227,15 +291,28 @@ async function zastav(G: Hra, a: Auto, j: JizdaV) {
 /** Vlak zastavil v cíli. */
 function dojel(G: Hra, a: Auto, j: JizdaV) {
   const V = S.vlak!,
-    usek = [kMestu(j.od), kMestu(j.kam)].sort();
+    dvoj = [kMestu(j.od), kMestu(j.kam)].sort();
   a.kde = j.kam;
   V.km = (V.km || 0) + j.km;
+  if (j.puv) {
+    // co vlak nespálil, zůstane v tendru; kam měl dojet, na to nezapomene
+    const zb = j.puv.pal ? Math.floor(j.puv.pal[1] * (1 - j.km / Math.max(1, j.puv.km))) : 0;
+    if (zb > 0 && j.puv.pal![0] !== 'kanystr') add(S.store, mk(j.puv.pal![0], zb));
+    a.dal = { kam: j.puv.kam, cest: j.puv.cest };
+  }
+  if (j.cest) {
+    S.rub += j.cest[1];
+    stat('cestujicich', j.cest[0]);
+    G.ui.toast(`Cestující zaplatili ${j.cest[1]} ₽`, 'coin', 1);
+    audio.sfx('trade', { vol: 0.5 });
+  }
   delete V.j;
-  if (usek[0] !== usek[1] && !(S.pout ||= []).includes(usek.join('|'))) S.pout.push(usek.join('|'));
+  zacniStat(j.kam);
+  if (dvoj[0] !== dvoj[1] && !(S.pout ||= []).includes(dvoj.join('|'))) S.pout.push(dvoj.join('|'));
   vlakU(a, j.kam);
   mesto = '';
   audio.sfx('steam', { vol: 0.4 });
-  G.ui.banner(misto(j.kam)!.cs, 'Vlak stojí ve stanici');
+  G.ui.banner(misto(j.kam)!.cs, jeZast(j.kam) ? 'Vlak stojí na trati. Venku je ticho' : 'Vlak stojí ve stanici');
   G.ui.hud();
   G.save();
 }
@@ -258,7 +335,10 @@ export function tikVlak(G: Hra, dt: number) {
   if (k >= 1 && !stoji && V) {
     // nástupiště se blíží: dojede k němu a zastaví přesně
     if (V.cil == null) {
-      V.nastupiste(95);
+      const z = zastM(j.kam);
+      // zastávka, u které měl jen projet, už před vlakem stojí
+      if (z && minul === z.id && V.peron && V.peron.s - V.s > 40) V.cil = V.peron.s;
+      else V.nastupiste(95, z?.typ, !!z && opravenaZ(z.id));
       audio.sfx('brzdy', { vol: 0.4 });
     }
     tikObraz(G, dt, 1);
@@ -278,6 +358,12 @@ export function tikVlak(G: Hra, dt: number) {
     if (zbyva >= 0.25) {
       zbyva = 0;
       G.pass(kroku, { flow: true });
+    }
+    // zastávka, kolem které se jen projede
+    const z = V && !V.peron && cestouZ(j).find(q => q.k > k && (q.k - k) * (j.t1 - j.t0) < (tempo() * 40) / 15);
+    if (z && z.id !== minul && z.id !== j.kam) {
+      minul = z.id;
+      V!.nastupiste(135, zastM(z.id)!.typ, opravenaZ(z.id), true);
     }
     const m = nejbliz(j);
     if (m !== mesto) {

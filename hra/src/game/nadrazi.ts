@@ -11,7 +11,10 @@ import { audio } from '../audio/audio';
 import { Souprava, chystejVlak } from '../world/vlaky';
 import { SPD } from './units';
 import { makeNpc } from './people';
-import { jizdniRad, jezdiVlaky, naTrati, sousedi, opraveno } from './koleje';
+import { jizdniRad, jezdiVlaky, naTrati, sousedi, prujezdno } from './koleje';
+import { jeZast, stavi } from './zastavky';
+/** Místo na trati, u kterého hráč je: město, nebo zastávka mezi městy. */
+const uTrati = () => (jeZast(S.city) ? S.city : kMestu(S.city));
 import { zapis } from './denik';
 import { jeNapeti } from './neklid';
 
@@ -116,7 +119,7 @@ const zastav = (T: Trat, smer: number, delka: number) => {
 /** Kterým směrem přijede: z konce, který míří k tomu městu; když do polí vede jen jeden, tak z něj. */
 function odkud(T: Trat, z: string): 1 | -1 {
   if (!(T.ven[0] && T.ven[1])) return T.ven[0] ? 1 : -1;
-  const a = misto(kMestu(S.city)),
+  const a = misto(uTrati()),
     b = misto(z);
   if (!a || !b) return 1;
   // na plánu města je východ vpravo a jih dole, stejně jako na mapě
@@ -146,7 +149,7 @@ function poslat(G: Game, z: string, nakl: boolean, stojici = false, odj = 0) {
     s.a = smer > 0 ? T.a[0] - POLE : T.a[1] + POLE;
     s.v = RYCHLE;
     // nákladní projíždí, když má kudy ven
-    n.st = nakl && T.ven[0] && T.ven[1] ? 'projizdi' : 'prijizdi';
+    n.st = (nakl || !stavi(S.city)) && T.ven[0] && T.ven[1] ? 'projizdi' : 'prijizdi';
     const [x, , q] = s.bod(s.a);
     zvuk(G, 'houkani', x, q, 0.9, 340);
   }
@@ -155,13 +158,13 @@ function poslat(G: Game, z: string, nakl: boolean, stojici = false, odj = 0) {
 }
 /** Co přijede příště. Kdo sem zrovna přišel, tomu se napoprvé něco ukáže brzo, i kdyby jízdní řád chtěl až večer. */
 function planuj(n: Stanice) {
-  const m = kMestu(S.city),
-    q = jizdniRad(m).find(q => !q.stoji && q.za > 4);
+  const m = uTrati(),
+    q = (jeZast(S.city) ? [] : jizdniRad(m)).find(q => !q.stoji && q.za > 4);
   if (q && (q.za < 80 || n.navic)) n.dalsi = { at: S.t + q.za, z: q.z, nakl: q.nakl };
   else {
     n.navic = true;
     n.ceka = R.f(9, 22);
-    n.dalsi = { at: S.t + R.f(30, 60), z: R.pick(sousedi(m).filter(v => opraveno(m, v))), nakl: !!S.stats.vlakPrvni && R.ch(0.35) };
+    n.dalsi = { at: S.t + R.f(30, 60), z: R.pick(sousedi(m).filter(v => prujezdno(m, v))), nakl: !!S.stats.vlakPrvni && R.ch(0.35) };
   }
 }
 /** Jak daleko před čelem jedoucího vlaku kdo na koleji stojí; záporné = už vedle něj nebo pod ním. */
@@ -285,10 +288,10 @@ export function nadrazi(G: Game, dt: number) {
   if (N && N.E !== E) uklid(G);
   if ((tT -= dt) <= 0) {
     tT = 0.7;
-    if (!jezdiVlaky(kMestu(S.city))) return;
+    if (!jezdiVlaky(uTrati())) return;
     if (E.trat && !N) {
       N = nova(E, E.trat);
-      const ted = jizdniRad(S.city).find(q => q.stoji > 5 && !q.nakl);
+      const ted = (jeZast(S.city) ? [] : jizdniRad(S.city)).find(q => q.stoji > 5 && !q.nakl);
       if (ted) poslat(G, ted.z, false, true, S.t + ted.stoji);
       else planuj(N);
     }
@@ -508,7 +511,7 @@ export function znackyNadrazi(G: Game, D: (x: number, z: number) => number) {
   const E = G.city,
     T = E.trat,
     o: { k: string; p: [number, number, number]; ic: string; c: string; l: string; f: (r?: boolean) => void }[] = [];
-  if (!T || G.floor || !naTrati(kMestu(S.city))) return o;
+  if (!T || G.floor || jeZast(S.city) || !naTrati(kMestu(S.city))) return o;
   const na = (a: number, s: number): P2 => (T.svisle ? [s, a] : [a, s]),
     [bx, bz] = na(T.an[0] + 3.5, T.nast[1] - 1.4);
   if (D(bx, bz) < 20)

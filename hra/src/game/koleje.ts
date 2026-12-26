@@ -8,6 +8,7 @@ import { CITIES, MESTO } from '../data/cities';
 import { KRAJ } from '../data/kraje';
 import { AUT } from '../data/auta';
 import TRATE from '../../assets/trate.json';
+import { Zast, usekZ, zastM } from '../data/zastavky';
 import { IX } from './svaz';
 import { Auto, autaTu, poRuce, smena } from './obchod';
 import { cvic } from './vyvoj';
@@ -16,29 +17,93 @@ import { zapis } from './denik';
 // ——— síť ———
 export type Usek = [string, string, number, number[]];
 const US = TRATE as unknown as Usek[],
-  klic = (a: string, b: string) => (IX[a] < IX[b] ? a + '|' + b : b + '|' + a),
+  /** Klíč úseku. Zastávka leží uprostřed úseku a patří k němu celá. */
+  klic = (a: string, b: string): string => {
+    const z = zastM(a) || zastM(b);
+    return z ? usekZ(z) : IX[a] < IX[b] ? a + '|' + b : b + '|' + a;
+  },
   UK: Record<string, Usek> = Object.fromEntries(US.map(u => [klic(u[0], u[1]), u])),
   SOUS: Record<string, string[]> = {};
 for (const [a, b] of US) {
   (SOUS[a] ||= []).push(b);
   (SOUS[b] ||= []).push(a);
 }
-export const naTrati = (id: string) => !!SOUS[id];
-export const sousedi = (id: string) => SOUS[id] || [];
+export const naTrati = (id: string) => !!SOUS[id] || !!zastM(id);
+export const sousedi = (id: string) => {
+  const z = zastM(id);
+  return z ? [z.a, z.b] : SOUS[id] || [];
+};
 export const useky = () => US;
-export const usek = (a: string, b: string) => UK[klic(a, b)];
+/** Kde na úseku místo leží, 0 až 1 od prvního města klíče. */
+export const podilU = (id: string, k: string) => zastM(id)?.p ?? (k.startsWith(id + '|') ? 0 : 1);
+/** Úsek mezi dvěma místy vedle sebe. Když je jedno z nich zastávka, je to jen jeho kus. */
+export const usek = (a: string, b: string): Usek => {
+  const k = klic(a, b),
+    u = UK[k];
+  if (!u || (!zastM(a) && !zastM(b))) return u;
+  return [a, b, u[2] * Math.abs(podilU(a, k) - podilU(b, k)), []];
+};
 export const trate = () => (S.trate ||= []);
 export const klicTrati = klic;
 export const opraveno = (a: string, b: string) => trate().includes(klic(a, b));
 /** Vede z města aspoň jeden hotový úsek? */
-export const jezdiVlaky = (id: string) => sousedi(id).some(v => opraveno(id, v));
+/** Stojí na trati mezi dvěma místy zátaras nebo závěj? Kdo jede jen k ní, ten projede. */
+export function zatarM(a: string, b: string) {
+  if (!S.zatar?.length) return;
+  const k = klic(a, b),
+    x = S.zatar.find(q => q.k === k),
+    p = x && zastM(x.z)?.p;
+  if (!x || p == null) return;
+  const u = podilU(a, k),
+    v = podilU(b, k);
+  return p > Math.min(u, v) && p < Math.max(u, v) ? x : undefined;
+}
+export const prujezdno = (a: string, b: string) => opraveno(a, b) && !zatarM(a, b);
+export const jezdiVlaky = (id: string) => sousedi(id).some(v => prujezdno(id, v));
 export interface PoKoleji {
   km: number;
   /** kolik z toho je rozbitých */ roz: number;
   L: string[];
 }
 /** Nejrychlejší cesta po kolejích. jenHotove = jen po opravených úsecích; k = kolikrát pomaleji se jede po rozbité trati. */
-export function poKolejich(a: string, b: string, jenHotove = true, k = 1.6): PoKoleji | null {
+export function poKolejich(a: string, b: string, jenHotove = true, k = 1.6, pres = false): PoKoleji | null {
+  const za = zastM(a),
+    zb = zastM(b);
+  if (!za && !zb) return mezi(a, b, jenHotove, k, pres);
+  if (a === b) return { km: 0, roz: 0, L: [a] };
+  // zastávka je uprostřed úseku: jede se z ní na jeden nebo druhý konec, a co je na stejném úseku, tam rovnou
+  let nej: PoKoleji | null = null,
+    nejV = 1e9;
+  const zkus = (L: string[], c: PoKoleji | null) => {
+    if (!c) return;
+    let { km, roz } = c;
+    const T = [...L.slice(0, L.indexOf('*')), ...c.L, ...L.slice(L.indexOf('*') + 1)];
+    for (const [x, y] of [za ? [T[0], T[1]] : null, zb ? [T[T.length - 2], T[T.length - 1]] : null].filter(Boolean) as [string, string][]) {
+      const q = usek(x, y)[2],
+        ok = opraveno(x, y);
+      if ((jenHotove && !ok) || (!pres && zatarM(x, y))) return;
+      km += q;
+      if (!ok) roz += q;
+    }
+    const v = km + roz * (k - 1);
+    if (v < nejV) ((nejV = v), (nej = { km: Math.round(km), roz: Math.round(roz), L: T }));
+  };
+  if (za && zb && usekZ(za) === usekZ(zb)) {
+    const ok = opraveno(a, b),
+      q = Math.round(usek(a, b)[2]);
+    if ((ok || !jenHotove) && (pres || !zatarM(a, b))) return { km: q, roz: ok ? 0 : q, L: [a, b] };
+    return null;
+  }
+  for (const x of za ? [za.a, za.b] : [a])
+    for (const y of zb ? [zb.a, zb.b] : [b]) {
+      if (za && zb && x === y) zkus([a, '*', b], { km: 0, roz: 0, L: [x] });
+      else if (x === y) zkus([...(za ? [a] : []), '*', ...(zb ? [b] : [])], { km: 0, roz: 0, L: [x] });
+      else zkus([...(za ? [a] : []), '*', ...(zb ? [b] : [])], mezi(x, y, jenHotove, k, pres));
+    }
+  return nej;
+}
+/** Totéž mezi dvěma městy. */
+function mezi(a: string, b: string, jenHotove: boolean, k: number, pres: boolean): PoKoleji | null {
   if (!SOUS[a] || !SOUS[b]) return null;
   const D: Record<string, number> = { [a]: 0 },
     F: Record<string, string> = {},
@@ -66,7 +131,7 @@ export function poKolejich(a: string, b: string, jenHotove = true, k = 1.6): PoK
     for (const v of SOUS[u]) {
       if (hot.has(v)) continue;
       const ok = HO.has(klic(u, v));
-      if (jenHotove && !ok) continue;
+      if ((jenHotove && !ok) || (!pres && S.zatar?.length && zatarM(u, v))) continue;
       const w = D[u] + usek(u, v)[2] * (ok ? 1 : k);
       if (w < (D[v] ?? 1e9)) {
         D[v] = w;
@@ -80,8 +145,9 @@ export function poKolejich(a: string, b: string, jenHotove = true, k = 1.6): PoK
 /** Rozbité úseky na cestě, od nejbližšího. */
 export const rozbiteNa = (L: string[]): [string, string][] =>
   L.slice(1)
-    .map((b, i) => [L[i], b] as [string, string])
-    .filter(([a, b]) => !opraveno(a, b));
+    .map((b, i) => klic(L[i], b))
+    .filter((q, i, A) => A.indexOf(q) === i && !trate().includes(q))
+    .map(q => q.split('|') as [string, string]);
 
 // ——— oprava ———
 export interface Pomoc {
@@ -243,13 +309,13 @@ const PO = 420;
 /** Vlaky, které jezdí samy: na každém opraveném úseku jeden až tři osobní, někde i nákladní. */
 function spoje(): Spoj[] {
   const T = trate(),
-    k = S.seed + '/' + T.length;
+    k = S.seed + '/' + T.length + '/' + (S.zatar || []).map(z => z.k).join();
   if (k === klicS) return SP;
   klicS = k;
   SP = [];
   for (const u of T) {
     const q = UK[u];
-    if (!q) continue;
+    if (!q || S.zatar?.some(z => z.k === u)) continue;
     const h = hash(u + S.seed),
       P = 2 * (q[2] / KM + STOJI),
       n = clamp(Math.round(P / PO), 1, 3);

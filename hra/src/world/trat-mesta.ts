@@ -12,8 +12,12 @@ const PI = Math.PI,
   N0 = 9.2,
   N1 = 12.4,
   SIR = 13;
+export interface TratO {
+  /** jen koleje: žádná čekárna ani nástupiště */ holo?: boolean;
+  /** všechno svítí */ sviti?: boolean;
+}
 /** Položí trať do města dřív, než v něm cokoliv vyroste. */
-export function trat(m: Stavitel, T: Pruh, S: Ulice[], start: [number, number], jm?: string) {
+export function trat(m: Stavitel, T: Pruh, S: Ulice[], start: [number, number], jm?: string, o0: TratO = {}) {
   const sv = T.svisle,
     s = T.s0,
     P = (a: number, b: number): [number, number] => (sv ? [b, a] : [a, b]),
@@ -39,7 +43,18 @@ export function trat(m: Stavitel, T: Pruh, S: Ulice[], start: [number, number], 
     ln = Math.min(40, len - 14),
     stred = (ao[0] + ao[1]) / 2,
     a0 = Math.max(g[0] + 1, Math.min(g[1] - ln - 8, stred - ln / 2 - 2)),
-    t: Trat = { svisle: sv, hl: s + HL, od: s + OD, nast: [s + N0, s + N1], a: [T.a0, T.a1], ao, an: [a0, a0 + ln], pr, ven };
+    t: Trat = {
+      svisle: sv,
+      hl: s + HL,
+      od: s + OD,
+      nast: [s + N0, s + N1],
+      a: [T.a0, T.a1],
+      ao,
+      an: [a0, a0 + ln],
+      pr,
+      ven,
+      ...(o0.holo ? { holo: 1 as const } : {})
+    };
   m.E.trat = t;
   const [x0, z0] = P(T.a0, s),
     [x1, z1] = P(T.a1, s + SIR);
@@ -47,16 +62,23 @@ export function trat(m: Stavitel, T: Pruh, S: Ulice[], start: [number, number], 
   m.kolej(...P(T.a0, t.hl), ...P(T.a1, t.hl));
   m.kolej(...P(ao[0], t.od), ...P(ao[1], t.od));
   const pas = (a: number, b: number, c: number, d: number, f: (x0: number, z0: number, x1: number, z1: number) => void) => f(...P(a, b), ...P(c, d));
-  pas(t.an[0] - 1, t.nast[0], t.an[1] + 1, t.nast[1], (a, b, c, d) => m.dlazba(a, b, c, d, 235));
+  if (!o0.holo) pas(t.an[0] - 1, t.nast[0], t.an[1] + 1, t.nast[1], (a, b, c, d) => m.dlazba(a, b, c, d, 235));
   // čekárna na konci nástupiště, čelem k hráči; u ní cedule, lavičky, hodiny a lampy
   const ry = sv ? PI / 2 : 0,
     dej = (k: string, a: number, b: number, o: { on?: boolean; txt?: string } = {}, y = 0) => m.vec(k, ...P(a, b), ry + y, o),
     c = t.an[0] + 3.5;
-  dej('cekarna', c, s + 10.9, { on: r.ch(0.7), txt: jm });
+  if (o0.holo) {
+    for (const q of pr) {
+      dej('kriz_prejezd', q[0] - 1.6, s + 0.4, { on: true }, PI);
+      dej('kriz_prejezd', q[1] + 1.6, s + 11, { on: true });
+    }
+    return;
+  }
+  dej('cekarna', c, s + 10.9, { on: o0.sviti ?? r.ch(0.7), txt: jm });
   dej('cedule_stanice', c + 8.5, s + 11.9, { txt: jm });
   dej('hodiny_ulice', c + 13.5, s + 11.7, { on: true });
   for (const k of [17, 26]) if (c + k < t.an[1] - 2) dej('lavicka', c + k, s + 11.6);
-  for (const k of [5.2, 15.4, 23, 31]) if (c + k < t.an[1]) m.lampa(...P(c + k, s + 11.9), ry + PI, r.ch(0.6));
+  for (const k of [5.2, 15.4, 23, 31]) if (c + k < t.an[1]) m.lampa(...P(c + k, s + 11.9), ry + PI, o0.sviti || r.ch(0.6));
   if (c + 20 < t.an[1]) dej('barel', c + 20.5, s + 11.7, { on: r.ch(0.6) });
   for (const [a, z] of [
     [t.an[0] - 8, 1],
@@ -144,7 +166,7 @@ export function trat3d(E: Estate, g: GB) {
         for (let q = a - 0.4; q < b + 0.4; q += 2.05) if (!r.ch(0.04)) kv(q + 1, 0.12 + r.f(0, 0.02), s + o, 2, 0.11, 0.34, r.pick(['#5b4a36', '#66533c', '#4f402f']), { j: 0.14 }); // prettier-ignore
     }
   // nástupiště: nízká hrana s bílým pruhem
-  const [a0, a1] = t.an;
+  const [a0, a1] = t.holo ? [0, 0] : t.an;
   for (let q = a0; q < a1 - 0.1; q += 2)
     kv(q + 1, 0, t.nast[0] - 0.1, 1.97, 0.26 + r.f(-0.02, 0.02), 0.42, r.pick(['#8d887c', '#98928a', '#7f7b72']), { j: 0.1 });
   for (let q = a0 + 0.2; q < a1 - 1; q += 1.4) if (!r.ch(0.18)) kv(q + 0.4, 0.262, t.nast[0] - 0.12, 0.84, 0.012, 0.2, '#d8d2c2', { j: 0.05 });

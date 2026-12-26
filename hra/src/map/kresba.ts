@@ -11,6 +11,8 @@ import { VEL } from '../data/hlasy';
 import { AUT } from '../data/auta';
 import { misto, mistoHlasu, DRUH, kMestu } from '../data/mista';
 import type { Male } from '../data/mista';
+import { caraUseku, jeZast, kusCary, usekZ } from '../data/zastavky';
+import { opravenaZ, velka } from '../game/zastavky';
 import { IC } from '../ui/icons.gen';
 import * as D from '../game/doprava';
 import * as TR from '../game/trasy';
@@ -18,7 +20,7 @@ import { cilH, hl, kruh, rad, slovoH, vel, zdroje } from '../game/hlasy';
 import { SLOVA } from '../game/sila';
 import { zijeProblem } from '../game/moc';
 import { ohrozene } from '../game/tma';
-import { vlakyTed } from '../game/koleje';
+import { podilU, vlakyTed } from '../game/koleje';
 import type { VlakTed } from '../game/koleje';
 import { svaz } from '../game/obchod';
 import { mestaPoh } from '../game/pohlednice';
@@ -177,7 +179,14 @@ const tvarKraje = (id: string): Path2D => {
 /** Cesta po kolejích přes jejich skutečné zatáčky. */
 export const poTrati = (L: string[]): P2[] => {
   const o: P2[] = [];
-  for (let i = 1; i < L.length; i++) for (const p of tvary().us[L[i - 1] + '|' + L[i]] || [bod(L[i - 1]), bod(L[i])]) o.push(p);
+  for (let i = 1; i < L.length; i++) {
+    const [a, b] = [L[i - 1], L[i]];
+    if (jeZast(a) || jeZast(b)) {
+      const k = D.klicTrati(a, b),
+        [m, n] = k.split('|');
+      o.push(...kusCary(tvary().us[k] || caraUseku(m, n), podilU(a, k), podilU(b, k)));
+    } else for (const p of tvary().us[a + '|' + b] || [bod(a), bod(b)]) o.push(p);
+  }
   return o;
 };
 const CE: Record<string, Path2D[]> = {},
@@ -303,6 +312,7 @@ export interface Vrstvy {
   /** ceny: město, text, barva pozadí, šířka */ cenovky: (s: number) => { m: string; t: string; b: string; f: string; a: number; w: number }[];
   /** odstup cenovky pod městem */ podM: (m: string) => number;
   /** jen hlasy a doslech, ostatní vrstvy počkají */ ticho: boolean;
+  /** hráč si nechal ukázat Velkou cestu */ velka: boolean;
 }
 /** Po kolika milisekundách se vlaky přepočítají a kolik herních minut na mapě uteče za jednu. */
 const KUS = 400,
@@ -345,6 +355,19 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
       }
       for (const [k, [a, b]] of Object.entries(n)) if (a) kr.push([tvarKraje(k), a / b, !!S.moc.kraje[k]]);
     };
+  let vkP: [Path2D, Path2D] | null = null;
+  /** Velká cesta: [co chybí, co svítí]. */
+  const VK = () => {
+    if (vkP) return vkP;
+    const c = velka(),
+      o: [Path2D, Path2D] = [new Path2D(), new Path2D()],
+      ne = new Set((c?.chybi || []).map(q => D.klicTrati(q[0], q[1])).concat((c?.mosty || []).map(usekZ)));
+    for (let i = 1; i < (c?.L.length || 0); i++) {
+      const k = D.klicTrati(c!.L[i - 1], c!.L[i]);
+      if (T.us[k]) hladka(T.us[k], o[ne.has(k) ? 0 : 1]);
+    }
+    return (vkP = o);
+  };
   const v0: Vrstvy = {
     hlasy: [],
     ladi: '',
@@ -352,6 +375,7 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
     ukaz: '',
     rust: 1,
     ticho: false,
+    velka: false,
     cenovky: () => [],
     podM: () => 12,
     dosah: () => Z.map(q => [q[0], q[1], q[2] * v0.rust]),
@@ -366,6 +390,7 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
       Z = [...m.values()];
       L = obrys(Z);
       TM = ohrozene();
+      vkP = null;
       svetKraje();
     },
     pod(x, v) {
@@ -434,6 +459,30 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
         x.strokeStyle = 'rgba(255,205,135,.78)';
         x.lineWidth = 1.6 * px;
         x.stroke(p);
+      }
+      // kudy povede světlo přes celou zemi: co chybí, je zatím jen tečkované
+      if (op.length || v0.velka) {
+        x.setLineDash([1.5 * px, 7 * px]);
+        x.strokeStyle = `rgba(255,205,135,${v0.velka ? 0.85 : 0.3})`;
+        x.lineWidth = (v0.velka ? 2.6 : 1.9) * px;
+        x.stroke(VK()[0]);
+        x.setLineDash([]);
+        if (v0.velka) {
+          x.strokeStyle = 'rgba(255,190,100,.2)';
+          x.lineWidth = 14 * px;
+          x.stroke(VK()[1]);
+          x.strokeStyle = 'rgba(255,226,170,.95)';
+          x.lineWidth = 2.6 * px;
+          x.stroke(VK()[1]);
+        }
+      }
+      // přehrazený nebo zapadlý úsek
+      for (const z of S.zatar || []) {
+        const U = T.us[z.k];
+        if (!U) continue;
+        x.strokeStyle = z.t === 'zavej' ? 'rgba(150,200,255,.8)' : 'rgba(255,96,70,.8)';
+        x.lineWidth = 2.4 * px;
+        x.stroke(hladka(U));
       }
       obr();
       // vedení mezi rozsvícenými městy: studené světlo, co běží po drátech
@@ -520,6 +569,17 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
         }
         // malá místa: ukážou se až zblízka, a až když odstoupí od svého města
         const zm = clamp((v.s - 0.42) * 5);
+        // opravená zastávka svítí na trati i z dálky
+        if (zm < 0.98)
+          for (const id of Object.keys(S.zast || {})) {
+            const p = bod(id);
+            x.globalAlpha = 1 - zm;
+            x.fillStyle = '#ffe2a6';
+            x.beginPath();
+            x.arc(v.X(p[0]), v.Y(p[1]), 2.3, 0, 7);
+            x.fill();
+            x.globalAlpha = 1;
+          }
         if (zm > 0.02)
           for (const m of mala) {
             const p = bod(m.id),
@@ -528,7 +588,7 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
             if (X < -20 || Y < -20 || X > v.W + 20 || Y > v.H + 20 || v0.hlasy.some(h => !h.r && h.p[0] === p[0] && h.p[1] === p[1])) continue;
             const o = bod(kMestu(m.id)),
               a = zm * clamp((Math.hypot(o[0] - p[0], o[1] - p[1]) * v.s - 23) / 7);
-            if (a > 0.02) zeton(x, DRUH[m.typ].ic, X, Y, 9.5, S.cities[m.id] ? '#b3a67f' : '#8fa0b0', a);
+            if (a > 0.02) zeton(x, DRUH[m.typ].ic, X, Y, 9.5, opravenaZ(m.id) ? ZAR2 : S.cities[m.id] ? '#b3a67f' : '#8fa0b0', a);
           }
         // opravené vysílače
         for (const k of hl().pre)
@@ -545,6 +605,18 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
         for (const s of S.moc.st) {
           const p = bod(s.m);
           zeton(x, s.hotovo ? ST5[s.id].ic : 'jerab', v.X(p[0]) + 17, v.Y(p[1]) - 14, 11, s.hotovo ? ZAR2 : '#b3a67f');
+        }
+        // kde se nejezdí: zátaras nebo závěj
+        for (const z of S.zatar || []) {
+          const p = bod(z.z);
+          zeton(
+            x,
+            z.t === 'zavej' ? 'zavej' : 'zavora',
+            v.X(p[0]),
+            v.Y(p[1]) - 22 - 2.5 * Math.abs(Math.sin(v.now / 420)),
+            11,
+            z.t === 'zavej' ? '#a9d2ff' : ZLE
+          );
         }
         // v depu prý stojí stará pára; kdo tam byl, ten už ví
         for (const m of S.depa || [])

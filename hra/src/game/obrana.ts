@@ -1,5 +1,6 @@
 // Nájezd v číslech: kolik jich přijde, co udrží dvůr a co se stane, když to neudrží.
 // Počítá se jen z toho, co je v uložené hře, takže stejně platí doma, z cizího města, na cestě i v testu.
+import { dilKraje } from './zastavky';
 import { S, City, Crew, Mach, St, clamp, dayN, has, it, mod, prizen, spend, take, um } from '../core/state';
 import { najezdSila } from './vliv';
 import { KOUR_NAJEZD, KULOMET, STAVBY, STUPNE, Stavba, zbranV } from '../data/vyroba';
@@ -45,7 +46,10 @@ export const bohatstvi = (L: St[]) => L.reduce((a, s) => a + it(s).val * s.n, 0)
 /** Kolik by si kdo řekl za klid. Podle toho, co je doma a kolik se toho svítí. */
 export const cenaKlidu = (sklad: St[], okna: number) => Math.max(40, Math.round((bohatstvi(sklad) * 0.055 + Math.min(60, okna) * 11) / 10) * 10);
 /** Jak silní chodí: roste s tím, kolikrát už přišli, a s časem. Na síle města nezáleží. */
-export const silaNajezdu = (c: City) => clamp(1 + (jeMaly(c) ? 0 : (c.yard?.wave || 0) * 0.4) + Math.min(2.5, dayN() * 0.04), 1, 9);
+export const silaNajezdu = (c: City) =>
+  clamp(1 + ((jeMaly(c) ? 0 : (c.yard?.wave || 0) * 0.4) + Math.min(2.5, dayN() * 0.04)) * (1 - slabsi(c)), 1, 9);
+/** Oč je pán kraje slabší, protože po jeho trati už jezdí hráčovy vlaky: 0 až 0.4. */
+export const slabsi = (c: City) => (S.trate?.length ? Math.min(0.4, dilKraje(c.kraj || '') * 0.8) : 0);
 export const kourem = (d: Dvorek) => Math.min(4, d.kour / KOUR_NAJEZD);
 const pov = (k: string) => S.pov[k] || 0;
 /** Kolik jich přijde: podle světla, bohatství, dvora a pověsti. */

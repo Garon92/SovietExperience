@@ -742,9 +742,15 @@ export interface Save {
   prace?: { typ: string; k: string; do: number }[];
   /** koupená auta z nabídek, ať se neobjeví znovu */ koupA?: string[];
   /** známá malá místa */ zna?: string[];
+  /** opravené zastávky na trati a kdy to bylo */ zast?: Record<string, number>;
+  /** přehrazené úseky trati: kde, čím, kdo a do kdy */ zatar?: ZatarS[];
+  /** vagony z trati, které čekají na připojení */ vagNaz?: string[];
+  /** den, kdy vyjel expres přes celou zemi */ expres?: number;
+  /** kolik z Velké cesty už bylo oslaveno */ vcM?: number;
   /** zboží koupené po rádiu na cestě */ dodavky?: { i: string; n: number; do: number; kam: string }[];
   /** rozjetá cesta, když ji něco přerušilo */ jede?: any;
   /** 0 = s obytným vlakem se cestuje postaru, po mapě */ uvnitr?: 0;
+  /** vlak stojí mezi městy: kde, odkdy, kdy k němu někdo přijde a jestli už to hráč ví */ vst?: { id: string; od: number; v: number; h?: 1 };
   /** hráč je ve svém vlaku; j = kam vlak zrovna jede, km = kolik ujel od posledního vystoupení, od = kde to bylo, tempo = jak rychle za jízdy utíká čas */ vlak?: {
     a: string;
     tempo?: number;
@@ -793,6 +799,15 @@ export interface Save {
 export const hook = { /** těsně před uložením */ pred: () => {}, saved: () => {}, /** nová hra nebo načtená */ nacteno: () => {} };
 export let S: Save = null as any;
 rodPodle(() => !!S?.zena);
+/** Přehrazená trať: pán kraje na ni poslal lidi, nebo ji zavál sníh. */
+export interface ZatarS {
+  /** úsek a zastávka, u které to je */ k: string;
+  z: string;
+  t: 'pan' | 'zavej';
+  kr: string;
+  od: number;
+  do: number;
+}
 /** Kam vlak jede a co ho cestou čeká. */
 export interface JizdaV {
   od: string;
@@ -802,6 +817,9 @@ export interface JizdaV {
   km: number;
   /** města, kolem kterých jede */ pres: string[];
   /** co se cestou stane: podíl cesty a druh */ ud: [number, string][];
+  /** cestující: kolik jich je a kolik v cíli zaplatí */ cest?: [number, number];
+  /** kolik paliva cesta spálila: [čím, kolik] */ pal?: [string, number];
+  /** původní cesta, když hráč nechal zastavit u zastávky */ puv?: Omit<JizdaV, 'puv' | 'od' | 't0'>;
 }
 /** Vlak, ve kterém hráč zrovna je, visí mezi městy jen potichu: patří k vozidlu, ne na mapu, a ukládá se s ním. */
 export function zavesVlak(s: Save) {

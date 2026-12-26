@@ -1,5 +1,5 @@
 // Vlak jako domov: koupit vagony, nastoupit, jet, uložit a načíst za jízdy, vyspat se, uvařit, ubránit se a vystoupit.
-// node tools/build.mjs --robot && node tools/test/vlak.mjs [cesta|doma|noc]
+// node tools/build.mjs --robot && node tools/test/vlak.mjs [cesta|doma|noc|trat]
 import { open } from '../drive.mjs';
 import path from 'node:path';
 const K = path.join(import.meta.dirname, '../..'),
@@ -185,6 +185,87 @@ function vStrance(co) {
       ok(S.vlak && G.floor && S.city.endsWith('~vlak'), 'po smrti není ve vlaku');
       await az(() => se.T.vlakVen().v > 3, 9000, 'po smrti se nerozjel');
     }
+    if (co === 'trat') {
+      // zastávka na trati: zabrzdit u ní, vystoupit, opravit ji, jet dál a dostat zaplaceno
+      const Z = se.T.zast,
+        K = se.cesta.koleje,
+        foto = n => window.foto?.(n);
+      let kam = '';
+      for (const m of K.sousedi(doma)) {
+        const k = K.klicTrati(doma, m);
+        if (Z.naUseku(doma, m).length && !S.trate?.includes(k)) (S.trate ||= []).push(k);
+        if (!kam && Z.naUseku(doma, m).length) kam = m;
+      }
+      ok(kam, 'z domova nevede úsek se zastávkou');
+      G.ui.map('zeme', kam);
+      await az(() => document.querySelector('[data-jed]:not([disabled])'), 6000, 'nedá se vyrazit do ' + kam);
+      await foto('karta');
+      klik('[data-jed]');
+      await az(() => S.vlak?.j, 6000, 'nevyjel');
+      S.vlak.j.ud = [];
+      await az(() => document.querySelector('#vjz [data-co=stuj]') && se.T.vlakVen().v > 5, 9000, 'v liště není Zastavit');
+      const cil0 = S.vlak.j.kam,
+        t1 = S.vlak.j.t1;
+      klik('#vjz [data-co=stuj]');
+      ok(S.vlak.j.puv && Z.jeZast(S.vlak.j.kam), 'nezačal brzdit');
+      await cekej(300);
+      klik('#vjz [data-co=stuj]');
+      ok(!S.vlak.j.puv && S.vlak.j.kam === cil0 && S.vlak.j.t1 === t1, 'zrušené zastavení nevrátilo cestu');
+      await cekej(300);
+      klik('#vjz [data-co=stuj]');
+      const z = S.vlak.j.kam;
+      await foto('brzdi');
+      klik('#vjz [data-co=dojed]');
+      await az(() => volno() && !S.vlak.j, 45000, 'nezastavil');
+      ok(S.city === z + '~vlak' && vlak().kde === z, 'zastavil jinde');
+      ok(vlak().dal?.kam === cil0, 'zapomněl, kam jel');
+      ok(S.vst?.id === z, 'stojící vlak nikoho neláká');
+      await cekej(1500);
+      await foto('stoji');
+      G.exit();
+      await az(() => S.city === z && !G.lock && G.mode !== 'boj', 12000, 'nevystoupil na trati');
+      ok(G.vozy.L.get('vt'), 'vlak na trati nestojí');
+      await cekej(900);
+      await foto('venku');
+      const o = G.city.oprava;
+      ok(o, 'není co opravit');
+      G.street.forEach(u => u.side === 'zly' && (u.st = 'mrtvy'));
+      const c = Z.zastM(z);
+      for (const [i, n] of Z.chybiZ(c)) vlak().nak.push({ i, n });
+      G.naUlici([Math.round(o[0]), Math.round(o[2]) - 3], 0);
+      await cekej(500);
+      se.T.zastavkaOkno(G.ui);
+      await cekej(300);
+      await foto('okno');
+      const pred = G.city.props.length;
+      klik('.pop button.bt, [data-pop] button.bt, .zsp + button');
+      await az(() => S.zast?.[z] && !G.lock, 15000, 'neopravil');
+      await cekej(2500);
+      await foto('opravena');
+      ok(G.city.zt?.startsWith?.('1'), 'místo se po opravě nepřestavělo');
+      void pred;
+      await az(volno, 15000, 'po opravě okno');
+      await nastup();
+      ok(Z.opravenaZ(z), 'oprava se neuložila');
+      await az(() => document.querySelector('#vjz [data-co=mapa]'), 3000, 'lišta po nastoupení');
+      klik('#vjz [data-co=mapa]');
+      await az(
+        () => document.querySelector('[data-jed]:not([disabled])'),
+        6000,
+        'nedá se jet dál: ' +
+          [...document.querySelectorAll('.cesp .neb, .cesp [data-jed], .cesp h3')].map(e => e.textContent + '/' + (e.dataset.tip || '')).join(' · ')
+      );
+      await foto('mapa');
+      klik('[data-jed]');
+      await az(() => S.vlak?.j, 6000, 'nejel dál');
+      S.vlak.j.ud = [];
+      ok(S.vlak.j.kam === cil0, 'dál jede jinam');
+      ok(!S.vst, 'vlak už jede a pořád na něj někdo čeká');
+      await az(() => se.T.vlakVen().v > 5, 9000, 'nerozjel se dál');
+      klik('#vjz [data-co=dojed]');
+      await az(() => volno() && !S.vlak.j, 45000, 'nedojel dál');
+      ok(S.city === cil0 + '~vlak', 'dojel jinam než měl');
+    }
     return JSON.stringify({ chyby, stav: stav() });
   })();
 }
@@ -192,9 +273,24 @@ const jeden = async co => {
   const p = await open(`file://${path.join(K, '.tmp/robot.html')}?auto=hornik&seed=777&kraj=sever&q=0`, { w: 1200, h: 720 });
   try {
     await p.until('!!(window.se&&se.G&&se.G.me&&!se.G.lock)', 40000);
+    let bezi = true;
+    // FOTO=1: ukládá obrázky klíčových chvil do .tmp/trat-*.png
+    if (process.env.FOTO) {
+      await p.eval('window.foto=n=>new Promise(r=>{window.__f=n;window.__r=r});1');
+      (async () => {
+        while (bezi) {
+          const n = await p.eval('window.__f||""').catch(() => '');
+          if (n) {
+            await p.shot(path.join(K, `.tmp/trat-${n}.png`), { scale: 0.6 }).catch(() => 0);
+            await p.eval('window.__f="";window.__r();1').catch(() => 0);
+          } else await new Promise(r => setTimeout(r, 120));
+        }
+      })();
+    }
     const { chyby, stav } = JSON.parse(await p.eval(`await (${vStrance})('${co}')`));
     chyby.push(...p.logs.filter(l => /rror/.test(l)).slice(0, 4));
     console.log(chyby.length ? `NE ${co}: ${chyby.join(' | ')} · ${stav}` : `ok ${co}`);
+    bezi = false;
     return chyby.length;
   } catch (e) {
     console.log(
@@ -209,5 +305,5 @@ const jeden = async co => {
     await p.close();
   }
 };
-const r = await Promise.all(['cesta', 'doma', 'noc'].filter(c => !JEN.length || JEN.includes(c)).map(jeden));
+const r = await Promise.all(['cesta', 'doma', 'noc', 'trat'].filter(c => !JEN.length || JEN.includes(c)).map(jeden));
 if (r.some(Boolean)) process.exit(1);

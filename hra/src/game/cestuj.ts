@@ -35,9 +35,10 @@ import { denStehovani, nabidka } from './stehovani';
 import { slunce } from './nebe';
 import { metrem } from './moskva-metro';
 import { oddech } from './oddech';
+import { jeZast, znamZ, zastM } from './zastavky';
 
 /** Zná hráč tohle místo? Malá místa se musí objevit, města jsou na každé mapě. */
-export const zna = (id: string) => (jeMale(id) ? !!S.zna?.includes(id) || !!S.cities[id] : znaMesto(kMestu(id)));
+export const zna = (id: string) => (jeZast(id) ? znamZ(zastM(id)!) : jeMale(id) ? !!S.zna?.includes(id) || !!S.cities[id] : znaMesto(kMestu(id)));
 /** Přidá do mapy malé místo. Vrátí ho, když je nové. */
 export function objev(id: string): Male | null {
   if (!id || zna(id)) return null;

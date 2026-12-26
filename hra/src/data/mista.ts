@@ -5,6 +5,7 @@ import { project, unproject } from '../map/worldmap';
 import { hash, rng } from '../core/rng';
 import { VSECHNY, VEL } from './hlasy';
 import { VYSTAVISTE } from './moskva';
+import { ZASTAVKY, jeZast, semenoZ, zastM } from './zastavky';
 export interface DruhM {
   id: string;
   cs: string;
@@ -330,6 +331,8 @@ export const DRUHY: DruhM[] = [
 export const DRUH: Record<string, DruhM> = Object.fromEntries(DRUHY.map(d => [d.id, d]));
 /** Místa za hlasy z rádia: každé je jedno jediné, náhoda je nikdy nevybere. */
 for (const v of VSECHNY) if (v.d !== 'cesta') DRUH['h_' + v.id] = { id: 'h_' + v.id, cs: v.ru, ic: v.ic, t: v.t, v: 0, neb: v.neb, jm: [v.cs] };
+/** Zastávky na trati: vybírá je trať sama, ne okolí měst. */
+for (const d of ZASTAVKY) DRUH[d.id] = { id: d.id, cs: d.cs, ic: d.ic, t: d.t, v: 0, neb: d.neb, jm: [d.cs] };
 /** Hráčův vlak zevnitř; na mapě sám o sobě není. */
 DRUH.souprava = { id: 'souprava', cs: 'Vlak', ic: 'train', t: 'Tvůj vlak.', v: 0, neb: 0, jm: ['Vlak'] };
 /** Výstaviště Svazu za posledními domy Moskvy: taky jedno jediné. */
@@ -377,6 +380,7 @@ const HOT: Record<string, Male[]> = {},
 export function semeno(s: number) {
   if (s === SEM) return;
   SEM = s;
+  semenoZ(s);
   for (const k of Object.keys(HOT)) {
     for (const m of HOT[k]) delete MESTO[m.id];
     delete HOT[k];
@@ -487,7 +491,8 @@ export function misto(id: string): City | undefined {
     if (jeVlak(id)) {
       const m = misto(odVlaku(id));
       if (m) MESTO[id] = { ...m, id, cs: 'Vlak', typ: 'souprava', u: kMestu(id), n: 1, pop: 1, lidi: 0, tags: ['male', 'souprava'] } as Male;
-    } else if (id.includes('~')) okoli(id.split('~')[0]);
+    } else if (jeZast(id)) zastM(id);
+    else if (id.includes('~')) okoli(id.split('~')[0]);
     else if (id.includes('#')) {
       const [b, n] = id.split('#'),
         m = MESTO[b];

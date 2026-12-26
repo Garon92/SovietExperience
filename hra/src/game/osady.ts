@@ -14,6 +14,7 @@ import { novyClovek } from './lide';
 import { povest } from './rezie';
 import { zapis } from './denik';
 import { audio } from '../audio/audio';
+import { denZast } from './zastavky';
 type N = [string, number][];
 /** Všechny osady, malé i městské. */
 export const osady = () => Object.keys(S.moc.osady);
@@ -132,12 +133,13 @@ export function denOsad(N: string[]) {
     add(L, mk(v[0], v[1]));
     doTydne(v[0], v[1]);
   }
+  denZast(N);
   if (dayN() - T.od < 7) return;
   const V = Object.entries(T.v)
     .sort((a, b) => it(b[0]).val * b[1] - it(a[0]).val * a[1])
     .slice(0, 3)
     .map(([i, n]) => `${n}× ${it(i).cs.toLowerCase()}`);
   if (T.rub >= 1) V.unshift(`+${Math.round(T.rub)} ₽`);
-  if (V.length) N.push(`Osady za týden: ${V.join(', ')}`);
+  if (V.length) N.push(`${S.zast && Object.keys(S.zast).length ? (osady().length ? 'Osady a trať' : 'Trať') : 'Osady'} za týden: ${V.join(', ')}`);
   S.osy = { od: dayN(), rub: 0, v: {} };
 }

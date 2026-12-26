@@ -93,6 +93,7 @@ import { UCINKY } from '../data/ucinky';
 import { okolo, dlazdice, pouzijVenku, VENKU_D } from '../game/venku';
 import { kdoTo, mluviHlas, otevriHlas, znacka } from '../game/uhlasu';
 import { znackyNadrazi } from '../game/nadrazi';
+import { znackyZast } from './zastavka';
 import { noveHlasy } from '../game/hlasy';
 import { prijimac } from '../game/radio';
 import { oddech } from '../game/oddech';
@@ -1244,6 +1245,15 @@ export class Ui extends Panels implements UI {
         });
       }
       o.push(...znackyNadrazi(G as any, D));
+      if (G.city.oprava)
+        o.push(
+          ...znackyZast(this, D, (x, z, r) => {
+            const L: P2[] = [];
+            for (let a = -r; a <= r; a++)
+              for (let b = -r; b <= r; b++) if (G.lvl.free(Math.floor(x) + a, Math.floor(z) + b)) L.push([Math.floor(x) + a, Math.floor(z) + b]);
+            return L;
+          })
+        );
       const hz = znacka(G as any),
         hs = hz && G.city.spots.find(s => (s.t as string) === 'hlas');
       if (hz && hs && D(hs.x, hs.z) < 24)

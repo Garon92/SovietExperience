@@ -16,6 +16,7 @@ import { DEF_AUTA, AUTA3D, SVETLA_AUTA } from './auta3d';
 import { DEF_VNITREK, VNITREK, SVETLA_VNITREK } from './props-vnitrek';
 import { DEF_VENKU, VENKU, SVETLA_VENKU } from './props-venku';
 import { DEF_TRAT, TRATNI, SVETLA_TRAT } from './props-trat';
+import { DEF_ZAST, SVETLA_ZAST, ZASTAVKOVE } from './props-zast';
 import { BYTOVE, DEF_BYTY, SVETLA_BYTY } from './props-byty';
 import { DEF_PAMET, PAMETNI } from './props-pamet';
 import { DEF_DVORY, DVORNI, SVETLA_DVORY } from './props-dvory';
@@ -123,6 +124,7 @@ export const PROPS = {
   ...DEF_DVORY,
   ...DEF_VENKU,
   ...DEF_TRAT,
+  ...DEF_ZAST,
   // ——— kraje ———
   ...DEF_DOMINANTY,
   ...DEF_KRAJOVE,
@@ -147,6 +149,7 @@ export const LIGHTS: Partial<Record<PropKind, { color: number; int: number; dist
   ...SVETLA_DVORY,
   ...SVETLA_VENKU,
   ...SVETLA_TRAT,
+  ...SVETLA_ZAST,
   lampa: { color: 0xffb35a, int: 4.8, dist: 8, y: 1.95, z: 0.06 },
   televize: { color: 0x8fc7ff, int: 3.2, dist: 6, y: 0.95, z: 0.75, flicker: 0.6 },
   kamna: { color: 0xff8436, int: 3.6, dist: 6, y: 0.6, z: 0.6, flicker: 0.35 },
@@ -194,6 +197,7 @@ const KRESLI = {
   ...HLASOVE,
   ...DOMOVNI,
   ...TRATNI,
+  ...ZASTAVKOVE,
   ...MOSKEVSKE,
   ...VYSTAVNI
 } as Record<string, Kresli>;

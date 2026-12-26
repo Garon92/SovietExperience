@@ -139,7 +139,8 @@ function zaklad(c: City, first: boolean, obd = S ? obdobi() : 0): Estate {
     ruin: Math.min(0.75, ruin),
     obd,
     prvni: first,
-    po: !!S?.hl?.h[hlasMista(c.id) || ''],
+    po: !!S?.hl?.h[hlasMista(c.id) || ''] || !!S?.zast?.[c.id],
+    zatar: S?.zatar?.find(q => q.z === c.id)?.t,
     vyst: c.id === VYSTAVISTE ? vystO() : undefined,
     // první město vzniká dřív než uložená hra; jeho semínko je semínko celého světa
     div: divM(c.id, domuCasti(c.id), first ? c.seed : undefined)
@@ -149,4 +150,6 @@ function zaklad(c: City, first: boolean, obd = S ? obdobi() : 0): Estate {
 export const jineObdobi = (E: Estate) =>
   (E.obd != null && E.obd !== obdobi()) ||
   (E.hl != null && E.hl !== klicHlasu(S.city)) ||
-  (E.okoli != null && E.okoli !== klicOkoli(S.cities[S.city]));
+  (E.okoli != null && E.okoli !== klicOkoli(S.cities[S.city])) ||
+  (E.oprava != null && E.zt !== klicZast(S.city));
+const klicZast = (id: string) => (S.zast?.[id] ? 1 : 0) + (S.zatar?.find(q => q.z === id)?.t || '');

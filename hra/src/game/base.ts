@@ -92,7 +92,8 @@ import { podleSmeru, ukolySmeru, zkusHodnosti } from './smery';
 import { smerCile } from '../data/smery';
 import type { Job } from '../core/state';
 import { nalodeni, tikVlak, vystup } from './jizda-vlaku';
-import { maVagon, naVlaku } from './souprava';
+import { krokStani } from './stojan';
+import { jedeVlak, maVagon, naVlaku } from './souprava';
 export interface Goal {
   id: string;
   cs: string;
@@ -1367,7 +1368,7 @@ export class Hra extends Dvur {
       S.nrg = clamp(S.nrg + (stranka('spi') ? 14 : 7) * k, 0, 100);
       n += k;
       if (S.hp <= 0) return [n, ''];
-      if (at && S.t >= at) return [n, naVlaku() ? 'vlak brzdí' : 'venku je najednou ticho'];
+      if (at && S.t >= at) return [n, naVlaku() ? (jedeVlak() ? 'vlak brzdí' : 'někdo jde po kolejích') : 'venku je najednou ticho'];
       const kdo = this.hrozi();
       if (kdo) return [n, 'je tu ' + (kdo.name || kdo.foe!.cs)];
       const z = S.water < 14 ? 'máš žízeň' : S.food < 14 ? 'máš hlad' : S.warm < 14 ? 'je ti zima' : '';
@@ -1434,7 +1435,7 @@ export class Hra extends Dvur {
     this.ui.hud();
     if (doma && !wake) zaspal(this);
     this.ranoTed(!wake);
-    if (wake && naVlaku()) return this.ui.toast('Vlak brzdí. Něco je na trati', 'train', -1);
+    if (wake && naVlaku()) return void (jedeVlak() && this.ui.toast('Vlak brzdí. Něco je na trati', 'train', -1));
     if (wake) {
       this.nap = end;
       this.ui.toast('Něco tě vzbudilo', 'moon', -1);
@@ -1469,6 +1470,7 @@ export class Hra extends Dvur {
   nocniKrok() {
     if (this.mode === 'konec' || !this.me) return;
     denPanu();
+    krokStani(this);
     // na kolejích tma nikoho nedohoní
     if (naVlaku() || !smiNoc()) return;
     krokTmy(this);

@@ -20,7 +20,9 @@ export const naVlaku = () => !!S?.vlak && jeVlak(S.city);
 export const zastavka = () => {
   const j = naVlaku() ? S.vlak!.j : undefined,
     u = j?.ud[0];
-  return j && u ? j.t0 + (j.t1 - j.t0) * u[0] : 0;
+  // stojící vlak na trati: probudí toho, kdo v něm spí, dřív než dojdou až k němu
+  if (!j) return S?.vst && odVlaku(S.city) === S.vst.id ? Math.max(S.t + 1, S.vst.v - (S.vst.h ? 0 : 25)) : 0;
+  return u ? j.t0 + (j.t1 - j.t0) * u[0] : 0;
 };
 /** Jede právě teď? */
 export const jedeVlak = () => (naVlaku() ? S.vlak!.j : undefined);

@@ -21,6 +21,7 @@ export interface VecO {
   /** neptat se, jestli je místo volné */ free?: boolean;
   s?: number;
   txt?: string;
+  /** leží tu, jen dokud zastávku někdo neopraví */ pred?: 1;
 }
 const PI = Math.PI,
   PROPS = PR as Record<string, PropDef>,
@@ -272,7 +273,18 @@ export class Stavitel {
       Z = z0 + h / 2,
       s = this.r.int(1, 1e9);
     if (d.solid) this.zaber(x0, z0, x0 + w, z0 + h, d.h < 1.25 ? 1 : 0);
-    this.E.props.push({ k: k as PropKind, x: X, z: Z, ry, seed: s, on: q.on, broken: q.broken, s: q.s, txt: q.txt });
+    this.E.props.push({
+      k: k as PropKind,
+      x: X,
+      z: Z,
+      ry,
+      seed: s,
+      on: q.on,
+      broken: q.broken,
+      s: q.s,
+      txt: q.txt,
+      ...(q.pred && { pred: 1 as const })
+    });
     const l = LIGHTS[k];
     if (l && (q.on || k === 'barel' || k === 'ohniste'))
       this.E.lamps.push({

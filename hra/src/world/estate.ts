@@ -16,6 +16,7 @@ export interface Prop {
   broken?: boolean;
   s?: number;
   txt?: string;
+  /** leží tu, jen dokud zastávku někdo neopraví */ pred?: 1;
   /** uklizeno */ off?: boolean;
   /** už jednou uklizeno a vráceno krokem zpět */ uz?: boolean;
   /** svítilo by, kdyby šel proud */ byl?: boolean;
@@ -81,6 +82,9 @@ export interface Estate {
   /** kolik věcí patří k městu odjakživa; co je za nimi, přidal domov, dárky nebo počasí */ stale?: number;
   /** střed kolejí */ koleje?: [number, number, number, number][];
   /** trať podél kraje města: hlavní kolej, po které jezdí vlaky, odstavná kolej a nástupiště */ trat?: Trat;
+  /** kde na trati leží zátaras nebo závěj */ zatar?: P2;
+  /** v jakém stavu zastávka stojí, viz klicZast */ zt?: string;
+  /** zastávka na trati: nad čím visí klíč k opravě [x, výška, z] */ oprava?: [number, number, number];
   ctvrti?: { id: string; cs: string; x0: number; z0: number; x1: number; z1: number }[];
   /** kde hráč stojí po příjezdu */ start?: P2;
   /** kde parkuje jeho auto */ auto?: { x: number; z: number; ry: number };
@@ -102,6 +106,7 @@ export interface Trat {
   an: [number, number];
   /** přejezdy: od, do podél trati */ pr: [number, number][];
   /** konec v poli: tudy se odjíždí (malé a velké a) */ ven: [boolean, boolean];
+  /** širá trať bez nástupiště: vlaky jen projíždějí */ holo?: 1;
 }
 export type HaldaDruh = 'halda_uhli' | 'halda_srot' | 'halda_ruina' | 'halda_med' | 'halda_polom' | 'halda_letadla';
 export const entU = (t: Tpl) => {

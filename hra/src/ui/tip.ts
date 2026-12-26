@@ -1470,7 +1470,7 @@ const RULE: [string, Say][] = [
     e => {
       const t = e.firstElementChild?.textContent;
       return t === 'Oni'
-        ? { h: 'Síla nájezdu', p: 'Kolik jich je a jak dlouho už hraješ.' }
+        ? { h: 'Síla nájezdu', p: 'Kolik jich je a jak dlouho už hraješ. Opravená trať v kraji jim bere sílu.' }
         : t === 'Dvůr'
           ? { h: 'Síla dvora', p: 'Kulomety s náboji, zábrany, hlídači, zbrojnice.' }
           : null;

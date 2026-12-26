@@ -26,6 +26,63 @@ const VYJEVY: { kde?: string[]; f: (d: Dej, r: ReturnType<typeof rng>) => void }
   { f: (d, r) => (d('zavora', 0, 3), d('vrak', -6, 1, 1.5 + r.f(-0.2, 0.2))) }, // prettier-ignore
   { f: d => [0, 3.05, 6.1, 9.15].forEach((x, i) => i !== 2 && d('plot', x, 0, i === 3 ? 0.14 : 0)) } // prettier-ignore
 ];
+type SceF = (d: Dej, po: boolean) => void;
+/** Zastávka, kolem které vlak jede nebo u ní stojí: za kolejemi to nejvýraznější, vpředu jen nízké věci. */
+const SCENY: Record<string, SceF> = {
+  z_voda: (d, po) => {
+    d('vodojem', 2, -9, 0, { on: po });
+    d('jerab_vodni', -6, -4.4, 0, { broken: !po });
+    d('hromada_uhli', 10, -8);
+    d('uhelny_vozik', 14, -7);
+    d('lampa_ulice', 7, -6, 0, { on: po });
+  },
+  z_most: (d, po) => {
+    d('most_trat', 34, 0, 0, { on: po, broken: !po });
+    d('boudicka_straz', 14, -6.5, 0, { on: true });
+    d('prekazky', 10, -6);
+    d('navestidlo', 16.5, -4.6, 0, { on: po, broken: !po });
+    d('lampa_ulice', 4, -6, 0, { on: po });
+  },
+  z_domek: (d, po) => {
+    d('maringotka', 6, -10, 0, { on: true });
+    d('navestidlo', -4, -4.8, 0, { on: po, broken: !po });
+    d('studna', 13, -9);
+    d('plot_latkovy', 2, -6.6);
+    d('plot_latkovy', 5.1, -6.6);
+    d('plot_latkovy', 8.2, -6.6);
+    d('lampa_ulice', 11, -6.4, 0, { on: po });
+  },
+  z_vlecka: (d, po) => {
+    d('rampa_trat', 8, -5, 0, { on: po, broken: !po });
+    d('kontejner', -5, -7);
+    d('bedna', 19, -6);
+    d('sudy_nafty', 21, -7);
+    d('lampa_ulice', -1, -7.6, 0, { on: po });
+  },
+  z_vrak: (d, po) => {
+    d('vagon_lezi', 2, -9, 0.2);
+    d('vagon_cisterna', 20, -11, -0.25, { broken: true });
+    if (!po) d('vagon_osobni', -16, -8, 0.05, { broken: true });
+    d('ohniste', 11, -6, 0, { on: true });
+    for (let i = 0; i < 5; i++) d('hrob', 27 + i * 2, -9 - (i % 2) * 2);
+  },
+  z_prejezd: (d, po) => {
+    d('zavora', 6, -4.6, 0, { on: po, broken: !po });
+    d('boudicka_straz', 11, -6.4, 0, { on: true });
+    d('kriz_prejezd', 1, -4.4, 0, { on: true });
+    d('vrak', 5, -12, 1.5);
+    if (!po) d('prekazky', 5, -8);
+    d('barel', 14, -7, 0, { on: true });
+  },
+  z_tabor: (d, po) => {
+    d(po ? 'maringotka' : 'stan_voj', 0, -10, 0.1, { on: true });
+    d('stan', 9, -11, 0, { on: true });
+    d('ohniste', 5, -6.4, 0, { on: true });
+    d('lavicka', 8, -6.2);
+    d('stan_voj', 17, -9, -0.2, { on: po });
+    d('lampa_ulice', 12, -6.2, 0, { on: po });
+  }
+};
 /** Kolik metrů pod podlahou je zem. */
 export const ZEM = -1.3;
 const KUS = 48,
@@ -59,7 +116,7 @@ export class VlakVen {
   /** kolik metrů vlak ujel a jak rychle teď jede */ s = 0;
   v = 0;
   /** kde má zastavit, v metrech trati */ cil: number | null = null;
-  /** kde (v metrech trati) leží nástupiště; bez udání žádné není */ private peron: { g: THREE.Group; s: number } | null = null;
+  /** kde (v metrech trati) leží nástupiště; bez udání žádné není */ peron: { g: THREE.Group; s: number } | null = null;
   private L = new Map<number, Dil>();
   private predlohy = new Map<string, THREE.BufferGeometry>();
   private koleje: THREE.Mesh;
@@ -436,8 +493,8 @@ export class VlakVen {
         nejvys--;
       }
   }
-  /** Nástupiště, u kterého vlak stojí nebo k němu dojede za `za` metrů. */
-  nastupiste(za = 0) {
+  /** Nástupiště nebo zastávka, u které vlak stojí nebo k ní dojede za `za` metrů. `mine` = jen kolem ní projede. */
+  nastupiste(za = 0, typ = '', po = false, mine = false) {
     this.peron?.g.removeFromParent();
     const g = new GB(21),
       r = rng(21),
@@ -445,22 +502,28 @@ export class VlakVen {
       b = 30,
       z0 = VAG_D / 2 + 0.75,
       H = -ZEM - 0.42;
-    for (let x = a; x < b; x += 2) g.at(x + 1, H / 2, z0 + 2.2, g => g.box(1.98, H, 4.4, r.pick(['#77746c', '#6e6b63', '#7f7b72']), { j: 0.05 }));
-    g.at((a + b) / 2, H + 0.01, z0 + 0.2, g => g.box(b - a, 0.05, 0.28, '#c9c3a8', { j: 0.03 }));
-    for (const [k, x, z, ry] of [
-      ['lampa_ulice', 5, 3.7, 0],
-      ['lavicka', 10, 3.6, Math.PI],
-      ['lampa_ulice', 22, 3.7, 0],
-      ['kufry', 15, 3.4, 0.3],
-      ['popelnice', 18.5, 3.7, 0]
-    ] as [PropKind, number, number, number][])
-      g.at(x, H, z0 + z, g => addProp(g, k, 5 + x, { on: true }), ry);
+    if (SCENY[typ])
+      SCENY[typ]((k, x, z, ry = 0, o = {}) => g.at(x, k === 'most_trat' ? 0.1 : -0.06, z, g => addProp(g, k, (hash(k + x) & 255) + 1, o), ry), po);
+    else if (typ) g.at(8, 0, -8, g => addProp(g, 'cekarna', 7, { on: po, txt: 'СТАНЦИЯ' }));
+    for (let x = a; x < b && !SCENY[typ]; x += 2)
+      g.at(x + 1, H / 2, z0 + 2.2, g => g.box(1.98, H, 4.4, r.pick(['#77746c', '#6e6b63', '#7f7b72']), { j: 0.05 }));
+    if (!SCENY[typ]) g.at((a + b) / 2, H + 0.01, z0 + 0.2, g => g.box(b - a, 0.05, 0.28, '#c9c3a8', { j: 0.03 }));
+    for (const [k, x, z, ry] of SCENY[typ]
+      ? []
+      : ([
+          ['lampa_ulice', 5, 3.7, 0],
+          ['lavicka', 10, 3.6, Math.PI],
+          ['lampa_ulice', 22, 3.7, 0],
+          ['kufry', 15, 3.4, 0.3],
+          ['popelnice', 18.5, 3.7, 0]
+        ] as [PropKind, number, number, number][]))
+      g.at(x, H, z0 + z, g => addProp(g, k, 5 + x, { on: !typ || po }), ry);
     const m = kus(g, { snih: SEZ.snih * 0.7, pevne: true }),
       G = new THREE.Group().add(m);
     G.position.z = STRED;
     this.root.add(G);
     this.peron = { g: G, s: this.s + za };
-    if (za) this.cil = this.s + za;
+    if (za && !mine) this.cil = this.s + za;
     // kusy kolem nástupiště se postaví znovu, rovné
     for (const d of [...this.L.values()]) if (Math.abs(d.k * KUS + KUS / 2 + this.peron.s) < 120 && !(za && this.videt(d.k))) this.zrus(d);
     this.napln();

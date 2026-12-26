@@ -10,6 +10,7 @@ import type { Sezona } from './sezona';
 import type { MestoO } from './mesto2';
 import { q, kPrichodu, prijezd, okolo } from './mala-pomoc';
 import { ROZMER, vystaviste } from './moskva-vystava';
+import { TRATOVA } from './mala-trat';
 type Stavba = (m: Stavitel, K: KrajStav, s: Sezona, po?: boolean, o?: MestoO) => void;
 type Def = { w: [number, number]; h: [number, number]; f: Stavba };
 const PI = Math.PI;
@@ -770,7 +771,7 @@ const VYSTAVA: Def = {
   f: (m, _K, _s, _po, o) => vystaviste(m, o?.vyst || { st: {}, voda: false, vez: false })
 };
 export const MALA: Record<string, (seed: number, K: KrajStav, o: MestoO, s: Sezona) => Stavitel> = Object.fromEntries(
-  Object.entries({ ...LAYOUT, ...ZA_HLASY, vystava: VYSTAVA }).map(([typ, d]) => [
+  Object.entries({ ...LAYOUT, ...TRATOVA, ...ZA_HLASY, vystava: VYSTAVA }).map(([typ, d]) => [
     typ,
     (seed: number, K: KrajStav, o: MestoO, s: Sezona) => {
       const pr = new Stavitel(seed ^ 0x51f3, 1, 1, zeme(o.kraj, o.obd ?? 0), o.kraj, 0, 1).r,

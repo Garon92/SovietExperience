@@ -316,6 +316,25 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 
 **Vlak je pojízdný domov.** Za lokomotivu se dají přivěsit vagony: služební, spací, jídelní, dílna, nákladní, rádiový, lékařský, obranný a salonní. Uvnitř se chodí jako v domě, skříně jsou jeden společný sklad a parta jede s tebou. Krajina ubíhá za okny podle kraje a denní doby, jet jde třemi tempy a kdykoliv se podívat zvenku (`V`). V noci může někdo naskočit. Kdo nechce, jede jako dřív přes mapu (přepínač „Jet uvnitř“). Dvůr a stavění zůstávají doma, vlak je na cestu.
 
+**Trať mezi městy žije.** Na každém delším úseku leží jedna až tři zastávky (celkem přes sedm set, pokaždé na stejném místě). Vlak u nich zastaví tlačítkem v pruhu nahoře, dojít se k nim dá i pěšky.
+
+| Zastávka | Co dá oprava napořád |
+|---|---|
+| Polostanek | cestující platí každý den |
+| Vodní stanice | úsek za polovinu paliva |
+| Železniční most | bez něj se úsek nepočítá do Velké cesty; vlak se přes něj jen plíží |
+| Strážní domek | úsek nikdo nepřehradí a nezapadá sněhem |
+| Vlečka | každý den zboží domů |
+| Vykolejený vlak | vagon zdarma |
+| Přejezd | mýto |
+| Tábor | každých pár dní noví lidé |
+
+- **Vlak, který stojí, láká.** U neopravené zastávky k němu po pár hodinách někdo přijde. Je to předem slyšet a spáče to vzbudí. U opravené je klid.
+- **Cestující** nastupují jen na opravené trati a platí podle vzdálenosti a volných lůžek. Když hráč cestou zastaví, počkají.
+- **Zátaras a závěj** úsek zavřou. Uvolní se na místě, jinak to po deseti dnech povolí samo.
+- **Opravená trať v kraji bere sílu jeho pánovi:** nájezdy jsou až o 40 % slabší.
+- **Velká cesta** je souvislá opravená trať od západu k Tichému oceánu, i s mosty. Ukazuje ji pruh na mapě. Po dokončení po ní jezdí expres a dál se musí držet volná.
+
 **Mapa města má dvě podoby:** kresbu a pohled naživo, tedy skutečné město shora s počasím, stíny a okny, která právě svítí (`V`). Hra si volbu pamatuje. Co hráč nezná, zůstává v obou ve tmě.
 
 **Rok má 28 dní.** Zima otevře zamrzlé řeky, jaro rozbahní cesty, léto suší step, podzim je sklizeň. Každá změna je vidět a slyšet: poprvé napadne sníh, led praská, přijde bouřka. Teplota se mezi dny i městy mění plynule.

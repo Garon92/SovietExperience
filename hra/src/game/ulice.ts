@@ -1,4 +1,6 @@
 // POZOR, PROZRAZUJE: koho hráč potká venku. Každé místo na ulici má svoje lidi a svoje nebezpečí, den co den jiné.
+import { opravenaZ, zatarZ } from './zastavky';
+import { panD } from './pani';
 import { nikdoNestoji } from './lide';
 import { DRUH } from '../data/nepratele';
 import type { Game } from './game';
@@ -330,11 +332,22 @@ export function rozestav(G: Game, mimo?: (x: number, z: number) => boolean) {
   }
   // rozsvícené město žije: víc lidí, míň vlků. Vystrašené se schovává a ulice patří jiným
   const st = stavM(c.id),
-    lidiK = st ? 1.5 * clamp((100 - st.strach) / 60, 0.3, 1.6) : 1,
-    zleK = st ? clamp(0.2 + st.strach / 75, 0.3, 1.5) : 1;
+    // opravená zastávka má svého strážného a lidé se k ní stahují
+    kl = opravenaZ(c.id),
+    lidiK = kl ? 1.7 : st ? 1.5 * clamp((100 - st.strach) / 60, 0.3, 1.6) : 1,
+    zleK = kl ? 0.18 : st ? clamp(0.2 + st.strach / 75, 0.3, 1.5) : 1;
   // kolik smeček a kolik zlých skupin najednou ulice unese
   let zver = 0,
     zle = 0;
+  // kdo přehradil trať, ten u zátarasu stojí
+  const zt = zatarZ(c.id);
+  if (zt?.t === 'pan' && E.zatar) {
+    const L = panD(zt.kr).s;
+    for (let j = 0; j < 4; j++) {
+      const k = `zt${zt.od}:${j}`;
+      if (!c.dead[k] && !stoji(k)) G.foe(L[j % L.length], k, put({ x: E.zatar[0] + 3, z: Math.round(E.zatar[1]) - 3 }, 3), ulice, 0, 'bloudi', 4);
+    }
+  }
   const he = maDomov(c) ? E.entries.find(e => e.b === c.base.b && e.sec === c.base.sec)?.out : null,
     start = E.start;
   E.spots.forEach((s, i) => {
