@@ -1,5 +1,5 @@
 // Plynulost: počítač chvíli nestíhá, pak zase stíhá, nebo stíhá jen tak tak. Obraz má ubrat, vrátit se zpátky a neskákat sem a tam.
-import { Hlidac } from '../../src/render/hlidac';
+import { DNO, Hlidac } from '../../src/render/hlidac';
 const chyby: string[] = [];
 /** Obraz, který trvá podle ostrosti a kvality; zatez(t) = kolikrát je počítač pomalejší v t vteřinách. */
 function beh(vterin: number, zaklad: number, zatez: (t: number) => number, o: { q?: number; userQ?: boolean } = {}, nejmin = 0) {
@@ -9,7 +9,7 @@ function beh(vterin: number, zaklad: number, zatez: (t: number) => number, o: { 
       q: o.q ?? 2,
       userQ: !!o.userQ,
       setRes(r: number) {
-        e.res = Math.min(1, Math.max(0.7, r));
+        e.res = Math.min(1, Math.max(DNO, r));
         zmen++;
       },
       setQ(q: number) {
@@ -40,7 +40,7 @@ ok('rychlý počítač: obraz se ani nehne', !r.zmen, `změn ${r.zmen}`);
 r = beh(900, 12, t => (t > 60 && t < 180 ? 6 : 1));
 ok(
   'dvě minuty vedle něco běželo: obraz ubral',
-  r.L.some(x => x.res < 0.71 && x.q < 2)
+  r.L.some(x => x.res < DNO + 0.01 && x.q < 2)
 );
 const zpet = r.L.find(x => x.t > 180 && x.res > 0.99 && x.q === 2)?.t || 1e9;
 ok('a pak se celý vrátil do čtyř minut', zpet < 420, `za ${Math.round(zpet - 180)} s`);

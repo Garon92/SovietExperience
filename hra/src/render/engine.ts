@@ -246,6 +246,8 @@ const DIR = new THREE.Vector3(1, 0.92, 1).normalize(),
 /** Kolik z jemnosti plátna má scéna pod malbou. Štětec stejně rozmaže všechno menší než dva body, takže se scéna kreslí
  *  hrubší a plnou jemnost dostane až malba: na obrazu to není znát a grafika má skoro o polovinu míň práce. */
 const MALBA = [1, 0.85, 0.75];
+/** Při jakém přiblížení má štětec plnou šířku; ulice má na velké obrazovce 52, byt 86. */
+const STETEC = 62;
 export class Engine {
   r: THREE.WebGLRenderer;
   scene = new THREE.Scene();
@@ -539,9 +541,9 @@ export class Engine {
     this.snow.renderOrder = 50;
     this.scene.add(this.snow);
   }
-  /** Jemnost scény 0,7–1: když počítač nestíhá 60 snímků, ubere se nejdřív tady, na efektech se neušetří. */ res = 1;
+  /** Jemnost scény 0,8–1: když počítač nestíhá 60 snímků, ubere se nejdřív tady, na efektech se neušetří. */ res = 1;
   setRes(r: number) {
-    this.res = clamp(r, 0.7, 1);
+    this.res = clamp(r, 0.8, 1);
     this.resize(true);
   }
   /** Kvalitu si vybral hráč: hlídač plynulosti ji nemění. */ userQ = false;
@@ -1097,7 +1099,8 @@ export class Engine {
     // malba má plnou jemnost plátna; tahy pod ní se počítají ve velikosti scény
     const pw = this.r.domElement.width,
       ph = this.r.domElement.height,
-      tk = Math.max(0.75, this.odpr * 0.8);
+      // tah štětce patří k věcem ve světě: z dálky je užší, jinak by přejel celé stroje a lidi a obraz by se rozmazal
+      tk = Math.max(0.75, this.odpr * 0.8) * (this.U.per.value > 0.5 ? 1 : clamp(this.ppm / STETEC, 0.4, 1));
     u = this.pTahy.uniforms;
     u.t.value = this.c1.texture;
     u.px.value.set(1 / pw, 1 / ph);

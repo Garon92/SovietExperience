@@ -133,6 +133,9 @@ export class Stavby {
     G.me.path = [];
     G.goalAct = null;
     G.cam = { x: G.me.px, z: G.me.pz + 2 };
+    // stavění má svoje přiblížení: pamatuje si ho a po zavření se vrátí to z ulice
+    this.zUlice = G.zoom;
+    G.zoom = this.zDvur || G.zoom;
     this.pic = thumbs(G.e);
     this.tool = k;
     if (k && !NENI_STROJ.has(k) && STAVBY[k as K]) this.cat = STAVBY[k as K]!.cat;
@@ -176,6 +179,8 @@ export class Stavby {
     G.cam.x += (b.x - a.x) * q;
     G.cam.z += (b.z - a.z) * q;
   }
+  private zUlice = 1;
+  private zDvur = 0;
   close() {
     if (!this.on) return;
     const G = this.G;
@@ -189,6 +194,8 @@ export class Stavby {
     this.ui.close();
     this.ui.root.classList.remove('stavba');
     G.cam = null;
+    this.zDvur = G.zoom;
+    G.zoom = this.zUlice;
     G.mys = null;
     G.yv.grid.visible = false;
     G.yv.popisky = false;

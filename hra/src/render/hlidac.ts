@@ -2,13 +2,13 @@
 // po chvíli je vrátí. Krok, který neprojde, hned couvne a další pokus přijde až za trojnásobnou dobu, ať obraz neskáče sem a tam.
 // Počítá zmeškané snímky, ne průměr: jedno škobrtnutí při ukládání nebo příchodu na nové místo není důvod kazit obraz.
 export interface Obraz {
-  /** jemnost scény 0,7–1 */ res: number;
+  /** jemnost scény 0,8–1 */ res: number;
   /** kvalita 0–2 */ q: number;
   /** kvalitu si vybral hráč, do té se nesahá */ userQ?: boolean;
   setRes(r: number): void;
   setQ(q: 0 | 1 | 2): void;
 }
-export const DNO = 0.7;
+export const DNO = 0.8;
 const KROK = 0.1,
   /** z kolika snímků je jedno měření */ MERENI = 70,
   /** delší snímek obrazovku zmeškal (šedesát za vteřinu je 0,0167) */ POZDE = 0.0215,
