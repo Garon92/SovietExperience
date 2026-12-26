@@ -29,6 +29,10 @@ const K = path.join(import.meta.dirname, '../..'),
     zakazky: `se.ui.trh('zakazky')`,
     autoplac: 'se.ui.auta()',
     vrak: `se.ui.auta((se.S.auta || []).filter(a => a.vrak).sort((a, b) => (b.t === 'zil' ? 1 : 0) - (a.t === 'zil' ? 1 : 0))[0]?.id)`,
+    // výměna s člověkem: čtyři věci v řadě se nesmí přeskládat, když hráč na některou najede
+    vymena: `(() => { const V = ['chleb', 'cukr', 'drat', 'hra', 'pistole', 'lekarnicka', 'tusonka', 'elektronka'].map(i => ({ i, n: 2, q: 1, d: 80 })),
+      u = se.G.npc({ id: 'zk', por: 'babka', name: 'Zina', f: true, trait: 'hodny', known: false, mood: 0, goods: structuredClone(V), trader: false, line: '' }, [se.G.me.x + 1, se.G.me.z], [], 0);
+      se.ui.trade(u); })()`,
     nastenka: 'se.ui.board()',
     zpravy: `se.ui.news([...'abcdefgh'].map(x => x.repeat(30)), 'DEN 5')`,
     noc: `(() => { se.noc.nastavTah(se.G.c, 'zhari'); se.noc.prijeli(se.G, false); })()`,

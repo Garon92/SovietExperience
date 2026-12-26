@@ -1,5 +1,6 @@
 // Nastavení, přehled kláves a práce s uloženou hrou (soubor, schránka, návrat o den).
 import { misto } from '../data/mista';
+import { VERZE, DOMU } from '../core/verze';
 import type { Ui } from './ui';
 import { S, save, wipe, zalohy, naText, zTextu, staraHra, setRaw, setS, dayN, loadRaw, odloz, odlozene, zahodHru, type Save } from '../core/state';
 import { cloud } from '../core/cloud';
@@ -11,7 +12,7 @@ export { volby, pis };
 
 export const MENCSS = `
 .men{width:min(820px,calc(100vw - 44px));display:grid;grid-template-columns:1fr 1fr;gap:12px}.men h2{grid-column:1/3}.men section{display:flex;flex-direction:column;gap:7px;padding:12px;border-radius:3px}.men section h3{font-size:16px;color:var(--t2);margin-bottom:2px}
-.men .ra{display:flex;align-items:center;gap:10px;min-height:42px;padding:4px 10px;border-radius:3px;background:#0b0b0888;box-shadow:inset 0 0 0 1px var(--l2);font:15px 'Russo One';color:var(--t2)}.men .ra>svg{font-size:21px;color:var(--t2);flex:none}.men .ra>span{margin-left:auto;display:flex;gap:5px}.men .ra input[type=range]{margin-left:auto;width:150px;accent-color:#c9a45a}.men button.ra{cursor:pointer;text-align:left;width:100%}.men button.ra:hover{filter:brightness(1.3)}.men .ra small{font:14px 'PT Mono';color:var(--t3);margin-left:auto}.men .tb{min-height:30px;padding:3px 9px}
+.men .ra{display:flex;align-items:center;gap:10px;min-height:42px;padding:4px 10px;border-radius:3px;background:#0b0b0888;box-shadow:inset 0 0 0 1px var(--l2);font:15px 'Russo One';color:var(--t2)}.men .ra>svg{font-size:21px;color:var(--t2);flex:none}.men .ra>span{margin-left:auto;display:flex;gap:5px}.men .ra input[type=range]{margin-left:auto;width:150px;accent-color:#c9a45a}.men button.ra,.men a.ra{cursor:pointer;text-align:left;width:100%;text-decoration:none}.men button.ra:hover,.men a.ra:hover{filter:brightness(1.3)}.men h2 small{font:15px 'PT Mono';color:var(--t3);margin-left:12px;letter-spacing:0}.men .ra small{font:14px 'PT Mono';color:var(--t3);margin-left:auto}.men .tb{min-height:30px;padding:3px 9px}
 .men footer{grid-column:1/3;font:14px 'PT Sans Narrow';color:var(--t3)}
 .kla{width:min(1120px,calc(var(--vw)*100 - 60px));max-height:calc(var(--vh)*100 - 60px);overflow:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.kla h2{grid-column:1/-1}.kla section{padding:10px 13px;border-radius:3px}.kla p+h3{margin-top:12px}.kla kbd{height:24px;min-width:24px}.kla h3{font-size:17px;color:var(--t1);margin-bottom:8px;display:flex;gap:8px;align-items:center}.kla p{display:flex;align-items:center;gap:8px;font:16px 'PT Sans Narrow';font-weight:700;color:var(--t2);padding:2px 0;border-bottom:1px solid #ffffff10}.kla p span{margin-left:auto;text-align:right}
 kbd{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;border-radius:4px;background:var(--kar);box-shadow:0 2px 0 var(--l3),0 3px 6px #0008;font:13px 'Russo One';color:var(--t1)}
@@ -46,7 +47,7 @@ export function menuOkno(ui: Ui) {
     vyb = (d: string, L: [string, string | number][], v: string | number) =>
       `<span>${L.map(([t, k]) => `<button class="tb ${k === v ? 'on' : ''}" data-${d}="${k}">${t}</button>`).join('')}</span>`;
   const kresli = () => {
-    e.innerHTML = `<h2>NASTAVENÍ</h2>
+    e.innerHTML = `<h2>NASTAVENÍ<small>verze ${VERZE}</small></h2>
     <section class="dk"><h3>Zvuk a obraz</h3>
       <label class="ra">${ic('music')}Hudba<input type="range" min="0" max="1" step=".05" value="${ui.vol.m}" data-r="m"></label>
       <label class="ra">${ic('sound')}Zvuky<input type="range" min="0" max="1" step=".05" value="${ui.vol.s}" data-r="s"></label>
@@ -116,6 +117,7 @@ export function menuOkno(ui: Ui) {
       ${hra ? `<button class="ra" data-s="den" ${boj ? 'disabled ' : ''}data-tip="Vrátit se o den|${boj ? 'V boji to nejde.' : 'Hra se vrátí na včerejší ráno.'}">${ic('zpet')}Vrátit se o den</button>` : ''}
       ${hra && !boj ? `<button class="ra" data-s="staf" style="${sure === 'staf' ? 'color:var(--zar2)' : ''}" data-tip="Předat štafetu|Ve stejném světě začneš s někým jiným. Tahle postava zůstane jako hlídač.">${ic('people')}${sure === 'staf' ? 'Opravdu začít s někým jiným?' : 'Předat štafetu'}</button>` : ''}
       ${boj ? '' : `<button class="ra" data-s="nova" style="${sure === 'nova' ? 'color:var(--zle)' : ''}">${ic(sure === 'nova' && !odlozi ? 'skull' : 'boots')}${sure === 'nova' ? (odlozi ? 'Tuhle hru odložit a začít novou?' : 'Opravdu smazat a začít znovu?') : 'Nová hra'}</button><button class="ra" data-s="hry" data-tip="Odložené hry|Když začneš novou, stará se schová sem.">${ic('book')}Odložené hry</button>`}
+      <a class="ra" href="${DOMU}" data-tip="garon.cz|Hra se při odchodu sama uloží.">${ic('exit')}Zpět na garon.cz</a>
     </section>
     <footer>Hra se ukládá sama${cloud.on ? ', i pro druhé zařízení' : ''}. Ikony: Lorc, Delapouite a další, game-icons.net (CC BY 3.0). Písma: Russo One a PT (OFL). Mapa: Natural Earth.</footer>`;
   };

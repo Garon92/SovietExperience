@@ -5,6 +5,7 @@ import { Hlidac } from './render/hlidac';
 import { WU } from './render/materials';
 import { Hra } from './game/base';
 import { doNich } from './game/misto';
+import { VERZE, DOMU } from './core/verze';
 import { Ui, cityName } from './ui/ui';
 import { CSS, textures } from './ui/css';
 import { FONTS, el, ic } from './ui/kit';
@@ -393,6 +394,7 @@ async function titleScreen() {
   );
   m.style.animation = 'fd .8s both';
   t.append(m);
+  t.append(el(`<div class="dol"><a href="${DOMU}">← garon.cz</a><span>verze ${VERZE}</span></div>`));
   m.addEventListener('click', ev => {
     const b = (ev.target as HTMLElement).closest('[data-g]') as HTMLElement;
     if (!b) return;

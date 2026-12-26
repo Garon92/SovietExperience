@@ -102,7 +102,6 @@ export async function open(url, { w = 1440, h = 900, dpr = 1, touch = false, arg
       '--ignore-gpu-blocklist',
       '--autoplay-policy=no-user-gesture-required',
       '--mute-audio',
-      '--hide-scrollbars',
       `--window-size=${w},${h}`,
       ...args,
       'about:blank'
