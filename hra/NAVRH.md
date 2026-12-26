@@ -490,3 +490,22 @@ Pod devadesáti městy je vlastní podzemí, deset druhů podle kraje. Leze se t
 - **Dva další poklopy** jsou zrezlé a jdou otevřít jen zespoda. Hotovým podzemím se pak dá projít rovnou na druhý konec města.
 - **Dar napořád:** každý druh dává něco jiného a platí to, i když tam hráč není.
 - Kód: `data/podzemi.ts` (druhy), `world/podzemi.ts` (chodby a zařízení), `world/props-podzemi.ts` (modely), `game/podzemi.ts` (pravidla), `ui/podzemi.ts` (pruh, plán, značky), zkouška `test:podzemi`.
+
+## 18. Vlastní krám
+
+Na dvoře se dá postavit stánek, z něj krám a z něj univermag. Zboží se bere ze skladu.
+
+- **Regály a ceny:** cena se nastavuje po druzích zboží. Levno láká lidi, draho kazí pověst. Regály se můžou doplňovat samy.
+- **Pult:** hráč si stoupne za něj a obsluhuje. Každý, kdo přijde, něco chce, něco nabízí nebo něco zkouší.
+- **Bez hráče** prodává člověk z domova. Kolik vynese, záleží na jeho obchodu a na pověsti krámu.
+- Kód: `data/kram.ts`, `game/kram.ts` (pravidla), `game/pult.ts` (zákazníci), `ui/kram.ts`, `world/props-kram.ts`, zkouška `test:kram`.
+
+## 19. Kdo s kým
+
+Každá dvojice v partě i doma k sobě má vztah od nesnášení po manželství. Vychází z povah a z toho, co spolu prožijí.
+
+- **Chvíle:** jednou za pár dní se mezi dvěma lidmi něco stane a hráč do toho může mluvit.
+- **Boj:** kdo se má rád, bojuje vedle sebe líp, obváže toho druhého a rozzuří se, když padne. Kdo se nesnese, ten si překáží.
+- **Domov:** dobré dvojice zvednou výkon celé dílny, spory ho srazí.
+- **Nástěnka** v Partě ukazuje fotky a nitě mezi nimi.
+- Kód: `data/vztahy.ts`, `game/vztahy.ts`, `game/svatba.ts`, `ui/vztahy.ts`, zkouška `test:vztahy`.

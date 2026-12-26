@@ -1,0 +1,135 @@
+// Svatba na dvoře: soumrak, prostřený stůl, girlandy a harmonika. Kamera si obejde hosty a hra počká, až se dotančí.
+import type { Hra } from './base';
+import { S, cityS, hour, type Crew } from '../core/state';
+import { hash, rng } from '../core/rng';
+import { audio } from '../audio/audio';
+import { SPD, Unit } from './units';
+import { podobaParty, podobaVenku } from './podoba';
+import { objednany } from './people';
+import { naMisto } from './pult';
+import { jakSlavi, vsichni } from './vztahy';
+const jm = (q: Crew) => q.name.split(' ')[0];
+export function pripravSvatbu(G: Hra) {
+  jakSlavi((a, b) => void slavnost(G, a, b));
+}
+export async function slavnost(G: Hra, a: Crew, b: Crew) {
+  const c = cityS();
+  if (G.lock || G.rd || !c.base) return;
+  const doTmy = hour() < 17.5 ? (17.5 - hour()) * 60 : 0;
+  if (SPD.sim) return void G.pass(doTmy + 240);
+  G.lock = true;
+  await G.dim(1, 500);
+  document.body.classList.add('scena');
+  const en = G.city.entries.find(e => e.b === c.base.b && e.sec === c.base.sec);
+  if (G.floor && en) G.naUlici([en.out[0], en.out[1] + 1], 0);
+  S.t += doTmy;
+  G.prekresli();
+  (G as any).smenaUlice?.();
+  const [x, z] = c.svm || (en ? [en.out[0], en.out[1] + 8] : [G.me.x, G.me.z]),
+    r = rng(hash('sv' + S.t)),
+    U: Unit[] = [],
+    host = (id: string, look: any, px: number, pz: number, ry: number, co: string) => {
+      const u = new Unit('sv:' + id, look, Math.floor(px), Math.floor(pz), 0, 'npc');
+      G.e.scene.add(u.a.root);
+      naMisto(u, [px, pz], ry, 0);
+      u.play(co as any);
+      U.push(u);
+      return u;
+    },
+    // novomanželé tančí před stolem
+    z0 = z + 4.2,
+    A = host('a', podobaParty(a), x - 0.42, z0, Math.PI / 2, 'talk'),
+    B = host('b', podobaParty(b), x + 0.42, z0, -Math.PI / 2, 'talk'),
+    dalsi = vsichni()
+      .filter(q => q !== a && q !== b)
+      .slice(0, 5),
+    n = Math.min(13, 6 + Math.round((c.lidi || 0) / 5));
+  G.me.at(Math.floor(x) - 3, Math.floor(z0) + 1, 0);
+  G.me.ry = G.me.tr = Math.PI / 2;
+  G.me.play('mava' as any);
+  for (let i = 0; i < n; i++) {
+    const u = Math.PI * (0.08 + (0.84 * i) / (n - 1)) + r.f(-0.05, 0.05),
+      R1 = 3.5 + (i % 2) * 0.9 + r.f(0, 0.3),
+      px = x + Math.cos(u) * R1,
+      pz = z0 + 0.2 + Math.sin(u) * R1 * 0.82,
+      q = dalsi[i],
+      np = q ? null : objednany('sh' + i, hash('sh' + i + S.t), '', { vek: i % 5 === 4 ? 3 : r.int(0, 2) });
+    if (i === Math.floor(n * 0.72)) continue;
+    host(
+      'h' + i,
+      q ? podobaParty(q) : podobaVenku(np!.por, i + 7, c.kraj),
+      px,
+      pz,
+      Math.atan2(x - px, z0 - pz),
+      r.ch(0.42) ? 'tanci' : r.ch(0.5) ? 'talk' : 'idle'
+    );
+  }
+  let bezi = true,
+    t0 = performance.now(),
+    stop = () => {};
+  const krok = () => {
+    if (!bezi) return;
+    const t = performance.now(),
+      dt = Math.min(0.05, (t - t0) / 1000);
+    t0 = t;
+    for (const u of U) u.a.update(dt);
+    // dvojice se pomalu otáčí kolem společného středu
+    if (tanec) {
+      uh += dt * 0.7;
+      for (const [u, s] of [
+        [A, 0],
+        [B, Math.PI]
+      ] as [Unit, number][])
+        naMisto(u, [x + Math.cos(uh + s) * 0.44, z0 + Math.sin(uh + s) * 0.44], Math.atan2(-Math.cos(uh + s), -Math.sin(uh + s)));
+    }
+    requestAnimationFrame(krok);
+  };
+  let uh = Math.PI,
+    tanec = false;
+  krok();
+  const el = document.createElement('div'),
+    kl = (e: Event) => (e.stopPropagation(), e.preventDefault(), stop()),
+    cekej = (ms: number) =>
+      new Promise<void>(r => {
+        const t = setTimeout(r, ms);
+        stop = () => (clearTimeout(t), r());
+      });
+  el.style.cssText = 'position:fixed;inset:0;z-index:61;cursor:pointer';
+  el.onpointerdown = kl;
+  addEventListener('keydown', kl, true);
+  document.body.append(el);
+  try {
+    G.scena = { x, z: z0 - 1, ppm: G.basePpm() * 1.5, y: 1 };
+    G.e.snap(x, 0, z0);
+    G.e.ppm = G.scena.ppm;
+    G.view.reveal(x, z0, 26);
+    G.outLamps();
+    audio.sfx('zvon', { vol: 0.35 });
+    await G.dim(0, 1300);
+    await cekej(1500);
+    G.ui.banner('Hořko!', `${jm(a)} a ${jm(b)}`);
+    audio.sfx('gong', { vol: 0.25 });
+    await cekej(2500);
+    tanec = true;
+    for (const u of [A, B]) u.play('tanci' as any);
+    G.scena = { x: x + 1, z: z0 + 1, ppm: G.basePpm() * 1.05, y: 1.4 };
+    for (let i = 0; i < 3; i++) {
+      audio.sfx(i === 1 ? 'kytara' : 'harmonika', { vol: 0.55 });
+      await cekej(3100);
+    }
+    await G.dim(1, 900);
+  } finally {
+    bezi = false;
+    for (const u of U) u.dispose();
+    removeEventListener('keydown', kl, true);
+    el.remove();
+    G.scena = null;
+    G.lock = false;
+    document.body.classList.remove('scena');
+    G.me.klidne();
+    G.pass(210);
+    void G.dim(0, 900);
+    G.music();
+    G.save();
+  }
+}

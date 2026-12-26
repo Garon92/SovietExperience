@@ -1,3 +1,4 @@
+import { kramOkno, znackyKram } from './kram';
 import { Zarid } from './zarid';
 import { krokVeTme, uchoFrame } from './ucho';
 import { plizObraz } from './pliz';
@@ -266,6 +267,7 @@ export class Ui extends Panels implements UI {
       return this.base('lide', a.slice(7));
     }
     if (a === 'zarid') return this.zar.open();
+    if (a === 'kram') return kramOkno(this);
     // ve vlaku je doma vlak: místo bytu jsou vagony a dvůr žádný není
     if (naVlaku() && a === 'base') {
       const bylo = this.cur;
@@ -1295,7 +1297,7 @@ export class Ui extends Panels implements UI {
     }
     o.push(...(F ? pohDoma(this) : pohZnacky(this)));
     if (G.city.vyst && !F) o.push(...znackyVystavy(G as any));
-    return znackyPodz(this, znackyMetro(G as any, znackyUlice(G as any, znackyVez(G as any, uvodZnacky(G as any, o) as Mk[]))));
+    return znackyKram(this, znackyPodz(this, znackyMetro(G as any, znackyUlice(G as any, znackyVez(G as any, uvodZnacky(G as any, o) as Mk[])))), D);
   }
   /** Místo z pohlednice: stará fotka přes dnešek a vlastní snímek. */
   pohled(id: string) {

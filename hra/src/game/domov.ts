@@ -1,4 +1,5 @@
 // Život doma: co kdo za den udělal, co snědl, kdo si s kým nesedl a kdo to vzdá.
+import { duchV } from './vztahy';
 import { utulno } from './zarid';
 import { maKout } from './pamet';
 import { zabavaZdi } from './pohlednice';
@@ -34,8 +35,10 @@ export const PRACED: Record<string, Dov> = {
   prodava: 'obc'
 };
 /** Co doma dělá sám od sebe: to, co mu jde nejlíp. Nikdo mu práci nepřiděluje. */
-export const naCo = (dov: Partial<Record<Dov, number>> = {}) => {
-  const nej = Object.entries(dov).sort((a, b) => b[1]! - a[1]!)[0]?.[0];
+export const naCo = (dov: Partial<Record<Dov, number>> = {}, krome?: Dov) => {
+  const nej = Object.entries(dov)
+    .filter(([d]) => d !== krome)
+    .sort((a, b) => b[1]! - a[1]!)[0]?.[0];
   return Object.entries(PRACED).find(([k, d]) => d === nej && k !== 'vari')?.[0] || 'hleda';
 };
 /** Z člověka parťák. Paměť, povaha i přání jdou s ním. */
@@ -72,6 +75,8 @@ export function platny(q: Crew, job = q.job): number {
   if (job === 'hlida' && maRys(q, 'nespavec')) k *= 2;
   if (maRys(q, 'zimomrivy') && temp() < -10 && !q.eq?.telo) k *= 0.8;
   if (maRys(q, 'pedant') && Object.values(cityS().houses).some(h => h.mine && h.klid > 70)) k *= 1.6;
+  const L = S.cities[domov()]?.crew;
+  if (L?.includes(q)) k *= duchV(q, L);
   return k * (q.mood < -1 ? 0.6 : q.mood > 1.5 ? 1.12 : 1) * (lezi(q) ? 0 : 1);
 }
 export const smir = (a: Crew, b: Crew) => !!(a.rysy || []).some(x => RYS[x]?.ne?.some(y => b.rysy?.includes(y)));
@@ -144,7 +149,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
     } else if (q.job === 'pestuje') {
       const g = c.stations.truhlik || 0;
       if (g) get(R.pick(['brambory', 'cibule', 'repa', 'cesnek']), Math.max(1, Math.round(g * k * P)));
-    } else if (q.job === 'prodava') {
+    } else if (q.job === 'prodava' && S.kram?.m !== c.id) {
       const r = Math.round(R.f(4, 9) * k * zakazniku(G));
       S.rub += r;
       c.kasa = (c.kasa || 0) + r;

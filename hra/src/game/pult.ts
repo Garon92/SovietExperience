@@ -1,0 +1,907 @@
+// POZOR, PROZRAZUJE: co se děje u pultu, když za ním stojí hráč, a lidé, kteří ke krámu doopravdy chodí.
+import type { Hra } from './base';
+import { Unit, SPD } from './units';
+import { S, add, clamp, dayN, hour, it, mk, mod, storm, val, type St } from '../core/state';
+import { hash, R } from '../core/rng';
+import { ITEMS } from '../data/items';
+import { MESTO } from '../data/cities';
+import { ZB } from '../data/zbozi';
+import { LIDE_K, RECI, VYSL_K, type DruhK } from '../data/kram';
+import { audio } from '../audio/audio';
+import { cvic } from './vyvoj';
+import { veta } from './lide';
+import { objednany, type Npc } from './people';
+import { podobaParty, podobaVenku } from './podoba';
+import { cz, naCenu, slysel, svaz, ix } from './obchod';
+import * as K from './kram';
+import type { Kram, Prani } from './kram';
+
+// ——— kdo stojí před pultem ———
+export interface Vysledek {
+  t: string;
+  /** +1 dobře, −1 špatně */ q: number;
+  rub?: number;
+  dostal?: St;
+  dal?: St;
+  /** zákazník ještě neodchází a mluví dál */ host?: Host;
+}
+export interface Volba {
+  cs: string;
+  ic: string;
+  /** cena nebo šance vpravo */ v?: string;
+  t?: string;
+  ne?: string;
+  g?: 1;
+  f: () => Vysledek;
+}
+export interface Host {
+  id: string;
+  n: Npc;
+  d: DruhK;
+  typ: string;
+  rec: string;
+  /** o jakou věc jde */ s?: St;
+  ks?: number;
+  /** co za to dává */ za?: St;
+  volby: Volba[];
+}
+const jm = (s: St) => it(s).cs.toLowerCase(),
+  rub = (v: number) => cz(v) + ' ₽',
+  vyb = (L: string[]) => L[Math.floor(R() * L.length)],
+  rekni = (k: string, n: Npc, o: Record<string, string> = {}) => {
+    let t = vyb(RECI[k]);
+    for (const x in o) t = t.replaceAll('{' + x + '}', o[x]);
+    t = veta(t, !!n.f);
+    return t[0].toUpperCase() + t.slice(1);
+  },
+  konec = (k: string, n: Npc) => veta(vyb(VYSL_K[k]), !!n.f);
+let cislo = 0;
+function clovek(d: DruhK): Npc {
+  const L = LIDE_K[d],
+    sk = !L.vek ? undefined : L.vek[0] > 58 ? 3 : L.vek[1] < 27 ? 0 : R.int(1, 2);
+  return objednany('zak' + dayN() + ':' + cislo++, hash('zak' + S.t + cislo), '', { vek: sk });
+}
+type Ctx = { G: Hra; k: Kram; p: Prani; n: Npc; id: string };
+const host = (c: Ctx, typ: string, rec: string, volby: Volba[], o: Partial<Host> = {}): Host => ({
+  id: c.id,
+  n: c.n,
+  d: c.p.d,
+  typ,
+  rec,
+  volby,
+  ...o
+});
+/** Cizí věc z nabídky: něco rozumného, co má pro hráče cenu. */
+const cizi = (od: number, dop: number, cat?: string): St => {
+  const L = Object.entries(ITEMS).filter(
+    ([i, d]) =>
+      d.val >= od &&
+      d.val <= dop &&
+      (cat ? d.cat === cat : d.cat !== 'material' || R.ch(0.25)) &&
+      !d.jen &&
+      !['uran', 'druzice', 'dil_rak', 'talony', 'esus', 'dopis', 'propustka', 'mapa'].includes(i) &&
+      !i.startsWith('v_') &&
+      !i.startsWith('m_') &&
+      !i.includes('mina')
+  );
+  return mk(L.length ? R.pick(L)[0] : 'cigarety', 1, 20);
+};
+const sance = (p: number) => Math.round(p * 100) + ' %';
+/** Prodá věc z regálu za danou cenu. */
+const prodej = (c: Ctx, s: St, ks: number, cena: number, t = konec('diky', c.n)): Vysledek => {
+  K.prodano(c.k, s, ks, cena);
+  cvic('obc', 24 + Math.min(40, cena / 6), 'pult' + (c.k.dn[1] % 9));
+  c.G.xp(2 + Math.min(30, Math.round(cena / 14)));
+  audio.sfx('trade');
+  return { t, q: 1, rub: cena, dal: { ...s, n: ks } };
+};
+const odejde = (c: Ctx, p = -0.4, t = konec('odesel', c.n)): Vysledek => {
+  K.povest(c.k, p);
+  c.k.dn[2]++;
+  return { t, q: -1 };
+};
+const NIC = (c: Ctx, cs = 'Odmítnout', p = -0.2): Volba => ({ cs, ic: 'x', f: () => odejde(c, p) });
+
+// ——— co se může stát ———
+interface Pribeh {
+  v: number;
+  /** jde to teď? */ kdy?: (c: Ctx) => boolean;
+  f: (c: Ctx) => Host | null;
+}
+const naRegalu = (c: Ctx) => c.k.Z.filter(s => s.n > 0);
+const PRIBEHY: Record<string, Pribeh> = {
+  // prostý nákup: buď platí, co je na cenovce, nebo smlouvá
+  kup: {
+    v: 46,
+    kdy: c => naRegalu(c).length > 0,
+    f: c => {
+      const v = K.vyber(c.k, { ...c.p, och: c.p.och * 1.6, pen: c.p.pen * 1.6 }, R);
+      if (typeof v === 'string') return PRIBEHY.nemas.f(c);
+      const s = v.s,
+        ob = K.obvykla(c.k, s) * v.n,
+        cena = K.cenaK(c.k, s) * v.n,
+        strop = ob * c.p.och;
+      if (strop >= cena && R.ch(0.62)) {
+        // chce to za tvou cenu; k tomu se dá něco přihodit
+        const dalsi = c.k.Z.filter(q => q !== s && it(q).cat === it(s).cat && K.cenaK(c.k, q) < c.p.pen * 0.8),
+          q = dalsi.length ? R.pick(dalsi) : null,
+          p = K.sanceK(c.k, 0.42);
+        return host(
+          c,
+          'kup',
+          rekni('kup', c.n, { co: jm(s) }),
+          [
+            { cs: 'Prodat', ic: 'coin', v: rub(cena), g: 1, f: () => prodej(c, s, v.n, cena) },
+            ...(q
+              ? [
+                  {
+                    cs: `Nabídnout i ${jm(q)}`,
+                    ic: 'plus',
+                    v: sance(p),
+                    t: `Když to vyjde, prodáš obojí za ${rub(cena + K.cenaK(c.k, q))}. Když ne, koupí aspoň to první.`,
+                    f: (): Vysledek => {
+                      const c1 = K.cenaK(c.k, q);
+                      if (!R.ch(p)) return prodej(c, s, v.n, cena, 'To už ne. Jen tohle.');
+                      const a = prodej(c, s, v.n, cena);
+                      prodej(c, q, 1, c1);
+                      return { ...a, t: 'No dobře, tak obojí.', rub: cena + c1 };
+                    }
+                  }
+                ]
+              : []),
+            {
+              cs: 'Dát slevu',
+              ic: 'heart',
+              v: rub(naCenu(cena * 0.85)),
+              t: 'Pověst krámu stoupne a příště přijdou i se sousedkou.',
+              f: () => (K.povest(c.k, 1.4), prodej(c, s, v.n, naCenu(cena * 0.85)))
+            }
+          ],
+          { s, ks: v.n }
+        );
+      }
+      const da = naCenu(Math.max(ob * 0.45, Math.min(strop, cena * R.f(0.62, 0.86)))),
+        pul = naCenu((da + cena) / 2),
+        x = cena / Math.max(0.1, strop),
+        p = K.sanceK(c.k, clamp(1.02 - x * 0.52, 0.08, 0.7)),
+        p2 = K.sanceK(c.k, clamp(1.18 - x * 0.42, 0.25, 0.85));
+      return host(
+        c,
+        'smlouva',
+        rekni('smlouva', c.n, { co: jm(s), da: rub(da) }),
+        [
+          { cs: 'Dobře, ber', ic: 'coin', v: rub(da), g: 1, f: () => prodej(c, s, v.n, da) },
+          {
+            cs: 'Půl na půl',
+            ic: 'scales',
+            v: `${rub(pul)} · ${sance(p2)}`,
+            f: () => (R.ch(p2) ? prodej(c, s, v.n, pul, konec('pul', c.n)) : odejde(c))
+          },
+          {
+            cs: 'Trvat na ceně',
+            ic: 'fist',
+            v: `${rub(cena)} · ${sance(p)}`,
+            f: () => (R.ch(p) ? prodej(c, s, v.n, cena, konec('neda', c.n)) : odejde(c, -0.7))
+          }
+        ],
+        { s, ks: v.n }
+      );
+    }
+  },
+  nemas: {
+    v: 5,
+    f: c => {
+      // za tím, co tu není: buď objednávka, nebo aspoň něco podobného
+      const s = cizi(8, 40 + S.lvl * 14, c.p.cat);
+      if (c.k.Z.some(q => q.i === s.i)) return null;
+      const n = it(s).slot || it(s).val > 25 ? 1 : R.int(2, 6),
+        da = naCenu(K.obvykla(c.k, s) * n * R.f(1.5, 2.1)),
+        dni = R.int(2, 5);
+      return host(
+        c,
+        'sehnal',
+        rekni('sehnal', c.n, { co: (n > 1 ? n + '× ' : '') + jm(s), da: rub(da), do: dni === 1 ? 'zítřka' : dni + ' dnů' }),
+        [
+          {
+            cs: 'Slíbit',
+            ic: 'papir',
+            g: 1,
+            ne: c.k.ob.length > 3 ? 'Víc objednávek už nestihneš' : '',
+            t: 'Zapíše se do objednávek krámu. Věc může přijít ze skladu, z batohu i z regálu.',
+            f: () => {
+              c.k.ob.push({ i: s.i, n, c: da, do: dayN() + dni, kdo: c.n.name, por: c.n.por });
+              return { t: 'Přijdu se zeptat.', q: 1 };
+            }
+          },
+          NIC(c, 'To nemám', -0.1)
+        ],
+        { s: { ...s, n } }
+      );
+    }
+  },
+  dite: {
+    v: 7,
+    kdy: c => c.k.Z.some(s => it(s).cat === 'jidlo' && it(s).val < 30),
+    f: c => {
+      c.n = clovek((c.p.d = 'dite'));
+      const L = c.k.Z.filter(s => it(s).cat === 'jidlo' && it(s).val < 30),
+        s = L.find(s => s.i === 'cokolada') || R.pick(L),
+        cena = K.cenaK(c.k, s),
+        da = naCenu(Math.max(0.3, cena * R.f(0.1, 0.35))),
+        hr = mk(R.pick(['mic', 'odznak', 'kniha', 'kazeta', 'zapalky', 'soucastky', 'guma']), 1);
+      return host(
+        c,
+        'dite',
+        rekni('dite', c.n, { co: jm(s), da: rub(da) }),
+        [
+          { cs: 'Dát jí to', ic: 'gift', g: 1, f: () => (K.povest(c.k, 2.2), prodej(c, s, 1, 0, 'Děkuju! Povím to všem!')) },
+          {
+            cs: 'Vyměnit',
+            ic: 'swap',
+            v: jm(hr),
+            f: () => (add(S.store, hr), { ...prodej(c, s, 1, 0, 'Tak jo. Ale je to moje nejlepší.'), dostal: hr })
+          },
+          { cs: 'Za plnou cenu', ic: 'coin', v: rub(cena), f: () => odejde(c, -1.2, 'Tak nic…') }
+        ].map(v => (v.cs === 'Dát jí to' && !c.n.f ? { ...v, cs: 'Dát mu to' } : v)) as Volba[],
+        { s, ks: 1 }
+      );
+    }
+  },
+  dluh: {
+    v: 6,
+    kdy: c => naRegalu(c).length > 0 && c.k.dl.length < 4,
+    f: c => {
+      const v = K.vyber(c.k, { ...c.p, pen: c.p.pen * 1.5, och: 9 }, R);
+      if (typeof v === 'string') return null;
+      const cena = K.cenaK(c.k, v.s) * v.n,
+        p = clamp(0.55 + c.k.pov / 260 + mod('trade') / 400, 0.4, 0.95);
+      return host(
+        c,
+        'dluh',
+        rekni('dluh', c.n),
+        [
+          {
+            cs: 'Zapsat na dluh',
+            ic: 'zapisnik',
+            g: 1,
+            v: rub(naCenu(cena * 1.15)),
+            t: 'Zaplatí za pár dní i s malým úrokem. Většina lidí slovo drží.',
+            f: () => {
+              K.prodano(c.k, v.s, v.n, 0);
+              K.povest(c.k, 0.8);
+              c.k.dl.push({ c: naCenu(cena * 1.15), den: dayN() + R.int(2, 5), kdo: c.n.name, ok: R.ch(p) });
+              return { t: 'Nezapomenu ti to.', q: 1, dal: { ...v.s, n: v.n } };
+            }
+          },
+          {
+            cs: 'Jen za hotové',
+            ic: 'coin',
+            f: () => (R.ch(0.3) ? prodej(c, v.s, v.n, cena, 'Dobře. V podšívce ještě něco bylo. Tady.') : odejde(c, -0.6))
+          }
+        ],
+        { s: v.s, ks: v.n }
+      );
+    }
+  },
+  nabizi: {
+    v: 9,
+    f: c => {
+      const s = cizi(14, 60 + S.lvl * 22),
+        ob = val(s),
+        chce = naCenu(ob * R.f(0.35, 0.62)),
+        min = naCenu(chce * R.f(0.6, 0.85)),
+        p = K.sanceK(c.k, 0.5),
+        kup = (cena: number, t = 'Dobře. Ať ti slouží.'): Vysledek => {
+          S.rub -= cena;
+          add(S.store, s);
+          audio.sfx('trade');
+          cvic('obc', 30, 'vykup');
+          return { t, q: 1, rub: -cena, dostal: s };
+        };
+      return host(
+        c,
+        'nabizi',
+        rekni('nabizi', c.n, { co: jm(s), da: rub(chce) }),
+        [
+          { cs: 'Koupit', ic: 'coin', v: rub(chce), g: 1, ne: S.rub < chce ? 'Na to nemáš peníze' : '', f: () => kup(chce) },
+          {
+            cs: 'Usmlouvat',
+            ic: 'scales',
+            v: `${rub(min)} · ${sance(p)}`,
+            ne: S.rub < min ? 'Na to nemáš peníze' : '',
+            f: () => (R.ch(p) ? kup(min, 'Zlodějino. Ale ber.') : { t: 'To radši zahodím.', q: -1 })
+          },
+          { cs: 'Nechci', ic: 'x', f: () => ({ t: konec('odesel', c.n), q: 0 }) }
+        ],
+        { za: s }
+      );
+    }
+  },
+  vymena: {
+    v: 7,
+    kdy: c => naRegalu(c).length > 1,
+    f: c => {
+      const L = c.k.Z.filter(s => K.obvykla(c.k, s) > 5);
+      if (!L.length) return null;
+      const s = R.pick(L),
+        o = K.obvykla(c.k, s),
+        za = cizi(o * 0.7, o * 1.7 + 4);
+      return host(
+        c,
+        'vymena',
+        rekni('vymena', c.n, { co: jm(s), za: jm(za) }),
+        [
+          {
+            cs: 'Vyměnit',
+            ic: 'swap',
+            g: 1,
+            v: `${rub(naCenu(o))} za ${rub(naCenu(val(za)))}`,
+            t: 'Obvyklé ceny obou věcí.',
+            f: () => {
+              K.prodano(c.k, s, 1, 0);
+              K.povest(c.k, 0.6);
+              add(S.store, za);
+              audio.sfx('trade');
+              return { t: 'Oba spokojení. To se dneska nevidí.', q: 1, dostal: za, dal: { ...s, n: 1 } };
+            }
+          },
+          NIC(c, 'Jen za peníze', -0.15)
+        ],
+        { s, ks: 1, za }
+      );
+    }
+  },
+  bohac: {
+    v: 4,
+    kdy: c => c.k.pov > 45 && c.k.Z.some(s => K.obvykla(c.k, s) > 24),
+    f: c => {
+      c.n = clovek((c.p.d = R.ch(0.5) ? 'sberatel' : 'cestovatel'));
+      const s = c.k.Z.reduce((a, b) => (K.obvykla(c.k, b) > K.obvykla(c.k, a) ? b : a)),
+        da = naCenu(Math.max(K.cenaK(c.k, s) * R.f(1, 1.25), K.obvykla(c.k, s) * R.f(1.35, 1.9))),
+        vic = naCenu(da * 1.3),
+        p = K.sanceK(c.k, 0.38);
+      return host(
+        c,
+        'bohac',
+        rekni('bohac', c.n, { co: jm(s), da: rub(da) }),
+        [
+          { cs: 'Prodat', ic: 'coin', v: rub(da), g: 1, f: () => prodej(c, s, 1, da) },
+          {
+            cs: 'Přisadit si',
+            ic: 'dice',
+            v: `${rub(vic)} · ${sance(p)}`,
+            t: 'Pozná-li, že taháš peníze, odejde s prázdnou.',
+            f: () => (R.ch(p) ? prodej(c, s, 1, vic, 'Umíš to. Budiž.') : odejde(c, -1))
+          },
+          NIC(c, 'Není na prodej', 0)
+        ],
+        { s, ks: 1 }
+      );
+    }
+  },
+  velke: {
+    v: 4,
+    kdy: c => c.k.Z.some(s => s.n > 5),
+    f: c => {
+      const s = R.pick(c.k.Z.filter(s => s.n > 5)),
+        n = Math.min(s.n, 40),
+        da = naCenu(K.cenaK(c.k, s) * n * R.f(0.74, 0.88)),
+        cela = naCenu(K.cenaK(c.k, s) * n),
+        p = K.sanceK(c.k, 0.34);
+      return host(
+        c,
+        'velke',
+        rekni('velke', c.n, { co: `${n}× ${jm(s)}`, da: rub(da) }),
+        [
+          { cs: 'Prodat všechno', ic: 'crate', v: rub(da), g: 1, f: () => prodej(c, s, n, da, 'Barák ti děkuje.') },
+          {
+            cs: 'Bez slevy',
+            ic: 'fist',
+            v: `${rub(cela)} · ${sance(p)}`,
+            f: () => (R.ch(p) ? prodej(c, s, n, cela, konec('neda', c.n)) : odejde(c, -1))
+          },
+          NIC(c, 'Nechat i pro ostatní', 0.3)
+        ],
+        { s, ks: n }
+      );
+    }
+  },
+  stiznost: {
+    v: 4,
+    kdy: c => Object.keys(c.k.pr).some(i => ['nastroj', 'cennost', 'odev', 'zbran'].includes(ITEMS[i]?.cat)),
+    f: c => {
+      const i = R.pick(Object.keys(c.k.pr).filter(i => ['nastroj', 'cennost', 'odev', 'zbran'].includes(ITEMS[i]?.cat))),
+        s = { i, n: 1 } as St,
+        cena = naCenu(ITEMS[i].val * 0.8),
+        p = K.sanceK(c.k, 0.4),
+        opr = clamp(0.35 + S.dov.mec / 130, 0.2, 0.95);
+      return host(
+        c,
+        'stiznost',
+        rekni('stiznost', c.n),
+        [
+          {
+            cs: 'Vrátit peníze',
+            ic: 'coin',
+            v: '−' + rub(cena),
+            g: 1,
+            ne: S.rub < cena ? 'Na to nemáš peníze' : '',
+            f: () => ((S.rub -= cena), K.povest(c.k, 2.4), { t: 'Čestný krám. To se rozkřikne.', q: 1, rub: -cena })
+          },
+          {
+            cs: 'Spravit na místě',
+            ic: 'wrench',
+            v: sance(opr),
+            t: 'Rozhoduje, jak rozumíš řemeslu.',
+            f: () =>
+              R.ch(opr)
+                ? (K.povest(c.k, 2), cvic('mec', 40, 'pult'), { t: 'Funguje! Líp než předtím.', q: 1 })
+                : odejde(c, -1.4, 'Teď je to úplně po smrti.')
+          },
+          {
+            cs: 'Zboží se nevrací',
+            ic: 'fist',
+            v: sance(p),
+            f: () =>
+              R.ch(p)
+                ? { t: 'No jo. Nic jsem neřekl.'.replace('neřekl', c.n.f ? 'neřekla' : 'neřekl'), q: 0 }
+                : odejde(c, -2.6, 'Tohle si každý poslechne!')
+          }
+        ],
+        { s }
+      );
+    }
+  },
+  kontrola: {
+    v: 3,
+    kdy: c => naRegalu(c).length > 2 && dayN() > 4,
+    f: c => {
+      const s = c.k.Z.reduce((a, b) => (K.obvykla(c.k, b) > K.obvykla(c.k, a) ? b : a)),
+        pokuta = naCenu(10 + S.lvl * 4 + c.k.l * 12),
+        p = K.sanceK(c.k, 0.45);
+      return host(
+        c,
+        'kontrola',
+        rekni('kontrola', c.n),
+        [
+          { cs: 'Dát vzorek', ic: 'gift', v: jm(s), f: () => (K.uber(c.k, s, 1), { t: 'Zboží je v naprostém pořádku.', q: 0, dal: { ...s, n: 1 } }) },
+          {
+            cs: 'Zaplatit',
+            ic: 'coin',
+            v: rub(pokuta),
+            ne: S.rub < pokuta ? 'Na to nemáš peníze' : '',
+            f: () => ((S.rub -= pokuta), { t: 'Razítko. Měsíc máš klid.', q: 0, rub: -pokuta })
+          },
+          {
+            cs: 'Chtít vidět průkaz',
+            ic: 'badge',
+            v: sance(p),
+            g: 1,
+            f: () =>
+              R.ch(p)
+                ? (K.povest(c.k, 1.6), c.G.xp(24), { t: '…Nechal jsem ho doma.'.replace('Nechal', c.n.f ? 'Nechala' : 'Nechal'), q: 1 })
+                : ((S.rub -= Math.min(S.rub, pokuta * 1.6)), { t: 'Tady je. A tady je pokuta.', q: -1, rub: -pokuta * 1.6 })
+          }
+        ],
+        { s }
+      );
+    }
+  },
+  hudba: {
+    v: 4,
+    kdy: c => (c.k.hud || 0) < S.t && c.k.Z.some(s => it(s).cat === 'jidlo'),
+    f: c => {
+      const s = c.k.Z.filter(s => it(s).cat === 'jidlo').reduce((a, b) => (K.obvykla(c.k, b) < K.obvykla(c.k, a) ? b : a));
+      return host(
+        c,
+        'hudba',
+        rekni('hudba', c.n),
+        [
+          {
+            cs: 'Ať hraje',
+            ic: 'music',
+            v: jm(s),
+            g: 1,
+            t: 'Do zítřka přijde o čtvrtinu lidí víc.',
+            f: () => {
+              K.prodano(c.k, s, 1, 0);
+              c.k.hud = S.t + 1440;
+              audio.sfx('harmonika', { vol: 0.5 });
+              return { t: 'Tohle je pro všechny, co už tu nejsou.', q: 1, dal: { ...s, n: 1 } };
+            }
+          },
+          NIC(c, 'Dneska ne', -0.1)
+        ],
+        { s, ks: 1 }
+      );
+    }
+  },
+  drb: {
+    v: 6,
+    f: c => {
+      const m = R.pick(slysel(3, S.city, true)),
+        L = Object.keys(ZB).map(z => ({ z, x: svaz().nas(m, z) })),
+        h = L.reduce((a, b) => (b.x > a.x ? b : a)),
+        l = L.reduce((a, b) => (b.x < a.x ? b : a)),
+        draze = R.ch(0.6),
+        q = draze ? h : l,
+        km = m === S.city ? '' : ` ${MESTO[m]?.cs || ''}`;
+      void ix;
+      return host(
+        c,
+        'drb',
+        rekni('drb', c.n, {
+          drb: `${km.trim()}: ${ITEMS[ZB[q.z].i].cs.toLowerCase()} ${draze ? 'stojí' : 'prodávají za'} ${Math.round(q.x * 100)} % běžné ceny.`
+        }),
+        [
+          { cs: 'Zapsat si to', ic: 'zapisnik', g: 1, t: 'Ceny toho města teď znáš.', f: () => ({ t: 'Ale ode mě to nemáš.', q: 1 }) },
+          ...(c.k.Z.some(s => s.i === 'caj' || s.i === 'vodka')
+            ? [
+                {
+                  cs: 'Nalít na zahřátí',
+                  ic: 'tea',
+                  f: (): Vysledek => {
+                    const s = c.k.Z.find(s => s.i === 'caj') || c.k.Z.find(s => s.i === 'vodka')!;
+                    K.prodano(c.k, s, 1, 0);
+                    K.povest(c.k, 1.8);
+                    const dalsi = slysel(2, S.city, true);
+                    return { t: `Tak to ti povím ještě o městech ${dalsi.map(x => MESTO[x]?.cs).join(' a ')}.`, q: 1 };
+                  }
+                }
+              ]
+            : [])
+        ]
+      );
+    }
+  },
+  zlodej: {
+    v: 5,
+    kdy: c => naRegalu(c).length > 0,
+    f: c => {
+      const s = R.pick(naRegalu(c)),
+        p = clamp(0.3 + S.a.mrs * 0.06 + S.dov.tic / 260, 0.2, 0.92),
+        slovo = K.sanceK(c.k, 0.46);
+      return host(c, 'zlodej', rekni('zlodej', c.n), [
+        {
+          cs: 'Chytit za ruku',
+          ic: 'hand',
+          v: sance(p),
+          g: 1,
+          t: 'Rozhoduje mrštnost.',
+          f: () =>
+            R.ch(p)
+              ? (K.povest(c.k, 1), c.G.xp(14), { t: 'Au! Nic jsem nevzal. …Tady to je.'.replace('nevzal', c.n.f ? 'nevzala' : 'nevzal'), q: 1 })
+              : (K.uber(c.k, s, 1), c.k.dn[3]++, { t: 'Pryč. Zbyly jen stopy ve sněhu.', q: -1, dal: { ...s, n: 1 } })
+        },
+        {
+          cs: 'Nabídnout práci',
+          ic: 'people',
+          v: sance(slovo),
+          t: 'Zamést, přerovnat bedny a dostat za to najíst.',
+          f: () =>
+            R.ch(slovo)
+              ? (K.povest(c.k, 2.6), { t: 'Vážně? …Dobře. Kde je koště?', q: 1 })
+              : (K.uber(c.k, s, 1), c.k.dn[3]++, { t: 'Práci? …Tak to radši běžím.', q: -1, dal: { ...s, n: 1 } })
+        },
+        {
+          cs: 'Dělat, že nic',
+          ic: 'eye',
+          f: () => (
+            K.uber(c.k, s, 1),
+            K.povest(c.k, 0.4),
+            { t: 'Asi to potřeboval víc než ty.'.replace('potřeboval', c.n.f ? 'potřebovala' : 'potřeboval'), q: 0, dal: { ...s, n: 1 } }
+          )
+        }
+      ]);
+    }
+  },
+  chudak: {
+    v: 4,
+    kdy: c => c.k.Z.some(s => it(s).cat === 'jidlo'),
+    f: c => {
+      const s = c.k.Z.filter(s => it(s).cat === 'jidlo').reduce((a, b) => (K.obvykla(c.k, b) < K.obvykla(c.k, a) ? b : a));
+      return host(
+        c,
+        'chudak',
+        rekni('chudak', c.n),
+        [
+          {
+            cs: 'Dát najíst',
+            ic: 'food',
+            v: jm(s),
+            g: 1,
+            f: () => (
+              K.prodano(c.k, s, 1, 0),
+              K.povest(c.k, 2.4),
+              S.pov && (S.pov['m:' + S.city.split('#')[0]] = (S.pov['m:' + S.city.split('#')[0]] || 0) + 1),
+              { t: 'Bůh ti to oplať. Jestli tu ještě je.', q: 1, dal: { ...s, n: 1 } }
+            )
+          },
+          {
+            cs: 'Za odklizení sněhu',
+            ic: 'lopata',
+            v: jm(s),
+            t: 'Čistý chodník přivede pár lidí navíc.',
+            f: () => (
+              K.prodano(c.k, s, 1, 0),
+              K.povest(c.k, 1.4),
+              (c.k.hud = Math.max(c.k.hud || 0, S.t + 420)),
+              { t: 'Rád. Aspoň se zahřeju.'.replace('Rád', c.n.f ? 'Ráda' : 'Rád'), q: 1, dal: { ...s, n: 1 } }
+            )
+          },
+          NIC(c, 'Poslat pryč', -1.2)
+        ],
+        { s, ks: 1 }
+      );
+    }
+  },
+  staly: {
+    v: 5,
+    kdy: c => c.k.pov > 58 && c.k.Z.length > 0 && (c.k.st?.den || 0) < dayN(),
+    f: c => {
+      const v = K.vyber(c.k, { ...c.p, och: 9, pen: c.p.pen * 2 }, R);
+      if (typeof v === 'string') return null;
+      const cena = K.cenaK(c.k, v.s) * v.n,
+        dar = mk(R.pick(['med', 'kompot', 'houby', 'rukavice', 'sala', 'svicka', 'kniha', 'deska', 'salo', 'bylinky']), 1, 30);
+      return host(
+        c,
+        'staly',
+        rekni('staly', c.n, { co: jm(v.s) }),
+        [
+          { cs: 'Prodat', ic: 'coin', v: rub(cena), f: () => prodej(c, v.s, v.n, cena) },
+          {
+            cs: 'Dneska zadarmo',
+            ic: 'heart',
+            g: 1,
+            t: 'Stálý zákazník se umí odvděčit.',
+            f: () => {
+              (c.k.st ||= {}).den = dayN();
+              add(S.store, dar);
+              return { ...prodej(c, v.s, v.n, 0, 'Tak si vezmi aspoň tohle. Je to domácí.'), dostal: dar };
+            }
+          }
+        ],
+        { s: v.s, ks: v.n }
+      );
+    }
+  }
+};
+let posl = '';
+/** Další člověk ve frontě a co chce. Dvakrát po sobě totéž se nestane, prostý nákup je výjimka. */
+export function dalsi(G: Hra): Host {
+  const k = K.kram()!;
+  for (let i = 0; i < 40; i++) {
+    const p = K.prani(k, R),
+      c: Ctx = { G, k, p, n: clovek(p.d), id: 'h' + cislo },
+      W = Object.fromEntries(Object.entries(PRIBEHY).map(([t, q]) => [t, t === posl && t !== 'kup' ? 0 : q.kdy && !q.kdy(c) ? 0 : q.v])),
+      t = R.w(W),
+      h = PRIBEHY[t].f(c);
+    if (!h) continue;
+    posl = t;
+    return h;
+  }
+  const p = K.prani(k, R),
+    c: Ctx = { G, k, p, n: clovek(p.d), id: 'h' + cislo };
+  return PRIBEHY.nabizi.f(c)!;
+}
+export { PRIBEHY };
+
+// ——— postavy u krámu ———
+interface Fig {
+  u: Unit;
+  co: 'jde' | 'stoji' | 'pryc' | 'fronta' | 'prodavac';
+  t: number;
+  v?: K.Navsteva;
+}
+let FIG: Fig[] = [],
+  KDO = '',
+  zprava = 0;
+export let zaPultem = false;
+export function rozpustKram() {
+  for (const f of FIG) f.u.dispose();
+  FIG = [];
+  KDO = '';
+}
+export const postava = (G: Hra, id: string, n: Npc | { por: string }, p: [number, number], y = 0): Unit => {
+  const u = new Unit(id, podobaVenku(n.por, hash(id + n.por), G.c.kraj), Math.floor(p[0]), Math.floor(p[1]), y, 'npc');
+  u.spd = 1.5;
+  G.e.scene.add(u.a.root);
+  return u;
+};
+/** Postaví figuru přesně na místo, i mezi dlaždice, a otočí ji. */
+export const naMisto = (u: Unit, p: [number, number], ry: number, y?: number) => {
+  u.px = p[0];
+  u.pz = p[1];
+  if (y != null) u.y = y;
+  u.ry = u.tr = ry;
+  u.place();
+};
+const zdalky = (G: Hra, k: Kram): [number, number][] | null => {
+  const [x, z] = K.predPult(k),
+    L = G.city.lvl;
+  for (let t = 0; t < 26; t++) {
+    const a = R.f(0, Math.PI * 2),
+      d = R.f(10, 17),
+      q: [number, number] = [Math.round(x + Math.cos(a) * d), Math.round(z + Math.sin(a) * d)];
+    if (!L.free(...q)) continue;
+    const p = L.path(q, [Math.floor(x), Math.floor(z + 0.4)], { near: true, max: 9000 });
+    if (p && p.length > 4 && p.length < 40) return [q, ...p];
+  }
+  return null;
+};
+/** Přišel zákazník a hráč je dost blízko, aby ho viděl. */
+function prijde(G: Hra, k: Kram, v: K.Navsteva) {
+  if (SPD.sim || FIG.filter(f => f.co !== 'prodavac').length > 3) return;
+  const c = zdalky(G, k);
+  if (!c) return;
+  const n = clovek(v.p.d),
+    u = postava(G, 'kr:' + cislo, n, [c[0][0], c[0][1]]);
+  if (v.p.d === 'dite') u.a.setLook({ tall: 0.68, vek: 'dite' } as any);
+  FIG.push({ u, co: 'jde', t: 0, v });
+  u.goto(c.slice(1));
+}
+export function kramTick(G: Hra, dt: number) {
+  if (S.kram && S.kram.m !== S.dom && S.dom === G.c.id && !G.floor && !G.rd && G.mode === 'volno') K.stehujKram(G);
+  const k = K.uKramu(G.c);
+  if (!k || G.floor || G.rd || G.mode === 'boj' || !G.me) {
+    if (FIG.length) rozpustKram();
+    if (S.kram && !zaPultem) K.behKramu();
+    return;
+  }
+  const d = Math.hypot(k.p[0] - G.me.px, k.p[1] - G.me.pz),
+    blizko = d < 40;
+  K.jsemU(d < 14);
+  if (!zaPultem) {
+    K.behKramu(blizko ? v => prijde(G, k, v) : undefined);
+    if ((zprava -= dt) < 0 && !G.ui.cur) {
+      zprava = 2.5;
+      K.prekresliKram(G);
+      if ((k.hud || 0) > S.t && blizko && K.otevreno(k) && R.ch(0.25))
+        audio.sfx(R.ch(0.6) ? 'harmonika' : 'kytara', { vol: clamp(0.4 - d * 0.012, 0, 0.32), pan: clamp((k.p[0] - G.me.px) / 18, -0.8, 0.8) });
+    }
+  } else k.t = Math.max(k.t, S.t);
+  // prodavač stojí za pultem, dokud je otevřeno
+  const q = K.prodavaci(k)[0],
+    kl = q && blizko && K.otevreno(k) && !zaPultem ? q.id + q.por : '';
+  if (kl !== KDO) {
+    const i = FIG.findIndex(f => f.co === 'prodavac');
+    if (i >= 0) (FIG[i].u.dispose(), FIG.splice(i, 1));
+    KDO = kl;
+    if (kl) {
+      const u = postava(G, 'prod:' + q.id, q, K.zaPult(k));
+      u.a.setLook(podobaParty(q));
+      naMisto(u, K.zaPult(k), K.uhelKramu(k), K.vyskaPult(k));
+      FIG.push({ u, co: 'prodavac', t: 0 });
+    }
+  }
+  for (const f of [...FIG]) {
+    const u = f.u;
+    if (f.co === 'prodavac') {
+      u.a.update(dt);
+      continue;
+    }
+    u.vis = Math.hypot(u.px - G.me.px, u.pz - G.me.pz) < 46;
+    if (f.co !== 'fronta' || u.path.length) u.tick(dt);
+    else u.a.update(dt);
+    if (u.path.length) continue;
+    if (f.co === 'jde') {
+      f.co = 'stoji';
+      f.t = R.f(1.6, 3.2);
+      u.tr = K.uhelKramu(k) + Math.PI;
+    } else if (f.co === 'stoji' && (f.t -= dt) < 0) {
+      const v = f.v!,
+        h: [number, number, number] = [u.px, 2.1, u.pz];
+      if (v.jak === 'kup') {
+        G.ui.float(h, `+${cz(v.c)} ₽`, '#ffd27a');
+        if (d < 22) audio.sfx('trade', { vol: clamp(0.4 - d * 0.015, 0.05, 0.3) });
+      } else G.ui.float(h, v.jak === 'nemas' ? 'Nemají to' : v.jak === 'drahe' ? 'Moc drahé' : v.jak === 'kradl' ? '…' : 'Na to nemám', '#c9b48a');
+      f.co = 'pryc';
+      const c = zdalky(G, k);
+      if (c) u.goto([...c].reverse().slice(0));
+      else (u.dispose(), FIG.splice(FIG.indexOf(f), 1));
+    } else if (f.co === 'pryc') {
+      u.dispose();
+      FIG.splice(FIG.indexOf(f), 1);
+    }
+  }
+}
+// ——— hráč za pultem ———
+let ZPET: { x: number; z: number; ry: number } | null = null;
+export function stoupniSi(G: Hra): boolean {
+  const k = K.uKramu(G.c);
+  if (!k || G.floor || zaPultem) return false;
+  rozpustKram();
+  zaPultem = true;
+  G.lock = true;
+  G.me.path = [];
+  ZPET = { x: G.me.x, z: G.me.z, ry: G.me.ry };
+  naMisto(G.me, K.zaPult(k), K.uhelKramu(k), K.vyskaPult(k));
+  G.me.play('idle');
+  const p = K.predPult(k);
+  const maly = innerHeight < 520;
+  G.scena = {
+    x: (p[0] + k.p[0]) / 2 + (maly ? 1.4 : 0.5),
+    z: (p[1] + k.p[1]) / 2 + (maly ? 2.2 : 1.1),
+    ppm: G.basePpm() * [1.55, 1.3, 0.98][k.l - 1] * (maly ? 0.72 : 1),
+    y: k.l === 3 ? 1.6 : 0.9
+  };
+  return true;
+}
+/** Přivede k pultu další postavu a zbytek fronty se posune. */
+export function doFronty(G: Hra, h: Host, i: number) {
+  const k = K.uKramu(G.c)!,
+    p = K.predPult(k, i + 1.6),
+    u = postava(G, 'kr:' + h.id, h.n, p);
+  if (h.d === 'dite') u.a.setLook({ tall: 0.68, vek: 'dite' } as any);
+  naMisto(u, p, K.uhelKramu(k) + Math.PI, 0);
+  FIG.push({ u, co: 'fronta', t: 0 });
+  posun(G);
+}
+const cil = new Map<Unit, [number, number]>();
+export function posun(G: Hra) {
+  const k = K.uKramu(G.c)!;
+  FIG.filter(f => f.co === 'fronta').forEach((f, i) => cil.set(f.u, K.predPult(k, i)));
+}
+/** Fronta se dosouvá plynule, protože stojí mimo dlaždice. */
+export function frontaTick(dt: number) {
+  for (const [u, c] of cil) {
+    if (!FIG.some(f => f.u === u)) {
+      cil.delete(u);
+      continue;
+    }
+    const dx = c[0] - u.px,
+      dz = c[1] - u.pz,
+      d = Math.hypot(dx, dz);
+    if (d < 0.03) {
+      if (u.moving) ((u.moving = false), u.play('idle'));
+      continue;
+    }
+    if (!u.moving) ((u.moving = true), u.play('walk'));
+    const s = Math.min(d, 1.7 * dt);
+    u.px += (dx / d) * s;
+    u.pz += (dz / d) * s;
+    u.place();
+  }
+}
+export function odesel(G: Hra) {
+  const k = K.uKramu(G.c)!,
+    f = FIG.find(f => f.co === 'fronta');
+  if (!f) return;
+  cil.delete(f.u);
+  f.u.moving = false;
+  f.co = 'pryc';
+  f.u.x = Math.floor(f.u.px);
+  f.u.z = Math.floor(f.u.pz);
+  const c = zdalky(G, k);
+  if (c) f.u.goto([...c].reverse());
+  posun(G);
+}
+export const prvni = (): Unit | undefined => FIG.find(f => f.co === 'fronta')?.u;
+export function odejdi(G: Hra) {
+  if (!zaPultem) return;
+  zaPultem = false;
+  cil.clear();
+  rozpustKram();
+  G.scena = null;
+  G.lock = false;
+  const k = K.uKramu(G.c);
+  if (k) k.t = S.t;
+  if (ZPET) {
+    G.me.at(ZPET.x, ZPET.z, G.city.lvl.y || 0);
+    G.me.ry = G.me.tr = ZPET.ry;
+  }
+  ZPET = null;
+  K.prekresliKram(G);
+  G.save();
+}
+export const jdeObsluhovat = (): string => {
+  const k = K.kram();
+  if (!k) return 'Nejdřív krám postav';
+  if (!k.Z.length) return 'Regály jsou prázdné';
+  if (S.van && S.t > S.van.od && S.t < S.van.do) return 'Ve vánici nikdo nepřijde';
+  if (hour() < K.OD || hour() >= K.DO) return `Lidé chodí od ${K.OD} do ${K.DO}`;
+  if (storm() > 0.75) return 'V tomhle počasí nikdo nepřijde';
+  return '';
+};
+/** Kolik minut uteče, než přijde další: podle toho, jak je krám navštěvovaný. */
+export const doDalsiho = (k: Kram) => clamp(((K.DO - K.OD) * 60) / Math.max(3, K.navstevnost(k).n * 1.7), 6, 40) * R.f(0.7, 1.3);

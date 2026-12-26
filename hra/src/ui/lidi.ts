@@ -1,4 +1,6 @@
 // Domov, záložka Lidé: kdo u mě žije, co umí, co dělá, co má na sobě a co by chtěl.
+import { vsichni } from '../game/vztahy';
+import { vztahyTab } from './vztahy';
 import { zpetOkno } from '../game/tahy';
 import { maDomov, domov } from '../game/svet';
 import { ukolCs } from '../game/adresa';
@@ -23,6 +25,7 @@ import { prepinacRozkazu } from './boj';
 import { nastavRozkaz, type Rozkaz } from '../game/rozkazy';
 import type { Slot } from '../data/items';
 export const LIDCSS = `
+.vzp{display:flex;gap:6px;margin-bottom:8px}
 .ld{display:grid;grid-template-columns:300px 1fr;gap:12px;height:min(66vh,580px)}.ld .ls{display:flex;flex-direction:column;gap:8px;min-height:0}.ld .lsx{flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:5px;padding-right:3px}.ld .lsx>*{flex:none}.ld .lr{display:grid;grid-template-columns:54px 1fr auto;gap:9px;align-items:center;padding:6px 9px 6px 6px;border-radius:4px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);text-align:left;color:var(--t1)}.ld .lr:hover{background:var(--p3)}.ld .lr.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.ld .lr .por{width:54px;height:54px;border-radius:50%}.ld .lr b{font:400 15px 'Russo One';display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ld .lr small{font:14px 'PT Sans Narrow';color:#b3a67f;display:flex;gap:5px;align-items:center}.ld .lr .vr{height:4px;border-radius:2px;background:#0008;margin-top:4px}.ld .lr .vr i{display:block;height:100%;border-radius:2px;background:#8fae4a}.ld .lr .st{display:flex;flex-direction:column;gap:2px;font-size:17px;color:var(--zar)}
 .ld .dt{overflow:auto;padding:14px 16px;border-radius:4px;display:grid;grid-template-columns:172px 1fr;gap:12px 18px;align-content:start}.ld .dt .fo3 .por{width:172px;height:212px;box-shadow:0 0 0 6px var(--l1),0 5px 14px #0008}.ld .dt h3{font-size:22px;color:var(--t1);display:flex;gap:10px;align-items:baseline}.ld .dt h3 small{font:15px 'PT Mono';color:var(--t2)}.ld .dvd{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin-top:8px}.ld .dvd div{display:grid;grid-template-columns:20px 108px 1fr 26px;gap:6px;align-items:center;font:15px 'PT Sans Narrow';color:var(--t2)}.ld .dvd svg{font-size:18px;color:var(--t2)}.ld .dvd u{height:7px;background:#0002;box-shadow:inset 0 0 0 1px #7a653666;display:block;text-decoration:none}.ld .dvd u i{display:block;height:100%;background:#7a5a24}.ld .dvd b{font:400 14px 'Russo One';text-align:right}
 .ld .dela{grid-column:1/-1;display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:4px;background:var(--kar2);color:var(--t2);font:16px 'PT Sans Narrow'}.ld .dela svg{font-size:24px}.ld .dela b{font:400 15px 'Russo One';color:var(--t1)}
@@ -51,7 +54,7 @@ export const vynos = (G: any, q: Crew, j: string): string => {
       opravuje: `spraví ${mn(Math.ceil(2 * k), 'věc', 'věci', 'věcí')} denně`,
       vyrabi: `stroje +${Math.round(10 * k)} %`,
       vari: `jídla ubude o ${Math.min(50, Math.round(22 * k))} % míň`,
-      prodava: `asi ${Math.round(6.5 * k * zakazniku(G))} ₽ denně`
+      prodava: S.kram?.m === G.c.id ? `v krámu, um ×${n1(k)}` : `asi ${Math.round(6.5 * k * zakazniku(G))} ₽ denně`
     } as Record<string, string>
   )[j];
 };
@@ -66,7 +69,32 @@ const lezeni = (q: Crew) => {
   const h = Math.max(1, Math.ceil(((q.zran || 0) - S.t) / 60));
   return h < 36 ? mn(h, 'hodinu', 'hodiny', 'hodin') : dni(Math.round(h / 24));
 };
-export function lideTab(ui: Ui, host: HTMLElement, kdo = '') {
+/** Parta má dvě stránky: lidi po jednom a nástěnku, kdo s kým. */
+let nast = false;
+export function lideTab(ui: Ui, host0: HTMLElement, kdo = '') {
+  if (vsichni().length < 2) return lidePoJednom(ui, host0, kdo);
+  const kresli = (id = kdo) => {
+    host0.innerHTML = `<div class="vzp">${[
+      ['', 'people', 'Lidé'],
+      ['1', 'love', 'Kdo s kým']
+    ]
+      .map(([k, i, cs]) => `<button class="bt sm ${!!k === nast ? 'g' : ''}" data-nast="${k}">${ic(i)}${cs}</button>`)
+      .join('')}</div><div class="ldh"></div>`;
+    const h = host0.querySelector('.ldh') as HTMLElement;
+    if (nast) vztahyTab(ui, h, id => ((nast = false), kresli(id)));
+    else lidePoJednom(ui, h, id);
+    host0.querySelector('.vzp')!.addEventListener('click', ev => {
+      const b = (ev.target as HTMLElement).closest('[data-nast]') as HTMLElement | null;
+      if (!b) return;
+      ev.stopPropagation();
+      nast = !!b.dataset.nast;
+      audio.sfx('paper', { vol: 0.4 });
+      kresli();
+    });
+  };
+  kresli();
+}
+function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
   const G = ui.G,
     c = G.c;
   let i = Math.max(

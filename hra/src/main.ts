@@ -1,4 +1,14 @@
+import { novyCrew } from './game/domov';
+import { rng as rngX } from './core/rng';
+import { VZTCSS } from './ui/vztahy';
+import * as VZTAHY from './game/vztahy';
+import { pripravSvatbu, slavnost } from './game/svatba';
+import { ITEMS } from './data/items';
+import { KRAMY } from './data/kram';
 // Start: titul s vypínačem, výběr postavy, ovládání a hlavní smyčka.
+import { KRAMCSS } from './ui/kram';
+import * as KRM from './game/kram';
+import * as PULT from './game/pult';
 import { jedeVlak, vlakU } from './game/souprava';
 import { zvenku } from './game/vlak-pohled';
 import { vlakVen } from './game/vlak-obraz';
@@ -92,6 +102,7 @@ import { SLIDY } from './data/slidy';
 import { SLCSS } from './ui/slidy';
 import { PODZCSS } from './ui/podzemi';
 import * as PODZ from './game/podzemi';
+import { najdiMisto, pridej } from './world/pridane';
 import * as zast from './game/zastavky';
 import * as stojan from './game/stojan';
 import { klicTrati, opraveno, sousedi, trate } from './game/koleje';
@@ -187,6 +198,8 @@ st.textContent =
       VANCSS +
       SLCSS +
       PODZCSS +
+      KRAMCSS +
+      VZTCSS +
       NADCSS +
       STEHCSS +
       MOCCSS +
@@ -248,6 +261,7 @@ if (volby.q != null && !P.has('q')) {
 app.append(uiEl);
 const ui = new Ui(uiEl),
   G = new Hra(e, ui);
+pripravSvatbu(G as any);
 ui.G = G;
 (window as any).se = {
   EV,
@@ -300,6 +314,16 @@ ui.G = G;
     vanice: VAN,
     slidy: SLI,
     podz: PODZ,
+    KRM,
+    PULT,
+    KRAMY,
+    VZTAHY,
+    slavnost,
+    novyCrewT: novyCrew,
+    rngT: rngX,
+    ITEMS,
+    najdiMisto,
+    pridej,
     slidyD: SLIDY,
     vanOkno,
     preckej,

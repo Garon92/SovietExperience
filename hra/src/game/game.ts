@@ -1,4 +1,6 @@
 // Hra: drží svět, hráče a čas. Každá akce stojí minuty; zbytek (boj, lidé, základna, UI) se k ní připojuje.
+import { vztahTik } from './vztahy';
+import { kramTick } from './pult';
 import { dorovnejPalandy, vratNaMisto } from './zarid';
 import { dorovnejTrofeje, zabydli } from './pamet';
 import { cteSe } from './oddech';
@@ -3337,6 +3339,8 @@ export class Game {
     }
     if (ai) civilTick(this, 0.35);
     okoliTick(this, dt);
+    kramTick(this as any, dt);
+    vztahTik(this as any, dt);
     uvodTick(this, dt);
     // dokud je otevřené okénko u dveří nebo skříně, patro se pod ním nemění
     if (ai && this.mode === 'volno' && !this.lock && !this.ui.cur && !me.path.length && !this.goalAct && this.kamnaJinak()) this.rebuild();

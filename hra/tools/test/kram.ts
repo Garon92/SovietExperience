@@ -1,0 +1,156 @@
+// Vlastní krám: každá příhoda u pultu jde dohrát každou volbou, zboží nejde do minusu a rozumná cena vydělá víc než lichva i rozdávání.
+import '../../src/game/mesto';
+import { S, setS, newSave, mk, dayN } from '../../src/core/state';
+import { rng, R } from '../../src/core/rng';
+import { MESTO } from '../../src/data/cities';
+import { ITEMS } from '../../src/data/items';
+import { IC } from '../../src/ui/icons.gen';
+import { JMENA_K, KAT_K, KRAMY, LIDE_K } from '../../src/data/kram';
+import { PROPS } from '../../src/world/props';
+import * as K from '../../src/game/kram';
+import * as P from '../../src/game/pult';
+let zle = 0;
+const chyba = (t: string) => (zle++, console.log('CHYBA ' + t)),
+  vypis = process.argv.includes('vypis');
+const mesto = (id: string, seed: number, lidi: number): any => ({
+  ...{ id, seed, danger: 2, biome: 'tajga', kraj: MESTO[id].kraj, base: { b: 0, sec: 0, floor: 0, flat: 0 }, own: ['b0'], houses: {}, doors: {} },
+  ...{ boxes: {}, dead: {}, seen: '', stations: { kamna: 1 }, puts: {}, crew: [], day: 20, trail: [], tips: [], news: [], raid: 0, met: {}, lidi }
+});
+const G: any = { ui: { hud() {}, toast() {} }, xp() {}, pass() {}, isHome: () => true, save() {}, c: null };
+const ZBOZI: [string, number][] = [
+  ...([
+    ['chleb', 20],
+    ['tusonka', 24],
+    ['brambory', 24],
+    ['cokolada', 6],
+    ['caj', 20],
+    ['vodka', 12],
+    ['obvaz', 20],
+    ['cigarety', 24],
+    ['mydlo', 12],
+    ['svicka', 20]
+  ] as [string, number][]),
+  ...([
+    ['valenky', 1],
+    ['usanka', 1],
+    ['kniha', 8],
+    ['baterie', 12],
+    ['uhli', 20],
+    ['drevo', 24]
+  ] as [string, number][])
+];
+function svet(l: 1 | 2 | 3, lidi: number, cena = 1) {
+  setS({ cities: {}, city: 'vorkuta', seed: 5, zna: [], stats: {}, moc: undefined } as any);
+  setS(
+    newSave(
+      { name: 'Test', cls: 'hornik', zena: false, tvar: {}, rod: 'jih', str: [], a: { sil: 5, mrs: 5, vyd: 5, roz: 5, vyr: 5, ste: 5 } } as any,
+      5,
+      'vorkuta',
+      mesto('vorkuta', 5, lidi)
+    )
+  );
+  S.t = 1440 * 6 + 480;
+  S.lvl = 12;
+  S.rub = 400;
+  G.c = S.cities.vorkuta;
+  S.kram = {
+    m: 'vorkuta',
+    p: [0, 0, 0],
+    l,
+    jm: 'ЗАРЯ',
+    b: 0,
+    Z: [],
+    c: {},
+    d: {},
+    t: S.t,
+    pov: 50,
+    D: [],
+    dn: [0, 0, 0, 0],
+    den: dayN(),
+    ch: {},
+    pr: {},
+    ob: [],
+    dl: []
+  };
+  for (const [c] of KAT_K) S.kram.c[c] = cena;
+  return S.kram;
+}
+const napln = (k: K.Kram) => {
+  for (const [i, n] of ZBOZI) {
+    if (!ITEMS[i]) return chyba('zkouška: věc ' + i);
+    const s = mk(i, n);
+    if (K.vejdeK(k, s) && !k.Z.some(q => q.i === i && q.n > n / 2)) k.Z.push(s);
+  }
+};
+// data
+for (const d of KRAMY) {
+  if (!(PROPS as any)[d.k]) chyba('model ' + d.k);
+  for (const [i] of d.cena) if (!ITEMS[i]) chyba(`${d.cs}: věc ${i}`);
+}
+if (new Set(JMENA_K.map(j => j[0])).size !== JMENA_K.length) chyba('jména se opakují');
+for (const [, , i] of KAT_K) if (!(IC as any)[i]) chyba('ikona ' + i);
+// každá příhoda u pultu, každá volba
+const pocet: Record<string, number> = {};
+let vety = 0;
+for (let i = 0; i < 1500; i++) {
+  if (i % 60 === 0) napln(svet((((i / 60) % 3) + 1) as any, 40));
+  const k = S.kram!;
+  if (k.Z.length < 5) napln(k);
+  k.pov = R.int(5, 95);
+  S.rub = R.ch(0.2) ? 0 : 900;
+  if (R.ch(0.3)) S.t += 1440;
+  const h = P.dalsi(G);
+  pocet[h.typ] = (pocet[h.typ] || 0) + 1;
+  if (!h.volby.some(v => !v.ne)) chyba(`${h.typ}: není z čeho vybrat`);
+  if (/\{|\}|undefined|NaN/.test(h.rec)) chyba(`${h.typ}: ${h.rec}`);
+  for (const v of h.volby) {
+    if (!(IC as any)[v.ic]) chyba(`${h.typ}: ikona ${v.ic}`);
+    if (/\{|\}|undefined|NaN/.test(v.cs + (v.v || '') + (v.t || ''))) chyba(`${h.typ}: ${v.cs} ${v.v}`);
+  }
+  if (vypis && vety++ < 70) console.log(`${h.typ.padEnd(9)} ${h.rec}  [${h.volby.map(v => v.cs + (v.v ? ' ' + v.v : '')).join(' / ')}]`);
+  const L = h.volby.filter(v => !v.ne),
+    r = L[i % L.length].f();
+  if (!r.t || /\{|\}|undefined|NaN/.test(r.t)) chyba(`${h.typ}: odpověď ${r.t}`);
+  if (vypis && vety < 70) console.log('          → ' + r.t);
+  if (k.Z.some(s => s.n <= 0)) chyba(`${h.typ}: zboží v minusu`);
+  if (!(S.rub >= 0) || !(k.pov >= 0 && k.pov <= 100)) chyba(`${h.typ}: peníze ${S.rub}, pověst ${k.pov}`);
+}
+console.log('příhody:', JSON.stringify(pocet));
+for (const t in P.PRIBEHY) if (t !== 'nemas' && t !== 'kup' && !pocet[t]) chyba('nikdy nepřišlo: ' + t);
+// ekonomika bez hráče: 20 dní podle ceny a velikosti
+for (const [l, lidi] of [
+  [1, 5],
+  [2, 24],
+  [3, 80]
+] as [1 | 2 | 3, number][]) {
+  const V: [number, number, number][] = [];
+  for (const cena of [0.7, 0.9, 1, 1.15, 1.3, 1.6, 2.2]) {
+    let T = 0,
+      zb = 0,
+      pov = 0;
+    for (const s of [1, 2, 3]) {
+      const k = svet(l, lidi, cena);
+      S.seed = s * 71;
+      G.c.crew = [{ id: 'q', name: 'Q', por: '', job: 'prodava', lvl: 3, f: false, mood: 1, ver: 60, dov: { obc: 30 } }];
+      const r0 = S.rub;
+      for (let d = 0; d < 20; d++) {
+        napln(k);
+        S.t += 1440;
+        K.denKram([]);
+      }
+      T += (S.rub - r0) / 60;
+      for (const i in k.pr) zb += (k.pr[i] * ITEMS[i].val) / 60;
+      pov += k.pov / 3;
+    }
+    V.push([cena, T, T - zb * 0.55]);
+    if (vypis)
+      console.log(`  ${KRAMY[l - 1].cs} ×${cena}: ${Math.round(T)} ₽/den, čistého asi ${Math.round(T - zb * 0.55)}, pověst ${Math.round(pov)}`);
+  }
+  const nej = V.reduce((a, b) => (b[2] > a[2] ? b : a));
+  console.log(`${KRAMY[l - 1].cs}: nejvíc vynese ×${nej[0]} (${Math.round(nej[1])} ₽ denně)`);
+  if (nej[0] < 0.9 || nej[0] > 1.6) chyba(`${KRAMY[l - 1].cs}: nejvýhodnější cena je ×${nej[0]}`);
+}
+void rng;
+void LIDE_K;
+console.log(zle ? `chyb: ${zle}` : 'krám v pořádku');
+process.exitCode = zle ? 1 : 0;

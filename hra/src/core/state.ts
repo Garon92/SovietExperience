@@ -214,6 +214,8 @@ export interface Ukol {
 export interface City {
   id: string;
   /** co tu hráč našel svítit, viz world/divy.ts */ div?: string;
+  /** svatební stůl na dvoře stojí do tohoto dne a kde (game/vztahy.ts) */ svatba?: number;
+  svm?: [number, number];
   /** podzemí pod velkým městem (game/podzemi.ts) */ pz?: import('../game/podzemi').Pz;
   seed: number;
   danger: number;
@@ -737,6 +739,10 @@ export interface Save {
   /** známé otřesy */ zpr?: string[];
   zak?: any[];
   trasy?: any[];
+  /** kdo s kým z party a z domova vychází (game/vztahy.ts); klíč jsou dvě id s čárou */ vzt?: Record<string, import('../game/vztahy').Vztah>;
+  /** kdy se mezi nimi smí zase něco stát */ vztT?: number;
+  /** která chvíle mezi lidmi byla naposledy kdy */ vztB?: Record<string, number>;
+  /** vlastní krám (game/kram.ts) */ kram?: import('../game/kram').Kram;
   /** opravené úseky kolejí a rozdělané práce v kraji */ trate?: string[];
   /** projeté cesty mezi městy, každá jednou: 'a|b' podle abecedy */ pout?: string[];
   /** města, kde podle železničářů stojí v depu stará pára */ depa?: string[];

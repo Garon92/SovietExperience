@@ -1,4 +1,5 @@
 // Tahový boj přímo ve světě: akce, procenta zásahu, části těla, účinky, morálka, parťáci, prostředí a domovní řády silných soupeřů.
+import { poBojiV, vedle, vykrik, vztah, zuri } from './vztahy';
 import { zahod } from '../render/uklid';
 import { dojemStrach } from './dojem';
 import { domuLide, volnoDoma } from './obyvatele';
@@ -213,6 +214,7 @@ export class Fight {
   foes: Unit[] = [];
   /** parťáci v boji a ti, co už leží */ mates: Unit[] = [];
   down: Unit[] = [];
+  /** komu leží na zemi někdo blízký */ zuri = new Set<Unit>();
   my = true;
   ap = 0;
   part: Part = 'telo';
@@ -1738,6 +1740,27 @@ export class Fight {
       return;
     }
     this.ubyva(u);
+    // kdo je mu blízký a leží, za toho se bije o to hůř pro ně
+    const zuri = this.zuri.has(u),
+      ved = vedle(u, this.mates);
+    if (zuri) ap += 4;
+    if (ved.n && !this.used.has('ved' + q.id)) {
+      this.used.add('ved' + q.id);
+      G.ui.float(u.head, vykrik(ved.n > 0 ? 'kryje' : 'spor'), ved.n > 0 ? '#ffd9a0' : '#d98a6a');
+    }
+    // přítel přítele obváže, jednou za boj
+    const ran = this.mates.find(x => x !== u && x.crew && x.hp < x.max * 0.4 && x.dist(u) <= 2.3 && vztah(q, x.crew).v >= 45);
+    if (ran && !this.used.has('obv' + q.id)) {
+      this.used.add('obv' + q.id);
+      const k = 14 + q.lvl * 4;
+      ran.hp = Math.min(ran.max, ran.hp + k);
+      u.face(ran.x, ran.z);
+      G.ui.float(u.head, vykrik('obvaze'), '#ffd9a0');
+      G.ui.float(ran.head, '+' + k, '#9fd67a');
+      audio.sfx('heal');
+      await wait(620);
+      ap -= 4;
+    }
     // zbabělý parťák uteče domů, když jde do tuhého
     if (maRys(q, 'zbabely') && u.hp < u.max * 0.4 && !u.docasny) {
       G.ui.float(u.head, 'Na tohle nemám!', '#ffd9a0');
@@ -1782,13 +1805,14 @@ export class Fight {
             (q.dov?.[dal ? 'str' : 'tez'] || 0) * 0.15 +
             (dal && maRys(q, 'strelec') ? 14 : 0) +
             mod('veleni') * 0.15 +
-            (um('velCil') && f === this.cil ? 15 : 0) -
+            (um('velCil') && f === this.cil ? 15 : 0) +
+            vedle(u, this.mates).n -
             f.foe!.dodge -
             (dal ? Math.max(0, r - 6) * 3 : -6),
           hit = R() * 100 < clamp(h, 8, 95);
         await this.blow(u, f, d, hit, G);
         this.bil = u;
-        if (hit) await this.harm(f, R.f(d.dmg![0], d.dmg![1]) * (0.75 + q.lvl * 0.07) * (1 + mod('veleni') / 260), R.ch(0.08), d);
+        if (hit) await this.harm(f, R.f(d.dmg![0], d.dmg![1]) * (0.75 + q.lvl * 0.07) * (1 + mod('veleni') / 260) * (zuri ? 1.3 : 1), R.ch(0.08), d);
         else G.ui.float(f.head, 'vedle', '#b9b29c');
         cvic('vel', 26, 'parta');
       } else {
@@ -1875,6 +1899,11 @@ export class Fight {
     this.mates = this.mates.filter(q => q !== u);
     if (u.docasny) return;
     this.down.push(u);
+    for (const x of this.mates)
+      if (zuri(x, u)) {
+        this.zuri.add(x);
+        setTimeout(() => G.ui.float(x.head, vykrik('zuri'), '#ff8a5a', true), 420);
+      }
     u.crew!.zran = S.t + 2880;
     G.ui.toast(u.name + ' leží na zemi', 'people', -1);
   }
@@ -2288,6 +2317,7 @@ export class Fight {
     let h = u.foe!.hit + ((u.D ?? neb(G.c)) - 1) * 2 + plus - (ja ? mod('dodge') : 6 + (c.crew?.lvl || 1) * 2) - (gun ? Math.max(0, d - 6) * 3.4 : 0);
     if (gun && (ja ? this.mycover(u) : this.kryt(c.x, c.z, u.x, u.z))) h -= 20;
     if (gun && this.ef.vKouri(u.x, u.z, c.x, c.z)) h -= 45;
+    if (c.crew) h -= vedle(c, this.mates).n;
     if (this.dark) h -= 24;
     if (u.rad === 'zhasni') h += S.torch ? 12 : -34;
     if (this.oslnen(u)) h -= 12;
@@ -2506,6 +2536,11 @@ export class Fight {
         G,
         this.mates.flatMap(u => (u.crew ? [u.crew] : [])),
         14 + G.c.danger * 5
+      );
+    if (vyhra)
+      poBojiV(
+        [...this.mates, ...this.down].flatMap(u => (u.crew ? [u.crew] : [])),
+        this.down.flatMap(u => (u.crew ? [u.crew] : []))
       );
     for (const u of [...G.druzi]) if (u.docasny) G.pustDruha(u);
     for (const u of this.down) {

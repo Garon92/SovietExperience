@@ -1,4 +1,5 @@
 // Velká okna: batoh a postava, domov, rozhovor, obchod na vahách, mapa, nová úroveň, ranní zprávy.
+import { kramOkno } from './kram';
 import { bodyUtulna, jdeZaridit, utulno } from '../game/zarid';
 import { STUPNE_UTULNA } from '../data/nabytek';
 import { mista } from '../game/obyvatele';
@@ -318,7 +319,8 @@ export class Panels {
           ['parta', 'walk', 'Parta'],
           ['stavba', 'hammer', 'Vybavení'],
           ['domy', 'home', 'Domy'],
-          // tyhle dvě otevřou vlastní okno, proto stojí stranou a mají šipku
+          // tyhle otevřou vlastní okno, proto stojí stranou a mají šipku
+          ['kram', 'kram', 'Krám'],
           ['dilna', 'gears', 'Dílna'],
           ['vyzkum', 'vyzkum', 'Výzkum']
         ]
@@ -331,11 +333,13 @@ export class Panels {
                   ? dom && !osada
                   : t[0] === 'stavba'
                     ? dom
-                    : true
+                    : t[0] === 'kram'
+                      ? dom && !osada && S.dom === c.id
+                      : true
           )
           .map(
             t =>
-              `<button class="tb ${tab === t[0] ? 'on' : ''} ${t[0] === 'dilna' || t[0] === 'vyzkum' ? 'tbo' : ''}" data-t="${t[0]}">${ic(t[1])}${t[2]}</button>`
+              `<button class="tb ${tab === t[0] ? 'on' : ''} ${['dilna', 'vyzkum', 'kram'].includes(t[0]) ? 'tbo' : ''}" data-t="${t[0]}">${ic(t[1])}${t[2]}</button>`
           )
           .join('')}</div>${b}`;
         const sc = e.querySelector('.scr') as HTMLElement;
@@ -354,8 +358,9 @@ export class Panels {
       if (x) {
         tab = x.dataset.t!;
         audio.sfx('paper', { vol: 0.4 });
-        if (tab === 'dilna' || tab === 'vyzkum') {
+        if (tab === 'dilna' || tab === 'vyzkum' || tab === 'kram') {
           if (tab === 'dilna') this.dilna();
+          else if (tab === 'kram') kramOkno(this as any);
           else vyzkumOkno(this as any);
           return this.zpatky('Domov', () => this.base());
         }

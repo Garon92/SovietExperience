@@ -1,4 +1,5 @@
 // Základna, dny, ovládnutí domů, cesta do jiného města. Rozšiřuje jádro hry.
+import { denVztahu } from './vztahy';
 import { darPodz } from './podzemi';
 import { dejUc } from './ucinky';
 import { dorovnejPalandy, zUtulna } from './zarid';
@@ -1534,6 +1535,7 @@ export class Hra extends Dvur {
     denHlasu(N);
     denVanice(N);
     denVysilani(this, N);
+    denVztahu(this);
     // ve spacím voze se vyspí každý
     if (maVagon('spaci')) for (const q of S.parta) q.mood = Math.min(3, q.mood + 0.4);
     // co se přes noc změnilo, je ráno z okna vidět

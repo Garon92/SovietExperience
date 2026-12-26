@@ -1,4 +1,6 @@
 // Postaví město ze zápisu: stará města starým generátorem, ať se uložená hra nezmění, nová stavebnicí svého kraje.
+import { svatebniDvur } from './vztahy';
+import { postavKram } from './kram';
 import type { City, St } from '../core/state';
 import { S, obdobi, sviti } from '../core/state';
 import { makeEstate, Estate } from '../world/estate';
@@ -80,6 +82,8 @@ export function postav(c: City, first = prvni(c)): Estate {
     pust();
     postavPristav(c, E);
   }
+  postavKram(c, E);
+  svatebniDvur(c, E);
   oblecDomov(c, E);
   zavej(c, E);
   if (S?.sl?.c === c.id) polozKonec(E, true);

@@ -838,5 +838,5 @@ export const JOBS: Record<string, [string, string, string]> = {
   opravuje: ['Opravuje', 'hammer', 'Přes noc spraví stojící stroje, pak opotřebené věci ve skladu.'],
   vyrabi: ['Vyrábí', 'gears', 'Stroje na dvoře jedou rychleji.'],
   vari: ['Vaří', 'pot', 'Ze stejných zásob se nají víc lidí.'],
-  prodava: ['Prodává', 'scales', 'Nosí drobnosti na tržiště. Čím víc oken svítí, tím víc lidí zná.']
+  prodava: ['Prodává', 'scales', 'Stojí u pultu tvého krámu. Dokud krám nemáš, nosí drobnosti na tržiště.']
 };
