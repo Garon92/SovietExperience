@@ -1,5 +1,6 @@
 // Hra: drží svět, hráče a čas. Každá akce stojí minuty; zbytek (boj, lidé, základna, UI) se k ní připojuje.
 import { cteSe } from './oddech';
+import { vratTelefon } from './venku';
 import { partaNaDvore } from './sousede';
 import { lampyVchodu, oblecDomy } from './dum';
 import { odkryto } from './pristav';
@@ -156,6 +157,7 @@ export interface UI {
   talk(u: Unit): void;
   close(): void;
   rules(h: House, no: number, after?: () => void): void;
+  /** přeruší práci, která zrovna běží */ cancel: boolean;
   combat(on: boolean): void;
   /** Rozečtený přehled odloží stranou a vrátí ho, až se zavře to, co ho překrylo. */ odsun(k: string): void;
   dead(): void;
@@ -436,6 +438,7 @@ export class Game {
     this.city = postav(c, first || prvni(c));
     odnes(this.city, c.gone || {});
     ohne(this.city, ohneHori());
+    vratTelefon(this as any);
     this.adresy();
     oblecDomy(this);
     mestoMa.byty = this.city.blds.some(obytny);

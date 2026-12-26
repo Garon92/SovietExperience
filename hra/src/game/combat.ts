@@ -285,6 +285,8 @@ export class Fight {
     const pan = this.foes.some(u => u.foe!.id.startsWith('sef_'));
     if (pan) audio.sfx('gong', { vol: 0.7 });
     audio.scene('combat', { danger: clamp(this.foes.length * 0.25, 0.2, 1), sef: pan });
+    // co hráč zrovna dělal, to nechá být a udělá to potom
+    G.ui.cancel = true;
     G.ui.odsun('boj');
     G.ui.close();
     G.ui.combat(true);

@@ -261,16 +261,32 @@ const telefon: VecV = {
   t: 'Dráty vedou nikam. Občas přesto někdo zavolá.',
   min: 2,
   dny: 1,
-  f: G => {
-    const zvoni = (cityS().met.zvoni || 0) > S.t;
-    delete cityS().met.zvoni;
+  f: (G, p) => {
+    const c = cityS(),
+      zvoni = (c.met.zvoni || 0) > S.t;
+    delete c.met.zvoni;
     if (!zvoni && !R.ch(0.3)) return { t: 'Jen dlouhý tón' };
     const v = vyber(G, 'mesto');
     if (!v) return { t: 'Někdo dýchá a zavěsí' };
-    setTimeout(() => G.mode === 'volno' && void G.ui.situace(v, 'mesto'), 500);
+    setTimeout(() => {
+      if (G.mode === 'volno' && !G.lock) return void G.ui.situace(v, 'mesto');
+      // vpadl do toho boj: hovor se neztratí, sluchátko jde pak zvednout znovu
+      if (cityS() === c) zavolaZnovu(G, p);
+    }, 500);
     return { t: 'Někdo tam je' };
   }
 };
+/** Telefon zase čeká a na druhém konci někdo je. */
+function zavolaZnovu(G: Hra, p: Put) {
+  delete (cityS().venku ||= {})[klic(G.city.props.indexOf(p), p)];
+  cityS().met.zvoni = S.t + 720;
+}
+/** Do verze 2.2.1 boj hovor přerušil a telefon zůstal němý. Kdo má takový ve městě, tomu jednou zavolá znovu. */
+export function vratTelefon(G: Hra) {
+  if (S.stats.telefon221) return;
+  S.stats.telefon221 = 1;
+  G.city.props.forEach((p, i) => delat(p) === telefon && hotovo(i, p) > S.t && zavolaZnovu(G, p));
+}
 export const VENKU_D: Record<string, VecV> = {
   studna: voda,
   sut: {
@@ -884,7 +900,8 @@ export async function pouzijVenku(G: Hra, i: number) {
   const ok = await G.ui.busy(Math.min(2200, 500 + d.min * 60), d.dela || d.cs);
   G.lock = false;
   G.me.play('idle');
-  if (ok === false) return;
+  // přerušená práce nic nestojí a věc zůstane, jak byla
+  if (ok === false || G.mode !== 'volno') return;
   const v = d.f(G, p) || {};
   (cityS().venku ||= {})[klic(i, p)] = d.dny ? S.t + d.dny * 1440 : 1e9;
   stat('venku');

@@ -728,6 +728,7 @@ export class Panels {
   async situace(v: { s: Pick<Sit, 'id' | 'kde' | 't' | 'ic' | 'o'> & Vjev; k: Kdo }, kde: Kde) {
     const G = this.G;
     if (G.mode === 'konec' || G.mode === 'boj') return;
+    this.odsun('event');
     this.close();
     this.bn.innerHTML = '';
     this.cur = 'event';
