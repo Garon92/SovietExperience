@@ -58,6 +58,7 @@ export const WU = {
   uMaskInfo: { value: new THREE.Vector4(-1e4, -1e4, 1 / 2e4, 1 / 2e4) },
   uTime: { value: 0 },
   uSnow: { value: 0.4 },
+  /** Z velké výšky by se opakoval vzorek sněhu a hlíny: 1 = místo něj velké plochy. */ uDalka: { value: 0 },
   /** Polární záře: síla a fáze. */ uAur: { value: new THREE.Vector2(0, 0) },
   uFogCol: { value: new THREE.Color(0x07090b) },
   uP: { value: new THREE.Vector3(0, -999, 0) },
@@ -202,7 +203,7 @@ export function wmat(o: WO = {}): WMat {
       .replace(
         '#include <common>',
         `#include <common>
-      varying float vEmi; varying vec3 vWp; ${o.jede ? 'varying vec3 vWl; ' : ''}varying vec3 vWn; varying vec3 vPl; varying vec2 vPw; vec3 gPl=vec3(0.); uniform sampler2D uNoise,uMask; uniform vec3 uSky,uOkno; uniform vec2 uAur; uniform float uCloud,uWet; ${LESK} uniform vec4 uMaskInfo; uniform float uStav,uTime,uSnow,uCutY,uDim,uCutR,uCutD,uEmi,uRezY; uniform vec4 uPred; uniform vec4 uRez; uniform vec3 uFogCol,uP,uCutP,uViewDir,uTint; ${o.stav ? 'uniform vec4 uBoj[6];' : ''}
+      varying float vEmi; varying vec3 vWp; ${o.jede ? 'varying vec3 vWl; ' : ''}varying vec3 vWn; varying vec3 vPl; varying vec2 vPw; vec3 gPl=vec3(0.); uniform sampler2D uNoise,uMask; uniform vec3 uSky,uOkno; uniform vec2 uAur; uniform float uCloud,uWet; ${LESK} uniform vec4 uMaskInfo; uniform float uStav,uTime,uSnow,uDalka,uCutY,uDim,uCutR,uCutD,uEmi,uRezY; uniform vec4 uPred; uniform vec4 uRez; uniform vec3 uFogCol,uP,uCutP,uViewDir,uTint; ${o.stav ? 'uniform vec4 uBoj[6];' : ''}
       ${PLAMEN}
       ${o.decl || ''}
       vec4 tri3(float k){ vec3 a=abs(vWn); a/=a.x+a.y+a.z; return texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.zy*k)*a.x+texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.xz*k)*a.y+texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.xy*k)*a.z; }`
@@ -233,7 +234,7 @@ export function wmat(o: WO = {}): WMat {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-      { vec4 a=tri3(.115), b=tri3(.62); float g=${gr}; if(vEmi>5.) diffuseColor.rgb*=.05; ${o.pre || ''}
+      { vec4 a=tri3(.115), b=tri3(.62); if(uDalka>.01) a=mix(a,tri3(.0173)*.62+tri3(.0411).gbra*.38,uDalka); float g=${gr}; if(vEmi>5.) diffuseColor.rgb*=.05; ${o.pre || ''}
         diffuseColor.rgb*=mix(1.,.66+a.r*.68,g)*mix(1.,.80+b.g*.40,g);
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.55,.46),a.a*.55*g);
         diffuseColor.rgb*=mix(1.,.86+.28*b.b,g*.6); /* zhaslý neon: bledé trubice, ať jde nápis přečíst */ if(uEmi<.01&&vEmi>.2&&vEmi<5.) diffuseColor.rgb=diffuseColor.rgb*1.8+vec3(.115,.108,.095); gGl=max(gGl,vEmi<-5.?0.:-vEmi); gH+=(b.g*.012+b.b*.008)*g;

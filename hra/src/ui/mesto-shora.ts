@@ -64,6 +64,7 @@ export function shora(G: Hra, kam: () => { x: number; z: number; ppm: number }):
     e.goal.set(q.x, 0, q.z);
     e.target.copy(e.goal);
     e.ppm = e.ppmGoal = clamp(q.ppm, 0.6, 60);
+    WU.uDalka.value = clamp((26 - e.ppm) / 14, 0, 1);
   };
   e.reziser = reziser;
   void S;
@@ -73,6 +74,7 @@ export function shora(G: Hra, kam: () => { x: number; z: number; ppm: number }):
       bezi = false;
       if (e.reziser === reziser) e.reziser = null;
       svet.vrat();
+      WU.uDalka.value = 0;
       // návrat z mapy je střih, ne nájezd kamery
       e.ppm = puv.ppm;
       e.goal.copy(puv.goal);
