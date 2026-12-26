@@ -23,7 +23,7 @@ import { hledany, kolik, nutne, znaPlan } from '../game/dilna';
 import { SMERY, smerCile } from '../data/smery';
 import type { SmerId } from '../data/smery';
 import { hodnost, jdiSmerem, jmenoSmeru, nazev, vyhoda } from '../game/smery';
-import { kamByt, kamNastenka, kamUkol, kProVec, strojUkolu } from './kam';
+import { kamByt, kamSlib, kamNastenka, kamUkol, kProVec, strojUkolu } from './kam';
 import type { Kam } from './kam';
 import { poznej } from '../game/veci';
 import { SLABINA } from '../data/boj';
@@ -34,7 +34,11 @@ import { umiStavet } from '../game/yard';
 import { NEPRATELE } from '../data/nepratele';
 import { audio } from '../audio/audio';
 import { ic, im, por, facts, dni, porFoe } from './kit';
-import { T } from './rozhovor';
+import { T, PAMCS, PAMIC } from './rozhovor';
+import { OSUD } from '../data/osudy';
+import { misto } from '../data/mista';
+import { prace, veta } from '../game/lide';
+import type { Clovek } from '../core/state';
 
 export const ZAPCSS = `
 .zapi{width:min(1080px,calc(100vw - 60px));height:min(700px,calc(100vh - 110px));display:grid;grid-template-rows:auto 1fr;gap:10px}.zapi .hl{display:flex;gap:8px;align-items:center;padding-right:34px}.zapi .hl h2{margin-right:10px;display:flex;gap:9px;align-items:center}.zapi .hl input{margin-left:auto;width:200px;min-height:38px;padding:4px 12px;border-radius:4px;border:0;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);font:15px 'PT Mono'}
@@ -45,10 +49,10 @@ export const ZAPCSS = `
 .zapi .vc{display:grid;grid-template-columns:1fr 316px;gap:12px;min-height:0}.zapi .vm{overflow:auto;border-radius:4px;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,62px);grid-auto-rows:62px;gap:7px;align-content:start;justify-content:space-between}.zapi .vm .it{width:62px;height:62px;cursor:pointer}.zapi .vm .it.nz .im{filter:brightness(0) opacity(.34)}.zapi .vm .it.on{box-shadow:inset 0 0 0 2px var(--zar),0 0 14px #ffb45455}.zapi .vd{overflow:auto;border-radius:4px;padding:14px 16px;background:#14130ee8;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);display:flex;flex-direction:column;gap:10px}.zapi .vd .nz1{display:grid;grid-template-columns:82px 1fr;gap:12px;align-items:center}.zapi .vd .nz1 .it{width:82px;height:82px}.zapi .vd .nz1 b{font:400 20px/1.1 'Russo One';color:var(--t1);display:block}.zapi .vd small{font:15px 'PT Sans Narrow';color:#b3a67f}.zapi .vd h4{font:14px 'PT Mono';color:var(--t3);margin:4px 0 -4px;font-weight:400}.zapi .vd p{margin:0;font:16px/1.25 'PT Sans Narrow'}.zapi .vd .zd{display:grid;grid-template-columns:20px 78px 1fr;gap:7px;font:16px/1.2 'PT Sans Narrow';text-align:left;color:inherit;padding:2px 0;align-items:start}.zapi .vd .zd svg{font-size:16px;color:#c9a24a;margin-top:2px}.zapi .vd .zd i{font:14px/1.35 'PT Mono';color:var(--t3)}.zapi .vd button.zd{border-radius:3px}.zapi .vd button.zd:hover{background:var(--kar2)}
 .zapi .kt{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}.zapi .kt button{padding:5px 10px;border-radius:3px;font:400 13px 'Russo One';color:var(--t2);background:var(--p2);box-shadow:inset 0 0 0 1px var(--l2);display:flex;gap:6px;align-items:center}.zapi .kt button.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}
 .zcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:6px 34px}.zcs h3{margin-top:12px!important}.zcs p{margin:0;display:flex;justify-content:space-between;font:17px/1.5 'PT Sans Narrow';border-bottom:1px dotted #7a653666}.zcs p b{font:400 16px 'Russo One'}
-.zso{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 14px}.zso>div{display:grid;grid-template-columns:74px 1fr;gap:10px;align-items:center;padding:6px;border-radius:4px;background:#ffffff1f}.zso .por{width:74px!important;height:74px!important}.zso b{font:400 16px/1.1 'Russo One';display:block}.zso small{display:block;font:15px/1.2 'PT Sans Narrow';color:var(--t2)}.zso span{display:flex;gap:3px;margin-top:3px}.zso span .im{width:24px;height:24px}
+.zso{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 14px}.zso>div{display:grid;grid-template-columns:74px 1fr;gap:10px;align-items:center;padding:6px;border-radius:4px;background:#ffffff1f}.zso .por{width:74px!important;height:74px!important}.zso b{font:400 16px/1.1 'Russo One';display:block}.zso small{display:block;font:15px/1.2 'PT Sans Narrow';color:var(--t2)}.zso span{display:flex;gap:3px;margin-top:3px}.zso span .im{width:24px;height:24px}.zli .os{display:flex;gap:5px;align-items:center;margin-top:3px;color:var(--t1)}.zli .os svg{width:15px;height:15px;flex:none;opacity:.75}.zli .zly{background:#a8351f1f}.zli .nez .por{filter:grayscale(1) contrast(.85) brightness(.85)}.zli .nez>.por{box-shadow:inset 0 0 0 1px #0006;position:relative;overflow:hidden}.zli .nez>.por:after{content:'';position:absolute;right:-16px;bottom:9px;width:60px;height:11px;background:#14110d;transform:rotate(-45deg)}
 @media(max-width:820px){.zapi{width:calc(100vw - 24px);height:calc(100vh - 90px)}.zapi .hl{flex-wrap:wrap}.zapi .hl h2{display:none}.zapi .vc{grid-template-columns:1fr;grid-template-rows:1fr auto}.zapi .vd{max-height:40vh}.zu{grid-template-columns:28px 1fr 62px auto}.zu .cs{display:none}.zapi .st{padding:4px 10px 12px}.zk1{grid-template-columns:1fr}}
 `;
-type Tab = 'ukoly' | 'kronika' | 'veci' | 'souperi' | 'cisla';
+type Tab = 'ukoly' | 'kronika' | 'lide' | 'veci' | 'souperi' | 'cisla';
 const cz = (n: number) =>
     Math.round(n)
       .toLocaleString('cs-CZ')
@@ -258,7 +262,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
               n: u.n,
               do: u.do,
               kam: u.hot ? undefined : u.mesto,
-              jdi: !u.hot && u.mesto === S.city ? kamByt(ui, u.key) : null,
+              jdi: !u.hot && u.mesto === S.city ? kamSlib(ui, u) : null,
               hot: !!u.hot
             })
           )
@@ -385,6 +389,26 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       )
       .join('')}</div>`;
   };
+  /** Koho hráč poznal, kde teď je a co se mu mezitím stalo. Kdo je u hráče, ten má svoje okno jinde. */
+  const lide = () => {
+    const doma = new Set([...S.parta, ...Object.values(S.cities).flatMap(m => m.crew || [])].map(q => q.id)),
+      den = (c: Clovek) => Math.max(c.os?.[1] || 0, Math.floor((c.pam.at(-1)?.[1] || 0) / 1440) + 1),
+      L = Object.values(S.lide)
+        .filter(c => c.pam.length && !doma.has(c.id))
+        .sort((a, b) => (a.mrtvy || 0) - (b.mrtvy || 0) || den(b) - den(a) || Math.abs(b.vz) - Math.abs(a.vz)),
+      zivi = L.filter(c => !c.mrtvy).length;
+    return `<div class="st pp"><h3>${ic('people')}Koho znám<small>${zivi}</small></h3><div class="zso zli">${
+      L.slice(0, 60)
+        .map(c => {
+          const o = c.os && (c.os[2] || c.mrtvy || OSUD[c.os[0]]?.zp || c.os[0] === 'dopis') ? OSUD[c.os[0]] : null,
+            p = c.pam.at(-1)!;
+          return `<div class="${c.mrtvy ? 'nez' : c.vz <= -20 ? 'zly' : ''}" ${T(c.name, c.mrtvy ? '' : `${c.vek} let · ${prace(c)}`, [['vztah', (c.vz > 0 ? '+' : c.vz < 0 ? '−' : '') + Math.abs(Math.round(c.vz))]])}>${por(c.por, true)}<div><b>${c.name}</b><small>${c.os && !c.os[2] && c.os[0] === 'hlad' ? 'neví se kde' : misto(c.mesto)?.cs || ''}</small><small class="os">${
+            o ? ic(o.ic) + veta(o.cs, c.f).replace('{jm2}', c.os![3]) : ic(PAMIC[p[0]] || 'note') + veta(PAMCS[p[0]] || '', c.f)
+          }</small></div></div>`;
+        })
+        .join('') || '<p class="mono" style="padding:30px 0;color:var(--t2)">Zatím nikdo. Promluv s někým.</p>'
+    }</div></div>`;
+  };
   /** Koho už hráč porazil, kolikrát, a kam ho to bolí; na to se přijde po osmém. */
   const souperi = () => {
     const F = { ...FOES, ...NEPRATELE },
@@ -452,7 +476,18 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
     ])}</div></div>`;
   };
   const kresli = () => {
-    const t = tab === 'ukoly' ? ukoly() : tab === 'kronika' ? kronika() : tab === 'veci' ? veci() : tab === 'souperi' ? souperi() : cisla(),
+    const t =
+        tab === 'ukoly'
+          ? ukoly()
+          : tab === 'kronika'
+            ? kronika()
+            : tab === 'lide'
+              ? lide()
+              : tab === 'veci'
+                ? veci()
+                : tab === 'souperi'
+                  ? souperi()
+                  : cisla(),
       h = ho.querySelector('.hl') as HTMLElement | null;
     // hlavička zůstává, jinak by se při psaní ztratil kurzor
     if (h?.dataset.z === tab) return void (ho.children[1].outerHTML = t);
@@ -460,6 +495,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       [
         ['ukoly', 'quest', 'Úkoly'],
         ['kronika', 'book', 'Kronika'],
+        ['lide', 'people', 'Lidé'],
         ['veci', 'crate', 'Věci'],
         ['souperi', 'swords', 'Soupeři'],
         ['cisla', 'graf', 'Čísla'],

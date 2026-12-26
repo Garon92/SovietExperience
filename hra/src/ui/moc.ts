@@ -560,7 +560,7 @@ async function zapni(ui: Ui) {
   await rozsvitScena(G);
 }
 /** Problém silou: soupeři přijdou, po výhře je vyřešeno. */
-async function silou(ui: Ui, p: ProbS) {
+export async function silou(ui: Ui, p: ProbS) {
   const G = ui.G,
     R = M.reseni(p).sila,
     // kdyby mezitím hráč otevřel starší den, tenhle boj už do něj nepatří

@@ -1,17 +1,19 @@
-// Projde naživo všechny hlasy: node tools/build.mjs --robot && node tools/test/hlasyzive.mjs [kolikátá možnost] [najednou]
+// Projde naživo všechny hlasy: node tools/build.mjs --robot && node tools/test/hlasyzive.mjs [kolikátá možnost] [najednou]; JEN=jih1,pobalti4 jen tyhle
 import { open } from '../drive.mjs';
 import path from 'node:path';
 const K = path.join(import.meta.dirname, '../..'),
   [vol = 0, naraz = 2] = process.argv.slice(2).map(Number),
-  C = [
-    [0, 17],
-    [17, 34],
-    [34, 51],
-    [51, 68],
-    [68, 84],
-    [84, 98],
-    [0, 20, 1]
-  ],
+  C = process.env.JEN
+    ? [[0, 98]]
+    : [
+        [0, 17],
+        [17, 34],
+        [34, 51],
+        [51, 68],
+        [68, 84],
+        [84, 98],
+        [0, 20, 1]
+      ],
   Q = C.map((c, i) => [c, i]),
   V = [];
 await Promise.all(
@@ -26,7 +28,11 @@ await Promise.all(
         await p.until('!!(window.hlasyZkus&&window.se&&window.se.G&&window.se.G.me)', 50000);
         V.push({
           cast: [od, po, male || 0].join('–'),
-          ...JSON.parse(await p.eval(`await hlasyZkus(${od},${po},${vol},${!!male})`)),
+          ...JSON.parse(
+            await p.eval(
+              `window.jenTy=${JSON.stringify((process.env.JEN || '').split(',').filter(Boolean))};await hlasyZkus(${od},${po},${vol},${!!male})`
+            )
+          ),
           konzole: JSON.parse(await p.eval('JSON.stringify(Object.entries(window.O?.chyby||{}).map(([k,v])=>v.n+"× "+k.slice(0,300)))'))
         });
       } catch (e) {

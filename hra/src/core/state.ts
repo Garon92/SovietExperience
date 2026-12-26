@@ -11,6 +11,7 @@ import { receptZ } from '../data/kuchyne';
 import { JM } from '../data/pojmenovane';
 import { SMERY, SmerId } from '../data/smery';
 import { KRAJ } from '../data/kraje';
+import { mrazM } from '../data/podnebi';
 import { STUPNE_F } from '../data/moc';
 import { R, clamp } from './rng';
 import type { Put } from '../world/interior';
@@ -81,6 +82,11 @@ export interface Clovek {
   lvl: number;
   dov: Partial<Record<Dov, number>>;
   /** recept už prozradil */ rec?: 1;
+  /** co se přihodilo, když u toho hráč nebyl: [co, den, už to od něj slyšel, s kým] */ os?: [string, number, 0 | 1, string];
+  /** den, kdy ulehl s horečkou */ nem?: number;
+  /** chodí s lupiči; má stánek; má miminko */ gang?: 1;
+  kram?: 1;
+  dite?: 1;
   mrtvy?: 1;
   /** co má dneska v ranci: [den, věci, rubly, nálada, co se spolu dělo, kolik dostal darů] */ dnes?: [
     number,
@@ -143,6 +149,7 @@ export interface House {
   vytah?: number;
   sklep?: number;
   schr?: number;
+  /** pracují v něm ti, které odtud hráč dostal: dává dvojnásob */ lide?: 1;
   /** jeden klíč už otevřel celý vchod */ klic?: number;
   /** s kolika svazky klíčů už hráč které dveře zkusil */ kl?: Record<string, number>;
   /** kolik bytů tu hráč vybral, jestli se tu bojovalo a jestli už našel schovku */ vybr?: number;
@@ -201,6 +208,7 @@ export interface Ukol {
   do?: number;
   /** hotovo, člověk přijde poděkovat */ hot?: 1;
   /** hledaný člověk nežije */ zle?: 1;
+  /** slíbeno hlasu z rádia: jeho id; splní se samo, až se to stane */ hl?: string;
 }
 export interface City {
   id: string;
@@ -213,6 +221,7 @@ export interface City {
   houses: Record<string, House>;
   doors: Record<string, 0 | 1 | 2>;
   boxes: Record<string, St[]>;
+  /** skříně a hromádky, do kterých hráč dal svoje věci (klíče z boxes) */ odl?: string[];
   dead: Record<string, 1>;
   seen: string;
   stations: Record<string, number>;
@@ -568,6 +577,7 @@ export interface PanS {
   /** co hráči vzal a dá se to získat zpátky */ ma?: VzalS[];
   /** která noc mluvil naposled a čím, ať se neopakuje */ rekl?: number;
   vety?: string[];
+  /** co na něj hráč ví od těch, kdo mu platili */ slab?: 'straze' | 'dopis' | 'upis';
   /** jak dopadla poslední noc */ posl?: 'odrazen' | 'otocen' | 'uspel' | 'plat' | 'nic';
 }
 /** Neklid: co se které noci už stalo, ať je strach vzácný a poctivý. */
@@ -1143,6 +1153,8 @@ export const sviti = (id = S.city) => {
 };
 /** Všechna města, která právě svítí. */
 export const kdeSviti = () => Object.keys(S.svit || {}).filter(m => !S.tma?.m[m]);
+/** Vlastnosti samotné rány: platí jen u zbraně, kterou má zrovna v ruce. */
+const RANA = new Set<Mod>(['melee', 'gun', 'hit', 'crit', 'quiet']);
 /** Součet všech bonusů: povolání, dovednosti, schopnosti, stránky, účinky, výbava, pravidla vlastních domů. */
 export function mod(m: Mod): number {
   let v = POV[S.cls]?.m[m] || 0;
@@ -1157,7 +1169,8 @@ export function mod(m: Mod): number {
   for (const u of S.uc) if (u.do > S.t) v += (UCINKY[u.id]?.m?.[m] || 0) * (u.n || 1);
   for (const p of PERKS) if (S.perks[p.id]) v += (p.m[m] || 0) * S.perks[p.id];
   for (const [sl, s] of Object.entries(S.eq)) {
-    if (!s || (sl === 'zbran' && S.hold !== 'zbran') || (sl === 'zbran2' && S.hold !== 'zbran2')) continue;
+    // co patří k ráně, má jen zbraň v ruce; ostatní (třeba akce) platí i od té druhé
+    if (!s || (sl.startsWith('zbran') && S.hold !== sl && RANA.has(m))) continue;
     for (const [k, x] of s.m || []) if (k === m) v += x;
     const d = it(s);
     for (const [k, x] of d.mm || []) if (k === m) v += x;
@@ -1198,6 +1211,13 @@ export const maxHp = () => Math.max(10, Math.round(mod('hp'))),
   maxAp = () => Math.floor(mod('ap')),
   maxKg = () => Math.round(mod('kg')),
   kg = () => kgOf(maJm('bezedny') ? S.inv.filter(s => !it(s).food) : S.inv) + Object.values(S.eq).reduce((a, s) => a + (s ? it(s).kg * 0.5 : 0), 0);
+/** Co z rychlosti nechá náklad. Nad mezí ubývá plynule (dvojnásobek = o 45 %) a běh vyprchá do 160 %; kilo navíc nikdy nezrychlí. */
+export const tihne = (beh = false) => {
+  const p = Math.max(0, kg() / Math.max(1, maxKg()) - 1);
+  return Math.max(0.42, 1 - p * 0.45) * (beh ? 1 + 0.65 * Math.max(0, 1 - p / 0.6) : 1);
+};
+/** O kolik procent náklad zpomaluje; 0 = nezpomaluje. */
+export const brzda = () => Math.round((1 - tihne(true) / 1.65) * 100);
 export const need = (l: number) => Math.round(60 * l ** 1.45);
 export const weapon = (): St | null => S.eq[S.hold] || null;
 export const clockS = (t = S.t) => {
@@ -1215,28 +1235,24 @@ export const obdobi = (t = S.t) => Math.floor(((dayN(t) - 1) % 28) / 7),
     ['podzim', 'list']
   ];
 export const krajS = () => KRAJ[cityS()?.kraj || 'stred'] || KRAJ.stred;
+/** Podnebí města, kde hráč je: teplota ve 14 h podle období. */
+export const mrazS = () => mrazM(cityS()?.id || '', cityS()?.kraj);
 /** O kolik je letošní zima tužší než ta první: každý rok o kousek, nejvýš o deset stupňů. */
 export const tuzsi = (t = S.t) => (obdobi(t) === 0 ? Math.min(10, 1.5 * Math.floor((dayN(t) - 1) / 28)) : 0);
-/** Teplota bez vánice. Nikdy neskočí: přelom období trvá dva dny a výkyv jednoho dne přechází v druhý. */
+/** Teplota bez vánice. Nikdy neskočí: poslední dva dny období už je cítit to příští a výkyv jednoho dne přechází v druhý. */
 export const teplota = (t = S.t) => {
-  const m = krajS().mraz,
-    o = obdobi(t),
+  const m = mrazS(),
     x = (t / 1440) % 7,
+    hl = (q: number) => q * q * (3 - 2 * q),
+    /** kolik je v tom dni období v čase T, i s tím, o kolik je která zima tužší */
+    v = (T: number) => m[obdobi(T)] - tuzsi(T) - (obdobi(T) === 0 && hacek('mraz') ? 8 : 0),
     // první den hry žádné minulé období není
-    k = x < 1 && t >= 1440 ? 0.5 + x / 2 : x > 6 ? 1 - (x - 6) / 2 : 1,
+    [druhe, q] = x > 5 ? [t + 2880, 0.85 * hl((x - 5) / 2)] : x < 0.6 && t >= 1440 ? [t - 1440, 0.15 * (1 - hl(x / 0.6))] : [t, 0],
     u = t / 1440 - 0.5,
     d = Math.floor(u),
     f = (u - d) ** 2 * (3 - 2 * (u - d)),
-    vykyv = Math.sin((d + 1) * 2.3) * (1 - f) + Math.sin((d + 2) * 2.3) * f,
-    // sousední období se přidává pozvolna, i s tím, o kolik je ta která zima tužší
-    t2 = x < 1 ? t - 1440 : t + 1440;
-  return (
-    (m[o] - tuzsi(t)) * k +
-    (m[(o + (x < 1 ? 3 : 1)) % 4] - (k < 1 ? tuzsi(t2) : 0)) * (1 - k) -
-    (o === 0 && hacek('mraz') ? 8 : 0) +
-    Math.cos(((hour(t) - 14) / 24) * 6.283) * 6 +
-    vykyv * 4
-  );
+    vykyv = Math.sin((d + 1) * 2.3) * (1 - f) + Math.sin((d + 2) * 2.3) * f;
+  return v(t) * (1 - q) + v(druhe) * q + Math.cos(((hour(t) - 14) / 24) * 6.283) * 6 + vykyv * 4;
 };
 /** Od kolika hodin ten den řádí vánice (trvá pět hodin), nebo −1. Přijde, jen když je po celou dobu kolem nuly nebo míň. */
 export const boureDne = (d = dayN()) => {
@@ -1285,11 +1301,22 @@ export function pocasi(t = S.t): Pocasi {
   if (b > 0) return { druh: 'snih', sila: b };
   const d = dayN(t),
     n = (a: number, z: number) => Math.abs(Math.sin(d * a + c.seed * z) * 24634.6345) % 1,
-    m = krajS().mraz[obdobi(t)],
+    m = mrazS()[obdobi(t)],
     [de, pr, ml] = NEBE[c.kraj || 'stred'] || NEBE.stred,
     k = n(91.7, 1.13),
     od = 1 + n(37.3, 2.71) * 13,
     s = d < 2 ? 0 : clamp(Math.min(hour(t) - od, od + 4 + n(13.9, 0.77) * 8 - hour(t)) * 1.2, 0, 1);
+  const y = (d - 1) % 28;
+  // první den zimy sněží, i kdyby celý týden potom ne
+  if (!y && d > 1 && m <= 0 && boureDne(d) < 0) {
+    const p = clamp(Math.min(hour(t) - 5, 21 - hour(t)), 0, 1);
+    if (p) return teplota(t) <= 0.5 ? { druh: 'snih', sila: p * SNEZI } : { druh: '', sila: 0 };
+  }
+  // druhý den léta přijde bouřka všude, kde umí pršet
+  if (y === 15 && de > 0.1 && m > 4) {
+    const p = clamp(Math.min(hour(t) - 14.5, 20 - hour(t)) * 1.2, 0, 1);
+    if (p) return { druh: 'dest', sila: p };
+  }
   // mlha patří k chladnému ránu: přijde v noci a s teplem se zvedne, u moře se drží až do odpoledne
   if (d > 1 && m >= -30 && k >= de + (m > 2 ? pr : 0) && k < de + pr + ml) {
     const more = c.kraj === 'dalny' || c.kraj === 'pobalti' ? 3.5 : 0,
@@ -1298,7 +1325,10 @@ export function pocasi(t = S.t): Pocasi {
   }
   if (!s) return { druh: '', sila: 0 };
   // v krutém mrazu zamrzne i dech: ledová mlha
-  if (m < -30) return k < 0.42 ? { druh: 'mlha', sila: s } : { druh: '', sila: 0 };
+  if (m < -30) {
+    const p = s * clamp((-30 - teplota(t)) / 3, 0, 1);
+    return k < 0.42 && p ? { druh: 'mlha', sila: p } : { druh: '', sila: 0 };
+  }
   // po vánici může ještě sněžit, ale nerozprší se
   if (k < de) return teplota(t) <= 0.5 ? { druh: 'snih', sila: s * SNEZI } : boureDne(d) < 0 ? { druh: 'dest', sila: s } : { druh: '', sila: 0 };
   if (k < de + pr && m > 2) return { druh: 'prach', sila: s };

@@ -7,7 +7,7 @@ import { osudDomu } from './osud';
 import { hash, rng } from '../core/rng';
 
 const PI = Math.PI;
-interface Vyjev {
+export interface Vyjev {
   /** kolik místa chce */ w: number;
   d: number;
   /** váha podle místa; 0 = tady ne */ v: (m: Stavitel) => number;
@@ -551,25 +551,32 @@ function kout(m: Stavitel, q: Ctv, w: number, d: number): [number, number] | nul
     }
   return o;
 }
-/** Pár velkých výjevů i mimo sídliště: na každých šest domů jeden, každý v jiné čtvrti. */
-export function velkeDvory(m: Stavitel, L: Ctv[]) {
+/** Které dvory se naposledy postavily; pro zkoušky. */
+let TED: string[] = [];
+export const dvoryTed = () => TED;
+/** Pár velkých výjevů i mimo sídliště: na každých šest domů jeden, každý v jiné čtvrti. S vlastní tabulkou jen z ní. Vrací, kolik se jich vešlo. */
+export function velkeDvory(m: Stavitel, L: Ctv[], DV = DVORY, kolik = Math.max(1, Math.round(m.E.blds.length / 6))): number {
   const r = m.r,
     B = bylo(m);
-  let n = Math.max(1, Math.round(m.E.blds.length / 6));
+  if (DV !== DVORY) TED = [];
+  let n = kolik;
   for (const q of r.shuf(L.slice())) {
-    if (n <= 0) return;
+    if (n <= 0) break;
     for (let t = 0; t < 3; t++) {
       const V: Record<string, number> = {};
-      for (const k in DVORY) if (!B.has(k)) V[k] = DVORY[k].v(m);
-      if (!Object.keys(V).length) return;
+      for (const k in DV) if (!B.has(k)) V[k] = DV[k].v(m);
+      if (!Object.keys(V).length) return kolik - n;
       const k = r.w(V),
-        c = DVORY[k],
-        p = kout(m, q, c.w + 2, c.d + 2);
+        c = DV[k],
+        kraj = DV === DVORY ? 2 : 0,
+        p = kout(m, q, c.w + kraj, c.d + kraj);
       if (!p) continue;
       B.add(k);
       c.f(m, p[0], p[1], r.ch(0.5) ? 1 : -1);
+      TED.push(k);
       n--;
       break;
     }
   }
+  return kolik - n;
 }

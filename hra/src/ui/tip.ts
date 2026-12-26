@@ -10,7 +10,7 @@ import { odkudKratce } from '../data/odkud';
 import { ohni, mn } from '../core/rod';
 import type { Ui } from './ui';
 import { prizen, boureDne, propusti, prehrati, svetloZ } from '../core/state';
-import { S, St, it, has, kg, maxKg, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
+import { S, St, it, has, kg, maxKg, brzda, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
 import { Slot, Cat } from '../data/items';
 import { UPR } from '../data/dilna';
 import { JM } from '../data/pojmenovane';
@@ -903,7 +903,7 @@ const SIPKA: Record<string, [string, string]> = {
   search: ['Něco najít', 'Někdo o to stojí.'],
   coin: ['Dluh', 'Tady bydlí, kdo ti dluží.'],
   crown: ['Pán kraje', 'Tady sídlí.'],
-  bag: ['Tvoje věci', 'Zůstaly tady.'],
+  bag: ['Tvoje věci', 'Počkají tu, dokud si pro ně nepřijdeš.'],
   window: ['Rozsvícené okno', 'Někdo tam svítí.'],
   quest: ['Něco zařídit', 'Máš tu víc věcí najednou.'],
   fire: ['Oheň', 'U sudů stávají lidé.'],
@@ -1057,6 +1057,7 @@ const RULE: [string, Say][] = [
             ? [['slunce', slunce(12.6) > 0 ? 'nezapadá' : 'nevychází']]
             : [[den ? 'stmívá se v' : 'svítá v', hod(den ? d.dark! : d.up)]]) as Row[]),
           ['období', `${OBDOBI[obdobi()][0]}, ${((dayN() - 1) % 7) + 1}. den ze 7`],
+          ...((dayN() - 1) % 7 > 3 ? [['přijde', OBDOBI[(obdobi() + 1) % 4][0]] as Row] : []),
           ...(prizen('vedci') >= 2 && boureDne() > hour() ? [['dnes vánice od', hod(boureDne()), -1] as Row] : [])
         ],
         p: pj ? POCASI[pj][2] : n ? 'V noci chodí víc nepřátel a je zima.' : 'Ve dne vidíš dál a je tepleji.'
@@ -1159,7 +1160,7 @@ const RULE: [string, Say][] = [
           ['neseš', `${cs(Math.round(kg() * 10) / 10)} z ${maxKg()} kg`, kg() > maxKg() ? -1 : 0],
           ['venku vydržíš', `${cas(m)} (${w})`, m < 150 ? -1 : 0]
         ],
-        p: kg() > maxKg() ? 'Přetížený chodíš pomalu.' : '',
+        p: brzda() ? `Náklad ti bere ${brzda()} % rychlosti. S každým kilem o trochu víc.` : '',
         d: key('I')
       };
     }

@@ -75,6 +75,7 @@ export function makeGround(sp: Splat, bi: Biome, voda: [number, number, number, 
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
   g.setAttribute('emi', new THREE.BufferAttribute(new Float32Array(n), 1));
   const c = (s: string) => new THREE.Color(s),
+    povrch = sp.tex(),
     m = wmat({
       mask: true,
       snow: 0,
@@ -83,7 +84,7 @@ export function makeGround(sp: Splat, bi: Biome, voda: [number, number, number, 
       uni: {
         ...(voda.length ? { uV: { value: voda.map(v => new THREE.Vector4(...v)) } } : {}),
         ...(kr.length ? { uKr: { value: kr.map(v => new THREE.Vector3(...v)) } } : {}),
-        uSp: { value: sp.tex() },
+        uSp: { value: povrch },
         uSpS: { value: new THREE.Vector2(1 / sp.w, 1 / sp.h) },
         cG: { value: c(bi.grass) },
         cG2: { value: c(bi.grass2) },
@@ -117,5 +118,6 @@ export function makeGround(sp: Splat, bi: Biome, voda: [number, number, number, 
     });
   const o = new THREE.Mesh(g, m);
   o.receiveShadow = true;
+  o.userData.povrch = povrch;
   return o;
 }

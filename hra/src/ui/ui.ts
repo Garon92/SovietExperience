@@ -91,7 +91,7 @@ import { oddech } from '../game/oddech';
 import { DEF_AUTA } from '../world/auta3d';
 import { AUT, AUTA } from '../data/auta';
 import { stavStroje } from './stroj';
-import { type Kam, kamByt, kamNastenka, kamUkol, kdoVadi, kObrane, strojUkolu } from './kam';
+import { type Kam, kamByt, kamSlib, kamNastenka, kamUkol, kdoVadi, kObrane, strojUkolu } from './kam';
 import type { P2 } from '../world/level';
 import { POCASI, obloha } from '../game/nebe';
 import { PROPS } from '../world/props';
@@ -555,7 +555,7 @@ export class Ui extends Panels implements UI {
           h: '',
           t: u.do ? doDni(u.do - dayN()) : u.key ? adresa(G, u.key, false) : '',
           tip: tipUkol(G, u),
-          jdi: () => kamByt(this, u.key)
+          jdi: () => kamSlib(this, u)
         })),
       // dva cíle, sliby a lístky; dohromady nejvýš čtyři řádky
       g = (
@@ -1738,7 +1738,9 @@ export class Ui extends Panels implements UI {
   }
   async loot(b: Box, L: St[], first: boolean) {
     const G = this.G,
-      own = G.isStore(b);
+      own = G.isStore(b),
+      // do cizí skříně nebo hromádky se dá něco odložit; k mrtvému ne
+      sem = !own && !b.id.startsWith('u:');
     if (own && !L.length && !first) return this.bag();
     const e = this.pop([b.x + b.w / 2, G.lvl.y + 1, b.z + b.d / 2], '', 'loot'),
       // místo pro věci, které se teprve objeví, je vidět od začátku: okénko se po otevření už nehne ani nezmění šířku
@@ -1751,22 +1753,29 @@ export class Ui extends Panels implements UI {
           L.length
             ? `<button class="bt g ${n < L.length ? 'ceka' : ''}" data-l="all" style="width:100%;margin-top:9px">${ic('hand')}Vzít vše<kbd>mezera</kbd></button>${L.some(s => s.n > 1) ? `<div class="kpr ${n < L.length ? 'ceka' : ''}">pravé tlačítko: jeden kus</div>` : ''}`
             : ''
-        }`;
+        }${sem ? `<button class="tb" data-l="sem" style="width:100%;margin-top:6px;justify-content:center" data-tip="Dát sem svoje věci|Počkají tu na tebe. Místo najdeš na plánu města.">${ic('bag')}Dát sem něco</button>` : ''}`;
       };
     e.classList.add('nal');
     const grab = (s: St, n = s.n) => {
-      const x = take(L, s, n);
+      const lehky = kg() <= maxKg(),
+        x = take(L, s, n);
       if (x) {
         add(S.inv, x);
         audio.sfx((s.q || 0) >= 2 ? 'loot_rare' : 'loot');
       }
-      if (kg() > maxKg()) this.toast('Moc těžké, jdeš pomalu', 'bag', -1);
+      // ozve se jednou, když se přehoupne přes mez, ne u každé další věci
+      if (lehky && kg() > maxKg()) this.toast('Od teď tě náklad zpomaluje', 'bag', -1);
       this.hud();
       G.checkGoals();
     };
     e.addEventListener('click', ev => {
       const t = ev.target as HTMLElement;
       ev.stopPropagation();
+      if (t.closest('[data-l=sem]')) {
+        this.close();
+        G.save();
+        return this.bag(undefined, { id: b.id, cs: b.cs });
+      }
       if (t.closest('[data-l=all]')) {
         for (const s of [...L]) grab(s);
         this.close();

@@ -6,6 +6,7 @@ import { domuLide, volnoDoma } from './obyvatele';
 import { ukolCs } from './adresa';
 import { mn } from '../core/rod';
 import { dluznik } from './dluznik';
+import { svedci } from './osudy';
 import { obecM } from '../data/mista';
 import type { Hra } from './base';
 import type { Unit } from './units';
@@ -20,7 +21,24 @@ import { TJ, RYS, CO_DAR, JIDLO_DARY } from '../data/lide';
 import { VSTUP } from '../data/situace';
 import type { Ev } from '../data/events';
 import { MESTO } from '../data/cities';
-import { ochota, pamatuj, poznej, praniRec, praniJak, rekni, veta, uloz, maRys, sklon, kostka, rysJm, praceRec, tajRec } from './lide';
+import {
+  ochota,
+  pamatuj,
+  poznej,
+  praniRec,
+  praniJak,
+  rekni,
+  veta,
+  uloz,
+  maRys,
+  sklon,
+  kostka,
+  rysJm,
+  praceRec,
+  nocRec,
+  nalada,
+  tajRec
+} from './lide';
 import { slib, splnPrani, ukolOd } from './ukoly';
 import { povest, zTabulky } from './rezie';
 import { cvic } from './vyvoj';
@@ -58,6 +76,9 @@ const POH_CLOVEK = [
     'Chci, aby ji někdo viděl na tom místě. Já už tam nedojdu.'
   ],
   POH_STRAZCE = ['Nechal ji tu někdo, kdo šel dál. Třeba ho potkáš.', 'Tady se ještě svítí. Jak je to tam, nevím. Běž se podívat.'];
+/** Kdo má dnes naspěch, odpoví na dvě otázky a dost. */
+const spech = (n: Npc) =>
+  nalada(n.c!) === 'spech' && ['tip', 'zpravy', 'osobe', 'lidi'].reduce((a, k) => a + (n.hot[k] || 0), 0) > 1 ? 'spěchá' : undefined;
 const vlidne = (n: Npc) => (um('recVlidne') ? 1 : 0) + n.mood;
 const nej = (c: Clovek): [Dov, number] => (Object.entries(c.dov).sort((a, b) => b[1]! - a[1]!)[0] || ['mec', 5]) as any;
 /** Nabídka. sub = rozbalená skupina. */
@@ -88,7 +109,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
       cs: 'A co ty?',
       ic: 'person',
       t: 'Poznáš povahu nebo co umí. Někdy víc.',
-      off: (n.hot.osobe || 0) > 1 ? 'víc neřekne' : undefined
+      off: (n.hot.osobe || 0) > 2 ? 'víc neřekne' : spech(n)
     });
     o.push({ id: 'lidi', cs: 'Kdo tu ještě je?', ic: 'people', t: 'Kdo bydlí poblíž a jaký je.', off: n.hot.lidi ? 'to už víš' : undefined });
     if (c.rec || S.hrnec.length < JIDLA.length - 12)
@@ -509,6 +530,7 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
     }
     const x = zjisti(3);
     if (n.hot.osobe === 1) return { t: veta(praceRec(c), f), rys: x, ok: true };
+    if (n.hot.osobe === 2) return { t: veta(nocRec(c), f), rys: x, ok: true };
     return { t: c.prani ? praniRec(c) : R.pick(['Nic zvláštního. Žiju.', 'Nemám nikoho. A ty?', 'Zeptej se na něco veselejšího.']), rys: x };
   }
   if (id === 'karty') {
@@ -551,6 +573,8 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
     n.mood += id === 'vodka' ? 2.5 : id === 'hudba' ? 1.5 : 1.3;
     pamatuj(c, id === 'vodka' ? 'pil' : 'zahral', false);
     c.vz = clamp(c.vz + (id === 'sachy' ? 14 : 9) + (id === 'vodka' && maRys(c, 'opilec') ? 16 : 0), -100, 100);
+    // komu je smutno, ten si společnost zapamatuje
+    if (nalada(c) === 'smutek') c.vz = clamp(c.vz + 10, -100, 100);
     if (id === 'vodka') dejUc('opily', 420);
     if (id === 'caj') {
       dejUc('zahrati', 600);
@@ -733,7 +757,7 @@ function dar(G: Hra, n: Npc, i: string, pryc: () => void, zjisti: (s?: number) =
   const kolik = n.hot.dar || 0;
   n.hot.dar = kolik + 1;
   let v = (4 + Math.sqrt(it(i).val) * 2.4) * ([1, 0.5, 0.25][kolik] ?? 0.1);
-  if (jidlo) v *= maRys(c, 'zoufaly') ? 2 : 1.2;
+  if (jidlo) v *= maRys(c, 'zoufaly') || nalada(c) === 'hlad' ? 2 : 1.2;
   if (maRys(c, 'opilec') && ['vodka', 'vino'].includes(i)) v *= 2.6;
   if (maRys(c, 'stridmy') && ['vodka', 'vino'].includes(i)) v = 1;
   if (maRys(c, 'sberatel') && it(i).cat === 'cennost') v *= 2.2;
@@ -744,6 +768,13 @@ function dar(G: Hra, n: Npc, i: string, pryc: () => void, zjisti: (s?: number) =
   n.mood += v / 12;
   c.vz = clamp(c.vz + v, -100, 100);
   if (kolik < 2) pamatuj(c, jidlo ? 'dal' : 'dar');
+  if (jidlo && !kolik)
+    svedci(
+      G,
+      'videldat',
+      7,
+      G.units.find(u => u.npc === n)
+    );
   if (jidlo && n.gave < 3) povest('m', 1);
   stat('dary');
   zrusUc('svedomi');

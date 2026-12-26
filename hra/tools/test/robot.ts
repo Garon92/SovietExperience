@@ -1318,11 +1318,19 @@ async function poutnik(h: number): Promise<boolean> {
     tr('došel ' + G.mode);
     if (G.mode !== 'volno') return true;
     if (tu.h?.kod) tu.h.vi = tu.h.kod;
+    // u hlasu někdo hlídá: dokud tam je, nikdo nepromluví
+    const hlidka = G.street.find(u => u.side === 'zly' && u.st !== 'mrtvy' && (u as any).hlas === id);
+    if (hlidka && slovoH(H.L.find(x => x.id === id) || H.L[0]) !== 'jestene') {
+      G.fight(true, hlidka);
+      if ((G.mode as string) === 'boj') return true;
+    }
     void otevriHlas(G);
     for (let i = 0; i < 400 && (i < 40 || document.querySelector('.pri')); i++) await spi(5);
     tr('po okně ' + H.h[id] + ' ' + G.mode + ' ' + G.lock + ' zlých ' + G.units.filter(u => u.side === 'zly' && u.st !== 'mrtvy').length);
     cas(40);
-    if (H.h[id] || H.po?.id === id) {
+    // slib se plní jinde, tady už není co dělat
+    if (tu.v.maly?.moc) marne[id] = 9;
+    if (H.h[id] || H.po?.id === id || S.ukoly?.some(u => u.hl === id)) {
       Z.hlasy.push([dayN(), id, misto(S.city)!.kraj, H.h[id] === 2 ? 'zle' : 'dobře']);
       nove('hlas ' + id);
       odDomova++;

@@ -9,6 +9,8 @@ import { VYSTAVISTE } from '../data/moskva';
 import { MOSKVA, VEL, VSECHNY, VELKE } from '../data/hlasy';
 import type { Druh, StupenMoskvy, Velky } from '../data/hlasy';
 import { MALE } from '../data/hlasy-male';
+import { MOCNE } from '../data/hlasy-moc';
+import { prijelMoc, slozMoc, volaMoc } from './hlas-moc';
 import { RECM } from '../data/kraft';
 import type { Maly } from '../data/hlasy-male';
 import { STANICE, xKraje } from '../data/radio';
@@ -36,7 +38,7 @@ export const hl = (): HlasyS =>
   (S.hl ||= { L: [], h: {}, dal: [S.t, Math.max(S.t, soumrak()), soumrak() + 1440], pre: [], dary: [], dosah: 0, mal: [] });
 
 // ——— kdo volá ———
-const PRED: Record<string, Maly> = Object.fromEntries(MALE.map(m => [m.id, m])),
+const PRED: Record<string, Maly> = Object.fromEntries([...MALE, ...MOCNE].map(m => [m.id, m])),
   MEM = new Map<string, Velky & { maly?: Maly }>();
 /** Malý hlas se skládá z předlohy; id nese všechno, z čeho vznikl, takže je pokaždé stejný. */
 function zPredlohy(id: string): (Velky & { maly?: Maly }) | undefined {
@@ -44,8 +46,8 @@ function zPredlohy(id: string): (Velky & { maly?: Maly }) | undefined {
     m0 = PRED[p],
     c = misto(u);
   if (!m0 || !c) return;
-  const m = { ...m0, ...(j === '1' ? m0.jinak : {}) } as Maly,
-    r = rng(+s);
+  const r = rng(+s),
+    m = (m0.moc ? slozMoc(m0, j, u, r) : { ...m0, ...(j === '1' ? m0.jinak : {}) }) as Maly;
   return {
     id,
     d: m.d,
@@ -218,6 +220,7 @@ export const souperZa = (h: HlasS) => (h.r == null ? null : (h.r - S.t) / 1440);
 // ——— kdo se ozve ———
 /** Nabídka a past zní stejně, tak se počítají za jeden druh. */
 const SKUP: Record<Druh, string> = {
+  moc: 'm',
   prosba: 'p',
   nabidka: 'n',
   past: 'n',
@@ -333,6 +336,9 @@ export function vyberHlas(sl: 0 | 1 | 2): string | null {
     // úplně první hlas je z rodného kraje a je to k němu kousek
     const prvni = VEL[MESTO[zacatek()].kraj + '0'];
     if (prvni && !stat0('hlasu') && !H.mal.length && !H.h[prvni.id] && kmM(S.city, mistoHlasu(prvni.id)) < 160) return prvni.id;
+    // asi třetina blízkých hlasů otevírá něco, čím hráč ve Svazu roste: město, světlo, budovu nebo pána kraje
+    const mocny = r.ch(0.33) && volaMoc(r, kd, sl);
+    if (mocny) return mocny;
     const B = K.filter(x => x.sl === 'zvladnes' && x.dny <= 1.6 && x.s >= 0.35 && !['ticho', 'cesta'].includes(x.v.d));
     if (B.length && r.ch(0.55)) return vaha(r, B, x => nov(x) / (0.4 + x.dny))!.v.id;
     // kdo tenhle kraj už prochodil, toho volají odjinud: soused, a ne pořád stejný dvůr
@@ -341,6 +347,8 @@ export function vyberHlas(sl: 0 | 1 | 2): string | null {
     return (znam > 9 ? maly(H, r, kd, 0.6, 3.2) : maly(H, r, kd)) || B[0]?.v.id || null;
   }
   if (sl === 1) {
+    const mocny = r.ch(0.24) && volaMoc(r, kd, sl);
+    if (mocny) return mocny;
     const B = K.filter(x => x.dny <= 4.5 && x.s >= 0.38 && x.v.d !== 'ticho'),
       T = B.filter(x => x.sl === 'tesne'),
       Z = B.filter(x => x.sl === 'zvladnes' && x.dny > 0.5),
@@ -564,6 +572,7 @@ export function prijelH() {
     const v = vel(h.id);
     if (v?.trasa) h.tu = rad(v, 1)[0].m === S.city ? S.city : undefined;
   }
+  prijelMoc();
 }
 /** Odjezd: co zůstalo stát jen kvůli hráči, je pryč. */
 export function odjelH() {
@@ -579,7 +588,8 @@ export function uzavri(G: Hra, id: string, jak: 1 | 2) {
     h = H.L.find(x => x.id === id);
   if (!v || H.h[id] || H.po?.id === id) return;
   if (!v.maly) H.h[id] = jak;
-  if (v.maly || v.trasa) H.po = { id, m: S.city };
+  // potíž města jde vyřešit i na dálku; pak tu po nikom nic nezůstane
+  if (v.trasa || (v.maly && (!v.maly.moc || v.u === S.city))) H.po = { id, m: S.city };
   if (h) {
     H.L = H.L.filter(x => x !== h);
     // drobná volání z okolí časem řídnou, ať je slyšet ta velká
@@ -589,7 +599,8 @@ export function uzavri(G: Hra, id: string, jak: 1 | 2) {
   if (v.d !== 'cesta' && !v.maly) stat('hlasuV');
   zapis(v.ic, v.maly ? `${v.cs}, ${misto(v.u)!.cs}` : v.cs);
   if (v.d === 'ticho' && jak === 1 && !H.pre.includes(v.kraj)) H.pre.push(v.kraj);
-  if (jak === 1 && v.dar[0] && v.dar[1]) H.dary.push({ id });
+  // co je jen slíbené, za to se děkuje, až se to stane
+  if (jak === 1 && v.dar[0] && v.dar[1] && !v.maly?.moc) H.dary.push({ id });
 }
 export { MOSKVA };
 export type { Velky, Maly, Druh };

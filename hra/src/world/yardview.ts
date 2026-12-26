@@ -13,6 +13,7 @@ import { kresliHlavici, kresliTrubku, kresliVozik } from './stroje3';
 import { kresliVozik3 } from './stroje4';
 import { vyrobSondu, DvorKraje } from './dvorkraje';
 import { hash, lerp } from '../core/rng';
+import { pust } from '../render/uklid';
 const PY = 0.34,
   HW = 0.4,
   TAU = Math.PI * 2,
@@ -32,6 +33,7 @@ const geo = (k: StrojKind, on: boolean) => {
       const b = new GB(7);
       addStroj(b, k, 31 + (hash(k) % 97), { on });
       geos.set(i, (g = b.build()));
+      g.userData.drz = 1;
     }
     return g;
   },
@@ -41,6 +43,7 @@ const geo = (k: StrojKind, on: boolean) => {
       const b = new GB(5);
       addCast(b, k);
       geos.set('c' + k, (g = b.build()));
+      g.userData.drz = 1;
     }
     return g;
   };
@@ -1232,6 +1235,8 @@ export class YardView {
     this.ced.p.dispose();
     this.ced.i.dispose();
     this.items.dispose();
+    this.gtex.dispose();
+    pust('dvur', this.root);
   }
 }
 /** Fotoaparát: obrázky do oken se fotí ze skutečných modelů. R = polovina výšky záběru v metrech, hh = výška středu. */

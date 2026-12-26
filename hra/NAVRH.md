@@ -1,6 +1,6 @@
 # SovietExperience: podrobná pravidla
 
-Jak funguje hotová hra, verze 2.0. Krátký přehled s obrázky je v [PLAN.md](../PLAN.md). Příhody, jedinečná místa a pojmenované věci tu schválně nejsou, ať na ně hráč narazí až ve hře.
+Jak funguje hotová hra, verze 2.1. Krátký přehled s obrázky je v [PLAN.md](../PLAN.md). Příhody, jedinečná místa a pojmenované věci tu schválně nejsou, ať na ně hráč narazí až ve hře.
 
 ## 1. Páteř
 
@@ -64,6 +64,7 @@ Rádio je večerní rozhodnutí: **kam zítra.** Na stupnici je naráz jen pár 
 
 - **Čtyři důvody, proč někdo volá:** má něco, nabízí se, potřebuje pomoct, nebo lže. Dopředu to poznáš jen ze stop: v hlase, na místě a podle toho, co kdo chce.
 - **Hlasy čekají.** Prosba s termínem to řekne předem, ostatní vydrží, dokud nepřijdeš.
+- **Hlasy vedou i k moci.** Volají i města, kterým se něco pokazilo, a lidé, kteří mají dost svého pána. Když jim pomůžeš, město se k tobě přikloní a pán kraje slábne, takže putování, obchod a ovládnutí Svazu táhnou za jeden provaz.
 - **Kdo zůstane doma, nic neprohraje.** Dům roste dál, jen pomaleji, a hlasy volají i tak.
 - **Dosah** je zpočátku 620 kilometrů a v noci nejlepší. Zvedá ho anténa, výzkum, krajová věc a rozsvícené věže; bouřka ho srazí.
 - **Kdo ti dluží, ten přijde.** Zachránění se objeví doma, u vlaku nebo v boji, když je to zrovna potřeba.
@@ -184,8 +185,9 @@ Jmenovitě znáš partu, sousedy a ty, které potkáš za hlasem:
 
 **Jak se kdo zachová:** `povaha + hlad a strach ve městě + pověst + poslední zážitek + kostka`. Kostka má váhu asi třetinu: stejný člověk není automat, ale ani blázen.
 
+- **Vlastní hlava:** lidé mají minulost, náladu a dál žijí, i když u nich nejsi. Stěhují se, hledají práci, stůňou, daří se jim, nebo ne. Pamatují si, co viděli, a poznají tě i jinde. Koho znáš, najdeš v zápisníku na listu Lidé.
 - **Parťáci:** dva v terénu, ostatní doma. Přidat se dá kdekoliv: na cestách jde nový člověk rovnou s tebou, doma dostane postel. Mají dovednosti, výbavu, věrnost a vlastní přání. Co kdo chce a kde to sehnat, stojí rovnou na jeho kartě. Můžou odejít, zradit i umřít.
-- **Parťák není nesmrtelný ani na jeden boj.** Jí s tebou, nosí tvoje čepice i zbraně a má vlastní zdraví, vidíš ho u hlavičky vlevo. Zraněný doma leží, hojí se spánkem, v ošetřovně nebo lékem, a pak zase bojuje.
+- **Parťák není nesmrtelný ani na jeden boj.** Jí s tebou, nosí tvoje čepice i zbraně a má vlastní zdraví, vidíš ho u hlavičky vlevo. Zraněný doma leží, hojí se spánkem, v ošetřovně nebo lékem, a pak zase bojuje. V boji ti nestojí v cestě: klikneš na něj a prohodíte si místo, nebo klikneš rovnou na nepřítele za ním.
 - **Pověst:** odděleně pro kraje a frakce, šíří se po cestách a dorazí i zkreslená.
 - **Den:** přes den mají co na práci, večer sedí u ohně, v noci spí. Na zaklepání přijdou ke dveřím, spícího vzbudí. Při rvačce a nájezdu se schovají, přítel přijde pomoct.
 - **Cizí člověk je cizí.** Jméno, povolání a povahu hráč pozná, až když se s ním baví.
@@ -204,7 +206,10 @@ Jmenovitě znáš partu, sousedy a ty, které potkáš za hlasem:
 - **Plány:** tři rozebrané kusy, trenér, nebo nález.
 - **Čtyři místa na materiál a tři na úpravy.** Každý materiál má pevnost, váhu, mráz a vodivost. Z uralské oceli a ze šrotu vznikne jiná hlaveň, ne jen horší.
 - **Opotřebení:** věc se nerozpadne, jen začne selhávat. Oprava ukáže, na čem je.
-- **Batoh se srovná jedním tlačítkem.** U věci si nastavíš, kolik jí chceš nosit, zbytek jde do skladu. Zamčená věc se neprodá, nerozebere ani nezahodí.
+- **Batoh se srovná jedním tlačítkem.** U věci si nastavíš, kolik jí chceš nosit, zbytek jde do skladu. Zamčená věc se neprodá, nerozebere ani nezahodí. Batoh i sklad jdou filtrovat podle úrovně věci.
+- **Odložit se dá kdekoli.** Mimo domov je vedle batohu místo „Odložit tady“, u cizí skříně tlačítko „Dát sem něco“. Nic se neztratí: místo je na plánu města i na kartě města na velké mapě a nikdo ho nevybere.
+- **Náklad zpomaluje plynule.** Do meze nic, nad ní každé kilo o kousek; běh vyprchá do 160 % meze, dvojnásobek bere 45 % rychlosti.
+- **Bonusy dávají obě zbraně.** Jen to, co patří k ráně (síla, přesnost, kritický zásah, hluk), platí pro tu v ruce.
 - **Polotovary se dodělají samy.** Na recept stačí suroviny, a když chybí, dá se připnout na obrazovku.
 - **Hrnec:** tři suroviny, účinek podle druhu (maso, kořen, obilí, koření, alkohol). Recept se zapíše, až ho jednou uvaříš. V zimě se v něm dá rozpustit sníh na vodu.
 - **Chemie** zlepšuje, co najdeš. Výbušniny, plyn a silné léky se nevyrábí: jdou jen najít, koupit nebo ukrást.
@@ -300,7 +305,7 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 | 6 h | vlak | pás mezi městy; trať se musí opravit a hlídat |
 | 12 h | letadlo, loď | odříznutá místa, ostrovy, pašování |
 
-**Rok má 28 dní.** Zima otevře zamrzlé řeky, jaro rozbahní cesty, léto suší step, podzim je sklizeň.
+**Rok má 28 dní.** Zima otevře zamrzlé řeky, jaro rozbahní cesty, léto suší step, podzim je sklizeň. Každá změna je vidět a slyšet: poprvé napadne sníh, led praská, přijde bouřka. Teplota se mezi dny i městy mění plynule.
 
 **Teplota je skutečná.** Kraj, roční doba, hodina a vánice dají stupně a z nich vychází všechno ostatní: prochladnutí, zamrzlé potrubí i to, jestli leží sníh. V horku tělo místo tepla ztrácí vodu. V mrazu sněží, v teple prší, záhony kvetou, až když sejde sníh, mlha patří k chladnému ránu a sudy na ulici hoří, jen když je zima nebo tma.
 

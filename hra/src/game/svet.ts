@@ -22,6 +22,7 @@ import { silaM } from './sila';
 import { hash } from '../core/rng';
 import { dominanty } from '../world/pohmista';
 import { oblec, postavDary, ohenUHlasu } from './kulisy';
+import { oblecObdobi } from './obdobi';
 import { klicOkoli, oblecDomov } from './okoli';
 import { drzMista, postavPristav } from './pristav';
 import { divM } from './divy';
@@ -67,6 +68,7 @@ export function postav(c: City, first = prvni(c)): Estate {
   polozLoziska(c, E);
   postavDary(c, E);
   oblec(c, E);
+  oblecObdobi(c, E);
   ohenUHlasu(c, E);
   if (pust) {
     pust();

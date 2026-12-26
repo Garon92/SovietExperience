@@ -21,6 +21,7 @@ export interface Prop {
   /** ohniště, o které se nikdo nestará: hoří, až když ho hráč rozdělá */ zhasle?: boolean;
   /** dárek z cest: od kterého hlasu */ dar?: string;
   /** stojí tu jen kvůli tomu, kdo odsud volá */ hl?: boolean;
+  /** patří k ročnímu období: které a kolikátý nález */ sez?: string;
   /** patří na stavbu domu a s ní zase odjede */ sta?: boolean;
   /** je to komín: kterému domu a vchodu patří */ kour?: [number, number];
   /** svítí samo, i když ve městě nejde proud */ vl?: boolean;

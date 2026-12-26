@@ -3,6 +3,8 @@ import { S } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { ITEMS, LOOT } from '../data/items';
 import { VEL } from '../data/hlasy';
+import { DAR_MOC } from '../data/hlasy-moc';
+import type { Moc } from '../data/hlasy-moc';
 
 export interface Dava {
   /** [věc, kolik, po kolika dnech]; 'neco' = pokaždé něco jiného */ i?: [string, number, number];
@@ -10,7 +12,7 @@ export interface Dava {
   /** o kolik lidí víc se u hráče doma vejde */ luzka?: number;
   /** o kolik kilometrů dál slyší rádio doma */ dosah?: number;
 }
-const co = (id: string): Dava | undefined => VEL[id]?.dar[2];
+const co = (id: string): Dava | undefined => VEL[id]?.dar[2] || (id.startsWith('m:') ? DAR_MOC[id.split(':')[1] as Moc] : undefined);
 /** Jen to, co už doma stojí. */
 export const stoji = () => (S?.hl?.dary || []).filter(d => d.m && co(d.id));
 /** Kolik dělají všechny dohromady. */

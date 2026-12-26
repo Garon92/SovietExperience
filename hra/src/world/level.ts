@@ -262,7 +262,9 @@ export class Level {
     let e = dx - dz;
     const see = (v: number) => v === E_NONE || v === E_OPEN || v === E_WIN,
       tall = (X: number, Z: number) => this.in(X, Z) && this.solid[this.i(X, Z)] && !this.low[this.i(X, Z)];
-    while (x !== b[0] || z !== b[1]) {
+    // krok navíc by znamenal, že cíl neleží na dlaždici, a čára by ho nikdy netrefila
+    for (let n = dx + dz + 2; x !== b[0] || z !== b[1];) {
+      if (--n < 0) return false;
       const e2 = 2 * e,
         mx = e2 > -dz,
         mz = e2 < dx;

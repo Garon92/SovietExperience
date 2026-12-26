@@ -1,6 +1,7 @@
 // POZOR, PROZRAZUJE: malé hlasy. Drobná volání z obyčejných měst, skládají se za běhu a čtvrtina z nich je jinak, než zní.
 import type { Fx, Vol } from './events';
 import type { Druh, Lek } from './hlasy';
+import type { Moc } from './hlasy-moc';
 /** Předloha malého hlasu. Město, jméno a kraj dodá hra. {jm} = kdo volá, {muž|žena} podle něj, [muž|žena] podle hráče. */
 export interface Maly {
   id: string;
@@ -26,6 +27,7 @@ export interface Maly {
   /** jen jednou za hru */ jednou?: 1;
   w?: number;
   /** o kolik hůř než ve městě kolem */ neb?: number;
+  /** vede k něčemu, co hra už má (data/hlasy-moc.ts) */ moc?: Moc;
   /** čtvrtina hlasů dopadne jinak; kdo dobře poslouchá, ten to z věty pozná */ jinak?: Partial<Omit<Maly, 'id' | 'jinak'>>;
 }
 const V = (cs: string, ic: string, p: number, ok: Fx, no?: Fx, x: Partial<Vol> = {}): Vol => ({ cs, ic, p, ok, no, ...x });

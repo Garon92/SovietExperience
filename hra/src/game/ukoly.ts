@@ -94,7 +94,7 @@ export const vUkolech = {
   },
   byt(G: Hra, key: string) {
     for (const u of L())
-      if (u.key === key && !u.hot && u.mesto === S.city && u.k !== 'vzkaz') {
+      if (u.key === key && !u.hot && u.mesto === S.city && u.k !== 'vzkaz' && !u.hl) {
         if (u.k === 'najit') {
           const x = R();
           G.ui.toast(

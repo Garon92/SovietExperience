@@ -49,6 +49,7 @@ import {
   pocasi,
   maxHp,
   maxKg,
+  tihne,
   kg,
   it,
   save,
@@ -86,7 +87,7 @@ import { ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity
 import type { Crew } from '../core/state';
 import { rng, R, hash, clamp, lerp } from '../core/rng';
 import { Unit, wait, SPD } from './units';
-import { clovekTady, say, zapomenLidi, objednany, ulozRance } from './people';
+import { clovekTady, odesel, say, zapomenLidi, objednany, ulozRance } from './people';
 import { druhSem, pustDruha, ztrata, zmizi, druzinaPryc, druzinaSem, zaMnou, hojeni, lezi, pridejZdravi } from './parta';
 import { cvic } from './vyvoj';
 import { prapor, hlidejNormu } from './norma';
@@ -119,6 +120,8 @@ import { jeSidlo, sefCeka, sefUvod } from './sefove';
 import { hlavniZ } from './moc';
 import { plnovous } from './tvar';
 import { DOMY, bytyPatra, hloubka, jeByty, jeDum, obytny } from '../world/domy';
+import { tikObdobi } from './obdobi';
+import { tikLidi } from './osudy';
 import { postav, maDomov, prvni, jineObdobi, domov, jeDomov } from './svet';
 import { rozestav, smena } from './ulice';
 import { darPryc } from './kulisy';
@@ -133,7 +136,7 @@ import * as vliv from './vliv';
 import { silaD, tvrdost } from './sila';
 import { zajK } from './umeni';
 import { vidiK, dohledK, zizenK, teploK, smir, zareniK, blato } from './pravidla';
-import { obsad, oknoOcc, vDomku } from './obsazeni';
+import { obsad, oknoOcc, straze, vDomku } from './obsazeni';
 import { RAD_KDO } from '../data/spravci';
 /** Kde může ležet cihla nebo hrst součástek. */
 /** Kde je na první pohled vidět, že je plno. */
@@ -716,7 +719,7 @@ export class Game {
     if (STROMY.has(p.k)) this.view.skacej(p, this.me.px, this.me.pz, (x, z) => dopad(this, p.x, p.z, x, z));
     // co sem přišlo s hlasem nebo jako dárek, to příště stojí jinde nebo vůbec: pamatovat si číslo věci nemá smysl
     if (p.dar) darPryc(p.dar);
-    else if (!p.hl && !p.sta) (this.c.gone ||= {})[klicVeci(this.city, i)] = parez ? 2 : 1;
+    else if (!p.hl && !p.sta && !p.sez) (this.c.gone ||= {})[klicVeci(this.city, i)] = parez ? 2 : 1;
     if (this.base0) {
       const L = this.city.lvl;
       L.solid.set(this.base0[0]);
@@ -1292,7 +1295,7 @@ export class Game {
         const sef = jeSidlo(c, B, sec);
         F1(sef ? 'sef_' + c.kraj : 'domovnik', 'd');
         // pán kraje bez vlastní budovy sedí v nejvyšším bytě a není sám
-        if (sef) SEFOVE[c.kraj!].s.forEach((id, i) => F1(id, 's' + i, 'bloudi', undefined, 2));
+        if (sef) straze(c.kraj!).forEach((id, i) => F1(id, 's' + i, 'bloudi', undefined, 2));
       } else if (o === 'lide') {
         if (sm || ad) {
           const n = sm ? objednany('dl-' + sm.id, hash(k + sm.id), sm.kdo) : adresatN(this, k)!;
@@ -1302,7 +1305,7 @@ export class Game {
             n.line = 'Já nic nepodepsal' + (n.f ? 'a' : '') + '!';
           }
           if (!n.gone && !n.left && !c.met[n.id] && !c.dead[n.id]) this.npc(n, uLampy(), this.units, F.y);
-        } else if (!c.met[k]) {
+        } else if (!c.met[k] && !odesel(k)) {
           const n = clovekTady(k, hash(k + c.seed), r.ch(0.3));
           fl.name = n.cedule = prijmeni(n.name) || fl.name;
           this.npc(n, uLampy(), this.units, F.y);
@@ -2102,7 +2105,8 @@ export class Game {
     if (bl > 1.2) S.nrg = clamp(S.nrg - 0.04 * bl, 0, 100);
     if (!F) ctvrtTady(this as any);
     if (run) S.nrg = clamp(S.nrg - 0.035, 0, 100);
-    if (kg() > maxKg()) S.nrg = clamp(S.nrg - 0.12, 0, 100);
+    // čím víc nad mez, tím víc to bere sílu
+    if (kg() > maxKg()) S.nrg = clamp(S.nrg - Math.min(0.24, 0.02 + (kg() / maxKg() - 1) * 0.2), 0, 100);
     krokZvuk(this, u, run);
     if (!F && this.city.biome.snow > 0.3) this.print(u);
     krokV(this, u, run);
@@ -2314,7 +2318,7 @@ export class Game {
     }
     this.aside(p);
     this.goalAct = f;
-    this.me.run = run;
+    this.me.run = run && tihne(true) > tihne() * 1.1;
     this.me.spd = this.speed(run);
     this.me.goto(p);
     if (!p.length) {
@@ -2350,8 +2354,7 @@ export class Game {
     return !!F && d.kind === 'byt' && this.c.own.includes(fk(F.b.id, F.sec, F.f, d.flat));
   }
   speed(run: boolean) {
-    const over = kg() > maxKg();
-    return (this.floor ? 3.1 : 3.6) * (run && !over && S.nrg > 3 ? 1.65 : 1) * (over ? 0.6 : 1) * (S.boots || !this.floor ? 1 : 0.85);
+    return (this.floor ? 3.1 : 3.6) * tihne(run && S.nrg > 3) * (S.boots || !this.floor ? 1 : 0.85);
   }
   walk(x: number, z: number, run = false) {
     if (this.mode !== 'volno' || this.lock) return;
@@ -3185,6 +3188,8 @@ export class Game {
     tikVystava(this as any);
     tikMetro(this as any, dt);
     nadrazi(this, dt);
+    tikObdobi(this, dt);
+    tikLidi(this, dt);
     zvukSveta(this, dt);
     hlidejHlas(this as any, dt);
     if (!this.floor)

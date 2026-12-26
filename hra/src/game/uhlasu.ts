@@ -19,6 +19,7 @@ import { podoba } from './podoba';
 import { SPD, Unit } from './units';
 import { bylLek, smiLek, rozsvit, stin, zachvej, zhasinej } from './strach';
 import type { Kdo } from './rezie';
+import { volbyMoci } from './uhlasu-moc';
 
 type V = Velky & { maly?: Maly };
 const DEN = 1440;
@@ -174,14 +175,14 @@ function kolem(G: Hra, v: V, sp: { x: number; z: number }, r: ReturnType<typeof 
 /** Jak hlas zní; stejný popis dostane rádio i místo. */
 export const vlnaD = (v: V): VlnaD => ({
   id: v.id,
-  d: v.d,
+  d: v.d === 'moc' ? 'prosba' : v.d,
   kraj: v.kraj,
   lek: v.lek,
   hra: v.hra,
   kod: v.d === 'cisla' ? kodHlasu(v.id) : undefined,
   zena: v.maly?.zena != null ? !!v.maly.zena : v.kdo ? /[aá]$/.test(v.kdo[0].split(' ')[0]) : undefined,
   vek: v.kdo?.[1],
-  nal: v.d === 'prosba' ? -0.7 : v.d === 'nabidka' ? 0.4 : v.d === 'past' ? 0.6 : 0
+  nal: v.d === 'prosba' || v.d === 'moc' ? -0.7 : v.d === 'nabidka' ? 0.4 : v.d === 'past' ? 0.6 : 0
 });
 /** Kdo hraje, kdy zmlkl a co už hráč slyšel. Platí, dokud neodjede. */
 let U: { m: string; id: string; mlci: number; zdravil?: boolean; prvni?: boolean; r0: number } | null = null,
@@ -255,7 +256,7 @@ function pozdrav(G: Hra, v: V, zbran: boolean) {
   const u = G.street.find(q => q.id === uid(v.id) && q.st !== 'mrtvy');
   U!.zdravil = true;
   if (!u) return;
-  const L = (POZDRAVY[v.d] || POZDRAVY.jine).filter(x => !(u.npc?.f && /jsem/.test(x))),
+  const L = (POZDRAVY[v.d === 'moc' ? 'prosba' : v.d] || POZDRAVY.jine).filter(x => !(u.npc?.f && /jsem/.test(x))),
     [x, y, z] = u.head;
   // ať bublina nezakryje značku nad hlavou
   G.ui.float([x, y + 0.75, z], zbran ? 'Nestřílej!' : L[hash(v.id) % L.length], '#f0dca0');
@@ -688,7 +689,7 @@ export async function otevriHlas(G: Hra) {
   if (st === 'pozde') return void stopy(G, v);
   const u = G.street.find(q => q.id === uid(v.id) && q.st !== 'mrtvy'),
     zbran = h?.ver === 0 && !!u;
-  let o = v.o as Vol[];
+  let o = v.maly?.moc ? volbyMoci(G, v) : (v.o as Vol[]);
   if (zbran) o = o.map(strach);
   if (c.met[zn(v.id, 'pul')]) o = o.map(pulka);
   const k: Kdo = { c: u?.npc?.c, u, hlas: v.id, jde: kdoJde(v, u?.npc) };

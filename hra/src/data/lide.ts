@@ -655,6 +655,12 @@ export const PAMET: Record<string, string[]> = {
   pil: ['Hlava mě bolela dva dny!', 'Ještě kapku?'],
   dopis: ['Ten dopis čtu každý večer.', 'Náš pošťák! Pojď dál.'],
   zil: ['Mohl{o} jsi mě dorazit. A nic.', 'To jsi ty. Ještě mě bolí žebra.'],
+  videl: ['Viděl{|a} jsem, jak se hrabeš v cizím.', 'Oči mám dobré. Ruce máš rychlé.'],
+  videldat: ['Viděl{|a} jsem, jak se dělíš. To se nevidí.', 'Ty jsi [ten, co|ta, co] rozdává jídlo.'],
+  ubranil: ['Tu rvačku jsem viděl{|a} z okna. Díky za nás.', 'Od té rvačky je v ulici klid.'],
+  rozsvitil: ['To světlo je tvoje práce? Brečel{|a} jsem.', 'Zase vidím na knížku. Díky tobě.'],
+  pan: ['Už nikomu neplatím. To máme od tebe.', 'Prý je pryč. A prý kvůli tobě.'],
+  zabil: ['Vím, co se stalo v té ulici. A vím, kdo to byl.', 'Měl{|a} jsem někoho. Teď mám tebe před očima.'],
   slysel: ['Povídá se, že nejsi zl{ý}.', 'O tobě tu mluví celý barák.'],
   slyselz: ['O tobě jsem slyšel{|a}. Nic pěkného.', 'Prý ti nemám otvírat.']
 };

@@ -80,6 +80,7 @@ export class Unit {
     ceka?: number;
   };
   /** patří k hlasu z rádia */ hlas?: string;
+  /** známý mezi soupeři: id člověka */ znamy?: string;
   /** hlídač stojí na téhle věži */ vez?: Mach;
   constructor(
     public id: string,

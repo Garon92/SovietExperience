@@ -6,7 +6,7 @@ import { ITEMS } from '../data/items';
 import { lezi } from '../data/odkud';
 import { STAVBY } from '../data/vyroba';
 import type { Stavba as K } from '../data/vyroba';
-import { S, add, it, type Mach } from '../core/state';
+import { S, add, it, type Mach, type Ukol } from '../core/state';
 import { audio } from '../audio/audio';
 import { SCRAP, SPOTREBICE } from '../data/rules';
 import { fk, hk } from '../game/game';
@@ -159,6 +159,8 @@ function kNabytku(ui: Ui, i: string): Kam | null {
         const k = b.kind as string,
           byt = F.rooms[b.room!]?.flat;
         if (!SCRAP[k]?.some(n => n[0] === i) || !G.scrap(b)) return false;
+        // kam si hráč něco odložil, to se nerozebírá
+        if (G.c.odl?.includes(b.id) && nedobrana(G, b)) return false;
         // doma jen staré spotřebiče a co není skříň: do skříní se ukládá
         if (G.isStore(b)) return SPOTREBICE.has(k) || (!DOMA_NECHAT.has(k) && !G.lvl.boxes.includes(b));
         return (!byt || otevrene.has(byt)) && !G.units.some(u => u.npc && u.st !== 'mrtvy' && F.room(u.x, u.z)?.flat === byt);
@@ -408,7 +410,8 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
       b = G.lvl.boxes.filter(b => G.isStore(b) && !G.c.boxes[b.id]).sort((a, b) => dal(a) - dal(b))[0];
     return b ? pesky('search', 'Dojdeš k nejbližší skříni a podíváš se dovnitř.', () => void G.search(b)) : null;
   }
-  if (id === 'okno' || id === 'topeni') return jeDomov(G.c) ? sehnat || okno('hammer', 'Opravit', 'Domy, které jsou tvoje, a co chtějí.', () => ui.base('domy')) : domu;
+  if (id === 'okno' || id === 'topeni')
+    return jeDomov(G.c) ? sehnat || okno('hammer', 'Opravit', 'Domy, které jsou tvoje, a co chtějí.', () => ui.base('domy')) : domu;
   if (id === 'pristav' || id === 'ctvrt')
     return jeDomov(G.c) ? okno('jerab', 'Postavit', 'Vybereš dům a místo, kde bude stát.', () => stavetDum(ui, id === 'ctvrt')) : domu;
   if (/^(o|lidi)\d/.test(id)) return !jeDomov(G.c) ? domu : okno('people', 'Domov', 'Co chybí, aby přišli další lidé.', () => ui.base());
@@ -578,6 +581,12 @@ export function kamByt(ui: Ui, key?: string): Kam | null {
     );
   const en = G.city.entries.find(e => e.b === b && e.sec === s);
   return !en ? null : uVchodu(G, en) ? jdi('Vejdeš dovnitř.', () => ui.vejdi(en)) : jdi('Dojdeš ke vchodu.', () => keDverim(G, en));
+}
+/** Kam vede slib: k bytu, a co hráč slíbil hlasu z rádia, to do okna Moc nebo k sídlu pána. */
+export function kamSlib(ui: Ui, u: Ukol): Kam | null {
+  if (u.k === 'h_svetlo') return { ic: 'bulb', cs: 'Moc', t: 'Otevře okno Moc.', f: () => mocOkno(ui, 'mesto') };
+  if (u.k === 'h_pan') return ui.G.c.sef ? kamByt(ui, ui.G.c.sef + '/0/1') : null;
+  return kamByt(ui, u.key);
 }
 /** Nástěnka, kde se odevzdávají hotové lístky. */
 export function kamNastenka(ui: Ui): Kam | null {

@@ -114,7 +114,7 @@ function zhaslo(E: Estate, s: { x: number; z: number }) {
   if (posledni) rozdelej(E, posledni);
 }
 /** Zase zmizí, aniž by po sobě nechala stopu. */
-function vezmi(E: Estate, i: number) {
+export function vezmi(E: Estate, i: number) {
   const p = E.props[i],
     { x, z, w, h } = propBox(p),
     L = E.lvl;

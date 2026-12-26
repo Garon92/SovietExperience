@@ -7,6 +7,7 @@ import { S, cityS, temp, pocasi, obdobi, maxHp } from '../core/state';
 import { sezona } from '../world/sezona';
 import { mokro, svitani, zare } from './nebe';
 import { audio } from '../audio/audio';
+import { uder } from './obdobi';
 
 const NEKOURI = new Set(['plot', 'zed', 'pas', 'vyhybka', 'rozdvojka', 'podjezd', 'sklad', 'pole', 'brana', 'sloup']);
 let sT = 0;
@@ -139,6 +140,7 @@ export function zivot(G: Game, dt: number) {
     b = !G.floor && p.druh === 'dest' && p.sila > 0.68 && obdobi() !== 0 && temp() > 3 ? (p.sila - 0.55) / 0.45 : 0;
   if (b > 0 && (bT -= dt * b) < 0) {
     bT = 7 + Math.random() * 16;
+    if (Math.random() < 0.3 && uder(G)) return;
     e.blesk();
     const daleko = 0.25 + Math.random() * 2.4;
     hromy.push({ t: daleko, v: 1.05 - daleko * 0.28 });

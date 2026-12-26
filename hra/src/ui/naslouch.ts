@@ -44,6 +44,7 @@ export const NASCSS = `
 .nkc .nhl{display:grid;grid-template-columns:40px 1fr auto;gap:0 11px;align-items:center;padding:8px 12px 8px 9px}.nkc .nik{grid-row:1/3;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:22px;color:var(--t2);background:#0b0a08;box-shadow:inset 0 0 0 1px var(--l3)}.nkc b{font:400 16px/1.15 'Russo One';color:var(--t1);text-wrap:balance}
 .nkc .nin{grid-column:2/-1;display:flex;gap:4px 11px;flex-wrap:wrap;font:14px 'PT Mono';color:var(--t2);align-items:center;margin-top:3px}.nkc .nin em{font:400 14px 'Russo One';letter-spacing:.02em}.nkc .nin .z,.nkc .nin .nj{color:var(--zle);display:inline-flex;gap:5px;align-items:center}.nkc .nin .nj{color:var(--t3)}.nkc .nci{letter-spacing:.24em;color:var(--zar2);font-size:16px;background:#0b0a08;box-shadow:inset 0 0 0 1px var(--l3);border-radius:2px;padding:1px 3px 1px 8px}
 .nkc .nsg{display:flex;align-items:flex-end;gap:2.5px;height:15px}.nkc .nsg i{width:4px;border-radius:1px;background:#3d3a30}.nkc .nsg i.on{background:var(--zar)}
+.nkc.moc{background:linear-gradient(100deg,#2b1512eb,#17100deb 58%,#100c0ae6);box-shadow:inset 0 0 0 1px #6e3a2c,inset 3px 0 0 #d8563a}.nkc.moc .nik{color:#ffc9a8;background:radial-gradient(#3a1710,#120806);box-shadow:inset 0 0 0 1px #a04a33}
 .nkc.velky{background:linear-gradient(100deg,#33210deb,#1a130aeb 58%,#120e08e6);box-shadow:inset 0 0 0 1px #7d5a28,inset 3px 0 0 var(--zar),0 0 26px #ff9a3c12}.nkc.velky .nik{width:46px;height:46px;font-size:26px;color:var(--zar2);background:radial-gradient(#3a240c,#120c06);box-shadow:inset 0 0 0 1.5px #b07c33,0 0 16px #ffb4544d}.nkc.velky .nhl{grid-template-columns:46px 1fr auto;padding:11px 13px 10px 12px}.nkc.velky b{font-size:20px;color:#ffe5b2;text-shadow:0 0 16px #ff9a3c55}.nkc.velky b.dl{font-size:17px}
 .nkc .nvm{position:absolute;right:-20px;top:-16px;font-size:128px;color:#ffb454;opacity:.075;pointer-events:none;text-decoration:none;line-height:1}
 .nkc:hover{box-shadow:inset 0 0 0 1px #8c6a34}.nkc.velky:hover{box-shadow:inset 0 0 0 1px var(--zar),inset 3px 0 0 var(--zar),0 0 30px #ff9a3c2e}.nkc.on{box-shadow:inset 0 0 0 1.5px var(--zar),0 0 28px #ffb45430}.nkc.velky.on{box-shadow:inset 0 0 0 1.5px var(--zar),inset 4px 0 0 var(--zar),0 0 36px #ffb4544a}.nkc.pod{box-shadow:inset 0 0 0 1.5px var(--zar2)}
@@ -184,7 +185,7 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
         if (i[0] !== '@')
           return `<span ${T(ITEMS[i].cs, `Tohle si odtud můžeš přivézt${ITEMS[i].slot && mamQ(i) >= 0 ? ', a lepší, než máš' : ''}.`)}>${im(i)}</span>`;
         const [k, t] = i.slice(1).split(':');
-        return `<span ${T(t[0].toUpperCase() + t.slice(1), 'Tohle si odtud můžeš přivézt.')}>${ic(k)}</span>`;
+        return `<span ${T(t[0].toUpperCase() + t.slice(1), 'Tohle z toho budeš mít.')}>${ic(k)}</span>`;
       }).join(''),
     carky = (s: number) => {
       const k = s < 0.08 ? 0 : Math.ceil(clamp(s) * 4 - 0.01);
@@ -209,7 +210,7 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
         pot = w.trasa && !tady ? potkani(w) : null,
         ch = tady ? [] : chteji(h),
         cas = tady ? 'jsi tady' : `${jak(dnyH(h))} · ${k ? 'asi ' + cz(Math.round(km / 50) * 50) : cz(km)} km`;
-      return `<div class="nkc ${w.maly ? '' : 'velky'} ${na ? 'on' : ''}" data-h="${h.id}">${w.maly ? '' : `<u class="nvm">${ic(w.ic)}</u>`}<div class="nhl"><i class="nik" ${T(
+      return `<div class="nkc ${w.maly ? (w.maly.moc ? 'moc' : '') : 'velky'} ${na ? 'on' : ''}" data-h="${h.id}">${w.maly ? '' : `<u class="nvm">${ic(w.ic)}</u>`}<div class="nhl"><i class="nik" ${T(
         D.cs[0].toUpperCase() + D.cs.slice(1),
         D.t
       )}>${ic(w.ic)}</i><b ${w.cs.length > 17 ? 'class="dl"' : ''}>${w.cs}</b>${na || !(w.vez.length || ch.length) ? carky(sigH(h)) : `<div class="nvz">${ch.length ? chtejiHtml(ch.slice(0, 1), true) + '<i class="nsi"></i>' : ''}${vez(w.vez.slice(0, ch.length ? 2 : 3))}</div>`}<div class="nin"><em class="slo ${s}" ${T(

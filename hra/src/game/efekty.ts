@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Game } from './game';
 import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
+import { zahod } from '../render/uklid';
 import type { Unit } from './units';
 let TEX: THREE.Texture | null = null;
 const chuchvalec = () => {
@@ -126,19 +127,19 @@ export class Efekty {
     this.plany.set(u, o);
   }
   zrusPlan(u: Unit) {
-    this.plany.get(u)?.removeFromParent();
+    zahod(this.plany.get(u));
     this.plany.delete(u);
   }
   /** Konec kola: kouř řídne, oheň dohořívá. */
   kolo() {
     for (const o of [...this.kourim])
       if (--o.kol <= 0) {
-        o.g.removeFromParent();
+        zahod(o.g);
         this.kourim.splice(this.kourim.indexOf(o), 1);
       }
     for (const o of [...this.hori])
       if (--o.kol <= 0) {
-        o.g.removeFromParent();
+        zahod(o.g);
         this.G.e.lamps = this.G.e.lamps.filter(l => l !== o.L);
         this.hori.splice(this.hori.indexOf(o), 1);
       }
@@ -153,7 +154,7 @@ export class Efekty {
     for (const o of this.plany.values()) ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.25 * Math.sin(t * 6);
   }
   konec() {
-    for (const o of [...this.kourim, ...this.hori]) o.g.removeFromParent();
+    for (const o of [...this.kourim, ...this.hori]) zahod(o.g);
     const L = new Set(this.hori.map(o => o.L));
     this.G.e.lamps = this.G.e.lamps.filter(l => !L.has(l));
     this.kourim = [];

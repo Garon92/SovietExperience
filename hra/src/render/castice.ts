@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Engine } from './engine';
 import { FL, FOG_LAMPS } from './volum';
 
-export type Cast = 'dech' | 'kour' | 'jiskra' | 'snih' | 'prach' | 'voda' | 'para' | 'krev' | 'zrno' | 'dym';
+export type Cast = 'dech' | 'kour' | 'jiskra' | 'snih' | 'prach' | 'voda' | 'para' | 'krev' | 'zrno' | 'dym' | 'list';
 interface C {
   k: Cast;
   x: number;
@@ -30,6 +30,8 @@ const D: Record<Cast, [THREE.Color, number, number, number, number, number, numb
   krev: [new THREE.Color(0.3, 0.025, 0.018), 1, 0.11, 0.07, 6.2, 0.5, 0],
   // televizní zrnění z obyvatel, kteří nejsou tak docela lidé
   zrno: [new THREE.Color(0.55, 0.78, 1), 0.9, 0.05, 0.04, 0.4, 2.4, 1],
+  // listí na podzim
+  list: [new THREE.Color(0.5, 0.24, 0.05), 0.95, 0.1, 0.09, 0.62, 0.9, 0],
   // prachový dým z hlavně
   dym: [new THREE.Color(0.5, 0.5, 0.49), 0.6, 0.16, 1.1, -0.3, 1.9, 0]
 };

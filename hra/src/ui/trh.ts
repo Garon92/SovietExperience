@@ -7,7 +7,7 @@ import { doDni } from '../core/rod';
 import { misto, obecM } from '../data/mista';
 import type { Ui } from './ui';
 import { S, St, it, cityS, dayN, kg, maxKg, val, um, clamp, take, jeZam, nosit } from '../core/state';
-import { ic, im, itm, zamek, el, dni } from './kit';
+import { ic, im, itm, zamek, el, dni, score } from './kit';
 import { trhZavren, nakupV } from '../game/vliv';
 import { audio } from '../audio/audio';
 import { ITEMS } from '../data/items';
@@ -162,6 +162,14 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       itm(s, k, jeZam(s) ? 'no' : '', zamek(s) + `<i class="hdn">${c < 10 ? c.toFixed(1).replace('.', ',') : Math.round(c)}</i>`),
     /** Cennosti, které hráč nezamkl ani je nechce nosit: ty jdou prodat naráz. */
     cennosti = () => V.filter(q => it(q.s).cat === 'cennost' && !jeZam(q.s) && !q.s.jm && !nosit(q.s.i)),
+    /** Výbava slabší než ta, co má hráč na sobě. Zamčenou, pojmenovanou a tu, kterou chce nosit, nechá být. */
+    slabsi = () =>
+      V.filter(({ s }) => {
+        const m = it(s).slot;
+        if (!m || jeZam(s) || s.jm || nosit(s.i)) return false;
+        const ma = m === 'zbran' ? [S.eq.zbran, S.eq.zbran2] : [S.eq[m]];
+        return ma.every(x => !!x && score(x) >= score(s));
+      }),
     /** Všechno, co jde prodat, z batohu, skladu i z aut. */
     prodejna = (jde: (s: St) => boolean, cena: (s: St) => number, hromadne: boolean) => {
       V = [];
@@ -176,10 +184,15 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
           })
           .join(''),
         C = hromadne ? cennosti() : [],
+        B = hromadne ? slabsi() : [],
         p = zpet[zpet.length - 1];
       return `<div class="vkh"><span class="mono">klik: jeden kus · Shift + klik: všechny</span>${p ? `<button class="bt" data-zpet ${T('Vzít zpátky', it(p.s).cs + (p.s.n > 1 ? ' ×' + p.s.n : '') + ' za stejné peníze.')}>${ic('undo')}−${cz(p.c)}</button>` : ''}${
         C.length
           ? `<button class="bt" data-cen ${T('Prodat cennosti', 'Všechno, co se jinak nehodí. Zamčené věci nechá být.')}>${ic('coin')}Cennosti +${cz(C.reduce((a, q) => a + cena(q.s), 0))}</button>`
+          : ''
+      }${
+        B.length
+          ? `<button class="bt" data-sla ${T('Prodat slabší výbavu', 'Zbraně a oblečení horší, než co máš na sobě. Zamčené a pojmenované věci nechá být.', [['kusů', B.reduce((a, q) => a + q.s.n, 0)]] as any)}>${ic('armor')}Slabší výbava +${cz(B.reduce((a, q) => a + cena(q.s), 0))}</button>`
           : ''
       }</div>${L || '<p class="mono" style="color:var(--t2)">Nic, co by chtěli.</p>'}`;
     };
@@ -374,8 +387,8 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       prodej(v, ev.shiftKey ? v.s.n : 1);
       return draw();
     }
-    if (q('[data-cen]')) {
-      const C = cennosti();
+    if (q('[data-cen]') || q('[data-sla]')) {
+      const C = q('[data-sla]') ? slabsi() : cennosti();
       let c = 0;
       for (const v of C) c += prodej(v, v.s.n, true);
       ui.toast('+' + castka(c), 'coin', 2);

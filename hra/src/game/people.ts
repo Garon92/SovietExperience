@@ -1,4 +1,5 @@
 // Lidé na místě: kdo tu dneska stojí, co má v ranci a co si o věcech myslí při obchodu.
+import { obecM } from '../data/mista';
 import { jeZena } from '../data/jmena';
 import { rng, R, hash } from '../core/rng';
 import { S, St, Clovek, add, mk, val, mod, has, cityS, spend, take, it, krajS, dayN, hour } from '../core/state';
@@ -62,13 +63,20 @@ export const povaha = (c: Clovek): Trait =>
 /** Postaví člověka na místo. Stejné místo = stejný člověk, dokud neodejde; někdy se potká známý. */
 export function makeNpc(id: string, seed: number, trader = false, kraj = ''): Npc {
   const r = rng(seed),
-    kr = kraj || krajS().id,
-    cid = S.city + '/' + id;
+    kr = kraj || krajS().id;
+  let cid = S.city + '/' + id;
   let c = S.lide[cid];
+  // kdo tu stával, odešel nebo už nežije: na jeho místě je dneska někdo jiný
+  while (c && (c.mrtvy || obecM(c.mesto) !== obecM(S.city))) c = S.lide[(cid += '~')];
   if (!c && !trader && id[0] === 's') c = znami(r, id) as Clovek;
   c ||= novyClovek(cid, r, kr, { obchod: trader });
   return zClovek(id, c, seed, trader);
 }
+/** Obyvatel bytu, který se odstěhoval nebo už nežije. */
+export const odesel = (k: string) => {
+  const c = S.lide[S.city + '/' + k];
+  return !!c && (!!c.mrtvy || obecM(c.mesto) !== obecM(S.city));
+};
 /** Kdo je dnes na kterém místě: vrátí-li se tam hráč, najde stejného člověka se stejným zbožím a penězi. */
 const DNESNI = new Map<string, { d: number; n: Npc }>();
 export function clovekTady(id: string, seed: number, trader = false): Npc {
@@ -122,6 +130,8 @@ export function ulozRance() {
   for (const c of Object.values(S.lide)) if (c.dnes && c.dnes[0] !== d) delete c.dnes;
 }
 export function zClovek(id: string, c: Clovek, seed: number, trader = false): Npc {
+  // kdo si otevřel stánek, ten prodává, i když ho hráč zná z ulice
+  trader ||= !!c.kram;
   const r = rng(hash(seed + 'ranec' + dayN())),
     z = c.dnes?.[0] === dayN() ? c.dnes : null,
     n: Npc = {

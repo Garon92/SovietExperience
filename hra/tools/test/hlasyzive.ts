@@ -10,6 +10,11 @@ import { hl, pridejHlas, rad, vel, klicHlasu, hlasTady, vyberHlas } from '../../
 import { prilet, otevriHlas, hlidejHlas } from '../../src/game/uhlasu';
 import { prestup, dorazil } from '../../src/game/cestuj';
 import { domov } from '../../src/game/svet';
+import { volbyMoci } from '../../src/game/uhlasu-moc';
+import { naProblem, trafa } from '../../src/game/moc';
+import { HLAVNI } from '../../src/data/moc';
+import { CITIES } from '../../src/data/cities';
+import { kmM } from '../../src/game/doprava';
 const G = G0 as any,
   ui = ui0 as any,
   w = window as any,
@@ -110,7 +115,7 @@ async function jeden(id: string, vol: number) {
   await klid();
   if (h.kod) h.vi = h.kod;
   for (let krok = 0; krok < 4 && hlasTady()?.v.id === id; krok++) {
-    const o = v.o as any[],
+    const o = (v.maly?.moc ? volbyMoci(G, v) : v.o) as any[],
       volba = o.filter(x => x.ok?.hl || x.no?.hl)[vol % Math.max(1, o.filter(x => x.ok?.hl || x.no?.hl).length)] || o[0];
     for (const i of [...(volba.da || []).map((x: any) => x[0]), ...(volba.ma || [])]) if (!ITEMS[i]) vada(id + ': neznámá věc ' + i);
     for (const [i, n] of volba.da || []) add(S.inv, mk(i, n));
@@ -243,7 +248,9 @@ w.hlasyZkus = async (od: number, po: number, vol = 0, male = false) => {
         return O.length ? `m:${t.id}:${1000 + i * 13 + vol}:${O[i % O.length].id}:${vol % 2}` : '';
       }).filter(Boolean)
     : VSECHNY.map(v => v.id);
-  for (const id of L.slice(od, po))
+  // jen vyjmenované, když se zkouší znovu
+  const T = w.jenTy?.length ? L.filter(id => w.jenTy.includes(id)) : L.slice(od, po);
+  for (const id of T)
     try {
       await jeden(id, vol);
     } catch (e: any) {
@@ -261,4 +268,112 @@ w.hlasyZkus = async (od: number, po: number, vol = 0, male = false) => {
   void mistoHlasu;
   void vyberHlas;
   return JSON.stringify({ ...Z, ms: Math.round(Z.ms.reduce((a, b) => a + b, 0) / Math.max(1, Z.ms.length)) });
+};
+
+/** Hlasy, které vedou k moci: každý druh a každá volba jednou, v malém městě poblíž. */
+w.mocZkus = async (od = 0, po = 99) => {
+  SPD.sim = true;
+  const dom = S.city,
+    k = G.c.kraj,
+    M = CITIES.filter(c => c.id !== dom && c.id !== HLAVNI[k] && c.id !== 'moskva')
+      .sort((a, b) => kmM(dom, a.id) - kmM(dom, b.id))
+      .slice(0, 12),
+    Q: [string, string, number][] = [
+      ['potiz', 'krysy', 0],
+      ['potiz', 'fronta', 1],
+      ['potiz', 'zarovky', 2],
+      ['potiz', 'vypalne', 1],
+      ['svetlo', '0', 0],
+      ['svetlo', '0', 1],
+      ['dum', '0', 0],
+      ['dum', '0', 1],
+      ['pan', '0', 0],
+      ['pan', '0', 1],
+      ['pan', '0', 2]
+    ];
+  S.ukoly = [];
+  for (const [i, [d, j, vol]] of Q.entries()) {
+    if (i < od || i >= po) continue;
+    const m = d === 'pan' ? HLAVNI[k] : M[i].id,
+      id = `m:${d}:${100 + i}:${m}:${j}`;
+    await klid();
+    if (S.city === m) prestup(G, dom, S.t);
+    const H = hl();
+    H.L = H.L.filter(h => h.sl !== 2 && h.id !== id);
+    const h = pridejHlas(2, id);
+    if (!h) {
+      vada(id + ': neozval se');
+      continue;
+    }
+    const d0 = dayN(),
+      cas = S.t,
+      nov = prestup(G, m, cas);
+    dorazil(G, { km: 200, auto: null }, dom, d0, nov);
+    const v = vel(id)!,
+      sp = G.city.spots.find((s: any) => s.t === 'hlas');
+    if (!sp || !hlasTady()) {
+      vada(id + ': není místo');
+      continue;
+    }
+    if (!G.street.some((u: any) => u.hlas === id && u.side === 'npc')) vada(id + ': ten, kdo volal, tu nestojí');
+    if (d === 'potiz' && naProblem(m)?.id !== j) vada(id + ': okno Moc o potíži neví');
+    await klid();
+    const L = volbyMoci(G, v) as any[],
+      o = L[vol],
+      tr = trafa(m).ma,
+      su = S.ukoly!.length;
+    for (const x of L) for (const [q, n] of x.da || []) add(S.inv, mk(q, n));
+    S.rub += 900;
+    let jde = false;
+    for (let q = 0; q < 4 && !jde; q++) {
+      if (q) await klid();
+      void otevriHlas(G);
+      jde = await cekej(() => document.querySelector('.pri .o[data-v]'), 5000);
+    }
+    const e = document.querySelector('.pri') as HTMLElement;
+    if (!jde || !e) {
+      vada(id + ': okno se neotevřelo');
+      continue;
+    }
+    if (VADA.test(e.textContent || '')) vada(id + ': text ' + (e.textContent || '').slice(0, 160));
+    const b = [...e.querySelectorAll<HTMLElement>('.o[data-v]')].find(x => (x.textContent || '').includes(o.cs));
+    if (!b || b.dataset.off) {
+      vada(id + ': nejde vybrat ' + o.cs + ' ' + b?.textContent);
+      continue;
+    }
+    Z.texty.push(o.cs);
+    b.click();
+    await spi(40);
+    if (e.isConnected) {
+      if (VADA.test(e.textContent || '')) vada(id + ': výsledek ' + (e.textContent || '').slice(0, 200));
+      (e.querySelector('[data-e]') as HTMLElement)?.click();
+    }
+    if (d === 'potiz' && !vol) {
+      if (!(await cekej(() => G.mode === 'boj', 6000))) vada(id + ': boj nezačal');
+      else {
+        Z.boje++;
+        // výhra se tu jen předstírá: konec boje by to, co po ní přijde, zahodil
+        const f = G.poVyhre;
+        G.F.end('zkouška', true);
+        f?.();
+      }
+    }
+    await spi(700);
+    if (d === 'potiz' && o.p >= 100) {
+      if (hlasTady()?.v.id === id) vada(id + ': vyřešená potíž pořád volá');
+      if (trafa(m).ma <= tr) vada(id + ': město nespravilo trafostanici');
+    }
+    if (d !== 'potiz') {
+      const u = S.ukoly!.find(q => q.hl === id),
+        hned = d === 'dum' && !u;
+      if (!u && !hned) vada(id + ': slib se nezapsal');
+      if (hned && !Object.values(G.c.houses).some((q: any) => q.lide)) vada(id + ': vykoupení budovu nedalo');
+      if (S.ukoly!.length < su) vada(id + ': zmizel jiný slib');
+      ui.hud();
+      if (u && !document.querySelector('[data-li]')) vada(id + ': slib není v rohu vidět');
+    }
+    G.save();
+    Z.hotovo++;
+  }
+  return JSON.stringify(Z);
 };

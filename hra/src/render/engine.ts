@@ -537,14 +537,15 @@ export class Engine {
   }
   private drzim = new WeakSet<object>();
   private drzimN = 0;
-  /** Přeložené shadery zůstávají: jinak by je odchod z města zahodil a každý příjezd překládal znovu. Různých je jen pár desítek. */
+  /** Přeložené shadery zůstávají: jinak by je odchod z města zahodil a každý příjezd překládal znovu. Různých je jen pár desítek.
+   *  Kdo má shader celý vlastní (klíč začíná číslem), dostává s každým novým kusem nový: ten se nedrží, jinak by přibývaly bez konce. */
   private drzPreklady() {
     const P = this.r.info.programs;
     if (!P || P.length === this.drzimN) return;
     for (const p of P as any[])
       if (!this.drzim.has(p)) {
         this.drzim.add(p);
-        p.usedTimes++;
+        if (!/^\d+,\d+,/.test(p.cacheKey)) p.usedTimes++;
       }
     this.drzimN = P.length;
   }

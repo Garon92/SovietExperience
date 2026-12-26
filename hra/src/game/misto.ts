@@ -6,6 +6,8 @@ import type { Unit } from './units';
 import { autaTu } from './obchod';
 import { otevriHlas } from './uhlasu';
 import { pohNaPlanu } from './pohlednice';
+import { kolikJe, odlozeno } from './odlozene';
+import { jmenoDomu } from '../world/domy';
 export interface Misto {
   id: string;
   cs: string;
@@ -26,6 +28,22 @@ export function mista(G: Hra): Misto[] {
   for (const s of C.spots)
     if ((s as any).cs) o.push({ id: s.t, cs: (s as any).cs, ic: (s as any).ic || 'eye', p: [s.x, s.z], t: (s as any).tx || '' });
   for (const q of pohNaPlanu(G)) o.push({ id: 'poh' + q.p.id, cs: q.p.cs, ic: 'foto', p: [q.x, q.z], t: 'Máš odtud pohlednici.' });
+  odlozeno(G.c).forEach((q, i) => {
+    const en = q.dum && C.entries.find(e => e.b === q.dum![0] && e.sec === q.dum![1]),
+      p = q.p || en?.out,
+      f = q.patro ? +q.patro.split('/')[2] : 0;
+    if (p)
+      o.push({
+        id: 'odl' + i,
+        cs: 'Odložené věci',
+        ic: 'crate',
+        p: [p[0], p[1]],
+        t:
+          kolikJe(q.L) +
+          '. ' +
+          (q.dum ? `${jmenoDomu(C.blds[q.dum[0]], q.dum[1])}, ${f < 0 ? 'sklep' : f ? f + 1 + '. podlaží' : 'přízemí'}.` : 'Leží na ulici.')
+      });
+  });
   return o;
 }
 /** Už hráč ten dům aspoň z jedné strany viděl? Neznámé domy jsou na plánu jen půdorys. */

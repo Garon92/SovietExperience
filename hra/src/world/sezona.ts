@@ -10,8 +10,10 @@ export interface Sezona {
   /** je voda zamrzlá, že unese člověka */ led: boolean;
 }
 export const SEZ: Sezona = { obd: 0, rost: 0, snih: 1, list: 0, barvy: ['#4d6331'], led: true };
+/** Ve městě, kde hráč je, rozhoduje podnebí města, ne průměr kraje. Doplní ho hra. */
+export const podneb = { f: null as null | ((kraj: string, obd: number) => number | undefined) };
 export function sezona(kraj: string, obd: number): Sezona {
-  const t = KRAJ[kraj]?.mraz[obd] ?? -11;
+  const t = podneb.f?.(kraj, obd) ?? KRAJ[kraj]?.mraz[obd] ?? -11;
   const list =
     obd === 2
       ? clamp((t + 1) / 9, 0, 1)

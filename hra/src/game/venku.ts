@@ -16,6 +16,7 @@ import { vyber, povest } from './rezie';
 import { objevU } from './cestuj';
 import { sezona } from '../world/sezona';
 import { odkud, studio } from './vysilani';
+import { nalezU } from './obdobi';
 /** Zkouška: šance 0–1. */
 const hod = (p: number, k: string) => kostka(Math.round(p * 100), k).ok;
 type Vysl = {
@@ -46,7 +47,28 @@ interface VecV {
   /** jen otevře okno: netrvá to a nejde to vyčerpat */ hned?: (G: Hra) => void;
 }
 /** Co se s věcí dá dělat právě teď. */
-export const delat = (p: Put): VecV | undefined => VENKU_D[p.k]?.jinak?.(p) || VENKU_D[p.k];
+export const delat = (p: Put): VecV | undefined => (p.sez ? sezonni(p) : VENKU_D[p.k]?.jinak?.(p) || VENKU_D[p.k]);
+/** Co ve městě nechalo roční období: jde to jednou a příští týden už to tu není. */
+function sezonni(p: Put): VecV | undefined {
+  const n = nalezU(p);
+  return (
+    n && {
+      cs: n.cs,
+      ic: n.ic,
+      t: n.t,
+      min: n.min,
+      dny: 0,
+      dela: n.dela,
+      f: () => {
+        const dej = n.dej.map(([i, a, b]) => [i, R.int(a, b)] as [string, number]);
+        // jednou za čas i něco, kvůli čemu stojí za to je hledat
+        if (n.vz && R.ch(0.34)) dej.push([R.pick(n.vz), 1]);
+        stat('sezonni');
+        return { t: n.po, dej, xp: 16, food: n.food, water: n.water, warm: n.warm, nrg: n.nrg };
+      }
+    }
+  );
+}
 /** Ohřát se jde jen tomu, komu je zima. */
 const jeZima = () => S.warm < 97;
 /** Vyhaslé ohniště: poleno a zápalka, a je kolem čeho sedět. */
@@ -772,9 +794,9 @@ function tipSloup(G: Hra) {
   G.ui.toast(t ? 'Na plakátu: ' + t[0].toLowerCase() + t.slice(1) : 'Jen staré sliby', t ? 'crate' : 'dopis', t ? 1 : 0);
   G.ui.hud();
 }
-const klic = (i: number) => 'v:' + i;
+const klic = (i: number, p?: Put) => (p?.sez ? 's:' + p.sez : 'v:' + i);
 /** Kdy půjde věc znovu: v zápisu města je den, od kterého je hotová. */
-const hotovo = (i: number) => (cityS().venku ||= {})[klic(i)] ?? 0;
+const hotovo = (i: number, p?: Put) => (cityS().venku ||= {})[klic(i, p)] ?? 0;
 export interface VenkuZn {
   i: number;
   p: Put;
@@ -789,7 +811,7 @@ export function okolo(G: Hra, r = 7): VenkuZn[] {
     // hrob má vlastní okénko: svíčka, nebo lopata
     if (!d || p.off || p.broken || (p.k as string) === 'hrob' || Math.abs(p.x - m.px) > r + 3 || Math.abs(p.z - m.pz) > r + 3) return;
     if (p.k === 'raketa' && (PROPS[p.k] as any).h < 1) return;
-    if ((d.dosah && m.moving) || hotovo(i) > S.t || d.kdy?.(G, p) === false) return;
+    if ((d.dosah && m.moving) || hotovo(i, p) > S.t || d.kdy?.(G, p) === false) return;
     if (Math.hypot(p.x - m.px, p.z - m.pz) - Math.max(PROPS[p.k].w, PROPS[p.k].d) / 2 < (d.dosah ?? r)) o.push({ i, p, d });
   });
   // stromy až za vším ostatním, a jen dva
@@ -864,7 +886,7 @@ export async function pouzijVenku(G: Hra, i: number) {
   G.me.play('idle');
   if (ok === false) return;
   const v = d.f(G, p) || {};
-  (cityS().venku ||= {})[klic(i)] = d.dny ? S.t + d.dny * 1440 : 1e9;
+  (cityS().venku ||= {})[klic(i, p)] = d.dny ? S.t + d.dny * 1440 : 1e9;
   stat('venku');
   G.pass(d.min + (v.min || 0));
   for (const [k, n] of v.dej || []) {

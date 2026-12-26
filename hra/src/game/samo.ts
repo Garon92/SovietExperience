@@ -73,7 +73,7 @@ async function krok(F: Fight) {
     let ch = F.chance(u),
       k = 1;
     if (!ch && !zdalky) {
-      const p = G.lvl.path([me.x, me.z], [u.x, u.z], { boj: true, busy: F.occ, shut: true });
+      const p = F.cesta([u.x, u.z], true);
       if (!p) continue;
       k = p.length + cena <= F.ap ? 0.7 : 0.3 / (1 + p.length / 12);
       ch = 70;

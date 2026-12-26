@@ -10,7 +10,7 @@ import {
   stat,
   cityS,
   kg,
-  maxKg,
+  tihne,
   clamp,
   obdobi,
   maxHp,
@@ -23,6 +23,7 @@ import {
   sviti
 } from '../core/state';
 import { palivoV, cestaV, mrazMotoru, nemocV, trhZavren } from './vliv';
+import { mrazM } from '../data/podnebi';
 import { KRAJ } from '../data/kraje';
 import { dejUc } from './ucinky';
 import { R, rng, hash } from '../core/rng';
@@ -273,7 +274,7 @@ const ks = (n: number) => (n > 0 ? '+' : '−') + Math.abs(Math.round(n * 100)) 
 export function stavCest(a: string, b: string): 'snih' | 'bahno' | 'sucho' | 'led' {
   const K = [krajM(a), krajM(b)],
     o = obdobi(),
-    t = (K[0].mraz[o] + K[1].mraz[o]) / 2;
+    t = (mrazM(a)[o] + mrazM(b)[o]) / 2;
   // v zimě se jezdí po zamrzlých řekách: Volha, Ob, Lena
   if (t < -2) return K.some(k => ['povolzi', 'zsibir', 'jakut'].includes(k.id)) && o === 0 ? 'led' : 'snih';
   if (o === 1 && t < 13) return 'bahno';
@@ -321,7 +322,7 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
       v *= ly ? krat(1.45, 'lyže') : st === 'snih' ? krat(um('rizSnih') ? 1 : 0.8, 'sníh') : st === 'bahno' ? krat(0.85, 'bahno') : 1;
       if (poRuce('kompas')) v *= krat(1.12, 'kompas');
       if (S.eq.nohy?.i === 'holinky' && st === 'bahno') v *= krat(1.15, 'holínky');
-      if (kg() > maxKg()) v *= krat(0.6, 'těžký batoh');
+      v *= krat(tihne(), 'těžký batoh');
     } else {
       const pluh = auto!.up.includes('pluh') || um('rizSnih');
       if (st === 'snih' && !(pluh && d.snih < 1)) v *= krat(d.snih, 'sníh');
@@ -394,7 +395,7 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
     jidlo = Math.ceil(den * 2 * lidi * (1 + mod('eat') / 100) * (um('varCesta') ? 0.5 : 1) * (poRuce('udice') ? 0.8 : 1) * tajga - 0.35),
     mam = [...S.inv, ...S.store, ...(auto?.nak || [])].filter(s => it(s).food).reduce((a, s) => a + s.n, 0);
   // zima: nejhorší konec, noc a vítr, proti tomu oblečení a auto
-  const m0 = Math.min(K[0].mraz[o], K[1].mraz[o]) - (den > 0.6 ? 7 : 3) - (o === 0 && hacek('mraz') ? 8 : 0) - tuzsi(),
+  const m0 = Math.min(mrazM(od)[o], mrazM(kam)[o]) - (den > 0.6 ? 7 : 3) - (o === 0 && hacek('mraz') ? 8 : 0) - tuzsi(),
     mraz = Math.round(m0 < 16 ? 16 - (16 - m0) * mrazV() : m0),
     topi = d ? d.teplo + (auto!.up.includes('kamna') ? 14 : 0) : (poRuce('spacak') ? 9 : 0) + (poRuce('varic') ? 6 : 0) + (poRuce('zapalky') ? 5 : 0),
     zima = Math.max(0, Math.round(16 - mraz - mod('heat') - topi));

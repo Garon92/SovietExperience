@@ -1,7 +1,7 @@
 // Adresy: kam jít a proč je který byt označený. Čerpá z toho mapa, dveře, šipky, seznam úkolů i zápisník, ať všude stojí totéž.
 import { kdeZije } from './ulice';
 import type { Hra } from './base';
-import { S, Job, Ukol, Clovek, kg, maxKg } from '../core/state';
+import { S, Job, Ukol, Clovek, tihne } from '../core/state';
 import { hash } from '../core/rng';
 import { flatNo } from '../world/interior';
 import { jmenoDomu, jmenoPatra, obytny } from '../world/domy';
@@ -28,7 +28,7 @@ export function adresa(G: Game, k: string, byt = true): string {
 /** Kolik minut stojí jeden krok venku. */
 export const MIN_KROK = 0.42;
 /** Kolikrát rychleji, než se jde, se dostane tam, kam hráč klepne z dálky: běží, dokud má sílu a není přetížený. */
-const poklus = () => (kg() > maxKg() ? 0.6 : S.nrg > 3 ? 1.65 : 1);
+const poklus = () => tihne(S.nrg > 3);
 /** Kolik minut stojí jedno pole vzdušnou čarou, když se klepne na šipku. */
 export const minPole = () => 0.48 / poklus();
 /** Jak dlouho se na adresu jde pěšky (minuty); kdo je v domě, počítá se mu to od vchodu. */
@@ -93,11 +93,19 @@ export function tipJob(G: Hra, j: Job): string {
   const kv = [kde, j.od ? 'napsal=' + j.od : '', j.mal ? 've městě chybí=platí víc=1' : ''].filter(Boolean).join(';');
   return `${G.jobName(j)}|${co}|${kv}|Klik: všechny úkoly.`;
 }
+/** Co udělat se slibem z rádia. */
+const CO_SLIB: Record<string, string> = {
+  h_svetlo: 'Oprav trafostanice, přiveď proud a zvedni vypínač v okně Moc.',
+  h_dum: 'Poraz toho, kdo tu budovu drží. Pak je tvoje.',
+  h_pan: 'Najdi ho v sídle. Boj, peníze, nebo slovo.'
+};
 export function tipUkol(G: Hra, u: Ukol): string {
+  if (u.hl)
+    return `${ukolCs(u)}|${CO_SLIB[u.k] || ''}|${u.key ? 'kde=' + adresa(G, u.key, false) : ''}|Slíbil${S.zena ? 'a' : ''} jsi to. Nespěchá to.`;
   const od = u.kdo && S.lide[u.kdo]?.name;
   return `${ukolCs(u)}|${u.k === 'vzkaz' ? 'Dej ho do ruky.' : u.k === 'najit' ? 'Prohledej ten byt.' : 'Slíbil' + (S.zena ? 'a' : '') + ' jsi to.'}|${[od ? 'slib pro=' + od : '', u.kde ? 'kde=' + u.kde : ''].filter(Boolean).join(';')}|Klik: všechny úkoly.`;
 }
-export type CilT = 'dopis' | 'hledat' | 'oprav' | 'dluh' | 'tip' | 'veci' | 'sef';
+export type CilT = 'dopis' | 'hledat' | 'oprav' | 'dluh' | 'tip' | 'veci' | 'sef' | 'uvnitr';
 export interface Cil {
   k: string;
   t: CilT;
@@ -112,7 +120,8 @@ export const CIL_CS: Record<CilT, string> = {
   dluh: 'dluh',
   tip: 'tip',
   veci: 'tvoje věci',
-  sef: 'pán kraje'
+  sef: 'pán kraje',
+  uvnitr: 'zavření'
 };
 /** Druhy tipů: co na adrese má být a z čeho se to vylosuje. */
 export const TIPY: Record<string, [string, string]> = {
@@ -135,7 +144,8 @@ export function cile(G: Hra): Cil[] {
     if (j.on && j.k === 'byt' && !j.h) dej(j.key, j.i === 'dopis' ? 'dopis' : 'hledat', j.i === 'dopis' ? 'dopis' : 'search', G.jobName(j));
   for (const j of c.board || []) if (j.on && j.k === 'oprav' && !c.houses[j.key!]?.vytah) dej(j.key + '/0/0', 'oprav', 'up', 'Oprav tu výtah');
   for (const u of S.ukoly || [])
-    if (u.key && !u.hot && u.mesto === S.city) dej(u.key, u.k === 'vzkaz' ? 'dopis' : 'hledat', u.k === 'vzkaz' ? 'dopis' : 'search', ukolCs(u));
+    if (u.key && u.hl && u.mesto === S.city) dej(u.key, 'uvnitr', u.ic, ukolCs(u));
+    else if (u.key && !u.hot && u.mesto === S.city) dej(u.key, u.k === 'vzkaz' ? 'dopis' : 'hledat', u.k === 'vzkaz' ? 'dopis' : 'search', ukolCs(u));
   for (const s of S.smenky || []) if (s.mesto === S.city) dej(s.key, 'dluh', 'coin', `Dluží ti ${Math.round(s.kolik)} ₽: ${s.kdo}`);
   for (const t of c.tips)
     if (!ma.has(t.key)) {

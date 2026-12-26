@@ -212,9 +212,9 @@ export class Panels {
       .join('')}</div>`;
   }
   // ——— batoh a postava ———
-  /** Batoh; `auto` = které auto má být vedle něj. */
-  bag(auto?: string) {
-    batohOkno(this as any, auto);
+  /** Batoh; `auto` = které auto má být vedle něj, `skrin` = do čeho se odkládá. */
+  bag(auto?: string, skrin?: { id: string; cs: string }) {
+    batohOkno(this as any, auto, skrin);
   }
   equip(s: St, from: St[]) {
     const d = it(s);

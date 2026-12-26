@@ -242,6 +242,15 @@ export class Ukazatel {
       n = u.npc,
       q = u.crew;
     if (G.mode === 'boj' && u.side === 'zly') return this.ui.tip.sance(u);
+    const krok = G.mode === 'boj' && G.F?.my && !G.F.busy && G.F.partak(u.x, u.z) ? G.F.reach.get(u.x + ',' + u.z) : 0;
+    if (krok)
+      return {
+        ic: ic('boots'),
+        h: u.name || q?.name || '',
+        p: `${Math.round(krok * 10) / 10} akce`.replace('.', ','),
+        r: [['životy', `${Math.max(0, Math.ceil(u.hp))} / ${u.max}`]],
+        d: 'Klik: prohodíte si místo.'
+      };
     if (u.side === 'zly' && f) {
       const [t, k] = hrozba(u);
       return {

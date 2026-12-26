@@ -3,6 +3,7 @@ import { byty as bytyOsudu, osudDomu } from './osud';
 import { zvonek } from '../data/jmena';
 import * as THREE from 'three';
 import { GB, Odlitek } from '../render/geo';
+import { pust } from '../render/uklid';
 import { wmat, WMat } from '../render/materials';
 import { rng, Rng, hash, lerp } from '../core/rng';
 import { Bld, FH } from './panelak';
@@ -657,7 +658,8 @@ export class Floor {
   /** Zařízení místnosti v nových budovách. */
   private zarid(R: Room): boolean {
     const f =
-      (this.b.vez != null && /^v_/.test(R.type) ? zaridVez : /^m_/.test(R.type) ? zaridMetro : ZARIZENI[R.type]) || (jeByty(this.b) || jeDum(this.b) ? undefined : DOPLNKY[R.type]);
+      (this.b.vez != null && /^v_/.test(R.type) ? zaridVez : /^m_/.test(R.type) ? zaridMetro : ZARIZENI[R.type]) ||
+      (jeByty(this.b) || jeDum(this.b) ? undefined : DOPLNKY[R.type]);
     if (!f) return false;
     const r = this.r,
       sv = r.ch(this.f < 0 ? 0.7 : 0.45),
@@ -1448,7 +1450,8 @@ export class Floor {
     }
     const ex = (x: number, z: number) => this.exit?.some(p => p[0] === x && p[1] === z);
     for (let x = L.ox; x < L.ox + L.w && !metro; x++) if (this.side || !ex(x, L.oz + L.h - 1)) wall(out, undefined, x, L.oz + L.h, 'N', E_WALL, true);
-    for (let z = L.oz; z < L.oz + L.h && !metro; z++) if (!this.side || !ex(L.ox + L.w - 1, z)) wall(out, undefined, L.ox + L.w, z, 'W', E_WALL, true);
+    for (let z = L.oz; z < L.oz + L.h && !metro; z++)
+      if (!this.side || !ex(L.ox + L.w - 1, z)) wall(out, undefined, L.ox + L.w, z, 'W', E_WALL, true);
     // schodiště
     if (this.rooms.some(q => q.type === 'schody')) {
       const fl = (p: { tiles: P2[] } | undefined, dy: number) => {
@@ -1679,8 +1682,6 @@ export class Floor {
   }
   dispose() {
     this.root.removeFromParent();
-    this.root.traverse((o: any) => o.geometry?.dispose());
-    for (const p of this.pr) for (const m of p) (m?.material as THREE.Material | undefined)?.dispose();
-    [...this.mr, ...this.mw].forEach(m => m.dispose());
+    pust('dum', this.root);
   }
 }

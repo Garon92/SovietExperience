@@ -2,7 +2,7 @@
 import type { Fx, Vol } from './events';
 import type { Dava } from '../game/dary';
 /** Každý druh se jinak poslouchá, jinak hledá a jinak končí. */
-export type Druh = 'prosba' | 'nabidka' | 'nahravka' | 'past' | 'souper' | 'pisnicka' | 'cisla' | 'ticho' | 'cesta';
+export type Druh = 'prosba' | 'nabidka' | 'nahravka' | 'past' | 'souper' | 'pisnicka' | 'cisla' | 'ticho' | 'cesta' | 'moc';
 export const DRUHYH: Record<Druh, { cs: string; ic: string; t: string }> = {
   prosba: { cs: 'prosba', ic: 'prosba', t: 'Někdo něco potřebuje. Vezmi to s sebou, na místě to neseženeš.' },
   nabidka: { cs: 'nabídka', ic: 'trade', t: 'Vymění věc, kterou nikdo jiný nemá.' },
@@ -12,6 +12,7 @@ export const DRUHYH: Record<Druh, { cs: string; ic: string; t: string }> = {
   pisnicka: { cs: 'písnička', ic: 'music', t: 'Neví se odkud. Každé město, ze kterého ji posloucháš, kruh zmenší.' },
   cisla: { cs: 'čísla', ic: 'klavesy', t: 'Spočítej pípání. Číslo se bude hodit u dveří.' },
   ticho: { cs: 'ticho', ic: 'mute', t: 'Stanice přestala vysílat. Bez opravy se neozve.' },
+  moc: { cs: 'město', ic: 'crown', t: 'Kdo městu pomůže, tomu město pomůže k moci.' },
   cesta: { cs: 'na cestě', ic: 'train', t: 'Neustále se hýbe. Počkej na něj ve městě, kterým pojede.' }
 };
 /** Drobné leknutí u smyček: co se stane, když jsi skoro u ní. */

@@ -97,6 +97,8 @@ import { PRISCSS } from './ui/pristav';
 import { POHCSS, klavesaV } from './ui/pohlednice';
 import { VYSCSS } from './ui/moskva-vystava';
 import * as POH from './game/pohlednice';
+import * as OBD from './game/obdobi';
+import * as OSU from './game/osudy';
 import * as PR from './game/pristav';
 import * as OB from './game/obyvatele';
 import * as OS from './game/osady';
@@ -260,7 +262,9 @@ ui.G = G;
     OBCH,
     VYPR,
     MOS: { ...MOS, ...MOSU, ...MOSV, ...MOSO, ...MOSM, ...MOST, ...MOSP, misto0: () => misto(MOS.domovM())!.cs },
-    POH
+    POH,
+    OBD,
+    OSU
   },
   get S() {
     return S;
@@ -924,7 +928,8 @@ function loop(now: number) {
     G.view?.tick(dt);
   } else if (G.me) {
     wasd();
-    G.update(dt);
+    // ani na zasekaném počítači se nechodí pomaleji: až do deseti snímků za vteřinu dojde každý stejně daleko
+    G.update(Math.min(0.1, raw));
     if (G.me.path.length && !down) {
       const k = 1 - Math.exp(-dt * 4);
       e.offset.x = lerp(e.offset.x, 0, k);

@@ -1,8 +1,10 @@
 // Tahový boj přímo ve světě: akce, procenta zásahu, části těla, účinky, morálka, parťáci, prostředí a domovní řády silných soupeřů.
+import { zahod } from '../render/uklid';
 import { dojemStrach } from './dojem';
 import { domuLide, volnoDoma } from './obyvatele';
 import { jeJmeno } from '../data/rules';
 import { rozprchni, pridejSe } from './civil';
+import { svedci, znamyPadl, znamySeVzdal, znamyVBoji } from './osudy';
 import { cz } from './obchod';
 import { cilPatro } from './obsazeni';
 import { maRys } from './lide';
@@ -348,6 +350,12 @@ export class Fight {
     await this.rozestup();
     await wait(350);
     if (!this.foes.length) return this.end('Klid');
+    const zna = znamyVBoji(this.G as any, this.foes);
+    if (zna) {
+      await wait(1100);
+      this.odejde(zna, 0.5);
+      if (this.over) return;
+    }
     // lepší nabídka: nejslabší z party přejde k hráči na jeden boj
     const lidi = this.foes.filter(u => clovek(u) && !u.elite && !u.foe!.id.startsWith('sef_') && !u.foe!.id.startsWith('spr_') && !u.raid);
     if (um('recPretah') && lidi.length > 1 && !dnes('pretah')) {
@@ -417,6 +425,47 @@ export class Fight {
     this.G.ui.combat(true);
   }
   occ = (x: number, z: number) => this.G.units.some(u => u.st !== 'mrtvy' && u.x === x && u.z === z);
+  /** Parťák, se kterým se dá prohodit místo. Kdo leží u kulometu, ten se nehne. */
+  partak = (x: number, z: number) => this.mates.find(m => m.st !== 'mrtvy' && m.x === x && m.z === z && !(m as any).kulomet);
+  /** Co mi v boji opravdu stojí v cestě: kolem parťáka se protáhnu i ve dveřích. */
+  plno = (x: number, z: number) => this.occ(x, z) && !this.partak(x, z);
+  private delka(p: P2[], x: number, z: number) {
+    let c = 0;
+    for (const s of p) {
+      c += s[0] !== x && s[1] !== z ? 1.4 : 1;
+      [x, z] = s;
+    }
+    return c;
+  }
+  /** Parťák udělá místo: přejde na dlaždici, ze které jde ten, komu uhýbá. */
+  private async pustMe(m: Unit, kam: P2) {
+    const o = m.spd;
+    m.spd = 4.6;
+    m.goto([kam]);
+    for (let i = 0; m.path.length && i < 60; i++) await wait(16);
+    if (m.path.length) m.at(kam[0], kam[1]);
+    m.spd = o;
+  }
+  /** Střelec nebo raněný parťák pustí dopředu toho, kdo se kvůli němu nedostane k nepříteli. */
+  private async vystrida(u: Unit, f: Unit): Promise<boolean> {
+    const plny = this.busyFor(u),
+      s = this.G.lvl.path([u.x, u.z], [f.x, f.z], { boj: true, shut: true, max: 5000, busy: (x, z) => plny(x, z) && !this.partak(x, z) })?.[0],
+      m = s && this.partak(s[0], s[1]),
+      strelec = (o: Unit) => !!o.crew?.eq?.zbran && (it(o.crew.eq.zbran).rng || 1) > 2;
+    if (!m || m === u || strelec(u) || !(strelec(m) || (m.hp < m.max * 0.35 && u.hp > u.max * 0.5))) return false;
+    const zpet = this.pustMe(m, [u.x, u.z]);
+    await this.krok(u, s);
+    await zpet;
+    return true;
+  }
+  /** Moje cesta v boji. Přes parťáka jen tehdy, když se to volnou cestou nedá nebo je delší. */
+  cesta(kam: P2, boj = false): P2[] | null {
+    const { x, z } = this.G.me,
+      o = { boj, shut: true, max: 3000 },
+      a = this.G.lvl.path([x, z], kam, { ...o, busy: this.occ }),
+      b = this.G.lvl.path([x, z], kam, { ...o, busy: this.plno });
+    return a && b && this.delka(a, x, z) > this.delka(b, x, z) + 0.05 ? b : a || b;
+  }
   /** Kam dojdu za zbylé akce. */
   calc() {
     this.G.lvl.mine(() => this.calc1());
@@ -431,7 +480,7 @@ export class Fight {
       const [c, x, z] = q.shift()!;
       for (let a = -1; a <= 1; a++)
         for (let b = -1; b <= 1; b++) {
-          if ((!a && !b) || !L.step(x, z, a, b, true) || this.occ(x + a, z + b)) continue;
+          if ((!a && !b) || !L.step(x, z, a, b, true) || this.plno(x + a, z + b)) continue;
           const n = c + (a && b ? 1.4 : 1),
             k = x + a + ',' + (z + b);
           if (n > this.ap + 0.01 || (m.get(k) ?? 99) <= n) continue;
@@ -610,7 +659,7 @@ export class Fight {
     const k = x + ',' + z,
       c = this.reach.get(k);
     if (c == null || !c) return;
-    const p = this.G.lvl.mine(() => this.G.lvl.path([this.G.me.x, this.G.me.z], [x, z], { busy: this.occ, shut: true, max: 3000 }));
+    const p = this.G.lvl.mine(() => this.cesta([x, z]));
     if (!p) return;
     await this.run(p);
     this.ap = Math.max(0, +(this.ap - c).toFixed(1));
@@ -633,8 +682,11 @@ export class Fight {
     for (const q of p) {
       const e = G.lvl.doorAt(me.x, me.z, Math.sign(q[0] - me.x), Math.sign(q[1] - me.z));
       if (e && !e.open && G.floor) G.floor.setDoor(e, true);
+      const m = this.partak(q[0], q[1]),
+        zpet = m && this.pustMe(m, [me.x, me.z]);
       me.goto([q]);
       while (me.path.length && !this.over) await wait(16);
+      await zpet;
     }
     if (me.fx.hori && !this.ef.vOhni(me.x, me.z)) delete me.fx.hori;
     this.busy = false;
@@ -655,7 +707,7 @@ export class Fight {
   /** Kam až k němu dojde za akce, které zbývají: cesta a její cena. Bez cesty null. */
   private kNemu(u: Unit): [P2[] | null, number] {
     const me = this.G.me,
-      p = this.G.lvl.path([me.x, me.z], [u.x, u.z], { boj: true, busy: this.occ, shut: true }),
+      p = this.cesta([u.x, u.z], true),
       q: P2[] = [];
     if (!p) return [null, 0];
     let c = 0,
@@ -690,6 +742,7 @@ export class Fight {
     if (!q) return 'Nedostaneš se k němu.';
     const [x, z] = q[q.length - 1] || [me.x, me.z],
       stihne = Math.hypot(u.x - x, u.z - z) <= (d.rng! > 1 ? d.rng! + 0.5 : 1.5) && this.ap - c >= ap;
+    if (stihne && q.some(s => this.partak(s[0], s[1]))) return 'Klik: protáhneš se kolem parťáka a udeříš.';
     return stihne ? 'Klik: dojdeš k němu a udeříš.' : 'Klik: přiblížíš se, na ránu už akce nezbudou.';
   }
   async attack(u: Unit) {
@@ -944,8 +997,7 @@ export class Fight {
       G.e.scene.add(ln);
       await wait(70);
       G.e.lamps = G.e.lamps.filter(x => x !== L);
-      ln.removeFromParent();
-      g.dispose();
+      zahod(ln);
       await wait(160);
       a.play('idle');
     } else {
@@ -992,9 +1044,11 @@ export class Fight {
     u.fx = {};
     const cs = u.name || u.foe!.cs,
       strili = !!S.eq[S.hold] && !!it(S.eq[S.hold]!).ammo;
-    u.npc = vzdal('v' + dayN() + u.id, u.id.length * 99 + G.c.seed + Math.floor(S.t), cs, jeJmeno(u.name) ? u.name : '', !!u.a.look.female);
+    u.npc =
+      znamySeVzdal(u, 'v' + dayN() + u.id, u.id.length * 99 + G.c.seed) ||
+      vzdal('v' + dayN() + u.id, u.id.length * 99 + G.c.seed + Math.floor(S.t), cs, jeJmeno(u.name) ? u.name : '', !!u.a.look.female);
     Object.assign(u.npc, { trader: false, line: strili ? 'Nestřílej! Dám ti všechno.' : 'Dost! Už dost! Dám ti všechno.', mood: 1, beaten: true });
-    if (u.npc.c) {
+    if (u.npc.c && !u.znamy) {
       u.npc.c.prani = undefined;
       u.npc.c.vz = 6;
       u.npc.c.pam = [['zil', Math.round(S.t)]];
@@ -1044,6 +1098,7 @@ export class Fight {
     G.c.dead[u.id] = 1;
     zNajezdu(G, u);
     G.killed(u.foe!.id);
+    znamyPadl(u);
     audio.sfx('death', { vol: 0.5 });
     S.stats.zabito = (S.stats.zabito || 0) + 1;
     S.stats['z:' + u.foe!.id] = (S.stats['z:' + u.foe!.id] || 0) + 1;
@@ -1672,6 +1727,10 @@ export class Fight {
       } else {
         if ((u as any).kulomet) return;
         const p = this.cestaK(u, f, true);
+        if (!p?.length && ap >= 1 && (await this.vystrida(u, f))) {
+          ap -= 1.4;
+          continue;
+        }
         if (!p?.length || ap < 1) return;
         ap -= p[0][0] !== u.x && p[0][1] !== u.z ? 1.4 : 1;
         await this.krok(u, p[0]);
@@ -1744,8 +1803,13 @@ export class Fight {
             [G.me, u]
           ]
     ) as [Unit, Unit][]) {
-      if (L.path([u.x, u.z], [c.x, c.z], { ...o, busy: this.busyFor(u) })) continue;
-      const q = L.path([u.x, u.z], [c.x, c.z], { ...o, busy: (x, z) => boj.some(b => b !== u && b.st !== 'mrtvy' && b.x === x && b.z === z) });
+      // kolem parťáka se protáhnu, kolem cizího ne
+      const ja = u === G.me;
+      if (L.path([u.x, u.z], [c.x, c.z], { ...o, busy: ja ? this.plno : this.busyFor(u) })) continue;
+      const q = L.path([u.x, u.z], [c.x, c.z], {
+        ...o,
+        busy: (x, z) => boj.some(b => b !== u && b.st !== 'mrtvy' && b.x === x && b.z === z && !(ja && this.partak(x, z)))
+      });
       if (!q) continue;
       const cesta = new Set(q.map(p => p.join()));
       for (const n of stoji) {
@@ -2149,9 +2213,7 @@ export class Fight {
     this.sam = false;
     SPD.sam = 1;
     const G = this.G;
-    this.tiles.removeFromParent();
-    this.tring.removeFromParent();
-    this.kruhy.removeFromParent();
+    for (const o of [this.tiles, this.tring, this.kruhy]) zahod(o);
     this.kruhy.dispose();
     this.ef.konec();
     G.mode = S.hp > 0 ? 'volno' : 'konec';
@@ -2172,6 +2234,7 @@ export class Fight {
     G.me.fx = {};
     G.me.play('idle');
     this.poBoji(vyhra);
+    if (vyhra && !G.floor && S.hp > 0 && this.round > 1) svedci(G as any, 'ubranil', 18);
     (G as any).F = null;
     // vchod patří hráči, i když v tom samém boji padl
     const w0 = (this as any).won;

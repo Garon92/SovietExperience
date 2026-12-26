@@ -10,6 +10,7 @@ import { obzor, vodniPlochy } from './obzor';
 import { nastavSezonu, sezona, SEZ } from './sezona';
 import { addProp, PROPS } from './props';
 import { makeGround } from './ground';
+import { pust, pustMat } from '../render/uklid';
 import { kratery } from './kratery';
 import { Stopy } from '../render/stopy';
 import { pokojMat, pokoje, Pokoj } from '../render/okna';
@@ -101,6 +102,7 @@ export class CityView {
   lit = new Map<string, number>();
   private litG = new Map<number, THREE.Group>();
   private litRoot = new THREE.Group();
+  /** záře oken; s každým rozsvícením se dělá znovu */ private zareM = new Map<string, THREE.Material>();
   private cutId: number | null = null;
   private glowM: { m: any; a: number }[] = [];
   litMat = wmat({ grunge: 0.2, emiBoost: 1.25, occl: true });
@@ -383,14 +385,14 @@ export class CityView {
     this.lit = l;
     for (const x of this.litG.values()) {
       x.removeFromParent();
-      (x.children[0] as THREE.Mesh)?.geometry.dispose();
-      (x.children[1] as THREE.Mesh)?.geometry.dispose();
+      for (const o of x.children as THREE.Mesh[]) if (!(o as any).isSprite) o.geometry.dispose();
     }
     this.litG.clear();
+    pustMat('okna', this.zareM.values());
     this.glowM = [];
     const spr = (c: number, a: number) =>
       new THREE.SpriteMaterial({ map: glowTex(), color: c, transparent: true, opacity: a, blending: THREE.AdditiveBlending, depthWrite: false });
-    const mats = new Map<string, any>(),
+    const mats = (this.zareM = new Map<string, any>()),
       sm = (c: number, a: number) => {
         const k = c + '|' + a;
         let m = mats.get(k);
@@ -544,10 +546,9 @@ export class CityView {
     if (WU.uTrail.value === this.trail.rt.texture) WU.uTrail.value = BLACK;
     this.e.trail = null;
     this.root.removeFromParent();
-    this.root.traverse((o: any) => {
-      o.geometry?.dispose();
-      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m: any) => m.dispose());
-    });
+    pust('mesto', this.root);
+    this.maskTex.dispose();
+    this.ground.userData.povrch.dispose();
   }
 }
 export const key = (w: { b: number; sec: number; floor: number; flat: number; ch: string }) => [w.b, w.sec, w.floor, w.flat, w.ch].join('/');

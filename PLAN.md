@@ -46,6 +46,19 @@ Jeden nápad drží všechno pohromadě: **ve tmě zapneš rádio a jdeš za hla
 
 Verze 1.3 a 1.2 přinesly dveře v každém bytě, denní režim lidí, zraněnou partu, zápisník, přesuny po kusech a boj, který doběhne sám. To všechno zůstalo.
 
+## Co přidala verze 2.1
+
+| Kde | Co je nové |
+|---|---|
+| **Hlasy** | některé vedou k moci: volají města v nesnázích i lidé, kteří mají dost svého pána |
+| **Roční období** | každé se ohlásí po svém, na dvoře i na obloze |
+| **Lidé** | mají minulost, náladu a paměť a žijí dál, i když u nich nejsi. Koho znáš, najdeš v zápisníku |
+| **Moskva** | každá čtvrť žije za domy po svém |
+| **Boj** | s parťákem si prohodíš místo, i když stojí ve dveřích. Bonusy dávají obě zbraně, nejen ta v ruce |
+| **Věci** | cokoli odložíš kdekoli a na plánu města vidíš, kde leží. Sklad jde filtrovat podle úrovně, slabší výbava se prodá naráz |
+| **Náklad** | každé kilo navíc zpomalí jen o trochu, žádný skok |
+| **Plynulost** | paměť po hodinách hraní neroste |
+
 ## Jak to do sebe zapadá
 
 ![Schéma: světlo uprostřed, kolem továrna, obchod, kraje, frakce, lidé, postava a domy](plan/propojeni.jpg)

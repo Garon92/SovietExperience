@@ -556,6 +556,12 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
           const p = bod(q.m);
           zeton(x, 'threat', v.X(p[0]) - 17, v.Y(p[1]) - 14 - 2.5 * Math.abs(Math.sin(v.now / 380)), 11, ZLE);
         }
+        // komu hráč z rádia něco slíbil
+        for (const u of S.ukoly || [])
+          if (u.hl) {
+            const p = bod(u.mesto);
+            zeton(x, u.ic, v.X(p[0]) - 17, v.Y(p[1]) - 14, 11, ZAR2);
+          }
         // odkud je pohlednice, kterou hráč drží, a ještě tam nestál
         for (const m of mestaPoh()) {
           const p = bod(m);

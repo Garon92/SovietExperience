@@ -6,8 +6,9 @@ import { ucinkyJidla, jidloZ } from '../game/hrnec';
 import { venkuVydrzi } from '../game/pravidla';
 import type { Ui } from './ui';
 import type { St } from '../core/state';
-import { S, it, same, add, take, kg, maxKg, kgOf, maxHp, maxAp, mod, val, temp, jeZam, zamkni, nosit, nastavNosit } from '../core/state';
-import { ITEMS, type Cat, type Slot } from '../data/items';
+import { S, it, same, add, take, kg, maxKg, brzda, kgOf, maxHp, maxAp, mod, val, temp, jeZam, zamkni, nosit, nastavNosit } from '../core/state';
+import { mn } from '../core/rod';
+import { ITEMS, QN, type Cat, type Slot } from '../data/items';
 import { uziti } from '../data/uziti';
 import { PERKS, MOD, Mod } from '../data/rules';
 import { POV, rodem, postavicka } from '../data/postava';
@@ -15,6 +16,7 @@ import { jdePouzit, kolemVoda, kolikDa } from '../game/pouziti';
 import { AUT } from '../data/auta';
 import { autaTu, autoJm, kapacita, naplneno, nakladK, vejde, type Kam, hotove } from '../game/obchod';
 import { vedle, srovnej } from '../game/veci';
+import { HROMADKA, uNohou, zapis } from '../game/odlozene';
 import { volby, pis } from './menu';
 import { ic, im, itm, zamek, facts, qn, small, score, U, imK, sg } from './kit';
 import { jdeRozebrat, kPlanu, rozeber, zbytky } from '../game/dilna';
@@ -25,7 +27,7 @@ import { titul } from '../game/smery';
 
 export const BATCSS = `
 .btv{width:min(1240px,calc(100vw - 40px));height:min(720px,calc(100vh - 60px));display:grid;grid-template-columns:minmax(0,1fr) 356px;grid-template-rows:auto minmax(0,1fr) 116px;gap:10px 12px}
-.vyhl{grid-column:1/3;display:flex;align-items:center;gap:6px;padding-right:38px}.vyhl .tb{min-height:38px}.vyhl .tb small{font:12px 'PT Mono';opacity:.75;margin-left:2px}.vyhl .raz{margin-left:auto;color:var(--t2);background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2)}.vyhl input{width:160px;height:38px;border-radius:3px;border:0;background:var(--p0);color:var(--t1);font:16px 'PT Mono';padding:0 12px;box-shadow:inset 0 0 0 1px var(--l2);user-select:text}.vyhl input::placeholder{color:var(--t3)}
+.vyhl{grid-column:1/3;display:flex;align-items:center;gap:6px;padding-right:38px}.vyhl .tb{min-height:38px}.vyhl .tb small{font:12px 'PT Mono';opacity:.75;margin-left:2px}.urv{display:flex;gap:3px;margin-left:auto;padding:4px;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2)}.urv button{width:20px;height:30px;border-radius:2px;opacity:.62;transition:opacity .1s;background:#8d8260;box-shadow:inset 0 0 0 1px #0006,inset 0 9px 10px -8px #fff6}.urv [data-u="1"]{background:var(--q1)}.urv [data-u="2"]{background:var(--q2)}.urv [data-u="3"]{background:var(--q3)}.urv [data-u="4"]{background:var(--q4)}.urv button:hover{opacity:.9}.urv .on{opacity:1;box-shadow:0 0 0 2px var(--t0)}.urv button:disabled{opacity:.14}.vyhl .raz{color:var(--t2);background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2)}.vyhl input{flex:0 1 150px;min-width:92px;width:0;height:38px;border-radius:3px;border:0;background:var(--p0);color:var(--t1);font:16px 'PT Mono';padding:0 12px;box-shadow:inset 0 0 0 1px var(--l2);user-select:text}.vyhl input::placeholder{color:var(--t3)}
 .btl{display:grid;grid-template-columns:1fr;gap:12px;min-height:0}.btl.dva{grid-template-columns:1fr 1fr}
 .vyp{display:flex;flex-direction:column;border-radius:3px;padding:10px 12px;min-height:0;min-width:0;transition:box-shadow .12s}.vyp.cil{box-shadow:inset 0 0 0 3px #7d9a3a,inset 0 0 40px #4a41289c}
 .vyp h3{display:flex;align-items:center;gap:8px;font-size:18px;color:var(--t2);margin-bottom:8px}.vyp h3 svg{font-size:22px;color:var(--zar)}.vyp h3 .bt{min-height:32px;padding:3px 11px;font-size:13px}.vyp h3 .bt svg{font-size:18px;color:inherit}.vyp h3 .srv{margin-left:auto;display:flex;gap:5px;align-items:center}.vyp h3 .tb{min-height:32px;padding:4px 9px;font-size:13px;display:flex;gap:6px;align-items:center}.vyp h3 .tb svg{font-size:17px;color:inherit}
@@ -154,22 +156,33 @@ export function hlasSrovnani(ui: Ui, r: { dal: number; vzal: number; chybi: [str
       -1
     );
 }
+/** Místo, kam se dá mimo domov odkládat: hromádka u nohou, nebo otevřená skříň. */
+const TADY = 'tady';
 /** Podle čeho se věci řadí. */
 const RAZENI: [string, (a: St, b: St) => number][] = [
   ['druh', (a, b) => poradi(a) - poradi(b)],
   ['cena', (a, b) => val(b) - val(a)],
   ['váha', (a, b) => it(b).kg * b.n - it(a).kg * a.n],
-  ['jméno', (a, b) => it(a).cs.localeCompare(it(b).cs, 'cs')]
+  ['jméno', (a, b) => it(a).cs.localeCompare(it(b).cs, 'cs')],
+  ['úroveň', (a, b) => uroven(b) - uroven(a) || val(b) - val(a)]
 ];
+/** Úroveň věci tak, jak ji ukazuje rámeček. */
+const uroven = (s: St) => s.q || 0;
 /** Kolik kusů naráz přidá krok u „nosit u sebe“: náboje po deseti. */
 const krokN = (s: St) => (it(s).cat === 'naboje' ? 10 : 1);
-/** Batoh; vedle něj sklad nebo auto, podle toho, kde hráč stojí. `auto` = které auto má být vedle. */
-export function batohOkno(ui: Ui, auto?: string) {
+/** Batoh; vedle něj sklad, auto, nebo místo, kam se dají věci odložit. `auto` = které auto má být vedle, `skrin` = otevřená cizí skříň. */
+export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: string }) {
   const G = ui.G,
-    home = G.isHome();
-  let M = vedle(G, auto),
+    home = G.isHome(),
+    /** Kde se dá odkládat: všude mimo domov. Hromádka vznikne, až když do ní něco přijde. */
+    okolo = (): Kam[] => (skrin ? [TADY] : [...vedle(G, auto), ...(home ? [] : [TADY])]);
+  let zem = skrin?.id || uNohou(G as any);
+  const naZemi: St[] = [],
+    tady = () => (zem && G.c.boxes[zem]) || naZemi;
+  let M = okolo(),
     tab: Cat | 'vse' = 'vse',
     hled = '',
+    /** jen věci téhle úrovně; -1 = všechny */ jenQ = -1,
     sel: St | null = null,
     kde: Kde = 'inv',
     /** co je vpravo: sklad, nebo auto */ kam: Kam | '' = auto && M.includes(auto) ? auto : M[0] || '';
@@ -185,13 +198,14 @@ export function batohOkno(ui: Ui, auto?: string) {
     return G.look(postavicka(POV[S.cls].look, S.tvar));
   }
   const slotOf = (s: St) => (Object.entries(S.eq).find(x => x[1] === s) || [])[0] as Slot | undefined,
-    sada = (k: Kde) => (k === 'store' && kam ? nakladK(kam) : S.inv),
-    jmK = (k: Kam) => (k === 'sklad' ? 'Sklad' : autoJm(autaTu().find(a => a.id === k)!)),
-    icK = (k: Kam) => (k === 'sklad' ? 'crate' : AUT[autaTu().find(a => a.id === k)!.t].ic),
+    sada = (k: Kde) => (k === 'store' && kam ? (kam === TADY ? tady() : nakladK(kam)) : S.inv),
+    jmK = (k: Kam) => (k === TADY ? skrin?.cs || 'Odložit tady' : k === 'sklad' ? 'Sklad' : autoJm(autaTu().find(a => a.id === k)!)),
+    icK = (k: Kam) => (k === TADY || k === 'sklad' ? 'crate' : AUT[autaTu().find(a => a.id === k)!.t].ic),
     sedi = (s: St) => {
       const d = it(s);
       return (
         (tab === 'vse' || d.cat === tab || (tab === 'zbran' && d.cat === 'naboje')) &&
+        (jenQ < 0 || (uroven(s) === jenQ && (!!d.slot || jenQ > 0))) &&
         (!hled || bez(d.cs).includes(bez(hled)) || uziti(s.i).some(u => bez(u).includes(bez(hled))))
       );
     },
@@ -204,12 +218,14 @@ export function batohOkno(ui: Ui, auto?: string) {
   const hlava = () => {
     const n = (c: string) =>
       [...S.inv, ...(kam ? sada('store') : [])].filter(s => c === 'vse' || it(s).cat === c || (c === 'zbran' && it(s).cat === 'naboje')).length;
+    // úroveň mají jen věci na sebe a do ruky, materiál se do ní nepočítá
+    const nu = (i: number) => [...S.inv, ...(kam ? sada('store') : [])].filter(s => (it(s).slot || uroven(s)) && uroven(s) === i).length;
     q('.vyhl').innerHTML =
       CATS.map(
         c =>
           `<button class="tb ${tab === c[0] ? 'on' : ''}" data-c="${c[0]}" data-tt="${c[2]}">${ic(c[1])}${small() ? '' : c[2]}<small>${n(c[0])}</small></button>`
       ).join('') +
-      `<button class="tb raz" data-raz="1" data-tip="Řazení|Klik: druh, cena, váha, jméno.">${ic('vyhybka')}${RAZENI[volby.raz % 4][0]}</button><input placeholder="hledat" value="${hled.replace(/"/g, '')}" maxlength="18">`;
+      `<span class="urv">${QN.map((c, i) => `<button class="${jenQ === i ? 'on' : ''}" data-u="${i}" ${nu(i) ? '' : 'disabled'} data-tip="Jen ${c}|${jenQ === i ? 'Klik: zase všechno.' : 'Ukáže jen věci téhle úrovně.'}|máš=${nu(i)}"></button>`).join('')}</span><button class="tb raz" data-raz="1" data-tip="Řazení|Klik: druh, cena, váha, jméno, úroveň.">${ic('vyhybka')}${RAZENI[volby.raz % RAZENI.length][0]}</button><input placeholder="hledat" value="${hled.replace(/"/g, '')}" maxlength="18">`;
   };
   const mriz = () => {
     odjelo();
@@ -220,17 +236,23 @@ export function batohOkno(ui: Ui, auto?: string) {
         const w = kg(),
           m = maxKg();
         return pruh(
-          `${cs(w)} / ${cs(m)} kg${w > m ? ' · přetížený' : ''}`,
+          `${cs(w)} / ${cs(m)} kg${w > m ? ` · rychlost −${brzda()} %` : ''}`,
           w / m,
-          `Váha batohu|Nad mez jdeš pomalu a rychleji se unavíš.|neseš=${cs(w)} kg;uneseš=${cs(m)} kg`,
+          `Váha batohu|Nad mez tě každé kilo trochu zpomalí a víc unaví.|neseš=${cs(w)} kg;uneseš=${cs(m)} kg`,
           w > m
         );
       }
       const l = sada('store'),
         cena = Math.round(l.reduce((a, s) => a + val(s), 0)).toLocaleString('cs');
+      if (kam === TADY)
+        return pruh(
+          l.length ? `${mn(l.length, 'druh', 'druhy', 'druhů')} · ${Math.round(kgOf(l)).toLocaleString('cs')} kg` : 'zatím tu nic nenecháváš',
+          0,
+          'Odložené věci|Zůstanou ležet, dokud si pro ně nepřijdeš. Místo najdeš na plánu města.'
+        );
       if (kam === 'sklad')
         return pruh(
-          `${l.length} druhů · ${Math.round(kgOf(l)).toLocaleString('cs')} kg · ${cena} ₽`,
+          `${mn(l.length, 'druh', 'druhy', 'druhů')} · ${Math.round(kgOf(l)).toLocaleString('cs')} kg · ${cena} ₽`,
           0,
           `Sklad|Vejde se do něj cokoli. Dílna, stavění i dvůr berou rovnou odsud.`
         );
@@ -247,7 +269,7 @@ export function batohOkno(ui: Ui, auto?: string) {
     const kus = (k: 'inv' | 'store') => {
       const l = (L[k] = sada(k)
         .filter(sedi)
-        .sort(RAZENI[volby.raz % 4][1]));
+        .sort(RAZENI[volby.raz % RAZENI.length][1]));
       return `<div class="vyp pp" data-kam="${k}"><h3 ${k !== 'inv' && M.length > 7 ? 'class="mnoho"' : ''}>${
         k === 'inv'
           ? `${ic('bag')}Batoh${
@@ -263,7 +285,7 @@ export function batohOkno(ui: Ui, auto?: string) {
               ).join('')
             : `${ic(icK(kam))}${jmK(kam)}`
       }${
-        k === 'store' && kam !== 'sklad' && home
+        k === 'store' && kam !== 'sklad' && kam !== TADY && home
           ? `<span class="srv"><button class="bt" data-vyl="1" ${sada('store').length ? '' : 'disabled'} data-tip="Vyložit|Všechno z auta do skladu.">${ic('crate')}Vyložit</button></span>`
           : ''
       }</h3><div class="vym">${
@@ -278,7 +300,7 @@ export function batohOkno(ui: Ui, auto?: string) {
             );
           })
           .join('') ||
-        `<div class="mono" style="grid-column:1/-1;padding:14px 4px;font-size:15px">${hled || tab !== 'vse' ? 'Nic takového.' : 'Prázdno.'}</div>`
+        `<div class="mono" style="grid-column:1/-1;padding:14px 4px;font-size:15px">${hled || tab !== 'vse' || jenQ >= 0 ? 'Nic takového.' : 'Prázdno.'}</div>`
       }</div>${dole(k)}</div>`;
     };
     const sc = [...e.querySelectorAll('.vym')].map(x => x.scrollTop);
@@ -366,15 +388,15 @@ export function batohOkno(ui: Ui, auto?: string) {
     const o: [string, string, string][] = [];
     if (kde === 'store') o.push(['take', 'bag', 'Do batohu']);
     else {
-      if (kam) o.push(['put', icK(kam), kam === 'sklad' ? 'Do skladu' : 'Naložit']);
-      if (!home) o.push(['drop', 'x', 'Zahodit']);
+      if (kam) o.push(['put', icK(kam), kam === 'sklad' ? 'Do skladu' : kam === TADY ? (skrin ? 'Dát sem' : 'Odložit tady') : 'Naložit']);
+      if (!home && kam !== TADY) o.push(['drop', 'crate', 'Odložit tady']);
     }
     return o;
   };
   const detail = () => {
     const D = q('.vyd');
     if (!sel) {
-      D.innerHTML = `<div class="rad"><span><b>Pravé tlačítko</b>použít, obléct</span>${kam ? `<span><b>Shift + klik</b>přendat vše</span><span><b>Shift + pravé</b>jeden kus</span>` : ''}<span><b>Tažení</b>${kam ? 'na postavu nebo vedle' : 'na postavu, ven z okna zahodit'}</span></div>${prk()}`;
+      D.innerHTML = `<div class="rad"><span><b>Pravé tlačítko</b>použít, obléct</span>${kam ? `<span><b>Shift + klik</b>přendat vše</span><span><b>Shift + pravé</b>jeden kus</span>` : ''}<span><b>Tažení</b>${kam ? 'na postavu nebo vedle' : 'na postavu, ven z okna odložit'}</span></div>${prk()}`;
       return;
     }
     const s = sel,
@@ -423,7 +445,7 @@ export function batohOkno(ui: Ui, auto?: string) {
   };
   /** Auto mohlo mezitím odjet. Vrátí, jestli vedle batohu už není to, co tam bylo. */
   const odjelo = () => {
-    M = vedle(G, auto);
+    M = okolo();
     if (!kam || M.includes(kam)) return false;
     kam = M[0] || '';
     if (kde === 'store') ((sel = null), (kde = 'inv'));
@@ -438,6 +460,13 @@ export function batohOkno(ui: Ui, auto?: string) {
     detail();
   };
   const jeste = (s: St) => S.inv.includes(s) || (!!kam && sada('store').includes(s)) || Object.values(S.eq).includes(s);
+  /** Nechá věc tady: ve skříni, na hromádce u nohou, nebo založí novou. */
+  const odloz = (x: St) => {
+    if (skrin) add((G.c.boxes[zem] ||= []), x);
+    else if (zem && G.c.boxes[zem]) add(G.c.boxes[zem], x);
+    else zem = G.drop(G.me.x, G.me.z, [x], HROMADKA);
+    zapis(G.c, zem);
+  };
   const udelej = (a: string, s: St, odkud: Kde, n = s.n) => {
     if (odjelo()) return kresli();
     const z = sada(odkud);
@@ -460,16 +489,19 @@ export function batohOkno(ui: Ui, auto?: string) {
       if (k === 'svetlo') S.torch = false;
       G.dress();
     } else if (a === 'put' || a === 'take') {
-      const m = a === 'put' && kam && kam !== 'sklad' ? Math.min(n, vejde(kam, s.i)) : n;
+      const m = a === 'put' && kam && kam !== 'sklad' && kam !== TADY ? Math.min(n, vejde(kam, s.i)) : n;
       if (a === 'put' && !kam) return;
       if (m < 1) return ui.toast('Auto je plné', icK(kam), -1);
       if (m < n) ui.toast(`Vešlo se jen ${m} z ${n}`, icK(kam), -1);
       const x = take(z, s, m);
-      if (x) add(a === 'put' ? sada('store') : S.inv, x);
+      if (x && a === 'put' && kam === TADY) odloz(x);
+      else if (x) add(a === 'put' ? sada('store') : S.inv, x);
+      // z vybrané hromádky na zemi nic nezbude
+      if (a === 'take' && kam === TADY && !z.length && !skrin) ((zem = ''), G.bags());
     } else if (a === 'drop') {
       if (jeZam(s)) return ui.toast('Je to zamčené', 'zamek', -1);
       const x = take(S.inv, s, n);
-      if (x) G.drop(G.me.x, G.me.z, [x], 'Hromádka');
+      if (x) odloz(x);
     } else if (a === 'roz') {
       const z = rozeber(G, s);
       if (z) ui.toast(z.map(([i, k]) => `+${k} ${ITEMS[i].cs}`).join(', '), 'recycle', 1);
@@ -578,7 +610,7 @@ export function batohOkno(ui: Ui, auto?: string) {
   /** Shift: přendá n kusů na druhou stranu. */
   const prendej = (f: [St, Kde], n = f[0].n) => {
     if (f[1] === 'eq') return udelej('off', f[0], 'eq');
-    if (!kam) return ui.toast(G.floor ? 'Sklad je doma. Zahodíš tažením ven z okna' : 'Není kam. Sklad je doma, auto stojí u domu', 'crate', -1);
+    if (!kam) return ui.toast('Není kam. Sklad je doma, auto stojí u domu', 'crate', -1);
     udelej(f[1] === 'store' ? 'take' : 'put', f[0], f[1], n);
   };
   let last = 0,
@@ -612,8 +644,13 @@ export function batohOkno(ui: Ui, auto?: string) {
       G.save();
       return kresli();
     }
+    if ((x = t.closest('[data-u]') as HTMLElement)) {
+      jenQ = jenQ === +x.dataset.u! ? -1 : +x.dataset.u!;
+      audio.sfx('click', { vol: 0.4 });
+      return kresli();
+    }
     if (t.closest('[data-raz]')) {
-      volby.raz = (volby.raz + 1) % 4;
+      volby.raz = (volby.raz + 1) % RAZENI.length;
       pis();
       audio.sfx('click', { vol: 0.4 });
       return kresli();

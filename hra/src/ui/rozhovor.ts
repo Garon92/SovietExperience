@@ -12,7 +12,9 @@ import { audio } from '../audio/audio';
 import { promluv } from './hlas';
 import { moznosti, odpovez, vstup, Moz, Odp } from '../game/rozhovor';
 import { RYS, PRN } from '../data/lide';
-import { rysJm, prace, praniJak, maRys, rekni, odOka, VZT } from '../game/lide';
+import { rysJm, prace, praniJak, maRys, rekni, odOka, VZT, nalada, veta } from '../game/lide';
+import { nesl, slyseno } from '../game/osudy';
+import { NALADY } from '../data/minulost';
 import { KRAJ } from '../data/kraje';
 import { DOVCS } from '../data/postava';
 const q = (s: string) => s.replace(/"/g, '&quot;');
@@ -35,8 +37,8 @@ export const ROZCSS = `
 .rz .o .it{width:38px;height:38px;margin:-5px 0;flex:none}.rz .dl{grid-column:1/-1}.rz .ci{display:flex;align-items:center;gap:6px;font:14px 'PT Sans Narrow';color:var(--t3);text-transform:uppercase;letter-spacing:.08em;grid-column:1/-1;margin:2px 0 -1px}
 @media(max-width:760px){.rz{grid-template-columns:1fr;gap:10px}.rz .fo2{display:none}.rz .op{grid-template-columns:1fr;min-height:0}}
 `;
-const ZLE = ['okradl', 'hrozil', 'bil', 'lhal', 'zradil', 'odmitl', 'nechal', 'slyselz'];
-const PAMCS: Record<string, string> = {
+const ZLE = ['videl', 'zabil', 'okradl', 'hrozil', 'bil', 'lhal', 'zradil', 'odmitl', 'nechal', 'slyselz'];
+export const PAMCS: Record<string, string> = {
   dal: 'Jídlo od tebe',
   dar: 'Dárek od tebe',
   dopis: 'Dopis do ruky',
@@ -55,9 +57,15 @@ const PAMCS: Record<string, string> = {
   slysel: 'Slyšel{|a} o tobě dobré',
   slyselz: 'Slyšel{|a} o tobě zlé',
   bojoval: 'Bojovali jste spolu',
-  zil: 'Že žije'
+  zil: 'Že žije',
+  videl: 'Viděl{|a} tě krást',
+  videldat: 'Viděl{|a} tě rozdávat jídlo',
+  ubranil: 'Ubránil{o} jsi ulici',
+  rozsvitil: 'Světlo ve městě',
+  pan: 'Pán kraje je pryč',
+  zabil: 'Zabil{o} jsi někoho blízkého'
 };
-const PAMIC: Record<string, string> = {
+export const PAMIC: Record<string, string> = {
   dal: 'food',
   dar: 'gift',
   dopis: 'dopis',
@@ -76,7 +84,13 @@ const PAMIC: Record<string, string> = {
   slysel: 'ear',
   slyselz: 'ear',
   bojoval: 'swords',
-  zil: 'hand'
+  zil: 'hand',
+  videl: 'eye',
+  videldat: 'food',
+  ubranil: 'swords',
+  rozsvitil: 'bulb',
+  pan: 'crown',
+  zabil: 'hrob'
 };
 const vztah = (v: number) =>
   v > 60 ? 'jako rodina' : v > 30 ? 'přátelství' : v > 10 ? 'sympatie' : v > -10 ? 'cizí' : v > -35 ? 'nedůvěra' : v > -65 ? 'zášť' : 'nenávist';
@@ -95,6 +109,7 @@ export function karta(n: Npc, novy = ''): string {
       .sort((a, b) => b[1]! - a[1]!)
       .slice(0, 3),
     vz = Math.round(c.vz),
+    nal = n.beaten ? '' : nalada(c),
     // příbuzní a známí, které hráč taky zná: co udělá jednomu, dozví se druhý
     svi = (c.rod || [])
       .map(q => [q.split(':')[0], S.lide[q.slice(q.indexOf(':') + 1)]] as const)
@@ -111,7 +126,7 @@ export function karta(n: Npc, novy = ''): string {
         nej.map(([d, v]) => [DOVCS[d as 'mec'], Math.round(v!)])
       )}>${c.vek} let · ${prace(c)}${c.kraj !== (S.cities[S.city].kraj || '') ? ' · ' + (KRAJ[c.kraj]?.cs || '') : ''}</div>`
     : `<div class="rvk" ${T('Neznáte se', 'Kdo to je a co umí, se dozvíš, až si promluvíte.')}>${odOka(c.vek)}</div>`;
-  return `<div class="rzl"><div class="fo2">${por(n.por)}<b>${jmeno(n)}</b></div>${kdo}<div class="rch">${ch.join('')}${svi.join('')}</div><div><div class="vzt" ${T(
+  return `<div class="rzl"><div class="fo2">${por(n.por)}<b>${jmeno(n)}</b></div>${kdo}<div class="rch">${ch.join('')}${nal ? `<span class="chp" ${T(NALADY[nal].cs[c.f ? 1 : 0], NALADY[nal].t)}>${ic(NALADY[nal].ic)}${NALADY[nal].cs[c.f ? 1 : 0]}</span>` : ''}${svi.join('')}</div><div><div class="vzt" ${T(
     'Vztah: ' + vztah(vz),
     'Mění ho každý čin. Pamatuje si posledních pět.',
     [
@@ -120,10 +135,7 @@ export function karta(n: Npc, novy = ''): string {
     ]
   )}><i style="left:${50 + clamp(vz, -100, 100) / 2}%"></i></div></div><div class="pam">${c.pam
     .slice(-5)
-    .map(
-      ([x]) =>
-        `<span class="${ZLE.includes(x) ? 'z' : ''}" ${T('Pamatuje si', (PAMCS[x] || x).replace('{|a}', c.f ? 'a' : ''))}>${ic(PAMIC[x] || 'note')}</span>`
-    )
+    .map(([x]) => `<span class="${ZLE.includes(x) ? 'z' : ''}" ${T('Pamatuje si', veta(PAMCS[x] || x, c.f))}>${ic(PAMIC[x] || 'note')}</span>`)
     .join('')}</div></div>`;
 }
 export const volba = (x: Moz, i: number, cls = '') =>
@@ -154,6 +166,16 @@ export function rozhovor(ui: Ui, u: Unit) {
       });
       return;
     }
+  }
+  if (!(n as any).sebral) {
+    // co si pro tebe schoval, to dá, ještě než se zeptáš
+    const d = nesl(n);
+    if (d) {
+      line = n.line = d.t;
+      got = [{ ...d.s }];
+      audio.sfx('loot');
+    }
+    slyseno(c);
   }
   const e = ui.win('talk', '', {});
   ui.kdo = n;

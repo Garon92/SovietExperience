@@ -48,7 +48,10 @@ import { denMoci, kolikSviti, prizenMax, kontrolaPrizne, zkusPlan, sefPadl } fro
 import { ST5 } from '../data/moc';
 import type { StavS } from '../core/state';
 import { vynosDomu, coDa } from './vynosy';
+import { splnenoMoc, srovnejSliby } from './hlas-moc';
 import { maDomov, domov, domovMesto, jineObdobi, jeDomov } from './svet';
+import { predzvest } from './obdobi';
+import { denLidi } from './osudy';
 import { cenaBytu, noveMisto, osady } from './osady';
 import { cenaDalsi, denDomova } from './domov';
 import { obranaM, oken, prepocti } from './obyvatele';
@@ -264,6 +267,7 @@ export class Hra extends Dvur {
   videl(u: Unit) {
     if (!u.npc || u.npc.trait === 'drsny') return;
     u.npc.mood -= 1;
+    if (u.npc.c) pamatuj(u.npc.c, 'videl', false);
     this.ui.float(u.head, R.pick(['Já tě vidím.', 'To není tvoje.', 'No teda!']), '#ffd9a0');
     drob.pomluva(this, 2);
   }
@@ -481,7 +485,8 @@ export class Hra extends Dvur {
       }
     }
     for (const u of S.ukoly || []) {
-      if (u.mesto !== S.city || !u.key || u.hot) continue;
+      // komu hráč slíbil budovu, ten na ni čeká dál, i když už v ní hráč bydlí
+      if (u.mesto !== S.city || !u.key || u.hot || u.hl) continue;
       if (u.k === 'vzkaz' ? bezAdresata(this, u.key) : muj(u.key)) {
         u.key = this.volnyByt() || u.key;
         if (u.k === 'vzkaz') this.adresat(u.key);
@@ -1005,6 +1010,7 @@ export class Hra extends Dvur {
   }
   checkGoals() {
     kontrolaPrizne(this);
+    if (S.ukoly?.some(u => u.hl)) srovnejSliby(this);
     const P = zkusPlan(this);
     if (P) {
       this.splnenPlan = P;
@@ -1310,6 +1316,7 @@ export class Hra extends Dvur {
     this.xp(80);
     this.yard.setZone();
     this.vyridUkoly();
+    splnenoMoc(this, 'dum', hk(b, sec));
     const B = this.city.blds[b];
     this.ui.captured(hk(b, sec));
     if (coDa(B.kind)) this.ui.toast(`${jmenoDomu(B)}: ${coDa(B.kind)}`, ikonaDomu(B), 1);
@@ -1458,7 +1465,8 @@ export class Hra extends Dvur {
         out.set(i, (out.get(i) || 0) + n);
       };
     if (bezel && !jede && jeDomov(c)) N.push('Generátor stojí. Došel benzín');
-    if (dayN() % 28 === 1 && tuzsi()) N.push('Začíná zima. Bude tužší než ta loni');
+    const jineOb = predzvest();
+    if (jineOb) N.push(jineOb);
     const g = c.stations.truhlik || 0;
     if (g) get('brambory', Math.round([0, 1, 2, 4][g] * P));
     denStavby(N);
@@ -1469,6 +1477,7 @@ export class Hra extends Dvur {
     denDluhu(this, N);
     denDoma(this, N, get);
     denDomova(this, N, get);
+    denLidi(this, N);
     rano(this, N, get);
     vUkolech.den(this);
     denPoruch(this, N);

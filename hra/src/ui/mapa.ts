@@ -1,4 +1,5 @@
 // Svaz v noci: města, hlasy a cesty nad skutečným terénem. Karta cesty a cesta sama. Kresba je v map/kresba, přijímač v naslouch.
+import { kolikJe, odlozeno } from '../game/odlozene';
 import { oken as okenM } from '../game/obyvatele';
 import { nalezeny } from '../game/divy';
 import { coSTmou, ohrozene, slovoT, zhaslo } from '../game/tma';
@@ -319,6 +320,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ...cile(),
         ...zijeProblem().map(q => q.m),
         ...S.moc.st.map(q => q.m),
+        ...(S.ukoly || []).filter(u => u.hl).map(u => u.mesto),
         ...TR.trasy().flatMap(t => [t.a, t.b]),
         ...hl()
           .L.map(h => mistoH(h.id))
@@ -414,6 +416,10 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       r: [
         ['proti tomu, co máš', SLOVA[s].cs, SLOVA[s].k],
         ['cesta', jak(c.den)],
+        ...(S.ukoly || [])
+          .filter(u => u.hl && u.mesto === id)
+          .map(u => ['slib', u.cs[0].toLowerCase() + u.cs.slice(1), 1] as [string, string, number]),
+        ...(odlozeno(S.cities[id]).length ? [['odložené věci', kolikJe(odlozeno(S.cities[id]).flatMap(q => q.L))] as [string, string]] : []),
         ...(oTme(id) ? [oTme(id)!] : []),
         ...(oVlaku(id) ? [oVlaku(id)!] : []),
         ...(dr.length ? [['draho', veci(dr)]] : []),
@@ -652,6 +658,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       st = D.STAVC[D.stavCest(S.city, id)],
       malo = c.pal ? c.pal[2] < c.pal[1] : false,
       dv = nalezeny(S.cities[id]),
+      odl = odlozeno(S.cities[id]).flatMap(q => q.L),
       tm = oTme(id),
       proc = procSem(id),
       dok = malo ? D.dokupit(G, c) : null,
@@ -665,7 +672,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       ceta = c.chybi && !naPraci(c.chybi) && cetaLidi(...c.chybi) ? D.cenaUseku(...c.chybi) : null;
     card = el(
       `<div class="cesp pl"><button class="ib zv" ${T('Zavřít', '', [], 'Esc')}>${ic('x')}</button><h3>${ic(jeMale(id) ? DRUH[(m as Male).typ].ic : KRAJ[m.kraj].ic)}${m.cs}</h3>
-      <div class="pod"><span>${jeMale(id) ? m.ru : KRAJ[m.kraj].cs}</span><span ${T(st[0], st[2])}>${ic(st[1])}${st[0]}</span>${id === domov() ? `<span class="slo zvladnes" ${T('Doma', 'Tady bydlíš.')}>${ic('home')}doma</span>` : `<span class="slo ${slovoTam(id)}" ${T('Síla místa', SLOVA[slovoTam(id)].t)}>${SLOVA[slovoTam(id)].cs}</span>`}${sviti(id) ? `<span>${ic('bulb')}svítí</span>` : ''}</div>${dv ? `<div class="mdv" ${T(dv.cs, 'Tady to najdeš rozsvícené, kdykoliv se vrátíš.')}>${ic(dv.ic)}${dv.cs}</div>` : ''}${
+      <div class="pod"><span>${jeMale(id) ? m.ru : KRAJ[m.kraj].cs}</span><span ${T(st[0], st[2])}>${ic(st[1])}${st[0]}</span>${id === domov() ? `<span class="slo zvladnes" ${T('Doma', 'Tady bydlíš.')}>${ic('home')}doma</span>` : `<span class="slo ${slovoTam(id)}" ${T('Síla místa', SLOVA[slovoTam(id)].t)}>${SLOVA[slovoTam(id)].cs}</span>`}${sviti(id) ? `<span>${ic('bulb')}svítí</span>` : ''}${odl.length ? `<span ${T('Odložené věci', kolikJe(odl) + '. Kde leží, je na plánu města.')}>${ic('crate')}odložené věci</span>` : ''}</div>${dv ? `<div class="mdv" ${T(dv.cs, 'Tady to najdeš rozsvícené, kdykoliv se vrátíš.')}>${ic(dv.ic)}${dv.cs}</div>` : ''}${
         tm
           ? `<button class="tb mtm ${tm[2] > 0 ? 'd' : ''}" data-tma ${T(tm[0][0].toUpperCase() + tm[0].slice(1), 'Klik: co se s tím dá dělat.')}>${ic(zhaslo(id) ? 'moon' : 'bulb')}<span>${tm[0]}</span><small>${tm[1]}</small></button>`
           : ''

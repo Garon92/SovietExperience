@@ -107,9 +107,12 @@ export function vynosDomu(G: Hra, c: City, get: (i: string, n?: number) => void,
     const B = G.city.blds[+k.split('/')[0]],
       v = B && VYNOS[B.kind as BK];
     if (!v) continue;
-    for (const [i, n] of v.L || []) get(i, n);
-    for (const o of [v.ob, v.ob2]) if (o && den % o[0] === 0) get(o[1] === '?' ? R.pick(NAHODA) : o[1], o[2]);
-    v.f?.(G, c, N);
+    // kde pracují lidé, které odtud hráč dostal, tam je všeho dvakrát tolik
+    for (let j = 0; j < (h.lide ? 2 : 1); j++) {
+      for (const [i, n] of v.L || []) get(i, n);
+      for (const o of [v.ob, v.ob2]) if (o && den % o[0] === 0) get(o[1] === '?' ? R.pick(NAHODA) : o[1], o[2]);
+      v.f?.(G, c, N);
+    }
   }
 }
 export const coDa = (kind: string) => VYNOS[kind as BK]?.t || '';

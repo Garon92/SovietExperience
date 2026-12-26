@@ -41,6 +41,8 @@ import { VYZKUM } from '../data/vyroba';
 import { misto, obecM, kMestu, jeMale, casti, DRUH, Male } from '../data/mista';
 import { HLAVNI, DAR, FRAKCE, FR, STUPNE_F, CISLA, Cislo5, VYH, ST5, Stavba5, PLANY5, P5, HODNOSTI } from '../data/moc';
 import { PROBLEMY, PROBL, Problem } from '../data/problemy';
+import { potizPryc, slabina, splnenoMoc } from './hlas-moc';
+import { vedi } from './osudy';
 import { SEFOVE } from '../data/nepratele';
 import { topiMesto } from './krajove';
 import { SPRAVCI } from '../data/spravci';
@@ -285,6 +287,8 @@ export function rozsvit(G: Hra, id: string): { kraj?: string; got: string[] } {
   frakce(G, 'koop', 4);
   got.push(`+${dan(c)} ₽ denně`, `pověst +15`);
   zapis('bulb', `${m.cs} svítí`);
+  splnenoMoc(G, 'svetlo', id);
+  vedi('rozsvitil', q => obecM(q.mesto) === obecM(id));
   for (const x of zaznamy(id)) for (const q of x.crew) q.mood = clamp(q.mood + 1, -3, 3);
   for (const q of S.parta) q.mood = clamp(q.mood + 1, -3, 3);
   zapisCeny();
@@ -337,11 +341,19 @@ export function sefPadl(G: Hra, kraj: string) {
   zapis('crown', `${SEFOVE[kraj].cs} už nevládne. ${KRAJ[kraj].cs}`);
   for (const c of Object.values(S.cities)) if (c.kraj === kraj && c.cis) c.cis.strach = clamp(c.cis.strach - 15, 0, 100);
   panPryc(kraj);
+  splnenoMoc(G, 'pan', kraj);
+  vedi('pan', q => MESTO[obecM(q.mesto)]?.kraj === kraj);
 }
 /** Kolik chce pán kraje za to, že odejde do penze. Kdo na domově několikrát pohořel, řekne si míň. */
 export const cenaSefa = (kraj: string) =>
-  Math.round(((900 + S.lvl * 90) * (um('recKraj') ? 0.6 : 1) * (chceMluvit(kraj) ? 0.65 : 1) * (1 - Math.min(40, povestKraje(kraj)) / 200)) / 10) *
-  10;
+  Math.round(
+    ((900 + S.lvl * 90) *
+      (um('recKraj') ? 0.6 : 1) *
+      (chceMluvit(kraj) ? 0.65 : 1) *
+      (slabina(kraj) === 'upis' ? 0.6 : 1) *
+      (1 - Math.min(40, povestKraje(kraj)) / 200)) /
+      10
+  ) * 10;
 export const povestKraje = (k: string) => S.pov['k:' + k] || 0;
 export function sefDohoda(G: Hra, kraj: string) {
   mocS().sef[kraj] = -dayN();
@@ -351,6 +363,7 @@ export function sefDohoda(G: Hra, kraj: string) {
   G.xp(260);
   zapis('hand', `${SEFOVE[kraj].cs} šel do penze. ${KRAJ[kraj].cs}`);
   panPryc(kraj);
+  splnenoMoc(G, 'pan', kraj);
 }
 
 // ——— pět čísel ———
@@ -520,7 +533,7 @@ export function vyhlas(G: Hra, id: string, v: string) {
 // ——— problémy ———
 export const naProblem = (id: string) => mocS().prob.find(p => p.m === obecM(id) && (!p.jak || p.den === dayN()));
 export const zijeProblem = () => mocS().prob.filter(p => !p.jak);
-const hodiSe = (p: Problem, m: MestoD) =>
+export const hodiSe = (p: Problem, m: MestoD) =>
   (!p.ob || p.ob.includes(obdobi())) && (!p.kr || p.kr.includes(m.kraj)) && (!p.tag || p.tag.some(t => m.tags.includes(t)));
 export function novyProblem(id: string, r = R): ProbS | null {
   const c = hlavniZ(id)!,
@@ -594,6 +607,7 @@ export function vyreseno(G: Hra, p: ProbS, jak: 'sila' | 'obchod' | 'tech') {
   G.xp(Math.round(70 * p.k + 30));
   zapis(D.ic, `${D.cs}: vyřešeno`);
   if (D.prop) G.pridejVec(p.m, D.prop);
+  potizPryc(G, p);
   audio.sfx('potlesk', { vol: 0.6 });
   G.checkGoals();
   G.save();

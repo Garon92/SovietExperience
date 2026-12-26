@@ -2,7 +2,7 @@
 import { recNaDojem } from './dojem';
 import { oken } from './obyvatele';
 import { rng, Rng, R, clamp, hash } from '../core/rng';
-import { S, St, Clovek, mk, add, mod, has, cityS, it, stranka, um, povol, krajS, maJm } from '../core/state';
+import { S, St, Clovek, mk, add, mod, has, cityS, it, dayN, stranka, um, povol, krajS, maJm } from '../core/state';
 import { LOOT } from '../data/items';
 import { DOVN, Dov, POV } from '../data/postava';
 import { RYS, RYSY, PRANI, TAJ, PRN, TJ, CO_CHCE, LEKY_CHCE, PRACE, MLADI, PAMET, ODP, Sklon, Rys } from '../data/lide';
@@ -13,6 +13,8 @@ import { ohni, mn } from '../core/rod';
 import type { Npc } from './people';
 import { misto, obecM } from '../data/mista';
 import { povidaSe } from './smery';
+import { DRIVE, DRIVE_MLADY, DRIVE_RYS, TA_NOC, TA_NOC_MLADY, TA_NOC_RYS, TA_NOC_STARY, NALADY } from '../data/minulost';
+import { OSUD } from '../data/osudy';
 /** {muž|žena} podle mluvčího, [muž|žena] a {o} podle hráče. */
 export const veta = (t: string, f: boolean, co = '') =>
   ohni(t)
@@ -165,11 +167,56 @@ export const prace = (c: Clovek) => {
     j = c.f ? 1 : 0;
   return c.vek < 21 ? MLADI[p][j] : c.vek > 61 ? 'dřív ' + PRACE[p][j] : PRACE[p][j];
 };
-/** Jak to o sobě řekne. */
-export const praceRec = (c: Clovek) =>
-  c.vek < 21
-    ? `Byl{|a} jsem ${MLADI[(c as any).pr || 0][c.f ? 1 : 0]}. Teď… co je potřeba.`
-    : `Dřív ${PRACE[(c as any).pr || 0][c.f ? 1 : 0]}. Teď… co je potřeba.`;
+/** Vybere z vět vždycky stejnou: člověk si svoji minulost nevymýšlí pokaždé znovu. */
+const stala = (L: string[], c: Clovek, k: string) => L[hash(c.id + c.name + k) % L.length];
+/** Jak to o sobě řekne: podle toho, co dělal, a jaký je. */
+export function praceRec(c: Clovek): string {
+  const p = (c as any).pr || 0,
+    j = c.f ? 1 : 0,
+    co = c.vek < 21 ? MLADI[p][j] : PRACE[p][j],
+    d = DRIVE[p],
+    rys = c.rysy.find(x => DRIVE_RYS[x]),
+    t =
+      rys && hash(c.id + 'rysem') % 100 < 38
+        ? stala(DRIVE_RYS[rys], c, 'rys')
+        : c.vek < 21
+          ? stala(DRIVE_MLADY, c, 'ml')
+          : stala([...d.o, ...((c.f ? d.z : d.m) || [])], c, 'dr');
+  return t.replace('{co}', co).replace('{Co}', co[0].toUpperCase() + co.slice(1));
+}
+/** Kde ho zastihla ta noc. */
+export function nocRec(c: Clovek): string {
+  const rys = c.rysy.find(x => TA_NOC_RYS[x]),
+    h = hash(c.id + 'noc') % 100;
+  return rys && h < 45
+    ? stala(TA_NOC_RYS[rys], c, 'r')
+    : stala(c.vek < 21 && h < 80 ? TA_NOC_MLADY : c.vek > 61 && h < 70 ? TA_NOC_STARY : TA_NOC, c, 'n');
+}
+/** Jakou má dneska náladu. Drží celý den a zítra je jiná; většinou žádná zvláštní. */
+export function nalada(c: Clovek): string {
+  if (!S || c.nem) return '';
+  const h = hash(c.id + '/nalada/' + dayN());
+  if (h % 100 > 41) return '';
+  const w: [string, number][] = [
+      ['hlad', 20 + clamp((cityS().danger - 1) * 5, 0, 25)],
+      ['smutek', 20 + (maRys(c, 'cernovidec') ? 20 : 0)],
+      ['radost', 24 + (maRys(c, 'vtipalek') || maRys(c, 'prostoduchy') ? 20 : 0)],
+      ['strach', maRys(c, 'hrdina') ? 0 : 16 + (maRys(c, 'zbabely') ? 24 : 0)],
+      ['spech', maRys(c, 'liny') ? 0 : 14 + (maRys(c, 'pracovity') ? 16 : 0)]
+    ],
+    s = w.reduce((a, x) => a + x[1], 0);
+  let k = (h >>> 8) % s;
+  for (const [n, v] of w) if ((k -= v) < 0) return n;
+  return '';
+}
+/** Co nálada udělá s tím, o co hráč žádá. */
+const NAL: Record<string, Partial<Record<string, number>>> = {
+  hlad: { nabor: 10, hrozba: 8 },
+  smutek: { tajemstvi: -18, karty: 6, ukecat: -8 },
+  radost: { nabor: 12, tajemstvi: 12, karty: 0, ukecat: 12, dar: 12 },
+  strach: { nabor: -22, hrozba: 20, tajemstvi: -8 },
+  spech: { nabor: -8, tajemstvi: -10, ukecat: -8 }
+};
 /** Tajemství musí sedět k věku: dvacetiletý dílnu nevedl. */
 const TAJ_OD: Record<string, [number, number]> = { mistr: [34, 99], kod: [23, 99], dezerter: [18, 48], rodina: [19, 74], vina: [19, 99] };
 export const tajSedi = (id: string, vek: number) => vek >= (TAJ_OD[id]?.[0] ?? 0) && vek <= (TAJ_OD[id]?.[1] ?? 99);
@@ -193,7 +240,13 @@ const PAM: Record<string, number> = {
   dopis: 14,
   slysel: 14,
   slyselz: -16,
-  pomohl: 20
+  pomohl: 20,
+  videl: -10,
+  videldat: 5,
+  ubranil: 10,
+  rozsvitil: 16,
+  pan: 12,
+  zabil: -70
 };
 /** Zapíše, co hráč člověku udělal; příbuzní a známí se to dozvědí. */
 export function pamatuj(c: Clovek, co: string, sit = true) {
@@ -238,7 +291,7 @@ export function uloz(c: Clovek) {
 }
 export const povestM = (m = S.city) => S.pov['m:' + obecM(m)] || 0;
 export const povestK = (k = krajS().id) => S.pov['k:' + k] || 0;
-export const VZT: Record<string, string> = { rodina: 'rodina', dluh: 'dluh', zast: 've při', pratel: 'přátelé' };
+export const VZT: Record<string, string> = { par: 'žijí spolu', rodina: 'rodina', dluh: 'dluh', zast: 've při', pratel: 'přátelé' };
 /** Co si o hráči myslí: hlad, pověst, poslední zážitek. Vrací součet i rozpis pro vysvětlivku. */
 export function ochota(n: Npc, co: 'nabor' | 'hrozba' | 'tajemstvi' | 'karty' | 'ukecat' | 'dar'): { p: number; z: [string, number][] } {
   const c = n.c!,
@@ -298,6 +351,8 @@ export function ochota(n: Npc, co: 'nabor' | 'hrozba' | 'tajemstvi' | 'karty' | 
     P('co si o tobě myslí', c.vz * 0.4 + n.mood * 5);
   }
   if (pam && co !== 'karty') P('pamatuje si', clamp(pam * 0.25, -30, 30));
+  const nal = nalada(c);
+  if (nal) P(NALADY[nal].cs[c.f ? 1 : 0], NAL[nal][co] || 0);
   return {
     p: Math.round(
       clamp(
@@ -313,16 +368,21 @@ export function ochota(n: Npc, co: 'nabor' | 'hrozba' | 'tajemstvi' | 'karty' | 
 export const kostka = (c: Clovek) => R.f(-1, 1) * (maRys(c, 'blazen') ? 55 : 20);
 /** Pozdrav: paměť má přednost, potom přání, potom povaha. */
 export function pozdrav(c: Clovek): string {
-  const m = [...c.pam].reverse().find(([k]) => PAMET[k]);
-  if (m && R.ch(0.75)) return veta(R.pick(PAMET[m[0]]), c.f);
+  // co se mu přihodilo, když u toho hráč nebyl, to řekne první
+  if (c.os && !c.os[2] && OSUD[c.os[0]]) return veta(R.pick(OSUD[c.os[0]].rec), c.f, c.pn && c.prani === 'lek' ? it(c.pn).cs.toLowerCase() : '');
+  const nal = nalada(c),
+    m = [...c.pam].reverse().find(([k]) => PAMET[k]);
+  if (m && R.ch(nal ? 0.45 : 0.75)) return veta(R.pick(PAMET[m[0]]), c.f);
+  if (nal && R.ch(0.8)) return veta(R.pick(NALADY[nal].rec), c.f);
   const d = recNaDojem();
   if (d) return veta(d, c.f);
   if (povestM() < -25 && R.ch(0.5)) return veta(R.pick(PAMET.slyselz), c.f);
   const s = povidaSe(c.id);
   if (s) return veta(s, c.f);
   if (povestM() > 30 && R.ch(0.3)) return veta(R.pick(PAMET.slysel), c.f);
-  const x = RYS[R.pick(c.rysy)] as Rys;
-  return veta(R.pick(x.rec), c.f);
+  // kdo hráče vidí poprvé, ten ho neosloví jako starého známého
+  const L = (RYS[R.pick(c.rysy)] as Rys).rec.filter(t => c.pam.length || !/Dlouho jsme se neviděli/.test(t));
+  return veta(R.pick(L), c.f);
 }
 /** Povahu hráč pozná z chování: roz a řeč pomáhají. */
 export function poznej(c: Clovek, sila = 1): string | null {
@@ -367,6 +427,8 @@ export const nikdoNestoji = (L: { id: string; npc?: { c?: Clovek } | null }[] = 
 export const znami = (r: Rng, misto: string) => {
   const predp = S.city + '/',
     ted = misto.replace(/:.*$/, ':'),
+    // kdo se přistěhoval odjinud, ten tu ještě nemá svůj byt: potká se na ulici
+    odjinud = (c: Clovek) => c.id.includes('/') && obecM(c.id.slice(0, c.id.indexOf('/'))) !== obecM(S.city),
     L = Object.values(S.lide).filter(
       c =>
         c.mesto === S.city &&
@@ -374,12 +436,15 @@ export const znami = (r: Rng, misto: string) => {
         c.pam.length &&
         !kdeStoji.has(c.id) &&
         // tulák: potkali se na ulici, ne u něj doma
-        /^(s\d|z\d|f\d|x\d|c\d)/.test(c.id.startsWith(predp) ? c.id.slice(predp.length) : c.id) &&
+        (odjinud(c)
+          ? /^[szfxc]?\d/.test(c.id.slice(c.id.indexOf('/') + 1))
+          : /^[szfxc]\d/.test(c.id.startsWith(predp) ? c.id.slice(predp.length) : c.id)) &&
         !c.id.startsWith(predp + ted) &&
         !S.parta.some(q => q.id === c.id) &&
         !cityS().crew.some(q => q.id === c.id)
     );
-  const c = L.length && r.ch(0.45) ? r.pick(L) : null;
+  // kdo má co říct, ten se potká spíš
+  const c = L.length && r.ch(0.45) ? r.pick(L.flatMap(q => (q.os && !q.os[2] ? [q, q, q] : [q]))) : null;
   if (c) kdeStoji.set(c.id, misto);
   return c;
 };

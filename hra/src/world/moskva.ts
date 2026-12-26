@@ -13,6 +13,8 @@ import type { BK, Bld } from './panelak';
 import { patraVeze, svetloVeze, VEZ_D, VEZ_H, VEZ_KOLEM, VEZ_L } from './moskva-vez';
 import { patraMetra } from './moskva-metro';
 import { LIGHTS } from './props';
+import { podDomy, stopy, velkeDvory } from './dvorky';
+import { DVORY_M } from './moskva-dvory';
 const PI = Math.PI,
   CH = 4;
 interface Sit {
@@ -605,6 +607,12 @@ function dodelej(m: Stavitel, V: Sit, D: Ctvrt, K: (typeof STAV)[string], n: num
     const p = m.volnyKout(15, 9, m.w / 2, m.h / 2);
     if (p) trzik(m, p[0] + 8, p[1] + 3);
   }
+  // za domy se žije: nejdřív dvory, které jinde nejsou, pak ty, co zbyly po lidech všude ve Svazu
+  const dvory = V.P.flatMap((R0, j) => R0.filter((_, i) => i + j && D.b[j][i]));
+  podDomy(m);
+  velkeDvory(m, [...dvory, ...dvory], DVORY_M[o.cast ?? 0], 3);
+  velkeDvory(m, dvory, undefined, 4);
+  for (const q of dvory) stopy(m, q, 1);
   m.dosad();
   D.po?.(m, V);
   ulice(m, K, V.S);

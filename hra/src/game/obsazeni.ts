@@ -11,6 +11,7 @@ import { rng, hash, Rng } from '../core/rng';
 import { FOES } from '../data/rules';
 import { SPRAVCI } from '../data/spravci';
 import { SEFOVE } from '../data/nepratele';
+import { slabina } from './hlas-moc';
 import { clovekTady } from './people';
 import { KRAJ } from '../data/kraje';
 import { misto } from '../data/mista';
@@ -240,6 +241,8 @@ export interface Skup {
   /** přípona klíče: podle ní se pamatuje, kdo je mrtvý */ g: string;
   /** stojí ve stejné místnosti jako správce */ u?: 1;
 }
+/** Lidé, kteří stojí kolem pána kraje. Kdo jim řekl, že hoří sklad, toho čeká jen polovina. */
+export const straze = (k: string) => SEFOVE[k].s.slice(0, slabina(k) === 'straze' ? Math.ceil(SEFOVE[k].s.length / 2) : undefined);
 const klicObs = (b: Bld, f: number) =>
   f >= 0 ? b.kind : KDO[b.kind + '-'] ? (f < -1 && KDO[b.kind + '-2'] ? b.kind + '-2' : b.kind + '-') : 'sklep-';
 /** Skupiny na patře veřejné budovy (nebo ve sklepě). Čistá funkce: volá ji i osvětlení oken. */
@@ -267,7 +270,7 @@ export function skupiny(c: City, b: Bld, sec: number, f: number): Skup[] {
   if ((SPRAVCI[b.kind] || sef) && f === cilPatro(b, sec)) {
     o.unshift({ kdo: sef ? 'sef_' + c.kraj : 'spr_' + b.kind, n: 1, g: 'd' });
     // pán kraje má vlastní lidi, stojí kolem něj
-    if (sef) SEFOVE[c.kraj!].s.forEach((k, i) => o.splice(1 + i, 0, { kdo: k, n: 1, g: 's' + i, u: 1 }));
+    if (sef) straze(c.kraj!).forEach((k, i) => o.splice(1 + i, 0, { kdo: k, n: 1, g: 's' + i, u: 1 }));
   }
   return o;
 }

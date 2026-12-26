@@ -4,6 +4,34 @@ import * as THREE from 'three';
 
 const MAX = 96;
 
+/** Otisk a závoj sněhu jsou pro všechna města stejné: překládají se jen jednou za hru. */
+const SHAPE = new THREE.ShaderMaterial({
+  transparent: true,
+  depthTest: false,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  forceSinglePass: true,
+  blending: THREE.CustomBlending,
+  blendEquation: THREE.MaxEquation,
+  blendSrc: THREE.OneFactor,
+  blendDst: THREE.OneFactor,
+  vertexShader: `varying vec2 u; varying float ty; void main(){ u=position.xy; ty=instanceMatrix[2][2]; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }`,
+  // podrážka: špička, zúžení a pata
+  fragmentShader: `varying vec2 u; varying float ty; void main(){ if(ty>1.5){ gl_FragColor=vec4(smoothstep(.5,.24,abs(u.x))*smoothstep(.5,.34,abs(u.y))*(ty-1.)); return; } float w=mix(.30,.44,smoothstep(-.1,.25,u.y))-.07*smoothstep(.1,-.12,abs(u.y+.08)); float d=length(vec2(u.x/w,max(abs(u.y)-.16,0.)/.34)); gl_FragColor=vec4(smoothstep(1.,.55,d)); }`
+});
+const VEIL = new THREE.ShaderMaterial({
+  transparent: true,
+  depthTest: false,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  forceSinglePass: true,
+  blending: THREE.CustomBlending,
+  blendEquation: THREE.ReverseSubtractEquation,
+  blendSrc: THREE.OneFactor,
+  blendDst: THREE.OneFactor,
+  vertexShader: `void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+  fragmentShader: `void main(){ gl_FragColor=vec4(1./255.); }`
+});
 export class Stopy {
   rt: THREE.WebGLRenderTarget;
   private scene = new THREE.Scene();
@@ -26,36 +54,9 @@ export class Stopy {
       generateMipmaps: false
     });
     this.cam = new THREE.OrthographicCamera(0, w, h, 0, -1, 1);
-    const shape = new THREE.ShaderMaterial({
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.CustomBlending,
-      blendEquation: THREE.MaxEquation,
-      blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneFactor,
-      vertexShader: `varying vec2 u; varying float ty; void main(){ u=position.xy; ty=instanceMatrix[2][2]; gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.); }`,
-      // podrážka: špička, zúžení a pata
-      fragmentShader: `varying vec2 u; varying float ty; void main(){ if(ty>1.5){ gl_FragColor=vec4(smoothstep(.5,.24,abs(u.x))*smoothstep(.5,.34,abs(u.y))*(ty-1.)); return; } float w=mix(.30,.44,smoothstep(-.1,.25,u.y))-.07*smoothstep(.1,-.12,abs(u.y+.08)); float d=length(vec2(u.x/w,max(abs(u.y)-.16,0.)/.34)); gl_FragColor=vec4(smoothstep(1.,.55,d)); }`
-    });
-    this.im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), shape, MAX);
+    this.im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), SHAPE, MAX);
     this.im.frustumCulled = false;
-    this.veil = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, h).translate(w / 2, h / 2, 0),
-      new THREE.ShaderMaterial({
-        transparent: true,
-        depthTest: false,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.CustomBlending,
-        blendEquation: THREE.ReverseSubtractEquation,
-        blendSrc: THREE.OneFactor,
-        blendDst: THREE.OneFactor,
-        vertexShader: `void main(){ gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
-        fragmentShader: `void main(){ gl_FragColor=vec4(1./255.); }`
-      })
-    );
+    this.veil = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(w / 2, h / 2, 0), VEIL);
     this.scene.add(this.im, this.veil);
   }
 
@@ -161,8 +162,7 @@ export class Stopy {
   dispose() {
     this.rt.dispose();
     this.im.dispose();
-    (this.im.material as THREE.Material).dispose();
+    this.im.geometry.dispose();
     this.veil.geometry.dispose();
-    (this.veil.material as THREE.Material).dispose();
   }
 }

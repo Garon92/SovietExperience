@@ -7,6 +7,7 @@ import type { Vol } from '../data/events';
 import type { Bld } from '../world/panelak';
 import { cenaSefa, povestKraje, sefDohoda } from './moc';
 import { cilPatro } from './obsazeni';
+import { slabina } from './hlas-moc';
 import { audio } from '../audio/audio';
 /** Sídlí v tomhle vchodu pán kraje? Dokud nepadl nebo se nedohodl. */
 export const jeSidlo = (c: City, b: Bld, sec: number) => !!c.sef && c.sef === b.id + '/' + sec && !!c.kraj && !pan(c.kraj);
@@ -64,7 +65,7 @@ export async function sefUvod(G: Hra) {
       {
         cs: 'Přesvědčit, ať odejde',
         ic: 'talk',
-        p: Math.round(6 + Math.max(0, povestKraje(k)) * 0.35),
+        p: Math.round(6 + Math.max(0, povestKraje(k)) * 0.35 + (slabina(k) === 'dopis' ? 42 : 0)),
         m: 'talk',
         ok: { t: `„${W[1]}“`, dov: ['rec', 8], fce: doma },
         no: { t: `„${W[2]}“`, fce: rvat }
