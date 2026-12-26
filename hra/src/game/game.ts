@@ -7,7 +7,7 @@ import { okoliTick, zivyDvur, predDomem } from './okoli';
 import { bydli, oken, svetloOkna, tempoLidi } from './obyvatele';
 import { denniSvetlo } from '../world/paprsky';
 import { hk, fk } from './klice';
-import { pohVKrabici } from './pohlednice';
+import { oznacPosledni, pohVKrabici } from './pohlednice';
 import { zij, vzbud, vstan, usadVenku, usadUCaje, usadDoma } from './cinnost';
 import { civilTick, rozpustSchovane, type Schovany } from './civil';
 import { hori, hreje, jeStanice, jeTreba, tady, topeni } from './stanice';
@@ -354,6 +354,7 @@ export class Game {
   /** město se právě staví, na postavu se zatím nedá spolehnout */ private nacita = false;
   load(first = false) {
     this.nacita = true;
+    oznacPosledni();
     for (const L of [S.inv, S.store]) for (const s of L.filter(s => s.i === 'esus' && !s.jm)) (L.splice(L.indexOf(s), 1), add(L, s));
     zapomenLidi();
     this.vzkazy = [];

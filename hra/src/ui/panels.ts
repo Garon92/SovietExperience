@@ -99,6 +99,7 @@ export class Panels {
   pcmd(_a: string, _t?: HTMLElement) {}
   /** co udělat, až se okno zavře, a krok zpátky uvnitř okna */ po: (() => void) | null = null;
   zpet: (() => boolean) | null = null;
+  /** kdy se otevřelo poslední velké okno: mezerník, který ještě sbíral věci, ho nesmí rovnou zavřít */ odkdy = 0;
   /** klávesy, kterým rozumí jen otevřené okno; vrátí, jestli si tu vzalo */ klav: ((k: string, ev: KeyboardEvent) => boolean) | null = null;
   /** otevřená mapa Svazu */ mapaS: MapaS | null = null;
   /** Hráč odchází jinam: okna, která patří k místu, se zavřou. */
@@ -158,6 +159,7 @@ export class Panels {
     }
     this.ceka = null;
     if (!c || this.cur || this.G.mode !== 'volno') return;
+    this.odkdy = performance.now();
     this.cur = c.k;
     this.G.mode = 'okno';
     this.wn.className = 'on dim';
@@ -173,6 +175,7 @@ export class Panels {
       this.close();
       this.bn.innerHTML = '';
       this.cur = k;
+      this.odkdy = performance.now();
       if (G?.mode === 'volno') G.mode = 'okno';
       this.wn.className = 'on dim';
     }

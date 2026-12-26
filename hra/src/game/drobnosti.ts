@@ -77,7 +77,7 @@ export function mapaKraje(G: Hra) {
   G.ui.toast('Znáš ' + krajS().cs + ' o něco líp', 'map', 1);
   G.look2();
 }
-/** Fotka domu: album jde na dlouho a redakce platí. */
+/** Fotka domu: každé místo jednou, redakce platí. V albu jsou jen pohlednice. */
 export function vyfot(G: Hra): boolean {
   const A = (S.album ||= []),
     q = uPohledu(G);
@@ -102,7 +102,7 @@ export function vyfot(G: Hra): boolean {
   audio.sfx('foto');
   G.pass(5);
   if (!B || A.includes(k)) {
-    G.ui.toast(B ? 'Tohle už v albu máš' : 'Není co fotit', 'foto');
+    G.ui.toast(B ? 'Tohle už redakce má' : 'Není co fotit', 'foto');
     add(S.inv, mk('film', 1));
     return false;
   }
@@ -111,7 +111,7 @@ export function vyfot(G: Hra): boolean {
   S.rub += c;
   G.xp(zvl ? 30 : 12);
   stat('fotky');
-  G.ui.toast(((zvl && jmenoDomu(B.b)) || MESTO[S.city.split(/[~#]/)[0]]?.cs || 'Sídliště') + ' v albu, redakce posílá ' + c + ' ₽', 'foto', 1);
+  G.ui.toast(((zvl && jmenoDomu(B.b)) || MESTO[S.city.split(/[~#]/)[0]]?.cs || 'Sídliště') + ': fotku vzala redakce, +' + c + ' ₽', 'foto', 1);
   return true;
 }
 /** Jak daleko je nejbližší voda (řeka, přístav, moře). */

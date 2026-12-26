@@ -1,5 +1,6 @@
 // Zápisník: co mám rozdělané, co se stalo, katalog všech věcí a čísla za celou cestu.
 import { pohAlbum } from './pohlednice';
+import { novych } from '../game/pohlednice';
 import { oken } from '../game/obyvatele';
 import { ohni } from '../core/rod';
 import { ikonaZpravy } from './noviny';
@@ -465,7 +466,10 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
         ['album', 'foto', 'Pohlednice']
       ] as [Tab | 'album', string, string][]
     )
-      .map(([k, i, n]) => `<button class="tb ${k === tab ? 'on' : ''}" data-t="${k}">${ic(i)}${n}</button>`)
+      .map(
+        ([k, i, n]) =>
+          `<button class="tb ${k === tab ? 'on' : ''}" data-t="${k}">${ic(i)}${n}${k === 'album' && novych() ? `<i class="pvno">${novych()}</i>` : ''}</button>`
+      )
       .join('')}${tab === 'veci' ? `<input placeholder="hledat" value="${hled.replace(/"/g, '')}" maxlength="18">` : ''}</div>${t}`;
   };
   ho.addEventListener('click', ev => {

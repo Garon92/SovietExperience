@@ -98,6 +98,7 @@ export interface Poh {
   /** na jeho fotce už město svítí */ s?: 1;
   /** kolikátá visí doma */ v?: number;
   /** kolik lidí z toho města je teprve na cestě sem */ l?: number;
+  /** 2 = hráč ji ještě nedržel v ruce, 1 = v albu si ji ještě neprohlédl */ n?: 1 | 2;
 }
 /** Parťák: člověk, který jde s hráčem nebo pro něj pracuje doma. */
 export interface Crew {

@@ -56,6 +56,7 @@
     "radio": "node tools/build.mjs --robot && node tools/test/radiozive.mjs",
     "okna": "node tools/build.mjs --robot && node tools/test/okna.mjs",
     "situace": "node tools/build.mjs --robot && node tools/test/situace.mjs",
+    "nalezy": "node tools/build.mjs --robot && node tools/test/nalezy.mjs && node tools/test/pohnalez.mjs",
     "zvuk": "node tools/test/zvuk.mjs"
   },
   "dependencies": {

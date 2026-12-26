@@ -46,16 +46,30 @@ function dalsi(od: string, kraj = '', r: Rng = R): Pohled | undefined {
   let x = r() * V.reduce((a, b) => a + b, 0);
   return L.find((_, i) => (x -= V[i]) <= 0) || L[L.length - 1];
 }
-/** Pohlednice, které hráč ještě nedržel v ruce: ukážou se, až bude klid. */
-export const NOVE: string[] = [];
+/** Ta, kterou hráč ještě nedržel v ruce: ukáže se, až bude klid. */
+export const neukazana = (): string | undefined => Object.keys(S.poh || {}).find(id => S.poh![id].n === 2 && POHLED[id]);
+export const drzel = (id: string) => S.poh?.[id]?.n && (S.poh[id].n = 1);
+/** Přibyla a hráč si ji v albu ještě neprohlédl. */
+export const jeNova = (id: string) => !!S.poh?.[id]?.n;
+export const novych = () => Object.values(S.poh || {}).filter(q => q.n).length;
+export function prohlednuto() {
+  for (const q of Object.values(S.poh || {})) if (q.n === 1) delete q.n;
+}
+/** Starší uložené hry si nové pohlednice neznačily: ať hráč pozná aspoň tu poslední. */
+export function oznacPosledni() {
+  if (S.stats.pohZn) return;
+  S.stats.pohZn = 1;
+  const q = Object.values(S.poh || {}).pop();
+  if (q && q.t == null) q.n = 1;
+}
 /** Dá hráči pohlednici: danou (když ji už má, jinou ze stejného kraje), z daného kraje, nebo odněkud zblízka. Vrátí ji, nebo nic, když už má všechny. */
 export function dejPohlednici(id = '', kraj = ''): Pohled | null {
   const p = (POHLED[id] && !maPoh(id) && POHLED[id]) || dalsi(S.city, POHLED[id]?.kraj || kraj);
   if (!p) return null;
-  (S.poh ||= {})[p.id] = { d: dayN() };
+  (S.poh ||= {})[p.id] = { d: dayN(), n: 2 };
+  S.stats.pohZn = 1;
   stat('pohlednice');
   zapis('foto', 'Pohlednice: ' + p.cs);
-  NOVE.push(p.id);
   return p;
 }
 /** Kde lidé pohlednice nechávali: v kufrech, mezi knihami, pod postelí. */

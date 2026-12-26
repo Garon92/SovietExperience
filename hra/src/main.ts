@@ -823,13 +823,15 @@ addEventListener('keydown', ev => {
   }
   if (k === ' ' || k === 'enter') {
     ev.preventDefault();
+    // okno, které právě vyskočilo samo, neodklikne mezerník, který ještě sbíral věci
+    if (['event', 'rules', 'news', 'settle'].includes(ui.cur) && performance.now() - ui.odkdy < 450) return;
     if (ui.cur === 'event') {
       // rozhodnutí se nesmí odkliknout omylem při sbírání: jen když je co jediné
       if (dal?.length === 1) dal[0].click();
       return;
     }
-    const b = uiEl.querySelector('#wn [data-l=all], #wn .bt:not(:disabled)') as HTMLElement;
-    if (b && ['loot', 'rules', 'news', 'dead', 'settle', 'pohled'].includes(ui.cur)) {
+    const b = uiEl.querySelector('#wn .bt:not(:disabled):not(.ceka)') as HTMLElement;
+    if (b && ['loot', 'rules', 'news', 'dead', 'settle'].includes(ui.cur)) {
       b.click();
       return;
     }

@@ -194,7 +194,7 @@ export class Tip {
     this.html = this.draw(t);
     this.e.innerHTML = this.html;
     this.e.classList.add('on');
-    this.fit(obr(a));
+    this.kVeci(a);
   }
   hide() {
     clearTimeout(this.wait);
@@ -234,6 +234,18 @@ export class Tip {
   }
   private kresba(t: T) {
     return `<h4>${t.ic || ''}<span>${t.h}</span>${t.s && t.s !== t.h ? `<small>${t.s}</small>` : ''}</h4>${t.p ? `<p>${t.p}</p>` : ''}${t.r?.length ? `<dl>${t.r.map(([a, b, q]) => `<dt>${a}</dt><dd class="${q === 1 ? 'ok' : q === -1 ? 'no' : ''}">${b}</dd>`).join('')}</dl>` : ''}${t.d ? `<em>${t.d}</em>` : ''}`;
+  }
+  /** U nálezů stojí cedulka vedle okénka, ať nezakryje ostatní věci v něm. */
+  private kVeci(a: HTMLElement) {
+    const o = a.closest('.nal'),
+      b = obr(a);
+    if (!o) return this.fit(b);
+    const k = obr(o),
+      w = this.e.offsetWidth,
+      h = this.e.offsetHeight,
+      x = k.right + 9 + w < vw() - 6 ? k.right + 9 : k.left - 9 - w;
+    if (x < 6) return this.fit(b);
+    this.e.style.transform = `translate(${Math.round(x)}px,${Math.round(clamp(b.top, 6, vh() - h - 6))}px)`;
   }
   private fit(b: DOMRect) {
     const w = this.e.offsetWidth,
@@ -276,7 +288,7 @@ export class Tip {
       this.html = h;
       this.e.innerHTML = h;
     }
-    this.fit(obr(this.at));
+    this.kVeci(this.at);
   }
 }
 

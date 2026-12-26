@@ -35,6 +35,8 @@ export const POHCSS = `
 .pvar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pmo .pvar{grid-template-columns:repeat(9,minmax(0,1fr))}
 .pvm{position:relative;display:block;width:100%;padding:4px;border-radius:2px;transition:transform .14s,filter .14s}.pvm.nic{background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l1)}.pvm.nic .pvo{background:none}.pvm.ma{background:#e8dfc6;box-shadow:0 3px 10px #000a}.pvm.ma:hover{transform:translateY(-3px) rotate(-1deg);filter:brightness(1.08);z-index:1}.pvm.ma:not(.par2) .pvo{filter:brightness(.72)}
 .pvm .te{clip-path:polygon(59% 0,100% 0,100% 100%,41% 100%)}.pvm>svg{position:absolute;right:8px;bottom:8px;font-size:19px;color:var(--zar);filter:drop-shadow(0 1px 3px #000)}
+.pvm.nova{box-shadow:0 0 0 2px var(--zar),0 0 22px color-mix(in srgb,var(--zar) 60%,transparent)}.pvm.nova .pvo{filter:none!important}.pvm>em{position:absolute;left:-5px;top:-8px;padding:2px 8px;border-radius:3px;background:var(--zar);color:#1c140a;font:400 12px 'Russo One';letter-spacing:.04em;transform:rotate(-6deg)}
+.pvlet{position:fixed;z-index:60;padding:14px;pointer-events:none}.pvlet .pvo{width:100%;height:100%}
 .pvd{display:grid;justify-items:center;gap:14px}.pvd .pvv{width:min(900px,calc(var(--vw)*88),calc((var(--vh)*88 - 190px)*1.5));padding:13px}.pvd .pvo{width:100%;touch-action:none}.pvd .par2 .pvo{cursor:ew-resize}.pvd .pvo .ta{clip-path:inset(0 calc(100% - var(--k)*1%) 0 0)}
 .pvd .pvo>u{position:absolute;top:0;bottom:0;left:calc(var(--k)*1%);width:2px;margin-left:-1px;background:#fff6dcd9;box-shadow:0 0 10px #000}.pvd .pvo>u:after{content:'';position:absolute;left:-15px;top:calc(50% - 16px);width:32px;height:32px;border-radius:50%;background:#efe6cf url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M12 9l-7 7 7 7M20 9l7 7-7 7' fill='none' stroke='%23241b10' stroke-width='3'/%3E%3C/svg%3E");box-shadow:0 2px 9px #000a}
 .pvd .pvt{display:flex;align-items:center;gap:14px;width:min(900px,calc(var(--vw)*88));min-height:46px}.pvd .pvt p{margin:0;flex:1;font:italic 20px/1.3 'Bradley Hand','Segoe Print','Ink Free','PT Sans Narrow',cursive;color:var(--t2)}.pvd h2{font-size:21px;padding:0 54px}.pvd h2 small{color:var(--t3);font:16px 'PT Mono';margin-left:12px}.pvd .pvt .ef{display:flex;align-items:center;gap:8px;color:var(--dobre);font-size:17px}.pvd .pvt .cek{color:var(--zar2)}.pvd .pvt .ef svg{font-size:20px}
@@ -72,7 +74,7 @@ export function nalezOkno(ui: Ui, id: string) {
     ho = ui.win(
       'pohled',
       `<div class="pvn"><div class="pvq"><div class="pvb pvp"><p>${p.v}</p><div>${znamka(p)}<i></i><i></i><i></i></div></div><div class="pvf pvp"><div class="pvo">${obr(G, id)}</div></div></div>
-      <div class="pvr"><b>${p.cs}<small>${p.rok}</small></b><button class="bt g" data-a="alb">${ic('foto')}Do alba</button><button class="bt" data-a="mapa">${ic('map')}Na mapě</button></div></div>`,
+      <div class="pvr"><b>${p.cs}<small>${p.rok}</small></b><button class="bt g" data-a="alb">${ic('foto')}Do alba<kbd>mezera</kbd></button><button class="bt" data-a="mapa">${ic('map')}Na mapě</button></div></div>`,
       { x: false, cls: 'pvw' }
     ),
     k = ho.querySelector('.pvq') as HTMLElement,
@@ -80,20 +82,74 @@ export function nalezOkno(ui: Ui, id: string) {
       k.classList.toggle('ot');
       ho.querySelector('.pvr')!.classList.add('on');
       audio.sfx('paper', { vol: 0.6 });
-    };
+      od = performance.now();
+    },
+    // dokud hráč neviděl obrázek, klávesy ji jen otočí, a hned po otočení ji nezavřou
+    videl = () => ho.querySelector('.pvr')!.classList.contains('on');
+  let od = performance.now(),
+    mapa = false;
+  P.drzel(id);
   audio.sfx('paper', { vol: 0.7 });
-  const sam = setTimeout(() => k.isConnected && !k.classList.contains('ot') && otoc(), 2600);
+  const sam = setTimeout(() => k.isConnected && !videl() && otoc(), 2600),
+    dal = () => {
+      if (performance.now() - od < 600) return true;
+      if (videl()) return false;
+      otoc();
+      return true;
+    };
+  ui.klav = x => {
+    if (x !== ' ' && x !== 'enter') return performance.now() - od < 600;
+    if (!dal()) ui.close();
+    return true;
+  };
+  ui.zpet = dal;
+  // ať okno zavře cokoli, je vidět, kam pohlednice putuje
+  let r = new DOMRect();
+  const mer = setInterval(() => k.isConnected && (r = k.getBoundingClientRect()), 120);
+  ui.po = () => {
+    clearTimeout(sam);
+    clearInterval(mer);
+    doAlba(ui, id, r, mapa);
+  };
   ho.addEventListener('click', ev => {
     ev.stopPropagation();
     const a = ((ev.target as HTMLElement).closest('[data-a]') as HTMLElement | null)?.dataset.a;
     clearTimeout(sam);
-    if (a === 'mapa') return ui.map('zeme', p.m.split('#')[0]);
+    if (a === 'mapa') {
+      mapa = true;
+      return ui.map('zeme', p.m.split('#')[0]);
+    }
     if (a === 'alb') {
       audio.sfx('close');
       return ui.close();
     }
     if ((ev.target as HTMLElement).closest('.pvq')) otoc();
   });
+}
+
+/** Pohlednice odletí do zápisníku, kde má album. */
+function doAlba(ui: Ui, id: string, r: DOMRect, tise: boolean) {
+  const cil = ui.root.querySelector('[data-a=zapisnik].nb')?.getBoundingClientRect();
+  if (!tise) ui.toast(`V albu: ${POHLED[id].cs} (V)`, 'foto', 1);
+  if (!r.width || !cil?.width || SPD.sim) return;
+  const e = el(
+      `<div class="pvp pvlet" style="left:${r.x}px;top:${r.y}px;width:${r.width}px;height:${r.height}px"><span class="pvo">${obr(ui.G as any, id)}</span></div>`
+    ),
+    x = cil.x + cil.width / 2 - r.x - r.width / 2,
+    y = cil.y + cil.height / 2 - r.y - r.height / 2,
+    k = 40 / r.width;
+  document.body.append(e);
+  e.animate(
+    [
+      { transform: 'none', opacity: 1 },
+      { transform: `translate(${x * 0.35}px,${y * 0.2 - 40}px) rotate(-7deg) scale(.55)`, opacity: 1, offset: 0.4 },
+      { transform: `translate(${x}px,${y}px) rotate(5deg) scale(${k})`, opacity: 0.85 }
+    ],
+    { duration: 720, easing: 'cubic-bezier(.45,.1,.3,1)', fill: 'forwards' }
+  ).onfinish = () => {
+    e.remove();
+    ui.hud();
+  };
 }
 
 // ——— album ———
@@ -107,9 +163,9 @@ export function pohAlbum(ui: Ui) {
       if (!q)
         return `<span class="pvm nic" ${T('Ještě ti nepřišla', '', [], 'bývají v cizích bytech, u lidí a na trhu')}><span class="pvo"></span></span>`;
       const dv = q.t != null;
-      return `<button class="pvm ma ${dv ? 'par2' : ''}" data-p="${p.id}" ${T(p.cs, dv ? '' : 'Najdi to místo a vyfoť, jak vypadá teď.')}><span class="pvo">${obr(G, p.id)}${
+      return `<button class="pvm ma ${dv ? 'par2' : ''} ${P.jeNova(p.id) ? 'nova' : ''}" data-p="${p.id}" ${T(p.cs, dv ? '' : 'Najdi to místo a vyfoť, jak vypadá teď.')}><span class="pvo">${obr(G, p.id)}${
         dv ? obr(G, p.id, true, 'te') : ''
-      }</span>${dv ? '' : ic('foto')}</button>`;
+      }</span>${dv ? '' : ic('foto')}${P.jeNova(p.id) ? '<em>nová</em>' : ''}</button>`;
     },
     ho = ui.win(
       'album',
@@ -121,6 +177,9 @@ export function pohAlbum(ui: Ui) {
         return `<div class="pvak ${x === 'moskva' ? 'pmo' : ''} ${L.some(p => P.maPoh(p.id)) ? 'on' : ''} ${P.krajCely(x) ? 'cel' : ''}"><h3>${kraj(x)}</h3><div class="pvar">${L.map(maly).join('')}</div></div>`;
       }).join('')}</div></div>`
     );
+  ho.querySelector('.nova')?.scrollIntoView({ block: 'center' });
+  // jakmile hráč album zavře, nová už není
+  ui.po = P.prohlednuto;
   ho.addEventListener('click', ev => {
     ev.stopPropagation();
     const b = (ev.target as HTMLElement).closest('[data-p]') as HTMLElement | null;
@@ -135,6 +194,7 @@ export function pohDetail(ui: Ui, id: string) {
     p = POHLED[id],
     q = S.poh?.[id];
   if (!q) return pohAlbum(ui);
+  delete q.n;
   const dv = q.t != null,
     e = EFEKT[p.ef],
     ho = ui.win(
@@ -171,10 +231,11 @@ export function pohVedle(ui: Ui) {
   const G = ui.G as any as Hra & { rd?: unknown },
     volno = G.mode === 'volno' && !ui.cur && !G.lock && !ui.st.on && !G.rd;
   if (SPD.sim) return;
-  if (!P.NOVE.length || !volno || uvodTicho(G as any) || !oddech()) klid = 0;
+  const nova = P.neukazana();
+  if (!nova || !volno || uvodTicho(G as any) || !oddech()) klid = 0;
   else if (++klid > 4) {
     klid = 0;
-    return nalezOkno(ui, P.NOVE.shift()!);
+    return nalezOkno(ui, nova);
   }
   const q = volno ? P.uPohledu(G) : null;
   if (!q || (q.znovu && !q.tady)) {

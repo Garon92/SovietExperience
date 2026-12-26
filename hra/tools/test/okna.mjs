@@ -97,6 +97,32 @@ function useknute() {
   }
   return [...o].slice(0, 5);
 }
+/** Rozložení okna: kde co leží, bez zvětšení věci pod myší. Najetí myší ho nesmí změnit. */
+function rozlozeni() {
+  const W = [...document.querySelectorAll('#wn > *, .stb, .stj')].filter(e => e.getClientRects().length),
+    L = W.flatMap(w => [w, ...w.querySelectorAll('button, .it, .o, [data-tt], tr, li')]).filter(e => e.offsetParent && !e.closest('.tip, svg'));
+  return L.slice(0, 900).map(e => [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight].join());
+}
+/** Pár bodů, kam hráč najede: věci a tlačítka rovnoměrně po celém okně. */
+function kamNajet() {
+  const L = [...document.querySelectorAll('#wn button, #wn .it, #wn .o, #wn [data-tt], .stb button, .stj button')]
+      .map(e => [e, e.getBoundingClientRect()])
+      .filter(
+        ([e, r]) =>
+          r.width > 6 &&
+          r.x > 0 &&
+          r.y > 0 &&
+          r.right < innerWidth &&
+          r.bottom < innerHeight &&
+          e.contains(document.elementFromPoint(r.x + r.width - 5, r.y + r.height / 2))
+      ),
+    k = Math.max(1, L.length / 14);
+  return Array.from({ length: Math.min(14, L.length) }, (_, i) => L[Math.floor(i * k)]).map(([e, r]) => [
+    r.x + r.width - 5,
+    r.y + r.height / 2,
+    (e.textContent || e.className).trim().slice(0, 24)
+  ]);
+}
 let vad = 0,
   oken = 0;
 await Promise.all(
@@ -105,7 +131,7 @@ await Promise.all(
     [1280, 640],
     [1920, 1000]
   ].map(async ([w, h]) => {
-    const p = await open(`file://${K}/.tmp/robot.html?auto=hornik&seed=777&q=0`, { w, h, limit: 100000, jenTohle: true }),
+    const p = await open(`file://${K}/.tmp/robot.html?auto=hornik&seed=777&q=0`, { w, h, limit: 115000, jenTohle: true }),
       vada = (n, t) => (vad++, console.log(`VADA ${w}×${h} ${n}: ${t}`));
     try {
       await p.until('!!(window.bohaty && window.se && se.G && se.G.me && !se.G.lock)', 40000);
@@ -121,6 +147,27 @@ await Promise.all(
         if (!(await p.eval(js === stavba ? 'se.ui.st.on' : `!!se.ui.cur || se.ui.st.on || !!document.querySelector('.dd, #dead, #wn.on')`)))
           vada(n, 'neotevřelo se');
         for (const t of JSON.parse(await p.eval(`JSON.stringify((${useknute})())`))) vada(n, t);
+        const roz = async () => JSON.parse(await p.eval(`JSON.stringify((${rozlozeni})())`)),
+          klid = async () => {
+            await p.mouse('mouseMoved', 2, h - 2);
+            await p.wait(40);
+            return roz();
+          };
+        let A = await klid();
+        for (const [x, y, co] of JSON.parse(await p.eval(`JSON.stringify((${kamNajet})())`))) {
+          await p.mouse('mouseMoved', x, y);
+          await p.wait(30);
+          const B = await roz(),
+            i = B.findIndex((v, j) => v !== A[j]);
+          if (i < 0 && A.length === B.length) continue;
+          // čísla v okně žijí i sama od sebe: vada je to, jen když se rozložení po odjetí vrátí
+          const C = await klid();
+          if (C.join() === A.join()) {
+            vada(n, `pod myší na „${co}“ se hýbe: ${A[i]} → ${B[i]}`);
+            break;
+          }
+          A = C;
+        }
       }
       for (const t of JSON.parse(await p.eval('JSON.stringify(Object.keys(window.O?.chyby || {}))'))) vada('konzole', t.slice(0, 300));
       for (const t of JSON.parse(await p.eval('JSON.stringify([...(window.chybiIkony || [])])'))) vada('chybí ikona', t);

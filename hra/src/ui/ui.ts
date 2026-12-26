@@ -8,6 +8,7 @@ import { uvodRadek } from './uvod';
 import { doNich, domuPak, napadni } from '../game/misto';
 import { T as TT } from './rozhovor';
 import { pohDoma, pohVedle, pohZnacky, vyfotScena } from './pohlednice';
+import { novych } from '../game/pohlednice';
 // Obrazovka hry: horní a spodní lišta, značky ve světě, mapka, hlášky, boj a malá okénka. Velká okna jsou v panels.ts.
 import { maDomov, domov } from '../game/svet';
 import { jmeno } from '../game/people';
@@ -56,7 +57,7 @@ import {
 } from '../core/state';
 import { RULES, FOES, PNAMES, PORTRAITS, SPOTREBICE } from '../data/rules';
 import { boj, bojCmd } from './boj';
-import { el, ic, im, itm, score, por, porCss, facts, qn, small, setBetter, asset, U, vw, vh, obr } from './kit';
+import { el, ic, im, itm, score, por, porCss, small, setBetter, asset, U, vw, vh, obr } from './kit';
 import { hrnec } from './hrnec';
 import { audio } from '../audio/audio';
 import { rng, hash, lerp } from '../core/rng';
@@ -482,6 +483,7 @@ export class Ui extends Panels implements UI {
     R.boots.className = 'ib ' + (S.boots ? '' : 'on');
     this.set(R.boots, ic(S.boots ? 'boots' : 'slip'));
     (this.root.querySelector('[data-a=postava].nb') as HTMLElement).classList.toggle('dot', ceka() > 0);
+    (this.root.querySelector('[data-a=zapisnik].nb') as HTMLElement).classList.toggle('dot', novych() > 0);
     // kolik lidí volá a hráč je ještě neslyšel
     const vola = S.hl && !uvodTicho() && prijimac(G as any) ? noveHlasy() : 0,
       rb = this.root.querySelector('[data-a=radio].nb') as HTMLElement;
@@ -1704,6 +1706,8 @@ export class Ui extends Panels implements UI {
   }
   private fit(e: HTMLElement, s = (e as any)._s) {
     (e as any)._s = s;
+    // u pravého okraje by se okénko smrsklo podle toho, kde zrovna stojí: měří se od levého kraje
+    e.style.left = '0px';
     const r = obr(e),
       W = vw(),
       H = vh(),
@@ -1737,18 +1741,19 @@ export class Ui extends Panels implements UI {
       own = G.isStore(b);
     if (own && !L.length && !first) return this.bag();
     const e = this.pop([b.x + b.w / 2, G.lvl.y + 1, b.z + b.d / 2], '', 'loot'),
+      // místo pro věci, které se teprve objeví, je vidět od začátku: okénko se po otevření už nehne ani nezmění šířku
       draw = (n: number) => {
         e.innerHTML = `<h3>${ic(b.id.startsWith('u:') ? 'bag' : 'crate')}${b.cs}<small>${Math.round(kg())}/${maxKg()} kg</small></h3><div class="gr">${
-          L.slice(0, n)
-            .map((s, i) => itm(s, i, i === n - 1 && first ? 'pop' : '', shanim(G, s.i) ? `<span class="zk sh">${ic('note')}</span>` : ''))
-            .join('') || (n || !L.length ? `<div style="padding:12px 8px;font:16px 'PT Mono';color:var(--t3)">Prázdno.</div>` : '')
+          L.map((s, i) =>
+            itm(s, i, i >= n ? 'ceka' : i === n - 1 && first ? 'pop' : '', shanim(G, s.i) ? `<span class="zk sh">${ic('note')}</span>` : '')
+          ).join('') || `<div style="padding:12px 8px;font:16px 'PT Mono';color:var(--t3)">Prázdno.</div>`
         }</div>${
-          L.length && n >= L.length
-            ? `<button class="bt g" data-l="all" style="width:100%;margin-top:9px">${ic('hand')}Vzít vše<kbd>mezera</kbd></button>${L.some(s => s.n > 1) ? '<div class="kpr">pravé tlačítko: jeden kus</div>' : ''}`
+          L.length
+            ? `<button class="bt g ${n < L.length ? 'ceka' : ''}" data-l="all" style="width:100%;margin-top:9px">${ic('hand')}Vzít vše<kbd>mezera</kbd></button>${L.some(s => s.n > 1) ? `<div class="kpr ${n < L.length ? 'ceka' : ''}">pravé tlačítko: jeden kus</div>` : ''}`
             : ''
-        }<div class="tipx"></div>`;
-        this.fit(e);
+        }`;
       };
+    e.classList.add('nal');
     const grab = (s: St, n = s.n) => {
       const x = take(L, s, n);
       if (x) {
@@ -1796,23 +1801,13 @@ export class Ui extends Panels implements UI {
       G.vybrano(b);
       G.save();
     });
-    e.addEventListener('pointerover', ev => {
-      const i = (ev.target as HTMLElement).closest('.it') as HTMLElement,
-        s = i && L[+i.dataset.k!],
-        q = e.querySelector('.tipx');
-      if (s && q) {
-        q.innerHTML = `<b>${it(s).cs}</b> ${qn(s)} · ${facts(s).slice(0, 4).join(' · ')}`;
-        this.fit(e);
-      }
-    });
-    if (!first) {
-      draw(L.length);
-      return;
-    }
-    draw(0);
+    draw(first ? 0 : L.length);
+    this.fit(e);
+    if (!first) return;
     for (let i = 1; i <= L.length; i++) {
       await wait(i === 1 ? 120 : 330);
-      if (this.cur !== 'loot' || !e.isConnected) return;
+      // kdo si mezitím něco vzal, má už všechno odkryté
+      if (this.cur !== 'loot' || !e.isConnected || !first) return;
       draw(i);
       const s = L[i - 1];
       if (!s) return;
