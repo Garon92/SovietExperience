@@ -1,6 +1,7 @@
 // Život doma: co kdo za den udělal, co snědl, kdo si s kým nesedl a kdo to vzdá.
 import { duchV } from './vztahy';
 import { utulno } from './zarid';
+import { stupenU } from './mojeulice';
 import { maKout } from './pamet';
 import { zabavaZdi } from './pohlednice';
 import type { Hra } from './base';
@@ -191,6 +192,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
           0.15 +
           (vari || i - nemocni < tepla ? 0.15 : 0) +
           (hudba ? 0.1 : 0) +
+          (doma ? stupenU(c) * 0.03 : 0) +
           (doma ? utulno(c) * 0.04 + (maKout(c, q) ? 0.08 : 0) : 0) +
           (vtip ? 0.08 : 0) -
           (chmury ? 0.06 : 0) +

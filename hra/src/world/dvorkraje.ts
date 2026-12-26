@@ -6,7 +6,7 @@ import type { Lamp } from '../render/engine';
 import { dayN } from '../core/state';
 import { GB } from '../render/geo';
 import { STROJE, CASTI, StrojKind } from './stroje';
-import { kresliHlaven, kresliHlavenVeze, kresliKontejnery, kresliPlat, kresliSondu, kresliTeplovod, RAMPA_OSA, TEPLOVOD_Y } from './stroje4';
+import { kresliHlaven, kresliHlavenVeze, kresliKontejnery, kresliPlat, kresliSondu, kresliTeplovod, RAMPA_OSA, TEPLOVOD_Y } from './stroje';
 const UP = new THREE.Vector3(0, 1, 0),
   M4 = new THREE.Matrix4(),
   T4 = new THREE.Matrix4(),

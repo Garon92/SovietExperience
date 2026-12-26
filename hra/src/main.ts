@@ -1,3 +1,4 @@
+import { PROPS } from './world/props';
 import { novyCrew } from './game/domov';
 import { rng as rngX } from './core/rng';
 import { VZTCSS } from './ui/vztahy';
@@ -34,6 +35,8 @@ import { PASCSS, pasOkno } from './ui/pas';
 import { BOJCSS, bojKlavesa } from './ui/boj';
 import { DRZCSS } from './ui/drz';
 import { BYTCSS } from './ui/zarid';
+import { ULICECSS } from './ui/ulice';
+import * as MOJEU from './game/mojeulice';
 import { UCHOCSS } from './ui/ucho';
 import { PLIZCSS } from './ui/pliz';
 import { hodKamen, zeTmy } from './game/plizeni';
@@ -162,6 +165,7 @@ st.textContent =
       BOJCSS +
       DRZCSS +
       BYTCSS +
+      ULICECSS +
       UCHOCSS +
       PLIZCSS +
       VCHCSS +
@@ -318,6 +322,8 @@ ui.G = G;
     PULT,
     KRAMY,
     VZTAHY,
+    PROPS,
+    MOJEU,
     slavnost,
     novyCrewT: novyCrew,
     rngT: rngX,
@@ -997,7 +1003,8 @@ addEventListener('keydown', ev => {
   }
   if (k === 'v' && !ui.cur && jedeVlak()) return void zvenku(G);
   if (k === 'v') return klavesaV(ui);
-  if (k === 'z' && !ui.cur && G.mode === 'volno' && G.floor && G.isHome()) return ui.zar.open();
+  if (k === 'z' && !ui.cur && G.mode === 'volno' && G.floor && G.isHome()) return ui.byt.open();
+  if (k === 'z' && !ui.cur && G.mode === 'volno' && !G.lock && MOJEU.jdeUlice(G as any)) return ui.ulc.open();
   if (a) ui.cmd(a);
 });
 addEventListener('keyup', ev => keys.delete(klavesa(ev)));

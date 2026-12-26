@@ -1,5 +1,6 @@
 import { kramOkno, znackyKram } from './kram';
 import { Zarid } from './zarid';
+import { UliceE } from './ulice';
 import { krokVeTme, uchoFrame } from './ucho';
 import { plizObraz } from './pliz';
 import { prepniPlizeni } from '../game/plizeni';
@@ -152,7 +153,12 @@ export class Ui extends Panels implements UI {
   cancel = false;
   lastTap: [number, string] = [0, ''];
   st = new Stavby(this);
-  zar = new Zarid(this);
+  byt = new Zarid(this);
+  ulc = new UliceE(this);
+  /** Zařizování, které je zrovna otevřené: byt, nebo ulice. */
+  get zar(): Zarid | UliceE {
+    return this.ulc.on ? this.ulc : this.byt;
+  }
   private mocT = 0;
   constructor(root: HTMLElement) {
     super();
@@ -266,7 +272,8 @@ export class Ui extends Panels implements UI {
       audio.sfx('open');
       return this.base('lide', a.slice(7));
     }
-    if (a === 'zarid') return this.zar.open();
+    if (a === 'zarid') return this.byt.open();
+    if (a === 'ulice') return this.ulice();
     if (a === 'kram') return kramOkno(this);
     // ve vlaku je doma vlak: místo bytu jsou vagony a dvůr žádný není
     if (naVlaku() && a === 'base') {
@@ -327,6 +334,20 @@ export class Ui extends Panels implements UI {
       else if (id === 'darek') G.gift();
       else this.toast(RULES[id].how, RULES[id].ic);
     } else super.pcmd(a, t);
+  }
+  /** Zařídit ulici: z domu tě rovnou vyvede před dveře. */
+  ulice() {
+    const G = this.G,
+      F = G.floor;
+    this.close();
+    if (!F || !(G.house(F.b.id, F.sec).mine || (F.b.id === G.c.base.b && F.sec === G.c.base.sec))) return this.ulc.open();
+    G.exit();
+    const t = setInterval(() => {
+      if (G.floor || G.lock) return;
+      clearInterval(t);
+      setTimeout(() => this.ulc.open(), 260);
+    }, 60);
+    setTimeout(() => clearInterval(t), 4000);
   }
   /** Stavět: z domu tě rovnou vyvede na dvůr. `k` = stroj, který bude rovnou v ruce. */
   yard(k: Stavba | null = null, kat = '') {

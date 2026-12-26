@@ -41,6 +41,22 @@ import {
 import { STROJE2, CASTI2, KOUR2, KRESLI2, DILY2 } from './stroje2';
 import { STROJE3, CASTI3, KOUR3, KRESLI3, DILY3 } from './stroje3';
 import { STROJE4, CASTI4, KOUR4, KRESLI4, DILY4 } from './stroje4';
+// zvenku se kreslení bere odsud: kdo by sáhl rovnou na stroje2–4, rozbil by pořadí načítání (hlídá to tools/build.mjs)
+export { kresliHlavici, kresliTrubku, kresliVozik } from './stroje3';
+export {
+  kresliVozik3,
+  ZAROVKY,
+  CAJ_MISTA,
+  CAJ_Y,
+  kresliHlaven,
+  kresliHlavenVeze,
+  kresliKontejnery,
+  kresliPlat,
+  kresliSondu,
+  kresliTeplovod,
+  RAMPA_OSA,
+  TEPLOVOD_Y
+} from './stroje4';
 
 export interface StrojDef {
   w: number;

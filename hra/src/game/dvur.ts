@@ -28,6 +28,7 @@ import { odjelVuz, prijelVuz } from '../world/najezd3d';
 import { neseSvetla, zhasniSvetylka } from '../world/svetylka';
 import { sMlhou } from './nebe';
 import { nocT } from './tma';
+import { zbudeP } from './mojeulice';
 import { smiNoc } from './neklid';
 import { Konec, bezHrace, konecNoci, kdyPrijde, panD, sestava, stopaT, tahNoci, vzalCloveka, vzalStroj } from './pani';
 import {
@@ -196,7 +197,7 @@ export class Dvur extends Game {
     for (const { i, p } of P) {
       const { x, z } = propBox(p),
         b = this.city.lvl.boxes.find(q => q.kind === p.k && q.x === x && q.z === z),
-        L: [string, number][] = [...(UKLID[p.k] || [])];
+        L: [string, number][] = [...(zbudeP(p) || [])];
       // co hráč přivezl z cest, to se na prkna nerozebírá: jen se to přestěhuje kus dál
       if (p.dar) L.length = 0;
       const vzal = [...L];

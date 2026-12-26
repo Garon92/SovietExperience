@@ -20,6 +20,7 @@ import { DEF_ZAST, SVETLA_ZAST, ZASTAVKOVE } from './props-zast';
 import { DEF_SNIH, SNEHOVE, SVETLA_SNIH } from './props-snih';
 import { DEF_PODZ, PODZEMNI, SVETLA_PODZ } from './props-podzemi';
 import { DEF_KRAM, KRAMOVE, SVETLA_KRAM } from './props-kram';
+import { DEF_ULICE, SVETLA_ULICE, ULICNI } from './props-ulice';
 import { BYTOVE, DEF_BYTY, SVETLA_BYTY } from './props-byty';
 import { DEF_PAMET, PAMETNI } from './props-pamet';
 import { DEF_DVORY, DVORNI, SVETLA_DVORY } from './props-dvory';
@@ -31,6 +32,7 @@ export interface PropDef {
   solid: boolean;
   box?: string /*druh skrýše, když se dá prohledat*/;
   cs: string; /*česky, nejvýš 2 slova*/
+  /** projde se pod tím, překáží jen sloupy na obou koncích */ kraje?: boolean;
 }
 /* Druhy skrýší (box): satnik · obyvak · postel · knihy · lednice · kuchyn · koupelna · kufr · krabice · bedna · trezor · lekar · dilna · zbrane · zasoby
    · odpad · auto · autobus · kiosek · garaz · vojsko */
@@ -131,6 +133,7 @@ export const PROPS = {
   ...DEF_SNIH,
   ...DEF_PODZ,
   ...DEF_KRAM,
+  ...DEF_ULICE,
   // ——— kraje ———
   ...DEF_DOMINANTY,
   ...DEF_KRAJOVE,
@@ -159,6 +162,7 @@ export const LIGHTS: Partial<Record<PropKind, { color: number; int: number; dist
   ...SVETLA_SNIH,
   ...SVETLA_PODZ,
   ...SVETLA_KRAM,
+  ...SVETLA_ULICE,
   lampa: { color: 0xffb35a, int: 4.8, dist: 8, y: 1.95, z: 0.06 },
   televize: { color: 0x8fc7ff, int: 3.2, dist: 6, y: 0.95, z: 0.75, flicker: 0.6 },
   kamna: { color: 0xff8436, int: 3.6, dist: 6, y: 0.6, z: 0.6, flicker: 0.35 },
@@ -176,6 +180,12 @@ export const LIGHTS: Partial<Record<PropKind, { color: number; int: number; dist
   ...SVETLA_VYSTAVA
 };
 /** Půdorys věci na zemi: levý horní roh, šířka, hloubka. */
+/** Dlaždice pod sloupem věci, pod kterou se jinak projde. */
+export const naKraji = (p: { k: PropKind; x: number; z: number; ry: number }, i: number, j: number): boolean => {
+  if (!(PROPS[p.k] as PropDef).kraje) return false;
+  const { x, z, w, h } = propBox(p);
+  return w >= h ? i === x || i === x + w - 1 : j === z || j === z + h - 1;
+};
 export const propBox = (p: { k: PropKind; x: number; z: number; ry: number }) => {
   const d = PROPS[p.k],
     sw = Math.abs(Math.round(Math.sin(p.ry))) === 1,
@@ -210,6 +220,7 @@ const KRESLI = {
   ...SNEHOVE,
   ...PODZEMNI,
   ...KRAMOVE,
+  ...ULICNI,
   ...MOSKEVSKE,
   ...VYSTAVNI
 } as Record<string, Kresli>;

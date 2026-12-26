@@ -2,7 +2,7 @@
 // Rozvržení města se tím nemění: hledá se volné místo a nové věci jdou vždycky až na konec seznamu.
 import { vTrati } from './trat-mesta';
 import type { Estate, Prop } from './estate';
-import { PROPS, LIGHTS, propBox } from './props';
+import { PROPS, LIGHTS, naKraji, propBox } from './props';
 import type { PropKind, PropDef } from './props';
 import { hash } from '../core/rng';
 import type { P2 } from './level';
@@ -36,7 +36,8 @@ export function najdiMisto(
         c = X + w + 1,
         e = Z + h + 1;
       if (a < 2 || b < 2 || c > E.w - 2 || e > E.h - 2 || o.vyhni?.(X + w / 2, Z + h / 2)) return false;
-      if (kryje(E.roads, a, b, c, e) || kryje(E.voda, a, b, c, e) || kryje(E.koleje, a - 1, b - 1, c + 1, e + 1) || vTrati(E, a, b, c, e)) return false;
+      if (kryje(E.roads, a, b, c, e) || kryje(E.voda, a, b, c, e) || kryje(E.koleje, a - 1, b - 1, c + 1, e + 1) || vTrati(E, a, b, c, e))
+        return false;
       for (let z = b; z < e; z++) for (let x = a; x < c; x++) if (L.solid[L.i(x, z)]) return false;
       if (E.entries.some(q => Math.abs(q.out[0] - X - w / 2) < w / 2 + 4 && Math.abs(q.out[1] - Z - h / 2) < h / 2 + 4)) return false;
       if (E.heaps.some(q => X < q.x + 5 && X + w > q.x - 2 && Z < q.z + 5 && Z + h > q.z - 2)) return false;
@@ -64,10 +65,10 @@ export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { 
     p: Prop = { k: k as PropKind, x, z, ry, seed: (hash(k + x + '/' + z) % 1e9) + 1, on: o.on, ...(o.sta ? { sta: true } : {}) } as Prop,
     { x: a, z: b, w, h } = propBox(p),
     L = E.lvl;
-  if (d.solid)
+  if (d.solid || d.kraje)
     for (let j = b; j < b + h; j++)
       for (let i = a; i < a + w; i++)
-        if (L.in(i, j)) {
+        if (L.in(i, j) && (d.solid || naKraji(p, i, j))) {
           L.solid[L.i(i, j)] = 1;
           L.low[L.i(i, j)] = d.h < 1.25 ? 1 : 0;
         }

@@ -1,6 +1,6 @@
 // Co lidé dělají, když je nikdo neruší. Venku se hřejí u sudu, hrají, odhazují sníh, štípou dříví, myjí okna a povídají si;
 // doma sedí, kutí u stolu a v noci spí. Pózy a věci k nim kreslí render/konani.ts.
-import { CAJ_MISTA, CAJ_Y } from '../world/stroje4';
+import { CAJ_MISTA, CAJ_Y } from '../world/stroje';
 import { nalevaSe } from './krajove';
 import type { Game } from './game';
 import type { Unit } from './units';
@@ -36,8 +36,12 @@ const SEDADLA: Record<string, number[]> = {
   pohovka: [-0.45, 0.45],
   lavicka_metro: [-0.5, 0.5],
   lavice_cekarna: [-0.95, 0, 0.95],
-  lavice_kostel: [-0.95, 0, 0.95]
+  lavice_kostel: [-0.95, 0, 0.95],
+  pergola: [-1.1, -0.4, 0.4, 1.1],
+  mozaika_zast: [-1.2, 0, 1.2]
 };
+/** Sedák, který není uprostřed věci. */
+const SEDAK_Z: Record<string, number> = { pergola: -0.32, mozaika_zast: -0.28 };
 /** Kde se dá ležet: osa, na které straně je hlava, a jak vysoko je matrace. */
 const LUZKA: Record<string, { x?: 1 | -1; z?: 1 | -1; y: number }> = {
   postel: { x: -1, y: 0.4 },
@@ -83,7 +87,7 @@ function posad(G: Game, L: Unit[], u: Unit, V: Vec[], d: number): boolean {
     (a, b) => Math.hypot(a.x - u.px, a.z - u.pz) - Math.hypot(b.x - u.px, b.z - u.pz)
   ))
     for (const o of SEDADLA[p.k]) {
-      const [x, z] = bod(p, o, 0.05);
+      const [x, z] = bod(p, o, SEDAK_Z[p.k] ?? 0.05);
       if (L.some(q => q !== u && Math.hypot(q.px - x, q.pz - z) < 0.6)) continue;
       const [a, b] = bod(p, o, 1),
         f: P2 = [Math.floor(a), Math.floor(b)],
@@ -215,6 +219,17 @@ export function najdiPraci(G: Game, L: Unit[], u: Unit, o: { dite?: boolean; dal
       }
       return null;
     },
+    vecer = h > 17 && h < 23.5,
+    /** na parketu se tančí, jen když svítí žárovky */
+    naParketu = (): Prace | null => {
+      const p = V.find(p => (p.k as string) === 'tanecni' && p.on && vzd(p) < dal + 14);
+      for (let i = 0; p && i < 14; i++) {
+        const x = Math.floor(p.x - 2 + q() * 4),
+          z = Math.floor(p.z - 2 + q() * 4);
+        if (!obsazeno(G, L, x, z, u)) return { a: 'tanci', p: [x, z], x: x + 0.5, z: z + 0.5, ry: q() * 6.28, t: 24 + q() * 30 };
+      }
+      return null;
+    },
     ohen = V.filter(p => OHNE.includes(p.k) && p.on && vzd(p) < dal + 3)[0],
     M: [number, () => Prace | null][] = [],
     kdyz = (w: number, f: () => Prace | null) => w > 0 && M.push([w, f]);
@@ -225,7 +240,7 @@ export function najdiPraci(G: Game, L: Unit[], u: Unit, o: { dite?: boolean; dal
     kdyz(1.2, volne('tanci', 1, 6));
     kdyz(
       2.5,
-      uVec('idle', ['snehulak', 'houpacka', 'piskoviste', 'kolotoc'], () => 0, 1.5, 9)
+      uVec('idle', ['snehulak', 'houpacka', 'piskoviste', 'kolotoc', 'slon', 'labut'], () => 0, 1.5, 9)
     );
   } else {
     const klid = b < 0.5;
@@ -249,6 +264,11 @@ export function najdiPraci(G: Game, L: Unit[], u: Unit, o: { dite?: boolean; dal
       kdyz(klid && T > -10 ? 1 : 0, volne('cte', 1, 40, { pod: POD[Math.floor(q() * 3)] }));
     }
     kdyz(klid && !ohen ? (den ? 0.5 : 1.1) : 0, volne('hraje', 1, 45, { pod: POD[Math.floor(q() * 3)], hudba: hudbaKraje(G.c?.kraj, q()) }));
+    kdyz(vecer && b < 0.45 && T > -22 ? 8 : 0, naParketu);
+    kdyz(
+      klid ? 0.9 : 0,
+      uVec('idle', ['kvet_fontana', 'globus_sputnik', 'socha_kosmonaut', 'letadlo_sloup', 'srnky'], () => (q() - 0.5) * 2, 3.7, 16)
+    );
     kdyz(ohen && T < 17 ? 5 : 0, () => uOhne(G, L, u, ohen, q));
     kdyz(1.4, () => ({ a: 'kouri', p: [u.x, u.z], x: u.px, z: u.pz, ry: u.ry, t: 14 }));
   }

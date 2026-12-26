@@ -301,7 +301,16 @@ export interface City {
   /** kolik dní jim chybí jídlo nebo teplo */ zle?: { jidlo?: number; teplo?: number };
   /** na co se vrhnou nejdřív */ hlavne?: 'stroje' | 'hlidka' | 'sber' | 'zahrady';
   /** co už je na ulici vidět, že tu přibylo: druh stopy → den */ stopy?: Record<string, number>;
-  /** kde která věc kolem domova stojí, ať se nestěhuje */ okoli?: Record<string, [number, number]>;
+  /** kde která věc kolem domova stojí, ať se nestěhuje */ okoli?: Record<string, [number, number] | [number, number, number] | 0>;
+  /** co si hráč rozmístil na ulici: druh, střed, natočení, podoba a jestli to patřilo městu */ ulice?: [
+    string,
+    number,
+    number,
+    number,
+    number,
+    1?
+  ][];
+  /** nejhezčí stupeň, jaký ulice kdy měla */ uliceMax?: number;
   /** domy, které hráč přistavěl */ pristav?: PristavS[];
   /** čtvrti, o které město povyrostlo za původní kraj */ ctvrte?: { od: number; do: number; ok?: 1 }[];
   /** šířka mapy, pro kterou platí `seen`; nová čtvrť ji změní */ sir?: number;

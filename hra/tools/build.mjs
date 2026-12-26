@@ -8,6 +8,10 @@ import path from 'node:path';
 const R = path.resolve(import.meta.dirname, '..'),
   robot = process.argv.includes('--robot'),
   zkus = process.argv.includes('--zkus');
+// stroje se vážou do kruhu: načíst se musí nejdřív stroje.ts, jinak ostrá hra spadne hned na titulu
+const src = fs.readdirSync(R + '/src', { recursive: true }).filter(f => f.endsWith('.ts') && !/world\/stroje\d?\.ts$/.test(f)),
+  mimo = src.filter(f => /from '[^']*\/stroje[234]'/.test(fs.readFileSync(R + '/src/' + f, 'utf8')));
+if (mimo.length) throw new Error('stroje2–4 se berou přes stroje.ts, ne přímo: ' + mimo.join(', '));
 const r = await esbuild.build({
   entryPoints: [R + (robot ? '/tools/test/opice.ts' : '/src/main.ts')],
   bundle: true,

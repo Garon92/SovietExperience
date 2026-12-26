@@ -40,6 +40,7 @@ import { thumbs } from '../world/yardview';
 import { audio, type Sfx } from '../audio/audio';
 import { cvic } from '../game/vyvoj';
 import { cenaStroje } from '../game/vliv';
+import { zbudeP } from '../game/mojeulice';
 import type { P2 } from '../world/level';
 import { STROJE } from '../world/stroje';
 const MAT = ['srot', 'uhli', 'ocel', 'soucastky', 'cihly', 'prkna', 'drat', 'hrebiky', 'trubka', 'lozisko', 'panel'];
@@ -85,7 +86,7 @@ interface Krok {
 }
 const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b: [], t: [] }, u: [], z: [] });
 /** Co z věci na dvoře zbude, když se uklidí. Co patří na stavbu domu, to se nerozebírá. */
-const uklidit = (p: { k: string; sta?: boolean }) => (p.sta ? undefined : UKLID[p.k]);
+const uklidit = (p: { k: string; sta?: boolean; ul?: any }) => (p.sta ? undefined : zbudeP(p));
 const minuty = (m: number) => (m < 60 ? m + ' min' : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
 export class Stavby {
   on = false;
@@ -225,6 +226,7 @@ export class Stavby {
   cmd(a: string) {
     audio.sfx('click', { vol: 0.5 });
     if (a === 'x') return this.close();
+    if (a === 'ul') return (this.close(), this.ui.ulc.open());
     if (a.startsWith('c:')) {
       this.cat = a.slice(2);
       this.vem(null);
@@ -437,7 +439,7 @@ export class Stavby {
               this.rozb().c.map(([a, n]) => [it(a).cs, `${n} (máš ${G.count(a)})`] as [string, string])
             )}>${ic('oprava')}<u>${this.roz}</u></button>`
           : ''
-      }<button class="ib ${G.fast ? '' : 'on'}" data-s="pz" ${T('Pauza', 'Čas stojí, stavět můžeš dál. Nájezd nepočká.', [], 'mezerník')}><b style="font-size:11px;letter-spacing:.1em;text-indent:.1em">❚❚</b></button><button class="ib ${G.fast > 1 ? 'on' : ''}" data-s="f" ${T('Zrychlit čas', 'Pětkrát rychleji, dokud stavíš.')}><b>▶▶</b></button><button class="ib ${this.zpetL.length ? '' : 'off'}" data-s="z" ${T('Krok zpět', 'Vrátí poslední stavbu i bourání.', [], 'Ctrl Z')}>${ic('undo')}</button><button class="ib" data-s="r" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib ${t === 'povys' ? 'on' : ''}" data-s="povys" ${T('Vylepšit plochu', 'Táhni přes pásy a stroje.', [], 'U')}>${ic('stupen')}</button><button class="ib ${t === 'bourat' ? 'on' : ''}" data-s="b" ${T('Bourat', 'Materiál se vrátí. Se Shiftem celou plochu.', [], 'X')}>${ic('bourat')}</button><button class="bt g" data-s="x" ${T('Hotovo', 'Zpátky do světa. Stroje běží dál.', [], 'B')}>${ic('check')}Hotovo</button>`;
+      }<button class="ib" data-s="ul" ${T('Zařídit ulici', 'Lampy, lavičky, stromy a sochy před domem.', [], 'Z')}>${ic('lampaU')}</button><button class="ib ${G.fast ? '' : 'on'}" data-s="pz" ${T('Pauza', 'Čas stojí, stavět můžeš dál. Nájezd nepočká.', [], 'mezerník')}><b style="font-size:11px;letter-spacing:.1em;text-indent:.1em">❚❚</b></button><button class="ib ${G.fast > 1 ? 'on' : ''}" data-s="f" ${T('Zrychlit čas', 'Pětkrát rychleji, dokud stavíš.')}><b>▶▶</b></button><button class="ib ${this.zpetL.length ? '' : 'off'}" data-s="z" ${T('Krok zpět', 'Vrátí poslední stavbu i bourání.', [], 'Ctrl Z')}>${ic('undo')}</button><button class="ib" data-s="r" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib ${t === 'povys' ? 'on' : ''}" data-s="povys" ${T('Vylepšit plochu', 'Táhni přes pásy a stroje.', [], 'U')}>${ic('stupen')}</button><button class="ib ${t === 'bourat' ? 'on' : ''}" data-s="b" ${T('Bourat', 'Materiál se vrátí. Se Shiftem celou plochu.', [], 'X')}>${ic('bourat')}</button><button class="bt g" data-s="x" ${T('Hotovo', 'Zpátky do světa. Stroje běží dál.', [], 'B')}>${ic('check')}Hotovo</button>`;
     const sc = q('.sts'),
       x = sc.scrollLeft;
     if (this.cat === 'sab') {
@@ -678,7 +680,7 @@ export class Stavby {
     if (i < 0) return '';
     const p = this.Y.E.props[i],
       k = p.k;
-    return `<b>${PROPS[k].cs}</b> · ${p.sta ? 'patří to na stavbu' : UKLID[k] ? `klikni a ${STROMY.has(k) ? 'pokácej' : 'ukliď'} · ${minuty(praceUklidu(k)[0])}` : procZustane(k)}`;
+    return `<b>${PROPS[k].cs}</b> · ${p.sta ? 'patří to na stavbu' : p.ul ? 'klikni a rozeber · přenést jde v ulici (Z)' : UKLID[k] ? `klikni a ${STROMY.has(k) ? 'pokácej' : 'ukliď'} · ${minuty(praceUklidu(k)[0])}` : procZustane(k)}`;
   }
   /** Materiál, který se v téhle záložce hodí: napřed to, co chce nejvíc strojů. */
   private maty(): string[] {
@@ -1815,6 +1817,10 @@ export class Stavby {
     }
     if (k === ' ') {
       this.cmd('pz');
+      return true;
+    }
+    if (k === 'z') {
+      this.cmd('ul');
       return true;
     }
     if (k === 'x' || k === 'delete') {

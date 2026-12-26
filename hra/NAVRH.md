@@ -509,3 +509,14 @@ Každá dvojice v partě i doma k sobě má vztah od nesnášení po manželstv�
 - **Domov:** dobré dvojice zvednou výkon celé dílny, spory ho srazí.
 - **Nástěnka** v Partě ukazuje fotky a nitě mezi nimi.
 - Kód: `data/vztahy.ts`, `game/vztahy.ts`, `game/svatba.ts`, `ui/vztahy.ts`, zkouška `test:vztahy`.
+
+## 20. Vlastní ulice
+
+Před domem si hráč zařídí vlastní dvůr. Věci stojí venku napořád a jsou vidět ve hře, nejen v okně.
+
+- **Editor** (klávesa Z venku, tlačítko v liště stavby nebo v Domově): šest skupin věcí, dlažba se kreslí tažením, klik na hotovou věc ji zvedne.
+- **Cizí věci:** přenést jde i to, co dvoru patřilo, a věci, které přinesly příhody.
+- **Krása** má šest stupňů. Každý odemkne další věci a zvedne náladu, příchod lidí i návštěvnost krámu.
+- **Život:** lidé si na věci sedají, děti si u nich hrají a na parketu se tančí. Lampy svítí jen s proudem.
+- **Rozebrání** vrátí všechno, co věc stála. Cestu od domu zastavět nejde.
+- Kód: `data/ulice.ts`, `game/mojeulice.ts` (pravidla), `ui/ulice.ts` (editor), `world/props-ulice.ts`, zkouška `test:ulice`.

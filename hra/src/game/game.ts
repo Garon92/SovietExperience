@@ -765,7 +765,11 @@ export class Game {
       for (let a = X; a < X + W; a++) if (E.lvl.in(a, b)) bunky.push([E.lvl.i(a, b), B[0][E.lvl.i(a, b)], B[1][E.lvl.i(a, b)]]);
     if (STROMY.has(p.k)) this.view.skacej(p, this.me.px, this.me.pz, (x, z) => dopad(this, p.x, p.z, x, z));
     // co sem přišlo s hlasem nebo jako dárek, to příště stojí jinde nebo vůbec: pamatovat si číslo věci nemá smysl
+    const ul = p.ul,
+      okl = p.okl && this.c.okoli?.[p.okl];
     if (p.dar) darPryc(p.dar);
+    else if (ul) this.c.ulice = this.c.ulice!.filter(q => q !== ul);
+    else if (p.okl) (this.c.okoli ||= {})[p.okl] = 0;
     else if (!p.hl && !p.sta && !p.sez) (this.c.gone ||= {})[klicVeci(this.city, i)] = parez ? 2 : 1;
     if (this.base0) {
       const L = this.city.lvl;
@@ -781,6 +785,8 @@ export class Game {
       p.off = false;
       p.k = druh;
       if (this.c.gone) delete this.c.gone[klic];
+      if (ul) (this.c.ulice ||= []).push(ul);
+      if (p.okl && okl) this.c.okoli![p.okl] = okl;
       this.bezDvora(() => {
         for (const [q, s, l] of bunky) {
           E.lvl.solid[q] = s;
@@ -3456,7 +3462,7 @@ export class Game {
     } else cp.set(me.px, y + 0.9, me.pz);
     if (zaDomem) cd.value = WU.uCutR.value < 0.05 ? zaDomem - 1 : lerp(cd.value, zaDomem - 1, 0.12);
     WU.uCutR.value = lerp(WU.uCutR.value, zaDomem ? (mys ? 6 : par ? par.r : 4.4) : 0, 0.12);
-    WU.uStav.value = lerp(WU.uStav.value, this.cam && !this.floor ? 1 : 0, 0.14);
+    WU.uStav.value = lerp(WU.uStav.value, this.cam && !this.floor && !(this.ui as any).ulc?.on ? 1 : 0, 0.14);
     this.pruhledy();
     let gx = me.px,
       gz = me.pz,

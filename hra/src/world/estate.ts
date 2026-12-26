@@ -4,7 +4,7 @@ import { Level, P2 } from './level';
 import { Splat, BIOMES, Biome } from './ground';
 import { Bld, BK } from './panelak';
 import { SPECIAL, pickTpl, runs, Tpl } from './plan';
-import { PROPS, PropKind, LIGHTS, propBox } from './props';
+import { PROPS, PropKind, LIGHTS, naKraji, propBox } from './props';
 import type { Lamp } from '../render/engine';
 export interface Prop {
   k: PropKind;
@@ -27,6 +27,8 @@ export interface Prop {
   /** patří na stavbu domu a s ní zase odjede */ sta?: boolean;
   /** je to komín: kterému domu a vchodu patří */ kour?: [number, number];
   /** svítí samo, i když ve městě nejde proud */ vl?: boolean;
+  /** hráčova věc na ulici: její zápis */ ul?: [string, number, number, number, number, 1?];
+  /** přibylo k domu samo: pod kterým jménem se pamatuje místo */ okl?: string;
 }
 export interface Entry {
   b: number;
@@ -122,7 +124,8 @@ export const dropProp = (E: Estate, i: number) => {
   p.off = true;
   const { x, z, w, h } = propBox(p),
     L = E.lvl;
-  if (PROPS[p.k].solid) for (let b = z; b < z + h; b++) for (let a = x; a < x + w; a++) if (L.in(a, b)) L.solid[L.i(a, b)] = L.low[L.i(a, b)] = 0;
+  for (let b = z; b < z + h; b++)
+    for (let a = x; a < x + w; a++) if (L.in(a, b) && (PROPS[p.k].solid || naKraji(p, a, b))) L.solid[L.i(a, b)] = L.low[L.i(a, b)] = 0;
   L.boxes = L.boxes.filter(q => !(q.kind === p.k && q.x === x && q.z === z));
   E.lamps = E.lamps.filter(l => Math.hypot(l.x - p.x, l.z - p.z) > 1.6);
 };

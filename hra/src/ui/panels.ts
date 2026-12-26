@@ -2,6 +2,8 @@
 import { kramOkno } from './kram';
 import { bodyUtulna, jdeZaridit, utulno } from '../game/zarid';
 import { STUPNE_UTULNA } from '../data/nabytek';
+import { STUPNE_U } from '../data/ulice';
+import { krasa, stupenU } from '../game/mojeulice';
 import { mista } from '../game/obyvatele';
 import { uvodTicho } from '../game/uvod';
 import { hlasTady } from '../game/hlasy';
@@ -271,8 +273,9 @@ export class Panels {
         if (!dom && tab !== 'parta') b = this.bezDomova();
         else if (tab === 'stavba') {
           const u = utulno(c),
-            smi = jdeZaridit(G as any),
-            byt = `<div class="dk byt"><span class="utl" ${TT('Útulno', 'V útulném bytě se líp vyspíš a parta je veselejší. Přidej nábytek, který tu ještě není.', [['teď', String(bodyUtulna(c))]])}>${ic('home')}<b>${STUPNE_UTULNA[u][1]}</b></span><button class="bt ${smi ? 'g' : ''}" data-zar="1" ${smi ? TT('Zařídit byt', 'Přenes nábytek, kam chceš, nebo vyrob nový.') : 'disabled ' + TT('Zařídit byt', 'Jde to jen ve vlastním bytě.')}>${ic('gauc')}Zařídit byt <kbd>Z</kbd></button></div>`;
+            smi = jdeZaridit(G as any);
+          let byt = `<div class="dk byt"><span class="utl" ${TT('Útulno', 'V útulném bytě se líp vyspíš a parta je veselejší. Přidej nábytek, který tu ještě není.', [['teď', String(bodyUtulna(c))]])}>${ic('home')}<b>${STUPNE_UTULNA[u][1]}</b></span><button class="bt ${smi ? 'g' : ''}" data-zar="1" ${smi ? TT('Zařídit byt', 'Přenes nábytek, kam chceš, nebo vyrob nový.') : 'disabled ' + TT('Zařídit byt', 'Jde to jen ve vlastním bytě.')}>${ic('gauc')}Zařídit byt <kbd>Z</kbd></button></div>`;
+          byt += `<div class="dk byt"><span class="utl" ${TT('Krása ulice', 'V hezčí ulici přibývá sousedů i zákazníků a lidé jsou veselejší.', [['teď', String(krasa(c))]])}>${ic('lampaU')}<b>${STUPNE_U[stupenU(c)][1]}</b></span><button class="bt ${G.floor && smi ? '' : 'g'}" data-uli="1" ${TT('Zařídit ulici', 'Rozmísti před domem lampy, lavičky, stromy a sochy.')}>${ic('lampaU')}Zařídit ulici${G.floor ? '' : ' <kbd>Z</kbd>'}</button></div>`;
           b = `${byt}<div class="gd scr">${STATIONS.map(s => {
             const l = c.stations[s.id] || 0,
               k = G.cenaStanice(s.id),
@@ -373,6 +376,7 @@ export class Panels {
         return;
       }
       if (q('[data-zar]')) return (this as any).cmd('zarid');
+      if (q('[data-uli]')) return (this as any).cmd('ulice');
       if ((x = q('[data-mapa]'))) return this.map('zeme', x.dataset.mapa);
       if (q('[data-domu]')) {
         this.close();

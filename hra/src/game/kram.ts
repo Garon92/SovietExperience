@@ -7,6 +7,7 @@ import { S, add, clamp, dayN, hour, it, jeZam, mod, stat, storm, svoje, temp, va
 import { rng, hash, type Rng } from '../core/rng';
 import { ITEMS } from '../data/items';
 import { LIDE_K, KRAMY, JMENA_K, type DruhK } from '../data/kram';
+import { lakaU } from './mojeulice';
 import { dropProp, type Estate, type Prop } from '../world/estate';
 import { najdiMisto, pridej } from '../world/pridane';
 import type { P2 } from '../world/level';
@@ -110,6 +111,25 @@ export function postavKram(c: City, E: Estate) {
   E.props[j].txt = txt(k);
   (E.props[j] as any).kram = 1;
 }
+/** Hráč krám zvedl (null), nebo ho postavil jinam. */
+export function presunKram(G: Hra, p: [number, number, number] | null) {
+  const k = uKramu(G.c),
+    q = G.city && najdi(G.city);
+  if (!k) return;
+  if (q) {
+    const L = G.city.lamps.filter(l => l.color !== SVIT[k.l - 1] || Math.hypot(l.x - q.x, l.z - q.z) > 9);
+    G.bezDvora(() => dropProp(G.city, G.city.props.indexOf(q)));
+    G.city.lamps = L;
+    G.view.rechunk(q);
+  }
+  if (p) {
+    k.p = p;
+    G.bezDvora(() => postavKram(G.c, G.city));
+    G.view.rechunk(najdi(G.city)!);
+  }
+  G.outLamps();
+}
+export const kdeKram = (c: City) => uKramu(c)?.p;
 /** Regály, štít nebo světla se změnily: krám se překreslí tam, kde stojí. */
 export function prekresliKram(G: Hra, vzdy = false) {
   const k = uKramu(G.c),
@@ -308,15 +328,17 @@ export function navstevnost(k: Kram): { n: number; z: [string, number][] } {
     vyber = clamp(0.35 + (k.Z.length / d.mist) * 0.9, 0.35, 1.15),
     vlak = naTrati(k) ? 1.2 : 1,
     hud = (k.hud || 0) > S.t ? 1.25 : 1,
+    ul = lakaU(S.cities[k.m]),
     obsluha = prodavaci(k).length ? 1 : 0.55;
   return {
-    n: d.lidi * okoli * pov * vyber * vlak * hud * obsluha,
+    n: d.lidi * okoli * pov * vyber * vlak * hud * ul * obsluha,
     z: [
       ['lidí v okolí', okoli],
       ['pověst', pov],
       ['výběr', vyber],
       ...(vlak > 1 ? [['cestující z vlaku', vlak] as [string, number]] : []),
       ...(hud > 1 ? [['muzika', hud] as [string, number]] : []),
+      ...(ul > 1 ? [['hezká ulice', ul] as [string, number]] : []),
       ...(obsluha < 1 ? [['jen kasička', obsluha] as [string, number]] : [])
     ]
   };

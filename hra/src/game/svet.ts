@@ -1,6 +1,7 @@
 // Postaví město ze zápisu: stará města starým generátorem, ať se uložená hra nezmění, nová stavebnicí svého kraje.
 import { svatebniDvur } from './vztahy';
 import { postavKram } from './kram';
+import { postavUlici } from './mojeulice';
 import type { City, St } from '../core/state';
 import { S, obdobi, sviti } from '../core/state';
 import { makeEstate, Estate } from '../world/estate';
@@ -72,6 +73,7 @@ export function postav(c: City, first = prvni(c)): Estate {
   if (c.sef === undefined && c.kraj && SIDLO[c.kraj] && HLAVNI[c.kraj] === c.id) c.sef = sidlo(E, c.kraj);
   // kde stojí hráčovy domy, tam se nesmí usadit nic, co se po městě rozmisťuje každý den znovu
   const pust = S && drzMista(c, E);
+  if (S) postavUlici(c, E);
   polozLoziska(c, E);
   postavPodzemi(c, E);
   postavDary(c, E);

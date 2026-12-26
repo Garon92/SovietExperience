@@ -18,6 +18,7 @@ import { domov, maDomov } from './svet';
 import { zapis } from './denik';
 import { zDaru } from './dary';
 import { verejnych } from './pristav';
+import { lakaU } from './mojeulice';
 import { slysiVsichni } from './vysilani';
 /** Kolik lidí se vejde do bytu; v domku bydlí celá rodina a počítá se za dva byty. */
 export const NA_BYT = 3;
@@ -216,7 +217,7 @@ export function prijdeZitra(c: City): number {
   const n = c.lidi || 0,
     m = kolikMuze(c) - n;
   if (m <= 0) return 0;
-  return Math.min(m, Math.ceil(clamp(m * 0.25, 1, 2 + n * 0.35) * [1.25, 1, 0.75][S.dif ?? 1]));
+  return Math.min(m, Math.ceil(clamp(m * 0.25, 1, 2 + n * 0.35) * [1.25, 1, 0.75][S.dif ?? 1] * lakaU(c)));
 }
 /** Kolik dní vydrží bez jídla nebo v zimě. */
 export const trpi = () => [4, 3, 2][S.dif ?? 1];

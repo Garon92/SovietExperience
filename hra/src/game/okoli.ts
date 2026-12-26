@@ -13,8 +13,9 @@ import { opraveny, bydli, oken } from './obyvatele';
 import { domov, maDomov } from './svet';
 import { klicPristavu } from './pristav';
 import { vKabatu } from './podoba';
+import { svitUlice, stupenU, maVec } from './mojeulice';
 import { nalevaVecer, prisedni, volnoUCaje } from './cinnost';
-import { CAJ_Y } from '../world/stroje4';
+import { CAJ_Y } from '../world/stroje';
 import { audio } from '../audio/audio';
 /** Od kolika lidí začíná který stupeň: svíčka, kouř, okna a prádlo, dvůr s dětmi, sídliště, malé město. */
 export const STUPNE = [0, 1, 10, 30, 90, 240];
@@ -117,14 +118,20 @@ export function oblecDomov(c: City, E: Estate) {
       !!c.yard?.m.some(m => Math.abs(m.x - x) < 5 && Math.abs(m.z - z) < 5) ||
       !!c.yard?.b.some(b => Math.abs(b.x - x) < 2.5 && Math.abs(b.z - z) < 2.5),
     K = (c.okoli ||= {}),
-    misto = (klic: string, k: string, x: number, z: number, max: number): P2 | null => {
+    misto = (klic: string, k: string, x: number, z: number, max: number): [number, number, number] | null => {
       const D = PROPS[k as PropKind],
         u = (a: number, b: number) => Math.hypot(a - ox, b - oz) < 3.2 + Math.max(D.w, D.d) / 2 || stroje(a, b),
         o = K[klic];
+      // co hráč rozebral, to se nevrátí; co přenesl, stojí přesně tam
+      if (o === 0) return null;
+      if (o?.length === 3) return o;
       // co už jednou stálo, zůstane na svém
       const p = (o && najdiMisto(E, k, o[0], o[1], { max: 1, vyhni: u })) || najdiMisto(E, k, x, z, { max, vyhni: u });
       if (p) K[klic] = p;
-      return p;
+      return p && [p[0], p[1], 0];
+    },
+    dej = (klic: string, k: string, p: [number, number, number] | null, on: boolean) => {
+      if (p) E.props[pridej(E, k, p[0], p[1], p[2], { on })].okl = klic;
     };
   // cestičky vyšlapané mezi domy, kde se bydlí
   const V = E.entries.filter(e => {
@@ -151,13 +158,13 @@ export function oblecDomov(c: City, E: Estate) {
   for (let i = 0; i < Math.min(c.vag || 0, 7); i++) {
     const a = smer + [0.95, -0.95, 0.35, -0.35, 1.5, -1.5, 0][i],
       p = misto('marin' + i, 'maringotka', ox + Math.cos(a) * (15 + (i % 3) * 5), oz + Math.sin(a) * (15 + (i % 3) * 5), 26);
-    if (p) pridej(E, 'maringotka', p[0], p[1], 0, { on: true });
+    dej('marin' + i, 'maringotka', p, true);
   }
   const topi = V.find(e => c.houses[e.b + '/' + e.sec].top);
   if (topi) {
     const a = ven(E, topi) + 0.9,
       p = misto('uhli', 'uhli_dvur', topi.out[0] + Math.cos(a) * 6, topi.out[1] + Math.sin(a) * 6, 12);
-    if (p) pridej(E, 'uhli_dvur', p[0], p[1], 0);
+    dej('uhli', 'uhli_dvur', p, false);
   }
   for (let s = 1; s <= st; s++)
     VECI[s].forEach(([k, q, on], i) => {
@@ -167,7 +174,7 @@ export function oblecDomov(c: City, E: Estate) {
         e = s > 2 && V.length > 1 ? V[(i + s) % V.length] : en,
         a = (e === en ? smer : ven(E, e)) + r.f(-1.45, 1.45),
         p = misto(s + ':' + i, k, e.out[0] + Math.cos(a) * q, e.out[1] + Math.sin(a) * q, 16);
-      if (p) pridej(E, k, p[0], p[1], 0, { on: !!on });
+      dej(s + ':' + i, k, p, !!on);
     });
 }
 /** Vyšlapaná pěšina ve sněhu i v trávě, trochu křivá. */
@@ -222,7 +229,11 @@ function kolikVenku(c: City): [number, number] {
     h = hour(),
     den = h > 7 && h < 20,
     k = storm() > 0.45 ? 0 : den ? 1 : h < 22 && h > 6 ? 0.6 : 0.15;
-  return [Math.round([0, 1, 2, 4, 7, 9][s] * k), den && k ? [0, 0, 1, 3, 5, 6][s] : 0];
+  // v hezké ulici se posedí a večer pod lampami není kam spěchat
+  const u = stupenU(c),
+    vic = den ? u * 0.6 : h < 22 && h > 6 ? u : 0,
+    hriste = ['slon', 'raketa', 'houpacka', 'piskoviste', 'kolotoc', 'kluziste'].filter(q => maVec(c, q)).length;
+  return [Math.round([0, 1, 2, 4, 7, 9][s] * k + (k ? vic : 0)), den && k && c.lidi ? [0, 0, 1, 3, 5, 6][s] + Math.min(3, hriste) : 0];
 }
 /** Naplní dvůr. Volá se pokaždé, když se skládá ulice. */
 export function zivyDvur(G: Game) {
@@ -336,6 +347,7 @@ let hlasT = 6;
 /** Chůze lidí na dvoře a zvuky domu. Volá se každý snímek. */
 export function okoliTick(G: Game, dt: number) {
   navratTick(G, dt);
+  svitUlice(G as any, dt);
   if (FIG.length && (G.floor || G.rd || G.mode === 'boj')) rozpustOkoli();
   const jini = FIG.length ? [...FIG.map(f => f.u), ...G.units] : [];
   for (const f of [...FIG]) {
@@ -398,7 +410,7 @@ function zvukDomu(G: Game) {
     s = stupen(c),
     en = vchodDomu(c, G.city);
   // večer se u dveří hraje a je to slyšet přes celý dvůr
-  if (en && s >= 2 && hour() > 17.5 && hour() < 22.5 && storm() < 0.45 && R.ch(0.3)) {
+  if (en && s >= 2 && hour() > 17.5 && hour() < 22.5 && storm() < 0.45 && R.ch(maVec(c, 'tanecni') ? 0.7 : 0.3)) {
     const q = Math.hypot(en.out[0] - G.me.px, en.out[1] - G.me.pz);
     return void audio.sfx(R.ch(0.6) ? 'harmonika' : 'kytara', {
       vol: clamp(0.34 - q * 0.009, 0, 0.26),

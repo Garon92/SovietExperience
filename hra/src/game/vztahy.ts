@@ -1,5 +1,6 @@
 // Kdo s kým: lidé, kteří s hráčem jdou nebo s ním bydlí, se časem spřátelí, pohádají i vezmou.
 // Každý den se dvojice o kousek posune podle povahy a toho, co spolu zažila. Občas se mezi nimi něco stane a hráč do toho může mluvit.
+import { maVec } from './mojeulice';
 import type { Hra } from './base';
 import type { Unit } from './units';
 import { S, cityS, clamp, dayN, hour, storm, stat, type City, type Crew } from '../core/state';
@@ -121,11 +122,13 @@ export function duchV(q: Crew, L: Crew[]): number {
 /** Ráno: každá dvojice se o kousek posune a dvojicím, které se mají rády nebo nesnesou, se podle toho změní nálada. */
 export function denVztahu(G: Hra) {
   if (!S.parta.length && !vsichni().length) return;
-  const skup = [S.parta, (S.cities[domov()]?.crew || []).filter(q => !q.vyp)];
+  const skup = [S.parta, (S.cities[domov()]?.crew || []).filter(q => !q.vyp)],
+    tanci = maVec(S.cities[domov()], 'tanecni') ? 6 : 0;
   skup.forEach((L, i) => {
     for (const [a, b] of dvojice(L)) {
       const q = pis(a, b),
-        cil = chemie(a, b).c * 2.2 + (i ? 0 : 9) + (a.mood + b.mood) * 1.8 + (q.t ? 14 : 0);
+        // kde se večer tančí, tam si lidé padnou do oka snáz
+        cil = chemie(a, b).c * 2.2 + (i ? tanci : 9) + (a.mood + b.mood) * 1.8 + (q.t ? 14 : 0);
       q.v = clamp(q.v + (cil - q.v) * (i ? 0.022 : 0.04) + R.f(-2, 2.2), -100, 100);
       const st = stavV(a, b),
         n = ({ nepratele: -0.16, spor: -0.07, znami: 0, pratele: 0.05, par: 0.12, manzele: 0.14 } as const)[st];
