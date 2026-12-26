@@ -2,7 +2,8 @@
 // Kde co stojí, je v City.puts; stanice je v seznamu vždycky poslední svého druhu, viz stanice.ts.
 import type { Hra } from './base';
 import type { City, St } from '../core/state';
-import { S, add, clamp } from '../core/state';
+import { S, add, clamp, dayN } from '../core/state';
+import { pametKusu, vratZbran, sundejZeSkladu, type Pamet } from './pamet';
 import { audio } from '../audio/audio';
 import type { Box } from '../world/level';
 import { STATIONS } from '../data/rules';
@@ -13,14 +14,14 @@ import { jeStanice, kdeStoji } from './stanice';
 import { maDomov } from './svet';
 type G = Hra;
 /** Kus uložený v komoře. */
-export interface Kus {
+export interface Kus extends Pamet {
   k: string;
   seed: number;
   broken?: boolean;
   /** ještě do něj nikdo nesáhl */ plny?: 1;
 }
 /** Kus v ruce: odkud je a co je v něm. */
-export interface VRuce {
+export interface VRuce extends Pamet {
   k: PropKind;
   seed: number;
   on?: boolean;
@@ -29,6 +30,7 @@ export interface VRuce {
   /** kde stál, než ho hráč zvedl */ odkud?: { byt: string; p: Put; i: number; id: string };
   /** ze kterého místa komory je */ komora?: number;
   /** vyrábí se teprve teď */ novy?: boolean;
+  /** zbraň, která kvůli tomu opustí batoh nebo sklad */ zbr?: St;
   obsah?: St[];
   plny?: boolean;
 }
@@ -103,7 +105,7 @@ export function zvedni(G: G, p: Put): VRuce | null {
   if (i < 0) return null;
   const stan = stanicePutu(G, p) || undefined,
     id = cislo(G, p),
-    v: VRuce = { k: p.k, seed: p.seed, on: L[i].on, broken: p.broken, stan, odkud: { byt: k, p: { ...L[i] }, i, id } };
+    v: VRuce = { k: p.k, seed: p.seed, on: L[i].on, broken: p.broken, stan, odkud: { byt: k, p: { ...L[i] }, i, id }, ...pametKusu(L[i]) };
   if ((PROPS[p.k] as { box?: string }).box) {
     v.obsah = c.boxes[id];
     v.plny = !c.boxes[id];
@@ -143,8 +145,13 @@ export function poloz(G: G, v: VRuce, x: number, z: number, ry: number): boolean
     if (!G.can(c)) return false;
     G.pay(c);
   }
+  if (v.zbr) {
+    if (!sundejZeSkladu(v.zbr)) return false;
+    delete v.zbr;
+  }
   if (v.komora != null) G.c.komora?.splice(v.komora, 1);
-  const p: Put = { k: v.k, x: x + w / 2, z: z + h / 2, ry, seed: v.seed, on: v.on, broken: v.broken, room: R.id };
+  const p: Put = { k: v.k, x: x + w / 2, z: z + h / 2, ry, seed: v.seed, on: v.on, broken: v.broken, room: R.id, ...pametKusu(v) };
+  if (v.vec && !v.odkud) p.den = dayN();
   zapisMisto(G.c, v, KLIC(F.b.id, F.sec, F.f, R.flat), p, cislo(G, p));
   G.rebuild();
   return true;
@@ -167,17 +174,21 @@ export function doKomory(G: G, v: VRuce) {
   if (v.novy || v.komora != null) return;
   for (const s of v.obsah || []) add(S.store, s);
   delete G.c.vruce;
-  (G.c.komora ||= []).unshift({ k: v.k, seed: v.seed, broken: v.broken, ...(v.plny ? { plny: 1 as const } : {}) });
+  // zbraň ze zdi patří do skladu, ne mezi nábytek
+  if (v.vec) return void vratZbran(v.vec);
+  (G.c.komora ||= []).unshift({ k: v.k, seed: v.seed, broken: v.broken, ...(v.plny ? { plny: 1 as const } : {}), ...pametKusu(v) });
 }
 export const zKomory = (G: G, i: number): VRuce | null => {
   const q = G.c.komora?.[i];
-  return q ? { k: q.k as PropKind, seed: q.seed, broken: q.broken, on: q.k !== 'televize', komora: i, plny: !!q.plny } : null;
+  return q ? { k: q.k as PropKind, seed: q.seed, broken: q.broken, on: q.k !== 'televize', komora: i, plny: !!q.plny, ...pametKusu(q) } : null;
 };
 // ——— útulno ———
 /** Body útulna domova: každý druh nábytku se počítá jednou, ať je pestro, a ne plno. */
 export function bodyUtulna(c: City): number {
-  const V = new Set(c.own.flatMap(k => (c.puts[k] || []).filter(p => !p.broken).map(p => p.k as string)));
-  return [...V].reduce((a, k) => a + (UTULNE[k] || 0), 0);
+  const P = c.own.flatMap(k => (c.puts[k] || []).filter(p => !p.broken).map(p => p.k as string)),
+    dalsi = (k: string) => Math.max(0, P.filter(q => q === k).length - 1);
+  // každá další trofej a každý další kout jsou jiné, ty se počítají i navíc
+  return [...new Set(P)].reduce((a, k) => a + (UTULNE[k] || 0), 0) + Math.min(8, dalsi('trofej')) + Math.min(5, dalsi('koutek'));
 }
 export const utulno = (c: City): number => STUPNE_UTULNA.filter(([n]) => bodyUtulna(c) >= n).length - 1;
 // ——— z cizího bytu domů ———

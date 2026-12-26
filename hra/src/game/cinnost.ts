@@ -488,7 +488,7 @@ export function zij(G: Game, u: Unit) {
   if (u.cin === 'spi') {
     // raněného nikdo nebudí
     if (u.stune) return;
-    const hluk = !G.me.moving || d > 7 ? 0 : (G.me.run ? 0.16 : 0.035) * Math.max(0.2, 1 - S.dov.tic / 110);
+    const hluk = !G.me.moving || d > 7 ? 0 : (G.me.run ? 0.16 : G.me.pliz ? 0.004 : 0.035) * Math.max(0.2, 1 - S.dov.tic / 110);
     if (hluk && R.ch(hluk)) vzbud(G, u);
     return;
   }

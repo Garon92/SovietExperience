@@ -1,5 +1,6 @@
 // Hra: drží svět, hráče a čas. Každá akce stojí minuty; zbytek (boj, lidé, základna, UI) se k ní připojuje.
 import { dorovnejPalandy, vratNaMisto } from './zarid';
+import { dorovnejTrofeje, zabydli } from './pamet';
 import { cteSe } from './oddech';
 import { vratTelefon } from './venku';
 import { partaNaDvore } from './sousede';
@@ -134,9 +135,11 @@ import { naladaVenku, naladaUvnitr, tma, mokro, dohled, slunce, ohneHori } from 
 import { zivot, krok as krokV, dopad } from './zivot';
 import { prostor, svitMesta, zvukSveta } from './zvuk';
 import { dvereZvuk, krokCizi, krokZvuk } from './sluch';
+import { plizFrame, slysiKrok } from './plizeni';
 import { ctvrtTady } from './vynosy';
 import * as vliv from './vliv';
 import { silaD, tvrdost } from './sila';
+import { kolikPadlo, partaV, postavPartu, znajiTe } from './prespolni';
 import { zajK } from './umeni';
 import { vidiK, dohledK, zizenK, teploK, smir, zareniK, blato } from './pravidla';
 import { obsad, oknoOcc, straze, vDomku } from './obsazeni';
@@ -285,6 +288,14 @@ export class Game {
   flowing = false;
   /** Čas při stavění: 0 stojí, 1 běží, 5 zrychlený. */ fast = 1;
   rd: any = null;
+  /** Hráč se plíží. Běh ho na chvíli napřímí. */ plizi = false;
+  /** Kamínek ve vzduchu a potom vlna tam, kde ťukl; r = kam až je slyšet. */ kamen: {
+    a: number[];
+    b: number[];
+    t: number;
+    T: number;
+    r: number;
+  } | null = null;
   constructor(
     public e: Engine,
     public ui: UI
@@ -852,6 +863,8 @@ export class Game {
     const c = this.c,
       k = fk(b, sec, f, n);
     if (c.own.includes(k)) return 'nic';
+    const P = partaV(c, k);
+    if (P) return kolikPadlo(c, P) >= P.n ? 'nic' : 'marod';
     // dlužník a adresát dopisu na hráče čekají doma
     if (c.adr?.[k] || dluznik.tady(k)) return 'lide';
     const B = this.city.blds[b],
@@ -1039,6 +1052,7 @@ export class Game {
     return u;
   }
   /** síla těch, kdo právě přicházejí odjinud (nájezd): místo síly města */ napor?: number;
+  /** kdo z nich je určitě vůdce */ velitel?: string;
   /** m = kolik jich přišlo pohromadě: v tlupě je každý o něco slabší, první dny taky. */
   foe(id: string, uid: string, p: P2, L: Unit[], y: number, st: Unit['st'] = 'bloudi', m = 1) {
     const f = FOES[id],
@@ -1048,7 +1062,7 @@ export class Game {
       [sk, ix] = /^(.*):(\d+)$/.exec(uid)?.slice(1) || [uid, '0'],
       vudce = (q: string) => hash(q + 'e' + this.c.seed) % 100 < 6 + D * 3 + Math.min(8, dayN() * 0.5),
       // první dva dny jsou na rozkoukání: vůdci chodí až od třetího
-      pred = e && dayN() > 2 && vudce(uid) ? [...Array(+ix).keys()].filter(i => vudce(sk + ':' + i)).length : 99,
+      pred = e && (uid === this.velitel || (dayN() > 2 && vudce(uid))) ? [...Array(+ix).keys()].filter(i => vudce(sk + ':' + i)).length : 99,
       el = e && pred < 1 + Math.floor(+ix / 6) ? e[(hash(uid) + pred) % e.length] : null,
       // jak silný je, to určuje místo, ne den ani hráč: kdo zesílí, ten to doma pozná
       k =
@@ -1083,9 +1097,12 @@ export class Game {
     u.spd = f.spd;
     u.st = st;
     if (id === 'omrzlik') u.angry = true;
-    // slabší jdou z cesty tomu, kdo je dost velký strašák
+    // slabší jdou z cesty tomu, kdo je dost velký strašák nebo koho tu znají
     u.pritel =
-      ((um('tezStrach') ? u.max < maxHp() * 0.5 : u.a.look.kind === 'clovek' && uhneDojmu(u.max, maxHp())) && !/^(sef|spr)_/.test(id)) ||
+      ((um('tezStrach')
+        ? u.max < maxHp() * 0.5
+        : u.a.look.kind === 'clovek' && !this.napor && (uhneDojmu(u.max, maxHp()) || znajiTe(this.c, uid, u.max, maxHp()))) &&
+        !/^(sef|spr)_/.test(id)) ||
       vliv.pratelsky((f as any).fr, DRUH[id] || (id === 'lupic' ? 'lupic' : undefined), hash(uid + 'pratele'));
     u.t = R.f(0, 4);
     u.ry = u.tr = R.f(-3, 3);
@@ -1102,9 +1119,8 @@ export class Game {
     return u;
   }
   /** Kdo se tu skrývá pod obecným jménem: v každém kraji někdo jiný. */
-  koho(druh: 'lupic' | 'maroder' | 'pes' | 'vlk' | 'vojak', klic: string): string {
-    const D = neb(this.c),
-      L = (KRAJANE[this.c.kraj || ''] || []).filter(([f, , od]) => od <= D && DRUH[f] === druh),
+  koho(druh: 'lupic' | 'maroder' | 'pes' | 'vlk' | 'vojak', klic: string, D = neb(this.c)): string {
+    const L = (KRAJANE[this.c.kraj || ''] || []).filter(([f, , od]) => od <= D && DRUH[f] === druh),
       r = rng(hash(klic + this.c.seed + 'kdo'));
     if (druh === 'lupic' && this.c.gen !== 2 && !L.length) return r.ch(0.3) ? 'gopnik' : 'lupic';
     const W: Record<string, number> = { [druh]: 7 };
@@ -1222,7 +1238,20 @@ export class Game {
     umim.kresliPasti(this);
     this.e.lamps = umim.vTme(this) ? [this.aura] : [...F.lamps, this.aura];
     this.e.snap(p[0] + 0.5, F.y + 0.6, p[1] + 0.5);
-    if (own.size && dorovnejPalandy(this as any)) this.rebuild();
+    if (own.size) {
+      const pal = dorovnejPalandy(this as any),
+        nove = dorovnejTrofeje(this.c),
+        kdo = uvodTicho() ? '' : zabydli(this as any);
+      if (pal || kdo) this.rebuild();
+      const zprava = kdo
+        ? `${kdo} má u tebe svůj kout`
+        : nove.length > 1
+          ? `V komoře čeká ${nove.length} ${nove.length < 5 ? 'trofeje' : 'trofejí'}. Pověsíš je klávesou Z`
+          : nove.length
+            ? `${nove[0]} čeká v komoře. Pověsíš klávesou Z`
+            : '';
+      if (zprava) setTimeout(() => this.isHome() && this.ui.toast(zprava, kdo ? 'gauc' : 'trophy', 1), 1400);
+    }
     vstupVez(this as any, this.floor);
     vstupMetro(this as any, this.floor);
     this.dress();
@@ -1321,8 +1350,10 @@ export class Game {
           const u = this.foe(id, uid, at || spot(), this.units, F.y, st, m);
           u.home = cells;
           return u;
-        };
-      if (o === 'najemnik' || o === 'najemnice' || o === 'dva') {
+        },
+        P = partaV(c, k);
+      if (P) postavPartu(this as any, P, (id, i) => F1(id, i, 'bloudi', undefined, P.n));
+      else if (o === 'najemnik' || o === 'najemnice' || o === 'dva') {
         const ks = o === 'dva' ? ['najemnik', 'najemnice'] : [o];
         ks.forEach((q, i) => {
           const s = F.seats.filter(s => F.room(s.x, s.z)?.flat === fl.n && s.tv)[i];
@@ -2089,7 +2120,8 @@ export class Game {
     clearTimeout(this.povysT);
     this.povysT = window.setTimeout(() => {
       if (!S?.pts || this.ui.cur === 'level') return;
-      this.scena || this.e.reziser || this.ui.cur ? this.povyseni() : this.ui.level(true);
+      // komu se zrovna někdo dívá přes rameno, toho výběr nevyruší
+      this.scena || this.e.reziser || this.ui.cur || this.plizi || this.mode === 'boj' ? this.povyseni() : this.ui.level(true);
     }, 900);
   }
   offer(): string[] {
@@ -2151,13 +2183,14 @@ export class Game {
       }
     }
     const bl = F ? 1 : blato(this, u.x, u.z);
-    if (!this.flowing) this.pass(F ? 0.15 : (run ? 0.28 : 0.42) * bl);
+    if (!this.flowing) this.pass((F ? 0.15 : (run ? 0.28 : 0.42) * bl) * (u.pliz ? 1.5 : 1));
     if (bl > 1.2) S.nrg = clamp(S.nrg - 0.04 * bl, 0, 100);
     if (!F) ctvrtTady(this as any);
     if (run) S.nrg = clamp(S.nrg - 0.035, 0, 100);
     // čím víc nad mez, tím víc to bere sílu
     if (kg() > maxKg()) S.nrg = clamp(S.nrg - Math.min(0.24, 0.02 + (kg() / maxKg() - 1) * 0.2), 0, 100);
     krokZvuk(this, u, run);
+    slysiKrok(this);
     if (!F && this.city.biome.snow > 0.3) this.print(u);
     krokV(this, u, run);
     stat('kroky');
@@ -2195,6 +2228,9 @@ export class Game {
   /** Hráč vešel do bytu. */ entered(k: string) {
     void k;
   }
+  poBoji(vyhra: boolean) {
+    void vyhra;
+  }
   killed(id: string) {
     void id;
   }
@@ -2223,9 +2259,7 @@ export class Game {
     if (this.units.some(u => u.rec && u.vis && u.st !== 'mrtvy' && u.dist(this.me) <= 10))
       return void (this.floor?.b.vez != null ? panUvod(this as any) : sefUvod(this as any));
     for (const u of this.units) {
-      if (u.side !== 'zly' || u.st === 'mrtvy' || !u.vis || (u.spi || 0) > S.t) continue;
-      if (stranka('psi') && (u.a.look.kind === 'pes' || u.foe!.id === 'ozarpes') && !u.angry) continue;
-      if (!u.angry && zvireci(u) && maJm('kozichmatky')) continue;
+      if (!this.vnima(u)) continue;
       const d = u.dist(this.me),
         ten = u.a.look.kind === 'najemnik';
       if (!u.seen || (d <= 9 && !u.greet)) {
@@ -2235,22 +2269,10 @@ export class Game {
           if (Math.random() < 0.5) this.ui.float(u.head, say('najemnik'), '#a9d2ff');
         }
       }
-      if (ten && !u.angry && h && (h.klid >= 30 || vTme)) continue;
-      if (!u.angry && smir(u)) continue;
-      const zad = umim.zezadu(this, u),
-        see =
-          (u.raid ? Math.min(4.5, u.foe!.see) : u.foe!.see) *
-          (this.floor ? 1 : vidiK() * dohled()) *
-          (1 - clamp(mod('quiet'), 0, 90) / 180) *
-          (S.torch && this.night() > 0.4 ? 1.35 : 1) *
-          (this.me.run ? 1.35 : 1) *
-          (this.night() > 0.6 && !S.torch ? 0.7 : 1) *
-          (um('ticStin') ? 0.67 : 1) *
-          (!this.floor && this.night() > 0.5 && maJm('bilatma') ? 0.1 : 1) *
-          (u.foe!.fr === 'armada' && !u.angry && maJm('hvezda') ? 0 : 1) *
-          (zad ? (um('ticOmrac') ? 0.28 : 0.6) : 1) *
-          (vTme ? 0.45 : 1);
-      if (d <= Math.max(1, see) && this.lvl.los([u.x, u.z], [this.me.x, this.me.z])) {
+      // přikrčeného si všímají postupně, to hlídá plížení
+      if (this.me.pliz && !u.raid) continue;
+      const see = this.kamVidi(u);
+      if (see && d <= see && this.lvl.los([u.x, u.z], [this.me.x, this.me.z])) {
         // za plotem nebo za zastavěnými dveřmi: jen kouká, dokud k hráči nevede cesta
         if (u.marny && !this.lvl.path([u.x, u.z], [this.me.x, this.me.z], { boj: true, shut: u.foe!.ai !== 'smecka', max: 5000 })) continue;
         u.marny = false;
@@ -2258,6 +2280,36 @@ export class Game {
         return;
       }
     }
+  }
+  /** Kdo je vzhůru, na očích a hráče by vůbec řešil. */
+  vnima(u: Unit): boolean {
+    if (u.side !== 'zly' || u.st === 'mrtvy' || !u.vis || (u.spi || 0) > S.t) return false;
+    if (stranka('psi') && (u.a.look.kind === 'pes' || u.foe!.id === 'ozarpes') && !u.angry) return false;
+    return u.angry || !zvireci(u) || !maJm('kozichmatky');
+  }
+  /** Na kolik metrů si soupeř hráče právě teď všimne. 0 = nechá ho být. `zad` = počítá se, jako by k hráči stál zády. */
+  kamVidi(u: Unit, zad = umim.zezadu(this, u)): number {
+    const h = this.floor && this.house(this.floor.b.id, this.floor.sec),
+      vTme = umim.vTme(this),
+      pliz = this.me.pliz && !u.raid;
+    if ((S.stats.kourdo || 0) > S.t) return 0;
+    if (u.a.look.kind === 'najemnik' && !u.angry && h && (h.klid >= 30 || vTme)) return 0;
+    if (!u.angry && smir(u)) return 0;
+    const see =
+      (u.raid ? Math.min(4.5, u.foe!.see) : u.foe!.see) *
+      (this.floor ? 1 : vidiK() * dohled()) *
+      (1 - clamp(mod('quiet'), 0, 90) / 180) *
+      (S.torch && this.night() > 0.4 ? 1.35 : 1) *
+      (this.me.run ? 1.35 : 1) *
+      (this.night() > 0.6 && !S.torch ? 0.7 : 1) *
+      (um('ticStin') ? 0.67 : 1) *
+      (!this.floor && this.night() > 0.5 && maJm('bilatma') ? 0.1 : 1) *
+      (u.foe!.fr === 'armada' && !u.angry && maJm('hvezda') ? 0 : 1) *
+      (zad ? (um('ticOmrac') ? 0.28 : 0.6) : 1) *
+      (vTme ? 0.45 : 1) *
+      // přikrčený: zepředu o kus blíž, za zády skoro až k němu, a ve tmě ještě víc
+      (pliz ? (zad ? 0.28 : 0.68) * (this.night() > 0.6 && !S.torch ? 0.8 : 1) : 1);
+    return pliz ? see : Math.max(1, see);
   }
   /** Kdo sám nezaútočí: spí, je to klidný soused, nebo se s hráčem znají v dobrém. */
   klidny(u: Unit): boolean {
@@ -2404,7 +2456,7 @@ export class Game {
     return !!F && d.kind === 'byt' && this.c.own.includes(fk(F.b.id, F.sec, F.f, d.flat));
   }
   speed(run: boolean) {
-    return (this.floor ? 3.1 : 3.6) * tihne(run && S.nrg > 3) * (S.boots || !this.floor ? 1 : 0.85);
+    return (this.floor ? 3.1 : 3.6) * (this.plizi && !run ? 0.55 : 1) * tihne(run && S.nrg > 3) * (S.boots || !this.floor ? 1 : 0.85);
   }
   walk(x: number, z: number, run = false) {
     if (this.mode !== 'volno' || this.lock) return;
@@ -3393,6 +3445,7 @@ export class Game {
         boj *
         (this.cam ? (this.floor ? 1.05 : this.e.w < 700 ? 1.22 : 0.84) : this.rd && !this.floor && this.mode === 'volno' ? 0.82 : 1);
     this.ring.position.set(me.px, y + 0.04, me.pz);
+    plizFrame(this, dt);
     const m = this.mark.material as any;
     m.opacity = Math.max(0, m.opacity - dt * 1.1);
     this.mark.scale.setScalar(1 + (1 - m.opacity) * 0.5);
@@ -3541,7 +3594,7 @@ export class Game {
         u.moving = true;
       }
       if (h.klid < 30 || u.angry) {
-        if (d <= 6 && this.lvl.los([u.x, u.z], [this.me.x, this.me.z])) {
+        if (d <= (this.me.pliz ? this.kamVidi(u) : 6) && this.lvl.los([u.x, u.z], [this.me.x, this.me.z])) {
           this.alarm(u);
           return;
         }

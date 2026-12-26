@@ -775,9 +775,20 @@ export const zezadu = (G: Game, u: Unit) => {
 };
 const lidsky = (u: Unit) => u.a.look.kind === 'clovek' || u.a.look.kind === 'najemnik';
 export const smiOmracit = (G: Game, u: Unit) =>
-  um('ticOmrac') && u.side === 'zly' && u.st !== 'mrtvy' && lidsky(u) && !u.elite && !u.foe?.boss && u.foe?.id !== 'domovnik' && u.dist(G.me) < 7;
+  // kdo se připlíží, ten to zvládne i bez školy, ale jen zezadu
+  (um('ticOmrac') || (G.me.pliz && zezadu(G, u))) &&
+  u.side === 'zly' &&
+  u.st !== 'mrtvy' &&
+  lidsky(u) &&
+  !u.elite &&
+  !u.foe?.boss &&
+  u.foe?.id !== 'domovnik' &&
+  u.dist(G.me) < 7;
 export const sanceOmracit = (G: Game, u: Unit) =>
-  zezadu(G, u) || (u as any).spi > S.t ? 100 : Math.round(clamp(38 + mod('quiet') * 0.25 + S.a.mrs * 3, 5, 85));
+  um('ticOmrac') && (zezadu(G, u) || (u as any).spi > S.t)
+    ? 100
+    : // hromotluka jen tak někdo neuspí
+      Math.round(clamp((zezadu(G, u) ? 52 : 38) + mod('quiet') * 0.25 + S.a.mrs * 3 - clamp((u.max / maxHp() - 0.7) * 30, 0, 34), 5, 88));
 export function omrac(G: Game, u: Unit) {
   G.act([[u.x, u.z]], true, () => {
     if (u.st === 'mrtvy') return;

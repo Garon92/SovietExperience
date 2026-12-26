@@ -18,6 +18,8 @@ import { BOJCSS, bojKlavesa } from './ui/boj';
 import { DRZCSS } from './ui/drz';
 import { BYTCSS } from './ui/zarid';
 import { UCHOCSS } from './ui/ucho';
+import { PLIZCSS } from './ui/pliz';
+import { hodKamen, zeTmy } from './game/plizeni';
 import { VCHCSS } from './ui/vchod';
 import { ROZCSS } from './ui/rozhovor';
 import { makeNpc } from './game/people';
@@ -129,6 +131,7 @@ st.textContent =
       DRZCSS +
       BYTCSS +
       UCHOCSS +
+      PLIZCSS +
       VCHCSS +
       ROZCSS +
       PRICSS +
@@ -786,6 +789,7 @@ function tap(sx: number, sy: number, run: boolean) {
   if (bu) {
     if (bu.side === 'npc') return G.talk(bu);
     if (bu.side === 'zly') {
+      if (G.me.pliz) return zeTmy(G, bu);
       if (bu.a.look.kind === 'najemnik' && !bu.angry) return G.greet(bu);
       return G.fight(true);
     }
@@ -882,6 +886,7 @@ addEventListener('keydown', ev => {
       t: 'torch',
       f: 'torch',
       x: 'boots',
+      c: 'pliz',
       '1': 'w1',
       '2': 'w2'
     } as any
@@ -894,6 +899,11 @@ addEventListener('keydown', ev => {
     if (ui.cur !== 'loot' && ui.cur !== 'door') return;
   }
   if (k === 'o' && !ui.cur && G.mode === 'volno') return void dojdi(G, 'trh');
+  // kamínek letí k myši; bez myši kousek před hráče
+  if (k === 'g' && !ui.cur && G.mode === 'volno') {
+    const c = mys.kde();
+    return void hodKamen(G, ...(c || ([Math.round(G.me.x + Math.sin(G.me.ry) * 7), Math.round(G.me.z + Math.cos(G.me.ry) * 7)] as [number, number])));
+  }
   if (k === 'v') return klavesaV(ui);
   if (k === 'z' && !ui.cur && G.mode === 'volno' && G.floor && G.isHome()) return ui.zar.open();
   if (a) ui.cmd(a);

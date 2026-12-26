@@ -339,6 +339,18 @@ export class GB {
     return k;
   }
   /** Odlije hotovou geometrii, aby šla otiskovat. */
+  /* Totéž, ale tvar se stane součástí téhle stavby, takže ho odnese i její odlitek. */
+  pridej(o: Odlitek) {
+    const k = this.otiskni(o);
+    this.kusy.pop();
+    for (const [a, b] of [
+      [this.pos, k.p],
+      [this.nor, k.n],
+      [this.col, k.c],
+      [this.emi, k.e]
+    ] as [number[], Float32Array][])
+      for (let i = 0; i < b.length; i++) a.push(b[i]);
+  }
   odlij(): Odlitek {
     return { p: Float32Array.from(this.pos), n: Float32Array.from(this.nor), c: Float32Array.from(this.col), e: Float32Array.from(this.emi) };
   }

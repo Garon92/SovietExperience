@@ -174,7 +174,7 @@ export function nadPop(U: Ui, u: Unit) {
     L: Volba[] = [];
   if (u.side === 'npc') L.push({ id: 'mluvit', cs: 'Promluvit', ic: 'talk', t: 'Slovo ještě nikoho nezabilo.' });
   else L.push({ id: 'boj', cs: 'Zaútočit', ic: 'swords', t: u.angry ? 'Čeká to.' : 'Začínáš první.' });
-  const za = umim.zezadu(G, u) ? ` Stojíš ${u.npc?.f ? 'jí' : 'mu'} za zády.` : ' Zezadu to vyjde vždycky.';
+  const za = umim.zezadu(G, u) ? ` Stojíš ${u.npc?.f ? 'jí' : 'mu'} za zády.` : um('ticOmrac') ? ' Zezadu to vyjde vždycky.' : ' Zezadu to jde líp.';
   if (umim.smiOmracit(G, u)) L.push({ id: 'omracit', cs: 'Omráčit', ic: 'sleep', t: 'Potichu, bez boje.' + za, p: umim.sanceOmracit(G, u) });
   if (umim.smiOkrast(G, u)) L.push({ id: 'okrast', cs: 'Sáhnout do kapsy', ic: 'hand', t: 'Peníze a jedna věc.', p: umim.sanceOkrast(G, u) });
   const e = U.popAt(

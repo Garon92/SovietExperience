@@ -242,6 +242,8 @@ export interface City {
   /** co zmizelo: 1 = nic nezbylo, 2 = po stromu zůstal pařez */ gone?: Record<string, 1 | 2>;
   /** adresáti dopisů: byt → kdo tam bydlí */ adr?: Record<string, string>;
   board?: Job[];
+  /** od kterého dne sem může přijít parta odjinud */ presp?: number;
+  /** kolik bojů tu hráč vyhrál */ vyh?: number;
   bday?: number;
   yard?: YardS;
   /** kdy odsud hráč odjel */ left?: number;
@@ -516,7 +518,7 @@ export interface YardS {
 }
 /** Úkol z nástěnky. */ export interface Job {
   id: string;
-  k: 'sezen' | 'zabij' | 'byt' | 'oprav';
+  k: 'sezen' | 'zabij' | 'byt' | 'oprav' | 'parta';
   i: string;
   n: number;
   h: number;
@@ -530,6 +532,8 @@ export interface YardS {
   /** hodnota práce: podle ní je odměna i zkušenost */ hod?: number;
   /** k věcem i tolik rublů */ rub?: number;
   /** ve městě je toho málo, proto víc platí */ mal?: 1;
+  /** přespolní: jak je zle tam, odkud přišli */ sil?: number;
+  /** do kterého dne se zdrží */ do?: number;
 }
 /** Hlas na stupnici rádia. */
 export interface HlasS {
@@ -762,6 +766,8 @@ export interface Save {
   vyzF?: string[];
   vyzN?: Record<string, number>;
   /** města, frakce, velké stavby, pětiletky */ moc: MocS;
+  /** trofeje, které už doma jsou, a kdo z party si doma udělal kout: den; záporný = kdy začal chodit s hráčem */ trof?: Record<string, number>;
+  kout?: Record<string, number>;
   /** Moskva, když v ní hráč byl */ mos?: MosS;
   /** uložené kusy dvora */ sablony?: Sablona[];
   /** kolik čeho chce hráč nosit u sebe */ nosit?: Record<string, number>;
@@ -1050,12 +1056,15 @@ const SIZE: Partial<Record<Mod, number>> = {
 /** Přesně n kusů. mk() počítá náboje po krabičkách, na trhu a v nákladu se počítají po jednom. */
 export const kusy = (i: string, n: number, luck = 0, minQ?: number): St => (ITEMS[i].slot ? mk(i, 1, luck, minQ) : { i, n });
 /** Vyrobí věc; u výbavy hodí kostkou kvalitu a bonusy. luck = bonus ke vzácnosti v %. */
+/** Vzácné kusy leží tam, kde je zle: doma jich je třetina, v nejhorších místech dvojnásobek. Proto se vyplatí vyrazit dál. */
+export const vzacnost = (D: number) => clamp(0.3 + (D - 1) * 0.25, 0.3, 2);
 export function mk(i: string, n = 1, luck = 0, minQ = 0): St {
   const d = ITEMS[i];
   if (!d.slot) return { i, n: d.cat === 'naboje' ? n * (d.stack || 1) : n };
   let q = 0,
     k = (R() * 100) / (1 + luck / 100);
-  q = k < 1.6 ? 4 : k < 6 ? 3 : k < 17 ? 2 : k < 42 ? 1 : 0;
+  const v = vzacnost(S?.cities?.[S.city]?.danger ?? 1);
+  q = k < 1.6 * v ? 4 : k < 6 * v ? 3 : k < 13 + 4 * v ? 2 : k < 42 ? 1 : 0;
   q = Math.max(q, minQ);
   const pool = (POOL[d.slot] || []).filter(m => !(m === 'gun' && !d.ammo) && !(m === 'melee' && d.ammo)),
     m: [Mod, number][] = [];

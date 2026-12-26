@@ -207,7 +207,8 @@ export function korist(G: Game, u: Unit): St[] {
 const KM = new THREE.Matrix4(),
   KB = [new THREE.Color(0xe8452a), new THREE.Color(0x7fae4a), new THREE.Color(0x6d6a5c)];
 /** O kolik víc bolí rána do zad. */
-const ZEZADU = 1.25;
+const ZEZADU = 1.25,
+  /** rána z přikrčení, než se soupeři vzpamatují */ ZE_TMY = 1.5;
 export class Fight {
   foes: Unit[] = [];
   /** parťáci v boji a ti, co už leží */ mates: Unit[] = [];
@@ -225,6 +226,7 @@ export class Fight {
   /** jednou za boj */ used = new Set<string>();
   dark = false;
   /** soupeři o hráči ještě nevěděli */ zaloha = false;
+  /** hráč se k nim připlížil: první rána sedne líp a víc bolí */ zeTmy = false;
   /** druhá rána osudu: tohle kolo ještě stojím */ posledni = false;
   /** příměří: kolik kol lidi neútočí */ klid = 0;
   /** kdo udeřil naposled, po tom jde řád „do fronty“ */ bil: Unit | null = null;
@@ -267,6 +269,10 @@ export class Fight {
     this.ef = new Efekty(G);
     if (povol('veteran') || cesta('strelec')) first = true;
     this.zaloha = first;
+    // z přikrčení na někoho, kdo o hráči nevěděl
+    this.zeTmy = first && G.plizi;
+    G.plizi = G.me.pliz = false;
+    for (const u of G.units) u.pozor = 0;
     // kdo boj začal, ten v něm je, i kdyby na něj zrovna nebylo vidět
     if (kdo && kdo.st !== 'mrtvy') this.pridej(kdo);
     this.join();
@@ -602,6 +608,7 @@ export class Fight {
     if (G.me.fx.oslepen) P('oslepení', -40);
     if (stranka('strachpsi') && zvire(u)) P('bojíš se psů', -12);
     if (this.zady(u)) P('je k tobě zády', 10);
+    if (this.zeTmy && this.zaloha) P('neví o tobě', 25);
     return o;
   }
   chance(u: Unit, p = this.part): number {
@@ -623,7 +630,7 @@ export class Fight {
   odhad(u: Unit, p = this.part): [number, number] {
     const d = this.d();
     if (!d.dmg) return [0, 0];
-    const k = this.sila(d) * KAM[p][1] * (this.slabina(u) === p ? 1.35 : 1) * (this.zady(u) ? ZEZADU : 1),
+    const k = this.sila(d) * KAM[p][1] * (this.slabina(u) === p ? 1.35 : 1) * (this.zady(u) ? ZEZADU : 1) * (this.zeTmy && this.zaloha ? ZE_TMY : 1),
       a = 100 / (100 + this.pancir(u, d) * 6);
     return [Math.max(1, Math.round(d.dmg[0] * k * a)), Math.max(1, Math.round(d.dmg[1] * k * a))];
   }
@@ -897,7 +904,9 @@ export class Fight {
         stin *
         stroj *
         zpravy *
-        (this.zady(u) ? ZEZADU : 1);
+        (this.zady(u) ? ZEZADU : 1) *
+        (this.zeTmy && this.zaloha ? ZE_TMY : 1);
+    if (this.zeTmy && this.zaloha) G.ui.float(u.head, 'Ze tmy!', '#ffd86a', true);
     if (p === 'nohy') u.slow = 2;
     if (p === 'ruce') u.fx.oslepen = Math.max(u.fx.oslepen || 0, 1);
     if (Z.nohy && R() * 100 < Z.nohy) u.slow = 2;
@@ -2469,6 +2478,7 @@ export class Fight {
       const k = vyhra ? 'vyhry' : /^(Utekl|Jsi pryč|Setřásl)/.test(t) ? 'utek' : 'klid';
       S.stats[k] = (S.stats[k] || 0) + 1;
       if (t) G.ui.toast(t, 'swords', 1);
+      G.poBoji(vyhra);
       // mimo boj se zásobník doplní sám
       for (const s of [S.eq.zbran, S.eq.zbran2]) {
         const d = s && it(s);

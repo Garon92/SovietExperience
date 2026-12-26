@@ -64,7 +64,7 @@ export const SCHOP: Schop[] = [
   ...A('tic', [
     ['Boty', 'Měkká podrážka', 'boot', 'V botách jdeš stejně tiše jako bez nich.'],
     ['Stin', 'Splyneš se zdí', 'eye', 'Uvidí tě o třetinu později.', {}],
-    ['Omrac', 'Uspávanka', 'fist', 'Zezadu omráčíš bez jediné rány.'],
+    ['Omrac', 'Uspávanka', 'fist', 'Zezadu omráčíš vždycky, i bez plížení.'],
     ['Kapsa', 'Dlouhé prsty', 'hand', 'Obereš i toho, kdo nespí.'],
     ['Klid', 'Jako doma', 'home', 'Dům od tebe neztrácí klid.'],
     ['Past', 'Pastičkář', 'trap', 'Pasti kladeš i rušíš za chůze.'],

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Ui } from './ui';
 import type { Hra } from '../game/base';
 import { audio } from '../audio/audio';
-import { clamp, it } from '../core/state';
+import { S, clamp, it } from '../core/state';
 import { E_WALL } from '../world/level';
 import { GB } from '../render/geo';
 import { NASTENNE } from '../world/najemnici';
@@ -27,9 +27,14 @@ import {
   zvedni,
   type VRuce
 } from '../game/zarid';
+import { jmenoPameti, txtZbrane, vetaPameti, zbraneNaZed, type Pamet } from '../game/pamet';
 import { T } from './rozhovor';
-import { coChybi, el, ic, im } from './kit';
+import { coChybi, el, ic, im, imK } from './kit';
 const PIC: Record<string, string> = {};
+const ZBLIZKA: Record<string, [number, number]> = { trofej: [0.62, 1.62], zbran_zed: [0.78, 1.56], koutek: [0.52, 0.42] };
+/** Podle čeho se pozná fotka: trofej a kout vypadá pokaždé jinak. */
+const pk = (p: { k: string; txt?: string }) => p.k + (p.txt ?? '');
+const jm = (p: { k: string } & Pamet) => jmenoPameti(p.k, p) || PROPS[p.k as PropKind].cs;
 const STRANY = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 const V = new THREE.Vector3();
 export class Zarid {
@@ -37,6 +42,7 @@ export class Zarid {
   pan: [number, number] = [0, 0];
   private e!: HTMLElement;
   /** co drží */ private v: VRuce | null = null;
+  /** dole se vybírá zbraň na zeď */ private zb = false;
   private r = 0;
   /** otočil hráč kus sám? Dokud ne, natáčí se zády ke zdi */ private sam = false;
   private mys: [number, number] | null = null;
@@ -122,15 +128,21 @@ export class Zarid {
   }
   /** Obrázky nábytku, každý se vyfotí jednou. */
   private fotky() {
-    const K = [...new Set([...VYROBIT, ...(this.G.c.komora || []).map(q => q.k)])].filter(k => !PIC[k] && PROPS[k as PropKind]);
+    const K = [
+      ...VYROBIT.map(k => ({ k, txt: undefined as string | undefined })),
+      { k: 'zbran_zed', txt: 'puska|2' },
+      ...(this.G.c.komora || [])
+    ].filter((q, i, L) => !PIC[pk(q)] && PROPS[q.k as PropKind] && L.findIndex(x => pk(x) === pk(q)) === i);
     if (!K.length) return;
     const F = fotak(this.G.e, 176);
-    for (const k of K) {
+    for (const { k, txt } of K) {
       const g = new GB(7),
         d = PROPS[k as PropKind];
-      addProp(g, k as PropKind, 3, {});
+      addProp(g, k as PropKind, 3, { txt });
       const m = g.build();
-      PIC[k] = F.foto(new THREE.Mesh(m, F.mat), Math.max(0.7, Math.max(d.w, d.d) * 0.5 + d.h * 0.34), d.h * (NASTENNE.has(k) ? 0.62 : 0.5));
+      // co visí samo uprostřed zdi, to se fotí zblízka
+      const [vel, vys] = ZBLIZKA[k] || [Math.max(0.7, Math.max(d.w, d.d) * 0.5 + d.h * 0.34), d.h * (NASTENNE.has(k) ? 0.62 : 0.5)];
+      PIC[pk({ k, txt })] = F.foto(new THREE.Mesh(m, F.mat), vel, vys);
       m.dispose();
     }
     F.konec();
@@ -160,9 +172,9 @@ export class Zarid {
     this.gk = '';
   }
   /** Průhledný kus pod myší. `t` = 1 jde to, 0 nejde, 2 jen ukazuje, co se zvedne. */
-  private ukaz(q: { k: PropKind; seed: number; on?: boolean; broken?: boolean }, x: number, z: number, ry: number, t: 0 | 1 | 2) {
+  private ukaz(q: { k: PropKind; seed: number; on?: boolean; broken?: boolean; txt?: string }, x: number, z: number, ry: number, t: 0 | 1 | 2) {
     const d = PROPS[q.k],
-      id = [q.k, q.seed, t].join(),
+      id = [q.k, q.seed, t, q.txt].join(),
       sw = Math.abs(Math.round(Math.sin(ry))) === 1;
     if (this.gk !== id) {
       this.uklidDucha();
@@ -174,7 +186,8 @@ export class Zarid {
       p.position.y = 0.05;
       this.duch.add(p);
       const g = new GB(7);
-      addProp(g, q.k, q.seed, { on: q.on, broken: q.broken });
+      // stejná podoba, v jaké kus pak bude stát
+      addProp(g, q.k, (1 + (q.seed % 7)) * 7919, { on: q.on, broken: q.broken, txt: q.txt });
       this.mat.emissive.setHex([0x5a0f08, 0x18300f, 0x6a4a14][t]);
       this.mat.opacity = t === 2 ? 0.45 : 0.82;
       const m = new THREE.Mesh(g.build(), this.mat);
@@ -249,7 +262,9 @@ export class Zarid {
         sw = Math.abs(Math.round(Math.sin(p.ry))) === 1;
       this.ukaz(p, p.x - (sw ? d.d : d.w) / 2, p.z - (sw ? d.w : d.d) / 2, p.ry, 2);
       const st = stanicePutu(G, p);
-      return this.hint(`<b>${d.cs}</b> · klik zvedne${st ? '' : UTULNE[p.k] ? ` · útulno +${UTULNE[p.k]}` : ''}`);
+      return this.hint(
+        `<b>${jm(p)}</b>${vetaPameti(p.k, p) ? ' · ' + vetaPameti(p.k, p) : ''} · klik zvedne${st ? '' : UTULNE[p.k] ? ` · útulno +${UTULNE[p.k]}` : ''}`
+      );
     }
     const k = this.v.k,
       d = PROPS[k],
@@ -268,7 +283,7 @@ export class Zarid {
       vadi = G.floor.smi(k, x, z, this.r) || (kdo ? 'Někdo tu stojí' : '') || (this.v.novy ? coChybi(i => G.count(i), cenaKusu(k)) : '');
     this.misto = { x, z, ok: !vadi };
     this.ukaz(this.v, x, z, this.r, vadi ? 0 : 1);
-    this.hint(vadi || `<b>${d.cs}</b> · klik postaví · R otočí · pravé tlačítko vrátí`, !!vadi);
+    this.hint(vadi || `<b>${jm(this.v)}</b> · klik postaví · R otočí · pravé tlačítko vrátí`, !!vadi);
   }
   private hint(s = '', bad = false) {
     const h = this.e.querySelector('.sth') as HTMLElement & { _h?: string };
@@ -301,11 +316,27 @@ export class Zarid {
     const s = q('.sts'),
       x = s.scrollLeft,
       vic = (k: string) => (UTULNE[k] ? `útulno +${UTULNE[k]}` : '');
+    const zbrane = zbraneNaZed(),
+      nahled = `<i style="background-image:url(${PIC[pk({ k: 'zbran_zed', txt: 'puska|2' })]})"></i>`;
+    if (!zbrane.length) this.zb = false;
+    if (this.zb) {
+      s.innerHTML =
+        `<button class="sk kom on" data-s="b" ${T('Zpátky k nábytku', '')}>${nahled}<b>Zbraň na zeď</b><span>${ic('gauc')}nábytek</span></button>` +
+        zbrane
+          .slice(0, 40)
+          .map(
+            (w, i) =>
+              `<button class="sk zbn ${this.v?.zbr === w ? 'on' : ''}" data-s="g:${i}" ${T(it(w).cs, S.store.includes(w) ? 'Ze skladu.' : 'Z batohu.')}>${imK(w)}<b>${it(w).cs}</b><span><u class="${G.count('prkna') ? '' : 'no'}">${im('prkna')}1</u></span></button>`
+          )
+          .join('');
+      s.scrollLeft = x;
+      return this.hni();
+    }
     s.innerHTML =
       (c.komora || [])
         .map(
           (p, i) =>
-            `<button class="sk kom ${this.v?.komora === i ? 'on' : ''}" data-s="z:${i}" ${T(PROPS[p.k as PropKind].cs, 'Čeká v komoře. ' + vic(p.k))}><i style="background-image:url(${PIC[p.k]})"></i><b>${PROPS[p.k as PropKind].cs}</b><span>${ic('crate')}v komoře</span></button>`
+            `<button class="sk kom ${this.v?.komora === i ? 'on' : ''}" data-s="z:${i}" ${T(jm(p), `${vetaPameti(p.k, p)} Čeká v komoře. ${vic(p.k)}`.trim())}><i style="background-image:url(${PIC[pk(p)]})"></i><b>${jm(p)}</b><span>${ic('crate')}v komoře</span></button>`
         )
         .join('') +
       VYROBIT.map(k => {
@@ -317,7 +348,10 @@ export class Zarid {
         )}><i style="background-image:url(${PIC[k]})"></i><b>${PROPS[k as PropKind].cs}</b><span>${C.map(
           ([i, n]) => `<u class="${G.count(i) >= n ? '' : 'no'}">${im(i)}${n}</u>`
         ).join('')}</span></button>`;
-      }).join('');
+      }).join('') +
+      (zbrane.length
+        ? `<button class="sk" data-s="b" ${T('Zbraň na zeď', 'Vyřazená zbraň nemusí ležet ve skladu. Sundáš ji, kdy budeš chtít.')}>${nahled}<b>Zbraň na zeď</b><span>vybrat</span></button>`
+        : '');
     s.scrollLeft = x;
     this.hni();
   }
@@ -343,7 +377,14 @@ export class Zarid {
     if (k === 'r') return this.otoc();
     if (k === 'k') return this.komora();
     this.vrat();
-    if (k === 'z') this.vem(zKomory(this.G, +x));
+    if (k === 'b') {
+      this.zb = !this.zb;
+      this.vem(null);
+      (this.e.querySelector('.sts') as HTMLElement).scrollLeft = 0;
+    } else if (k === 'g') {
+      const s = zbraneNaZed()[+x];
+      if (s) this.vem({ k: 'zbran_zed' as PropKind, seed: 1, txt: txtZbrane(s), vec: { ...s, n: 1 }, zbr: s, novy: true });
+    } else if (k === 'z') this.vem(zKomory(this.G, +x));
     else if (k === 'n') this.vem({ k: x as PropKind, seed: 1 + Math.floor(Math.random() * 1e6), on: x !== 'televize', novy: true });
     audio.sfx('paper', { vol: 0.5 });
   }
@@ -360,6 +401,7 @@ export class Zarid {
     const ne = doKomoryNe(v);
     if (ne) return this.ui.toast(ne, 'crate', -1);
     doKomory(this.G, v);
+    if (v.vec) this.ui.toast(it(v.vec).cs + ': zpátky ve skladu', 'crate');
     this.fotky();
     audio.sfx('clank', { vol: 0.4 });
     this.vem(null);
@@ -380,6 +422,7 @@ export class Zarid {
     const v = this.v;
     if (!poloz(G, v, this.misto.x, this.misto.z, this.r)) return;
     audio.sfx('build', { vol: 0.6 });
+    if (v.vec) this.zb = false;
     if (v.novy) G.pass(20);
     this.vem(null);
     G.save();
@@ -456,4 +499,4 @@ export class Zarid {
     }
   }
 }
-export const BYTCSS = `.zar .sk{width:116px}.zar .sk>i{inset:2px 8px 38px}.zar .sk.kom{box-shadow:inset 0 0 0 1px #c18a35,inset 0 0 14px #000a}.zar .sk.kom span{font:13px 'PT Sans Narrow';color:var(--zar2)}.zar .sk b{max-width:112px;overflow:hidden;text-overflow:ellipsis}`;
+export const BYTCSS = `.zar .zbn>.im{position:absolute;left:50%;top:3px;margin:0 0 0 -30px;width:60px;height:60px}.zar .sk{width:116px}.zar .sk>i{inset:2px 8px 38px}.zar .sk.kom{box-shadow:inset 0 0 0 1px #c18a35,inset 0 0 14px #000a}.zar .sk.kom span{font:13px 'PT Sans Narrow';color:var(--zar2)}.zar .sk b{max-width:112px;overflow:hidden;text-overflow:ellipsis}`;

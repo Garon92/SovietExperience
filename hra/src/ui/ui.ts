@@ -1,5 +1,7 @@
 import { Zarid } from './zarid';
 import { krokVeTme, uchoFrame } from './ucho';
+import { plizObraz } from './pliz';
+import { prepniPlizeni } from '../game/plizeni';
 import { kOdneseni, odnes } from '../game/zarid';
 import { uvodZnacky, uvodRadio, uvodTicho, zapalSvicku, krokU } from '../game/uvod';
 import { znackyVez } from '../game/moskva-vez';
@@ -163,7 +165,7 @@ export class Ui extends Panels implements UI {
       .map(([a, i, t, k]) => `<button class="nb" data-a="${a}">${ic(i)}${t}<s>${k}</s></button>`)
       .join(
         ''
-      )}</div><div class="tg"><button class="ib" data-a="boots">${ic('boots')}</button><button class="ib" data-a="torch">${ic('torch')}<small></small></button></div></div><div id="cb"></div><div id="rg"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="24"/><circle cx="30" cy="30" r="24"/></svg><b></b></div><div id="ts"></div><div id="bn"></div><div id="wn"></div><div id="fx"></div>`;
+      )}</div><div class="tg"><button class="ib" data-a="pliz">${ic('pliz')}</button><button class="ib" data-a="boots">${ic('boots')}</button><button class="ib" data-a="torch">${ic('torch')}<small></small></button></div></div><div id="cb"></div><div id="rg"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="24"/><circle cx="30" cy="30" r="24"/></svg><b></b></div><div id="ts"></div><div id="bn"></div><div id="wn"></div><div id="fx"></div>`;
     const q = (s: string) => root.querySelector(s) as HTMLElement;
     this.mk = q('#mk');
     this.ts = q('#ts');
@@ -190,6 +192,7 @@ export class Ui extends Panels implements UI {
       temp: '.clk .tm',
       wp: '.wp',
       torch: '[data-a=torch]',
+      pliz: '[data-a=pliz]',
       boots: '[data-a=boots]',
       mt: '.mn-t'
     }))
@@ -288,7 +291,8 @@ export class Ui extends Panels implements UI {
       G.look2();
       G.sense();
       this.hud();
-    } else if (a === 'boots') {
+    } else if (a === 'pliz') prepniPlizeni(G);
+    else if (a === 'boots') {
       S.boots = !S.boots;
       audio.sfx('step_floor');
       this.toast(S.boots ? 'Obuto' : 'V ponožkách', S.boots ? 'boots' : 'slip');
@@ -447,6 +451,7 @@ export class Ui extends Panels implements UI {
           G.mode === 'volno' &&
           !G.lock &&
           !G.rd &&
+          !G.plizi &&
           !G.me.path.length &&
           this.level(),
         500
@@ -492,6 +497,8 @@ export class Ui extends Panels implements UI {
     );
     R.torch.className = 'ib ' + (S.torch ? 'on' : '');
     this.set(R.torch.querySelector('small')!, Math.round(S.light) + ' %');
+    R.pliz.style.display = G.isHome() || G.mode !== 'volno' ? 'none' : '';
+    R.pliz.className = 'ib ' + (G.plizi ? 'on' : '');
     R.boots.style.display = G.floor && !G.isHome() ? '' : 'none';
     R.boots.className = 'ib ' + (S.boots ? '' : 'on');
     this.set(R.boots, ic(S.boots ? 'boots' : 'slip'));
@@ -548,7 +555,7 @@ export class Ui extends Panels implements UI {
         .filter(j => j.on)
         .map(j => ({
           cs: G.jobName(j),
-          ic: j.i === 'dopis' ? 'dopis' : j.k === 'byt' ? 'search' : 'quest',
+          ic: j.i === 'dopis' ? 'dopis' : j.k === 'byt' ? 'search' : j.k === 'parta' ? 'swords' : 'quest',
           n: j.n,
           have: () => G.jobHave(j),
           h: '',
@@ -1678,6 +1685,7 @@ export class Ui extends Panels implements UI {
     this.st.frame(dt);
     this.zar.frame(dt);
     uchoFrame(this, dt);
+    plizObraz(this, dt);
     // mapa zakryje celou obrazovku, značky ani plánek pod ní nikdo nevidí
     const pod = this.cur === 'map' || this.cur === 'radio';
     if (!pod) {

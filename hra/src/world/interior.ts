@@ -10,6 +10,7 @@ import { Bld, FH } from './panelak';
 import { RT, Tpl, runs, hasWindow } from './plan';
 import { paprsky, svitDoMistnosti, denniTik, type Okno } from './paprsky';
 import { Box, Level, P2, Door, E_WALL, E_SHUT, E_OPEN, E_WIN, E_LOCK } from './level';
+import type { Pamet } from '../game/pamet';
 import { addProp, PROPS, PropKind, LIGHTS } from './props';
 import { entU } from './estate';
 import { hloubka, jeByty, jeDum, patro } from './domy';
@@ -46,7 +47,7 @@ export interface Flat {
   /** měl být zazděný, jenže hráče sem někdo poslal */ ceka?: boolean;
   /** jak je vymalovaný a co se s ním stalo */ styl: StylBytu;
 }
-export interface Put {
+export interface Put extends Pamet {
   k: PropKind;
   x: number;
   z: number;
@@ -120,9 +121,9 @@ const PODOB = 7,
   STROP = 7e6,
   odlitky = new Map<string, Odlitek>();
 let cisel = 0;
-function odlitek(k: PropKind, seed: number, on?: boolean, broken?: boolean): Odlitek {
+function odlitek(k: PropKind, seed: number, on?: boolean, broken?: boolean, txt?: string): Odlitek {
   const s = 1 + (seed % PODOB),
-    klic = `${k}${s}${on ? '*' : on === undefined ? '' : '-'}${broken ? '!' : ''}`;
+    klic = `${k}${s}${on ? '*' : on === undefined ? '' : '-'}${broken ? '!' : ''}${txt ?? ''}`;
   let o = odlitky.get(klic);
   if (o) {
     // naposledy použité na konec, zapomíná se od začátku
@@ -131,7 +132,7 @@ function odlitek(k: PropKind, seed: number, on?: boolean, broken?: boolean): Odl
     return o;
   }
   const g = new GB(s * 7919);
-  addProp(g, k, s * 7919, { on, broken });
+  addProp(g, k, s * 7919, { on, broken, txt });
   o = g.odlij();
   odlitky.set(klic, o);
   cisel += o.p.length * 3.3;
@@ -1285,7 +1286,7 @@ export class Floor {
         p.z,
         g => {
           g.t(0, 0, odZdi(p.k));
-          zestarni(g.otiskni(odlitek(p.k, p.seed, p.on, p.broken)), this.styl(this.rooms[p.room])?.stav, y);
+          zestarni(g.otiskni(odlitek(p.k, p.seed, p.on, p.broken, p.txt)), this.styl(this.rooms[p.room])?.stav, y);
         },
         p.ry
       );

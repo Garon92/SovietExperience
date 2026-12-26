@@ -1,6 +1,6 @@
 // Síla míst: daná hned při založení hry, podle pořadí vzdálenosti od začátku. Cestování ji nezvedá.
 // Mění ji jen to, co hráč udělá: rozsvícené město je klidné, bez pána se uklidní celý kraj.
-import { S, City, mod, maxHp, propusti, it, neb } from '../core/state';
+import { S, City, mod, maxHp, propusti, it, neb, vzacnost } from '../core/state';
 import { CITIES, MESTO } from '../data/cities';
 import { HLAVNI } from '../data/moc';
 import type { Item } from '../data/items';
@@ -106,6 +106,11 @@ export const SLOVA: Record<Slovo, { cs: string; k: 1 | 0 | -1; t: string }> = {
   tesne: { cs: 'těsně', k: 0, t: 'Boj tam bude o fous. Vezmi obvazy, náboje, nebo někoho s sebou.' },
   jestene: { cs: 'ještě ne', k: -1, t: 'Na místní nepřátele zatím nestačíš. Lepší zbraň a pancíř to změní.' }
 };
+/** Jak často se v místě najde opravdu dobrý kus výbavy. Rozhoduje, jak zlé to tam je, ne jestli se tam svítí. */
+export function vybavaTam(id: string): { cs: string; k: 1 | 0 | -1 } {
+  const v = vzacnost(S.cities[id]?.danger ?? silaM(id));
+  return v < 0.6 ? { cs: 'málokdy', k: -1 } : v < 1.1 ? { cs: 'občas', k: 0 } : v < 1.7 ? { cs: 'často', k: 1 } : { cs: 'nejčastěji', k: 1 };
+}
 /** Slovo pro místo: síla místa proti tomu, co hráč zrovna má. */
 export const slovoM = (id: string): Slovo => slovo(skore(silaTed(id)));
 /** Síla místa, jak zrovna je: rozsvícené je klidné, kraj bez pána taky. */

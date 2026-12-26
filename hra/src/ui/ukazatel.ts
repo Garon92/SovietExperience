@@ -14,6 +14,12 @@ import { stavStroje } from './stroj';
 import { LOZ_CS, NA_HALDE, Lozisko } from '../data/vyroba';
 import { darPod } from '../game/kulisy';
 import { radkyDaru } from '../game/dary';
+import { sanceOmracit, smiOmracit } from '../game/umim';
+import { coZeTmy } from './pliz';
+import { podMysi } from '../game/zarid';
+import { jmenoPameti, vetaPameti } from '../game/pamet';
+import { obrys, type Put } from '../world/interior';
+import type { Hra } from '../game/base';
 
 /** Co leží pod bodem na obrazovce. Podle téhož se rozhoduje i kliknutí. */
 export interface Cil {
@@ -125,6 +131,12 @@ export class Ukazatel {
   pohyb(x: number, y: number) {
     this.p = [x, y];
   }
+  /** Dlaždice pod myší. */
+  kde(): [number, number] | null {
+    if (!this.p) return null;
+    const c = naCo(this.ui, ...this.p);
+    return [c.x, c.z];
+  }
   pryc() {
     this.p = null;
     this.zhasni();
@@ -135,6 +147,15 @@ export class Ukazatel {
     clearTimeout(this.ceka);
     this.cv.style.cursor = '';
     this.ui.tip?.say(null);
+  }
+  /** Trofej, zbraň na zdi nebo něčí kout pod myší: řekne, čí to je. */
+  private pamet(): Put | null {
+    const G = this.ui.G,
+      F = G.floor;
+    if (!F || !G.isHome() || G.mode !== 'volno' || !F.puts.some(p => p.txt != null)) return null;
+    const bod = (h: number) => G.e.screenToPlane(this.p![0], this.p![1], F.y + h),
+      p = podMysi(G as unknown as Hra, bod(0), bod(1));
+    return p?.txt != null && G.visRooms.has(p.room) ? p : null;
   }
   /** Volá se jednou za snímek: postavy se pod myší hýbou, i když myš stojí. */
   tik() {
@@ -152,6 +173,7 @@ export class Ukazatel {
     let k = '',
       cur = '',
       dar: ReturnType<typeof darPod> = null,
+      pam: Put | null = null,
       say: (() => any) | null = null;
     if (c.u) {
       const u = c.u;
@@ -188,6 +210,17 @@ export class Ukazatel {
           d: 'Klik: ovládání.'
         };
       };
+    } else if ((pam = this.pamet())) {
+      const p = pam,
+        o = obrys(p);
+      k = 'p' + p.k + o.x + ',' + o.z;
+      this.rohy(o.x, o.z, o.w, o.d, Y, BARVY.stroj);
+      say = () => ({
+        ic: ic(p.k === 'trofej' ? 'trophy' : p.k === 'koutek' ? 'gauc' : 'swords'),
+        h: jmenoPameti(p.k, p),
+        p: vetaPameti(p.k, p),
+        r: p.den ? [['od dne', String(p.den)] as [string, string]] : []
+      });
     } else if (c.b) {
       const b = c.b;
       k = 'b' + b.id;
@@ -252,16 +285,24 @@ export class Ukazatel {
         d: 'Klik: prohodíte si místo.'
       };
     if (u.side === 'zly' && f) {
-      const [t, k] = hrozba(u);
+      const [t, k] = hrozba(u),
+        pl = G.me.pliz;
       return {
         ic: ic('eye'),
         h: u.name || f.cs,
-        p: u.pritel ? 'Zatím si tě nevšímá.' : u.st === 'sedi' ? 'Neví o tobě.' : '',
+        p: u.pritel ? 'Zatím si tě nevšímá.' : u.st === 'sedi' || pl ? (u.pozor > 0.35 ? 'Něco tuší.' : 'Neví o tobě.') : '',
         r: [
           ['životy', `${Math.max(0, Math.ceil(u.hp))} / ${u.max}`],
-          ['síla', t, k]
+          ['síla', t, k],
+          ...(pl && smiOmracit(G, u) ? [['omráčit', sanceOmracit(G, u) + ' %', 1] as [string, string, 1]] : [])
         ],
-        d: u.a.look.kind === 'najemnik' && !u.angry ? (u.greet === 2 ? 'Klik: prohodit slovo.' : 'Klik: pozdravit.') : 'Klik: začít boj.'
+        d: pl
+          ? coZeTmy(this.ui, u, smiOmracit(G, u))
+          : u.a.look.kind === 'najemnik' && !u.angry
+            ? u.greet === 2
+              ? 'Klik: prohodit slovo.'
+              : 'Klik: pozdravit.'
+            : 'Klik: začít boj.'
       };
     }
     if (q)

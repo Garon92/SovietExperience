@@ -17,6 +17,7 @@ import { DEF_VNITREK, VNITREK, SVETLA_VNITREK } from './props-vnitrek';
 import { DEF_VENKU, VENKU, SVETLA_VENKU } from './props-venku';
 import { DEF_TRAT, TRATNI, SVETLA_TRAT } from './props-trat';
 import { BYTOVE, DEF_BYTY, SVETLA_BYTY } from './props-byty';
+import { DEF_PAMET, PAMETNI } from './props-pamet';
 import { DEF_DVORY, DVORNI, SVETLA_DVORY } from './props-dvory';
 
 export interface PropDef {
@@ -118,6 +119,7 @@ export const PROPS = {
   >),
   ...DEF_VNITREK,
   ...DEF_BYTY,
+  ...DEF_PAMET,
   ...DEF_DVORY,
   ...DEF_VENKU,
   ...DEF_TRAT,
@@ -182,6 +184,7 @@ const KRESLI = {
   ...VENKU,
   ...VNITREK,
   ...BYTOVE,
+  ...PAMETNI,
   ...DVORNI,
   ...FURN,
   ...STREET,

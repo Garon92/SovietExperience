@@ -61,6 +61,10 @@ export class Unit {
   /** co měl v ruce, než vzal pušku */ ruka?: Look['hand'];
   /** kolik kol už utíká */ behu = 0;
   uhnul = 0;
+  /** jde přikrčený */ pliz = false;
+  /** jak moc už si přikrčeného hráče všímá: 0 vůbec, 1 poznal ho */ pozor = 0;
+  /** něco zaslechl a ještě tolik vteřin je ve střehu */ slys = 0;
+  /** hráč mu už jednou prošel pod nosem */ mijen = false;
   /** co dělá, když ho nikdo neruší, a kam je při tom otočený */ cin?: Anim;
   cinR = 0;
   /** o kolik je výš než podlaha: leží v posteli */ dy = 0;
@@ -159,6 +163,7 @@ export class Unit {
     this.ry += d * Math.min(1, dt * 11 * vBoji());
     this.place();
     this.a.root.visible = this.vis;
+    this.a.pliz = this.pliz;
     if (this.vis) this.a.update(dt * vBoji());
   }
   play(a: Anim, o?: { speed?: number; once?: () => void }) {

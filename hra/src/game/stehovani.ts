@@ -3,6 +3,7 @@
 import { dorovnejPalandy } from './zarid';
 import type { Hra } from './base';
 import type { City, Sablona, St } from '../core/state';
+import { pamatky } from './pamet';
 import { S, add, mk, has, it, spend, stat, sviti, dayN, jeZam } from '../core/state';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
@@ -330,6 +331,8 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
     H.komora = o.komora;
     delete o.komora;
   }
+  // trofeje, zbraně ze zdí a kouty party se nenechávají nikde
+  H.komora = [...pamatky(o), ...(H.komora || [])];
   for (const a of doma(o)) if (silnicni(a) ? !P.vlak || jede('auta') : poKoleji(a.t) && P.vlak) a.kde = P.kam;
   for (const d of S.dodavky || []) if (d.kam === o.id) d.kam = P.kam;
   S.t = svitani(S.t + P.den * 1440);

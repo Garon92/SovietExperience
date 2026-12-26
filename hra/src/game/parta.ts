@@ -185,8 +185,9 @@ export function zaMnou(G: Game, u: Unit) {
     d = u.dist(m);
   if ((u as any).kulomet) return;
   u.run = m.run;
+  u.pliz = m.pliz;
   // raněný nestačí
-  u.spd = u.crew && lezi(u.crew) ? 2.4 : m.run ? 6 : 3.9;
+  u.spd = u.crew && lezi(u.crew) ? 2.4 : m.run ? 6 : m.pliz ? 2.3 : 3.9;
   const cil = m.path.length ? m.path[Math.min(2, m.path.length - 1)] : ([m.x, m.z] as P2);
   if (d > 16 && !u.vis) {
     const p = volno(G, m.x, m.z);

@@ -265,6 +265,21 @@ export function krokyKit(H: Dilna): Efekty {
         return stere(filt(o, [LP(4800, 0.6, S)]));
       }
     ],
+    // někdo zpozorněl: krátké hluboké zachvění, dva tóny těsně vedle sebe
+    zpozorni: [
+      2,
+      -25,
+      r => {
+        const o = N(1),
+          k = r.f(0.96, 1.05);
+        for (let i = 0; i < o.length; i++) {
+          const q = i / S,
+            w = 6.2832 * q * k;
+          o[i] += (sin(w * 92) + 0.55 * sin(w * 97.8) + 0.22 * sin(w * 186)) * up(q, 0.05) * E(-q * 4.4) * 0.5;
+        }
+        return stere(o);
+      }
+    ],
     // přetížený batoh: popruh vrzne, plecháček ťukne
     vybava: [
       5,

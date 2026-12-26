@@ -641,7 +641,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
         q.d.k = q.krok;
         const vrz = q.d.vrz.has(q.krok),
           tich = 1 - clamp(mod('quiet'), 0, 80) / 160;
-        q.mer += ((G.me.run ? 15 : 4) + (vrz ? 24 : 0)) * tich;
+        q.mer += ((G.me.run ? 15 : G.me.pliz ? 1.4 : 4) + (vrz ? 24 : 0)) * tich;
         if (vrz) audio.sfx('skrip', { vol: 0.4, rate: R.f(0.8, 1.2) });
         if (q.mer > 62) G.ui.float(R.pick(N).head, 'Hm?', '#c9d2dc');
       }

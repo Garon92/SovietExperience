@@ -1,4 +1,5 @@
 // Adresy: kam jít a proč je který byt označený. Čerpá z toho mapa, dveře, šipky, seznam úkolů i zápisník, ať všude stojí totéž.
+import { slovoParty } from './prespolni';
 import { kdeZije } from './ulice';
 import type { Hra } from './base';
 import { S, Job, Ukol, Clovek, tihne } from '../core/state';
@@ -83,14 +84,25 @@ export function tipJob(G: Hra, j: Job): string {
           ? j.h
             ? 'Máš to. Odevzdej to u nástěnky.'
             : 'Prohledej tam skříně a pak zpátky k nástěnce.'
-          : j.k === 'oprav'
-            ? j.h
-              ? 'Jede. Řekni to u nástěnky.'
-              : 'Dole ve vchodě u schránek. Chce to dvě součástky.'
-            : j.k === 'zabij'
-              ? `Nejspíš ${kdeZije(G, j.i)}. Počítají se i jim podobní.`
-              : 'Odevzdáš u nástěnky. Bere se i ze skladu.';
-  const kv = [kde, j.od ? 'napsal=' + j.od : '', j.mal ? 've městě chybí=platí víc=1' : ''].filter(Boolean).join(';');
+          : j.k === 'parta'
+            ? j.h >= j.n
+              ? 'Jsou pryč. Řekni to u nástěnky.'
+              : `Přišli z horšího místa, takže jsou silnější než zdejší.`
+            : j.k === 'oprav'
+              ? j.h
+                ? 'Jede. Řekni to u nástěnky.'
+                : 'Dole ve vchodě u schránek. Chce to dvě součástky.'
+              : j.k === 'zabij'
+                ? `Nejspíš ${kdeZije(G, j.i)}. Počítají se i jim podobní.`
+                : 'Odevzdáš u nástěnky. Bere se i ze skladu.';
+  const kv = [
+    kde,
+    j.od ? 'napsal=' + j.od : '',
+    j.mal ? 've městě chybí=platí víc=1' : '',
+    j.k === 'parta' && j.h < j.n ? `stačíš na ně=${slovoParty(j)};odtáhnou po dni=${j.do}` : ''
+  ]
+    .filter(Boolean)
+    .join(';');
   return `${G.jobName(j)}|${co}|${kv}|Klik: všechny úkoly.`;
 }
 /** Co udělat se slibem z rádia. */
@@ -105,7 +117,7 @@ export function tipUkol(G: Hra, u: Ukol): string {
   const od = u.kdo && S.lide[u.kdo]?.name;
   return `${ukolCs(u)}|${u.k === 'vzkaz' ? 'Dej ho do ruky.' : u.k === 'najit' ? 'Prohledej ten byt.' : 'Slíbil' + (S.zena ? 'a' : '') + ' jsi to.'}|${[od ? 'slib pro=' + od : '', u.kde ? 'kde=' + u.kde : ''].filter(Boolean).join(';')}|Klik: všechny úkoly.`;
 }
-export type CilT = 'dopis' | 'hledat' | 'oprav' | 'dluh' | 'tip' | 'veci' | 'sef' | 'uvnitr';
+export type CilT = 'parta' | 'dopis' | 'hledat' | 'oprav' | 'dluh' | 'tip' | 'veci' | 'sef' | 'uvnitr';
 export interface Cil {
   k: string;
   t: CilT;
@@ -114,6 +126,7 @@ export interface Cil {
 }
 /** Jedním slovem ke dveřím a ke vchodu. */
 export const CIL_CS: Record<CilT, string> = {
+  parta: 'přespolní',
   dopis: 'dopis',
   hledat: 'hledej',
   oprav: 'oprav výtah',
@@ -142,6 +155,7 @@ export function cile(G: Hra): Cil[] {
     };
   for (const j of c.board || [])
     if (j.on && j.k === 'byt' && !j.h) dej(j.key, j.i === 'dopis' ? 'dopis' : 'hledat', j.i === 'dopis' ? 'dopis' : 'search', G.jobName(j));
+  for (const j of c.board || []) if (j.on && j.k === 'parta' && j.h < j.n) dej(j.key, 'parta', 'swords', `Přespolní ${j.kdo}, je jich ${j.n - j.h}`);
   for (const j of c.board || []) if (j.on && j.k === 'oprav' && !c.houses[j.key!]?.vytah) dej(j.key + '/0/0', 'oprav', 'up', 'Oprav tu výtah');
   for (const u of S.ukoly || [])
     if (u.key && u.hl && u.mesto === S.city) dej(u.key, 'uvnitr', u.ic, ukolCs(u));

@@ -1,6 +1,6 @@
 # SovietExperience: podrobná pravidla
 
-Jak funguje hotová hra, verze 2.4. Krátký přehled s obrázky je v [PLAN.md](../PLAN.md). Příhody, jedinečná místa a pojmenované věci tu schválně nejsou, ať na ně hráč narazí až ve hře.
+Jak funguje hotová hra, verze 2.5. Krátký přehled s obrázky je v [PLAN.md](../PLAN.md). Příhody, jedinečná místa a pojmenované věci tu schválně nejsou, ať na ně hráč narazí až ve hře.
 
 ## 1. Páteř
 
@@ -218,6 +218,8 @@ Jmenovitě znáš partu, sousedy a ty, které potkáš za hlasem:
 
 **Zařízení bytu (Z).** Klik zvedne kus, R ho otočí, další klik postaví. Co se nehodí, počká v komoře. Nábytek jde vyrobit, nebo odnést z cizího bytu ve městě, kde hráč bydlí. Každý druh se do útulna počítá jednou, takže rozhoduje pestrost, ne počet. Útulno přidává po vyspání zdraví, trefu a řeč a zvedá náladu partě.
 
+**Byt si pamatuje.** Z každého poraženého pána přibude do komory trofej, u každého jiná, a pověsí se na zeď. Vysloužilou zbraň jde pověsit do rámu a kdykoliv zase sundat. Kdo je v partě aspoň dva dny, zabydlí si vedle postele svůj kout a má lepší náladu. Najetí myší řekne, čí to je a od kdy. Při stěhování tohle všechno jede s hráčem.
+
 ## 7. Ekonomika
 
 Žije v ní 343 měst a 12 druhů zboží: zásoby, výroba, spotřeba, roční doby, nehody a karavany, které jedou skutečný čas.
@@ -288,6 +290,10 @@ Počet domů vychází ze sčítání lidu 1989, jen je stlačený, ať se dá p
 **Síla místa je daná hned na začátku a tvoje cesty ji nezvedají.** Počítá se z pořadí: kolikáté nejbližší město od začátku to je. První dvě jsou na začátečníka, kolem dvacátého začíná trojka, na druhém konci země osmička. Krajské a uzavřené město je o stupeň horší, vesnice o stupeň klidnější, okraj města klidnější než střed. Rozsvícené město je bezpečné a bez pána se uklidní celý kraj.
 
 Mapa to neřekne číslem, ale třemi slovy: **zvládneš, těsně, ještě ne.** Berou se z toho, co máš zrovna na sobě a u sebe.
+
+**Vzácná výbava roste se zlem.** Doma se opravdu dobrý kus najde málokdy, od třetího stupně občas a v nejhorších místech šestkrát častěji než doma. Mapa to u každého města řekne slovem. Kdo chce být silnější, musí vyrazit dál.
+
+**Doma se nikdy nezastaví.** Když už hráč na domácí město snadno stačí, nastěhuje se tam jednou za čas parta z místa, kde je hůř. Je tak silná, jak je zle tam, odkud přišla, a má vůdce. Lístek o ní přijde sám, odměna je u nástěnky a po devíti dnech odtáhne dál. Kdo ve městě desetkrát vyhrál, toho tam znají a slabší si na něj první netroufnou.
 
 ### Tři velikosti míst
 
@@ -363,6 +369,8 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 
 **Sluch.** Kdo jde ve tmě nebo za zdí, ten je slyšet: jeho krok se na chvíli ukáže jako kruh na zemi. Stojící hráč slyší nejdál, běžící skoro nic a vánice kroky přehluší. Z dálky je místo jen přibližné.
 
+**Plížení (C).** V podřepu je hráč pomalý a tichý: kruh kolem něj ukazuje, jak daleko je zrovna slyšet. Soupeřům je vidět, kam se dívají, zdi jim ve výhledu brání. Koho něco upoutá, ten zpozorní, a teprve když se oko naplní, začne boj. Kamínek (G) ho odláká jinam. Zezadu ho hráč omráčí, nebo začne boj první a silnější ranou.
+
 ## 11. Moc
 
 | Frakce | Chce | Dá |
@@ -425,6 +433,8 @@ Hraje sedm stylů robotů: opatrný, rváč, kupec, stavitel, náhodný, poutní
 | Kdo čtyřicet dní nevyjde z domu | přežije | 61 z 62 bojů, bez smrti |
 | Kolik nocí z prvních čtrnácti je klidných | většina | 9 až 10 |
 | Kolik míst za noc zhasne | nejvýš jedno, domov nikdy | drží |
+| Síla hráče, který zůstává doma, po deseti a pětadvaceti dnech | doma se růst zastaví | 6,0 a 6,0; před verzí 2.5 to bylo 7,1 a 9,9 |
+| Parta odjinud proti tomu, co hráč zrovna má | dá se vyhrát, ale ne vždycky | zhruba tři ze čtyř |
 | Schopnost, která nic nedělá | žádná | žádná |
 | Všechny situace a volby | bez vady | 250 a 619 |
 

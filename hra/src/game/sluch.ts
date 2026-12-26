@@ -224,7 +224,7 @@ export function krokZvuk(G: Game, u: Unit, beh: boolean) {
     tezky = kg() > maxKg(),
     ran = S.hp < 40,
     bos = !!F && !S.boots,
-    sila = v * (beh ? 0.5 : bos ? 0.12 : 0.3) * (tezky ? 1.2 : 1);
+    sila = v * (beh ? 0.5 : bos ? 0.12 : 0.3) * (u.pliz ? 0.45 : 1) * (tezky ? 1.2 : 1);
   krokuC++;
   if (ran && krokuC % 2) audio.sfx('vlece', { vol: 0.3 });
   else audio.sfx(k, { vol: sila, rate: r * (tezky ? 0.9 : 1) * (beh ? 1.05 : 1) });

@@ -73,6 +73,15 @@ Lepší věci jsou vidět. Každý kus výbavy má pět podob, od rzi a záplat 
 | **Tma** | kroky, které nevidíš, uslyšíš: rozplynou se jako kruh na zemi. Kdo stojí, slyší nejdál |
 | **Přesuny** | podržené pravé tlačítko bere kus za kusem, čím déle, tím rychleji |
 
+## Co přidala verze 2.4 a 2.5
+
+| Kde | Co je nové |
+|---|---|
+| **Dvůr** | řídí se sám: čidla hlídají zásoby, proud i nájezd a podle nich zapínají stroje |
+| **Plížení** | v podřepu jsi tichý, kruh ukazuje, jak daleko tě je slyšet. Soupeře obejdeš, odlákáš kamínkem, nebo překvapíš zezadu |
+| **Byt si pamatuje** | na zdi visí trofeje a vysloužilé zbraně, parta si zabydlí svoje kouty |
+| **Vyvážení** | nejlepší výbava leží tam, kde je zle, a mapa to řekne. Do města, které už zvládáš, se občas nastěhuje silnější parta odjinud |
+
 ## Jak to do sebe zapadá
 
 ![Schéma: světlo uprostřed, kolem továrna, obchod, kraje, frakce, lidé, postava a domy](plan/propojeni.jpg)

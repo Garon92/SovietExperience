@@ -7,6 +7,7 @@ import { uvodTicho } from './uvod';
 import { vzbud } from './cinnost';
 import { Lozisko } from '../data/vyroba';
 import { novyListek, zkusenost } from './nastenka';
+import { denPrespolnich, kolikPadlo, parta, vyhralTu } from './prespolni';
 import { dolej, hori, jeTreba, kdeStoji, NADRZ, proud, tady, zatop } from './stanice';
 import { svolaniObchodnici } from './ulice';
 import { dluznik } from './dluznik';
@@ -543,7 +544,7 @@ export class Hra extends Dvur {
   jobs2(): Job[] {
     const c = this.c;
     if (c.bday !== dayN() || !c.board) {
-      const L = (c.board || []).filter(j => j.on),
+      const L = (c.board || []).filter(j => j.on || j.k === 'parta'),
         cil = L.length + 3;
       for (let i = 0; i < 24 && L.length < cil; i++) {
         const j = novyListek(this, L);
@@ -557,15 +558,17 @@ export class Hra extends Dvur {
   }
   /** Kolik lístků z nástěnky má hráč rozdělaných; víc než čtyři najednou mu nedají. */
   mamListku() {
-    return (this.c.board || []).filter(j => j.on && j.i !== 'dopis').length;
+    return (this.c.board || []).filter(j => j.on && j.i !== 'dopis' && j.k !== 'parta').length;
   }
   jobHave(j: Job) {
+    if (j.k === 'parta' && this.c.board?.includes(j)) return kolikPadlo(this.c, j);
     return j.k === 'sezen' ? this.count(j.i) : j.h;
   }
   jobName(j: Job) {
     if (j.k === 'sezen') return 'Sežeň: ' + it(j.i).cs;
     if (j.k === 'zabij') return 'Zažeň ' + (JOBF.find(x => x[0] === j.i)?.[j.n > 1 ? 3 : 4] || FOES[j.i].cs.toLowerCase());
     if (j.k === 'oprav') return 'Oprav výtah';
+    if (j.k === 'parta') return 'Vyžeň přespolní ' + (j.kdo || '');
     if (!j.kde) popisJob(this, j);
     return j.i === 'dopis' ? 'Dopis pro: ' + (j.kdo || 'adresáta') : 'Najdi: ' + hledanaVec(j);
   }
@@ -594,6 +597,7 @@ export class Hra extends Dvur {
     if (this.jobHave(j) < j.n) return [];
     if (j.k === 'sezen') spend([S.store, S.inv], j.i, j.n);
     this.c.board = this.c.board!.filter(x => x !== j);
+    if (j.k === 'parta') this.c.presp = dayN() + 5 + R.int(0, 4);
     this.c.tips = this.c.tips.filter(t => !j.key || t.key !== j.key);
     j.r.forEach(s => add(S.inv, s));
     if (j.rub) S.rub += j.rub;
@@ -617,6 +621,14 @@ export class Hra extends Dvur {
         j.h++;
         if (j.h === j.n) this.ui.toast('Hotovo. Zpět k nástěnce', 'check', 2);
       }
+  }
+  /** Po boji: jsou přespolní pryč? A kolik lidí tu už hráče zná? */
+  poBoji(vyhra: boolean) {
+    const c = this.c,
+      j = parta(c),
+      h = j?.h || 0;
+    if (j && h < j.n && kolikPadlo(c, j) >= j.n) this.ui.toast('Přespolní jsou pryč. Zpět k nástěnce', 'check', 2);
+    if (vyhra && vyhralTu(c)) this.ui.toast('Už tě tu znají. Slabší ti jdou z cesty', 'people', 1);
   }
   searched(k: string, L: St[] = []) {
     vUkolech.byt(this, k);
@@ -1171,7 +1183,9 @@ export class Hra extends Dvur {
     return [
       ['soucastky', q * 2],
       ['izolepa', Math.ceil(q / 2)],
-      ...(it(s).cat === 'odev' ? [['latka', q * 2] as [string, number]] : [['hrebiky', q] as [string, number]])
+      ...((it(s).cat === 'odev'
+        ? [['latka', q * 2], ...(q > 2 ? [['kuze', q - 1]] : []), ...(q > 3 ? [['kozesina', 1]] : [])]
+        : [['hrebiky', q], ...(q > 2 ? [['ocel', q]] : []), ...(q > 3 ? [['titan', 1]] : [])]) as [string, number][])
     ];
   }
   upgrade(s: St) {
@@ -1486,6 +1500,7 @@ export class Hra extends Dvur {
     rano(this, N, get);
     vUkolech.den(this);
     denPoruch(this, N);
+    denPrespolnich(this, N);
     denDvoru(this, N);
     denKrajove(this, N);
     denNormy(this, N);

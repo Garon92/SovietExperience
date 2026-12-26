@@ -8,7 +8,7 @@
 // hreje: sud patří asi 0,6 m před postavu · prace: kladívko dopadá 0,6 m před ni ve výšce 0,95 m (hand = hlavička) · spi: na zádech, střed těla v kořeni, hlava k −Z.
 // Věc v ruce se při hreje, prace a spi schová, kouri má cigaretu v levé. Zvířata tyhle čtyři činnosti neumí, místo nich stojí nebo sedí.
 import * as THREE from 'three';
-import { GB } from './geo';
+import { GB, type Odlitek } from './geo';
 import { wmat, WU, WMat } from './materials';
 import { rng, clamp, lerp, smooth } from '../core/rng';
 import { nastroje2, Nastroj, drz, rana, sedni, lehni, telo2, hlava2, tvar2, krosna, plat, povlak, zver2, Zver } from './actors2';
@@ -153,6 +153,7 @@ export interface Actor {
   setDim(v: number): void;
   /** Světlý okraj a spodní hranice jasu: vlastní postava má být poznat i ve stínu a za tmy. 0 = nic. */
   setRim(v: number): void;
+  /** Jde přikrčená. */ pliz?: boolean;
   /** Tmavá linka kolem postavy, tloušťka v metrech; 0 = žádná. */
   setLinka(w: number): void;
   /** Barva, kterou postava prosvítá skrz to, co stojí před ní; null = neprosvítá. */
@@ -4821,6 +4822,7 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
     time = (L.seed * 1.37) % 7,
     fade = 1,
     fadeT = 0.2,
+    pl = 0,
     once: (() => void) | undefined,
     ended = false,
     first = true;
@@ -5258,6 +5260,22 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
         if (neseTed(an, L.nese)) drziNese(tgt, time, ctx, an);
         if (L.vek) vekPozy(tgt, ctx, an);
         A.rany = ctx.rany || 0;
+        // přikrčení: boky dolů, kolena pokrčená, trup dopředu a hlava nahoru, ruce u těla
+        pl += ((A.pliz && (an === 'walk' || an === 'idle' || an === 'talk') ? 1 : 0) - pl) * min(1, dt * 7);
+        if (pl > 0.01) {
+          tgt[HY] -= 0.235 * pl;
+          tgt[HZ] -= 0.06 * pl;
+          tgt[HP] += 0.3 * pl;
+          tgt[SP] += 0.3 * pl;
+          tgt[CP] += 0.24 * pl;
+          tgt[NP] -= 0.5 * pl;
+          tgt[LR] += 0.035 * pl;
+          tgt[LL] += 0.035 * pl;
+          for (const a of [AR, AL]) {
+            tgt[a + 1] += 0.06 * pl;
+            tgt[a + 2] += 0.09 * pl;
+          }
+        }
       }
       if (!quad && an !== 'die' && an !== 'search' && an !== 'spi') tgt[NP] -= KLON[L.head] ?? 0.04;
       fade = min(1, fade + dt / fadeT);
@@ -5467,3 +5485,45 @@ export { wT, wC, wN, wA, wL, HC, HR, PEL, SPI, CHE, HEA, URA, ULA, THR, THL, SKI
 export { RX, RY, RZ, RP, RW, RR, RS, HX, HY, HZ, HP, HW, HRo, SP, SW, SR, CP, CW, CR, NP, NW, NR, NS, AR, AL, LR, LL, LG, JW, TW, TU, ANY };
 export { kf, n1, set, stand, hold, gait, paw, HUMAN, TOOL };
 export { sedne } from './konani';
+
+/** Zbraň tak, jak ji drží postava, jako obyčejný tvar pro věc na zdi. Osa `o` vede od úseku `a` do `b`, `d` je její výška. */
+export interface ZbranTvar {
+  /** osa, podél které je zbraň dlouhá */ o: 'y' | 'z';
+  /** střed, těžiště (kde je topůrko) a rozměry */ s: [number, number, number];
+  t: [number, number, number];
+  r: [number, number, number];
+  tvar: Odlitek;
+}
+const naZed = new Map<string, ZbranTvar | null>();
+export function zbranOdlitek(h: string, q = 0, kr?: string, jm?: string): ZbranTvar | null {
+  const k = [h, q, kr, jm].join();
+  if (naZed.has(k)) return naZed.get(k)!;
+  let t: ZbranTvar | null = null;
+  if (TOOL[h]) {
+    const s = new SB(3);
+    TOOL[h].b(s);
+    ozdob(s, h, { q, kr, jm });
+    const i = s.done(false),
+      g = i.toNonIndexed(),
+      B = i.boundingBox!,
+      o = B.max.y - B.min.y > B.max.z - B.min.z ? 'y' : 'z',
+      A = (n: string) => g.attributes[n].array as Float32Array,
+      med = (c: number) => {
+        const L = A('position')
+          .filter((_, i) => i % 3 === c)
+          .sort();
+        return L[L.length >> 1];
+      };
+    t = {
+      o,
+      t: [med(0), med(1), med(2)],
+      s: [(B.max.x + B.min.x) / 2, (B.max.y + B.min.y) / 2, (B.max.z + B.min.z) / 2],
+      r: [B.max.x - B.min.x, B.max.y - B.min.y, B.max.z - B.min.z],
+      tvar: { p: A('position'), n: A('normal'), c: A('color'), e: A('emi') }
+    };
+    i.dispose();
+    g.dispose();
+  }
+  naZed.set(k, t);
+  return t;
+}

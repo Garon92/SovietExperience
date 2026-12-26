@@ -143,6 +143,7 @@ export type Sfx =
   | 'krok_led'
   | 'vlece'
   | 'satek'
+  | 'zpozorni'
   | 'vybava'
   | 'dech_mraz'
   | 'dvere_byt'

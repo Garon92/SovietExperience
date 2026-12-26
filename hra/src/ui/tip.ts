@@ -1143,6 +1143,16 @@ const RULE: [string, Say][] = [
     })
   ],
   [
+    '[data-a=pliz]',
+    () => ({
+      ic: ic('pliz'),
+      h: document.querySelector('[data-a=pliz].on') ? 'Plížíš se' : 'Plížit se',
+      p: 'Pomalu a potichu. Koho překvapíš, toho první rána bolí víc.',
+      r: [['G', 'hodit kamínek, ať se jdou podívat jinam']],
+      d: `${key('C')}: ${document.querySelector('[data-a=pliz].on') ? 'vstát' : 'přikrčit se'}.`
+    })
+  ],
+  [
     '[data-a=torch]',
     () => {
       const z = svetloZ(),

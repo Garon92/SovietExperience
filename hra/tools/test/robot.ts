@@ -5,9 +5,10 @@ import type { Hra } from '../../src/game/base';
 import type { Unit } from '../../src/game/units';
 import type { Door } from '../../src/world/level';
 import { SPD } from '../../src/game/units';
-import { S, St, it, has, add, mk, take, mod, maxHp, maxAp, maxKg, kg, dayN, um, val, spend, need, temp } from '../../src/core/state';
+import { S, St, it, has, add, mk, take, mod, maxHp, maxAp, maxKg, kg, dayN, um, val, spend, need, temp, neb } from '../../src/core/state';
 import { rng, R } from '../../src/core/rng';
 import { ITEMS } from '../../src/data/items';
+import { skore } from '../../src/game/sila';
 import { CESTY, dvojice, SCH, DOV, Dov } from '../../src/data/postava';
 import { STATIONS, JOBS } from '../../src/data/rules';
 import { PERKS } from '../../src/data/rules';
@@ -1397,7 +1398,12 @@ function denik() {
       .map(([k, v]) => k + Math.round(v))
       .join(' '),
     dvur: G.yard?.y.m.filter(m => m.hp > 0).length || 0,
-    naj: S.stats.najezdy || 0
+    naj: S.stats.najezdy || 0,
+    sk: Math.round(skore(neb(G.c)) * 10) / 10,
+    pr2: (G.c.board || [])
+      .filter(j => j.k === 'parta')
+      .map(j => `${j.i}×${j.n}/${j.h} s${j.sil}`)
+      .join()
   });
 }
 

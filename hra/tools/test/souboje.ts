@@ -193,4 +193,4 @@ async function souboje(o: { her?: number; seed?: number; ms?: number; hod?: numb
 }
 w.souboje = souboje;
 /** Pro zkoušky míst, která mají vlastní stráže: hráč dané úrovně a robot, který za něj dobojuje. */
-w.lab = { hrac, boj, nastavStyl, maxHp, SPD };
+w.lab = { hrac, boj, nastavStyl, maxHp, SPD, skore, tlupa };
