@@ -1,5 +1,6 @@
 // Dvůr jako obraz: stroje, pásy s jezdícími věcmi, dráty, kouř, světla a mřížka při stavění.
 import * as THREE from 'three';
+import type { Obrys } from '../game/dosah';
 import { GB } from '../render/geo';
 import { wmat, WMat } from '../render/materials';
 import type { Engine, Lamp } from '../render/engine';
@@ -54,7 +55,9 @@ const DRAT: Record<string, number> = { sloup: 3.62, stozar: 1.3, hlubina: 1.4, r
 const CERNY: Record<string, number> = { agregat: 0.05, koksovna: 0.07, pochoden: 0.03, teplarna: 0.16 };
 /** Nejvíc věcí na pásech a nejvíc cedulek nad stroji, co se kreslí naráz. */
 const VECI = 9000,
-  CEDULE = 720;
+  CEDULE = 720,
+  SIPEK = 240,
+  OBRYSU = 420;
 /** Barva bočnice pásu podle stupně: obyčejný, rychlý, expresní. */
 const BOK = [
   ['#7a6a4c', '#6c5d42'],
@@ -127,6 +130,8 @@ export class YardView {
   private trubM: THREE.Mesh | null = null;
   private voziky: THREE.InstancedMesh | null = null;
   private vy = new WeakMap<object, number>();
+  /** stroje, které jdou hned vylepšit: dostanou zlatou šipku. Plní ji stavění. */ lepsi = new Set<Mach>();
+  private sip!: THREE.InstancedMesh;
   private ced!: { p: THREE.InstancedMesh; i: THREE.InstancedMesh; u: THREE.InstancedBufferAttribute };
   private tr!: THREE.LineSegments;
   private shots: { p: number[]; t: number }[] = [];
@@ -235,6 +240,37 @@ export class YardView {
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       this.root.add(m);
     });
+    // zlatá šipka „jde vylepšit“: puntík se dvěma stříškami, vedle cedulky
+    const lg = new THREE.BufferGeometry(),
+      SP: number[] = [],
+      SC: number[] = [],
+      kus = (g: THREE.BufferGeometry, c: number) => {
+        const a = g.toNonIndexed().getAttribute('position');
+        CC.setHex(c);
+        for (let i = 0; i < a.count; i++) {
+          SP.push(a.getX(i), a.getY(i), a.getZ(i));
+          SC.push(CC.r, CC.g, CC.b);
+        }
+      },
+      strecha = (y: number) =>
+        new THREE.ShapeGeometry(new THREE.Shape([[-0.25, y], [0, y + 0.23], [0.25, y], [0.25, y - 0.13], [0, y + 0.1], [-0.25, y - 0.13]].map(q => new THREE.Vector2(q[0], q[1])))); // prettier-ignore
+    kus(new THREE.CircleGeometry(0.5, 24), 0xffc65a);
+    kus(new THREE.CircleGeometry(0.41, 24), 0x2a1c08);
+    kus(strecha(0.07), 0xffd77a);
+    kus(strecha(-0.17), 0xffd77a);
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3));
+    lg.setAttribute('color', new THREE.Float32BufferAttribute(SC, 3));
+    lg.applyQuaternion(q);
+    this.sip = new THREE.InstancedMesh(
+      lg,
+      new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }),
+      SIPEK
+    );
+    this.sip.count = 0;
+    this.sip.frustumCulled = false;
+    this.sip.renderOrder = 63;
+    this.sip.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.root.add(this.sip);
     const pg = new THREE.BufferGeometry(),
       N = 300;
     pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
@@ -944,30 +980,56 @@ export class YardView {
     this.diraM.instanceMatrix.needsUpdate = true;
     this.diraM.visible = P.length > 0;
   }
-  private kruhM: THREE.Group | null = null;
-  /** Kruh na zemi: kam stroj dosáhne. */
-  showKruh(q: [number, number, number] | null) {
-    if (!this.kruhM) {
-      if (!q) return;
-      const m = (g: THREE.BufferGeometry, o: number) =>
-        new THREE.Mesh(g.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fd0e8, transparent: true, opacity: o, depthWrite: false }));
-      this.kruhM = new THREE.Group();
-      this.kruhM.add(m(new THREE.CircleGeometry(1, 72), 0.07), m(new THREE.RingGeometry(0.985, 1, 96), 0.7));
-      this.kruhM.position.y = 0.08;
-      this.kruhM.renderOrder = 6;
-      this.root.add(this.kruhM);
+  private dosM: THREE.InstancedMesh | null = null;
+  /** Kresba na zemi: kam stavba dosáhne, na které stroje a kudy povede drát. Čára je všude stejně silná. */
+  showDosah(L: Obrys[] | null) {
+    const n = Math.min(OBRYSU, L?.length || 0);
+    if (!this.dosM) {
+      if (!n) return;
+      const g = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+      g.setAttribute('o', new THREE.InstancedBufferAttribute(new Float32Array(OBRYSU * 4), 4).setUsage(THREE.DynamicDrawUsage));
+      this.dosM = new THREE.InstancedMesh(
+        g,
+        new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          // prosvítá i přes stroje, jinak by ho hustý dvůr celý schoval
+          depthTest: false,
+          vertexShader:
+            'attribute vec4 o; varying vec2 u; varying vec4 v; void main(){ u=position.xz*o.xy; v=o; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position.x*o.x,0.,position.z*o.y,1.); }',
+          // o = půl šířky, půl hloubky, druh, slabé
+          fragmentShader: `varying vec2 u; varying vec4 v; void main(){
+            float t=v.z, l=length(u), e=t<.5 ? v.x-l : min(v.x-abs(u.x),v.y-abs(u.y));
+            if(e<0.) discard;
+            float w=fwidth(e), s=t<.5 ? (v.w>.5 ? .06 : .13) : .1, r=1.-smoothstep(s-w,s+w,e);
+            vec3 c=t<.5 ? vec3(.62,.86,1.) : t<1.5 ? vec3(.55,.95,.42) : vec3(1.,.82,.35);
+            float a=t>1.5 ? .95 : t>.5 ? mix(.16,.95,r) : v.w>.5 ? .42*r : mix(.11,.95,r);
+            gl_FragColor=vec4(c,a); }`
+        }),
+        OBRYSU
+      );
+      this.dosM.position.y = 0.08;
+      this.dosM.renderOrder = 28;
+      this.dosM.frustumCulled = false;
+      this.root.add(this.dosM);
     }
-    this.kruhM.visible = !!q;
-    if (!q) return;
-    this.kruhM.position.set(q[0], 0.08, q[1]);
-    this.kruhM.scale.set(q[2], 1, q[2]);
+    this.dosM.visible = n > 0;
+    this.dosM.count = n;
+    if (!n) return;
+    const A = this.dosM.geometry.getAttribute('o') as THREE.InstancedBufferAttribute,
+      M = new THREE.Matrix4();
+    L!.slice(0, n).forEach((q, i) => {
+      A.setXYZW(i, q.a, q.b, q.t, q.slabe ? 1 : 0);
+      this.dosM!.setMatrixAt(i, M.makeRotationY(q.uhel || 0).setPosition(q.x, 0, q.z));
+    });
+    A.needsUpdate = this.dosM.instanceMatrix.needsUpdate = true;
   }
   /** Cedulky: co stroj vyrábí, a když stojí, tak co mu chybí. */
   private cedulky() {
     const { p, i: ic, u } = this.ced;
-    p.visible = ic.visible = this.popisky;
+    p.visible = ic.visible = this.sip.visible = this.popisky;
     if (!this.popisky) {
-      p.count = ic.count = 0;
+      p.count = ic.count = this.sip.count = 0;
       return;
     }
     const Y = this.y,
@@ -979,7 +1041,8 @@ export class YardView {
       bl = 0.5 + 0.5 * Math.sin(this.e.t * 5),
       [cx, cz] = [this.e.target.x, this.e.target.z];
     let a = 0,
-      b = 0;
+      b = 0,
+      sn = 0;
     const mat = (M: Float32Array, n: number, x: number, y: number, z: number, s: number) => {
         M.fill(0, n * 16, n * 16 + 16);
         M[n * 16] = M[n * 16 + 5] = M[n * 16 + 10] = s;
@@ -1028,6 +1091,11 @@ export class YardView {
         vel = c && !kl,
         h = Math.min(STROJE[m.k as StrojKind].h * 0.55 + 0.35, 2.1) + (vel ? 0.2 : 0),
         s = (w > 1 ? 0.92 : 0.6) * (vel ? 1.25 : 1);
+      // šipka sedí vlevo nahoře na cedulce; kde cedulka není, tam sama nad strojem
+      if (this.lepsi.has(m) && sn < SIPEK) {
+        const o = i || chyba || (r.us === 'ceka' && r.um) ? s * 0.46 : 0;
+        mat(this.sip.instanceMatrix.array as Float32Array, sn++, x - o, h + o * 0.9, z + o, 0.8);
+      }
       if (!i && !(r.us === 'ceka' && r.um) && !chyba) continue;
       if (off) {
         const q = m.kdy?.p.find(q => q.k === 's');
@@ -1045,6 +1113,8 @@ export class YardView {
     }
     p.count = a;
     ic.count = b;
+    this.sip.count = sn;
+    this.sip.instanceMatrix.needsUpdate = true;
     p.instanceMatrix.needsUpdate = ic.instanceMatrix.needsUpdate = u.needsUpdate = true;
     if (p.instanceColor) p.instanceColor.needsUpdate = true;
   }

@@ -12,6 +12,7 @@ import {
   GAP,
   DRAT,
   DOSAH,
+  OPRAVNA,
   RUCNE,
   NABOJE,
   KULOMET,
@@ -2215,7 +2216,11 @@ export class Yard {
       const [x, z] = this.mid(m),
         t = this.y.m
           .filter(
-            q => q !== m && !(q.kv && q.hp <= 0) && (q.hp < this.hpMax(q) || (q.po && PORUCHY_SAMY.has(q.po))) && Math.hypot(q.x - x, q.z - z) < 16
+            q =>
+              q !== m &&
+              !(q.kv && q.hp <= 0) &&
+              (q.hp < this.hpMax(q) || (q.po && PORUCHY_SAMY.has(q.po))) &&
+              Math.hypot(this.mid(q)[0] - x, this.mid(q)[1] - z) < OPRAVNA.r
           )
           .sort((a, b) => (a.po ? 0 : a.hp / this.hpMax(a)) - (b.po ? 0 : b.hp / this.hpMax(b)))[0];
       if (!t) return this.set(r, 'jede');

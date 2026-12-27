@@ -10,52 +10,108 @@ import { ic, im, imK, itm } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
 import { MISTA, Misto, RECEPTY, Recept, RECM, VENKU_BERE } from '../data/kraft';
-import { dil4, dilyVeci, druhVeci, hodiSe, MAT, MISTDALSICH, puvodni, slozeny, UPR } from '../data/dilna';
+import { dil4, dilyVeci, druhVeci, hodiSe, MISTDALSICH, puvodni, slozeny, UPR } from '../data/dilna';
 import { JM } from '../data/pojmenovane';
+import { MOD, type Mod } from '../data/rules';
 import * as D from '../game/dilna';
 export const DILCSS = `
 .dw{width:min(1180px,calc(100vw - 60px));height:min(720px,calc(100vh - 110px));display:grid;grid-template-rows:auto 1fr;gap:10px}.dw .hl{display:flex;gap:8px;align-items:center}.dw .hl h2{margin-right:10px}.dw .te{display:grid;grid-template-columns:196px 1fr 306px;gap:12px;min-height:0}.dw .sl1{overflow:auto;display:flex;flex-direction:column;gap:5px}.dw .mi{display:grid;grid-template-columns:30px 1fr auto;gap:8px;align-items:center;padding:9px 10px;border-radius:4px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);font:400 15px 'Russo One';text-align:left}.dw .mi svg{font-size:26px;color:#c9a24a}.dw .mi small{font:14px 'PT Sans Narrow';color:#b3a67f;display:block}.dw .mi.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .mi u{font:400 13px 'Russo One';text-decoration:none;background:#4b6b26;color:var(--t0);border-radius:9px;padding:1px 7px}.dw .mi:hover{filter:brightness(1.25)}
 .dw .vy{overflow:auto;scrollbar-gutter:stable;padding:10px;border-radius:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;align-content:start}.dw .vr{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px 6px;border-radius:4px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1)}.dw .vr .im{width:62px;height:62px}.dw .vr b{font:400 13px/1.05 'Russo One';text-align:center;min-height:27px;display:flex;align-items:center}.dw .vr.ne{background:var(--kar2);color:var(--t2)}.dw .vr.ne .im{filter:grayscale(.7) opacity(.62)}.dw .vr.ta .im{filter:brightness(0) opacity(.42)}.dw .vr.on{box-shadow:inset 0 0 0 2px var(--zar),0 0 16px #ffb45444}.dw .vr:hover{background:var(--p4)}.dw .vr .zm{position:absolute;right:5px;top:5px;font-size:18px;color:var(--zar)}.dw .vr .ks{position:absolute;left:6px;top:4px;font:400 14px 'Russo One';color:var(--zar)}
 .dw .de{border-radius:4px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;overflow:auto;background:#14130ee8;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1)}.dw .de .nz{display:grid;grid-template-columns:78px 1fr;gap:12px;align-items:center}.dw .de .nz .it{width:78px;height:78px}.dw .de .nz b{font:400 20px/1.1 'Russo One';color:var(--t1);display:block}.dw .de .nz small{font:15px 'PT Sans Narrow';color:#b3a67f}.dw .de .rs{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;font:16px 'PT Sans Narrow'}.dw .de .rs .it{width:34px;height:34px}.dw .de .rs i{font:400 15px 'Russo One';color:var(--dobre)}.dw .de .rs.ne i{color:var(--zle)}.dw .de .st{display:grid;grid-template-columns:1fr auto 52px;gap:8px;align-items:baseline;font:17px/1.15 'PT Sans Narrow';color:var(--t2);border-bottom:1px solid #ffffff14;padding-bottom:2px}.dw .de .st b{font:400 18px 'Russo One';color:var(--t1)}.dw .de .st i{font:400 15px 'Russo One';text-align:right}.dw .de .st i.ok{color:var(--dobre)}.dw .de .st i.no{color:var(--zle)}.dw .de .bt{width:100%;justify-content:center;min-height:42px}.dw .de .du{color:var(--zar);font:16px 'PT Sans Narrow';text-align:center}.dw .de .dol{margin:auto -16px -14px;padding:8px 16px 14px;position:sticky;bottom:-14px;background:var(--p1);box-shadow:0 -10px 12px -4px #15110b;display:grid;gap:8px}.dw .de .r2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .dw .ob{display:grid;grid-template-rows:1fr auto;gap:10px;min-height:0}.dw .vkr{position:relative;border-radius:4px;overflow:hidden;min-height:260px}.dw .vkr .vel{position:absolute;left:50%;top:50%;width:min(46%,300px);aspect-ratio:1;transform:translate(-50%,-50%);filter:drop-shadow(0 12px 12px #0006)}.dw .vkr .vel .im{width:100%;height:100%}.dw .vkr h3{position:absolute;left:18px;top:12px;font-size:24px;color:var(--t1)}.dw .vkr h3 small{display:block;font:15px 'PT Mono';color:#b6a67f}.dw .vkr svg.ca{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.dw .dl{position:absolute;display:flex;gap:9px;align-items:center;width:206px;padding:6px;border-radius:4px;background:#2a261be8;box-shadow:0 0 0 1px var(--l3),0 2px 8px #0005;text-align:left;color:var(--t1)}.dw .dl .it{width:48px;height:48px;flex:none}.dw .dl small{display:block;font:13px 'PT Mono';color:#b6a67f}.dw .dl b{font:400 16px/1.1 'Russo One';display:block}.dw .dl i{font:15px 'PT Sans Narrow';font-style:normal;color:var(--t2)}.dw .dl.on{box-shadow:0 0 0 2px var(--zar),0 0 16px #ffb45444}.dw .dl:hover{background:var(--p4)}
-.dw .su{border-radius:4px;padding:8px 12px;max-height:214px;overflow:auto}.dw .su .mt{display:grid;grid-template-columns:42px 1fr 74px 74px 74px 74px 62px;gap:8px;align-items:center;padding:3px 6px;border-radius:3px;width:100%;color:var(--t1);text-align:left}.dw .su .mt.zh{font:14px 'PT Mono';color:#b6a67f}.dw .su .mt.zh span{text-align:center}.dw .su .mt .it{width:38px;height:38px}.dw .su .mt b{font:400 16px 'Russo One'}.dw .su .mt span{display:flex;gap:3px;justify-content:center}.dw .su .mt u{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--l3)}.dw .su .mt u.on{background:var(--zar)}.dw .su button.mt:hover{background:var(--kar2)}.dw .su .mt.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .su .mt.ne{opacity:.45}.dw .su .mt i{font:400 14px 'Russo One';text-align:right}.dw .su .up{display:grid;grid-template-columns:34px 1fr auto;gap:9px;align-items:center;width:100%;padding:6px 8px;border-radius:3px;color:var(--t1);text-align:left}.dw .su .up svg{font-size:28px;color:var(--t2)}.dw .su .up b{font:400 16px 'Russo One';display:block}.dw .su .up small{font:15px 'PT Sans Narrow';color:var(--t2)}.dw .su .up:hover{background:var(--kar2)}.dw .su .up.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .su .up.ne{opacity:.55}.dw .su .up em{font:15px 'PT Sans Narrow';color:var(--zle)}
+.dw .su{border-radius:4px;padding:8px 12px;max-height:214px;overflow:auto}.dw .su .mt{display:grid;grid-template-columns:42px 132px 1fr 52px;gap:8px;align-items:center;padding:3px 6px;border-radius:3px;width:100%;color:var(--t1);text-align:left}.dw .su .mt.zh{font:14px 'PT Mono';color:#b6a67f}.dw .su .mt.zh b{font:inherit;color:inherit}.dw .su .mt.zh i{font:inherit}.dw .su .mt .it{width:38px;height:38px}.dw .su .mt b{font:400 16px 'Russo One'}.dw .su .mt .zmn{display:flex;flex-wrap:wrap;gap:4px 6px}.dw .zmn.bon{display:flex;flex-wrap:wrap;gap:4px 6px;margin:2px 0}.dw .zmn em{font:15px var(--fu,'PT Sans Narrow');padding:1px 7px;border-radius:3px;background:#0d0d09;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);white-space:nowrap}.dw .zmn em b{font:400 14px 'Russo One'}.dw .zmn .ok b{color:#a6cf6a}.dw .zmn .no b{color:#ff8a6a}.dw .zmn .nc{background:none;box-shadow:none;padding:1px 0}.dw .su button.mt:hover{background:var(--kar2)}.dw .su .mt.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .su .mt.ne .it,.dw .su .mt.ne>b{opacity:.5}.dw .su .mt.ne>i{color:#ff8a6a}.dw .su .mt i{font:400 14px 'Russo One';text-align:right}.dw .su .up{display:grid;grid-template-columns:34px 1fr auto;gap:9px;align-items:center;width:100%;padding:6px 8px;border-radius:3px;color:var(--t1);text-align:left}.dw .su .up svg{font-size:28px;color:var(--t2)}.dw .su .up b{font:400 16px 'Russo One';display:block}.dw .su .up small{font:15px 'PT Sans Narrow';color:var(--t2)}.dw .su .up:hover{background:var(--kar2)}.dw .su .up.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .su .up.ne{opacity:.55}.dw .su .up em{font:15px 'PT Sans Narrow';color:var(--zle)}
 .dw .vb{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;padding:4px 8px 4px 4px;border-radius:4px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);text-align:left}.dw .vb .it{width:44px;height:44px}.dw .vb b{font:400 14px/1.1 'Russo One'}.dw .vb .op{height:4px;border-radius:2px;background:#000a;margin-top:4px}.dw .vb .op i{display:block;height:100%;border-radius:2px}.dw .vb.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .vb:hover{filter:brightness(1.25)}.dw .mo{display:flex;gap:7px}.dw .mo button{width:52px;height:52px;border-radius:4px;background:var(--p2);box-shadow:inset 0 0 0 1px var(--l2);color:var(--zar);font-size:28px;display:grid;place-items:center}.dw .mo button.vol{color:var(--t2)}.dw .mo button.za{opacity:.3}
 .dw .hl input{margin-left:auto;width:230px;min-height:38px;padding:4px 12px;border-radius:4px;border:0;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);font:15px 'PT Mono'}.dw .de button.rs{width:100%;text-align:left;color:inherit;padding:1px 3px;border-radius:3px}.dw .de button.rs:hover{background:#ffffff12}.dw .de .rs.on{background:#ffffff1a}.dw .de .rs small{display:block;font:13px 'PT Mono';color:#d9a441}.dw .de .rs.po i{color:#d9a441}.dw .kd{display:grid;gap:3px;margin:-4px 0 2px;padding:6px 8px;background:#00000055;border-radius:3px}.dw .kd p,.dw .kd button{display:grid;grid-template-columns:18px 62px 1fr auto;gap:6px;align-items:start;font:15px/1.15 'PT Sans Narrow';color:var(--t2);text-align:left;margin:0}.dw .kd b{font:13px/1.3 'PT Mono';color:var(--t3)}.dw .kd svg{font-size:15px;color:#c9a24a;margin-top:1px}.dw .kd button{padding:3px 0;border-radius:3px}.dw .kd button:hover{background:var(--kar2);color:var(--t0)}.dw .r2.r1{grid-template-columns:1fr}.dw .r2 .prs{padding:0;background:none;box-shadow:none}.dw .r2 .prs button{flex:1;height:42px;padding:2px 4px;font-size:15px;line-height:1.05;color:var(--t1);background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3)}.dw .r2 .prs button:hover{background:#464032}.dw .vr small{font:12px 'PT Mono';color:var(--t2)}.dw .hrm{flex:none;justify-content:center;min-height:38px;font-size:14px;padding:4px 8px}.dw .hrm small{opacity:.7;font:13px 'PT Mono'}.dw .vb{position:relative}.dw .vb .nasv{position:absolute;right:6px;top:5px;font-size:14px;color:#c9a24a}.dw .bt.on{box-shadow:inset 0 0 0 2px #c9a24a;color:var(--t1)}
 @media(max-width:900px){.dw .te{grid-template-columns:1fr;overflow:auto}.dw{height:auto;max-height:calc(100vh - 90px)}.dw .sl1{flex-direction:row}}
 `;
-const tecky = (v: number) => `<span>${[2, 4, 6, 8, 10].map(k => `<u class="${v >= k - 0.9 ? 'on' : ''}"></u>`).join('')}</span>`;
 const dvoj = (v: number, d = 0) => (Math.round(v * 10 ** d) / 10 ** d).toString().replace('.', ',');
-/** Řádky „co věc umí“ a o kolik se změní. */
-function radky(a: any, b: any): string {
-  const R: string[] = [],
-    ra = (n: string, x: string, dl: number, dobre: number, t = '') =>
-      R.push(
-        `<div class="st"><span>${n}</span><b>${x}</b><i class="${dl * dobre > 0 ? 'ok' : dl * dobre < 0 ? 'no' : ''}">${dl ? (dl > 0 ? '+' : '−') + dvoj(Math.abs(dl), Math.abs(dl) < 10 && dl % 1 ? 1 : 0) : t}</i></div>`
-      ),
-    n = (v: any) => v || 0;
+/** Co které číslo znamená: bublina u řádku i u suroviny. */
+const VYZ: Record<string, string> = {
+  rána: 'Kolik zdraví sebere jeden zásah.',
+  'akcí na útok': 'Kolik akcí z tahu spolkne jeden útok. Míň je líp.',
+  dostřel: 'Na kolik metrů dostřelíš.',
+  přesnost: 'Přičítá se k šanci, že zasáhneš.',
+  'kritická rána': 'Šance na ránu ×1,8.',
+  zásobník: 'Kolik výstřelů dáš bez přebití.',
+  ochrana: 'O kolik je menší každá rána, kterou dostaneš.',
+  teplo: 'Čím víc, tím větší zimu na sobě vydržíš.',
+  nosnost: 'O kolik víc uneseš.',
+  tichost: 'Čím víc, tím později si tě všimnou.',
+  'proti záření': 'Kolik záření tahle věc zadrží.',
+  hluk: 'Hlasitá rána přivolá další. Míň je líp.',
+  'zásek v mrazu': 'Šance, že venku pod −18 °C zbraň místo výstřelu selže.',
+  zásek: 'Přičítá se k šanci, že zbraň selže. Zanedbaná selhává sama od sebe.',
+  krvácení: 'Šance, že zasažený bude krvácet.',
+  váha: 'Co táhneš s sebou.',
+  výdrž: 'Jak pomalu se věc ničí. 200 % vydrží dvakrát déle.'
+};
+interface Cislo {
+  n: string;
+  /** jak je to teď */ x: string;
+  /** o kolik se to změní */ dl: number;
+  /** 1 = víc je líp, −1 = míň je líp */ dobre: number;
+  /** jednotka u změny */ u: string;
+}
+/** Co věc umí a o kolik se to změní z `a` na `b`. */
+function cisla(a: any, b: any): Cislo[] {
+  const R: Cislo[] = [],
+    r1 = (v: number) => Math.round(v * 10) / 10,
+    n = (v: any) => v || 0,
+    ra = (k: string, x: string, dl: number, dobre: number, u = '') => R.push({ n: k, x, dl: r1(dl), dobre, u }),
+    zm = (o: any) => Math.max(0, 8 - (o.mz ?? 5)) * 1.7;
   if (b.dmg) ra('rána', `${b.dmg[0]}–${b.dmg[1]}`, Math.round((b.dmg[0] + b.dmg[1] - a.dmg[0] - a.dmg[1]) / 2), 1);
-  if (b.ap && b.slot) ra('akce', '' + b.ap, b.ap - a.ap, -1);
-  if (b.rng > 2) ra('dostřel', b.rng + ' m', b.rng - a.rng, 1);
+  if (b.ap && b.slot) ra('akcí na útok', '' + b.ap, b.ap - a.ap, -1);
+  if (b.rng > 2) ra('dostřel', b.rng + ' m', b.rng - a.rng, 1, ' m');
   if (b.dmg) {
-    ra('přesnost', (n(b.hit) >= 0 ? '+' : '−') + Math.abs(n(b.hit)) + ' %', n(b.hit) - n(a.hit), 1);
-    ra('kritická', n(b.crit) + ' %', n(b.crit) - n(a.crit), 1);
+    ra('přesnost', (n(b.hit) >= 0 ? '+' : '−') + Math.abs(n(b.hit)) + ' %', n(b.hit) - n(a.hit), 1, ' %');
+    ra('kritická rána', n(b.crit) + ' %', n(b.crit) - n(a.crit), 1, ' %');
   }
+  if (n(b.ef?.krvaci) || n(a.ef?.krvaci)) ra('krvácení', n(b.ef?.krvaci) + ' %', n(b.ef?.krvaci) - n(a.ef?.krvaci), 1, ' %');
   if (b.mag) ra('zásobník', '' + b.mag, b.mag - a.mag, 1);
   if (n(b.arm) || n(a.arm)) ra('ochrana', '' + n(b.arm), n(b.arm) - n(a.arm), 1);
   if (n(b.heat) || n(a.heat)) ra('teplo', '' + n(b.heat), n(b.heat) - n(a.heat), 1);
-  if (n(b.cap) || n(a.cap)) ra('unese', n(b.cap) + ' kg', n(b.cap) - n(a.cap), 1);
+  if (n(b.cap) || n(a.cap)) ra('nosnost', n(b.cap) + ' kg', n(b.cap) - n(a.cap), 1, ' kg');
   if (n(b.quiet) || n(a.quiet)) ra('tichost', '' + n(b.quiet), n(b.quiet) - n(a.quiet), 1);
-  if (n(b.ochr) || n(a.ochr)) ra('proti záření', n(b.ochr) + ' %', n(b.ochr) - n(a.ochr), 1);
-  if (b.dmg && b.noise) ra('hluk', b.noise < 5 ? 'tichý' : b.noise < 12 ? 'střední' : 'velký', b.noise - a.noise, -1);
+  if (n(b.ochr) || n(a.ochr)) ra('proti záření', n(b.ochr) + ' %', n(b.ochr) - n(a.ochr), 1, ' %');
+  if (b.dmg && b.noise) ra('hluk', b.noise < 5 ? 'tichý' : b.noise < 12 ? 'střední' : 'velký', b.noise - n(a.noise), -1);
   if (b.ammo) {
-    const z = b.mz ?? 5;
-    ra('v mrazu', z > 7 ? 'střílí' : z > 4 ? 'zasekává se' : 'mrzne', Math.round((z - (a.mz ?? 5)) * 10) / 10, 1);
+    ra('zásek v mrazu', Math.round(zm(b)) + ' %', Math.round(zm(b)) - Math.round(zm(a)), -1, ' %');
+    const jb = Math.round(n(b.jam)),
+      ja = Math.round(n(a.jam));
+    if (jb || ja) ra('zásek', (jb > 0 ? '+' : jb < 0 ? '−' : '') + Math.abs(jb) + ' %', jb - ja, -1, ' %');
   }
-  ra('váha', dvoj(b.kg, 1) + ' kg', Math.round((b.kg - a.kg) * 10) / 10, -1);
-  const w = 100 / (b.ot ?? 1),
-    w0 = 100 / (a.ot ?? 1);
-  ra('výdrž', Math.round(w) + ' %', Math.round(w - w0), 1);
-  return R.join('');
+  ra('váha', dvoj(b.kg, 1) + ' kg', b.kg - a.kg, -1, ' kg');
+  const w = Math.round(100 / (b.ot ?? 1));
+  ra('výdrž', w + ' %', w - Math.round(100 / (a.ot ?? 1)), 1, ' %');
+  return R;
+}
+const zmena = (c: Cislo) => (c.dl > 0 ? '+' : '−') + dvoj(Math.abs(c.dl), 1);
+/** Řádky „co věc umí“ a o kolik se změní. */
+const radky = (a: any, b: any) =>
+  cisla(a, b)
+    .map(
+      c =>
+        `<div class="st" ${T(c.n[0].toUpperCase() + c.n.slice(1), VYZ[c.n])}><span>${c.n}</span><b>${c.x}</b><i class="${c.dl * c.dobre > 0 ? 'ok' : c.dl ? 'no' : ''}">${c.dl ? zmena(c) : ''}</i></div>`
+    )
+    .join('');
+/** Bonusy kusu z jakosti a z úprav: proč je zrovna tenhle lepší než jiný stejný. */
+const bonusy = (s: St, d: any) => {
+  const L = [...((d.mm || []) as [Mod, number][]), ...((s.m || []) as [Mod, number][])];
+  return L.length
+    ? `<div class="zmn bon">${L.map(([m, v]) => `<em class="${v > 0 ? 'ok' : 'no'}">${MOD[m][0]} <b>${v > 0 ? '+' : '−'}${dvoj(Math.abs(v), 1)}${MOD[m][1] === '%' ? ' %' : MOD[m][1] ? ' ' + MOD[m][1] : ''}</b></em>`).join('')}</div>`
+    : '';
+};
+/** Štítky u suroviny: jen to, co se opravdu změní, zelené líp, rudé hůř. */
+function stitky(a: any, b: any): string {
+  const L = cisla(a, b).filter(c => c.dl);
+  return L.length
+    ? L.sort((p, q) => Math.sign(q.dl * q.dobre) - Math.sign(p.dl * p.dobre))
+        .map(
+          c =>
+            `<em class="${c.dl * c.dobre > 0 ? 'ok' : 'no'}" ${T(c.n[0].toUpperCase() + c.n.slice(1), VYZ[c.n])}>${c.n} <b>${zmena(c)}${c.u}</b></em>`
+        )
+        .join('')
+    : '<em class="nc">nic se nezmění</em>';
 }
 export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, kde?: Misto, /** recept, na kterém otevřít */ co?: string) {
   const G = ui.G,
@@ -206,14 +262,11 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
         kp = D.kPlanu(s.i);
       const suroviny =
         rezim === 'dil'
-          ? `<div class="mt zh"><span></span><b style="font:inherit;color:inherit">na ${dil4(P[dil].cs)}: ${P[dil].k}</b><span>pevnost</span><span>váha</span><span>mráz</span><span>proud</span><span></span></div>${P[
-              dil
-            ].na
+          ? `<div class="mt zh"><span></span><b>Na ${dil4(P[dil].cs)} ${P[dil].n}×</b><span>co se změní</span><i>máš</i></div>${P[dil].na
               .map(m => {
-                const v = MAT[m],
-                  mam = D.kolik(G, m),
+                const mam = D.kolik(G, m),
                   ted = X[dil] === m;
-                return `<button class="mt ${mat === m ? 'on' : ''} ${mam >= P[dil].n || ted ? '' : 'ne'}" data-m="${m}"><span class="it s">${im(m)}</span><b>${ITEMS[m].cs}</b>${v.map(tecky).join('')}<i>${ted ? 'teď' : `${mam}/${P[dil].n}`}</i></button>`;
+                return `<button class="mt ${mat === m ? 'on' : ''} ${mam >= P[dil].n || ted ? '' : 'ne'}" data-m="${m}"><span class="it s">${im(m)}</span><b>${ITEMS[m].cs}</b><span class="zmn">${ted ? '<em class="nc">je na tom teď</em>' : stitky(a, slozeny(d0, { ...s!, mt: X.map((x, j) => (j === dil ? m : x)) }))}</span><i>${ted ? '' : mam}</i></button>`;
               })
               .join('')}`
           : H.map(u => {
@@ -253,7 +306,14 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
                 .map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase())
                 .join(', '),
           op === 'jako nová' || op === 'líp to neumíš' ? [] : [['opotřebení', `${Math.round(s.o || 0)} % → ${D.dnoOpravy(G)} %`]]
-        )}>${ic('wrench')}Opravit</button><button class="bt r" data-a="roz" ${zb ? '' : 'disabled'} ${T('Rozebrat', zb ? 'Zbude: ' + zb.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') : jeZam(s) ? 'Je to zamčené. Odemkneš v batohu.' : 'Tohle rozebrat nejde.', kp ? [['k plánu', `${kp[0]} z ${kp[1]}`]] : [])}>${ic('recycle')}${jist === 'roz' ? 'Opravdu?' : 'Rozebrat'}</button></div><button class="bt" data-a="zdok" ${!uz && G.can(z) ? '' : 'disabled'} ${T('Zdokonalit', uz ? 'Chce to lepší ponk.' : 'Za: ' + z.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', '), [['jakost', QN[q] + ' → ' + (QN[q + 1] || '–')]])}>${ic('star')}Zdokonalit</button>`;
+        )}>${ic('wrench')}Opravit</button><button class="bt r" data-a="roz" ${zb ? '' : 'disabled'} ${T('Rozebrat', zb ? 'Zbude: ' + zb.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') : jeZam(s) ? 'Je to zamčené. Odemkneš v batohu.' : 'Tohle rozebrat nejde.', kp ? [['k plánu', `${kp[0]} z ${kp[1]}`]] : [])}>${ic('recycle')}${jist === 'roz' ? 'Opravdu?' : 'Rozebrat'}</button></div><button class="bt" data-a="zdok" ${!uz && G.can(z) ? '' : 'disabled'} ${T(
+          'Zdokonalit',
+          (q >= 4
+            ? 'Lepší už to nebude.'
+            : `Přidá jeden bonus navíc${s.m?.length ? ', dosavadní bonusy o čtvrtinu zesílí' : ''}${MISTDALSICH(q + 1) > mist ? ' a otevře místo na další úpravu' : ''}.`) +
+            (uz ? (q < 4 ? ' Chce to lepší ponk.' : '') : ' Za: ' + z.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') + '.'),
+          q < 4 ? [['jakost', QN[q] + ' → ' + QN[q + 1]]] : []
+        )}>${ic('star')}Zdokonalit</button>`;
       }
       const opr = V.filter(x => !D.braniOprave(G, x)),
         pod = podradne();
@@ -278,7 +338,7 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
         return `<button class="dl ${rezim === 'dil' && j === dil ? 'on' : ''}" data-d="${j}" style="${l > 0 ? `left:${l}px` : `right:16px`};${t > 0 ? `top:${t}px` : `bottom:16px`}"><span class="it s">${im(ITEMS[m] ? m : 'latka')}</span><span><small>${x.cs}</small><b>${ITEMS[m]?.cs || ''}</b><i>${x.k}</i></span></button>`;
       }).join(
         ''
-      )}</div><div class="su pp">${suroviny}</div></div><div class="de"><div class="nz"><div class="it q${s.q || 0}">${imK(s)}</div><div><b>${a.cs}</b><small>${nove === s ? 'jak je teď' : 'jaká bude'}</small></div></div>${radky(a, b)}<small style="font:15px 'PT Mono';color:#b3a67f">úpravy ${(s.up || []).length} z ${mist}</small><div class="mo">${[
+      )}</div><div class="su pp">${suroviny}</div></div><div class="de"><div class="nz"><div class="it q${s.q || 0}">${imK(s)}</div><div><b>${a.cs}</b><small>${nove === s ? 'jak je teď' : 'jaká bude'}</small></div></div>${radky(a, b)}${bonusy(s, b)}<small style="font:15px 'PT Mono';color:#b3a67f">úpravy ${(s.up || []).length} z ${mist}</small><div class="mo">${[
         0, 1, 2
       ]
         .map(j => {

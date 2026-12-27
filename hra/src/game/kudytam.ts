@@ -33,6 +33,10 @@ export const klicCest = () =>
         `${a.id}${a.t}${Math.round(a.st / 8)}${a.up.length}${a.trasa ? 't' : ''}${a.vag?.length || 0}${a.lok?.length || 0}${a.nad ? Math.round(a.nad * 10) : ''}`
     )
   ].join('/');
+/** Zapomene spočítané cesty; jen pro měření rychlosti. */
+export const zapomenCesty = () => {
+  klic = '';
+};
 export function kudyTam(m: string): Kudy {
   const k = klicCest();
   if (k !== klic) {

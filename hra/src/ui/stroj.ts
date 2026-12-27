@@ -7,8 +7,6 @@ import type { Stavba } from '../data/vyroba';
 import { S, cityS, has, spend, it, save, um } from '../core/state';
 import {
   KULOMET,
-  VEZ,
-  DELO,
   STAVBY,
   STUPNE,
   PRESTAVBY,
@@ -16,11 +14,8 @@ import {
   RUCNE,
   MODULY,
   VOZY,
-  ROZHLAS,
-  DOSAH,
   VYKRESY,
   TEKUTE,
-  HLAVEN,
   KOMBAJN,
   KONTEJNER,
   NAPLNO,
@@ -32,6 +27,7 @@ import { ITEMS, ORDER } from '../data/items';
 import { odkudKratce } from '../data/odkud';
 import { JEN_Z } from '../data/krajove';
 import { KRAJ } from '../data/kraje';
+import { dosahy } from '../game/dosah';
 import * as tov from '../game/tovarna';
 import { barvy, cil, davek, hotovoD, maVyz, silaN } from '../game/vyzkum';
 import { skl, jdeRidit } from '../game/yard';
@@ -46,19 +42,6 @@ import { audio } from '../audio/audio';
 /** Kam na obrazovce ukazuje který směr dvora. */
 export const SIPKY = ['↗', '↘', '↙', '↖'];
 const cz = (n: number, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toString().replace('.', ',');
-/** Dosah, který má smysl ukázat kruhem na zemi. */
-const DOSAHY: Record<string, number> = {
-  vozovna: VOZY.r,
-  rozhlas: ROZHLAS.r,
-  opravna: 16,
-  sloup: DOSAH,
-  kulomet: KULOMET.dost,
-  vez: VEZ.dost,
-  delo: DELO.dost,
-  kombajn: KOMBAJN.r
-};
-/** Kam dostřelí: s tulskou hlavní dál. */
-const dosah = (m: Mach) => (DOSAHY[m.k] || 0) * (m.pr?.hl ? HLAVEN.dost : 1);
 /** Kdo stojí na věži: hlídači obsazují věže popořadě. */
 function hlidac(ui: Ui, m: Mach) {
   const V = ui.G.yard.y.m.filter(q => q.k === 'vez' && q.hp > 0),
@@ -231,7 +214,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
     return [...new Set([...(q?.out ? [q.out] : m.f ? [m.f] : []), ...(q?.in || []).map(x => x[0])])];
   };
   audio.sfx('click', { vol: 0.4 });
-  const kruh = () => G.yv.showKruh(DOSAHY[m.k] ? [cx, cz0, dosah(m)] : null);
+  const kruh = () => G.yv.showDosah(dosahy(Y, m.k, cx, cz0, m).L);
   kruh();
   const vyb = new Vyber('data-m="fi:');
   /** Co ve skladu je: napřed, co se už nevejde, protože kvůli tomu dvůr stojí. */
@@ -484,7 +467,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
   const t = setInterval(() => {
     if (!L()) {
       clearInterval(t);
-      G.yv?.showKruh(null);
+      G.yv?.showDosah(null);
     }
   }, 350);
   e.addEventListener('click', ev => {

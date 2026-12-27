@@ -466,6 +466,10 @@ export const slotu = (k: string, lv = 0) => (jdeModul(k) ? 1 + lv : 0);
 export const jdeModul = (k: string) => k === 'ustav' || (!!STAVBY[k as Stavba]?.recs?.some(r => r.out) && k !== 'pole');
 /** Rozhlas: dosah a kolik přidá první, druhý, třetí. */
 export const ROZHLAS = { r: 7.5, b: [0.25, 0.15, 0.1] };
+/** Údržba: kam až chodí opravovat. */
+export const OPRAVNA = { r: 16 };
+/** Reflektor: komu svítí na mušku. */
+export const REFLEKTOR = { r: 9 };
 /** Vozovna: dosah, rychlost vozíku, kolik uveze, kolik vozíků má na začátku a nejvýš, cena dalšího. */
 export const VOZY = { r: 18, v: 3.4, n: 8, zaklad: 2, max: 6, cena: c('aku pneu:4 soucastky:8') };
 /** Kolik kouře přitáhne jednoho nájezdníka navíc. */ export const KOUR_NAJEZD = 22;

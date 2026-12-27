@@ -56,6 +56,12 @@ export function vyzkumHotov(G: Game, u: Uzel) {
 export const RUKA = { z: [['soucastky', 1], ['drat', 1]] as N, min: 12 }; // prettier-ignore
 // ——— stupně strojů ———
 export const dalsiStupen = (m: Mach) => (jdeLep(m.k) ? STUPNE[(m.lv || 0) + 1] : undefined);
+/** Stroje na dvoře, na které je vyzkoumaný další stupeň; `ok` = je na něj i materiál. */
+export const jdeVylepsit = (G: Game): { m: Mach; ok: boolean }[] =>
+  G.yard.y.m.flatMap(m => {
+    const s = m.hp > 0 ? dalsiStupen(m) : undefined;
+    return s && maVyz(s.v) ? [{ m, ok: (G as Dv).can(s.cena) }] : [];
+  });
 export function vylepsi(G: Game, m: Mach): boolean {
   const s = dalsiStupen(m);
   if (!s || !maVyz(s.v) || !(G as Dv).can(s.cena)) return false;

@@ -11,38 +11,38 @@ export interface Dil {
   cs: string;
   na: string[];
   /** kolik kusů suroviny spolkne */ n: number;
-  /** co dělá pevnost, váha, mráz a vodivost, jedním krátkým kouskem věty */ k: string;
+  /** co díl hlavně mění, stejnými slovy jako čísla v dílně */ k: string;
 }
 const D = (id: string, cs: string, na: string, n: number, k: string): Dil => ({ id, cs, na: na.split(' '), n, k });
 export const DILY: Record<Dr, Dil[]> = {
   blizko: [
     D('hlava', 'hlava', 'ocel srot titan cu hlinik sklo', 3, 'síla rány'),
     D('topurko', 'topůrko', 'drevo prkna bakelit hlinik guma titan', 2, 'přesnost'),
-    D('spoj', 'spoj', 'hrebiky drat lano izolepa ocel', 1, 'výdrž'),
-    D('omotavka', 'omotávka', 'latka kuze guma lano kozesina izolepa', 1, 'jistota v ruce')
+    D('spoj', 'spoj', 'hrebiky drat lano izolepa ocel', 1, 'výdrž a kritická rána'),
+    D('omotavka', 'omotávka', 'latka kuze guma lano kozesina izolepa', 1, 'přesnost')
   ],
   strel: [
     D('hlaven', 'hlaveň', 'ocel srot titan cu', 3, 'rána a dostřel'),
     D('zaver', 'závěr', 'soucastky ocel lozisko titan hlinik', 2, 'aby se nezasekla'),
     D('pazba', 'pažba', 'prkna drevo bakelit hlinik kuze titan', 2, 'přesnost a váha'),
-    D('obal', 'obal', 'latka kozesina guma kuze izolepa', 1, 'mráz a hluk')
+    D('obal', 'obal', 'latka kozesina guma kuze izolepa', 1, 'zásek v mrazu a hluk')
   ],
   odev: [
     D('svrsek', 'svršek', 'latka kuze kozesina guma bavlna', 3, 'ochrana'),
     D('vypln', 'výplň', 'bavlna noviny kozesina latka', 2, 'teplo'),
     D('podsivka', 'podšívka', 'latka kozesina bavlna kuze cu', 2, 'teplo a záření'),
-    D('spony', 'spony', 'drat kuze lano hlinik guma', 1, 'výdrž a hluk')
+    D('spony', 'spony', 'drat kuze lano hlinik guma', 1, 'výdrž a tichost')
   ],
   zelezo: [
     D('plat', 'plát', 'ocel srot titan hlinik cu', 4, 'ochrana'),
-    D('vypln', 'výplň', 'latka bavlna guma kozesina noviny', 2, 'teplo a hluk'),
+    D('vypln', 'výplň', 'latka bavlna guma kozesina noviny', 2, 'teplo a tichost'),
     D('podsivka', 'podšívka', 'latka kozesina kuze cu', 1, 'teplo a záření'),
     D('remeny', 'řemeny', 'kuze lano drat latka', 1, 'výdrž')
   ],
   zada: [
     D('svrsek', 'plášť', 'latka kuze guma bavlna', 3, 'výdrž'),
     D('ram', 'rám', 'drevo prkna hlinik titan ocel', 2, 'nosnost'),
-    D('podsivka', 'záda', 'latka kozesina guma', 1, 'teplo a hluk'),
+    D('podsivka', 'záda', 'latka kozesina guma', 1, 'teplo'),
     D('remeny', 'popruhy', 'latka kuze lano drat', 1, 'nosnost')
   ]
 };
@@ -132,14 +132,14 @@ export const MAT: Record<string, P4> = {
   soucastky: [5, 5, 4, 5],
   lozisko: [8, 5, 7, 4]
 };
-/** Kolik která vlastnost dílu změní. Klíče: d rána %, h přesnost, c kritická, r dostřel, a ochrana, t teplo, k váha kg, q tichost, w opotřebení %, z mráz, j zasekávání, n hluk, o ochrana před zářením, u nosnost. */
+/** Kolik která vlastnost dílu změní. Klíče: d rána %, h přesnost, c kritická, r dostřel, a ochrana, t teplo, k váha kg, q tichost, w opotřebení %, z mráz (jen střelné), j zasekávání, n hluk, o ochrana před zářením, u nosnost. */
 type Vl = Partial<Record<'d' | 'h' | 'c' | 'r' | 'a' | 't' | 'k' | 'q' | 'w' | 'z' | 'j' | 'n' | 'o' | 'u', number>>;
 const VLIV: Record<Dr, [Vl, Vl, Vl, Vl][]> = {
   blizko: [
-    [{ d: 4, c: 1.2, w: -9 }, { d: 2, h: -0.9, k: 0.1 }, { z: 0.6 }, {}],
-    [{ h: 1.3, w: -5 }, { h: -1.6, k: 0.14 }, { z: 0.4 }, { h: -0.4 }],
+    [{ d: 4, c: 1.2, w: -9 }, { d: 2, h: -0.9, k: 0.1 }, {}, {}],
+    [{ h: 1.3, w: -5 }, { h: -1.6, k: 0.14 }, {}, { h: -0.4 }],
     [{ c: 0.8, w: -9 }, { d: 1 }, {}, {}],
-    [{ h: 0.9 }, {}, { z: 0.6, t: 0.15 }, { h: -0.5 }]
+    [{ h: 0.9 }, {}, { t: 0.15 }, { h: -0.5 }]
   ],
   strel: [
     [{ d: 4, r: 0.5, h: 1, w: -10 }, { h: 0.6, k: 0.14, n: -0.3 }, { z: 0.4 }, {}],

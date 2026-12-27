@@ -23,9 +23,10 @@ import {
 } from '../data/vyroba';
 import { DIR, key, umiStavet } from '../game/yard';
 import * as tov from '../game/tovarna';
-import { cil, davek, hotovoD, otevreny } from '../game/vyzkum';
+import { cil, davek, hotovoD, maVyz, otevreny } from '../game/vyzkum';
 import { brzdy } from '../game/planovac';
-import { RUCNE, VYZKUM } from '../data/vyroba';
+import { dosahStavby, dosahy } from '../game/dosah';
+import { RUCNE, STUPNE, VYZKUM } from '../data/vyroba';
 import { vyzkumOkno } from './tovarna';
 import { prehledOkno } from './prehled';
 import { strojOkno, stavStroje } from './stroj';
@@ -215,7 +216,8 @@ export class Stavby {
     v.showGhost(null);
     v.showPlan(null);
     v.showRect(null);
-    v.showKruh(null);
+    v.showDosah(null);
+    this.dos = '';
   }
   /** Vezme do ruky jiný nástroj. */
   private vem(t: Tool) {
@@ -429,6 +431,7 @@ export class Stavby {
       hot = c ? Math.min(1, hotovoD(c) / davek(c)) : 0;
     this.nv = this.vyzva();
     this.roz = this.rozb().L.length;
+    this.lepsi();
     q('.stc').innerHTML =
       KATEG.map(([k, cs, i]) => `<button class="tb ${this.cat === k ? 'on' : ''}" data-s="c:${k}" ${T(cs)}>${ic(i)}<span>${cs}</span></button>`).join(
         ''
@@ -446,7 +449,7 @@ export class Stavby {
               this.rozb().c.map(([a, n]) => [it(a).cs, `${n} (máš ${G.count(a)})`] as [string, string])
             )}>${ic('oprava')}<u>${this.roz}</u></button>`
           : ''
-      }<button class="ib" data-s="ul" ${T('Zařídit ulici', 'Lampy, lavičky, stromy a sochy před domem.', [], 'Z')}>${ic('lampaU')}</button><button class="ib ${G.fast ? '' : 'on'}" data-s="pz" ${T('Pauza', 'Čas stojí, stavět můžeš dál. Nájezd nepočká.', [], 'mezerník')}><b style="font-size:11px;letter-spacing:.1em;text-indent:.1em">❚❚</b></button><button class="ib ${G.fast > 1 ? 'on' : ''}" data-s="f" ${T('Zrychlit čas', 'Pětkrát rychleji, dokud stavíš.')}><b>▶▶</b></button><button class="ib ${this.zpetL.length ? '' : 'off'}" data-s="z" ${T('Krok zpět', 'Vrátí poslední stavbu i bourání.', [], 'Ctrl Z')}>${ic('undo')}</button><button class="ib" data-s="r" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib ${t === 'povys' ? 'on' : ''}" data-s="povys" ${T('Vylepšit plochu', 'Táhni přes pásy a stroje.', [], 'U')}>${ic('stupen')}</button><button class="ib ${t === 'bourat' ? 'on' : ''}" data-s="b" ${T('Bourat', 'Materiál se vrátí. Se Shiftem celou plochu.', [], 'X')}>${ic('bourat')}</button><button class="bt g" data-s="x" ${T('Hotovo', 'Zpátky do světa. Stroje běží dál.', [], 'B')}>${ic('check')}Hotovo</button>`;
+      }<button class="ib" data-s="ul" ${T('Zařídit ulici', 'Lampy, lavičky, stromy a sochy před domem.', [], 'Z')}>${ic('lampaU')}</button><button class="ib ${G.fast ? '' : 'on'}" data-s="pz" ${T('Pauza', 'Čas stojí, stavět můžeš dál. Nájezd nepočká.', [], 'mezerník')}><b style="font-size:11px;letter-spacing:.1em;text-indent:.1em">❚❚</b></button><button class="ib ${G.fast > 1 ? 'on' : ''}" data-s="f" ${T('Zrychlit čas', 'Pětkrát rychleji, dokud stavíš.')}><b>▶▶</b></button><button class="ib ${this.zpetL.length ? '' : 'off'}" data-s="z" ${T('Krok zpět', 'Vrátí poslední stavbu i bourání.', [], 'Ctrl Z')}>${ic('undo')}</button><button class="ib" data-s="r" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib ${t === 'povys' ? 'on' : ''}" data-s="povys" ${this.tipLep()}>${ic('stupen')}${this.lep ? `<u class="lp">${this.lep}</u>` : ''}</button><button class="ib ${t === 'bourat' ? 'on' : ''}" data-s="b" ${T('Bourat', 'Materiál se vrátí. Se Shiftem celou plochu.', [], 'X')}>${ic('bourat')}</button><button class="bt g" data-s="x" ${T('Hotovo', 'Zpátky do světa. Stroje běží dál.', [], 'B')}>${ic('check')}Hotovo</button>`;
     const sc = q('.sts'),
       x = sc.scrollLeft;
     if (this.cat === 'sab') {
@@ -488,6 +491,7 @@ export class Stavby {
           [
             ...cena.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string]),
             ...(d.kw ? [[d.kw > 0 ? 'bere' : 'dává', Math.abs(d.kw) + ' kW'] as [string, string]] : []),
+            ...(dosahStavby(k) ? [['dosah', mn(Math.round(dosahStavby(k)), 'políčko', 'políčka', 'políček')] as [string, string]] : []),
             ...(d.kour ? [['kouří', String(d.kour)] as [string, string]] : []),
             ...(k === 'sklad' ? [['místa na každou věc', `${this.Y.cap()} → ${this.Y.cap() + 60}`] as [string, string]] : [])
           ],
@@ -605,13 +609,13 @@ export class Stavby {
                   : t === 'vystrih'
                     ? 'Táhni přes kus dvora, který chceš přestěhovat.'
                     : t === 'povys'
-                      ? 'Táhni přes pásy a stroje, které chceš vylepšit.'
+                      ? 'Klikni na stroj se šipkou, nebo táhni přes víc strojů i pásů.'
                       : t === 'sablona'
                         ? `<b>${this.sab?.cs}</b> · klikni, kam ji postavit. R otáčí.`
                         : t === 'podchod' && this.kotva
                           ? 'Teď klikni, kde má vyjet ven.'
                           : d
-                            ? `<b>${d.cs}</b> · ${d.h}${d.kw && d.kw > 0 ? ` · ${d.kw} kW` : d.kw ? ` · dá ${-d.kw} kW` : ''}`
+                            ? `<b>${d.cs}</b> · ${this.dos || d.h}${d.kw && d.kw > 0 ? ` · ${d.kw} kW` : d.kw ? ` · dá ${-d.kw} kW` : ''}`
                             : this.Y.y.m.length
                               ? 'Q kapátko · R otočit · Ctrl C kopie · F1 všechny klávesy'
                               : 'Vyber stroj dole a klikni na dvůr.');
@@ -629,7 +633,7 @@ export class Stavby {
     if (m) {
       const [s, ok] = stavStroje(this.ui, m),
         r = Y.rec(m);
-      this.info = `<b>${STAVBY[m.k as K]!.cs}</b> · ${r?.out ? it(r.out).cs.toLowerCase() + ' · ' : ''}<span class="${ok}">${s}</span>`;
+      this.info = `<b>${STAVBY[m.k as K]!.cs}</b> · ${r?.out ? it(r.out).cs.toLowerCase() + ' · ' : ''}<span class="${ok}">${s}</span>${this.G.yv.lepsi.has(m) ? ` · <span class="lp">${ic('stupen')}jde vylepšit</span>` : ''}`;
     } else if (v < 0 && Y.belt(Math.floor(px), Math.floor(pz))) {
       // pás řekne, co veze, kam to jde a proč to případně stojí
       const b = Y.belt(Math.floor(px), Math.floor(pz))!,
@@ -813,6 +817,34 @@ export class Stavby {
     return this.G.rozbite();
   }
   private roz = 0;
+  /** kolik strojů jde hned vylepšit */ private lep = 0;
+  /** Spočítá, co jde vylepšit, a dá to vědět šipkám na dvoře. S jiným strojem v ruce šipky nepřekážejí. */
+  private lepsi(): number {
+    const L = tov.jdeVylepsit(this.G).filter(q => q.ok);
+    this.G.yv.lepsi = new Set(!this.tool || this.tool === 'povys' ? L.map(q => q.m) : []);
+    return (this.lep = L.length);
+  }
+  private tipLep(): string {
+    const V = tov.jdeVylepsit(this.G),
+      P = new Map<string, [number, number]>();
+    for (const { m, ok } of V) {
+      const p = P.get(m.k) || [0, 0];
+      P.set(m.k, [p[0] + 1, p[1] + (ok ? 1 : 0)]);
+    }
+    const dal = STUPNE.find(s => s.v && !maVyz(s.v)),
+      R = [...P].slice(0, 7).map(([k, [n, ok]]) => [STAVBY[k as K]!.cs, ok ? `${ok}×` : 'chybí materiál', ok ? 1 : -1] as [string, string, number]);
+    if (dal && !V.length) R.push(['další stupeň', `výzkum ${UZEL[dal.v].cs}`, 0]);
+    return T(
+      'Vylepšit',
+      this.lep
+        ? 'Klikni na stroj se zlatou šipkou, nebo táhni přes víc strojů i pásů naráz.'
+        : V.length
+          ? 'Na další stupeň chybí materiál.'
+          : 'Stroje teď výš nejdou. Pásy ano, táhni přes ně.',
+      R as any,
+      'U'
+    );
+  }
   frame(dt: number) {
     if (!this.on) return;
     // výzkum, ranní zprávy, porucha stroje: stavění počká pod oknem a pak pokračuje
@@ -838,7 +870,8 @@ export class Stavby {
         .forEach(b => b.classList.toggle('no', !this.G.can(cenaStroje((b as HTMLElement).dataset.s!.slice(2) as K))));
       const c = cil(),
         vp = this.e.querySelector('.vp') as HTMLElement;
-      if (this.vyzva() !== this.nv || !!c !== !!vp || this.rozb().L.length !== this.roz) this.draw();
+      const bylo = this.lep;
+      if (this.lepsi() !== bylo || this.vyzva() !== this.nv || !!c !== !!vp || this.rozb().L.length !== this.roz) this.draw();
       else if (c && vp) vp.style.width = Math.min(100, (hotovoD(c) / davek(c)) * 100) + '%';
       this.G.look2();
     }
@@ -864,6 +897,7 @@ export class Stavby {
   private at(x: number, y: number) {
     return this.G.e.screenToPlane(x, y, 0);
   }
+  /** na co dosáhne stavba v ruce, píše se do lišty */ private dos = '';
   gx: number | null = null;
   gz: number | null = null;
   /** dlaždice pod myší */ hx: number | null = null;
@@ -880,7 +914,10 @@ export class Stavby {
       x = Math.round(px - w / 2),
       z = Math.round(pz - d / 2),
       y = this.why(s, x, z),
-      poor = !this.G.can(cenaStroje(s));
+      poor = !this.G.can(cenaStroje(s)),
+      dos = JE_PAS(k) ? null : dosahy(this.Y, s, x + w / 2, z + d / 2);
+    this.G.yv.showDosah(dos ? dos.L : null);
+    this.dos = dos?.t || '';
     this.G.yv.showGhost(s, x, z, JE_PAS(k) && !y ? this.smerPasu(x, z) : this.r, !y && !poor);
     this.hint(y || (poor ? this.malo(cenaStroje(s)) : ''), this.uklidi(this.vCeste(this.Y.cells({ k: s, x, z, r: this.r }))));
   }
@@ -1771,7 +1808,7 @@ export class Stavby {
         setTimeout(() => {
           if (!this.on || S !== hra) return;
           if (k.m && k.m.hp > 0) this.machine(k.m);
-          else G.yv.showKruh([x, z, 1.2]);
+          else G.yv.showDosah([{ t: 0, x, z, a: 1.2, b: 1.2 }]);
         }, 420);
       };
     if (this.on) return jdi();

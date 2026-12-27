@@ -8,7 +8,7 @@ import { jeDomov } from './svet';
 import { Game, Kudy } from './game';
 import { Fight } from './combat';
 import { S, City, St, Mach, Crew, add, mk, has, spend, take, it, stat, clamp, prizen, um, pocasi } from '../core/state';
-import { KULOMET, KOPANI, NA_HALDE, Lozisko, VEZ, DELO, STUPNE, UKLID, STROMY, praceUklidu, zbranV } from '../data/vyroba';
+import { KULOMET, KOPANI, NA_HALDE, Lozisko, VEZ, DELO, REFLEKTOR, STUPNE, UKLID, STROMY, praceUklidu, zbranV } from '../data/vyroba';
 import { PROPS, propBox } from '../world/props';
 import { silaN } from './vyzkum';
 import { HORI, JIDLO_STROJE, Jak, TAHY, Tah } from '../data/najezdy';
@@ -1176,7 +1176,7 @@ export class Dvur extends Game {
   private aimAt(m: Mach, F: Unit[]): [Unit, number] | null {
     const Y = this.yard,
       [x, z] = Y.mid(m),
-      lit = Y.y.m.some(q => q.k === 'reflektor' && Y.rt.get(q)?.st === 'jede' && Math.hypot(q.x - m.x, q.z - m.z) < 9),
+      lit = Y.y.m.some(q => q.k === 'reflektor' && Y.rt.get(q)?.st === 'jede' && Math.hypot(q.x - m.x, q.z - m.z) < REFLEKTOR.r),
       D = KULOMET.dost * zbranV(m).dost + (lit ? 3 : 0);
     let b: Unit | null = null,
       bd = D;

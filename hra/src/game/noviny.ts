@@ -147,7 +147,7 @@ export function srovnej(V: string[]): string[] {
       C.set(s, (C.get(s) || 0) + +SOUCET[s][0].exec(l)![1]);
       continue;
     }
-    const k = POSLEDNI.exec(l)?.[0] || l,
+    const k = /velk(á|ou) vánic/.test(l) ? 'vanice' : POSLEDNI.exec(l)?.[0] || l,
       stara = Z.find(z => z.k === k);
     if (stara) stara.t = l;
     else Z.push({ k, t: l });
