@@ -27,7 +27,7 @@ import type { Unit } from '../game/units';
 import { S, St, it, add, take, has, spend, kg, maxKg, maxHp, mod, val, dayN, save, stat, mk, clamp, cityS, um, jeZam, nosit } from '../core/state';
 import { halaOkno, vyzkumOkno } from './tovarna';
 import { T as TT } from './rozhovor';
-import { ITEMS, Slot, Cat } from '../data/items';
+import { ITEMS, Slot } from '../data/items';
 import { ATTR, Attr, MOD, PERKS, STATIONS, MYRULES, TRAIT } from '../data/rules';
 import { drz } from './drz';
 import { naVlaku } from '../game/souprava';
@@ -61,17 +61,8 @@ import type { Save } from '../core/state';
 import { FOES } from '../data/rules';
 import { prohraOkno, konecOkno } from './vchod';
 import { batohOkno } from './batoh';
+import { poradiD } from '../data/druhy';
 import { menuOkno } from './menu';
-const CATS: [Cat | 'vse', string, string][] = [
-  ['vse', 'bag', 'Vše'],
-  ['jidlo', 'food', 'Jídlo'],
-  ['leky', 'pills', 'Léky'],
-  ['zbran', 'swords', 'Zbraně'],
-  ['odev', 'body', 'Oděv'],
-  ['nastroj', 'wrench', 'Nářadí'],
-  ['material', 'gears', 'Materiál'],
-  ['cennost', 'matr', 'Cennosti']
-];
 const SLOTS: [Slot, string, string][] = [
   ['hlava', 'head', 'Hlava'],
   ['oblicej', 'mask', 'Obličej'],
@@ -84,8 +75,7 @@ const SLOTS: [Slot, string, string][] = [
   ['zada', 'bag', 'Záda'],
   ['svetlo', 'torch', 'Světlo']
 ];
-const cOrd = (s: St) =>
-  CATS.findIndex(c => c[0] === it(s).cat || (it(s).cat === 'naboje' && c[0] === 'zbran')) * 1000 - (s.q || 0) * 100 - it(s).q * 10;
+const cOrd = (s: St) => poradiD(s.i) * 1000 - (s.q || 0) * 100 - it(s).q * 10;
 const plus = (v: number) => (v > 0 ? '+' : '−') + Math.abs(Math.round(v * 10) / 10);
 export class Panels {
   bn!: HTMLElement;

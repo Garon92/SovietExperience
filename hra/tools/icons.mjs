@@ -201,6 +201,7 @@ const M = {
   skull: 'crowned-skull',
   dead: 'broken-skull',
   dog: 'sniffing-dog',
+  sob: 'deer',
   eye: 'eye-target',
   target: 'crosshair',
   leg: 'leg',

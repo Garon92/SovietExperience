@@ -203,7 +203,61 @@ for (const [k, d] of Object.entries(STAVBY)) {
     const n = Y.y.made['>' + r.out] || 0,
       ma = (120 / r.t) * r.n;
     T(`${k} → ${r.out} jede`, n >= ma * 0.6, `${n} z ${ma.toFixed(0)}`);
+    // počítadlo v okně stroje musí sedět s tím, co opravdu vyrobil
+    const st = Y.y.m.find(q => q.k === k)!;
+    let slib = 0,
+      pred = 0;
+    // na měření musí být z čeho a kam: doplní se zásoby i proud, sklad se od výrobku uvolní
+    S.store = S.store.filter(q => q.i !== r.out);
+    for (const [q, kus] of r.in) add(S.store, mk(q, Math.max(60, Math.ceil((200 / r.t) * kus))));
+    Y.y.m.find(q => q.k === 'agregat')!.in = { ropa: 40 };
+    Y.run(30);
+    S.store = S.store.filter(q => q.i !== r.out);
+    pred = Y.y.made[r.out] || 0;
+    for (let s = 0; s < 60; s++) {
+      Y.run(1);
+      slib += (Y.naplno(st) * Y.rt.get(st)!.use) / 60;
+    }
+    const opravdu = (Y.y.made[r.out] || 0) - pred;
+    T(
+      `${k} → ${r.out}: počítadlo sedí`,
+      Math.abs(slib - opravdu) <= Math.max(1.2 * Math.max(1, r.n), opravdu * 0.12),
+      `ukazuje ${slib.toFixed(1)}, vyrobil ${opravdu}`
+    );
   });
+}
+// klidný stav: stroj, který čeká mezi várkami, nesmí na dvoře blikat
+{
+  const zmen = (davka: number, kazdych: number) => {
+    cisto();
+    const p = M('pec', 40, 40);
+    M('sklad', 42, 40);
+    Y.index();
+    let n = 0,
+      surove = 0,
+      byl = '',
+      bylS = '';
+    for (let s = 0; s < 2400; s++) {
+      if (s % (kazdych * 10) === 0) for (const [i, k] of Y.rec(p)!.in) p.in[i] = Math.min(8, (p.in[i] || 0) + k * davka);
+      Y.step(0.1);
+      const r = Y.rt.get(p)!,
+        t = r.us + r.um + r.uv;
+      if (s > 600 && t !== byl) n++;
+      if (s > 600 && r.st !== bylS) surove++;
+      byl = t;
+      bylS = r.st;
+    }
+    return { n, surove, r: Y.rt.get(p)! };
+  };
+  const a = zmen(1, Math.ceil(Y.def('pec').recs![0].t * 2)),
+    b = zmen(1, Math.ceil(Y.def('pec').recs![0].t * 1.05) + 1);
+  T('poloviční přísun: ukázaný stav neposkakuje', a.n <= 2 && a.surove > 10, `ukázaný ${a.n}×, skutečný ${a.surove}×`);
+  T('poloviční přísun: řekne, na co čeká', a.r.uv && a.r.us === 'ceka' && !!a.r.um, [a.r.us, a.r.um, a.r.uv, a.r.use]);
+  T('skoro plný přísun neposkakuje', b.n <= 3, `ukázaný ${b.n}×, skutečný ${b.surove}×`);
+  // dojde surovina: do půl minuty je to vidět naplno
+  a.r.sto = 0;
+  Y.run(40);
+  T('došla surovina: je vidět, že stojí', Y.rt.get(Y.y.m[0])!.us === 'ceka' && !Y.rt.get(Y.y.m[0])!.uv, Y.rt.get(Y.y.m[0])!.us);
 }
 // zdroje a slabiny
 const kw = (k: string, env: any, o: any = {}) => {

@@ -4,7 +4,8 @@ import { S, setS, newSave } from '../../src/core/state';
 import * as TR from '../../src/game/trasy';
 import { denSvazu, svaz, zapisCeny, ix } from '../../src/game/obchod';
 import { kmI } from '../../src/game/svaz';
-import { planCesty, poKolejich, useky, klicTrati, naTrati, vlakyTed, jizdniRad } from '../../src/game/doprava';
+import { planCesty, poKolejich, useky, klicTrati, naTrati, vlakyTed, jizdniRad, srovnejSane } from '../../src/game/doprava';
+import { domov } from '../../src/game/svet';
 import { CITIES, MESTO } from '../../src/data/cities';
 import { AUT } from '../../src/data/auta';
 import { R, rng } from '../../src/core/rng';
@@ -105,4 +106,18 @@ for (const rub of [6000, 60000]) {
   const L = vlakyTed();
   ok('po síti jezdí vlaky', L.length > 0 && L.every(q => q.t >= 0 && q.t <= 1 && !!poKolejich(q.a, q.b)), String(L.length));
   ok('jízdní řád má co ukázat', jizdniRad('moskva').length > 0, String(jizdniRad('moskva').length));
+}
+// Sáně od hlasu: v dřívějších hrách zůstaly stát jako psí v malém místě za městem. Teď čekají doma a jezdí jen po sněhu.
+{
+  svet('jakutsk', 5, 1000);
+  const male = 'jakutsk~hlas';
+  S.auta = [auto('sane', male), { ...auto('sane', 'jakutsk'), id: 'moje' }];
+  srovnejSane();
+  ok('bez daru se sáně nemění', S.auta[0].t === 'sane' && S.auta[0].kde === male);
+  S.hl = { ...(S.hl || {}), dary: [{ id: 'jakut0' }] } as any;
+  srovnejSane();
+  ok('sáně od hlasu stojí doma jako sobí', S.auta[0].t === 'sobi' && S.auta[0].kde === domov(), S.auta[0].kde);
+  ok('koupené psí sáně zůstaly', S.auta[1].t === 'sane');
+  const rok = [...Array(36)].map((_, i) => ((S.t = 1440 * i * 10 + 720), planCesty(G, 'viljujsk', { ...S.auta[0], kde: 'jakutsk' }).ne || ''));
+  ok('sobi jedou jen po sněhu', rok.some(n => !n) && rok.some(n => n.includes('sněhu')), `${rok.filter(n => !n).length * 10} dní v roce`);
 }

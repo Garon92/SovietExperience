@@ -851,7 +851,7 @@ export class Ui extends Panels implements UI {
         const stary = own && SPOTREBICE.has(b.kind as string);
         if (own && !stary && !stored && d < 7) {
           stored = true;
-          o.push({ k: 'b' + b.id, p: mid(b), ic: 'crate', c: 'e', l: 'Sklad', f: () => this.bag() });
+          o.push({ k: 'b' + b.id, p: mid(b), ic: 'crate', c: 'e', l: 'Sklad', f: () => this.bag('sklad') });
         } else if (d < (own ? (stary ? 7 : 2) : 4.5) && G.scrap(b))
           o.push({
             k: 'x' + b.id,
@@ -1205,8 +1205,8 @@ export class Ui extends Panels implements UI {
           !bad &&
           !warn &&
           !m.po &&
-          !(m.k === 'sklad' && r?.st === 'plno') &&
-          (d > 7 || !r || r.st === 'jede' || ['sloup', 'reflektor', 'vez', 'delo', 'sirena', 'opravna', 'akumulator'].includes(m.k))
+          !(m.k === 'sklad' && r?.us === 'plno') &&
+          (d > 7 || !r || r.us === 'jede' || ['sloup', 'reflektor', 'vez', 'delo', 'sirena', 'opravna', 'akumulator'].includes(m.k))
         )
           continue;
         o.push({
@@ -1224,7 +1224,7 @@ export class Ui extends Panels implements UI {
                 ? 'Nabít'
                 : plno
                   ? 'Plno: ' + it(plno).cs.toLowerCase()
-                  : r && r.st !== 'jede'
+                  : r && r.us !== 'jede'
                     ? `${Y.def(m.k).cs}: ${stavStroje(this, m)[0].replace(/^./, z => z.toLowerCase())}`
                     : Y.def(m.k).cs,
           f: run =>
@@ -1884,7 +1884,7 @@ export class Ui extends Panels implements UI {
       own = G.isStore(b),
       // do cizí skříně nebo hromádky se dá něco odložit; k mrtvému ne
       sem = !own && !b.id.startsWith('u:');
-    if (own && !L.length && !first) return this.bag();
+    if (own && !L.length && !first) return this.bag('sklad');
     const e = this.pop([b.x + b.w / 2, G.lvl.y + 1, b.z + b.d / 2], '', 'loot'),
       // místo pro věci, které se teprve objeví, je vidět od začátku: okénko se po otevření už nehne ani nezmění šířku
       draw = (n: number) => {

@@ -42,7 +42,7 @@ const NAJEM = 14,
   TAHNE: Record<string, number> = { motorova: 2, parni: 16, vlak: 20, obrneny: 18, kolos: 26 },
   RIDICU = 16;
 /** Kolik beden zabere auto na plošině. */
-const PLOCHA: Record<string, number> = { kolo: 1, sane: 2, ural: 5, ziguli: 10, uaz: 11, zil: 26, kamaz: 34 };
+const PLOCHA: Record<string, number> = { kolo: 1, sane: 2, sobi: 3, ural: 5, ziguli: 10, uaz: 11, zil: 26, kamaz: 34 };
 
 export type Co = 'vybava' | 'lide' | 'stroje' | 'auta' | 'sklad';
 export interface Volba {

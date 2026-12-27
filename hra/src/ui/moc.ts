@@ -191,7 +191,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
           jde = q.kam === 'stavby' || q.kam === 'panske' || (tu && (q.kam === 'trh' || q.kam === 'dum'));
         return `<div>${ic(C.ic)}<div><b>${q.t}</b><small>${q.pod}</small></div><span ${T(C.cs, C.t)}>${C.cs.toLowerCase()} ${sk(q.co === 'strach' ? -q.o : q.o)}</span>${
           jde
-            ? `<button data-rada="${q.kam}" ${q.dum !== undefined ? `data-dum="${q.dum}"` : ''} ${T({ trh: 'Na trh', stavby: 'Velké stavby', dum: 'Dojít tam', panske: 'Kraj na mapě' }[q.kam!])}>${ic({ trh: 'scales', stavby: 'jerab', dum: 'boots', panske: 'map' }[q.kam!])}</button>`
+            ? `<button data-rada="${q.kam}" ${q.dum !== undefined ? `data-dum="${q.dum}"` : ''} ${q.kam === 'trh' ? T('Dojít na trh', 'Prodej to tam, ať to mají lidé. Vezmi odjinud, nebo vlastní výrobu.') : T({ stavby: 'Velké stavby', dum: 'Dojít tam', panske: 'Kraj na mapě' }[q.kam!])}>${ic({ trh: 'boots', stavby: 'jerab', dum: 'boots', panske: 'map' }[q.kam!])}</button>`
             : ''
         }</div>`;
       })
@@ -496,7 +496,8 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
         return kresli();
       }
       ui.close();
-      if (kam === 'trh') return ui.trh('zbozi');
+      // trh vede ten, kdo na něm stojí: dojde se k němu pěšky jako odjinud, okno na dálku by z něj dělalo kulisu
+      if (kam === 'trh') return dojdi(G, 'trh');
       if (kam === 'panske') return ui.mapaKraj(MESTO[m].kraj);
       const en = G.city.entries.find(q => q.b === +x!.dataset.dum!);
       if (en) keDverim(G, en);

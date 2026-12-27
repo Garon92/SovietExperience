@@ -4,15 +4,28 @@ import type { St } from '../core/state';
 import { S, it, add, take, nosit, val } from '../core/state';
 import { autaTu, type Kam } from './obchod';
 
-/** Kam jde z batohu přendávat: doma sklad a auta před domem, venku auto, u kterého hráč stojí. */
+/** Hráč stojí na dvoře u skladu: je to tentýž sklad jako doma, takže se z něj dá brát i do něj dávat. */
+export function uSkladu(G: Hra): boolean {
+  const Y = G.yard;
+  if (G.floor || !Y || !G.me) return false;
+  return Y.y.m.some(m => {
+    if (m.k !== 'sklad' || m.hp <= 0) return false;
+    const [x, z] = Y.mid(m);
+    return Math.hypot(x - G.me.px, z - G.me.pz) < 4.5;
+  });
+}
+/** Kam jde z batohu přendávat: doma sklad a auta před domem, venku auto nebo sklad, u kterého hráč stojí. */
 export function vedle(G: Hra, auto?: string): Kam[] {
   const A = autaTu();
   if (G.isHome()) return ['sklad', ...A.map(a => a.id)];
   if (G.floor) return [];
-  return A.filter(a => {
-    const v = G.vozy?.L.get(a.id);
-    return a.id === auto || (!!v && Math.hypot(v.x - G.me.x, v.z - G.me.z) < 14);
-  }).map(a => a.id);
+  return [
+    ...(uSkladu(G) ? ['sklad'] : []),
+    ...A.filter(a => {
+      const v = G.vozy?.L.get(a.id);
+      return a.id === auto || (!!v && Math.hypot(v.x - G.me.x, v.z - G.me.z) < 14);
+    }).map(a => a.id)
+  ];
 }
 /** Co se uklízí, i když o tom hráč nic neřekl: materiál, cennosti a výbava, kterou nemá na sobě. */
 const uklidit = (s: St) => !!it(s).slot || ['material', 'cennost'].includes(it(s).cat);

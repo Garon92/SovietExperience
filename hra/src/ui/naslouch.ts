@@ -182,12 +182,13 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
   };
 
   // ——— karty ———
-  const vez = (L: string[]) =>
+  /** Odměna: co hráč z cesty má. zadarmo = nikdo za to nic nechce, a to se musí říct, ať to nevypadá jako úkol něco dovézt. */
+  const vez = (L: string[], zadarmo = false) =>
       L.map(i => {
         if (i[0] !== '@')
-          return `<span ${T(ITEMS[i].cs, `Tohle si odtud můžeš přivézt${ITEMS[i].slot && mamQ(i) >= 0 ? ', a lepší, než máš' : ''}.`)}>${im(i)}</span>`;
+          return `<span ${T(ITEMS[i].cs, `${zadarmo ? 'Odměna, nic nosit nemusíš. ' : ''}Tohle si odtud můžeš odnést${ITEMS[i].slot && mamQ(i) >= 0 ? ', a lepší, než máš' : ''}.`)}>${im(i)}</span>`;
         const [k, t] = i.slice(1).split(':');
-        return `<span ${T(t[0].toUpperCase() + t.slice(1), 'Tohle z toho budeš mít.')}>${ic(k)}</span>`;
+        return `<span ${T(t[0].toUpperCase() + t.slice(1), zadarmo ? 'Tvoje odměna. Nic tam nosit nemusíš.' : 'Tohle za to dostaneš.')}>${ic(k)}</span>`;
       }).join(''),
     carky = (s: number) => {
       const k = s < 0.08 ? 0 : Math.ceil(clamp(s) * 4 - 0.01);
@@ -218,7 +219,7 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
       return `<div class="nkc ${w.maly ? (w.maly.moc ? 'moc' : '') : 'velky'} ${na ? 'on' : ''}" data-h="${h.id}">${w.maly ? '' : `<u class="nvm">${ic(w.ic)}</u>`}<div class="nhl"><i class="nik" ${T(
         D.cs[0].toUpperCase() + D.cs.slice(1),
         D.t
-      )}>${ic(w.ic)}</i><b ${w.cs.length > 17 ? 'class="dl"' : ''}>${w.cs}</b>${na || !(w.vez.length || ch.length) ? carky(sigH(h)) : `<div class="nvz">${ch.length ? chtejiHtml(ch.slice(0, 1), true) + '<i class="nsi"></i>' : ''}${vez(w.vez.slice(0, ch.length ? 2 : 3))}</div>`}<div class="nin"><em class="slo ${s}" ${T(
+      )}>${ic(w.ic)}</i><b ${w.cs.length > 17 ? 'class="dl"' : ''}>${w.cs}</b>${na || !(w.vez.length || ch.length) ? carky(sigH(h)) : `<div class="nvz">${ch.length ? chtejiHtml(ch.slice(0, 1), true) + '<i class="nsi"></i>' : ''}${vez(w.vez.slice(0, ch.length ? 2 : 3), !ch.length)}</div>`}<div class="nin"><em class="slo ${s}" ${T(
         SLOVA[s].cs[0].toUpperCase() + SLOVA[s].cs.slice(1),
         SLOVA[s].t
       )}>${SLOVA[s].cs}</em><span>${cas}</span>${
@@ -232,7 +233,7 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
             }${
               ch.length || w.vez.length
                 ? `<div class="nob">${ch.length ? `<div class="nvz"><em>chtějí</em>${chtejiHtml(ch)}</div>` : ''}${
-                    w.vez.length ? `<div class="nvz"><em>${ch.length ? 'dostaneš' : 'přivezeš'}</em>${vez(w.vez)}</div>` : ''
+                    w.vez.length ? `<div class="nvz"><em>odměna</em>${vez(w.vez, !ch.length)}</div>` : ''
                   }</div>`
                 : ''
             }<div class="nbt">${

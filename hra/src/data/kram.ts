@@ -44,12 +44,12 @@ export const LIDE_K: Record<DruhK, LideK> = {
 export const KAT_K: [string, string, string][] = [
   ['jidlo', 'Jídlo', 'food'],
   ['leky', 'Léky', 'pills'],
-  ['odev', 'Oblečení', 'body'],
-  ['cennost', 'Drobnosti', 'radio'],
+  ['zbran', 'Zbraně', 'swords'],
+  ['naboje', 'Náboje', 'ammo'],
+  ['odev', 'Oděv', 'body'],
   ['nastroj', 'Nářadí', 'wrench'],
-  ['material', 'Materiál', 'crate'],
-  ['zbran', 'Zbraně', 'gun'],
-  ['naboje', 'Náboje', 'ammo']
+  ['material', 'Materiál', 'gears'],
+  ['cennost', 'Cennosti', 'matr']
 ];
 export const KRAMY: {
   cs: string;

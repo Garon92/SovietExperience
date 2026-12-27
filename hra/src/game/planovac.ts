@@ -134,17 +134,17 @@ export function brzdy(Y: Yard): Brzda[] {
       return m.hp <= 0
         ? 'rozbity'
         : // co stojí na povel, to nic nebrzdí
-          r.st === 'vypnuto'
+          r.us === 'vypnuto'
           ? ''
-          : r.st === 'ceka'
-            ? 'ceka:' + r.miss
-            : r.st === 'jede'
+          : r.us === 'ceka'
+            ? 'ceka:' + r.um
+            : r.us === 'jede'
               ? malo
                 ? 'proud'
                 : ''
-              : r.st === 'plno' && r.miss
-                ? 'vedl:' + r.miss
-                : r.st;
+              : r.us === 'plno' && r.um
+                ? 'vedl:' + r.um
+                : r.us;
     };
     for (const m of M) {
       const p = proc(m);
@@ -167,9 +167,11 @@ export function hlad(Y: Yard, i: string, lide = 1): number {
   for (const m of Y.y.m) {
     const r = Y.rec(m),
       t = Y.rt.get(m);
-    if (!r?.out || m.hp <= 0 || t?.st !== 'ceka' || t.miss !== i) continue;
+    // jakou část času na ni stroj čekal, o tolik víc by jí spotřeboval
+    const c = t?.du['ceka:' + i] || 0;
+    if (!r?.out || m.hp <= 0 || !t || c < 0.03) continue;
     const q = r.in.find(x => x[0] === i);
-    if (q) n += (60 / r.t) * q[1] * Y.tempo(m) * lide * (RUCNE + (1 - RUCNE) * (STAVBY[m.k as Stavba]!.kw ? (t.sat ?? 1) : 1)) * (1 - (t.use || 0));
+    if (q) n += (60 / r.t) * q[1] * Y.tempo(m) * lide * (RUCNE + (1 - RUCNE) * (STAVBY[m.k as Stavba]!.kw ? (t.sat ?? 1) : 1)) * c;
   }
   return n;
 }

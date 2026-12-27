@@ -6,7 +6,7 @@ import { ic, im, itm, el, autoIm, dni } from './kit';
 import { mojeIm } from './vagon3d';
 import { audio } from '../audio/audio';
 import { MESTO } from '../data/cities';
-import { AUT, VYL, VylD } from '../data/auta';
+import { AUT, VYL, VylD, naSkluz } from '../data/auta';
 import * as O from '../game/obchod';
 import * as D from '../game/doprava';
 import { dilaTu, zalozDilo } from '../game/krajove';
@@ -60,7 +60,7 @@ export function garaz(ui: Ui, kdo?: string) {
   /** Čím se tu dá vrak odtáhnout, nejsilnější auto první. */
   const utahnou = () =>
     O.autaTu()
-      .filter(x => AUT[x.t].kudy === 'silnice' && x.t !== 'kolo' && x.t !== 'sane')
+      .filter(x => AUT[x.t].kudy === 'silnice' && x.t !== 'kolo' && !naSkluz(x.t))
       .sort((x, y) => AUT[y.t].bedny - AUT[x.t].bedny);
   const uveze = (t: string, up: string[]) => AUT[t].bedny * korbaU(up),
     kmDen = (t: string, up: string[]) => Math.round(AUT[t].km * rychlU(up)),

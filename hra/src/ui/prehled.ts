@@ -24,7 +24,7 @@ import type { Mach } from '../core/state';
 export const PRECSS = `
 .prh{width:min(1240px,calc(100vw - 50px));height:min(700px,calc(100vh - 84px));display:flex;flex-direction:column;gap:10px}.prh>.te,.prh>.pl2{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}.prh>.te>*,.prh>.pl2>*{min-height:0;max-height:100%;overflow:auto;scrollbar-width:thin}.prh .hl{display:flex;gap:6px;align-items:center;margin-right:50px}.prh .hl h2{margin-right:14px}.prh .hl .tb{min-height:34px}.prh .hl u{flex:1}
 .prh .te{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:12px;align-items:start}.prh .tm{border-radius:4px;background:radial-gradient(circle at 30% 10%,var(--p4),var(--p2) 85%);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);padding:12px 14px}
-.prh .sez{overflow:auto;padding:0}.prh .ra{display:grid;grid-template-columns:40px minmax(0,1.4fr) .8fr .9fr .8fr 100px 72px 72px;align-items:center;gap:4px 14px;padding:3px 12px;border-bottom:1px solid #ffffff10;font:16px 'PT Sans Narrow';cursor:pointer;min-height:42px}.prh .ra:hover{background:#ffffff0c}.prh .ra.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.prh .ra.hd{position:sticky;top:0;z-index:2;background:var(--p3);cursor:default;min-height:32px;font:14px 'PT Mono';color:var(--t2)}.prh .ra .im{width:38px;height:38px}.prh .ra b{font:16px 'Russo One';font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prh .ra .cn{font:16px 'PT Mono';text-align:right;white-space:nowrap}.prh .ra .cn.dim{color:var(--t3)}.prh .ra .cn.no{color:var(--zle)}.prh .ra .cn.ok{color:var(--dobre)}.prh .ra svg.spk{width:104px;height:26px;display:block}
+.prh .sez{overflow:auto;padding:0}.prh .ra{display:grid;grid-template-columns:40px minmax(0,1.4fr) .8fr .9fr .8fr 100px 72px 72px;align-items:center;gap:4px 14px;padding:3px 12px;border-bottom:1px solid #ffffff10;font:16px 'PT Sans Narrow';cursor:pointer;min-height:42px}.prh .ra:hover{background:#ffffff0c}.prh .ra.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.prh .ra.hd{position:sticky;top:0;z-index:2;background:var(--p3);cursor:default;min-height:32px;font:14px 'PT Mono';color:var(--t2)}.prh .ra .im{width:38px;height:38px}.prh .ra b{font:16px 'Russo One';font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prh .ra b small{display:block;font:14px 'PT Sans Narrow';color:var(--t2);overflow:hidden;text-overflow:ellipsis}.prh .ra b small.no{color:var(--zle)}.prh .ptc{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#6b6450}.prh .ptc.ok{background:var(--dobre)}.prh .ptc.po{background:#e9ab33}.prh .ptc.no{background:#e8502f}.prh .ra .cn{font:16px 'PT Mono';text-align:right;white-space:nowrap}.prh .ra .cn.dim{color:var(--t3)}.prh .ra .cn.no{color:var(--zle)}.prh .ra .cn.ok{color:var(--dobre)}.prh .ra svg.spk{width:104px;height:26px;display:block}
 .prh .st{height:30px;min-width:66px;border-radius:3px;background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);font:14px 'PT Mono';cursor:pointer}.prh .st:hover{filter:brightness(1.25)}.prh .st.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}
 .prh .pn{display:flex;flex-direction:column;gap:12px}.prh h4{font:15px 'Russo One';font-weight:400;color:var(--t2);margin:0 0 6px;display:flex;align-items:center;gap:7px}.prh h4 svg{font-size:19px}.prh h4 .im{width:32px;height:32px;margin:-6px 0;flex:none}.prh .ra svg.spk{width:104px;height:32px}.prh .dol span{display:inline-flex;align-items:center;gap:6px}.prh h4 em{margin-left:auto;font:15px 'PT Mono';font-style:normal;color:var(--t1)}
 .prh .gr{position:relative}.prh .gr svg{display:block;width:100%;height:118px;overflow:visible}.prh .gr .lb{position:absolute;right:0;font:13px 'PT Sans Narrow';font-weight:700;color:var(--t1);display:flex;align-items:center;gap:5px;transform:translateY(-50%);background:#1d1b14d0;padding:0 3px;border-radius:2px;pointer-events:none}.prh .gr .lb i{width:10px;height:3px;border-radius:2px}.prh .gr .tt{position:absolute;top:-4px;transform:translate(-50%,-100%);background:var(--p1);color:var(--t1);padding:4px 8px;border-radius:3px;font:14px 'PT Mono';white-space:nowrap;pointer-events:none;display:none;z-index:4}
@@ -107,7 +107,23 @@ export function prehledOkno(ui: Ui, t = '') {
       I = new Set<string>(
         [...Object.keys(Q.m), ...Object.keys(Q.u), ...Object.keys(G.c.lim || {}), ...Object.keys(G.c.min || {})].filter(i => ITEMS[i])
       ),
-      L = [...I].sort((a, b) => (Q.m[b] || 0) - (Q.m[a] || 0) || (Q.u[b] || 0) - (Q.u[a] || 0));
+      // pořadí je pořád stejné, ať se věc hledá na jednom místě
+      L = ORDER.filter(i => I.has(i)),
+      // hned po načtení není z čeho počítat: pár vteřin by ukázalo nesmysl
+      malo = Q.t < 20,
+      /** Kdo věc dělá a jak se mu daří: jede, jede s přestávkami, stojí. */
+      kdo = (i: string): ['ok' | 'po' | 'no' | '', string] => {
+        const M = y.y.m.filter(m => y.rec(m)?.out === i || y.rec(m)?.b?.[0] === i);
+        if (!M.length) return ['', Q.u[i] ? 'nevyrábíš' : ''];
+        const hur = M.map(m => ({ m, r: y.rt.get(m)! })).sort((a, b) => a.r.use - b.r.use)[0],
+          jede = M.filter(m => y.rt.get(m)!.us === 'jede' || y.rt.get(m)!.uv).length,
+          t = stavStroje(ui, hur.m)[0].replace(/^Jede na \d+ %: /, '');
+        if (hur.r.us === 'jede') return ['ok', 'jede'];
+        return [
+          jede ? 'po' : 'no',
+          (M.length > 1 && jede ? `${jede} z ${M.length} jede, ` : jede ? 'jede s přestávkami, ' : '') + t.replace(/^./, z => z.toLowerCase())
+        ];
+      };
     if (!L.length) {
       const BR = (brz = brzdy(y).slice(0, 5));
       return BR.length
@@ -124,15 +140,16 @@ export function prehledOkno(ui: Ui, t = '') {
       chce = hlad(y, vyb, lide());
     data.v = [m, u, 'vyrobeno', 'spotřeba'];
     data.p = [kw, kn, 'vyrobeno', 'potřeba'];
-    return `<div class="te"><div class="tm sez"><div class="ra hd"><span></span><span>věc</span><span class="cn">vyrobí</span><span class="cn">spotřebuje</span><span class="cn">v zásobách</span><span class="sph">15 minut</span><span ${T('Vejde se', 'Víc než tolik sklad nepustí dovnitř a pás za ním stojí. Každý další sklad přidá 60 kusů od všeho.', [], 'Klik na číslo: menší strop, ať sklad nebere všechno.')}>vejde se</span><span ${T('Nechat si', 'Tolik zůstane doma. Pod tuhle hranici to na trhu neprodáš a řidiči to neodvezou.', [], 'Klik na číslo: změnit.')}>nechat si</span></div>${L.map(
+    return `<div class="te"><div class="tm sez"><div class="ra hd"><span></span><span>věc</span><span class="cn" ${T('Vyrobí za minutu', 'Průměr za dobu, kterou vybereš nahoře. Minuta je skutečná, ne herní.')}>vyrobí</span><span class="cn" ${T('Spotřebuje za minutu', 'Co si vzaly stroje.')}>spotřebuje</span><span class="cn">v zásobách</span><span class="sph">15 minut</span><span ${T('Vejde se', 'Víc než tolik sklad nepustí dovnitř a pás za ním stojí. Každý další sklad přidá 60 kusů od všeho.', [], 'Klik na číslo: menší strop, ať sklad nebere všechno.')}>vejde se</span><span ${T('Nechat si', 'Tolik zůstane doma. Pod tuhle hranici to na trhu neprodáš a řidiči to neodvezou.', [], 'Klik na číslo: změnit.')}>nechat si</span></div>${L.map(
       i => {
         const a = Q.m[i] || 0,
           b = Q.u[i] || 0,
           R = rada('m', i),
           mx = Math.max(0.1, ...R, ...rada('u', i)),
           l = G.c.lim?.[i],
-          mi = G.c.min?.[i] || 0;
-        return `<div class="ra ${vyb === i ? 'on' : ''}" data-v="${i}">${im(i)}<b>${it(i).cs}</b><span class="cn ${a ? 'ok' : 'dim'}">${cz(a)}</span><span class="cn ${b > a * 1.05 && a ? 'no' : b ? '' : 'dim'}">${cz(b)}</span><span class="cn">${skl(i)}</span><svg class="spk" viewBox="0 0 104 26" preserveAspectRatio="none"><path d="${cara(R, 104, 24, mx)}" fill="none" stroke="${B.m}" stroke-width="1.8"/><path d="${cara(rada('u', i), 104, 24, mx)}" fill="none" stroke="${B.u}" stroke-width="1.8"/></svg><button class="st ${l != null ? 'on' : ''}" data-l="${i}" ${T(l == null ? 'Vejde se ' + y.vejde(i) : 'Tvůj strop ' + l, l == null ? 'Sklad bere, dokud se vejde.' : 'Víc sklad nepustí, i kdyby se vešlo.', [], 'Klik: změnit strop.')}>${l == null ? y.vejde(i) : l}</button><button class="st ${mi ? 'on' : ''}" data-n="${i}" ${T(mi ? 'Doma zůstane ' + mi : 'Prodat jde všechno', mi ? 'Neprodáš to a řidiči to neodvezou.' : 'Nastav, kolik má doma zůstat.', [], 'Klik: víc. Pravé: míň.')}>${mi || '–'}</button></div>`;
+          mi = G.c.min?.[i] || 0,
+          [jak, proc] = kdo(i);
+        return `<div class="ra ${vyb === i ? 'on' : ''}" data-v="${i}">${im(i)}<b><i class="ptc ${jak}"></i>${it(i).cs}<small class="${jak === 'ok' || !jak ? '' : 'no'}">${proc}</small></b><span class="cn ${a ? 'ok' : 'dim'}">${malo ? '…' : cz(a)}</span><span class="cn ${b > a * 1.05 && a ? 'no' : b ? '' : 'dim'}">${malo ? '…' : cz(b)}</span><span class="cn">${skl(i)}</span><svg class="spk" viewBox="0 0 104 26" preserveAspectRatio="none"><path d="${cara(R, 104, 24, mx)}" fill="none" stroke="${B.m}" stroke-width="1.8"/><path d="${cara(rada('u', i), 104, 24, mx)}" fill="none" stroke="${B.u}" stroke-width="1.8"/></svg><button class="st ${l != null ? 'on' : ''}" data-l="${i}" ${T(l == null ? 'Vejde se ' + y.vejde(i) : 'Tvůj strop ' + l, l == null ? 'Sklad bere, dokud se vejde.' : 'Víc sklad nepustí, i kdyby se vešlo.', [], 'Klik: změnit strop.')}>${l == null ? y.vejde(i) : l}</button><button class="st ${mi ? 'on' : ''}" data-n="${i}" ${T(mi ? 'Doma zůstane ' + mi : 'Prodat jde všechno', mi ? 'Neprodáš to a řidiči to neodvezou.' : 'Nastav, kolik má doma zůstat.', [], 'Klik: víc. Pravé: míň.')}>${mi || '–'}</button></div>`;
       }
     ).join(
       ''

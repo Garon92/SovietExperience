@@ -259,6 +259,8 @@ function prvni(G: Game, n: Stanice) {
     document.body.classList.remove('scena');
     G.lock = false;
     if (G.city === E) G.scena = null;
+    // kdo zrovna někam šel, jde dál
+    if (cesta.length && G.city === E && !G.floor && G.mode === 'volno' && !G.me.path.length) [G.me.path, G.goalAct] = [cesta, akce];
     // odměna až po chvilce s vlakem: nová úroveň by mu skočila do cesty
     G.xp(60);
   };
@@ -273,6 +275,8 @@ function prvni(G: Game, n: Stanice) {
   addEventListener('keydown', kl, true);
   document.body.classList.add('scena');
   G.lock = true;
+  const cesta = G.me.path,
+    akce = G.goalAct;
   G.me.path = [];
   G.scena = { x, z, ppm: G.basePpm() * 0.8 };
   // ve městě, kde hráč u nádraží nebyl, by viděl jen mlhu
@@ -506,6 +510,15 @@ const okoli = (E: Estate, x: number, z: number, r = 2): P2[] => {
     }
   return L;
 };
+/** Kde se na nádraží stojí: volné místo na nástupišti u čekárny. null = město nádraží nemá. */
+export function uCekarny(E: Estate): P2 | null {
+  const T = E.trat;
+  if (!T || T.holo || jeZast(S.city) || !naTrati(kMestu(S.city))) return null;
+  const [x, z] = T.svisle ? [T.nast[1] - 1.4, T.an[0] + 3.5] : [T.an[0] + 3.5, T.nast[1] - 1.4];
+  return okoli(E, x, z, 3).sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z))[0] || null;
+}
+/** Zajíždějí sem vlaky, nebo je trať na všechny strany rozbitá? */
+export const zajizdi = () => jezdiVlaky(uTrati());
 /** Značky nad nádražím: čekárna s jízdním řádem a stojící vlak. */
 export function znackyNadrazi(G: Game, D: (x: number, z: number) => number) {
   const E = G.city,

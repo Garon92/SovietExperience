@@ -88,7 +88,8 @@ const NARAZ: Record<string, [string, string]> = {
   voda: ['Lano prasklo. Zmizeli za zádí.', 'Lano drželo. Už lezou na palubu.'],
   vzduch: ['Kola se zase odlepila. Druhé přistání vyšlo.', 'Džíp stál uprostřed dráhy.'],
   kolo: ['Uskočili. Dál už to bylo z kopce.', 'Chytili tě za nosič.'],
-  sane: ['Uskočili. Psi ani nezpomalili.', 'Postroj se zamotal. Už jsou u tebe.']
+  sane: ['Uskočili. Psi ani nezpomalili.', 'Postroj se zamotal. Už jsou u tebe.'],
+  sobi: ['Uskočili. Paroží mělo přednost.', 'Postroj se zamotal. Už jsou u tebe.']
 };
 /** Samotnému medvědovi se neříká „oni“. */
 const SAM: Record<string, string> = {
@@ -180,7 +181,7 @@ export function prepadeni(G: Hra, c: Cesta): { s: any; k: any } {
   }
   o.push({ cs: 'Bojovat', ic: 'swords', p: 100, vp: (n > 1 ? n + '× ' : '') + FOES[kdo].cs.toLowerCase(), ok: F('Tak pojďte.', { boj }) } as Vol);
   stat('prepadeni');
-  const motor = !!c.auto && !['kolo', 'sane'].includes(c.auto.t),
+  const motor = !!c.auto && !['kolo', 'sane', 'sobi'].includes(c.auto.t),
     snih = sezona(kr, obdobi()).snih > 0.2,
     t = R.pick(vety).replace(snih ? '' : 'Ve sněhu', snih ? '' : 'V blátě');
   return {

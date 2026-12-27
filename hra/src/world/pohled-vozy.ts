@@ -509,16 +509,21 @@ function riditka(id: 'kolo' | 'ural'): Vuz {
     }
   };
 }
-/** Pět psů po dvou před saněmi, první pár na `x0`: stejní z očí i při pohledu zvenku. */
-export function sprezeni(G: THREE.Object3D, x0: number) {
-  const psi = [
+const PSI = [
     [0, -0.42, '#6b6660'],
     [0, 0.42, '#8a7a66'],
     [1.5, -0.4, '#3f3c3a'],
     [1.5, 0.4, '#a59a88'],
     [3, 0, '#5a5148']
-  ].map(([x, z, body], i) => {
-    const q = makeActor({ kind: 'pes', seed: 31 + i * 5, col: { body } } as any);
+  ],
+  SOBI = [
+    [0.5, -0.5, '#8d7f6c'],
+    [0.5, 0.5, '#b8ab96']
+  ];
+/** Pět psů po dvou, nebo dva sobi před saněmi, první pár na `x0`: stejní z očí i při pohledu zvenku. */
+export function sprezeni(G: THREE.Object3D, x0: number, sobi = false) {
+  const psi = (sobi ? SOBI : PSI).map(([x, z, body], i) => {
+    const q = makeActor((sobi ? { kind: 'jelen', seed: 7 + i } : { kind: 'pes', seed: 31 + i * 5, col: { body } }) as any);
     q.root.position.set(x0 + +x, 0, +z);
     q.root.rotation.y = Math.PI / 2;
     q.play('run', { speed: 1.5 + i * 0.03 });
@@ -541,8 +546,8 @@ export function sprezeni(G: THREE.Object3D, x0: number) {
     }
   };
 }
-/** Psí sáně: spřežení po dvou, lucerna na tyči. */
-function sane(): Vuz {
+/** Psí nebo sobí sáně: spřežení po dvou, lucerna na tyči. */
+function sane(sobi = false): Vuz {
   const G = new THREE.Group(),
     g = new GB(12),
     D = '#6b5236';
@@ -578,22 +583,28 @@ function sane(): Vuz {
   nos(g, [1.72, 1.48, -0.3], [1.94, 1.5, -0.3], 0.02, 0.02, D);
   // opratě v rukou
   for (const s of [-1, 1]) palcak(g, [0.36, 0.86, s * 0.15], [-0.12, 0.72, s * 0.32], s);
-  const psi = sprezeni(G, 3.7),
+  const psi = sprezeni(G, 3.7, sobi),
     R = '#8c6a44';
   g.tube(
     [
       [2.05, 0.55, 0],
-      [4.2, 0.46, 0],
-      [6.4, 0.5, 0]
+      ...((sobi
+        ? [[4.3, 0.6, 0]]
+        : [
+            [4.2, 0.46, 0],
+            [6.4, 0.5, 0]
+          ]) as [number, number, number][])
     ],
     0.011,
     R,
     { seg: 5 }
   );
-  for (const [x, z] of [
-    [3.7, 0.42],
-    [5.2, 0.4]
-  ])
+  for (const [x, z] of sobi
+    ? [[4.2, 0.5]]
+    : [
+        [3.7, 0.42],
+        [5.2, 0.4]
+      ])
     for (const s of [-1, 1]) nos(g, [x - 0.75, 0.48, 0], [x + 0.28, 0.5, s * z], 0.01, 0.01, R, { cap: false });
   for (const s of [-1, 1])
     g.tube(
@@ -896,7 +907,7 @@ function pesky(): Vuz {
 export function vozidlo(id: string, druh?: Crew): Vuz | null {
   if (TYPY[id]) return auto(id, id !== 'motorova');
   if (id === 'kolo' || id === 'ural') return riditka(id);
-  if (id === 'sane') return sane();
+  if (id === 'sane' || id === 'sobi') return sane(id === 'sobi');
   if (id === 'drezina') return drezina(druh);
   if (id === 'parni' || id === 'vlak' || id === 'obrneny' || id === 'kolos') return lokomotiva(id === 'obrneny' || id === 'kolos');
   if (id === 'pesky') return pesky();

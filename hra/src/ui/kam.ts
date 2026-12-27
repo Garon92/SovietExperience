@@ -311,10 +311,10 @@ function kStroji(ui: Ui, i: string): Kam | null {
   const Y = ui.G.yard;
   if (!Y || !maDomov(ui.G.c)) return null;
   const L = Y.y.m.filter(m => Y.rt.get(m) && Y.rec(m)?.out === i),
-    m = L.find(m => Y.rt.get(m)!.st === 'jede') || L[0];
+    m = L.reduce((a, b) => (a && Y.rt.get(a)!.use >= Y.rt.get(b)!.use ? a : b), L[0]);
   if (!m) return null;
   const [stav, jak] = stavStroje(ui, m),
-    n = takt(ui, m).n,
+    n = takt(ui, m).ted,
     jm = STAVBY[m.k]!.cs;
   return {
     ic: 'gears',

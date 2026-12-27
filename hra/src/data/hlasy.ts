@@ -1456,7 +1456,7 @@ export const VELKE: Velky[] = [
           'Uvařit čaj',
           'tea',
           100,
-          { t: 'Mlčeli jste tři hodiny. Pak ti dala saně i se soby.', hl: 1, auto: 'sane', give: 'kozich', h: 3, warm: 50, xp: 80 },
+          { t: 'Mlčeli jste tři hodiny. Pak ti dala saně i se soby.', hl: 1, auto: 'sobi', give: 'kozich', h: 3, warm: 50, xp: 80 },
           undefined,
           { da: [['caj', 2]] }
         ),
@@ -1464,13 +1464,13 @@ export const VELKE: Velky[] = [
           'Zůstat a hlídat stádo',
           'wolf',
           60,
-          { t: 'Vlci přišli, podívali se a odešli.', hl: 1, auto: 'sane', h: 8, nrg: -25, xp: 100 },
+          { t: 'Vlci přišli, podívali se a odešli.', hl: 1, auto: 'sobi', h: 8, nrg: -25, xp: 100 },
           { t: 'Vlci přišli. Dva sobi chybí a Ajta mlčí jinak.', hl: 2, h: 8, nrg: -25, hp: -10, xp: 30 },
           { m: 'gun' }
         ),
         dal('Sobi se za tebou dívali ještě za kopcem.')
       ],
-      dar: ['sobi_sane', 'Saně od Ajty. Zvonky na nich znají cestu.']
+      dar: ['susak_ryb', 'Sušák od Ajty. Nikdy nebývá úplně prázdný.', { i: ['ryba', 2, 4] }]
     }
   ),
   H(

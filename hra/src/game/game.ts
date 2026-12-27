@@ -3390,6 +3390,7 @@ export class Game {
     tikPodz(this as any, dt);
     this.tikVlak(dt);
     nadrazi(this, dt);
+    if (this.me) this.vozy?.krok(dt, this.me.x, this.me.z);
     tikObdobi(this, dt);
     tikSlidy(this as any, dt);
     tikLidi(this, dt);

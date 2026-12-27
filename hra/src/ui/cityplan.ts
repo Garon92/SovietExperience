@@ -143,6 +143,34 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
     OB.push([p[0] - w, p[1] - 13, p[0] + w, p[1] + 4]);
     txt(t, p[0], p[1], col, f);
   };
+  /** Koleje s pražci a nástupiště: podle nich se pozná, kudy a kam jezdí vlak. */
+  const koleje = () => {
+    const T = C.trat;
+    if (!T) return;
+    const cara = (n: number, a: number, b: number) => {
+        x.beginPath();
+        T.svisle ? (x.moveTo(n, a), x.lineTo(n, b)) : (x.moveTo(a, n), x.lineTo(b, n));
+        x.stroke();
+      },
+      kolej = (n: number, a: number, b: number) => {
+        x.strokeStyle = 'rgba(38,25,9,.8)';
+        x.lineWidth = 2.7;
+        x.setLineDash([0.55, 1.25]);
+        cara(n, a, b);
+        x.setLineDash([]);
+        x.strokeStyle = '#d9c794';
+        x.lineWidth = 0.3;
+        for (const o of [-0.75, 0.75]) cara(n + o, a, b);
+      };
+    if (!T.holo) {
+      x.fillStyle = 'rgba(214,196,148,.5)';
+      const [n0, n1] = T.nast,
+        [a0, a1] = T.an;
+      T.svisle ? x.fillRect(n0, a0, n1 - n0, a1 - a0) : x.fillRect(a0, n0, a1 - a0, n1 - n0);
+      kolej(T.od, ...T.ao);
+    }
+    kolej(T.hl, ...T.a);
+  };
   /** Volné pozemky; na vybraném stojí dům, jak bude vypadat. */
   let nadP = -1;
   const pozemky = (Q: (a: number, b: number, h?: number) => [number, number]) =>
@@ -235,6 +263,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
       x.globalAlpha = 0.9;
       x.drawImage(plan, 0, 0, C.w, C.h);
       x.globalAlpha = 1;
+      koleje();
       x.strokeStyle = 'rgba(40,26,8,.85)';
       x.lineWidth = 0.5;
       x.strokeRect(0, 0, C.w, C.h);

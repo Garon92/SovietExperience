@@ -5,6 +5,7 @@ import type { P2 } from './level';
 import { GB } from '../render/geo';
 import { rng, hash } from '../core/rng';
 import { AUTA3D, DEF_AUTA } from './auta3d';
+import { makeActor } from '../render/actors';
 import { vTrati } from './trat-mesta';
 import { poKoleji } from '../data/auta';
 import { ROZTEC, soupravaZa } from './vagony3d';
@@ -26,6 +27,7 @@ export interface Stani extends Vuz {
   /** obsazené dlaždice */ cs: number[];
   /** nízké: přes něj je vidět a dá se střílet */ lo: 0 | 1;
   mesh: THREE.Mesh;
+  /** sobi zapřažení vpředu */ sob?: ReturnType<typeof makeActor>[];
   /** kolik metrů vagonů stojí za ním */ zad?: number;
   /** dlaždice pod vagony, jsou i mezi obsazenými */ csv?: number[];
   k: string;
@@ -122,6 +124,7 @@ export class Vozy {
       if (s) {
         s.mesh.removeFromParent();
         s.mesh.geometry.dispose();
+        s.sob?.forEach(q => (q as any).dispose?.());
       } else {
         const A = (
             poKoleji(v.t)
@@ -208,11 +211,28 @@ export class Vozy {
       m.rotation.y = p!.ry;
       m.castShadow = m.receiveShadow = true;
       this.root.add(m);
-      this.L.set(v.id, { ...v, x: p!.x, z: p!.z, ry: p!.ry, cs, lo, mesh: m, k, zad, csv: vagC });
+      const sob = v.t === 'sobi' ? this.sobi(m) : undefined;
+      this.L.set(v.id, { ...v, x: p!.x, z: p!.z, ry: p!.ry, cs, lo, mesh: m, k, zad, csv: vagC, sob });
       zmena = true;
     }
     if (zmena) this.lana();
     return zmena;
+  }
+  /** Dva sobi před saněmi: stojí a čekají. */
+  private sobi(m: THREE.Mesh) {
+    return [-0.52, 0.52].map((z, i) => {
+      const q = makeActor({ kind: 'jelen', seed: 7 + i } as any);
+      q.root.position.set(1.5 + i * 0.12, 0, z);
+      q.root.rotation.y = Math.PI / 2;
+      q.play('idle', { speed: 0.9 + i * 0.12 });
+      q.update(i * 1.7);
+      m.add(q.root);
+      return q;
+    });
+  }
+  /** Sobi dýchají, jen když jsou hráči na dohled. */
+  krok(dt: number, x: number, z: number) {
+    for (const s of this.L.values()) if (s.sob && Math.hypot(s.x - x, s.z - z) < 34) for (const q of s.sob) q.update(dt);
   }
   private lano?: THREE.Mesh;
   /** Provaz mezi autem a vrakem, který potáhne. Leží na zemi, ať je vidět, že k sobě patří. */

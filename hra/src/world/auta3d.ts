@@ -101,6 +101,7 @@ import {
   type Stav
 } from './auta-dily';
 import { DEF_TRATNI, TRATNI3D, SVETLA_TRATNI } from './auta-trat';
+import { KRAJOVE } from './props-kraje';
 export type { AutoOpt } from './auta-dily';
 
 // ═════════════ vozidla ═════════════
@@ -3162,6 +3163,7 @@ function an2(g: GB, r: Rng, o: AutoOpt) {
 export const DEF_AUTA: Record<string, PropDef> = {
   kolo: { w: 2, d: 1, h: 1.2, solid: true, cs: 'Kolo' },
   sane: { w: 3, d: 1, h: 1.1, solid: true, cs: 'Psí sáně' },
+  sobi: { w: 6, d: 2, h: 1.2, solid: true, cs: 'Sobí sáně' },
   ural: { w: 3, d: 2, h: 1.2, solid: true, cs: 'Ural se sajdkárou' },
   ziguli: { w: 5, d: 2, h: 1.6, solid: true, cs: 'Žiguli' },
   uaz: { w: 5, d: 2, h: 2.2, solid: true, cs: 'Bochánek' },
@@ -3174,6 +3176,8 @@ export const DEF_AUTA: Record<string, PropDef> = {
 export const AUTA3D: Record<string, (g: GB, r: Rng, o: AutoOpt) => void> = {
   kolo: kolo_,
   sane,
+  // lehké vysoké saně z tundry; vepředu zbývá místo pro soby
+  sobi: (g, r) => void g.at(-1.4, 0, 0, g => (KRAJOVE as any).sobi_sane(g, r)),
   ural,
   ziguli,
   uaz,
@@ -3186,6 +3190,7 @@ export const AUTA3D: Record<string, (g: GB, r: Rng, o: AutoOpt) => void> = {
 export const SVETLA_AUTA: Partial<Record<string, Svetlo & { x?: number }>> = {
   kolo: { color: 0xffcf8a, int: 2.5, dist: 5, y: 0.9, x: 1.5 },
   sane: { color: 0xffb35a, int: 3, dist: 5, y: 1.1, x: -1.5, flicker: 0.4 },
+  sobi: { color: 0xffb35a, int: 3, dist: 5, y: 1.1, x: -2.4, flicker: 0.4 },
   ural: { color: 0xffcf8a, int: 4, dist: 7, y: 1, x: 2.4, z: -0.4 },
   ziguli: { color: 0xffcf8a, int: 5, dist: 8, y: 1.1, x: 3.4 },
   uaz: { color: 0xffcf8a, int: 6, dist: 9, y: 1.3, x: 3.5 },

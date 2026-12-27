@@ -285,7 +285,7 @@ export const jeSpoj = (a?: Auto | null) => a?.t === 'spoj';
 /** Jízdenka pro hráče a partu. Kde se platí věcmi, vozí zadarmo. */
 export const jizdne = (km: number) => (smena() ? 0 : Math.max(1, Math.round(km * 0.045 * (1 + S.parta.length))));
 /** Co se do osobního vlaku vejde s sebou: kolo, sáně a ruční drezína. */
-export const doVagonu = () => autaTu().filter(a => ['kolo', 'sane', 'drezina'].includes(a.t));
+export const doVagonu = () => autaTu().filter(a => ['kolo', 'sane', 'sobi', 'drezina'].includes(a.t));
 
 const KM = AUT.spoj.km / 1440,
   STOJI = 34;

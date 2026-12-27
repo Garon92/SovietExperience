@@ -1021,25 +1021,27 @@ export class YardView {
                   ? m.pri[0][0]
                   : Y.rec(m)?.out,
         chyba = m.hp <= 0 || !!m.po,
-        /** stojí na povel: lem má barvu signálu a nebliká */ off = r.st === 'vypnuto' && !chyba,
+        /** stojí na povel: lem má barvu signálu a nebliká */ off = r.us === 'vypnuto' && !chyba,
+        /** pracuje s přestávkami: žlutý klidný lem, nic neposkakuje */ kl = r.uv && !chyba,
         // lem cedulky: žádný, když jede; rudý, když něco chybí; žlutý, když nemá kam dávat
-        c = chyba || r.st === 'ceka' || r.st === 'vyber' ? 0xe8502f : r.st === 'plno' ? 0xe9ab33 : 0,
-        h = Math.min(STROJE[m.k as StrojKind].h * 0.55 + 0.35, 2.1) + (c ? 0.2 : 0),
-        s = (w > 1 ? 0.92 : 0.6) * (c ? 1.25 : 1);
-      if (!i && !(r.st === 'ceka' && r.miss) && !chyba) continue;
+        c = chyba || (!kl && (r.us === 'ceka' || r.us === 'vyber')) ? 0xe8502f : r.us === 'plno' || kl ? 0xe9ab33 : 0,
+        vel = c && !kl,
+        h = Math.min(STROJE[m.k as StrojKind].h * 0.55 + 0.35, 2.1) + (vel ? 0.2 : 0),
+        s = (w > 1 ? 0.92 : 0.6) * (vel ? 1.25 : 1);
+      if (!i && !(r.us === 'ceka' && r.um) && !chyba) continue;
       if (off) {
         const q = m.kdy?.p.find(q => q.k === 's');
         if (i) cedule(i, x, h, z, s, q ? SIGNALY[q.s || 0].hex : 0x8d9aa2, true);
         continue;
       }
       // vedlejší produkt nemá kam: ukáže se on, ne to, co se dělá
-      if (r.st === 'plno' && r.miss) {
-        cedule(r.miss, x, h, z, s, c);
+      if (r.us === 'plno' && r.um) {
+        cedule(r.um, x, h, z, s, c, kl);
         continue;
       }
-      if (i) cedule(i, x, h, z, s, c);
+      if (i) cedule(i, x, h, z, s, c, kl);
       // chybějící surovina menší vedle
-      if (r.st === 'ceka' && r.miss) cedule(r.miss, x + (i ? 0.5 : 0), h + (i ? 0.12 : 0), z - (i ? 0.5 : 0), i ? s * 0.66 : s, 0xe8502f);
+      if (r.us === 'ceka' && r.um) cedule(r.um, x + (i ? 0.5 : 0), h + (i ? 0.12 : 0), z - (i ? 0.5 : 0), i ? s * 0.66 : s, c || 0xe8502f, kl);
     }
     p.count = a;
     ic.count = b;

@@ -44,7 +44,7 @@ import { cvic } from './vyvoj';
 import { mn } from '../core/rod';
 import { kamNovy, kolikParty, ulehl } from './parta';
 import { zapis } from './denik';
-import { AUT } from '../data/auta';
+import { AUT, naSkluz } from '../data/auta';
 import { maDomov, domov, jeOsada } from './svet';
 import { Auto, autaTu, vejde } from './obchod';
 import { novaIdA } from './doprava';
@@ -70,7 +70,7 @@ let CESTA: { auto: Auto | null; cs: string; ic: string; kam: string; den: number
 export const naCeste = (c: typeof CESTA) => void (CESTA = c);
 export const cim = () =>
   !CESTA ? 'pesky' : CESTA.auto ? AUT[CESTA.auto.t].kudy : /vlak/i.test(CESTA.cs) || CESTA.ic === 'train' ? 'koleje' : 'pesky';
-const motor = () => !!CESTA?.auto && !['kolo', 'sane', 'drezina'].includes(CESTA.auto.t);
+const motor = () => !!CESTA?.auto && !['kolo', 'sane', 'sobi', 'drezina'].includes(CESTA.auto.t);
 /** Kam hráč při příhodě dosáhne: venku a v cizím bytě jen do batohu, na cestě a u hlasu i do auta, doma i do skladu. */
 const dosah = (kde: Kde | undefined, G?: Hra): St[][] =>
   kde === 'ulice' || kde === 'dum' || kde === 'vytah' || (kde === 'noc' && !!G && !G.isHome())
@@ -491,12 +491,14 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     }
   }
   if (f.auto) {
-    const a: Auto = { id: novaIdA(), t: f.auto, kde: S.city, st: 52, nak: [], up: [] };
+    // sáně bez sněhu od hlasu nedojedou: dovezou je hráči domů, ať je nehledá za městem
+    const domu = naSkluz(f.auto) && jeMale(S.city) && S.cities[domov()] ? domov() : S.city,
+      a: Auto = { id: novaIdA(), t: f.auto, kde: domu, st: f.auto === 'sobi' ? 90 : 52, nak: [], up: [] };
     if (AUT[f.auto].pali?.[0] === 'kanystr') a.nad = 0.5;
     ((S.auta ||= []) as Auto[]).push(a);
     stat('auta');
-    zapis(AUT[f.auto].ic, `${AUT[f.auto].cs} je tvoje. ${misto(S.city)!.cs}`);
-    pozn.push(`${AUT[f.auto].cs} je tvoje`);
+    zapis(AUT[f.auto].ic, `${AUT[f.auto].cs}: máš. ${misto(domu)!.cs}`);
+    pozn.push(domu === S.city ? `Máš: ${AUT[f.auto].cs}` : `Máš: ${AUT[f.auto].cs}. Stojí u tebe před domem, na mapě je vybereš, až bude sníh`);
     G.vozySem();
   }
   if (f.objev && !zna(f.objev)) {

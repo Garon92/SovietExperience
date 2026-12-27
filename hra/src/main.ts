@@ -137,7 +137,7 @@ import { dojdi } from './game/misto';
 import { prestup, dorazil, nove } from './game/cestuj';
 import * as PRAV from './game/pravidla';
 import { okolo, pouzijVenku } from './game/venku';
-import { kmM } from './game/doprava';
+import { kmM, srovnejSane } from './game/doprava';
 import { naladaVenku, mokro } from './game/nebe';
 import { OBYCSS } from './ui/obyvatele';
 import { SILCSS } from './ui/silueta';
@@ -764,6 +764,7 @@ async function start(t: HTMLElement, neu: boolean) {
     t.remove();
     G.view?.dispose();
     (G as any).view = undefined;
+    if (!neu) srovnejSane();
     G.load(neu);
     // zavřelo se to uprostřed stěhování: co bylo na cestě, se vyloží teď
     if (S.steh) steh.vyloz(G);

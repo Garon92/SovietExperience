@@ -8,7 +8,7 @@ import { htmlKdy, klikRizeni, slovyR, type Rozklik } from './rizeni';
 import { VYZKUM, UZEL, VETVE, STAVBY, HALA, VYKRESY, Uzel } from '../data/vyroba';
 import { barvy, cil, davek, hotovoD, maVyz, otevreny, stupenN, vyndej, zacni, zarad, cekaVec } from '../game/vyzkum';
 import { skl } from '../game/yard';
-import { ic, im, por, obr, dni, coChybi, prekresli } from './kit';
+import { ic, im, por, obr, coChybi, prekresli } from './kit';
 import { mn } from '../core/rod';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
@@ -16,9 +16,9 @@ import { thumbs } from '../world/yardview';
 import * as tov from '../game/tovarna';
 export const TOVCSS = `
 .vz{width:min(1340px,calc(100vw - 50px));display:flex;flex-direction:column;gap:9px}.vz .hl{display:flex;gap:14px;align-items:center}.vz .hl small{font:15px 'PT Mono';color:var(--t2);margin:0 54px 0 auto}.vz .zas{display:flex;gap:4px;margin-left:10px}.vz .zas span{display:flex;align-items:center;gap:3px;font:15px 'PT Sans Narrow';font-weight:700;color:var(--t1);padding:0 9px 0 3px;height:30px;border-radius:3px;background:var(--p2);box-shadow:inset 0 0 0 1px var(--l2)}.vz .zas .im{width:28px;height:28px}.vz .zas .no{color:var(--t3)}.vz .zas .no .im{opacity:.5}
-.vz .ted{display:flex;align-items:center;gap:14px;padding:9px 14px;border-radius:4px;background:var(--kar);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);min-height:74px}.vz .ted>i{width:62px;height:56px;flex:none;background:center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:40px;color:var(--t2)}.vz .ted>div:nth-child(2){flex:1;min-width:150px}.vz .ted b{font:19px 'Russo One';font-weight:400}.vz .ted p{margin:1px 0 5px;font:15px 'PT Sans Narrow';color:var(--t2)}.vz .vbar{height:10px;border-radius:5px;background:var(--p1);box-shadow:inset 0 0 0 1px var(--l2);overflow:hidden}.vz .vbar i{display:block;height:100%;background:linear-gradient(90deg,#9a7a28,#ffd062)}.vz .cis{display:flex;flex-direction:column;gap:3px;font:15px 'PT Mono';white-space:nowrap}.vz .cis .no{color:var(--zle)}.vz .ted .bar{display:flex;gap:7px;background:none;box-shadow:none}.vz .ted .c1{color:var(--t1);display:flex;align-items:center;font:16px 'Russo One'}.vz .ted .c1.no{color:var(--zle)}.vz .ted .c1 .im{width:36px;height:36px}.vz .ted .bt .im{width:28px;height:28px;margin:-6px 0}.vz .fr{min-width:34px;height:34px;border-radius:17px;background:#6b4a1c;box-shadow:inset 0 0 0 1px #e0b64c;font:16px/34px 'Russo One';text-align:center;cursor:help}
+.vz .ted{display:flex;align-items:center;gap:14px;padding:9px 14px;border-radius:4px;background:var(--kar);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);min-height:74px}.vz .ted>i{width:62px;height:56px;flex:none;background:center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:40px;color:var(--t2)}.vz .ted>div:nth-child(2){flex:1;min-width:150px}.vz .ted b{font:19px 'Russo One';font-weight:400}.vz .ted p{margin:1px 0 5px;font:15px 'PT Sans Narrow';color:var(--t2)}.vz .vbar{height:10px;border-radius:5px;background:var(--p1);box-shadow:inset 0 0 0 1px var(--l2);overflow:hidden}.vz .vbar i{display:block;height:100%;background:linear-gradient(90deg,#9a7a28,#ffd062)}.vz .cis{display:flex;flex-direction:column;gap:3px;font:15px 'PT Mono';white-space:nowrap}.vz .cis .no{color:var(--zle)}.vz .ted .bar{display:flex;gap:7px;background:none;box-shadow:none}.vz .ted .c1{color:var(--t1);display:flex;align-items:center;font:16px 'Russo One'}.vz .ted .c1.no{color:var(--zle)}.vz .ted .c1 .im{width:36px;height:36px}.vz .ted .bt .im{width:28px;height:28px;margin:-6px 0}.vz .vfr{display:grid;justify-items:center;gap:3px;font:14px 'PT Sans Narrow';color:var(--t2);white-space:nowrap;cursor:help}.vz .vfr b{min-width:30px;height:30px;border-radius:15px;background:#6b4a1c;box-shadow:inset 0 0 0 1px #e0b64c;color:var(--t1);font:16px/30px 'Russo One';font-weight:400;text-align:center}
 .vz .vs{position:relative;display:grid;grid-template-columns:96px repeat(8,1fr);gap:9px 15px;padding:12px;border-radius:4px;background:radial-gradient(circle at 60% 20%,var(--p4),var(--p2) 80%);box-shadow:inset 0 0 0 1px var(--l2);max-height:calc(100vh - 262px);overflow:auto}
-.vz .vs svg.spj{position:absolute;inset:0;pointer-events:none;overflow:visible}.vz .rd{display:flex;align-items:center;gap:6px;font:15px 'Russo One';color:var(--t2)}.vz .rd svg{font-size:23px;flex:none}
+.vz .vs svg.spj{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}.vz .rd{display:flex;align-items:center;gap:6px;font:15px 'Russo One';color:var(--t2)}.vz .rd svg{font-size:23px;flex:none}
 .vz .uz{position:relative;z-index:1;height:74px;border-radius:4px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);cursor:pointer;padding:5px 6px 4px;overflow:hidden;min-width:0}.vz .uz b{display:block;font:13px 'Russo One';font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}.vz .uz .dl{display:flex;align-items:center;gap:4px;height:48px;margin-top:1px}.vz .uz .dl>i{width:50px;height:50px;flex:none;background:center/contain no-repeat;display:flex;align-items:center;justify-content:center;color:var(--t2);font-size:31px}
 .vz .uz .ce{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font:16px 'PT Sans Narrow';font-weight:700;min-width:0}.vz .uz .ce u{text-decoration:none;line-height:1}.vz .uz .ce span{display:flex;gap:2px}.vz .uz .ce span i{width:9px;height:13px;border-radius:2px;box-shadow:inset 0 0 0 1px #ffffff59,0 1px 2px #0008}.vz .uz .ce svg{font-size:24px;color:var(--dobre)}.vz .uz em{position:absolute;right:4px;top:22px;min-width:20px;height:20px;border-radius:10px;background:#4d6b2a;font:13px/20px 'Russo One';font-style:normal;text-align:center}.vz .uz em.po{background:#8a5a1c}.vz .uz s{position:absolute;left:0;bottom:0;height:4px;background:#ffd062}
 .vz .uz.za{opacity:.62;filter:saturate(.35)}.vz .uz.ma{background:linear-gradient(#48522e,var(--p4));box-shadow:inset 0 0 0 1px #8ea04f;cursor:default}.vz .uz.fr{box-shadow:inset 0 0 0 2px #a9773a}.vz .uz.ot{box-shadow:inset 0 0 0 1px var(--l1)}.vz .uz.jd{box-shadow:inset 0 0 0 2px #e0b64c,0 0 18px #e0a83c55;animation:vzp 1.9s ease-in-out infinite}.vz .uz:hover{filter:brightness(1.18)}
@@ -77,13 +77,13 @@ export function vyzkumOkno(ui: Ui, kam = '') {
       h = hotovoD(u),
       v = Y ? Y.zaMin(300).v : 0,
       F = S.vyzF || [];
-    return `<div class="ted">${ikona(u)}<div><b>${u.cs}${u.nek ? ' ' + (stupenN(u.id) + 1) : ''}</b><p>${velke(u.h)}.</p><div class="vbar"><i style="width:${Math.min(100, (h / n) * 100)}%"></i></div></div><div class="cis"><span ${T('Hotovo', 'Dávka je po jednom výkresu od každé barvy.')}>${Math.floor(h)} z ${n}</span><span class="${v ? '' : 'no'}" ${T('Tempo', 'Víc ústavů, moduly a rozhlas výzkum zrychlí.', [['ústavů tady', String(ust)]])}>${v ? `${v.toFixed(1).replace('.', ',')} za min · ${zbyva((n - h) / v)}` : ust ? 'stojí, chybí výkresy' : 'chybí Ústav'}</span></div><div class="bar">${barvy(
+    return `<div class="ted">${ikona(u)}<div><b>${u.cs}${u.nek ? ' ' + (stupenN(u.id) + 1) : ''}</b><p>${velke(u.h)}.</p><div class="vbar"><i style="width:${Math.min(100, (h / n) * 100)}%"></i></div></div><div class="cis"><span ${T('Hotovo', 'Dávka je po jednom výkresu od každé barvy.')}>${Math.floor(h)} z ${n}</span><span class="${v ? '' : 'no'}" ${T('Tempo', 'Víc ústavů, moduly a rozhlas výzkum zrychlí. Minuty jsou skutečné, ne herní.', [['ústavů tady', String(ust)]])}>${v ? `${v.toFixed(1).replace('.', ',')} za min · ${zbyva((n - h) / v)}` : ust ? 'stojí, chybí výkresy' : 'chybí Ústav'}</span></div><div class="bar">${barvy(
       u
     )
       .map(i => `<span class="c1 ${skl(i) ? '' : 'no'}" ${T(it(i).cs, odkud(i), [['v zásobách', String(skl(i))]])}>${im(i)}${skl(i)}</span>`)
       .join(
         ''
-      )}</div>${barvy(u).includes('v_cerv') ? rucne : ''}${F.length ? `<div class="fr" ${T('Fronta', F.map(x => UZEL[x].cs).join(', ') + '.')}>+${F.length}</div>` : ''}</div>`;
+      )}</div>${barvy(u).includes('v_cerv') ? rucne : ''}${F.length ? `<div class="vfr" ${T('Fronta', 'Zkoumá se samo, jedno po druhém: ' + F.map(x => UZEL[x].cs).join(', ') + '.', [], 'Klik na kartu s číslem ji vyndá.')}>ve frontě<b>${F.length}</b></div>` : ''}</div>`;
   };
   const kresli = () => {
     const L = VYZKUM.filter(u => !u.nek),
@@ -170,8 +170,9 @@ export function vyzkumOkno(ui: Ui, kam = '') {
           o += `<path d="M${a.x} ${y0}C${a.x} ${m},${c.x} ${y0},${c.x} ${y1}" ${st}/>`;
         }
       }
-    sv.setAttribute('width', String(vs.scrollWidth));
-    sv.setAttribute('height', String(vs.scrollHeight));
+    // čáry smějí přetékat, samotný obrázek ale nesmí mřížku roztáhnout, jinak vyskočí posuvník
+    sv.setAttribute('width', '1');
+    sv.setAttribute('height', '1');
     sv.innerHTML = o;
   };
   kresli();
@@ -198,17 +199,29 @@ export function vyzkumOkno(ui: Ui, kam = '') {
       u = id && UZEL[id];
     if (!u || (maVyz(id) && !u.nek)) return;
     if (cekaVec(id)) {
-      ui.toast('Tohle je potřeba přivézt: ' + KRAJ[id.slice(2)].cs, 'map', 0);
+      ui.toast(`Do fronty to nejde. Odemkne se, až přivezeš věc, která je jen ${KRAJ[id.slice(2)].v}`, 'map', 0);
       return audio.sfx('click');
     }
     nove = id;
     if (cil() === u || S.vyzF?.includes(id)) {
+      const byl = S.vyzF?.includes(id);
       vyndej(id);
+      ui.toast(`${byl ? 'Z fronty pryč' : 'Už se nezkoumá'}: ${u.cs}`, 'vyzkum', 0);
       nove = '';
-    } else if (ev.shiftKey && otevreny(u)) zacni(id);
-    else {
+    } else if (ev.shiftKey && otevreny(u)) {
+      zacni(id);
+      ui.toast(`Zkoumá se: ${u.cs}`, 'vyzkum', 1);
+    } else {
       const n = zarad(id);
-      if (n > 1) ui.toast(`Ve frontě přibylo ${n} výzkumů`, 'vyzkum', 1);
+      const f = (S.vyzF || []).indexOf(id) + 1;
+      if (n)
+        ui.toast(
+          !f
+            ? `Zkoumá se: ${u.cs}`
+            : `Do fronty: ${u.cs}, ${f}. v pořadí${n > 1 ? `. S ním i ${mn(n - 1, 'výzkum', 'výzkumy', 'výzkumů')}, bez kterých to nejde` : ''}`,
+          'vyzkum',
+          1
+        );
     }
     audio.sfx('click');
     if (G.yard) G.yard.znovu = true;
@@ -218,8 +231,8 @@ export function vyzkumOkno(ui: Ui, kam = '') {
     G.checkGoals();
   });
 }
-/** Hodiny do konce, česky a zaokrouhleně: minuta na dvoře je hodina ve hře. */
-const zbyva = (h: number) => (h < 1 ? 'do hodiny' : h < 48 ? `asi ${Math.round(h)} h` : 'asi ' + dni(Math.round(h / 24)));
+/** Minuty do konce, stejné jako v „za min“ vedle: skutečné, když hráč stojí na dvoře. */
+const zbyva = (m: number) => (m < 1 ? 'do minuty' : m < 90 ? `asi ${Math.round(m)} min` : `asi ${Math.round(m / 60)} h`);
 /** Kdo který výkres kreslí. */
 const odkud = (i: string) => {
   const r = STAVBY.kreslirna!.recs!.find(q => q.out === i);

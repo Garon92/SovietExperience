@@ -159,6 +159,12 @@ export interface Kybl {
   d: number;
 }
 export const KYBL = 10;
+/** Za kolik sekund se průměruje vytížení stroje. */
+const PRUMER = 30;
+/** Stavy, které netrvají jen mezi dvěma várkami. */
+/** Bez receptů, ale taky jen podávají: výdej, výhybka, překladiště. Ostatní bez receptů (sloup, sklad, věž) mění stav doopravdy. */
+const TECE = new Set<string>(['vydej', 'vyhybka', 'prekladiste']);
+const HNED = new Set<Stav>(['rozbity', 'porucha', 'vypnuto', 'vyber', 'zima']);
 const kybl = (): Kybl => ({ t: 0, m: {}, u: {}, s: {}, v: 0, kw: 0, kn: 0, d: 0 });
 /** Co si stroj pamatuje jen za běhu. */
 /** Kolik kusů jedné věci se vejde do bedny u stroje. */
@@ -180,7 +186,15 @@ interface Rt {
   /** rozhlasy v dosahu a kolik zrovna přidávají */ rb: Mach[];
   b: number;
   /** stálý násobek rychlosti: stupeň, moduly, výzkum, ložisko */ k: number;
-  /** jak moc je vytížený, 0 až 1 */ use: number;
+  /** jakou část času pracuje, 0 až 1: průměr za poslední půlminutu, u nového stroje za dobu, co stojí */ use: number;
+  /** z čeho se to počítá: kolik sekund z každých pěti pracoval, naposled rozdělaných pět */ ko: number[];
+  kt: number;
+  /** kolik sekund v kuse nepracuje */ sto: number;
+  /** jakou část času stál a proč: 'ceka:uhli' → 0,3 */ du: Record<string, number>;
+  /** Co se o stroji ukazuje. Mezi dvěma várkami každý na chvíli zaváhá, a to nikoho nezajímá: tady je jen to, co trvá. */
+  us: Stav;
+  um: string;
+  /** pracuje, ale s přestávkami; us a um pak říkají, na co čeká */ uv: boolean;
   /** čidla říkají, že teď běžet nemá */ vyp?: boolean;
   /** co se před strojem vyhazuje, protože to nemá kam jít, a ještě kolik sekund se o tom mluví */ vyh?: [string, number];
   /** vozovna: vozíky, koho obslouží, kudy se kam jede */ vz?: Vuz[];
@@ -638,6 +652,13 @@ export class Yard {
         b: 0,
         k: 1,
         use: o?.use || 0,
+        ko: o?.ko || [0],
+        kt: o?.kt || 0,
+        sto: o?.sto || 0,
+        du: o?.du || {},
+        us: o?.us || 'jede',
+        um: o?.um || '',
+        uv: o?.uv || false,
         vyp: o?.vyp,
         vz: o?.vz
       };
@@ -1486,13 +1507,13 @@ export class Yard {
       kn += n.need;
     }
     if (this.trub.length) this.tece();
-    const u = Math.min(1, dt / 15);
     for (const m of y.m) {
       const r = this.rt.get(m)!;
       if (r.rb.length) this.pisne(r);
       this.work(m, r, dt, speed);
       const jede = r.st === 'jede';
-      r.use += ((jede ? 1 : 0) - r.use) * u;
+      // plný pás za výdejem je v pořádku, tak to má být
+      this.prumer(m, r, jede || (m.k === 'vydej' && r.st === 'plno'), dt);
       if (jede && this.def(m.k).kour) d += this.dym(m);
     }
     if (this.c.haly) this.haly(dt, speed);
@@ -1609,6 +1630,74 @@ export class Yard {
     for (const n of this.nx.values()) if (n === m) return true;
     for (const [o, r] of this.rt) if (o !== m && r.outs.includes(m)) return true;
     return false;
+  }
+  /** Z okamžitého stavu udělá klidný: průměrné vytížení, nejčastější důvod stání a co se má ukázat. */
+  private prumer(m: Mach, r: Rt, jede: boolean, dt: number) {
+    const K = r.ko;
+    if (r.kt >= PRUMER / 6) {
+      K.push(0);
+      if (K.length > 7) K.shift();
+      r.kt = 0;
+    }
+    r.kt += dt;
+    if (jede) K[K.length - 1] += dt;
+    let ok = 0;
+    for (const q of K) ok += q;
+    const vek = ((K.length - 1) * PRUMER) / 6 + r.kt,
+      u = Math.min(1, dt / Math.min(PRUMER / 2, vek));
+    r.use = Math.min(1, ok / vek);
+    r.sto = jede ? 0 : r.sto + dt;
+    let d = '',
+      n = 0;
+    for (const k in r.du) {
+      const q = (r.du[k] -= r.du[k] * u);
+      if (q < 0.004) delete r.du[k];
+    }
+    if (!jede) {
+      const k = r.st + ':' + r.miss;
+      r.du[k] = (r.du[k] || 0) + u;
+    }
+    // co se nemění po várkách, platí hned
+    if (jede && r.st !== 'jede') return this.ukaz(r, 'jede', '', false);
+    if (HNED.has(r.st) || (!this.def(m.k).recs && !TECE.has(m.k))) return this.ukaz(r, r.st, r.miss, false);
+    const stal = r.us !== 'jede' && !r.uv;
+    if (!jede && (r.use < 0.1 || r.sto > 20)) return this.ukaz(r, r.st, r.miss, false);
+    if (stal && r.use < 0.2 && vek >= PRUMER) return;
+    if (r.use > (r.uv ? 0.92 : 0.8)) return this.ukaz(r, 'jede', '', false);
+    for (const k in r.du) {
+      // ukázaný důvod se drží, dokud ho jiný jasně nepřeroste
+      const q = r.du[k] * (r.uv && k === r.us + ':' + r.um ? 1.4 : 1);
+      if (q > n) ((n = q), (d = k));
+    }
+    if (!d) return this.ukaz(r, 'jede', '', false);
+    const j = d.indexOf(':');
+    this.ukaz(r, d.slice(0, j) as Stav, d.slice(j + 1), true);
+  }
+  private ukaz(r: Rt, s: Stav, miss: string, uv: boolean) {
+    r.us = s;
+    r.um = miss;
+    r.uv = uv;
+  }
+  /** Kolik kusů za minutu stroj dá, když má z čeho a kam. lide = násobek od lidí na dvoře. */
+  naplno(m: Mach, lide = 1): number {
+    const r = this.rt.get(m),
+      R = this.rec(m);
+    if (!r || !R?.out) return 0;
+    const kom = !!r.kom && this.rt.get(r.kom)?.us === 'jede',
+      sat = this.def(m.k).kw ? this.satM(m) : 1,
+      // kombajn, podzim a hnojivo přidají kus na várku, stejně jako při práci
+      n = R.n + (m.k === 'pole' && this.env.obd === 3 ? 1 : 0) + (kom ? 1 : 0) + ((m.hn || 0) > 0 ? 0.5 : 0);
+    return (
+      (60 / R.t) *
+      n *
+      (1 + this.navic(m)) *
+      lide *
+      r.k *
+      (1 + r.b) *
+      (kom ? KOMBAJN.t : 1) *
+      (m.obl && um('mecTrikrat') ? 3 : 1) *
+      (RUCNE + (1 - RUCNE) * sat)
+    );
   }
   private set(r: Rt, s: Stav, miss = '') {
     if (r.st !== s) {

@@ -12,6 +12,8 @@ import { fotak } from '../world/yardview';
 import { ITEMS } from '../data/items';
 import { JMENA_K, KAT_K, KRAMY, LIDE_K } from '../data/kram';
 import * as K from '../game/kram';
+import { DRUHY_V, druhyV, jeDruh, poradiD, type DruhV } from '../data/druhy';
+import { filtrHtml } from './vyber';
 import * as P from '../game/pult';
 import { cz } from '../game/obchod';
 import { naCo, platny } from '../game/domov';
@@ -24,7 +26,7 @@ const G0 = (ui: Ui) => ui.G as unknown as Hra,
   rub = (v: number) => cz(v) + ' ₽';
 type Tab = 'regaly' | 'kniha' | 'stit';
 let tab: Tab = 'regaly',
-  filtr = '';
+  filtr: DruhV | '' = '';
 
 // ——— obrázek krámu ———
 const FOTO: Record<string, string> = {};
@@ -48,6 +50,7 @@ const PLNY = 'jidlo,leky,odev,cennost,nastroj,material,zbran,naboje,jidlo,odev,c
 export function kramOkno(ui: Ui, t0?: Tab) {
   const G = G0(ui);
   if (t0) tab = t0;
+  filtr = '';
   const w = ui.win('kram', '<div class="kxo"></div>'),
     e = w.querySelector('.kxo') as HTMLElement;
   /** Odkud se bere a kam se vrací zboží. */
@@ -91,21 +94,22 @@ export function kramOkno(ui: Ui, t0?: Tab) {
       <button class="ib" data-z="${i}" ${T('Vrátit do skladu', 'Celou hromádku. Pravé tlačítko po kusech.')}>${ic('zpet')}</button></div>`;
   };
   const regaly = (k: K.Kram) => {
-    const kat = KAT_K.filter(([c]) => k.Z.some(s => it(s).cat === c)),
+    const kat = DRUHY_V.filter(([c]) => k.Z.some(s => druhyV(s.i)[0] === c)),
       cast = kat
         .map(([c, cs, i]) => {
-          const x = k.c[c] ?? 1;
-          return `<div class="kxg"><h4>${ic(i)}${cs}<span class="kxc m"><button data-g="-:${c}" ${T('Zlevnit celý regál', '')}>−</button><em ${T('Ceny celého regálu', 'Kde máš cenu nastavenou zvlášť, tam zůstane.')}>×${x.toFixed(2).replace('.', ',')}</em><button data-g="+:${c}" ${T('Zdražit celý regál', '')}>+</button></span></h4>${k.Z.map((s, i) => (it(s).cat === c ? radek(k, s, i) : '')).join('')}</div>`;
+          const x = K.kratD(k, c);
+          return `<div class="kxg"><h4>${ic(i)}${cs}<span class="kxc m"><button data-g="-:${c}" ${T('Zlevnit celý regál', '')}>−</button><em ${T('Ceny celého regálu', 'Kde máš cenu nastavenou zvlášť, tam zůstane.')}>×${x.toFixed(2).replace('.', ',')}</em><button data-g="+:${c}" ${T('Zdražit celý regál', '')}>+</button></span></h4>${k.Z.map((s, i) => (druhyV(s.i)[0] === c ? radek(k, s, i) : '')).join('')}</div>`;
         })
         .join('');
     const L = zdroje().flatMap(([Z, kde]) => Z.filter(s => K.jdeProdat(s)).map(s => ({ s, kde }))),
-      F = KAT_K.filter(([c]) => L.some(q => it(q.s).cat === c)),
-      V = L.filter(q => !filtr || it(q.s).cat === filtr).sort(
-        (a, b) => KAT_K.findIndex(q => q[0] === it(a.s).cat) - KAT_K.findIndex(q => q[0] === it(b.s).cat) || it(b.s).val - it(a.s).val
-      );
+      V = L.filter(q => jeDruh(q.s.i, filtr)).sort((a, b) => poradiD(a.s.i) - poradiD(b.s.i) || it(b.s).val - it(a.s).val);
     return `<div class="kxt"><section class="pp kxl">${cast || prazdno('crate', 'Regály jsou prázdné', 'Vpravo klikni na to, co chceš prodávat.')}</section>
       <section class="pp kxs"><h4>${ic('chest')}Vystavit na regál<span class="kxm" ${T('Volná místa', 'Každý druh zboží zabere jedno.', [['na jeden druh', KRAMY[k.l - 1].kus + ' ks']])}>${k.Z.length}/${K.DK(k).mist}</span></h4>
-      <div class="kxf">${[['', 'Vše', 'bag'], ...F].map(([c, cs, i]) => `<button class="${filtr === c ? 'on' : ''}" data-f="${c}" ${T(cs, '')}>${ic(i)}</button>`).join('')}</div>
+      ${filtrHtml(
+        L.map(q => q.s.i),
+        filtr,
+        'data-f="'
+      )}
       <div class="kxi">${V.map(q => itm(q.s, (q.kde === 'sklad' ? 's' : 'b') + (q.kde === 'sklad' ? S.store : S.inv).indexOf(q.s), K.vejdeK(k, q.s) ? '' : 'no')).join('') || '<p>Ve skladu není nic na prodej.</p>'}</div><p class="kxp">Klik vystaví všechno, pravé tlačítko po kusech.</p></section></div>`;
   };
 
@@ -177,7 +181,7 @@ export function kramOkno(ui: Ui, t0?: Tab) {
     e.querySelectorAll('.kxl,.kxi').forEach((x, i) => (x.scrollTop = sc[i] || 0));
   };
   const zmena = (c: string, d: number, k: K.Kram) => {
-    const x = clamp(Math.round(((k.c[c] ?? k.c[ITEMS[c]?.cat] ?? 1) + d) * 20) / 20, 0.5, 3);
+    const x = clamp(Math.round(((ITEMS[c] ? (k.c[c] ?? K.kratD(k, druhyV(c)[0])) : K.kratD(k, c as DruhV)) + d) * 20) / 20, 0.5, 3);
     k.c[c] = x;
   };
   const zboziZ = (t: HTMLElement): { L: St[]; s: St } | null => {
@@ -247,7 +251,7 @@ export function kramOkno(ui: Ui, t0?: Tab) {
       return draw();
     }
     if ((x = q('[data-f]'))) {
-      filtr = x.dataset.f!;
+      filtr = filtr === x.dataset.f ? '' : (x.dataset.f as DruhV);
       return draw();
     }
     if ((x = q('[data-o]')) && !x.disabled) {
@@ -474,7 +478,7 @@ export const KRAMCSS = `
 .kxg{margin-bottom:12px}.kxg h4{position:sticky;top:-10px;background:#1a1811f5;padding:6px 6px 5px;z-index:2;border-bottom:1px solid var(--l2)}
 .kxr{display:grid;grid-template-columns:46px minmax(90px,1fr) 208px 38px 38px;gap:9px;align-items:center;padding:4px;border-bottom:1px solid #7a653640}.kxr .it{width:44px;height:44px}.kxr b{font:400 16px 'PT Sans Narrow';color:var(--t1);line-height:1.1}.kxr b small{display:block;font:13px 'PT Mono';color:var(--t2)}.kxr .ib{width:36px;height:36px;font-size:19px}.kxr .ib.on{box-shadow:0 0 0 2px var(--zar)}
 .kxc{display:grid;grid-template-columns:38px 1fr 38px;gap:4px;align-items:center;margin-left:auto;width:100%}.kxc button{height:38px;border-radius:3px;background:#1d1a12e8;color:#f0dfb4;font:400 23px/1 'Russo One';cursor:pointer}.kxc button:hover{background:#3a3120}.kxc em{font:400 18px/1.05 'Russo One';text-align:center;color:var(--t1);font-style:normal;cursor:help}.kxc em small{display:block;font:12px 'PT Mono';opacity:.85}.kxc em.d{color:var(--dobre)}.kxc em.v{color:var(--zar)}.kxc em.z{color:var(--zle)}.kxc.m{width:150px}.kxc.m button{height:28px;font-size:18px}.kxc.m em{font-size:15px}
-.kxf{display:flex;flex-wrap:wrap;gap:4px}.kxf button{width:36px;height:34px;border-radius:3px;background:#1d1a12cc;color:#c9b687;font-size:19px;display:grid;place-items:center;cursor:pointer}.kxf button.on{background:var(--zar);color:#241a0a}
+
 .kxi{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px;align-content:start;scrollbar-gutter:stable}.kxi .it{cursor:pointer;width:100%}.kxi .it.no{opacity:.4}.kxi p,.kxp{font:15px 'PT Sans Narrow';color:var(--t2);margin:2px 0}.kxi p{grid-column:1/-1}
 .kxk{display:grid;grid-template-columns:1.1fr 1fr;gap:10px;min-height:0}.kxk>section{overflow:auto;border-radius:4px;padding:12px 14px}
 .kxb{height:170px;display:flex;gap:5px;align-items:end;border-bottom:1px solid var(--l2);margin:6px 0 16px}.kxb span{flex:1;height:100%;display:flex;align-items:end;cursor:help}.kxb i{width:100%;background:#8a5a24;border-radius:3px 3px 0 0;min-height:2px}.kxb i.d{background:#c9822a}.kxb span:hover i{filter:brightness(1.25)}

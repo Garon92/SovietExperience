@@ -99,8 +99,25 @@ const krajova = (Y: Ui['G']['yard'], i: string): string => {
 };
 export function stavStroje(ui: Ui, m: Mach): [string, 'ok' | 'no'] {
   const Y = ui.G.yard,
-    r = Y.rt.get(m)!,
+    r0 = Y.rt.get(m)!,
     q = Y.rec(m);
+  // pracuje s přestávkami: řekne, na kolik procent, a co ho nejčastěji zdrží
+  if (r0.uv && m.hp > 0 && !m.po) {
+    const [t] = stojiProc(ui, m, { ...r0, st: r0.us, miss: r0.um }, q),
+      p = Math.max(10, Math.min(90, Math.round(r0.use * 10) * 10));
+    return [
+      `Jede na ${p} %: ${t
+        .replace(/^Stojí: /, '')
+        .replace(/\. Doveď sem pás$/, '')
+        .replace(/^./, z => z.toLowerCase())}`,
+      'no'
+    ];
+  }
+  return stojiProc(ui, m, { ...r0, st: r0.us, miss: r0.um }, q);
+}
+type RtS = NonNullable<ReturnType<Ui['G']['yard']['rt']['get']>>;
+function stojiProc(ui: Ui, m: Mach, r: RtS, q: ReturnType<Ui['G']['yard']['rec']>): [string, 'ok' | 'no'] {
+  const Y = ui.G.yard;
   if (m.hp <= 0) return ['Rozbité', 'no'];
   if (m.po) return [POR[m.po].cs + (tov.samaSeSpravi(m) ? ', zítra pojede' : ''), 'no'];
   if (r.st === 'vypnuto') return [(m.k === 'akumulator' ? 'Drží zásobu. Čeká: ' : 'Čeká: ') + (m.kdy ? slovyR(m.kdy) : ''), 'ok'];
@@ -158,16 +175,20 @@ export function stavStroje(ui: Ui, m: Mach): [string, 'ok' | 'no'] {
   ];
 }
 /** Kolik kusů za minutu stroj dá, když má z čeho, a z čeho se to skládá. */
-export function takt(ui: Ui, m: Mach): { n: number; z: [string, string][] } {
+export function takt(
+  ui: Ui,
+  m: Mach
+): { /** naplno */ n: number; /** doopravdy, průměr za poslední půlminutu */ ted: number; z: [string, string][] } {
   const G = ui.G,
     Y = G.yard,
     r = Y.rt.get(m)!,
     q = Y.rec(m);
-  if (!q?.out) return { n: 0, z: [] };
+  if (!q?.out) return { n: 0, ted: 0, z: [] };
   const lid = G.yspeed(),
     sat = Y.def(m.k).kw ? r.sat : 1,
     zakl = (60 / q.t) * q.n,
-    z: [string, string][] = [['nový stroj', cz(zakl) + ' za min']];
+    z: [string, string][] = [['nový stroj', cz(zakl) + ' za min']],
+    n = Y.naplno(m, lid);
   if (m.lv) z.push(['vylepšení', '×' + cz(STUPNE[m.lv].k)]);
   if (m.dor) z.push(['naplno', '+' + Math.round((NAPLNO.t - 1) * 100) + ' %']);
   const mo = (m.mo || []).reduce((a, i) => a + MODULY[i].t, 0),
@@ -179,7 +200,10 @@ export function takt(ui: Ui, m: Mach): { n: number; z: [string, string][] } {
   if (r.b) z.push(['rozhlas', '+' + Math.round(r.b * 100) + ' %']);
   if (Math.abs(lid - 1) > 0.01) z.push(['lidé na dvoře', '×' + cz(lid, 2)]);
   if (Y.def(m.k).kw) z.push(['proud', Math.round(sat * 100) + ' %']);
-  return { n: zakl * lid * r.k * (1 + r.b) * (1 + nav) * (m.obl && um('mecTrikrat') ? 3 : 1) * (RUCNE + (1 - RUCNE) * sat), z };
+  if (r.kom) z.push(['kombajn', Y.rt.get(r.kom)?.us === 'jede' ? 'pomáhá' : 'stojí']);
+  z.push(['naplno', cz(n, n < 10 ? 1 : 0) + ' za min']);
+  // když stojí doopravdy, nedělá nic, i když průměr ještě dobíhá
+  return { n, ted: r.us !== 'jede' && !r.uv ? 0 : n * r.use, z };
 }
 /** Co může k výhybce přijet: podle toho se nabízí třídění. */
 function prijizdi(ui: Ui, m: Mach): string[] {
@@ -210,6 +234,12 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
   const kruh = () => G.yv.showKruh(DOSAHY[m.k] ? [cx, cz0, dosah(m)] : null);
   kruh();
   const vyb = new Vyber('data-m="fi:');
+  /** Co ve skladu je: napřed, co se už nevejde, protože kvůli tomu dvůr stojí. */
+  const veSkladu = () => {
+    const L = ORDER.filter(i => skl(i) > 0),
+      P = plne(ui);
+    return [...L.filter(i => P.includes(i)), ...L.filter(i => !P.includes(i))];
+  };
   /** Co jde vydávat: napřed co ve skladu je, za tím co dvorem prochází a zrovna došlo. */
   const naVydej = () => {
     const L = ORDER.filter(i => i === m.f || (!ITEMS[i].slot && (skl(i) > 0 || ((Y.y.made[i] || 0) > 0 && !TEKUTE.includes(i)))));
@@ -360,11 +390,16 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
             q.in
               .map(
                 ([i, n]) =>
-                  `<span class="c1 ${(m.in[i] || 0) >= n ? '' : 'no'}" ${T(it(i).cs, TEKUTE.includes(i) ? 'Teče i potrubím.' : '', [
-                    ['na jednu várku', String(n)],
-                    ['v zásobách', String(skl(i))],
-                    ...((skl(i) < n ? [['kde vzít', odkudKratce(i)]] : []) as [string, string][])
-                  ])}>${im(i)}${m.in[i] || 0}</span>`
+                  // zčervená, jen když na ni stroj opravdu čeká, ne na chvilku mezi dvěma várkami
+                  `<span class="c1 ${(r.us === 'ceka' && r.um === i) || (m.hp > 0 && (r.du['ceka:' + i] || 0) > 0.2) ? 'no' : ''}" ${T(
+                    it(i).cs,
+                    TEKUTE.includes(i) ? 'Teče i potrubím.' : '',
+                    [
+                      ['na jednu várku', String(n)],
+                      ['v zásobách', String(skl(i))],
+                      ...((skl(i) < n ? [['kde vzít', odkudKratce(i)]] : []) as [string, string][])
+                    ]
+                  )}>${im(i)}${m.in[i] || 0}</span>`
               )
               .join('') || ic('bagr')
           }<b>→</b><span class="c1" ${T(it(q.out).cs, '', [['v zásobách', String(skl(q.out))]])}>${im(q.out)}${m.out}</span>${
@@ -386,7 +421,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
             .join('')}</div>`
         : '') +
       (tk
-        ? `<div class="takt" ${T('Tempo', 'Tolik dá, když má z čeho a kam.', tk.z)}><b>${cz(tk.n, tk.n < 10 ? 1 : 0)}</b> za min<i><s style="width:${Math.round(r.use * 100)}%"></s></i><span ${T('Vytížení', 'Jak velkou část času opravdu pracuje.')}>${Math.round(r.use * 100)} %</span></div>`
+        ? `<div class="takt" ${T('Kolik právě dělá', 'Průměr za poslední půlminutu. Minuta je skutečná, ne herní.', tk.z)}><b>${cz(tk.ted, tk.ted < 9.95 ? 1 : 0)}</b>${r.use < 0.95 ? `<small>z ${cz(tk.n, tk.n < 10 ? 1 : 0)}</small>` : ''} za min<i class="${r.use < 0.8 ? 'malo' : ''}"><s style="width:${Math.round(r.use * 20) * 5}%"></s></i></div>`
         : '') +
       (zdr
         ? m.k === 'akumulator'
@@ -409,16 +444,12 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
           )
         : '') +
       (m.k === 'sklad'
-        ? `<div class="mono sm">Vejde se ${Y.cap()} od každého, další sklad přidá 60${maVyz('k_dalny') ? `, kontejner ${KONTEJNER}` : ''}.</div>${
-            plne(ui).length
-              ? `<div class="flw pp" style="flex-wrap:wrap">${plne(ui)
-                  .map(
-                    i =>
-                      `<span class="c1 no" ${T(it(i).cs, 'Víc se nevejde.', [['v zásobách', `${skl(i)} z ${Y.vejde(i)}`]])}>${im(i)}${skl(i)}</span>`
-                  )
-                  .join('')}</div>`
-              : ''
-          }`
+        ? `<div class="mono sm" ${T('Kolik se vejde', `Další sklad přidá 60${maVyz('k_dalny') ? `, kontejner ${KONTEJNER}` : ''} od každé věci.`)}>Od každého se vejde ${Y.cap()}.</div>` +
+          vyb.html(
+            veSkladu(),
+            i =>
+              `<div class="it s" ${T(it(i).cs, Y.plny(i) ? 'Víc se nevejde, stroje s tím čekají. Použij to, prodej, nebo přistav sklad.' : '', [['ve skladu', `${skl(i)} z ${Y.vejde(i)}`]])}>${im(i)}<span class="n ${Y.plny(i) ? 'pln' : ''}">${skl(i)}</span></div>`
+          )
         : '') +
       (ammo ? `<div class="flw pp"><span class="c1 ${m.am ? '' : 'no'}">${im('naboje9')}${Math.floor(m.am || 0)}/${KULOMET.max}</span></div>` : '') +
       (m.hp > 0 ? moduly() : '') +
@@ -439,7 +470,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       (r.st === 'plno' && q?.b && r.miss === q.b[0] && tov.mistoSkladu(G, m)
         ? `<div class="ac3"><button class="bt g" data-m="vsk" ${G.can(cenaStroje('sklad')) ? '' : 'disabled'} ${T('Přistavět sklad', `Postaví se těsně vedle a ${it(r.miss).cs.toLowerCase()} do něj půjde samo.`)}>${ic('home')}Přistavět sklad</button><div class="cst">${ui.cost(cenaStroje('sklad'))}</div></div>`
         : '') +
-      `<div class="ac3">${fc.length ? `<button class="bt g" data-m="fix" ${G.can(fc) ? '' : 'disabled'}>${ic('oprava')}Opravit</button><div class="cst">${ui.cost(fc)}</div>` : ''}${ammo ? `<button class="bt g" data-m="ammo" ${nab ? '' : 'disabled'} ${T('Nabít', nab ? `Vezme ${nab[1]}× ${it(nab[0]).cs.toLowerCase()}.` : (m.am || 0) >= KULOMET.max - 1 ? 'Je plný.' : 'Nemáš náboje.')}>${ic('kulomet')}Nabít</button>` : ''}${m.k === 'sklad' ? `<button class="bt" data-m="bag">${ic('crate')}Zásoby</button>` : ''}${jdeNap ? `<button class="bt" data-m="nap" ${T('Doplnit rukou', 'Naplní stroj tím, co je v zásobách.')}>${ic('crate')}Doplnit</button>` : ''}${m.hp > 0 && jdeNaplno(m.k) ? `<button class="ib ${m.dor ? 'on' : ''}" data-m="dor" ${T('Naplno', `Jede o ${Math.round((NAPLNO.t - 1) * 100)} % rychleji, ale kouří třikrát tolik a častěji se pokazí. Kouř vidí nájezdníci.`, [], m.dor ? 'Klik: zvolnit.' : 'Klik: hnát.')}>${ic('naplno')}</button>` : ''}${vz ? `<button class="ib ${m.bv ? 'off' : 'on'}" data-m="bv" ${T('Vozíky', m.bv ? 'Sem nejezdí.' : 'Jezdí sem.', [], 'Klik: změnit.')}>${ic('vozik')}</button>` : ''}<button class="ib" data-m="turn" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib" data-m="del" ${T('Zbourat', 'Materiál se vrátí.')}>${ic('bourat')}</button></div>`;
+      `<div class="ac3">${fc.length ? `<button class="bt g" data-m="fix" ${G.can(fc) ? '' : 'disabled'}>${ic('oprava')}Opravit</button><div class="cst">${ui.cost(fc)}</div>` : ''}${ammo ? `<button class="bt g" data-m="ammo" ${nab ? '' : 'disabled'} ${T('Nabít', nab ? `Vezme ${nab[1]}× ${it(nab[0]).cs.toLowerCase()}.` : (m.am || 0) >= KULOMET.max - 1 ? 'Je plný.' : 'Nemáš náboje.')}>${ic('kulomet')}Nabít</button>` : ''}${m.k === 'sklad' ? `<button class="bt" data-m="bag" ${T('Vzít nebo uložit', 'Otevře batoh a vedle něj sklad.')}>${ic('bag')}Vzít nebo uložit</button>` : ''}${jdeNap ? `<button class="bt" data-m="nap" ${T('Doplnit rukou', 'Naplní stroj tím, co je v zásobách.')}>${ic('crate')}Doplnit</button>` : ''}${m.hp > 0 && jdeNaplno(m.k) ? `<button class="ib ${m.dor ? 'on' : ''}" data-m="dor" ${T('Naplno', `Jede o ${Math.round((NAPLNO.t - 1) * 100)} % rychleji, ale kouří třikrát tolik a častěji se pokazí. Kouř vidí nájezdníci.`, [], m.dor ? 'Klik: zvolnit.' : 'Klik: hnát.')}>${ic('naplno')}</button>` : ''}${vz ? `<button class="ib ${m.bv ? 'off' : 'on'}" data-m="bv" ${T('Vozíky', m.bv ? 'Sem nejezdí.' : 'Jezdí sem.', [], 'Klik: změnit.')}>${ic('vozik')}</button>` : ''}<button class="ib" data-m="turn" ${T('Otočit', '', [], 'R')}>${ic('tocit')}</button><button class="ib" data-m="del" ${T('Zbourat', 'Materiál se vrátí.')}>${ic('bourat')}</button></div>`;
     const cele = h + h2;
     // držené tlačítko se pod prstem nevymění, klik by se ztratil
     if (cele !== sig && !e.matches(':active')) {
@@ -553,7 +584,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
     } else if (a === 'bag') {
       ui.close();
       if (st.on) st.close();
-      ui.bag();
+      ui.bag('sklad');
       return;
     }
     L();

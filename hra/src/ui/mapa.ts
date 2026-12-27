@@ -25,7 +25,7 @@ import { misto, okoli, jeMale, DRUH, Male, kMestu, obecM, odVlaku } from '../dat
 import { AUT } from '../data/auta';
 import { ZBOZI, ZB } from '../data/zbozi';
 import { DRUHY_P, podzemiM } from '../data/podzemi';
-import { ic, el, im, dni } from './kit';
+import { ic, el, im, dni, small } from './kit';
 import { audio } from '../audio/audio';
 import { T } from './rozhovor';
 import * as D from '../game/doprava';
@@ -54,10 +54,10 @@ export const MAPCSS = `
 .vcc{position:absolute;left:22px;top:calc(76px + var(--st));display:flex;align-items:center;gap:9px;min-height:36px;padding:5px 12px;background:#0f0e0be0!important;transition:opacity .3s}.vcc.on{background:var(--onb)!important}.vcc i{width:84px;height:5px;border-radius:3px;background:#000a;overflow:hidden}.vcc u{display:block;height:100%;background:var(--zar)}.vcc b{font:400 15px 'Russo One';color:var(--zar2)}.vcc b.z{color:var(--zle)}.mp.rd .vcc,.mp.ces .vcc{opacity:0;pointer-events:none}
 .ntr{position:absolute;left:0;top:0;display:flex;gap:10px;padding:4px 11px;border-radius:15px;background:#0c0b09ec;box-shadow:inset 0 0 0 1px var(--l2),0 3px 12px #000a;font:15px 'PT Mono';color:var(--t1);white-space:nowrap;opacity:0;transition:opacity .14s;will-change:transform}.ntr.on{opacity:1}.ntr span{display:flex;gap:5px;align-items:center}.ntr svg{font-size:16px;color:var(--t2)}.ntr .z,.ntr .z svg{color:var(--zle)}.ntr .m,.ntr .m svg{color:var(--chlad)}
 .mtv{display:inline-flex;gap:1px;vertical-align:middle}.mtv .im{width:27px;height:27px}.mtz{display:inline-flex;align-items:center;gap:5px;margin-right:11px;white-space:nowrap}.mtz svg{font-size:16px;color:var(--t3)}
-.mdk{position:absolute;left:calc(var(--lev) + 18px);bottom:calc(16px + var(--sb));display:flex;gap:8px;align-items:center;transition:left .7s cubic-bezier(.6,0,.2,1)}.mdk>.tb{min-height:40px;background:#0f0e0be0}.mdk>.tb.on{background:var(--onb)}.mzb{display:none;gap:3px;padding:4px;border-radius:4px}.mzb.on{display:flex}.mzb button{width:38px;height:38px;border-radius:3px;background:#14130ebb;box-shadow:inset 0 0 0 1px var(--l2);padding:2px}.mzb button.on{background:var(--onb);box-shadow:var(--ons)}.mzb button .im{width:34px;height:34px}.rdo{display:block;width:34px;height:34px}.rdo .im{width:100%;height:100%}
+.mdk{position:absolute;left:calc(var(--lev) + 18px);bottom:calc(16px + var(--sb));display:flex;gap:8px;align-items:center;transition:left .7s cubic-bezier(.6,0,.2,1)}.mdk>.tb{min-height:40px;background:#0f0e0be0}.mdk>.tb.on{background:var(--onb)}.mlg{display:flex;gap:14px;padding:0 12px;min-height:40px;align-items:center;border-radius:4px;background:#0f0e0bb0;font:13px 'PT Mono';color:var(--t2)}.mlg span{display:flex;gap:7px;align-items:center;cursor:help}.mlg i{width:34px;height:9px;background:linear-gradient(#b8aa90,#b8aa90) 0 50%/100% 1.5px no-repeat,repeating-linear-gradient(90deg,#b8aa90 0 1.5px,#0000 1.5px 7px);opacity:.75}.mlg i.opr{background:linear-gradient(#ffcd87,#ffcd87) 0 50%/100% 2px no-repeat,repeating-linear-gradient(90deg,#ffcd87 0 1.5px,#0000 1.5px 7px);opacity:1;filter:drop-shadow(0 0 4px #ff963c)}.mzb{display:none;gap:3px;padding:4px;border-radius:4px}.mzb.on{display:flex}.mzb button{width:38px;height:38px;border-radius:3px;background:#14130ebb;box-shadow:inset 0 0 0 1px var(--l2);padding:2px}.mzb button.on{background:var(--onb);box-shadow:var(--ons)}.mzb button .im{width:34px;height:34px}.rdo{display:block;width:34px;height:34px}.rdo .im{width:100%;height:100%}
 .mtr{display:none;position:absolute;left:calc(var(--lev) + 18px);bottom:calc(66px + var(--sb));width:290px;max-height:52vh;overflow:auto;border-radius:4px;padding:10px 12px;color:var(--t2)}.mtr.on{display:block}.mtr h3{display:flex;gap:7px;align-items:center;font-size:16px;margin:0 0 4px}.mtr .ta{display:grid;grid-template-columns:26px 1fr auto;gap:2px 8px;align-items:center;padding:7px 2px;border-top:1px solid var(--l2);cursor:pointer}.mtr .ta svg{font-size:21px;color:var(--t2)}.mtr .ta.on svg{color:var(--zar2)}.mtr .ta b{font:400 14px 'Russo One'}.mtr .ta small{grid-column:2/-1;font:14px 'PT Mono';color:var(--t3)}.mtr .ta u{text-decoration:none;font:15px 'PT Mono'}.mtr .ta u.z{color:var(--zle)}.mtr .ta u.d{color:var(--dobre)}.mtr h3 small{margin-left:auto;font:14px 'PT Mono';color:var(--t3);display:flex;gap:4px;align-items:center}.mtr .ta.on{background:var(--kar2)}.mtr .tad{grid-column:1/-1;display:grid;gap:5px;padding:8px 2px 4px}.mtr .tad small{grid-column:auto;line-height:1.25}.mtr .tad p{display:flex;justify-content:space-between;margin:0;font:13px 'PT Mono';color:var(--t3)}.mtr .tap{height:4px;border-radius:2px;background:var(--p4);margin:9px 12px 5px;position:relative}.mtr .tap i{position:absolute;top:-9px;margin-left:-11px;width:22px;height:22px;border-radius:50%;background:var(--zar2);display:grid;place-items:center}.mtr .tap svg{font-size:13px!important;color:var(--ink)!important}.mtr .tad div:last-child{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:3px}.mtr .tad .bt{min-height:34px;padding:3px 6px;font-size:13px}
 .slo.zvladnes{color:var(--dobre)}.slo.tesne{color:var(--zar)}.slo.jestene{color:var(--zle)}.cesp{position:absolute;right:16px;bottom:calc(16px + var(--sb));width:372px;max-height:calc(var(--vh)*100 - 90px);overflow:auto;padding:14px 16px;border-radius:4px;pointer-events:auto;animation:cespin .22s ease-out}@keyframes cespin{from{opacity:0;transform:translateY(10px)}}.cesp h3{font-size:22px;display:flex;align-items:center;gap:9px;margin:0;padding-right:30px}.cesp .zv{position:absolute;right:8px;top:8px;width:30px;height:30px;font-size:15px}.cesp .pod{font:15px 'PT Mono';color:var(--t2);margin:2px 0 9px;display:flex;gap:4px 12px;flex-wrap:wrap}.cesp .pod span{display:inline-flex;gap:5px;align-items:center}
-.cesp .cim{display:flex;gap:5px;overflow-x:auto;padding-bottom:3px;margin-bottom:8px}.cesp .cim button{flex:0 0 auto;min-width:74px;height:62px;border-radius:3px;background:var(--p3);color:var(--t2);font:400 13px 'Russo One';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 7px;box-shadow:inset 0 0 0 1px var(--l3)}.cesp .cim button svg{font-size:23px}.cesp .cim button small{font:13px 'PT Mono';color:var(--t3)}.cesp .cim button.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.cesp .cim button.on small{color:var(--t2)}.cesp .cim button.ne{opacity:.5}
+.cesp .cim{display:flex;gap:5px;padding-bottom:3px;margin-bottom:8px;flex-wrap:wrap}.cesp .cim button{flex:0 0 auto;min-width:74px;height:62px;border-radius:3px;background:var(--p3);color:var(--t2);font:400 13px 'Russo One';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 7px;box-shadow:inset 0 0 0 1px var(--l3)}.cesp .cim button svg{font-size:23px}.cesp .cim button small{font:13px 'PT Mono';color:var(--t3)}.cesp .cim button.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.cesp .cim button.on small{color:var(--t2)}.cesp .cim button.ne{opacity:.5}
 .cesp .uk{display:grid;grid-template-columns:minmax(max-content,1fr) 1fr;gap:5px 14px;margin:4px 0 9px}.cesp .uk div{display:flex;gap:7px;align-items:center;font:16px 'PT Mono';letter-spacing:-.03em;white-space:nowrap;color:var(--t1);border-bottom:1px solid var(--l2);padding:4px 0;cursor:help}.cesp .uk svg{font-size:20px;color:var(--t2);flex:none}.cesp .uk .z{color:var(--zle)}.cesp .uk .z svg{color:var(--zle)}.cesp .uk b{font:inherit;margin-left:auto}
 .mdv{display:flex;gap:7px;align-items:center;color:var(--zar2);font:16px 'PT Sans Narrow';margin:0 0 5px}.mdv svg{font-size:18px;color:var(--zar)}.cesp .mdv{font-size:17px;margin:-3px 0 9px}.cesp .mtm{display:flex;align-items:center;gap:9px;width:100%;margin:0 0 9px;text-align:left;color:var(--zle);box-shadow:inset 3px 0 0 var(--zle),inset 0 0 0 1px var(--l2)}.cesp .mtm.d{color:var(--zar2);box-shadow:inset 3px 0 0 var(--zar),inset 0 0 0 1px var(--l2)}.cesp .mtm span{white-space:nowrap}.cesp .mtm small{margin-left:auto;color:var(--t2);font:15px 'PT Mono'}
 .cesp .dok{width:100%;margin:0 0 8px;color:var(--t1)}
@@ -270,6 +270,14 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
     const c = tam(id);
     mcs.innerHTML = `<span>${ic(c.ic)}${jak(c.den)}</span><span class="${c.zima > 6 ? 'm' : ''}">${ic('cold')}${mrz(c.mraz)}</span><span class="${c.neb > 45 ? 'z' : ''}">${ic('bandita')}${c.neb} %</span>`;
   };
+  /** Hráčovy vozy, které zůstaly stát jinde. */
+  const stojiTu = (id: string) =>
+    id === S.city
+      ? ''
+      : ((S.auta || []) as O.Auto[])
+          .filter(a => a.kde === id && !a.trasa && !a.vrak)
+          .map(O.autoJm)
+          .join(', ');
   /** Který hlas nebo město má hráč zrovna pod myší. */
   let nad: string | null = null;
   const wm: WorldMap = createWorldMap(hst, {
@@ -446,6 +454,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ['proti tomu, co máš', SLOVA[s].cs, SLOVA[s].k],
         ['dobrá výbava', vybavaTam(id).cs, vybavaTam(id).k],
         ['cesta', jak(c.den)],
+        ...(stojiTu(id) ? [['stojí tu', stojiTu(id), 1] as [string, string, number]] : []),
         ...(S.ukoly || [])
           .filter(u => u.hl && u.mesto === id)
           .map(u => ['slib', u.cs[0].toLowerCase() + u.cs.slice(1), 1] as [string, string, number]),
@@ -572,7 +581,11 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ['modrá', 'tam koupit']
       ])}>${ic('scales')}Ceny</button><button class="tb" data-ts ${T('Trasy', 'Auta, která jezdí sama.')}>${ic('karavana')}<span></span></button><div class="mzb pl">${ZBOZI.map(
         z => `<button data-zb="${z.id}" ${T(z.cs, '')}>${im(z.i)}</button>`
-      ).join('')}</div></div>`
+      ).join('')}</div>${
+        small()
+          ? ''
+          : `<div class="mlg"><span ${T('Opravená trať', 'Jezdí po ní vlaky. Nastupuje se na nádraží, na plánu města má svou značku.')}><i class="opr"></i>opravená trať</span><span ${T('Rozbitá trať', 'Projede po ní jen drezína. Úseky se opravují na nádraží nebo cestou.')}><i></i>rozbitá trať</span></div>`
+      }</div>`
     ),
     zboL = dok.querySelector('.mzb') as HTMLElement,
     cnB = dok.querySelector('[data-cn]') as HTMLElement,
@@ -747,6 +760,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           ? `<button class="tb mtm d" data-steh ${T('Přestěhovat domov', 'Vlakem nebo kolonou, i s lidmi a dvorem. Starý domov povede správce.')}>${ic('home')}<span>Bydlet tady</span><small>${proc}</small></button>`
           : ''
       }
+      ${stojiTu(id) ? `<div class="kol"><b>${ic('truck')}Stojí tu: ${stojiTu(id)}</b></div>` : ''}
       <div class="cim">${P.map((q, i) => `<button data-a="${i}" class="${q === c ? 'on' : ''} ${q.ne ? 'ne' : ''}" ${T(q.cs, q.ne || '', q.rych as any)}>${ic(q.ic)}${q.auto ? O.autoJm(q.auto) : q.cs}<small>${q.ne ? '–' : jak(q.den)}</small></button>`).join('')}</div>
       ${c.ne ? `<div class="neb">${ic('x')}${c.ne}</div>` : smrt ? `<div class="neb" ${T('Tahle cesta tě zabije', 'Pomůže teplejší oblečení, víc jídla v batohu, nebo auto.')}>${ic('skull')}Tohle bys nepřežil${S.zena ? 'a' : ''}</div>` : ''}
       ${oKolejich(c, id)}${

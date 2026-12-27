@@ -4,6 +4,7 @@ import { S, cityS } from '../core/state';
 import type { P2 } from '../world/level';
 import type { Unit } from './units';
 import { autaTu } from './obchod';
+import { uCekarny, zajizdi } from './nadrazi';
 import { otevriHlas } from './uhlasu';
 import { pohNaPlanu } from './pohlednice';
 import { kolikJe, odlozeno } from './odlozene';
@@ -23,6 +24,15 @@ export function mista(G: Hra): Misto[] {
     C = G.city,
     t = C.spots.find(s => s.t === 'trh');
   if (t) o.push({ id: 'trh', cs: 'Tržiště', ic: 'scales', p: [t.x, t.z], t: 'Zboží, zakázky a peníze.' });
+  const nd = uCekarny(C);
+  if (nd)
+    o.push({
+      id: 'nadrazi',
+      cs: 'Nádraží',
+      ic: 'train',
+      p: nd,
+      t: zajizdi() ? 'Staví tu vlaky. Je tu jízdní řád, jízdenky i tvoje vlaky.' : 'Vlaky sem nejezdí, trať je rozbitá. Tady se domluví oprava.'
+    });
   const n = C.props.find(p => (p.k as string) === 'nastenka' && !p.off);
   if (n) o.push({ id: 'nastenka', cs: 'Nástěnka', ic: 'quest', p: [Math.floor(n.x), Math.floor(n.z) + 1], t: 'Lístky s prací a odměnou.' });
   const a = C.spots.find(s => s.t === 'auta') || C.spots.find(s => s.t === 'garaze');
@@ -212,6 +222,7 @@ export function otevri(G: Hra, id: string) {
   if (id === 'trh') G.ui.trh();
   else if (id === 'auta') G.ui.auta();
   else if (id === 'nastenka') G.ui.board();
+  else if (id === 'nadrazi') G.ui.nadrazi();
   else if (id === 'hlas') void otevriHlas(G);
   else if (id === 'rampa') G.ui.rampa();
   else if (id.startsWith('trafo')) G.ui.trafo(+id.slice(5));

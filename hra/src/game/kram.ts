@@ -6,6 +6,7 @@ import type { City, Crew, St } from '../core/state';
 import { S, add, clamp, dayN, hour, it, jeZam, mod, stat, storm, svoje, temp, val } from '../core/state';
 import { rng, hash, type Rng } from '../core/rng';
 import { ITEMS } from '../data/items';
+import { druhyV, type DruhV } from '../data/druhy';
 import { LIDE_K, KRAMY, JMENA_K, type DruhK } from '../data/kram';
 import { lakaU } from './mojeulice';
 import { dropProp, type Estate, type Prop } from '../world/estate';
@@ -268,7 +269,9 @@ export function stehujKram(G: Hra) {
 export const jednu = (s: St): St => ({ ...s, n: 1 });
 /** Kolik se za jeden kus ve městě běžně dává. */
 export const obvykla = (k: Kram, s: St) => Math.max(0.1, val(jednu(s)) * nasobek(s.i, k.m.split('#')[0]));
-export const kratK = (k: Kram, s: St) => k.c[s.i] ?? k.c[it(s).cat] ?? 1;
+/** Cena celého druhu. Materiál míval cenu jednu, náboje svou: platí, dokud si je hráč nezmění. */
+export const kratD = (k: Kram, d: DruhV) => k.c[d] ?? (d === 'surovina' || d === 'vyrobek' ? k.c.material : undefined) ?? 1;
+export const kratK = (k: Kram, s: St) => k.c[s.i] ?? k.c[druhyV(s.i)[0]] ?? k.c[it(s).cat] ?? 1;
 export const cenaK = (k: Kram, s: St) => naCenu(obvykla(k, s) * kratK(k, s));
 export const slovoCeny = (x: number): [string, string] =>
   x < 0.8

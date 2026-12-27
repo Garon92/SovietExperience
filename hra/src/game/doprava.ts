@@ -37,7 +37,8 @@ import { dejUc } from './ucinky';
 import { R, rng, hash } from '../core/rng';
 import { MESTO, CITIES } from '../data/cities';
 import { misto, jeMale, kMestu, DRUH, Male } from '../data/mista';
-import { AUT, AUTA, AutoD, VYL, VylD } from '../data/auta';
+import { domov } from './svet';
+import { AUT, AUTA, AutoD, VYL, VylD, naSkluz } from '../data/auta';
 import { poruchU, rychlU, stupen, usporaU } from '../data/tuning';
 import { jePancir, kolejeV, nocVlaku, palivoVl, rychlV, strojuNavic, teploV } from './sila-vlaku';
 import { cenaUprav, jeStroj, maFrezu } from './tuning';
@@ -365,7 +366,7 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
       if (st === 'snih' && !(pluh && d.snih < 1)) v *= krat(d.snih, 'sníh');
       if (st === 'bahno' && !pluh) v *= krat(Math.max(0.35, d.bahno), 'bahno');
       if (st === 'led') v *= krat(1.3, 'po ledě');
-      if (d.id === 'sane' && st !== 'snih' && st !== 'led') ne = 'Bez sněhu nejedou';
+      if (naSkluz(d.id) && st !== 'snih' && st !== 'led') ne = 'Bez sněhu nejedou, počkej na zimu';
       // bažiny zamrzají jen v zimě
       if (K.some(k => k.id === 'zsibir') && o !== 0 && !um('rizTeren')) v *= krat(S.rod === 'zsibir' ? 0.8 : 0.42, 'bažiny');
       if (auto!.st < 40) v *= krat(0.8, 'sotva jede');
@@ -509,7 +510,7 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
   else if (kryt) zneb.push(['Kooperativa', 'nikdo si netroufne']);
   const neb = kryt ? 0 : klid ? vagony : Math.max(1, sance()),
     por =
-      auto && !['kolo', 'sane', 'spoj'].includes(d!.id)
+      auto && !['kolo', 'sane', 'sobi', 'spoj'].includes(d!.id)
         ? Math.round(
             clamp(
               (km / 1000) *
@@ -655,13 +656,21 @@ export const naOcich = (a: Auto | null | undefined) => {
   const k = a?.up.includes('skrys') ? 0.5 : 1;
   return [...(a?.nak || [])].reduce((x, s) => x + val(s) * k, 0) + S.inv.reduce((x, s) => x + val(s), 0);
 };
+/** Sobí sáně z dřívějška stály jako psí tam, kde je hráč dostal, a nikdo mu neřekl kde. Teď čekají doma. */
+export function srovnejSane() {
+  if (!S.hl?.dary?.some((d: { id: string }) => d.id === 'jakut0')) return;
+  const a = ((S.auta || []) as Auto[]).find(q => q.t === 'sane' && jeMale(q.kde));
+  if (!a || !S.cities[domov()]) return;
+  a.t = 'sobi';
+  a.kde = domov();
+}
 /** Čím se dá jet: nohy, všechno, co tu stojí, a osobní vlak, když tam po hotové trati jezdí. */
 export const cim = (kam?: string): (Auto | null)[] =>
   // z vlaku se jede vlakem, ve kterém hráč je
   naVlaku() ? [vlakJa()!] : cimZMesta(kam);
 const cimZMesta = (kam?: string): (Auto | null)[] => [
   null,
-  ...(jezdiVlaky(S.city) && stavi(S.city) && (!kam || (stavi(kam) && poKolejich(S.city, kam))) ? [SPOJ()] : []),
+  ...(jezdiVlaky(S.city) && stavi(S.city) && (!kam || poKolejich(S.city, kam)) ? [SPOJ()] : []),
   ...autaTu().filter(a => !a.trasa)
 ];
 /** Co s tělem udělá cesta: jídlo, zima, únava. Vrátí, kolik by ubylo zdraví a kolik z toho vezme hlad a kolik mráz. */
@@ -726,7 +735,7 @@ export function odjezdi(c: Cesta, od: string) {
 // ——— auta: koupit, opravit, vylepšit ———
 let citac = 0;
 export const novaIdA = () => 'a' + S.t.toString(36) + (citac++).toString(36) + Math.floor(R() * 1296).toString(36);
-export const dilny: Record<string, number> = { kolo: 3, sane: 3, ural: 8, ziguli: 12, uaz: 16, zil: 24, kamaz: 32, drezina: 4, motorova: 12, parni: 46, vlak: 70, obrneny: 80, kolos: 120, lod: 60, an2: 44 }; // prettier-ignore
+export const dilny: Record<string, number> = { kolo: 3, sane: 3, sobi: 3, ural: 8, ziguli: 12, uaz: 16, zil: 24, kamaz: 32, drezina: 4, motorova: 12, parni: 46, vlak: 70, obrneny: 80, kolos: 120, lod: 60, an2: 44 }; // prettier-ignore
 const zeleza = () => {
   const k = ZBI.kov;
   return k === undefined ? 1 : Math.pow(svaz().m[IX[kMestu(S.city)] * MZ + k] || 1, 0.25);

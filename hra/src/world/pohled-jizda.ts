@@ -99,6 +99,7 @@ const VZHLED: Record<string, Vzhled> = {
   an2: { v: 30, d: 25, y: 2.4, h: 10.5, svetla: { x: 5.6, y: 1.6, int: 60 } },
   spoj: { v: 16, d: 26, y: 3.2, h: 10, svetla: { x: 21.5, y: 2.7, int: 95 }, kour: [18.5, 4.4, 0x9b9994] }
 };
+VZHLED.sobi = VZHLED.sane;
 /** Osobní vlak: lokomotiva a dva vozy s teplými okny. */
 const SPOJ: [PropKind, number, number][] = [
   ['lokomotiva', 14, 5],
@@ -301,7 +302,7 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
     for (const [x, y, z, a] of V.lide || []) jede1({ ...G.me.a.look, seed: 7 }, x, y, z, a);
     // parta je vidět všude, kde je vidět hráč
     const parta = V.lide ? S.parta.filter(q => !q.vyp) : [];
-    const psi = t0 === 'sane' ? sprezeni(W, 2.5) : null;
+    const psi = t0 === 'sane' || t0 === 'sobi' ? sprezeni(W, 2.5, t0 === 'sobi') : null;
     if (psi) {
       const p = new GB(4);
       p.tube(
@@ -456,7 +457,7 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
         dilna.x = X + (t0 === 'pesky' ? 0.45 : t0 === 'spoj' ? 15 : ['parni', 'vlak', 'obrneny', 'kolos'].includes(t0) ? 5 : 0);
         dilna.y = t0 === 'pesky' ? 1 : (D?.h ?? 3) * 0.75;
         dilna.z = -k * (t0 === 'pesky' ? 0.3 : delka > 15 ? 4.2 : 1.9);
-        dilna.int = (t0 === 'pesky' || t0 === 'sane' ? 13 : delka > 15 ? 26 : 6) * nabeh;
+        dilna.int = (t0 === 'pesky' || t0 === 'sane' || t0 === 'sobi' ? 13 : delka > 15 ? 26 : 6) * nabeh;
         zadni.x = X - delka / 2 - (t0 === 'spoj' ? 1 : 0.3);
         zadni.y = 0.9;
         zadni.int = V.v > 8 ? 4 * nabeh : 0;

@@ -200,6 +200,35 @@ export function ikona(x: Ctx, k: string, px: number, py: number, v: number, barv
   for (const p of cesty(k)) x.fill(p);
   x.restore();
 }
+/** Pražce přes koleje: díky nim trať na mapě vypadá jako trať, ne jako silnice. Jen v tom, co je zrovna vidět. */
+const KRAB: Record<string, [number, number, number, number]> = {};
+function prazce(x: Ctx, v: Pohled, px: number, jen: string[] | null, barva: string) {
+  if (/,0(\.0+)?\)$/.test(barva)) return;
+  const us = tvary().us;
+  x.strokeStyle = barva;
+  x.lineWidth = 6 * px;
+  x.setLineDash([1.2 * px, 7.4 * px]);
+  for (const k of jen || Object.keys(us)) {
+    const U = us[k];
+    if (!U) continue;
+    const b = (KRAB[k] ||= [
+      Math.min(...U.map(p => p[0])),
+      Math.min(...U.map(p => p[1])),
+      Math.max(...U.map(p => p[0])),
+      Math.max(...U.map(p => p[1]))
+    ]);
+    if (v.X(b[2]) < -9 || v.Y(b[3]) < -9 || v.X(b[0]) > v.W + 9 || v.Y(b[1]) > v.H + 9) continue;
+    if (!jen && S.trate?.includes(k)) continue;
+    x.stroke(hladka(U));
+  }
+  x.setLineDash([]);
+}
+/** Kde stojí hráčova auta, sáně a vlaky, když nejsou u něj: [místo, ikona]. */
+const vozyJinde = () => {
+  const M = new Map<string, string>();
+  for (const a of S.auta || []) if (a.kde !== S.city && !a.trasa && !a.vrak && !M.has(a.kde)) M.set(a.kde, AUT[a.t].ic);
+  return M;
+};
 /** Tmavý žeton s ikonou: jediný odznak, který mapa zná. Barva říká, jestli svítí, volá, nebo hrozí. */
 function zeton(x: Ctx, k: string, X: number, Y: number, r: number, barva: string, a = 1) {
   x.globalAlpha = a;
@@ -429,9 +458,10 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
       x.strokeStyle = 'rgba(255,220,170,.24)';
       x.lineWidth = 1.1 * px;
       x.stroke(T.hra);
-      x.strokeStyle = 'rgba(150,172,205,.15)';
+      x.strokeStyle = 'rgba(205,190,160,.2)';
       x.lineWidth = 1.1 * px;
       x.stroke(T.kol);
+      prazce(x, v, px, null, `rgba(214,196,164,${(0.32 * clamp((v.s - 0.3) * 4)).toFixed(3)})`);
       x.globalCompositeOperation = 'lighter';
       // kudy hráč putoval: tenká teplá stopa mezi městy
       for (const k of S.pout || []) {
@@ -460,6 +490,7 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
         x.lineWidth = 1.6 * px;
         x.stroke(p);
       }
+      prazce(x, v, px, op, `rgba(255,205,135,${(0.7 * clamp((v.s - 0.22) * 5)).toFixed(3)})`);
       // kudy povede světlo přes celou zemi: co chybí, je zatím jen tečkované
       if (op.length || v0.velka) {
         x.setLineDash([1.5 * px, 7 * px]);
@@ -605,6 +636,11 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
         for (const s of S.moc.st) {
           const p = bod(s.m);
           zeton(x, s.hotovo ? ST5[s.id].ic : 'jerab', v.X(p[0]) + 17, v.Y(p[1]) - 14, 11, s.hotovo ? ZAR2 : '#b3a67f');
+        }
+        // tvoje vozy, které zůstaly stát jinde
+        for (const [m, i] of vozyJinde()) {
+          const p = bod(m);
+          if (p) zeton(x, i, v.X(p[0]) - 17, v.Y(p[1]) + 14, 11, ZAR2);
         }
         // kde se nejezdí: zátaras nebo závěj
         for (const z of S.zatar || []) {

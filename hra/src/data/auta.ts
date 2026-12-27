@@ -21,6 +21,8 @@ export interface AutoD {
   hodin?: number;
 }
 const A = (d: AutoD) => d;
+/** Sáně jezdí jen po sněhu a nemají motor. */
+export const naSkluz = (t: string) => t === 'sane' || t === 'sobi';
 export const AUTA: AutoD[] = [
   A({
     id: 'kolo',
@@ -324,6 +326,23 @@ export const AUTA: AutoD[] = [
     // letadlo nikdo neprodává: vrak se opraví, nebo se doma postaví (data/krajove.ts)
     t: 'Sedne i na louku. Trochu se třese.',
     od: 9
+  }),
+  // jen jako dárek: neprodává se. Obrázek má na konci atlasu, nové vozidlo patří až za něj
+  A({
+    id: 'sobi',
+    cs: 'Sobí sáně',
+    ic: 'sob',
+    cena: 240,
+    bedny: 5,
+    km: 210,
+    pali: null,
+    mist: 2,
+    snih: 1.2,
+    bahno: 0,
+    kudy: 'silnice',
+    teplo: 4,
+    t: 'Jen po sněhu. Sobi se nakrmí sami.',
+    od: 99
   })
 ];
 /** Osobní vlak nepatří nikomu: jezdí sám po opravené trati a hráč se v něm jen veze. */
@@ -365,7 +384,7 @@ export const VYLEPSENI: VylD[] = [
       ['soucastky', 10],
       ['trubka', 4]
     ],
-    ne: ['kolo', 'sane', 'drezina']
+    ne: ['kolo', 'sane', 'sobi', 'drezina']
   },
   {
     id: 'korba',
@@ -388,7 +407,7 @@ export const VYLEPSENI: VylD[] = [
       ['ocel', 16],
       ['srot', 10]
     ],
-    ne: ['kolo', 'sane', 'drezina', 'an2', 'obrneny']
+    ne: ['kolo', 'sane', 'sobi', 'drezina', 'an2', 'obrneny']
   },
   {
     id: 'kulomet',
@@ -400,7 +419,7 @@ export const VYLEPSENI: VylD[] = [
       ['ocel', 4],
       ['lozisko', 1]
     ],
-    ne: ['kolo', 'sane', 'drezina', 'obrneny']
+    ne: ['kolo', 'sane', 'sobi', 'drezina', 'obrneny']
   },
   {
     id: 'pluh',
@@ -411,7 +430,7 @@ export const VYLEPSENI: VylD[] = [
       ['ocel', 10],
       ['srot', 8]
     ],
-    ne: ['kolo', 'sane', 'lod', 'an2']
+    ne: ['kolo', 'sane', 'sobi', 'lod', 'an2']
   },
   {
     id: 'kamna',
@@ -423,7 +442,7 @@ export const VYLEPSENI: VylD[] = [
       ['trubka', 2],
       ['cihly', 6]
     ],
-    ne: ['kolo', 'sane', 'drezina']
+    ne: ['kolo', 'sane', 'sobi', 'drezina']
   },
   {
     id: 'skrys',
@@ -435,7 +454,7 @@ export const VYLEPSENI: VylD[] = [
       ['prkna', 6],
       ['hrebiky', 8]
     ],
-    ne: ['kolo', 'sane', 'drezina']
+    ne: ['kolo', 'sane', 'sobi', 'drezina']
   },
   {
     id: 'radio',
@@ -447,7 +466,7 @@ export const VYLEPSENI: VylD[] = [
       ['drat', 6],
       ['aku', 1]
     ],
-    ne: ['kolo', 'sane', 'drezina']
+    ne: ['kolo', 'sane', 'sobi', 'drezina']
   }
 ];
 export const VYL: Record<string, VylD> = Object.fromEntries(VYLEPSENI.map(v => [v.id, v]));
