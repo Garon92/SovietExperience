@@ -203,6 +203,8 @@ export function denKrajove(_G: Hra, N: string[]) {
       kab = zima ? kabatu(c) * 0.12 : 0;
     if (!q && !teplo && !kab) continue;
     for (const x of c.crew) {
+      // koho drží pán, kdo je na výpravě nebo na trase, ten doma nesedí
+      if (x.vyp) continue;
       x.mood = Math.min(3, x.mood + (q?.[0] || 0) + teplo + kab);
       if (q) x.ver = clamp((x.ver ?? 50) + q[1], 0, 100);
     }

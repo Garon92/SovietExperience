@@ -1,6 +1,7 @@
 // Štafeta: ve stejném světě začne někdo nový. Kdo žil, zůstane doma jako hlídač; kdo zemřel, má hrob.
 import { add, dayN, newSave, type Pas, type Save, type St } from '../core/state';
 import { odVlaku } from '../data/mista';
+import { srovnejVyzkum } from './vyzkum';
 
 /**
  * Co je světa a zůstane (1), co patřilo jen té postavě (0). Je tu každý klíč uložené hry:
@@ -227,6 +228,8 @@ export function predej(p: Pas, old: Save): Save {
   // dobrá pověst se s novým člověkem nesčítá, špatná ano
   for (const [k, v] of Object.entries(pov)) n.pov[k] = v < 0 ? Math.max(-100, (n.pov[k] || 0) + v) : Math.max(n.pov[k] || 0, v);
   n.vyz = [...new Set([...n.vyz, ...vyz])];
+  // co nový člověk už umí, na tom ústavy dál nepracují
+  srovnejVyzkum(n);
   // závazky vůči městům drží dům, soukromé sliby odešly s tím, kdo je dal
   n.ukoly = (old.ukoly || []).filter(u => u.hl);
   n.stats = { ...old.stats, stafeta: (old.stats.stafeta || 0) + 1 };

@@ -215,10 +215,7 @@ export function vyberScenu(G: Hra, jen?: Scena['kdy']): { s: Scena; a: Crew; b: 
 }
 /** Pustí scénu do okna příhody a její následky připíše dvojici. */
 export function pustScenu(G: Hra, x: { s: Scena; a: Crew; b: Crew }) {
-  const { s, a, b } = x,
-    q = pis(a, b);
-  (q.b ||= {})[s.id] = dayN();
-  (S.vztB ||= {})[s.id] = dayN();
+  const { s, a, b } = x;
   const o = s.o.map(v => {
     const F = (f: (typeof v)['ok']) => {
       const { v: _v, z, par, rozchod: _r, svatba, pryc, ver1, ver2, lezi: _l, rys, domu, dite, ...fx } = f;
@@ -235,8 +232,29 @@ export function pustScenu(G: Hra, x: { s: Scena; a: Crew; b: Crew }) {
       ...(v.no ? { no: F(v.no) } : {})
     };
   });
-  G.spust({ s: { id: 'vz_' + s.id, kde: ['parta'], ic: s.ic, t: R.pick(s.t), o }, k: { q: a, q2: b } }, 'parta', 200, true);
-  stat('vztahy');
+  G.spust(
+    {
+      s: { id: 'vz_' + s.id, kde: ['parta'], ic: s.ic, t: R.pick(s.t), o, plati: () => [a, b].every(q => vsichni().includes(q) && !q.vyp) },
+      k: { q: a, q2: b },
+      // stalo se to, až když hráč rozhodl: kdo hru zavřel nad otázkou, dostane ji znovu
+      probehla: () => {
+        (pis(a, b).b ||= {})[s.id] = dayN();
+        (S.vztB ||= {})[s.id] = dayN();
+        stat('vztahy');
+      }
+    },
+    'parta',
+    200,
+    true
+  );
+}
+/** Dítě, kterému starší hra nestihla dát jméno: otázka přijde znovu. Kdo jméno má, toho se to netýká. */
+export function srovnejDeti() {
+  for (const q of Object.values(S.vzt || {}))
+    if (q.b?.dite != null && !q.dite) {
+      delete q.b.dite;
+      if (S.vztB) delete S.vztB.dite;
+    }
 }
 function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
   const q = pis(a, b),
@@ -262,6 +280,7 @@ function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
     const x = f.pryc === 1 ? a : b;
     const L = odejde(x);
     srovnejDruzinu(G);
+    G.domaci();
     return L.length > 1 ? `${L.map(jm).join(' a ')} odešli spolu` : `${x.name} ${x.f ? 'odešla' : 'odešel'}`;
   }
   if (f.domu) domu(G as any, a);

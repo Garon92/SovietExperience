@@ -14,7 +14,7 @@ import { rozves } from '../../src/ui/vztahy';
 let zle = 0;
 const chyba = (t: string) => (zle++, console.log('CHYBA ' + t)),
   vypis = process.argv.includes('vypis');
-const G: any = { ui: { hud() {}, toast() {} }, xp() {}, pass() {}, save() {}, c: null, floor: null };
+const G: any = { ui: { hud() {}, toast() {} }, xp() {}, pass() {}, save() {}, domaci() {}, c: null, floor: null };
 let posledni: any = null;
 G.spust = (v: any) => (posledni = v);
 function svet(seed: number, n: number, doma: number) {
@@ -100,6 +100,8 @@ for (let seed = 1; seed <= 40 || (seed <= 160 && SCENY.some(s => !bylo[s.id] && 
     }
     const t = text(s.t, posledni.k);
     if (/[{}]|undefined/.test(t)) chyba(`${x.s.id}: ${t}`);
+    // jako ve hře: nejdřív se zapíše, že se to stalo, pak následky
+    posledni.probehla?.();
     const o = R.pick(s.o as any[]),
       f = o.no && R.ch(0.4) ? o.no : o.ok,
       z = f.fce();

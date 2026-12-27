@@ -4,6 +4,7 @@ import { SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import type { Hra } from './base';
 import { nemocV } from './vliv';
 import type { P2 } from '../world/level';
+import type { Unit } from './units';
 import {
   S,
   St,
@@ -52,12 +53,22 @@ const vedle = (G: Hra, r: number): P2 | null => {
   }
   return null;
 };
+/** Uspí na tolik minut. Pamatuje si to město: kdo spí, spí i potom, co hráč odejde na jiné patro a zase se vrátí. */
+const uspi = (G: Hra, u: Unit, min: number) => {
+  const L = (G.c.spi ||= {});
+  for (const id in L) if (L[id] <= S.t) delete L[id];
+  L[u.id] = u.spi = S.t + min;
+  u.path = [];
+};
+const kdeHraje = (G: Hra) => 'hudba' + (G.floor ? G.floor.b.id + '/' + G.floor.sec : 'ulice');
+/** V tomhle vchodě už dnes někdo hrál a podruhé to nezabere. */
+const uzZnaji = (G: Hra) => !!G.floor && !G.isHome() && !!dnes(kdeHraje(G)) && !povol('hudebnik');
 /** Hraní pro lidi kolem: uklidní dům, zahřeje náladu. */
 const hudba = (G: Hra, sila: number, cs: string) => {
   const F = G.floor,
-    k = 'hudba' + (F ? F.b.id + '/' + F.sec : 'ulice');
+    k = kdeHraje(G);
   if (F && !G.isHome()) {
-    if (dnes(k) && !povol('hudebnik')) return chyba(G, 'Tuhle už znají', 'music');
+    if (uzZnaji(G)) return chyba(G, 'Tuhle už znají', 'music');
     G.calm(povol('hudebnik') ? sila * 1.8 : sila, cs, 'music');
   } else {
     dejUc('hudba', povol('hudebnik') ? 900 : 480);
@@ -136,8 +147,7 @@ const POUZIJ: Record<string, Fn> = {
       pouzij('sirena');
       for (const u of G.units)
         if (u.side === 'zly' && u.st !== 'mrtvy' && !u.foe?.stroj) {
-          u.spi = S.t + 60;
-          u.path = [];
+          uspi(G, u, 60);
         }
       G.ui.toast('Dům usnul', 'sleep', 2);
     }
@@ -149,6 +159,7 @@ const POUZIJ: Record<string, Fn> = {
   },
   deska: (G, s) => {
     if (!has(S.inv, 'magnetofon') && !G.isHome()) return chyba(G, 'Není na čem pustit', 'music');
+    if (uzZnaji(G)) return chyba(G, 'Tuhle už znají', 'music');
     take(S.inv, s);
     return hudba(G, 40, 'Jazz na rentgenu');
   },
@@ -236,8 +247,7 @@ const POUZIJ: Record<string, Fn> = {
     let n = 0;
     for (const u of G.units)
       if (u.side === 'zly' && u.st !== 'mrtvy' && u.a.look.face !== 'gp5' && (um('chePlyn') || u.dist(G.me) < 9)) {
-        u.spi = S.t + 90;
-        u.path = [];
+        uspi(G, u, 90);
         n++;
       }
     audio.sfx('steam');

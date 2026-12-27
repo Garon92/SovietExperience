@@ -109,7 +109,7 @@ export class Dvur extends Game {
   defense() {
     return 0;
   }
-  spust(v: { s: any; k: any }, kde: any, zpozdeni = 480): void {
+  spust(v: { s: any; k: any; probehla?: () => void }, kde: any, zpozdeni = 480): void {
     void [v, kde, zpozdeni];
   }
   stash(i: string) {

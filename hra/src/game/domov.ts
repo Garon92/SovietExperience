@@ -253,7 +253,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
       N.push('A vzal' + (q.f ? 'a' : '') + ' si odstupné');
     }
   }
-  if (!bezTebe) srovnejDruzinu(G);
+  if (!bezTebe) (srovnejDruzinu(G), G.domaci());
   if (S.zver?.includes('kocka') && R.ch(0.2)) N.push('Kočka přinesla krysu');
   return N;
 }

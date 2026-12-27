@@ -235,6 +235,7 @@ export interface City {
   /** skříně a hromádky, do kterých hráč dal svoje věci (klíče z boxes) */ odl?: string[];
   /** skříně na ulici už mají číslo podle místa, ne podle pořadí */ bx?: 1;
   dead: Record<string, 1>;
+  /** koho hráč uspal a do kdy: přežije schody i uložení */ spi?: Record<string, number>;
   seen: string;
   stations: Record<string, number>;
   /** ve kterém bytě která stanice stojí */ stan?: Record<string, string>;
@@ -1642,16 +1643,21 @@ export const krajS = () => KRAJ[cityS()?.kraj || 'stred'] || KRAJ.stred;
 /** Podnebí města, kde hráč je: teplota ve 14 h podle období. */
 export const mrazS = () => mrazM(cityS()?.id || '', cityS()?.kraj);
 /** Kolik stupňů je zrovna v jiném městě. */
-export const tempV = (c: City) => {
-  const m = S.city;
-  if (c.id === m) return temp();
+const vMeste = (c: City, t: number, f: () => number) => {
+  const m = S.city,
+    ted = S.t;
   S.city = c.id;
+  S.t = t;
   try {
-    return temp();
+    return f();
   } finally {
     S.city = m;
+    S.t = ted;
   }
 };
+export const tempV = (c: City, t = S.t) => vMeste(c, t, temp);
+/** Jaká tam v tu chvíli byla bouře. */
+export const stormV = (c: City, t = S.t) => vMeste(c, t, storm);
 /** O kolik je letošní zima tužší než ta první: každý rok o kousek, nejvýš o deset stupňů. */
 export const tuzsi = (t = S.t) => (obdobi(t) === 0 ? Math.min(10, 1.5 * Math.floor((dayN(t) - 1) / 28)) : 0);
 /** Teplota bez vánice. Nikdy neskočí: poslední dva dny období už je cítit to příští a výkyv jednoho dne přechází v druhý. */

@@ -101,7 +101,7 @@ import { patri, vKraji } from '../data/korist';
 import { MISTNI, pojmenovana } from './nalezy';
 import { ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity } from '../data/rules';
 import type { Crew } from '../core/state';
-import { rng, R, hash, clamp, lerp } from '../core/rng';
+import { rng, R, hash, clamp, lerp, type Rng } from '../core/rng';
 import { Unit, wait, SPD } from './units';
 import { clovekTady, odesel, say, zapomenLidi, objednany, ulozRance } from './people';
 import { druhSem, pustDruha, ztrata, zmizi, druzinaPryc, druzinaSem, zaMnou, hojeni, lezi, pridejZdravi } from './parta';
@@ -157,7 +157,7 @@ import { silaD, tvrdost } from './sila';
 import { kolikPadlo, partaV, postavPartu, znajiTe } from './prespolni';
 import { zajK } from './umeni';
 import { vidiK, dohledK, zizenK, teploK, smir, zareniK, blato } from './pravidla';
-import { obsad, oknoOcc, straze, vDomku } from './obsazeni';
+import { hlidky, obsad, oknoOcc, straze, vBytech, vDomku } from './obsazeni';
 import { RAD_KDO } from '../data/spravci';
 import { naVlaku } from './souprava';
 import { naladaVlaku, postavObraz, zrusObraz } from './vlak-obraz';
@@ -968,7 +968,8 @@ export class Game {
       r = hash(k + c.seed) % 100;
     if (o === 'najemnik' || o === 'najemnice' || o === 'dva') return r < 70 ? BLUE : undefined;
     if (o === 'domovnik') return BLUE;
-    if (o === 'marod') return r < 60 ? 0xc8602c : undefined;
+    // hlídka, ze které už nikdo nežije, nesvítí
+    if (o === 'marod') return r < 60 && hlidky(this, b, s, f, n).length ? 0xc8602c : undefined;
     // kdo odešel, ten zhasl
     if (o === 'lide') return dluznik.tady(k) || !(c.adr?.[k] ? bezAdresata(this as any, k) : c.met[k]) ? 0xe08a3c : undefined;
   }
@@ -1163,6 +1164,8 @@ export class Game {
     u.hp = u.max = Math.round(f.hp * k * (1 + 0.12 * tvrde) * (el ? el[1] : 1) * R.f(0.88, 1.12));
     u.spd = f.spd;
     u.st = st;
+    // koho hráč uspal, ten spí i potom, co se patro postavilo znovu
+    if ((this.c?.spi?.[uid] || 0) > S.t) u.spi = this.c.spi![uid];
     if (id === 'omrzlik') u.angry = true;
     // slabší jdou z cesty tomu, kdo je dost velký strašák nebo koho tu znají
     u.pritel =
@@ -1491,12 +1494,14 @@ export class Game {
         const [id, a, z] = ({ lupici: ['lupic', 1, 2], krysy: ['krysa', 2, 4], psi: ['pes', 2, 3], marod: ['maroder', 1, 2] } as any)[o],
           m0 = r.int(a, z),
           m =
-            m0 +
-            navic(
-              c,
-              k,
-              [...Array(m0).keys()].some(i => c.dead[k + ':' + i])
-            );
+            o === 'lupici' || o === 'marod'
+              ? vBytech(c, k)
+              : m0 +
+                navic(
+                  c,
+                  k,
+                  [...Array(m0).keys()].some(i => c.dead[k + ':' + i])
+                );
         for (let i = 0; i < m; i++) F1(id === 'krysa' ? id : this.koho(id, k + i), i, 'bloudi', undefined, m);
       }
     }
@@ -1521,23 +1526,40 @@ export class Game {
         u.ry = u.tr;
       }
     }
-    if (f === c.base.floor && b === c.base.b && sec === c.base.sec)
-      for (const [i, q] of c.crew.entries()) {
-        const cells = F.rooms
-          .filter(x => c.own.includes(fk(b, sec, f, x.flat)) && x.type !== 'koupelna')
-          .flatMap(x => x.cells)
-          .filter(p => F.lvl.free(...p) && !this.units.some(u => u.x === p[0] && u.z === p[1]));
-        if (!cells.length) break;
-        const u = this.npc(
+    this.domaci(r);
+  }
+  /** Kdo s hráčem bydlí a je zrovna doma, je v bytě. Platí i během pobytu: kdo se vrátil, objeví se, a kdo šel pryč, tu nezůstane stát. */
+  domaci(r: Rng = R, kde = new Map<string, P2>()): Unit[] {
+    const c = this.c,
+      F = this.floor,
+      novi: Unit[] = [];
+    if (!F || !c.base || zacTu() || F.b.vez != null || F.b.kind === 'souprava') return novi;
+    if (F.f !== c.base.floor || F.b.id !== c.base.b || F.sec !== c.base.sec) return novi;
+    const L = c.crew.filter(q => !q.vyp);
+    for (const u of this.units.filter(u => u.npc?.hired && !u.crew && !L.some(q => q.id === u.id))) {
+      this.units = this.units.filter(x => x !== u);
+      u.dispose();
+    }
+    for (const [i, q] of L.entries()) {
+      if (this.units.some(u => u.id === q.id)) continue;
+      const cells = F.rooms
+        .filter(x => c.own.includes(fk(F.b.id, F.sec, F.f, x.flat)) && x.type !== 'koupelna')
+        .flatMap(x => x.cells)
+        .filter(p => F.lvl.free(...p) && !this.units.some(u => u.x === p[0] && u.z === p[1]));
+      if (!cells.length) break;
+      const b = kde.get(q.id),
+        u = this.npc(
           { id: q.id, por: q.por, name: q.name, hired: true, trait: 'hodny', known: true, goods: [], line: '', mood: 1 },
-          r.pick(cells),
+          cells.find(p => b && p[0] === b[0] && p[1] === b[1]) || r.pick(cells),
           this.units,
           F.y
         );
-        u.side = 'druh';
-        u.home = cells;
-        u.t = i * 2;
-      }
+      u.side = 'druh';
+      u.home = cells;
+      u.t = i * 2;
+      novi.push(u);
+    }
+    return novi;
   }
   baseInit(F: Floor, k: string, flat: number) {
     const c = this.c;
@@ -2526,12 +2548,14 @@ export class Game {
     const F = u.foe!,
       kam = u.path[u.path.length - 1];
     u.honi -= dt;
-    let dal = u.honi > 0 && d < F.see * 2.6 && (u.spi || 0) <= S.t;
-    if (dal && this.naDosah(u) && this.lvl.los([u.x, u.z], [this.me.x, this.me.z])) {
+    // v kouři hráče nevidí ani ten, kdo za ním už běží: doběhne tam, kde ho viděl naposled, a nechá toho
+    const skryt = (S.stats.kourdo || 0) > S.t;
+    let dal = u.honi > 0 && d < F.see * 2.6 && (u.spi || 0) <= S.t && !(skryt && !u.path.length);
+    if (dal && !skryt && this.naDosah(u) && this.lvl.los([u.x, u.z], [this.me.x, this.me.z])) {
       u.honi = 0;
       u.path = [];
       this.alarm(u);
-    } else if (dal && u.t <= 0 && (!kam || Math.hypot(kam[0] - this.me.x, kam[1] - this.me.z) > 2)) {
+    } else if (dal && !skryt && u.t <= 0 && (!kam || Math.hypot(kam[0] - this.me.x, kam[1] - this.me.z) > 2)) {
       const p = this.lvl.path([u.x, u.z], [this.me.x, this.me.z], { boj: true, shut: F.ai !== 'smecka', busy: this.occu, max: 3000 });
       u.t = 0.5;
       u.run = true;
@@ -3817,6 +3841,8 @@ export class Game {
     // po boji se z něj mohl stát zajatec nebo někdo z tvých: ten už nikoho nehoní
     if (u.honi > 0 && (u.side !== 'zly' || !u.foe)) u.honi = 0;
     if (u.honi > 0 && this.zaHracem(u, dt, u.dist(this.me))) return;
+    // kdo spí, nic nerozhoduje a nikam nejde
+    if ((u.spi || 0) > S.t) return void (u.path = []);
     if (u.cin) return zij(this, u);
     const h = this.floor && this.house(this.floor.b.id, this.floor.sec),
       ten = u.a.look.kind === 'najemnik',
@@ -3834,7 +3860,7 @@ export class Game {
         u.moving = true;
       }
       if (h.klid < 30 || u.angry) {
-        if (d <= (this.me.pliz ? this.kamVidi(u) : 6) && this.lvl.los([u.x, u.z], [this.me.x, this.me.z])) {
+        if (d <= (this.me.pliz || (S.stats.kourdo || 0) > S.t ? this.kamVidi(u) : 6) && this.lvl.los([u.x, u.z], [this.me.x, this.me.z])) {
           this.alarm(u);
           return;
         }

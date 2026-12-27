@@ -616,6 +616,13 @@ export function slozeny(d: Item, s: { mt?: string[]; up?: string[]; jm?: string 
   const o: Item = { ...d, dmg: d.dmg && [d.dmg[0], d.dmg[1]] },
     k = druhVeci(d),
     V: Vl = {};
+  // jméno napřed: materiály a úpravy se k tomu, co pojmenovaná věc umí, přičtou
+  const j = s.jm ? JM[s.jm] : undefined;
+  if (j) {
+    o.cs = j.cs;
+    o.val = Math.round(d.val * 4 + 120);
+    j.f?.(o);
+  }
   if (k && s.mt) {
     const z = puvodni(d);
     for (let i = 0; i < 4; i++) {
@@ -645,12 +652,7 @@ export function slozeny(d: Item, s: { mt?: string[]; up?: string[]; jm?: string 
     o.jam = Math.max(-12, V.j || 0);
   }
   for (const u of s.up || []) UPR[u]?.f(o);
-  if (s.jm && JM[s.jm]) {
-    const j = JM[s.jm];
-    o.cs = j.cs;
-    o.val = Math.round(d.val * 4 + 120);
-    j.f?.(o);
-  }
+  j?.g?.(o);
   o.kg = r1(o.kg);
   if (s.up?.length) o.val = Math.round(o.val * (1 + 0.18 * s.up.length));
   return o;

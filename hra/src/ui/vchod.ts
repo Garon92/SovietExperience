@@ -99,7 +99,7 @@ export function oknoPop(U: Ui, en: Entry, k: string) {
         id: 'okno',
         cs: 'Vystřelit do okna',
         ic: 'target',
-        t: 'Jeden náboj a světlo zhasne.',
+        t: 'Jeden náboj, jeden z hlídky.',
         no: p ? '' : 'chce to pušku a náboj',
         pozn: jmenoPatra(+k.split('/')[2])
       },

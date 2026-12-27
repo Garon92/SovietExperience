@@ -13,6 +13,7 @@ import { SPRAVCI } from '../data/spravci';
 import { SEFOVE } from '../data/nepratele';
 import { slabina } from './hlas-moc';
 import { clovekTady } from './people';
+import { partaV } from './prespolni';
 import { KRAJ } from '../data/kraje';
 import { misto } from '../data/mista';
 /** kdo, váha (d = o kolik roste s nebezpečím), od, do, ve kterých místnostech */
@@ -311,6 +312,46 @@ export function vDomku(c: City, b: Bld, k: string, f: number): Occ {
     marod: (d - 1) * 2
   });
 }
+const ZLI = ['lupic', 'maroder', 'pes', 'vojak'];
+/** Kolik jich ve skupině je i s těmi, kdo přišli za padlé. */
+const kolikVe = (c: City, id: string, s: Skup) =>
+  s.n +
+  (ZLI.includes(s.kdo) || s.kdo === 'krysa'
+    ? navic(
+        c,
+        id,
+        [...Array(s.n).keys()].some(i => c.dead[id + '.' + i])
+      )
+    : 0);
+/** Lupiči a maroděři v bytě: kolik jich je, ví i ten, kdo se dívá z ulice. */
+export function vBytech(c: City, k: string): number {
+  const m = rng(hash(c.seed + '/kolik/' + k)).int(1, 2);
+  return (
+    m +
+    navic(
+      c,
+      k,
+      [...Array(m).keys()].some(i => c.dead[k + ':' + i])
+    )
+  );
+}
+/** Kdo z hlídky za oknem ještě žije. Přesně ti, které hráč uvnitř potká. */
+export function hlidky(G: Game, b: number, sec: number, f: number, n: number): string[] {
+  const c = G.c,
+    B = G.city.blds[b],
+    k = [b, sec, f, n].join('/'),
+    o = G.occ(b, sec, f, n);
+  if (o !== 'marod' && o !== 'lupici') return [];
+  const P = partaV(c, k),
+    L = P
+      ? [...Array(P.n).keys()].map(i => k + ':p' + i)
+      : B.styl && !(jeByty(B) || jeDum(B))
+        ? skupiny(c, B, sec, f)
+            .filter(s => s.g !== 'd')
+            .flatMap(s => [...Array(kolikVe(c, k + ':' + s.g, s)).keys()].map(i => k + ':' + s.g + '.' + i))
+        : [...Array(vBytech(c, k)).keys()].map(i => k + ':' + i);
+  return L.filter(id => !c.dead[id]);
+}
 /** Hlavní obyvatel patra, podle něj svítí okna. */
 export function oknoOcc(c: City, b: Bld, sec: number, f: number): Occ {
   const L = skupiny(c, b, sec, f),
@@ -360,16 +401,8 @@ export function obsad(G: Game, F: Floor, k: string) {
       G.npc(clovekTady(id, hash(id + c.seed), s.kdo === 'obchodnik'), stred, G.units, F.y);
       continue;
     }
-    const zd = ['lupic', 'maroder', 'pes', 'vojak'].includes(s.kdo),
-      n =
-        s.n +
-        (zd || s.kdo === 'krysa'
-          ? navic(
-              c,
-              id,
-              [...Array(s.n).keys()].some(i => c.dead[id + '.' + i])
-            )
-          : 0);
+    const zd = ZLI.includes(s.kdo),
+      n = kolikVe(c, id, s);
     for (let i = 0; i < n; i++) {
       const uid = s.g === 'd' ? k + ':d' : id + '.' + i;
       if (c.dead[uid]) continue;

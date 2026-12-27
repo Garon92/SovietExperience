@@ -7,7 +7,7 @@ import { sedne } from '../render/actors';
 import { dalsiPlan, jmenoPlanu } from './dilna';
 import { uvodTicho } from './uvod';
 import { mluvZac } from './zacatky';
-import { vstan, vzbud } from './cinnost';
+import { usadDoma, vstan, vzbud } from './cinnost';
 import { Lozisko } from '../data/vyroba';
 import { novyListek, zkusenost } from './nastenka';
 import { denPrespolnich, kolikPadlo, parta, vyhralTu } from './prespolni';
@@ -415,7 +415,7 @@ export class Hra extends Dvur {
     return true;
   }
   /** Pustí danou situaci, jakmile má hráč volné ruce. `chtel` = řekl si o ni sám, na klid po jiném okně se nečeká. */
-  spust(v: { s: any; k: any }, kde: any, zpozdeni = 480, chtel = false) {
+  spust(v: { s: any; k: any; probehla?: () => void }, kde: any, zpozdeni = 480, chtel = false) {
     // dvojklik na totéž místo: jedna a ta samá příhoda se neotevře podruhé
     const id = v.s.id as string;
     if (id && this.prihCeka.has(id)) return;
@@ -1747,9 +1747,16 @@ export class Hra extends Dvur {
   }
   /** Parťáci se převlékli, někdo přibyl nebo zůstal doma. */
   oblecParty() {
-    for (const u of [...this.druzi]) if (!S.parta.includes(u.crew!)) this.pustDruha(u);
+    const kde = new Map<string, P2>();
+    for (const u of [...this.druzi])
+      if (!S.parta.includes(u.crew!)) {
+        kde.set(u.crew!.id, [u.x, u.z]);
+        this.pustDruha(u);
+      }
     for (const u of this.druzi) u.a.setLook(podobaParty(u.crew!));
     druzinaSem(this);
+    const novi = this.domaci(undefined, kde);
+    if (this.floor && novi.length) usadDoma(this, this.floor, novi);
     this.look2();
   }
   /** Volné místo pár kroků od hráče. */

@@ -2,6 +2,7 @@
 import type { Hra } from './base';
 import type { St } from '../core/state';
 import { S, it, add, take, nosit, val } from '../core/state';
+import { JM } from '../data/pojmenovane';
 import { autaTu, vejde, type Kam } from './obchod';
 
 /** Hráč stojí na dvoře u skladu: je to tentýž sklad jako doma, takže se z něj dá brát i do něj dávat. */
@@ -29,7 +30,10 @@ export function vedle(G: Hra, auto?: string): Kam[] {
 }
 /** Co se uklízí, i když o tom hráč nic neřekl: materiál, cennosti a výbava, kterou nemá na sobě. */
 const uklidit = (s: St) => !!it(s).slot || ['material', 'cennost'].includes(it(s).cat);
-const kusu = (i: string) => S.inv.reduce((a, s) => a + (s.i === i ? s.n : 0), 0);
+/** Pojmenovaná věc, která působí, jen když ji má hráč u sebe. Samovar hřeje i ze skladu. */
+const uSebe = (s: St) => !!s.jm && !!JM[s.jm]?.kapsa && s.jm !== 'carsky';
+/** Kolik jich hráč nese. Pojmenovaný kus je památka, ne zásoba: nepočítá se a nikam se neuklízí. */
+export const kusu = (i: string) => S.inv.reduce((a, s) => a + (s.i === i && !s.jm ? s.n : 0), 0);
 /** Srovná batoh se skladem: co má nosit, doplní; co přebývá, uklidí. Co se do plného vlaku nevejde, zůstane v batohu. */
 export function srovnej(): { dal: number; vzal: number; plno: number; chybi: [string, number][] } {
   let dal = 0,
@@ -51,13 +55,14 @@ export function srovnej(): { dal: number; vzal: number; plno: number; chybi: [st
     plno = 0;
     for (const s of [...S.inv].sort((a, b) => val(a) / a.n - val(b) / b.n)) {
       const n = nosit(s.i);
+      if (uSebe(s) || (n && s.jm)) continue;
       if (n) dal += dej(S.inv, S.store, s, Math.min(s.n, kusu(s.i) - n));
       else if (uklidit(s)) dal += dej(S.inv, S.store, s, s.n);
     }
   };
   uklid();
   for (const [i, n] of Object.entries(S.nosit || {})) {
-    for (const s of S.store.filter(s => s.i === i).sort((a, b) => val(b) / b.n - val(a) / a.n))
+    for (const s of S.store.filter(s => s.i === i && !s.jm).sort((a, b) => val(b) / b.n - val(a) / a.n))
       vzal += dej(S.store, S.inv, s, Math.min(s.n, n - kusu(i)));
     if (kusu(i) < n) chybi.push([i, n - kusu(i)]);
   }

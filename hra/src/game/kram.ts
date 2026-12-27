@@ -3,7 +3,7 @@
 // když tam nikdo není, stojí na pultu kasička. A kdo chce, může se za pult postavit sám.
 import type { Hra } from './base';
 import type { City, Crew, St } from '../core/state';
-import { S, add, clamp, dayN, hour, it, jeZam, mod, proDrzi, stat, storm, svoje, temp, val, volne } from '../core/state';
+import { S, add, clamp, dayN, hour, it, jeZam, mod, proDrzi, stat, stormV, svoje, temp, tempV, val, volne } from '../core/state';
 import { rng, hash, type Rng } from '../core/rng';
 import { ITEMS } from '../data/items';
 import { druhyV, type DruhV } from '../data/druhy';
@@ -57,7 +57,8 @@ export const uKramu = (c: City) => (S?.kram && S.kram.m === c.id ? S.kram : unde
 export const DK = (k: Kram) => KRAMY[k.l - 1];
 export const OD = 8,
   DO = 20;
-export const otevreno = (k: Kram) => !k.zav && hour() >= OD && hour() < DO && !(S.van && S.t > S.van.od && S.t < S.van.do);
+export const otevreno = (k: Kram) =>
+  !k.zav && hour() >= OD && hour() < DO && !(S.van && S.cities[k.m]?.kraj === S.van.kr && S.t > S.van.od && S.t < S.van.do);
 const sviti = (k: Kram) => !k.zav && hour() > 6 && hour() < 23;
 
 // ——— kde stojí ———
@@ -369,8 +370,10 @@ export interface Prani {
 }
 export function prani(k: Kram, r: Rng, d = druhR(k, r)): Prani {
   const L = LIDE_K[d],
-    W = { ...L.co };
-  if (temp() < -10) {
+    W = { ...L.co },
+    c = S.cities[k.m];
+  // mrzne tam, kde krám stojí, a v tu chvíli, kdy zákazník přišel
+  if ((c ? tempV(c, Math.min(k.t, S.t)) : temp()) < -10) {
     if (W.odev) W.odev *= 1.7;
     if (W.material) W.material *= 1.3;
   }
@@ -466,8 +469,9 @@ export function behKramu(vid?: (n: Navsteva) => void) {
       k.t = (Math.floor(k.t / 1440) + 1) * 1440 + 1;
       continue;
     }
-    const zavreno = k.zav || !k.Z.length || (S.van && k.t > S.van.od && k.t < S.van.do),
-      n = Math.max(0.5, navstevnost(k).n * (storm() > 0.45 ? 0.5 : 1));
+    const c = S.cities[k.m],
+      zavreno = k.zav || !k.Z.length || (S.van && c?.kraj === S.van.kr && k.t > S.van.od && k.t < S.van.do),
+      n = Math.max(0.5, navstevnost(k).n * ((c ? stormV(c, k.t) : 0) > 0.45 ? 0.5 : 1));
     if (!zavreno) {
       const v = navsteva(k, r);
       if (S.t - k.t < 12) vid?.(v);
@@ -490,6 +494,8 @@ export function denKram(N: string[]) {
   if (!k) return;
   const c = S.cities[k.m];
   behKramu();
+  // přesně o půlnoci krám ještě nezačal nový den: včerejšek se uzavře teď, ať je v ranním hlášení ten správný
+  if (k.den < dayN()) uzaverka(k, dayN());
   const v = k.D.at(-1);
   if (v && (v[1] || v[2])) N.push(`Krám: ${v[1]} ${v[1] === 1 ? 'zákazník' : v[1] > 1 && v[1] < 5 ? 'zákazníci' : 'zákazníků'}, +${v[0]} ₽`);
   for (const d of [...k.dl])

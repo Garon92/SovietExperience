@@ -301,7 +301,7 @@ export const RYSY: Rys[] = [
     ic: 'snow',
     p: { odv: 8 },
     rec: ['Kabát? Ten nosím jen na fotku.', 'Ráno se myju studenou. Vždycky.'],
-    t: 'Zatopí až po půlnoci. Dřevo vydrží dvakrát déle.',
+    t: 'Zatopí až po půlnoci. Doma v kamnech všechno vydrží dvakrát déle.',
     ne: ['zimomrivy']
   },
   {

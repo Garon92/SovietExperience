@@ -1,5 +1,5 @@
 // Výzkum: ústavy polykají výkresy. Tady se počítá, na čem se dělá, kolik zbývá a co je ve frontě. Bez oken a bez hry.
-import { S, kopie, um } from '../core/state';
+import { S, kopie, um, type Save } from '../core/state';
 import { BARVY, UZEL, Uzel } from '../data/vyroba';
 import { vyzkumV } from './vliv';
 export const maVyz = (id: string) => S.vyz.includes(id);
@@ -29,6 +29,15 @@ export function cesta(id: string, o: string[] = []): string[] {
   for (const p of u.po) if (!maVyz(p)) cesta(p, o);
   o.push(id);
   return o;
+}
+/** Na čem se už pracovat nemá: hotové jednorázové uzly zmizí z cíle, z fronty i z rozdělaných. Nic se za ně nepřipíše. */
+export function srovnejVyzkum(s: Save = S) {
+  const hotove = (id: string) => s.vyz.includes(id) && !UZEL[id]?.nek;
+  if (s.vyzF) s.vyzF = s.vyzF.filter(id => !hotove(id));
+  for (const id of Object.keys(s.vyzP || {})) if (hotove(id)) delete s.vyzP![id];
+  if (!s.vyzT || !hotove(s.vyzT)) return;
+  const i = (s.vyzF || []).findIndex(id => UZEL[id]?.po.every(p => s.vyz.includes(p)) && !(id.startsWith('k_') && s.krj?.[id.slice(2)] == null));
+  s.vyzT = i < 0 ? undefined : s.vyzF!.splice(i, 1)[0];
 }
 /** Hra na dokončený výzkum zareaguje: hláška, zkušenosti, přepočet dvora. */
 export const udalost = { hotovo: (_u: Uzel) => {}, zmena: () => {} };

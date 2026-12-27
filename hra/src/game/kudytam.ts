@@ -38,6 +38,7 @@ export const klicCest = () =>
     tihne().toFixed(3),
     ['rizTeren', 'rizSnih', 'rizVlak', 'rizLet'].map(i => +um(i)).join(''),
     maJm('sever') ? 's' : '',
+    maJm('srdceledu') ? 'l' : '',
     cestaV(),
     smena() ? 1 : 0,
     // vánice zavírá silnice

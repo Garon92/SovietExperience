@@ -240,7 +240,11 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
     },
     vybava = () => {
       const V = vyb();
-      if (!s || !V.includes(s)) s = V[0] || null;
+      if (!s || !V.includes(s)) {
+        s = V[0] || null;
+        mat = upr = '';
+        dil = 0;
+      }
       if (!s)
         return `<div></div><div class="pp" style="display:grid;place-items:center;border-radius:4px"><h3>Nic, co by šlo upravit</h3></div><div></div>`;
       const d0 = ITEMS[s.i],
@@ -425,7 +429,10 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
           'recycle',
           1
         );
+        // co bylo zvolené pro rozebranou věc, na jinou neplatí
         s = null;
+        mat = upr = '';
+        dil = 0;
       }
       jist = '';
       ui.hud();

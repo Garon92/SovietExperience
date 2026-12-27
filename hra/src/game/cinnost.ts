@@ -15,7 +15,7 @@ import { jeByty, jeDum, obytny } from '../world/domy';
 import { sezona } from '../world/sezona';
 import { audio } from '../audio/audio';
 import { veta } from './lide';
-import { lezi } from './parta';
+import { lezi, zdravy } from './parta';
 
 const OHNE = ['barel', 'ohniste'],
   KOLEM: P2[] = [
@@ -418,7 +418,7 @@ export const volnoUCaje = (G: Game) => vecerUCaje(G).filter(([x, z]) => !G.units
 /** Večer se u samovaru sejde dům: kdo zrovna není s hráčem ani u výčepu jiné práce, sedí v čajovně a povídá si. */
 export function usadUCaje(G: Game, L: Unit[]) {
   const M = vecerUCaje(G),
-    lidi = G.c.crew.filter(q => !lezi(q) && !L.some(u => u.crew === q || u.id === q.id)).slice(0, M.length);
+    lidi = G.c.crew.filter(q => zdravy(q) && !L.some(u => u.crew === q || u.id === q.id)).slice(0, M.length);
   lidi.forEach((q, i) => {
     const [X, Z] = M[i],
       u = G.npc(
@@ -434,12 +434,14 @@ export function usadUCaje(G: Game, L: Unit[]) {
 /** V kolik lidé spí. */
 export const spiSe = () => hour() >= 22.5 || hour() < 6;
 /** Doma a ve veřejných budovách. */
-export function usadDoma(G: Game, F: Floor) {
+/** jen = koho usadit, když se ostatní už něčím zabývají. */
+export function usadDoma(G: Game, F: Floor, jen?: Unit[]) {
   const L = G.units,
     V = F.puts as unknown as (Vec & { room: number; broken?: boolean })[],
     noc = spiSe(),
     byt = jeByty(F.b) || jeDum(F.b);
   for (const u of L) {
+    if (jen && !jen.includes(u)) continue;
     if (!u.npc || u.crew || u.cin || u.st === 'mrtvy' || (u.side !== 'npc' && u.side !== 'druh') || u.npc.dluzi) continue;
     const h = hash(u.id + 'doma') % 100,
       R0 = F.room(u.x, u.z),

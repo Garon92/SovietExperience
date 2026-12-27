@@ -9,13 +9,16 @@ export interface Jmeno {
   /** stačí ji mít v batohu */ kapsa?: 1;
   /** má ji jen pán kraje, jinde se nenajde */ sef?: 1;
   f?(o: Item): void;
+  /** co na ní musí platit vždycky, ať je z čehokoliv a s jakoukoliv úpravou */ g?(o: Item): void;
 }
 const J = (id: string, i: string, cs: string, t: string, kr: string, o: Partial<Jmeno> = {}): Jmeno => ({ id, i, cs, t, kr: kr.split(' '), ...o });
 export const JMENA: Jmeno[] = [
   J('tichatana', 'puska', 'Tichá Taťána', 'výstřel nikdo neslyší', 'jakut vsibir', {
     f(o) {
-      o.noise = 1;
       o.crit! += 6;
+    },
+    g(o) {
+      o.noise = 1;
     }
   }),
   J('ledovka', 'sekera', 'Ledovka', 'v mrazu bije dvojnásob', 'sever jakut'),
@@ -32,6 +35,9 @@ export const JMENA: Jmeno[] = [
     f(o) {
       o.ochr = 100;
       o.heat = 4;
+    },
+    g(o) {
+      o.ochr = Math.max(100, o.ochr || 0);
     }
   }),
   J('domovoj', 'valenky', 'Domovojovy valenky', 'v domech tě neuslyší nikdo', 'pobalti stred', {

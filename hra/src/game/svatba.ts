@@ -7,7 +7,10 @@ import { SPD, Unit } from './units';
 import { podobaParty, podobaVenku } from './podoba';
 import { objednany } from './people';
 import { naMisto } from './pult';
+import { zdravy } from './parta';
 import { jakSlavi, vsichni } from './vztahy';
+/** Kolik minut se tančí. */
+const TANCI = 210;
 const jm = (q: Crew) => q.name.split(' ')[0];
 export function pripravSvatbu(G: Hra) {
   jakSlavi((a, b) => void slavnost(G, a, b));
@@ -15,14 +18,16 @@ export function pripravSvatbu(G: Hra) {
 export async function slavnost(G: Hra, a: Crew, b: Crew) {
   const c = cityS();
   if (G.lock || G.rd || !c.base) return;
-  const doTmy = hour() < 17.5 ? (17.5 - hour()) * 60 : 0;
-  if (SPD.sim) return void G.pass(doTmy + 240);
+  // čeká se do soumraku a pak se tančí. Ten čas uběhne celému domu i dvoru, ať se na obřad někdo dívá, nebo ne
+  const doTmy = hour() < 17.5 ? (17.5 - hour()) * 60 : 0,
+    cekani = () => doTmy > 0 && G.pass(doTmy);
+  if (SPD.sim) return (cekani(), void G.pass(TANCI));
   G.lock = true;
   await G.dim(1, 500);
   document.body.classList.add('scena');
   const en = G.city.entries.find(e => e.b === c.base.b && e.sec === c.base.sec);
   if (G.floor && en) G.naUlici([en.out[0], en.out[1] + 1], 0);
-  S.t += doTmy;
+  cekani();
   G.prekresli();
   (G as any).smenaUlice?.();
   const [x, z] = c.svm || (en ? [en.out[0], en.out[1] + 8] : [G.me.x, G.me.z]),
@@ -41,7 +46,8 @@ export async function slavnost(G: Hra, a: Crew, b: Crew) {
     A = host('a', podobaParty(a), x - 0.42, z0, Math.PI / 2, 'talk'),
     B = host('b', podobaParty(b), x + 0.42, z0, -Math.PI / 2, 'talk'),
     dalsi = vsichni()
-      .filter(q => q !== a && q !== b)
+      // hosté jsou jen ti, kdo jsou opravdu doma a na nohou
+      .filter(q => q !== a && q !== b && zdravy(q))
       .slice(0, 5),
     n = Math.min(13, 6 + Math.round((c.lidi || 0) / 5));
   G.me.at(Math.floor(x) - 3, Math.floor(z0) + 1, 0);
@@ -127,7 +133,7 @@ export async function slavnost(G: Hra, a: Crew, b: Crew) {
     G.lock = false;
     document.body.classList.remove('scena');
     G.me.klidne();
-    G.pass(210);
+    G.pass(TANCI);
     void G.dim(0, 900);
     G.music();
     G.save();

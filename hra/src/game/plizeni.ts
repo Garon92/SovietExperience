@@ -97,12 +97,15 @@ export function hodKamen(G: Game, x: number, z: number): P2 | null {
     return null;
   }
   hozeno = performance.now() + 2500;
+  const kde = G.lvl;
   me.face(x, z);
   audio.sfx('miss', { vol: 0.35 });
   const zvuk = 9 * (G.floor ? 1 : 1 - 0.45 * storm()),
     T = 0.2 + d * 0.035;
   G.kamen = { a: [me.px, me.y + 1.1, me.pz], b: [x, me.y + 0.06, z], t: 0, T, r: zvuk };
   setTimeout(() => {
+    // kdo mezitím odešel jinam, toho se dopad netýká, a tam, kam přišel, žádný kamínek nespadl
+    if (G.lvl !== kde) return void (G.kamen = null);
     if (G.mode !== 'volno') return;
     audio.sfx('clank', { vol: 0.3, pan: clamp((x - z + me.pz - me.px) / 18, -0.85, 0.85) });
     let n = 0;

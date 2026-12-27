@@ -231,8 +231,10 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
     vypr = (): string => {
       const V = vypravy(),
         max = kolikVyprav(),
-        D = c.crew.filter(x => !x.vyp),
-        P = D.filter(x => jdou.has(x.id));
+        D = c.crew.filter(x => !x.vyp);
+      // kdo mezitím odešel s hráčem, onemocněl nebo je pryč, ten vybraný není
+      for (const id of [...jdou]) if (!D.some(x => x.id === id && !lezi(x))) jdou.delete(id);
+      const P = D.filter(x => jdou.has(x.id));
       if (!max)
         return c.crew.length
           ? `<div class="vpr zam" ${T('Výprava', 'Parta vyrazí bez tebe: pro materiál, jídlo, rubly, nebo hledat nová místa.', [], 'Naučíš se to u Velení 50.')}><h4>${ic('locked')}Výprava<small>Velení 50</small></h4></div>`
@@ -404,6 +406,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       );
       if (z) return ui.toast(z, 'x', -1);
       jdou.clear();
+      G.oblecParty?.();
       audio.sfx('door');
       ui.toast('Vyrazili', 'kompas', 1);
       return draw();

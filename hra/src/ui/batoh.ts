@@ -37,7 +37,7 @@ import { POV, rodem, postavicka } from '../data/postava';
 import { jdePouzit, kolemVoda, kolikDa } from '../game/pouziti';
 import { AUT } from '../data/auta';
 import { autaTu, autoJm, kapacita, naplneno, nakladK, nespaleno, vejde, lehkeLetadlo, type Kam, hotove } from '../game/obchod';
-import { vedle, srovnej } from '../game/veci';
+import { kusu, vedle, srovnej } from '../game/veci';
 import { HROMADKA, uNohou, zapis } from '../game/odlozene';
 import { volby, pis } from './menu';
 import { ic, im, itm, zamek, facts, qn, score, U, imK, sg } from './kit';
@@ -333,7 +333,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
       }</h3><div class="vym">${
         l
           .map((s, i) => {
-            const n = k === 'inv' ? nosit(s.i) : 0;
+            const n = k === 'inv' && !s.jm ? nosit(s.i) : 0;
             return itm(
               s,
               k + ':' + i,
@@ -462,9 +462,9 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
       .join(
         ''
       )}${d.slot && s.o ? `<span style="color:${s.o > 60 ? 'var(--zle)' : 'var(--t2)'}">opotřebení ${Math.round(s.o)} %</span>` : ''}</div>${U.length ? `<div class="na">${U.join(' · ')}</div>` : ''}</div>${
-      slotOf(s)
+      slotOf(s) || s.jm
         ? ''
-        : `<div class="kns" data-tip="Nosit u sebe|Kolik jich chceš mít v batohu. Doma to srovná jedno tlačítko.|v batohu=${S.inv.reduce((a, q) => a + (q.i === s.i ? q.n : 0), 0)}|Klik na číslo: tolik, kolik máš teď"><small>nosit u sebe</small><span><button data-nos="-1">−</button><b data-nos="0">${n || '–'}</b><button data-nos="1">+</button></span></div>`
+        : `<div class="kns" data-tip="Nosit u sebe|Kolik jich chceš mít v batohu. Doma to srovná jedno tlačítko.|v batohu=${kusu(s.i)}|Klik na číslo: tolik, kolik máš teď"><small>nosit u sebe</small><span><button data-nos="-1">−</button><b data-nos="0">${n || '–'}</b><button data-nos="1">+</button></span></div>`
     }<div class="ac">${co(s)
       .map(
         a =>
@@ -724,7 +724,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
     if (sel && (x = t.closest('[data-nos]') as HTMLElement)) {
       const n = nosit(sel.i),
         k = krokN(sel) * (ev.shiftKey ? 10 : 1),
-        ma = S.inv.reduce((a, s) => a + (s.i === sel!.i ? s.n : 0), 0);
+        ma = kusu(sel.i);
       nastavNosit(sel.i, +x.dataset.nos! ? Math.max(0, n + k * +x.dataset.nos!) : n ? 0 : ma || krokN(sel));
       audio.sfx('click', { vol: 0.4 });
       G.save();

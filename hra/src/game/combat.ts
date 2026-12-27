@@ -383,6 +383,7 @@ export class Fight {
     u.fx = {};
     // koho hráč napadne ve spánku, toho tím vzbudí
     u.spi = 0;
+    delete this.G.c.spi?.[u.id];
     u.uteka = false;
     u.behu = 0;
     u.zn ||= S.a.roz >= 6;

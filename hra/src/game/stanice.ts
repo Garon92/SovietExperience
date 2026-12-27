@@ -55,7 +55,8 @@ function priloz(G: Game): number {
     i = (P.find(x => x[0] !== 'drevo' && x[1] >= 10) || P.find(x => x[0] === 'drevo') || P[0])?.[0];
   if (!i) return 0;
   spend([S.store, S.inv], i, 1);
-  return HORI[i] * (G.c.crew.some(q => maRys(q, 'otuzily')) ? 1.5 : 1);
+  // hlídat je může jen ten, kdo je doma: z výpravy ani ze zajetí na kamna nikdo nedohlédne
+  return HORI[i] * ([...G.c.crew, ...S.parta].some(q => !q.vyp && maRys(q, 'otuzily')) ? 2 : 1);
 }
 /** Dokud je někdo doma a je zima, přikládá se samo. Volá se, když uplyne čas. */
 export function topeni(G: Game, min: number) {

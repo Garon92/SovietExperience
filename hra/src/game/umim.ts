@@ -49,6 +49,7 @@ import { dejUc } from './ucinky';
 import { audio } from '../audio/audio';
 import { say, type Npc } from './people';
 import { jeSidlo } from './sefove';
+import { hlidky } from './obsazeni';
 import { mn } from '../core/rod';
 import type { Bld } from '../world/panelak';
 /** Jedna možnost v malém okénku. p = šance, no = proč to nejde. */
@@ -829,9 +830,18 @@ export const sanceOmracit = (G: Game, u: Unit) =>
     ? 100
     : // hromotluka jen tak někdo neuspí
       Math.round(clamp((zezadu(G, u) ? 52 : 38) + mod('quiet') * 0.25 + S.a.mrs * 3 - clamp((u.max / maxHp() - 0.7) * 30, 0, 34), 5, 88));
-export function omrac(G: Game, u: Unit) {
+/** Dojde až k němu. Kdo mezitím popošel, za tím hráč jde dál; když mu uteče, nic se nestalo a pokus se nepočítá. */
+function kNemu(G: Game, u: Unit, smi: (G: Game, u: Unit) => boolean, f: () => void, krat = 4) {
   G.act([[u.x, u.z]], true, () => {
-    if (u.st === 'mrtvy') return;
+    if (!G.units.includes(u) || u.st === 'mrtvy') return;
+    const p = G.lvl.path([G.me.x, G.me.z], [[u.x, u.z]], { near: true, shut: true });
+    if (smi(G, u) && p && !p.length) return f();
+    if (krat > 0 && smi(G, u) && p) return kNemu(G, u, smi, f, krat - 1);
+    G.ui.toast('Už je pryč', 'walk', -1);
+  });
+}
+export function omrac(G: Game, u: Unit) {
+  kNemu(G, u, smiOmracit, () => {
     G.me.face(u.x, u.z);
     G.me.play('attack');
     setTimeout(() => G.mode === 'volno' && G.me.play('idle'), 700);
@@ -888,8 +898,7 @@ export function zKapsy(n: Npc): { g: St | null; r: number } {
   return { g, r };
 }
 export function okrad(G: Game, u: Unit) {
-  G.act([[u.x, u.z]], true, () => {
-    if (u.st === 'mrtvy') return;
+  kNemu(G, u, smiOkrast, () => {
     kapsaPryc(G, u);
     G.me.face(u.x, u.z);
     G.me.play('search');
@@ -934,32 +943,35 @@ export function okrad(G: Game, u: Unit) {
 // ——— střelba do oken ———
 /** Hlídka v okně: kdo umí střílet z ulice, sundá ji dřív, než vejde. */
 export function oknem(G: Game, b: number, sec: number): string {
-  const c = G.c,
-    B = G.city.blds[b],
+  const B = G.city.blds[b],
     top = B.top?.[sec] ?? B.floors;
-  for (let f = 0; f < Math.min(top, 5); f++)
-    for (const n of [1, 2]) {
-      const o = G.occ(b, sec, f, n),
-        k = fk(b, sec, f, n);
-      if ((o === 'marod' || o === 'lupici') && !c.dead[k + ':0']) return k;
-    }
+  for (let f = 0; f < Math.min(top, 5); f++) for (const n of [1, 2]) if (hlidky(G, b, sec, f, n).length) return fk(b, sec, f, n);
   return '';
 }
 /** Čím se dá střílet z ulice do okna. */
 export const puskaDoOkna = () =>
   (['zbran', 'zbran2'] as const).map(q => S.eq[q]).find(s => s && it(s).rng! > 6 && it(s).ammo && has(S.inv, it(s).ammo!) + (s.z || 0) > 0);
 export async function strelDoOkna(G: Game, k: string) {
-  const w = puskaDoOkna();
+  const w = puskaDoOkna(),
+    [b, s, f, n] = k.split('/').map(Number),
+    cil = hlidky(G, b, s, f, n)[0],
+    svitilo = G.svetloBytu(b, s, f, n) !== undefined;
+  if (!cil) return void G.ui.toast('V okně už nikdo není', 'eye', -1);
   if (!w) return void G.ui.toast('Chce to pušku a náboj', 'gun', -1);
   if (w.z) w.z--;
   else spend([S.inv], it(w).ammo!, 1);
   G.me.play('shoot' as any);
   audio.sfx('rifle');
   G.pass(2);
-  G.c.dead[k + ':0'] = 1;
+  // padne ten, kdo za oknem opravdu stál: uvnitř už ho hráč nepotká
+  G.c.dead[cil] = 1;
   cvic('str', 60, 'okno');
   G.xp(18);
-  G.ui.toast('Světlo v okně zhaslo', 'target', 1);
+  G.ui.toast(
+    hlidky(G, b, s, f, n).length ? 'Zásah. Někdo tam ještě je' : svitilo ? 'Světlo v okně zhaslo' : 'Zásah. V okně už nikdo není',
+    'target',
+    1
+  );
   stat('okna');
   setTimeout(() => G.mode === 'volno' && G.me.play('idle'), 700);
   G.lit();

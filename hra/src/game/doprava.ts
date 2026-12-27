@@ -357,7 +357,8 @@ export const STAVC: Record<string, [string, string, string]> = {
 /** Co na té cestě po kolejích leží přes trať. */
 export const naCesteZ = (L: string[]) => (S.zatar || []).filter(x => L.some((m, i) => i && klicTrati(L[i - 1], m) === x.k));
 /** opravit = cestou spravovat rozbité úseky, když je z čeho; vozidlo to musí umět. */
-export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, opravit = true): Cesta {
+/** bezTebe = jede jen řidič: co má hráč v batohu a kdo jde s ním, na té cestě není. */
+export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, opravit = true, bezTebe = false): Cesta {
   od = odVlaku(od);
   const A = misto(od)!,
     B = misto(kam)!,
@@ -393,6 +394,8 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
       return Math.round(m0 < 16 ? 16 - (16 - m0) * mrazV() : m0);
     },
     ohrej = (mraz: number) => {
+      // komu mráz neublíží, tomu neublíží ani na cestě, a teplé věci navíc nebere
+      if (maJm('srdceledu')) return 1e3;
       let t = d ? d.teplo + teploV(auto) : 0;
       if (!d) for (const [i, k] of OHREV) if (16 - mraz - mod('heat') - t > 0 && beru(i)) t += k;
       return t;
@@ -532,7 +535,7 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
   const mraz = mrazNa(den > 0.6),
     zima = Math.max(0, Math.round(16 - mraz - mod('heat') - ohrej(mraz)));
   // nebezpečí
-  const cena = naOcich(auto),
+  const cena = bezTebe ? 0 : naOcich(auto),
     nk = (KRJ[K[0].id][0] + KRJ[K[1].id][0]) / 2,
     sv = (sviti(kMestu(od)) ? 0.5 : 0) + (sviti(kMestu(kam)) ? 0.5 : 0);
   /** po opravené trati a v pancíři nikdo nepřepadá: počítají se jen kilometry, kde se dá vlak zastavit */
@@ -552,7 +555,7 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
   nas(1 + Math.min(0.7, Math.log10(1 + cena / 250) * 0.32), 'cena nákladu');
   nas(1 - sv * 0.45, 'svítící města');
   nas(1 - 0.2 * ((pan(K[0].id) ? 1 : 0) + (pan(K[1].id) ? 1 : 0)), 'kraj bez pána');
-  nas(Math.pow(0.86, S.parta.length), 'parta s tebou');
+  if (!bezTebe) nas(Math.pow(0.86, S.parta.length), 'parta s tebou');
   if (stupen(auto?.up, 'kulomet'))
     nas([1, 0.6, 0.5, 0.4][stupen(auto!.up, 'kulomet')], stupen(auto!.up, 'kulomet') > 1 ? 'věž na střeše' : 'kulomet na střeše');
   if (d?.kudy === 'vzduch') nas(0.12, 've vzduchu');
@@ -728,8 +731,10 @@ export function dokupit(G: Hra, c: Cesta): { i: string; n: number; cena: number 
   return naSklade(i) >= n && vejde(c.auto.id, i) >= n ? { i, n, cena: Math.ceil(cenaKoupe(i, n)) } : null;
 }
 /** Cena nákladu, který je vidět: dvojité dno půlku schová. */
+/** Skrýš v autě: půlka ceny nákladu není vidět. */
+export const skryto = (a: Auto | null | undefined) => (a?.up.includes('skrys') ? 0.5 : 1);
 export const naOcich = (a: Auto | null | undefined) => {
-  const k = a?.up.includes('skrys') ? 0.5 : 1;
+  const k = skryto(a);
   return [...(a?.nak || [])].reduce((x, s) => x + val(s) * k, 0) + S.inv.reduce((x, s) => x + val(s), 0);
 };
 /** Sobí sáně z dřívějška stály jako psí tam, kde je hráč dostal, a nikdo mu neřekl kde. Teď čekají doma. */

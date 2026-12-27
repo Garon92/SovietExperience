@@ -51,9 +51,10 @@ export function hojeni(G: Game, min: number, spi: boolean, k = 1) {
 }
 /** Den doma: rány se zacelí, ošetřovna zvedá ležící. Vrátí, kdo zase vstal. */
 export function denZdravi(G: Game, c: City): Crew[] {
-  const l = c.stations.lekar || 0,
-    V: Crew[] = [];
+  const V: Crew[] = [];
   for (const q of c.crew) {
+    // ošetřovna pomůže jen tomu, kdo v ní je; jinde se rány hojí samy
+    const l = q.vyp ? 0 : c.stations.lekar || 0;
     if (q.hp) pridejZdravi(G, q, zivoty(q) * (0.4 + l * 0.3));
     if (!q.zran) continue;
     if (l) q.zran -= l > 2 ? 1e6 : l * 480;
@@ -177,9 +178,10 @@ export function druzinaSem(G: Game) {
   for (const q of S.parta) {
     if (q.vyp || G.druzi.some(u => u.crew === q)) continue;
     // koho si hráč vzal od práce na dvoře nebo z čajovny, ten vyjde odtamtud a nestojí tam podruhé
-    const byl = G.floor ? undefined : G.units.find(u => u.crew === q);
+    const byl = G.units.find(u => u.crew === q || (u.npc?.hired && u.id === q.id));
     if (byl) {
-      G.units = G.street = G.units.filter(u => u !== byl);
+      G.units = G.units.filter(u => u !== byl);
+      if (!G.floor) G.street = G.units;
       byl.dispose();
     }
     const p = byl && G.lvl.free(byl.x, byl.z) ? ([byl.x, byl.z] as P2) : volno(G, G.me.x, G.me.z);
