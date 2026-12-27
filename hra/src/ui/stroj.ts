@@ -26,7 +26,6 @@ import {
 } from '../data/vyroba';
 import { POR } from '../data/poruchy';
 import { ITEMS, ORDER } from '../data/items';
-import { odkudKratce } from '../data/odkud';
 import { JEN_Z } from '../data/krajove';
 import { KRAJ } from '../data/kraje';
 import { dosahy } from '../game/dosah';
@@ -408,18 +407,17 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
               .map(
                 ([i, n]) =>
                   // zčervená, jen když na ni stroj opravdu čeká, ne na chvilku mezi dvěma várkami
-                  `<span class="c1 ${(r.us === 'ceka' && r.um === i) || (m.hp > 0 && (r.du['ceka:' + i] || 0) > 0.2) ? 'no' : ''}" ${T(
+                  `<span class="c1 ${(r.us === 'ceka' && r.um === i) || (m.hp > 0 && (r.du['ceka:' + i] || 0) > 0.2) ? 'no' : ''}" data-co="${i}" ${T(
                     it(i).cs,
                     TEKUTE.includes(i) ? 'Teče i potrubím.' : '',
                     [
                       ['na jednu várku', String(n)],
-                      ['v zásobách', String(skl(i))],
-                      ...((skl(i) < n ? [['kde vzít', odkudKratce(i)]] : []) as [string, string][])
+                      ['v zásobách', String(skl(i))]
                     ]
                   )}>${im(i)}${m.in[i] || 0}</span>`
               )
               .join('') || ic('bagr')
-          }<b>→</b><span class="c1" ${T(it(q.out).cs, '', [['v zásobách', String(skl(q.out))]])}>${im(q.out)}${m.out}</span>${
+          }<b>→</b><span class="c1" data-co="${q.out}" ${T(it(q.out).cs, '', [['v zásobách', String(skl(q.out))]])}>${im(q.out)}${m.out}</span>${
             q.b
               ? `<span class="c1 vdl ${r.st === 'plno' && r.miss === q.b[0] ? 'no' : ''}" ${T(
                   it(q.b[0]).cs,

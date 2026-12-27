@@ -136,7 +136,7 @@ export function odkudJe(i: string): Zdroj[] {
   const H = new Set<Lozisko>();
   for (const k in STAVBY)
     for (const r of (STAVBY[k as 'pec']!.recs || []) as Rec[])
-      if (r.out === i) {
+      if (r.out === i || r.b?.[0] === i) {
         if (r.h) H.add(r.h as Lozisko);
         else
           Z.push({
@@ -192,6 +192,9 @@ export function odkudJe(i: string): Zdroj[] {
   if (JINDE[i]) Z.push(JINDE[i]);
   if (ULICE[i]) Z = [ULICE[i], ...Z.filter(z => z.jak !== ULICE[i].jak)];
   if (!Z.length) Z.push({ ic: 'conv', jak: 'od lidí', cs: 'dostaneš nebo vyměníš' });
+  // hned za tím, kde věc leží, je stroj, který ji dělá pořád dokola
+  const kolik = (z: Zdroj) => (['jen', 'najdeš', 'vzácně'].includes(z.jak) || z === ULICE[i] ? 0 : ['na dvoře', 'kopeš'].includes(z.jak) ? 1 : 2);
+  Z.sort((a, b) => kolik(a) - kolik(b));
   vse.set(i, Z);
   return Z;
 }
@@ -231,9 +234,9 @@ const JINDE: Record<string, Zdroj> = {
   brambory: { ic: 'obili', jak: 'sklidíš', cs: 'zelný záhon' },
   cibule: { ic: 'obili', jak: 'sklidíš', cs: 'zelný záhon, skleník' }
 };
-/** Dvě nejsnazší cesty do řádku vysvětlivky. */
-export const odkudKratce = (i: string): string => {
-  const Z = odkudJe(i);
+/** Dvě nejsnazší cesty do řádku vysvětlivky. Kde má výroba svůj vlastní řádek, tam se vynechá. */
+export const odkudKratce = (i: string, bezDvora = false): string => {
+  const Z = odkudJe(i).filter(z => !bezDvora || !['na dvoře', 'kopeš'].includes(z.jak));
   return Z.slice(0, 2)
     .map(z =>
       z.jak === 'vyrobíš'

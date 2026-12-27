@@ -5,6 +5,7 @@ import { MESTO } from '../data/cities';
 import { DRUZICE, MAX_DRUZ, START, MAPY, rampaTxt } from '../data/raketa';
 import type { DruzId, Druz } from '../data/raketa';
 import { odkudKratce } from '../data/odkud';
+import { radkyVyroby } from './vyrabi';
 import * as K from '../game/raketa';
 import { poRuce } from '../game/obchod';
 import { ic, im } from './kit';
@@ -77,7 +78,8 @@ export function raketaOkno(ui: Ui) {
       return `<div class="${m >= n ? 'ok' : ''}" ${T(ITEMS[i].cs, ITEMS[i].hint || '', [
         ['na rampě', `${m} z ${n}`, m >= n ? 1 : -1],
         ['po ruce', poRuce(i)],
-        ['kde vzít', odkudKratce(i)]
+        ...radkyVyroby(i),
+        ...((odkudKratce(i, true) ? [['kde vzít', odkudKratce(i, true)]] : []) as [string, string][])
       ])}>${im(i)}<b>${ITEMS[i].cs}</b><span>${m}/${n}</span><div class="li"><i style="width:${Math.min(100, (m / n) * 100)}%"></i></div></div>`;
     }).join('')}</div>
     <div class="dz">${DRUZICE.map(z => {

@@ -10,6 +10,7 @@ import { stavZdravi, lezi } from '../game/parta';
 import { rysJm } from '../game/lide';
 import { HORI, hori, jeTreba, paliva, hreje } from '../game/stanice';
 import { odkudKratce } from '../data/odkud';
+import { radkyVyroby } from './vyrabi';
 import { ohni, mn } from '../core/rod';
 import type { Ui } from './ui';
 import { prizen, boureDne, propusti, prehrati, svetloZ } from '../core/state';
@@ -359,7 +360,8 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   if (d.ochr) r.push(['proti záření', d.ochr + ' %', 1]);
   const jidlo = s.i === 'esus' && s.u ? jidloZ(s) : null;
   if (jidlo) for (const [a, b] of ucinkyJidla(jidlo)) r.push([a.toLowerCase(), b, 1]);
-  const U = uziti(s.i);
+  const U = uziti(s.i),
+    kde = odkudKratce(s.i, true);
   return {
     ic: `<i class="ti">${imK(s)}</i>`,
     h: d.cs + (s.n > 1 ? ` ×${s.n}` : ''),
@@ -368,7 +370,8 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
     r: [
       ...r,
       ...(U.length && !jidlo ? [['hodí se', U.slice(0, 3).join(', ')] as [string, string]] : []),
-      ...(!s.jm && !d.slot && !jidlo ? [['kde vzít', odkudKratce(s.i)] as [string, string]] : [])
+      ...(s.jm || jidlo ? [] : radkyVyroby(s.i)),
+      ...(!s.jm && !d.slot && !jidlo && kde ? [['kde vzít', kde] as [string, string]] : [])
     ],
     d: d.slot && !e.closest('.vyf,.wp,.pas') ? proti(s, mam, t.ui.lepsi(s)) : ''
   };
@@ -1010,13 +1013,22 @@ const RULE: [string, Say][] = [
       };
     }
   ],
+  // co do stroje jde a co z něj leze: k tomu, co se děje právě v něm, i všechno o té věci
+  [
+    '.flw .c1[data-co]',
+    (e, t) => {
+      const z = zapis(e),
+        v = vec({ i: e.dataset.co!, n: 1 }, e, t);
+      return { ...v, p: z?.p || v.p, r: [...(z?.r || []), ...v.r.filter(q => q[0] !== 'doma i u sebe')] };
+    }
+  ],
   ['[data-tip]', zapis],
   ['.ib.x', () => ({ h: 'Zavřít', d: 'Jde to i klávesou Esc nebo pravým tlačítkem vedle okna.' })],
   [
     '.it[data-i], .im[data-i]',
     (e, t) => {
       // výbava má svůj popis i s kvalitou a zásobníkem
-      if (e.closest('.wp .sl, .vyf .sl')) return null;
+      if (e.closest('.wp .sl, .vyf .sl, .flw .c1[data-co]')) return null;
       const o = (e.closest('.it[data-i], .sl[data-i]') || e) as HTMLElement;
       return vec(stack(o), o, t);
     }
