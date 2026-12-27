@@ -77,19 +77,17 @@ export function mapaKraje(G: Hra) {
   G.ui.toast('Znáš ' + krajS().cs + ' o něco líp', 'map', 1);
   G.look2();
 }
-/** Fotka domu: každé místo jednou, redakce platí. V albu jsou jen pohlednice. */
+/** Fotka domu: každé místo jednou, redakce platí. V albu jsou jen pohlednice. Vrátí, jestli za ni padl film. */
 export function vyfot(G: Hra): boolean {
   const A = (S.album ||= []),
     q = uPohledu(G);
   // na místě z pohlednice cvakne ta pravá fotka a film zůstane
   if (q?.tady) {
-    add(S.inv, mk('film', 1));
     G.ui.pohled(q.p.id);
     return false;
   }
   if (G.floor) {
     G.ui.toast('Uvnitř je málo světla', 'foto', -1);
-    add(S.inv, mk('film', 1));
     return false;
   }
   const B = G.city.blds
@@ -103,7 +101,6 @@ export function vyfot(G: Hra): boolean {
   G.pass(5);
   if (!B || A.includes(k)) {
     G.ui.toast(B ? 'Tohle už redakce má' : 'Není co fotit', 'foto');
-    add(S.inv, mk('film', 1));
     return false;
   }
   A.push(k);

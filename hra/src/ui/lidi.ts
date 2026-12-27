@@ -439,7 +439,9 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       } else if (a === 'prani' || a === 'hotovo') {
         const k = S.lide[q.id],
           u = ukolOd(k.id);
-        if (a === 'hotovo' && u) hotovyUkol(u);
+        // odevzdaný úkol si vzpomínku zapíše sám
+        const zapsal = a === 'hotovo' && !!u;
+        if (zapsal) hotovyUkol(u!);
         else if (['vec', 'lek'].includes(k.prani!)) {
           // bez předané věci žádná věrnost
           if (!zaplat([S.inv, S.store], [[k.pn!, 1]])) return draw();
@@ -468,7 +470,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         q.prani = q.pn = undefined;
         q.ver = clamp((q.ver ?? 50) + 25, 0, 100);
         q.mood = Math.min(3, q.mood + 1.2);
-        pamatuj(k, 'splnil');
+        if (!zapsal) pamatuj(k, 'splnil');
         audio.sfx('level_up', { vol: 0.5 });
         ui.toast(q.name.split(' ')[0] + ': věrnost +25', 'heart', 1);
       }

@@ -813,7 +813,8 @@ export interface Save {
   /** co je při stěhování domova zrovna na cestě */ steh?: {
     kam: string;
     od: string;
-    L: St[];
+    /** náklad, který ještě nikdo nevyložil */ L: St[];
+    /** byt, který byl před odjezdem prázdný */ byt?: City['base'];
     lidi: number;
     odk?: number;
     stan: Record<string, number>;

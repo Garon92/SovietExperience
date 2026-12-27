@@ -75,5 +75,5 @@ export const dluznik = {
     return s.kolik;
   },
   /** Bydlí v tomhle bytě někdo, kdo mi dluží? */
-  tady: (key: string): Smenka | undefined => (S.smenky || []).find(s => s.mesto === S.city && s.key === key)
+  tady: (key: string, mesto = S.city): Smenka | undefined => (S.smenky || []).find(s => s.mesto === mesto && s.key === key)
 };

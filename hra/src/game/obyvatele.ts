@@ -5,7 +5,7 @@ import { slysetZdi } from './pohlednice';
 import { kabatu, nalevaSe, topiMesto } from './krajove';
 import { topiVanice, trpeli, zuri } from './vanice';
 import type { Hra } from './base';
-import { S, City, House, Crew, clamp, dayN, has, it, jeZam, mod, spend, stat, tempV } from '../core/state';
+import { S, City, House, Crew, St, clamp, dayN, has, it, jeZam, mod, spend, stat, take, tempV } from '../core/state';
 import { R, hash } from '../core/rng';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
@@ -203,7 +203,9 @@ export interface StropS {
 }
 /** Kolik jídla ze skladu padne za den na lidi, kteří tu bydlí. */
 export const snedi = (c: City) => Math.max(0, Math.max(0, (c.lidi || 0) - sami(c)) * JI - zahrady(c));
-const jidla = (L: { i: string; n: number }[]) => L.reduce((a, s) => a + ((ITEMS[s.i]?.food || 0) > 4 && !jeZam(s as any) ? s.n : 0), 0);
+/** Co se dá jíst, se pozná až u konkrétního kusu: ešus sám nezasytí, guláš v něm ano. */
+const kJidlu = (s: St) => (it(s).food || 0) > 4 && !jeZam(s);
+const jidla = (L: St[]) => L.reduce((a, s) => a + (kJidlu(s) ? s.n : 0), 0);
 /**
  * Kolik dní jídlo doma vydrží, než bude někdo hladový. Parta sní cokoliv, sousedé nechají posledních pár porcí hráči.
  * Počítá se bez toho, co mezitím přibude.
@@ -286,13 +288,10 @@ export function denLidi(G: Hra, c: City, N: string[], get: (i: string, n: number
     let ji = snedi(c);
     ji = Math.floor(ji) + (R.ch(ji % 1) ? 1 : 0);
     let hlad = ji;
-    for (const s of L.filter(s => (it(s).food || 0) > 4 && !jeZam(s)).sort((a, b) => it(a).val - it(b).val)) {
+    for (const s of L.filter(kJidlu).sort((a, b) => it(a).val - it(b).val)) {
       if (hlad <= 0) break;
       const q = Math.min(hlad, s.n, Math.max(0, jidla(L) - REZ.jidlo));
-      if (q > 0) {
-        spend([L], s.i, q);
-        hlad -= q;
-      }
+      if (q > 0) hlad -= take(L, s, q)?.n || 0;
     }
     zmer(zle, 'jidlo', hlad > ji * 0.34 && hlad > 0);
     // teplo

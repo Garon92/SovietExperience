@@ -63,7 +63,10 @@ export function vysledek(f: Fx): string {
 /** Co volba stojí, jednou větou. */
 const stoji = (o: Vol, i?: string) =>
   o.da
-    ? 'Dáš: ' + o.da.map(([k, n]) => it(k).cs.toLowerCase() + (n > 1 ? ' ' + n + '×' : '')).join(', ')
+    ? 'Dáš: ' +
+      [...o.da.map(([k, n]) => [it(k).cs.toLowerCase(), n] as const), ...(o.jid ? [['jídlo', o.jid] as const] : [])]
+        .map(([k, n]) => k + (n > 1 ? ' ' + n + '×' : ''))
+        .join(', ')
     : o.jid
       ? `Dáš nejlevnější jídlo: ${it(i!).cs.toLowerCase()}${o.jid > 1 ? ' ' + o.jid + '×' : ''}`
       : o.strel

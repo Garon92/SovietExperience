@@ -897,7 +897,7 @@ export class Game {
     const P = partaV(c, k);
     if (P) return kolikPadlo(c, P) >= P.n ? 'nic' : 'marod';
     // dlužník a adresát dopisu na hráče čekají doma
-    if (c.adr?.[k] || dluznik.tady(k)) return 'lide';
+    if (c.adr?.[k] || dluznik.tady(k, c.id)) return 'lide';
     const B = this.city.blds[b],
       r = rng(hash(c.seed + '/kdo/' + k)),
       h = c.houses[hk(b, sec)];

@@ -315,14 +315,15 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
           im: i,
           n
         };
-    return { ok: true, vid: true, im: v.da[0][0], n: v.da[0][1] };
   }
   if (v.jid) {
-    const J = jidlo(L);
-    return J.reduce((a, s) => a + s.n, 0) < v.jid
-      ? { ok: false, vid: true, proc: 'chybí: jídlo', im: 'chleb' }
-      : { ok: true, vid: true, im: J[0].i, n: v.jid };
+    // co se dává jmenovitě, to se nepočítá podruhé jako jídlo
+    const J = jidlo(L),
+      ks = J.reduce((a, s) => a + s.n, 0) - (v.da || []).reduce((a, [i, n]) => a + (J.some(s => s.i === i) ? n : 0), 0);
+    if (ks < v.jid) return { ok: false, vid: true, proc: 'chybí: jídlo' + (v.jid > 1 ? ` ${v.jid}×` : ''), im: 'chleb' };
+    if (!v.da) return { ok: true, vid: true, im: J[0].i, n: v.jid };
   }
+  if (v.da) return { ok: true, vid: true, im: v.da[0][0], n: v.da[0][1] };
   if (v.strel) {
     const s = strelna(L);
     return s ? { ok: true, vid: true, im: s.i } : { ok: false, vid: true, proc: 'chybí: nabitá zbraň', im: 'puska' };

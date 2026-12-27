@@ -101,6 +101,25 @@ export function daSeBydlet(id: string): boolean {
 }
 const bydliste = (E: Estate) =>
   E.entries.filter(e => E.blds[e.b] && (obytny(E.blds[e.b]) || jeDum(E.blds[e.b])) && bytyPatra(E.blds[e.b], e.sec, 0).length);
+/** Hra tak, jak by vypadala v jiném městě: stačí na otázky, kdo tam kde bydlí. Dům se staví dlouho, poslední se pamatuje. */
+let jinde: { c: City; seed: number; E: Estate } | null = null;
+function odtud(G: Hra, c: City): Hra {
+  if (c.id === S.city) return G;
+  if (jinde?.c !== c || jinde.seed !== c.seed) jinde = { c, seed: c.seed, E: postav(c) };
+  return Object.create(G, { c: { value: c }, city: { value: jinde.E } });
+}
+/** Prázdný byt, do kterého by se v tom místě dalo opravdu nastěhovat. */
+export function bytV(G: Hra, id: string): City['base'] | null {
+  const c = S.cities[id];
+  if (!c || !daSeBydlet(id)) return null;
+  if (maDomov(c)) return c.base;
+  const H = odtud(G, c);
+  for (const e of bydliste(H.city)) {
+    const b = volnyByt(H, e.b, e.sec);
+    if (b) return b;
+  }
+  return null;
+}
 /** Kam by se dalo přestěhovat: všude, kde hráč byl a kde stojí nějaký dům. */
 export const kamJde = () => Object.keys(S.cities).filter(id => id !== domov() && daSeBydlet(id));
 
@@ -217,6 +236,7 @@ function nejde(G: Hra, P: StehPlan, c: City): string {
   if (S.uvod) return 'Napřed se tady zabydli';
   if (S.city !== c.id) return 'Nakládá se doma: ' + misto(c.id)!.cs;
   if (G.rd) return 'Na dvoře se bojuje';
+  if (!bytV(G, P.kam)) return 'Všude tam už někdo bydlí';
   if (P.K[0].jede < P.K[0].chce) return `Tvoji lidé se nevejdou, přidej ${P.vlak ? 'vagon' : 'náklaďák'}`;
   if (P.pal[2] < P.pal[1]) return `Chybí ${it(P.pal[0]).cs.toLowerCase()}, ještě ${P.pal[1] - P.pal[2]}×`;
   return '';
@@ -288,12 +308,15 @@ export interface Vylozeno {
   zustalo: number;
 }
 export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
+  // z dřívějška může něco čekat na vyložení
+  dolozSteh(G);
   if (P.ne || planSteh(G, P.kam, { vozu: P.vozu, bez: P.K.filter(k => !k.jede && k.chce).map(k => k.id as Co) }).ne) return null;
   const o = G.c,
     od = S.t,
     d0 = dayN(),
     k = (id: Kus['id']) => P.K.find(q => q.id === id),
-    jede = (id: Kus['id']) => !!k(id)?.ks;
+    jede = (id: Kus['id']) => !!k(id)?.ks,
+    byt = bytV(G, P.kam)!;
   zaplatPalivo(P.pal);
   const sklad = S.store;
   S.store = [];
@@ -304,6 +327,7 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
   const H = (S.steh = {
     kam: P.kam,
     od: o.id,
+    byt,
     L: [...bere, ...mat],
     lidi: k('lide')?.ks || 0,
     odk: o.lidiOd,
@@ -354,15 +378,28 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
 }
 
 // ——— vykládání ———
-/** Vyloží, co přijelo: byt, výbavu, lidi i dvůr. Hráč zůstane stát doma v bytě. */
+/**
+ * Když se hra zavřela uprostřed stěhování: v cíli se vyloží, co přijelo. Dřív se dalo vyrazit i tam, kde nebyl volný byt;
+ * náklad pak ležel v cíli, a lidé, výbava i dvůr visely ve vzduchu. Ti se vrátí domů, jakmile je tam i hráč.
+ */
+export function dolozSteh(G: Hra) {
+  const H = S.steh;
+  if (!H) return;
+  // náklad ze starší hry už v cíli leží, podruhé se nepřipíše
+  if (!H.byt) H.L = [];
+  if (S.city === H.od && maDomov(G.c)) H.kam = H.od;
+  vyloz(G);
+}
+/** Vyloží, co přijelo: byt, výbavu, lidi i dvůr. Hráč zůstane stát doma v bytě. Jinde než v cíli se nevykládá nic. */
 export function vyloz(G: Hra): { lidi: number; stroju: number; rozebrano: number } | null {
   const H = S.steh;
-  if (!H) return null;
+  if (!H || S.city !== H.kam) return null;
   const n = G.c,
     v = { lidi: H.lidi, stroju: 0, rozebrano: 0 };
-  for (const s of H.L) add(S.store, s);
+  // co se složí, to už na cestě není: podruhé se to nepřipíše, ať se hra načte kolikrát chce
+  for (const s of H.L.splice(0)) add(S.store, s);
   if (!maDomov(n)) {
-    const b = vyberByt(G, H.lidi, H.kusy);
+    const b = vyberByt(G, H.lidi, H.kusy) || H.byt;
     if (b) {
       n.base = b;
       n.own.push([b.b, b.sec, b.floor, b.flat].join('/'));
@@ -590,7 +627,7 @@ export function nabidka(G: Hra): { s: Sit; k: Record<string, never> } | null {
   // napřed musí být doma co milovat, a než se sem přijde podruhé, ví už hráč sám
   if (!l || S.uvod || dayN() < 9 || bylo.includes(S.city) || bylo.length >= 3 || !(sviti(kMestu(S.city)) || S.moc.osady[S.city])) return null;
   if (S.nabD && dayN() - S.nabD < 12) return null;
-  if (!daSeBydlet(S.city)) return null;
+  if (!bytV(G, S.city)) return null;
   bylo.push(S.city);
   S.nabD = dayN();
   const kam = S.city;

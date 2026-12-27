@@ -33,6 +33,8 @@ import { audio } from '../audio/audio';
 import { dejUc, zrusUc, vylec, ucin } from './ucinky';
 import { cvic, uc } from './vyvoj';
 import { podNohama } from './zivot';
+import { prehravac } from './radio';
+import { uSkladu } from './veci';
 import { makeNpc } from './people';
 import { UCINKY } from '../data/ucinky';
 type Fn = (G: Hra, s: St) => boolean | void;
@@ -150,7 +152,7 @@ const POUZIJ: Record<string, Fn> = {
     return hudba(G, 40, 'Jazz na rentgenu');
   },
   kazeta: (G, s) => {
-    if (!has(S.inv, 'magnetofon') && !has(S.store, 'magnetofon')) return chyba(G, 'Chce to magneťák', 'music');
+    if (!prehravac(G)) return chyba(G, 'Chce to magneťák', 'music');
     take(S.inv, s);
     return G.kazeta(s);
   },
@@ -201,9 +203,11 @@ const POUZIJ: Record<string, Fn> = {
     G.look2();
   },
   fotak: G => {
-    if (!has(S.inv, 'film') && !has(S.store, 'film')) return chyba(G, 'Došel film', 'foto');
-    spend([S.inv, S.store], 'film', 1);
-    return G.vyfot();
+    const L = [S.inv, ...(G.isHome() || uSkladu(G) ? [S.store] : [])];
+    if (!L.some(l => has(l, 'film'))) return chyba(G, has(S.store, 'film') ? 'Film zůstal ve skladu' : 'Došel film', 'foto');
+    // film padne, až když fotka za něco stojí
+    if (!G.vyfot()) return false;
+    spend(L, 'film', 1);
   },
   udice: G => {
     void G.ryby();
@@ -374,8 +378,7 @@ export function pouzijVec(G: Hra, s: St): boolean {
       // ze skladu si věc nejdřív vezme do ruky
       const x = take(S.store, s);
       if (!x) return false;
-      add(S.inv, x);
-      s = S.inv.find(q => q.i === x.i && (q === x || !it(q).slot))!;
+      s = add(S.inv, x);
     }
     return f(G, s) !== false;
   }

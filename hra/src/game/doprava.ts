@@ -578,6 +578,8 @@ const d1 = (x: number) => Math.round(x * 10) / 10;
 /** Kolik paliva je po ruce. K benzínu patří zbytek v nádrži a pálenka, když ji umíš. */
 export const palivo = (i: string, a?: Auto | null) =>
   i === 'kanystr' ? d1(poRuce(i) + (a?.nad || 0) + (um('varPalenka') ? poRuce('vodka') / 5 : 0)) : poRuce(i);
+/** Kolik lahví pálenky dá tolik kanystrů. Počítá se v desetinách, jinak by drobek za čárkou stál celou lahev navíc. */
+const lahvi = (n: number) => Math.ceil(d1(n * 5));
 export function spalPalivo(i: string, n: number, a?: Auto | null) {
   if (i !== 'kanystr') return zPoRuky(i, Math.min(n, poRuce(i)));
   n = d1(n - (a?.nad || 0));
@@ -586,7 +588,7 @@ export function spalPalivo(i: string, n: number, a?: Auto | null) {
   const k = Math.min(Math.ceil(n), poRuce(i));
   zPoRuky(i, k);
   if (a && k > n) a.nad = d1(k - n);
-  if (n > k && um('varPalenka')) zPoRuky('vodka', Math.min(Math.ceil((n - k) * 5), poRuce('vodka')));
+  if (n > k && um('varPalenka')) zPoRuky('vodka', Math.min(lahvi(n - k), poRuce('vodka')));
 }
 /** Co leží ve městě a do vlaku se to musí napřed přeložit. */
 const naNadrazi = (a: Auto) =>
@@ -611,7 +613,13 @@ export function nalozit(a: Auto, c: Cesta): { L: [string, number][]; ne: string 
     L.push([i, n]);
     return n;
   };
-  if (c.pal) dej(c.pal[0], c.pal[1] - (a.nad || 0) - uvnitr(c.pal[0]));
+  if (c.pal) {
+    const i = c.pal[0],
+      treba = c.pal[1] - (a.nad || 0) - uvnitr(i),
+      zb = treba - dej(i, treba);
+    // na co benzín nestačí, to plán počítá s pálenkou: i ta musí s sebou
+    if (i === 'kanystr' && um('varPalenka')) dej('vodka', lahvi(zb) - uvnitr('vodka'));
+  }
   for (const [i, n] of c.oprava?.co || []) {
     let zb = n - uvnitr(i);
     if (i === 'ocel') zb -= uvnitr('kolej') * 5;
@@ -799,8 +807,9 @@ export function nabidkaAut(): NabA[] {
       st = Math.round(34 + r() * 58),
       up = r.ch(0.22) ? [r.pick(Object.values(VYL).filter(v => !v.ne?.includes(a.id) && v.id !== 'kulomet')).id] : [],
       id = `${m.id}/${k}/${i}`;
-    if ((S.koupA || []).includes(id)) continue;
+    // háček se losuje i u koupeného: ostatní na place tak zůstanou, jaké byly
     const vada = r.ch(0.3) ? Math.round(12 + r() * 18) : 0;
+    if ((S.koupA || []).includes(id)) continue;
     o.push({
       id,
       t: a.id,

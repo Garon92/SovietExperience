@@ -293,8 +293,9 @@ function jedDen(t: Jizda, W: Dvojice, j: { km: number; v: number }, a: Vuz, ujel
       u = Math.min(zb, km),
       c = a.pal(u);
     ujel?.(u);
+    // odhad počítá plnou cenu, výkaz jen to, co se opravdu zaplatilo
+    zisk -= W.stat ? Math.min(W.rub, c) : c;
     W.rub = Math.max(0, W.rub - c);
-    zisk -= c;
     if (zb > km) {
       t.p += (t.smer * km) / j.km;
       break;
@@ -584,9 +585,9 @@ export function denTras(G: Hra, N: string[]) {
     const vyplat = (jel: boolean) => {
       const m = jel ? mz : mzda(0, t.ridic),
         z = Math.min(Math.ceil(m), tal),
-        h = Math.max(0, m - z);
+        h = Math.min(S.rub, Math.max(0, m - z));
       if (z) spend([S.store], 'talony', z);
-      S.rub = Math.max(0, S.rub - h);
+      S.rub -= h;
       t.dnes -= h;
     };
     if ((t.stoji || 0) > dayN()) {

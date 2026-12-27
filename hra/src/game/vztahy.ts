@@ -11,7 +11,7 @@ import { RYS } from '../data/lide';
 import type { Estate } from '../world/estate';
 import { najdiMisto, pridej } from '../world/pridane';
 import { maRys, sklon, veta, vekSk } from './lide';
-import { lezi, srovnejDruzinu } from './parta';
+import { domu, lezi, srovnejDruzinu } from './parta';
 import { smir } from './domov';
 import { domov } from './svet';
 import { zapis } from './denik';
@@ -179,7 +179,8 @@ export function vyberScenu(G: Hra, jen?: Scena['kdy']): { s: Scena; a: Crew; b: 
         if (s.smir && !smir(a, b) && !smir(b, a)) continue;
         // co se stalo jednou, to se hned tak nestane jiným
         const g0 = S.vztB?.[s.id];
-        if (g0 != null && (s.id === 'fotka' || s.id === 'dopis2' || dayN() - g0 < (s.laska || s.dal ? 4 : 24))) continue;
+        // svatba má slíbený den a na cizí se nečeká
+        if (g0 != null && s.kdy !== 'svatba' && (s.id === 'fotka' || s.id === 'dopis2' || dayN() - g0 < (s.laska || s.dal ? 4 : 24))) continue;
         const prv = s.rys ? [a, b].find(q => maRys(q, s.rys!)) : null;
         if (s.rys && !prv) continue;
         if (s.kdy === 'svatba' && !(q.sv && dayN() >= q.sv && hour() >= 14 && hour() < 21 && !G.floor?.b.vez)) continue;
@@ -256,7 +257,7 @@ function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
     srovnejDruzinu(G);
     return `${x.name} ${x.f ? 'odešla' : 'odešel'}`;
   }
-  if (f.domu && S.parta.includes(a)) (G as any).domu?.(a);
+  if (f.domu) domu(G as any, a);
   if (f.dite) {
     q.dite = f.dite;
     const c = S.cities[domov()];
@@ -292,11 +293,13 @@ function odejde(x: Crew) {
     S.lide[x.id].mesto = S.city;
   }
 }
+/** Je tu dvojice, mezi kterou se může něco stát? Komu ten druhý chybí doma, tomu stačí být na cestě s hráčem. */
+const mluvi = (G: Hra) => S.parta.length + G.c.crew.length > 1 || S.parta.some(a => protejsek(a));
 /** Podívá se, jestli se mezi lidmi něco nestane. Nejvýš jednou za den a půl; svatba a narození nečekají. */
 export function vztahTik(G: Hra, dt: number) {
   if ((kdy -= dt) > 0) return;
   kdy = 4;
-  if (G.mode !== 'volno' || G.lock || G.ui.cur || G.rd || (G as any).hrozi?.() || S.parta.length + G.c.crew.length < 2) return;
+  if (G.mode !== 'volno' || G.lock || G.ui.cur || G.rd || (G as any).hrozi?.() || !mluvi(G)) return;
   const sv = Object.values(S.vzt || {}).some(q => q.sv || (q.t === 'man' && !q.dite));
   if (sv && G.c.id === domov())
     for (const k of ['svatba', 'dite'] as const) {

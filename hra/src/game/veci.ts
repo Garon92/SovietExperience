@@ -2,7 +2,7 @@
 import type { Hra } from './base';
 import type { St } from '../core/state';
 import { S, it, add, take, nosit, val } from '../core/state';
-import { autaTu, type Kam } from './obchod';
+import { autaTu, vejde, type Kam } from './obchod';
 
 /** Hráč stojí na dvoře u skladu: je to tentýž sklad jako doma, takže se z něj dá brát i do něj dávat. */
 export function uSkladu(G: Hra): boolean {
@@ -30,12 +30,18 @@ export function vedle(G: Hra, auto?: string): Kam[] {
 /** Co se uklízí, i když o tom hráč nic neřekl: materiál, cennosti a výbava, kterou nemá na sobě. */
 const uklidit = (s: St) => !!it(s).slot || ['material', 'cennost'].includes(it(s).cat);
 const kusu = (i: string) => S.inv.reduce((a, s) => a + (s.i === i ? s.n : 0), 0);
-/** Srovná batoh se skladem: co má nosit, doplní; co přebývá, uklidí. */
-export function srovnej(): { dal: number; vzal: number; chybi: [string, number][] } {
+/** Srovná batoh se skladem: co má nosit, doplní; co přebývá, uklidí. Co se do plného vlaku nevejde, zůstane v batohu. */
+export function srovnej(): { dal: number; vzal: number; plno: number; chybi: [string, number][] } {
   let dal = 0,
-    vzal = 0;
+    vzal = 0,
+    plno = 0;
   const chybi: [string, number][] = [],
     dej = (z: St[], kam: St[], s: St, n: number) => {
+      if (n > 0 && kam === S.store) {
+        const m = Math.min(n, vejde('sklad', s.i));
+        plno += n - m;
+        n = m;
+      }
       const x = n > 0 && take(z, s, n);
       if (x) add(kam, x);
       return x ? x.n : 0;
@@ -51,7 +57,7 @@ export function srovnej(): { dal: number; vzal: number; chybi: [string, number][
       vzal += dej(S.store, S.inv, s, Math.min(s.n, n - kusu(i)));
     if (kusu(i) < n) chybi.push([i, n - kusu(i)]);
   }
-  return { dal, vzal, chybi };
+  return { dal, vzal, plno, chybi };
 }
 /** Zapamatuje si, co už hráč držel v ruce. */
 export function poznej() {

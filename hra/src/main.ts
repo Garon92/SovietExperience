@@ -731,7 +731,7 @@ async function start(t: HTMLElement, neu: boolean) {
     if (!neu) srovnejSane();
     G.load(neu);
     // zavřelo se to uprostřed stěhování: co bylo na cestě, se vyloží teď
-    if (S.steh) steh.vyloz(G);
+    steh.dolozSteh(G);
     uvod = zacniUvod(G);
     const off = neu ? [] : G.offline();
     G.mode = 'volno';

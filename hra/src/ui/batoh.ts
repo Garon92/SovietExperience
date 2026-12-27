@@ -134,10 +134,11 @@ export function doplnOkno(ui: Ui, k: string) {
   kresli();
 }
 /** Jedna věta o tom, co srovnání udělalo. */
-export function hlasSrovnani(ui: Ui, r: { dal: number; vzal: number; chybi: [string, number][] }) {
+export function hlasSrovnani(ui: Ui, r: ReturnType<typeof srovnej>) {
   const o = [r.dal ? `uklizeno ${r.dal}` : '', r.vzal ? `doplněno ${r.vzal}` : ''].filter(Boolean);
   if (o.length) ui.toast('Batoh: ' + o.join(', '), 'bag', 1);
-  else if (!r.chybi.length) ui.toast('Batoh je srovnaný', 'check', 1);
+  else if (!r.chybi.length && !r.plno) ui.toast('Batoh je srovnaný', 'check', 1);
+  if (r.plno) ui.toast(`Vlak je plný, u tebe zůstalo ${mn(r.plno, 'kus', 'kusy', 'kusů')}`, 'crate', -1);
   if (r.chybi.length)
     ui.toast(
       'Ve skladu není: ' +
@@ -480,6 +481,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
     else zem = G.drop(G.me.x, G.me.z, [x], HROMADKA);
     zapis(G.c, zem);
   };
+  /** Skladem je i náklad vlaku, ve kterém hráč jede, a ten má svůj strop. */
+  const plno = () => ui.toast(kam === 'sklad' ? 'Vlak je plný' : 'Auto je plné', icK(kam!), -1);
   const udelej = (a: string, s: St, odkud: Kde, n = s.n) => {
     if (odjelo()) return kresli();
     if (daleko(odkud) || (a === 'put' && kam === DOMA)) return void nedosahne();
@@ -489,8 +492,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
       if (odkud === 'store' && kam !== 'sklad') {
         const x = take(z, s, 1);
         if (!x) return;
-        add(S.inv, x);
-        s = S.inv.find(q => same(q, x))!;
+        s = add(S.inv, x);
       }
       if (!G.use(s)) return;
     } else if (a === 'on') {
@@ -503,9 +505,9 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
       if (k === 'svetlo') S.torch = false;
       G.dress();
     } else if (a === 'put' || a === 'take') {
-      const m = a === 'put' && kam && kam !== 'sklad' && kam !== TADY ? Math.min(n, vejde(kam, s.i)) : n;
+      const m = a === 'put' && kam && kam !== TADY ? Math.min(n, vejde(kam, s.i)) : n;
       if (a === 'put' && !kam) return;
-      if (m < 1) return ui.toast('Auto je plné', icK(kam), -1);
+      if (m < 1) return plno();
       if (m < n) ui.toast(`Vešlo se jen ${m} z ${n}`, icK(kam), -1);
       const x = take(z, s, m);
       if (x && a === 'put' && kam === TADY) odloz(x);
@@ -627,8 +629,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
         d: Kde = k === 'store' ? 'inv' : 'store';
       return n => {
         if (odjelo() || !sada(k).includes(s)) return 0;
-        const m = Math.min(n, s.n, d === 'store' && kam !== 'sklad' && kam !== TADY ? vejde(kam!, s.i) : n);
-        if (m < 1) return (ui.toast('Auto je plné', icK(kam!), -1), 0);
+        const m = Math.min(n, s.n, d === 'store' && kam !== TADY ? vejde(kam!, s.i) : n);
+        if (m < 1) return (plno(), 0);
         const x = take(sada(k), s, m);
         if (!x) return 0;
         if (d === 'store' && kam === TADY) odloz(x);

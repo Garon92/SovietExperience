@@ -34,8 +34,10 @@ const spravce = (id: string) => novyClovek(id + '/spravce', rng(hash(S.seed + id
 /** Hráč se tu právě zabydlel: první místo je domov, každé další osada. */
 export function noveMisto(c: City) {
   if (domov() === c.id) return stat('domovu');
+  // kdo se zabydlí v místě, které už osadou je, nezaložil tím druhou
+  const nova = !S.moc.osady[c.id];
   staneSeOsadou(c);
-  stat('osad');
+  if (nova) stat('osad');
 }
 /** Místo přebírá správce. Lidé, kteří tu žijí, zůstávají; parta a lidé se jménem jdou s hráčem. */
 export function staneSeOsadou(c: City) {
