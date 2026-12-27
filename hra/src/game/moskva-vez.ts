@@ -118,18 +118,23 @@ function spad(q: Vez, t: string, n: number) {
     G.save();
   }, 260);
 }
-/** Patro je zaplacené nebo vyřešené: zapíše se hned, okno se může zavřít kdykoliv potom. */
-const hotove = (q: Vez) => void (mos().vez[klic(q.c, q.f)] = dayN());
+/** Patro je zaplacené nebo vyřešené: zapíše se hned i s odměnou, hra se může zavřít kdykoliv potom. */
+const hotove = (q: Vez) => {
+  const M = mos().vez,
+    k = klic(q.c, q.f);
+  if (M[k]) return;
+  M[k] = dayN();
+  stat('pater');
+  q.G.xp(24 + q.f * 7);
+};
 function vyres(q: Vez, t = 'Cesta nahoru je volná', tiche = false) {
   if (q.ok) return;
   q.ok = true;
-  mos().vez[klic(q.c, q.f)] = dayN();
-  stat('pater');
+  hotove(q);
   if (!tiche) {
     audio.sfx('clank', { vol: 0.6, rate: 0.8 });
     q.G.ui.float(q.G.me.head, t, '#f0e2b4');
   }
-  q.G.xp(24 + q.f * 7);
   if (q.mriz) {
     const o = q.mriz,
       t0 = performance.now(),
@@ -716,7 +721,11 @@ const MOD: Partial<Record<Patro, Modul>> = {
                     ic: 'lock',
                     p: 58,
                     m: 'lock',
-                    ok: { t: 'Cvaklo to. Někdy stačí být trpěliv[ý|á].', xp: 25, fce: () => setTimeout(() => V === q && vyres(q), 200) },
+                    ok: {
+                      t: 'Cvaklo to. Někdy stačí být trpěliv[ý|á].',
+                      xp: 25,
+                      fce: () => (hotove(q), void setTimeout(() => V === q && vyres(q), 200))
+                    },
                     no: { t: 'Šperhák se ohnul. A zámek ani nehnul brvou.', nrg: -4 }
                   },
                   {
@@ -724,7 +733,11 @@ const MOD: Partial<Record<Patro, Modul>> = {
                     ic: 'fist',
                     p: 42,
                     m: 'melee',
-                    ok: { t: 'Povolila na třetí pokus. Rameno taky.', hp: -6, fce: () => setTimeout(() => V === q && vyres(q), 200) },
+                    ok: {
+                      t: 'Povolila na třetí pokus. Rameno taky.',
+                      hp: -6,
+                      fce: () => (hotove(q), void setTimeout(() => V === q && vyres(q), 200))
+                    },
                     no: { t: 'Zazvonila jako zvon. Aspoň víš, že drží.', hp: -9 }
                   },
                   { cs: 'Hledat klíč po místnostech', ic: 'keys', p: 100, ok: { t: 'Někdo ji musí odemykat. Klíč bude blízko.' } }
@@ -790,7 +803,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
                   t: 'Lana byla mastná a zeď studená. Nahoře jsi chvíli jen dýchal[|a].',
                   nrg: -8,
                   xp: 30,
-                  fce: () => setTimeout(() => V === q && vyres(q), 200)
+                  fce: () => (hotove(q), void setTimeout(() => V === q && vyres(q), 200))
                 },
                 no: { t: 'Sklouzl[|a] jsi o kabinu níž. Dlaně to budou pamatovat.', hp: -10, nrg: -6 }
               },
@@ -1036,8 +1049,8 @@ async function listek(q: Vez, i: number) {
     return;
   }
   await oknoM(G, 'listek', 'zapisnik', `${S.name || 'Beze jména'}, ${dom}. Den ${dayN()}. Poznámka: „Zatím žije.“`, [
-    { cs: 'Vzít si ho', ic: 'papir', p: 100, ok: { t: 'Lístek hřál. Někdo ho nedávno držel v ruce.', loot: 'kancelar', n: 1 } },
-    { cs: 'Připsat „a svítí“', ic: 'bulb', p: 100, ok: { t: 'Inkoust zaschl hned. Někdo to po tobě přečte.', xp: 25 } }
+    { cs: 'Vzít si ho', ic: 'papir', p: 100, ok: { t: 'Lístek hřál. Někdo ho nedávno držel v ruce.', loot: 'kancelar', n: 1, fce: () => hotove(q) } },
+    { cs: 'Připsat „a svítí“', ic: 'bulb', p: 100, ok: { t: 'Inkoust zaschl hned. Někdo to po tobě přečte.', xp: 25, fce: () => hotove(q) } }
   ] as Vol[]);
   vyres(q, 'Mříž se zvedla');
 }
@@ -1126,7 +1139,6 @@ async function ukazal(q: Vez, i: number) {
     G.look2();
     return;
   }
-  let maska = false;
   await oknoM(
     G,
     'figurina',
@@ -1144,12 +1156,11 @@ async function ukazal(q: Vez, i: number) {
         cs: 'Půjčit si její masku',
         ic: 'mask',
         p: 100,
-        ok: { t: '„Ukažte mu ji,“ zašeptala. „Ať ví, že nás někdo viděl.“', xp: 20, fce: () => void (maska = true) }
+        ok: { t: '„Ukažte mu ji,“ zašeptala. „Ať ví, že nás někdo viděl.“', xp: 20, fce: () => (nauc(q.c, 'figuriny'), hotove(q)) }
       }
     ] as Vol[],
     { por: 'l45', name: 'Herečka', f: true }
   );
-  if (maska) nauc(q.c, 'figuriny');
   if (V !== q) return;
   vyres(q, 'Ostatní ani nemrkly');
 }
@@ -1302,7 +1313,11 @@ async function rec(q: Vez, u: Unit) {
           ic: 'talk',
           p: 46,
           m: 'talk',
-          ok: { t: '„Ty mluvíš jak moje tchyně. Na, a běž.“', xp: 30, fce: () => setTimeout(() => V === q && vyres(q, 'Razítko je pravé'), 100) },
+          ok: {
+            t: '„Ty mluvíš jak moje tchyně. Na, a běž.“',
+            xp: 30,
+            fce: () => (hotove(q), void setTimeout(() => V === q && vyres(q, 'Razítko je pravé'), 100))
+          },
           no: { t: '„Hezky mluvíš. Ale moje děti slova nejedí.“' }
         },
         {
@@ -1310,7 +1325,11 @@ async function rec(q: Vez, u: Unit) {
           ic: 'hand',
           p: 40,
           m: 'quiet',
-          ok: { t: 'Otočil se. Možná schválně.', xp: 35, fce: () => setTimeout(() => V === q && vyres(q, 'Razítko je pravé'), 100) },
+          ok: {
+            t: 'Otočil se. Možná schválně.',
+            xp: 35,
+            fce: () => (hotove(q), void setTimeout(() => V === q && vyres(q, 'Razítko je pravé'), 100))
+          },
           no: { t: 'Chytil tě za zápěstí a zakroutil hlavou. „To je dvojnásobek.“', rub: -Math.round(cena / 2) }
         }
       ] as unknown as Vol[],

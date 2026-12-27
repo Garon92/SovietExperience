@@ -228,9 +228,23 @@ interface Rt {
   /** kombajn: pole, která obslouží; pole: kombajn, který k němu jezdí */ pol?: Mach[];
   kom?: Mach;
 }
+/** Starý vrak, který tu po někom zbyl a hráč na něj ještě nesáhl. */
+const cizi = (o: Mach) => o.hp <= 0 && o.nv == null && (!!o.kv || o.k === 'rypadlo');
 /** Co všechno zbude z rozebraného stroje: jeho cena, stupně, moduly, přestavby i to, co v něm leželo. `r` = na co je nastavený. */
 export function vRozebranem(o: Mach, r?: Rec): [string, number][] {
   const L: [string, number][] = cenaStroje(o.k as Stavba, o.sl).map(c => [c[0], c[1]]);
+  // ve starém vraku chybí přesně to, co by stála jeho oprava: rozebrat ho a postavit znovu vyjde nastejno
+  if (cizi(o)) {
+    let jine = 0;
+    for (const [i, n] of (o.kv && Object.values(KRAJOVA).find(k => k.vrak === o.k)?.dil) || ([['soucastky', 2]] as [string, number][])) {
+      const q = L.find(q => q[0] === i);
+      if (q) q[1] = Math.max(0, q[1] - n);
+      else jine += n;
+    }
+    // co v ceně není, to nejde vrátit: chybí místo toho stejně kusů toho, čeho je ve stroji nejvíc
+    const q = L.reduce((a, b) => (b[1] > a[1] ? b : a));
+    q[1] = Math.max(0, q[1] - jine);
+  }
   for (let l = 1; l <= (o.lv || 0); l++) for (const c of STUPNE[l].cena) L.push([c[0], c[1]]);
   for (const q of [o.in, o.bed || {}]) for (const [i, n] of Object.entries(q || {})) if (n > 0) L.push([i, Math.floor(n)]);
   for (const i of o.mo || []) L.push([i, 1]);
@@ -304,6 +318,7 @@ export function spravStroje(c: City, L: St[], n: number, Ls: St[][] = [L]): numb
     if (!C.every(([i, q]) => has(L, i) >= q)) continue;
     for (const [i, q] of C) spend([L], i, q);
     m.hp = vydrzStroje(m);
+    m.nv ??= 0;
     m.oh = 0;
     k++;
   }
@@ -2308,7 +2323,8 @@ export class Yard {
   /** Vozík dojel ke stroji: vyloží, co veze, a naloží, co nemá kam jet. */
   private uStroje(v: Vuz, kolik: number) {
     const m = v.m!,
-      r = this.rt.get(m);
+      r = this.rt.get(m),
+      n0 = v.n;
     if (!r || m.hp <= 0) return;
     while (v.n > 0 && this.accept(m, v.i)) {
       this.give(m, v.i);
@@ -2321,6 +2337,7 @@ export class Yard {
       v.zi = o;
       v.zn = n;
     }
+    if (v.n < n0 || v.zn) S.stats.vozilo = 1;
   }
   private vozy(m: Mach, r: Rt, dt: number) {
     const V = (r.vz ||= []),

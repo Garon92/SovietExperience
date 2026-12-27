@@ -140,18 +140,21 @@ export async function jizda(G: Hra, kam: number) {
     c = cenaJizdy();
   if (!L.length) return;
   if (pet() < c) return void G.ui.toast(`Jízda stojí ${petCs(c)}`, 'coin', -1);
-  if (c) dejPet(G, -c, true);
-  stat('jizdMetrem');
-  presun(G, kam, 1, 3 + L.length * 3, 'motor');
+  // platí se až při přesunu: kdo hru zavře ve tmě mezi stanicemi, ten nejel ani neplatil
+  presun(G, kam, 1, 3 + L.length * 3, 'motor', () => {
+    if (c) dejPet(G, -c, true);
+    stat('jizdMetrem');
+  });
 }
 /** Přesune hráče do stanice a postaví ho k danému ústí nebo ke schodům. */
-function presun(G: Hra, s: number, kde: number | 'esk' | 'jizda', min: number, zvuk = 'step_floor') {
+function presun(G: Hra, s: number, kde: number | 'esk' | 'jizda', min: number, zvuk = 'step_floor', plat?: () => void) {
   const F = G.floor!;
   G.lock = true;
   G.ui.vyklid();
   audio.sfx(zvuk as any, { vol: 0.5, rate: 0.8 });
   void G.fade(() => {
     G.lock = false;
+    plat?.();
     G.enterFloor(F.b.id, 0, fStanice(s), 'zpet', mistoVe(F, kde));
     G.pass(min, { rest: true });
     G.save();
@@ -226,7 +229,7 @@ const kamNahoru = (s: number): string | null => {
 /** Schody z výstaviště zpátky dolů: volá je to místo samo. Metro patří městu, tak se cestou vystřídá i ono. */
 export async function doluZVystaviste(G: Hra) {
   if (G.lock) return;
-  await doCasti(G, 'moskva', 'metro', true);
+  await doCasti(G, 'moskva', 'metro', () => {});
   const b = G.city.blds.find(q => q.stanic != null);
   if (S.city === 'moskva' && b) {
     sestup(G, b.id, 9);
@@ -242,15 +245,18 @@ async function nahoru(q: Dole) {
   const tady = kam === S.city,
     myto = mytoM(kam);
   if (myto && pet() < myto) return void G.ui.toast(`Propustka nahoru stojí ${petCs(myto)}`, 'razitko', -1);
-  if (myto) dejPet(G, -myto);
-  // kdo vyjde ven, ten příště sestupuje znovu a odjinud
-  delete mos().vstup;
-  if (!tady) return void doCasti(G, kam, 'metro', true);
+  // propustka se štípne až nahoře. Kdo vyjde ven, ten příště sestupuje znovu a odjinud
+  const plat = () => {
+    if (myto) dejPet(G, -myto);
+    delete mos().vstup;
+  };
+  if (!tady) return void doCasti(G, kam, 'metro', plat);
   G.lock = true;
   G.ui.vyklid();
   audio.sfx('motor', { vol: 0.3, rate: 0.7 });
   void G.fade(() => {
     G.lock = false;
+    plat();
     G.packSeen();
     const en = G.city.entries.find(e => e.b === q.F.b.id)!;
     G.naUlici([en.out[0], en.out[1] + 1], 0);
@@ -822,7 +828,6 @@ function reditelKonec(q: Dole, dobrym: boolean) {
   if (!dobrym) povoleno(G, false);
   audio.slavnost('mesto');
   G.ui.banner('Nahoru se smí', 'Eskalátory jezdí pro každého.');
-  if (duvera() >= 50 && kolikMaj()) setTimeout(() => stehuji(G), 2600);
   G.save();
 }
 /** Ředitel skončil, eskalátory jsou volné. */
@@ -834,6 +839,8 @@ function povoleno(G: Hra, dobrym: boolean) {
     G.xp(420);
   }
   povestDole(G, 12);
+  // kdo se rozhodl jít nahoru, ten jde hned; dozvíme se to, až ztichne sláva
+  if (duvera() >= 50 && kolikMaj()) stehuji(G);
   zapis('crown', dobrym ? 'Nahoru se smí. Je na to razítko' : 'Ředitel metra už nerozhoduje');
 }
 /** Když je kam a dole hráči věří, vydají se lidé nahoru k němu domů. */
@@ -843,7 +850,7 @@ function stehuji(G: Hra) {
   const n = prijdou(dom, 6 + stupenDole() * 3);
   if (!n) return;
   stalo('stehuji');
-  G.ui.toast(`${n} lidí z metra se vydalo k tobě domů`, 'people', 2);
+  setTimeout(() => G.ui.toast(`${n} lidí z metra se vydalo k tobě domů`, 'people', 2), SPD.sim ? 0 : 2600);
 }
 /** Práce na stanici: jednou denně, hodina a pár pětníků. */
 async function prace(q: Dole) {

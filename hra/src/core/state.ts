@@ -244,6 +244,7 @@ export interface City {
   /** ve kterém bytě která stanice stojí */ stan?: Record<string, string>;
   /** do kdy hoří kamna a na kolik dní má generátor benzín */ topi?: number;
   benz?: number;
+  /** den, kdy tu hráč naposled uvařil: polní kuchyně krmí město, ve kterém stála */ varil?: number;
   puts: Record<string, Put[]>;
   /** uklizený nábytek, čeká na místo */ komora?: Kus[];
   /** kus zvednutý ze země, dokud ho hráč nepostaví: kdyby se hra zavřela, vrátí se zpátky */ vruce?: VRuce;

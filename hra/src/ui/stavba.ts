@@ -470,10 +470,12 @@ export class Stavby {
         `<button class="sk ${t === 'vystrih' ? 'on' : ''}" data-s="vystrih" ${T('Přestěhovat', 'Táhni přes kus dvora. Zbourá se a postavíš ho jinde.', [], 'Ctrl X')}><i class="ik">${ic('strih')}</i><b>Přestěhovat</b></button>` +
         (S.sablony || [])
           .map((s, i) => {
-            const c = tov.cenaSablony(G, s);
+            const u = tov.ucetSablony(G, s),
+              c = u.c;
             return `<button class="sk ${t === 'sablona' && this.sabI === i ? 'on' : ''} ${G.can(c) ? '' : 'no'}" data-s="s:${i}" ${T(
               s.cs,
-              `${mn(s.m.length, 'stroj', 'stroje', 'strojů')} a ${mn(s.b.length, 'díl', 'díly', 'dílů')} pásu.`,
+              `${mn(s.m.length, 'stroj', 'stroje', 'strojů')} a ${mn(s.b.length, 'díl', 'díly', 'dílů')} pásu.` +
+                (u.navic.length ? ' Cena je i s vylepšením, na které máš.' : ''),
               c.map(([a, n]) => [it(a).cs, `${n} (máš ${G.count(a)})`] as [string, string]),
               'Klik: vzít do ruky. R otáčí.'
             )}><i class="ma">${this.mapka(s)}</i><b>${s.cs}</b><span>${c
@@ -980,12 +982,19 @@ export class Stavby {
       j = tov.sablonaJde(this.G, s, x, z, this.uklidim),
       uklid = this.vCeste(this.polickaSablony(s, x, z)),
       vadi = j.vadi || this.G.uklidCena(uklid).ne,
-      cena = tov.cenaSablony(this.G, tov.naMiste(this.G, s, x, z, this.uklidim)),
+      ucet = tov.ucetSablony(this.G, tov.naMiste(this.G, s, x, z, this.uklidim)),
+      cena = ucet.c,
       poor = !this.G.can(cena);
     this.gx = px;
     this.gz = pz;
     this.G.yv.showPlan(s, x, z, !vadi && !poor);
-    this.hint(vadi || (poor ? this.malo(cena) : ''), this.uklidi(uklid));
+    this.hint(
+      vadi || (poor ? this.malo(cena) : ''),
+      this.uklidi(uklid) ||
+        (ucet.navic.length
+          ? `I s vylepšením, to vezme navíc: <b>${ucet.navic.map(([i, n]) => `${n}× ${it(i).cs.toLowerCase()}`).join(', ')}</b>`
+          : '')
+    );
     return { x, z, uklid, ok: !vadi && !poor };
   }
   private uklidim = (a: number, b: number) => this.prop(a, b) >= 0;

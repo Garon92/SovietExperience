@@ -302,9 +302,11 @@ const POUZIJ: Record<string, Fn> = {
 /** Přímé účinky jídla a pití, nad rámec čísel. */
 const PO_JIDLE: Record<string, (G: Hra) => void> = {
   vodka: () => {
+    pouzij('pil');
     dejUc('opily', 180);
   },
   vino: () => {
+    pouzij('pil');
     dejUc('opily', 90);
   },
   kumys: () => {
@@ -412,9 +414,10 @@ export function pouzijVec(G: Hra, s: St): boolean {
   if (d.water) S.water = clamp(S.water + d.water, 0, 100);
   if (d.warm) S.warm = clamp(S.warm + d.warm, 0, 100);
   if (d.nrg) S.nrg = clamp(S.nrg + d.nrg, 0, 100);
-  if (d.hp) S.hp = clamp(S.hp + d.hp * H, 0, maxHp());
   if (d.rad) S.rad = clamp(S.rad + d.rad * (lek ? H : 1), 0, 100);
+  // napřed zmizí nemoc, která zdraví drží dole, teprve pak se doplňuje
   const pryc = vylec(s);
+  if (d.hp) S.hp = clamp(S.hp + d.hp * H, 0, maxHp());
   if (pryc.length) G.ui.toast('Pryč: ' + pryc.join(', ').toLowerCase(), 'plus', 1);
   if (lek) cvic('lec', d.hp && d.hp > 30 ? 45 : 26, 'osetreni');
   PO_JIDLE[s.i]?.(G);

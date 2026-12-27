@@ -182,7 +182,7 @@ export const smena = (mesto = S.city) => {
 };
 /** Co má hráč u místních na účtu. Utratí se to tady jako první, i když už berou rubly. */
 export const uNich = () => cityS().ucet || 0;
-export const naUctu = () => (smena() ? 0 : S.rub) + uNich();
+export const naUctu = () => desetnik((smena() ? 0 : S.rub) + uNich());
 /** Peníze nahoře v okně: hotovost a k ní, co má hráč u místních. */
 export const penizeTu = () =>
   smena() ? 'rubly neberou · máš u nich ' + hotove(uNich()) : hotove(S.rub) + ' ₽' + (uNich() ? ` · u nich ${hotove(uNich())} ₽` : '');
@@ -192,7 +192,7 @@ export function zaplatim(n: number): { jde: boolean; dluh: number } {
   n = naCenu(n);
   if (naUctu() >= n) return { jde: true, dluh: 0 };
   const jde = !smena() && um('obcSekera') && naUctu() >= n * 0.3 && !(S.dluhy || []).some(d => d.kdo === 'trh');
-  return { jde, dluh: jde ? Math.ceil((n - naUctu()) * 1.15) : 0 };
+  return { jde, dluh: jde ? Math.ceil(desetnik((n - naUctu()) * 1.15)) : 0 };
 }
 export function plat(n: number): boolean {
   const { jde, dluh } = zaplatim(n);
@@ -297,11 +297,36 @@ export function koupit(G: Hra, i: string, n: number, kam: Kam): number {
     uzavri(d.zb);
   }
   add(nakladK(kam), kusy(i, n));
-  stat('koupeno', Math.max(1, Math.round(c)));
-  cvic('obc', clamp(6 + c / 25, 6, 60), 'trh');
+  const dil = otoc(i, n) / n;
+  obrat('koupeno', c * dil);
+  if (dil) cvic('obc', clamp(6 + (c * dil) / 25, 6, 60), 'trh');
   zapisCeny();
   G.ui.hud();
   return n;
+}
+/** Za kolik se obchodovalo: počítá se na desetník přesně, ať se prodává po kuse, nebo najednou. */
+export const obrat = (k: 'koupeno' | 'prodano', c: number) => void (S.stats[k] = Math.max(0, desetnik((S.stats[k] || 0) + naCenu0(c))));
+const naCenu0 = (c: number) => (Math.abs(c) < 0.05 ? 0 : Math.sign(c) * naCenu(Math.abs(c)));
+/** Co se dnes u tohohle pultu přetočilo tam a zpátky: [kolik kusů má hráč navíc, nejvíc, nejmíň]. */
+let TOC: { kde: string; m: Record<string, [number, number, number]> } = { kde: '', m: {} };
+const toceni = (i: string) => {
+  const kde = S.seed + '|' + S.city + '|' + dayN();
+  if (TOC.kde !== kde) TOC = { kde, m: {} };
+  return (TOC.m[i] ||= [0, 0, 0]);
+};
+/** Kolik z těch kusů je opravdový obchod. Koupit a hned vrátit tentýž kus nikoho nic nenaučí. */
+function otoc(i: string, n: number): number {
+  const t = toceni(i),
+    z = t[0];
+  t[0] += n;
+  if (n > 0) {
+    const nove = Math.max(0, t[0] - Math.max(z, t[1]));
+    t[1] = Math.max(t[1], t[0]);
+    return nove;
+  }
+  const nove = Math.max(0, Math.min(z, t[2]) - t[0]);
+  t[2] = Math.min(t[2], t[0]);
+  return nove;
 }
 /** Kolik věci smí z téhle hromady na pult: ve skladu zůstane, co si hráč nechává. */
 export const naProdej = (kam: Kam, i: string) =>
@@ -318,16 +343,19 @@ export function prodat(G: Hra, s: St, n: number, kam: Kam, p?: Prodano): number 
     q = d.zb ? ix(S.city) * M + ZBI[d.zb] : -1,
     s0 = q < 0 ? 0 : x.s[q],
     v0 = S.dov.obc || 0,
-    st = Math.max(1, Math.round(c)),
+    t0 = toceni(s.i)[2],
+    dil = otoc(s.i, -n) / n,
+    st = desetnik(c * dil),
     volby = S.volby.length;
   if (d.zb) x.zmena(ix(S.city), ZBI[d.zb], ekv(d, n));
   pripis(c);
-  stat('prodano', st);
-  cvic('obc', clamp(6 + c / 25, 6, 60), 'trh');
+  obrat('prodano', st);
+  if (dil) cvic('obc', clamp(6 + (c * dil) / 25, 6, 60), 'trh');
   if (p) {
+    p.toc = t0;
     p.zas = q < 0 ? 0 : x.s[q] - s0;
     p.st = st;
-    p.kr = 1;
+    p.kr = dil ? 1 : 0;
     // za co už padla nová schopnost, to se zpátky nebere
     p.uc = S.volby.length > volby ? 0 : (S.dov.obc || 0) - v0;
   }
@@ -351,6 +379,7 @@ export type Prodano = {
   /** kolik se započítalo do prodaného, kolikrát a co to hráče naučilo */ st?: number;
   kr?: number;
   uc?: number;
+  /** kam až se u toho pultu prodávalo předtím */ toc?: number;
 };
 /** Kusy prodané jedním držením tlačítka jsou jeden prodej. */
 export function slejProdej(a: Prodano, b: Prodano) {
@@ -384,7 +413,10 @@ export function vratProdej(G: Hra, p: Prodano): boolean {
     S.rub = desetnik(S.rub - r);
     if (r < p.c) zUctu(p.c - r);
     cityS().kasa = desetnik(Math.max(0, (cityS().kasa || 0) - p.c));
-    stat('prodano', -(p.st ?? Math.max(1, Math.round(p.c))));
+    obrat('prodano', -(p.st ?? p.c));
+    const t = toceni(p.s.i);
+    t[0] += p.s.n;
+    if (p.toc != null) t[2] = p.toc;
     const zb = it(p.s).zb,
       cv = S.cv.trh;
     if (zb && p.zas) svaz().zmena(ix(S.city), ZBI[zb], -p.zas);
@@ -445,6 +477,8 @@ export const znama = (mesto: string, zb: string): { c: number; stari: number } |
 };
 /** Kde se to podle toho, co hráč ví, nejvíc vyplatí prodat, nebo odkud vozit. */
 export function kamS(zb: string): { mesto: string; c: number; stari: number; prodat: boolean } | null {
+  // se smluvenou cenou se platí všude stejně, tak není kam vozit
+  if (pevna(zb) != null) return null;
   const tu = znama(S.city, zb)!.c;
   let hi: any = null,
     lo: any = null;

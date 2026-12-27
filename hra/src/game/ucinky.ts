@@ -29,6 +29,19 @@ export function vylec(s: St): string[] {
     }
   return o;
 }
+/** Kolik zdraví vezmou krvácení a nemoci za příštích `min` minut, když je nikdo neošetří. `samo` = kolik za hodinu tělo zvládne zahojit. */
+export function ztrataUc(min: number, samo = 0): number {
+  const L = S.uc.map(u => [Math.min(u.do - S.t, min), -(UCINKY[u.id]?.hp || 0)] as const).filter(([d, h]) => d > 0 && h > 0),
+    hr = [...new Set(L.map(l => l[0]))].sort((a, b) => a - b);
+  let od = 0,
+    v = 0;
+  for (const d of hr) {
+    const h = L.reduce((a, l) => a + (l[0] >= d ? l[1] : 0), 0);
+    v += (Math.max(0, h - samo) * (d - od)) / 60;
+    od = d;
+  }
+  return v;
+}
 /** Běh času: krvácení a nemoci berou zdraví, prošlé účinky zmizí a ohlásí se. Vrátí, kolik zdraví ubylo. */
 export function ucTik(min: number, ui: UI): number {
   let d = 0;

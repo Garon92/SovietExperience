@@ -203,6 +203,11 @@ export function srovnejSliby(G: Hra) {
   for (const u of sliby()) {
     if (u.k === 'h_svetlo' && sviti(u.mesto)) splnenoMoc(G, 'svetlo', u.mesto);
     else if (u.k === 'h_pan' && pan(MESTO[u.mesto]?.kraj)) splnenoMoc(G, 'pan', MESTO[u.mesto].kraj);
+    // dům, který už je hráčův, nikdo nedrží: kdo v něm byl, ten je venku
+    else if (u.k === 'h_dum' && u.key && u.mesto === S.city) {
+      const co = u.key.split('/').slice(0, 2).join('/');
+      if (G.c.houses[co]?.mine) splnenoMoc(G, 'dum', co);
+    }
   }
 }
 /** Pánova slabina, dokud vládne. */

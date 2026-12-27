@@ -62,7 +62,7 @@ import { hl, uzavri, vel } from './hlasy';
 import { hk } from './klice';
 import { radkyDaru } from './dary';
 import { sezona } from '../world/sezona';
-import { proud, topeni } from './stanice';
+import { proud } from './stanice';
 import { manzel, odejde } from './vztahy';
 import { behDvora } from './norma';
 export interface Kdo {
@@ -489,13 +489,18 @@ function hodiny(G: Hra, min: number, kde?: Kde) {
       G.okoliDvora();
       behDvora(G, min);
     }
-    topeni(G, min);
   }
-  const u = G.tok({ rest: true });
-  S.food = clamp(S.food - u[0] * min, 0, 100);
-  S.water = clamp(S.water - u[1] * min, 0, 100);
-  // venku a u cizích kamen řekne o teple příhoda sama
-  if (kde !== 'cesta' && G.isHome()) S.warm = clamp(S.warm - u[2] * min, 0, 100);
+  G.useky(
+    min,
+    { rest: true },
+    (_, u) => {
+      S.food = clamp(S.food - u[0], 0, 100);
+      S.water = clamp(S.water - u[1], 0, 100);
+      // venku a u cizích kamen řekne o teple příhoda sama
+      if (kde !== 'cesta' && G.isHome()) S.warm = clamp(S.warm - u[2], 0, 100);
+    },
+    kde === 'cesta' || kde === 'hlas' ? null : undefined
+  );
 }
 /** Nejlepší kvalita, v jaké hráč takovou věc už má; −1 = nemá ji. */
 export const mamQ = (i: string) => Math.max(-1, ...[...Object.values(S.eq), ...S.inv, ...S.store].map(s => (s?.i === i ? s.q || 0 : -1)));

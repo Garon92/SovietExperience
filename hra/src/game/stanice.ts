@@ -50,21 +50,23 @@ export const jeTreba = (G: Game) => temp() + teploK(G) < 14;
 /** Do kterého času kamna hoří. */
 export const hori = (G: Game) => (G.c.topi || 0) > S.t;
 /** Přiloží jeden kus. Uhlí má přednost, když je ho dost; otužilec v partě hlídá, aby se zbytečně netopilo. */
-function priloz(G: Game): number {
-  const P = paliva().filter(x => x[1] > 0),
-    i = (P.find(x => x[0] !== 'drevo' && x[1] >= 10) || P.find(x => x[0] === 'drevo') || P[0])?.[0];
+function priloz(G: Game, /** jen odhad: ubírá se z tohohle seznamu, ne z domova */ nanecisto?: [string, number][]): number {
+  const P = (nanecisto || paliva()).filter(x => x[1] > 0),
+    k = P.find(x => x[0] !== 'drevo' && x[1] >= 10) || P.find(x => x[0] === 'drevo') || P[0],
+    i = k?.[0];
   if (!i) return 0;
-  spend([S.store, S.inv], i, 1);
+  if (nanecisto) k[1]--;
+  else spend([S.store, S.inv], i, 1);
   // hlídat je může jen ten, kdo je doma: z výpravy ani ze zajetí na kamna nikdo nedohlédne
   return HORI[i] * ([...G.c.crew, ...S.parta].some(q => !q.vyp && maRys(q, 'otuzily')) ? 2 : 1);
 }
 /** Dokud je někdo doma a je zima, přikládá se samo. Volá se, když uplyne čas. */
-export function topeni(G: Game, min: number) {
+export function topeni(G: Game, min: number, nanecisto?: [string, number][]) {
   const c = G.c;
   if (!tady(G, 'kamna') || !jeTreba(G) || topiMesto(c)) return;
   let t = Math.max(c.topi || 0, S.t - min);
   for (let i = 0; i < 40 && t < S.t; i++) {
-    const d = priloz(G);
+    const d = priloz(G, nanecisto);
     if (!d) break;
     // ve velké vánici to z kamen vytahuje komín
     t += d / topiVanice(c);

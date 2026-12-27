@@ -3,7 +3,7 @@ import type { Ui } from './ui';
 import type { Hra } from '../game/base';
 import { el, ic, im } from './kit';
 import { T } from './rozhovor';
-import { S, add, dayN, it, kusy, mk, stat, volne, zaplat } from '../core/state';
+import { S, add, dayN, it, kusy, mk, stat, volne, zaplat, zRuky } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { SPD } from '../game/units';
 import { audio } from '../audio/audio';
@@ -180,7 +180,7 @@ export function koupM(G: Hra, i: string, n: number, c: number, max: number): boo
   return true;
 }
 export function prodejM(G: Hra, i: string, c: number, max: number): boolean {
-  if (zbyvaM('b' + i, max) <= 0 || !zaplat([S.inv], [[i, 1]])) return false;
+  if (zbyvaM('b' + i, max) <= 0 || !zRuky([S.inv], i) || !zaplat([S.inv], [[i, 1]])) return false;
   odepisM('b' + i);
   dejPet(G, c, true);
   stat('trhDole');
@@ -194,8 +194,8 @@ export function trhMetra(ui: Ui, G: Hra): Promise<void> {
         clearInterval(hl);
         hotovo();
       }, 300),
-      dlaz = (d: string, i: string, n: number, c: number, jde: boolean, zb: number) =>
-        `<button class="zb ${jde ? '' : 'ne'}" ${d} ${T(it(i).cs + (n > 1 ? ` ${n}×` : ''), '', [
+      dlaz = (d: string, i: string, n: number, c: number, jde: boolean, zb: number, mam = false) =>
+        `<button class="zb ${jde ? '' : 'ne'}" ${d} ${T(it(i).cs + (n > 1 ? ` ${n}×` : ''), mam && !jde ? 'Máš to zamčené.' : '', [
           ['cena', petCs(c)],
           ['dnes ještě', String(zb)]
         ])}>${im(i)}${n > 1 ? `<i>${n}×</i>` : ''}<b>${PETNIK}${c}</b></button>`,
@@ -211,7 +211,7 @@ export function trhMetra(ui: Ui, G: Hra): Promise<void> {
         ).join(
           ''
         )}${v ? dlaz('data-v="1"', v.i, 1, v.c, pet() >= v.c, 1).replace('class="zb', 'class="mvh zb') : ''}</div></section><section><h3>Berou z povrchu</h3><div class="mtg">${B.map(
-          ([i, c, max]) => dlaz(`data-b="${i}"`, i, 1, c, volne(S.inv, i) > 0, zbyvaM('b' + i, max))
+          ([i, c, max]) => dlaz(`data-b="${i}"`, i, 1, c, zRuky([S.inv], i) > 0, zbyvaM('b' + i, max), volne(S.inv, i) > 0)
         ).join('')}</div></section></div>`;
       };
     kresli();

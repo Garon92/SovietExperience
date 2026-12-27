@@ -463,8 +463,8 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       ['splněných norem', s('norem')],
       ['vyrobeno ručně', s('vyrobeno')]
     ])}${R('Obchod', 'coin', [
-      ['prodáno za ₽', s('prodano')],
-      ['nakoupeno za ₽', s('koupeno')],
+      ['prodáno za ₽', Math.round(s('prodano'))],
+      ['nakoupeno za ₽', Math.round(s('koupeno'))],
       ['zakázek', s('zakazky')],
       ['stálé trasy vydělaly ₽', s('trasyRub')],
       ['rozjetých tras', s('tras')],

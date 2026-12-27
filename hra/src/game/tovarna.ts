@@ -87,8 +87,12 @@ export function vlozModul(G: Game, m: Mach, i: string): boolean {
   if (!MODULY[i] || (m.mo?.length || 0) >= mistaM(m) || (G as Dv).count(i) < 1) return false;
   (G as Dv).pay([[i, 1]]);
   (m.mo ||= []).push(i);
-  stat('modulu');
-  cvic('mec', 20, 'modul');
+  // učí jen modul navíc: vyndat ho a vrátit umí každý
+  const n = novychModulu(G.yard, 1);
+  if (n) {
+    stat('modulu', n);
+    cvic('mec', 20, 'modul');
+  }
   audio.sfx('place', { vol: 0.7 });
   const [x, z] = G.yard.mid(m);
   G.yv.spark(x, z, 4);
@@ -96,6 +100,18 @@ export function vlozModul(G: Game, m: Mach, i: string): boolean {
   G.save();
   return true;
 }
+/** O kolik je teď na dvoře osazených modulů víc než kdy dřív. `ted` = kolik jich právě přibylo. */
+function novychModulu(Y: Game['yard'], ted: number): number {
+  const n = Y.y.m.reduce((a, m) => a + (m.mo?.length || 0), 0),
+    d = Math.min(ted, n - (Y.y.nej?.mo ?? n - ted));
+  return Y.rekord('mo', n) ? d : 0;
+}
+/** Vozíky nad to, co tu kdy jezdilo: jen ty jsou nové, i když se vozovna přestaví. */
+const novychVoziku = (Y: Game['yard']) =>
+  Y.rekord(
+    'voz',
+    Y.y.m.reduce((a, m) => a + (m.k === 'vozovna' ? Math.max(0, (m.voz || VOZY.zaklad) - VOZY.zaklad) : 0), 0)
+  );
 export function vyndejModul(G: Game, m: Mach, n: number): boolean {
   const i = m.mo?.[n];
   if (!i) return false;
@@ -112,7 +128,7 @@ export function pridejVozik(G: Game, m: Mach): boolean {
   (G as Dv).pay(VOZY.cena);
   m.voz = (m.voz || VOZY.zaklad) + 1;
   stat('voziku');
-  G.xp(12);
+  if (novychVoziku(G.yard)) G.xp(12);
   audio.sfx('build');
   G.yard.index();
   G.save();
@@ -546,6 +562,26 @@ export function cenaSablony(G: Game, s: Sablona, lepsi = false): N {
   if (s.t?.length) p(cenaStroje('potrubi'), s.t.length);
   return [...o].filter(q => q[1]).sort((a, b) => b[1] - a[1]) as N;
 }
+/** Co stavba ze šablony opravdu vezme: vylepšení, jen když je na všechna, a moduly a přestavby, které jsou v zásobách. Podle toho se platí i kreslí. */
+export function ucetSablony(G: Game, s: Sablona): { c: N; lep: boolean; navic: N } {
+  const drahe = cenaSablony(G, s, true),
+    lep = (G as Dv).can(drahe),
+    zaklad = cenaSablony(G, s),
+    o = new Map<string, number>(lep ? drahe : zaklad),
+    zbyva = (i: string) => (G as Dv).count(i) - (o.get(i) || 0),
+    vem = (i: string) => (zbyva(i) >= 1 ? !!o.set(i, (o.get(i) || 0) + 1) : false);
+  for (const m of s.m) {
+    if (m.pr) for (const p of prestavby({ k: m.k } as Mach)) for (let n = 0; n < (m.pr[p.id] || 0) && vem(p.i); n++);
+    let n = maVyz('moduly') ? slotu(m.k, lep ? stupenTed(m) : 0) : 0;
+    for (const i of m.mo || []) if (n > 0 && vem(i)) n--;
+  }
+  const z = new Map(zaklad);
+  return {
+    c: [...o].sort((a, b) => b[1] - a[1]) as N,
+    lep: lep && drahe.some(([i, n]) => n > (z.get(i) || 0)),
+    navic: [...o].map(([i, n]) => [i, n - (z.get(i) || 0)]).filter(q => (q[1] as number) > 0) as N
+  };
+}
 /** Co ze šablony na tomhle místě opravdu přibude: trubka, která tu už leží, ani rypadlo bez haldy se neplatí. */
 export function naMiste(G: Game, s: Sablona, x: number, z: number, pryc?: (x: number, z: number) => boolean): Sablona {
   const Y = G.yard,
@@ -661,6 +697,20 @@ export function postavSablonu(G: Game, s: Sablona, x: number, z: number, tise = 
   Y.index();
   G.solids();
   if (tise) return true;
+  // co se zaplatilo, to se počítá stejně, jako kdyby se to vylepšilo ručně
+  const N = Y.y.m.slice(-M.length || Y.y.m.length),
+    lv = N.reduce((a, m) => a + (m.lv || 0), 0),
+    mo = novychModulu(
+      Y,
+      N.reduce((a, m) => a + (m.mo?.length || 0), 0)
+    ),
+    voz = N.reduce((a, m) => a + (m.k === 'vozovna' ? Math.max(0, (m.voz || VOZY.zaklad) - VOZY.zaklad) : 0), 0);
+  if (lv) stat('vylepseno', lv);
+  for (const k of new Set(N.filter(m => m.lv).map(m => m.k)))
+    for (let l = 1; l < STUPNE.length; l++) if (Y.rekord('lv' + l + k, Y.y.m.filter(q => q.k === k && (q.lv || 0) >= l).length)) G.xp(14);
+  if (mo) stat('modulu', mo);
+  if (voz) stat('voziku', voz);
+  if (voz && novychVoziku(Y)) G.xp(12);
   stat('sablon');
   G.xp(4 * M.filter(m => Y.rekord(m.k, Y.tally(m.k))).length);
   G.e.shake = Math.max(G.e.shake, 0.4);

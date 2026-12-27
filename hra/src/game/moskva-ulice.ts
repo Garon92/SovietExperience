@@ -246,16 +246,19 @@ const vlak: Modul = {
   }
 };
 async function nakladni(u: Ul) {
-  if (u.d.st !== 'stoji' || !dnesM('vlak')) return;
+  if (u.d.st !== 'stoji' || uzDnes('vlak')) return;
+  // bedna je na dnešek vyřízená, až když se rozhodne, co s ní
+  const hotovo = () => void dnesM('vlak');
   u.d.do = Math.max(u.d.do, 20);
   await oknoM(u.G, 'vlak', 'train', 'Na bedně je tvoje jméno, napsané tiskace a s chybou.', [
-    { cs: 'Otevřít ji tady', ic: 'crate', p: 100, ok: { t: 'Slaměné vycpávky a pod nimi všechno možné.', loot: 'naklad', n: 4 } },
+    { cs: 'Otevřít ji tady', ic: 'crate', p: 100, ok: { t: 'Slaměné vycpávky a pod nimi všechno možné.', loot: 'naklad', n: 4, fce: hotovo } },
     {
       cs: 'Poslat ji domů',
       ic: 'home',
       p: 100,
       ok: {
         t: 'Průvodčí štípl jízdenku i bedně.',
+        fce: hotovo,
         domu: 1,
         skl: [
           ['uhli', 18],

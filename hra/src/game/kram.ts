@@ -334,13 +334,13 @@ const byva = (k: Kram) => {
 };
 export const naTrati = (k: Kram) => trate().some(u => u.split('|').includes(k.m));
 /** Lidí za den a proč zrovna tolik. */
-export function navstevnost(k: Kram): { n: number; z: [string, number][] } {
+export function navstevnost(k: Kram, t = S.t): { n: number; z: [string, number][] } {
   const d = DK(k),
     okoli = clamp((3 + byva(k)) / [8, 24, 70][k.l - 1], 0.2, 1),
     pov = 0.45 + k.pov / 90,
     vyber = clamp(0.35 + (k.Z.length / d.mist) * 0.9, 0.35, 1.15),
     vlak = naTrati(k) ? 1.2 : 1,
-    hud = (k.hud || 0) > S.t ? 1.25 : 1,
+    hud = (k.hud || 0) > t ? 1.25 : 1,
     ul = lakaU(S.cities[k.m]),
     obsluha = prodavaci(k).length ? 1 : 0.55;
   return {
@@ -491,7 +491,7 @@ export function behKramu(vid?: (n: Navsteva) => void) {
     }
     const c = S.cities[k.m],
       zavreno = k.zav || !k.Z.length || (S.van && c?.kraj === S.van.kr && k.t > S.van.od && k.t < S.van.do),
-      n = Math.max(0.5, navstevnost(k).n * ((c ? stormV(c, k.t) : 0) > 0.45 ? 0.5 : 1));
+      n = Math.max(0.5, navstevnost(k, k.t).n * ((c ? stormV(c, k.t) : 0) > 0.45 ? 0.5 : 1));
     if (!zavreno) {
       const v = navsteva(k, r);
       if (S.t - k.t < 12) vid?.(v);

@@ -48,11 +48,8 @@ export function casOkno(ui: Ui) {
     e = w.querySelector('.cas') as HTMLElement;
   /** Jak na tom hráč bude: jídlo, voda, teplo a odpočinek po čekání nebo po spánku. */
   const potom = (spat: boolean) => {
-    const u = G.tok({ rest: true, fire: spat && safe && !doma, pytel: spat && pytel }).map(x => x * h * 60);
     return [
-      S.food - u[0],
-      S.water - u[1],
-      S.warm - u[2],
+      ...G.odhad(h * 60, { rest: true, fire: spat && safe && !doma, pytel: spat && pytel }),
       S.nrg + h * (spat ? (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1) : stranka('spi') ? 14 : 7)
     ].map(v => clamp(v, 0, 100));
   };

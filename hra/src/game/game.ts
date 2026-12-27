@@ -24,7 +24,7 @@ import { hk, fk } from './klice';
 import { oznacPosledni, pohVKrabici } from './pohlednice';
 import { zij, vzbud, vstan, partakVeVlaku, usadVenku, usadUCaje, usadDoma } from './cinnost';
 import { civilTick, rozpustSchovane, type Schovany } from './civil';
-import { hori, hreje, jeStanice, jeTreba, tady, topeni } from './stanice';
+import { hori, hreje, jeStanice, jeTreba, paliva, tady, topeni } from './stanice';
 import { snihNaOknech, zimaNavic } from './vanice';
 import { hlasDvora, hlasSignal, kabatyV, objevy, zacatekKraje, zapisKr } from './krajove';
 import { adresatN, bezAdresata, mujPytel, odstehovany } from './adresa';
@@ -2055,39 +2055,106 @@ export class Game {
       o.rest ? 0 : 0.055 * (1 + h * 0.05)
     ];
   }
+  /** Projde čas, který právě uplynul, po kouscích: topí se jen, dokud je čím, a účinek platí jen, dokud trvá. Jeden dlouhý spánek
+   * tak dopadne stejně jako několik kratších. `nanecisto` = přikládá se jen z vypsaných zásob; null = tady se netopí. */
+  useky(
+    min: number,
+    o: { rest?: boolean; fire?: boolean; pytel?: boolean },
+    kus: (d: number, ub: number[], posl: boolean) => boolean | void,
+    nanecisto?: [string, number][] | null
+  ) {
+    const konec = S.t;
+    let t = konec - min;
+    do {
+      let d = konec - t;
+      if (d > 0) {
+        // hranice jsou na hodinách vždycky stejné, ať se čeká najednou, nebo nadvakrát
+        d = Math.min(d, (Math.floor(t / 30 + 1e-6) + 1) * 30 - t);
+        for (const u of S.uc) if (u.do > t + 0.01) d = Math.min(d, u.do - t);
+        if (nanecisto !== null) {
+          S.t = t + d;
+          topeni(this, d, nanecisto);
+          // dohořelo uprostřed: zbytek už je bez tepla
+          const h = (this.c.topi || 0) - t;
+          if (h > 0.01 && h < d) d = h;
+        }
+      }
+      S.t = t + d / 2;
+      const ub = this.tok(o).map(x => x * d);
+      t += d;
+      const posl = t >= konec - 1e-6;
+      S.t = posl ? konec : t;
+      if (kus(d, ub, posl) === false) break;
+    } while (S.t < konec);
+    S.t = konec;
+  }
+  /** Jak na tom hráč bude za `min` minut na tomhle místě: jídlo, voda a teplo. Nic se nespálí ani nesní. */
+  odhad(min: number, o: { rest?: boolean; fire?: boolean; pytel?: boolean }): [number, number, number] {
+    const t = S.t,
+      c = this.c,
+      topi = c.topi,
+      v = [S.food, S.water, S.warm];
+    S.t += min;
+    try {
+      this.useky(min, o, (_, ub) => v.forEach((x, i) => (v[i] = clamp(x - ub[i], 0, 100))) as void, paliva());
+    } finally {
+      S.t = t;
+      if (topi === undefined) delete c.topi;
+      else c.topi = topi;
+    }
+    return v as [number, number, number];
+  }
   pass(min: number, o: { rest?: boolean; fire?: boolean; flow?: boolean; pytel?: boolean } = {}) {
     const d0 = dayN(),
-      pred = [S.food, S.water, S.warm, S.nrg];
+      vazne = () => maJm('placici') && !!dnes('placici'),
+      plakala = vazne(),
+      k = this.rad();
     S.t += min;
     if (!o.flow && this.yard && !(S.t < (this.c.stoji || 0))) {
       this.okoliDvora();
       behDvora(this, min);
     }
-    topeni(this, min);
-    const ub = this.tok(o).map(x => x * min);
-    S.food = clamp(S.food - ub[0], 0, 100);
-    S.water = clamp(S.water - ub[1], 0, 100);
-    S.nrg = clamp(S.nrg - ub[3], 0, 100);
-    S.warm = clamp(S.warm - ub[2], 0, 100);
+    // kdo spí nebo čeká, nesvítí
+    if (o.rest) S.torch = false;
+    this.useky(min, o, (d, ub, posl) => {
+      const pred = [S.food, S.water, S.warm, S.nrg],
+        rad = S.rad;
+      S.food = clamp(S.food - ub[0], 0, 100);
+      S.water = clamp(S.water - ub[1], 0, 100);
+      S.nrg = clamp(S.nrg - ub[3], 0, 100);
+      S.warm = clamp(S.warm - ub[2], 0, 100);
+      if (k) this.ozareni(d, k);
+      // koho dnes zachránila ikona, toho zbytek téže doby nezabije
+      const drzi = !plakala && vazne(),
+        zbylo = S.hp;
+      this.telo(d, posl, drzi);
+      if (drzi) S.hp = Math.max(1, Math.min(zbylo, S.hp));
+      // koho tělo zradilo, toho už nic neléčí ani neunaví; jen den se dopočítá
+      if (this.poSmrti()) return false;
+      // bolí jen ta část času, po kterou něco opravdu chybělo; kdo spí nebo čeká, tomu odpočinek nechybí
+      const po = [S.food, S.water, S.warm, S.nrg],
+        boli = po.map((v, i) => (v > 0 || (i === 3 && o.rest) ? 0 : pred[i] <= 0 || ub[i] <= 0 ? 1 : clamp(1 - pred[i] / ub[i], 0, 1))),
+        // a záření teprve od chvíle, kdy ho je v těle moc
+        zar = S.rad > 70 ? (rad > 70 ? 1 : clamp((S.rad - 70) / (S.rad - rad), 0, 1)) : 0,
+        bad = boli.reduce((a, v) => a + v, 0) + zar,
+        klid = 1 - Math.max(zar, ...boli);
+      // stejná doba nesmí dorazit toho, koho ikona zachránila před chvílí
+      if (bad && !drzi && (plakala || !vazne())) {
+        const zima = boli[2] > 0 && boli[2] >= Math.max(boli[0], boli[1], boli[3]);
+        this.hurt(d * 0.11 * bad, true, zima ? 'mraz' : boli.some(v => v > 0) ? 'hlad' : 'rany');
+        if (this.poSmrti()) return false;
+      }
+      if (klid > 0 && (pred[0] + po[0]) / 2 > 35 && (pred[1] + po[1]) / 2 > 35)
+        S.hp += d * klid * (o.rest ? 0.06 : 0.018) * (1 + tady(this, 'lekar') * 0.8);
+      // co přidával účinek, který už skončil, to skončilo s ním
+      S.hp = Math.min(S.hp, maxHp());
+    });
+    if (this.poSmrti()) return void (dayN() !== d0 && this.newDay());
     if (!this.floor && prehrati() > 6 && !dnes('vedro')) {
       pouzij('vedro');
       this.ui.toast('Je ti vedro. Svlékni něco, ušetříš vodu', 'sun', -1);
     }
-    this.telo(min);
-    // koho tělo zradilo, toho už nic neléčí ani neunaví; jen den se dopočítá
-    if (this.poSmrti()) return void (dayN() !== d0 && this.newDay());
-    // bolí jen ta část času, po kterou něco opravdu chybělo; kdo spí nebo čeká, tomu odpočinek nechybí
-    const po = [S.food, S.water, S.warm, S.nrg],
-      boli = po.map((v, i) => (v > 0 || (i === 3 && o.rest) ? 0 : pred[i] <= 0 || ub[i] <= 0 ? 1 : clamp(1 - pred[i] / ub[i], 0, 1))),
-      bad = boli.reduce((a, v) => a + v, 0) + (S.rad > 70 ? 1 : 0);
-    if (bad) {
-      const zima = boli[2] > 0 && boli[2] >= Math.max(boli[0], boli[1], boli[3]);
-      this.hurt(min * 0.11 * bad, true, zima ? 'mraz' : boli.some(v => v > 0) ? 'hlad' : 'rany');
-      if (this.poSmrti()) return void (dayN() !== d0 && this.newDay());
-    } else if (S.food > 35 && S.water > 35) S.hp = clamp(S.hp + min * (o.rest ? 0.06 : 0.018) * (1 + tady(this, 'lekar') * 0.8), 0, maxHp());
     hojeni(this, min, !!o.rest, 1 + tady(this, 'lekar') * 0.8);
-    // kdo spí nebo čeká, nesvítí
-    if (o.rest) S.torch = false;
     if (S.torch) {
       const lampa = svetloZ().i === 'kanystr',
         { novych, sviti } = svit(min);
@@ -2095,20 +2162,6 @@ export class Game {
         S.torch = false;
         this.ui.toast(lampa ? 'Petrolejka dohořela' : 'Baterka zhasla', 'torch');
       } else if (novych) this.ui.toast((lampa ? 'Dolito z kanystru' : 'Nová baterie') + (novych > 1 ? ` ${novych}×` : ''), 'torch');
-    }
-    const k = this.rad();
-    if (k) {
-      const oc = (sl: keyof typeof S.eq, uz = 0) => 1 - clamp(((S.eq[sl] && it(S.eq[sl]!).ochr) || 0) - uz, 0, 100) / 100,
-        // plynovka chrání filtrem, z jejích čísel se tu bere jen to, co má navíc
-        navic = oc('oblicej', S.eq.oblicej?.i === 'gp5' ? ITEMS.gp5.ochr : 0),
-        g = maJm('jurij')
-          ? 0
-          : (['telo', 'nohy', 'hlava', 'vesta', 'ruce'] as const).reduce(
-              (a, sl) => a * oc(sl),
-              this.maska(min) * navic * (stranka('plice') ? 0.5 : 1)
-            );
-      S.rad = clamp(S.rad + min * k * g * vliv.zareniV(), 0, 100);
-      if (S.rad > 60 && dejUc('ozar', 1440)) this.ui.toast('Nemoc z ozáření. Jód!', 'rad', -1);
     }
     if (k) {
       audio.sfx('geiger', { vol: Math.min(1, k * 1.4) });
@@ -2128,20 +2181,38 @@ export class Game {
     this.warn();
     this.ui.hud();
   }
+  /** Co do těla pustí maska a oblečení za `min` minut v záření síly `k`. */
+  private ozareni(min: number, k: number) {
+    const oc = (sl: keyof typeof S.eq, uz = 0) => 1 - clamp(((S.eq[sl] && it(S.eq[sl]!).ochr) || 0) - uz, 0, 100) / 100,
+      // plynovka chrání filtrem, z jejích čísel se tu bere jen to, co má navíc
+      navic = oc('oblicej', S.eq.oblicej?.i === 'gp5' ? ITEMS.gp5.ochr : 0),
+      g = maJm('jurij')
+        ? 0
+        : (['telo', 'nohy', 'hlava', 'vesta', 'ruce'] as const).reduce((a, sl) => a * oc(sl), this.maska(min) * navic * (stranka('plice') ? 0.5 : 1));
+    S.rad = clamp(S.rad + min * k * g * vliv.zareniV(), 0, 100);
+    if (S.rad > 60 && dejUc('ozar', 1440)) this.ui.toast('Nemoc z ozáření. Jód!', 'rad', -1);
+  }
   /** Co hráče naposled složilo, když to nebyl soupeř: podle toho se pozná, jak ho kdo našel. */
   cim: 'mraz' | 'hlad' | 'rany' | '' = '';
+  /** Spánek ve vlastní posteli i jinde: kdo spí, sám nic nedělá. */
+  spi() {
+    return false;
+  }
   /** Prohra už začala: čas, který měl ještě uběhnout, se hráče netýká. */
   poSmrti() {
     return S.hp <= 0 || this.mode === 'konec';
   }
   /** Účinky na čas, návyky a strachy. */
-  private telo(min: number) {
-    if (ucTik(min, this.ui) > 0 && S.hp <= 0) return this.hurt(1, true);
+  private telo(min: number, posl: boolean, drzi = false) {
+    if (ucTik(min, this.ui) > 0 && S.hp <= 0) {
+      if (!drzi) return this.hurt(1, true);
+      S.hp = 1;
+    }
     if (stranka('kurak') && S.t - (S.stats.kour ??= S.t) > 900) {
       if (dejUc('abstak', 600)) this.ui.toast('Dal bys půl království za cigaretu'.replace('Dal', S.zena ? 'Dala' : 'Dal'), 'cig', -1);
     }
     // láhev v batohu večer nevydrží
-    if (stranka('pije') && hour() >= 19 && this.mode === 'volno' && !dnes('pil')) {
+    if (stranka('pije') && hour() >= 19 && this.mode === 'volno' && !this.spi() && !dnes('pil')) {
       const l = S.inv.find(s => s.i === 'vodka' || s.i === 'vino');
       if (l) {
         pouzij('pil');
@@ -2150,7 +2221,7 @@ export class Game {
         this.ui.toast('Jen jednu. Na zahřátí', 'vodka', -1);
       }
     }
-    if (stranka('tma') && !S.torch && !this.isHome() && (this.floor ? umim.vTme(this) : this.night() > 0.7)) dejUc('tma', 12);
+    if (posl && stranka('tma') && !S.torch && !this.isHome() && (this.floor ? umim.vTme(this) : this.night() > 0.7)) dejUc('tma', 12);
     if (ucin('nakaza') && !um('lecNakaza') && R.ch(min / 900)) for (const q of S.parta) if (!lezi(q) && R.ch(0.4)) pridejZdravi(this, q, -12);
     // mráz, který trvá: z prochladnutí je nachlazení
     if (S.warm < 14 && !stranka('otuzilec') && R.ch((min / 160) * vliv.nemocV()) && dejUc('nachlaz', 1440))

@@ -171,8 +171,9 @@ function otazky(): { t: string; o: string[]; ok: number }[] {
   return r.shuf(Q).slice(0, 3);
 }
 /** Tři otázky za sebou. Jedna chyba a složka se zavírá do zítřka. */
-async function zkouska(G: Hra, c: number): Promise<boolean> {
-  for (const q of otazky()) {
+async function zkouska(G: Hra, c: number, vyhra: () => void): Promise<boolean> {
+  const L = otazky();
+  for (const q of L) {
     let dobre = false;
     await okno(
       G,
@@ -185,7 +186,10 @@ async function zkouska(G: Hra, c: number): Promise<boolean> {
             cs,
             ic: 'quest',
             p: 100,
-            ok: i === q.ok ? { t: '„Souhlasí.“', fce: () => void (dobre = true) } : { t: '„Tady mám něco jiného,“ řekl a zaklapl desky. „Zítra.“' }
+            ok:
+              i === q.ok
+                ? { t: '„Souhlasí.“', fce: () => ((dobre = true), q === L.at(-1) && vyhra()) }
+                : { t: '„Tady mám něco jiného,“ řekl a zaklapl desky. „Zítra.“', fce: () => void dnesM('lest' + c) }
           }) as Vol
       ),
       tvar(c)
@@ -195,7 +199,7 @@ async function zkouska(G: Hra, c: number): Promise<boolean> {
   return true;
 }
 /** Kolik je hodin? Kdo stál za ciferníkem, ten to ví. */
-async function hodinyZoji(G: Hra, c: number): Promise<boolean> {
+async function hodinyZoji(G: Hra, c: number, vyhra: () => void): Promise<boolean> {
   const m = Math.floor(S.t % 1440),
     f = (x: number) => `${Math.floor(x / 60) % 24}:${String(Math.floor((x % 60) / 5) * 5).padStart(2, '0')}`,
     // zrcadlově obrácený čas je přesně ta chyba, kvůli které jezdí vlaky pozdě
@@ -216,8 +220,8 @@ async function hodinyZoji(G: Hra, c: number): Promise<boolean> {
           p: 100,
           ok:
             cs === L[0]
-              ? { t: 'Podívala se na věž. Pak dlouho na svoje hodinky.', fce: () => void (dobre = true) }
-              : { t: '„Mimo jízdní řád,“ řekla. „Přijď zítra.“' }
+              ? { t: 'Podívala se na věž. Pak dlouho na svoje hodinky.', fce: () => ((dobre = true), vyhra()) }
+              : { t: '„Mimo jízdní řád,“ řekla. „Přijď zítra.“', fce: () => void dnesM('lest' + c) }
         }) as Vol
     ),
     tvar(c)
@@ -258,7 +262,7 @@ export async function slovoPana(G: Hra, c: number): Promise<JakPan> {
               c === 1 || c === 0
                 ? {
                     t: c ? '„Sedni si. Tři otázky.“' : '„Ano?“ zvedla hlavu od jízdního řádu.',
-                    fce: () => void (dal = () => (c ? zkouska(G, c) : hodinyZoji(G, c)))
+                    fce: () => void (dal = () => (c ? zkouska : hodinyZoji)(G, c, () => (G.xp(140), spoj())))
                   }
                 : { t: L.t, xp: 120, fce: spoj }
           } as Vol)
@@ -285,12 +289,10 @@ export async function slovoPana(G: Hra, c: number): Promise<JakPan> {
   if (dal) {
     const vyslo = await (dal as () => Promise<boolean>)();
     if (vyslo) {
-      jak = 'spoj';
-      G.xp(140);
       await okno(G, 'pan' + c, L.ic, L.t, [{ cs: 'Podat ruku', ic: 'hand', p: 100, ok: { t: `„${P.s2}“` } } as Vol], tvar(c));
-    } else dnesM('lest' + c);
+    }
   }
-  if (jak === 'spoj') spojSe(G, c);
+  if ((jak as JakPan) === 'spoj') spojSe(G, c);
   G.save();
   return jak;
 }

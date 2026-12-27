@@ -144,6 +144,8 @@ export function hrnec(ui: Ui, L0: string[] = []) {
       audio.sfx('ui_smalt', { vol: 0.5 });
     } else if ((x = f('[data-o]'))) {
       if (L[+x.dataset.o!]) L.splice(+x.dataset.o!, 1);
+      // jiná směs je jiné jídlo
+      posl = null;
       audio.sfx('click');
     } else if ((x = f('[data-j]'))) {
       const m = doplni(JIDLA.find(j => j.id === x!.dataset.j)!);

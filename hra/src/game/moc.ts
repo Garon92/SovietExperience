@@ -433,7 +433,7 @@ export function cile(id: string): Record<Cislo5, { v: number; z: [string, number
     ['obilí na trhu', zas(id, 'obili') * 0.72],
     ['ryby na trhu', zas(id, 'ryby') * 0.28],
     ['gastronom', ma('gastronom') ? 8 : 0],
-    ['polní kuchyně', um('varMesto') && (S.stats.varil || 0) >= dayN() - 1 ? 18 : 0],
+    ['polní kuchyně', um('varMesto') && zaznamy(id).some(x => (x.varil || 0) >= dayN() - 1) ? 18 : 0],
     ['přehrada', mocS().st.some(x => x.hotovo && x.id === 'prehrada' && M(x.m).kraj === k) ? 12 : 0]
   ]);
   dej('teplo', [
@@ -941,7 +941,8 @@ export function mer(co: string): number {
   if (co === 'v:vse')
     return Object.values(S.cities).reduce((a, c) => a + Object.entries(c.yard?.made || {}).reduce((b, [k, n]) => b + (k[0] === '>' ? 0 : n), 0), 0);
   if (co === 'v:ocel') return (S.stats['v:ocel'] || 0) + Object.values(S.cities).reduce((a, c) => a + (c.yard?.made.ocel || 0), 0);
-  return S.stats[co] || 0;
+  // za obchod se počítá na desetníky, plán chce celé rubly
+  return Math.floor((S.stats[co] || 0) + 1e-6);
 }
 export const petiletkaJde = () => krajuCelych() >= PET_KRAJU || mocS().hot.length > 0;
 /** Tři plány na výběr; drží se, dokud si hráč nevybere. */

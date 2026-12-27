@@ -37,7 +37,7 @@ import {
 import { palivoV, cestaV, mrazMotoru, nemocV, trhZavren } from './vliv';
 import { mrazM } from '../data/podnebi';
 import { KRAJ } from '../data/kraje';
-import { dejUc } from './ucinky';
+import { dejUc, ztrataUc } from './ucinky';
 import { R, rng, hash } from '../core/rng';
 import { MESTO, CITIES } from '../data/cities';
 import { misto, jeMale, kMestu, DRUH, Male } from '../data/mista';
@@ -803,15 +803,20 @@ function krmeni(pal: Cesta['pal'], porce: St[]): number {
   }
   return o;
 }
-/** Co s tělem udělá cesta: jídlo, zima, únava. Vrátí, kolik by ubylo zdraví a kolik z toho vezme hlad a kolik mráz. */
-export function dopad(c: Cesta): { hp: number; hlad: number; mraz: number; food: number; warm: number; nrg: number } {
+/** Kolik minut cesta trvá. Zkratka ji zkrátí, čas ale nikdy nevrátí. */
+export const minutCesty = (c: Cesta) => Math.max(10, Math.round(c.den * 1440) - Math.round(c.zk || 0));
+/** Co s tělem udělá cesta: jídlo, zima, únava, neošetřené rány. Vrátí, kolik by ubylo zdraví a co z toho vezme kolik. */
+export function dopad(c: Cesta): { hp: number; hlad: number; mraz: number; rany: number; food: number; warm: number; nrg: number } {
   const chyb = c.jidlo ? clamp(1 - c.mam / c.jidlo, 0, 1) : 0,
     hlad = Math.round(Math.max(0, chyb * c.den * 26 - 14)),
-    mraz = c.zima > 0 ? Math.round(Math.max(0, Math.min(c.den, 6) * c.zima * 0.85 - 12)) : 0;
+    mraz = c.zima > 0 ? Math.round(Math.max(0, Math.min(c.den, 6) * c.zima * 0.85 - 12)) : 0,
+    // kdo má co jíst, tomu se cestou i něco zahojí, stejně jako doma
+    rany = Math.round(ztrataUc(minutCesty(c), chyb ? 0 : 1.9));
   return {
-    hp: hlad + mraz,
+    hp: hlad + mraz + rany,
     hlad,
     mraz,
+    rany,
     food: Math.round(clamp(72 - chyb * 62 * Math.min(1, c.den), 5, 80)),
     warm: Math.round(clamp(72 - c.zima * 3.2 * Math.min(1, c.den * 1.6), 4, 80)),
     nrg: Math.round(clamp(c.auto ? 74 - c.den * 5 : 62 - c.den * 6, 18, 80))

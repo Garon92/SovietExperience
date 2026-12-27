@@ -75,8 +75,7 @@ import { BEZ_TERMINU, SLIB, slib, slibChce, splnPrani, ukolOd } from './ukoly';
 import { povest, zTabulky } from './rezie';
 import { cvic } from './vyvoj';
 import { obdarovan } from './moc';
-import { naucJidlo } from './hrnec';
-import { JIDLA } from '../data/kuchyne';
+import { naucJidlo, neumiJidla } from './hrnec';
 import { dejUc, zrusUc } from './ucinky';
 import { kapsaPryc, smiOkrast, sanceOkrast, zKapsy } from './umim';
 import { kamNovy } from './parta';
@@ -161,7 +160,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
       off: (n.hot.osobe || 0) > 2 ? 'víc neřekne' : spech(n)
     });
     o.push({ id: 'lidi', cs: 'Kdo tu ještě je?', ic: 'people', t: 'Kdo bydlí poblíž a jaký je.', off: n.hot.lidi ? 'to už víš' : undefined });
-    if (c.rec || S.hrnec.length < JIDLA.length - 12)
+    if (c.rec || neumiJidla().length)
       o.push({
         id: 'recept',
         cs: 'Znáš nějaký recept?',

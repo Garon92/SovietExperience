@@ -504,7 +504,8 @@ const zaval: Udalost = {
       T = tt(q);
     d.hl = 0;
     d.pad = [];
-    d.muz = bylM('zaval') ? 2 : 0;
+    // vyhrabaný člověk počká, dokud si s ním hráč nepromluví
+    d.muz = bylM('zaval') ? 2 : bylM('zavalVen') ? 1 : 0;
     d.mm = T.L * (T.od ? 0.39 : 0.61);
     if (SPD.sim) return;
     const r = rng(hash('suť' + q.t));
@@ -519,6 +520,7 @@ const zaval: Udalost = {
       o.rotation.y = r.f(0, 6);
       g.add(o);
     }
+    if (d.muz === 1) zasypany(q);
     if (d.muz) return;
     const h = zdiTunelu('hromada'),
       [x, z] = bod(T, d.mm),
@@ -619,6 +621,7 @@ function spustKamen(q: Dole, x: number, z: number, za: number) {
 async function odhaz(q: Dole) {
   const { G, d } = q,
     T = tt(q);
+  if (d.muz === 1) return mluvZasypany(q);
   if (!d.hazi) {
     d.hazi = 1;
     zv(q, 'klepani', bod(T, d.mm), 0.8);
@@ -629,13 +632,30 @@ async function odhaz(q: Dole) {
   audio.sfx('wreck', { vol: 0.35, rate: 1.2 });
   if (d.hrom) d.hrom.scale.y = 1 - (d.hazi / 3) * 0.8;
   if (++d.hazi < 4) return;
-  d.muz = 2;
-  stalo('zaval');
-  const [x, z] = bod(T, d.mm),
+  d.muz = 1;
+  stalo('zavalVen');
+  zasypany(q);
+  G.look2();
+  await mluvZasypany(q);
+}
+/** Vyhrabaný stojí u stěny, kde ho hráč našel. */
+function zasypany(q: Dole) {
+  const { G, d } = q,
+    T = tt(q),
+    [x, z] = bod(T, d.mm),
     [a, b] = kolmo(T, d.mm),
     p = volnoD(q, Math.floor(x + a * 1.4), Math.floor(z + b * 1.4), 3);
   if (p) postava(q, 'mm:zas', { ...(podoba('l30', 3301, 'moskva') as any), hand: undefined }, p).face(G.me.x, G.me.z);
-  G.look2();
+}
+/** Co s lístkem: vyřízené je to, teprve když si hráč vybere. */
+async function mluvZasypany(q: Dole) {
+  const { G, d } = q,
+    hotovo = (povest: number, pet = 0) => {
+      d.muz = 2;
+      stalo('zaval');
+      povestDole(G, povest);
+      if (pet) dejPet(G, pet, true);
+    };
   await oknoM(
     G,
     'zasypany',
@@ -647,13 +667,13 @@ async function odhaz(q: Dole) {
         ic: 'coin',
         p: 100,
         vp: '+1 pětník',
-        ok: { t: 'Zbylé tři ti strčil do kapsy taky. „Já už nikam nejedu.“', xp: 120, fce: () => (povestDole(G, 8), dejPet(G, 4, true)) }
+        ok: { t: 'Zbylé tři ti strčil do kapsy taky. „Já už nikam nejedu.“', xp: 120, fce: () => hotovo(8, 4) }
       },
       {
         cs: 'Nechat mu je',
         ic: 'heart',
         p: 100,
-        ok: { t: 'Na Kyjevské ho chvíli nikdo nepoznal. Pak mu někdo dal polévku a bylo jasno.', xp: 120, fce: () => povestDole(G, 14) }
+        ok: { t: 'Na Kyjevské ho chvíli nikdo nepoznal. Pak mu někdo dal polévku a bylo jasno.', xp: 120, fce: () => hotovo(14) }
       }
     ] as unknown as Vol[],
     { por: 'l30', name: 'Zasypaný', f: false }

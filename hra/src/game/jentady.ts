@@ -5,7 +5,7 @@ import { S, add, cityS, clamp, dayN, kusy, stat, sviti } from '../core/state';
 import { KRAJOVA } from '../data/krajove';
 import { MESTO } from '../data/cities';
 import { jeMale, obecM } from '../data/mista';
-import { cenaKoupe, nakladK, plat, vejde, type Kam } from './obchod';
+import { cenaKoupe, nakladK, obrat, plat, vejde, type Kam } from './obchod';
 import { cvic } from './vyvoj';
 /** Kolik kusů za den přibude ve středním rozsvíceném městě. Co se spaluje a taví, toho je hodně, stroje jsou po kuse. */
 const DENNE: Record<string, number> = {
@@ -63,7 +63,7 @@ export function koupitJen(G: Hra, n: number, kam: Kam): number {
   if (!plat(c)) return 0;
   odeberJen(S.city, n);
   add(nakladK(kam), kusy(i, n));
-  stat('koupeno', Math.max(1, Math.round(c)));
+  obrat('koupeno', c);
   stat('krajovychKs', n);
   cvic('obc', clamp(6 + c / 25, 6, 60), 'trh');
   G.ui.hud();

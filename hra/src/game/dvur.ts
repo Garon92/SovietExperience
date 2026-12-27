@@ -137,6 +137,7 @@ export class Dvur extends Game {
     if (!c.length || !this.can(c)) return false;
     this.pay(c);
     m.hp = Y.hpMax(m);
+    m.nv ??= 0;
     m.oh = 0;
     Y.index();
     this.solids();
@@ -1465,6 +1466,9 @@ export class Dvur extends Game {
     return drzi;
   }
   sleeping = false;
+  spi() {
+    return this.sleeping;
+  }
   dospi() {}
   enterFloor(b: number, sec: number, f: number, via: Kudy, na?: { x: number; z: number; r: number }) {
     const r = this.rd;

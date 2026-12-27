@@ -59,6 +59,7 @@ export interface SvazS {
   s: string;
   /** otřesy: druh, město, zboží, do kdy */ o: [number, number, number, number][];
   /** odříznuté kraje: index → do kdy */ x?: Record<number, number>;
+  /** kde se dnes obchodovalo: přesná zásoba, ať drobný nákup po načtení nezmizí */ z?: Record<number, number>;
 }
 const LO = 0.3,
   HI = 170,
@@ -79,6 +80,7 @@ export class Svaz {
   odriznuto: Record<number, number> = {};
   /** největší náklady posledního dne */ toky: Tok[] = [];
   /** násobky z posledních dnů (kruhem), pro křivku ceny */ dny: Uint8Array[] = [];
+  /** kde se od rána něco koupilo nebo prodalo: tam se zásoba ukládá přesně */ presne = new Set<number>();
   /** rozsvícená města: víc lidí, víc práce */ svit = new Uint8Array(N);
   constructor(
     public seed: number,
@@ -111,6 +113,7 @@ export class Svaz {
       this.d = old.d;
       this.otresy = old.o || [];
       this.odriznuto = old.x || {};
+      for (const q in old.z || {}) ((this.s[+q] = old.z![+q]), this.presne.add(+q));
     } else
       // začátek blízko rovnováhy, ať se svět nemusí dlouho rozjíždět
       for (let q = 0; q < N * M; q++) {
@@ -122,7 +125,13 @@ export class Svaz {
   uloz(): SvazS {
     let b = '';
     for (let q = 0; q < N * M; q++) b += String.fromCharCode(clamp(Math.round(Math.log(this.s[q] / this.u[q] / LO) * KQ), 0, 255));
-    return { d: this.d, s: btoa(b), o: this.otresy, x: Object.keys(this.odriznuto).length ? this.odriznuto : undefined };
+    return {
+      d: this.d,
+      s: btoa(b),
+      o: this.otresy,
+      x: Object.keys(this.odriznuto).length ? this.odriznuto : undefined,
+      ...(this.presne.size ? { z: Object.fromEntries([...this.presne].map(q => [q, Math.round(this.s[q] * 1000) / 1000])) } : {})
+    };
   }
   /** Násobek základní ceny. Zásoba na 20 dní = 1, prázdný sklad = až 5. */
   mul(q: number, st = this.s[q]) {
@@ -211,6 +220,7 @@ export class Svaz {
     for (let q = 0; q < N * M; q++) H[q] = Math.round(m[q] * 50);
     this.dny.push(H);
     if (this.dny.length > 30) this.dny.shift();
+    this.presne.clear();
   }
   presun(a: number, b: number, k: number, n: number) {
     this.zmena(a, k, -n);
@@ -219,6 +229,7 @@ export class Svaz {
   zmena(i: number, k: number, n: number) {
     this.ver++;
     const q = i * M + k;
+    this.presne.add(q);
     this.s[q] = clamp(this.s[q] + n, this.u[q] * LO, this.u[q] * HI);
     this.m[q] = this.mul(q);
   }

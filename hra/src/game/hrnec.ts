@@ -86,7 +86,8 @@ export function uvar(G: Hra, L: string[]): Jidlo | null {
   cvic('var', j === BRECKA ? 12 : j.id.startsWith('z_') ? 26 : 48, 'h:' + j.id);
   audio.sfx('steam');
   stat('uvareno', p);
-  S.stats.varil = dayN();
+  // polní kuchyně nakrmí město, ve kterém stojí, a jen něčím, co se dá jíst
+  if (j !== BRECKA) G.c.varil = dayN();
   // hostinu dělá jídlo, ne břečka, a užije si ji jen ten, kdo je doma
   if (j !== BRECKA && um('varHostina') && G.isHome() && !dnes('hostina')) {
     pouzij('hostina');
@@ -127,8 +128,9 @@ export function snezEsus(G: Hra, s: St): boolean {
   return true;
 }
 /** Někdo prozradí recept. Vrátí jméno jídla. */
+export const neumiJidla = () => JIDLA.filter(j => !j.id.startsWith('z_') && !S.hrnec.includes(j.id) && j.id !== 'sekyrka');
 export function naucJidlo(id?: string): string {
-  const L = JIDLA.filter(j => !j.id.startsWith('z_') && !S.hrnec.includes(j.id) && j.id !== 'sekyrka' && (!id || j.id === id));
+  const L = neumiJidla().filter(j => !id || j.id === id);
   if (!L.length) return '';
   const j = R.pick(L);
   S.hrnec.push(j.id);

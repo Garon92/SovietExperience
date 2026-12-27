@@ -7,7 +7,7 @@ import { S, City, dayN, stat, clamp, add, mk, it, um, has, kusy, zKrabic } from 
 import { R } from '../core/rng';
 import { misto, jeMale, kMestu, okoli, casti, jmenoCasti, Male, hlasMista } from '../data/mista';
 import { KRAJ } from '../data/kraje';
-import { Cesta, zaplatCestu, vratZCesty, presunAuto, dopad, kmM, naLane, pocastiNe, vrakyTu, zaCestujici } from './doprava';
+import { Cesta, zaplatCestu, vratZCesty, presunAuto, dopad, minutCesty, kmM, naLane, pocastiNe, vrakyTu, zaCestujici } from './doprava';
 import { hotovyUsek, jeSpoj, rekniDepo, klicTrati } from './koleje';
 import { zacniStat } from './stojan';
 import { poKoleji } from '../data/auta';
@@ -177,8 +177,6 @@ function doma(G: Hra, dni: number, N: string[]) {
   if (V.length) N.push('Doma přibylo: ' + V.map(([i, n]) => `${it(i).cs} ${n}×`).join(', '));
   for (const x of [...(B?.N || []), ...L.filter(x => /odeš|zmiz|domlá|umř/.test(x))].slice(0, 3)) N.push(x);
 }
-/** Kolik minut cesta trvá. Zkratka ji zkrátí, čas ale nikdy nevrátí. */
-export const minutCesty = (c: Cesta) => Math.max(10, Math.round(c.den * 1440) - Math.round(c.zk || 0));
 /** Vyjede a dorazí. Vrátí 'ok', nebo proč to nejde. Kdo má pro příjezd vlastní chvíli, dostane, co se má stát po ní. */
 export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => void) => void): string {
   const nejde = c.ne || (c.pal && c.pal[2] < c.pal[1] ? 'Málo paliva' : dopad(c).hp >= S.hp ? (S.zena ? 'To bys nepřežila' : 'To bys nepřežil') : '');
@@ -346,7 +344,7 @@ export function doCastiJak(G: Hra, kam = ''): CestaCast[] {
   return o;
 }
 /** `zdola`: hráč vychází z moskevského metra v jiné čtvrti, než kde do něj sešel. */
-export async function doCasti(G: Hra, id: string, jak: JakCast, zdola = false) {
+export async function doCasti(G: Hra, id: string, jak: JakCast, /** z metra nahoru: co se zaplatí, až když se opravdu jede */ zdola?: () => void) {
   const J = zdola ? { min: 4, cena: 0, ne: '', pet: 0 } : doCastiJak(G, id).find(j => j.id === jak);
   if (!J || J.ne || id === S.city || G.mode !== 'volno' || G.lock) return;
   if (G.rd) return void G.ui.toast('Na dvoře se bojuje', 'sirena', -1);
@@ -356,6 +354,7 @@ export async function doCasti(G: Hra, id: string, jak: JakCast, zdola = false) {
   await G.dim(1, 420);
   if (G.floor) G.packSeen();
   S.rub -= J.cena;
+  zdola?.();
   if (J.pet && S.mos) S.mos.pet = Math.max(0, S.mos.pet - J.pet);
   jsemU(false);
   G.pass(J.min, jak === 'pesky' ? {} : { rest: true });

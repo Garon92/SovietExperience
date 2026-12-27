@@ -11,7 +11,7 @@ import { usadDoma, vstan, vzbud } from './cinnost';
 import { Lozisko } from '../data/vyroba';
 import { novyListek, zkusenost } from './nastenka';
 import { denPrespolnich, kolikPadlo, parta, vyhralTu } from './prespolni';
-import { dolej, hori, jeTreba, kdeStoji, NADRZ, proud, tady, zatop } from './stanice';
+import { dolej, jdeTopit, jeTreba, kdeStoji, NADRZ, proud, tady, zatop } from './stanice';
 import { svolaniObchodnici } from './ulice';
 import { dluznik } from './dluznik';
 import { UI } from './game';
@@ -774,7 +774,15 @@ export class Hra extends Dvur {
       w = nej(oken),
       opraveno = (co: 'el' | 'top') => nej(x => Object.values(x.houses).filter(h => h[co]).length),
       G: Goal[] = [
-        { id: 'krabice', cs: 'Prohledej svůj byt', ic: 'search', n: 2, have: () => S.stats.prohledano || 0, xp: 15, h: 'klikni na lupu' },
+        {
+          id: 'krabice',
+          cs: 'Prohledej dvě skříně',
+          ic: 'search',
+          n: 2,
+          have: () => S.stats.prohledano || 0,
+          xp: 15,
+          h: 'nejblíž jsou doma, klikni na lupu'
+        },
         {
           id: 'rypadlo',
           cs: 'Oprav rypadlo na dvoře',
@@ -894,7 +902,7 @@ export class Hra extends Dvur {
           ic: 'bolt',
           n: 1,
           have: () =>
-            this.yard?.y.m.some(m => (this.yard.def(m.k).kw || 0) > 0 && (this.yard.rt.get(m)?.net ?? -1) >= 0 && this.yard.kw > 0) ? 1 : 0,
+            this.yard?.y.m.some(m => (this.yard.def(m.k).kw || 0) > 0 && (this.yard.nets[this.yard.rt.get(m)?.net ?? -1]?.have || 0) > 0) ? 1 : 0,
           xp: 80,
           h: 'kotel, sloup a uhlí'
         },
@@ -986,12 +994,12 @@ export class Hra extends Dvur {
         },
         {
           id: 'hotove',
-          cs: 'Smontuj první rádio',
+          cs: 'Smontuj první přístroj',
           ic: 'radio',
           n: 1,
           have: () => this.mades('radio') + this.mades('televizor') + this.mades('motor'),
           xp: 300,
-          h: 'montážní hala'
+          h: 'v montážní hale: rádio, televizor nebo motor'
         },
         {
           id: 'zelene',
@@ -1022,7 +1030,18 @@ export class Hra extends Dvur {
         // továrna: každý její krok přijde na řadu po kroku ve světě, ať je vždycky z čeho vybírat
         ['radio', { id: 'norma', cs: 'Splň plán závodu', ic: 'prapor', n: 1, have: st('norem'), xp: 220, h: 'Stavět, Přehled, záložka Norma' }],
         ['mesto', { id: 'modre', cs: 'Kresli modré výkresy', ic: 'vyzkum', n: 25, have: () => this.mades('v_modr'), xp: 320, h: 'chce rafinerii' }],
-        ['mesta3', { id: 'voziky', cs: 'Pusť na dvůr vozíky', ic: 'vozik', n: 1, have: st('voziku'), xp: 380, h: 'výzkum Vozíky' }],
+        [
+          'mesta3',
+          {
+            id: 'voziky',
+            cs: 'Pusť na dvůr vozíky',
+            ic: 'vozik',
+            n: 1,
+            have: () => (S.stats.vozilo || S.stats.voziku ? 1 : 0),
+            xp: 380,
+            h: 'vozovna, a stroj, kterému něco chybí'
+          }
+        ],
         ['pan', { id: 'moduly', cs: 'Osaď stroj modulem', ic: 'modul', n: 1, have: st('modulu'), xp: 400, h: 'výzkum Moduly, pak klik na stroj' }],
         [
           'kraj',
@@ -1564,7 +1583,7 @@ export class Hra extends Dvur {
       lek = doma ? tady(this, 'lekar') : 0;
     this.pass(zbyva * 60, jak);
     if (konec()) return;
-    if (kam && jeTreba(this) && !hori(this)) this.ui.toast('Kamna vyhasla. Chybí dřevo nebo uhlí', 'fire', -1);
+    if (kam && jeTreba(this) && !jdeTopit(this)) this.ui.toast('Kamna vyhasla. Chybí dřevo nebo uhlí', 'fire', -1);
     this.sleeping = false;
     S.nrg = clamp(S.nrg + (naspal + zbyva) * (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1), 0, 100);
     // zdraví přibývá za naspaný čas: po pěti hodinách celá dávka, dvě půlhodiny dají stejně jako jedna hodina

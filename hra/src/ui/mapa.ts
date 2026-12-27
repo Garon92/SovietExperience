@@ -777,7 +777,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       }
       ${stojiTu(id) ? `<div class="kol"><b>${ic('truck')}Stojí tu: ${stojiTu(id)}</b></div>` : ''}
       <div class="cim">${P.map((q, i) => `<button data-a="${i}" class="${q === c ? 'on' : ''} ${q.ne ? 'ne' : ''}" ${T(q.cs, q.ne || '', q.rych as any)}>${ic(q.ic)}${q.auto ? O.autoJm(q.auto) : q.cs}<small>${q.ne ? '–' : jak(q.den)}</small></button>`).join('')}</div>
-      ${c.ne ? `<div class="neb">${ic('x')}${c.ne}</div>` : smrt ? `<div class="neb" ${T('Tahle cesta tě zabije', 'Pomůže teplejší oblečení, víc jídla v batohu, nebo auto.')}>${ic('skull')}Tohle bys nepřežil${S.zena ? 'a' : ''}</div>` : ''}
+      ${c.ne ? `<div class="neb">${ic('x')}${c.ne}</div>` : smrt ? `<div class="neb" ${T('Tahle cesta tě zabije', dop.rany ? 'Nejdřív se ošetři.' : 'Pomůže teplejší oblečení, víc jídla v batohu, nebo auto.')}>${ic('skull')}Tohle bys nepřežil${S.zena ? 'a' : ''}</div>` : ''}
       ${oKolejich(c, id)}${
         prib.length
           ? `<div class="kol"><b ${T('Vezmeš s sebou', 'Leží to doma nebo v autě. Při odjezdu se to samo přibalí.')}>${ic('bag')}Vezmeš s sebou</b>${prib
@@ -867,6 +867,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         }
         ${c.vlek ? `<div ${T('Vrak na laně', 'Zpomalí tě a víc se spálí. Odpojí se, až budeš v městě, kde bydlíš.')}>${ic('rope')}<span>na laně</span><b>${AUT[c.vlek.t].cs}</b></div>` : ''}
         ${c.zpet ? `<div class="z" ${T('Cesta zpátky', 'Vlak tě tam doveze s lidmi, kteří tu zůstanou. V cíli zatím nikoho nemáš: vezmi je do party, nebo se vrať osobním vlakem.', [['bude chybět', mn(c.zpet, 'člověk', 'lidé', 'lidí')]])}>${ic('people')}<span>zpátky chybí</span><b>${c.zpet}</b></div>` : ''}
+        ${dop.rany ? `<div class="z" ${T('Rány a nemoci', 'Cestou je nikdo neošetří. Nejdřív se uzdrav, nic to stát nebude.')}>${ic('krvaci')}<span>bez ošetření</span><b>−${dop.rany} ♥</b></div>` : ''}
         ${c.led ? `<div class="z" ${T('Tenký led', 'Jede se po řece. Čím těžší auto, tím větší sázka.', [['praskne', c.led + ' %']], 'Rodák z Povolží ví, kudy.')}>${ic('led')}<span>led praskne</span><b>${c.led} %</b></div>` : ''}
       </div>
       ${cenyTam(id)}${zak.length ? `<div class="kol">${zak.map(z => `<span ${T('Zakázka', O.zakJm(z), [['do dne', z.do]])}>${ic('papir')}${im(z.i)}${z.n}×</span>`).join('')}</div>` : ''}
@@ -1123,15 +1124,26 @@ function dalkovyObchod(ui: Ui, host: HTMLElement, id: string, hotovo: () => void
           p = O.cenaProdeje({ i: z.i, n } as any, n, id) * (1 - O.PRES_RADIO),
           m = O.poslu(z.i),
           vse = Math.floor(O.poRuce(z.i)),
-          tu = O.znama(odVlaku(S.city), z.id)!.c * n;
-        return `<div style="display:grid;grid-template-columns:40px 1fr 92px 150px 150px;gap:9px;align-items:center;border-bottom:1px solid #5d4d2c55;padding:3px 0;color:var(--t1);font:15px 'PT Mono'"><span class="rdo">${im(z.i)}</span><b style="font:400 16px 'Russo One'">${z.cs}</b><span ${T('Tady', 'Kolik by stálo deset beden tady.')}>${cz(tu)} ₽</span><button class="bt" data-k="${i}" style="min-height:34px" ${k.ne ? 'disabled' : ''} ${T(
+          // zdejší trh účtuje stejně: s přirážkou a tím dráž, čím víc se bere
+          zde = Math.min(n, O.naSklade(z.i, odVlaku(S.city))),
+          tu = zde ? O.naCenu(O.cenaKoupe(z.i, zde, odVlaku(S.city))) : 0,
+          stejne = Math.min(k.n, zde);
+        return `<div style="display:grid;grid-template-columns:40px 1fr 104px 150px 150px;gap:9px;align-items:center;border-bottom:1px solid #5d4d2c55;padding:3px 0;color:var(--t1);font:15px 'PT Mono'"><span class="rdo">${im(z.i)}</span><b style="font:400 16px 'Russo One'">${z.cs}</b><span ${T('Tady', !zde ? 'Na zdejším trhu to teď nemají.' : zde < n ? `Víc než ${zde} kusů tu teď nemají.` : 'Kolik by stálo deset beden tady.')}>${zde ? (zde < n ? zde + '× ' : '') + cz(tu) + ' ₽' : 'nemají'}</span><button class="bt" data-k="${i}" style="min-height:34px" ${k.ne ? 'disabled' : ''} ${T(
           k.n && k.n < n ? `Koupit ${mn(k.n, 'kus', 'kusy', 'kusů')}` : 'Koupit deset beden',
           k.ne ? k.ne + '.' : k.n < n ? 'Víc tam nemají. I s dopravou.' : 'I s dopravou.',
           k.n
             ? [
                 ['kusů', k.n],
                 ['zaplatíš', cz(k.c) + ' ₽', k.ne ? -1 : 0],
-                ['tady by stálo', cz((tu / n) * k.n) + ' ₽', 0]
+                ...(stejne
+                  ? [
+                      [
+                        stejne < k.n ? `tady jen ${stejne} za` : 'tady by stálo',
+                        cz(O.naCenu(O.cenaKoupe(z.i, stejne, odVlaku(S.city)))) + ' ₽',
+                        0
+                      ] as [string, string, number]
+                    ]
+                  : [])
               ]
             : []
         )}>${k.n ? `Koupit ${k.n < n ? k.n + '× ' : ''}${cz(k.c)}` : 'Nemají'}</button><button class="bt" data-p="${i}" style="min-height:34px" ${m < n ? 'disabled' : ''} ${T(
