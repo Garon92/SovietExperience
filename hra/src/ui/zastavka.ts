@@ -1,7 +1,7 @@
 // Okno zastávky na trati: co je tu rozbité, z čeho se to spraví a co to dá napořád.
 import { trate } from '../game/koleje';
 import type { Ui } from './ui';
-import { S, it } from '../core/state';
+import { S, it, uber } from '../core/state';
 import { audio } from '../audio/audio';
 import { im, ic } from './kit';
 import { T } from './rozhovor';
@@ -95,7 +95,7 @@ export async function uvolnit(ui: Ui) {
   if (!(await prace(ui, 2600, q.t === 'zavej' ? 'Odhazuju sníh' : 'Rozebírám', q.t === 'zavej' ? 'step_floor' : 'clank', q.t === 'zavej' ? 180 : 60)))
     return;
   if (G.mode !== 'volno' || !Z.uklidZatar(S.city)) return;
-  if (q.t === 'zavej') S.nrg = Math.max(5, S.nrg - 12);
+  if (q.t === 'zavej') uber('nrg', 12, 5);
   G.xp(Math.round(80 * (1 + S.lvl * 0.12)));
   G.fade(() => {
     G.obnovVen();

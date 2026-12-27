@@ -142,7 +142,8 @@ async function vlna(
 /** Zapne město, ve kterém hráč stojí. Vrátí, jestli se to povedlo. */
 export async function rozsvitScena(G: Hra): Promise<boolean> {
   const id = obecM(S.city);
-  if (G.floor || G.mode !== 'volno' || G.lock || !rozsv(G, id).jde) return false;
+  // co si vzala tma, to se nahazuje u trafostanice novými pojistkami
+  if (G.floor || G.mode !== 'volno' || G.lock || zhaslo(id) || !rozsv(G, id).jde) return false;
   const E = G.city,
     me = G.me,
     x0 = me.px,

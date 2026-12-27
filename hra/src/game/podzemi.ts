@@ -6,7 +6,7 @@ import type { Estate } from '../world/estate';
 import type { Floor } from '../world/interior';
 import type { Mood } from '../render/engine';
 import type { P2 } from '../world/level';
-import { S, add, clamp, cityS, dayN, has, it, mk, stat, dnes, pouzij, maxHp, nabiti } from '../core/state';
+import { S, add, clamp, cityS, dayN, has, it, mk, stat, dnes, pouzij, maxHp, nabiti, uber } from '../core/state';
 import { DRUHY_P, podzemiM, type DruhP } from '../data/podzemi';
 import { hash, R, rng } from '../core/rng';
 import { audio } from '../audio/audio';
@@ -315,7 +315,7 @@ export async function nahod(G: Hra, rucne: boolean) {
   G.me.play('idle');
   if (cele === false || D !== q || G.mode !== 'volno') return;
   G.pass(rucne ? 50 : 4);
-  if (rucne) S.nrg = Math.max(4, S.nrg - 9);
+  if (rucne) uber('nrg', 9, 4);
   if (D !== q || G.mode !== 'volno') return;
   q.pz.sv = 1;
   audio.sfx('motor_nahoru', { vol: rucne ? 0.35 : 0.9 });

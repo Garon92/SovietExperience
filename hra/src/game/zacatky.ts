@@ -5,7 +5,7 @@ import type { Estate } from '../world/estate';
 import type { Floor } from '../world/interior';
 import type { P2 } from '../world/level';
 import type { Napoveda, Zn } from './uvod';
-import { S, add, mk, dayN, clamp, maxHp } from '../core/state';
+import { S, add, mk, dayN, clamp, maxHp, uber } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { audio } from '../audio/audio';
 import { HLASKY, KROKY, PRIH_Z, ZAC, rodZ, type KrokZ, type Nalozit, type OkZ, type ZacId } from '../data/zacatky';
@@ -553,7 +553,7 @@ const AKCE: Record<string, (G: G) => Promise<void>> = {
     for (let i = S.prolog!.z.snih || 0; i < n; i++) {
       if (!(await prace(G, 1700, ['Kopu', 'Pod sněhem je led', 'Už je vidět kolej'][i + 3 - n], i % 2 ? 'dig' : 'step_snow', spolu ? 25 : 45)))
         return;
-      if (!spolu) S.nrg = Math.max(8, S.nrg - 6);
+      if (!spolu) uber('nrg', 6, 8);
       S.prolog!.z.snih = i + 1;
     }
     pis('zavej');
@@ -596,7 +596,7 @@ const AKCE: Record<string, (G: G) => Promise<void>> = {
     const V = await vyber(G);
     if (!V) return;
     for (const q of V) for (const [i, n] of q.da) vec(i, n);
-    S.nrg = Math.max(20, S.nrg - 12);
+    uber('nrg', 12, 20);
     G.ui.toast('Nohy jsou jako z vaty', 'zlom', -1);
     dal(G);
   },

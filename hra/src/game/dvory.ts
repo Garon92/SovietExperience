@@ -15,6 +15,8 @@ import { tma } from './nebe';
 import { zapisDruhy } from './vynosy';
 import { denOsad, doTydne, prodejPrebytek } from './osady';
 import { normaPryc } from './norma';
+import { kdyzSmi, stojiVTme } from './vliv';
+import { obecM } from '../data/mista';
 /** Kolik minut práce dvora se vejde do dne, kdy na něj nikdo nedohlíží. Lidé u strojů jsou už v rychlosti dvora (`yspeed`). */
 export const MIN_DEN = 14.4;
 const kus = (i: string) => it(i).stack || 1;
@@ -135,7 +137,8 @@ function zkusDvur(G: Hra, id: string, doslo: Set<string>, plno: Set<string>, noc
     const ch = new Set<string>(),
       /** kdo na co čeká, a není to: až to někdo doveze, pojede dvůr jinak */ ceka = (i: string) =>
         void (ITEMS[i] && !doslo.has(i) && ma(i) < 1 && ch.add(i));
-    const rych = Object.create(G, { c: { value: c }, yard: { value: Y } }).yspeed?.() ?? 1,
+    // hodiny, kdy se při zatemnění stojí, má na starosti rozdělení dne. Tady se měří, jak dvůr jede, když jet smí
+    const rych = kdyzSmi(() => Object.create(G, { c: { value: c }, yard: { value: Y } }).yspeed?.() ?? 1),
       bez = (sec: number) => {
         for (let t = 0; t < sec; t += 10) {
           srovnej();
@@ -173,15 +176,18 @@ function tam<T>(id: string, f: () => T): T {
     S.city = b;
   }
 }
-/** Den ve městě po kusech: [tma, jaká část dne]. Rozdělí se, jen když na tom ve dvoře někomu záleží. */
-function castiDne(c: City): [boolean, number][] {
-  if (!vsechnaCidla(c).some(q => q.k === 'n')) return [[false, 1]];
-  const o: [boolean, number][] = [];
+/** Den ve městě po kusech: [tma, jaká část dne, stojí se kvůli zatemnění]. Rozdělí se, jen když na tom ve dvoře někomu záleží. */
+function castiDne(c: City): [boolean, number, boolean][] {
+  const nocni = vsechnaCidla(c).some(q => q.k === 'n');
+  if (!nocni && !stojiVTme(c.id, 0)) return [[false, 1, false]];
+  const o: [boolean, number, boolean][] = [];
   tam(c.id, () => {
     for (let h = 0.25; h < 24; h += 0.5) {
-      const n = tma(h) > 0.45;
-      if (o.length && o[o.length - 1][0] === n) o[o.length - 1][1] += 1 / 48;
-      else o.push([n, 1 / 48]);
+      const n = nocni && tma(h) > 0.45,
+        z = stojiVTme(c.id, h),
+        p = o[o.length - 1];
+      if (p && p[0] === n && p[2] === z) p[1] += 1 / 48;
+      else o.push([n, 1 / 48, z]);
     }
   });
   return o;
@@ -201,7 +207,13 @@ function jakJede(G: Hra, id: string, doslo: Set<string>, plno: Set<string>, noc:
       .filter(q => q.k === 'z' || q.k === 't')
       .map(q => +rekne(q, H))
       .join(''),
-    k = [cisloObd(), [...doslo].sort(), [...plno].sort(), (noc ? 'n' : 'd') + rika, ...(u === null ? [] : [u ? u.b + u.t : '-'])].join('|'),
+    k = [
+      cisloObd(),
+      [...doslo].sort(),
+      [...plno].sort(),
+      (noc ? 'n' : 'd') + rika + (S.cities[obecM(id)]?.vyhl === 'brigada' ? 'b' : ''),
+      ...(u === null ? [] : [u ? u.b + u.t : '-'])
+    ].join('|'),
     // co tehdy chybělo a teď je: platilo to za jiných okolností
     plati = (ch?: string[]) => !ch?.some(i => volne(L, i) / kus(i) >= 2);
   let q = P.get(k);
@@ -275,7 +287,8 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void) {
     michano = false,
     posl: { i: string; q: Tok } | null = null;
   dohotov();
-  for (const [noc, cast] of casti) {
+  for (const [noc, cast, stoji] of casti) {
+    if (stoji) continue;
     let zb = MIN_DEN * cast;
     for (let n = 0; n < 8 + vyz + prep && zb > 0.01; n++) {
       const plno = plnoJe();

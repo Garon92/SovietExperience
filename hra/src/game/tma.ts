@@ -9,6 +9,7 @@ import { SEFOVE } from '../data/nepratele';
 import type { Vol } from '../data/events';
 import { obecM } from '../data/mista';
 import { IX, kmI } from './svaz';
+import { kmM } from './doprava';
 import { cisla, hlavniZ, zaznamy } from './moc';
 import { sviti as trhSviti } from './obchod';
 import { domov, maDomov } from './svet';
@@ -244,7 +245,8 @@ export function posily(G: Hra): Vol[] {
           cs: 'Dojet tam a být u toho',
           ic: 'map',
           p: 100,
-          vp: Math.round(IX[obecM(S.city)] !== undefined ? kmI(IX[obecM(S.city)], IX[m]) : 0) + ' km',
+          // i z vesnice, zastávky nebo z vlaku je to kus cesty
+          vp: Math.round(IX[obecM(S.city)] !== undefined ? kmI(IX[obecM(S.city)], IX[m]) : kmM(S.city, m)) + ' km',
           ok: {
             t: 'Do té doby musíš stát u vypínače.',
             fce: () => void setTimeout(() => G.mode === 'volno' && !G.ui.cur && G.ui.map('zeme', m), 500)

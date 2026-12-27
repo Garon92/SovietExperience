@@ -116,7 +116,7 @@ export function metrem(kam: string): CestaCast {
     a = STANICE_M.findIndex(Z => Z.c === cM()),
     b = kam === VYSTAVISTE ? 9 : STANICE_M.findIndex(Z => Z.c != null && kam === (Z.c ? `moskva#${Z.c + 1}` : 'moskva')),
     L = S.city !== VYSTAVISTE && znamSt(a) && znamSt(b) ? trasaM(a, b) : [],
-    m = mytoM(kam),
+    m = mytoM(kam, S.city),
     vse = c + m;
   return {
     id: 'metro',
@@ -129,8 +129,8 @@ export function metrem(kam: string): CestaCast {
     t: `${c ? `Jízda ${petCs(c)}` : 'Dole tě vezou zadarmo'}${m ? `, propustka nahoru ${petCs(m)}` : ''}.`
   };
 }
-/** Propustka nahoru: do čtvrti, ze které hráč dolů nesešel, dokud úřaduje ředitel. */
-const mytoM = (kam: string) => (volnoNahoru() || kam === S.city || kam === S.mos?.vstup ? 0 : 2);
+/** Propustka nahoru: zadarmo jen tudy, kudy hráč sešel dolů, dokud úřaduje ředitel. Z výstaviště je to výstaviště, ne čtvrť nad vestibulem. */
+const mytoM = (kam: string, odkud = S.mos?.vstup || S.city) => (volnoNahoru() || kam === odkud ? 0 : 2);
 export const cenaJizdy = () => (bylM('vlaky') || stupenDole() >= 3 ? 0 : 2);
 /** Drezínou nebo posledním metrem do jiné stanice. */
 export async function jizda(G: Hra, kam: number) {
@@ -243,6 +243,8 @@ async function nahoru(q: Dole) {
     myto = mytoM(kam);
   if (myto && pet() < myto) return void G.ui.toast(`Propustka nahoru stojí ${petCs(myto)}`, 'razitko', -1);
   if (myto) dejPet(G, -myto);
+  // kdo vyjde ven, ten příště sestupuje znovu a odjinud
+  delete mos().vstup;
   if (!tady) return void doCasti(G, kam, 'metro', true);
   G.lock = true;
   G.ui.vyklid();
@@ -410,6 +412,7 @@ const dar = (G: Hra, k: string, cs: string, ic: string, da: [string, number][], 
           ic,
           p: 100,
           da,
+          dar: 1,
           vp: n ? '+' + petCs(n) : undefined,
           ok: {
             t,

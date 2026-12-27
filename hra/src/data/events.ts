@@ -41,6 +41,7 @@ export interface Fx {
   /** kolik strojů na dvoře se rozbije */ rozbij?: number;
   /** na kolik hodin se dvůr zastaví */ stuj?: number;
   /** do skladu */ skl?: [string, number][];
+  /** … a to do toho doma, ať je hráč kdekoliv */ domu?: 1;
   /** jaká část jídla ze skladu zmizí */ ztr?: number;
   /** pokračování: která příhoda a za kolik dní */ dal?: [string, number];
   /** zásoba zboží ve městě krát tolik */ cena?: [string, number];
@@ -66,6 +67,7 @@ export interface Vol {
   no?: Fx;
   /** musí mít u sebe nebo doma */ ma?: string[];
   /** spotřebuje */ da?: [string, number][];
+  /** dává se to někomu z ruky do ruky: zamčené se nevezme */ dar?: 1;
   /** kolik kusů jídla to stojí; vezme se nejlevnější */ jid?: number;
   /** chce nabitou zbraň; kolik ran padne */ strel?: number;
   rub?: number;

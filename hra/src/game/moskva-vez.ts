@@ -8,7 +8,7 @@ import type { Mk } from '../ui/ui';
 import type { Vol } from '../data/events';
 import { Unit, SPD } from './units';
 import type { Mood } from '../render/engine';
-import { S, clamp, dayN, mod, propusti, stat } from '../core/state';
+import { S, clamp, dayN, mod, propusti, stat, uber } from '../core/state';
 import { R, hash, rng, lerp } from '../core/rng';
 import { wmat, WU } from '../render/materials';
 import { GB } from '../render/geo';
@@ -322,7 +322,15 @@ const MOD: Partial<Record<Patro, Modul>> = {
           jede ? 'up' : 'lock',
           jede ? (majM(q.c) ? 'Výtah na střechu' : `Výtah: ${vys}. patro`) : 'Výtah stojí',
           () => {
-            if (!jede) return void (audio.sfx('locked'), G.ui.toast('Motor je nahoře, v páté etáži nebo výš', 'oprava'));
+            // motor jde spravit jen tam, kde nějaký je; jinde ho rozjede až světlo z majáku
+            if (!jede)
+              return void (
+                audio.sfx('locked'),
+                G.ui.toast(
+                  CTVRTI_M[q.c].p.includes('vytah') ? 'Motor je nahoře, v páté etáži nebo výš' : 'Rozjede se, až nahoře svítí maják',
+                  'oprava'
+                )
+              );
             skoc(q, majM(q.c) ? VEZ_P - 1 : Math.max(1, vys), true);
           },
           { c: jede ? 'p l' : 'e l', y: 2.2 }
@@ -392,7 +400,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
       pasyTik(q, dt, i => {
         // poryv strká od oken: když je za zády zeď, jen to zabolí
         rana(q, 8, 'Fučí', 'mlha');
-        S.warm = Math.max(12, S.warm - 5);
+        uber('warm', 5, 12);
       }),
     zn: q => (q.ok ? [] : uVeci(q, 'spinac', 'mlha', 'Zavřít okenice', () => praci(q, 1400, 'Zavíráš okenice', () => vyres(q, 'Je klid'))))
   },
@@ -415,7 +423,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
       if (q.krok !== q.d.k && q.F.room(q.G.me.x, q.G.me.z)?.type === 'v_voda' && !q.z?.klid.has(q.G.me.x + ',' + q.G.me.z)) {
         q.d.k = q.krok;
         audio.sfx('splouch', { vol: 0.16, rate: 1.2 });
-        S.warm = Math.max(20, S.warm - 0.35);
+        uber('warm', 0.35, 20);
       }
       pasyTik(q, dt, () => rana(q, 14, 'Kope to', 'bolt'));
     },
@@ -434,7 +442,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
         q.G.ui.float(q.G.me.head, R.pick(['Hezky to voní', 'Slyšíš moře', 'Proč vlastně jít nahoru?']), '#e8c83a');
         if (q.mer < 100) return;
         q.mer = 0;
-        S.nrg = Math.max(8, S.nrg - 9);
+        uber('nrg', 9, 8);
         void q.G.fade(() => {
           q.G.me.at(...q.F.down!.at, q.F.y);
           q.G.look2();
@@ -787,7 +795,8 @@ const MOD: Partial<Record<Patro, Modul>> = {
                 no: { t: 'Sklouzl[|a] jsi o kabinu níž. Dlaně to budou pamatovat.', hp: -10, nrg: -6 }
               },
               { cs: 'Nechat být', ic: 'exit', p: 100, ok: { t: 'Motor počká. Má to v popisu práce.' } }
-            ].slice(q.ok ? 0 : 0) as Vol[]
+              // šachtou se leze jednou: kdo už nahoře je, ten může jen spravit motor
+            ].filter(v => !q.ok || v.cs !== 'Vylézt šachtou') as Vol[]
           )
       );
     }

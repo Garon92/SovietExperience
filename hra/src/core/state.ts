@@ -89,13 +89,15 @@ export interface Clovek {
   kram?: 1;
   dite?: 1;
   mrtvy?: 1;
-  /** co má dneska v ranci: [den, věci, rubly, nálada, co se spolu dělo, kolik dostal darů] */ dnes?: [
+  /** co má dneska v ranci: [den, věci, rubly, nálada, co se spolu dělo, kolik dostal darů, co se usmlouvalo, co si prodali] */ dnes?: [
     number,
     St[],
     number,
     number,
     Record<string, number>,
-    number
+    number,
+    number?,
+    import('../game/people').Ucet?
   ];
 }
 /** Pohlednice: jak to někde vypadalo. K ní vlastní fotka z téhož místa a nakonec dvojice na zdi. */
@@ -1422,6 +1424,8 @@ export const zaplat = (Ls: St[][], c: Cena): boolean => {
   for (const [i, n] of c) spend(Ls, i, n);
   return true;
 };
+/** Ubere teplo nebo sílu, ale ne pod dno. Kdo už je pod ním, tomu nic nepřidá. */
+export const uber = (k: 'warm' | 'nrg', n: number, dno: number) => void (S[k] = Math.min(S[k], Math.max(dno, S[k] - n)));
 /** Kolik kusů jde dát z ruky cizímu člověku: zámek platí i na hromádky. */
 export const zRuky = (Ls: St[][], i: string): number =>
   Ls.reduce((a, L) => a + L.reduce((b, s) => b + (s.i === i && !jeZam(s) && !svoje(s) ? s.n : 0), 0), 0);

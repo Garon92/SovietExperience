@@ -97,7 +97,22 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
           )
         : '';
     if (V && !sv) stav = `<div class="dk"><div class="mcs">${veze}</div></div>`;
-    else if (!sv) {
+    else if (!sv && zhaslo(m)) {
+      // město už svítilo a vzala si ho tma: hlavní vypínač nepomůže, chce to pojistky
+      const C = cenaOpravy(m).slice(1);
+      stav = `<div class="dk"><div class="mcs">${radek(
+        false,
+        'moon',
+        'Pojistky jsou studené',
+        '<small>město zhaslo a čeká</small>',
+        `<button class="bt" data-x="${tu ? 'poj' : 'opr'}">${tu ? 'Dojít tam' : 'Co s tím'}</button>`,
+        T(
+          'Studené pojistky',
+          tu ? 'Vyměň je u trafostanice, půl hodiny práce.' : 'Pošli opraváře, dojeď tam, nebo počkej, až si poradí.',
+          tu ? C.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1] as any) : []
+        )
+      )}</div></div>`;
+    } else if (!sv) {
       const ct = M.cenaTrafa(m),
         uk = tu && r.traf.ma < r.traf.chce ? `<button class="bt" data-x="trafo">Dojít tam</button>` : '';
       stav = `<div class="dk"><div class="mcs">${radek(
@@ -497,7 +512,13 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
         ui.hud();
         return kresli();
       }
+      if (a === 'opr') {
+        const o = coSTmou(G, m);
+        ui.close();
+        return void (o && ui.situace(o as any, 'mesto'));
+      }
       ui.close();
+      if (a === 'poj') return naVlaku() ? zvenku(G as any, () => dojdi(G as any, 'trafo0')) : dojdi(G, 'trafo0');
       if (a === 'zap') return void zapni(ui);
       if (a === 'trafo') {
         if (naVlaku()) return zvenku(G as any, () => dojdi(G as any, 'trafo0'));

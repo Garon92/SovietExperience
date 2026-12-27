@@ -374,9 +374,15 @@ export class Hra extends Dvur {
     const i = this.units.indexOf(u);
     if (i >= 0) this.units.splice(i, 1);
     if (u.npc) {
-      f.dluh = dluznik.zrus(u.npc.dluzi);
-      u.npc.left = true;
-      this.c.met[u.npc.id] = 1;
+      const sm = dluznik.podle(u.npc.dluzi);
+      if (sm) {
+        // směnka platí, dokud není po všem: když se boj přeruší nebo hráč uteče, dlužník bydlí dál tam, kde bydlel
+        f.dluh = sm.kolik;
+        f.smenka = u.npc.dluzi!;
+      } else {
+        u.npc.left = true;
+        this.c.met[u.npc.id] = 1;
+      }
     }
     setTimeout(() => this.fight(false, f), 350);
   }

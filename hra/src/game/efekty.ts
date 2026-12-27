@@ -96,7 +96,7 @@ export class Efekty {
     setTimeout(() => (this.G.e.lamps = this.G.e.lamps.filter(l => l !== L)), 700);
   }
   vOhni(x: number, z: number) {
-    return this.hori.some(o => Math.hypot(o.x - x, o.z - z) < 1.5);
+    return this.hori.some(o => Math.hypot(o.x - x, o.z - z) < 1.5 && this.G.lvl.los([o.x, o.z], [x, z]));
   }
   /** Jde pohled z a do b přes kouř? */
   vKouri(ax: number, az: number, bx: number, bz: number) {

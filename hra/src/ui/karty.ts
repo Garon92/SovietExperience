@@ -440,7 +440,11 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void) {
     if (!d || !K.isConnected) return;
     obr = d;
     rozloz();
-    if (d.konec !== undefined) return void za(900, konec);
+    // vyplatí se hned s posledním tahem: kdo okno zavře dřív, než se karty dohrají, o svoje nepřijde
+    if (d.konec !== undefined) {
+      const V = dohraj(G, P, z, d.konec);
+      return void za(900, () => konec(V));
+    }
     if (d.na === 0) return;
     ceka = true;
     const i = d.na;
@@ -517,12 +521,11 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void) {
     ceka = false;
     dalsi();
   }
-  function konec() {
+  function konec(V: ReturnType<typeof dohraj>) {
     const du = d!.konec!;
     // kdo vyhrál, ten příště začíná
     vitez = du < 0 ? undefined : du === 0 ? 1 : 0;
-    const V = dohraj(G, P, z, du),
-      p = du > 0 ? P[du - 1] : P[0];
+    const p = du > 0 ? P[du - 1] : P[0];
     audio.sfx(du > 0 ? (z.id === 'rub' ? 'mince' : 'level_up') : du < 0 ? 'click' : 'locked', { vol: 0.7 });
     rec(du > 0 ? du : 1, du > 0 ? 'prohral' : du < 0 ? 'nikdo' : 'vyhral');
     ui.hud();

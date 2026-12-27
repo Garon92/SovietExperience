@@ -29,6 +29,9 @@ import {
   volne,
   svoje,
   proDrzi,
+  proNedam,
+  zRuky,
+  jeZam,
   kusy,
   zKrabic
 } from '../core/state';
@@ -48,7 +51,7 @@ import { mn } from '../core/rod';
 import { kamNovy, kolikParty, ulehl } from './parta';
 import { zapis } from './denik';
 import { AUT, naSkluz } from '../data/auta';
-import { maDomov, domov, jeOsada } from './svet';
+import { maDomov, domov, jeOsada, skladDoma } from './svet';
 import { Auto, autaTu, vejde } from './obchod';
 import { novaIdA } from './doprava';
 import { objev, objevU, zna } from './cestuj';
@@ -312,7 +315,7 @@ export interface Smi {
 /** Jídlo po ruce, nejlevnější napřed. */
 const jidlo = (L: St[][]) =>
   L.flat()
-    .filter(s => it(s).food && !svoje(s))
+    .filter(s => it(s).food && !svoje(s) && !jeZam(s))
     .sort((a, b) => it(a).val - it(b).val);
 /** Zbraň, ze které jde vystřelit aspoň `n` ran: počítá se zásobník i náboje k ní. */
 const strelna = (L: St[][], n = 1) =>
@@ -320,6 +323,8 @@ const strelna = (L: St[][], n = 1) =>
     const a = it(s).ammo;
     return !!a && (s.z || 0) + L.reduce((k, l) => k + volne(l, a), 0) >= n;
   });
+/** Dává, prodává nebo mění hráč něco s někým? Na opravu zámek neplatí, na cizí ruce ano. */
+const zRukyJde = (v: Vol) => !!v.dar || v.ic === 'swap' || /^(Dát|Darovat|Nalít|Dolít|Přinést|Přivézt|Prodat|Rozdat|Nabídnout|Pohostit) /.test(v.cs);
 /** Smí hráč tuhle volbu? Musí platit všechno, co chce, a co chybí, to se řekne najednou. */
 export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
   const L = dosah(kde, G),
@@ -354,9 +359,9 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
     else if (i[0] !== '#') da(i);
   }
   for (const [i, n] of v.da || [])
-    if (L.reduce((a, l) => a + volne(l, i), 0) < n) {
+    if ((zRukyJde(v) ? zRuky(L, i) : L.reduce((a, l) => a + volne(l, i), 0)) < n) {
       chybi(
-        `${proDrzi(L, i) || (L.length < 2 && volne(S.store, i) >= n ? 'máš doma' : 'chybí')}: ${it(i).cs.toLowerCase()}${n > 1 ? ' ' + n + '×' : ''}`,
+        `${(zRukyJde(v) ? proNedam : proDrzi)(L, i) || (L.length < 2 && volne(S.store, i) >= n ? 'máš doma' : 'chybí')}: ${it(i).cs.toLowerCase()}${n > 1 ? ' ' + n + '×' : ''}`,
         i,
         n
       );
@@ -367,7 +372,11 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
     // co se dává jmenovitě, to se nepočítá podruhé jako jídlo
     const J = jidlo(L),
       ks = J.reduce((a, s) => a + s.n, 0) - (v.da || []).reduce((a, [i, n]) => a + (J.some(s => s.i === i) ? n : 0), 0);
-    if (ks < v.jid) chybi('chybí: jídlo' + (v.jid > 1 ? ` ${v.jid}×` : ''), 'chleb');
+    if (ks < v.jid)
+      chybi(
+        (!ks && L.some(l => l.some(s => it(s).food && jeZam(s))) ? 'máš jen zamčené' : 'chybí') + ': jídlo' + (v.jid > 1 ? ` ${v.jid}×` : ''),
+        'chleb'
+      );
     else da(J[0].i, v.jid);
   }
   if (v.strel) {
@@ -436,7 +445,7 @@ export function povest(kl: string, n: number) {
   if (n < 0 && /^[mk]:/.test(k) && S.eq.oblicej?.i === 'kukla') n *= 0.5;
   S.pov[k] = clamp((S.pov[k] || 0) + n, -100, 100);
   // mluvčí kraje: co uděláš v jednom městě, ví celý kraj
-  if (k[0] === 'm' && n > 0 && um('recKraj')) povest('k', n * 0.5);
+  if (k[0] === 'm' && n > 0 && um('recKraj')) povest('k:' + (misto(k.slice(2))?.kraj || 'stred'), n * 0.5);
 }
 export const FRAKCE_CS: Record<string, string> = {
   odbory: 'odbory',
@@ -516,7 +525,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   for (const [i, n] of f.skl || []) {
     got.push({ i, n: uHlasu ? n : zKrabic(i, n) });
     if (uHlasu) odvez(i, n, kam);
-    else add(S.store, mk(i, n));
+    else add(f.domu ? skladDoma() : S.store, mk(i, n));
   }
   if (kam.dny) pozn.push(`${kam.auto ? 'Auto je plné, zbytek' : 'Náklad'} dovezou domů za ${mn(kam.dny, 'den', 'dny', 'dní')}`);
   else if (kam.auto) pozn.push('Naloženo do auta');

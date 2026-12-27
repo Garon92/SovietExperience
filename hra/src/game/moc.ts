@@ -184,19 +184,26 @@ export function rozsv(G: Hra, id: string): Rozsv {
         s.hotovo &&
         ((s.id === 'elektrarna' && M(s.m).kraj === kr) || (s.id === 'prehrada' && (M(s.m).kraj === kr || SOUSEDI(M(s.m).kraj).includes(kr))))
     );
-  // zaplacené vedení vede pořád odtamtud, odkud se natáhlo, i kdyby se mezitím rozsvítilo něco blíž
   const zbyva = zbytky(),
-    stoji = mocS().ved[obecM(id)],
-    od = stoji && stoji in S.svit! && M(stoji) ? stoji : odkudProud(id, chce - vlastni, zbyva);
+    // elektrárna v kraji krmí krajskou síť, z té se bere bez drátů
+    krajska = velke ? Math.max(0, doma.ma - doma.chce) : 0,
+    svoje = velke ? sousedniSit(kr) : new Set<string>();
+  if (krajska) {
+    z.push(['síť kraje', krajska]);
+    ma += krajska;
+  }
+  // zaplacené vedení vede pořád odtamtud, odkud se natáhlo, i kdyby se mezitím rozsvítilo něco blíž
+  const stoji = mocS().ved[obecM(id)],
+    od = stoji && stoji in S.svit! && M(stoji) ? stoji : odkudProud(id, chce - ma, zbyva, svoje);
   if (od) {
     const km = kmBetween(obecM(id), od),
-      // elektrárna v kraji krmí krajskou síť, ne tu za hranicí
-      zb = zbyva(velke ? kr : M(od).kraj),
+      // co už teče krajskou sítí, to po drátech nepřiteče podruhé
+      zb = svoje.has(M(od).kraj) ? 0 : zbyva(M(od).kraj),
       k = dar('vedeni') ? 0.5 : 1;
     ved = {
       od,
       km,
-      hotovo: !!mocS().ved[obecM(id)] || velke,
+      hotovo: !!stoji,
       ma: zb,
       co: [
         ['cu', Math.max(4, Math.round(km * 0.09 * k))],
@@ -204,18 +211,15 @@ export function rozsv(G: Hra, id: string): Rozsv {
       ]
     };
     if (ved.hotovo && zb) {
-      z.push([velke ? 'síť kraje' : `vedení z města ${M(od).cs}`, zb]);
+      z.push([`vedení z města ${M(od).cs}`, zb]);
       ma += zb;
     }
-  } else if (velke && doma.ma > doma.chce) {
-    z.push(['síť kraje', doma.ma - doma.chce]);
-    ma += doma.ma - doma.chce;
   }
   const p = jeHlavni(id) && !pan(kr);
   // Moskva nemá jeden vypínač: každá čtvrť se rozsvítí ze své věže a proud odjinud na tom nic nemění
   if (obecM(id) === 'moskva')
     return { traf, kw: { ma, chce, z }, pan: false, veze: { ma: Object.keys(S.mos?.maj || {}).length, chce: 7 }, jde: false };
-  return { traf, kw: { ma, chce, z }, pan: p, ved, jde: !sviti(id) && traf.ma >= traf.chce && ma >= chce && !p };
+  return { traf, kw: { ma, chce, z }, pan: p, ved, jde: !sviti(id) && !zhaslo(id) && traf.ma >= traf.chce && ma >= chce && !p };
 }
 /** Kolik proudu zbývá v kterém kraji; každý se spočítá jednou. */
 const zbytky = () => {
@@ -223,9 +227,9 @@ const zbytky = () => {
   return (kr: string) => (Z[kr] ??= ((s = sit(kr)) => Math.max(0, s.ma - s.chce))());
 };
 /** Odkud táhnout nové vedení: nejbližší svítící město, které proudu zbývá dost, jinak aspoň nějaký, jinak prostě nejbližší. */
-function odkudProud(id: string, chybi: number, zbyva: (kr: string) => number): string | undefined {
+function odkudProud(id: string, chybi: number, zbyva: (kr: string) => number, krome: Set<string>): string | undefined {
   const L = kdeSviti()
-    .filter(k => S.svit![k] >= 0 && k !== obecM(id) && M(k))
+    .filter(k => S.svit![k] >= 0 && k !== obecM(id) && M(k) && !krome.has(M(k).kraj))
     .map(k => [k, kmBetween(obecM(id), k)] as const)
     .sort((a, b) => a[1] - b[1])
     .map(q => q[0]);
@@ -277,11 +281,8 @@ export function opravTrafo(G: Hra, k: number): string {
 export function rozsvit(G: Hra, id: string): { kraj?: string; got: string[] } {
   const m = M(id),
     got: string[] = [];
-  // co si tma vzala, to se jen nahodí: sláva i odměna už byly
-  if (zhaslo(id)) {
-    vratSvetlo(obecM(id), true);
-    return { got };
-  }
+  // co si tma vzala, to se nahazuje pojistkami u trafostanice: sláva i odměna už byly
+  if (zhaslo(id)) return { got };
   const znal = znamPult();
   (S.svit ||= {})[obecM(id)] = dayN();
   stat('svit');
@@ -290,8 +291,8 @@ export function rozsvit(G: Hra, id: string): { kraj?: string; got: string[] } {
   c.cis.lide = clamp(c.cis.lide + 14, 0, 100);
   c.cis.strach = clamp(c.cis.strach - 12, 0, 100);
   G.xp(120 + m.pop * 60);
-  povest('m', 15);
-  povest('k', 5);
+  povest('m:' + obecM(id), 15);
+  povest('k:' + m.kraj, 5);
   frakce(G, 'verici', 4);
   frakce(G, 'koop', 4);
   got.push(`+${dan(c)} ₽ denně`, `pověst +15`);
@@ -335,7 +336,8 @@ export function zkusKraj(G: Hra, k: string): boolean {
   rozbehniStavby();
   krajSviti(k);
   stat('celychKraju');
-  povest('k', 25);
+  // kraj se může rozsvítit i bez hráče: sláva patří tam, ne tam, kde zrovna je
+  povest('k:' + k, 25);
   G.xp(900);
   zapis(DAR[k].ic, `${KRAJ[k].cs} svítí celý. ${DAR[k].cs}`);
   return true;
@@ -347,7 +349,7 @@ export function sefPadl(G: Hra, kraj: string) {
   if (pan(kraj)) return;
   mocS().sef[kraj] = dayN();
   stat('pani');
-  povest('k', 20);
+  povest('k:' + kraj, 20);
   povest('m', 15);
   G.xp(400);
   zapis('crown', `${SEFOVE[kraj].cs} už nevládne. ${KRAJ[kraj].cs}`);
@@ -371,7 +373,7 @@ export const povestKraje = (k: string) => S.pov['k:' + k] || 0;
 export function sefDohoda(G: Hra, kraj: string) {
   mocS().sef[kraj] = -dayN();
   stat('pani');
-  povest('k', 6);
+  povest('k:' + kraj, 6);
   frakce(G, 'vor', 6);
   G.xp(260);
   zapis('hand', `${SEFOVE[kraj].cs} šel do penze. ${KRAJ[kraj].cs}`);
@@ -819,6 +821,20 @@ export const maKlid = (f: string) => mocS().zad[f]?.n === 0 && mocS().zad[f].do 
 export const stavbyZde = (id: string) => mocS().st.filter(s => s.m === obecM(id));
 export const slevaStavby = () => (dar('k:kazach') ? 0.8 : 1) * (prizen('odbory') >= 4 ? 0.75 : 1);
 export const cenaFaze = (s: Stavba5, f: number): N => s.f[f][1].map(([i, n]) => [i, Math.max(1, Math.round(n * slevaStavby()))]);
+/** Starší verze postavily stavbu začatou z vlaku do vagonu: patří do města, kterému se stavěla. Volá se při načtení. */
+export function srovnejStavby() {
+  for (const a of S.auta || []) {
+    const L: [string, number, number, number][] | undefined = a.ves?.nove;
+    if (!L?.length) continue;
+    for (const s of mocS().st) {
+      const k = s.hotovo ? ST5[s.id].prop : 'staveniste',
+        c = hlavniZ(s.m);
+      if (!c || !L.some(x => x[0] === k || x[0] === 'staveniste') || zaznamy(s.m).some(z => z.nove?.some(x => x[0] === k))) continue;
+      (c.nove ||= []).push([k, -1, -1, 0]);
+    }
+    delete a.ves!.nove;
+  }
+}
 /** Proč tu stavba nejde začít; '' = jde. */
 export function stavbaNe(s: Stavba5, id: string): string {
   const m = M(id);

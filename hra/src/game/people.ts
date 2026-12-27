@@ -32,6 +32,7 @@ export interface Npc {
   want?: string;
   /** první dojem už proběhl */ vst?: boolean;
   /** co dnes s tímhle člověkem hráč už dělal */ hot: Record<string, number>;
+  /** co si dnes spolu prodali: kolik kusů od něj, za kolik, kolik kusů od hráče a za kolik */ ucet?: Ucet;
   hired?: boolean;
   beaten?: boolean;
   /** protivník, který se vzdal: jak se mu říkalo, než řekl jméno */ byl?: string;
@@ -129,7 +130,7 @@ function denni(c: Clovek, seed: number, trader: boolean) {
 export function novyDen(n: Npc) {
   const x = DEN.get(n);
   if (!x || x.d === dayN() || !n.c || n.byl) return;
-  Object.assign(n, denni(n.c, x.seed, n.trader), { mood: 0, gave: 0, hot: n.hot.nese ? { nese: n.hot.nese } : {} });
+  Object.assign(n, denni(n.c, x.seed, n.trader), { mood: 0, gave: 0, thr: 0, ucet: undefined, hot: n.hot.nese ? { nese: n.hot.nese } : {} });
   x.d = dayN();
   DNESNI.set(S.city + '/' + n.id, { d: x.d, n });
 }
@@ -141,7 +142,7 @@ export function ulozRance() {
     // koho hráč potkal včera, ten dnešek nezná: jeho zboží ani „dnes už ne“ se do nového dne nepíšou
     if (!c || S.lide[c.id] !== c || DEN.get(n)?.d !== d) continue;
     if (n.hired || c.mrtvy) delete c.dnes;
-    else c.dnes = [d, n.goods, Math.round(n.rub), Math.round(n.mood * 10) / 10, n.hot, n.gave];
+    else c.dnes = [d, n.goods, Math.round(n.rub), Math.round(n.mood * 10) / 10, n.hot, n.gave, Math.round(n.thr * 1000) / 1000, n.ucet];
   }
   for (const c of Object.values(S.lide)) if (c.dnes && c.dnes[0] !== d) delete c.dnes;
 }
@@ -166,15 +167,45 @@ export function zClovek(id: string, c: Clovek, seed: number, trader = false): Np
       gave: z ? z[5] : 0,
       stole: false,
       lvl: c.lvl,
-      thr: 0,
+      // co se usmlouvalo, platí stejně dlouho jako to, kolikrát se dnes smlouvalo
+      thr: z?.[6] || 0,
+      ucet: z?.[7],
       hot: z ? { ...z[4] } : {}
     };
   DEN.set(n, { d: dayN(), seed });
   ZIVI.add(n);
   return n;
 }
-/** Kolik si člověk cení věci: hladový platí za jídlo, sběratel za starožitnosti, lakomec za nic. */
-export const worth = (n: Npc, s: St, mine: boolean) => {
+/** Co si dva lidé dnes prodali: kolik kusů má kdo od koho a co za kus dal. */
+export type Ucet = Record<string, { od: [number, number]; ode: [number, number] }>;
+const klicU = (s: St) => s.i + '|' + (s.q || 0) + '|' + (s.jm || '');
+/** Jak tvrdě smlouvá: násobí se tím všechno, co chce za svoje. Níž než na polovinu nikdo nejde. */
+export const tvrdost = (n: Npc) =>
+  Math.max(0.5, ({ lakomy: 1.12, poctivy: 1, zoufaly: 0.82, lhar: 1, blazen: 0.95, drsny: 1.06, hodny: 0.9 } as any)[n.trait] + n.thr);
+/** Zapíše obchod: `mine` = dal to hráč. Volá se dřív, než věc změní majitele. */
+export function doUctu(n: Npc, s: St, mine: boolean) {
+  const cena = worth(n, s, mine),
+    u = ((n.ucet ||= {})[klicU(s)] ||= { od: [0, 0], ode: [0, 0] }),
+    // co se vrací, to se z účtu škrtne; zbytek přibude na druhé straně
+    [z, na] = mine ? [u.od, u.ode] : [u.ode, u.od],
+    zpet = Math.min(z[0], s.n),
+    za = (mine ? cena / tvrdost(n) : cena * tvrdost(n)) / s.n;
+  z[0] -= zpet;
+  na[1] = (na[0] * na[1] + s.n * za) / (na[0] + s.n);
+  na[0] += s.n;
+}
+/** Kolik si člověk cení věci. Co si dnes navzájem prodali, to jde zpátky nejlíp za tolik, kolik to stálo: na tom se nevydělá. */
+export const worth = (n: Npc, s: St, mine: boolean): number => {
+  const u = n.ucet?.[klicU(s)],
+    [m, za] = u ? (mine ? u.od : u.ode) : [0, 0],
+    k = Math.min(m, s.n),
+    v = cenaU(n, s, mine);
+  if (!k) return v;
+  const kus = v / s.n;
+  return kus * (s.n - k) + k * (mine ? Math.min(kus, za * tvrdost(n)) : Math.max(kus, za / tvrdost(n)));
+};
+/** Hladový platí za jídlo, sběratel za starožitnosti, lakomec za nic. */
+const cenaU = (n: Npc, s: St, mine: boolean) => {
   const d = it(s),
     c = n.c;
   // stejné ceny jako na trhu, jen lidé je tolik nehrotí

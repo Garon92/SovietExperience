@@ -8,7 +8,7 @@ import type { P2 } from '../world/level';
 import type { Vol } from '../data/events';
 import type { Lamp } from '../render/engine';
 import { Unit, SPD } from './units';
-import { S, clamp, dayN, mod, propusti } from '../core/state';
+import { S, clamp, dayN, mod, propusti, uber } from '../core/state';
 import { R, hash, lerp } from '../core/rng';
 import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
@@ -256,6 +256,7 @@ async function nakladni(u: Ul) {
       p: 100,
       ok: {
         t: 'Průvodčí štípl jízdenku i bedně.',
+        domu: 1,
         skl: [
           ['uhli', 18],
           ['ocel', 4],
@@ -399,7 +400,8 @@ const led: Modul = {
         u.d.k = u.krok;
         if (vMelke(E, me.x, me.z) && !naLavce(E, me.x, me.z)) {
           audio.sfx('splouch', { vol: 0.14, rate: R.f(1, 1.3) });
-          S.warm = Math.max(18, S.warm - 0.3);
+          // kdo je promrzlejší, toho ledová voda nezahřeje
+          uber('warm', 0.3, 18);
         }
       }
       return;
@@ -429,7 +431,7 @@ const led: Modul = {
     audio.sfx('glass', { vol: 0.5, rate: 0.5 });
     for (let i = 0; i < 9; i++)
       u.cast.dej(me.px, 0.2, me.pz, { v: [R.f(-1.6, 1.6), R.f(1.5, 3), R.f(-1.6, 1.6)], s: [0.3, 0.7], a: 0.7, d: 0.7, c: 0xbfdcec });
-    S.warm = Math.max(6, S.warm - 26);
+    uber('warm', 26, 6);
     rana(u, 5, u.bezp);
     G.ui.toast('Voda byla starší než led. Ohřej se', 'cold', -1);
   }
@@ -568,11 +570,14 @@ const kapsari: Modul = {
     if (d.faze === 'saha') {
       if (k.dist(me) > 3.4) d.faze = 'jde';
       if (d.ct > 0) return;
-      const n = Math.round(clamp(S.rub * 0.05, 30, 400) / 10) * 10;
-      S.rub -= n;
-      audio.sfx('mince', { vol: 0.5 });
-      G.ui.float(me.head, `−${n} ₽`, '#ff8a6a', true);
-      G.ui.hud();
+      // víc než tam je, z kapsy nevytáhne; z prázdné jde s prázdnou
+      const n = Math.min(Math.floor(S.rub), Math.round(clamp(S.rub * 0.05, 30, 400) / 10) * 10);
+      if (n > 0) {
+        S.rub -= n;
+        audio.sfx('mince', { vol: 0.5 });
+        G.ui.float(me.head, `−${n} ₽`, '#ff8a6a', true);
+        G.ui.hud();
+      } else G.ui.float(me.head, 'V kapse nic nenašel', '#b9b29c');
       zmiz(u, k);
     }
   },
@@ -681,7 +686,7 @@ const pyl: Modul = {
     if (u.mer < 100) return;
     u.mer = 0;
     mericUlice(null);
-    S.nrg = Math.max(8, S.nrg - 8);
+    uber('nrg', 8, 8);
     void G.fade(() => {
       // probudí se o kus dál a jinde, než si pamatuje
       const p = volne(u, me.x + R.f(-9, 9), me.z + R.f(-9, 9), 6);

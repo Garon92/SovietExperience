@@ -132,7 +132,7 @@ import { dropProp, klicVeci, odnes, pokacProp } from '../world/estate';
 import { STROMY } from '../data/vyroba';
 import type { Prop } from '../world/estate';
 import { mistoPro, ohne, opravRampu, pridej, rozdelej, zapal } from '../world/pridane';
-import { obecM } from '../data/mista';
+import { obecM, jeVlak } from '../data/mista';
 import { SEFOVE } from '../data/nepratele';
 import { jeSidlo, sefCeka, sefUvod } from './sefove';
 import { hlavniZ } from './moc';
@@ -654,7 +654,8 @@ export class Game {
   /** Kamera na chvíli patří scéně: rozsvícení města, hotová stavba. */ scena: { x: number; z: number; ppm: number; y?: number } | null = null;
   /** Přidá do města věc, která tam zůstane. Když je hráč jinde, objeví se při příští návštěvě. `za` = co tím zmizí. */
   pridejVec(id: string, k: string, za?: string): Prop | null {
-    const c = this.c && obecM(this.c.id) === obecM(id) ? this.c : hlavniZ(id);
+    // z vlaku se staví ve městě, u kterého stojí, ne ve vagonu
+    const c = this.c && !jeVlak(this.c.id) && obecM(this.c.id) === obecM(id) ? this.c : hlavniZ(id);
     if (!c || !(PROPS as any)[k]) return null;
     const L = (c.nove ||= []),
       n: [string, number, number, number] = [k, -1, -1, 0],

@@ -50,7 +50,9 @@ export class Unit {
   /** raněný z party: leží, i když není noc */ stune = false;
   /** přišel o zbraň */ bez = false;
   /** kouká na televizi: do příštího svého tahu je bezbranný */ kouka = false;
+  /** přibila ho kotva: neuteče */ prib = false;
   /** dluží hráči podle směnky; zaplatí, až prohraje */ dluh = 0;
+  /** která směnka to je (`dluznik.klic`) */ smenka = '';
   /** domovní řád silného soupeře; zn = hráč ho už zná */ rad?: string;
   zn = false;
   /** co chystá na příští tah (hráč to vidí a může uhnout) */ plan?: { t: 'hod' | 'mir' | 'skok' | 'zare' | 'buseni'; x: number; z: number };

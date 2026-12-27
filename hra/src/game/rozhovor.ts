@@ -132,6 +132,8 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
     o: Moz[] = [];
   if (!c) return [];
   if (sub === 'dat') {
+    // třetí dárek zavře nabídku, i když je zrovna otevřená
+    if ((n.hot.dar || 0) > 2) return [{ id: 'nic', cs: 'Dneska už si nic nevezme', ic: 'x', off: 'zkus to zítra' }];
     const L = S.inv.filter(s => jdeDat(s) && (JIDLO_DAR.includes(s.i) || DARKY.includes(s.i) || s.i === c.pn));
     for (const s of L.sort((a, b) => val({ ...a, n: 1 }) - val({ ...b, n: 1 })).slice(0, 9))
       o.push({
@@ -369,7 +371,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
     o.push({ id: '>spolu', cs: 'Posedět spolu', ic: 'cup', sub: 'spolu', t: 'Karty, čaj, vodka nebo šachy. Poznáte se.' });
   if (!n.hired && c.prani !== 'prace') {
     const a = ochota(n, 'nabor'),
-      plat = (n as any).plat;
+      plat = n.hot.plat;
     if (plat)
       o.push({
         id: 'plat',
@@ -540,6 +542,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
     const s = S.inv.find(s => jdeDat(s) && klicKusu(s) === id.slice(4));
     if (!s) return { t: 'Nemáš to.' };
     if (s.i === c.pn && (c.prani === 'vec' || c.prani === 'lek') && !ukolOd(c.id)) return odpovez(G, u, 'prani', s);
+    if ((n.hot.dar || 0) > 2) return { t: 'Dneska už ne. Nech si to.' };
     return dar(G, n, s, pryc, zjisti);
   }
   if (id === 'vratit') {
@@ -630,10 +633,13 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
   if (id === 'karty') {
     const st = +(/(\d+)/.exec(m?.cs || '')?.[1] || 5);
     n.hot.karty = (n.hot.karty || 0) + 1;
+    // oba vklady leží na stole dřív, než se začne házet: o půlnoci je nikdo nevybere podruhé
+    S.rub -= st;
+    n.rub -= st;
     hrej(15);
     const v = hod(m!.p!).ok;
-    S.rub += v ? st : -st;
-    n.rub += v ? -st : st;
+    if (v) S.rub += st * 2;
+    else n.rub += st * 2;
     pamatuj(c, 'zahral', false);
     audio.sfx('karty');
     setTimeout(() => audio.sfx(v ? 'mince' : 'locked', { vol: 0.7 }), 650);
@@ -803,7 +809,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
   if (id === 'nabrat' || id === 'plat') {
     n.hot.nabor = 1;
     cvic('vel', 24, 'nabor');
-    if (id === 'plat') S.rub -= (n as any).plat;
+    if (id === 'plat') S.rub -= n.hot.plat;
     const ok = id === 'plat' || c.prani === 'prace' || hod(m?.p ?? 50, 'nabor').ok;
     if (ok) {
       const q = G.recruit(n);
@@ -816,7 +822,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
       }
     }
     if (maRys(c, 'vypocitavy') || (m && m.p! > 25 && R.ch(0.5))) {
-      (n as any).plat = Math.round((30 + c.lvl * 18) * (1 - clamp(c.vz, 0, 60) / 120));
+      n.hot.plat = Math.round((30 + c.lvl * 18) * (1 - clamp(c.vz, 0, 60) / 120));
       return { t: rekni('draho', f), rys: zjisti() };
     }
     n.mood -= 1;

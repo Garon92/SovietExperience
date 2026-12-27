@@ -51,9 +51,21 @@ export const cenaStroje = (k: Stavba, sl: boolean | 0 | 1 = slevaStroju()): N =>
   return sl && k !== 'podchod' ? c.map(([i, n]) => [i, Math.max(1, Math.round((n * 5) / 6))]) : c;
 };
 /** Tempo dvora: brigáda přidá pětinu, zatemnění ho v noci zastaví. */
+/** Stojí při zatemnění v tuhle hodinu? */
+export const stojiVTme = (id: string, h: number) => S.cities[obecM(id)]?.vyhl === 'tma' && (h >= 21 || h < 5);
+/** Dvůr, u kterého hráč není, má zákaz už započítaný v rozdělení dne: měří se, jak jede, když smí. */
+let bezZakazu = false;
+export function kdyzSmi<T>(f: () => T): T {
+  bezZakazu = true;
+  try {
+    return f();
+  } finally {
+    bezZakazu = false;
+  }
+}
 export const dvurV = () => {
   const v = vyhl();
-  if (v === 'tma' && (hour() >= 21 || hour() < 5)) return 0;
+  if (!bezZakazu && stojiVTme(S.city, hour())) return 0;
   return (v === 'brigada' ? 1.2 : 1) * (dar('stroje') ? 1.1 : 1);
 };
 /** Odbory pošlou do každé haly dělníka navíc: jako půl patra. */

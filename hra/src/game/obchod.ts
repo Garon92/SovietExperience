@@ -771,7 +771,7 @@ export const VERITEL: Record<string, string> = { koop: 'Kooperativa', vor: 'Voro
 // ——— pod pultem ———
 export interface Pult {
   den: number;
-  L: { s: St; c: number; up?: string }[];
+  L: { s: St; c: number; up?: string; /** čí je to díl regálu */ f?: string }[];
 }
 /** Co se z kraje vyplatí schovávat. Ruda, nafta ani bavlna to není, ty se vozí na trh po vagonech. */
 const vzacne = (kr: string) => (MISTNI[kr] || []).filter(i => ITEMS[i].val > 10 && !ITEMS[i].jen);
@@ -860,14 +860,27 @@ export function podPultem(): Pult {
 // ——— regál pro známé ———
 /** Armáda prodá zbraně ze skladu, kooperativa vzácné věci. */
 export const maRegal = () => prizen('armada') >= 3 || prizen('koop') >= 3;
+/** Co prodává armáda: podle toho se pozná díl regálu uloženého starší verzí. */
+const ZE_SKLADU = new Set('pistole puska samopal ppsh sks svd kulomet naboje762 naboje9 granat helma vesta pancir gp5 dalekohled'.split(' '));
 /** Co je v regálu; mění se po třech dnech. */
 export function regal(): Pult {
   const c = cityS(),
     d = dayN();
-  if (c.regal && c.regal.den > d - 3) return c.regal;
-  const r = rng(hash('regal' + S.city + Math.floor(d / 3) + S.seed)),
-    kr = MESTO[obecM(S.city)].kraj,
-    L: Pult['L'] = [],
+  // každá frakce má svůj díl: co její přízeň nedovolí, to není vidět, a co se jednou vyprodalo, to s ní nepřibude znovu
+  const R0: Pult & { f?: string[] } = c.regal && c.regal.den > d - 3 ? c.regal : (c.regal = { den: d, L: [], f: [] }),
+    ma = (f: string) => prizen(f as any) >= 3;
+  R0.f ||= [...new Set(R0.L.map(x => (x.f ||= ZE_SKLADU.has(x.s.i) ? 'armada' : 'koop')))];
+  const vse = R0.L,
+    kr = MESTO[obecM(S.city)].kraj;
+  let r = rng(0),
+    f = '';
+  const nove = (x: string) => {
+      if (!ma(x) || R0.f!.includes(x)) return false;
+      R0.f!.push((f = x));
+      r = rng(hash('regal' + x + S.city + Math.floor(d / 3) + S.seed));
+      return true;
+    },
+    L = { push: (x: Pult['L'][0]) => vse.push({ ...x, f }) },
     dej = (W: Record<string, number>, n: number, q: number, k: number) => {
       for (let j = 0; j < n && Object.keys(W).length; j++) {
         const i = r.w(W);
@@ -877,7 +890,7 @@ export function regal(): Pult {
         L.push({ s, c: Math.round(val(s) * nasobek(i) * r.f(k, k + 0.3)) });
       }
     };
-  if (prizen('armada') >= 3)
+  if (nove('armada'))
     dej(
       {
         pistole: 3,
@@ -900,7 +913,7 @@ export function regal(): Pult {
       2,
       1
     );
-  if (prizen('koop') >= 3) {
+  if (nove('koop')) {
     const W: Record<string, number> = {
       hodinky: 3,
       magnetofon: 2,
@@ -922,11 +935,10 @@ export function regal(): Pult {
     const j = pojmenovana(kr, 0.2, true);
     if (j) L.push({ s: j, c: Math.round(val(j) * r.f(2.2, 3)) });
   }
-  c.regal = { den: d, L };
-  return c.regal;
+  return { den: R0.den, L: vse.filter(x => ma(x.f!)) };
 }
 export function koupRegal(G: Hra, x: Pult['L'][0], kam: Kam): 'ok' | 'penize' | 'misto' {
-  if (S.rub < x.c) return 'penize';
+  if (S.rub < x.c || !regal().L.includes(x)) return 'penize';
   if (vejde(kam, x.s.i) < x.s.n) return 'misto';
   S.rub -= x.c;
   const c = cityS();

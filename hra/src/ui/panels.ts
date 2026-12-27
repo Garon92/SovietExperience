@@ -61,7 +61,7 @@ import { naVlaku } from '../game/souprava';
 import { dni, el, ic, im, itm, por, pct, zamek, prazdno, coChybi } from './kit';
 import { audio } from '../audio/audio';
 import { R } from '../core/rng';
-import { worth, say, jmeno } from '../game/people';
+import { worth, say, jmeno, tvrdost, doUctu } from '../game/people';
 import { WorldMap } from '../map/worldmap';
 import { wait } from '../game/units';
 import { KLID, cteSe, oddech, zavreno } from '../game/oddech';
@@ -576,9 +576,7 @@ export class Panels {
       rub = a < b ? Math.min(Math.ceil(b - a), Math.floor(S.rub)) : -Math.min(Math.floor((a - b) / thr()), Math.floor(n.rub || 0));
     };
     const v = (m: Map<St, number>, mine: boolean) => [...m].reduce((a, [s, c]) => a + worth(n, { ...s, n: c }, mine), 0),
-      zaklad = ({ lakomy: 1.12, poctivy: 1, zoufaly: 0.82, lhar: 1, blazen: 0.95, drsny: 1.06, hodny: 0.9 } as any)[n.trait] as number,
-      /** Níž než na polovinu nikdo nejde. */
-      thr = () => Math.max(0.5, zaklad + n.thr),
+      thr = () => tvrdost(n),
       ok = () => {
         const a = v(my, true) + Math.max(0, rub),
           b = v(his, false) + Math.max(0, -rub);
@@ -712,6 +710,8 @@ export class Panels {
         const gift = !his.size && rub >= 0,
           cheat = n.trait === 'lhar' && his.size && R.ch(0.22);
         let bad = '';
+        for (const [s, c] of my) doUctu(n, { ...s, n: c }, true);
+        for (const [s, c] of his) doUctu(n, { ...s, n: c }, false);
         for (const [s, c] of my) {
           const y = take(S.inv, s, c);
           if (y) add(n.goods, y);
