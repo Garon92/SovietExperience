@@ -2685,8 +2685,8 @@ export class Game {
         }
         const z = umim.zvlast(b),
           trez = z === 'trezor';
-        // zlatý klíč otevře každý trezor sám, jinak se hráč nejdřív rozhodne, jak na něj
-        if (z && !odemceno && !(trez && maJm('zlatyklic'))) return this.ui.trezor(b);
+        // zlatý klíč otevře každý trezor sám, jinak se hráč nejdřív rozhodne, jak na něj. Co už jednou odemkl, na to se neptá
+        if (z && !odemceno && !c.gone?.['trez|' + b.id] && !(trez && maJm('zlatyklic'))) return this.ui.trezor(b);
         this.lock = true;
         this.me.play('search');
         audio.sfx('search');
@@ -2714,6 +2714,15 @@ export class Game {
   }
   /** Trezor, hrob, rakev: způsob si hráč vybral v okénku. Vrací, jestli se otevřelo; „hotovo“ = není co prohledávat. */
   async trezorDo(b: Box, how: string): Promise<boolean | 'hotovo'> {
+    const ok = await this.naTrezor(b, how);
+    // odemčené zůstane odemčené, i když prohledávání něco přeruší
+    if (ok === true) {
+      (this.c.gone ||= {})['trez|' + b.id] = 1;
+      this.save();
+    }
+    return ok;
+  }
+  private async naTrezor(b: Box, how: string): Promise<boolean | 'hotovo'> {
     this.me.face(b.x + (b.w - 1) / 2, b.z + (b.d - 1) / 2);
     if (how === 'svicka') return (await umim.svicka(this, b), 'hotovo');
     if (how === 'kopat') return umim.vykopat(this);
@@ -2726,13 +2735,14 @@ export class Game {
     }
     if (how === 'vrtat') {
       // diamant projde vším: jistota za cenu korunky a rámusu
-      if (!spend([S.inv], 'vrtak', 1)) return false;
+      if (!has(S.inv, 'vrtak')) return false;
       this.lock = true;
       this.me.play('search');
       audio.sfx('svar');
       await this.ui.busy(2200, 'Trezor');
       this.lock = false;
       this.me.play('idle');
+      if (!spend([S.inv], 'vrtak', 1)) return false;
       this.pass(20);
       cvic('mec', 40, 'trezor');
       this.calm(-8, 'Vrtání', 'gears');

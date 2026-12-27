@@ -11,6 +11,7 @@ import { pripravTvar, tvarPana } from '../ui/panfoto';
 import { panHlas } from '../ui/panhlas';
 import type { Hra } from './base';
 import { bezHrace, drzi, klidPana, Konec, pamet, tahNoci, veta, vrat, vyberTah } from './pani';
+import { domov } from './svet';
 import { bohatstvi, cenaKlidu, jeMaly, stoji } from './obrana';
 import { doma } from './daleko';
 import { nocT } from './tma';
@@ -498,7 +499,7 @@ export function zpetOkno(G: Hra, k: string, id?: string, sama = false): boolean 
   if (!x) return false;
   const lidi = G.c.crew.filter(q => !q.vyp && (q.zran || 0) <= S.t).length + S.parta.length,
     dni = Math.max(1, x.do - nocT()),
-    vratit = () => vrat(k, x, m => G.zpet(m)),
+    vratit = () => vrat(k, x, G),
     cl = x.typ === 'clovek';
   x.rek = 1;
   G.spust(
@@ -515,7 +516,15 @@ export function zpetOkno(G: Hra, k: string, id?: string, sama = false): boolean 
             'Zaplatit výkupné',
             'coin',
             100,
-            { t: cl ? 'Ráno stojí u dveří. Dvě hodiny je ticho.' : 'Složili to u vrat. I s účtenkou.', nal: cl ? 1 : 0, fce: vratit },
+            {
+              t: cl
+                ? 'Ráno stojí u dveří. Dvě hodiny je ticho.'
+                : S.city === domov()
+                  ? 'Složili to u vrat. I s účtenkou.'
+                  : 'Odvezou to k tobě domů. I s účtenkou.',
+              nal: cl ? 1 : 0,
+              fce: vratit
+            },
             undefined,
             { rub: vykupne(x.typ) }
           ),

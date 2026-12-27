@@ -270,7 +270,7 @@ for (const jak of ['drží', 'pryč', 'zemřel', 'vrátil se']) {
   over(!!P.kdoDrzi(q.id) === je && zpetOkno(G, 'sever', q.id) === je && !!okno === je, `výkupné, ${jak}: okno ${!!okno}`);
   S.t += 20 * 1440;
   const N: string[] = [];
-  P.denVraceni(N, null);
+  P.denVraceni(N, G, false);
   over(je ? /zpátky doma/.test(N.join()) && !q.vyp : !N.length, `výkupné, ${jak}: ráno ${N}`);
 }
 {

@@ -29,7 +29,8 @@ import {
   kusy,
   spend,
   volne,
-  svoje
+  svoje,
+  type St
 } from '../core/state';
 import { palivoV, cestaV, mrazMotoru, nemocV, trhZavren } from './vliv';
 import { mrazM } from '../data/podnebi';
@@ -68,8 +69,10 @@ import {
   depo,
   klicTrati,
   usek,
-  podilU
+  podilU,
+  zKterych
 } from './koleje';
+import { volniTu } from './parta';
 import { zapis } from './denik';
 import type { Hra } from './base';
 import { cestujici, jeZast, naUseku, opravenaZ, stavi } from './zastavky';
@@ -413,12 +416,11 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
     const treba = um('rizVlak') ? 1 : d.lidi || 1,
       C = S.cities[kam];
     // co vyjede s lidmi z města, to v cíli stojí, dokud tam nikdo další není
-    if (!jeSpoj(auto) && !jeZast(kam)) zpet = Math.max(0, treba - lidi - (C?.crew.length || 0) - (C?.lidi || 0));
+    if (!jeSpoj(auto) && !jeZast(kam)) zpet = Math.max(0, treba - lidi - volniTu(C) - (C?.lidi || 0));
     // ve vlaku se počítají lidi z města, u kterého stojí
     const zde = naVlaku() ? S.cities[od] : G.c;
     // na zastávku dojela celá osádka, tak s ní i odjede
-    if (!jeZast(od) && lidi + (zde?.crew.length || 0) + (zde?.lidi || 0) < treba)
-      ne ||= treba === 2 ? 'Chce to topiče, tedy dva lidi' : 'Vlak chce tři lidi';
+    if (!jeZast(od) && lidi + volniTu(zde) + (zde?.lidi || 0) < treba) ne ||= treba === 2 ? 'Chce to topiče, tedy dva lidi' : 'Vlak chce tři lidi';
     if (st === 'snih' && !auto!.up.includes('pluh')) v *= krat(d.snih, 'sníh');
     if (stupen(auto!.up, 'stroj')) v *= krat(rychlU(auto!.up), 'lepší stroj');
     if (strojuNavic(auto)) v *= krat(rychlV(auto), 'víc lokomotiv');
@@ -473,8 +475,8 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
   const tajga = S.rod === 'vsibir' && K.some(k => k.id === 'vsibir') ? 0.4 : 1,
     jidlo = Math.ceil(den * 2 * lidi * (1 + mod('eat') / 100) * (um('varCesta') ? 0.5 : 1) * (poRuce('udice') ? 0.8 : 1) * tajga - 0.35),
     porce = [...S.inv, ...S.store, ...(auto && auto.nak !== S.store ? auto.nak : [])].filter(s => it(s).food),
-    // co si hráč zamkl, na to cesta nesáhne
-    mam = porce.filter(s => !jeZam(s)).reduce((a, s) => a + s.n, 0),
+    // co si hráč zamkl, na to cesta nesáhne; co sežere spřežení, to už nikdo nesní
+    mam = porce.filter(s => !jeZam(s)).reduce((a, s) => a + s.n, 0) - krmeni(pal, porce),
     zamc = porce.filter(jeZam).reduce((a, s) => a + s.n, 0);
   // zima: nejhorší konec, noc a vítr, proti tomu oblečení a auto
   const m0 = Math.min(mrazM(od)[o], mrazM(kam)[o]) - (den > 0.6 ? 7 : 3) - (o === 0 && hacek('mraz') ? 8 : 0) - tuzsi(),
@@ -687,6 +689,18 @@ const cimZMesta = (kam?: string): (Auto | null)[] => [
   ...(jezdiVlaky(S.city) && stavi(S.city) && (!kam || poKolejich(S.city, kam)) ? [SPOJ()] : []),
   ...autaTu().filter(a => !a.trasa)
 ];
+/** Kolik porcí z `porce` padne na krmení tažných zvířat. Krmí se ve stejném pořadí, v jakém se pak palivo doopravdy bere. */
+function krmeni(pal: Cesta['pal'], porce: St[]): number {
+  if (!pal || !it(pal[0]).food) return 0;
+  let n = Math.min(pal[1], pal[2]),
+    o = 0;
+  for (const l of new Set(zKterych())) {
+    const m = Math.min(n, volne(l, pal[0]));
+    n -= m;
+    if (m > 0 && l.some(s => s.i === pal[0] && !jeZam(s) && porce.includes(s))) o += m;
+  }
+  return o;
+}
 /** Co s tělem udělá cesta: jídlo, zima, únava. Vrátí, kolik by ubylo zdraví a kolik z toho vezme hlad a kolik mráz. */
 export function dopad(c: Cesta): { hp: number; hlad: number; mraz: number; food: number; warm: number; nrg: number } {
   const chyb = c.jidlo ? clamp(1 - c.mam / c.jidlo, 0, 1) : 0,

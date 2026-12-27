@@ -4,6 +4,7 @@ import { AUT } from '../data/auta';
 import { autaTu, kapacita, naplneno, poRuce, smena } from './obchod';
 import { cim, jeSpoj, planCesty } from './doprava';
 import { jizdne, trate } from './koleje';
+import { volniTu } from './parta';
 import { cestaV } from './vliv';
 
 export interface Kudy {
@@ -41,7 +42,7 @@ export const klicCest = () =>
     // vánice zavírá silnice
     S.van && S.t >= S.van.od && S.t < S.van.do ? S.van.kr : '',
     // vlak chce lidi i z města
-    (S.cities[S.city]?.crew.length || 0) + (S.cities[S.city]?.lidi || 0),
+    volniTu(S.cities[S.city]) + (S.cities[S.city]?.lidi || 0),
     S.vlak ? 1 : 0,
     ...autaTu().map(
       a =>

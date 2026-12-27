@@ -473,6 +473,7 @@ export interface Cidlo {
   /** rampa: kdy naposled vystřelila */ den?: number;
   /** kdy má běžet; bez něj pořád */ kdy?: Rizeni;
   /** proud dostane: 1 první, −1 až co zbude */ pt?: 1 | -1;
+  /** ústav: pro který výzkum je rozdělaná dávka */ vy?: string;
   /** kolikátý postavený: podle toho se pozná, co přibylo od zadání úkolu */ nv?: number;
 }
 /** Hala v ovládnutém vchodě: která stavba, který recept, kolik pater. */ export interface Hala {
@@ -629,6 +630,8 @@ export interface VzalS {
   cs: string;
   /** do které noci to nejdéle drží, pak se to vrátí samo */ do: number;
   m?: Mach;
+  /** ve kterém městě stroj stál */ kde?: string;
+  /** zaplacený nebo vybojovaný na dálku: čeká, až bude hráč doma */ zpet?: 1;
   /** už se o tom mluvilo */ rek?: 1;
 }
 /** Co si pán kraje o hráči pamatuje a co chystá. */
@@ -1343,6 +1346,8 @@ export const val = (s: St) => it(s).val * (1 + (s.q || 0) * 0.55) * (s.jm ? 4 : 
 /** Je to tentýž kus výbavy? U surovin stačí druh. */
 export const stejnyKus = (a: St, b: St) =>
   a.i === b.i &&
+  // v ešusu záleží na tom, co je uvnitř
+  coJeTo(a) === coJeTo(b) &&
   (!ITEMS[a.i].slot ||
     ((a.q || 0) === (b.q || 0) &&
       (a.o || 0) === (b.o || 0) &&

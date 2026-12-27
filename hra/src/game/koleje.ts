@@ -1,5 +1,6 @@
 // Koleje: síť úseků, co stojí oprava a kdo s ní pomůže, osobní vlaky po hotové trati a kde který vlak právě je.
 // Opravený úsek zůstane opravený navždy: nikdo na něm nepřepadá, vlaky po něm jezdí samy a sveze se po něm i hráč.
+import { volniTu } from './parta';
 import { S, dayN, stat, volne, it, cityS, prizen, um, clamp, spend, St } from '../core/state';
 import { mn } from '../core/rod';
 import { hash } from '../core/rng';
@@ -194,10 +195,11 @@ export function cenaUseku(a: string, b: string): CenaUseku {
     ]
   };
 }
+/** Odkud se bere materiál na cestu, v tomhle pořadí: sklad, batoh, auta. */
+export const zKterych = (): St[][] => [S.store, S.inv, ...autaTu().map(a => a.nak)];
 /** Čím z ruky do ruky: sklad, batoh, auta. */
 export function zMist(i: string, n: number) {
-  const L: St[][] = [S.store, S.inv, ...autaTu().map(a => a.nak)];
-  for (const l of L) {
+  for (const l of zKterych()) {
     if (n <= 0) return;
     const m = Math.min(n, volne(l, i));
     if (m > 0) {
@@ -228,7 +230,7 @@ export const chybiNa = (a: string, b: string): [string, number][] =>
     .co.map(([i, n]) => [i, n - naTrat(i)] as [string, number])
     .filter(q => q[1] > 0);
 /** Kolik lidí jde na trať poslat z místa, kde hráč stojí: parta, lidé doma nebo ze svítícího města na konci úseku. */
-export const cetaLidi = (a: string, b: string) => cityS().crew.length + pomocnici(a, b).reduce((q, p) => q + p.lidi, 0);
+export const cetaLidi = (a: string, b: string) => volniTu(cityS()) + pomocnici(a, b).reduce((q, p) => q + p.lidi, 0);
 /** Pošle na úsek četu. Jde to jen tam, kde je koho poslat; jinak si ho hráč spraví cestou. */
 export function opravUsek(a: string, b: string): string {
   const k = klic(a, b);

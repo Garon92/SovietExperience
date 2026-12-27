@@ -18,6 +18,8 @@ import { cenaKlidu, dvorekZdalky, jeMaly, kolik, odhad, ubrani } from '../../src
 import { cenaSefa, cenaTrafa, sefPadl } from '../../src/game/moc';
 import { SPD } from '../../src/game/units';
 import { R } from '../../src/core/rng';
+/** Dvůr, na který se stroj vždycky vejde. */
+const DVUR = { zpet: () => true, yard: { rec: () => undefined } };
 
 SPD.sim = true;
 let zle = 0,
@@ -340,7 +342,7 @@ for (const dif of [0, 1, 2])
         }
         rano();
         T.denTmy([]);
-        P.denVraceni([], () => true);
+        P.denVraceni([], DVUR as any, true);
         // každý den se něco vyrobí a spraví, jako u živého hráče
         for (const m of c.yard!.m) if (m.hp <= 0 && R.ch(0.5)) m.hp = 60;
         for (const m of c.yard!.m) if (m.k === 'kulomet') m.am = 400;
@@ -355,7 +357,7 @@ for (const dif of [0, 1, 2])
       }
       druhu.push(new Set(L).size / Math.max(1, L.length));
       // koho a co odvedli, to je po týdnu zpátky
-      for (let i = 0; i < 9; i++) (rano(), P.denVraceni([], () => true));
+      for (let i = 0; i < 9; i++) (rano(), P.denVraceni([], DVUR as any, true));
       tvrd(!Object.values(S.pani || {}).some(x => x.ma?.length), 'někdo se nevrátil');
       tvrd(!c.crew.some(q => q.vyp === 'pan'), 'člověk zůstal pryč');
       tvrd(dayN() > 40 && has(S.store, 'tusonka') > 0, `${k.id}: po čtyřiceti dnech doma není co jíst`);
@@ -420,7 +422,7 @@ console.log(`  různých tahů mezi ${vsech} nájezdy: opakovaný jich bylo ${op
   P.vzalCloveka('sever', S.cities[d].crew.at(-1)!);
   tvrd(S.cities[d].crew.at(-1)!.vyp === 'pan', 'odvedený je pořád doma');
   sefPadl(G, 'sever');
-  P.denVraceni([], () => true);
+  P.denVraceni([], DVUR as any, true);
   tvrd(!S.cities[d].crew.at(-1)!.vyp, 'pán padl a člověk se nevrátil');
   let klid = true;
   for (let i = 0; i < 60; i++) {

@@ -11,7 +11,30 @@ import type { Unit } from './units';
 import type { Box, Door } from '../world/level';
 import { E_WALL } from '../world/level';
 import { obytny, jeByty } from '../world/domy';
-import { S, St, Past, add, mk, has, spend, it, mod, um, povol, cesta, stranka, clamp, stat, dnes, pouzij, maxHp, maJm, storm } from '../core/state';
+import {
+  S,
+  St,
+  Past,
+  add,
+  mk,
+  has,
+  dost,
+  spend,
+  zaplat,
+  it,
+  mod,
+  um,
+  povol,
+  cesta,
+  stranka,
+  clamp,
+  stat,
+  dnes,
+  pouzij,
+  maxHp,
+  maJm,
+  storm
+} from '../core/state';
 import { FOES } from '../data/rules';
 import { ITEMS } from '../data/items';
 import { LOOT } from '../data/items';
@@ -460,9 +483,11 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
     G.tmaVeVchode();
   } else if (id === 'vytah') {
     if (!h.vytah) {
-      if (!povol('elektrikar') && !spend([S.inv, S.store], 'soucastky', 2)) return;
+      const C: [string, number][] = povol('elektrikar') ? [] : [['soucastky', 2]];
+      if (!dost([S.inv, S.store], C)) return;
       audio.sfx('build');
-      if (!(await prace(G, 1700, 'Výtah', 'attack', 25))) return;
+      // díly se vezmou až hotovou prací: přerušená nic nestojí
+      if (!(await prace(G, 1700, 'Výtah', 'attack', 25)) || !zaplat([S.inv, S.store], C)) return;
       h.vytah = 1;
       audio.sfx('pojistky');
       cvic('mec', 52, 'vytah');

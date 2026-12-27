@@ -6,7 +6,7 @@ import { R } from '../core/rng';
 import { KONTEJNER } from '../data/vyroba';
 import { sezona } from '../world/sezona';
 import { ITEMS } from '../data/items';
-import { pridejDavky, cil } from './vyzkum';
+import { cil, davek, dohotov, hotovoD, pridejDavky } from './vyzkum';
 import { maDomov, domov, postav } from './svet';
 import { cisloObd } from './obdobi';
 import { Yard, kybl } from './yard';
@@ -126,7 +126,9 @@ let mereno = 0;
 function jakJede(G: Hra, id: string, doslo: Set<string>, plno: Set<string>): Tok | null {
   const c = S.cities[id],
     P = PAM.get(c) || PAM.set(c, new Map()).get(c)!,
-    k = [cisloObd(), [...doslo].sort(), [...plno].sort()].join('|');
+    // ústav jede podle toho, co se zkoumá: jaké výkresy to chce a jak dlouho trvá dávka
+    u = c.yard?.m.some(m => m.k === 'ustav' && m.hp > 0) ? cil() : null,
+    k = [cisloObd(), [...doslo].sort(), [...plno].sort(), ...(u === null ? [] : [u ? u.b + u.t : '-'])].join('|');
   let q = P.get(k);
   if (!q && c.tokK === k) P.set(k, (q = { s: c.tok || {}, m: c.tokM || {}, v: c.tokV || 0 }));
   if (!q) {
@@ -158,15 +160,21 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void) {
     doslo = new Set(d0.split(',').filter(i => ITEMS[i] && ma(i) < 2)),
     plnoJe = () => new Set(Object.keys(c.lim || {}).filter(i => ITEMS[i] && ma(i) >= limV(c, i)!)),
     cele = (x: number) => Math.floor(x + R());
-  let zb = MIN_DEN;
-  for (let n = 0; n < 8 && zb > 0.01; n++) {
+  let zb = MIN_DEN,
+    vyz = 0;
+  dohotov();
+  for (let n = 0; n < 8 + vyz && zb > 0.01; n++) {
     const plno = plnoJe();
     for (const i of dnes) if (limV(c, i) != null && !doslo.has(i)) plno.add(i);
     const q = jakJede(G, id, doslo, plno);
     if (!q) break;
     let t = zb,
       kdo = '';
-    if (n < 7)
+    // dokončený výzkum uprostřed dne: dál se jede podle toho, co je na řadě po něm
+    const u = q.v > 0 ? cil() : undefined,
+      hotov = u ? Math.max(0, davek(u) - hotovoD(u)) / q.v : Infinity;
+    if (hotov < t && vyz < 12) ((t = hotov), vyz++);
+    if (n < 7 + vyz)
       for (const [i, v] of Object.entries(q.s)) {
         const l = limV(c, i),
           x = v < -0.02 && !doslo.has(i) ? ma(i) / -v : v > 0.02 && l != null && !plno.has(i) ? (l - ma(i)) / v : Infinity;
@@ -192,7 +200,7 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void) {
       const x = ITEMS[i] ? cele(v * t) : 0;
       if (x > 0) c.yard!.made[i] = (c.yard!.made[i] || 0) + x;
     }
-    if (q.v && cil()) pridejDavky(q.v * t);
+    if (u) pridejDavky(t === hotov ? davek(u) - hotovoD(u) : q.v * t);
     if (kdo) {
       dnes.add(kdo);
       if (q.s[kdo] < 0) doslo.add(kdo);

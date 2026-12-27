@@ -27,6 +27,8 @@ export const naUroven = (l: number) => 50 + l * l * 35;
 /** Stojí na nohou a není pryč. `zran` je čas, do kdy leží, ne ano a ne. */
 export const lezi = (q: Crew) => (q.zran || 0) > S.t;
 export const zdravy = (q: Crew) => !lezi(q) && !q.vyp;
+/** Kolik parťáků je ve městě doopravdy k ruce: kdo je na výpravě, v zajetí nebo leží, ten vlaku ani trati nepomůže. */
+export const volniTu = (c?: { crew: Crew[] }) => (c?.crew || []).filter(zdravy).length;
 /** Kolik má životů a kolik jich může mít. Kdo stojí ve světě, toho zná svět, ostatní jejich karta. */
 export function stavZdravi(G: Game, q: Crew): [number, number] {
   const u = G.druzi.find(x => x.crew === q),

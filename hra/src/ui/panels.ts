@@ -14,6 +14,7 @@ import { pis, volby } from '../core/volby';
 import { smena } from '../game/obchod';
 import { jedlici, proLidi } from '../game/domov';
 import { LOZ_CS } from '../data/vyroba';
+import { dohotov } from '../game/vyzkum';
 import { novinyHtml } from './noviny';
 import { srovnej } from '../game/noviny';
 import { kmM } from '../game/doprava';
@@ -467,6 +468,7 @@ export class Panels {
         if (id) S.perks[id] = (S.perks[id] || 0) + 1;
         S.pts--;
         S.pick = undefined;
+        dohotov();
         S.hp = Math.min(maxHp(), S.hp + 10);
         audio.sfx('level_up');
         this.close();

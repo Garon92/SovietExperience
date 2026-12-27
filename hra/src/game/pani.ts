@@ -7,6 +7,7 @@ import { TAHY, Tah } from '../data/najezdy';
 import { Kdy, PAN0, PANI, PanD, UCI } from '../data/pani';
 import { SEFOVE } from '../data/nepratele';
 import { STAVBY, Stavba } from '../data/vyroba';
+import { vRozebranem, type Yard } from './yard';
 import { najezdV } from './vliv';
 import { Dvorek, ZBYLO, ZBYLO0, jeMaly, palba, pohromade, prodC, silaNajezdu, skoda, spotreba, stoji } from './obrana';
 import { cisla } from './moc';
@@ -216,21 +217,33 @@ export function drzi(k: string): VzalS[] {
   if (!P?.ma?.length) return [];
   const L = P.ma.filter(x => x.typ !== 'clovek' || zajatec(x.id));
   if (L.length < P.ma.length) P.ma = L;
-  return L;
+  // co už je zaplacené a jen čeká na hráče, to pán nedrží
+  return L.filter(x => !x.zpet);
 }
 /** Kdo z pánů zrovna něco nebo někoho drží. */
 export const kdoDrzi = (id?: string) => Object.keys(S.pani || {}).find(k => drzi(k).some(x => !id || x.id === id));
 export function vzalStroj(k: string, m: Mach, cs: string) {
-  (pamet(k).ma ||= []).push({ typ: 'stroj', id: String(m.id), cs, do: nocT() + DRZI, m });
+  (pamet(k).ma ||= []).push({ typ: 'stroj', id: String(m.id), cs, do: nocT() + DRZI, m, kde: domov() });
 }
 export function vzalCloveka(k: string, q: Crew) {
   q.vyp = 'pan';
   (pamet(k).ma ||= []).push({ typ: 'clovek', id: q.id, cs: q.name, do: nocT() + DRZI });
 }
-/** Vrátí, co pán držel. `stroj` ho postaví zpátky na dvůr; když nejde, je z něj materiál. Prázdné = nebylo koho vrátit. */
-export function vrat(k: string, x: VzalS, stroj: (m: Mach) => boolean): string {
+/** Dvůr, u kterého hráč stojí: umí stroj postavit zpátky a říct, co v něm bylo. */
+type Dvur0 = { zpet(m: Mach): boolean; yard: Pick<Yard, 'rec'> };
+/**
+ * Vrátí, co pán držel. Stroj se postaví zpátky na dvůr, u kterého hráč stojí; když je místo zabrané, je z něj materiál i s tím,
+ * co v něm bylo. Z cizího města stroj počká, až hráč přijede domů. Prázdné = nebylo koho vrátit.
+ */
+export function vrat(k: string, x: VzalS, G: Dvur0): string {
   const P = pamet(k),
-    c = S.cities[domov()];
+    d = domov(),
+    c = S.cities[d];
+  if (x.typ === 'stroj' && c && S.city !== d) {
+    x.zpet = 1;
+    x.do = nocT();
+    return `${x.cs}: čeká na tebe doma`;
+  }
   P.ma = (P.ma || []).filter(o => o !== x);
   if (x.typ === 'clovek') {
     const q = zajatec(x.id);
@@ -240,15 +253,22 @@ export function vrat(k: string, x: VzalS, stroj: (m: Mach) => boolean): string {
   }
   if (x.m && c) {
     x.m.hp = Math.max(1, x.m.hp);
-    if (stroj(x.m)) return `${x.cs}: zase stojí na svém místě`;
-    for (const [i, n] of STAVBY[x.m.k as Stavba]?.cost || []) add(c.id === S.city ? S.store : (c.sklad ||= []), mk(i, n));
+    // po stěhování už jeho místo není: souřadnice patří starému dvoru
+    if ((!x.kde || x.kde === d) && G.zpet(x.m)) return `${x.cs}: zase stojí na svém místě`;
+    for (const [i, n] of vRozebranem(x.m, G.yard.rec(x.m))) add(S.store, mk(i, n));
   }
   return `${x.cs}: vrátil se rozebraný, díly jsou ve skladu`;
 }
 /** Jednou denně: komu už doba vypršela, ten je zpátky. Stroj počká, až bude hráč doma a uvidí, kam patří. */
-export function denVraceni(N: string[], stroj: ((m: Mach) => boolean) | null) {
+export function denVraceni(N: string[], G: Dvur0, doma: boolean) {
   for (const k of Object.keys(S.pani || {}))
-    for (const x of [...drzi(k)]) if (nocT() >= x.do && (stroj || x.typ === 'clovek')) N.push(vrat(k, x, stroj || (() => false)));
+    for (const x of [...drzi(k), ...(S.pani![k].ma || []).filter(x => x.zpet)])
+      if (nocT() >= x.do && (doma || x.typ === 'clovek')) N.push(vrat(k, x, G));
+}
+/** Hráč přijel domů: co je vyřízené a čekalo na něj, to se vrátí hned. */
+export function vratCekajici(G: Dvur0): string[] {
+  if (S.city !== domov()) return [];
+  return Object.keys(S.pani || {}).flatMap(k => (S.pani![k].ma || []).filter(x => x.zpet).map(x => vrat(k, x, G)));
 }
 /** Pán padl nebo se dohodl: co a koho držel, to se ráno vrátí. */
 export function panSkoncil(k: string) {

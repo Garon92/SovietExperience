@@ -13,7 +13,7 @@ export function denNoci(G: Hra, N: string[], cestou = false) {
   if (jinde) zaNoci(N);
   denTmy(N);
   denPanu();
-  denVraceni(N, jinde ? null : m => G.zpet(m));
+  denVraceni(N, G, !jinde);
   if (!jinde && !G.rd) G.opravLampy();
 }
 /** Noc, kterou hráč prospal jinde nebo projel: dopočítá se a zprávy jdou na ráno. */

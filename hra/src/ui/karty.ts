@@ -145,6 +145,9 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void) {
   if (!vsichni.length) return;
   let kdo = new Set(vsichni.slice(0, 3).map(p => p.id)),
     z: Sazka = { id: 'nic' },
+    // která z nabídnutých věcí je vybraná: soupeřova a moje
+    vi = -1,
+    mi = 0,
     P: Spoluhrac[] = [],
     d: Partie | null = null,
     /** co je vidět na stole, i když kolo už skončilo */ obr: Partie | null = null,
@@ -219,10 +222,10 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void) {
         ? `<div><h4>${ic('coin')}Peníze</h4>${C.length ? C.map(x => `<button class="sa ${on(z.id === 'rub' && z.rub === x)}" data-rub="${x}">${x} ₽</button>`).join('') : `<em>${S.rub < 5 ? 'Nemáš na sázku.' : 'Nemá na sázku.'}</em>`}</div>
       <div><h4>${ic('crate')}Věc</h4>${
         V.length
-          ? V.map((s, i) => `<button class="sa ob ${on(z.id === 'vec' && z.jeho?.i === s.i)}" data-vec="${i}">${itm(s, 'k' + i)}</button>`).join('') +
+          ? V.map((s, i) => `<button class="sa ob ${on(z.id === 'vec' && i === vi)}" data-vec="${i}">${itm(s, 'k' + i)}</button>`).join('') +
             (z.id === 'vec'
               ? M.length
-                ? `<em>proti</em>${M.map((s, i) => `<button class="sa ob ${on(z.moje?.i === s.i && z.moje.n === s.n)}" data-moje="${i}">${itm(s, 'm' + i)}</button>`).join('')}`
+                ? `<em>proti</em>${M.map((s, i) => `<button class="sa ob ${on(i === mi)}" data-moje="${i}">${itm(s, 'm' + i)}</button>`).join('')}`
                 : '<em>Na to nemáš v batohu nic podobně cenného.</em>'
               : '')
           : '<em>Nic, co by stálo za řeč.</em>'
@@ -245,7 +248,8 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void) {
       else if (q.vec) {
         const s = V[+q.vec];
         z = { id: 'vec', jeho: s, moje: mojeVeci(s)[0] };
-      } else if (q.moje) z.moje = M[+q.moje];
+        ((vi = +q.vec), (mi = 0));
+      } else if (q.moje) ((mi = +q.moje), (z.moje = M[mi]));
       else if (q.j) z = { id: q.j as Sazka['id'] };
       predem();
     });

@@ -201,7 +201,7 @@ const strom = (n: number): VecV => ({
   f: () => (sila(10), cvic('mec', 10, 'stipani'), { dej: [['drevo', ma('pila') ? n + 1 : n]], xp: 3 })
 });
 /** Je poblíž někdo, s kým se dá mluvit nebo hrát? */
-const nekdo = (G: Hra) => G.c.crew.length > 0 || !!G.c.lidi || G.units.some(u => u.npc && u.st !== 'mrtvy' && u.dist(G.me) < 14);
+const nekdo = (G: Hra) => G.c.crew.some(q => !q.vyp) || !!G.c.lidi || G.units.some(u => u.npc && u.st !== 'mrtvy' && u.dist(G.me) < 14);
 const lavice = (cs: string): VecV => ({
   cs,
   ic: 'nrg',

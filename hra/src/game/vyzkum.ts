@@ -93,6 +93,10 @@ export function dokonci(u: Uzel) {
   }
   udalost.hotovo(u);
 }
+/** Výzkum mohl zlevnit, nebo se začal už skoro hotový: co má dávek dost, je hotové hned. */
+export function dohotov() {
+  for (let n = 0, u = cil(); u && !kopie && hotovoD(u) > 0 && hotovoD(u) >= davek(u) - 1e-6 && n < 40; n++, u = cil()) dokonci(u);
+}
 /** Ústav dokončil n dávek. */
 export function pridejDavky(n: number) {
   const u = cil();

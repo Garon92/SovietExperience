@@ -47,7 +47,7 @@ import { vyber, povest } from './rezie';
 import { vUkolech, diky } from './ukoly';
 import { snezEsus } from './hrnec';
 import { podobaParty } from './podoba';
-import { druzinaSem, kamNovy } from './parta';
+import { druzinaSem, kamNovy, zdravy } from './parta';
 import type { Clovek, Cislo } from '../core/state';
 import { RYS } from '../data/lide';
 import type { Box, P2 } from '../world/level';
@@ -1122,18 +1122,26 @@ export class Hra extends Dvur {
       l = this.c.stations[id] || 0,
       c = this.cenaStanice(id);
     if (!c || !this.can(c) || !this.isHome() || (l && !tady(this, id))) return false;
-    // nejdřív místo, potom teprve platit
-    if (!l && !this.placeStation(id)) {
+    // nejdřív místo, potom práce a platí se až hotové: kdo hru zavře uprostřed, má pořád všechen materiál
+    const F = this.floor,
+      misto = l ? () => {} : this.mistoStanice(id);
+    if (!misto) {
       this.ui.toast('Není ji kam dát. Rozeber nějaký nábytek', 'hammer', -1);
       return false;
     }
-    this.pay(c);
     this.lock = true;
     this.me.play('search');
     audio.sfx('build');
     await this.ui.busy(1500, st.cs);
     this.lock = false;
     this.me.play('idle');
+    // dvůr mezitím běžel a mohl si materiál vzít
+    if (this.floor !== F || (this.c.stations[id] || 0) !== l || !this.pay(c)) {
+      if (!l && this.floor === F) this.rebuild();
+      this.ui.toast('Materiál mezitím došel', 'hammer', -1);
+      return false;
+    }
+    misto();
     this.pass(60 + l * 60);
     this.c.stations[id] = l + 1;
     stat('postaveno');
@@ -1151,33 +1159,39 @@ export class Hra extends Dvur {
     const F = this.floor;
     return !!F && F.flats.some(q => this.c.own.includes(fk(F.b.id, F.sec, F.f, q.n)));
   }
-  /** Najde stanici místo: nejdřív v bytě, kde hráč stojí, pak ve vedlejším na stejném patře. */
+  /** Postaví stanici na místo, které jí našel. */
   placeStation(id: string): boolean {
+    const f = this.mistoStanice(id);
+    f?.();
+    return !!f;
+  }
+  /** Najde stanici místo: nejdřív v bytě, kde hráč stojí, pak ve vedlejším na stejném patře. Zapíše ho, až se zavolá, co vrátila. */
+  mistoStanice(id: string): (() => void) | null {
     const F = this.floor!,
       prop = STATIONS.find(s => s.id === id)!.prop,
       tu = this.room()?.flat,
       z = this.zaklad(id);
-    if (z) {
-      const L = (this.c.puts[z.k] ||= F.puts.filter(q => F.rooms[q.room].flat === F.rooms[z.p.room].flat).map(q => ({ ...q }))),
-        i = L.findIndex(q => q.k === z.p.k && Math.abs(q.x - z.p.x) < 0.1 && Math.abs(q.z - z.p.z) < 0.1);
-      // stanice je v seznamu nábytku vždycky ta poslední svého druhu
-      if (i >= 0) L.push(...L.splice(i, 1));
-      (this.c.stan ||= {})[id] = z.k;
-      return true;
-    }
+    if (z)
+      return () => {
+        const L = (this.c.puts[z.k] ||= F.puts.filter(q => F.rooms[q.room].flat === F.rooms[z.p.room].flat).map(q => ({ ...q }))),
+          i = L.findIndex(q => q.k === z.p.k && Math.abs(q.x - z.p.x) < 0.1 && Math.abs(q.z - z.p.z) < 0.1);
+        // stanice je v seznamu nábytku vždycky ta poslední svého druhu
+        if (i >= 0) L.push(...L.splice(i, 1));
+        (this.c.stan ||= {})[id] = z.k;
+      };
     const rs = F.rooms
       .filter(r => this.c.own.includes(fk(F.b.id, F.sec, F.f, r.flat)) && r.type !== 'koupelna' && r.type !== 'schody')
       .sort((a, b) => +(b.flat === tu) - +(a.flat === tu) || b.cells.length - a.cells.length);
     for (const r of rs) {
       const p = F.place(r, prop as any, { walls: 'NW', on: true }) || F.place(r, prop as any, { on: true });
-      if (p) {
-        const k = fk(F.b.id, F.sec, F.f, r.flat);
-        (this.c.puts[k] ||= F.puts.filter(q => F.rooms[q.room].flat === r.flat && q !== p).map(q => ({ ...q }))).push({ ...p });
-        (this.c.stan ||= {})[id] = k;
-        return true;
-      }
+      if (p)
+        return () => {
+          const k = fk(F.b.id, F.sec, F.f, r.flat);
+          (this.c.puts[k] ||= F.puts.filter(q => F.rooms[q.room].flat === r.flat && q !== p).map(q => ({ ...q }))).push({ ...p });
+          (this.c.stan ||= {})[id] = k;
+        };
     }
-    return false;
+    return null;
   }
   /** Přenese stanici z bytu, kde stojí, do toho, kde je hráč. */
   async premisti(id: string) {
@@ -1307,13 +1321,18 @@ export class Hra extends Dvur {
       k = fk(F.b.id, F.sec, F.f, n),
       c = this.flatCost();
     if (this.canSettle(F.b.id, F.sec, F.f, n) !== 'ok' || !this.can(c)) return false;
-    this.pay(c);
     this.lock = true;
     this.me.play('search');
     audio.sfx('build');
     await this.ui.busy(2000, 'Svítím');
     this.lock = false;
     this.me.play('idle');
+    // platí se až ve chvíli, kdy se rozsvítí: zavřená hra uprostřed nic nevezme
+    if (this.floor !== F || this.canSettle(F.b.id, F.sec, F.f, n) !== 'ok') return false;
+    if (!this.pay(c)) {
+      this.ui.toast('Materiál mezitím došel', 'hammer', -1);
+      return false;
+    }
     this.pass(90);
     this.c.base = { b: F.b.id, sec: F.sec, floor: F.f, flat: n };
     this.c.own.push(k);
@@ -1902,6 +1921,8 @@ export class Hra extends Dvur {
     if (d) o.push(d);
     if (!c.crew.length) return o;
     for (const q of c.crew) {
+      // kdo je na cestě nebo leží, ten doma nic neudělal
+      if (!zdravy(q)) continue;
       const n = Math.floor((h / 3) * (q.job === 'hleda' ? 1 + q.lvl * 0.4 : 0.5) * this.power() + R());
       if (n > 0) {
         const i = R.pick(['prkna', 'soucastky', 'drat', 'latka', 'voda', 'chleb', 'cihly', 'zarovka']);

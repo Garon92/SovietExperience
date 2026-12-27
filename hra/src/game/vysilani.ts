@@ -146,7 +146,7 @@ export function volby(kde: Odkud, kz = pasky()[0] || ''): Volba[] {
       cs: 'Hledám šikovné ruce',
       ic: 'hammer',
       co: `do ${VYS.ruce} dnů někdo zaklepe a zůstane`,
-      ne: !c ? 'nemáš je kam pozvat' : (S.vys?.ruce || 0) > dayN() ? 'někdo už je na cestě' : volnoJmen() ? undefined : 'víc pomocníků neuživíš',
+      ne: !c ? 'nemáš je kam pozvat' : S.vys?.ruce ? 'někdo už je na cestě' : volnoJmen() ? undefined : 'víc pomocníků neuživíš',
       ja: [tady, 'Hledám někoho, kdo umí vzít za kladivo.', 'Postel a polévka čekají.']
     },
     {
@@ -359,7 +359,7 @@ export function bezi(): { ic: string; cs: string; za: string }[] {
   if ((V.lide || 0) > d) o.push({ ic: 'people', cs: 'lidé jsou na cestě', za: dny(V.lide! - d) });
   if ((V.trh || 0) >= d) o.push({ ic: 'trade', cs: 'kupci u dveří', za: dny(Math.min(VYS.kupci, V.trh! - d + 1)) });
   if (varovano()) o.push({ ic: 'bulb', cs: 'města hlídají', za: mn(V.tma! - nocT() + 1, 'noc', 'noci', 'nocí') });
-  if ((V.ruce || 0) > d) o.push({ ic: 'hammer', cs: 'někdo jde k tobě', za: dny(V.ruce! - d) });
+  if (V.ruce) o.push({ ic: 'hammer', cs: 'někdo jde k tobě', za: dny(Math.max(1, V.ruce - d)) });
   return o;
 }
 /** Ráno: koho včerejší slovo přivedlo. */

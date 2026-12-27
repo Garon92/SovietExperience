@@ -617,6 +617,7 @@ function nahodPop(ui: Ui, p: { x: number; z: number }) {
     await ui.busy(1800, 'Měním pojistky');
     G.lock = false;
     G.me.play('idle');
+    if (!M.mamNa(C)) return ui.toast('Materiál mezitím došel', 'x', -1);
     M.vezmi(C);
     G.pass(30);
     void vratScena(G);

@@ -8,6 +8,7 @@ import {
   STAVBY,
   Stavba,
   Rec,
+  UZEL,
   V,
   GAP,
   DRAT,
@@ -48,7 +49,7 @@ import { naKolejich } from '../world/trat-mesta';
 import { sezona } from '../world/sezona';
 import type { Estate } from '../world/estate';
 import type { P2 } from '../world/level';
-import { barvy, cil, pridejDavky, silaN } from './vyzkum';
+import { barvy, cil, dohotov, pridejDavky, silaN } from './vyzkum';
 import { Hodnoty, bezi, rozsvit, trida } from './rizeni';
 export const DIR: P2[] = [
   [0, -1],
@@ -221,6 +222,25 @@ interface Rt {
   /** sousedé, kteří si vezmou vedlejší produkt */ bo?: Mach[];
   /** kombajn: pole, která obslouží; pole: kombajn, který k němu jezdí */ pol?: Mach[];
   kom?: Mach;
+}
+/** Co všechno zbude z rozebraného stroje: jeho cena, stupně, moduly, přestavby i to, co v něm leželo. `r` = na co je nastavený. */
+export function vRozebranem(o: Mach, r?: Rec): [string, number][] {
+  const L: [string, number][] = cenaStroje(o.k as Stavba).map(c => [c[0], c[1]]);
+  for (let l = 1; l <= (o.lv || 0); l++) for (const c of STUPNE[l].cena) L.push([c[0], c[1]]);
+  for (const q of [o.in, o.bed || {}]) for (const [i, n] of Object.entries(q || {})) if (n > 0) L.push([i, Math.floor(n)]);
+  for (const i of o.mo || []) L.push([i, 1]);
+  for (let n = VOZY.zaklad; n < (o.voz || 0); n++) for (const c of VOZY.cena) L.push([c[0], c[1]]);
+  if (o.out > 0 && r?.out) L.push([r.out, o.out]);
+  // rozdělaná várka i dávka výkresů se vrátí celá
+  if (o.p > 0 && r?.out) for (const [i, n] of r.in) L.push([i, n]);
+  if (o.p > 0 && o.vy && UZEL[o.vy]) for (const i of barvy(UZEL[o.vy])) L.push([i, 1]);
+  if (o.f && o.out > 0) L.push([o.f, o.out]);
+  if (o.am) L.push(['naboje9', Math.floor(o.am / 6)]);
+  if (o.ob && r?.b) L.push([r.b[0], o.ob]);
+  if (r?.z) L.push(...r.z);
+  for (const [i, n] of o.pri || []) L.push([i, n]);
+  for (const p of PRESTAVBY) if (o.pr?.[p.id]) L.push([p.i, o.pr[p.id]!]);
+  return L.filter(q => q[1] > 0);
 }
 export class Yard {
   y: YardS;
@@ -583,25 +603,11 @@ export class Yard {
       this.y.b = this.y.b.filter(b => !all.includes(b));
     } else {
       if (!this.y.m.includes(o)) return null;
-      for (const c of cenaStroje(o.k as any)) back.push([c[0], c[1]]);
-      for (let l = 1; l <= (o.lv || 0); l++) for (const c of STUPNE[l].cena) back.push([c[0], c[1]]);
-      for (const L of [o.in, o.bed || {}]) for (const [i, n] of Object.entries(L)) if (n > 0) back.push([i, Math.floor(n)]);
-      for (const i of o.mo || []) back.push([i, 1]);
-      for (let n = VOZY.zaklad; n < (o.voz || 0); n++) for (const c of VOZY.cena) back.push([c[0], c[1]]);
+      back.push(...vRozebranem(o, this.rec(o)));
       for (const v of this.rt.get(o)?.vz || []) {
         if (v.n) back.push([v.i, v.n]);
         if (v.zn) back.push([v.zi, v.zn]);
       }
-      const r = this.rec(o);
-      if (o.out > 0 && r?.out) back.push([r.out, o.out]);
-      // rozdělaná várka se vrátí celá
-      if (o.p > 0 && r?.out) for (const [i, n] of r.in) back.push([i, n]);
-      if (o.f && o.out > 0) back.push([o.f, o.out]);
-      if (o.am) back.push(['naboje9', Math.floor(o.am / 6)]);
-      if (o.ob && r?.b) back.push([r.b[0], o.ob]);
-      if (r?.z) back.push(...r.z);
-      for (const [i, n] of o.pri || []) back.push([i, n]);
-      for (const p of PRESTAVBY) if (o.pr?.[p.id]) back.push([p.i, o.pr[p.id]!]);
       this.y.m = this.y.m.filter(m => m !== o);
       this.rt.delete(o);
     }
@@ -2017,9 +2023,19 @@ export class Yard {
         r.cool = 0.3;
         break;
       }
+    // co po zlevnění stojí míň, než už je hotovo, to je hotové: další výkres to nechce
+    if (m.p <= 0) dohotov();
     const u = cil();
     if (!u) return this.set(r, 'vyber');
     r.sat = this.satM(m);
+    // rozdělaná dávka patří výzkumu, pro který se začala: při změně se výkresy vrátí na stůl
+    if (m.p > 0 && m.vy && m.vy !== u.id) {
+      for (const i of barvy(UZEL[m.vy])) {
+        m.in[i] = (m.in[i] || 0) + 1;
+        this.pis('u', i, -1);
+      }
+      m.p = 0;
+    }
     if (m.p <= 0) {
       const B = barvy(u),
         mi = B.find(i => (m.in[i] || 0) < 1);
@@ -2030,9 +2046,11 @@ export class Yard {
       }
       m.p = 1e-6;
     }
+    m.vy = u.id;
     m.p += (dt * speed * r.k * (1 + r.b) * (RUCNE + (1 - RUCNE) * r.sat)) / u.t;
     if (m.p >= 1) {
       m.p = 0;
+      delete m.vy;
       const n = 1 + this.navic(m);
       this.kyb[this.kyb.length - 1].v += n;
       pridejDavky(n);

@@ -19,6 +19,8 @@ import { zapis } from './denik';
 import { cvic } from './vyvoj';
 import { zapomen } from './mesto';
 import { seminko } from './svet';
+import { vratCekajici } from './pani';
+import { denVysilani } from './vysilani';
 import { silaM } from './sila';
 import { vynosDomu } from './vynosy';
 import { prijezd, prozrad, znaMesto } from './pravidla';
@@ -80,6 +82,8 @@ export function prestup(G: Hra, id: string, od: number) {
   G.load();
   G.prijel = false;
   vrakyTu();
+  // stroj vykoupený na dálku čekal u vrat
+  for (const t of vratCekajici(G)) G.vzkazy.push(t);
   return nov;
 }
 /** Za kolik dní jsou zprávy z poslední cesty. */
@@ -99,6 +103,7 @@ export function dnyPryc(G: Hra, d0: number): string[] {
     denKrajove(G, V);
     denStavby(V);
     denDomova(G, V);
+    denVysilani(G, V);
     denMoci(G, V);
     denNoci(G, V, true);
     denPraci(G, V);

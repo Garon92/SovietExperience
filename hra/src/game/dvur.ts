@@ -22,7 +22,7 @@ import { oddech } from './oddech';
 import { platny, predtucha } from './domov';
 import { podobaParty } from './podoba';
 import { silaHlidky, zvukZbrane } from './strelba';
-import { ZABRANY } from './yard';
+import { ZABRANY, vRozebranem } from './yard';
 import { poruchaSit } from './tovarna';
 import { cvic } from './vyvoj';
 import type { P2 } from '../world/level';
@@ -899,7 +899,13 @@ export class Dvur extends Game {
     Y.index();
     this.solids();
   }
-  /** Stroj se vrátil: na svoje místo, a když je zabrané, tak rozebraný do skladu. */
+  /** Stroj stál naložený na korbě a nikdo s ním neodjel. Když je jeho místo mezitím zastavěné, zůstanou z něj aspoň díly. */
+  private zKorby(m: Mach): boolean {
+    const ok = this.zpet(m);
+    if (!ok) for (const [i, n] of vRozebranem(m, this.yard.rec(m))) add(S.store, mk(i, n));
+    return ok;
+  }
+  /** Stroj se vrátil na svoje místo. Když je zabrané, nestane se nic a vrátí se ne. */
   zpet(m: Mach): boolean {
     const Y = this.yard;
     // vrací se i ve chvíli, kdy je hráč uvnitř: dívat se musí na ulici, ne na byt
@@ -1395,7 +1401,7 @@ export class Dvur extends Game {
       Y = this.yard;
     // naložený stroj stojí na korbě: když nikdo neodjel, zůstal tady
     if (r.odvez && !r.utekl) {
-      if (this.zpet(r.odvez)) this.ui.toast(Y.def(r.odvez.k).cs + ': zase doma', r.odvez ? 'truck' : '', 1);
+      this.ui.toast(Y.def(r.odvez.k).cs + (this.zKorby(r.odvez) ? ': zase doma' : ': místo je zabrané, díly jsou ve skladu'), 'truck', 1);
       r.odvez = undefined;
     }
     const ok = !B.length && !r.stolen.size && !r.odvez && !r.unesli && !(r.f === 'kouka' && r.videli);
@@ -1449,7 +1455,7 @@ export class Dvur extends Game {
       drzi = R.ch(this.ubrani(this.odds(m, t)) / 100);
     if (r) {
       for (const u of [...r.foes]) this.gone(u, r);
-      if (r.odvez) this.zpet(r.odvez);
+      if (r.odvez) this.zKorby(r.odvez);
       this.odchod(false);
       this.rd = null;
       this.unguard();
