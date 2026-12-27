@@ -642,7 +642,7 @@ const znacka: Say = (e, t) => {
     if (m.ic === 'home') return { h: 'Domů', p: 'Po schodech až do tvého bytu.', r: proc(t, b + '/' + s + '/'), d: klik('jít až domů') };
     return {
       h: m.l || 'Vchod',
-      p: h?.mine ? 'Vchod je tvůj.' : h ? (h.klid < 30 ? 'Dům je vzhůru, čekají tě.' : 'Tady už jsi byl.') : 'Tady jsi ještě nebyl.',
+      p: h?.mine ? 'Vchod je tvůj.' : h ? (h.klid < 30 ? 'Dům je proti tobě, čekají tě.' : 'Tady už jsi byl.') : 'Tady jsi ještě nebyl.',
       r: [
         ...proc(t, b + '/' + s + '/'),
         ...((h && !h.mine
@@ -1220,7 +1220,7 @@ const RULE: [string, Say][] = [
         s: Math.round(k) + ' %',
         p: k >= 60 ? 'Nájemníci si tě nevšímají.' : k >= 30 ? 'Vědí o tobě. Ještě jsou zdvořilí.' : 'Jdou po tobě.',
         r: [
-          ['nad 60', 'dům spí'],
+          ['nad 60', 'mají klid'],
           ['pod 30', 'útočí', k < 30 ? -1 : 0],
           ['samo se vrací', '+5 za hodinu']
         ],

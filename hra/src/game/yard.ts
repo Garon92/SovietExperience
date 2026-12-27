@@ -189,6 +189,8 @@ interface Rt {
   /** jakou část času pracuje, 0 až 1: průměr za poslední půlminutu, u nového stroje za dobu, co stojí */ use: number;
   /** z čeho se to počítá: kolik sekund z každých pěti pracoval, naposled rozdělaných pět */ ko: number[];
   kt: number;
+  /** co se ještě nezapočítalo: kolik sekund uběhlo a kolik z nich pracoval */ pd: number;
+  pj: number;
   /** kolik sekund v kuse nepracuje */ sto: number;
   /** jakou část času stál a proč: 'ceka:uhli' → 0,3 */ du: Record<string, number>;
   /** Co se o stroji ukazuje. Mezi dvěma várkami každý na chvíli zaváhá, a to nikoho nezajímá: tady je jen to, co trvá. */
@@ -654,6 +656,8 @@ export class Yard {
         use: o?.use || 0,
         ko: o?.ko || [0],
         kt: o?.kt || 0,
+        pd: o?.pd || 0,
+        pj: o?.pj || 0,
         sto: o?.sto || 0,
         du: o?.du || {},
         us: o?.us || 'jede',
@@ -1513,7 +1517,14 @@ export class Yard {
       this.work(m, r, dt, speed);
       const jede = r.st === 'jede';
       // plný pás za výdejem je v pořádku, tak to má být
-      this.prumer(m, r, jede || (m.k === 'vydej' && r.st === 'plno'), dt);
+      const dela = jede || (m.k === 'vydej' && r.st === 'plno');
+      // průměr stačí počítat dvakrát za vteřinu, porucha a vypnutí se ale ukážou hned
+      r.pd += dt;
+      if (dela) r.pj += dt;
+      if (r.pd >= 0.5 || HNED.has(r.st)) {
+        this.prumer(m, r, dela, r.pd, r.pj);
+        r.pd = r.pj = 0;
+      }
       if (jede && this.def(m.k).kour) d += this.dym(m);
     }
     if (this.c.haly) this.haly(dt, speed);
@@ -1632,7 +1643,7 @@ export class Yard {
     return false;
   }
   /** Z okamžitého stavu udělá klidný: průměrné vytížení, nejčastější důvod stání a co se má ukázat. */
-  private prumer(m: Mach, r: Rt, jede: boolean, dt: number) {
+  private prumer(m: Mach, r: Rt, jede: boolean, dt: number, jel: number) {
     const K = r.ko;
     if (r.kt >= PRUMER / 6) {
       K.push(0);
@@ -1640,7 +1651,7 @@ export class Yard {
       r.kt = 0;
     }
     r.kt += dt;
-    if (jede) K[K.length - 1] += dt;
+    K[K.length - 1] += jel;
     let ok = 0;
     for (const q of K) ok += q;
     const vek = ((K.length - 1) * PRUMER) / 6 + r.kt,

@@ -271,6 +271,7 @@ export class Game {
   /** při zařizování: pokoj pod myší, jeho zdi stojí celé */ pokoj: number | null = null;
   /** byl hráč při posledním rozhlédnutí doma? null = ještě se nerozhlédl */ private doma: boolean | null = null;
   goalAct: (() => void) | null = null;
+  /** kam má dojít, než se `goalAct` stane */ private goalKam: P2 | null = null;
   zoom = 1;
   tNeed = 0;
   tAI = 0;
@@ -2492,6 +2493,7 @@ export class Game {
     }
     this.aside(p);
     this.goalAct = f;
+    this.goalKam = p[p.length - 1] || null;
     this.me.run = run && tihne(true) > tihne() * 1.1;
     this.me.spd = this.speed(run);
     this.me.goto(p);
@@ -2500,6 +2502,20 @@ export class Game {
       f();
     }
     return true;
+  }
+  /** Zastaví hráče kvůli scéně, kterou nečekal. Vrácená funkce ho po ní pošle dál tam, kam šel. */
+  zadrz(): () => void {
+    const kam = this.me.path[this.me.path.length - 1],
+      f = this.goalAct,
+      run = this.me.run,
+      kde = S.city,
+      F = this.floor;
+    this.me.path = [];
+    this.goalAct = null;
+    return () => {
+      if (!kam || S.city !== kde || this.floor !== F || this.goalAct || this.me.path.length) return;
+      if (this.act(kam, false, f || (() => {}), run) && !f) this.goalAct = null;
+    };
   }
   /** Kdo stojí v cestě, ustoupí stranou, aby nikdo nezablokoval úzkou chodbu. */
   private aside(p: P2[]) {
@@ -3351,9 +3367,11 @@ export class Game {
       this.ranoTed();
     }
     if (this.mode !== 'boj' && !cte && !me.path.length && this.goalAct) {
-      const f = this.goalAct;
+      const f = this.goalAct,
+        k = this.goalKam;
       this.goalAct = null;
-      f();
+      // zastavilo ho něco cestou: na dálku nic neotevře
+      if (!k || (k[0] === me.x && k[1] === me.z)) f();
     }
     if (this.mode === 'volno' && me.path.length && this.floor) {
       const [x, z] = me.path[0],

@@ -659,7 +659,14 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
         {
           ic: ic(ikonaDomu(B)),
           h: jmenoDomu(B, b.sec),
-          p: h?.mine || own ? 'Tady svítíš ty.' : h?.known ? (h.klid < 30 ? 'Dům je vzhůru, čekají tě.' : 'Už jsi tu byl.') : 'Tady jsi ještě nebyl.',
+          p:
+            h?.mine || own
+              ? 'Tady svítíš ty.'
+              : h?.known
+                ? h.klid < 30
+                  ? 'Dům je proti tobě, čekají tě.'
+                  : 'Už jsi tu byl.'
+                : 'Tady jsi ještě nebyl.',
           r: radkyCilu(G, cileU(b)),
           d: 'Klik: jak je to daleko, co tam platí a cesta tam.'
         },

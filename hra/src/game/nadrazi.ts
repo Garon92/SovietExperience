@@ -260,7 +260,7 @@ function prvni(G: Game, n: Stanice) {
     G.lock = false;
     if (G.city === E) G.scena = null;
     // kdo zrovna někam šel, jde dál
-    if (cesta.length && G.city === E && !G.floor && G.mode === 'volno' && !G.me.path.length) [G.me.path, G.goalAct] = [cesta, akce];
+    dal();
     // odměna až po chvilce s vlakem: nová úroveň by mu skočila do cesty
     G.xp(60);
   };
@@ -275,9 +275,7 @@ function prvni(G: Game, n: Stanice) {
   addEventListener('keydown', kl, true);
   document.body.classList.add('scena');
   G.lock = true;
-  const cesta = G.me.path,
-    akce = G.goalAct;
-  G.me.path = [];
+  const dal = G.zadrz();
   G.scena = { x, z, ppm: G.basePpm() * 0.8 };
   // ve městě, kde hráč u nádraží nebyl, by viděl jen mlhu
   G.view.reveal(x, z, 26);

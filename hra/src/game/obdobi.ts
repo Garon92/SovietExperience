@@ -126,6 +126,7 @@ async function prelom(G: Game) {
     G.lock = false;
     G.scena = null;
     void G.dim(0, 200);
+    dal();
     zapis(['snow', 'jaro', 'sun', 'list'][o], D.cs);
     G.xp(20);
   };
@@ -141,7 +142,7 @@ async function prelom(G: Game) {
   addEventListener('keydown', kl, true);
   document.body.classList.add('scena');
   G.lock = true;
-  G.me.path = [];
+  const dal = G.zadrz();
   ZVUK[o](za, bily);
   // hráč byl venku, když se to zlomilo: město se promění, když na chvíli zavře oči
   if (G.city.obd != null && G.city.obd !== o) {

@@ -34,12 +34,14 @@ import type { Unit } from '../game/units';
 import type { Box, Door } from '../world/level';
 import type { Entry } from '../world/estate';
 import { dlazdiceVeci, type Flat } from '../world/interior';
-import { jmenoDomu, jmenoPatra, obytny } from '../world/domy';
+import { jmenoDomu, jmenoPatra, obytny, schodyKam } from '../world/domy';
 import { naVlaku, vlakJa } from '../game/souprava';
 import { vagony } from './vlak';
 import { pruhVanice, zasypaneDvere } from './vanice';
 import { znackySlidy } from './slidy';
 import { planPodz, pruhPodz, znackyPodz } from './podzemi';
+import { srovnejNahore } from './nahore';
+import { DRUHY_P } from '../data/podzemi';
 import { adresa, cile, cilePodleVchodu, CIL_CS, minPole, napis, radkyCilu, tipJob, tipUkol, ukolCs } from '../game/adresa';
 import {
   S,
@@ -592,7 +594,7 @@ export class Ui extends Panels implements UI {
         this.set(
           R.dum,
           H.rules.length
-            ? `<div class="klid"><i style="width:${k}%;background:${k >= 60 ? 'linear-gradient(var(--p2),#28506e)' : k >= 30 ? 'linear-gradient(#b8892e,#6e4c14)' : 'linear-gradient(#b83a2a,#661610)'}"></i><span>${k >= 60 ? 'DŮM SPÍ' : k >= 30 ? 'DŮM SI TĚ VŠIML' : 'DŮM JE VZHŮRU'}</span></div><div class="sg">${H.rules.map(r => `<button class="en ${bad(r) ? 'rd' : ''}" data-a="r:${r}">${ic(RULES[r].ic)}${small() ? '' : RULES[r].cs}</button>`).join('')}</div>`
+            ? `<div class="klid"><i style="width:${k}%;background:${k >= 60 ? 'linear-gradient(var(--p2),#28506e)' : k >= 30 ? 'linear-gradient(#b8892e,#6e4c14)' : 'linear-gradient(#b83a2a,#661610)'}"></i><span>${k >= 60 ? (G.night() ? 'DŮM SPÍ' : 'V DOMĚ JE KLID') : k >= 30 ? 'DŮM SI TĚ VŠIML' : 'DŮM JE PROTI TOBĚ'}</span></div><div class="sg">${H.rules.map(r => `<button class="en ${bad(r) ? 'rd' : ''}" data-a="r:${r}">${ic(RULES[r].ic)}${small() ? '' : RULES[r].cs}</button>`).join('')}</div>`
             : ''
         );
       }
@@ -1008,7 +1010,10 @@ export class Ui extends Panels implements UI {
           p: [t[0] + 0.5, y + 1.7, t[1] + 0.5],
           ic: 'up',
           c: tipy.some(t => t.q[2] > F.f) ? 'p l' : 'l',
-          l: jmenoPatra(F.f + 1),
+          l:
+            F.b.podz && F.f === -2
+              ? `Nahoru do sklepa, ${F.b.id === G.c.base.b ? 'tvůj dům' : jmenoDomu(F.b).toLowerCase()}`
+              : schodyKam(F.f + 1, F.f),
           f: r => G.act(F.up!.at, false, () => G.stairs(true), r)
         });
       }
@@ -1027,18 +1032,19 @@ export class Ui extends Panels implements UI {
           f: r => domuPak(G as any, () => {}, r)
         });
       }
-      if (F.down && F.f > 0) {
+      if (F.down) {
         const t = F.down.tiles[0] || F.down.at;
         o.push({
           k: 'dn',
           p: [t[0] + 0.5, y + 0.9, t[1] + 0.5],
           ic: 'dolu',
           c: tipy.some(t => t.q[2] < F.f) ? 'p l' : 'l',
-          l: jmenoPatra(F.f - 1),
+          l: F.b.podz && F.f === -1 ? `Dolů: ${DRUHY_P[F.b.podz.d].cs}` : schodyKam(F.f - 1, F.f),
           f: r => G.act(F.down!.at, false, () => G.stairs(false), r)
         });
         // z prvního patra je „Přízemí“ stejně blízko
-        if (F.f > 1 || G.mujVchod()) o.push({ k: 'ven', p: [t[0] + 1.6, y + 0.3, t[1] + 1.6], ic: 'exit', c: 'l', l: 'Ven', f: r => G.ven(r) });
+        if (F.f > 1 || (F.f > 0 && G.mujVchod()))
+          o.push({ k: 'ven', p: [t[0] + 1.6, y + 0.3, t[1] + 1.6], ic: 'exit', c: 'l', l: 'Ven', f: r => G.ven(r) });
       }
       if (F.exit)
         o.push({
@@ -1764,7 +1770,7 @@ export class Ui extends Panels implements UI {
   frame(dt: number) {
     const G = this.G;
     if (!G?.me) return;
-    if (this.dirty) this.draw();
+    if (this.dirty) (this.draw(), srovnejNahore(this.root));
     this.tip?.frame(dt);
     this.st.frame(dt);
     this.zar.frame(dt);

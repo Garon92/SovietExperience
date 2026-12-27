@@ -8,7 +8,7 @@ import { uCekarny, zajizdi } from './nadrazi';
 import { otevriHlas } from './uhlasu';
 import { pohNaPlanu } from './pohlednice';
 import { kolikJe, odlozeno } from './odlozene';
-import { jmenoDomu } from '../world/domy';
+import { jmenoDomu, jmenoPatra } from '../world/domy';
 import { naVlaku } from './souprava';
 import { DRUHY_P } from '../data/podzemi';
 import { druhTady } from './podzemi';
@@ -64,10 +64,7 @@ export function mista(G: Hra): Misto[] {
         cs: 'Odložené věci',
         ic: 'crate',
         p: [p[0], p[1]],
-        t:
-          kolikJe(q.L) +
-          '. ' +
-          (q.dum ? `${jmenoDomu(C.blds[q.dum[0]], q.dum[1])}, ${f < 0 ? 'sklep' : f ? f + 1 + '. podlaží' : 'přízemí'}.` : 'Leží na ulici.')
+        t: kolikJe(q.L) + '. ' + (q.dum ? `${jmenoDomu(C.blds[q.dum[0]], q.dum[1])}, ${jmenoPatra(f)}.` : 'Leží na ulici.')
       });
   });
   return o;

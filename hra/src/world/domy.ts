@@ -621,7 +621,10 @@ export const jmenoDomu = (b: Bld, sec?: number) =>
       ? DOMY[b.kind].cs + ' ' + b.no
       : DOMY[b.kind].cs;
 export const ikonaDomu = (b: Bld) => DOMY[b.kind].ic;
-export const jmenoPatra = (f: number) => (f > 0 ? f + '. patro' : f ? `podzemí ${-f}` : 'přízemí');
+export const jmenoPatra = (f: number) => (f > 0 ? f + '. patro' : f ? `${-f}. patro pod zemí` : 'přízemí');
+/** Nápis u schodů: je z něj poznat směr i to, kam vedou. */
+export const schodyKam = (f: number, z: number) =>
+  `${f > z ? 'Nahoru' : 'Dolů'} do ${f > 0 ? f + '. patra' : f ? `${-f}. patra pod zemí` : 'přízemí'}`;
 /** Bydlí tu někdo sám pro sebe (chalupa, jurta)? */
 export const jeDum = (b: { kind: BK }) => !!DOMY[b.kind].dum;
 /** Půdorys patra; f pod nulou je podzemí. */
