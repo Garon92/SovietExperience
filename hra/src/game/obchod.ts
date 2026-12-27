@@ -256,7 +256,10 @@ export function koupit(G: Hra, i: string, n: number, kam: Kam): number {
   const c = cenaKoupe(i, n);
   if (!plat(c)) return 0;
   const d = ITEMS[i];
-  if (d.zb) svaz().zmena(ix(S.city), ZBI[d.zb], -ekv(d, n));
+  if (d.zb) {
+    svaz().zmena(ix(S.city), ZBI[d.zb], -ekv(d, n));
+    uzavri(d.zb);
+  }
   add(nakladK(kam), kusy(i, n));
   stat('koupeno', Math.max(1, Math.round(c)));
   cvic('obc', clamp(6 + c / 25, 6, 60), 'trh');
@@ -296,12 +299,18 @@ export function prodat(G: Hra, s: St, n: number, kam: Kam, p?: Prodano): number 
   G.ui.hud();
   return c;
 }
+/** Kolikrát se u pultu v kterém druhu zboží koupilo za cenu, kterou dřívější prodej srazil. Takový prodej už platí. */
+const nakup: Record<string, number> = {};
+export const uzavri = (zb: string) => void (nakup[zb] = (nakup[zb] || 0) + 1);
+const zatez = (k: Kam) => (k === 'batoh' ? kg() : k === 'sklad' ? 0 : naplneno(nakladK(k)));
 /** Co hráč zrovna prodal a může si to za stejné peníze vzít zpátky, dokud neodejde od pultu. */
 export type Prodano = {
   s: St;
   c: number;
   kam: Kam;
   cerne?: boolean;
+  /** kolik se v tom druhu předtím koupilo a jak plno bylo tam, odkud věc je */ nak?: number;
+  bylo?: number;
   /** o kolik městu stoupla zásoba */ zas?: number;
   /** kolik se započítalo do prodaného, kolikrát a co to hráče naučilo */ st?: number;
   kr?: number;
@@ -316,8 +325,23 @@ export function slejProdej(a: Prodano, b: Prodano) {
   a.kr = (a.kr || 0) + (b.kr || 0);
   a.uc = (a.uc || 0) + (b.uc || 0);
 }
+/** Zapamatuje si před prodejem, co musí platit, aby šel vzít zpátky. */
+export const predProdejem = (p: Prodano) => {
+  p.nak = nakup[it(p.s).zb || ''] || 0;
+  p.bylo = zatez(p.kam);
+};
+/** Dá se ještě vzít zpátky? Když si hráč mezitím koupil zboží stejného druhu za sraženou cenu, prodej platí. */
+export const jdeVratit = (p: Prodano) => !it(p.s).zb || (p.nak ?? 0) === (nakup[it(p.s).zb!] || 0);
+/** Proč prodej nejde vzít zpátky; '' = jde. */
+export function vratNejde(p: Prodano): '' | 'plati' | 'penize' | 'misto' {
+  if (!jdeVratit(p)) return 'plati';
+  if (p.cerne ? S.rub < p.c : naUctu() < p.c) return 'penize';
+  // vejde se to, nebo tam není víc než před prodejem
+  const v = p.kam === 'batoh' ? ITEMS[p.s.i].kg : objem(p.s.i);
+  return vejde(p.kam, p.s.i) >= p.s.n || (p.bylo != null && p.kam !== 'sklad' && zatez(p.kam) + v * p.s.n <= p.bylo + 1e-6) ? '' : 'misto';
+}
 export function vratProdej(G: Hra, p: Prodano): boolean {
-  if (p.cerne ? S.rub < p.c : naUctu() < p.c) return false;
+  if (vratNejde(p)) return false;
   if (p.cerne) S.rub = desetnik(S.rub - p.c);
   else {
     if (smena()) cityS().ucet = desetnik((cityS().ucet || 0) - p.c);
@@ -710,10 +734,18 @@ const vzacne = (kr: string) => (MISTNI[kr] || []).filter(i => ITEMS[i].val > 10 
 /** Zbraně a pancíř, které rozhodnou boj. */
 const VAHY: Record<string, number> = { svd: 1.4, kulomet: 0.7, pancir: 1 },
   TEZKE = Object.keys(VAHY);
+/** Po první věci z cizího kraje se překupník doma ozve sám. Jen jednou a jen tam, kde hráč zrovna bydlí. Vrátí, jestli ho předtím neznal. */
+export function ozveSe(): boolean {
+  if (odjinud() < 1 || S.stats.kontakt) return false;
+  const znal = znamPult();
+  S.stats.kontakt = 1;
+  cityS().pultik = 1;
+  return !znal;
+}
 /** Jak často je překupník má: ve slabém městě čtvrtina, v silném nebo tam, kde si to hráč zasloužil, naplno. */
 export const silaPultu = (c = cityS()) => (pultNaplno(c) ? 1 : clamp((c.danger || 1) / 4, 0.25, 1));
-/** Kdo ví, kde zaklepat: pověst u vorů, zkušenost, nebo ti to někdo řekl. */
-export const znamPult = () => pultVsem() || prizen('vor') >= 1 || S.dov.obc >= 20 || !!cityS().pultik;
+/** Kdo ví, kde zaklepat: pověst u vorů, zkušenost, nebo ti to někdo řekl. A kdo městu rozsvítil, toho tu zná každý. */
+export const znamPult = () => pultVsem() || prizen('vor') >= 1 || S.dov.obc >= 20 || !!cityS().pultik || jeSvetlo() || !!S.svit?.[obecM(S.city)];
 /** Vozí překupník i to nejlepší? Tam, kde se svítí, v silném městě, a doma, jakmile mapa na zdi ukáže cizí kraj. */
 export const pultNaplno = (c = cityS()) => jeSvetlo(c.id) || (c.id === domov() && odjinud() > 0);
 export function podPultem(): Pult {

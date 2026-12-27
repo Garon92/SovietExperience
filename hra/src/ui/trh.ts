@@ -192,7 +192,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         C = hromadne ? cennosti() : [],
         B = hromadne ? slabsi() : [],
         p = zpet[zpet.length - 1];
-      return `<div class="vkh"><span class="mono">klik: jeden kus · Shift + klik: všechny · drž pravé: jedou samy</span>${p ? `<button class="bt" data-zpet ${T('Vzít zpátky', it(p.s).cs + (p.s.n > 1 ? ' ×' + p.s.n : '') + ' za stejné peníze.')}>${ic('undo')}−${cz(p.c)}</button>` : ''}${
+      return `<div class="vkh"><span class="mono">klik: jeden kus · Shift + klik: všechny · drž pravé: jedou samy</span>${p ? `<button class="bt" data-zpet ${T('Vzít zpátky', it(p.s).cs + (p.s.n > 1 ? ' ×' + p.s.n : '') + ' za stejné peníze.' + (it(p.s).zb ? ' Dokud tu nekoupíš zboží stejného druhu.' : ''))}>${ic('undo')}−${cz(p.c)}</button>` : ''}${
         C.length
           ? `<button class="bt" data-cen ${T('Prodat cennosti', 'Všechno, co se jinak nehodí. Zamčené věci nechá být.')}>${ic('coin')}Cennosti +${cz(C.reduce((a, q) => a + cena(q.s), 0))}</button>`
           : ''
@@ -270,7 +270,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
   const regal = () => `<h3 style="color:var(--t1);margin:10px 0 2px;font-size:18px">Ze skladu pro známé</h3>${radky(O.regal(), 'reg')}`;
   const pult = () => {
     if (!O.znamPult())
-      return `<div style="text-align:center;padding:60px 20px;color:var(--t2)">${ic('locked').replace('class="i"', 'class="i" style="font-size:64px;margin:0 auto"')}<p style="font:400 19px 'Russo One';margin:12px 0 4px">Tady tě nikdo nezná</p><p class="mono">Otevírá pověst u vorů, obchod 20, nebo dobrý tip.</p></div>`;
+      return `<div style="text-align:center;padding:60px 20px;color:var(--t2)">${ic('locked').replace('class="i"', 'class="i" style="font-size:64px;margin:0 auto"')}<p style="font:400 19px 'Russo One';margin:12px 0 4px">Tady tě nikdo nezná</p><p class="mono">Ozve se sám, až přivezeš domů věc z cizího kraje nebo město rozsvítíš.<br>Jinak pověst u vorů, obchod 20, nebo dobrý tip.</p></div>`;
     const P = O.podPultem();
     return `<div style="margin-top:8px">${radky(P, 'pul')}</div>${
       O.silaPultu() < 1
@@ -330,11 +330,19 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
   };
   draw();
   /** Prodá n kusů u toho pultu, který je zrovna otevřený. Vrátí tržbu. */
+  /** Co se koupilo za cenu sraženou prodejem, to prodej potvrdilo. */
+  const plati = () => {
+    const X = zpet.filter(p => !O.jdeVratit(p));
+    if (!X.length) return;
+    zpet.splice(0, zpet.length, ...zpet.filter(O.jdeVratit));
+    ui.toast(`${it(X[X.length - 1].s).cs}: prodej už platí, zpátky nejde`, 'coin', 0);
+  };
   const prodej = (v: { s: St; k: O.Kam }, n: number, tise = false): number => {
     const kus = { ...v.s, n: Math.min(n, v.s.n) },
       cerne = tab === 'pult';
     let c: number;
     const p: O.Prodano = { s: kus, c: 0, kam: v.k, cerne };
+    O.predProdejem(p);
     if (cerne) {
       c = O.cenaPult(kus);
       if (!take(O.nakladK(v.k), v.s, kus.n)) return 0;
@@ -415,6 +423,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         n = O.koupit(G as any, z.i, kolik(z.ks, Math.min(O.vejde(kam, z.i), O.naSklade(z.i))), kam);
       audio.sfx(n ? 'trade' : 'locked', { vol: 0.6 });
       if (!n) ui.toast(O.smena() ? 'Rubly tu neberou. Nejdřív něco prodej' : 'Nemáš dost peněz', 'coin', -1);
+      plati();
       return draw();
     }
     if ((x = q('[data-poh]')) && !x.disabled) {
@@ -457,7 +466,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       if (O.vratProdej(G as any, p)) {
         zpet.pop();
         audio.sfx('loot', { vol: 0.6 });
-      } else ui.toast('Na to už nemáš', 'coin', -1);
+      } else ui.toast(O.vratNejde(p) === 'misto' ? 'Nemáš to kam dát' : 'Na to už nemáš', O.vratNejde(p) === 'misto' ? 'bag' : 'coin', -1);
       return draw();
     }
     if ((x = q('[data-vem]')) && !x.disabled) {
@@ -505,6 +514,8 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
     if ((x = q('[data-pev]'))) {
       const zb = x.dataset.pev!;
       S.pevna = { zb, m: O.svaz().nas(S.city, zb), do: dayN() + 28 };
+      O.uzavri(zb);
+      plati();
       audio.sfx('paper');
       return draw();
     }

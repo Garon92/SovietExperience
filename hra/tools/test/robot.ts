@@ -165,6 +165,7 @@ function okna() {
     else klik(ui.wn.querySelector('button'));
   } else if (c === 'captured') klik(r.pick([...ui.wn.querySelectorAll('[data-r]')]) as Element);
   else if (['news', 'rules', 'level', 'loot', 'talk', 'vyvoj', 'base', 'trh', 'board', 'uvod'].includes(c)) ui.close();
+  else if (c === 'dvere_snih') klik(ui.wn.querySelector('[data-jo]'));
   else if (c !== 'event') {
     ud('okno ' + c);
     ui.close();

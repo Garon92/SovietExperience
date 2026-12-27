@@ -15,7 +15,7 @@ import { najdiMisto, pridej, svetlo } from '../world/pridane';
 import { pudorysP, sloupSvetla, vodaMesh, vodyP } from '../world/podzemi';
 import { jeMale, obecM } from '../data/mista';
 import { maDomov, domov } from './svet';
-import { doTydne, prodejPrebytek } from './osady';
+import { domuPrijde } from './osady';
 import { clovekTady } from './people';
 import { castice } from './zivot';
 import { dejUc, zrusUc } from './ucinky';
@@ -525,17 +525,10 @@ export function tikPodz(G: Hra, dt: number) {
 // ——— každý den ———
 /** Co hotová podzemí posílají domů. */
 export function denPodz() {
-  const d = S.cities[domov()],
-    L = d ? (d.id === S.city ? S.store : (d.sklad ||= [])) : null;
   for (const c of Object.values(S.cities)) {
     const k = c.pz?.x && !jeMale(c.id) ? podzemiM(c.id) : undefined,
       v = k && DRUHY_P[k].dar.den;
-    if (!v) continue;
-    if (!L || has(L, v[0]) > it(v[0]).stack * 60) prodejPrebytek(v[0], v[1]);
-    else {
-      add(L, mk(v[0], v[1]));
-      doTydne(v[0], v[1]);
-    }
+    if (v) domuPrijde(...v);
   }
 }
 export const chybiPodz = (pz: Pz) => (pz.x ? 0 : !pz.sv ? 1 : !pz.vo ? 2 : 3);

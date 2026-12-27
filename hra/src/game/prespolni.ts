@@ -10,7 +10,7 @@ import { jeDomov } from './svet';
 import { silaD, skore, slovo, SLOVA } from './sila';
 import { adresa, popisJob } from './adresa';
 import { odmena } from './nastenka';
-import { koristZ } from './umim';
+import { drobnost } from './umim';
 import { bydli } from './obyvatele';
 
 const ODKUD: Record<string, string> = {
@@ -86,8 +86,7 @@ export function prijdou(G: Hra, sila: number): Job | null {
     kraje = Object.keys(ODKUD).filter(k => k !== c.kraj),
     hod = Math.round(30 + (3 + FOES[druh].xp * 0.62) * n * silaD(D) * 1.4),
     r = odmena(hod * 0.6, '', 0).slice(0, 1);
-  const navic = koristZ(G, 'trezor', 1).find(s => !it(s).slot);
-  if (navic) add(r, navic);
+  add(r, drobnost('trezor'));
   // z horšího místa si přinesli i lepší výbavu; jeden kus je odměna navíc
   add(r, mk(R.pick(VYBAVA[D >= 5 ? 1 : 0]), 1, 0, D >= 6 ? 3 : 2));
   const j: Job = {

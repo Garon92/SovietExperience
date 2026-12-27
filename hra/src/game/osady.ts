@@ -3,12 +3,13 @@
 import { denKram } from './kram';
 import { mista } from './obyvatele';
 import type { Hra } from './base';
-import { S, City, St, add, dar, dayN, has, it, mk, stat } from '../core/state';
+import { S, City, add, dar, dayN, it, kusy, stat } from '../core/state';
 import { rng, hash } from '../core/rng';
 import { misto, jeMale, DRUH, Male } from '../data/mista';
 import { ZB } from '../data/zbozi';
 import { SPRAVCI } from '../data/spravci';
-import { poRuce } from './obchod';
+import { poRuce, vejde } from './obchod';
+import { skladV, volnoV } from './dvory';
 import { zPoRuky } from './doprava';
 import { domov, maDomov } from './svet';
 import { novyClovek } from './lide';
@@ -113,30 +114,41 @@ export function doTydne(i: string, n: number) {
   if (i === 'rub') T.rub += n;
   else T.v[i] = (T.v[i] || 0) + n;
 }
-/** Co se do skladu osady nevejde, to správce prodá. Pod cenou, ale prodá. */
-export function prodejPrebytek(i: string, n: number) {
-  const r = it(i).val * 0.3 * n;
-  S.rub += r;
-  doTydne('rub', r);
+/** Co se do skladů nevejde, to správci prodají. Prvních pár rublů denně dají snadno, s hromadou stejných věcí už jdou skoro zadarmo. */
+export const PREBYTEK = { dil: 0.3, prvni: 40, dal: 0.25 };
+export const zaPrebytek = (x: number) => Math.min(x, PREBYTEK.prvni) + PREBYTEK.dal * Math.max(0, x - PREBYTEK.prvni);
+/** kolik by dnešní přebytky ze všech dvorů, osad i trati stály, než se sečtou */
+let preb = 0;
+export const prodejPrebytek = (i: string, n: number) => void (preb += it(i).val * PREBYTEK.dil * n);
+/** Jednou denně za všechno dohromady. Celé rubly, ať zpráva sedí s peněženkou. */
+function vyuctujPrebytky(N: string[]) {
+  const r = Math.round(zaPrebytek(preb));
+  preb = 0;
+  if (r < 1) return;
+  S.rub = Math.round((S.rub + r) * 10) / 10;
+  N.push(`Prodané přebytky: +${r} ₽`);
+}
+/** Dodávka domů odjinud, v kusech. Uloží se, co se vejde, zbytek se prodá; co už doma leží, to zůstane. */
+export function domuPrijde(i: string, n: number) {
+  const d = S.cities[domov()],
+    m = d ? Math.min(n, volnoV(d.id, i), d.id === S.city ? vejde('sklad', i) : Infinity) : 0;
+  if (m > 0) {
+    add(skladV(d!.id)!, kusy(i, m));
+    doTydne(i, m);
+  }
+  if (n > m) prodejPrebytek(i, n - m);
 }
 /** Den malých osad: co vyrobily, jde rovnou domů. */
 export function denOsad(N: string[]) {
-  const T = tyden(),
-    d = S.cities[domov()],
-    L: St[] | null = d ? (d.id === S.city ? S.store : (d.sklad ||= [])) : null;
+  const T = tyden();
   for (const id of osady()) {
     if (S.cities[id] && maDomov(S.cities[id])) ozij(S.cities[id]);
     const v = vynosOsady(id);
-    if (!v) continue;
-    if (!L || has(L, v[0]) > it(v[0]).stack * 60) {
-      prodejPrebytek(v[0], v[1]);
-      continue;
-    }
-    add(L, mk(v[0], v[1]));
-    doTydne(v[0], v[1]);
+    if (v) domuPrijde(...v);
   }
   denZast(N);
   denPodz();
+  vyuctujPrebytky(N);
   denKram(N);
   if (dayN() - T.od < 7) return;
   const V = Object.entries(T.v)

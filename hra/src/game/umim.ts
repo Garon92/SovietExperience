@@ -13,6 +13,8 @@ import { E_WALL } from '../world/level';
 import { obytny, jeByty } from '../world/domy';
 import { S, St, Past, add, mk, has, spend, it, mod, um, povol, cesta, stranka, clamp, stat, dnes, pouzij, maxHp, maJm, storm } from '../core/state';
 import { FOES } from '../data/rules';
+import { ITEMS } from '../data/items';
+import { LOOT } from '../data/items';
 import { R, rng, hash } from '../core/rng';
 import { hod } from '../core/stesti';
 import { cvic } from './vyvoj';
@@ -348,6 +350,12 @@ export function vchod(G: Game): Volba[] {
           }
     );
   return o;
+}
+/** Jedna vzácnější drobnost, jaká bývá v téhle schránce. Neprohledává ji, takže nic jiného z ní nemůže přijít nazmar. */
+export function drobnost(tbl: string): St {
+  const L = LOOT[tbl].filter(x => !ITEMS[x[0]].slot && ITEMS[x[0]].q >= 2),
+    i = R.w(Object.fromEntries(L.map(x => [x[0], x[1]])));
+  return mk(i, R.int(1, L.find(x => x[0] === i)![2] || 1));
 }
 export const koristZ = (G: Game, tbl: string, n = 0) => {
   const L = G.roll({ id: 'x', kind: 'krabice', cs: '', x: G.me.x, z: G.me.z, w: 1, d: 1, tbl, seed: 1 } as any);

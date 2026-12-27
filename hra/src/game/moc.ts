@@ -49,7 +49,7 @@ import { topiMesto } from './krajove';
 import { SPRAVCI } from '../data/spravci';
 import { ZB, BEDNA } from '../data/zbozi';
 import { hash, rng, R } from '../core/rng';
-import { svaz, poRuce, zapisCeny } from './obchod';
+import { svaz, poRuce, zapisCeny, znamPult } from './obchod';
 import { zPoRuky, poKolejich, opraveno, trate, klicTrati, useky } from './doprava';
 import { kmBetween } from '../map/worldmap';
 import { cvic } from './vyvoj';
@@ -277,6 +277,7 @@ export function rozsvit(G: Hra, id: string): { kraj?: string; got: string[] } {
     vratSvetlo(obecM(id), true);
     return { got };
   }
+  const znal = znamPult();
   (S.svit ||= {})[obecM(id)] = dayN();
   stat('svit');
   const c = hlavniZ(id)!;
@@ -289,6 +290,8 @@ export function rozsvit(G: Hra, id: string): { kraj?: string; got: string[] } {
   frakce(G, 'verici', 4);
   frakce(G, 'koop', 4);
   got.push(`+${dan(c)} ₽ denně`, `pověst +15`);
+  // kdo rozsvítil, toho si překupník najde sám
+  if (!znal && znamPult()) got.push('znáš překupníka');
   zapis('bulb', `${m.cs} svítí`);
   splnenoMoc(G, 'svetlo', id);
   vedi('rozsvitil', q => obecM(q.mesto) === obecM(id));

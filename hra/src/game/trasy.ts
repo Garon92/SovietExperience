@@ -10,7 +10,7 @@ import { ZB, ZBI, ZBOZI, objem } from '../data/zbozi';
 import { ranaU, stupen, usporaU } from '../data/tuning';
 import { palivoVl, skodaV } from './sila-vlaku';
 import { Auto, autoJm, kapacita, naplneno, svaz, znama, prirazka, znakKvality, cz, beden, cenaKoupe } from './obchod';
-import { denK, kPrevozu, skladV, volnoV } from './dvory';
+import { MIN_DEN, kPrevozu, skladV, volnoV } from './dvory';
 import { denneJen, odeberJen, zasobaJen } from './jentady';
 import { kmM, planCesty, stavCest, poKolejich, poVode, naftaV } from './doprava';
 import { BASE, IX, M } from './svaz';
@@ -430,7 +430,7 @@ export function odhad(G: Hra, a: Auto, x: string, y: string, tam: string, zpet: 
           Z[m] = Z[m].map((s, k) => s + (Z0[m][k] - s) * 0.055);
           const c = S.cities[J[m]];
           if (c) pult[m] += denneJen(c);
-          for (const i in D[m]) D[m][i] += Math.max(0, (c?.tok?.[i] || 0) * (c ? denK(c) : 0));
+          for (const i in D[m]) D[m][i] += Math.max(0, (c?.tok?.[i] || 0) * (c ? MIN_DEN : 0));
         }
       }
       return sum;

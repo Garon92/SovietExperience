@@ -5,6 +5,7 @@ import { dorovnejPalandy, vratNaMisto } from './zarid';
 import { dorovnejTrofeje, zabydli } from './pamet';
 import { dorovnejMapu, odjinud, prinesl } from './dalsikraj';
 import { zapis } from './denik';
+import { ozveSe } from './obchod';
 import { KRAJ } from '../data/kraje';
 import { vratTelefon } from './venku';
 import { partaNaDvore } from './sousede';
@@ -1311,9 +1312,13 @@ export class Game {
                   : '';
       if (zprava) setTimeout(() => this.isHome() && this.ui.toast(zprava, kdo ? 'gauc' : 'trophy', 1), 1400);
       // první věc z cizího kraje se roznese: překupník doma přitvrdí
-      if (kraj && odjinud() === 1 && !sviti() && this.c.danger < 4) {
-        zapis('spy', 'Pod pultem doma teď mívají lepší zbraně');
-        setTimeout(() => this.isHome() && this.ui.toast('Rozkřiklo se to. Pod pultem teď doma mívají lepší zbraně', 'spy', 1), 5600);
+      const zve = ozveSe();
+      if (zve || (kraj && odjinud() === 1 && !sviti() && this.c.danger < 4)) {
+        zapis('spy', zve ? 'Chlap s dlouhou bednou čeká na tržišti, pod pultem' : 'Pod pultem doma teď mívají lepší zbraně');
+        const t = zve
+          ? 'U nádraží se po tobě ptal chlap s dlouhou bednou. Najdeš ho na tržišti, pod pultem'
+          : 'Rozkřiklo se to. Pod pultem teď doma mívají lepší zbraně';
+        setTimeout(() => this.isHome() && this.ui.toast(t, 'spy', 1), zprava ? 5600 : 1600);
       }
     }
     vstupVez(this as any, this.floor);

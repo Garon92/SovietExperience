@@ -5,7 +5,7 @@ import { Yard } from '../../src/game/yard';
 import { KRAJE } from '../../src/data/kraje';
 import { S, newSave, obdobi, temp, has } from '../../src/core/state';
 import { sezona } from '../../src/world/sezona';
-import { denDvoru, zapisTok, denK } from '../../src/game/dvory';
+import { denDvoru, zapisTok, MIN_DEN } from '../../src/game/dvory';
 let zle = 0,
   n = 0,
   nej = 0;
@@ -65,7 +65,7 @@ for (const { id: kraj, start: id } of KRAJE)
       if (c.tok && c.tokK?.split('|')[0] !== String(cil)) chyba(`${id} ${typ}: nepřeměřeno`);
       S.store = sklad;
       pocasi(Y);
-      Y.run(60 * denK(c));
+      Y.run(60 * MIN_DEN);
       const doma = has(S.store, out) - pred;
       n++;
       if (pryc > 0 !== doma > 0) chyba(`${id} ${typ}, období ${o} → ${obdobi()}: na místě ${doma}, na cestách ${pryc}`);

@@ -11,7 +11,7 @@ import { cestU, stupen } from '../data/tuning';
 import { klicTrati, naTrat, naTrati, opraveno, poKolejich, trate, useky, zMist, zatarM } from './koleje';
 import { zapis } from './denik';
 import { domov } from './svet';
-import { doTydne, prodejPrebytek } from './osady';
+import { doTydne, domuPrijde } from './osady';
 import { prijdou, volnoDoma } from './obyvatele';
 import { cvic } from './vyvoj';
 
@@ -76,8 +76,7 @@ export function darZ(z: Zast): string {
 }
 /** Kolik která zastávka přinesla dnes; do týdenní zprávy to jde s osadami. */
 export function denZast(N: string[]) {
-  const d = S.cities[domov()],
-    L = d ? (d.id === S.city ? S.store : (d.sklad ||= [])) : null;
+  const d = S.cities[domov()];
   for (const [id, od] of Object.entries(S.zast || {})) {
     const z = zastM(id);
     if (!z || (JEDE.includes(z.typ) && (!opraveno(z.a, z.b) || zatarM(z.a, z.b)))) continue;
@@ -86,12 +85,7 @@ export function denZast(N: string[]) {
       S.rub += r;
       doTydne('rub', r);
     } else if (z.typ === 'z_vlecka') {
-      const [i, n] = zboziZ(z);
-      if (!L || has(L, i) > it(i).stack * 60) prodejPrebytek(i, n);
-      else {
-        add(L, mk(i, n));
-        doTydne(i, n);
-      }
+      domuPrijde(...zboziZ(z));
     } else if (z.typ === 'z_tabor' && d && dayN() > od && (dayN() - od) % 5 === 0 && volnoDoma()) prijdou(d, R.int(1, 2), N, `${z.cs}: `);
   }
   denZatarasu(N);
