@@ -41,7 +41,7 @@ import type { Fx, Vol } from '../data/events';
 import { DOVCS, POV, STR, SCH } from '../data/postava';
 import { RYS } from '../data/lide';
 import { MESTO } from '../data/cities';
-import { novyClovek, uloz, veta, znami } from './lide';
+import { novyClovek, uHrace, uloz, veta, znami } from './lide';
 import { dejUc, zrusUc } from './ucinky';
 import { cvic } from './vyvoj';
 import { mn } from '../core/rod';
@@ -585,6 +585,8 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   if (f.do !== undefined) f = doKdy(f);
   // zkratka zkrátí jen cestu, která ještě zbývá: čas na světě nikdy neteče zpátky
   if (f.h! < 0) f = { ...f, h: -Math.round(((kde === 'cesta' && ZKRAT?.(-f.h! * 60)) || 0) / 6) / 10 || undefined };
+  // do čeho se hráč pustil teď, to platí i přes půlnoc
+  f.pred?.();
   if (f.h! > 0) {
     const d = dayN(),
       t = S.t;
@@ -642,8 +644,9 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     // koho hráč zná jménem, jde s partou. Ostatní, a pro koho v ní není místo, dojdou k němu domů po svých
     const venku = (kde === 'cesta' || uHlasu) && S.parta.length < kolikParty(),
       kdo = (k.jde ? k.jde() : k.c) || null,
-      n = !kdo ? null : venku ? G.novyCrew(kdo) : kamNovy() ? G.recruit({ c: kdo } as any) : null;
-    if (n && venku) {
+      uz = kdo && uHrace(kdo.id),
+      n = !kdo ? null : uz || (venku ? G.novyCrew(kdo) : kamNovy() ? G.recruit({ c: kdo } as any) : null);
+    if (n && venku && !uz) {
       S.parta.push(n);
       if (uHlasu) stat('parta');
     }
@@ -713,7 +716,13 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
           .map(([a, b]) => (a === 'přinese' ? ` (${b})` : ` (${a} ${b})`))
           .join('')}`
       );
-    if (f.hl === 1 && v?.d === 'ticho') pozn.push('Vysílač znovu běží. V celém kraji teď slyšíš dál');
+    if (f.hl === 1 && v?.d === 'ticho') {
+      pozn.push('Vysílač znovu běží. V celém kraji teď slyšíš dál');
+      // kazeta té stanice, kterou karta slíbila
+      const s = { ...mk('kazeta', 1), u: [v.kraj] };
+      got.push({ ...s });
+      add(S.inv, s);
+    }
   }
   if (f.dal) (S.navaz ||= []).push({ id: f.dal[0], den: dayN() + f.dal[1], kdo: q?.id || (k.c && S.lide[k.c.id] ? k.c.id : undefined) });
   if (pozn.some(x => /Máš|odešel|odešla/.test(x))) G.ui.hud();

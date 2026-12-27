@@ -681,19 +681,18 @@ export function opravProblem(G: Hra, p: ProbS): boolean | null {
   // kdo začal včas, tomu půlnoc práci nevezme: o výsledku rozhodne až konec opravy
   pustilSe(p, 90);
   G.pass(90);
-  resi = null;
-  if (ok) vyreseno(G, p, 'tech');
-  else if (p.do < dayN()) {
-    // na další pokus už čas nezbyl
-    const t = propadl(p);
-    if (t) G.ui.toast(t, PROBL[p.id].ic, -1);
-    audio.sfx('wreck');
-    G.save();
-  } else {
-    audio.sfx('wreck');
-    G.save();
-  }
+  const t = dokonciOpravu(G, p, ok);
+  if (t) G.ui.toast(t, PROBL[p.id].ic, -1);
   return ok;
+}
+/** Oprava skončila: o výsledku se rozhoduje teď, i když mezitím minula půlnoc. Vrátí, co se řekne, když na další pokus už čas nezbyl. */
+export function dokonciOpravu(G: Hra, p: ProbS, ok: boolean): string {
+  resi = null;
+  if (ok) return (vyreseno(G, p, 'tech'), '');
+  const t = p.do < dayN() && mocS().prob.includes(p) ? propadl(p) : '';
+  audio.sfx('wreck');
+  G.save();
+  return t;
 }
 
 // ——— frakce ———

@@ -9,7 +9,7 @@ import { OSUD, PSANI, VOLA, V_GANGU } from '../data/osudy';
 import { JIDLO_DARY, LEKY_CHCE } from '../data/lide';
 import { MESTO, CITIES } from '../data/cities';
 import { misto, obecM } from '../data/mista';
-import { maRys, pamatuj, veta } from './lide';
+import { maRys, pamatuj, uHrace, veta } from './lide';
 import { poSmrti, ukolOd } from './ukoly';
 import { naProblem } from './moc';
 
@@ -169,8 +169,12 @@ function zemrel(c: Clovek, vinik = false) {
 function stonani(N: string[]) {
   for (const c of Object.values(S.lide)) {
     if (!c.nem || c.mrtvy) continue;
+    // u hráče se o něj postará domácnost: sám ve tmě už neleží a lék si řekne dál
+    if (uHrace(c.id)) {
+      c.nem = undefined;
+      continue;
+    }
     if (c.prani !== 'lek') {
-      // lék přinesl hráč
       c.nem = undefined;
       stalo(c, 'uzdrav', N, false);
       continue;

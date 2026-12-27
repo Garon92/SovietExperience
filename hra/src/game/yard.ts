@@ -75,6 +75,8 @@ export interface Sit {
   sat: number;
   n: [number, number, number];
   s: [number, number, number];
+  /** co by šlo přidat z akumulátorů a kolik se jich právě nabíjí */ aku: number;
+  nab: number;
 }
 /** Je to vyzkoumané? */
 export const umiStavet = (k: string) => {
@@ -235,7 +237,8 @@ export function vRozebranem(o: Mach, r?: Rec): [string, number][] {
   for (let n = VOZY.zaklad; n < (o.voz || 0); n++) for (const c of VOZY.cena) L.push([c[0], c[1]]);
   if (o.out > 0 && r?.out) L.push([r.out, o.out]);
   // rozdělaná várka i dávka výkresů se vrátí celá
-  if (o.p > 0 && r?.out) for (const [i, n] of r.in) L.push([i, n]);
+  // u rampy je hotová věc až start: dokud se chystá, je celý náklad pořád tady
+  if (o.p > 0 && r && (r.out || o.k === 'rampa')) for (const [i, n] of r.in) L.push([i, n]);
   if (o.p > 0 && o.vy && UZEL[o.vy]) for (const i of barvy(UZEL[o.vy])) L.push([i, 1]);
   if (o.f && o.out > 0) L.push([o.f, o.out]);
   if (o.ob && r?.b) L.push([r.b[0], o.ob]);
@@ -441,7 +444,8 @@ export class Yard {
     z: number,
     r = 0,
     free: (x: number, z: number) => boolean = () => true,
-    /** co tu stojí, se před stavbou uklidí */ pryc: (x: number, z: number) => boolean = () => false
+    /** co tu stojí, se před stavbou uklidí */ pryc: (x: number, z: number) => boolean = () => false,
+    /** stroj, který se jen otáčí nebo posouvá: jeho staré místo je volné */ krome?: Mach
   ): string {
     const L = this.E.lvl,
       // auto nepřekáží, to si přeparkuje samo
@@ -453,14 +457,25 @@ export class Yard {
       if (!this.inZone(a, b)) return 'Mimo tvůj dvůr';
       if (naKolejich(this.E, a, b)) return 'Tudy jezdí vlaky';
       const o = this.at.get(key(a, b));
-      if (o && !this.isBelt(o)) return 'Tady už něco stojí';
+      if (krome && o === krome) continue;
+      if (o && (krome || !this.isBelt(o))) return 'Tady už něco stojí';
       if (!o && S0[L.i(a, b)] && !pryc(a, b)) return 'Překáží';
       if (!pas && k !== 'potrubi' && !free(a, b)) return 'Někdo tu stojí';
     }
     if (k === 'rypadlo' && !this.heapBy(cs)) return 'Musí stát hned u haldy';
     if (k === 'vodni' && !this.uVody(cs)) return this.E.voda?.length ? 'Musí stát hned u vody' : 'Tady není řeka';
     if (k === 'pole' && !kdyRoste(this.c.kraj).length) return 'Tady sníh neroztaje ani v létě';
-    return this.pevna(k) ? this.zavre(cs, [w, d]) : '';
+    if (!this.pevna(k)) return '';
+    if (!krome) return this.zavre(cs, [w, d]);
+    // průchod se zkouší s uvolněným starým místem
+    const B = this.pruchody().B,
+      st = this.cells(krome)
+        .map(c => L.i(...c))
+        .filter(i => B[i]);
+    for (const i of st) B[i] = 0;
+    const ne = this.zavre(cs, [w, d]);
+    for (const i of st) B[i] = 1;
+    return ne;
   }
   // ——— průchod: stroji se nesmí obestavět vchod ani hráč ———
   /** Kde hráč venku stojí; nastavuje hra. */ ja: () => P2 | null = () => null;
@@ -1169,7 +1184,7 @@ export class Yard {
       const r = f(i);
       if (!id.has(r)) {
         id.set(r, this.nets.length);
-        this.nets.push({ have: 0, need: 0, sat: 0, n: [0, 0, 0], s: [0, 0, 0] });
+        this.nets.push({ have: 0, need: 0, sat: 0, n: [0, 0, 0], s: [0, 0, 0], aku: 0, nab: 0 });
       }
     });
     for (const m of this.y.m) {
@@ -1254,6 +1269,20 @@ export class Yard {
   satM(m: Mach): number {
     const n = this.rt.get(m)?.net ?? -1;
     return n >= 0 ? this.nets[n].s[this.trida(m)] : 0;
+  }
+  /** Kolik proudu by stroj dostal, kdyby se teď rozjel. Kdo stojí, ten se do odběru nepočítá, a sám by si připadal zásobený i z jednoho kilowattu. */
+  satKdyby(m: Mach): number {
+    const r = this.rt.get(m),
+      N = r && r.net >= 0 ? this.nets[r.net] : null;
+    if (!N) return 0;
+    if (r!.st === 'jede') return this.satM(m);
+    const t = this.trida(m),
+      kw = this.kwOf(m),
+      // nabíjení akumulátorů počká na každého, kdo proud opravdu chce
+      n = (q: number) => N.n[q] - (q === 2 ? N.nab : 0);
+    let zb = N.have + N.aku;
+    for (let q = 0; q < t; q++) zb -= n(q);
+    return Math.max(0, Math.min(1, zb / (n(t) + kw)));
   }
   // ——— řízení ———
   /** Co čidla vidí. Zásoby se v jednom kroku počítají jen jednou. */
@@ -1498,6 +1527,8 @@ export class Yard {
       if (t.ch.size && !t.ch.has(t.co)) {
         const s = t.m.find(m => m.k === 'sklad' && m.hp > 0);
         if (s && this.misto(t.co) > 0) this.doSkladu(t.co, 1);
+        // bez skladu na trase se vypustí do sudů, stejně jako když se trubka rozebere
+        else add(S.store, mk(t.co, 1));
         t.q--;
         continue;
       }
@@ -1536,7 +1567,7 @@ export class Yard {
     }
     this.ridi();
     for (const n of this.nets) {
-      n.have = n.need = 0;
+      n.have = n.need = n.aku = n.nab = 0;
       n.n[0] = n.n[1] = n.n[2] = 0;
     }
     const A: Mach[] = [];
@@ -1571,10 +1602,13 @@ export class Yard {
         m.e = (m.e || 0) + p * dt;
         N.need += p;
         N.n[2] += p;
-      } else if (d < 0 && (m.e || 0) > 0 && !this.rt.get(m)!.vyp) {
+        N.nab += p;
+        if (!this.rt.get(m)!.vyp) N.aku += Math.min(max, m.e / dt);
+      } else if ((m.e || 0) > 0 && !this.rt.get(m)!.vyp) {
         const p = Math.min(max, -d, m.e! / dt);
         m.e = Math.max(0, m.e! - p * dt);
         N.have += p;
+        N.aku += Math.min(max - p, m.e / dt);
       }
     }
     let kw = 0,
@@ -1956,6 +1990,7 @@ export class Yard {
   /** Co se na dvoře stalo a má se ukázat: ztuhlá lázeň, start sondy, sklizeň. Nastavuje hra. */ hlas?: (m: Mach, co: 'lazen' | 'start') => void;
   /** Lázeň elektrolýzy: bez proudu nejdřív stojí, pak ztuhne a várka je pryč. */
   private lazen(m: Mach, r: Rt, dt: number): boolean {
+    r.sat = this.satKdyby(m);
     if (r.sat >= LAZEN.sat) {
       m.zt = 0;
       return true;
@@ -2326,16 +2361,14 @@ export class Yard {
         t = this.y.m
           .filter(
             q =>
-              q !== m &&
-              !(q.kv && q.hp <= 0) &&
-              (q.hp < this.hpMax(q) || (q.po && PORUCHY_SAMY.has(q.po))) &&
-              Math.hypot(this.mid(q)[0] - x, this.mid(q)[1] - z) < OPRAVNA.r
+              q !== m && !(q.kv && q.hp <= 0) && (q.hp < this.hpMax(q) || sama(q)) && Math.hypot(this.mid(q)[0] - x, this.mid(q)[1] - z) < OPRAVNA.r
           )
-          .sort((a, b) => (a.po ? 0 : a.hp / this.hpMax(a)) - (b.po ? 0 : b.hp / this.hpMax(b)))[0];
+          .sort((a, b) => (sama(a) ? 0 : a.hp / this.hpMax(a)) - (sama(b) ? 0 : b.hp / this.hpMax(b)))[0];
       if (!t) return this.set(r, 'jede');
       if (!this.zeSkladu('soucastky', 1)) return this.set(r, 'ceka', 'soucastky');
       m.p = 0;
-      if (t.po) t.po = undefined;
+      // na co je potřeba člověk, to údržba nechá být a spraví aspoň plechy
+      if (sama(t)) t.po = undefined;
       else {
         const byl = t.hp <= 0;
         t.hp = Math.min(this.hpMax(t), t.hp + 60);
@@ -2601,4 +2634,5 @@ export class Yard {
     return this.y.m.filter(m => m.k === k && m.hp > 0).length;
   }
 }
+const sama = (m: Mach) => !!m.po && PORUCHY_SAMY.has(m.po);
 /** Poruchy, které zvládne údržba bez lidí. */ export const PORUCHY_SAMY = new Set(['lozisko', 'zkrat', 'ucpane', 'zamrzle']);

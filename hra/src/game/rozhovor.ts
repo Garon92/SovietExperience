@@ -28,6 +28,7 @@ import {
   proDrzi,
   proNedam,
   zRuky,
+  zaplat,
   coJeTo,
   it,
   mod,
@@ -66,7 +67,8 @@ import {
   nocRec,
   nalada,
   tajRec,
-  kamDomu
+  kamDomu,
+  vylec
 } from './lide';
 import { BEZ_TERMINU, SLIB, slib, slibChce, splnPrani, ukolOd } from './ukoly';
 import { povest, zTabulky } from './rezie';
@@ -199,7 +201,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
       ic: 'vodka',
       im: 'vodka',
       t: 'Rozváže jazyk oběma.',
-      off: has(S.inv, 'vodka') ? (maRys(c, 'stridmy') ? undefined : n.hot.vodka ? 'dnes stačilo' : undefined) : 'chybí vodka'
+      off: zRuky([S.inv], 'vodka') ? (maRys(c, 'stridmy') || !n.hot.vodka ? undefined : 'dnes stačilo') : proNedam([S.inv], 'vodka') || 'chybí vodka'
     });
     o.push({
       id: 'caj',
@@ -207,8 +209,8 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
       ic: 'cup',
       im: 'caj',
       t: 'Zahřeje, nikoho neurazí.',
-      off: !has(S.inv, 'caj')
-        ? 'chybí čaj'
+      off: !zRuky([S.inv], 'caj')
+        ? proNedam([S.inv], 'caj') || 'chybí čaj'
         : n.hot.caj
           ? 'dnes stačilo'
           : !(G.floor && obytny(G.floor.b)) && !G.fireNear()
@@ -331,7 +333,9 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
       });
   } else if (uk) o.push({ id: 'nic', cs: ukolCs(uk), ic: uk.ic, off: 'ještě to není' });
   if (c.taj && c.tajz)
-    for (const [id, cs, ic] of TJ[c.taj].o)
+    for (const [id, cs, ic] of TJ[c.taj].o) {
+      // o tentýž lék už prosí: dvakrát se nedává
+      if (id === 'lecit' && c.prani === 'lek' && c.pn === 'penicilin') continue;
       o.push({
         id: 'taj:' + id,
         cs: veta(cs, c.f, id === 'slibit' ? MESTO[kamDomu(c)].cs : ''),
@@ -341,6 +345,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         t: id === 'slibit' ? `Pojede s tebou a v partě místo nezabere. ${BEZ_TERMINU}` : 'Víš o ' + (c.f ? 'ní' : 'něm') + ' něco navíc.',
         zl: ['udat', 'vyhnat', 'vzit'].includes(id)
       });
+    }
   if (n.goods.length || n.trader)
     o.push({
       id: 'obchod',
@@ -421,9 +426,12 @@ const tajOff = (id: string, c: Clovek): string | undefined =>
     ? 'nejdřív splň, cos už slíbil' + (S.zena ? 'a' : '')
     : id === 'zaplatit' && S.rub < 40
       ? 'chce to 40 ₽'
-      : id === 'lecit' && !has(S.inv, 'penicilin')
-        ? 'chybí penicilin'
-        : undefined;
+      : id === 'lecit' && !zRuky([S.inv], 'penicilin')
+        ? proNedam([S.inv], 'penicilin') || 'chybí penicilin'
+        : // s horečkou se nikam nejede a slib by zakryl, že potřebuje lék
+          id === 'slibit' && c.nem
+          ? 'napřed ho postav na nohy'.replace('ho', c.f ? 'ji' : 'ho')
+          : undefined;
 /** Co se stane po volbě. */
 export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
   const n = u.npc!,
@@ -656,7 +664,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
       n.known = true;
       return { t: 'Díky, nepiju. Ale ty si dej.', rys: 'stridmy' };
     }
-    if (id === 'vodka' || id === 'caj') spend([S.inv], id, 1);
+    if (id === 'vodka' || id === 'caj') zaplat([S.inv], [[id, 1]]);
     hrej(id === 'sachy' ? 60 : id === 'vodka' ? 40 : 20);
     n.mood += id === 'vodka' ? 2.5 : id === 'hudba' ? 1.5 : 1.3;
     pamatuj(c, id === 'vodka' ? 'pil' : 'zahral', false);
@@ -923,8 +931,9 @@ function tajemstvi(G: Hra, n: Npc, id: string, pryc: () => void): Odp {
       pamatuj(c, 'splnil');
       return { t: 'Proč bys to dělal{o}? …Jsem tvůj člověk.'.replace('{o}', S.zena ? 'a' : ''), pozn: ['−40 ₽'], ok: true };
     case 'lecit':
+      if (!zRuky([S.inv], 'penicilin') || !zaplat([S.inv], [['penicilin', 1]])) return { t: 'A kde to máš?' };
       hotovo();
-      spend([S.inv], 'penicilin', 1);
+      vylec(c);
       vz(55);
       cvic('lec', 40, 'taj');
       pamatuj(c, 'splnil');

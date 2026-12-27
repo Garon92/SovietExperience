@@ -20,7 +20,7 @@ import { cisla } from './moc';
 import { prijdou, Strop, stropy, volnoJmen } from './obyvatele';
 import { jmenoPana, pamet, panD, panDomova } from './pani';
 import { hl, pridejHlas, sigH, slova } from './hlasy';
-import { nocT } from './tma';
+import { KDY, nocT } from './tma';
 import { zapis } from './denik';
 import { mos, stalo } from './moskva';
 
@@ -169,7 +169,7 @@ export function volby(kde: Odkud, kz = pasky()[0] || ''): Volba[] {
       id: 'vyzva',
       cs: 'Tak přijď',
       ic: 'fist',
-      co: 'přijde zítra, lidé se přestanou bát',
+      co: `přijde ${dnesJde(c) ? 'ještě dnes' : 'zítra'}, lidé se přestanou bát`,
       ne: panNe,
       ja: [`${jm}, vím, že posloucháš.`, 'A poslouchá celý Svaz.', 'Tak přijď.']
     }
@@ -224,6 +224,10 @@ const ODP: Record<Exclude<Rec, 'kdo'>, string[]> = {
   smir: ['Hezky prosíš. Dvě noci.', 'Dobrá. Stejně mi mrznou lidi.', 'Spi. Já umím čekat.'],
   vyzva: ['Zítra. Nezhasínej, ať trefím.', 'Odvážná slova. Zítra mi je řekneš do očí.', 'Dobře, že to slyší všichni.']
 };
+/** Když už je na cestě, neslibuje zítřek. */
+const DNES = ['Dnes. Nezhasínej, ať trefím.', 'Odvážná slova. Dnes v noci mi je řekneš do očí.', 'Dobře, že to slyší všichni.'];
+/** Vyráží na domov ještě dnes v noci? */
+const dnesJde = (c?: City) => !!c && pamet(panDomova(c)).noc === nocT();
 /** Úplně první odpověď, kterou kdy hráč dostane. */
 const PRVNI = 'Tady {m}. My mysleli, že jsme zbyli sami.';
 /** Odpoví lidé odjinud, pokaždé z jiných krajů. */
@@ -299,7 +303,7 @@ export function vysli(G: Hra, id: Rec, kde: Odkud, kz = ''): Vysledek {
         {
           cs: jmenoPana(k),
           kde: KRAJ[k]?.cs || '',
-          t: rng(hash(S.seed + '/pan/' + V.n)).pick(ODP[id]),
+          t: rng(hash(S.seed + '/pan/' + V.n)).pick(id === 'vyzva' && P.noc === n ? DNES : ODP[id]),
           x: STANICE[k]?.x ?? 50,
           d: { id: 'pan_' + k, d: 'nabidka', kraj: k, zena: !!D.zena },
           pan: k
@@ -315,7 +319,8 @@ export function vysli(G: Hra, id: Rec, kde: Odkud, kz = ''): Vysledek {
   } else {
     if (id === 'lide') V.lide = d + VYS.lide;
     else if (id === 'ceny') V.trh = d + VYS.kupci;
-    else if (id === 'tma') V.tma = n + VYS.tma - 1;
+    // v půl jedenácté už dnešní noc rozhodla: počítají se tři, které teprve přijdou
+    else if (id === 'tma') V.tma = n + VYS.tma - (poTme() ? 0 : 1);
     else if (id === 'ruce') V.ruce = d + R.int(1, VYS.ruce);
     else {
       povestV(kz, ohrana(kz) ? VYS.znova : VYS.povest);
@@ -349,6 +354,10 @@ export const slysiVsichni = () => (S.vys?.lide || 0) >= dayN();
 export const kupciDoma = (m: string) => (S.vys?.trh || 0) >= dayN() && obecM(m) === obecM(domov());
 /** O kolik líp drží města, dokud platí varování. */
 export const varovano = () => ((S.vys?.tma ?? -1) >= nocT() ? VYS.drzi : 0);
+/** Dnešní noc už se rozhodla. */
+const poTme = () => S.t >= nocT() * 1440 + 720 + KDY;
+/** Kolik nocí ještě varování pomůže. */
+export const varovanoNoci = () => Math.max(0, (S.vys?.tma ?? -1) - nocT() + (poTme() ? 0 : 1));
 /** Co ještě běží z minulých dnů. */
 export function bezi(): { ic: string; cs: string; za: string }[] {
   const V = S.vys,
@@ -358,7 +367,7 @@ export function bezi(): { ic: string; cs: string; za: string }[] {
   if (!V) return o;
   if ((V.lide || 0) > d) o.push({ ic: 'people', cs: 'lidé jsou na cestě', za: dny(V.lide! - d) });
   if ((V.trh || 0) >= d) o.push({ ic: 'trade', cs: 'kupci u dveří', za: dny(Math.min(VYS.kupci, V.trh! - d + 1)) });
-  if (varovano()) o.push({ ic: 'bulb', cs: 'města hlídají', za: mn(V.tma! - nocT() + 1, 'noc', 'noci', 'nocí') });
+  if (varovanoNoci()) o.push({ ic: 'bulb', cs: 'města hlídají', za: mn(varovanoNoci(), 'noc', 'noci', 'nocí') });
   if (V.ruce) o.push({ ic: 'hammer', cs: 'někdo jde k tobě', za: dny(Math.max(1, V.ruce - d)) });
   return o;
 }

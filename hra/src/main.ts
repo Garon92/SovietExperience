@@ -142,6 +142,8 @@ import { kmM, srovnejSane } from './game/doprava';
 import { srovnejDily } from './game/dilna';
 import { srovnejVyzkum } from './game/vyzkum';
 import { srovnejDeti } from './game/vztahy';
+import { srovnejLidi } from './game/domacnost';
+import { srovnejHlasy } from './game/hlasy';
 import { naladaVenku, mokro } from './game/nebe';
 import { OBYCSS } from './ui/obyvatele';
 import { SILCSS } from './ui/silueta';
@@ -732,7 +734,7 @@ async function start(t: HTMLElement, neu: boolean) {
     t.remove();
     G.view?.dispose();
     (G as any).view = undefined;
-    if (!neu) (srovnejSane(), srovnejDily(), srovnejVyzkum(), srovnejDeti());
+    if (!neu) (srovnejSane(), srovnejDily(), srovnejVyzkum(), srovnejDeti(), srovnejLidi(), srovnejHlasy());
     G.load(neu);
     // zavřelo se to uprostřed stěhování: co bylo na cestě, se vyloží teď
     steh.dolozSteh(G);

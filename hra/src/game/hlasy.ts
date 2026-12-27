@@ -101,17 +101,24 @@ export function rad(v: Velky, n = 6, t = S.t): Zastavka[] {
     return { m: T[i < T.length ? i : c - i], od: z + j * D, do: z + (j + 1) * D };
   });
 }
-/** Kde ho hráč dožene nejdřív: město, za kolik dní tam bude a do kdy tam počká. */
-export function potkani(v: Velky, kd = dnyTam): Zastavka & { den: number } {
-  const L = rad(v, 14);
+/** Kde ho hráč dožene nejdřív: město, za kolik dní tam bude a do kdy tam počká. `pozde` = do té doby už přestane volat, takhle se nepotkají. */
+export function potkani(v: Velky, kd = dnyTam): Zastavka & { den: number; pozde?: 1 } {
+  const L = rad(v, 60),
+    K = new Map<string, number>(),
+    h = hl().L.find(q => q.id === v.id);
   let nej: (Zastavka & { den: number }) | null = null;
   for (const z of L) {
-    const cesta = kd(z.m) * 1440,
+    if (!K.has(z.m)) K.set(z.m, kd(z.m));
+    const cesta = K.get(z.m)! * 1440,
       tam = Math.max(S.t + cesta, z.od);
     if (S.t + cesta > z.do - 180) continue;
     if (!nej || tam < S.t + nej.den * 1440) nej = { ...z, den: (tam - S.t) / 1440 };
+    // zastávky jdou po sobě: co začíná později, dřív už být nemůže
+    if (z.od > S.t + nej.den * 1440) break;
   }
-  return nej || { ...L[0], den: kd(L[0].m) };
+  const p = nej || { ...L[0], den: kd(L[0].m) },
+    pozde = !nej || (!!h && Math.floor(S.t / 1440 + p.den) + 1 > h.do);
+  return pozde ? { ...p, pozde: 1 } : p;
 }
 /** Místo, kam se za hlasem jede právě teď. */
 export function cilH(h: HlasS): string {
@@ -372,11 +379,26 @@ function naStupnici(H: HlasyS, v: Velky, sl: number): number {
   if (v.d === 'ticho') return xKraje(v.kraj);
   const X = xKraje(v.kraj),
     S0 = Object.values(STANICE).map(s => s.x);
-  for (const d of [POSUN[sl], -POSUN[sl], 1.7, -1.7, 4.4, -4.4]) {
-    const x = clamp(X + d, 1.5, 98.5);
-    if (!H.L.some(h => Math.abs(h.x - x) < 1.6) && !S0.some(s => Math.abs(s - x) < 1.4)) return x;
-  }
+  // když je u stanice kraje plno, hledá se dál a dál od ní: dva hlasy na jednom místě by nešly rozeznat
+  const D = [POSUN[sl], -POSUN[sl], 1.7, -1.7, 4.4, -4.4, ...[...Array(200).keys()].map(i => (i % 2 ? -1 : 1) * (1.5 + (i >> 1)))];
+  for (const [od, st] of [
+    [1.6, 1.4],
+    [1, 1]
+  ])
+    for (const d of D) {
+      const x = clamp(X + d, 1.5, 98.5);
+      if (!H.L.some(h => h.id !== v.id && Math.abs(h.x - x) < od) && !S0.some(s => Math.abs(s - x) < st)) return x;
+    }
   return clamp(X + POSUN[sl], 1.5, 98.5);
+}
+/** Starší hra uměla posadit dva hlasy na totéž místo stupnice: ten druhý pak nešel naladit. */
+export function srovnejHlasy() {
+  const H = hl();
+  H.L.forEach((h, i) => {
+    const v = vel(h.id);
+    if (v && v.d !== 'ticho' && H.L.some((q, j) => q !== h && Math.abs(q.x - h.x) < 1 && (j < i || vel(q.id)?.d === 'ticho')))
+      h.x = naStupnici(H, v, h.sl);
+  });
 }
 /** Číslo ke dveřím: pořád stejné, i když ho hráč nikdy neslyšel. */
 export const kodHlasu = (id: string) => [0, 1, 2].map(i => 1 + (hash(id + '#' + i + S.seed) % 9)).join('');

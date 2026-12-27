@@ -3213,6 +3213,12 @@ export const VELKE: Velky[] = [
     }
   )
 ];
+/** Co chybí každému z nich: stojí to na kartě hlasu i u stožáru. */
+const DILY_VYS: [string, number][] = [
+  ['elektronka', 3],
+  ['kabel', 3],
+  ['soucastky', 4]
+];
 /** Vysílače čtrnácti krajů: ozvou se, až když stanice, kterou už znáš, umlkne. */
 const T = (kraj: string, u: string, p: [number, number], cs: string, stanice: string, s: string, zli: [string, number][], neb: number): Velky => ({
   id: 'vys_' + kraj,
@@ -3226,24 +3232,21 @@ const T = (kraj: string, u: string, p: [number, number], cs: string, stanice: st
   neb,
   v: `${stanice} mlčí. Slyšíš jen nosnou.`,
   vez: ['@radio:hlasy z daleka', 'kazeta'],
+  chce: DILY_VYS,
   t: 'Stožár je vidět dřív než město. Světlo na něm ne.',
   s,
   zli,
   o: [
     V('Opravit vysílač', 'wrench', 100, { t: 'Červené světlo na špičce. A pod ním znovu hudba.', hl: 1, xp: 180, pov: { k: 14 } }, undefined, {
-      da: [
-        ['elektronka', 3],
-        ['kabel', 3],
-        ['soucastky', 4]
-      ]
+      da: DILY_VYS
     }),
-    dal('Bez dílů to nepůjde. Ale teď víš jakých.', 'Vrátit se s díly')
+    dal('Bez dílů to nepůjde. Stožár počká.', 'Vrátit se s díly')
   ],
   dar: ['radar', '']
 });
 export const VYSILACE: Velky[] = [
   T('sever', 'vologda', [-33, -41], 'Stožár Lednaja', 'Leningrad', 'Lampy ve skříni jsou prasklé mrazem. Jedna ještě žhne.', [['vlk', 3]], 2),
-  T('stred', 'vladimir', [38, 24], 'Stožár Šabolka', 'Moskva', 'Mikrofon je zapnutý. Celou dobu slyšel tvoje kroky.', [['metrar', 2]], 3),
+  T('stred', 'vladimir', [38, 24], 'Stožár Šabolka', 'Tula', 'Mikrofon je zapnutý. Celou dobu slyšel tvoje kroky.', [['metrar', 2]], 3),
   T('povolzi', 'uljanovsk', [-31, 29], 'Stožár Vjaz', 'Volgograd', 'Hlasatelka odešla uprostřed věty. Je v deníku.', [['lupic', 2]], 2),
   T('ural', 'kurgan', [-42, -23], 'Stožár Rudyj', 'Sverdlovsk', 'Někdo vytrhal kabely a pečlivě je smotal.', [['ostraha', 2]], 3),
   T('zsibir', 'barnaul', [36, -28], 'Stožár Altaj', 'Novosibirsk', 'Ve studiu hoří lampička „vysíláme“. Kabel k ní nevede.', [['vlk', 4]], 3),

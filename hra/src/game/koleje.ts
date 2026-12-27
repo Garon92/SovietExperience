@@ -209,8 +209,12 @@ export function zMist(i: string, n: number) {
   }
 }
 /** Zaplatí materiál na úsek. Nejdřív kolejnice, zbytek ocelí. */
-export function zaplatUsek(a: string, b: string) {
-  for (const [i, n] of cenaUseku(a, b).co) {
+export const zaplatUsek = (a: string, b: string) => zaplatUseky([[a, b]]);
+/** Zaplatí víc úseků najednou: co z kolejnice zbude na jednom, to se položí na dalším. Stojí to přesně tolik, kolik říká plán. */
+export function zaplatUseky(U: [string, string][]) {
+  const co = new Map<string, number>();
+  for (const [a, b] of U) for (const [i, n] of cenaUseku(a, b).co) co.set(i, (co.get(i) || 0) + n);
+  for (const [i, n] of co) {
     let zb = n;
     if (i === 'ocel') {
       const k = Math.min(poRuce('kolej'), Math.floor(zb / 5));

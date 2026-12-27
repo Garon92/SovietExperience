@@ -229,11 +229,13 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
       }${h.ver === 0 && !na ? `<span class="nj" ${T('Nevěříš mu', 'Přijdeš se zbraní v ruce.')}>${ic('gun')}</span>` : ''}${h.vi ? `<span class="nci" ${T('Číslo', 'Bude se hodit u dveří. Co chybí, uslyšíš blíž nebo v noci.')}>${h.vi}</span>` : ''}</div></div>${
         na
           ? `<div class="ndl"><p>${k && w.d !== 'pisnicka' ? 'Odkud přesně, to půjde poznat blíž, nebo v noci.' : w.t}</p>${
-              pot ? `<p class="npo">${ic('train')}Potkáš ho: ${misto(pot.m)?.cs}, ${pot.den < 0.09 ? 'hned' : 'za ' + jak(pot.den)}</p>` : ''
+              pot
+                ? `<p class="npo">${ic('train')}${pot.pozde ? 'Takhle ho nedoženeš. Chce to rychlejší vůz' : `Potkáš ho: ${misto(pot.m)?.cs}, ${pot.den < 0.09 ? 'hned' : 'za ' + jak(pot.den)}`}</p>`
+                : ''
             }${
               ch.length || w.vez.length
                 ? `<div class="nob">${ch.length ? `<div class="nvz"><em>chtějí</em>${chtejiHtml(ch)}</div>` : ''}${
-                    w.vez.length ? `<div class="nvz"><em>odměna</em>${vez(w.vez, !ch.length)}</div>` : ''
+                    w.vez.length ? `<div class="nvz"><em>odměna</em>${vez(w.vez, !w.chce?.length)}</div>` : ''
                   }</div>`
                 : ''
             }<div class="nbt">${

@@ -46,6 +46,7 @@ export interface Fx {
   /** zásoba zboží ve městě krát tolik */ cena?: [string, number];
   /** ví číslo k trezoru */ kod?: 1;
   /** zvíře zůstane doma */ zver?: string;
+  /** situace složené za běhu: co se zařídí hned po volbě, ještě než uteče čas */ pred?: () => void;
   /** situace složené za běhu: co se ještě stane, vrátí poznámku */ fce?: () => string | void;
   /** hlas z rádia: 1 = dopadl dobře a něco z něj zůstane doma, 2 = je po něm; bez hl volá dál */ hl?: 1 | 2;
   /** pojmenovaná věc; '?' = některá, kterou ještě nemáš */ jm?: string;

@@ -2,7 +2,7 @@
 import { recNaDojem } from './dojem';
 import { oken } from './obyvatele';
 import { rng, Rng, R, clamp, hash } from '../core/rng';
-import { S, St, Clovek, mk, add, mod, has, cityS, it, dayN, stranka, um, povol, krajS, maJm } from '../core/state';
+import { S, St, Clovek, Crew, mk, add, mod, has, cityS, it, dayN, stranka, um, povol, krajS, maJm } from '../core/state';
 import { LOOT } from '../data/items';
 import { DOVN, Dov, POV } from '../data/postava';
 import { RYS, RYSY, PRANI, TAJ, PRN, TJ, CO_CHCE, LEKY_CHCE, PRACE, MLADI, PAMET, ODP, Sklon, Rys } from '../data/lide';
@@ -269,6 +269,27 @@ export function pamatuj(c: Clovek, co: string, sit = true) {
     if (Math.abs(zn) > 8) pamatuj(k, zn > 0 ? 'slysel' : 'slyselz', false);
   }
 }
+/** Kdo jde s hráčem nebo u něj bydlí, ať je právě kdekoliv. Každý člověk je takhle nejvýš jeden. */
+export const uHrace = (id: string): Crew | undefined =>
+  S.parta.find(q => q.id === id) ||
+  Object.values(S.cities)
+    .flatMap(m => m.crew || [])
+    .find(q => q.id === id);
+/** Dostal lék, který potřeboval: horečka je pryč a s ní i prosba o něj a tajemství, že je nemocný. */
+export function vylec(c: Clovek) {
+  c.nem = undefined;
+  if (c.prani === 'lek') c.prani = c.pn = undefined;
+  if (c.taj === 'nemoc') c.taj = c.tajz = undefined;
+}
+/** Na kom hra ještě stojí: kdo žije s hráčem, komu něco slíbil, koho veze, kdo stůně a s kým má něco přijít. */
+function potrebni(): Set<string> {
+  return new Set([
+    ...[...S.parta, ...Object.values(S.cities).flatMap(m => m.crew || [])].map(q => q.id),
+    ...(S.ukoly || []).map(u => u.kdo || ''),
+    ...(S.vezu || []).map(v => v.id),
+    ...(S.navaz || []).map(n => n.kdo || '')
+  ]);
+}
 /** Zařadí člověka mezi známé; občas ho sváže s někým, koho už hráč zná. */
 export function uloz(c: Clovek) {
   if (S.lide[c.id]) return;
@@ -288,9 +309,11 @@ export function uloz(c: Clovek) {
   }
   const L = Object.values(S.lide);
   if (L.length > 160) {
-    const x = L.filter(q => !q.rod && Math.abs(q.vz) < 12 && q.id !== c.id && !S.parta.some(p => p.id === q.id)).sort(
-      (a, b) => (a.pam.at(-1)?.[1] || 0) - (b.pam.at(-1)?.[1] || 0)
-    )[0];
+    // kdo je na někoho navázaný, toho hra nezapomene; když není koho, ať je známých o pár víc
+    const P = potrebni(),
+      x = L.filter(q => !q.rod && Math.abs(q.vz) < 12 && q.id !== c.id && !P.has(q.id) && !q.nem).sort(
+        (a, b) => (a.pam.at(-1)?.[1] || 0) - (b.pam.at(-1)?.[1] || 0)
+      )[0];
     if (x) delete S.lide[x.id];
   }
 }

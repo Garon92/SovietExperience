@@ -13,7 +13,7 @@ import { ITEMS } from '../data/items';
 import { jmenoDomu } from '../world/domy';
 import { silou } from '../ui/moc';
 import { jmenoPana, pamet } from './pani';
-import { cenaTrafa, naProblem, reseni, vyreseno } from './moc';
+import { cenaTrafa, dokonciOpravu, naProblem, pustilSe, reseni, vyreseno } from './moc';
 import { VYNOS } from './vynosy';
 import { cilPatro } from './obsazeni';
 import { cvic } from './vyvoj';
@@ -61,10 +61,11 @@ export function volbyMoci(G: Hra, v: V): Vol[] {
             'gears',
             {
               t: D.tech[4],
+              pred: () => pustilSe(p, 90),
               h: 1.5,
               fce: () => {
                 cvic(r.tech.dov, 80, 'problem');
-                vyreseno(G, p, 'tech');
+                dokonciOpravu(G, p, true);
               }
             },
             { da: r.tech.zbo }
@@ -72,10 +73,12 @@ export function volbyMoci(G: Hra, v: V): Vol[] {
           p: r.tech.sance,
           no: {
             t: 'Nepovedlo se. Půlka materiálu je pryč.',
+            pred: () => pustilSe(p, 90),
             h: 1.5,
             fce: () => {
               cvic(r.tech.dov, 40, 'problem');
               for (const [i, n] of r.tech.zbo) if (n > 1) add(S.inv, mk(i, Math.floor(n / 2)));
+              return dokonciOpravu(G, p, false);
             }
           }
         },

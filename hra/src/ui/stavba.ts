@@ -84,8 +84,11 @@ interface Krok {
   s: Sablona;
   /** co se při tom uklidilo (stromy, harampádí) */ u: Uklizeno[];
   /** co se má uklidit znovu, když se jde zase vpřed */ z: number[];
+  /** v jakém stavu stroje byly: kde stál, který to je a co na něm zůstane */ st: [number, number, string, Partial<Mach>][];
 }
-const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b: [], t: [] }, u: [], z: [] });
+/** Co ke stroji patří, ale do šablony ne: porucha, kdy se spraví, dnešní start rampy, náboj akumulátoru, hnojivo a rozdělaný kus navíc. */
+const stavS = (m: Mach): Partial<Mach> => ({ po: m.po, pd: m.pd, den: m.den, e: m.e, hn: m.hn, hz: m.hz, vb: m.vb });
+const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b: [], t: [] }, u: [], z: [], st: [] });
 /** Co z věci na dvoře zbude, když se uklidí. Co patří na stavbu domu, to se nerozebírá. */
 const uklidit = (p: { k: string; sta?: boolean; ul?: any }) => (p.sta ? undefined : zbudeP(p));
 const minuty = (m: number) => (m < 60 ? m + ' min' : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
@@ -313,12 +316,12 @@ export class Stavby {
   otocStroj(m: Mach): boolean {
     const Y = this.Y,
       r = (m.r + 1) % 4,
-      plno = Y.cells({ ...m, r }).some(([a, b]) => {
-        const o = Y.at.get(b * 1000 + a);
-        return (o && o !== m) || !Y.inZone(a, b) || (!o && !!Y.E.lvl.solid[Y.E.lvl.i(a, b)]);
-      });
-    if (plno) {
-      this.ui.toast('Nemá se kam otočit', 'x', -1);
+      // co stojí na místě, to se jen přetočí; kdo mění půdorys, ten musí projít stejně jako nová stavba
+      ne = Y.cells({ ...m, r }).every(([a, b]) => Y.at.get(key(a, b)) === m)
+        ? ''
+        : Y.why(m.k as any, m.x, m.z, r, (a, b) => !this.G.units.some(u => u.st !== 'mrtvy' && u.x === a && u.z === b), undefined, m);
+    if (ne) {
+      this.ui.toast(ne === 'Tady už něco stojí' ? 'Nemá se kam otočit' : `Otočit nejde. ${ne}`, 'x', -1);
       return false;
     }
     m.r = r;
@@ -339,7 +342,10 @@ export class Stavby {
     if (o && !Y.isBelt(o)) {
       for (const [a, b] of Y.cells(o)) q.c.add(key(a, b));
       // rozbitý stroj se zpátky nevrátí
-      if (o.hp > 0) q.s.m.push({ ...tov.opis(this.G, o), hp: o.hp, nv: o.nv, sl: o.sl });
+      if (o.hp > 0) {
+        q.s.m.push({ ...tov.opis(this.G, o), hp: o.hp, nv: o.nv, sl: o.sl });
+        q.st.push([o.x, o.z, o.k, stavS(o)]);
+      }
       return;
     }
     q.c.add(k);
@@ -399,6 +405,11 @@ export class Stavby {
     for (const m of q.s.m) {
       const n = Y.mach(m.x, m.z);
       if (n && m.hp) n.hp = Math.min(Y.hpMax(n), m.hp);
+    }
+    // krok zpět není oprava ani nový stroj: porucha, dnešní start i náboj v akumulátoru zůstanou, jak byly
+    for (const [x, z, k, v] of q.st) {
+      const n = Y.mach(x, z);
+      if (n?.k === k) Object.assign(n, v);
     }
     Y.index();
     G.solids();

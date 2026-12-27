@@ -62,11 +62,15 @@ export function nebezpeci(c: City, t: TypV, L: Crew[]): number {
     sila = L.reduce((a, q) => a + 0.5 + q.lvl * 0.07 + (q.dov?.[V.dov] || 0) / 90 + (q.eq?.zbran ? 0.35 : 0), 0);
   return Math.round(clamp((V.neb + c.danger * 5) / Math.max(0.6, sila * 0.8), 2, 70));
 }
+/** Komu hráč slíbil odvoz, ten se nikam nerozejde: jede s ním, jakmile hráč vyrazí. */
+export const slibena = (id: string) => !!S.vezu?.some(v => v.id === id);
 export function vysli(G: Hra, t: TypV, L: Crew[]): string {
   srovnejVypravy();
   if (vypravy().length >= kolikVyprav()) return 'Už jsou venku';
   if (!L.length || L.length > 3) return 'Pošli jednoho až tři';
   if (L.some(q => !platny(q))) return 'Někdo stůně';
+  const s = L.find(q => slibena(q.id));
+  if (s) return `${s.name.split(' ')[0]} čeká, až ${s.f ? 'ji' : 'ho'} odvezeš`;
   const jidla = L.length * VYPRAVY[t].dni,
     f = proLidi().sort((a, b) => it(a).val - it(b).val);
   if (f.reduce((a, s) => a + s.n, 0) < jidla) return `Na cestu chtějí ${jidla}× jídlo`;

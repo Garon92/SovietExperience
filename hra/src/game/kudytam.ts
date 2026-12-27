@@ -3,7 +3,7 @@ import { S, dayN, maJm, tihne, um } from '../core/state';
 import { AUT } from '../data/auta';
 import { autaTu, kapacita, naplneno, poRuce, smena } from './obchod';
 import { cim, jeSpoj, planCesty } from './doprava';
-import { jizdne, trate } from './koleje';
+import { jizdne, stojici, trate } from './koleje';
 import { volniTu } from './parta';
 import { cestaV } from './vliv';
 
@@ -29,6 +29,9 @@ export const klicCest = () =>
     S.zatar?.length || 0,
     // co je v nádržích a na skladě: po dotankování musí rádio i mapa říkat totéž
     ...PALIVA.map(i => Math.floor(poRuce(i))),
+    S.zamky?.includes('maso') ? 'z' : '',
+    // osobní vlak, který už stojí u nástupiště, tam bude dřív
+    stojici(),
     S.parta.length,
     // co z cesty pěšky dělá jinou cestu: výbava, náklad a co hráč umí
     poRuce('lyze') > 0 ? 'l' : '',

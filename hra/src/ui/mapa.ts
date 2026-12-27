@@ -733,7 +733,16 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
     if (jedeVlak()) return;
     const m = misto(id)!,
       V = D.cim(id),
-      P = V.map(a => D.planCesty(G, id, a, zde, opravit)),
+      N = new Map<D.Cesta, ReturnType<typeof D.nalozit>>(),
+      P = V.map(a => {
+        const p = D.planCesty(G, id, a, zde, opravit);
+        if (!uvnitr(p) || p.ne || (p.pal && p.pal[2] < p.pal[1])) return p;
+        // jede se uvnitř: co leží jen na nádraží, se musí napřed naložit, a cestou se jí jen to, co se vešlo
+        const nal = D.nalozit(a!, p),
+          q = { ...p, mam: D.porciVeVlaku(a!, nal.L) };
+        N.set(q, nal);
+        return q;
+      }),
       c = P[Math.max(0, V.indexOf(vybral && V.includes(auto) ? auto : tam(id).auto))],
       dop = D.dopad(c),
       st = D.STAVC[D.stavCest(zde, id)],
@@ -746,8 +755,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       kusu = (n: number) => String(n).replace('.', ','),
       smrt = dop.hp >= S.hp,
       zak = O.mojeZak().filter(z => z.kam === id),
-      /** jede se uvnitř: co leží jen na nádraží, se musí napřed naložit */
-      nal = uvnitr(c) && c.pal && !malo ? D.nalozit(c.auto!, c) : null,
+      nal = N.get(c),
       prib = c.ne ? [] : D.pribalit(c),
       nalJ = (nal?.L || []).filter(q => it(q[0]).food).reduce((n, q) => n + q[1], 0),
       ok = !c.ne && !malo && !smrt && !nal?.ne,
@@ -814,6 +822,9 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                 [
                   [c.pal[0] === 'kanystr' ? 'spálí kanystrů' : 'spálí', kusu(c.pal[1])],
                   ['máš', kusu(c.pal[2])],
+                  ...(it(c.pal[0]).food && O.poRuce(c.pal[0]) > c.pal[2]
+                    ? [['zamčené zůstane', O.poRuce(c.pal[0]) - c.pal[2]] as [string, number]]
+                    : []),
                   ...(c.auto?.nad ? [['z toho v nádrži', kusu(c.auto.nad)] as [string, string]] : []),
                   ...(nal?.L.filter(q => q[0] === c.pal![0]).map(q => ['při odjezdu se naloží', kusu(q[1])] as [string, string]) || [])
                 ],
@@ -855,7 +866,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
             : ''
         }
         ${c.vlek ? `<div ${T('Vrak na laně', 'Zpomalí tě a víc se spálí. Odpojí se, až budeš v městě, kde bydlíš.')}>${ic('rope')}<span>na laně</span><b>${AUT[c.vlek.t].cs}</b></div>` : ''}
-        ${c.zpet ? `<div class="z" ${T('Cesta zpátky', 'Vlak tě tam doveze s lidmi, kteří tu zůstanou. V cíli zatím nikoho nemáš: vezmi je do party, nebo se vrať osobním vlakem.', [['bude chybět', mn(c.zpet, 'člověk', 'lidé', 'lidí')]])}>${ic('people')}<span>na zpátek chybí</span><b>${c.zpet}</b></div>` : ''}
+        ${c.zpet ? `<div class="z" ${T('Cesta zpátky', 'Vlak tě tam doveze s lidmi, kteří tu zůstanou. V cíli zatím nikoho nemáš: vezmi je do party, nebo se vrať osobním vlakem.', [['bude chybět', mn(c.zpet, 'člověk', 'lidé', 'lidí')]])}>${ic('people')}<span>zpátky chybí</span><b>${c.zpet}</b></div>` : ''}
         ${c.led ? `<div class="z" ${T('Tenký led', 'Jede se po řece. Čím těžší auto, tím větší sázka.', [['praskne', c.led + ' %']], 'Rodák z Povolží ví, kudy.')}>${ic('led')}<span>led praskne</span><b>${c.led} %</b></div>` : ''}
       </div>
       ${cenyTam(id)}${zak.length ? `<div class="kol">${zak.map(z => `<span ${T('Zakázka', O.zakJm(z), [['do dne', z.do]])}>${ic('papir')}${im(z.i)}${z.n}×</span>`).join('')}</div>` : ''}
@@ -976,6 +987,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       ui.close();
       // co na cestu chybí ve voze, to se z nádraží přeloží dřív, než se nastoupí
       D.naloz(a, nal.L);
+      // i slíbená výstroj: po nástupu už sklad ve městě po ruce není
+      D.pribal(c);
       return void nastup(G as any, a, () => {
         const r = rozjed(G as any, D.planCesty(G, c.kam, a, zde, opravit));
         if (r !== 'ok') ui.toast(r, 'train', -1);

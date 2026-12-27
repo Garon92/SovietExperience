@@ -10,17 +10,17 @@ import { maDomov, domov } from '../game/svet';
 import { ukolCs } from '../game/adresa';
 import { mn } from '../core/rod';
 import type { Ui } from './ui';
-import { S, St, Crew, it, take, add, volne, zaplat, proDrzi, clamp, jeZam } from '../core/state';
+import { S, St, Crew, it, take, add, volne, zaplat, zRuky, proNedam, clamp, jeZam, stat } from '../core/state';
 import { ic, im, itm, por, score, prazdno } from './kit';
 import { audio } from '../audio/audio';
 import { DOVCS, DOV, Dov } from '../data/postava';
 import { RYS, PRN } from '../data/lide';
 import { JOBS } from '../data/rules';
-import { rysJm, prace, praniJak, pamatuj, veta } from '../game/lide';
+import { rysJm, prace, praniJak, pamatuj, veta, vylec } from '../game/lide';
 import { platny, smir, PRACED, jobsCs, zakazniku } from '../game/domov';
 import { vem, kolikParty, naUroven, lezi, stavZdravi, osetreni, osetri } from '../game/parta';
 import { slib, ukolOd, hotovyUkol } from '../game/ukoly';
-import { VYPRAVY, TypV, vypravy, kolikVyprav, nebezpeci, srovnejVypravy, vysli } from '../game/vyprava';
+import { VYPRAVY, TypV, vypravy, kolikVyprav, nebezpeci, slibena, srovnejVypravy, vysli } from '../game/vyprava';
 import { dni } from './kit';
 import { dayN } from '../core/state';
 import { T } from './rozhovor';
@@ -233,7 +233,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         max = kolikVyprav(),
         D = c.crew.filter(x => !x.vyp);
       // kdo mezitím odešel s hráčem, onemocněl nebo je pryč, ten vybraný není
-      for (const id of [...jdou]) if (!D.some(x => x.id === id && !lezi(x))) jdou.delete(id);
+      for (const id of [...jdou]) if (!D.some(x => x.id === id && !lezi(x) && !slibena(id))) jdou.delete(id);
       const P = D.filter(x => jdou.has(x.id));
       if (!max)
         return c.crew.length
@@ -247,10 +247,17 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       ).join('')}${
         V.length < max && D.length
           ? `<div class="vpl">${D.map(x => {
-              const st = lezi(x);
+              const sl = slibena(x.id),
+                st = lezi(x) || sl;
               return `<button data-vj="${x.id}" class="${jdou.has(x.id) ? 'on' : ''}" ${st ? 'disabled' : ''} ${T(
                 x.name,
-                st ? 'Stůně, nikam nemůže.' : jdou.has(x.id) ? 'Půjde. Kliknutím zůstane doma.' : 'Kliknutím půjde taky.',
+                sl
+                  ? `Čeká, až ${x.f ? 'ji' : 'ho'} odvezeš, jak máš slíbeno.`
+                  : st
+                    ? 'Stůně, nikam nemůže.'
+                    : jdou.has(x.id)
+                      ? 'Půjde. Kliknutím zůstane doma.'
+                      : 'Kliknutím půjde taky.',
                 (Object.entries(x.dov || {}) as [Dov, number][])
                   .sort((a, b) => b[1] - a[1])
                   .slice(0, 3)
@@ -332,8 +339,8 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         dluh = p === 'dluh',
         // hrob se kope venku: bez náčiní to nejde
         kop = p !== 'hrob' || ['krumpac', 'lopatka'].some(i => [...S.inv, ...S.store, ...Object.values(S.eq)].some(x => x?.i === i)),
-        mam = vec ? zas().reduce((a, z) => a + volne(z, vec), 0) : 0,
-        drzi = vec ? proDrzi(zas(), vec) : '',
+        mam = vec ? zRuky(zas(), vec) : 0,
+        drzi = vec ? proNedam(zas(), vec) : '',
         // dluh se zaplatí a hrob vykope i bez něj, čaj ani slib ne
         pryc = p === 'dluh' || p === 'hrob' ? '' : daleko(q),
         ma = vec ? mam > 0 : dluh ? S.rub >= +k.pn! : kop,
@@ -498,10 +505,11 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         if (zapsal) hotovyUkol(u!);
         else if (['vec', 'lek'].includes(k.prani!)) {
           // bez předané věci žádná věrnost
-          if (daleko(q) || !zaplat(zas(), [[k.pn!, 1]])) return draw();
+          if (daleko(q) || !zRuky(zas(), k.pn!) || !zaplat(zas(), [[k.pn!, 1]])) return draw();
+          if (k.prani === 'lek') vylec(k);
           k.prani = k.pn = undefined;
         } else if (k.prani === 'spolecnost') {
-          if (daleko(q) || !zaplat(zas(), [['caj', 1]])) return draw();
+          if (daleko(q) || !zRuky(zas(), 'caj') || !zaplat(zas(), [['caj', 1]])) return draw();
           G.pass(30);
           k.prani = undefined;
         } else if (k.prani === 'dluh') {
@@ -524,7 +532,8 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         q.prani = q.pn = undefined;
         q.ver = clamp((q.ver ?? 50) + 25, 0, 100);
         q.mood = Math.min(3, q.mood + 1.2);
-        if (!zapsal) pamatuj(k, 'splnil');
+        // splněná prosba je splněná prosba, ať se vyřídí v rozhovoru, nebo tady
+        if (!zapsal) (pamatuj(k, 'splnil'), stat('prosby'));
         audio.sfx('level_up', { vol: 0.5 });
         ui.toast(q.name.split(' ')[0] + ': věrnost +25', 'heart', 1);
       }

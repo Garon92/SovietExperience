@@ -8,7 +8,7 @@ import { ITEMS } from '../data/items';
 import { MESTO } from '../data/cities';
 import { PRN, RYS, CO_CHCE } from '../data/lide';
 import { DOVCS, Dov } from '../data/postava';
-import { pamatuj, uloz, veta, praniJak, sklon, maRys, nesplnitelne, praniRec } from './lide';
+import { pamatuj, uloz, veta, vylec, uHrace, praniJak, sklon, maRys, nesplnitelne, praniRec } from './lide';
 import { povest } from './rezie';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
@@ -101,14 +101,14 @@ export function slib(G: Hra, c: Clovek): string {
   );
 }
 /** Komu to hráč slíbil, ten už nežije: dodržet se to dá, poděkovat nepřijde nikdo. */
-export const poMrtvem = (u: Ukol) => !!u.kdo && !!S.lide[u.kdo]?.mrtvy;
+export const poMrtvem = (u: Ukol) => !!u.kdo && (!S.lide[u.kdo] || !!S.lide[u.kdo].mrtvy);
 const splnen = (G: Hra, u: Ukol) => {
   if (u.hot) return;
   const marne = poMrtvem(u);
   u.h = u.n;
   if (marne) {
     S.ukoly = L().filter(x => x !== u);
-    zapis('hrob', `${S.lide[u.kdo!].name}: slib je splněný`);
+    zapis('hrob', `${S.lide[u.kdo!]?.name || u.cs}: slib je splněný`);
     stat('prosby');
   } else u.hot = 1;
   audio.sfx('level_up', { vol: 0.6 });
@@ -164,9 +164,10 @@ export const vUkolech = {
     }
   },
   mesto(G: Hra, id: string) {
-    const jede = (S.vezu || []).filter(v => v.kam === id);
+    // kdo je zrovna na výpravě, ten s hráčem nejel: sveze se příště
+    const jede = (S.vezu || []).filter(v => v.kam === id && !uHrace(v.id)?.vyp);
     if (!jede.length) return;
-    S.vezu = S.vezu!.filter(v => v.kam !== id);
+    S.vezu = S.vezu!.filter(v => !jede.includes(v));
     for (const v of jede) {
       const u = L().find(x => x.k === 'domu' && x.kdo === v.id);
       if (u) splnen(G, u);
@@ -222,6 +223,7 @@ export function splnPrani(G: Hra, c: Clovek, kus?: St): { t: string; got: St[] }
     return null;
   c.vz = clamp(c.vz + 10, -100, 100);
   pamatuj(c, 'splnil');
+  if (k === 'lek') vylec(c);
   c.prani = c.pn = undefined;
   stat('prosby');
   zapis('heart', c.name + ': splněné přání');

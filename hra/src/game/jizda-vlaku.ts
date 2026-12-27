@@ -21,7 +21,7 @@ import { nocNaCeste, nocPo } from './nebe';
 import { odjelH, prijelH } from './hlasy';
 import { kmM, naCesteZ, odjezdi, opraveno, planCesty, pribal, spalPalivo, vrakyTu, zaCestujici } from './doprava';
 import type { Cesta } from './doprava';
-import { hotovyUsek, klicTrati, naPraci, podilU, rekniDepo, usek, zaplatUsek } from './koleje';
+import { hotovyUsek, klicTrati, naPraci, podilU, rekniDepo, usek, zaplatUseky } from './koleje';
 import { jeZast, naUseku, opravenaZ, uklidZatar, zastM, zatarZ } from './zastavky';
 import { maFrezu } from './tuning';
 import { naCeste, vyber } from './rezie';
@@ -156,8 +156,8 @@ export function rozjed(G: Hra, c: Cesta): string {
   if (c.pal && c.pal[2] < c.pal[1]) return 'Málo paliva';
   const od = odVlaku(S.city);
   pribal(c);
+  zaplatUseky((c.oprava?.U || []).filter(([x, y]) => !opraveno(x, y) && !naPraci(x, y)));
   for (const [x, y] of c.oprava?.U || []) {
-    if (!opraveno(x, y) && !naPraci(x, y)) zaplatUsek(x, y);
     G.vzkazy.push(hotovyUsek(klicTrati(x, y)), ...rekniDepo(klicTrati(x, y)));
     G.xp(90);
     cvic('mec', 60, 'trat');

@@ -31,7 +31,7 @@ import { audio } from '../audio/audio';
 import { wait, Unit } from './units';
 import { oddech } from './oddech';
 import { Npc, worth, makeNpc } from './people';
-import { novyClovek, uloz, rysJm, veta, pamatuj } from './lide';
+import { novyClovek, uHrace, uloz, rysJm, veta, pamatuj } from './lide';
 import { novyCrew as zKoho, denDoma, platny } from './domov';
 import { denSvazu, zpravaTrhu, zasobaMesta } from './obchod';
 import { denDluhu } from './vymahaci';
@@ -1722,7 +1722,8 @@ export class Hra extends Dvur {
   /** Ráno: někdo přijde poděkovat, nebo doma něco řeší. */
   private rano() {
     const d = diky();
-    if (d && this.isHome()) {
+    // kdo přišel už včera a pořád tu stojí, ten neklepe podruhé
+    if (d && this.isHome() && !this.units.some(u => u.st !== 'mrtvy' && u.npc?.c?.id === d.c.id)) {
       const n = makeNpc('dik' + Math.floor(S.t), d.c.id.length * 7 + dayN());
       n.c = d.c;
       Object.assign(n, {
@@ -1820,6 +1821,9 @@ export class Hra extends Dvur {
   }
   /** Parťák, kterého si hráč vybral. Kdo přijde sám, ten jde mezi obyvatele a jméno neříká. */
   recruit(n: Npc): Crew | null {
+    // tentýž člověk se nepřidá podruhé, i kdyby u dveří stál dvakrát
+    const uz = n.c && uHrace(n.c.id);
+    if (uz) return uz;
     const kam = kamNovy();
     if (!kam) return null;
     const q = this.novyCrew(n.c || null),

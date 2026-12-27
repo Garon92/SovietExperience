@@ -1,0 +1,69 @@
+// Jeden člověk, jeden život: co po sobě v uložené hře nechaly starší verze. Volá se při načtení, na zdravé hře nic nezmění.
+import { S, Crew, City, Clovek, St, add } from '../core/state';
+import { domov } from './svet';
+import { poMrtvem } from './ukoly';
+
+const domy = (): City[] => Object.values(S.cities);
+/** Sklad domova, ať je hráč doma, nebo jinde. */
+const skladDoma = (): St[] => (S.city === domov() || !S.cities[domov()] ? S.store : (S.cities[domov()].sklad ||= []));
+/** Tentýž člověk zapsaný víckrát: zůstane ten v partě, jinak ten, co je nejvýš. Co na sobě měly kopie, jde do skladu. */
+function kopie() {
+  const L = [...S.parta, ...domy().flatMap(c => c.crew || [])],
+    K = new Map<string, Crew>();
+  for (const q of L) {
+    const p = K.get(q.id);
+    if (!p || (!S.parta.includes(p) && q.lvl > p.lvl)) K.set(q.id, q);
+  }
+  if (K.size === new Set(L).size && K.size === L.length) return;
+  const byl = new Set<Crew>(),
+    necht = (q: Crew) => {
+      const z = K.get(q.id) === q && !byl.has(q);
+      if (z) byl.add(q);
+      else if (K.get(q.id) !== q) for (const s of Object.values(q.eq || {})) if (s) add(skladDoma(), s as St);
+      return z;
+    };
+  S.parta = S.parta.filter(necht);
+  for (const c of domy()) c.crew = (c.crew || []).filter(necht);
+}
+/** Kdo žije s hráčem, ten je naživu a hra ho zná. Kartu člověka, kterou starší verze zahodila, jde sepsat z něj samého. */
+function karty() {
+  for (const q of [...S.parta, ...domy().flatMap(c => c.crew || [])]) {
+    const c = S.lide[q.id];
+    if (c) {
+      delete c.mrtvy;
+      delete c.nem;
+    } else if (q.rysy && q.dov)
+      S.lide[q.id] = {
+        id: q.id,
+        name: q.name,
+        f: q.f,
+        por: q.por,
+        vek: q.vek ?? 35,
+        kraj: q.kraj || 'stred',
+        rysy: q.rysy,
+        zn: q.zn || [],
+        prani: q.prani,
+        pn: q.pn,
+        taj: q.taj,
+        tajz: q.tajz,
+        pam: [],
+        vz: 20,
+        fr: q.fr,
+        mesto: '',
+        lvl: q.lvl,
+        dov: { ...q.dov }
+      } as Clovek;
+  }
+}
+/** Hotový slib někomu, na koho už hra zapomněla: děkovat nepřijde nikdo, tak se uzavře. */
+function sliby() {
+  const L = S.ukoly || [];
+  S.ukoly = L.filter(u => !(poMrtvem(u) && (u.hot || u.k === 'domu')));
+  if (S.vezu) S.vezu = S.vezu.filter(v => S.lide[v.id] && S.ukoly!.some(u => u.kdo === v.id && u.k === 'domu'));
+}
+export function srovnejLidi() {
+  S.lide ||= {};
+  kopie();
+  karty();
+  sliby();
+}
