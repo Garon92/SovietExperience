@@ -11,12 +11,13 @@ import { audio } from '../audio/audio';
 import { Souprava, chystejVlak } from '../world/vlaky';
 import { SPD } from './units';
 import { makeNpc } from './people';
-import { jizdniRad, jezdiVlaky, naTrati, sousedi, prujezdno } from './koleje';
+import { stojici, jizdniRad, jezdiVlaky, naTrati, sousedi, prujezdno } from './koleje';
 import { jeZast, stavi } from './zastavky';
 /** Místo na trati, u kterého hráč je: město, nebo zastávka mezi městy. */
 const uTrati = () => (jeZast(S.city) ? S.city : kMestu(S.city));
 import { zapis } from './denik';
 import { jeNapeti } from './neklid';
+import { ceka, zabran } from './pockej';
 
 const STOJI = 34,
   RYCHLE = 14,
@@ -69,6 +70,7 @@ const nova = (E: Estate, T: Trat): Stanice => ({
 });
 /** Vlak u nástupiště, když tam nějaký osobní stojí: odkud je a kdy odjede. */
 export const uNastupiste = (): { z: string; odj: number } | null => (N?.st === 'stoji' && N.s?.druh === 'osobni' ? { z: N.z, odj: N.odj } : null);
+(stojici as { zeptej?: () => string }).zeptej = () => uNastupiste()?.z || '';
 /** Lampy vlaku, který je právě ve městě. Patří k lampám ulice. */
 export const lampyVlaku = (E: Estate) => (N?.s && N.E === E ? N.s.lampy : []);
 /** Zvuk z místa na trati: čím dál od hráče, tím slabší a víc ze strany. */
@@ -369,6 +371,8 @@ function jed(G: Game, n: Stanice, dt: number) {
     [x, , z] = s.bod(s.a - s.smer * 14);
   if (n.st === 'stoji') {
     n.stal += dt;
+    // kdo zrovna mluví nebo obchoduje, tomu vlak neujede: vyjede až chvilku potom
+    if (zabran(G as any)) n.stal = Math.min(n.stal, 5);
     if ((S.t >= n.odj && n.stal > 12) || n.stal > 150) {
       n.st = 'odjizdi';
       n.varoval = 0;
@@ -429,6 +433,7 @@ function odesli(G: Game, L: Stanice['lide']) {
   if (G.floor) return;
   for (const c of L.slice()) {
     const { u, cil } = c;
+    if (ceka(u)) continue;
     if (!G.street.includes(u) || u.st === 'mrtvy' || u.crew) L.splice(L.indexOf(c), 1);
     else if (!u.path.length && Math.max(Math.abs(u.x - cil[0]), Math.abs(u.z - cil[1])) < 2) {
       G.street.splice(G.street.indexOf(u), 1);

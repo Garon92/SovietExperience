@@ -1,6 +1,8 @@
 // Továrna: výzkum, vylepšování strojů, haly v domech, poruchy a uložené šablony. Pravidla bez oken.
 import { jeDomov } from './svet';
-import { obydlenaPatra, prace, rukyParty } from './obyvatele';
+import { coNaPatrech, mista, NA_BYT, NaPatre, patraHaly, prace, prepocti, rukyParty } from './obyvatele';
+import { cile } from './adresa';
+import { bytyPatra, obytny } from '../world/domy';
 import type { Game } from './game';
 import { S, Mach, Belt, Hala, Sablona, Crew, stat, dayN, clamp, add, mk } from '../core/state';
 import type { Rec } from '../data/vyroba';
@@ -161,33 +163,64 @@ export function nakresli(G: Game, n = 1): boolean {
   return true;
 }
 // ——— haly ———
-export const patraVchodu = (G: Game, k: string) => {
+/** Co je na kterém patře. Kde máš ještě něco vyřídit, tam se nebourá. */
+export function patraVchodu(G: Game, k: string): NaPatre[] {
+  const C = cile(G as any).filter(q => q.t !== 'oprav');
+  return coNaPatrech(G as any, k).map((q, f) => (!q && C.some(t => t.k.startsWith(`${k}/${f}/`)) ? 'cizi' : q));
+}
+/** Pro kolik lidí je na patře místo. */
+export const mistNaPatre = (G: Game, k: string, f: number) => {
   const [b, s] = k.split('/').map(Number),
     B = G.city.blds[b];
-  return B ? (B.top?.[s] ?? B.floors) : 0;
+  return B && f >= 0 ? bytyPatra(B, s, f).length * NA_BYT : 0;
 };
-/** Kolik pater jde přestavět: obydlená zůstanou lidem. */
-export const halaMax = (G: Game, k: string) => {
-  return Math.min(HALA.max, Math.max(0, patraVchodu(G, k) - obydlenaPatra(G as any, k)));
-};
+/** Které patro přijde na řadu: nejvyšší prázdné. Když se bydlí všude, tak nejvyšší s lidmi, pro které je místo jinde. -1 = žádné. */
+export function dalsiPatro(G: Game, k: string, L = patraVchodu(G, k)): number {
+  if ((G.c.haly?.[k]?.n || 0) >= HALA.max) return -1;
+  const f = L.lastIndexOf('');
+  if (f >= 0) return f;
+  const q = L.lastIndexOf('lide');
+  return q >= 0 && mista(G.c) - mistNaPatre(G, k, q) >= (G.c.lidi || 0) ? q : -1;
+}
+/** Vchod, ve kterém hráč stojí a kde se dá stavět hala. Ve vlastním bytě a pod zemí nic. */
+export function vchodHaly(G: Game): string {
+  const F = G.floor;
+  if (!F || F.f < 0 || !maVyz('haly') || G.isHome()) return '';
+  const k = F.b.id + '/' + F.sec;
+  return G.c.houses[k]?.mine && obytny(F.b) ? k : '';
+}
 export const halaJde = (G: Game, k: string): string =>
-  !maVyz('haly') ? 'nejdřív výzkum Haly' : !G.c.houses[k]?.mine ? 'vchod musí být tvůj' : halaMax(G, k) < 1 ? 'všude se bydlí' : '';
+  !maVyz('haly')
+    ? 'nejdřív výzkum Haly'
+    : !G.c.houses[k]?.mine
+      ? 'vchod musí být tvůj'
+      : !G.c.haly?.[k] && dalsiPatro(G, k) < 0
+        ? 'všude se bydlí a jinde není místo'
+        : '';
 export const cenaPatra = (h?: Hala): N => HALA.patro.map(([i, n]) => [i, Math.round(n * (1 + (h?.n || 0) * 0.25))]);
-export function pridejPatro(G: Game, k: string): boolean {
-  if (halaJde(G, k)) return false;
+/** Přestaví jedno patro. Co v jeho bytech leželo, odnesou do skladu. Vrací, kolik kusů to bylo, nebo -1, když to nejde. */
+export function pridejPatro(G: Game, k: string): number {
+  if (halaJde(G, k)) return -1;
   const H = (G.c.haly ||= {}),
-    c = cenaPatra(H[k]);
-  if ((H[k]?.n || 0) >= halaMax(G, k) || !(G as Dv).can(c)) return false;
+    c = cenaPatra(H[k]),
+    f = dalsiPatro(G, k),
+    [b, s] = k.split('/').map(Number);
+  if (f < 0 || !(G as Dv).can(c)) return -1;
   (G as Dv).pay(c);
+  const veci = G.vynesPatro(b, s, f);
   H[k] ||= { k: DO_HALY.find(umiStavet) || 'dilna', rec: 0, n: 0, p: 0 };
+  patraHaly(G as any, k).push(f);
   H[k].n++;
+  prepocti(G as any);
   stat('hal');
   cvic('mec', 60, 'hala');
   G.xp(45);
   audio.sfx('build');
   G.yard.index();
+  // stojíš právě na něm: ať je proměna vidět hned
+  if (G.floor && G.floor.b.id === b && G.floor.sec === s && G.floor.f === f) G.rebuild();
   G.save();
-  return true;
+  return veci;
 }
 export const vyrobyHaly = () => DO_HALY.filter(umiStavet);
 // ——— poruchy ———

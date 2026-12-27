@@ -1,7 +1,7 @@
 // Okna továrny: strom výzkumu a hala ve vchodě.
 import { KRAJ } from '../data/kraje';
 import { KRAJOVA } from '../data/krajove';
-import { rukyHal, obyvane } from '../game/obyvatele';
+import { rukyHal, type NaPatre } from '../game/obyvatele';
 import type { Ui } from './ui';
 import { S, has, it, add, mk, type Hala } from '../core/state';
 import { htmlKdy, klikRizeni, slovyR, type Rozklik } from './rizeni';
@@ -25,7 +25,7 @@ export const TOVCSS = `
 .vz .uz.cizi{background:#14130e;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t3)}.vz .uz.cizi .im{width:46px;height:46px;flex:none;filter:brightness(0) drop-shadow(0 0 5px #c9a25c66) drop-shadow(0 0 1px #c9a25c88)}.vz .uz.cizi .ce{font:26px 'Russo One';font-weight:400;color:var(--t3);align-items:center;justify-content:center;flex:1}.vz .uz.cizi:hover{box-shadow:inset 0 0 0 1px var(--l1);color:var(--t1)}
 .flw .vdl{padding-left:10px;border-left:1px solid var(--l2);color:var(--t2)}.prh .rp.vedl{color:var(--t2)}.prh .rp.vedl b{font-weight:400}
 @keyframes vzp{50%{box-shadow:inset 0 0 0 2px #ffdc7d,0 0 26px #ffc34d88}}.vz .uz.ny{animation:vzn .9s ease-out}@keyframes vzn{0%{filter:brightness(3.4)}}
-.ha{width:min(860px,calc(100vw - 50px));display:grid;grid-template-columns:190px 1fr;gap:14px}.ha .du{position:relative;border-radius:4px;background:var(--kar);display:flex;flex-direction:column-reverse;padding:12px 26px 0;min-height:330px;justify-content:flex-start;gap:4px}.ha .pa{height:40px;border-radius:2px;background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3);display:flex;align-items:center;justify-content:space-evenly}.ha .pa i{width:20px;height:22px;background:var(--p1);box-shadow:inset 0 0 0 2px var(--l1)}.ha .pa.ha1{background:#4f483b}.ha .pa.ha1 i{background:#ffd37a;box-shadow:0 0 12px #ffb74a}.ha .pa.ob i{background:#ffb35a}.ha .pa svg{font-size:20px;color:var(--t1)}.ha .pa.nx{outline:2px dashed #e0b64c;outline-offset:-2px}
+.ha{width:min(860px,calc(100vw - 50px));display:grid;grid-template-columns:190px 1fr;gap:14px}.ha .du{position:relative;border-radius:4px;background:var(--kar);display:flex;flex-direction:column-reverse;padding:12px 14px;min-height:330px;justify-content:flex-start;gap:4px}.ha .pa{height:40px;flex:none;border-radius:2px;background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3);display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--t3)}.ha .pa b{width:16px;font:13px 'Russo One';color:var(--t3)}.ha .pa small{white-space:nowrap}.ha .du.mal .pa{height:26px}.ha .pa.ob{color:#ffb35a}.ha .pa.ha1{background:#4f483b;color:#ffd37a}.ha .pa svg{font-size:18px}.ha .pa.nx{color:#e0b64c}.ha .pa.nx{outline:2px dashed #e0b64c;outline-offset:-2px}
 .ha .hpr{display:flex;flex-direction:column;gap:10px;min-width:0}.ha .hpr>div{border-radius:3px;padding:10px 12px}.ha .vy{display:flex;flex-wrap:wrap;gap:5px}.ha .pp.ac3 .cst .c1{color:var(--dobre);text-shadow:none}.ha .pp.ac3 .cst .c1.no{color:var(--zle)}.ha .hpr>div:first-child{padding-right:44px}.ha .to{display:flex;align-items:center;gap:10px;font:17px 'Russo One'}.ha .to .c1{display:inline-flex;align-items:center}.ha .hpo{font:17px/1.35 'PT Sans Narrow';margin:0 0 8px}.ha .to small{font:15px 'PT Mono';margin-left:auto}.ha .mi{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ha .mi .por{width:50px;height:50px;cursor:pointer;border-radius:50%}.ha .mi .por.on{box-shadow:0 0 0 3px #e0b64c}.ha .sta{font:16px 'PT Mono'}.ha .sta.no{color:var(--zle)}
 @media(max-width:1000px){.vz .vs{grid-template-columns:40px repeat(8,112px)}.vz .rd span{display:none}.vz .ted{flex-wrap:wrap}.ha{grid-template-columns:1fr}.ha .du{min-height:0;display:none}}
 `;
@@ -241,6 +241,14 @@ const odkud = (i: string) => {
     : 'Hvězdný výkres pošle jen družice.';
 };
 /** Hala: která patra vyrábějí, co, kdo je vede. */
+/** Patro v obrázku domu: značka, slovo a co s ním bude. */
+const PATRO: Record<NaPatre, [string, string, string]> = {
+  hala: ['gears', 'hala', 'Tady se vyrábí. Můžeš tam vejít.'],
+  moje: ['home', 'tvůj byt', 'Zůstane, jak je.'],
+  lide: ['people', 'bydlí tu', 'Zůstanou, dokud pro ně není místo jinde.'],
+  cizi: ['quest', 'obsazeno', 'Někdo tu na tebe čeká. Nejdřív to s ním vyřiď.'],
+  '': ['', 'prázdné', 'Půjde přestavět.']
+};
 export function halaOkno(ui: Ui, k: string) {
   const G = ui.G,
     [dum, vchod] = k.split('/').map(Number),
@@ -256,8 +264,9 @@ export function halaOkno(ui: Ui, k: string) {
     if (!e.isConnected) return false;
     const h = G.c.haly?.[k],
       Y = G.yard,
-      max = tov.halaMax(G, k),
       patra = tov.patraVchodu(G, k),
+      dal = tov.dalsiPatro(G, k, patra),
+      ubude = tov.mistNaPatre(G, k, dal),
       c = tov.cenaPatra(h),
       R = h ? Y.halaRec(h) : undefined,
       n = Y.nets[Y.halaNet.get(k) ?? -1],
@@ -274,17 +283,21 @@ export function halaOkno(ui: Ui, k: string) {
                 ? ['Chybí ' + it(h.st.slice(5)).cs.toLowerCase(), 'no']
                 : ['Jede', ''],
       ruce = rukyHal(G.c),
-      OB = [...G.c.own, ...obyvane(G as any)],
       ne = coChybi(i => G.count(i), c);
-    const s = `<div class="du">${Array.from({ length: Math.min(patra, 9) }, (_, i) => {
-      // bydlí se odspoda, hala bere patra shora
-      const ob = OB.some(o => o.startsWith(k + '/' + i + '/')),
-        od = Math.min(patra, 9) - (h?.n || 0),
-        hala = !!h && i >= od;
-      return `<div class="pa ${hala ? 'ha1' : ob ? 'ob' : ''} ${!hala && h && i === od - 1 && max > h.n ? 'nx' : ''}">${hala ? ic('gears') : '<i></i><i></i><i></i>'}</div>`;
-    }).join(
-      ''
-    )}</div><div class="hpr"><div class="pp"><div class="to"><b>${adr}${h ? ` · hala, ${mn(h.n, 'patro', 'patra', 'pater')}` : ''}</b><small class="sta ${st[1]}">${st[0]}</small></div></div>${
+    const s = `<div class="du ${patra.length > 9 ? 'mal' : ''}">${patra
+      .map((q, i) => {
+        const na = i === dal,
+          [ik, jm, cs] =
+            na && q === 'lide'
+              ? ['hala', 'na řadě', 'Lidé odtud mají kam jít: přestěhují se do volných bytů jinde.']
+              : na
+                ? ['hala', 'na řadě', 'Tohle patro se přestaví jako další.']
+                : PATRO[q];
+        return `<div class="pa ${q === 'hala' ? 'ha1' : q ? 'ob' : ''} ${na ? 'nx' : ''}" ${T(i ? i + '. patro' : 'Přízemí', cs)}><b>${i || 'P'}</b>${ik ? ic(ik) : ''}<small>${jm}</small></div>`;
+      })
+      .join(
+        ''
+      )}</div><div class="hpr"><div class="pp"><div class="to"><b>${adr}${h ? ` · hala, ${mn(h.n, 'patro', 'patra', 'pater')}` : ''}</b><small class="sta ${st[1]}">${st[0]}</small></div></div>${
       h
         ? `<div class="pp"><div class="vy">${tov
             .vyrobyHaly()
@@ -305,8 +318,8 @@ export function halaOkno(ui: Ui, k: string) {
                   ]
                 )}>${tempo.toFixed(tempo < 10 ? 1 : 0).replace('.', ',')} za min</small></div>`
               : ''
-          }<div class="pp mi">${ic('people')}<span>${ruce < 1 ? `Směna není plná: ${Math.round(ruce * 100)} %. Přibudou s lidmi, kteří tu bydlí.` : 'Směna je plná.'}</span></div><div class="pp">${htmlKdy(Y, h, roz, 'ri', blizke(h), { proud: true })}</div>`
-        : `<div class="pp"><p class="hpo">Přestavěné patro vyrábí jako stroj na dvoře, jen bez pásů: bere ze skladu a hotové tam vrací. Umí tohle:</p><div class="vy">${tov
+          }<div class="pp mi">${ic('people')}<span>${ruce < 1 ? `Směna není plná: ${Math.round(ruce * 100)} %. Přibudou s lidmi, kteří tu bydlí.` : 'Směna je plná.'}</span></div>${(kdy => (kdy ? `<div class="pp">${kdy}</div>` : ''))(htmlKdy(Y, h, roz, 'ri', blizke(h), { proud: true }))}`
+        : `<div class="pp"><p class="hpo"><b>Nic nevyklízíš.</b> Dělníci zbourají příčky a věci z bytů odnesou do skladu. Tvůj byt zůstane a lidé o střechu nepřijdou.</p></div><div class="pp"><p class="hpo">Hala bere ze skladu a hotové tam vrací, bez pásů. Vyrobí:</p><div class="vy">${tov
             .vyrobyHaly()
             .flatMap(q =>
               Y.umim(STAVBY[q]!.recs || []).map(
@@ -319,7 +332,15 @@ export function halaOkno(ui: Ui, k: string) {
               )
             )
             .join('')}</div></div>`
-    }<div class="pp ac3">${(h?.n || 0) < max ? `<button class="bt g" data-p="1" ${ne ? 'disabled ' : ''}${T(h ? 'Další patro' : 'Přestavět na halu', ne || (h ? 'Vyrobí toho o to víc.' : 'Přestaví jedno patro. Obydlená zůstanou lidem.'))}>${ic('hala')}${h ? 'Další patro' : 'Přestavět na halu'}</button><div class="cst">${ui.cost(c)}</div>` : `<small>Víc pater už nejde přestavět.</small>`}</div>${h ? `<div class="mono sm">${n ? `bere ${HALA.kw * h.n} kW` : 'Postav sloup u vchodu, bez proudu jede na půl'}</div>` : ''}</div>`;
+    }<div class="pp ac3">${
+      dal >= 0
+        ? `<button class="bt g" data-p="1" ${ne ? 'disabled ' : ''}${T(
+            h ? 'Další patro' : 'Přestavět na halu',
+            ne || (h ? 'Vyrobí toho o to víc.' : 'Začne se nejvyšším prázdným patrem.'),
+            ubude ? [['v domě ubude místo pro', mn(ubude, 'člověka', 'lidi', 'lidí')]] : []
+          )}>${ic('hala')}${h ? 'Další patro' : 'Přestavět na halu'}</button><div class="cst">${ui.cost(c)}</div>`
+        : `<small>${(h?.n || 0) >= HALA.max ? 'Víc pater hala nemá.' : 'Všude se bydlí. Oprav další vchod, lidé se tam přestěhují.'}</small>`
+    }<button class="bt sm" data-dvur="1" ${T('Stavět na dvoře', 'Stroje a pásy se staví venku před domem.')}>${ic('pas')}Stavět venku</button></div>${h ? `<div class="mono sm">${n ? `bere ${HALA.kw * h.n} kW` : 'Postav sloup u vchodu, bez proudu jede na půl'}</div>` : ''}</div>`;
     if (s !== sig && !e.matches(':active')) {
       sig = s;
       prekresli(e, s);
@@ -332,8 +353,11 @@ export function halaOkno(ui: Ui, k: string) {
     const b = ev.target as HTMLElement,
       h = G.c.haly?.[k],
       q = (a: string) => (b.closest(`[data-${a}]`) as HTMLElement)?.dataset[a];
+    if (q('dvur')) return void (ui.close(), ui.yard());
     if (q('p')) {
-      if (tov.pridejPatro(G, k)) ui.toast('Hala stojí', 'hala', 2);
+      const f = tov.dalsiPatro(G, k),
+        n = tov.pridejPatro(G, k);
+      if (n >= 0) ui.toast(`${f ? f + '. patro' : 'Přízemí'} je hala` + (n ? `, do skladu odnesli ${mn(n, 'věc', 'věci', 'věcí')}` : ''), 'hala', 2);
     } else if (h && q('ri')) klikRizeni(q('ri')!.slice(3), h, roz, blizke(h));
     else if (h && q('r')) {
       const [a, i] = q('r')!.split(':'),

@@ -13,6 +13,8 @@ import { povest } from './rezie';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
 import { audio } from '../audio/audio';
+import { kmM } from './doprava';
+import { mn } from '../core/rod';
 const L = () => (S.ukoly ||= []);
 export const ukolOd = (id: string) => L().find(u => u.kdo === id);
 const CS: Record<string, string> = {
@@ -23,6 +25,30 @@ const CS: Record<string, string> = {
   svetlo: '{j} chce vidět {n} oken',
   klid: '{j} chce klidný vchod'
 };
+/** Co se slibuje, na tlačítku. */
+export const SLIB: Record<string, string> = {
+  domu: 'Vzít s sebou do: {co}',
+  pomsta: 'Slíbit pomstu',
+  vzkaz: 'Vzít dopis',
+  najit: 'Slíbit hledání',
+  svetlo: 'Slíbit světla',
+  klid: 'Slíbit klidný vchod'
+};
+export const BEZ_TERMINU = 'Nespěchá to, a když to nevyjde, nic se nestane.';
+/** Co přesně slib obnáší a jak na tom hráč je. Vidět to musí být dřív, než kývne. */
+export function slibChce(c: Clovek): string {
+  const m = cityS();
+  if (c.prani === 'domu') return `${Math.round(kmM(S.city, c.pn!) / 10) * 10} km odsud, pojede s tebou`;
+  if (c.prani === 'pomsta') return `zabít ${mn(+(c.pn || 2), 'lupiče nebo marodéra', 'lupiče nebo marodéry', 'lupičů nebo marodérů')}`;
+  if (c.prani === 'vzkaz') return 'donést ho do bytu tady ve městě';
+  if (c.prani === 'najit') return 'prohledat jeden byt tady ve městě';
+  if (c.prani === 'svetlo') return `rozsvítit ${mn(+(c.pn || 5), 'okno', 'okna', 'oken')}, teď svítí ${oken(m)}`;
+  if (c.prani === 'klid') {
+    const k = Math.max(-1, ...Object.values(m.houses).map(h => (h.mine ? h.klid : -1)));
+    return k < 0 ? 'ovládnout vchod a mít v něm klid přes 70' : `klid ve vchodě přes 70, teď ${Math.round(k)}`;
+  }
+  return '';
+}
 /** Hráč něco slíbí. Vrátí větu, kterou člověk odpoví. */
 export function slib(G: Hra, c: Clovek): string {
   uloz(c);

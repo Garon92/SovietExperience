@@ -37,9 +37,10 @@ import {
   praceRec,
   nocRec,
   nalada,
-  tajRec
+  tajRec,
+  kamDomu
 } from './lide';
-import { slib, splnPrani, ukolOd } from './ukoly';
+import { BEZ_TERMINU, SLIB, slib, slibChce, splnPrani, ukolOd } from './ukoly';
 import { povest, zTabulky } from './rezie';
 import { cvic } from './vyvoj';
 import { naucJidlo } from './hrnec';
@@ -57,6 +58,7 @@ export interface Moz {
   n?: number;
   off?: string;
   /** vysvětlivka */ t?: string;
+  /** co to po hráči chce, malým pod názvem */ pod?: string;
   /** otevře další nabídku */ sub?: string;
   zl?: boolean;
 }
@@ -270,16 +272,24 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         t: temp() < 0 ? 'Hodina a půl v mrazu.' : 'Hodina a půl s lopatou.'
       });
     } else if (p === 'spolecnost') o.push({ id: '>spolu', cs: 'Posedět spolu', ic: 'cup', sub: 'spolu', t: praniJak(c) });
-    else o.push({ id: 'slib', cs: p === 'domu' ? 'Vzít do: ' + (MESTO[c.pn!]?.cs || '?') : 'Slíbit pomoc', ic: 'quest', t: praniJak(c) });
+    else
+      o.push({
+        id: 'slib',
+        cs: SLIB[p]?.replace('{co}', MESTO[c.pn!]?.cs || '?') || 'Slíbit pomoc',
+        ic: 'quest',
+        pod: slibChce(c),
+        t: praniJak(c) + ' ' + BEZ_TERMINU
+      });
   } else if (uk) o.push({ id: 'nic', cs: ukolCs(uk), ic: uk.ic, off: 'ještě to není' });
   if (c.taj && c.tajz)
     for (const [id, cs, ic] of TJ[c.taj].o)
       o.push({
         id: 'taj:' + id,
-        cs: veta(cs, c.f),
+        cs: veta(cs, c.f, id === 'slibit' ? MESTO[kamDomu(c)].cs : ''),
         ic,
-        off: G && tajOff(id),
-        t: 'Víš o ' + (c.f ? 'ní' : 'něm') + ' něco navíc.',
+        off: G && tajOff(id, c),
+        pod: id === 'slibit' ? slibChce({ ...c, prani: 'domu', pn: kamDomu(c) }) : undefined,
+        t: id === 'slibit' ? `Pojede s tebou a v partě místo nezabere. ${BEZ_TERMINU}` : 'Víš o ' + (c.f ? 'ní' : 'něm') + ' něco navíc.',
         zl: ['udat', 'vyhnat', 'vzit'].includes(id)
       });
   if (n.goods.length || n.trader)
@@ -357,8 +367,14 @@ const cerstva = (): string => {
   return x && S.t - x[0] < 4320 ? x[2].replace(/\.$/, '') : '';
 };
 const cenaUceni = (c: Clovek, v: number) => Math.round((8 + v * 0.5) * (1 - clamp(c.vz, 0, 80) / 100));
-const tajOff = (id: string): string | undefined =>
-  id === 'zaplatit' && S.rub < 40 ? 'chce to 40 ₽' : id === 'lecit' && !has(S.inv, 'penicilin') ? 'chybí penicilin' : undefined;
+const tajOff = (id: string, c: Clovek): string | undefined =>
+  id === 'slibit' && ukolOd(c.id)
+    ? 'nejdřív splň, cos už slíbil' + (S.zena ? 'a' : '')
+    : id === 'zaplatit' && S.rub < 40
+      ? 'chce to 40 ₽'
+      : id === 'lecit' && !has(S.inv, 'penicilin')
+        ? 'chybí penicilin'
+        : undefined;
 /** Co se stane po volbě. */
 export function odpovez(G: Hra, u: Unit, id: string): Odp {
   const n = u.npc!,
@@ -891,11 +907,13 @@ function tajemstvi(G: Hra, n: Npc, id: string, pryc: () => void): Odp {
       return { t: 'Zloděj okradl zloděje. Co na to říct.', got: [s] };
     }
     case 'slibit': {
+      c.pn = kamDomu(c);
       hotovo();
       c.prani = 'domu';
-      c.pn = R.pick(Object.values(MESTO).filter(m => m.kraj === c.kraj && m.id !== S.city)).id;
       vz(22);
-      return { t: MESTO[c.pn].cs + `. Je ${j} tam šest.`.replace(j, 'mu'), ok: true };
+      slib(G, c);
+      pryc();
+      return { t: `${MESTO[c.pn].cs}. Je mu tam šest.`, ev: 'pryc', ok: true };
     }
     case 'mapa':
       hotovo();

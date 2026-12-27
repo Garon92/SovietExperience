@@ -140,7 +140,7 @@ export function karta(n: Npc, novy = ''): string {
     .join('')}</div></div>`;
 }
 export const volba = (x: Moz, i: number, cls = '') =>
-  `<button class="o ${cls} ${x.zl ? 'zl' : ''}" data-o="${x.id}" ${x.off ? 'aria-disabled="true" data-off="1" style="opacity:.42"' : ''} ${x.p != null && !x.off ? rozpis(x.cs, x.p, x.z, x.t) : T(x.cs, x.off ? 'Teď to nejde.' : x.t || '', x.off ? [['proč', x.off]] : [])}><span class="num">${i < 9 ? i + 1 : ''}</span>${x.im ? `<span class="it s">${im(x.im)}</span>` : ic(x.ic)}<span class="tx">${x.cs}${x.off ? `<small>${x.off}</small>` : ''}</span>${x.n && x.n > 1 ? `<small style="display:inline">${x.n}×</small>` : ''}${x.p != null && !x.off ? pct(x.p) : ''}${x.sub ? ic('end').replace('class="i"', 'class="i ar"') : ''}</button>`;
+  `<button class="o ${cls} ${x.zl ? 'zl' : ''}" data-o="${x.id}" ${x.off ? 'aria-disabled="true" data-off="1" style="opacity:.42"' : ''} ${x.p != null && !x.off ? rozpis(x.cs, x.p, x.z, x.t) : T(x.cs, x.off ? 'Teď to nejde.' : x.t || '', x.off ? [['proč', x.off]] : [])}><span class="num">${i < 9 ? i + 1 : ''}</span>${x.im ? `<span class="it s">${im(x.im)}</span>` : ic(x.ic)}<span class="tx">${x.cs}${x.off || x.pod ? `<small>${x.off || x.pod}</small>` : ''}</span>${x.n && x.n > 1 ? `<small style="display:inline">${x.n}×</small>` : ''}${x.p != null && !x.off ? pct(x.p) : ''}${x.sub ? ic('end').replace('class="i"', 'class="i ar"') : ''}</button>`;
 export function rozhovor(ui: Ui, u: Unit) {
   const G = ui.G,
     n = u.npc!,

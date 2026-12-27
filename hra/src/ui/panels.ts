@@ -531,6 +531,8 @@ export class Panels {
     audio.scene('trade');
     const e = this.win('trade', '<div class="trd"></div>', {}).firstElementChild as HTMLElement;
     this.kdo = this.kup = n;
+    // obchod je jen kus rozhovoru: dá se vrátit, a pak třeba ještě pozvat
+    this.zpatky('K rozhovoru', () => !n.gone && !n.left && G.units.includes(u) && this.talk(u));
     let msg = n.trait === 'lakomy' ? 'Zadarmo nic.' : 'Tak co máš?',
       tries = 0;
     const v = (m: Map<St, number>, mine: boolean) => [...m].reduce((a, [s, c]) => a + worth(n, { ...s, n: c }, mine), 0),

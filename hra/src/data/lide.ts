@@ -574,7 +574,7 @@ export const TAJ: Taj[] = [
     cs: 'Čeká na {něj|ni} dítě',
     ic: 'baby',
     rec: '{syn} je šest. Čeká v jiném městě.',
-    o: [['slibit', 'Slíbit, že {ho|ji} tam dovezeš', 'heart']]
+    o: [['slibit', 'Vzít {ho|ji} do: {co}', 'heart']]
   },
   {
     id: 'jmeno',

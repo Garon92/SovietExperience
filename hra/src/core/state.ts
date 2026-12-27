@@ -478,6 +478,7 @@ export interface Cidlo {
   co?: string;
   kdy?: Rizeni;
   pt?: 1 | -1;
+  /** která patra to jsou, od prvního přestavěného */ pa?: number[];
 }
 /** Šablona: kus dvora, který jde postavit znovu. */ export interface Sablona {
   cs: string;

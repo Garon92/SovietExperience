@@ -106,6 +106,11 @@ const jinam = (kraj: string) => {
     L = CITIES.filter(m => m.kraj === kraj && m.id !== tu);
   return L.length ? L : CITIES.filter(m => m.id !== tu);
 };
+/** Kam by člověk chtěl domů. Pokaždé stejně: hráč to musí vědět dřív, než to slíbí. */
+export const kamDomu = (c: Clovek) => {
+  const L = jinam(c.kraj);
+  return L[hash(c.id + 'domu') % L.length].id;
+};
 export function dejPrani(c: Clovek, r: Rng) {
   const W: Record<string, number> = {
     vec: 26,

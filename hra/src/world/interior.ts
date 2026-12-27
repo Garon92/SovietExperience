@@ -28,6 +28,7 @@ import type { Lamp } from '../render/engine';
 import { MUSTEK, oknaVagonu, VAG_L, vlakTed } from '../data/vagony';
 import { vybavaUvnitr } from './vlak-vnitrek';
 import { stupen } from '../data/tuning';
+import { bezPricek, dilyHaly, HalaO, kresliHalu, tocHalu, Vnitrek, zaridHalu } from './hala';
 export interface Room {
   id: number;
   ch: string;
@@ -198,6 +199,7 @@ export class Floor {
   /** patro s byty (ne škola ani sklep) */ private byty = false;
   /** někdo probořil zeď k sousedům */ private dira?: { x: number; z: number; s: 'N' | 'W' };
   private zpet = false;
+  /** stroje v patře přestavěném na halu */ hala?: Vnitrek;
   okna: Okno[] = [];
   private pr: ReturnType<typeof paprsky>[] = [];
   constructor(
@@ -219,17 +221,19 @@ export class Floor {
       /** dům, který hráč postavil: ve kterém bytě ještě nikdo nebydlí */ novy?: (flat: number) => boolean;
       /** stupeň paland a ve kterém bytě bydlí hráčovi lidé */ palandy?: number;
       bydli?: (flat: number) => boolean;
+      /** patro přestavěné na halu */ hala?: HalaO;
     } = {}
   ) {
     const r = (this.r = rng(hash([seed, b.id, sec, f].join('/')))),
-      t = (this.t = b.styl ? patro(b, sec, f) : b.tpl[sec]),
+      t0 = b.styl ? patro(b, sec, f) : b.tpl[sec],
+      t = (this.t = o.hala ? bezPricek(t0) : t0),
       tw = t.rows[0].length,
       D = f < 0 ? t.rows.length : b.D,
       U = (this.U = f < 0 ? 0 : b.tpl.slice(0, sec).reduce((a, q) => a + q.rows[0].length, 0)),
       dir = (this.side = f < 0 ? 0 : b.dir);
     this.nova = !!b.styl;
     for (const v of t.volne || []) this.volne.add(v).add(v[1] + v[0]);
-    const flats = (this.byty = b.styl ? jeByty(b) && f >= 0 : !b.name && b.kind !== 'kotelna');
+    const flats = (this.byty = !o.hala && (b.styl ? jeByty(b) && f >= 0 : !b.name && b.kind !== 'kotelna'));
     this.y = f > 0 ? f * FH + (b.y0 || 0) : 0.07 + (f === 0 ? b.y0 || 0 : 0);
     const L = (this.lvl = dir ? new Level('patro', b.x, b.z + b.L - U - tw, D, tw, this.y) : new Level('patro', b.x + U, b.z, tw, D, this.y));
     L.id = [b.id, sec, f].join('/');
@@ -421,20 +425,22 @@ export class Floor {
       }
     };
     if (f >= 0)
-      for (const q of runs(t, 'B'))
+      // okna zůstala po bytech: zvenku je dům pořád stejný
+      for (const q of runs(t0, 'B'))
         mark(q, i => {
           const [x, z] = dir ? [L.ox, L.oz + tw - 1 - i] : [L.ox + i, L.oz];
           L.setEdge(x, z, dir ? 'W' : 'N', E_WIN);
         });
     if (b.kind === 'souprava') for (const R of this.rooms) for (const q of oknaVagonu(R.type)) L.setEdge(R.x0 + q, L.oz, 'N', E_WIN);
-    if (f >= 0 && dir === 0 && sec === 0) for (const q of runs(t, 'L')) mark(q, i => L.setEdge(L.ox, L.oz + i, 'W', E_WIN));
-    if (f >= 0 && dir === 1 && sec === b.tpl.length - 1) for (const q of runs(t, 'R')) mark(q, i => L.setEdge(L.ox + i, L.oz, 'N', E_WIN));
+    if (f >= 0 && dir === 0 && sec === 0) for (const q of runs(t0, 'L')) mark(q, i => L.setEdge(L.ox, L.oz + i, 'W', E_WIN));
+    if (f >= 0 && dir === 1 && sec === b.tpl.length - 1) for (const q of runs(t0, 'R')) mark(q, i => L.setEdge(L.ox + i, L.oz, 'N', E_WIN));
     this.rooms.forEach(() => this.geo.push({ g: new GB(r.int(1, 1e9)), w: new GB(r.int(1, 1e9)) }));
     this.stairs();
-    this.furnish();
+    if (o.hala) this.hala = zaridHalu(this, o.hala);
+    else this.furnish();
     this.palandyLidem();
     // v novém domě není co hledat: je tu jen to, co si lidé přinesli
-    if (o.novy) L.boxes = [];
+    if (o.novy || o.hala) L.boxes = [];
     if (o.gone) this.strip(o.gone);
     if (f >= 0 && o.svetlo) for (const n of [1, 2]) if (!o.own?.has(n)) this.zaOknem(n, o.svetlo(n));
     this.zavriKouty();
@@ -667,6 +673,22 @@ export class Floor {
     const p: Put = { k: k as PropKind, x: x + w / 2, z: z + h / 2, ry, seed: this.r.int(1, 1e9), on: o.on, broken: o.broken, room: R.id };
     this.add(p, x, z, w, h);
     return p;
+  }
+  /** Zabere kus podlahy pro stroj, když se kolem něj dá pořád projít. */
+  vejdeSe(R: Room, x: number, z: number, w: number, d: number): boolean {
+    const L = this.lvl,
+      T: number[] = [];
+    for (let j = 0; j < d; j++)
+      for (let i = 0; i < w; i++) {
+        if (!L.in(x + i, z + j)) return false;
+        const q = L.i(x + i, z + j);
+        if (this.map[q] !== R.id || L.solid[q] || this.keep.has(q)) return false;
+        T.push(q);
+      }
+    T.forEach(i => (L.solid[i] = 1));
+    if (this.conn(R, [{ x, z, w, d }])) return true;
+    T.forEach(i => (L.solid[i] = 0));
+    return false;
   }
   /** Šlo by sem věc postavit? Nic nemění. Vrací, co vadí, nebo prázdno. */
   smi(k: PropKind, x: number, z: number, ry: number): string {
@@ -1203,7 +1225,7 @@ export class Floor {
         const hole = this.down?.tiles.some(p => p[0] === x && p[1] === z);
         if (hole) continue;
         const T = R.type,
-          pv = this.nova ? povrchDomu(T, this.b) : undefined;
+          pv = this.nova || T === 'hala' ? povrchDomu(T, this.b) : undefined;
         if (T === 'skala' || T === 'p_zem') continue;
         if (T === 'v_dira') {
           this.propast(g, x, z);
@@ -1287,6 +1309,7 @@ export class Floor {
       }
     }
     if (this.b.podz && this.f === -2) kresliP(this, g0);
+    if (this.hala) kresliHalu(this, this.hala, this.o.hala!, id => ({ g: g0(id).g, w: g0(id).w }));
     for (const p of this.puts) {
       // co visí na zdi, zmizí i s ní, když se místnost ukáže jen jako obrys
       const zed = NASTENNE.has(p.k),
@@ -1314,7 +1337,7 @@ export class Floor {
         zb = zf - th,
         tap = (this.b.styl && TAPETY[this.b.styl]) || PAPER,
         pal = tap[hash(L.id + (R?.flat || 0) + (T || '')) % tap.length],
-        pv = this.nova && T ? povrchDomu(T, this.b) : undefined,
+        pv = T && (this.nova || T === 'hala') ? povrchDomu(T, this.b) : undefined,
         S = R && this.styl(R),
         /** kolikátý metr zdi to je: vzor musí navazovat */ m = s === 'N' ? x : L.oz + L.h - z,
         // na střeše věže je místo zdi jen zídka
@@ -1670,6 +1693,7 @@ export class Floor {
       add(this.geo[R.id].g, mr);
       add(this.geo[R.id].w, mw);
     }
+    if (this.hala) dilyHaly(this, this.hala, id => this.mr[id]);
     const mo = wmat({
       grunge: 0.9,
       double: true,
@@ -1796,6 +1820,7 @@ export class Floor {
   /** Přebuduje modely místnosti (po stavbě v základně se volá znovu celý konstruktor). */
   view(vis: Set<number>, cur: number, dt: number, boj = false) {
     denniTik(dt);
+    if (this.hala) tocHalu(this.hala, this.o.hala!, dt);
     const k = 1 - Math.exp(-dt * 7),
       y = this.y,
       M = this.rooms[cur],

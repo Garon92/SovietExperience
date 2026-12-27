@@ -367,6 +367,10 @@ export interface Prijezd {
   /** přijede za tolik minut; 0 = už je tu */ za: number;
 }
 /** Jízdní řád nádraží: co stojí u nástupiště a co kdy přijede, od nejbližšího. */
+/** Kam míří osobní vlak, který teď stojí u nástupiště; prázdné = nestojí. Ví to nádraží, a to se sem hlásí samo. */
+export function stojici(): string {
+  return (stojici as { zeptej?: () => string }).zeptej?.() || '';
+}
 export function jizdniRad(id: string, t = S.t): Prijezd[] {
   const m = kMestu(id);
   return spoje()

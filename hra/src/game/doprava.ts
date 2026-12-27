@@ -60,6 +60,7 @@ import {
   Pomoc,
   SPOJ,
   jeSpoj,
+  stojici,
   jizdne,
   jezdiVlaky,
   doVagonu,
@@ -415,6 +416,8 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
     if (st === 'snih' && !auto!.up.includes('pluh')) v *= krat(d.snih, 'sníh');
     if (stupen(auto!.up, 'stroj')) v *= krat(rychlU(auto!.up), 'lepší stroj');
     if (strojuNavic(auto)) v *= krat(rychlV(auto), 'víc lokomotiv');
+    // kdo si počká na vlak podle jízdního řádu, nastoupí a jede
+    if (jeSpoj(auto) && od === S.city && c && stojici() && stojici() === pres?.[1]) v *= krat(1.3, 'vlak už stojí');
   } else if (d.kudy === 'voda') {
     const w = poVode(od, kam);
     if (w) ((km = w.km), (pres = w.L));

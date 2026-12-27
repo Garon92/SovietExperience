@@ -5,7 +5,6 @@ import { dorovnejPalandy, vratNaMisto } from './zarid';
 import { dorovnejTrofeje, zabydli } from './pamet';
 import { dorovnejMapu, prinesl } from './dalsikraj';
 import { KRAJ } from '../data/kraje';
-import { cteSe } from './oddech';
 import { vratTelefon } from './venku';
 import { partaNaDvore } from './sousede';
 import { lampyVchodu, oblecDomy } from './dum';
@@ -13,7 +12,8 @@ import { odkryto } from './pristav';
 import { zacPad, zacPatro, zacTma, zacTu, zacUlice } from './zacatky';
 import { krokU, polozSvicku, uSvicky, uvodDen, uvodNalada, uvodAura, uvodTick, uvodTicho } from './uvod';
 import { okoliTick, zivyDvur, predDomem } from './okoli';
-import { bydli, oken, svetloOkna, tempoLidi } from './obyvatele';
+import { tikPockej } from './pockej';
+import { bydli, oken, patraHaly, svetloOkna, tempoLidi } from './obyvatele';
 import { denniSvetlo } from '../world/paprsky';
 import { hk, fk } from './klice';
 import { oznacPosledni, pohVKrabici } from './pohlednice';
@@ -929,6 +929,8 @@ export class Game {
     const c = this.c,
       k = fk(b, s, f, n);
     if (c.own.includes(k)) return WARM;
+    // v hale se svítí, když se v ní dělá
+    if (c.haly && patraHaly(this as any, hk(b, s)).includes(f)) return c.haly[hk(b, s)].st === 'jede' ? WARM : undefined;
     if (this.city.vlastni) return this.city.blds[b].sv;
     if (bydli(this as any, k)) return svetloOkna(k, c.seed) ?? WARM;
     // v obsazené budově pracují tvoji lidé
@@ -944,7 +946,9 @@ export class Game {
   }
   /** Co se na patře svítí a topí. */
   private svetlaPatra(b: number, sec: number, f: number) {
+    const hala = f >= 0 && patraHaly(this as any, hk(b, sec)).includes(f) ? this.c.haly![hk(b, sec)] : undefined;
     return {
+      hala: hala && { h: hala, proud: !!this.city.sviti || (this.yard.halaNet.get(hk(b, sec)) ?? -1) >= 0 },
       proud: !!this.city.sviti || !!this.c.houses[hk(b, sec)]?.el,
       pz: this.c.pz,
       topi: hori(this) && !!this.c.stations.kamna,
@@ -2844,6 +2848,29 @@ export class Game {
     });
   }
   /** Náhodná kořist podle schránky, nájemníka a štěstí. */
+  /** Patro se bourá na halu: co kde leželo nebo ještě leží schované, odnesou dělníci do skladu. Vrací počet kusů. */
+  vynesPatro(b: number, sec: number, f: number): number {
+    const c = this.c,
+      id = [b, sec, f].join('/'),
+      ja = this.floor,
+      tady = ja && ja.lvl.id === id,
+      F = tady ? ja : new Floor(this.city.blds[b], sec, f, c.seed, { gone: c.gone, kraj: c.kraj, ...this.svetlaPatra(b, sec, f) });
+    let n = 0;
+    const dej = (L: St[]) => {
+      for (const s of L) add(S.store, s);
+      n += L.reduce((a, s) => a + s.n, 0);
+    };
+    this.floor = F;
+    for (const q of F.lvl.boxes) if (!c.boxes[q.id]) dej(this.roll(q));
+    this.floor = ja;
+    if (!tady) F.dispose();
+    for (const k of Object.keys(c.boxes))
+      if (k.startsWith(id + ':') || k.startsWith(`pytel|${id}|`)) {
+        dej(c.boxes[k]);
+        delete c.boxes[k];
+      }
+    return n;
+  }
   roll(b: Box): St[] {
     const F = this.floor,
       fl = F && b.room != null ? F.flat(F.rooms[b.room].flat) : null,
@@ -3336,19 +3363,21 @@ export class Game {
     this.pass(1);
     void F;
   }
-  /** cesta přerušená oknem, které vyskočilo samo */ private zbytek: P2[] | null = null;
-  /** Dokud hráč čte, postava dokročí a stojí. Pak dojde, kam měla namířeno, a teprve tam něco otevře. */
+  /** cesta přerušená otevřeným oknem a kde to bylo */ private zbytek: P2[] | null = null;
+  private zbytekL: Level | null = null;
+  /** Dokud je otevřené okno, postava dokročí a stojí. Cíl cesty tak nikdy nepřebije to, na co se hráč dívá. Pak dojde, kam měla namířeno, a teprve tam něco otevře. */
   private pocka(cte: boolean) {
     const me = this.me;
     if (cte) {
-      if (me.path.length > 1) this.zbytek = me.path.splice(1);
+      if (me.path.length > 1) ((this.zbytek = me.path.splice(1)), (this.zbytekL = this.lvl));
       return;
     }
     const z = this.zbytek;
     if (!z) return;
     this.zbytek = null;
     const [x, y] = me.path[0] || [me.x, me.z];
-    if (this.mode === 'volno' && !this.lock && Math.max(Math.abs(z[0][0] - x), Math.abs(z[0][1] - y)) === 1) me.path.push(...z);
+    if (this.mode === 'volno' && !this.lock && this.zbytekL === this.lvl && Math.max(Math.abs(z[0][0] - x), Math.abs(z[0][1] - y)) === 1)
+      me.path.push(...z);
     else if (this.mode === 'volno') this.goalAct = null;
   }
   // ——— snímek ———
@@ -3358,7 +3387,7 @@ export class Game {
     if (!me) return;
     const e = this.e;
     SPD.vb = this.mode === 'boj';
-    const cte = this.mode === 'okno' && cteSe(this.ui.cur);
+    const cte = this.mode === 'okno' && !!this.ui.cur && this.ui.cur !== 'pohled';
     this.pocka(cte);
     me.tick(dt, this.mode === 'boj' ? this.fstep : this.step);
     // co je splněné, to se odškrtne hned, i když hráč zrovna nikde nic nestaví
@@ -3408,6 +3437,7 @@ export class Game {
     tikMetro(this as any, dt);
     tikPodz(this as any, dt);
     this.tikVlak(dt);
+    tikPockej(this as any, dt);
     nadrazi(this, dt);
     if (this.me) this.vozy?.krok(dt, this.me.x, this.me.z);
     tikObdobi(this, dt);

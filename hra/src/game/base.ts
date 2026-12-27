@@ -77,6 +77,7 @@ import { korist } from './combat';
 import { vyfot } from '../render/portret/foto';
 import { stranka, cesta } from '../core/state';
 import { zapis } from './denik';
+import { pockej } from './pockej';
 import { denTvare, podoba } from './tvar';
 import { rano, zrada, msta } from './pravidla';
 import { predNoci, prijeli } from './tahy';
@@ -1808,7 +1809,9 @@ export class Hra extends Dvur {
       setTimeout(() => u.st !== 'mrtvy' && u.klidne(), 1500);
       this.checkGoals();
     };
-    this.act([[u.x, u.z]], true, osloveni, run);
+    // kdo šel kolem, ten na zavolání počká
+    if (!u.crew && u.side === 'npc') pockej(u);
+    this.act([u.path[0] || [u.x, u.z]], true, osloveni, run);
   }
   /** Tip od člověka. Lhář si vymýšlí a pozná se to až v bytě. */
   tip(n: { c?: Clovek; trait?: string }): string {

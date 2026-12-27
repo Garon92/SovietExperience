@@ -98,6 +98,9 @@ import { doplnOkno } from './batoh';
 import { STAVBY, Stavba, Uzel, NA_HALDE, Lozisko, LOZ_CS, KOPANI } from '../data/vyroba';
 import { cil } from '../game/vyzkum';
 import { dverePop, vchodPop, nadPop, oknoPop, smiVic, trezorPop } from './vchod';
+import { halaOkno } from './tovarna';
+import { vchodHaly } from '../game/tovarna';
+import type { Hala } from '../core/state';
 import * as umim from '../game/umim';
 import { UCINKY } from '../data/ucinky';
 import { okolo, dlazdice, pouzijVenku, VENKU_D } from '../game/venku';
@@ -289,7 +292,11 @@ export class Ui extends Panels implements UI {
     }
     if (naVlaku() && a === 'stavba') return this.toast('Dvůr je doma. Ve vlaku přibývají vagony (H)', 'train');
     if (this.zar.on) return;
-    if (a === 'stavba') return this.yard();
+    if (a === 'stavba') {
+      // uvnitř vlastního vchodu se staví hala; z tvého bytu vede stavění vždycky na dvůr
+      const v = !this.st.on && !this.cur && vchodHaly(this.G);
+      return v ? halaOkno(this as any, v) : this.yard();
+    }
     if (a === 'zpet') {
       const k = Object.keys(S.pani || {}).find(k => S.pani![k].ma?.length);
       return void (k && this.G.mode === 'volno' && !this.cur && zpetOkno(G as any, k));
@@ -1016,6 +1023,27 @@ export class Ui extends Panels implements UI {
               : schodyKam(F.f + 1, F.f),
           f: r => G.act(F.up!.at, false, () => G.stairs(true), r)
         });
+      }
+      // v hale: nad strojem to, co zrovna vyrábí
+      if (F.hala?.stroje.length) {
+        const m = F.hala.stroje.filter(q => q.room === rm?.id).sort((a, b) => D(a.x, a.z) - D(b.x, b.z))[0],
+          h = F.o.hala!.h as Hala,
+          R = G.yard.halaRec(h);
+        if (m)
+          o.push({
+            k: 'hala' + m.room,
+            p: [m.x, y + 1.9, m.z],
+            ic: 'hala',
+            c: h.st === 'jede' ? 'e l' : 'p l',
+            l: !R
+              ? 'Vybrat, co vyrábět'
+              : h.st === 'jede'
+                ? it(R.out).cs
+                : h.st?.startsWith('ceka')
+                  ? 'Chybí ' + it(h.st.slice(5)).cs.toLowerCase()
+                  : 'Hala stojí',
+            f: () => halaOkno(this as any, F.b.id + '/' + F.sec)
+          });
       }
       // k sobě domů jedním klikem z kteréhokoliv patra
       const zb = G.c.base,

@@ -205,7 +205,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false) {
           d.hp ? `−${d.hp} zdraví` : ''
         ].filter(Boolean);
       if (a === spoj && !ne)
-        return `<button class="jzd" data-jed="${a!.id}" ${T('Jízdenka', 'Vlak jede sám, nic do něj nepotřebuješ. S sebou jen to, co uneseš.', c.rych as any)}><small><span>Osobní vlak</span><span>č. ${String(1000 + (Math.floor(S.t / 7) % 9000)).padStart(6, '0')}</span></small><b>${misto(m)!.cs} <u>–</u> ${misto(id)!.cs}</b><em>${jizda(c.den)}</em><span>${c.jizdne} ₽${c.jidlo > c.mam ? ' · vezmi si jídlo' : ''}</span></button>`;
+        return `<button class="jzd" data-jed="${a!.id}" ${T('Jízdenka', 'Klikni a jedeš. Vlak jede sám, s sebou máš jen to, co uneseš. V čase je i čekání, takže když už stojí u nástupiště, jsi tam dřív.', c.rych as any)}><small><span>Osobní vlak</span><span>č. ${String(1000 + (Math.floor(S.t / 7) % 9000)).padStart(6, '0')}</span></small><b>${misto(m)!.cs} <u>–</u> ${misto(id)!.cs}</b><em>${jizda(c.den)}</em><span>${c.jizdne} ₽${K.stojici() && K.stojici() === c.pres?.[1] ? ' · stojí u nástupiště' : ''}${c.jidlo > c.mam ? ' · vezmi si jídlo' : ''}</span></button>`;
       return `<button class="${ne || spoj ? '' : 'g'}" data-jed="${a!.id}" ${ne ? 'disabled' : ''} ${T(
         O.autoJm(a!),
         ne ||
@@ -236,8 +236,8 @@ export function nadraziOkno(ui: Ui, nastoupit = false) {
     if (!L.length) return `<p>Nic nejede. Trať je ze všech stran rozbitá.</p>`;
     return L.map(q => {
       const t = S.t + q.za,
-        z = Math.floor(t / 1440) > Math.floor(S.t / 1440);
-      return `<div class="${q.stoji ? 'ted' : ''} ${q.nakl ? 'nakl' : ''}"><b>${q.stoji ? 'stojí' : cas(t)}</b><span>${misto(q.z)!.cs}</span><small>${q.stoji ? `odjede ${cas(S.t + q.stoji)}` : (z ? 'zítra, ' : '') + (q.nakl ? 'nákladní' : 'osobní')}</small></div>`;
+        z = Math.floor(t / 1440) - Math.floor(S.t / 1440);
+      return `<div class="${q.stoji ? 'ted' : ''} ${q.nakl ? 'nakl' : ''}"><b>${q.stoji ? 'stojí' : cas(t)}</b><span>${misto(q.z)!.cs}</span><small>${q.stoji ? `odjede ${cas(S.t + q.stoji)}` : ['', 'zítra, ', 'pozítří, '][Math.min(z, 2)] + (q.nakl ? 'nákladní' : 'osobní')}</small></div>`;
     }).join('');
   };
   const kolej = () => {

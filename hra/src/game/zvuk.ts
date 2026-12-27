@@ -15,6 +15,9 @@ const HALA = new Set(
     'tovarna sklad stodola hangar nadrazi elektrarna sportak trznice kino kulturak stadion depo dilny kotelna garaze cirkus bazen'.split(' ')
   ),
   CHRAM = new Set(['kostel', 'medresa', 'mesita', 'chram', 'klaster']);
+/** Co je slyšet v hale, kde se peče a taví, a co u ostatních strojů. */
+const HORKE = ['steam', 'clank', 'svar'] as const,
+  STROJE = ['clank', 'belt', 'pila'] as const;
 export type Kde = 'venku' | 'byt' | 'chodba' | 'hala' | 'sklep' | 'kostel' | 'metro';
 /** Jaký prostor hráče obklopuje. */
 export function prostor(G: Game): Kde {
@@ -25,6 +28,7 @@ export function prostor(G: Game): Kde {
   if (B.kind === 'bunkr' || B.kind === 'dul') return F.f < 0 ? 'sklep' : 'hala';
   if (CHRAM.has(B.kind)) return F.f < 0 ? 'sklep' : 'kostel';
   if (F.f < 0) return 'sklep';
+  if (F.o.hala && F.room(G.me.x, G.me.z)?.type === 'hala') return 'hala';
   if (HALA.has(B.kind)) return 'hala';
   const r = F.room(G.me.x, G.me.z);
   if (!r || r.type === 'schody' || r.flat < 1) return obytny(B) ? 'chodba' : r && r.cells.length > 60 ? 'hala' : 'chodba';
@@ -108,6 +112,14 @@ function okoli(G: Game) {
       }
     }
   }
+  // v hale, která jede, je slyšet práce
+  const H = G.floor?.o.hala;
+  if (H && p === 'hala' && H.h.st === 'jede' && !G.ui.cur && R.ch(0.34))
+    audio.sfx(R.pick(['slevarna', 'pekarna', 'konzervarna'].includes(H.h.k) ? HORKE : STROJE), {
+      vol: R.f(0.07, 0.17),
+      pan: R.f(-0.7, 0.7),
+      rate: R.f(0.8, 1.1)
+    });
   if ((T -= 0.4) > 0) return;
   T = R.f(16, 48);
   if (p === 'venku') {

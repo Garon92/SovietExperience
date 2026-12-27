@@ -65,12 +65,13 @@ function volneByty(G: Hra, b: number, s: number): string[] {
     B = G.city.blds[b],
     h = c.houses[dum(b, s)],
     // přistavěný dům se počítá celý, i když ho scéna ještě ukazuje rozestavěný
-    vse = (B.top?.[s] ?? c.pristav?.find(p => p.b === b)?.p ?? B.floors) - (c.haly?.[dum(b, s)]?.n || 0),
+    vse = pater(G, b, s),
+    hal = new Set(patraHaly(G, dum(b, s))),
     moje = b === c.base.b && s === c.base.sec,
     top = h?.mine ? vse : moje ? Math.min(vse, c.base.floor + 1) : 0,
     L: string[] = [];
   for (let f = 0; f < top; f++)
-    for (const n of bytyPatra(B, s, f)) {
+    for (const n of hal.has(f) ? [] : bytyPatra(B, s, f)) {
       const k = `${b}/${s}/${f}/${n}`;
       if (!c.own.includes(k) && !c.adr?.[k] && (h?.mine || G.occZaklad(b, s, f, n) === 'nic')) L.push(k);
     }
@@ -122,9 +123,35 @@ export function obyvane(G: Hra): Set<string> {
   return (KDE.s = V);
 }
 export const bydli = (G: Hra, k: string) => !!G.c.lidi && obyvane(G).has(k);
-/** Kolik pater vchodu je obydlených: halu tam postavit nejde. */
-export const obydlenaPatra = (G: Hra, d: string) =>
-  new Set([...G.c.own, ...obyvane(G)].filter(o => o.startsWith(d + '/')).map(o => o.split('/')[2])).size;
+/** Kolik má vchod pater. Přistavěný dům se počítá celý, i když ho scéna ještě ukazuje rozestavěný. */
+export const pater = (G: Hra, b: number, s: number) =>
+  G.city.blds[b]?.top?.[s] ?? G.c.pristav?.find(p => p.b === b)?.p ?? G.city.blds[b]?.floors ?? 0;
+/** Co je na patře: tvůj byt, tvoji lidé, někdo cizí nebo tvůj úkol, hala. Prázdné jde přestavět. */
+export type NaPatre = 'moje' | 'lide' | 'cizi' | 'hala' | '';
+export function coNaPatrech(G: Hra, d: string): NaPatre[] {
+  const [b, s] = d.split('/').map(Number),
+    B = G.city.blds[b],
+    hal = patraHaly(G, d),
+    lide = obyvane(G);
+  return Array.from({ length: pater(G, b, s) }, (_, f): NaPatre => {
+    if (hal.includes(f)) return 'hala';
+    const K = [1, 2, 3, 4].map(n => `${d}/${f}/${n}`);
+    if (K.some(k => G.c.own.includes(k))) return 'moje';
+    if (B && bytyPatra(B, s, f).some(n => G.occZaklad(b, s, f, n) !== 'nic')) return 'cizi';
+    return K.some(k => lide.has(k)) ? 'lide' : '';
+  });
+}
+/** Která patra vchodu jsou hala. Starší zápis znal jen jejich počet: ta se přidělí odshora, vedle tvých bytů. */
+export function patraHaly(G: Hra, d: string): number[] {
+  const h = G.c.haly?.[d];
+  if (!h) return [];
+  const L = (h.pa ||= []);
+  if (L.length < h.n) {
+    const [b, s] = d.split('/').map(Number);
+    for (let f = pater(G, b, s) - 1; f >= 0 && L.length < h.n; f--) if (!L.includes(f) && !G.c.own.some(o => o.startsWith(`${d}/${f}/`))) L.push(f);
+  }
+  return L;
+}
 // ——— práce ———
 /** Pracují tři lidé z pěti. Polovina jde tam, co hráč označil, zbytek se rozdělí. Když je jich málo, střídají se: půl člověka je půl dne. */
 export function prace(c: City): Record<Smer, number> {
