@@ -305,8 +305,7 @@ export function koupit(G: Hra, i: string, n: number, kam: Kam): number {
   return n;
 }
 /** Za kolik se obchodovalo: počítá se na desetník přesně, ať se prodává po kuse, nebo najednou. */
-export const obrat = (k: 'koupeno' | 'prodano', c: number) => void (S.stats[k] = Math.max(0, desetnik((S.stats[k] || 0) + naCenu0(c))));
-const naCenu0 = (c: number) => (Math.abs(c) < 0.05 ? 0 : Math.sign(c) * naCenu(Math.abs(c)));
+export const obrat = (k: 'koupeno' | 'prodano', c: number) => void (S.stats[k] = Math.max(0, desetnik((S.stats[k] || 0) + c)));
 /** Co se dnes u tohohle pultu přetočilo tam a zpátky: [kolik kusů má hráč navíc, nejvíc, nejmíň]. */
 let TOC: { kde: string; m: Record<string, [number, number, number]> } = { kde: '', m: {} };
 const toceni = (i: string) => {
