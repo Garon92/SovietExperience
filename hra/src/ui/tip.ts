@@ -32,7 +32,7 @@ import { SKILL, KAM as MIR, Part } from '../game/combat';
 import { worth, znaJmeno } from '../game/people';
 import { hodiny, slunce, obloha, POCASI } from '../game/nebe';
 import { smiVic } from './vchod';
-import { jeDum } from '../world/domy';
+import { bytDomovnika, kdeDomovnik } from '../game/domovnik';
 import { delat } from '../game/venku';
 import { AUT } from '../data/auta';
 import { radkyKraje, venkuVydrzi } from '../game/pravidla';
@@ -583,10 +583,10 @@ const vyroba = (k: Stavba, t: Tip): T => {
   }
   return { h: d.cs, p: cap(d.h) + '.', r, d: RADY_STROJ[k] || (d.recs && !umi.length ? 'V tomhle kraji nemá co dělat.' : '') };
 };
-/** Od koho se cizí vchod přebírá. */
-const drziHo = (G: Tip['G'], b: number, s: number) => {
-  const B = G.city.blds[b];
-  return B && !jeDum(B) && G.occ(b, s, (B.top?.[s] ?? B.floors) - 1, 1) === 'domovnik' ? ' Klíče má domovník v nejvyšším patře.' : '';
+/** Od koho se cizí vchod přebírá a kde přesně bydlí. */
+const drziHo = (G: Tip['G'], b: number, s: number): Row[] => {
+  const k = bytDomovnika(G, b, s);
+  return k ? [['domovník', kdeDomovnik(G, k), 1]] : [];
 };
 /** Co klik opravdu udělá. Když se k tomu jde, pravé tlačítko tam doběhne. */
 const klik = (co: string, beh = true) => `Klik: ${co}.` + (beh ? ' Pravé tlačítko: poběžíš.' : '');
@@ -661,13 +661,10 @@ const znacka: Say = (e, t) => {
     if (m.ic === 'home') return { h: 'Domů', p: 'Po schodech až do tvého bytu.', r: proc(t, b + '/' + s + '/'), d: klik('jít až domů') };
     return {
       h: m.l || 'Vchod',
-      p: h?.mine
-        ? 'Vchod je tvůj.'
-        : h
-          ? (h.klid < 30 ? 'Dům je proti tobě, čekají tě.' : 'Tady už jsi byl.') + drziHo(G, b, s)
-          : 'Tady jsi ještě nebyl.',
+      p: h?.mine ? 'Vchod je tvůj.' : h ? (h.klid < 30 ? 'Dům je proti tobě, čekají tě.' : 'Tady už jsi byl.') : 'Tady jsi ještě nebyl.',
       r: [
         ...proc(t, b + '/' + s + '/'),
+        ...(h ? drziHo(G, b, s) : []),
         ...((h && !h.mine
           ? [['klid', Math.round(h.klid) + ' %', h.klid < 30 ? -1 : 0], ...(h.rules || []).map(q => ['pravidlo', RULES[q].how.toLowerCase()] as Row)]
           : []) as Row[]),
@@ -840,14 +837,16 @@ const znacka: Say = (e, t) => {
   }
   // schody: co hráče čeká nad ním a pod ním
   if ((k === 'up' || k === 'dn') && G.floor) {
-    const F = G.floor;
+    const F = G.floor,
+      dk = bytDomovnika(G, F.b.id, F.sec);
     return {
       h: m.l || X[k][0],
       p: X[k][1],
       r: cile(G)
         .map(c => ({ c, q: c.k.split('/').map(Number) }))
         .filter(({ q }) => q[0] === F.b.id && q[1] === F.sec && (k === 'up' ? q[2] > F.f : q[2] < F.f))
-        .map(({ c }) => [bytCs(G, c.k), c.cs] as Row),
+        .map(({ c }) => [bytCs(G, c.k), c.cs] as Row)
+        .concat(k === 'up' && dk && +dk.split('/')[2] > F.f ? drziHo(G, F.b.id, F.sec) : []),
       d: klik(k === 'up' ? 'jít nahoru' : 'jít dolů')
     };
   }
@@ -1240,6 +1239,20 @@ const RULE: [string, Say][] = [
   ['.nb[data-a=rest]', () => ({ ic: ic('moon'), h: 'Čas', p: 'Počkat hodinu nebo se vyspat.', d: key('N') })],
   ['.nb[data-a=zapisnik]', () => ({ ic: ic('zapisnik'), h: 'Zápisník', p: 'Co máš rozdělané, co se stalo a kde se co bere.', d: key('J') })],
   // dům
+  [
+    '#dum .dmv',
+    (_, t) => {
+      const F = t.G.floor;
+      if (!F) return null;
+      const zly = t.G.house(F.b.id, F.sec).klid < 30;
+      return {
+        ic: ic('keys'),
+        h: 'Domovník',
+        p: zly ? 'Má klíče od vchodu. Dům je proti tobě, takže se s ním budeš prát.' : 'Má klíče od vchodu. Domluv se s ním, pohroz mu, nebo bojuj.',
+        d: 'Klik: jít k němu.'
+      };
+    }
+  ],
   [
     '#dum .klid',
     (_, t) => {

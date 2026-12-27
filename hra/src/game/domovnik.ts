@@ -6,9 +6,22 @@ import { R } from '../core/rng';
 import { hod } from '../core/stesti';
 import { cvic } from './vyvoj';
 import { dojemStrach } from './dojem';
+import { bytCs } from './adresa';
+import { fk, hk } from './klice';
+import { jeSidlo } from './sefove';
+import { jeDum, jmenoPatra, obytny } from '../world/domy';
 import { audio } from '../audio/audio';
 type Hra = Game & { capture(b: number, s: number): void };
 type Sance = { p: number; z: [string, number][] };
+/** Byt domovníka, od kterého se vchod přebírá; '' = nikdo takový tam není. Pán kraje se neprozrazuje. */
+export function bytDomovnika(G: Game, b: number, s: number): string {
+  const B = G.city.blds[b];
+  if (!B || jeDum(B) || !obytny(B) || G.c.houses[hk(b, s)]?.mine || jeSidlo(G.c, B, s)) return '';
+  const f = (B.top?.[s] ?? B.floors) - 1;
+  return G.occ(b, s, f, 1) === 'domovnik' ? fk(b, s, f, 1) : '';
+}
+/** „4. patro, byt 9“ */
+export const kdeDomovnik = (G: Game, k: string) => `${jmenoPatra(+k.split('/')[2])}, ${bytCs(G, k)}`;
 export const jeDomovnik = (u: Unit) => u.foe?.id === 'domovnik';
 /** Den, kdy o vchodu odmítl mluvit. */
 const zn = (u: Unit) => 'dv:' + u.id;

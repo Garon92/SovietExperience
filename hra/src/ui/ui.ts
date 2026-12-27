@@ -42,7 +42,7 @@ import { znackySlidy } from './slidy';
 import { planPodz, pruhPodz, znackyPodz } from './podzemi';
 import { srovnejNahore } from './nahore';
 import { DRUHY_P } from '../data/podzemi';
-import { adresa, cile, cilePodleVchodu, CIL_CS, minPole, napis, radkyCilu, tipJob, tipUkol, ukolCs } from '../game/adresa';
+import { adresa, bytCs, cile, cilePodleVchodu, CIL_CS, minPole, napis, radkyCilu, tipJob, tipUkol, ukolCs } from '../game/adresa';
 import {
   S,
   St,
@@ -98,7 +98,7 @@ import { doplnOkno } from './batoh';
 import { STAVBY, Stavba, Uzel, NA_HALDE, Lozisko, LOZ_CS, KOPANI } from '../data/vyroba';
 import { cil } from '../game/vyzkum';
 import { dverePop, vchodPop, nadPop, oknoPop, smiVic, soused, trezorPop } from './vchod';
-import { jeDomovnik } from '../game/domovnik';
+import { bytDomovnika, jeDomovnik, kdeDomovnik } from '../game/domovnik';
 import { halaOkno } from './tovarna';
 import { vchodHaly } from '../game/tovarna';
 import type { Hala } from '../core/state';
@@ -340,6 +340,8 @@ export class Ui extends Panels implements UI {
       audio.sfx('clank', { vol: 0.4 });
       G.dress();
       this.hud();
+    } else if (a === 'dmv') {
+      this.kDomovnikovi();
     } else if (a.startsWith('r:')) {
       const id = a.slice(2);
       if (id === 'zout') this.cmd('boots');
@@ -599,11 +601,15 @@ export class Ui extends Panels implements UI {
                       : id === 'papir'
                         ? !has(S.inv, 'propustka') && !has(S.inv, 'razitko')
                         : false;
+        const dk = bytDomovnika(G, F.b.id, F.sec),
+          dmv = dk
+            ? `<button class="dmv" data-a="dmv">${ic('keys')}Domovník: ${+dk.split('/')[2] === F.f ? 'tady, ' + bytCs(G, dk) : kdeDomovnik(G, dk)}</button>`
+            : '';
         this.set(
           R.dum,
           H.rules.length
-            ? `<div class="klid"><i style="width:${k}%;background:${k >= 60 ? 'linear-gradient(var(--p2),#28506e)' : k >= 30 ? 'linear-gradient(#b8892e,#6e4c14)' : 'linear-gradient(#b83a2a,#661610)'}"></i><span>${k >= 60 ? (G.night() ? 'DŮM SPÍ' : 'V DOMĚ JE KLID') : k >= 30 ? 'DŮM SI TĚ VŠIML' : 'DŮM JE PROTI TOBĚ'}</span></div><div class="sg">${H.rules.map(r => `<button class="en ${bad(r) ? 'rd' : ''}" data-a="r:${r}">${ic(RULES[r].ic)}${small() ? '' : RULES[r].cs}</button>`).join('')}</div>`
-            : ''
+            ? `<div class="klid"><i style="width:${k}%;background:${k >= 60 ? 'linear-gradient(var(--p2),#28506e)' : k >= 30 ? 'linear-gradient(#b8892e,#6e4c14)' : 'linear-gradient(#b83a2a,#661610)'}"></i><span>${k >= 60 ? (G.night() ? 'DŮM SPÍ' : 'V DOMĚ JE KLID') : k >= 30 ? 'DŮM SI TĚ VŠIML' : 'DŮM JE PROTI TOBĚ'}</span></div><div class="sg">${H.rules.map(r => `<button class="en ${bad(r) ? 'rd' : ''}" data-a="r:${r}">${ic(RULES[r].ic)}${small() ? '' : RULES[r].cs}</button>`).join('')}</div>${dmv}`
+            : dmv
         );
       }
     } else this.set(R.dum, this.najezd());
@@ -990,6 +996,7 @@ export class Ui extends Panels implements UI {
     if (F) {
       const rm = G.room(),
         st = rm?.type === 'schody',
+        dk = bytDomovnika(G, F.b.id, F.sec),
         // byty, o kterých hráč slyšel nebo je má v úkolu: dveře i schody k nim svítí
         tipy = cile(G)
           .map(t => ({ ...t, q: t.k.split('/').map(Number) }))
@@ -1000,6 +1007,7 @@ export class Ui extends Panels implements UI {
         if (dd > 9 || (!st && rm?.flat !== d.flat)) continue;
         const mine = c.own.includes(fk(F.b.id, F.sec, F.f, d.flat)),
           cil = mine ? undefined : tipy.find(t => t.q[2] === F.f && t.q[3] === d.flat),
+          dmv = !mine && dk === fk(F.b.id, F.sec, F.f, d.flat),
           p: [number, number, number] = d.side === 'N' ? [d.x + 0.5, y + 1.5, d.z] : [d.x, y + 1.5, d.z + 0.5];
         if (d.brick) {
           o.push({ k: 'd' + d.id, p, ic: 'brick', c: 'e d', l: 'Zazděno', f: r => G.atDoor(d, r) });
@@ -1008,9 +1016,11 @@ export class Ui extends Panels implements UI {
         o.push({
           k: 'd' + d.id,
           p,
-          ic: mine ? 'home' : cil ? cil.ic : d.lock && !d.open ? 'zamek' : 'door',
-          c: 'd ' + (mine || cil ? 'p' : d.open ? 'e' : '') + (st || cil ? ' l' : ''),
-          l: mine ? 'Doma' : `Byt ${d.no ?? F.flat(d.flat)?.no ?? ''}` + (cil ? ' · ' + CIL_CS[cil.t] : d.open ? ' · zavřít' : ''),
+          ic: mine ? 'home' : cil ? cil.ic : dmv ? 'keys' : d.lock && !d.open ? 'zamek' : 'door',
+          c: 'd ' + (mine || cil || dmv ? 'p' : d.open ? 'e' : '') + (st || cil ? ' l' : ''),
+          l: mine
+            ? 'Doma'
+            : `Byt ${d.no ?? F.flat(d.flat)?.no ?? ''}` + (cil ? ' · ' + CIL_CS[cil.t] : dmv ? ' · domovník' : d.open ? ' · zavřít' : ''),
           f: r => G.atDoor(d, r)
         });
       }
@@ -2109,6 +2119,18 @@ export class Ui extends Panels implements UI {
       this.close();
       G.settle(n);
     });
+  }
+  /** Klik na „Domovník: 4. patro“: o patro výš, a kdo už na jeho patře stojí, jde k jeho dveřím. */
+  private kDomovnikovi() {
+    const G = this.G,
+      F = G.floor,
+      k = F && bytDomovnika(G, F.b.id, F.sec);
+    if (!F || !k || G.lock || G.mode !== 'volno') return;
+    const [, , f, n] = k.split('/').map(Number),
+      d = G.lvl.doors.find(q => q.kind === 'byt' && q.flat === n);
+    audio.sfx('click');
+    if (F.f < f && F.up) G.act(F.up.at, false, () => G.stairs(true));
+    else if (d) G.atDoor(d);
   }
   rules(h: House, no: number, after?: () => void) {
     if (this.G.mode === 'konec') return;
