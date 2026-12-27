@@ -312,7 +312,11 @@ export interface City {
   /** nejvíc, kolik jich tu kdy bylo */ lidiMax?: number;
   /** kolik maringotek tu po stěhování stojí, než budou domy */ vag?: number;
   /** den, kdy přišli první */ lidiOd?: number;
-  /** kolik dní jim chybí jídlo nebo teplo */ zle?: { jidlo?: number; teplo?: number };
+  /** kolik dní jim chybí jídlo nebo teplo */ zle?: {
+    jidlo?: number;
+    teplo?: number;
+    /** půlka velkého kusu uhlí, která ještě hřeje */ zar?: number;
+  };
   /** na co se vrhnou nejdřív */ hlavne?: 'stroje' | 'hlidka' | 'sber' | 'zahrady';
   /** co už je na ulici vidět, že tu přibylo: druh stopy → den */ stopy?: Record<string, number>;
   /** kde která věc kolem domova stojí, ať se nestěhuje */ okoli?: Record<string, [number, number] | [number, number, number] | 0>;
@@ -466,6 +470,7 @@ export interface Cidlo {
   vb?: number;
   /** výhybka: co smí kterým směrem a kam přednostně */ vf?: Record<number, string>;
   vp?: number;
+  /** výhybka: věc, kterou drží, je ze zásob, ne nově vyrobená */ fz?: 1;
   /** vozovna: kolik má vozíků */ voz?: number;
   /** vozíky sem nemají jezdit */ bv?: 1;
   /** kolik vedlejšího produktu čeká, až bude mít kam téct */ ob?: number;
@@ -529,7 +534,7 @@ export interface Cidlo {
   x: number;
   z: number;
   d: number;
-  its: [string, number, number][];
+  /** věc, kde na pásu je, odkud přijela, a jestli je ze zásob (nikdo ji teď nevyrobil) */ its: [string, number, number, 1?][];
   x2?: 1;
   /** rychlejší pás */ l?: 1 | 2;
   /** podchod: 1 vjezd, 2 výjezd */ u?: 1 | 2;
@@ -558,6 +563,7 @@ export interface YardS {
   od: number;
   do: number;
   c: [string, number, number][];
+  /** jak to vypadalo o půlnoci, když čas běžel ve velkém kuse: splněno, nebo ne */ pul?: 0 | 1;
 }
 /** Úkol z nástěnky. */ export interface Job {
   id: string;
@@ -770,6 +776,11 @@ export interface Save {
   /** pohlednice z celého Svazu */ poh?: Record<string, Poh>;
   /** sliby lidem a jiné závazky */ ukoly?: Ukol[];
   /** co má přijít později: příhoda, den, s kým */ navaz?: { id: string; den: number; kdo?: string }[];
+  /** co si hráč při výjezdu odložil na cestu: odkud to vzal a co to je. Kdo nedojel, tomu se to vrátí */ nacestu?: {
+    L: [string, St][];
+    rub?: number;
+    nad?: [string, number | undefined];
+  };
   /** pes, kočka */ zver?: string[];
   /** kolik čísel k trezorům zná */ kody?: number;
   /** kde hráč při uložení stál: město a políčko, uvnitř i dům, vchod a patro */ kde?: {
@@ -1240,6 +1251,8 @@ export const wipe = () => {
   void IDB.put(ZAL + 'ted', '');
 };
 const SLOZ = new Map<string, Item>();
+/** Ešus, u kterého nikdo neví, co v něm je: obyčejná polévka. */
+export const POLEVKA = ['z_koren', '38'];
 /** Jídlo z hrnce: jmenuje se podle receptu a zasytí podle toho, co do něj přišlo. */
 const uvarene = (u: string[]): Item => {
   const k = 'esus|' + u.join('|');
@@ -1253,7 +1266,7 @@ const uvarene = (u: string[]): Item => {
 /** Co věc umí. Když prošla dílnou nebo má jméno, počítá se z dílů a pamatuje se. */
 export const it = (s: St | string): Item => {
   if (typeof s === 'string') return ITEMS[s];
-  if (!s.mt && !s.up && !s.jm) return s.i === 'esus' && s.u ? uvarene(s.u) : ITEMS[s.i];
+  if (!s.mt && !s.up && !s.jm) return s.i === 'esus' ? uvarene(s.u || POLEVKA) : ITEMS[s.i];
   const k = s.i + '|' + (s.mt || '') + '|' + (s.up || '') + '|' + (s.jm || '');
   let d = SLOZ.get(k);
   if (!d) SLOZ.set(k, (d = slozeny(ITEMS[s.i], s)));
@@ -1316,6 +1329,7 @@ export const vzacnost = (D: number) => clamp(0.3 + (D - 1) * 0.25, 0.3, 2);
 /** f = kolik zbude ze šance na dvě nejlepší jakosti (obyčejný byt ve slabém městě). */
 export function mk(i: string, n = 1, luck = 0, minQ = 0, f = 1): St {
   const d = ITEMS[i];
+  if (i === 'esus') return { i, n, u: [...POLEVKA] };
   if (!d.slot) return { i, n: d.cat === 'naboje' ? n * (d.stack || 1) : n };
   let q = 0,
     k = (R() * 100) / (1 + luck / 100);

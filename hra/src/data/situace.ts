@@ -269,11 +269,11 @@ export const NOVE: Sit[] = [
         'Zeptat se proč',
         'talk',
         74,
-        { t: 'Došla voda a nervy. Nakup tam levně.', cena: ['leky', 0.7], xp: 10 },
+        { t: 'Došla voda a nervy. Nakup tam levně.', cena: ['leky', 1.8], xp: 10 },
         { t: 'Nikdo neodpověděl.' },
         { m: 'talk' }
       ),
-      V('Rozdat vodu', 'water', 100, { t: 'Dva se otočili a šli s tebou.', crew: true, pov: { k: 6 } }, undefined, { da: [['voda', 3]] }),
+      V('Rozdat vodu', 'water', 100, { t: 'Dva se otočili a šli s tebou.', crew: 2, pov: { k: 6 } }, undefined, { da: [['voda', 3]] }),
       pryc('Peřiny vlají jako vlajky.')
     ],
     { pro: 'lide' }
@@ -931,7 +931,7 @@ export const NOVE: Sit[] = [
     'Rampouch velký jako raketa. Pod ním batoh.',
     [
       V('Pro batoh', 'run', 60, { t: 'Spadl až za tebou.', loot: 'kufr', n: 3 }, { t: 'Nespadl celý. Naštěstí.', hp: -20 }, { m: 'dodge' }),
-      V('Sestřelit ho', 'target', 100, { t: 'Vystřelil[|a] jsi zimu.', loot: 'kufr', n: 3 }, undefined, { dov: ['str', 12] }),
+      V('Sestřelit ho', 'target', 100, { t: 'Vystřelil[|a] jsi zimu.', loot: 'kufr', n: 3 }, undefined, { dov: ['str', 12], strel: 1 }),
       pryc('Batoh tu bude i zítra. Nebo ne.')
     ],
     { kdy: k => k.mraz, nap: 1 }
@@ -1552,7 +1552,7 @@ export const NOVE: Sit[] = [
     'Hlídka spí. Brána je dokořán.',
     [
       V('Zavřít a mlčet', 'lock', 100, { t: '{jm} to ráno {pochopil|pochopila}.', ver: 9 }),
-      V('Vzbudit výstřelem', 'gun', 100, { t: 'Vzbudil[|a] jsi celý blok.', ver: -8, najezd: 1, pov: { m: -2 } }),
+      V('Vzbudit výstřelem', 'gun', 100, { t: 'Vzbudil[|a] jsi celý blok.', ver: -8, najezd: 1, pov: { m: -2 } }, undefined, { strel: 1 }),
       V('Hlídat za {něj|ni}', 'eye', 100, { t: 'Za plotem se někdo otočil a odešel.', nrg: -18, ver: 14, najezd: 1 })
     ],
     { kdo: 'parta', kdy: k => k.stroju > 4 }

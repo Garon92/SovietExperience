@@ -214,7 +214,8 @@ export function prehledOkno(ui: Ui, t = '') {
       den = S.t / 1440 + 1,
       cas = Math.min(1, Math.max(0, (den - n.od) / (n.do - n.od))),
       zbyva = Math.max(0, n.do - den),
-      jde = zb <= 2 && hot >= 0.35;
+      // splněná se vyplatí celá, není proč nic přikrašlovat
+      jde = zb <= 2 && hot >= 0.35 && hot < 1;
     return `<div class="te"><div class="tm nor">${n.c
       .map(c => {
         const k = kusuN(G, c),

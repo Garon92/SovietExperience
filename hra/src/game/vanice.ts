@@ -1,6 +1,6 @@
 // Velká vánice: několik dní, kdy je dům sám. Předem se ví, že přijde, a na každém kroku je vidět, na co je kdo připravený.
 import type { Hra } from './base';
-import type { City } from '../core/state';
+import type { City, St } from '../core/state';
 import { S, cityS, clamp, dayN, has, spend, stat, teplota, mrazS, volne, zaplat } from '../core/state';
 import { mn } from '../core/rod';
 import { R } from '../core/rng';
@@ -9,7 +9,7 @@ import { audio } from '../audio/audio';
 import { MESTO } from '../data/cities';
 import { misto, obecM } from '../data/mista';
 import { domov, jeDomov, maDomov } from './svet';
-import { domuLide, snedi, uhliDen } from './obyvatele';
+import { domuLide, jidloLidi, snedi, topivoLidi, uhliDen } from './obyvatele';
 import { skladV } from './dvory';
 import { HORI } from './stanice';
 import { topiMesto } from './krajove';
@@ -76,9 +76,11 @@ const kolikD = (min: number) => (min >= 2160 ? dny(min / 1440) : `${Math.round(m
 // ——— na co je dům připravený ———
 export interface Rada {
   k: 'jidlo' | 'teplo';
-  /** kolik toho je */ ma: number;
+  /** na kolik to vystačí všem, kdo z toho berou */ ma: number;
+  /** kolik je toho doopravdy, i s batohem */ vse: number;
   /** kolik je potřeba na celou dobu */ treba: number;
   /** kolik dní to vydrží */ dni: number;
+  /** hráč má další v batohu, tam na to ale sousedé nedosáhnou */ batoh?: boolean;
 }
 /** Jídlo a topivo doma proti tomu, co vánice spotřebuje. */
 export function priprava(): Rada[] {
@@ -87,15 +89,27 @@ export function priprava(): Rada[] {
   if (!c || !v) return [];
   const L = skladV(c.id) || S.store,
     tady = c.id === obecM(S.city),
-    zas = tady ? L.concat(S.inv) : L,
+    B = tady ? S.inv : [],
     d = Math.max(0.1, (v.do - Math.max(S.t, v.od)) / 1440),
     // hráč sní za den zhruba tři jídla
-    jDen = snedi(c) + jedlici(c).length + (tady ? 3 : 0),
-    jMa = proLidi(zas).reduce((a, s) => a + s.n, 0),
-    tDen = (uhliDen(c) + (c.stations.kamna ? 1440 / HORI.uhli : 0)) * topiNavic(c),
-    tMa = has(zas, 'uhli') + has(zas, 'vorkut') * 2 + Math.floor(has(zas, 'drevo') * (HORI.drevo / HORI.uhli)),
-    o: Rada[] = [{ k: 'jidlo', ma: jMa, treba: Math.ceil(jDen * d), dni: jDen ? jMa / jDen : 99 }];
-  if (!topiMesto(c)) o.push({ k: 'teplo', ma: tMa, treba: Math.ceil(tDen * d), dni: tDen ? tMa / tDen : 99 });
+    lide = snedi(c),
+    parta = jedlici(c).length,
+    porci = (z: St[]) => proLidi(z).reduce((a, s) => a + s.n, 0),
+    topi = uhliDen(c) * topiNavic(c),
+    kamna = c.stations.kamna ? (1440 / HORI.uhli) * topiNavic(c) : 0,
+    // sousedům stačí na uhlí tři polena, do kamen jich jde míň; počítá se to horší
+    ks = (z: St[]) => volne(z, 'uhli') + volne(z, 'vorkut') * 2 + Math.floor(volne(z, 'drevo') * (topi ? 1 / 3 : HORI.drevo / HORI.uhli)),
+    /** Vydrží tak dlouho, jak vydrží sklad sousedům i všechno dohromady všem. V batohu to má hráč jen pro sebe a pro kamna. */
+    rada = (k: Rada['k'], vse: number, vBatohu: number, naDen: number, lidem: number, zeSkladu: number): Rada => {
+      const celkem = naDen ? vse / naDen : 99,
+        dni = zeSkladu > 0 ? Math.min(celkem, lidem / zeSkladu) : celkem,
+        treba = Math.ceil(naDen * d);
+      return { k, vse, ma: Math.min(vse, Math.floor(dni * naDen + 1e-6)), treba, dni, batoh: vBatohu > 0 && dni < celkem && dni < d };
+    },
+    o: Rada[] = [
+      rada('jidlo', porci(L) + porci(B), porci(B), lide + parta + (tady ? 3 : 0), lide ? jidloLidi(L) : porci(L), lide || parta ? lide + parta : 0)
+    ];
+  if (!topiMesto(c)) o.push(rada('teplo', ks(L) + ks(B), ks(B), topi + kamna, topivoLidi(L), topi ? topi + kamna : 0));
   return o;
 }
 /** Kolikrát víc se ve vánici spálí. Utěsněná okna to skoro srovnají. */

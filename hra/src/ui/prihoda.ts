@@ -75,7 +75,7 @@ const stoji = (o: Vol, i?: string) =>
 /** Situace do okna. Navíc smí mít vlastní obrázek místo ikony a řádek s čísly mezi větou a volbami. */
 export type Vjev = Pick<Sit, 't' | 'ic' | 'o' | 'plati'> & { obr?: string; pas?: string };
 /** Ukáže situaci v daném hostiteli a počká, až ji hráč dohraje. Vrací boj, když z ní vznikl. */
-export function prihoda(ui: Ui, host: HTMLElement, v: { s: Vjev; k: Kdo }, kde: Kde): Promise<{ boj?: [string, number] }> {
+export function prihoda(ui: Ui, host: HTMLElement, v: { s: Vjev; k: Kdo; probehla?: () => void }, kde: Kde): Promise<{ boj?: [string, number] }> {
   return new Promise(done => {
     const G = ui.G,
       { s, k } = v,
@@ -130,6 +130,8 @@ export function prihoda(ui: Ui, host: HTMLElement, v: { s: Vjev; k: Kdo }, kde: 
         // co stálo na tlačítku, muselo platit i teď: bez zaplacení se nestane nic
         if (!smi(x.o, G, kde).ok) return void ((b.dataset.off = '1'), (b.style.opacity = '.42'), audio.sfx('locked', { vol: 0.35 }));
         hotovo = true;
+        // teprve teď se opravdu stala
+        v.probehla?.();
         zaplat(x.o, kde, G);
         if (x.o.dov) cvic(x.o.dov[0], 22, 'prih');
         else if (x.o.m === 'talk') cvic('rec', 18, 'prih');
@@ -142,7 +144,7 @@ export function prihoda(ui: Ui, host: HTMLElement, v: { s: Vjev; k: Kdo }, kde: 
         }
         audio.sfx(r.got.some(s => (s.q || 0) > 1 || it(s).q > 1) ? 'loot_rare' : h.ok ? 'loot' : 'hit');
         e.querySelector('.sp')!.innerHTML =
-          `<div>${tx(f.t)}</div>${r.got.length ? `<div class="gr">${r.got.map((s, j) => itm(s, j, 'pop s')).join('')}</div>` : ''}${r.pozn.map(z => `<div class="pz">${z}</div>`).join('')}${vysledek(f)}`;
+          `<div>${tx(f.t)}</div>${r.got.length ? `<div class="gr">${r.got.map((s, j) => itm(s, j, 'pop s')).join('')}</div>` : ''}${r.pozn.map(z => `<div class="pz">${z}</div>`).join('')}${vysledek(r.f)}`;
         if (x.s.p < 100)
           e.append(
             el(

@@ -1,7 +1,8 @@
 // Norma: každé čtyři dny plán na tři věci, které dvůr umí. Splněná dá prémii a rudý prapor, nesplněnou jde přikrášlit.
 import type { Game } from './game';
 import { S, dayN, it, stat, clamp } from '../core/state';
-import type { Norma } from '../core/state';
+import type { City, Norma } from '../core/state';
+import { misto } from '../data/mista';
 import { rng, hash, R } from '../core/rng';
 import { ITEMS } from '../data/items';
 import { zapis } from './denik';
@@ -41,28 +42,51 @@ export function novaNorma(G: Game): boolean {
   y.norma = { od: dayN(), do: dayN() + NORMA_DNI, c: C };
   return true;
 }
-export const kusuN = (G: Game, c: [string, number, number]) => Math.max(0, (G.yard.y.made[c[0]] || 0) - c[2]);
+type Dvur = NonNullable<City['yard']>;
+const kusuY = (y: Dvur, c: [string, number, number]) => Math.max(0, (y.made[c[0]] || 0) - c[2]);
+const splnena = (y: Dvur, n = y.norma) => !!n && n.c.every(c => kusuY(y, c) >= c[1]);
+export const kusuN = (G: Game, c: [string, number, number]) => kusuY(G.yard.y, c);
 export const plneni = (G: Game, n: Norma) => n.c.reduce((a, c) => a + Math.min(1, kusuN(G, c) / c[1]), 0) / n.c.length;
 /** Prémie: desetina ceny toho, co plán chtěl, a za každý prapor o kus víc. */
-export const premie = (G: Game, n: Norma) =>
-  Math.round((40 + n.c.reduce((a, [i, k]) => a + it(i).val * k, 0) * 0.1) * (1 + Math.min(PRAPOR.max, G.yard.y.serie || 0) * 0.1));
+const premieY = (y: Dvur, n: Norma) =>
+  Math.round((40 + n.c.reduce((a, [i, k]) => a + it(i).val * k, 0) * 0.1) * (1 + Math.min(PRAPOR.max, y.serie || 0) * 0.1));
+export const premie = (G: Game, n: Norma) => premieY(G.yard.y, n);
 export const prapor = (G: { yard?: { y: { serie?: number } } }) => 1 + Math.min(PRAPOR.max, G.yard?.y.serie || 0) * PRAPOR.k;
 /** Zavolá se každou chvíli: splněný plán se vyplatí hned. */
 export function hlidejNormu(G: Game) {
-  const y = G.yard?.y,
-    n = y?.norma;
-  if (!n || !n.c.every(c => kusuN(G, c) >= c[1])) return;
-  splneno(G, n, 'Norma splněna');
+  const y = G.yard?.y;
+  if (y && splnena(y)) splneno(G, y.norma!, 'Norma splněna');
 }
-function splneno(G: Game, n: Norma, t: string) {
-  const y = G.yard.y,
-    p = premie(G, n);
+/**
+ * Dvůr odpracuje delší kus času naráz: spánek, práce, čekání. Přes půlnoc na dvakrát, ať je vidět, co z plánu bylo hotové včas.
+ * Volá se, až když hodiny ukazují konec toho kusu.
+ */
+export function behDvora(G: Game, min: number) {
+  const Y = G.yard!,
+    // víc než patnáct hodin v kuse dvůr bez dohledu nejede
+    vse = Math.min(min, 900),
+    po = S.t % 1440,
+    n = Y.y.norma;
+  if (n && po < vse && Math.floor((S.t - min) / 1440) < Math.floor(S.t / 1440)) {
+    Y.run(vse - po, G.yspeed());
+    n.pul = splnena(Y.y, n) ? 1 : 0;
+    Y.run(po, G.yspeed());
+  } else Y.run(vse, G.yspeed());
+}
+/** Prémie a prapor. Bez okna a bez ukládání: volá se i uprostřed půlnoci. */
+function vyplat(G: Game, y: Dvur, n: Norma, t: string) {
+  const p = premieY(y, n);
   y.norma = undefined;
   y.serie = (y.serie || 0) + 1;
   S.rub += p;
   stat('norem');
   G.xp(30 + 6 * Math.min(10, y.serie));
   zapis('prapor', t + ', prémie ' + p + ' ₽');
+  return p;
+}
+function splneno(G: Game, n: Norma, t: string) {
+  const y = G.yard.y,
+    p = vyplat(G, y, n, t);
   audio.sfx('potlesk', { vol: 0.7 });
   G.ui.banner(t + '!', `Prémie ${p} ₽ a rudý prapor ${y.serie}×`);
   G.ui.hud();
@@ -74,6 +98,11 @@ export const sanceVykazu = (G: Game, n: Norma) => Math.round(clamp(plneni(G, n) 
 export function prikraslit(G: Game): boolean {
   const n = G.yard.y.norma;
   if (!n) return false;
+  // hotovou není co přikrašlovat
+  if (splnena(G.yard.y)) {
+    splneno(G, n, 'Norma splněna');
+    return true;
+  }
   if (R() * 100 < sanceVykazu(G, n)) {
     splneno(G, n, 'Vykázáno 105 %');
     return true;
@@ -93,11 +122,23 @@ export function prikraslit(G: Game): boolean {
 export function denNormy(G: Game, N: string[]) {
   const y = G.yard?.y;
   if (!y) return;
-  if (y.norma && dayN() >= y.norma.do) {
-    y.norma = undefined;
-    if (y.serie) N.push('Norma nesplněna, prapor je pryč');
-    else N.push('Norma nesplněna');
-    y.serie = 0;
-  }
+  konecNormy(G, y, N, '');
   if (!y.norma && novaNorma(G)) N.push('Nová norma na čtyři dny');
 }
+/** O půlnoci: co je hotové, to se vyplatí, co mělo být, propadne. Platí stejně pro dvůr, u kterého hráč není. */
+function konecNormy(G: Game, y: Dvur, N: string[], kde: string) {
+  const n = y.norma;
+  if (!n) return;
+  const ok = n.pul != null ? !!n.pul : splnena(y);
+  delete n.pul;
+  if (ok) {
+    const p = vyplat(G, y, n, kde + 'Norma splněna');
+    N.push(`${kde}Norma splněna, prémie ${p} ₽ a rudý prapor ${y.serie}×`);
+  } else if (dayN() >= n.do) {
+    y.norma = undefined;
+    N.push(`${kde}Norma nesplněna${y.serie ? ', prapor je pryč' : ''}`);
+    y.serie = 0;
+  }
+}
+/** Dvůr, u kterého hráč není: jeho plán má stejnou lhůtu jako každý jiný. */
+export const normaPryc = (G: Game, c: City, N: string[]) => void (c.yard?.norma && konecNormy(G, c.yard, N, `${misto(c.id)?.cs || ''}: `));

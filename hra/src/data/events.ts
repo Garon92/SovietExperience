@@ -13,7 +13,7 @@ export interface Fx {
   water?: number;
   rad?: number;
   xp?: number;
-  /** přidá se někdo nový */ crew?: boolean;
+  /** přidá se někdo nový; číslo = kolik jich je */ crew?: boolean | number;
   h?: number;
   /** čas uteče až do téhle hodiny; spočítá se z ní h, viz doKdy() */ do?: number;
   nrg?: number;
@@ -510,7 +510,7 @@ export const HOUSE: Ev[] = [
         ic: 'hand',
         p: 60,
         m: 'lock',
-        ok: { t: 'Vrátily ti dvě hodiny.', h: -2, nrg: 12, xp: 15 },
+        ok: { t: 'Vrátily ti dvě hodiny.', nrg: 25, xp: 15 },
         no: { t: 'Tři hodiny ti chybí.', h: 3 }
       },
       { cs: 'Nechat je', ic: 'end', p: 100, ok: { t: 'Tikaly za tebou až na schody.', calm: 4 } }

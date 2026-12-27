@@ -12,7 +12,7 @@ import { cvic } from './vyvoj';
 import { R } from '../core/rng';
 import { ponkVsude, rodak } from './pravidla';
 import { jakoNove } from './vliv';
-import { autaTu } from './obchod';
+import { autaTu, vejde } from './obchod';
 /** Jak dobré místo má teď po ruce. Kufřík s nářadím je malý ponk na cesty. */
 export function uroven(G: Hra, st: Misto): number {
   if (st === 'ruce') return 9;
@@ -134,18 +134,28 @@ export const shanim = (G: Hra, i: string): number => {
   return n ? Math.max(0, n[1] - kolik(G, i)) : 0;
 };
 const DOVM: Record<Misto, Dov> = { ruce: 'mec', ponk: 'mec', sici: 'mec', lekar: 'lec', zbrojnice: 'mec', kamna: 'var' };
+let plnoT = -1e4;
+/** Co z práce vzniklo: doma do skladu, jinde do batohu. Do plného vlaku se nic nenacpe, zbytek zůstane u hráče. */
+export function uloz(G: Hra, s: St) {
+  if (!G.isHome()) return void add(S.inv, s);
+  const n = Math.min(s.n, vejde('sklad', s.i));
+  if (n > 0) add(S.store, { ...s, n });
+  if (n >= s.n) return;
+  add(S.inv, { ...s, n: s.n - Math.max(0, n) });
+  if (performance.now() - plnoT > 1500) G.ui.toast('Vlak je plný, zbytek máš v batohu', 'crate', -1);
+  plnoT = performance.now();
+}
 export function vyrob(G: Hra, r: Recept, k = 1): boolean {
-  if (brani(G, r, k)) return false;
+  if (G.poSmrti() || brani(G, r, k)) return false;
   zaplatSur(
     G,
     nutne(r).map(([i, n]) => [i, n * k])
   );
   const d = ITEMS[r.out],
-    L = G.isHome() ? S.store : S.inv,
     l = r.st === 'ruce' ? 1 : uroven(G, r.st),
     um0 = S.dov[DOVM[r.st]],
     kus = d.slot ? r.n * k : 1;
-  for (let i = 0; i < kus; i++) add(L, kusy(r.out, r.n * k, um0 * 1.4 + l * 12 + mod('oprava') * 0.4, Math.min(3, l - 1 + (um0 >= 60 ? 1 : 0))));
+  for (let i = 0; i < kus; i++) uloz(G, kusy(r.out, r.n * k, um0 * 1.4 + l * 12 + mod('oprava') * 0.4, Math.min(3, l - 1 + (um0 >= 60 ? 1 : 0))));
   G.pass(r.min * Math.sqrt(k));
   cvic(DOVM[r.st], 14 + r.lvl * 12 + (r.plan ? 30 : 0), 'v:' + r.id);
   stat('vyrobeno', k);
@@ -171,12 +181,12 @@ export const kdeSe = (s: St): Misto => (['odev', 'zada'].includes(druhVeci(ITEMS
 export const dosah = (G: Hra, s: St): boolean => uroven(G, kdeSe(s)) > 0 || uroven(G, 'ponk') > 0;
 export function vymen(G: Hra, s: St, i: number, m: string): boolean {
   const c = cenaDilu(s, i, m);
-  if (!dosah(G, s) || !mamSur(G, c)) return false;
+  if (G.poSmrti() || !dosah(G, s) || !mamSur(G, c)) return false;
   const stare = dily(s),
     st = stare[i];
   zaplatSur(G, c);
   const zpet = Math.floor(c[0][1] / 2);
-  if (st && ITEMS[st] && zpet) add(G.isHome() ? S.store : S.inv, mk(st, zpet));
+  if (st && ITEMS[st] && zpet) uloz(G, mk(st, zpet));
   s.mt = stare.map((x, j) => (j === i ? m : x));
   if (String(s.mt) === String(puvodni(ITEMS[s.i]))) delete s.mt;
   prebytek(s);
@@ -209,7 +219,7 @@ function prebytek(s: St) {
   add(S.inv, { i: d.ammo, n });
 }
 export function uprav(G: Hra, s: St, id: string): boolean {
-  if (braniUprave(G, s, id)) return false;
+  if (G.poSmrti() || braniUprave(G, s, id)) return false;
   zaplatSur(G, UPR[id].need);
   s.up = [...(s.up || []), id];
   prebytek(s);
@@ -226,8 +236,7 @@ export function sundej(G: Hra, s: St, id: string) {
   s.up = (s.up || []).filter(x => x !== id);
   if (!s.up.length) delete s.up;
   prebytek(s);
-  for (const [i, n] of UPR[id].need)
-    if (Math.floor(n / 2) || ITEMS[i].cat === 'nastroj') add(G.isHome() ? S.store : S.inv, mk(i, Math.max(1, Math.floor(n / 2))));
+  for (const [i, n] of UPR[id].need) if (Math.floor(n / 2) || ITEMS[i].cat === 'nastroj') uloz(G, mk(i, Math.max(1, Math.floor(n / 2))));
   audio.sfx('clank');
   G.pass(10);
   G.dress();
@@ -248,7 +257,7 @@ export function braniOprave(G: Hra, s: St): string {
   return '';
 }
 export function oprav(G: Hra, s: St): boolean {
-  if (braniOprave(G, s)) return false;
+  if (G.poSmrti() || braniOprave(G, s)) return false;
   zaplatSur(G, cenaOpravy(s));
   s.o = dnoOpravy(G) || undefined;
   G.pass(25);
@@ -291,7 +300,7 @@ export const kdePlan = (i: string): string => {
     : 'Tohle rozebrat nejde. Plán bývá ve vracích a spotřebičích.';
 };
 export function rozeber(G: Hra, s: St): [string, number][] | null {
-  if (!jdeRozebrat(s)) return null;
+  if (G.poSmrti() || !jdeRozebrat(s)) return null;
   const Z = zbytky(s),
     L = misto(s);
   if (L) take(L, s, 1);
@@ -300,7 +309,7 @@ export function rozeber(G: Hra, s: St): [string, number][] | null {
     if (!k) return null;
     delete S.eq[k];
   }
-  for (const [i, n] of Z) add(G.isHome() ? S.store : S.inv, mk(i, n));
+  for (const [i, n] of Z) uloz(G, mk(i, n));
   if (s.z! > 0 && it(s).ammo) add(S.inv, { i: it(s).ammo!, n: s.z });
   S.stats['roz:' + s.i] = (S.stats['roz:' + s.i] || 0) + 1;
   G.pass(15);

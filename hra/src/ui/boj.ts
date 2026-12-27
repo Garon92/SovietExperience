@@ -165,7 +165,7 @@ export function boj(ui: Ui, on: boolean) {
         ? `<button class="bt g" data-a="sam" style="min-height:76px;min-width:190px" ${T('Převzít boj', 'Od téhle chvíle zase rozhoduješ ty.', '', 'Nebo klikni kamkoli do boje.')}>${ic('hand')}Převzít boj</button>`
         : `<button class="bt g" data-a="end" ${can ? '' : 'disabled'} style="min-height:76px">${ic('end')}Konec tahu</button><button class="bt" data-a="flee" ${can && !flNe ? '' : 'disabled'} data-ne="${flNe}" style="min-height:76px">${ic('flee')}Utéct</button><button class="bt samo" data-a="sam" style="min-height:76px" ${T(
             'Bojovat samo',
-            'Bije se tím, co držíš v ruce. Granáty ani léky neutratí. Když jde do tuhého, vrátí ti velení.',
+            'Bije se tím, co držíš v ruce. Granáty ani léky neutratí, ani na Přísahu. Když jde do tuhého, vrátí ti velení.',
             samNe(F) ? 'teď ne=' + samNe(F) + '=-1' : '',
             'B: zapnout a vypnout.'
           )}>${ic('gears')}Samo</button>`

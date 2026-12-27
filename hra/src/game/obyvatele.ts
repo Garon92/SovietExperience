@@ -5,7 +5,7 @@ import { slysetZdi } from './pohlednice';
 import { kabatu, nalevaSe, topiMesto } from './krajove';
 import { topiVanice, trpeli, zuri } from './vanice';
 import type { Hra } from './base';
-import { S, City, House, Crew, St, clamp, dayN, has, it, jeZam, mod, spend, stat, take, tempV } from '../core/state';
+import { S, City, House, Crew, St, clamp, dayN, has, it, jeZam, mod, spend, stat, take, tempV, volne } from '../core/state';
 import { R, hash } from '../core/rng';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
@@ -223,8 +223,11 @@ export function dniJidla(c: City, parta: number): number {
   return n;
 }
 export const PORCI_TOBE = REZ.jidlo;
-/** Kolik uhlí je po ruce; tři polena hřejí jako jedno uhlí. */
-const uhli = (L: any[]) => has(L, 'uhli') + Math.floor(has(L, 'drevo') / 3);
+/** Kolik uhlí si sousedé můžou vzít: tři polena hřejí jako jedno, vorkutské jako dvě. Posledních pár kusů nechají hráči. */
+export const topivoLidi = (L: St[]) =>
+  Math.max(0, volne(L, 'uhli') - REZ.teplo) + Math.floor(Math.max(0, volne(L, 'drevo') - REZ.teplo) / 3) + 2 * volne(L, 'vorkut');
+/** Kolik porcí si sousedé můžou vzít ze skladu. */
+export const jidloLidi = (L: St[]) => Math.max(0, jidla(L) - REZ.jidlo);
 /** Topí se jen v zimě. */
 export const topiSe = (c: City) => tempV(c) < 5;
 /** Přikládá se do kamen? Komu topí teplárna, ten nemusí. */
@@ -250,8 +253,8 @@ export function stropy(c: City): StropS[] {
     strach = c.cis?.strach ?? 45;
   return [
     { k: 'misto', n: mista(c) },
-    { k: 'teplo', n: kamna(c) ? sami(c) + Math.floor(Math.floor(Math.max(0, uhli(L) - REZ.teplo) / ZASOBA) * naUhli(c) + 1e-6) : Infinity },
-    { k: 'jidlo', n: sami(c) + Math.floor((Math.max(0, jidla(L) - REZ.jidlo) / ZASOBA + zahrady(c)) / JI) },
+    { k: 'teplo', n: kamna(c) ? sami(c) + Math.floor(Math.floor(topivoLidi(L) / ZASOBA) * naUhli(c) + 1e-6) : Infinity },
+    { k: 'jidlo', n: sami(c) + Math.floor((jidloLidi(L) / ZASOBA + zahrady(c)) / JI) },
     { k: 'bezpeci', n: Math.round((24 + 3.2 * (obranaM(c) + zbrane(c))) * clamp(1.45 - strach / 80, 0.4, 1.4)) },
     { k: 'dosah', n: slyset(c) }
   ];
@@ -290,7 +293,7 @@ export function denLidi(G: Hra, c: City, N: string[], get: (i: string, n: number
     let hlad = ji;
     for (const s of L.filter(kJidlu).sort((a, b) => it(a).val - it(b).val)) {
       if (hlad <= 0) break;
-      const q = Math.min(hlad, s.n, Math.max(0, jidla(L) - REZ.jidlo));
+      const q = Math.min(hlad, s.n, jidloLidi(L));
       if (q > 0) hlad -= take(L, s, q)?.n || 0;
     }
     zmer(zle, 'jidlo', hlad > ji * 0.34 && hlad > 0);
@@ -298,10 +301,20 @@ export function denLidi(G: Hra, c: City, N: string[], get: (i: string, n: number
     const u0 = uhliDen(c) * topiVanice(c);
     let topi = Math.floor(u0) + (R.ch(u0 % 1) ? 1 : 0);
     const celkem = topi;
-    const u = Math.min(topi, Math.max(0, has(L, 'uhli') - REZ.teplo));
+    // co zbylo z velkého kusu od včerejška, hřeje napřed
+    const zar = Math.min(topi, zle.zar || 0);
+    if (zar) ((topi -= zar), (zle.zar = zle.zar! - zar || undefined));
+    const u = Math.min(topi, Math.max(0, volne(L, 'uhli') - REZ.teplo));
     if (u) (spend([L], 'uhli', u), (topi -= u));
-    const d = Math.min(topi, Math.floor(Math.max(0, has(L, 'drevo') - REZ.teplo) / 3));
+    const d = Math.min(topi, Math.floor(Math.max(0, volne(L, 'drevo') - REZ.teplo) / 3));
     if (d) (spend([L], 'drevo', d * 3), (topi -= d));
+    // vorkutské je škoda na běžné topení: až když není nic jiného. Jeden kus vydrží na dvakrát
+    const v = Math.min(Math.ceil(topi / 2), volne(L, 'vorkut'));
+    if (v) {
+      spend([L], 'vorkut', v);
+      if (v * 2 > topi) zle.zar = (zle.zar || 0) + v * 2 - topi;
+      topi = Math.max(0, topi - v * 2);
+    }
     zmer(zle, 'teplo', topi > celkem * 0.34 && topi > 0);
     pracuj(G, c, N, get, tady);
   }
@@ -365,7 +378,7 @@ function pracuj(G: Hra, c: City, N: string[], get: (i: string, n: number) => voi
   const P = prace(c),
     n = Math.round(1.25 * P.sber ** 0.72),
     // když dochází, čím topit, jde se napřed pro dřevo
-    mraz = kamna(c) && uhli(skladV(c.id) || []) < REZ.teplo + (2 * (c.lidi || 0)) / naUhli(c);
+    mraz = kamna(c) && topivoLidi(skladV(c.id) || []) < (2 * (c.lidi || 0)) / naUhli(c);
   for (let i = 0; i < n; i++) get(mraz && R.ch(0.6) ? 'drevo' : sber(), 1);
   if (tady && P.stroje > 2) {
     const k = G.spraviSam(Math.min(12, Math.floor(P.stroje / 3)));

@@ -75,13 +75,13 @@ export function vanOkno(ui: Ui) {
         return `<div class="${st}" ${T(
           cs,
           q.k === 'jidlo'
-            ? 'Kolik jídel je doma a kolik jich všichni snědí, než to přejde.'
-            : 'Uhlí a dřevo přepočtené na uhlí. Ve vánici se topí víc.',
+            ? 'Kolik jídel je doma a kolik jich všichni snědí, než to přejde. Sousedé berou jen ze skladu a poslední porce nechají tobě.'
+            : 'Uhlí a dřevo přepočtené na uhlí. Ve vánici se topí víc. Sousedé berou jen ze skladu.',
           [
-            ['doma je', q.ma],
+            ['vystačí', q.ma],
             ['na celou dobu', q.treba, p >= 1 ? 1 : -1]
           ] as any
-        )}>${ic(q.k === 'jidlo' ? 'food' : 'fire')}<div><b>${cs}</b><em>${q.dni > 30 ? 'dost' : 'na ' + V.dny(q.dni)}</em><u><i style="width:${(p * 100).toFixed(0)}%"></i></u><small>${p >= 1 ? 'Vystačí' : `Chybí ${q.treba - q.ma}× ${q.k === 'jidlo' ? 'jídlo' : 'uhlí'}, na ${V.dny(dni)}`}</small></div></div>`;
+        )}>${ic(q.k === 'jidlo' ? 'food' : 'fire')}<div><b>${cs}</b><em>${q.dni > 30 ? 'dost' : 'na ' + V.dny(q.dni)}</em><u><i style="width:${(p * 100).toFixed(0)}%"></i></u><small>${p >= 1 ? 'Vystačí' : q.batoh ? 'Dej to z batohu do skladu' : `Chybí ${q.treba - q.ma}× ${q.k === 'jidlo' ? 'jídlo' : 'uhlí'}, na ${V.dny(dni)}`}</small></div></div>`;
       }).join('')}</div>
 <div class="vnu">${(Object.keys(V.UKONY) as V.Ukon[])
         .map(k => {
@@ -131,7 +131,7 @@ export async function preckej(ui: Ui) {
   await G.dim(0, 700);
   const p1 = V.priprava(),
     d = (S.t - t0) / 60,
-    ub = p0.map((q, i) => [q.k, q.ma - (p1[i]?.ma ?? q.ma)] as const).filter(x => x[1] > 0);
+    ub = p0.map((q, i) => [q.k, q.vse - (p1[i]?.vse ?? q.vse)] as const).filter(x => x[1] > 0);
   if (d > 0.2)
     ui.toast(
       `Uběhlo ${trva(Math.round(d * 2) / 2 || 0.5)}${ub.length ? ': −' + ub.map(([k, n]) => `${n} ${k === 'jidlo' ? 'jídlo' : 'uhlí'}`).join(', −') : ''}${proc ? '. ' + proc[0].toUpperCase() + proc.slice(1) : ''}`,

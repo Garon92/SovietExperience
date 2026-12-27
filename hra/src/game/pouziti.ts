@@ -390,7 +390,8 @@ export function pouzijVec(G: Hra, s: St): boolean {
     syrove = SYROVE.has(s.i),
     varit = syrove && jdeTopit(G) && zatop(G),
     J = 1 + mod('jidlo') / 100;
-  if (lek && S.hp >= maxHp() && !(d.rad && S.rad > 0) && !S.uc.some(u => u.do > S.t && lecitelne(s, u.id))) return chyba(G, 'Nic ti není', 'plus');
+  // lék se neplýtvá: musí umět aspoň jednu věc, která hráči opravdu schází
+  if (lek && !pomuze(s)) return chyba(G, S.hp >= maxHp() && S.rad <= 0 ? 'Nic ti není' : `${d.cs}: na tohle nepomáhá`, 'plus');
   take(L, s);
   if (d.food) S.food = clamp(S.food + d.food * (varit ? sytiVarene : syrove ? sytiSyrove : 1) * J, 0, 100);
   if (d.water) S.water = clamp(S.water + d.water, 0, 100);
@@ -419,6 +420,16 @@ export function pouzijVec(G: Hra, s: St): boolean {
   stat('snezeno');
   return true;
 }
+/** Pomůže teď ten lék? Rána, záření, únava, nebo nemoc, na kterou je. */
+const pomuze = (s: St) => {
+  const d = it(s);
+  return (
+    (d.hp! > 0 && S.hp < maxHp()) ||
+    (!!d.rad && S.rad > 0) ||
+    (d.nrg! > 0 && S.nrg <= 100 - d.nrg!) ||
+    S.uc.some(u => u.do > S.t && lecitelne(s, u.id))
+  );
+};
 const lecitelne = (s: St, id: string) => !!UCINKY[id]?.lek?.includes(s.i);
 export { hour, krajS, mk, ucin };
 

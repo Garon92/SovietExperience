@@ -59,6 +59,8 @@ export function slozky(j: Jidlo, Z: { i: string; n: number }[]): string[] | null
 }
 export const porci = (n: number) => (um('varTri') ? 3 : S.dov.var >= 30 ? 2 : 1) + (n > 2 ? 1 : 0) + (maJm('nevadi') ? 1 : 0);
 export function uvar(G: Hra, L: string[]): Jidlo | null {
+  // koho to mezitím složilo, ten už nevaří
+  if (G.poSmrti()) return null;
   const X = L.filter(Boolean),
     j = coZToho(X),
     na = ohen(G);

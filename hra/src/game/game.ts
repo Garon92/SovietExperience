@@ -11,6 +11,7 @@ import { vratTelefon } from './venku';
 import { partaNaDvore } from './sousede';
 import { lampyVchodu, oblecDomy } from './dum';
 import { odkryto } from './pristav';
+import { vratZCesty } from './doprava';
 import { probral, zacPad, zacPatro, zacTma, zacTu, zacUlice } from './zacatky';
 import { krokU, polozSvicku, uSvicky, uvodDen, uvodNalada, uvodAura, uvodTick, uvodTicho } from './uvod';
 import { okoliTick, zivyDvur, predDomem } from './okoli';
@@ -49,6 +50,7 @@ import {
   House,
   St,
   add,
+  POLEVKA,
   mk,
   mod,
   has,
@@ -104,7 +106,7 @@ import { Unit, wait, SPD } from './units';
 import { clovekTady, odesel, say, zapomenLidi, objednany, ulozRance } from './people';
 import { druhSem, pustDruha, ztrata, zmizi, druzinaPryc, druzinaSem, zaMnou, hojeni, lezi, pridejZdravi } from './parta';
 import { cvic } from './vyvoj';
-import { prapor, hlidejNormu } from './norma';
+import { behDvora, prapor, hlidejNormu } from './norma';
 import { platny } from './domov';
 import { dejUc, ucTik, zrusUc } from './ucinky';
 import { hod, STROP } from '../core/stesti';
@@ -397,8 +399,11 @@ export class Game {
     this.nacita = true;
     // hra zavřená, když hráč první noc omdlel: najdou ho i tak
     probral();
+    // hra zavřená uprostřed cesty: nikam se nedojelo, zásoby na cestu jsou zpátky
+    vratZCesty();
     oznacPosledni();
-    for (const L of [S.inv, S.store]) for (const s of L.filter(s => s.i === 'esus' && !s.jm)) (L.splice(L.indexOf(s), 1), add(L, s));
+    for (const L of [S.inv, S.store])
+      for (const s of L.filter(s => s.i === 'esus' && !s.jm)) ((s.u ||= [...POLEVKA]), L.splice(L.indexOf(s), 1), add(L, s));
     zapomenLidi();
     this.vzkazy = [];
     druzinaPryc(this);
@@ -2020,7 +2025,7 @@ export class Game {
     S.t += min;
     if (!o.flow && this.yard && !(S.t < (this.c.stoji || 0))) {
       this.okoliDvora();
-      this.yard.run(min, this.yspeed());
+      behDvora(this, min);
     }
     topeni(this, min);
     const ub = this.tok(o).map(x => x * min);

@@ -285,7 +285,14 @@ async function zastav(G: Hra, a: Auto, j: JizdaV) {
   const [, typ] = j.ud.shift()!;
   try {
     const c = planCesty(G, j.kam, a, j.od, false);
-    naCeste(c);
+    // zkratka přiblíží příjezd, vlak při tom na trati stojí, kde je
+    naCeste(c, min => {
+      const k = kdeJede(j),
+        zb = j.t1 - S.t,
+        m = Math.max(0, Math.min(min, zb - 10));
+      if (k < 1 && m > 0) ((j.t1 -= m), (j.t0 = S.t - (k / (1 - k)) * (zb - m)));
+      return m;
+    });
     if (typ === 'prepad') {
       audio.sfx('horn', { vol: 0.4 });
       if (maVagon('radio', a)) G.ui.toast('Vysílačka je slyšela dřív, než přišli', 'radio', 1);

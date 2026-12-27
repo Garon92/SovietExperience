@@ -59,6 +59,7 @@ import { radkyDaru } from './dary';
 import { sezona } from '../world/sezona';
 import { proud, topeni } from './stanice';
 import { odejde } from './vztahy';
+import { behDvora } from './norma';
 export interface Kdo {
   c?: Clovek;
   q?: Crew;
@@ -71,7 +72,12 @@ export type { Sit, Kde };
 const zasoby = () => [S.inv, S.store];
 /** Čím se právě jede a kam. Nastaví to mapa, když hráč vyrazí. */
 let CESTA: { auto: Auto | null; cs: string; ic: string; kam: string; den: number } | null = null;
-export const naCeste = (c: typeof CESTA) => void (CESTA = c);
+/** Zkrátí cestu o tolik minut a vrátí, kolik opravdu ušetřila. */
+let ZKRAT: ((min: number) => number) | null = null;
+export const naCeste = (c: typeof CESTA, zkrat?: (min: number) => number) => {
+  CESTA = c;
+  ZKRAT = (c && zkrat) || null;
+};
 export const cim = () =>
   !CESTA ? 'pesky' : CESTA.auto ? AUT[CESTA.auto.t].kudy : /vlak/i.test(CESTA.cs) || CESTA.ic === 'train' ? 'koleje' : 'pesky';
 const motor = () => !!CESTA?.auto && !['kolo', 'sane', 'sobi', 'drezina'].includes(CESTA.auto.t);
@@ -193,8 +199,14 @@ function obsad1(k: Kon, s: Sit, kde: Kde): Kdo | null {
   }
   return null;
 }
+/** Vybraná příhoda. Počítá se, až když se v ní hráč rozhodl: co zapadlo při čekání nebo zavření hry, to teprve přijde. */
+export interface Vybrana {
+  s: Sit;
+  k: Kdo;
+  probehla?: () => void;
+}
 /** Vybere situaci pro dané místo. Nic, co hráč viděl za posledních třicet dní. */
-export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): { s: Sit; k: Kdo } | null {
+export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): Vybrana | null {
   if (S.prolog) return null;
   // dokud někdo volá, patří místo jen jemu
   const h = hlasMista(S.city);
@@ -207,9 +219,15 @@ export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): { s: Sit; 
       q = [...S.parta, ...G.c.crew].find(x => x.id === n.kdo),
       kdo = n.kdo ? (q ? { q } : S.lide[n.kdo] ? { c: S.lide[n.kdo] } : null) : obsad(k, s, kde);
     if (!kdo) continue;
-    S.navaz = S.navaz!.filter(x => x !== n);
-    S.vid[s.id] = den;
-    return { s, k: kdo };
+    return {
+      s,
+      k: kdo,
+      probehla: () => {
+        const i = (S.navaz || []).findIndex(x => x.id === n.id && x.den === n.den && x.kdo === n.kdo);
+        if (i >= 0) S.navaz!.splice(i, 1);
+        S.vid[s.id] = dayN();
+      }
+    };
   }
   const N = nouze(G, k),
     nap = S.vid['#nap'] || 0,
@@ -240,9 +258,14 @@ export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): { s: Sit; 
       break;
     }
   }
-  S.vid[z[0].id] = den;
-  S.vid['#nap'] = clamp(nap * 0.7 + (z[0].nap || 0), -3, 3);
-  return { s: z[0], k: z[1] };
+  return {
+    s: z[0],
+    k: z[1],
+    probehla: () => {
+      S.vid[z[0].id] = dayN();
+      S.vid['#nap'] = clamp((S.vid['#nap'] || 0) * 0.7 + (z[0].nap || 0), -3, 3);
+    }
+  };
 }
 /** Doplní jména a rod. */
 /** „Do poledne“ trvá podle toho, kolik je teď. */
@@ -444,7 +467,7 @@ function hodiny(G: Hra, min: number, kde?: Kde) {
   if (kde !== 'cesta' && kde !== 'hlas') {
     if (G.yard && !(S.t < (G.c.stoji || 0))) {
       G.okoliDvora();
-      G.yard.run(min, G.yspeed());
+      behDvora(G, min);
     }
     topeni(G, min);
   }
@@ -457,8 +480,8 @@ function hodiny(G: Hra, min: number, kde?: Kde) {
 /** Nejlepší kvalita, v jaké hráč takovou věc už má; −1 = nemá ji. */
 export const mamQ = (i: string) => Math.max(-1, ...[...Object.values(S.eq), ...S.inv, ...S.store].map(s => (s?.i === i ? s.q || 0 : -1)));
 const prvniVeta = (t: string) => t.split(/(?<=[.!?…])\s/)[0].replace(/\.$/, '');
-/** Provede následky a vrátí, co se hráči ukáže. */
-export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: string[]; boj?: [string, number] } {
+/** Provede následky a vrátí, co se hráči ukáže. `f` = co se s ním opravdu stalo: zdraví a čas po všech mezích. */
+export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: string[]; boj?: [string, number]; f: Fx } {
   const got: St[] = [],
     pozn: string[] = [],
     c = G.c,
@@ -548,17 +571,24 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     S.rub = Math.max(0, S.rub + f.rub);
     pozn.push(`${f.rub > 0 ? '+' : '−'}${Math.abs(f.rub)} ₽`);
   }
-  if (f.hp) S.hp = clamp(S.hp + f.hp, 5, maxHp());
+  if (f.hp) {
+    // rána nikoho nezabije, ale ani nevyléčí: komu zbývá míň než pět, ten zůstane, kde je
+    const pred = S.hp;
+    S.hp = f.hp > 0 ? Math.max(pred, Math.min(maxHp(), pred + f.hp)) : Math.min(pred, Math.max(5, pred + f.hp));
+    f = { ...f, hp: Math.round(S.hp - pred) };
+  }
   if (f.warm) S.warm = clamp(S.warm + f.warm, 0, 100);
   if (f.food) S.food = clamp(S.food + f.food, 0, 100);
   if (f.water) S.water = clamp(S.water + f.water, 0, 100);
   if (f.rad) S.rad = clamp(S.rad + f.rad * (stranka('plice') && f.rad > 0 ? 0.5 : 1), 0, 100);
   if (f.do !== undefined) f = doKdy(f);
-  if (f.h) {
+  // zkratka zkrátí jen cestu, která ještě zbývá: čas na světě nikdy neteče zpátky
+  if (f.h! < 0) f = { ...f, h: -Math.round(((kde === 'cesta' && ZKRAT?.(-f.h! * 60)) || 0) / 6) / 10 || undefined };
+  if (f.h! > 0) {
     const d = dayN(),
       t = S.t;
-    S.t = f.h < 0 ? Math.max(Math.floor(S.t / 1440) * 1440, S.t + f.h * 60) : S.t + f.h * 60;
-    if (S.t > t) hodiny(G, S.t - t, kde);
+    S.t += f.h! * 60;
+    hodiny(G, S.t - t, kde);
     if (dayN() !== d) G.newDay();
     G.smenaUlice();
   }
@@ -616,8 +646,13 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
       S.parta.push(n);
       if (uHlasu) stat('parta');
     }
-    const d = n ? 0 : domuLide(1);
-    pozn.push(n ? `${n.name} ${S.parta.includes(n) ? 'jde s tebou' : 'počká doma'}` : d ? 'Jde bydlet k tobě domů' : 'Není kam: doma není volný byt');
+    // kolik jich příhoda slíbila, tolik jich dojde; na koho není místo, o tom se řekne
+    const slib = typeof f.crew === 'number' ? f.crew : 1,
+      zb = slib - (n ? 1 : 0),
+      d = zb > 0 ? domuLide(zb) : 0;
+    if (n) pozn.push(`${n.name} ${S.parta.includes(n) ? 'jde s tebou' : 'počká doma'}`);
+    if (d) pozn.push(d > 1 ? `Bydlet k tobě domů: ${mn(d, 'člověk', 'lidé', 'lidí')}` : 'Jde bydlet k tobě domů');
+    if (d < zb) pozn.push(n || d ? `Na ${zb - d > 1 ? 'zbytek' : 'dalšího'} už doma není volný byt` : 'Není kam: doma není volný byt');
     if ((n || d) && k.u && (!k.jde || kdo === k.c)) (k as any).pryc = true;
   }
   if (f.tip) {
@@ -661,7 +696,8 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     c.stoji = Math.max(c.stoji || 0, S.t) + f.stuj * 60;
     pozn.push(`Dvůr stojí ${f.stuj} h`);
   }
-  if (f.cena) G.zasobaMesta(f.cena[0], f.cena[1]);
+  // na cestě se mluví o městě, kam se jede
+  if (f.cena) G.zasobaMesta(f.cena[0], f.cena[1], kde === 'cesta' && CESTA ? kMestu(CESTA.kam) : undefined);
   if (f.zver && !S.zver?.includes(f.zver)) {
     (S.zver ||= []).push(f.zver);
     pozn.push(f.zver === 'pes' ? 'Máš psa' : 'Máš kočku');
@@ -680,7 +716,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   }
   if (f.dal) (S.navaz ||= []).push({ id: f.dal[0], den: dayN() + f.dal[1], kdo: q?.id || (k.c && S.lide[k.c.id] ? k.c.id : undefined) });
   if (pozn.some(x => /Máš|odešel|odešla/.test(x))) G.ui.hud();
-  return { got, pozn, boj: f.boj };
+  return { got, pozn, boj: f.boj, f };
 }
 /** Zaplatí, co volba stojí. */
 export function zaplat(v: Vol, kde?: Kde, G?: Hra) {

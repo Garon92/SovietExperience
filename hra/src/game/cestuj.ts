@@ -7,7 +7,7 @@ import { S, City, dayN, stat, clamp, add, mk, it, um, has, kusy, zKrabic } from 
 import { R } from '../core/rng';
 import { misto, jeMale, kMestu, okoli, casti, jmenoCasti, Male, hlasMista } from '../data/mista';
 import { KRAJ } from '../data/kraje';
-import { Cesta, zaplatCestu, presunAuto, dopad, kmM, vrakyTu, zaCestujici } from './doprava';
+import { Cesta, zaplatCestu, vratZCesty, presunAuto, dopad, kmM, vrakyTu, zaCestujici } from './doprava';
 import { hotovyUsek, rekniDepo, klicTrati } from './koleje';
 import { poKoleji } from '../data/auta';
 import { denSvazu, zapisCeny, svaz, smena } from './obchod';
@@ -173,11 +173,13 @@ function doma(G: Hra, dni: number, N: string[]) {
   if (V.length) N.push('Doma přibylo: ' + V.map(([i, n]) => `${it(i).cs} ${n}×`).join(', '));
   for (const x of [...(B?.N || []), ...L.filter(x => /odeš|zmiz|domlá|umř/.test(x))].slice(0, 3)) N.push(x);
 }
+/** Kolik minut cesta trvá. Zkratka ji zkrátí, čas ale nikdy nevrátí. */
+export const minutCesty = (c: Cesta) => Math.max(10, Math.round(c.den * 1440) - Math.round(c.zk || 0));
 /** Vyjede a dorazí. Vrátí 'ok', nebo proč to nejde. Kdo má pro příjezd vlastní chvíli, dostane, co se má stát po ní. */
 export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => void) => void): string {
-  if (c.ne) return c.ne;
-  if (c.pal && c.pal[2] < c.pal[1]) return 'Málo paliva';
-  if (dopad(c).hp >= S.hp) return S.zena ? 'To bys nepřežila' : 'To bys nepřežil';
+  const nejde = c.ne || (c.pal && c.pal[2] < c.pal[1] ? 'Málo paliva' : dopad(c).hp >= S.hp ? (S.zena ? 'To bys nepřežila' : 'To bys nepřežil') : '');
+  // nikam se nejede: co se na cestu odložilo, jde zpátky
+  if (nejde) return (vratZCesty(), nejde);
   const od = S.t,
     d0 = dayN(),
     pryc = S.city;
@@ -189,7 +191,7 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
     G.xp(90);
     cvic('mec', 60, 'trat');
   }
-  S.t += Math.max(10, Math.round(c.den * 1440));
+  S.t += minutCesty(c);
   const cest = zaCestujici(c),
     vrak = presunAuto(c),
     nov = prestup(G, c.kam, od);

@@ -197,7 +197,7 @@ export const facts = (s: St): string[] => {
   if (d.warm) o.push('teplo ' + sg(d.warm));
   if (d.nrg) o.push('odpočinek ' + sg(d.nrg));
   if (d.hp) o.push('zdraví ' + sg(Math.round(d.hp * (1 + mod('heal') / 100))));
-  if (d.rad) o.push('záření ' + sg(d.rad));
+  if (d.rad) o.push('záření ' + sg(Math.round(d.rad * (d.cat === 'leky' ? 1 + mod('heal') / 100 : 1))));
   for (const [m, v] of [...((d.mm || []) as [Mod, number][]), ...(s.m || [])])
     o.push(`${MOD[m][0]} ${sg(v)}${MOD[m][1] === '%' ? ' %' : MOD[m][1] ? ' ' + MOD[m][1] : ''}`);
   if (d.hint) o.push(d.hint);

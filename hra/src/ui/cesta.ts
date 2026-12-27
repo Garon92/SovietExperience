@@ -10,7 +10,7 @@ import { zahoukej } from '../game/houkani';
 import { KRAJ } from '../data/kraje';
 import { misto, jeMale, kMestu, hlasMista } from '../data/mista';
 import { audio } from '../audio/audio';
-import type { Cesta } from '../game/doprava';
+import { odlozNaCestu, type Cesta } from '../game/doprava';
 import { jeSpoj } from '../game/koleje';
 import { prepadeni, porucha, ledPraskl } from '../game/prepad';
 import { vyber, naCeste } from '../game/rezie';
@@ -98,7 +98,15 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
       svet.vrat();
       svet = null;
     };
-  naCeste(c);
+  // zkratka ubere jen z toho, co ještě zbývá ujet
+  naCeste(c, min => {
+    const T = c.den * 1440,
+      m = Math.max(0, Math.min(min, (T - (c.zk || 0)) * (1 - k) - 10));
+    c.zk = (c.zk || 0) + m;
+    return m;
+  });
+  // co se na cestu spotřebuje, jde stranou hned: po cestě už se to nedá rozdat ani ztratit podruhé
+  odlozNaCestu(c);
   document.body.classList.add('nacestach');
   e.append(tma, pruh);
   jd.textContent = `den ${d0}`;
@@ -201,7 +209,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
         if (J) J.kde.k = q;
         if (stoji) return;
         jp.style.transform = `scaleX(${q.toFixed(3)})`;
-        jd.textContent = `den ${Math.max(d0, Math.round(d0 + c.den * q))}`;
+        jd.textContent = `den ${Math.max(d0, Math.round(d0 + (c.den - (c.zk || 0) / 1440) * q))}`;
         hlas(q);
       }
     );

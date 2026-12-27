@@ -267,6 +267,7 @@ export interface Cesta {
   /** vrak, který jede na laně */ vlek?: Auto;
   /** kolik lidí bude chybět, aby vlak z cíle zase odjel */ zpet?: number;
   /** přepadnout ho může někdo jen v noci */ noc?: 1;
+  /** kolik minut se cestou ušetřilo zkratkou */ zk?: number;
 }
 /** Co v cíli zaplatí cestující: ti, co ve vlaku jedou už od dřívějška, jinak ti, co teď nastoupí. Karta i jízda se ptají tady. */
 export function zaCestujici(c: Cesta): [number, number] | undefined {
@@ -732,21 +733,46 @@ export function dopad(c: Cesta): { hp: number; hlad: number; mraz: number; food:
     nrg: Math.round(clamp(c.auto ? 74 - c.den * 5 : 62 - c.den * 6, 18, 80))
   };
 }
-/** Zaplatí cestu a odečte opotřebení. Volá se při výjezdu. */
-export function zaplatCestu(G: Hra, c: Cesta) {
+/** Odkud se na cestu bere: jméno místa a co v něm je. */
+const zdrojeCesty = (): [string, St[]][] => [['inv', S.inv], ['sklad', S.store], ...autaTu().map(a => [a.id, a.nak] as [string, St[]])];
+/**
+ * Při výjezdu: palivo, jídlo, jízdenka a materiál na trať jdou stranou. Co má na cestu odložené, to už po cestě nemůže rozdat ani prodat.
+ * Zapíše se, odkud co je: kdo nedojede nebo hru uprostřed zavře, tomu se to vrátí na místo.
+ */
+export function odlozNaCestu(c: Cesta) {
+  vratZCesty();
+  const Z = zdrojeCesty(),
+    pred = Z.map(([, L]) => L.map(s => [s, s.n] as const)),
+    nad = c.auto?.nad,
+    rub = S.rub;
   if (c.jizdne) S.rub = Math.max(0, S.rub - c.jizdne);
   for (const [a, b] of c.oprava?.U || []) if (!opraveno(a, b)) zaplatUsek(a, b);
   if (c.pal) spalPalivo(c.pal[0], c.pal[1], c.auto);
-  let n = Math.min(c.jidlo, c.mam);
-  const L = [S.inv, ...(c.auto && c.auto.nak !== S.store ? [c.auto.nak] : []), S.store];
-  // nejdřív to nejlevnější, konzervy a dobroty zůstanou
-  const f = L.flatMap(l => l.filter(s => it(s).food && !jeZam(s)).map(s => [l, s] as const)).sort((a, b) => it(a[1]).val - it(b[1]).val);
-  for (const [l, s] of f) {
-    if (n <= 0) break;
-    const m = Math.min(n, s.n);
-    take(l, s, m);
-    n -= m;
-  }
+  jidloNaCestu(c);
+  const L: [string, St][] = [];
+  Z.forEach(([k, l], i) => {
+    for (const [s, n] of pred[i]) {
+      const zb = l.includes(s) ? s.n : 0;
+      if (zb < n) L.push([k, { ...s, n: n - zb }]);
+    }
+  });
+  S.nacestu = { L, rub: rub - S.rub || undefined, nad: c.auto && c.auto.nad !== nad ? [c.auto.id, nad] : undefined };
+}
+/** Cesta se nekonala: všechno odložené zpátky tam, odkud to je. */
+export function vratZCesty() {
+  const q = S.nacestu;
+  if (!q) return;
+  delete S.nacestu;
+  const A = (S.auta || []) as Auto[];
+  for (const [k, s] of q.L) add(k === 'inv' ? S.inv : (k !== 'sklad' && A.find(a => a.id === k)?.nak) || S.store, s);
+  S.rub += q.rub || 0;
+  const a = q.nad && A.find(x => x.id === q.nad![0]);
+  if (a) a.nad = q.nad![1];
+}
+/** Zaplatí cestu a odečte opotřebení. Volá se při příjezdu; zásoby na ni už mohly jít stranou při výjezdu. */
+export function zaplatCestu(G: Hra, c: Cesta) {
+  if (!S.nacestu) odlozNaCestu(c);
+  delete S.nacestu;
   const t = dopad(c);
   S.hp = clamp(S.hp - t.hp, 1, maxHp());
   // jídlo na cestu je jídlo na dny; krátká jízda nikoho nenasytí
@@ -761,6 +787,18 @@ export function zaplatCestu(G: Hra, c: Cesta) {
   else if (!c.auto && c.km > 40) cvic('riz', 8, 'pesky');
   stat('km', c.km);
   void G;
+}
+/** Porce na cestu: nejdřív to nejlevnější, konzervy a dobroty zůstanou. */
+function jidloNaCestu(c: Cesta) {
+  let n = Math.min(c.jidlo, c.mam);
+  const L = [S.inv, ...(c.auto && c.auto.nak !== S.store ? [c.auto.nak] : []), S.store];
+  const f = L.flatMap(l => l.filter(s => it(s).food && !jeZam(s)).map(s => [l, s] as const)).sort((a, b) => it(a[1]).val - it(b[1]).val);
+  for (const [l, s] of f) {
+    if (n <= 0) break;
+    const m = Math.min(n, s.n);
+    take(l, s, m);
+    n -= m;
+  }
 }
 /** Opotřebení a co se řidič naučil. `uz` = kolik kilometrů k témuž cíli už má za sebou: zastávka po cestě nic nepřidá ani neubere. */
 export function odjezdi(c: Pick<Cesta, 'auto' | 'kam' | 'km'>, od: string, uz = 0) {

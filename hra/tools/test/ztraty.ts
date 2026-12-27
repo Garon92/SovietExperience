@@ -43,7 +43,16 @@ function nova(id = 'vorkuta', seed = 171995) {
   newSave(pas(), seed, id, mesto(id, seed));
   S.dom = id;
   S.t = 14 * 1440 + 720;
-  return { c: S.cities[id], isHome: () => true, pass: bez, dress: bez, xp: bez, save: bez, ui: { toast: bez, hud: bez, banner: bez } } as any;
+  return {
+    c: S.cities[id],
+    isHome: () => true,
+    poSmrti: () => false,
+    pass: bez,
+    dress: bez,
+    xp: bez,
+    save: bez,
+    ui: { toast: bez, hud: bez, banner: bez }
+  } as any;
 }
 
 // ——— 1. úložiště ———

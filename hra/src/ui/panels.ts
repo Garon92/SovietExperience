@@ -856,7 +856,7 @@ export class Panels {
     setTimeout(() => this.wm === w && w?.focus(HLAVNI[k], 900), 60);
   }
   /** Situace přímo ve hře: jedna věta, pár voleb, kostka. */
-  async situace(v: { s: Pick<Sit, 'id' | 'kde' | 't' | 'ic' | 'o'> & Vjev; k: Kdo }, kde: Kde) {
+  async situace(v: { s: Pick<Sit, 'id' | 'kde' | 't' | 'ic' | 'o'> & Vjev; k: Kdo; probehla?: () => void }, kde: Kde) {
     const G = this.G;
     if (G.mode === 'konec' || G.mode === 'boj') return;
     this.odsun('event');

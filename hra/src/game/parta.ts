@@ -75,7 +75,7 @@ export function lekPro(chybi: number, z: St[][]): St | undefined {
 }
 const LEKY = ['zelenka', 'obvaz', 'penicilin', 'lekarnicka'];
 /** Odkud se bere: u sebe, a doma i ze skladu. */
-const kdeLeky = (G: Game) => (G.isHome() ? [S.inv, S.store] : [S.inv]);
+export const kdeLeky = (G: Game) => (G.isHome() ? [S.inv, S.store] : [S.inv]);
 /** Co by ošetření udělalo: komu ležícímu ubere hodiny v posteli, komu na nohou přidá životy. Nic, když mu nic není. */
 export function osetreni(G: Game, q: Crew): { s?: St; hp: number; hod: number } | null {
   const [h, m] = stavZdravi(G, q),

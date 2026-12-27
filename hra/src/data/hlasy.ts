@@ -672,7 +672,7 @@ export const VELKE: Velky[] = [
           'Říct jim pravdu',
           'talk',
           45,
-          { t: 'Hudba přestala. Tři lidé si vzali kufry a šli s tebou.', hl: 1, crew: true, pov: { k: 10 }, xp: 130 },
+          { t: 'Hudba přestala. Tři lidé si vzali kufry a šli s tebou.', hl: 1, crew: 3, pov: { k: 10 }, xp: 130 },
           { t: 'Kapelník zvedl taktovku. Nikdo tě neslyšel.', hl: 1, give: 'kompot', xp: 60 },
           { m: 'talk' }
         ),
@@ -1552,7 +1552,7 @@ export const VELKE: Velky[] = [
           'Otočit se',
           'eye',
           60,
-          { t: 'Tři muži s kufry. „Už jede loď?“', hl: 1, crew: true, loot: 'pocitac', n: 5, xp: 200 },
+          { t: 'Tři muži s kufry. „Už jede loď?“', hl: 1, crew: 3, loot: 'pocitac', n: 5, xp: 200 },
           { t: 'Nikdo. Na obrazovce o krok blíž.', hl: 1, loot: 'pocitac', n: 6, calm: -6, xp: 140 },
           { a: ['mrs', 6] }
         ),
@@ -2416,7 +2416,7 @@ export const VELKE: Velky[] = [
           'Otevřít poklop',
           'zamek2',
           56,
-          { t: 'Šest kadetů. Mysleli si, že je to zkouška.', hl: 1, crew: true, give: 'oblek', skl: [['aku', 2]], xp: 180 },
+          { t: 'Šest kadetů. Mysleli si, že je to zkouška.', hl: 1, crew: 6, give: 'oblek', skl: [['aku', 2]], xp: 180 },
           { t: 'Zevnitř někdo zavřel. Slušně, ale pevně.', hl: 1, give: 'oblek', skl: [['aku', 2]], xp: 110 },
           { m: 'talk' }
         ),

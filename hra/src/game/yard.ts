@@ -959,11 +959,11 @@ export class Yard {
    * Na smíšený pás se podává jen to, co se na konci ještě hodí: každá věc smí zabrat svůj díl podle receptu a zbude místo pro ostatní.
    * Kdo vozí víc, počká, a na pásu se nic nehromadí ani nezahazuje.
    */
-  private dost(b: Belt, i: string): boolean {
+  private dost(b: Belt, i: string, zas?: 1): boolean {
     const t = this.kudy(b),
       m = t.m;
     if (!t.mix || !m) return false;
-    if (m.k === 'sklad') return this.misto(i) <= 0 && !this.odvoz(i);
+    if (m.k === 'sklad') return this.misto(i) <= 0 && !this.odvoz(i, zas);
     const R = this.rec(m),
       k = R?.in.find(q => q[0] === i);
     if (!k || R!.in.length < 2) return false;
@@ -1325,8 +1325,9 @@ export class Yard {
   /** Co stojí před skladem, protože se to do něj už nevejde. */
   ucpano(m: Mach): string {
     for (const z of this.doS.get(m) || []) {
-      const i = this.isBelt(z) ? (z.its[0]?.[1] > 0.9 ? z.its[0][0] : '') : z.out > 0 && this.rt.get(z)?.st === 'plno' ? this.rec(z)?.out : '';
-      if (i && this.misto(i) <= 0 && !this.odvoz(i)) return i;
+      const h = this.isBelt(z) && z.its[0]?.[1] > 0.9 ? z.its[0] : undefined,
+        i = this.isBelt(z) ? h?.[0] || '' : z.out > 0 && this.rt.get(z)?.st === 'plno' ? this.rec(z)?.out : '';
+      if (i && this.misto(i) <= 0 && !this.odvoz(i, h?.[3])) return i;
     }
     return '';
   }
@@ -1354,8 +1355,9 @@ export class Yard {
     }
     return { m: null, b: c, i: '' };
   }
-  /** Co chce norma, to si stát odveze rovnou z pásu, i když je sklad plný. */
-  odvoz(i: string) {
+  /** Co chce norma, to si stát odveze rovnou z pásu, i když je sklad plný. Jen nově vyrobené: `zas` = kus ze zásob, ten se vrací domů. */
+  odvoz(i: string, zas?: 1) {
+    if (zas) return false;
     const c = this.y.norma?.c.find(q => q[0] === i);
     return !!c && (this.y.made[i] || 0) - c[2] < c[1];
   }
@@ -1409,10 +1411,10 @@ export class Yard {
   strop(m: Mach, n: number) {
     return Math.max(4, Math.ceil(n * 3 * Math.max(1, this.tempo(m) / 2)));
   }
-  accept(m: Mach, i: string): boolean {
+  accept(m: Mach, i: string, zas?: 1): boolean {
     if (m.hp <= 0 || m.po) return false;
     if (m.k === 'sklad') {
-      return this.misto(i) > 0 || this.odvoz(i);
+      return this.misto(i) > 0 || this.odvoz(i, zas);
     }
     if (m.k === 'vyhybka') return !m.f && !this.rt.get(m)?.vyp;
     if (m.k === 'kulomet') return !!NABOJE[i] && (m.am || 0) + NABOJE[i] <= KULOMET.max;
@@ -1424,17 +1426,18 @@ export class Yard {
     const n = r.in.find(q => q[0] === i);
     return !!n && (m.in[i] || 0) < this.strop(m, n[1]);
   }
-  give(m: Mach, i: string) {
+  give(m: Mach, i: string, zas?: 1) {
     if (m.k === 'sklad') {
       if (this.misto(i) > 0) this.doSkladu(i, 1);
     } else if (m.k === 'vyhybka') {
       m.f = i;
       m.out = 1;
+      m.fz = zas;
     } else if (m.k === 'kulomet') nabij(m, i, NABOJE[i]);
     else m.in[i] = (m.in[i] || 0) + 1;
   }
   /** Zkusí dát jednu hotovou věc dál. */
-  private push(m: Mach, i: string, r: Rt): boolean {
+  private push(m: Mach, i: string, r: Rt, zas?: 1): boolean {
     if (r.tr.length && TEKUTE.includes(i) && this.nalij(r, i)) return true;
     const L = r.outs,
       n = L.length,
@@ -1448,15 +1451,15 @@ export class Yard {
       if (sort && (m.vp != null ? r.od[a] !== m.vp : this.spare(q)) !== j >= n) continue;
       if (m.k === 'vyhybka' && !this.pusti(m, r.od[a], i)) continue;
       if (this.isBelt(q)) {
-        if (m.k === 'vyhybka' ? this.leads(q, i) < 0 || (!m.vf && this.enough(q, i)) : this.dost(q, i)) continue;
+        if (m.k === 'vyhybka' ? this.leads(q, i) < 0 || (!m.vf && this.enough(q, i)) : this.dost(q, i, zas)) continue;
         const l = q.its[q.its.length - 1],
           side = this.sideOf(m, q),
           p0 = side === q.d ? 0 : 0.3 / (this.ln.get(q) || 1);
         if (l && l[1] < p0 + GAP / (this.ln.get(q) || 1)) continue;
-        q.its.push([i, p0, side]);
+        q.its.push(zas ? [i, p0, side, 1] : [i, p0, side]);
       } else {
-        if (!this.accept(q, i)) continue;
-        this.give(q, i);
+        if (!this.accept(q, i, zas)) continue;
+        this.give(q, i, zas);
       }
       r.rr = (r.rr + k + 1) % n;
       return true;
@@ -1637,15 +1640,17 @@ export class Yard {
             p = Math.min(0.99, ((h[1] - 1) * ln) / nl);
           if (!l || l[1] - p >= GAP / nl - 1e-6) {
             L.shift();
-            n.its.push([h[0], p, b.d]);
+            n.its.push(h[3] ? [h[0], p, b.d, 1] : [h[0], p, b.d]);
             continue;
           }
         } else if (
           n &&
-          (n.k === 'vyhybka' && !n.f ? n.hp > 0 && !n.po && !this.rt.get(n)!.vyp && this.push(n, h[0], this.rt.get(n)!) : this.accept(n, h[0]))
+          (n.k === 'vyhybka' && !n.f
+            ? n.hp > 0 && !n.po && !this.rt.get(n)!.vyp && this.push(n, h[0], this.rt.get(n)!, h[3])
+            : this.accept(n, h[0], h[3]))
         ) {
           L.shift();
-          if (n.k !== 'vyhybka' || n.f) this.give(n, h[0]);
+          if (n.k !== 'vyhybka' || n.f) this.give(n, h[0], h[3]);
           continue;
         } else if (n && this.stuck(b, n, h[0], dt)) {
           L.shift();
@@ -1822,8 +1827,8 @@ export class Yard {
     if (k === 'ustav') return this.ustav(m, r, dt, speed);
     if (k === 'kulomet') return this.set(r, (m.am || 0) > 0 ? 'jede' : 'ceka', 'naboje9');
     if (k === 'vyhybka') {
-      if (m.f && this.push(m, m.f, r)) {
-        m.f = undefined;
+      if (m.f && this.push(m, m.f, r, m.fz)) {
+        m.f = m.fz = undefined;
         m.out = 0;
       }
       return this.set(r, m.f ? 'plno' : 'jede');
@@ -1832,7 +1837,7 @@ export class Yard {
       if (!m.f) return this.set(r, 'vyber');
       const kam = this.maKam(r, m.f);
       if (m.out > 0) {
-        if (r.cool <= 0 && this.push(m, m.f, r)) {
+        if (r.cool <= 0 && this.push(m, m.f, r, 1)) {
           m.out = 0;
           r.cool = 0.2;
           m.p = 0;
@@ -1983,7 +1988,7 @@ export class Yard {
     const L = m.pri!;
     for (let j = 0; j < L.length; j++) {
       const q = L[(r.rr + j) % L.length];
-      if (!this.push(m, q[0], r)) continue;
+      if (!this.push(m, q[0], r, 1)) continue;
       if (--q[1] <= 0) {
         L.splice(L.indexOf(q), 1);
         this.znovu = true;

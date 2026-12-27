@@ -49,6 +49,7 @@ export class Unit {
   /** parťák, kterému postava patří */ crew?: Crew;
   /** raněný z party: leží, i když není noc */ stune = false;
   /** přišel o zbraň */ bez = false;
+  /** kouká na televizi: do příštího svého tahu je bezbranný */ kouka = false;
   /** dluží hráči podle směnky; zaplatí, až prohraje */ dluh = 0;
   /** domovní řád silného soupeře; zn = hráč ho už zná */ rad?: string;
   zn = false;

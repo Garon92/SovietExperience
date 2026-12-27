@@ -47,16 +47,22 @@ export function srovnej(): { dal: number; vzal: number; plno: number; chybi: [st
       return x ? x.n : 0;
     };
   // horší kusy jdou pryč první, lepší se první berou
-  for (const s of [...S.inv].sort((a, b) => val(a) / a.n - val(b) / b.n)) {
-    const n = nosit(s.i);
-    if (n) dal += dej(S.inv, S.store, s, Math.min(s.n, kusu(s.i) - n));
-    else if (uklidit(s)) dal += dej(S.inv, S.store, s, s.n);
-  }
+  const uklid = () => {
+    plno = 0;
+    for (const s of [...S.inv].sort((a, b) => val(a) / a.n - val(b) / b.n)) {
+      const n = nosit(s.i);
+      if (n) dal += dej(S.inv, S.store, s, Math.min(s.n, kusu(s.i) - n));
+      else if (uklidit(s)) dal += dej(S.inv, S.store, s, s.n);
+    }
+  };
+  uklid();
   for (const [i, n] of Object.entries(S.nosit || {})) {
     for (const s of S.store.filter(s => s.i === i).sort((a, b) => val(b) / b.n - val(a) / a.n))
       vzal += dej(S.store, S.inv, s, Math.min(s.n, n - kusu(i)));
     if (kusu(i) < n) chybi.push([i, n - kusu(i)]);
   }
+  // co si hráč vzal, udělalo ve vlaku místo: co se napřed nevešlo, může jít teď
+  if (plno) uklid();
   return { dal, vzal, plno, chybi };
 }
 /** Zapamatuje si, co už hráč držel v ruce. */

@@ -1848,8 +1848,8 @@ export class Hra extends Dvur {
     const x = (this.c.cis ||= { lide: 40, jidlo: 45, teplo: 45, proud: 20, strach: 45 });
     x[k] = clamp(x[k] + n, 0, 100);
   }
-  zasobaMesta(zbozi: string, krat: number) {
-    zasobaMesta(zbozi, krat);
+  zasobaMesta(zbozi: string, krat: number, mesto?: string) {
+    zasobaMesta(zbozi, krat, mesto);
   }
   /** Co se povídá. Lhář si vymýšlí. */
   drb(lhar: boolean): string {

@@ -14,6 +14,7 @@ import { meze, rekne } from './rizeni';
 import { tma } from './nebe';
 import { zapisDruhy } from './vynosy';
 import { denOsad, doTydne, prodejPrebytek } from './osady';
+import { normaPryc } from './norma';
 /** Kolik minut práce dvora se vejde do dne, kdy na něj nikdo nedohlíží. Lidé u strojů jsou už v rychlosti dvora (`yspeed`). */
 export const MIN_DEN = 14.4;
 const kus = (i: string) => it(i).stack || 1;
@@ -356,9 +357,12 @@ export function denDvoru(G: Hra, N: string[], cesta = false) {
   let n = 0;
   mereno = 0;
   for (const [id, c] of Object.entries(S.cities)) {
-    if ((id === S.city && !cesta) || !c.tok || !dvurZije(c)) continue;
-    n++;
-    denJednoho(G, id, (i, m) => (id === domov() ? sum.set(i, (sum.get(i) || 0) + m) : doTydne(i, m)));
+    if (id === S.city && !cesta) continue;
+    if (c.tok && dvurZije(c)) {
+      n++;
+      denJednoho(G, id, (i, m) => (id === domov() ? sum.set(i, (sum.get(i) || 0) + m) : doTydne(i, m)));
+    }
+    normaPryc(G, c, N);
   }
   if (sum.size)
     N.push(
