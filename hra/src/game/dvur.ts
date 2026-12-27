@@ -19,10 +19,10 @@ import { audio } from '../audio/audio';
 import type { Unit } from './units';
 import { SPD, wait } from './units';
 import { oddech } from './oddech';
-import { platny, predtucha } from './domov';
+import { hlidkuji, platny, predtucha } from './domov';
 import { podobaParty } from './podoba';
 import { silaHlidky, zvukZbrane } from './strelba';
-import { ZABRANY, vRozebranem } from './yard';
+import { ZABRANY, rozeberStroj, vystrel } from './yard';
 import { poruchaSit } from './tovarna';
 import { cvic } from './vyvoj';
 import type { P2 } from '../world/level';
@@ -541,7 +541,7 @@ export class Dvur extends Game {
     const g = this.gate();
     if (!g) return;
     const V = this.yard.y.m.filter(m => m.k === 'vez' && m.hp > 0),
-      Q = [...this.c.crew.filter(q => q.job === 'hlida' && platny(q) > 0), ...hlidaci(this.c)].slice(0, 4 + V.length);
+      Q = [...hlidkuji(this.c), ...hlidaci(this.c)].slice(0, 4 + V.length);
     for (const [i, q] of Q.entries()) {
       let p: P2 | null = null;
       const vez = V[i];
@@ -902,7 +902,7 @@ export class Dvur extends Game {
   /** Stroj stál naložený na korbě a nikdo s ním neodjel. Když je jeho místo mezitím zastavěné, zůstanou z něj aspoň díly. */
   private zKorby(m: Mach): boolean {
     const ok = this.zpet(m);
-    if (!ok) for (const [i, n] of vRozebranem(m, this.yard.rec(m))) add(S.store, mk(i, n));
+    if (!ok) rozeberStroj(m, this.yard.rec(m));
     return ok;
   }
   /** Stroj se vrátil na svoje místo. Když je zabrané, nestane se nic a vrátí se ne. */
@@ -1229,7 +1229,7 @@ export class Dvur extends Game {
         [x, z] = Y.mid(m),
         ok = this.turnTo(m, Math.atan2(u.px - x, u.pz - z), dt * 7);
       if (t > 0 || !ok || (m.am || 0) < 1) continue;
-      m.am!--;
+      vystrel(m, 1);
       this.gunT.set(m.id, (KULOMET.cad * R.f(0.9, 1.15)) / STUPNE[m.lv || 0].k / (1 + silaN('n_palba')));
       this.fire(m, u, R() < 0.9 - far * 0.35);
     }
@@ -1254,7 +1254,8 @@ export class Dvur extends Game {
         g.t = 0.4;
         continue;
       }
-      g.t = g.vez ? VEZ.cad * R.f(0.85, 1.2) : R.f(1, 1.5);
+      // Palba posílí věž jen s tím, kdo z ní střílí; hlídka na zemi střílí po svém
+      g.t = g.vez ? (VEZ.cad * R.f(0.85, 1.2)) / (1 + silaN('n_palba')) : R.f(1, 1.5);
       g.face(b.x, b.z);
       g.play('shoot');
       const hit = R() < (g.vez ? 0.66 : 0.5) + g.k * 0.05;
@@ -1360,12 +1361,12 @@ export class Dvur extends Game {
       if (!q) continue;
       const [u] = q,
         [x, z] = this.yard.mid(m);
-      m.am! -= 2;
+      vystrel(m, 2);
       this.yv.aim.set(m.id, Math.atan2(u.px - x, u.pz - z));
       const hit = R() < 0.82;
       this.yv.shot(x, 0.98, z, u.px, 1, u.pz);
       audio.sfx('turret');
-      if (hit) await F.harm(u, R.f(...KULOMET.dmg) * zbranV(m).dmg * 1.3);
+      if (hit) await F.harm(u, R.f(...KULOMET.dmg) * zbranV(m).dmg * 1.3 * (1 + silaN('n_palba')));
       else this.ui.float(u.head, 'vedle', '#b9b29c');
       await wait(140);
     }
@@ -1386,7 +1387,7 @@ export class Dvur extends Game {
       this.yv.shot(g.px + Math.sin(g.tr) * 0.8, g.vez ? 5.4 : 1.35, g.pz + Math.cos(g.tr) * 0.8, b.px, 1.1, b.pz);
       audio.sfx(g.str?.sfx || 'rifle', { vol: 0.6 });
       if (R() < (g.vez ? 0.66 : 0.5) + g.k * 0.05)
-        await F.harm(b, (g.vez ? R.f(...VEZ.dmg) * zbranV(g.vez).dmg : R.f(8, 13)) * (g.str?.k || 1) + g.k * 2);
+        await F.harm(b, (g.vez ? R.f(...VEZ.dmg) * zbranV(g.vez).dmg * (1 + silaN('n_palba')) : R.f(8, 13)) * (g.str?.k || 1) + g.k * 2);
       else this.ui.float(b.head, 'vedle', '#b9b29c');
       await wait(160);
     }

@@ -366,6 +366,23 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       ui.toast('Vyrazili', 'kompas', 1);
       return draw();
     }
+    /** Vzít nebo dát výbavu jde jen tomu, kdo je na dosah: ne zajatému, ne na výpravě, a kdo je doma, tomu jen doma. */
+    const daleko = (y: Crew) =>
+      y.vyp === 'pan'
+        ? `${y.name.split(' ')[0]} je v zajetí`
+        : y.vyp
+          ? `${y.name.split(' ')[0]} je na výpravě, výbavu má s sebou`
+          : !S.parta.includes(y) && !(G.isHome() || G.naDvore())
+            ? `${y.name.split(' ')[0]} je doma. Výbavu změníš tam`
+            : '';
+    if (f('.gr .it[data-k]') || f('[data-s]') || f('[data-vyzb="jeden"]')) {
+      const z = daleko(q);
+      if (z) {
+        slot = '';
+        ui.toast(z, 'people', -1);
+        return draw();
+      }
+    }
     if ((x = f('.gr .it[data-k]')) && slot) {
       const s = vhodne(slot)[+x.dataset.k!.slice(1)],
         z = S.inv.includes(s) ? S.inv : S.store;
@@ -378,7 +395,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       return draw();
     }
     if ((x = f('[data-vyzb]'))) {
-      const n = (x.dataset.vyzb === 'vse' ? L().filter(y => !y.vyp) : [q]).reduce((a, y) => a + vyzbroj(y), 0);
+      const n = (x.dataset.vyzb === 'vse' ? L().filter(y => !daleko(y)) : [q]).reduce((a, y) => a + vyzbroj(y), 0);
       ui.toast(n ? `Vyměněno kusů: ${n}` : 'Nic lepšího ve skladu není', 'armor', n ? 1 : 0);
       if (n) {
         audio.sfx('loot');

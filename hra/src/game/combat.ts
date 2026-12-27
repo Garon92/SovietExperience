@@ -43,7 +43,8 @@ import {
   propusti,
   prehrati,
   stat,
-  jeZam
+  jeZam,
+  nabiti
 } from '../core/state';
 import { R, hash } from '../core/rng';
 import { mn } from '../core/rod';
@@ -889,7 +890,8 @@ export class Fight {
         G.ui.float(u.head, 'vedle', '#b9b29c');
         audio.sfx('miss');
       }
-      this.used.add('prvni');
+      // první výstřel z krytu nespotřebuje rána nožem ani pěstí
+      if (d.ammo) this.used.add('prvni');
       this.used.delete('+jiste');
       this.sure = false;
       this.zaloha = false;
@@ -934,7 +936,6 @@ export class Fight {
       jm = this.hazi ? '' : weapon()?.jm || '',
       cr = R() * 100 < mod('crit') || this.sure || !!u.fx.spi || (jm === 'atamanka' && !this.used.has('atamanka')),
       stin = this.zaloha && d.ammo && um('strStin') ? 2 : 1,
-      stroj = u.foe!.stroj && um('tezStroj') && !d.ammo ? 6 : 1,
       zpravy = u.rad === 'zpravy' && u.fx.omracen ? 1.6 : 1,
       k =
         R.f(d.dmg![0], d.dmg![1]) *
@@ -943,11 +944,15 @@ export class Fight {
         (this.slabina(u) === p ? 1.35 : 1) *
         (cr ? 1.8 : 1) *
         stin *
-        stroj *
         zpravy *
         (this.zady(u) ? ZEZADU : 1) *
         (this.zeTmy && this.zaloha ? ZE_TMY : 1);
     if (this.zeTmy && this.zaloha) G.ui.float(u.head, 'Ze tmy!', '#ffd86a', true);
+    // Kladivo na pancíře: rána zblízka ho rozbije a sama už jde do živého
+    if (um('tezStroj') && !d.ammo && u.foe!.arm > 0) {
+      u.foe = { ...u.foe!, arm: 0 };
+      G.ui.float(u.head, 'Pancíř pryč', '#c8f07a', true);
+    }
     if (p === 'nohy') u.slow = 2;
     if (p === 'ruce') u.fx.oslepen = Math.max(u.fx.oslepen || 0, 1);
     // dobře mířená rána mu to překazí
@@ -991,14 +996,18 @@ export class Fight {
     }
     const okno = !d.ammo && cr && this.oknoU(u);
     // kdo stojí vedle: rozmach, broky, kulka skrz
-    const vedle: [Unit, number][] = [];
+    const vedle: [Unit, number][] = [],
+      // rozmach jde od hráče, broky a kulka od toho, koho trefily. Přes zeď nic z toho nedosáhne
+      odMe = (f: Unit) => G.lvl.los([G.me.x, G.me.z], [f.x, f.z]),
+      odNej = (f: Unit) => G.lvl.los([u.x, u.z], [f.x, f.z]);
+    let skrz: { f: Unit; t: number } | null = null;
     for (const f of this.foes) {
-      if (f === u) continue;
+      if (f === u || f.st === 'mrtvy') continue;
       const D = Math.hypot(f.x - u.x, f.z - u.z);
-      if (jm === 'smrtka' && f.dist(G.me) <= 2) vedle.push([f, 0.8]);
-      else if (jm === 'dlouhanoc' && D < 2.3) vedle.push([f, 0.5]);
-      else if (!d.ammo && um('tezRozmach') && f.dist(G.me) <= 1 && D < 2.3) vedle.push([f, 0.5]);
-      else if (Z.siroka && D < 1.6) vedle.push([f, Z.siroka]);
+      if (jm === 'smrtka' && f.dist(G.me) <= 2 && odMe(f)) vedle.push([f, 0.8]);
+      else if (jm === 'dlouhanoc' && D < 2.3 && odNej(f)) vedle.push([f, 0.5]);
+      else if (!d.ammo && um('tezRozmach') && f.dist(G.me) <= 1 && D < 2.3 && odMe(f)) vedle.push([f, 0.5]);
+      else if (Z.siroka && D < 1.6 && odNej(f)) vedle.push([f, Z.siroka]);
       else if (d.ammo && um('strDva')) {
         const ax = u.x - G.me.x,
           az = u.z - G.me.z,
@@ -1006,9 +1015,11 @@ export class Fight {
           bx = f.x - u.x,
           bz = f.z - u.z,
           t = (bx * ax + bz * az) / l;
-        if (t > 0.5 && t < 5 && Math.abs(bx * az - bz * ax) / l < 0.8 && vedle.length < 1) vedle.push([f, 0.7]);
+        // kulka letí dál k tomu, kdo je za ním nejblíž, ne k tomu, kdo je dřív v seznamu
+        if (t > 0.5 && t < 5 && Math.abs(bx * az - bz * ax) / l < 0.8 && (!skrz || t < skrz.t) && odNej(f)) skrz = { f, t };
       }
     }
+    if (skrz && !vedle.length) vedle.push([skrz.f, 0.7]);
     await this.harm(u, k, cr, d);
     if (okno && u.st !== 'mrtvy' && this.foes.includes(u)) {
       G.ui.float(u.head, 'Z okna!', '#ffd86a', true);
@@ -1693,7 +1704,7 @@ export class Fight {
     } else if (id === 'boty') {
       S.boots = !S.boots;
       G.dress();
-    } else if (id === 'baterka') S.torch = !S.torch && S.light > 0;
+    } else if (id === 'baterka') S.torch = !S.torch && nabiti() > 0;
     this.check();
     if (!this.over) this.after();
   }

@@ -969,11 +969,12 @@ export class Stavby {
       j = tov.sablonaJde(this.G, s, x, z, this.uklidim),
       uklid = this.vCeste(this.polickaSablony(s, x, z)),
       vadi = j.vadi || this.G.uklidCena(uklid).ne,
-      poor = !this.G.can(tov.cenaSablony(this.G, s));
+      cena = tov.cenaSablony(this.G, tov.naMiste(this.G, s, x, z, this.uklidim)),
+      poor = !this.G.can(cena);
     this.gx = px;
     this.gz = pz;
     this.G.yv.showPlan(s, x, z, !vadi && !poor);
-    this.hint(vadi || (poor ? this.malo(tov.cenaSablony(this.G, s)) : ''), this.uklidi(uklid));
+    this.hint(vadi || (poor ? this.malo(cena) : ''), this.uklidi(uklid));
     return { x, z, uklid, ok: !vadi && !poor };
   }
   private uklidim = (a: number, b: number) => this.prop(a, b) >= 0;

@@ -25,6 +25,7 @@ import {
   hour,
   krajS,
   svetloZ,
+  nabiti,
   temp
 } from '../core/state';
 import { R } from '../core/rng';
@@ -78,7 +79,7 @@ const hudba = (G: Hra, sila: number, cs: string) => {
 const POUZIJ: Record<string, Fn> = {
   baterie: (G, s) => {
     if (svetloZ().i !== 'baterie') return chyba(G, 'Lampa pije benzín', 'torch');
-    if (S.light > 95) return chyba(G, 'Baterka je plná', 'torch');
+    if (nabiti() > 95) return chyba(G, 'Baterka je plná', 'torch');
     take(S.inv, s);
     S.light = 100;
     audio.sfx('click');

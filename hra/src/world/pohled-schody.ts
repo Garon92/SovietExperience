@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Game } from '../game/game';
 import type { Kuzel, Lamp } from '../render/engine';
 import { GB } from '../render/geo';
-import { S } from '../core/state';
+import { S, nabiti } from '../core/state';
 import { rng } from '../core/rng';
 import { audio } from '../audio/audio';
 import { Unit } from '../game/units';
@@ -314,7 +314,7 @@ export function vchod(G: Game, o: VolbyPohledu): Zaber | null {
     J.add(s);
     return s;
   });
-  const baterka = !!S.eq.svetlo && S.light > 1,
+  const baterka = !!S.eq.svetlo && nabiti() > 1,
     sirka: Lamp = { x: 0.3, y: 1.3, z: -0.5, color: 0xff9a48, int: 0, dist: 7, flicker: 0.12, prio: 200, plamen: true, quiet: true },
     tam: Lamp = { x: DX + 0.85, y: YP + 0.9, z: ZP - 1.3, color: 0xff9440, int: 0, dist: 3, quiet: true, prio: 100 },
     n = naladaOci(

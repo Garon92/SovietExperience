@@ -31,7 +31,8 @@ import { KRAJ } from '../data/kraje';
 import { dosahy } from '../game/dosah';
 import * as tov from '../game/tovarna';
 import { barvy, cil, davek, hotovoD, maVyz, silaN } from '../game/vyzkum';
-import { kdyRoste, skl, jdeRidit, slovyRoste, umiStavet } from '../game/yard';
+import { kdyRoste, skl, jdeRidit, slovyRoste, umiStavet, nabij, nabito } from '../game/yard';
+import { hlidkuji } from '../game/domov';
 import { SIGNALY } from '../game/rizeni';
 import { htmlKdy, klikRizeni, slovyR, type Rozklik } from './rizeni';
 import { prehledOkno } from './prehled';
@@ -46,7 +47,7 @@ const cz = (n: number, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toString().
 /** Kdo stojí na věži: hlídači obsazují věže popořadě. */
 function hlidac(ui: Ui, m: Mach) {
   const V = ui.G.yard.y.m.filter(q => q.k === 'vez' && q.hp > 0),
-    H = ui.G.c.crew.filter(q => q.job === 'hlida'),
+    H = hlidkuji(ui.G.c),
     q = H[V.indexOf(m)];
   return q ? 'Hlídá ' + q.name.split(' ')[0] : naHlidce(ui.G.c) > V.indexOf(m) - H.length ? 'Hlídají lidé z domu' : 'Nikdo nehlídá';
 }
@@ -466,7 +467,13 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
               `<div class="it s" ${T(it(i).cs, Y.plny(i) ? 'Víc se nevejde, stroje s tím čekají. Použij to, prodej, nebo přistav sklad.' : '', [['ve skladu', `${skl(i)} z ${Y.vejde(i)}`]])}>${im(i)}<span class="n ${Y.plny(i) ? 'pln' : ''}">${skl(i)}</span></div>`
           )
         : '') +
-      (ammo ? `<div class="flw pp"><span class="c1 ${m.am ? '' : 'no'}">${im('naboje9')}${Math.floor(m.am || 0)}/${KULOMET.max}</span></div>` : '') +
+      (ammo
+        ? `<div class="flw pp"><span class="c1 ${m.am ? '' : 'no'}" ${T(
+            'Nabito',
+            'Co nevystřílí, to se při zbourání vrátí.',
+            nabito(m).map(([i, n]) => [it(i).cs, n] as [string, number])
+          )}>${im(nabito(m)[0]?.[0] || 'naboje9')}${Math.floor(m.am || 0)}/${KULOMET.max}</span></div>`
+        : '') +
       (m.hp > 0 ? moduly() : '') +
       prestavby() +
       (kw > 0 && m.hp > 0 && m.k !== 'reflektor'
@@ -587,8 +594,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
     else if (a === 'ammo') {
       const n = nabojiDo(ui, m);
       if (n) {
-        spend([S.store, S.inv], n[0], n[1]);
-        m.am = (m.am || 0) + n[1];
+        if (spend([S.store, S.inv], n[0], n[1])) nabij(m, n[0], n[1]);
         audio.sfx('reload');
       }
     } else if (a === 'turn') st.jakoKrok(() => (pred(), st.otocStroj(m)));

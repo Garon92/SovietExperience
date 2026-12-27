@@ -5,7 +5,7 @@ import { kOdneseni, minutOdnest } from '../game/zarid';
 import { UTULNE } from '../data/nabytek';
 import { oken, naHlidce } from '../game/obyvatele';
 import { maDomov, domov } from '../game/svet';
-import { jedlici } from '../game/domov';
+import { hlidkuji, jedlici } from '../game/domov';
 import { stavZdravi, lezi } from '../game/parta';
 import { rysJm } from '../game/lide';
 import { HORI, hori, jeTreba, paliva, hreje } from '../game/stanice';
@@ -13,7 +13,7 @@ import { odkudKratce } from '../data/odkud';
 import { radkyVyroby } from './vyrabi';
 import { ohni, mn } from '../core/rod';
 import type { Ui } from './ui';
-import { jeZam, prizen, boureDne, propusti, prehrati, svetloZ } from '../core/state';
+import { jeZam, prizen, boureDne, propusti, prehrati, svetloZ, nabiti } from '../core/state';
 import { S, St, it, has, kg, maxKg, brzda, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
 import { Slot, Cat } from '../data/items';
 import { UPR } from '../data/dilna';
@@ -1209,7 +1209,7 @@ const RULE: [string, Say][] = [
         h: lampa ? 'Petrolejka' : 'Baterka',
         p: 'Ve tmě uvidíš dál. Tebe je ale taky vidět.',
         r: [
-          ['vydrží', cas(S.light / z.k), S.light < 15 ? -1 : 0],
+          ['vydrží', S.eq.svetlo?.jm === 'vecna' ? 'napořád' : cas(S.light / z.k), nabiti() < 15 ? -1 : 0],
           [lampa ? 'kanystry benzínu' : 'náhradní baterie', b, b ? 0 : -1]
         ],
         d: `${key('F')}: ${S.torch ? 'zhasnout' : 'rozsvítit'}.`
@@ -1465,7 +1465,7 @@ const RULE: [string, Say][] = [
         const q = t.G.hrozba(),
           D = TAHY[q.t],
           k0 = panDomova(c),
-          hl = c.crew.filter(x => x.job === 'hlida').length + naHlidce(c);
+          hl = hlidkuji(c).length + naHlidce(c);
         // pán kraje už nevládne: sem nikdo nechodí a je dobré to vědět
         if (!q.vi && !k0) return { ic: ic('armor'), h: 'Klidné noci', p: 'V tomhle kraji už nikdo nikoho neposílá.', r: [['obrana', q.def]] };
         return {

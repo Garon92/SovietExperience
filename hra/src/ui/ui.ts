@@ -67,7 +67,8 @@ import {
   um,
   prehrati,
   dobijSvetlo,
-  svetloZ
+  svetloZ,
+  nabiti
 } from '../core/state';
 import { RULES, FOES, PNAMES, PORTRAITS, SPOTREBICE } from '../data/rules';
 import { boj, bojCmd } from './boj';
@@ -322,7 +323,7 @@ export class Ui extends Panels implements UI {
       (this as any)[a]();
     } else if (a === 'torch') {
       if (!S.eq.svetlo) return this.toast('Chybí baterka', 'torch', -1);
-      if (S.light <= 0) {
+      if (nabiti() <= 0) {
         if (!dobijSvetlo()) return this.toast(svetloZ().i === 'kanystr' ? 'Chybí benzín do lampy' : 'Chybí baterie', 'torch', -1);
       }
       S.torch = !S.torch;
@@ -554,7 +555,7 @@ export class Ui extends Panels implements UI {
         .join('')
     );
     R.torch.className = 'ib ' + (S.torch ? 'on' : '');
-    this.set(R.torch.querySelector('small')!, Math.round(S.light) + ' %');
+    this.set(R.torch.querySelector('small')!, Math.round(nabiti()) + ' %');
     R.pliz.style.display = G.isHome() || G.mode !== 'volno' ? 'none' : '';
     R.pliz.className = 'ib ' + (G.plizi ? 'on' : '');
     R.boots.style.display = G.floor && !G.isHome() ? '' : 'none';

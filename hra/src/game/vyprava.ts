@@ -1,6 +1,6 @@
 // Výpravy: parta vyrazí bez hráče, za den dva se vrátí s nákladem, zprávou, nebo s obvazem na hlavě.
 import type { Hra } from './base';
-import { S, Crew, City, add, mk, um, cesta, dayN, stat, clamp, it, take, cityS } from '../core/state';
+import { S, Crew, City, add, mk, zKrabic, um, cesta, dayN, stat, clamp, it, take, cityS } from '../core/state';
 import { maRys } from './lide';
 import { ITEMS } from '../data/items';
 import { misto } from '../data/mista';
@@ -124,7 +124,8 @@ export function denVyprav(G: Hra, N: string[]) {
       for (const [i, n] of sum) add(sk, mk(i, n, 20));
       const vec = [...sum].sort((a, b) => ITEMS[b[0]].val * b[1] - ITEMS[a[0]].val * a[1]).slice(0, 6);
       N.push(
-        `${jm} se vrátil${L.length > 1 ? 'i' : L[0].f ? 'a' : ''}: ` + (vec.map(([i, n]) => `${n}× ${ITEMS[i].cs.toLowerCase()}`).join(', ') || 'nic')
+        `${jm} se vrátil${L.length > 1 ? 'i' : L[0].f ? 'a' : ''}: ` +
+          (vec.map(([i, n]) => `${zKrabic(i, n)}× ${ITEMS[i].cs.toLowerCase()}`).join(', ') || 'nic')
       );
       if (v.typ === 'pruzkum') {
         const o = objevU(v.m, zle ? 0 : 1 + (um0 > 55 ? 1 : 0));
@@ -140,7 +141,8 @@ export function denVyprav(G: Hra, N: string[]) {
       if (!maRys(q as any, 'hrdina')) ulehl(G as any, q, um('lecHoji') ? 720 : 2160);
       N.push(`${q.name} ${q.f ? 'přišla' : 'přišel'} s obvazem`);
     }
-    roste(G as any, L, 18 + V.dni * 10);
+    // i s tím, co se za ty dny naučil cestou; doma se mu mezitím nic nepočítá
+    roste(G as any, L, 18 + V.dni * 19);
     zapis('map', `Výprava: ${V.cs.toLowerCase()}, ${jm}`);
   }
   srovnejVypravy();

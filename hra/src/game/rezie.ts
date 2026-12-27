@@ -28,7 +28,9 @@ import {
   cityS,
   volne,
   svoje,
-  proDrzi
+  proDrzi,
+  kusy,
+  zKrabic
 } from '../core/state';
 import { R, hash } from '../core/rng';
 import { ITEMS, LOOT } from '../data/items';
@@ -288,66 +290,78 @@ const jidlo = (L: St[][]) =>
   L.flat()
     .filter(s => it(s).food && !svoje(s))
     .sort((a, b) => it(a).val - it(b).val);
-/** Zbraň, ze které jde hned vystřelit: má něco v sobě, nebo jsou k ní náboje. */
-const strelna = (L: St[][]) =>
+/** Zbraň, ze které jde vystřelit aspoň `n` ran: počítá se zásobník i náboje k ní. */
+const strelna = (L: St[][], n = 1) =>
   ([S.eq.zbran, S.eq.zbran2, ...S.inv].filter(Boolean) as St[]).find(s => {
     const a = it(s).ammo;
-    return !!a && ((s.z || 0) > 0 || L.some(l => volne(l, a) > 0));
+    return !!a && (s.z || 0) + L.reduce((k, l) => k + volne(l, a), 0) >= n;
   });
-/** Smí hráč tuhle volbu? */
+/** Smí hráč tuhle volbu? Musí platit všechno, co chce, a co chybí, to se řekne najednou. */
 export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
-  const L = dosah(kde, G);
+  const L = dosah(kde, G),
+    o: Smi = { ok: true, vid: true },
+    dik: string[] = [],
+    ne: string[] = [],
+    schovat: Smi = { ok: false, vid: false },
+    // na tlačítku je obrázek toho, co chybí, a když nechybí nic, tak toho, co se dá
+    chybi = (proc: string, im?: string, n?: number) => {
+      if (im && !ne.length) [o.im, o.n] = [im, n];
+      ne.push(proc);
+    },
+    da = (im: string, n?: number) => o.im || ([o.im, o.n] = [im, n]);
+  if (v.cls) {
+    if (S.cls !== v.cls) return schovat;
+    dik.push(POV[v.cls].cs[S.zena ? 1 : 0]);
+  }
+  if (v.str) {
+    if (!stranka(v.str)) return schovat;
+    dik.push(STR[v.str].cs[S.zena ? 1 : 0]);
+  }
+  if (v.rys) {
+    const q = uToho(kde, G).find(x => x.rysy?.includes(v.rys!));
+    if (!q) return schovat;
+    dik.push(q.name.split(' ')[0]);
+  }
+  if (v.lidi && uToho(kde, G).length < v.lidi) return schovat;
   if (v.ma) {
     const i = v.ma.find(x => maVec(x, 1, L));
-    if (!i)
-      return v.ma[0][0] === '#'
-        ? { ok: false, vid: false }
-        : { ok: false, vid: true, proc: 'chybí: ' + v.ma.map(x => it(x).cs.toLowerCase()).join(' nebo '), im: v.ma[0] };
-    return i[0] === '#' ? { ok: true, vid: true } : { ok: true, vid: true, im: i };
+    if (!i && v.ma[0][0] === '#') return schovat;
+    if (!i) chybi('chybí: ' + v.ma.map(x => it(x).cs.toLowerCase()).join(' nebo '), v.ma[0]);
+    else if (i[0] !== '#') da(i);
   }
-  if (v.da) {
-    for (const [i, n] of v.da)
-      if (L.reduce((a, l) => a + volne(l, i), 0) < n)
-        return {
-          ok: false,
-          vid: true,
-          proc: `${proDrzi(L, i) || (L.length < 2 && volne(S.store, i) >= n ? 'máš doma' : 'chybí')}: ${it(i).cs.toLowerCase()}${n > 1 ? ' ' + n + '×' : ''}`,
-          im: i,
-          n
-        };
-  }
+  for (const [i, n] of v.da || [])
+    if (L.reduce((a, l) => a + volne(l, i), 0) < n) {
+      chybi(
+        `${proDrzi(L, i) || (L.length < 2 && volne(S.store, i) >= n ? 'máš doma' : 'chybí')}: ${it(i).cs.toLowerCase()}${n > 1 ? ' ' + n + '×' : ''}`,
+        i,
+        n
+      );
+      break;
+    }
+  if (v.da && !ne.length) da(...v.da[0]);
   if (v.jid) {
     // co se dává jmenovitě, to se nepočítá podruhé jako jídlo
     const J = jidlo(L),
       ks = J.reduce((a, s) => a + s.n, 0) - (v.da || []).reduce((a, [i, n]) => a + (J.some(s => s.i === i) ? n : 0), 0);
-    if (ks < v.jid) return { ok: false, vid: true, proc: 'chybí: jídlo' + (v.jid > 1 ? ` ${v.jid}×` : ''), im: 'chleb' };
-    if (!v.da) return { ok: true, vid: true, im: J[0].i, n: v.jid };
+    if (ks < v.jid) chybi('chybí: jídlo' + (v.jid > 1 ? ` ${v.jid}×` : ''), 'chleb');
+    else da(J[0].i, v.jid);
   }
-  if (v.da) return { ok: true, vid: true, im: v.da[0][0], n: v.da[0][1] };
   if (v.strel) {
-    const s = strelna(L);
-    return s ? { ok: true, vid: true, im: s.i } : { ok: false, vid: true, proc: 'chybí: nabitá zbraň', im: 'puska' };
+    const s = strelna(L, v.strel),
+      jedna = s || strelna(L);
+    if (s) da(s.i);
+    // z jedné rány tři nebudou
+    else if (jedna) chybi(`chybí: náboje, chce to ${v.strel}×`, it(jedna).ammo);
+    else chybi('chybí: nabitá zbraň', 'puska');
   }
-  if (v.um && !um(v.um)) return { ok: false, vid: true, proc: 'schopnost: ' + (SCH[v.um]?.cs || v.um) };
-  if (v.um) return { ok: true, vid: true, dik: SCH[v.um]?.cs };
-  if (v.cls) return S.cls === v.cls ? { ok: true, vid: true, dik: POV[v.cls].cs[S.zena ? 1 : 0] } : { ok: false, vid: false };
-  if (v.str) return stranka(v.str) ? { ok: true, vid: true, dik: STR[v.str].cs[S.zena ? 1 : 0] } : { ok: false, vid: false };
-  if (v.rys) {
-    const q = uToho(kde, G).find(x => x.rysy?.includes(v.rys!));
-    return q ? { ok: true, vid: true, dik: q.name.split(' ')[0] } : { ok: false, vid: false };
-  }
-  if (v.dov)
-    return S.dov[v.dov[0]] >= v.dov[1]
-      ? { ok: true, vid: true, dik: DOVCS[v.dov[0]] }
-      : { ok: false, vid: true, proc: `${DOVCS[v.dov[0]]} ${v.dov[1]}, máš ${Math.floor(S.dov[v.dov[0]])}` };
-  if (v.a)
-    return S.a[v.a[0]] >= v.a[1]
-      ? { ok: true, vid: true, dik: ATTR[v.a[0]][0] }
-      : { ok: false, vid: true, proc: `${ATTR[v.a[0]][0]} ${v.a[1]}, máš ${S.a[v.a[0]]}` };
-  if (v.lidi && uToho(kde, G).length < v.lidi) return { ok: false, vid: false };
-  if (v.rub && S.rub < v.rub) return { ok: false, vid: true, proc: `máš jen ${Math.floor(S.rub)} ₽` };
-  if (v.pet && (S.mos?.pet || 0) < v.pet) return { ok: false, vid: true, proc: `v kapse ${S.mos?.pet || 0}× pětník` };
-  return { ok: true, vid: true };
+  if (v.um) um(v.um) ? dik.push(SCH[v.um]?.cs) : chybi('schopnost: ' + (SCH[v.um]?.cs || v.um));
+  if (v.dov) S.dov[v.dov[0]] >= v.dov[1] ? dik.push(DOVCS[v.dov[0]]) : chybi(`${DOVCS[v.dov[0]]} ${v.dov[1]}, máš ${Math.floor(S.dov[v.dov[0]])}`);
+  if (v.a) S.a[v.a[0]] >= v.a[1] ? dik.push(ATTR[v.a[0]][0]) : chybi(`${ATTR[v.a[0]][0]} ${v.a[1]}, máš ${S.a[v.a[0]]}`);
+  if (v.rub && S.rub < v.rub) chybi(`máš jen ${Math.floor(S.rub)} ₽`);
+  if (v.pet && (S.mos?.pet || 0) < v.pet) chybi(`v kapse ${S.mos?.pet || 0}× pětník`);
+  if (ne.length) return { ...o, ok: false, proc: ne.join(' · ') };
+  if (dik.length) o.dik = dik.join(' a ');
+  return o;
 }
 /** Šance i s rozpisem. */
 export function sanceV(v: Vol): { p: number; z: [string, number][] } {
@@ -414,13 +428,13 @@ function odvez(i: string, n: number, kam: { auto: boolean; dny: number }) {
   for (const a of autaTu()) {
     const v = Math.min(n, vejde(a.id, i));
     if (v < 1) continue;
-    add(a.nak, mk(i, v));
+    add(a.nak, kusy(i, v));
     n -= v;
     kam.auto = true;
   }
   if (n < 1) return;
   const d = domov();
-  if (!d) return void add(S.inv, mk(i, n));
+  if (!d) return void add(S.inv, kusy(i, n));
   kam.dny ||= R.int(2, 4);
   (S.dodavky ||= []).push({ i, n, do: dayN() + kam.dny, kam: d });
 }
@@ -475,7 +489,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   for (const [i, n] of f.vez || []) spend(dosah(kde, G), i, n);
   const kam = { auto: false, dny: 0 };
   for (const [i, n] of f.skl || []) {
-    got.push({ i, n });
+    got.push({ i, n: uHlasu ? n : zKrabic(i, n) });
     if (uHlasu) odvez(i, n, kam);
     else add(S.store, mk(i, n));
   }
@@ -679,7 +693,7 @@ export function zaplat(v: Vol, kde?: Kde, G?: Hra) {
     const s = jidlo(L)[0];
     if (s) spend(L, s.i, 1);
   }
-  const g = v.strel ? strelna(L) : undefined;
+  const g = v.strel ? strelna(L, v.strel) : undefined;
   if (g) {
     // nejdřív to, co je v zásobníku, pak z batohu
     const z = Math.min(v.strel!, g.z || 0);

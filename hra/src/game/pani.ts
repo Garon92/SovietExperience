@@ -7,7 +7,7 @@ import { TAHY, Tah } from '../data/najezdy';
 import { Kdy, PAN0, PANI, PanD, UCI } from '../data/pani';
 import { SEFOVE } from '../data/nepratele';
 import { STAVBY, Stavba } from '../data/vyroba';
-import { vRozebranem, type Yard } from './yard';
+import { rozeberStroj, type Yard } from './yard';
 import { najezdV } from './vliv';
 import { Dvorek, ZBYLO, ZBYLO0, jeMaly, palba, pohromade, prodC, silaNajezdu, skoda, spotreba, stoji } from './obrana';
 import { cisla } from './moc';
@@ -255,7 +255,7 @@ export function vrat(k: string, x: VzalS, G: Dvur0): string {
     x.m.hp = Math.max(1, x.m.hp);
     // po stěhování už jeho místo není: souřadnice patří starému dvoru
     if ((!x.kde || x.kde === d) && G.zpet(x.m)) return `${x.cs}: zase stojí na svém místě`;
-    for (const [i, n] of vRozebranem(x.m, G.yard.rec(x.m))) add(S.store, mk(i, n));
+    rozeberStroj(x.m, G.yard.rec(x.m));
   }
   return `${x.cs}: vrátil se rozebraný, díly jsou ve skladu`;
 }

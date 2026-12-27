@@ -1,5 +1,6 @@
 // POZOR, PROZRAZUJE: co se stane, když v noci přijdou, a čím se to dá otočit. Každý tah má vlastní větu, vlastní protitah a vlastní konec.
 // Na každý nájezd jsou nejvýš čtyři odpovědi: protitah, jít ven, spolehnout se na dvůr, zaplatit. Přesná šance je vždycky vidět předem.
+import { hlidkuji } from './domov';
 import { S, City, clamp, cesta, has, it, mk, add, obdobi, spend } from '../core/state';
 import { R } from '../core/rng';
 import type { Fx, Vol } from '../data/events';
@@ -62,7 +63,7 @@ const PROTITAH: Partial<Record<Tah, (q: Kontext) => Vol>> = {
     V(
       'Bouchat na všechno, co zvoní',
       'bell',
-      55 + (naHlidce(q.G.c) || q.G.c.crew.some(x => x.job === 'hlida') ? 18 : 0) + (stoji(q.G.c, 'sirena') ? 20 : 0),
+      55 + (naHlidce(q.G.c) || hlidkuji(q.G.c).length ? 18 : 0) + (stoji(q.G.c, 'sirena') ? 20 : 0),
       { t: 'Hrnce, poklice, roura. Někdo venku upustil tvůj zámek a utíká.', xp: 25, fce: () => q.konec('otocen') },
       { t: 'Rámus byl. Sklad už byl taky.', fce: () => q.dvur(false) }
     ),

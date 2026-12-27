@@ -7,7 +7,7 @@ import type { P2 } from '../world/level';
 import type { Lamp, Mood } from '../render/engine';
 import { SPD, type Unit } from './units';
 import { podoba } from './podoba';
-import { S, clamp, dayN, mod, propusti } from '../core/state';
+import { S, clamp, dayN, mod, propusti, nabiti } from '../core/state';
 import { R, hash, lerp, rng } from '../core/rng';
 import { FOES } from '../data/rules';
 import { lampyTunelu, teloTunelu, tvarTunelu, TvarTunelu, vlakTunelu, zdiTunelu } from '../world/moskva-metro';
@@ -298,7 +298,7 @@ const voda: Udalost = {
   tik(q, dt, me) {
     const { G, d } = q,
       T = tt(q),
-      sviti = S.torch && S.light > 0,
+      sviti = S.torch && nabiti() > 0,
       luc = d.luc.filter((l: any) => l.do > T.t).sort((a: any, b: any) => Math.abs(a.m - d.p) - Math.abs(b.m - d.p))[0];
     for (const l of d.luc)
       if (l.l && l.do <= T.t) {
@@ -418,8 +418,8 @@ const krysy: Udalost = {
     const { G, d } = q,
       T = tt(q),
       uSvetla = d.sv.some((l: Lamp | null) => l && Math.hypot(l.x - me.px, l.z - me.pz) < 3.4),
-      sviti = (S.torch && S.light > 0) || uSvetla;
-    if (S.torch && S.light > 0) {
+      sviti = (S.torch && nabiti() > 0) || uSvetla;
+    if (S.torch && nabiti() > 0) {
       if ((d.vypne -= dt) < 0) {
         d.vypne = R.f(8, 13);
         zhasni(q);
@@ -456,7 +456,7 @@ const krysy: Udalost = {
     const { d, G } = q,
       T = tt(q),
       o: Mk[] = [];
-    if (d.kont && !S.torch && S.eq.svetlo && S.light > 0)
+    if (d.kont && !S.torch && S.eq.svetlo && nabiti() > 0)
       o.push({
         k: 'mmtb',
         p: [G.me.px, G.me.y + 2.7, G.me.pz],
@@ -822,7 +822,7 @@ const hlidka: Udalost = {
       dz = me.pz - u.pz,
       dd = Math.hypot(dx, dz) || 1,
       vVyk = vyklenekTed(q) >= 0,
-      dosah = vVyk ? 1.5 : S.torch && S.light > 0 ? 13 : 8.5,
+      dosah = vVyk ? 1.5 : S.torch && nabiti() > 0 ? 13 : 8.5,
       pred = (dx * fx + dz * fz) / dd,
       vidi = dd < dosah && pred > 0.72 && T.t > T.po;
     d.poz = clamp(d.poz + (vidi ? (dd < 4 ? 170 : 85) : -45) * dt, 0, 100);
@@ -954,7 +954,7 @@ const dite: Udalost = {
       u = d.u as Unit | undefined;
     if (!u) return;
     const dd = Math.hypot(u.px - me.px, u.pz - me.pz),
-      sviti = S.torch && S.light > 0;
+      sviti = S.torch && nabiti() > 0;
     if (!d.ruka) {
       if ((d.pl = (d.pl ?? 1) - dt) < 0) {
         d.pl = R.f(2.4, 4);
@@ -967,7 +967,7 @@ const dite: Udalost = {
       return;
     }
     // jde jen tam, kde je světlo a teplá ruka
-    const jde = sviti || dd < 1.6 || S.light <= 0;
+    const jde = sviti || dd < 1.6 || nabiti() <= 0;
     if ((d.c = (d.c ?? 0) - dt) < 0) {
       d.c = 0.35;
       if (jde && dd > 1.8 && dd < 12) {

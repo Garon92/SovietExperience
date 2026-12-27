@@ -41,6 +41,7 @@ export function vezmi(id: string) {
   if (i < 0 || um(id)) return false;
   S.volby.splice(i, 1);
   S.umi.push(id);
+  if (id === 'tezStroj') S.stats.kladivo = 1;
   return true;
 }
 /** Kolik cest smí postava mít a kterou si zrovna může vzít. */

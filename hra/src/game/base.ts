@@ -19,7 +19,7 @@ import { hk, fk } from './klice';
 import { Dvur } from './dvur';
 import { Fight } from './combat';
 import { DRUH, NAJEMNICI_FOE } from '../data/nepratele';
-import { jeZam, tuzsi, prizen, storm } from '../core/state';
+import { jeZam, tuzsi, prizen, storm, zKrabic } from '../core/state';
 import { denVyprav } from './vyprava';
 import { denUmeni } from './umeni';
 import { S, City, Crew, add, mk, has, pridejBonus, spend, take, mod, save, dayN, it, maxHp, clamp, stat, St, hour, kgOf, temp } from '../core/state';
@@ -1616,7 +1616,7 @@ export class Hra extends Dvur {
       out = new Map<string, number>(),
       get = (i: string, n = 1) => {
         add(S.store, mk(i, n, 10));
-        out.set(i, (out.get(i) || 0) + n);
+        out.set(i, (out.get(i) || 0) + zKrabic(i, n));
       };
     if (bezel && !jede && jeDomov(c)) N.push('Generátor stojí. Došel benzín');
     const jineOb = predzvest();

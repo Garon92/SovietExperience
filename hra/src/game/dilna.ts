@@ -44,6 +44,8 @@ export function brani(G: Hra, r: Recept, k = 1): string {
   const l = uroven(G, r.st);
   if (l < r.lvl)
     return G.c.stations[r.st] >= r.lvl ? 'stojí: ' + kdeCs(G, r.st) : `${MISTA[r.st][0].toLowerCase()}${r.lvl > 1 ? ' ' + r.lvl + '. stupeň' : ''}`;
+  // co je potřeba venku, to se pozná dřív než suroviny: jinak by se začalo vyrábět něco, co nejde dodělat
+  if (VENKU_BERE[r.id] && !jeSnih()) return VENKU_BERE[r.id][1];
   if (
     !mamSur(
       G,
@@ -51,7 +53,6 @@ export function brani(G: Hra, r: Recept, k = 1): string {
     )
   )
     return 'chybí suroviny';
-  if (VENKU_BERE[r.id] && !jeSnih()) return VENKU_BERE[r.id][1];
   return '';
 }
 // ——— polotovary: co chybí a jde to udělat, udělá se cestou ———
@@ -62,30 +63,43 @@ export interface Rozpis {
 }
 /** Rozepíše výrobu i s polotovary, na které má hráč suroviny, místo i um. */
 export function rozpis(G: Hra, r: Recept, k = 1): Rozpis {
-  const mam: Record<string, number> = {},
-    chybi: Record<string, number> = {},
+  let mam: Record<string, number> = {},
     pol: Record<string, number> = {},
-    kroky: [Recept, number][] = [],
+    kroky: [Recept, number][] = [];
+  const chybi: Record<string, number> = {},
     kol = (i: string) => (mam[i] ??= kolik(G, i)),
-    jdi = (r: Recept, k: number, cesta: string[]) => {
+    /** Rozepíše jeden recept. Polotovar, na který není z čeho, se nezačne a nic nevezme. Vrátí, jestli je na všechno. */
+    jdi = (r: Recept, k: number, cesta: string[]): boolean => {
+      let ok = true;
       for (const [i, n] of nutne(r)) {
         const ch = n * k - kol(i);
         if (ch > 0 && cesta.length < 4) {
           const Q = RECEPTY.filter(x => x.out === i && !ITEMS[i].slot && !cesta.includes(i) && ['', 'chybí suroviny'].includes(brani(G, x))),
             dost = (x: Recept) => nutne(x).every(([j, m]) => kol(j) >= m * Math.ceil(ch / x.n)),
-            q = Q.find(dost) || Q[0];
-          if (q) {
-            const kk = Math.ceil(ch / q.n);
-            jdi(q, kk, [...cesta, i]);
-            mam[i] = kol(i) + kk * q.n;
-            pol[i] = (pol[i] || 0) + kk * q.n;
+            // napřed z hotového, a když musí vzniknout i něco cestou, zkusí se každý postup
+            H = Q.find(dost);
+          for (const q of H ? [H, ...Q.filter(x => x !== H)] : Q) {
+            const kk = Math.ceil(ch / q.n),
+              bylo = [{ ...mam }, { ...pol }, [...kroky]] as const;
+            if (jdi(q, kk, [...cesta, i])) {
+              mam[i] = kol(i) + kk * q.n;
+              pol[i] = (pol[i] || 0) + kk * q.n;
+              break;
+            }
+            [mam, pol, kroky] = [{ ...bylo[0] }, { ...bylo[1] }, [...bylo[2]]];
           }
         }
         const zb = kol(i) - n * k;
-        if (zb < 0) chybi[i] = (chybi[i] || 0) - zb;
+        if (zb < 0) {
+          ok = false;
+          // co chybí uvnitř polotovaru, je jeho věc: hráči chybí ten polotovar
+          if (cesta.length > 1) return false;
+          chybi[i] = (chybi[i] || 0) - zb;
+        }
         mam[i] = Math.max(0, zb);
       }
       kroky.push([r, k]);
+      return ok;
     };
   jdi(r, k, [r.out]);
   return { kroky, chybi: Object.entries(chybi), pol: Object.entries(pol) };

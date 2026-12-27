@@ -3,7 +3,7 @@
 // potrubí spojí všechno, čeho se dotkne.
 import { rukyHal } from './obyvatele';
 import { halaV, cenaStroje } from './vliv';
-import { S, City, Mach, Belt, Hala, YardS, add, mk, has, volne, spend, it, um, dayN } from '../core/state';
+import { S, City, Mach, Belt, Hala, YardS, add, mk, kusy, zKrabic, has, volne, spend, it, um, dayN } from '../core/state';
 import {
   STAVBY,
   Stavba,
@@ -235,12 +235,43 @@ export function vRozebranem(o: Mach, r?: Rec): [string, number][] {
   if (o.p > 0 && r?.out) for (const [i, n] of r.in) L.push([i, n]);
   if (o.p > 0 && o.vy && UZEL[o.vy]) for (const i of barvy(UZEL[o.vy])) L.push([i, 1]);
   if (o.f && o.out > 0) L.push([o.f, o.out]);
-  if (o.am) L.push(['naboje9', Math.floor(o.am / 6)]);
   if (o.ob && r?.b) L.push([r.b[0], o.ob]);
   if (r?.z) L.push(...r.z);
   for (const [i, n] of o.pri || []) L.push([i, n]);
   for (const p of PRESTAVBY) if (o.pr?.[p.id]) L.push([p.i, o.pr[p.id]!]);
   return L.filter(q => q[1] > 0);
+}
+/** Čím je kulomet nabitý, po kusech. Starší hry si pamatovaly jen součet: co v nich není zapsané, to jsou devítky. */
+export function nabito(m: Pick<Mach, 'am' | 'nb'>): [string, number][] {
+  const o: Record<string, number> = { ...m.nb },
+    z = Math.floor(m.am || 0) - Object.values(o).reduce((a, n) => a + n, 0);
+  if (z > 0) o.naboje9 = (o.naboje9 || 0) + z;
+  return Object.entries(o).filter(q => q[1] > 0);
+}
+/** Přidá do kulometu náboje po kusech. */
+export function nabij(m: Mach, i: string, n: number) {
+  m.nb = Object.fromEntries(nabito(m));
+  m.nb[i] = (m.nb[i] || 0) + n;
+  m.am = (m.am || 0) + n;
+}
+/** Kulomet vystřílel n ran. Napřed jdou devítky, náboje do pušek až nakonec. */
+export function vystrel(m: Mach, n: number) {
+  const o = Object.fromEntries(nabito(m));
+  m.am = Math.max(0, (m.am || 0) - n);
+  for (const i of ['naboje9', 'naboje12', 'naboje762']) {
+    const k = Math.min(n, o[i] || 0);
+    n -= k;
+    if (!(o[i] -= k)) delete o[i];
+  }
+  m.nb = o;
+}
+/** Rozebere stroj do skladu i s náboji, které nevystřílel. Vrátí, kolik kusů čeho přibylo. */
+export function rozeberStroj(o: Mach, r?: Rec, navic: [string, number][] = []): [string, number][] {
+  const L = [...vRozebranem(o, r), ...navic],
+    N = o.k === 'kulomet' ? nabito(o) : [];
+  for (const [i, n] of L) add(S.store, mk(i, n));
+  for (const [i, n] of N) add(S.store, kusy(i, n));
+  return [...L.map(([i, n]) => [i, zKrabic(i, n)] as [string, number]), ...N];
 }
 export class Yard {
   y: YardS;
@@ -602,7 +633,7 @@ export class Yard {
     const k = key(x, z),
       o = this.at.get(k);
     if (!o) return null;
-    const back: [string, number][] = [];
+    let back: [string, number][] = [];
     if (this.isBelt(o)) {
       const q = this.at2.get(k),
         // když se bere celý dvůr, mřížka se ještě nepřepočítala: co už je pryč, se podruhé nevrátí
@@ -612,18 +643,20 @@ export class Yard {
         back.push(...this.cenaPasu(b));
         for (const i of b.its) back.push([i[0], 1]);
       }
+      for (const [i, n] of back) if (n > 0) add(S.store, mk(i, n));
+      back = back.map(([i, n]) => [i, zKrabic(i, n)]);
       this.y.b = this.y.b.filter(b => !all.includes(b));
     } else {
       if (!this.y.m.includes(o)) return null;
-      back.push(...vRozebranem(o, this.rec(o)));
+      const veze: [string, number][] = [];
       for (const v of this.rt.get(o)?.vz || []) {
-        if (v.n) back.push([v.i, v.n]);
-        if (v.zn) back.push([v.zi, v.zn]);
+        if (v.n) veze.push([v.i, v.n]);
+        if (v.zn) veze.push([v.zi, v.zn]);
       }
+      back = rozeberStroj(o, this.rec(o), veze);
       this.y.m = this.y.m.filter(m => m !== o);
       this.rt.delete(o);
     }
-    for (const [i, n] of back) if (n > 0) add(S.store, mk(i, n));
     if (!tise) this.index();
     return { k: this.isBelt(o) ? 'pas' : o.k, back: back.filter(b => b[1] > 0) };
   }
@@ -1394,7 +1427,7 @@ export class Yard {
     } else if (m.k === 'vyhybka') {
       m.f = i;
       m.out = 1;
-    } else if (m.k === 'kulomet') m.am = (m.am || 0) + NABOJE[i];
+    } else if (m.k === 'kulomet') nabij(m, i, NABOJE[i]);
     else m.in[i] = (m.in[i] || 0) + 1;
   }
   /** Zkusí dát jednu hotovou věc dál. */

@@ -7,10 +7,10 @@ import { najezdSila } from './vliv';
 import { KOUR_NAJEZD, KULOMET, STAVBY, STUPNE, Stavba, zbranV } from '../data/vyroba';
 import { silaN } from './vyzkum';
 import { HORI, Jak, TAHY, Tah } from '../data/najezdy';
-import { platny } from './domov';
+import { hlidkuji, platny } from './domov';
 import { lakadlo, naHlidce, obranaM } from './obyvatele';
 import { proud } from './stanice';
-import { ZABRANY } from './yard';
+import { ZABRANY, vystrel } from './yard';
 import { obecM } from '../data/mista';
 import { R } from '../core/rng';
 
@@ -87,7 +87,7 @@ export function odhad(d: Dvorek, t: Tah, n = kolik(d, t), navic = 0): Odhad {
   const c = d.c,
     Q = TAHY[t],
     lit = d.bezi('reflektor') > 0,
-    H = c.crew.filter(q => q.job === 'hlida' && platny(q) > 0),
+    H = hlidkuji(c),
     dum = naHlidce(c),
     V = Math.min(H.length + dum, stoji(c, 'vez')),
     zespod = t === 'zespoda',
@@ -109,7 +109,9 @@ export function odhad(d: Dvorek, t: Tah, n = kolik(d, t), navic = 0): Odhad {
   // s puškou před dveřmi stojí i lidé z domu
   o += (H.reduce((a, q) => a + 10 * platny(q), 0) + 8 * dum) * (t === 'tisi' ? 1.6 : 1);
   if (prizen('armada') >= 4) o += 26;
-  o += V * 14 * Q.kul + Math.min(3, stoji(c, 'delo')) * (t === 'zhari' ? 26 : 11) * (has(d.sklad, 'voda') > 3 ? 1 : 0.2);
+  o +=
+    V * 14 * Q.kul * (1 + silaN('n_palba')) +
+    Math.min(3, stoji(c, 'delo')) * (1 + silaN('n_palba')) * (t === 'zhari' ? 26 : 11) * (has(d.sklad, 'voda') > 3 ? 1 : 0.2);
   // houkání do mlhy i do ticha: kdo se spoléhá na to, že o něm nikdo neví, ten uteče
   if (d.bezi('sirena')) o *= t === 'tisi' || t === 'mlha' ? 1.6 : 1.12;
   if (t === 'zvedove' && lit) o *= 2;
@@ -262,7 +264,7 @@ export function skoda(d: Dvorek, t: Tah, zle: number, zavora = false): Skoda {
 export function spotreba(d: Dvorek, t: Tah, n: number) {
   const c = d.c,
     K = stroje(c).filter(m => m.k === 'kulomet' && m.hp > 0 && m.am);
-  for (const m of K) m.am! -= Math.min(m.am!, Math.ceil((n * 5) / K.length));
+  for (const m of K) vystrel(m, Math.min(m.am!, Math.ceil((n * 5) / K.length)));
   if (t !== 'smecka' && stoji(c, 'delo')) spend([d.sklad], 'voda', Math.min(has(d.sklad, 'voda'), n));
   let min = Math.ceil(n / 2);
   c.pasti = (c.pasti || []).filter(p => p.k !== 'ulice' || min-- <= 0);

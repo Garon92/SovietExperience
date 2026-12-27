@@ -399,7 +399,7 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
       if (D.vyrobVse(G, rec, n)) {
         ui.toast(`+${rec.n * n} ${ITEMS[rec.out].cs}`, 'crate', 1);
         if (S.pin === rec.id) S.pin = undefined;
-      }
+      } else ui.toast('Nejde to: ' + (D.brani(G, rec) || 'chybí suroviny'), 'x', -1);
     } else if ((x = f('[data-hrom]')) && !x.disabled) {
       const k = x.dataset.hrom!;
       if (k === 'oprav') {

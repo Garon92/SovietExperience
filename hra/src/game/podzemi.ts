@@ -6,7 +6,7 @@ import type { Estate } from '../world/estate';
 import type { Floor } from '../world/interior';
 import type { Mood } from '../render/engine';
 import type { P2 } from '../world/level';
-import { S, add, clamp, cityS, dayN, has, it, mk, stat, dnes, pouzij, maxHp } from '../core/state';
+import { S, add, clamp, cityS, dayN, has, it, mk, stat, dnes, pouzij, maxHp, nabiti } from '../core/state';
 import { DRUHY_P, podzemiM, type DruhP } from '../data/podzemi';
 import { hash, R, rng } from '../core/rng';
 import { audio } from '../audio/audio';
@@ -413,7 +413,7 @@ export function sejdi(G: Hra, i: number) {
   G.fade(() => {
     G.lock = false;
     G.packSeen();
-    if (S.eq.svetlo && S.light > 3 && !S.torch) {
+    if (S.eq.svetlo && nabiti() > 3 && !S.torch) {
       S.torch = true;
       audio.sfx('light_on', { vol: 0.4 });
     }

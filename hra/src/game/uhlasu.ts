@@ -210,6 +210,8 @@ export function hlidejHlas(G: Hra, dt: number) {
   // hlas je vyřešený a místo ještě vypadá postaru
   if (G.mode === 'volno' && !G.lock && !G.floor && !G.ui.cur && G.city.vlastni && G.city.hl !== undefined && G.city.hl !== klicHlasu(S.city))
     return void promena(G);
+  // do obyčejného města někdo přijel nebo z něj odjel a hráč na něj čeká venku. Uvnitř se město překreslí samo
+  if (!G.floor && G.city.hl !== undefined && !G.city.vlastni && G.city.hl !== klicHlasu(S.city) && klidVenku(G)) return void prijezd(G);
   const t = hlasTady(),
     sp = t && spot(G);
   if (!t || !sp) return void (U && umlc(G), (U = null));
@@ -717,6 +719,35 @@ export function znacka(G: Hra): { ic: string; l: string; c: string } | null {
 export const kdoTo = (u: Unit) => (/:r\d+$/.test(u.id) ? 'Domluvit se' : u.npc?.f ? 'Ta, která volala' : 'Ten, kdo volal');
 
 // ——— proměna místa ———
+/** Hráč venku nic nedělá a nikdo po něm nejde: teprve tehdy se smí ulice postavit znovu. */
+const klidVenku = (G: Hra) =>
+  G.mode === 'volno' &&
+  !G.lock &&
+  !G.ui.cur &&
+  !G.scena &&
+  !G.rd &&
+  !G.cam &&
+  !G.goalAct &&
+  !G.me.path.length &&
+  !(G.ui as any).ulc?.on &&
+  !G.street.some(u => u.angry || (u.side === 'zly' && u.st !== 'mrtvy' && u.path.length > 0 && u.dist(G.me) < 14));
+/** Kdo jezdí od města k městu, právě dorazil nebo odjel: mrknutí a je to na ulici vidět. */
+async function prijezd(G: Hra) {
+  const m = S.city;
+  G.lock = true;
+  umlc(G);
+  U = null;
+  try {
+    await G.dim(1, 350);
+    if (S.city === m && !G.floor) G.obnovVen();
+    await G.dim(0, 700);
+  } finally {
+    G.lock = false;
+  }
+  if (S.city !== m || !hlasTady()) return;
+  audio.sfx('static', { vol: 0.3, rate: 0.8 });
+  G.ui.toast('Někdo přijel. Je to slyšet', 'radio', 1);
+}
 /** Hlas je vyřešený: chvíle tmy a místo vypadá jinak. Tam, kde to dopadlo dobře, se rozsvítí. */
 async function promena(G: Hra) {
   const m = S.city,

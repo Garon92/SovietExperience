@@ -446,7 +446,8 @@ export interface Cidlo {
   out: number;
   p: number;
   f?: string;
-  am?: number;
+  /** kulomet: kolik má ran, a kolik kusů které ráže to je */ am?: number;
+  nb?: Record<string, number>;
   /** stupeň: 1 a 2 = vylepšený */ lv?: number;
   /** porucha: stojí, dokud ji někdo nevyřeší; pd = den, kdy se spraví sama */ po?: string;
   pd?: number;
@@ -957,6 +958,11 @@ export function srovnej(q: any): Save | null {
   s.str ??= [];
   s.dov = { ...(Object.fromEntries(DOVN.map(d => [d, p.dov[d] || 0])) as Record<Dov, number>), ...(s.dov || {}) };
   s.umi ??= [];
+  // Kladivo dřív nemělo na koho být. Kdo si ho tehdy vzal, vybere si na stovce Těžkých zbraní znovu
+  if (s.umi.includes('tezStroj') && !s.stats?.kladivo) {
+    s.umi = s.umi.filter(u => u !== 'tezStroj');
+    (s.volby ||= []).push(['tez', 100]);
+  }
   s.cesty ??= [];
   s.volby ??= [];
   s.cv ??= {};
@@ -1279,6 +1285,8 @@ export function pridejBonus(s: St) {
 const hodBonus = (x: Mod, q: number): [Mod, number] => [x, Math.max(1, Math.round((SIZE[x] || 1) * (1 + q * 0.55) * R.f(0.75, 1.3)))];
 /** Přesně n kusů. mk() počítá náboje po krabičkách, na trhu a v nákladu se počítají po jednom. */
 export const kusy = (i: string, n: number, luck = 0, minQ?: number): St => (ITEMS[i].slot ? mk(i, 1, luck, minQ) : { i, n });
+/** Kolik kusů je n jednotek z mk(): náboje jsou v krabičkách, všechno ostatní po jednom. Do hlášení patří kusy. */
+export const zKrabic = (i: string, n: number) => (ITEMS[i]?.cat === 'naboje' ? n * (ITEMS[i].stack || 1) : n);
 /** Vyrobí věc; u výbavy hodí kostkou kvalitu a bonusy. luck = bonus ke vzácnosti v %. */
 /** Vzácné kusy leží tam, kde je zle: doma jich je třetina, v nejhorších místech dvojnásobek. Proto se vyplatí vyrazit dál. */
 export const vzacnost = (D: number) => clamp(0.3 + (D - 1) * 0.25, 0.3, 2);
@@ -1416,6 +1424,8 @@ export const navic = (c: City, klic: string, padl: boolean) => {
   return p <= 0 || padl ? 0 : Math.min(3, Math.floor(p) + ((hash(klic + c.seed + 'navic') % 1000) / 1000 < p % 1 ? 1 : 0));
 };
 /** Čím se svítí a jak rychle to ubývá: petrolejka vydrží čtyřikrát déle, ale chce benzín. */
+/** Kolik proudu má to, čím si hráč svítí. Věčné baterce nikdy nedojde, ani když se nasadí místo vybité. */
+export const nabiti = () => (S.eq.svetlo?.jm === 'vecna' ? 100 : S.light);
 export const svetloZ = () => (S.eq.svetlo?.i === 'petrolejka' ? { i: 'kanystr', k: 0.055 } : { i: 'baterie', k: 0.22 });
 /** Vymění baterii, nebo dolije lampu. */
 export const dobijSvetlo = () => {

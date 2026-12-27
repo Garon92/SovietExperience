@@ -89,6 +89,7 @@ import {
   navic,
   prehrati,
   svetloZ,
+  nabiti,
   dobijSvetlo
 } from '../core/state';
 import { ITEMS, LOOT, THEME } from '../data/items';
@@ -1345,7 +1346,7 @@ export class Game {
       audio.sfx('heal');
       this.ui.toast('Ošetřili tě. Nic za to nechtějí', 'svicka', 2);
     }
-    if (via === 'vchod' && S.eq.svetlo && S.light > 3 && !S.torch && (h.mine || !h.rules.includes('zhasni'))) {
+    if (via === 'vchod' && S.eq.svetlo && nabiti() > 3 && !S.torch && (h.mine || !h.rules.includes('zhasni'))) {
       S.torch = true;
       audio.sfx('light_on', { vol: 0.4 });
     }
@@ -1797,7 +1798,7 @@ export class Game {
   }
   sight() {
     const n = Math.max(this.night(), storm() * 0.75),
-      T = S.torch && S.light > 0;
+      T = S.torch && nabiti() > 0;
     const slepy = umim.vTme(this) && !T;
     return this.floor
       ? Math.round((slepy ? (povol('hornik') ? 9 : 5) : 14) + mod('light'))
@@ -2036,7 +2037,7 @@ export class Game {
     if (o.rest) S.torch = false;
     if (S.torch) {
       if (S.eq.svetlo?.jm !== 'vecna') S.light = Math.max(0, S.light - min * svetloZ().k);
-      if (S.light <= 0) {
+      if (nabiti() <= 0) {
         const lampa = svetloZ().i === 'kanystr';
         if (dobijSvetlo()) this.ui.toast(lampa ? 'Dolito z kanystru' : 'Nová baterie', 'torch');
         else {
@@ -3526,12 +3527,12 @@ export class Game {
           const k = u.a.look.kind;
           this.view.trail.walk(u, u.px, u.pz, k === 'clovek' || k === 'najemnik' ? 'clovek' : 'zvire', u.k);
         }
-    const T = S.torch && S.light > 0,
+    const T = S.torch && nabiti() > 0,
       fx = Math.sin(me.ry),
       fz = Math.cos(me.ry),
       y = me.y,
       tl = e.torch;
-    tl.intensity = lerp(tl.intensity, T ? (this.floor ? 26 : 24) * (S.light < 12 ? 0.5 + Math.random() * 0.4 : 1) : 0, 0.2);
+    tl.intensity = lerp(tl.intensity, T ? (this.floor ? 26 : 24) * (nabiti() < 12 ? 0.5 + Math.random() * 0.4 : 1) : 0, 0.2);
     // kužel končí u první zdi: baterka nesvítí skrz dům ven ani za zavřené dveře
     let ruka = 0.6;
     if (this.floor && T) {

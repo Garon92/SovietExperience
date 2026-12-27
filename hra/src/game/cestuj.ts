@@ -3,7 +3,7 @@ import { navrat } from './okoli';
 import { zaplatili } from './jizda-vlaku';
 import { denStavby } from './pristav';
 import type { Hra } from './base';
-import { S, City, dayN, stat, clamp, add, mk, it, um, has, kusy } from '../core/state';
+import { S, City, dayN, stat, clamp, add, mk, it, um, has, kusy, zKrabic } from '../core/state';
 import { R } from '../core/rng';
 import { misto, jeMale, kMestu, okoli, casti, jmenoCasti, Male, hlasMista } from '../data/mista';
 import { KRAJ } from '../data/kraje';
@@ -156,7 +156,7 @@ function doma(G: Hra, dni: number, N: string[]) {
     L: string[] = [];
   const get = (i: string, n = 1) => {
     add(S.store, mk(i, n, 10));
-    out.set(i, (out.get(i) || 0) + n);
+    out.set(i, (out.get(i) || 0) + zKrabic(i, n));
   };
   for (let i = 0; i < Math.min(dni, 12); i++) {
     if (c.stations.truhlik) get('brambory', [0, 1, 2, 4][c.stations.truhlik]);

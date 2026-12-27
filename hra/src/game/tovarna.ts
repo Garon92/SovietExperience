@@ -376,7 +376,12 @@ export function nastavPodle(G: Game, m: Mach, s: MSab, moduly = true): boolean {
   m.dor = s.dor;
   m.kdy = opisR(s.kdy);
   m.pt = s.pt;
-  if (moduly && s.pr) m.pr = { ...m.pr, ...vezmiPr(G, m, s.pr) };
+  if (moduly && s.pr) {
+    // stejně jako při ruční přestavbě: celý stroj je s plátem zase celý, poškozený se tím nespraví
+    const plny = m.hp >= Y.hpMax(m);
+    m.pr = { ...m.pr, ...vezmiPr(G, m, s.pr) };
+    if (plny) m.hp = Y.hpMax(m);
+  }
   if (moduly)
     for (const i of s.mo || [])
       if ((m.mo?.length || 0) < mistaM(m) && (m.mo || []).filter(x => x === i).length < s.mo!.filter(x => x === i).length && (G as Dv).count(i) > 0) {
@@ -541,6 +546,20 @@ export function cenaSablony(G: Game, s: Sablona, lepsi = false): N {
   if (s.t?.length) p(cenaStroje('potrubi'), s.t.length);
   return [...o].filter(q => q[1]).sort((a, b) => b[1] - a[1]) as N;
 }
+/** Co ze šablony na tomhle místě opravdu přibude: trubka, která tu už leží, ani rypadlo bez haldy se neplatí. */
+export function naMiste(G: Game, s: Sablona, x: number, z: number, pryc?: (x: number, z: number) => boolean): Sablona {
+  const Y = G.yard,
+    byla = new Set<number>();
+  return {
+    ...s,
+    m: s.m.filter(m => !Y.why(m.k as Stavba, x + m.x, z + m.z, m.r, undefined, pryc)),
+    t: (s.t || []).filter(([a, b]) => {
+      const k = (z + b) * 1000 + x + a;
+      return !Y.y.tr?.includes(k) && !byla.has(k) && !!byla.add(k);
+    })
+  };
+}
+const prazdna = (s: Sablona) => !s.m.length && !s.b.length && !s.t?.length;
 /** Co šabloně na tomhle místě vadí; '' = nic. Rypadlo bez haldy se prostě vynechá. */
 export function sablonaJde(
   G: Game,
@@ -569,6 +588,7 @@ export function sablonaJde(
     if (w) vadi ||= w;
   }
   // jednotlivě by průchod nechaly, dohromady ho zavřou
+  if (!vadi && !prazdna(s) && prazdna(naMiste(G, s, x, z, pryc))) vadi = bez ? 'Tady z toho nejde postavit nic' : 'Tohle už tu stojí';
   vadi ||= Y.zavre(s.m.filter(m => STAVBY[m.k as Stavba]!.solid && !ZABRANY.has(m.k)).flatMap(m => Y.cells({ ...m, x: x + m.x, z: z + m.z })));
   return { vadi, bez };
 }
@@ -581,21 +601,19 @@ export const receptTady = (R: Rec[], m: { rec: number; co?: string }) => {
 export function postavSablonu(G: Game, s: Sablona, x: number, z: number, tise = false): boolean {
   if (sablonaJde(G, s, x, z).vadi) return false;
   const Y = G.yard,
-    M = s.m.filter(m => !Y.why(m.k as Stavba, x + m.x, z + m.z, m.r)),
-    drahe = cenaSablony(G, { ...s, m: M }, true),
+    nove = naMiste(G, s, x, z),
+    M = nove.m,
+    drahe = cenaSablony(G, nove, true),
     // vylepšení se zaplatí, jen když je z čeho; jinak stojí nové stroje
     lep = (G as Dv).can(drahe),
-    c = lep ? drahe : cenaSablony(G, { ...s, m: M });
+    c = lep ? drahe : cenaSablony(G, nove);
   if (!(G as Dv).can(c)) return false;
   (G as Dv).pay(c);
   for (const b of s.b) {
     const l = pasTed(b.l);
     Y.y.b.push({ x: x + b.x, z: z + b.z, d: b.d, its: [], ...(b.x2 && { x2: 1 as const }), ...(l && { l }), ...(b.u && { u: b.u }) });
   }
-  for (const [a, b] of s.t || []) {
-    const k = (z + b) * 1000 + x + a;
-    if (!(Y.y.tr ||= []).includes(k)) Y.y.tr.push(k);
-  }
+  for (const [a, b] of nove.t || []) (Y.y.tr ||= []).push((z + b) * 1000 + x + a);
   for (const m of M) {
     const L = Y.recs({ k: m.k, x: x + m.x, z: z + m.z, r: m.r }),
       mo: string[] = [];

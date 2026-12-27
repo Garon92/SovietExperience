@@ -7,7 +7,7 @@ import { maKout } from './pamet';
 import { zabavaZdi } from './pohlednice';
 import type { Hra } from './base';
 import { naladaV } from './vliv';
-import { S, Crew, Clovek, St, mk, add, take, spend, has, it, jeZam, clamp, dayN, maxHp, cityS, temp, um, povol, maJm } from '../core/state';
+import { S, Crew, Clovek, St, mk, zKrabic, add, take, spend, has, it, jeZam, clamp, dayN, maxHp, cityS, temp, um, povol, maJm } from '../core/state';
 import { R } from '../core/rng';
 import { RYS } from '../data/lide';
 import { DOVCS, Dov } from '../data/postava';
@@ -40,11 +40,12 @@ export const PRACED: Record<string, Dov> = {
 };
 /** Co doma dělá sám od sebe: to, co mu jde nejlíp. Nikdo mu práci nepřiděluje. */
 export const naCo = (dov: Partial<Record<Dov, number>> = {}, krome?: Dov) => {
-  const nej = Object.entries(dov)
-    .filter(([d]) => d !== krome)
-    .sort((a, b) => b[1]! - a[1]!)[0]?.[0];
-  return Object.entries(PRACED).find(([k, d]) => d === nej && k !== 'vari')?.[0] || 'hleda';
+  // nejlepší z toho, na co doma práce je: řidič, který umí i střílet, hlídá, a nechodí hledat naslepo
+  const P = Object.entries(PRACED).filter(([k, d]) => k !== 'vari' && d !== krome);
+  return P.reduce((a, b) => ((dov[b[1]] || 0) > (dov[a[1]] || 0) ? b : a), ['hleda', PRACED.hleda])[0];
 };
+/** Kdo na dvoře opravdu hlídá: zraněný, zajatý ani ten na výpravě to není. */
+export const hlidkuji = (c: { crew: Crew[] }) => c.crew.filter(q => q.job === 'hlida' && platny(q) > 0);
 /** Z člověka parťák. Paměť, povaha i přání jdou s ním. */
 export function novyCrew(c: Clovek, lvl = c.lvl): Crew {
   return {
@@ -124,10 +125,11 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
   for (const q of lidi) {
     const k = platny(q),
       ch = maRys(q, 'chytry') || povol('ucitel') ? 2 : 1;
+    // učí se ten, kdo pracuje. Zajatý a zraněný ne, a kdo je na výpravě, má zkušenosti z ní
+    if (!k) continue;
     roste(G, [q], Math.round(9 + 4 * k));
     const d = PRACED[q.job];
     if (d && q.dov) q.dov[d] = Math.min(100, (q.dov[d] || 0) + 0.7 * ch * (1 - (q.dov[d] || 0) / 110));
-    if (!k) continue;
     if (q.job === 'hleda') {
       const n = Math.round(R.f(0.6, 1.7) * (1 + k));
       for (let i = 0; i < n; i++) get(zHledani());
@@ -266,7 +268,7 @@ function denBezTebe(G: Hra, c: ReturnType<typeof cityS>) {
     N: string[] = [],
     get = (i: string, n = 1) => {
       add(S.store, mk(i, n, 10));
-      B.co[i] = (B.co[i] || 0) + n;
+      B.co[i] = (B.co[i] || 0) + zKrabic(i, n);
     };
   B.dni++;
   // pravidla domova čtou město a sklad, ve kterém hráč zrovna je: na chvilku je to tohle

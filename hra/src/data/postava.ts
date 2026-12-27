@@ -49,7 +49,7 @@ export const SCHOP: Schop[] = [
     ['Zed', 'Bourák', 'brick', 'Probouráš příčku mezi pokoji.'],
     ['Znovu', 'V ráži', 'bolt', 'Kdo před tebou padne, vrátí ti až 4 akce. Jednou za kolo.'],
     ['Strach', 'Jdou z cesty', 'skull', 'Slabí se schovají, než vejdeš.'],
-    ['Stroj', 'Kladivo na stroje', 'gears', 'Kulomet, auto i pancíř rozbiješ na jednu ránu.']
+    ['Stroj', 'Kladivo na pancíře', 'gears', 'První rána zblízka rozbije soupeři pancíř. Dalším už nepřekáží.']
   ]),
   ...A('str', [
     ['Prvni', 'První rána', 'target', 'První výstřel z krytu nemine.'],
@@ -66,7 +66,7 @@ export const SCHOP: Schop[] = [
     ['Stin', 'Splyneš se zdí', 'eye', 'Uvidí tě o třetinu později.', {}],
     ['Omrac', 'Uspávanka', 'fist', 'Zezadu omráčíš vždycky, i bez plížení.'],
     ['Kapsa', 'Dlouhé prsty', 'hand', 'Obereš i toho, kdo nespí.'],
-    ['Klid', 'Jako doma', 'home', 'Dům od tebe neztrácí klid.'],
+    ['Klid', 'Jako doma', 'home', 'Dům kvůli tobě ztrácí o 85 % míň klidu.'],
     ['Past', 'Pastičkář', 'trap', 'Pasti kladeš i rušíš za chůze.'],
     ['Kradez', 'Nikdo nic neviděl', 'mask', 'Krádeže si nikdo nevšimne.'],
     ['Zmiz', 'Zmizet', 'flee', 'Z boje se vytratíš, kdy chceš.']
