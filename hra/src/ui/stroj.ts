@@ -210,6 +210,11 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
   const kruh = () => G.yv.showKruh(DOSAHY[m.k] ? [cx, cz0, dosah(m)] : null);
   kruh();
   const vyb = new Vyber('data-m="fi:');
+  /** Co jde vydávat: napřed co ve skladu je, za tím co dvorem prochází a zrovna došlo. */
+  const naVydej = () => {
+    const L = ORDER.filter(i => i === m.f || (!ITEMS[i].slot && (skl(i) > 0 || ((Y.y.made[i] || 0) > 0 && !TEKUTE.includes(i)))));
+    return [...L.filter(i => skl(i) > 0), ...L.filter(i => skl(i) <= 0)];
+  };
   const vyhybka = () => {
       if (!maVyz('trideni'))
         return `<button class="bt" style="width:100%;margin-bottom:7px" data-m="vyz:trideni">${ic('zamek')}Třídění: výzkum</button>`;
@@ -398,8 +403,9 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       naruc() +
       (m.k === 'vydej'
         ? vyb.html(
-            ORDER.filter(i => (!ITEMS[i].slot && has(S.store, i) > 0) || i === m.f),
-            i => `<button class="it s ${m.f === i ? 'sel' : ''}" data-m="f:${i}" ${T(it(i).cs)}>${im(i)}<span class="n">${skl(i)}</span></button>`
+            naVydej(),
+            i =>
+              `<button class="it s ${m.f === i ? 'sel' : ''} ${skl(i) ? '' : 'dos'}" data-m="f:${i}" ${T(it(i).cs, skl(i) ? '' : 'Ve skladu došlo. Výdej počká, až přibude.')}>${im(i)}<span class="n">${skl(i)}</span></button>`
           )
         : '') +
       (m.k === 'sklad'
