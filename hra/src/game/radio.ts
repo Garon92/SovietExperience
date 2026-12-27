@@ -39,9 +39,13 @@ export interface Chteji {
 export function chteji(h: HlasS, auto?: Auto | null): Chteji[] {
   const v = vel(h.id);
   if (!v?.chce || !h.st || !presne(h)) return [];
+  return coMam(v.chce, auto);
+}
+/** Kolik z toho hráč poveze a kolik mu leží doma. */
+export function coMam(L: [string, number][], auto?: Auto | null): Chteji[] {
   const A = auto === undefined ? autaTu() : auto ? [auto] : [],
     doma = S.city === S.dom || kamy().includes('sklad') ? S.store : S.cities[S.dom || '']?.sklad || [];
-  return v.chce.map(([i, n]) => ({ i, n, ma: volne(S.inv, i) + A.reduce((a, q) => a + volne(q.nak, i), 0), sklad: volne(doma, i) }));
+  return L.map(([i, n]) => ({ i, n, ma: volne(S.inv, i) + A.reduce((a, q) => a + volne(q.nak, i), 0), sklad: volne(doma, i) }));
 }
 /** Dá se teď něco z toho vzít ze skladu? */
 export const jdeVzit = (L: Chteji[]) => kamy().includes('sklad') && L.some(q => q.ma < q.n && volne(S.store, q.i) > 0);

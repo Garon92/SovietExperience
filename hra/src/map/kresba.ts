@@ -660,6 +660,11 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
             const p = bod(m);
             zeton(x, 'train', v.X(p[0]) + 17, v.Y(p[1]) - 14, 11, ZAR);
           }
+        // vrak, který hráč našel a jde spravit
+        for (const m of new Set(D.vrakyJinde().map(a => a.kde))) {
+          const p = bod(m);
+          zeton(x, 'wrench', v.X(p[0]) + 17, v.Y(p[1]) - 14, 11, '#d8a36a');
+        }
         for (const q of zijeProblem()) {
           const p = bod(q.m);
           zeton(x, 'threat', v.X(p[0]) - 17, v.Y(p[1]) - 14 - 2.5 * Math.abs(Math.sin(v.now / 380)), 11, ZLE);

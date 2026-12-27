@@ -160,7 +160,9 @@ export function garaz(ui: Ui, kdo?: string) {
       const L = D.cenaVraku(a),
         tahne = O.autaTu().find(x => x.id === a.vlek),
         muze = utahnou();
-      return `<div class="aft">${autoIm(a.t, true)}</div><h3>${A.cs}, vrak</h3><p>${A.t}</p>${fakta(a.t, a.st, a.up)}${dily(L)}
+      // kdo ho jednou viděl, najde ho i na mapě
+      a.vi = 1;
+      return `<div class="aft">${autoIm(a.t, true)}</div><h3>${A.cs}, vrak</h3><p>${A.t}</p>${fakta(a.t, a.st, a.up)}${dily(L)}${staci(L) || maDomov(G.c) ? '' : `<p>Najdeš ho na mapě: klikni na ${misto(S.city)!.cs} a uvidíš, co vzít.</p>`}
       <div class="bts"><button class="bt" data-vrak ${staci(L) ? '' : 'disabled'} ${T('Opravit vrak', staci(L) ? 'Zabere šest hodin. Lepší mechanik ho spraví líp.' : 'Chybí díly. Které, je vidět nahoře.', [['bude mít', Math.round(clamp(46 + S.dov.mec * 0.4, 46, 92)) + ' %']])}>${ic('wrench')}Opravit</button>${
         A.kudy !== 'silnice'
           ? ''

@@ -237,7 +237,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false) {
     return L.map(q => {
       const t = S.t + q.za,
         z = Math.floor(t / 1440) - Math.floor(S.t / 1440);
-      return `<div class="${q.stoji ? 'ted' : ''} ${q.nakl ? 'nakl' : ''}"><b>${q.stoji ? 'stojí' : cas(t)}</b><span>${misto(q.z)!.cs}</span><small>${q.stoji ? `odjede ${cas(S.t + q.stoji)}` : ['', 'zítra, ', 'pozítří, '][Math.min(z, 2)] + (q.nakl ? 'nákladní' : 'osobní')}</small></div>`;
+      return `<div class="${q.stoji ? 'ted' : ''} ${q.nakl ? 'nakl' : ''}"><b>${q.stoji ? 'stojí' : cas(t)}</b><span>${misto(q.z)!.cs}</span><small>${q.stoji ? `odjede ${cas(uNastupiste() ? Math.max(S.t, uNastupiste()!.odj) : S.t + q.stoji)}` : ['', 'zítra, ', 'pozítří, '][Math.min(z, 2)] + (q.nakl ? 'nákladní' : 'osobní')}</small></div>`;
     }).join('');
   };
   const kolej = () => {
@@ -252,6 +252,12 @@ export function nadraziOkno(ui: Ui, nastoupit = false) {
             ['uveze', O.beden(O.kapacita(a))],
             ['za den', AUT[a.t].km + ' km']
           ])}>${autoIm(a.t, !!a.vrak)}<b>${O.autoJm(a)}</b><small>${a.vrak ? 'vrak, jde spravit' : a.nak.length ? 'naloženo ' + O.beden(O.naplneno(a.nak)) : `stav ${Math.round(a.st)} %`}</small></button>`
+      )
+      .join('')}${D.vrakyJinde()
+      .filter(a => poKoleji(a.t))
+      .map(
+        a =>
+          `<button class="voz" data-jinde="${a.kde}" ${T(O.autoJm(a), 'Ukáže na mapě, kde stojí a co vzít na opravu.')}>${autoIm(a.t, true)}<b>${O.autoJm(a)}</b><small>vrak, ${misto(a.kde)!.cs}</small></button>`
       )
       .join(
         ''
@@ -295,6 +301,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false) {
       const a = D.cim(sel).find(a => a?.id === x) || null;
       return void ui.vyjed(D.planCesty(G as any, sel, a));
     }
+    if ((x = d('jinde'))) return void ui.map('zeme', x);
     if ((x = d('voz'))) {
       ui.auta(x);
       return ui.zpatky('Nádraží', () => nadraziOkno(ui));

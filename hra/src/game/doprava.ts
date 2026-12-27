@@ -822,6 +822,9 @@ export function prodejAuto(a: Auto): boolean {
 /** Vrak: co k opravě chybí. S lanem si ho odtáhneš, doma stačí půlka dílů. */
 /** Bydlím v tom městě? Tam mám dílnu a nářadí po ruce. */
 const bydlim = (id: string) => (S.cities[id]?.base.b ?? -1) >= 0;
+/** Vraky, o kterých hráč ví a nejsou tady: všechny z kolejí a z ostatních ty, na které se podíval. */
+export const vrakyJinde = (kde?: string): Auto[] =>
+  ((S.auta || []) as Auto[]).filter(a => a.vrak && !a.trasa && a.kde !== S.city && (!kde || a.kde === kde) && (a.vi || AUT[a.t].kudy === 'koleje'));
 export function cenaVraku(a: Auto): [string, number][] {
   const k = (um('mecLevne') ? 0.5 : 1) * (um('rizVlek') && bydlim(a.kde) ? 0.6 : 1);
   return (a.dil || AUT[a.t].vrak || ([['soucastky', dilny[a.t]]] as [string, number][])).map(([i, n]) => [i, Math.max(1, Math.ceil(n * k))]);

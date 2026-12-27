@@ -11,6 +11,7 @@ import { jeNapeti } from '../game/neklid';
 import { lideDoma, domyTab, osadaTab } from './obyvatele';
 import { domuPak } from '../game/misto';
 import { pis, volby } from '../core/volby';
+import { smena } from '../game/obchod';
 import { jedlici, proLidi } from '../game/domov';
 import { LOZ_CS } from '../data/vyroba';
 import { novinyHtml } from './noviny';
@@ -535,12 +536,22 @@ export class Panels {
     this.zpatky('K rozhovoru', () => !n.gone && !n.left && G.units.includes(u) && this.talk(u));
     let msg = n.trait === 'lakomy' ? 'Zadarmo nic.' : 'Tak co máš?',
       tries = 0;
+    /** Rozdíl v rublech: kladný platí hráč, záporný ten druhý. Dopočítá se sám, dokud se tu rublům věří. */
+    const berou = !smena();
+    let rub = 0;
+    const doplat = () => {
+      rub = 0;
+      if (!berou || volby.rub === 0 || !(my.size + his.size)) return;
+      const a = v(my, true),
+        b = v(his, false) * thr();
+      rub = a < b ? Math.min(Math.ceil(b - a), Math.floor(S.rub)) : -Math.min(Math.floor((a - b) / thr()), Math.floor(n.rub || 0));
+    };
     const v = (m: Map<St, number>, mine: boolean) => [...m].reduce((a, [s, c]) => a + worth(n, { ...s, n: c }, mine), 0),
       thr = () => (({ lakomy: 1.12, poctivy: 1, zoufaly: 0.82, lhar: 1, blazen: 0.95, drsny: 1.06, hodny: 0.9 }) as any)[n.trait] + n.thr,
       ok = () => {
-        const a = v(my, true),
-          b = v(his, false);
-        return b > 0 ? a >= b * thr() : a > 0;
+        const a = v(my, true) + Math.max(0, rub),
+          b = v(his, false) + Math.max(0, -rub);
+        return b > 0 ? a >= b * thr() - 0.01 : a > 0;
       };
     let A: St[] = [],
       B: St[] = [];
@@ -560,11 +571,17 @@ export class Panels {
           .filter(x => x[1])
           .map(([s, c]) => itm({ ...s, n: c }, side + L.indexOf(s), 's'))
           .join('');
+    const mince = (r: number) => (r > 0 ? `<div class="mnc" data-tip="Rubly|Dorovnají váhu. Počítají se samy.">${ic('coin')}${r}</div>` : ''),
+      rubly = () =>
+        berou
+          ? `<button class="bt ${volby.rub === 0 ? '' : 'on'}" data-d="rub" style="width:100%" data-tip="Platit rubly|Rozdíl se doplatí v rublech, tvých nebo jeho. Dalším klikem se mění jen věc za věc.|máš=${Math.floor(S.rub)} ₽;${n.f ? 'ona má' : 'on má'}=${Math.floor(n.rub || 0)} ₽">${ic('coin')}Rubly ${volby.rub === 0 ? 'ne' : 'ano'}</button>`
+          : `<div class="kpr" style="margin:0" data-tip="Věc za věc|Rubly tu nikdo nevezme, dokud město nesvítí. Rozsviť ho a budou platit.">${ic('coin')} rubly tu neberou</div>`;
     const draw = () => {
       A = S.inv.slice().sort((a, b) => cOrd(a) - cOrd(b));
       B = n.goods;
-      const a = v(my, true),
-        b = v(his, false) * thr(),
+      doplat();
+      const a = v(my, true) + Math.max(0, rub),
+        b = (v(his, false) + Math.max(0, -rub)) * thr(),
         d = clamp((a - b) / Math.max(18, a, b), -1, 1) * 17,
         Y = Math.sin((d * Math.PI) / 180) * 88,
         good = ok(),
@@ -579,7 +596,7 @@ export class Panels {
             `<g style="transform:translate(${x}px,${40 + y}px);transition:transform .45s cubic-bezier(.3,1.6,.5,1)"><path d="M0 0L-26 42M0 0L26 42" fill="none"/><path d="M-32 42h64q-6 15-32 15t-32-15z"/>${c ? '<circle cx="0" cy="36" r="8" fill="#7a5a24"/>' : ''}</g>`
         )
         .join('')}</g><path d="M125 12l-6 -9h12z" fill="${good ? '#9fd05a' : '#d8542e'}"/></svg>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%"><div class="pan">${pan(A, my, 'x')}</div><div class="pan">${pan(B, his, 'y')}</div></div><button class="bt ${good ? 'g' : 'r'}" data-d="ok" style="width:100%" ${my.size || his.size ? '' : 'disabled'}>${ic('hand')}${good ? 'Plácnout si' : 'Nabídnout'}</button><button class="bt" data-d="dorovnat" style="width:100%" ${his.size && !good && volne().length ? '' : 'disabled'} data-tip="Dorovnat|Přidá z batohu cennosti a materiál, dokud to nebude stačit. Zamčené věci nechá být.">${ic('scales')}Dorovnat</button><button class="bt" data-d="hagg" style="width:100%" ${his.size && !good ? '' : 'disabled'}>${ic('conv')}Smlouvat ${pct(p)}</button><div class="kpr" style="margin:0">klik: jeden kus<br>Shift + klik: všechny</div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%"><div class="pan">${pan(A, my, 'x')}${mince(rub)}</div><div class="pan">${pan(B, his, 'y')}${mince(-rub)}</div></div><button class="bt ${good ? 'g' : 'r'}" data-d="ok" style="width:100%" ${my.size || his.size ? '' : 'disabled'}>${ic('hand')}${good ? 'Plácnout si' : 'Nabídnout'}</button><button class="bt" data-d="dorovnat" style="width:100%" ${his.size && !good && volne().length ? '' : 'disabled'} data-tip="Dorovnat|Přidá z batohu cennosti a materiál, dokud to nebude stačit. Zamčené věci nechá být.">${ic('scales')}Dorovnat</button>${rubly()}<button class="bt" data-d="hagg" style="width:100%" ${his.size && (!good || rub > 0) ? '' : 'disabled'}>${ic('conv')}Smlouvat ${pct(p)}</button><div class="kpr" style="margin:0">klik: jeden kus<br>Shift + klik: všechny</div></div>
       <div class="col pp"><h3><span>${jmeno(n)}</span>${n.known ? `<span>${TRAIT[n.trait][0]}</span>` : ''}</h3><div class="gr scr">${list(B, his, 'b')}</div></div>`;
       (e as any)._p = p;
       // Pravá cena: kolik za kus dá zrovna tenhle člověk
@@ -637,6 +654,12 @@ export class Panels {
       }
       const d = t.closest('[data-d]') as HTMLButtonElement;
       if (!d || d.disabled) return;
+      if (d.dataset.d === 'rub') {
+        volby.rub = volby.rub === 0 ? 1 : 0;
+        pis();
+        audio.sfx('mince', { vol: 0.5 });
+        return draw();
+      }
       if (d.dataset.d === 'dorovnat') {
         for (const s of volne()) {
           while (!ok() && (my.get(s) || 0) < s.n) my.set(s, (my.get(s) || 0) + 1);
@@ -653,7 +676,7 @@ export class Panels {
           n.mood -= 0.3;
           return draw();
         }
-        const gift = !his.size,
+        const gift = !his.size && rub >= 0,
           cheat = n.trait === 'lhar' && his.size && R.ch(0.22);
         let bad = '';
         for (const [s, c] of my) {
@@ -668,6 +691,9 @@ export class Panels {
             add(S.inv, mk('noviny', 1));
           } else add(S.inv, y);
         }
+        S.rub -= rub;
+        n.rub = (n.rub || 0) + rub;
+        if (rub) audio.sfx('mince');
         my.clear();
         his.clear();
         n.thr = Math.max(-0.2, n.thr - 0.02);

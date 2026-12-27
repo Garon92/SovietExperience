@@ -211,6 +211,7 @@ export interface Auto {
   jm?: string;
   trasa?: string;
   /** ještě nejede */ vrak?: 1;
+  /** vrak, který si hráč prohlédl: ukazuje se na mapě */ vi?: 1;
   /** visí na laně za tímhle autem */ vlek?: string;
   /** nemá papíry: vykoupí ho jen na šrot */ bp?: 1;
   /** staví se doma od kostry: co ještě chce, než pojede */ dil?: [string, number][];

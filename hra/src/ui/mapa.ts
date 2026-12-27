@@ -35,7 +35,7 @@ import { zna } from '../game/cestuj';
 import { procSem } from '../game/stehovani';
 import { SLOVA, vybavaTam } from '../game/sila';
 import { cilH, dnyH, hl, kruh, sig, slovoH, slovoTam, souperZa, vel } from '../game/hlasy';
-import { chteji, jdeVzit, prijimac, vezmiSebou } from '../game/radio';
+import { chteji, coMam, jdeVzit, prijimac, vezmiSebou } from '../game/radio';
 import { vlnaD } from '../game/uhlasu';
 import { hodiny, slunce } from '../game/nebe';
 import { vyjed } from './cesta';
@@ -349,6 +349,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       new Set([
         ...cenovky(k).map(c => c.m),
         ...cile(),
+        ...D.vrakyJinde().map(a => a.kde),
         ...zijeProblem().map(q => q.m),
         ...S.moc.st.map(q => q.m),
         ...(S.ukoly || []).filter(u => u.hl).map(u => u.mesto),
@@ -455,6 +456,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ['dobrá výbava', vybavaTam(id).cs, vybavaTam(id).k],
         ['cesta', jak(c.den)],
         ...(stojiTu(id) ? [['stojí tu', stojiTu(id), 1] as [string, string, number]] : []),
+        ...D.vrakyJinde(id).map(a => ['vrak', AUT[a.t].cs] as [string, string]),
         ...(S.ukoly || [])
           .filter(u => u.hl && u.mesto === id)
           .map(u => ['slib', u.cs[0].toLowerCase() + u.cs.slice(1), 1] as [string, string, number]),
@@ -748,6 +750,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       // četu jde poslat jen odtud, kde je koho poslat
       hlas = hl().L.find(q => q.st && !kruh(q) && cilH(q) === id),
       ch = hlas ? chteji(hlas, c.auto || null) : [],
+      vrk = D.vrakyJinde(id).map(a => ({ a, L: coMam(D.cenaVraku(a), c.auto || null) })),
       ceta = c.chybi && !naPraci(c.chybi) && cetaLidi(...c.chybi) ? D.cenaUseku(...c.chybi) : null;
     card = el(
       `<div class="cesp pl"><button class="ib zv" ${T('Zavřít', '', [], 'Esc')}>${ic('x')}</button><h3>${ic(jeMale(id) ? DRUH[(m as Male).typ].ic : KRAJ[m.kraj].ic)}${m.cs}</h3>
@@ -855,6 +858,16 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
             }</div>`
           : ''
       }
+      ${vrk
+        .map(
+          ({ a, L }, i) =>
+            `<div class="kol cht"><em style="display:flex;align-items:center;gap:6px;width:100%" ${T('Vrak', 'Tyhle díly ho spraví. Vezmi je s sebou, oprava je na místě.')}>${ic('wrench')} ${AUT[a.t].cs}, vrak</em>${chtejiHtml(L, false, 'Na opravu')}${
+              jdeVzit(L)
+                ? `<button class="tb" data-dily="${i}" ${T('Vzít s sebou', 'Co chybí, vezme se ze skladu do auta nebo do batohu.')}>${ic('sklad')}Vzít ze skladu</button>`
+                : ''
+            }</div>`
+        )
+        .join('')}
       <div class="bts"><button class="bt g ${ok ? poprve() : ''}" data-jed ${ok ? '' : 'disabled'} ${nal?.ne ? T('Vlak je plný', nal.ne + '.') : ''}>${ic(c.ic)}Vyrazit</button>${
         O.mamRadio() && !naVlaku() && !jeMale(id) && O.znama(id, 'uhli')
           ? `<button class="bt" data-rad ${T('Obchod po rádiu', 'Zboží přijde s karavanou.', [
@@ -905,8 +918,9 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         else G.save();
         return pick(id);
       }
-      if (t.closest('[data-vzit]')) {
-        const n = vezmiSebou(ch, c.auto);
+      const dl = t.closest('[data-dily]') as HTMLElement | null;
+      if (dl || t.closest('[data-vzit]')) {
+        const n = vezmiSebou(dl ? vrk[+dl.dataset.dily!].L : ch, c.auto);
         audio.sfx(n ? 'loot' : 'locked', { vol: 0.6 });
         if (!n) ui.toast('Batoh je plný, víc neuneseš', 'weight', -1);
         else G.save();
