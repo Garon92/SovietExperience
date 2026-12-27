@@ -1,6 +1,6 @@
 // Výpravy: parta vyrazí bez hráče, za den dva se vrátí s nákladem, zprávou, nebo s obvazem na hlavě.
 import type { Hra } from './base';
-import { S, Crew, City, add, mk, um, cesta, dayN, stat, clamp, it, take } from '../core/state';
+import { S, Crew, City, add, mk, um, cesta, dayN, stat, clamp, it, take, cityS } from '../core/state';
 import { maRys } from './lide';
 import { ITEMS } from '../data/items';
 import { misto } from '../data/mista';
@@ -15,7 +15,7 @@ export interface Vyprava {
   id: string;
   typ: TypV;
   /** kdo šel */ kdo: string[];
-  /** odkud a kam se vrátí */ m: string;
+  /** kde hledají. Vracejí se domů, i když se mezitím domov přestěhoval */ m: string;
   /** den návratu */ do: number;
 }
 export type TypV = 'sber' | 'lov' | 'pruzkum' | 'karty';
@@ -75,7 +75,10 @@ export function vysli(G: Hra, t: TypV, L: Crew[]): string {
     take(S.store, s, k);
     if ((n -= k) <= 0) break;
   }
-  const v: Vyprava = { id: 'v' + Math.floor(S.t), typ: t, kdo: L.map(q => q.id), m: S.city, do: dayN() + VYPRAVY[t].dni };
+  // dvě výpravy vyslané ve stejné minutě se nesmí splést
+  let id = 'v' + Math.floor(S.t);
+  while (vypravy().some(x => x.id === id)) id += 'b';
+  const v: Vyprava = { id, typ: t, kdo: L.map(q => q.id), m: S.city, do: dayN() + VYPRAVY[t].dni };
   for (const q of L) q.vyp = v.id;
   vypravy().push(v);
   stat('vyprav');
@@ -83,17 +86,26 @@ export function vysli(G: Hra, t: TypV, L: Crew[]): string {
   G.save();
   return '';
 }
+const vsichni = () => [...S.parta, ...Object.values(S.cities).flatMap(c => c.crew)];
+/** Kdo z výpravy ještě žije, ať je teď doma kdekoliv. */
+const clenove = (v: Vyprava) => vsichni().filter(q => q.vyp === v.id && v.kdo.includes(q.id));
+/** Kdo je zapsaný na výpravě, která už neexistuje, ten je doma: jinak by nesměl pracovat ani jít s hráčem. */
+export function srovnejVypravy() {
+  for (const q of vsichni()) if (/^v\d/.test(q.vyp || '') && !vypravy().some(v => v.id === q.vyp && v.kdo.includes(q.id))) delete q.vyp;
+}
 /** Ráno: kdo má dneska dojít, dojde. */
 export function denVyprav(G: Hra, N: string[]) {
   for (const v of [...vypravy()]) {
     if (v.do > dayN()) continue;
     S.vypravy = vypravy().filter(x => x !== v);
-    const c = S.cities[v.m],
-      L = (c?.crew || []).filter(q => v.kdo.includes(q.id));
-    if (!c || !L.length) continue;
+    const L = clenove(v),
+      // domů je tam, kde teď bydlí
+      kam = Object.values(S.cities).find(x => x.crew.some(q => L.includes(q))) || cityS(),
+      c = S.cities[v.m] || kam;
+    if (!L.length) continue;
     for (const q of L) delete q.vyp;
     const V = VYPRAVY[v.typ],
-      sk = c.id === S.city ? S.store : (c.sklad ||= []),
+      sk = kam.id === S.city ? S.store : (kam.sklad ||= []),
       um0 = Math.max(...L.map(q => q.dov?.[V.dov] || 0)),
       zle = R() * 100 < nebezpeci(c, v.typ, L),
       k = (zle ? 0.35 : 1) * (1 + um0 / 90) * (0.6 + L.length * 0.55) * (1 + c.danger * 0.08),
@@ -131,4 +143,5 @@ export function denVyprav(G: Hra, N: string[]) {
     roste(G as any, L, 18 + V.dni * 10);
     zapis('map', `Výprava: ${V.cs.toLowerCase()}, ${jm}`);
   }
+  srovnejVypravy();
 }

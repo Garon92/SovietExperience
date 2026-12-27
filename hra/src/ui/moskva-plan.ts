@@ -3,7 +3,7 @@ import type { Ui } from './ui';
 import type { Hra } from '../game/base';
 import { el, ic, im } from './kit';
 import { T } from './rozhovor';
-import { S, add, dayN, it, mk, stat, volne, zaplat } from '../core/state';
+import { S, add, dayN, it, kusy, mk, stat, volne, zaplat } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { SPD } from '../game/units';
 import { audio } from '../audio/audio';
@@ -175,7 +175,7 @@ export function koupM(G: Hra, i: string, n: number, c: number, max: number): boo
   if (pet() < c || zbyvaM('k' + i, max) <= 0) return false;
   dejPet(G, -c, true);
   odepisM('k' + i);
-  const s = mk(i, n);
+  const s = kusy(i, n);
   add(S.inv, s);
   return true;
 }

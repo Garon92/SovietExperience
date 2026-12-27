@@ -732,6 +732,9 @@ async function start(t: HTMLElement, neu: boolean) {
     G.load(neu);
     // zavřelo se to uprostřed stěhování: co bylo na cestě, se vyloží teď
     steh.dolozSteh(G);
+    // co po sobě nechaly chyby starších verzí
+    MOC.srovnejPany(G);
+    VYPR.srovnejVypravy();
     uvod = zacniUvod(G);
     const off = neu ? [] : G.offline();
     G.mode = 'volno';

@@ -51,6 +51,7 @@ import { ZB, BEDNA } from '../data/zbozi';
 import { hash, rng, R } from '../core/rng';
 import { svaz, poRuce, zapisCeny, znamPult } from './obchod';
 import { zPoRuky, poKolejich, opraveno, trate, klicTrati, useky } from './doprava';
+import { hotovyUsek } from './koleje';
 import { kmBetween } from '../map/worldmap';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
@@ -162,6 +163,7 @@ export interface Rozsv {
   traf: { ma: number; chce: number };
   /** proud: kolik je ho k mání a kolik je potřeba, z čeho se skládá */ kw: { ma: number; chce: number; z: [string, number][] };
   /** pán kraje sedí v tomhle městě */ pan: boolean;
+  /** jen Moskva: kolik věží svítí */ veze?: { ma: number; chce: number };
   /** odkud by mohlo vést vedení a co stojí */ ved?: { od: string; km: number; co: N; hotovo: boolean; ma: number };
   jde: boolean;
 }
@@ -210,6 +212,9 @@ export function rozsv(G: Hra, id: string): Rozsv {
     ma += doma.ma - doma.chce;
   }
   const p = jeHlavni(id) && !pan(kr);
+  // Moskva nemá jeden vypínač: každá čtvrť se rozsvítí ze své věže a proud odjinud na tom nic nemění
+  if (obecM(id) === 'moskva')
+    return { traf, kw: { ma, chce, z }, pan: false, veze: { ma: Object.keys(S.mos?.maj || {}).length, chce: 7 }, jde: false };
   return { traf, kw: { ma, chce, z }, pan: p, ved, jde: !sviti(id) && traf.ma >= traf.chce && ma >= chce && !p };
 }
 /** Kolik proudu zbývá v kterém kraji; každý se spočítá jednou. */
@@ -373,6 +378,17 @@ export function sefDohoda(G: Hra, kraj: string) {
   panPryc(kraj);
   splnenoMoc(G, 'pan', kraj);
   volnaTrat(G, kraj);
+}
+/**
+ * Dřív šel pán uplatit i v boji jako kdokoliv jiný: zmizel, vchod po něm zůstal hráči, ale vládl dál a město se kvůli němu nedalo
+ * rozsvítit. Kdo doma prokazatelně není, ten končí dohodou. Jednou: podruhé už vládu nemá kdo ztratit.
+ */
+export function srovnejPany(G: Hra) {
+  for (const c of Object.values(S.cities)) {
+    const k = c.kraj;
+    if (!k || !c.sef || !SEFOVE[k] || HLAVNI[k] !== c.id || pan(k)) continue;
+    if (Object.keys(c.dead).some(d => d.startsWith(c.sef + '/') && d.endsWith(':d'))) sefDohoda(G, k);
+  }
 }
 /** Trať, kterou pán držel zavřenou, se otevře. Řekne se to, až se dočte, že skončil. */
 function volnaTrat(G: Hra, kraj: string) {
@@ -820,7 +836,7 @@ function hotovaStavba(G: Hra, x: StavS, N: string[]) {
   G.pridejVec(x.m, s.prop, 'staveniste');
   if (x.id === 'trat' && x.kam) {
     const L = poKolejich(x.m, x.kam, false)?.L || [];
-    for (let i = 1; i < L.length; i++) if (!opraveno(L[i - 1], L[i])) trate().push(klicTrati(L[i - 1], L[i]));
+    for (let i = 1; i < L.length; i++) if (!opraveno(L[i - 1], L[i])) hotovyUsek(klicTrati(L[i - 1], L[i]));
   }
   if (x.id === 'kosmodrom') for (const c of CITIES) if (!S.cenik?.[c.id]) zapisCeny(c.id);
   G.poStavbe = x;
@@ -861,15 +877,19 @@ export const cilPlanu = (id: string) => {
   const p = P5[id];
   return p.stav ? p.n : Math.round(p.n * (1 + mocS().hot.length * 0.12));
 };
-/** Dá se plán ještě splnit? Pán, kterého už nikdo nehledá, ani hotový výzkum se podruhé nepočítají. */
+/** Kolik toho ve světě ještě zbývá: pán, kterého už nikdo nehledá, hotový výzkum ani známé město se podruhé nepočítají. Do Moskvy se nemusí. */
+const ZBYVA: Record<string, () => number> = {
+  veda: () => VYZKUM.filter(u => !u.nek && !S.vyz.includes(u.id)).length,
+  pani: () => KRAJE_SVAZU.filter(k => !pan(k.id)).length,
+  svetlo: () => MEST_SVAZU - svitiSvaz(),
+  trat: () => useky().length - trate().length,
+  cesty: () => CITIES.reduce((a, c) => a + (c.kraj === 'moskva' ? 0 : casti(c.id).filter(k => !S.cities[k]).length), 0)
+};
+/** Dá se plán ještě splnit? */
 function dosazitelny(id: string): boolean {
   const n = cilPlanu(id),
     p = P5[id];
-  if (id === 'veda') return VYZKUM.filter(u => !u.nek && !S.vyz.includes(u.id)).length >= n;
-  if (id === 'pani') return KRAJE_SVAZU.filter(k => !pan(k.id)).length >= n;
-  if (id === 'svetlo') return MEST_SVAZU - svitiSvaz() >= n;
-  if (id === 'trat') return useky().length - trate().length >= n;
-  return !p.stav || mer(p.mer) < n;
+  return ZBYVA[id] ? ZBYVA[id]() >= n : !p.stav || mer(p.mer) < n;
 }
 /** Vzdá plán: háčky zmizí, dar nepřijde. */
 export function vzdejPlan(G: Hra) {
@@ -885,8 +905,9 @@ export const postupPlanu = () => {
   const p = mocS().p5;
   if (!p) return null;
   const P = P5[p.id],
-    n = cilPlanu(p.id),
-    ma = Math.max(0, P.stav ? mer(P.mer) : mer(P.mer) - p.z);
+    ma = Math.max(0, P.stav ? mer(P.mer) : mer(P.mer) - p.z),
+    // když mezitím ubylo i bez hráče, stačí dodělat, co ve světě zbývá: plán se nesmí zaseknout
+    n = Math.max(1, Math.min(cilPlanu(p.id), ZBYVA[p.id] ? ma + Math.max(0, ZBYVA[p.id]()) : Infinity));
   return { P, n, ma: Math.min(n, ma), den: dayN() - p.od };
 };
 /** Háčky, které ke zvolenému plánu přibudou navíc: od třetí pětiletky jeden, od páté dva. */

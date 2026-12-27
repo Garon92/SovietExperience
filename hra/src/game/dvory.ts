@@ -51,6 +51,8 @@ const zapis = (c: City, q: Tok) => {
 export function zapisTok(G: Hra) {
   const c = G.c,
     Y = G.yard;
+  // co mají vozíky a potrubí v sobě právě teď, ne co měly při posledním uložení
+  Y?.naloz();
   zapisDruhy(G);
   PAM.delete(c);
   delete c.tokK;

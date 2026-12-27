@@ -481,6 +481,8 @@ export class Game {
     this.vozy = null;
     this.cam = null;
     const neu = !c.yard;
+    // staví se totéž město znovu: co je na cestě, se převezme ze starého dvora
+    this.yard?.naloz();
     this.yard = new Yard(c, this.city);
     this.yard.ja = () => (this.floor || !this.me ? null : [this.me.x, this.me.z]);
     this.yard.vozy3d = () => this.vozy?.pod() || [];

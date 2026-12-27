@@ -281,6 +281,13 @@ export class Yard {
     this.heaps = E.heaps;
     this.setZone();
     this.index();
+    // a co teklo v potrubí, teče dál
+    for (const [k, i, n] of this.y.tq || []) {
+      const t = this.tr.get(k);
+      if (t && !t.q) [t.co, t.q] = [i, n];
+      else add(S.store, mk(i, n));
+    }
+    this.y.tq = undefined;
   }
   get kw() {
     return this.nets.reduce((a, n) => a + n.have, 0);
@@ -529,22 +536,27 @@ export class Yard {
       stupen = (b: Belt) => {
         if (l) b.l = l;
         else delete b.l;
-      };
+      },
+      // co na novém dílu nemá kudy jet, skončí ve skladu, stejně jako když se pás rozebere
+      slozit = (L: Belt['its']) => L.forEach(i => add(S.store, mk(i[0], 1)));
     if (o && !this.isBelt(o)) return false;
     if (this.isBelt(o)) {
       const q = this.at2.get(k);
       if (u || (o.u && o.d !== d)) {
         // vjezd a výjezd nahradí, co tu leželo
+        slozit([...o.its, ...(q?.its || [])]);
         this.y.b = this.y.b.filter(b => b !== o && b !== q);
         this.y.b.push(novy());
       } else if (o.u) stupen(o);
       else if (cross && o.d % 2 !== d % 2) {
         if (q) {
           q.d = d;
+          slozit(q.its.filter(i => i[2] !== d));
           q.its = q.its.filter(i => i[2] === d);
           stupen(q);
         } else {
           o.x2 = 1;
+          slozit(o.its.filter(i => i[2] !== o.d));
           o.its = o.its.filter(i => i[2] === o.d);
           this.y.b.push(novy(1));
         }
@@ -722,7 +734,12 @@ export class Yard {
   private potrubi() {
     const L = this.y.tr || [],
       byl = new Map<number, [string, number]>();
-    for (const t of this.trub) if (t.q > 0) for (const k of t.c) byl.set(k, [t.co, t.q / t.c.length]);
+    // po celých kusech: ze zbytků po dělení by se při každém přepočtu něco ztratilo
+    for (const t of this.trub)
+      if (t.q > 0) {
+        const n = t.c.length;
+        t.c.forEach((k, i) => byl.set(k, [t.co, Math.floor(t.q / n) + (i < t.q % n ? 1 : 0)]));
+      }
     this.tr.clear();
     this.trub = [];
     const mam = new Set(L);
@@ -748,11 +765,13 @@ export class Yard {
         const b = byl.get(k);
         if (b) co.set(b[0], (co.get(b[0]) || 0) + b[1]);
       }
-      // když se spojí dvě různé, zůstane ta, které je víc
+      // když se spojí dvě různé, zůstane ta, které je víc, a ta druhá se vrátí do skladu
       for (const [i, n] of co) if (n > t.q) [t.co, t.q] = [i, n];
-      t.q = Math.floor(t.q);
+      for (const [i, n] of co) if (n > 0 && i !== t.co) add(S.store, mk(i, n));
       this.trub.push(t);
     }
+    // co bylo v rozebraném kusu
+    for (const [k, [i, n]] of byl) if (n > 0 && !this.tr.has(k)) add(S.store, mk(i, n));
   }
   /** Stálý násobek rychlosti: stupeň, moduly, výzkum bez konce, vydatnost ložiska. */
   tempoStale(m: Mach): number {
@@ -2224,7 +2243,7 @@ export class Yard {
     }
     this.set(r, jede ? 'jede' : r.vyp ? 'vypnuto' : 'plno');
   }
-  /** Co vozíky zrovna vezou, ať to při uložení hry nezmizí. */
+  /** Co vozíky zrovna vezou a co je v potrubí, ať to při uložení hry nebo odchodu z města nezmizí. */
   naloz() {
     const L: [string, number][] = [];
     for (const r of this.rt.values())
@@ -2233,6 +2252,8 @@ export class Yard {
         if (v.zn) L.push([v.zi, v.zn]);
       }
     this.y.nv = L.length ? L : undefined;
+    const T = this.trub.filter(t => t.q > 0).map(t => [t.c[0], t.co, t.q] as [number, string, number]);
+    this.y.tq = T.length ? T : undefined;
   }
   /** Doplní do stroje ze zásob, co se vejde. Vrací, kolik kusů. */
   naplnit(m: Mach): number {

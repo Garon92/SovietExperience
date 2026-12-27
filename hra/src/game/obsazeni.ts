@@ -6,7 +6,7 @@ import type { Bld, BK } from '../world/panelak';
 import type { Floor, Room } from '../world/interior';
 import type { RT } from '../world/plan';
 import type { P2 } from '../world/level';
-import { hloubka, jeByty, jeDum } from '../world/domy';
+import { hloubka, jeByty, jeDum, patro } from '../world/domy';
 import { rng, hash, Rng } from '../core/rng';
 import { FOES } from '../data/rules';
 import { SPRAVCI } from '../data/spravci';
@@ -225,13 +225,23 @@ const KDO: Record<string, Obs> = {
 };
 /** Kde se poslední správce schová, když je pod budovou pořádné podzemí. */
 const HLUBINA: BK[] = ['metro', 'bunkr', 'dul', 'kostel', 'lod', 'laborator'];
+/**
+ * Nejvyšší patro, kam se dá z přízemí vyjít. Vysoké sály (kino, kotelna) mají jen přízemí, i když jsou zvenku vyšší: nahoře by na
+ * hráče čekal někdo, za kým se nedá.
+ */
+export function nejvys(b: Bld, sec = 0): number {
+  const top = (b.top?.[sec] ?? b.floors) - 1;
+  if (jeByty(b)) return top;
+  let f = 0;
+  while (f < top && maSchody(b, sec, f) && maSchody(b, sec, f + 1)) f++;
+  return f;
+}
 /** Patro, které se musí vyčistit, aby budova byla hráčova. */
 export const cilPatro = (b: Bld, sec = 0) => {
-  const top = (b.top?.[sec] ?? b.floors) - 1;
   // moskevské metro patří lidem, co v něm žijí: žádný správce, nedá se zabrat
   if (b.stanic != null) return 99;
   if (HLUBINA.includes(b.kind) && hloubka(b)) return -hloubka(b);
-  return top > 0 && !b.patra && !jeByty(b) && !maSchody(b, sec) ? 0 : top;
+  return nejvys(b, sec);
 };
 export interface Skup {
   /** FOES id, 'clovek' nebo 'obchodnik' */ kdo: string;
@@ -247,16 +257,18 @@ const klicObs = (b: Bld, f: number) =>
   f >= 0 ? b.kind : KDO[b.kind + '-'] ? (f < -1 && KDO[b.kind + '-2'] ? b.kind + '-2' : b.kind + '-') : 'sklep-';
 /** Skupiny na patře veřejné budovy (nebo ve sklepě). Čistá funkce: volá ji i osvětlení oken. */
 export function skupiny(c: City, b: Bld, sec: number, f: number): Skup[] {
-  if (c.houses[b.id + '/' + sec]?.mine) return [];
+  // pán, který ještě vládne, je doma, i když už vchod patří hráči: jinak by kraj neměl kdo pustit
+  const sef = !!c.sef && c.sef === b.id + '/' + sec && !pan(c.kraj) && f === cilPatro(b, sec),
+    mine = !!c.houses[b.id + '/' + sec]?.mine;
+  if (mine && !sef) return [];
   const O = KDO[klicObs(b, f)],
     r: Rng = rng(hash([c.seed, 'obs', b.id, sec, f].join('/'))),
     o: Skup[] = [],
-    dn = neb(c) + Math.abs(f) * 0.25,
-    top = (b.top?.[sec] ?? b.floors) - 1;
-  if (!O) return o;
+    dn = neb(c) + Math.abs(f) * 0.25;
+  if (!O && !sef) return o;
   // vysoké sály (kino, kotelna) mají jen přízemí, i když jsou zvenku vyšší
-  if (f > 0 && !b.patra && !jeByty(b) && f <= top && !maSchody(b, sec)) return o;
-  const m = clampI(r.int(O.n[0], O.n[1]) + (dn > 3 && r.ch(0.4) ? 1 : 0), 0, 5);
+  if (f > nejvys(b, sec)) return o;
+  const m = mine || !O ? 0 : clampI(r.int(O.n[0], O.n[1]) + (dn > 3 && r.ch(0.4) ? 1 : 0), 0, 5);
   for (let i = 0; i < m; i++) {
     const W: Record<string, number> = {};
     O.g.forEach((q, j) => (W[j] = mimo(c, b, q[0]) ? 0 : Math.max(0, q[1] + q[2] * (dn - 1))));
@@ -266,8 +278,7 @@ export function skupiny(c: City, b: Bld, sec: number, f: number): Skup[] {
     if (o.some(x => x.kdo === q[0]) && r.ch(0.6)) continue;
     o.push({ kdo: q[0], n: r.int(q[3], q[4]), kde: q[5], st: q[6], g: 'g' + i });
   }
-  const sef = !!c.sef && c.sef === b.id + '/' + sec && !pan(c.kraj);
-  if ((SPRAVCI[b.kind] || sef) && f === cilPatro(b, sec)) {
+  if (sef || (SPRAVCI[b.kind] && f === cilPatro(b, sec))) {
     o.unshift({ kdo: sef ? 'sef_' + c.kraj : 'spr_' + b.kind, n: 1, g: 'd' });
     // pán kraje má vlastní lidi, stojí kolem něj
     if (sef) straze(c.kraj!).forEach((k, i) => o.splice(1 + i, 0, { kdo: k, n: 1, g: 's' + i, u: 1 }));
@@ -278,9 +289,10 @@ export function skupiny(c: City, b: Bld, sec: number, f: number): Skup[] {
 const mimo = (c: City, b: Bld, kdo: string) =>
   (kdo === 'omrzlik' && (KRAJ[c.kraj || '']?.mraz[0] ?? -20) > -12) ||
   (kdo === 'ozarpes' && b.kind !== 'laborator' && !FOES.ozarpes.kr?.includes(c.kraj || '') && !misto(c.id)?.tags.includes('jadro'));
-const maSchody = (b: Bld, sec: number) =>
-  Object.values(b.tpl[sec].map).includes('schody') &&
-  b.tpl[sec].rows.some(q => q.includes('0') || [...q].some(ch => b.tpl[sec].map[ch] === 'schody'));
+const maSchody = (b: Bld, sec: number, f: number) => {
+  const t = patro(b, sec, f);
+  return !!t && t.rows.some(q => [...q].some(ch => t.map[ch] === 'schody'));
+};
 const clampI = (a: number, b: number, c: number) => Math.max(b, Math.min(c, a));
 /** Kdo bydlí v domku nebo jurtě. */
 export function vDomku(c: City, b: Bld, k: string, f: number): Occ {

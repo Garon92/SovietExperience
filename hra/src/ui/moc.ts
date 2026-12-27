@@ -84,7 +84,20 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
     const radek = (ok: boolean, i: string, cs: string, pod: string, tl = '', tip = '') =>
       `<div class="mcr ${ok ? 'ok' : ''}" ${tip}>${ic(ok ? 'check' : i)}<div><b>${cs}</b>${pod}</div>${tl}</div>`;
     let stav = '';
-    if (!sv) {
+    // Moskva: světlo dávají věže, ne vypínač. Kolik jich svítí, je vidět, dokud nesvítí všechny
+    const V = r.veze,
+      veze = V
+        ? radek(
+            V.ma >= V.chce,
+            'vysilac',
+            `Věže ${V.ma} ze ${V.chce}`,
+            `<small>každá čtvrť se rozsvítí ze své věže</small><div class="li"><i style="width:${(V.ma / V.chce) * 100}%"></i></div>`,
+            tu && V.ma < V.chce ? '<button class="bt" data-x="veze">Plán</button>' : '',
+            T('Věže', 'Maják na střeše rozsvítí celou čtvrť. Trafostanice ani vedení odjinud tu nepomůžou.')
+          )
+        : '';
+    if (V && !sv) stav = `<div class="dk"><div class="mcs">${veze}</div></div>`;
+    else if (!sv) {
       const ct = M.cenaTrafa(m),
         uk = tu && r.traf.ma < r.traf.chce ? `<button class="bt" data-x="trafo">Dojít tam</button>` : '';
       stav = `<div class="dk"><div class="mcs">${radek(
@@ -142,7 +155,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
     } else {
       const d = M.dan(c),
         st = M.sit(C.kraj);
-      stav = `<div class="dk"><div class="mcs">${radek(
+      stav = `<div class="dk"><div class="mcs">${V && V.ma < V.chce ? veze : ''}${radek(
         true,
         'coin',
         `Daně ${d} ₽ denně`,
@@ -285,7 +298,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       h = (k: string) => PLANY5.find(q => q.hacek[0] === k)!.hacek;
     if (p) {
       const zb = 28 - p.den;
-      return `<div class="mcx">${ic(p.P.ic)}<h2>${p.P.cs}</h2><div class="li"><i style="width:${(p.ma / p.n) * 100}%"></i><span>${p.P.cil.replace('{n}', String(p.n))}: ${p.ma} z ${p.n}</span></div><div class="hk">${S.moc.hacky.map(k => `<span class="z">${ic(h(k)[1])}${h(k)[2]}</span>`).join('')}<span class="d">${ic(p.P.dar[1])}${p.P.dar[2]}</span><span style="color:var(--t2)" ${T('Předčasně', 'Splň plán do 28 dní a dostaneš i bod vlastnosti.')}>${ic('clock')}${zb > 0 ? `předčasně ještě ${dni(zb)}` : 'na čas už to není'}</span></div><button class="bt vzdp" data-vzdat ${T('Vzdát plán', 'Háčky zmizí, dar nepřijde. Pak si vybereš jiný.')}>${ic('x')}${vzdat ? 'Opravdu vzdát?' : 'Vzdát'}</button></div>${dary()}`;
+      return `<div class="mcx">${ic(p.P.ic)}<h2>${p.P.cs}</h2><div class="li"><i style="width:${(p.ma / p.n) * 100}%"></i><span>${p.P.cil.replace('{n}', String(p.n))}: ${p.ma} z ${p.n}</span></div><div class="hk">${S.moc.hacky.map(k => `<span class="z">${ic(h(k)[1])}${h(k)[2]}</span>`).join('')}<span class="d">${ic(p.P.dar[1])}${p.P.dar[2]}</span><span style="color:var(--t2)" ${T('Předčasně', 'Splň plán do 28 dní a dostaneš i bod vlastnosti.')}>${ic('clock')}${zb > 0 ? `předčasně ještě ${dni(zb)}` : zb === 0 ? 'předčasně ještě dnes' : 'na čas už to není'}</span></div><button class="bt vzdp" data-vzdat ${T('Vzdát plán', 'Háčky zmizí, dar nepřijde. Pak si vybereš jiný.')}>${ic('x')}${vzdat ? 'Opravdu vzdát?' : 'Vzdát'}</button></div>${dary()}`;
     }
     if (!M.petiletkaJde()) {
       const n = M.krajuCelych();
@@ -475,6 +488,10 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
     if ((x = q('[data-x]'))) {
       if (x.disabled) return;
       const a = x.dataset.x!;
+      if (a === 'veze') {
+        ui.close();
+        return ui.mapaPlan();
+      }
       if (a === 'ved') {
         if (M.postavVedeni(G, m)) ui.toast('Vedení stojí. Dráty zpívají', 'sloup', 2);
         ui.hud();

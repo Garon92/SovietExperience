@@ -631,6 +631,8 @@ export function postavSablonu(G: Game, s: Sablona, x: number, z: number, tise = 
       bv: m.bv,
       dor: m.dor,
       pr,
+      kdy: opisR(m.kdy),
+      pt: m.pt,
       // krok zpět a stěhování vrací tentýž stroj, ze šablony vzniká nový
       nv: tise ? m.nv : (S.stats.stroje = (S.stats.stroje || 0) + 1),
       lv: (lep && stupenTed(m)) || undefined,

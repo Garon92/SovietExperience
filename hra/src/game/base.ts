@@ -230,8 +230,8 @@ export class Hra extends Dvur {
   kazeta(s: St) {
     return drob.kazeta(this, s);
   }
-  dopis() {
-    return drob.dopis(this);
+  dopis(k?: string) {
+    return drob.dopis(this, k);
   }
   mapaKraje() {
     drob.mapaKraje(this);
@@ -264,7 +264,25 @@ export class Hra extends Dvur {
       if (!c.met['ev:' + k] && !c.met['v:' + k] && !c.dead[k + ':0']) return k;
       z ||= c.adr?.[k] || c.dead[k + ':0'] ? '' : k;
     }
-    return z;
+    return z || this.kterykoliByt(ma);
+  }
+  /** Náhoda se netrefila, i když někde ještě někdo cizí bydlí: projde se dům po domu. */
+  private kterykoliByt(ma: Set<string | undefined>) {
+    const c = this.c,
+      L: string[] = [];
+    for (const b of this.city.blds.filter(obytny))
+      for (let s = 0; s < b.tpl.length; s++) {
+        if (c.houses[hk(b.id, s)]?.mine) continue;
+        const top = b.top?.[s] ?? b.floors;
+        for (let f = 0; f <= Math.min(5, top - 2); f++) {
+          if (this.floor && this.floor.b.id === b.id && this.floor.sec === s && this.floor.f === f) continue;
+          for (const n of bytyPatra(b, s, f)) {
+            const k = fk(b.id, s, f, n);
+            if (!c.own.includes(k) && !ma.has(k) && !c.adr?.[k] && !c.dead[k + ':0']) L.push(k);
+          }
+        }
+      }
+    return L.length ? R.pick(L) : '';
   }
   vyberNepritele(n: number) {
     return this.koho(n > 1 || R.ch(0.3) ? 'maroder' : 'lupic', 'sv' + Math.floor(S.t));
@@ -503,7 +521,9 @@ export class Hra extends Dvur {
         rub += 4 + (hash(j.id) % 9);
         pryc();
       } else {
-        if (j.i !== 'dopis' && !j.h && muj(j.key)) j.h = 1;
+        // výtah se koupí vchodu neopraví; ostatní, co mělo ležet v bytě, je s bytem moje
+        if (j.k === 'oprav') j.h = c.houses[j.key]?.vytah ? 1 : 0;
+        else if (j.i !== 'dopis' && !j.h && muj(j.key)) j.h = 1;
         popisJob(this, j);
       }
     }

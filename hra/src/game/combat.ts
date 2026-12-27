@@ -64,7 +64,7 @@ import { Efekty } from './efekty';
 import { castice, podNohama, zasahni } from './zivot';
 import { SEFOVE } from '../data/nepratele';
 import { jmenovana } from './nalezy';
-import { sefPadl } from './moc';
+import { cenaSefa, sefDohoda, sefPadl } from './moc';
 import { samo } from './samo';
 export { SKILL };
 export type Part = 'telo' | 'hlava' | 'ruce' | 'nohy';
@@ -88,6 +88,9 @@ export interface Tlac {
 const LIDE = ['lupic', 'maroder', 'vojak'];
 /** Umí mluvit: jde mu nabídnout peníze, zastrašit ho, vzdá se. */
 export const clovek = (u: Unit) => u.a.look.kind === 'clovek' && !u.foe?.stroj;
+/** Pán kraje: odejde jen za peníze, po řeči, nebo když padne. Křik ho nezastaví. */
+const jePan = (u: Unit) => !!u.foe?.id.startsWith('sef_');
+const poslechne = (u: Unit) => clovek(u) && !jePan(u);
 export const najemnik = (u: Unit) => u.a.look.kind === 'najemnik';
 export const zvire = (u: Unit) => u.a.look.kind !== 'clovek' && u.a.look.kind !== 'najemnik';
 const skupina = (u: Unit) => u.id.replace(/:[^:]*$/, '');
@@ -1245,7 +1248,13 @@ export class Fight {
     (G.floor ? G.floor.root : G.view.root).add(m);
   }
   // ——— házení ———
+  /** Co už v batohu není, tím se nedá mířit. */
+  private srovnejHod() {
+    if (this.hazi && !S.inv.includes(this.hazi)) this.hazi = null;
+    return !!this.hazi;
+  }
   async hod(x: number, z: number) {
+    if (!this.srovnejHod()) return this.G.ui.combat(true);
     const G = this.G,
       s = this.hazi!,
       d = it(s),
@@ -1453,12 +1462,31 @@ export class Fight {
         'Zvedne nejbližšího parťáka.',
         this.down.some(u => u.dist(G.me) <= 2)
       );
-    if ((um('obcUplatek') || cesta('kupec')) && cil && clovek(cil)) {
-      const c = this.cenaUplatku(cil);
-      T('uplatek', 'Všimné', 'coin', 3, `${cil.name || cil.foe!.cs} za ${c} ₽ zmizí.`, S.rub >= c, c + ' ₽');
+    if ((um('obcUplatek') || cesta('kupec')) && cil && clovek(cil) && cil.foe!.id !== 'sef_moskva') {
+      const c = this.cenaUplatku(cil),
+        kdo = cil.name || cil.foe!.cs;
+      T(
+        'uplatek',
+        'Všimné',
+        'coin',
+        3,
+        jePan(cil) ? `${kdo} půjde za ${c} ₽ do penze a vezme své lidi s sebou.` : `${kdo} za ${c} ₽ zmizí.`,
+        S.rub >= c,
+        c + ' ₽'
+      );
     }
-    if (um('recDost') && jednou('dost') && this.foes.some(clovek))
-      T('dost', 'Dost!', 'hand', 4, `Lidi přestanou bojovat na ${this.sanceDost()} %.`, true, this.sanceDost() + ' %');
+    if (um('recDost') && jednou('dost') && this.foes.some(poslechne))
+      T(
+        'dost',
+        'Dost!',
+        'hand',
+        4,
+        this.foes.some(jePan)
+          ? `Jeho lidi přestanou bojovat na ${this.sanceDost()} %. Pán kraje zůstane.`
+          : `Lidi přestanou bojovat na ${this.sanceDost()} %.`,
+        true,
+        this.sanceDost() + ' %'
+      );
     if (S.a.vyr >= 6 && cil && clovek(cil) && !this.used.has('slovo' + this.round))
       T('slovo', 'Promluvit', 'talk', 2, 'Soupeři ubude chuť bojovat. Jednou za kolo.');
     if (S.a.vyr >= 8 && jednou('primeri') && this.foes.some(clovek)) T('primeri', 'Příměří', 'conv', 3, 'Lidi jedno kolo neútočí.');
@@ -1480,7 +1508,17 @@ export class Fight {
     for (const f of this.foes) {
       if (!f.rad || (!f.zn && this.round < 2)) continue;
       if (f.rad === 'pozdrav') T('pozdrav', 'Pozdravit', 'talk', 2, RADY.pozdrav.t + this.zase('pozdrav'), !this.ceka('pozdrav'));
-      if (f.rad === 'poradek') T('smeti', 'Odhodit smetí', 'crate', 2, RADY.poradek.t + this.zase('smeti'), !!this.smeti() && !this.ceka('smeti'));
+      if (f.rad === 'poradek')
+        T(
+          'smeti',
+          'Odhodit smetí',
+          'crate',
+          2,
+          this.smeti()
+            ? `${RADY.poradek.t} Zahodíš: ${it(this.smeti()!).cs.toLowerCase()}.${this.zase('smeti')}`
+            : 'Nemáš u sebe nic, co se smí zahodit.',
+          !!this.smeti() && !this.ceka('smeti')
+        );
       if (f.rad === 'papir' && !this.used.has('papir'))
         T(
           'papir',
@@ -1511,13 +1549,15 @@ export class Fight {
         : ' Skočí na to jednou za dvě kola.';
   }
   private smeti() {
-    return S.inv.filter(s => !it(s).slot && !s.jm).sort((a, b) => it(a).val - it(b).val)[0];
+    return S.inv.filter(s => !it(s).slot && !s.jm && !jeZam(s)).sort((a, b) => it(a).val - it(b).val)[0];
   }
   private dalka() {
     const Y = this.G.yard;
     return Y?.y.m.some(m => m.k === 'kulomet' && m.hp > 0 && (m.am || 0) >= 2);
   }
   cenaUplatku(u: Unit) {
+    // pán kraje si řekne o totéž, co chce za penzi, když se s ním mluví
+    if (jePan(u)) return cenaSefa(u.foe!.id.slice(4));
     return Math.max(
       8,
       Math.round(
@@ -1526,7 +1566,7 @@ export class Fight {
     );
   }
   sanceDost() {
-    const L = this.foes.filter(clovek);
+    const L = this.foes.filter(poslechne);
     return Math.round(clamp(28 + mod('talk') * 0.45 + (100 - L.reduce((a, u) => a + u.mor, 0) / Math.max(1, L.length)) * 0.6 - L.length * 5, 5, 95));
   }
   private blizkeDvere() {
@@ -1594,13 +1634,15 @@ export class Fight {
       S.rub -= this.cenaUplatku(cil);
       cvic('obc', 45, 'uplatek');
       G.ui.float(cil.head, 'Nic jsem neviděl.', '#ffe2b0', true);
-      this.odejde(cil, 0.6);
+      // s pánem kraje odejdou i jeho lidé, stejně jako když se dohodne předem
+      if (jePan(cil)) for (const u of this.foes.filter(f => f !== cil && /:s\d+$/.test(f.id))) this.odejde(u, 0);
+      this.odejde(cil, jePan(cil) ? 0 : 0.6);
     } else if (id === 'dost') {
       const ok = R() * 100 < this.sanceDost();
       G.ui.float(G.me.head, 'DOST!', '#ffe2b0', true);
       cvic('rec', 60, 'dost');
       await wait(500);
-      if (ok) for (const u of this.foes.filter(clovek)) this.odejde(u, 0.6);
+      if (ok) for (const u of this.foes.filter(poslechne)) this.odejde(u, 0.6);
       else G.ui.toast('Neposlouchají tě', 'hand', -1);
     } else if (id === 'slovo' && cil) {
       this.used.add('slovo' + this.round);
@@ -1638,6 +1680,7 @@ export class Fight {
       this.radKolo.smeti = this.round;
       const s = this.smeti();
       if (s) take(S.inv, s);
+      this.srovnejHod();
       const b = this.foes.find(f => f.rad === 'poradek')!;
       G.ui.float(b.head, 'Kdo to uklidí?!', '#a9d2ff', true);
       b.uhnul += 6;
@@ -1715,6 +1758,8 @@ export class Fight {
     this.foes = this.foes.filter(f => f !== u);
     u.st = 'mrtvy';
     G.c.dead[u.id] = 1;
+    // pán, který odejde, už nevládne: jinak by kraj čekal na někoho, kdo se nikdy nevrátí
+    if (jePan(u)) sefDohoda(G as any, u.foe!.id.slice(4));
     const l = lup(G, u);
     if (l) add(S.store, l);
     zNajezdu(G, u);
@@ -1738,7 +1783,8 @@ export class Fight {
     if (s.i === 'adrenalin') {
       take(S.inv, s);
       this.ap += 6;
-      this.G.ui.float(this.G.me.head, '+3 akce', '#ffd86a', true);
+      // kolik jich přibylo doopravdy: podání samo něco stálo
+      this.G.ui.float(this.G.me.head, `+${mn(6 - ap, 'akce', 'akce', 'akcí')}`, '#ffd86a', true);
       audio.sfx('heal');
     } else if (!this.G.use(s)) {
       this.ap += ap;

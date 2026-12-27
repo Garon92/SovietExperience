@@ -539,6 +539,7 @@ export interface YardS {
   /** nejvíc kusů, kolik kdy stálo: zkušenost se dává jen za nové */ nej?: Record<string, number>;
   /** potrubí: dlaždice z×1000+x */ tr?: number[];
   /** co mají vozíky zrovna naložené, ať se to při zavření hry neztratí */ nv?: [string, number][];
+  /** co teče v potrubí: [jedna z jeho dlaždic, co, kolik] */ tq?: [number, string, number][];
   /** plán závodu: co, kolik, kolik už bylo na začátku */ norma?: Norma;
   /** kolik plánů po sobě je splněných */ serie?: number;
   /** signály z velínu */ sig?: Signal[];

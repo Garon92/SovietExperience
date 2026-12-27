@@ -788,11 +788,15 @@ async function reditel(q: Dole) {
 }
 function reditelKonec(q: Dole, dobrym: boolean) {
   const { G } = q;
-  if (S.moc.sef.moskva) return;
-  S.moc.sef.moskva = dobrym ? -dayN() : dayN();
-  panSkoncil('moskva');
+  // když padl v boji, vláda už skončila tam; oslava a co přijde po ní, patří sem
+  const uz = !!S.moc.sef.moskva;
+  if (uz && dobrym) return;
+  if (!uz) {
+    S.moc.sef.moskva = dobrym ? -dayN() : dayN();
+    panSkoncil('moskva');
+    G.xp(420);
+  }
   povestDole(G, 12);
-  G.xp(420);
   zapis('crown', dobrym ? 'Nahoru se smí. Je na to razítko' : 'Ředitel metra už nerozhoduje');
   audio.slavnost('mesto');
   G.ui.banner('Nahoru se smí', 'Eskalátory jezdí pro každého.');

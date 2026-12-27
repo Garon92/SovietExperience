@@ -183,10 +183,12 @@ const POUZIJ: Record<string, Fn> = {
     audio.sfx('heal');
   },
   dopis: (G, s) => {
-    if (!G.volnyByt()) return chyba(G, 'Tuhle adresu tu nikdo nezná', 'dopis');
+    // adresa se hledá jednou: dopis zmizí z batohu, jen když je komu ho donést
+    const k = G.volnyByt();
+    if (!k) return chyba(G, 'Tuhle adresu tu nikdo nezná', 'dopis');
     take(S.inv, s);
     audio.sfx('paper');
-    return G.dopis();
+    return G.dopis(k);
   },
   mapa: (G, s) => {
     take(S.inv, s);

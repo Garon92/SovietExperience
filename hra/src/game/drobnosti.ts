@@ -49,8 +49,7 @@ export function kazeta(G: Hra, s: St): boolean {
   return true;
 }
 /** Cizí dopis: má adresu. Kdo ho donese, dostane víc než poštovné. */
-export function dopis(G: Hra): boolean {
-  const k = G.volnyByt();
+export function dopis(G: Hra, k = G.volnyByt()): boolean {
   if (!k) return false;
   const r = odmena(R.f(18, 34), '', 0);
   // k tomu někdy něco na památku

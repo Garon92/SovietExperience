@@ -110,10 +110,12 @@ export function samo(F: Fight) {
     try {
       await wait(140);
       if (!F.sam || !F.my || F.busy || F.over) return;
-      const pred = [F.ap, F.round, S.hold, F.G.me.x, F.G.me.z, ...F.foes.map(u => u.hp)].join();
+      // přebít se dá i zadarmo: počítá se tedy i to, co je v zásobníku
+      const stav = () => [F.ap, F.round, S.hold, S.eq[S.hold]?.z, F.G.me.x, F.G.me.z, ...F.foes.map(u => u.hp)].join(),
+        pred = stav();
       await krok(F);
       // krok, který nic nezměnil, by se opakoval donekonečna
-      if (F.my && !F.busy && !F.over && pred === [F.ap, F.round, S.hold, F.G.me.x, F.G.me.z, ...F.foes.map(u => u.hp)].join()) await F.done();
+      if (F.my && !F.busy && !F.over && pred === stav()) await F.done();
     } catch (e) {
       console.error(e);
       prepniSam(F, false);
