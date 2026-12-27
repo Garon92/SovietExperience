@@ -39,7 +39,7 @@ import {
   temp
 } from '../core/state';
 import { R, hash } from '../core/rng';
-import { hod } from '../core/stesti';
+import { hod, STROP } from '../core/stesti';
 import { audio } from '../audio/audio';
 import { DOVCS, Dov } from '../data/postava';
 import { TJ, RYS, CO_DAR, JIDLO_DARY } from '../data/lide';
@@ -68,6 +68,7 @@ import {
 import { BEZ_TERMINU, SLIB, slib, slibChce, splnPrani, ukolOd } from './ukoly';
 import { povest, zTabulky } from './rezie';
 import { cvic } from './vyvoj';
+import { obdarovan } from './moc';
 import { naucJidlo } from './hrnec';
 import { JIDLA } from '../data/kuchyne';
 import { dejUc, zrusUc } from './ucinky';
@@ -384,7 +385,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         id: 'pozvat',
         cs: 'Pozvat domů',
         ic: 'home',
-        p: clamp(a.p + 25, 10, 98),
+        p: clamp(a.p + 25, 10, STROP),
         z: [...a.z, ['svítí se tam', 25]],
         off: !volnoDoma() ? 'doma není volný byt' : n.hot.zvan ? 'dnes už ne' : undefined,
         t: 'Bude u tebe bydlet a doma pomůže, s čím bude třeba.'
@@ -856,6 +857,7 @@ function dar(G: Hra, n: Npc, s: St, pryc: () => void, zjisti: (s?: number) => st
       G.units.find(u => u.npc === n)
     );
   if (jidlo && n.gave < 3) povest('m', 1);
+  obdarovan(n.id);
   stat('dary');
   zrusUc('svedomi');
   n.gave++;

@@ -148,7 +148,7 @@ export const FRAKCE: Frakce[] = [
     skutek: [
       ['prodano', 600, n => `Prodej zboží za ${n} ₽`],
       ['zakazky', 2, n => `Splň ${mn(n, 'zakázku', 'zakázky', 'zakázek')}`],
-      ['tras', 1, () => 'Založ vlastní trasu']
+      ['tras', 1, () => 'Rozjeď vlastní trasu']
     ]
   },
   {

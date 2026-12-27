@@ -1160,9 +1160,13 @@ export class Hra extends Dvur {
     this.lock = true;
     this.me.play('search');
     audio.sfx('build');
-    await this.ui.busy(1500, st.cs);
+    const cele = await this.ui.busy(1500, st.cs);
     this.lock = false;
     this.me.play('idle');
+    if (cele === false || this.mode !== 'volno') {
+      if (!l && this.floor === F) this.rebuild();
+      return false;
+    }
     // dvůr mezitím běžel a mohl si materiál vzít
     if (this.floor !== F || (this.c.stations[id] || 0) !== l || !this.pay(c)) {
       if (!l && this.floor === F) this.rebuild();
@@ -1227,19 +1231,26 @@ export class Hra extends Dvur {
       st = STATIONS.find(s => s.id === id)!,
       od = kdeStoji(c, id);
     if (!od || !this.isHome() || tady(this, id)) return false;
-    if (!this.placeStation(id)) {
+    const F = this.floor,
+      misto = this.mistoStanice(id);
+    if (!misto) {
       this.ui.toast('Není ji kam dát. Rozeber nějaký nábytek', 'hammer', -1);
+      return false;
+    }
+    this.lock = true;
+    this.me.play('search');
+    audio.sfx('build');
+    const cele = await this.ui.busy(1500, st.cs);
+    this.lock = false;
+    this.me.play('idle');
+    if (cele === false || this.mode !== 'volno' || this.floor !== F) {
+      if (this.floor === F) this.rebuild();
       return false;
     }
     const L = c.puts[od] || [],
       i = L.findLastIndex(q => q.k === st.prop);
     if (i >= 0) L.splice(i, 1);
-    this.lock = true;
-    this.me.play('search');
-    audio.sfx('build');
-    await this.ui.busy(1500, st.cs);
-    this.lock = false;
-    this.me.play('idle');
+    misto();
     this.pass(60);
     S.nrg = clamp(S.nrg - 8, 0, 100);
     this.rebuild();
@@ -1349,9 +1360,10 @@ export class Hra extends Dvur {
     this.lock = true;
     this.me.play('search');
     audio.sfx('build');
-    await this.ui.busy(2000, 'Svítím');
+    const cele = await this.ui.busy(2000, 'Svítím');
     this.lock = false;
     this.me.play('idle');
+    if (cele === false || this.mode !== 'volno') return false;
     // platí se až ve chvíli, kdy se rozsvítí: zavřená hra uprostřed nic nevezme
     if (this.floor !== F || this.canSettle(F.b.id, F.sec, F.f, n) !== 'ok') return false;
     if (!this.pay(c)) {
@@ -1601,9 +1613,10 @@ export class Hra extends Dvur {
     this.lock = true;
     this.me.play('sit');
     audio.sfx('breath');
-    await this.ui.busy(1300, 'Ohřívám se');
+    const cele = await this.ui.busy(1300, 'Ohřívám se');
     this.lock = false;
     this.me.play('idle');
+    if (cele === false || this.mode !== 'volno') return;
     this.pass(20, { fire: true, rest: true });
   }
   newDay() {

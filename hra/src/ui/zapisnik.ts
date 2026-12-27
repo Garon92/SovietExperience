@@ -464,7 +464,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       ['nakoupeno za ₽', s('koupeno')],
       ['zakázek', s('zakazky')],
       ['stálé trasy vydělaly ₽', s('trasyRub')],
-      ['jízd na trasách', s('tras')],
+      ['rozjetých tras', s('tras')],
       ['aut', (S.auta || []).length]
     ])}${R('Lidé', 'people', [
       ['rozhovorů', s('mluvil')],

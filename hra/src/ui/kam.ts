@@ -237,22 +237,25 @@ function kSkrini(ui: Ui, i: string): Kam | null {
   };
 }
 /** Kde ta věc jistě je: nábytek na patře, jinak nejbližší halda, suť nebo strom venku. */
-function kJiste(ui: Ui, i: string): Kam | null {
+const kJiste = (ui: Ui, i: string): Kam | null => kNabytku(ui, i) || kUlici(ui, i, false);
+/** Kde se venku jen občas najde: hromada pneumatik, staré sítě. */
+const kMozna = (ui: Ui, i: string): Kam | null => kUlici(ui, i, true);
+function kUlici(ui: Ui, i: string, mozna: boolean): Kam | null {
   const G = ui.G,
     n = nejblizVenku(G, i),
     kroku = n ? mn(n.kroku, 'krok', 'kroky', 'kroků') : '';
   return (
-    kNabytku(ui, i) ||
-    (n && {
+    n &&
+    !!n.mozna === mozna && {
       ic: n.ic,
       cs: 'Dojít',
-      t: `${n.cs}, ${kroku} odsud. Získáš: ${ITEMS[i].cs.toLowerCase()}.`,
-      k: `${n.cs}, ${kroku}`,
+      t: `${n.cs}, ${kroku} odsud. ${mozna ? 'Občas se tam najde' : 'Získáš'}: ${ITEMS[i].cs.toLowerCase()}.`,
+      k: `${n.cs}, ${kroku}${mozna ? ': občas' : ''}`,
       f: () => {
         ui.close();
         zvenku(G, n.jdi);
       }
-    })
+    }
   );
 }
 /** Co se v bytech povaluje ve skříních. */
@@ -329,7 +332,7 @@ function kStroji(ui: Ui, i: string): Kam | null {
 }
 /** Pro věc do okolí: co jde hned vyrobit, kde jistě je, co dělá vlastní stroj, kde bývá, a nakonec do cizích bytů. */
 export function kProVec(ui: Ui, L: string[], nech: string[] = []): Kam | null {
-  for (const kudy of [kDilne, kJiste, kStroji, kSkrini, kCizim])
+  for (const kudy of [kDilne, kJiste, kStroji, kMozna, kSkrini, kCizim])
     for (const i of L) {
       const k = kudy(ui, i, nech);
       if (k) return k;

@@ -1,7 +1,8 @@
 // Co si hráč kde odložil: hromádka na zemi nebo cizí skříň. Nic se neztratí, místo je na plánu města i na mapě.
 import type { Game } from './game';
 import type { City, St } from '../core/state';
-import { kgOf } from '../core/state';
+import { add, kgOf } from '../core/state';
+import type { P2 } from '../world/level';
 import { mn } from '../core/rod';
 /** Hromádka, kterou udělal hráč sám. */
 export const HROMADKA = 'Odložené věci';
@@ -23,10 +24,65 @@ export function uNohou(G: Game): string {
 export function zapis(c: City, k: string) {
   if (!(c.odl ||= []).includes(k)) c.odl.push(k);
 }
+/** Skříň, která stojí venku. */
+const venkovni = (k: string) => /^u(\d+$|@)/.test(k);
+/**
+ * Srovná skříně na ulici se zápisem. Co hráč uložil do něčeho, co mezitím zmizelo (dostavěné staveniště),
+ * leží na hromádce tam, kde to stálo, a na plánu je to vidět.
+ */
+export function srovnejVenku(G: Game) {
+  const c = G.c,
+    E = G.city,
+    L = E.lvl,
+    B = new Set(L.boxes.map(b => b.id)),
+    dvere = E.entries.find(e => e.b === c.base?.b && e.sec === c.base.sec)?.out,
+    od: P2 = E.start || dvere || E.entries[0]?.out || [0, 0],
+    presun = (k: string, kam: P2, cs: string) => {
+      const h = ['pytel', 'ulice', volnoU(L, kam, od).join(','), cs].join('|'),
+        l = c.boxes[k];
+      if (h === k) return;
+      delete c.boxes[k];
+      for (const s of l) add((c.boxes[h] ||= []), s);
+      if (!c.odl?.includes(k)) return;
+      c.odl = c.odl.filter(q => q !== k);
+      zapis(c, h);
+    };
+  if (!c.bx) {
+    c.bx = 1;
+    for (const b of L.boxes)
+      if (b.bylo && !B.has(b.bylo) && c.boxes[b.bylo]) {
+        c.boxes[b.id] = c.boxes[b.bylo];
+        delete c.boxes[b.bylo];
+        if (c.odl) c.odl = c.odl.map(k => (k === b.bylo ? b.id : k));
+      }
+  }
+  for (const k of [...(c.odl || [])]) {
+    const l = c.boxes[k];
+    if (!l?.length || !venkovni(k) || B.has(k)) continue;
+    const [, , x, z] = k.split('@').map(Number);
+    presun(k, x >= 0 ? [Math.round(x), Math.round(z)] : dvere || od, HROMADKA);
+  }
+  // co leželo tam, kde teď něco stojí, leží vedle
+  for (const k of Object.keys(c.boxes)) {
+    const [t, kde, xz, cs] = k.split('|');
+    if (t !== 'pytel' || kde !== 'ulice' || !c.boxes[k].length) continue;
+    const [x, z] = xz.split(',').map(Number);
+    if (L.in(x, z) && !L.free(x, z)) presun(k, [x, z], cs);
+  }
+}
+/** Nejbližší volné místo, na které se dá dojít. */
+function volnoU(L: Game['lvl'], [x, z]: P2, od: P2): P2 {
+  const K: [number, P2][] = [];
+  for (let b = -9; b <= 9; b++)
+    for (let a = -9; a <= 9; a++) if (L.in(x + a, z + b) && L.free(x + a, z + b)) K.push([Math.hypot(a, b), [x + a, z + b]]);
+  K.sort((a, b) => a[0] - b[0]);
+  return (K.slice(0, 40).find(q => L.path(od, q[1], { max: 60000 })) || K[0] || [0, od])[1];
+}
 export interface Odlozeno {
   /** dům a vchod; na ulici chybí */ dum?: [number, number];
   /** dům/vchod/patro */ patro?: string;
   p?: [number, number];
+  /** skříň na ulici: kontejner, bedna, stará lokomotiva */ box?: string;
   L: St[];
 }
 /** Kde všude v tom městě něco hráčova leží; prázdná místa se zapomenou. */
@@ -37,7 +93,8 @@ export function odlozeno(c: City | undefined): Odlozeno[] {
   for (const k of c.odl) {
     const q = k.split('|'),
       kde = q[0] === 'pytel' ? q[1] : k.split(':')[0];
-    if (kde === 'ulice') o[k] = { p: q[2].split(',').map(Number) as [number, number], L: c.boxes[k] };
+    if (venkovni(k)) o[k] = { box: k, L: c.boxes[k] };
+    else if (kde === 'ulice') o[k] = { p: q[2].split(',').map(Number) as [number, number], L: c.boxes[k] };
     else {
       const [b, s] = kde.split('/').map(Number);
       (o[b + '/' + s] ||= { dum: [b, s], patro: kde, L: [] }).L.push(...c.boxes[k]);

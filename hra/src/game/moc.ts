@@ -39,7 +39,7 @@ import { CITIES, MESTO, MEST_SVAZU, City as MestoD } from '../data/cities';
 import { KRAJ, KRAJE_SVAZU } from '../data/kraje';
 import { poKoleji } from '../data/auta';
 import { VYZKUM } from '../data/vyroba';
-import { misto, obecM, kMestu, jeMale, casti, DRUH, Male } from '../data/mista';
+import { misto, obecM, okoli, kMestu, jeMale, casti, DRUH, Male } from '../data/mista';
 import { HLAVNI, DAR, FRAKCE, FR, STUPNE_F, CISLA, Cislo5, VYH, ST5, Stavba5, PLANY5, P5, HODNOSTI } from '../data/moc';
 import { PROBLEMY, PROBL, Problem } from '../data/problemy';
 import { potizPryc, slabina, splnenoMoc } from './hlas-moc';
@@ -56,7 +56,7 @@ import { kmBetween } from '../map/worldmap';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
 import { povest } from './rezie';
-import { objev } from './cestuj';
+import { objev, zna } from './cestuj';
 import { audio } from '../audio/audio';
 import { maDomov, domov, trafVeCtvrti, skladDoma } from './svet';
 import { prijdou, zije, oken } from './obyvatele';
@@ -699,13 +699,24 @@ export function opravProblem(G: Hra, p: ProbS): boolean | null {
 // ——— frakce ———
 /** Přízeň roste, soupeři frakce se to nelíbí. Nový stupeň se ohlásí. */
 export function frakce(G: Hra, f: string, n: number) {
-  const F = FR[f];
-  if (!F) return;
-  const k = 'f:' + f,
-    p = 'f:' + F.proti;
-  S.pov[k] = clamp((S.pov[k] || 0) + n * (n > 0 && dar('povest') ? 1.33 : 1), -100, 100);
-  if (n > 2 && !um('recSmir')) S.pov[p] = clamp((S.pov[p] || 0) - n * 0.35 * (hacek('hadky') ? 2 : 1), -100, 100);
+  if (!FR[f]) return;
+  for (const [k, v] of poFrakci(f, n)) S.pov[k] = v;
   kontrolaPrizne(G);
+}
+/** Kolik přízně bude mít frakce a její soupeři potom. */
+function poFrakci(f: string, n: number): [string, number][] {
+  const k = 'f:' + f,
+    p = 'f:' + FR[f].proti,
+    o: [string, number][] = [[k, clamp((S.pov[k] || 0) + n * (n > 0 && dar('povest') ? 1.33 : 1), -100, 100)]];
+  if (n > 2 && !um('recSmir')) o.push([p, clamp((S.pov[p] || 0) - n * 0.35 * (hacek('hadky') ? 2 : 1), -100, 100)]);
+  return o;
+}
+/** Za splněnou žádost. */
+const ZA_ZADOST = 11;
+/** Co splněná žádost udělá s přízní, v bodech, které hráč opravdu uvidí. */
+export function zaZadost(f: string): string {
+  const [a, b] = poFrakci(f, ZA_ZADOST).map(([k, v]) => Math.round(v) - Math.round(S.pov[k] || 0));
+  return `Přízeň +${a}${b ? `, soupeřům −${-b}` : ''}.`;
 }
 /** Nejvyšší stupeň přízně u kterékoli frakce. */
 export const prizenMax = () => Math.max(0, ...FRAKCE.map(f => prizen(f.id)));
@@ -730,6 +741,8 @@ export function zadost(f: string): ZadF {
     F = FR[f];
   // dřív se počítaly jen hráčovy vlastní byty, teď každé okno, za kterým někdo bydlí
   if (z?.s != null && F.skutek[z.s][0] === 'okna' && !z.okna) ((z.okna = 1), (z.od = mer('okna')));
+  // co už ve světě není, to se udělat nedá: přijde jiná prosba
+  if (z?.s != null && z.do >= dayN() && nejde(F.skutek[z.s][0], z.n - postupZ(z, F.skutek[z.s][0]))) z.do = 0;
   if (z && z.do >= dayN()) {
     // rozdělaná ze starší verze: co už bylo postaveno, zůstane, dál se počítají stroje, které stojí
     if (z.s != null && z.sn == null && F.skutek[z.s][0] === 'strojeP') z.sn = S.stats.stroje || 0;
@@ -743,7 +756,11 @@ export function zadost(f: string): ZadF {
     return (Z[f] = { i, n: Math.max(1, Math.round(n * k)), do: dayN() + 6 });
   }
   // koleje chce jen od toho, kdo má čím po nich jezdit
-  const s = r.pick(F.skutek.map((_, j) => j).filter(j => F.skutek[j][0] !== 'trate' || (S.auta || []).some((a: any) => poKoleji(a.t)))),
+  const s = r.pick(
+      F.skutek
+        .map((_, j) => j)
+        .filter(j => (F.skutek[j][0] !== 'trate' || (S.auta || []).some((a: any) => poKoleji(a.t))) && !nejde(F.skutek[j][0], F.skutek[j][1]))
+    ),
     [p, n] = F.skutek[s];
   return (Z[f] = {
     s,
@@ -751,18 +768,34 @@ export function zadost(f: string): ZadF {
     od: mer(p),
     sn: S.stats.stroje || 0,
     do: dayN() + 8,
-    ...(p === 'okna' && { okna: 1 as const })
+    ...(p === 'okna' && { okna: 1 as const }),
+    ...(p === 'dary' && { kdo: [] })
   });
+}
+/** Čeho je na světě jen tolik a dost: když zbývá míň, než frakce chce, nemá smysl o to žádat. */
+const KONECNE: Record<string, () => number> = {
+  trate: () => useky().length - trate().length,
+  mist: () => CITIES.reduce((a, c) => (a > 20 ? a : a + okoli(c.id).filter(m => !zna(m.id)).length), 0)
+};
+const nejde = (co: string, chce: number) => chce > 0 && !!KONECNE[co] && KONECNE[co]() < chce;
+/** Dárek se počítá za člověka, ne za kus. */
+export function obdarovan(id: string) {
+  for (const [f, z] of Object.entries(mocS().zad)) {
+    if (z.s == null || !z.n || FR[f]?.skutek[z.s][0] !== 'dary') continue;
+    // co bylo darováno před tímhle zápisem, platí
+    z.kdo ||= Array(Math.max(0, mer('dary') - (z.od || 0))).fill('');
+    if (!z.kdo.includes(id)) z.kdo.push(id);
+  }
 }
 /** Kolik strojů postavených po tom daném pořád stojí. Rozebraný ani vzatý zpátky se nepočítá; plot, zeď a sloup nejsou stroj. */
 const stojiOd = (n: number) =>
   Object.values(S.cities).reduce((a, c) => a + (c.yard?.m || []).filter(m => (m.nv || 0) > n && !['plot', 'sloup', 'zed'].includes(m.k)).length, 0);
+const postupZ = (z: ZadF, p: string) => z.kdo?.length ?? mer(p) - (z.od || 0) + (p === 'strojeP' ? stojiOd(z.sn || 0) : 0);
 export const stavZadosti = (f: string): { ma: number; n: number; jde: boolean } => {
   const z = zadost(f);
   // splněno a nová ještě nepřišla
   if (!z.n) return { ma: 0, n: 0, jde: false };
-  const p = z.i ? '' : FR[f].skutek[z.s!][0],
-    ma = z.i ? poRuce(z.i) : mer(p) - (z.od || 0) + (p === 'strojeP' ? stojiOd(z.sn || 0) : 0);
+  const ma = z.i ? poRuce(z.i) : postupZ(z, FR[f].skutek[z.s!][0]);
   return { ma: Math.max(0, ma), n: z.n, jde: ma >= z.n };
 };
 export function splnZadost(G: Hra, f: string): boolean {
@@ -770,7 +803,7 @@ export function splnZadost(G: Hra, f: string): boolean {
     s = stavZadosti(f);
   if (!s.jde) return false;
   if (z.i) zPoRuky(z.i, z.n);
-  frakce(G, f, 11);
+  frakce(G, f, ZA_ZADOST);
   stat('zadosti');
   G.xp(45);
   // další žádost přijde až za pár dní

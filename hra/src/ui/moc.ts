@@ -2,7 +2,7 @@
 import { doDni, ks } from '../core/rod';
 import type { Ui } from './ui';
 import { naVlaku } from '../game/souprava';
-import { S, dayN, it, has, clamp, prizen, sviti, pan } from '../core/state';
+import { S, dayN, it, has, clamp, prizen, prizenN, sviti, pan } from '../core/state';
 import { ITEMS } from '../data/items';
 import { MESTO } from '../data/cities';
 import { KRAJE_SVAZU, KRAJ } from '../data/kraje';
@@ -401,7 +401,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
   // ——— frakce ———
   const frakce = () =>
     `<div class="mct fra">${FRAKCE.map(F => {
-      const n = Math.round(S.pov['f:' + F.id] || 0),
+      const n = prizenN(F.id),
         k = prizen(F.id),
         z = M.maKlid(F.id) ? null : M.zadost(F.id),
         st = z && M.stavZadosti(F.id),
@@ -411,7 +411,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       <div class="ba"><i style="${n >= 0 ? `left:50%;width:${n / 2}%` : `right:50%;width:${-n / 2}%`}"></i><u></u>${F.da.map(([i, t], j) => `<span class="${j < k ? 'on' : ''}" style="left:${50 + STUPNE_F[j] / 2}%" ${T(t[0].toUpperCase() + t.slice(1), j < k ? 'Už platí.' : `Od přízně ${STUPNE_F[j]}.`)}>${ic(i)}</span>`).join('')}</div>
       ${
         z
-          ? `<div class="za">${z.i ? im(z.i) : ic(F.ic)}<div><b>${z.i ? `${it(z.i).cs} ${z.n}×` : F.skutek[z.s!][2](z.n)}</b><small>${st!.ma} z ${z.n}, ${doDni(zb)}</small></div><button class="bt ${st!.jde ? 'g' : ''}" data-f="${F.id}" ${st!.jde ? '' : 'disabled'} ${T(z.i ? 'Dát' : 'Nahlásit splnění', (st!.jde ? '' : z.i ? `Po ruce máš ${st!.ma} z ${z.n}. ` : `Zatím ${st!.ma} z ${z.n}. `) + 'Přízeň +11, soupeřům −4.')}>${z.i ? 'Dát' : 'Nahlásit'}</button></div>`
+          ? `<div class="za">${z.i ? im(z.i) : ic(F.ic)}<div><b>${z.i ? `${it(z.i).cs} ${z.n}×` : F.skutek[z.s!][2](z.n)}</b><small>${st!.ma} z ${z.n}, ${doDni(zb)}</small></div><button class="bt ${st!.jde ? 'g' : ''}" data-f="${F.id}" ${st!.jde ? '' : 'disabled'} ${T(z.i ? 'Dát' : 'Nahlásit splnění', (st!.jde ? '' : z.i ? `Po ruce máš ${st!.ma} z ${z.n}. ` : `Zatím ${st!.ma} z ${z.n}. `) + M.zaZadost(F.id))}>${z.i ? 'Dát' : 'Nahlásit'}</button></div>`
           : `<div class="za" style="opacity:.7">${ic('check')}<div><b>Jsou spokojení</b><small>další prosba za ${dni(kl)}</small></div></div>`
       }</div>`;
     }).join('')}</div>`;
@@ -635,9 +635,10 @@ function nahodPop(ui: Ui, p: { x: number; z: number }) {
     G.lock = true;
     G.me.play('search');
     audio.sfx('svar');
-    await ui.busy(1800, 'Měním pojistky');
+    const cele = await ui.busy(1800, 'Měním pojistky');
     G.lock = false;
     G.me.play('idle');
+    if (cele === false || G.mode !== 'volno') return;
     if (!M.mamNa(C)) return ui.toast('Materiál mezitím došel', 'x', -1);
     M.vezmi(C);
     G.pass(30);
@@ -684,9 +685,10 @@ export function trafoPop(ui: Ui, i: number) {
     G.lock = true;
     G.me.play('search');
     audio.sfx('svar');
-    await ui.busy(2200, 'Opravuju');
+    const cele = await ui.busy(2200, 'Opravuju');
     G.lock = false;
     G.me.play('idle');
+    if (cele === false || G.mode !== 'volno') return;
     const v = M.opravTrafo(G, i);
     if (v) return ui.toast(v, 'x', -1);
     G.pass(70);

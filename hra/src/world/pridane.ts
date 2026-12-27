@@ -75,7 +75,21 @@ export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { 
   E.props.push(p);
   if (k === 'rampa') uRampy(E, p);
   if (o.on) svetlo(E, p);
-  if (d.box) L.boxes.push({ id: 'u' + L.boxes.length, kind: k as PropKind, cs: d.cs, x: a, z: b, w, d: h, tbl: d.box, seed: p.seed, h: d.h });
+  // co k městu přibylo, se pozná podle místa: v pořadí by po něm klíč zdědilo něco jiného
+  if (d.box)
+    L.boxes.push({
+      id: ['u', k, x.toFixed(1), z.toFixed(1)].join('@'),
+      bylo: 'u' + L.boxes.length,
+      kind: k as PropKind,
+      cs: d.cs,
+      x: a,
+      z: b,
+      w,
+      d: h,
+      tbl: d.box,
+      seed: p.seed,
+      h: d.h
+    });
   return E.props.length - 1;
 }
 /** K rampě se chodí nakládat a startovat. */

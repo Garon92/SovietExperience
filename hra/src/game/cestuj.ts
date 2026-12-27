@@ -140,6 +140,8 @@ export function denPraci(G: Hra, N: string[]) {
       const L = d.kam === S.city ? S.store : S.cities[d.kam] ? (S.cities[d.kam].sklad ||= []) : S.store;
       if (d.i === 'rub') {
         S.rub += d.n;
+        // prodáno je, až když přijdou peníze
+        stat('prodano', d.n);
         N.push(`Po rádiu přišlo ${d.n} ₽`);
       } else {
         add(L, kusy(d.i, d.n));

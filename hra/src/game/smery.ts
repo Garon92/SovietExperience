@@ -89,7 +89,18 @@ export function ukolySmeru(): [string, Goal][] {
         h: 'vraky na ulici jdou opravit'
       }
     ],
-    ['auto', { id: 'trasa', cs: 'Pusť stálou trasu', ic: 'kam', n: 1, have: st('tras'), xp: 240, h: 'Garáž, záložka Trasy' }],
+    [
+      'auto',
+      {
+        id: 'trasa',
+        cs: 'Pusť stálou trasu',
+        ic: 'kam',
+        n: 1,
+        have: st('tras'),
+        xp: 240,
+        h: 'Garáž, záložka Trasy. Počítá se, až auto poprvé dojede'
+      }
+    ],
     ['trasa', { id: 'vydelek', cs: 'Vydělej 25 000 ₽', ic: 'coin', n: 25000, have: vydelano, xp: 600 }],
     ['vydelek', { id: 'trasy5', cs: 'Měj pět tras najednou', ic: 'kam', n: 5, have: () => trasy().length, xp: 900 }],
     [

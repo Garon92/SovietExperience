@@ -56,7 +56,8 @@ export function mista(G: Hra): Misto[] {
   for (const q of pohNaPlanu(G)) o.push({ id: 'poh' + q.p.id, cs: q.p.cs, ic: 'foto', p: [q.x, q.z], t: 'Máš odtud pohlednici.' });
   odlozeno(G.c).forEach((q, i) => {
     const en = q.dum && C.entries.find(e => e.b === q.dum![0] && e.sec === q.dum![1]),
-      p = q.p || en?.out,
+      b = q.box ? C.lvl.boxes.find(b => b.id === q.box) : undefined,
+      p = q.p || en?.out || (b && ([Math.round(b.x + b.w / 2 - 0.5), b.z + b.d] as const)),
       f = q.patro ? +q.patro.split('/')[2] : 0;
     if (p)
       o.push({
@@ -64,7 +65,7 @@ export function mista(G: Hra): Misto[] {
         cs: 'Odložené věci',
         ic: 'crate',
         p: [p[0], p[1]],
-        t: kolikJe(q.L) + '. ' + (q.dum ? `${jmenoDomu(C.blds[q.dum[0]], q.dum[1])}, ${jmenoPatra(f)}.` : 'Leží na ulici.')
+        t: kolikJe(q.L) + '. ' + (q.dum ? `${jmenoDomu(C.blds[q.dum[0]], q.dum[1])}, ${jmenoPatra(f)}.` : b ? `${b.cs} na ulici.` : 'Leží na ulici.')
       });
   });
   return o;

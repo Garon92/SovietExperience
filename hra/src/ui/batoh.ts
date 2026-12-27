@@ -7,7 +7,27 @@ import { ucinkyJidla, jidloZ } from '../game/hrnec';
 import { venkuVydrzi } from '../game/pravidla';
 import type { Ui } from './ui';
 import type { St } from '../core/state';
-import { S, it, same, add, take, kg, maxKg, brzda, kgOf, maxHp, maxAp, mod, val, temp, jeZam, zamkni, nosit, nastavNosit } from '../core/state';
+import {
+  S,
+  mistoZbrani,
+  it,
+  same,
+  add,
+  take,
+  kg,
+  maxKg,
+  brzda,
+  kgOf,
+  maxHp,
+  maxAp,
+  mod,
+  val,
+  temp,
+  jeZam,
+  zamkni,
+  nosit,
+  nastavNosit
+} from '../core/state';
 import { mn } from '../core/rod';
 import { ITEMS, QN, type Slot } from '../data/items';
 import { DRUHY_V, jeDruh, poradiD, type DruhV } from '../data/druhy';
@@ -381,10 +401,13 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
   /** Čísla postavy, kdyby tu věc měla na sobě. */
   const zkus = (s: St) => {
     const d = it(s),
-      k: Slot = d.slot === 'zbran' ? S.hold : d.slot!,
+      drzi = S.hold,
+      k: Slot = d.slot === 'zbran' ? mistoZbrani() : d.slot!,
       o = S.eq[k];
     S.eq[k] = s;
+    if (k === 'zbran' || k === 'zbran2') S.hold = k;
     const r = cisla();
+    S.hold = drzi;
     if (o) S.eq[k] = o;
     else delete S.eq[k];
     return r;

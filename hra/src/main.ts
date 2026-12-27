@@ -870,7 +870,7 @@ cv.addEventListener(
 /** Klepnutí do světa: postava, schránka, dveře, nebo místo na zemi. */
 function tap(sx: number, sy: number, run: boolean) {
   if (!G.me || G.mode === 'konec' || G.mode === 'okno') return;
-  ui.cancel = true;
+  if (performance.now() - ui.busyOd > 400) ui.cancel = true;
   const { u: bu, m, h, b: box, x, z } = naCo(ui, sx, sy);
   if (G.mode === 'boj') {
     if (G.F?.sam) return prepniSam(G.F, false);

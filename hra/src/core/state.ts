@@ -233,6 +233,7 @@ export interface City {
     N: string[];
   };
   /** skříně a hromádky, do kterých hráč dal svoje věci (klíče z boxes) */ odl?: string[];
+  /** skříně na ulici už mají číslo podle místa, ne podle pořadí */ bx?: 1;
   dead: Record<string, 1>;
   seen: string;
   stations: Record<string, number>;
@@ -343,6 +344,7 @@ export interface ZadF {
   n: number;
   /** stav počítadla na začátku */ od?: number;
   /** kolikátým postaveným strojem to začalo */ sn?: number;
+  /** komu už hráč kvůli tomu něco dal: dvakrát tentýž je pořád jeden */ kdo?: string[];
   do: number;
 }
 export interface StavS {
@@ -1509,8 +1511,10 @@ export const mrazV = () => (dar('k:sever') ? 0.67 : 1);
 export const hladV = () => (hacek('hlad') ? 1.33 : 1) * (maJm('skafandr') ? 0.5 : 1);
 export const zizenV = () => hladV() * (dar('k:asie') ? 0.5 : 1);
 /** Stupeň přízně frakce, 0 až 4. */
+/** Přízeň frakce v celých bodech: totéž číslo se ukazuje i porovnává se stupni. */
+export const prizenN = (f: string) => Math.min(100, Math.round(S?.pov?.['f:' + f] || 0) + (S?.a?.vyr >= 10 ? 10 : 0));
 export const prizen = (f: string) => {
-  const n = (S?.pov?.['f:' + f] || 0) + (S?.a?.vyr >= 10 ? 10 : 0);
+  const n = prizenN(f);
   return STUPNE_F.reduce((a, x) => a + (n >= x ? 1 : 0), 0);
 };
 /** Kdo vládne kraji: 0 pořád sedí jeho pán, 1 padl, −1 dohodl se. */
@@ -1593,6 +1597,8 @@ export const tihne = (beh = false) => {
 export const brzda = () => Math.round((1 - tihne(true) / 1.65) * 100);
 export const need = (l: number) => Math.round(60 * l ** 1.45);
 export const weapon = (): St | null => S.eq[S.hold] || null;
+/** Kam přijde zbraň, kterou si hráč bere do ruky: na volné místo, jinak místo té, kterou právě drží. */
+export const mistoZbrani = (): 'zbran' | 'zbran2' => (!S.eq.zbran ? 'zbran' : !S.eq.zbran2 ? 'zbran2' : S.hold);
 export const clockS = (t = S.t) => {
     const m = Math.floor(t % 1440);
     return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;

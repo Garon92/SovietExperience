@@ -2723,9 +2723,8 @@ export class Fight {
         G.ui.banner('Ikona pláče', 'Ještě není čas');
         return G.ui.hud();
       }
-      G.zabil = u ? { id: u.foe!.id, cs: u.name || u.foe!.cs, k: u.a.look.kind } : null;
     }
-    G.hurt(k);
+    G.hurt(k, false, 'rany', u ? { id: u.foe!.id, cs: u.name || u.foe!.cs, k: u.a.look.kind } : null);
   }
   /** Utíká z boje; když zmizí z dohledu, je pryč. */
   private async prchni(u: Unit, ap: number) {

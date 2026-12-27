@@ -56,7 +56,7 @@ export function zastavkaOkno(ui: Ui) {
     ev.stopPropagation();
     if ((ev.currentTarget as HTMLButtonElement).disabled) return;
     ui.close();
-    await prace(ui, 2600, d.co === 'Tábor' ? 'Stavím' : 'Opravuju', 'svar', 120);
+    if (!(await prace(ui, 2600, d.co === 'Tábor' ? 'Stavím' : 'Opravuju', 'svar', 120))) return;
     if (G.mode !== 'volno' || Z.chybiZ(z).length) return;
     const N = Z.opravZ(G, z);
     G.fade(() => {
@@ -72,16 +72,18 @@ export function zastavkaOkno(ui: Ui) {
     });
   });
 }
-/** Chvíle práce: postava pracuje, nahoře běží ukazatel. */
+/** Chvíle práce: postava pracuje, nahoře běží ukazatel. Vrátí, jestli ji dodělala. */
 export async function prace(ui: Ui, ms: number, cs: string, zvuk: string, min: number) {
   const G = ui.G as unknown as Hra;
   G.lock = true;
   G.me.play('search');
   audio.sfx(zvuk as Parameters<typeof audio.sfx>[0]);
-  await ui.busy(ms, cs);
+  const cele = await ui.busy(ms, cs);
   G.lock = false;
   G.me.play('idle');
+  if (cele === false || G.mode !== 'volno') return false;
   G.pass(min);
+  return true;
 }
 /** Zátaras nebo závěj přímo na kolejích. */
 export async function uvolnit(ui: Ui) {
@@ -90,7 +92,8 @@ export async function uvolnit(ui: Ui) {
     p = G.city.zatar;
   if (!q || !p) return;
   if (drzi(ui, p[0], p[1])) return void ui.toast('Nejdřív vyžeň ty, co to tu drží', 'bandita', -1);
-  await prace(ui, 2600, q.t === 'zavej' ? 'Odhazuju sníh' : 'Rozebírám', q.t === 'zavej' ? 'step_floor' : 'clank', q.t === 'zavej' ? 180 : 60);
+  if (!(await prace(ui, 2600, q.t === 'zavej' ? 'Odhazuju sníh' : 'Rozebírám', q.t === 'zavej' ? 'step_floor' : 'clank', q.t === 'zavej' ? 180 : 60)))
+    return;
   if (G.mode !== 'volno' || !Z.uklidZatar(S.city)) return;
   if (q.t === 'zavej') S.nrg = Math.max(5, S.nrg - 12);
   G.xp(Math.round(80 * (1 + S.lvl * 0.12)));

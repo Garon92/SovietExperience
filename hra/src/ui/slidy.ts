@@ -74,7 +74,7 @@ async function seber(ui: Ui) {
   ui.hud();
 }
 async function dojdi(ui: Ui) {
-  await prace(ui, 900, 'Rozhlížím se', 'step_snow', 5);
+  if (!(await prace(ui, 900, 'Rozhlížím se', 'step_snow', 5))) return;
   await Sl.nakonec(ui.G as unknown as Hra);
 }
 export const SLCSS = `

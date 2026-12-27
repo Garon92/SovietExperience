@@ -310,9 +310,10 @@ export async function nahod(G: Hra, rucne: boolean) {
   G.lock = true;
   G.me.play('search');
   audio.sfx(rucne ? 'vlece' : 'start', { vol: 0.8 });
-  await G.ui.busy(rucne ? 2600 : 1300, rucne ? 'Točím klikou' : 'Startuju');
+  const cele = await G.ui.busy(rucne ? 2600 : 1300, rucne ? 'Točím klikou' : 'Startuju');
   G.lock = false;
   G.me.play('idle');
+  if (cele === false || D !== q || G.mode !== 'volno') return;
   G.pass(rucne ? 50 : 4);
   if (rucne) S.nrg = Math.max(4, S.nrg - 9);
   if (D !== q || G.mode !== 'volno') return;

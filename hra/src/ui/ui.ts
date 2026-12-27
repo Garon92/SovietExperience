@@ -820,13 +820,14 @@ export class Ui extends Panels implements UI {
       this.fx.style.opacity = S.hp < maxHp() * 0.22 ? '.35' : '0';
     });
   }
+  /** od kdy postava pracuje: druhý klik dvojkliku práci neruší */ busyOd = 0;
   busy(ms: number, cs: string) {
     if (SPD.sim) return Promise.resolve(true);
     const c = this.rg.querySelectorAll('circle')[1] as any;
     this.rg.style.display = 'block';
     this.rg.querySelector('b')!.textContent = cs;
     this.cancel = false;
-    const t0 = performance.now();
+    const t0 = (this.busyOd = performance.now());
     return new Promise<boolean>(r => {
       const f = () => {
         const k = Math.min(1, ((performance.now() - t0) * tempo()) / ms);
@@ -836,6 +837,7 @@ export class Ui extends Panels implements UI {
         this.rg.style.top = s.y + 'px';
         if (k >= 1 || this.cancel) {
           this.rg.style.display = 'none';
+          if (this.cancel && this.G.mode === 'volno') this.toast('Nedokončeno', 'x', -1);
           r(!this.cancel);
         } else requestAnimationFrame(f);
       };

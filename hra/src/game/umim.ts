@@ -40,7 +40,7 @@ import { FOES } from '../data/rules';
 import { ITEMS } from '../data/items';
 import { LOOT } from '../data/items';
 import { R, rng, hash } from '../core/rng';
-import { hod } from '../core/stesti';
+import { hod, STROP } from '../core/stesti';
 import { cvic } from './vyvoj';
 import { povest } from './rezie';
 import { pouzijVenku } from './venku';
@@ -116,7 +116,7 @@ export function dvere(G: Game, d: Door): Volba[] {
     return o;
   }
   const w = has(S.inv, 'drat'),
-    jiste = um('zamDrat') || povol('zlodejka') || ma('paklice');
+    jiste = dratDrzi();
   o.push({
     id: 'drat',
     cs: 'Šperhák',
@@ -259,11 +259,13 @@ export async function viko(G: Game) {
   G.calm(-10, 'Rána', 'hrobka');
   return true;
 }
+/** Komu drát při odemykání nepraskne: ukazuje to okénko a podle toho se i platí. */
+export const dratDrzi = () => um('zamDrat') || povol('zlodejka') || has(S.inv, 'paklice') > 0;
 /** Jak na trezor: stejné okénko jako u dveří. */
 export function trezor(G: Game): Volba[] {
   const o: Volba[] = [],
     w = has(S.inv, 'drat'),
-    jiste = um('zamDrat') || povol('zlodejka') || ma('paklice');
+    jiste = dratDrzi();
   if (S.kody) o.push({ id: 'kod', cs: 'Zadat kód', ic: 'safe', t: 'Číslo od někoho, kdo ho znal. Otevře jeden trezor.', p: 100 });
   o.push({
     id: 'drat',
@@ -559,9 +561,10 @@ export async function probourej(G: Game, w: NonNullable<ReturnType<typeof stena>
   G.lock = true;
   G.me.play('attack');
   audio.sfx('clank', { vol: 1 });
-  await G.ui.busy(um('tezZed') ? 800 : 1700, 'Zeď');
+  const ok = await G.ui.busy(um('tezZed') ? 800 : 1700, 'Zeď');
   G.lock = false;
   G.me.play('idle');
+  if (ok === false || G.mode !== 'volno') return;
   G.pass(um('tezZed') ? 4 : 18);
   S.nrg = clamp(S.nrg - 6, 0, 100);
   (G.c.gone ||= {})[w.k] = 1;
@@ -692,7 +695,7 @@ export function hledejPasti(G: Game) {
       }
     }
 }
-export const sancePast = () => Math.round(clamp(48 + S.dov.tic * 0.35 + S.dov.mec * 0.35 + S.a.mrs * 3 + (um('ticPast') ? 40 : 0), 5, 98));
+export const sancePast = () => Math.round(clamp(48 + S.dov.tic * 0.35 + S.dov.mec * 0.35 + S.a.mrs * 3 + (um('ticPast') ? 40 : 0), 5, STROP));
 export function zneskodni(G: Game, p: Skryta) {
   G.act([[p.x, p.z]], true, async () => {
     G.me.face(p.x, p.z);

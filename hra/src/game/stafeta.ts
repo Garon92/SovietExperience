@@ -1,5 +1,5 @@
 // Štafeta: ve stejném světě začne někdo nový. Kdo žil, zůstane doma jako hlídač; kdo zemřel, má hrob.
-import { add, dayN, newSave, type Pas, type Save } from '../core/state';
+import { add, dayN, newSave, type Pas, type Save, type St } from '../core/state';
 import { odVlaku } from '../data/mista';
 
 /**
@@ -186,8 +186,26 @@ function domu(old: Save) {
   old.store = D.sklad || [];
   delete D.sklad;
 }
+/** Co na začátku zabavili, to se vrátí. Co má hráč na sobě teď, jde do batohu. */
+export function vratVeci(s: Save) {
+  const v = s.prolog?.v;
+  if (!v) return;
+  const ted = Object.values(s.eq).filter(Boolean) as St[];
+  s.eq = v.eq;
+  s.rub += v.rub;
+  for (const x of [...v.inv, ...ted]) add(s.inv, x);
+  delete s.prolog!.v;
+}
+/** První noc jinde končí: věci se vrátí a vánice, která k ní patřila, přejde. */
+export function uklidZac(s: Save) {
+  vratVeci(s);
+  if (s.prolog?.id === 'polar') s.van = undefined;
+  // první noc nikdo neumírá, ani když se hra zavřela v půlce omdlení
+  if (s.prolog && s.prolog.m === s.city && s.hp <= 0) s.hp = 1;
+}
 /** Uložená hra pro nového člověka ve světě toho předchozího. */
 export function predej(p: Pas, old: Save): Save {
+  uklidZac(old);
   const zije = !old.tvrdy || old.hp > 0;
   domu(old);
   const n: any = newSave(p, old.seed, old.city, old.cities[old.city]),

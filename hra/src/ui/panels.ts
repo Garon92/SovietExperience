@@ -27,7 +27,30 @@ import type { Job } from '../core/state';
 import { mn } from '../core/rod';
 import type { Hra } from '../game/base';
 import type { Unit } from '../game/units';
-import { S, St, it, add, take, has, spend, kg, maxKg, maxHp, mod, val, dayN, save, stat, mk, clamp, cityS, um, jeZam, nosit } from '../core/state';
+import {
+  S,
+  mistoZbrani,
+  St,
+  it,
+  add,
+  take,
+  has,
+  spend,
+  kg,
+  maxKg,
+  maxHp,
+  mod,
+  val,
+  dayN,
+  save,
+  stat,
+  mk,
+  clamp,
+  cityS,
+  um,
+  jeZam,
+  nosit
+} from '../core/state';
 import { halaOkno, vyzkumOkno } from './tovarna';
 import { T as TT } from './rozhovor';
 import { ITEMS, Slot } from '../data/items';
@@ -232,12 +255,14 @@ export class Panels {
   equip(s: St, from: St[]) {
     const d = it(s);
     let q = d.slot!;
-    if (q === 'zbran') q = !S.eq.zbran ? 'zbran' : !S.eq.zbran2 ? 'zbran2' : S.hold;
+    if (q === 'zbran') q = mistoZbrani();
     const old = S.eq[q],
       x = take(from, s);
     // co už v ruce ani v batohu není, to se nedá nasadit
     if (!x) return;
     S.eq[q] = from.includes(s) ? x : Object.assign(s, { n: 1 });
+    // „Do ruky“ znamená, že se s ní hned bojuje
+    if (q === 'zbran' || q === 'zbran2') S.hold = q;
     if (old) add(S.inv, old);
     this.G.dress();
     this.G.look2();

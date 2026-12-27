@@ -271,8 +271,10 @@ export function prohraOkno(U: Ui) {
     U.close(true);
     // nájezd, u kterého hráč padl, dobojuje dvůr bez něj
     if (G.rd) G.auto(G.rd.foes.length);
-    G.revive();
+    // uloží se až svět, který dohnal čas: jinak by zápis měl dnešní datum a město ze včerejška
+    G.revive(false);
     G.dohon(t0);
+    G.save();
     U.dalsi();
     if (z) setTimeout(() => U.banner(z), 900);
   });

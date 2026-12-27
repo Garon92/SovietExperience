@@ -11,7 +11,7 @@ import { vratTelefon } from './venku';
 import { partaNaDvore } from './sousede';
 import { lampyVchodu, oblecDomy } from './dum';
 import { odkryto } from './pristav';
-import { zacPad, zacPatro, zacTma, zacTu, zacUlice } from './zacatky';
+import { probral, zacPad, zacPatro, zacTma, zacTu, zacUlice } from './zacatky';
 import { krokU, polozSvicku, uSvicky, uvodDen, uvodNalada, uvodAura, uvodTick, uvodTicho } from './uvod';
 import { okoliTick, zivyDvur, predDomem } from './okoli';
 import { tikPockej } from './pockej';
@@ -107,13 +107,14 @@ import { cvic } from './vyvoj';
 import { prapor, hlidejNormu } from './norma';
 import { platny } from './domov';
 import { dejUc, ucTik, zrusUc } from './ucinky';
-import { hod } from '../core/stesti';
+import { hod, STROP } from '../core/stesti';
 import { RADY } from '../data/boj';
 import { KRAJANE, DRUH, POVAHY } from '../data/nepratele';
 import { panUvod, ppmVeze, naladaVeze, tikVez, vezTed, vstupVez } from './moskva-vez';
 import { tikUlice } from './moskva-ulice';
 import { tikVystava, usadVystavu } from './moskva-vystava';
 import { naladaMetra, teploDole, tikMetro, vstupMetro } from './moskva-metro';
+import { srovnejVenku } from './odlozene';
 import { mistoU, naladaPodz, obsadPodz, opustPodz, teploPodz, tikPodz, vstupPodz } from './podzemi';
 import * as umim from './umim';
 import { podoba, podobaVenku, naTelo } from './podoba';
@@ -394,6 +395,8 @@ export class Game {
   /** město se právě staví, na postavu se zatím nedá spolehnout */ private nacita = false;
   load(first = false) {
     this.nacita = true;
+    // hra zavřená, když hráč první noc omdlel: najdou ho i tak
+    probral();
     oznacPosledni();
     for (const L of [S.inv, S.store]) for (const s of L.filter(s => s.i === 'esus' && !s.jm)) (L.splice(L.indexOf(s), 1), add(L, s));
     zapomenLidi();
@@ -496,6 +499,7 @@ export class Game {
     this.base0 = null;
     this.solids();
     this.vozySem();
+    srovnejVenku(this);
     setTimeout(() => (this as any).dedictvi?.(), 1500);
     this.e.scene.add(this.ring, this.mark, this.prints);
     this.prints.count = 0;
@@ -673,7 +677,13 @@ export class Game {
     if (!p) return null;
     [n[1], n[2]] = p;
     let q!: Prop;
+    // co hráč nechal ve staré věci, leží vedle; nová začíná prázdným zápisem
+    srovnejVenku(this);
+    const skrini = E.lvl.boxes.length;
     this.bezDvora(() => (q = E.props[pridej(E, k, p[0], p[1], 0, { on: true })]));
+    for (const b of E.lvl.boxes.slice(skrini)) delete c.boxes[b.id];
+    srovnejVenku(this);
+    if (!this.floor) this.bags();
     this.view.rechunk(q);
     this.outLamps();
     return q;
@@ -2167,8 +2177,10 @@ export class Game {
       v = s.d[i] / 255;
     return v > 0.35 ? v * 0.9 * zareniK() : 0;
   }
-  hurt(n: number, soft = false, cim: 'mraz' | 'hlad' | 'rany' = 'rany') {
+  /** `kdo` = čí rána to byla; bez něj za pád nemůže nikdo, ani ten, kdo hráče složil minule. */
+  hurt(n: number, soft = false, cim: 'mraz' | 'hlad' | 'rany' = 'rany', kdo: Game['zabil'] = null) {
     this.cim = cim;
+    this.zabil = kdo;
     S.hp -= n;
     if (S.hp <= 0 && maJm('placici') && !dnes('placici')) {
       pouzij('placici');
@@ -2217,7 +2229,7 @@ export class Game {
     return true;
   }
   /** Po prohře: hra pokračuje doma. */
-  revive() {
+  revive(uloz = true) {
     this.me.st = 'klid';
     this.me.moving = false;
     this.me.play('idle');
@@ -2228,7 +2240,7 @@ export class Game {
     this.cim = '';
     if (!this.floor) this.packSeen();
     this.domu();
-    this.save();
+    if (uloz) this.save();
   }
   xp(n: number) {
     S.xp += Math.round(n * (1 + mod('xp') / 100));
@@ -2783,10 +2795,11 @@ export class Game {
       this.lock = true;
       this.me.play('search');
       audio.sfx('svar');
-      await this.ui.busy(2200, 'Trezor');
+      const ok = await this.ui.busy(2200, 'Trezor');
       this.lock = false;
       this.me.play('idle');
-      if (!spend([S.inv], 'vrtak', 1)) return false;
+      // nedokončená práce nic nestojí a nic nezmění
+      if (ok === false || this.mode !== 'volno' || !spend([S.inv], 'vrtak', 1)) return false;
       this.pass(20);
       cvic('mec', 40, 'trezor');
       this.calm(-8, 'Vrtání', 'gears');
@@ -2798,9 +2811,10 @@ export class Game {
     this.lock = true;
     this.me.play(silou ? 'attack' : 'search');
     audio.sfx(silou ? 'clank' : 'locked');
-    await this.ui.busy(1300, silou ? 'Panty' : 'Trezor');
+    const cele = await this.ui.busy(1300, silou ? 'Panty' : 'Trezor');
     this.lock = false;
     this.me.play('idle');
+    if (cele === false || this.mode !== 'volno') return false;
     this.pass(12);
     if (silou) {
       // kdo na to má, vyrve dvířka i s panty
@@ -2812,7 +2826,7 @@ export class Game {
       return true;
     }
     const ok = hod(p, 'trezor').ok,
-      jiste = um('zamDrat') || povol('zlodejka') || has(S.inv, 'paklice') > 0;
+      jiste = umim.dratDrzi();
     cvic('zam', ok ? 78 : 58, 'trezor');
     if (!jiste) spend([S.inv], 'drat', 1);
     if (ok) return true;
@@ -3119,7 +3133,7 @@ export class Game {
       clamp(
         this.crowRozpis(d).reduce((a, x) => a + x[1], 0),
         4,
-        um('tezDvere') || maJm('hladove') ? 100 : 98
+        um('tezDvere') || maJm('hladove') ? 100 : STROP
       )
     );
   }
@@ -3216,9 +3230,10 @@ export class Game {
         this.lock = true;
         this.me.play('search');
         audio.sfx('locked', { vol: 0.4 });
-        await this.ui.busy(700 + Math.min(4, n) * 260, 'Klíč po klíči');
+        const cele = await this.ui.busy(700 + Math.min(4, n) * 260, 'Klíč po klíči');
         this.lock = false;
         this.me.play('idle');
+        if (cele === false || this.mode !== 'volno') return 'nic';
         this.pass(2 + 2 * Math.min(4, n));
         (h.kl ||= {})[d.id] = n;
         if (!hod(p, 'klice').ok) {
@@ -3237,22 +3252,23 @@ export class Game {
     if (['kouzlo', 'kyselina', 'svarecka', 'zed', 'dynamit', 'kopat', 'balkon'].includes(how)) return this.doorSilou(d, how, h);
     const p = how === 'drat' ? this.lockChance(d) : this.crowChance(d),
       tise = how === 'pacidlo' && um('tezPaka') && !h.paka;
-    if (tise) h.paka = 1;
     this.lock = true;
     this.me.play(how === 'drat' ? 'search' : 'attack');
     if (how === 'pacidlo') audio.sfx(this.crowKind() === 'pacidlo' ? 'paceni' : 'clank', { vol: tise ? 0.15 : 1 });
     else audio.sfx('locked');
-    await this.ui.busy(
+    const cele = await this.ui.busy(
       how === 'drat' ? 1100 : 700,
       how === 'drat' ? 'Zámek' : { pacidlo: 'Páčidlo', sekera: 'Sekera', noha: 'Kopanec' }[this.crowKind()]
     );
     this.lock = false;
     this.me.play('idle');
+    if (cele === false || this.mode !== 'volno') return 'nic';
+    if (tise) h.paka = 1;
     this.pass(how === 'drat' ? 6 : 3);
     const v = hod(p, how === 'drat' ? 'zamek' : 'paceni');
     if (v.znovu) this.ui.toast('Štěstí ti dalo druhý pokus', 'luck', 1);
     if (how === 'drat') {
-      if (!um('zamDrat') && !povol('zlodejka') && !(has(S.inv, 'paklice') && R.ch(0.8))) spend([S.inv], 'drat', 1);
+      if (!umim.dratDrzi()) spend([S.inv], 'drat', 1);
       cvic('zam', (v.ok ? 34 : 20) + d.lock * 18, 'zamek' + d.lock);
     } else cvic('tez', 20 + d.lock * 10, 'dvere');
     if (how === 'pacidlo') {
@@ -3270,7 +3286,7 @@ export class Game {
       return 'otevreno';
     }
     audio.sfx('locked');
-    this.ui.toast(how === 'drat' ? (um('zamDrat') || povol('zlodejka') ? 'Zámek drží' : 'Drát praskl') : 'Drží', 'lock', -1);
+    this.ui.toast(how === 'drat' ? (umim.dratDrzi() ? 'Zámek drží' : 'Drát praskl') : 'Drží', 'lock', -1);
     void k;
     void fl;
     return 'nic';
@@ -3280,7 +3296,7 @@ export class Game {
     this.lock = true;
     this.me.play(how === 'kouzlo' || how === 'kyselina' || how === 'balkon' ? 'search' : 'attack');
     audio.sfx(how === 'kyselina' ? 'steam' : how === 'kouzlo' ? 'locked' : how === 'balkon' ? 'step_snow' : 'clank');
-    await this.ui.busy(
+    const cele = await this.ui.busy(
       how === 'kopat' ? 2600 : 900,
       {
         kouzlo: 'Kouzlo',
@@ -3294,6 +3310,7 @@ export class Game {
     );
     this.lock = false;
     this.me.play('idle');
+    if (cele === false || this.mode !== 'volno') return 'nic';
     if (how === 'kouzlo') umim.dnesKouzlo(true);
     if (how === 'kyselina' && !(um('cheKyselina') && R.ch(0.6))) spend([S.inv], 'kyselina', 1);
     if (how === 'dynamit') {

@@ -45,6 +45,7 @@ export interface Trasa {
   /** kolikátý den čeká v městě a proč: nic nevynáší, sklad je prázdný nebo plný, nejsou peníze */ ceka?: number;
   proc?: Proc;
   od: number;
+  /** ještě nikdy nedojela: zkušenosti jsou za jízdu, ne za podpis */ nova?: 1;
 }
 type Proc = 'ztrata' | 'sklad' | 'plno' | 'penize';
 export const trasy = () => (S.trasy ||= []) as Trasa[];
@@ -113,6 +114,7 @@ interface Dvojice {
   kupJen(m: Konec, n: number): void;
   rub: number;
   stat?(k: string, n: number): void;
+  /** auto je na konci cesty */ dojel?(): void;
 }
 /** Auto na cestě: kolik uveze, co spálí a co mu cestou v průměru seberou, když veze náklad za tolik. */
 interface Vuz {
@@ -315,6 +317,7 @@ function jedDen(t: Jizda, W: Dvojice, j: { km: number; v: number }, a: Vuz, ujel
     }
     t.p = cil;
     t.jede = undefined;
+    W.dojel?.();
     // vyložit, sehnat náklad, naložit
     km -= zb + j.v * 0.25;
   }
@@ -537,6 +540,7 @@ export function zalozTrasu(G: Hra, a: Auto, x: string, y: string, tam: string, z
     vyd: [],
     dnes: 0,
     od: dayN(),
+    nova: 1,
     sklad: K.sklad && tam !== SAM ? 1 : undefined,
     zsk: K.zsk && zpet !== SAM ? 1 : undefined,
     tdo: K.tdo && tam !== SAM ? 1 : undefined,
@@ -547,9 +551,6 @@ export function zalozTrasu(G: Hra, a: Auto, x: string, y: string, tam: string, z
   if (rid) rid.vyp = 'trasa';
   a.trasa = t.id;
   trasy().push(t);
-  cvic('obc', 55, 'trasa');
-  cvic('vel', 40, 'trasa');
-  stat('tras');
   zapis('karavana', `Nová trasa: ${misto(x)!.cs} – ${misto(y)!.cs}`);
   return 'ok';
 }
@@ -708,7 +709,14 @@ function doopravdy(G: Hra, t: Trasa): Dvojice {
     set rub(v) {
       S.rub = v;
     },
-    stat
+    stat,
+    dojel() {
+      if (!t.nova) return;
+      delete t.nova;
+      cvic('obc', 55, 'trasa');
+      cvic('vel', 40, 'trasa');
+      stat('tras');
+    }
   };
 }
 function prepadena(t: Trasa, a: Auto, N: string[]) {

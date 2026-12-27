@@ -20,12 +20,14 @@ import { dorazil, nove, objevU, prestup } from './cestuj';
 import { zapis } from './denik';
 import { domuPak } from './misto';
 import { kroky } from './otisky';
+import { uklidZac, vratVeci } from './stafeta';
 export interface ZacS {
   id: ZacId;
   /** místo a domov */ m: string;
   d: string;
   /** krok; DOMU = už jen dojít do bytu */ k: number;
   /** co se cestou rozhodlo */ z: Record<string, number>;
+  /** s čím přijede domů */ pr?: string;
   /** co hráči sebrali a zase dostane */ v?: { inv: St[]; eq: any; rub: number };
 }
 const DOMU = 90;
@@ -325,9 +327,10 @@ const prace = async (G: G, ms: number, cs: string, zvuk: string, min: number) =>
   G.lock = true;
   G.me.play('search');
   audio.sfx(zvuk as any);
-  await (G.ui as any).busy(ms, cs);
+  const cele = await (G.ui as any).busy(ms, cs);
   G.me.play('idle');
   G.lock = false;
+  if (cele === false || G.mode !== 'volno') return false;
   G.pass(min);
 };
 /** Volba v okně příhody. Následky značek zapíše a pak pokračuje. */
@@ -380,12 +383,45 @@ async function pozdeji(G: G, t: number, veta: string) {
     G.lock = false;
   }
 }
+/** Co přijde, až se zavře poslední okno. Kdyby hra mezitím skončila, zacTick to po načtení dožene. */
+async function az(G: G, jeste: () => boolean, co: () => Promise<void>) {
+  const g = G as G & { zacCeka?: boolean };
+  if (g.zacCeka) return;
+  g.zacCeka = true;
+  try {
+    while (G.ui.cur || G.mode !== 'volno' || G.lock) await wait(300);
+    if (zacTu() && jeste()) await co();
+  } finally {
+    g.zacCeka = false;
+  }
+}
+/** Poslední slovo padlo a zbývá odjet. */
+const naOdchodu = () => zacTu() && S.prolog!.k >= KROKY[S.prolog!.id].length;
+const ODJEZD: Partial<Record<ZacId, () => { h: number; zvuk: string; veta: string }>> = {
+  vezeni: () => ({
+    h: 12 * 60 + 40,
+    zvuk: 'step_snow',
+    veta: S.prolog?.z.soused ? 'Celou cestu nikdo z vás nepromluví' : 'Domů je to šestnáct kilometrů sněhem'
+  }),
+  orbita: () => ({ h: 12 * 60 + 20, zvuk: 'vlece', veta: 'Stařec zpívá a kůň zná cestu' })
+};
+const naCestu = (G: G) => az(G, naOdchodu, () => odjezd(G, [], { ...(ODJEZD[S.prolog!.id] || ODJEZD.orbita!)(), zprava: S.prolog!.pr }));
+/** Vysílačka domluvila a vánice má k ránu ustat. */
+const maUtichnout = () => zacTu() && S.prolog!.id === 'polar' && !!S.van && KROKY.polar[S.prolog!.k]?.id === 'sane';
+const utis = (G: G) =>
+  az(G, maUtichnout, async () => {
+    if (S.van) S.van.do = S.t;
+    S.van = undefined;
+    await pozdeji(G, 7 * 60 + 35, 'K ránu se vítr utišil');
+    G.ui.hud();
+    G.save();
+  });
 const AKCE: Record<string, (G: G) => Promise<void>> = {
   // ——— polární stanice ———
   async agregat(G) {
-    await prace(G, 1500, 'Startér je zmrzlý', 'clank', 3);
+    if (!(await prace(G, 1500, 'Startér je zmrzlý', 'clank', 3))) return;
     audio.sfx('clank', { rate: 0.8 });
-    await prace(G, 2100, 'Ještě jednou', 'motor_nahoru', 4);
+    if (!(await prace(G, 2100, 'Ještě jednou', 'motor_nahoru', 4))) return;
     const a = G.city.zac!.agregat,
       L = G.city.props
         .filter(p => SVITI.includes(p.k as string) && !p.on)
@@ -409,7 +445,7 @@ const AKCE: Record<string, (G: G) => Promise<void>> = {
     dal(G);
   },
   async pes(G) {
-    await prace(G, 1600, 'Odhrabuju sníh', 'step_snow', 5);
+    if (!(await prace(G, 1600, 'Odhrabuju sníh', 'step_snow', 5))) return;
     prih(G, 'p_pes', () => {
       pis('pes');
       for (const p of G.city.props)
@@ -425,30 +461,25 @@ const AKCE: Record<string, (G: G) => Promise<void>> = {
   },
   async radio(G) {
     audio.sfx('static', { vol: 0.5 });
-    await prace(G, 2200, 'Ladím', 'eter_klik', 4);
+    if (!(await prace(G, 2200, 'Ladím', 'eter_klik', 4))) return;
     audio.sfx('dosed', { vol: 0.6 });
     prih(G, 'p_hlas', () => {
-      void (async () => {
-        dal(G, { nic: true });
-        // příhoda se musí nejdřív zavřít
-        while (G.ui.cur || G.mode !== 'volno') await wait(300);
-        if (S.van) S.van.do = S.t;
-        S.van = undefined;
-        await pozdeji(G, 7 * 60 + 35, 'K ránu se vítr utišil');
-        G.ui.hud();
-        G.save();
-      })();
+      dal(G, { nic: true });
+      void utis(G);
     });
   },
   async sane(G) {
     const V = await vyber(G);
     if (!V) return;
-    (S.auta ||= []).push({ id: 'z' + S.seed, t: 'sane', kde: S.city, st: 90, nak: [], up: [], bp: 0 } as any);
     await odjezd(G, V, {
       h: 13 * 60 + 10,
       zvuk: 'vlece',
       veta: S.prolog!.z.pes ? 'Pes běží vepředu a zná cestu' : 'Sáně táhneš {sám|sama}',
-      auto: true
+      naMiste: () => {
+        const id = 'z' + S.seed;
+        if (!S.auta?.some(a => a.id === id)) (S.auta ||= []).push({ id, t: 'sane', kde: S.prolog!.d, st: 90, nak: [], up: [], bp: 0 } as any);
+        for (const a of S.auta!) if (a.id === id) a.kde = S.prolog!.d;
+      }
     });
   },
   // ——— vězení ———
@@ -462,9 +493,9 @@ const AKCE: Record<string, (G: G) => Promise<void>> = {
   },
   async zamek(G) {
     if (!S.prolog!.z.dvere) {
-      await prace(G, 1900, 'Drát klouže', 'paka', 6);
+      if (!(await prace(G, 1900, 'Drát klouže', 'paka', 6))) return;
       G.ui.float((G.me as any).head, 'cvak', '#ffd86a');
-      await prace(G, 1500, 'Ještě kousek', 'locked', 4);
+      if (!(await prace(G, 1500, 'Ještě kousek', 'locked', 4))) return;
     }
     otevriCelu(G);
     dal(G);
@@ -489,8 +520,8 @@ const AKCE: Record<string, (G: G) => Promise<void>> = {
     });
   },
   async uzliky(G) {
-    await prace(G, 1800, 'Hledám svoje číslo', 'search', 6);
-    vratVeci();
+    if (!(await prace(G, 1800, 'Hledám svoje číslo', 'search', 6))) return;
+    vratVeci(S);
     G.ui.toast('Tvoje věci, všechny', 'bag', 1);
     const V = await vyber(G);
     if (!V) return;
@@ -499,15 +530,8 @@ const AKCE: Record<string, (G: G) => Promise<void>> = {
   },
   async brana(G) {
     prih(G, 'v_brana', () => {
-      void (async () => {
-        dal(G, { nic: true });
-        while (G.ui.cur || G.mode !== 'volno' || G.lock) await wait(300);
-        await odjezd(G, [], {
-          h: 12 * 60 + 40,
-          zvuk: 'step_snow',
-          veta: S.prolog?.z.soused ? 'Celou cestu nikdo z vás nepromluví' : 'Domů je to šestnáct kilometrů sněhem'
-        });
-      })();
+      dal(G, { nic: true });
+      void naCestu(G);
     });
   },
   // ——— vlak ———
@@ -525,9 +549,12 @@ const AKCE: Record<string, (G: G) => Promise<void>> = {
   async snih(G) {
     const spolu = !!S.prolog!.z.lidi,
       n = spolu ? 2 : 3;
-    for (let i = 0; i < n; i++) {
-      await prace(G, 1700, ['Kopu', 'Pod sněhem je led', 'Už je vidět kolej'][i + 3 - n], i % 2 ? 'dig' : 'step_snow', spolu ? 25 : 45);
+    // co je odházené, zůstane odházené, i kdyby ho něco vyrušilo
+    for (let i = S.prolog!.z.snih || 0; i < n; i++) {
+      if (!(await prace(G, 1700, ['Kopu', 'Pod sněhem je led', 'Už je vidět kolej'][i + 3 - n], i % 2 ? 'dig' : 'step_snow', spolu ? 25 : 45)))
+        return;
       if (!spolu) S.nrg = Math.max(8, S.nrg - 6);
+      S.prolog!.z.snih = i + 1;
     }
     pis('zavej');
     for (const p of G.city.props) if (/^zavej_(trat|hreben)$/.test(p.k as string)) ((p.off = true), G.view.rechunk(p));
@@ -552,22 +579,20 @@ const AKCE: Record<string, (G: G) => Promise<void>> = {
       await wait(1500);
       audio.sfx('koleje', { vol: 0.8 });
     });
-    const d = S.cities[S.prolog!.d];
-    if (lide) {
-      d.lidi = (d.lidi || 0) + 5;
-      S.pov.k = S.pov.k || 0;
-    }
-    if (S.prolog!.z.kluk) d.lidi = (d.lidi || 0) + 1;
     await odjezd(G, V, {
       h: 11 * 60 + 50,
       zvuk: 'dal_vlak',
       veta: lide ? 'Ve vagonu někdo poprvé po dnech zpívá' : 'Zbytek vlaku zůstává ve sněhu. Díváš se, dokud jde',
-      zprava: lide ? 'S tebou přijelo pět lidí. Bydlí ve tvém domě' : undefined
+      zprava: lide ? 'S tebou přijelo pět lidí. Bydlí ve tvém domě' : undefined,
+      naMiste: () => {
+        const d = S.cities[S.prolog!.d];
+        d.lidi = (d.lidi || 0) + (lide ? 5 : 0) + (S.prolog!.z.kluk ? 1 : 0);
+      }
     });
   },
   // ——— oběžná dráha ———
   async pristroje(G) {
-    await prace(G, 1500, 'Odepínám pásy', 'clank', 5);
+    if (!(await prace(G, 1500, 'Odepínám pásy', 'clank', 5))) return;
     const V = await vyber(G);
     if (!V) return;
     for (const q of V) for (const [i, n] of q.da) vec(i, n);
@@ -586,17 +611,10 @@ const AKCE: Record<string, (G: G) => Promise<void>> = {
   },
   async jurta(G) {
     prih(G, 'o_jurta', () => {
-      void (async () => {
-        const L = [...objevU(S.prolog!.d, 3 + (S.prolog!.z.svetla || 0))].map(m => m.cs);
-        dal(G, { nic: true });
-        while (G.ui.cur || G.mode !== 'volno' || G.lock) await wait(300);
-        await odjezd(G, [], {
-          h: 12 * 60 + 20,
-          zvuk: 'vlece',
-          veta: 'Stařec zpívá a kůň zná cestu',
-          zprava: L.length ? 'Shora jsi {viděl|viděla}: ' + L.join(', ') : undefined
-        });
-      })();
+      const L = [...objevU(S.prolog!.d, 3 + (S.prolog!.z.svetla || 0))].map(m => m.cs);
+      if (L.length) S.prolog!.pr = 'Shora jsi {viděl|viděla}: ' + L.join(', ');
+      dal(G, { nic: true });
+      void naCestu(G);
     });
   }
 };
@@ -610,15 +628,6 @@ function otevriCelu(G: G) {
   F!.setDoor(d, true);
   audio.sfx('dvere_kov', { vol: 0.8 });
 }
-function vratVeci() {
-  const v = S.prolog?.v;
-  if (!v) return;
-  const ted = Object.values(S.eq).filter(Boolean) as St[];
-  S.eq = v.eq;
-  S.rub += v.rub;
-  for (const x of [...v.inv, ...ted]) add(S.inv, x);
-  delete S.prolog!.v;
-}
 /** Vybrat, co s sebou. Roboti berou první. */
 const vyber = (G: G): Promise<Nalozit[] | null> => vyberOkno.f(G, ZAC[S.prolog!.id]);
 export const vyberOkno: { f: (G: G, z: (typeof ZAC)[string]) => Promise<Nalozit[] | null> } = { f: async (_G, z) => z.L.slice(0, z.n) };
@@ -626,7 +635,8 @@ export const titulek: { f: (G: G, ru: string, cs: string, sub?: string, ms?: num
 export const letDolu: { f: (G: G) => Promise<void> } = { f: async () => {} };
 
 // ——— domů ———
-async function odjezd(G: G, V: Nalozit[], o: { h: number; zvuk: string; veta: string; zprava?: string; auto?: boolean }) {
+/** Odměny a změny (`naMiste`) přijdou až s příjezdem: kdo hru zavře cestou, vyjede znovu a nic se nezdvojí. */
+async function odjezd(G: G, V: Nalozit[], o: { h: number; zvuk: string; veta: string; zprava?: string; naMiste?: () => void }) {
   const z = S.prolog!,
     od = S.t,
     pryc = S.city,
@@ -637,10 +647,11 @@ async function odjezd(G: G, V: Nalozit[], o: { h: number; zvuk: string; veta: st
   audio.sfx(o.zvuk as any, { vol: 0.7 });
   await titulek.f(G, misto(z.d)!.cs.toUpperCase(), rodZ(o.veta, !!S.zena), '', 3400);
   S.t = Math.max(S.t + 170, den + o.h);
-  vratVeci();
+  uklidZac(S);
   S.van = undefined;
   z.k = DOMU;
-  if (o.auto) for (const a of S.auta || []) if (a.kde === pryc) a.kde = z.d;
+  delete z.pr;
+  o.naMiste?.();
   prestup(G as any, z.d, od);
   // co se vezlo, leží doma; co se neslo, je v batohu
   for (const q of V) for (const [i, n] of q.da) add(S.store, mk(i, n));
@@ -656,9 +667,8 @@ async function odjezd(G: G, V: Nalozit[], o: { h: number; zvuk: string; veta: st
 }
 /** Hráč odešel po svém nebo ho odnesli: začátek končí, sebrané věci se vrátí. */
 function ukonci(G: G) {
-  vratVeci();
+  uklidZac(S);
   pesPryc();
-  if (S.van && S.prolog?.id === 'polar') S.van = undefined;
   S.prolog = undefined;
   G.ui.hud();
 }
@@ -753,6 +763,14 @@ function zhasniReflektor(G: G) {
   if (!G.e.oko && !G.e.reziser) G.e.kuzely = [];
   if (kuzel.E !== G.city) kuzel = null;
 }
+/** Našli ho: zdraví, teplo, čas. Volá se i po načtení: hra zavřená během omdlení neznamená smrt. */
+export function probral() {
+  if (!zacTu() || S.hp > 0) return;
+  S.t += 40;
+  S.hp = Math.round(maxHp() * 0.55);
+  S.uc = S.uc.filter(u => u.id !== 'krvaci');
+  S.warm = Math.max(S.warm, 45);
+}
 /** První noc nikdo neumírá. Najdou ho, ohřejí a jde se dál. */
 export async function zacPad(G: G) {
   G.lock = true;
@@ -763,10 +781,7 @@ export async function zacPad(G: G) {
   await G.dim(1, 900);
   G.ui.banner('Ještě ne', S.zena ? 'Probrala ses' : 'Probral ses');
   (G as any).F?.end?.('');
-  S.hp = Math.round(maxHp() * 0.55);
-  S.uc = S.uc.filter(u => u.id !== 'krvaci');
-  S.warm = Math.max(S.warm, 45);
-  S.t += 40;
+  probral();
   for (const u of G.floor ? G.units : G.street) if (u.side === 'zly' && u.st !== 'mrtvy') u.dispose();
   G.street = G.street.filter(u => u.side !== 'zly');
   G.units = G.units.filter(u => u.side !== 'zly');
@@ -795,6 +810,8 @@ export function zacTick(G: G, dt: number) {
   tik = 0.5;
   const z = S.prolog;
   if (z.k < DOMU && S.city !== z.m) return ukonci(G);
+  if (naOdchodu()) return void naCestu(G);
+  if (maUtichnout()) void utis(G);
   if (z.k >= DOMU) {
     // doma: dál vede obyčejný první večer
     if (S.city === z.d && G.floor && G.isHome()) {

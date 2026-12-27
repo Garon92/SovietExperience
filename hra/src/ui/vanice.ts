@@ -152,7 +152,7 @@ export function zasypaneDvere(ui: Ui, pak: () => void): boolean {
   e.querySelector('[data-jo]')!.addEventListener('click', async ev => {
     ev.stopPropagation();
     ui.close();
-    await prace(ui, 2400, 'Odhazuju sníh', 'step_floor', m);
+    if (!(await prace(ui, 2400, 'Odhazuju sníh', 'step_floor', m))) return;
     V.odhazej();
     G.obnovVen();
     pak();

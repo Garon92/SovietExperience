@@ -9,6 +9,7 @@ export const E_NONE = 0,
   E_LOCK = 5;
 export interface Box {
   id: string;
+  /** pod čím ji znaly starší hry */ bylo?: string;
   kind: PropKind;
   cs: string;
   x: number;

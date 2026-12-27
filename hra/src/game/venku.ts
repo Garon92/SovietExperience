@@ -44,6 +44,7 @@ interface VecV {
   /** nabídne se, až když u toho hráč stojí (stromů je plná ulice) */ dosah?: number;
   f: (G: Hra, p: Put) => Vysl | void;
   /** v jiném stavu se s věcí dělá něco jiného */ jinak?: (p: Put) => VecV | undefined;
+  /** co z toho padne jen někdy: zápisník to neslibuje */ mozna?: string[];
   /** jen otevře okno: netrvá to a nejde to vyčerpat */ hned?: (G: Hra) => void;
 }
 /** Co se s věcí dá dělat právě teď. */
@@ -392,6 +393,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 8,
     dny: 2,
     ne: () => (mrzne(-4) ? 'Zmrzlé na kost' : ''),
+    mozna: ['ryba'],
     f: () => (R.ch(0.6) ? { dej: [['ryba', R.int(1, 2)]] } : { t: 'Jen řasy' })
   },
   pytle: {
@@ -409,6 +411,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 10,
     dny: 0,
     dela: 'Přehazuju pneumatiky',
+    mozna: ['pneu'],
     f: () => (R.ch(0.16) ? { dej: [['pneu', 1]], t: 'Tahle by ještě jezdila', xp: 4 } : { dej: [['guma', 1]] })
   },
   smrk: strom(5),
@@ -812,7 +815,7 @@ function tipSloup(G: Hra) {
 }
 const klic = (i: number, p?: Put) => (p?.sez ? 's:' + p.sez : 'v:' + i);
 /** Kdy půjde věc znovu: v zápisu města je den, od kterého je hotová. */
-const hotovo = (i: number, p?: Put) => (cityS().venku ||= {})[klic(i, p)] ?? 0;
+const hotovo = (i: number, p: Put) => (cityS().venku ||= {})[klic(i, p)] ?? 0;
 export interface VenkuZn {
   i: number;
   p: Put;
@@ -837,7 +840,7 @@ export function okolo(G: Hra, r = 7): VenkuZn[] {
     .filter(v => !v.d.dosah || ++stromu < 3)
     .slice(0, 4);
 }
-/** Věc → co ji na ulici dá jistě. Podle toho úkol pošle hráče k nejbližšímu místu. */
+/** Věc → co ji na ulici dá. Podle toho úkol pošle hráče k nejbližšímu místu; co ji dá jen někdy, má `mozna`. */
 export const VENKU_DA: Record<string, Put['k'][]> = {
   cihly: ['sut', 'sut_velka'],
   drevo: ['klady', 'drevnik', 'ker', ...STROMY],
@@ -851,16 +854,16 @@ export const VENKU_DA: Record<string, Put['k'][]> = {
   voda: ['studna', 'sudy_voda', 'ledove_bloky', 'kolonka'],
   ropa: ['sudy_ropy', 'cisterna', 'vagon_cisterna']
 };
-export type Nejbliz = { cs: string; ic: string; kroku: number; jdi: () => void };
-/** Nejbližší místo ve čtvrti, kde si hráč věc může hned vzít: halda, suť, strom, studna. */
+export type Nejbliz = { cs: string; ic: string; kroku: number; /** jen někdy */ mozna?: boolean; jdi: () => void };
+/** Nejbližší místo ve čtvrti, kde si hráč věc může hned vzít: halda, suť, strom, studna. Jisté má přednost před možným. */
 export function nejblizVenku(G: Hra, i: string): Nejbliz | null {
   const F = G.floor,
     od = F && G.city.entries.find(e => e.b === F.b.id && e.sec === F.sec)?.out,
     [x, z] = od || [G.me.x, G.me.z],
     L: Nejbliz[] = [],
-    dej = (cs: string, ic: string, px: number, pz: number, jdi: () => void) => {
+    dej = (cs: string, ic: string, px: number, pz: number, jdi: () => void, mozna = false) => {
       const kroku = Math.round(Math.hypot(px - x, pz - z));
-      if (kroku < 60) L.push({ cs, ic, kroku, jdi });
+      if (kroku < 60) L.push({ cs, ic, kroku, mozna, jdi });
     };
   for (const h of G.yard?.heaps || [])
     if (KOPANI[h.k]?.every(v => v.some(n => n[0] === i))) {
@@ -871,10 +874,10 @@ export function nejblizVenku(G: Hra, i: string): Nejbliz | null {
   if (K)
     G.city.props.forEach((p, n) => {
       const d = K.includes(p.k) && delat(p);
-      if (!d || p.off || p.broken || hotovo(n) > S.t || d.kdy?.(G, p) === false || d.ne?.(G, p)) return;
-      dej(d.cs, d.ic, p.x, p.z, () => G.act(dlazdice(p), true, () => void pouzijVenku(G, n), true));
+      if (!d || p.off || p.broken || hotovo(n, p) > S.t || d.kdy?.(G, p) === false || d.ne?.(G, p)) return;
+      dej(d.cs, d.ic, p.x, p.z, () => G.act(dlazdice(p), true, () => void pouzijVenku(G, n), true), !!d.mozna?.includes(i));
     });
-  return L.sort((a, b) => a.kroku - b.kroku)[0] || null;
+  return L.sort((a, b) => +!!a.mozna - +!!b.mozna || a.kroku - b.kroku)[0] || null;
 }
 export function dlazdice(p: Put): P2[] {
   const d = PROPS[p.k],
@@ -890,6 +893,8 @@ export async function pouzijVenku(G: Hra, i: number) {
   const p = G.city.props[i],
     d = p && delat(p);
   if (!d || G.mode !== 'volno' || G.lock) return;
+  // než sem hráč došel, mohlo to zmizet nebo už to vybral jinudy
+  if (p.off || p.broken || (p.k !== ('hrob' as string) && hotovo(i, p) > S.t)) return G.ui.toast('Tady už nic není', d.ic, -1);
   const ne = d.ne?.(G, p);
   if (ne) return G.ui.toast(ne, d.ic, -1);
   if (d.hned) return d.hned(G);
