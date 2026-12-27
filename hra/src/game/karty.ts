@@ -9,6 +9,7 @@ import type { Styl } from './durak';
 import { maRys, nalada, pamatuj, sklon, tajRec, veta } from './lide';
 import { lezi } from './parta';
 import type { Npc } from './people';
+import { diky, splnSpolecnost } from './rozhovor';
 import { maVagon, naVlaku } from './souprava';
 import { cvic } from './vyvoj';
 import type { Unit } from './units';
@@ -90,13 +91,13 @@ export const mojeVeci = (s: St): St[] => {
     .sort((a, b) => cenaSt(a) - cenaSt(b))
     .slice(0, 3);
 };
-/** Ví ještě něco, co by mohl prohrát? */
-export const maSlovo = (p: Spoluhrac) => (!!p.c.taj && !p.c.tajz) || (!!p.n && !p.n.hot.tip);
+/** Ví ještě něco, co by mohl prohrát? Soused zná adresu, jen když ve městě ještě nějaká zbývá. */
+export const maSlovo = (p: Spoluhrac, G: Hra) => (!!p.c.taj && !p.c.tajz) || (!!p.n && !p.n.hot.tip && G.maTip());
 /** Cena toho, co ví, kdyby hráč prohrál. */
 export const SLOVO = 15;
 export const uzHral = (p: Spoluhrac) => (p.n ? (p.n.hot.durak || 0) > 2 : false);
-/** Vklady jdou na stůl hned: kdo vstane, o svoje přijde. */
-export function vloz(p: Spoluhrac | undefined, z: Sazka): boolean {
+/** Vklady jdou na stůl hned: kdo vstane, o svoje přijde. Než se dohraje, ví se o nich i v uložené hře. */
+export function vloz(p: Spoluhrac | undefined, z: Sazka, G?: Hra): boolean {
   if (z.id === 'rub') {
     if (S.rub < z.rub! || !p?.n || p.n.rub < z.rub!) return false;
     S.rub -= z.rub!;
@@ -109,10 +110,26 @@ export function vloz(p: Spoluhrac | undefined, z: Sazka): boolean {
     z.moje = take(S.inv, muj, z.moje!.n)!;
     z.jeho = take(p!.n!.goods, jeho, z.jeho!.n)!;
   } else if (z.id === 'slovo') {
-    if (S.rub < SLOVO) return false;
+    if (S.rub < SLOVO || !p || (G && !maSlovo(p, G))) return false;
     S.rub -= SLOVO;
   }
+  if (z.id !== 'nic' && z.id !== 'sluzba') S.stul = { z: { ...z }, kdo: p?.c?.id || '' };
   return true;
+}
+/** Hra se zavřela uprostřed partie: každému zpátky, co vložil. */
+export function vratVklady() {
+  const q = S.stul;
+  if (!q) return;
+  delete S.stul;
+  const { z, kdo } = q,
+    d = S.lide[kdo]?.dnes;
+  if (z.id === 'rub') {
+    S.rub += z.rub!;
+    if (d) d[2] += z.rub!;
+  } else if (z.id === 'vec') {
+    add(S.inv, z.moje!);
+    if (d) add(d[1], z.jeho!);
+  } else if (z.id === 'slovo') S.rub += SLOVO;
 }
 export interface Vysledek {
   /** co se stalo, krátké řádky */ L: string[];
@@ -126,10 +143,13 @@ export function dohraj(G: Hra, P: Spoluhrac[], z: Sazka, durak: number, vzdal = 
     vyhra = durak > 0,
     p = P[0];
   let rec: string | undefined;
+  delete S.stul;
   G.pass(vzdal ? 8 : 18 + 6 * P.length);
   const K = (S.karty ||= { n: 0, v: 0, p: 0 });
   if (K.den !== dayN()) ((K.den = dayN()), (K.dnes = 0));
-  K.dnes = (K.dnes || 0) + 1;
+  // partu sblíží dvě partie za den; rozehraná a opuštěná ani hra s cizím se do nich nepočítá
+  const doma = !vzdal && P.some(q => !q.n);
+  if (doma) K.dnes = (K.dnes || 0) + 1;
   if (!vzdal) {
     K.n++;
     if (vyhra) K.v++;
@@ -173,15 +193,20 @@ export function dohraj(G: Hra, P: Spoluhrac[], z: Sazka, durak: number, vzdal = 
       q.n.hot.durak = (q.n.hot.durak || 0) + 1;
       q.n.mood += 1;
       const k = c as Clovek;
-      pamatuj(k, 'zahral', false);
+      if (!vzdal) pamatuj(k, 'zahral', false);
       k.vz = clamp(k.vz + (vzdal ? 1 : (z.id === 'nic' ? 10 : vyhra ? 3 : 7) + (nalada(k) === 'smutek' ? 8 : 0)), -100, 100);
-    } else if (K.dnes! < 3) {
+      // komu chyběla společnost, ten ji teď měl
+      if (!vzdal && k.prani === 'spolecnost') {
+        got.push(...splnSpolecnost(G, k));
+        L.push(diky(k));
+      }
+    } else if (doma && K.dnes! < 3) {
       const m = c as Crew;
       m.mood = Math.min(3, m.mood + (durak > 0 && P[durak - 1] === q ? 0.2 : 0.5) + (maRys(m, 'hrac') ? 0.3 : 0));
       m.ver = clamp((m.ver ?? 50) + 1.5, 0, 100);
     }
   }
-  if (P.length > 1 && K.dnes! < 3) {
+  if (P.length > 1 && doma && K.dnes! < 3) {
     for (const [a, b] of dvojice(P.map(q => q.c as Crew))) posun(a, b, 3 + R.f(0, 2));
     L.push('Parta drží víc pohromadě.');
   }

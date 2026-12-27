@@ -8,10 +8,12 @@ import { zapis } from './denik';
 import { ozveSe } from './obchod';
 import { KRAJ } from '../data/kraje';
 import { vratTelefon } from './venku';
+import { vratZRuky } from './mojeulice';
 import { partaNaDvore } from './sousede';
 import { lampyVchodu, oblecDomy } from './dum';
 import { odkryto } from './pristav';
 import { vratZCesty } from './doprava';
+import { vratVklady } from './karty';
 import { probral, zacPad, zacPatro, zacTma, zacTu, zacUlice } from './zacatky';
 import { krokU, polozSvicku, uSvicky, uvodDen, uvodNalada, uvodAura, uvodTick, uvodTicho } from './uvod';
 import { okoliTick, zivyDvur, predDomem } from './okoli';
@@ -78,6 +80,7 @@ import {
   cesta,
   ucin,
   maJm,
+  maNastroj,
   obdobi,
   sviti,
   vitr,
@@ -401,6 +404,8 @@ export class Game {
     probral();
     // hra zavřená uprostřed cesty: nikam se nedojelo, zásoby na cestu jsou zpátky
     vratZCesty();
+    // ani od karet se neodchází s prázdnou: vklady z rozehrané partie jdou zpátky
+    vratVklady();
     vratSkryte();
     doplnVolby();
     dluznik.uklid();
@@ -480,6 +485,7 @@ export class Game {
   /** Postaví město a dvůr ze zápisu. */
   private mesto(first = false) {
     const c = this.c;
+    vratZRuky(c);
     this.city = postav(c, first || prvni(c));
     odnes(this.city, c.gone || {});
     ohne(this.city, ohneHori());
@@ -3139,7 +3145,7 @@ export class Game {
   crowRozpis(d: Door): [string, number][] {
     const k = this.crowKind();
     if (um('tezDvere')) return [['Klepu jednou', 100]];
-    if (maJm('hladove')) return [['Hladové páčidlo', 100]];
+    if (maNastroj('hladove')) return [['Hladové páčidlo', 100]];
     const o: [string, number][] = [
       [k === 'pacidlo' ? 'páčidlo' : k === 'sekera' ? 'sekera' : 'noha', k === 'pacidlo' ? 87 : k === 'sekera' ? 74 : 40],
       ['síla', S.a.sil * 6]
@@ -3181,7 +3187,7 @@ export class Game {
       clamp(
         this.crowRozpis(d).reduce((a, x) => a + x[1], 0),
         4,
-        um('tezDvere') || maJm('hladove') ? 100 : STROP
+        um('tezDvere') || maNastroj('hladove') ? 100 : STROP
       )
     );
   }

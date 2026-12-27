@@ -132,7 +132,7 @@ export function prihoda(ui: Ui, host: HTMLElement, v: { s: Vjev; k: Kdo; probehl
         hotovo = true;
         // teprve teď se opravdu stala
         v.probehla?.();
-        zaplat(x.o, kde, G);
+        zaplat(x.o, kde, G, v.k);
         if (x.o.dov) cvic(x.o.dov[0], 22, 'prih');
         else if (x.o.m === 'talk') cvic('rec', 18, 'prih');
         const r = ucin(G, f, k, kde);

@@ -5,7 +5,7 @@ import { S, add, hour, mk, stat, type City } from '../core/state';
 import { DLAZBY, STUPNE_U, ULICE, cenaU } from '../data/ulice';
 import { STROMY, UKLID } from '../data/vyroba';
 import { PROPS, propBox, type PropDef, type PropKind } from '../world/props';
-import { dropProp, type Estate, type Prop } from '../world/estate';
+import { dropProp, klicVeci, type Estate, type Prop } from '../world/estate';
 import { key as klicPole } from './yard';
 import { pridej, rozsvitLampu, zhasniLampu } from '../world/pridane';
 import { maDomov } from './svet';
@@ -13,15 +13,18 @@ import { presunKram } from './kram';
 import { zapis } from './denik';
 import { audio } from '../audio/audio';
 import type { P2 } from '../world/level';
+import { jmenoDomu } from '../world/domy';
 type G = Hra;
-/** Jedna postavená věc: druh, střed, natočení, semínko podoby a jestli patřila městu. */
-export type VecU = [k: string, x: number, z: number, ry: number, seed: number, mest?: 1];
+/** Jedna postavená věc: druh, střed, natočení, semínko podoby, jestli patřila městu, a číslo, které jí zůstane, i když se přestěhuje. */
+export type VecU = [k: string, x: number, z: number, ry: number, seed: number, mest?: 0 | 1, id?: number];
 export interface VRuceU {
   k: PropKind;
   seed: number;
   txt?: string;
   novy?: boolean;
   /** stála tu už před hráčem: rozebere se na míň, než stojí nová */ mest?: 1;
+  /** číslo věci a do kdy je vybraná: zvednutím se nic znovu neurodí */ id?: number;
+  vybrana?: number;
   /** kde to stálo, ať se to dá vrátit */ odkud?: { x: number; z: number; ry: number; klic?: string; kram?: 1; mesto?: () => void };
 }
 /** Jak daleko od domovních dveří je to ještě vlastní ulice. */
@@ -52,8 +55,12 @@ export const maVec = (c: City | undefined, k: string) => !!c?.ulice?.some(v => v
 export const smiPostavit = (c: City, k: string) => (ULICE[k].od || 0) <= stupenU(c);
 
 // ——— ve městě ———
-/** Elektrické lampy jsou natažené ze sklepa: svítí v noci a jen když je v domě proud. Lucerna si vystačí sama. */
-export const sviU = (c: City, k: string) => !ULICE[k]?.sv || (vnoci() && (k === 'lucerna' || !!c.houses[c.base.b + '/' + c.base.sec]?.el));
+/** Elektrické lampy jsou natažené ze sklepa: svítí v noci a jen když je v domě proud a pojistky jsou nahozené. Lucerna si vystačí sama. */
+export const sviU = (c: City, k: string) => !ULICE[k]?.sv || (vnoci() && (k === 'lucerna' || proudDoma(c)));
+const proudDoma = (c: City) => {
+  const h = c.houses[c.base.b + '/' + c.base.sec];
+  return !!h?.el && !((h.tma || 0) > S.t);
+};
 const vnoci = () => hour() < 7.2 || hour() >= 16.6;
 function vloz(c: City, E: Estate, v: VecU): Prop | null {
   if (!PROPS[v[0] as PropKind]) return null;
@@ -65,7 +72,20 @@ function vloz(c: City, E: Estate, v: VecU): Prop | null {
 }
 /** Postaví všechno, co si hráč rozmístil. Volá se dřív než věci, které si místo hledají samy. */
 export function postavUlici(c: City, E: Estate) {
-  for (const v of c.ulice || []) vloz(c, E, v);
+  // starší hra si pamatovala vybrané věci podle pořadí, a to se u přidaných měnilo: platilo by pro něco jiného
+  for (const k of Object.keys(c.venku || {})) if (/^v:\d+$/.test(k) && +k.slice(2) >= (E.stale ?? Infinity)) delete c.venku![k];
+  for (const v of c.ulice || []) {
+    v[6] ||= cisloU(c);
+    vloz(c, E, v);
+  }
+}
+const cisloU = (c: City) => (c.uid = (c.uid || 0) + 1);
+/** Hra se zavřela s věcí v ruce: stojí zase tam, odkud ji hráč zvedl. */
+export function vratZRuky(c: City) {
+  const q = c.vruceU;
+  delete c.vruceU;
+  if (q?.v && !c.ulice?.some(v => v[6] === q.v![6])) (c.ulice ||= []).push(q.v);
+  if (q?.g && c.gone) delete c.gone[q.g];
 }
 /** Večer se ulice rozsvítí a ráno zhasne, lampa po lampě od domu dál. */
 let dalsiS = 0;
@@ -116,27 +136,32 @@ export function smiU(G: G, k: PropKind, x: number, z: number, ry: number): strin
   return '';
 }
 /** Zahradil by si cestu od dveří do města? Hledá cestu, proto až při kliknutí. */
-export function zahradi(G: G, k: PropKind, x: number, z: number, ry: number): boolean {
-  if (!PROPS[k].solid) return false;
+export function zahradi(G: G, k: PropKind, x: number, z: number, ry: number): string {
+  if (!PROPS[k].solid) return '';
   const E = G.city,
     L = E.lvl,
     o = dvereU(G.c, E),
     C = kamU(E);
-  if (!o || !C.length) return false;
+  if (!o) return '';
   const { x: X, z: Z, w, h } = propBox({ k, x, z, ry } as Prop),
     zmena: number[] = [],
     // jak daleko od cíle se dá dojít
     kon = () => C.map(s => (([x, z]) => Math.hypot(x - s[0], z - s[1]))((L.path(o as P2, s, { near: true, max: 40000 }) || []).at(-1) || o)),
-    a = kon();
+    a = kon(),
+    D = L.dosah(o[0], o[1]),
+    // vchody, ke kterým se teď dojde: k žádnému se cesta nesmí zavřít
+    V = E.entries.filter(e => L.in(e.out[0], e.out[1]) && D[L.i(e.out[0], e.out[1])]);
   for (let j = Z; j < Z + h; j++)
     for (let i = X; i < X + w; i++)
       if (!L.solid[L.i(i, j)]) {
         L.solid[L.i(i, j)] = 1;
         zmena.push(L.i(i, j));
       }
-  const b = kon();
+  const b = kon(),
+    D1 = L.dosah(o[0], o[1]),
+    e = V.find(e => !D1[L.i(e.out[0], e.out[1])]);
   for (const i of zmena) L.solid[i] = 0;
-  return b.some((q, i) => q > a[i] + 3);
+  return b.some((q, i) => q > a[i] + 3) ? 'Tudy vede jediná cesta od domu' : e ? `Zavřelo by to vchod: ${jmenoDomu(E.blds[e.b], e.sec)}` : '';
 }
 /** Kam se z domu musí dát dojít: k silnici, na trh a k místu, kudy se přichází. */
 export const kamU = (E: Estate): P2[] => {
@@ -146,6 +171,23 @@ export const kamU = (E: Estate): P2[] => {
     .filter(Boolean)
     .map(p => [Math.round((p as P2)[0]), Math.round((p as P2)[1])]);
 };
+
+/**
+ * Pod čím si město pamatuje, do kdy je věc vybraná. Pořadí platí jen pro to, co ve městě stojí vždycky; co přibylo, má svoje číslo,
+ * nebo se pozná podle místa. Na pařez se sedá zvlášť, ať strom předtím dal cokoliv.
+ */
+export const klicVenku = (E: Estate, i: number, p: Prop): string =>
+  (p.sez
+    ? 's:' + p.sez
+    : p.ul?.[6]
+      ? 'u:' + p.ul[6]
+      : p.okl
+        ? 'o:' + p.okl
+        : p.dar
+          ? 'd:' + p.dar
+          : E.stale === undefined || i < E.stale
+            ? 'v:' + i
+            : klicVeci(E, i)) + (p.k === 'parez' ? ':sed' : '');
 
 // ——— zvednout, postavit, rozebrat ———
 /** Dá se s tou věcí hýbat? Vlastní, co přibylo k domu, krám a drobnosti po městě. Vzrostlé stromy ne. */
@@ -204,11 +246,16 @@ export function zvedniU(G: G, p: Prop): VRuceU | null {
   }
   if (p.ul) {
     if (p.ul[5]) v.mest = 1;
+    v.id = p.ul[6];
     c.ulice = c.ulice!.filter(q => q !== p.ul);
+    c.vruceU = { v: p.ul };
   } else if (p.okl) v.odkud!.klic = p.okl;
   else {
     // městská lavička: odteď je hráčova
-    v.odkud!.mesto = G.dropProp(G.city.props.indexOf(p));
+    const i = G.city.props.indexOf(p);
+    v.vybrana = c.venku?.[klicVenku(G.city, i, p)];
+    c.vruceU = { g: klicVeci(G.city, i) };
+    v.odkud!.mesto = G.dropProp(i);
     v.mest = 1;
     return v;
   }
@@ -233,9 +280,12 @@ export function polozU(G: G, v: VRuceU, x: number, z: number, ry: number): boole
     G.bezDvora(() => (p = E.props[pridej(E, v.k, x, z, ry, { on: true })]));
     p!.okl = v.odkud.klic;
   } else {
-    const q: VecU = [v.k, x, z, ry, v.seed];
-    if (v.mest) q[5] = 1;
+    const q: VecU = [v.k, x, z, ry, v.seed, v.mest || 0, v.id || cisloU(c)];
+    // město se mezitím postavilo znovu a věc už stojí, kde stála
+    if (!v.novy && !c.vruceU) return false;
+    delete c.vruceU;
     (c.ulice ||= []).push(q);
+    if (v.vybrana) (c.venku ||= {})['u:' + q[6]] = v.vybrana;
     // na stejném místě mohla kdysi stát uklizená věc stejného druhu
     if (c.gone) delete c.gone[`v|${v.k}|${x.toFixed(1)}|${z.toFixed(1)}`];
     G.bezDvora(() => (p = vloz(c, E, q)));
@@ -249,8 +299,10 @@ export function polozU(G: G, v: VRuceU, x: number, z: number, ry: number): boole
 export function vratU(G: G, v: VRuceU) {
   const o = v.odkud;
   if (!o) return;
-  if (o.mesto) o.mesto();
-  else polozU(G, { ...v, novy: false }, o.x, o.z, o.ry);
+  if (o.mesto) {
+    if (G.c.vruceU) o.mesto();
+    delete G.c.vruceU;
+  } else polozU(G, { ...v, novy: false }, o.x, o.z, o.ry);
 }
 export const rozebratNe = (v: VRuceU): string =>
   v.novy
@@ -270,6 +322,8 @@ export const zbudeU = (v: VRuceU): [string, number][] => (v.mest ? UKLID[v.k] ||
 export function rozeberU(G: G, v: VRuceU): [string, number][] {
   const L = zbudeU(v);
   if (v.odkud?.klic) (G.c.okoli ||= {})[v.odkud.klic] = 0;
+  delete G.c.vruceU;
+  if (v.id && G.c.venku) delete G.c.venku['u:' + v.id];
   for (const [i, n] of L) add(S.store, mk(i, n));
   return L;
 }

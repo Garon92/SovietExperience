@@ -277,6 +277,8 @@ export function nalodeni(G: Hra, n: number): P2[] {
   for (const [p] of L) if (o.length < n && !o.some(q => q[0] === p[0] && q[1] === p[1])) o.push(p);
   return o;
 }
+/** Kde vlak stojí, když se na trati něco řeší: hodiny běží dál, ale on se nehne. */
+let stal: { j: JizdaV; k: number } | null = null;
 let zbyva = 0,
   /** právě se řeší, co vlak zastavilo */ resi = false,
   mesto = '',
@@ -287,13 +289,17 @@ async function zastav(G: Hra, a: Auto, j: JizdaV) {
   try {
     const c = planCesty(G, j.kam, a, j.od, false);
     // zkratka přiblíží příjezd, vlak při tom na trati stojí, kde je
-    naCeste(c, min => {
-      const k = kdeJede(j),
-        zb = j.t1 - S.t,
-        m = Math.max(0, Math.min(min, zb - 10));
-      if (k < 1 && m > 0) ((j.t1 -= m), (j.t0 = S.t - (k / (1 - k)) * (zb - m)));
-      return m;
-    });
+    naCeste(
+      c,
+      min => {
+        const k = kdeJede(j),
+          zb = j.t1 - S.t,
+          m = Math.max(0, Math.min(min, zb - 10));
+        if (k < 1 && m > 0) ((j.t1 -= m), (j.t0 = S.t - (k / (1 - k)) * (zb - m)));
+        return m;
+      },
+      min => ((j.t0 += min), (j.t1 += min))
+    );
     if (typ === 'prepad') {
       audio.sfx('horn', { vol: 0.4 });
       if (maVagon('radio', a)) G.ui.toast('Vysílačka je slyšela dřív, než přišli', 'radio', 1);
@@ -383,6 +389,12 @@ export function tikVlak(G: Hra, dt: number) {
     /** hráč je volný, nic se nečte ani neřeší */ volno = G.mode === 'volno' && !G.lock && !G.ui.cur && !resi && !G.ui.zar?.on,
     boj = G.mode === 'boj' || !!G.F || G.hrozi() != null,
     stoji = resi || boj || (!!u && k >= u[0]);
+  if (!stoji) stal = null;
+  else if (stal?.j !== j) stal = { j, k };
+  else {
+    const min = S.t - (j.t0 + stal.k * (j.t1 - j.t0));
+    if (min > 0.01) ((j.t0 += min), (j.t1 += min));
+  }
   // kdo se dívá zvenku, vrátí se dovnitř dřív, než se něco stane
   if (venku() && (stoji || k >= 1)) zpatkyDovnitr();
   if (k >= 1 && !stoji && V) {

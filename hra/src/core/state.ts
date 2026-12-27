@@ -87,6 +87,7 @@ export interface Clovek {
   /** den, kdy ulehl s horečkou */ nem?: number;
   /** chodí s lupiči; má stánek; má miminko */ gang?: 1;
   kram?: 1;
+  /** první chvíle s hráčem už byla: podruhé se neopakuje */ vst?: 1;
   dite?: 1;
   mrtvy?: 1;
   /** co má dneska v ranci: [den, věci, rubly, nálada, co se spolu dělo, kolik dostal darů, co se usmlouvalo, co si prodali] */ dnes?: [
@@ -288,7 +289,7 @@ export interface City {
   /** co krajové stroje dávají městu: čím se topí domům, co se nalévá, stožár vysílá */ krs?: { t?: string; c?: 'caj' | 'vino' | 'bylinky'; s?: 1 };
   /** kolik lidí tu dostalo teplý kabát */ kab?: number;
   /** účet v místě, kde neplatí peníze */ ucet?: number;
-  /** do kdy je věc na ulici vybraná: 'v:pořadí' → čas */ venku?: Record<string, number>;
+  /** do kdy je věc na ulici vybraná: klicVenku() → čas */ venku?: Record<string, number>;
   /** do kdy je tu hráč hostem, kterého nikdo nenapadne */ host?: number;
   /** nabídka zakázek a den, kdy vznikla */ zak?: any[];
   zakD?: number;
@@ -323,14 +324,20 @@ export interface City {
   /** na co se vrhnou nejdřív */ hlavne?: 'stroje' | 'hlidka' | 'sber' | 'zahrady';
   /** co už je na ulici vidět, že tu přibylo: druh stopy → den */ stopy?: Record<string, number>;
   /** kde která věc kolem domova stojí, ať se nestěhuje */ okoli?: Record<string, [number, number] | [number, number, number] | 0>;
-  /** co si hráč rozmístil na ulici: druh, střed, natočení, podoba a jestli to patřilo městu */ ulice?: [
+  /** co si hráč rozmístil na ulici: druh, střed, natočení, podoba, jestli to patřilo městu, a stálé číslo */ ulice?: [
     string,
     number,
     number,
     number,
     number,
-    1?
+    (0 | 1)?,
+    number?
   ][];
+  /** poslední číslo, které dostala věc na ulici */ uid?: number;
+  /** co hráč na ulici zrovna zvedl: jeho věc, nebo zápis o věci města. Kdyby se hra zavřela, vrátí se to zpátky */ vruceU?: {
+    v?: City['ulice'][0];
+    g?: string;
+  };
   /** nejhezčí stupeň, jaký ulice kdy měla */ uliceMax?: number;
   /** domy, které hráč přistavěl */ pristav?: PristavS[];
   /** čtvrti, o které město povyrostlo za původní kraj */ ctvrte?: { od: number; do: number; ok?: 1 }[];
@@ -787,6 +794,7 @@ export interface Save {
     L: [string, St][];
     rub?: number;
     nad?: [string, number | undefined];
+    /** výstroj přibalená při odjezdu: odkud, kam a co */ prib?: [string, string, St][];
   };
   /** pes, kočka */ zver?: string[];
   /** kolik čísel k trezorům zná */ kody?: number;
@@ -831,6 +839,10 @@ export interface Save {
   /** velká vánice: ohlášená, nebo už zuří */ van?: VanS;
   /** jiný začátek: hraje se první noc mimo domov, viz game/zacatky.ts */ prolog?: import('../game/zacatky').ZacS;
   /** karty: kolikrát se hrálo, výhry, prohry a kolikrát dnes */ karty?: { n: number; v: number; p: number; den?: number; dnes?: number };
+  /** rozehraná partie: co leží na stole a s kým se hraje. Kdyby se hra zavřela, vrátí se to */ stul?: {
+    z: import('../game/karty').Sazka;
+    kdo: string;
+  };
   /** stopa ve sněhu, kterou hráč našel */ sl?: SlidaS;
   /** po velké vánici: kdy skončila, odkdy byla a kde */ povan?: { d: number; od: number; kr: string };
   /** vlak stojí mezi městy: kde, odkdy, kdy k němu někdo přijde a jestli už to hráč ví */ vst?: {
@@ -1289,6 +1301,8 @@ export const maJm = (id: string): boolean => {
   if (Object.entries(S.eq).some(([sl, s]) => s?.jm === id && (!sl.startsWith('zbran') || S.hold === sl))) return true;
   return !!j.kapsa && (S.inv.some(s => s.jm === id) || (id === 'carsky' && S.store.some(s => s.jm === id)));
 };
+/** Totéž u nástroje: na dveře si ho hráč vytáhne, ať je v ruce, v druhém slotu, nebo v batohu. */
+export const maNastroj = (id: string): boolean => Object.values(S.eq).some(s => s?.jm === id) || maJm(id);
 /** Součet zvláštních účinků toho, co má na sobě. */
 export const maEf = (k: keyof NonNullable<Item['ef']>): number =>
   Object.entries(S.eq).reduce((a, [sl, s]) => a + (s && (!sl.startsWith('zbran') || S.hold === sl) ? it(s).ef?.[k] || 0 : 0), 0);
@@ -1579,13 +1593,15 @@ export function mod(m: Mod): number {
   for (const u of S.uc) if (u.do > S.t) v += (UCINKY[u.id]?.m?.[m] || 0) * (u.n || 1);
   for (const p of PERKS) if (S.perks[p.id]) v += (p.m[m] || 0) * S.perks[p.id];
   for (const [sl, s] of Object.entries(S.eq)) {
+    // v ponožkách nehřejí boty ani to, co mají navíc
+    if (sl === 'nohy' && !S.boots && m === 'heat') continue;
     // co patří k ráně, má jen zbraň v ruce; ostatní (třeba akce) platí i od té druhé
     if (!s || (sl.startsWith('zbran') && S.hold !== sl && RANA.has(m))) continue;
     for (const [k, x] of s.m || []) if (k === m) v += x;
     const d = it(s);
     for (const [k, x] of d.mm || []) if (k === m) v += x;
     if (m === 'arm') v += d.arm || 0;
-    if (m === 'heat') v += sl === 'nohy' && !S.boots ? 0 : d.heat || 0;
+    if (m === 'heat') v += d.heat || 0;
     if (m === 'kg') v += d.cap || 0;
     if (m === 'quiet' && d.quiet) v += d.quiet;
     if (m === 'crit') v += d.crit || 0;

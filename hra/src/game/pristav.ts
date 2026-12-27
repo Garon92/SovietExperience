@@ -1,7 +1,7 @@
 // Domov může přerůst skutečnost. Co vyrobí továrna, z toho rostou domy: napřed chalupa z prken, potom paneláky, obchod,
 // škola a nakonec celá čtvrť za poslední ulicí. Místo si hráč vybere na plánu a dům pak roste každý den o kus.
 import type { Goal, Hra } from './base';
-import { S, City, House, PristavS, dayN, stat } from '../core/state';
+import { S, City, House, PristavS, add, dayN, mk, stat } from '../core/state';
 import { hash, rng } from '../core/rng';
 import type { BK } from '../world/panelak';
 import type { P2 } from '../world/level';
@@ -14,6 +14,7 @@ import { coDa } from './vynosy';
 import { zapis } from './denik';
 import { domov, jeOsada } from './svet';
 import { NA_BYT, zije } from './obyvatele';
+import { zbudeP } from './mojeulice';
 type Cena = [string, number][];
 const c = (s: string): Cena => s.split(' ').map(q => [q.split(':')[0], +q.split(':')[1]]);
 export interface DruhS {
@@ -29,18 +30,132 @@ export interface DruhS {
 }
 /** Co se dá postavit, od chalupy po věžák, a pak domy pro všechny. */
 export const STAVENI: DruhS[] = [
-  { id: 'chalupa', k: 'chalupa', cs: 'Chalupa', n: 1, p: 1, dni: 2, cena: c('prkna:24 cihly:14 hrebiky:16 sklo:2'), t: 'Z prken a cihel. Stačí na ni pila a kladivo.' },
-  { id: 'drevak', k: 'drevak', cs: 'Dřevěný dům', n: 1, p: 2, dni: 3, cena: c('prkna:60 cihly:24 hrebiky:40 sklo:6 trubka:4'), t: 'Dvě patra ze dřeva a teplá kamna v každém bytě.' },
-  { id: 'mestan', k: 'mestan', cs: 'Cihlový dům', n: 1, p: 4, dni: 5, cena: c('cihly:120 prkna:40 ocel:16 sklo:12 trubka:8 drat:12'), t: 'Vejde se i do úzké mezery mezi domy.' },
-  { id: 'p5', k: 'p5', cs: 'Pětipatrák', n: 2, p: 5, dni: 7, cena: c('panel:40 ocel:30 sklo:30 trubka:20 drat:30'), t: 'Dva vchody z panelů. Panely lije betonárka.' },
-  { id: 'vez', k: 'vez', cs: 'Věžák', n: 1, p: 14, dni: 9, cena: c('panel:70 ocel:70 sklo:42 trubka:30 kabel:20'), t: 'Málo místa na zemi, hodně oken do tmy.' },
-  { id: 'p9', k: 'p9', cs: 'Panelák', n: 2, p: 9, dni: 10, cena: c('panel:80 ocel:60 sklo:54 trubka:36 kabel:18'), t: 'Devět pater a dva vchody. Je vidět přes celé město.' },
-  { id: 'gastronom', k: 'gastronom', cs: 'Obchod', n: 1, p: 1, dni: 4, jeden: true, cena: c('cihly:60 ocel:12 sklo:16 zarovka:6'), t: 'Ráno se před ním bude stát fronta.' },
-  { id: 'trznice', k: 'trznice', cs: 'Tržnice', n: 1, p: 1, dni: 5, jeden: true, cena: c('ocel:40 sklo:24 cihly:60 zarovka:8'), t: 'Stánky pod střechou, ať se nemrzne.' },
-  { id: 'skola', k: 'skola', cs: 'Škola', n: 1, p: 2, dni: 8, jeden: true, cena: c('panel:30 ocel:24 sklo:40 prkna:40 papir:20'), t: 'Děti mají kam chodit a ty se od nich něco dozvíš.' },
-  { id: 'poliklinika', k: 'poliklinika', cs: 'Poliklinika', n: 1, p: 3, dni: 7, jeden: true, cena: c('panel:24 ocel:20 sklo:24 latka:20 trubka:16'), t: 'Čisté chodby a někdo v bílém plášti.' },
-  { id: 'kotelna', k: 'kotelna', cs: 'Kotelna', n: 1, p: 1, dni: 5, jeden: true, cena: c('cihly:80 ocel:30 trubka:40'), t: 'Jedno uhlí ohřeje třikrát víc lidí.' },
-  { id: 'kino', k: 'kino', cs: 'Kino', n: 1, p: 1, dni: 6, jeden: true, cena: c('cihly:90 ocel:20 latka:30 zarovka:20 prkna:30'), t: 'Večer se promítá a je slyšet hudbu až na dvůr.' }
+  {
+    id: 'chalupa',
+    k: 'chalupa',
+    cs: 'Chalupa',
+    n: 1,
+    p: 1,
+    dni: 2,
+    cena: c('prkna:24 cihly:14 hrebiky:16 sklo:2'),
+    t: 'Z prken a cihel. Stačí na ni pila a kladivo.'
+  },
+  {
+    id: 'drevak',
+    k: 'drevak',
+    cs: 'Dřevěný dům',
+    n: 1,
+    p: 2,
+    dni: 3,
+    cena: c('prkna:60 cihly:24 hrebiky:40 sklo:6 trubka:4'),
+    t: 'Dvě patra ze dřeva a teplá kamna v každém bytě.'
+  },
+  {
+    id: 'mestan',
+    k: 'mestan',
+    cs: 'Cihlový dům',
+    n: 1,
+    p: 4,
+    dni: 5,
+    cena: c('cihly:120 prkna:40 ocel:16 sklo:12 trubka:8 drat:12'),
+    t: 'Vejde se i do úzké mezery mezi domy.'
+  },
+  {
+    id: 'p5',
+    k: 'p5',
+    cs: 'Pětipatrák',
+    n: 2,
+    p: 5,
+    dni: 7,
+    cena: c('panel:40 ocel:30 sklo:30 trubka:20 drat:30'),
+    t: 'Dva vchody z panelů. Panely lije betonárka.'
+  },
+  {
+    id: 'vez',
+    k: 'vez',
+    cs: 'Věžák',
+    n: 1,
+    p: 14,
+    dni: 9,
+    cena: c('panel:70 ocel:70 sklo:42 trubka:30 kabel:20'),
+    t: 'Málo místa na zemi, hodně oken do tmy.'
+  },
+  {
+    id: 'p9',
+    k: 'p9',
+    cs: 'Panelák',
+    n: 2,
+    p: 9,
+    dni: 10,
+    cena: c('panel:80 ocel:60 sklo:54 trubka:36 kabel:18'),
+    t: 'Devět pater a dva vchody. Je vidět přes celé město.'
+  },
+  {
+    id: 'gastronom',
+    k: 'gastronom',
+    cs: 'Obchod',
+    n: 1,
+    p: 1,
+    dni: 4,
+    jeden: true,
+    cena: c('cihly:60 ocel:12 sklo:16 zarovka:6'),
+    t: 'Ráno se před ním bude stát fronta.'
+  },
+  {
+    id: 'trznice',
+    k: 'trznice',
+    cs: 'Tržnice',
+    n: 1,
+    p: 1,
+    dni: 5,
+    jeden: true,
+    cena: c('ocel:40 sklo:24 cihly:60 zarovka:8'),
+    t: 'Stánky pod střechou, ať se nemrzne.'
+  },
+  {
+    id: 'skola',
+    k: 'skola',
+    cs: 'Škola',
+    n: 1,
+    p: 2,
+    dni: 8,
+    jeden: true,
+    cena: c('panel:30 ocel:24 sklo:40 prkna:40 papir:20'),
+    t: 'Děti mají kam chodit a ty se od nich něco dozvíš.'
+  },
+  {
+    id: 'poliklinika',
+    k: 'poliklinika',
+    cs: 'Poliklinika',
+    n: 1,
+    p: 3,
+    dni: 7,
+    jeden: true,
+    cena: c('panel:24 ocel:20 sklo:24 latka:20 trubka:16'),
+    t: 'Čisté chodby a někdo v bílém plášti.'
+  },
+  {
+    id: 'kotelna',
+    k: 'kotelna',
+    cs: 'Kotelna',
+    n: 1,
+    p: 1,
+    dni: 5,
+    jeden: true,
+    cena: c('cihly:80 ocel:30 trubka:40'),
+    t: 'Jedno uhlí ohřeje třikrát víc lidí.'
+  },
+  {
+    id: 'kino',
+    k: 'kino',
+    cs: 'Kino',
+    n: 1,
+    p: 1,
+    dni: 6,
+    jeden: true,
+    cena: c('cihly:90 ocel:20 latka:30 zarovka:20 prkna:30'),
+    t: 'Večer se promítá a je slyšet hudbu až na dvůr.'
+  }
 ];
 export const DRUHS: Record<string, DruhS> = Object.fromEntries(STAVENI.map(d => [d.id, d]));
 const obytne = (d: { k: string }) => !!DOMY[d.k as BK].byty || !!DOMY[d.k as BK].dum;
@@ -57,7 +172,8 @@ export function bytuStavby(k: BK, n: number, p: number, sem: number): number[] {
 /** Pro kolik lidí dům asi bude. */
 export const lidiDruhu = (d: DruhS) => bytuStavby(d.k, d.n, d.p, 7).reduce((a, x) => a + x, 0) * NA_BYT;
 /** Kolik dní to potrvá: čím víc lidí doma, tím víc rukou na stavbě. */
-export const dniStavby = (m: City, dni: number) => Math.max(1, Math.round(dni * (zije(m) >= 240 ? 0.6 : zije(m) >= 90 ? 0.75 : zije(m) >= 30 ? 0.9 : 1)));
+export const dniStavby = (m: City, dni: number) =>
+  Math.max(1, Math.round(dni * (zije(m) >= 240 ? 0.6 : zije(m) >= 90 ? 0.75 : zije(m) >= 30 ? 0.9 : 1)));
 /** Kolik staveb zvládnou lidé najednou. */
 export const stavebNaraz = (m: City) => Math.min(4, 1 + Math.floor(zije(m) / 60));
 export const rozestavene = (m: City) => (m.pristav || []).filter(p => !p.ok);
@@ -97,10 +213,20 @@ export function postavPristav(m: City, E: Estate) {
   const L = proScenu(m),
     prvni = E.blds.length;
   pristav(E, L);
+  rozeberPod(m, E);
   stavenisteU(E, L, prvni, (k, x, z, max) => najdiMisto(E, k, x, z, { max, vyhni: (a, b) => naDvore(m, a, b) }));
 }
+/** Co měl hráč na ulici a teď tam stojí dům, to se rozebralo do skladu: nezmizí to a nepočítá se to do krásy ulice. */
+function rozeberPod(m: City, E: Estate) {
+  for (const p of E.props) {
+    if (!p.ul || !p.off || !m.ulice?.includes(p.ul)) continue;
+    m.ulice = m.ulice.filter(v => v !== p.ul);
+    for (const [i, n] of zbudeP(p) || []) add(m.id === S.city ? S.store : (m.sklad ||= []), mk(i, n));
+  }
+}
 const naDvore = (m: City, x: number, z: number) =>
-  !!m.yard?.m.some(q => Math.abs(q.x + 1 - x) < 6 && Math.abs(q.z + 1 - z) < 6) || !!m.yard?.b.some(q => Math.abs(q.x - x) < 5 && Math.abs(q.z - z) < 5);
+  !!m.yard?.m.some(q => Math.abs(q.x + 1 - x) < 6 && Math.abs(q.z + 1 - z) < 6) ||
+  !!m.yard?.b.some(q => Math.abs(q.x - x) < 5 && Math.abs(q.z - z) < 5);
 /** Čím se pozná, že scéna vypadá jinak než včera. */
 export const klicPristavu = (m: City) => [(m.pristav || []).map(patraTed).join('.'), noveCtvrti(m)].join('/');
 /** Kde lidé z domova staví a bydlí, tam už mlha neleží: [x, z, poloměr]. */
@@ -141,7 +267,17 @@ export function zacniStavbu(G: Hra, d: DruhS, q: Parcela): boolean {
   G.pay(d.cena);
   const dni = dniStavby(m, d.dni);
   m.pristav ||= [];
-  m.pristav.push({ k: d.k, x: q.x, z: q.z, d: q.d, n: d.n, p: d.p, od: dayN(), do: dayN() + dni, b: Math.max(G.city.blds.length, ...m.pristav.map(p => p.b + 1)) });
+  m.pristav.push({
+    k: d.k,
+    x: q.x,
+    z: q.z,
+    d: q.d,
+    n: d.n,
+    p: d.p,
+    od: dayN(),
+    do: dayN() + dni,
+    b: Math.max(G.city.blds.length, ...m.pristav.map(p => p.b + 1))
+  });
   stat('staveb');
   zapis('crate', `Kope se jáma: ${d.cs}`);
   return true;
@@ -152,13 +288,21 @@ function dostav(m: City, p: PristavS, N: string[], doma: boolean) {
     d = STAVENI.find(d => d.k === p.k),
     den = dayN();
   for (let s = 0; s < Math.max(1, B.length); s++)
-    m.houses[p.b + '/' + s] = { klid: 100, rules: [], known: true, mine: true, left: 0, el: den, top: den, byt: B[s] || 0 } as House;
+    m.houses[p.b + '/' + s] = { klid: 100, rules: [], known: true, mine: true, left: 0, el: den, top: den, byt: B[s] || 0, druh: p.k } as House;
   if (!B.length) (m.druhy ||= []).push(p.k);
   const byty = B.reduce((a, x) => a + x, 0) * NA_BYT,
     cs = d?.cs || DOMY[p.k as BK].cs;
-  N.push(`${doma ? '' : 'Doma: '}${cs} stojí${byty ? `, místo pro ${mn(byty, 'člověka', 'lidi', 'lidí')}` : ''}${coDa(p.k) && !byty ? ` (${coDa(p.k)})` : ''}`);
+  N.push(
+    `${doma ? '' : 'Doma: '}${cs} stojí${byty ? `, místo pro ${mn(byty, 'člověka', 'lidi', 'lidí')}` : ''}${coDa(p.k) && !byty ? ` (${coDa(p.k)})` : ''}`
+  );
   zapis('home', `${cs} stojí${byty ? ` a vejde se do něj ${byty} lidí` : ''}`);
   stat('domuPostaveno');
+}
+/** Dům dostavěný, když byl hráč pryč, zapomněl, co je zač, a domov pak bez hráče nesklízel. Volá se při načtení. */
+export function srovnejPristav() {
+  for (const m of Object.values(S.cities))
+    for (const p of m.pristav || [])
+      if (p.ok) for (const [k, h] of Object.entries(m.houses)) if (h.mine && !h.druh && +k.split('/')[0] === p.b) h.druh = p.k;
 }
 /** Každé ráno: co je hotové, to se otevře. Platí pro domov i pro místa, kde hráč bydlel dřív. */
 export function denStavby(N: string[]) {

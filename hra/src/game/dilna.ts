@@ -5,7 +5,7 @@ import type { Hra } from './base';
 import { S, St, cityS, it, add, mk, take, has, spend, um, mod, stat, clamp, volne, kusy, dnes, pouzij } from '../core/state';
 import { ITEMS } from '../data/items';
 import { MISTA, Misto, PLANY, Recept, RECEPTY, RECM, ROZ, VENKU_BERE, zbude } from '../data/kraft';
-import { DILY, druhVeci, hodiSe, MISTDALSICH, opravaZa, puvodni, slozeny, UPR, vadi } from '../data/dilna';
+import { dilyVeci, druhVeci, hodiSe, MISTDALSICH, opravaZa, puvodni, slozeny, UPR, vadi } from '../data/dilna';
 import { DOVCS, Dov } from '../data/postava';
 import { audio } from '../audio/audio';
 import { cvic } from './vyvoj';
@@ -205,21 +205,20 @@ export const misto = (s: St): St[] | null =>
   [S.inv, S.store, ...autaTu().map(a => a.nak), ...Object.values(cityS().boxes || {})].find(L => L.includes(s)) || null;
 export const dily = (s: St): string[] => s.mt || puvodni(ITEMS[s.i]);
 export function cenaDilu(s: St, i: number, m: string): [string, number][] {
-  const k = druhVeci(ITEMS[s.i])!;
-  return [[m, DILY[k][i].n]];
+  return [[m, dilyVeci(ITEMS[s.i])[i].n]];
 }
 /** Ponk, nebo šicí stroj u látek. */
 export const kdeSe = (s: St): Misto => (['odev', 'zada'].includes(druhVeci(ITEMS[s.i]) || '') ? 'sici' : 'ponk');
 export const dosah = (G: Hra, s: St): boolean => uroven(G, kdeSe(s)) > 0 || uroven(G, 'ponk') > 0;
 export function vymen(G: Hra, s: St, i: number, m: string): boolean {
   // z čeho se ten díl nedělá, tím se nevymění
-  if (!DILY[druhVeci(ITEMS[s.i])!]?.[i]?.na.includes(m)) return false;
+  if (!dilyVeci(ITEMS[s.i])[i]?.na.includes(m)) return false;
   const c = cenaDilu(s, i, m);
   if (G.poSmrti() || !dosah(G, s) || !mamSur(G, c)) return false;
   const stare = dily(s),
     st = stare[i];
   zaplatSur(G, c);
-  const zpet = Math.floor(c[0][1] / 2);
+  const zpet = zDilu(s, i);
   if (st && ITEMS[st] && zpet) uloz(G, mk(st, zpet));
   s.mt = stare.map((x, j) => (j === i ? m : x));
   if (String(s.mt) === String(puvodni(ITEMS[s.i]))) delete s.mt;
@@ -231,6 +230,37 @@ export function vymen(G: Hra, s: St, i: number, m: string): boolean {
   audio.sfx('build');
   G.dress();
   return true;
+}
+/** Kolik materiálu ve věci opravdu je: podle receptu, u nalezené podle toho, co z ní zbude. Nic = neví se, hráč ji nevyrobí. */
+function obsah(i: string): Record<string, number> | null {
+  const r = RECM[i];
+  return r
+    ? Object.fromEntries(r.need.map(([x, n]) => [x, n / Math.max(1, r.n)]))
+    : ROZ[i]
+      ? Object.fromEntries(ROZ[i].map(([x, n]) => [x, n * 2]))
+      : null;
+}
+/** Co se vrátilo z původních dílů, které už ve věci nejsou. `bez` = kromě tohohle. */
+function vraceno(s: St, bez = -1): Record<string, number> {
+  const d = ITEMS[s.i],
+    P = puvodni(d),
+    O = obsah(s.i),
+    V: Record<string, number> = {};
+  if (s.mt)
+    dilyVeci(d).forEach((x, j) => {
+      if (j === bez || s.mt![j] === P[j]) return;
+      const n = Math.floor(x.n / 2);
+      V[P[j]] = (V[P[j]] || 0) + (O ? Math.max(0, Math.min(n, Math.floor((O[P[j]] || 0) - (V[P[j]] || 0)))) : n);
+    });
+  return V;
+}
+/** Kolik zbude z dílu, který se vyměňuje: půlka, ale z původního nikdy víc, než v té věci je. */
+function zDilu(s: St, i: number): number {
+  const d = ITEMS[s.i],
+    n = Math.floor(dilyVeci(d)[i].n / 2),
+    O = obsah(s.i),
+    m = dily(s)[i];
+  return m !== puvodni(d)[i] || !O ? n : Math.max(0, Math.min(n, Math.floor((O[m] || 0) - (vraceno(s, i)[m] || 0))));
 }
 /** Pojmenovaná věc už něco umí naplno: úprava by se jen zaplatila. */
 function nicNezmeni(s: St, id: string) {
@@ -252,7 +282,7 @@ export function srovnejDily() {
     for (const id of zle) for (const [i, n] of UPR[id]?.need || []) if (Math.floor(n / 2)) add(S.store, kusy(i, Math.floor(n / 2)));
     if (zle.length) s.up = s.up!.filter(id => H.includes(id));
     if (!s.up?.length) delete s.up;
-    if (s.mt && k) s.mt = s.mt.map((m, i) => (DILY[k][i]?.na.includes(m) ? m : puvodni(d)[i]));
+    if (s.mt && k) s.mt = s.mt.map((m, i) => (dilyVeci(d)[i]?.na.includes(m) ? m : puvodni(d)[i]));
     if (s.mt && (!k || String(s.mt) === String(puvodni(d)))) delete s.mt;
   }
 }
@@ -332,11 +362,16 @@ export function zbytky(s: St): [string, number][] {
     L: Record<string, number> = {},
     u = um('mecBourat') ? 0.75 : 0.5;
   if (ROZ[s.i] || RECM[s.i]) for (const [i, n] of zbude(s.i, u)) L[i] = n;
-  else if (d.slot) for (const m of puvodni(d)) if (ITEMS[m]) L[m] = (L[m] || 0) + 1;
+  else if (d.slot) puvodni(d).forEach((m, j) => ITEMS[m] && dily(s)[j] === m && (L[m] = (L[m] || 0) + 1));
   for (const id of s.up || []) for (const [i, n] of UPR[id].need) L[i] = (L[i] || 0) + Math.floor(n * u);
   if (s.mt) {
-    const P = puvodni(d);
-    DILY[druhVeci(d)!].forEach((x, j) => s.mt![j] !== P[j] && (L[s.mt![j]] = (L[s.mt![j]] || 0) + Math.floor(x.n / 2)));
+    const P = puvodni(d),
+      O = obsah(s.i),
+      V = vraceno(s);
+    // co se vrátilo při výměně, to ve věci už není
+    if (O)
+      for (const m of new Set(P.filter((m, j) => s.mt![j] !== m))) if (L[m]) L[m] = Math.min(L[m], Math.floor(Math.max(0, (O[m] || 0) - V[m]) * u));
+    dilyVeci(d).forEach((x, j) => s.mt![j] !== P[j] && (L[s.mt![j]] = (L[s.mt![j]] || 0) + Math.floor(x.n / 2)));
   }
   const V = Object.entries(L).filter(x => x[1] > 0 && ITEMS[x[0]]) as [string, number][];
   return V;

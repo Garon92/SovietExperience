@@ -643,6 +643,9 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
     if (v) S.rub += st * 2;
     else n.rub += st * 2;
     pamatuj(c, 'zahral', false);
+    // osamělému stačí, že s ním někdo hrál, ať to dopadlo jakkoliv
+    const spolu = () =>
+      c.prani === 'spolecnost' ? { t: `${rekni(v ? 'vyhra' : 'prohra', f)} ${diky(c)}`, got: splnSpolecnost(G, c), ev: 'dar' as const } : {};
     audio.sfx('karty');
     setTimeout(() => audio.sfx(v ? 'mince' : 'locked', { vol: 0.7 }), 650);
     if (v && stranka('kostky') && R.ch(0.12)) {
@@ -663,7 +666,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
         ok: true
       };
     }
-    return { t: rekni(v ? 'vyhra' : 'prohra', f), pozn: [`${v ? '+' : '−'}${st} ₽`], rys: zjisti(1.5), ok: v };
+    return { t: rekni(v ? 'vyhra' : 'prohra', f), pozn: [`${v ? '+' : '−'}${st} ₽`], rys: zjisti(1.5), ok: v, ...spolu() };
   }
   if (id === 'vodka' || id === 'caj' || id === 'sachy' || id === 'hudba') {
     n.hot[id] = 1;
@@ -695,12 +698,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
     let t =
         id === 'vodka' ? rekni('napil', f) : id === 'sachy' ? rekni('hra', f) : id === 'hudba' ? 'Hraj. Ještě. Prosím.' : 'Cukr nemám. Ale i tak.',
       pozn: string[] = [];
-    if (c.prani === 'spolecnost') {
-      c.prani = undefined;
-      pamatuj(c, 'splnil');
-      const r = splnPraniBez(G, c);
-      return { t: 'Díky. Už jsem zapomněl{|a}, jaké to je.'.replace('{|a}', f ? 'a' : ''), got: r, ev: 'dar', rys: x, ok: true };
-    }
+    if (c.prani === 'spolecnost') return { t: diky(c), got: splnSpolecnost(G, c), ev: 'dar', rys: x, ok: true };
     if (id === 'vodka' && c.taj && !c.tajz && R.ch(0.6)) {
       c.tajz = 1;
       t = tajRec(c);
@@ -836,7 +834,11 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
   }
   return { t: jm + '…' };
 }
-const splnPraniBez = (G: Hra, c: Clovek): St[] => {
+export const diky = (c: Clovek) => `Díky. Už jsem zapomněl${c.f ? 'a' : ''}, jaké to je.`;
+/** Komu chyběla společnost, ten ji dostal: přání je splněné, ať se pilo, hrály karty, kostky nebo šachy. */
+export const splnSpolecnost = (G: Hra, c: Clovek): St[] => {
+  c.prani = undefined;
+  pamatuj(c, 'splnil');
   const s = mk(R.pick(['caj', 'hodinky', 'kazeta', 'kniha', 'svicka', 'cigarety', 'odznak', 'kompot']), 1, 40);
   add(S.inv, s);
   G.xp(30);
@@ -1015,14 +1017,14 @@ function tajemstvi(G: Hra, n: Npc, id: string, pryc: () => void): Odp {
 /** První chvíle s cizím člověkem: někdy začne on. */
 export function vstup(n: Npc): Ev | null {
   const c = n.c;
-  if (!c || n.vst || n.beaten || c.pam.length || n.trader) return null;
+  if (!c || n.vst || c.vst || n.beaten || c.pam.length || n.trader) return null;
   n.vst = true;
   if (!R.ch(um('recVlidne') ? 0.22 : 0.34)) return null;
   const L = c.rysy.filter(x => VSTUP[x]);
   if (!L.length) return null;
   const x = R.pick(L);
   if (x === 'zbabely' && !(S.eq[S.hold] && (it(S.eq[S.hold]!).dmg?.[1] || 0) > 11)) return null;
-  if (x === 'hrac' && S.rub < 10) return null;
+  if (x === 'hrac' && (S.rub < 10 || n.rub < 10)) return null;
   c.zn.includes(x) || c.zn.push(x);
   n.known = true;
   return R.pick(VSTUP[x]);

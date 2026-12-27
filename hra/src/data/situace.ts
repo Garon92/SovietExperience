@@ -6,6 +6,7 @@ import type { City, Crew } from '../core/state';
 export type Kde = 'cesta' | 'ulice' | 'dum' | 'vytah' | 'noc' | 'parta' | 'mesto' | 'dvur' | 'hlas';
 export interface Kon {
   /** vorové hráče chrání, takže mu ochranu nenabízejí */ vorKlid: boolean;
+  /** má hráč nějaké boty, na sobě nebo po ruce */ boty: boolean;
   den: number;
   noc: boolean;
   c: City;
@@ -1921,7 +1922,7 @@ export const NOVE: Sit[] = [
       V('Zaplatit', 'coin', 100, { t: 'Boty voní cizím tabákem.', ver: 9 }, undefined, { rub: 18 }),
       V('Vybít to na {něm|ní}', 'fist', 100, { t: 'Boty zpátky, úsměv pryč.', ver: -16 })
     ],
-    { kdo: 'parta', rys: ['hrac'] }
+    { kdo: 'parta', rys: ['hrac'], kdy: k => k.boty }
   ),
   S(
     'p_vtip',

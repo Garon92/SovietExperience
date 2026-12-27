@@ -175,8 +175,9 @@ const POUZIJ: Record<string, Fn> = {
   televizor: (G, s) => {
     const F = G.floor;
     if (!F || G.isHome()) return chyba(G, 'Patří do cizího vchodu', 'tv');
-    take(S.inv, s);
     const h = G.house(F.b.id, F.sec);
+    if (h.tv && h.klid >= 100) return chyba(G, 'Televize tu už hraje', 'tv');
+    take(S.inv, s);
     h.klid = 100;
     h.tv = 1;
     G.ui.banner('Vchod kouká na televizi', 'Tady už tě nikdo neřeší');

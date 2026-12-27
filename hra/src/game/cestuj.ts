@@ -7,7 +7,7 @@ import { S, City, dayN, stat, clamp, add, mk, it, um, has, kusy, zKrabic } from 
 import { R } from '../core/rng';
 import { misto, jeMale, kMestu, okoli, casti, jmenoCasti, Male, hlasMista } from '../data/mista';
 import { KRAJ } from '../data/kraje';
-import { Cesta, zaplatCestu, vratZCesty, presunAuto, dopad, kmM, vrakyTu, zaCestujici } from './doprava';
+import { Cesta, zaplatCestu, vratZCesty, presunAuto, dopad, kmM, naLane, pocastiNe, vrakyTu, zaCestujici } from './doprava';
 import { hotovyUsek, jeSpoj, rekniDepo, klicTrati } from './koleje';
 import { zacniStat } from './stojan';
 import { poKoleji } from '../data/auta';
@@ -318,10 +318,15 @@ export interface CestaCast {
   ne?: string;
   t: string;
 }
+/** Vůz, kterým se jede přes město: první, který jede, a když nejede žádný, první, který tu stojí. */
+function voz(kam: string): Auto | undefined {
+  const A = ((S.auta || []) as Auto[]).filter(a => a.kde === S.city && !a.trasa && !a.vrak && !poKoleji(a.t) && !['lod', 'an2'].includes(a.t));
+  return A.find(a => !pocastiNe(a, S.city, kam || S.city)) || A[0];
+}
 /** Čím se dá dostat do jiné čtvrti a co to stojí. */
 export function doCastiJak(G: Hra, kam = ''): CestaCast[] {
   const o: CestaCast[] = [],
-    A = ((S.auta || []) as any[]).filter(a => a.kde === S.city && !a.trasa && !a.vrak && !poKoleji(a.t) && !['lod', 'an2'].includes(a.t)),
+    a = voz(kam),
     metro = G.city.blds.some(b => b.kind === 'metro'),
     moje = metro && Object.entries(G.c.houses).some(([k, h]) => h.mine && G.city.blds[+k.split('/')[0]]?.kind === 'metro'),
     cena = moje ? 0 : 15;
@@ -336,7 +341,7 @@ export function doCastiJak(G: Hra, kam = ''): CestaCast[] {
       ne: S.rub < cena ? `chybí ${Math.ceil(cena - S.rub)} ₽` : '',
       t: moje ? 'Stanice je tvoje.' : 'Metraři chtějí mýto.'
     });
-  if (A.length) o.push({ id: 'auto', cs: 'Autem', ic: 'truck', min: 14, cena: 0, t: 'Auto pojede s tebou.' });
+  if (a) o.push({ id: 'auto', cs: 'Autem', ic: 'truck', min: 14, cena: 0, ne: pocastiNe(a, S.city, kam || S.city), t: 'Auto pojede s tebou.' });
   o.push({ id: 'pesky', cs: 'Pěšky', ic: 'boots', min: 48, cena: 0, t: 'Cestou se může něco stát.' });
   return o;
 }
@@ -346,7 +351,7 @@ export async function doCasti(G: Hra, id: string, jak: JakCast, zdola = false) {
   if (!J || J.ne || id === S.city || G.mode !== 'volno' || G.lock) return;
   if (G.rd) return void G.ui.toast('Na dvoře se bojuje', 'sirena', -1);
   const od = S.t,
-    pryc = S.city;
+    auto = jak === 'auto' ? voz(id) : undefined;
   G.lock = true;
   await G.dim(1, 420);
   if (G.floor) G.packSeen();
@@ -356,9 +361,10 @@ export async function doCasti(G: Hra, id: string, jak: JakCast, zdola = false) {
   G.pass(J.min, jak === 'pesky' ? {} : { rest: true });
   // půlnoc cestou už odbavil nový den
   const d1 = dayN();
-  if (jak === 'auto') {
-    const a = ((S.auta || []) as any[]).find(a => a.kde === pryc && !a.trasa && !a.vrak && !poKoleji(a.t) && !['lod', 'an2'].includes(a.t));
-    if (a) a.kde = id;
+  if (auto) {
+    const vrak = naLane(auto, auto.kde);
+    auto.kde = id;
+    if (vrak) vrak.kde = id;
   }
   const nov = prestup(G, id, od),
     n = G.c,

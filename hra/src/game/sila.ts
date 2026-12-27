@@ -69,7 +69,10 @@ export function silaM(id: string, zac = zacatek()): number {
 /** Kolik ran přistane za jedno kolo a co udělají, když se držení zbraně počítá podle toho, co má hráč u sebe. */
 export function mojeRany(arm: number, uhyb: number): number {
   let n = 0;
+  // každá zbraň se počítá, jako by byla v ruce: bonus jedné nepatří ke druhé
+  const drzi = S.hold;
   for (const z of ['zbran', 'zbran2'] as const) {
+    S.hold = z;
     const s = S.eq[z],
       d = s ? it(s) : z === 'zbran' ? { dmg: [3, 6], ap: 3, rng: 1, hit: 0, ammo: '' } : null;
     if (!d?.dmg) continue;
@@ -87,6 +90,7 @@ export function mojeRany(arm: number, uhyb: number): number {
         (100 / (100 + Math.max(0, arm - ((d as Item).ef?.prurez || 0)) * 6))
     );
   }
+  S.hold = drzi;
   return n;
 }
 /** Jak vyjde běžná rvačka v místě síly D: 0 je napůl, plus dobře, minus zle. Váhy jsou spočítané ze stovek odehraných soubojů (tools/test/souboje.mjs). */

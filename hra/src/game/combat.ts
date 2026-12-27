@@ -1404,7 +1404,7 @@ export class Fight {
         if (u === G.me) {
           for (const s of ['telo', 'vesta', 'hlava'] as const) {
             const w = S.eq[s];
-            if (w) w.o = Math.min(100, (w.o || 0) + 6 * opotrV());
+            if (w) w.o = Math.min(100, (w.o || 0) + 6 * (it(w).ot ?? 1) * opotrV());
           }
           G.ui.float(u.head, 'Leptá ti výstroj', '#c8f07a', true);
           this.meZasah(k * 0.6, null);
@@ -2778,7 +2778,7 @@ export class Fight {
     }
     for (const s of ['telo', 'vesta', 'hlava'] as const) {
       const w = S.eq[s];
-      if (w) w.o = Math.min(100, (w.o || 0) + 0.5 * opotrV());
+      if (w) w.o = Math.min(100, (w.o || 0) + 0.5 * (it(w).ot ?? 1) * opotrV());
     }
     if (u && (zvire(u) || cr) && R.ch(cr ? 0.4 : 0.16) && dejUc('krvaci', 180)) G.ui.toast('Krvácíš. Obvaž to', 'krvaci', -1);
     if (cr && k > maxHp() * 0.22 && R.ch(0.3) && !um('lecHoji') && dejUc('zlom', 2880)) G.ui.toast('Zlomenina. Chce to dlahu', 'zlom', -1);

@@ -76,6 +76,7 @@ export interface Parcela {
   w: number;
   h: number;
   /** kolik věcí odtud zmizí */ pryc: number;
+  /** a kolik hráčových z ulice se rozebere */ moje?: number;
 }
 /** Volné pozemky pro dům, od nejlepšího: blízko domova, dveřmi k ulici. `plno` = kde mu překáží něco ze dvora. */
 export function parcely(E: Estate, k: BK, n: number, o: { od: P2; plno?: Q4[]; max?: number; dal?: number }): Parcela[] {
@@ -98,7 +99,8 @@ export function parcely(E: Estate, k: BK, n: number, o: { od: P2; plno?: Q4[]; m
     pis(tvrde, e.side === 'W' ? [e.out[0], e.out[1] - 2, e.out[0] + 6, e.out[1] + 3] : [e.out[0] - 2, e.out[1], e.out[0] + 3, e.out[1] + 6]);
   for (const q of o.plno || []) pis(tvrde, okraj(q, 1));
   if (E.start) pis(tvrde, okraj([E.start[0], E.start[1], E.start[0] + 1, E.start[1] + 1], 5));
-  for (const p of E.props) if (!p.off && PROPS[p.k].solid) pis(ustoupi(p) ? mekke : tvrde, boxP(p));
+  // hráčův záhon nebo dlažba cestě nepřekáží, stavbě ano
+  for (const p of E.props) if (!p.off && (PROPS[p.k].solid || p.ul)) pis(ustoupi(p) ? mekke : tvrde, boxP(p));
   // co je obsazené a nic tam nestojí, to je zeď, mez nebo kus terénu: tam se nestaví
   const vec = new Uint8Array(W * H);
   for (const p of E.props) {
@@ -144,7 +146,15 @@ export function parcely(E: Estate, k: BK, n: number, o: { od: P2; plno?: Q4[]; m
     if (L.some(b => kryje(okrajP(q, 2), pozemek(b.x, b.z, b.w, b.h, b.d)))) continue;
     zkousek++;
     if (projde(E, p, odkud, vchody))
-      L.push({ x: p.x, z: p.z, d: p.d, w: p.w, h: p.h, pryc: E.props.filter(v => !v.off && PROPS[v.k].solid && kryje(boxP(v), q)).length });
+      L.push({
+        x: p.x,
+        z: p.z,
+        d: p.d,
+        w: p.w,
+        h: p.h,
+        pryc: E.props.filter(v => !v.off && !v.ul && PROPS[v.k].solid && kryje(boxP(v), q)).length,
+        moje: E.props.filter(v => !v.off && v.ul && kryje(boxP(v), q)).length
+      });
   }
   return L;
 }

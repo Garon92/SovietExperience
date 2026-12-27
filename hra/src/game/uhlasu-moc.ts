@@ -19,13 +19,20 @@ import { cilPatro, kdeSidli } from './obsazeni';
 import { cvic } from './vyvoj';
 import type { Velky } from './hlasy';
 import { potizHlasu, slib } from './hlas-moc';
+import { maVchod } from './adresa';
 type V = Velky & { maly?: Maly };
 const KDE = ['Jsou dole, pod zemí.', 'Jsou v přízemí, vzadu.', 'Jsou úplně nahoře.'];
 const kolikJich = (n: number) => (n === 1 ? 'jeden soupeř' : n < 5 ? `${n} soupeři` : `${n} soupeřů`);
 /** Budova, ve které jsou zavření: něco dává a někdo v ní velí. */
 export function domZavrenych(G: Hra, v: V): string | null {
   const L = G.city.blds.filter(
-    b => VYNOS[b.kind as keyof typeof VYNOS] && SPRAVCI[b.kind] && b.stanic == null && !G.c.houses[b.id + '/0']?.mine && G.c.sef !== b.id + '/0'
+    b =>
+      VYNOS[b.kind as keyof typeof VYNOS] &&
+      SPRAVCI[b.kind] &&
+      b.stanic == null &&
+      maVchod(G, b.id + '/0') &&
+      !G.c.houses[b.id + '/0']?.mine &&
+      G.c.sef !== b.id + '/0'
   );
   if (!L.length) return null;
   const b = L[hash(v.id) % L.length];

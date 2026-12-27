@@ -160,7 +160,7 @@ export function rozhovor(ui: Ui, u: Unit) {
     novyDen(n);
     const v = vstup(n);
     if (v) {
-      void ui.situace({ s: { id: 'vst', kde: ['ulice'], ic: v.ic, t: v.t, o: v.o as any }, k: { c, u } }, 'ulice').then(() => {
+      void ui.situace({ s: { id: 'vst', kde: ['ulice'], ic: v.ic, t: v.t, o: v.o as any }, k: { c, u, n } }, 'ulice').then(() => {
         if (n.gone || u.st === 'mrtvy' || G.mode === 'boj' || !G.units.includes(u)) return;
         n.line = rekni('dal', c.f);
         rozhovor(ui, u);

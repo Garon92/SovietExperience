@@ -62,7 +62,13 @@ export function stavetDum(ui: Ui, ctvrt = false) {
       return {
         ic: ic('kam'),
         h: 'Volné místo',
-        p: q.pryc ? `Kvůli stavbě odtud ${q.pryc === 1 ? 'zmizí jedna věc' : `zmizí ${mn(q.pryc, 'věc', 'věci', 'věcí')}`}.` : 'Nic tu nepřekáží.',
+        p:
+          [
+            q.pryc ? `Kvůli stavbě odtud ${q.pryc === 1 ? 'zmizí jedna věc' : `zmizí ${mn(q.pryc, 'věc', 'věci', 'věcí')}`}.` : '',
+            q.moje ? `Z tvojí ulice se do skladu ${rozebere(q.moje)}.` : ''
+          ]
+            .filter(Boolean)
+            .join(' ') || 'Nic tu nepřekáží.',
         d: i === sel ? 'Tady to bude stát.' : 'Klik: postavit sem.'
       };
     }
@@ -151,7 +157,12 @@ export function stavetDum(ui: Ui, ctvrt = false) {
       n = t('[data-ctvrt]');
     if (s && !s.disabled && d && L[sel]) {
       if (!zacniStavbu(G, d, L[sel])) return;
-      ui.toast(`Kope se jáma. Za ${dniCs(dniStavby(c, d.dni))} tu bude stát ${d.cs.toLowerCase()}`, 'jerab', 1);
+      const moje = L[sel].moje;
+      ui.toast(
+        `Kope se jáma. Za ${dniCs(dniStavby(c, d.dni))} tu bude stát ${d.cs.toLowerCase()}${moje ? `. Z ulice se do skladu ${rozebere(moje)}` : ''}`,
+        'jerab',
+        1
+      );
       zavri();
     } else if (n && !n.disabled) {
       if (!zalozCtvrt(G)) return;
@@ -167,6 +178,7 @@ export function stavetDum(ui: Ui, ctvrt = false) {
   if (ctvrt && ctvrtNejde(G) !== null) vyber(null);
   else vyber(d && !stavetNejde(G, d).startsWith('ten') ? d.id : 'chalupa');
 }
+const rozebere = (n: number) => (n === 1 ? 'rozebere jedna věc' : `rozebere ${mn(n, 'věc', 'věci', 'věcí')}`);
 /** Zatmí se, a až se rozsvítí, stojí na místě plot, maringotka a jeřáb. */
 async function prestav(ui: Ui) {
   const G = ui.G;

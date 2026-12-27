@@ -440,7 +440,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
       if (st === 'snih' && !(pluh && d.snih < 1)) v *= krat(d.snih, 'sníh');
       if (st === 'bahno' && !pluh) v *= krat(Math.max(0.35, d.bahno), 'bahno');
       if (st === 'led') v *= krat(1.3, 'po ledě');
-      if (naSkluz(d.id) && st !== 'snih' && st !== 'led') ne = 'Bez sněhu nejedou, počkej na zimu';
+      if (naSkluz(d.id) && st !== 'snih' && st !== 'led') ne = BEZ_SNEHU;
       // bažiny zamrzají jen v zimě
       if (K.some(k => k.id === 'zsibir') && o !== 0 && !um('rizTeren')) v *= krat(S.rod === 'zsibir' ? 0.8 : 0.42, 'bažiny');
       if (auto!.st < 40) v *= krat(0.8, 'sotva jede');
@@ -503,13 +503,13 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     if (jeMale(kam) && DRUH[(B as Male).typ]?.id !== 'letiste' && !um('rizTeren')) ne = 'Není kde přistát';
   }
   if (cestaV() !== 1) v *= krat(cestaV(), 'pětiletka');
-  if (maJm('sever')) {
+  // Severka je v hráčově batohu: řidič jede bez ní
+  if (!bezTebe && maJm('sever')) {
     km = Math.round(km * 0.75);
     rych.push(['Severka', '−25 % km']);
   }
   if (d && !bezTebe && d.mist < lidi) ne ||= `Místo je pro ${d.mist}, je vás ${lidi}`;
-  if (auto && auto.st < 8) ne ||= 'Auto nejede, oprav ho';
-  if (auto && naplneno(auto.nak) > kapacita(auto) + 0.01) ne ||= lehkeLetadlo(auto) || 'Přeloženo';
+  if (auto) ne ||= vozNe(auto);
   if (jeSpoj(auto) && jizdne(km) > S.rub) ne ||= 'Nemáš na jízdenku';
   // rozbitou tratí pomalu, opravenou hned naplno; oprava něco zabere
   const zbyde = roz ? Math.max(0, roz - (oprava ? oprava.U.reduce((q, [a, b]) => q + cenaUseku(a, b).km, 0) : 0)) : 0,
@@ -640,6 +640,15 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     cest: d?.kudy === 'koleje' && auto?.vag?.length && !zbyde && !ne ? cestujici(auto.vag, od, kam, km, lidi, auto.up) : undefined,
     vlek
   };
+}
+const BEZ_SNEHU = 'Bez sněhu nejedou, počkej na zimu';
+/** Proč vůz sám nikam nejede, ať je to přes ulici nebo přes půl Svazu. */
+const vozNe = (a: Auto): string | undefined =>
+  a.st < 8 ? 'Auto nejede, oprav ho' : naplneno(a.nak) > kapacita(a) + 0.01 ? lehkeLetadlo(a) || 'Přeloženo' : undefined;
+/** Totéž do jiné čtvrti téhož města: i tam sáně potřebují sníh. */
+export function pocastiNe(a: Auto, od: string, kam: string): string {
+  const st = naSkluz(a.t) ? stavCest(od, kam) : '';
+  return st && st !== 'snih' && st !== 'led' ? BEZ_SNEHU : vozNe(a) || '';
 }
 /** Vrak, který v tomhle městě visí na laně za autem. */
 export const naLane = (auto: Auto | null, kde: string): Auto | undefined =>
@@ -826,11 +835,16 @@ const kusVyst = (i: string): [St[], St] | undefined => {
 const doVozu = (a: Auto | null, i: string) => !!a && !jeSpoj(a) && kapacita(a) - naplneno(a.nak) >= objem(i) - 1e-6;
 /** Při odjezdu jde s sebou: do vozu, kterým se jede, a když tam není místo nebo se jde pěšky, do batohu. */
 export function pribal(c: Cesta) {
+  /** co se odkud kam přendalo: kdo nedojede, tomu se to vrátí */ const o: [St[], St[], St][] = [];
   for (const i of pribalit(c)) {
     const q = kusVyst(i),
       x = q && take(q[0], q[1], 1);
-    if (x) add(doVozu(c.auto, i) ? c.auto!.nak : S.inv, x);
+    if (!x) continue;
+    const L = doVozu(c.auto, i) ? c.auto!.nak : S.inv;
+    o.push([q[0], L, { ...x }]);
+    add(L, x);
   }
+  return o;
 }
 /** O kolik bude po přibalení na očích víc. */
 const cenaVyst = (V: string[], a: Auto | null) =>
@@ -850,8 +864,9 @@ const zdrojeCesty = (): [string, St[]][] => [['inv', S.inv], ['sklad', S.store],
  */
 export function odlozNaCestu(c: Cesta) {
   vratZCesty();
-  pribal(c);
-  const Z = zdrojeCesty(),
+  const P = pribal(c),
+    Z = zdrojeCesty(),
+    klic = (L: St[]) => Z.find(z => z[1] === L)?.[0] || 'sklad',
     pred = Z.map(([, L]) => L.map(s => [s, s.n] as const)),
     nad = c.auto?.nad,
     rub = S.rub;
@@ -866,15 +881,28 @@ export function odlozNaCestu(c: Cesta) {
       if (zb < n) L.push([k, { ...s, n: n - zb }]);
     }
   });
-  S.nacestu = { L, rub: rub - S.rub || undefined, nad: c.auto && c.auto.nad !== nad ? [c.auto.id, nad] : undefined };
+  S.nacestu = {
+    L,
+    rub: rub - S.rub || undefined,
+    nad: c.auto && c.auto.nad !== nad ? [c.auto.id, nad] : undefined,
+    prib: P.length ? P.map(([z, L, s]) => [klic(z), klic(L), s] as [string, string, St]) : undefined
+  };
 }
 /** Cesta se nekonala: všechno odložené zpátky tam, odkud to je. */
 export function vratZCesty() {
   const q = S.nacestu;
   if (!q) return;
   delete S.nacestu;
-  const A = (S.auta || []) as Auto[];
-  for (const [k, s] of q.L) add(k === 'inv' ? S.inv : (k !== 'sklad' && A.find(a => a.id === k)?.nak) || S.store, s);
+  const A = (S.auta || []) as Auto[],
+    kam = (k: string) => (k === 'inv' ? S.inv : (k !== 'sklad' && A.find(a => a.id === k)?.nak) || S.store);
+  for (const [k, s] of q.L) add(kam(k), s);
+  // přibalená výstroj jde zpátky na místo, pokud ji hráč mezitím nedal jinam
+  for (const [z, d, s] of q.prib || []) {
+    const L = kam(d),
+      x = L.find(y => y.i === s.i && !svoje(y) && (y.q || 0) === (s.q || 0)),
+      ks = x && take(L, x, 1);
+    if (ks) add(kam(z), ks);
+  }
   S.rub += q.rub || 0;
   const a = q.nad && A.find(x => x.id === q.nad![0]);
   if (a) a.nad = q.nad![1];
@@ -1112,6 +1140,11 @@ export function vrakyTu(): Auto[] {
     for (const t of L) (S.auta ||= []).push({ id: novaIdA(), t, kde: c.id, st: 5, nak: [], up: [], vrak: 1 });
   }
   return ((S.auta || []) as Auto[]).filter(a => a.vrak && a.kde === c.id);
+}
+/** Vrak visí na laně jen tam, kde stojí i auto. Starší verze ho nechala za autem, které mezitím odjelo. Volá se při načtení. */
+export function srovnejVlek() {
+  const A = (S.auta || []) as Auto[];
+  for (const a of A) if (a.vlek && !A.some(b => b.id === a.vlek && b.kde === a.kde && !b.trasa)) delete a.vlek;
 }
 /** Přesune auto a s ním vrak na laně. Doma se vrak odpojí, jinde jede příště dál. Vrátí zprávu o něm. */
 export function presunAuto(c: Cesta): string | undefined {

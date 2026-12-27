@@ -9,7 +9,7 @@ import { jmeno } from '../data/jmena';
 import { obytny } from '../world/domy';
 import { nasobek } from './obchod';
 import { zijeTu } from './ulice';
-import { hledanaVec, popisJob } from './adresa';
+import { hledanaVec, maVchod, popisJob } from './adresa';
 import { maVytah } from './umim';
 
 /** Co lidé dávají: věc, jak často a kolik jí nejvýš. Počet dopočítá cena práce. */
@@ -134,7 +134,14 @@ export function novyListek(G: Hra, L: Job[]): Job | null {
     const V = G.city.blds
       .filter(maVytah)
       .flatMap(b => b.tpl.map((_, s) => [b.id, s] as [number, number]))
-      .filter(([b, s]) => (G.city.blds[b].top?.[s] ?? G.city.blds[b].floors) > 3 && G.tece(b, s) && !G.house(b, s).vytah && !G.house(b, s).mine)
+      .filter(
+        ([b, s]) =>
+          (G.city.blds[b].top?.[s] ?? G.city.blds[b].floors) > 3 &&
+          maVchod(G, b + '/' + s) &&
+          G.tece(b, s) &&
+          !G.house(b, s).vytah &&
+          !G.house(b, s).mine
+      )
       .map(q => q.join('/'))
       .filter(q => !L.some(x => x.key === q));
     if (!V.length) return null;

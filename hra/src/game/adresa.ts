@@ -56,10 +56,15 @@ export function adresatN(G: Game, k: string): Npc | null {
 export const adresat = (G: Game, k?: string): Clovek | null => (k ? adresatN(G, k)?.c || null : null);
 /** Co se má v bytě najít: u jednoho úkolu pořád totéž. */
 export const hledanaVec = (j: Job) => CO_HLEDAJI[hash(j.id) % CO_HLEDAJI.length];
-/** Nemá už komu dopis předat: byt je můj, vchod je můj, nebo adresát nežije či odešel. */
+/** Vede do domu vůbec nějaký vchod? Do rozestavěného ne: nikdo v něm nebydlí a nikdo se tam nedostane. */
+export const maVchod = (G: { city: { entries: { b: number; sec: number }[] } }, k: string): boolean => {
+  const [b, s] = k.split('/').map(Number);
+  return G.city.entries.some(e => e.b === b && e.sec === s);
+};
+/** Nemá už komu dopis předat: byt je můj, vchod je můj, nedá se tam dojít, nebo adresát nežije či odešel. */
 export function bezAdresata(G: Hra, k: string): boolean {
   const c = G.c;
-  return c.own.includes(k) || !!c.houses[k.split('/').slice(0, 2).join('/')]?.mine || odstehovany(G, k);
+  return !maVchod(G, k) || c.own.includes(k) || !!c.houses[k.split('/').slice(0, 2).join('/')]?.mine || odstehovany(G, k);
 }
 /** Čekal tu někdo na dopis a už tu nebydlí: odešel, přidal se k hráči, nebo nežije. Byt po něm je prázdný. */
 export function odstehovany(G: Game, k: string): boolean {

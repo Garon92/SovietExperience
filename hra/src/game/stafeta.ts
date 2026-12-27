@@ -64,6 +64,7 @@ const SVET: Record<keyof Save, 0 | 1> = {
   denik: 0,
   kody: 0,
   karty: 0,
+  stul: 0,
   vezu: 0,
   nacestu: 0,
   // ——— přenáší se zvlášť ———

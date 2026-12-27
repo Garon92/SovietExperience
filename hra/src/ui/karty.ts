@@ -133,6 +133,13 @@ export const KARTYCSS = `
 @media(max-width:700px){.kst{height:calc(var(--vh)*94)}.kst .rk{display:none}.kst .hrc .bub{max-width:170px;font-size:16px}}
 `;
 /** Jméno karty: azbuka na figurách není každému jasná. */
+/** Co stojí přistižené nakouknutí, když v balíku zbývá tolik karet: předem a potom. */
+export const trest = (n: number): [string, string] =>
+  n > 1
+    ? ['bereš dvě navíc', 'Bereš dvě karty']
+    : n
+      ? ['bereš poslední kartu z balíku', 'Bereš poslední kartu z balíku']
+      : ['bude ostuda, balík už je prázdný', 'Balík je prázdný, nic nebereš'];
 const jmenoK = (k: number) =>
   `${BARVY[barva(k)].cs}${['á', 'á', 'á', 'á', 'á', 'ý', 'á', 'ý', 'é'][hodnota(k)]} ${JMENO_H[hodnota(k)]}`.replace(/^./, x => x.toUpperCase());
 let naposled: Sazka['id'] | null = null;
@@ -203,7 +210,7 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void) {
       sam = !!p.n,
       C = castky(p.n),
       V = sam ? jehoVeci(p.n) : [],
-      slovo = kdo.size < 2 && maSlovo(p),
+      slovo = kdo.size < 2 && maSlovo(p, G),
       konec = uzHral(p),
       M = z.id === 'vec' && z.jeho ? mojeVeci(z.jeho) : [],
       on = (x: boolean) => (x ? 'on' : ''),
@@ -243,7 +250,9 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void) {
       if (q.kdo) {
         if (kdo.has(q.kdo)) kdo.delete(q.kdo);
         else if (kdo.size < 3) kdo.add(q.kdo);
-        if (z.id === 'slovo' && kdo.size > 1) z = { id: 'nic' };
+        // tajemství má jen někdo: s jiným soupeřem o něj hrát nejde a sázka se viditelně zruší
+        const s1 = vsichni.find(q => kdo.has(q.id));
+        if (z.id === 'slovo' && (kdo.size !== 1 || !maSlovo(s1!, G))) z = { id: 'nic' };
       } else if (q.rub) z = { id: 'rub', rub: +q.rub };
       else if (q.vec) {
         const s = V[+q.vec];
@@ -371,7 +380,7 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void) {
       'beforeend',
       `<div class="sto" style="left:${Math.max(bx, 74)}px;top:${cy - kh * (W < H ? 0.86 : -0.5)}px">${o.b.length || 'Balík došel'}${o.b.length ? ' v balíku' : ''} · trumf<svg viewBox="0 0 100 100" style="fill:${barva(o.trumf * 9) > 1 ? '#ff7a5e' : '#f1e7cd'}"><path d="${ZNAK[o.trumf]}"/></svg></div>
       ${vlozeno ? `<div class="rhl"><div class="vkl" ${T('Na stole', 'O tohle se hraje.')}>${vlozeno}</div></div>` : ''}
-      <div class="roh"><button class="ib" data-kouk ${!hraje || koukal || !o.r.slice(1).some(x => x.length) ? 'disabled' : ''} ${T(`Nakouknout: ${sanceK()} %`, 'Do konce kola uvidíš cizí karty. Když tě chytí, bereš dvě navíc. Jednou za hru.')}>${ic('eye')}</button><button class="ib" data-vzdat ${T('Vstát od stolu', z.id === 'nic' ? 'Hra se nedohraje.' : 'Co jsi vložil, propadne.')}>${ic('x')}</button></div>
+      <div class="roh"><button class="ib" data-kouk ${!hraje || koukal || !o.r.slice(1).some(x => x.length) ? 'disabled' : ''} ${T(`Nakouknout: ${sanceK()} %`, `Do konce kola uvidíš cizí karty. Když tě chytí, ${trest(o.b.length)[0]}. Jednou za hru.`)}>${ic('eye')}</button><button class="ib" data-vzdat ${T('Vstát od stolu', z.id === 'nic' ? 'Hra se nedohraje.' : 'Co jsi vložil, propadne.')}>${ic('x')}</button></div>
       <div class="ovl" style="bottom:${kh + kw * 0.2}px">${
         hraje
           ? `<span class="st1">${branim ? (moz ? 'Přebij, nebo ber' : 'Nemáš čím přebít') : d!.st.length ? (d!.bere ? 'Bere. Přihodíš ještě?' : 'Přihodíš?') : 'Útočíš'}</span>${branim ? `<button class="bt ${moz ? '' : 'g'}" data-t="beru">${ic('hand')}Beru</button>` : d!.st.length ? `<button class="bt" data-t="dost">${ic('check')}Stačí</button>` : ''}`
@@ -385,7 +394,7 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void) {
   // ——— hra ———
   function zacni() {
     P = vsichni.filter(q => kdo.has(q.id)).slice(0, 3);
-    if (!vloz(P[0], z)) return void ui.toast('Na sázku chybí', 'coin', -1);
+    if (!vloz(P[0], z, G)) return void ui.toast('Na sázku chybí', 'coin', -1);
     naposled = z.id;
     ui.hud();
     styly = P.map(styl);
@@ -545,7 +554,7 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void) {
       vrs.innerHTML = '';
       d = obr = null;
       // sázka, která už nejde dorovnat, se nabídne znovu od začátku
-      if (z.id === 'vec' || (z.id === 'rub' && !castky(P[0].n).includes(z.rub!)) || (z.id === 'slovo' && !maSlovo(P[0]))) z = { id: 'nic' };
+      if (z.id === 'vec' || (z.id === 'rub' && !castky(P[0].n).includes(z.rub!)) || (z.id === 'slovo' && !maSlovo(P[0], G))) z = { id: 'nic' };
       predem();
     });
     hor.append(w);
@@ -617,8 +626,9 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void) {
         audio.sfx('locked', { vol: 0.6 });
         const c = P[(d.ob || d.ut) - 1].c as any;
         if (c.vz !== undefined) c.vz = clamp(c.vz - 6, -100, 100);
+        const t = trest(d.b.length)[1];
         for (let i = 0; i < 2 && d.b.length; i++) d.r[0].push(d.b.pop()!);
-        ui.toast('Chytili tě. Bereš dvě karty', 'eye', -1);
+        ui.toast('Chytili tě. ' + t, 'eye', -1);
       }
       rozloz();
     }

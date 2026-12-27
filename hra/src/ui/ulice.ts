@@ -404,9 +404,10 @@ export class UliceE {
     if (!this.misto?.ok) return void audio.sfx('locked', { vol: 0.35 });
     const v = this.v,
       { x, z } = this.misto;
-    if (zahradi(G, v.k, x, z, this.r)) {
+    const proc = zahradi(G, v.k, x, z, this.r);
+    if (proc) {
       audio.sfx('locked', { vol: 0.35 });
-      return this.ui.toast('Tudy vede jediná cesta od domu', 'lampaU', -1);
+      return this.ui.toast(proc, 'lampaU', -1);
     }
     const u0 = stupenU(G.c);
     if (!polozU(G, v, x, z, this.r)) return;

@@ -44,7 +44,7 @@ export const ULICE: Record<string, KusU> = {
   briza: K('zelen', 3, 'drevo8 lano1'),
   smrk: K('zelen', 3, 'drevo10 lano1'),
   borovice: K('zelen', 3, 'drevo10 lano1'),
-  jablon: K('zelen', 4, 'drevo8 sazenice1', { t: 'Na podzim dá každý den pár jablek.' }),
+  jablon: K('zelen', 4, 'drevo8 sazenice1', { t: 'V létě a na podzim dá jednou za šest dní pár jablek.' }),
   budka_ptaci: K('zelen', 2, 'prkna3 hrebiky3'),
   zelnik: K('zelen', 2, 'prkna4 obili2'),
   houpacka: K('hra', 3, 'trubka2 lano2 prkna2'),

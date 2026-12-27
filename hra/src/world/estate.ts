@@ -27,7 +27,7 @@ export interface Prop {
   /** patří na stavbu domu a s ní zase odjede */ sta?: boolean;
   /** je to komín: kterému domu a vchodu patří */ kour?: [number, number];
   /** svítí samo, i když ve městě nejde proud */ vl?: boolean;
-  /** hráčova věc na ulici: její zápis */ ul?: [string, number, number, number, number, 1?];
+  /** hráčova věc na ulici: její zápis */ ul?: [string, number, number, number, number, (0 | 1)?, number?];
   /** přibylo k domu samo: pod kterým jménem se pamatuje místo */ okl?: string;
 }
 export interface Entry {

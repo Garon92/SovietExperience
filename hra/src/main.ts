@@ -138,13 +138,14 @@ import { dojdi } from './game/misto';
 import { prestup, dorazil, nove } from './game/cestuj';
 import * as PRAV from './game/pravidla';
 import { okolo, pouzijVenku } from './game/venku';
-import { kmM, srovnejSane } from './game/doprava';
+import { kmM, srovnejSane, srovnejVlek } from './game/doprava';
 import { srovnejDily } from './game/dilna';
 import { srovnejVyzkum } from './game/vyzkum';
 import { srovnejDeti } from './game/vztahy';
 import { srovnejLidi } from './game/domacnost';
 import { srovnejHlasy } from './game/hlasy';
 import { srovnejStavby } from './game/moc';
+import { srovnejPristav } from './game/pristav';
 import { naladaVenku, mokro } from './game/nebe';
 import { OBYCSS } from './ui/obyvatele';
 import { SILCSS } from './ui/silueta';
@@ -736,7 +737,8 @@ async function start(t: HTMLElement, neu: boolean) {
     t.remove();
     G.view?.dispose();
     (G as any).view = undefined;
-    if (!neu) (srovnejSane(), srovnejDily(), srovnejVyzkum(), srovnejDeti(), srovnejLidi(), srovnejHlasy(), srovnejStavby());
+    if (!neu)
+      (srovnejSane(), srovnejDily(), srovnejVyzkum(), srovnejDeti(), srovnejLidi(), srovnejHlasy(), srovnejStavby(), srovnejPristav(), srovnejVlek());
     G.load(neu);
     // zavřelo se to uprostřed stěhování: co bylo na cestě, se vyloží teď
     steh.dolozSteh(G);

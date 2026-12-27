@@ -104,8 +104,12 @@ const DILY_CS: Record<string, string[]> = {
   bagancata: ['svršek', 'stélka'],
   holinky: ['svršek', 'stélka']
 };
-/** Díly konkrétní věci i s jejich jmény. */
-export const dilyVeci = (d: Item): Dil[] => DILY[druhVeci(d)!].map((x, i) => (DILY_CS[d.id]?.[i] ? { ...x, cs: DILY_CS[d.id][i] } : x));
+/** Díly konkrétní věci i s jejich jmény. Vrátit se jde vždycky i k tomu, z čeho byl díl původně. */
+export const dilyVeci = (d: Item): Dil[] => {
+  const P = puvodni(d),
+    k = druhVeci(d);
+  return !k ? [] : DILY[k].map((x, i) => ({ ...x, cs: DILY_CS[d.id]?.[i] || x.cs, na: x.na.includes(P[i]) ? x.na : [...x.na, P[i]] }));
+};
 /** Čtvrtý pád dílu: „vyměnit hlavu“. */
 export const dil4 = (cs: string) => (cs === 'záda' ? cs : cs.replace(/a$/, 'u'));
 /** Pevnost, váha, mráz, vodivost. Doplňuje Item.mat u věcí, které jsou materiál jen tady. */

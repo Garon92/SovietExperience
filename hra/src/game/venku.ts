@@ -1,7 +1,7 @@
 // POZOR, PROZRAZUJE: co jde dělat s věcmi venku: nabrat vodu, sklidit záhon, vylézt na věž, zvednout telefon. Každá se po čase obnoví.
 import type { Hra } from './base';
 import type { P2 } from '../world/level';
-import type { Prop as Put } from '../world/estate';
+import type { Prop, Prop as Put } from '../world/estate';
 import { S, add, mk, has, spend, take, it, clamp, dayN, stat, stranka, temp, obdobi, um, maxHp, mod, cityS, sviti } from '../core/state';
 import { KOPANI, NA_HALDE, Lozisko } from '../data/vyroba';
 import { PROPS } from '../world/props';
@@ -17,6 +17,7 @@ import { objevU } from './cestuj';
 import { sezona } from '../world/sezona';
 import { odkud, studio } from './vysilani';
 import { nalezU } from './obdobi';
+import { klicVenku } from './mojeulice';
 /** Zkouška: šance 0–1. */
 const hod = (p: number, k: string) => kostka(Math.round(p * 100), k).ok;
 type Vysl = {
@@ -279,14 +280,14 @@ const telefon: VecV = {
 };
 /** Telefon zase čeká a na druhém konci někdo je. */
 function zavolaZnovu(G: Hra, p: Put) {
-  delete (cityS().venku ||= {})[klic(G.city.props.indexOf(p), p)];
+  delete (cityS().venku ||= {})[klicVenku(G.city, G.city.props.indexOf(p as Prop), p as Prop)];
   cityS().met.zvoni = S.t + 720;
 }
 /** Do verze 2.2.1 boj hovor přerušil a telefon zůstal němý. Kdo má takový ve městě, tomu jednou zavolá znovu. */
 export function vratTelefon(G: Hra) {
   if (S.stats.telefon221) return;
   S.stats.telefon221 = 1;
-  G.city.props.forEach((p, i) => delat(p) === telefon && hotovo(i, p) > S.t && zavolaZnovu(G, p));
+  G.city.props.forEach((p, i) => delat(p) === telefon && hotovo(G, i, p) > S.t && zavolaZnovu(G, p));
 }
 export const VENKU_D: Record<string, VecV> = {
   studna: voda,
@@ -813,9 +814,8 @@ function tipSloup(G: Hra) {
   G.ui.toast(t ? 'Na plakátu: ' + t[0].toLowerCase() + t.slice(1) : 'Jen staré sliby', t ? 'crate' : 'dopis', t ? 1 : 0);
   G.ui.hud();
 }
-const klic = (i: number, p?: Put) => (p?.sez ? 's:' + p.sez : 'v:' + i);
 /** Kdy půjde věc znovu: v zápisu města je den, od kterého je hotová. */
-const hotovo = (i: number, p: Put) => (cityS().venku ||= {})[klic(i, p)] ?? 0;
+const hotovo = (G: Hra, i: number, p: Put) => (cityS().venku ||= {})[klicVenku(G.city, i, p as Prop)] ?? 0;
 export interface VenkuZn {
   i: number;
   p: Put;
@@ -830,7 +830,7 @@ export function okolo(G: Hra, r = 7): VenkuZn[] {
     // hrob má vlastní okénko: svíčka, nebo lopata
     if (!d || p.off || p.broken || (p.k as string) === 'hrob' || Math.abs(p.x - m.px) > r + 3 || Math.abs(p.z - m.pz) > r + 3) return;
     if (p.k === 'raketa' && (PROPS[p.k] as any).h < 1) return;
-    if ((d.dosah && m.moving) || hotovo(i, p) > S.t || d.kdy?.(G, p) === false) return;
+    if ((d.dosah && m.moving) || hotovo(G, i, p) > S.t || d.kdy?.(G, p) === false) return;
     if (Math.hypot(p.x - m.px, p.z - m.pz) - Math.max(PROPS[p.k].w, PROPS[p.k].d) / 2 < (d.dosah ?? r)) o.push({ i, p, d });
   });
   // stromy až za vším ostatním, a jen dva
@@ -874,7 +874,7 @@ export function nejblizVenku(G: Hra, i: string): Nejbliz | null {
   if (K)
     G.city.props.forEach((p, n) => {
       const d = K.includes(p.k) && delat(p);
-      if (!d || p.off || p.broken || hotovo(n, p) > S.t || d.kdy?.(G, p) === false || d.ne?.(G, p)) return;
+      if (!d || p.off || p.broken || hotovo(G, n, p) > S.t || d.kdy?.(G, p) === false || d.ne?.(G, p)) return;
       dej(d.cs, d.ic, p.x, p.z, () => G.act(dlazdice(p), true, () => void pouzijVenku(G, n), true), !!d.mozna?.includes(i));
     });
   return L.sort((a, b) => +!!a.mozna - +!!b.mozna || a.kroku - b.kroku)[0] || null;
@@ -894,7 +894,7 @@ export async function pouzijVenku(G: Hra, i: number) {
     d = p && delat(p);
   if (!d || G.mode !== 'volno' || G.lock) return;
   // než sem hráč došel, mohlo to zmizet nebo už to vybral jinudy
-  if (p.off || p.broken || (p.k !== ('hrob' as string) && hotovo(i, p) > S.t)) return G.ui.toast('Tady už nic není', d.ic, -1);
+  if (p.off || p.broken || (p.k !== ('hrob' as string) && hotovo(G, i, p) > S.t)) return G.ui.toast('Tady už nic není', d.ic, -1);
   const ne = d.ne?.(G, p);
   if (ne) return G.ui.toast(ne, d.ic, -1);
   if (d.hned) return d.hned(G);
@@ -908,7 +908,7 @@ export async function pouzijVenku(G: Hra, i: number) {
   // přerušená práce nic nestojí a věc zůstane, jak byla
   if (ok === false || G.mode !== 'volno') return;
   const v = d.f(G, p) || {};
-  (cityS().venku ||= {})[klic(i, p)] = d.dny ? S.t + d.dny * 1440 : 1e9;
+  (cityS().venku ||= {})[klicVenku(G.city, i, p)] = d.dny ? S.t + d.dny * 1440 : 1e9;
   stat('venku');
   G.pass(d.min + (v.min || 0));
   for (const [k, n] of v.dej || []) {

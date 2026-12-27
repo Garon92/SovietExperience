@@ -72,7 +72,7 @@ import { mluvVez, smiSchody } from './moskva-vez';
 import { doMetra, mluvMetro } from './moskva-metro';
 import * as umim from './umim';
 import { vezmi, koristZ } from './umim';
-import { adresa, bezAdresata, chuzeMin, cile, hledanaVec, odstehovany, popisJob, popisUkol, pytle, SCHOVKA, TIPY, VECI } from './adresa';
+import { adresa, bezAdresata, chuzeMin, cile, hledanaVec, maVchod, odstehovany, popisJob, popisUkol, pytle, SCHOVKA, TIPY, VECI } from './adresa';
 import { PO_DOPISE } from '../data/lide';
 import { mn } from '../core/rod';
 import { korist } from './combat';
@@ -262,7 +262,7 @@ export class Hra extends Dvur {
       const k = this.spotFlat();
       // na patře, kde hráč zrovna stojí, už jsou lidé rozestavění
       if (this.floor && k.startsWith([this.floor.b.id, this.floor.sec, this.floor.f, ''].join('/'))) continue;
-      if (!k || ma.has(k) || c.houses[k.split('/').slice(0, 2).join('/')]?.mine || odstehovany(this, k)) continue;
+      if (!k || ma.has(k) || c.houses[k.split('/').slice(0, 2).join('/')]?.mine || !maVchod(this, k) || odstehovany(this, k)) continue;
       if (!c.met['ev:' + k] && !c.met['v:' + k] && !c.dead[k + ':0']) return k;
       z ||= c.adr?.[k] || c.dead[k + ':0'] ? '' : k;
     }
@@ -274,7 +274,7 @@ export class Hra extends Dvur {
       L: string[] = [];
     for (const b of this.city.blds.filter(obytny))
       for (let s = 0; s < b.tpl.length; s++) {
-        if (c.houses[hk(b.id, s)]?.mine) continue;
+        if (c.houses[hk(b.id, s)]?.mine || !maVchod(this, hk(b.id, s))) continue;
         const top = b.top?.[s] ?? b.floors;
         for (let f = 0; f <= Math.min(5, top - 2); f++) {
           if (this.floor && this.floor.b.id === b.id && this.floor.sec === s && this.floor.f === f) continue;
@@ -521,6 +521,9 @@ export class Hra extends Dvur {
     const c = this.c,
       za: St[] = [],
       muj = (k: string) => c.own.includes(k) || !!c.houses[k.split('/').slice(0, 2).join('/')]?.mine;
+    // úkol v domě, do kterého nevede vchod, nejde splnit: lístek zmizí a slib dostane jinou adresu
+    c.board = c.board?.filter(j => !j.key || j.h || j.i === 'dopis' || maVchod(this, j.key));
+    c.tips = c.tips.filter(t => !['crate', 'skull'].includes(t.ic) || maVchod(this, t.key));
     let nikdo = 0,
       rub = 0;
     for (const j of [...(c.board || [])]) {
@@ -546,7 +549,7 @@ export class Hra extends Dvur {
     for (const u of S.ukoly || []) {
       // komu hráč slíbil budovu, ten na ni čeká dál, i když už v ní hráč bydlí
       if (u.mesto !== S.city || !u.key || u.hot || u.hl) continue;
-      if (u.k === 'vzkaz' ? bezAdresata(this, u.key) : muj(u.key)) {
+      if (u.k === 'vzkaz' ? bezAdresata(this, u.key) : muj(u.key) || !maVchod(this, u.key)) {
         u.key = this.volnyByt() || u.key;
         if (u.k === 'vzkaz') this.adresat(u.key);
       }
@@ -1954,6 +1957,8 @@ export class Hra extends Dvur {
   tip(n: { c?: Clovek; trait?: string }): string {
     return this.dejTip(R.w({ zasoby: 46, leky: 20, zbrane: 16, cennosti: 18 }), n.c ? n.c.rysy.includes('lhar') : n.trait === 'lhar');
   }
+  /** Zbývá ve městě byt, o kterém by se dalo poradit? */
+  maTip = () => this.city.blds.some(obytny) && !!this.volnyByt();
   /** Označí byt, kde má něco být, a vrátí větu s adresou. Prázdná je, když ve městě žádný vhodný není. */
   dejTip(co = 'zasoby', bad = false): string {
     const c = this.c;
