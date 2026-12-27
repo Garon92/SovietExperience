@@ -154,6 +154,7 @@ import { zacniZac, zacTu, zalozZac } from './game/zacatky';
 import { PRISCSS } from './ui/pristav';
 import { POHCSS, klavesaV } from './ui/pohlednice';
 import { VYSCSS } from './ui/moskva-vystava';
+import { vyplatVystavu } from './game/moskva-vystava';
 import * as POH from './game/pohlednice';
 import * as OBD from './game/obdobi';
 import * as OSU from './game/osudy';
@@ -739,6 +740,8 @@ async function start(t: HTMLElement, neu: boolean) {
     G.load(neu);
     // zavřelo se to uprostřed stěhování: co bylo na cestě, se vyloží teď
     steh.dolozSteh(G);
+    // a uprostřed slavnosti: co se rozsvítilo, to se i vyplatí
+    vyplatVystavu(G);
     // co po sobě nechaly chyby starších verzí
     MOC.srovnejPany(G);
     VYPR.srovnejVypravy();

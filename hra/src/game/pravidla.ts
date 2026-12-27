@@ -3,7 +3,29 @@ import { domuLide } from './obyvatele';
 import type { Hra } from './base';
 import type { Unit } from './units';
 import type { Auto } from './obchod';
-import { S, cityS, clamp, dayN, hour, temp, obdobi, krajS, mk, add, has, take, it, um, mod, stat, prizen, lasts, storm } from '../core/state';
+import {
+  S,
+  cityS,
+  clamp,
+  dayN,
+  hour,
+  temp,
+  obdobi,
+  krajS,
+  mk,
+  add,
+  has,
+  take,
+  spend,
+  volne,
+  it,
+  um,
+  mod,
+  stat,
+  prizen,
+  lasts,
+  storm
+} from '../core/state';
 import { R, hash } from '../core/rng';
 import { KRAJ } from '../data/kraje';
 import { MESTO } from '../data/cities';
@@ -49,19 +71,19 @@ export const uTeplovodu = (G: any) =>
       Math.hypot(p.x - G.me.x - 0.5, p.z - G.me.z - 0.5) < 3.6
   );
 /** Zóna dýchá: během dne záření zesílí a zase povolí. 0.25 až 1.6. */
-export function zareniK(h = hour()): number {
+export function zareniK(h = hour(), den = dayN()): number {
   if (tady() !== 'ukraj') return 1;
-  const f = ((hash('zona' + S.city + dayN()) % 1000) / 1000) * 24;
+  const f = ((hash('zona' + S.city + den) % 1000) / 1000) * 24;
   return (0.9 + 0.7 * Math.sin(((h - f) / 12) * Math.PI)) * (rodak() ? 0.6 : 1);
 }
-/** Kdy bude v zóně nejklidněji. */
-export function klidZony(): number {
-  let b = 0,
+/** Kdy bude v zóně nejklidněji během příštích čtyřiadvaceti hodin. Po půlnoci má záření jiný rytmus, proto i s dnem. */
+export function klidZony(): string {
+  let b = '',
     m = 9;
-  for (let k = 1; k < 24; k++) {
-    const h = (Math.ceil(hour()) + k) % 24,
-      z = zareniK(h);
-    if (z < m) ((m = z), (b = h));
+  for (let k = 0; k < 24; k++) {
+    const h = Math.ceil(hour()) + k,
+      z = zareniK(h % 24, dayN() + Math.floor(h / 24));
+    if (z < m) ((m = z), (b = `${h < 24 ? 'dnes' : 'zítra'} v ${h % 24}:00`));
   }
   return b;
 }
@@ -342,20 +364,21 @@ export function rano(G: Hra, N: string[], get: (i: string, n?: number) => void) 
   }
   zamrzne(N);
 }
-/** Mínus padesát: auto na dvoře musí běžet, nebo do rána zamrzne. */
-function zamrzne(N: string[]) {
+/** Mínus padesát: auto na dvoře musí běžet, nebo do rána zamrzne. `jede` = hráč je na cestě a čím: to auto běží a z batohu na jiná nedolije. */
+export function zamrzne(N: string[], jede?: Auto | null) {
   if (S.rod === 'jakut' || !mrazMotoru()) return;
   for (const a of (S.auta || []) as Auto[]) {
-    if (a.vrak || a.trasa || AUT[a.t].kudy !== 'silnice' || !AUT[a.t].pali || AUT[a.t].pali![0] === 'maso') continue;
+    if (a === jede || a.vrak || a.trasa || AUT[a.t].kudy !== 'silnice' || !AUT[a.t].pali || AUT[a.t].pali![0] === 'maso') continue;
     const m = misto(a.kde);
     if (m?.kraj !== 'jakut' || KRAJ.jakut.mraz[obdobi()] > -30) continue;
-    const benz = AUT[a.t].pali![0] === 'kanystr',
-      L = a.kde === S.city ? [S.inv, S.store, a.nak] : [S.cities[a.kde]?.sklad || [], a.nak],
-      z = L.map(l => [l, l.find(s => s.i === AUT[a.t].pali![0])] as const).find(x => x[1]);
-    // běží celou noc: dvě nafty, nebo necelá půlka kanystru
+    const i = AUT[a.t].pali![0],
+      benz = i === 'kanystr',
+      L = a.kde === S.city ? [...(jede === undefined ? [S.inv] : []), S.store, a.nak] : [S.cities[a.kde]?.sklad || [], a.nak],
+      je = L.reduce((n, l) => n + volne(l, i), 0);
+    // běží celou noc: dvě nafty, ať leží kdekoliv, nebo necelá půlka kanystru. Na poslední naftu se to do rána taky dotáhne
     if (benz && (a.nad || 0) >= 0.4) a.nad = Math.round((a.nad! - 0.4) * 10) / 10;
-    else if (z) {
-      take(z[0], z[1]!, benz ? 1 : Math.min(2, z[1]!.n));
+    else if (je) {
+      spend(L, i, benz ? 1 : Math.min(2, je));
       if (benz) a.nad = Math.round(((a.nad || 0) + 0.6) * 10) / 10;
     } else {
       a.st = clamp(a.st - 22, 4, 100);
@@ -409,7 +432,7 @@ export function blato(G: any, x: number, z: number): number {
 export function radkyKraje(): [string, string][] {
   const k = krajS(),
     o: [string, string][] = [[k.pravidlo.toLowerCase(), k.prav]];
-  if (k.id === 'ukraj') o.push(['záření nejslabší', klidZony() + ':00']);
+  if (k.id === 'ukraj') o.push(['záření nejslabší', klidZony()]);
   if (k.id === 'jih' && (S.stats.myto || 0) >= dayN()) o.push(['mýto zaplacené do', (S.stats.myto || 0) + '. dne']);
   if (k.id === 'kavkaz' && (cityS().host || 0) > S.t) o.push(['jsi host', 'do zítřka']);
   if (rodak()) o.push(['jsi odsud', k.rodak]);

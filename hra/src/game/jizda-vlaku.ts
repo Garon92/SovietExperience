@@ -19,9 +19,9 @@ import { VLAK_X, VLAK_Z } from '../world/souprava';
 import { dorazil, dozen, nove } from './cestuj';
 import { nocNaCeste, nocPo } from './nebe';
 import { odjelH, prijelH } from './hlasy';
-import { kmM, naCesteZ, odjezdi, opraveno, planCesty, pribal, spalPalivo, vrakyTu, zaCestujici } from './doprava';
+import { kmM, odjezdi, opraveno, planCesty, pribal, spalPalivo, vrakyTu, zaCestujici } from './doprava';
 import type { Cesta } from './doprava';
-import { hotovyUsek, klicTrati, naPraci, podilU, rekniDepo, usek, zaplatUseky } from './koleje';
+import { hotovyUsek, klicTrati, naCesteZ, naPraci, podilU, rekniDepo, usek, zaplatUseky } from './koleje';
 import { jeZast, naUseku, opravenaZ, uklidZatar, zastM, zatarZ } from './zastavky';
 import { maFrezu } from './tuning';
 import { naCeste, vyber } from './rezie';
@@ -205,7 +205,7 @@ function nejbliz(j: JizdaV): string {
   return mesto(j.kam);
 }
 /** Zastávky, které vlak na cestě mine, a kde: 0 na začátku, 1 v cíli. */
-export function cestouZ(j: JizdaV): { id: string; k: number }[] {
+export function cestouZ(j: Pick<JizdaV, 'pres'>): { id: string; k: number }[] {
   const o: { id: string; k: number }[] = [],
     L = j.pres.slice(1).reduce((a, m, i) => a + kmU(j.pres[i], m), 0) || 1;
   let s = 0;
@@ -318,7 +318,7 @@ function uklidFrezou(G: Hra, a: Auto, j: JizdaV, k: number) {
     G.xp(40);
   }
   // co zapadlo na úseku, jehož zastávku vlak nemíjí
-  if (k >= 1) for (const z of naCesteZ(j.pres)) if (z.t === 'zavej') uklidZatar(z.z);
+  if (k >= 1) for (const z of naCesteZ(j.pres, true)) if (z.t === 'zavej') uklidZatar(z.z);
 }
 /** Cestující vystoupili v cíli a zaplatili, ať hráč jel uvnitř, nebo přes mapu. */
 export function zaplatili([n, rub]: [number, number]): string {

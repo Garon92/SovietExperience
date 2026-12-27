@@ -543,6 +543,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
       a: Auto = { id: novaIdA(), t: f.auto, kde: domu, st: f.auto === 'sobi' ? 90 : 52, nak: [], up: [] };
     if (AUT[f.auto].pali?.[0] === 'kanystr') a.nad = 0.5;
     ((S.auta ||= []) as Auto[]).push(a);
+    if (f.auto === 'sobi' && S.hl) S.hl.sane = 1;
     stat('auta');
     zapis(AUT[f.auto].ic, `${AUT[f.auto].cs}: máš. ${misto(domu)!.cs}`);
     pozn.push(domu === S.city ? `Máš: ${AUT[f.auto].cs}` : `Máš: ${AUT[f.auto].cs}. Stojí u tebe před domem, na mapě je vybereš, až bude sníh`);

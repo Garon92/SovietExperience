@@ -111,7 +111,7 @@ export function odhad(d: Dvorek, t: Tah, n = kolik(d, t), navic = 0): Odhad {
   if (prizen('armada') >= 4) o += 26;
   o +=
     V * 14 * Q.kul * (1 + silaN('n_palba')) +
-    Math.min(3, stoji(c, 'delo')) * (1 + silaN('n_palba')) * (t === 'zhari' ? 26 : 11) * (has(d.sklad, 'voda') > 3 ? 1 : 0.2);
+    Math.min(3, d.bezi('delo')) * (1 + silaN('n_palba')) * (t === 'zhari' ? 26 : 11) * (has(d.sklad, 'voda') > 3 ? 1 : 0.2);
   // houkání do mlhy i do ticha: kdo se spoléhá na to, že o něm nikdo neví, ten uteče
   if (d.bezi('sirena')) o *= t === 'tisi' || t === 'mlha' ? 1.6 : 1.12;
   if (t === 'zvedove' && lit) o *= 2;
@@ -265,7 +265,7 @@ export function spotreba(d: Dvorek, t: Tah, n: number) {
   const c = d.c,
     K = stroje(c).filter(m => m.k === 'kulomet' && m.hp > 0 && m.am);
   for (const m of K) vystrel(m, Math.min(m.am!, Math.ceil((n * 5) / K.length)));
-  if (t !== 'smecka' && stoji(c, 'delo')) spend([d.sklad], 'voda', Math.min(has(d.sklad, 'voda'), n));
+  if (t !== 'smecka' && d.bezi('delo')) spend([d.sklad], 'voda', Math.min(has(d.sklad, 'voda'), n));
   let min = Math.ceil(n / 2);
   c.pasti = (c.pasti || []).filter(p => p.k !== 'ulice' || min-- <= 0);
 }

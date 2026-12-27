@@ -98,7 +98,7 @@ export const SCHOP: Schop[] = [
     ['Svetlo', 'Světlice', 'flare', 'Oslepí celou místnost.'],
     ['Pen', 'Plíseň je lék', 'pills', 'Penicilin ze starého chleba.'],
     ['Plyn', 'Plyn', 'mask', 'Uspíš celou chodbu naráz.'],
-    ['Zareni', 'Velký úklid', 'rad', 'Vyčistíš dům od záření.'],
+    ['Zareni', 'Velký úklid', 'rad', 'Každé ráno se ti sníží ozáření o 25.'],
     ['Signal', 'Signál', 'flare', 'Jednou za den přivoláš spojence.']
   ]),
   ...A('var', [

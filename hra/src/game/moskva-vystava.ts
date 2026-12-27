@@ -240,7 +240,7 @@ function scena(G: Hra, z: Hra['scena']) {
 }
 function konec(G: Hra) {
   G.scena = null;
-  G.lock = false;
+  G.lock = G.poSmrti();
   document.body.classList.remove('scena');
 }
 /** Kamera se na chvíli skloní nad stůl s krajinou. */
@@ -263,6 +263,7 @@ export async function rozsvitPavilon(G: Hra, k: string) {
     P = v?.pav.find(p => p.k === k);
   if (!v || !P || G.lock || svitiPav(k) || !cimUkaze(k)) return;
   mos().pav[k] = dayN();
+  dluh('pav:' + k);
   const n = kolikSviti(),
     B = G.city.blds[P.b];
   G.me.face(P.model.x, P.model.z);
@@ -303,11 +304,31 @@ export async function rozsvitPavilon(G: Hra, k: string) {
   } finally {
     konec(G);
   }
-  stat('pavilonu');
-  G.xp(Math.round(70 * (1 + S.lvl * 0.15)));
-  povest('k:' + k, 5);
-  zapis('pavilon', `Výstaviště: svítí ${KRAJ[k].cs}, ${n} ze 14`);
-  G.ui.toast(`${KRAJ[k].cs}: mluví se tam o tobě`, KRAJ[k].ic, 1);
+  vyplatVystavu(G);
+}
+// ——— odměny ———
+/** Co se rozsvítí, to platí hned. Odměna se do té doby vede jako dluh, ať o ni zavření hry uprostřed slavnosti nikoho nepřipraví. */
+const dluh = (co: string) => void (mos().dluzi ||= []).push(co);
+/** Vyplatí, co výstaviště dluží: na konci slavnosti, nebo při příštím načtení hry. Každou věc jednou. */
+export function vyplatVystavu(G: Hra) {
+  const L = S.mos?.dluzi;
+  if (!L?.length || G.poSmrti()) return;
+  delete S.mos!.dluzi;
+  for (const co of L) {
+    if (co === VODA) {
+      G.xp(Math.round(900 * (1 + S.lvl * 0.15)));
+      for (const k of KRAJE) if (KRAJOVA[k.id]) povest('k:' + k.id, 4);
+      zapis('fontana', 'Na výstavišti teče voda. Svítí všech čtrnáct krajů');
+      continue;
+    }
+    const k = co.slice(4),
+      n = Object.keys(mos().pav).indexOf(k) + 1;
+    stat('pavilonu');
+    G.xp(Math.round(70 * (1 + S.lvl * 0.15)));
+    povest('k:' + k, 5);
+    zapis('pavilon', `Výstaviště: svítí ${KRAJ[k].cs}, ${n} ze 14`);
+    G.ui.toast(`${KRAJ[k].cs}: mluví se tam o tobě`, KRAJ[k].ic, 1);
+  }
   G.save();
 }
 /** Všech čtrnáct svítí: pustí se voda. Jednou a nadobro. */
@@ -323,6 +344,8 @@ export async function pustVodu(G: Hra) {
     // čeká se na tmu: ve dne by to nikdo neviděl
     const h = Math.floor(S.t / 60) % 24;
     if (h > 5 && h < 19) G.pass((20 - h) * 60 - (S.t % 60), { rest: true, fire: true });
+    // kdo se večera nedožil, toho oslava nevzkřísí: voda počká
+    if (G.poSmrti()) return void (await G.dim(0, 300));
     S.jasno = S.t + 240;
     const lide = [...Array(12).keys()]
       .map(i => {
@@ -339,6 +362,7 @@ export async function pustVodu(G: Hra) {
     await wait(1600);
     audio.sfx('paka', { vol: 0.7 });
     stalo(VODA);
+    dluh(VODA);
     await wait(900);
     // jeden proud po druhém, s každým se přidá hudba jednoho kraje
     for (let i = 0; i < 14 && V === moje; i++) {
@@ -367,10 +391,7 @@ export async function pustVodu(G: Hra) {
   } finally {
     konec(G);
   }
-  G.xp(Math.round(900 * (1 + S.lvl * 0.15)));
-  for (const k of KRAJE) if (KRAJOVA[k.id]) povest('k:' + k.id, 4);
-  zapis('fontana', 'Na výstavišti teče voda. Svítí všech čtrnáct krajů');
-  G.save();
+  vyplatVystavu(G);
 }
 
 // ═════════ značky ═════════

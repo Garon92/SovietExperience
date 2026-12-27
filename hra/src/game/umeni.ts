@@ -3,14 +3,14 @@ import { domuLide } from './obyvatele';
 import type { Hra } from './base';
 import { S, City, um, dayN, clamp, stat } from '../core/state';
 import { R } from '../core/rng';
-/** Ráno: domácí chemik má po ruce drobnost navíc, zajatci si odpracují svobodu. */
-export function denUmeni(G: Hra, N: string[], get: (i: string, n?: number) => void) {
+/** Ráno: domácí chemik má po ruce drobnost navíc, zajatci si odpracují svobodu. `navrat` = dny na cestě už se tělu připsaly. */
+export function denUmeni(G: Hra, N: string[], get: (i: string, n?: number) => void, navrat = false) {
   const c = G.c,
     d = dayN();
   if (um('cheKoure') && d % 3 === 0) get('kourovka');
   if (um('cheSvetlo') && d % 3 === 1) get('svetlice');
   if (um('chePen') && d % 5 === 0 && c.stations.lekar) get('penicilin');
-  if (um('cheZareni') && S.rad > 0) S.rad = clamp(S.rad - 25, 0, 100);
+  if (!navrat && um('cheZareni') && S.rad > 0) S.rad = clamp(S.rad - 25, 0, 100);
   const Z = (c.zaj || []).filter(x => x >= d);
   if (Z.length) {
     get('srot', Z.length * 3);

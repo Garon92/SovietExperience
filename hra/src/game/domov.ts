@@ -7,7 +7,7 @@ import { maKout } from './pamet';
 import { zabavaZdi } from './pohlednice';
 import type { Hra } from './base';
 import { naladaV } from './vliv';
-import { S, Crew, Clovek, St, mk, zKrabic, add, take, spend, has, it, jeZam, clamp, dayN, maxHp, cityS, temp, um, povol, maJm } from '../core/state';
+import { S, Crew, Clovek, St, mk, zKrabic, add, take, spend, has, it, jeZam, clamp, dayN, maxHp, cityS, tempV, um, povol, maJm } from '../core/state';
 import { R } from '../core/rng';
 import { RYS } from '../data/lide';
 import { DOVCS, Dov } from '../data/postava';
@@ -18,6 +18,7 @@ import { cenaOpravy, denLidi, oken, Oprava } from './obyvatele';
 import { naVlaku } from './souprava';
 import { vynosDomu } from './vynosy';
 import { skladV } from './dvory';
+import { spravStroje } from './yard';
 import { jeDum } from '../world/domy';
 import { maRys } from './lide';
 import { zapis } from './denik';
@@ -78,8 +79,10 @@ export function platny(q: Crew, job = q.job): number {
   if (maRys(q, 'pracovity')) k *= 1.33;
   if (maRys(q, 'liny')) k *= 0.67;
   if (job === 'hlida' && maRys(q, 'nespavec')) k *= 2;
-  if (maRys(q, 'zimomrivy') && temp() < -10 && !q.eq?.telo) k *= 0.8;
-  if (maRys(q, 'pedant') && Object.values(cityS().houses).some(h => h.mine && h.klid > 70)) k *= 1.6;
+  // jaká je tam, kde pracuje, ne tam, kde je zrovna hráč
+  const c = cityS().crew?.includes(q) ? cityS() : Object.values(S.cities).find(c => c.crew?.includes(q)) || cityS();
+  if (maRys(q, 'zimomrivy') && tempV(c) < -10 && !q.eq?.telo) k *= 0.8;
+  if (maRys(q, 'pedant') && Object.values(c.houses).some(h => h.mine && h.klid > 70)) k *= 1.6;
   const L = S.cities[domov()]?.crew;
   if (L?.includes(q)) k *= duchV(q, L);
   return k * (q.mood < -1 ? 0.6 : q.mood > 1.5 ? 1.12 : 1) * (lezi(q) ? 0 : 1);
@@ -286,7 +289,11 @@ function denBezTebe(G: Hra, c: ReturnType<typeof cityS>) {
   S.store = skladV(c.id)!;
   S.city = c.id;
   try {
-    const H = Object.create(G, { c: { value: c }, spraviSam: { value: () => 0 }, windows: { value: () => oken(c) } }) as Hra,
+    const H = Object.create(G, {
+        c: { value: c },
+        spraviSam: { value: (n: number) => spravStroje(c, S.store, n) },
+        windows: { value: () => oken(c) }
+      }) as Hra,
       g = c.stations.truhlik || 0,
       bezel = H.power() > 1;
     // generátor pálí, i když se nikdo nedívá; do batohu na cestách ale nesahá

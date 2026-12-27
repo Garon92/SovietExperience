@@ -125,9 +125,11 @@ export function oslava(ui: Ui) {
 let useku = -1;
 /** Přibyl opravený úsek: možná se tím Velká cesta zase o kus prodloužila. Počká, až hráč nic jiného nedělá. */
 export function hlidejCestu(ui: Ui) {
-  const n = trate().length;
+  const n = trate().length,
+    // celá trať už stojí a expres ještě nevyjel: starší hra to při opravě přehlédla
+    dluh = !S.expres && (Z.velka()?.p || 0) >= 0.9999;
   if (useku < 0 || n < useku) useku = n;
-  if (n === useku || ui.cur || ui.G.lock || ui.G.mode !== 'volno') return;
+  if ((n === useku && !dluh) || ui.cur || ui.G.lock || ui.G.mode !== 'volno') return;
   useku = n;
   oslava(ui);
 }

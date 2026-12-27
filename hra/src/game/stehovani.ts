@@ -155,7 +155,14 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
       'Kamna, ponk a co sis doma postavil. V novém bytě to bude hned stát.'
     ),
     kus('lide', 'Obyvatelé', 'home', c.lidi || 0, c.lidi || 0, 'Kdo pojede, dostane střechu nad hlavou. Kdo zůstane, bude žít v osadě.'),
-    kus('stroje', 'Dvůr', 'gears', str, D.M.length, 'Stroje, pásy i proud se rozeberou a na novém dvoře zase postaví.'),
+    kus(
+      'stroje',
+      'Dvůr',
+      'gears',
+      str,
+      D.M.length || D.B.length + D.P.length,
+      'Stroje, pásy i proud se rozeberou a na novém dvoře zase postaví. Co je rozbité, zůstane.'
+    ),
     ...(vlak && Au.length
       ? [
           kus(
@@ -197,7 +204,8 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
     P.max = RIDICU;
     P.vozu = Math.min(P.max, Math.max(N.length ? 0 : 1, v.vozu ?? P.dost));
     P.kap = P.svoje + P.vozu * NAKLADAK;
-    const c2 = planCesty(G, kam, { id: '~', t: 'zil', kde: od, st: 100, up: [], nak: [] } as Auto, od, false);
+    // jen jestli se tam dá dojet: kolik lidí se vejde, to se počítá z celé kolony
+    const c2 = planCesty(G, kam, { id: '~', t: 'zil', kde: od, st: 100, up: [], nak: [] } as Auto, od, false, true);
     if (c2.ne) return { ...P, km: c2.km, ne: nejedeSe(od, kam) ? c2.ne : 'Po zemi se tam nedá dojet' };
     P.km = c2.km;
     P.den = c2.den * 1.1 + 0.4;

@@ -59,6 +59,16 @@ export function zatarM(a: string, b: string) {
     v = podilU(b, k);
   return p > Math.min(u, v) && p < Math.max(u, v) ? x : undefined;
 }
+/** Co na té cestě leží přes trať, a jen na kusu, který se doopravdy jede. `cil` = i to, co leží přesně tam, kde se zastaví. */
+export const naCesteZ = (L: string[], cil = false) =>
+  (S.zatar || []).filter(x =>
+    L.some((m, i) => {
+      if (!i || klic(L[i - 1], m) !== x.k) return false;
+      const p = zastM(x.z)?.p,
+        v = podilU(m, x.k);
+      return p != null && ((p - podilU(L[i - 1], x.k)) * (v - p) > 0 || (cil && i === L.length - 1 && p === v));
+    })
+  );
 export const prujezdno = (a: string, b: string) => opraveno(a, b) && !zatarM(a, b);
 export const jezdiVlaky = (id: string) => sousedi(id).some(v => prujezdno(id, v));
 export interface PoKoleji {

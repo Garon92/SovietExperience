@@ -22,7 +22,7 @@ import { oddech } from './oddech';
 import { hlidkuji, platny, predtucha } from './domov';
 import { podobaParty } from './podoba';
 import { silaHlidky, zvukZbrane } from './strelba';
-import { ZABRANY, rozeberStroj, vystrel } from './yard';
+import { ZABRANY, rozeberStroj, spravStroje, vystrel } from './yard';
 import { poruchaSit } from './tovarna';
 import { cvic } from './vyvoj';
 import type { P2 } from '../world/level';
@@ -155,19 +155,9 @@ export class Dvur extends Game {
   }
   /** Opravář přes noc: stojící stroje spraví ze skladu, potichu a bez hráče. Vrátí, kolik jich bylo. */
   spraviSam(n: number): number {
-    const Y = this.yard;
-    let k = 0;
-    for (const m of this.rozbite().L) {
-      if (k >= n) break;
-      const c = Y.fixCost(m);
-      if (!c.every(([i, q]) => has(S.store, i) >= q)) continue;
-      for (const [i, q] of c) spend([S.store], i, q);
-      m.hp = Y.hpMax(m);
-      m.oh = 0;
-      k++;
-    }
+    const k = spravStroje(this.c, S.store, n, [S.store, S.inv]);
     if (k) {
-      Y.index();
+      this.yard.index();
       this.solids();
     }
     return k;

@@ -8,7 +8,8 @@ import { misto } from '../data/mista';
 import { DZ, Zast, cenaZast, jeZast, naUseku, usekZ, zastM } from '../data/zastavky';
 import { VAG, VAGONY } from '../data/vagony';
 import { cestU, stupen } from '../data/tuning';
-import { klicTrati, naTrat, naTrati, opraveno, poKolejich, trate, useky, zMist, zatarM } from './koleje';
+import { maFrezu } from './tuning';
+import { klicTrati, naCesteZ, naTrat, naTrati, opraveno, poKolejich, trate, useky, zMist, zatarM } from './koleje';
 import { zapis } from './denik';
 import { domov } from './svet';
 import { doTydne, domuPrijde } from './osady';
@@ -111,18 +112,14 @@ export function denZatarasu(N: string[]) {
       Z.splice(Z.indexOf(q), 1);
       N.push(`Trať ${usekCs(q.k)} zase jede`);
     }
-  // vlaky na trasách před zátarasem čekají; kdo má frézu, závěj cestou uklidí
-  for (const t of (S.trasy || []) as { a: string; b: string; auto: string; stoji?: number }[]) {
-    if (Z.length && stupen((S.auta as { id: string; up: string[] }[] | undefined)?.find(a => a.id === t.auto)?.up, 'pluh') > 2) {
-      const q = naTrati(t.a) && naTrati(t.b) ? poKolejich(t.a, t.b, true, 1.6, true) : null;
-      for (const z of [...Z])
-        if (z.t === 'zavej' && q?.L.some((m, i) => i && klicTrati(q.L[i - 1], m) === z.k)) {
-          Z.splice(Z.indexOf(z), 1);
-          N.push(`Fréza prohrabala trať ${usekCs(z.k)}`);
-        }
+  // vlaky na trasách před zátarasem čekají; kdo má frézu, vyjede a závěj cestou uklidí
+  if (Z.length)
+    for (const t of (S.trasy || []) as { a: string; b: string; auto: string; stoji?: number }[]) {
+      if (!naTrati(t.a) || !naTrati(t.b) || poKolejich(t.a, t.b)) continue;
+      const q = poKolejich(t.a, t.b, true, 1.6, true),
+        a = (S.auta as { id: string; t: string; up: string[] }[] | undefined)?.find(a => a.id === t.auto);
+      if (q && !(maFrezu(a) && naCesteZ(q.L).every(z => z.t === 'zavej'))) t.stoji = dayN() + 1;
     }
-    if (Z.length && naTrati(t.a) && naTrati(t.b) && !poKolejich(t.a, t.b) && poKolejich(t.a, t.b, true, 1.6, true)) t.stoji = dayN() + 1;
-  }
   const T = trate(),
     zima = obdobi() === 0;
   if (T.length < 3 || Z.length >= 1 + Math.floor(T.length / 18) || !R.ch(zima ? 0.1 : 0.06)) return;
@@ -198,16 +195,54 @@ export interface VelkaC {
   /** mosty na opravených úsecích, které leží v řece */ mosty: Zast[];
   /** hotový díl 0 až 1 */ p: number;
 }
-let vcK = '',
+let vcS: typeof S | null = null,
+  vcK = '',
   vc: VelkaC | null = null;
 export const velkaZmena = () => void (vcK = '');
 const mostyU = (a: string, b: string) => naUseku(a, b).filter(z => z.typ === 'z_most' && !opravenaZ(z.id));
+/** Nejkratší úplně hotová cesta od západu k Tichému oceánu: koleje i mosty. */
+function celaCesta(): VelkaC | null {
+  let o: VelkaC | null = null;
+  for (const od of ZAPAD) {
+    const q = hotovaCesta(od, VYCHOD);
+    if (q && (!o || q.km < o.km)) o = { od, L: q.L, km: Math.round(q.km), hot: Math.round(q.km), chybi: [], mosty: [], p: 1 };
+  }
+  return o;
+}
+/** Nejkratší spojení po opravených kolejích, na kterém nechybí most. Zátarasy a závěje nevadí, ty přejdou. */
+function hotovaCesta(od: string, kam: string): { km: number; L: string[] } | null {
+  const D: Record<string, number> = { [od]: 0 },
+    F: Record<string, string> = {},
+    Q = new Set([od]),
+    U = useky().filter(u => opraveno(u[0], u[1]) && !mostyU(u[0], u[1]).length);
+  while (Q.size) {
+    const u = [...Q].reduce((a, b) => (D[b] < D[a] ? b : a));
+    Q.delete(u);
+    if (u === kam) {
+      const L = [u];
+      while (L[0] !== od) L.unshift(F[L[0]]);
+      return { km: D[u], L };
+    }
+    for (const [a, b, km] of U) {
+      const v = a === u ? b : b === u ? a : '';
+      if (v && D[u] + km < (D[v] ?? 1e9)) {
+        D[v] = D[u] + km;
+        F[v] = u;
+        Q.add(v);
+      }
+    }
+  }
+  return null;
+}
 /** Nejkratší cesta od západu k Tichému oceánu, počítáno tím, co ještě chybí. */
 export function velka(): VelkaC | null {
   const k = S.seed + '/' + trate().length + '/' + Object.keys(S.zast || {}).length;
-  if (k === vcK) return vc;
+  if (k === vcK && vcS === S) return vc;
   vcK = k;
-  vc = null;
+  vcS = S;
+  vc = celaCesta();
+  // co už jede od moře k moři, to platí, i když by jinudy bylo k dodělání blíž
+  if (vc) return vc;
   // Dijkstra od východu: opravené kilometry váží jen trochu, chybějící naplno
   const D: Record<string, number> = { [VYCHOD]: 0 },
     F: Record<string, string> = {},

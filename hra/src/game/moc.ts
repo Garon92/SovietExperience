@@ -1066,7 +1066,7 @@ export function denMoci(G: Hra, N: string[]) {
           .padStart(2, '0')
           .replace('60', '50')}`;
     if (b >= 0) N.push(`Vědci hlásí: zítra vánice od ${h(b)} do ${h(b + 5)}`);
-    if (M(S.city)?.kraj === 'ukraj') N.push(`Vědci hlásí: zóna dnes nejslabší kolem ${klidZony()}. hodiny`);
+    if (M(S.city)?.kraj === 'ukraj') N.push(`Vědci hlásí: zóna bude nejslabší ${klidZony()}`);
   }
   for (const k of KRAJE_SVAZU) if (zkusKraj(G, k.id)) N.push(`${k.cs} svítí celý. ${DAR[k.id].cs}: ${DAR[k.id].t}`);
   kontrolaPrizne(G);

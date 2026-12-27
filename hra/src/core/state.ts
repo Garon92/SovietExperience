@@ -386,6 +386,7 @@ export interface MosS {
   /** co je dnes vyřízené: klíč → den */ dnes: Record<string, number>;
   /** co se stalo jednou provždy */ byl: Record<string, number>;
   /** pavilony výstaviště: kraj → den */ pav: Record<string, number>;
+  /** co už je rozsvícené a ještě za to není odměna: scéna nedoběhla do konce */ dluzi?: string[];
 }
 export interface MocS {
   /** kraj → kdy padl jeho pán (kladné), nebo kdy se s ním hráč dohodl (záporné) */ sef: Record<string, number>;
@@ -631,6 +632,7 @@ export interface HlasyS {
   /** kolikrát už slyšel Moskvu a co mu řekla posledně */ mos?: number;
   mosS?: string;
   /** co se stalo doma, zatímco byl hráč u hlasu; řekne se to v příštím městě */ vzk?: string[];
+  /** darované sáně už stojí, kde mají: starší hra se srovnává jen jednou */ sane?: 1;
 }
 /** Tma, která si bere zpátky: co zhaslo, komu to hrozí a kde hráč světlo podržel. */
 export interface TmaS {

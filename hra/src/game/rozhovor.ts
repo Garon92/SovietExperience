@@ -48,6 +48,7 @@ import { audio } from '../audio/audio';
 import { DOVCS, Dov } from '../data/postava';
 import { TJ, RYS, CO_DAR, JIDLO_DARY } from '../data/lide';
 import { VSTUP } from '../data/situace';
+import { zrada } from './pravidla';
 import type { Ev } from '../data/events';
 import { MESTO } from '../data/cities';
 import {
@@ -768,6 +769,8 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
       G.naNoze(u);
       return { t: rekni('utok', f), ev: 'boj' };
     }
+    // kdo okrádá hostitele, zradil, i když se kvůli tomu nikdo nepral
+    zrada(G);
     pryc();
     return { t: rekni('pomoc', f), ev: 'pryc' };
   }
@@ -783,6 +786,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
       povest('m', -4);
       stat('okradeno');
       if (stranka('svedomi')) dejUc('svedomi', 2 * 1440);
+      zrada(G);
       pryc();
       return { t: rekni('strach', f), ev: 'pryc', got: g, pozn: r ? [`+${r} ₽`] : [], ok: true };
     }
@@ -792,6 +796,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
       G.naNoze(u);
       return { t: rekni('utok', f), ev: 'boj' };
     }
+    zrada(G);
     pryc();
     return { t: rekni('smich', f), ev: 'pryc' };
   }

@@ -155,7 +155,7 @@ export function kramOkno(ui: Ui, t0?: Tab) {
         lidi
           .map(q => {
             const on = q.job === 'prodava',
-              u = platny({ ...q, job: 'prodava' }, 'prodava');
+              u = platny(q, 'prodava');
             return `<button class="${on ? 'on' : ''}" data-lid="${q.id}" ${T(q.name, on ? `Klik ${q.f ? 'ji' : 'ho'} pošle dělat něco jiného.` : 'Postavit k pultu. Nechá kvůli tomu dosavadní práce.', [['prodavačský um', '×' + u.toFixed(1).replace('.', ',')]])}>${por(q.por, true)}<b>${q.name}</b>${on ? ic('check') : ''}</button>`;
           })
           .join('') || '<p class="kxp">Zatím tu s tebou nikdo nežije. U pultu stojí kasička.</p>'

@@ -3,7 +3,7 @@
 // potrubí spojí všechno, čeho se dotkne.
 import { rukyHal } from './obyvatele';
 import { halaV, cenaStroje } from './vliv';
-import { S, City, Mach, Belt, Hala, YardS, add, mk, kusy, zKrabic, has, volne, spend, it, um, dayN } from '../core/state';
+import { S, City, Mach, Belt, Hala, St, YardS, add, mk, kusy, zKrabic, has, volne, spend, it, um, dayN } from '../core/state';
 import {
   STAVBY,
   Stavba,
@@ -278,6 +278,36 @@ export function rozeberStroj(o: Mach, r?: Rec, navic: [string, number][] = []): 
   for (const [i, n] of L) add(S.store, mk(i, n));
   for (const [i, n] of N) add(S.store, kusy(i, n));
   return [...L.map(([i, n]) => [i, zKrabic(i, n)] as [string, number]), ...N];
+}
+/** Kolik stroj vydrží. Opancéřovaný víc. */
+export function vydrzStroje(m: Pick<Mach, 'k' | 'pr'>): number {
+  const d: Def = STAVBY[m.k as Stavba]!;
+  return d.hp * (d.cat === 'obrana' && S.vyz.includes('pancir') ? 2 : 1) * (m.pr?.pl ? PLAT : 1);
+}
+/** Co stojí oprava stroje. Svářečka z `Ls` ušetří polovinu materiálu. */
+export function cenaOpravyStroje(c: City, m: Mach, Ls: St[][]): [string, number][] {
+  const l = 1 - m.hp / vydrzStroje(m);
+  if (l <= 0) return [];
+  if (m.kv && m.hp <= 0) return KRAJOVA[c.kraj || '']?.dil || [['soucastky', 2]];
+  if (m.k === 'plot') return [['prkna', 1]];
+  const sv = Ls.some(L => has(L, 'svarecka') > 0) ? 0.5 : 1;
+  if (m.k === 'zed') return [['cihly', Math.max(1, Math.ceil(l * 6))]];
+  return m.hp <= 0 ? [['soucastky', 2 * sv]] : [['srot', Math.max(1, Math.ceil(l * 5 * sv))]];
+}
+/** Opravář ve dvoře: napřed co stojí, pak co je jen potlučené, a jen z materiálu, který tam doopravdy je. Vrátí, kolik strojů spravil. */
+export function spravStroje(c: City, L: St[], n: number, Ls: St[][] = [L]): number {
+  let k = 0;
+  const M = (c.yard?.m || []).filter(m => cenaOpravyStroje(c, m, Ls).length).sort((a, b) => (a.hp > 0 ? 1 : 0) - (b.hp > 0 ? 1 : 0));
+  for (const m of M) {
+    if (k >= n) break;
+    const C = cenaOpravyStroje(c, m, Ls);
+    if (!C.every(([i, q]) => has(L, i) >= q)) continue;
+    for (const [i, q] of C) spend([L], i, q);
+    m.hp = vydrzStroje(m);
+    m.oh = 0;
+    k++;
+  }
+  return k;
 }
 export class Yard {
   y: YardS;
@@ -1334,8 +1364,7 @@ export class Yard {
   }
   /** Kolik vydrží. Opancéřovaný stroj víc, proto se ptej strojem, ne jen druhem. */
   hpMax(m: string | Pick<Mach, 'k' | 'pr'>) {
-    const d = this.def(typeof m === 'string' ? m : m.k);
-    return d.hp * (d.cat === 'obrana' && S.vyz.includes('pancir') ? 2 : 1) * (typeof m !== 'string' && m.pr?.pl ? PLAT : 1);
+    return vydrzStroje(typeof m === 'string' ? { k: m } : m);
   }
   // ——— chod ———
   cap() {
@@ -2605,14 +2634,7 @@ export class Yard {
   }
   /** Oprava: co to stojí. */
   fixCost(m: Mach): [string, number][] {
-    const l = 1 - m.hp / this.hpMax(m);
-    if (l <= 0) return [];
-    if (m.kv && m.hp <= 0) return KRAJOVA[this.c.kraj || '']?.dil || [['soucastky', 2]];
-    if (m.k === 'plot') return [['prkna', 1]];
-    // se svářečkou stačí polovina materiálu
-    const sv = has(S.store, 'svarecka') + has(S.inv, 'svarecka') > 0 ? 0.5 : 1;
-    if (m.k === 'zed') return [['cihly', Math.max(1, Math.ceil(l * 6))]];
-    return m.hp <= 0 ? [['soucastky', 2 * sv]] : [['srot', Math.max(1, Math.ceil(l * 5 * sv))]];
+    return cenaOpravyStroje(this.c, m, [S.store, S.inv]);
   }
   live() {
     return this.y.m.some(m => !ZABRANY.has(m.k) && m.k !== 'sloup') || Object.keys(this.c.haly || {}).length > 0;

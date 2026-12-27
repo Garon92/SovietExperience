@@ -1,7 +1,7 @@
 // Stálé trasy: auto s řidičem jezdí tam a zpátky samo. Naloží, co se v cíli vyplatí, prodá, naloží a jede zpátky; když se nevyplatí nic, počká.
 import { mn } from '../core/rod';
 import { S, add, has, take, spend, vyndej, um, it, dayN, stat, clamp, cityS, kusy, jeZam } from '../core/state';
-import type { Crew, St } from '../core/state';
+import type { Crew, St, ZatarS } from '../core/state';
 import { palivoV } from './vliv';
 import { R } from '../core/rng';
 import { misto, jeMale, kMestu } from '../data/mista';
@@ -18,6 +18,10 @@ import { cvic } from './vyvoj';
 import { zapis } from './denik';
 import { domov } from './svet';
 import { zdravy } from './parta';
+import { maFrezu } from './tuning';
+import { naCesteZ } from './koleje';
+import { usekCs } from './zastavky';
+import { cestouZ } from './jizda-vlaku';
 import type { Hra } from './base';
 /** Kus nákladu: zboží, beden, za kolik koupeno a u vlastních věcí ty kusy samotné. */
 export type Naklad = [string, number, number, St[]?];
@@ -86,6 +90,7 @@ interface Jede {
   v: number;
   /** nebezpečí cesty v procentech */ neb: number;
   ne?: string;
+  /** kudy po kolejích */ pres?: string[];
 }
 /** Kilometry za den a délka trasy pro dané auto. */
 export function jizda(G: Hra, a: Auto, x: string, y: string): Jede {
@@ -94,6 +99,7 @@ export function jizda(G: Hra, a: Auto, x: string, y: string): Jede {
   return {
     km: c.km,
     neb: c.neb,
+    pres: c.pres,
     v: Math.max(30, c.km / Math.max(0.05, c.den)),
     ne: c.ne && /pro \d|lidi$|Auto nejede/.test(c.ne) ? undefined : c.ne
   };
@@ -604,7 +610,8 @@ export function coDela(t: Trasa): string {
 }
 /** Jeden den všech tras. Ráno se hráč dozví, co se stalo. */
 export function denTras(G: Hra, N: string[]) {
-  const L = trasy();
+  const L = trasy(),
+    /** výplata jde z domova, ať je hráč kdekoliv */ kasa = skladV(domov()) || S.store;
   if (!L.length) return;
   let celkem = 0,
     ceka = 0;
@@ -621,7 +628,7 @@ export function denTras(G: Hra, N: string[]) {
     t.dnes = 0;
     const mz = mzda(t.straz, t.ridic);
     // řidiči berou i talóny ze skladu, kus za rubl
-    const tal = Math.min(Math.ceil(mz), has(S.store, 'talony')),
+    const tal = Math.min(Math.ceil(mz), has(kasa, 'talony')),
       hot = Math.max(0, mz - tal);
     if (mz > 0 && S.rub < hot) {
       // bez výplaty se nejezdí
@@ -634,7 +641,7 @@ export function denTras(G: Hra, N: string[]) {
       const m = jel ? mz : mzda(0, t.ridic),
         z = Math.min(Math.ceil(m), tal),
         h = Math.min(S.rub, Math.max(0, m - z));
-      if (z) spend([S.store], 'talony', z);
+      if (z) spend([kasa], 'talony', z);
       S.rub -= h;
       t.dnes -= h;
     };
@@ -665,7 +672,17 @@ export function denTras(G: Hra, N: string[]) {
       kus = ZB[it(d.pali?.[0] || 'kanystr').zb || ''],
       mistni = kus ? svaz().m[IX[kMestu(t.p < 0.5 ? t.a : t.b)] * M + ZBI[kus.id]] : 1;
     let ujel = 0;
-    t.dnes += jedDen(t, doopravdy(G, t), j, vuz(a, j, t.straz, mistni), km => (ujel += km));
+    const Z = zaveje(a, j.pres);
+    t.dnes += jedDen(t, doopravdy(G, t), j, vuz(a, j, t.straz, mistni), km => {
+      ujel += km;
+      // fréza uklidí jen to, přes co ten den opravdu přejela
+      const p = t.p + (t.smer * km) / j.km;
+      for (const [z, k] of Z)
+        if (k >= Math.min(t.p, p) && k <= Math.max(t.p, p) && S.zatar?.includes(z)) {
+          S.zatar = S.zatar.filter(x => x !== z);
+          N.push(`Fréza prohrabala trať ${usekCs(z.k)}`);
+        }
+    });
     vyplat(ujel > 0);
     a.st = Math.max(2, a.st - opotrebi(t, ujel));
     stat('kmTrasy', Math.round(ujel));
@@ -681,6 +698,14 @@ export function denTras(G: Hra, N: string[]) {
   if (ceka) N.push('Řidiči stojí. Není na výplaty');
   if (Math.abs(celkem) >= 1) N.push(`Trasy: ${celkem > 0 ? '+' : '−'}${cz(Math.abs(Math.round(celkem)))} ₽`);
 }
+/** Závěje, které má vlak s frézou na své trase před sebou, a kde na ní leží: 0 v A, 1 v B. */
+const zaveje = (a: Auto, L?: string[]): [ZatarS, number][] => {
+  if (!L || !S.zatar?.length || !maFrezu(a)) return [];
+  const K = new Map(cestouZ({ pres: L }).map(q => [q.id, q.k]));
+  return naCesteZ(L)
+    .filter(z => z.t === 'zavej' && K.has(z.z))
+    .map(z => [z, K.get(z.z)!]);
+};
 function konec(t: Trasa) {
   t.vyd.push(Math.round(t.dnes));
   if (t.vyd.length > 14) t.vyd.shift();

@@ -2091,8 +2091,15 @@ export class Game {
     }
     const k = this.rad();
     if (k) {
-      const oc = (sl: 'telo' | 'nohy' | 'hlava' | 'vesta') => 1 - Math.min(100, (S.eq[sl] && it(S.eq[sl]!).ochr) || 0) / 100,
-        g = maJm('jurij') ? 0 : this.maska(min) * (stranka('plice') ? 0.5 : 1) * oc('telo') * oc('nohy') * oc('hlava') * oc('vesta');
+      const oc = (sl: keyof typeof S.eq, uz = 0) => 1 - clamp(((S.eq[sl] && it(S.eq[sl]!).ochr) || 0) - uz, 0, 100) / 100,
+        // plynovka chrání filtrem, z jejích čísel se tu bere jen to, co má navíc
+        navic = oc('oblicej', S.eq.oblicej?.i === 'gp5' ? ITEMS.gp5.ochr : 0),
+        g = maJm('jurij')
+          ? 0
+          : (['telo', 'nohy', 'hlava', 'vesta', 'ruce'] as const).reduce(
+              (a, sl) => a * oc(sl),
+              this.maska(min) * navic * (stranka('plice') ? 0.5 : 1)
+            );
       S.rad = clamp(S.rad + min * k * g * vliv.zareniV(), 0, 100);
       if (S.rad > 60 && dejUc('ozar', 1440)) this.ui.toast('Nemoc z ozáření. Jód!', 'rad', -1);
     }
@@ -2277,6 +2284,8 @@ export class Game {
     if (uloz) this.save();
   }
   xp(n: number) {
+    // nová úroveň vrací život, mrtvého ale nevzkřísí
+    if (this.poSmrti()) return;
     S.xp += Math.round(n * (1 + mod('xp') / 100));
     const pred = S.lvl;
     while (S.xp >= need(S.lvl)) {
@@ -2899,7 +2908,7 @@ export class Game {
   }
   /** Co z toho kusu bude: nejmíň a nejvíc. Bez nářadí se půlka zničí, doma je ale na všechno čas. */
   zRozebrani(b: Box) {
-    const naradi = this.crowKind() !== 'noha' || has(S.inv, 'hasak') > 0,
+    const naradi = this.crowKind() !== 'noha' || has(S.inv, 'hasak') > 0 || [S.eq.zbran, S.eq.zbran2].some(s => s?.i === 'hasak'),
       cele = naradi || this.isStore(b),
       umi = 1 + mod('oprava') / 160;
     return {

@@ -5,6 +5,7 @@ import { slysetZdi } from './pohlednice';
 import { kabatu, nalevaSe, topiMesto } from './krajove';
 import { topiVanice, trpeli, zuri } from './vanice';
 import type { Hra } from './base';
+import { spravStroje } from './yard';
 import { S, City, House, Crew, St, clamp, dayN, has, it, jeZam, mod, spend, stat, take, tempV, volne } from '../core/state';
 import { R, hash } from '../core/rng';
 import { mn } from '../core/rod';
@@ -380,8 +381,9 @@ function pracuj(G: Hra, c: City, N: string[], get: (i: string, n: number) => voi
     // když dochází, čím topit, jde se napřed pro dřevo
     mraz = kamna(c) && topivoLidi(skladV(c.id) || []) < (2 * (c.lidi || 0)) / naUhli(c);
   for (let i = 0; i < n; i++) get(mraz && R.ch(0.6) ? 'drevo' : sber(), 1);
-  if (tady && P.stroje > 2) {
-    const k = G.spraviSam(Math.min(12, Math.floor(P.stroje / 3)));
+  if (P.stroje > 2) {
+    const n = Math.min(12, Math.floor(P.stroje / 3)),
+      k = tady ? G.spraviSam(n) : spravStroje(c, skladV(c.id) || [], n);
     if (k) N.push(`V noci lidé opravili ${mn(k, 'stroj', 'stroje', 'strojů')}`);
   }
   const r = Math.round((c.lidi || 0) * 0.6 * R.f(0.85, 1.15));

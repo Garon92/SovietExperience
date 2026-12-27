@@ -118,10 +118,11 @@ export function poBojiV(L: Crew[], lezeli: Crew[]) {
 }
 
 // ——— doma a v práci ———
-/** Jak se mu dělá podle toho, kdo je kolem. */
+/** Jak se mu dělá podle toho, kdo je kolem. Kdo je pryč, ten nikomu nepomáhá ani nevadí. */
 export function duchV(q: Crew, L: Crew[]): number {
   let k = 0;
-  for (const x of L) if (x !== q) k += ({ nepratele: -0.12, spor: -0.06, znami: 0, pratele: 0.05, par: 0.08, manzele: 0.1 } as const)[stavV(q, x)];
+  for (const x of L)
+    if (x !== q && !x.vyp) k += ({ nepratele: -0.12, spor: -0.06, znami: 0, pratele: 0.05, par: 0.08, manzele: 0.1 } as const)[stavV(q, x)];
   return clamp(1 + k, 0.75, 1.25);
 }
 /** Ráno: každá dvojice se o kousek posune a dvojicím, které se mají rády nebo nesnesou, se podle toho změní nálada. */

@@ -73,21 +73,30 @@ export function rozdily(s: St, od: St): Rozdil[] {
   }
   return L.sort((x, y) => Math.abs(y.v) - Math.abs(x.v));
 }
-/** Kusy, které umí něco, co v číslech není: v holínkách se nebrodí bláto, valenky na ledu drží. */
-const UMI = new Set(['holinky', 'valenky', 'raketnice', 'kytara']);
+/** Kusy, které umí něco, co v číslech není: v holínkách se nebrodí bláto, valenky na ledu drží, páčidlem se páčí a kuklu nikdo nepozná. */
+const UMI = new Set([
+  ...['holinky', 'valenky', 'raketnice', 'kytara', 'kukla', 'svarbryle', 'plast', 'petrolejka'],
+  ...['pacidlo', 'sekera', 'krumpac', 'lopatka', 'kladivo', 'hasak']
+]);
 /** Má kus něco, co ten druhý nedá? Pak ho nejde vzít jen jako horší verzi téhož. */
-export const vynika = (s: St, od: St): boolean =>
+export const vynika = (s: St, od: St, /** má stejný ještě jednou */ dalsi = false): boolean =>
   rozdily(s, od).some(r => r.v >= 1) ||
   rana(s) > rana(od) * 1.15 ||
   (!!it(s).ammo && it(s).ammo !== it(od).ammo) ||
   (s.up || []).some(u => !od.up?.includes(u)) ||
   Object.keys(it(s).ef || {}).some(k => !(it(od).ef as any)?.[k]) ||
-  (UMI.has(s.i) && s.i !== od.i);
+  (!dalsi && UMI.has(s.i) && s.i !== od.i);
 /** Vyměnit bez rozmýšlení: nový je lepší a o nic důležitého se nepřijde. */
 export const jasneLepsi = (novy: St, ma: St | undefined) => !ma || (score(novy) > score(ma) + 0.4 && !vynika(ma, novy));
-/** Prodat nebo rozebrat bez rozmýšlení: to, co má na sobě, je aspoň tak dobré a kus sám ničím nevyniká. Zbraň se měří se stejným druhem. */
-export const jasneHorsi = (s: St, nosi: (St | undefined)[]) =>
-  nosi.some(x => !!x && x !== s && strelna(x) === strelna(s) && score(x) >= score(s) && !vynika(s, x));
+/**
+ * Prodat nebo rozebrat bez rozmýšlení: to, co má na sobě, je aspoň tak dobré a kus sám ničím nevyniká. Zbraň se měří se stejným druhem.
+ * Nástroj, který umí něco navíc, jde pryč, jen když z `vse` zbude jiný stejný.
+ */
+export const jasneHorsi = (s: St, nosi: (St | undefined)[], vse: St[] = []) => {
+  const n = vse.indexOf(s),
+    dalsi = UMI.has(s.i) && vse.some((x, i) => x !== s && x.i === s.i && (score(x) > score(s) || (score(x) === score(s) && i < n)));
+  return nosi.some(x => !!x && x !== s && strelna(x) === strelna(s) && score(x) >= score(s) && !vynika(s, x, dalsi));
+};
 /** Pár slov do bubliny: „+18 % kořist · −6 kg nosnost“. */
 export const vymena = (s: St, od: St, n = 4) =>
   rozdily(s, od)

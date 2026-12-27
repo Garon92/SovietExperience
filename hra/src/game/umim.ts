@@ -700,6 +700,7 @@ export function hledejPasti(G: Game) {
 export const sancePast = () => Math.round(clamp(48 + S.dov.tic * 0.35 + S.dov.mec * 0.35 + S.a.mrs * 3 + (um('ticPast') ? 40 : 0), 5, STROP));
 export function zneskodni(G: Game, p: Skryta) {
   G.act([[p.x, p.z]], true, async () => {
+    if (!G.skryte.includes(p)) return G.ui.toast('Past mezitím sklapla', 'trap', -1);
     G.me.face(p.x, p.z);
     if (!um('ticPast') && !(await prace(G, 1200, 'Past', 'search', 6))) return;
     const h = hod(sancePast(), 'past');
@@ -799,6 +800,8 @@ export function doslapl(G: Game, u: Unit) {
 export const mojePast = (G: Game) => (G.c.pasti || []).filter(p => p.k === kdeId(G));
 export function seberPast(G: Game, p: Past) {
   G.act([[p.x, p.z]], true, () => {
+    // než se k ní došlo, mohl do ní někdo šlápnout
+    if (!mojePast(G).includes(p)) return G.ui.toast('Past mezitím sklapla', 'trap', -1);
     G.c.pasti = G.c.pasti!.filter(q => q !== p);
     add(S.inv, mk(p.t === 'drat' ? 'drat' : p.t, 1));
     audio.sfx('loot');

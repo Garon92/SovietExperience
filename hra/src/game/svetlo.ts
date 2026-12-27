@@ -158,6 +158,11 @@ export async function rozsvitScena(G: Hra): Promise<boolean> {
   if (cekat) {
     G.ui.banner('Večer', 'Lidé nosí polévku a čekají');
     G.pass(cekat, { rest: true, fire: true });
+    // kdo se večera nedožil, pro toho se nesvítí
+    if (G.poSmrti()) {
+      await G.dim(0, 300);
+      return false;
+    }
     S.food = Math.max(S.food, 78);
     S.water = Math.max(S.water, 78);
     S.warm = Math.max(S.warm, 82);

@@ -2,7 +2,7 @@
 import type { Hra } from './base';
 import type { Cidlo, City } from '../core/state';
 import { S, add, clamp, kusy, mk, has, it, naKopii, obdobi, spend, stat, svoje, temp, vitr, volne } from '../core/state';
-import { R } from '../core/rng';
+import { R, hash } from '../core/rng';
 import { KONTEJNER } from '../data/vyroba';
 import { sezona } from '../world/sezona';
 import { ITEMS } from '../data/items';
@@ -212,7 +212,8 @@ function jakJede(G: Hra, id: string, doslo: Set<string>, plno: Set<string>, noc:
       [...doslo].sort(),
       [...plno].sort(),
       (noc ? 'n' : 'd') + rika + (S.cities[obecM(id)]?.vyhl === 'brigada' ? 'b' : ''),
-      ...(u === null ? [] : [u ? u.b + u.t : '-'])
+      ...(u === null ? [] : [u ? u.b + u.t : '-']),
+      'd' + otisk(c)
     ].join('|'),
     // co tehdy chybělo a teď je: platilo to za jiných okolností
     plati = (ch?: string[]) => !ch?.some(i => volne(L, i) / kus(i) >= 2);
@@ -239,6 +240,8 @@ function jakJede(G: Hra, id: string, doslo: Set<string>, plno: Set<string>, noc:
   }
   return q;
 }
+/** Co na dvoře stojí a co z toho běhá: když se cokoliv rozbije, spraví nebo zmizí, jede dvůr jinak a musí se přeměřit. */
+const otisk = (c: City) => hash((c.yard?.m || []).map(m => `${m.id}${m.k}${m.hp > 0 ? 1 : 0}${m.rec ?? ''}/${m.lv || 0}`).join());
 /** Za jak dlouho některé čidlo změní názor a o kolik se do té doby zásoba pohne. */
 function prepne(c: City, q: Tok, mimo: Set<string>): { t: number; i: string; x: number } | null {
   let o: { t: number; i: string; x: number } | null = null;

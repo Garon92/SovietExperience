@@ -194,14 +194,18 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
     kamIc = (k: O.Kam) => ic(k === 'batoh' ? 'bag' : k === 'sklad' ? 'sklad' : AUT[S.auta!.find(a => a.id === k).t].ic),
     cenovka = (s: St, k: string, c: number) =>
       itm(s, k, jeZam(s) ? 'no' : '', zamek(s) + `<i class="hdn">${c < 10 ? c.toFixed(1).replace('.', ',') : Math.round(c)}</i>`),
-    /** Cennosti, které hráč nezamkl ani je nechce nosit: ty jdou prodat naráz. */
-    cennosti = () => V.filter(q => it(q.s).cat === 'cennost' && !jeZam(q.s) && !q.s.jm && !nosit(q.s.i)),
+    /** Cennosti, které hráč nezamkl, neupravil ani je nechce nosit: ty jdou prodat naráz. */
+    cennosti = () => V.filter(q => it(q.s).cat === 'cennost' && !jeZam(q.s) && !svoje(q.s) && !nosit(q.s.i)),
     /** Výbava slabší než ta, co má hráč na sobě. Zamčenou, pojmenovanou a tu, kterou chce nosit, nechá být. */
     slabsi = () =>
       V.filter(({ s }) => {
         const m = it(s).slot;
         if (!m || jeZam(s) || s.jm || nosit(s.i)) return false;
-        return jasneHorsi(s, m === 'zbran' ? [S.eq.zbran, S.eq.zbran2] : [S.eq[m]]);
+        return jasneHorsi(
+          s,
+          m === 'zbran' ? [S.eq.zbran, S.eq.zbran2] : [S.eq[m]],
+          V.map(q => q.s)
+        );
       }),
     /** Všechno, co jde prodat, z batohu, skladu i z aut. */
     prodejna = (jde: (s: St) => boolean, cena: (s: St) => number, hromadne: boolean) => {
@@ -221,7 +225,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         p = zpet[zpet.length - 1];
       return `<div class="vkh"><span class="mono">klik: jeden kus · Shift + klik: všechny · drž pravé: jedou samy</span>${p ? `<button class="bt" data-zpet ${T('Vzít zpátky', it(p.s).cs + (p.s.n > 1 ? ' ×' + p.s.n : '') + ' za stejné peníze.' + (it(p.s).zb ? ' Dokud tu nekoupíš zboží stejného druhu.' : ''))}>${ic('undo')}−${cz(p.c)}</button>` : ''}${
         C.length
-          ? `<button class="bt" data-cen ${T('Prodat cennosti', 'Všechno, co se jinak nehodí. Zamčené věci nechá být.')}>${ic('coin')}Cennosti +${cz(C.reduce((a, q) => a + cena(q.s), 0))}</button>`
+          ? `<button class="bt" data-cen ${T('Prodat cennosti', 'Všechno, co se jinak nehodí. Zamčené, pojmenované a upravené věci nechá být.')}>${ic('coin')}Cennosti +${cz(C.reduce((a, q) => a + cena(q.s), 0))}</button>`
           : ''
       }${
         B.length

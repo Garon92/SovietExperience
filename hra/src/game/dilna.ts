@@ -17,7 +17,7 @@ import { autaTu, vejde } from './obchod';
 export function uroven(G: Hra, st: Misto): number {
   if (st === 'ruce') return 9;
   const l = tady(G, st);
-  if (um('mecDilna')) return Math.max(1, l, G.isHome() ? 0 : G.c.stations[st] || 0);
+  if (um('mecDilna')) return Math.max(1, l, G.c.stations[st] || 0);
   return l || (st === 'ponk' && has(S.inv, 'naradi') ? 1 : 0);
 }
 /** Doma se bere i ze skladu, venku jen z batohu. */
@@ -73,8 +73,14 @@ export function rozpis(G: Hra, r: Recept, k = 1): Rozpis {
     /** Rozepíše jeden recept. Polotovar, na který není z čeho, se nezačne a nic nevezme. Vrátí, jestli je na všechno. */
     jdi = (r: Recept, k: number, cesta: string[]): boolean => {
       let ok = true;
-      for (const [i, n] of nutne(r)) {
-        const ch = n * k - kol(i);
+      // co je po ruce hotové, to se odloží napřed: polotovar pro jednu surovinu nesmí sníst druhou
+      const zbyva = nutne(r).map(([i, n]) => {
+        const z = Math.min(kol(i), n * k);
+        mam[i] -= z;
+        return [i, n * k - z] as const;
+      });
+      for (const [i, n] of zbyva) {
+        const ch = n - kol(i);
         if (ch > 0 && cesta.length < 4) {
           const Q = RECEPTY.filter(x => x.out === i && !ITEMS[i].slot && !cesta.includes(i) && ['', 'chybí suroviny'].includes(brani(G, x))),
             dost = (x: Recept) => nutne(x).every(([j, m]) => kol(j) >= m * Math.ceil(ch / x.n)),
@@ -91,7 +97,7 @@ export function rozpis(G: Hra, r: Recept, k = 1): Rozpis {
             [mam, pol, kroky] = [{ ...bylo[0] }, { ...bylo[1] }, [...bylo[2]]];
           }
         }
-        const zb = kol(i) - n * k;
+        const zb = kol(i) - n;
         if (zb < 0) {
           ok = false;
           // co chybí uvnitř polotovaru, je jeho věc: hráči chybí ten polotovar

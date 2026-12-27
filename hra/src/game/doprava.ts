@@ -74,6 +74,7 @@ import {
   klicTrati,
   usek,
   podilU,
+  naCesteZ,
   zKterych
 } from './koleje';
 import { volniTu } from './parta';
@@ -355,8 +356,6 @@ export const STAVC: Record<string, [string, string, string]> = {
   sucho: ['Sucho', 'sun', 'Nejlepší cesty v roce.'],
   led: ['Zamrzlá řeka', 'led', 'Po ledě se jezdí jako po dálnici.']
 };
-/** Co na té cestě po kolejích leží přes trať. */
-export const naCesteZ = (L: string[]) => (S.zatar || []).filter(x => L.some((m, i) => i && klicTrati(L[i - 1], m) === x.k));
 /** opravit = cestou spravovat rozbité úseky, když je z čeho; vozidlo to musí umět. */
 /** bezTebe = jede jen řidič: co má hráč v batohu a kdo jde s ním, na té cestě není. */
 export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, opravit = true, bezTebe = false): Cesta {
@@ -508,7 +507,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     km = Math.round(km * 0.75);
     rych.push(['Severka', '−25 % km']);
   }
-  if (d && d.mist < lidi) ne ||= `Místo je pro ${d.mist}, je vás ${lidi}`;
+  if (d && !bezTebe && d.mist < lidi) ne ||= `Místo je pro ${d.mist}, je vás ${lidi}`;
   if (auto && auto.st < 8) ne ||= 'Auto nejede, oprav ho';
   if (auto && naplneno(auto.nak) > kapacita(auto) + 0.01) ne ||= lehkeLetadlo(auto) || 'Přeloženo';
   if (jeSpoj(auto) && jizdne(km) > S.rub) ne ||= 'Nemáš na jízdenku';
@@ -758,11 +757,19 @@ export const naOcich = (a: Auto | null | undefined) => {
   const k = skryto(a);
   return [...(a?.nak || [])].reduce((x, s) => x + val(s) * k, 0) + S.inv.reduce((x, s) => x + val(s), 0);
 };
-/** Sobí sáně z dřívějška stály jako psí tam, kde je hráč dostal, a nikdo mu neřekl kde. Teď čekají doma. */
+/**
+ * Sobí sáně z dřívějška stály jako psí tam, kde je hráč dostal, a nikdo mu neřekl kde. Teď čekají doma.
+ * Jednou a jen ty darované: jejich místo je v deníku. Každé jiné spřežení zůstane, jaké je a kde je.
+ */
 export function srovnejSane() {
-  if (!S.hl?.dary?.some((d: { id: string }) => d.id === 'jakut0')) return;
-  const a = ((S.auta || []) as Auto[]).find(q => q.t === 'sane' && jeMale(q.kde));
-  if (!a || !S.cities[domov()]) return;
+  const H = S.hl;
+  if (H?.sane || !H?.dary?.some((d: { id: string }) => d.id === 'jakut0') || !S.cities[domov()]) return;
+  const A = (S.auta || []) as Auto[],
+    a = A.some(q => q.t === 'sobi')
+      ? undefined
+      : A.find(q => q.t === 'sane' && jeMale(q.kde) && S.denik?.some(z => z[2] === `${AUT.sane.cs} je tvoje. ${misto(q.kde)!.cs}`));
+  H.sane = 1;
+  if (!a) return;
   a.t = 'sobi';
   a.kde = domov();
 }
@@ -1117,7 +1124,7 @@ export function presunAuto(c: Cesta): string | undefined {
   }
   const a = naLane(c.auto, c.auto.kde);
   c.auto.kde = c.kam;
-  if (c.pres && maFrezu(c.auto)) for (const z of naCesteZ(c.pres)) if (z.t === 'zavej') uklidZatar(z.z);
+  if (c.pres && maFrezu(c.auto)) for (const z of naCesteZ(c.pres, true)) if (z.t === 'zavej') uklidZatar(z.z);
   if (!a) return;
   a.kde = c.kam;
   if (!bydlim(c.kam)) return;

@@ -1,6 +1,6 @@
 // POZOR, PROZRAZUJE: pán kraje si hráče pamatuje. Kdy zase přijde, co na něj zkusí, co se naučil a co mu o tom řekne.
 // Všechno je v S.pani, nic se nelosuje znovu při každém pohledu. Kdo pána porazí nebo se s ním dohodne, má od něj klid napořád.
-import { S, City, Crew, Mach, PanS, St, VzalS, add, clamp, dayN, has, it, kdeSviti, mk, obdobi, pan, spend, stat } from '../core/state';
+import { S, City, Crew, Mach, PanS, St, VzalS, add, clamp, dayN, has, it, kdeSviti, mk, obdobi, pan, spend, stat, take } from '../core/state';
 import { R, hash, rng } from '../core/rng';
 import { MESTO } from '../data/cities';
 import { TAHY, Tah } from '../data/najezdy';
@@ -325,9 +325,8 @@ function bezRvacky(d: Dvorek, k: string, t: Tah): string[] {
       let b = 0;
       while (n-- > 0 && jidlo.length) {
         const s = R.pick(jidlo);
-        spend([d.sklad], s.i, 1);
-        b++;
-        if (s.n <= 0) jidlo.splice(jidlo.indexOf(s), 1);
+        b += take(d.sklad, s, 1)?.n || 0;
+        if (!d.sklad.includes(s)) jidlo.splice(jidlo.indexOf(s), 1);
       }
       return b;
     };

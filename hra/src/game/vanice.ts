@@ -146,7 +146,7 @@ const ZAPADNOU = 5 * 60;
 /** Jsou dveře domu pod sněhem? */
 export const zasypane = (G: Hra) => !!S.van && zuri() && jeDomov(G.c) && !!G.mujVchod() && S.t - (S.van.dv ?? S.van.od - 1e4) > ZAPADNOU;
 /** Kolik minut dá odházet je. */
-export const odhazetMin = () => (has(S.inv, 'lopatka') || has(S.store, 'lopatka') ? 35 : 80);
+export const odhazetMin = () => (has(S.inv, 'lopatka') || has(S.store, 'lopatka') || Object.values(S.eq).some(s => s?.i === 'lopatka') ? 35 : 80);
 export function odhazej() {
   if (!S.van) return;
   S.nrg = clamp(S.nrg - 10, 0, 100);
