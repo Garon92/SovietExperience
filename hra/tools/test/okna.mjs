@@ -12,6 +12,8 @@ const K = path.join(import.meta.dirname, '../..'),
     domov: 'se.ui.base()',
     lide: `se.ui.base('lide')`,
     vchody: `se.ui.base('domy')`,
+    // tolik domů, že se do okna nevejdou: seznam se musí posouvat uvnitř okna
+    vchodyhodne: `for (const e of se.G.city.entries.slice(0, 14)) se.G.house(e.b, e.sec).mine = true; se.ui.base('domy')`,
     vanice: `se.S.van = { od: se.S.t + 1900, do: se.S.t + 5200, kr: se.G.c.kraj, dal: 1e9, b: [] }; se.T.vanOkno(se.ui)`,
     novydum: `se.ui.base('domy'); document.querySelector('#wn [data-stav]').click()`,
     hrnec: 'se.ui.hrnec()',
@@ -61,6 +63,15 @@ function useknute() {
     if (!w.offsetWidth) continue;
     const r = w.getBoundingClientRect();
     if (r.bottom > H + 2 || r.top < -2 || r.right > W + 2 || r.left < -2) o.add('okno přesahuje obrazovku');
+    // co se posouvá, musí celé ležet v okně, jinak se na konec seznamu nedá dojet
+    for (const e of w.querySelectorAll('*')) {
+      if (!/auto|scroll/.test(getComputedStyle(e).overflowY) || !e.clientHeight) continue;
+      const b = e.getBoundingClientRect();
+      let vnor = false;
+      for (let a = e.parentElement; a && a !== w.parentElement; a = a.parentElement) vnor ||= /auto|scroll/.test(getComputedStyle(a).overflowY);
+      if (!vnor && b.bottom > Math.min(H, r.bottom) + 2)
+        o.add(`posuvný seznam přetéká z okna o ${Math.round(b.bottom - Math.min(H, r.bottom))}: ${e.className}`);
+    }
     for (const e of w.querySelectorAll('*')) {
       if (e.children.length && !/^(BUTTON|KBD|INPUT)$/.test(e.tagName)) continue;
       const b = e.getBoundingClientRect();
