@@ -11,7 +11,7 @@ import { fk, hk } from './klice';
 import { jeSidlo } from './sefove';
 import { jeDum, jmenoPatra, obytny } from '../world/domy';
 import { audio } from '../audio/audio';
-type Hra = Game & { capture(b: number, s: number): void };
+type Hra = Game & { capture(b: number, s: number, rec?: string): void };
 type Sance = { p: number; z: [string, number][] };
 /** Byt domovníka, od kterého se vchod přebírá; '' = nikdo takový tam není. Pán kraje se neprozrazuje. */
 export function bytDomovnika(G: Game, b: number, s: number): string {
@@ -53,14 +53,18 @@ function pustil(G: Hra, u: Unit, t: string) {
     b = F.b.id,
     s = F.sec,
     kde = S.city;
-  G.ui.float(u.head, t, '#ffe2b0', true);
+  G.ui.float(u.head, t, '#a9d2ff');
   audio.sfx('loot');
   add(S.inv, mk('klice', 2));
-  G.c.dead[u.id] = 1;
   stat('vchodRec');
   G.xp(Math.round(u.foe!.xp * 0.8));
   G.zmizi(u);
-  setTimeout(() => S.city === kde && G.capture(b, s), 1500);
+  // nejdřív to dořekne a odejde, pak se ukáže okno a v něm ta věta zůstane
+  setTimeout(() => {
+    if (S.city !== kde) return;
+    G.c.dead[u.id] = 1;
+    G.capture(b, s, t);
+  }, 2600);
 }
 /** Dojde až k němu a pak teprve mluví. */
 function uNej(G: Game, u: Unit, f: () => void) {
@@ -81,7 +85,7 @@ export function domluv(G: Hra, u: Unit) {
     if (hod(sanceDomluva(G, u).p, 'domluva').ok)
       return pustil(G, u, R.pick(['Už mě ty schody nebaví. Tady máš klíče.', 'Ať se tu aspoň svítí. Klíče jsou tvoje.']));
     G.c.met[zn(u)] = dayN();
-    G.ui.float(u.head, R.pick(['Dneska ne.', 'Klíče nedám. Dneska ne.']), '#a9d2ff', true);
+    G.ui.float(u.head, R.pick(['Dneska ne. Přijď zítra.', 'Klíče nedám. Dneska ne.']), '#a9d2ff');
     G.save();
   });
 }
@@ -91,12 +95,18 @@ export function pohroz(G: Hra, u: Unit) {
     if (hod(sanceHrozba(G, u).p, 'hrozba').ok) {
       cvic('rec', 30, 'hrozba');
       return void setTimeout(
-        () => G.mode === 'volno' && u.side === 'zly' && pustil(G, u, R.pick(['Dobře, dobře. Už jdu.', 'Neblázni. Tady je máš.'])),
-        700
+        // okno otevřené mezitím nesmí klíče připravit
+        () =>
+          G.floor &&
+          G.units.includes(u) &&
+          u.side === 'zly' &&
+          u.st !== 'mrtvy' &&
+          pustil(G, u, R.pick(['Dobře, dobře. Už jdu.', 'Neblázni. Tady je máš.'])),
+        1500
       );
     }
     u.angry = true;
     G.ui.float(u.head, R.pick(['Z mého domu? Ty?', 'Tak to zkus.']), '#ff6a4a', true);
-    setTimeout(() => G.mode === 'volno' && u.st !== 'mrtvy' && G.fight(false, u), 700);
+    setTimeout(() => G.mode === 'volno' && u.st !== 'mrtvy' && G.fight(false, u), 1300);
   });
 }

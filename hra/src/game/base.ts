@@ -1347,7 +1347,8 @@ export class Hra extends Dvur {
     this.save();
     return true;
   }
-  capture(b: number, sec: number) {
+  /** Vchod patří hráči. `rec` = co u toho domovník řekl, zůstane v okně k přečtení. */
+  capture(b: number, sec: number, rec = '') {
     const h = this.house(b, sec);
     if (h.mine) return;
     h.mine = true;
@@ -1362,7 +1363,7 @@ export class Hra extends Dvur {
     this.vyridUkoly();
     splnenoMoc(this, 'dum', hk(b, sec));
     const B = this.city.blds[b];
-    this.ui.captured(hk(b, sec));
+    this.ui.captured(hk(b, sec), false, rec);
     if (coDa(B.kind)) this.ui.toast(`${jmenoDomu(B)}: ${coDa(B.kind)}`, ikonaDomu(B), 1);
     this.checkGoals();
     this.save();

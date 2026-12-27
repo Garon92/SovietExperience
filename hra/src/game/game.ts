@@ -185,7 +185,7 @@ export interface UI {
   news(L: string[], t: string, o?: { noc?: number; dni?: number }): void;
   goal(): void;
   /** ústav něco dokončil */ vyzkumHotov?(u: any): void;
-  captured(k: string): void;
+  captured(k: string, again?: boolean, rec?: string): void;
   flash(): void;
   situace(v: any, kde: any): Promise<void>;
   /** dveře zapadly sněhem: nejdřív se musí odházet, potom `pak` */ zasypano(pak: () => void): boolean;

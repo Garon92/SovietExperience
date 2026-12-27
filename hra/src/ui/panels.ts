@@ -938,7 +938,7 @@ export class Panels {
       b.dataset.w === '1' ? yes() : no();
     });
   }
-  captured(k: string, again = false) {
+  captured(k: string, again = false, rec = '') {
     const G = this.G,
       [b, s] = k.split('/').map(Number),
       B = G.city.blds[b],
@@ -946,7 +946,7 @@ export class Panels {
       LZ = H.length ? `Teď smíš stavět i tady: ${H.map(h => LOZ_CS[h.k].toLowerCase()).join(', ')}.<br>` : '';
     const e = this.win(
       'captured',
-      `<h2 style="text-align:center;font-size:28px;color:var(--zar2)">${again ? 'NOVÉ PRAVIDLO' : 'VCHOD JE TVŮJ'}</h2><div class="mono" style="text-align:center;margin:6px 0 14px">${again ? '' : LZ}Dům ${B.no}, vchod ${s + 1}. Co tu bude platit?</div><div class="pk" style="width:min(680px,calc(var(--vw)*92))">${MYRULES.map(
+      `<h2 style="text-align:center;font-size:28px;color:var(--zar2)">${again ? 'NOVÉ PRAVIDLO' : 'VCHOD JE TVŮJ'}</h2>${rec ? `<p style="text-align:center;margin:8px 0 2px;font:italic 19px 'PT Sans Narrow';color:#a9d2ff">„${rec}“</p>` : ''}<div class="mono" style="text-align:center;margin:6px 0 14px">${again ? '' : LZ}Dům ${B.no}, vchod ${s + 1}. Co tu bude platit?</div><div class="pk" style="width:min(680px,calc(var(--vw)*92))">${MYRULES.map(
         r =>
           `<button class="pp" data-r="${r.id}" style="padding:12px 8px"><span style="color:var(--zle)">${ic(r.ic).replace('class="i"', 'class="i" style="font-size:46px"')}</span>${r.cs}<small>${Object.entries(
             r.m

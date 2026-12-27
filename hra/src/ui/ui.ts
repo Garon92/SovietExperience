@@ -136,6 +136,8 @@ const NEED: [keyof typeof S & string, string, string][] = [
   ['nrg', 'nrg', 'Odpočinek'],
   ['rad', 'rad', 'Záření']
 ] as any;
+/** Kolik vteřin visí nápis nad hlavou: číslo jen mihne, věta zůstane, dokud se nestihne přečíst. */
+export const naPrecteni = (t: string, rec: boolean) => (rec ? 2 + t.length * 0.07 : /\d/.test(t) ? 1.15 : Math.max(1.15, 0.9 + t.length * 0.07));
 export class Ui extends Panels implements UI {
   root: HTMLElement;
   mk: HTMLElement;
@@ -783,11 +785,12 @@ export class Ui extends Panels implements UI {
   }
   float(p: [number, number, number], t: string, c = '#f0e2b4', big = false) {
     t = ohni(t);
+    // čísla stačí zahlédnout, na větu je potřeba čas podle délky
     const say = t.length > 6 && !/\d/.test(t) && !big,
       e = el(`<div class="fl ${big ? 'b' : ''} ${say ? 'say' : ''}" style="color:${c}">${t}</div>`);
     this.mk.append(e);
     const n = this.fls.filter(f => Math.hypot(f.p[0] - p[0], f.p[2] - p[2]) < 1.5 && f.t < 0.5).length;
-    this.fls.push({ e, p: [...p], t: 0, d: say ? 1.6 + t.length * 0.06 : 1.15, y: n * 22, w: say ? e.offsetWidth / 2 + 3 : 0 });
+    this.fls.push({ e, p: [...p], t: 0, d: naPrecteni(t, say), y: n * 22, w: say ? e.offsetWidth / 2 + 3 : 0 });
   }
   banner(a: string, b = '') {
     this.bn.innerHTML = `<h1>${ohni(a)}</h1>${b ? `<p>${ohni(b)}</p>` : ''}`;
@@ -913,7 +916,8 @@ export class Ui extends Panels implements UI {
         f: () => G.takeApart(b)
       });
     for (const u of G.units) {
-      if (!u.vis || u.st === 'mrtvy' || D(u.x, u.z) > 16) continue;
+      // kdo právě odchází, s tím už řeč není
+      if (!u.vis || u.st === 'mrtvy' || D(u.x, u.z) > 16 || (u.side === 'npc' && !u.npc)) continue;
       const h: [number, number, number] = [u.px, u.y + 2.35, u.pz];
       if (u.side === 'npc')
         o.push({
