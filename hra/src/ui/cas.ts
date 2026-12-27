@@ -66,20 +66,28 @@ export function casOkno(ui: Ui) {
         ['moon', 'odpočinek', S.nrg]
       ];
     return R.map(([i, t, ted], k) => {
-      const v = Math.round(k === 3 ? b[k] : Math.min(a[k], b[k])),
-        zle = v < 12 && v < ted;
+      // všechna čísla platí pro spánek; kde by čekání dopadlo jinak, řekne to vysvětlivka
+      const v = Math.round(b[k]),
+        c = Math.round(a[k]),
+        malo = (x: number) => x < 12 && x < ted,
+        zle = malo(v);
       return `<div class="${zle ? 'zle' : ''}" ${T(
         t,
-        k === 3
-          ? Math.round(a[3]) < v
-            ? 'Když to prospíš. Čekání vynese míň: ' + Math.round(a[3]) + '.'
-            : 'Odpočineš si, i když budeš jen čekat.'
-          : zle
-            ? 'Tolik nevydržíš, nejdřív něco udělej.'
-            : '',
+        zle
+          ? 'Tolik nevydržíš, nejdřív něco udělej.'
+          : c === v
+            ? ''
+            : malo(c)
+              ? 'Vyspíš se, ale jen čekat se tu tak dlouho nedá.'
+              : 'Spát a čekat není totéž.',
         [
           ['teď', Math.round(ted)],
-          ['potom', v, zle ? -1 : 0]
+          ...(c === v
+            ? [['potom', v, zle ? -1 : 0]]
+            : [
+                ['když to prospíš', v, zle ? -1 : 0],
+                ['když počkáš', c, malo(c) ? -1 : 0]
+              ])
         ] as any
       )}>${ic(i)}<span>${Math.round(ted)}</span><i></i><b>${v}</b></div>`;
     }).join('');
@@ -127,6 +135,8 @@ export function casOkno(ui: Ui) {
     if (x.dataset.jdi === 'ohrat') return void G.warmUp();
     if (x.dataset.jdi === 'spat') return void G.sleep(h);
     const [n, proc] = G.pockej(h);
+    // prohra má vlastní okno
+    if (G.poSmrti()) return;
     G.look2();
     ui.toast(proc ? `Po ${trva(Math.max(1 / 60, n))} konec: ${proc}` : trva(h) + ' pryč', 'clock', proc ? -1 : 0);
   });

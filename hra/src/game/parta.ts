@@ -112,7 +112,7 @@ export function ulehl(G: Game, q: Crew, min: number): string {
   q.hp = undefined;
   domu(G, q);
   q.hp = undefined;
-  const d = min / 1440,
+  const d = (q.zran - S.t) / 1440,
     jak = d < 1 ? 'půl dne' : d > 1 && d < 2 ? 'den a půl' : mn(Math.round(d), 'den', 'dny', 'dní');
   return `${q.name.split(' ')[0]} ${doma ? `jde domů, ${jak} poleží` : `se ${jak} jen belhá, bojovat nemůže`}`;
 }

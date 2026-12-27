@@ -976,6 +976,8 @@ export function srovnej(q: any): Save | null {
   for (const k in s.eq as any) if (!zna((s.eq as any)[k])) delete (s.eq as any)[k];
   for (const c of [...(s.parta || []), ...Object.values(s.cities).flatMap(c => c.crew || [])] as any[])
     for (const k in c.eq || {}) if (!zna(c.eq[k])) delete c.eq[k];
+  // zbraň nemá v zásobníku míň než nic
+  for (const x of [...s.inv, ...s.store, ...(Object.values(s.eq || {}) as St[])]) if (x?.z! < 0) x.z = 0;
   for (const c of Object.values(s.cities)) c.kraj ??= MESTO[c.id.split(/[~#]/)[0]]?.kraj || 'stred';
   return s;
 }
@@ -1234,7 +1236,8 @@ const POOL: Partial<Record<Slot, Mod[]>> = {
   nohy: ['quiet', 'heat', 'dodge', 'kg'],
   zada: ['kg', 'loot'],
   oblicej: ['arm', 'hp'],
-  svetlo: ['light', 'loot']
+  svetlo: ['light', 'loot'],
+  ruce: ['heat', 'arm', 'quiet']
 };
 const SIZE: Partial<Record<Mod, number>> = {
   melee: 6,
@@ -1251,6 +1254,17 @@ const SIZE: Partial<Record<Mod, number>> = {
   dodge: 2.5,
   loot: 6
 };
+const moznosti = (d: Item): Mod[] => (POOL[d.slot!] || []).filter(m => !(m === 'gun' && !d.ammo) && !(m === 'melee' && d.ammo));
+/** Bonusy, které věc ještě nemá a mít může. */
+export const volneBonusy = (s: St): Mod[] => moznosti(ITEMS[s.i]).filter(m => !s.m?.some(e => e[0] === m));
+/** Zdokonalená věc dostane bonus, který ještě neměla. Když už má všechny, jeden z nich se posílí. */
+export function pridejBonus(s: St) {
+  const L = volneBonusy(s),
+    e = !L.length && s.m?.length ? R.pick(s.m) : null;
+  if (e) e[1] += Math.max(1, Math.round((SIZE[e[0]] || 1) * 0.6));
+  else if (L.length) (s.m ||= []).push(hodBonus(R.pick(L), s.q || 0));
+}
+const hodBonus = (x: Mod, q: number): [Mod, number] => [x, Math.max(1, Math.round((SIZE[x] || 1) * (1 + q * 0.55) * R.f(0.75, 1.3)))];
 /** Přesně n kusů. mk() počítá náboje po krabičkách, na trhu a v nákladu se počítají po jednom. */
 export const kusy = (i: string, n: number, luck = 0, minQ?: number): St => (ITEMS[i].slot ? mk(i, 1, luck, minQ) : { i, n });
 /** Vyrobí věc; u výbavy hodí kostkou kvalitu a bonusy. luck = bonus ke vzácnosti v %. */
@@ -1265,7 +1279,7 @@ export function mk(i: string, n = 1, luck = 0, minQ = 0, f = 1): St {
   const v = vzacnost(S?.cities?.[S.city]?.danger ?? 1);
   q = k < 1.6 * v * f ? 4 : k < 6 * v * f ? 3 : k < 13 + 4 * v ? 2 : k < 42 ? 1 : 0;
   q = Math.max(q, minQ);
-  const pool = (POOL[d.slot] || []).filter(m => !(m === 'gun' && !d.ammo) && !(m === 'melee' && d.ammo)),
+  const pool = moznosti(d),
     m: [Mod, number][] = [];
   for (let c = 0; c < q && pool.length; c++) {
     const x = R.pick(pool);
@@ -1273,7 +1287,7 @@ export function mk(i: string, n = 1, luck = 0, minQ = 0, f = 1): St {
       m.find(e => e[0] === x)![1] += Math.max(1, Math.round((SIZE[x] || 1) * 0.6));
       continue;
     }
-    m.push([x, Math.max(1, Math.round((SIZE[x] || 1) * (1 + q * 0.55) * R.f(0.75, 1.3)))]);
+    m.push(hodBonus(x, q));
   }
   const kr = q > 1 ? S?.cities?.[S.city]?.kraj : undefined;
   return { i, n: 1, q, m, ...(kr ? { kr } : {}) };

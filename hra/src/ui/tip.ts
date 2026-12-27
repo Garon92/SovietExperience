@@ -1098,8 +1098,9 @@ const RULE: [string, Say][] = [
       const d = hodiny(),
         e = slunce(),
         h0 = hour(),
-        // po západu už se nestmívá, čeká se na ráno
+        // po západu už se nestmívá, čeká se na ráno: na to zítřejší, před půlnocí
         den = d.up != null && h0 >= d.up && h0 < d.dark!,
+        zitra = d.up != null && h0 >= d.dark! ? hodiny(undefined, dayN() + 1) : null,
         n = e < -5,
         nb = pocasi(),
         pj = nb.sila > 0.25 && nb.druh ? (nb.druh === 'snih' && nb.sila > 0.4 ? 'vanice' : nb.druh) : '';
@@ -1109,7 +1110,9 @@ const RULE: [string, Say][] = [
         r: [
           ...((d.up == null
             ? [['slunce', slunce(12.6) > 0 ? 'nezapadá' : 'nevychází']]
-            : [[den ? 'stmívá se v' : 'svítá v', hod(den ? d.dark! : d.up)]]) as Row[]),
+            : zitra && zitra.up == null
+              ? [['zítra slunce', slunce(12.6, undefined, dayN() + 1) > 0 ? 'nezapadne' : 'nevyjde']]
+              : [[den ? 'stmívá se v' : 'svítá v', hod(den ? d.dark! : (zitra || d).up!)]]) as Row[]),
           ['období', `${OBDOBI[obdobi()][0]}, ${((dayN() - 1) % 7) + 1}. den ze 7`],
           ...((dayN() - 1) % 7 > 3 ? [['přijde', OBDOBI[(obdobi() + 1) % 4][0]] as Row] : []),
           ...(prizen('vedci') >= 2 && boureDne() > hour() ? [['dnes vánice od', hod(boureDne()), -1] as Row] : [])

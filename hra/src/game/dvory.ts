@@ -1,7 +1,7 @@
 // Dvory tam, kde hráč zrovna není: jedou dál podle toho, co uměly, když u nich byl naposledy. O ostatní se stará správce.
 import type { Hra } from './base';
 import type { City } from '../core/state';
-import { S, add, clamp, mk, has, it, naKopii, obdobi, spend, stat, svoje, temp, vitr } from '../core/state';
+import { S, add, clamp, mk, has, it, naKopii, obdobi, spend, stat, svoje, temp, vitr, volne } from '../core/state';
 import { R } from '../core/rng';
 import { KONTEJNER } from '../data/vyroba';
 import { sezona } from '../world/sezona';
@@ -154,7 +154,7 @@ function jakJede(G: Hra, id: string, doslo: Set<string>, plno: Set<string>): Tok
 function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void) {
   const c = S.cities[id],
     L = skladV(id)!,
-    ma = (i: string) => has(L, i) / kus(i),
+    ma = (i: string) => volne(L, i) / kus(i),
     d0 = (c.tokK || '').split('|')[1] || '',
     dnes = new Set<string>(),
     doslo = new Set(d0.split(',').filter(i => ITEMS[i] && ma(i) < 2)),
@@ -184,7 +184,7 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void) {
       const x = i === kdo && v < 0 ? ma(i) : cele(Math.abs(v) * t);
       if (!x) continue;
       if (v < 0) {
-        spend([L], i, Math.min(has(L, i), x * kus(i)));
+        spend([L], i, Math.min(volne(L, i), x * kus(i)));
         continue;
       }
       const l = limV(c, i),

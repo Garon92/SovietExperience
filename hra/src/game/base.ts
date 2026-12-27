@@ -22,7 +22,7 @@ import { DRUH, NAJEMNICI_FOE } from '../data/nepratele';
 import { tuzsi, prizen, storm } from '../core/state';
 import { denVyprav } from './vyprava';
 import { denUmeni } from './umeni';
-import { S, City, Crew, add, mk, has, spend, take, mod, save, dayN, it, maxHp, clamp, stat, St, hour, kgOf, temp } from '../core/state';
+import { S, City, Crew, add, mk, has, pridejBonus, spend, take, mod, save, dayN, it, maxHp, clamp, stat, St, hour, kgOf, temp } from '../core/state';
 import { ITEMS } from '../data/items';
 import { lezi } from '../data/odkud';
 import { STATIONS, MYRULES, SAY } from '../data/rules';
@@ -1236,12 +1236,9 @@ export class Hra extends Dvur {
     if (q >= Math.min(4, L * 2 - 2) || !this.can(this.upCost(s))) return false;
     this.pay(this.upCost(s));
     this.pass(60);
-    const n = mk(s.i, 1, 0, q + 1);
     s.q = q + 1;
-    const have = new Set((s.m || []).map(e => e[0])),
-      nw = (n.m || []).find(e => !have.has(e[0])) || n.m?.[0];
     s.m = (s.m || []).map(e => [e[0], Math.round(e[1] * 1.25)] as any);
-    if (nw && !have.has(nw[0])) s.m.push(nw);
+    pridejBonus(s);
     audio.sfx('build');
     audio.sfx('loot_rare');
     this.dress();
@@ -1439,9 +1436,9 @@ export class Hra extends Dvur {
       const at = vzbudit(this),
         k = Math.min(1, h - n, at > S.t ? Math.max(1 / 60, (at - S.t) / 60) : 1);
       this.pass(k * 60, { rest: true });
-      S.nrg = clamp(S.nrg + (stranka('spi') ? 14 : 7) * k, 0, 100);
       n += k;
-      if (S.hp <= 0) return [n, ''];
+      if (this.poSmrti()) return [n, ''];
+      S.nrg = clamp(S.nrg + (stranka('spi') ? 14 : 7) * k, 0, 100);
       if (at && S.t >= at) return [n, naVlaku() ? (jedeVlak() ? 'vlak brzdí' : 'někdo jde po kolejích') : 'venku je najednou ticho'];
       const kdo = this.hrozi();
       if (kdo) return [n, 'je tu ' + (kdo.name || kdo.foe!.cs)];
@@ -1467,6 +1464,13 @@ export class Hra extends Dvur {
       jak = { rest: true, fire: safe && !doma, pytel };
     let zbyva = h,
       naspal = 0;
+    // kdo se ze spaní neprobudí, ten už nic nedospí ani se nevyléčí
+    const konec = () => {
+      if (!this.poSmrti()) return false;
+      this.sleeping = false;
+      void this.dim(0, 700);
+      return true;
+    };
     if (safe) {
       stat('spal');
       // noční příhody jen v noci: kdo si zdřímne odpoledne, má klid
@@ -1478,9 +1482,11 @@ export class Hra extends Dvur {
           // noční příhoda probudí uprostřed noci, ne hned po ulehnutí
           const k = h * R.f(0.3, 0.6);
           this.pass(k * 60, jak);
+          if (konec()) return;
           naspal = k;
           this.ui.hud();
           await this.ui.situace(v, 'noc');
+          if (konec()) return;
           // příhoda mohla zabrat hodiny: vstává se pořád ve stejnou chvíli a planý poplach, který mezitím přešel, už nebudí
           if (wake && S.t >= wake && !(this.yard?.live() && this.raidAt())) {
             wake = 0;
@@ -1494,6 +1500,7 @@ export class Hra extends Dvur {
     const kam = tady(this, 'kamna'),
       lek = doma ? tady(this, 'lekar') : 0;
     this.pass(zbyva * 60, jak);
+    if (konec()) return;
     if (kam && jeTreba(this) && !hori(this)) this.ui.toast('Kamna vyhasla. Chybí dřevo nebo uhlí', 'fire', -1);
     this.sleeping = false;
     S.nrg = clamp(S.nrg + (naspal + zbyva) * (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1), 0, 100);

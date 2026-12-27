@@ -21,8 +21,14 @@ export function uroven(G: Hra, st: Misto): number {
 }
 /** Doma se bere i ze skladu, venku jen z batohu. */
 export const kolik = (G: Hra, i: string) => volne(S.inv, i) + (G.isHome() ? volne(S.store, i) : 0);
+/** Zaplatí suroviny. Z předělané zbraně se nejdřív vyndají náboje, stejně jako při rozebrání. */
 export const zaplatSur = (G: Hra, c: [string, number][]) => {
-  for (const [i, n] of c) spend(G.isHome() ? [S.store, S.inv] : [S.inv], i, n);
+  const Ls = G.isHome() ? [S.store, S.inv] : [S.inv];
+  for (const [i, n] of c) {
+    const nabite = ITEMS[i].ammo ? Ls.flatMap(L => L.filter(s => s.i === i && s.z! > 0)) : [];
+    spend(Ls, i, n);
+    for (const s of nabite) if (!Ls.some(L => L.includes(s))) add(S.inv, { i: ITEMS[i].ammo!, n: s.z! });
+  }
 };
 export const mamSur = (G: Hra, c: [string, number][]) => c.every(([i, n]) => kolik(G, i) >= n);
 export const znaPlan = (r: { id: string; plan?: 1 }) => !r.plan || S.plany.includes(r.id);
@@ -278,7 +284,7 @@ export function rozeber(G: Hra, s: St): [string, number][] | null {
     delete S.eq[k];
   }
   for (const [i, n] of Z) add(G.isHome() ? S.store : S.inv, mk(i, n));
-  if (s.z && it(s).ammo) add(S.inv, { i: it(s).ammo!, n: s.z });
+  if (s.z! > 0 && it(s).ammo) add(S.inv, { i: it(s).ammo!, n: s.z });
   S.stats['roz:' + s.i] = (S.stats['roz:' + s.i] || 0) + 1;
   G.pass(15);
   cvic('mec', 26, 'roz:' + s.i);

@@ -4,7 +4,7 @@ import { kdeCs, tady } from '../game/stanice';
 import { ks } from '../core/rod';
 import { odkudJe } from '../data/odkud';
 import type { Ui } from './ui';
-import { S, St, it, clamp, jeZam, has } from '../core/state';
+import { S, St, it, clamp, jeZam, has, volneBonusy } from '../core/state';
 import { ITEMS, QN } from '../data/items';
 import { ic, im, imK, itm } from './kit';
 import { T } from './rozhovor';
@@ -310,7 +310,7 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
           'Zdokonalit',
           (q >= 4
             ? 'Lepší už to nebude.'
-            : `Přidá jeden bonus navíc${s.m?.length ? ', dosavadní bonusy o čtvrtinu zesílí' : ''}${MISTDALSICH(q + 1) > mist ? ' a otevře místo na další úpravu' : ''}.`) +
+            : `${volneBonusy(s).length ? 'Přidá jeden bonus navíc' : 'Bonusy už má všechny, jeden z nich posílí'}${s.m?.length ? ', dosavadní o čtvrtinu zesílí' : ''}${MISTDALSICH(q + 1) > mist ? ' a otevře místo na další úpravu' : ''}.`) +
             (uz ? (q < 4 ? ' Chce to lepší ponk.' : '') : ' Za: ' + z.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') + '.'),
           q < 4 ? [['jakost', QN[q] + ' → ' + QN[q + 1]]] : []
         )}>${ic('star')}Zdokonalit</button>`;

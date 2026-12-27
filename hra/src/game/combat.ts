@@ -548,7 +548,7 @@ export class Fight {
       spend([S.inv], d.ammo!, n);
       w.z = n;
     }
-    return w.z;
+    return Math.max(0, w.z);
   }
   w(): St | null {
     const w = weapon();
@@ -1207,20 +1207,22 @@ export class Fight {
     if (this.tgt === u) this.tgt = null;
     if (this.cil === u) this.cil = null;
     G.xp(x);
-    if (this.my && weapon()?.jm === 'dedova' && !this.hazi) {
-      this.ap = Math.min(maxAp() + 4, this.ap + 4);
-      G.ui.float(G.me.head, '+4 akce', '#ffd86a', true);
-    }
-    if (um('tezZnovu') && this.my && !this.used.has('znovu' + this.round) && this.foes.length) {
+    if (this.my && weapon()?.jm === 'dedova' && !this.hazi) this.pridejAp(4, maxAp() + 4);
+    if (um('tezZnovu') && this.my && !this.used.has('znovu' + this.round) && this.foes.length && this.pridejAp(4, maxAp()))
       this.used.add('znovu' + this.round);
-      this.ap = Math.min(maxAp(), this.ap + 4);
-      G.ui.float(G.me.head, '+4 akce', '#ffd86a', true);
-    }
     if (G.floor) {
       this.skupinaPryc(u);
       this.dobyto(u, G.floor);
     }
     this.check();
+  }
+  /** Přidá akce nejvýš do stropu. Kdo jich má víc (třeba po adrenalinu), o žádnou nepřijde. Vrátí, kolik jich opravdu přibylo. */
+  private pridejAp(n: number, strop: number): number {
+    const p = +(Math.max(this.ap, Math.min(strop, this.ap + n)) - this.ap).toFixed(1);
+    if (p <= 0) return 0;
+    this.ap = +(this.ap + p).toFixed(1);
+    this.G.ui.float(this.G.me.head, `+${String(p).replace('.', ',')} akce`, '#ffd86a', true);
+    return p;
   }
   /** Padl šéf vchodu, nebo je horní patro zvláštní budovy prázdné: vchod patří hráči. */
   private dobyto(u: Unit, F: NonNullable<Game['floor']>) {
@@ -1277,6 +1279,8 @@ export class Fight {
       G.e.flash = 0.8;
       if (d.hod === 'ohen') this.ef.ohen(x, z, 3);
       else this.ef.vybuch(x, z);
+      // kdo vyhrál, to se pozná, až výbuch zasáhne všechny
+      this.vybuch = true;
       for (const u of vsichni(d.hod === 'ohen' ? 1.6 : 2.4)) {
         const k = R.f(d.dmg![0], d.dmg![1]) * ch * (blizko(u, 0.9) ? 1 : 0.65);
         if (u === G.me) this.meZasah(k * 0.6, null);
@@ -1286,6 +1290,8 @@ export class Fight {
         } else this.mateZasah(u, k * 0.6);
         u.mor -= 15;
       }
+      this.vybuch = false;
+      this.check();
       G.calm(-(d.noise || 12) * 2, d.hod === 'ohen' ? 'Oheň' : 'Výbuch', 'fire');
       this.hluk(24);
     } else if (d.hod === 'kour') {
@@ -1429,7 +1435,10 @@ export class Fight {
     if (gun && it(w!).mag)
       T('prebit', 'Přebít', 'ammo', this.prebitAp(), 'Doplní zásobník z batohu.', this.maPrebit(), `${this.nabito(w!)}/${it(w!).mag}`);
     if (um('strJiste') && jednou('jiste')) T('jiste', 'Jistota', 'target', 0, 'Příští rána nemine. Jednou za boj.');
-    if (um('strLampa') && gun && !this.dark && G.floor) T('lampa', 'Zhasni', 'bulb', 3, 'Ve tmě tě trefí mnohem hůř.');
+    if (um('strLampa') && gun && !this.dark && G.floor) {
+      const nab = this.nabito(w!) >= 1;
+      T('lampa', 'Zhasni', 'bulb', 3, nab ? 'Ve tmě tě trefí mnohem hůř. Stojí náboj.' : 'Není čím střelit. Napřed přebij.', nab);
+    }
     if (um('ticZmiz') && jednou('zmiz')) T('zmiz', 'Zmizet', 'flee', 4, 'Vytratíš se z boje.');
     if ((um('mecKulomet') || cesta('inzenyr')) && jednou('kulomet'))
       T('kulomet', 'Kulomet', 'turret', 4, 'Rozložíš kulomet. Chce 10 nábojů 7,62.', has(S.inv, 'naboje762') >= 10);
@@ -1540,8 +1549,9 @@ export class Fight {
     if (id === 'jiste') this.used.add('+jiste');
     else if (id === 'lampa') {
       this.zhasni();
-      this.nabito(weapon()!);
-      weapon()!.z! -= 1;
+      const w = weapon()!;
+      if (it(w).mag) w.z = this.nabito(w) - 1;
+      else spend([S.inv], it(w).ammo!, 1);
       audio.sfx('pistol');
       audio.sfx('glass');
     } else if (id === 'zmiz') {
@@ -1577,6 +1587,8 @@ export class Fight {
       const u = this.down.filter(q => q.dist(G.me) <= 1)[0];
       this.down = this.down.filter(q => q !== u);
       G.pustDruha(u);
+      // dva dny platí pro toho, kdo zůstal ležet; koho hráč odnese, ten se vyleží dřív
+      u.crew!.zran = 0;
       G.ui.toast(ulehl(G, u.crew!, 1440), 'people', 1);
     } else if (id === 'uplatek') {
       S.rub -= this.cenaUplatku(cil);
@@ -2588,8 +2600,10 @@ export class Fight {
     else if (h === 'nahoru') G.stairs(true);
     else if (h === 'dolu') G.stairs(false);
   }
+  /** Právě vybuchuje: vítězství počká, až dostanou všichni. */ private vybuch = false;
   check() {
-    if (!this.foes.length && !this.over) this.end('Vítězství', true);
+    // kdo padl s posledním soupeřem, ten nevyhrál; boj uzavře prohra
+    if (!this.foes.length && !this.over && !this.vybuch && S.hp > 0) this.end('Vítězství', true);
   }
   end(t: string, vyhra = false) {
     if (this.over) return;

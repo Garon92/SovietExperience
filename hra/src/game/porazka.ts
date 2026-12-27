@@ -2,11 +2,11 @@
 import type { Hra } from './base';
 import { S, St, add, it, take, mod, maxHp, clamp, stat, um, stranka, val, krajS, maEf, prizen } from '../core/state';
 import { R } from '../core/rng';
-import { dejUc, zrusUc } from './ucinky';
+import { dejUc, zrusUc, ucin } from './ucinky';
 import { zapis } from './denik';
 import { cvic } from './vyvoj';
 export interface Porazka {
-  id: 'okraden' | 'zajeti' | 'zver' | 'dum' | 'dvur' | 'mraz' | 'hlad';
+  id: 'okraden' | 'zajeti' | 'zver' | 'dum' | 'dvur' | 'mraz' | 'hlad' | 'rany';
   /** velký nápis a jedna věta */ cs: string;
   t: string;
   ic: string;
@@ -38,16 +38,19 @@ export function porazka(G: Hra): Porazka {
   const z = G.zabil,
     L: [string, string][] = [],
     zver = !!z && ['pes', 'vlk', 'krysa', 'medved'].includes(z.k),
-    F = G.floor;
+    F = G.floor,
+    // skutečná příčina; když ji nikdo nezapsal, řekne ji ukazatel, který došel na nulu
+    cim = z ? '' : G.cim || (S.warm <= 0 ? 'mraz' : S.food <= 0 || S.water <= 0 || S.nrg <= 0 ? 'hlad' : 'rany');
   stat('porazky');
   zapis('hp', Z('Prohrál', 'Prohrála') + ' jsem' + (z ? ': ' + z.cs : ''));
-  if (!um('lecHoji') && (z || S.warm <= 0) && !S.tvar.jizva && R.ch(zver ? 0.6 : 0.4)) {
+  if (!um('lecHoji') && (z || cim === 'mraz') && !S.tvar.jizva && R.ch(zver ? 0.6 : 0.4)) {
     S.tvar.jizva = 1;
     G.fotoZnovu();
     L.push(['knife', 'Jizva na tváři']);
   }
   if (!z) {
-    const mraz = S.warm <= S.food && S.warm <= S.water;
+    const mraz = cim === 'mraz',
+      krev = !!ucin('krvaci');
     const zachr = 20 + G.c.danger * 8;
     if (mraz) {
       if (!S.tvar.omrzlina && !um('lecHoji') && !stranka('otuzilec')) {
@@ -59,6 +62,15 @@ export function porazka(G: Hra): Porazka {
     }
     G.dluh('Zachránce', zachr, 6);
     L.push(['note', 'Dluh ' + zachr + ' ₽ za záchranu']);
+    if (cim === 'rany')
+      return {
+        id: 'rany',
+        cs: krev ? Z('Ztratil jsi moc krve', 'Ztratila jsi moc krve') : 'Tělo to vzdalo',
+        t: krev ? 'Někdo tě ovázal prostěradlem. A zapsal si to.' : 'Někdo u tebe seděl celou noc. A zapsal si to.',
+        ic: krev ? 'krvaci' : 'hp',
+        L,
+        o: []
+      };
     return {
       id: mraz ? 'mraz' : 'hlad',
       cs: mraz ? 'Málem ses ' + Z('nevrátil', 'nevrátila') : Z('Padl jsi vysílením', 'Padla jsi vysílením'),

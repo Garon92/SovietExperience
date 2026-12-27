@@ -79,14 +79,38 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         : k === 'sklad'
           ? ''
           : `${Math.round(O.naplneno(O.nakladK(k)))}/${Math.round(O.kapacita(S.auta!.find(a => a.id === k)))} beden`;
+  /** Jak se cena zaplatí: stejná kontrola, jakou pak udělá pult. Dluh je vidět dřív, než se klikne. */
+  const zapl = (c: number) => {
+    const { jde, dluh } = O.zaplatim(c);
+    return {
+      jde,
+      t: jde
+        ? dluh
+          ? 'Dáš, co máš. Zbytek vrátíš s přirážkou do sedmi dnů, v záložce Dluhy.'
+          : ''
+        : O.smena()
+          ? 'Rubly tu neberou. Nejdřív jim něco prodej, v záložce Výkup vezmou i věci z batohu.'
+          : 'Na to nemáš peníze.',
+      r: [['zaplatíš', dluh ? O.hotove(S.rub) + ' ₽' : castka(c), jde ? 0 : -1], ...(dluh ? [['na dluh', cz(dluh) + ' ₽', -1]] : [])] as any[]
+    };
+  };
+  /** Nákup; když při něm vznikl dluh, řekne kolik a do kdy. */
+  const sDluhem = <X>(f: () => X): X => {
+    const k = (S.dluhy || []).length,
+      r = f(),
+      d = S.dluhy?.[k];
+    if (r && d) ui.toast(`Na dluh ${cz(d.kolik)} ₽. Vrať to do sedmi dnů`, 'papir', -1);
+    return r;
+  };
   /** Mezi starými krámy někdy leží pohlednice. */
   const pohled = () => {
     const q = pohNaTrhu();
     if (!q) return '';
-    const ma = O.naUctu() + 0.05 >= q.cena;
+    const { jde: ma, t: tz, r: rz } = zapl(q.cena);
     return `<div class="tdr poh"><span class="pvm ma"><span class="pvo">${obr(G as any, q.p.id)}</span></span><b>Pohlednice<small>${q.p.cs}</small></b><span class="c">${cz(q.cena)}</span><span></span><span></span><span class="mono">jediná</span><div class="kp"><span></span><button data-poh="1" ${ma ? '' : 'disabled'} ${T(
       'Koupit pohlednici',
-      ma ? '' : O.smena() ? 'Rubly tu neberou. Nejdřív jim něco prodej.' : 'Na to nemáš peníze.'
+      tz,
+      rz
     )}>−${cz(q.cena)}</button></div></div>`;
   };
   /** Věc, která se jinde neprodává: první řádek trhu, ať ji nikdo nepřehlédne. */
@@ -99,17 +123,13 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       max = Math.min(O.vejde(kam, i), n),
       nk = kolik(Math.max(1, Math.floor(1 / objem(i))), max),
       ck = nk ? O.cenaKoupe(i, nk) : 0,
-      ma = ck <= O.naUctu() + 0.5,
+      { jde: ma, t: tz, r: rz } = zapl(ck),
       den = J.denneJen(c);
     return `<div class="tdr jen" ${T(ITEMS[i].cs, `Jinde se neprodává. Doma z toho: ${k.doma}.`, [
       ['jinde za to dají', 'asi ' + cz(ITEMS[i].val * 1.2) + ' ₽'],
       ['přibude', den >= 1 ? `${cz(Math.round(den))} za den` : `jeden za ${dni(Math.round(1 / den))}`]
     ])}>${itm({ i, n: 1 }, '')}<b>${ITEMS[i].cs}<small>jen ${KRAJ[k.kraj].v}</small></b><span class="c">${cz(O.cenaKoupe(i, 1))}</span><span></span><span class="z"><i style="width:${Math.min(100, (n / J.stropJen(c)) * 100)}%"></i></span><span class="mono">${n ? O.ks(n) + ' ks' : 'zítra víc'}</span><div class="kp"><span></span><button data-jen="1" ${nk && ma ? '' : 'disabled'} ${
-      nk
-        ? T('Koupit ' + O.ks(nk) + '×', ma ? '' : O.smena() ? 'Rubly tu neberou. Nejdřív jim něco prodej.' : 'Na to nemáš peníze.', [
-            ['zaplatíš', castka(ck), ma ? 0 : -1]
-          ] as any)
-        : T('Nejde koupit', n ? 'Víc se sem nevejde.' : 'Vyprodáno.')
+      nk ? T('Koupit ' + O.ks(nk) + '×', tz, rz as any) : T('Nejde koupit', n ? 'Víc se sem nevejde.' : 'Vyprodáno.')
     }>${nk ? '−' + cz(ck) : 'Koupit'}</button></div></div>`;
   };
   const zbozi = () =>
@@ -145,7 +165,8 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         nk = kolik(z.ks, Math.min(O.vejde(kam, z.i), O.naSklade(z.i))),
         np = kolik(z.ks, mam),
         ck = nk ? O.cenaKoupe(z.i, nk) : 0,
-        cp = np ? O.cenaProdeje({ i: z.i, n: np }, np) : 0;
+        cp = np ? O.cenaProdeje({ i: z.i, n: np }, np) : 0,
+        pl = zapl(ck);
       return `<div class="tdr" ${T(z.cs, 'Do bedny se vejde ' + z.ks + ' kusů.', [['vozí se odsud', z.kde], ['běžná cena', cz(ITEMS[z.i].val) + ' ₽', 0], ...(nakupV() > 1.01 ? [['tisk talónů', '+' + Math.round((nakupV() - 1) * 100) + ' %', -1]] : []), ...(nakupV(z.id) > nakupV() * 1.5 ? [['neúroda', '2×', -1]] : []), ['zásoba na', Math.round(dni) + ' dní', dni < 9 ? -1 : 0], ...vsude.filter(q => q[1]).map(q => [q[0] === 'batoh' ? 'máš u sebe' : q[0] === 'sklad' ? 'máš doma' : 'v autě', O.ks(q[1])])] as any)}><div class="it">${im(z.i)}</div><b>${z.cs}${mam ? `<small>mám ${O.ks(mam)}</small>` : ''}</b><span class="c">${cz(c)}</span>${spark(O.krivka(S.city, z.id), tr)}<div class="z ${dni < 9 ? 'lo' : ''}"><i style="width:${clamp(dni * 2.2, 4, 100)}%"></i></div>${
         s
           ? `<div class="kamt" style="color:${s.prodat ? 'var(--dobre)' : 'var(--zle)'};opacity:${s.stari > 14 ? 0.55 : 1}" ${T(
@@ -158,7 +179,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
               ] as any
             )}>${ic(s.prodat ? 'truck' : 'cart')}<em>${MESTO[s.mesto].cs}</em><u>${cz(s.c)}</u></div>`
           : '<span></span>'
-      }<div class="kp"><button class="p" data-p="${k}" ${np ? '' : 'disabled'} ${np ? T('Prodat ' + O.ks(np) + '×', 'Čím víc prodáš, tím míň dají.', [['dostaneš', castka(cp)]] as any) : T('Není co prodat', vse > mam ? 'Tolik si necháváš doma. Změníš to v přehledu dvora.' : (kam === 'batoh' ? 'V batohu' : kam === 'sklad' ? 'Doma ve skladu' : 'V autě') + ' žádné volné není.')}>${np ? '+' + cz(cp) : 'Prodat'}</button><button data-k="${k}" ${nk && ck <= O.naUctu() + 0.5 ? '' : 'disabled'} ${proc ? T('Nejde koupit', proc) : T('Koupit ' + O.ks(nk) + '×', ck > O.naUctu() + 0.5 ? (O.smena() ? 'Rubly tu neberou. Nejdřív jim něco prodej, v záložce Výkup vezmou i věci z batohu.' : 'Na to nemáš peníze.') : 'Čím víc koupíš, tím dráž.', [['zaplatíš', castka(ck), ck > O.naUctu() + 0.5 ? -1 : 0]] as any)}>${nk ? '−' + cz(ck) : 'Koupit'}</button></div></div>`;
+      }<div class="kp"><button class="p" data-p="${k}" ${np ? '' : 'disabled'} ${np ? T('Prodat ' + O.ks(np) + '×', 'Čím víc prodáš, tím míň dají.', [['dostaneš', castka(cp)]] as any) : T('Není co prodat', vse > mam ? 'Tolik si necháváš doma. Změníš to v přehledu dvora.' : (kam === 'batoh' ? 'V batohu' : kam === 'sklad' ? 'Doma ve skladu' : 'V autě') + ' žádné volné není.')}>${np ? '+' + cz(cp) : 'Prodat'}</button><button data-k="${k}" ${nk && pl.jde ? '' : 'disabled'} ${proc ? T('Nejde koupit', proc) : T('Koupit ' + O.ks(nk) + '×', pl.t || 'Čím víc koupíš, tím dráž.', pl.r as any)}>${nk ? '−' + cz(ck) : 'Koupit'}</button></div></div>`;
     }).join('');
   /** Co je na výkupu vidět: věc a odkud je. */
   let V: { s: St; k: O.Kam }[] = [];
@@ -420,20 +441,20 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
     }
     if ((x = q('[data-k]')) && !x.disabled && tab === 'zbozi') {
       const z = RADKY[+x.dataset.k!],
-        n = O.koupit(G as any, z.i, kolik(z.ks, Math.min(O.vejde(kam, z.i), O.naSklade(z.i))), kam);
+        n = sDluhem(() => O.koupit(G as any, z.i, kolik(z.ks, Math.min(O.vejde(kam, z.i), O.naSklade(z.i))), kam));
       audio.sfx(n ? 'trade' : 'locked', { vol: 0.6 });
       if (!n) ui.toast(O.smena() ? 'Rubly tu neberou. Nejdřív něco prodej' : 'Nemáš dost peněz', 'coin', -1);
       plati();
       return draw();
     }
     if ((x = q('[data-poh]')) && !x.disabled) {
-      audio.sfx(kupPoh() ? 'paper' : 'locked', { vol: 0.8 });
+      audio.sfx(sDluhem(kupPoh) ? 'paper' : 'locked', { vol: 0.8 });
       ui.hud();
       return draw();
     }
     if ((x = q('[data-jen]')) && !x.disabled) {
       const i = J.jenTu(),
-        n = J.koupitJen(G as any, kolik(Math.max(1, Math.floor(1 / objem(i))), Math.min(O.vejde(kam, i), J.zasobaJen())), kam);
+        n = sDluhem(() => J.koupitJen(G as any, kolik(Math.max(1, Math.floor(1 / objem(i))), Math.min(O.vejde(kam, i), J.zasobaJen())), kam));
       audio.sfx(n ? 'loot_rare' : 'locked', { vol: 0.7 });
       if (n) G.checkGoals();
       else ui.toast(O.smena() ? 'Rubly tu neberou. Nejdřív něco prodej' : 'Nemáš dost peněz', 'coin', -1);

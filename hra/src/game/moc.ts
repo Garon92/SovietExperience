@@ -327,6 +327,7 @@ export function zkusKraj(G: Hra, k: string): boolean {
   mocS().kraje[k] = dayN();
   for (const c of CITIES) if (c.kraj === k && !S.svit![c.id]) S.svit![c.id] = -dayN();
   mocS().dary.push('k:' + k);
+  rozbehniStavby();
   krajSviti(k);
   stat('celychKraju');
   povest('k', 25);
@@ -777,6 +778,15 @@ export function zacniStavbu(G: Hra, s: Stavba5): StavS | null {
   G.save();
   return x;
 }
+/** Když je na fázi všechno navezené, začne se stavět. Termín se tím určí jednou provždy. */
+function rozbehni(x: StavS): boolean {
+  if (x.hotovo || x.do || !cenaFaze(ST5[x.id], x.f).every(([i, n]) => (x.dano[i] || 0) >= n)) return false;
+  x.do = dayN() + Math.max(1, ST5[x.id].f[x.f][2] - (prizen('vedci') >= 4 ? 1 : 0));
+  x.dano = {};
+  return true;
+}
+/** Sleva může fázi doplatit sama, i ve městě, kde hráč zrovna není. Vrátí, kolik staveb se tím rozběhlo. */
+export const rozbehniStavby = () => mocS().st.filter(rozbehni).length;
 /** Přiveze na stavbu, co je po ruce. Vrátí, kolik kusů to bylo. */
 export function navez(G: Hra, x: StavS): number {
   if (x.hotovo || x.do || obecM(S.city) !== x.m) return 0;
@@ -788,11 +798,8 @@ export function navez(G: Hra, x: StavS): number {
     x.dano[i] = (x.dano[i] || 0) + m;
     k += m;
   }
-  if (cenaFaze(ST5[x.id], x.f).every(([i, n]) => (x.dano[i] || 0) >= n)) {
-    x.do = dayN() + Math.max(1, ST5[x.id].f[x.f][2] - (prizen('vedci') >= 4 ? 1 : 0));
-    x.dano = {};
-    audio.sfx('build');
-  } else if (k) audio.sfx('place');
+  if (rozbehni(x)) audio.sfx('build');
+  else if (k) audio.sfx('place');
   if (k) {
     cvic('mec', 40, 'stavba5');
     G.xp(20);
@@ -998,6 +1005,7 @@ function denProblemu(G: Hra, N: string[]) {
   }
 }
 function denStaveb(G: Hra, N: string[]) {
+  rozbehniStavby();
   for (const x of mocS().st) {
     if (x.hotovo || !x.do || x.do > dayN()) continue;
     const s = ST5[x.id];

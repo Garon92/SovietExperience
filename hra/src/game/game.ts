@@ -2018,11 +2018,17 @@ export class Game {
       this.ui.toast('Je ti vedro. Svlékni něco, ušetříš vodu', 'sun', -1);
     }
     this.telo(min);
-    // bolí jen ta část času, po kterou něco opravdu chybělo
+    // koho tělo zradilo, toho už nic neléčí ani neunaví; jen den se dopočítá
+    if (this.poSmrti()) return void (dayN() !== d0 && this.newDay());
+    // bolí jen ta část času, po kterou něco opravdu chybělo; kdo spí nebo čeká, tomu odpočinek nechybí
     const po = [S.food, S.water, S.warm, S.nrg],
-      bad = po.reduce((a, v, i) => a + (v > 0 ? 0 : pred[i] <= 0 || ub[i] <= 0 ? 1 : clamp(1 - pred[i] / ub[i], 0, 1)), 0) + (S.rad > 70 ? 1 : 0);
-    if (bad) this.hurt(min * 0.11 * bad, true);
-    else if (S.food > 35 && S.water > 35) S.hp = clamp(S.hp + min * (o.rest ? 0.06 : 0.018) * (1 + tady(this, 'lekar') * 0.8), 0, maxHp());
+      boli = po.map((v, i) => (v > 0 || (i === 3 && o.rest) ? 0 : pred[i] <= 0 || ub[i] <= 0 ? 1 : clamp(1 - pred[i] / ub[i], 0, 1))),
+      bad = boli.reduce((a, v) => a + v, 0) + (S.rad > 70 ? 1 : 0);
+    if (bad) {
+      const zima = boli[2] > 0 && boli[2] >= Math.max(boli[0], boli[1], boli[3]);
+      this.hurt(min * 0.11 * bad, true, zima ? 'mraz' : boli.some(v => v > 0) ? 'hlad' : 'rany');
+      if (this.poSmrti()) return void (dayN() !== d0 && this.newDay());
+    } else if (S.food > 35 && S.water > 35) S.hp = clamp(S.hp + min * (o.rest ? 0.06 : 0.018) * (1 + tady(this, 'lekar') * 0.8), 0, maxHp());
     hojeni(this, min, !!o.rest, 1 + tady(this, 'lekar') * 0.8);
     // kdo spí nebo čeká, nesvítí
     if (o.rest) S.torch = false;
@@ -2061,6 +2067,12 @@ export class Game {
     this.moodNow(3);
     this.warn();
     this.ui.hud();
+  }
+  /** Co hráče naposled složilo, když to nebyl soupeř: podle toho se pozná, jak ho kdo našel. */
+  cim: 'mraz' | 'hlad' | 'rany' | '' = '';
+  /** Prohra už začala: čas, který měl ještě uběhnout, se hráče netýká. */
+  poSmrti() {
+    return S.hp <= 0 || this.mode === 'konec';
   }
   /** Účinky na čas, návyky a strachy. */
   private telo(min: number) {
@@ -2121,17 +2133,26 @@ export class Game {
   /** Kolik záření projde maskou. Plynovka si sama vezme nový filtr z batohu. */
   private maska(min: number) {
     if (S.eq.oblicej?.i !== 'gp5') return S.eq.oblicej ? 0.8 : 1;
-    const netesni = plnovous() ? 0.2 : 0;
-    if (!(S.filt! > 0)) {
-      const f = S.inv.find(s => s.i === 'filtr');
-      if (!f) return 0.5;
-      take(S.inv, f);
-      S.filt = 90;
-      this.ui.toast('Nový filtr v plynovce', 'mask', 1);
+    const projde = 0.08 + (plnovous() ? 0.2 : 0);
+    // filtr chrání jen tolik minut, kolik v něm zbývá; na zbytek se vezme další, a když není, prochází půlka
+    let zb = min,
+      novy = false;
+    while (zb > 1e-6) {
+      if (!(S.filt! > 1e-6)) {
+        const f = S.inv.find(s => s.i === 'filtr');
+        if (!f) break;
+        take(S.inv, f);
+        S.filt = 90;
+        novy = true;
+      }
+      const k = Math.min(zb, S.filt!);
+      S.filt! -= k;
+      zb -= k;
     }
-    S.filt! -= min;
-    if (S.filt! <= 0 && !has(S.inv, 'filtr')) this.ui.toast('Filtr je plný', 'mask', -1);
-    return 0.08 + netesni;
+    S.filt = S.filt! > 1e-6 ? S.filt : 0;
+    if (novy) this.ui.toast('Nový filtr v plynovce', 'mask', 1);
+    if (zb < min && !S.filt && !has(S.inv, 'filtr')) this.ui.toast('Filtr je plný', 'mask', -1);
+    return min > 0 ? ((min - zb) * projde + zb * 0.5) / min : S.filt ? projde : 0.5;
   }
   newDay() {}
   /** Zprávy z noci a ranní návštěva počkají, až je hráč vzhůru. */
@@ -2144,7 +2165,8 @@ export class Game {
       v = s.d[i] / 255;
     return v > 0.35 ? v * 0.9 * zareniK() : 0;
   }
-  hurt(n: number, soft = false) {
+  hurt(n: number, soft = false, cim: 'mraz' | 'hlad' | 'rany' = 'rany') {
+    this.cim = cim;
     S.hp -= n;
     if (S.hp <= 0 && maJm('placici') && !dnes('placici')) {
       pouzij('placici');
@@ -2184,6 +2206,7 @@ export class Game {
     this.mode = 'volno';
     this.lock = false;
     this.zabil = null;
+    this.cim = '';
     if (!this.floor) this.packSeen();
     this.domu();
     this.save();

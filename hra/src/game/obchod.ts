@@ -39,6 +39,8 @@ import {
   kusy,
   volne,
   svoje,
+  jeZam,
+  spend,
   kdeSviti,
   sviti as jeSvetlo
 } from '../core/state';
@@ -177,19 +179,25 @@ export const smena = (mesto = S.city) => {
   return (MESTO[m]?.pop || 1) <= 1 && !jeSvetlo(m) && !um('obcPenize');
 };
 export const naUctu = () => (smena() ? cityS().ucet || 0 : S.rub);
+/** Jde to tady zaplatit, a kolik z toho zůstane na dluh. Podle toho se kreslí tlačítko i platí. */
+export function zaplatim(n: number): { jde: boolean; dluh: number } {
+  n = naCenu(n);
+  if (naUctu() >= n) return { jde: true, dluh: 0 };
+  const jde = !smena() && um('obcSekera') && S.rub >= n * 0.3 && !(S.dluhy || []).some(d => d.kdo === 'trh');
+  return { jde, dluh: jde ? Math.ceil((n - S.rub) * 1.15) : 0 };
+}
 export function plat(n: number): boolean {
+  const { jde, dluh } = zaplatim(n);
+  if (!jde) return false;
   n = naCenu(n);
   if (smena()) {
     const c = cityS();
-    if ((c.ucet || 0) < n) return false;
     c.ucet = desetnik((c.ucet || 0) - n);
     return true;
   }
-  if (S.rub < n) {
-    if (!um('obcSekera') || S.rub < n * 0.3 || (S.dluhy || []).some(d => d.kdo === 'trh')) return false;
-    const x = n - S.rub;
+  if (dluh) {
     S.rub = 0;
-    (S.dluhy ||= []).push({ kdo: 'trh', kolik: Math.ceil(x * 1.15), do: dayN() + 7, mesto: S.city });
+    (S.dluhy ||= []).push({ kdo: 'trh', kolik: dluh, do: dayN() + 7, mesto: S.city });
     return true;
   }
   S.rub = desetnik(S.rub - n);
@@ -968,28 +976,43 @@ export { ZBOZI, ZB, ZBI, FRAKCE_CS, objem, obdobi, dnes, pouzij };
 export const PRES_RADIO = 0.12;
 export const mamRadio = () => um('obcRadio') && ((cityS().stations.vysilacka || 0) > 0 || autaTu().some(a => a.up.includes('radio')));
 export const dnyRadio = (mesto: string) => 1 + Math.max(1, Math.ceil(kmI(ix(S.city), ix(mesto)) / 450));
-export function radiem(G: Hra, mesto: string, i: string, n: number, koupe: boolean): string {
+/** Odkud se dá po rádiu prodávat a kolik: bez zamčeného a bez toho, co si hráč nechává doma. */
+const kOdeslani = (i: string): [St[], number][] => {
+  const videl = new Set<St[]>();
+  return ['sklad', ...kamy().filter(k => k !== 'sklad')].map(k => {
+    const L = nakladK(k);
+    // ve vlaku je skladem jeho náklad, ať se nepočítá dvakrát
+    if (videl.has(L)) return [L, 0];
+    videl.add(L);
+    const v = L.reduce((a, s) => a + (s.i === i && !jeZam(s) && !svoje(s) ? s.n : 0), 0);
+    return [L, Math.max(0, Math.floor(k === 'sklad' ? Math.min(v, naProdej(k, i)) : v))];
+  });
+};
+export const poslu = (i: string) => kOdeslani(i).reduce((a, [, n]) => a + n, 0);
+/** Kolik kusů po rádiu opravdu půjde, za kolik, a proč ne. Stejná čísla ukáže tlačítko i zaplatí hráč. Platí se jen rubly. */
+export function nabidkaRadia(mesto: string, i: string, n: number, koupe: boolean): { n: number; c: number; ne: string } {
+  n = Math.max(0, Math.floor(Math.min(n, koupe ? naSklade(i, mesto) : poslu(i))));
+  if (!n) return { n, c: 0, ne: koupe ? 'Tohle tam teď nemají' : 'Nemáš co poslat' };
+  if (!koupe) return { n, c: Math.round(cenaProdeje(kusy(i, n), n, mesto) * (1 - PRES_RADIO)), ne: '' };
+  const c = naCenu(cenaKoupe(i, n, mesto) * (1 + PRES_RADIO));
+  return { n, c, ne: S.rub < c ? 'Na to nemáš rubly' : '' };
+}
+export function radiem(G: Hra, mesto: string, i: string, kolik: number, koupe: boolean): string {
   const d = ITEMS[i],
-    za = dayN() + dnyRadio(mesto);
+    za = dayN() + dnyRadio(mesto),
+    { n, c, ne } = nabidkaRadia(mesto, i, kolik, koupe);
+  if (ne) return ne;
   if (koupe) {
-    n = Math.min(n, naSklade(i, mesto));
-    if (n < 1) return 'Tolik tam nemají';
-    const c = cenaKoupe(i, n, mesto) * (1 + PRES_RADIO);
-    if (!plat(c)) return 'Málo peněz';
+    S.rub = desetnik(S.rub - c);
     svaz().zmena(ix(mesto), ZBI[d.zb!], -ekv(d, n));
     (S.dodavky ||= []).push({ i, n, do: za, kam: domovMesto() });
   } else {
-    n = Math.min(n, poRuce(i));
-    if (n < 1) return 'Nemáš co prodat';
-    const c = Math.round(cenaProdeje(kusy(i, n), n, mesto) * (1 - PRES_RADIO));
     let z = n;
-    for (const L of [S.store, S.inv, ...autaTu().map(a => a.nak)])
-      for (const s of L.filter(x => x.i === i)) {
-        if (z < 1) break;
-        const m = Math.min(z, s.n);
-        take(L, s, m);
-        z -= m;
-      }
+    for (const [L, ma] of kOdeslani(i)) {
+      const m = Math.min(z, ma);
+      if (m > 0) spend([L], i, m);
+      z -= m;
+    }
     svaz().zmena(ix(mesto), ZBI[d.zb!], ekv(d, n));
     (S.dodavky ||= []).push({ i: 'rub', n: c, do: za, kam: S.city });
   }

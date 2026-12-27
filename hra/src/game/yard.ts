@@ -3,7 +3,7 @@
 // potrubí spojí všechno, čeho se dotkne.
 import { rukyHal } from './obyvatele';
 import { halaV, cenaStroje } from './vliv';
-import { S, City, Mach, Belt, Hala, YardS, add, mk, has, spend, it, um, dayN } from '../core/state';
+import { S, City, Mach, Belt, Hala, YardS, add, mk, has, volne, spend, it, um, dayN } from '../core/state';
 import {
   STAVBY,
   Stavba,
@@ -1316,8 +1316,8 @@ export class Yard {
   }
   private zeSkladu(i: string, n: number): boolean {
     const u = n * kus(i);
-    if (has(S.store, i) < u) return false;
-    spend([S.store], i, u);
+    // pojmenovaný kus nikdo na pás nehodí: počítá se jen to, co jde opravdu vzít
+    if (volne(S.store, i) < u || !spend([S.store], i, u)) return false;
     this.pis('s', i, -n);
     return true;
   }
@@ -2323,7 +2323,7 @@ export class Yard {
           h.st = 'plno';
           continue;
         }
-        const mi = R.in.find(([i, n]) => has(S.store, i) < n);
+        const mi = R.in.find(([i, n]) => volne(S.store, i) < n);
         if (mi) {
           h.st = 'ceka:' + mi[0];
           continue;
@@ -2338,7 +2338,7 @@ export class Yard {
         this.doSkladu(R.out, R.n);
         h.p -= 1;
         // další várka jen z toho, co opravdu je; jinak se začne znovu od nuly
-        if (this.misto(R.out) > 0 && R.in.every(([i, n]) => has(S.store, i) >= n)) {
+        if (this.misto(R.out) > 0 && R.in.every(([i, n]) => volne(S.store, i) >= n)) {
           vem(R);
           h.p = Math.max(1e-6, h.p);
         } else {

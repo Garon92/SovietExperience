@@ -1093,19 +1093,30 @@ function dalkovyObchod(ui: Ui, host: HTMLElement, id: string, hotovo: () => void
       '<div class="w pl" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 18px;border-radius:5px;pointer-events:auto;width:min(720px,calc(var(--vw)*94))"></div>'
     ),
     kresli = () => {
-      w.innerHTML = `<div class="plate"><b>Rádiem: ${misto(id)!.cs}</b><span>${O.hotove(S.rub)} ₽</span></div>
+      w.innerHTML = `<div class="plate"><b>Rádiem: ${misto(id)!.cs}</b><span ${T('Rubly v kapse', 'Po rádiu se platí jen rubly, hned.')}>${O.hotove(S.rub)} ₽</span></div>
       <div class="pp" style="padding:4px 12px;margin:9px 0">${ZBOZI.map((z, i) => {
         const n = z.ks * 10,
-          k = O.cenaKoupe(z.i, n, id) * (1 + O.PRES_RADIO),
+          k = O.nabidkaRadia(id, z.i, n, true),
           p = O.cenaProdeje({ i: z.i, n } as any, n, id) * (1 - O.PRES_RADIO),
-          m = O.poRuce(z.i),
+          m = O.poslu(z.i),
+          vse = Math.floor(O.poRuce(z.i)),
           tu = O.znama(odVlaku(S.city), z.id)!.c * n;
-        return `<div style="display:grid;grid-template-columns:40px 1fr 92px 150px 150px;gap:9px;align-items:center;border-bottom:1px solid #5d4d2c55;padding:3px 0;color:var(--t1);font:15px 'PT Mono'"><span class="rdo">${im(z.i)}</span><b style="font:400 16px 'Russo One'">${z.cs}</b><span ${T('Tady', 'Kolik by stálo deset beden tady.')}>${cz(tu)} ₽</span><button class="bt" data-k="${i}" style="min-height:34px" ${S.rub < k ? 'disabled' : ''} ${T('Koupit deset beden', 'I s dopravou.', [['kusů', n]])}>Koupit ${cz(k)}</button><button class="bt" data-p="${i}" style="min-height:34px" ${m < n ? 'disabled' : ''} ${T(
+        return `<div style="display:grid;grid-template-columns:40px 1fr 92px 150px 150px;gap:9px;align-items:center;border-bottom:1px solid #5d4d2c55;padding:3px 0;color:var(--t1);font:15px 'PT Mono'"><span class="rdo">${im(z.i)}</span><b style="font:400 16px 'Russo One'">${z.cs}</b><span ${T('Tady', 'Kolik by stálo deset beden tady.')}>${cz(tu)} ₽</span><button class="bt" data-k="${i}" style="min-height:34px" ${k.ne ? 'disabled' : ''} ${T(
+          k.n && k.n < n ? `Koupit ${mn(k.n, 'kus', 'kusy', 'kusů')}` : 'Koupit deset beden',
+          k.ne ? k.ne + '.' : k.n < n ? 'Víc tam nemají. I s dopravou.' : 'I s dopravou.',
+          k.n
+            ? [
+                ['kusů', k.n],
+                ['zaplatíš', cz(k.c) + ' ₽', k.ne ? -1 : 0],
+                ['tady by stálo', cz((tu / n) * k.n) + ' ₽', 0]
+              ]
+            : []
+        )}>${k.n ? `Koupit ${k.n < n ? k.n + '× ' : ''}${cz(k.c)}` : 'Nemají'}</button><button class="bt" data-p="${i}" style="min-height:34px" ${m < n ? 'disabled' : ''} ${T(
           'Prodat deset beden',
-          'Peníze přijdou, až to dojede.',
+          m < n && vse > m ? 'Zbytek máš zamčený, nebo si ho necháváš doma.' : 'Peníze přijdou, až to dojede.',
           [
             ['třeba', n],
-            ['máš', m]
+            [vse > m ? 'můžeš poslat' : 'máš', m, m < n ? -1 : 0]
           ]
         )}>Prodat ${cz(p)}</button></div>`;
       }).join('')}</div>
@@ -1120,11 +1131,13 @@ function dalkovyObchod(ui: Ui, host: HTMLElement, id: string, hotovo: () => void
     if (!b) return;
     if (b.dataset.ne !== undefined) return void (audio.sfx('close'), w.remove(), hotovo());
     const z = ZBOZI[+(b.dataset.k ?? b.dataset.p)!],
-      r = O.radiem(ui.G as any, id, z.i, z.ks * 10, b.dataset.k !== undefined);
+      koupe = b.dataset.k !== undefined,
+      co = O.nabidkaRadia(id, z.i, z.ks * 10, koupe),
+      r = O.radiem(ui.G as any, id, z.i, z.ks * 10, koupe);
     if (r !== 'ok') return ui.toast(r, 'radio', -1);
     audio.sfx('radio', { vol: 0.5 });
-    const kam = b.dataset.k !== undefined && domovMesto() !== odVlaku(S.city) ? `. ${misto(domovMesto())!.cs}, tvůj sklad` : '';
-    ui.toast(`Dorazí za ${dni(O.dnyRadio(id))}${kam}`, 'karavana', 1);
+    const kam = koupe && domovMesto() !== odVlaku(S.city) ? `. ${misto(domovMesto())!.cs}, tvůj sklad` : '';
+    ui.toast(`${koupe ? `${z.cs} ${co.n}×` : cz(co.c) + ' ₽'} dorazí za ${dni(O.dnyRadio(id))}${kam}`, 'karavana', 1);
     ui.G.save();
     kresli();
   });

@@ -47,7 +47,7 @@ export const SCHOP: Schop[] = [
     ['Dvere', 'Klepu jednou', 'door', 'Dveře vezmeš na jednu ránu. Je to slyšet.'],
     ['Paka', 'Citlivé páčidlo', 'crow', 'Jednou za vchod vypáčíš potichu.'],
     ['Zed', 'Bourák', 'brick', 'Probouráš příčku mezi pokoji.'],
-    ['Znovu', 'V ráži', 'bolt', 'Po každé výhře nad soupeřem hned další tah.'],
+    ['Znovu', 'V ráži', 'bolt', 'Kdo před tebou padne, vrátí ti až 4 akce. Jednou za kolo.'],
     ['Strach', 'Jdou z cesty', 'skull', 'Slabí se schovají, než vejdeš.'],
     ['Stroj', 'Kladivo na stroje', 'gears', 'Kulomet, auto i pancíř rozbiješ na jednu ránu.']
   ]),

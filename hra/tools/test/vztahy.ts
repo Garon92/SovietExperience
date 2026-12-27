@@ -77,7 +77,10 @@ const bylo: Record<string, number> = {},
 let svateb = 0,
   deti = 0,
   odeslo = 0;
-for (let seed = 1; seed <= 40; seed++) {
+// vzácné scény přijdou jen některým dvojicím: když ve čtyřiceti domech nějaká chybí, hledá se dál
+let domu = 0;
+for (let seed = 1; seed <= 40 || (seed <= 160 && SCENY.some(s => !bylo[s.id] && s.id !== 'stesk')); seed++) {
+  domu++;
   svet(seed, 4, 6);
   const N0 = VZ.vsichni().length;
   for (let d = 0; d < 60; d++) {
@@ -116,7 +119,7 @@ for (let seed = 1; seed <= 40; seed++) {
     for (let j = 0; j < i; j++) if (Math.hypot(P[i].x - P[j].x, P[i].y - P[j].y) < 60) chyba(`nástěnka ${seed}: fotky přes sebe`);
 }
 console.log('scény:', JSON.stringify(bylo));
-console.log('po 60 dnech:', JSON.stringify(konec), `svateb ${svateb}, dětí ${deti}, odešlo ${odeslo} z 400`);
+console.log('po 60 dnech:', JSON.stringify(konec), `svateb ${svateb}, dětí ${deti}, odešlo ${odeslo} z ${domu * 10}`);
 for (const s of SCENY) if (!bylo[s.id] && s.id !== 'stesk') chyba('nikdy nepřišlo: ' + s.id);
 if (!konec.pratele || !konec.spor || !konec.manzele) chyba('chybí nějaký druh vztahu');
 if (odeslo > 60) chyba('odchází moc lidí');

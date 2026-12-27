@@ -374,9 +374,9 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
                 : `<div class="ce">${C.map(
                     ([k, n]) =>
                       `<span class="${(x.dano[k] || 0) >= n ? '' : 'no'}" ${T(ITEMS[k].cs, '', [
-                        ['navezeno', `${x.dano[k] || 0} z ${n}`],
+                        ['navezeno', `${Math.min(n, x.dano[k] || 0)} z ${n}`],
                         ['po ruce', poRuce(k)]
-                      ])}>${im(k)}${x.dano[k] || 0}/${n}</span>`
+                      ])}>${im(k)}${Math.min(n, x.dano[k] || 0)}/${n}</span>`
                   ).join(
                     ''
                   )}</div><button class="bt g" data-w="${S.moc.st.indexOf(x)}" ${tu && C.some(([k, n]) => (x.dano[k] || 0) < n && poRuce(k) > 0) ? '' : 'disabled'} ${T('Navézt', tu ? 'Vezme, co je ve skladu, v batohu a v autech.' : `Musíš být ve městě ${misto(x.m)!.cs}.`)}>Navézt</button>`
@@ -405,6 +405,8 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
   const tab = (id: Zal, i: string, cs: string, n = 0) =>
     `<button class="tb ${z === id ? 'on' : ''}" data-z="${id}">${ic(i)}${cs}${n ? `<b>${n}</b>` : ''}</button>`;
   const kresli = () => {
+    // sleva mohla mezitím doplatit rozestavěnou fázi
+    if (M.rozbehniStavby()) audio.sfx('build');
     const sc = e.querySelector('.mct')?.scrollTop || 0;
     e.innerHTML = `<div class="mch">${tab('mesto', 'bulb', 'Město', M.zijeProblem().length)}${tab('svaz', 'map', 'Svaz', M.petiletkaJde() && !S.moc.p5 ? 1 : 0)}${tab('stavby', 'jerab', 'Stavby')}${tab('frakce', 'hand', 'Frakce', FRAKCE.filter(f => !M.maKlid(f.id) && S.moc.zad[f.id] && M.stavZadosti(f.id).jde).length)}<div class="ho" ${T(
       M.hodnost(),
