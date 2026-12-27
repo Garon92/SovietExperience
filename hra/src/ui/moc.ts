@@ -1,5 +1,5 @@
 // Okno Moc: město a jeho čísla, celý Svaz s pětiletkou, velké stavby a frakce.
-import { ks } from '../core/rod';
+import { doDni, ks } from '../core/rod';
 import type { Ui } from './ui';
 import { naVlaku } from '../game/souprava';
 import { S, dayN, it, has, clamp, prizen, sviti, pan } from '../core/state';
@@ -30,7 +30,7 @@ export const MOCCSS = `
 .mct{flex:1;min-height:0;display:grid;gap:12px;overflow-y:auto;scrollbar-width:thin}.mct.mes{grid-template-columns:minmax(0,1.22fr) minmax(0,1fr)}.mct .dk,.mct .pp{border-radius:4px;padding:14px 16px;min-width:0}
 .mcl{display:flex;flex-direction:column;gap:12px;min-width:0}.mcn{display:flex;align-items:center;gap:12px}.mcn h2{font-size:27px;color:var(--t1)}.mcn .lm{font-size:33px;color:var(--t2)}.mcn .lm.on{color:var(--zar2);filter:drop-shadow(0 0 9px #ffb93a)}.mcn em{font:normal 16px 'PT Mono';color:#b3a67f}.mcn .ot{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-height:108px;overflow-y:auto;scrollbar-width:thin}
 .mcm{min-height:32px;padding:0 10px;border-radius:3px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font:16px 'PT Sans Narrow';font-weight:700;display:flex;gap:6px;align-items:center}.mcm.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.mcm svg{font-size:18px;color:var(--zle)}.mcm.lit svg{color:var(--zar2)}
-.mc5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}.mc5>div{position:relative;padding:8px 9px 10px;border-radius:4px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2)}.mc5 .h{display:flex;align-items:center;gap:5px;font:15px 'Russo One';color:var(--t2)}.mc5 .h svg{font-size:21px;color:var(--b)}.mc5 .h b{margin-left:auto;font:400 25px 'Russo One';color:var(--t0)}.mc5 .st{height:9px;margin-top:8px;border-radius:2px;background:var(--p0);position:relative}.mc5 .st i{position:absolute;inset:0 auto 0 0;border-radius:2px;background:var(--b)}.mc5 .st u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000a}.mc5 .sm{position:absolute;right:10px;bottom:20px;font:13px 'Russo One'}
+.mc5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}.mc5>div{position:relative;padding:8px 9px 10px;border-radius:4px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2)}.mc5 .h{display:flex;align-items:center;gap:5px;font:15px 'Russo One';color:var(--t2)}.mc5 .h svg{font-size:21px;color:var(--b)}.mc5 .h b{margin-left:auto;font:400 25px 'Russo One';color:var(--t0)}.mc5 .st{height:9px;margin:8px 16px 0 0;border-radius:2px;background:var(--p0);position:relative}.mc5 .st i{position:absolute;inset:0 auto 0 0;border-radius:2px;background:var(--b)}.mc5 .st u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000a}.mc5 .sm{position:absolute;right:8px;bottom:6px;line-height:1;font:13px 'Russo One'}
 .mcs{display:grid;gap:7px}.mcr{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;min-height:50px;padding:5px 12px;border-radius:4px;background:#0000002a;box-shadow:inset 0 0 0 1px #ffffff12}.mcr>svg{font-size:29px;color:var(--t2)}.mcr.ok>svg{color:var(--dobre)}.mcr b{font:400 18px 'Russo One';color:var(--t1)}.mcr small{display:block;font:15px 'PT Mono';color:#b3a67f;margin-top:1px}.mcr .bt{min-height:38px;padding:0 15px;font-size:16px}.mcr .li{height:9px;border-radius:2px;background:var(--p0);margin-top:5px;overflow:hidden}.mcr .li i{display:block;height:100%;background:#7fd0ff}
 .mcz{min-height:62px;font-size:24px!important;display:flex;align-items:center;justify-content:center;gap:14px}.mcz svg{font-size:34px}.mcz.jde{animation:mcp 1.6s ease-in-out infinite}@keyframes mcp{50%{box-shadow:0 0 34px #ffc34d,inset 0 0 0 2px var(--l1)}}
 .mcy{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.mcy button{display:grid;grid-template-columns:32px 1fr;gap:1px 10px;align-items:center;align-content:center;text-align:left;padding:9px 11px;border-radius:4px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);min-height:98px}.mcy button svg{grid-row:1/4;font-size:31px;color:#b9a666}.mcy button em{font:normal 700 14px/1.05 'PT Sans Narrow';color:var(--zle)}.mcy button b{font:400 17px 'Russo One'}.mcy button small{font:14px 'PT Sans Narrow';font-weight:700;color:var(--dobre);line-height:1.05}.mcy .on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.mcy .on svg{color:var(--zar2)}
@@ -157,7 +157,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
         st.ma >= st.chce,
         'bolt',
         st.ma >= st.chce ? 'Proudu je dost' : `Kraji chybí ${Math.ceil(st.chce - st.ma)} kW`,
-        `<small>města berou ${st.chce} z ${Math.round(st.ma)} kW</small><div class="li"><i style="width:${clamp((st.chce / Math.max(1, st.ma)) * 100, 0, 100)}%${st.chce > st.ma ? ';background:#e0563a' : ''}"></i></div>`,
+        `<small>města chtějí ${st.chce} kW, kraj dá ${Math.round(st.ma)}</small><div class="li"><i style="width:${clamp((st.chce / Math.max(1, st.ma)) * 100, 0, 100)}%${st.chce > st.ma ? ';background:#e0563a' : ''}"></i></div>`,
         '',
         T(
           'Síť kraje',
@@ -207,12 +207,12 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
     if (p.jak)
       return `<div class="pp mcq" style="flex:1"><div class="to">${ic(D.ic)}<div><h3>${D.cs}</h3><p>${p.jak === 'sila' ? D.sila[3] : p.jak === 'obchod' ? D.obchod[2] : D.tech[4]}</p></div></div><div class="mvy">${ic('check')}Vyřešeno</div><div class="mra">${rady(tu, 4)}</div></div>`;
     const R = M.reseni(p),
-      zb = p.do - dayN() + 1,
+      zb = Math.max(0, p.do - dayN()),
       t = R.tech,
       nej = t.dov,
       cis5 = CISLA.find(x => x.id === D.co)!,
       jeste = rady(tu, 3);
-    return `<div class="pp mcq" style="flex:1"><div class="to">${ic(D.ic)}<div><h3>${D.cs}</h3><p>${D.t}</p></div><div class="dn" ${T('Kolik zbývá', 'Pak se to vyřeší samo. Špatně.')}><b>${zb}</b>${zb === 1 ? 'den' : zb < 5 ? 'dny' : 'dní'}</div></div>
+    return `<div class="pp mcq" style="flex:1"><div class="to">${ic(D.ic)}<div><h3>${D.cs}</h3><p>${D.t}</p></div><div class="dn" ${T('Kolik zbývá', 'Pak se to vyřeší samo. Špatně.')}>${zb ? `<b>${zb}</b>${zb === 1 ? 'den' : zb < 5 ? 'dny' : 'dní'}` : '<b>dnes</b>'}</div></div>
     <div class="mopt">${ic(cis5.ic)}Dokud to trvá: ${cis5.cs.toLowerCase()} ${D.co === 'strach' ? '+' : '−'}22</div>
     <div class="mcc"><button data-r="sila" ${R.sila.ne ? 'data-off="1"' : ''} ${T(R.sila.cs, 'Cesta silou. Potěší armádu.', [['čeká tam', `${R.sila.n}×`, -1]], R.sila.ne)}>${ic('swords')}<b>${R.sila.cs}</b><span class="ce">${R.sila.n === 1 ? 'jeden soupeř' : R.sila.n + (R.sila.n < 5 ? ' soupeři' : ' soupeřů')}</span></button>
     <button data-r="obchod" ${R.obchod.ne ? 'data-off="1"' : ''} ${T(
@@ -226,7 +226,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
   const jine = (m0: string) => {
     const L = M.zijeProblem().filter(p => p.m !== m0);
     return L.length
-      ? `<div class="dk"><div class="mcs">${L.map(p => `<div class="mcr" style="cursor:pointer" data-m="${p.m}">${ic(PROBL[p.id].ic)}<div><b>${MESTO[p.m].cs}</b><small>${PROBL[p.id].cs}</small></div><small>${dni(p.do - dayN() + 1)}</small></div>`).join('')}</div></div>`
+      ? `<div class="dk"><div class="mcs">${L.map(p => `<div class="mcr" style="cursor:pointer" data-m="${p.m}">${ic(PROBL[p.id].ic)}<div><b>${MESTO[p.m].cs}</b><small>${PROBL[p.id].cs}</small></div><small>${doDni(p.do - dayN())}</small></div>`).join('')}</div></div>`
       : '';
   };
   // ——— Svaz ———
@@ -392,13 +392,13 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
         k = prizen(F.id),
         z = M.maKlid(F.id) ? null : M.zadost(F.id),
         st = z && M.stavZadosti(F.id),
-        zb = z ? z.do - dayN() + 1 : 0,
+        zb = z ? z.do - dayN() : 0,
         kl = M.maKlid(F.id) ? S.moc.zad[F.id].do - dayN() + 1 : 0;
       return `<div class="dk mce" style="--b:${F.bar}"><div class="to">${por(TVAR[F.id])}<div><h3>${ic(F.ic)}${F.cs}</h3><small>chtějí ${F.chce}</small><small ${T('Soupeři', 'Co pomůže jedněm, vadí druhým.')}>nemají rádi: ${FR[F.proti].cs.toLowerCase()}</small></div><b ${T('Přízeň', 'Roste skutky a dary.', [['soupeří s', FR[F.proti].cs, -1]], 'Když pomůžeš jedněm, druhým to vadí.')}>${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}</b></div>
       <div class="ba"><i style="${n >= 0 ? `left:50%;width:${n / 2}%` : `right:50%;width:${-n / 2}%`}"></i><u></u>${F.da.map(([i, t], j) => `<span class="${j < k ? 'on' : ''}" style="left:${50 + STUPNE_F[j] / 2}%" ${T(t[0].toUpperCase() + t.slice(1), j < k ? 'Už platí.' : `Od přízně ${STUPNE_F[j]}.`)}>${ic(i)}</span>`).join('')}</div>
       ${
         z
-          ? `<div class="za">${z.i ? im(z.i) : ic(F.ic)}<div><b>${z.i ? `${it(z.i).cs} ${z.n}×` : F.skutek[z.s!][2]}</b><small>${st!.ma} z ${z.n}, ${dni(zb)}</small></div><button class="bt ${st!.jde ? 'g' : ''}" data-f="${F.id}" ${st!.jde ? '' : 'disabled'} ${T(z.i ? 'Dát' : 'Nahlásit splnění', (st!.jde ? '' : z.i ? `Po ruce máš ${st!.ma} z ${z.n}. ` : `Zatím ${st!.ma} z ${z.n}. `) + 'Přízeň +11, soupeřům −4.')}>${z.i ? 'Dát' : 'Nahlásit'}</button></div>`
+          ? `<div class="za">${z.i ? im(z.i) : ic(F.ic)}<div><b>${z.i ? `${it(z.i).cs} ${z.n}×` : F.skutek[z.s!][2]}</b><small>${st!.ma} z ${z.n}, ${doDni(zb)}</small></div><button class="bt ${st!.jde ? 'g' : ''}" data-f="${F.id}" ${st!.jde ? '' : 'disabled'} ${T(z.i ? 'Dát' : 'Nahlásit splnění', (st!.jde ? '' : z.i ? `Po ruce máš ${st!.ma} z ${z.n}. ` : `Zatím ${st!.ma} z ${z.n}. `) + 'Přízeň +11, soupeřům −4.')}>${z.i ? 'Dát' : 'Nahlásit'}</button></div>`
           : `<div class="za" style="opacity:.7">${ic('check')}<div><b>Jsou spokojení</b><small>další prosba za ${dni(kl)}</small></div></div>`
       }</div>`;
     }).join('')}</div>`;

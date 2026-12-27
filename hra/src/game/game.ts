@@ -1644,7 +1644,8 @@ export class Game {
   /** Po schodech až ven. Z vlastního domu rovnou, v cizím patro po patře. */
   ven(run = false) {
     const F = this.floor;
-    if (!F || this.lock || this.mode !== 'volno' || F.f < 0) return;
+    if (!F || this.lock || this.mode !== 'volno') return;
+    if (F.f < 0) return F.up ? this.naPatro(0, run, () => this.ven(run)) : void this.ui.toast('Nejdřív najdi cestu nahoru', 'up', -1);
     if (F.f === 0) return void (F.exit && this.act(F.exit[1] || F.exit[0], false, () => this.exit(), run));
     if (F.down && this.mujVchod()) return void this.act(F.down.at, false, () => this.exit(), run);
     this.naPatro(0, run, () => this.ven(run));

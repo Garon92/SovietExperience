@@ -150,9 +150,10 @@ export function zvenku(G: Hra, jdi: () => void) {
   if (!G.floor) return jdi();
   const F = G.floor,
     b = cityS().base;
-  if (F.f < 0) return G.ui.toast('Nejdřív vyjdi ven', 'exit', -1);
+  // ze sklepa i ze štoly se vyjde po schodech, z metra vede cesta jinudy
+  if (F.f < 0 && (!F.up || F.b.stanic != null)) return G.ui.toast('Nejdřív vyjdi ven', 'exit', -1);
   // s nepřítelem na dohled se nezmizí rovnou: musí se dojít až ke dveřím
-  if (!G.hrozi() && ((F.b.id === b.b && F.sec === b.sec) || !F.f)) G.exit();
+  if (!G.hrozi() && F.f >= 0 && ((F.b.id === b.b && F.sec === b.sec) || !F.f)) G.exit();
   else G.ven(true);
   az(G, () => !G.floor, jdi);
 }

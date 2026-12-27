@@ -17,7 +17,7 @@ import { DOV } from '../data/postava';
 import { TAH } from '../data/vagony';
 import { nejdeNastoupit, vagTah } from '../game/souprava';
 import { hotovoSt, jeStroj, slotyPro } from '../game/tuning';
-import { korbaU, rychlU, stupen, teploU } from '../data/tuning';
+import { rychlU, stupen, teploU } from '../data/tuning';
 import { nastup } from '../game/jizda-vlaku';
 import { vagony } from './vlak';
 const cz = (v: number) => O.cz(v);
@@ -62,16 +62,17 @@ export function garaz(ui: Ui, kdo?: string) {
     O.autaTu()
       .filter(x => AUT[x.t].kudy === 'silnice' && x.t !== 'kolo' && !naSkluz(x.t))
       .sort((x, y) => AUT[y.t].bedny - AUT[x.t].bedny);
-  const uveze = (t: string, up: string[]) => AUT[t].bedny * korbaU(up),
+  // vlastní auto i s tím, co má za sebou zapřažené
+  const uveze = (t: string, up: string[], id: string) => O.kapacita(S.auta?.find(a => a.id === id && a.t === t) || ({ t, up } as any)),
     kmDen = (t: string, up: string[]) => Math.round(AUT[t].km * rychlU(up)),
-    rada = (t: string, up: string[], st: number) =>
-      `<div class="rd"><span>${ic('crate')}${O.beden(uveze(t, up))}</span><span>${ic('map')}${kmDen(t, up)} km</span><span>${ic('wrench')}${Math.round(st)} %</span></div>`;
+    rada = (t: string, up: string[], st: number, id: string) =>
+      `<div class="rd"><span>${ic('crate')}${O.beden(uveze(t, up, id))}</span><span>${ic('map')}${kmDen(t, up)} km</span><span>${ic('wrench')}${Math.round(st)} %</span></div>`;
   const karta = (id: string, t: string, st: number, up: string[], vrak: boolean, cena: string, m = false, jm = AUT[t].cs, obr = autoIm(t, vrak)) =>
-    `<button class="akr ${vyb === id ? 'on' : ''}" data-id="${id}"><div class="aft">${obr}</div>${cena ? `<span class="ce ${m ? 'm' : ''}">${cena}</span>` : ''}<b>${jm}</b>${rada(t, up, st)}<i class="sv" style="width:${clamp(st, 2, 100)}%;background:${st > 60 ? '#7f9a34' : st > 30 ? '#c69a34' : '#b8442c'}"></i></button>`;
+    `<button class="akr ${vyb === id ? 'on' : ''}" data-id="${id}"><div class="aft">${obr}</div>${cena ? `<span class="ce ${m ? 'm' : ''}">${cena}</span>` : ''}<b>${jm}</b>${rada(t, up, st, id)}<i class="sv" style="width:${clamp(st, 2, 100)}%;background:${st > 60 ? '#7f9a34' : st > 30 ? '#c69a34' : '#b8442c'}"></i></button>`;
   const fakta = (t: string, st: number, up: string[], extra: [string, string, string, string, string?][] = []) => {
     const A = AUT[t],
       F: [string, string, string, string, string?][] = [
-        ['crate', 'uveze', O.beden(uveze(t, up)), 'Bedna je patnáct uhlí, deset ryb nebo pět lékárniček.'],
+        ['crate', 'uveze', O.beden(uveze(t, up, vyb)), 'Bedna je patnáct uhlí, deset ryb nebo pět lékárniček.'],
         [
           'map',
           'za den',

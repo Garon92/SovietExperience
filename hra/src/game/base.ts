@@ -39,7 +39,7 @@ import { denDvoru } from './dvory';
 import { denKrajove, ukolVraku } from './krajove';
 import { denNormy } from './norma';
 import { denTras } from './trasy';
-import { denPraci } from './cestuj';
+import { denPraci, shrn } from './cestuj';
 import { vyber, povest } from './rezie';
 import { vUkolech, diky } from './ukoly';
 import { snezEsus } from './hrnec';
@@ -1580,7 +1580,8 @@ export class Hra extends Dvur {
     N.push(...this.vzkazy.splice(0));
     c.day = dayN();
     if (N.length) c.news = N;
-    this.cekaRano = [...(this.cekaRano || []), ...N].slice(-12);
+    // včerejší noviny nikdo nečetl: co je v obou, se sečte
+    this.cekaRano = (this.cekaRano?.length ? shrn([...this.cekaRano, ...N], 1) : N).slice(-12);
   }
   /** Co se stalo přes noc: řekne se to až ráno, ne minutu po půlnoci. */ private cekaRano: string[] | null = null;
   /** @param vstal právě se probudil: zprávy nečekají na šestou */

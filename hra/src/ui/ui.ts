@@ -692,10 +692,10 @@ export class Ui extends Panels implements UI {
     if (!S.moc) return '';
     const p = zijeProblem().sort((a, b) => a.do - b.do)[0],
       q = postupPlanu(),
-      dn = p ? p.do - dayN() + 1 : 0;
+      dn = p ? Math.max(0, p.do - dayN()) : 0;
     return (
       (p
-        ? `<div class="gl gm" data-a="moc" data-tip="${MESTO[p.m].cs}|${PROBL[p.id].cs}. Vyřeš to v okně Moc.|zbývá=${dn} ${dn === 1 ? 'den' : dn < 5 ? 'dny' : 'dní'}=-1|${zijeProblem().length > 1 ? 'Podobných je víc.' : ''}">${ic(PROBL[p.id].ic)}<span>${PROBL[p.id].cs}</span><b>${dn} d</b></div>`
+        ? `<div class="gl gm" data-a="moc" data-tip="${MESTO[p.m].cs}|${PROBL[p.id].cs}. Vyřeš to v okně Moc.|zbývá=${dn ? `${dn} ${dn === 1 ? 'den' : dn < 5 ? 'dny' : 'dní'}` : 'jen dnes'}=-1|${zijeProblem().length > 1 ? 'Podobných je víc.' : ''}">${ic(PROBL[p.id].ic)}<span>${PROBL[p.id].cs}</span><b>${dn ? dn + ' d' : 'dnes'}</b></div>`
         : '') +
       (q
         ? `<div class="gl gm zl" data-a="moc" data-tip="Pětiletka: ${q.P.cs}|${q.P.cil.replace('{n}', String(q.n))}.|hotovo=${q.ma} z ${q.n}">${ic(q.P.ic)}<span>${q.P.cs}</span><b>${q.ma}/${q.n}</b></div>`
@@ -1020,7 +1020,7 @@ export class Ui extends Panels implements UI {
       // k sobě domů jedním klikem z kteréhokoliv patra
       const zb = G.c.base,
         sch = F.f < zb.floor ? F.up : F.down;
-      if (sch && F.b.id === zb.b && F.sec === zb.sec && F.f >= 0 && F.f !== zb.floor) {
+      if (sch && F.b.id === zb.b && F.sec === zb.sec && F.f !== zb.floor) {
         const t = sch.tiles[0] || sch.at;
         o.push({
           k: 'domu',

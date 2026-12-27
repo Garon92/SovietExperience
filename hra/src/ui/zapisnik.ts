@@ -399,7 +399,8 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
             o ? ic(o.ic) + veta(o.cs, c.f).replace('{jm2}', c.os![3]) : ic(PAMIC[p[0]] || 'note') + veta(PAMCS[p[0]] || '', c.f)
           }</small></div></div>`;
         })
-        .join('') || '<p class="mono" style="padding:30px 0;color:var(--t2)">Zatím nikdo. Promluv s někým.</p>'
+        .join('') ||
+      `<p class="mono" style="padding:30px 0;color:var(--t2);grid-column:1/-1">${S.parta.length ? 'Zatím nikdo další. Tvoje parta je v okně Domov.' : 'Zatím nikdo. Promluv s někým.'}</p>`
     }</div></div>`;
   };
   /** Koho už hráč porazil, kolikrát, a kam ho to bolí; na to se přijde po osmém. */
@@ -414,7 +415,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
           sl = SLABINA[f.id] || f.slab,
           l = (f.loot || []).slice(0, 4).filter(x => znam.has(x[0]));
         return `<div>${por(porFoe(f), true)}<div><b>${f.cs}</b><small>${n}×${f.hp ? ` · zdraví ${f.hp}` : ''}</small><small>${!sl ? 'bez slabiny' : n >= 8 ? 'slabina: ' + (KAM[sl] || sl) : `slabinu poznáš ${n === 7 ? 'po dalším' : `po ${8 - n} dalších`}`}</small>${l.length ? `<span>${l.map(x => `<i ${T(ITEMS[x[0]].cs)}>${im(x[0])}</i>`).join('')}</span>` : ''}</div></div>`;
-      }).join('') || '<p class="mono" style="padding:30px 0;color:var(--t2)">Zatím nikdo.</p>'
+      }).join('') || '<p class="mono" style="padding:30px 0;color:var(--t2);grid-column:1/-1">Zatím nikdo.</p>'
     }</div></div>`;
   };
   const cisla = () => {

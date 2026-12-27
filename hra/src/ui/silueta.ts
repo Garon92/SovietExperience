@@ -7,6 +7,7 @@ import { bytyPatra, jeDum, obytny } from '../world/domy';
 import { bydli, opraveny, svetloOkna } from '../game/obyvatele';
 import { krokU } from '../game/uvod';
 import { patraTed, rozestavene } from '../game/pristav';
+import { obloha } from '../game/nebe';
 import { T } from './rozhovor';
 /** Okno, mezera mezi okny, patro. */
 const OW = 5,
@@ -130,7 +131,8 @@ export function silueta(G: Hra): string {
     W = Math.max(Math.max(...R.map(sirka)) + 120, H * 4.1),
     zem = H - 12;
   let o = '';
-  for (let i = 0; i < 22; i++)
+  // ve dne je nad domy jen šedá obloha
+  for (let i = 0; i < 22 && obloha() === 'moon'; i++)
     o += `<circle cx="${r.f(4, W - 4).toFixed(1)}" cy="${r.f(3, H * 0.5).toFixed(1)}" r="${r.f(0.4, 0.9).toFixed(2)}" fill="#cfe0ff" opacity="${r.f(0.12, 0.4).toFixed(2)}"/>`;
   for (let i = R.length - 1; i >= 0; i--) {
     const V = R[i],
@@ -197,10 +199,12 @@ export function silueta(G: Hra): string {
     }
   return `<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" preserveAspectRatio="xMidYMax meet"><defs><radialGradient id="silz"><stop offset="0" stop-color="#ffc774" stop-opacity=".6"/><stop offset="1" stop-color="#ffb454" stop-opacity="0"/></radialGradient></defs>${o}<path d="${les}" fill="#0c100e"/></svg>`;
 }
+/** Jaká je teď nad domy obloha: noc, šero, den. */
+export const oblohaS = () => ({ sun: 'den', sero: 'ser' })[obloha()] || '';
 /** Dá se na něj dívat, jen když je na co: bez bytu a bez města nic. */
 export const maSiluetu = (G: Hra) => !!S && G.c.base.b >= 0 && !!G.city.blds[G.c.base.b];
 export const SILCSS = `
-.sil{grid-column:1/-1;height:clamp(110px,calc(var(--vh)*90 - 470px),340px);border-radius:4px;overflow:hidden;background:linear-gradient(#0a0e15,#10141b 62%,#1a1a1c);box-shadow:inset 0 0 0 1px var(--l1),inset 0 0 60px #000a;display:block;width:100%}.sil[data-t]{cursor:pointer}.gd+.sil{margin-top:12px}
+.sil{grid-column:1/-1;height:clamp(110px,calc(var(--vh)*90 - 510px),290px);border-radius:4px;overflow:hidden;background:linear-gradient(#0a0e15,#10141b 62%,#1a1a1c);box-shadow:inset 0 0 0 1px var(--l1),inset 0 0 60px #000a;display:block;width:100%}.sil.den{background:linear-gradient(#333c46,#4b5259 62%,#57544e)}.sil.ser{background:linear-gradient(#141b29,#2c2a35 58%,#5a3b2c)}.sil[data-t]{cursor:pointer}.gd+.sil{margin-top:12px}
 .sil svg{width:100%;height:100%;display:block}.sil g>g:hover path{fill:#2b2620}
 .sio{filter:drop-shadow(0 0 2.6px #ffb454aa)}.sik{fill:none;stroke:#cfc6ae;stroke-width:2.6;stroke-linecap:round;opacity:.2;stroke-dasharray:22 14;animation:sik 7s linear infinite}@keyframes sik{to{stroke-dashoffset:-72}}
 @media(prefers-reduced-motion:reduce){.sik{animation:none}}

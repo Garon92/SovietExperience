@@ -1,5 +1,5 @@
 // Okno Domov: kolik lidí tu žije, kolik by jich mohlo a co jediné chybí. A domy: kde už se dá bydlet a co chtějí ostatní.
-import { maSiluetu, silueta } from './silueta';
+import { maSiluetu, oblohaS, silueta } from './silueta';
 import type { Ui } from './ui';
 import type { Hra } from '../game/base';
 import { S, cityS, dayN } from '../core/state';
@@ -142,7 +142,7 @@ export function lideDoma(ui: Ui, host: HTMLElement) {
   ).join('')}</div><div class="obh"><h4>Na co se lidé vrhnou nejdřív</h4><div class="obm">${SMERY.map(
     s =>
       `<button data-sm="${s.id}" class="${c.hlavne === s.id ? 'on' : ''}" ${n ? '' : 'disabled'} ${T(s.cs, s.t, n ? [['dělá to lidí', String(Math.round(P[s.id] * 10) / 10).replace('.', ',')]] : [], n ? (c.hlavne === s.id ? 'Dalším kliknutím si práci rozdělí rovným dílem.' : undefined) : 'Až tu někdo bude bydlet.')}>${ic(s.ic)}<b>${s.cs}</b><small>${String(Math.round(P[s.id] * 10) / 10).replace('.', ',')}</small></button>`
-  ).join('')}</div></div>${maSiluetu(G) ? `<div class="sil" data-t="domy">${silueta(G)}</div>` : ''}</div>`;
+  ).join('')}</div></div>${maSiluetu(G) ? `<div class="sil ${oblohaS()}" data-t="domy">${silueta(G)}</div>` : ''}</div>`;
   host.onclick = ev => {
     const q = (s: string) => (ev.target as HTMLElement).closest(s) as HTMLButtonElement | null,
       x = q('[data-sm]');
@@ -263,7 +263,7 @@ export function osadaTab(ui: Ui, host: HTMLElement) {
   host.innerHTML = o
     ? `<div class="gd"><div class="cd pp"><h3>${ic('stan')}Osada</h3><p>Vede ji ${o.kdo}. Dvůr hlídá, opravuje a co se nevejde do skladu, prodá.</p>${
         V.length ? `<p class="kdes">${ic('gears')}${V.map(([i]) => ITEMS[i].cs.toLowerCase()).join(', ')}</p>` : ''
-      }${c.lidi ? `<p class="kdes">${ic('people')}${mn(c.lidi, 'člověk', 'lidé', 'lidí')}</p>` : ''}</div></div>${maSiluetu(ui.G) ? `<div class="sil">${silueta(ui.G)}</div>` : ''}`
+      }${c.lidi ? `<p class="kdes">${ic('people')}${mn(c.lidi, 'člověk', 'lidé', 'lidí')}</p>` : ''}</div></div>${maSiluetu(ui.G) ? `<div class="sil ${oblohaS()}">${silueta(ui.G)}</div>` : ''}`
     : prazdno('stan', 'Tady nic nemáš', 'Zabydli prázdný byt a bude z toho osada.');
 }
 export const OBYCSS = `

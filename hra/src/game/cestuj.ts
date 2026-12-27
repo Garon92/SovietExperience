@@ -115,7 +115,7 @@ export function shrn(V: string[], n: number): string[] {
     N: string[] = [];
   for (const x of V) {
     const m = /^(Trasy|Daně z měst): (.+?)\s?₽/.exec(x),
-      o = /^(Doma vyrobili): (.+)$/.exec(x),
+      o = /^(Doma vyrobili(?: za \d+ \S+)?: )?(\+\d+ .+)$/.exec(x),
       l = /^(Doma (?:přibylo|ubylo) lidí): (\d+)$/.exec(x);
     if (l) P[l[1]] = (P[l[1]] || 0) + +l[2];
     else if (m) P[m[1]] = (P[m[1]] || 0) + (parseFloat(m[2].replace(/\s/g, '').replace('−', '-').replace('+', '').replace(',', '.')) || 0);

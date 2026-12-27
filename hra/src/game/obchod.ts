@@ -228,9 +228,9 @@ export const autaTu = (mesto = S.city): Auto[] => ((S.auta || []) as Auto[]).fil
 export const bednyVag = (a: Auto) => (a.vag || []).reduce((n, v) => n + (VAG[v]?.bedny || 0), 0);
 export const kapacita = (a: Auto) => (AUT[a.t].bedny * korbaU(a.up) + bednyVag(a)) * korbaV(AUT[a.t].kudy);
 export const naplneno = (L: St[]) => L.reduce((a, s) => a + objem(s.i) * s.n, 0);
-/** Počet beden slovy: 9 beden, 1 bedna, 4,5 bedny. */
+/** Počet beden slovy: 9 beden, 1 bedna, 4,5 bedny; u velkých nákladů bez desetin. */
 export const beden = (v: number) => {
-  const n = Math.round(v * 10) / 10;
+  const n = v < 20 ? Math.round(v * 10) / 10 : Math.round(v);
   return n % 1 ? String(n).replace('.', ',') + ' bedny' : mn(n, 'bedna', 'bedny', 'beden');
 };
 export const autoJm = (a: Auto) => a.jm || AUT[a.t].cs;
