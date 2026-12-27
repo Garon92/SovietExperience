@@ -275,6 +275,8 @@ export interface City {
   tokV?: number;
   /** co za minutu opravdu vyrobí, i když si to dvůr hned zase vezme */ tokM?: Record<string, number>;
   /** za jakých okolností to platí: období, co ve skladu došlo a čeho je po strop; bez toho se přeměří */ tokK?: string;
+  /** na co při tom něco čekalo a ve skladu to nebylo: jakmile to přibude, přeměří se */ tokC?: string[];
+  /** průměr za celý den, když se přes den střídá, co jede */ tokD?: Record<string, number>;
   /** převzaté vchody, kde ještě hráč neřekl, co tam bude platit: klíč a co u toho kdo řekl */ prav?: [string, string][];
   /** čísla města 0 až 100 */ cis?: Record<Cislo, number>;
   /** co má hráč ve městě, když je jinde */ sklad?: St[];
@@ -454,7 +456,8 @@ export interface Cidlo {
   /** hoří ještě tolik sekund */ oh?: number;
   /** akumulátor: kolik má v sobě kW·s */ e?: number;
   /** mazlíček: jede třikrát rychleji */ obl?: 1;
-  /** na kolik várek ještě stačí hnojivo */ hn?: number;
+  /** na kolik várek ještě stačí hnojivo; hz = které, bez toho ledek */ hn?: number;
+  hz?: string;
   /** který výrobek dělá: pořadí receptů se výzkumem mění */ co?: string;
   /** moduly ve stroji a rozdělaný kus navíc */ mo?: string[];
   vb?: number;
@@ -620,7 +623,15 @@ export interface HlasyS {
 export interface TmaS {
   /** zhaslá města: od které noci, který pán, do které noci to nejdéle potrvá */ m: Record<
     string,
-    { n: number; k: string; zp: number; op?: 1; rek?: 1; /** kolik lidí odtamtud přečkává u hráče doma */ u?: number }
+    {
+      n: number;
+      k: string;
+      zp: number;
+      op?: 1;
+      rek?: 1;
+      /** kolik lidí odtamtud přečkává u hráče doma */ u?: number;
+      /** a ve kterém jeho městě kolik */ uk?: Record<string, number>;
+    }
   >;
   /** kdo je na řadě: město, noc, kdy to přijde, a pán, který za tím je */ hr?: { m: string; n: number; k: string; rek?: 1; hl?: 1 };
   /** před touhle nocí se nic nového nezačne */ od: number;
@@ -913,6 +924,8 @@ export interface JizdaV {
   /** co se cestou stane: podíl cesty a druh */ ud: [number, string][];
   /** cestující: kolik jich je a kolik v cíli zaplatí */ cest?: [number, number];
   /** kolik paliva cesta spálila: [čím, kolik] */ pal?: [string, number];
+  /** kilometry a opotřebení se připíšou až v cíli, podle toho, kam vlak opravdu dojel */ vc?: 1;
+  /** kolik kilometrů k témuž cíli ujel před zastávkou */ uz?: number;
   /** původní cesta, když hráč nechal zastavit u zastávky */ puv?: Omit<JizdaV, 'puv' | 'od' | 't0'>;
 }
 /** Vlak, ve kterém hráč zrovna je, visí mezi městy jen potichu: patří k vozidlu, ne na mapu, a ukládá se s ním. */
@@ -1337,7 +1350,7 @@ export const take = (L: St[], s: St, n = 1) => {
   return { ...s, n: m };
 };
 /** Pojmenovaná, upravená ani zamčená výbava se nikdy nespotřebuje jako obyčejná surovina. */
-export const svoje = (s: St) => !!s.jm || !!s.up?.length || (!!s.zam && !!ITEMS[s.i].slot);
+export const svoje = (s: St) => !!s.jm || !!s.up?.length || !!s.mt?.length || (!!s.zam && !!ITEMS[s.i].slot);
 /** Kolik kusů jde dát, prodat nebo zpracovat; bez pojmenovaných a upravených. */
 export const volne = (L: St[], i: string) => L.reduce((a, s) => a + (s.i === i && !svoje(s) ? s.n : 0), 0);
 const vzacna = (s: St) => !!s.jm && !ITEMS[s.i].slot && ITEMS[s.i].cat !== 'nastroj';
@@ -1404,6 +1417,8 @@ export const stejnyKus = (a: St, b: St) =>
       a.jm === b.jm &&
       (a.z || 0) === (b.z || 0) &&
       String(a.up || '') === String(b.up || '') &&
+      // díly z jiného materiálu vyměnil hráč v dílně: taková zbraň je jen jedna
+      String(a.mt || '') === String(b.mt || '') &&
       String(a.m || '') === String(b.m || '')));
 // ——— zámek a „nosit u sebe“ ———
 /** Výbava a pojmenované věci se zamykají po kusech, ostatní po druzích. */

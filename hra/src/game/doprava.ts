@@ -42,6 +42,7 @@ import { misto, jeMale, kMestu, DRUH, Male } from '../data/mista';
 import { domov } from './svet';
 import { AUT, AUTA, AutoD, VYL, VylD, naSkluz } from '../data/auta';
 import { poruchU, rychlU, stupen, usporaU } from '../data/tuning';
+import { nocNaCeste } from './nebe';
 import { jePancir, kolejeV, nocVlaku, palivoVl, rychlV, strojuNavic, teploV } from './sila-vlaku';
 import { cenaUprav, jeStroj, maFrezu } from './tuning';
 import { uklidZatar } from './zastavky';
@@ -265,6 +266,12 @@ export interface Cesta {
   /** jízdenka na osobní vlak */ jizdne?: number;
   /** vrak, který jede na laně */ vlek?: Auto;
   /** kolik lidí bude chybět, aby vlak z cíle zase odjel */ zpet?: number;
+  /** přepadnout ho může někdo jen v noci */ noc?: 1;
+}
+/** Co v cíli zaplatí cestující: ti, co ve vlaku jedou už od dřívějška, jinak ti, co teď nastoupí. Karta i jízda se ptají tady. */
+export function zaCestujici(c: Cesta): [number, number] | undefined {
+  const d = c.auto?.dal;
+  return d?.kam === c.kam && d.cest ? d.cest : c.cest?.rub ? [c.cest.n, c.cest.rub] : undefined;
 }
 export interface OpravaC {
   U: [string, string][];
@@ -512,10 +519,12 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
   nas([0.7, 1, 1.35][S.dif ?? 1], 'obtížnost');
   // auta kooperativy a jejích přátel nikdo nepřepadne
   const kryt = !!auto && prizen('koop') >= 4;
-  // obytné vagony lákají i na opravené trati, ale jen v noci
-  const vagony =
-    klid && auto?.vag?.length && !jePancir(d!.id) ? Math.round(clamp((5 + (km / 45) * nk * (1 - hlid * 0.6)) * nocVlaku(auto), 3, 34)) : 0;
+  // obytné vagony lákají i na opravené trati, ale jen v noci: kdo ji celou projede za světla, toho nikdo nečeká
+  const laka = klid && !!auto?.vag?.length && !jePancir(d!.id),
+    potme = laka && nocNaCeste(den) >= 0,
+    vagony = potme ? Math.round(clamp((5 + (km / 45) * nk * (1 - hlid * 0.6)) * nocVlaku(auto), 3, 34)) : 0;
   if (vagony) zneb.splice(0, 9, ['v noci na vagony', vagony + ' %'], ['opravená trať', 've dne nikdo']);
+  else if (laka) zneb.splice(0, 9, ['opravená trať', 'nikdo tu nepřepadá'], ['celá cesta za světla', 'vagony nikdo nečeká']);
   else if (klid) zneb.splice(0, 9, roz ? ['pancíř', 'nikdo si netroufne'] : ['opravená trať', 'nikdo tu nepřepadá']);
   else if (kryt) zneb.push(['Kooperativa', 'nikdo si netroufne']);
   const neb = kryt ? 0 : klid ? vagony : Math.max(1, sance()),
@@ -555,6 +564,7 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
     mraz,
     zima,
     neb,
+    noc: vagony ? 1 : undefined,
     por,
     led,
     rych,
@@ -747,13 +757,13 @@ export function zaplatCestu(G: Hra, c: Cesta) {
   S.warm = c.den < 0.4 ? clamp(S.warm - c.zima * 1.2, 4, 100) : t.warm;
   S.nrg = c.den < 0.4 ? clamp(S.nrg - c.den * (c.auto ? 25 : 70), 5, 100) : t.nrg;
   if (c.zima > 8 && R.ch(Math.min(0.75, (c.zima / 40) * nemocV()))) dejUc('nachlaz', 2880);
-  if (c.auto && !jeSpoj(c.auto)) odjezdi(c, S.city);
+  if (c.auto && !jeSpoj(c.auto)) odjezdi(c, S.city, (c.auto.dal?.kam === c.kam && c.auto.dal.km) || 0);
   else if (!c.auto && c.km > 40) cvic('riz', 8, 'pesky');
   stat('km', c.km);
   void G;
 }
-/** Opotřebení a co se řidič naučil. */
-export function odjezdi(c: Cesta, od: string) {
+/** Opotřebení a co se řidič naučil. `uz` = kolik kilometrů k témuž cíli už má za sebou: zastávka po cestě nic nepřidá ani neubere. */
+export function odjezdi(c: Pick<Cesta, 'auto' | 'kam' | 'km'>, od: string, uz = 0) {
   if (c.auto) {
     const w =
       (c.km / 100) *
@@ -762,7 +772,10 @@ export function odjezdi(c: Cesta, od: string) {
       (c.auto.t === 'kolo' ? 1.4 : AUT[c.auto.t].kudy === 'koleje' ? 0.6 : 1);
     c.auto.st = clamp(c.auto.st - w, 2, 100);
     // učí i dlouhá cesta, ale jednou jízdou se mistrem nestaneš
-    for (let k = 0; k < Math.min(6, 1 + c.km / 250); k++) cvic('riz', 25 + Math.min(60, c.km / 25), 'cesta' + dayN());
+    const lekci = (km: number) => (km > 0 ? Math.ceil(Math.min(6, 1 + km / 250)) : 0);
+    // po zastávce se učení navazuje: je to pořád táž cesta, ne nová
+    if (uz) S.cv['cesta' + dayN()] = [S.t, lekci(uz)];
+    for (let k = lekci(uz); k < lekci(uz + c.km); k++) cvic('riz', 25 + Math.min(60, (uz + c.km) / 25), 'cesta' + dayN());
     stat('kmAuto', c.km);
   }
 }

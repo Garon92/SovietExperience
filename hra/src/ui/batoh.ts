@@ -16,7 +16,7 @@ import { PERKS, MOD, Mod } from '../data/rules';
 import { POV, rodem, postavicka } from '../data/postava';
 import { jdePouzit, kolemVoda, kolikDa } from '../game/pouziti';
 import { AUT } from '../data/auta';
-import { autaTu, autoJm, kapacita, naplneno, nakladK, vejde, lehkeLetadlo, type Kam, hotove } from '../game/obchod';
+import { autaTu, autoJm, kapacita, naplneno, nakladK, nespaleno, vejde, lehkeLetadlo, type Kam, hotove } from '../game/obchod';
 import { vedle, srovnej } from '../game/veci';
 import { HROMADKA, uNohou, zapis } from '../game/odlozene';
 import { volby, pis } from './menu';
@@ -259,6 +259,19 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
           0,
           'Co máš doma|Odsud se dá jen podívat. Brát a dávat jde doma, nebo na dvoře u skladu. Stavění a stroje z toho berou i tak.'
         );
+      const vlak = kam === 'sklad' && S.vlak && S.auta?.find(x => x.nak === S.store);
+      if (vlak) {
+        // za jízdy si nespálené palivo drží místo: číslo sedí s tím, co se ještě vejde
+        const n = naplneno(l),
+          r = nespaleno(),
+          m = kapacita(vlak);
+        return pruh(
+          `${cs(n + r)} / ${cs(m)} beden · ${cena} ₽`,
+          (n + r) / m,
+          `Náklad vlaku|Jede s tebou.${r ? ' Palivo, které ještě neshořelo, si drží místo.' : ''}|naloženo=${cs(n)} beden;${r ? `palivo na cestu=${cs(r)} beden;` : ''}uveze=${cs(m)} beden`,
+          n + r > m + 0.01
+        );
+      }
       if (kam === 'sklad')
         return pruh(
           `${mn(l.length, 'druh', 'druhy', 'druhů')} · ${Math.round(kgOf(l)).toLocaleString('cs')} kg · ${cena} ₽`,
@@ -483,6 +496,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
   };
   /** Skladem je i náklad vlaku, ve kterém hráč jede, a ten má svůj strop. */
   const plno = () => ui.toast(kam === 'sklad' ? 'Vlak je plný' : lehkeLetadlo(autaTu().find(a => a.id === kam)) || 'Auto je plné', icK(kam!), -1);
+  /** Zamčenou věc nejde nechat ležet venku, ať se to zkusí kterýmkoli způsobem. Do skříně, skladu a auta ano. */
+  const drziZamek = (s: St) => kam === TADY && !skrin && jeZam(s) && (ui.toast('Je to zamčené', 'zamek', -1), true);
   const udelej = (a: string, s: St, odkud: Kde, n = s.n) => {
     if (odjelo()) return kresli();
     if (daleko(odkud) || (a === 'put' && kam === DOMA)) return void nedosahne();
@@ -512,6 +527,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
     } else if (a === 'put' || a === 'take') {
       const m = a === 'put' && kam && kam !== TADY ? Math.min(n, vejde(kam, s.i)) : n;
       if (a === 'put' && !kam) return;
+      if (a === 'put' && drziZamek(s)) return;
       if (m < 1) return plno();
       if (m < n) ui.toast(`Vešlo se jen ${m} z ${n}`, icK(kam), -1);
       const x = take(z, s, m);
@@ -633,7 +649,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
       const [s, k] = f,
         d: Kde = k === 'store' ? 'inv' : 'store';
       return n => {
-        if (odjelo() || !sada(k).includes(s)) return 0;
+        if (odjelo() || !sada(k).includes(s) || (d === 'store' && drziZamek(s))) return 0;
         const m = Math.min(n, s.n, d === 'store' && kam !== TADY ? vejde(kam!, s.i) : n);
         if (m < 1) return (plno(), 0);
         const x = take(sada(k), s, m);

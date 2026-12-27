@@ -184,6 +184,9 @@ const TECE = new Set<string>(['vydej', 'vyhybka', 'prekladiste']);
 const HNED = new Set<Stav>(['rozbity', 'porucha', 'vypnuto', 'vyber', 'zima']);
 export const kybl = (): Kybl => ({ t: 0, m: {}, u: {}, s: {}, v: 0, kw: 0, kn: 0, d: 0 });
 /** Co si stroj pamatuje jen za běhu. */
+/** Čím se hnojí, první je na řadě první, a na kolik várek jedna dávka stačí. */
+export const HNOJIVA = ['ledek', 'sira'];
+const HNOJ_VAREK = 6;
 /** Kolik kusů jedné věci se vejde do bedny u stroje. */
 export const BEDNA = 20;
 interface Rt {
@@ -1901,7 +1904,12 @@ export class Yard {
         m.p = 1e-6;
         // hnojivo ze skladu: na každou várku špetka, z ní je úroda skoro o polovinu větší
         if (k === 'pole' || k === 'sklenik') {
-          if ((m.hn || 0) <= 0 && (spend([S.store], 'ledek', 1) || spend([S.store], 'sira', 1))) m.hn = 6;
+          const h = (m.hn || 0) <= 0 && HNOJIVA.find(i => spend([S.store], i, 1));
+          if (h) {
+            m.hn = HNOJ_VAREK;
+            if (h === HNOJIVA[0]) delete m.hz;
+            else m.hz = h;
+          }
         }
       }
       const d = Math.min(zbyva, 1 - m.p);
@@ -1913,6 +1921,10 @@ export class Yard {
       let n = (k === 'pole' && this.env.obd === 3 ? R.n + 1 : R.n) + (kom ? 1 : 0);
       if ((m.hn || 0) > 0) {
         m.hn!--;
+        // dávka se počítá po várkách, ne naráz: jen tak je vidět, kolik jí za minutu opravdu ubývá
+        const h = m.hz || HNOJIVA[0];
+        this.pis('s', h, -1 / HNOJ_VAREK / kus(h));
+        this.pis('u', h, 1 / HNOJ_VAREK / kus(h));
         if (m.hn! % 2) n++;
       }
       if (m.mo) {

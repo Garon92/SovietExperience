@@ -7,7 +7,7 @@ import { S, City, dayN, stat, clamp, add, mk, it, um, has, kusy, zKrabic } from 
 import { R } from '../core/rng';
 import { misto, jeMale, kMestu, okoli, casti, jmenoCasti, Male, hlasMista } from '../data/mista';
 import { KRAJ } from '../data/kraje';
-import { Cesta, zaplatCestu, presunAuto, dopad, kmM, vrakyTu } from './doprava';
+import { Cesta, zaplatCestu, presunAuto, dopad, kmM, vrakyTu, zaCestujici } from './doprava';
 import { hotovyUsek, rekniDepo, klicTrati } from './koleje';
 import { poKoleji } from '../data/auta';
 import { denSvazu, zapisCeny, svaz, smena } from './obchod';
@@ -37,7 +37,7 @@ import { zapisTok, denDvoru } from './dvory';
 import { denKrajove } from './krajove';
 import { denStehovani, nabidka } from './stehovani';
 import { srovnej } from './noviny';
-import { slunce } from './nebe';
+export { nocNaCeste } from './nebe';
 import { metrem } from './moskva-metro';
 import { oddech } from './oddech';
 import { jeZast, znamZ, zastM } from './zastavky';
@@ -185,7 +185,7 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
     cvic('mec', 60, 'trat');
   }
   S.t += Math.max(10, Math.round(c.den * 1440));
-  const cest = c.auto?.dal?.kam === c.kam ? c.auto.dal.cest : c.cest?.rub ? ([c.cest.n, c.cest.rub] as [number, number]) : undefined,
+  const cest = zaCestujici(c),
     vrak = presunAuto(c),
     nov = prestup(G, c.kam, od);
   if (vrak) G.vzkazy.push(vrak);
@@ -260,19 +260,6 @@ export function dorazil(
   G.checkGoals();
   if (!tise) poPrijezdu(G, c, nov, N);
   return N;
-}
-/** Kdy je na cestě poprvé hluboká noc (0–1), nebo −1. */
-export function nocNaCeste(den: number): number {
-  const t = S.t;
-  try {
-    for (let k = 0.12; k < 0.8; k += 0.02) {
-      S.t = t + den * 1440 * k;
-      if (slunce() < -8) return k;
-    }
-  } finally {
-    S.t = t;
-  }
-  return -1;
 }
 /** Kolik minut nebyl hráč v místě, kam právě dorazil. */
 let dlouho = 0;

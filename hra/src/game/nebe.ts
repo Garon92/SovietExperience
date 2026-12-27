@@ -18,6 +18,21 @@ export function slunce(h = hour(), lat = sirka(), d = dayN()): number {
 }
 /** Kolik je tmy: 0 den, 1 noc. Za polární noci je i v poledne jen šero, v bílých nocích se nesetmí. */
 export const tma = (h = hour()) => clamp((3.5 - slunce(h)) / 12.5, 0, 1);
+/** Je na cestě dlouhé `den` dní po jejím podílu `k` hluboká noc? */
+export const nocPo = (den: number, k: number) => {
+  const t = S.t;
+  try {
+    S.t = t + den * 1440 * k;
+    return slunce() < -8;
+  } finally {
+    S.t = t;
+  }
+};
+/** Kdy je na cestě poprvé hluboká noc (0–1), nebo −1. */
+export function nocNaCeste(den: number): number {
+  for (let k = 0.12; k < 0.8; k += 0.02) if (nocPo(den, k)) return k;
+  return -1;
+}
 /** Sudy a ohniště na ulici hoří, když je zima nebo tma. Za horkého dne by u nich nikdo nestál. */
 export const ohneHori = () => temp() < 17 || tma() > 0.25;
 /** Ikona oblohy: slunce, šero (za polárního dne i v poledne), nebo měsíc. */

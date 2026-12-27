@@ -13,7 +13,7 @@ import { misto } from '../data/mista';
 import * as D from '../game/doprava';
 import * as O from '../game/obchod';
 import * as TR from '../game/trasy';
-import { mujSklad, skladV } from '../game/dvory';
+import { mujSklad, skladV, tokDne } from '../game/dvory';
 import { jenProRidice, zasobaJen } from '../game/jentady';
 import { audio } from '../audio/audio';
 import { autoIm, dni, el, ic, im, por } from './kit';
@@ -108,7 +108,7 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
     /** co z vlastního dvora má smysl vozit: leží toho tam dost, nebo to tam přibývá */
     moje = (m: string) => {
       const L = skladV(m) || [],
-        t = S.cities[m]?.tok || {},
+        t = tokDne(S.cities[m]),
         o = new Set(Object.keys(t).filter(i => t[i] > 0));
       for (const s of L) if (!it(s).slot && s.n >= 5) o.add(s.i);
       return [...o]

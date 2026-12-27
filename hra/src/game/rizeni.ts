@@ -26,16 +26,21 @@ export const SIGNALY: { cs: string; c: string; hex: number }[] = [
 export const CISLO = new Set(['z', 'a', 't', 'k']);
 /** O kolik se musí hodnota vrátit, aby stroj na hranici neblikal: u zásob dvacetina, jinde pár dílků. */
 const vule = (c: Cidlo) => (c.k === 'z' ? Math.max(1, Math.round((c.n || 0) * 0.05)) : c.k === 't' ? 1 : 3);
+/** Obě hranice čidla: kde sepne a kde zase pustí. */
+export function meze(c: Cidlo): [number, number] {
+  const n = c.n || 0,
+    pod = (c.o || -1) < 0;
+  // druhá hranice platí, jen když dává smysl
+  return [n, c.m != null && (pod ? c.m > n : c.m < n) ? c.m : pod ? n + vule(c) : n - vule(c)];
+}
 /** Řekne čidlo ano? Pamatuje si, že už jednou řeklo, a pustí až na druhé hranici. */
 export function rekne(c: Cidlo, H: Hodnoty): boolean {
   if (c.k === 'n') return H.noc !== !!c.ne;
   if (c.k === 'r') return H.najezd !== !!c.ne;
   if (c.k === 's') return H.signal(c.s || 0) !== !!c.ne;
   const v = c.k === 'z' ? H.zasoba(c.i || '') : c.k === 'a' ? H.aku : c.k === 't' ? H.T : H.kour,
-    n = c.n || 0,
     pod = (c.o || -1) < 0,
-    // druhá hranice platí, jen když dává smysl
-    m = c.m != null && (pod ? c.m > n : c.m < n) ? c.m : pod ? n + vule(c) : n - vule(c),
+    [n, m] = meze(c),
     ano = pod ? v < (c.on ? m : n) : v > (c.on ? m : n);
   if (ano) c.on = 1;
   else delete c.on;

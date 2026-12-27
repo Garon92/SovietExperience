@@ -234,7 +234,11 @@ export interface Auto {
   /** vagony za lokomotivou, kolik jich je už zařízených a vlak jako místo k bydlení */ vag?: string[];
   /** lokomotivy navíc, vpředu nebo vzadu */ lok?: LokN[];
   /** co patří stroji v čele samotnému: jméno a úpravy z doby, kdy nebyl hlavní. Vrátí se mu, až zase pojede druhý */ vl?: StrojSvuj;
-  /** kam vlak mířil, než zabrzdil u zastávky, a co mu tam zaplatí cestující */ dal?: { kam: string; cest?: [number, number] };
+  /** kam vlak mířil, než zabrzdil u zastávky, co mu tam zaplatí cestující a kolik kilometrů už má za sebou */ dal?: {
+    kam: string;
+    cest?: [number, number];
+    km?: number;
+  };
   vyb?: number;
   ves?: City;
   /** soupravu v téhle podobě už hráč zvenku viděl */ ukaz?: string;
@@ -261,11 +265,21 @@ export type Kam = 'batoh' | 'sklad' | string;
 /** Sklad je jen tam, kde hráč bydlí; ve starší hře mohl něco nechat i jinde. */
 export const kamy = (): Kam[] => ['batoh', ...(maDomov(cityS()) || S.store.length || S.vlak ? ['sklad'] : []), ...autaTu().map(a => a.id)];
 export const nakladK = (k: Kam): St[] => (k === 'batoh' ? S.inv : k === 'sklad' ? S.store : ((S.auta || []) as Auto[]).find(a => a.id === k)!.nak);
+/** Kolik beden zabírá palivo, které vlak za jízdy ještě nespálil. Když zabrzdí dřív, vrátí se do nákladu a musí tam mít místo. */
+export function nespaleno(): number {
+  const j = S.vlak?.j;
+  if (!j?.pal) return 0;
+  const [i, n] = j.pal,
+    zb = n * (1 - clamp((S.t - j.t0) / Math.max(1, (j.puv?.t1 ?? j.t1) - j.t0), 0, 1)),
+    a = ((S.auta || []) as Auto[]).find(x => x.id === S.vlak!.a);
+  // z benzínu se vrátí jen celé kanystry, načatý zůstane v nádrži
+  return objem(i) * (i === 'kanystr' ? Math.floor((a?.nad || 0) + zb + 0.15) : Math.ceil(zb));
+}
 /** Kolik kusů se tam ještě vejde. Do batohu se dá přetížit o čtvrtinu. */
 export function vejde(k: Kam, i: string): number {
-  // ve vlaku je skladem jeho náklad, a ten má strop
+  // ve vlaku je skladem jeho náklad, a ten má strop. Uhlí, které za jízdy ještě neshořelo, si svoje místo drží
   const v = k === 'sklad' && S.vlak && ((S.auta || []) as Auto[]).find(x => x.nak === S.store);
-  if (v) return Math.max(0, Math.floor((kapacita(v) - naplneno(v.nak)) / objem(i) + 1e-6));
+  if (v) return Math.max(0, Math.floor((kapacita(v) - naplneno(v.nak) - nespaleno()) / objem(i) + 1e-6));
   if (k === 'sklad') return 9999;
   if (k === 'batoh') return vahaKs(i) ? Math.max(0, Math.floor((maxKg() * 1.25 - kg()) / Math.max(0.01, vahaKs(i)))) : 9999;
   const a = ((S.auta || []) as Auto[]).find(x => x.id === k)!;

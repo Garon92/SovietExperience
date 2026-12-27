@@ -16,9 +16,10 @@ import { zapisTok } from './dvory';
 import { druzinaSem } from './parta';
 import { zacatek } from '../data/vagony';
 import { VLAK_X, VLAK_Z } from '../world/souprava';
-import { dorazil, dozen, nocNaCeste, nove } from './cestuj';
+import { dorazil, dozen, nove } from './cestuj';
+import { nocNaCeste, nocPo } from './nebe';
 import { odjelH, prijelH } from './hlasy';
-import { kmM, naCesteZ, odjezdi, opraveno, planCesty, spalPalivo, vrakyTu } from './doprava';
+import { kmM, naCesteZ, odjezdi, opraveno, planCesty, spalPalivo, vrakyTu, zaCestujici } from './doprava';
 import type { Cesta } from './doprava';
 import { hotovyUsek, klicTrati, podilU, rekniDepo, usek, zaplatUsek } from './koleje';
 import { jeZast, naUseku, opravenaZ, uklidZatar, zastM, zatarZ } from './zastavky';
@@ -135,11 +136,15 @@ function udalosti(c: Cesta): [number, string][] {
   L.length = Math.min(L.length, max);
   while (L.length < n) L.push('pribeh');
   R.shuf(L);
-  const o = L.map((t, i): [number, string] => {
-    const k = clamp((i + R.f(0.25, 0.85)) / L.length, 0.12, 0.9);
-    return [t === 'prepad' && noc >= 0 ? noc + R.f(0, 0.04) : k, t];
-  }).sort((a, b) => a[0] - b[0]);
-  for (let i = 1; i < o.length; i++) o[i][0] = Math.min(0.95, Math.max(o[i][0], o[i - 1][0] + 0.07));
+  const vNoci = noc + R.f(0, 0.04),
+    o = L.map((t, i): [number, string] => {
+      const k = clamp((i + R.f(0.25, 0.85)) / L.length, 0.12, 0.9);
+      return [t === 'prepad' && noc >= 0 ? (nocPo(c.den, vNoci) ? vNoci : noc) : k, t];
+    }).sort((a, b) => a[0] - b[0]),
+    // kdo čeká ve tmě, čeká na svém místě: ostatní se rozestoupí kolem něj, ať na něj nevyjde až ráno
+    p = noc >= 0 ? o.findIndex(q => q[1] === 'prepad') : -1;
+  for (let i = p + 1; i < o.length; i++) if (i) o[i][0] = Math.min(0.95, Math.max(o[i][0], o[i - 1][0] + 0.07));
+  for (let i = p - 1; i >= 0; i--) o[i][0] = Math.max(0.01, Math.min(o[i][0], o[i + 1][0] - 0.07));
   return o;
 }
 /** Vlak se rozjede i s hráčem uvnitř. Vrátí 'ok', nebo proč to nejde. */
@@ -157,8 +162,6 @@ export function rozjed(G: Hra, c: Cesta): string {
     cvic('mec', 60, 'trat');
   }
   if (c.pal) spalPalivo(c.pal[0], c.pal[1], a);
-  odjezdi(c, od);
-  stat('km', c.km);
   // hlasy města zůstanou za vlakem
   if (!S.vlak!.km) odjelH();
   S.vlak!.od ||= od;
@@ -170,8 +173,10 @@ export function rozjed(G: Hra, c: Cesta): string {
     km: c.km,
     pres: c.pres && c.pres.length > 1 ? c.pres : [od, c.kam],
     ud: udalosti(c),
-    cest: a.dal?.kam === c.kam ? a.dal.cest : c.cest?.rub ? [c.cest.n, c.cest.rub] : undefined,
-    pal: c.pal ? [c.pal[0], c.pal[1]] : undefined
+    cest: zaCestujici(c),
+    pal: c.pal ? [c.pal[0], c.pal[1]] : undefined,
+    vc: 1,
+    uz: (a.dal?.kam === c.kam && a.dal.km) || undefined
   };
   delete a.dal;
   delete S.vst;
@@ -334,10 +339,15 @@ export function dojel(G: Hra, a: Auto, j: JizdaV) {
     dvoj = [kMestu(j.od), kMestu(j.kam)].sort();
   a.kde = j.kam;
   V.km = (V.km || 0) + j.km;
+  // co vlak opravdu ujel, teprve teď; jízda z dřívější verze to má připsané od výjezdu
+  if (j.vc) {
+    odjezdi({ auto: a, kam: j.kam, km: j.km }, j.od, j.uz);
+    stat('km', j.km);
+  }
   if (j.puv) {
     // co vlak nespálil, zůstane v tendru; kam měl dojet, na to nezapomene
     vratPalivo(a, j.puv, j.km);
-    a.dal = { kam: j.puv.kam, cest: j.puv.cest };
+    a.dal = { kam: j.puv.kam, cest: j.puv.cest, km: (j.uz || 0) + j.km };
   }
   if (j.cest) G.ui.toast(zaplatili(j.cest), 'coin', 1);
   delete V.j;

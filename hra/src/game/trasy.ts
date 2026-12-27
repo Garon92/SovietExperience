@@ -10,7 +10,7 @@ import { ZB, ZBI, ZBOZI, objem } from '../data/zbozi';
 import { ranaU, stupen, usporaU } from '../data/tuning';
 import { palivoVl, skodaV } from './sila-vlaku';
 import { Auto, autoJm, kapacita, lehkeLetadlo, naplneno, svaz, znama, prirazka, znakKvality, cz, beden, cenaKoupe } from './obchod';
-import { MIN_DEN, kPrevozu, proRidice, skladV, volnoV } from './dvory';
+import { MIN_DEN, kPrevozu, proRidice, skladV, tokDne, volnoV } from './dvory';
 import { denneJen, odeberJen, zasobaJen } from './jentady';
 import { kmM, planCesty, stavCest, poKolejich, poVode, naftaV } from './doprava';
 import { BASE, IX, M } from './svaz';
@@ -460,8 +460,9 @@ export function odhad(G: Hra, a: Auto, x: string, y: string, tam: string, zpet: 
           Z[m] = Z[m].map((s, k) => s + (Z0[m][k] - s) * 0.055);
           const c = S.cities[J[m]];
           if (c) pult[m] += denneJen(c);
-          for (const i in D[m]) D[m][i] += Math.max(0, (c?.tok?.[i] || 0) * (c ? MIN_DEN : 0));
-          for (const i in P[m]) P[m][i] += Math.max(0, -(c?.tok?.[i] || 0) * (c ? MIN_DEN : 0));
+          const tok = tokDne(c);
+          for (const i in D[m]) D[m][i] += Math.max(0, (tok[i] || 0) * MIN_DEN);
+          for (const i in P[m]) P[m][i] += Math.max(0, -(tok[i] || 0) * MIN_DEN);
         }
       }
       return sum;

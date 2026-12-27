@@ -32,6 +32,7 @@ import {
 } from '../game/obyvatele';
 import { stopaOpravy } from '../game/okoli';
 import { rozestavene, STAVENI } from '../game/pristav';
+import { tokDne } from '../game/dvory';
 import { stavetDum } from './pristav';
 import { audio } from '../audio/audio';
 import { ic, prazdno } from './kit';
@@ -257,7 +258,7 @@ function karta(ui: Ui, G: Hra, k: string, doma: boolean): string {
 export function osadaTab(ui: Ui, host: HTMLElement) {
   const c = cityS(),
     o = S.moc.osady[c.id],
-    V = Object.entries(c.tok || {})
+    V = Object.entries(tokDne(c))
       .filter(x => x[1] > 0.02)
       .sort((a, b) => ITEMS[b[0]].val * b[1] - ITEMS[a[0]].val * a[1])
       .slice(0, 4);

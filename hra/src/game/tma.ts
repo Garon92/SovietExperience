@@ -148,12 +148,39 @@ function dojdou(m: string): number {
   if (n) d!.lidi = (d!.lidi || 0) + n;
   return n;
 }
-/** Se světlem se vrátí domů. Každý čtvrtý už zůstane. */
-function vratiSe(n: number): number {
-  const d = S.cities[domov()],
-    z = Math.min(d?.lidi || 0, Math.ceil(n * 0.75));
-  if (z) d!.lidi! -= z;
-  return z;
+/**
+ * Se světlem se vrátí domů. Každý čtvrtý už zůstane. Odejdou odtamtud, kde opravdu jsou. Starší záznam neříká kde: dokud se
+ * hráč nestěhoval, jsou doma; potom už to nejde poznat, a tak zůstanou, ať neodejde nikdo, kdo tam bydlel odjakživa.
+ */
+function vratiSe(x: { u?: number; uk?: Record<string, number> }): number {
+  const kde = x.uk || (x.u && !S.stats.stehovani && domov() ? { [domov()]: x.u } : {});
+  let jde = Math.ceil((x.u || 0) * 0.75),
+    o = 0;
+  for (const [id, n] of Object.entries(kde)) {
+    // kdo je zrovna na cestě do nového domova, není ještě v žádném městě
+    const d: { lidi?: number } | undefined = S.steh?.kam === id && S.steh.lidi ? S.steh : S.cities[id],
+      z = Math.min(d?.lidi || 0, n, jde);
+    if (z <= 0) continue;
+    d!.lidi! -= z;
+    jde -= z;
+    o += z;
+  }
+  return o;
+}
+/** Hráč se stěhuje: z `bylo` lidí ve městě jich odjede `jede`, a hosté ze zhaslých měst mezi nimi podle poměru. */
+export function hosteJedou(od: string, kam: string, jede: number, bylo: number) {
+  if (od === kam) return;
+  for (const x of Object.values(S.tma?.m || {})) {
+    // dokud se nestěhovalo, ví se to i u staršího záznamu: jsou tady
+    if (x.u && !x.uk && !S.stats.stehovani) x.uk = { [od]: x.u };
+    if (jede <= 0 || bylo <= 0) continue;
+    const n = x.uk?.[od] || 0,
+      z = jede >= bylo ? n : Math.round((n * jede) / bylo);
+    if (!z) continue;
+    x.uk![od] = n - z;
+    if (!x.uk![od]) delete x.uk![od];
+    x.uk![kam] = (x.uk![kam] || 0) + z;
+  }
 }
 /** Které kraje hrají v hudbě: kde se svítí nebo už nevládne pán, a zároveň tam zrovna nic nezhaslo. */
 export function krajeHraji(): string[] {
@@ -182,14 +209,15 @@ export function posily(G: Hra): Vol[] {
   const h = T().hr;
   if (!h) return [];
   const m = h.m,
-    tam = obecM(S.city) === m;
+    tam = obecM(S.city) === m,
+    /** tuhle noc už je o město postaráno, druhá hlídka by nic nezlepšila */ jiste = drziDo(m) >= h.n;
   return [
     {
       cs: 'Poslat žárovky a kabel',
       ic: 'bulb',
       p: 100,
       da: lampyDo(m),
-      vp: 'vydrží',
+      vp: jiste ? 'napořád' : 'vydrží',
       ok: {
         t: 'O dvě ulice víc světla. A napořád.',
         fce: () => {
@@ -198,14 +226,18 @@ export function posily(G: Hra): Vol[] {
         }
       }
     },
-    {
-      cs: 'Zaplatit hlídku',
-      ic: 'eye',
-      p: 100,
-      rub: cenaHlidky(m),
-      vp: 'vydrží',
-      ok: { t: '„Budeme u vypínače sedět celou noc.“', fce: () => drzi(m, h.n + 2) }
-    },
+    ...(jiste
+      ? []
+      : [
+          {
+            cs: 'Zaplatit hlídku',
+            ic: 'eye',
+            p: 100,
+            rub: cenaHlidky(m),
+            vp: 'vydrží',
+            ok: { t: '„Budeme u vypínače sedět celou noc.“', fce: () => drzi(m, h.n + 2) }
+          }
+        ]),
     tam
       ? { cs: 'Zůstat a být u toho', ic: 'fist', p: 100, vp: kdyCs(h.n), ok: { t: 'Lidi si vedle tebe sedli. Je jim líp.' } }
       : {
@@ -218,7 +250,7 @@ export function posily(G: Hra): Vol[] {
             fce: () => void setTimeout(() => G.mode === 'volno' && !G.ui.cur && G.ui.map('zeme', m), 500)
           }
         },
-    { cs: 'Nechat to na nich', ic: 'end', p: 100, vp: slovoT(odolnost(m, h.k).p), ok: { t: 'Sedí tam u lamp a čekají.' } }
+    { cs: 'Nechat to na nich', ic: 'end', p: 100, vp: slovoT(jiste ? 100 : odolnost(m, h.k).p), ok: { t: 'Sedí tam u lamp a čekají.' } }
   ] as Vol[];
 }
 const kdyCs = (n: number) => {
@@ -228,10 +260,8 @@ const kdyCs = (n: number) => {
 /** Situace, kterou se hráč dozví, že na některé město sahá tma. Dá se otevřít i z mapy. */
 export function varovani(G: Hra) {
   const h = T().hr!;
-  return {
-    s: { id: 'tma', kde: ['mesto'], ic: 'bulb', t: `${MESTO[h.m].cs}: „Krajní lampy cukají a nikdo k nim nechce jít.“`, o: posily(G) } as any,
-    k: {}
-  };
+  const t = drziDo(h.m) >= h.n ? '„Lampy hlídáme. Tuhle noc vydrží.“' : '„Krajní lampy cukají a nikdo k nim nechce jít.“';
+  return { s: { id: 'tma', kde: ['mesto'], ic: 'bulb', t: `${MESTO[h.m].cs}: ${t}`, o: posily(G) } as any, k: {} };
 }
 
 // ——— vracení světla ———
@@ -303,7 +333,7 @@ export const coSTmou = (G: Hra, m: string) => (S.tma?.m[m] ? zhasleOkno(G, m) : 
 export function vratSvetlo(m: string, hrac = false): number {
   const t = T();
   if (!t.m[m]) return 0;
-  const doma = vratiSe(t.m[m].u || 0);
+  const doma = vratiSe(t.m[m]);
   delete t.m[m];
   // co se vrátilo, chvíli drží
   drzi(m, nocT() + (hrac ? 14 : 7));
@@ -384,7 +414,7 @@ export function rozhodni(hrac?: boolean): Vysl | null {
 export function zhasniMesto(m: string, k: string, n = nocT()) {
   const r = rng(hash(S.seed + '/zpet/' + n + m));
   const u = dojdou(m);
-  T().m[m] = { ...(u ? { u } : {}), n, k, zp: n + [5, 8, 12][S.dif ?? 1] + Math.floor(r() * 3) };
+  T().m[m] = { ...(u ? { u, uk: { [domov()]: u } } : {}), n, k, zp: n + [5, 8, 12][S.dif ?? 1] + Math.floor(r() * 3) };
   const c = hlavniZ(m);
   if (c) {
     const x = cisla(c);

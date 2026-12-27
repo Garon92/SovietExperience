@@ -32,6 +32,7 @@ import { prepocti, mista, V_MARINGOTCE } from './obyvatele';
 import { hodiny } from './nebe';
 import { prestup } from './cestuj';
 import { zapis } from './denik';
+import { hosteJedou } from './tma';
 import { stoji as darySem } from './dary';
 
 /** Kolik beden uveze vagon a kolik půjčený náklaďák. */
@@ -337,6 +338,7 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
     min: o.min,
     komora: undefined as typeof o.komora
   });
+  hosteJedou(o.id, P.kam, H.lidi, o.lidi || 0);
   o.lidi = Math.max(0, (o.lidi || 0) - H.lidi);
   if (jede('vybava')) {
     for (const [id, l] of Object.entries(o.stations)) {
@@ -387,7 +389,10 @@ export function dolozSteh(G: Hra) {
   if (!H) return;
   // náklad ze starší hry už v cíli leží, podruhé se nepřipíše
   if (!H.byt) H.L = [];
-  if (S.city === H.od && maDomov(G.c)) H.kam = H.od;
+  if (S.city === H.od && maDomov(G.c)) {
+    hosteJedou(H.kam, H.od, 1, 1);
+    H.kam = H.od;
+  }
   vyloz(G);
 }
 /** Vyloží, co přijelo: byt, výbavu, lidi i dvůr. Hráč zůstane stát doma v bytě. Jinde než v cíli se nevykládá nic. */

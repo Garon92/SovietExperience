@@ -163,10 +163,7 @@ function otazky(): { t: string; o: string[]; ok: number }[] {
     ];
   const v = S.stats.zabito || 0;
   if (v > 5)
-    Q.push({
-      t: '„Kolik lidí na tebe vytáhlo zbraň a už nevytáhne?“',
-      ...michej(String(v), [String(v + r.int(3, 9)), String(Math.max(0, v - r.int(3, 5)))])
-    });
+    Q.push({ t: '„Kolik soupeřů už máš na svědomí?“', ...michej(String(v), [String(v + r.int(3, 9)), String(Math.max(0, v - r.int(3, 5)))]) });
   return r.shuf(Q).slice(0, 3);
 }
 /** Tři otázky za sebou. Jedna chyba a složka se zavírá do zítřka. */

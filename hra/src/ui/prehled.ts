@@ -1,6 +1,6 @@
 // Přehled dvora: kolik se čeho vyrobí a spotřebuje za minutu, co brzdí, proud a kouř, plánovač, norma a ostatní dvory.
 import { kdeKraj } from '../game/krajove';
-import { MIN_DEN } from '../game/dvory';
+import { MIN_DEN, dvurZije, tokDne } from '../game/dvory';
 import { mn } from '../core/rod';
 import type { Ui } from './ui';
 import type { Stavba } from '../data/vyroba';
@@ -272,7 +272,7 @@ export function prehledOkno(ui: Ui, t = '') {
     }</div></div></div>`;
   };
   /** Kde jinde ještě dvůr stojí. */
-  const jinde = () => Object.entries(S.cities).filter(([id, c]) => id !== S.city && c.yard?.m.length);
+  const jinde = () => Object.entries(S.cities).filter(([id, c]) => id !== S.city && !!c.tok && dvurZije(c));
   const dvory = () => {
     const karta = (i: string, cs: string, stroju: number, dole: string, V: [string, number, number][]) =>
       `<div class="tm dvr"><h4>${ic(i)}${cs}<em>${mn(stroju, 'stroj', 'stroje', 'strojů')}</em></h4><div class="vc">${
@@ -295,7 +295,7 @@ export function prehledOkno(ui: Ui, t = '') {
           misto(id)?.cs || id,
           c.yard!.m.length,
           c.tokV ? `výzkum ${cz(c.tokV * MIN_DEN)} dávek za den` : 'jede i bez tebe',
-          Object.entries(c.tok || {})
+          Object.entries(tokDne(c))
             .filter(([, n]) => Math.abs(n) > 0.05)
             .sort((a, b) => b[1] - a[1])
             .map(([i, n]) => [i, n * MIN_DEN, has(c.sklad || [], i)] as [string, number, number])

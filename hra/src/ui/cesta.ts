@@ -55,15 +55,16 @@ export function kolik(c: Cesta): [number, number] {
 /** Co se cestou stane a kdy; ví se to předem jen ve hře. */
 function prekvapeni(G: Hra, c: Cesta, sit: (v: { s: any; k: any } | null) => Promise<void>): Zastavka[] {
   const [max, n] = kolik(c),
-    F: (() => Promise<void>)[] = [];
-  if (R.ch(c.neb / 100)) F.push(() => sit(prepadeni(G, c)));
+    F: (() => Promise<void>)[] = [],
+    lupici = () => sit(prepadeni(G, c));
+  if (R.ch(c.neb / 100)) F.push(lupici);
   if (c.led && R.ch(c.led / 100)) F.push(() => sit(ledPraskl(G, c)));
   if (c.por && R.ch(c.por / 100)) F.push(() => sit(porucha(G, c)));
   F.length = Math.min(F.length, max);
   while (F.length < n) F.push(() => sit(vyber(G, 'cesta')));
   // rozloží se po celé cestě, ne na jednu hromadu
   R.shuf(F);
-  return F.map((f, i) => ({ k: clamp((i + R.f(0.25, 0.85)) / F.length, 0.12, 0.9), f }));
+  return F.map((f, i) => ({ k: c.noc && f === lupici ? nocNaCeste(c.den) : clamp((i + R.f(0.25, 0.85)) / F.length, 0.12, 0.9), f }));
 }
 const ZVUK: Record<string, string> = { silnice: 'motor', koleje: 'vlak', vzduch: 'vrtule', voda: 'lod' };
 

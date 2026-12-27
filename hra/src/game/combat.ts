@@ -46,7 +46,10 @@ import {
   prehrati,
   stat,
   jeZam,
-  nabiti
+  nabiti,
+  volne,
+  svetloZ,
+  dobijSvetlo
 } from '../core/state';
 import { R, hash } from '../core/rng';
 import { mn } from '../core/rod';
@@ -396,7 +399,7 @@ export class Fight {
     }
     // lepší nabídka: nejslabší z party přejde k hráči na jeden boj
     const lidi = this.foes.filter(u => clovek(u) && !u.elite && !u.foe!.id.startsWith('sef_') && !u.foe!.id.startsWith('spr_') && !u.raid);
-    if (um('recPretah') && lidi.length > 1 && !dnes('pretah')) {
+    if (um('recPretah') && lidi.length > 1 && !dnes('pretah') && this.volno(this.G.me.x, this.G.me.z, 3)) {
       pouzij('pretah');
       const u = lidi.sort((a, b) => a.max - b.max)[0];
       this.G.ui.float(u.head, 'Kolik dáváš? Beru!', '#ffe2b0', true);
@@ -1366,8 +1369,10 @@ export class Fight {
           this.busy = false;
         }
       };
+    // za zeď nedosáhne ani krumpáč, ani pánev; otevřenými dveřmi ano
+    const vidi = (f: Unit) => G.lvl.los([G.me.x, G.me.z], [f.x, f.z]);
     if (S.cls === 'hornik') {
-      const L = this.foes.filter(f => f.dist(G.me) <= 1);
+      const L = this.foes.filter(f => f.dist(G.me) <= 1 && vidi(f));
       if (!L.length) return G.ui.toast('Nikdo u tebe', 'swords', -1);
       await F(async () => {
         await G.me.anim('attack');
@@ -1409,7 +1414,8 @@ export class Fight {
         G.ui.float(G.me.head, '+4 akce', '#ffd86a', true);
       });
     else if (S.cls === 'kuchar') {
-      if (!u || u.dist(G.me) > 3) return G.ui.toast('Moc daleko', 'hori', -1);
+      const u = [this.cil && this.foes.includes(this.cil) ? this.cil : null, ...nej].find(f => f && f.dist(G.me) <= 3 && vidi(f));
+      if (!u) return G.ui.toast(nej[0]?.dist(G.me) <= 3 ? 'Stojí za zdí' : 'Moc daleko', 'hori', -1);
       await F(async () => {
         G.me.face(u.x, u.z);
         await G.me.anim('attack');
@@ -1462,13 +1468,36 @@ export class Fight {
       T('lampa', 'Zhasni', 'bulb', 3, nab ? 'Ve tmě tě trefí mnohem hůř. Stojí náboj.' : 'Není čím střelit. Napřed přebij.', nab);
     }
     if (um('ticZmiz') && jednou('zmiz')) T('zmiz', 'Zmizet', 'flee', 4, 'Vytratíš se z boje.');
-    if ((um('mecKulomet') || cesta('inzenyr')) && jednou('kulomet'))
-      T('kulomet', 'Kulomet', 'turret', 4, 'Rozložíš kulomet. Chce 10 nábojů 7,62.', has(S.inv, 'naboje762') >= 10);
+    if ((um('mecKulomet') || cesta('inzenyr')) && jednou('kulomet')) {
+      const kam = !!this.volno(G.me.x, G.me.z, 1);
+      T(
+        'kulomet',
+        'Kulomet',
+        'turret',
+        4,
+        kam ? 'Rozložíš kulomet. Chce 10 nábojů 7,62.' : 'Kolem tebe není volné místo, kam ho postavit.',
+        kam && has(S.inv, 'naboje762') >= 10
+      );
+    }
     if (um('mecDalka') && !G.floor && this.kulomety().length) {
       const k = this.dalka();
       T('dalka', 'Na dálku', 'antena', 2, k ? 'Nejbližší kulomet na dvoře vystřelí hned.' : 'Žádný nabitý kulomet teď na nikoho nedosáhne.', !!k);
     }
-    if (um('cheSignal') && !dnes('signal')) T('signal', 'Signál', 'flare', 3, 'Přivolá dva spojence. Jednou za den.');
+    if (um('cheSignal') && !dnes('signal')) {
+      const n = this.volna(G.me.x, G.me.z, 3, 2).length;
+      T(
+        'signal',
+        'Signál',
+        'flare',
+        3,
+        n > 1
+          ? 'Přivolá dva spojence. Jednou za den.'
+          : n
+            ? 'Místo je tu jen pro jednoho spojence. Jednou za den.'
+            : 'Kolem tebe není volné místo, kam by přiběhli.',
+        n > 0
+      );
+    }
     if (this.down.length && (um('lecVstan') || has(S.inv, 'adrenalin')))
       T(
         'vstan',
@@ -1545,7 +1574,20 @@ export class Fight {
           PAPIRY.some(i => has(S.inv, i))
         );
       if (f.rad === 'zout') T('boty', S.boots ? 'Zout se' : 'Obout se', 'boot', 1, RADY.zout.t);
-      if (f.rad === 'zhasni') T('baterka', S.torch ? 'Zhasnout' : 'Rozsvítit', 'torch', 0, RADY.zhasni.t);
+      if (f.rad === 'zhasni') {
+        const sviti = S.torch && nabiti() > 0,
+          // stejně jako mimo boj: čím svítit a z čeho
+          proc = sviti
+            ? ''
+            : !S.eq.svetlo
+              ? 'Nemáš u sebe čím svítit.'
+              : nabiti() <= 0 && !volne(S.inv, svetloZ().i)
+                ? svetloZ().i === 'kanystr'
+                  ? 'Chybí benzín do lampy.'
+                  : 'Chybí baterie.'
+                : '';
+        T('baterka', sviti ? 'Zhasnout' : 'Rozsvítit', 'torch', 0, proc || RADY.zhasni.t, !proc);
+      }
     }
     return o;
   }
@@ -1635,9 +1677,8 @@ export class Fight {
     } else if (id === 'signal') {
       pouzij('signal');
       G.e.flash = 0.6;
-      this.spojenec('pomoc');
-      this.spojenec('pomoc');
-      G.ui.toast('Přiběhli na světlici', 'flare', 1);
+      const n = +this.spojenec('pomoc') + +this.spojenec('pomoc');
+      G.ui.toast(n > 1 ? 'Přiběhli na světlici' : 'Na světlici přiběhl jeden', 'flare', 1);
     } else if (id === 'vstan') {
       const u = this.down.filter(q => q.dist(G.me) <= 2)[0];
       if (!um('lecVstan')) spend([S.inv], 'adrenalin', 1);
@@ -1717,7 +1758,7 @@ export class Fight {
     } else if (id === 'boty') {
       S.boots = !S.boots;
       G.dress();
-    } else if (id === 'baterka') S.torch = !S.torch && nabiti() > 0;
+    } else if (id === 'baterka') S.torch = !(S.torch && nabiti() > 0) && !!S.eq.svetlo && (nabiti() > 0 || dobijSvetlo());
     this.check();
     if (!this.over) this.after();
   }
@@ -1728,10 +1769,10 @@ export class Fight {
     G.ui.toast('Tma. Trefí tě mnohem hůř', 'dark', 1);
   }
   /** Přivolaná pomoc do konce boje: skládací kulomet, nebo spojenci na světlici. */
-  private spojenec(k: 'kulomet' | 'pomoc') {
+  private spojenec(k: 'kulomet' | 'pomoc'): boolean {
     const G = this.G,
       p = this.volno(G.me.x, G.me.z, k === 'kulomet' ? 1 : 3);
-    if (!p) return;
+    if (!p) return false;
     const q: Crew = {
         id: 'p' + Math.floor(R() * 1e9),
         name: k === 'kulomet' ? 'Kulomet' : R.pick(['Gríša', 'Venja', 'Koljan', 'Saša']),
@@ -1745,8 +1786,14 @@ export class Fight {
       u = G.druhSem(q, p, k === 'kulomet');
     u.docasny = true;
     this.mates.push(u);
+    return true;
   }
   volno(x: number, z: number, r: number): P2 | null {
+    return this.volna(x, z, r, 1)[0] || null;
+  }
+  /** Nejvýš `n` volných míst kolem, nejbližší první. */
+  private volna(x: number, z: number, r: number, n: number): P2[] {
+    const o: P2[] = [];
     for (let k = 1; k <= r + 2; k++)
       for (let a = -k; a <= k; a++)
         for (let b = -k; b <= k; b++)
@@ -1756,8 +1803,8 @@ export class Fight {
             !this.occ(x + a, z + b) &&
             this.G.lvl.los([x, z], [x + a, z + b])
           )
-            return [x + a, z + b];
-    return null;
+            if (o.push([x + a, z + b]) >= n) return o;
+    return o;
   }
   /** Parťák na dosah, kterému je nejhůř. Škrábnutí se neléčí. */
   private ranenyMate(): Unit | undefined {
