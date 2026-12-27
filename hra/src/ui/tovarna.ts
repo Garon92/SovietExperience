@@ -368,6 +368,8 @@ export function halaOkno(ui: Ui, k: string) {
       h.co = undefined;
       h.p = 0;
       audio.sfx('click');
+      // kdo v hale stojí, vidí hned jiné stroje
+      if (G.floor?.o.hala && `${G.floor.b.id}/${G.floor.sec}` === k) G.rebuild();
     }
     G.save();
     kresli();
