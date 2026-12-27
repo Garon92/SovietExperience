@@ -26,6 +26,7 @@ import { cilPatro, skupiny } from '../../src/game/obsazeni';
 import { bytyPatra, jeByty, patro } from '../../src/world/domy';
 import { denVyprav, srovnejVypravy, vypravy, vysli } from '../../src/game/vyprava';
 import { nastup, vystup } from '../../src/game/jizda-vlaku';
+import { denDvoru, zapisTok } from '../../src/game/dvory';
 import { samo, prepniSam } from '../../src/game/samo';
 import { zapomenCesty } from '../../src/game/kudytam';
 import { hotovyUsek, klicTrati, trate, useky } from '../../src/game/koleje';
@@ -33,7 +34,7 @@ import * as tov from '../../src/game/tovarna';
 import * as M from '../../src/game/moc';
 import { SPD } from '../../src/game/units';
 import { audio } from '../../src/audio/audio';
-import { S, setS, newSave, zTextu, mk, kusy, has, maxAp, maxHp, pan, zamkni } from '../../src/core/state';
+import { S, setS, newSave, zTextu, mk, kusy, has, it, maxAp, maxHp, pan, zamkni } from '../../src/core/state';
 
 let zle = 0,
   n = 0;
@@ -102,7 +103,8 @@ const znovu = (G: any) => {
   M.srovnejPany(G);
   srovnejVypravy();
 };
-const KRAJE = Object.keys(HLAVNI);
+const KRAJE = Object.keys(HLAVNI),
+  kusVeci = (i: string) => it(i).stack || 1;
 
 // ——— 1. pán kraje: v boji odejde jen za to, co chce za penzi, a s ním i jeho vláda ———
 function boj(G: any, L: [string, string, number][]) {
@@ -392,6 +394,35 @@ for (const [jm, ulozit, dal] of [
       ma = has(S.store, 'uhli') + veze + (G.yard.mach(x + 8, z)?.in.uhli || 0);
     over(ma === 4, `vlak, ${jm}, ${i + 1}. nástup: uhlí ${ma} ze 4`);
   }
+}
+
+// dvůr, u kterého hráč není: náboje se dopočítávají po krabičkách, takže na zásobě ve skladu výroba nezávisí
+{
+  const den: number[] = [];
+  for (const ma of [5, 30, 50]) {
+    const { G } = nova(),
+      Y = G.yard,
+      c = G.c;
+    S.vyz = ['vozovna', 'vetrnik', 'municka'];
+    S.store = [mk('ocel', 60), mk('uhli', 60), mk('naboje9', ma), mk('chleb', 9)];
+    const [x, z] = plocha(Y, 14, 4);
+    Y.put('vozovna', x, z, 0, {});
+    for (let i = 0; i < 4; i++) Y.put('vetrnik', x + 3 + i, z + 3, 0, {});
+    Y.put('sklad', x + 5, z, 0, {});
+    Y.put('municka', x + 8, z, 0, { r: 0 });
+    Y.env = { vitr: 1.5, T: -5, led: false, snih: false, obd: 0 };
+    bez2(Y, 400);
+    zapisTok(G);
+    c.sklad = S.store;
+    c.lim = { chleb: 5 };
+    S.cities.kirov ||= nove('kirov');
+    S.city = 'kirov';
+    S.store = [];
+    const pred = has(c.sklad, 'naboje9');
+    denDvoru(G, []);
+    den.push((has(c.sklad, 'naboje9') - pred) / kusVeci('naboje9'));
+  }
+  over(Math.min(...den) > 20 && Math.max(...den) - Math.min(...den) <= 2, `vzdálený dvůr udělá za den nábojů podle zásoby: ${den}`);
 }
 
 // ——— 9–11. plány: splnitelné, dokud svět něco nabízí, a termín se shoduje s nápisem ———

@@ -1,7 +1,7 @@
 // Dvory tam, kde hráč zrovna není: jedou dál podle toho, co uměly, když u nich byl naposledy. O ostatní se stará správce.
 import type { Hra } from './base';
 import type { City } from '../core/state';
-import { S, add, clamp, mk, has, it, naKopii, obdobi, spend, stat, svoje, temp, vitr, volne } from '../core/state';
+import { S, add, clamp, kusy, mk, has, it, naKopii, obdobi, spend, stat, svoje, temp, vitr, volne } from '../core/state';
 import { R } from '../core/rng';
 import { KONTEJNER } from '../data/vyroba';
 import { sezona } from '../world/sezona';
@@ -84,7 +84,7 @@ function zkusDvur(G: Hra, id: string, doslo: Set<string>, plno: Set<string>): To
       ma = (i: string) => has(s.store, i) / kus(i),
       dej = (i: string, n: number) => {
         s.store = s.store.filter(x => x.i !== i || svoje(x));
-        if (n > 0) add(s.store, mk(i, n * kus(i)));
+        if (n > 0) add(s.store, kusy(i, n * kus(i)));
       },
       puvodni = new Set(s.store.map(x => x.i).filter(i => !doslo.has(i) && !plno.has(i) && ma(i) >= 1)),
       srovnej = () => {
