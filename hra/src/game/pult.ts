@@ -51,9 +51,13 @@ export interface Host {
   /** bez čeho na regálu nemá ten člověk proč přijít */ reg?: [St, number];
   volby: Volba[];
 }
+/** Kdo má razítko nebo vzorek, má od kontroly na čas klid. Platí to i na toho, kdo už stojí ve frontě. */
+const kontrolaSmi = (k: Kram) => dayN() >= (k.raz || 0),
+  klid = (k: Kram, dni: number) => void (k.raz = Math.max(k.raz || 0, dayN() + dni));
 /** Přišel na něj čas: má pořád pro co jít? Nabídky na věci, které mezitím došly, zmizí. */
 export function plati(k: Kram, h: Host): boolean {
   if (h.reg && !K.naRegalu(k, ...h.reg)) return false;
+  if (h.typ === 'kontrola' && !kontrolaSmi(k)) return false;
   h.volby = h.volby.filter(v => !v.da?.some(([s, n]) => !K.naRegalu(k, s, n)));
   return h.volby.length > 0;
 }
@@ -480,7 +484,7 @@ const PRIBEHY: Record<string, Pribeh> = {
   },
   kontrola: {
     v: 3,
-    kdy: c => naRegalu(c).length > 2 && dayN() > 4,
+    kdy: c => naRegalu(c).length > 2 && dayN() > 4 && kontrolaSmi(c.k),
     f: c => {
       const s = c.k.Z.reduce((a, b) => (K.obvykla(c.k, b) > K.obvykla(c.k, a) ? b : a)),
         pokuta = naCenu(10 + S.lvl * 4 + c.k.l * 12),
@@ -495,14 +499,14 @@ const PRIBEHY: Record<string, Pribeh> = {
             ic: 'gift',
             v: jm(s),
             da: [[s, 1]],
-            f: () => (K.uber(c.k, s, 1), { t: 'Zboží je v naprostém pořádku.', q: 0, dal: { ...s, n: 1 } })
+            f: () => (K.uber(c.k, s, 1), klid(c.k, 10), { t: 'Zboží je v naprostém pořádku. Deset dní máš klid.', q: 0, dal: { ...s, n: 1 } })
           },
           {
             cs: 'Zaplatit',
             ic: 'coin',
             v: rub(pokuta),
             kc: pokuta,
-            f: () => ((S.rub -= pokuta), { t: 'Razítko. Měsíc máš klid.', q: 0, rub: -pokuta })
+            f: () => ((S.rub -= pokuta), klid(c.k, 30), { t: 'Razítko. Měsíc máš klid.', q: 0, rub: -pokuta })
           },
           {
             cs: 'Chtít vidět průkaz',
@@ -511,9 +515,15 @@ const PRIBEHY: Record<string, Pribeh> = {
             g: 1,
             f: () => {
               if (R.ch(p))
-                return (K.povest(c.k, 1.6), c.G.xp(24), { t: '…Nechal jsem ho doma.'.replace('Nechal', c.n.f ? 'Nechala' : 'Nechal'), q: 1 });
+                return (
+                  K.povest(c.k, 1.6),
+                  klid(c.k, 10),
+                  c.G.xp(24),
+                  { t: '…Nechal jsem ho doma.'.replace('Nechal', c.n.f ? 'Nechala' : 'Nechal'), q: 1 }
+                );
               const x = Math.max(0, Math.min(S.rub, pokuta * 1.6));
               S.rub -= x;
+              klid(c.k, 30);
               return { t: 'Tady je. A tady je pokuta.', q: -1, rub: -x };
             }
           }
@@ -783,7 +793,10 @@ function prijde(G: Hra, k: Kram, v: K.Navsteva) {
 }
 export function kramTick(G: Hra, dt: number) {
   if (S.kram && S.kram.m !== S.dom && S.dom === G.c.id && !G.floor && !G.rd && G.mode === 'volno') K.stehujKram(G);
+  // kdo si uložil hru za pultem, stojí po načtení zase venku: krám, který měl zavřený, je znovu na petlici
+  if (S.kram?.ja && !zaPultem) (delete S.kram.ja, (S.kram.zav = 1));
   const k = K.uKramu(G.c);
+  K.jsemU(!!k && !G.floor && !G.rd && !!G.me && Math.hypot(k.p[0] - G.me.px, k.p[1] - G.me.pz) < 14);
   if (!k || G.floor || G.rd || G.mode === 'boj' || !G.me) {
     if (FIG.length) rozpustKram();
     if (S.kram && !zaPultem) K.behKramu();
@@ -791,7 +804,6 @@ export function kramTick(G: Hra, dt: number) {
   }
   const d = Math.hypot(k.p[0] - G.me.px, k.p[1] - G.me.pz),
     blizko = d < 40;
-  K.jsemU(d < 14);
   if (!zaPultem) {
     K.behKramu(blizko ? v => prijde(G, k, v) : undefined);
     if ((zprava -= dt) < 0 && !G.ui.cur) {
@@ -853,6 +865,12 @@ export function stoupniSi(G: Hra): boolean {
   if (!k || G.floor || zaPultem) return false;
   rozpustKram();
   zaPultem = true;
+  // za zavřeným pultem se neprodává: otevře se, dokud u něj hráč stojí
+  if (k.zav) {
+    delete k.zav;
+    k.ja = 1;
+    K.prekresliKram(G);
+  }
   G.lock = true;
   G.me.path = [];
   ZPET = { x: G.me.x, z: G.me.z, ry: G.me.ry };
@@ -927,6 +945,7 @@ export function odejdi(G: Hra) {
   G.lock = false;
   const k = K.uKramu(G.c);
   if (k) k.t = S.t;
+  if (k?.ja) (delete k.ja, (k.zav = 1));
   if (ZPET) {
     G.me.at(ZPET.x, ZPET.z, G.city.lvl.y || 0);
     G.me.ry = G.me.tr = ZPET.ry;

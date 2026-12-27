@@ -263,6 +263,7 @@ export interface City {
   cast?: number;
   pasti?: Past[];
   /** cizí pasti, které už hráč našel nebo spustil */ hot?: Record<string, 1>;
+  /** komu už hráč sahal do kapsy a který den */ okr?: Record<string, number>;
   /** do kterého dne nepřijde nájezd a kdy přijde určitě */ klidDo?: number;
   vynuc?: number;
   /** do kdy stojí dvůr */ stoji?: number;
@@ -724,7 +725,8 @@ export interface Save {
   warm: number;
   nrg: number;
   rad: number;
-  light: number;
+  /** náboj baterky v procentech */ light: number;
+  /** kolik procent benzínu je v petrolejce; s baterkou nemá nic společného */ lamp?: number;
   torch: boolean;
   boots: boolean;
   xp: number;
@@ -973,6 +975,8 @@ export function srovnej(q: any): Save | null {
   s.str ??= [];
   s.dov = { ...(Object.fromEntries(DOVN.map(d => [d, p.dov[d] || 0])) as Record<Dov, number>), ...(s.dov || {}) };
   s.umi ??= [];
+  // dřív měla lampa a baterka náboj dohromady: každé zůstane tolik, kolik ukazovala
+  s.lamp ??= s.light;
   // Kladivo dřív nemělo na koho být. Kdo si ho tehdy vzal, vybere si na stovce Těžkých zbraní znovu
   if (s.umi.includes('tezStroj') && !s.stats?.kladivo) {
     s.umi = s.umi.filter(u => u !== 'tezStroj');
@@ -1456,13 +1460,31 @@ export const navic = (c: City, klic: string, padl: boolean) => {
 };
 /** Čím se svítí a jak rychle to ubývá: petrolejka vydrží čtyřikrát déle, ale chce benzín. */
 /** Kolik proudu má to, čím si hráč svítí. Věčné baterce nikdy nedojde, ani když se nasadí místo vybité. */
-export const nabiti = () => (S.eq.svetlo?.jm === 'vecna' ? 100 : S.light);
-export const svetloZ = () => (S.eq.svetlo?.i === 'petrolejka' ? { i: 'kanystr', k: 0.055 } : { i: 'baterie', k: 0.22 });
+const jeLampa = () => S.eq.svetlo?.i === 'petrolejka';
+export const nabiti = () => (S.eq.svetlo?.jm === 'vecna' ? 100 : jeLampa() ? (S.lamp ?? 0) : S.light);
+export const svetloZ = () => (jeLampa() ? { i: 'kanystr', k: 0.055 } : { i: 'baterie', k: 0.22 });
+const nabij = (v: number) => void (jeLampa() ? (S.lamp = v) : (S.light = v));
 /** Vymění baterii, nebo dolije lampu. */
 export const dobijSvetlo = () => {
   if (!spend([S.inv], svetloZ().i, 1)) return false;
-  S.light = 100;
+  nabij(100);
   return true;
+};
+/** Svítí se `min` minut v kuse. Co nová baterie nestihla, to jde na její vrub. Vrátí, kolikrát se měnilo a jestli světlo vydrželo. */
+export const svit = (min: number): { novych: number; sviti: boolean } => {
+  let z = S.eq.svetlo?.jm === 'vecna' ? 0 : min * svetloZ().k,
+    novych = 0;
+  for (;;) {
+    const ma = nabiti();
+    if (ma > z) {
+      if (z > 0) nabij(ma - z);
+      return { novych, sviti: true };
+    }
+    z -= ma;
+    nabij(0);
+    if (!dobijSvetlo()) return { novych, sviti: false };
+    novych++;
+  }
 };
 /** Kolik procent rány projde pancířem. */
 export const propusti = (arm: number) => 100 / (100 + Math.max(0, arm) * 4.5);
@@ -1785,6 +1807,7 @@ export function newSave(p: Pas, seed: number, cityId: string, city: City): Save 
       nrg: 88,
       rad: 0,
       light: 70,
+      lamp: 70,
       torch: false,
       boots: true,
       xp: 0,

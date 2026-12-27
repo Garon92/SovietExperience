@@ -33,7 +33,8 @@ import {
   pouzij,
   maxHp,
   maJm,
-  storm
+  storm,
+  dayN
 } from '../core/state';
 import { FOES } from '../data/rules';
 import { ITEMS } from '../data/items';
@@ -765,16 +766,18 @@ export function sklapla(G: Game, t: Past['t'], x: number, z: number, u: Unit | n
       }
   }
 }
-/** Hráč došlápl: není tu cizí past? */
-export function dosahl(G: Game) {
+/** Hráč došlápl: není tu cizí past? Vrátí, jestli sklapla. */
+export function dosahl(G: Game): boolean {
   const p = G.skryte.find(q => q.x === G.me.x && q.z === G.me.z);
-  if (!p) return;
-  if (um('ticPast')) return;
+  if (!p || um('ticPast')) return false;
   (G.c.hot ||= {})[p.id] = 1;
   G.skryte = G.skryte.filter(q => q !== p);
   p.m?.removeFromParent();
   sklapla(G, p.t, p.x, p.z, null);
+  return true;
 }
+/** Leží tu cizí past, o které hráč ví a na které by mu sklapla noha? */
+export const vidiPast = (G: Game, x: number, z: number) => !um('ticPast') && G.skryte.some(p => p.vidi && p.x === x && p.z === z);
 /** Cizí došlápl na vlastní past hráče. */
 export function doslapl(G: Game, u: Unit) {
   const L = G.c.pasti;
@@ -854,19 +857,25 @@ export const sanceOkrast = (G: Game, u: Unit) =>
       97
     )
   );
+/** Kdo má kapsy vybrané, v těch chvíli nic nebude. Pamatuje si to město, ne postava na patře: ta se po schodech postaví znovu. */
+const KAPSA_DNI = 14;
 export const smiOkrast = (G: Game, u: Unit) =>
   um('ticKapsa') &&
   u.st !== 'mrtvy' &&
   lidsky(u) &&
-  !(u as any).obran &&
+  !(dayN() - (G.c.okr?.[u.id] ?? -99) < KAPSA_DNI) &&
   !u.npc?.hot.obran &&
   (u.side === 'npc' || (u.side === 'zly' && !u.angry)) &&
   u.dist(G.me) < 7;
 export function okrad(G: Game, u: Unit) {
   G.act([[u.x, u.z]], true, () => {
     if (u.st === 'mrtvy') return;
-    (u as any).obran = 1;
     if (u.npc) u.npc.hot.obran = 1;
+    else {
+      const O = (G.c.okr ||= {});
+      for (const k in O) if (dayN() - O[k] >= KAPSA_DNI) delete O[k];
+      O[u.id] = dayN();
+    }
     G.me.face(u.x, u.z);
     G.me.play('search');
     setTimeout(() => G.mode === 'volno' && G.me.play('idle'), 800);

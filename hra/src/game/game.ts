@@ -90,7 +90,7 @@ import {
   prehrati,
   svetloZ,
   nabiti,
-  dobijSvetlo
+  svit
 } from '../core/state';
 import { ITEMS, LOOT, THEME } from '../data/items';
 import { planZVraku } from './dilna';
@@ -114,7 +114,7 @@ import { panUvod, ppmVeze, naladaVeze, tikVez, vezTed, vstupVez } from './moskva
 import { tikUlice } from './moskva-ulice';
 import { tikVystava, usadVystavu } from './moskva-vystava';
 import { naladaMetra, teploDole, tikMetro, vstupMetro } from './moskva-metro';
-import { mistoU, naladaPodz, obsadPodz, teploPodz, tikPodz, vstupPodz } from './podzemi';
+import { mistoU, naladaPodz, obsadPodz, opustPodz, teploPodz, tikPodz, vstupPodz } from './podzemi';
 import * as umim from './umim';
 import { podoba, podobaVenku, naTelo } from './podoba';
 import { stupne, stupZbrane, uhneDojmu, vystrojSoupere } from './dojem';
@@ -599,6 +599,8 @@ export class Game {
       this.units.forEach(u => u.dispose());
     }
     this.floor = null;
+    // co dole zůstalo běžet, doběhne hned: ať je to v pozici, která se teď uloží
+    opustPodz();
     this.lvl = this.city.lvl;
     this.units = this.street;
     this.podzem(false);
@@ -2036,15 +2038,12 @@ export class Game {
     // kdo spí nebo čeká, nesvítí
     if (o.rest) S.torch = false;
     if (S.torch) {
-      if (S.eq.svetlo?.jm !== 'vecna') S.light = Math.max(0, S.light - min * svetloZ().k);
-      if (nabiti() <= 0) {
-        const lampa = svetloZ().i === 'kanystr';
-        if (dobijSvetlo()) this.ui.toast(lampa ? 'Dolito z kanystru' : 'Nová baterie', 'torch');
-        else {
-          S.torch = false;
-          this.ui.toast(lampa ? 'Petrolejka dohořela' : 'Baterka zhasla', 'torch');
-        }
-      }
+      const lampa = svetloZ().i === 'kanystr',
+        { novych, sviti } = svit(min);
+      if (!sviti) {
+        S.torch = false;
+        this.ui.toast(lampa ? 'Petrolejka dohořela' : 'Baterka zhasla', 'torch');
+      } else if (novych) this.ui.toast((lampa ? 'Dolito z kanystru' : 'Nová baterie') + (novych > 1 ? ` ${novych}×` : ''), 'torch');
     }
     const k = this.rad();
     if (k) {

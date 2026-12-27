@@ -14,6 +14,7 @@ const O_CEM: [RegExp, string, Ton][] = [
   [/^Odvedli/, 'people', 'zle'],
   [/Zbylo po nich/, 'crate', 'dobre'],
   [/ odeš(el|la) v noci/, 'exit', 'zle'],
+  [/ odejít\. Bez /, 'prsten', 'zle'],
   [/s obvazem|domlácen/, 'bandage', 'zle'],
   [/^(Chybí jídlo|Parta nemá co jíst|Doma dochází jídlo|Lidé doma mají hlad|Lidé ve vánici hladoví)/, 'food', 'zle'],
   [/^(Doma dochází uhlí|Lidem doma je zima|Lidem je ve vánici zima)/, 'fire', 'zle'],
@@ -174,7 +175,7 @@ export type Skupina = 'noc' | 'pozor' | 'lide' | 'nove';
 const NOC =
     / v noci (jich )?přiš|v noci si někdo|na ně posvítil|^(Odnesli|Snědli|Spálili|Odvezli|Odvedli|Zbylo po nich|Závora na dveřích|A vzala? si odstupné)|zmizelo: | odeš(el|la) v noci/,
   LIDE =
-    /na nohou|odeš(el|la|li|lo)|přiš(el|la|li)|[Zz]ůstan|nastěhoval|lidí|člověk|[Ll]idé|opraven|opravili|obvaz|domlácen|se vrátil|naš(el|la) |[Zz]ajat|psaní|[Ss]oused|šediny|zrcadle|^Hlava|[Pp]lnovous|[Kk]očka|snídala|[Mm]aringot/;
+    /na nohou|odeš(el|la|li|lo)|odejít|přiš(el|la|li)|[Zz]ůstan|nastěhoval|lidí|člověk|[Ll]idé|opraven|opravili|obvaz|domlácen|se vrátil|naš(el|la) |[Zz]ajat|psaní|[Ss]oused|šediny|zrcadle|^Hlava|[Pp]lnovous|[Kk]očka|snídala|[Mm]aringot/;
 /** „Lev Orlov si otevřel stánek“: komu se něco přihodilo. Města mají za jménem dvojtečku. */
 const JMENO = /^\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+ (?!svítí)\p{Ll}/u;
 export function skupina(l: string): Skupina {

@@ -529,12 +529,15 @@ for (const cim of ['', 'baterka', 'petrolejka'])
       const { F, u } = boj('hornik', false, [3, 3]);
       u.rad = 'zhasni';
       S.torch = false;
-      S.light = nabito;
+      S.light = S.lamp = nabito;
       S.eq = cim ? { svetlo: mk(cim, 1) } : {};
       S.inv = zasoba ? [kusy(cim === 'petrolejka' ? 'kanystr' : 'baterie', 1)] : [];
       const jde = !!cim && (nabito > 0 || zasoba);
       await F.udelej('baterka');
-      over(S.torch === jde && (!jde || S.light > 0), `světlo v boji, ${cim || 'nic'} ${nabito} %${zasoba ? ' a zásoba' : ''}: svítí ${S.torch}`);
+      over(
+        S.torch === jde && (!jde || (cim === 'petrolejka' ? S.lamp! : S.light) > 0),
+        `světlo v boji, ${cim || 'nic'} ${nabito} %${zasoba ? ' a zásoba' : ''}: svítí ${S.torch}`
+      );
       over(S.inv.length === +(zasoba && !(jde && !nabito)), `světlo v boji, ${cim || 'nic'} ${nabito} %: zásoba ubyla jinak`);
       if (!jde) continue;
       await F.udelej('baterka');

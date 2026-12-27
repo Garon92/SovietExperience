@@ -1,5 +1,6 @@
 // Domov, záložka Lidé: kdo u mě žije, co umí, co dělá, co má na sobě a co by chtěl.
-import { vsichni } from '../game/vztahy';
+import { manzel, odejde, vsichni } from '../game/vztahy';
+import { vedle } from '../game/veci';
 import { spoluhraci } from '../game/karty';
 import { karty } from './karty';
 import { vztahyTab } from './vztahy';
@@ -19,7 +20,7 @@ import { rysJm, prace, praniJak, pamatuj, veta } from '../game/lide';
 import { platny, smir, PRACED, jobsCs, zakazniku } from '../game/domov';
 import { vem, kolikParty, naUroven, lezi, stavZdravi, osetreni, osetri } from '../game/parta';
 import { slib, ukolOd, hotovyUkol } from '../game/ukoly';
-import { VYPRAVY, TypV, vypravy, kolikVyprav, nebezpeci, vysli } from '../game/vyprava';
+import { VYPRAVY, TypV, vypravy, kolikVyprav, nebezpeci, srovnejVypravy, vysli } from '../game/vyprava';
 import { dni } from './kit';
 import { dayN } from '../core/state';
 import { T } from './rozhovor';
@@ -117,8 +118,21 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
     slot: Slot | '' = '',
     pryc = false;
   /** kdo půjde na výpravu */ const jdou = new Set<string>();
-  /** Kam jdou sundané věci: do skladu, a kde hráč nebydlí, do batohu. */
-  const kam = () => (maDomov(c) ? S.store : S.inv);
+  /** Je sklad na dosah? Doma, na dvoře a u skladu venku. V cizím bytě přes půl města ne. */
+  const usklad = () => G.isHome() || G.naDvore() || vedle(G).includes('sklad'),
+    /** Kam jdou sundané věci: kdo jde s hráčem, odkládá tam, kde zrovna jsou; kdo je doma, do skladu. */
+    kam = (q: Crew) => ((S.parta.includes(q) ? usklad() : maDomov(c)) ? S.store : S.inv),
+    zas = () => (usklad() ? [S.inv, S.store] : [S.inv]);
+  const krestni = (y: Crew) => y.name.split(' ')[0];
+  /** Proč na něj hráč zrovna nedosáhne: je v zajetí, na výpravě, nebo doma a hráč ne. */
+  const daleko = (y: Crew): string =>
+    y.vyp === 'pan'
+      ? `${krestni(y)} je v zajetí`
+      : y.vyp
+        ? `${krestni(y)} je na výpravě`
+        : !S.parta.includes(y) && !(G.isHome() || G.naDvore())
+          ? `${krestni(y)} je doma`
+          : '';
   const L = () => [...S.parta, ...c.crew],
     draw = () => {
       const A = L();
@@ -139,6 +153,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         ven = S.parta.includes(q),
         bydli = maDomov(c),
         zdr = stavZdravi(G, q),
+        man = manzel(q),
         // ošetřit jde jen toho, kdo je na dosah
         pec = q.vyp || (!ven && !(G.isHome() || G.naDvore())) ? null : osetreni(G, q),
         // na vlastním dvoře se na ně dá zavolat, přes celé město ne
@@ -187,7 +202,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         const s = q.eq?.[sl];
         return `<div class="sl ${slot === sl ? 'on' : ''}" data-s="${sl}" ${s ? '' : T(n, 'Klikni a vyber, co má nosit.' + (sl === 'zbran' ? ' Náboje si shání sám.'.replace('sám', q.f ? 'sama' : 'sám') : ''))}>${s ? itm(s, 'e' + sl) : `<span class="g">${ic(k === 'sword' ? 'swords' : k)}</span>`}</div>`;
       }).join('')}${
-        slot || q.vyp || !doma
+        slot || q.vyp || !(ven ? usklad() : doma)
           ? ''
           : `<button class="bt" data-vyzb="jeden" ${T('Vybavit', `Dá ${q.f ? 'jí' : 'mu'} ze skladu to nejlepší. Zamčené věci nechá být.`)}>${ic('armor')}Vybavit</button>${A.length > 1 ? `<button class="bt" data-vyzb="vse" ${T('Vybavit všechny', 'Nejdřív ty, co jdou s tebou.')}>${ic('people')}Všechny</button>` : ''}`
       }${
@@ -198,7 +213,18 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
                 .join('') || '<span class="mono" style="color:var(--t2)">Nic takového nemáš.</span>'
             }</div>`
           : ''
-      }</div>${q.vyp === 'pan' ? '' : prani(q)}<div class="cn">${q.vyp === 'pan' ? `<button class="bt g" data-c="zpet" ${T('Dostat zpátky', 'Zaplatit, dojít si, nebo počkat.')}>${ic('door')}Dostat zpátky</button>` : ''}<button class="bt ${ven ? '' : 'g'}" data-c="ven" ${(ven ? !domov() : !doma || S.parta.length >= kolikParty() || lezi(q) || !!q.vyp) ? 'disabled' : ''} ${T(ven ? 'Nechat doma' : 'Vzít s sebou', ven ? (domov() ? (c.id === domov() ? 'Zůstane doma a pomůže tam, kde je třeba.' : 'Vrátí se domů po svých.') : 'Zatím nemáš domov, nemá kde zůstat.') : q.vyp ? 'Teď je na výpravě.' : !doma ? 'Musíš se pro něj zastavit doma.'.replace('něj', q.f ? 'ni' : 'něj') : lezi(q) ? 'Nejdřív se musí vyležet.' : S.parta.length >= kolikParty() ? 'Víc lidí s tebou nepůjde. Přidá to Velení.' : 'Bojuje po tvém boku.', [['venku', `${S.parta.length} z ${kolikParty()}`]])}>${ic(ven ? 'home' : 'walk')}${ven ? 'Nechat doma' : 'Vzít s sebou'}</button>${pec ? `<button class="bt ${pec.s ? 'g' : ''}" data-c="osetri" ${pec.s ? '' : 'disabled'} ${T('Ošetřit', lezi(q) ? 'Vstane z postele dřív.' : 'Přidá mu zdraví hned.'.replace('mu', q.f ? 'jí' : 'mu'), pec.s ? [['ubude', it(pec.s).cs.toLowerCase()], lezi(q) ? ['poleží o', `${pec.hod} h míň`, 1] : ['zdraví', '+' + pec.hp, 1]] : [], pec.s ? undefined : 'Chybí obvaz, zelenka, penicilin nebo lékárnička.')}>${ic('bandage')}Ošetřit</button>` : ''}${q.vyp === 'pan' ? '' : `<button class="bt r" data-c="pryc" style="margin-left:auto">${ic('exit')}${pryc ? 'Opravdu?' : 'Poslat pryč'}</button>`}</div></div></div>`;
+      }</div>${q.vyp === 'pan' ? '' : prani(q)}<div class="cn">${q.vyp === 'pan' ? `<button class="bt g" data-c="zpet" ${T('Dostat zpátky', 'Zaplatit, dojít si, nebo počkat.')}>${ic('door')}Dostat zpátky</button>` : ''}<button class="bt ${ven ? '' : 'g'}" data-c="ven" ${(ven ? !domov() : !doma || S.parta.length >= kolikParty() || lezi(q) || !!q.vyp) ? 'disabled' : ''} ${T(ven ? 'Nechat doma' : 'Vzít s sebou', ven ? (domov() ? (c.id === domov() ? 'Zůstane doma a pomůže tam, kde je třeba.' : 'Vrátí se domů po svých.') : 'Zatím nemáš domov, nemá kde zůstat.') : q.vyp ? 'Teď je na výpravě.' : !doma ? 'Musíš se pro něj zastavit doma.'.replace('něj', q.f ? 'ni' : 'něj') : lezi(q) ? 'Nejdřív se musí vyležet.' : S.parta.length >= kolikParty() ? 'Víc lidí s tebou nepůjde. Přidá to Velení.' : 'Bojuje po tvém boku.', [['venku', `${S.parta.length} z ${kolikParty()}`]])}>${ic(ven ? 'home' : 'walk')}${ven ? 'Nechat doma' : 'Vzít s sebou'}</button>${pec ? `<button class="bt ${pec.s ? 'g' : ''}" data-c="osetri" ${pec.s ? '' : 'disabled'} ${T('Ošetřit', lezi(q) ? 'Vstane z postele dřív.' : 'Přidá mu zdraví hned.'.replace('mu', q.f ? 'jí' : 'mu'), pec.s ? [['ubude', it(pec.s).cs.toLowerCase()], lezi(q) ? ['poleží o', `${pec.hod} h míň`, 1] : ['zdraví', '+' + pec.hp, 1]] : [], pec.s ? undefined : 'Chybí obvaz, zelenka, penicilin nebo lékárnička.')}>${ic('bandage')}Ošetřit</button>` : ''}${
+        q.vyp === 'pan'
+          ? ''
+          : `<button class="bt r" data-c="pryc" style="margin-left:auto" ${q.vyp || man?.vyp ? 'disabled' : ''} ${T(
+              'Poslat pryč',
+              man ? `Odejde navždy a s ${q.f ? 'ní' : 'ním'} i ${krestni(man)}. Jsou svoji.` : 'Odejde navždy. Co má od tebe na sobě, to ti nechá.',
+              [],
+              q.vyp || man?.vyp
+                ? `${krestni(q.vyp ? q : man!)} ${(q.vyp || man!.vyp) === 'pan' ? 'je v zajetí' : 'je na výpravě'}. Nejdřív se musí vrátit.`
+                : undefined
+            )}>${ic('exit')}${pryc ? (man ? 'Opravdu oba?' : 'Opravdu?') : 'Poslat pryč'}</button>`
+      }</div></div></div>`;
       host.querySelector('.lsx')!.scrollTop = kde;
     },
     /** Kdo je venku a koho poslat dál. */
@@ -254,7 +280,8 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       }</div>`;
     },
     vhodne = (sl: Slot) =>
-      [...S.inv, ...S.store]
+      zas()
+        .flat()
         .filter(s => it(s).slot === sl)
         .sort((a, b) => it(b).val - it(a).val)
         .slice(0, 12),
@@ -263,7 +290,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       const y = take(z, s, 1);
       if (!y) return false;
       const o = (q.eq ||= {})[sl];
-      if (o) add(kam(), o);
+      if (o) add(kam(q), o);
       else if (!(q.obl ||= []).includes(sl)) {
         // první kousek na každé místo potěší, převlékání už ne
         q.obl.push(sl);
@@ -275,6 +302,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
     /** To nejlepší ze skladu na každé místo. Zamčené a pojmenované věci nechá být. */
     vyzbroj = (q: Crew): number => {
       let n = 0;
+      if (!usklad()) return 0;
       for (const [sl] of SLOTY) {
         const s = S.store.filter(s => it(s).slot === sl && !jeZam(s) && !s.jm).sort((a, b) => score(b) - score(a))[0],
           o = q.eq?.[sl];
@@ -302,14 +330,28 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         dluh = p === 'dluh',
         // hrob se kope venku: bez náčiní to nejde
         kop = p !== 'hrob' || ['krumpac', 'lopatka'].some(i => [...S.inv, ...S.store, ...Object.values(S.eq)].some(x => x?.i === i)),
-        mam = vec ? volne(S.inv, vec) + volne(S.store, vec) : 0,
-        drzi = vec ? proDrzi([S.inv, S.store], vec) : '',
+        mam = vec ? zas().reduce((a, z) => a + volne(z, vec), 0) : 0,
+        drzi = vec ? proDrzi(zas(), vec) : '',
+        // dluh se zaplatí a hrob vykope i bez něj, čaj ani slib ne
+        pryc = p === 'dluh' || p === 'hrob' ? '' : daleko(q),
         ma = vec ? mam > 0 : dluh ? S.rub >= +k.pn! : kop,
         jm = dluh ? `Zaplatit ${k.pn} ₽` : p === 'hrob' ? 'Vykopat hrob' : 'Slíbit';
       const chce = p === 'spolecnost' ? 'Posadit se spolu u čaje. ' : `Chce: ${it(vec || 'caj').cs.toLowerCase()}. `;
+      if (pryc)
+        return radek(
+          vec ? chce : praniJak(k),
+          `<button class="bt" disabled ${T(vec ? 'Dát' : jm, '', [], pryc + (q.vyp ? '. Počká to, až se vrátí.' : '. Vyřídíš to tam.'))}>${ic(q.vyp ? 'kompas' : 'home')}${q.vyp ? 'Až se vrátí' : 'Až doma'}</button>`
+        );
       if (vec && !ma)
         return radek(
-          chce + (drzi ? drzi[0].toUpperCase() + drzi.slice(1) + '.' : 'Nemáš to u sebe ani ve skladu.'),
+          chce +
+            (drzi
+              ? drzi[0].toUpperCase() + drzi.slice(1) + '.'
+              : usklad()
+                ? 'Nemáš to u sebe ani ve skladu.'
+                : volne(S.store, vec)
+                  ? 'U sebe to nemáš, leží doma ve skladu.'
+                  : 'Nemáš to u sebe.'),
           `<button class="bt" data-c="sehnat" data-v="${vec}" ${T('Kde sehnat', `${it(vec).cs}: kde se dá najít, koupit nebo vyrobit.`)}>${ic('search')}Kde sehnat</button>`
         );
       if (vec)
@@ -366,28 +408,19 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       ui.toast('Vyrazili', 'kompas', 1);
       return draw();
     }
-    /** Vzít nebo dát výbavu jde jen tomu, kdo je na dosah: ne zajatému, ne na výpravě, a kdo je doma, tomu jen doma. */
-    const daleko = (y: Crew) =>
-      y.vyp === 'pan'
-        ? `${y.name.split(' ')[0]} je v zajetí`
-        : y.vyp
-          ? `${y.name.split(' ')[0]} je na výpravě, výbavu má s sebou`
-          : !S.parta.includes(y) && !(G.isHome() || G.naDvore())
-            ? `${y.name.split(' ')[0]} je doma. Výbavu změníš tam`
-            : '';
     if (f('.gr .it[data-k]') || f('[data-s]') || f('[data-vyzb="jeden"]')) {
       const z = daleko(q);
       if (z) {
         slot = '';
-        ui.toast(z, 'people', -1);
+        ui.toast(z + (q.vyp === 'pan' ? '' : q.vyp ? ', výbavu má s sebou' : '. Výbavu změníš tam'), 'people', -1);
         return draw();
       }
     }
     if ((x = f('.gr .it[data-k]')) && slot) {
       const s = vhodne(slot)[+x.dataset.k!.slice(1)],
-        z = S.inv.includes(s) ? S.inv : S.store;
+        z = zas().find(z => z.includes(s));
       if (s && jeZam(s)) return ui.toast('Je to zamčené. Odemkneš v batohu', 'zamek', -1);
-      if (s && oblec(q, slot, s, z)) {
+      if (s && z && oblec(q, slot, s, z)) {
         audio.sfx('loot');
         G.oblecParty?.();
       }
@@ -408,7 +441,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
     if ((x = f('[data-s]'))) {
       const sl = x.dataset.s as Slot;
       if (slot === sl && q.eq?.[sl]) {
-        add(kam(), q.eq[sl]!);
+        add(kam(q), q.eq[sl]!);
         delete q.eq[sl];
         slot = '';
         G.oblecParty?.();
@@ -434,18 +467,19 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
           i = L().indexOf(q);
         }
       } else if (a === 'pryc') {
+        if (q.vyp || manzel(q)?.vyp) return;
         if (!pryc) {
           pryc = true;
           return draw();
         }
         pryc = false;
-        S.parta = S.parta.filter(y => y !== q);
-        c.crew = c.crew.filter(y => y !== q);
-        if (S.lide[q.id]) {
-          pamatuj(S.lide[q.id], 'nechal');
-          S.lide[q.id].mesto = S.city;
+        // manželé jdou spolu; co na sobě mají od hráče, to mu nechají
+        const kde = new Map([q, manzel(q)].filter(Boolean).map(y => [y!, kam(y!)]));
+        for (const y of odejde(q, 0)) {
+          if (S.lide[y.id]) pamatuj(S.lide[y.id], 'nechal');
+          for (const s of Object.values(y.eq || {})) if (s) add(kde.get(y)!, s as St);
         }
-        for (const s of Object.values(q.eq || {})) if (s) add(kam(), s as St);
+        srovnejVypravy();
         G.oblecParty?.();
       } else if (a === 'kam') {
         const u = ukolOd(q.id),
@@ -461,10 +495,10 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         if (zapsal) hotovyUkol(u!);
         else if (['vec', 'lek'].includes(k.prani!)) {
           // bez předané věci žádná věrnost
-          if (!zaplat([S.inv, S.store], [[k.pn!, 1]])) return draw();
+          if (daleko(q) || !zaplat(zas(), [[k.pn!, 1]])) return draw();
           k.prani = k.pn = undefined;
         } else if (k.prani === 'spolecnost') {
-          if (!zaplat([S.inv, S.store], [['caj', 1]])) return draw();
+          if (daleko(q) || !zaplat(zas(), [['caj', 1]])) return draw();
           G.pass(30);
           k.prani = undefined;
         } else if (k.prani === 'dluh') {
@@ -481,7 +515,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
           S.nrg = clamp(S.nrg - 14, 0, 100);
           k.prani = undefined;
         } else {
-          slib(G, k);
+          if (!daleko(q)) slib(G, k);
           return draw();
         }
         q.prani = q.pn = undefined;

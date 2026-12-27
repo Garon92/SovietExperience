@@ -16,6 +16,7 @@ import { PROPS, type PropKind } from '../world/props';
 import { nasobek, naCenu } from './obchod';
 import { platny } from './domov';
 import { oken } from './obyvatele';
+import { kPrevozu } from './dvory';
 import { trate } from './koleje';
 import { domov } from './svet';
 
@@ -46,6 +47,8 @@ export interface Kram {
   ob: Objednavka[];
   dl: { c: number; den: number; kdo: string; ok: boolean }[];
   /** zavřeno na petlici */ zav?: 1;
+  /** krám je zavřený a otevřel se jen na chvíli, co hráč stojí za pultem */ ja?: 1;
+  /** do kterého dne má krám klid od kontroly */ raz?: number;
   /** do kdy u krámu hraje muzika */ hud?: number;
   /** stálí zákazníci: kolikrát už odešli spokojení */ st?: Record<string, number>;
 }
@@ -434,6 +437,7 @@ export function navsteva(k: Kram, r: Rng): Navsteva {
   prodano(k, v.s, v.n, c);
   return { p, s: kus, n: v.n, c, jak: 'kup' };
 }
+/** Stojí hráč u krámu? Za tím, kdo odjel, se krade dál, i kdyby ještě před chvílí stál u pultu. */
 let U = false;
 export const jsemU = (x: boolean) => (U = x);
 const nablizku = (_k: Kram) => U;
@@ -502,14 +506,19 @@ export function denKram(N: string[]) {
   if (sk)
     for (const i in k.d) {
       const ma = k.Z.filter(s => s.i === i).reduce((a, s) => a + s.n, 0);
-      let n = k.d[i] - ma;
+      // co si hráč doma nechává, to se samo neprodá
+      let n = Math.min(k.d[i] - ma, kPrevozu(c.id, i));
       for (const s of sk.filter(s => s.i === i && jdeProdat(s))) if (n > 0) n -= vystav(sk, s, n);
     }
 }
 // ——— objednávky ———
-export const maNaObj = (G: Hra, o: Objednavka) => G.count(o.i) + volne(S.kram?.Z || [], o.i) >= o.n;
+/** Objednávka je prodej: co je zamčené, to z batohu ani ze skladu nejde. Co už hráč vystavil na regál, to ano. */
+const zamDruh = (i: string) => !it(i).slot && !!S.zamky?.includes(i);
+const mimoRegal = (G: Hra, i: string) => (zamDruh(i) ? 0 : G.count(i));
+export const maNaObj = (G: Hra, o: Objednavka) => mimoRegal(G, o.i) + volne(S.kram?.Z || [], o.i) >= o.n;
 /** Věc má, ale objednávku s ní nevyřídí: proč. */
-export const proObj = (o: Objednavka) => proDrzi([S.inv, S.store, S.kram?.Z || []], o.i);
+export const proObj = (o: Objednavka) =>
+  zamDruh(o.i) && volne(S.inv, o.i) + volne(S.store, o.i) > 0 ? 'máš jen zamčené' : proDrzi([S.inv, S.store, S.kram?.Z || []], o.i);
 export function predejObj(G: Hra, o: Objednavka): boolean {
   const k = S.kram;
   if (!k || !maNaObj(G, o)) return false;

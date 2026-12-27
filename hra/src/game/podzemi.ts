@@ -132,12 +132,19 @@ export function mistoU(F: Floor, k: string): P2 | null {
         L.push([Math.floor(b[0]) + x, Math.floor(b[1]) + z]);
   return L.sort((p, q) => dal(p) - dal(q))[0] || null;
 }
-export function pryc() {
+export function opustPodz() {
   const q = D;
   if (!q) return;
   D = null;
-  // čerpadlo doběhne i bez hráče
-  if (q.cerpa > 0) q.pz.vo = 1;
+  // čerpadlo doběhne i bez hráče a platí se za něj stejně. Načetla se mezitím jiná hra? Té se to netýká
+  if (q.cerpa > 0 && !q.pz.vo) {
+    q.cerpa = 0;
+    q.pz.vo = 1;
+    if (pzTady() === q.pz) {
+      zaVodu(q.G);
+      q.G.ui.toast('Čerpadlo doběhlo. Cesta dole je volná', 'water', 1);
+    }
+  }
   q.g.removeFromParent();
   q.g.traverse((o: any) => {
     o.geometry?.dispose();
@@ -146,9 +153,11 @@ export function pryc() {
 }
 /** Patro stojí: přidat vodu a světlo ze šachet. Volá se i po překreslení. */
 export function vstupPodz(G: Hra, F: Floor) {
-  const bezi = D?.cerpa || 0;
-  if (D && D.F !== F && bezi) D.cerpa = 0;
-  pryc();
+  // překreslilo se patro, na kterém hráč stojí: čerpadlo běží dál
+  const tady = !!D && F.f === -2 && D.F.f === -2 && D.F.b.id === F.b.id && D.F.sec === F.sec,
+    bezi = tady ? D!.cerpa : 0;
+  if (tady) D!.cerpa = 0;
+  opustPodz();
   if (!F.b.podz || F.f !== -2) return;
   const pz = pzTady();
   if (!pz) return;
@@ -343,13 +352,14 @@ export function cerpej(G: Hra) {
   G.ui.toast('Čerpadlo běží. Je ho slyšet všude', 'ear', -1);
   G.ui.hud();
 }
+const zaVodu = (G: Hra) => void G.xp(Math.round(110 * (1 + S.lvl * 0.1)));
 function odcerpano(q: Dole) {
   const G = q.G;
   q.cerpa = 0;
   q.pz.vo = 1;
   audio.sfx('splouch', { vol: 0.7 });
   G.rebuild();
-  G.xp(Math.round(110 * (1 + S.lvl * 0.1)));
+  zaVodu(G);
   G.ui.toast('Voda je pryč. Cesta dál je volná', 'water', 1);
   // kamera se na chvíli podívá, co se otevřelo
   const R0 = G.floor!.rooms.find(r => r.type === 'p_voda');
@@ -480,7 +490,7 @@ const ZVUKY: Record<string, [Parameters<typeof audio.sfx>[0], number][]> = {
 export function tikPodz(G: Hra, dt: number) {
   const q = D;
   if (!q) return;
-  if (G.floor !== q.F) return pryc();
+  if (G.floor !== q.F) return opustPodz();
   const volno = G.mode === 'volno' && !G.lock;
   if (volno && q.cerpa > 0) {
     q.cerpa -= dt;

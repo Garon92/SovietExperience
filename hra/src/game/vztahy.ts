@@ -71,6 +71,11 @@ export function protejsek(a: Crew): Crew | undefined {
     if (x === a.id || y === a.id) return vsichni().find(q => q.id === (x === a.id ? y : x));
   }
 }
+/** Manžel nebo manželka: ti dva od hráče odejdou jen spolu. */
+export const manzel = (a: Crew): Crew | undefined => {
+  const b = protejsek(a);
+  return b && stavV(a, b) === 'manzele' ? b : undefined;
+};
 export function posun(a: Crew, b: Crew, d: number, co = '') {
   const q = pis(a, b);
   q.v = clamp(q.v + d * (d > 0 && q.v > 60 ? 0.6 : 1), -100, 100);
@@ -185,6 +190,8 @@ export function vyberScenu(G: Hra, jen?: Scena['kdy']): { s: Scena; a: Crew; b: 
         if (s.rys && !prv) continue;
         if (s.kdy === 'svatba' && !(q.sv && dayN() >= q.sv && hour() >= 14 && hour() < 21 && !G.floor?.b.vez)) continue;
         if (s.kdy === 'dite' && !(q.od && dayN() - q.od >= 9 && !q.dite && a.f !== b.f && Math.max(a.vek ?? 30, b.vek ?? 30) < 46)) continue;
+        // jeden z nich nejspíš odejde, a s ním i jeho protějšek: ten ale musí být doma, ne na výpravě nebo v zajetí
+        if (s.id === 'jaaneboon' && [a, b].some(x => manzel(x)?.vyp)) continue;
         if (s.id === 'prsten' && (q.sv || dayN() - (q.od ?? dayN()) < 5)) continue;
         const b0 = q.b?.[s.id];
         if (b0 != null && (s.jednou || dayN() - b0 < 16)) continue;
@@ -253,9 +260,9 @@ function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
   }
   if (f.pryc) {
     const x = f.pryc === 1 ? a : b;
-    odejde(x);
+    const L = odejde(x);
     srovnejDruzinu(G);
-    return `${x.name} ${x.f ? 'odešla' : 'odešel'}`;
+    return L.length > 1 ? `${L.map(jm).join(' a ')} odešli spolu` : `${x.name} ${x.f ? 'odešla' : 'odešel'}`;
   }
   if (f.domu) domu(G as any, a);
   if (f.dite) {
@@ -284,14 +291,20 @@ function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
   if (po !== pred) return `${jm(a)} a ${jm(b)}: ${STAV_V[po].cs}`;
   if (f.v) return `${jm(a)} a ${jm(b)}: vztah ${f.v > 0 ? '+' : '−'}${Math.abs(f.v)}`;
 }
-function odejde(x: Crew) {
-  S.parta = S.parta.filter(q => q !== x);
-  for (const c of Object.values(S.cities)) c.crew = c.crew.filter(q => q !== x);
-  zapis('exit', x.name + (x.f ? ' odešla' : ' odešel'));
-  if (S.lide[x.id]) {
-    S.lide[x.id].vz = clamp(S.lide[x.id].vz - 20, -100, 100);
-    S.lide[x.id].mesto = S.city;
+/** Odejde navždy, a s ním i ten, s kým má svatbu. Koho drží pán, ten odejít nemůže. Vrátí, kdo všechno šel. */
+export function odejde(x: Crew, vz = -20): Crew[] {
+  const m = manzel(x),
+    L = m && m.vyp !== 'pan' ? [x, m] : [x];
+  S.parta = S.parta.filter(q => !L.includes(q));
+  for (const c of Object.values(S.cities)) c.crew = c.crew.filter(q => !L.includes(q));
+  for (const q of L) {
+    zapis('exit', q.name + (q.f ? ' odešla' : ' odešel'));
+    const k = S.lide[q.id];
+    if (!k) continue;
+    k.vz = clamp(k.vz + vz, -100, 100);
+    k.mesto = S.city;
   }
+  return L;
 }
 /** Je tu dvojice, mezi kterou se může něco stát? Komu ten druhý chybí doma, tomu stačí být na cestě s hráčem. */
 const mluvi = (G: Hra) => S.parta.length + G.c.crew.length > 1 || S.parta.some(a => protejsek(a));

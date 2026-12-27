@@ -59,7 +59,7 @@ import { obytny, jeDum } from '../world/domy';
 import { ITEMS, Item } from '../data/items';
 import { domu, druzinaSem, srovnejDruzinu, lezi, osetreni, osetri, roste, ulehl, zmizi, kamNovy } from './parta';
 import { zajmi } from './umeni';
-import { zezadu } from './umim';
+import { dosahl, hledejPasti, vidiPast, zezadu } from './umim';
 import { FX, Fx, PAPIRY, RADY, SKILL, SLABINA, TRIK, UMI_ZBRAN } from '../data/boj';
 import { rozkaz } from './rozkazy';
 import { druhVeci } from '../data/dilna';
@@ -99,6 +99,9 @@ const jePan = (u: Unit) => !!u.foe?.id.startsWith('sef_');
 const poslechne = (u: Unit) => clovek(u) && !jePan(u);
 export const najemnik = (u: Unit) => u.a.look.kind === 'najemnik';
 export const zvire = (u: Unit) => u.a.look.kind !== 'clovek' && u.a.look.kind !== 'najemnik';
+/** Plyn uspí na pár hodin. Kdo jen dřímá na hlídce, spí, dokud ho něco nevzbudí: výstřel, nebo rvačka u vedlejší židle. */
+const usnul = (u: Unit) => (u.spi || 0) > 1e11,
+  podPlynem = (u: Unit) => (u.spi || 0) > S.t && !usnul(u);
 const skupina = (u: Unit) => u.id.replace(/:[^:]*$/, '');
 
 /** Lup, který má zloděj ještě u sebe: tím, že padl nebo ho pustil, přestává být ukradený. */
@@ -331,6 +334,7 @@ export class Fight {
     G.moodNow(0.7);
     G.fstep = () => {
       G.look2();
+      hledejPasti(G);
     };
     void this.start(first);
   }
@@ -338,12 +342,16 @@ export class Fight {
     const G = this.G,
       my = new Set(this.foes.map(skupina)),
       cand = G.units.filter(u => u.side === 'zly' && u.foe && u.st !== 'mrtvy' && !this.foes.includes(u)).sort((a, b) => a.dist(G.me) - b.dist(G.me));
-    for (const u of cand)
-      if ((G.naDosah(u) && (this.foes.length < 3 || u.dist(G.me) < 4)) || (my.has(skupina(u)) && u.dist(G.me) < (u.raid ? 7 : 13))) {
+    for (const u of cand) {
+      const tlupa = my.has(skupina(u));
+      // koho uspal plyn, toho nevzbudí ani tohle. Kdo s hráčem nic nemá, ten se do cizí rvačky neplete, dokud nejde o jeho tlupu
+      if (podPlynem(u) || (!tlupa && !najemnik(u) && G.klidny(u))) continue;
+      if ((G.naDosah(u) && (this.foes.length < 3 || u.dist(G.me) < 4)) || (tlupa && u.dist(G.me) < (u.raid ? 7 : 13))) {
         if (najemnik(u) && !u.angry && G.floor && G.house(G.floor.b.id, G.floor.sec).klid >= 30) continue;
         this.pridej(u);
         my.add(skupina(u));
       }
+    }
   }
   /** Než se začne, každý stojí na svém políčku. Při nájezdu se totiž tlačí jeden na druhém. */
   private async rozestup() {
@@ -373,6 +381,8 @@ export class Fight {
     u.angry = true;
     u.honi = 0;
     u.fx = {};
+    // koho hráč napadne ve spánku, toho tím vzbudí
+    u.spi = 0;
     u.uteka = false;
     u.behu = 0;
     u.zn ||= S.a.roz >= 6;
@@ -383,7 +393,16 @@ export class Fight {
     const G = this.G;
     if (n < 12 || this.foes.length > 6) return;
     for (const u of G.units)
-      if (u.side === 'zly' && u.st !== 'mrtvy' && !this.foes.includes(u) && !najemnik(u) && u.dist(G.me) < n * 0.75 && this.foes.length < 7)
+      if (
+        u.side === 'zly' &&
+        u.st !== 'mrtvy' &&
+        !this.foes.includes(u) &&
+        !najemnik(u) &&
+        !podPlynem(u) &&
+        (usnul(u) || !G.klidny(u)) &&
+        u.dist(G.me) < n * 0.75 &&
+        this.foes.length < 7
+      )
         this.pridej(u);
   }
   async start(first: boolean) {
@@ -511,18 +530,26 @@ export class Fight {
   cesta(kam: P2, boj = false): P2[] | null {
     const { x, z } = this.G.me,
       o = { boj, shut: true, max: 3000 },
-      a = this.G.lvl.path([x, z], kam, { ...o, busy: this.occ }),
-      b = this.G.lvl.path([x, z], kam, { ...o, busy: this.plno });
-    return a && b && this.delka(a, x, z) > this.delka(b, x, z) + 0.05 ? b : a || b;
+      najdi = (vadi: (x: number, z: number) => boolean) => {
+        const a = this.G.lvl.path([x, z], kam, { ...o, busy: (x, z) => this.occ(x, z) || vadi(x, z) }),
+          b = this.G.lvl.path([x, z], kam, { ...o, busy: (x, z) => this.plno(x, z) || vadi(x, z) });
+        return a && b && this.delka(a, x, z) > this.delka(b, x, z) + 0.05 ? b : a || b;
+      },
+      primo = najdi(() => false);
+    // past, o které hráč ví, obejde, když to není daleko
+    if (!primo?.some(p => vidiPast(this.G, ...p))) return primo;
+    const kolem = najdi((x, z) => vidiPast(this.G, x, z));
+    return kolem && this.delka(kolem, x, z) <= (boj ? this.delka(primo, x, z) + 3 : this.ap + 0.01) ? kolem : primo;
   }
   /** Kam dojdu za zbylé akce. */
   calc() {
     this.G.lvl.mine(() => this.calc1());
   }
-  private calc1() {
+  /** Pole na dosah a kolik stojí. Přes pasti, o kterých hráč ví, se počítá jen tam, kam se jinudy nedostane. */
+  private dosah(pasti: boolean): Map<string, number> {
     const G = this.G,
       L = G.lvl,
-      m = (this.reach = new Map([[G.me.x + ',' + G.me.z, 0]])),
+      m = new Map([[G.me.x + ',' + G.me.z, 0]]),
       q: [number, number, number][] = [[0, G.me.x, G.me.z]];
     while (q.length) {
       q.sort((a, b) => a[0] - b[0]);
@@ -530,6 +557,7 @@ export class Fight {
       for (let a = -1; a <= 1; a++)
         for (let b = -1; b <= 1; b++) {
           if ((!a && !b) || !L.step(x, z, a, b, true) || this.plno(x + a, z + b)) continue;
+          if (!pasti && vidiPast(G, x + a, z + b)) continue;
           const n = c + (a && b ? 1.4 : 1),
             k = x + a + ',' + (z + b);
           if (n > this.ap + 0.01 || (m.get(k) ?? 99) <= n) continue;
@@ -537,6 +565,13 @@ export class Fight {
           q.push([n, x + a, z + b]);
         }
     }
+    return m;
+  }
+  private calc1() {
+    const G = this.G,
+      L = G.lvl,
+      m = (this.reach = this.dosah(false));
+    if (G.skryte.some(p => p.vidi)) for (const [k, n] of this.dosah(true)) if (!m.has(k)) m.set(k, n);
     let i = 0;
     const M = new THREE.Matrix4();
     if (this.my && !this.over)
@@ -736,8 +771,8 @@ export class Fight {
     if (c == null || !c) return;
     const p = this.G.lvl.mine(() => this.cesta([x, z]));
     if (!p) return;
-    await this.run(p);
-    this.ap = Math.max(0, +(this.ap - c).toFixed(1));
+    await this.dojdi(p, c);
+    if (this.over || S.hp <= 0) return;
     this.uklouz(p.length);
     this.after();
   }
@@ -748,9 +783,20 @@ export class Fight {
     this.G.me.play('hit');
     this.G.ui.toast('Uklouzl' + (S.zena ? 'a' : '') + ' jsi na ledu', 'cold', -1);
   }
+  /** Dojde tam a zaplatí za to. Koho cestou zastaví past, ten platí jen za kus, který ušel. */
+  private async dojdi(p: P2[], c: number) {
+    const R0 = this.reach,
+      me = this.G.me,
+      kam = p[p.length - 1];
+    await this.run(p);
+    const kus = me.x === kam[0] && me.z === kam[1] ? c : (R0.get(me.x + ',' + me.z) ?? c);
+    this.ap = Math.max(0, +(this.ap - kus).toFixed(1));
+  }
   private async run(p: P2[]) {
     const G = this.G,
       me = G.me;
+    // o které pasti hráč věděl už předtím, na tu šlape schválně
+    const videl = new Set(p.filter(q => vidiPast(G, ...q)).map(q => q.join()));
     this.busy = true;
     this.tiles.count = 0;
     me.spd = 4.6;
@@ -762,7 +808,11 @@ export class Fight {
       me.goto([q]);
       while (me.path.length && !this.over) await wait(16);
       await zpet;
+      if (this.over) break;
+      // cizí past sklapne i v boji; a kdo ji zahlédne před sebou, zastaví se, jako kdykoli jindy
+      if (dosahl(G) || p.slice(p.indexOf(q) + 1).some(s => vidiPast(G, ...s) && !videl.has(s.join()))) break;
     }
+    if (S.hp <= 0) return;
     if (me.fx.hori && !this.ef.vOhni(me.x, me.z)) delete me.fx.hori;
     this.busy = false;
     G.look2();
@@ -844,8 +894,8 @@ export class Fight {
       const [q, c] = this.kNemu(u);
       if (!q) return;
       if (q.length) {
-        await this.run(q);
-        this.ap = Math.max(0, +(this.ap - c).toFixed(1));
+        await this.dojdi(q, c);
+        if (this.over || S.hp <= 0) return;
       }
       ch = this.chance(u);
       if (!ch || this.ap < ap) return this.after();
@@ -2590,47 +2640,50 @@ export class Fight {
     u.face(c.x, c.z);
     await wait(130);
     await this.blow(u, c, { rng: 9, id: f.wpn === 'rifle' ? 'samopal' : 'pistole' }, hit, this.G);
-    this.rana(u, c, hit, k);
+    this.rana(u, c, hit, k, true);
   }
   private async udri(u: Unit, c: Unit, plus: number, k = 1) {
     u.face(c.x, c.z);
     await wait(130);
     const hit = R() * 100 < this.sanceNa(u, c, plus);
     await this.blow(u, c, { rng: 1 }, hit, this.G);
-    this.rana(u, c, hit, k * (u.bez ? 0.6 : 1) * (u.foe!.ai === 'strelec' ? 0.75 : 1));
-    if (hit && c === this.G.me && S.hp > 0) this.okrade(u);
+    const sedla = this.rana(u, c, hit, k * (u.bez ? 0.6 : 1) * (u.foe!.ai === 'strelec' ? 0.75 : 1));
+    // krade jen ten, kdo opravdu trefil a sám to ustál
+    if (sedla && c === this.G.me && S.hp > 0 && u.st !== 'mrtvy' && !u.fx.omracen) this.okrade(u);
   }
-  private rana(u: Unit, c: Unit, hit: boolean, k: number) {
+  /** Dopad rány nebo střely. Vrátí, jestli to toho druhého opravdu zasáhlo. */
+  private rana(u: Unit, c: Unit, hit: boolean, k: number, strela = false): boolean {
     const G = this.G,
       f = u.foe!;
     if (!hit) {
       G.ui.float(c.head, 'vedle', '#b9b29c');
       audio.sfx('miss', { vol: 0.5 });
-      return;
+      return false;
     }
     if (c === G.me && maJm('kosile') && !this.used.has('kosile')) {
       this.used.add('kosile');
       G.ui.float(c.head, 'Košile štěstí!', '#ffd86a', true);
       audio.sfx('miss');
-      return;
+      return false;
     }
     const cr = R.ch(0.07),
       q = R.f(f.dmg[0], f.dmg[1]) * u.k * (cr ? 1.7 : 1) * k * (u.rad === 'zout' && S.boots ? 1.2 : 1);
     if (c !== G.me) {
       this.mateZasah(c, q);
-      return;
+      return true;
     }
     c.play('hit');
-    this.meZasah(q, u, cr);
+    this.meZasah(q, u, cr, strela);
+    return true;
   }
   /** Hráč dostal ránu: pancíř, krvácení, poslední šance. */
-  meZasah(q: number, u: Unit | null, cr = false) {
+  meZasah(q: number, u: Unit | null, cr = false, strela = false) {
     const G = this.G,
       me = G.me,
-      zblizka = !!u && u.dist(me) <= 1.5,
       k0 = Math.max(1, Math.round(q * propusti(mod('arm')))),
-      k = !zblizka && maJm('olovo') ? Math.min(15, k0) : k0;
-    if (zblizka && maJm('jantar') && u!.st !== 'mrtvy' && this.foes.includes(u!)) {
+      // kulka je kulka i na krok daleko, a kdo jen vystřelil, ten na hráče nesáhl
+      k = strela && maJm('olovo') ? Math.min(15, k0) : k0;
+    if (u && !strela && maJm('jantar') && u!.st !== 'mrtvy' && this.foes.includes(u!)) {
       this.fx(u!, 'omracen', 1);
       G.ui.float(u!.head, 'Kopnul tě jantar!', '#ffd86a', true);
       void this.harm(u!, 8 + S.lvl * 0.6);

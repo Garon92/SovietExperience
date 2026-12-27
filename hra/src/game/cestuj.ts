@@ -34,6 +34,7 @@ import { denUmeni } from './umeni';
 import { denHlasu, hl, odjelH, prijelH } from './hlasy';
 import { prilet } from './uhlasu';
 import { zapisTok, denDvoru } from './dvory';
+import { jsemU } from './kram';
 import { denKrajove } from './krajove';
 import { denStehovani, nabidka } from './stehovani';
 import { srovnej } from './noviny';
@@ -64,6 +65,8 @@ export function nove(id: string): City {
 /** Přepne na jiné město: sklad zůstává, kde je. */
 export function prestup(G: Hra, id: string, od: number) {
   const c = G.c;
+  // na vlastní krám už hráč nevidí
+  jsemU(false);
   zapisTok(G);
   c.left = od;
   c.sklad = S.store;
@@ -339,6 +342,7 @@ export async function doCasti(G: Hra, id: string, jak: JakCast, zdola = false) {
   if (G.floor) G.packSeen();
   S.rub -= J.cena;
   if (J.pet && S.mos) S.mos.pet = Math.max(0, S.mos.pet - J.pet);
+  jsemU(false);
   G.pass(J.min, jak === 'pesky' ? {} : { rest: true });
   // půlnoc cestou už odbavil nový den
   const d1 = dayN();

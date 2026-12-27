@@ -1,5 +1,5 @@
 // Život doma: co kdo za den udělal, co snědl, kdo si s kým nesedl a kdo to vzdá.
-import { duchV } from './vztahy';
+import { duchV, manzel } from './vztahy';
 import { utulno } from './zarid';
 import { stupenU } from './mojeulice';
 import { dolej } from './stanice';
@@ -225,11 +225,20 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
   if (sneh.length) N.push(`Parta snídala ${vlak ? 've vlaku' : 'z tvého batohu'}: ` + sneh.join(', '));
   if (hlad) N.push((doma ? 'Chybí jídlo: ' : 'Parta nemá co jíst: ') + hlad + '×');
   // kdo má dost, odejde; zrádce přitom něco vezme
-  for (const q of bezTebe ? lidi : lidi.concat(S.parta)) {
-    // kdo je na cestě nebo ho drží pán, ten se doma sbalit nemůže
-    if (q.vyp || (q.ver ?? 50) > 4 || (q.mood > -2.4 && (q.ver ?? 50) > 0)) continue;
-    // línému se balit nechce, odejde jen po hladu
-    if (maRys(q, 'liny') && !hlad) continue;
+  const tady = bezTebe ? lidi : lidi.concat(S.parta),
+    /** Kdo je na cestě nebo ho drží pán, ten se doma sbalit nemůže. Línému se balit nechce, odejde jen po hladu. */
+    maDost = (q: Crew) => !q.vyp && (q.ver ?? 50) <= 4 && (q.mood <= -2.4 || (q.ver ?? 50) <= 0) && !(maRys(q, 'liny') && !hlad),
+    zustal = new Set<Crew>();
+  for (const q of tady) {
+    const m = manzel(q);
+    if (!maDost(q) || zustal.has(q)) continue;
+    // manželé odejdou spolu, nebo vůbec: jeden druhému to rozmluví
+    if (m && !(tady.includes(m) && maDost(m))) {
+      zustal.add(q);
+      q.ver = Math.max(q.ver ?? 50, 12);
+      N.push(`${j(q)} ${q.f ? 'chtěla' : 'chtěl'} odejít. Bez ${m.f ? 'manželky' : 'manžela'} ale ne`);
+      continue;
+    }
     c.crew = c.crew.filter(x => x !== q);
     S.parta = S.parta.filter(x => x !== q);
     N.push(j(q) + (q.f ? ' odešla' : ' odešel') + ' v noci');
@@ -252,7 +261,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
 export const ZABAVA = ['sachy', 'hra', 'mic', 'misa', 'harmonika', 'kytara', 'magnetofon', 'deska', 'televizor', 'samovar', 'ikona'];
 export const zabava = () => Math.min(5, ZABAVA.filter(i => S.store.some(s => s.i === i)).length) + (jeDomov(cityS()) ? zabavaZdi() : 0);
 /** Kdo z lidí doma předem pozná nájezd. */
-export const predtucha = () => cityS().crew.some(q => maRys(q, 'cernovidec')) || !!S.zver?.includes('pes');
+export const predtucha = () => [...cityS().crew, ...S.parta].some(q => !q.vyp && maRys(q, 'cernovidec')) || !!S.zver?.includes('pes');
 export const jobsCs = (id: string) => JOBS[id]?.[0] || id;
 /**
  * Den domova, u kterého hráč není: truhlíky, zabrané budovy a parta doma. Počítá se hned ten den, ať je z čeho jíst;
@@ -293,7 +302,7 @@ function denBezTebe(G: Hra, c: ReturnType<typeof cityS>) {
     S.store = venku;
     if (tu) puv ? (tu.sklad = puv) : delete tu.sklad;
   }
-  B.N.push(...N.filter(x => /odeš|zmiz|domlá|umř/.test(x)));
+  B.N.push(...N.filter(x => /odeš|odejít|zmiz|domlá|umř/.test(x)));
 }
 /** Den domova: lidé, kteří tu bydlí. `get` přidá věc do skladu a ohlásí ji; na cestách se jen tiše uloží doma. */
 export function denDomova(G: Hra, N: string[], get?: (i: string, n?: number) => void) {

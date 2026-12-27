@@ -41,6 +41,7 @@ const SVET: Record<keyof Save, 0 | 1> = {
   nrg: 0,
   rad: 0,
   light: 0,
+  lamp: 0,
   torch: 0,
   boots: 0,
   filt: 0,

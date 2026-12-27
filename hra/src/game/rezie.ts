@@ -58,6 +58,7 @@ import { hk } from './klice';
 import { radkyDaru } from './dary';
 import { sezona } from '../world/sezona';
 import { proud, topeni } from './stanice';
+import { odejde } from './vztahy';
 export interface Kdo {
   c?: Clovek;
   q?: Crew;
@@ -596,11 +597,9 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
       pozn.push(venku ? t : `${q.name.split(' ')[0]} vynechá ${mn(f.zran, 'den', 'dny', 'dní')}`);
     }
     if (f.odejde) {
-      S.parta = S.parta.filter(x => x !== q);
-      c.crew = c.crew.filter(x => x !== q);
-      G.druzi.filter(u => u.crew === q).forEach(u => G.pustDruha(u));
-      if (S.lide[q.id]) S.lide[q.id].mesto = c.id;
-      zapis('exit', q.name + (q.f ? ' odešla' : ' odešel'));
+      const L = odejde(q, 0);
+      G.druzi.filter(u => L.includes(u.crew!)).forEach(u => G.pustDruha(u));
+      for (const m of L.slice(1)) pozn.push(`${m.name.split(' ')[0]} ${m.f ? 'odešla' : 'odešel'} taky`);
     }
   } else if (f.odejde && k.u) (k as any).pryc = true;
   if (f.nal)

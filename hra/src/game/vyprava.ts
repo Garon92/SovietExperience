@@ -63,6 +63,7 @@ export function nebezpeci(c: City, t: TypV, L: Crew[]): number {
   return Math.round(clamp((V.neb + c.danger * 5) / Math.max(0.6, sila * 0.8), 2, 70));
 }
 export function vysli(G: Hra, t: TypV, L: Crew[]): string {
+  srovnejVypravy();
   if (vypravy().length >= kolikVyprav()) return 'Už jsou venku';
   if (!L.length || L.length > 3) return 'Pošli jednoho až tři';
   if (L.some(q => !platny(q))) return 'Někdo stůně';
@@ -92,6 +93,8 @@ const clenove = (v: Vyprava) => vsichni().filter(q => q.vyp === v.id && v.kdo.in
 /** Kdo je zapsaný na výpravě, která už neexistuje, ten je doma: jinak by nesměl pracovat ani jít s hráčem. */
 export function srovnejVypravy() {
   for (const q of vsichni()) if (/^v\d/.test(q.vyp || '') && !vypravy().some(v => v.id === q.vyp && v.kdo.includes(q.id))) delete q.vyp;
+  // z výpravy, ve které už nikdo není, se nikdo nevrátí a nezabírá místo další
+  S.vypravy = vypravy().filter(v => clenove(v).length);
 }
 /** Ráno: kdo má dneska dojít, dojde. */
 export function denVyprav(G: Hra, N: string[]) {

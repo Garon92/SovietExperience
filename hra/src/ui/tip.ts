@@ -1209,7 +1209,7 @@ const RULE: [string, Say][] = [
         h: lampa ? 'Petrolejka' : 'Baterka',
         p: 'Ve tmě uvidíš dál. Tebe je ale taky vidět.',
         r: [
-          ['vydrží', S.eq.svetlo?.jm === 'vecna' ? 'napořád' : cas(S.light / z.k), nabiti() < 15 ? -1 : 0],
+          ['vydrží', S.eq.svetlo?.jm === 'vecna' ? 'napořád' : cas(nabiti() / z.k), nabiti() < 15 ? -1 : 0],
           [lampa ? 'kanystry benzínu' : 'náhradní baterie', b, b ? 0 : -1]
         ],
         d: `${key('F')}: ${S.torch ? 'zhasnout' : 'rozsvítit'}.`
