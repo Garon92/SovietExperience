@@ -637,7 +637,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           otev === t.id
             ? `<div class="tad"><div class="tap"><i style="left:${p * 100}%">${ic(t.smer > 0 ? 'truck' : 'zpet')}</i></div><p><span>${misto(t.a)!.cs}</span><span>${cz(km)} km</span><span>${misto(t.b)!.cs}</span></p>
             <small>${a ? O.autoJm(a) : 'Auto'}: ${st ? `spravuje se, ${dni(t.stoji! - dayN())}` : `stav ${Math.round(a?.st ?? 0)} %`} · řídí ${t.ridic || 'najatý'}${t.straz ? ` · stráž ${t.straz}` : ''}</small>
-            <small>${TR.coDela(t)}${t.tdo ? ' · tam do skladu' : ''}${t.zdo ? ' · zpět do skladu' : ''}</small>
+            <small>${TR.coDela(t)}${TR.doSkl(t, true) ? ' · tam do skladu' : ''}${TR.doSkl(t, false) ? ' · zpět do skladu' : ''}</small>
             <div><button class="bt" data-tuk="${t.id}">${ic('map')}Ukázat</button><button class="bt r" data-tzr="${t.id}">${ic('x')}Zrušit</button></div></div>`
             : ''
         }</div>`;

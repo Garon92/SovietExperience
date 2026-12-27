@@ -28,7 +28,8 @@ import {
   jeZam,
   kusy,
   spend,
-  volne
+  volne,
+  svoje
 } from '../core/state';
 import { palivoV, cestaV, mrazMotoru, nemocV, trhZavren } from './vliv';
 import { mrazM } from '../data/podnebi';
@@ -630,12 +631,16 @@ export function naloz(a: Auto, L: [string, number][]) {
   for (const [i, n] of L) {
     let zb = n;
     for (const l of naNadrazi(a)) {
-      const k = Math.min(zb, volne(l, i));
-      if (k <= 0) continue;
-      spend([l], i, k);
-      zb -= k;
+      // po hromádkách, ať si vařené jídlo nechá svůj recept a sytost
+      for (const s of [...l]) {
+        if (zb <= 0) break;
+        if (s.i !== i || svoje(s)) continue;
+        const x = take(l, s, zb);
+        if (!x) continue;
+        add(a.nak, x);
+        zb -= x.n;
+      }
     }
-    add(a.nak, kusy(i, n - zb));
   }
 }
 /** Kolik ujede na kanystr nebo kolik spálí na sto kilometrů, slovy. */

@@ -53,7 +53,7 @@ export const VYPRAVY: Record<TypV, { cs: string; ic: string; t: string; dni: num
     },
     karty: { cs: 'Přivýdělek', ic: 'coin', t: 'Práce u cizích, rubly na dlaň.', dni: 2, dov: 'obc', neb: 4, co: 'rubly', W: {} }
   };
-export const vypravy = (): Vyprava[] => ((S as any).vypravy ||= []);
+export const vypravy = (): Vyprava[] => (S.vypravy ||= []);
 /** Kolik výprav smí být venku naráz. */
 export const kolikVyprav = () => (um('velOddily') ? 2 : um('velVyprava') || cesta('nacelnik') ? 1 : 0);
 /** Nebezpečí v procentech: víc lidí a zkušenější parta to srazí. */
@@ -87,7 +87,7 @@ export function vysli(G: Hra, t: TypV, L: Crew[]): string {
 export function denVyprav(G: Hra, N: string[]) {
   for (const v of [...vypravy()]) {
     if (v.do > dayN()) continue;
-    (S as any).vypravy = vypravy().filter(x => x !== v);
+    S.vypravy = vypravy().filter(x => x !== v);
     const c = S.cities[v.m],
       L = (c?.crew || []).filter(q => v.kdo.includes(q.id));
     if (!c || !L.length) continue;

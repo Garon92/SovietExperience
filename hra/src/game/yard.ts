@@ -1937,10 +1937,14 @@ export class Yard {
     }
     this.set(r, 'plno');
   }
-  /** Auto z trasy dovezlo náklad: patří na rampu překladiště. Vrací, jestli tu nějaké je. */
-  privez(i: string, n: number): boolean {
+  /** Auto z trasy dovezlo `ks` kusů: patří na rampu překladiště. Po pásu jezdí celé krabičky, zbytek jde rovnou do skladu. Vrací, jestli tu nějaké je. */
+  privez(i: string, ks: number): boolean {
     const m = this.y.m.find(q => q.k === 'prekladiste' && q.hp > 0 && !q.po);
-    if (!m || n <= 0) return false;
+    if (!m || ks <= 0) return false;
+    const n = Math.floor(ks / kus(i)),
+      zb = ks - n * kus(i);
+    if (zb > 0) add(S.store, { i, n: zb });
+    if (!n) return true;
     const L = (m.pri ||= []),
       q = L.find(q => q[0] === i);
     if (q) q[1] += n;

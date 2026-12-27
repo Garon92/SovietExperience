@@ -2,7 +2,23 @@
 import { misto } from '../data/mista';
 import { VERZE, DOMU } from '../core/verze';
 import type { Ui } from './ui';
-import { S, save, wipe, zalohy, setRaw, setS, dayN, loadRaw, odloz, odlozene, zahodHru, odlozPred, predPrenosem, type Save } from '../core/state';
+import {
+  S,
+  save,
+  ted,
+  wipe,
+  zalohy,
+  setRaw,
+  setS,
+  dayN,
+  loadRaw,
+  odloz,
+  odlozene,
+  zahodHru,
+  odlozPred,
+  predPrenosem,
+  type Save
+} from '../core/state';
 import { cloud } from '../core/cloud';
 import { audio } from '../audio/audio';
 import { ic, el, dni, U } from './kit';
@@ -258,7 +274,7 @@ export const prevezmi = async (s: Save) => {
   if (o && o.seed !== s.seed) await odloz(o);
   // stejná hra z jiného zařízení: ta zdejší zůstane po ruce, kdyby v ní byl hráč dál
   else if (o && Math.abs(o.t - s.t) > 5) await odlozPred(o);
-  s.last = Date.now();
+  s.last = ted();
   setRaw(s);
   setS(s);
 };

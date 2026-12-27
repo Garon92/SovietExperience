@@ -98,12 +98,15 @@ export function porazka(G: Hra): Porazka {
     const b = S.eq.nohy;
     if (b) {
       delete S.eq.nohy;
-      if (F) G.c.boxes[['pytel', F.lvl.id, G.me.x + ',' + G.me.z, 'Tvoje boty'].join('|')] = [b];
-      L.push(['boot', 'Boty zůstaly nahoře']);
+      G.drop(G.me.x, G.me.z, [b], 'Tvoje boty', true);
+      L.push(['boot', F ? 'Boty zůstaly nahoře' : 'Boty zůstaly ležet na místě']);
+      G.tipSem('boot');
     }
     S.boots = true;
     if (F) G.house(F.b.id, F.sec).klid = 55;
-    return { id: 'dum', cs: 'Vynesli tě ven', t: 'Ležíš na schodech před domem. Televize zase hrají.', ic: 'tv', L, o: [] };
+    return F
+      ? { id: 'dum', cs: 'Vynesli tě ven', t: 'Ležíš na schodech před domem. Televize zase hrají.', ic: 'tv', L, o: [] }
+      : { id: 'dum', cs: 'Nechali tě ležet', t: 'V oknech nad tebou zase hrají televize.', ic: 'tv', L, o: [] };
   }
   if (VOJACI.includes(z.id) && S.rub + 1 > 0) {
     const uplatek = Math.round((30 + S.lvl * 9 + G.c.danger * 14) * (1 - clamp(mod('trade'), 0, 60) / 150)),

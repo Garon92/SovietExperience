@@ -1,6 +1,6 @@
 {
   "name": "sovietexperience",
-  "version": "2.24.0",
+  "version": "2.24.1",
   "description": "Temné RPG o přežití, továrně a obchodu na mapě Sovětského svazu. Hraje se v prohlížeči.",
   "license": "MIT",
   "homepage": "https://garon92.github.io/SovietExperience/",
@@ -77,6 +77,7 @@
     "test:rokdvora": "node tools/test/spust.mjs rokdvora",
     "test:dojdes": "node tools/test/spust.mjs dojdes",
     "test:cozbude": "node tools/test/spust.mjs cozbude",
+    "test:ztraty": "node tools/test/spust.mjs ztraty",
     "test:vazby": "node tools/test/spust.mjs vazby",
     "roboti": "node tools/build.mjs --robot && node tools/test/roboti.mjs",
     "opice": "node tools/build.mjs --robot && node tools/test/opice.mjs",
@@ -85,6 +86,7 @@
     "radio": "node tools/build.mjs --robot && node tools/test/radiozive.mjs",
     "okna": "node tools/build.mjs --robot && node tools/test/okna.mjs",
     "prevzeti": "node tools/build.mjs --robot && node tools/test/prevzeti.mjs",
+    "uloziste": "node tools/build.mjs --robot && node tools/test/uloziste.mjs",
     "situace": "node tools/build.mjs --robot && node tools/test/situace.mjs",
     "nalezy": "node tools/build.mjs --robot && node tools/test/nalezy.mjs && node tools/test/pohnalez.mjs",
     "zvuk": "node tools/test/zvuk.mjs"

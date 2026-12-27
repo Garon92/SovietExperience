@@ -740,7 +740,7 @@ function reflektor(G: G) {
   if (!kuzel || G.lock || G.mode !== 'volno' || G.ui.cur || (kuzel.ceka -= 0.5) > 0) return;
   const d = Math.hypot(kuzel.L.x - G.me.px, kuzel.L.z - G.me.pz),
     n = S.prolog!.z.psi || 0;
-  if (d > ((S as any).pliz ? 2.6 : 4.6) || n >= 2) return;
+  if (d > (G.me.pliz ? 2.6 : 4.6) || n >= 2) return;
   kuzel.ceka = 16;
   S.prolog!.z.psi = n + 1;
   audio.sfx('dal_pes', { vol: 0.9 });

@@ -327,8 +327,8 @@ export class Hra extends Dvur {
     if (F) {
       const k = [F.b.id, F.sec, F.f, this.inFlat || 0].join('/');
       if (!this.c.tips.some(t => t.key === k)) this.c.tips.push({ key: k, ic: ik });
-      zapis(ik, 'Batoh zůstal v domě ' + this.city.blds[F.b.id].no);
-    } else zapis(ik, 'Batoh zůstal na ulici, kde mě dostali');
+      zapis(ik, `${ik === 'boot' ? 'Boty zůstaly' : 'Batoh zůstal'} v domě ${this.city.blds[F.b.id].no}`);
+    } else zapis(ik, `${ik === 'boot' ? 'Boty zůstaly' : 'Batoh zůstal'} na ulici, kde mě dostali`);
   }
   /** Gang si věci odnesl do bytu ve městě; na mapě zůstane značka. */
   skrysGangu(L: St[]): string {
@@ -336,7 +336,7 @@ export class Hra extends Dvur {
     if (!k) return '';
     const [b, s, f, n] = k.split('/').map(Number),
       id = [b, s, f].join('/');
-    this.c.boxes[['pytel', id, '?' + n, 'Tvoje věci'].join('|')] = L;
+    (this.c.boxes[['pytel', id, '?' + n, 'Tvoje věci'].join('|')] ||= []).push(...L);
     this.c.tips.push({ key: k, ic: 'poklad' });
     zapis('poklad', 'Gang odnesl moje věci do domu ' + this.city.blds[b].no);
     return k;

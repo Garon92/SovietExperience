@@ -156,6 +156,7 @@ export function vymen(G: Hra, s: St, i: number, m: string): boolean {
   if (st && ITEMS[st] && zpet) add(G.isHome() ? S.store : S.inv, mk(st, zpet));
   s.mt = stare.map((x, j) => (j === i ? m : x));
   if (String(s.mt) === String(puvodni(ITEMS[s.i]))) delete s.mt;
+  prebytek(s);
   // nový díl zbraň omladí, ale líp než opravou to nepůjde
   s.o = Math.max(Math.min(s.o || 0, dnoOpravy(G)), (s.o || 0) - 12) || undefined;
   G.pass(20);
@@ -176,11 +177,19 @@ export function braniUprave(G: Hra, s: St, id: string): string {
   if (!mamSur(G, u.need)) return 'chybí suroviny';
   return '';
 }
+/** Do menšího zásobníku se všechno nevejde: náboje navíc spadnou zpátky do batohu. */
+function prebytek(s: St) {
+  const d = it(s),
+    n = (s.z || 0) - (d.mag ?? Infinity);
+  if (!d.ammo || n <= 0) return;
+  s.z = d.mag;
+  add(S.inv, { i: d.ammo, n });
+}
 export function uprav(G: Hra, s: St, id: string): boolean {
   if (braniUprave(G, s, id)) return false;
   zaplatSur(G, UPR[id].need);
   s.up = [...(s.up || []), id];
-  if (s.z != null && it(s).mag) s.z = Math.min(s.z, it(s).mag!);
+  prebytek(s);
   G.pass(35);
   cvic('mec', 70, 'up:' + id);
   audio.sfx('build');
@@ -193,7 +202,7 @@ export function uprav(G: Hra, s: St, id: string): boolean {
 export function sundej(G: Hra, s: St, id: string) {
   s.up = (s.up || []).filter(x => x !== id);
   if (!s.up.length) delete s.up;
-  if (s.z != null && it(s).mag) s.z = Math.min(s.z, it(s).mag!);
+  prebytek(s);
   for (const [i, n] of UPR[id].need)
     if (Math.floor(n / 2) || ITEMS[i].cat === 'nastroj') add(G.isHome() ? S.store : S.inv, mk(i, Math.max(1, Math.floor(n / 2))));
   audio.sfx('clank');
@@ -241,10 +250,22 @@ export function zbytky(s: St): [string, number][] {
   return V;
 }
 export const jdeRozebrat = (s: St) => !s.jm && zbytky(s).length > 0;
-/** Kolik kusů už rozebral a kolik chybí k plánu. */
+/** Plány, které hráč ještě nemá a které vedou k téhle věci. Jedna věc se dá dělat i víc způsoby. */
+const planyK = (i: string) => PLANY.filter(p => RECM[p].out === i && !S.plany.includes(p));
+/** Kolik kusů už rozebral a kolik chybí k plánu. Nic, když se rozebráním nenaučí: všechno už umí, nebo to rozebrat nejde. */
 export const kPlanu = (i: string): [number, number] | null => {
-  const r = RECM[i];
-  return r?.plan && !S.plany.includes(r.id) ? [Math.min(3, S.stats['roz:' + i] || 0), um('mecPlan') || S.cls === 'mechanik' ? 1 : 3] : null;
+  if (!planyK(i).length || !jdeRozebrat({ i, n: 1 })) return null;
+  const n = um('mecPlan') || S.cls === 'mechanik' ? 1 : 3;
+  return [Math.min(n, S.stats['roz:' + i] || 0), n];
+};
+/** Jak se k plánu dostat, jednou větou. */
+export const kdePlan = (i: string): string => {
+  const p = kPlanu(i);
+  return p
+    ? p[1] > 1
+      ? 'Tři rozebrané kusy prozradí, jak se dělá.'
+      : 'Rozeber jeden kus a budeš vědět, jak se dělá.'
+    : 'Tohle rozebrat nejde. Plán bývá ve vracích a spotřebičích.';
 };
 export function rozeber(G: Hra, s: St): [string, number][] | null {
   if (!jdeRozebrat(s)) return null;
@@ -263,7 +284,11 @@ export function rozeber(G: Hra, s: St): [string, number][] | null {
   cvic('mec', 26, 'roz:' + s.i);
   audio.sfx('clank');
   const p = kPlanu(s.i);
-  if (p && p[0] >= p[1]) novyPlan(G, RECM[s.i].id);
+  if (p && p[0] >= p[1]) {
+    const [prvni, ...dalsi] = planyK(s.i);
+    novyPlan(G, prvni);
+    S.plany.push(...dalsi);
+  }
   G.dress();
   return Z;
 }

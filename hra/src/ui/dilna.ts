@@ -205,7 +205,7 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
         return `<button class="vr ${b && !pul ? 'ne' : ''} ${z ? '' : 'ta'} ${r === rec ? 'on' : ''}" data-r="${i}">${im(r.out)}${r.n > 1 && z ? `<span class="ks">${r.n}×</span>` : ''}${z ? (S.pin === r.id ? `<span class="zm">${ic('note')}</span>` : '') : `<span class="zm">${ic('zamek')}</span>`}<b>${z ? ITEMS[r.out].cs : q ? `${q[0]}/${q[1]}` : '?'}</b>${hled ? `<small>${MISTA[r.st][0].toLowerCase()}</small>` : ''}</button>`;
       }).join(
         ''
-      )}</div><div class="de"><div class="nz"><div class="it q${Math.min(3, d.q)} ${zn ? '' : 'ta'}">${im(r.out)}</div><div><b>${zn ? d.cs : 'Neznámý plán'}</b><small>${zn ? (r.n > 1 ? ks(r.n) + ' · ' : '') + Math.round(D.minut(Z)) + ' min' : 'Tři rozebrané kusy prozradí, jak se dělá.'}</small></div></div>${
+      )}</div><div class="de"><div class="nz"><div class="it q${Math.min(3, d.q)} ${zn ? '' : 'ta'}">${im(r.out)}</div><div><b>${zn ? d.cs : 'Neznámý plán'}</b><small>${zn ? (r.n > 1 ? ks(r.n) + ' · ' : '') + Math.round(D.minut(Z)) + ' min' : D.kdePlan(r.out)}</small></div></div>${
         zn
           ? D.nutne(r)
               .map(([i, n]) => {

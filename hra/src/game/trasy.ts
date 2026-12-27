@@ -145,11 +145,18 @@ const vynese = (W: Dvojice, m: Konec, k: number, n: number, uz = 0) => {
     s = W.zas(m, k) + uz;
   return (n * BASE[k] * (nasC(u, s) + nasC(u, s + n)) * (1 - PR()) * znakKvality(ZBOZI[k].i)) / 2;
 };
+/**
+ * Bere se tím směrem náklad z vlastního skladu a vykládá se do vlastního? Volba patří k jednomu vybranému zboží:
+ * když si řidič vybírá sám, co se vyplatí, vždycky nakoupí a prodá, i kdyby u trasy zbyla z dřívějška.
+ */
+type SeSkl = Pick<Trasa, 'tam' | 'zpet' | 'sklad' | 'zsk' | 'tdo' | 'zdo'>;
+const zeSkl = (t: SeSkl, tam: boolean) => (tam ? t.tam !== SAM && !!t.sklad : t.zpet !== SAM && !!t.zsk);
+export const doSkl = (t: SeSkl, tam: boolean) => (tam ? t.tam !== SAM && !!t.tdo : t.zpet !== SAM && !!t.zdo);
 /** Co v městě m naložit: vybrané zboží, nebo to, co se na druhém konci prodá nejlíp, klidně víc druhů. */
 function vyber(t: Jizda, W: Dvojice, m: Konec, { kap, rz }: Vuz): { L: Kus[]; proc?: Proc } {
   const chce = m ? t.zpet : t.tam,
-    ze = !!(m ? t.zsk : t.sklad),
-    dom = !!(m ? t.zdo : t.tdo),
+    ze = zeSkl(t, !m),
+    dom = doSkl(t, !m),
     cil = (1 - m) as Konec;
   if (!chce) return { L: [] };
   if (jenTam(chce)) {
@@ -250,7 +257,7 @@ function jedDen(t: Jizda, W: Dvojice, j: { km: number; v: number }, a: Vuz, ujel
         const i = vecT(z),
           ks = Math.round(b / objem(i));
         zisk -= c;
-        if (jenMoje(z) || (m ? t.tdo : t.zdo)) {
+        if (jenMoje(z) || doSkl(t, !!m)) {
           W.uloz(m, i, ks);
           W.stat?.('trasyKusu', ks);
           continue;
@@ -272,7 +279,7 @@ function jedDen(t: Jizda, W: Dvojice, j: { km: number; v: number }, a: Vuz, ujel
         const i = vecT(q.z),
           c = Math.round(q.cena);
         if (jenTam(q.z)) W.kupJen(m, q.n);
-        else if (jenMoje(q.z) || (m ? t.zsk : t.sklad)) W.vezmi(m, i, q.n);
+        else if (jenMoje(q.z) || zeSkl(t, !m)) W.vezmi(m, i, q.n);
         else W.hni(m, ZBI[q.z], -q.n);
         W.rub -= c;
         (t.nak ||= []).push([q.z, q.n * objem(i), c]);
@@ -345,7 +352,7 @@ export function kolikStrazi(G: Hra, a: Auto, x: string, y: string, tam: string, 
 const naCeste = (L: Jizda[], m: Konec, k: number) => {
   let n = 0;
   for (const t of L)
-    if (t.jede && (t.smer > 0 ? 1 : 0) === m && !(m ? t.tdo : t.zdo)) for (const q of t.nak || []) if (q[0] === ZBOZI[k].id) n += q[1] * ZBOZI[k].ks;
+    if (t.jede && (t.smer > 0 ? 1 : 0) === m && !doSkl(t, !!m)) for (const q of t.nak || []) if (q[0] === ZBOZI[k].id) n += q[1] * ZBOZI[k].ks;
   return n;
 };
 /** Tatáž trasa z druhého konce. */
@@ -498,10 +505,10 @@ export function zalozTrasu(G: Hra, a: Auto, x: string, y: string, tam: string, z
     vyd: [],
     dnes: 0,
     od: dayN(),
-    sklad: K.sklad ? 1 : undefined,
-    zsk: K.zsk ? 1 : undefined,
-    tdo: K.tdo ? 1 : undefined,
-    zdo: K.zdo ? 1 : undefined,
+    sklad: K.sklad && tam !== SAM ? 1 : undefined,
+    zsk: K.zsk && zpet !== SAM ? 1 : undefined,
+    tdo: K.tdo && tam !== SAM ? 1 : undefined,
+    zdo: K.zdo && zpet !== SAM ? 1 : undefined,
     ridic: rid?.name,
     rid: rid?.id
   };
@@ -642,7 +649,7 @@ function doopravdy(G: Hra, t: Trasa): Dvojice {
       trasy().reduce((q, x) => {
         // jiná auta do téhož města, ať už odkudkoliv
         const kam = x.smer > 0 ? x.b : x.a;
-        return x === t || !x.jede || kam !== J[m] || (x.smer > 0 ? x.tdo : x.zdo)
+        return x === t || !x.jede || kam !== J[m] || doSkl(x, x.smer > 0)
           ? q
           : q + (x.nak || []).reduce((w, n) => (n[0] === ZBOZI[k].id ? w + n[1] * ZBOZI[k].ks : w), 0);
       }, 0),

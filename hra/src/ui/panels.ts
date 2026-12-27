@@ -922,11 +922,12 @@ export class Panels {
       if (b.dataset.moc != null) this.cmd('moc');
     });
   }
-  newer(s: Save, yes: () => void, no: () => void) {
+  /** `tady` = novější hra leží v záloze tohohle prohlížeče, ne na jiném zařízení. */
+  newer(s: Save, yes: () => void, no: () => void, tady = false) {
     const d = Math.floor(s.t / 1440) + 1,
       e = this.win(
         'news',
-        `<div class="pp" style="padding:20px 24px;max-width:440px;text-align:center"><h2 style="color:var(--t1);text-shadow:none;font-size:24px;margin-bottom:10px">NOVĚJŠÍ HRA</h2><p class="mono" style="margin:0;font-size:17px">Na jiném zařízení máš den ${d}.</p></div><div style="display:flex;gap:8px;margin-top:12px"><button class="bt g" data-w="1" style="flex:1">${ic('bulb')}Pokračovat dnem ${d}</button><button class="bt" data-w="0">Zůstat tady</button></div>`,
+        `<div class="pp" style="padding:20px 24px;max-width:440px;text-align:center"><h2 style="color:var(--t1);text-shadow:none;font-size:24px;margin-bottom:10px">NOVĚJŠÍ HRA</h2><p class="mono" style="margin:0;font-size:17px">${tady ? 'V záloze máš' : 'Na jiném zařízení máš'} den ${d}.</p></div><div style="display:flex;gap:8px;margin-top:12px"><button class="bt g" data-w="1" style="flex:1">${ic('bulb')}Pokračovat dnem ${d}</button><button class="bt" data-w="0">Zůstat tady</button></div>`,
         {}
       );
     e.addEventListener('click', ev => {

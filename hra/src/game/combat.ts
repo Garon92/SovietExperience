@@ -554,8 +554,21 @@ export class Fight {
     if (w && it(w).ammo && this.nabito(w) < (it(w).use || 1) && !has(S.inv, it(w).ammo!)) return null;
     return w;
   }
+  /**
+   * Bajonet: v zásobníku není ani na ránu, ale na délku paže se dá bodnout. Vždycky sedne a je tichý.
+   * Bez cíle = v batohu není čím nabít, takže nic jiného než bodnout tahle zbraň nesvede.
+   */
+  private bod(u?: { x: number; z: number }): Item | null {
+    const w = weapon(),
+      d = w && it(w);
+    if (!w || this.hazi || !d!.ammo || !d!.ef?.bajonet || this.nabito(w) >= (d!.use || 1)) return null;
+    if (u ? Math.hypot(u.x - this.G.me.x, u.z - this.G.me.z) > 1.5 : has(S.inv, d!.ammo)) return null;
+    return { ...d!, id: 'nuz', ammo: undefined, rng: 1, dmg: [9, 16], noise: 3 };
+  }
   d(): Item {
     if (this.hazi) return { ...it(this.hazi), hit: 20 };
+    const b = this.bod();
+    if (b) return b;
     const w = this.w();
     return w
       ? it(w)
@@ -574,7 +587,7 @@ export class Fight {
   }
   cost() {
     const d = this.d();
-    return Math.max(1, d.ap! - (S.a.sil >= 6 && d.ap! >= 6 && !d.ammo && !this.hazi ? 1 : 0));
+    return Math.max(1, d.ap! - (S.a.sil >= 6 && d.ap! >= 6 && !d.ammo && !this.hazi && !this.bod() ? 1 : 0));
   }
   prebitAp() {
     return um('strNabij') ? 0 : 2;
@@ -596,10 +609,12 @@ export class Fight {
   /** Z čeho se skládá šance na zásah: [popis, procenta]. Prázdné = nedosáhnu. */
   rozpis(u: Unit, p = this.part): [string, number][] {
     const G = this.G,
-      d = this.d(),
+      b = this.bod(u),
+      d = b || this.d(),
       r = Math.hypot(u.x - G.me.x, u.z - G.me.z),
       o: [string, number][] = [];
     if (r > (d.rng! > 1 ? d.rng! + (d.ammo || this.hazi ? 1 : 0.6) : 1.5) || !G.lvl.los([G.me.x, G.me.z], [u.x, u.z])) return o;
+    if (b) return [['bajonet', 100]];
     const P = (a: string, v: number) => {
       if (Math.abs(v) >= 0.5) o.push([a, v]);
     };
@@ -629,6 +644,7 @@ export class Fight {
   chance(u: Unit, p = this.part): number {
     const o = this.rozpis(u, p);
     if (!o.length) return 0;
+    if (this.bod(u)) return 100;
     const d = this.d();
     // první rána z krytu a jistota nejdou minout
     if (this.sure || this.used.has('+jiste') || (um('strPrvni') && d.ammo && !this.used.has('prvni') && this.mycover(u))) return 100;
@@ -643,9 +659,12 @@ export class Fight {
   }
   /** Kolik rána průměrně udělá: ať je z čeho vybírat, kam mířit. */
   odhad(u: Unit, p = this.part): [number, number] {
-    const d = this.d();
+    const b = this.bod(u),
+      d = b || this.d();
     if (!d.dmg) return [0, 0];
-    const k = this.sila(d) * KAM[p][1] * (this.slabina(u) === p ? 1.35 : 1) * (this.zady(u) ? ZEZADU : 1) * (this.zeTmy && this.zaloha ? ZE_TMY : 1),
+    const k = b
+        ? 1 + mod('melee') / 100
+        : this.sila(d) * KAM[p][1] * (this.slabina(u) === p ? 1.35 : 1) * (this.zady(u) ? ZEZADU : 1) * (this.zeTmy && this.zaloha ? ZE_TMY : 1),
       a = 100 / (100 + this.pancir(u, d) * 6);
     return [Math.max(1, Math.round(d.dmg[0] * k * a)), Math.max(1, Math.round(d.dmg[1] * k * a))];
   }
@@ -778,18 +797,19 @@ export class Fight {
       w = weapon(),
       strela = !!d.ammo;
     if (this.hazi) return 'Klik: hodíš to sem.';
-    const bodak = strela && !!d.ef?.bajonet && u.dist(me) <= 1.5 && !!w && this.nabito(w) < (d.use || 1);
+    const bodak = this.bod(u),
+      rana = bodak || this.bod() ? 'bodneš' : 'udeříš';
     if (strela && w && !bodak && this.nabito(w) < (d.use || 1))
       return has(S.inv, d.ammo!) ? (this.ap >= this.prebitAp() ? 'Klik: nabiješ.' : 'Na nabití nemáš akce.') : 'Prázdný zásobník.';
     if (this.ap < ap) return 'Na ránu nemáš akce.';
-    if (this.chance(u)) return strela && !bodak ? 'Klik: vystřelíš.' : 'Klik: udeříš.';
+    if (this.chance(u)) return strela && !bodak ? 'Klik: vystřelíš.' : `Klik: ${rana}.`;
     if (d.rng! > 2) return G.lvl.los([me.x, me.z], [u.x, u.z]) ? 'Je moc daleko.' : 'Nevidíš na něj.';
     const [q, c] = this.kNemu(u);
     if (!q) return 'Nedostaneš se k němu.';
     const [x, z] = q[q.length - 1] || [me.x, me.z],
       stihne = Math.hypot(u.x - x, u.z - z) <= (d.rng! > 1 ? d.rng! + 0.5 : 1.5) && this.ap - c >= ap;
-    if (stihne && q.some(s => this.partak(s[0], s[1]))) return 'Klik: protáhneš se kolem parťáka a udeříš.';
-    return stihne ? 'Klik: dojdeš k němu a udeříš.' : 'Klik: přiblížíš se, na ránu už akce nezbudou.';
+    if (stihne && q.some(s => this.partak(s[0], s[1]))) return `Klik: protáhneš se kolem parťáka a ${rana}.`;
+    return stihne ? `Klik: dojdeš k němu a ${rana}.` : 'Klik: přiblížíš se, na ránu už akce nezbudou.';
   }
   async attack(u: Unit) {
     if (!this.my || this.busy || this.over) return;
@@ -800,8 +820,7 @@ export class Fight {
       ap = this.cost(),
       w = weapon();
     this.cil = u;
-    const bodak = !!d.ammo && !!d.ef?.bajonet && !this.hazi && u.dist(me) <= 1.5 && !!w && this.nabito(w) < (d.use || 1);
-    if (d.ammo && w && !bodak && this.nabito(w) < (d.use || 1)) {
+    if (d.ammo && w && !this.bod(u) && this.nabito(w) < (d.use || 1)) {
       if (this.ap >= this.prebitAp() && has(S.inv, d.ammo)) return this.prebij();
       G.ui.toast('Prázdný zásobník', 'ammo', -1);
       return;
@@ -830,15 +849,16 @@ export class Fight {
     me.face(u.x, u.z);
     await wait(140);
     const n = this.twice ? 2 : 1,
+      bodak = this.bod(u),
       Z = UMI_ZBRAN[d.id] || {};
     this.ap = +(this.ap - ap).toFixed(1);
     for (let i = 0; i < n; i++) {
       if (u.st === 'mrtvy' || this.over) break;
       if (bodak) {
-        const bd = { ...d, id: 'nuz', ammo: undefined, rng: 1, dmg: [9, 16] as [number, number], noise: 3 };
-        await this.blow(me, u, bd, true, G);
-        await this.harm(u, R.f(9, 16) * (1 + mod('melee') / 100), R() * 100 < 15, bd);
+        await this.blow(me, u, bodak, true, G);
+        await this.harm(u, R.f(...bodak.dmg!) * (1 + mod('melee') / 100), R() * 100 < 15, bodak);
         cvic('tez', 30, 'b:' + u.foe!.id);
+        this.zaloha = false;
         continue;
       }
       // šance se počítá s nábojem v komoře, ne až po výstřelu
@@ -872,9 +892,11 @@ export class Fight {
     }
     this.twice = false;
     this.bil = me;
-    const no = d.noise || 0;
-    if (no >= 6) G.calm(-no * 1.7, d.ammo ? 'Výstřel' : 'Rámus', d.ammo ? 'gun' : 'hammer');
-    if (d.ammo) {
+    // hluk dělá to, čím se opravdu útočilo: bodnutí dům neprobudí
+    const r = bodak || d,
+      no = r.noise || 0;
+    if (no >= 6) G.calm(-no * 1.7, r.ammo ? 'Výstřel' : 'Rámus', r.ammo ? 'gun' : 'hammer');
+    if (r.ammo) {
       this.hluk(no);
       for (const f of this.foes)
         if (f.rad === 'ticho' && no > 6) {

@@ -156,13 +156,14 @@ import * as OB from './game/obyvatele';
 import * as OS from './game/osady';
 import { zacniUvod } from './game/uvod';
 import { kdeBydli } from './game/dluznik';
-import { loadIdb, obdobi, odloz, odlozene, staraHra, sviti } from './core/state';
+import { loadIdb, novejsi, obdobi, odloz, odlozene, odlozPred, staraHra, sviti } from './core/state';
 import { cloud, cloudOpen, cloudTake, cloudHold } from './core/cloud';
 import { hook, S, setS, setRaw, srovnej, Save, Pas, newSave, loadRaw, save, dayN, cityS, it, kg, maxKg, pocasi } from './core/state';
 import { Game } from './game/game';
 import { lerp, clamp, hash } from './core/rng';
 import { VEL } from './data/hlasy';
 import { wait, SPD } from './game/units';
+import { predej } from './game/stafeta';
 import * as EV from './data/events';
 import * as ZAST from './data/zastavky';
 const st = document.createElement('style');
@@ -426,9 +427,23 @@ let title = true,
 ui.show(false);
 e.fade.value = 1;
 if (!P.has('auto')) audio.prep();
+/** Poslední hra ze zálohy. Čte se hned od začátku, ať na ni titul nečeká. */
+let zaloha = loadIdb(),
+  plnoRek = false,
+  nicT = -1e9;
+hook.plno = nic => {
+  // jednou stačí; dokud se hra nemá kam uložit vůbec, připomene se každé čtyři minuty
+  if (title || (nic ? performance.now() - nicT < 240000 : plnoRek)) return;
+  if (nic) nicT = performance.now();
+  else plnoRek = true;
+  ui.toast(
+    nic ? 'Hra se nemá kam uložit. Dej ji do souboru: nastavení, Přenést hru' : 'Úložiště prohlížeče je plné. Hra se ukládá do zálohy',
+    'save',
+    -1
+  );
+};
 /** Pozadí titulu: vlastní město v noci, z oken svítí jen to tvoje. */
-function backdrop() {
-  const old = loadRaw();
+function backdrop(old = loadRaw()) {
   if (old) setS(old);
   else fresh(vychozi('hornik'), 777);
   G.load();
@@ -496,17 +511,12 @@ async function titleScreen() {
   s();
   await wait(900);
   sw.remove();
-  const loc = loadRaw(),
+  const loc = await zdejsi(),
     cs = await Promise.race([sky, wait(4500).then(() => undefined)]);
   if (cs && cs.last > (loc?.last || 0) + 3000) {
     // na jiném zařízení běží jiný svět: ten zdejší se neztratí
     if (loc && loc.seed !== cs.seed) await odloz(loc);
     setRaw(cs);
-  }
-  // prohlížeč smazal běžné úložiště: zkus zálohu
-  if (!loadRaw()) {
-    const z = await Promise.race([loadIdb(), wait(1500).then(() => null)]);
-    if (z) setRaw(z);
   }
   const old = loadRaw(),
     stara = staraHra(),
@@ -532,14 +542,39 @@ async function titleScreen() {
     if (!b) return;
     audio.sfx('clank');
     if (b.dataset.g === 'go') {
-      setS(loadRaw()!);
+      // přesně ta hra, která je na tlačítku; novější jen tehdy, když se mezitím hrála vedle v jiném okně
+      const ted = loadRaw();
+      setS(ted?.seed === old!.seed ? novejsi(old, ted)! : old!);
       start(t, false);
     } else if (b.dataset.g === 'odjinud') nahraj(t, prijemTitul);
     else if (b.dataset.g === 'hry') nahraj(t, vyberOdlozenou);
-    else choose(t);
+    else void novaHra(t, b);
   });
   // foťák telefonu otevřel hru z kódu na druhém zařízení
   if (zOdkazu()) nahraj(t, prijemTitul);
+}
+/**
+ * Poslední hra na tomhle zařízení. Do plného úložiště se nová verze nevejde, leží pak jen v záloze:
+ * vyhraje ta zapsaná později a ta druhá zůstane po ruce.
+ */
+async function zdejsi(): Promise<Save | null> {
+  const loc = loadRaw(),
+    z = await Promise.race([zaloha, wait(5000).then(() => undefined)]);
+  if (z === undefined) {
+    // záloha se neozvala včas: když je v ní dál než tady, hra se zeptá
+    void zaloha.then(s => {
+      if (s && (s.last || 0) > (loc?.last || 0)) {
+        late = s;
+        lateTady = true;
+      }
+    });
+    return loc;
+  }
+  if (!z || novejsi(loc, z) === loc) return loc;
+  if (loc && loc.seed !== z.seed) await odloz(loc);
+  else if (loc && loc.t > z.t + 5) await odlozPred(loc);
+  setRaw(z);
+  return z;
 }
 /** Kdo je právě slyšet v uložené hře: tím se hráč vrací tam, kde přestal. Jinak jen to, o co v celé hře jde. */
 function kdoVola(old: Save | null): string {
@@ -568,20 +603,24 @@ function vetaVSumu(e: HTMLElement, t: string) {
 /** Hra uložená na claude.ai z jiného zařízení. */
 const sky = cloudOpen();
 let started = false,
-  late: Save | null = null;
+  late: Save | null = null,
+  /** ta novější hra není z jiného zařízení, ale ze zdejší zálohy */ lateTady = false;
 sky.then(s => {
   if (s && started && s.last > cloud.seen) {
     cloudHold();
     late = s;
+    lateTady = false;
   }
 });
 cloud.newer = s => {
   late = s;
+  lateTady = false;
 };
 cloud.velka = () => ui.toast('Na přenos mezi počítači je hra moc velká. V prohlížeči se ukládá dál', 'save', -1);
 setInterval(() => {
   if (!late || title || G.mode !== 'volno' || G.lock || ui.cur) return;
-  const s = late;
+  const s = late,
+    tady = lateTady;
   late = null;
   ui.newer(
     s,
@@ -589,10 +628,12 @@ setInterval(() => {
       if (S && S.seed !== s.seed) await odloz(S);
       setRaw(s);
       setS(s);
-      cloudTake(s.last);
+      if (!tady) cloudTake(s.last);
       void start(document.createElement('i'), false);
     },
-    () => cloudTake(s.last)
+    // odmítnutá záloha zůstane mezi návraty o den
+    () => (tady ? void (s.seed === S.seed ? odlozPred(s) : odloz(s)) : cloudTake(s.last)),
+    tady
   );
 }, 700);
 /** Hra ze souboru rovnou z titulu: pro toho, kdo přichází z jiné adresy nebo z jiného počítače. */
@@ -624,6 +665,16 @@ function nahraj(t: HTMLElement, vyber: (e: HTMLElement, hotovo: (s: Save) => voi
     loadRaw()?.seed
   );
 }
+/** Rozehraná hra se před novou odloží stranou. Když to nejde, přepíše se až po druhém kliknutí. */
+async function novaHra(t: HTMLElement, b: HTMLElement) {
+  const o = loadRaw();
+  if (o && !b.dataset.jo && !(await odloz(o))) {
+    b.dataset.jo = '1';
+    b.innerHTML = ic('skull') + 'Opravdu smazat a začít znovu?';
+    return;
+  }
+  choose(t);
+}
 /** Nová hra: nejdřív pas. */
 function choose(t: HTMLElement) {
   const lg = t.querySelector('.lg') as HTMLElement,
@@ -643,57 +694,6 @@ function choose(t: HTMLElement) {
   });
 }
 /** Ve stejném světě začne někdo nový. Kdo žil, zůstane jako náčelník; kdo zemřel, má hrob. */
-const SVET = [
-  'cities',
-  'city',
-  'store',
-  't',
-  'cenik',
-  'krivky',
-  'zpr',
-  'smenky',
-  'dluhy',
-  'pevna',
-  'trate',
-  'prace',
-  'zna',
-  'koupA',
-  'dodavky',
-  'seed',
-  'lide',
-  'pov',
-  'mapy',
-  'pasky',
-  'stanice',
-  'album',
-  'poh',
-  'svaz',
-  'svit',
-  'moc',
-  'vyz',
-  'sablony',
-  'auta',
-  'trasy',
-  'zak',
-  'frakce',
-  'vid',
-  'evs',
-  'dif',
-  'plany',
-  'vypravy',
-  'zver',
-  'hrnec',
-  'dom',
-  'osy',
-  'hl',
-  'zac',
-  'vyzN',
-  'vyzP',
-  'vyzT',
-  'vyzF'
-];
-/** Co si z počítadel svět nepamatuje: vousy, cigarety, léky. */
-const MOJE = ['holeni', 'kour', 'kourdo', 'morfium'];
 ui.stafeta = () => {
   const old: any = S,
     zije = !old.tvrdy || old.hp > 0,
@@ -708,45 +708,7 @@ ui.stafeta = () => {
       ui.show(true);
     },
     hotovo: p => {
-      // nový člověk přichází domů, ne tam, kde ten před ním zůstal ležet
-      const D = old.cities[old.dom];
-      if (D && old.dom !== old.city && D.base?.b >= 0) {
-        old.cities[old.city].sklad = old.store;
-        old.city = old.dom;
-        old.store = D.sklad || [];
-        delete D.sklad;
-      }
-      const n: any = newSave(p, old.seed, old.city, old.cities[old.city]),
-        auta = n.auta || [],
-        dluhy = n.dluhy || [];
-      for (const k of SVET) if (old[k] !== undefined) n[k] = old[k];
-      // co si nový člověk přinesl s sebou, nesmí přepsat svět
-      for (const a of auta) (n.auta ||= []).push({ ...a, id: 'a' + Date.now().toString(36) });
-      for (const d of dluhy) (n.dluhy ||= []).push({ ...d, do: d.do + dayN(old.t) - 1 });
-      n.stats = { ...old.stats, stafeta: (old.stats.stafeta || 0) + 1 };
-      for (const k of MOJE) delete n.stats[k];
-      // nový člověk přichází do domu, kde už se svítí
-      n.uvod = undefined;
-      for (const [k, v] of Object.entries({ prohledano: 2, mluvil: 1, byty: 1, prihody: 1, spal: 1 })) n.stats[k] = Math.max(n.stats[k] || 0, v);
-      n.goals = { ...old.goals };
-      // parta zůstává doma, ať velel kdokoli
-      n.cities[n.city].crew.push(...(old.parta || []).filter((q: any) => q.hp === undefined || q.hp > 0));
-      if (zije) {
-        const c = n.cities[n.city];
-        if (c.base?.b >= 0) n.store.push(...(old.inv || []));
-        c.crew.push({
-          id: 'nac' + Date.now(),
-          name: old.name,
-          f: !!old.zena,
-          por: 'l1',
-          job: 'hlida',
-          lvl: Math.min(10, Math.ceil(old.lvl / 3)),
-          mood: 3,
-          ver: 100,
-          dov: old.dov,
-          eq: old.eq
-        });
-      }
+      predej(p, old);
       start(t, false);
     }
   });
@@ -787,6 +749,7 @@ async function start(t: HTMLElement, neu: boolean) {
 }
 ui.odZnova = () => void start(document.createElement('i'), false);
 ui.onNew = () => {
+  zaloha = loadIdb();
   backdrop();
   e.fade.value = 1;
   titleScreen();
@@ -1144,10 +1107,13 @@ if (P.has('auto')) {
   ui.show(true);
   ui.hud();
   requestAnimationFrame(loop);
-} else {
-  backdrop();
-  void e.zahrej(5000);
-  requestAnimationFrame(loop);
-  titleScreen();
-}
+} else
+  void (async () => {
+    // v běžném úložišti nic není: na pozadí titulu má stát město ze zálohy, ne cizí
+    const loc = loadRaw();
+    backdrop(loc || (await Promise.race([zaloha, wait(1500).then(() => null)])));
+    void e.zahrej(5000);
+    requestAnimationFrame(loop);
+    void titleScreen();
+  })();
 export { cityS };

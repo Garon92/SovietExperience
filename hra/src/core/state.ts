@@ -766,6 +766,7 @@ export interface Save {
   /** známé otřesy */ zpr?: string[];
   zak?: any[];
   trasy?: any[];
+  /** kdo je z domova na výpravě a kdy se vrátí */ vypravy?: import('../game/vyprava').Vyprava[];
   /** kdo s kým z party a z domova vychází (game/vztahy.ts); klíč jsou dvě id s čárou */ vzt?: Record<string, import('../game/vztahy').Vztah>;
   /** kdy se mezi nimi smí zase něco stát */ vztT?: number;
   /** která chvíle mezi lidmi byla naposledy kdy */ vztB?: Record<string, number>;
@@ -842,7 +843,12 @@ export interface Save {
   /** co dělají parťáci v boji; bez záznamu bojují po svém */ rozkaz?: 'sami' | 'umne' | 'kryj' | 'cil';
   /** komu hráč dluží a do kterého dne */ dluhy?: { kdo: string; kolik: number; do: number; mesto: string; den?: number }[];
 }
-export const hook = { /** těsně před uložením */ pred: () => {}, saved: () => {}, /** nová hra nebo načtená */ nacteno: () => {} };
+export const hook = {
+  /** těsně před uložením */ pred: () => {},
+  saved: () => {},
+  /** nová hra nebo načtená */ nacteno: () => {},
+  /** běžné úložiště hru nevzalo; `nic` = nevzala ji ani záloha */ plno: (_nic: boolean) => {}
+};
 export let S: Save = null as any;
 rodPodle(() => !!S?.zena);
 /** Velká vánice. */
@@ -1026,34 +1032,65 @@ const IDB = {
     }
   }
 };
+/** Kdy vznikl nejnovější zápis, který hra zná. Hodiny počítače můžou skočit zpátky, pořadí zápisů ne. */
+let posl = 0;
+export const ted = () => (posl = Math.max(Date.now(), posl + 1));
+/** Běžné úložiště poslední stav nevzalo (bývá plné): platí to, co je v paměti a v záloze. */
+let plno = false;
+/**
+ * Zapíše hru do běžného úložiště. Když se nevejde, jde hned do zálohy a stará kopie z běžného úložiště zmizí,
+ * jakmile je záloha opravdu na disku: v něm je vždycky buď poslední stav, nebo nic.
+ */
 const uloz = (j: string) => {
   mem = j;
   try {
     localStorage.setItem(KEY, j);
-  } catch {}
+    plno = false;
+  } catch {
+    plno = true;
+    void IDB.put(ZAL + 'ted', j).then(ok => {
+      if (ok && plno)
+        try {
+          localStorage.removeItem(KEY);
+        } catch {}
+      hook.plno(!ok);
+    });
+  }
 };
-export const setRaw = (s: Save) => uloz(JSON.stringify(s));
-let idbT = 0;
+/** Hra odjinud nebo ze zálohy: od teď je to ta poslední. Platí to i pro zálohu, jinak by se příště nabídla ta před ní. */
+export const setRaw = (s: Save) => {
+  uloz(JSON.stringify(s));
+  if (!plno) void IDB.put(ZAL + 'ted', mem!);
+};
+let idbT = -1e9;
 export const save = () => {
   if (!S) return;
-  S.last = Date.now();
+  S.last = ted();
   hook.pred();
   uloz(JSON.stringify(S));
-  if (Date.now() - idbT > 20000) {
-    idbT = Date.now();
-    void IDB.put(ZAL + 'ted', mem!);
+  if (performance.now() - idbT > 20000) {
+    idbT = performance.now();
+    if (!plno) void IDB.put(ZAL + 'ted', mem!);
     void IDB.put(ZAL + 'den' + (dayN() % 3), mem!);
   }
   hook.saved();
 };
 const cti = (j: string | null) => {
   try {
-    return j ? srovnej(JSON.parse(j)) : null;
+    const s: Save | null = j ? srovnej(JSON.parse(j)) : null;
+    if (s?.last) posl = Math.max(posl, s.last);
+    return s;
   } catch {
     return null;
   }
 };
-export const loadRaw = (): Save | null => cti(ctiKlic(KEY) || mem);
+/** Ta z obou, která se zapsala později. Číslo dne nerozhoduje: hráč se mohl vrátit schválně. */
+export const novejsi = (a: Save | null, b: Save | null) => (a && b ? ((b.last || 0) > (a.last || 0) ? b : a) : a || b);
+/** Rozehraná hra z běžného úložiště; když se tam poslední zápis nevešel, z paměti. */
+export const loadRaw = (): Save | null => {
+  const a = cti(ctiKlic(KEY));
+  return a && !plno ? a : novejsi(a, cti(mem));
+};
 /** Uložená hra z dřívější verze: číslo dne a jméno, ať ji umíme slušně poznat. Jen se přečte. */
 export function staraHra(j?: string): { name: string; den: number } | null {
   for (const t of j === undefined ? STARE.map(ctiKlic) : [j])
@@ -1063,7 +1100,7 @@ export function staraHra(j?: string): { name: string; den: number } | null {
     } catch {}
   return null;
 }
-/** Když prohlížeč smazal běžné úložiště, zkusí ještě zálohu. */
+/** Poslední stav ze zálohy: pro případ, že běžné úložiště prohlížeč smazal nebo se do něj hra nevešla. */
 export const loadIdb = async () => cti(await IDB.get(ZAL + 'ted'));
 /** Zálohy z posledních tří herních dnů, od nejnovější. */
 export const zalohy = async () =>
@@ -1088,8 +1125,11 @@ const stranou = (): string[] => {
 /** Odloží hru stranou, aby ji nová nepřepsala. Každý svět je tam jednou, vždycky ten poslední stav. */
 export const odloz = async (s: Save | null | undefined): Promise<boolean> => {
   if (!s) return false;
-  const j = JSON.stringify(s);
-  if (await IDB.put(ZAL + 'svet' + s.seed, j)) return true;
+  const j = JSON.stringify(s),
+    k = ZAL + 'svet' + s.seed;
+  // co je stranou novější, to starší kopie nepřepíše
+  if (((cti(await IDB.get(k)) as Save | null)?.last || 0) > (s.last || 0)) return true;
+  if (await IDB.put(k, j)) return true;
   try {
     localStorage.setItem(STRANOU + s.seed, j);
     return true;
@@ -1104,7 +1144,8 @@ export const odlozene = async (krome?: number): Promise<Save[]> =>
     ...stranou().map(k => cti(ctiKlic(k)))
   ]
     .filter((s): s is Save => !!s && s.seed !== krome)
-    .sort((a, b) => (b.last || 0) - (a.last || 0));
+    .sort((a, b) => (b.last || 0) - (a.last || 0))
+    .filter((s, i, L) => L.findIndex(x => x.seed === s.seed) === i);
 export const zahodHru = (seed: number) => {
   try {
     localStorage.removeItem(STRANOU + seed);
@@ -1143,6 +1184,7 @@ export const naText = () => {
 export const zTextu = (t: string) => cti(t.trim());
 export const wipe = () => {
   mem = null;
+  plno = false;
   try {
     localStorage.removeItem(KEY);
   } catch {}
