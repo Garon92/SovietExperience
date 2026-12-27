@@ -11,7 +11,7 @@ import { RYS } from '../data/lide';
 import type { Estate } from '../world/estate';
 import { najdiMisto, pridej } from '../world/pridane';
 import { maRys, sklon, veta, vekSk } from './lide';
-import { lezi } from './parta';
+import { lezi, srovnejDruzinu } from './parta';
 import { smir } from './domov';
 import { domov } from './svet';
 import { zapis } from './denik';
@@ -253,6 +253,7 @@ function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
   if (f.pryc) {
     const x = f.pryc === 1 ? a : b;
     odejde(x);
+    srovnejDruzinu(G);
     return `${x.name} ${x.f ? 'odešla' : 'odešel'}`;
   }
   if (f.domu && S.parta.includes(a)) (G as any).domu?.(a);

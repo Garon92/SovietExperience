@@ -583,12 +583,12 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony') {
   });
 }
 /** Co je na trati jako další a tlačítko, které u toho zastaví. */
-function zastBtn(j: JizdaV, d: { id: string; k: number } | null | undefined): string {
+function zastBtn(j: JizdaV, d: { id: string; za: number } | null | undefined): string {
   if (!d) return '';
   const z = zastM(d.id)!,
     D = DZ[z.typ],
     q = zatarZ(z.id),
-    za = Math.max(5, Math.round(((d.k - kdeJede(j)) * ((j.puv?.t1 ?? j.t1) - j.t0)) / 5) * 5) / 60;
+    za = Math.max(5, Math.round(d.za / 5) * 5) / 60;
   return `<button data-co="stuj" class="${j.puv ? 'on' : ''}" ${T(
     z.cs,
     j.puv

@@ -573,13 +573,16 @@ export class Yard {
     const back: [string, number][] = [];
     if (this.isBelt(o)) {
       const q = this.at2.get(k),
-        all = q ? [o, q] : [o];
+        // když se bere celý dvůr, mřížka se ještě nepřepočítala: co už je pryč, se podruhé nevrátí
+        all = (q ? [o, q] : [o]).filter(b => this.y.b.includes(b));
+      if (!all.length) return null;
       for (const b of all) {
         back.push(...this.cenaPasu(b));
         for (const i of b.its) back.push([i[0], 1]);
       }
       this.y.b = this.y.b.filter(b => !all.includes(b));
     } else {
+      if (!this.y.m.includes(o)) return null;
       for (const c of cenaStroje(o.k as any)) back.push([c[0], c[1]]);
       for (let l = 1; l <= (o.lv || 0); l++) for (const c of STUPNE[l].cena) back.push([c[0], c[1]]);
       for (const L of [o.in, o.bed || {}]) for (const [i, n] of Object.entries(L)) if (n > 0) back.push([i, Math.floor(n)]);

@@ -620,7 +620,7 @@ export class Hra extends Dvur {
   }
   jobDone(j: Job): St[] {
     if (this.jobHave(j) < j.n) return [];
-    if (j.k === 'sezen') spend([S.store, S.inv], j.i, j.n);
+    if (j.k === 'sezen' && !this.pay([[j.i, j.n]])) return [];
     this.c.board = this.c.board!.filter(x => x !== j);
     if (j.k === 'parta') this.c.presp = dayN() + 5 + R.int(0, 4);
     this.c.tips = this.c.tips.filter(t => !j.key || t.key !== j.key);

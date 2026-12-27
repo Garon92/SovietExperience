@@ -10,7 +10,7 @@ import { mn } from '../core/rod';
 import { pripravTvar, tvarPana } from '../ui/panfoto';
 import { panHlas } from '../ui/panhlas';
 import type { Hra } from './base';
-import { bezHrace, klidPana, Konec, pamet, tahNoci, veta, vrat, vyberTah } from './pani';
+import { bezHrace, drzi, klidPana, Konec, pamet, tahNoci, veta, vrat, vyberTah } from './pani';
 import { bohatstvi, cenaKlidu, jeMaly, stoji } from './obrana';
 import { doma } from './daleko';
 import { nocT } from './tma';
@@ -494,7 +494,7 @@ export const vykupne = (typ: 'clovek' | 'stroj') =>
   Math.round((typ === 'clovek' ? 90 : 60) + S.lvl * (typ === 'clovek' ? 14 : 9) + Math.min(240, bohatstvi(S.store) * 0.02));
 /** Okno o tom, co nebo koho mají. Pokaždé stejné volby: zaplatit, dojít si pro něj, nebo počkat, až se vrátí sám. */
 export function zpetOkno(G: Hra, k: string, id?: string, sama = false): boolean {
-  const x = S.pani?.[k]?.ma?.find(m => !id || m.id === id);
+  const x = drzi(k).find(m => !id || m.id === id);
   if (!x) return false;
   const lidi = G.c.crew.filter(q => !q.vyp && (q.zran || 0) <= S.t).length + S.parta.length,
     dni = Math.max(1, x.do - nocT()),
@@ -541,5 +541,8 @@ export function zpetOkno(G: Hra, k: string, id?: string, sama = false): boolean 
 /** Ráno po únosu se pán ozve sám, jednou. Dál už je to na hráči. */
 export function ranniVykupne(G: Hra) {
   if (G.mode !== 'volno' || G.ui.cur || G.rd || !G.isHome()) return;
-  for (const [k, P] of Object.entries(S.pani || {})) if (P.ma?.length && !P.ma[0].rek) return void zpetOkno(G, k, undefined, true);
+  for (const k of Object.keys(S.pani || {})) {
+    const x = drzi(k)[0];
+    if (x && !x.rek) return void zpetOkno(G, k, x.id, true);
+  }
 }

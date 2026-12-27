@@ -148,6 +148,10 @@ export function pustDruha(G: Game, u: Unit) {
   G.street = G.floor ? G.street.filter(x => x !== u) : G.units;
   u.dispose();
 }
+/** Kdo už do party nepatří, ten vedle hráče ani nejde, ani za něj nebojuje. Pomocníci na jeden boj zůstanou. */
+export function srovnejDruzinu(G: Game) {
+  for (const u of [...(G.druzi || [])]) if (u.crew && !u.docasny && !S.parta.includes(u.crew)) pustDruha(G, u);
+}
 /** Před změnou patra nebo ulice: parta zmizí ze světa a její zdraví se uloží. */
 export function druzinaPryc(G: Game) {
   for (const u of [...G.druzi]) pustDruha(G, u);

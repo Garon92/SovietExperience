@@ -1,4 +1,5 @@
 // POZOR, PROZRAZUJE: moc: hlavní města a jejich páni, frakce, velké stavby, vyhlášky, hodnosti, dary krajů a plány pětiletek. Problémy měst jsou v problemy.ts.
+import { ks, mn } from '../core/rod';
 import type { BK } from '../world/panelak';
 /** Hlavní město kraje: sídlí v něm pán kraje a odtud se kraj rozsvěcí. */
 export const HLAVNI: Record<string, string> = {
@@ -63,7 +64,7 @@ export interface Frakce {
   /** komu vadí, když jim pomůžeš */ proti: string;
   /** čtyři stupně přízně */ da: [string, string][];
   /** co si říkají o zboží: [věc, kolik] */ zada: [string, number][];
-  /** nebo o skutek: [počítadlo, kolik, věta] */ skutek: [string, number, string][];
+  /** nebo o skutek: [počítadlo, kolik, věta pro ten počet] */ skutek: [string, number, (n: number) => string][];
 }
 /** Kolik pověsti je potřeba na který stupeň. */
 export const STUPNE_F = [15, 35, 60, 85];
@@ -90,10 +91,10 @@ export const FRAKCE: Frakce[] = [
       ['vodka', 6]
     ],
     skutek: [
-      ['v:vse', 40, 'Vyrob na dvoře 40 kusů'],
-      ['strojeP', 4, 'Postav čtyři stroje'],
-      ['okna', 3, 'Rozsviť tři okna'],
-      ['trate', 1, 'Oprav úsek trati']
+      ['v:vse', 40, n => `Vyrob na dvoře ${ks(n)}`],
+      ['strojeP', 4, n => `Postav ${mn(n, 'stroj', 'stroje', 'strojů')}`],
+      ['okna', 3, n => `Rozsviť ${mn(n, 'okno', 'okna', 'oken')}`],
+      ['trate', 1, () => 'Oprav úsek trati']
     ]
   },
   {
@@ -118,9 +119,9 @@ export const FRAKCE: Frakce[] = [
       ['cigarety', 8]
     ],
     skutek: [
-      ['zabito', 8, 'Poraz osm soupeřů'],
-      ['odrazeno', 1, 'Odraž nájezd'],
-      ['domy', 1, 'Zaber vchod']
+      ['zabito', 8, n => `Poraz ${mn(n, 'soupeře', 'soupeře', 'soupeřů')}`],
+      ['odrazeno', 1, () => 'Odraž nájezd'],
+      ['domy', 1, () => 'Zaber vchod']
     ]
   },
   {
@@ -145,9 +146,9 @@ export const FRAKCE: Frakce[] = [
       ['dziny', 1]
     ],
     skutek: [
-      ['prodano', 600, 'Prodej zboží za 600 ₽'],
-      ['zakazky', 2, 'Splň dvě zakázky'],
-      ['tras', 1, 'Založ vlastní trasu']
+      ['prodano', 600, n => `Prodej zboží za ${n} ₽`],
+      ['zakazky', 2, n => `Splň ${mn(n, 'zakázku', 'zakázky', 'zakázek')}`],
+      ['tras', 1, () => 'Založ vlastní trasu']
     ]
   },
   {
@@ -172,9 +173,9 @@ export const FRAKCE: Frakce[] = [
       ['petrolejka', 2]
     ],
     skutek: [
-      ['ukoly', 1, 'Splň někomu slib'],
-      ['okna', 4, 'Rozsviť čtyři okna'],
-      ['dary', 2, 'Obdaruj dva lidi']
+      ['ukoly', 1, () => 'Splň někomu slib'],
+      ['okna', 4, n => `Rozsviť ${mn(n, 'okno', 'okna', 'oken')}`],
+      ['dary', 2, n => `Obdaruj ${mn(n, 'člověka', 'lidi', 'lidí')}`]
     ]
   },
   {
@@ -199,9 +200,9 @@ export const FRAKCE: Frakce[] = [
       ['sklo', 14]
     ],
     skutek: [
-      ['vyzkumu', 1, 'Dokonči výzkum'],
-      ['fotky', 2, 'Vyfoť dva domy'],
-      ['mist', 2, 'Objev dvě malá místa']
+      ['vyzkumu', 1, () => 'Dokonči výzkum'],
+      ['fotky', 2, n => `Vyfoť ${mn(n, 'dům', 'domy', 'domů')}`],
+      ['mist', 2, n => `Objev ${mn(n, 'malé místo', 'malá místa', 'malých míst')}`]
     ]
   },
   {
@@ -226,9 +227,9 @@ export const FRAKCE: Frakce[] = [
       ['zlato', 1]
     ],
     skutek: [
-      ['okradeno', 2, 'Vytáhni dvě peněženky'],
-      ['pult', 2, 'Nakup dvakrát pod pultem'],
-      ['dvere', 4, 'Otevři čtyři zámky']
+      ['okradeno', 2, n => `Vytáhni ${mn(n, 'peněženku', 'peněženky', 'peněženek')}`],
+      ['pult', 2, n => `Nakup ${n}× pod pultem`],
+      ['dvere', 4, n => `Otevři ${mn(n, 'zámek', 'zámky', 'zámků')}`]
     ]
   }
 ];

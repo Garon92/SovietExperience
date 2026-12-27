@@ -22,7 +22,7 @@ import { jmeno } from '../game/people';
 import { RT_CS } from '../world/plan';
 import type { UI } from '../game/game';
 import { TAHY } from '../data/najezdy';
-import { jmenoPana } from '../game/pani';
+import { drzi, jmenoPana, kdoDrzi } from '../game/pani';
 import { zpetOkno } from '../game/tahy';
 import { daleko, drobnost, nocniHud } from './nochud';
 import { POR } from '../data/poruchy';
@@ -301,7 +301,7 @@ export class Ui extends Panels implements UI {
       return v ? halaOkno(this as any, v) : this.yard();
     }
     if (a === 'zpet') {
-      const k = Object.keys(S.pani || {}).find(k => S.pani![k].ma?.length);
+      const k = kdoDrzi();
       return void (k && this.G.mode === 'volno' && !this.cur && zpetOkno(G as any, k));
     }
     if (a === 'obrana') return this.st.on ? this.st.cmd('c:obrana') : kObrane(this);
@@ -723,11 +723,11 @@ export class Ui extends Panels implements UI {
     const G = this.G,
       y = G.yard?.y,
       // koho nebo co si pán odvezl: dokud to hráč neřeší, je to pořád na očích
-      drz = Object.entries(S.pani || {}).find(([, P]) => P.ma?.length),
-      x = drz?.[1].ma![0],
+      drz = kdoDrzi(),
+      x = drz && drzi(drz)[0],
       zpet =
         x && y && !G.rd
-          ? `<div class="hz dk zle" data-a="zpet" data-tic="${x.typ === 'clovek' ? 'person' : 'truck'}" data-tip="${x.cs}|Má to u sebe ${jmenoPana(drz![0])}.|samo se vrátí=za ${mn(Math.max(1, x.do - G.nid()), 'den', 'dny', 'dní')}|Klik: jak to dostat zpátky.">${ic(x.typ === 'clovek' ? 'person' : 'truck')}<span>Dostat zpátky</span></div>`
+          ? `<div class="hz dk zle" data-a="zpet" data-tic="${x.typ === 'clovek' ? 'person' : 'truck'}" data-tip="${x.cs}|Má to u sebe ${jmenoPana(drz!)}.|samo se vrátí=za ${mn(Math.max(1, x.do - G.nid()), 'den', 'dny', 'dní')}|Klik: jak to dostat zpátky.">${ic(x.typ === 'clovek' ? 'person' : 'truck')}<span>Dostat zpátky</span></div>`
           : '';
     if (!y || G.rd || y.arm !== G.nid()) return zpet;
     const h = G.hrozba();

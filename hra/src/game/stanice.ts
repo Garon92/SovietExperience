@@ -85,11 +85,11 @@ export const jdeTopit = (G: Game) => !!tady(G, 'kamna') && (hori(G) || paliva().
 // ——— generátor ———
 /** Kolik dní vydrží kanystr. */
 export const NADRZ = 4;
-/** Nový den: generátor si vezme benzín. Vrátí, jestli běží. */
-export function dolej(c: City): boolean {
+/** Nový den: generátor si vezme benzín z toho, co je po ruce (doma i z batohu, na dálku jen ze skladu). Vrátí, jestli běží. */
+export function dolej(c: City, z = [S.store, S.inv]): boolean {
   if (!c.stations.generator) return false;
   let b = c.benz ?? 0;
-  if (b < 1 && spend([S.store, S.inv], 'kanystr', 1)) b = NADRZ;
+  if (b < 1 && spend(z, 'kanystr', 1)) b = NADRZ;
   // půlka = dnes ještě dojede na to, co je v nádrži; nula = stojí
   c.benz = b < 1 ? 0 : b - 1 || 0.5;
   return b >= 1;

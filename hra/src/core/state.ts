@@ -339,6 +339,7 @@ export interface ZadF {
   s?: number;
   n: number;
   /** stav počítadla na začátku */ od?: number;
+  /** kolikátým postaveným strojem to začalo */ sn?: number;
   do: number;
 }
 export interface StavS {
@@ -472,6 +473,7 @@ export interface Cidlo {
   /** rampa: kdy naposled vystřelila */ den?: number;
   /** kdy má běžet; bez něj pořád */ kdy?: Rizeni;
   /** proud dostane: 1 první, −1 až co zbude */ pt?: 1 | -1;
+  /** kolikátý postavený: podle toho se pozná, co přibylo od zadání úkolu */ nv?: number;
 }
 /** Hala v ovládnutém vchodě: která stavba, který recept, kolik pater. */ export interface Hala {
   k: string;
@@ -502,6 +504,7 @@ export interface Cidlo {
     vp?: number;
     /** stupeň vylepšení a kolik vydrží (jen pro krok zpět) */ lv?: number;
     hp?: number;
+    /** kolikátý postavený stroj to byl (jen pro krok zpět a stěhování) */ nv?: number;
     voz?: number;
     bv?: 1;
     dor?: 1;
@@ -1275,12 +1278,14 @@ export function mk(i: string, n = 1, luck = 0, minQ = 0, f = 1): St {
 /** Uvařené jídlo je jedno a totéž, i když vyšlo jednou řidší a jednou hustší. */
 const coJeTo = (s: St) => (s.i === 'esus' ? s.u?.[0] || '' : String(s.u || ''));
 export const same = (a: St, b: St) => a.i === b.i && !ITEMS[a.i].slot && !ITEMS[b.i].slot && !a.jm && !b.jm && coJeTo(a) === coJeTo(b);
-export const add = (L: St[], s: St) => {
+/** Přidá věc a vrátí kus, který v seznamu opravdu leží: u výbavy je to právě ten přidaný. */
+export const add = (L: St[], s: St): St => {
   const e = L.find(x => same(x, s));
-  if (!e) return void L.push({ ...s });
+  if (!e) return L[L.push({ ...s }) - 1];
   // stejné jídlo se slije dohromady, takže zasytí průměrně
   if (e.i === 'esus' && e.u && s.u) e.u = [e.u[0], String(Math.round((+e.u[1] * e.n + +s.u[1] * s.n) / (e.n + s.n)))];
   e.n += s.n;
+  return e;
 };
 export const take = (L: St[], s: St, n = 1) => {
   const k = L.indexOf(s);
@@ -1312,9 +1317,39 @@ export const spend = (Ls: St[][], i: string, n: number) => {
     }
   return n <= 0;
 };
+type Cena = readonly (readonly [string, number])[];
+/** Dá se to celé zaplatit tím, co jde z ruky? Věc uvedená dvakrát se počítá dvakrát. */
+export const dost = (Ls: St[][], c: Cena): boolean => {
+  const C = new Map<string, number>();
+  for (const [i, n] of c) C.set(i, (C.get(i) || 0) + n);
+  for (const [i, n] of C) if (Ls.reduce((a, L) => a + volne(L, i), 0) < n - 1e-6) return false;
+  return true;
+};
+/** Zaplatí všechno, nebo nic: nejdřív spočítá, co jde opravdu dát z ruky, a teprve potom bere. */
+export const zaplat = (Ls: St[][], c: Cena): boolean => {
+  if (!dost(Ls, c)) return false;
+  for (const [i, n] of c) spend(Ls, i, n);
+  return true;
+};
+/** Věc má, ale z ruky ji nedá: proč. '' = jde dát, nebo ji nemá vůbec. */
+export const proDrzi = (Ls: St[][], i: string): string => {
+  if (Ls.some(L => volne(L, i) > 0)) return '';
+  const s = Ls.flat().find(s => s.i === i && svoje(s));
+  return !s ? '' : s.zam ? 'máš jen zamčené' : s.jm ? 'máš jen pojmenované' : 'máš jen vylepšené';
+};
 export const kgOf = (L: St[]) => L.reduce((a, s) => a + it(s).kg * s.n, 0);
 /** Cena věci: kvalita ji zvedá, opotřebení sráží až o půlku. */
 export const val = (s: St) => it(s).val * (1 + (s.q || 0) * 0.55) * (s.jm ? 4 : 1) * (1 - Math.min(100, s.o || 0) / 200) * s.n;
+/** Je to tentýž kus výbavy? U surovin stačí druh. */
+export const stejnyKus = (a: St, b: St) =>
+  a.i === b.i &&
+  (!ITEMS[a.i].slot ||
+    ((a.q || 0) === (b.q || 0) &&
+      (a.o || 0) === (b.o || 0) &&
+      a.jm === b.jm &&
+      (a.z || 0) === (b.z || 0) &&
+      String(a.up || '') === String(b.up || '') &&
+      String(a.m || '') === String(b.m || '')));
 // ——— zámek a „nosit u sebe“ ———
 /** Výbava a pojmenované věci se zamykají po kusech, ostatní po druzích. */
 const poKuse = (s: St) => !!ITEMS[s.i].slot || !!s.jm;

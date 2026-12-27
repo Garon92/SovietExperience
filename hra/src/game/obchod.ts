@@ -38,6 +38,7 @@ import {
   prizen,
   kusy,
   volne,
+  svoje,
   kdeSviti,
   sviti as jeSvetlo
 } from '../core/state';
@@ -666,7 +667,7 @@ export function predejZak(G: Hra, z: Zak): boolean {
   let n = z.n;
   for (const k of kamy().reverse())
     for (const s of [...nakladK(k)])
-      if (s.i === z.i && !s.jm && !s.up?.length && n > 0) {
+      if (s.i === z.i && !svoje(s) && n > 0) {
         const m = Math.min(n, s.n);
         take(nakladK(k), s, m);
         n -= m;

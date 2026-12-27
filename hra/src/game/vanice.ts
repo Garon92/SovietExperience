@@ -1,7 +1,7 @@
 // Velká vánice: několik dní, kdy je dům sám. Předem se ví, že přijde, a na každém kroku je vidět, na co je kdo připravený.
 import type { Hra } from './base';
 import type { City } from '../core/state';
-import { S, cityS, clamp, dayN, has, spend, stat, teplota, mrazS } from '../core/state';
+import { S, cityS, clamp, dayN, has, spend, stat, teplota, mrazS, volne, zaplat } from '../core/state';
 import { mn } from '../core/rod';
 import { R } from '../core/rng';
 import { VANICE, POJ } from '../data/vanice';
@@ -113,11 +113,10 @@ export const UKONY: Record<Ukon, { cs: string; ic: string; t: string; da: [strin
     min: 30
   }
 };
-export const chybiU = (k: Ukon) => UKONY[k].da.filter(([i, n]) => has(S.inv, i) + has(S.store, i) < n);
+export const chybiU = (k: Ukon) => UKONY[k].da.filter(([i, n]) => volne(S.inv, i) + volne(S.store, i) < n);
 export function udelejU(G: Hra, k: Ukon): boolean {
   const v = S.van;
-  if (!v || v[k] || chybiU(k).length || !jeDomov(G.c)) return false;
-  for (const [i, n] of UKONY[k].da) spend([S.store, S.inv], i, n);
+  if (!v || v[k] || !jeDomov(G.c) || !zaplat([S.store, S.inv], UKONY[k].da)) return false;
   v[k] = 1;
   G.pass(UKONY[k].min);
   G.xp(20);

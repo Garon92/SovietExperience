@@ -1,7 +1,7 @@
 // Karty: s kým, o co a co se stane, když se dohraje. Pravidla samotná jsou v durak.ts.
 import { audio } from '../audio/audio';
 import { hash, R } from '../core/rng';
-import { S, St, add, clamp, dayN, it, jeZam, stat, take, type Clovek, type Crew } from '../core/state';
+import { S, St, add, clamp, dayN, it, jeZam, stat, stejnyKus, take, type Clovek, type Crew } from '../core/state';
 import { STOLY, type StulD } from '../data/karty';
 import { TJ } from '../data/lide';
 import type { Hra } from './base';
@@ -102,8 +102,9 @@ export function vloz(p: Spoluhrac | undefined, z: Sazka): boolean {
     S.rub -= z.rub!;
     p.n.rub -= z.rub!;
   } else if (z.id === 'vec') {
-    const muj = S.inv.find(q => q.i === z.moje!.i && (q.q || 0) === (z.moje!.q || 0) && q.n >= z.moje!.n),
-      jeho = p?.n?.goods.find(q => q.i === z.jeho!.i && (q.q || 0) === (z.jeho!.q || 0) && q.n >= z.jeho!.n);
+    // na stůl jde přesně ten kus, který si hráč vybral: ne jiný stejně dobrý, a nikdy zamčený
+    const muj = S.inv.find(q => !jeZam(q) && stejnyKus(q, z.moje!) && q.n >= z.moje!.n),
+      jeho = p?.n?.goods.find(q => stejnyKus(q, z.jeho!) && q.n >= z.jeho!.n);
     if (!muj || !jeho) return false;
     z.moje = take(S.inv, muj, z.moje!.n)!;
     z.jeho = take(p!.n!.goods, jeho, z.jeho!.n)!;

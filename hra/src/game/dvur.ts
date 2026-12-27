@@ -7,7 +7,7 @@ import { rozprchni, najezdPomoc, najezdKonec } from './civil';
 import { jeDomov } from './svet';
 import { Game, Kudy } from './game';
 import { Fight } from './combat';
-import { S, City, St, Mach, Crew, add, mk, has, spend, take, it, stat, clamp, prizen, um, pocasi } from '../core/state';
+import { S, City, St, Mach, Crew, add, mk, has, volne, dost, zaplat, spend, take, it, stat, clamp, prizen, um, pocasi } from '../core/state';
 import { KULOMET, KOPANI, NA_HALDE, Lozisko, VEZ, DELO, REFLEKTOR, STUPNE, UKLID, STROMY, praceUklidu, zbranV } from '../data/vyroba';
 import { PROPS, propBox } from '../world/props';
 import { silaN } from './vyzkum';
@@ -94,14 +94,16 @@ export class Dvur extends Game {
   private rT = 0;
   private boom = 0;
   morning: string[] = [];
+  /** Kolik toho jde použít. Zamčená, vylepšená a pojmenovaná výbava se nepočítá: ta se nikdy nespotřebuje. */
   count(i: string) {
-    return has(S.inv, i) + has(S.store, i);
+    return volne(S.inv, i) + volne(S.store, i);
   }
   can(c: [string, number][]) {
-    return c.every(([i, n]) => this.count(i) >= n);
+    return dost([S.store, S.inv], c);
   }
-  pay(c: [string, number][]) {
-    for (const [i, n] of c) spend([S.store, S.inv], i, n);
+  /** Zaplatí celou cenu, nebo nic. */
+  pay(c: [string, number][]): boolean {
+    return zaplat([S.store, S.inv], c);
   }
   checkGoals() {}
   defense() {
@@ -182,7 +184,7 @@ export class Dvur extends Game {
       nrg += b;
       strom ||= STROMY.has(p.k);
     }
-    const ma = (i: string) => this.count(i) > 0 || Object.values(S.eq).some(s => s?.i === i);
+    const ma = (i: string) => has(S.inv, i) + has(S.store, i) > 0 || Object.values(S.eq).some(s => s?.i === i);
     return { min, nrg, ne: strom && !ma('sekera') && !ma('pila') ? 'Na strom to chce sekeru nebo pilu' : S.nrg < nrg ? 'Na úklid nemáš sílu' : '' };
   }
   /** Uklidí věci ze dvora. Co z nich zbude i co v nich leželo, jde do skladu. Do `zaz` zapíše, jak to vzít zpátky. */

@@ -4,7 +4,7 @@ import { zije } from './obyvatele';
 import type { Goal, Hra } from './base';
 import type { City, Mach } from '../core/state';
 import type { Rec, Stavba } from '../data/vyroba';
-import { S, add, boureDne, cityS, clamp, dayN, has, mk, obdobi, spend, stat, teplota } from '../core/state';
+import { S, add, boureDne, cityS, clamp, dayN, has, mk, obdobi, spend, stat, teplota, volne } from '../core/state';
 import { DILA, DILO, KRAJOVE, KRAJOVA, JEN_Z, type Dilo } from '../data/krajove';
 import { KRAJ } from '../data/kraje';
 import { STAVBY } from '../data/vyroba';
@@ -185,7 +185,7 @@ export function denKrajove(_G: Hra, N: string[]) {
       const pred = c.kab || 0;
       // po pár za den: na ulici je to vidět, jak přibývají
       for (let n = 0; n < Math.max(2, lidi / 12) && (c.kab || 0) < Math.max(3, lidi); n++) {
-        const i = ['kabat', 'vatnik'].find(i => has(L, i) > 0);
+        const i = ['kabat', 'vatnik'].find(i => volne(L, i) > 0);
         if (!i || !spend([L], i, 1)) break;
         c.kab = (c.kab || 0) + 1;
       }

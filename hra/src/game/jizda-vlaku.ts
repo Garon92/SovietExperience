@@ -217,9 +217,12 @@ export function cestouZ(j: JizdaV): { id: string; k: number }[] {
   return o;
 }
 /** Kterou zastávku vlak mine jako další; na zabrzdění musí zbýt pár minut. */
-export function pristi(j: JizdaV) {
-  const k = kdeJede(j) + 6 / Math.max(6, j.t1 - j.t0);
-  return cestouZ(j.puv ? { ...j, ...j.puv } : j).find(q => q.k > k && (!j.puv || q.id === j.kam));
+export function pristi(j: JizdaV): { id: string; za: number; k: number } | undefined {
+  const s = j.t1 - j.t0;
+  // k zastávce, u které se má zastavit, vede celá zbylá jízda: k je pak podíl téhle zkrácené cesty
+  if (j.puv) return j.t1 - S.t > 6 ? { id: j.kam, k: 1, za: j.t1 - S.t } : undefined;
+  const q = cestouZ(j).find(q => q.k > kdeJede(j) + 6 / Math.max(6, s));
+  return q && { ...q, za: j.t0 + s * q.k - S.t };
 }
 /** Vlak má zastavit u zastávky, kterou by jinak minul. Podruhé se to zase zruší. */
 export function zabrzdi(G: Hra) {
@@ -311,16 +314,29 @@ export function zaplatili([n, rub]: [number, number]): string {
   audio.sfx('trade', { vol: 0.5 });
   return `Cestující zaplatili ${rub} ₽`;
 }
+/** Palivo se platí na celou cestu předem: co zbylo na nejetý kus, se vrátí. Benzín po desetinách, načatý kanystr zůstane v nádrži. */
+function vratPalivo(a: Auto, puv: { pal?: [string, number]; km: number }, km: number) {
+  if (!puv.pal) return;
+  const [i, n] = puv.pal,
+    zb = n * (1 - km / Math.max(1, puv.km));
+  if (i !== 'kanystr') {
+    if (zb >= 1) add(S.store, mk(i, Math.floor(zb)));
+    return;
+  }
+  const d = Math.floor(((a.nad || 0) + zb) * 10 + 1e-6),
+    cele = Math.floor(d / 10);
+  if (cele) add(S.store, mk(i, cele));
+  a.nad = (d % 10) / 10;
+}
 /** Vlak zastavil v cíli. */
-function dojel(G: Hra, a: Auto, j: JizdaV) {
+export function dojel(G: Hra, a: Auto, j: JizdaV) {
   const V = S.vlak!,
     dvoj = [kMestu(j.od), kMestu(j.kam)].sort();
   a.kde = j.kam;
   V.km = (V.km || 0) + j.km;
   if (j.puv) {
     // co vlak nespálil, zůstane v tendru; kam měl dojet, na to nezapomene
-    const zb = j.puv.pal ? Math.floor(j.puv.pal[1] * (1 - j.km / Math.max(1, j.puv.km))) : 0;
-    if (zb > 0 && j.puv.pal![0] !== 'kanystr') add(S.store, mk(j.puv.pal![0], zb));
+    vratPalivo(a, j.puv, j.km);
     a.dal = { kam: j.puv.kam, cest: j.puv.cest };
   }
   if (j.cest) G.ui.toast(zaplatili(j.cest), 'coin', 1);

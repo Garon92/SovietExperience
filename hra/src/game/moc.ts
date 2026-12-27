@@ -684,7 +684,11 @@ export function zadost(f: string): ZadF {
     F = FR[f];
   // dřív se počítaly jen hráčovy vlastní byty, teď každé okno, za kterým někdo bydlí
   if (z?.s != null && F.skutek[z.s][0] === 'okna' && !z.okna) ((z.okna = 1), (z.od = mer('okna')));
-  if (z && z.do >= dayN()) return z;
+  if (z && z.do >= dayN()) {
+    // rozdělaná ze starší verze: co už bylo postaveno, zůstane, dál se počítají stroje, které stojí
+    if (z.s != null && z.sn == null && F.skutek[z.s][0] === 'strojeP') z.sn = S.stats.stroje || 0;
+    return z;
+  }
   const r = rng(hash([S.seed, 'zad', f, dayN()].join('/'))),
     k = 1 + prizen(f) * 0.35;
   if (r.ch(0.62)) {
@@ -695,11 +699,24 @@ export function zadost(f: string): ZadF {
   // koleje chce jen od toho, kdo má čím po nich jezdit
   const s = r.pick(F.skutek.map((_, j) => j).filter(j => F.skutek[j][0] !== 'trate' || (S.auta || []).some((a: any) => poKoleji(a.t)))),
     [p, n] = F.skutek[s];
-  return (Z[f] = { s, n: n >= 6 ? Math.round(n * k) : n, od: mer(p), do: dayN() + 8, ...(p === 'okna' && { okna: 1 as const }) });
+  return (Z[f] = {
+    s,
+    n: n >= 6 ? Math.round(n * k) : n,
+    od: mer(p),
+    sn: S.stats.stroje || 0,
+    do: dayN() + 8,
+    ...(p === 'okna' && { okna: 1 as const })
+  });
 }
+/** Kolik strojů postavených po tom daném pořád stojí. Rozebraný ani vzatý zpátky se nepočítá; plot, zeď a sloup nejsou stroj. */
+const stojiOd = (n: number) =>
+  Object.values(S.cities).reduce((a, c) => a + (c.yard?.m || []).filter(m => (m.nv || 0) > n && !['plot', 'sloup', 'zed'].includes(m.k)).length, 0);
 export const stavZadosti = (f: string): { ma: number; n: number; jde: boolean } => {
-  const z = zadost(f),
-    ma = z.i ? poRuce(z.i) : mer(FR[f].skutek[z.s!][0]) - (z.od || 0);
+  const z = zadost(f);
+  // splněno a nová ještě nepřišla
+  if (!z.n) return { ma: 0, n: 0, jde: false };
+  const p = z.i ? '' : FR[f].skutek[z.s!][0],
+    ma = z.i ? poRuce(z.i) : mer(p) - (z.od || 0) + (p === 'strojeP' ? stojiOd(z.sn || 0) : 0);
   return { ma: Math.max(0, ma), n: z.n, jde: ma >= z.n };
 };
 export function splnZadost(G: Hra, f: string): boolean {

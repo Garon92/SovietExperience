@@ -3,7 +3,7 @@
 // když tam nikdo není, stojí na pultu kasička. A kdo chce, může se za pult postavit sám.
 import type { Hra } from './base';
 import type { City, Crew, St } from '../core/state';
-import { S, add, clamp, dayN, hour, it, jeZam, mod, stat, storm, svoje, temp, val } from '../core/state';
+import { S, add, clamp, dayN, hour, it, jeZam, mod, proDrzi, stat, storm, svoje, temp, val, volne } from '../core/state';
 import { rng, hash, type Rng } from '../core/rng';
 import { ITEMS } from '../data/items';
 import { druhyV, type DruhV } from '../data/druhy';
@@ -312,9 +312,14 @@ export function stahni(kam: St[], s: St, n: number): number {
   uber(k, s, m);
   return m;
 }
-export const uber = (k: Kram, s: St, n: number) => {
+/** Leží toho na regálu ještě tolik? */
+export const naRegalu = (k: Kram, s: St, n = 1) => n > 0 && s.n >= n && k.Z.includes(s);
+/** Vezme z regálu, jen když tam věc opravdu je; jinak se nestane nic a vrátí ne. */
+export const uber = (k: Kram, s: St, n: number): boolean => {
+  if (!naRegalu(k, s, n)) return false;
   s.n -= n;
   if (s.n <= 0) k.Z.splice(k.Z.indexOf(s), 1);
+  return true;
 };
 
 // ——— kolik lidí chodí ———
@@ -385,16 +390,17 @@ export function vyber(k: Kram, p: Prani, r: Rng): { s: St; n: number } | 'nemas'
     n = clamp(Math.floor((p.pen * r.f(0.4, 1)) / cenaK(k, s)), 1, Math.min(s.n, NARAZ[it(s).cat] || 1));
   return { s, n };
 }
-/** Prodej: věc z regálu, peníze do kapsy, zápis do knihy. */
-export function prodano(k: Kram, s: St, n: number, c: number) {
+/** Prodej: věc z regálu, peníze do kapsy, zápis do knihy. `k tomu` = druhá věc pro stejného zákazníka. Co na regálu není, to se neprodá. */
+export function prodano(k: Kram, s: St, n: number, c: number, kTomu = false): boolean {
   const x = c / Math.max(0.1, obvykla(k, s) * n);
+  if (!uber(k, s, n)) return false;
   S.rub += c;
   k.dn[0] += c;
-  k.dn[1]++;
+  if (!kTomu) k.dn[1]++;
   k.pr[s.i] = (k.pr[s.i] || 0) + n;
   stat('kramRub', Math.round(c));
   povest(k, clamp((1.22 - x) * 1.1, -0.5, 0.6));
-  uber(k, s, n);
+  return true;
 }
 export const povest = (k: Kram, d: number) => (k.pov = clamp(k.pov + d * (d > 0 ? 1.15 - k.pov / 100 : 0.4 + k.pov / 100), 0, 100));
 export interface Navsteva {
@@ -501,16 +507,20 @@ export function denKram(N: string[]) {
     }
 }
 // ——— objednávky ———
-export const maNaObj = (G: Hra, o: Objednavka) => G.count(o.i) + (S.kram?.Z.filter(s => s.i === o.i).reduce((a, s) => a + s.n, 0) || 0) >= o.n;
+export const maNaObj = (G: Hra, o: Objednavka) => G.count(o.i) + volne(S.kram?.Z || [], o.i) >= o.n;
+/** Věc má, ale objednávku s ní nevyřídí: proč. */
+export const proObj = (o: Objednavka) => proDrzi([S.inv, S.store, S.kram?.Z || []], o.i);
 export function predejObj(G: Hra, o: Objednavka): boolean {
   const k = S.kram;
   if (!k || !maNaObj(G, o)) return false;
-  let n = o.n;
+  // nejdřív to, co není na regálu: kdyby nešlo zaplatit, nezmizí ani kus
+  const reg = Math.min(o.n, volne(k.Z, o.i));
+  if (o.n > reg && !G.pay([[o.i, o.n - reg]])) return false;
+  let n = reg;
   for (const s of k.Z.filter(s => s.i === o.i)) {
     const m = Math.min(n, s.n);
-    if (m > 0) (uber(k, s, m), (n -= m));
+    if (m > 0 && uber(k, s, m)) n -= m;
   }
-  if (n > 0) G.pay([[o.i, n]]);
   k.ob.splice(k.ob.indexOf(o), 1);
   S.rub += o.c;
   k.dn[0] += o.c;

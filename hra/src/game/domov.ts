@@ -2,6 +2,7 @@
 import { duchV } from './vztahy';
 import { utulno } from './zarid';
 import { stupenU } from './mojeulice';
+import { dolej } from './stanice';
 import { maKout } from './pamet';
 import { zabavaZdi } from './pohlednice';
 import type { Hra } from './base';
@@ -11,7 +12,7 @@ import { R } from '../core/rng';
 import { RYS } from '../data/lide';
 import { DOVCS, Dov } from '../data/postava';
 import { JOBS } from '../data/rules';
-import { denZdravi, lezi, roste, ulehl } from './parta';
+import { denZdravi, lezi, roste, srovnejDruzinu, ulehl } from './parta';
 import { maDomov, domov, jeDomov } from './svet';
 import { cenaOpravy, denLidi, oken, Oprava } from './obyvatele';
 import { naVlaku } from './souprava';
@@ -223,7 +224,8 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
   if (hlad) N.push((doma ? 'Chybí jídlo: ' : 'Parta nemá co jíst: ') + hlad + '×');
   // kdo má dost, odejde; zrádce přitom něco vezme
   for (const q of bezTebe ? lidi : lidi.concat(S.parta)) {
-    if ((q.ver ?? 50) > 4 || (q.mood > -2.4 && (q.ver ?? 50) > 0)) continue;
+    // kdo je na cestě nebo ho drží pán, ten se doma sbalit nemůže
+    if (q.vyp || (q.ver ?? 50) > 4 || (q.mood > -2.4 && (q.ver ?? 50) > 0)) continue;
     // línému se balit nechce, odejde jen po hladu
     if (maRys(q, 'liny') && !hlad) continue;
     c.crew = c.crew.filter(x => x !== q);
@@ -240,6 +242,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
       N.push('A vzal' + (q.f ? 'a' : '') + ' si odstupné');
     }
   }
+  if (!bezTebe) srovnejDruzinu(G);
   if (S.zver?.includes('kocka') && R.ch(0.2)) N.push('Kočka přinesla krysu');
   return N;
 }
@@ -273,7 +276,10 @@ function denBezTebe(G: Hra, c: ReturnType<typeof cityS>) {
   S.city = c.id;
   try {
     const H = Object.create(G, { c: { value: c }, spraviSam: { value: () => 0 }, windows: { value: () => oken(c) } }) as Hra,
-      g = c.stations.truhlik || 0;
+      g = c.stations.truhlik || 0,
+      bezel = H.power() > 1;
+    // generátor pálí, i když se nikdo nedívá; do batohu na cestách ale nesahá
+    if (!dolej(c, [S.store]) && bezel) B.N.push('Generátor stojí. Došel benzín');
     if (g) get('brambory', Math.round([0, 1, 2, 4][g] * H.power()));
     vynosDomu(H, c, get, [], dayN());
     if (c.crew.length) denDoma(H, N, get, true);

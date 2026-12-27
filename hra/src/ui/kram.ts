@@ -136,7 +136,7 @@ export function kramOkno(ui: Ui, t0?: Tab) {
         k.ob
           .map((o, i) => {
             const ma = K.maNaObj(G, o);
-            return `<div class="kxz">${por(o.por, true)}<b>${o.kdo}<small>${doDni(o.do - dayN())}</small></b><span ${T(ITEMS[o.i].cs, 'Bere se z regálu, ze skladu i z batohu.')}>${im(o.i)}${o.n}×</span><button class="bt sm ${ma ? 'g' : ''}" data-o="${i}" ${ma ? '' : 'disabled'} ${T('Předat', ma ? '' : 'Ještě to nemáš.')}>+${rub(o.c)}</button></div>`;
+            return `<div class="kxz">${por(o.por, true)}<b>${o.kdo}<small>${doDni(o.do - dayN())}</small></b><span ${T(ITEMS[o.i].cs, 'Bere se z regálu, ze skladu i z batohu.')}>${im(o.i)}${o.n}×</span><button class="bt sm ${ma ? 'g' : ''}" data-o="${i}" ${ma ? '' : 'disabled'} ${T('Předat', ma ? '' : K.proObj(o) ? 'Do objednávky ho nedáš: ' + K.proObj(o) + '.' : 'Ještě to nemáš.')}>+${rub(o.c)}</button></div>`;
           })
           .join('') || '<p class="kxp">Lidé se ptají na věci, které nemáš. Když stojíš za pultem, můžeš jim je slíbit.</p>'
       }<h4>${ic('banka')}Na dluh</h4>${k.dl.map(d => `<div class="kxz"><b>${d.kdo}<small>${doDni(d.den - dayN())}</small></b><span>${rub(d.c)}</span></div>`).join('') || '<p class="kxp">Nikdo ti nic nedluží.</p>'}</section></div>`;
@@ -369,7 +369,8 @@ export async function pultOkno(ui: Ui) {
       s ? `<div class="kxuv ${kl}">${itm({ ...s, n }, 'u')}<small>${it(s).cs}${n > 1 ? ` ${n}×` : ''}</small></div>` : '';
   const kresli = (vysl?: P.Vysledek) => {
     if (pryc || !h) return;
-    const L = LIDE_K[h.d];
+    const L = LIDE_K[h.d],
+      ne = h.volby.map(v => P.neV(k, v));
     e.innerHTML = `${pruh()}<div class="kxud"><div class="kxuo">${por(h.n.por)}<b>${h.n.known ? h.n.name : L.cs[h.n.f ? 1 : 0]}</b></div>
       <div class="kxus"><p class="${vysl ? (vysl.q > 0 ? 'd' : vysl.q < 0 ? 'z' : '') : ''}">${vysl ? vysl.t : h.rec}</p>${
         vysl
@@ -381,7 +382,7 @@ export async function pultOkno(ui: Ui) {
           : h.volby
               .map(
                 (v, i) =>
-                  `<button class="bt ${v.g ? 'g' : ''}" data-v="${i}" ${v.ne ? 'disabled' : ''} ${v.ne || v.t ? T(v.cs, v.ne || v.t) : ''}><kbd>${i + 1}</kbd>${ic(v.ic)}<b>${v.cs}</b>${v.v ? `<span>${v.v}</span>` : ''}</button>`
+                  `<button class="bt ${v.g ? 'g' : ''}" data-v="${i}" ${ne[i] ? 'disabled' : ''} ${ne[i] || v.t ? T(v.cs, ne[i] || v.t) : ''}><kbd>${i + 1}</kbd>${ic(v.ic)}<b>${v.cs}</b>${v.v ? `<span>${v.v}</span>` : ''}</button>`
               )
               .join('')
       }</div></div>`;
@@ -402,19 +403,17 @@ export async function pultOkno(ui: Ui) {
       setTimeout(() => !pryc && ui.cur === 'pult' && ui.close(), 1700);
       return;
     }
+    // věc, pro kterou stál, mezitím mohl koupit někdo před ním: odejde a na řadu jde další
+    while (fronta.length && !P.plati(k, fronta[0])) {
+      fronta.shift();
+      P.odesel(G);
+    }
     while (fronta.length < 3) {
       const n = P.dalsi(G);
       fronta.push(n);
       P.doFronty(G, n, fronta.length - 1);
     }
     h = fronta.shift()!;
-    // věc, o kterou šlo, mezitím mohl koupit někdo před ním
-    if (h.s && h.volby.length && h.typ !== 'sehnal' && h.typ !== 'stiznost' && !k.Z.some(s => s === h!.s && s.n >= (h!.ks || 1))) {
-      const n = P.dalsi(G);
-      n.n = h.n;
-      n.d = h.d;
-      h = n;
-    }
     await new Promise(r => setTimeout(r, 620));
     ceka = false;
     if (pryc) return;
@@ -424,7 +423,9 @@ export async function pultOkno(ui: Ui) {
   };
   const volba = (i: number) => {
     const v = h?.volby[i];
-    if (!v || v.ne || ceka) return;
+    if (!v || ceka) return;
+    // od vykreslení se mohlo něco změnit: tlačítka se srovnají se skutečností a nic se nestane
+    if (P.neV(k, v)) return kresli();
     const r = v.f();
     zac.n++;
     h!.volby = [];

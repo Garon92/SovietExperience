@@ -101,14 +101,14 @@ for (let i = 0; i < 1500; i++) {
   if (R.ch(0.3)) S.t += 1440;
   const h = P.dalsi(G);
   pocet[h.typ] = (pocet[h.typ] || 0) + 1;
-  if (!h.volby.some(v => !v.ne)) chyba(`${h.typ}: není z čeho vybrat`);
+  if (!h.volby.some(v => !P.neV(k, v))) chyba(`${h.typ}: není z čeho vybrat`);
   if (/\{|\}|undefined|NaN/.test(h.rec)) chyba(`${h.typ}: ${h.rec}`);
   for (const v of h.volby) {
     if (!(IC as any)[v.ic]) chyba(`${h.typ}: ikona ${v.ic}`);
     if (/\{|\}|undefined|NaN/.test(v.cs + (v.v || '') + (v.t || ''))) chyba(`${h.typ}: ${v.cs} ${v.v}`);
   }
   if (vypis && vety++ < 70) console.log(`${h.typ.padEnd(9)} ${h.rec}  [${h.volby.map(v => v.cs + (v.v ? ' ' + v.v : '')).join(' / ')}]`);
-  const L = h.volby.filter(v => !v.ne),
+  const L = h.volby.filter(v => !P.neV(k, v)),
     r = L[i % L.length].f();
   if (!r.t || /\{|\}|undefined|NaN/.test(r.t)) chyba(`${h.typ}: odpověď ${r.t}`);
   if (vypis && vety < 70) console.log('          → ' + r.t);
@@ -116,6 +116,53 @@ for (let i = 0; i < 1500; i++) {
   if (!(S.rub >= 0) || !(k.pov >= 0 && k.pov <= 100)) chyba(`${h.typ}: peníze ${S.rub}, pověst ${k.pov}`);
 }
 console.log('příhody:', JSON.stringify(pocet));
+// fronta tří lidí: než na člověka přijde řada, prodá se věc pod rukou i dojdou peníze. Nic se nesmí prodat dvakrát ani z cizího
+{
+  const kusu = (k: K.Kram) => k.Z.reduce((a, s) => a + s.n, 0);
+  let odesli = 0,
+    zmizelo = 0,
+    zdrazilo = 0;
+  for (let i = 0; i < 700; i++) {
+    const k = svet(((i % 3) + 1) as any, 30);
+    // málo kusů, ať se o ně lidé doopravdy přetahují
+    for (const s of ['chleb', 'tusonka', 'prkna', 'caj', 'kniha', 'usanka']) k.Z.push(mk(s, ITEMS[s].slot ? 1 : R.int(1, 3)));
+    k.pov = 60;
+    S.rub = R.pick([0, 40, 400]);
+    let F = [P.dalsi(G), P.dalsi(G), P.dalsi(G)];
+    while (F.length) {
+      const h = F.shift()!,
+        bylo = h.volby.length;
+      if (!P.plati(k, h)) {
+        odesli++;
+        continue;
+      }
+      if (h.volby.length < bylo) zmizelo++;
+      const v = R.pick(h.volby),
+        r0 = S.rub,
+        k0 = kusu(k),
+        n0 = k.dn[1];
+      // peníze se mezi vykreslením a kliknutím klidně změní oběma směry
+      if (v.kc && R.ch(0.5)) S.rub = R.ch(0.5) ? 0 : v.kc + 1;
+      const r1 = S.rub;
+      if (P.neV(k, v)) {
+        if (v.kc && r1 >= v.kc) chyba(`${h.typ}: na „${v.cs}“ peníze jsou, a přesto nejde`);
+        zdrazilo++;
+        S.rub = r0;
+        continue;
+      }
+      const r = v.f(),
+        ubylo = k0 - kusu(k),
+        ma = r.dal ? (v.cs.startsWith('Nabídnout i') && r.t.startsWith('No dobře') ? r.dal.n + 1 : r.dal.n) : v.cs === 'Nalít na zahřátí' ? 1 : 0;
+      if (ubylo !== ma) chyba(`${h.typ} / ${v.cs}: z regálu ubylo ${ubylo}, odnesl ${ma}`);
+      if (S.rub < 0) chyba(`${h.typ} / ${v.cs}: peníze ${S.rub}`);
+      if (Math.abs(S.rub - r1 - (r.rub || 0)) > 0.01) chyba(`${h.typ} / ${v.cs}: řekne ${r.rub}, přibylo ${S.rub - r1}`);
+      if (k.dn[1] - n0 > 1) chyba(`${h.typ} / ${v.cs}: jeden člověk za ${k.dn[1] - n0}`);
+      if (new Set(k.Z).size !== k.Z.length || k.Z.some(s => s.n <= 0)) chyba(`${h.typ} / ${v.cs}: rozbitý regál`);
+    }
+  }
+  console.log(`fronta: ${odesli}× odešel, komu věc došla, ${zmizelo}× zmizela nabídka navíc, ${zdrazilo}× bylo pozdě na peníze`);
+  if (!odesli || !zmizelo || !zdrazilo) chyba('fronta: zkouška nic nezkusila');
+}
 for (const t in P.PRIBEHY) if (t !== 'nemas' && t !== 'kup' && !pocet[t]) chyba('nikdy nepřišlo: ' + t);
 // ekonomika bez hráče: 20 dní podle ceny a velikosti
 for (const [l, lidi] of [

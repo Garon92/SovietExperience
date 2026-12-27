@@ -11,7 +11,7 @@ import { ic, im, itm, por, pct } from './kit';
 import { karty } from './karty';
 import { audio } from '../audio/audio';
 import { promluv } from './hlas';
-import { moznosti, odpovez, vstup, Moz, Odp } from '../game/rozhovor';
+import { moznosti, odpovez, vstup, Moz, Odp, Sebrane } from '../game/rozhovor';
 import { RYS, PRN } from '../data/lide';
 import { rysJm, prace, praniJak, maRys, rekni, odOka, VZT, nalada, veta } from '../game/lide';
 import { nesl, slyseno } from '../game/osudy';
@@ -153,8 +153,7 @@ export function rozhovor(ui: Ui, u: Unit) {
     konec = false;
   if (n.beaten) {
     got = n.goods.splice(0);
-    (n as any).sebral = got.map(s => ({ ...s }));
-    got.forEach(s => add(S.inv, s));
+    (n as any).sebral = got.map((s): Sebrane => ({ s: add(S.inv, s), n: s.n, z: s.z || 0 }));
     n.beaten = false;
     n.known = true;
   } else {

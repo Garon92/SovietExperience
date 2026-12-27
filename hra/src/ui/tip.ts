@@ -358,7 +358,7 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   // výkup platí jen část hodnoty, tak ať je vidět, kolik doopravdy
   const vyk = e.querySelector('.hdn')?.textContent;
   if (vyk) r.push([s.n > 1 ? 'dají za kus' : 'dají za to', vyk + ' ₽', 1]);
-  const own = t.G && !e.closest('.pas') ? t.G.count(s.i) : 0,
+  const own = t.G && !e.closest('.pas') ? has(S.inv, s.i) + has(S.store, s.i) : 0,
     mam = d.slot && !e.closest('.pas') ? t.ui.misto(s) : undefined;
   if (!d.slot && !e.closest('.btv,.trd') && own) r.push(['doma i u sebe', own]);
   if (s.o && s.o > 4) r.push(['opotřebení', Math.round(s.o) + ' %', s.o > 45 ? -1 : 0]);

@@ -51,7 +51,7 @@ import { audio } from '../audio/audio';
 import type { P2 } from '../world/level';
 import { obytny, jeDum } from '../world/domy';
 import { ITEMS, Item } from '../data/items';
-import { domu, druzinaSem, lezi, osetreni, osetri, roste, ulehl, zmizi, kamNovy } from './parta';
+import { domu, druzinaSem, srovnejDruzinu, lezi, osetreni, osetri, roste, ulehl, zmizi, kamNovy } from './parta';
 import { zajmi } from './umeni';
 import { zezadu } from './umim';
 import { FX, Fx, PAPIRY, RADY, SKILL, SLABINA, TRIK, UMI_ZBRAN } from '../data/boj';
@@ -291,6 +291,7 @@ export class Fight {
     // kdo boj začal, ten v něm je, i kdyby na něj zrovna nebylo vidět
     if (kdo && kdo.st !== 'mrtvy') this.pridej(kdo);
     this.join();
+    srovnejDruzinu(G);
     this.mates = G.druzi.filter(u => u.st !== 'mrtvy' && u.crew && !lezi(u.crew));
     for (const u of this.mates) {
       u.path = [];

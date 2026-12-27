@@ -3,7 +3,7 @@ import type { Ui } from './ui';
 import type { Hra } from '../game/base';
 import { el, ic, im } from './kit';
 import { T } from './rozhovor';
-import { S, add, dayN, has, it, mk, spend, stat } from '../core/state';
+import { S, add, dayN, it, mk, stat, volne, zaplat } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { SPD } from '../game/units';
 import { audio } from '../audio/audio';
@@ -180,8 +180,7 @@ export function koupM(G: Hra, i: string, n: number, c: number, max: number): boo
   return true;
 }
 export function prodejM(G: Hra, i: string, c: number, max: number): boolean {
-  if (has(S.inv, i) < 1 || zbyvaM('b' + i, max) <= 0) return false;
-  spend([S.inv], i, 1);
+  if (zbyvaM('b' + i, max) <= 0 || !zaplat([S.inv], [[i, 1]])) return false;
   odepisM('b' + i);
   dejPet(G, c, true);
   stat('trhDole');
@@ -212,7 +211,7 @@ export function trhMetra(ui: Ui, G: Hra): Promise<void> {
         ).join(
           ''
         )}${v ? dlaz('data-v="1"', v.i, 1, v.c, pet() >= v.c, 1).replace('class="zb', 'class="mvh zb') : ''}</div></section><section><h3>Berou z povrchu</h3><div class="mtg">${B.map(
-          ([i, c, max]) => dlaz(`data-b="${i}"`, i, 1, c, has(S.inv, i) > 0, zbyvaM('b' + i, max))
+          ([i, c, max]) => dlaz(`data-b="${i}"`, i, 1, c, volne(S.inv, i) > 0, zbyvaM('b' + i, max))
         ).join('')}</div></section></div>`;
       };
     kresli();

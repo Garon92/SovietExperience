@@ -27,7 +27,8 @@ import {
   obdobi,
   cityS,
   volne,
-  svoje
+  svoje,
+  proDrzi
 } from '../core/state';
 import { R, hash } from '../core/rng';
 import { ITEMS, LOOT } from '../data/items';
@@ -310,7 +311,7 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
         return {
           ok: false,
           vid: true,
-          proc: `${L.length < 2 && volne(S.store, i) >= n ? 'máš doma' : 'chybí'}: ${it(i).cs.toLowerCase()}${n > 1 ? ' ' + n + '×' : ''}`,
+          proc: `${proDrzi(L, i) || (L.length < 2 && volne(S.store, i) >= n ? 'máš doma' : 'chybí')}: ${it(i).cs.toLowerCase()}${n > 1 ? ' ' + n + '×' : ''}`,
           im: i,
           n
         };

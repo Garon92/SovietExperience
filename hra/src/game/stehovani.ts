@@ -265,6 +265,8 @@ function seberDvur(G: Hra, c: City): Sablona | null {
       B,
       P.map(k => [k % 1000, Math.floor(k / 1000)] as [number, number])
     );
+  // na novém dvoře to budou pořád tytéž stroje, ne nově postavené
+  kus?.s.m.forEach((q, j) => (q.nv = M[j].nv));
   for (const o of [...M, ...B]) Y.take(o.x, o.z, true);
   if (P.length) {
     const jen = new Set(P);
@@ -369,8 +371,9 @@ export function vyloz(G: Hra): { lidi: number; stroju: number; rozebrano: number
   }
   if (!maDomov(n)) return null;
   staneSeDomovem(n);
-  if (H.lim && !n.lim) n.lim = H.lim;
-  if (H.min && !n.min) n.min = H.min;
+  // každé město má svoje meze: starý dvůr jede dál podle svých
+  if (H.lim && !n.lim) n.lim = { ...H.lim };
+  if (H.min && !n.min) n.min = { ...H.min };
   n.lidi = (n.lidi || 0) + H.lidi;
   // kdo se stěhuje, ten se o sebe umí postarat stejně jako doma
   if (H.odk != null) n.lidiOd = Math.min(n.lidiOd ?? H.odk, H.odk);

@@ -30,10 +30,15 @@ export interface Volba {
   ic: string;
   /** cena nebo šance vpravo */ v?: string;
   t?: string;
-  ne?: string;
+  /** kolik ₽ na to hráč musí mít */ kc?: number;
+  /** co při tom opustí regál */ da?: [St, number][];
+  /** jiná překážka, '' = žádná */ ne?: () => string;
   g?: 1;
   f: () => Vysledek;
 }
+/** Proč to teď nejde; '' = jde. Ptá se znovu při každém pohledu i při kliknutí: než na člověka přijde řada, regál i kapsa vypadají jinak. */
+export const neV = (k: Kram, v: Volba): string =>
+  v.ne?.() || (v.kc && S.rub < v.kc ? 'Na to nemáš peníze' : v.da?.some(([s, n]) => !K.naRegalu(k, s, n)) ? 'Už to na regálu není' : '');
 export interface Host {
   id: string;
   n: Npc;
@@ -43,7 +48,14 @@ export interface Host {
   /** o jakou věc jde */ s?: St;
   ks?: number;
   /** co za to dává */ za?: St;
+  /** bez čeho na regálu nemá ten člověk proč přijít */ reg?: [St, number];
   volby: Volba[];
+}
+/** Přišel na něj čas: má pořád pro co jít? Nabídky na věci, které mezitím došly, zmizí. */
+export function plati(k: Kram, h: Host): boolean {
+  if (h.reg && !K.naRegalu(k, ...h.reg)) return false;
+  h.volby = h.volby.filter(v => !v.da?.some(([s, n]) => !K.naRegalu(k, s, n)));
+  return h.volby.length > 0;
 }
 const jm = (s: St) => it(s).cs.toLowerCase(),
   rub = (v: number) => cz(v) + ' ₽',
@@ -69,6 +81,7 @@ const host = (c: Ctx, typ: string, rec: string, volby: Volba[], o: Partial<Host>
   typ,
   rec,
   volby,
+  reg: o.s && o.ks ? [o.s, o.ks] : undefined,
   ...o
 });
 /** Cizí věc z nabídky: něco rozumného, co má pro hráče cenu. */
@@ -88,8 +101,8 @@ const cizi = (od: number, dop: number, cat?: string): St => {
 };
 const sance = (p: number) => Math.round(p * 100) + ' %';
 /** Prodá věc z regálu za danou cenu. */
-const prodej = (c: Ctx, s: St, ks: number, cena: number, t = konec('diky', c.n)): Vysledek => {
-  K.prodano(c.k, s, ks, cena);
+const prodej = (c: Ctx, s: St, ks: number, cena: number, t = konec('diky', c.n), kTomu = false): Vysledek => {
+  if (!K.prodano(c.k, s, ks, cena, kTomu)) return { t: 'Tak nic. Vždyť už to tu není.', q: 0 };
   cvic('obc', 24 + Math.min(40, cena / 6), 'pult' + (c.k.dn[1] % 9));
   c.G.xp(2 + Math.min(30, Math.round(cena / 14)));
   audio.sfx('trade');
@@ -131,19 +144,23 @@ const PRIBEHY: Record<string, Pribeh> = {
           'kup',
           rekni('kup', c.n, { co: jm(s) }),
           [
-            { cs: 'Prodat', ic: 'coin', v: rub(cena), g: 1, f: () => prodej(c, s, v.n, cena) },
+            { cs: 'Prodat', ic: 'coin', v: rub(cena), g: 1, da: [[s, v.n]], f: () => prodej(c, s, v.n, cena) },
             ...(q
               ? [
                   {
                     cs: `Nabídnout i ${jm(q)}`,
                     ic: 'plus',
                     v: sance(p),
+                    da: [
+                      [s, v.n],
+                      [q, 1]
+                    ] as [St, number][],
                     t: `Když to vyjde, prodáš obojí za ${rub(cena + K.cenaK(c.k, q))}. Když ne, koupí aspoň to první.`,
                     f: (): Vysledek => {
                       const c1 = K.cenaK(c.k, q);
                       if (!R.ch(p)) return prodej(c, s, v.n, cena, 'To už ne. Jen tohle.');
                       const a = prodej(c, s, v.n, cena);
-                      prodej(c, q, 1, c1);
+                      prodej(c, q, 1, c1, '', true);
                       return { ...a, t: 'No dobře, tak obojí.', rub: cena + c1 };
                     }
                   }
@@ -152,6 +169,7 @@ const PRIBEHY: Record<string, Pribeh> = {
             {
               cs: 'Dát slevu',
               ic: 'heart',
+              da: [[s, v.n]],
               v: rub(naCenu(cena * 0.85)),
               t: 'Pověst krámu stoupne a příště přijdou i se sousedkou.',
               f: () => (K.povest(c.k, 1.4), prodej(c, s, v.n, naCenu(cena * 0.85)))
@@ -170,16 +188,18 @@ const PRIBEHY: Record<string, Pribeh> = {
         'smlouva',
         rekni('smlouva', c.n, { co: jm(s), da: rub(da) }),
         [
-          { cs: 'Dobře, ber', ic: 'coin', v: rub(da), g: 1, f: () => prodej(c, s, v.n, da) },
+          { cs: 'Dobře, ber', ic: 'coin', v: rub(da), g: 1, da: [[s, v.n]], f: () => prodej(c, s, v.n, da) },
           {
             cs: 'Půl na půl',
             ic: 'scales',
+            da: [[s, v.n]],
             v: `${rub(pul)} · ${sance(p2)}`,
             f: () => (R.ch(p2) ? prodej(c, s, v.n, pul, konec('pul', c.n)) : odejde(c))
           },
           {
             cs: 'Trvat na ceně',
             ic: 'fist',
+            da: [[s, v.n]],
             v: `${rub(cena)} · ${sance(p)}`,
             f: () => (R.ch(p) ? prodej(c, s, v.n, cena, konec('neda', c.n)) : odejde(c, -0.7))
           }
@@ -206,7 +226,7 @@ const PRIBEHY: Record<string, Pribeh> = {
             cs: 'Slíbit',
             ic: 'papir',
             g: 1,
-            ne: c.k.ob.length > 3 ? 'Víc objednávek už nestihneš' : '',
+            ne: () => (c.k.ob.length > 3 ? 'Víc objednávek už nestihneš' : ''),
             t: 'Zapíše se do objednávek krámu. Věc může přijít ze skladu, z batohu i z regálu.',
             f: () => {
               c.k.ob.push({ i: s.i, n, c: da, do: dayN() + dni, kdo: c.n.name, por: c.n.por });
@@ -234,11 +254,12 @@ const PRIBEHY: Record<string, Pribeh> = {
         'dite',
         rekni('dite', c.n, { co: jm(s), da: rub(da) }),
         [
-          { cs: 'Dát jí to', ic: 'gift', g: 1, f: () => (K.povest(c.k, 2.2), prodej(c, s, 1, 0, 'Děkuju! Povím to všem!')) },
+          { cs: 'Dát jí to', ic: 'gift', g: 1, da: [[s, 1]], f: () => (K.povest(c.k, 2.2), prodej(c, s, 1, 0, 'Děkuju! Povím to všem!')) },
           {
             cs: 'Vyměnit',
             ic: 'swap',
             v: jm(hr),
+            da: [[s, 1]],
             f: () => (add(S.store, hr), { ...prodej(c, s, 1, 0, 'Tak jo. Ale je to moje nejlepší.'), dostal: hr })
           },
           { cs: 'Za plnou cenu', ic: 'coin', v: rub(cena), f: () => odejde(c, -1.2, 'Tak nic…') }
@@ -265,6 +286,7 @@ const PRIBEHY: Record<string, Pribeh> = {
             ic: 'zapisnik',
             g: 1,
             v: rub(naCenu(cena * 1.15)),
+            da: [[v.s, v.n]],
             t: 'Zaplatí za pár dní i s malým úrokem. Většina lidí slovo drží.',
             f: () => {
               K.prodano(c.k, v.s, v.n, 0);
@@ -276,6 +298,7 @@ const PRIBEHY: Record<string, Pribeh> = {
           {
             cs: 'Jen za hotové',
             ic: 'coin',
+            da: [[v.s, v.n]],
             f: () => (R.ch(0.3) ? prodej(c, v.s, v.n, cena, 'Dobře. V podšívce ještě něco bylo. Tady.') : odejde(c, -0.6))
           }
         ],
@@ -303,12 +326,12 @@ const PRIBEHY: Record<string, Pribeh> = {
         'nabizi',
         rekni('nabizi', c.n, { co: jm(s), da: rub(chce) }),
         [
-          { cs: 'Koupit', ic: 'coin', v: rub(chce), g: 1, ne: S.rub < chce ? 'Na to nemáš peníze' : '', f: () => kup(chce) },
+          { cs: 'Koupit', ic: 'coin', v: rub(chce), g: 1, kc: chce, f: () => kup(chce) },
           {
             cs: 'Usmlouvat',
             ic: 'scales',
             v: `${rub(min)} · ${sance(p)}`,
-            ne: S.rub < min ? 'Na to nemáš peníze' : '',
+            kc: min,
             f: () => (R.ch(p) ? kup(min, 'Zlodějino. Ale ber.') : { t: 'To radši zahodím.', q: -1 })
           },
           { cs: 'Nechci', ic: 'x', f: () => ({ t: konec('odesel', c.n), q: 0 }) }
@@ -336,6 +359,7 @@ const PRIBEHY: Record<string, Pribeh> = {
             ic: 'swap',
             g: 1,
             v: `${rub(naCenu(o))} za ${rub(naCenu(val(za)))}`,
+            da: [[s, 1]],
             t: 'Obvyklé ceny obou věcí.',
             f: () => {
               K.prodano(c.k, s, 1, 0);
@@ -365,10 +389,11 @@ const PRIBEHY: Record<string, Pribeh> = {
         'bohac',
         rekni('bohac', c.n, { co: jm(s), da: rub(da) }),
         [
-          { cs: 'Prodat', ic: 'coin', v: rub(da), g: 1, f: () => prodej(c, s, 1, da) },
+          { cs: 'Prodat', ic: 'coin', v: rub(da), g: 1, da: [[s, 1]], f: () => prodej(c, s, 1, da) },
           {
             cs: 'Přisadit si',
             ic: 'dice',
+            da: [[s, 1]],
             v: `${rub(vic)} · ${sance(p)}`,
             t: 'Pozná-li, že taháš peníze, odejde s prázdnou.',
             f: () => (R.ch(p) ? prodej(c, s, 1, vic, 'Umíš to. Budiž.') : odejde(c, -1))
@@ -393,10 +418,11 @@ const PRIBEHY: Record<string, Pribeh> = {
         'velke',
         rekni('velke', c.n, { co: `${n}× ${jm(s)}`, da: rub(da) }),
         [
-          { cs: 'Prodat všechno', ic: 'crate', v: rub(da), g: 1, f: () => prodej(c, s, n, da, 'Barák ti děkuje.') },
+          { cs: 'Prodat všechno', ic: 'crate', v: rub(da), g: 1, da: [[s, n]], f: () => prodej(c, s, n, da, 'Barák ti děkuje.') },
           {
             cs: 'Bez slevy',
             ic: 'fist',
+            da: [[s, n]],
             v: `${rub(cela)} · ${sance(p)}`,
             f: () => (R.ch(p) ? prodej(c, s, n, cela, konec('neda', c.n)) : odejde(c, -1))
           },
@@ -425,7 +451,7 @@ const PRIBEHY: Record<string, Pribeh> = {
             ic: 'coin',
             v: '−' + rub(cena),
             g: 1,
-            ne: S.rub < cena ? 'Na to nemáš peníze' : '',
+            kc: cena,
             f: () => ((S.rub -= cena), K.povest(c.k, 2.4), { t: 'Čestný krám. To se rozkřikne.', q: 1, rub: -cena })
           },
           {
@@ -464,12 +490,18 @@ const PRIBEHY: Record<string, Pribeh> = {
         'kontrola',
         rekni('kontrola', c.n),
         [
-          { cs: 'Dát vzorek', ic: 'gift', v: jm(s), f: () => (K.uber(c.k, s, 1), { t: 'Zboží je v naprostém pořádku.', q: 0, dal: { ...s, n: 1 } }) },
+          {
+            cs: 'Dát vzorek',
+            ic: 'gift',
+            v: jm(s),
+            da: [[s, 1]],
+            f: () => (K.uber(c.k, s, 1), { t: 'Zboží je v naprostém pořádku.', q: 0, dal: { ...s, n: 1 } })
+          },
           {
             cs: 'Zaplatit',
             ic: 'coin',
             v: rub(pokuta),
-            ne: S.rub < pokuta ? 'Na to nemáš peníze' : '',
+            kc: pokuta,
             f: () => ((S.rub -= pokuta), { t: 'Razítko. Měsíc máš klid.', q: 0, rub: -pokuta })
           },
           {
@@ -477,13 +509,16 @@ const PRIBEHY: Record<string, Pribeh> = {
             ic: 'badge',
             v: sance(p),
             g: 1,
-            f: () =>
-              R.ch(p)
-                ? (K.povest(c.k, 1.6), c.G.xp(24), { t: '…Nechal jsem ho doma.'.replace('Nechal', c.n.f ? 'Nechala' : 'Nechal'), q: 1 })
-                : ((S.rub -= Math.min(S.rub, pokuta * 1.6)), { t: 'Tady je. A tady je pokuta.', q: -1, rub: -pokuta * 1.6 })
+            f: () => {
+              if (R.ch(p))
+                return (K.povest(c.k, 1.6), c.G.xp(24), { t: '…Nechal jsem ho doma.'.replace('Nechal', c.n.f ? 'Nechala' : 'Nechal'), q: 1 });
+              const x = Math.max(0, Math.min(S.rub, pokuta * 1.6));
+              S.rub -= x;
+              return { t: 'Tady je. A tady je pokuta.', q: -1, rub: -x };
+            }
           }
         ],
-        { s }
+        { s, reg: [s, 1] }
       );
     }
   },
@@ -502,6 +537,7 @@ const PRIBEHY: Record<string, Pribeh> = {
             ic: 'music',
             v: jm(s),
             g: 1,
+            da: [[s, 1]],
             t: 'Do zítřka přijde o čtvrtinu lidí víc.',
             f: () => {
               K.prodano(c.k, s, 1, 0);
@@ -525,7 +561,8 @@ const PRIBEHY: Record<string, Pribeh> = {
         l = L.reduce((a, b) => (b.x < a.x ? b : a)),
         draze = R.ch(0.6),
         q = draze ? h : l,
-        km = m === S.city ? '' : ` ${MESTO[m]?.cs || ''}`;
+        km = m === S.city ? '' : ` ${MESTO[m]?.cs || ''}`,
+        piti = () => c.k.Z.find(s => s.i === 'caj') || c.k.Z.find(s => s.i === 'vodka');
       void ix;
       return host(
         c,
@@ -535,14 +572,14 @@ const PRIBEHY: Record<string, Pribeh> = {
         }),
         [
           { cs: 'Zapsat si to', ic: 'zapisnik', g: 1, t: 'Ceny toho města teď znáš.', f: () => ({ t: 'Ale ode mě to nemáš.', q: 1 }) },
-          ...(c.k.Z.some(s => s.i === 'caj' || s.i === 'vodka')
+          ...(piti()
             ? [
                 {
                   cs: 'Nalít na zahřátí',
                   ic: 'tea',
+                  ne: () => (piti() ? '' : 'Čaj ani vodka už na regálu nejsou'),
                   f: (): Vysledek => {
-                    const s = c.k.Z.find(s => s.i === 'caj') || c.k.Z.find(s => s.i === 'vodka')!;
-                    K.prodano(c.k, s, 1, 0);
+                    K.prodano(c.k, piti()!, 1, 0);
                     K.povest(c.k, 1.8);
                     const dalsi = slysel(2, S.city, true);
                     return { t: `Tak to ti povím ještě o městech ${dalsi.map(x => MESTO[x]?.cs).join(' a ')}.`, q: 1 };
@@ -561,7 +598,7 @@ const PRIBEHY: Record<string, Pribeh> = {
       const s = R.pick(naRegalu(c)),
         p = clamp(0.3 + S.a.mrs * 0.06 + S.dov.tic / 260, 0.2, 0.92),
         slovo = K.sanceK(c.k, 0.46);
-      return host(c, 'zlodej', rekni('zlodej', c.n), [
+      const volby: Volba[] = [
         {
           cs: 'Chytit za ruku',
           ic: 'hand',
@@ -592,7 +629,8 @@ const PRIBEHY: Record<string, Pribeh> = {
             { t: 'Asi to potřeboval víc než ty.'.replace('potřeboval', c.n.f ? 'potřebovala' : 'potřeboval'), q: 0, dal: { ...s, n: 1 } }
           )
         }
-      ]);
+      ];
+      return host(c, 'zlodej', rekni('zlodej', c.n), volby, { reg: [s, 1] });
     }
   },
   chudak: {
@@ -609,6 +647,7 @@ const PRIBEHY: Record<string, Pribeh> = {
             cs: 'Dát najíst',
             ic: 'food',
             v: jm(s),
+            da: [[s, 1]],
             g: 1,
             f: () => (
               K.prodano(c.k, s, 1, 0),
@@ -621,6 +660,7 @@ const PRIBEHY: Record<string, Pribeh> = {
             cs: 'Za odklizení sněhu',
             ic: 'lopata',
             v: jm(s),
+            da: [[s, 1]],
             t: 'Čistý chodník přivede pár lidí navíc.',
             f: () => (
               K.prodano(c.k, s, 1, 0),
@@ -648,11 +688,12 @@ const PRIBEHY: Record<string, Pribeh> = {
         'staly',
         rekni('staly', c.n, { co: jm(v.s) }),
         [
-          { cs: 'Prodat', ic: 'coin', v: rub(cena), f: () => prodej(c, v.s, v.n, cena) },
+          { cs: 'Prodat', ic: 'coin', v: rub(cena), da: [[v.s, v.n]], f: () => prodej(c, v.s, v.n, cena) },
           {
             cs: 'Dneska zadarmo',
             ic: 'heart',
             g: 1,
+            da: [[v.s, v.n]],
             t: 'Stálý zákazník se umí odvděčit.',
             f: () => {
               (c.k.st ||= {}).den = dayN();

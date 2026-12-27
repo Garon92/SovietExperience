@@ -631,6 +631,8 @@ export function postavSablonu(G: Game, s: Sablona, x: number, z: number, tise = 
       bv: m.bv,
       dor: m.dor,
       pr,
+      // krok zpět a stěhování vrací tentýž stroj, ze šablony vzniká nový
+      nv: tise ? m.nv : (S.stats.stroje = (S.stats.stroje || 0) + 1),
       lv: (lep && stupenTed(m)) || undefined,
       am: m.k === 'kulomet' ? 0 : undefined
     });
@@ -638,7 +640,6 @@ export function postavSablonu(G: Game, s: Sablona, x: number, z: number, tise = 
   Y.index();
   G.solids();
   if (tise) return true;
-  stat('stroje', M.length);
   stat('sablon');
   G.xp(4 * M.filter(m => Y.rekord(m.k, Y.tally(m.k))).length);
   G.e.shake = Math.max(G.e.shake, 0.4);

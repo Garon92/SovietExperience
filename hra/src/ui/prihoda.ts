@@ -118,6 +118,8 @@ export function prihoda(ui: Ui, host: HTMLElement, v: { s: Vjev; k: Kdo }, kde: 
           nemel = V.length > 1 && V.every(y => y === x || (!y.m.ok && !!(y.o.da || y.o.ma || y.o.jid || y.o.rub || y.o.strel))),
           f0 = h.ok ? x.o.ok : x.o.no || x.o.ok,
           f = doKdy(podlePocasi(nemel ? bezViny(f0) : f0));
+        // co stálo na tlačítku, muselo platit i teď: bez zaplacení se nestane nic
+        if (!smi(x.o, G, kde).ok) return void ((b.dataset.off = '1'), (b.style.opacity = '.42'), audio.sfx('locked', { vol: 0.35 }));
         hotovo = true;
         zaplat(x.o, kde, G);
         if (x.o.dov) cvic(x.o.dov[0], 22, 'prih');

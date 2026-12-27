@@ -5,6 +5,7 @@ import { domov } from './svet';
 import { domuLide, volnoDoma } from './obyvatele';
 import { ukolCs } from './adresa';
 import { mn } from '../core/rod';
+import { QN } from '../data/items';
 import { dluznik } from './dluznik';
 import { svedci } from './osudy';
 import { obecM } from '../data/mista';
@@ -12,7 +13,31 @@ import type { Hra } from './base';
 import type { Unit } from './units';
 import type { Npc } from './people';
 import { zClovek, znaJmeno } from './people';
-import { S, St, Clovek, mk, add, take, spend, has, it, mod, um, clamp, stat, dayN, dnes, pouzij, stranka, val, temp } from '../core/state';
+import {
+  S,
+  St,
+  Clovek,
+  mk,
+  add,
+  take,
+  spend,
+  has,
+  volne,
+  svoje,
+  jeZam,
+  proDrzi,
+  it,
+  mod,
+  um,
+  clamp,
+  stat,
+  dayN,
+  dnes,
+  pouzij,
+  stranka,
+  val,
+  temp
+} from '../core/state';
 import { R, hash } from '../core/rng';
 import { hod } from '../core/stesti';
 import { audio } from '../audio/audio';
@@ -62,6 +87,12 @@ export interface Moz {
   /** otevře další nabídku */ sub?: string;
   zl?: boolean;
 }
+/** Co hráč člověku vzal: přímo ten kus v batohu, kolik jich bylo a kolik nábojů v něm. */
+export interface Sebrane {
+  s: St;
+  n: number;
+  z: number;
+}
 export interface Odp {
   t: string;
   ev?: 'boj' | 'pryc' | 'obchod' | 'nabor' | 'dar';
@@ -83,6 +114,10 @@ const spech = (n: Npc) =>
   nalada(n.c!) === 'spech' && ['tip', 'zpravy', 'osobe', 'lidi'].reduce((a, k) => a + (n.hot[k] || 0), 0) > 1 ? 'spěchá' : undefined;
 const vlidne = (n: Npc) => (um('recVlidne') ? 1 : 0) + n.mood;
 const nej = (c: Clovek): [Dov, number] => (Object.entries(c.dov).sort((a, b) => b[1]! - a[1]!)[0] || ['mec', 5]) as any;
+/** Dá se to dát z ruky? Co je zamčené, vylepšené nebo pojmenované, to se ani nenabídne. */
+const jdeDat = (s: St) => !svoje(s) && !jeZam(s);
+/** Který kus to je: výbava leží v batohu po kusech, ostatní na hromádce. */
+const klicKusu = (s: St) => (it(s).slot ? [s.i, s.q || 0, s.o || 0, s.z || 0, String(s.m || '')].join('~') : s.i);
 /** Nabídka. sub = rozbalená skupina. */
 export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
   const n = u.npc!,
@@ -90,11 +125,13 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
     o: Moz[] = [];
   if (!c) return [];
   if (sub === 'dat') {
-    const L = [...S.inv].filter(s => !s.jm && !s.up?.length && (JIDLO_DAR.includes(s.i) || DARKY.includes(s.i) || s.i === c.pn));
+    const L = S.inv.filter(s => jdeDat(s) && (JIDLO_DAR.includes(s.i) || DARKY.includes(s.i) || s.i === c.pn));
     for (const s of L.sort((a, b) => val({ ...a, n: 1 }) - val({ ...b, n: 1 })).slice(0, 9))
       o.push({
-        id: 'dej:' + s.i,
+        id: 'dej:' + klicKusu(s),
         cs: it(s).cs,
+        // stejná věc může být v batohu vícekrát: ať je vidět, kterou dává
+        pod: it(s).slot ? QN[s.q || 0] + ((s.o || 0) > 4 ? `, opotřebení ${Math.round(s.o!)} %` : '') : undefined,
         ic: 'gift',
         im: s.i,
         n: s.n,
@@ -251,7 +288,14 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
   else if (c.prani && !uk) {
     const p = c.prani;
     if (p === 'vec' || p === 'lek')
-      o.push({ id: 'prani', cs: 'Dát: ' + it(c.pn!).cs, ic: 'gift', im: c.pn, off: has(S.inv, c.pn!) ? undefined : 'nemáš u sebe', t: praniJak(c) });
+      o.push({
+        id: 'prani',
+        cs: 'Dát: ' + it(c.pn!).cs,
+        ic: 'gift',
+        im: c.pn,
+        off: volne(S.inv, c.pn!) ? undefined : proDrzi([S.inv], c.pn!) || 'nemáš u sebe',
+        t: praniJak(c)
+      });
     else if (p === 'dluh')
       o.push({
         id: 'prani',
@@ -376,7 +420,7 @@ const tajOff = (id: string, c: Clovek): string | undefined =>
         ? 'chybí penicilin'
         : undefined;
 /** Co se stane po volbě. */
-export function odpovez(G: Hra, u: Unit, id: string): Odp {
+export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
   const n = u.npc!,
     c = n.c!,
     f = c.f,
@@ -435,8 +479,9 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
   }
   if (id === 'hotovo') {
     const uk = ukolOd(c.id)!;
-    S.ukoly = S.ukoly!.filter(x => x !== uk);
     const r = splnPrani(G, c);
+    if (!r) return { t: 'A kde to máš?' };
+    S.ukoly = S.ukoly!.filter(x => x !== uk);
     // kdo se dozvěděl to nejhorší, neděkuje a nechlubí se
     if (uk.zle) return { t: veta('Já to tušil{|a}. Aspoň vím, kde je. Vezmi si to, bylo to pro něj.', f), got: r.got, ev: 'dar', ok: true };
     audio.sfx('loot_rare');
@@ -450,7 +495,10 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
   }
   if (id === 'slib') return { t: slib(G, c), ...(c.prani === 'domu' ? (pryc(), { ev: 'pryc' as const }) : {}) };
   if (id === 'prani') {
-    if (c.prani === 'dluh') S.rub -= +c.pn!;
+    if (c.prani === 'dluh') {
+      if (S.rub < +c.pn!) return { t: 'Tolik nemáš.' };
+      S.rub -= +c.pn!;
+    }
     if (c.prani === 'hrob') {
       hrej(90);
       if (temp() < 8) S.warm = clamp(S.warm - 16, 0, 100);
@@ -459,8 +507,9 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
       zrusUc('svedomi');
       povest('f:verici', 5);
     }
-    const r = splnPrani(G, c),
-      x = zjisti(2);
+    const r = splnPrani(G, c, kus);
+    if (!r) return { t: 'A kde to máš?' };
+    const x = zjisti(2);
     audio.sfx('loot_rare');
     return {
       t: c.vz > 40 && R.ch(0.4) ? rekni('dik', f) + ' ' + r.t : rekni('dik', f),
@@ -473,18 +522,26 @@ export function odpovez(G: Hra, u: Unit, id: string): Odp {
   }
   if (id.startsWith('taj:')) return tajemstvi(G, n, id.slice(4), pryc);
   // dal zrovna to, po čem toužil: to je splněné přání, ne dárek
-  if (id === 'dej:' + c.pn && (c.prani === 'vec' || c.prani === 'lek') && !ukolOd(c.id)) return odpovez(G, u, 'prani');
-  if (id.startsWith('dej:')) return dar(G, n, id.slice(4), pryc, zjisti);
+  if (id.startsWith('dej:')) {
+    const s = S.inv.find(s => jdeDat(s) && klicKusu(s) === id.slice(4));
+    if (!s) return { t: 'Nemáš to.' };
+    if (s.i === c.pn && (c.prani === 'vec' || c.prani === 'lek') && !ukolOd(c.id)) return odpovez(G, u, 'prani', s);
+    return dar(G, n, s, pryc, zjisti);
+  }
   if (id === 'vratit') {
-    const L = (n as any).sebral as St[];
+    const L = (n as any).sebral as Sebrane[];
     (n as any).sebral = undefined;
     let zpet = 0;
-    for (const s of L) {
-      // vrací se přesně ten kus, ne hráčův lepší ani pojmenovaný
-      const muj = (q: St) => q.i === s.i && !q.jm && !q.up?.length,
-        x = S.inv.find(q => muj(q) && (q.q || 0) === (s.q || 0) && (q.o || 0) === (s.o || 0)) || (it(s).slot ? undefined : S.inv.find(muj)),
-        k = x ? Math.min(s.n, x.n) : 0;
-      if (x && k) (take(S.inv, x, k), add(n.goods, { ...s, n: k }), (zpet += k));
+    for (const { s: vzaty, z, n: kolik } of L) {
+      // vrací se přesně ten kus, který mu hráč vzal. Když ho už nemá nebo si ho nechal pro sebe, jiný podobný za něj nedá
+      const s = S.inv.includes(vzaty) ? vzaty : it(vzaty).slot ? undefined : S.inv.find(q => q.i === vzaty.i && !svoje(q));
+      if (!s || svoje(s)) continue;
+      const x = take(S.inv, s, Math.min(kolik, s.n))!,
+        navic = (x.z || 0) - z;
+      // náboje, které hráč do zbraně dal sám, zůstanou jemu
+      if (navic > 0 && it(x).ammo) (add(S.inv, { i: it(x).ammo!, n: navic }), (x.z = z));
+      add(n.goods, x);
+      zpet += x.n;
     }
     if (!zpet) return { t: R.pick(['A kde to máš?', 'Prázdné ruce. Aha.']) };
     pamatuj(c, 'pomohl');
@@ -763,11 +820,10 @@ const splnPraniBez = (G: Hra, c: Clovek): St[] => {
   return [s];
 };
 /** Dárek: hrdého urazí, zoufalý ho vytrhne, štědrý vrátí. */
-function dar(G: Hra, n: Npc, i: string, pryc: () => void, zjisti: (s?: number) => string | undefined): Odp {
+function dar(G: Hra, n: Npc, s: St, pryc: () => void, zjisti: (s?: number) => string | undefined): Odp {
   const c = n.c!,
     f = c.f,
-    s = S.inv.find(x => x.i === i && !x.jm && !x.up?.length);
-  if (!s) return { t: 'Nemáš to.' };
+    i = s.i;
   const jidlo = JIDLO_DAR.includes(i);
   if (jidlo && maRys(c, 'hrdy') && c.vz < 20) {
     c.vz -= 6;

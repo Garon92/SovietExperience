@@ -339,7 +339,7 @@ export class Stavby {
     if (o && !Y.isBelt(o)) {
       for (const [a, b] of Y.cells(o)) q.c.add(key(a, b));
       // rozbitý stroj se zpátky nevrátí
-      if (o.hp > 0) q.s.m.push({ ...tov.opis(this.G, o), hp: o.hp });
+      if (o.hp > 0) q.s.m.push({ ...tov.opis(this.G, o), hp: o.hp, nv: o.nv });
       return;
     }
     q.c.add(k);
@@ -1614,8 +1614,7 @@ export class Stavby {
     this.sfx('place', k === 'plot' || k === 'zed' ? 0.5 : 1);
     this.G.e.shake = Math.max(this.G.e.shake, k === 'plot' ? 0.08 : 0.28);
     if (Y.rekord(k, Y.tally(k))) this.G.xp(['plot', 'sloup', 'zed'].includes(k) ? 1 : 6);
-    S.stats.stroje = (S.stats.stroje || 0) + 1;
-    if (!['plot', 'sloup', 'zed'].includes(k)) S.stats.strojeP = (S.stats.strojeP || 0) + 1;
+    m.nv = S.stats.stroje = (S.stats.stroje || 0) + 1;
     if (!quiet) cvic('mec', k === 'plot' || k === 'sloup' ? 4 : 16, 'stavba:' + k);
     return m;
   }

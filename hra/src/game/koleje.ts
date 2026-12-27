@@ -1,6 +1,6 @@
 // Koleje: síť úseků, co stojí oprava a kdo s ní pomůže, osobní vlaky po hotové trati a kde který vlak právě je.
 // Opravený úsek zůstane opravený navždy: nikdo na něm nepřepadá, vlaky po něm jezdí samy a sveze se po něm i hráč.
-import { S, dayN, stat, has, it, cityS, prizen, um, clamp, spend, St } from '../core/state';
+import { S, dayN, stat, volne, it, cityS, prizen, um, clamp, spend, St } from '../core/state';
 import { mn } from '../core/rod';
 import { hash } from '../core/rng';
 import { misto, kMestu } from '../data/mista';
@@ -199,7 +199,7 @@ export function zMist(i: string, n: number) {
   const L: St[][] = [S.store, S.inv, ...autaTu().map(a => a.nak)];
   for (const l of L) {
     if (n <= 0) return;
-    const m = Math.min(n, has(l, i));
+    const m = Math.min(n, volne(l, i));
     if (m > 0) {
       spend([l], i, m);
       n -= m;
