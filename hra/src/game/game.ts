@@ -105,7 +105,7 @@ import { rng, R, hash, clamp, lerp } from '../core/rng';
 import { Unit, wait, SPD } from './units';
 import { clovekTady, odesel, say, zapomenLidi, objednany, ulozRance } from './people';
 import { druhSem, pustDruha, ztrata, zmizi, druzinaPryc, druzinaSem, zaMnou, hojeni, lezi, pridejZdravi } from './parta';
-import { cvic } from './vyvoj';
+import { cvic, doplnVolby } from './vyvoj';
 import { behDvora, prapor, hlidejNormu } from './norma';
 import { platny } from './domov';
 import { dejUc, ucTik, zrusUc } from './ucinky';
@@ -401,6 +401,8 @@ export class Game {
     probral();
     // hra zavřená uprostřed cesty: nikam se nedojelo, zásoby na cestu jsou zpátky
     vratZCesty();
+    doplnVolby();
+    dluznik.uklid();
     oznacPosledni();
     for (const L of [S.inv, S.store])
       for (const s of L.filter(s => s.i === 'esus' && !s.jm)) ((s.u ||= [...POLEVKA]), L.splice(L.indexOf(s), 1), add(L, s));

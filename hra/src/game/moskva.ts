@@ -72,6 +72,13 @@ PANI.forEach((p, c) => {
 // ═════════ spojenci a soci ═════════
 /** Hráč se s pánem dohodl. Jeho sok si toho všimne. */
 export function spojSe(G: Hra, c: number) {
+  if (panM(c).s !== 2) spojeni(G, c);
+  audio.sfx('zvon', { vol: 0.5 });
+  setTimeout(() => G.ui.toast(`${PANI[c].cs}: ${PANI[c].darK}`, CTVRTI_M[c].ic, 2), 900);
+  G.save();
+}
+/** Samotná dohoda, bez slávy. Platí hned, jak se zaplatí, i když hráč hru zavře dřív, než okno odklikne. */
+function spojeni(G: Hra, c: number) {
   const P = panM(c),
     sok = SOK[c];
   P.s = 2;
@@ -80,9 +87,6 @@ export function spojSe(G: Hra, c: number) {
   stat('panuM');
   if (sok != null) urazi(G, sok, 4);
   G.xp(180);
-  audio.sfx('zvon', { vol: 0.5 });
-  setTimeout(() => G.ui.toast(`${PANI[c].cs}: ${PANI[c].darK}`, CTVRTI_M[c].ic, 2), 900);
-  G.save();
 }
 /** Hráč pána porazil: žádný dar, zato klid. */
 export function porazilPana(G: Hra, c: number) {
@@ -232,7 +236,10 @@ export async function slovoPana(G: Hra, c: number): Promise<JakPan> {
     dnes = uzDnes('lest' + c);
   let jak: JakPan = 'nic',
     dal: (() => Promise<boolean>) | null = null;
-  const spoj = () => void (jak = 'spoj'),
+  const spoj = () => {
+      jak = 'spoj';
+      spojeni(G, c);
+    },
     o: Vol[] = [
       {
         cs: P.chce.cs + (chce.h ? ` (${chce.h} h)` : ''),

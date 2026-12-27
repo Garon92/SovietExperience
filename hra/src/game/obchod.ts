@@ -41,6 +41,7 @@ import {
   volne,
   svoje,
   jeZam,
+  zRuky,
   spend,
   kdeSviti,
   sviti as jeSvetlo
@@ -396,16 +397,17 @@ export function vratProdej(G: Hra, p: Prodano): boolean {
   return true;
 }
 /** Město tuhle věc samo shání zakázkou. Platí to, ať už hráč Zakázky otevřel, nebo ne. */
-export const samiShani = (i: string) =>
-  [...(MESTO[S.city] ? nabidky() : cityS().zak || []), ...mojeZak()].some(
-    z => (z.typ === 'dovoz' || z.typ === 'staly') && z.i === i && z.kam === obecM(S.city)
-  );
+export const samiShani = (i: string, mesto = S.city) =>
+  [
+    ...(mesto === S.city ? (MESTO[S.city] ? nabidky() : cityS().zak || []) : (S.cities[mesto]?.zak || []).filter(z => z.do >= dayN())),
+    ...mojeZak()
+  ].some(z => (z.typ === 'dovoz' || z.typ === 'staly') && z.i === i && z.kam === obecM(mesto));
 /** Kolik kusů město pustí: pod třetinu zásoby nejde. */
 export const naSklade = (i: string, mesto = S.city): number => {
   const d = ITEMS[i];
   if (!d.zb) return 99;
   // co město shání zakázkou, to samo neprodá
-  if (mesto === S.city && samiShani(i)) return 0;
+  if (samiShani(i, mesto)) return 0;
   const q = ix(mesto) * M + ZBI[d.zb],
     x = svaz();
   return Math.max(0, Math.floor(((x.s[q] - x.u[q] * 1.2) * 0.7 * ITEMS[ZB[d.zb].i].val) / d.val));
@@ -698,12 +700,14 @@ export function vezmiZak(G: Hra, z: Zak, kam: Kam): string {
 export const zakJm = (z: Zak) => `${z.n}× ${ITEMS[z.i].cs.toLowerCase()} → ${MESTO[z.kam].cs}`;
 /** Kolik kusů je po ruce tady: batoh, sklad, auta. */
 export const poRuce = (i: string) => kamy().reduce((a, k) => a + volne(nakladK(k), i), 0);
+/** Kolik z toho jde odevzdat: co má hráč zamčené, to z ruky nedá. */
+export const naZak = (i: string) => zRuky(kamy().map(nakladK), i);
 export function predejZak(G: Hra, z: Zak): boolean {
-  if (z.kam !== obecM(S.city) || poRuce(z.i) < z.n || cekaZak(z)) return false;
+  if (z.kam !== obecM(S.city) || naZak(z.i) < z.n || cekaZak(z)) return false;
   let n = z.n;
   for (const k of kamy().reverse())
     for (const s of [...nakladK(k)])
-      if (s.i === z.i && !svoje(s) && n > 0) {
+      if (s.i === z.i && !svoje(s) && !jeZam(s) && n > 0) {
         const m = Math.min(n, s.n);
         take(nakladK(k), s, m);
         n -= m;
@@ -734,7 +738,8 @@ function denZakazek(N: string[]) {
       S.zak = mojeZak().filter(q => q !== z);
       const m = Math.min(Math.floor(S.rub), z.pok);
       S.rub -= m;
-      if (z.pok > m) (S.dluhy ||= []).push({ kdo: z.typ === 'tajny' ? 'vor' : 'koop', kolik: z.pok - m, do: dayN() + 5, mesto: z.z });
+      if (z.pok > m)
+        (S.dluhy ||= []).push({ kdo: z.typ === 'tajny' ? 'vor' : 'koop', kolik: z.pok - m, do: dayN() + 5, mesto: z.z, den: dayN(), pok: 1 });
       S.pov['m:' + z.kam] = clamp((S.pov['m:' + z.kam] || 0) - 10, -100, 100);
       povest(z.typ === 'tajny' ? 'f:vor' : 'f:koop', -6);
       N.push('Zakázka propadla. Pokuta ' + cz(z.pok) + ' ₽');
@@ -756,7 +761,9 @@ export function splat(d: { kolik: number }): boolean {
   S.rub -= d.kolik;
   S.dluhy = S.dluhy!.filter(x => x !== d);
   // kdo vrátí dřív než za tři dny, nic tím nedokázal
-  if ((d as any).kdo === 'koop' && dayN() - ((d as any).den ?? 0) >= 3) povest('f:koop', 2);
+  // a doplacená pokuta není půjčka: za tu se nechválí. U starého dluhu bez data se neví, tak taky ne
+  const q = d as { kdo?: string; den?: number; pok?: 1 };
+  if (q.kdo === 'koop' && !q.pok && q.den != null && dayN() - q.den >= 3) povest('f:koop', 2);
   return true;
 }
 export const VERITEL: Record<string, string> = { koop: 'Kooperativa', vor: 'Vorové', trh: 'Tržiště', lichvar: 'Lichvář', zachrance: 'Zachránce' };
@@ -788,7 +795,11 @@ export const pultNaplno = (c = cityS()) => jeSvetlo(c.id) || (c.id === domov() &
 export function podPultem(): Pult {
   const c = cityS(),
     d = dayN();
-  if (c.pult && c.pult.den > d - 3) return c.pult;
+  if (c.pult && c.pult.den > d - 3) {
+    // plán, který se hráč mezitím naučil jinde, už tu nemá co dělat
+    c.pult.L = c.pult.L.filter(x => !x.up || !S.plany.includes(x.up));
+    return c.pult;
+  }
   const r = rng(hash('pult' + S.city + Math.floor(d / 3) + S.seed)),
     kr = MESTO[S.city].kraj,
     W: Record<string, number> = {
@@ -928,9 +939,10 @@ export function koupRegal(G: Hra, x: Pult['L'][0], kam: Kam): 'ok' | 'penize' | 
   return 'ok';
 }
 /** Koupě pod pultem. Občas je v krabici cihla a občas za rohem stojí hlídka. */
-export function koupPult(G: Hra, x: Pult['L'][0], kam: Kam): 'ok' | 'penize' | 'misto' | 'podvod' | 'hlidka' {
+export function koupPult(G: Hra, x: Pult['L'][0], kam: Kam): 'ok' | 'penize' | 'misto' | 'podvod' | 'hlidka' | 'umis' {
   if (S.rub < x.c) return 'penize';
   if (!x.up && vejde(kam, x.s.i) < x.s.n) return 'misto';
+  if (x.up && S.plany.includes(x.up)) return 'umis';
   S.rub -= x.c;
   const c = cityS();
   c.pult!.L = c.pult!.L.filter(y => y !== x);
@@ -939,7 +951,8 @@ export function koupPult(G: Hra, x: Pult['L'][0], kam: Kam): 'ok' | 'penize' | '
   cvic('obc', 24, 'pult');
   const p = clamp(0.13 - mod('trade') / 900 - Math.max(0, S.pov['f:vor'] || 0) / 700, 0.01, 0.2);
   if (R.ch(p) && !x.s.jm) {
-    add(nakladK(kam), mk('cihly', 1));
+    // co se do plného auta nevejde, to hráči zůstane v ruce
+    add(vejde(kam, 'cihly') ? nakladK(kam) : S.inv, mk('cihly', 1));
     return 'podvod';
   }
   if (x.up) {
@@ -1020,7 +1033,7 @@ export const poslu = (i: string) => kOdeslani(i).reduce((a, [, n]) => a + n, 0);
 /** Kolik kusů po rádiu opravdu půjde, za kolik, a proč ne. Stejná čísla ukáže tlačítko i zaplatí hráč. Platí se jen rubly. */
 export function nabidkaRadia(mesto: string, i: string, n: number, koupe: boolean): { n: number; c: number; ne: string } {
   n = Math.max(0, Math.floor(Math.min(n, koupe ? naSklade(i, mesto) : poslu(i))));
-  if (!n) return { n, c: 0, ne: koupe ? 'Tohle tam teď nemají' : 'Nemáš co poslat' };
+  if (!n) return { n, c: 0, ne: !koupe ? 'Nemáš co poslat' : samiShani(i, mesto) ? 'Sami to tam shánějí' : 'Tohle tam teď nemají' };
   if (!koupe) return { n, c: Math.round(cenaProdeje(kusy(i, n), n, mesto) * (1 - PRES_RADIO)), ne: '' };
   const c = naCenu(cenaKoupe(i, n, mesto) * (1 + PRES_RADIO));
   return { n, c, ne: S.rub < c ? 'Na to nemáš rubly' : '' };

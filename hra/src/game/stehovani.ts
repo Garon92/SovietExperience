@@ -4,7 +4,8 @@ import { dorovnejPalandy } from './zarid';
 import type { Hra } from './base';
 import type { City, Sablona, St } from '../core/state';
 import { pamatky } from './pamet';
-import { S, add, mk, has, it, spend, stat, sviti, dayN, jeZam } from '../core/state';
+import { S, add, mk, has, it, spend, stat, sviti, dayN, jeZam, um } from '../core/state';
+import { nejedeSe } from './vanice';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
 import { NABIDKA } from '../data/cesta';
@@ -197,7 +198,7 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
     P.vozu = Math.min(P.max, Math.max(N.length ? 0 : 1, v.vozu ?? P.dost));
     P.kap = P.svoje + P.vozu * NAKLADAK;
     const c2 = planCesty(G, kam, { id: '~', t: 'zil', kde: od, st: 100, up: [], nak: [] } as Auto, od, false);
-    if (c2.ne) return { ...P, km: c2.km, ne: 'Po zemi se tam nedá dojet' };
+    if (c2.ne) return { ...P, km: c2.km, ne: nejedeSe(od, kam) ? c2.ne : 'Po zemi se tam nedá dojet' };
     P.km = c2.km;
     P.den = c2.den * 1.1 + 0.4;
     P.pal = ['kanystr', Math.max(1, Math.ceil(Math.pow(P.km / 100, 0.85) * 0.34 * (P.vozu + N.length))), 0];
@@ -237,6 +238,9 @@ function nejde(G: Hra, P: StehPlan, c: City): string {
   if (S.uvod) return 'Napřed se tady zabydli';
   if (S.city !== c.id) return 'Nakládá se doma: ' + misto(c.id)!.cs;
   if (G.rd) return 'Na dvoře se bojuje';
+  // vlak ve vánici nevyjede nikdy, po silnici projede ten, kdo to v závějích umí
+  const van = (P.vlak || !um('rizSnih')) && nejedeSe(c.id, P.kam);
+  if (van) return van;
   if (!bytV(G, P.kam)) return 'Všude tam už někdo bydlí';
   if (P.K[0].jede < P.K[0].chce) return `Tvoji lidé se nevejdou, přidej ${P.vlak ? 'vagon' : 'náklaďák'}`;
   if (P.pal[2] < P.pal[1]) return `Chybí ${it(P.pal[0]).cs.toLowerCase()}, ještě ${P.pal[1] - P.pal[2]}×`;

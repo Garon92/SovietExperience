@@ -532,7 +532,8 @@ const kapsari: Modul = {
     if (!u.plati) return;
     const k = d.kluk as Unit | undefined;
     if (!k) {
-      if (!tu) return;
+      // koho dnes nakrmil nebo vyslechl, ten ostatním řekl, ať ho nechají
+      if (!tu || uzDnes('kapsar')) return;
       d.do = (d.do ?? R.f(9, 18)) - dt;
       if (d.do > 0 || G.units.some(q => q.side === 'zly' && q.st === 'zly')) return;
       // vynoří se za zády
@@ -599,7 +600,7 @@ async function chytil(u: Ul, k: Unit) {
   k.path = [];
   G.me.path = [];
   G.me.face(k.x, k.z);
-  let kam = '';
+  const klid = () => void dnesM('kapsar');
   await oknoM(
     G,
     'kapsar',
@@ -611,14 +612,13 @@ async function chytil(u: Ul, k: Unit) {
         ic: 'food',
         p: 100,
         jid: 1,
-        ok: { t: 'Jedl a u toho si tě prohlížel. „Dneska už ti nikdo nic nevezme.“', xp: 30, fce: () => void (kam = 'klid') }
+        ok: { t: 'Jedl a u toho si tě prohlížel. „Dneska už ti nikdo nic nevezme.“', xp: 30, fce: klid }
       },
-      { cs: 'Zeptat se na váhy', ic: 'vaha', p: 100, ok: { t: '„Lžou všechny. Ale jedna i Roze.“', xp: 10, fce: () => void (kam = 'klid') } },
+      { cs: 'Zeptat se na váhy', ic: 'vaha', p: 100, ok: { t: '„Lžou všechny. Ale jedna i Roze.“', xp: 10, fce: klid } },
       { cs: 'Pustit ho', ic: 'exit', p: 100, ok: { t: 'Zmizel tak rychle, že ti v dlani zůstal jeho knoflík.' } }
     ] as Vol[],
     { por: 'l37', name: 'Kluk z tržiště', f: false }
   );
-  if (kam) u.d.do = 9999;
   zmiz(u, k);
 }
 

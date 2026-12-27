@@ -103,7 +103,7 @@ export function vloz(p: Spoluhrac | undefined, z: Sazka): boolean {
     p.n.rub -= z.rub!;
   } else if (z.id === 'vec') {
     // na stůl jde přesně ten kus, který si hráč vybral: ne jiný stejně dobrý, a nikdy zamčený
-    const muj = S.inv.find(q => !jeZam(q) && stejnyKus(q, z.moje!) && q.n >= z.moje!.n),
+    const muj = S.inv.find(q => !jeZam(q) && !q.jm && stejnyKus(q, z.moje!) && q.n >= z.moje!.n),
       jeho = p?.n?.goods.find(q => stejnyKus(q, z.jeho!) && q.n >= z.jeho!.n);
     if (!muj || !jeho) return false;
     z.moje = take(S.inv, muj, z.moje!.n)!;

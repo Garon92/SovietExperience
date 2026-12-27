@@ -26,6 +26,9 @@ import {
   svoje,
   jeZam,
   proDrzi,
+  proNedam,
+  zRuky,
+  coJeTo,
   it,
   mod,
   um,
@@ -72,7 +75,7 @@ import { obdarovan } from './moc';
 import { naucJidlo } from './hrnec';
 import { JIDLA } from '../data/kuchyne';
 import { dejUc, zrusUc } from './ucinky';
-import { smiOkrast, sanceOkrast } from './umim';
+import { kapsaPryc, smiOkrast, sanceOkrast, zKapsy } from './umim';
 import { kamNovy } from './parta';
 export interface Moz {
   id: string;
@@ -118,7 +121,8 @@ const nej = (c: Clovek): [Dov, number] => (Object.entries(c.dov).sort((a, b) => 
 /** Dá se to dát z ruky? Co je zamčené, vylepšené nebo pojmenované, to se ani nenabídne. */
 const jdeDat = (s: St) => !svoje(s) && !jeZam(s);
 /** Který kus to je: výbava leží v batohu po kusech, ostatní na hromádce. */
-const klicKusu = (s: St) => (it(s).slot ? [s.i, s.q || 0, s.o || 0, s.z || 0, String(s.m || '')].join('~') : s.i);
+const klicKusu = (s: St) =>
+  it(s).slot ? [s.i, s.q || 0, s.o || 0, s.z || 0, String(s.m || '')].join('~') : s.i === 'esus' ? 'esus~' + coJeTo(s) : s.i;
 /** Nabídka. sub = rozbalená skupina. */
 export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
   const n = u.npc!,
@@ -294,7 +298,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         cs: 'Dát: ' + it(c.pn!).cs,
         ic: 'gift',
         im: c.pn,
-        off: volne(S.inv, c.pn!) ? undefined : proDrzi([S.inv], c.pn!) || 'nemáš u sebe',
+        off: zRuky([S.inv], c.pn!) ? undefined : proNedam([S.inv], c.pn!) || 'nemáš u sebe',
         t: praniJak(c)
       });
     else if (p === 'dluh')
@@ -633,7 +637,9 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
       return { t: 'Ukaž tu kostku. …Ty podvádíš!', pozn: [`+${st} ₽`], ev: pere ? 'boj' : undefined };
     }
     if (!v && (maRys(c, 'lhar') || maRys(c, 'dlouhoprsty')) && S.a.roz >= 6 && R.ch(0.5)) {
+      // jeho výhra zpátky a k tomu jeho vklad
       S.rub += st * 2;
+      n.rub = Math.max(0, n.rub - st * 2);
       return {
         t: `Chytil${S.zena ? 'a' : ''} jsi mu ruku v rukávu. Platí dvojnásob.`.replace('mu', f ? 'jí' : 'mu'),
         pozn: [`+${st} ₽`],
@@ -734,12 +740,10 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
   if (id === 'okrast') {
     hrej(1);
     cvic('tic', 40, 'kapsa');
-    if (hod(m!.p!, 'kapsa').ok) {
-      const g = n.goods.length ? take(n.goods, R.pick(n.goods), 1) : null,
-        r = Math.min(n.rub, R.int(2, 12));
-      n.rub -= r;
-      S.rub += r;
-      if (g) add(S.inv, g);
+    const ok = hod(m!.p!, 'kapsa').ok;
+    kapsaPryc(G as any, u);
+    if (ok) {
+      const { g, r } = zKapsy(n);
       stat('okradeno');
       if (stranka('svedomi')) dejUc('svedomi', 1440);
       return { t: '…Říkal' + (S.zena ? 'a' : '') + ' jsi něco?', got: g ? [g] : [], pozn: r ? [`+${r} ₽`] : [], ok: true };

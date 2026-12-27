@@ -12,6 +12,7 @@ import { lideDoma, domyTab, osadaTab } from './obyvatele';
 import { domuPak } from '../game/misto';
 import { pis, volby } from '../core/volby';
 import { smena } from '../game/obchod';
+import { dluznik } from '../game/dluznik';
 import { jedlici, proLidi } from '../game/domov';
 import { LOZ_CS } from '../data/vyroba';
 import { dohotov } from '../game/vyzkum';
@@ -557,13 +558,13 @@ export class Panels {
       n = u.npc!,
       my = new Map<St, number>(),
       his = new Map<St, number>();
+    n.hot ||= {};
     audio.scene('trade');
     const e = this.win('trade', '<div class="trd"></div>', {}).firstElementChild as HTMLElement;
     this.kdo = this.kup = n;
     // obchod je jen kus rozhovoru: dá se vrátit, a pak třeba ještě pozvat
     this.zpatky('K rozhovoru', () => !n.gone && !n.left && G.units.includes(u) && this.talk(u));
-    let msg = n.trait === 'lakomy' ? 'Zadarmo nic.' : 'Tak co máš?',
-      tries = 0;
+    let msg = n.trait === 'lakomy' ? 'Zadarmo nic.' : 'Tak co máš?';
     /** Rozdíl v rublech: kladný platí hráč, záporný ten druhý. Dopočítá se sám, dokud se tu rublům věří. */
     const berou = !smena();
     let rub = 0;
@@ -575,11 +576,14 @@ export class Panels {
       rub = a < b ? Math.min(Math.ceil(b - a), Math.floor(S.rub)) : -Math.min(Math.floor((a - b) / thr()), Math.floor(n.rub || 0));
     };
     const v = (m: Map<St, number>, mine: boolean) => [...m].reduce((a, [s, c]) => a + worth(n, { ...s, n: c }, mine), 0),
-      thr = () => (({ lakomy: 1.12, poctivy: 1, zoufaly: 0.82, lhar: 1, blazen: 0.95, drsny: 1.06, hodny: 0.9 }) as any)[n.trait] + n.thr,
+      zaklad = ({ lakomy: 1.12, poctivy: 1, zoufaly: 0.82, lhar: 1, blazen: 0.95, drsny: 1.06, hodny: 0.9 } as any)[n.trait] as number,
+      /** Níž než na polovinu nikdo nejde. */
+      thr = () => Math.max(0.5, zaklad + n.thr),
       ok = () => {
         const a = v(my, true) + Math.max(0, rub),
           b = v(his, false) + Math.max(0, -rub);
-        return b > 0 ? a >= b * thr() - 0.01 : a > 0;
+        // za nic se nic nedává, i kdyby to byla jen drobnost
+        return a > 0 && a >= b * thr() - 0.01;
       };
     let A: St[] = [],
       B: St[] = [];
@@ -613,7 +617,8 @@ export class Panels {
         d = clamp((a - b) / Math.max(18, a, b), -1, 1) * 17,
         Y = Math.sin((d * Math.PI) / 180) * 88,
         good = ok(),
-        p = Math.round(clamp(38 + mod('trade') * 0.7 + mod('talk') * 0.4 - n.lvl * 5 - tries * 14, 5, 92));
+        p = Math.round(clamp(38 + mod('trade') * 0.7 + mod('talk') * 0.4 - n.lvl * 5 - (n.hot.sml || 0) * 14, 5, 92)),
+        dno = thr() <= 0.5;
       e.innerHTML = `<div class="col pp"><h3><span>Ty</span><span>${Math.round(kg())}/${maxKg()} kg</span></h3><div class="gr scr">${list(A, my, 'a')}</div></div>
       <div class="mid col dk" style="display:flex;flex-direction:column;align-items:center;gap:8px"><div style="display:flex;gap:10px;align-items:center;width:100%">${por(n.por, true, 'pr')}<div class="sp pp" style="flex:1;min-height:0;margin:0;padding:8px 10px;font-size:15px">${msg}</div></div><svg viewBox="0 0 250 150" style="width:100%;max-width:250px"><g fill="#b08d3a" stroke="#3a2a0c" stroke-width="2"><path d="M121 40h8v84h-8z"/><path d="M85 124h80l8 14H77z"/><circle cx="125" cy="38" r="9"/><g style="transform:rotate(${-d}deg);transform-origin:125px 38px;transition:transform .45s cubic-bezier(.3,1.6,.5,1)"><path d="M35 34h180v7H35z"/><path d="M123 20h4v18h-4z"/></g>${[
         [37, Y, my.size],
@@ -624,7 +629,7 @@ export class Panels {
             `<g style="transform:translate(${x}px,${40 + y}px);transition:transform .45s cubic-bezier(.3,1.6,.5,1)"><path d="M0 0L-26 42M0 0L26 42" fill="none"/><path d="M-32 42h64q-6 15-32 15t-32-15z"/>${c ? '<circle cx="0" cy="36" r="8" fill="#7a5a24"/>' : ''}</g>`
         )
         .join('')}</g><path d="M125 12l-6 -9h12z" fill="${good ? '#9fd05a' : '#d8542e'}"/></svg>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%"><div class="pan">${pan(A, my, 'x')}${mince(rub)}</div><div class="pan">${pan(B, his, 'y')}${mince(-rub)}</div></div><button class="bt ${good ? 'g' : 'r'}" data-d="ok" style="width:100%" ${my.size || his.size ? '' : 'disabled'}>${ic('hand')}${good ? 'Plácnout si' : 'Nabídnout'}</button><button class="bt" data-d="dorovnat" style="width:100%" ${his.size && !good && volne().length ? '' : 'disabled'} data-tip="Dorovnat|Přidá z batohu cennosti a materiál, dokud to nebude stačit. Zamčené věci nechá být.">${ic('scales')}Dorovnat</button>${rubly()}<button class="bt" data-d="hagg" style="width:100%" ${his.size && (!good || rub > 0) ? '' : 'disabled'}>${ic('conv')}Smlouvat ${pct(p)}</button><div class="kpr" style="margin:0">klik: jeden kus<br>Shift + klik: všechny</div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%"><div class="pan">${pan(A, my, 'x')}${mince(rub)}</div><div class="pan">${pan(B, his, 'y')}${mince(-rub)}</div></div><button class="bt ${good ? 'g' : 'r'}" data-d="ok" style="width:100%" ${my.size || his.size ? '' : 'disabled'}>${ic('hand')}${good ? 'Plácnout si' : 'Nabídnout'}</button><button class="bt" data-d="dorovnat" style="width:100%" ${his.size && !good && volne().length ? '' : 'disabled'} data-tip="Dorovnat|Přidá z batohu cennosti a materiál, dokud to nebude stačit. Zamčené věci nechá být.">${ic('scales')}Dorovnat</button>${rubly()}<button class="bt" data-d="hagg" style="width:100%" ${his.size && !dno && (!good || rub > 0) ? '' : 'disabled'} data-tip="Smlouvat|${dno ? 'Níž už nepůjde.' : 'Když to vyjde, chce za svoje věci míň. Když ne, chce víc. Od čtvrtého pokusu za den se může urazit a odejít.'}">${ic('conv')}Smlouvat ${dno ? '' : pct(p)}</button><div class="kpr" style="margin:0">klik: jeden kus<br>Shift + klik: všechny</div></div>
       <div class="col pp"><h3><span>${jmeno(n)}</span>${n.known ? `<span>${TRAIT[n.trait][0]}</span>` : ''}</h3><div class="gr scr">${list(B, his, 'b')}</div></div>`;
       (e as any)._p = p;
       // Pravá cena: kolik za kus dá zrovna tenhle člověk
@@ -724,7 +729,8 @@ export class Panels {
         if (rub) audio.sfx('mince');
         my.clear();
         his.clear();
-        n.thr = Math.max(-0.2, n.thr - 0.02);
+        // dobrý obchod cenu nikdy nezvedne
+        n.thr = Math.min(n.thr, Math.max(-0.2, n.thr - 0.02));
         n.mood += gift ? 1.5 : 0.4;
         msg = gift ? say('dik', n.f) : say('obchod_ok', n.f);
         stat('obchody');
@@ -738,7 +744,8 @@ export class Panels {
         return draw();
       }
       const win = R() * 100 < (e as any)._p;
-      tries++;
+      // kolikrát se dnes smlouvalo, si pamatuje člověk, ne okno
+      n.hot.sml = (n.hot.sml || 0) + 1;
       if (win) {
         n.thr -= 0.1;
         msg = say('smlouva', n.f);
@@ -748,14 +755,17 @@ export class Panels {
         n.mood -= 0.5;
         msg = say('urazka', n.f);
         audio.sfx('locked', { vol: 0.5 });
-        if (tries >= 4) {
+        if (n.hot.sml >= 4) {
           n.left = true;
           this.close();
+          if (dluznik.zrus(n.dluzi)) this.toast('Dlužník odešel i s dluhem', 'coin', -1);
+          n.dluzi = undefined;
           this.toast(`${jmeno(n)} ${n.f ? 'se urazila a odešla' : 'se urazil a odešel'}`, 'end', -1);
           G.c.met[n.id] = 1;
           u.st = 'mrtvy';
           G.units.splice(G.units.indexOf(u), 1);
           u.dispose();
+          G.save();
           return;
         }
       }

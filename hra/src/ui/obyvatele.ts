@@ -3,6 +3,7 @@ import { maSiluetu, oblohaS, silueta } from './silueta';
 import type { Ui } from './ui';
 import type { Hra } from '../game/base';
 import { S, cityS, dayN } from '../core/state';
+import { zuri } from '../game/vanice';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
 import { MYRULES, MOD } from '../data/rules';
@@ -121,7 +122,9 @@ export function lideDoma(ui: Ui, host: HTMLElement) {
     b = brzda(c),
     ch = coChybiDoma(ui),
     hlad = !!(c.zle?.jidlo || c.zle?.teplo),
-    z = hlad ? 0 : prijdeZitra(c),
+    // ve vánici nikdo nepřijde: rozhoduje, jestli bude ještě zuřit o půlnoci
+    van = zuri(c.kraj, (Math.floor(S.t / 1440) + 1) * 1440),
+    z = hlad || van ? 0 : prijdeZitra(c),
     P = prace(c),
     muze = kolikMuze(c);
   host.innerHTML = `<div class="oby"><div class="obn pp"><b class="${n ? '' : 'nul'}">${n}</b><span>${
@@ -130,7 +133,7 @@ export function lideDoma(ui: Ui, host: HTMLElement) {
     n < muze ? `vešlo by se ${kolik(muze)}` : hlad ? `udrží se jen ${kolik(muze)}` : 'víc jich teď nepřijde'
   }</small>${
     z ? `<small class="ok">${ic('walk')}zítra ${z === 1 ? 'přijde' : z < 5 ? 'přijdou' : 'přijde'} ${z}</small>` : ''
-  }${c.id === G.c.id && promena(c) ? `<small>${ic('lampaU')}${promena(c)}</small>` : ''}${N ? `<button class="obp" data-t="parta">${ic('people')}a ${mn(N, 'člověk', 'lidé', 'lidí')} z tvojí party</button>` : ''}</div><div class="obs"><div class="obv pp ${hlad ? 'zle' : ''}">${ic(ch.ic)}<p>${ch.t}</p><button class="bt g" data-ch="1">${ch.cs}</button></div>${V.map(
+  }${van && !hlad && n < muze ? `<small>${ic('snow')}ve vánici nikdo nepřijde</small>` : ''}${c.id === G.c.id && promena(c) ? `<small>${ic('lampaU')}${promena(c)}</small>` : ''}${N ? `<button class="obp" data-t="parta">${ic('people')}a ${mn(N, 'člověk', 'lidé', 'lidí')} z tvojí party</button>` : ''}</div><div class="obs"><div class="obv pp ${hlad ? 'zle' : ''}">${ic(ch.ic)}<p>${ch.t}</p><button class="bt g" data-ch="1">${ch.cs}</button></div>${V.map(
     x => {
       const v = VECI[x.k],
         p = x.n === Infinity ? 1 : x.n > 0 ? Math.min(1, n / x.n) : 1,

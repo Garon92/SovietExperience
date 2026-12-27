@@ -322,7 +322,7 @@ export function denLidi(G: Hra, c: City, N: string[], get: (i: string, n: number
     const z = zle[k] || 0;
     if (!z) continue;
     D.chybi = k;
-    if (trpeli()) N.push(k === 'jidlo' ? 'Lidé ve vánici hladoví' : 'Lidem je ve vánici zima, není čím topit');
+    if (trpeli(c)) N.push(k === 'jidlo' ? 'Lidé ve vánici hladoví' : 'Lidem je ve vánici zima, není čím topit');
     else if (z > trpi()) {
       const o = Math.min(n0 - sami(c), Math.max(1, Math.round(n0 * 0.08)));
       if (o > 0) D.odeslo = Math.max(D.odeslo, o);

@@ -378,6 +378,7 @@ export interface MosS {
   /** stanice, které hráč zná: kdy tam byl poprvé */ st: Record<string, number>;
   /** prošlé tunely: číslo → den */ tun: Record<string, number>;
   /** kterým koncem hráč do tunelu vešel */ kon?: 0 | 1;
+  /** kudy hráč do metra sešel, když to nebylo v téhle čtvrti: tam nahoru se neplatí */ vstup?: string;
   /** pověst dole 0 až 100 */ dole: number;
   /** co je dnes vyřízené: klíč → den */ dnes: Record<string, number>;
   /** co se stalo jednou provždy */ byl: Record<string, number>;
@@ -885,6 +886,7 @@ export interface Save {
     mesto: string;
     den?: number;
     /** do kterého dne je započítaný úrok */ ur?: number;
+    /** pokuta, ne půjčka */ pok?: 1;
   }[];
 }
 export const hook = {
@@ -917,7 +919,8 @@ export interface VanS {
   /** utěsněná okna, lano přes dvůr */ ut?: 1;
   lano?: 1;
   /** kdy hráč naposledy odházel dveře */ dv?: number;
-  /** kolik dní bylo doma zle */ zle?: number;
+  /** kolik dní bylo doma zle (starší hry: jen součet) */ zle?: number;
+  /** kde lidem chybělo jídlo nebo teplo a kolikrát */ kde?: Record<string, number>;
 }
 /** Přehrazená trať: pán kraje na ni poslal lidi, nebo ji zavál sníh. */
 export interface ZatarS {
@@ -1350,7 +1353,7 @@ export function mk(i: string, n = 1, luck = 0, minQ = 0, f = 1): St {
   return { i, n: 1, q, m, ...(kr ? { kr } : {}) };
 }
 /** Uvařené jídlo je jedno a totéž, i když vyšlo jednou řidší a jednou hustší. */
-const coJeTo = (s: St) => (s.i === 'esus' ? s.u?.[0] || '' : String(s.u || ''));
+export const coJeTo = (s: St) => (s.i === 'esus' ? s.u?.[0] || '' : String(s.u || ''));
 export const same = (a: St, b: St) => a.i === b.i && !ITEMS[a.i].slot && !ITEMS[b.i].slot && !a.jm && !b.jm && coJeTo(a) === coJeTo(b);
 /** Přidá věc a vrátí kus, který v seznamu opravdu leží: u výbavy je to právě ten přidaný. */
 export const add = (L: St[], s: St): St => {
@@ -1417,6 +1420,12 @@ export const zaplat = (Ls: St[][], c: Cena): boolean => {
   for (const [i, n] of c) spend(Ls, i, n);
   return true;
 };
+/** Kolik kusů jde dát z ruky cizímu člověku: zámek platí i na hromádky. */
+export const zRuky = (Ls: St[][], i: string): number =>
+  Ls.reduce((a, L) => a + L.reduce((b, s) => b + (s.i === i && !jeZam(s) && !svoje(s) ? s.n : 0), 0), 0);
+/** Proč nejde dát z ruky, i když to má. '' = jde, nebo to nemá vůbec. */
+export const proNedam = (Ls: St[][], i: string): string =>
+  zRuky(Ls, i) ? '' : Ls.some(L => L.some(s => s.i === i && jeZam(s))) ? 'máš jen zamčené' : proDrzi(Ls, i);
 /** Věc má, ale z ruky ji nedá: proč. '' = jde dát, nebo ji nemá vůbec. */
 export const proDrzi = (Ls: St[][], i: string): string => {
   if (Ls.some(L => volne(L, i) > 0)) return '';
@@ -1429,8 +1438,9 @@ export const val = (s: St) => it(s).val * (1 + (s.q || 0) * 0.55) * (s.jm ? 4 : 
 /** Je to tentýž kus výbavy? U surovin stačí druh. */
 export const stejnyKus = (a: St, b: St) =>
   a.i === b.i &&
-  // v ešusu záleží na tom, co je uvnitř
+  // v ešusu záleží na tom, co je uvnitř, a věc se jménem je jen jedna, i když je to obyčejný nástroj
   coJeTo(a) === coJeTo(b) &&
+  (a.jm || '') === (b.jm || '') &&
   (!ITEMS[a.i].slot ||
     ((a.q || 0) === (b.q || 0) &&
       (a.o || 0) === (b.o || 0) &&

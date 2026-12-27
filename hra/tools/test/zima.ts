@@ -146,6 +146,7 @@ for (const m of ['vorkuta', 'moskva', 'taskent']) {
   S.store = [];
   const l = 90;
   for (let i = 0; i < 3; i++) denLidi(G, S.cities.vorkuta, [], () => {}, true);
-  ok('hladoví ve vánici neodejdou, není kam', S.cities.vorkuta.lidi === l && (S.van!.zle || 0) > 0, `${l} lidí, zlých dní ${S.van!.zle}`);
+  const zlych = S.van!.kde?.vorkuta || 0;
+  ok('hladoví ve vánici neodejdou, není kam', S.cities.vorkuta.lidi === l && zlych > 0, `${l} lidí, zlých dní ${zlych}`);
 }
 console.log(zle ? 'NEPROŠLO' : 'zima v pořádku');

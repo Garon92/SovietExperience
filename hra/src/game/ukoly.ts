@@ -2,7 +2,7 @@
 import { oken } from './obyvatele';
 import { popisUkol, ukolCs } from './adresa';
 import type { Hra } from './base';
-import { S, Clovek, Ukol, St, mk, add, take, zaplat, svoje, jeZam, has, it, dayN, clamp, stat, cityS } from '../core/state';
+import { S, Clovek, Ukol, St, mk, add, take, zaplat, svoje, jeZam, zRuky, has, it, dayN, clamp, stat, cityS } from '../core/state';
 import { R, hash } from '../core/rng';
 import { ITEMS } from '../data/items';
 import { MESTO } from '../data/cities';
@@ -215,7 +215,11 @@ export function odmena(G: Hra, c: Clovek, v = 1): { t: string; got: St[] } {
 /** Splní přání, které jde vyřídit hned na místě. `kus` = ten, který hráč vybral sám. Když věc nejde dát z ruky, vrátí null a nestane se nic. */
 export function splnPrani(G: Hra, c: Clovek, kus?: St): { t: string; got: St[] } | null {
   const k = c.prani!;
-  if ((k === 'vec' || k === 'lek') && !(kus ? !jeZam(kus) && !svoje(kus) && take(S.inv, kus) : zaplat([S.inv], [[c.pn!, 1]]))) return null;
+  if (
+    (k === 'vec' || k === 'lek') &&
+    !(kus ? !jeZam(kus) && !svoje(kus) && take(S.inv, kus) : zRuky([S.inv], c.pn!) && zaplat([S.inv], [[c.pn!, 1]]))
+  )
+    return null;
   c.vz = clamp(c.vz + 10, -100, 100);
   pamatuj(c, 'splnil');
   c.prani = c.pn = undefined;

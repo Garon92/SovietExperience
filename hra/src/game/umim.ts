@@ -18,6 +18,7 @@ import {
   add,
   mk,
   has,
+  take,
   dost,
   spend,
   zaplat,
@@ -46,7 +47,7 @@ import { povest } from './rezie';
 import { pouzijVenku } from './venku';
 import { dejUc } from './ucinky';
 import { audio } from '../audio/audio';
-import { say } from './people';
+import { say, type Npc } from './people';
 import { jeSidlo } from './sefove';
 import { mn } from '../core/rod';
 import type { Bld } from '../world/panelak';
@@ -870,32 +871,50 @@ export const smiOkrast = (G: Game, u: Unit) =>
   !u.npc?.hot.obran &&
   (u.side === 'npc' || (u.side === 'zly' && !u.angry)) &&
   u.dist(G.me) < 7;
+/** Tahle kapsa je vybraná, ať se do ní sahalo z rozhovoru, nebo mlčky. */
+export function kapsaPryc(G: Game, u: Unit) {
+  if (u.npc) u.npc.hot.obran = 1;
+  const O = (G.c.okr ||= {});
+  for (const k in O) if (dayN() - O[k] >= KAPSA_DNI) delete O[k];
+  O[u.id] = dayN();
+}
+/** Co z kapsy vypadne: jeden kus a pár rublů, které ten člověk opravdu má. */
+export function zKapsy(n: Npc): { g: St | null; r: number } {
+  const g = n.goods.length ? take(n.goods, R.pick(n.goods), 1) : null,
+    r = Math.min(Math.floor(n.rub || 0), R.int(2, 12));
+  n.rub -= r;
+  S.rub += r;
+  if (g) add(S.inv, g);
+  return { g, r };
+}
 export function okrad(G: Game, u: Unit) {
   G.act([[u.x, u.z]], true, () => {
     if (u.st === 'mrtvy') return;
-    if (u.npc) u.npc.hot.obran = 1;
-    else {
-      const O = (G.c.okr ||= {});
-      for (const k in O) if (dayN() - O[k] >= KAPSA_DNI) delete O[k];
-      O[u.id] = dayN();
-    }
+    kapsaPryc(G, u);
     G.me.face(u.x, u.z);
     G.me.play('search');
     setTimeout(() => G.mode === 'volno' && G.me.play('idle'), 800);
     G.pass(1);
     const t = S.stats.okradeno || 0;
     if (hod(sanceOkrast(G, u), 'kapsa').ok) {
-      let s: St | undefined;
-      if (u.npc?.goods.length) s = u.npc.goods.splice(R.int(0, u.npc.goods.length - 1), 1)[0];
-      else if (u.foe) {
-        const l = R.pick(FOES[u.foe.id].loot);
-        s = mk(l[0], 1, 20);
+      let s: St | null = null,
+        rub = 0;
+      if (u.npc) ({ g: s, r: rub } = zKapsy(u.npc));
+      else {
+        if (u.foe) s = mk(R.pick(FOES[u.foe.id].loot)[0], 1, 20);
+        rub = R.int(2, 9 + G.c.danger * 2);
+        S.rub += rub;
+        if (s) add(S.inv, s);
       }
-      const rub = R.int(2, 9 + G.c.danger * 2);
-      S.rub += rub;
-      if (s) add(S.inv, s);
       audio.sfx('loot');
-      G.ui.float(G.me.head, (s ? '+' + it(s).cs + ', ' : '+') + rub + ' ₽', '#f0dca0');
+      G.ui.float(
+        G.me.head,
+        [s && it(s).cs, rub && rub + ' ₽']
+          .filter(Boolean)
+          .map(x => '+' + x)
+          .join(', ') || 'Prázdno',
+        '#f0dca0'
+      );
       stat('okradeno');
       cvic('tic', 50, 'kapsa');
       if (stranka('svedomi') && t % 3 === 0) dejUc('svedomi', 900);

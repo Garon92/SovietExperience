@@ -43,6 +43,11 @@ export interface Dole {
 }
 let D: Dole | null = null;
 export const doleTed = () => D;
+/** Stanice bez obrazu: takhle si ji staví zkoušky. */
+export function nanecisto(q: Partial<Dole> | null) {
+  D = q as Dole | null;
+  return { mluvKdo, tma10, reditel, nahoru };
+}
 /** Je hráč v podzemí Moskvy? */
 export const jeDole = () => !!D;
 
@@ -52,11 +57,14 @@ export const petCs = (n: number) => `${n} ${n === 1 ? 'pětník' : n > 1 && n < 
 export function dejPet(G: Hra, n: number, tiche = false) {
   mos().pet = Math.max(0, pet() + n);
   if (n > 0) stat('petniku', n);
-  if (!tiche && G.me) {
-    G.ui.float(G.me.head, `${n > 0 ? '+' : '−'}${petCs(Math.abs(n))}`, '#ffd86a');
-    audio.sfx('trade', { vol: 0.45, rate: 1.25 });
-  }
+  if (!tiche) cinkni(G, n);
   meric();
+}
+/** Jen zpráva o pětnících, které už hráč má. */
+export function cinkni(G: Hra, n: number) {
+  if (!G.me) return;
+  G.ui.float(G.me.head, `${n > 0 ? '+' : '−'}${petCs(Math.abs(n))}`, '#ffd86a');
+  audio.sfx('trade', { vol: 0.45, rate: 1.25 });
 }
 /** Kolik bodů má hráč u lidí dole: 0–100. */
 export const duvera = () => S.mos?.dole || 0;
@@ -107,18 +115,22 @@ export function metrem(kam: string): CestaCast {
   const c = cenaJizdy(),
     a = STANICE_M.findIndex(Z => Z.c === cM()),
     b = kam === VYSTAVISTE ? 9 : STANICE_M.findIndex(Z => Z.c != null && kam === (Z.c ? `moskva#${Z.c + 1}` : 'moskva')),
-    L = S.city !== VYSTAVISTE && znamSt(a) && znamSt(b) ? trasaM(a, b) : [];
+    L = S.city !== VYSTAVISTE && znamSt(a) && znamSt(b) ? trasaM(a, b) : [],
+    m = mytoM(kam),
+    vse = c + m;
   return {
     id: 'metro',
     cs: 'Metrem',
     ic: 'metro',
     min: 12,
     cena: 0,
-    pet: c || undefined,
-    ne: !L.length ? (znamSt(a) ? 'tudy dole cestu neznáš' : 'dole to ještě neznáš') : pet() < c ? `chybí ${petCs(c - pet())}` : '',
-    t: c ? `Platí se dole: ${petCs(c)}.` : 'Dole tě vezou zadarmo.'
+    pet: vse || undefined,
+    ne: !L.length ? (znamSt(a) ? 'tudy dole cestu neznáš' : 'dole to ještě neznáš') : pet() < vse ? `chybí ${petCs(vse - pet())}` : '',
+    t: `${c ? `Jízda ${petCs(c)}` : 'Dole tě vezou zadarmo'}${m ? `, propustka nahoru ${petCs(m)}` : ''}.`
   };
 }
+/** Propustka nahoru: do čtvrti, ze které hráč dolů nesešel, dokud úřaduje ředitel. */
+const mytoM = (kam: string) => (volnoNahoru() || kam === S.city || kam === S.mos?.vstup ? 0 : 2);
 export const cenaJizdy = () => (bylM('vlaky') || stupenDole() >= 3 ? 0 : 2);
 /** Drezínou nebo posledním metrem do jiné stanice. */
 export async function jizda(G: Hra, kam: number) {
@@ -152,6 +164,7 @@ const mistoVe = (F: Floor, kde: number | 'esk' | 'jizda') => {
 /** Z vestibulu po eskalátoru dolů. */
 export function sestup(G: Hra, b: number, c: number) {
   if (G.lock) return;
+  delete mos().vstup;
   G.lock = true;
   G.ui.vyklid();
   audio.sfx('motor', { vol: 0.3, rate: 0.6 });
@@ -201,7 +214,9 @@ function prosel(G: Hra, t: number) {
   const n = t === 6 ? 12 : 6 + (t > 10 ? 3 : 0);
   G.xp(140);
   povestDole(G, 5);
-  setTimeout(() => dejPet(G, n), 700);
+  // peníze hned, cinkne to až na stanici
+  dejPet(G, n, true);
+  setTimeout(() => cinkni(G, n), 700);
 }
 /** Kam se z téhle stanice vyjde: do své čtvrti, na výstaviště, nebo nikam. */
 const kamNahoru = (s: number): string | null => {
@@ -213,7 +228,11 @@ export async function doluZVystaviste(G: Hra) {
   if (G.lock) return;
   await doCasti(G, 'moskva', 'metro', true);
   const b = G.city.blds.find(q => q.stanic != null);
-  if (S.city === 'moskva' && b) sestup(G, b.id, 9);
+  if (S.city === 'moskva' && b) {
+    sestup(G, b.id, 9);
+    // zpátky po stejných schodech se neplatí
+    mos().vstup = VYSTAVISTE;
+  }
 }
 /** Eskalátorem nahoru. Do vlastní čtvrti jen na ulici, do jiné je to celý přesun. */
 async function nahoru(q: Dole) {
@@ -221,7 +240,7 @@ async function nahoru(q: Dole) {
     kam = kamNahoru(s);
   if (!kam || G.lock) return;
   const tady = kam === S.city,
-    myto = !tady && !volnoNahoru() ? 2 : 0;
+    myto = mytoM(kam);
   if (myto && pet() < myto) return void G.ui.toast(`Propustka nahoru stojí ${petCs(myto)}`, 'razitko', -1);
   if (myto) dejPet(G, -myto);
   if (!tady) return void doCasti(G, kam, 'metro', true);
@@ -454,7 +473,13 @@ async function mluvKdo(q: Dole) {
           ok: {
             t: 'Šly po eskalátoru ve dvojicích a držely se za ruce. Nahoře se jim zatočila hlava.',
             h: 1,
-            fce: () => void (q.d.pak = () => nebe(q))
+            fce: () => {
+              stalo('nebe');
+              povestDole(q.G, 14);
+              dejPet(q.G, 8, true);
+              zapis('sun', 'Třída z Krasných Vorot viděla nebe');
+              q.d.pak = () => nebe(q);
+            }
           }
         } as unknown as Vol);
       else
@@ -515,7 +540,7 @@ const postel = (q: Dole): Vol[] => [
     hp: 45,
     nrg: 85,
     warm: 70,
-    uc: ['vyspany', 12],
+    uc: ['vyspany', 0.5],
     fce: () => povestDole(q.G, 1)
   })
 ];
@@ -527,7 +552,7 @@ const lazen = (q: Dole): Vol[] => [
     warm: 100,
     nrg: 20,
     rad: -12,
-    uc: ['cisty', 24],
+    uc: ['cisty', 1],
     bez: ['nachlaz'],
     fce: () => (zrusUc('nachlaz'), void povestDole(q.G, 1))
   })
@@ -552,8 +577,9 @@ const doktor = (q: Dole): Vol[] => [
     t: 'Zašil, zavázal a dal ti houbu. „Tu nejez, tu si dej pod polštář.“',
     h: 1,
     fce: () => {
-      S.hp = maxHp();
       for (const x of ['krvaci', 'zlom', 'nachlaz', 'otrava', 'ozar', 'nakaza']) zrusUc(x);
+      // až po nemocech: ty strop života snižují
+      S.hp = maxHp();
       S.rad = Math.max(0, S.rad - 30);
       q.G.ui.hud();
     }
@@ -574,7 +600,7 @@ const divadlo = (q: Dole): Vol[] => {
       h: 2,
       nrg: 15,
       xp: 60 + S.lvl * 8,
-      uc: ['bystry', 24],
+      uc: ['bystry', 1],
       fce: () => {
         dnesM('divadlo');
         povestDole(q.G, 2);
@@ -601,7 +627,12 @@ const depo = (q: Dole): Vol[] =>
             t: 'Raisa sáhla na vypínač a dlouho ho držela. „Já ho vozím potmě, aby nikdo neviděl, že je prázdný.“',
             xp: 260,
             h: 2,
-            fce: () => void (q.d.pak = () => rozjed(q))
+            fce: () => {
+              stalo('vlaky');
+              povestDole(q.G, 20);
+              zapis('train', 'Poslední metro jezdí se světly');
+              q.d.pak = () => rozjed(q);
+            }
           }
         } as unknown as Vol,
         {
@@ -613,9 +644,6 @@ const depo = (q: Dole): Vol[] =>
       ];
 async function rozjed(q: Dole) {
   const { G } = q;
-  stalo('vlaky');
-  povestDole(G, 20);
-  zapis('train', 'Poslední metro jezdí se světly');
   prestav(q);
   audio.slavnost('mesto');
   G.ui.banner('Poslední metro', 'Ode dneška jezdí se světly. Všude a pro každého.');
@@ -652,27 +680,26 @@ const rozsvitVolok = (q: Dole): Vol[] => [
     ic: 'svicka',
     p: 100,
     da: [['svicka', 8]],
-    ok: { t: 'Osm malých plamenů. U devátého sloupu jsi uslyšel[|a], jak si někdo utírá brýle.', xp: 200, fce: () => void (q.d.pak = () => volok(q)) }
+    ok: { t: 'Osm malých plamenů. U devátého sloupu jsi uslyšel[|a], jak si někdo utírá brýle.', xp: 200, fce: () => sviti(q) }
   } as unknown as Vol,
   {
     cs: 'Zašroubovat žárovky',
     ic: 'bulb',
     p: 100,
     da: [['zarovka', 5]],
-    ok: {
-      t: 'Drát tu čekal osmnáct let napjatý. Pět žárovek naráz a na zdi se rozsvítila okna.',
-      xp: 200,
-      fce: () => void (q.d.pak = () => volok(q))
-    }
+    ok: { t: 'Drát tu čekal osmnáct let napjatý. Pět žárovek naráz a na zdi se rozsvítila okna.', xp: 200, fce: () => sviti(q) }
   } as unknown as Vol,
   { cs: 'Nechat ji spát', ic: 'steps', p: 100, hned: 1, ok: { t: '' } } as Vol
 ];
+function sviti(q: Dole) {
+  stalo('volok');
+  povestDole(q.G, 20);
+  dejPet(q.G, 10, true);
+  zapis('dark', 'Volokolamská svítí');
+  q.d.pak = () => volok(q);
+}
 async function volok(q: Dole) {
   const { G } = q;
-  stalo('volok');
-  povestDole(G, 20);
-  dejPet(G, 10, true);
-  zapis('dark', 'Volokolamská svítí');
   audio.slavnost('mesto');
   prestav(q);
   G.ui.banner('Volokolamská', 'První světlo od chvíle, kdy ji postavili.');
@@ -725,10 +752,6 @@ const kapelnik = (q: Dole): Vol[] => {
 /** Děti poprvé vidí ven: za okny výtahu svítí věž. */
 async function nebe(q: Dole) {
   const { G } = q;
-  stalo('nebe');
-  povestDole(G, 14);
-  dejPet(G, 8, true);
-  zapis('sun', 'Třída z Krasných Vorot viděla nebe');
   await panorama(G.ui as any, { t: '„Paní učitelko, ono to nemá strop.“' });
   G.save();
 }
@@ -738,6 +761,10 @@ async function reditel(q: Dole) {
     W = SLOVO.moskva,
     k = kolikMaj();
   let jak: '' | 'ok' | 'boj' = '';
+  const smi = () => {
+    jak = 'ok';
+    povoleno(G, true);
+  };
   await oknoM(
     G,
     'reditel',
@@ -749,7 +776,7 @@ async function reditel(q: Dole) {
             cs: 'Ukázat mu z okna věže',
             ic: 'sun',
             p: 100,
-            ok: { t: `Napočítal ${k}. Pak si sundal čepici. „To mi nikdo nenahlásil,“ řekl tiše.`, fce: () => void (jak = 'ok') }
+            ok: { t: `Napočítal ${k}. Pak si sundal čepici. „To mi nikdo nenahlásil,“ řekl tiše.`, fce: smi }
           }
         : {
             cs: 'Říct, že se nahoře svítí',
@@ -759,7 +786,7 @@ async function reditel(q: Dole) {
           },
       zaplat('Koupit propustku pro všechny', 'razitko', 30, {
         t: 'Razítko dopadlo třikrát. „Od této chvíle je nahoře povoleno. Za následky neručíme.“',
-        fce: () => void (jak = 'ok')
+        fce: smi
       }),
       { cs: 'Sundat mu čepici', ic: 'swords', p: 100, ok: { t: `„${W[2]}“`, fce: () => void (jak = 'boj') } },
       jdi('Omluvit se a odejít', '„Další!“ zavolal. Za tebou nikdo nestál.')
@@ -788,20 +815,23 @@ async function reditel(q: Dole) {
 }
 function reditelKonec(q: Dole, dobrym: boolean) {
   const { G } = q;
-  // když padl v boji, vláda už skončila tam; oslava a co přijde po ní, patří sem
-  const uz = !!S.moc.sef.moskva;
-  if (uz && dobrym) return;
-  if (!uz) {
+  // dohoda platí od zaplacení a boj od poslední rány; tady už se jen slaví
+  if (!dobrym) povoleno(G, false);
+  audio.slavnost('mesto');
+  G.ui.banner('Nahoru se smí', 'Eskalátory jezdí pro každého.');
+  if (duvera() >= 50 && kolikMaj()) setTimeout(() => stehuji(G), 2600);
+  G.save();
+}
+/** Ředitel skončil, eskalátory jsou volné. */
+function povoleno(G: Hra, dobrym: boolean) {
+  // když padl v boji, vláda už skončila tam
+  if (!S.moc.sef.moskva) {
     S.moc.sef.moskva = dobrym ? -dayN() : dayN();
     panSkoncil('moskva');
     G.xp(420);
   }
   povestDole(G, 12);
   zapis('crown', dobrym ? 'Nahoru se smí. Je na to razítko' : 'Ředitel metra už nerozhoduje');
-  audio.slavnost('mesto');
-  G.ui.banner('Nahoru se smí', 'Eskalátory jezdí pro každého.');
-  if (duvera() >= 50 && kolikMaj()) setTimeout(() => stehuji(G), 2600);
-  G.save();
 }
 /** Když je kam a dole hráči věří, vydají se lidé nahoru k němu domů. */
 function stehuji(G: Hra) {

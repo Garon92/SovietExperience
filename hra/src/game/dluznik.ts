@@ -78,6 +78,15 @@ export const dluznik = {
     if (c) c.tips = c.tips.filter(t => t.key !== s.key);
     return s.kolik;
   },
+  /** Kdo se urazil nebo utekl, ten už doma není a jeho dluh je jen papír. Vrátí, kolik jich odešlo. */
+  uklid(): number {
+    const L = (S.smenky || []).filter(s => {
+      const c = S.cities[s.mesto];
+      return c?.met?.['dl-' + s.id] || c?.dead?.['dl-' + s.id];
+    });
+    for (const s of L) this.zrus(dluznik.klic(s));
+    return L.length;
+  },
   /** Bydlí v tomhle bytě někdo, kdo mi dluží? */
   tady: (key: string, mesto = S.city): Smenka | undefined => (S.smenky || []).find(s => s.mesto === mesto && s.key === key)
 };

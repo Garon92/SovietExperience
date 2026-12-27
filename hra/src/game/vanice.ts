@@ -221,20 +221,29 @@ function prekresliDum(G: Hra) {
 }
 function konec(G: Hra) {
   const v = S.van!,
-    c = S.cities[domov()];
+    c = S.cities[domov()],
+    // kde lidem bylo zle, tam se to počítá. Kdo se mezitím přestěhoval, za to nemůže
+    K = v.kde || (v.zle && c ? { [c.id]: v.zle } : {});
   delete S.van;
-  if (!v.zac || !c) return;
-  const zle = v.zle || 0,
-    N: string[] = [];
-  stat('vanice2');
   // vítr přestal: město je zaváté a po pár dní to na něm bude vidět
-  S.povan = { d: S.t, od: v.od, kr: v.kr };
+  S.povan = { d: Math.min(S.t, v.do), od: v.od, kr: v.kr };
+  const N: string[] = [],
+    zle = (c && K[c.id]) || 0;
+  for (const id in K) {
+    const m = S.cities[id],
+      o = m?.lidi ? Math.min(m.lidi, Math.round(m.lidi * Math.min(0.3, 0.08 * K[id]))) : 0;
+    if (!o) continue;
+    m.lidi! -= o;
+    N.push(`${m === c ? '' : (misto(id)?.cs || '') + ': '}${o}× odešli, ve vánici jim byla zima a hlad`);
+  }
+  // domov, kterého se bouře netýkala, nic nepřečkal
+  if (!c || (c.kraj !== v.kr && !zle)) {
+    if (N.length) G.vzkazy.push('Vánice přešla', ...N);
+    return void G.save();
+  }
+  stat('vanice2');
   for (const q of c.crew.concat(S.parta)) q.ver = clamp((q.ver ?? 50) + (zle ? -3 : 8), 0, 100);
-  if (zle && c.lidi) {
-    const o = Math.min(c.lidi, Math.round(c.lidi * Math.min(0.3, 0.08 * zle)));
-    c.lidi -= o;
-    if (o) N.push(`${o}× odešli, ve vánici jim byla zima a hlad`);
-  } else {
+  if (!zle) {
     // o domě, který svítil celou dobu, se mluví
     const p = domuLide(R.int(2, 4) + Math.floor((c.lidi || 0) / 15));
     if (p) N.push(`Za světlem z tvých oken přišlo ${mn(p, 'člověk', 'lidé', 'lidí')}`);
@@ -249,9 +258,10 @@ function konec(G: Hra) {
   G.save();
 }
 /** Lidé ve vánici neodejdou, není kam. Zapamatují si to. */
-export function trpeli(): boolean {
-  if (!zuri(S.cities[domov()]?.kraj)) return false;
-  S.van!.zle = (S.van!.zle || 0) + 1;
+export function trpeli(c: City): boolean {
+  if (!zuri(c.kraj)) return false;
+  const K = (S.van!.kde ||= S.van!.zle ? { [domov()]: S.van!.zle! } : {});
+  K[c.id] = (K[c.id] || 0) + 1;
   return true;
 }
 POJ.lidi = n => {

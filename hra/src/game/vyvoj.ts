@@ -20,10 +20,10 @@ export function cvic(d: Dov, obt: number, klic = ''): number {
   }
   // co je dávno pod mou úroveň, mě nenaučí skoro nic
   const lehke = obt < v - 15 ? 0.35 : 1,
-    n = Math.min(100, v + ZISK * (0.4 + obt / 80) * (1 - v / 110) * k * lehke * (S.cls === 'ucitel' ? 1.1 : 1));
-  S.dov[d] = Math.round(n * 1000) / 1000;
-  for (const p of PRAHY)
-    if (v < p && n >= p && !S.volby.some(x => x[0] === d && x[1] === p) && !dvojice(d, p).some(s => um(s.id))) S.volby.push([d, p]);
+    // hranice se poznává podle toho, co se opravdu uloží: jinak by ji zaokrouhlení přeskočilo
+    n = Math.round(Math.min(100, v + ZISK * (0.4 + obt / 80) * (1 - v / 110) * k * lehke * (S.cls === 'ucitel' ? 1.1 : 1)) * 1000) / 1000;
+  S.dov[d] = n;
+  prahy(d, v, n);
   return Math.floor(n) - Math.floor(v);
 }
 /** Přidá body rovnou: kniha, trenér, dar. */
@@ -31,8 +31,16 @@ export function uc(d: Dov, body: number) {
   const v = S.dov[d] || 0,
     n = Math.min(100, v + body);
   S.dov[d] = n;
+  prahy(d, v, n);
+}
+/** Volba schopnosti za každou hranici, kterou dovednost překročila. Co už má nebo na co čeká, to se nenabídne podruhé. */
+function prahy(d: Dov, v: number, n: number) {
   for (const p of PRAHY)
     if (v < p && n >= p && !S.volby.some(x => x[0] === d && x[1] === p) && !dvojice(d, p).some(s => um(s.id))) S.volby.push([d, p]);
+}
+/** Starší hra o některé volby přišla zaokrouhlením: co hráč umí a nevybral si, to si vybere teď. */
+export function doplnVolby() {
+  for (const d of Object.keys(DOV) as Dov[]) prahy(d, 0, S.dov[d] || 0);
 }
 /** Vezme jednu ze dvou schopností. */
 export function vezmi(id: string) {

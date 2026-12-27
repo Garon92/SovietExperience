@@ -13,12 +13,12 @@ import { FOES } from '../data/rules';
 import { lampyTunelu, teloTunelu, tvarTunelu, TvarTunelu, vlakTunelu, zdiTunelu } from '../world/moskva-metro';
 import { STANICE_M, TUNEL, TUNELY, VZKAZY, type Tunel } from '../data/moskva-metro';
 import { audio, type Sfx } from '../audio/audio';
-import { bylM, cM, oknoM, stalo } from './moskva';
+import { bylM, cM, dnesM, oknoM, stalo, uzDnes } from './moskva';
 import { kolo } from './moskva-fx';
 import { bylLek, smiLek } from './strach';
 import { Vyhled } from '../world/moskva-vyhled';
 import { mericUlice } from '../ui/moskva';
-import { type Dole, dejPet, doleTed, odkudTunelem, povestDole, postava, proslyT, volnoD, znackaD, zTunelu } from './moskva-metro';
+import { type Dole, cinkni, dejPet, doleTed, odkudTunelem, povestDole, postava, proslyT, volnoD, znackaD, zTunelu } from './moskva-metro';
 
 /** Tunel, jak jím hráč jde: osa od vchodu k východu, kde na ní je a jak rychle. */
 export interface TunelTed {
@@ -860,6 +860,8 @@ async function chyti(q: Dole, u: Unit) {
     T = tt(q);
   d.poz = 0;
   T.po = T.t + 9999;
+  // stvrzenka platí celý den, i když se hra mezitím zavřela
+  if (uzDnes('hlidka' + q.t)) return void G.ui.float(u.head, 'Stvrzenku máš. Projdi', '#ffd86a');
   u.path = [];
   u.face(G.me.x, G.me.z);
   G.me.path = [];
@@ -877,7 +879,7 @@ async function chyti(q: Dole, u: Unit) {
         p: 100,
         pet: 3,
         vp: '3 pětníky',
-        ok: { t: 'Napsal ti stvrzenku na rub jízdenky. „S tímhle projdeš.“', fce: () => void (jak = 'volno') }
+        ok: { t: 'Napsal ti stvrzenku na rub jízdenky. „S tímhle projdeš.“', fce: () => (dnesM('hlidka' + q.t), void (jak = 'volno')) }
       },
       {
         cs: 'Ukázat papír',
@@ -1044,8 +1046,9 @@ export function zapisDite(q: Dole, doB: boolean) {
   if (Math.hypot(u.px - G.me.px, u.pz - G.me.pz) > 9) return void G.ui.toast('Míťa zůstal v tunelu', 'heart2', -1);
   stalo('dite');
   povestDole(G, 10);
+  dejPet(G, 12, true);
   setTimeout(() => {
-    dejPet(G, 12);
+    cinkni(G, 12);
     G.ui.toast('Míťův táta hraje dneska jen pro tebe', 'heart2', 2);
     audio.sfx('kytara', { vol: 0.6 });
   }, 1500);

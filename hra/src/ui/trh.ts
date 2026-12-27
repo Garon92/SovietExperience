@@ -232,7 +232,8 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
   const vykup = () => prodejna(s => !RADKY.some(z => z.i === s.i), O.cenaProdeje, true);
   const zakH = (z: O.Zak, moje: boolean, i: number) => {
     const tu = z.kam === obecM(S.city),
-      ma = O.poRuce(z.i),
+      ma = O.naZak(z.i),
+      vse = O.poRuce(z.i),
       zb = z.do - dayN(),
       ne = moje ? '' : O.procZak(z, kam),
       popis =
@@ -256,7 +257,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         ? tu
           ? O.cekaZak(z)
             ? `<span class="od" style="grid-column:3;grid-row:1/3">za ${dni(O.cekaZak(z))}</span>`
-            : `<button class="bt g" data-hot="${i}" ${ma >= z.n ? '' : 'disabled '}${T('Odevzdat', ma >= z.n ? 'Dostaneš zaplaceno hned.' : `Chybí ${z.n - ma}× ${ITEMS[z.i].cs}.`, [['máš', `${ma} z ${z.n}`]])}>${ic('check')}${cz(z.cena)} ₽</button>`
+            : `<button class="bt g" data-hot="${i}" ${ma >= z.n ? '' : 'disabled '}${T('Odevzdat', ma >= z.n ? 'Dostaneš zaplaceno hned.' : vse >= z.n ? 'Máš to zamčené. Odemkneš v batohu nebo ve skladu.' : `Chybí ${z.n - ma}× ${ITEMS[z.i].cs}.`, [['máš', `${ma} z ${z.n}`]])}>${ic('check')}${cz(z.cena)} ₽</button>`
           : `<button class="bt" data-dovoz="${z.kam}" ${T('Na mapě', 'Ukáže cestu tam, kde ti zaplatí.')}>${ic('map')}<span class="nam">Na mapě · </span>${cz(z.cena)} ₽</button>`
         : `<button class="bt" data-vem="${i}" ${ne ? `disabled ${T('Teď ne', ne)}` : ''}>${ic('hand')}Vzít · +${cz(z.cena)} ₽</button>`
     }</div>`;
@@ -558,6 +559,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         r = o && O.koupPult(G as any, o, kam);
       if (!r) return;
       if (r === 'misto') ui.toast('Nevejde se ti to', 'bag', -1);
+      else if (r === 'umis') ui.toast('Tuhle úpravu už umíš', 'plan', 0);
       else if (r === 'podvod') ui.toast('V krabici je cihla', 'brick', -2);
       else audio.sfx('loot_rare');
       ui.hud();

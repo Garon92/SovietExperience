@@ -49,6 +49,11 @@ interface Vez {
 let V: Vez | null = null;
 export const jeVeVezi = () => !!V;
 export const vezTed = () => V;
+/** Patro bez obrazu: takhle si ho staví zkoušky. */
+export function nanecisto(q: Partial<Vez> | null) {
+  V = q as Vez | null;
+  return { rec, preDiru, ukazal };
+}
 
 // ═════════ společné ═════════
 const klic = (c: number, f: number) => c + '/' + f;
@@ -113,6 +118,8 @@ function spad(q: Vez, t: string, n: number) {
     G.save();
   }, 260);
 }
+/** Patro je zaplacené nebo vyřešené: zapíše se hned, okno se může zavřít kdykoliv potom. */
+const hotove = (q: Vez) => void (mos().vez[klic(q.c, q.f)] = dayN());
 function vyres(q: Vez, t = 'Cesta nahoru je volná', tiche = false) {
   if (q.ok) return;
   q.ok = true;
@@ -373,7 +380,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
                     ['trubka', 1],
                     ['soucastky', 3]
                   ],
-                  ok: { t: 'Zabublalo to. O pár pater výš někdo tleskl.', xp: 60, fce: () => nauc(5, 'topeni') }
+                  ok: { t: 'Zabublalo to. O pár pater výš někdo tleskl.', xp: 60, fce: () => (hotove(q), nauc(5, 'topeni')) }
                 }
               ] as Vol[]);
               vyres(q, 'Pára utichla');
@@ -760,6 +767,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
                   xp: 90,
                   fce: () => {
                     mos().vez[q.c + '/v'] = dayN();
+                    hotove(q);
                     audio.sfx('motor', { vol: 0.7 });
                     setTimeout(() => V === q && vyres(q, 'Výtah jede'), 200);
                   }
@@ -1048,27 +1056,25 @@ function most(q: Vez) {
 }
 async function preDiru(q: Vez) {
   let jak = '';
+  const lze = () => {
+    jak = 'ok';
+    hotove(q);
+  };
   await oknoM(q.G, 'dira', 'polom', 'Osm metrů ničeho. Dole svítí okno o patro níž.', [
-    {
-      cs: 'Položit prkna',
-      ic: 'hammer',
-      p: 100,
-      da: [['prkna', 3]],
-      ok: { t: 'Prohýbala se, ale vydržela. Zůstanou tu.', xp: 20, fce: () => void (jak = 'ok') }
-    },
+    { cs: 'Položit prkna', ic: 'hammer', p: 100, da: [['prkna', 3]], ok: { t: 'Prohýbala se, ale vydržela. Zůstanou tu.', xp: 20, fce: lze } },
     {
       cs: 'Přehodit lano',
       ic: 'rope',
       p: 100,
       da: [['lano', 1]],
-      ok: { t: 'Drželo. Na druhé straně jsi našel[|la] prkno a položil[|a] ho.'.replace('[|la]', '[|a]'), xp: 30, fce: () => void (jak = 'ok') }
+      ok: { t: 'Drželo. Na druhé straně jsi našel[|la] prkno a položil[|a] ho.'.replace('[|la]', '[|a]'), xp: 30, fce: lze }
     },
     {
       cs: 'Přejít po římse',
       ic: 'steps',
       p: 64,
       m: 'dodge',
-      ok: { t: 'Zády ke zdi, krok po kroku. Vítr se zastavil, aby se podíval.', xp: 40, fce: () => void (jak = 'ok') },
+      ok: { t: 'Zády ke zdi, krok po kroku. Vítr se zastavil, aby se podíval.', xp: 40, fce: lze },
       no: { t: 'Římsa vydržela deset kroků. Potřeboval[|a] jsi dvanáct.', fce: () => void (jak = 'pad') }
     },
     { cs: 'Ještě ne', ic: 'exit', p: 100, ok: { t: 'Díra nikam neuteče.' } }
@@ -1118,7 +1124,13 @@ async function ukazal(q: Vez, i: number) {
     'mask',
     'Sáhl[|a] jsi jí na ruku a byla teplá. „Prosím,“ řekla potichu. „Kdo se pohne, nedostane večeři.“',
     [
-      { cs: 'Dát jí najíst', ic: 'food', p: 100, jid: 1, ok: { t: 'Jedla vestoje a skoro bez pohybu. Pak ti otevřela mříž.', xp: 40 } },
+      {
+        cs: 'Dát jí najíst',
+        ic: 'food',
+        p: 100,
+        jid: 1,
+        ok: { t: 'Jedla vestoje a skoro bez pohybu. Pak ti otevřela mříž.', xp: 40, fce: () => hotove(q) }
+      },
       {
         cs: 'Půjčit si její masku',
         ic: 'mask',
@@ -1235,7 +1247,7 @@ async function rec(q: Vez, u: Unit) {
               xp: o.xp,
               loot: o.loot,
               n: o.n,
-              fce: () => ((hotovo = true), o.vi ? nauc(o.vi === 'vahy2' ? 4 : q.c, o.vi) : undefined)
+              fce: () => ((hotovo = true), hotove(q), o.vi ? nauc(o.vi === 'vahy2' ? 4 : q.c, o.vi) : undefined)
             },
             no: o.ne ? { t: o.ne, hp: -8, fce: () => void (hotovo = true) } : undefined
           }) as unknown as Vol
@@ -1271,7 +1283,10 @@ async function rec(q: Vez, u: Unit) {
           ic: 'coin',
           p: 100,
           rub: cena,
-          ok: { t: 'Dýchl na ně a otiskl ti ho na hřbet ruky.', fce: () => setTimeout(() => V === q && vyres(q, 'Razítko je pravé'), 100) }
+          ok: {
+            t: 'Dýchl na ně a otiskl ti ho na hřbet ruky.',
+            fce: () => (hotove(q), void setTimeout(() => V === q && vyres(q, 'Razítko je pravé'), 100))
+          }
         },
         {
           cs: 'Ukecat ho',
