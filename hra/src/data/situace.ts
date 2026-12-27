@@ -2664,7 +2664,7 @@ export const VSTUP: Record<string, Ev[]> = {
       ic: 'music',
       t: '{jm} valí po chodbě pneumatiku. „Jede do Moskvy.“',
       o: [
-        V('Koupit lístek', 'coin', 100, { t: 'Jízdenka je pravý zlatý papírek.', rub: -3, vz: 18, give: 'talony' }),
+        V('Koupit lístek', 'coin', 100, { t: 'Jízdenka je pravý zlatý papírek.', vz: 18, give: 'talony' }, undefined, { rub: 3 }),
         V('Popřát cestu', 'hand', 100, { t: 'Zahoukal{|a} a odvalil{|a} se.', vz: 6 })
       ]
     }
@@ -2688,7 +2688,7 @@ export const VSTUP: Record<string, Ev[]> = {
           58,
           { t: 'Moc rychle souhlasil{|a}. Ale klíč je klíč.', rub: -10, give: 'klice' },
           { t: '„Urážíš mě.“ Mrkl{|a}.' },
-          { m: 'trade' }
+          { m: 'trade', az: 10, vp: '10 ₽' }
         ),
         V('Zasmát se', 'face', 100, { t: 'Zasmál{|a} se taky. Zkusit se to musí.', vz: 10 })
       ]

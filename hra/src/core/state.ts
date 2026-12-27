@@ -853,6 +853,7 @@ export interface Save {
     lim?: Record<string, number>;
     min?: Record<string, number>;
     komora?: Kus[];
+    /** na kolik dní je v agregátu, který jede s sebou */ benz?: number;
   };
   /** kde už hráči nabídli, ať se přistěhuje, a kdy naposled */ nabK?: string[];
   nabD?: number;
@@ -1613,8 +1614,8 @@ export const maxHp = () => Math.max(10, Math.round(mod('hp'))),
   vahaKs = (i: string) => (ITEMS[i].food && maJm('bezedny') ? 0 : ITEMS[i].kg),
   kg = () => kgOf(maJm('bezedny') ? S.inv.filter(s => !it(s).food) : S.inv) + Object.values(S.eq).reduce((a, s) => a + (s ? it(s).kg * 0.5 : 0), 0);
 /** Co z rychlosti nechá náklad. Nad mezí ubývá plynule (dvojnásobek = o 45 %) a běh vyprchá do 160 %; kilo navíc nikdy nezrychlí. */
-export const tihne = (beh = false) => {
-  const p = Math.max(0, kg() / Math.max(1, maxKg()) - 1);
+export const tihne = (beh = false, navic = 0) => {
+  const p = Math.max(0, (kg() + navic) / Math.max(1, maxKg()) - 1);
   return Math.max(0.42, 1 - p * 0.45) * (beh ? 1 + 0.65 * Math.max(0, 1 - p / 0.6) : 1);
 };
 /** O kolik procent náklad zpomaluje; 0 = nezpomaluje. */

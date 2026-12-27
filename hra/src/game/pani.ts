@@ -14,6 +14,7 @@ import { cisla } from './moc';
 import { domov } from './svet';
 import { nocT } from './tma';
 import { oken } from './obyvatele';
+import { zurila } from './vanice';
 
 export const panD = (k: string): PanD => PANI[k] || PAN0;
 export const jmenoPana = (k: string) => SEFOVE[k]?.cs || 'Někdo';
@@ -45,9 +46,10 @@ export function kdyPrijde(c: City, n = nocT()): number {
   if (!y || n < 0 || y.raid === n || (c.klidDo || 0) > n + 1) return 0;
   // chodí se jen na domov; osady hlídají správci
   if (domov() !== c.id) return 0;
-  if ((c.vynuc || 0) === n + 1) return n * 1440 + 720 + 640;
-  const k = panDomova(c);
-  return k && S.pani?.[k]?.noc === n ? hodina(c, n) : 0;
+  const k = panDomova(c),
+    at = (c.vynuc || 0) === n + 1 ? n * 1440 + 720 + 640 : k && S.pani?.[k]?.noc === n ? hodina(c, n) : 0;
+  // do velké vánice nikdo nejde, ať je hráč doma, nebo ne
+  return at && !zurila(c.kraj, at) ? at : 0;
 }
 
 // ——— čím ———
@@ -217,8 +219,8 @@ export function drzi(k: string): VzalS[] {
   if (!P?.ma?.length) return [];
   const L = P.ma.filter(x => x.typ !== 'clovek' || zajatec(x.id));
   if (L.length < P.ma.length) P.ma = L;
-  // co už je zaplacené a jen čeká na hráče, to pán nedrží
-  return L.filter(x => !x.zpet);
+  // co už je zaplacené a jen čeká na hráče, to pán nedrží; a za co už vypršel čas, to se vrací samo
+  return L.filter(x => !x.zpet && nocT() < x.do);
 }
 /** Kdo z pánů zrovna něco nebo někoho drží. */
 export const kdoDrzi = (id?: string) => Object.keys(S.pani || {}).find(k => drzi(k).some(x => !id || x.id === id));
@@ -259,16 +261,19 @@ export function vrat(k: string, x: VzalS, G: Dvur0): string {
   }
   return `${x.cs}: vrátil se rozebraný, díly jsou ve skladu`;
 }
+/** Komu a čemu už doba vypršela, nebo je zaplacené: to má být zpátky. */
+function propadle(k: string): VzalS[] {
+  drzi(k);
+  return (S.pani?.[k]?.ma || []).filter(x => x.zpet || nocT() >= x.do);
+}
 /** Jednou denně: komu už doba vypršela, ten je zpátky. Stroj počká, až bude hráč doma a uvidí, kam patří. */
 export function denVraceni(N: string[], G: Dvur0, doma: boolean) {
-  for (const k of Object.keys(S.pani || {}))
-    for (const x of [...drzi(k), ...(S.pani![k].ma || []).filter(x => x.zpet)])
-      if (nocT() >= x.do && (doma || x.typ === 'clovek')) N.push(vrat(k, x, G));
+  for (const k of Object.keys(S.pani || {})) for (const x of propadle(k)) if (doma || x.typ === 'clovek') N.push(vrat(k, x, G));
 }
-/** Hráč přijel domů: co je vyřízené a čekalo na něj, to se vrátí hned. */
+/** Hráč je doma: co je vyřízené nebo po termínu a čekalo na něj, to se vrátí hned. */
 export function vratCekajici(G: Dvur0): string[] {
   if (S.city !== domov()) return [];
-  return Object.keys(S.pani || {}).flatMap(k => (S.pani![k].ma || []).filter(x => x.zpet).map(x => vrat(k, x, G)));
+  return Object.keys(S.pani || {}).flatMap(k => propadle(k).map(x => vrat(k, x, G)));
 }
 /** Pán padl nebo se dohodl: co a koho držel, to se ráno vrátí. */
 export function panSkoncil(k: string) {

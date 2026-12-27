@@ -6,7 +6,7 @@ import { S, add, dayN, it, take } from '../core/state';
 import { hash } from '../core/rng';
 import { SEFOVE } from '../data/nepratele';
 import { CTVRTI_M } from '../data/moskva';
-import type { Put } from '../world/interior';
+import { obrys, type Put } from '../world/interior';
 import type { Kus } from './zarid';
 import { stupZbrane } from './dojem';
 /** Paměť kusu. */
@@ -134,6 +134,22 @@ export function sundejZeSkladu(s: St): St | null {
   return v;
 }
 export const vratZbran = (s: St) => add(S.store, s);
+/**
+ * Zbraň, trofej nebo mapu z vlastní zdi šlo do verze 2.24.15 ze schodiště „odnést domů“: ze zdi zmizela a v komoře zbyl jen holý kus.
+ * Skutečná věc zůstala v záznamu bytu, tak se vrátí na místo a holý kus z komory zmizí. Volá se při načtení.
+ */
+export function vratSkryte() {
+  for (const c of Object.values(S.cities))
+    for (const k of c.own || [])
+      for (const p of c.puts?.[k] || []) {
+        const o = obrys(p),
+          id = `${k.slice(0, k.lastIndexOf('/'))}:${p.k}${o.x},${o.z}`;
+        if (p.txt == null || !c.gone?.[id]) continue;
+        delete c.gone[id];
+        const i = (c.komora || []).findIndex(q => q.k === p.k && q.txt == null);
+        if (i >= 0) c.komora!.splice(i, 1);
+      }
+}
 /** Sbalí ze starého domova všechno, co se nenechává: ze zdí, z pokojů i z komory. */
 export function pamatky(c: City): Kus[] {
   const L: Kus[] = [];

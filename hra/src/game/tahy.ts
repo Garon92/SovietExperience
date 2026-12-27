@@ -168,7 +168,7 @@ const otazka: Partial<Record<Tah, (q: Kontext) => Vol[]>> = {
           }
         },
         { t: '„Vyřídím to.“ Hadr na tyči sundal a složil.', fce: () => brzy(q, 2) },
-        { m: 'talk', vp: pul + ' ₽' }
+        { m: 'talk', az: pul, vp: pul + ' ₽' }
       ),
       V(
         'Posadit ho k čaji',
@@ -338,7 +338,8 @@ export function odpovedi(q: Kontext, ven: (() => void) | null, kde: 'doma' | 've
       jeMaly(q.G.c) ? 'zamek' : 'home',
       p,
       { t: ok, fce: () => q.dvur(true) },
-      { t: no, fce: () => q.dvur(false) }
+      { t: no, fce: () => q.dvur(false) },
+      { dvora: 1 }
     )
   );
   if (k && t !== 'smecka' && t !== 'zvedove' && t !== 'obrneni')

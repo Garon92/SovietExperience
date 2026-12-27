@@ -24,6 +24,8 @@ export const SKILL: Record<string, { cs: string; ic: string; ap: number; cd: num
 };
 /** Čím je který soupeř jiný. Hráč to vidí na jeho kartě od první chvíle, ať na to může myslet. */
 export type Trik = 'skok' | 'svetlo' | 'kapsar' | 'bok' | 'nabiji' | 'zada' | 'namesic' | 'zare' | 'buseni';
+/** Jak daleko od místa dopadu která lahev nebo granát ještě zasáhne, v metrech. */
+export const DOSAH_HODU: Record<string, number> = { ohen: 1.6, vybuch: 2.4, kour: 2.6, kyselina: 1.2, zar: 4.2, plyn: 2.6 };
 export const TRIKY: Record<Trik, { cs: string; ic: string; t: string }> = {
   skok: { cs: 'Skáče', ic: 'wolf', t: 'Přikrčí se a příští tah skočí tam, kde teď stojíš. Uhni a zůstane ležet.' },
   svetlo: { cs: 'Bojí se světla', ic: 'bulb', t: 'S rozsvícenou baterkou má o tři akce míň a hůř trefí.' },

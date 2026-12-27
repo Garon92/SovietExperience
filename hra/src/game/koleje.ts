@@ -231,11 +231,13 @@ export const chybiNa = (a: string, b: string): [string, number][] =>
     .filter(q => q[1] > 0);
 /** Kolik lidí jde na trať poslat z místa, kde hráč stojí: parta, lidé doma nebo ze svítícího města na konci úseku. */
 export const cetaLidi = (a: string, b: string) => volniTu(cityS()) + pomocnici(a, b).reduce((q, p) => q + p.lidi, 0);
+/** Na úseku už dělá četa: materiál má zaplacený, podruhé ho nikdo dávat nebude. */
+export const naPraci = (a: string, b: string) => (S.prace || []).find(p => p.typ === 'trat' && p.k === klic(a, b));
 /** Pošle na úsek četu. Jde to jen tam, kde je koho poslat; jinak si ho hráč spraví cestou. */
 export function opravUsek(a: string, b: string): string {
   const k = klic(a, b);
   if (opraveno(a, b)) return 'Už jezdí';
-  if ((S.prace || []).some(p => p.k === k)) return 'Už se na ní dělá';
+  if (naPraci(a, b)) return 'Už se na ní dělá';
   if (!cetaLidi(a, b)) return 'Nemáš koho poslat. Sprav ji cestou, drezínou';
   const ch = chybiNa(a, b)[0];
   if (ch) return `Chybí ${it(ch[0]).cs.toLowerCase()} ${ch[1]}×`;

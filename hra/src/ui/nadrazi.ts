@@ -112,7 +112,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false) {
     };
   audio.scene('map');
   let sel = prvni();
-  const vPraci = (a: string, b: string) => (S.prace || []).find(p => p.k === K.klicTrati(a, b));
+  const vPraci = K.naPraci;
   const cesta = (id: string) => K.poKolejich(m, id, false, 1);
   const schema = () => {
     const vyb = new Set<string>(),

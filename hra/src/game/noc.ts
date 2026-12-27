@@ -1,6 +1,6 @@
 // POZOR, PROZRAZUJE: noční účetnictví na jednom místě: co se jednou denně srovná a co se stalo doma, když u toho hráč nebyl.
 import type { Hra } from './base';
-import { S } from '../core/state';
+import { S, type City } from '../core/state';
 import { R } from '../core/rng';
 import { denTmy, nocT } from './tma';
 import { bezHrace, denPanu, denVraceni, kdyPrijde, tahNoci } from './pani';
@@ -16,11 +16,25 @@ export function denNoci(G: Hra, N: string[], cestou = false) {
   denVraceni(N, G, !jinde);
   if (!jinde && !G.rd) G.opravLampy();
 }
-/** Noc, kterou hráč prospal jinde nebo projel: dopočítá se a zprávy jdou na ráno. */
-export function zaNoci(N: string[]): void {
+/**
+ * Noc, kterou hráč prospal jinde nebo projel: dopočítá se a zprávy jdou na ráno. V poledne začíná nová noc,
+ * proto se napřed dožene ta minulá. `jenMinula` = dnešní noc si vyřídí ten, kdo se ptá.
+ */
+export function zaNoci(N: string[], jenMinula = false): void {
   const c = S.cities[domov()],
-    n = nocT();
+    n = nocT(),
+    ted = S.t;
   if (!c?.yard) return;
+  // co bylo dřív, než hráč odešel, u toho byl
+  const at = kdyPrijde(c, n - 1);
+  if (at && at <= ted && at > (c.left ?? -1)) {
+    S.t = at;
+    noc(c, n - 1, N);
+    S.t = ted;
+  }
+  if (!jenMinula) noc(c, n, N);
+}
+function noc(c: City, n: number, N: string[]): void {
   const at = kdyPrijde(c, n);
   if (!at || S.t < at) return;
   const { k, t } = tahNoci(c, n),

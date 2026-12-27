@@ -27,7 +27,7 @@ import { vynosDomu } from './vynosy';
 import { prijezd, prozrad, znaMesto } from './pravidla';
 import { vyber } from './rezie';
 import { denMoci } from './moc';
-import { denNoci } from './noc';
+import { denNoci, zaNoci } from './noc';
 import { denVyprav } from './vyprava';
 import { denTvare } from './tvar';
 import { denUmeni } from './umeni';
@@ -99,8 +99,10 @@ export function dnyPryc(G: Hra, d0: number): string[] {
     V: string[] = [];
   dniCesty = Math.max(0, n);
   prosle(G.ui);
-  if (n <= 0) return V;
-  for (let i = Math.max(1, n - 44); i <= n; i++) {
+  // ani krátká cesta přes poledne nesmí spolknout, co se té noci doma stalo
+  if (n <= 0) return (zaNoci(V, true), V);
+  // každý den se všemi příjmy, daněmi a lhůtami, ať je cesta jakkoliv dlouhá
+  for (let i = 1; i <= n; i++) {
     S.t = i === n ? ted : (d0 + i - 1) * 1440 + 360;
     denSvazu(G, V);
     denTras(G, V);

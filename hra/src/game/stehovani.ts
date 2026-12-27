@@ -26,7 +26,7 @@ import { poKolejich, naTrati } from './koleje';
 import { umiStavet } from './yard';
 import { cenaStroje } from './vliv';
 import { kusDvora, sablonaJde, postavSablonu } from './tovarna';
-import { kdeStoji } from './stanice';
+import { NADRZ, kdeStoji } from './stanice';
 import { domov, maDomov, postav } from './svet';
 import { staneSeDomovem } from './osady';
 import { prepocti, mista, V_MARINGOTCE } from './obyvatele';
@@ -340,7 +340,8 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
     kusy: dvur ? [dvur] : [],
     lim: o.lim,
     min: o.min,
-    komora: undefined as typeof o.komora
+    komora: undefined as typeof o.komora,
+    benz: undefined as number | undefined
   });
   hosteJedou(o.id, P.kam, H.lidi, o.lidi || 0);
   o.lidi = Math.max(0, (o.lidi || 0) - H.lidi);
@@ -357,6 +358,11 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
         o.komora = o.komora?.filter(q => q.k !== 'palanda');
       }
       H.stan[id] = l;
+    }
+    // co je v nádrži, jede s agregátem
+    if (H.stan.generator) {
+      H.benz = o.benz;
+      delete o.benz;
     }
     o.stations = {};
     o.stan = {};
@@ -429,6 +435,7 @@ export function vyloz(G: Hra): { lidi: number; stroju: number; rozebrano: number
   G.yard.setZone();
   G.enterFloor(n.base.b, n.base.sec, n.base.floor, 'domu');
   for (const [id, l] of Object.entries(H.stan)) vybavBy(G, id, l);
+  prelejNadrz(n, H.benz);
   if (H.komora?.length) n.komora = [...H.komora, ...(n.komora || [])];
   dorovnejPalandy(G);
   G.rebuild();
@@ -455,6 +462,16 @@ function vybavBy(G: Hra, id: string, l: number) {
   if (!byla && !G.placeStation(id)) return zpet(l);
   c.stations[id] = Math.max(byla, l);
   if (byla) zpet(Math.min(byla, l));
+}
+/** Přivezený benzín: do nádrže se vejde jeden kanystr, co je nad to, zůstane v kanystrech ve skladu. */
+function prelejNadrz(c: City, b?: number) {
+  if (b == null) return;
+  let vse = b + (c.benz || 0);
+  while (vse > NADRZ || (vse >= NADRZ && !c.stations.generator)) {
+    add(S.store, mk('kanystr', 1));
+    vse -= NADRZ;
+  }
+  if (c.stations.generator) c.benz = vse;
 }
 /** Který byt vybrat: kus rovného dvora pro stroje, haldy na dosah, byty pro lidi a k nádraží kousek. */
 export function vyberByt(G: Hra, lidi: number, K: Sablona[]): City['base'] | null {

@@ -99,7 +99,7 @@ export function denZast(N: string[]) {
 export const VYDELEK_EXPRESU = 260;
 
 // ——— zátarasy a závěje ———
-const usekCs = (k: string) =>
+export const usekCs = (k: string) =>
   k
     .split('|')
     .map(m => misto(m)?.cs)

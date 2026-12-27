@@ -68,6 +68,8 @@ export interface Vol {
   /** kolik kusů jídla to stojí; vezme se nejlevnější */ jid?: number;
   /** chce nabitou zbraň; kolik ran padne */ strel?: number;
   rub?: number;
+  /** kolik rublů zaplatí, až když se to povede; kdo je nemá, ten ani nesmlouvá */ az?: number;
+  /** šance je číslo dvora, ne hráče: štěstí ani řeči s ní nehnou */ dvora?: 1;
   /** kolik pětníků to stojí: v moskevském metru se rubly neberou */ pet?: number;
   um?: string;
   cls?: string;

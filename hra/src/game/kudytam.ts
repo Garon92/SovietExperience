@@ -33,6 +33,7 @@ export const klicCest = () =>
     // co z cesty pěšky dělá jinou cestu: výbava, náklad a co hráč umí
     poRuce('lyze') > 0 ? 'l' : '',
     poRuce('kompas') > 0 ? 'k' : '',
+    ['spacak', 'varic', 'zapalky', 'udice'].map(i => +(poRuce(i) > 0)).join(''),
     S.eq.nohy?.i || '',
     tihne().toFixed(3),
     ['rizTeren', 'rizSnih', 'rizVlak', 'rizLet'].map(i => +um(i)).join(''),

@@ -198,12 +198,17 @@ export const zUtulna = (G: G) => (G.isHome() ? utulno(G.c) : 0);
 export function kOdneseni(G: G): Box[] {
   const F = G.floor;
   if (!F || G.me.moving || G.isHome() || !maDomov(G.c)) return [];
-  const d = (b: Box) => Math.hypot(b.x + b.w / 2 - G.me.px, b.z + b.d / 2 - G.me.pz) - (b.w + b.d - 2) * 0.25;
-  return [...G.lvl.boxes.filter(b => G.opened(b) && G.empty(b)), ...F.nabytek()]
-    .filter(b => UTULNE[b.kind as string] && !PEVNE.has(b.kind as string) && G.visRooms.has(b.room!) && d(b) < 1.8)
-    .filter(b => !F.puts.find(p => p.k === b.kind && Math.abs(p.x - b.x - b.w / 2) < 0.1 && Math.abs(p.z - b.z - b.d / 2) < 0.1)?.broken)
-    .sort((a, b) => d(a) - d(b))
-    .slice(0, 1);
+  const d = (b: Box) => Math.hypot(b.x + b.w / 2 - G.me.px, b.z + b.d / 2 - G.me.pz) - (b.w + b.d - 2) * 0.25,
+    moje = mojeByty(G);
+  return (
+    [...G.lvl.boxes.filter(b => G.opened(b) && G.empty(b)), ...F.nabytek()]
+      // co stojí u hráče doma, to si domů neodnáší, ani když na to vidí ze schodů
+      .filter(b => !moje.includes(byt(G, { room: b.room! })))
+      .filter(b => UTULNE[b.kind as string] && !PEVNE.has(b.kind as string) && G.visRooms.has(b.room!) && d(b) < 1.8)
+      .filter(b => !F.puts.find(p => p.k === b.kind && Math.abs(p.x - b.x - b.w / 2) < 0.1 && Math.abs(p.z - b.z - b.d / 2) < 0.1)?.broken)
+      .sort((a, b) => d(a) - d(b))
+      .slice(0, 1)
+  );
 }
 export const minutOdnest = (b: Box) => 15 + b.w * b.d * 10;
 /** Odnese kus z cizího bytu domů do komory. */
@@ -216,14 +221,16 @@ export function odnes(G: G, b: Box) {
     const ok = await G.ui.busy(1400, 'Odnáším domů');
     G.lock = false;
     G.me.play('idle');
-    if (!ok || G.mode !== 'volno') return;
+    if (!ok || G.mode !== 'volno' || mojeByty(G).includes(byt(G, { room: b.room! }))) return;
     const p = G.floor!.puts.find(q => q.k === b.kind && Math.abs(q.x - b.x - b.w / 2) < 0.1 && Math.abs(q.z - b.z - b.d / 2) < 0.1);
     G.pass(minutOdnest(b));
     S.nrg = clamp(S.nrg - 3 - b.w * b.d, 0, 100);
     G.calm(G.rule('ticho') ? -10 : -4, 'Stěhuješ jim nábytek', 'presun');
     G.svedek(1.3);
     (G.c.gone ||= {})[b.id] = 1;
-    (G.c.komora ||= []).unshift({ k: b.kind as string, seed: p?.seed || 1 });
+    // co na sobě kus nese, to jede s ním a na starém místě po něm nic nezbude
+    (G.c.komora ||= []).unshift({ k: b.kind as string, seed: p?.seed || 1, ...(p && pametKusu(p)) });
+    if (p?.txt != null) for (const k in G.c.puts) G.c.puts[k] = G.c.puts[k].filter(q => q !== p);
     G.rebuild();
     G.ui.toast(`${b.cs}: doma v komoře. Postavíš klávesou Z`, 'gauc', 1);
     G.ui.hud();

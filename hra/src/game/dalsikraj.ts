@@ -29,17 +29,14 @@ export const svitiNaMape = (): string[] => {
 };
 /** Kolik cizích krajů už na mapě svítí. */
 export const odjinud = () => svitiNaMape().length - (domaKraj() ? 1 : 0);
-/** Co hráč přinesl domů odjinud, rozsvítí na mapě další žárovku. Vrátí kraj, který se právě rozsvítil. */
-export function prinesl(): string {
-  if (!domov() || S.city !== domov() || !S.store) return '';
+/** Co hráč přinesl domů odjinud, rozsvítí na mapě další žárovky. Vrátí všechny kraje, které se právě rozsvítily. */
+export function prinesl(): string[] {
+  if (!domov() || S.city !== domov() || !S.store) return [];
   const M = namape(),
-    L = [S.inv, S.store, ...autaTu().map(a => a.nak)];
-  for (const k of KRAJOVE)
-    if (M[k.kraj] == null && L.some(l => has(l, k.vec) > 0)) {
-      M[k.kraj] = dayN();
-      if (k.kraj !== domaKraj()) return k.kraj;
-    }
-  return '';
+    L = [S.inv, S.store, ...autaTu().map(a => a.nak)],
+    nove = KRAJOVE.filter(k => M[k.kraj] == null && L.some(l => has(l, k.vec) > 0)).map(k => k.kraj);
+  for (const k of nove) M[k] = dayN();
+  return nove.filter(k => k !== domaKraj());
 }
 /** Mapa na zdi nebo v komoře vždycky ukazuje, co platí teď. 1 = přibyla do komory, 2 = na zdi se něco rozsvítilo. */
 export function dorovnejMapu(c: Mesto): 0 | 1 | 2 {

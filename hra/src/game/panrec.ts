@@ -4,7 +4,7 @@ import { S, hour, pan } from '../core/state';
 import { MESTO } from '../data/cities';
 import { SEFOVE } from '../data/nepratele';
 import { nocT } from './tma';
-import { chceMluvit, pamet, panDomova, smiMluvit, veta } from './pani';
+import { chceMluvit, pamet, panDomova, smiMluvit, vratCekajici, veta } from './pani';
 import { panHlas, panMluvi } from '../ui/panhlas';
 import { ranniVykupne } from './tahy';
 import { oddech } from './oddech';
@@ -33,6 +33,8 @@ export function krokPana(G: Hra) {
   if (!G.isHome()) return;
   const k = panDomova(),
     h = hour();
+  // čemu doba vypršela, to už nikdo nedrží: hráč je doma, tak se to vrátí hned, ne až o půlnoci
+  for (const t of vratCekajici(G)) G.ui.toast(t, 'home', 1);
   if (h >= 7 && h < 13) ranniVykupne(G);
   if (!k) return;
   const P = pamet(k);

@@ -86,14 +86,14 @@ for (const { id: kraj } of KRAJE_SVAZU) {
     koupitJen({ ui: { hud() {} } } as any, 1, 'batoh') === 1 && has(S.inv, vec) === 1,
     smena() ? 'věc za věc' : `za ${Math.round(pred - S.rub)} ₽`
   );
-  ok(`${kraj}: na cestě se ještě nepočítá`, prinesl() === '' && ukol('soused').have() === 0);
+  ok(`${kraj}: na cestě se ještě nepočítá`, !prinesl().length && ukol('soused').have() === 0);
   // kdo věc veze, toho úkol vede domů, ne dál
   let kam = '';
   kamUkol({ G: { c: S.cities[s.m], chybiNa: () => [] }, map: (_: string, m: string) => (kam = m) } as any, 'soused')?.f();
   ok(`${kraj}: s věcí v batohu vede úkol domů`, kam === domu && !!vezu() && /domů/.test(ukol('soused').h || ''), kam === domu ? '' : kam);
   S.city = domu;
   S.store = S.cities[domu].sklad!;
-  ok(`${kraj}: doma se rozsvítí`, prinesl() === s.kraj && ukol('soused').have() === 1);
+  ok(`${kraj}: doma se rozsvítí`, prinesl().join() === s.kraj && ukol('soused').have() === 1);
   ok(`${kraj}: mapa čeká v komoře jen jednou`, dorovnejMapu(S.cities[domu]) === 1 && dorovnejMapu(S.cities[domu]) === 0);
   // ——— trať po pánovi ———
   hra(kraj, 12);

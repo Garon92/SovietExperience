@@ -99,6 +99,10 @@ export function zDalky(G: Hra): void {
   const c = S.cities[domov()],
     n = nocT();
   if (!c?.yard || S.city === c.id || pta === n || G.mode !== 'volno' || G.lock || G.ui.cur || G.rd) return;
+  // kdo přečkal poledne, tomu začala nová noc; co se doma stalo té minulé, se ale musí dozvědět
+  const M: string[] = [];
+  zaNoci(M, true);
+  G.morning.push(...M);
   const at = kdyPrijde(c, n);
   if (!at) return;
   if (S.t < at) {

@@ -24,6 +24,8 @@ import { castice } from './zivot';
 const krajM = (id: string) => MESTO[id]?.kraj || misto(id)?.kraj || '';
 /** Zuří právě teď v tomhle kraji? */
 export const zuri = (kraj = cityS()?.kraj || krajM(S.city), t = S.t) => !!S.van && t >= S.van.od && t < S.van.do && S.van.kr === kraj;
+/** Zuřila tu v tu chvíli? Pozná to i zpětně, když už je po ní. */
+export const zurila = (kraj: string, t: number) => zuri(kraj, t) || (S.povan?.kr === kraj && t >= S.povan.od && t < S.povan.d);
 /** Jak vysoko sahá sníh na oknech, 0–1. Po vánici ještě dva dny zbytek. */
 export const snihNaOknech = (kraj = '') =>
   zuri(kraj) ? clamp(0.3 + (S.t - S.van!.od) / 2600, 0.3, 1) : S.povan?.kr === kraj && S.t - S.povan.d < 2880 ? 0.35 : 0;

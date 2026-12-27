@@ -2,7 +2,7 @@
 import { vztahTik } from './vztahy';
 import { kramTick } from './pult';
 import { dorovnejPalandy, vratNaMisto } from './zarid';
-import { dorovnejTrofeje, zabydli } from './pamet';
+import { dorovnejTrofeje, vratSkryte, zabydli } from './pamet';
 import { dorovnejMapu, odjinud, prinesl } from './dalsikraj';
 import { zapis } from './denik';
 import { ozveSe } from './obchod';
@@ -401,6 +401,7 @@ export class Game {
     probral();
     // hra zavřená uprostřed cesty: nikam se nedojelo, zásoby na cestu jsou zpátky
     vratZCesty();
+    vratSkryte();
     doplnVolby();
     dluznik.uklid();
     oznacPosledni();
@@ -1315,7 +1316,7 @@ export class Game {
     this.e.snap(p[0] + 0.5, F.y + 0.6, p[1] + 0.5);
     if (own.size && !naVlaku()) {
       const pal = dorovnejPalandy(this as any),
-        kraj = prinesl(),
+        kraje = prinesl(),
         mapa = dorovnejMapu(this.c),
         nove = dorovnejTrofeje(this.c),
         kdo = uvodTicho() ? '' : zabydli(this as any);
@@ -1323,8 +1324,11 @@ export class Game {
       const zprava =
         mapa === 1
           ? 'V komoře čeká světelná mapa. Pověsíš ji klávesou Z'
-          : mapa === 2 && kraj
-            ? `Na mapě se rozsvítil kraj: ${KRAJ[kraj].cs}`
+          : mapa === 2 && kraje.length
+            ? `Na mapě se rozsvítil${kraje.length > 1 ? 'o' : ' kraj'}: ${kraje
+                .slice(0, 2)
+                .map(k => KRAJ[k].cs)
+                .join(', ')}${kraje.length > 2 ? ` a ${kraje.length - 2} další` : ''}`
             : kdo
               ? `${kdo} má u tebe svůj kout`
               : nove.length > 1
@@ -1335,7 +1339,7 @@ export class Game {
       if (zprava) setTimeout(() => this.isHome() && this.ui.toast(zprava, kdo ? 'gauc' : 'trophy', 1), 1400);
       // první věc z cizího kraje se roznese: překupník doma přitvrdí
       const zve = ozveSe();
-      if (zve || (kraj && odjinud() === 1 && !sviti() && this.c.danger < 4)) {
+      if (zve || (kraje.length && odjinud() === kraje.length && !sviti() && this.c.danger < 4)) {
         zapis('spy', zve ? 'Chlap s dlouhou bednou čeká na tržišti, pod pultem' : 'Pod pultem doma teď mívají lepší zbraně');
         const t = zve
           ? 'U nádraží se po tobě ptal chlap s dlouhou bednou. Najdeš ho na tržišti, pod pultem'

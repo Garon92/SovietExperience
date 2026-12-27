@@ -690,30 +690,33 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ])}>${im(q.z.i)}${q.k > 1 ? '×' : '÷'}${(q.k > 1 ? q.k : 1 / q.k).toFixed(1).replace('.', ',')}</span>`
     ).join('')}</div>`;
   };
-  const naPraci = ([a, b]: [string, string]) => (S.prace || []).find(p => p.k === D.klicTrati(a, b));
   /** Řádek o kolejích: co se cestou spraví a kdo pomůže, nebo co k opravě chybí. */
   const oKolejich = (c: D.Cesta, id: string): string => {
     if (!c.chybi) return '';
     const [a, b] = D.klicTrati(...c.chybi).split('|') as [string, string],
-      pr = naPraci(c.chybi),
+      // na čem po cestě už dělá četa, to má zaplacené a doma se to nespravuje znovu
+      P = c.pres ? D.rozbiteNa(c.pres).flatMap(q => D.naPraci(...q) || []) : [],
+      cety = P.length
+        ? `<div class="kol"><b>${ic('kolej')}${P.length > 1 ? mn(P.length, 'úsek', 'úseky', 'úseků') : Z.usekCs(P[0].k)}</b><span>četa hotová za ${dni(Math.max(...P.map(p => p.do)) - dayN())}</span></div>`
+        : '',
       vec = (i: string, n: number, m: number) =>
         `<span class="${m < n ? 'z' : ''}" ${T(it(i).cs, i === 'ocel' ? 'Na opravu kolejí. Jedna kolejnice vydá za pět.' : 'Na opravu kolejí.', [
           ['třeba', n],
           ['máš', m]
         ])}>${im(i)}${m < n ? m + '/' + n : n + '×'}</span>`,
       kde = (n: number) => `<b>${ic('kolej')}${n > 1 ? mn(n, 'úsek', 'úseky', 'úseků') : `${misto(a)!.cs} – ${misto(b)!.cs}`}</b>`;
-    if (pr) return `<div class="kol">${kde(1)}<span>četa hotová za ${dni(pr.do - dayN())}</span></div>`;
+    if (D.naPraci(...c.chybi)) return cety;
     // na co je materiál, to se spraví rovnou cestou; kdo spěchá, vypne to
     const o = c.oprava || (opravit ? undefined : D.planCesty(G, id, c.auto || null).oprava);
     if (o)
-      return `<div class="kol">${kde(o.U.length)}${o.co.map(([i, n]) => vec(i, n, naTrat(i))).join('')}${o.pom
+      return `${cety}<div class="kol">${kde(o.U.length)}${o.co.map(([i, n]) => vec(i, n, naTrat(i))).join('')}${o.pom
         .map(p => `<span class="pm" ${T(p.cs, p.t)}>${ic(p.ic)}</span>`)
         .join('')}<button class="tb ${opravit ? 'on' : ''}" data-opr ${T(
         'Spravit cestou',
         o.vse ? 'Pojede se pomaleji, ale trať zůstane.' : 'Na celou cestu materiál nestačí, spraví se aspoň kus.',
         [['přidá', '+' + (Math.round(o.dni * 10) / 10).toFixed(1).replace('.', ',') + ' dne']]
       )}>${ic('wrench')}Spravit</button></div>`;
-    return `<div class="kol">${kde(1)}${D.cenaUseku(a, b)
+    return `${cety}<div class="kol">${kde(1)}${D.cenaUseku(a, b)
       .co.map(([i, n]) => vec(i, n, naTrat(i)))
       .join('')}</div>`;
   };
@@ -745,13 +748,14 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       zak = O.mojeZak().filter(z => z.kam === id),
       /** jede se uvnitř: co leží jen na nádraží, se musí napřed naložit */
       nal = uvnitr(c) && c.pal && !malo ? D.nalozit(c.auto!, c) : null,
+      prib = c.ne ? [] : D.pribalit(c),
       nalJ = (nal?.L || []).filter(q => it(q[0]).food).reduce((n, q) => n + q[1], 0),
       ok = !c.ne && !malo && !smrt && !nal?.ne,
       // četu jde poslat jen odtud, kde je koho poslat
       hlas = hl().L.find(q => q.st && !kruh(q) && cilH(q) === id),
       ch = hlas ? chteji(hlas, c.auto || null) : [],
       vrk = D.vrakyJinde(id).map(a => ({ a, L: coMam(D.cenaVraku(a), c.auto || null) })),
-      ceta = c.chybi && !naPraci(c.chybi) && cetaLidi(...c.chybi) ? D.cenaUseku(...c.chybi) : null;
+      ceta = c.chybi && !D.naPraci(...c.chybi) && cetaLidi(...c.chybi) ? D.cenaUseku(...c.chybi) : null;
     card = el(
       `<div class="cesp pl"><button class="ib zv" ${T('Zavřít', '', [], 'Esc')}>${ic('x')}</button><h3>${ic(jeMale(id) ? DRUH[(m as Male).typ].ic : KRAJ[m.kraj].ic)}${m.cs}</h3>
       <div class="pod"><span>${jeMale(id) ? m.ru : KRAJ[m.kraj].cs}</span><span ${T(st[0], st[2])}>${ic(st[1])}${st[0]}</span>${id === domov() ? `<span class="slo zvladnes" ${T('Doma', 'Tady bydlíš.')}>${ic('home')}doma</span>` : `<span class="slo ${slovoTam(id)}" ${T('Síla místa', SLOVA[slovoTam(id)].t, [['dobrá výbava', vybavaTam(id).cs, vybavaTam(id).k]])}>${SLOVA[slovoTam(id)].cs}</span>`}${sviti(id) ? `<span>${ic('bulb')}svítí</span>` : ''}${odl.length ? `<span ${T('Odložené věci', kolikJe(odl) + '. Kde leží, je na plánu města.')}>${ic('crate')}odložené věci</span>` : ''}</div>${dv ? `<div class="mdv" ${T(dv.cs, 'Tady to najdeš rozsvícené, kdykoliv se vrátíš.')}>${ic(dv.ic)}${dv.cs}</div>` : ''}${Z.jeZast(id) ? zastRadek(Z.zastM(id)!) : ''}${
@@ -767,6 +771,12 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       <div class="cim">${P.map((q, i) => `<button data-a="${i}" class="${q === c ? 'on' : ''} ${q.ne ? 'ne' : ''}" ${T(q.cs, q.ne || '', q.rych as any)}>${ic(q.ic)}${q.auto ? O.autoJm(q.auto) : q.cs}<small>${q.ne ? '–' : jak(q.den)}</small></button>`).join('')}</div>
       ${c.ne ? `<div class="neb">${ic('x')}${c.ne}</div>` : smrt ? `<div class="neb" ${T('Tahle cesta tě zabije', 'Pomůže teplejší oblečení, víc jídla v batohu, nebo auto.')}>${ic('skull')}Tohle bys nepřežil${S.zena ? 'a' : ''}</div>` : ''}
       ${oKolejich(c, id)}${
+        prib.length
+          ? `<div class="kol"><b ${T('Vezmeš s sebou', 'Leží to doma nebo v autě. Při odjezdu se to samo přibalí.')}>${ic('bag')}Vezmeš s sebou</b>${prib
+              .map(i => `<span ${T(it(i).cs, it(i).hint || '')}>${im(i)}</span>`)
+              .join('')}</div>`
+          : ''
+      }${
         !naVlaku() && c.auto?.vag?.length && !nejdeNastoupit(c.auto)
           ? `<div class="kol"><button class="tb ${S.uvnitr === 0 ? '' : 'on'}" data-uvn ${T('Jet uvnitř', 'Cestu strávíš ve svých vagonech. Vypnuté: pojede se rychle po mapě.')}>${ic('train')}Jet uvnitř</button></div>`
           : ''

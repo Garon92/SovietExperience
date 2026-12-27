@@ -118,7 +118,7 @@ export function prihoda(ui: Ui, host: HTMLElement, v: { s: Vjev; k: Kdo; probehl
         if (b.dataset.off) return void audio.sfx('locked', { vol: 0.35 });
         const x = V.find(y => y.i === +b.dataset.v!)!,
           h = x.s.p >= 100 ? { ok: true, znovu: false } : hod(x.s.p, 'prihoda'),
-          nemel = V.length > 1 && V.every(y => y === x || (!y.m.ok && !!(y.o.da || y.o.ma || y.o.jid || y.o.rub || y.o.strel))),
+          nemel = V.length > 1 && V.every(y => y === x || (!y.m.ok && !!(y.o.da || y.o.ma || y.o.jid || y.o.rub || y.o.az || y.o.strel))),
           f0 = h.ok ? x.o.ok : x.o.no || x.o.ok,
           f = doKdy(podlePocasi(nemel ? bezViny(f0) : f0));
         // o co šlo, už mezitím neplatí: nic se nezaplatí a okno zmizí

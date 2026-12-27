@@ -75,7 +75,8 @@ export function zatop(G: Game): boolean {
   if (!tady(G, 'kamna')) return false;
   if (hori(G)) return true;
   const d = priloz(G);
-  if (d) G.c.topi = S.t + d;
+  // jedna dávka vydrží stejně, ať ji přiloží kdokoliv: ve velké vánici to z kamen vytahuje komín
+  if (d) G.c.topi = S.t + d / topiVanice(G.c);
   return !!d;
 }
 /** Co doma hřeje právě teď: kamna podle stupně, nebo radiátor z teplárny. Nula = nic. */

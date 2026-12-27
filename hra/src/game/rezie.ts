@@ -381,7 +381,7 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
   if (v.um) um(v.um) ? dik.push(SCH[v.um]?.cs) : chybi('schopnost: ' + (SCH[v.um]?.cs || v.um));
   if (v.dov) S.dov[v.dov[0]] >= v.dov[1] ? dik.push(DOVCS[v.dov[0]]) : chybi(`${DOVCS[v.dov[0]]} ${v.dov[1]}, máš ${Math.floor(S.dov[v.dov[0]])}`);
   if (v.a) S.a[v.a[0]] >= v.a[1] ? dik.push(ATTR[v.a[0]][0]) : chybi(`${ATTR[v.a[0]][0]} ${v.a[1]}, máš ${S.a[v.a[0]]}`);
-  if (v.rub && S.rub < v.rub) chybi(`máš jen ${Math.floor(S.rub)} ₽`);
+  if (S.rub < (v.rub || v.az || 0)) chybi(`máš jen ${Math.floor(S.rub)} ₽`);
   if (v.pet && (S.mos?.pet || 0) < v.pet) chybi(`v kapse ${S.mos?.pet || 0}× pětník`);
   if (ne.length) return { ...o, ok: false, proc: ne.join(' · ') };
   if (dik.length) o.dik = dik.join(' a ');
@@ -390,6 +390,7 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
 /** Šance i s rozpisem. */
 export function sanceV(v: Vol): { p: number; z: [string, number][] } {
   if (v.p >= 100) return { p: 100, z: [] };
+  if (v.dvora) return { p: v.p, z: [['obrana dvora', v.p]] };
   const z: [string, number][] = [['základ', v.p]];
   if (v.m) {
     const b = Math.round(mod(v.m) * (v.m === 'dodge' || v.m === 'light' ? 1 : 0.35));
