@@ -849,7 +849,14 @@ export interface Save {
   /** batoh se srovná sám, když hráč přijde domů */ samo?: 1;
   /** druhy věcí pod zámkem */ zamky?: string[];
   /** co dělají parťáci v boji; bez záznamu bojují po svém */ rozkaz?: 'sami' | 'umne' | 'kryj' | 'cil';
-  /** komu hráč dluží a do kterého dne */ dluhy?: { kdo: string; kolik: number; do: number; mesto: string; den?: number }[];
+  /** komu hráč dluží a do kterého dne */ dluhy?: {
+    kdo: string;
+    kolik: number;
+    do: number;
+    mesto: string;
+    den?: number;
+    /** do kterého dne je započítaný úrok */ ur?: number;
+  }[];
 }
 export const hook = {
   /** těsně před uložením */ pred: () => {},
@@ -943,6 +950,8 @@ export function srovnej(q: any): Save | null {
     p = POV[s.cls] || POV.hornik;
   s.cls = p.id;
   s.zena ??= p.id === 'doktorka' || p.id === 'zlodejka';
+  // úrok, který narostl ve starších verzích, se nezapočítá podruhé
+  for (const d of s.dluhy || []) if (d.do < dayN(s.t)) d.ur ??= dayN(s.t);
   s.tvar ??= { ...(s.zena ? { zena: 1 as const, vlasy: 'dlouhe' as const } : { vousy: 'kratke' as const }), cepice: 'usanka', odev: 'vatnik' };
   s.rod ??= 'sever';
   s.str ??= [];
@@ -1073,12 +1082,13 @@ export const setRaw = (s: Save) => {
   if (!plno) void IDB.put(ZAL + 'ted', mem!);
 };
 let idbT = -1e9;
-export const save = () => {
+/** @param zalohy smrt v tvrdém režimu se zapíše jen jako poslední stav: zálohy z minulých dnů zůstanou, jak jsou */
+export const save = (zalohy = true) => {
   if (!S) return;
   S.last = ted();
   hook.pred();
   uloz(JSON.stringify(S));
-  if (performance.now() - idbT > 20000) {
+  if (zalohy && performance.now() - idbT > 20000) {
     idbT = performance.now();
     if (!plno) void IDB.put(ZAL + 'ted', mem!);
     void IDB.put(ZAL + 'den' + (dayN() % 3), mem!);

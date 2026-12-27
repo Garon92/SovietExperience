@@ -36,17 +36,22 @@ export function ucTik(min: number, ui: UI): number {
     const h = UCINKY[u.id]?.hp;
     if (h) d += (h * Math.min(min, Math.max(0, u.do - (S.t - min)))) / 60;
   }
+  prosle(ui);
+  if (d < 0) S.hp = clamp(S.hp + d, 0, maxHp());
+  return -d;
+}
+/** Co už mělo skončit, skončí. Po cestě se volá samo o sobě, spotřebu na cestě počítá cesta. */
+export function prosle(ui: UI) {
   const pryc = S.uc.filter(u => u.do <= S.t);
   if (pryc.length) {
     S.uc = S.uc.filter(u => u.do > S.t);
     for (const u of pryc) {
       const q = UCINKY[u.id];
       if (!q) continue;
-      if (u.id === 'opily') dejUc('kocovina', 420);
+      // kocovina začala, když vyprchalo pití, ne až když si toho hra po cestě všimla
+      if (u.id === 'opily' && u.do + 420 > S.t) dejUc('kocovina', u.do + 420 - S.t);
       ui.toast('Už nepůsobí: ' + q.cs.toLowerCase(), q.ic, q.dob ? undefined : 1);
     }
   }
-  if (d < 0) S.hp = clamp(S.hp + d, 0, maxHp());
-  return -d;
 }
 export { ucin };

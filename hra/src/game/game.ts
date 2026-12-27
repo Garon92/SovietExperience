@@ -1454,7 +1454,7 @@ export class Game {
           const n = sm ? objednany('dl-' + sm.id, hash(k + sm.id), sm.kdo) : adresatN(this, k)!;
           fl.name = n.cedule = prijmeni(n.name) || fl.name;
           if (sm) {
-            n.dluzi = sm.id;
+            n.dluzi = dluznik.klic(sm);
             n.line = 'Já nic nepodepsal' + (n.f ? 'a' : '') + '!';
           }
           if (!n.gone && !n.left && !c.met[n.id] && !c.dead[n.id]) this.npc(n, uLampy(), this.units, F.y);
@@ -2191,13 +2191,30 @@ export class Game {
     this.mode = 'konec';
     this.lock = true;
     this.me.path = [];
+    stat('smrti');
+    // v tvrdém režimu platí konec hned: obnovená stránka nesmí mrtvého vrátit do hry
+    if (S.tvrdy) {
+      S.hp = 0;
+      save(false);
+    }
     audio.sfx('death');
     audio.scene('prohra');
     this.me.st = 'mrtvy';
     this.me.play('die');
-    stat('smrti');
     await wait(1800);
     this.ui.dead();
+  }
+  /** Uložená hra, ve které postava v tvrdém režimu zemřela: zůstává po ní svět a štafeta, nic víc. */
+  poKonci() {
+    if (!S.tvrdy || S.hp > 0) return false;
+    this.mode = 'konec';
+    this.lock = true;
+    this.me.path = [];
+    this.me.st = 'mrtvy';
+    this.me.play('die');
+    audio.scene('prohra');
+    this.ui.dead();
+    return true;
   }
   /** Po prohře: hra pokračuje doma. */
   revive() {

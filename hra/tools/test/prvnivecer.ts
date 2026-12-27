@@ -9,6 +9,8 @@ import { Game } from '../../src/game/game';
 import { fk } from '../../src/game/klice';
 import { postav } from '../../src/game/svet';
 import { uSvicky } from '../../src/game/uvod';
+import { rozvrh } from '../../src/world/pohzed';
+import { kRamu } from '../../src/ui/pohlednice';
 import { skorapka } from '../../src/world/domy3d';
 import type { Estate } from '../../src/world/estate';
 import { dlazdiceVeci, Floor } from '../../src/world/interior';
@@ -189,6 +191,11 @@ function zkus(G: any, zle: (t: string) => void, domy: Set<string>): string | voi
   if (B.length < 2) zle(`doma jsou jen ${B.length} skříně`);
   for (const b of B) jdi(b.kind + ' ' + b.id, okoliBedny(b));
   for (const k of POTREBA) vec(k);
+  // k fotkám na zdi se dojde, i když pod rámem stojí pohovka nebo skříň
+  for (const [i, r] of rozvrh(F, [h.flat], 1).H.slice(0, 12).entries()) {
+    const [m] = kRamu({ floor: F, lvl: L, me: { x: ja[0], z: ja[1] } } as any, r);
+    if (jdi(`rám ${i + 1}`, m, false) && F.room(...m)?.id !== r.room) zle(`rám ${i + 1}: věší se z jiné místnosti`);
+  }
   // odkudkoliv v bytě se dá odejít: kdo si někam došel, nesmí tam zůstat
   const ven = F.down?.at || F.exit?.[1];
   if (!ven) return void zle('z patra není kudy odejít');

@@ -267,7 +267,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
     kamPujde = kam === 'parta' ? 'Půjde rovnou s tebou.' : kam ? 'Počká na tebe doma.' : '';
   if ((n as any).sebral?.length)
     o.push({ id: 'vratit', cs: 'Vrátit věci', ic: 'swap', t: 'Nechá si, co měl' + (c.f ? 'a' : '') + '. Zapamatuje si to.' });
-  const sm = n.dluzi ? (S.smenky || []).find(s => s.id === n.dluzi) : undefined;
+  const sm = dluznik.podle(n.dluzi);
   if (n.id === 'trh') o.push({ id: 'trh', cs: 'Tržiště', ic: 'scales', t: 'Zboží ve velkém, zakázky, půjčky.' });
   if (sm) {
     const h = ochota(n, 'hrozba');
@@ -444,11 +444,12 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
   uloz(c);
   if (id === 'obchod') return { t: '', ev: 'obchod' };
   if (n.dluzi && ['vymahat', 'splatky', 'odpustit'].includes(id)) {
-    const sm = (S.smenky || []).find(s => s.id === n.dluzi)!,
+    const sm = dluznik.podle(n.dluzi),
       konec = () => {
-        dluznik.zrus(sm.id);
+        dluznik.zrus(n.dluzi);
         n.dluzi = undefined;
       };
+    if (!sm) return { t: '' };
     if (id === 'vymahat') {
       n.hot.vymahat = 1;
       if (!hod(m?.p ?? 50, 'vymahat').ok) {

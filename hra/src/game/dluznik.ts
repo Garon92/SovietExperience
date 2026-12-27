@@ -66,12 +66,16 @@ export const dluznik = {
       )
       .join('');
   },
+  /** Čím se dlužník hlásí ke své směnce. Samotné číslo mají stejné i směnky z jiných měst, koupené týž den. */
+  klic: (s: Smenka) => s.mesto + '/' + s.id,
+  podle: (k?: string): Smenka | undefined => (k ? (S.smenky || []).find(s => dluznik.klic(s) === k) : undefined),
   /** Konec dluhu, ať už se zaplatil, nebo zmizel i s dlužníkem. Vrátí, co na směnce stálo. */
-  zrus(id?: string): number {
-    const s = id && (S.smenky || []).find(x => x.id === id);
+  zrus(k?: string): number {
+    const s = this.podle(k),
+      c = s && S.cities[s.mesto];
     if (!s) return 0;
     S.smenky = S.smenky!.filter(x => x !== s);
-    cityS().tips = cityS().tips.filter(t => t.key !== s.key);
+    if (c) c.tips = c.tips.filter(t => t.key !== s.key);
     return s.kolik;
   },
   /** Bydlí v tomhle bytě někdo, kdo mi dluží? */

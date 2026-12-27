@@ -39,7 +39,7 @@ import { T } from './rozhovor';
 import { zvenku } from '../game/vlak-pohled';
 import { ROZTEC } from '../world/vagony3d';
 import { delkaLoko, delkaStroje, fotoLoko, fotoStroj, fotoVagonu, VYSKA } from './vagon3d';
-import { htmlNater, htmlVybava, jeSlot, tunSt, TUNCSS, upNatru } from './tuning';
+import { htmlNater, htmlVybava, jeSlot, navrhy, posunNavrh, tunSt, TUNCSS, upNatru } from './tuning';
 import { SLOT, STUP, stupen, upV } from '../data/tuning';
 import { dalsiSt, hotovoSt, jeStroj, namontuj, natri, ozdob } from '../game/tuning';
 import { zahoukej } from '../game/stojan';
@@ -322,7 +322,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony') {
   /** Přesune vagon a nechá ho vybraný. */
   const posun = (z: number, na: number) => {
     if (S.vlak?.j) return ui.toast('Vlak jede', 'train', -1);
-    presun(a, z, na);
+    posunNavrh(Q, presun(a, z, na));
     vyb = { v: Math.max(0, Math.min(a.vag!.length - 1, na)) };
     ptam = -1;
     audio.sfx('clank', { vol: 0.6 });
@@ -384,7 +384,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony') {
       Q.celo = undefined;
       kresli();
     } else if (q.natri !== undefined) {
-      const L = Object.entries(Q.nat).sort((x, y) => +!!x[0] - +!!y[0]);
+      const L = navrhy(a, Q);
       for (const [k, id] of L) {
         const r = natri(a, k === '' || k === 'L' ? k : +k, id);
         if (r !== 'ok') return (ui.toast(r, 'barva', -1), true);
@@ -572,7 +572,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony') {
       if (O.naplneno(a.nak) > O.kapacita(bez) + 0.01) return ui.toast('Náklad by se do zbytku nevešel', 'crate', -1);
       if (naVlaku() && V.length === 1) return ui.toast('Napřed vystup', 'train', -1);
       S.rub += vykupVagonu(V[i]);
-      odpoj(a, i);
+      posunNavrh(Q, odpoj(a, i));
       ptam = -1;
       vyb = null;
       audio.sfx('trade');

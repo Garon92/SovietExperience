@@ -838,12 +838,16 @@ export function kupAuto(n: NabA): string {
   zapis(AUT[n.t].ic, `${AUT[n.t].cs} je tvoje. ${misto(S.city)!.cs}`);
   return n.vada ? 'vada' : 'ok';
 }
+/** Jakou část ceny dá výkup. Bez papírů jen za šrot, ať stroj stojí sám, nebo ve vlaku. */
+const dilVykupu = (bp?: 1) => (bp ? 0.09 : 0.72 - prirazka() / 2);
+/** Lokomotiva navíc ve vlaku nevynese víc než sama v depu. */
+const dilVlaku = (bp?: 1) => Math.min(0.6, dilVykupu(bp));
 export const vykupAuta = (a: Auto) =>
   Math.round(
-    (cenaAuta(a.t, a.st, a.up) * (a.bp ? 0.09 : 0.72 - prirazka() / 2) +
+    (cenaAuta(a.t, a.st, a.up) * dilVykupu(a.bp) +
       (a.vag || []).reduce((x, v) => x + vykupVagonu(v), 0) +
-      (a.lok || []).reduce((x, l) => x + cenaAuta(l.t, l.st, l.up) * 0.6, 0) +
-      (cenaAuta(a.t, a.st, a.vl?.up) - cenaAuta(a.t, a.st)) * 0.6) /
+      (a.lok || []).reduce((x, l) => x + cenaAuta(l.t, l.st, l.up) * dilVlaku(l.bp), 0) +
+      (cenaAuta(a.t, a.st, a.vl?.up) - cenaAuta(a.t, a.st)) * dilVlaku(a.bp)) /
       5
   ) * 5;
 export function prodejAuto(a: Auto): boolean {

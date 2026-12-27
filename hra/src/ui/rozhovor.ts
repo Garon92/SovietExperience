@@ -1,7 +1,7 @@
 // Okno rozhovoru: fotka, co o člověku vím, jeho věta a co s ním jde dělat.
 import { sedne } from '../render/actors';
 import { POMUZE } from '../game/civil';
-import { jmeno, znaJmeno } from '../game/people';
+import { jmeno, novyDen, znaJmeno } from '../game/people';
 import { misto } from '../data/mista';
 import type { Ui } from './ui';
 import type { Unit } from '../game/units';
@@ -157,6 +157,7 @@ export function rozhovor(ui: Ui, u: Unit) {
     n.beaten = false;
     n.known = true;
   } else {
+    novyDen(n);
     const v = vstup(n);
     if (v) {
       void ui.situace({ s: { id: 'vst', kde: ['ulice'], ic: v.ic, t: v.t, o: v.o as any }, k: { c, u } }, 'ulice').then(() => {

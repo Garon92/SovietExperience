@@ -19,7 +19,7 @@ import { hk, fk } from './klice';
 import { Dvur } from './dvur';
 import { Fight } from './combat';
 import { DRUH, NAJEMNICI_FOE } from '../data/nepratele';
-import { tuzsi, prizen, storm } from '../core/state';
+import { jeZam, tuzsi, prizen, storm } from '../core/state';
 import { denVyprav } from './vyprava';
 import { denUmeni } from './umeni';
 import { S, City, Crew, add, mk, has, pridejBonus, spend, take, mod, save, dayN, it, maxHp, clamp, stat, St, hour, kgOf, temp } from '../core/state';
@@ -174,8 +174,8 @@ export class Hra extends Dvur {
     this.poVyhre = null;
     return super.die();
   }
-  /** Co by hráč nechal u vchodu: nejlevnější věc z batohu. */
-  darek = (): St | undefined => S.inv.filter(x => !it(x).slot && !x.jm).sort((a, b) => it(a).val - it(b).val)[0];
+  /** Co by hráč nechal u vchodu: nejlevnější věc z batohu. Zamčené zůstává v něm. */
+  darek = (): St | undefined => S.inv.filter(x => !it(x).slot && !x.jm && !jeZam(x)).sort((a, b) => it(a).val - it(b).val)[0];
   /** Dárek u vchodu. */
   gift() {
     const F = this.floor;
@@ -186,11 +186,13 @@ export class Hra extends Dvur {
     // seznam pravidel visí i ve sklepě, dárek se ale nechává u vchodu
     if (!F.exit) return this.ui.toast('Jen v přízemí u dveří', 'gift', -1);
     if (!s) {
-      this.ui.toast('Nemáš co dát', 'gift', -1);
+      this.ui.toast(S.inv.some(jeZam) ? 'Nemáš co dát, zbytek je zamčený' : 'Nemáš co dát', 'gift', -1);
       return;
     }
     this.act(F.exit[1], false, () => {
-      take(S.inv, s);
+      // cestou ke dveřím se mohla zamknout, sníst nebo vyhodit
+      if (h.gift) return;
+      if (jeZam(s) || !take(S.inv, s)) return void this.ui.toast('Dárek už nemáš', 'gift', -1);
       h.gift = true;
       audio.sfx('paper');
       this.me.play('search');
@@ -432,6 +434,12 @@ export class Hra extends Dvur {
       // otevřená skříň nebo okénko u dveří: příhoda počká, až si hráč vezme, co našel
       if (this.ui.cur) return void (n++ < 60 ? setTimeout(pust, 600) : konec());
       if (!chtel && !oddech()) return void setTimeout(pust, 600);
+      // než na to došlo, mohlo se to vyřídit jinde: pak se nestane nic, nebo přijde to, co platí teď
+      if (v.s.plati && !v.s.plati()) {
+        const w = v.s.znovu?.();
+        if (!w) return konec();
+        v = w;
+      }
       this.me.path = [];
       this.goalAct = null;
       void Promise.resolve(this.ui.situace(v, kde)).finally(konec);

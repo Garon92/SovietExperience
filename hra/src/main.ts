@@ -709,7 +709,8 @@ ui.stafeta = () => {
     },
     hotovo: p => {
       predej(p, old);
-      start(t, false);
+      // od téhle chvíle hraje někdo nový: předává se jen jednou
+      void start(t, false).then(() => save());
     }
   });
 };
@@ -735,12 +736,14 @@ async function start(t: HTMLElement, neu: boolean) {
     // co po sobě nechaly chyby starších verzí
     MOC.srovnejPany(G);
     VYPR.srovnejVypravy();
-    uvod = zacniUvod(G);
-    const off = neu ? [] : G.offline();
+    const mrtvy = !neu && !!S.tvrdy && S.hp <= 0;
+    uvod = !mrtvy && zacniUvod(G);
+    const off = neu || mrtvy ? [] : G.offline();
     G.mode = 'volno';
     G.lock = false;
     ui.show(true);
     ui.hud();
+    if (G.poKonci()) return;
     if (neu && S.prolog) void zacniZac(G);
     if (off.length) ui.news(off, 'Mezitím');
   }, 520);
@@ -748,7 +751,7 @@ async function start(t: HTMLElement, neu: boolean) {
     if (!uvod && !S.prolog) ui.banner(cityName(G.c.id), 'Válka skončila. Topení taky.');
     save();
   }
-  G.music();
+  if (G.mode !== 'konec') G.music();
 }
 ui.odZnova = () => void start(document.createElement('i'), false);
 ui.onNew = () => {

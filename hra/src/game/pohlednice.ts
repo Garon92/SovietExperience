@@ -284,7 +284,9 @@ export function poves(G: Hra, id: string): string {
 function prijedou(id: string, N: string[]) {
   const q = zaznam(id)!,
     n = domuLide(q.l!, N, pohMesto(POHLED[id]).cs + ': ');
-  if (n) delete q.l;
+  // kdo se nevešel, čeká dál, až bude doma další byt
+  q.l! -= n;
+  if (q.l! <= 0) delete q.l;
 }
 /** Den: lidé z pohlednic dojedou, jakmile je pro ně doma byt. Po jednom městě za den. */
 export function denPohlednic(N: string[]) {

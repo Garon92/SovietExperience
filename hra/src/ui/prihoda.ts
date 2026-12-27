@@ -73,7 +73,7 @@ const stoji = (o: Vol, i?: string) =>
         ? `${it(i!).cs}, padnou ${mn(o.strel, 'náboj', 'náboje', 'nábojů')}`
         : '';
 /** Situace do okna. Navíc smí mít vlastní obrázek místo ikony a řádek s čísly mezi větou a volbami. */
-export type Vjev = Pick<Sit, 't' | 'ic' | 'o'> & { obr?: string; pas?: string };
+export type Vjev = Pick<Sit, 't' | 'ic' | 'o' | 'plati'> & { obr?: string; pas?: string };
 /** Ukáže situaci v daném hostiteli a počká, až ji hráč dohraje. Vrací boj, když z ní vznikl. */
 export function prihoda(ui: Ui, host: HTMLElement, v: { s: Vjev; k: Kdo }, kde: Kde): Promise<{ boj?: [string, number] }> {
   return new Promise(done => {
@@ -121,6 +121,12 @@ export function prihoda(ui: Ui, host: HTMLElement, v: { s: Vjev; k: Kdo }, kde: 
           nemel = V.length > 1 && V.every(y => y === x || (!y.m.ok && !!(y.o.da || y.o.ma || y.o.jid || y.o.rub || y.o.strel))),
           f0 = h.ok ? x.o.ok : x.o.no || x.o.ok,
           f = doKdy(podlePocasi(nemel ? bezViny(f0) : f0));
+        // o co šlo, už mezitím neplatí: nic se nezaplatí a okno zmizí
+        if (s.plati && !s.plati()) {
+          clearInterval(hlid);
+          e.remove();
+          return done(vys);
+        }
         // co stálo na tlačítku, muselo platit i teď: bez zaplacení se nestane nic
         if (!smi(x.o, G, kde).ok) return void ((b.dataset.off = '1'), (b.style.opacity = '.42'), audio.sfx('locked', { vol: 0.35 }));
         hotovo = true;

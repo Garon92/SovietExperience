@@ -117,16 +117,29 @@ export function htmlVybava(a: Auto, q: TunSt, mat: THREE.Material): string {
     }</div>`;
   }).join('')}</div></div>`;
 }
+/** Co se právě zkouší natřít a na vlaku to opravdu je, celý vlak napřed. */
+export const navrhy = (a: Auto, q: TunSt): [string, string][] =>
+  Object.entries(q.nat)
+    .filter(([k]) => k === '' || k === 'L' || !!a.vag?.[+k])
+    .sort((x, y) => +!!x[0] - +!!y[0]);
+/** Vagony se přeskládaly: rozvybíraný nátěr jde s nimi a po odpojeném zmizí. */
+export function posunNavrh(q: TunSt, kam: number[]) {
+  const na = (k: number) => kam[k] ?? -1;
+  q.nat = Object.fromEntries(
+    Object.entries(q.nat).flatMap(([k, id]) => (k === '' || k === 'L' ? [[k, id]] : na(+k) < 0 ? [] : [[String(na(+k)), id]]))
+  );
+  if (typeof q.kam === 'number') q.kam = na(q.kam) < 0 ? '' : na(q.kam);
+}
 /** Vlak tak, jak bude vypadat, až se natře. */
 export function upNatru(a: Auto, q: TunSt): string[] {
   let up = a.up;
   if ('' in q.nat) up = sNaterem(up, '', q.nat['']);
-  for (const [k, id] of Object.entries(q.nat)) if (k) up = sNaterem(up, k === 'L' ? 'L' : +k, id);
+  for (const [k, id] of navrhy(a, q)) if (k) up = sNaterem(up, k === 'L' ? 'L' : +k, id);
   return q.celo === undefined ? up : sCelem(up, q.celo);
 }
 /** Kolik stojí všechno, co je rozvybírané. Vagon, který se natře s celým vlakem, se podruhé neplatí. */
 export const cenaZmen = (a: Auto, q: TunSt) =>
-  Object.entries(q.nat).reduce(
+  navrhy(a, q).reduce(
     (s, [k, id]) => s + cenaNatru(k && '' in q.nat ? { ...a, up: sNaterem(a.up, '', q.nat['']) } : a, k === '' || k === 'L' ? k : +k, id),
     0
   ) + (q.celo === undefined ? 0 : cenaCela(a, q.celo));
@@ -149,6 +162,7 @@ const vzorek = (id: string) => {
 export const cijeN = (a: Auto, k: Kam) => (k === '' ? 'Celý vlak' : k === 'L' ? 'Lokomotivy' : VAG[a.vag?.[k] || '']?.cs || 'Vagon');
 /** Záložka Nátěr: hotové nátěry na jedno kliknutí, ladění po barvách, ozdoba na čelo a jméno. */
 export function htmlNater(a: Auto, q: TunSt, mat: THREE.Material, pas: string): string {
+  if (typeof q.kam === 'number' && !a.vag?.[q.kam]) q.kam = '';
   const up = upNatru(a, q),
     c = cenaZmen(a, q),
     zm = jsouZmeny(a, q),

@@ -503,6 +503,7 @@ export interface LokN {
   /** vlastní stroj, jak stál v depu: po odpojení je zase celý */ up?: string[];
   jm?: string;
   bp?: 1;
+  /** co má ve své nádrži */ nad?: number;
   vl?: StrojSvuj;
 }
 /** Za kolik vagon koupí zpátky. */

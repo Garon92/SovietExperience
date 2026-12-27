@@ -47,6 +47,8 @@ export interface Sit extends Ev {
   /** jen jako pokračování jiné příhody */ jen?: 1;
   /** co hráči pomůže, když mu to chybí */ pro?: 'jidlo' | 'teplo' | 'leky' | 'rub' | 'lide' | 'dily' | 'klid';
   /** napínavé 1, klidné −1 */ nap?: number;
+  /** platí to ještě? Ptá se těsně před otevřením i před zaplacením */ plati?: () => boolean;
+  /** co ukázat místo toho, když se to mezitím změnilo; nic = neotevře se */ znovu?: () => { s: any; k: any } | null;
 }
 const V = (cs: string, ic: string, p: number, ok: Fx, no?: Fx, x: Partial<Vol> = {}): Vol => ({ cs, ic, p, ok, no, ...x });
 const pryc = (t: string, cs = 'Jít dál') => V(cs, 'end', 100, { t });

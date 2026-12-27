@@ -434,6 +434,18 @@ function zedDoma(G: Hra): PohZed | null {
   for (const q of I) if (!MALE.has(q.k)) zmensi(q.k, q.ted ? P.obrazTed(G, q.id) : P.obrazTehdy(G, q.id)).then(pak, pak);
   return Z;
 }
+/** Odkud na rám dosáhne: nejbližší volné místo v té místnosti, kam se dá dojít. Přímo pod rámem může stát skříň nebo postel. */
+export function kRamu(G: Hra, h: { x: number; z: number; room: number }): [number, number][] {
+  const x = Math.floor(h.x),
+    z = Math.floor(h.z),
+    ja: [number, number] = [G.me.x, G.me.z],
+    L = G.lvl;
+  const M = (G.floor?.rooms.find(r => r.id === h.room)?.cells || [])
+    .filter(p => L.free(...p) || (p[0] === ja[0] && p[1] === ja[1]))
+    .sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z));
+  const m = M.find(p => L.mine(() => L.path(ja, [p], { shut: true })));
+  return [m || [x, z]];
+}
 /** Značka u zdi: pověsit, co hráč přivezl, nebo se na fotky podívat. */
 export function pohDoma(ui: Ui) {
   const G = ui.G as any as Hra,
@@ -450,7 +462,7 @@ export function pohDoma(ui: Ui) {
       ic: 'foto',
       c: ceka ? 'p l' : '',
       l: ceka ? 'Pověsit' : 'Fotky',
-      f: () => (ceka ? G.act([[Math.floor(h.x), Math.floor(h.z)]], true, () => void povesVse(ui)) : pohAlbum(ui))
+      f: () => (ceka ? G.act(kRamu(G, h), false, () => void povesVse(ui)) : pohAlbum(ui))
     }
   ];
 }

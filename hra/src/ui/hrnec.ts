@@ -1,13 +1,13 @@
 // Hrnec: vlevo suroviny, uprostřed kotlík se třemi místy, vpravo zápisník s recepty.
 import { mn } from '../core/rod';
 import type { Ui } from './ui';
-import { S } from '../core/state';
+import { S, um } from '../core/state';
 import { ITEMS } from '../data/items';
 import { ic, im } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
 import { BRECKA, coZToho, DRUHY, JIDLA, Jidlo } from '../data/kuchyne';
-import { jeSnih, ohen, porci, rozpustSnih, ucinkyJidla, uvar, zasoby } from '../game/hrnec';
+import { jeSnih, ohen, porci, rozpustSnih, ucinkyJidla, slozky, uvar, zasoby } from '../game/hrnec';
 import { UCINKY } from '../data/ucinky';
 export const HRNCSS = `
 .hr{width:min(1080px,calc(100vw - 60px));height:min(640px,calc(100vh - 110px));display:grid;grid-template-rows:auto 1fr;gap:10px}.hr .te{display:grid;grid-template-columns:270px 1fr 290px;gap:12px;min-height:0}.hr .su{overflow:auto;scrollbar-gutter:stable;border-radius:4px;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:7px;align-content:start}.hr .su button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border-radius:4px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);position:relative}.hr .su button:hover{background:var(--p4)}.hr .su .im{width:50px;height:50px}.hr .su b{font:400 12px/1 'Russo One';text-align:center;min-height:22px}.hr .su .n{position:absolute;right:4px;top:3px;font:400 13px 'Russo One';color:var(--zar)}.hr .su small{font:13px 'PT Mono';color:#b6a67f}.hr .su button.vy{opacity:.35}
@@ -44,24 +44,15 @@ export function hrnec(ui: Ui, L0: string[] = []) {
       const d = t.split('/')[0] as 'maso';
       return `<i ${T(DRUHY[d][0])}>${ic(DRUHY[d][1])}</i>`;
     },
-    doplni = (j: Jidlo): string[] | null => {
-      const zb = new Map(Z.map(z => [z.i, z.n])),
-        V: string[] = [];
-      for (const t of j.z) {
-        if (t === '*') continue;
-        const i = Z.map(z => z.i).find(
-          i => (zb.get(i) || 0) > 0 && (t[0] === '=' ? t.slice(1).split('/').includes(i) : t.split('/').includes(ITEMS[i].druh || ''))
-        );
-        if (!i) return null;
-        zb.set(i, zb.get(i)! - 1);
-        V.push(i);
-      }
-      return V;
-    };
+    doplni = (j: Jidlo) => slozky(j, Z);
   let Z = zasoby(G);
   /** Co z domácích zásob se hodí na tohle místo receptu. */
   const mam = (t: string) =>
     Z.map(z => z.i).find(i => (t[0] === '=' ? t.slice(1).split('/').includes(i) : t.split('/').includes(ITEMS[i].druh || '')));
+  /** Kolik toho ještě jde přidat. Sekera stačí jedna, nerozvaří se. */
+  const volno = (i: string, n: number) => (i === 'sekera' ? Math.min(1, n) : n) - pocet(i);
+  /** Dovednost může během vaření přeskočit přes třicítku a další várka dá víc. */
+  const skoro = (k: number) => S.dov.var < 30 && S.dov.var + k * 2 >= 30 && !um('varTri');
   /** Kolikrát po sobě jde uvařit to, co je v hrnci. Sekera se nerozvaří. */
   const kolikrat = () =>
     L.length ? Math.min(...[...new Set(L)].filter(i => i !== 'sekera').map(i => Math.floor((Z.find(z => z.i === i)?.n || 0) / pocet(i))), 20) : 0;
@@ -83,7 +74,7 @@ export function hrnec(ui: Ui, L0: string[] = []) {
     }</div><div class="te"><div class="su pp">${
       Z.map(z => {
         const dr = ITEMS[z.i].druh,
-          zb = z.n - pocet(z.i);
+          zb = volno(z.i, z.n);
         return `<button data-i="${z.i}" class="${zb > 0 && L.length < 3 ? '' : 'vy'}">${im(z.i)}<span class="n">${zb}</span><b>${ITEMS[z.i].cs}</b><small>${dr ? DRUHY[dr][0] : z.i === 'voda' ? 'voda' : '?'}</small></button>`;
       }).join('') || `<p class="mono" style="grid-column:1/-1;color:var(--t2)">Nic k jídlu.</p>`
     }</div><div class="ko" style="--polevka:${(d && BARVA[d]) || '#2c2016'}"><div class="vs">${
@@ -108,7 +99,7 @@ export function hrnec(ui: Ui, L0: string[] = []) {
             .filter(k => k <= kolikrat() && k <= 20)
             .map(
               k =>
-                `<button data-va="${k}" ${T(`${k}× za sebou`, `${mn(porci(L.length) * k, 'porce', 'porce', 'porcí')}, ${k * (na === 'kamna' ? 20 : 30)} minut.`)}>${k}×</button>`
+                `<button data-va="${k}" ${T(`${k}× za sebou`, `${skoro(k) ? 'Nejméně ' : ''}${mn(porci(L.length) * k, 'porce', 'porce', 'porcí')}, ${k * (na === 'kamna' ? 20 : 30)} minut.`)}>${k}×</button>`
             )
             .join('')}</div>`
         : ''
@@ -140,7 +131,11 @@ export function hrnec(ui: Ui, L0: string[] = []) {
         // plný hrnec mlčel a hráč nevěděl, proč klikání nic nedělá
         audio.sfx('locked', { vol: 0.4 });
         return ui.toast(
-          L.length >= 3 ? 'V hrnci je místo na tři věci. Klikem jednu vyndej' : `${ITEMS[(b as HTMLElement).dataset.i!].cs}: víc nemáš`,
+          L.length >= 3
+            ? 'V hrnci je místo na tři věci. Klikem jednu vyndej'
+            : (b as HTMLElement).dataset.i === 'sekera'
+              ? 'Jedna sekera stačí'
+              : `${ITEMS[(b as HTMLElement).dataset.i!].cs}: víc nemáš`,
           'pot'
         );
       }
@@ -170,17 +165,17 @@ export function hrnec(ui: Ui, L0: string[] = []) {
       G.save();
     } else if ((x = f('[data-va]')) && !x.disabled) {
       const X = [...L];
-      let k = 0,
-        j: Jidlo | null = null;
+      // dovednost může vyskočit uprostřed: hlásí se, kolik porcí opravdu vzniklo
+      const pred = S.stats.uvareno || 0;
+      let j: Jidlo | null = null;
       for (let q = 0; q < +x.dataset.va!; q++) {
         const y = uvar(G, X);
         if (!y) break;
         j = y;
-        k++;
       }
       if (!j) return;
       posl = j;
-      ui.toast(`+${(j === BRECKA ? 1 : porci(X.length)) * k} ${j.cs}`, 'pot', j === BRECKA ? -1 : 1);
+      ui.toast(`+${(S.stats.uvareno || 0) - pred} ${j.cs}`, 'pot', j === BRECKA ? -1 : 1);
       // když zbylo z čeho, zůstane v hrnci nachystaná další dávka
       Z = zasoby(G);
       if (j === BRECKA || kolikrat() < 1) L = [];

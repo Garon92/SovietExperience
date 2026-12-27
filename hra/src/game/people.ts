@@ -37,7 +37,7 @@ export interface Npc {
   /** protivník, který se vzdal: jak se mu říkalo, než řekl jméno */ byl?: string;
   /** příjmení z cedulky na dveřích */ cedule?: string;
   gone?: boolean;
-  /** id směnky, kterou hráči dluží */ dluzi?: string;
+  /** směnka, kterou hráči dluží (`dluznik.klic`) */ dluzi?: string;
 }
 /** Krátká replika: `f` = mluví žena. */
 export const say = (k: keyof typeof SAY, f = false) => {
@@ -118,12 +118,28 @@ export const zapomenLidi = () => {
 };
 /** S kým se hráč dneska mohl potkat. */
 const ZIVI = new Set<Npc>();
+/** Pro který den má člověk věci a chuť přichystané. */
+const DEN = new WeakMap<Npc, { d: number; seed: number }>();
+/** Co má dneska u sebe. */
+function denni(c: Clovek, seed: number, trader: boolean) {
+  const r = rng(hash(seed + 'ranec' + dayN()));
+  return { goods: ranec(c, r, trader), rub: trader ? r.int(60, 260) : maRys(c, 'zoufaly') ? r.int(0, 6) : r.int(2, 46) };
+}
+/** Stojí tu od včerejška? S novým dnem má nové věci a „dnes už ne“ ze včerejška neplatí. */
+export function novyDen(n: Npc) {
+  const x = DEN.get(n);
+  if (!x || x.d === dayN() || !n.c || n.byl) return;
+  Object.assign(n, denni(n.c, x.seed, n.trader), { mood: 0, gave: 0, hot: n.hot.nese ? { nese: n.hot.nese } : {} });
+  x.d = dayN();
+  DNESNI.set(S.city + '/' + n.id, { d: x.d, n });
+}
 /** Kdo hráče zná, tomu zůstane, co dneska měl, prodal a dostal, i když se hra zavře. */
 export function ulozRance() {
   const d = dayN();
   for (const n of ZIVI) {
     const c = n.c;
-    if (!c || S.lide[c.id] !== c) continue;
+    // koho hráč potkal včera, ten dnešek nezná: jeho zboží ani „dnes už ne“ se do nového dne nepíšou
+    if (!c || S.lide[c.id] !== c || DEN.get(n)?.d !== d) continue;
     if (n.hired || c.mrtvy) delete c.dnes;
     else c.dnes = [d, n.goods, Math.round(n.rub), Math.round(n.mood * 10) / 10, n.hot, n.gave];
   }
@@ -132,8 +148,8 @@ export function ulozRance() {
 export function zClovek(id: string, c: Clovek, seed: number, trader = false): Npc {
   // kdo si otevřel stánek, ten prodává, i když ho hráč zná z ulice
   trader ||= !!c.kram;
-  const r = rng(hash(seed + 'ranec' + dayN())),
-    z = c.dnes?.[0] === dayN() ? c.dnes : null,
+  const z = c.dnes?.[0] === dayN() ? c.dnes : null,
+    ma = z ? { goods: z[1].map(s => ({ ...s })), rub: z[2] } : denni(c, seed, trader),
     n: Npc = {
       id,
       c,
@@ -143,8 +159,7 @@ export function zClovek(id: string, c: Clovek, seed: number, trader = false): Np
       trait: povaha(c),
       known: !!S.lide[c.id] || S.str.includes('pamet'),
       mood: z ? z[3] : 0,
-      goods: z ? z[1].map(s => ({ ...s })) : ranec(c, r, trader),
-      rub: z ? z[2] : trader ? r.int(60, 260) : maRys(c, 'zoufaly') ? r.int(0, 6) : r.int(2, 46),
+      ...ma,
       trader,
       line: pozdrav(c),
       asked: 0,
@@ -154,6 +169,7 @@ export function zClovek(id: string, c: Clovek, seed: number, trader = false): Np
       thr: 0,
       hot: z ? { ...z[4] } : {}
     };
+  DEN.set(n, { d: dayN(), seed });
   ZIVI.add(n);
   return n;
 }

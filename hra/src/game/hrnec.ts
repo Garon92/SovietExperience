@@ -6,7 +6,7 @@ import { nemocV } from './vliv';
 import { S, St, it, add, has, spend, um, povol, clamp, stat, maJm, mod, dayN, dnes, pouzij, stranka, mk, cityS, obdobi } from '../core/state';
 import { sezona } from '../world/sezona';
 import { ITEMS } from '../data/items';
-import { BRECKA, coZToho, doHrnce, JIDLA, Jidlo, receptZ } from '../data/kuchyne';
+import { BRECKA, coZToho, doHrnce, JIDLA, Jidlo, receptZ, sedi } from '../data/kuchyne';
 import { UCINKY } from '../data/ucinky';
 import { audio } from '../audio/audio';
 import { R } from '../core/rng';
@@ -42,6 +42,21 @@ export const zasoby = (G: Hra): { i: string; n: number }[] => {
     .map(([i, n]) => ({ i, n }))
     .sort((a, b) => P.indexOf(ITEMS[a.i].druh || 'z') - P.indexOf(ITEMS[b.i].druh || 'z') || a.i.localeCompare(b.i));
 };
+/** Z čeho doma jde uvařit právě tohle jídlo. Kaviár je taky ryba, ale s moukou by z něj byly bliny: hledá se, co opravdu vyjde. Zamčené až nakonec. */
+export function slozky(j: Jidlo, Z: { i: string; n: number }[]): string[] | null {
+  const T = j.z.filter(t => t !== '*'),
+    P = [...Z].sort((a, b) => +!!S.zamky?.includes(a.i) - +!!S.zamky?.includes(b.i));
+  const dal = (V: string[]): string[] | null => {
+    if (V.length === T.length) return coZToho(V)?.id === j.id ? V : null;
+    for (const z of P)
+      if (sedi(T[V.length], z.i) && z.n > V.filter(i => i === z.i).length) {
+        const r = dal([...V, z.i]);
+        if (r) return r;
+      }
+    return null;
+  };
+  return dal([]);
+}
 export const porci = (n: number) => (um('varTri') ? 3 : S.dov.var >= 30 ? 2 : 1) + (n > 2 ? 1 : 0) + (maJm('nevadi') ? 1 : 0);
 export function uvar(G: Hra, L: string[]): Jidlo | null {
   const X = L.filter(Boolean),
@@ -95,7 +110,8 @@ export function snezEsus(G: Hra, s: St): boolean {
   } else {
     for (const u of Z_JIDLA) if (!j.e.some(x => x[0] === u)) zrusUc(u);
     for (const [u, m] of j.e) dejUc(u, jakDlouho(m));
-    if (um('varBorsc') && !j.e.some(x => x[0] === 'borsc')) dejUc('borsc', 1440);
+    // i po samotném boršči: z obou časů platí ten delší
+    if (um('varBorsc')) dejUc('borsc', 1440);
     if (um('varTreti')) dejUc(R.pick(['maso', 'zrno', 'koreni', 'sladke'].filter(u => !j.e.some(x => x[0] === u))), jakDlouho(480));
   }
   s.n--;

@@ -73,6 +73,7 @@ export function cenaNatru(a: Pick<Auto, 't' | 'up' | 'vag' | 'lok'>, kam: Kam, i
 export function natri(a: Auto, kam: Kam, id: string): string {
   const ne = nejdeDilna(a);
   if (ne) return ne;
+  if (typeof kam === 'number' && !a.vag?.[kam]) return 'Ten vagon už ve vlaku není';
   if (!plat(cenaNatru(a, kam, id))) return 'Málo rublů';
   a.up = sNaterem(a.up, kam, id);
   return 'ok';

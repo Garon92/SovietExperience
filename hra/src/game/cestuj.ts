@@ -13,6 +13,7 @@ import { poKoleji } from '../data/auta';
 import { denSvazu, zapisCeny, svaz, smena } from './obchod';
 import { denTras } from './trasy';
 import { denDluhu } from './vymahaci';
+import { prosle } from './ucinky';
 import { denDoma, denDomova } from './domov';
 import { vUkolech } from './ukoly';
 import { zapis } from './denik';
@@ -94,6 +95,7 @@ export function dnyPryc(G: Hra, d0: number): string[] {
     n = dayN() - d0,
     V: string[] = [];
   dniCesty = Math.max(0, n);
+  prosle(G.ui);
   if (n <= 0) return V;
   for (let i = Math.max(1, n - 44); i <= n; i++) {
     S.t = i === n ? ted : (d0 + i - 1) * 1440 + 360;

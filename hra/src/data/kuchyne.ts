@@ -97,7 +97,8 @@ export const hlavniSur = (id: string): string | null => {
 };
 /** Do hrnce patří všechno s druhem, voda a jedna sekera. */
 export const doHrnce = (i: string) => !!ITEMS[i]?.druh || i === 'voda' || i === 'sekera';
-const sedi = (t: string, i?: string): boolean =>
+/** Hodí se tahle surovina na tohle místo receptu? */
+export const sedi = (t: string, i?: string): boolean =>
   t === '*'
     ? !i || (i !== 'sekera' && doHrnce(i))
     : !!i && (t[0] === '=' ? t.slice(1).split('/').includes(i) : t.split('/').includes(ITEMS[i]?.druh || ''));
@@ -144,7 +145,8 @@ export const BRECKA: Jidlo = { id: 'brecka', cs: 'Břečka', z: [], e: [], food:
 export const receptZ = (id = ''): Jidlo => JD[id] || (id === 'brecka' ? BRECKA : JD.z_koren);
 export function coZToho(L: string[]): Jidlo | null {
   const X = L.filter(Boolean);
-  if (X.length < 2) return null;
+  // sekera se nerozvaří, dvě by vařily z ničeho
+  if (X.length < 2 || X.filter(i => i === 'sekera').length > 1) return null;
   for (const j of JIDLA) {
     if (j.id.startsWith('z_')) break;
     if (PERM.some(p => j.z.every((t, k) => sedi(t, X[p[k]]) && (t !== '*' || !X[p[k]] || snese(j, X[p[k]]))))) return j;

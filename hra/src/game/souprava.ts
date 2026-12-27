@@ -124,18 +124,18 @@ export function pripoj(a: Auto, id: string) {
   (a.vag ||= []).push(id);
   if (a.ves) zarid(a);
 }
-/** Přesune vagon na jiné místo v soupravě i se vším, co v něm stojí. */
-export function presun(a: Auto, z: number, na: number) {
+/** Přesune vagon na jiné místo v soupravě i se vším, co v něm stojí. Vrátí, kde který teď je. */
+export function presun(a: Auto, z: number, na: number): number[] {
   const V = a.vag || [];
   na = Math.max(0, Math.min(V.length - 1, na));
-  if (z === na || !V[z]) return;
+  if (z === na || !V[z]) return V.map((_, i) => i);
   if (a.ves) zarid(a);
   const P = V.map((_, i) => i);
   P.splice(na, 0, ...P.splice(z, 1));
   /** kde vagon stál → kde stojí teď */ const kam = V.map((_, i) => P.indexOf(i));
   a.vag = P.map(i => V[i]);
   a.up = presunNater(a.up, kam);
-  if (!a.ves) return;
+  if (!a.ves) return kam;
   const krok = VAG_L + MUSTEK,
     L = a.ves.puts[BYT_V] as any[] | undefined;
   if (L)
@@ -144,6 +144,7 @@ export function presun(a: Auto, z: number, na: number) {
       return kam[i] === undefined || kam[i] === i ? p : { ...p, x: p.x + (kam[i] - i) * krok };
     });
   a.ves.doors = {};
+  return kam;
 }
 
 // ——— lokomotivy navíc ———
@@ -157,7 +158,7 @@ export const volneLok = (a: Auto): Auto[] =>
   );
 /** Připojí stroj, který hráč má: z jeho seznamu zmizí a jede s vlakem. */
 export function pripojLok(a: Auto, x: Auto) {
-  (a.lok ||= []).push({ t: x.t, st: x.st, up: x.up, jm: x.jm, bp: x.bp, ...(x.vl ? { vl: x.vl } : {}) });
+  (a.lok ||= []).push({ t: x.t, st: x.st, up: x.up, jm: x.jm, bp: x.bp, ...(x.nad ? { nad: x.nad } : {}), ...(x.vl ? { vl: x.vl } : {}) });
   S.auta = (S.auta as Auto[]).filter(q => q !== x) as typeof S.auta;
 }
 /** Odpojí stroj: zase stojí v depu sám. Prázdné = povedlo se. */
@@ -175,6 +176,7 @@ export function odpojLok(a: Auto, i: number, id: string): string {
     up: L.up || [],
     ...(L.jm ? { jm: L.jm } : {}),
     ...(L.bp ? { bp: 1 as const } : {}),
+    ...(L.nad ? { nad: L.nad } : {}),
     ...(L.vl ? { vl: L.vl } : {})
   });
   // stroj v čele zůstal sám: co na něm bylo jeho a vlak to nemá lepší, to se zase používá
@@ -204,9 +206,10 @@ export function doCela(a: Auto, i: number): string {
     n = { ...a, t: L.t, lok: a.lok!.map((q, k) => (k === i ? { ...q, t: a.t } : q)) } as Auto;
   if ((a.vag?.length || 0) > vagTah(n)) return 'Tolik vagonů by v čele neutáhl';
   const st = a.st,
-    bp = a.bp;
+    bp = a.bp,
+    nad = a.nad;
   // výbava a jméno vlaku zůstávají vlaku; co je stroje samotného, to si nese s sebou
-  a.lok![i] = { t: a.t, st, ...a.vl, ...(L.zad ? { zad: 1 as const } : {}), ...(bp ? { bp } : {}) };
+  a.lok![i] = { t: a.t, st, ...a.vl, ...(L.zad ? { zad: 1 as const } : {}), ...(bp ? { bp } : {}), ...(nad ? { nad } : {}) };
   a.vl =
     L.jm || L.up?.length || L.vl
       ? { ...(L.jm ? { jm: L.jm } : {}), ...(L.up?.length ? { up: L.up } : {}), ...(L.vl ? { vl: L.vl } : {}) }
@@ -215,23 +218,24 @@ export function doCela(a: Auto, i: number): string {
   a.st = L.st;
   if (L.bp) a.bp = 1;
   else delete a.bp;
+  if (L.nad) a.nad = L.nad;
+  else delete a.nad;
   return '';
 }
-/** Odpojí vagon: co stojí za ním, se posune dopředu. */
-export function odpoj(a: Auto, i: number) {
+/** Odpojí vagon: co stojí za ním, se posune dopředu. Vrátí, kde který teď je; −1 = je pryč. */
+export function odpoj(a: Auto, i: number): number[] {
   const x0 = VLAK_X + zacatek(i),
-    krok = VAG_L + MUSTEK;
-  a.up = presunNater(
-    a.up,
-    a.vag!.map((_, k) => (k === i ? -1 : k > i ? k - 1 : k))
-  );
+    krok = VAG_L + MUSTEK,
+    kam = a.vag!.map((_, k) => (k === i ? -1 : k > i ? k - 1 : k));
+  a.up = presunNater(a.up, kam);
   a.vag!.splice(i, 1);
-  if (!a.ves) return;
+  if (!a.ves) return kam;
   const P = a.ves.puts[BYT_V] as any[] | undefined;
   if (P) a.ves.puts[BYT_V] = P.filter(p => p.x < x0 || p.x >= x0 + VAG_L).map(p => (p.x < x0 ? p : { ...p, x: p.x - krok }));
   a.vyb = Math.min(a.vyb || 0, (a.vyb || 0) > i ? (a.vyb || 0) - 1 : a.vyb || 0);
   a.ves.doors = {};
   zarid(a);
+  return kam;
 }
 export const jmenoVlaku = (a: Auto) => a.jm || AUT[a.t].cs;
 export const uMesta = () => odVlaku(S.city);

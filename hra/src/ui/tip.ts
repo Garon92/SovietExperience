@@ -13,7 +13,7 @@ import { odkudKratce } from '../data/odkud';
 import { radkyVyroby } from './vyrabi';
 import { ohni, mn } from '../core/rod';
 import type { Ui } from './ui';
-import { prizen, boureDne, propusti, prehrati, svetloZ } from '../core/state';
+import { jeZam, prizen, boureDne, propusti, prehrati, svetloZ } from '../core/state';
 import { S, St, it, has, kg, maxKg, brzda, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
 import { Slot, Cat } from '../data/items';
 import { UPR } from '../data/dilna';
@@ -875,7 +875,7 @@ const znacka: Say = (e, t) => {
     return {
       h: X.gift[0],
       p: X.gift[1],
-      r: [s ? ['necháš', it(s).cs] : ['teď ne', 'nemáš co dát', -1]],
+      r: [s ? ['necháš', it(s).cs] : ['teď ne', S.inv.some(jeZam) ? 'zbytek je zamčený' : 'nemáš co dát', -1]],
       d: s ? klik('nechat to u vchodu', false) : ''
     };
   }

@@ -1,4 +1,5 @@
-// Plné úložiště prohlížeče: titul nabídne poslední den, ne ten, který se tam ještě vešel. A štafeta přes opravdové okno.
+// Plné úložiště prohlížeče: titul nabídne poslední den, ne ten, který se tam ještě vešel. Štafeta přes opravdové okno.
+// A tvrdý režim: kdo zemřel, toho obnovená stránka nevrátí, zálohy zůstanou a předává se jen jednou.
 //   node tools/build.mjs --robot && node tools/test/uloziste.mjs
 import { open } from '../drive.mjs';
 import path from 'node:path';
@@ -6,7 +7,7 @@ const URL = 'file://' + path.join(import.meta.dirname, '../../.tmp/robot.html');
 let zle = 0;
 const ok = (o, b, t = '') => (b || zle++, console.log(b ? '  ok   ' : 'CHYBA  ', o, b ? '' : JSON.stringify(t)));
 const KLIC = 'sovietexperience.v4';
-const p = await open(URL + '?auto=hornik&seed=4242&kraj=sever&q=0', { w: 1350, h: 790, dpr: 1, limit: 110000, jenTohle: true });
+const p = await open(URL + '?auto=hornik&seed=4242&kraj=sever&q=0', { w: 1350, h: 790, dpr: 1, limit: 170000, jenTohle: true });
 const hra = () => p.until('!!(window.se && se.G && se.G.me && se.S && se.S.cities && !se.G.lock)', 40000);
 /** co je v záloze: [semínko, den] */
 const zaloha = `await new Promise(r=>{const q=indexedDB.open('sovietexperience',1);q.onsuccess=()=>{const g=q.result.transaction('hra').objectStore('hra').get('v4:ted');g.onsuccess=()=>{const s=JSON.parse(g.result||'null');r(s&&[s.seed,Math.floor(s.t/1440)+1,s.rub])}}})`;
@@ -17,7 +18,8 @@ const titul = async (go = true) => {
   await p.until("!!document.querySelector('#ti .sw')", 30000);
   await p.eval("document.querySelector('#ti .sw').click();1");
   await p.until("!!document.querySelector('[data-g=new]')", 30000);
-  const t = await p.eval("document.querySelector('[data-g=go]')?.innerText||''");
+  // robot by po načtení klikal na okna sám, i na štafetu
+  const t = await p.eval("window.bezOken=1;document.querySelector('[data-g=go]')?.innerText||''");
   if (go) {
     await p.eval("document.querySelector('[data-g=go]').click();1");
     await p.wait(300);
@@ -66,6 +68,44 @@ try {
   const s = await p.eval('({a:se.S.auta?.length,d:se.S.dluhy?.length,k:se.S.kram?.Z?.[0]?.n,m:Object.keys(se.S.mapaD||{}).join()})');
   ok('štafeta: jedno auto, jeden dluh', s.a === 1 && s.d === 1, s);
   ok('štafeta: krám i mapa zůstaly', s.k === 17 && s.m === 'sever,stred', s);
+  // smrt v obyčejném režimu nic neukončí: uložená hra o ní neví
+  await p.eval("window.bezOken=1;se.ui.cur&&se.ui.close();se.S.tvrdy=false;se.S.hp=33;se.G.save();se.G.hurt(999,true,'rany');1");
+  const ulozene = `JSON.parse(localStorage.getItem('${KLIC}'))`;
+  ok('obyčejná smrt se jako konec nezapíše', (await p.eval(ulozene + '.hp')) > 0);
+  const konec = "se.G.mode==='konec'&&!!document.querySelector('.phr [data-o=stafeta]')";
+  await titul();
+  // tvrdý režim
+  const zivy = `await new Promise(r=>{const q=indexedDB.open('sovietexperience',1);q.onsuccess=()=>{const g=q.result.transaction('hra').objectStore('hra').getAll();g.onsuccess=()=>r(g.result.map(j=>JSON.parse(j).hp))}})`;
+  await p.eval("window.bezOken=1;se.ui.cur&&se.ui.close();se.S.tvrdy=true;se.S.hp=40;se.S.name='Serafim';se.G.save();1");
+  await p.wait(300);
+  const n0 = await p.eval('se.S.stats.stafeta||0'),
+    m0 = await p.eval('se.S.stats.smrti||0'),
+    z0 = await p.eval(zivy);
+  await p.eval("se.G.hurt(999,true,'rany');1");
+  ok('smrt je zapsaná hned', (await p.eval(ulozene + '.hp')) === 0);
+  await p.until(konec, 12000);
+  await p.wait(300);
+  ok('zálohy z dřívějška zůstaly', JSON.stringify(await p.eval(zivy)) === JSON.stringify(z0) && z0.every(x => x > 0), z0);
+  const vrat = async () => {
+    const x = await titul(false);
+    await p.eval("document.querySelector('[data-g=go]').click();1");
+    await p.until("!!(se.G.me&&se.S?.cities&&!document.querySelector('#ti'))", 30000);
+    await p.wait(1500);
+    return x;
+  };
+  for (const kolikate of ['první', 'druhé']) {
+    await vrat();
+    const q = await p.eval(`({k:${konec},hp:se.S.hp,m:se.S.stats.smrti,n:se.S.stats.stafeta||0,j:se.S.name})`);
+    ok(kolikate + ' načtení: zase jen štafeta', q.k && q.hp === 0 && q.m === m0 + 1 && q.n === n0 && q.j === 'Serafim', q);
+  }
+  await p.eval("document.querySelector('.phr [data-o=stafeta]').click();1");
+  await p.until("!!document.querySelector('#ti [data-x=hotovo]')", 8000);
+  await p.eval("document.querySelector('#ti [data-x=hotovo]').click();1");
+  await p.until(`(se.S.stats.stafeta||0)===${n0 + 1} && !se.G.lock && !document.querySelector('#ti')`, 20000);
+  await p.wait(200);
+  await vrat();
+  const d = await p.eval(`({k:${konec},r:se.G.mode,hp:se.S.hp,n:se.S.stats.stafeta,j:se.S.name})`);
+  ok('po předání hraje někdo nový a předalo se jednou', !d.k && d.hp > 0 && d.n === n0 + 1 && d.j !== 'Serafim', d);
 } catch (e) {
   ok('zkouška doběhla', false, String(e).slice(0, 300));
 }
