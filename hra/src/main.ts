@@ -43,7 +43,7 @@ import * as MOJEU from './game/mojeulice';
 import { UCHOCSS } from './ui/ucho';
 import { PLIZCSS } from './ui/pliz';
 import { hodKamen, zeTmy } from './game/plizeni';
-import { VCHCSS } from './ui/vchod';
+import { VCHCSS, soused } from './ui/vchod';
 import { ROZCSS } from './ui/rozhovor';
 import { makeNpc } from './game/people';
 import { vyber } from './game/rezie';
@@ -911,7 +911,7 @@ function tap(sx: number, sy: number, run: boolean) {
     if (bu.side === 'npc') return G.talk(bu);
     if (bu.side === 'zly') {
       if (G.me.pliz) return zeTmy(G, bu);
-      if (bu.a.look.kind === 'najemnik' && !bu.angry) return G.greet(bu);
+      if (bu.a.look.kind === 'najemnik' && !bu.angry) return soused(ui, bu);
       return G.fight(true);
     }
   }

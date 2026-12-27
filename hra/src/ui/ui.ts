@@ -97,7 +97,8 @@ import { lezi, stavZdravi } from '../game/parta';
 import { doplnOkno } from './batoh';
 import { STAVBY, Stavba, Uzel, NA_HALDE, Lozisko, LOZ_CS, KOPANI } from '../data/vyroba';
 import { cil } from '../game/vyzkum';
-import { dverePop, vchodPop, nadPop, oknoPop, smiVic, trezorPop } from './vchod';
+import { dverePop, vchodPop, nadPop, oknoPop, smiVic, soused, trezorPop } from './vchod';
+import { jeDomovnik } from '../game/domovnik';
 import { halaOkno } from './tovarna';
 import { vchodHaly } from '../game/tovarna';
 import type { Hala } from '../core/state';
@@ -940,7 +941,11 @@ export class Ui extends Panels implements UI {
       } else if (u.a.look.kind === 'najemnik' && !u.angry) {
         // značka zůstane, dokud soused stojí poblíž: pozdravit jde i pozdě a kdo už pozdravil, ten s ním prohodí slovo
         if (D(u.x, u.z) < 8)
-          o.push({ k: 'u' + u.id, p: h, ic: 'talk', c: u.greet === 2 ? 'e' : 't', l: u.greet === 2 ? '' : 'Pozdravit', f: () => G.greet(u) });
+          o.push(
+            jeDomovnik(u)
+              ? { k: 'u' + u.id, p: h, ic: 'keys', c: 't', l: 'Domovník', f: () => soused(this, u) }
+              : { k: 'u' + u.id, p: h, ic: 'talk', c: u.greet === 2 ? 'e' : 't', l: u.greet === 2 ? '' : 'Pozdravit', f: () => soused(this, u) }
+          );
       } else
         o.push({
           k: 'u' + u.id,

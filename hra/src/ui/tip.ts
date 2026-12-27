@@ -32,6 +32,7 @@ import { SKILL, KAM as MIR, Part } from '../game/combat';
 import { worth, znaJmeno } from '../game/people';
 import { hodiny, slunce, obloha, POCASI } from '../game/nebe';
 import { smiVic } from './vchod';
+import { jeDum } from '../world/domy';
 import { delat } from '../game/venku';
 import { AUT } from '../data/auta';
 import { radkyKraje, venkuVydrzi } from '../game/pravidla';
@@ -582,6 +583,11 @@ const vyroba = (k: Stavba, t: Tip): T => {
   }
   return { h: d.cs, p: cap(d.h) + '.', r, d: RADY_STROJ[k] || (d.recs && !umi.length ? 'V tomhle kraji nemá co dělat.' : '') };
 };
+/** Od koho se cizí vchod přebírá. */
+const drziHo = (G: Tip['G'], b: number, s: number) => {
+  const B = G.city.blds[b];
+  return B && !jeDum(B) && G.occ(b, s, (B.top?.[s] ?? B.floors) - 1, 1) === 'domovnik' ? ' Klíče má domovník v nejvyšším patře.' : '';
+};
 /** Co klik opravdu udělá. Když se k tomu jde, pravé tlačítko tam doběhne. */
 const klik = (co: string, beh = true) => `Klik: ${co}.` + (beh ? ' Pravé tlačítko: poběžíš.' : '');
 const znacka: Say = (e, t) => {
@@ -601,7 +607,17 @@ const znacka: Say = (e, t) => {
           ['životy', u.hp < u.max ? `${Math.max(1, Math.ceil(u.hp))} / ${u.max}` : u.max],
           ['rána', `${Math.round(u.foe!.dmg[0] * u.k)}–${Math.round(u.foe!.dmg[1] * u.k)}`]
         ],
-        d: !u.vis ? '' : soused ? 'Klik: pozdravit.' : smiVic(t.ui, u) ? 'Klik: vybereš si, co dál.' : 'Klik: začít boj, první tah máš ty.'
+        d: !u.vis
+          ? ''
+          : soused
+            ? u.foe!.id === 'domovnik'
+              ? 'Drží klíče od vchodu. Klik: domluvit se, pohrozit, nebo zaútočit.'
+              : u.greet === 2
+                ? 'Klik: vybereš si, co dál.'
+                : 'Klik: pozdravit.'
+            : smiVic(t.ui, u)
+              ? 'Klik: vybereš si, co dál.'
+              : 'Klik: začít boj, první tah máš ty.'
       };
     }
     const q = u?.side === 'druh' ? u.crew : undefined;
@@ -645,7 +661,11 @@ const znacka: Say = (e, t) => {
     if (m.ic === 'home') return { h: 'Domů', p: 'Po schodech až do tvého bytu.', r: proc(t, b + '/' + s + '/'), d: klik('jít až domů') };
     return {
       h: m.l || 'Vchod',
-      p: h?.mine ? 'Vchod je tvůj.' : h ? (h.klid < 30 ? 'Dům je proti tobě, čekají tě.' : 'Tady už jsi byl.') : 'Tady jsi ještě nebyl.',
+      p: h?.mine
+        ? 'Vchod je tvůj.'
+        : h
+          ? (h.klid < 30 ? 'Dům je proti tobě, čekají tě.' : 'Tady už jsi byl.') + drziHo(G, b, s)
+          : 'Tady jsi ještě nebyl.',
       r: [
         ...proc(t, b + '/' + s + '/'),
         ...((h && !h.mine

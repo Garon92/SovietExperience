@@ -14,6 +14,7 @@ import type { Entry } from '../world/estate';
 import { S, um, dnes } from '../core/state';
 import { FOES } from '../data/rules';
 import * as umim from '../game/umim';
+import { domluv, jeDomovnik, pohroz, sanceDomluva, sanceHrozba, uzNechce } from '../game/domovnik';
 import { porazka, dal } from '../game/porazka';
 import { audio } from '../audio/audio';
 import { el, ic, pct, dni } from './kit';
@@ -191,6 +192,56 @@ export function nadPop(U: Ui, u: Unit) {
     else if (o === 'boj') napadni(G, u);
     else if (o === 'omracit') umim.omrac(G, u);
     else umim.okrad(G, u);
+  });
+}
+/** Klidný soused: poprvé se jen pozdraví, kdo se už zdravil nebo drží dům, u toho klik otevře výběr. */
+export function soused(U: Ui, u: Unit) {
+  const G = U.G;
+  if (G.mode !== 'volno' || G.lock) return;
+  const D = jeDomovnik(u);
+  if (!D && u.greet !== 2) return G.greet(u);
+  const L: Volba[] = [
+    u.greet === 2
+      ? { id: 'pozdrav', cs: 'Prohodit slovo', ic: 'talk', t: 'Jen tak, na schodech.' }
+      : { id: 'pozdrav', cs: 'Pozdravit', ic: 'talk', t: 'Dům se uklidní a líp se s ním domluvíš.' }
+  ];
+  if (D) {
+    const d = sanceDomluva(G, u),
+      h = sanceHrozba(G, u);
+    L.push(
+      {
+        id: 'domluvit',
+        cs: 'Domluvit se',
+        ic: 'keys',
+        t: 'Vyjde to: dá ti klíče a vchod je tvůj. Nevyjde: zkusíš to zítra.',
+        ...d,
+        no: uzNechce(G, u) ? 'dneska už odmítl' : ''
+      },
+      { id: 'pohrozit', cs: 'Pohrozit', ic: 'fist', t: 'Vyjde to: vchod je tvůj. Nevyjde: začne se prát a má první ránu.', ...h }
+    );
+  }
+  L.push({ id: 'boj', cs: 'Zaútočit', ic: 'swords', t: 'Začínáš první.' + (D ? ' Když vyhraješ, vchod je tvůj.' : ' Dům si to zapamatuje.') });
+  const za = umim.zezadu(G, u) ? ' Stojíš mu za zády.' : '';
+  if (umim.smiOmracit(G, u)) L.push({ id: 'omracit', cs: 'Omráčit', ic: 'sleep', t: 'Potichu, bez boje.' + za, p: umim.sanceOmracit(G, u) });
+  if (umim.smiOkrast(G, u)) L.push({ id: 'okrast', cs: 'Sáhnout do kapsy', ic: 'hand', t: 'Peníze a jedna věc.', p: umim.sanceOkrast(G, u) });
+  const e = U.popAt(
+    [u.px, u.y + 1.9, u.pz],
+    `<h3>${ic(D ? 'keys' : 'people')}${u.name || FOES[u.foe!.id].cs}</h3><div class="op">${L.map(volba).join('')}</div>`,
+    'nad'
+  );
+  e.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const b = (ev.target as HTMLElement).closest('[data-o]') as HTMLButtonElement,
+      o = b?.dataset.o;
+    if (!o || b.disabled || G.lock || G.mode !== 'volno') return;
+    U.close();
+    if (u.st === 'mrtvy' || u.side !== 'zly') return;
+    if (o === 'pozdrav') G.greet(u);
+    else if (o === 'domluvit') domluv(G, u);
+    else if (o === 'pohrozit') pohroz(G, u);
+    else if (o === 'omracit') umim.omrac(G, u);
+    else if (o === 'okrast') umim.okrad(G, u);
+    else napadni(G, u);
   });
 }
 /** Prohra: co se stalo, o co jsi přišel, a jestli je z čeho vybírat, tak co dál. */

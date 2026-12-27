@@ -905,8 +905,9 @@ export class Hra extends Dvur {
         },
         {
           id: 'domovnik',
-          cs: 'Poraz domovníka nahoře',
-          ic: 'skull',
+          cs: 'Převezmi vchod od domovníka',
+          ic: 'keys',
+          h: 'bydlí nahoře: domluv se, pohroz, nebo bojuj',
           n: 1,
           have: () => nej(x => Object.values(x.houses).filter(h => h.mine).length),
           xp: 120

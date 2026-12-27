@@ -160,12 +160,18 @@ export function zvenku(G: Hra, jdi: () => void) {
 /** Pustí se do soupeře. Kdo je moc daleko, k tomu napřed doběhne, i když se hýbe. */
 export function napadni(G: Hra, u: Unit) {
   if (G.mode !== 'volno' || G.lock) return;
-  const dost = () => G.naDosah(u),
+  const klidny = u.a.look.kind === 'najemnik' && !u.angry && u.foe?.id !== 'domovnik',
+    boj = () => {
+      G.fight(true, u);
+      // kdo se vrhne na klidného souseda, toho si dům zapamatuje
+      if (klidny && G.mode === 'boj') G.calm(-20, 'Napadení souseda', 'fist');
+    },
+    dost = () => G.naDosah(u),
     // až těsně k němu: místo jen „poblíž“ může být za zdí ve vedlejším pokoji
     bez = () => ((x = u.x), (z = u.z), G.act([u.x, u.z], true, () => {}, true));
   let x = 0,
     z = 0;
-  if (dost()) return G.fight(true, u);
+  if (dost()) return boj();
   if (!bez()) return;
   const konec = () => {
       clearInterval(t);
@@ -175,7 +181,7 @@ export function napadni(G: Hra, u: Unit) {
     t = setInterval(() => {
       if (G.mode !== 'volno' || u.st === 'mrtvy' || u.side !== 'zly' || !G.units.includes(u)) return konec();
       if (G.lock) return;
-      if (dost()) return (konec(), G.fight(true, u));
+      if (dost()) return (konec(), boj());
       if ((!G.me.path.length || Math.hypot(u.x - x, u.z - z) > 2) && !bez()) konec();
     }, 120);
   setTimeout(() => {

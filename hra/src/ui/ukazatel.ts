@@ -299,9 +299,11 @@ export class Ukazatel {
         d: pl
           ? coZeTmy(this.ui, u, smiOmracit(G, u))
           : u.a.look.kind === 'najemnik' && !u.angry
-            ? u.greet === 2
-              ? 'Klik: prohodit slovo.'
-              : 'Klik: pozdravit.'
+            ? f.id === 'domovnik'
+              ? 'Drží klíče od vchodu. Klik: domluvit se, pohrozit, nebo zaútočit.'
+              : u.greet === 2
+                ? 'Klik: vybereš si, co dál.'
+                : 'Klik: pozdravit.'
             : 'Klik: začít boj.'
       };
     }

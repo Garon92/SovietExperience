@@ -234,10 +234,10 @@ function karta(ui: Ui, G: Hra, k: string, doma: boolean): string {
     byt
       ? plno
         ? h!.byt
-          ? `místo pro ${mn(h!.byt * NA_BYT, 'člověka', 'lidi', 'lidí')}${h!.mine || jeDum(B) ? '' : '. Zbytek domu drží domovník'}`
+          ? `místo pro ${mn(h!.byt * NA_BYT, 'člověka', 'lidi', 'lidí')}${h!.mine || jeDum(B) ? '' : '. Zbytek domu drží domovník nahoře'}`
           : h!.mine || jeDum(B)
             ? 'volný byt tu není'
-            : 'byty tu drží domovník'
+            : 'byty tu drží domovník nahoře'
         : 'ještě se tu bydlet nedá'
       : 'dává: ' + (coDa(B.kind) || 'nic')
   }${

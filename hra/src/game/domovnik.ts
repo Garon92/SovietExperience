@@ -1,0 +1,89 @@
+// Klidný domovník: jak od něj dostat vchod bez boje. Po dobrém, nebo hrozbou.
+import type { Game } from './game';
+import type { Unit } from './units';
+import { S, add, mk, mod, clamp, dayN, stat, maxHp } from '../core/state';
+import { R } from '../core/rng';
+import { hod } from '../core/stesti';
+import { cvic } from './vyvoj';
+import { dojemStrach } from './dojem';
+import { audio } from '../audio/audio';
+type Hra = Game & { capture(b: number, s: number): void };
+type Sance = { p: number; z: [string, number][] };
+export const jeDomovnik = (u: Unit) => u.foe?.id === 'domovnik';
+/** Den, kdy o vchodu odmítl mluvit. */
+const zn = (u: Unit) => 'dv:' + u.id;
+export const uzNechce = (G: Game, u: Unit) => G.c.met[zn(u)] === dayN();
+const sance = (zaklad: number, L: [string, number][]): Sance => {
+  const z = L.map(([a, b]) => [a, Math.round(b)] as [string, number]).filter(q => q[1]);
+  return { p: Math.round(clamp(zaklad + z.reduce((a, q) => a + q[1], 0), 5, 95)), z };
+};
+/** Po dobrém: rozhoduje řeč a jak se v tom domě hráč chová. */
+export const sanceDomluva = (G: Game, u: Unit): Sance => {
+  const h = G.house(G.floor!.b.id, G.floor!.sec);
+  return sance(24, [
+    ['řeč', mod('talk') * 0.6],
+    ['klid v domě', (h.klid - 60) * 0.5],
+    ['pozdrav', u.greet === 2 ? 8 : 0]
+  ]);
+};
+/** Hrozba: rozhoduje, kdo je silnější, kolik lidí za hráčem stojí a jak vypadá. */
+export const sanceHrozba = (G: Game, u: Unit): Sance =>
+  sance(26, [
+    ['síla', clamp((maxHp() / u.max - 1) * 45, -24, 30)],
+    ['tvoji lidé', Math.min(24, G.druzi.length * 9)],
+    ['jak vypadáš', dojemStrach()],
+    ['řeč', mod('talk') * 0.2]
+  ]);
+/** Pustil dům: nechá klíče, odejde a vchod patří hráči. */
+function pustil(G: Hra, u: Unit, t: string) {
+  const F = G.floor!,
+    b = F.b.id,
+    s = F.sec,
+    kde = S.city;
+  G.ui.float(u.head, t, '#ffe2b0', true);
+  audio.sfx('loot');
+  add(S.inv, mk('klice', 2));
+  G.c.dead[u.id] = 1;
+  stat('vchodRec');
+  G.xp(Math.round(u.foe!.xp * 0.8));
+  G.zmizi(u);
+  setTimeout(() => S.city === kde && G.capture(b, s), 1500);
+}
+/** Dojde až k němu a pak teprve mluví. */
+function uNej(G: Game, u: Unit, f: () => void) {
+  G.act([[u.x, u.z]], true, () => {
+    if (G.mode !== 'volno' || u.st === 'mrtvy' || u.side !== 'zly' || u.angry || !G.floor) return;
+    u.path = [];
+    G.me.face(u.x, u.z);
+    u.face(G.me.x, G.me.z);
+    if (u.greet !== 2) u.greet = 2;
+    G.me.play('talk');
+    setTimeout(() => G.mode === 'volno' && G.me.play('idle'), 900);
+    f();
+  });
+}
+export function domluv(G: Hra, u: Unit) {
+  uNej(G, u, () => {
+    cvic('rec', 40, 'domovnik');
+    if (hod(sanceDomluva(G, u).p, 'domluva').ok)
+      return pustil(G, u, R.pick(['Už mě ty schody nebaví. Tady máš klíče.', 'Ať se tu aspoň svítí. Klíče jsou tvoje.']));
+    G.c.met[zn(u)] = dayN();
+    G.ui.float(u.head, R.pick(['Dneska ne.', 'Klíče nedám. Dneska ne.']), '#a9d2ff', true);
+    G.save();
+  });
+}
+export function pohroz(G: Hra, u: Unit) {
+  uNej(G, u, () => {
+    G.ui.float(G.me.head, R.pick(['Klíče. Hned.', 'Ten dům je teď můj.']), '#ffb09a');
+    if (hod(sanceHrozba(G, u).p, 'hrozba').ok) {
+      cvic('rec', 30, 'hrozba');
+      return void setTimeout(
+        () => G.mode === 'volno' && u.side === 'zly' && pustil(G, u, R.pick(['Dobře, dobře. Už jdu.', 'Neblázni. Tady je máš.'])),
+        700
+      );
+    }
+    u.angry = true;
+    G.ui.float(u.head, R.pick(['Z mého domu? Ty?', 'Tak to zkus.']), '#ff6a4a', true);
+    setTimeout(() => G.mode === 'volno' && u.st !== 'mrtvy' && G.fight(false, u), 700);
+  });
+}
