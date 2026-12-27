@@ -522,7 +522,7 @@ export function sablonaJde(
   for (const m of s.m) {
     if (!umiStavet(m.k)) return { vadi: 'Chybí výzkum: ' + STAVBY[m.k as Stavba]!.cs, bez };
     const w = Y.why(m.k as Stavba, x + m.x, z + m.z, m.r, undefined, pryc);
-    if (w.startsWith('Musí stát') || w.startsWith('Tady není') || w.startsWith('Pod sněhem')) bez++;
+    if (w.startsWith('Musí stát') || w.startsWith('Tady není') || w.startsWith('Tady sníh')) bez++;
     else if (w || Y.cells({ ...m, x: x + m.x, z: z + m.z }).some(([a, b]) => Y.at.has(b * 1000 + a))) vadi ||= w || 'Tady už něco stojí';
   }
   for (const b of s.b) {

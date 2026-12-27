@@ -21,7 +21,7 @@ import {
   Lozisko,
   VYKRESY
 } from '../data/vyroba';
-import { DIR, key, umiStavet } from '../game/yard';
+import { DIR, key, slovyRoste, umiStavet } from '../game/yard';
 import * as tov from '../game/tovarna';
 import { cil, davek, hotovoD, maVyz, otevreny } from '../game/vyzkum';
 import { brzdy } from '../game/planovac';
@@ -917,7 +917,12 @@ export class Stavby {
       poor = !this.G.can(cenaStroje(s)),
       dos = JE_PAS(k) ? null : dosahy(this.Y, s, x + w / 2, z + d / 2);
     this.G.yv.showDosah(dos ? dos.L : null);
-    this.dos = dos?.t || '';
+    this.dos =
+      s === 'pole'
+        ? `tady dá: ${this.Y.umim(STAVBY.pole!.recs!)
+            .map(q => it(q.out).cs.toLowerCase())
+            .join(', ')} · ${slovyRoste(this.Y.c.kraj)}`
+        : dos?.t || '';
     this.G.yv.showGhost(s, x, z, JE_PAS(k) && !y ? this.smerPasu(x, z) : this.r, !y && !poor);
     this.hint(y || (poor ? this.malo(cenaStroje(s)) : ''), this.uklidi(this.vCeste(this.Y.cells({ k: s, x, z, r: this.r }))));
   }

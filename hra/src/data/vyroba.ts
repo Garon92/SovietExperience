@@ -232,18 +232,20 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
   rozhlas: D('veda', 'Rozhlas', 'rozhlas', 'ocel:12 spoj:6 civka:6 kabel:4', 80, 'budovatelské písně zrychlí stroje kolem', { kw: 40, v: 'rozhlas' }),
   // ——— jídlo ———
   tavic: D('jidlo', 'Tavič sněhu', 'water', 'ocel:3 cihly:4', 90, 'uhlí a sníh mění na vodu', { kour: 1, recs: [R('uhli', 'voda', 2, 7)] }),
-  sklenik: D('jidlo', 'Skleník', 'plant', 'ocel:4 prkna:6 zarovka', 60, 'z vody brambory i v zimě', {
+  sklenik: D('jidlo', 'Skleník', 'plant', 'ocel:4 prkna:6 zarovka', 60, 'zelenina po celý rok, i v zimě', {
     kw: 10,
     recs: [
       R('voda', 'brambory', 2, 11),
       R('voda', 'cibule', 4, 11),
+      // jinde než na jihu a na západě řepa na poli neroste, a bez ní by nebyl cukr
+      R('voda', 'repa', 3, 12),
       R('voda', 'bylinky', 2, 13),
       R('voda sul', 'okurky', 3, 14),
       R('voda:2', 'caj', 2, 12, { v: 'k_kavkaz', z: c('sazenice') }),
       R('voda:3', 'vino', 1, 24, { v: 'k_kavkaz', z: c('sazenice') })
     ]
   }),
-  pole: D('jidlo', 'Pole', 'obili', 'srot:6 prkna:6', 60, 'roste na něm, co dá kraj. Pod sněhem nic', {
+  pole: D('jidlo', 'Pole', 'obili', 'srot:6 prkna:6', 60, 'roste na něm, co dá kraj. V zimě nic', {
     solid: false,
     v: 'pole',
     recs: [

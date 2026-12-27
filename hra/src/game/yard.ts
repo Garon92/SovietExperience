@@ -45,6 +45,7 @@ import {
 import { KRAJOVA } from '../data/krajove';
 import { STROJE, StrojKind } from '../world/stroje';
 import { naKolejich } from '../world/trat-mesta';
+import { sezona } from '../world/sezona';
 import type { Estate } from '../world/estate';
 import type { P2 } from '../world/level';
 import { barvy, cil, pridejDavky, silaN } from './vyzkum';
@@ -81,6 +82,13 @@ export const umiStavet = (k: string) => {
 };
 /** Klíč receptu: pořadí se výzkumem mění, tohle ne. */
 export const rid = (r: Rec) => r.out + '<' + (r.in[0]?.[0] || '');
+/** Ve kterých obdobích v kraji něco roste: 1 jaro, 2 léto, 3 podzim. Stejně to pozná i stroj sám. */
+export const kdyRoste = (kraj?: string) => [1, 2, 3].filter(o => sezona(kraj || 'sever', o).rost > 0);
+/** „jen v létě“, „od jara do podzimu“. */
+export const slovyRoste = (kraj?: string) => {
+  const L = kdyRoste(kraj);
+  return L.length > 2 ? 'od jara do podzimu' : L.length > 1 ? 'od léta do podzimu' : 'jen v létě';
+};
 /** Uzly sítě: sloupy a všechno, co proud dává. */
 const zdroj = (k: string) => (STAVBY[k as Stavba]?.kw || 0) < 0;
 const uzel = (k: string) => k === 'sloup' || zdroj(k);
@@ -385,7 +393,7 @@ export class Yard {
     }
     if (k === 'rypadlo' && !this.heapBy(cs)) return 'Musí stát hned u haldy';
     if (k === 'vodni' && !this.uVody(cs)) return this.E.voda?.length ? 'Musí stát hned u vody' : 'Tady není řeka';
-    if (k === 'pole' && ['jakut', 'sever'].includes(this.c.kraj || '')) return 'Pod sněhem nic neroste';
+    if (k === 'pole' && !kdyRoste(this.c.kraj).length) return 'Tady sníh neroztaje ani v létě';
     return this.pevna(k) ? this.zavre(cs, [w, d]) : '';
   }
   // ——— průchod: stroji se nesmí obestavět vchod ani hráč ———

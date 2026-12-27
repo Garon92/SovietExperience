@@ -20,7 +20,9 @@ import {
   KONTEJNER,
   NAPLNO,
   LAZEN,
-  jdeNaplno
+  jdeNaplno,
+  PORADI,
+  type Rec
 } from '../data/vyroba';
 import { POR } from '../data/poruchy';
 import { ITEMS, ORDER } from '../data/items';
@@ -30,7 +32,7 @@ import { KRAJ } from '../data/kraje';
 import { dosahy } from '../game/dosah';
 import * as tov from '../game/tovarna';
 import { barvy, cil, davek, hotovoD, maVyz, silaN } from '../game/vyzkum';
-import { skl, jdeRidit } from '../game/yard';
+import { kdyRoste, skl, jdeRidit, slovyRoste, umiStavet } from '../game/yard';
 import { SIGNALY } from '../game/rizeni';
 import { htmlKdy, klikRizeni, slovyR, type Rozklik } from './rizeni';
 import { prehledOkno } from './prehled';
@@ -80,6 +82,21 @@ const krajova = (Y: Ui['G']['yard'], i: string): string => {
   if (!k || has(S.store, i) || Y.heaps.some(h => STAVBY.rypadlo.recs!.some(r => r.h === h.k && r.out === i) && Y.inZone(h.x + 1, h.z + 1))) return '';
   return k === cityS().kraj ? ', koupíš na trhu' : `. Je jen ${KRAJ[k].v}`;
 };
+/** Surovina, kterou na dvoře nikdo nedělá a doma není: který stroj ji umí, nebo že tady nevzniká. */
+const kdoUmi = (Y: Ui['G']['yard'], i: string): string => {
+  if (has(S.store, i) || Y.y.m.some(m => m.hp > 0 && [Y.rec(m)?.out, Y.rec(m)?.b?.[0]].includes(i))) return '';
+  const dela = (R: Rec[] = []) => R.some(r => !r.h && (r.out === i || r.b?.[0] === i)),
+    L = PORADI.filter(k => dela(STAVBY[k]!.recs));
+  if (!L.length) return '';
+  const kraj = Y.c.kraj || '',
+    tady = L.filter(k => dela(STAVBY[k]!.recs!.filter(r => !r.kr || r.kr.includes(kraj))) && (k !== 'pole' || kdyRoste(kraj).length)),
+    hned = tady.filter(k => umiStavet(k) && dela(Y.umim(STAVBY[k]!.recs!))),
+    slovy = (L: Stavba[]) =>
+      L.slice(0, 2)
+        .map(k => STAVBY[k]!.cs.toLowerCase())
+        .join(' nebo ');
+  return hned.length ? `. Umí to ${slovy(hned)}` : tady.length ? `. Po výzkumu to umí ${slovy(tady)}` : '. Tady nevzniká, kup nebo dovez';
+};
 export function stavStroje(ui: Ui, m: Mach): [string, 'ok' | 'no'] {
   const Y = ui.G.yard,
     r0 = Y.rt.get(m)!,
@@ -105,7 +122,8 @@ function stojiProc(ui: Ui, m: Mach, r: RtS, q: ReturnType<Ui['G']['yard']['rec']
   if (m.po) return [POR[m.po].cs + (tov.samaSeSpravi(m) ? ', zítra pojede' : ''), 'no'];
   if (r.st === 'vypnuto') return [(m.k === 'akumulator' ? 'Drží zásobu. Čeká: ' : 'Čeká: ') + (m.kdy ? slovyR(m.kdy) : ''), 'ok'];
   if (r.vyh && m.k !== 'sklad') return [`Na pásu je moc: ${it(r.vyh[0]).cs.toLowerCase()} se vyhazuje, sklad je plný`, 'no'];
-  if (r.st === 'zima') return [m.k === 'tavic' ? 'Není sníh, co tavit' : Y.env.obd ? 'Pod sněhem nic neroste' : 'V zimě nic neroste', 'no'];
+  if (r.st === 'zima')
+    return [m.k === 'tavic' ? 'Není sníh, co tavit' : `${Y.env.obd ? 'Pod sněhem' : 'V zimě'} nic neroste. Poroste ${slovyRoste(Y.c.kraj)}`, 'no'];
   if (r.st === 'jede' && m.k !== 'sklad') return [JEDE[m.k] || 'Jede', 'ok'];
   if (r.st === 'ceka' && m.k === 'kulomet') return [nabojiDo(ui, m) ? 'Prázdný. Nabij ho' : 'Prázdný. Sežeň nebo vyrob náboje', 'no'];
   if (m.k === 'pochoden') return ['Čeká na přebytek', 'ok'];
@@ -117,7 +135,9 @@ function stojiProc(ui: Ui, m: Mach, r: RtS, q: ReturnType<Ui['G']['yard']['rec']
     // hned po načtení ještě stroj nic nezkusil: chybí mu první věc z receptu
     const i = r.miss || q?.in?.[0]?.[0] || '';
     return [
-      'Chybí ' + (ITEMS[i]?.cs || 'materiál').toLowerCase() + (krajova(Y, i) || (Y.linked(m) || m.k === 'opravna' ? '' : '. Doveď sem pás')),
+      'Chybí ' +
+        (ITEMS[i]?.cs || 'materiál').toLowerCase() +
+        (krajova(Y, i) || kdoUmi(Y, i) || (Y.linked(m) || m.k === 'opravna' ? '' : '. Doveď sem pás')),
       'no'
     ];
   }
