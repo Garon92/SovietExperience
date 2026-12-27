@@ -94,7 +94,7 @@ export async function sefUvod(G: Hra) {
       u.dispose();
     }
     G.units = G.units.filter(u => u.side !== 'zly' || !/:(d|s\d)/.test(u.id));
-    setTimeout(() => G.capture(F.b.id, F.sec), 700);
+    G.capture(F.b.id, F.sec);
   }
   G.save();
   void S;

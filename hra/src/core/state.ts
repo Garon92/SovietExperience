@@ -273,6 +273,8 @@ export interface City {
   /** o čem už hráč ví, že se to do skladu nevejde */ plno?: string[];
   /** co dvůr přidá do skladu za minutu, když tu hráč není; tokV = dávek výzkumu */ tok?: Record<string, number>;
   tokV?: number;
+  /** ve kterém období se to měřilo; bez čísla se přeměří */ tokO?: number;
+  /** převzaté vchody, kde ještě hráč neřekl, co tam bude platit: klíč a co u toho kdo řekl */ prav?: [string, string][];
   /** čísla města 0 až 100 */ cis?: Record<Cislo, number>;
   /** co má hráč ve městě, když je jinde */ sklad?: St[];
   /** co krajové stroje dávají městu: čím se topí domům, co se nalévá, stožár vysílá */ krs?: { t?: string; c?: 'caj' | 'vino' | 'bylinky'; s?: 1 };
@@ -899,6 +901,19 @@ export const setS = (s: Save) => {
   zavesVlak(s);
   hook.nacteno();
 };
+/** Spočítá něco na kopii hry. Se skutečnou se nestane nic, ať se v ní děje cokoliv. */
+export function naKopii<T>(f: (s: Save) => T): T {
+  const p = S;
+  S = structuredClone(p);
+  kopie = true;
+  try {
+    return f(S);
+  } finally {
+    S = p;
+    kopie = false;
+  }
+}
+/** Právě se jen počítá na kopii: nic se nehlásí hráči. */ export let kopie = false;
 /** Verze uložené hry. Čtyřka má jiná města, starší hry se do ní nevejdou: zůstanou, kde jsou, a nikdo na ně nesáhne. */
 const VER = 4,
   KEY = 'sovietexperience.v4',

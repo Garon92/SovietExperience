@@ -489,6 +489,7 @@ export class Game {
     this.base0 = null;
     this.solids();
     this.vozySem();
+    setTimeout(() => (this as any).dedictvi?.(), 1500);
     this.e.scene.add(this.ring, this.mark, this.prints);
     this.prints.count = 0;
   }

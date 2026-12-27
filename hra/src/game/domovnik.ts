@@ -11,7 +11,7 @@ import { fk, hk } from './klice';
 import { jeSidlo } from './sefove';
 import { jeDum, jmenoPatra, obytny } from '../world/domy';
 import { audio } from '../audio/audio';
-type Hra = Game & { capture(b: number, s: number, rec?: string): void };
+type Hra = Game & { capture(b: number, s: number, rec?: string, za?: number): void };
 type Sance = { p: number; z: [string, number][] };
 /** Byt domovníka, od kterého se vchod přebírá; '' = nikdo takový tam není. Pán kraje se neprozrazuje. */
 export function bytDomovnika(G: Game, b: number, s: number): string {
@@ -47,24 +47,25 @@ export const sanceHrozba = (G: Game, u: Unit): Sance =>
     ['jak vypadáš', dojemStrach()],
     ['řeč', mod('talk') * 0.2]
   ]);
-/** Pustil dům: nechá klíče, odejde a vchod patří hráči. */
-function pustil(G: Hra, u: Unit, t: string) {
+/** Pustil dům: klíče i vchod patří hráči hned, ať se hra zavře kdykoliv. Řeč, odchod a volba pravidla jsou až potom. */
+function pustil(G: Hra, u: Unit, t: string, za = 0) {
   const F = G.floor!,
-    b = F.b.id,
-    s = F.sec,
-    kde = S.city;
-  G.ui.float(u.head, t, '#a9d2ff');
-  audio.sfx('loot');
+    rekni = () => {
+      if (!G.units.includes(u)) return;
+      G.ui.float(u.head, t, '#a9d2ff');
+      audio.sfx('loot');
+      G.zmizi(u);
+    };
   add(S.inv, mk('klice', 2));
   stat('vchodRec');
   G.xp(Math.round(u.foe!.xp * 0.8));
-  G.zmizi(u);
-  // nejdřív to dořekne a odejde, pak se ukáže okno a v něm ta věta zůstane
-  setTimeout(() => {
-    if (S.city !== kde) return;
-    G.c.dead[u.id] = 1;
-    G.capture(b, s, t);
-  }, 2600);
+  G.c.dead[u.id] = 1;
+  // než dořekne, už to není soupeř
+  u.side = 'npc';
+  u.st = 'klid';
+  G.capture(F.b.id, F.sec, t, za + 2600);
+  if (za) setTimeout(rekni, za);
+  else rekni();
 }
 /** Dojde až k němu a pak teprve mluví. */
 function uNej(G: Game, u: Unit, f: () => void) {
@@ -73,10 +74,11 @@ function uNej(G: Game, u: Unit, f: () => void) {
     u.path = [];
     G.me.face(u.x, u.z);
     u.face(G.me.x, G.me.z);
-    if (u.greet !== 2) u.greet = 2;
     G.me.play('talk');
     setTimeout(() => G.mode === 'volno' && G.me.play('idle'), 900);
     f();
+    // až teď se znají: šance platí ta, kterou hráč viděl před kliknutím
+    if (u.greet !== 2) u.greet = 2;
   });
 }
 export function domluv(G: Hra, u: Unit) {
@@ -94,16 +96,7 @@ export function pohroz(G: Hra, u: Unit) {
     G.ui.float(G.me.head, R.pick(['Klíče. Hned.', 'Ten dům je teď můj.']), '#ffb09a');
     if (hod(sanceHrozba(G, u).p, 'hrozba').ok) {
       cvic('rec', 30, 'hrozba');
-      return void setTimeout(
-        // okno otevřené mezitím nesmí klíče připravit
-        () =>
-          G.floor &&
-          G.units.includes(u) &&
-          u.side === 'zly' &&
-          u.st !== 'mrtvy' &&
-          pustil(G, u, R.pick(['Dobře, dobře. Už jdu.', 'Neblázni. Tady je máš.'])),
-        1500
-      );
+      return pustil(G, u, R.pick(['Dobře, dobře. Už jdu.', 'Neblázni. Tady je máš.']), 1500);
     }
     u.angry = true;
     G.ui.float(u.head, R.pick(['Z mého domu? Ty?', 'Tak to zkus.']), '#ff6a4a', true);

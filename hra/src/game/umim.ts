@@ -379,8 +379,8 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
     audio.sfx('trade');
     cvic('obc', 90, 'vchod');
     const [b, sec] = [F.b.id, F.sec];
+    (G as any).capture(b, sec);
     void G.fade(() => {
-      (G as any).capture(b, sec);
       G.enterFloor(b, sec, 0, 'vchod');
       G.pass(60);
     }, 420);

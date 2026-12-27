@@ -1,9 +1,10 @@
 // Jak dlouho a čím by to hráči trvalo nejrychleji: počítá to stejný plán cesty jako mapa, ať rádio slibuje totéž co ona.
-import { S, dayN } from '../core/state';
+import { S, dayN, maJm, tihne, um } from '../core/state';
 import { AUT } from '../data/auta';
-import { autaTu, poRuce } from './obchod';
+import { autaTu, kapacita, naplneno, poRuce, smena } from './obchod';
 import { cim, jeSpoj, planCesty } from './doprava';
-import { trate } from './koleje';
+import { jizdne, trate } from './koleje';
+import { cestaV } from './vliv';
 
 export interface Kudy {
   den: number;
@@ -12,8 +13,10 @@ export interface Kudy {
 }
 /** Čím vším se dá jezdit. */
 const PALIVA = [...new Set(Object.values(AUT).flatMap(a => (a.pali ? [a.pali[0]] : [])))];
+/** Odhad a k němu cena jízdenky a jestli na ni tehdy bylo: peníze se mění pořád, ale vadí to jen přes tuhle mez. */
+type Zapis = Kudy & { j?: [number, boolean] };
 let klic = '',
-  M = new Map<string, Kudy>();
+  M = new Map<string, Zapis>();
 /** Na čem odhad stojí. Když se nic z toho nezmění, platí ten starý. */
 export const klicCest = () =>
   [
@@ -26,11 +29,23 @@ export const klicCest = () =>
     // co je v nádržích a na skladě: po dotankování musí rádio i mapa říkat totéž
     ...PALIVA.map(i => Math.floor(poRuce(i))),
     S.parta.length,
-    S.rub > 400 ? 1 : 0,
+    // co z cesty pěšky dělá jinou cestu: výbava, náklad a co hráč umí
+    poRuce('lyze') > 0 ? 'l' : '',
+    poRuce('kompas') > 0 ? 'k' : '',
+    S.eq.nohy?.i || '',
+    tihne().toFixed(3),
+    ['rizTeren', 'rizSnih', 'rizVlak', 'rizLet'].map(i => +um(i)).join(''),
+    maJm('sever') ? 's' : '',
+    cestaV(),
+    smena() ? 1 : 0,
+    // vánice zavírá silnice
+    S.van && S.t >= S.van.od && S.t < S.van.do ? S.van.kr : '',
+    // vlak chce lidi i z města
+    (S.cities[S.city]?.crew.length || 0) + (S.cities[S.city]?.lidi || 0),
     S.vlak ? 1 : 0,
     ...autaTu().map(
       a =>
-        `${a.id}${a.t}${Math.round(a.st / 8)}${a.up.length}${a.trasa ? 't' : ''}${a.vag?.length || 0}${a.lok?.length || 0}${a.nad ? Math.round(a.nad * 10) : ''}`
+        `${a.id}${a.t}${a.st < 8 ? 'x' : a.st < 40 ? 'p' : 'j'}${a.up.join()}${naplneno(a.nak) > kapacita(a) + 0.01 ? 'n' : ''}${naplneno(a.nak) > 4 ? 4 : ''}${a.trasa ? 't' : ''}${a.vag?.length || 0}${a.lok?.length || 0}${a.nad ? Math.round(a.nad * 10) : ''}`
     )
   ].join('/');
 /** Zapomene spočítané cesty; jen pro měření rychlosti. */
@@ -44,18 +59,23 @@ export function kudyTam(m: string): Kudy {
     M = new Map();
   }
   let o = M.get(m);
-  if (o) return o;
+  if (o && (!o.j || S.rub >= o.j[0] === o.j[1])) return o;
+  o = undefined;
   if (m === S.city) return { den: 0, t: '' };
   const G = { c: S.cities[S.city] } as any;
+  let j: Zapis['j'];
   for (const a of cim(m)) {
     const c = planCesty(G, m, a);
+    if (jeSpoj(a)) j = [jizdne(c.km), S.rub >= jizdne(c.km)];
     if (c.ne) continue;
     const malo = !!c.pal && c.pal[2] < c.pal[1];
     // kdo nemá čím topit, zatím nejede, ale palivo se sežene spíš než jiné auto
     if (!o || c.den + (malo ? 0.5 : 0) < o.den + (o.malo ? 0.5 : 0))
       o = { den: c.den, t: a ? (jeSpoj(a) ? 'spoj' : a.t) : '', ...(malo ? { malo } : {}) };
   }
-  M.set(m, (o ||= { den: planCesty(G, m, null).den, t: '' }));
+  o ||= { den: planCesty(G, m, null).den, t: '' };
+  if (j) o.j = j;
+  M.set(m, o);
   return o;
 }
 export const dnyTam = (m: string) => kudyTam(m).den;

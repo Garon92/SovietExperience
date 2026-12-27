@@ -105,6 +105,7 @@ import { FOTOCSS, fotiSe, fotky, fotorezim, smiFotit } from './ui/foto';
 import { VLAKCSS, vagony } from './ui/vlak';
 import { ZASTCSS, oslava, uvolnit, zastavkaOkno } from './ui/zastavka';
 import { VANCSS, vanOkno, preckej } from './ui/vanice';
+import { udelejVchod } from './game/umim';
 import * as VAN from './game/vanice';
 import * as SLI from './game/slidy';
 import { SLIDY } from './data/slidy';
@@ -345,6 +346,7 @@ ui.G = G;
     pridej,
     slidyD: SLIDY,
     vanOkno,
+    udelejVchod,
     preckej,
     uvolnit,
     oslava,

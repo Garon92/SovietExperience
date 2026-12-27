@@ -3,7 +3,7 @@ import { ITEMS } from '../data/items';
 import { KRAJ } from '../data/kraje';
 import { LOZ_CS, PORADI, STAVBY, type Lozisko, type Rec, type Stavba } from '../data/vyroba';
 import { S, cityS } from '../core/state';
-import { umiStavet } from '../game/yard';
+import { umiStavet, znamRecept } from '../game/yard';
 const male = (i: string) => ITEMS[i].cs.toLowerCase(),
   zCeho = (r: Rec) => (r.h ? LOZ_CS[r.h as Lozisko].toLowerCase() : r.in.map(([i, n]) => male(i) + (n > 1 ? ' ' + n : '')).join(', '));
 const TEZI: Stavba[] = ['rypadlo', 'vrt', 'hlubina'];
@@ -15,7 +15,7 @@ export function radkyVyroby(i: string): [string, string][] {
     const R = (STAVBY[k]!.recs || []).filter(r => (r.out === i || r.b?.[0] === i) && (!r.v?.startsWith('k_') || S.vyz.includes(r.v)));
     if (!R.length || (STAVBY[k]!.v?.startsWith('k_') && !umiStavet(k))) continue;
     const tady = R.filter(r => !r.kr || r.kr.includes(kraj)),
-      hned = umiStavet(k) ? tady.filter(r => !r.v || S.vyz.includes(r.v)) : [],
+      hned = umiStavet(k) ? tady.filter(znamRecept) : [],
       vyber = hned.length ? hned : tady.length ? tady : R,
       kde = [...new Set(R.flatMap(r => r.kr || []))];
     L.push({

@@ -2,12 +2,15 @@
 import { tempoLidi } from './obyvatele';
 import type { Hra } from './base';
 import type { City } from '../core/state';
-import { S, add, mk, has, it, spend, stat } from '../core/state';
+import { S, add, mk, has, it, naKopii, obdobi, spend, stat, temp, vitr } from '../core/state';
 import { R } from '../core/rng';
-import { KONTEJNER } from '../data/vyroba';
+import { KONTEJNER, STAVBY } from '../data/vyroba';
+import { sezona } from '../world/sezona';
 import { ITEMS } from '../data/items';
 import { pridejDavky, cil } from './vyzkum';
-import { maDomov, domov } from './svet';
+import { maDomov, domov, postav } from './svet';
+import { cisloObd } from './obdobi';
+import { Yard, kybl } from './yard';
 import { zapisDruhy } from './vynosy';
 import { denOsad, doTydne, prodejPrebytek } from './osady';
 /** Kolik minut práce dvora se vejde do dne, kdy na něj nikdo nedohlíží. */
@@ -29,6 +32,13 @@ export const volnoV = (m: string, i: string) => {
     L = skladV(m);
   return c && L ? Math.max(0, Math.floor((Math.min(kapDvora(c), c.lim?.[i] ?? Infinity) + 60) * kus(i) - has(L, i))) : 0;
 };
+/** Co běží jen někdy v roce: pole, sníh na vodu a kolo na řece. */
+const ROK = new Set(['pole', 'kombajn', 'tavic', 'vodni']);
+const vTok = (c: City, q: { s: Record<string, number>; v: number }) => {
+  c.tok = {};
+  for (const [i, n] of Object.entries(q.s)) if (ITEMS[i] && Math.abs(n) > 0.02) c.tok[i] = Math.round(n * 100) / 100;
+  c.tokV = Math.round(q.v * 100) / 100 || undefined;
+};
 /** Hráč odchází z města: zapíše se, co dvůr za minutu dá a vezme. */
 export function zapisTok(G: Hra) {
   const c = G.c,
@@ -37,14 +47,60 @@ export function zapisTok(G: Hra) {
   if (!Y?.live()) {
     delete c.tok;
     delete c.tokV;
+    delete c.tokO;
     return;
   }
   const q = Y.zaMin(900);
   // chvilka na dvoře nic neříká, platí starší údaj
   if (q.t < 40 && c.tok) return;
-  c.tok = {};
-  for (const [i, n] of Object.entries(q.s)) if (ITEMS[i] && Math.abs(n) > 0.02) c.tok[i] = Math.round(n * 100) / 100;
-  c.tokV = Math.round(q.v * 100) / 100 || undefined;
+  vTok(c, q);
+  // v první den období je v měření ještě kus toho minulého
+  if (cisloObd(S.t - 1440) === cisloObd()) c.tokO = cisloObd();
+  else delete c.tokO;
+}
+/** Jak rychle dvůr jede v tomhle období: chvíli se nechá běžet na kopii hry, podle stejných pravidel, jako když u něj hráč stojí. */
+function zkusDvur(G: Hra, id: string, dosly: string[]) {
+  return naKopii(s => {
+    const c = s.cities[id];
+    if (id !== s.city) {
+      s.store = c.sklad || [];
+      s.city = id;
+    }
+    s.store = s.store.filter(x => !dosly.includes(x.i));
+    const E = postav(c),
+      Y = new Yard(c, E),
+      o = obdobi(),
+      z = sezona(c.kraj || 'sever', o);
+    let v = 0;
+    for (let h = 0; h < 24; h++) v += vitr(s.t + h * 60) / 24;
+    Y.env = { vitr: v, T: temp(), led: !!E.led, snih: z.snih > 0.04, obd: o, spi: !z.rost };
+    const k = Object.create(G, { c: { value: c }, yard: { value: Y } }).yspeed?.() ?? 1;
+    // napřed se vyprázdní, co zbylo na pásech z minula
+    Y.run(70, k);
+    Y.kyb.length = 0;
+    Y.kyb.push(kybl());
+    Y.run(130, k);
+    return Y.zaMin(900);
+  });
+}
+/** Změnilo se období: pole zamrzla nebo ožila, sníh slezl, řeka stojí. Dvůr, který na tom závisí, se přeměří. */
+function srovnejObdobi(G: Hra, id: string) {
+  const c = S.cities[id],
+    o = cisloObd();
+  if (c.tokO === o) return;
+  c.tokO = o;
+  const M = c.yard!.m.filter(m => ROK.has(m.k) && m.hp > 0);
+  if (!M.length) return;
+  // co dávalo jen pole nebo sníh, to bez nich dojde: pak se počítá, jako by to už došlo, a zbytek dvora jede dál
+  const jejich = new Set(M.flatMap(m => (m.k === 'vodni' ? [] : m.k === 'tavic' ? ['voda'] : (STAVBY.pole!.recs || []).map(r => r.out)))),
+    dosly: string[] = [];
+  for (let n = 0; n < 3; n++) {
+    vTok(c, zkusDvur(G, id, dosly));
+    const L = skladV(id)!,
+      dal = Object.entries(c.tok!).filter(([i, t]) => t < 0 && jejich.has(i) && !dosly.includes(i) && has(L, i) / kus(i) < -t * denK(c) * 3);
+    if (!dal.length) break;
+    dosly.push(...dal.map(q => q[0]));
+  }
 }
 /** Jeden den dvorů, u kterých hráč není. cesta = hráč je na cestě, počítá se i město, kam jede. */
 export function denDvoru(G: Hra, N: string[], cesta = false) {
@@ -52,6 +108,7 @@ export function denDvoru(G: Hra, N: string[], cesta = false) {
   let n = 0;
   for (const [id, c] of Object.entries(S.cities)) {
     if ((id === S.city && !cesta) || !c.tok || !c.yard?.m.length) continue;
+    srovnejObdobi(G, id);
     const L = skladV(id)!,
       k = denK(c);
     // co dvůr bral ze skladu, tam musí být
@@ -88,5 +145,4 @@ export function denDvoru(G: Hra, N: string[], cesta = false) {
     );
   if (n) stat('dvoruDni', n);
   denOsad(N);
-  void G;
 }

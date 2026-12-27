@@ -1,6 +1,7 @@
 // Rádio slibuje stejnou cestu jako mapa: pěšky, autem, drezínou i vlakem, po rozbité i opravené trati.
 import { velikost, zapomen } from '../../src/game/mesto';
-import { S, setS, newSave } from '../../src/core/state';
+import { S, setS, newSave, add, mk, take, kg, maxKg } from '../../src/core/state';
+import { ITEMS } from '../../src/data/items';
 import { POV } from '../../src/data/postava';
 import { CITIES } from '../../src/data/cities';
 import { cimTam, dnyTam, kudyTam, zapomenCesty } from '../../src/game/kudytam';
@@ -137,6 +138,55 @@ for (const [n, a, t] of [
     `${JSON.stringify(V)}, ${ms.toFixed(0)} ms, Charkov ${dnyTam('charkov').toFixed(1)} dne ${cimTam(kudyTam('charkov'))[1]}`
   );
   ok(`${n}: rychle`, ms < limit, casy.length > 1 ? casy.map(Math.round).join(', ') + ' ms z ' + Math.round(limit) : '');
+}
+// po každé změně, na které cesta závisí, musí odhad sedět hned, bez mazání paměti
+{
+  const auto = [A('uaz')],
+    dolu = (i: string) =>
+      take(
+        S.inv,
+        S.inv.find(s => s.i === i)!
+      ),
+    lod = Math.floor((maxKg() * 1.4 - kg()) / ITEMS.srot.kg);
+  const zmena = (o: string, f: () => void, mesta = ['charkov', 'moskva', 'gorkij']) => {
+    zapomenCesty();
+    mesta.forEach(m => kudyTam(m));
+    f();
+    const po = mesta.map(m => ({ ...kudyTam(m) }));
+    zapomenCesty();
+    const jina = mesta.filter((m, i) => {
+      const k = kudyTam(m);
+      return k.t !== po[i].t || !!k.malo !== !!po[i].malo || Math.abs(k.den - po[i].den) > 0.001;
+    });
+    ok('změna: ' + o, !jina.length, jina.join(', '));
+  };
+  hra([], TR);
+  const cena = cim('charkov').map(x => planCesty({ c: S.cities[S.city] } as any, 'charkov', x)).find(p => p.jizdne)!.jizdne!; // prettier-ignore
+  S.rub = cena;
+  zmena('na jízdenku chybí rubl', () => (S.rub -= 1));
+  zmena('na jízdenku zase je', () => (S.rub += 1));
+  hra([]);
+  S.t = 3 * 1440 + 600;
+  for (const i of ['kompas', 'lyze']) {
+    zmena('přibyl ' + i, () => add(S.inv, mk(i, 1)));
+    zmena('ubyl ' + i, () => dolu(i));
+  }
+  zmena('přetížený batoh', () => add(S.inv, mk('srot', lod)));
+  zmena('odlehčený batoh', () => (S.inv = S.inv.filter(s => s.i !== 'srot')));
+  zmena('umí jít mimo cesty', () => S.umi.push('rizTeren'));
+  zmena('umí jít sněhem', () => S.umi.push('rizSnih'));
+  zmena('začala vánice', () => (S.van = { od: S.t - 10, do: S.t + 2000, kr: 'stred', dal: 1e9, b: [] } as any));
+  zmena('vánice skončila', () => (S.van = undefined));
+  hra(auto);
+  for (const [a, b] of [[39, 40], [7, 8], [32, 80], [80, 5]]) { auto[0].st = a; zmena(`auto ${a} → ${b} %`, () => (auto[0].st = b)); } // prettier-ignore
+  auto[0].st = 80;
+  zmena('naložené auto', () => auto[0].nak.push(mk('srot', 4000)));
+  zmena('vyložené auto', () => (auto[0].nak = []));
+  zmena('bez paliva', () => (S.store = []));
+  zmena('natankováno', () => add(S.store, mk('kanystr', 100)));
+  hra([A('parni')], TR);
+  zmena('město bez lidí', () => (S.cities.tula.lidi = 0));
+  zmena('lidi zpátky', () => (S.cities.tula.lidi = 4));
 }
 void kmM;
 if (zle) process.exitCode = 1;

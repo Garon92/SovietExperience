@@ -2612,9 +2612,8 @@ export class Fight {
       const f = vyhra && G.poVyhre;
       G.poVyhre = null;
       if (f) setTimeout(f, 1100);
-      const w = (this as any).won,
-        kde = S.city;
-      if (w) setTimeout(() => S.city === kde && (G as any).capture(w[0], w[1]), 900);
+      const w = (this as any).won;
+      if (w) (G as any).capture(w[0], w[1], '', f ? 2400 : 1100);
       G.save();
     }
   }

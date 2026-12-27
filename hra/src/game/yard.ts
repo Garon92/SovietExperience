@@ -80,8 +80,15 @@ export const umiStavet = (k: string) => {
   const v = STAVBY[k as Stavba]?.v;
   return !v || S.vyz.includes(v);
 };
-/** Klíč receptu: pořadí se výzkumem mění, tohle ne. */
-export const rid = (r: Rec) => r.out + '<' + (r.in[0]?.[0] || '');
+/** Klíč receptu: pořadí se výzkumem mění, tohle ne. Drží všechny vstupy, jinak by se dvě cesty k oceli spletly. */
+export const rid = (r: Rec) => r.out + '<' + r.in.map(q => q[0]).join('<');
+/** Recept podle klíče. Starší klíč zná jen první vstup: když mu jich odpovídá víc, rozhodne uložené pořadí. */
+export function podleKlice(L: Rec[], co: string, n: number): Rec | undefined {
+  const stary = (r?: Rec) => !!r && r.out + '<' + (r.in[0]?.[0] || '') === co;
+  return L.find(r => rid(r) === co) || (stary(L[n]) ? L[n] : L.find(stary));
+}
+/** Stačí na recept výzkum? Stejně to vidí stroj i nápověda. */
+export const znamRecept = (r: Rec) => (!r.v || S.vyz.includes(r.v)) && (!TEZKE.includes(r.out) || S.vyz.includes('tezke'));
 /** Ve kterých obdobích v kraji něco roste: 1 jaro, 2 léto, 3 podzim. Stejně to pozná i stroj sám. */
 export const kdyRoste = (kraj?: string) => [1, 2, 3].filter(o => sezona(kraj || 'sever', o).rost > 0);
 /** „jen v létě“, „od jara do podzimu“. */
@@ -174,7 +181,7 @@ const PRUMER = 30;
 /** Bez receptů, ale taky jen podávají: výdej, výhybka, překladiště. Ostatní bez receptů (sloup, sklad, věž) mění stav doopravdy. */
 const TECE = new Set<string>(['vydej', 'vyhybka', 'prekladiste']);
 const HNED = new Set<Stav>(['rozbity', 'porucha', 'vypnuto', 'vyber', 'zima']);
-const kybl = (): Kybl => ({ t: 0, m: {}, u: {}, s: {}, v: 0, kw: 0, kn: 0, d: 0 });
+export const kybl = (): Kybl => ({ t: 0, m: {}, u: {}, s: {}, v: 0, kw: 0, kn: 0, d: 0 });
 /** Co si stroj pamatuje jen za běhu. */
 /** Kolik kusů jedné věci se vejde do bedny u stroje. */
 export const BEDNA = 20;
@@ -334,9 +341,7 @@ export class Yard {
   }
   /** Recepty, které jdou v tomhle kraji a na které stačí výzkum. */
   umim(L: Rec[]): Rec[] {
-    return L.filter(
-      r => (!r.kr || r.kr.includes(this.c.kraj || '')) && (!r.v || S.vyz.includes(r.v)) && (!TEZKE.includes(r.out) || S.vyz.includes('tezke'))
-    );
+    return L.filter(r => (!r.kr || r.kr.includes(this.c.kraj || '')) && znamRecept(r));
   }
   /** Stojí kolo u vody? */
   uVody(cs: P2[]) {
@@ -348,7 +353,7 @@ export class Yard {
       v = S.vyz.length;
     if (r && r.Rn === m.rec && r.Rv === v) return r.R;
     const L = this.recs(m);
-    let x = m.co && (!r || r.Rn === m.rec) ? L.find(q => rid(q) === m.co) : undefined;
+    let x = m.co && (!r || r.Rn < 0 || r.Rn === m.rec) ? podleKlice(L, m.co, m.rec) : undefined;
     x ||= L[m.rec];
     if (x) {
       m.rec = L.indexOf(x);
@@ -2250,7 +2255,7 @@ export class Yard {
   // ——— haly ———
   halaRec(h: Hala): Rec | undefined {
     const L = this.umim(this.def(h.k)?.recs || []);
-    let x = h.co ? L.find(q => rid(q) === h.co) : undefined;
+    let x = h.co ? podleKlice(L, h.co, h.rec) : undefined;
     x ||= L[h.rec];
     if (x) {
       h.rec = L.indexOf(x);

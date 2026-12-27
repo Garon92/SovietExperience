@@ -1,5 +1,5 @@
 // Výzkum: ústavy polykají výkresy. Tady se počítá, na čem se dělá, kolik zbývá a co je ve frontě. Bez oken a bez hry.
-import { S, um } from '../core/state';
+import { S, kopie, um } from '../core/state';
 import { BARVY, UZEL, Uzel } from '../data/vyroba';
 import { vyzkumV } from './vliv';
 export const maVyz = (id: string) => S.vyz.includes(id);
@@ -96,7 +96,7 @@ export function dokonci(u: Uzel) {
 /** Ústav dokončil n dávek. */
 export function pridejDavky(n: number) {
   const u = cil();
-  if (!u || n <= 0) return;
+  if (!u || n <= 0 || kopie) return;
   const P = (S.vyzP ||= {});
   P[u.id] = (P[u.id] || 0) + n;
   if (P[u.id] >= davek(u) - 1e-6) dokonci(u);

@@ -145,10 +145,9 @@ export class Hra extends Dvur {
     if (id.startsWith('sef_')) sefPadl(this, id.slice(4));
     if (f && (id === 'domovnik' || /^(spr|sef)_/.test(id))) {
       const b = f.b.id,
-        s = f.sec,
-        kde = S.city;
+        s = f.sec;
       if (F) (F as any).won = [b, s];
-      else setTimeout(() => S.city === kde && this.capture(b, s), 900);
+      else this.capture(b, s);
     }
     if (u.raid && this.rd) this.rd.dead++;
     if (F?.foes.includes(u)) {
@@ -1347,8 +1346,8 @@ export class Hra extends Dvur {
     this.save();
     return true;
   }
-  /** Vchod patří hráči. `rec` = co u toho domovník řekl, zůstane v okně k přečtení. */
-  capture(b: number, sec: number, rec = '') {
+  /** Vchod patří hráči, a to hned. `rec` = co u toho domovník řekl, zůstane v okně k přečtení; `za` = kdy nejdřív se okno ukáže. */
+  capture(b: number, sec: number, rec = '', za = 1100) {
     const h = this.house(b, sec);
     if (h.mine) return;
     h.mine = true;
@@ -1363,14 +1362,48 @@ export class Hra extends Dvur {
     this.vyridUkoly();
     splnenoMoc(this, 'dum', hk(b, sec));
     const B = this.city.blds[b];
-    this.ui.captured(hk(b, sec), false, rec);
+    (this.c.prav ||= []).push([hk(b, sec), rec]);
+    this.nabidniPravidla(za);
     if (coDa(B.kind)) this.ui.toast(`${jmenoDomu(B)}: ${coDa(B.kind)}`, ikonaDomu(B), 1);
     this.checkGoals();
     this.save();
   }
+  private pravT: any = 0;
+  /** Co bude ve vchodě platit, se hra zeptá, až má hráč klid: nepřebije jiné okno a otázka přežije i zavření hry. */
+  nabidniPravidla(za = 1100) {
+    clearTimeout(this.pravT);
+    const c = this.c;
+    if (!c.prav?.length) return void delete c.prav;
+    this.pravT = setTimeout(() => {
+      if (this.c !== c || this.mode === 'konec') return;
+      const q = c.prav?.[0];
+      if (!q) return;
+      if (!c.houses[q[0]]?.mine || c.houses[q[0]].my) {
+        c.prav!.shift();
+        return this.nabidniPravidla(0);
+      }
+      if (this.ui.cur || this.lock || this.mode !== 'volno' || this.rd || this.ui.st.on || this.ui.zar?.on) return this.nabidniPravidla(500);
+      this.ui.captured(q[0], false, q[1]);
+    }, za);
+  }
+  /** Domovník je pryč, a vchod přitom nikomu nepatří: hráč omdlel hned po něm, nebo hru zavřel v půlce. Vchod je jeho. */
+  dedictvi() {
+    if (this.mode === 'konec') return;
+    for (const k in this.c.dead) {
+      if (!k.endsWith(':d')) continue;
+      const [b, s] = k.split('/').map(Number),
+        B = this.city.blds[b];
+      if (B && obytny(B) && !this.c.houses[hk(b, s)]?.mine) this.capture(b, s);
+    }
+    this.nabidniPravidla(2500);
+  }
   myRule(k: string, id: string) {
     // okno mohlo počkat přes prohru a hráč už stojí v jiném městě
     if (this.c.houses[k]) this.c.houses[k].my = id;
+    if (this.c.prav) {
+      this.c.prav = this.c.prav.filter(q => q[0] !== k);
+      this.nabidniPravidla(900);
+    }
     this.save();
     this.ui.hud();
   }

@@ -124,7 +124,7 @@ export function volbyMoci(G: Hra, v: V): Vol[] {
             hl: 1,
             fce: () => {
               slib(G, v, 'dum', co);
-              setTimeout(() => G.capture(b.id, 0), 500);
+              G.capture(b.id, 0);
             }
           }),
           p: 48,

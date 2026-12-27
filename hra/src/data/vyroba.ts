@@ -231,7 +231,7 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
   }),
   rozhlas: D('veda', 'Rozhlas', 'rozhlas', 'ocel:12 spoj:6 civka:6 kabel:4', 80, 'budovatelské písně zrychlí stroje kolem', { kw: 40, v: 'rozhlas' }),
   // ——— jídlo ———
-  tavic: D('jidlo', 'Tavič sněhu', 'water', 'ocel:3 cihly:4', 90, 'uhlí a sníh mění na vodu. V létě stojí', {
+  tavic: D('jidlo', 'Tavič sněhu', 'water', 'ocel:3 cihly:4', 90, 'uhlí a sníh mění na vodu. Bez sněhu stojí', {
     kour: 1,
     recs: [R('uhli', 'voda', 2, 7)]
   }),

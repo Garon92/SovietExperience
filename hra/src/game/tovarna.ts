@@ -26,7 +26,7 @@ import {
   NAPLNO
 } from '../data/vyroba';
 import { POR, PORUCHY, PorKon } from '../data/poruchy';
-import { PORUCHY_SAMY, umiStavet, ZABRANY, key, rid } from './yard';
+import { PORUCHY_SAMY, umiStavet, ZABRANY, key, podleKlice, rid } from './yard';
 import { opisR } from './rizeni';
 import { R } from '../core/rng';
 import { poruchyV, cenaStroje } from './vliv';
@@ -574,7 +574,7 @@ export function sablonaJde(
 }
 /** Stejný výrobek v tomhle kraji; když tu nejde, první recept, který jde. */
 export const receptTady = (R: Rec[], m: { rec: number; co?: string }) => {
-  const i = m.co ? R.findIndex(r => rid(r) === m.co) : -1,
+  const i = m.co ? R.indexOf(podleKlice(R, m.co, m.rec)!) : -1,
     j = i >= 0 || !m.co ? i : R.findIndex(r => (r.out || r.in[0]?.[0]) === m.co!.split('<')[0] || (r.in[0]?.[0] || '') === m.co!.split('<')[1]);
   return j >= 0 ? j : Math.max(0, Math.min(m.co ? 0 : m.rec, R.length - 1));
 };

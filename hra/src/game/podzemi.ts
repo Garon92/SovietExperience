@@ -119,16 +119,18 @@ interface Dole {
 let D: Dole | null = null;
 export const dole = () => D;
 const CERPA = 16;
-/** Volné místo u důležité věci v podzemí. */
+/** Volné místo u důležité věci v podzemí. Napřed ve stejné místnosti: dlaždice za zdí může být za vodou. */
 export function mistoU(F: Floor, k: string): P2 | null {
   const b = F.body?.[k];
   if (!b) return null;
-  const L: P2[] = [];
+  const L: P2[] = [],
+    tam = F.room(Math.floor(b[0]), Math.floor(b[1])),
+    dal = (p: P2) => Math.hypot(p[0] + 0.5 - b[0], p[1] + 0.5 - b[1]) + (F.room(...p) === tam ? 0 : 99);
   for (let x = -2; x <= 2; x++)
     for (let z = -2; z <= 2; z++)
       if (F.lvl.in(Math.floor(b[0]) + x, Math.floor(b[1]) + z) && F.lvl.free(Math.floor(b[0]) + x, Math.floor(b[1]) + z))
         L.push([Math.floor(b[0]) + x, Math.floor(b[1]) + z]);
-  return L.sort((p, q) => Math.hypot(p[0] + 0.5 - b[0], p[1] + 0.5 - b[1]) - Math.hypot(q[0] + 0.5 - b[0], q[1] + 0.5 - b[1]))[0] || null;
+  return L.sort((p, q) => dal(p) - dal(q))[0] || null;
 }
 export function pryc() {
   const q = D;
