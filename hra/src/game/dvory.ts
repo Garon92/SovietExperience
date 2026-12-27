@@ -95,7 +95,13 @@ function srovnejObdobi(G: Hra, id: string) {
   const jejich = new Set(M.flatMap(m => (m.k === 'vodni' ? [] : m.k === 'tavic' ? ['voda'] : (STAVBY.pole!.recs || []).map(r => r.out)))),
     dosly: string[] = [];
   for (let n = 0; n < 3; n++) {
-    vTok(c, zkusDvur(G, id, dosly));
+    try {
+      vTok(c, zkusDvur(G, id, dosly));
+    } catch (e) {
+      // cesta se kvůli tomu nesmí zastavit, dvůr pojede dál podle starého údaje
+      console.error('CHYBA přeměření dvora', id, e);
+      return;
+    }
     const L = skladV(id)!,
       dal = Object.entries(c.tok!).filter(([i, t]) => t < 0 && jejich.has(i) && !dosly.includes(i) && has(L, i) / kus(i) < -t * denK(c) * 3);
     if (!dal.length) break;
