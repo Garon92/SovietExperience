@@ -27,6 +27,7 @@ let zle = 0,
 const over = (ok: unknown, t: string) => (n++, ok || (++zle < 25 && console.log('CHYBA ' + t)));
 
 const G: any = {
+  domaci: () => [],
   get c() {
     return cityS();
   },
