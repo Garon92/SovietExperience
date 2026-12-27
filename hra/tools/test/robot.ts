@@ -17,6 +17,7 @@ import { PERKS } from '../../src/data/rules';
 import { RECEPTY } from '../../src/data/kraft';
 import * as VYV from '../../src/game/vyvoj';
 import * as OB from '../../src/game/obchod';
+import { RADKY } from '../../src/ui/trh';
 import * as DI from '../../src/game/dilna';
 import * as HR from '../../src/game/hrnec';
 import * as CE from '../../src/game/cestuj';
@@ -1182,13 +1183,14 @@ async function trh() {
   // koupit, co chybí
   for (const [i, n] of DOKUP) {
     const x = n - has(S.inv, i);
-    if (x > 0 && OB.cenaKoupe(i, x) < S.rub * 0.35) {
+    // kupuje jen to, co na tržišti opravdu leží
+    if (x > 0 && RADKY.some(z => z.i === i) && OB.cenaKoupe(i, x) < S.rub * 0.35) {
       const m = OB.koupit(G, i, x, 'batoh');
       if (m) uz('koupit:' + i, m);
     }
   }
   for (const [i, n] of Object.entries(chybi())) {
-    if (!ITEMS[i].zb && r.ch(0.5)) continue;
+    if (!RADKY.some(z => z.i === i)) continue;
     const m = Math.min(n, OB.naSklade(i));
     if (m > 0 && OB.cenaKoupe(i, m) < S.rub * 0.4) {
       const x = OB.koupit(G, i, m, 'sklad');
@@ -1198,7 +1200,7 @@ async function trh() {
   if (OB.znamPult()) {
     const P = OB.podPultem();
     for (const x of P.L) {
-      const c = OB.cenaPult(x.s || (x as any));
+      const c = x.c;
       if (c && c < S.rub * 0.5 && r.ch(0.3)) {
         const v = OB.koupPult(G, x, 'batoh');
         ud('pod pultem ' + v);
@@ -1207,7 +1209,9 @@ async function trh() {
     }
   }
   // zakázky
-  for (const z of OB.nabidky()) if (r.ch(styl === 'kupec' ? 0.6 : 0.2) && OB.mojeZak().length < 2) (OB.vezmiZak(G, z, 'sklad'), ud('zakázek vzato'));
+  // slíbí jen to, co má po ruce: zakázku naslepo by nesplnil a jen platil pokuty
+  for (const z of OB.nabidky())
+    if (OB.poRuce(z.i) >= z.n && r.ch(styl === 'kupec' ? 0.6 : 0.2) && OB.mojeZak().length < 2) (OB.vezmiZak(G, z, 'sklad'), ud('zakázek vzato'));
   for (const z of [...OB.mojeZak()]) if (OB.predejZak(G, z)) (ud('zakázek splněno'), nove('obchodní zakázka'));
   oblec();
   G.ui.hud();

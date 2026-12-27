@@ -12,7 +12,7 @@ import { maDomov, domov, postav } from './svet';
 import { cisloObd } from './obdobi';
 import { Yard, kybl } from './yard';
 import { zapisDruhy } from './vynosy';
-import { denOsad, doTydne, prodejPrebytek } from './osady';
+import { denOsad, doTydne } from './osady';
 /** Kolik minut práce dvora se vejde do dne, kdy na něj nikdo nedohlíží. */
 export const MIN_DEN = 14.4;
 /** Kolik minut práce udělá dvůr v cizím městě za den; lidé u strojů pomáhají i bez tebe. */
@@ -151,8 +151,11 @@ function jakJede(G: Hra, id: string, doslo: Set<string>, plno: Set<string>): Tok
   }
   return q;
 }
+/** Co se do skladů nevejde, to správci prodají. Prvních pár rublů denně dají snadno, s hromadou stejných věcí už jdou skoro zadarmo. */
+export const PREBYTEK = { dil: 0.3, prvni: 40, dal: 0.25 };
+export const zaPrebytek = (x: number) => Math.min(x, PREBYTEK.prvni) + PREBYTEK.dal * Math.max(0, x - PREBYTEK.prvni);
 /** Jeden den jednoho dvora: jede, dokud něco nedojde nebo není po strop, a pak jede dál to, čemu to nevadí. `dal` = přibylo do skladu. */
-function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void) {
+function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void, pryc: (i: string, n: number) => void) {
   const c = S.cities[id],
     L = skladV(id)!,
     ma = (i: string) => has(L, i) / kus(i),
@@ -185,7 +188,7 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void) {
       const l = limV(c, i),
         m = Math.max(0, Math.min(x, Math.floor(l == null ? volnoV(id, i) / kus(i) : l - ma(i))));
       // co se nevejde, prodá se; rozbitý sklad nikdo nenechá přetéct. Nad vlastní strop se nevyrábí
-      if (x > m && l == null) prodejPrebytek(i, x - m);
+      if (x > m && l == null) pryc(i, x - m);
       if (!m) continue;
       add(L, mk(i, m));
       c.yard!.made['>' + i] = (c.yard!.made['>' + i] || 0) + m;
@@ -206,12 +209,24 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void) {
 /** Jeden den dvorů, u kterých hráč není. cesta = hráč je na cestě, počítá se i město, kam jede. */
 export function denDvoru(G: Hra, N: string[], cesta = false) {
   const sum = new Map<string, number>();
-  let n = 0;
+  let n = 0,
+    preb = 0;
   mereno = 0;
   for (const [id, c] of Object.entries(S.cities)) {
     if ((id === S.city && !cesta) || !c.tok || !c.yard?.m.length) continue;
     n++;
-    denJednoho(G, id, (i, m) => (id === domov() ? sum.set(i, (sum.get(i) || 0) + m) : doTydne(i, m)));
+    denJednoho(
+      G,
+      id,
+      (i, m) => (id === domov() ? sum.set(i, (sum.get(i) || 0) + m) : doTydne(i, m)),
+      (i, m) => (preb += it(i).val * kus(i) * PREBYTEK.dil * m)
+    );
+  }
+  // všechny dvory dohromady: čím víc se toho prodává najednou, tím míň za to
+  if (preb > 0) {
+    const r = Math.round(zaPrebytek(preb) * 10) / 10;
+    S.rub = Math.round((S.rub + r) * 10) / 10;
+    if (r >= 1) N.push(`Přebytky ze dvorů: +${Math.round(r)} ₽`);
   }
   if (sum.size)
     N.push(

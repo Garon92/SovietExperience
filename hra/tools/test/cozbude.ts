@@ -1,0 +1,323 @@
+// Peníze a kořist: co hráč vzal zpátky, to se nestalo; co jen viděl na pultu, to nenašel; z jednoho chlapa není
+// dvakrát totéž; a kde se má najít to nejlepší.
+import '../../src/game/obdobi';
+import { Game } from '../../src/game/game';
+import { POV } from '../../src/data/postava';
+import { semeno } from '../../src/data/mista';
+import { MESTO } from '../../src/data/cities';
+import { ITEMS } from '../../src/data/items';
+import { JMENA } from '../../src/data/pojmenovane';
+import { FOES } from '../../src/data/rules';
+import { KRAJ } from '../../src/data/kraje';
+import { velikost, zapomen } from '../../src/game/mesto';
+import { S, setS, newSave, cityS, mk, has, srovnej, dayN, type St } from '../../src/core/state';
+import * as O from '../../src/game/obchod';
+import { pojmenovana, ziskana } from '../../src/game/nalezy';
+import { korist } from '../../src/game/combat';
+import { denDvoru, zaPrebytek, zapisTok } from '../../src/game/dvory';
+import { odjinud } from '../../src/game/dalsikraj';
+import { makeEstate } from '../../src/world/estate';
+import { Yard } from '../../src/game/yard';
+import { srovnej as srovnejDen } from '../../src/game/noviny';
+let zle = 0,
+  n = 0;
+const over = (ok: unknown, t: string) => (n++, ok || (++zle < 25 && console.log('CHYBA ' + t)));
+const G: any = {
+  get c() {
+    return cityS();
+  },
+  ui: { toast() {}, hud() {} },
+  power: () => 1,
+  haldyU: () => []
+};
+for (const k of ['xp', 'save', 'checkGoals']) G[k] = () => {};
+const mesto = (id: string, seed: number, prvni?: boolean): any =>
+  Game.fresh(id, seed, 1, KRAJ[MESTO[id].kraj].biome, { kraj: MESTO[id].kraj, vel: velikost(MESTO[id]), ...(prvni ? { prvni } : {}) } as any);
+zapomen.nove = (id: string, seed: number, danger: number, m: any) =>
+  Game.fresh(id, seed, danger, KRAJ[m.kraj].biome, { kraj: m.kraj, vel: velikost(m) } as any);
+function nova(id: string, seed = 777) {
+  setS(null as any);
+  semeno(seed);
+  const c = mesto(id, seed, true);
+  newSave({ cls: 'hornik', name: 'Z', zena: false, tvar: {}, rod: MESTO[id].kraj, str: [], a: { ...POV.hornik.a } } as any, seed, id, c);
+  S.uvod = undefined as any;
+  S.inv = [];
+  return cityS();
+}
+const otisk = () => {
+  const x = O.svaz();
+  return JSON.stringify([
+    Array.from(x.s, v => Math.round(v * 1e4)),
+    Array.from(x.m, v => Math.round(v * 1e6)),
+    Math.round(S.rub * 10),
+    Math.round((cityS().ucet || 0) * 10),
+    Math.round((cityS().kasa || 0) * 10),
+    S.stats.prodano || 0,
+    Math.round((S.dov.obc || 0) * 100),
+    S.cv.trh?.[1] || 0,
+    S.inv.map(s => [s.i, s.n]).sort(),
+    S.store.map(s => [s.i, s.n]).sort()
+  ]);
+};
+
+// ——— vzít zpátky ———
+for (const id of ['vorkuta', 'inta', 'saratov', 'nachodka'].filter(i => MESTO[i]))
+  for (const [i, kusu] of [
+    ['srot', 80],
+    ['ocel', 12],
+    ['uhli', 40],
+    ['hodinky', 2],
+    ['drevo', 1],
+    ['kanystr', 3]
+  ] as [string, number][])
+    for (const naraz of [true, false]) {
+      nova(id);
+      S.rub = 50;
+      S.store = [mk(i, 1)];
+      S.store[0].n = kusu + 5;
+      (cityS() as any).own = ['x'];
+      // první prodej jen zahřeje počítadla, ať se porovnává běžný stav
+      O.prodat(G, S.store[0], 1, 'sklad');
+      const pred = otisk(),
+        s = S.store.find(q => q.i === i)!;
+      let P: O.Prodano | null = null;
+      for (let k = 0; k < (naraz ? 1 : 4); k++) {
+        const m = naraz ? kusu : Math.min(1 + k, s.n - 1);
+        if (m < 1) continue;
+        const p: O.Prodano = { s: { ...s, n: m }, c: 0, kam: 'sklad' };
+        p.c = O.prodat(G, s, m, 'sklad', p);
+        if (P) O.slejProdej(P, p);
+        else P = p;
+      }
+      over(P && P.c > 0 && otisk() !== pred, `${id} ${i}: prodej nic nezměnil`);
+      over(O.vratProdej(G, P!), `${id} ${i}: nešlo vzít zpátky`);
+      over(otisk() === pred, `${id} ${i} ${naraz ? 'naráz' : 'po kusech'}: po vrácení není všechno jako před prodejem`);
+    }
+{
+  // co hráč mezitím koupil, to městu dál chybí
+  nova('vorkuta');
+  S.rub = 5000;
+  S.store = [{ i: 'srot', n: 90 }];
+  (cityS() as any).own = ['x'];
+  const x = O.svaz(),
+    s0 = [...x.s],
+    p: O.Prodano = { s: { i: 'srot', n: 80 }, c: 0, kam: 'sklad' };
+  p.c = O.prodat(G, S.store[0], 80, 'sklad', p);
+  const s1 = [...x.s],
+    k = O.koupit(G, 'ocel', 3, 'batoh'),
+    s2 = [...x.s];
+  O.vratProdej(G, p);
+  over(k > 0 && x.s.every((v, j) => Math.abs(v - (s0[j] + s2[j] - s1[j])) < 1e-3), 'nákup mezi prodejem a vrácením se ztratil');
+}
+
+// ——— pojmenované věci ———
+const VSE = JMENA.filter(j => !j.sef).map(j => j.id),
+  naslo = () => VSE.filter(i => S.stats['jm:' + i]),
+  naPultech = () => Object.values(S.cities).flatMap(c => [...(c.pult?.L || []), ...(c.regal?.L || [])].flatMap(x => x.s.jm || []));
+{
+  nova('vorkuta', 5);
+  S.dov.obc = 100;
+  S.pov['f:koop'] = 100;
+  S.pov['f:armada'] = 100;
+  let videl = 0;
+  for (let d = 0; d < 400; d++) {
+    S.t = d * 1440 + 600;
+    O.podPultem();
+    O.regal();
+    const P = naPultech();
+    videl += P.length ? 1 : 0;
+    over(new Set(P).size === P.length, 'dva obchodníci mají tutéž věc');
+  }
+  over(videl > 20 && !naslo().length && !S.stats.jmenovane, `prohlížení pultu (${videl}×) něco označilo za nalezené`);
+  // koupí je jeho, a podruhé ji nikdo nemá
+  for (let d = 400; !naPultech().length; d++) ((S.t = d * 1440 + 600), O.podPultem(), O.regal());
+  const c = cityS(),
+    zR = c.regal!.L.some((x: any) => x.s.jm),
+    x = [...c.regal!.L, ...c.pult!.L].find((x: any) => x.s.jm) as any;
+  S.rub = 1e6;
+  over(zR ? O.koupRegal(G, x, 'batoh') === 'ok' : ['ok', 'hlidka'].includes(O.koupPult(G, x, 'batoh')), 'pojmenovanou věc nešlo koupit');
+  over(naslo().join() === x.s.jm && S.stats.jmenovane === 1 && !naPultech().includes(x.s.jm), 'koupená věc není zapsaná právě jednou');
+  // jinde vyložená nabídka: tři dny ji nikdo jiný nenajde, pak zase ano, i když se tam hráč nevrátil
+  const j = VSE.find(i => i !== x.s.jm)!;
+  S.cities.inta = { ...mesto('inta', 5), pult: { den: dayN(), L: [{ s: { ...mk('nuz'), jm: j }, c: 5 }] } };
+  c.pult = c.regal = undefined as any;
+  const vyber = () => {
+    const o = new Set<string>();
+    for (let k = 0; k < 900; k++) {
+      const s = pojmenovana('sever', 1, true);
+      if (s) o.add(s.jm!);
+    }
+    return o;
+  };
+  over(!vyber().has(j), 'věc z cizího pultu padla i jinde');
+  S.t += 3 * 1440;
+  over(vyber().has(j), 'prošlá nabídka v cizím městě drží věc dál');
+  // když zbývá jen to, co leží na pultu, dostane ji ten, kdo ji našel, a obchodníkovi zmizí
+  S.cities.inta.pult.den = dayN();
+  for (const i of VSE) if (i !== j) ziskana(i);
+  const s = pojmenovana('sever', 1);
+  over(s?.jm === j && !S.cities.inta.pult.L.length && naslo().length === VSE.length, 'nález nemá přednost před pultem');
+  over(!pojmenovana('sever', 1), 'z prázdného světa ještě něco padlo');
+}
+{
+  // starší hra: na pultu leží věc, která už platí za nalezenou
+  nova('vorkuta', 6);
+  const [a, b] = VSE;
+  S.stats['jm:' + a] = S.stats['jm:' + b] = 1;
+  S.stats.jmenovane = 2;
+  cityS().pult = { den: 1, L: [{ s: { ...mk('nuz'), jm: a }, c: 9 }] } as any;
+  const q = srovnej(JSON.parse(JSON.stringify(S)))!;
+  over(
+    !q.stats['jm:' + a] && q.stats['jm:' + b] === 1 && q.stats.jmenovane === 1 && q.cities.vorkuta.pult!.L.length === 1,
+    'starší hra: neprodaná věc zůstala zapsaná'
+  );
+  const r = srovnej(JSON.parse(JSON.stringify(q)))!;
+  over(r.stats.jmenovane === 1, 'druhé načtení ubralo další nález');
+}
+
+// ——— co má u sebe jeden chlap ———
+nova('vorkuta', 7);
+for (const f of Object.values(FOES)) {
+  if (!f.loot?.length) continue;
+  for (const l of f.look || [{}]) {
+    const h = (l as any).hand as string | undefined,
+      zbran = h && ITEMS[h]?.dmg && ITEMS[h].slot ? h : '';
+    let dve = 0,
+      ma = 0;
+    for (let k = 0; k < 500; k++) {
+      const L = korist(G, { foe: f, a: { look: l }, st: {} } as any),
+        Z = L.filter(s => ITEMS[s.i].slot && ITEMS[s.i].dmg && !s.jm).map(s => s.i);
+      if (new Set(Z).size !== Z.length) dve++;
+      if (zbran && Z.includes(zbran)) ma++;
+    }
+    over(f.id.startsWith('sef_') || !dve, `${f.id}: ${dve}× dvě stejné zbraně`);
+    over(!zbran || ma === 500, `${f.id}: zbraň z ruky zmizela (${ma} z 500)`);
+  }
+}
+{
+  // ukradený samopal se vrátí, i když má chlap stejný
+  const f = Object.values(FOES).find(f => (f.look as any[])?.some(l => l.hand === 'samopal') && f.loot.some(x => x[0] === 'samopal'))!,
+    muj = { ...mk('samopal'), o: 99, jm: undefined, up: ['x'] } as St;
+  for (let k = 0; k < 200; k++) {
+    const L = korist(G, { foe: f, a: { look: { hand: 'samopal' } }, lup: muj, st: {} } as any);
+    over(
+      L.some(s => s.up?.[0] === 'x'),
+      'ukradená zbraň se nevrátila'
+    );
+  }
+}
+
+// ——— co se najde v bytě ———
+{
+  const roll = Game.prototype.roll as any,
+    podil = (danger: number, tbl: string, opt: any = {}) => {
+      nova('vorkuta', 9);
+      cityS().danger = danger;
+      let q3 = 0,
+        vse = 0,
+        q2 = 0;
+      const fl = { theme: opt.theme || 'rodina', brick: !!opt.brick },
+        F = { f: 2, b: { id: 5, kind: opt.kind || 'p5' }, sec: 0, byty: opt.kind ? false : true, rooms: [{ flat: 1 }], flat: () => fl };
+      if (opt.muj) (cityS() as any).own = ['5/0/2/1'];
+      S.stats.prohledano = 999;
+      for (let k = 0; k < 9000; k++)
+        for (const s of roll.call({ c: cityS(), floor: F }, { tbl, room: 0, kind: 'x' }) as St[])
+          if (ITEMS[s.i].slot && !s.jm) (vse++, (s.q || 0) >= 3 && q3++, (s.q || 0) >= 2 && q2++);
+      return { q3: q3 / vse, q2: q2 / vse, vse };
+    },
+    a1 = podil(1, 'satnik'),
+    zed = podil(1, 'satnik', { brick: true }),
+    kufr = podil(1, 'zbrane'),
+    kufr0 = podil(1, 'zbrane', { kind: 'skola' }),
+    a4 = podil(4, 'satnik'),
+    z4 = podil(4, 'satnik', { brick: true }),
+    skola = podil(1, 'satnik', { kind: 'skola' });
+  over(a1.q3 / zed.q3 > 0.3 && a1.q3 / zed.q3 < 0.5, `obyčejný byt má mít asi 40 % špiček, má ${(a1.q3 / zed.q3).toFixed(2)}`);
+  over(Math.abs(a1.q2 / zed.q2 - 1) < 0.12, `dobrých věcí ubylo: ${(a1.q2 / zed.q2).toFixed(2)}`);
+  over(Math.abs(skola.q3 / zed.q3 - 1) < 0.2, `mimo byty se špičky změnily: ${(skola.q3 / zed.q3).toFixed(2)}`);
+  over(Math.abs(kufr.q3 / kufr0.q3 - 1) < 0.2, `skříň se zbraněmi se změnila: ${(kufr.q3 / kufr0.q3).toFixed(2)}`);
+  over(Math.abs(a4.q3 / z4.q3 - 1) < 0.15, `silné město se změnilo: ${(a4.q3 / z4.q3).toFixed(2)}`);
+}
+
+// ——— pod pultem ———
+{
+  const sance = (nastav: () => void) => {
+    let t = 0;
+    nova('vorkuta', 1000);
+    nastav();
+    for (let k = 0; k < 900; k++) {
+      S.seed = 1000 + k;
+      cityS().pult = undefined as any;
+      if (O.podPultem().L.some(x => !x.s.jm && ['svd', 'kulomet', 'pancir'].includes(x.s.i))) t++;
+    }
+    return t / 900;
+  };
+  const doma = () => (((cityS() as any).own = ['x']), ((S as any).domov = 'vorkuta')),
+    tma = sance(() => {}),
+    silne = sance(() => (cityS().danger = 5)),
+    svit = sance(() => ((S.svit ||= {}).vorkuta = 1 as any));
+  over(tma > 0.02 && tma < 0.1, `ve tmě má mít těžkou zbraň asi 6 % nabídek, má ${(tma * 100).toFixed(1)} %`);
+  over(silne > 0.15 && Math.abs(silne - svit) < 0.06, `rozsvícené a silné město: ${(svit * 100).toFixed(1)} a ${(silne * 100).toFixed(1)} %`);
+  nova('vorkuta');
+  doma();
+  S.mapaD = { sever: 1 } as any;
+  over(odjinud() === 0 && O.silaPultu() < 1, 'domov bez věci od sousedů má plný pult');
+  S.mapaD = { sever: 1, stred: 5 } as any;
+  over(odjinud() === 1 && O.silaPultu() === 1, 'věc od sousedů doma pult nezlepšila');
+  S.cities.inta = mesto('inta', 777);
+  over(O.silaPultu(S.cities.inta) < 1, 'věc od sousedů zlepšila i cizí pult');
+  // co už na pultu leží, to se nepřelosuje
+  const P = O.podPultem();
+  S.mapaD = { sever: 1 } as any;
+  over(O.podPultem() === P, 'nabídka se přelosovala');
+}
+
+// ——— přebytky ze dvorů ———
+over(zaPrebytek(30) === 30 && zaPrebytek(40) === 40 && zaPrebytek(80) === 50 && Math.abs(zaPrebytek(172.8) - 73.2) < 1e-9, 'sazba za přebytek');
+{
+  const dvory = (poradi: string[], lim?: number, dni = 7) => {
+    nova('vorkuta', 11);
+    S.vyz = ['vrt'];
+    const V: string[] = [],
+      E = makeEstate(777, { biome: 'sever', first: true, ruin: 0.29 } as any);
+    for (const id of poradi) {
+      const c = (id === 'vorkuta' ? cityS() : mesto(id, 11)) as any;
+      delete S.cities[id];
+      S.cities[id] = c;
+      c.base = E.home;
+      S.city = id;
+      S.store = [];
+      const Y = new Yard(c, E),
+        m = Y.put('vrt' as any, 34, 27, 0);
+      Y.vyber(
+        m,
+        Y.recs(m).findIndex(r => r.out === 'voda')
+      );
+      Y.put('sklad', 32, 26, 0);
+      Y.index();
+      Y.run(120);
+      zapisTok({ c, city: E, yard: Y } as any);
+      c.sklad = [{ i: 'voda', n: 9000 }];
+      if (lim != null) c.lim = { voda: lim };
+    }
+    S.cities.nikde = { ...mesto('inta', 12), id: 'nikde' };
+    S.city = 'nikde';
+    S.rub = 0;
+    for (let d = 0; d < dni; d++) ((S.t += 1440), denDvoru({ c: S.cities.nikde, city: E } as any, V));
+    return { rub: S.rub, V, osy: S.osy?.rub || 0 };
+  };
+  const a = dvory(['vorkuta', 'inta']),
+    b = dvory(['inta', 'vorkuta']),
+    jeden = dvory(['vorkuta']),
+    strop = dvory(['vorkuta'], 10);
+  over(jeden.rub > 7 * 40, `přebytek nic nevynesl (${jeden.rub})`);
+  over(Math.abs(a.rub - b.rub) <= a.rub * 0.03, `záleží na pořadí měst: ${a.rub} a ${b.rub}`);
+  over(a.rub < 2 * jeden.rub - 7 * 20, `dva dvory dostaly plnou sazbu dvakrát: ${a.rub} proti ${jeden.rub}`);
+  over(!strop.rub && strop.V.every(t => !/Přebytky/.test(t)), 'nad vlastní strop se prodávalo');
+  over(!jeden.osy, 'peníze jsou i v týdenní zprávě');
+  const D = srovnejDen(jeden.V).filter(t => /Přebytky/.test(t)),
+    c = +(/\+([\d\s\u2009]+)/.exec(D[0] || '')?.[1] || '0').replace(/\D/g, '');
+  over(D.length === 1 && Math.abs(c - jeden.rub) <= 4, `ve zprávách je ${D} místo ${jeden.rub}`);
+}
+console.log(zle ? `Neprošlo: ${zle} z ${n}` : `Všechno sedí, ${n} situací`);
+if (zle) process.exit(1);

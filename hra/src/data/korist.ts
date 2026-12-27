@@ -16,7 +16,7 @@ export const KORIST: Record<string, L> = {
     'kytara:0.8 deska:1.6 kazeta:1.6 vonavka:1.2 sputnik:1.4 misa:1.4 mic:0.8 dopis:2 medaile:0.9 ikona:0.5 televizor:0.9 film:1.4 kava:1 vino:0.8 mapa:0.4 dziny:0.4 petrolejka:0.7'
   ),
   satnik: T(
-    'kabat:1.6 parka:1 bunda:1.4 kulich:2 kepka:1.6 satek:1.8 sala:4 rukavice:4 holinky:2 kozich:0.5 papacha:0.6 tubetejka:0.6 plast:0.6 avoska:3 kukla:1.4 dziny:0.9 chalat:0.8 lyze:0.5 mic:0.6 spacak:0.7 krosna:0.4'
+    'kabat:1.6 parka:1 bunda:1.4 kulich:2 kepka:1.6 satek:1.8 sala:4 rukavice:4 holinky:2 kozich:0.5 papacha:0.6 tubetejka:0.6 plast:0.6 avoska:3 kukla:1.4 dziny:0.9 chalat:0.8 lyze:0.5 mic:0.6 spacak:0.7 krosna:0.25'
   ),
   botnik: T(
     'valenky:7 bagancata:7 holinky:5 rukavice:3 kulich:2.4 kepka:1.6 satek:1.6 kukla:2 noviny:4 klice:4 baterka:2 avoska:2 mic:1.4 lyze:1 latka:3'

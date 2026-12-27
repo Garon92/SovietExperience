@@ -262,7 +262,7 @@ export function osadaTab(ui: Ui, host: HTMLElement) {
       .sort((a, b) => ITEMS[b[0]].val * b[1] - ITEMS[a[0]].val * a[1])
       .slice(0, 4);
   host.innerHTML = o
-    ? `<div class="gd"><div class="cd pp"><h3>${ic('stan')}Osada</h3><p>Vede ji ${o.kdo}. Dvůr hlídá, opravuje a co se nevejde do skladu, prodá.</p>${
+    ? `<div class="gd"><div class="cd pp"><h3>${ic('stan')}Osada</h3><p>Vede ji ${o.kdo}. Dvůr hlídá, opravuje a co se nevejde do skladu, levně prodá.</p>${
         V.length ? `<p class="kdes">${ic('gears')}${V.map(([i]) => ITEMS[i].cs.toLowerCase()).join(', ')}</p>` : ''
       }${c.lidi ? `<p class="kdes">${ic('people')}${mn(c.lidi, 'člověk', 'lidé', 'lidí')}</p>` : ''}</div></div>${maSiluetu(ui.G) ? `<div class="sil ${oblohaS()}">${silueta(ui.G)}</div>` : ''}`
     : prazdno('stan', 'Tady nic nemáš', 'Zabydli prázdný byt a bude z toho osada.');

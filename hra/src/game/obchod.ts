@@ -3,7 +3,7 @@ import { darPodz } from './podzemi';
 import { dojemCena } from './dojem';
 import { oken } from './obyvatele';
 import { mn } from '../core/rod';
-import { maDomov, domovMesto } from './svet';
+import { maDomov, domov, domovMesto } from './svet';
 import { kPrevozu } from './dvory';
 import { obecM, kMestu } from '../data/mista';
 import { Svaz, IX, N, M, kmI, zprava, silnice } from './svaz';
@@ -50,7 +50,8 @@ import { zapis } from './denik';
 import { povest, FRAKCE_CS } from './rezie';
 import { povestM } from './lide';
 import { cenaK, pultVsem, slevaPult, rodak } from './pravidla';
-import { pojmenovana, MISTNI } from './nalezy';
+import { pojmenovana, ziskana, MISTNI } from './nalezy';
+import { odjinud } from './dalsikraj';
 import { UPR } from '../data/dilna';
 import { kupciDoma, VYS } from './vysilani';
 import type { Hra } from './base';
@@ -266,23 +267,55 @@ export function koupit(G: Hra, i: string, n: number, kam: Kam): number {
 /** Kolik věci smí z téhle hromady na pult: ve skladu zůstane, co si hráč nechává. */
 export const naProdej = (kam: Kam, i: string) =>
   kam === 'sklad' ? Math.floor(kPrevozu(S.city, i)) : Math.floor(nakladK(kam).reduce((a, s) => a + (s.i === i ? s.n : 0), 0));
-export function prodat(G: Hra, s: St, n: number, kam: Kam): number {
+/** Do `p` zapíše, co prodej udělal s městem a s hráčem, aby se dal vzít zpátky beze zbytku. */
+export function prodat(G: Hra, s: St, n: number, kam: Kam, p?: Prodano): number {
   const L = nakladK(kam);
   n = Math.min(n, s.n, naProdej(kam, s.i));
   if (n < 1 || !L.includes(s)) return 0;
   const c = naCenu(cenaProdeje(s, n)),
     d = it(s);
   take(L, s, n);
-  if (d.zb) svaz().zmena(ix(S.city), ZBI[d.zb], ekv(d, n));
+  const x = svaz(),
+    q = d.zb ? ix(S.city) * M + ZBI[d.zb] : -1,
+    s0 = q < 0 ? 0 : x.s[q],
+    v0 = S.dov.obc || 0,
+    st = Math.max(1, Math.round(c)),
+    volby = S.volby.length;
+  if (d.zb) x.zmena(ix(S.city), ZBI[d.zb], ekv(d, n));
   pripis(c);
-  stat('prodano', Math.max(1, Math.round(c)));
+  stat('prodano', st);
   cvic('obc', clamp(6 + c / 25, 6, 60), 'trh');
+  if (p) {
+    p.zas = q < 0 ? 0 : x.s[q] - s0;
+    p.st = st;
+    p.kr = 1;
+    // za co už padla nová schopnost, to se zpátky nebere
+    p.uc = S.volby.length > volby ? 0 : (S.dov.obc || 0) - v0;
+  }
   zapisCeny();
   G.ui.hud();
   return c;
 }
 /** Co hráč zrovna prodal a může si to za stejné peníze vzít zpátky, dokud neodejde od pultu. */
-export type Prodano = { s: St; c: number; kam: Kam; cerne?: boolean };
+export type Prodano = {
+  s: St;
+  c: number;
+  kam: Kam;
+  cerne?: boolean;
+  /** o kolik městu stoupla zásoba */ zas?: number;
+  /** kolik se započítalo do prodaného, kolikrát a co to hráče naučilo */ st?: number;
+  kr?: number;
+  uc?: number;
+};
+/** Kusy prodané jedním držením tlačítka jsou jeden prodej. */
+export function slejProdej(a: Prodano, b: Prodano) {
+  a.s = { ...a.s, n: a.s.n + b.s.n };
+  a.c = desetnik(a.c + b.c);
+  a.zas = (a.zas || 0) + (b.zas || 0);
+  a.st = (a.st || 0) + (b.st || 0);
+  a.kr = (a.kr || 0) + (b.kr || 0);
+  a.uc = (a.uc || 0) + (b.uc || 0);
+}
 export function vratProdej(G: Hra, p: Prodano): boolean {
   if (p.cerne ? S.rub < p.c : naUctu() < p.c) return false;
   if (p.cerne) S.rub = desetnik(S.rub - p.c);
@@ -290,7 +323,13 @@ export function vratProdej(G: Hra, p: Prodano): boolean {
     if (smena()) cityS().ucet = desetnik((cityS().ucet || 0) - p.c);
     else S.rub = desetnik(S.rub - p.c);
     cityS().kasa = desetnik(Math.max(0, (cityS().kasa || 0) - p.c));
-    stat('prodano', -Math.max(1, Math.round(p.c)));
+    stat('prodano', -(p.st ?? Math.max(1, Math.round(p.c))));
+    const zb = it(p.s).zb,
+      cv = S.cv.trh;
+    if (zb && p.zas) svaz().zmena(ix(S.city), ZBI[zb], -p.zas);
+    if (p.uc) S.dov.obc = Math.max(0, Math.round((S.dov.obc - p.uc) * 1000) / 1000);
+    if (cv && p.kr) cv[1] = Math.max(0, cv[1] - p.kr);
+    zapisCeny();
   }
   add(nakladK(p.kam), p.s);
   G.ui.hud();
@@ -668,8 +707,15 @@ export interface Pult {
 }
 /** Co se z kraje vyplatí schovávat. Ruda, nafta ani bavlna to není, ty se vozí na trh po vagonech. */
 const vzacne = (kr: string) => (MISTNI[kr] || []).filter(i => ITEMS[i].val > 10 && !ITEMS[i].jen);
+/** Zbraně a pancíř, které rozhodnou boj. */
+const VAHY: Record<string, number> = { svd: 1.4, kulomet: 0.7, pancir: 1 },
+  TEZKE = Object.keys(VAHY);
+/** Jak často je překupník má: ve slabém městě čtvrtina, v silném nebo tam, kde si to hráč zasloužil, naplno. */
+export const silaPultu = (c = cityS()) => (pultNaplno(c) ? 1 : clamp((c.danger || 1) / 4, 0.25, 1));
 /** Kdo ví, kde zaklepat: pověst u vorů, zkušenost, nebo ti to někdo řekl. */
 export const znamPult = () => pultVsem() || prizen('vor') >= 1 || S.dov.obc >= 20 || !!cityS().pultik;
+/** Vozí překupník i to nejlepší? Tam, kde se svítí, v silném městě, a doma, jakmile mapa na zdi ukáže cizí kraj. */
+export const pultNaplno = (c = cityS()) => jeSvetlo(c.id) || (c.id === domov() && odjinud() > 0);
 export function podPultem(): Pult {
   const c = cityS(),
     d = dayN();
@@ -687,9 +733,7 @@ export function podPultem(): Pult {
       revolver: 4,
       sks: 4,
       ppsh: 3,
-      svd: 1.4,
-      kulomet: 0.7,
-      pancir: 1,
+      ...VAHY,
       oblek: 2,
       cip: 4,
       uran: 0.6,
@@ -709,6 +753,8 @@ export function podPultem(): Pult {
     },
     L: Pult['L'] = [];
   for (const i of vzacne(kr)) W[i] = (W[i] || 0) + (ITEMS[i].slot ? 5 : 2);
+  // to nejlepší sem zabloudí i ve tmě, jen míň často
+  for (const i of TEZKE) W[i] -= VAHY[i] * (1 - silaPultu());
   for (let q = 0; q < 6 + pultNavic(); q++) {
     const i = r.w(W);
     delete W[i];
@@ -721,7 +767,7 @@ export function podPultem(): Pult {
       );
     L.push({ s, c: Math.round(val(s) * Math.max(i === 'zlato' ? 0.98 : 0, nasobek(i) * r.f(0.95, 1.5) * slevaPult())) });
   }
-  const j = pojmenovana(kr, 0.12);
+  const j = pojmenovana(kr, 0.12, true);
   if (j) L.push({ s: j, c: Math.round(val(j) * r.f(2.4, 3.4)) });
   const P = Object.keys(UPR).filter(u => UPR[u].plan && !S.plany.includes('up:' + u));
   if (P.length && r.ch(0.5)) {
@@ -793,7 +839,7 @@ export function regal(): Pult {
     };
     for (const i of vzacne(kr)) W[i] = (W[i] || 0) + 4;
     dej(W, 5, 3, 1.15);
-    const j = pojmenovana(kr, 0.2);
+    const j = pojmenovana(kr, 0.2, true);
     if (j) L.push({ s: j, c: Math.round(val(j) * r.f(2.2, 3)) });
   }
   c.regal = { den: d, L };
@@ -805,6 +851,7 @@ export function koupRegal(G: Hra, x: Pult['L'][0], kam: Kam): 'ok' | 'penize' | 
   S.rub -= x.c;
   const c = cityS();
   c.regal!.L = c.regal!.L.filter((y: Pult['L'][0]) => y !== x);
+  if (x.s.jm) ziskana(x.s.jm);
   add(nakladK(kam), x.s);
   cvic('obc', 18, 'regal');
   stat('regal');
@@ -830,6 +877,7 @@ export function koupPult(G: Hra, x: Pult['L'][0], kam: Kam): 'ok' | 'penize' | '
     if (!S.plany.includes(x.up)) S.plany.push(x.up);
     zapis('plan', 'Nový plán z pultu');
   } else add(nakladK(kam), x.s);
+  if (x.s.jm) ziskana(x.s.jm);
   stat('pult');
   G.ui.hud();
   return R.ch(0.05) ? 'hlidka' : 'ok';

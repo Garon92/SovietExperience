@@ -3,7 +3,8 @@ import { vztahTik } from './vztahy';
 import { kramTick } from './pult';
 import { dorovnejPalandy, vratNaMisto } from './zarid';
 import { dorovnejTrofeje, zabydli } from './pamet';
-import { dorovnejMapu, prinesl } from './dalsikraj';
+import { dorovnejMapu, odjinud, prinesl } from './dalsikraj';
+import { zapis } from './denik';
 import { KRAJ } from '../data/kraje';
 import { vratTelefon } from './venku';
 import { partaNaDvore } from './sousede';
@@ -158,6 +159,8 @@ import { naladaVlaku, postavObraz, zrusObraz } from './vlak-obraz';
 /** Kde může ležet cihla nebo hrst součástek. */
 /** Kde je na první pohled vidět, že je plno. */
 const PLNE = ['uhlak', 'obili', 'bavlna', 'kozesiny', 'vojsko', 'hrob', 'kompoty', 'brambory', 'zila', 'truhlarna', 'sarkofag'];
+/** Kde se dobrá věc najít má: bývá za zámkem, u vojska, nebo k ní vede jiná práce. */
+const VYJIMKY = new Set(['kufr', 'truhla', 'vojsko', 'zbrane', 'trezor', 'oltar', 'sarkofag', 'sklep']);
 const DO_KAMEN = ['krabice', 'bedna', 'dilna', 'garaz', 'sklep', 'odpad', 'kocarek'];
 export interface UI {
   vyklid(): void;
@@ -1307,6 +1310,11 @@ export class Game {
                   ? `${nove[0]} čeká v komoře. Pověsíš klávesou Z`
                   : '';
       if (zprava) setTimeout(() => this.isHome() && this.ui.toast(zprava, kdo ? 'gauc' : 'trophy', 1), 1400);
+      // první věc z cizího kraje se roznese: překupník doma přitvrdí
+      if (kraj && odjinud() === 1 && !sviti() && this.c.danger < 4) {
+        zapis('spy', 'Pod pultem doma teď mívají lepší zbraně');
+        setTimeout(() => this.isHome() && this.ui.toast('Rozkřiklo se to. Pod pultem teď doma mívají lepší zbraně', 'spy', 1), 5600);
+      }
     }
     vstupVez(this as any, this.floor);
     vstupMetro(this as any, this.floor);
@@ -2889,6 +2897,15 @@ export class Game {
       out: St[] = [],
       poor = fl?.theme === 'prazdny' ? 0.45 : 1,
       far = F ? 1 + F.f * 0.04 : 1,
+      // v obyčejném bytě ve slabém městě se to nejlepší najde míň často; za zámkem, v trezoru ani u vojska to neplatí
+      bezny =
+        !!th &&
+        (F!.byty || jeDum(F!.b)) &&
+        !fl!.brick &&
+        !umim.zvlast(b) &&
+        !VYJIMKY.has(b.tbl) &&
+        !this.c.own.includes(fk(F!.b.id, F!.sec, F!.f, F!.rooms[b.room!].flat)),
+      jak = bezny ? clamp(0.4 + 0.2 * (this.c.danger - 1), 0.4, 1) : 1,
       avg = (b.tbl === 'garaz' || b.tbl === 'vojsko' ? 3 : b.tbl === 'odpad' ? 1.1 : 1.75) * poor * far * (1 + mod('loot') / 100);
     let n = Math.floor(avg + R.f(-0.9, 1.3));
     if (R.ch(0.13) && !(b.tbl === 'vojsko')) n = 0;
@@ -2903,7 +2920,7 @@ export class Game {
       for (const x of L) {
         k -= W(x);
         if (k <= 0) {
-          add(out, mk(x[0], R.int(1, x[2] || 1), luck + (F ? F.f * 4 : 0) + this.c.danger * 8));
+          add(out, mk(x[0], R.int(1, x[2] || 1), luck + (F ? F.f * 4 : 0) + this.c.danger * 8, 0, jak));
           break;
         }
       }

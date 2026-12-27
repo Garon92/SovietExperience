@@ -125,20 +125,22 @@ function stahni(G: Game, u: Unit, L: St[]) {
   if (m) add(L, mk('maso', m));
   if (R.ch(umi ? 0.8 : 0.45)) add(L, mk(id === 'pes' ? 'kuze' : 'kozesina', 1));
 }
-/** Co držel v ruce, to u něj zůstane: ohmatané a skoro vystřílené. */
-function vRuce(u: Unit, L: St[]) {
+/** Co držel v ruce, to u něj zůstane: ohmatané a skoro vystřílené. Vrátí, která zbraň to byla. */
+function vRuce(u: Unit, L: St[]): string {
   const i = u.a.look.hand as string | undefined;
-  if (!i || !ITEMS[i]?.dmg || L.some(s => s.i === i)) return;
+  if (!i || !ITEMS[i]?.dmg || L.some(s => s.i === i)) return '';
   const s = mk(i, 1);
   if (druhVeci(it(s))) s.o = R.int(55, 88);
   if (it(s).mag) s.z = R.int(0, Math.ceil(it(s).mag! / 2));
   add(L, s);
+  return i;
 }
 /** Kořist z těla. */
 export function korist(G: Game, u: Unit): St[] {
   const L: St[] = [],
     f = u.foe!,
     T = f.loot;
+  let zbran = '';
   // co hráči sebral, to má pořád u sebe
   if (u.lup) add(L, u.lup);
   u.lup = undefined;
@@ -179,7 +181,7 @@ export function korist(G: Game, u: Unit): St[] {
   if (lp) add(L, lp);
   if (zvire(u)) {
     if (f.id !== 'krysa') stahni(G, u, L);
-  } else vRuce(u, L);
+  } else zbran = vRuce(u, L) || '';
   // pán kraje má u sebe věc, kterou nikdo jiný nemá
   if (f.id.startsWith('sef_')) {
     const jm = SEFOVE[f.id.slice(4)].jm;
@@ -190,12 +192,22 @@ export function korist(G: Game, u: Unit): St[] {
   }
   if (!T.length) return L;
   const n = R.int(1, 2) + (f.id === 'domovnik' ? 2 : 0),
-    tot = T.reduce((a, x) => a + x[1], 0);
+    tot = T.reduce((a, x) => a + x[1], 0),
+    // obyčejný chlap nenosí dvě stejné zbraně: místo druhé má u sebe díly na tu první
+    zbrane = new Set([zbran]),
+    jednou = !u.elite && !f.id.startsWith('sef_');
   for (let i = 0; i < n; i++) {
     let k = R() * tot;
     for (const x of T) {
       k -= x[1];
       if (k <= 0) {
+        if (jednou && ITEMS[x[0]].dmg && ITEMS[x[0]].slot) {
+          if (zbrane.has(x[0])) {
+            add(L, mk('soucastky', 2));
+            break;
+          }
+          zbrane.add(x[0]);
+        }
         const s = mk(x[0], R.int(1, x[2] || 1), mod('rare') + G.c.danger * 10);
         if (druhVeci(it(s))) s.o = R.int(15, 60);
         add(L, s);

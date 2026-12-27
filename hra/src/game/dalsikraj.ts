@@ -27,7 +27,8 @@ export const svitiNaMape = (): string[] => {
   const k = domaKraj();
   return [k, ...Object.keys(namape()).filter(x => x !== k && KRAJOVA[x])].filter(Boolean);
 };
-const odjinud = () => svitiNaMape().length - (domaKraj() ? 1 : 0);
+/** Kolik cizích krajů už na mapě svítí. */
+export const odjinud = () => svitiNaMape().length - (domaKraj() ? 1 : 0);
 /** Co hráč přinesl domů odjinud, rozsvítí na mapě další žárovku. Vrátí kraj, který se právě rozsvítil. */
 export function prinesl(): string {
   if (!domov() || S.city !== domov() || !S.store) return '';

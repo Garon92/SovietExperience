@@ -937,6 +937,14 @@ export function srovnej(q: any): Save | null {
   s.cesty ??= [];
   s.volby ??= [];
   s.cv ??= {};
+  // co jen leželo na pultu, platilo dřív za nalezené a už by nikdy nepadlo
+  for (const c of Object.values(s.cities))
+    for (const p of [c.pult, c.regal])
+      for (const x of p?.L || [])
+        if (x.s.jm && s.stats?.['jm:' + x.s.jm]) {
+          delete s.stats['jm:' + x.s.jm];
+          s.stats.jmenovane = Math.max(0, (s.stats.jmenovane || 0) - 1);
+        }
   s.uc ??= [];
   s.dnes ??= {};
   s.rub ??= p.rub;
@@ -1200,13 +1208,14 @@ export const kusy = (i: string, n: number, luck = 0, minQ?: number): St => (ITEM
 /** Vyrobí věc; u výbavy hodí kostkou kvalitu a bonusy. luck = bonus ke vzácnosti v %. */
 /** Vzácné kusy leží tam, kde je zle: doma jich je třetina, v nejhorších místech dvojnásobek. Proto se vyplatí vyrazit dál. */
 export const vzacnost = (D: number) => clamp(0.3 + (D - 1) * 0.25, 0.3, 2);
-export function mk(i: string, n = 1, luck = 0, minQ = 0): St {
+/** f = kolik zbude ze šance na dvě nejlepší jakosti (obyčejný byt ve slabém městě). */
+export function mk(i: string, n = 1, luck = 0, minQ = 0, f = 1): St {
   const d = ITEMS[i];
   if (!d.slot) return { i, n: d.cat === 'naboje' ? n * (d.stack || 1) : n };
   let q = 0,
     k = (R() * 100) / (1 + luck / 100);
   const v = vzacnost(S?.cities?.[S.city]?.danger ?? 1);
-  q = k < 1.6 * v ? 4 : k < 6 * v ? 3 : k < 13 + 4 * v ? 2 : k < 42 ? 1 : 0;
+  q = k < 1.6 * v * f ? 4 : k < 6 * v * f ? 3 : k < 13 + 4 * v ? 2 : k < 42 ? 1 : 0;
   q = Math.max(q, minQ);
   const pool = (POOL[d.slot] || []).filter(m => !(m === 'gun' && !d.ammo) && !(m === 'melee' && d.ammo)),
     m: [Mod, number][] = [];

@@ -16,6 +16,7 @@ import { ITEMS } from '../data/items';
 import { MESTO } from '../data/cities';
 import { AUT } from '../data/auta';
 import * as O from '../game/obchod';
+import { domov } from '../game/svet';
 import * as J from '../game/jentady';
 import { ZBOZI, ZB, objem } from '../data/zbozi';
 import { T } from './rozhovor';
@@ -51,7 +52,9 @@ const TABY: [string, string, string][] = [
   ['regal', 'crate', 'Pro známé']
 ];
 /** Dvanáct druhů a hned pod naftou benzín: jde po naftě, prodává se po kanystrech. */
-const RADKY = ZBOZI.flatMap(z => (z.id === 'ropa' ? [z, { ...z, i: 'kanystr', cs: 'Benzín', ks: 3, kde: 'kde je nafta, tam se stáčí' }] : [z]));
+export const RADKY = ZBOZI.flatMap(z =>
+  z.id === 'ropa' ? [z, { ...z, i: 'kanystr', cs: 'Benzín', ks: 3, kde: 'kde je nafta, tam se stáčí' }] : [z]
+);
 export type TrhTab = 'zbozi' | 'vykup' | 'zakazky' | 'pujcky' | 'pult' | 'regal';
 export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
   if (trhZavren()) return ui.toast('Zákaz vycházení. Trh otevře ráno', 'locked', -1);
@@ -269,7 +272,15 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
     if (!O.znamPult())
       return `<div style="text-align:center;padding:60px 20px;color:var(--t2)">${ic('locked').replace('class="i"', 'class="i" style="font-size:64px;margin:0 auto"')}<p style="font:400 19px 'Russo One';margin:12px 0 4px">Tady tě nikdo nezná</p><p class="mono">Otevírá pověst u vorů, obchod 20, nebo dobrý tip.</p></div>`;
     const P = O.podPultem();
-    return `<div style="margin-top:8px">${radky(P, 'pul')}</div>
+    return `<div style="margin-top:8px">${radky(P, 'pul')}</div>${
+      O.silaPultu() < 1
+        ? `<p class="mono" style="color:var(--t2);margin:6px 0 0">${
+            S.city === domov()
+              ? 'Těžší zbraně častěji: rozsviť město, nebo přivez domů věc z cizího kraje.'
+              : 'Těžší zbraně častěji: až se tu rozsvítí.'
+          }</p>`
+        : ''
+    }
     <h3 style="color:var(--t1);margin:14px 0 0;font-size:18px">Koupí bez ptaní</h3><p class="mono" style="color:var(--t2);margin:2px 0 0">Zlato, dolary, ikony a podobně.</p>${prodejna(s => O.PASOVANE.includes(s.i), O.cenaPult, false)}`;
   };
   const bok = () => {
@@ -323,6 +334,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
     const kus = { ...v.s, n: Math.min(n, v.s.n) },
       cerne = tab === 'pult';
     let c: number;
+    const p: O.Prodano = { s: kus, c: 0, kam: v.k, cerne };
     if (cerne) {
       c = O.cenaPult(kus);
       if (!take(O.nakladK(v.k), v.s, kus.n)) return 0;
@@ -330,13 +342,14 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       ui.hud();
     } else {
       kus.n = Math.min(kus.n, O.naProdej(v.k, v.s.i));
-      c = O.prodat(G as any, v.s, kus.n, v.k);
+      c = O.prodat(G as any, v.s, kus.n, v.k, p);
     }
     if (!c) {
       if (!tise && !cerne && O.naProdej(v.k, v.s.i) < 1) ui.toast(`${it(v.s).cs}: tolik si necháváš doma`, 'home', 0);
       return 0;
     }
-    zpet.push({ s: kus, c, kam: v.k, cerne });
+    p.c = c;
+    zpet.push(p);
     G.checkGoals();
     if (!tise) ui.toast(`${it(kus).cs}${kus.n > 1 ? ' ×' + kus.n : ''}: +${castka(c)}`, 'coin', 1);
     audio.sfx('trade', { vol: 0.6 });
@@ -364,8 +377,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
           a = kusy ? zpet[zpet.length - 2] : null;
         if (a) {
           zpet.pop();
-          a.s = { ...a.s, n: a.s.n + b.s.n };
-          a.c = Math.round((a.c + b.c) * 10) / 10;
+          O.slejProdej(a, b);
         }
         kusy += m;
         zaTo += c;

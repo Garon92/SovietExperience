@@ -196,7 +196,7 @@ export class Floor {
   /** druhá generace: nové vnitřky a podzemí */ nova: boolean;
   /** dvojice místností bez zdi */ private volne = new Set<string>();
   /** dlaždice, nad kterými něco visí na zdi */ private visi = new Set<number>();
-  /** patro s byty (ne škola ani sklep) */ private byty = false;
+  /** patro s byty (ne škola ani sklep) */ byty = false;
   /** někdo probořil zeď k sousedům */ private dira?: { x: number; z: number; s: 'N' | 'W' };
   private zpet = false;
   /** stroje v patře přestavěném na halu */ hala?: Vnitrek;

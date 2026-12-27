@@ -65,7 +65,8 @@ export function prehledOkno(ui: Ui, t = '') {
   if (t) tab = t;
   let sig = '',
     brz: Brzda[] = [];
-  const roz: Rozklik = {};
+  const roz: Rozklik = {},
+    /** co už v okně jednou bylo, to v něm zůstane: řádek nesmí zmizet pod myší */ bylo = new Set<string>();
   const Y = () => G.yard,
     lide = () => G.yspeed();
   const TAB: [string, string, string][] = [
@@ -105,10 +106,10 @@ export function prehledOkno(ui: Ui, t = '') {
     const y = Y(),
       Q = y.zaMin(okno),
       I = new Set<string>(
-        [...Object.keys(Q.m), ...Object.keys(Q.u), ...Object.keys(G.c.lim || {}), ...Object.keys(G.c.min || {})].filter(i => ITEMS[i])
+        [...bylo, ...Object.keys(Q.m), ...Object.keys(Q.u), ...Object.keys(G.c.lim || {}), ...Object.keys(G.c.min || {})].filter(i => ITEMS[i])
       ),
       // pořadí je pořád stejné, ať se věc hledá na jednom místě
-      L = ORDER.filter(i => I.has(i)),
+      L = ORDER.filter(i => I.has(i) && bylo.add(i)),
       // hned po načtení není z čeho počítat: pár vteřin by ukázalo nesmysl
       malo = Q.t < 20,
       /** Kdo věc dělá a jak se mu daří: jede, jede s přestávkami, stojí. */
@@ -140,7 +141,7 @@ export function prehledOkno(ui: Ui, t = '') {
       chce = hlad(y, vyb, lide());
     data.v = [m, u, 'vyrobeno', 'spotřeba'];
     data.p = [kw, kn, 'vyrobeno', 'potřeba'];
-    return `<div class="te"><div class="tm sez"><div class="ra hd"><span></span><span>věc</span><span class="cn" ${T('Vyrobí za minutu', 'Průměr za dobu, kterou vybereš nahoře. Minuta je skutečná, ne herní.')}>vyrobí</span><span class="cn" ${T('Spotřebuje za minutu', 'Co si vzaly stroje.')}>spotřebuje</span><span class="cn">v zásobách</span><span class="sph">15 minut</span><span ${T('Vejde se', 'Víc než tolik sklad nepustí dovnitř a pás za ním stojí. Každý další sklad přidá 60 kusů od všeho.', [], 'Klik na číslo: menší strop, ať sklad nebere všechno.')}>vejde se</span><span ${T('Nechat si', 'Tolik zůstane doma. Pod tuhle hranici to na trhu neprodáš a řidiči to neodvezou.', [], 'Klik na číslo: změnit.')}>nechat si</span></div>${L.map(
+    return `<div class="te"><div class="tm sez"><div class="ra hd"><span></span><span>věc</span><span class="cn" ${T('Vyrobí za minutu', 'Průměr za dobu, kterou vybereš nahoře. Minuta je skutečná, ne herní.')}>vyrobí</span><span class="cn" ${T('Spotřebuje za minutu', 'Co si vzaly stroje.')}>spotřebuje</span><span class="cn">v zásobách</span><span class="sph">15 minut</span><span ${T('Vejde se', 'Víc než tolik sklad nepustí dovnitř a pás za ním stojí. Každý další sklad přidá 60 kusů od všeho. Když jsi na cestách, správce uschová ještě 60 a zbytek levně prodá. Velké hromady jdou skoro za nic.', [], 'Klik na číslo: menší strop, ať sklad nebere všechno.')}>vejde se</span><span ${T('Nechat si', 'Tolik zůstane doma. Pod tuhle hranici to na trhu neprodáš a řidiči to neodvezou.', [], 'Klik na číslo: změnit.')}>nechat si</span></div>${L.map(
       i => {
         const a = Q.m[i] || 0,
           b = Q.u[i] || 0,
@@ -149,7 +150,7 @@ export function prehledOkno(ui: Ui, t = '') {
           l = G.c.lim?.[i],
           mi = G.c.min?.[i] || 0,
           [jak, proc] = kdo(i);
-        return `<div class="ra ${vyb === i ? 'on' : ''}" data-v="${i}">${im(i)}<b><i class="ptc ${jak}"></i>${it(i).cs}<small class="${jak === 'ok' || !jak ? '' : 'no'}">${proc}</small></b><span class="cn ${a ? 'ok' : 'dim'}">${malo ? '…' : cz(a)}</span><span class="cn ${b > a * 1.05 && a ? 'no' : b ? '' : 'dim'}">${malo ? '…' : cz(b)}</span><span class="cn">${skl(i)}</span><svg class="spk" viewBox="0 0 104 26" preserveAspectRatio="none"><path d="${cara(R, 104, 24, mx)}" fill="none" stroke="${B.m}" stroke-width="1.8"/><path d="${cara(rada('u', i), 104, 24, mx)}" fill="none" stroke="${B.u}" stroke-width="1.8"/></svg><button class="st ${l != null ? 'on' : ''}" data-l="${i}" ${T(l == null ? 'Vejde se ' + y.vejde(i) : 'Tvůj strop ' + l, l == null ? 'Sklad bere, dokud se vejde.' : 'Víc sklad nepustí, i kdyby se vešlo.', [], 'Klik: změnit strop.')}>${l == null ? y.vejde(i) : l}</button><button class="st ${mi ? 'on' : ''}" data-n="${i}" ${T(mi ? 'Doma zůstane ' + mi : 'Prodat jde všechno', mi ? 'Neprodáš to a řidiči to neodvezou.' : 'Nastav, kolik má doma zůstat.', [], 'Klik: víc. Pravé: míň.')}>${mi || '–'}</button></div>`;
+        return `<div class="ra ${vyb === i ? 'on' : ''}" data-v="${i}">${im(i)}<b><i class="ptc ${jak}"></i>${it(i).cs}<small class="${jak === 'ok' || !jak ? '' : 'no'}">${proc}</small></b><span class="cn ${a ? 'ok' : 'dim'}">${malo ? '…' : cz(a)}</span><span class="cn ${b > a * 1.05 && a ? 'no' : b ? '' : 'dim'}">${malo ? '…' : cz(b)}</span><span class="cn">${skl(i)}</span><svg class="spk" viewBox="0 0 104 26" preserveAspectRatio="none"><path d="${cara(R, 104, 24, mx)}" fill="none" stroke="${B.m}" stroke-width="1.8"/><path d="${cara(rada('u', i), 104, 24, mx)}" fill="none" stroke="${B.u}" stroke-width="1.8"/></svg><button class="st ${l != null ? 'on' : ''}" data-l="${i}" ${T((l == null ? 'Vejde se ' : 'Tvůj strop ') + y.vejde(i), l == null ? 'Na cestách správce uschová ještě 60 a zbytek levně prodá.' : 'Víc se nevyrobí a správce nic neprodá.', [], 'Klik: změnit strop.')}>${y.vejde(i)}</button><button class="st ${mi ? 'on' : ''}" data-n="${i}" ${T(mi ? 'Doma zůstane ' + mi : 'Prodat jde všechno', mi ? 'Neprodáš to a řidiči to neodvezou.' : 'Nastav, kolik má doma zůstat.', [], 'Klik: víc. Pravé: míň.')}>${mi || '–'}</button></div>`;
       }
     ).join(
       ''
@@ -370,7 +371,9 @@ export function prehledOkno(ui: Ui, t = '') {
     else if (q('l')) {
       const i = q('l')!,
         L = (G.c.lim ||= {}),
-        n = STROPY[(STROPY.indexOf(L[i]) + 1) % STROPY.length];
+        // strop nad to, co se vejde, by nic neomezil
+        M = STROPY.filter(n => n == null || n < Y().cap()),
+        n = M[(M.indexOf(L[i]) + 1) % M.length];
       if (n == null) delete L[i];
       else L[i] = n;
       G.save();

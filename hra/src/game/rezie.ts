@@ -49,7 +49,7 @@ import { maDomov, domov, jeOsada } from './svet';
 import { Auto, autaTu, vejde } from './obchod';
 import { novaIdA } from './doprava';
 import { objev, objevU, zna } from './cestuj';
-import { jmenovana, pojmenovana } from './nalezy';
+import { jmenovana, pojmenovana, ziskana } from './nalezy';
 import { hl, uzavri, vel } from './hlasy';
 import { hk } from './klice';
 import { radkyDaru } from './dary';
@@ -482,10 +482,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   if (f.jm) {
     const s = f.jm !== '?' && !S.stats['jm:' + f.jm] ? jmenovana(f.jm) : pojmenovana(c.kraj || 'stred', 1);
     if (s) {
-      if (!S.stats['jm:' + s.jm]) {
-        S.stats['jm:' + s.jm] = 1;
-        stat('jmenovane');
-      }
+      ziskana(s.jm!);
       got.push({ ...s });
       add(S.inv, s);
     }
