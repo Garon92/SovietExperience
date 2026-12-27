@@ -14,6 +14,7 @@ import { JOBS } from '../data/rules';
 import { denZdravi, lezi, roste, ulehl } from './parta';
 import { maDomov, domov, jeDomov } from './svet';
 import { cenaOpravy, denLidi, oken, Oprava } from './obyvatele';
+import { naVlaku } from './souprava';
 import { vynosDomu } from './vynosy';
 import { skladV } from './dvory';
 import { jeDum } from '../world/domy';
@@ -113,9 +114,10 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
     P = G.power(),
     j = (q: Crew) => q.name.split(' ')[0],
     lidi = c.crew.slice(),
-    // kdo jde s hráčem, spí a jí s ním: doma ze skladu, jinde z batohu
+    // kdo jde s hráčem, spí a jí s ním: doma ze skladu, ve vlaku i z toho, co veze, jinde z batohu
     doma = maDomov(c),
-    zas = doma ? S.store : S.inv,
+    vlak = !doma && naVlaku(),
+    zas = doma ? [S.store] : vlak ? [S.store, S.inv] : [S.inv],
     vari = lidi.filter(q => q.job === 'vari').reduce((a, q) => a + platny(q), 0);
   for (const q of denZdravi(G, c)) N.push(`${j(q)} je zase na nohou`);
   for (const q of lidi) {
@@ -170,8 +172,8 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
   let hlad = 0,
     tepla = 0;
   while (porci-- > 0) {
-    const f = proLidi(zas).sort((a, b) => it(a).val - it(b).val)[0];
-    if (!f || !take(zas, f)) hlad++;
+    const [L, f] = zas.flatMap(L => proLidi(L).map(s => [L, s] as const)).sort((a, b) => it(a[1]).val - it(b[1]).val)[0] || [];
+    if (!L || !f || !take(L, f)) hlad++;
     else {
       if (f.i === 'esus') tepla++;
       if (!doma) sneh.push(it(f).cs.toLowerCase());
@@ -200,7 +202,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
           (S.zver?.length ? 0.05 : 0) +
           zab * 0.03
       );
-    if (maRys(q, 'opilec') && dayN() % 4 === 0) spend([zas], 'vodka', 1) ? ((v += 4), (q.mood += 0.4)) : ((v -= 3), (q.mood -= 0.4 * naladaV()));
+    if (maRys(q, 'opilec') && dayN() % 4 === 0) spend(zas, 'vodka', 1) ? ((v += 4), (q.mood += 0.4)) : ((v -= 3), (q.mood -= 0.4 * naladaV()));
     const vadi = naj.filter(x => x !== q && smir(x, q));
     if (vadi.length) v -= 0.9 * vadi.length;
     if (q.mood < -1) v -= 2;
@@ -208,16 +210,16 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
     q.ver = clamp((q.ver ?? 50) + v * (q.ver! > 80 && v > 0 ? 0.4 : 1), 0, 100);
     q.mood = clamp(q.mood * 0.97, -3, 3);
     if (maRys(q, 'dlouhoprsty') && q.ver < 55 && R.ch(0.16)) {
-      const L = zas.filter(s => !s.jm && (it(s).cat === 'cennost' || it(s).val > 8));
+      const L = zas.flat().filter(s => !s.jm && (it(s).cat === 'cennost' || it(s).val > 8));
       if (L.length) {
         const s = R.pick(L);
-        take(zas, s, 1);
-        N.push(`${doma ? 'Ze skladu' : 'Z batohu'} zmizelo: ` + it(s).cs);
+        for (const l of zas) take(l, s, 1);
+        N.push(`${doma ? 'Ze skladu' : vlak ? 'Z vlaku' : 'Z batohu'} zmizelo: ` + it(s).cs);
         q.zn?.includes('dlouhoprsty') || (R.ch(S.a.roz * 0.08) && q.zn?.push('dlouhoprsty'));
       }
     }
   });
-  if (sneh.length) N.push('Parta snídala z tvého batohu: ' + sneh.join(', '));
+  if (sneh.length) N.push(`Parta snídala ${vlak ? 've vlaku' : 'z tvého batohu'}: ` + sneh.join(', '));
   if (hlad) N.push((doma ? 'Chybí jídlo: ' : 'Parta nemá co jíst: ') + hlad + '×');
   // kdo má dost, odejde; zrádce přitom něco vezme
   for (const q of bezTebe ? lidi : lidi.concat(S.parta)) {

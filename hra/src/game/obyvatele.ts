@@ -5,7 +5,7 @@ import { slysetZdi } from './pohlednice';
 import { kabatu, nalevaSe, topiMesto } from './krajove';
 import { topiVanice, trpeli, zuri } from './vanice';
 import type { Hra } from './base';
-import { S, City, House, Crew, clamp, dayN, has, it, jeZam, mod, spend, stat, temp } from '../core/state';
+import { S, City, House, Crew, clamp, dayN, has, it, jeZam, mod, spend, stat, tempV } from '../core/state';
 import { R, hash } from '../core/rng';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
@@ -170,7 +170,7 @@ export function rukyHal(c: City): number {
   return p ? clamp((prace(c).stroje + rukyParty(c)) / (p * 2), 0, 1) : 1;
 }
 /** Kolik jídla si za den vypěstují. V mrazu jen ve sklepích a za okny. */
-export const zahrady = (c: City) => prace(c).zahrady * (temp() > 4 ? 1.1 : 0.55);
+export const zahrady = (c: City) => prace(c).zahrady * (tempV(c) > 4 ? 1.1 : 0.55);
 /** Obrana domova: zbrojnice, hlídka, parta a hráč. */
 export function obranaM(c: City): number {
   return Math.round(
@@ -224,9 +224,9 @@ export const PORCI_TOBE = REZ.jidlo;
 /** Kolik uhlí je po ruce; tři polena hřejí jako jedno uhlí. */
 const uhli = (L: any[]) => has(L, 'uhli') + Math.floor(has(L, 'drevo') / 3);
 /** Topí se jen v zimě. */
-export const topiSe = () => temp() < 5;
+export const topiSe = (c: City) => tempV(c) < 5;
 /** Přikládá se do kamen? Komu topí teplárna, ten nemusí. */
-const kamna = (c: City) => topiSe() && !topiMesto(c);
+const kamna = (c: City) => topiSe(c) && !topiMesto(c);
 /** S kotelnou ohřeje jedno uhlí třikrát víc lidí, a kdo má teplý kabát, přikládá míň. */
 const naUhli = (c: City) => (darPodz('kolektor', c.id) ? 1.5 : 1) * NA_UHLI * (c.druhy?.includes('kotelna') ? 3 : 1) * (1 + 0.5 * kabatu(c));
 /** Kolik uhlí za den spálí lidé, kteří tu bydlí. */

@@ -11,6 +11,7 @@ import type { Bld } from '../world/panelak';
 import { coDa } from '../game/vynosy';
 import { halaJde } from '../game/tovarna';
 import { topiMesto } from '../game/krajove';
+import { promena } from '../game/okoli';
 import {
   brzda,
   cenaOpravy,
@@ -128,14 +129,14 @@ export function lideDoma(ui: Ui, host: HTMLElement) {
     n < muze ? `vešlo by se ${kolik(muze)}` : hlad ? `udrží se jen ${kolik(muze)}` : 'víc jich teď nepřijde'
   }</small>${
     z ? `<small class="ok">${ic('walk')}zítra ${z === 1 ? 'přijde' : z < 5 ? 'přijdou' : 'přijde'} ${z}</small>` : ''
-  }${N ? `<button class="obp" data-t="parta">${ic('people')}a ${mn(N, 'člověk', 'lidé', 'lidí')} z tvojí party</button>` : ''}</div><div class="obs"><div class="obv pp ${hlad ? 'zle' : ''}">${ic(ch.ic)}<p>${ch.t}</p><button class="bt g" data-ch="1">${ch.cs}</button></div>${V.map(
+  }${c.id === G.c.id && promena(c) ? `<small>${ic('lampaU')}${promena(c)}</small>` : ''}${N ? `<button class="obp" data-t="parta">${ic('people')}a ${mn(N, 'člověk', 'lidé', 'lidí')} z tvojí party</button>` : ''}</div><div class="obs"><div class="obv pp ${hlad ? 'zle' : ''}">${ic(ch.ic)}<p>${ch.t}</p><button class="bt g" data-ch="1">${ch.cs}</button></div>${V.map(
     x => {
       const v = VECI[x.k],
         p = x.n === Infinity ? 1 : x.n > 0 ? Math.min(1, n / x.n) : 1,
         r: [string, string | number, number?][] = [['unese lidí', kolik(x.n)]];
       if (x.k === 'misto') r.push(['opravených vchodů', Object.values(c.houses).filter(opraveny).length]);
       if (x.k === 'bezpeci') r.push(['obrana', obranaM(c)], ['strach ve městě', Math.round(c.cis?.strach ?? 45)]);
-      if (x.k === 'teplo' && !topiSe()) r.push(['teď je teplo', 'netopí se']);
+      if (x.k === 'teplo' && !topiSe(c)) r.push(['teď je teplo', 'netopí se']);
       else if (x.k === 'teplo' && topiMesto(c)) r.push(['teplárna', 'topí všem', 1]);
       return `<div class="obrd ${x.k === b.k ? 'brz' : ''}" ${T(v.cs, v.t, r)}>${ic(v.ic)}<span>${v.cs}</span><u><i style="width:${Math.round(p * 100)}%"></i></u><b>${kolik(x.n)}</b></div>`;
     }

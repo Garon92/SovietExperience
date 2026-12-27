@@ -15,7 +15,7 @@ import { domov } from './svet';
 import { hl } from './hlasy';
 import { klicTrati, naTrati, poKolejich, trate, usek } from './koleje';
 import { kmM } from './doprava';
-import { klicCest, kudyTam } from './kudytam';
+import { klicCest, kudyTam, platiCesta } from './kudytam';
 import { zapis } from './denik';
 
 // ——— světelná mapa doma ———
@@ -80,21 +80,30 @@ interface Soused {
 // a kde neberou rubly, tam se napřed musí něco prodat
 const tiha = (s: { kraj: string; m: string; t: string }) => (!s.t && ITEMS[KRAJOVA[s.kraj].vec].kg > 15 ? 3 : 0) + (smena(s.m) ? 0.7 : 0);
 let paS = '',
+  paK: ReturnType<typeof kudyTam>[] = [],
   soN: Soused | null = null;
 /** Kam je to nejblíž pro věc, kterou doma ještě nemají. Počítá se tím, čím se tam hráč opravdu dostane. */
 export function soused(): Soused | null {
   const M = namape(),
     p = klicCest() + '|' + Object.keys(M).length;
-  if (p === paS) return soN;
+  if (p === paS && paK.every(platiCesta)) return soN;
   paS = p;
+  paK = [];
+  // kam vede opravená trať, to může být blíž než město, které je blíž na mapě
+  const T = new Set([...trate().flatMap(k => k.split('|')), ...Object.values(S.moc?.trat || {}).flatMap(t => [t.m, t.po])]),
+    pocet: Record<string, number> = {};
   const L = CITIES.filter(c => c.kraj !== domaKraj() && M[c.kraj] == null && KRAJOVA[c.kraj] && c.id !== S.city)
     .map(c => ({ c, km: kmM(S.city, c.id) }))
     .sort((a, b) => a.km - b.km)
     // z každého kraje to nejbližší, ať je z čeho vybírat
-    .filter((x, i, A) => A.slice(0, i).filter(y => y.c.kraj === x.c.kraj).length < 2)
-    .slice(0, 12)
+    .filter(({ c }) => {
+      const naT = T.has(c.id) ? c.kraj + '|' : c.kraj;
+      return (pocet[naT] = (pocet[naT] || 0) + 1) <= 2;
+    })
+    .slice(0, 18)
     .map(({ c }) => {
       const k = kudyTam(c.id);
+      paK.push(k);
       return { kraj: c.kraj, m: c.id, den: k.den, t: k.t, ...(k.malo ? { malo: k.malo } : {}) };
     })
     // těžký kus se na zádech daleko nenese: pěšky má přednost to, co se vejde do kapsy

@@ -52,14 +52,16 @@ export const klicCest = () =>
 export const zapomenCesty = () => {
   klic = '';
 };
-export function kudyTam(m: string): Kudy {
+/** Platí spočítaná cesta i s penězi, které má hráč teď? */
+export const platiCesta = (o: Zapis) => !o.j || S.rub >= o.j[0] === o.j[1];
+export function kudyTam(m: string): Zapis {
   const k = klicCest();
   if (k !== klic) {
     klic = k;
     M = new Map();
   }
   let o = M.get(m);
-  if (o && (!o.j || S.rub >= o.j[0] === o.j[1])) return o;
+  if (o && platiCesta(o)) return o;
   o = undefined;
   if (m === S.city) return { den: 0, t: '' };
   const G = { c: S.cities[S.city] } as any;

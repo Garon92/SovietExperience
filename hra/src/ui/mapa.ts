@@ -845,6 +845,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
             : ''
         }
         ${c.vlek ? `<div ${T('Vrak na laně', 'Zpomalí tě a víc se spálí. Odpojí se, až budeš v městě, kde bydlíš.')}>${ic('rope')}<span>na laně</span><b>${AUT[c.vlek.t].cs}</b></div>` : ''}
+        ${c.zpet ? `<div class="z" ${T('Cesta zpátky', 'Vlak tě tam doveze s lidmi, kteří tu zůstanou. V cíli zatím nikoho nemáš: vezmi je do party, nebo se vrať osobním vlakem.', [['bude chybět', mn(c.zpet, 'člověk', 'lidé', 'lidí')]])}>${ic('people')}<span>na zpátek chybí</span><b>${c.zpet}</b></div>` : ''}
         ${c.led ? `<div class="z" ${T('Tenký led', 'Jede se po řece. Čím těžší auto, tím větší sázka.', [['praskne', c.led + ' %']], 'Rodák z Povolží ví, kudy.')}>${ic('led')}<span>led praskne</span><b>${c.led} %</b></div>` : ''}
       </div>
       ${cenyTam(id)}${zak.length ? `<div class="kol">${zak.map(z => `<span ${T('Zakázka', O.zakJm(z), [['do dne', z.do]])}>${ic('papir')}${im(z.i)}${z.n}×</span>`).join('')}</div>` : ''}

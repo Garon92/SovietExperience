@@ -1,10 +1,10 @@
 // Porovnání výbavy: v čem je kus lepší a v čem horší než jiný. Jedno číslo nestačí, protože batoh s větší kořistí může míň unést.
 import { it, St } from '../core/state';
 import { MOD, Mod } from '../data/rules';
-import { score, sg } from './kit';
+import { score, sg, zaTah } from './kit';
 
 /** Od jakého rozdílu už na tom záleží. Záporný práh = lepší je míň. */
-const PRAH: Record<string, number> = { arm: 2, heat: 3, chlad: 3, cap: 3, ochr: 10, rng: 3, hit: 8, crit: 8, noise: -4, mag: 5, sesly: -20 };
+const PRAH: Record<string, number> = { arm: 2, heat: 3, chlad: 3, cap: 3, ochr: 10, rng: 2, hit: 8, crit: 8, noise: -4, mag: 5, sesly: -20, tah: 1 };
 const CISLO: Record<string, [string, string]> = {
   arm: ['ochrana', ''],
   heat: ['teplo', ''],
@@ -17,7 +17,8 @@ const CISLO: Record<string, [string, string]> = {
   noise: ['hluk', ''],
   mag: ['zásobník', ''],
   sesly: ['opotřebení', '%'],
-  sila: ['rána na akci', '%']
+  sila: ['rána na akci', '%'],
+  tah: ['rány za tah', '']
 };
 /** Bonusy, u kterých je lepší míň. */
 const MIN = new Set<Mod>(['eat', 'nafta']);
@@ -29,13 +30,18 @@ export interface Rozdil {
   /** „+18 %“ */ o: string;
   /** o kolik prahů je kus lepší (záporné = horší) */ v: number;
 }
+/** Jak silná je jedna rána: těžká zbraň s méně ranami má smysl proti pancíři. */
+const rana = (s: St) => (it(s).dmg ? (it(s).dmg![0] + it(s).dmg![1]) / 2 : 0);
 const strelna = (s: St) => (it(s).rng || 1) > 3;
 const cisla = (s: St) => {
   const d = it(s) as any,
     o: Record<string, number> = {};
   for (const k in PRAH) if (d[k]) o[k] = d[k];
   if (s.o && s.o > 5) o.sesly = Math.round(s.o);
-  if (d.dmg) o.sila = (d.dmg[0] + d.dmg[1]) / 2 / (d.ap || 1);
+  if (d.dmg) {
+    o.sila = (d.dmg[0] + d.dmg[1]) / 2 / (d.ap || 1);
+    o.tah = zaTah(s);
+  }
   for (const [m, v] of [...((d.mm || []) as [Mod, number][]), ...((s.m || []) as [Mod, number][])]) {
     const k = JAKO[m] || 'm:' + m;
     o[k] = (o[k] || 0) + v;
@@ -51,6 +57,10 @@ export function rozdily(s: St, od: St): Rozdil[] {
     const a = A[k] || 0,
       b = B[k] || 0;
     if (Math.abs(a - b) < 0.05) continue;
+    if (k === 'tah') {
+      L.push({ cs: CISLO.tah[0], o: `${b} → ${a}`, v: a - b });
+      continue;
+    }
     if (k === 'sila') {
       const p = Math.round((a / Math.max(0.01, b) - 1) * 100);
       if (p) L.push({ cs: CISLO.sila[0], o: sg(p) + ' %', v: p / 20 });
@@ -68,6 +78,7 @@ const UMI = new Set(['holinky', 'valenky', 'raketnice', 'kytara']);
 /** Má kus něco, co ten druhý nedá? Pak ho nejde vzít jen jako horší verzi téhož. */
 export const vynika = (s: St, od: St): boolean =>
   rozdily(s, od).some(r => r.v >= 1) ||
+  rana(s) > rana(od) * 1.15 ||
   (!!it(s).ammo && it(s).ammo !== it(od).ammo) ||
   (s.up || []).some(u => !od.up?.includes(u)) ||
   Object.keys(it(s).ef || {}).some(k => !(it(od).ef as any)?.[k]) ||

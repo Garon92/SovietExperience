@@ -342,7 +342,9 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
   // starý dvůr dál jede jen s tím, co v něm zůstalo
   if (dvur) {
     delete o.tok;
+    delete o.tokM;
     delete o.tokV;
+    delete o.tokK;
   }
   stat('stehovani');
   zapis('home', `Nový domov: ${misto(P.kam)!.cs}`);

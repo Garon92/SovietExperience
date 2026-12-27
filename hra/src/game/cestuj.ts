@@ -1,5 +1,6 @@
 // Přejezd: zaplatit cestu, přepnout město i se skladem, dopočítat dny, které mezitím uběhly doma i ve Svazu.
 import { navrat } from './okoli';
+import { zaplatili } from './jizda-vlaku';
 import { denStavby } from './pristav';
 import type { Hra } from './base';
 import { S, City, dayN, stat, clamp, add, mk, it, um, has, kusy } from '../core/state';
@@ -177,9 +178,12 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
     cvic('mec', 60, 'trat');
   }
   S.t += Math.max(10, Math.round(c.den * 1440));
-  const vrak = presunAuto(c),
+  const cest = c.auto?.dal?.kam === c.kam ? c.auto.dal.cest : c.cest?.rub ? ([c.cest.n, c.cest.rub] as [number, number]) : undefined,
+    vrak = presunAuto(c),
     nov = prestup(G, c.kam, od);
   if (vrak) G.vzkazy.push(vrak);
+  if (c.auto?.dal?.kam === c.kam) delete c.auto.dal;
+  if (cest) G.vzkazy.push(zaplatili(cest));
   const N = dorazil(G, c, pryc, d0, nov, true),
     dal = () => poPrijezdu(G, c, nov, N);
   prijezd ? prijezd(nov, dal) : dal();

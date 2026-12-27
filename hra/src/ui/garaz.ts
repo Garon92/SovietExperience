@@ -12,7 +12,9 @@ import * as D from '../game/doprava';
 import { dilaTu, zalozDilo } from '../game/krajove';
 import type { Dilo } from '../data/krajove';
 import { T } from './rozhovor';
-import { misto } from '../data/mista';
+import { misto, kMestu } from '../data/mista';
+import { soused } from '../game/dalsikraj';
+import { kudyTam } from '../game/kudytam';
 import { DOV } from '../data/postava';
 import { TAH } from '../data/vagony';
 import { nejdeNastoupit, vagTah } from '../game/souprava';
@@ -85,6 +87,23 @@ export function garaz(ui: Ui, kdo?: string) {
       `<div class="rd"><span>${ic('crate')}${O.beden(uveze(t, up, id))}</span><span>${ic('map')}${kmDen(t, up)} km</span><span>${ic('wrench')}${Math.round(st)} %</span></div>`;
   const karta = (id: string, t: string, st: number, up: string[], vrak: boolean, cena: string, m = false, jm = AUT[t].cs, obr = autoIm(t, vrak)) =>
     `<button class="akr ${vyb === id ? 'on' : ''}" data-id="${id}"><div class="aft">${obr}</div>${cena ? `<span class="ce ${m ? 'm' : ''}">${cena}</span>` : ''}<b>${jm}</b>${rada(t, up, st, id)}<i class="sv" style="width:${clamp(st, 2, 100)}%;background:${st > 60 ? '#7f9a34' : st > 30 ? '#c69a34' : '#b8442c'}"></i></button>`;
+  /** Co se opravou změní: o kolik dřív se s ním dojede tam, kam má hráč zrovna namířeno. */
+  const prinese = (t: string, up: string[]): [string, string, string, string, string?][] => {
+    const m = soused()?.m,
+      M = m && misto(kMestu(m));
+    if (!m || !M) return [];
+    const p = D.planCesty(G, m, { id: '~', t, kde: S.city, st: 100, up, nak: [] } as O.Auto),
+      ted = kudyTam(m).den;
+    if (p.ne || p.den > ted - 0.5) return [];
+    return [
+      [
+        'map',
+        M.cs,
+        `${Math.round(ted)} → ${dni(Math.max(1, Math.round(p.den)))}`,
+        'Jak dlouho tam jedeš s tím, co máš teď, a jak dlouho s ním, až bude jezdit.'
+      ]
+    ];
+  };
   const fakta = (t: string, st: number, up: string[], extra: [string, string, string, string, string?][] = []) => {
     const A = AUT[t],
       F: [string, string, string, string, string?][] = [
@@ -162,7 +181,7 @@ export function garaz(ui: Ui, kdo?: string) {
         muze = utahnou();
       // kdo ho jednou viděl, najde ho i na mapě
       a.vi = 1;
-      return `<div class="aft">${autoIm(a.t, true)}</div><h3>${A.cs}, vrak</h3><p>${A.t}</p>${fakta(a.t, a.st, a.up)}${dily(L)}${staci(L) || maDomov(G.c) ? '' : `<p>Najdeš ho na mapě: klikni na ${misto(S.city)!.cs} a uvidíš, co vzít.</p>`}
+      return `<div class="aft">${autoIm(a.t, true)}</div><h3>${A.cs}, vrak</h3><p>${A.t}</p>${fakta(a.t, a.st, a.up, prinese(a.t, a.up))}${dily(L)}${staci(L) || maDomov(G.c) ? '' : `<p>Najdeš ho na mapě: klikni na ${misto(S.city)!.cs} a uvidíš, co vzít.</p>`}
       <div class="bts"><button class="bt" data-vrak ${staci(L) ? '' : 'disabled'} ${T('Opravit vrak', staci(L) ? 'Zabere šest hodin. Lepší mechanik ho spraví líp.' : 'Chybí díly. Které, je vidět nahoře.', [['bude mít', Math.round(clamp(46 + S.dov.mec * 0.4, 46, 92)) + ' %']])}>${ic('wrench')}Opravit</button>${
         A.kudy !== 'silnice'
           ? ''

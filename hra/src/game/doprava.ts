@@ -260,6 +260,7 @@ export interface Cesta {
   /** co se cestou opraví: úseky, materiál dohromady, kolik dní to přidá a kdo pomůže */ oprava?: OpravaC;
   /** jízdenka na osobní vlak */ jizdne?: number;
   /** vrak, který jede na laně */ vlek?: Auto;
+  /** kolik lidí bude chybět, aby vlak z cíle zase odjel */ zpet?: number;
 }
 export interface OpravaC {
   U: [string, string][];
@@ -337,6 +338,7 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
     lidi = 1 + S.parta.length;
   let km = kmM(od, kam),
     ne: string | undefined,
+    zpet = 0,
     pres: string[] | undefined,
     chybi: [string, string] | undefined,
     roz = 0,
@@ -407,7 +409,10 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
       ne = 'Trať je rozbitá';
       ((km = c.km), (pres = c.L), (chybi = rozbiteNa(c.L)[0]));
     }
-    const treba = um('rizVlak') ? 1 : d.lidi || 1;
+    const treba = um('rizVlak') ? 1 : d.lidi || 1,
+      C = S.cities[kam];
+    // co vyjede s lidmi z města, to v cíli stojí, dokud tam nikdo další není
+    if (!jeSpoj(auto) && !jeZast(kam)) zpet = Math.max(0, treba - lidi - (C?.crew.length || 0) - (C?.lidi || 0));
     // ve vlaku se počítají lidi z města, u kterého stojí
     const zde = naVlaku() ? S.cities[od] : G.c;
     // na zastávku dojela celá osádka, tak s ní i odjede
@@ -558,6 +563,7 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
     roz: roz || undefined,
     oprava,
     jizdne: jeSpoj(auto) && !ne ? jizdne(km) : undefined,
+    zpet: (!ne && zpet) || undefined,
     cest: d?.kudy === 'koleje' && auto?.vag?.length && !zbyde && !ne ? cestujici(auto.vag, od, kam, km, lidi, auto.up) : undefined,
     vlek
   };

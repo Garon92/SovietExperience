@@ -267,9 +267,25 @@ export function nadraziOkno(ui: Ui, nastoupit = false) {
         : ''
     }</div>`;
   };
+  /** Města, kam už odsud hráč dojel: tabule na nádraží je zná jménem. */
+  const spojena = () => {
+    const L = [
+      ...new Set(
+        (S.pout || [])
+          .map(k => k.split('|'))
+          .filter(k => k.includes(m))
+          .map(k => (k[0] === m ? k[1] : k[0]))
+      )
+    ].filter(k => misto(k));
+    return L.length
+      ? `<span class="spj" ${T('Odtud už znáš cestu', L.map(k => misto(k)!.cs).join(', '))}>${ic('map')}${L.slice(-3)
+          .map(k => misto(k)!.cs)
+          .join(' · ')}${L.length > 3 ? ` +${L.length - 3}` : ''}</span>`
+      : '';
+  };
   const kresli = () => {
     const st = uNastupiste();
-    e.innerHTML = `<div class="plate">${ic('train')}<b>NÁDRAŽÍ ${misto(m)!.cs.toUpperCase()}</b>${st ? `<span>vlak stojí, odjíždí v ${cas(Math.max(S.t, st.odj))}</span>` : ''}</div>
+    e.innerHTML = `<div class="plate">${ic('train')}<b>NÁDRAŽÍ ${misto(m)!.cs.toUpperCase()}</b>${st ? `<span>vlak stojí, odjíždí v ${cas(Math.max(S.t, st.odj))}</span>` : ''}${spojena()}</div>
     <div class="hl"><div class="sch">${schema()}</div><div class="bk dk">${bok()}</div></div>
     <div class="sp"><div class="tab"><h4>PŘÍJEZDY</h4>${rad()}</div><div class="ods dk"><h4>ODSTAVNÁ KOLEJ</h4>${kolej()}</div></div>`;
     vlaky();

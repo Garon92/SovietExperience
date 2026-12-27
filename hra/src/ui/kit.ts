@@ -3,7 +3,7 @@ import { AUT, AUTA } from '../data/auta';
 import { IC } from './icons.gen';
 import { ITEMS, ORDER, QN, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import { MOD, Mod } from '../data/rules';
-import { S, St, it, jeZam, mod, temp } from '../core/state';
+import { S, St, it, jeZam, maxAp, mod, temp } from '../core/state';
 import { POV } from '../data/postava';
 import { hlavniSur } from '../data/kuchyne';
 import { LIDI, LW } from '../render/portret/lide';
@@ -173,11 +173,17 @@ export const setBetter = (f: (s: St) => boolean) => {
 };
 const better = (s: St) => cmp(s);
 export const sg = (v: number) => (v > 0 ? '+' : '−') + String(Math.abs(Math.round(v * 10) / 10)).replace('.', ',');
+/** Kolikrát se s ní dá zaútočit za jeden tah s tolika akcemi, kolik hráč má. */
+export const zaTah = (s: St): number => {
+  const d = it(s),
+    a = d.ap || 1;
+  return Math.floor(maxAp() / Math.max(1, a - (S.a.sil >= 6 && a >= 6 && !d.ammo ? 1 : 0)));
+};
 /** Krátký popis věci: jen čísla. */
 export const facts = (s: St): string[] => {
   const d = it(s),
     o: string[] = [];
-  if (d.dmg) o.push(`rána ${d.dmg[0]}–${d.dmg[1]}`, `${d.ap} akce`);
+  if (d.dmg) o.push(`rána ${d.dmg[0]}–${d.dmg[1]}`, `${d.ap} akce`, `${zaTah(s)}× za tah`);
   if (d.rng && d.rng > 1) o.push(`dostřel ${d.rng} m`);
   if (d.arm) o.push('ochrana ' + d.arm);
   if (d.heat) o.push('teplo ' + sg(d.heat));

@@ -273,7 +273,8 @@ export interface City {
   /** o čem už hráč ví, že se to do skladu nevejde */ plno?: string[];
   /** co dvůr přidá do skladu za minutu, když tu hráč není; tokV = dávek výzkumu */ tok?: Record<string, number>;
   tokV?: number;
-  /** ve kterém období se to měřilo; bez čísla se přeměří */ tokO?: number;
+  /** co za minutu opravdu vyrobí, i když si to dvůr hned zase vezme */ tokM?: Record<string, number>;
+  /** za jakých okolností to platí: období, co ve skladu došlo a čeho je po strop; bez toho se přeměří */ tokK?: string;
   /** převzaté vchody, kde ještě hráč neřekl, co tam bude platit: klíč a co u toho kdo řekl */ prav?: [string, string][];
   /** čísla města 0 až 100 */ cis?: Record<Cislo, number>;
   /** co má hráč ve městě, když je jinde */ sklad?: St[];
@@ -333,6 +334,7 @@ export interface ProbS {
   den?: number;
 }
 export interface ZadF {
+  /** počítá se podle oken, za kterými někdo bydlí */ okna?: 1;
   /** co chtějí: věc, nebo skutek (pořadí v seznamu frakce) */ i?: string;
   s?: number;
   n: number;
@@ -1237,13 +1239,19 @@ export const take = (L: St[], s: St, n = 1) => {
   if (s.n <= 0) L.splice(k, 1);
   return { ...s, n: m };
 };
-/** Pojmenovaná ani upravená věc se nikdy nespotřebuje jako obyčejná surovina. */
-export const svoje = (s: St) => !!s.jm || !!s.up?.length;
+/** Pojmenovaná, upravená ani zamčená výbava se nikdy nespotřebuje jako obyčejná surovina. */
+export const svoje = (s: St) => !!s.jm || !!s.up?.length || (!!s.zam && !!ITEMS[s.i].slot);
 /** Kolik kusů jde dát, prodat nebo zpracovat; bez pojmenovaných a upravených. */
 export const volne = (L: St[], i: string) => L.reduce((a, s) => a + (s.i === i && !svoje(s) ? s.n : 0), 0);
 const vzacna = (s: St) => !!s.jm && !ITEMS[s.i].slot && ITEMS[s.i].cat !== 'nastroj';
 export const has = (L: St[], i: string) => L.reduce((a, s) => a + (s.i === i && !vzacna(s) ? s.n : 0), 0);
 export const spend = (Ls: St[][], i: string, n: number) => {
+  if (ITEMS[i]?.slot) {
+    // z výbavy padne ten nejhorší kus, ať leží kdekoliv
+    const K = Ls.flatMap(L => L.filter(s => s.i === i && !svoje(s)).map(s => [L, s] as const));
+    for (const [L, s] of K.sort((a, b) => (a[1].q || 0) - (b[1].q || 0) || (b[1].o || 0) - (a[1].o || 0)).slice(0, n)) if (take(L, s)) n--;
+    return n <= 0;
+  }
   for (const L of Ls)
     for (const s of [...L]) {
       if (s.i !== i || n <= 0 || svoje(s)) continue;
@@ -1420,6 +1428,17 @@ export const obdobi = (t = S.t) => Math.floor(((dayN(t) - 1) % 28) / 7),
 export const krajS = () => KRAJ[cityS()?.kraj || 'stred'] || KRAJ.stred;
 /** Podnebí města, kde hráč je: teplota ve 14 h podle období. */
 export const mrazS = () => mrazM(cityS()?.id || '', cityS()?.kraj);
+/** Kolik stupňů je zrovna v jiném městě. */
+export const tempV = (c: City) => {
+  const m = S.city;
+  if (c.id === m) return temp();
+  S.city = c.id;
+  try {
+    return temp();
+  } finally {
+    S.city = m;
+  }
+};
 /** O kolik je letošní zima tužší než ta první: každý rok o kousek, nejvýš o deset stupňů. */
 export const tuzsi = (t = S.t) => (obdobi(t) === 0 ? Math.min(10, 1.5 * Math.floor((dayN(t) - 1) / 28)) : 0);
 /** Teplota bez vánice. Nikdy neskočí: poslední dva dny období už je cítit to příští a výkyv jednoho dne přechází v druhý. */

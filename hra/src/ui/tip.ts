@@ -323,7 +323,12 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   const r: Row[] = [];
   for (const f of F) {
     const a = f.match(/^(\d+) akce$/),
-      k = a ? ['', 'jedna rána', mn(+a[1], 'akce', 'akce', 'akcí')] : f.match(/^(.*?)\s+([+−]?[\d–]+.*)$/);
+      za = f.match(/^(\d+)× za tah$/),
+      k = a
+        ? ['', 'jedna rána', mn(+a[1], 'akce', 'akce', 'akcí')]
+        : za
+          ? ['', 'za jeden tah', +za[1] ? mn(+za[1], 'rána', 'rány', 'ran') : 'nestihneš']
+          : f.match(/^(.*?)\s+([+−]?[\d–]+.*)$/);
     if (!k) {
       r.push([f, '']);
       continue;

@@ -92,7 +92,7 @@ export const FRAKCE: Frakce[] = [
     skutek: [
       ['v:vse', 40, 'Vyrob na dvoře 40 kusů'],
       ['strojeP', 4, 'Postav čtyři stroje'],
-      ['rozsviceno', 3, 'Rozsviť tři okna'],
+      ['okna', 3, 'Rozsviť tři okna'],
       ['trate', 1, 'Oprav úsek trati']
     ]
   },
@@ -173,7 +173,7 @@ export const FRAKCE: Frakce[] = [
     ],
     skutek: [
       ['ukoly', 1, 'Splň někomu slib'],
-      ['rozsviceno', 4, 'Rozsviť čtyři okna'],
+      ['okna', 4, 'Rozsviť čtyři okna'],
       ['dary', 2, 'Obdaruj dva lidi']
     ]
   },

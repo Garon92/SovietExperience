@@ -20,6 +20,16 @@ import { audio } from '../audio/audio';
 /** Od kolika lidí začíná který stupeň: svíčka, kouř, okna a prádlo, dvůr s dětmi, sídliště, malé město. */
 export const STUPNE = [0, 1, 10, 30, 90, 240];
 export const stupen = (c: City) => STUPNE.filter(n => (c.lidi || 0) >= n).length - 1;
+/** Od kolika lidí je na dvoře vidět, že se něco chystá. */
+const CHYSTA = 190;
+const chysta = (c: City) => (c.lidi || 0) >= CHYSTA && stupen(c) < 5;
+/** Jak daleko je další proměna ulice, jen slovem: číslo by z toho udělalo úkol. */
+export const promena = (c: City): string => {
+  const s = stupen(c);
+  if (!c.lidi || s >= STUPNE.length - 1) return '';
+  const k = (c.lidi - STUPNE[s]) / (STUPNE[s + 1] - STUPNE[s]);
+  return k > 0.75 ? 'Na ulici se něco chystá.' : k > 0.4 ? 'Ulice se zase brzy promění.' : 'S každým dalším člověkem je ulice živější.';
+};
 /** Co na kterém stupni kolem domu přibude: [věc, jak daleko od dveří, rozsvícená?]. Pořadí se nesmí měnit, jen přidávat. */
 const VECI: [string, number, 1?][][] = [
   [],
@@ -85,7 +95,8 @@ export const klicOkoli = (c: City): string =>
           .map(([k, h]) => k + (h.el ? 'e' : '') + (h.top ? 't' : ''))
           .join(),
         klicPristavu(c),
-        c.vag || 0
+        c.vag || 0,
+        ...(chysta(c) ? ['ch'] : [])
       ].join('|');
 const vchodDomu = (c: City, E: Estate) => E.entries.find(e => e.b === c.base.b && e.sec === c.base.sec);
 /** Směr od domu ven. */
@@ -176,6 +187,52 @@ export function oblecDomov(c: City, E: Estate) {
         p = misto(s + ':' + i, k, e.out[0] + Math.cos(a) * q, e.out[1] + Math.sin(a) * q, 16);
       dej(s + ':' + i, k, p, !!on);
     });
+  // než dvůr dostane to největší, je vidět, že na něm někdo staví
+  if (chysta(c))
+    [
+      ['leseni', 28, 0.5],
+      ['tabule_dum', 24, 0.35],
+      ['paleta', 26, 0.7]
+    ].forEach(([k, q, a], i) => {
+      const b = smer + (a as number);
+      if (PROPS[k as PropKind])
+        dej(
+          'ch' + i,
+          k as string,
+          misto('ch' + i, k as string, ox + Math.cos(b) * (q as number), oz + Math.sin(b) * (q as number), 16),
+          k === 'tabule_dum'
+        );
+    });
+}
+/** Jednou za hru: první večer, kdy je dvůr plný. Lidé vyjdou ven, světla se rozsvítí a hraje se. */
+function prvniVecer(G: Game): boolean {
+  const c = G.c,
+    S1 = (c.stopy ||= {}),
+    en = vchodDomu(c, G.city),
+    h = hour();
+  if (S1.vecer || stupen(c) < 5 || !en || G.floor || G.rd || G.scena || G.mode !== 'volno' || h < 18 || h > 22.5 || storm() > 0.45) return false;
+  if (G.ui.st.on || G.ui.zar.on || Math.hypot(en.out[0] - G.me.px, en.out[1] - G.me.pz) > 26) return false;
+  S1.vecer = dayN();
+  G.ui.banner('Tolik oken', 'Venku se rozsvítilo a všichni vyšli před dům');
+  const r = rng(hash(c.seed + '/vecer')),
+    L = G.city.lvl;
+  for (let i = 0; i < 14; i++) {
+    for (let t = 0; t < 12; t++) {
+      const x = en.out[0] + r.int(-9, 9),
+        z = en.out[1] + r.int(-9, 9);
+      if (Math.hypot(x - en.out[0], z - en.out[1]) < 3 || !L.free(x, z) || G.occu(x, z) || FIG.some(f => f.u.x === x && f.u.z === z)) continue;
+      const dite = i % 4 === 3;
+      uzPracuje(G, postav(G, `v${i}`, [x, z], dite, dite ? 'dite' : 'soused'), dite, [...FIG.map(f => f.u), ...G.street], r);
+      break;
+    }
+  }
+  audio.sfx('light_on', { vol: 0.8 });
+  setTimeout(() => audio.sfx('harmonika', { vol: 0.42 }), 900);
+  setTimeout(() => audio.sfx('deti', { vol: 0.3 }), 2600);
+  setTimeout(() => audio.sfx('potlesk', { vol: 0.4 }), 7000);
+  hlasT = 14;
+  G.save();
+  return true;
 }
 /** Vyšlapaná pěšina ve sněhu i v trávě, trochu křivá. */
 function cesticka(E: Estate, a: P2, b: P2) {
@@ -386,6 +443,7 @@ export function okoliTick(G: Game, dt: number) {
   }
   if (SPD.sim || (hlasT -= dt) > 0) return;
   hlasT = R.f(5, 13);
+  if (jeZivo(G.c) && prvniVecer(G)) return;
   zvukDomu(G);
 }
 /** Za dveřmi, kde se bydlí, je slyšet život. Na dvoře děti a u velkého domova i zvonek tramvaje. */

@@ -172,7 +172,6 @@ export function rozsv(G: Hra, id: string): Rozsv {
     vlastni = kwMesta(id),
     z: [string, number][] = [];
   if (vlastni) z.push(['místní dvory a budovy', vlastni]);
-  const od = nejblizsiSvetlo(id);
   let ved: Rozsv['ved'],
     ma = vlastni;
   // proud z elektráren kraje teče sám, z jiného města jen po vedení
@@ -183,11 +182,14 @@ export function rozsv(G: Hra, id: string): Rozsv {
         s.hotovo &&
         ((s.id === 'elektrarna' && M(s.m).kraj === kr) || (s.id === 'prehrada' && (M(s.m).kraj === kr || SOUSEDI(M(s.m).kraj).includes(kr))))
     );
+  // zaplacené vedení vede pořád odtamtud, odkud se natáhlo, i kdyby se mezitím rozsvítilo něco blíž
+  const zbyva = zbytky(),
+    stoji = mocS().ved[obecM(id)],
+    od = stoji && stoji in S.svit! && M(stoji) ? stoji : odkudProud(id, chce - vlastni, zbyva);
   if (od) {
     const km = kmBetween(obecM(id), od),
       // elektrárna v kraji krmí krajskou síť, ne tu za hranicí
-      st = velke ? doma : sit(M(od).kraj),
-      zb = Math.max(0, st.ma - st.chce),
+      zb = zbyva(velke ? kr : M(od).kraj),
       k = dar('vedeni') ? 0.5 : 1;
     ved = {
       od,
@@ -210,19 +212,19 @@ export function rozsv(G: Hra, id: string): Rozsv {
   const p = jeHlavni(id) && !pan(kr);
   return { traf, kw: { ma, chce, z }, pan: p, ved, jde: !sviti(id) && traf.ma >= traf.chce && ma >= chce && !p };
 }
-/** Nejbližší město, které svítí ručně; vedení se táhne z něj. */
-export function nejblizsiSvetlo(id: string): string | undefined {
-  let o: string | undefined,
-    d = 1e9;
-  for (const k of kdeSviti()) {
-    if (S.svit![k] < 0 || k === obecM(id) || !M(k)) continue;
-    const q = kmBetween(obecM(id), k);
-    if (q < d) {
-      d = q;
-      o = k;
-    }
-  }
-  return o;
+/** Kolik proudu zbývá v kterém kraji; každý se spočítá jednou. */
+const zbytky = () => {
+  const Z: Record<string, number> = {};
+  return (kr: string) => (Z[kr] ??= ((s = sit(kr)) => Math.max(0, s.ma - s.chce))());
+};
+/** Odkud táhnout nové vedení: nejbližší svítící město, které proudu zbývá dost, jinak aspoň nějaký, jinak prostě nejbližší. */
+function odkudProud(id: string, chybi: number, zbyva: (kr: string) => number): string | undefined {
+  const L = kdeSviti()
+    .filter(k => S.svit![k] >= 0 && k !== obecM(id) && M(k))
+    .map(k => [k, kmBetween(obecM(id), k)] as const)
+    .sort((a, b) => a[1] - b[1])
+    .map(q => q[0]);
+  return L.find(k => zbyva(M(k).kraj) >= Math.max(1, chybi)) || L.find(k => zbyva(M(k).kraj) > 0) || L[0];
 }
 export const mamNa = (L: N) => L.every(([i, n]) => poRuce(i) >= n);
 export const vezmi = (L: N) => L.forEach(([i, n]) => zPoRuky(i, n));
@@ -677,6 +679,8 @@ export function zadost(f: string): ZadF {
   const Z = mocS().zad,
     z = Z[f],
     F = FR[f];
+  // dřív se počítaly jen hráčovy vlastní byty, teď každé okno, za kterým někdo bydlí
+  if (z?.s != null && F.skutek[z.s][0] === 'okna' && !z.okna) ((z.okna = 1), (z.od = mer('okna')));
   if (z && z.do >= dayN()) return z;
   const r = rng(hash([S.seed, 'zad', f, dayN()].join('/'))),
     k = 1 + prizen(f) * 0.35;
@@ -688,7 +692,7 @@ export function zadost(f: string): ZadF {
   // koleje chce jen od toho, kdo má čím po nich jezdit
   const s = r.pick(F.skutek.map((_, j) => j).filter(j => F.skutek[j][0] !== 'trate' || (S.auta || []).some((a: any) => poKoleji(a.t)))),
     [p, n] = F.skutek[s];
-  return (Z[f] = { s, n: n >= 6 ? Math.round(n * k) : n, od: mer(p), do: dayN() + 8 });
+  return (Z[f] = { s, n: n >= 6 ? Math.round(n * k) : n, od: mer(p), do: dayN() + 8, ...(p === 'okna' && { okna: 1 as const }) });
 }
 export const stavZadosti = (f: string): { ma: number; n: number; jde: boolean } => {
   const z = zadost(f),
@@ -801,6 +805,7 @@ const syta = () => spravovana().filter(id => sviti(id) && cisla(hlavniZ(id)!).ji
 /** Kolik má hráč teď toho, co plán měří. */
 export function mer(co: string): number {
   if (co === 'svit') return kolikSviti();
+  if (co === 'okna') return Object.values(S.cities).reduce((a, c) => a + oken(c), 0);
   if (co === 'syta') return syta();
   if (co === 'lidi') return Object.values(S.cities).reduce((a, c) => a + zije(c), 0);
   if (co === 'pratele') return FRAKCE.filter(f => prizen(f.id) >= 3).length;

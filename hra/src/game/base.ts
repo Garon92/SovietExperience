@@ -36,6 +36,8 @@ import { novyCrew as zKoho, denDoma, platny } from './domov';
 import { denSvazu, zpravaTrhu, zasobaMesta } from './obchod';
 import { denDluhu } from './vymahaci';
 import { denDvoru } from './dvory';
+import { cilPatro } from './obsazeni';
+import { SPRAVCI } from '../data/spravci';
 import { denKrajove, ukolVraku } from './krajove';
 import { denNormy } from './norma';
 import { denTras } from './trasy';
@@ -1391,9 +1393,11 @@ export class Hra extends Dvur {
     if (this.mode === 'konec') return;
     for (const k in this.c.dead) {
       if (!k.endsWith(':d')) continue;
-      const [b, s] = k.split('/').map(Number),
+      const [b, s, f] = k.split('/').map(Number),
         B = this.city.blds[b];
-      if (B && obytny(B) && !this.c.houses[hk(b, s)]?.mine) this.capture(b, s);
+      if (!B || B.vez != null || this.c.houses[hk(b, s)]?.mine) continue;
+      // u domu domovník, u kina, dolu nebo úřadu ten, kdo ho drží; pán kraje má vlastní konec
+      if (obytny(B) || (SPRAVCI[B.kind] && f === cilPatro(B, s) && this.c.sef !== hk(b, s))) this.capture(b, s);
     }
     this.nabidniPravidla(2500);
   }

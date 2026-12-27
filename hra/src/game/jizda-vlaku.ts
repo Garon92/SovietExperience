@@ -304,6 +304,13 @@ function uklidFrezou(G: Hra, a: Auto, j: JizdaV, k: number) {
   // co zapadlo na úseku, jehož zastávku vlak nemíjí
   if (k >= 1) for (const z of naCesteZ(j.pres)) if (z.t === 'zavej') uklidZatar(z.z);
 }
+/** Cestující vystoupili v cíli a zaplatili, ať hráč jel uvnitř, nebo přes mapu. */
+export function zaplatili([n, rub]: [number, number]): string {
+  S.rub += rub;
+  stat('cestujicich', n);
+  audio.sfx('trade', { vol: 0.5 });
+  return `Cestující zaplatili ${rub} ₽`;
+}
 /** Vlak zastavil v cíli. */
 function dojel(G: Hra, a: Auto, j: JizdaV) {
   const V = S.vlak!,
@@ -316,12 +323,7 @@ function dojel(G: Hra, a: Auto, j: JizdaV) {
     if (zb > 0 && j.puv.pal![0] !== 'kanystr') add(S.store, mk(j.puv.pal![0], zb));
     a.dal = { kam: j.puv.kam, cest: j.puv.cest };
   }
-  if (j.cest) {
-    S.rub += j.cest[1];
-    stat('cestujicich', j.cest[0]);
-    G.ui.toast(`Cestující zaplatili ${j.cest[1]} ₽`, 'coin', 1);
-    audio.sfx('trade', { vol: 0.5 });
-  }
+  if (j.cest) G.ui.toast(zaplatili(j.cest), 'coin', 1);
   delete V.j;
   zacniStat(j.kam);
   if (dvoj[0] !== dvoj[1] && !(S.pout ||= []).includes(dvoj.join('|'))) S.pout.push(dvoj.join('|'));

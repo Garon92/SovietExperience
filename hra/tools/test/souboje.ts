@@ -9,6 +9,7 @@ import { druzinaPryc } from '../../src/game/parta';
 import { FOES } from '../../src/data/rules';
 import { ITEMS } from '../../src/data/items';
 import { MISTA } from '../../src/game/ulice';
+import { POV } from '../../src/data/postava';
 import { skore, slovo, mojeRany } from '../../src/game/sila';
 const G = G0 as any,
   ui = ui0 as any,
@@ -35,17 +36,20 @@ const od = <T>(L: [number, T][], l: number) => (L.filter(x => x[0] <= l).at(-1) 
 function hrac(l: number, r: Rng, lepsi: number) {
   S.lvl = l;
   S.xp = 0;
-  for (const k in S.a) (S.a as any)[k] = 2;
+  // začíná se stejně jako ve hře: povolání dá vlastnosti i dovednosti, každá úroveň bod navíc
+  const P = POV[r.pick(Object.keys(POV)) as keyof typeof POV];
+  Object.assign(S.a, P.a);
   const A = Object.keys(S.a),
-    hl = r.shuf(['sil', 'mrs', 'vyd', 'obr'].filter(k => A.includes(k)));
-  for (let i = 0; i < 6 + l; i++) {
+    hl = r.shuf(['sil', 'mrs', 'vyd']);
+  for (let i = 1; i < l; i++) {
     const k = (r.ch(0.62) ? hl[i % 2] : r.pick(A)) as 'sil';
     S.a[k] = Math.min(12, S.a[k] + 1);
   }
   const z = r.pick(od(ZBR, l + lepsi)),
     strel = !RUKA.includes(z);
-  for (const d in S.dov) (S.dov as any)[d] = Math.min(100, Math.round(l * 1.1));
-  (S.dov as any)[strel ? 'str' : 'rva'] = Math.min(100, 6 + l * 3);
+  for (const d in S.dov) (S.dov as any)[d] = Math.min(100, ((P.dov as any)[d] || 0) + Math.round((l - 1) * 1.1));
+  const bojova = strel ? 'str' : 'tez';
+  S.dov[bojova] = Math.min(100, S.dov[bojova] + l * 2);
   S.eq = {};
   S.inv.length = 0;
   S.parta.length = 0;

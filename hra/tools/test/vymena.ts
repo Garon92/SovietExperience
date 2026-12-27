@@ -1,5 +1,5 @@
 // Co se nesmí prodat ani ztratit omylem: zachovalejší zbraň, kus, který něco umí, a stroj, který jel v cizím vlaku.
-import { S, setS } from '../../src/core/state';
+import { S, newSave } from '../../src/core/state';
 import { jasneHorsi, jasneLepsi } from '../../src/ui/porovnej';
 import { doCela, odpojLok, pripojLok } from '../../src/game/souprava';
 
@@ -8,7 +8,13 @@ const ok = (o: string, b: boolean, t: any = '') => {
   if (!b) zle++;
   console.log(b ? '  ok   ' : 'CHYBA  ', o, b ? '' : JSON.stringify(t));
 };
-setS({ auta: [], inv: [], store: [], eq: {}, cities: {}, um: {}, dov: {}, t: 720, rub: 0 } as any);
+// postava jako ve hře: porovnání zbraní počítá i s tím, kolik ran s nimi stihne za tah
+newSave(
+  { name: 'Z', cls: 'hornik', zena: false, tvar: {}, rod: 'sever', str: [], a: { sil: 4, mrs: 4, vyd: 4, roz: 4, vyr: 4, ste: 4 } } as any,
+  1,
+  'vorkuta',
+  { id: 'vorkuta', kraj: 'sever', seed: 1, own: [], houses: {}, crew: [], stations: {} } as any
+);
 const v = (i: string, o = 0, q = 0) => ({ i, q, n: 1, ...(o ? { o } : {}) }) as any;
 ok('nový samopal není horší než skoro odepsaný', !jasneHorsi(v('samopal'), [v('samopal', 88)]));
 ok('stejně zachovalý druhý samopal prodat jde', jasneHorsi(v('samopal', 10), [v('samopal', 8)]));

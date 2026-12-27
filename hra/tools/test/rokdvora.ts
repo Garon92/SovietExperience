@@ -62,7 +62,7 @@ for (const { id: kraj, start: id } of KRAJE)
       denDvoru({ c, city: E, yard: Y } as any, [], true);
       nej = Math.max(nej, performance.now() - t0);
       const pryc = has(S.store, out) - pred;
-      if (c.tok && c.tokO !== cil) chyba(`${id} ${typ}: nepřeměřeno`);
+      if (c.tok && c.tokK?.split('|')[0] !== String(cil)) chyba(`${id} ${typ}: nepřeměřeno`);
       S.store = sklad;
       pocasi(Y);
       Y.run(60 * denK(c));
