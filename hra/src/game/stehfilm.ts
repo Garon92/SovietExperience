@@ -56,7 +56,7 @@ export async function stehujSe(G: Hra, P: StehPlan): Promise<boolean> {
     ...(v.rozebrano ? [`${mn(v.rozebrano, 'stroj čeká', 'stroje čekají', 'strojů čeká')} rozebrané ve skladu, na dvoře na ně není místo`] : []),
     ...(v.zustalo > 2 ? [`${misto(v.od)!.cs}: zbytek skladu tam hlídá správce`] : []),
     ...N
-  ].slice(0, 11);
+  ].slice(0, 20);
   if (Z.length) {
     G.c.news = Z;
     G.ui.news(Z, misto(S.city)!.cs);

@@ -9,7 +9,7 @@ import { KRAJ } from '../data/kraje';
 import { Cesta, zaplatCestu, presunAuto, dopad, kmM, vrakyTu } from './doprava';
 import { hotovyUsek, rekniDepo, klicTrati } from './koleje';
 import { poKoleji } from '../data/auta';
-import { denSvazu, zapisCeny, svaz, cz, smena } from './obchod';
+import { denSvazu, zapisCeny, svaz, smena } from './obchod';
 import { denTras } from './trasy';
 import { denDluhu } from './vymahaci';
 import { denDoma, denDomova } from './domov';
@@ -32,6 +32,7 @@ import { prilet } from './uhlasu';
 import { zapisTok, denDvoru } from './dvory';
 import { denKrajove } from './krajove';
 import { denStehovani, nabidka } from './stehovani';
+import { srovnej } from './noviny';
 import { slunce } from './nebe';
 import { metrem } from './moskva-metro';
 import { oddech } from './oddech';
@@ -80,11 +81,14 @@ export function prestup(G: Hra, id: string, od: number) {
   vrakyTu();
   return nov;
 }
+/** Za kolik dní jsou zprávy z poslední cesty. */
+let dniCesty = 0;
 /** Dny mimo domov, každý zvlášť: ceny, trasy, daně, osady i lhůty vědí, kolikátého zrovna je. Vrátí zprávy. */
 export function dnyPryc(G: Hra, d0: number): string[] {
   const ted = S.t,
     n = dayN() - d0,
     V: string[] = [];
+  dniCesty = Math.max(0, n);
   if (n <= 0) return V;
   for (let i = Math.max(1, n - 44); i <= n; i++) {
     S.t = i === n ? ted : (d0 + i - 1) * 1440 + 360;
@@ -104,43 +108,9 @@ export function dnyPryc(G: Hra, d0: number): string[] {
   if (um('cheZareni')) S.rad = clamp(S.rad - 25 * n, 0, 100);
   denTvare(G, V);
   vUkolech.den(G);
-  const N = shrn(V, n);
+  const N = srovnej(V);
   denDluhu(G, N);
   return N;
-}
-/** Zprávy za víc dní do pár řádků: peníze a věci se sečtou, co se opakuje, stačí jednou. */
-export function shrn(V: string[], n: number): string[] {
-  const P: Record<string, number> = {},
-    D = new Map<string, number>(),
-    N: string[] = [];
-  for (const x of V) {
-    const m = /^(Trasy|Daně z měst): (.+?)\s?₽/.exec(x),
-      o = /^(Doma vyrobili(?: za \d+ \S+)?: )?(\+\d+ .+)$/.exec(x),
-      l = /^(Doma (?:přibylo|ubylo) lidí): (\d+)$/.exec(x);
-    if (l) P[l[1]] = (P[l[1]] || 0) + +l[2];
-    else if (m) P[m[1]] = (P[m[1]] || 0) + (parseFloat(m[2].replace(/\s/g, '').replace('−', '-').replace('+', '').replace(',', '.')) || 0);
-    else if (o)
-      for (const k of o[2].split(', ')) {
-        const q = /^\+(\d+) (.+)$/.exec(k);
-        if (q) D.set(q[2], (D.get(q[2]) || 0) + +q[1]);
-      }
-    else if (!N.includes(x)) N.push(x);
-  }
-  const za = n > 1 ? ` za ${n} ${n < 5 ? 'dny' : 'dní'}` : '',
-    H: string[] = [];
-  if (Math.abs(P.Trasy || 0) >= 1) H.push(`Trasy: ${P.Trasy > 0 ? '+' : '−'}${cz(Math.abs(Math.round(P.Trasy)))} ₽${za}`);
-  if (P['Daně z měst']) H.push(`Daně z měst: ${cz(Math.round(P['Daně z měst']))} ₽${za}`);
-  for (const k of ['Doma přibylo lidí', 'Doma ubylo lidí']) if (P[k]) H.push(`${k}: ${P[k]}`);
-  if (D.size)
-    H.push(
-      `Doma vyrobili${za}: ` +
-        [...D]
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 4)
-          .map(([i, k]) => `+${k} ${i}`)
-          .join(', ')
-    );
-  return [...H, ...N].slice(0, 11);
 }
 /** Rozdělané práce v kraji: koleje a dodávky objednané po rádiu. */
 export function denPraci(G: Hra, N: string[]) {
@@ -301,7 +271,7 @@ function poPrijezdu(G: Hra, c: { auto: any }, nov: boolean, N: string[]) {
     vidiDomov = dlouho > 360 && navrat(G as any);
   // u hlasu se nečtou noviny ani neplatí mýto: je tam tma a někdo mluví. Zprávy počkají na příští město
   if (hlasMista(S.city)) {
-    hl().vzk = [...(hl().vzk || []), ...N].slice(-14);
+    hl().vzk = srovnej([...(hl().vzk || []), ...N]).slice(0, 24);
     if (nov) void prilet(G);
     return;
   }
@@ -317,7 +287,7 @@ function poPrijezdu(G: Hra, c: { auto: any }, nov: boolean, N: string[]) {
       cti = () => {
         if (S.city !== kde || G.mode === 'konec' || G.mode === 'boj') return;
         if (G.mode !== 'volno' || G.lock || !oddech()) return void setTimeout(cti, 1500);
-        G.ui.news(N, misto(kde)!.cs);
+        G.ui.news(N, misto(kde)!.cs, { dni: dniCesty });
       };
     setTimeout(cti, vidiDomov ? 4200 : 2400);
   }

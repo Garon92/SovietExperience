@@ -131,7 +131,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
       if (R.ch(0.035 * k)) {
         const v = R.pick(['civka', 'elektronka', 'klice', 'obvaz', 'med', 'naboje9', 'filtr', 'aku', 'cip']);
         get(v);
-        N.push(`${j(q)}: ${it(v).cs}!`);
+        N.push(`${j(q)} ${q.f ? 'našla' : 'našel'} něco cenného: ${it(v).cs}`);
       }
       if (R.ch(0.03 * c.danger) && !maRys(q, 'hrdina')) {
         ulehl(G, q, R.int(1, 3) * 1440);

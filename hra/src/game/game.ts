@@ -182,7 +182,7 @@ export interface UI {
   banner(a: string, b?: string): void;
   ctvrt(a: string, b: string): void;
   busy(ms: number, cs: string): Promise<boolean>;
-  news(L: string[], t: string): void;
+  news(L: string[], t: string, o?: { noc?: number; dni?: number }): void;
   goal(): void;
   /** ústav něco dokončil */ vyzkumHotov?(u: any): void;
   captured(k: string): void;

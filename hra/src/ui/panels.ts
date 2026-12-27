@@ -13,7 +13,8 @@ import { domuPak } from '../game/misto';
 import { pis, volby } from '../core/volby';
 import { jedlici, proLidi } from '../game/domov';
 import { LOZ_CS } from '../data/vyroba';
-import { novinka } from './noviny';
+import { novinyHtml } from './noviny';
+import { srovnej } from '../game/noviny';
 import { kmM } from '../game/doprava';
 import { maDomov, domov, jeOsada } from '../game/svet';
 import { dniJidla, PORCI_TOBE, snedi } from '../game/obyvatele';
@@ -96,6 +97,7 @@ export class Panels {
     return null as any;
   }
   pcmd(_a: string, _t?: HTMLElement) {}
+  cmd(_a: string, _t?: HTMLElement) {}
   /** co udělat, až se okno zavře, a krok zpátky uvnitř okna */ po: (() => void) | null = null;
   zpet: (() => boolean) | null = null;
   /** kdy se otevřelo poslední velké okno: mezerník, který ještě sbíral věci, ho nesmí rovnou zavřít */ odkdy = 0;
@@ -872,20 +874,24 @@ export class Panels {
   private cityMap(host: HTMLElement) {
     return cityPlan(host, this.G, this.drawPlan(6), this.tip, k => halaOkno(this as any, k));
   }
-  news(L: string[], t: string) {
+  /** @param o noc = kolik prvních řádků vypráví o noci, dni = za kolik dní se zprávy nasbíraly */
+  news(L: string[], t: string, o: { noc?: number; dni?: number } = {}) {
     // co ráno přišlo, najde hráč později v zápisníku
-    (S.zpravy ||= []).push([dayN(), t, L.slice(0, 12)]);
+    (S.zpravy ||= []).push([dayN(), t, [...L.slice(0, o.noc || 0), ...srovnej(L.slice(o.noc || 0))].slice(0, 16)]);
     if (S.zpravy.length > 16) S.zpravy.shift();
     if (this.G.mode === 'boj') return;
     const e = this.win(
       'news',
-      `<div class="pp" style="padding:20px 24px;min-width:min(420px,calc(var(--vw)*84));max-width:560px;max-height:min(70vh,640px);overflow:auto"><h2 style="color:var(--t1);text-shadow:none;border-bottom:3px double #3a1a10;padding-bottom:8px;margin-bottom:12px;font-size:26px;text-align:center">${t.toUpperCase()}</h2>${L.map(novinka).join('')}</div><button class="bt" style="margin:12px auto 0;min-width:160px">${this.G.sleeping ? 'Vstávat' : 'Dál'}</button>`
+      `${novinyHtml(L, t, o)}<button class="bt" data-dal style="margin:12px auto 0;min-width:160px">${this.G.sleeping ? 'Vstávat' : 'Dál'}</button>`
     );
     audio.sfx('paper');
-    e.querySelector('button')!.addEventListener('click', ev => {
+    e.addEventListener('click', ev => {
+      const b = (ev.target as HTMLElement).closest('[data-dal],[data-moc]') as HTMLElement;
+      if (!b) return;
       ev.stopPropagation();
       audio.sfx('click');
       this.close();
+      if (b.dataset.moc != null) this.cmd('moc');
     });
   }
   newer(s: Save, yes: () => void, no: () => void) {

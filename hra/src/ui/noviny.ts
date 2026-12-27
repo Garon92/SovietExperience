@@ -1,73 +1,63 @@
-// Zprávy: jeden řádek = ikona, krátká věta a u věcí jejich obrázky. Stejně ráno, po cestě i v zápisníku.
+// Okno se zprávami: vlevo co se stalo, vpravo peníze a věci. Každá věc je tu jednou a pod svým nadpisem.
 import { ITEMS } from '../data/items';
-import { ohni } from '../core/rod';
+import { PROBL } from '../data/problemy';
+import { mn, ohni } from '../core/rod';
+import { cz } from '../game/obchod';
+import { ikonaZpravy, potiz, prehled, rozeber, type Prijem, type Skupina } from '../game/noviny';
 import { ic, im } from './kit';
 import { T } from './rozhovor';
 export const ZPRCSS = `
-.zpr{display:grid;grid-template-columns:32px 1fr;gap:3px 12px;align-items:center;padding:8px 2px;border-bottom:1px solid #7a653633;font:17px/1.25 'PT Mono';text-align:left}.zpr:last-child{border:0}.zpr>svg{font-size:27px;color:#c1a86b;align-self:start;margin-top:1px}.zpr.zle{color:var(--zle)}.zpr.zle>svg{color:var(--zle)}.zpr.dobre>svg{color:var(--dobre)}
-.zpk{grid-column:2;display:flex;flex-wrap:wrap;gap:5px}.zpk>span{display:inline-flex;align-items:center;gap:3px;padding:2px 9px 2px 3px;border-radius:4px;background:var(--kar2);box-shadow:inset 0 0 0 1px #7a653640;font:700 16px 'PT Sans Narrow'}.zpk .im{width:32px;height:32px}.zpr.zle .zpk>span{background:#9c2b1b17;box-shadow:inset 0 0 0 1px #9c2b1b55}
+.zpr{display:grid;grid-template-columns:28px 1fr auto;gap:3px 10px;align-items:center;padding:6px 2px;font:16px/1.25 'PT Mono';text-align:left}.zpr>svg{font-size:24px;color:#c1a86b;align-self:start}.zpr.zle>svg{color:var(--zle)}.zpr.dobre>svg{color:var(--dobre)}.zpr small{display:block;font:15px/1.15 'PT Sans Narrow';color:var(--t2)}.zpr .bt{min-height:32px;padding:2px 12px;font-size:15px}
+.zpk{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:5px}.zpk>span,.nvv>span{display:inline-flex;align-items:center;gap:3px;padding:2px 9px 2px 3px;border-radius:4px;background:var(--kar2);box-shadow:inset 0 0 0 1px #7a653640;font:700 16px 'PT Sans Narrow'}.zpk .im,.nvv .im{width:30px;height:30px}.zpr.zle .zpk>span{background:#9c2b1b17;box-shadow:inset 0 0 0 1px #9c2b1b55}
+.nov{width:min(840px,calc(100vw - 44px));padding:18px 22px 16px;max-height:min(76vh,700px);overflow:auto}.nov.uz{width:min(520px,calc(100vw - 44px))}.nov>h2{display:flex;justify-content:center;align-items:baseline;gap:12px;color:var(--t1);text-shadow:none;border-bottom:3px double #3a1a10;padding-bottom:8px;margin-bottom:12px;font-size:26px}.nov>h2 small{font:15px 'PT Mono';color:var(--t2)}
+.nvg{display:grid;grid-template-columns:minmax(0,1fr) 312px;gap:22px;align-items:start}.nov.uz .nvg{grid-template-columns:minmax(0,1fr)}.nvg h3{display:flex;align-items:baseline;gap:8px;margin:0 0 4px;padding-bottom:4px;border-bottom:1px solid #7a653655;font-size:16px;color:var(--zar)}.nvg h3 b{margin-left:auto;font:400 20px 'Russo One';color:var(--dobre)}.nvg h3 b.z{color:var(--zle)}.nvg section+section{margin-top:14px}.nvg .poz h3{color:var(--zle)}
+.nvr{display:flex;align-items:baseline;gap:8px;padding:4px 2px;font:16px/1.2 'PT Mono'}.nvr small{font:15px 'PT Sans Narrow';color:var(--t2)}.nvr b{margin-left:auto;font-weight:400;white-space:nowrap;color:var(--dobre)}.nvr b.z{color:var(--zle)}.nvr b.n{color:var(--t2)}
+.nvv{display:flex;flex-wrap:wrap;gap:5px;padding-top:4px}.nvv>i{align-self:center;font:15px 'PT Sans Narrow';color:var(--t2)}
+@media(max-width:760px){.nvg{grid-template-columns:minmax(0,1fr);gap:14px}}
 `;
-type Ton = '' | 'zle' | 'dobre';
-/** Co je o čem: první pravidlo, které sedí, dá řádku ikonu a barvu. */
-const O_CEM: [RegExp, string, Ton][] = [
-  [/Neprošel nikdo|Závora na dveřích držela|přepadení odraženo/, 'shield', 'dobre'],
-  [/v noci (jich )?přiš(el|li|lo)|vykradli|přepadli|dostalo zásah/, 'sirena', 'zle'],
-  [/^(Odnesli|Snědli|Spálili|Ze skladu zmizelo)|si odstupné/, 'bag', 'zle'],
-  [/Zbylo po nich/, 'crate', 'dobre'],
-  [/ odeš(el|la) v noci/, 'exit', 'zle'],
-  [/s obvazem|domlácen/, 'bandage', 'zle'],
-  [/^Chybí jídlo/, 'food', 'zle'],
-  [/^Generátor/, 'bolt', 'zle'],
-  [/Pokuta|Dluh roste|Není na výplaty|nesplněna|Nikdo nepomohl/, 'coin', 'zle'],
-  [/^(Na mapě|Na žádné mapě|Nový kraj)/, 'map', 'dobre'],
-  [/se vrátil|z práce/, 'kompas', 'dobre'],
-  [/zůstává|chce přidat|přiš(el|la)\.$/, 'people', 'dobre'],
-  [/opraven/, 'hammer', 'dobre'],
-  [/^Vědci/, 'veda', ''],
-  [/plán/, 'plan', 'dobre'],
-  [/^(Trasy|Řidiči)|v opravně|zamrzla?\./, 'truck', ''],
-  [/^Koleje/, 'kolej', 'dobre'],
-  [/^Osad/, 'stan', ''],
-  [/orma/, 'norma', ''],
-  [/svítí celý/, 'bulb', 'dobre'],
-  [/ stojí\. /, 'jerab', 'dobre'],
-  [/₽/, 'coin', 'dobre'],
-  [/dopis/, 'dopis', 'dobre'],
-  [/^(Dvory|Doma přibylo|Dodávka)/, 'crate', 'dobre']
+const NADPIS: [Skupina, string][] = [
+  ['noc', 'V noci'],
+  ['pozor', 'Pozor'],
+  ['lide', 'Lidé'],
+  ['nove', 'Co je nového']
 ];
-let PODLE: Map<string, string> | null = null;
-/** „3× prkna“, „+2 Dřevo“ i „Ocel 4×“ → věc a počet. */
-function kus(t: string): [string, number] | null {
-  PODLE ||= new Map(Object.entries(ITEMS).map(([i, d]) => [d.cs.toLowerCase(), i]));
-  const x = t.trim().replace(/[.!]$/, ''),
-    a = /^\+?(\d+)\s?×?\s+(.+)$/.exec(x),
-    b = /^(.+?)\s+(\d+)\s?×$/.exec(x),
-    [jm, n] = a ? [a[2], +a[1]] : b ? [b[1], +b[2]] : [x, 1],
-    i = PODLE.get(jm.toLowerCase());
-  return i ? [i, n] : null;
-}
-/** Rozdělí zprávu na větu a seznam věcí na jejím konci, když tam nějaký je. */
-export function rozeber(l: string): { t: string; L: [string, number][] } {
-  const zk = (t: string, s: string) => {
-    const L = s.split(', ').map(kus);
-    return L.length && L.every(Boolean) ? { t, L: L as [string, number][] } : null;
-  };
-  if (/^\+\d/.test(l)) return zk('Přibylo doma', l) || { t: l, L: [] };
-  const o = /^(Odnesli|Snědli|Spálili) (.+)$/.exec(l),
-    k = l.lastIndexOf(': ');
-  return (o && zk(o[1], o[2])) || (k > 0 && zk(l.slice(0, k), l.slice(k + 2))) || { t: l, L: [] };
-}
-export const ikonaZpravy = (l: string): [string, Ton] => {
-  if (/^\+\d/.test(l)) return ['crate', 'dobre'];
-  const o = O_CEM.find(q => q[0].test(l));
-  return o ? [o[1], o[2]] : ['note', ''];
-};
-export function novinka(l: string): string {
+/** Kolik druhů věcí se vypíše, než se zbytek jen spočítá. */
+const VECI = 14;
+const veci = (L: [string, number][]) =>
+  L.map(([v, n]) => `<span ${T(ITEMS[v].cs, '', [['kusů', n]])}>${im(v)}${n > 1 ? `${n}× ` : ''}${ITEMS[v].cs}</span>`).join('');
+function radek(l: string): string {
   const { t, L } = rozeber(ohni(l)),
-    [i, ton] = ikonaZpravy(l);
-  return `<div class="zpr ${ton}">${ic(i)}<div>${t}</div>${
-    L.length
-      ? `<div class="zpk">${L.map(([v, n]) => `<span ${T(ITEMS[v].cs, '', [['kusů', n]])}>${im(v)}${n > 1 ? `${n}× ` : ''}${ITEMS[v].cs}</span>`).join('')}</div>`
-      : ''
-  }</div>`;
+    [i, ton] = ikonaZpravy(l),
+    p = potiz(l);
+  // trápení města: název sám nic neřekne, tak u něj stojí, o co jde a kde se to řeší
+  if (p)
+    return `<div class="zpr zle">${ic(i)}<div>${ohni(l)}<small>${PROBL[p].t}</small></div><button class="bt" data-moc ${T('Moc', 'Tam se to dá vyřešit.')}>Řešit</button></div>`;
+  return `<div class="zpr ${ton}">${ic(i)}<div>${t}</div>${L.length ? `<div class="zpk">${veci(L)}</div>` : ''}</div>`;
+}
+const castka = (c: number) => `<b class="${c < 0 ? 'z' : c ? '' : 'n'}">${c < 0 ? '−' : c ? '+' : ''}${cz(Math.abs(Math.round(c)))} ₽</b>`,
+  prijem = (p: Prijem) =>
+    `<div class="nvr">${ohni(p.cs)}${p.z == null ? '' : `<small>${p.z ? mn(p.z, 'zákazník', 'zákazníci', 'zákazníků') : 'nikdo nenakoupil'}</small>`}${castka(p.c)}</div>`;
+export function novinyHtml(L: string[], nadpis: string, o: { noc?: number; dni?: number } = {}): string {
+  const P = prehled(L, o.noc),
+    vlevo = NADPIS.filter(([k]) => P.sk[k].length)
+      .map(([k, cs]) => `<section class="${k === 'pozor' ? 'poz' : ''}"><h3>${cs}</h3>${P.sk[k].map(radek).join('')}</section>`)
+      .join(''),
+    vpravo =
+      (P.penize.length ? `<section><h3>Peníze${P.penize.length > 1 ? castka(P.suma) : ''}</h3>${P.penize.map(prijem).join('')}</section>` : '') +
+      (P.prib.length
+        ? `<section><h3>Přibylo doma</h3><div class="nvv">${veci(P.prib.slice(0, VECI))}${
+            P.prib.length > VECI
+              ? `<i ${T(
+                  'A k tomu',
+                  P.prib
+                    .slice(VECI)
+                    .map(([v, n]) => `${n}× ${ITEMS[v].cs}`)
+                    .join(', ')
+                )}>a ${mn(P.prib.length - VECI, 'další druh', 'další druhy', 'dalších druhů')}</i>`
+              : ''
+          }</div></section>`
+        : '');
+  return `<div class="nov pp ${vlevo && vpravo ? '' : 'uz'}"><h2>${nadpis.toUpperCase()}${o.dni! > 1 ? `<small>za ${mn(o.dni!, 'den', 'dny', 'dní')}</small>` : ''}</h2><div class="nvg">${
+    vlevo ? `<div>${vlevo}</div>` : ''
+  }${vpravo ? `<div>${vpravo}</div>` : ''}</div></div>`;
 }

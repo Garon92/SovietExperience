@@ -39,7 +39,8 @@ import { denDvoru } from './dvory';
 import { denKrajove, ukolVraku } from './krajove';
 import { denNormy } from './norma';
 import { denTras } from './trasy';
-import { denPraci, shrn } from './cestuj';
+import { denPraci } from './cestuj';
+import { srovnej } from './noviny';
 import { vyber, povest } from './rezie';
 import { vUkolech, diky } from './ukoly';
 import { snezEsus } from './hrnec';
@@ -1573,7 +1574,6 @@ export class Hra extends Dvur {
         [...out]
           .sort((a, b) => it(b[0]).val * b[1] - it(a[0]).val * a[1])
           .map(([i, n]) => `+${n} ${it(i).cs}`)
-          .slice(0, 12)
           .join(', ')
       );
     this.srovnejUkoly();
@@ -1581,9 +1581,11 @@ export class Hra extends Dvur {
     c.day = dayN();
     if (N.length) c.news = N;
     // včerejší noviny nikdo nečetl: co je v obou, se sečte
-    this.cekaRano = (this.cekaRano?.length ? shrn([...this.cekaRano, ...N], 1) : N).slice(-12);
+    this.cekaRano = srovnej([...(this.cekaRano || []), ...N]);
+    this.cekaDni++;
   }
   /** Co se stalo přes noc: řekne se to až ráno, ne minutu po půlnoci. */ private cekaRano: string[] | null = null;
+  /** za kolik dní se zprávy nasbíraly */ private cekaDni = 0;
   /** @param vstal právě se probudil: zprávy nečekají na šestou */
   ranoTed(vstal = false) {
     const N = this.cekaRano || (this.morning.length ? [] : null);
@@ -1596,8 +1598,10 @@ export class Hra extends Dvur {
     if (h && !S.hl?.h[h] && !jeDomov(this.c)) return;
     this.cekaRano = null;
     // co přišlo v noci, patří na první řádek
-    N.unshift(...this.morning.splice(0));
-    if (N.length) this.ui.news(N, 'Den ' + dayN());
+    const noc = [...new Set(this.morning.splice(0))],
+      dni = this.cekaDni;
+    this.cekaDni = 0;
+    if (N.length || noc.length) this.ui.news([...noc, ...N], 'Den ' + dayN(), { noc: noc.length, dni });
     this.rano();
     const x = this.poStavbe;
     if (x) {

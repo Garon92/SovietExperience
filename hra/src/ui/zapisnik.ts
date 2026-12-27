@@ -3,7 +3,7 @@ import { pohAlbum } from './pohlednice';
 import { novych } from '../game/pohlednice';
 import { oken } from '../game/obyvatele';
 import { ohni } from '../core/rod';
-import { ikonaZpravy } from './noviny';
+import { ikonaZpravy } from '../game/noviny';
 import { ukolCs } from '../game/adresa';
 import { kdeZije } from '../game/ulice';
 import { pocetVidenych } from '../game/rezie';
