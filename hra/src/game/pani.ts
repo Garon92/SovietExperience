@@ -1,6 +1,6 @@
 // POZOR, PROZRAZUJE: pán kraje si hráče pamatuje. Kdy zase přijde, co na něj zkusí, co se naučil a co mu o tom řekne.
 // Všechno je v S.pani, nic se nelosuje znovu při každém pohledu. Kdo pána porazí nebo se s ním dohodne, má od něj klid napořád.
-import { S, City, Crew, Mach, PanS, St, VzalS, add, clamp, dayN, has, it, kdeSviti, mk, obdobi, pan, spend, stat, take } from '../core/state';
+import { S, City, Crew, Mach, PanS, St, VzalS, add, clamp, dayN, has, it, kdeSviti, mk, obdobi, pan, spend, stat, take, um } from '../core/state';
 import { R, hash, rng } from '../core/rng';
 import { MESTO } from '../data/cities';
 import { TAHY, Tah } from '../data/najezdy';
@@ -37,7 +37,7 @@ export function hnev(k: string): number {
 /** Mezi dvěma tahy je tolik nocí. Kratší pauzy dělá obtížnost, zlost a hlučné město, delší zatemnění a malý domov. */
 export function pauzaPana(k: string, c: City, r: () => number): number {
   const z = [6, 4, 3][S.dif ?? 1] + r() * 2.4 + (hnev(k) < -0.4 ? 1 : 0) - (hnev(k) > 0.6 ? 0.7 : 0) + (jeMaly(c) ? 1.5 : 0);
-  return clamp(Math.round(z / clamp(najezdV(), 0.2, 1.6)), 3, 16);
+  return clamp(Math.round(z / clamp(najezdV(c.id), 0.2, 1.6)), 3, 16);
 }
 const hodina = (c: City, n: number) => n * 1440 + 720 + Math.round((9.2 + rng(hash(c.seed + '/najezd/' + n))() * 4.4) * 60);
 /** Minuta, kdy tu noc někdo přijde na domov; 0 = nikdo. Pro danou noc vždycky stejná. */
@@ -285,10 +285,12 @@ export function panSkoncil(k: string) {
 
 // ——— když u toho hráč nebyl ———
 /** Dopočítaná noc: co se stalo na dvoře, u kterého hráč nestál. Vrátí věty na ráno. */
-export function bezHrace(d: Dvorek, k: string, t: Tah, n: number, drzi: boolean, zavora = false): string[] {
+export function bezHrace(d: Dvorek, k: string, t: Tah, n: number, drzi: boolean): string[] {
   const c = d.c,
     Q = TAHY[t],
-    N: string[] = [];
+    N: string[] = [],
+    // petlice na skladu drží, ať je hráč kdekoliv
+    zavora = um('zamZavora');
   if (Q.jak === 'nic') return bezRvacky(d, k, t);
   const kolik = n === 1 ? 'v noci přišel jeden' : n < 5 ? `v noci přišli ${n}` : `v noci jich přišlo ${n}`;
   spotreba(d, t, n);

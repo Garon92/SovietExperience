@@ -6,7 +6,7 @@ import { S, dar, druz, hacek, prizen, spojenecM, sviti, hour, um } from '../core
 import { obecM } from '../data/mista';
 type N = [string, number][];
 /** Vyhláška platí pro celé město, i pro jeho čtvrti. */
-const vyhl = () => S.cities[obecM(S.city)]?.vyhl;
+const vyhl = (id = S.city) => S.cities[obecM(id)]?.vyhl;
 
 // ——— tělo ———
 /** Ural: zbraně i zbroj se opotřebí o polovinu míň. */
@@ -73,11 +73,11 @@ export const halaV = () => (prizen('odbory') >= 3 ? 0.5 : 0);
 export const poruchyV = () => (hacek('poruchy') ? 2 : 1);
 
 // ——— nájezdy a soupeři ———
-/** Jak často nájezd přijde. Světlo je vidět z dálky, zatemnění ho schová. */
-export const najezdV = () =>
-  (vyhl() === 'tma' ? 0.15 : 1) * (hacek('najezdy') ? 1.5 : 1) * (sviti() ? 1.15 : 1) * (um('velMesto') ? 0.6 : 1) * (spojenecM(3) ? 0.67 : 1);
+/** Jak často nájezd přijde. Světlo je vidět z dálky, zatemnění ho schová. Rozhoduje město, na které jdou, ne to, kde je hráč. */
+export const najezdV = (id = S.city) =>
+  (vyhl(id) === 'tma' ? 0.15 : 1) * (hacek('najezdy') ? 1.5 : 1) * (sviti(id) ? 1.15 : 1) * (um('velMesto') ? 0.6 : 1) * (spojenecM(3) ? 0.67 : 1);
 /** Kolik jich přijde. */
-export const najezdSila = () => (dar('klid') ? 0.8 : 1) * (sviti() ? 1.12 : 1) * (1 - 0.05 * druz('pruz'));
+export const najezdSila = (id = S.city) => (dar('klid') ? 0.8 : 1) * (sviti(id) ? 1.12 : 1) * (1 - 0.05 * druz('pruz'));
 export const soupeV = () => (hacek('sila') ? 1.2 : 1);
 /** Vojáci tě nechají být, vorové pozdraví. h = stálé číslo jednotky. */
 export const pratelsky = (fr: string | undefined, druh: string | undefined, h: number) =>

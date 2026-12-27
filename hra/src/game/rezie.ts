@@ -30,6 +30,7 @@ import {
   svoje,
   proDrzi,
   proNedam,
+  prizen,
   zRuky,
   jeZam,
   kusy,
@@ -61,7 +62,7 @@ import { hk } from './klice';
 import { radkyDaru } from './dary';
 import { sezona } from '../world/sezona';
 import { proud, topeni } from './stanice';
-import { odejde } from './vztahy';
+import { manzel, odejde } from './vztahy';
 import { behDvora } from './norma';
 export interface Kdo {
   c?: Clovek;
@@ -163,7 +164,8 @@ export function kontext(G: Hra, kde: Kde): Kon {
     jidla: zasoby()
       .flat()
       .reduce((a, s) => a + (it(s).food ? s.n : 0), 0),
-    rub: S.rub
+    rub: S.rub,
+    vorKlid: prizen('vor') >= 2
   };
 }
 /** Co hráči právě chybí. */
@@ -179,6 +181,8 @@ function nouze(G: Hra, k: Kon): Set<string> {
   return o;
 }
 const maRysy = (q: Crew, s: Sit) => !s.rys || s.rys.some(r => q.rysy?.includes(r));
+/** Manželé odcházejí spolu. Dokud je jeden z nich pryč, nepřijde nic, po čem by ten druhý mohl odejít bez něj. */
+const muzeS = (q: Crew, s: Sit) => !manzel(q)?.vyp || !s.o.some(o => o.ok.odejde || o.no?.odejde);
 /** Najde k situaci lidi, kteří do ní pasují. */
 function obsad(k: Kon, s: Sit, kde: Kde): Kdo | null {
   // delší cesta zažije den i noc
@@ -193,7 +197,7 @@ function obsad1(k: Kon, s: Sit, kde: Kde): Kdo | null {
     if (s.kdo === 'znamy' && !z) return null;
     return { c: z || novyClovek('x' + Math.floor(R() * 1e9), R, k.kraj) };
   }
-  const L = R.shuf((kde === 'ulice' || kde === 'cesta' ? k.s : k.lidi).slice()).filter(q => maRysy(q, s));
+  const L = R.shuf((kde === 'ulice' || kde === 'cesta' ? k.s : k.lidi).slice()).filter(q => maRysy(q, s) && muzeS(q, s));
   for (const q of L) {
     if (s.kdy && !s.kdy({ ...k, q })) continue;
     if (s.kdo !== 'dva') return { q };
@@ -221,7 +225,7 @@ export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): Vybrana | 
     const s = SITM[n.id],
       q = [...S.parta, ...G.c.crew].find(x => x.id === n.kdo),
       kdo = n.kdo ? (q ? { q } : S.lide[n.kdo] ? { c: S.lide[n.kdo] } : null) : obsad(k, s, kde);
-    if (!kdo) continue;
+    if (!kdo || (kdo.q && !muzeS(kdo.q, s))) continue;
     return {
       s,
       k: kdo,

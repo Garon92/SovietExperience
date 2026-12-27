@@ -2,6 +2,8 @@
 import { S, Crew, City, Clovek, St, add } from '../core/state';
 import { domov } from './svet';
 import { poMrtvem } from './ukoly';
+import { NOSI_PARTA } from './parta';
+import { srovnejPary } from './vztahy';
 
 const domy = (): City[] => Object.values(S.cities);
 /** Sklad domova, ať je hráč doma, nebo jinde. */
@@ -61,9 +63,23 @@ function sliby() {
   S.ukoly = L.filter(u => !(poMrtvem(u) && (u.hot || u.k === 'domu')));
   if (S.vezu) S.vezu = S.vezu.filter(v => S.lide[v.id] && S.ukoly!.some(u => u.kdo === v.id && u.k === 'domu'));
 }
+/** Výstroj, na kterou parťák nedosáhne: po předání štafety mu zůstala na těle a nešla sundat. */
+function vystroj() {
+  const sundej = (q: Crew, L: St[]) => {
+    for (const [sl, s] of Object.entries(q.eq || {}))
+      if (s && !NOSI_PARTA.includes(sl)) {
+        add(L, s as St);
+        delete (q.eq as Record<string, unknown>)[sl];
+      }
+  };
+  for (const q of S.parta) sundej(q, skladDoma());
+  for (const c of domy()) for (const q of c.crew || []) sundej(q, c.id === S.city ? S.store : (c.sklad ||= []));
+}
 export function srovnejLidi() {
   S.lide ||= {};
   kopie();
   karty();
+  vystroj();
   sliby();
+  srovnejPary();
 }

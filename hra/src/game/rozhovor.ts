@@ -2,7 +2,7 @@
 import { pohU, pohOd } from './pohlednice';
 import { obytny } from '../world/domy';
 import { domov } from './svet';
-import { domuLide, volnoDoma } from './obyvatele';
+import { domuLide, prepocti, volnoDoma } from './obyvatele';
 import { ukolCs } from './adresa';
 import { mn } from '../core/rod';
 import { QN } from '../data/items';
@@ -450,6 +450,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
       n.left = true;
       n.gone = true;
       G.c.met[n.id] = 1;
+      if (Object.values(G.c.adr || {}).includes(n.id)) prepocti(G);
     },
     zjisti = (s = 1) => {
       const x = poznej(c, s);

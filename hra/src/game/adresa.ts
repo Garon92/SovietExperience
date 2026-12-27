@@ -2,14 +2,18 @@
 import { slovoParty } from './prespolni';
 import { kdeZije } from './ulice';
 import type { Hra } from './base';
-import { S, Job, Ukol, Clovek, tihne } from '../core/state';
+import { S, City, Job, Ukol, Clovek, tihne, volne, zRuky } from '../core/state';
 import { hash } from '../core/rng';
 import { flatNo } from '../world/interior';
 import { jmenoDomu, jmenoPatra, obytny } from '../world/domy';
 import { CO_HLEDAJI } from '../data/rules';
 import { objednany, Npc } from './people';
 import type { Game } from './game';
+import { HROMADKA } from './odlozene';
+import { kdeSidli } from './obsazeni';
 type Kde = [number, number, number, number];
+/** Co stín najde, když má celý vchod prohledaný. */
+export const SCHOVKA = 'Schovka ve zdi';
 const cast = (k: string) => k.split('/').map(Number) as Kde;
 /** „byt 15“, a kde se byty nečíslují, aspoň patro. */
 export function bytCs(G: Game, k: string): string {
@@ -43,7 +47,7 @@ export function chuzeMin(G: Game, k: string): number {
 /** Jméno, které už na dopise do tohohle bytu stojí. */
 const naObalce = (G: Game, k: string) =>
   (G.c.board || []).find(j => j.i === 'dopis' && j.key === k && j.kdo)?.kdo ||
-  (S.ukoly || []).find(u => u.k === 'vzkaz' && u.key === k && u.pro)?.pro;
+  (S.ukoly || []).find(u => u.k === 'vzkaz' && u.mesto === S.city && u.key === k && u.pro)?.pro;
 /** Kdo na dopis čeká. Stejný člověk stojí za dveřmi, až tam hráč přijde. */
 export function adresatN(G: Game, k: string): Npc | null {
   const id = G.c.adr?.[k];
@@ -54,9 +58,13 @@ export const adresat = (G: Game, k?: string): Clovek | null => (k ? adresatN(G, 
 export const hledanaVec = (j: Job) => CO_HLEDAJI[hash(j.id) % CO_HLEDAJI.length];
 /** Nemá už komu dopis předat: byt je můj, vchod je můj, nebo adresát nežije či odešel. */
 export function bezAdresata(G: Hra, k: string): boolean {
+  const c = G.c;
+  return c.own.includes(k) || !!c.houses[k.split('/').slice(0, 2).join('/')]?.mine || odstehovany(G, k);
+}
+/** Čekal tu někdo na dopis a už tu nebydlí: odešel, přidal se k hráči, nebo nežije. Byt po něm je prázdný. */
+export function odstehovany(G: Game, k: string): boolean {
   const c = G.c,
     id = c.adr?.[k];
-  if (c.own.includes(k) || c.houses[k.split('/').slice(0, 2).join('/')]?.mine) return true;
   if (!id) return false;
   const n = adresatN(G, k)!;
   return !!(n.gone || n.left || c.met[id] || c.dead[id] || n.c?.mrtvy);
@@ -94,7 +102,7 @@ export function tipJob(G: Hra, j: Job): string {
                 : 'Dole ve vchodě u schránek. Chce to dvě součástky.'
               : j.k === 'zabij'
                 ? `Nejspíš ${kdeZije(G, j.i)}. Počítají se i jim podobní.`
-                : 'Odevzdáš u nástěnky. Bere se i ze skladu.';
+                : `Odevzdáš u nástěnky. Bere se i ze skladu${zamceno(j) ? ', zamčené ne' : ''}.`;
   const kv = [
     kde,
     j.od ? 'napsal=' + j.od : '',
@@ -143,6 +151,35 @@ export const TIPY: Record<string, [string, string]> = {
   zbrane: ['zbraně', 'zbrane'],
   cennosti: ['cennosti', 'trezor']
 };
+/** Kolik z toho, co lístek chce, má hráč pod zámkem: to se z ruky nedá, dokud ho neodemkne. */
+export const zamceno = (j: Job) => (j.k === 'sezen' ? volne(S.inv, j.i) + volne(S.store, j.i) - zRuky([S.inv, S.store], j.i) : 0);
+/** Pytle, které patří hráči, a co o nich říct na mapě. */
+const MOJE_PYTLE: Record<string, [CilT, string, string]> = {
+  'Tvoje věci': ['veci', 'bag', 'Tady leží tvoje věci'],
+  'Roztrhaný batoh': ['veci', 'bag', 'Tady leží tvoje věci'],
+  'Tvoje boty': ['veci', 'boot', 'Tady leží tvoje boty'],
+  [SCHOVKA]: ['tip', 'crate', 'Schovka ve zdi']
+};
+/** Pytle, ve kterých v domech ještě něco je. Značka platí přesně tak dlouho jako ty věci. */
+export function pytle(c: City): { k: string; co: [CilT, string, string] }[] {
+  const o: { k: string; co: [CilT, string, string] }[] = [];
+  for (const [id, L] of Object.entries(c.boxes)) {
+    const [p, kde, xz, cs, n] = id.split('|'),
+      co = p === 'pytel' && L.length && MOJE_PYTLE[cs];
+    if (!co || !/^\d+\/\d+\/-?\d+$/.test(kde)) continue;
+    // starší hra byt k pytli nezapsala: řekne ho stará značka na tomtéž patře
+    const byt = n || (xz[0] === '?' ? xz.slice(1) : c.tips.find(t => VECI.includes(t.ic) && t.key.startsWith(kde + '/'))?.key.split('/')[3]) || '0';
+    o.push({ k: kde + '/' + byt, co });
+  }
+  return o;
+}
+/** Značky k věcem hráče, jak je zapisovaly starší verze. */
+export const VECI = ['poklad', 'bag', 'boot'];
+/** Je ten pytel hráčův, nebo aspoň po někom jeho? Na cizí pořádek v domě nemá vliv. */
+export const mujPytel = (id: string) => {
+  const q = id.split('|');
+  return q[0] === 'pytel' && (q[3] === HROMADKA || (q[3] !== SCHOVKA && q[3] in MOJE_PYTLE) || /^Věci: /.test(q[3]));
+};
 /** Všechny byty v tomhle městě, kam má hráč proč jít. */
 export function cile(G: Hra): Cil[] {
   const c = G.c,
@@ -161,14 +198,14 @@ export function cile(G: Hra): Cil[] {
     if (u.key && u.hl && u.mesto === S.city) dej(u.key, 'uvnitr', u.ic, ukolCs(u));
     else if (u.key && !u.hot && u.mesto === S.city) dej(u.key, u.k === 'vzkaz' ? 'dopis' : 'hledat', u.k === 'vzkaz' ? 'dopis' : 'search', ukolCs(u));
   for (const s of S.smenky || []) if (s.mesto === S.city) dej(s.key, 'dluh', 'coin', `Dluží ti ${Math.round(s.kolik)} ₽: ${s.kdo}`);
+  for (const p of pytle(c)) if (!ma.has(p.k)) dej(p.k, ...p.co);
   for (const t of c.tips)
     if (!ma.has(t.key)) {
-      if (t.ic === 'crown') dej(t.key, 'sef', 'crown', 'Tady sídlí pán kraje');
+      // starší značka ukazovala přízemí, ať pán sedí kdekoliv
+      if (t.ic === 'crown') dej((c.sef && t.key.startsWith(c.sef + '/') && kdeSidli(G)) || t.key, 'sef', 'crown', 'Tady sídlí pán kraje');
       else if (['crate', 'skull'].includes(t.ic)) dej(t.key, 'tip', 'crate', 'Prý jsou tu ' + (TIPY[t.co || '']?.[0] || 'zásoby'));
-      else if (['quest', 'dopis', 'coin'].includes(t.ic))
-        continue; // zbytek po hotovém úkolu
       else if (t.ic === 'window') dej(t.key, 'tip', 'window', 'Svítí se tu');
-      else dej(t.key, 'veci', 'bag', 'Tady leží tvoje věci');
+      // ostatní je zbytek po hotovém úkolu
     }
   return o;
 }

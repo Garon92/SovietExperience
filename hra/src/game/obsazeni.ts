@@ -244,6 +244,14 @@ export const cilPatro = (b: Bld, sec = 0) => {
   if (HLUBINA.includes(b.kind) && hloubka(b)) return -hloubka(b);
   return nejvys(b, sec);
 };
+/** Adresa pána kraje „dům/vchod/patro/1“: sedí nahoře, v podzemí úplně dole. */
+export function kdeSidli(G: Game): string | undefined {
+  const k = G.c.sef;
+  if (!k) return;
+  const [b, s] = k.split('/').map(Number),
+    B = G.city.blds[b];
+  return B && `${k}/${cilPatro(B, s)}/1`;
+}
 export interface Skup {
   /** FOES id, 'clovek' nebo 'obchodnik' */ kdo: string;
   n: number;

@@ -462,7 +462,8 @@ function boty() {
     const G = nova();
     G.c.boxes = {};
     Object.assign(G, {
-      floor: venku ? null : { lvl: { id: '3/1/0' }, b: { id: 3 }, sec: 1, f: 0 },
+      floor: venku ? null : { lvl: { id: '3/1/0' }, b: { id: 3 }, sec: 1, f: 0, rooms: [{ flat: 1 }], map: [0] },
+      lvl: { i: () => 0 },
       me: { x: 46, z: 20 },
       fotoZnovu: bez,
       bags: bez,

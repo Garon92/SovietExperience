@@ -44,6 +44,7 @@ export interface Kram {
   den: number;
   /** co lidé dnes chtěli a nebylo */ ch: Record<string, number>;
   /** kolik se čeho prodalo celkem */ pr: Record<string, number>;
+  /** kolik prodaných kusů ještě může někdo přinést zpátky: každý jen jednou */ rk?: Record<string, number>;
   ob: Objednavka[];
   dl: { c: number; den: number; kdo: string; ok: boolean }[];
   /** zavřeno na petlici */ zav?: 1;
@@ -400,13 +401,32 @@ export function vyber(k: Kram, p: Prani, r: Rng): { s: St; n: number } | 'nemas'
 export function prodano(k: Kram, s: St, n: number, c: number, kTomu = false): boolean {
   const x = c / Math.max(0.1, obvykla(k, s) * n);
   if (!uber(k, s, n)) return false;
-  S.rub += c;
-  k.dn[0] += c;
   if (!kTomu) k.dn[1]++;
-  k.pr[s.i] = (k.pr[s.i] || 0) + n;
-  stat('kramRub', Math.round(c));
+  zapisProdej(k, s.i, n, c);
   povest(k, clamp((1.22 - x) * 1.1, -0.5, 0.6));
   return true;
+}
+/** Peníze do kapsy a do knihy: tržba, odbyt i součet, ať se prodalo přes pult, na dluh nebo na objednávku. */
+function zapisProdej(k: Kram, i: string, n: number, c: number) {
+  trzba(k, c);
+  const r = kReklamaci(k);
+  k.pr[i] = (k.pr[i] || 0) + n;
+  if (c > 0 && VRACI.includes(ITEMS[i]?.cat)) r[i] = (r[i] || 0) + n;
+}
+function trzba(k: Kram, c: number) {
+  S.rub += c;
+  k.dn[0] += c;
+  stat('kramRub', Math.round(c));
+}
+/** Na co si lidé chodí stěžovat. */
+const VRACI = ['nastroj', 'cennost', 'odev', 'zbran'];
+/** Prodané kusy, se kterými ještě nikdo nepřišel zpátky. Starší kniha je nerozlišovala: platí, co je v ní zapsané. */
+export const kReklamaci = (k: Kram): Record<string, number> =>
+  (k.rk ||= Object.fromEntries(Object.entries(k.pr).filter(([i]) => VRACI.includes(ITEMS[i]?.cat))));
+/** S tímhle kusem už někdo přišel, ať to dopadlo jakkoliv: podruhé se vrátit nedá. */
+export function reklamovano(k: Kram, i: string) {
+  const r = kReklamaci(k);
+  if (--r[i] <= 0) delete r[i];
 }
 export const povest = (k: Kram, d: number) => (k.pov = clamp(k.pov + d * (d > 0 ? 1.15 - k.pov / 100 : 0.4 + k.pov / 100), 0, 100));
 export interface Navsteva {
@@ -502,7 +522,7 @@ export function denKram(N: string[]) {
     if (d.den <= dayN()) {
       k.dl.splice(k.dl.indexOf(d), 1);
       if (d.ok) {
-        S.rub += d.c;
+        trzba(k, d.c);
         N.push(`${d.kdo}: dluh v krámě zaplacen, +${Math.round(d.c)} ₽`);
       } else N.push(`${d.kdo}: dluh v krámě už nikdo nezaplatí`);
     }
@@ -537,9 +557,8 @@ export function predejObj(G: Hra, o: Objednavka): boolean {
     if (m > 0 && uber(k, s, m)) n -= m;
   }
   k.ob.splice(k.ob.indexOf(o), 1);
-  S.rub += o.c;
-  k.dn[0] += o.c;
   k.dn[1]++;
+  zapisProdej(k, o.i, o.n, o.c);
   povest(k, 3);
   G.xp(20 + Math.round(o.c / 6));
   return true;

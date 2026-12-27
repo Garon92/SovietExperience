@@ -15,6 +15,7 @@ import { platny } from './domov';
 import { kolikParty } from './parta';
 import { proud } from './stanice';
 import { skladV } from './dvory';
+import { odstehovany } from './adresa';
 import { domov, maDomov } from './svet';
 import { zapis } from './denik';
 import { zDaru } from './dary';
@@ -74,7 +75,7 @@ function volneByty(G: Hra, b: number, s: number): string[] {
   for (let f = 0; f < top; f++)
     for (const n of hal.has(f) ? [] : bytyPatra(B, s, f)) {
       const k = `${b}/${s}/${f}/${n}`;
-      if (!c.own.includes(k) && !c.adr?.[k] && (h?.mine || G.occZaklad(b, s, f, n) === 'nic')) L.push(k);
+      if (!c.own.includes(k) && (!c.adr?.[k] || odstehovany(G, k)) && (h?.mine || G.occZaklad(b, s, f, n) === 'nic')) L.push(k);
     }
   return L;
 }

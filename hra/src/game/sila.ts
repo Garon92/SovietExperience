@@ -7,7 +7,7 @@ import type { Item } from '../data/items';
 import { jeMale, jeCast, kMestu, casti, misto, DRUH, Male } from '../data/mista';
 import { clamp } from '../core/rng';
 import { kmI, IX } from './svaz';
-import { zivoty } from './parta';
+import { zdravy, zivoty } from './parta';
 
 /** Kolikáté nejbližší město a jak je tam zle. Mezi stupni se jde plynule, ať na hranici není schod. */
 const PRST: [number, number][] = [
@@ -91,7 +91,7 @@ export function mojeRany(arm: number, uhyb: number): number {
 }
 /** Jak vyjde běžná rvačka v místě síly D: 0 je napůl, plus dobře, minus zle. Váhy jsou spočítané ze stovek odehraných soubojů (tools/test/souboje.mjs). */
 export function skore(D: number): number {
-  const P = S.parta.filter(q => (q.hp ?? 100) > 30 && !q.vyp),
+  const P = S.parta.filter(q => (q.hp ?? 100) > 30 && zdravy(q)),
     rany = mojeRany(4 + D, 6) + P.reduce((a, q) => a + 7 + q.lvl * 2.4, 0),
     zdravi = maxHp() + P.reduce((a, q) => a + zivoty(q) * 0.6, 0);
   return (

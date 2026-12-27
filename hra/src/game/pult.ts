@@ -12,7 +12,8 @@ import { cvic } from './vyvoj';
 import { veta } from './lide';
 import { objednany, type Npc } from './people';
 import { podobaParty, podobaVenku } from './podoba';
-import { cz, naCenu, slysel, svaz, ix } from './obchod';
+import { cz, naCenu, oKomSeMluvi, svaz, ix, zapisCeny } from './obchod';
+import { zuri } from './vanice';
 import * as K from './kram';
 import type { Kram, Prani } from './kram';
 
@@ -51,6 +52,10 @@ export interface Host {
   /** bez čeho na regálu nemá ten člověk proč přijít */ reg?: [St, number];
   volby: Volba[];
 }
+/** Muzika u krámu ještě hraje. */
+const hraje = (k: Kram) => (k.hud || 0) >= S.t,
+  /** kolika lidem se dá na dluh */ DLUHU = 4,
+  /** stálý zákazník už dnes něco dostal */ darDnes = (k: Kram) => (k.st?.den || 0) >= dayN();
 /** Kdo má razítko nebo vzorek, má od kontroly na čas klid. Platí to i na toho, kdo už stojí ve frontě. */
 const kontrolaSmi = (k: Kram) => dayN() >= (k.raz || 0),
   klid = (k: Kram, dni: number) => void (k.raz = Math.max(k.raz || 0, dayN() + dni));
@@ -58,6 +63,9 @@ const kontrolaSmi = (k: Kram) => dayN() >= (k.raz || 0),
 export function plati(k: Kram, h: Host): boolean {
   if (h.reg && !K.naRegalu(k, ...h.reg)) return false;
   if (h.typ === 'kontrola' && !kontrolaSmi(k)) return false;
+  // muzika už hraje, nebo s posledním prodaným kusem mezitím přišel někdo jiný
+  if (h.typ === 'hudba' && hraje(k)) return false;
+  if (h.typ === 'stiznost' && !K.kReklamaci(k)[h.s!.i]) return false;
   h.volby = h.volby.filter(v => !v.da?.some(([s, n]) => !K.naRegalu(k, s, n)));
   return h.volby.length > 0;
 }
@@ -274,7 +282,7 @@ const PRIBEHY: Record<string, Pribeh> = {
   },
   dluh: {
     v: 6,
-    kdy: c => naRegalu(c).length > 0 && c.k.dl.length < 4,
+    kdy: c => naRegalu(c).length > 0 && c.k.dl.length < DLUHU,
     f: c => {
       const v = K.vyber(c.k, { ...c.p, pen: c.p.pen * 1.5, och: 9 }, R);
       if (typeof v === 'string') return null;
@@ -292,6 +300,7 @@ const PRIBEHY: Record<string, Pribeh> = {
             v: rub(naCenu(cena * 1.15)),
             da: [[v.s, v.n]],
             t: 'Zaplatí za pár dní i s malým úrokem. Většina lidí slovo drží.',
+            ne: () => (c.k.dl.length < DLUHU ? '' : `Na dluh už berou ${DLUHU} lidé. Počkej, až zaplatí`),
             f: () => {
               K.prodano(c.k, v.s, v.n, 0);
               K.povest(c.k, 0.8);
@@ -438,9 +447,10 @@ const PRIBEHY: Record<string, Pribeh> = {
   },
   stiznost: {
     v: 4,
-    kdy: c => Object.keys(c.k.pr).some(i => ['nastroj', 'cennost', 'odev', 'zbran'].includes(ITEMS[i]?.cat)),
+    kdy: c => Object.keys(K.kReklamaci(c.k)).length > 0,
     f: c => {
-      const i = R.pick(Object.keys(c.k.pr).filter(i => ['nastroj', 'cennost', 'odev', 'zbran'].includes(ITEMS[i]?.cat))),
+      const i = R.pick(Object.keys(K.kReklamaci(c.k))),
+        hotovo = () => K.reklamovano(c.k, i),
         s = { i, n: 1 } as St,
         cena = naCenu(ITEMS[i].val * 0.8),
         p = K.sanceK(c.k, 0.4),
@@ -456,26 +466,30 @@ const PRIBEHY: Record<string, Pribeh> = {
             v: '−' + rub(cena),
             g: 1,
             kc: cena,
-            f: () => ((S.rub -= cena), K.povest(c.k, 2.4), { t: 'Čestný krám. To se rozkřikne.', q: 1, rub: -cena })
+            f: () => (hotovo(), (S.rub -= cena), K.povest(c.k, 2.4), { t: 'Čestný krám. To se rozkřikne.', q: 1, rub: -cena })
           },
           {
             cs: 'Spravit na místě',
             ic: 'wrench',
             v: sance(opr),
             t: 'Rozhoduje, jak rozumíš řemeslu.',
-            f: () =>
+            f: () => (
+              hotovo(),
               R.ch(opr)
                 ? (K.povest(c.k, 2), cvic('mec', 40, 'pult'), { t: 'Funguje! Líp než předtím.', q: 1 })
                 : odejde(c, -1.4, 'Teď je to úplně po smrti.')
+            )
           },
           {
             cs: 'Zboží se nevrací',
             ic: 'fist',
             v: sance(p),
-            f: () =>
+            f: () => (
+              hotovo(),
               R.ch(p)
                 ? { t: 'No jo. Nic jsem neřekl.'.replace('neřekl', c.n.f ? 'neřekla' : 'neřekl'), q: 0 }
                 : odejde(c, -2.6, 'Tohle si každý poslechne!')
+            )
           }
         ],
         { s }
@@ -534,7 +548,7 @@ const PRIBEHY: Record<string, Pribeh> = {
   },
   hudba: {
     v: 4,
-    kdy: c => (c.k.hud || 0) < S.t && c.k.Z.some(s => it(s).cat === 'jidlo'),
+    kdy: c => !hraje(c.k) && c.k.Z.some(s => it(s).cat === 'jidlo'),
     f: c => {
       const s = c.k.Z.filter(s => it(s).cat === 'jidlo').reduce((a, b) => (K.obvykla(c.k, b) < K.obvykla(c.k, a) ? b : a));
       return host(
@@ -565,7 +579,7 @@ const PRIBEHY: Record<string, Pribeh> = {
   drb: {
     v: 6,
     f: c => {
-      const m = R.pick(slysel(3, S.city, true)),
+      const m = R.pick(oKomSeMluvi(3, S.city, true)),
         L = Object.keys(ZB).map(z => ({ z, x: svaz().nas(m, z) })),
         h = L.reduce((a, b) => (b.x > a.x ? b : a)),
         l = L.reduce((a, b) => (b.x < a.x ? b : a)),
@@ -581,7 +595,7 @@ const PRIBEHY: Record<string, Pribeh> = {
           drb: `${km.trim()}: ${ITEMS[ZB[q.z].i].cs.toLowerCase()} ${draze ? 'stojí' : 'prodávají za'} ${Math.round(q.x * 100)} % běžné ceny.`
         }),
         [
-          { cs: 'Zapsat si to', ic: 'zapisnik', g: 1, t: 'Ceny toho města teď znáš.', f: () => ({ t: 'Ale ode mě to nemáš.', q: 1 }) },
+          { cs: 'Zapsat si to', ic: 'zapisnik', g: 1, t: 'Ceny toho města teď znáš.', f: () => (zapisCeny(m), { t: 'Ale ode mě to nemáš.', q: 1 }) },
           ...(piti()
             ? [
                 {
@@ -591,7 +605,10 @@ const PRIBEHY: Record<string, Pribeh> = {
                   f: (): Vysledek => {
                     K.prodano(c.k, piti()!, 1, 0);
                     K.povest(c.k, 1.8);
-                    const dalsi = slysel(2, S.city, true);
+                    const dalsi = oKomSeMluvi(3, S.city, true)
+                      .filter(x => x !== m)
+                      .slice(0, 2);
+                    for (const x of [m, ...dalsi]) zapisCeny(x);
                     return { t: `Tak to ti povím ještě o městech ${dalsi.map(x => MESTO[x]?.cs).join(' a ')}.`, q: 1 };
                   }
                 }
@@ -687,7 +704,7 @@ const PRIBEHY: Record<string, Pribeh> = {
   },
   staly: {
     v: 5,
-    kdy: c => c.k.pov > 58 && c.k.Z.length > 0 && (c.k.st?.den || 0) < dayN(),
+    kdy: c => c.k.pov > 58 && c.k.Z.length > 0 && !darDnes(c.k),
     f: c => {
       const v = K.vyber(c.k, { ...c.p, och: 9, pen: c.p.pen * 2 }, R);
       if (typeof v === 'string') return null;
@@ -705,6 +722,7 @@ const PRIBEHY: Record<string, Pribeh> = {
             g: 1,
             da: [[v.s, v.n]],
             t: 'Stálý zákazník se umí odvděčit.',
+            ne: () => (darDnes(c.k) ? 'Dárek stačí jednou za den' : ''),
             f: () => {
               (c.k.st ||= {}).den = dayN();
               add(S.store, dar);
@@ -958,7 +976,7 @@ export const jdeObsluhovat = (): string => {
   const k = K.kram();
   if (!k) return 'Nejdřív krám postav';
   if (!k.Z.length) return 'Regály jsou prázdné';
-  if (S.van && S.t > S.van.od && S.t < S.van.do) return 'Ve vánici nikdo nepřijde';
+  if (zuri(S.cities[k.m]?.kraj)) return 'Ve vánici nikdo nepřijde';
   if (hour() < K.OD || hour() >= K.DO) return `Lidé chodí od ${K.OD} do ${K.DO}`;
   if (storm() > 0.75) return 'V tomhle počasí nikdo nepřijde';
   return '';

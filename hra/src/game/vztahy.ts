@@ -60,15 +60,23 @@ export function mohliBy(a: Crew, b: Crew): boolean {
   const A = a.vek ?? 30,
     B = b.vek ?? 30;
   if (A < 20 || B < 20 || Math.abs(A - B) > 14 || (a.f === b.f && hash('l' + klic(a, b)) % 9 > 0)) return false;
-  return !protejsek(a) && !protejsek(b) && hash('m' + klic(a, b)) % 10 < 6;
+  return !pribuzni(a, b) && volny(a, b) && volny(b, a) && hash('m' + klic(a, b)) % 10 < 6;
 }
+/** Patří do jedné rodiny? */
+const pribuzni = (a: Crew, b: Crew) => !!S.lide?.[a.id]?.rod?.includes('rodina:' + b.id) || !!S.lide?.[b.id]?.rod?.includes('rodina:' + a.id);
+/** Nikoho nemá: u hráče ani mezi lidmi venku. */
+const volny = (a: Crew, b: Crew) =>
+  !protejsek(a) && !S.lide?.[a.id]?.rod?.some(r => r.startsWith('par:') && r !== 'par:' + b.id && S.lide[r.slice(4)] && !S.lide[r.slice(4)].mrtvy);
 /** Všichni, kdo k hráči patří: parta i lidé doma. */
 export const vsichni = (): Crew[] => [...S.parta, ...(S.cities[domov()]?.crew || []).filter(q => !S.parta.includes(q))];
 export function protejsek(a: Crew): Crew | undefined {
   for (const k in S.vzt || {}) {
     if (!S.vzt![k].t) continue;
     const [x, y] = k.split('|');
-    if (x === a.id || y === a.id) return vsichni().find(q => q.id === (x === a.id ? y : x));
+    if (x !== a.id && y !== a.id) continue;
+    // po kom tu zbyl jen zápis, ten nikomu nepřekáží
+    const q = vsichni().find(q => q.id === (x === a.id ? y : x));
+    if (q) return q;
   }
 }
 /** Manžel nebo manželka: ti dva od hráče odejdou jen spolu. */
@@ -249,6 +257,31 @@ export function pustScenu(G: Hra, x: { s: Scena; a: Crew; b: Crew }) {
     true
   );
 }
+/** Smrt pár ukončí. Co mezi nimi bylo, zůstane. */
+export function konecParu(id: string) {
+  for (const [k, q] of Object.entries(S.vzt || {}))
+    if (q.t && k.split('|').includes(id)) {
+      delete q.t;
+      delete q.sv;
+    }
+}
+/** Dvě lásky najednou a páry s někým, kdo už tu není, po sobě nechaly starší verze. Zůstane ta nejsilnější. */
+export function srovnejPary() {
+  const u = new Set([...S.parta, ...Object.values(S.cities).flatMap(c => c.crew || [])].map(q => q.id)),
+    ma = new Set<string>();
+  for (const [k, q] of Object.entries(S.vzt || {})
+    .filter(x => x[1].t)
+    .sort((a, b) => +(b[1].t === 'man') - +(a[1].t === 'man') || +!!b[1].sv - +!!a[1].sv || b[1].v - a[1].v)) {
+    const [a, b] = k.split('|'),
+      n = +u.has(a) + +u.has(b);
+    // oba jsou pryč: to už je jejich věc
+    if (!n) continue;
+    if (n < 2 || ma.has(a) || ma.has(b)) {
+      delete q.t;
+      delete q.sv;
+    } else (ma.add(a), ma.add(b));
+  }
+}
 /** Dítě, kterému starší hra nestihla dát jméno: otázka přijde znovu. Kdo jméno má, toho se to netýká. */
 export function srovnejDeti() {
   for (const q of Object.values(S.vzt || {}))
@@ -311,10 +344,10 @@ function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
   if (po !== pred) return `${jm(a)} a ${jm(b)}: ${STAV_V[po].cs}`;
   if (f.v) return `${jm(a)} a ${jm(b)}: vztah ${f.v > 0 ? '+' : '−'}${Math.abs(f.v)}`;
 }
-/** Odejde navždy, a s ním i ten, s kým má svatbu. Koho drží pán, ten odejít nemůže. Vrátí, kdo všechno šel. */
+/** Odejde navždy, a s ním i ten, s kým má svatbu. Kdo je na cestě nebo ho drží pán, ten odejít nemůže. Vrátí, kdo všechno šel. */
 export function odejde(x: Crew, vz = -20): Crew[] {
   const m = manzel(x),
-    L = m && m.vyp !== 'pan' ? [x, m] : [x];
+    L = m && !m.vyp ? [x, m] : [x];
   S.parta = S.parta.filter(q => !L.includes(q));
   for (const c of Object.values(S.cities)) c.crew = c.crew.filter(q => !L.includes(q));
   for (const q of L) {

@@ -13,12 +13,12 @@ import { ITEMS } from '../data/items';
 import { jmenoDomu } from '../world/domy';
 import { silou } from '../ui/moc';
 import { jmenoPana, pamet } from './pani';
-import { cenaTrafa, dokonciOpravu, naProblem, pustilSe, reseni, vyreseno } from './moc';
+import { cenaTrafa, dokonciOpravu, pustilSe, reseni, vyreseno } from './moc';
 import { VYNOS } from './vynosy';
-import { cilPatro } from './obsazeni';
+import { cilPatro, kdeSidli } from './obsazeni';
 import { cvic } from './vyvoj';
 import type { Velky } from './hlasy';
-import { slib } from './hlas-moc';
+import { potizHlasu, slib } from './hlas-moc';
 type V = Velky & { maly?: Maly };
 const KDE = ['Jsou dole, pod zemí.', 'Jsou v přízemí, vzadu.', 'Jsou úplně nahoře.'];
 const kolikJich = (n: number) => (n === 1 ? 'jeden soupeř' : n < 5 ? `${n} soupeři` : `${n} soupeřů`);
@@ -37,7 +37,7 @@ export function volbyMoci(G: Hra, v: V): Vol[] {
   const pryc = volba('Zatím to nechat', 'zpet', { t: 'Zůstali stát pod lampou.' }, { hned: 1 });
   switch (v.maly!.moc) {
     case 'potiz': {
-      const p = naProblem(v.u);
+      const p = potizHlasu(v.id);
       if (!p || p.jak) return [volba('Podívat se po nich', 'eye', { t: 'Už si poradili.', hl: 2 })];
       const r = reseni(p),
         D = PROBL[p.id];
@@ -152,7 +152,7 @@ export function volbyMoci(G: Hra, v: V): Vol[] {
               fce: () => {
                 pamet(k).slab = s.id;
                 const c = G.c.sef;
-                if (c && !G.c.tips.some(t => t.key.startsWith(c + '/'))) G.c.tips.push({ key: c + '/0/1', ic: 'crown' });
+                if (c && !G.c.tips.some(t => t.key.startsWith(c + '/'))) G.c.tips.push({ key: kdeSidli(G)!, ic: 'crown' });
                 slib(G, v, 'pan', { cs: 'Zbavit kraj pána: ' + jmenoPana(k), ic: 'crown' });
                 return s.da[0].toUpperCase() + s.da.slice(1);
               }

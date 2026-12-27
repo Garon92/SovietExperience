@@ -1,6 +1,7 @@
 // Vaření v hrnci: na čem, z čeho, kolik porcí a co jídlo udělá, až ho někdo sní.
 import { maVagon } from './souprava';
 import { jdeTopit, zatop } from './stanice';
+import { jedlici } from './domov';
 import type { Hra } from './base';
 import { nemocV } from './vliv';
 import { S, St, it, add, has, spend, um, povol, clamp, stat, maJm, mod, dayN, dnes, pouzij, stranka, mk, cityS, obdobi } from '../core/state';
@@ -86,9 +87,10 @@ export function uvar(G: Hra, L: string[]): Jidlo | null {
   audio.sfx('steam');
   stat('uvareno', p);
   S.stats.varil = dayN();
-  if (um('varHostina') && G.isHome() && !dnes('hostina')) {
+  // hostinu dělá jídlo, ne břečka, a užije si ji jen ten, kdo je doma
+  if (j !== BRECKA && um('varHostina') && G.isHome() && !dnes('hostina')) {
     pouzij('hostina');
-    const L = [...G.c.crew, ...S.parta];
+    const L = jedlici(G.c);
     for (const q of L) q.mood = Math.min(3, q.mood + 0.35);
     if (L.length) G.ui.toast('Hostina: nálada domu stoupla', 'cup', 1);
   }

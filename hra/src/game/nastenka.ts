@@ -82,7 +82,19 @@ export function odmena(hodnota: number, krome = '', vybava = 0.35): St[] {
     add(o, { i, n });
     z -= n * ITEMS[i].val;
   }
-  return o.length ? o : [{ i: 'cigarety', n: Math.max(1, Math.round(hodnota / ITEMS.cigarety.val)) }];
+  if (o.length) return o;
+  // práce stojí víc, než kolik se vejde do dvou věcí: dá se jich víc druhů. To, co ten člověk sám shání, mezi nimi nebude nikdy
+  z = hodnota;
+  for (let k = 0; k < 4 && (!k || z > 2.5); k++) {
+    const nej = DAVAJI.filter(([i]) => i !== krome && !(bez?.cat === 'jidlo' && ITEMS[i].cat === 'jidlo') && !o.some(s => s.i === i))
+        .map(([i, , max]) => ({ i, n: clamp(Math.round(z / ITEMS[i].val), 1, max) }))
+        .sort((a, b) => Math.abs(a.n * ITEMS[a.i].val - z) - Math.abs(b.n * ITEMS[b.i].val - z))
+        .slice(0, 3),
+      x = R.pick(nej);
+    add(o, { ...x });
+    z -= x.n * ITEMS[x.i].val;
+  }
+  return o;
 }
 /** Cena jedné hlavy na lístku podle toho, jak je kdo nebezpečný. */
 const zaHlavu = (i: string) => 3 + FOES[i].xp * 0.62;

@@ -494,6 +494,12 @@ function zapisKrivky() {
 }
 /** Rádio a řidiči: pár cizích ceníků za den. Rádio chytá velká města po celé zemi, od lidí se dá slyšet jen o okolí. */
 export function slysel(n: number, kolem = S.city, odLidi = false): string[] {
+  const o = oKomSeMluvi(n, kolem, odLidi);
+  o.forEach(m => zapisCeny(m));
+  return o;
+}
+/** O kterých městech je co slyšet. Ceny se hráč dozví, až když je někdo opravdu řekne. */
+export function oKomSeMluvi(n: number, kolem = S.city, odLidi = false): string[] {
   const a = ix(kolem),
     W: Record<string, number> = {};
   for (let b = 0; b < N; b++)
@@ -502,7 +508,6 @@ export function slysel(n: number, kolem = S.city, odLidi = false): string[] {
   for (let i = 0; i < n; i++) {
     const m = R.w(W);
     delete W[m];
-    zapisCeny(m);
     o.push(m);
   }
   return o;

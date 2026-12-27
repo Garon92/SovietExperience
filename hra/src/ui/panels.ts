@@ -23,7 +23,7 @@ import { maDomov, domov, jeOsada } from '../game/svet';
 import { dniJidla, PORCI_TOBE, snedi } from '../game/obyvatele';
 import { casOkno } from './cas';
 import { HORI, hori, jeTreba, kdeCs, NADRZ, paliva, proud, tady } from '../game/stanice';
-import { adresa, tipJob } from '../game/adresa';
+import { adresa, tipJob, zamceno } from '../game/adresa';
 import type { Job } from '../core/state';
 import { mn } from '../core/rod';
 import type { Hra } from '../game/base';
@@ -903,7 +903,7 @@ export class Panels {
     const listek = (j: Job, i: number, plno: boolean) => {
         const h = Math.min(j.n, G.jobHave(j)),
           ok = h >= j.n && (j.on || j.k === 'sezen'),
-          kde = j.key ? (j.h >= j.n ? 'hotovo' : adresa(G, j.key, false)) : `${h} / ${j.n}`;
+          kde = j.key ? (j.h >= j.n ? 'hotovo' : adresa(G, j.key, false)) : `${h} / ${j.n}${h < j.n && zamceno(j) ? `, zamčené ${zamceno(j)}` : ''}`;
         return `<div class="slip pp" data-tip="${tipJob(G, j).split('|').slice(0, 3).join('|')}" style="transform:rotate(${[-1.4, 0.8, -0.5][i % 3]}deg)"><i class="pin"></i><div class="sp1">${j.k === 'sezen' ? `<div class="it">${im(j.i)}</div>` : j.k === 'zabij' ? por(FOES[j.i].por, true) : `<div class="key">${ic(j.k === 'oprav' ? 'oprava' : j.k === 'parta' ? 'swords' : 'search')}</div>`}</div><h3>${G.jobName(j)}</h3><div class="mono">${kde}</div><div class="rw">${j.r.map((s, q) => itm(s, q, 's')).join('')}${j.rub ? `<b class="rb">${j.rub} ₽</b>` : ''}</div>${j.od ? `<div class="od">${j.mal ? ic('up') : ''}${j.od}</div>` : ''}${j.k === 'parta' && !ok ? `<div class="doD">odtáhnou po dni ${j.do}</div>` : `<button class="bt ${ok ? 'g' : ''}" data-j="${j.id}" ${!ok && !j.on && plno ? 'disabled ' + TT('Máš jich dost', 'Čtyři lístky najednou stačí. Nejdřív některý dodělej nebo vrať.') : j.on && !ok ? TT('Vrátit lístek', 'Úkol pustíš a vezme si ho někdo jiný.') : ''}>${ok ? ic('check') + 'Odevzdat' : j.on ? ic('undo') + 'Vrátit lístek' : ic('hand') + 'Vzít'}</button>`}</div>`;
       },
       nad = (t: string, s = '') =>

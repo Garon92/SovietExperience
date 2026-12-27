@@ -72,7 +72,7 @@ export function kolik(d: Dvorek, t: Tah): number {
       D * 0.45 -
       (m > 40 ? 1 : 0) +
       (m < -30 ? 1 : 0);
-  return clamp(Math.round(n * najezdSila() * T.n), t === 'zvedove' ? 1 : 2, 16);
+  return clamp(Math.round(n * najezdSila(c.id) * T.n), t === 'zvedove' ? 1 : 2, 16);
 }
 /** Kolik kdo váží: pancéřoví za víc, psi za míň. */
 const VAHA: Partial<Record<Jak, number>> = { zbrane: 1.5, jidlo: 0.8, lampy: 1.1, proud: 1.05, kouka: 0.7 };

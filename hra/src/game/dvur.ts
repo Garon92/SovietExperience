@@ -1453,7 +1453,7 @@ export class Dvur extends Game {
       this.rd = null;
       this.unguard();
     }
-    const N = bezHrace(d, k, t, m, drzi, um('zamZavora'));
+    const N = bezHrace(d, k, t, m, drzi);
     this.navic = [0, -1];
     if (drzi) this.xp(20 + m * 5);
     this.yard.index();

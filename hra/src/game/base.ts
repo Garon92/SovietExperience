@@ -19,7 +19,7 @@ import { hk, fk } from './klice';
 import { Dvur } from './dvur';
 import { Fight } from './combat';
 import { DRUH, NAJEMNICI_FOE } from '../data/nepratele';
-import { jeZam, tuzsi, prizen, storm, zKrabic } from '../core/state';
+import { jeZam, tuzsi, prizen, storm, zKrabic, zRuky } from '../core/state';
 import { denVyprav } from './vyprava';
 import { denUmeni } from './umeni';
 import { S, City, Crew, add, mk, has, pridejBonus, spend, take, mod, save, dayN, it, maxHp, clamp, stat, St, hour, kgOf, temp } from '../core/state';
@@ -72,7 +72,7 @@ import { mluvVez, smiSchody } from './moskva-vez';
 import { doMetra, mluvMetro } from './moskva-metro';
 import * as umim from './umim';
 import { vezmi, koristZ } from './umim';
-import { adresa, bezAdresata, chuzeMin, cile, hledanaVec, popisJob, popisUkol, TIPY } from './adresa';
+import { adresa, bezAdresata, chuzeMin, cile, hledanaVec, odstehovany, popisJob, popisUkol, pytle, SCHOVKA, TIPY, VECI } from './adresa';
 import { PO_DOPISE } from '../data/lide';
 import { mn } from '../core/rod';
 import { korist } from './combat';
@@ -262,7 +262,7 @@ export class Hra extends Dvur {
       const k = this.spotFlat();
       // na patře, kde hráč zrovna stojí, už jsou lidé rozestavění
       if (this.floor && k.startsWith([this.floor.b.id, this.floor.sec, this.floor.f, ''].join('/'))) continue;
-      if (!k || ma.has(k) || c.houses[k.split('/').slice(0, 2).join('/')]?.mine) continue;
+      if (!k || ma.has(k) || c.houses[k.split('/').slice(0, 2).join('/')]?.mine || odstehovany(this, k)) continue;
       if (!c.met['ev:' + k] && !c.met['v:' + k] && !c.dead[k + ':0']) return k;
       z ||= c.adr?.[k] || c.dead[k + ':0'] ? '' : k;
     }
@@ -537,7 +537,9 @@ export class Hra extends Dvur {
       } else {
         // výtah se koupí vchodu neopraví; ostatní, co mělo ležet v bytě, je s bytem moje
         if (j.k === 'oprav') j.h = c.houses[j.key]?.vytah ? 1 : 0;
-        else if (j.i !== 'dopis' && !j.h && muj(j.key)) j.h = 1;
+        else if (j.k === 'byt' && j.i !== 'dopis' && !j.h && muj(j.key)) j.h = 1;
+        // starší verze při převzetí vchodu odečetla jednoho přespolního, který dál stojí v bytě
+        else if (j.k === 'parta' && muj(j.key)) ((j.h = 0), kolikPadlo(c, j));
         popisJob(this, j);
       }
     }
@@ -550,6 +552,9 @@ export class Hra extends Dvur {
       }
       popisUkol(this, u);
     }
+    // vybraný pytel už nikam nevede
+    const P = pytle(c).map(p => p.k.split('/').slice(0, 3).join('/') + '/');
+    c.tips = c.tips.filter(t => !VECI.includes(t.ic) || P.some(p => t.key.startsWith(p)));
     c.tips = c.tips.filter(t => !muj(t.key) || !['crate', 'skull', 'quest', 'dopis', 'coin', 'crown'].includes(t.ic));
     if (za.length) this.vzkazy.push('Za doručené dopisy: ' + za.map(s => `${s.n} ${it(s).cs}`).join(', '));
     if (nikdo) {
@@ -559,6 +564,8 @@ export class Hra extends Dvur {
           ` Bylo v ${nikdo === 1 ? 'něm' : 'nich'} ${rub} ₽`
       );
     }
+    // byt po adresátovi, který se odstěhoval, je zase volný
+    if (Object.keys(c.adr || {}).length) prepocti(this);
   }
   /** Boj hned teď: nepřátelé vylezou kousek od hráče. `sam` = začal si ho hráč, takže je na tahu první. */
   jump(id: string, n: number, sam = false) {
@@ -621,7 +628,8 @@ export class Hra extends Dvur {
   }
   jobHave(j: Job) {
     if (j.k === 'parta' && this.c.board?.includes(j)) return kolikPadlo(this.c, j);
-    return j.k === 'sezen' ? this.count(j.i) : j.h;
+    // cizímu se dává jen to, co hráč nemá zamčené
+    return j.k === 'sezen' ? zRuky([S.inv, S.store], j.i) : j.h;
   }
   jobName(j: Job) {
     if (j.k === 'sezen') return 'Sežeň: ' + it(j.i).cs;
@@ -697,17 +705,23 @@ export class Hra extends Dvur {
     if (h) {
       this.c.met['v:' + k] = 1;
       h.vybr = (h.vybr || 0) + 1;
-      if (cesta('stin') && h.vybr >= 4 && !h.boj && !h.schov) {
+      const S5 = cesta('stin') && h.vybr >= 4 && !h.boj && !h.schov ? koristZ(this, 'trezor', 2) : [];
+      if (S5.length) {
+        // schovka patří hráči hned: kdo teď odejde nebo hru zavře, ten ji tu najde i potom
         h.schov = 1;
+        const F = this.floor!,
+          id = this.drop(this.me.x, this.me.z, S5, SCHOVKA, false);
         setTimeout(() => {
-          if (!this.floor || this.mode === 'boj' || this.mode === 'konec') return;
+          const b = this.lvl.boxes.find(x => x.id === id);
+          if (this.floor !== F || this.mode === 'boj' || this.mode === 'konec' || !b || !this.c.boxes[id]?.length) return;
           audio.sfx('locked');
           this.ui.close();
-          vezmi(this, koristZ(this, 'trezor', 2), 'Schovka ve zdi');
+          this.ui.loot(b, this.c.boxes[id], true);
+          setTimeout(() => this.bags(), 1200);
         }, 1400);
       }
     }
-    this.c.tips = this.c.tips.filter(t => t.key !== k || t.ic === 'quest' || t.ic === 'coin');
+    this.c.tips = this.c.tips.filter(t => t.key !== k || ['quest', 'coin', ...VECI].includes(t.ic));
     for (const j of this.c.board || []) if (j.on && j.k === 'byt' && j.i !== 'dopis' && j.key === k && !j.h) this.nasel(j);
   }
   /** Tip na zásoby se potvrdí u první skříně: buď tam opravdu něco je, nebo hráči někdo lhal. */

@@ -121,7 +121,12 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
   /** Je sklad na dosah? Doma, na dvoře a u skladu venku. V cizím bytě přes půl města ne. */
   const usklad = () => G.isHome() || G.naDvore() || vedle(G).includes('sklad'),
     /** Kam jdou sundané věci: kdo jde s hráčem, odkládá tam, kde zrovna jsou; kdo je doma, do skladu. */
-    kam = (q: Crew) => ((S.parta.includes(q) ? usklad() : maDomov(c)) ? S.store : S.inv),
+    /** Kam jdou jeho věci: do skladu města, kde bydlí. Kdo je s hráčem, tomu do batohu, pokud sklad není po ruce. */
+    kam = (q: Crew): St[] => {
+      const m = !S.parta.includes(q) && Object.values(S.cities).find(x => x.crew?.includes(q));
+      if (m && m.id !== S.city) return (m.sklad ||= []);
+      return (S.parta.includes(q) ? usklad() : maDomov(c)) ? S.store : S.inv;
+    },
     zas = () => (usklad() ? [S.inv, S.store] : [S.inv]);
   const krestni = (y: Crew) => y.name.split(' ')[0];
   /** Proč na něj hráč zrovna nedosáhne: je v zajetí, na výpravě, nebo doma a hráč ne. */

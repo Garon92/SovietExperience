@@ -19,6 +19,8 @@ import { volnoJmen } from './obyvatele';
 import { zapis } from './denik';
 import { poSmrti } from './ukoly';
 import { audio } from '../audio/audio';
+/** Co na sebe parťák vezme. Zbytek výstroje nosí jen hráč. */
+export const NOSI_PARTA = ['zbran', 'hlava', 'telo', 'vesta'];
 /** Kolik lidí jde ven s hráčem. */
 export const kolikParty = () => (um('velCeta') ? 5 : um('velDruhy') ? 2 : 1) + (cesta('nacelnik') ? 1 : 0) + (dar('partak') ? 1 : 0);
 export const zivoty = (q: Crew) =>

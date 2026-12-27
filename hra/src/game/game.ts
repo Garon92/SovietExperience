@@ -25,7 +25,7 @@ import { civilTick, rozpustSchovane, type Schovany } from './civil';
 import { hori, hreje, jeStanice, jeTreba, tady, topeni } from './stanice';
 import { snihNaOknech, zimaNavic } from './vanice';
 import { hlasDvora, hlasSignal, kabatyV, objevy, zacatekKraje, zapisKr } from './krajove';
-import { adresatN, bezAdresata } from './adresa';
+import { adresatN, bezAdresata, mujPytel, odstehovany } from './adresa';
 import { mestoMa } from './lide';
 import { hlasSrovnani } from '../ui/batoh';
 import { srovnej, poznej } from './veci';
@@ -921,7 +921,8 @@ export class Game {
     const P = partaV(c, k);
     if (P) return kolikPadlo(c, P) >= P.n ? 'nic' : 'marod';
     // dlužník a adresát dopisu na hráče čekají doma
-    if (c.adr?.[k] || dluznik.tady(k, c.id)) return 'lide';
+    if (dluznik.tady(k, c.id)) return 'lide';
+    if (c.adr?.[k]) return odstehovany(this, k) ? 'nic' : 'lide';
     const B = this.city.blds[b],
       r = rng(hash(c.seed + '/kdo/' + k)),
       h = c.houses[hk(b, sec)];
@@ -1399,7 +1400,7 @@ export class Game {
   /** „Pořádek musí být“: kdo vybere bednu do dna, naštve dům. */
   vybrano(b: Box) {
     const k = 'por:' + b.id;
-    if (!this.rule('poradek') || this.c.met[k] || b.id.startsWith('u:') || this.isStore(b)) return;
+    if (!this.rule('poradek') || this.c.met[k] || b.id.startsWith('u:') || mujPytel(b.id) || this.isStore(b)) return;
     this.c.met[k] = 1;
     this.calm(-9, 'Nic tam nezbylo', 'crate');
   }
@@ -2691,7 +2692,8 @@ export class Game {
   }
   /** Věci položené na zem (batoh po smrti, kořist z těla). Zůstanou i po návratu. */
   drop(x: number, z: number, L: St[], cs: string, show = true) {
-    const k = ['pytel', this.floor ? this.floor.lvl.id : 'ulice', x + ',' + z, cs].join('|');
+    const n = this.floor?.rooms[this.floor.map[this.lvl.i(x, z)]]?.flat,
+      k = ['pytel', this.floor ? this.floor.lvl.id : 'ulice', x + ',' + z, cs, ...(n ? [n] : [])].join('|');
     if (this.c.boxes[k]) for (const s of L) add(this.c.boxes[k], s);
     else this.c.boxes[k] = L;
     this.bags(show);
@@ -2721,7 +2723,8 @@ export class Game {
           p = C[hash(k) % Math.max(1, C.length)];
         if (!p) continue;
         delete this.c.boxes[k];
-        this.c.boxes[['pytel', id, p.join(','), q[3]].join('|')] = l;
+        // byt zůstane v názvu: podle něj se na mapě pozná, za kterými dveřmi pytel leží
+        this.c.boxes[['pytel', id, p.join(','), q[3], n].join('|')] = l;
         return this.bags(show);
       }
       const [x, z] = q[2].split(',').map(Number);

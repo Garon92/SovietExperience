@@ -1,6 +1,7 @@
 // Sliby: co hráč komu slíbil, jak daleko je a co za to dostane, až člověk přijde poděkovat.
 import { oken } from './obyvatele';
 import { popisUkol, ukolCs } from './adresa';
+import { konecParu } from './vztahy';
 import type { Hra } from './base';
 import { S, Clovek, Ukol, St, mk, add, take, zaplat, svoje, jeZam, zRuky, has, it, dayN, clamp, stat, cityS } from '../core/state';
 import { R, hash } from '../core/rng';
@@ -120,6 +121,7 @@ const splnen = (G: Hra, u: Ukol) => {
 };
 /** Člověk zemřel: hotový slib se uzavře a domů už ho nikdo nedoveze. Ostatní sliby se dají dodržet i tak. */
 export function poSmrti(id: string) {
+  konecParu(id);
   S.ukoly = L().filter(u => u.kdo !== id || (!u.hot && u.k !== 'domu'));
   S.vezu = (S.vezu || []).filter(v => v.id !== id);
 }

@@ -399,6 +399,8 @@ export function srovnejHlasy() {
     if (v && v.d !== 'ticho' && H.L.some((q, j) => q !== h && Math.abs(q.x - h.x) < 1 && (j < i || vel(q.id)?.d === 'ticho')))
       h.x = naStupnici(H, v, h.sl);
   });
+  // kdo volal o pomoc ještě ve starší verzi, tomu tady jeho starost zůstala
+  prijelMoc();
 }
 /** Číslo ke dveřím: pořád stejné, i když ho hráč nikdy neslyšel. */
 export const kodHlasu = (id: string) => [0, 1, 2].map(i => 1 + (hash(id + '#' + i + S.seed) % 9)).join('');

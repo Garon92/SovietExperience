@@ -4,7 +4,7 @@ import { novych } from '../game/pohlednice';
 import { oken } from '../game/obyvatele';
 import { ohni } from '../core/rod';
 import { ikonaZpravy } from '../game/noviny';
-import { ukolCs } from '../game/adresa';
+import { ukolCs, zamceno } from '../game/adresa';
 import { poMrtvem } from '../game/ukoly';
 import { kdeZije } from '../game/ulice';
 import { pocetVidenych } from '../game/rezie';
@@ -24,7 +24,7 @@ import { hledany, kolik, nutne, znaPlan } from '../game/dilna';
 import { SMERY, smerCile } from '../data/smery';
 import type { SmerId } from '../data/smery';
 import { hodnost, jdiSmerem, jmenoSmeru, nazev, vyhoda } from '../game/smery';
-import { kamByt, kamSlib, kamNastenka, kamUkol, kProVec, strojUkolu } from './kam';
+import { kamByt, kamJob, kamSlib, kamNastenka, kamUkol, kProVec, strojUkolu } from './kam';
 import type { Kam } from './kam';
 import { poznej } from '../game/veci';
 import { DRUHY_V, jeDruh, type DruhV } from '../data/druhy';
@@ -224,13 +224,16 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
             t:
               ma >= j.n
                 ? 'hotovo, odevzdej u nástěnky'
-                : [c.id !== S.city ? kde(c.id) : '', j.k === 'zabij' && c.id === S.city ? 'nejspíš ' + kdeZije(G as any, j.i) : j.kde]
+                : [
+                    c.id !== S.city ? kde(c.id) : zamceno(j) ? 'zamčené ' + zamceno(j) : '',
+                    j.k === 'zabij' && c.id === S.city ? 'nejspíš ' + kdeZije(G as any, j.i) : j.kde
+                  ]
                     .filter(Boolean)
                     .join(' · '),
             ma,
             n: j.n,
             kam: c.id,
-            jdi: c.id !== S.city ? null : ma >= j.n ? kamNastenka(ui) : kamByt(ui, j.key),
+            jdi: c.id !== S.city ? null : ma >= j.n ? kamNastenka(ui) : kamJob(ui, j),
             hot: ma >= j.n
           });
         }).join('')

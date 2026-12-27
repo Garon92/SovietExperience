@@ -98,13 +98,25 @@ export function volaMoc(r: Rng, kd: (m: string) => number, sl: 0 | 1 | 2): strin
 export function prijelMoc() {
   for (const h of S.hl?.L || []) {
     const v = vel(h.id);
-    if (v?.maly?.moc !== 'potiz' || v.u !== S.city || naProblem(v.u)) continue;
+    if (v?.maly?.moc !== 'potiz' || v.u !== S.city || potizHlasu(h.id)) continue;
     const id = v.id.split(':')[4],
-      p: ProbS = { id, m: obecM(v.u), do: Math.max(h.do, dayN() + 4), k: velikost(v.u) };
+      m = obecM(v.u),
+      do_ = Math.max(h.do, dayN() + 4),
+      // totéž, co město trápí i bez rádia, je jedna starost; cokoliv jiného má vedle ní svoji vlastní
+      uz = mocS().prob.find(p => !p.jak && !p.hl && p.m === m && p.id === id);
+    if (uz) ((uz.hl = h.id), (uz.do = Math.max(uz.do, do_)));
+    else mocS().prob.push({ id, m, do: do_, k: velikost(v.u), hl: h.id });
     mocS().bylo[id] = dayN();
-    mocS().prob.push(p);
   }
 }
+/** Kvůli čemu hlas volal. Jiná starost téhož města to není. */
+export const potizHlasu = (id: string): ProbS | undefined => mocS().prob.find(p => p.hl === id);
+/** Volá odtud někdo o pomoc? Pak si město další starost nepřidá, dokud se tahle nevyřeší. */
+export const volaPotiz = (m: string) =>
+  !!S.hl?.L.some(h => {
+    const v = vel(h.id);
+    return v?.maly?.moc === 'potiz' && obecM(v.u) === m;
+  });
 
 // ——— slib ———
 /** Hráč to slíbil: v rohu a v zápisníku to zůstane, dokud se to nestane. Žádný termín. */
@@ -116,7 +128,10 @@ export function slib(G: Hra, v: V, k: Moc, x: Pick<Ukol, 'cs' | 'ic' | 'key'>) {
 // ——— splněno ———
 /** Potíž je pryč, ať už ji hráč vyřešil u toho, kdo volal, nebo v okně Moc: hlas se zavře a město se odvděčí. */
 export function potizPryc(G: Hra, p: ProbS) {
-  const h = S.hl?.L.find(q => vel(q.id)?.maly?.moc === 'potiz' && obecM(vel(q.id)!.u) === p.m);
+  const h = S.hl?.L.find(q => {
+    const v = vel(q.id);
+    return q.id === p.hl || (!p.hl && v?.maly?.moc === 'potiz' && obecM(v.u) === p.m && v.id.split(':')[4] === p.id);
+  });
   if (h) uzavri(G, h.id, 1);
   pomocSvetlu(G, p.m);
 }

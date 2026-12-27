@@ -343,6 +343,7 @@ export interface ProbS {
   /** velikost: násobí cenu i odměnu */ k: number;
   /** jak se vyřešil a kdy */ jak?: 'sila' | 'obchod' | 'tech';
   den?: number;
+  /** hlas z rádia, který kvůli tomu volal */ hl?: string;
 }
 export interface ZadF {
   /** počítá se podle oken, za kterými někdo bydlí */ okna?: 1;
@@ -1544,7 +1545,9 @@ export const hladV = () => (hacek('hlad') ? 1.33 : 1) * (maJm('skafandr') ? 0.5 
 export const zizenV = () => hladV() * (dar('k:asie') ? 0.5 : 1);
 /** Stupeň přízně frakce, 0 až 4. */
 /** Přízeň frakce v celých bodech: totéž číslo se ukazuje i porovnává se stupni. */
-export const prizenN = (f: string) => Math.min(100, Math.round(S?.pov?.['f:' + f] || 0) + (S?.a?.vyr >= 10 ? 10 : 0));
+/** Přízeň, jak ji ukazuje karta frakce: výřečnost přidá deset bodů, nad sto to nejde. */
+export const prizenZ = (v: number) => Math.min(100, Math.round(v) + (S?.a?.vyr >= 10 ? 10 : 0));
+export const prizenN = (f: string) => prizenZ(S?.pov?.['f:' + f] || 0);
 export const prizen = (f: string) => {
   const n = prizenN(f);
   return STUPNE_F.reduce((a, x) => a + (n >= x ? 1 : 0), 0);

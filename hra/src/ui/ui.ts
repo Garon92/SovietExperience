@@ -42,7 +42,7 @@ import { znackySlidy } from './slidy';
 import { planPodz, pruhPodz, znackyPodz } from './podzemi';
 import { srovnejNahore } from './nahore';
 import { DRUHY_P } from '../data/podzemi';
-import { adresa, bytCs, cile, cilePodleVchodu, CIL_CS, minPole, napis, radkyCilu, tipJob, tipUkol, ukolCs } from '../game/adresa';
+import { adresa, bytCs, cile, cilePodleVchodu, CIL_CS, minPole, napis, radkyCilu, tipJob, tipUkol, ukolCs, zamceno } from '../game/adresa';
 import {
   S,
   St,
@@ -115,7 +115,7 @@ import { oddech } from '../game/oddech';
 import { DEF_AUTA } from '../world/auta3d';
 import { AUT, AUTA } from '../data/auta';
 import { stavStroje } from './stroj';
-import { type Kam, kamByt, kamSlib, kamNastenka, kamUkol, kdoVadi, kObrane, strojUkolu } from './kam';
+import { type Kam, kamByt, kamJob, kamSlib, kamNastenka, kamUkol, kdoVadi, kObrane, strojUkolu } from './kam';
 import type { P2 } from '../world/level';
 import { POCASI, obloha } from '../game/nebe';
 import { PROPS } from '../world/props';
@@ -630,9 +630,9 @@ export class Ui extends Panels implements UI {
           n: j.n,
           have: () => G.jobHave(j),
           h: '',
-          t: G.jobHave(j) >= j.n ? 'zpět k nástěnce' : j.key ? adresa(G, j.key, false) : '',
+          t: G.jobHave(j) >= j.n ? 'zpět k nástěnce' : j.key ? adresa(G, j.key, false) : zamceno(j) ? 'zamčené ' + zamceno(j) : '',
           tip: tipJob(G, j),
-          jdi: () => (G.jobHave(j) >= j.n ? kamNastenka(this) : kamByt(this, j.key))
+          jdi: () => (G.jobHave(j) >= j.n ? kamNastenka(this) : kamJob(this, j))
         })),
       // co hráč někomu slíbil tady ve městě
       sliby = (S.ukoly || [])

@@ -5,6 +5,7 @@ import { Ev, Fx, Vol, ROAD, HOUSE, LIFT, HOME } from './events';
 import type { City, Crew } from '../core/state';
 export type Kde = 'cesta' | 'ulice' | 'dum' | 'vytah' | 'noc' | 'parta' | 'mesto' | 'dvur' | 'hlas';
 export interface Kon {
+  /** vorové hráče chrání, takže mu ochranu nenabízejí */ vorKlid: boolean;
   den: number;
   noc: boolean;
   c: City;
@@ -2217,7 +2218,8 @@ export const NOVE: Sit[] = [
         { m: 'talk' }
       )
     ],
-    { nap: 1, kdy: k => k.okna > 3 && k.den > 5 }
+    // koho mají vorové rádi, tomu ochranu nenabízejí: už ji má
+    { nap: 1, kdy: k => k.okna > 3 && k.den > 5 && !k.vorKlid }
   ),
   S(
     'm_skola',

@@ -2,6 +2,8 @@
 import { add, dayN, newSave, type Pas, type Save, type St } from '../core/state';
 import { odVlaku } from '../data/mista';
 import { srovnejVyzkum } from './vyzkum';
+import { NOSI_PARTA } from './parta';
+import { odjelH, prijelH } from './hlasy';
 
 /**
  * Co je světa a zůstane (1), co patřilo jen té postavě (0). Je tu každý klíč uložené hry:
@@ -208,7 +210,8 @@ export function uklidZac(s: Save) {
 /** Uložená hra pro nového člověka ve světě toho předchozího. */
 export function predej(p: Pas, old: Save): Save {
   uklidZac(old);
-  const zije = !old.tvrdy || old.hp > 0;
+  const zije = !old.tvrdy || old.hp > 0,
+    kde = old.city;
   domu(old);
   const n: any = newSave(p, old.seed, old.city, old.cities[old.city]),
     // co si nový člověk přinesl s sebou, svět nepřepíše: přidá se k němu, každá věc jednou
@@ -243,6 +246,9 @@ export function predej(p: Pas, old: Save): Save {
   c.crew.push(...(old.parta || []).filter((q: any) => q.hp === undefined || q.hp > 0));
   if (zije) {
     for (const s of old.inv || []) add(n.store, s);
+    // zbraň a zbroj si náčelník nechá, zbytek výstroje je pro toho, kdo přišel po něm
+    const eq: Record<string, St> = {};
+    for (const [sl, s] of Object.entries(old.eq || {}) as [string, St][]) if (s) NOSI_PARTA.includes(sl) ? (eq[sl] = s) : add(n.store, s);
     c.crew.push({
       id: 'nac' + Date.now(),
       name: old.name,
@@ -253,8 +259,13 @@ export function predej(p: Pas, old: Save): Save {
       mood: 3,
       ver: 100,
       dov: old.dov,
-      eq: old.eq
+      eq
     });
+  }
+  // rádio patří tomu, kdo je doma: na koho ten předchozí narazil jinde, ten na nikoho nečeká
+  if (kde !== n.city) {
+    odjelH();
+    prijelH();
   }
   return n;
 }

@@ -3,6 +3,7 @@ import { doDni, ks } from '../core/rod';
 import type { Ui } from './ui';
 import { naVlaku } from '../game/souprava';
 import { S, dayN, it, has, clamp, prizen, prizenN, sviti, pan } from '../core/state';
+import { kdeSidli } from '../game/obsazeni';
 import { ITEMS } from '../data/items';
 import { MESTO } from '../data/cities';
 import { KRAJE_SVAZU, KRAJ } from '../data/kraje';
@@ -73,7 +74,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
     if (!c) return '';
     const x = M.cisla(c),
       cil = M.cile(m),
-      p = M.naProblem(m),
+      P = M.problemyM(m),
       r = M.rozsv(G, m);
     const cis = CISLA.map(q => {
       const v = Math.round(x[q.id]),
@@ -205,7 +206,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
             )
             .join('')
         : ''
-    }</div></div><div class="mc5">${cis}</div>${stav}</div><div class="mcl">${problem(p, tu, sv)}${jine(m)}</div></div>`;
+    }</div></div><div class="mc5">${cis}</div>${stav}</div><div class="mcl">${P.length ? P.map(p => problem(p, tu, sv, P.length > 1)).join('') : problem(undefined, tu, sv)}${jine(m)}</div></div>`;
   };
   const ceny = (L: [string, number][], rub = 0) =>
     (rub ? `<span class="${S.rub < rub ? 'no' : ''}">${rub} ₽</span>` : '') +
@@ -224,7 +225,8 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
         }</div>`;
       })
       .join('');
-  const problem = (p: ProbS | undefined, tu: boolean, sv = true) => {
+  /** `dva`: město trápí víc věcí najednou, tak se rady k nim už nevypisují. */
+  const problem = (p: ProbS | undefined, tu: boolean, sv = true, dva = false) => {
     if (!p && sv) {
       const L = rady(tu, 7);
       return `<div class="pp mcq mra"><h3>${L ? 'Co by lidem pomohlo' : 'Lidem nic nechybí'}</h3>${L || `<div class="mck" style="color:#b3a37d">${ic('check')}Tohle město žije.</div>`}</div>`;
@@ -233,16 +235,16 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       return `<div class="pp mcq" style="flex:1"><div class="mck" style="color:#b3a37d">${`${ic('people')}Lidi tě tu neznají.<br>Přijdou, až rozsvítíš.`}</div></div>`;
     const D = PROBL[p.id];
     if (p.jak)
-      return `<div class="pp mcq" style="flex:1"><div class="to">${ic(D.ic)}<div><h3>${D.cs}</h3><p>${p.jak === 'sila' ? D.sila[3] : p.jak === 'obchod' ? D.obchod[2] : D.tech[4]}</p></div></div><div class="mvy">${ic('check')}Vyřešeno</div><div class="mra">${rady(tu, 4)}</div></div>`;
+      return `<div class="pp mcq" style="flex:1"><div class="to">${ic(D.ic)}<div><h3>${D.cs}</h3><p>${p.jak === 'sila' ? D.sila[3] : p.jak === 'obchod' ? D.obchod[2] : D.tech[4]}</p></div></div><div class="mvy">${ic('check')}Vyřešeno</div>${dva ? '' : `<div class="mra">${rady(tu, 4)}</div>`}</div>`;
     const R = M.reseni(p),
       zb = Math.max(0, p.do - dayN()),
       t = R.tech,
       nej = t.dov,
       cis5 = CISLA.find(x => x.id === D.co)!,
-      jeste = rady(tu, 3);
+      jeste = dva ? '' : rady(tu, 3);
     return `<div class="pp mcq" style="flex:1"><div class="to">${ic(D.ic)}<div><h3>${D.cs}</h3><p>${D.t}</p></div><div class="dn" ${T('Kolik zbývá', 'Pak se to vyřeší samo. Špatně.')}>${zb ? `<b>${zb}</b>${zb === 1 ? 'den' : zb < 5 ? 'dny' : 'dní'}` : '<b>dnes</b>'}</div></div>
     <div class="mopt">${ic(cis5.ic)}Dokud to trvá: ${cis5.cs.toLowerCase()} ${D.co === 'strach' ? '+' : '−'}22</div>
-    <div class="mcc"><button data-r="sila" ${R.sila.ne ? 'data-off="1"' : ''} ${T(R.sila.cs, 'Cesta silou. Potěší armádu.', [['čeká tam', `${R.sila.n}×`, -1]], R.sila.ne)}>${ic('swords')}<b>${R.sila.cs}</b><span class="ce">${R.sila.n === 1 ? 'jeden soupeř' : R.sila.n + (R.sila.n < 5 ? ' soupeři' : ' soupeřů')}</span></button>
+     <div class="mcc" data-p="${p.id}"><button data-r="sila" ${R.sila.ne ? 'data-off="1"' : ''} ${T(R.sila.cs, 'Cesta silou. Potěší armádu.', [['čeká tam', `${R.sila.n}×`, -1]], R.sila.ne)}>${ic('swords')}<b>${R.sila.cs}</b><span class="ce">${R.sila.n === 1 ? 'jeden soupeř' : R.sila.n + (R.sila.n < 5 ? ' soupeři' : ' soupeřů')}</span></button>
     <button data-r="obchod" ${R.obchod.ne ? 'data-off="1"' : ''} ${T(
       R.obchod.cs,
       R.obchod.dal ? 'Na dálku přes kooperativu, o polovinu dráž.' : 'Cesta obchodem. Potěší kooperativu.',
@@ -483,8 +485,8 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       return kresli();
     }
     if ((x = q('[data-r]'))) {
-      const p = M.naProblem(m);
-      if (!p) return;
+      const p = M.problemyM(m).find(p => p.id === (x!.closest('[data-p]') as HTMLElement | null)?.dataset.p && !p.jak);
+      if (!p) return kresli();
       if (x.dataset.off) return void audio.sfx('locked', { vol: 0.35 });
       const jak = x.dataset.r!;
       if (jak === 'obchod') {
@@ -631,7 +633,7 @@ function ukazSidlo(ui: Ui) {
   const G = ui.G,
     k = G.c.sef;
   if (!k) return ui.toast('Sídlí v jiné čtvrti', 'crown', 0);
-  if (!G.c.tips.some(t => t.key.startsWith(k + '/'))) G.c.tips.push({ key: k + '/0/1', ic: 'crown' });
+  if (!G.c.tips.some(t => t.key.startsWith(k + '/'))) G.c.tips.push({ key: kdeSidli(G)!, ic: 'crown' });
   G.save();
   ui.mapaPlan();
 }

@@ -25,6 +25,7 @@ import {
   dar,
   hacek,
   prizen,
+  prizenZ,
   sviti,
   pan,
   St,
@@ -42,7 +43,7 @@ import { VYZKUM } from '../data/vyroba';
 import { misto, obecM, okoli, kMestu, jeMale, casti, DRUH, Male } from '../data/mista';
 import { HLAVNI, DAR, FRAKCE, FR, STUPNE_F, CISLA, Cislo5, VYH, ST5, Stavba5, PLANY5, P5, HODNOSTI } from '../data/moc';
 import { PROBLEMY, PROBL, Problem } from '../data/problemy';
-import { potizPryc, slabina, splnenoMoc } from './hlas-moc';
+import { potizPryc, slabina, splnenoMoc, volaPotiz } from './hlas-moc';
 import { vedi } from './osudy';
 import { SEFOVE } from '../data/nepratele';
 import { topiMesto } from './krajove';
@@ -564,6 +565,11 @@ export function vyhlas(G: Hra, id: string, v: string) {
 
 // ——— problémy ———
 export const naProblem = (id: string) => mocS().prob.find(p => p.m === obecM(id) && (!p.jak || p.den === dayN()));
+/** Všechno, co město zrovna trápí, a co se dnes vyřešilo. To, co ještě trvá, je první. */
+export const problemyM = (id: string) =>
+  mocS()
+    .prob.filter(p => p.m === obecM(id) && (!p.jak || p.den === dayN()))
+    .sort((a, b) => +!!a.jak - +!!b.jak || a.do - b.do);
 export const zijeProblem = () => mocS().prob.filter(p => !p.jak);
 export const hodiSe = (p: Problem, m: MestoD) =>
   (!p.ob || p.ob.includes(obdobi())) && (!p.kr || p.kr.includes(m.kraj)) && (!p.tag || p.tag.some(t => m.tags.includes(t)));
@@ -716,8 +722,9 @@ function poFrakci(f: string, n: number): [string, number][] {
 const ZA_ZADOST = 11;
 /** Co splněná žádost udělá s přízní, v bodech, které hráč opravdu uvidí. */
 export function zaZadost(f: string): string {
-  const [a, b] = poFrakci(f, ZA_ZADOST).map(([k, v]) => Math.round(v) - Math.round(S.pov[k] || 0));
-  return `Přízeň +${a}${b ? `, soupeřům −${-b}` : ''}.`;
+  // jako na kartě: i s tím, co přidá výřečnost, a nejvýš do sta
+  const [a, b] = poFrakci(f, ZA_ZADOST).map(([k, v]) => prizenZ(v) - prizenZ(S.pov[k] || 0));
+  return `${a > 0 ? `Přízeň +${a}` : 'Přízeň už výš nejde'}${b ? `, soupeřům −${-b}` : ''}.`;
 }
 /** Nejvyšší stupeň přízně u kterékoli frakce. */
 export const prizenMax = () => Math.max(0, ...FRAKCE.map(f => prizen(f.id)));
@@ -1042,9 +1049,10 @@ export function denMoci(G: Hra, N: string[]) {
     for (const { id: k } of CISLA) x[k] = clamp(+(x[k] + (C[k].v - x[k]) * 0.24 + R.f(-2, 2)).toFixed(1), 0, 100);
     dane += dan(c);
     if (c.vyhl === 'talony' && sviti(id)) tisk++;
-    if (c.vyhl === 'brigada') for (const q of c.crew) q.mood = Math.max(-3, q.mood - 0.12 * naladaV());
+    // vyhláška platí pro celé město, i pro jeho čtvrti
+    if (c.vyhl === 'brigada') for (const q of zaznamy(id).flatMap(x => x.crew)) q.mood = Math.max(-3, q.mood - 0.12 * naladaV());
     // kde se slaví, tam se zůstává
-    if (c.vyhl === 'slavnost' && c.id === domov()) prijdou(c, R.int(1, 3), N, 'Ze slavnosti: ');
+    if (c.vyhl === 'slavnost' && id === obecM(domov())) prijdou(S.cities[domov()], R.int(1, 3), N, 'Ze slavnosti: ');
   }
   if (dane) {
     S.rub += dane;
@@ -1087,7 +1095,7 @@ function denProblemu(G: Hra, N: string[]) {
     const c = hlavniZ(id)!;
     // v osadě se o všechno stará správce a po hráči nikdo nic nechce
     if (zaznamy(id).some(x => S.moc.osady[x.id])) continue;
-    if (naProblem(id) || (!sviti(id) && zaznamy(id).reduce((a, x) => a + oken(x), 0) < 5)) continue;
+    if (naProblem(id) || volaPotiz(id) || (!sviti(id) && zaznamy(id).reduce((a, x) => a + oken(x), 0) < 5)) continue;
     const x = cisla(c),
       nouze = CISLA.reduce((a, { id: k }) => a + Math.max(0, k === 'strach' ? x[k] - 58 : 40 - x[k]) / 40, 0);
     if (!R.ch(clamp(0.05 + nouze * 0.16, 0, 0.45))) continue;

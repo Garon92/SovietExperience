@@ -34,6 +34,7 @@ import { DOVN, DOV } from '../data/postava';
 import { audio } from '../audio/audio';
 import { dejUc, zrusUc, vylec, ucin } from './ucinky';
 import { cvic, uc } from './vyvoj';
+import { jedlici } from './domov';
 import { podNohama } from './zivot';
 import { prehravac } from './radio';
 import { uSkladu } from './veci';
@@ -60,7 +61,7 @@ const uspi = (G: Hra, u: Unit, min: number) => {
   L[u.id] = u.spi = S.t + min;
   u.path = [];
 };
-const kdeHraje = (G: Hra) => 'hudba' + (G.floor ? G.floor.b.id + '/' + G.floor.sec : 'ulice');
+const kdeHraje = (G: Hra) => 'hudba' + G.c.id + ':' + (G.floor ? G.floor.b.id + '/' + G.floor.sec : 'ulice');
 /** V tomhle vchodě už dnes někdo hrál a podruhé to nezabere. */
 const uzZnaji = (G: Hra) => !!G.floor && !G.isHome() && !!dnes(kdeHraje(G)) && !povol('hudebnik');
 /** Hraní pro lidi kolem: uklidní dům, zahřeje náladu. */
@@ -74,7 +75,7 @@ const hudba = (G: Hra, sila: number, cs: string) => {
     dejUc('hudba', povol('hudebnik') ? 900 : 480);
     if (G.isHome() && !dnes('hudbadoma')) {
       pouzij('hudbadoma');
-      for (const q of [...G.c.crew, ...S.parta]) {
+      for (const q of jedlici(G.c)) {
         q.mood = Math.min(3, q.mood + 0.4);
         if (q.ver != null) q.ver = clamp(q.ver + 1, 0, 100);
       }
@@ -141,9 +142,12 @@ const POUZIJ: Record<string, Fn> = {
     return hudba(G, 35, 'Hudba');
   },
   harmonika: (G, s) => {
-    audio.sfx('harmonika');
-    if (s.jm === 'sirena') {
+    if (s.jm !== 'sirena') audio.sfx('harmonika');
+    else {
       if (dnes('sirena')) return chyba(G, 'Dnes už hrála', 'music');
+      // kde se dnes hrálo, tam už ani Siréna nikoho neuspí: nesmí se kvůli tomu vyčerpat
+      if (uzZnaji(G)) return chyba(G, 'Tuhle už znají', 'music');
+      audio.sfx('harmonika');
       pouzij('sirena');
       for (const u of G.units)
         if (u.side === 'zly' && u.st !== 'mrtvy' && !u.foe?.stroj) {

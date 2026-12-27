@@ -665,8 +665,8 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
           const p = bod(m);
           zeton(x, 'wrench', v.X(p[0]) + 17, v.Y(p[1]) - 14, 11, '#d8a36a');
         }
-        for (const q of zijeProblem()) {
-          const p = bod(q.m);
+        for (const m of new Set(zijeProblem().map(q => q.m))) {
+          const p = bod(m);
           zeton(x, 'threat', v.X(p[0]) - 17, v.Y(p[1]) - 14 - 2.5 * Math.abs(Math.sin(v.now / 380)), 11, ZLE);
         }
         // komu hráč z rádia něco slíbil
