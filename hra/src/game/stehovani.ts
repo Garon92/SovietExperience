@@ -286,7 +286,7 @@ function seberDvur(G: Hra, c: City): Sablona | null {
       P.map(k => [k % 1000, Math.floor(k / 1000)] as [number, number])
     );
   // na novém dvoře to budou pořád tytéž stroje, ne nově postavené
-  kus?.s.m.forEach((q, j) => (q.nv = M[j].nv));
+  kus?.s.m.forEach((q, j) => ((q.nv = M[j].nv), (q.sl = M[j].sl)));
   for (const o of [...M, ...B]) Y.take(o.x, o.z, true);
   if (P.length) {
     const jen = new Set(P);

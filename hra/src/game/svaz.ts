@@ -241,8 +241,20 @@ export class Svaz {
   }
   /** Průměrná cena kusu, když se koupí (n > 0) nebo prodá (n < 0) n kusů základní věci. Bez přirážky obchodníka. */
   prumer(i: number, k: number, n: number) {
-    const q = i * M + k;
-    return BASE[k] * this.mul(q, Math.max(this.u[q] * LO, this.s[q] - n / 2));
+    const q = i * M + k,
+      s = this.s[q];
+    // sečte se cena každého kusu zvlášť: ať se obchod rozdělí jakkoli, vyjde stejně
+    return BASE[k] * (Math.abs(n) < 1e-6 ? this.mul(q) : (this.soucet(q, Math.max(s, s - n)) - this.soucet(q, Math.min(s, s - n))) / Math.abs(n));
+  }
+  /** Kolik stojí dohromady všechny kusy od prázdného skladu až po zásobu s (v násobcích základní ceny). */
+  private soucet(q: number, s: number) {
+    const u = this.u[q],
+      a = 1 - 0.55,
+      // pod nejmenší a nad největší zásobou se cena nehýbe, stejně jako tam, kde naráží na strop nebo na dno
+      z = Math.max(u * LO, (u * 20) / 5 ** (1 / 0.55)),
+      d = Math.min(u * HI, (u * 20) / 0.3 ** (1 / 0.55)),
+      x = clamp(s, z, d);
+    return this.mul(q, z) * Math.min(s, z) + ((u * 20) ** 0.55 * (x ** a - z ** a)) / a + this.mul(q, d) * Math.max(0, s - d);
   }
   nas = (city: string, zb: string) => this.m[(IX[mestoZ(city)] ?? 0) * M + ZBI[zb]];
   zasobaDni = (city: string, zb: string) => {

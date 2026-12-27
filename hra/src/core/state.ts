@@ -476,6 +476,7 @@ export interface Cidlo {
   /** proud dostane: 1 první, −1 až co zbude */ pt?: 1 | -1;
   /** ústav: pro který výzkum je rozdělaná dávka */ vy?: string;
   /** kolikátý postavený: podle toho se pozná, co přibylo od zadání úkolu */ nv?: number;
+  /** stavěl se se slevou od Odborů? Tolik se za něj i vrátí. Starší stroje to nevědí */ sl?: 0 | 1;
 }
 /** Hala v ovládnutém vchodě: která stavba, který recept, kolik pater. */ export interface Hala {
   k: string;
@@ -506,7 +507,8 @@ export interface Cidlo {
     vp?: number;
     /** stupeň vylepšení a kolik vydrží (jen pro krok zpět) */ lv?: number;
     hp?: number;
-    /** kolikátý postavený stroj to byl (jen pro krok zpět a stěhování) */ nv?: number;
+    /** kolikátý postavený stroj to byl a jestli byl se slevou (jen pro krok zpět a stěhování) */ nv?: number;
+    sl?: 0 | 1;
     voz?: number;
     bv?: 1;
     dor?: 1;
@@ -979,6 +981,8 @@ export function srovnej(q: any): Save | null {
   s.rub ??= p.rub;
   s.parta ??= [];
   s.lide ??= {};
+  // hotový slib nebo cesta domů někoho, kdo už nežije: dřív na ně zápisník čekal navždy
+  s.ukoly = s.ukoly?.filter(u => !(u.kdo && s.lide[u.kdo]?.mrtvy && (u.hot || u.k === 'domu')));
   s.pov ??= {};
   s.vid ??= {};
   s.plany ??= [];
@@ -1354,6 +1358,18 @@ export const spend = (Ls: St[][], i: string, n: number) => {
     }
   return n <= 0;
 };
+/** Vezme n kusů věci i s tím, jaké jsou: co je v ešusu, jak je co obnošené. Vlastních kusů se nedotkne. */
+export const vyndej = (L: St[], i: string, n: number): St[] => {
+  const K = L.filter(s => s.i === i && !svoje(s)),
+    o: St[] = [];
+  if (ITEMS[i]?.slot) K.sort((a, b) => (a.q || 0) - (b.q || 0) || (b.o || 0) - (a.o || 0));
+  for (const s of K) {
+    if (n <= 0) break;
+    const x = take(L, s, Math.min(n, s.n));
+    if (x) ((n -= x.n), o.push(x));
+  }
+  return o;
+};
 type Cena = readonly (readonly [string, number])[];
 /** Dá se to celé zaplatit tím, co jde z ruky? Věc uvedená dvakrát se počítá dvakrát. */
 export const dost = (Ls: St[][], c: Cena): boolean => {
@@ -1528,6 +1544,8 @@ const maxHpRaw = () => Math.max(1, mod('hp'));
 export const maxHp = () => Math.max(10, Math.round(mod('hp'))),
   maxAp = () => Math.floor(mod('ap')),
   maxKg = () => Math.round(mod('kg')),
+  /** Kolik kus přidá na zádech: v Bezedném batohu jídlo nic neváží. */
+  vahaKs = (i: string) => (ITEMS[i].food && maJm('bezedny') ? 0 : ITEMS[i].kg),
   kg = () => kgOf(maJm('bezedny') ? S.inv.filter(s => !it(s).food) : S.inv) + Object.values(S.eq).reduce((a, s) => a + (s ? it(s).kg * 0.5 : 0), 0);
 /** Co z rychlosti nechá náklad. Nad mezí ubývá plynule (dvojnásobek = o 45 %) a běh vyprchá do 160 %; kilo navíc nikdy nezrychlí. */
 export const tihne = (beh = false) => {

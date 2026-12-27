@@ -16,7 +16,7 @@ import { PERKS, MOD, Mod } from '../data/rules';
 import { POV, rodem, postavicka } from '../data/postava';
 import { jdePouzit, kolemVoda, kolikDa } from '../game/pouziti';
 import { AUT } from '../data/auta';
-import { autaTu, autoJm, kapacita, naplneno, nakladK, vejde, type Kam, hotove } from '../game/obchod';
+import { autaTu, autoJm, kapacita, naplneno, nakladK, vejde, lehkeLetadlo, type Kam, hotove } from '../game/obchod';
 import { vedle, srovnej } from '../game/veci';
 import { HROMADKA, uNohou, zapis } from '../game/odlozene';
 import { volby, pis } from './menu';
@@ -482,10 +482,15 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
     zapis(G.c, zem);
   };
   /** Skladem je i náklad vlaku, ve kterém hráč jede, a ten má svůj strop. */
-  const plno = () => ui.toast(kam === 'sklad' ? 'Vlak je plný' : 'Auto je plné', icK(kam!), -1);
+  const plno = () => ui.toast(kam === 'sklad' ? 'Vlak je plný' : lehkeLetadlo(autaTu().find(a => a.id === kam)) || 'Auto je plné', icK(kam!), -1);
   const udelej = (a: string, s: St, odkud: Kde, n = s.n) => {
     if (odjelo()) return kresli();
     if (daleko(odkud) || (a === 'put' && kam === DOMA)) return void nedosahne();
+    // věc mezitím odešla jinam: vybraná už být nemůže
+    if (!jeste(s)) {
+      if (sel === s) sel = null;
+      return kresli();
+    }
     const z = sada(odkud);
     if (a === 'use') {
       // z auta se věc nejdřív vezme do ruky
@@ -723,6 +728,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
         const x = take(sada('store'), s, s.n);
         if (x) add(S.store, x);
       }
+      if (sel && !jeste(sel)) sel = null;
       audio.sfx('loot', { vol: 0.6 });
       G.save();
       return kresli();

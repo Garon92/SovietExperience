@@ -233,10 +233,11 @@ export class Panels {
     const d = it(s);
     let q = d.slot!;
     if (q === 'zbran') q = !S.eq.zbran ? 'zbran' : !S.eq.zbran2 ? 'zbran2' : S.hold;
-    const old = S.eq[q];
-    take(from, s);
-    S.eq[q] = s;
-    s.n = 1;
+    const old = S.eq[q],
+      x = take(from, s);
+    // co už v ruce ani v batohu není, to se nedá nasadit
+    if (!x) return;
+    S.eq[q] = from.includes(s) ? x : Object.assign(s, { n: 1 });
     if (old) add(S.inv, old);
     this.G.dress();
     this.G.look2();

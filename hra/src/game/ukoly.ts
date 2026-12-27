@@ -100,13 +100,29 @@ export function slib(G: Hra, c: Clovek): string {
     c.f
   );
 }
+/** Komu to hráč slíbil, ten už nežije: dodržet se to dá, poděkovat nepřijde nikdo. */
+export const poMrtvem = (u: Ukol) => !!u.kdo && !!S.lide[u.kdo]?.mrtvy;
 const splnen = (G: Hra, u: Ukol) => {
   if (u.hot) return;
+  const marne = poMrtvem(u);
   u.h = u.n;
-  u.hot = 1;
+  if (marne) {
+    S.ukoly = L().filter(x => x !== u);
+    zapis('hrob', `${S.lide[u.kdo!].name}: slib je splněný`);
+    stat('prosby');
+  } else u.hot = 1;
   audio.sfx('level_up', { vol: 0.6 });
-  G.ui.toast((u.k === 'vzkaz' ? 'Doručeno: ' + (u.pro || u.cs) : 'Splněno: ' + u.cs) + '. Přijdou ti poděkovat', 'check', 2);
+  G.ui.toast(
+    (u.k === 'vzkaz' ? 'Doručeno: ' + (u.pro || u.cs) : 'Splněno: ' + u.cs) + (marne ? '. Poděkovat už nemá kdo' : '. Přijdou ti poděkovat'),
+    'check',
+    2
+  );
 };
+/** Člověk zemřel: hotový slib se uzavře a domů už ho nikdo nedoveze. Ostatní sliby se dají dodržet i tak. */
+export function poSmrti(id: string) {
+  S.ukoly = L().filter(u => u.kdo !== id || (!u.hot && u.k !== 'domu'));
+  S.vezu = (S.vezu || []).filter(v => v.id !== id);
+}
 /** Něco se stalo; posune sliby, kterých se to týká. */
 export const vUkolech = {
   zabit(G: Hra, foe: string, d: string) {

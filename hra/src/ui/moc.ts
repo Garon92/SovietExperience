@@ -597,6 +597,8 @@ export async function silou(ui: Ui, p: ProbS) {
   ui.banner(R.cs, PROBL[p.id].cs);
   await new Promise(r => setTimeout(r, 1200));
   if (G.mode !== 'volno' || S !== hra) return;
+  // boj, který začal včas, platí, i kdyby skončil po půlnoci
+  M.pustilSe(p, 180);
   G.poVyhre = () => {
     M.vyreseno(G, p, 'sila');
     ui.toast(PROBL[p.id].sila[3], PROBL[p.id].ic, 2);

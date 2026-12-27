@@ -157,7 +157,13 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
         .join(
           ''
         )}<button class="mi" data-hrnec="1" ${T('Hrnec', 'Tři suroviny, jeden výsledek.')}>${ic('kotlik')}<span>Hrnec<small>vaření</small></span></button></div>`,
-    vyb = () => [...Object.values(S.eq), ...S.inv, ...(G.isHome() ? S.store : [])].filter((x): x is St => !!x && !!druhVeci(ITEMS[x.i])),
+    /** S čím hráč přišel z auta nebo ze země: v dílně je to taky, i když to leží jinde. */
+    prinesl = s,
+    vyb = () => {
+      const L = [...Object.values(S.eq), ...S.inv, ...(G.isHome() ? S.store : [])];
+      if (prinesl && !L.includes(prinesl) && D.misto(prinesl)) L.unshift(prinesl);
+      return L.filter((x): x is St => !!x && !!druhVeci(ITEMS[x.i]));
+    },
     /** Běžné kusy navíc, které hráči k ničemu nejsou. */
     podradne = () =>
       [...S.inv, ...(G.isHome() ? S.store : [])].filter(

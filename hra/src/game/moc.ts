@@ -623,7 +623,9 @@ export function reseni(p: ProbS) {
 export function vyreseno(G: Hra, p: ProbS, jak: 'sila' | 'obchod' | 'tech') {
   const D = PROBL[p.id],
     c = hlavniZ(p.m);
-  if (!c) return;
+  // co už jednou dopadlo, to se nerozhoduje znovu
+  if (!c || p.jak || !mocS().prob.includes(p)) return;
+  if (resi?.p === p) resi = null;
   const x = cisla(c);
   p.jak = jak;
   p.den = dayN();
@@ -651,6 +653,24 @@ export function zaplatProblem(G: Hra, p: ProbS) {
   vyreseno(G, p, 'obchod');
   return true;
 }
+/** Problém, který hráč zrovna řeší, a do kdy mu na to přes půlnoc nikdo nesáhne. */
+let resi: { p: ProbS; do: number } | null = null;
+/** Hráč se do toho pustil: o výsledku rozhodne, až skončí. */
+export const pustilSe = (p: ProbS, min: number) => void (resi = { p, do: S.t + min });
+const resiSe = (p: ProbS) => resi?.p === p && S.t <= resi.do;
+/** Čas vypršel a nikdo nepomohl. Vrátí, co se o tom řekne ráno. */
+function propadl(p: ProbS): string {
+  const m = mocS(),
+    D = PROBL[p.id],
+    c = hlavniZ(p.m);
+  m.prob = m.prob.filter(q => q !== p);
+  if (!c) return '';
+  const x = cisla(c);
+  x[D.co] = clamp(x[D.co] + (D.co === 'strach' ? 24 : -24), 0, 100);
+  x.lide = clamp(x.lide - 8, 0, 100);
+  S.pov['m:' + p.m] = clamp((S.pov['m:' + p.m] || 0) - 8, -100, 100);
+  return `${M(p.m).cs}: ${D.cs.toLowerCase()}. Nikdo nepomohl`;
+}
 /** Technika: zkouška dovednosti. Nezdar sebere půlku materiálu, problém zůstane. */
 export function opravProblem(G: Hra, p: ProbS): boolean | null {
   const r = reseni(p).tech;
@@ -658,9 +678,18 @@ export function opravProblem(G: Hra, p: ProbS): boolean | null {
   const ok = R.ch(r.sance / 100);
   vezmi(ok ? r.zbo : krat(r.zbo, 0.5));
   cvic(r.dov, ok ? 80 : 40, 'problem');
+  // kdo začal včas, tomu půlnoc práci nevezme: o výsledku rozhodne až konec opravy
+  pustilSe(p, 90);
   G.pass(90);
+  resi = null;
   if (ok) vyreseno(G, p, 'tech');
-  else {
+  else if (p.do < dayN()) {
+    // na další pokus už čas nezbyl
+    const t = propadl(p);
+    if (t) G.ui.toast(t, PROBL[p.id].ic, -1);
+    audio.sfx('wreck');
+    G.save();
+  } else {
     audio.sfx('wreck');
     G.save();
   }
@@ -829,7 +858,8 @@ function hotovaStavba(G: Hra, x: StavS, N: string[]) {
   x.hotovo = dayN();
   stat('stavby');
   G.xp(800);
-  povest('k', 12);
+  // stavba stojí tam, kde stojí, ne tam, kde je zrovna hráč
+  povest('k:' + m.kraj, 12);
   for (const f of ['vedci', 'odbory']) frakce(G, f, 6);
   zapis(s.ic, `Stojí: ${s.cs}, ${m.cs}`);
   N.push(`${s.cs} ve městě ${m.cs} stojí. ${s.t}`);
@@ -1000,16 +1030,9 @@ function denProblemu(G: Hra, N: string[]) {
       if (p.den! < dayN() - 1) m.prob = m.prob.filter(q => q !== p);
       continue;
     }
-    if (p.do >= dayN()) continue;
-    const D = PROBL[p.id],
-      c = hlavniZ(p.m);
-    m.prob = m.prob.filter(q => q !== p);
-    if (!c) continue;
-    const x = cisla(c);
-    x[D.co] = clamp(x[D.co] + (D.co === 'strach' ? 24 : -24), 0, 100);
-    x.lide = clamp(x.lide - 8, 0, 100);
-    S.pov['m:' + p.m] = clamp((S.pov['m:' + p.m] || 0) - 8, -100, 100);
-    N.push(`${M(p.m).cs}: ${D.cs.toLowerCase()}. Nikdo nepomohl`);
+    if (p.do >= dayN() || resiSe(p)) continue;
+    const t = propadl(p);
+    if (t) N.push(t);
   }
   if (dayN() < 4 || zijeProblem().length >= 3) return;
   for (const id of R.shuf(spravovana())) {

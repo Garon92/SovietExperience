@@ -359,13 +359,17 @@ export function ochota(n: Npc, co: 'nabor' | 'hrozba' | 'tajemstvi' | 'karty' | 
   const nal = nalada(c);
   if (nal) P(NALADY[nal].cs[c.f ? 1 : 0], NAL[nal][co] || 0);
   return {
-    p: Math.round(
-      clamp(
-        z.reduce((a, x) => a + x[1], 0),
-        3,
-        96
-      )
-    ),
+    // s Pádným argumentem v ruce pohrůžka vyjde vždycky, i přes strop, který platí pro všechno ostatní
+    p:
+      co === 'hrozba' && maJm('argument')
+        ? 100
+        : Math.round(
+            clamp(
+              z.reduce((a, x) => a + x[1], 0),
+              3,
+              96
+            )
+          ),
     z
   };
 }

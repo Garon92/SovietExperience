@@ -2,7 +2,7 @@
 import type { Game } from './game';
 import type { Unit } from './units';
 import type { P2 } from '../world/level';
-import { S, clamp, kg, maxKg, mod, storm, weapon, it } from '../core/state';
+import { S, clamp, kg, maxKg, maJm, mod, storm, um, weapon, it } from '../core/state';
 import { R } from '../core/rng';
 import { audio } from '../audio/audio';
 import { povrch } from './sluch';
@@ -24,12 +24,14 @@ const NESE: Partial<Record<ReturnType<typeof povrch>, number>> = {
 };
 /** Na kolik metrů je teď slyšet hráčův krok. */
 export function dalekKrok(G: Game, run = G.me.run, pliz = G.me.pliz): number {
+  // v Domovojových valenkách není v domě slyšet nic
+  if (G.floor && maJm('domovoj')) return 0;
   return (
     (run ? 10 : pliz ? 1.7 : 4.6) *
     (NESE[povrch(G, G.me.x, G.me.z)] ?? 1) *
     (1 - clamp(mod('quiet'), 0, 90) / 200) *
     (kg() > maxKg() ? 1.35 : 1) *
-    (S.boots ? 1 : 0.7) *
+    (S.boots && !um('ticBoty') ? 1 : 0.7) *
     (G.floor ? 1 : 1 - 0.45 * storm())
   );
 }
@@ -69,6 +71,7 @@ const nevi = (G: Game, u: Unit) => !!u.foe && u.side === 'zly' && u.st !== 'mrtv
 export function slysiKrok(G: Game) {
   const me = G.me,
     r = dalekKrok(G);
+  if (!r) return;
   for (const u of G.units) {
     if (!u.foe || u.side !== 'zly' || u.st === 'mrtvy' || u.raid || u.slys > 0) continue;
     // kdo nevidí, slyší o to líp a pokaždé

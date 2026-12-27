@@ -107,7 +107,12 @@ export function garaz(ui: Ui, kdo?: string) {
   const fakta = (t: string, st: number, up: string[], extra: [string, string, string, string, string?][] = []) => {
     const A = AUT[t],
       F: [string, string, string, string, string?][] = [
-        ['crate', 'uveze', O.beden(uveze(t, up, vyb)), 'Bedna je patnáct uhlí, deset ryb nebo pět lékárniček.'],
+        [
+          'crate',
+          'uveze',
+          O.beden(uveze(t, up, vyb)),
+          (O.lehkeLetadlo({ t }) ? O.lehkeLetadlo({ t }) + '. Naučíš se ho v Řízení. ' : '') + 'Bedna je patnáct uhlí, deset ryb nebo pět lékárniček.'
+        ],
         [
           'map',
           'za den',
@@ -294,7 +299,7 @@ export function garaz(ui: Ui, kdo?: string) {
       return;
     }
     if (!vyb || !najdi()) vyb = M[0]?.id || V[0]?.id || N[0]?.id || null;
-    e.innerHTML = `<div class="plate"><b>AUTOPLAC ${misto(S.city)!.cs.toUpperCase()}</b><span ${O.smena() ? T('Věc za věc', 'Dokud město nesvítí, rubly tu neberou. Co prodáš, za to si něco vybereš.') : ''}>${O.smena() ? 'rubly neberou · máš u nich ' + O.hotove(O.naUctu()) : O.hotove(O.naUctu()) + ' ₽'}</span></div>
+    e.innerHTML = `<div class="plate"><b>AUTOPLAC ${misto(S.city)!.cs.toUpperCase()}</b><span ${O.smena() ? T('Věc za věc', 'Dokud město nesvítí, rubly tu neberou. Co prodáš, za to si něco vybereš.') : ''}>${O.penizeTu()}</span></div>
     <div class="tl"><div class="lst pp">${M.length ? `<h4>Moje</h4><div class="mr">${M.map(a => karta(a.id, a.t, a.st, a.up, false, a.nak.length ? 'naloženo' : '', false, O.autoJm(a), mojeIm(a, G.view.pm))).join('')}</div>` : ''}
     ${V.length ? `<h4>Vraky<i>spravíš, je tvoje</i></h4><div class="mr">${V.map(a => karta(a.id, a.t, a.st, a.up, true, O.autaTu().some(x => x.id === a.vlek) ? 'na laně' : 'vrak', true)).join('')}</div>` : ''}
     ${

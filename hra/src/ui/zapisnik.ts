@@ -5,6 +5,7 @@ import { oken } from '../game/obyvatele';
 import { ohni } from '../core/rod';
 import { ikonaZpravy } from '../game/noviny';
 import { ukolCs } from '../game/adresa';
+import { poMrtvem } from '../game/ukoly';
 import { kdeZije } from '../game/ulice';
 import { pocetVidenych } from '../game/rezie';
 import type { Ui } from './ui';
@@ -246,7 +247,12 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
               b: ukolCs(u),
               t: u.hot
                 ? 'hotovo, přijde poděkovat'
-                : [u.pro && u.kdo && S.lide[u.kdo] ? 'od: ' + S.lide[u.kdo].name : '', u.mesto !== S.city || !u.kde ? kde(u.mesto) : '', u.kde]
+                : [
+                    poMrtvem(u) ? 'na památku' : '',
+                    u.pro && u.kdo && S.lide[u.kdo] ? 'od: ' + S.lide[u.kdo].name : '',
+                    u.mesto !== S.city || !u.kde ? kde(u.mesto) : '',
+                    u.kde
+                  ]
                     .filter(Boolean)
                     .join(' · '),
               ma: u.h,

@@ -132,7 +132,7 @@ export function plizObraz(ui: Ui, dt: number) {
   }
   const blizko = volno && G.units.some(u => u.side === 'zly' && u.st !== 'mrtvy' && u.vis && !G.klidny(u) && u.dist(me) < 16),
     jde = me.moving,
-    cil = jde ? dalekKrok(G) : 0.55;
+    cil = Math.max(0.55, jde ? dalekKrok(G) : 0);
   // po zastavení kruh pomalu ztichne, při kroku se hned rozevře
   r = lerp(r, cil, 1 - Math.exp(-dt * (cil > r ? 9 : 3.2)));
   a = lerp(a, volno && (me.pliz || (blizko && jde)) ? (me.pliz ? 0.95 : 0.6) : 0, 1 - Math.exp(-dt * 7));

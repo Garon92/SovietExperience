@@ -42,9 +42,13 @@ export const trhZavren = () => vyhl() === 'vychazeni' && (hour() >= 18 || hour()
 // ——— dvůr a výzkum ———
 export const vyzkumV = () =>
   (dar('k:pobalti') ? 0.75 : 1) * (prizen('vedci') >= 1 ? 5 / 6 : 1) * (dar('vyzkum') ? 0.75 : 1) * (1 - 0.04 * druz('ved'));
-export const cenaStroje = (k: Stavba): N => {
+/** Staví se zrovna se slevou od Odborů? */
+export const slevaStroju = () => prizen('odbory') >= 2;
+/** Co stavba stojí. `sl` = platila při ní sleva; bez něj podle toho, jak to je teď. */
+export const cenaStroje = (k: Stavba, sl: boolean | 0 | 1 = slevaStroju()): N => {
   const c = STAVBY[k]!.cost as N;
-  return prizen('odbory') >= 2 ? c.map(([i, n]) => [i, Math.max(1, Math.round((n * 5) / 6))]) : c;
+  // podchod se platí po koncích a slevu na něj Odbory nedávají
+  return sl && k !== 'podchod' ? c.map(([i, n]) => [i, Math.max(1, Math.round((n * 5) / 6))]) : c;
 };
 /** Tempo dvora: brigáda přidá pětinu, zatemnění ho v noci zastaví. */
 export const dvurV = () => {

@@ -225,7 +225,7 @@ interface Rt {
 }
 /** Co všechno zbude z rozebraného stroje: jeho cena, stupně, moduly, přestavby i to, co v něm leželo. `r` = na co je nastavený. */
 export function vRozebranem(o: Mach, r?: Rec): [string, number][] {
-  const L: [string, number][] = cenaStroje(o.k as Stavba).map(c => [c[0], c[1]]);
+  const L: [string, number][] = cenaStroje(o.k as Stavba, o.sl).map(c => [c[0], c[1]]);
   for (let l = 1; l <= (o.lv || 0); l++) for (const c of STUPNE[l].cena) L.push([c[0], c[1]]);
   for (const q of [o.in, o.bed || {}]) for (const [i, n] of Object.entries(q || {})) if (n > 0) L.push([i, Math.floor(n)]);
   for (const i of o.mo || []) L.push([i, 1]);

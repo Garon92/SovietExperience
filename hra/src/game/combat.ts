@@ -12,6 +12,8 @@ import { cilPatro } from './obsazeni';
 import { maRys } from './lide';
 import * as THREE from 'three';
 import type { Game } from './game';
+import type { Dvur } from './dvur';
+import type { Mach } from '../core/state';
 import { Unit, wait, SPD } from './units';
 import { opotrV } from './vliv';
 import {
@@ -1462,7 +1464,10 @@ export class Fight {
     if (um('ticZmiz') && jednou('zmiz')) T('zmiz', 'Zmizet', 'flee', 4, 'Vytratíš se z boje.');
     if ((um('mecKulomet') || cesta('inzenyr')) && jednou('kulomet'))
       T('kulomet', 'Kulomet', 'turret', 4, 'Rozložíš kulomet. Chce 10 nábojů 7,62.', has(S.inv, 'naboje762') >= 10);
-    if (um('mecDalka') && !G.floor && this.dalka()) T('dalka', 'Na dálku', 'antena', 2, 'Nejbližší kulomet na dvoře vystřelí hned.');
+    if (um('mecDalka') && !G.floor && this.kulomety().length) {
+      const k = this.dalka();
+      T('dalka', 'Na dálku', 'antena', 2, k ? 'Nejbližší kulomet na dvoře vystřelí hned.' : 'Žádný nabitý kulomet teď na nikoho nedosáhne.', !!k);
+    }
     if (um('cheSignal') && !dnes('signal')) T('signal', 'Signál', 'flare', 3, 'Přivolá dva spojence. Jednou za den.');
     if (this.down.length && (um('lecVstan') || has(S.inv, 'adrenalin')))
       T(
@@ -1562,9 +1567,16 @@ export class Fight {
   private smeti() {
     return S.inv.filter(s => !it(s).slot && !s.jm && !jeZam(s)).sort((a, b) => it(a).val - it(b).val)[0];
   }
-  private dalka() {
-    const Y = this.G.yard;
-    return Y?.y.m.some(m => m.k === 'kulomet' && m.hp > 0 && (m.am || 0) >= 2);
+  private kulomety(): Mach[] {
+    return (this.G.yard?.y.m || []).filter(m => m.k === 'kulomet' && m.hp > 0 && (m.am || 0) >= 2);
+  }
+  /** Nejbližší kulomet, který má teď koho trefit. */
+  private dalka(): Mach | undefined {
+    const { x, z } = this.G.me,
+      d = (m: Mach) => Math.hypot(m.x - x, m.z - z);
+    return this.kulomety()
+      .filter(m => (this.G as Dvur).aimAt(m, this.foes))
+      .sort((a, b) => d(a) - d(b))[0];
   }
   cenaUplatku(u: Unit) {
     // pán kraje si řekne o totéž, co chce za penzi, když se s ním mluví
@@ -1593,7 +1605,8 @@ export class Fight {
     if (!t || !this.my || this.busy || this.over) return;
     if (!t.ok) return G.ui.toast(this.ap < t.ap ? 'Málo akcí' : 'Teď to nejde', t.ic, -1);
     if (id === 'prebit') return this.prebij();
-    const cil = this.cil && this.foes.includes(this.cil) ? this.cil : this.foes[0];
+    const cil = this.cil && this.foes.includes(this.cil) ? this.cil : this.foes[0],
+      dalka = id === 'dalka' ? this.dalka() : undefined;
     this.ap = +(this.ap - t.ap).toFixed(1);
     this.used.add(id);
     audio.sfx('click');
@@ -1617,7 +1630,7 @@ export class Fight {
       audio.sfx('build');
     } else if (id === 'dalka') {
       this.busy = true;
-      await (G as any).support?.(this);
+      if (dalka) await (G as Dvur).vystrelZ(this, dalka);
       this.busy = false;
     } else if (id === 'signal') {
       pouzij('signal');

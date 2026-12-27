@@ -2,7 +2,7 @@
 import { kdeCs, tady } from './stanice';
 import { jeSnih } from './hrnec';
 import type { Hra } from './base';
-import { S, St, it, add, mk, take, has, spend, um, mod, stat, clamp, volne, kusy, dnes, pouzij } from '../core/state';
+import { S, St, cityS, it, add, mk, take, has, spend, um, mod, stat, clamp, volne, kusy, dnes, pouzij } from '../core/state';
 import { ITEMS } from '../data/items';
 import { MISTA, Misto, PLANY, Recept, RECEPTY, RECM, ROZ, VENKU_BERE, zbude } from '../data/kraft';
 import { DILY, druhVeci, hodiSe, MISTDALSICH, opravaZa, puvodni, UPR, vadi } from '../data/dilna';
@@ -12,6 +12,7 @@ import { cvic } from './vyvoj';
 import { R } from '../core/rng';
 import { ponkVsude, rodak } from './pravidla';
 import { jakoNove } from './vliv';
+import { autaTu } from './obchod';
 /** Jak dobré místo má teď po ruce. Kufřík s nářadím je malý ponk na cesty. */
 export function uroven(G: Hra, st: Misto): number {
   if (st === 'ruce') return 9;
@@ -157,7 +158,9 @@ export function vyrob(G: Hra, r: Recept, k = 1): boolean {
   return true;
 }
 /** Kde věc je. */
-const misto = (s: St): St[] | null => (S.inv.includes(s) ? S.inv : S.store.includes(s) ? S.store : null);
+/** Kde věc leží: batoh, sklad, auto venku nebo hromádka či skříň po ruce. */
+export const misto = (s: St): St[] | null =>
+  [S.inv, S.store, ...autaTu().map(a => a.nak), ...Object.values(cityS().boxes || {})].find(L => L.includes(s)) || null;
 export const dily = (s: St): string[] => s.mt || puvodni(ITEMS[s.i]);
 export function cenaDilu(s: St, i: number, m: string): [string, number][] {
   const k = druhVeci(ITEMS[s.i])!;

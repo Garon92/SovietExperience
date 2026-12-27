@@ -10,7 +10,7 @@ import { JIDLO_DARY, LEKY_CHCE } from '../data/lide';
 import { MESTO, CITIES } from '../data/cities';
 import { misto, obecM } from '../data/mista';
 import { maRys, pamatuj, veta } from './lide';
-import { ukolOd } from './ukoly';
+import { poSmrti, ukolOd } from './ukoly';
 import { naProblem } from './moc';
 
 import { domov } from './svet';
@@ -157,6 +157,7 @@ const CO: Record<string, (c: Clovek, N: string[], svit: string[]) => void> = {
 function zemrel(c: Clovek, vinik = false) {
   c.mrtvy = 1;
   c.nem = undefined;
+  poSmrti(c.id);
   zapis('hrob', `${c.name}, ${kde(c.mesto)}`);
   if (!vinik) return;
   for (const q of c.rod || []) {

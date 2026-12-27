@@ -199,8 +199,14 @@ for (const t of ['ural', 'ziguli', 'kolo']) {
         const s = S.store.find(s => s.i === i);
         if (s && mam(i) > mel[i]) O.prodat(G, s, mam(i) - mel[i], 'sklad');
       }
+      // co prodal a nemá, to dokoupí; co už na trhu není, stojí tolik, za kolik by to teď koupil
       let chybi = 0;
-      for (const i of druhy) if (mam(i) < mel[i]) chybi += (mel[i] - mam(i)) * ITEMS[i].val * O.svaz().nas(start, ITEMS[i].zb!);
+      S.rub += 1e5;
+      for (const i of druhy) {
+        if (mam(i) < mel[i]) O.koupit(G, i, mel[i] - mam(i), 'sklad');
+        if (mam(i) < mel[i]) chybi += O.cenaKoupe(i, mel[i] - mam(i));
+      }
+      S.rub -= 1e5;
       const zisk = S.rub - 4000 - chybi;
       nej = Math.max(nej, zisk);
       over(zisk < 12, `${start} ${k}: u pultu vydělal ${zisk.toFixed(0)} ₽ bez práce`);

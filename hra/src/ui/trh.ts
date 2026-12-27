@@ -7,7 +7,7 @@ import { KRAJOVA } from '../data/krajove';
 import { doDni } from '../core/rod';
 import { misto, obecM } from '../data/mista';
 import type { Ui } from './ui';
-import { S, St, it, cityS, dayN, kg, maxKg, val, um, clamp, take, jeZam, nosit } from '../core/state';
+import { S, St, it, cityS, dayN, kg, maxKg, val, um, clamp, take, jeZam, svoje, nosit } from '../core/state';
 import { drz } from './drz';
 import { ic, im, itm, zamek, el, dni } from './kit';
 import { trhZavren, nakupV } from '../game/vliv';
@@ -91,7 +91,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         : O.smena()
           ? 'Rubly tu neberou. Nejdřív jim něco prodej, v záložce Výkup vezmou i věci z batohu.'
           : 'Na to nemáš peníze.',
-      r: [['zaplatíš', dluh ? O.hotove(S.rub) + ' ₽' : castka(c), jde ? 0 : -1], ...(dluh ? [['na dluh', cz(dluh) + ' ₽', -1]] : [])] as any[]
+      r: [['zaplatíš', dluh ? O.hotove(O.naUctu()) + ' ₽' : castka(c), jde ? 0 : -1], ...(dluh ? [['na dluh', cz(dluh) + ' ₽', -1]] : [])] as any[]
     };
   };
   /** Nákup; když při něm vznikl dluh, řekne kolik a do kdy. */
@@ -144,7 +144,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       const zakl = ZB[z.id].i === z.i,
         c = (O.znama(S.city, z.id)!.c * ITEMS[z.i].val) / ITEMS[ZB[z.id].i].val,
         L = O.nakladK(kam),
-        vse = Math.floor(L.filter(s => s.i === z.i && !jeZam(s)).reduce((a, s) => a + s.n, 0)),
+        vse = Math.floor(L.filter(s => s.i === z.i && !jeZam(s) && !svoje(s)).reduce((a, s) => a + s.n, 0)),
         // co si hráč nechává doma, to na pult nejde
         mam = Math.min(vse, O.naProdej(kam, z.i)),
         vsude = O.kamy().map(
@@ -158,7 +158,13 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
               )
             ] as [O.Kam, number]
         ),
-        proc = !O.naSklade(z.i) ? 'Vyprodáno.' : !O.vejde(kam, z.i) ? 'Víc se sem nevejde.' : '',
+        proc = !O.naSklade(z.i)
+          ? O.samiShani(z.i)
+            ? 'Sami to shánějí, viz Zakázky.'
+            : 'Vyprodáno.'
+          : !O.vejde(kam, z.i)
+            ? 'Víc se sem nevejde.'
+            : '',
         dni = O.svaz().zasobaDni(S.city, z.id),
         s = zakl ? O.kamS(z.id) : null,
         tr = O.trend(z.id),
@@ -319,7 +325,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
   };
   const draw = () => {
     const st = e.querySelector('.lst')?.scrollTop || 0;
-    e.innerHTML = `<div class="plate"><b>TRŽIŠTĚ ${misto(S.city)!.cs.toUpperCase()}</b><span ${O.smena() ? T('Věc za věc', 'Dokud město nesvítí, rubly tu neberou. Co prodáš, za to si něco vybereš.', [['tvoje rubly', O.hotove(S.rub) + ' ₽, zůstanou ti']]) : T('Peníze', 'Hotovost v kapse.')}>${O.smena() ? 'rubly neberou · máš u nich ' + O.hotove(O.naUctu()) : O.hotove(O.naUctu()) + ' ₽'}</span></div>
+    e.innerHTML = `<div class="plate"><b>TRŽIŠTĚ ${misto(S.city)!.cs.toUpperCase()}</b><span ${O.smena() ? T('Věc za věc', 'Dokud město nesvítí, rubly tu neberou. Co prodáš, za to si něco vybereš.', [['tvoje rubly', O.hotove(S.rub) + ' ₽, zůstanou ti']]) : T('Peníze', 'Hotovost v kapse.' + (O.uNich() ? ' Co máš u nich, to se tady utratí jako první.' : ''))}>${O.penizeTu()}</span></div>
     <div class="krok"><div class="tabs" style="margin:0">${TABY.filter(t => t[0] !== 'regal' || O.maRegal())
       .map(t => `<button class="tb ${tab === t[0] ? 'on' : ''}" data-t="${t[0]}">${ic(t[1])}${t[2]}</button>`)
       .join('')}</div><i class="sp0"></i>${
@@ -359,8 +365,11 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
     ui.toast(`${it(X[X.length - 1].s).cs}: prodej už platí, zpátky nejde`, 'coin', 0);
   };
   const prodej = (v: { s: St; k: O.Kam }, n: number, tise = false): number => {
-    const kus = { ...v.s, n: Math.min(n, v.s.n) },
-      cerne = tab === 'pult';
+    // co si hráč nechává doma, to neprodá ani jeden pult; pojmenovaný kus prodává výslovně
+    const kus = { ...v.s, n: Math.min(n, v.s.n, svoje(v.s) ? v.s.n : O.naProdej(v.k, v.s.i)) },
+      cerne = tab === 'pult',
+      nechat = () => (tise || ui.toast(`${it(v.s).cs}: tolik si necháváš doma`, 'home', 0), 0);
+    if (kus.n < 1) return nechat();
     let c: number;
     const p: O.Prodano = { s: kus, c: 0, kam: v.k, cerne };
     O.predProdejem(p);
@@ -370,13 +379,9 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       S.rub = Math.round((S.rub + c) * 10) / 10;
       ui.hud();
     } else {
-      kus.n = Math.min(kus.n, O.naProdej(v.k, v.s.i));
       c = O.prodat(G as any, v.s, kus.n, v.k, p);
     }
-    if (!c) {
-      if (!tise && !cerne && O.naProdej(v.k, v.s.i) < 1) ui.toast(`${it(v.s).cs}: tolik si necháváš doma`, 'home', 0);
-      return 0;
-    }
+    if (!c) return 0;
     p.c = c;
     zpet.push(p);
     G.checkGoals();
@@ -462,7 +467,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
     }
     if ((x = q('[data-p]')) && !x.disabled) {
       const z = RADKY[+x.dataset.p!],
-        s = O.nakladK(kam).find(q => q.i === z.i && !jeZam(q));
+        s = O.nakladK(kam).find(q => q.i === z.i && !jeZam(q) && !svoje(q));
       if (s) O.prodat(G as any, s, kolik(z.ks, s.n), kam);
       G.checkGoals();
       audio.sfx('trade', { vol: 0.6 });

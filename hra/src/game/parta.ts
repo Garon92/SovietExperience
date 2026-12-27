@@ -17,6 +17,7 @@ import { podobaParty } from './podoba';
 import { domov } from './svet';
 import { volnoJmen } from './obyvatele';
 import { zapis } from './denik';
+import { poSmrti } from './ukoly';
 import { audio } from '../audio/audio';
 /** Kolik lidí jde ven s hráčem. */
 export const kolikParty = () => (um('velCeta') ? 5 : um('velDruhy') ? 2 : 1) + (cesta('nacelnik') ? 1 : 0) + (dar('partak') ? 1 : 0);
@@ -232,6 +233,7 @@ export function ztrata(G: Game, q: Crew, proc: string) {
   S.parta = S.parta.filter(x => x !== q);
   for (const c of Object.values(S.cities)) c.crew = c.crew.filter(x => x !== q);
   if (S.lide[q.id]) S.lide[q.id].mrtvy = 1;
+  poSmrti(q.id);
   for (const x of [...S.parta, ...cityS().crew]) {
     x.mood -= naladaV();
     if (x.ver != null) x.ver = clamp(x.ver - (proc === 'boj' ? 3 : 1), 0, 100);

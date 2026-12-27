@@ -1181,7 +1181,8 @@ export class Dvur extends Game {
     this.zrus(u);
   }
   // ——— střelba ———
-  private aimAt(m: Mach, F: Unit[]): [Unit, number] | null {
+  /** Koho kulomet trefí: nejbližšího na dostřel, na kterého vidí. */
+  aimAt(m: Mach, F: Unit[]): [Unit, number] | null {
     const Y = this.yard,
       [x, z] = Y.mid(m),
       lit = Y.y.m.some(q => q.k === 'reflektor' && Y.rt.get(q)?.st === 'jede' && Math.hypot(q.x - m.x, q.z - m.z) < REFLEKTOR.r),
@@ -1352,24 +1353,25 @@ export class Dvur extends Game {
     if (L.length) this.drop(u.x, u.z, L, u.name || u.foe!.cs, false);
     this.xp(x);
   }
+  /** Jeden kulomet vystřelí v tahovém boji jednou. */
+  async vystrelZ(F: Fight, m: Mach) {
+    const q = this.aimAt(m, F.foes);
+    if (!q) return;
+    const [u] = q,
+      [x, z] = this.yard.mid(m);
+    vystrel(m, 2);
+    this.yv.aim.set(m.id, Math.atan2(u.px - x, u.pz - z));
+    const hit = R() < 0.82;
+    this.yv.shot(x, 0.98, z, u.px, 1, u.pz);
+    audio.sfx('turret');
+    if (hit) await F.harm(u, R.f(...KULOMET.dmg) * zbranV(m).dmg * 1.3 * (1 + silaN('n_palba')));
+    else this.ui.float(u.head, 'vedle', '#b9b29c');
+    await wait(140);
+  }
   /** Kulomety v tahovém boji: každý vystřelí jednou za kolo. */
   async support(F: Fight) {
     if (this.floor || !this.yard) return;
-    for (const m of this.yard.y.m) {
-      if (m.k !== 'kulomet' || m.hp <= 0 || (m.am || 0) < 2 || F.over) continue;
-      const q = this.aimAt(m, F.foes);
-      if (!q) continue;
-      const [u] = q,
-        [x, z] = this.yard.mid(m);
-      vystrel(m, 2);
-      this.yv.aim.set(m.id, Math.atan2(u.px - x, u.pz - z));
-      const hit = R() < 0.82;
-      this.yv.shot(x, 0.98, z, u.px, 1, u.pz);
-      audio.sfx('turret');
-      if (hit) await F.harm(u, R.f(...KULOMET.dmg) * zbranV(m).dmg * 1.3 * (1 + silaN('n_palba')));
-      else this.ui.float(u.head, 'vedle', '#b9b29c');
-      await wait(140);
-    }
+    for (const m of this.yard.y.m) if (m.k === 'kulomet' && m.hp > 0 && (m.am || 0) >= 2 && !F.over) await this.vystrelZ(F, m);
     // hlídka a kamarádi nestojí s rukama v kapsách
     for (const g of this.guards) {
       if (F.over) return;

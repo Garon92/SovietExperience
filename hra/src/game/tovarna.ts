@@ -29,7 +29,7 @@ import { POR, PORUCHY, PorKon } from '../data/poruchy';
 import { PORUCHY_SAMY, umiStavet, ZABRANY, key, podleKlice, rid } from './yard';
 import { opisR } from './rizeni';
 import { R } from '../core/rng';
-import { poruchyV, cenaStroje } from './vliv';
+import { poruchyV, cenaStroje, slevaStroju } from './vliv';
 import { maVyz, stupenN } from './vyzkum';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
@@ -538,7 +538,7 @@ export function cenaSablony(G: Game, s: Sablona, lepsi = false): N {
   const o = new Map<string, number>(),
     p = (c: N, k = 1) => c.forEach(([i, n]) => o.set(i, (o.get(i) || 0) + n * k));
   for (const m of s.m) {
-    p(cenaStroje(m.k as Stavba));
+    p(cenaStroje(m.k as Stavba, m.sl));
     if (lepsi) for (let l = 1; l <= stupenTed(m); l++) p(STUPNE[l].cena);
     if (lepsi) for (let n = VOZY.zaklad; n < (m.voz || 0); n++) p(VOZY.cena);
   }
@@ -636,6 +636,7 @@ export function postavSablonu(G: Game, s: Sablona, x: number, z: number, tise = 
       z: z + m.z,
       r: m.r,
       hp: Y.hpMax({ k: m.k, pr }),
+      sl: m.sl ?? (slevaStroju() ? 1 : 0),
       rec: n,
       co: L[n] && rid(L[n]),
       in: {},

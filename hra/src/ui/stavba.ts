@@ -40,7 +40,7 @@ import { autoIm, el, ic, im, small, U } from './kit';
 import { thumbs } from '../world/yardview';
 import { audio, type Sfx } from '../audio/audio';
 import { cvic } from '../game/vyvoj';
-import { cenaStroje } from '../game/vliv';
+import { cenaStroje, slevaStroju } from '../game/vliv';
 import { zbudeP } from '../game/mojeulice';
 import type { P2 } from '../world/level';
 import { STROJE } from '../world/stroje';
@@ -339,7 +339,7 @@ export class Stavby {
     if (o && !Y.isBelt(o)) {
       for (const [a, b] of Y.cells(o)) q.c.add(key(a, b));
       // rozbitý stroj se zpátky nevrátí
-      if (o.hp > 0) q.s.m.push({ ...tov.opis(this.G, o), hp: o.hp, nv: o.nv });
+      if (o.hp > 0) q.s.m.push({ ...tov.opis(this.G, o), hp: o.hp, nv: o.nv, sl: o.sl });
       return;
     }
     q.c.add(k);
@@ -1616,6 +1616,7 @@ export class Stavby {
     this.G.e.shake = Math.max(this.G.e.shake, k === 'plot' ? 0.08 : 0.28);
     if (Y.rekord(k, Y.tally(k))) this.G.xp(['plot', 'sloup', 'zed'].includes(k) ? 1 : 6);
     m.nv = S.stats.stroje = (S.stats.stroje || 0) + 1;
+    m.sl = slevaStroju() ? 1 : 0;
     if (!quiet) cvic('mec', k === 'plot' || k === 'sloup' ? 4 : 16, 'stavba:' + k);
     return m;
   }

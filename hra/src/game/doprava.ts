@@ -45,7 +45,7 @@ import { poruchU, rychlU, stupen, usporaU } from '../data/tuning';
 import { jePancir, kolejeV, nocVlaku, palivoVl, rychlV, strojuNavic, teploV } from './sila-vlaku';
 import { cenaUprav, jeStroj, maFrezu } from './tuning';
 import { uklidZatar } from './zastavky';
-import { Auto, autaTu, kapacita, naplneno, cenaKoupe, poRuce, naSklade, vejde, svaz, prirazka, plat, pripis, autoJm } from './obchod';
+import { Auto, autaTu, kapacita, lehkeLetadlo, naplneno, cenaKoupe, poRuce, naSklade, vejde, svaz, prirazka, plat, pripis, autoJm } from './obchod';
 import { IX, M as MZ } from './svaz';
 import { nejedeSe } from './vanice';
 import { ZBI, objem } from '../data/zbozi';
@@ -441,9 +441,8 @@ export function planCesty(G: Hra, kam: string, auto: Auto | null, od = S.city, o
   }
   if (d && d.mist < lidi) ne ||= `Místo je pro ${d.mist}, je vás ${lidi}`;
   if (auto && auto.st < 8) ne ||= 'Auto nejede, oprav ho';
-  if (auto && naplneno(auto.nak) > kapacita(auto) + 0.01) ne ||= 'Přeloženo';
+  if (auto && naplneno(auto.nak) > kapacita(auto) + 0.01) ne ||= lehkeLetadlo(auto) || 'Přeloženo';
   if (jeSpoj(auto) && jizdne(km) > S.rub) ne ||= 'Nemáš na jízdenku';
-  if (d?.id === 'an2' && !um('rizLet') && auto && naplneno(auto.nak) > 4) ne ||= 'Bez vzdušného mostu uveze jen 4 bedny';
   // rozbitou tratí pomalu, opravenou hned naplno; oprava něco zabere
   const zbyde = roz ? Math.max(0, roz - (oprava ? oprava.U.reduce((q, [a, b]) => q + cenaUseku(a, b).km, 0) : 0)) : 0,
     den0 = Math.max(0.05, (km - zbyde) / v + (zbyde ? zbyde / (v * d!.rozbita!) : 0) + (oprava?.dni || 0));

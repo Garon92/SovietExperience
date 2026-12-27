@@ -2337,7 +2337,7 @@ export class Game {
       const r = this.room();
       if (r?.type === 'schody' || r?.flat) {
         if (this.rule('zout') && S.boots && !this.isHome()) this.calm(-0.9, '');
-        if (this.rule('ticho') && run) this.calm(-2, '');
+        if (this.rule('ticho') && run && !maJm('domovoj')) this.calm(-2, '');
         if (this.rule('zhasni') && S.torch && r?.type === 'schody') this.calm(-1.6, '');
       }
       this.fronta();
@@ -2428,6 +2428,8 @@ export class Game {
     if ((S.stats.kourdo || 0) > S.t) return 0;
     if (u.a.look.kind === 'najemnik' && !u.angry && h && (h.klid >= 30 || vTme)) return 0;
     if (!u.angry && smir(u)) return 0;
+    // vojáci hrdinu nechají projít a v noci venku bílou tmu nevidí nikdo; kdo už po hráči jde nebo přišel plenit, ten se nedá
+    if (!u.angry && !u.raid && ((u.foe!.fr === 'armada' && maJm('hvezda')) || (!this.floor && this.night() > 0.5 && maJm('bilatma')))) return 0;
     // kdo nevidí, ten pozná jen toho, do koho skoro narazí; přikrčeného ani to
     if (u.foe!.slepy) return pliz ? 0 : 1.4;
     const see =
