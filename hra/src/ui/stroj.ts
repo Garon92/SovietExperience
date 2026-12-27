@@ -83,19 +83,28 @@ const krajova = (Y: Ui['G']['yard'], i: string): string => {
   return k === cityS().kraj ? ', koupíš na trhu' : `. Je jen ${KRAJ[k].v}`;
 };
 /** Surovina, kterou na dvoře nikdo nedělá a doma není: který stroj ji umí, nebo že tady nevzniká. */
-const kdoUmi = (Y: Ui['G']['yard'], i: string): string => {
-  if (has(S.store, i) || Y.y.m.some(m => m.hp > 0 && [Y.rec(m)?.out, Y.rec(m)?.b?.[0]].includes(i))) return '';
+const kdoUmi = (Y: Ui['G']['yard'], i: string): string =>
+  has(S.store, i) || Y.y.m.some(m => m.hp > 0 && Y.rt.get(m)?.st !== 'zima' && [Y.rec(m)?.out, Y.rec(m)?.b?.[0]].includes(i)) ? '' : kdoVyrobi(Y, i);
+/** Který stroj tady tu věc umí. Co teď kvůli počasí stojí, to neradí, když je něco jiného. */
+export const kdoVyrobi = (Y: Ui['G']['yard'], i: string, koho = ''): string => {
   const dela = (R: Rec[] = []) => R.some(r => !r.h && (r.out === i || r.b?.[0] === i)),
     L = PORADI.filter(k => dela(STAVBY[k]!.recs));
   if (!L.length) return '';
   const kraj = Y.c.kraj || '',
     tady = L.filter(k => dela(STAVBY[k]!.recs!.filter(r => !r.kr || r.kr.includes(kraj))) && (k !== 'pole' || kdyRoste(kraj).length)),
-    hned = tady.filter(k => umiStavet(k) && dela(Y.umim(STAVBY[k]!.recs!))),
+    jede = (k: Stavba) => (k === 'tavic' ? Y.env.snih : k !== 'pole' || (Y.env.obd > 0 && !Y.env.spi)),
+    umim = tady.filter(k => umiStavet(k) && dela(Y.umim(STAVBY[k]!.recs!))),
+    hned = umim.some(jede) || !tady.some(jede) ? umim.filter(k => jede(k) || !umim.some(jede)) : [],
+    pak = tady.filter(k => jede(k) || !tady.some(jede)),
     slovy = (L: Stavba[]) =>
       L.slice(0, 2)
         .map(k => STAVBY[k]!.cs.toLowerCase())
         .join(' nebo ');
-  return hned.length ? `. Umí to ${slovy(hned)}` : tady.length ? `. Po výzkumu to umí ${slovy(tady)}` : '. Tady nevzniká, kup nebo dovez';
+  return hned.length
+    ? `. ${koho ? koho[0].toUpperCase() + koho.slice(1) + ' umí' : 'Umí to'} ${slovy(hned)}`
+    : pak.length
+      ? `. Po výzkumu ${koho || 'to'} umí ${slovy(pak)}`
+      : '. Tady nevzniká, kup nebo dovez';
 };
 export function stavStroje(ui: Ui, m: Mach): [string, 'ok' | 'no'] {
   const Y = ui.G.yard,
@@ -123,7 +132,12 @@ function stojiProc(ui: Ui, m: Mach, r: RtS, q: ReturnType<Ui['G']['yard']['rec']
   if (r.st === 'vypnuto') return [(m.k === 'akumulator' ? 'Drží zásobu. Čeká: ' : 'Čeká: ') + (m.kdy ? slovyR(m.kdy) : ''), 'ok'];
   if (r.vyh && m.k !== 'sklad') return [`Na pásu je moc: ${it(r.vyh[0]).cs.toLowerCase()} se vyhazuje, sklad je plný`, 'no'];
   if (r.st === 'zima')
-    return [m.k === 'tavic' ? 'Není sníh, co tavit' : `${Y.env.obd ? 'Pod sněhem' : 'V zimě'} nic neroste. Poroste ${slovyRoste(Y.c.kraj)}`, 'no'];
+    return [
+      m.k === 'tavic'
+        ? 'Není sníh, co tavit' + kdoVyrobi(Y, 'voda', 'vodu')
+        : `${Y.env.obd ? 'Pod sněhem' : 'V zimě'} nic neroste. Poroste ${slovyRoste(Y.c.kraj)}`,
+      'no'
+    ];
   if (r.st === 'jede' && m.k !== 'sklad') return [JEDE[m.k] || 'Jede', 'ok'];
   if (r.st === 'ceka' && m.k === 'kulomet') return [nabojiDo(ui, m) ? 'Prázdný. Nabij ho' : 'Prázdný. Sežeň nebo vyrob náboje', 'no'];
   if (m.k === 'pochoden') return ['Čeká na přebytek', 'ok'];

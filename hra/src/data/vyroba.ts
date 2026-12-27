@@ -81,7 +81,7 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
       R('srot:3 koks', 'ocel', 3, 7.2, { v: 'k_sever' })
     ]
   }),
-  vrt: D('vyroba', 'Vrt', 'fuel', 'trubka:4 ocel:6 soucastky:6', 120, 'tahá ze země, co v kraji je', {
+  vrt: D('vyroba', 'Vrt', 'fuel', 'trubka:4 ocel:6 soucastky:6', 120, 'vodu ze země kdekoliv, jinde i sůl a naftu', {
     kw: 20,
     v: 'vrt',
     mraz: -25,
@@ -231,7 +231,10 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
   }),
   rozhlas: D('veda', 'Rozhlas', 'rozhlas', 'ocel:12 spoj:6 civka:6 kabel:4', 80, 'budovatelské písně zrychlí stroje kolem', { kw: 40, v: 'rozhlas' }),
   // ——— jídlo ———
-  tavic: D('jidlo', 'Tavič sněhu', 'water', 'ocel:3 cihly:4', 90, 'uhlí a sníh mění na vodu', { kour: 1, recs: [R('uhli', 'voda', 2, 7)] }),
+  tavic: D('jidlo', 'Tavič sněhu', 'water', 'ocel:3 cihly:4', 90, 'uhlí a sníh mění na vodu. V létě stojí', {
+    kour: 1,
+    recs: [R('uhli', 'voda', 2, 7)]
+  }),
   sklenik: D('jidlo', 'Skleník', 'plant', 'ocel:4 prkna:6 zarovka', 60, 'zelenina po celý rok, i v zimě', {
     kw: 10,
     recs: [

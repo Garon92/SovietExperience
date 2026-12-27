@@ -28,6 +28,10 @@ for (const kraj in KRAJ) {
     }
   T(kraj + ': pole jde postavit, jen když někdy roste', L.length ? !!kde : !kde && !!proc, [L, kde, proc]);
   T(
+    kraj + ': voda jde brát i bez sněhu',
+    STAVBY.vrt!.recs!.some(r => r.out === 'voda' && (!r.kr || r.kr.includes(kraj)))
+  );
+  T(
     kraj + ': skleník má řepu',
     Y.umim(STAVBY.sklenik!.recs!).some(r => r.out === 'repa')
   );

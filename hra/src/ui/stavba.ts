@@ -29,7 +29,7 @@ import { dosahStavby, dosahy } from '../game/dosah';
 import { RUCNE, STUPNE, VYZKUM } from '../data/vyroba';
 import { vyzkumOkno } from './tovarna';
 import { prehledOkno } from './prehled';
-import { strojOkno, stavStroje } from './stroj';
+import { kdoVyrobi, strojOkno, stavStroje } from './stroj';
 import { T } from './rozhovor';
 import type { Mach, Sablona } from '../core/state';
 import type { Uklizeno } from '../game/dvur';
@@ -918,11 +918,13 @@ export class Stavby {
       dos = JE_PAS(k) ? null : dosahy(this.Y, s, x + w / 2, z + d / 2);
     this.G.yv.showDosah(dos ? dos.L : null);
     this.dos =
-      s === 'pole'
-        ? `tady dá: ${this.Y.umim(STAVBY.pole!.recs!)
+      s === 'pole' || s === 'vrt'
+        ? `tady dá: ${this.Y.umim(STAVBY[s]!.recs!)
             .map(q => it(q.out).cs.toLowerCase())
-            .join(', ')} · ${slovyRoste(this.Y.c.kraj)}`
-        : dos?.t || '';
+            .join(', ')}${s === 'pole' ? ' · ' + slovyRoste(this.Y.c.kraj) : ''}`
+        : s === 'tavic' && !this.Y.env.snih
+          ? 'teď tu není sníh, co tavit' + kdoVyrobi(this.Y, 'voda', 'vodu')
+          : dos?.t || '';
     this.G.yv.showGhost(s, x, z, JE_PAS(k) && !y ? this.smerPasu(x, z) : this.r, !y && !poor);
     this.hint(y || (poor ? this.malo(cenaStroje(s)) : ''), this.uklidi(this.vCeste(this.Y.cells({ k: s, x, z, r: this.r }))));
   }
