@@ -240,8 +240,11 @@ export function korist(G: Game, u: Unit): St[] {
 const KM = new THREE.Matrix4(),
   KB = [new THREE.Color(0xe8452a), new THREE.Color(0x7fae4a), new THREE.Color(0x6d6a5c)];
 /** O kolik víc bolí rána do zad. */
-const ZEZADU = 1.25,
+const KRIT = 1.8,
+  ZEZADU = 1.25,
   /** rána z přikrčení, než se soupeři vzpamatují */ ZE_TMY = 1.5;
+/** Holá pěst: rána odrůstá se silou, v boji i v popisku. */
+export const ranaPesti = (): [number, number] => [2 + Math.floor(S.a.sil / 3), 5 + Math.floor(S.a.sil / 2)];
 export class Fight {
   foes: Unit[] = [];
   /** parťáci v boji a ti, co už leží */ mates: Unit[] = [];
@@ -262,6 +265,7 @@ export class Fight {
   /** soupeři o hráči ještě nevěděli */ zaloha = false;
   /** hráč se k nim připlížil: první rána sedne líp a víc bolí */ zeTmy = false;
   /** druhá rána osudu: tohle kolo ještě stojím */ posledni = false;
+  /** něco hráče právě zachránilo: oheň ho nezabije dřív, než přijde na řadu */ private dech = false;
   /** příměří: kolik kol lidi neútočí */ klid = 0;
   /** kdo udeřil naposled, po tom jde řád „do fronty“ */ bil: Unit | null = null;
   tiles: THREE.InstancedMesh;
@@ -470,7 +474,8 @@ export class Fight {
     this.round++;
     this.my = true;
     this.busy = false;
-    this.posledni = false;
+    const drzi = this.posledni || this.dech;
+    this.posledni = this.dech = false;
     this.ap =
       maxAp() -
       (prehrati(!!this.G.floor) > 8 ? 1 : 0) -
@@ -482,7 +487,13 @@ export class Fight {
     this.ap = Math.max(2, this.ap);
     me.slow = 0;
     if (me.fx.hori) {
-      this.G.hurt(Math.round(maxHp() * 0.05) + 1);
+      const n = Math.round(maxHp() * 0.05) + 1;
+      // koho právě něco zachránilo, ten má svůj tah jistý: uhořet může až po něm
+      if (S.hp - n > 0) this.G.hurt(n);
+      else if (drzi) S.hp = 1;
+      else if (!this.zachrana()) this.G.hurt(n);
+      // tah navíc je ten, který právě začíná
+      this.posledni = this.dech = false;
       this.G.ui.toast('Hoříš! Utíkej z ohně', 'hori', -1);
       if (S.hp <= 0) return;
     }
@@ -623,24 +634,37 @@ export class Fight {
     const b = this.bod();
     if (b) return b;
     const w = this.w();
-    return w
-      ? it(w)
-      : {
-          ...ITEMS.nuz,
-          id: 'pest',
-          dmg: [2 + Math.floor(S.a.sil / 3), 5 + Math.floor(S.a.sil / 2)] as [number, number],
-          ap: 3,
-          rng: 1,
-          hit: 6,
-          crit: 0,
-          look: null as any,
-          ammo: undefined,
-          use: 0
-        };
+    return w ? it(w) : { ...ITEMS.nuz, id: 'pest', dmg: ranaPesti(), ap: 3, rng: 1, hit: 6, crit: 0, look: null as any, ammo: undefined, use: 0 };
   }
   cost() {
     const d = this.d();
     return Math.max(1, d.ap! - (S.a.sil >= 6 && d.ap! >= 6 && !d.ammo && !this.hazi && !this.bod() ? 1 : 0));
+  }
+  /** Kolik akcí by rána stála s touhle zbraní v ruce a jestli by to byla jen pěst: bez nábojů se střílet nedá. */
+  cena(w: St | null | undefined): [ap: number, pest: boolean] {
+    const d = w && it(w);
+    if (!d) return [3, true];
+    if (d.ammo && this.nabito(w) < (d.use || 1) && !has(S.inv, d.ammo)) return d.ef?.bajonet ? [d.ap!, false] : [3, true];
+    return [Math.max(1, d.ap! - (S.a.sil >= 6 && d.ap! >= 6 && !d.ammo ? 1 : 0)), false];
+  }
+  /** Bonus k ráně, kterou hráč opravdu dá: pěsti ani hodu nepomůže, co je na zbrani v ruce. */
+  private bonus(m: 'hit' | 'crit' | 'melee' | 'gun') {
+    return mod(m, !!this.hazi || !this.w());
+  }
+  /** Kolikrát víc rána bere podle toho, co se o cíli ví předem. Totéž platí v odhadu na kartě. */
+  private nasobky(u: Unit, d: Item, p: Part) {
+    return (
+      KAM[p][1] *
+      (this.slabina(u) === p ? 1.35 : 1) *
+      (this.zaloha && d.ammo && um('strStin') ? 2 : 1) *
+      (u.rad === 'zpravy' && (u.kouka || u.fx.omracen) ? 1.6 : 1) *
+      (this.zady(u) ? ZEZADU : 1) *
+      (this.zeTmy && this.zaloha ? ZE_TMY : 1)
+    );
+  }
+  /** Rána, která vážně zraní určitě, ne jen se štěstím. */
+  private jiste(u: Unit, d: Item) {
+    return this.sure || !!u.fx.spi || (this.jmZbrane(d) === 'atamanka' && !this.used.has('atamanka'));
   }
   prebitAp() {
     return um('strNabij') ? 0 : 2;
@@ -672,7 +696,7 @@ export class Fight {
       if (Math.abs(v) >= 0.5) o.push([a, v]);
     };
     P('základ', 72);
-    P('tvoje muška', mod('hit') + (this.hazi ? 20 : 0));
+    P('tvoje muška', this.bonus('hit') + (this.hazi ? 20 : 0));
     P('uhýbá', -(u.fx.omracen || u.fx.spi || u.kouka ? 0 : u.foe!.dodge));
     P('míříš na ' + { hlava: 'hlavu', telo: 'tělo', ruce: 'ruce', nohy: 'nohy' }[p], KAM[p][0]);
     if (d.rng! > 2) {
@@ -689,7 +713,8 @@ export class Fight {
     if (u.hurt) P('je zraněný', 4);
     if (u.fx.omracen || u.fx.spi || u.kouka) P('nehýbe se', 25);
     if (G.me.fx.oslepen) P('oslepení', -40);
-    if (stranka('strachpsi') && zvire(u)) P('bojíš se psů', -12);
+    if (stranka('strachpsi') && ['pes', 'vlk'].includes(u.a.look.kind)) P('bojíš se psů', -12);
+    if (stranka('kratko') && r > 2.5) P('špatně vidíš na dálku', -8);
     if (this.zady(u)) P('je k tobě zády', 10);
     if (this.zeTmy && this.zaloha) P('neví o tobě', 25);
     return o;
@@ -715,16 +740,15 @@ export class Fight {
     const b = this.bod(u),
       d = b || this.d();
     if (!d.dmg) return [0, 0];
-    const k = b
-        ? 1 + mod('melee') / 100
-        : this.sila(d) * KAM[p][1] * (this.slabina(u) === p ? 1.35 : 1) * (this.zady(u) ? ZEZADU : 1) * (this.zeTmy && this.zaloha ? ZE_TMY : 1),
-      a = 100 / (100 + this.pancir(u, d) * 6);
+    const k = b ? 1 + mod('melee') / 100 : this.sila(d) * this.nasobky(u, d, p) * (this.jiste(u, d) ? KRIT : 1),
+      // Kladivo na pancíře ho rozbije dřív, než rána dopadne
+      a = 100 / (100 + this.pancir(!b && um('tezStroj') && !d.ammo ? ({ ...u, foe: { ...u.foe!, arm: 0 } } as Unit) : u, d) * 6);
     return [Math.max(1, Math.round(d.dmg[0] * k * a)), Math.max(1, Math.round(d.dmg[1] * k * a))];
   }
   private sila(d: Item) {
     const w = weapon();
     return (
-      (1 + mod(d.ammo ? 'gun' : 'melee') / 100) *
+      (1 + this.bonus(d.ammo ? 'gun' : 'melee') / 100) *
       (d.id === w?.i ? 1 - Math.max(0, (w.o || 0) - 50) / 220 : 1) *
       (this.jmZbrane(d) === 'ledovka' && temp() < -12 ? 2 : 1)
     );
@@ -1010,19 +1034,8 @@ export class Fight {
   private async zasah(u: Unit, d: Item, Z: any, p = this.part) {
     const G = this.G,
       jm = this.jmZbrane(d),
-      cr = R() * 100 < mod('crit') || this.sure || !!u.fx.spi || (jm === 'atamanka' && !this.used.has('atamanka')),
-      stin = this.zaloha && d.ammo && um('strStin') ? 2 : 1,
-      zpravy = u.rad === 'zpravy' && (u.kouka || u.fx.omracen) ? 1.6 : 1,
-      k =
-        R.f(d.dmg![0], d.dmg![1]) *
-        this.sila(d) *
-        KAM[p][1] *
-        (this.slabina(u) === p ? 1.35 : 1) *
-        (cr ? 1.8 : 1) *
-        stin *
-        zpravy *
-        (this.zady(u) ? ZEZADU : 1) *
-        (this.zeTmy && this.zaloha ? ZE_TMY : 1);
+      cr = R() * 100 < this.bonus('crit') || this.jiste(u, d),
+      k = R.f(d.dmg![0], d.dmg![1]) * this.sila(d) * this.nasobky(u, d, p) * (cr ? KRIT : 1);
     if (this.zeTmy && this.zaloha) G.ui.float(u.head, 'Ze tmy!', '#ffd86a', true);
     // Kladivo na pancíře: rána zblízka ho rozbije a sama už jde do živého
     if (um('tezStroj') && !d.ammo && u.foe!.arm > 0) {
@@ -2809,30 +2822,24 @@ export class Fight {
     }
     if (u && (zvire(u) || cr) && R.ch(cr ? 0.4 : 0.16) && dejUc('krvaci', 180)) G.ui.toast('Krvácíš. Obvaž to', 'krvaci', -1);
     if (cr && k > maxHp() * 0.22 && R.ch(0.3) && !um('lecHoji') && dejUc('zlom', 2880)) G.ui.toast('Zlomenina. Chce to dlahu', 'zlom', -1);
-    if (S.hp - k <= 0) {
-      if (this.posledni) return;
-      if (S.a.vyd >= 10 && !dnes('vydrz')) {
-        pouzij('vydrz');
-        S.hp = 1;
-        G.ui.banner('Ještě stojíš', 'Výdrž');
-        return G.ui.hud();
-      }
-      if (um('lecKolo') && !dnes('kolo')) {
-        pouzij('kolo');
-        this.posledni = true;
-        S.hp = 1;
-        G.ui.banner('Ještě ne', 'Jedno kolo navíc');
-        return G.ui.hud();
-      }
-      if (maJm('placici') && !dnes('placici')) {
-        pouzij('placici');
-        S.hp = 1;
-        audio.sfx('level_up', { vol: 0.5 });
-        G.ui.banner('Ikona pláče', 'Ještě není čas');
-        return G.ui.hud();
-      }
-    }
+    if (S.hp - k <= 0 && (this.posledni || this.zachrana())) return;
     G.hurt(k, false, 'rany', u ? { id: u.foe!.id, cs: u.name || u.foe!.cs, k: u.a.look.kind } : null);
+  }
+  /** Co hráče jednou denně podrží, když by měl padnout: ranou i v ohni. Vrátí, jestli to pomohlo. */
+  private zachrana(): boolean {
+    const G = this.G,
+      zive = (k: string, h: string, t: string) => {
+        pouzij(k);
+        this.dech = true;
+        S.hp = 1;
+        G.ui.banner(h, t);
+        G.ui.hud();
+        return true;
+      };
+    if (S.a.vyd >= 10 && !dnes('vydrz')) return zive('vydrz', 'Ještě stojíš', 'Výdrž');
+    if (um('lecKolo') && !dnes('kolo')) return ((this.posledni = true), zive('kolo', 'Ještě ne', 'Jedno kolo navíc'));
+    if (maJm('placici') && !dnes('placici')) return (audio.sfx('level_up', { vol: 0.5 }), zive('placici', 'Ikona pláče', 'Ještě není čas'));
+    return false;
   }
   /** Utíká z boje; když zmizí z dohledu, je pryč. */
   private async prchni(u: Unit, ap: number) {
@@ -2920,9 +2927,12 @@ export class Fight {
     }
     G.ui.combat(false);
     G.look2();
-    if (S.hp > 0) {
-      // domluva ani planý poplach není útěk
-      const k = vyhra ? 'vyhry' : /^(Utekl|Jsi pryč|Setřásl)/.test(t) ? 'utek' : 'klid';
+    // domluva ani planý poplach není útěk
+    const k = vyhra ? 'vyhry' : /^(Utekl|Jsi pryč|Setřásl)/.test(t) ? 'utek' : 'klid',
+      po = G.poStretu;
+    G.poStretu = null;
+    if (S.hp <= 0) po?.('prohra');
+    else {
       S.stats[k] = (S.stats[k] || 0) + 1;
       if (t) G.ui.toast(t, 'swords', 1);
       G.poBoji(vyhra);
@@ -2940,6 +2950,7 @@ export class Fight {
       if (f) setTimeout(f, 1100);
       const w = (this as any).won;
       if (w) (G as any).capture(w[0], w[1], '', f ? 2400 : 1100);
+      po?.(k === 'vyhry' ? 'vyhra' : k);
       G.save();
     }
   }

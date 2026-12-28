@@ -57,9 +57,12 @@ function priloz(G: Game, /** jen odhad: ubírá se z tohohle seznamu, ne z domov
   if (!i) return 0;
   if (nanecisto) k[1]--;
   else spend([S.store, S.inv], i, 1);
-  // hlídat je může jen ten, kdo je doma: z výpravy ani ze zajetí na kamna nikdo nedohlédne
-  return HORI[i] * ([...G.c.crew, ...S.parta].some(q => !q.vyp && maRys(q, 'otuzily')) ? 2 : 1);
+  return HORI[i] * hlidaKamna(G);
 }
+/** Hlídat je může jen ten, kdo je doma: z výpravy ani ze zajetí na kamna nikdo nedohlédne. */
+const hlidaKamna = (G: Game) => ([...G.c.crew, ...S.parta].some(q => !q.vyp && maRys(q, 'otuzily')) ? 2 : 1);
+/** Kolik minut vydrží jeden kus právě teď: s tím, kdo kamna hlídá, a s vánicí, která to z nich vytahuje komínem. */
+export const vydrzi = (G: Game, i: string) => (HORI[i] * hlidaKamna(G)) / topiVanice(G.c);
 /** Dokud je někdo doma a je zima, přikládá se samo. Volá se, když uplyne čas. */
 export function topeni(G: Game, min: number, nanecisto?: [string, number][]) {
   const c = G.c;

@@ -21,13 +21,18 @@ export function casOkno(ui: Ui) {
     dang = G.hrozi(),
     kdoTu = dang ? `Je tu ${dang.name || dang.foe!.cs}. ` : '',
     kam = tady(G, 'kamna'),
-    wood = hori(G) || !jeTreba(G) || paliva().some(x => x[1] > 0),
+    // ohřát se jde jen u ohně: buď už hoří, nebo je čím zatopit
+    ohen = hori(G) || paliva().some(x => x[1] > 0),
+    wood = ohen || !jeTreba(G),
     hod = (S.t % 1440) / 60,
     den = hod >= 5 && hod < 19,
     // nahoru na celé minuty, ať „do rána“ neskončí v 5:59
     doRana = Math.ceil(((30 - hod) % 24 || 24) * 60) / 60,
     doVecera = Math.ceil((20 - hod) * 60) / 60,
-    KDE = safe
+    /** Co hráče čeká, když tu prospí celou zvolenou dobu. */
+    KDE = (): [string, number] =>
+      !safe && potom(true)[2] < 1 ? [pytel && has(S.inv, 'spacak') ? 'ani spacák nestačí, promrzneš' : 'promrzneš', -1] : KDE0,
+    KDE0: [string, number] = safe
       ? !doma || !jeTreba(G) || (wood && kam)
         ? ['teplo a bezpečí', 1]
         : G.tok({ rest: true })[2] <= 0
@@ -89,7 +94,9 @@ export function casOkno(ui: Ui) {
       )}>${ic(i)}<span>${Math.round(ted)}</span><i></i><b>${v}</b></div>`;
     }).join('');
   };
+  /** Tlačítko spánku a věta pod ním: s delším spánkem se může změnit, co hráče čeká. */
   const draw = () => {
+    const [kde, jak] = KDE();
     const chip = (t: string, n: number) =>
       n >= 0.5 && n <= 16 ? `<button data-n="${n}" class="${Math.abs(n - h) < 0.02 ? 'on' : ''}">${t}</button>` : '';
     e.innerHTML = `<h2>${ic('clock')}ČAS</h2>
@@ -98,10 +105,10 @@ export function casOkno(ui: Ui) {
     <div class="casc">${chip('hodina', 1)}${den ? chip('do večera', doVecera) : ''}${chip('do rána', doRana)}${chip('8 hodin', 8)}</div>
     <div class="casu">${cisla()}</div>
     <div class="casb"><button class="bt" data-jdi="cekat" ${dang ? 'disabled' : ''} ${T('Počkat', dang ? kdoTu + 'Teď ne.' : 'Čas běží, dvůr pracuje. Když ti dojde jídlo, voda nebo teplo, nebo někdo přijde, čekání skončí.', [])}>${ic('wait')}Počkat</button>
-    <button class="bt ${(KDE[1] as number) < 0 && maDomov(G.c) && !doma ? '' : 'g'}" data-jdi="spat" ${dang ? 'disabled' : ''} ${T('Spát', dang ? kdoTu + 'Teď ne.' : KDE[0] + '. Doma tě vzbudí siréna, když někdo přijde na dvůr.', [])}>${ic('bed')}Spát</button></div>
-    <p class="${(KDE[1] as number) > 0 ? 'ok' : (KDE[1] as number) < 0 ? 'zle' : ''}">${dang ? kdoTu + 'Teď nejde čekat ani spát.' : 'Spánek: ' + KDE[0]}</p>
-    ${!doma && !dang && maDomov(G.c) ? `<button class="bt mal ${(KDE[1] as number) < 0 ? 'g' : ''}" data-jdi="domu" ${T('Spát doma', 'Dojdeš ke své posteli a pak si vybereš, jak dlouho.')}>${ic('home')}Spát doma</button>` : ''}
-    ${doma && kam ? `<button class="bt mal" data-jdi="ohrat" ${T('Ohřát se u kamen', !wood ? 'Není čím topit. Chce to dřevo nebo uhlí.' : S.warm > 96 ? 'Zima ti není.' : 'Dvacet minut u ohně.', [])} ${wood && S.warm <= 96 ? '' : 'disabled'}>${ic('fire')}Ohřát se u kamen, 20 min</button>` : ''}`;
+    <button class="bt ${jak < 0 && maDomov(G.c) && !doma ? '' : 'g'}" data-jdi="spat" ${dang ? 'disabled' : ''} ${T('Spát', dang ? kdoTu + 'Teď ne.' : kde + '. Doma tě vzbudí siréna, když někdo přijde na dvůr.', [])}>${ic('bed')}Spát</button></div>
+    <p class="${jak > 0 ? 'ok' : jak < 0 ? 'zle' : ''}">${dang ? kdoTu + 'Teď nejde čekat ani spát.' : 'Spánek: ' + kde}</p>
+    ${!doma && !dang && maDomov(G.c) ? `<button class="bt mal ${jak < 0 ? 'g' : ''}" data-jdi="domu" ${T('Spát doma', 'Dojdeš ke své posteli a pak si vybereš, jak dlouho.')}>${ic('home')}Spát doma</button>` : ''}
+    ${doma && kam ? `<button class="bt mal" data-jdi="ohrat" ${T('Ohřát se u kamen', !ohen ? 'Není čím topit. Chce to dřevo nebo uhlí.' : S.warm > 96 ? 'Zima ti není.' : 'Dvacet minut u ohně.', [])} ${ohen && S.warm <= 96 ? '' : 'disabled'}>${ic('fire')}Ohřát se u kamen, 20 min</button>` : ''}`;
   };
   draw();
   const nastav = (n: number) => {
@@ -115,6 +122,8 @@ export function casOkno(ui: Ui) {
     // posuvník se nepřekresluje pod rukou, jen čísla kolem něj
     e.querySelector('.cash')!.innerHTML = `<b>${trva(h)}</b><span>teď ${hodCs(S.t)}, potom ${hodCs(S.t + h * 60)}</span>`;
     e.querySelector('.casu')!.innerHTML = cisla();
+    const p = e.querySelector('p')!;
+    if (!dang) [p.className, p.textContent] = [KDE()[1] < 0 ? 'zle' : KDE()[1] ? 'ok' : '', 'Spánek: ' + KDE()[0]];
     for (const b of e.querySelectorAll<HTMLElement>('[data-n]')) b.classList.toggle('on', Math.abs(+b.dataset.n! - h) < 0.02);
   });
   w.addEventListener('click', ev => {

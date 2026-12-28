@@ -1364,7 +1364,7 @@ export async function panUvod(G: Hra) {
   if (V !== q) return;
   q.d.mluvi = 2;
   const kolikaty = (q.d.kolikaty = (q.d.kolikaty || 0) + 1),
-    jak = await slovoPana(G, q.c);
+    jak = await slovoPana(G, q.c, () => hotove(q));
   if (V !== q || q.d.kolikaty !== kolikaty) return;
   q.d.mluvi = 1;
   if (jak === 'boj') {

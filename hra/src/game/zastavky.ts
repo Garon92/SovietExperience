@@ -9,7 +9,8 @@ import { DZ, Zast, cenaZast, jeZast, naUseku, usekZ, zastM } from '../data/zasta
 import { VAG, VAGONY } from '../data/vagony';
 import { cestU, stupen } from '../data/tuning';
 import { maFrezu } from './tuning';
-import { klicTrati, naCesteZ, naTrat, naTrati, opraveno, poKolejich, trate, useky, zMist, zatarM } from './koleje';
+import { poKoleji } from '../data/auta';
+import { klicTrati, naCesteZ, naTrati, opraveno, poKolejich, rozpis, trate, useky, zaplatRozpis, zatarM } from './koleje';
 import { zapis } from './denik';
 import { domov } from './svet';
 import { doTydne, domuPrijde } from './osady';
@@ -112,13 +113,14 @@ export function denZatarasu(N: string[]) {
       Z.splice(Z.indexOf(q), 1);
       N.push(`Trať ${usekCs(q.k)} zase jede`);
     }
-  // vlaky na trasách před zátarasem čekají; kdo má frézu, vyjede a závěj cestou uklidí
+  // vlaky na trasách před zátarasem čekají, po silnici se jezdí dál; kdo má frézu, vyjede a závěj cestou uklidí
   if (Z.length)
     for (const t of (S.trasy || []) as { a: string; b: string; auto: string; stoji?: number }[]) {
       if (!naTrati(t.a) || !naTrati(t.b) || poKolejich(t.a, t.b)) continue;
       const q = poKolejich(t.a, t.b, true, 1.6, true),
         a = (S.auta as { id: string; t: string; up: string[] }[] | undefined)?.find(a => a.id === t.auto);
-      if (q && !(maFrezu(a) && naCesteZ(q.L).every(z => z.t === 'zavej'))) t.stoji = dayN() + 1;
+      if (!a || !poKoleji(a.t)) continue;
+      if (q && !(maFrezu(a) && naCesteZ(q.L).every(z => z.t === 'zavej'))) t.stoji = Math.max(t.stoji || 0, dayN() + 1);
     }
   const T = trate(),
     zima = obdobi() === 0;
@@ -147,13 +149,18 @@ export function uklidZatar(id: string): boolean {
 
 // ——— oprava ———
 export const chybiZ = (z: Zast): [string, number][] =>
-  cenaZast(z)
-    .map(([i, n]) => [i, n - naTrat(i)] as [string, number])
+  rozpis(cenaZast(z))
+    .map(([i, n, ma]) => [i, n - ma] as [string, number])
     .filter(q => q[1] > 0);
 /** Opraví zastávku. Vrátí, co se tím změnilo. */
 export function opravZ(G: Hra, z: Zast): string[] {
   const N: string[] = [];
-  for (const [i, n] of cenaZast(z)) zMist(i, n);
+  // ocel napřed: co z kolejnic zbude, je na položku, která chce kolejnice
+  zaplatRozpis(
+    cenaZast(z)
+      .slice()
+      .sort((a, b) => +(b[0] === 'ocel') - +(a[0] === 'ocel'))
+  );
   (S.zast ||= {})[z.id] = dayN();
   if (!S.zna?.includes(z.id)) (S.zna ||= []).push(z.id);
   stat('zastavek');

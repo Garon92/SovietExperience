@@ -94,9 +94,10 @@ export function vyberTah(k: string, c: City, n: number): Tah {
   let q = rng(hash(c.seed + '/tah/' + n))() * L.reduce((a, l) => a + l[1], 0);
   return (L.find(l => (q -= l[1]) <= 0) || L[0])[0];
 }
-/** Co dnes v noci přijde. Vynucený nájezd (hádka, dluh) pána nepotřebuje. */
+/** Co dnes v noci přijde. Vynucený nájezd (hádka, dluh) není pánův: jeho domluvený termín platí dál. */
 export function tahNoci(c: City, n = nocT()): { k: string; t: Tah } {
-  const k = domov() === c.id ? panDomova(c) : '',
+  const p = domov() === c.id ? panDomova(c) : '',
+    k = (c.vynuc || 0) === n + 1 && S.pani?.[p]?.noc !== n ? '' : p,
     P = k ? S.pani?.[k] : undefined;
   if (P?.tah && P.tahN === n) return { k, t: P.tah as Tah };
   const t = k ? vyberTah(k, c, n) : jeMaly(c) ? 'zvedove' : (['tisi', 'zhari', 'nakladak'] as Tah[])[hash(c.seed + '/cizi/' + n) % 3];

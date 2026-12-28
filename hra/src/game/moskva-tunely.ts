@@ -228,7 +228,10 @@ async function prijde(q: Dole) {
         cs: 'Jít kus spolu',
         ic: 'steps',
         p: 100,
-        ok: { t: 'Kroky byly pořád dvoje. Už to nevadilo.', xp: 60, fce: () => (povestDole(G, 3), ted()) }
+        // podruhé je to už jen společná cesta
+        ok: bylM('obchuzka')
+          ? { t: 'Kroky byly pořád dvoje. Už to nevadilo.', fce: ted }
+          : { t: 'Kroky byly pořád dvoje. Už to nevadilo.', xp: 60, fce: () => (stalo('obchuzka'), povestDole(G, 3), ted()) }
       },
       ...(bylM('obchuzkar')
         ? []
@@ -1246,7 +1249,8 @@ const hudba: Udalost = {
       z = me.pz - F.lvl.oz;
     if (T.od || x > 40) {
       // od Tiché vede zpátky jen jedna cesta
-      if (x < 45.6 && T.od && !G.lock) prehod(q, [15, 13], 'Zpátky vede jen jedna.');
+      // za mezerou už je ta poslední chodba a jde se dál po svých
+      if (x > 40 && x < 45.6 && T.od && !G.lock) prehod(q, [15, 13], 'Zpátky vede jen jedna.');
       return;
     }
     const pr = pravaChodba(q.t, d.kolo),
@@ -1368,14 +1372,16 @@ export function vstupTunelu(q: Dole) {
   }
   if (klid) for (const [x, y, z] of lampyTunelu(t)) lampa(q, [F.lvl.ox + x, F.lvl.oz + z], y, 0xffb45e, 8, 9, 0.12);
   const U = UD[k];
-  if (!klid || k === 'most' || k === 'hudba') bezpecne(q, U => U.vejdi?.(q));
+  if (!klid || dejeSe(k)) bezpecne(q, U => U.vejdi?.(q));
   const N = U.nalada;
   if (N && !(klid && k === 'tma')) q.d.nalada = N;
   if (SPD.sim) return;
   if (klid) G.ui.ctvrt(TUNEL[k].cs, STANICE_M[od ? TUNELY[t].a : TUNELY[t].b].cs);
   else G.ui.banner(TUNEL[k].cs, TUNEL[k].t);
 }
-const zije = (q: Dole) => !q.d.ticho && (!tt(q).klid || ['most', 'hudba'].includes(tt(q).k));
+/** V projitém tunelu je klid. Most a síň mají svoje pořád a Míťa počká, dokud ho někdo nedovede k tátovi. */
+const dejeSe = (k: string) => k === 'most' || k === 'hudba' || (k === 'dite' && !bylM('dite'));
+const zije = (q: Dole) => !q.d.ticho && (!tt(q).klid || dejeSe(tt(q).k));
 /** Kdyby se v příhodě něco pokazilo, tunel jen ztichne: projít se dá vždycky. */
 function bezpecne(q: Dole, f: (U: Udalost) => void) {
   try {

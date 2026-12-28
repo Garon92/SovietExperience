@@ -7,7 +7,7 @@ import { S, City, dayN, stat, clamp, add, mk, it, um, has, kusy, zKrabic } from 
 import { R } from '../core/rng';
 import { misto, jeMale, kMestu, okoli, casti, jmenoCasti, Male, hlasMista } from '../data/mista';
 import { KRAJ } from '../data/kraje';
-import { Cesta, zaplatCestu, vratZCesty, presunAuto, dopad, minutCesty, kmM, naLane, pocastiNe, vrakyTu, zaCestujici } from './doprava';
+import { Cesta, prijelK, zaplatCestu, vratZCesty, presunAuto, dopad, minutCesty, kmM, naLane, pocastiNe, vrakyTu, zaCestujici } from './doprava';
 import { hotovyUsek, jeSpoj, rekniDepo, klicTrati } from './koleje';
 import { zacniStat } from './stojan';
 import { poKoleji } from '../data/auta';
@@ -17,7 +17,7 @@ import { denVztahu } from './vztahy';
 import { denDluhu } from './vymahaci';
 import { prosle } from './ucinky';
 import { denDoma, denDomova } from './domov';
-import { vUkolech } from './ukoly';
+import { nasedli, svezou, vUkolech } from './ukoly';
 import { zapis } from './denik';
 import { cvic } from './vyvoj';
 import { zapomen } from './mesto';
@@ -200,7 +200,11 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
     vrak = presunAuto(c),
     nov = prestup(G, c.kam, od);
   if (vrak) G.vzkazy.push(vrak);
-  if (c.auto?.dal?.kam === c.kam) delete c.auto.dal;
+  // kdo čekal ve vlaku na jiný cíl, ten vystoupil: tahle cesta je nová
+  if (c.auto) {
+    delete c.auto.dal;
+    prijelK(c.auto, c.pres);
+  }
   // vlastní vlak na trati stojí stejně, ať přijel před očima, nebo přes mapu
   if (c.auto && poKoleji(c.auto.t) && !jeSpoj(c.auto)) zacniStat(c.kam);
   if (cest) G.vzkazy.push(zaplatili(cest));
@@ -232,6 +236,7 @@ export function dorazil(
   nov: boolean,
   /** jen spočítat a vrátit zprávy, okna až potom */ tise = false
 ): string[] {
+  nasedli(svezou(S.city, c.auto).jede);
   const m = misto(S.city)!,
     N = dnyPryc(G, d0, c.auto),
     n = G.c,
@@ -248,7 +253,7 @@ export function dorazil(
     }
     if (!jeMale(S.city) && smena()) N.push('Rubly tu neberou, jen věc za věc');
   }
-  vUkolech.mesto(G, S.city);
+  vUkolech.mesto(G, S.city, c.auto);
   N.push(...G.vzkazy.splice(0), ...dozen(G));
   svaz();
   if (!jeMale(S.city)) zapisCeny();

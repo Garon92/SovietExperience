@@ -126,6 +126,7 @@ export function stehovaniOkno(ui: Ui, kam?: string) {
     <div class="dl"><div class="rd">${radky}</div><div class="bk dk">
       <div class="r">${ic(P.vlak ? 'train' : 'truck')}${Math.round(P.km)} km, ${P.den < 1.2 ? 'přes noc' : dni(Math.round(P.den))}</div>
       <div class="r ${P.pal[2] < P.pal[1] ? 'z' : ''}" ${T(it(P.pal[0]).cs, P.pal[0] === 'uhli' ? 'Když dojde uhlí, topí se dřevem, tři polena za jedno uhlí. Méně vagonů, méně uhlí.' : 'Místo benzínu poslouží i nafta. Méně vozů, méně paliva.')}>${im(P.pal[0])}${Math.min(P.pal[2], 9999)} / ${P.pal[1]}</div>
+      ${P.stoji.length ? `<div class="r z" ${T('Nejede', 'Oprav ho, nebo pro něj přijeď později. Co má na korbě, na něm zůstane.')}>${ic('truck')}zůstane tu: ${P.stoji.join(', ')}</div>` : ''}
       <p>Domy zůstanou stát. ${misto(d)!.cs} bude osada a povede ji správce.${v ? ` S tebou jede vždycky i ${v}.` : ''}</p>
       <button class="bt ${P.ne ? '' : 'g'}" data-jed ${P.ne ? 'disabled' : ''} ${T('Vyrazit', P.ne || 'Lidé naloží, co je vybrané, a ráno se probudíš v novém domově. Zpátky se dá stěhovat stejně.')}>${P.ne || 'Vyrazit'}</button>${
         S.city !== d ? `<button class="bt" data-domu>${ic('map')}Cesta domů</button>` : ''

@@ -238,6 +238,12 @@ export function prisli(G: Game, kolik: number, odkud: P2, domu: P2) {
     k++;
   }
 }
+/** Vyplatí se jednou: po záběru, nebo po načtení, když se hra během něj zavřela. */
+function odmena(G: Game) {
+  if (!S.stats.vlakXp) return;
+  delete S.stats.vlakXp;
+  G.xp(60);
+}
 /** První vlak ve hře: hra na chvíli ustoupí a kamera se k němu otočí. */
 function prvni(G: Game, n: Stanice) {
   if (S.stats.vlakPrvni) return;
@@ -251,6 +257,7 @@ function prvni(G: Game, n: Stanice) {
     E = G.city,
     el = document.createElement('div');
   let t = 0;
+  stat('vlakXp');
   // nájezd ani boj na vlak nečekají
   const hlida = setInterval(() => (G.rd || G.mode !== 'volno') && konec(), 250);
   const konec = () => {
@@ -264,7 +271,7 @@ function prvni(G: Game, n: Stanice) {
     // kdo zrovna někam šel, jde dál
     dal();
     // odměna až po chvilce s vlakem: nová úroveň by mu skočila do cesty
-    G.xp(60);
+    odmena(G);
   };
   function kl(e: Event) {
     e.stopPropagation();
@@ -286,6 +293,8 @@ function prvni(G: Game, n: Stanice) {
 }
 /** Volá se každý snímek. */
 export function nadrazi(G: Game, dt: number) {
+  // hra se zavřela uprostřed záběru: odměna na hráče počkala
+  if (S.stats.vlakXp && !G.scena && !G.lock && !G.ui.cur && G.mode === 'volno') odmena(G);
   if (SPD.sim) return;
   const E = G.city;
   if (HOSTE.length) odesli(G, HOSTE);

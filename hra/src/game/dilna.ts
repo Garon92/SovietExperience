@@ -371,7 +371,7 @@ export function zbytky(s: St): [string, number][] {
     // co se vrátilo při výměně, to ve věci už není
     if (O)
       for (const m of new Set(P.filter((m, j) => s.mt![j] !== m))) if (L[m]) L[m] = Math.min(L[m], Math.floor(Math.max(0, (O[m] || 0) - V[m]) * u));
-    dilyVeci(d).forEach((x, j) => s.mt![j] !== P[j] && (L[s.mt![j]] = (L[s.mt![j]] || 0) + Math.floor(x.n / 2)));
+    dilyVeci(d).forEach((x, j) => s.mt![j] !== P[j] && (L[s.mt![j]] = (L[s.mt![j]] || 0) + Math.floor(x.n * u)));
   }
   const V = Object.entries(L).filter(x => x[1] > 0 && ITEMS[x[0]]) as [string, number][];
   return V;

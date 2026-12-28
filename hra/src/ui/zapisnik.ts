@@ -5,7 +5,7 @@ import { oken } from '../game/obyvatele';
 import { ohni } from '../core/rod';
 import { ikonaZpravy } from '../game/noviny';
 import { ukolCs, zamceno } from '../game/adresa';
-import { poMrtvem } from '../game/ukoly';
+import { hotovoZ, poMrtvem } from '../game/ukoly';
 import { kdeZije } from '../game/ulice';
 import { pocetVidenych } from '../game/rezie';
 import type { Ui } from './ui';
@@ -39,7 +39,7 @@ import { ic, im, por, facts, dni, porFoe } from './kit';
 import { T, PAMCS, PAMIC } from './rozhovor';
 import { OSUD } from '../data/osudy';
 import { misto } from '../data/mista';
-import { prace, veta } from '../game/lide';
+import { kdeBydli, prace, uHrace, veta } from '../game/lide';
 import type { Clovek } from '../core/state';
 
 export const ZAPCSS = `
@@ -251,7 +251,9 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
               ic: ic(u.ic),
               b: ukolCs(u),
               t: u.hot
-                ? 'hotovo, přijde poděkovat'
+                ? u.kdo && uHrace(u.kdo)
+                  ? ['hotovo, díky čekají na kartě Lidé', kdeBydli(u.kdo)].filter(Boolean).join(' · ')
+                  : 'hotovo, přijde poděkovat'
                 : [
                     poMrtvem(u) ? 'na památku' : '',
                     u.pro && u.kdo && S.lide[u.kdo] ? 'od: ' + S.lide[u.kdo].name : '',
@@ -260,11 +262,17 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
                   ]
                     .filter(Boolean)
                     .join(' · '),
-              ma: u.h,
+              ma: hotovoZ(u),
               n: u.n,
               do: u.do,
               kam: u.hot ? undefined : u.mesto,
-              jdi: !u.hot && u.mesto === S.city ? kamSlib(ui, u) : null,
+              jdi: u.hot
+                ? u.kdo && uHrace(u.kdo)
+                  ? { ic: 'people', cs: 'Lidé', t: 'Otevře kartu, na které slib uzavřeš.', f: () => void ui.base('lide', u.kdo) }
+                  : null
+                : u.mesto === S.city
+                  ? kamSlib(ui, u)
+                  : null,
               hot: !!u.hot
             })
           )

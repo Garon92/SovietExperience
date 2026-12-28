@@ -89,6 +89,7 @@ export interface Clovek {
   kram?: 1;
   /** první chvíle s hráčem už byla: podruhé se neopakuje */ vst?: 1;
   dite?: 1;
+  /** přijal pozvání a bydlí i s rodinou v hráčově domě */ prist?: 1;
   mrtvy?: 1;
   /** co má dneska v ranci: [den, věci, rubly, nálada, co se spolu dělo, kolik dostal darů, co se usmlouvalo, co si prodali] */ dnes?: [
     number,
@@ -1587,7 +1588,7 @@ export const kdeSviti = () => Object.keys(S.svit || {}).filter(m => !S.tma?.m[m]
 /** Vlastnosti samotné rány: platí jen u zbraně, kterou má zrovna v ruce. */
 const RANA = new Set<Mod>(['melee', 'gun', 'hit', 'crit', 'quiet']);
 /** Součet všech bonusů: povolání, dovednosti, schopnosti, stránky, účinky, výbava, pravidla vlastních domů. */
-export function mod(m: Mod): number {
+export function mod(m: Mod, /** rána pěstí nebo hodem: co má na sobě zbraň v ruce, to jí nepomůže */ naprazdno = false): number {
   let v = POV[S.cls]?.m[m] || 0;
   for (const d of DOVN) {
     const k = DOV[d].m[m];
@@ -1603,7 +1604,7 @@ export function mod(m: Mod): number {
     // v ponožkách nehřejí boty ani to, co mají navíc
     if (sl === 'nohy' && !S.boots && m === 'heat') continue;
     // co patří k ráně, má jen zbraň v ruce; ostatní (třeba akce) platí i od té druhé
-    if (!s || (sl.startsWith('zbran') && S.hold !== sl && RANA.has(m))) continue;
+    if (!s || (sl.startsWith('zbran') && (naprazdno || S.hold !== sl) && RANA.has(m))) continue;
     for (const [k, x] of s.m || []) if (k === m) v += x;
     const d = it(s);
     for (const [k, x] of d.mm || []) if (k === m) v += x;

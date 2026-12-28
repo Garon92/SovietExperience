@@ -22,7 +22,7 @@ import { kmM } from '../game/doprava';
 import { maDomov, domov, jeOsada } from '../game/svet';
 import { dniJidla, PORCI_TOBE, snedi } from '../game/obyvatele';
 import { casOkno } from './cas';
-import { HORI, hori, jeTreba, kdeCs, NADRZ, paliva, proud, tady } from '../game/stanice';
+import { hori, jeTreba, kdeCs, NADRZ, paliva, proud, tady, vydrzi } from '../game/stanice';
 import { adresa, tipJob, zamceno } from '../game/adresa';
 import type { Job } from '../core/state';
 import { mn } from '../core/rod';
@@ -434,8 +434,8 @@ export class Panels {
       x = (t: string, zle = false) => `<p class="kdes ${zle ? 'zle' : ''}">${t}</p>`;
     if (!l) return '';
     if (id === 'kamna') {
-      const P = paliva(),
-        h = P.reduce((a, [i, n]) => a + (HORI[i] * n) / 60, 0);
+      // tolik, kolik opravdu vydrží teď: kdo hlídá kamna, šetří, a vánice to táhne komínem
+      const h = paliva().reduce((a, [i, n]) => a + (vydrzi(G, i) * n) / 60, 0);
       return x(
         ic('fire') +
           (hori(G) ? 'hoří' : jeTreba(G) ? 'studená' : 'je teplo, netopí se') +
@@ -878,6 +878,8 @@ export class Panels {
     this.wn.onclick = null;
     const r = await prihoda(this as any, this.wn, v, kde);
     if (this.cur === 'event') this.close();
+    // co si hráč řekl, to přijde hned; zprávy, které čekají, až po tom
+    if (r.po) r.po();
     this.dalsi();
     const u = v.k.u;
     // u hlasu se bije s těmi, kdo přišli, ne s tím, kdo volal

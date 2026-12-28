@@ -77,7 +77,12 @@ const stoji = (o: Vol, i?: string) =>
 /** Situace do okna. Navíc smí mít vlastní obrázek místo ikony a řádek s čísly mezi větou a volbami. */
 export type Vjev = Pick<Sit, 't' | 'ic' | 'o' | 'plati'> & { obr?: string; pas?: string };
 /** Ukáže situaci v daném hostiteli a počká, až ji hráč dohraje. Vrací boj, když z ní vznikl. */
-export function prihoda(ui: Ui, host: HTMLElement, v: { s: Vjev; k: Kdo; probehla?: () => void }, kde: Kde): Promise<{ boj?: [string, number] }> {
+export function prihoda(
+  ui: Ui,
+  host: HTMLElement,
+  v: { s: Vjev; k: Kdo; probehla?: () => void },
+  kde: Kde
+): Promise<{ boj?: [string, number]; po?: () => void }> {
   return new Promise(done => {
     const G = ui.G,
       { s, k } = v,
@@ -102,7 +107,7 @@ export function prihoda(ui: Ui, host: HTMLElement, v: { s: Vjev; k: Kdo; probehl
             : ''
         }</div></div>`
       );
-    let vys: { boj?: [string, number] } = {},
+    let vys: { boj?: [string, number]; po?: () => void } = {},
       hotovo = false;
     audio.sfx('paper');
     host.append(e);
@@ -138,7 +143,7 @@ export function prihoda(ui: Ui, host: HTMLElement, v: { s: Vjev; k: Kdo; probehl
         if (x.o.dov) cvic(x.o.dov[0], 22, 'prih');
         else if (x.o.m === 'talk') cvic('rec', 18, 'prih');
         const r = ucin(G, f, k, kde);
-        vys = { boj: r.boj };
+        vys = { boj: r.boj, po: f.po };
         if (x.o.hned) {
           clearInterval(hlid);
           e.remove();

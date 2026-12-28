@@ -7,7 +7,7 @@ import { im, ic } from './kit';
 import { T } from './rozhovor';
 import { misto } from '../data/mista';
 import { cenaZast } from '../data/zastavky';
-import { naTrat, opraveno } from '../game/koleje';
+import { opraveno, rozpis } from '../game/koleje';
 import * as Z from '../game/zastavky';
 import type { Hra } from '../game/base';
 
@@ -28,13 +28,13 @@ export function zastavkaOkno(ui: Ui) {
       `<h3>${ic(d.ic)}${hot ? z.cs : `Opravit: ${d.co.toLowerCase()}`}</h3><div class="pp zsp">${
         hot
           ? `<p>${z.typ === 'z_vrak' ? 'Vagon je pryč, zbytek tu už zůstane ležet.' : Z.darZ(z)}</p>${ceka ? `<p class="c">${ceka}</p>` : ''}`
-          : `<div class="m">${cenaZast(z)
+          : `<div class="m">${rozpis(cenaZast(z))
               .map(
-                ([i, n]) =>
-                  `<span class="${naTrat(i) < n ? 'z' : ''}" ${T(it(i).cs, i === 'ocel' ? 'Jedna kolejnice vydá za pět.' : '', [
+                ([i, n, ma]) =>
+                  `<span class="${ma < n ? 'z' : ''}" ${T(it(i).cs, i === 'ocel' ? 'Jedna kolejnice vydá za pět.' : '', [
                     ['potřeba', n],
-                    ['po ruce', naTrat(i)]
-                  ])}>${im(i)}${naTrat(i)}/${n}</span>`
+                    ['po ruce', ma]
+                  ])}>${im(i)}${ma}/${n}</span>`
               )
               .join('')}</div><p>${Z.darZ(z)}</p>${ceka ? `<p class="c">${ceka}</p>` : ''}`
       }</div>${

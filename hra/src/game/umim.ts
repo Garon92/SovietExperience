@@ -297,6 +297,8 @@ export function trezor(G: Game): Volba[] {
 /** Jestli některý klíč sedne: záleží na zámku a na tom, kolik svazků hráč nosí. */
 export const sanceKlice = (d: Door) => Math.round([95, 34, 20, 8][d.lock] * [0, 1, 1.6, 2, 2.3][Math.min(4, has(S.inv, 'klice'))]);
 // ——— vchod: sklep, rozvaděč, výtah, schránky ———
+/** Vchody hned vedle. */
+export const vedlejsi = (b: Bld, sec: number) => [sec - 1, sec + 1].filter(s => s >= 0 && s < b.tpl.length);
 /** Výtah mají jen vysoké domy. */
 export const maVytah = (b: Bld) => obytny(b) && b.floors > 5;
 export function vchod(G: Game): Volba[] {
@@ -319,8 +321,10 @@ export function vchod(G: Game): Volba[] {
     no: h.sklep ? 'už je vybraný' : znam || kop ? '' : 'chce to krumpáč, lopatku nebo palici',
     pozn: znam ? '15 min' : '1 h'
   });
-  if (um('zamDruhy') && B.tpl.length > 1)
-    o.push({ id: 'chodbou', cs: 'Sklepem vedle', ic: 'sipka', t: 'Vyjdeš ve vedlejším vchodě. Nikdo tě neuvidí.' });
+  // sklepy na sebe navazují: z prostředního vchodu se dá na obě strany, z krajního jen na jednu
+  if (um('zamDruhy'))
+    for (const s of vedlejsi(B, F.sec))
+      o.push({ id: 'chodbou:' + s, cs: `Sklepem do ${s + 1}. vchodu`, ic: 'sipka', t: 'Vyjdeš ve vedlejším vchodě. Nikdo tě neuvidí.' });
   const tma = (h.tma || 0) > S.t,
     tece = G.tece(F.b.id, F.sec);
   if (tece || tma)
@@ -461,19 +465,21 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
     vezmi(G, koristZ(G, 'sklep', 2), 'Sklep');
     G.vSklepe();
   } else if (id === 'chodbou') {
-    const s = [...F.b.tpl.keys()].filter(s => s !== F.sec);
+    const s = vedlejsi(F.b, F.sec);
     if (!s.length) return;
     audio.sfx('door');
-    const cil = s.includes(kam) ? kam : s[0];
+    const cil = s.includes(kam) ? kam : s[s.length - 1];
     void G.fade(() => {
       G.enterFloor(F.b.id, cil, 0, 'vchod');
       G.pass(4);
     });
     cvic('tic', 30, 'chodbou');
   } else if (id === 'proud') {
+    // co hráč chtěl, to platí: kdyby se proud vrátil sám, než domaká pojistky, znovu ho nevypne
+    const zapnout = (h.tma || 0) > S.t;
     audio.sfx('clank', { vol: 0.5 });
     if (!(await prace(G, 900, 'Rozvaděč', 'search', 4))) return;
-    if ((h.tma || 0) > S.t) h.tma = 0;
+    if (zapnout) h.tma = 0;
     else {
       h.tma = S.t + 180;
       G.ui.banner('Tma v celém vchodě', 'Tři hodiny tě nikdo neuvidí');

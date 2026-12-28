@@ -22,6 +22,7 @@ import { Mesh } from 'three';
 import { nastup, vystup } from './game/jizda-vlaku';
 import { adresa } from './game/adresa';
 import { Engine, MOODS } from './render/engine';
+import { vzorky } from './render/vzorky';
 import { Hlidac } from './render/hlidac';
 import { WU } from './render/materials';
 import { Hra } from './game/base';
@@ -52,6 +53,7 @@ import * as MISTA from './data/mista';
 import * as OBCH from './game/obchod';
 import * as VYPR from './game/vyprava';
 import { novyClovek } from './game/lide';
+import { vystoupili } from './game/ukoly';
 import { SITM } from './data/situace';
 import { odpovez, moznosti } from './game/rozhovor';
 import { PRICSS } from './ui/prihoda';
@@ -280,6 +282,7 @@ const obraz = () => {
   }
 };
 const e = obraz();
+e.vzorky = () => vzorky(e);
 e.jas = volby.jas;
 if (volby.q != null && !P.has('q')) {
   e.setQ(volby.q);
@@ -749,6 +752,7 @@ async function start(t: HTMLElement, neu: boolean) {
     // co po sobě nechaly chyby starších verzí
     MOC.srovnejPany(G);
     VYPR.srovnejVypravy();
+    if (!S.vlak) vystoupili();
     const mrtvy = !neu && !!S.tvrdy && S.hp <= 0;
     uvod = !mrtvy && zacniUvod(G);
     const off = neu || mrtvy ? [] : G.offline();
@@ -1125,6 +1129,7 @@ if (P.has('auto')) {
   e.fade.value = 0;
   ui.show(true);
   ui.hud();
+  if (!SPD.sim) void e.zahrej(5000);
   requestAnimationFrame(loop);
 } else
   void (async () => {

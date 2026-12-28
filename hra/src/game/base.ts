@@ -72,7 +72,24 @@ import { mluvVez, smiSchody } from './moskva-vez';
 import { doMetra, mluvMetro } from './moskva-metro';
 import * as umim from './umim';
 import { vezmi, koristZ } from './umim';
-import { adresa, bezAdresata, chuzeMin, cile, hledanaVec, maVchod, odstehovany, popisJob, popisUkol, pytle, SCHOVKA, TIPY, VECI } from './adresa';
+import {
+  adresa,
+  adresatN,
+  adresatPryc,
+  bezAdresata,
+  chuzeMin,
+  cile,
+  hledanaVec,
+  maVchod,
+  odstehovany,
+  popisJob,
+  popisUkol,
+  ukolCs,
+  pytle,
+  SCHOVKA,
+  TIPY,
+  VECI
+} from './adresa';
 import { PO_DOPISE } from '../data/lide';
 import { mn } from '../core/rod';
 import { korist } from './combat';
@@ -88,7 +105,7 @@ import { krokPana } from './panrec';
 import { zDalky } from './daleko';
 import { jeNapeti, krokNeklidu, neusnes, smiNoc, vzbudit, zaspal } from './neklid';
 import { denPanu } from './pani';
-import { krokTmy } from './svetlo';
+import { krokTmy, srovnejSvetla } from './svetlo';
 import type { Tah } from '../data/najezdy';
 import { listekHlasu, mluviHlas, otevriHlas } from './uhlasu';
 import { tma } from './nebe';
@@ -98,7 +115,7 @@ import { denStavby, ukolyDomova } from './pristav';
 import { podleSmeru, ukolySmeru, zkusHodnosti } from './smery';
 import { ukolyCesty } from './dalsikraj';
 import { smerCile } from '../data/smery';
-import type { Job } from '../core/state';
+import type { Job, Ukol } from '../core/state';
 import { nalodeni, tikVlak, vystup } from './jizda-vlaku';
 import { krokStani } from './stojan';
 import { denVanice, krokVanice } from './vanice';
@@ -321,7 +338,7 @@ export class Hra extends Dvur {
     if (S.foto && S.fotoK === k) return;
     this.fotoT = setTimeout(() => {
       if (this.mode === 'boj' || this.rd || this.lock) return this.fotoZnovu();
-      void vyfot(podoba()).then(u => {
+      void vyfot(podoba(), undefined, undefined, true).then(u => {
         if (!u) return;
         S.foto = u;
         S.fotoK = k;
@@ -479,7 +496,7 @@ export class Hra extends Dvur {
     if (!L.length && !slib.length) return;
     const u = this.units.find(q => q.npc?.id === c.adr?.[k] && q.st !== 'mrtvy' && q.side === 'npc');
     if (!u) {
-      if (bezAdresata(this, k)) this.vyridUkoly();
+      if (bezAdresata(this, k) || adresatPryc(this, k)) this.vyridUkoly();
       return;
     }
     const q = u.npc!;
@@ -509,6 +526,33 @@ export class Hra extends Dvur {
   private nasel(j: Job) {
     j.h = 1;
     this.ui.toast(`Našel${S.zena ? 'a' : ''} jsi ${hledanaVec(j)}. Zpět k nástěnce`, 'check', 2);
+  }
+  /**
+   * Slíbený dopis, který už na své adrese nikdo nepřevezme. Kdo se přidal k hráči nebo u něj bydlí, dostane ho rovnou;
+   * jinak si ho vezme příbuzný o pár domů dál, pod svým vlastním jménem. Vrátí, jestli dopis ještě někam vede.
+   */
+  private jinam(u: Ukol): boolean {
+    const c = adresatN(this, u.key!)?.c;
+    if (c && !c.mrtvy && (uHrace(c.id) || c.prist)) {
+      vUkolech.doruceno(this, u);
+      return false;
+    }
+    const k = this.volnyByt();
+    if (!k) {
+      // není komu: slib tím končí a nikdo ho hráči nevyčte
+      S.ukoly = S.ukoly!.filter(x => x !== u);
+      const kdo = u.kdo ? S.lide[u.kdo] : undefined;
+      if (kdo?.prani === 'vzkaz') kdo.prani = kdo.pn = undefined;
+      this.vzkazy.push(`${ukolCs(u)}. Už ho nemá kdo převzít`);
+      return false;
+    }
+    const byl = u.pro;
+    u.key = k;
+    u.pro = undefined;
+    this.adresat(k);
+    popisUkol(this, u);
+    if (byl) this.vzkazy.push(`${byl} už tu nebydlí. Dopis převezme ${u.pro}`);
+    return true;
   }
   /** Totéž uprostřed hry: řekne to hned. */
   vyridUkoly() {
@@ -549,10 +593,9 @@ export class Hra extends Dvur {
     for (const u of S.ukoly || []) {
       // komu hráč slíbil budovu, ten na ni čeká dál, i když už v ní hráč bydlí
       if (u.mesto !== S.city || !u.key || u.hot || u.hl) continue;
-      if (u.k === 'vzkaz' ? bezAdresata(this, u.key) : muj(u.key) || !maVchod(this, u.key)) {
-        u.key = this.volnyByt() || u.key;
-        if (u.k === 'vzkaz') this.adresat(u.key);
-      }
+      if (u.k === 'vzkaz') {
+        if (adresatPryc(this, u.key) && !this.jinam(u)) continue;
+      } else if (muj(u.key) || !maVchod(this, u.key)) u.key = this.volnyByt() || u.key;
       popisUkol(this, u);
     }
     // vybraný pytel už nikam nevede
@@ -1541,6 +1584,7 @@ export class Hra extends Dvur {
     let wake = doma && at > S.t && at < end ? at : 0;
     if (wake) h = Math.max(0.1, (wake - S.t) / 60);
     this.sleeping = !wake;
+    this.usnul = true;
     this.lock = true;
     audio.sfx('sleep');
     await this.dim(1, 500);
@@ -1551,7 +1595,7 @@ export class Hra extends Dvur {
     // kdo se ze spaní neprobudí, ten už nic nedospí ani se nevyléčí
     const konec = () => {
       if (!this.poSmrti()) return false;
-      this.sleeping = false;
+      this.sleeping = this.usnul = false;
       void this.dim(0, 700);
       return true;
     };
@@ -1586,7 +1630,7 @@ export class Hra extends Dvur {
     this.pass(zbyva * 60, jak);
     if (konec()) return;
     if (kam && jeTreba(this) && !jdeTopit(this)) this.ui.toast('Kamna vyhasla. Chybí dřevo nebo uhlí', 'fire', -1);
-    this.sleeping = false;
+    this.sleeping = this.usnul = false;
     S.nrg = clamp(S.nrg + (naspal + zbyva) * (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1), 0, 100);
     // zdraví přibývá za naspaný čas: po pěti hodinách celá dávka, dvě půlhodiny dají stejně jako jedna hodina
     if (safe)
@@ -1643,6 +1687,10 @@ export class Hra extends Dvur {
     denPanu();
     krokStani(this);
     krokVanice(this);
+    if (this.mode === 'volno' && !this.lock && !this.ui.cur) {
+      srovnejSvetla(this);
+      this.srovnejPatro();
+    }
     // na kolejích tma nikoho nedohoní
     if (naVlaku() || !smiNoc()) return;
     krokTmy(this);

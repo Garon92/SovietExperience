@@ -122,6 +122,7 @@ import { PROPS } from '../world/props';
 import { MOD, Mod } from '../data/rules';
 import { CITIES } from '../data/cities';
 import { misto } from '../data/mista';
+import { hotovoZ } from '../game/ukoly';
 export interface Mk {
   k: string;
   p: [number, number, number];
@@ -642,7 +643,7 @@ export class Ui extends Panels implements UI {
           cs: ukolCs(u),
           ic: u.ic,
           n: u.n,
-          have: () => u.h,
+          have: () => hotovoZ(u),
           h: '',
           t: u.do ? doDni(u.do - dayN()) : u.key ? adresa(G, u.key, false) : '',
           tip: tipUkol(G, u),

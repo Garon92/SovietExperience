@@ -342,7 +342,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         id: 'taj:' + id,
         cs: veta(cs, c.f, id === 'slibit' ? MESTO[kamDomu(c)].cs : ''),
         ic,
-        off: G && tajOff(id, c),
+        off: G && (id === 'mapa' && !G.maTip() ? 'tady už každý vchod znáš' : tajOff(id, c)),
         pod: id === 'slibit' ? slibChce({ ...c, prani: 'domu', pn: kamDomu(c) }) : undefined,
         t: id === 'slibit' ? `Pojede s tebou a v partě místo nezabere. ${BEZ_TERMINU}` : 'Víš o ' + (c.f ? 'ní' : 'něm') + ' něco navíc.',
         zl: ['udat', 'vyhnat', 'vzit'].includes(id)
@@ -398,7 +398,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         ic: 'home',
         p: clamp(a.p + 25, 10, STROP),
         z: [...a.z, ['svítí se tam', 25]],
-        off: !volnoDoma() ? 'doma není volný byt' : n.hot.zvan ? 'dnes už ne' : undefined,
+        off: c.prist ? 'už u tebe bydlí' : !volnoDoma() ? 'doma není volný byt' : n.hot.zvan ? 'dnes už ne' : undefined,
         t: 'Bude u tebe bydlet a doma pomůže, s čím bude třeba.'
       });
   }
@@ -805,6 +805,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
     if (!kolik) return { t: rekni('ne', f), rys: zjisti() };
     uloz(c);
     c.mesto = domov();
+    c.prist = 1;
     pryc();
     G.xp(20);
     return { t: rekni('stehovani', f), ev: 'nabor', ok: true, pozn: [kolik > 1 ? `Jde i s rodinou: ${kolik} lidé` : 'Jde bydlet k tobě domů'] };
@@ -959,12 +960,14 @@ function tajemstvi(G: Hra, n: Npc, id: string, pryc: () => void): Odp {
     case 'obratit':
       if (hod(ochota(n, 'ukecat').p + 15, 'spion').ok) {
         hotovo();
-        G.c.klidDo = Math.max(G.c.klidDo || 0, dayN()) + 6;
+        // nájezdy chodí na domov, ať se s ním mluví kdekoliv
+        const c = S.cities[domov()] || G.c;
+        c.klidDo = Math.max(c.klidDo || 0, dayN()) + 6;
         vz(20);
         return { t: 'Budu jim říkat, že tu nic není.', pozn: ['Šest dní bez nájezdu'], ok: true };
       }
       hotovo();
-      G.c.vynuc = dayN() + 1;
+      (S.cities[domov()] || G.c).vynuc = dayN() + 1;
       pryc();
       return { t: 'Tak tohle se jim bude líbit.', ev: 'pryc', pozn: ['Přijdou brzy'] };
     case 'vyhnat':
@@ -1000,10 +1003,15 @@ function tajemstvi(G: Hra, n: Npc, id: string, pryc: () => void): Odp {
       pryc();
       return { t: `${MESTO[c.pn].cs}. Je mu tam šest.`, ev: 'pryc', ok: true };
     }
-    case 'mapa':
+    case 'mapa': {
       hotovo();
       vz(6);
-      return { t: G.tip(n) + ' ' + 'A tady je druhý vchod.', pozn: [G.tip(n)], ok: true };
+      // kolik adres zbývá, tolik jich nakreslí
+      const L = [G.tip(n), G.tip(n)].filter(Boolean);
+      return L.length
+        ? { t: L[0] + (L[1] ? ' A tady je druhý vchod.' : ''), pozn: L.slice(1), ok: true }
+        : { t: 'Pod tímhle městem už chodby znáš líp než já.', ok: true };
+    }
     case 'odpustit':
       hotovo();
       vz(30);

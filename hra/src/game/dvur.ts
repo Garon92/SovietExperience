@@ -1466,8 +1466,10 @@ export class Dvur extends Game {
     return drzi;
   }
   sleeping = false;
+  /** Zrovna spí, i když ho za chvíli něco probudí. */
+  usnul = false;
   spi() {
-    return this.sleeping;
+    return this.sleeping || this.usnul;
   }
   dospi() {}
   enterFloor(b: number, sec: number, f: number, via: Kudy, na?: { x: number; z: number; r: number }) {

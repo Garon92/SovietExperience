@@ -66,6 +66,8 @@ export function bezAdresata(G: Hra, k: string): boolean {
   const c = G.c;
   return !maVchod(G, k) || c.own.includes(k) || !!c.houses[k.split('/').slice(0, 2).join('/')]?.mine || odstehovany(G, k);
 }
+/** Slíbený dopis: dokud adresát v bytě bydlí, předá se jemu, i když vchod mezitím patří hráči. */
+export const adresatPryc = (G: Hra, k: string) => !maVchod(G, k) || G.c.own.includes(k) || odstehovany(G, k);
 /** Čekal tu někdo na dopis a už tu nebydlí: odešel, přidal se k hráči, nebo nežije. Byt po něm je prázdný. */
 export function odstehovany(G: Game, k: string): boolean {
   const c = G.c,

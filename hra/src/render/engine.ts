@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { WU } from './materials';
 import { Volum, FL, FOG_LAMPS, KUZELU } from './volum';
+import { Nove } from './nove';
 import type { Stopy } from './stopy';
 import { clamp, lerp } from '../core/rng';
 export interface Lamp {
@@ -566,17 +567,48 @@ export class Engine {
     this.drzimN = P.length;
   }
   /** Shadery nového místa se právě překládají: obraz je stejně černý, tak se zatím nekreslí a hra neztuhne. */ hreje = false;
+  /** Věci, které se ukážou až za hry; poprvé se nakreslí do tmy. Zůstávají schované, ať jejich překlad nikdo nezahodí. */
+  vzorky: (() => THREE.Group) | null = null;
+  private vzor: THREE.Group | null = null;
+  private nove?: Nove;
   /** Přeloží vedle hry všechno, co ve scéně přibylo; volá se do úplné tmy, než se obraz rozsvítí. */
   async zahrej(nejdyl = 2500) {
     if (this.hreje) return;
     this.hreje = true;
+    const g = this.vzor ? null : (this.vzor = this.vzorky?.() || null);
+    if (g) {
+      // čtyři sta metrů bokem: do záběru nedosáhne ani stín
+      g.position.copy(this.goal).addScaledVector(this.right, 400);
+      this.scene.add(g);
+    }
     // stín od plamene má vlastní shadery: jednou se do tmy spočítá i bez ohně, ať hra neztuhne až u prvního sudu
     if (this.ohen && !this.ohL) {
       this.ohen.position.set(this.goal.x, this.goal.y + 0.8, this.goal.z);
       this.ohen.shadow.needsUpdate = true;
     }
-    await Promise.race([this.r.compileAsync(this.scene, this.cam).catch(() => 0), new Promise(r => setTimeout(r, nejdyl))]);
+    try {
+      this.r.compile(this.scene, this.cam);
+    } catch {
+      /* co nejde přeložit předem, přeloží se při kreslení */
+    }
+    // čeká se na všechny překlady: jeden materiál jich může mít víc, třeba když je na věci i na jejích kopiích
+    for (const t = performance.now(); performance.now() - t < nejdyl;) {
+      if ((this.r.info.programs || []).every(p => (p as any).isReady())) break;
+      await new Promise(r => setTimeout(r, 12));
+    }
     this.hreje = false;
+    // samotný překlad nestačí, karta dopočítává i první kreslení: to proběhne taky ještě potmě
+    this.trail?.zahrej(this.r);
+    const stiny = () => {
+      for (const l of [this.sun, this.torch, this.ohen, ...this.spots]) if (l) l.shadow.needsUpdate = true;
+    };
+    stiny();
+    this.frame(0.001);
+    if (g) {
+      g.removeFromParent();
+      stiny();
+    }
+    await Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise(r => setTimeout(r, 400))]);
   }
   resize(force = false) {
     const w = this.host.clientWidth || innerWidth,
@@ -1059,6 +1091,10 @@ export class Engine {
       W = this.rt.width,
       H = this.rt.height,
       c = this.cam;
+    const nove = (this.nove ||= new Nove(r, this.scene));
+    // ve tmě se připravuje všechno najednou a záběr z očí musí být celý hned od začátku
+    if (this.fade.value > 0.99 || this.oko || this.reziser) nove.zapomen();
+    else nove.tik(this.oko ? this.okoCam : c, performance.now());
     r.setRenderTarget(this.rt);
     r.clear();
     r.render(this.scene, this.oko ? this.okoCam : c);

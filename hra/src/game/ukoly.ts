@@ -14,7 +14,10 @@ import { povest } from './rezie';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
 import { audio } from '../audio/audio';
-import { kmM } from './doprava';
+import { kmM, jeSpoj } from './doprava';
+import { AUT } from '../data/auta';
+import { kMestu } from '../data/mista';
+import type { Auto } from './obchod';
 import { mn } from '../core/rod';
 const L = () => (S.ukoly ||= []);
 export const ukolOd = (id: string) => L().find(u => u.kdo === id);
@@ -84,9 +87,11 @@ export function slib(G: Hra, c: Clovek): string {
   }
   if (k === 'domu') {
     u.mesto = c.pn!;
-    (S.vezu ||= []).push({ id: c.id, kam: c.pn! });
+    // kdo už s hráčem dojel, ten je na místě
+    if (kMestu(S.city) !== c.pn) (S.vezu ||= []).push({ id: c.id, kam: c.pn! });
   }
   L().push(u);
+  if (k === 'domu' && kMestu(S.city) === c.pn) return (splnen(G, u), 'Tak jsme tady. Děkuju.');
   audio.sfx('paper');
   G.ui.toast(ukolCs(u) + (u.kde ? ' · ' + u.kde : ''), u.ic);
   return veta(
@@ -101,6 +106,35 @@ export function slib(G: Hra, c: Clovek): string {
     c.f
   );
 }
+/**
+ * Kdo ze slíbených pojede: v autě tolik lidí, kolik je volných míst, napřed ten, kdo čeká nejdéle. Kdo jde v partě,
+ * místo už má. Kdo se nevejde, počká. Pěšky jde každý, osobním vlakem taky.
+ */
+export function svezou(kam: string, auto: Auto | null): { jede: string[]; ceka: string[] } {
+  // kdo je zrovna na výpravě, ten s hráčem nejel: sveze se příště
+  const V = (S.vezu || []).filter(v => v.kam === kam && [undefined, 'cesta'].includes(uHrace(v.id)?.vyp)).map(v => v.id),
+    parta = new Set(S.parta.map(q => q.id)),
+    od = (id: string) => L().find(u => u.k === 'domu' && u.kdo === id)?.od ?? 0,
+    P = V.filter(id => parta.has(id)),
+    C = V.filter(id => !parta.has(id)).sort((a, b) => od(a) - od(b)),
+    mist = auto && !jeSpoj(auto) ? Math.max(0, AUT[auto.t].mist - 1 - S.parta.length) : C.length;
+  return { jede: [...P, ...C.slice(0, mist)], ceka: C.slice(mist) };
+}
+/** Kdo jede, ten doma nepracuje a nejí: od odjezdu do příjezdu je na cestě. */
+export function nasedli(jede: string[]) {
+  for (const id of jede) {
+    const q = S.parta.some(x => x.id === id) ? undefined : uHrace(id);
+    if (q) q.vyp = 'cesta';
+  }
+}
+export function vystoupili() {
+  for (const c of Object.values(S.cities)) for (const q of c.crew || []) if (q.vyp === 'cesta') delete q.vyp;
+}
+/** Kolik z toho už je. Světla se počítají ve městě, kterému je hráč slíbil, ať je zrovna kdekoliv. */
+export function hotovoZ(u: Ukol): number {
+  const c = S.cities[u.mesto];
+  return u.k === 'svetlo' && !u.hot && c ? Math.min(u.n, oken(c)) : u.h;
+}
 /** Komu to hráč slíbil, ten už nežije: dodržet se to dá, poděkovat nepřijde nikdo. */
 export const poMrtvem = (u: Ukol) => !!u.kdo && (!S.lide[u.kdo] || !!S.lide[u.kdo].mrtvy);
 const splnen = (G: Hra, u: Ukol) => {
@@ -114,7 +148,8 @@ const splnen = (G: Hra, u: Ukol) => {
   } else u.hot = 1;
   audio.sfx('level_up', { vol: 0.6 });
   G.ui.toast(
-    (u.k === 'vzkaz' ? 'Doručeno: ' + (u.pro || u.cs) : 'Splněno: ' + u.cs) + (marne ? '. Poděkovat už nemá kdo' : '. Přijdou ti poděkovat'),
+    (u.k === 'vzkaz' ? 'Doručeno: ' + (u.pro || u.cs) : 'Splněno: ' + u.cs) +
+      (marne ? '. Poděkovat už nemá kdo' : u.kdo && uHrace(u.kdo) ? '. Díky čekají na kartě Lidé' : '. Přijdou ti poděkovat'),
     'check',
     2
   );
@@ -155,8 +190,9 @@ export const vUkolech = {
   den(G: Hra) {
     for (const u of L()) {
       if (u.hot) continue;
-      if (u.k === 'svetlo' && oken(cityS()) >= u.n && u.mesto === S.city) splnen(G, u);
-      if (u.k === 'klid' && u.mesto === S.city && Object.values(G.c.houses).some(h => h.mine && h.klid > 70)) splnen(G, u);
+      const m = S.cities[u.mesto];
+      if (u.k === 'svetlo' && hotovoZ(u) >= u.n) splnen(G, u);
+      if (u.k === 'klid' && m && Object.values(m.houses).some(h => h.mine && h.klid > 70)) splnen(G, u);
       if (u.do && dayN() > u.do) {
         S.ukoly = L().filter(x => x !== u);
         const c = u.kdo && S.lide[u.kdo];
@@ -165,13 +201,13 @@ export const vUkolech = {
       }
     }
   },
-  mesto(G: Hra, id: string) {
-    // kdo je zrovna na výpravě, ten s hráčem nejel: sveze se příště
-    const jede = (S.vezu || []).filter(v => v.kam === id && !uHrace(v.id)?.vyp);
+  mesto(G: Hra, id: string, auto: Auto | null = null) {
+    const { jede } = svezou(id, auto);
+    vystoupili();
     if (!jede.length) return;
-    S.vezu = S.vezu!.filter(v => !jede.includes(v));
+    S.vezu = S.vezu!.filter(v => !jede.includes(v.id));
     for (const v of jede) {
-      const u = L().find(x => x.k === 'domu' && x.kdo === v.id);
+      const u = L().find(x => x.k === 'domu' && x.kdo === v);
       if (u) splnen(G, u);
     }
   }

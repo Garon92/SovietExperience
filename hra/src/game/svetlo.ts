@@ -14,7 +14,7 @@ import { rozsvit, rozsv, jeHlavni } from './moc';
 import { audio } from '../audio/audio';
 import { SPD, wait } from './units';
 import { oddech } from './oddech';
-import { jeCas, KDY, odolnost, rekniTmu, rozhodni, slovoT, vratSvetlo, zhaslo, zprava } from './tma';
+import { jeCas, KDY, odolnost, rekniTmu, rozhodni, slovoT, uVypinace, vratSvetlo, Vysl, zhaslo, zprava } from './tma';
 import { zachvej } from './strach';
 import { zapis } from './denik';
 import { SEFOVE } from '../data/nepratele';
@@ -35,6 +35,14 @@ export function podleVyhlasky(G: Hra) {
   for (const k of new Set(E.props.filter((p, i) => pred[i] !== !!p.on).map(p => Math.floor(p.x / 38) + ',' + Math.floor(p.z / 38)))) G.view.chunk(k);
   G.proudDomu();
   G.outLamps();
+}
+/** Světlo se vrátilo nebo zhaslo samo, zatímco hráč stál ve městě: ulice i patro ukážou to, co mapa. */
+export function srovnejSvetla(G: Hra) {
+  const E = G.city;
+  if (!E || E.typ || G.scena || !!E.sviti === (jeSvetlo() && !zatemneno(S.city))) return;
+  podleVyhlasky(G);
+  G.lit();
+  if (!G.floor) G.look2();
 }
 /** Za kolik minut se setmí. V bílých nocích se počká aspoň na nejtemnější chvíli, přes půlnoc ne. */
 function doTmy(): number {
@@ -306,8 +314,11 @@ export async function zhasniScena(G: Hra) {
   G.ui.hud();
   G.save();
 }
-/** Nahodí město, které si tma vzala: jedna pojistka a vlna světla. Poprvé to byla sláva, teď je to úleva. */
-export async function vratScena(G: Hra) {
+/**
+ * Nahodí město, které si tma vzala: jedna pojistka a vlna světla. Poprvé to byla sláva, teď je to úleva.
+ * `prace` = kolik minut to trvalo. Město je hráčovo hned: kdyby se světlo mělo o půlnoci vrátit samo, práce nepřijde vniveč.
+ */
+export async function vratScena(G: Hra, prace = 0) {
   const id = obecM(S.city),
     E = G.city,
     me = G.me;
@@ -317,6 +328,9 @@ export async function vratScena(G: Hra) {
     z = me.pz,
     ppm = G.basePpm();
   vratSvetlo(id, true);
+  if (prace) G.pass(prace);
+  // čas utekl i s hráčem: světlo svítí, jen na slávu už není nálada
+  if ((G.mode as string) !== 'volno' || G.F) return srovnejSvetla(G);
   G.xp(70);
   zapis('bulb', `${MESTO[id].cs}: zase světlo`);
   if (zatemneno(S.city)) return void G.ui.toast('Nahozeno. Svítit se smí, až odvoláš zatemnění', 'bulb', 1);
@@ -368,11 +382,13 @@ export async function prijdeTma(G: Hra) {
     if (v) G.ui.toast(zprava(v), 'bulb', 1);
     return;
   }
+  let bije = false;
   await wait(2200);
   if ((G.mode as string) !== 'volno' || G.lock || G.ui.cur || G.F) return void (ptala = -1);
-  let drz: boolean | undefined;
-  const ano = () => void (drz = true),
-    ne = () => void (drz = false),
+  let v: Vysl | null | undefined;
+  // jak to dopadlo, platí hned s volbou: kdo stránku zavře dřív, než si odpověď přečte, o nic nepřijde
+  const ano = () => void (v = rozhodni(true)),
+    ne = () => void (v = rozhodni(false)),
     p = (n: number) => clamp(q.p + n, 5, 95),
     o: Vol[] = [
       {
@@ -380,7 +396,7 @@ export async function prijdeTma(G: Hra) {
         ic: 'fist',
         p: 100,
         vp: 'jdou sem',
-        ok: { t: 'Vyšli ze tmy a šli rovnou k tobě.', boj: [F.s[0], 2 + (S.dif || 0) + (S.lvl > 12 ? 1 : 0)], fce: ano }
+        ok: { t: 'Vyšli ze tmy a šli rovnou k tobě.', boj: [F.s[0], 2 + (S.dif || 0) + (S.lvl > 12 ? 1 : 0)], fce: () => void (bije = true) }
       },
       {
         cs: 'Zapálit po ulici ohně',
@@ -398,22 +414,40 @@ export async function prijdeTma(G: Hra) {
         ok: { t: 'Stáli všichni na ulici a drželi se za ruce.', fce: ano, dov: ['rec', 4] },
         no: { t: 'Nikdo neotevřel.', fce: ne }
       },
-      { cs: 'Schovat se a čekat', ic: 'moon', p: 100, vp: slovoT(q.p), ok: { t: 'Počítáš lampy. Pět. Čtyři.' } }
+      { cs: 'Schovat se a čekat', ic: 'moon', p: 100, vp: slovoT(q.p), ok: { t: 'Počítáš lampy. Pět. Čtyři.', fce: () => void (v = rozhodni()) } }
     ];
   await G.ui.situace(
     { s: { id: 'tma_tady', kde: ['mesto'], ic: 'bulb', t: 'Od posledních domů zhasíná jedna lampa po druhé.', obr: tvarPana(h.k), o } as any, k: {} },
     G.floor ? 'dum' : 'ulice'
   );
-  const v = rozhodni(drz);
+  // kdo se postavil k vypínači, ten o městě rozhodne v boji: uteče-li nebo padne, vezme si ho tma
+  if (bije && G.F) {
+    const F = G.F,
+      po = async (jak: string) => {
+        const v = rozhodni(jak === 'vyhra' || jak === 'klid');
+        await wait(SPD.sim ? 0 : 600);
+        await dopadlo(G, v);
+      };
+    G.poStretu = jak => void po(jak);
+    uVypinace.ted = () => G.F === F;
+    return;
+  }
+  // okno smetlo něco jiného, nebo se nikdo neukázal: rozhodne ta noc sama
+  await dopadlo(G, v === undefined ? rozhodni(bije || undefined) : v);
+}
+/** Jak to s městem dopadlo: vydrželo, nebo přijde tma. */
+async function dopadlo(G: Hra, v: Vysl | null) {
   if (!v) return;
   if (v.jak === 'zhasla') {
-    if (G.mode === 'volno') await zhasniScena(G);
-    G.ui.banner(MESTO[v.m].cs, 'Tma. Pojistka v trafostanici to spraví');
+    // po útěku se hráč teprve dostává ven, padlý se probudí už ve tmě
+    if (G.mode === 'volno' && !G.lock) await zhasniScena(G);
+    if (S.hp > 0) G.ui.banner(MESTO[v.m].cs, 'Tma. Pojistka v trafostanici to spraví');
   } else if (!G.F) G.ui.toast(zprava(v), 'bulb', 1);
+  G.save();
 }
 /** Jednou za vteřinu: přišla ta noc? Kdo u toho stojí, ten rozhoduje. Ostatní se to dozví ráno. */
 export function krokTmy(G: Hra) {
-  if (jeCas()) {
+  if (jeCas() && !uVypinace.ted()) {
     const h = S.tma!.hr!;
     if (obecM(S.city) === h.m && S.t < h.n * 1440 + 720 + KDY + 200) void prijdeTma(G);
     else {

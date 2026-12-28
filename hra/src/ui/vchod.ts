@@ -163,7 +163,8 @@ export function vchodPop(U: Ui) {
     }
     U.close();
     if (t.dataset.o === 'hala') return halaOkno(U, F.b.id + '/' + F.sec);
-    void umim.udelejVchod(G, t.dataset.o!);
+    const [co, kam] = t.dataset.o!.split(':');
+    void umim.udelejVchod(G, co, kam === undefined ? undefined : +kam);
   });
 }
 /** Co jde se soupeřem nebo cizincem kromě boje a řeči. Když nic, vrátí false. */

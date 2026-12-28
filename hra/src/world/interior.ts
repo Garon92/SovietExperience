@@ -107,6 +107,8 @@ export const MODRA = 0x7db8ff;
 const OHNE = new Set<string>(['kamna', 'kamna_plech', 'pec_ruska', 'kotel_kuchyn', 'ohniste_jurta']);
 /** Bez proudu v domě nesvítí ani doma. */
 const ELEKTRO = new Set<string>(['lampa', 'lampicka', 'televize', 'lednicka']);
+/** Doma svítí vždycky, když jde proud: nikdo je tam nevypíná, tak se tma z prvních dnů nesmí zapsat napořád. */
+const LAMPY = new Set<string>(['lampa', 'lampicka', 'lednicka']);
 const ODSTUP: Record<string, number> = { svicka: 0 };
 /** Věci, u kterých hráč něco dělá: musí se k nim dát dojít stejně jako ke skříním a bednám. */
 const KE_KTEREMU = new Set<string>(['p_zebrik', 'p_agregat', 'p_cerpadlo', 'kamna', 'prijimac', 'svicka', 'vysilacka', 'ponk', 'postel']);
@@ -799,6 +801,7 @@ export class Floor {
       w = this.o.svetlo && this.f >= 0 ? this.o.svetlo(R.flat || 1) : undefined,
       moje = this.o.own?.has(R.flat);
     if (p.k === 'kamna') p.on = moje ? this.o.topi !== false : this.f < 0 || !this.o.svetlo || (w !== undefined && w !== MODRA);
+    else if (moje && this.o.bezProudu === false && LAMPY.has(p.k)) p.on = !p.broken;
     else if (moje && this.o.bezProudu && ELEKTRO.has(p.k)) p.on = false;
     else if (moje || this.f < 0 || !this.o.svetlo) return;
     else if (p.k === 'televize') p.on = w === MODRA || (!!p.on && !!this.o.proud);

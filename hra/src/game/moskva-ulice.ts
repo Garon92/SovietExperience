@@ -488,7 +488,8 @@ const svetlomet: Modul = {
     P.setXYZ(2, x + 3.4, 0.2, z - 3.4);
     P.needsUpdate = true;
     if (noc < 0.5) return void (d.e = 0);
-    // kdo přešel třídu a nikdo si ho nevšiml, má o čem vyprávět
+    // kdo přešel třídu a nikdo si ho nevšiml, má o čem vyprávět. Obejít se dá, ale počítá se jen to, kam světlo dosáhne
+    if (me.z < Z[1] || me.z > Z[3]) d.str = '';
     const strana = me.x < Z[0] ? 'Z' : me.x >= Z[2] ? 'V' : '';
     if (strana) {
       if (d.str && d.str !== strana && !d.videt && !viM(3, 'prechod')) {
@@ -784,24 +785,36 @@ async function sahl(u: Ul, f: Unit, i: number) {
     G.ui.float(f.head, 'Sádra', '#c9b8ff');
     return;
   }
+  // co už dala, to podruhé nedá; mluvit se s ní dá pořád
+  const slib = !viM(6, 'figuriny'),
+    kabat = !bylM('kabat');
+  if (!slib && !kabat) return void G.ui.float(f.head, '„Dívá se. Jdi.“', '#c9b8ff', true);
   await oknoM(
     G,
     'figurina',
     'mask',
     '„Nehýbejte se mnou,“ zašeptala figurína. „Hrajeme už třetí měsíc a on se dívá.“',
     [
-      {
-        cs: 'Slíbit, že to skončí',
-        ic: 'hand',
-        p: 100,
-        ok: { t: 'Mrkla. Dala ti svoji masku, zevnitř ještě teplou.', xp: 40, fce: () => nauc(6, 'figuriny') }
-      },
-      {
-        cs: 'Půjčit jí kabát na chvíli',
-        ic: 'heart2',
-        p: 100,
-        ok: { t: 'Ohřála se a vrátila ti ho i s tím, co nosila v ruce.', loot: 'satnik', n: 2, xp: 25 }
-      }
+      ...(slib
+        ? [
+            {
+              cs: 'Slíbit, že to skončí',
+              ic: 'hand',
+              p: 100,
+              ok: { t: 'Mrkla. Dala ti svoji masku, zevnitř ještě teplou.', xp: 40, fce: () => nauc(6, 'figuriny') }
+            }
+          ]
+        : []),
+      ...(kabat
+        ? [
+            {
+              cs: 'Půjčit jí kabát na chvíli',
+              ic: 'heart2',
+              p: 100,
+              ok: { t: 'Ohřála se a vrátila ti ho i s tím, co nosila v ruce.', loot: 'satnik', n: 2, xp: 25, fce: () => stalo('kabat') }
+            }
+          ]
+        : [])
     ] as Vol[],
     { por: 'l45', name: 'Herečka', f: true }
   );

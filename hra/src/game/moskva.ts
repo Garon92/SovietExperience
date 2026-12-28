@@ -230,7 +230,7 @@ async function hodinyZoji(G: Hra, c: number, vyhra: () => void): Promise<boolean
 }
 export type JakPan = 'spoj' | 'boj' | 'nic';
 /** Rozhovor s pánem věže. Pokaždé tři cesty a vždycky dveře. */
-export async function slovoPana(G: Hra, c: number): Promise<JakPan> {
+export async function slovoPana(G: Hra, c: number, /** co platí hned s dohodou */ hned?: () => void): Promise<JakPan> {
   const P = PANI[c],
     Z = panM(c),
     zly = zlobiSe(c),
@@ -243,6 +243,7 @@ export async function slovoPana(G: Hra, c: number): Promise<JakPan> {
   const spoj = () => {
       jak = 'spoj';
       spojeni(G, c);
+      hned?.();
     },
     o: Vol[] = [
       {

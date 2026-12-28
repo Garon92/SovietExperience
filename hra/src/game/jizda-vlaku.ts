@@ -9,6 +9,7 @@ import type { JizdaV } from '../core/state';
 import { R } from '../core/rng';
 import { audio } from '../audio/audio';
 import { kMestu, misto, odVlaku } from '../data/mista';
+import { nasedli, svezou } from './ukoly';
 import type { Auto } from './obchod';
 import { jedeVlak, maVagon, nejdeNastoupit, vlakJa, vlakU, zastavka } from './souprava';
 import { tikObraz, vlakVen } from './vlak-obraz';
@@ -19,7 +20,7 @@ import { VLAK_X, VLAK_Z } from '../world/souprava';
 import { dorazil, dozen, nove } from './cestuj';
 import { nocNaCeste, nocPo } from './nebe';
 import { odjelH, prijelH } from './hlasy';
-import { kmM, odjezdi, opraveno, planCesty, pribal, spalPalivo, vrakyTu, zaCestujici } from './doprava';
+import { kmM, odjezdi, opraveno, planCesty, pribal, prijelK, spalPalivo, vrakyTu, zaCestujici } from './doprava';
 import type { Cesta } from './doprava';
 import { hotovyUsek, klicTrati, naCesteZ, naPraci, podilU, rekniDepo, usek, zaplatUseky } from './koleje';
 import { jeZast, naUseku, opravenaZ, uklidZatar, zastM, zatarZ } from './zastavky';
@@ -166,6 +167,7 @@ export function rozjed(G: Hra, c: Cesta): string {
   // hlasy města zůstanou za vlakem
   if (!S.vlak!.km) odjelH();
   S.vlak!.od ||= od;
+  nasedli(svezou(c.kam, a).jede);
   S.vlak!.j = {
     od,
     kam: c.kam,
@@ -277,6 +279,22 @@ export function nalodeni(G: Hra, n: number): P2[] {
   for (const [p] of L) if (o.length < n && !o.some(q => q[0] === p[0] && q[1] === p[1])) o.push(p);
   return o;
 }
+/** Zdržení na trati: posune se celá jízda. Když se má cestou zastavit, zpozdí se i cesta, na kterou se vlak pak vrátí. */
+export function zdrz(j: JizdaV, min: number) {
+  j.t0 += min;
+  j.t1 += min;
+  if (j.puv) j.puv.t1 += min;
+}
+/** Zkratka: do cíle je o `m` minut blíž a vlak zůstane, kde je, na téhle i na původní cestě. */
+export function zkrat(j: JizdaV, m: number) {
+  const k = kdeJede(j),
+    zb = j.t1 - S.t,
+    t0 = j.t0;
+  if (k >= 1 || m <= 0) return;
+  j.t1 -= m;
+  j.t0 = S.t - (k / (1 - k)) * (zb - m);
+  if (j.puv) j.puv.t1 = S.t > t0 ? j.t0 + ((S.t - j.t0) * (j.puv.t1 - t0)) / (S.t - t0) : j.puv.t1 - m;
+}
 /** Kde vlak stojí, když se na trati něco řeší: hodiny běží dál, ale on se nehne. */
 let stal: { j: JizdaV; k: number } | null = null;
 let zbyva = 0,
@@ -292,13 +310,11 @@ async function zastav(G: Hra, a: Auto, j: JizdaV) {
     naCeste(
       c,
       min => {
-        const k = kdeJede(j),
-          zb = j.t1 - S.t,
-          m = Math.max(0, Math.min(min, zb - 10));
-        if (k < 1 && m > 0) ((j.t1 -= m), (j.t0 = S.t - (k / (1 - k)) * (zb - m)));
+        const m = Math.max(0, Math.min(min, j.t1 - S.t - 10));
+        zkrat(j, m);
         return m;
       },
-      min => ((j.t0 += min), (j.t1 += min))
+      min => zdrz(j, min)
     );
     if (typ === 'prepad') {
       audio.sfx('horn', { vol: 0.4 });
@@ -352,6 +368,7 @@ export function dojel(G: Hra, a: Auto, j: JizdaV) {
   const V = S.vlak!,
     dvoj = [kMestu(j.od), kMestu(j.kam)].sort();
   a.kde = j.kam;
+  prijelK(a, j.pres);
   V.km = (V.km || 0) + j.km;
   // co vlak opravdu ujel, teprve teď; jízda z dřívější verze to má připsané od výjezdu
   if (j.vc) {
@@ -393,7 +410,7 @@ export function tikVlak(G: Hra, dt: number) {
   else if (stal?.j !== j) stal = { j, k };
   else {
     const min = S.t - (j.t0 + stal.k * (j.t1 - j.t0));
-    if (min > 0.01) ((j.t0 += min), (j.t1 += min));
+    if (min > 0.01) zdrz(j, min);
   }
   // kdo se dívá zvenku, vrátí se dovnitř dřív, než se něco stane
   if (venku() && (stoji || k >= 1)) zpatkyDovnitr();

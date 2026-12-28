@@ -8,7 +8,7 @@ import { maDomov, domov } from '../game/svet';
 import { hlidkuji, jedlici } from '../game/domov';
 import { stavZdravi, lezi } from '../game/parta';
 import { rysJm } from '../game/lide';
-import { HORI, hori, jeTreba, paliva, hreje } from '../game/stanice';
+import { hori, jeTreba, paliva, hreje, vydrzi } from '../game/stanice';
 import { odkudKratce } from '../data/odkud';
 import { radkyVyroby } from './vyrabi';
 import { ohni, mn } from '../core/rod';
@@ -28,7 +28,7 @@ import { cenaStroje } from '../game/vliv';
 import type { Stavba } from '../data/vyroba';
 import { CITIES } from '../data/cities';
 import { POV, rodem } from '../data/postava';
-import { SKILL, KAM as MIR, Part } from '../game/combat';
+import { SKILL, KAM as MIR, Part, ranaPesti } from '../game/combat';
 import { worth, znaJmeno } from '../game/people';
 import { hodiny, slunce, obloha, POCASI } from '../game/nebe';
 import { smiVic } from './vchod';
@@ -881,7 +881,7 @@ const znacka: Say = (e, t) => {
   }
   if (k.startsWith('kamna') && G.floor) {
     const P = paliva(),
-      h = P.reduce((a, [i, n]) => a + (HORI[i] * n) / 60, 0);
+      h = P.reduce((a, [i, n]) => a + (vydrzi(G, i) * n) / 60, 0);
     return {
       h: 'Kamna',
       p: hori(G)
@@ -1168,13 +1168,19 @@ const RULE: [string, Say][] = [
           h: 'Pěsti',
           p: 'Zbraň nasadíš v batohu.',
           r: [
-            ['rána', '2–4'],
+            ['rána', ranaPesti().join('–')],
             ['akce', 3]
           ],
           d: key(k)
         };
       const v = vec(s, e, t);
       v.r = v.r!.filter(x => x[0] !== 'váha' && x[0] !== 'hodnota');
+      const c = t.G.F?.cena(s);
+      if (c)
+        v.r = [
+          ['rána stojí', mn(c[0], 'akci', 'akce', 'akcí') + (c[1] ? ', bez nábojů jen pěstí' : ''), c[1] ? -1 : 0],
+          ...v.r!.filter(x => x[0] !== 'akce')
+        ];
       v.d = S.hold === (k === '1' ? 'zbran' : 'zbran2') ? 'Máš ji v ruce.' : `${key(k)}: vzít do ruky.`;
       return v;
     }

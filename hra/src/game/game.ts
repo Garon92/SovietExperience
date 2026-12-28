@@ -24,10 +24,10 @@ import { hk, fk } from './klice';
 import { oznacPosledni, pohVKrabici } from './pohlednice';
 import { zij, vzbud, vstan, partakVeVlaku, usadVenku, usadUCaje, usadDoma } from './cinnost';
 import { civilTick, rozpustSchovane, type Schovany } from './civil';
-import { hori, hreje, jeStanice, jeTreba, paliva, tady, topeni } from './stanice';
+import { hori, hreje, jeStanice, jeTreba, paliva, proud, tady, topeni } from './stanice';
 import { snihNaOknech, zimaNavic } from './vanice';
 import { hlasDvora, hlasSignal, kabatyV, objevy, zacatekKraje, zapisKr } from './krajove';
-import { adresatN, bezAdresata, mujPytel, odstehovany } from './adresa';
+import { adresatN, mujPytel, odstehovany } from './adresa';
 import { mestoMa } from './lide';
 import { hlasSrovnani } from '../ui/batoh';
 import { srovnej, poznej } from './veci';
@@ -297,6 +297,7 @@ export class Game {
   /** kdo hráče porazil: podle toho se pozná, co bude dál */ zabil: { id: string; cs: string; k: string } | null = null;
   /** kde se zrovna bojuje: '' běžně, 'silnice' na cestě */ misto = '';
   /** co se stane, až hráč tenhle boj vyhraje */ poVyhre: (() => void) | null = null;
+  /** co se stane, až tenhle boj skončí, ať dopadl jakkoliv */ poStretu: ((jak: 'vyhra' | 'utek' | 'klid' | 'prohra') => void) | null = null;
   /** cizí pasti na patře a modely vlastních */ skryte: umim.Skryta[] = [];
   pastiM: THREE.Object3D[] = [];
   /** do kdy je hráč rozhlédnutý dalekohledem */ rozhled = 0;
@@ -979,7 +980,7 @@ export class Game {
     // hlídka, ze které už nikdo nežije, nesvítí
     if (o === 'marod') return r < 60 && hlidky(this, b, s, f, n).length ? 0xc8602c : undefined;
     // kdo odešel, ten zhasl
-    if (o === 'lide') return dluznik.tady(k) || !(c.adr?.[k] ? bezAdresata(this as any, k) : c.met[k]) ? 0xe08a3c : undefined;
+    if (o === 'lide') return dluznik.tady(k) || !(c.adr?.[k] ? odstehovany(this, k) : c.met[k]) ? 0xe08a3c : undefined;
   }
   /** Co se na patře svítí a topí. */
   private svetlaPatra(b: number, sec: number, f: number) {
@@ -997,10 +998,21 @@ export class Game {
       bydli: (n: number) => bydli(this as any, fk(b, sec, f, n))
     };
   }
-  /** Doma, kde ještě nikdo neopravil pojistky, svítí jen svíčka a kamna. */
-  private bezProudu(b: number, s: number) {
+  /** Doma, kde ještě nikdo neopravil pojistky, svítí jen svíčka a kamna. Generátor bez benzínu nesvítí. Jinde než doma se to neví. */
+  private bezProudu(b: number, s: number): boolean | undefined {
     const c = this.c;
-    return c.id === domov() && !this.city.sviti && !c.stations.generator && !c.houses[hk(b, s)]?.el;
+    return c.id === domov() ? !this.city.sviti && proud(c) <= 1 && !c.houses[hk(b, s)]?.el : undefined;
+  }
+  /** Podle čeho se na patře svítí: když se to změní, zatímco tu hráč stojí, patro se přestaví. */
+  private proudKlic = (F = this.floor) =>
+    F ? [F.b.id, F.sec, F.f, !!this.city.sviti, !!this.c.houses[hk(F.b.id, F.sec)]?.el, this.bezProudu(F.b.id, F.sec)].join() : '';
+  private postaveno = '';
+  private bylaTma = false;
+  /** Proud se vrátil nebo došel sám od sebe: světla na patře to poznají hned, ne až po návratu. */
+  srovnejPatro() {
+    if (!this.floor) return;
+    if (this.postaveno && this.postaveno !== this.proudKlic()) this.rebuild();
+    if (this.bylaTma !== umim.vTme(this)) this.tmaVeVchode();
   }
   /** Jde do vchodu proud? Buď svítí město, nebo jsi tu pánem, nebo tu odkudsi teče do televize. */
   tece(b: number, s: number): boolean {
@@ -1329,7 +1341,9 @@ export class Game {
     druzinaSem(this);
     umim.nastrazene(this);
     umim.kresliPasti(this);
-    this.e.lamps = umim.vTme(this) ? [this.aura] : [...F.lamps, this.aura];
+    this.bylaTma = umim.vTme(this);
+    this.postaveno = this.proudKlic();
+    this.e.lamps = this.bylaTma ? [this.aura] : [...F.lamps, this.aura];
     this.e.snap(p[0] + 0.5, F.y + 0.6, p[1] + 0.5);
     if (own.size && !naVlaku()) {
       const pal = dorovnejPalandy(this as any),
@@ -1647,7 +1661,9 @@ export class Game {
     this.e.scene.add(N.root);
     vstupPodz(this as any, N);
     this.svitiSi(N);
-    this.e.lamps = umim.vTme(this) ? [this.aura] : [...N.lamps, this.aura];
+    this.bylaTma = umim.vTme(this);
+    this.postaveno = this.proudKlic();
+    this.e.lamps = this.bylaTma ? [this.aura] : [...N.lamps, this.aura];
     for (const p of this.skryte) if (p.m) N.root.add(p.m);
     umim.kresliPasti(this);
     if (!N.lvl.free(...p)) {
@@ -2113,8 +2129,8 @@ export class Game {
   pass(min: number, o: { rest?: boolean; fire?: boolean; flow?: boolean; pytel?: boolean } = {}) {
     const d0 = dayN(),
       vazne = () => maJm('placici') && !!dnes('placici'),
-      plakala = vazne(),
-      k = this.rad();
+      plakala = vazne();
+    let k = this.rad();
     S.t += min;
     if (!o.flow && this.yard && !(S.t < (this.c.stoji || 0))) {
       this.okoliDvora();
@@ -2129,7 +2145,12 @@ export class Game {
       S.water = clamp(S.water - ub[1], 0, 100);
       S.nrg = clamp(S.nrg - ub[3], 0, 100);
       S.warm = clamp(S.warm - ub[2], 0, 100);
-      if (k) this.ozareni(d, k);
+      // zóna dýchá: záření se bere podle toho, kolik je zrovna hodin, ne kolik bylo na začátku
+      S.t -= d / 2;
+      const zar0 = this.rad();
+      S.t += d / 2;
+      k = Math.max(k, zar0);
+      if (zar0) this.ozareni(d, zar0);
       // koho dnes zachránila ikona, toho zbytek téže doby nezabije
       const drzi = !plakala && vazne(),
         zbylo = S.hp;
@@ -3569,7 +3590,8 @@ export class Game {
   tmaVeVchode() {
     const F = this.floor;
     if (!F) return;
-    this.e.lamps = umim.vTme(this) ? [this.aura] : [...F.lamps, this.aura];
+    this.bylaTma = umim.vTme(this);
+    this.e.lamps = this.bylaTma ? [this.aura] : [...F.lamps, this.aura];
     this.look2();
     this.moodNow(0.3);
     this.music();

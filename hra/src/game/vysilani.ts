@@ -35,6 +35,7 @@ export const VYS = {
   tma: 3,
   drzi: 20,
   ruce: 2,
+  /** kolik dní počká pomocník, pro kterého zrovna není postel */ pocka: 3,
   povest: 6,
   znova: 2,
   strach: 5,
@@ -368,7 +369,12 @@ export function bezi(): { ic: string; cs: string; za: string }[] {
   if ((V.lide || 0) > d) o.push({ ic: 'people', cs: 'lidé jsou na cestě', za: dny(V.lide! - d) });
   if ((V.trh || 0) >= d) o.push({ ic: 'trade', cs: 'kupci u dveří', za: dny(Math.min(VYS.kupci, V.trh! - d + 1)) });
   if (varovanoNoci()) o.push({ ic: 'bulb', cs: 'města hlídají', za: mn(varovanoNoci(), 'noc', 'noci', 'nocí') });
-  if (V.ruce) o.push({ ic: 'hammer', cs: 'někdo jde k tobě', za: dny(Math.max(1, V.ruce - d)) });
+  if (V.ruce)
+    o.push(
+      V.ruce > d
+        ? { ic: 'hammer', cs: 'někdo jde k tobě', za: dny(V.ruce - d) }
+        : { ic: 'hammer', cs: 'někdo čeká na místo', za: dny(Math.max(1, V.ruce + VYS.pocka - d)) }
+    );
   return o;
 }
 /** Ráno: koho včerejší slovo přivedlo. */
@@ -384,9 +390,15 @@ export function denVysilani(G: Hra, N: string[]) {
   }
   if (V.trh === d + VYS.kupci - 1) N.push('Před domem čekají kupci, které jsi zval' + (S.zena ? 'a' : '') + '. Platí líp než jinde');
   if (V.ruce && V.ruce <= d) {
+    // než došel, mohlo se u stolu zaplnit; pak bydlí jako každý jiný. Když není ani byt, pár dní na něj počká
+    if (!volnoJmen()) {
+      if (prijdou(c, 1, N, 'Za tvým hlasem: ')) V.ruce = undefined;
+      else if (d < V.ruce + VYS.pocka)
+        N.push(`Za tvým hlasem někdo došel a nemá kde spát. Počká ještě ${mn(V.ruce + VYS.pocka - d, 'den', 'dny', 'dní')}`);
+      else ((V.ruce = undefined), N.push('Kdo přišel za tvým hlasem, šel dál. Nebylo pro něj místo'));
+      return;
+    }
     V.ruce = undefined;
-    // než došel, mohlo se u stolu zaplnit; pak bydlí jako každý jiný
-    if (!volnoJmen()) return void prijdou(c, 1, N, 'Za tvým hlasem: ');
     const q = G.novyCrew(null);
     c.crew.push(q);
     stat('parta');

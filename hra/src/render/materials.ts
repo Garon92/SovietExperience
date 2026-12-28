@@ -100,7 +100,22 @@ const LAMB = THREE.ShaderChunk.lights_lambert_pars_fragment.replace(
   `reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );
   if(gGl>0.){ float sp=pow(saturate(dot(geometryNormal,normalize(directLight.direction+geometryViewDir))),mix(14.,190.,gGl*gGl)); reflectedLight.directDiffuse+=directLight.color*saturate(dotNL*3.)*sp*gGl*mix(.16,1.5,gGl); }`
 );
-const LFB = THREE.ShaderChunk.lights_fragment_begin.replace(
+/** Lampa, která zrovna nesvítí, sem nedosáhne nebo má plochu za zády, nestojí nic. Přidala by nulu, ale počítal by se i její stín. */
+const zhas = (s: string, l: 'pointLight' | 'spotLight' | 'directionalLight', kde: string) => {
+  const info = `get${l[0].toUpperCase()}${l.slice(1)}Info`;
+  return s
+    .replace(`${l} = ${l}s[ i ];`, `${l} = ${l}s[ i ]; if( ${l}.color.r + ${l}.color.g + ${l}.color.b > 0.${kde} ){`)
+    .replace(
+      new RegExp(`(${info}\\([^;]*;)([\\s\\S]*?RE_Direct\\([^;]*;)`),
+      '$1 if( directLight.visible && dot( geometryNormal, directLight.direction ) > 0. ){ $2 } }'
+    );
+};
+const dosah = (l: string) => ` && ( ${l}.distance <= 0. || distance( ${l}.position, geometryPosition ) < ${l}.distance )`;
+const LFB = zhas(
+  zhas(zhas(THREE.ShaderChunk.lights_fragment_begin, 'pointLight', dosah('pointLight')), 'spotLight', dosah('spotLight')),
+  'directionalLight',
+  ''
+).replace(
   'getDirectionalLightInfo( directionalLight, directLight );',
   'getDirectionalLightInfo( directionalLight, directLight ); directLight.color*=gCl;'
 );
@@ -152,11 +167,11 @@ export function wmat(o: WO = {}): WMat {
     uEmi: { value: o.emiBoost ?? 1 },
     uPred: { value: new THREE.Vector4(0, 0, -1, -1) }
   };
-  const gr = (o.grunge ?? 1).toFixed(3),
-    sn = (o.snow ?? 0).toFixed(3),
+  // kolik špíny a sněhu na věci je, to se předává číslem: s hodnotou přímo v shaderu by měla každá vrstva sněhu vlastní překlad
+  // a první taková věc v záběru by hru zastavila
+  const spina = { value: +(o.grunge ?? 1).toFixed(3) },
+    snih = { value: +(o.snow ?? 0).toFixed(3) },
     key = [
-      gr,
-      sn,
       o.mask ? 1 : o.okraj ? 2 : 0,
       +(o.occl || 0),
       o.stav ? 1 : 0,
@@ -169,7 +184,7 @@ export function wmat(o: WO = {}): WMat {
     ].join('|');
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, WU, m.u, o.uni || {});
+    Object.assign(sh.uniforms, WU, m.u, { uSpina: spina, uSnih: snih }, o.uni || {});
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
@@ -204,7 +219,7 @@ export function wmat(o: WO = {}): WMat {
       .replace(
         '#include <common>',
         `#include <common>
-      varying float vEmi; varying vec3 vWp; ${o.jede ? 'varying vec3 vWl; ' : ''}varying vec3 vWn; varying vec3 vPl; varying vec2 vPw; vec3 gPl=vec3(0.); uniform sampler2D uNoise,uMask; uniform vec3 uSky,uOkno; uniform vec2 uAur; uniform float uCloud,uWet; ${LESK} uniform vec4 uMaskInfo; uniform float uStav,uTime,uSnow,uDalka,uCutY,uDim,uCutR,uCutD,uEmi,uRezY; uniform vec4 uPred; uniform vec4 uRez; uniform vec3 uFogCol,uP,uCutP,uViewDir,uTint; ${o.stav ? 'uniform vec4 uBoj[6];' : ''}
+      varying float vEmi; varying vec3 vWp; ${o.jede ? 'varying vec3 vWl; ' : ''}varying vec3 vWn; varying vec3 vPl; varying vec2 vPw; vec3 gPl=vec3(0.); uniform sampler2D uNoise,uMask; uniform vec3 uSky,uOkno; uniform vec2 uAur; uniform float uCloud,uWet; ${LESK} uniform vec4 uMaskInfo; uniform float uStav,uTime,uSnow,uDalka,uCutY,uDim,uCutR,uCutD,uEmi,uRezY; uniform float uSpina,uSnih; uniform vec4 uPred; uniform vec4 uRez; uniform vec3 uFogCol,uP,uCutP,uViewDir,uTint; ${o.stav ? 'uniform vec4 uBoj[6];' : ''}
       ${PLAMEN}
       ${o.decl || ''}
       vec4 tri3(float k){ vec3 a=abs(vWn); a*=a*a; a/=a.x+a.y+a.z; return texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.zy*k)*a.x+texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.xz*k)*a.y+texture2D(uNoise,${o.jede ? 'vWl' : 'vWp'}.xy*k)*a.z; }`
@@ -235,11 +250,11 @@ export function wmat(o: WO = {}): WMat {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-      { vec4 a=tri3(.115), b=tri3(.62); if(uDalka>.01) a=mix(a,tri3(.0173)*.62+tri3(.0411).gbra*.38,uDalka); float g=${gr}; if(vEmi>5.) diffuseColor.rgb*=.05; ${o.pre || ''}
+      { vec4 a=tri3(.115), b=tri3(.62); if(uDalka>.01) a=mix(a,tri3(.0173)*.62+tri3(.0411).gbra*.38,uDalka); float g=uSpina; if(vEmi>5.) diffuseColor.rgb*=.05; ${o.pre || ''}
         diffuseColor.rgb*=mix(1.,.66+a.r*.68,g)*mix(1.,.80+b.g*.40,g);
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.55,.46),a.a*.55*g);
         diffuseColor.rgb*=mix(1.,.86+.28*b.b,g*.6); /* zhaslý neon: bledé trubice, ať jde nápis přečíst */ if(uEmi<.01&&vEmi>.2&&vEmi<5.) diffuseColor.rgb=diffuseColor.rgb*1.8+vec3(.115,.108,.095); gGl=max(gGl,vEmi<-5.?0.:-vEmi); gH+=(b.g*.012+b.b*.008)*g;
-        float ksn=0.; float sn=${sn}*uSnow; if(sn>0.){ float up=smoothstep(.45,.85,vWn.y); float k=up*smoothstep(1.-sn*1.25,1.12-sn*.95,a.r*.62+b.r*.38+.12); /* led, který někdo zametl (emi −0.92) */ if(abs(vEmi+.92)<.006) k*=.3*a.r; ksn=k; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.75,.80)*(.86+.2*b.g),k); gGl*=1.-k; gH=mix(gH,.05*smoothstep(0.,1.,k)+a.r*.10+b.g*.012,k); }
+        float ksn=0.; float sn=uSnih*uSnow; if(sn>0.){ float up=smoothstep(.45,.85,vWn.y); float k=up*smoothstep(1.-sn*1.25,1.12-sn*.95,a.r*.62+b.r*.38+.12); /* led, který někdo zametl (emi −0.92) */ if(abs(vEmi+.92)<.006) k*=.3*a.r; ksn=k; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.70,.75,.80)*(.86+.2*b.g),k); gGl*=1.-k; gH=mix(gH,.05*smoothstep(0.,1.,k)+a.r*.10+b.g*.012,k); }
         diffuseColor.rgb*=uTint; ${o.frag || ''}
         if(uWet>0.){ float up=smoothstep(.5,.92,vWn.y),pd=up*(gLo<0.?smoothstep(.50,.64,a.g*.62+a.b*.2+b.r*.14+uWet*.06):gLo),w=uWet*(1.-ksn); diffuseColor.rgb*=1.-w*(.20+.20*up)*gMo; gGl=max(gGl,w*mix((.10+.16*up)*gMo,.92,pd)); gH*=1.-w*pd*.92; } }`
       )

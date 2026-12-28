@@ -105,7 +105,11 @@ export function pec(S = 2) {
       else gl.uniform4fv(l, v);
     }
   }
-  function pass(g: Prog, u: Record<string, any>, to: RT | null, tiles = 1) {
+  function pass(g: Prog, u: Record<string, any>, to: RT | null) {
+    for (const _ of poKusech(g, u, to, 1));
+  }
+  /** Kreslí po dlaždicích; mezi nimi se dá počkat, ať hra vedle běží dál. */
+  function* poKusech(g: Prog, u: Record<string, any>, to: RT | null, tiles: number, cekat = true): Generator<void> {
     use(g, u);
     gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null);
     const w = to ? to.w : cv.width,
@@ -120,10 +124,11 @@ export function pec(S = 2) {
     const px = new Float32Array(4);
     for (let j = 0; j < tiles; j++)
       for (let i = 0; i < tiles; i++) {
+        if (i || j) yield;
         gl.scissor(Math.floor((i * w) / tiles), Math.floor((j * h) / tiles), Math.ceil(w / tiles) + 1, Math.ceil(h / tiles) + 1);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.flush();
-        if (i == tiles - 1) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px);
+        if (cekat && i == tiles - 1) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px);
       }
     gl.disable(gl.SCISSOR_TEST);
   }
@@ -220,14 +225,36 @@ export function pec(S = 2) {
   }
   /** mode: 0 hotový obraz, 1 jen nasvícená plastika bez malby, 2 hliněný model. */
   function render(c: Cast, sd = 1, o: { mode?: number } = {}) {
+    const T = performance.now();
+    for (const _ of kroky(c, sd, o, 5, true));
+    gl.finish();
+    return Math.round(performance.now() - T);
+  }
+  /** Totéž vedle běžící hry: každý kousek zvlášť, další až když je předchozí hotový. Vrátí false, když už fotka není potřeba. */
+  async function klidne(c: Cast, sd: number, plati: () => boolean): Promise<boolean> {
+    const snimek = () => new Promise<void>(r => (document.hidden ? setTimeout(r, 30) : requestAnimationFrame(() => r())));
+    for (const _ of kroky(c, sd, {}, 8, false)) {
+      const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      for (let i = 0; i < 120; i++) {
+        await snimek();
+        if (!plati()) return false;
+        if (!f || gl.getSyncParameter(f, gl.SYNC_STATUS) === gl.SIGNALED) break;
+      }
+      if (f) gl.deleteSync(f);
+    }
+    return true;
+  }
+  function* kroky(c: Cast, sd: number, o: { mode?: number }, tiles: number, cekat: boolean): Generator<void> {
     const s = sources(c),
-      h = hodnoty(c),
-      T = performance.now();
+      h = hodnoty(c);
     seed = sd;
     const m = o.mode ?? 0,
       clay = m == 2 ? 1 : 0;
-    pass(start('march', s.march), h, G, 5);
-    pass(start('light', s.light), { ...h, g0: G.t[0], g1: G.t[1], uClay: clay }, L, 5);
+    yield* poKusech(start('march', s.march), h, G, tiles, cekat);
+    yield;
+    yield* poKusech(start('light', s.light), { ...h, g0: G.t[0], g1: G.t[1], uClay: clay }, L, tiles, cekat);
+    yield;
     const bg = {
       uSeed: seed,
       uCold: c.cold ?? [0.095, 0.135, 0.165],
@@ -239,6 +266,7 @@ export function pec(S = 2) {
     pass(P0.back, bg, D);
     pass(P0.comp, { bgT: D.t[0], c0: L.t[0], c1: L.t[1], uClay: clay }, A);
     if (m < 2 && c.hair !== 0) strokes(P0.hair, { c0: L.t[0], c1: L.t[1], c2: L.t[2], g0: G.t[0], uSeed: seed, uN: 1 }, A, 260000);
+    yield;
     const vz = { uBreath: c.breath ?? [0, 0, 0], uSnow: c.snow ?? 1, KEYC: c.keyc ?? [1, 0.66, 0.38] };
     pass(P0.air, { src: A.t[0], g0: G.t[0], ...bg, ...vz, uPart: m ? 0 : 1 }, B);
     mips(B);
@@ -246,12 +274,14 @@ export function pec(S = 2) {
     if (m == 0) {
       pass(P0.flow, { src: B.t[0], c1: L.t[1], g0: G.t[0], uSeed: seed }, D);
       pass(P0.copy, { src: B.t[0], uK: 1 }, C);
+      yield;
       for (const [n, len, wid, lod, thr] of [
         [3800, 46, 11, 3.2, 0],
         [14000, 24, 5.5, 2.0, 0.01],
         [42000, 13, 2.7, 0.8, 0.022]
       ])
         strokes(P0.stroke, { src: B.t[0], flowT: D.t[0], g0: G.t[0], c1: L.t[1], uL: [len, wid], uLod: lod, uThr: thr, uSeed: seed + len }, C, n);
+      yield;
       pass(P0.kuwa, { src: C.t[0], ref: B.t[0], flowT: D.t[0], c1: L.t[1] }, A);
       pass(P0.air, { src: A.t[0], g0: G.t[0], ...bg, ...vz, uPart: 2 }, B);
       out = B;
@@ -259,8 +289,6 @@ export function pec(S = 2) {
     gl.canvas.width = W;
     gl.canvas.height = H;
     pass(P0.fin, { src: out.t[0], uSeed: seed, uRaw: m ? 1 : 0, uExp: c.exp ?? 1 }, null);
-    gl.finish();
-    return Math.round(performance.now() - T);
   }
   /** Začne překládat shadery obličeje na pozadí. */
   const chystej = (c: Cast) => {
@@ -269,6 +297,6 @@ export function pec(S = 2) {
   };
   /** Jsou shadery přeložené? Bez rozšíření se neví, tak se rovnou kreslí. */
   const hotovo = (c: Cast) => !par || chystej(c).every(g => gl.getProgramParameter(g.p, par.COMPLETION_STATUS_KHR));
-  return { cv, W, H, render, chystej, hotovo, konec: () => gl.getExtension('WEBGL_lose_context')?.loseContext() };
+  return { cv, W, H, render, klidne, chystej, hotovo, konec: () => gl.getExtension('WEBGL_lose_context')?.loseContext() };
 }
 export type Pec = NonNullable<ReturnType<typeof pec>>;

@@ -243,6 +243,7 @@ export interface Auto {
   };
   vyb?: number;
   ves?: City;
+  /** u kterého zátarasu vlak stojí a na které straně */ zs?: { z: string; s: number };
   /** soupravu v téhle podobě už hráč zvenku viděl */ ukaz?: string;
 }
 export const autaTu = (mesto = S.city): Auto[] => ((S.auta || []) as Auto[]).filter(a => a.kde === mesto && !a.trasa && !a.vrak);

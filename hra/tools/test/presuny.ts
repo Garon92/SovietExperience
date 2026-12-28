@@ -331,7 +331,7 @@ for (const bezedny of [false, true])
   }
 
 // ——— 9. slib mrtvému: dodržet jde, poděkovat už nemá kdo a v zápisníku nic nevisí navždy ———
-for (const kdy of ['žije', 'před', 'po'])
+for (const kdy of ['žije', 'jinde', 'před', 'po'])
   for (const druh of ['pomsta', 'domu', 'svetlo']) {
     const { G, zpravy } = nova(),
       c = novyClovek('v', rng(27), 'povolzi');
@@ -349,16 +349,17 @@ for (const kdy of ['žije', 'před', 'po'])
           vUkolech.den(G);
         }
       },
-      kdo = `slib ${druh}, ${kdy === 'žije' ? 'zadavatel žije' : 'smrt ' + kdy + ' splněním'}`;
+      kdo = `slib ${druh}, ${kdy === 'žije' ? 'zadavatel jde s hráčem' : kdy === 'jinde' ? 'zadavatel žije jinde' : 'smrt ' + kdy + ' splněním'}`;
+    if (kdy === 'jinde') S.parta = [];
     if (kdy === 'před') ztrata(G, q, 'boj');
     if (kdy === 'před' && druh !== 'domu') over(ukolOd(c.id), `${kdo}: slib zmizel, i když ho jde dodržet`);
     splnit();
-    if (kdy === 'žije') {
+    if (kdy === 'žije' || kdy === 'jinde') {
       over(ukolOd(c.id)?.hot, `${kdo}: nesplnilo se`);
       S.parta = [];
       over(diky()?.c === c, `${kdo}: nepřijde poděkovat`);
       over(
-        zpravy.some(t => t.includes('Přijdou ti poděkovat')),
+        zpravy.some(t => t.includes(kdy === 'žije' ? 'Díky čekají na kartě Lidé' : 'Přijdou ti poděkovat')),
         `${kdo}: neřeklo se, že přijde`
       );
       over(ukolOd(c.id) && zTextu(J(S))!.ukoly!.length === 1, `${kdo}: po načtení slib zmizel`);

@@ -224,13 +224,23 @@ export const zaplatUsek = (a: string, b: string) => zaplatUseky([[a, b]]);
 export function zaplatUseky(U: [string, string][]) {
   const co = new Map<string, number>();
   for (const [a, b] of U) for (const [i, n] of cenaUseku(a, b).co) co.set(i, (co.get(i) || 0) + n);
+  zaplatRozpis([...co]);
+}
+/** Kolejnice, které rozpis chce samy za sebe, už nenahradí ocel. */
+const kolejiNaOcel = (co: [string, number][]) => Math.max(0, poRuce('kolej') - (co.find(q => q[0] === 'kolej')?.[1] || 0));
+/** Rozpis stavby u trati: věc, kolik jí chce a kolik jí na to je po ruce. */
+export const rozpis = (co: [string, number][]): [string, number, number][] =>
+  co.map(([i, n]) => [i, n, poRuce(i) + (i === 'ocel' ? kolejiNaOcel(co) * 5 : 0)]);
+/** Vezme materiál podle rozpisu: ocel napřed kolejnicemi, které zbývají, pak kusy. */
+export function zaplatRozpis(co: [string, number][]) {
   for (const [i, n] of co) {
     let zb = n;
     if (i === 'ocel') {
-      const k = Math.min(poRuce('kolej'), Math.floor(zb / 5));
+      const vol = kolejiNaOcel(co),
+        k = Math.min(vol, Math.floor(zb / 5));
       zMist('kolej', k);
       zb -= k * 5;
-      if (zb > poRuce('ocel')) {
+      if (zb > poRuce('ocel') && vol > k) {
         zMist('kolej', 1);
         zb = Math.max(0, zb - 5);
       }

@@ -151,6 +151,20 @@ export class Stopy {
     r.autoClear = ac;
     r.shadowMap.autoUpdate = sh;
   }
+  /** Poprvé se kreslí do tmy: otisk mimo mapu, ať první krok ve sněhu hru nezastaví. */
+  zahrej(r: THREE.WebGLRenderer) {
+    const s = this.snow,
+      v = this.veil;
+    // i závoj, co stopy zavane: ale vedle, ať z nich nic neubere
+    v.position.x = 1e4;
+    v.frustumCulled = false;
+    this.snow = 1;
+    this.wait.unshift([-9, -9, 0, 0.1, 0.1, 1]);
+    this.flush(r, 0, 0);
+    v.position.x = 0;
+    v.updateMatrixWorld();
+    this.snow = s;
+  }
   clear(r: THREE.WebGLRenderer) {
     const o = r.getRenderTarget();
     r.setRenderTarget(this.rt);

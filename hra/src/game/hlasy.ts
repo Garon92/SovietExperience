@@ -15,6 +15,7 @@ import { RECM } from '../data/kraft';
 import type { Maly } from '../data/hlasy-male';
 import { STANICE, xKraje } from '../data/radio';
 import { kmM } from './doprava';
+import { domov } from './svet';
 import { dnyTam } from './kudytam';
 import { silaTed, skore, slovo, slovoM, zacatek } from './sila';
 import type { Slovo } from './sila';
@@ -142,7 +143,8 @@ export function zdroje(noc = tma(), bour = storm()): Zdroj[] {
   // anténa doma poslouchá pořád, i když je hráč pryč
   for (const c of Object.values(S.cities)) {
     const a = c.stations?.vysilacka || 0;
-    const d = c.base?.b >= 0 ? dal : 0;
+    // přístroj z cest stojí jen před hlavním domovem, osady slyší tak daleko, jak dosáhne jejich vlastní anténa
+    const d = c.id === domov() ? dal : 0;
     if (a || d) o.push({ m: c.id, r: (DOSAH + a * 430 + H.dosah + d) * n, k: 'doma' });
   }
   for (const m of kdeSviti()) if (m !== S.city) o.push({ m, r: 420 * (1 + noc * 0.3), k: 'mesto' });

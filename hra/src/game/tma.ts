@@ -84,7 +84,7 @@ export function odolnost(id: string, k = okraj(id)): { p: number; z: [string, nu
         [SEFOVE[k]?.cs || 'tma', -Math.max(0, (silaM(HLAVNI[k] || '') || 4) - 2) * 5],
         ['pán je až z vedlejšího kraje', MESTO[id]?.kraj !== k ? 12 : 0],
         ['daleko od domova', -Math.min(18, Math.round(kmDomu(id) / 90))],
-        ['lampy navíc', Math.min(3, t.la[id] || 0) * 18],
+        ['lampy navíc', Math.min(LAMP, t.la[id] || 0) * 18],
         ['opravená trať', trat(id) ? 14 : 0],
         ['vojáci v kasárnách', D.includes('kasarna') ? 16 : 0],
         ['domobrana', um('velMesto') ? 14 : 0],
@@ -205,28 +205,37 @@ export const lampyDo = (m: string): [string, number][] => [
   ['zarovka', 3 + (MESTO[m]?.pop || 1)],
   ['kabel', 1 + Math.floor((MESTO[m]?.pop || 1) / 2)]
 ];
+/** Víc než tři zásilky lamp už město neposílí. */
+const LAMP = 3;
 /** Volby, jak ohrožené město podržet. Dvě jsou jisté, třetí je dobrodružství a čtvrtá nic nestojí. */
 export function posily(G: Hra): Vol[] {
   const h = T().hr;
   if (!h) return [];
   const m = h.m,
     tam = obecM(S.city) === m,
-    /** tuhle noc už je o město postaráno, druhá hlídka by nic nezlepšila */ jiste = drziDo(m) >= h.n;
+    /** tuhle noc už je o město postaráno, druhá hlídka by nic nezlepšila */ jiste = drziDo(m) >= h.n,
+    /** víc lamp už se nevejde: další zásilka jen podrží, co svítí */ plno = (T().la[m] || 0) >= LAMP;
   return [
-    {
-      cs: 'Poslat žárovky a kabel',
-      ic: 'bulb',
-      p: 100,
-      da: lampyDo(m),
-      vp: jiste ? 'napořád' : 'vydrží',
-      ok: {
-        t: 'O dvě ulice víc světla. A napořád.',
-        fce: () => {
-          T().la[m] = (T().la[m] || 0) + 1;
-          drzi(m, h.n + 9);
-        }
-      }
-    },
+    // lampy, které by nic nezlepšily ani neprodloužily, si město nevezme
+    ...(plno && drziDo(m) >= h.n + 9
+      ? []
+      : [
+          {
+            cs: 'Poslat žárovky a kabel',
+            ic: 'bulb',
+            p: 100,
+            da: lampyDo(m),
+            dar: 1,
+            vp: jiste && !plno ? 'napořád' : 'vydrží',
+            ok: {
+              t: plno ? 'Nové žárovky místo spálených. Zase to chvíli vydrží.' : 'O dvě ulice víc světla. A napořád.',
+              fce: () => {
+                T().la[m] = Math.min(LAMP, (T().la[m] || 0) + 1);
+                drzi(m, h.n + 9);
+              }
+            }
+          }
+        ]),
     ...(jiste
       ? []
       : [
@@ -247,10 +256,7 @@ export function posily(G: Hra): Vol[] {
           p: 100,
           // i z vesnice, zastávky nebo z vlaku je to kus cesty
           vp: Math.round(IX[obecM(S.city)] !== undefined ? kmI(IX[obecM(S.city)], IX[m]) : kmM(S.city, m)) + ' km',
-          ok: {
-            t: 'Do té doby musíš stát u vypínače.',
-            fce: () => void setTimeout(() => G.mode === 'volno' && !G.ui.cur && G.ui.map('zeme', m), 500)
-          }
+          ok: { t: 'Do té doby musíš stát u vypínače.', po: () => G.ui.map('zeme', m) }
         },
     { cs: 'Nechat to na nich', ic: 'end', p: 100, vp: slovoT(jiste ? 100 : odolnost(m, h.k).p), ok: { t: 'Sedí tam u lamp a čekají.' } }
   ] as Vol[];
@@ -260,10 +266,24 @@ const kdyCs = (n: number) => {
   return za <= 0 ? 'dnes v noci' : za === 1 ? 'zítra v noci' : `za ${za} noci`;
 };
 /** Situace, kterou se hráč dozví, že na některé město sahá tma. Dá se otevřít i z mapy. */
-export function varovani(G: Hra) {
-  const h = T().hr!;
+export function varovani(G: Hra): { s: any; k: {} } {
+  const h = T().hr!,
+    /** co o městě platilo, když se zpráva psala */ stav = () => (S.tma?.hr?.m === h.m ? [S.tma.hr.n, drziDo(h.m), S.tma.la[h.m] || 0].join() : ''),
+    psano = stav();
   const t = drziDo(h.m) >= h.n ? '„Lampy hlídáme. Tuhle noc vydrží.“' : '„Krajní lampy cukají a nikdo k nim nechce jít.“';
-  return { s: { id: 'tma', kde: ['mesto'], ic: 'bulb', t: `${MESTO[h.m].cs}: ${t}`, o: posily(G) } as any, k: {} };
+  return {
+    s: {
+      id: 'tma',
+      kde: ['mesto'],
+      ic: 'bulb',
+      t: `${MESTO[h.m].cs}: ${t}`,
+      o: posily(G),
+      // než ji hráč otevře, mohl se o město postarat v okně Moc: pak platí nová nabídka, ne stará
+      plati: () => stav() === psano,
+      znovu: () => (stav() ? varovani(G) : null)
+    } as any,
+    k: {}
+  };
 }
 
 // ——— vracení světla ———
@@ -283,10 +303,11 @@ function opravar(m: string) {
   audio.sfx('repair', { vol: 0.6 });
 }
 /** Zhaslé město: poslat opraváře, dojet, nebo počkat. Otevře se ráno poté, nebo z mapy. */
-export function zhasleOkno(G: Hra, m: string) {
+export function zhasleOkno(G: Hra, m: string): { s: any; k: {} } {
   const x = T().m[m],
     kam = kamOdesli(m),
-    za = Math.max(1, x.zp - nocT());
+    za = Math.max(1, x.zp - nocT()),
+    op = x.op;
   return {
     s: {
       id: 'tma',
@@ -298,7 +319,8 @@ export function zhasleOkno(G: Hra, m: string) {
           ? ': tma. Opravář už je na cestě.'
           : `: tma. Lidé přečkávají jinde: ${[kam && MESTO[kam].cs, x.u && 'u tebe doma'].filter(Boolean).join(' a ') || 've sklepích'}.`),
       o: [
-        ...(x.op
+        // kdo by dorazil, až když už se svítí, toho nemá smysl posílat
+        ...(x.op || denOpravy(m) > za
           ? []
           : [
               {
@@ -306,25 +328,18 @@ export function zhasleOkno(G: Hra, m: string) {
                 ic: 'wrench',
                 p: 100,
                 da: cenaOpravy(m),
+                dar: 1,
                 vp: 'za ' + mn(denOpravy(m), 'den', 'dny', 'dní'),
                 ok: { t: 'Vyrazil s taškou přes rameno.', fce: () => opravar(m) }
               }
             ]),
         ...(obecM(S.city) === m
           ? []
-          : [
-              {
-                cs: 'Dojet tam a nahodit to',
-                ic: 'map',
-                p: 100,
-                ok: {
-                  t: 'Stačí nová pojistka v trafostanici.',
-                  fce: () => void setTimeout(() => G.mode === 'volno' && !G.ui.cur && G.ui.map('zeme', m), 500)
-                }
-              }
-            ]),
+          : [{ cs: 'Dojet tam a nahodit to', ic: 'map', p: 100, ok: { t: 'Stačí nová pojistka v trafostanici.', po: () => G.ui.map('zeme', m) } }]),
         { cs: 'Počkat', ic: 'end', p: 100, vp: 'samo za ' + mn(za, 'den', 'dny', 'dní'), ok: { t: 'Jednou se někdo odváží.' } }
-      ]
+      ],
+      plati: () => S.tma?.m[m] === x && x.op === op,
+      znovu: () => (S.tma?.m[m] ? zhasleOkno(G, m) : null)
     } as any,
     k: {}
   };
@@ -427,6 +442,8 @@ export function zhasniMesto(m: string, k: string, n = nocT()) {
   zapis('moon', `${MESTO[m].cs}: tma`);
   svetloSeZmenilo();
 }
+/** Hráč se právě pere u vypínače: jak to s městem dopadne, se pozná až po boji. */
+export const uVypinace = { ted: () => false };
 /** Je zrovna teď noc, kdy to přijde? */
 export const jeCas = () => {
   const h = S.tma?.hr;
@@ -447,7 +464,8 @@ export const zprava = (v: Vysl) => {
 /** Jednou denně, i na cestě: co se vrátilo, co zhaslo, když se hráč nedíval, a na koho si tma myslí teď. */
 export function denTmy(N: string[]) {
   const n = nocT();
-  if (jeCas()) {
+  // kdo se o město zrovna pere, ten rozhodne sám
+  if (jeCas() && !uVypinace.ted()) {
     const v = rozhodni();
     if (v) N.push(zprava(v));
   }

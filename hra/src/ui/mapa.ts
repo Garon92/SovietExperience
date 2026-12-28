@@ -7,6 +7,7 @@ import { coSTmou, ohrozene, slovoT, zhaslo } from '../game/tma';
 import { cetaLidi, chybiNa, jizdniRad, naTrat } from '../game/koleje';
 import { domov, domovMesto } from '../game/svet';
 import { mn } from '../core/rod';
+import { svezou } from '../game/ukoly';
 import type { Ui } from './ui';
 import type { WorldMap } from '../map/worldmap';
 import { createWorldMap, project } from '../map/worldmap';
@@ -745,6 +746,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       }),
       c = P[Math.max(0, V.indexOf(vybral && V.includes(auto) ? auto : tam(id).auto))],
       dop = D.dopad(c),
+      sv = svezou(id, c.auto),
       st = D.STAVC[D.stavCest(zde, id)],
       malo = c.pal ? c.pal[2] < c.pal[1] : false,
       dv = nalezeny(S.cities[id]),
@@ -809,6 +811,18 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           ...(c.zamc ? [['zamčené zůstane', c.zamc] as [string, number]] : []),
           ...(dop.hlad ? [['hlad tě stojí', dop.hlad + ' zdraví'] as [string, string]] : [])
         ])}>${ic('food')}<span>jídlo</span><b>${c.mam}/${c.jidlo}</b></div>
+        ${
+          sv.jede.length + sv.ceka.length
+            ? `<div class="${sv.ceka.length ? 'z' : ''}" ${T(
+                'Slíbený odvoz',
+                sv.ceka.length ? 'Všichni se nevejdou. Kdo zbude, počká na větší auto.' : 'Koho slíbíš dovézt, ten jede s tebou. Jídlo má svoje.',
+                [
+                  ...sv.jede.map(q => [S.lide[q]?.name || '', 'jede'] as [string, string]),
+                  ...sv.ceka.map(q => [S.lide[q]?.name || '', 'počká', -1] as [string, string, number])
+                ]
+              )}>${ic('people')}<span>slíbený odvoz</span><b>${sv.jede.length}${sv.ceka.length ? '/' + (sv.jede.length + sv.ceka.length) : ''}</b></div>`
+            : ''
+        }
         ${
           c.jizdne != null
             ? `<div ${T('Jízdenka', 'Platí pro celou partu. Kolo, sáně a drezínu vezme zavazadlový vůz.')}>${ic('coin')}<span>jízdenka</span><b>${c.jizdne ? cz(c.jizdne) + ' ₽' : 'zadarmo'}</b></div>`

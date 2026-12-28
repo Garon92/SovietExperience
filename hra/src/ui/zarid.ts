@@ -323,7 +323,6 @@ export class Zarid {
       s.innerHTML =
         `<button class="sk kom on" data-s="b" ${T('Zpátky k nábytku', '')}>${nahled}<b>Zbraň na zeď</b><span>${ic('gauc')}nábytek</span></button>` +
         zbrane
-          .slice(0, 40)
           .map(
             (w, i) =>
               `<button class="sk zbn ${this.v?.zbr === w ? 'on' : ''}" data-s="g:${i}" ${T(it(w).cs, S.store.includes(w) ? 'Ze skladu.' : 'Z batohu.')}>${imK(w)}<b>${it(w).cs}</b><span><u class="${G.count('prkna') ? '' : 'no'}">${im('prkna')}1</u></span></button>`

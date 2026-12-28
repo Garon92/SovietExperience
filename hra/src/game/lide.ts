@@ -275,6 +275,11 @@ export const uHrace = (id: string): Crew | undefined =>
   Object.values(S.cities)
     .flatMap(m => m.crew || [])
     .find(q => q.id === id);
+/** Ve kterém městě bydlí ten, kdo patří k hráči a není po ruce; '' = je tu. */
+export const kdeBydli = (id: string) => {
+  const c = S.parta.some(q => q.id === id) ? undefined : Object.values(S.cities).find(m => m.crew?.some(q => q.id === id));
+  return c && c.id !== S.city ? misto(c.id)?.cs || '' : '';
+};
 /** Dostal lék, který potřeboval: horečka je pryč a s ní i prosba o něj a tajemství, že je nemocný. */
 export function vylec(c: Clovek) {
   c.nem = undefined;

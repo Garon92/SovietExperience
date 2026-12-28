@@ -62,6 +62,7 @@ import {
   naTrat,
   zaplatUseky,
   naPraci,
+  PoKoleji,
   zMist,
   Pomoc,
   SPOJ,
@@ -80,7 +81,9 @@ import {
 import { volniTu } from './parta';
 import { zapis } from './denik';
 import type { Hra } from './base';
-import { cestujici, jeZast, naUseku, opravenaZ, stavi } from './zastavky';
+import { cestujici, jeZast, naUseku, opravenaZ, stavi, zatarZ } from './zastavky';
+import { zastM } from '../data/zastavky';
+import type { ZatarS } from '../core/state';
 
 // ——— vzdálenosti ———
 const RAD = Math.PI / 180;
@@ -290,10 +293,32 @@ export interface Cesta {
   /** přepadnout ho může někdo jen v noci */ noc?: 1;
   /** kolik minut se cestou ušetřilo zkratkou */ zk?: number;
 }
+/** Vlak dojel k zátarasu: pamatuje si, ze které strany, ať ho dalším kliknutím neprojede. */
+export function prijelK(a: Auto, pres?: string[]) {
+  const kam = pres?.at(-1),
+    q = kam ? zatarZ(kam) : undefined;
+  delete a.zs;
+  if (q && pres!.length > 1) a.zs = { z: q.z + q.od, s: stranaZ(pres!.at(-2)!, q) };
+}
+const stranaZ = (m: string, q: { k: string; z: string }) => (podilU(m, q.k) < zastM(q.z)!.p! ? 0 : 1);
+/** Míří cesta odsud přes zátaras, u kterého vlak stojí? Vrátí objížďku z té strany, odkud přijel, když nějaká je. */
+function zaZatar(a: Auto, od: string, L: string[]): { t: PoKoleji | null; z: ZatarS } | null {
+  const q = zatarZ(od);
+  if (!q || !L[1] || a.zs?.z !== q.z + q.od || stranaZ(L[1], q) === a.zs.s) return null;
+  if (q.t === 'zavej' && maFrezu(a)) return null;
+  const konec = q.k.split('|')[a.zs.s],
+    kus = usek(od, konec),
+    t = kus ? poKolejich(konec, L.at(-1)!) : null;
+  return { t: t && kus ? { km: Math.round(t.km + kus[2]), roz: t.roz, L: [od, ...t.L] } : null, z: q };
+}
 /** Co v cíli zaplatí cestující: ti, co ve vlaku jedou už od dřívějška, jinak ti, co teď nastoupí. Karta i jízda se ptají tady. */
 export function zaCestujici(c: Cesta): [number, number] | undefined {
-  const d = c.auto?.dal;
-  return d?.kam === c.kam && d.cest ? d.cest : c.cest?.rub ? [c.cest.n, c.cest.rub] : undefined;
+  const d = c.auto?.dal,
+    q = d?.kam === c.kam && d.cest;
+  if (!q) return c.cest?.rub ? [c.cest.n, c.cest.rub] : undefined;
+  // kdo ve vlaku zůstal, ale jeho vůz už ne, ten vystoupil
+  const n = Math.min(q[0], c.cest?.mist ?? 0);
+  return n > 0 ? [n, Math.round((q[1] * n) / q[0])] : undefined;
 }
 export interface OpravaC {
   U: [string, string][];
@@ -459,8 +484,12 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
         rych.push(['fréza', 'projede závějí']);
       }
     }
+    // u zátarasu se dá zastavit a vrátit se, ale dál se odtud jede, až bude pryč
+    const zed = auto && t ? zaZatar(auto, od, t.L) : null;
+    if (zed) t = zed.t;
     const c = t ? null : poKolejich(od, kam, false);
-    if (t) {
+    if (zed && !t) ne = `Trať je ${zed.z.t === 'zavej' ? 'zapadlá' : 'přehrazená'}: ${misto(od)?.cs}`;
+    else if (t) {
       ((km = t.km), (pres = t.L), (roz = t.roz));
       if (jeSpoj(auto) && (!stavi(od) || !stavi(kam))) ne = 'Osobní vlak tu nestaví';
       if (roz) {
@@ -642,9 +671,11 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   };
 }
 const BEZ_SNEHU = 'Bez sněhu nejedou, počkej na zimu';
+/** Pod kolik procent už vůz sám nejede. */
+export const NEJEDE = 8;
 /** Proč vůz sám nikam nejede, ať je to přes ulici nebo přes půl Svazu. */
 const vozNe = (a: Auto): string | undefined =>
-  a.st < 8 ? 'Auto nejede, oprav ho' : naplneno(a.nak) > kapacita(a) + 0.01 ? lehkeLetadlo(a) || 'Přeloženo' : undefined;
+  a.st < NEJEDE ? 'Auto nejede, oprav ho' : naplneno(a.nak) > kapacita(a) + 0.01 ? lehkeLetadlo(a) || 'Přeloženo' : undefined;
 /** Totéž do jiné čtvrti téhož města: i tam sáně potřebují sníh. */
 export function pocastiNe(a: Auto, od: string, kam: string): string {
   const st = naSkluz(a.t) ? stavCest(od, kam) : '';

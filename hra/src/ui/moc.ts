@@ -670,8 +670,7 @@ function nahodPop(ui: Ui, p: { x: number; z: number }) {
     if (cele === false || G.mode !== 'volno') return;
     if (!M.mamNa(C)) return ui.toast('Materiál mezitím došel', 'x', -1);
     M.vezmi(C);
-    G.pass(30);
-    void vratScena(G);
+    void vratScena(G, 30);
   });
 }
 /** Okénko u trafostanice: oprava, nebo hlavní vypínač. */

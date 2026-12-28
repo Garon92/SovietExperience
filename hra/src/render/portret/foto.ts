@@ -7,8 +7,8 @@ let P: Pec | null | undefined,
   klid: any = 0;
 const cache = new Map<string, string>(),
   nap = (ms: number) => new Promise(r => setTimeout(r, ms));
-/** Vyvolá fotku. null = mezitím přišla novější, nebo prohlížeč neumí WebGL2. */
-export async function vyfot(t: Podoba, w = 240, h = 300): Promise<string | null> {
+/** Vyvolá fotku. null = mezitím přišla novější, nebo prohlížeč neumí WebGL2. `klidne`: hra vedle běží, fotka se vyvolává po kouscích. */
+export async function vyfot(t: Podoba, w = 240, h = 300, klidne = false): Promise<string | null> {
   const k = JSON.stringify(t) + w,
     c = cache.get(k),
     me = ++cislo;
@@ -24,8 +24,10 @@ export async function vyfot(t: Podoba, w = 240, h = 300): Promise<string | null>
   }
   await nap(0);
   if (me !== cislo || !P) return null;
-  const ms = P.render(cast, 7),
-    o = document.createElement('canvas');
+  const ms = klidne ? 0 : P.render(cast, 7);
+  if (klidne && !(await P.klidne(cast, 7, () => me === cislo && !!P))) return null;
+  if (!P) return null;
+  const o = document.createElement('canvas');
   o.width = w;
   o.height = h;
   const x = o.getContext('2d')!;
