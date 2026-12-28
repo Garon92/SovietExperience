@@ -331,7 +331,7 @@ export function vysli(G: Hra, id: Rec, kde: Odkud, kz = ''): Vysledek {
       od: ozvou(id, kolik),
       t: {
         lide: `Do tří dnů dorazí až ${mn(Math.min(9, Math.max(1, proKolik(c).n)), 'člověk', 'lidé', 'lidí')}.`,
-        ceny: 'Kupci zapřahají. Od rána jsou u tebe před domem.',
+        ceny: 'Kupci zapřahají. Líp platí už teď, od rána stojí před domem.',
         hudba: `${KRAJ[kz]?.cs || 'Moskva'} si tě pamatuje. A doma se lidé míň bojí.`,
         tma: 'Tři noci budou lidé sedět u lamp.',
         ruce: 'Někdo si balí nářadí. Do dvou dnů zaklepe.'

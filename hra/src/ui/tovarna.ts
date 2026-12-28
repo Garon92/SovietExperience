@@ -362,6 +362,8 @@ export function halaOkno(ui: Ui, k: string) {
     else if (h && q('r')) {
       const [a, i] = q('r')!.split(':'),
         r0 = G.yard.halaRec(h);
+      // klik na to, co se už dělá, rozdělanou dávku nezahodí
+      if (h.k === a && h.rec === +i && r0) return;
       if (h.p > 0 && r0?.out) for (const [z, n] of r0.in) add(S.store, mk(z, n));
       h.k = a;
       h.rec = +i;

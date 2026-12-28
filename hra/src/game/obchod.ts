@@ -54,6 +54,7 @@ import { cvic } from './vyvoj';
 import { zapis } from './denik';
 import { povest, FRAKCE_CS } from './rezie';
 import { povestM } from './lide';
+import { objev } from './cestuj';
 import { cenaK, pultVsem, slevaPult, rodak } from './pravidla';
 import { pojmenovana, ziskana, MISTNI } from './nalezy';
 import { odjinud } from './dalsikraj';
@@ -389,6 +390,8 @@ export function slejProdej(a: Prodano, b: Prodano) {
   a.kr = (a.kr || 0) + (b.kr || 0);
   a.uc = (a.uc || 0) + (b.uc || 0);
 }
+/** Drží hráč prodej, který si ještě může rozmyslet? Dokud ano, nic se za něj nepřizná napořád. */
+export const visi = { jde: (): boolean => false };
 /** Zapamatuje si před prodejem, co musí platit, aby šel vzít zpátky. */
 export const predProdejem = (p: Prodano) => {
   p.nak = nakup[it(p.s).zb || ''] || 0;
@@ -731,7 +734,10 @@ export function vezmiZak(G: Hra, z: Zak, kam: Kam): string {
   if (veze(z)) add(nakladK(kam), kusy(z.i, z.n));
   cityS().zak = nabidky().filter(q => q.id !== z.id);
   mojeZak().push(z);
+  // kam se to má dovézt, to ti řeknou: na mapě to najdeš
+  const nove = objev(z.kam);
   zapis('papir', 'Zakázka: ' + zakJm(z));
+  if (nove) G.ui.toast?.(`Na mapě přibylo: ${nove.cs}`, 'map');
   G.ui.hud();
   return '';
 }
@@ -740,6 +746,8 @@ export const zakJm = (z: Zak) => `${z.n}× ${ITEMS[z.i].cs.toLowerCase()} → ${
 export const poRuce = (i: string) => kamy().reduce((a, k) => a + volne(nakladK(k), i), 0);
 /** Kolik z toho jde odevzdat: co má hráč zamčené, to z ruky nedá. */
 export const naZak = (i: string) => zRuky(kamy().map(nakladK), i);
+/** Kolik z toho leží po ruce zamčené: do hotového se to nepočítá, ale má to být vidět. */
+export const zamcZak = (i: string) => kamy().reduce((a, k) => a + nakladK(k).reduce((q, s) => q + (s.i === i && jeZam(s) ? s.n : 0), 0), 0);
 export function predejZak(G: Hra, z: Zak): boolean {
   if (z.kam !== obecM(S.city) || naZak(z.i) < z.n || cekaZak(z)) return false;
   let n = z.n;
@@ -797,12 +805,16 @@ export function pujc(v: number) {
 export function splat(d: { kolik: number }): boolean {
   if (S.rub < d.kolik) return false;
   S.rub -= d.kolik;
+  vyrovnano(d);
+  return true;
+}
+/** Dluh je celý zaplacený, ať na trhu, nebo do ruky vymahačům. Peníze už jsou pryč. */
+export function vyrovnano(d: { kolik: number }) {
   S.dluhy = S.dluhy!.filter(x => x !== d);
   // kdo vrátí dřív než za tři dny, nic tím nedokázal
   // a doplacená pokuta není půjčka: za tu se nechválí. U starého dluhu bez data se neví, tak taky ne
   const q = d as { kdo?: string; den?: number; pok?: 1 };
   if (q.kdo === 'koop' && !q.pok && q.den != null && dayN() - q.den >= 3) povest('f:koop', 2);
-  return true;
 }
 export const VERITEL: Record<string, string> = { koop: 'Kooperativa', vor: 'Vorové', trh: 'Tržiště', lichvar: 'Lichvář', zachrance: 'Zachránce' };
 

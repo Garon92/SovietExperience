@@ -2,7 +2,7 @@
 import type { Hra } from './base';
 import { S, dayN, stat } from '../core/state';
 import { R } from '../core/rng';
-import { VERITEL } from './obchod';
+import { VERITEL, vyrovnano } from './obchod';
 type Dluh = NonNullable<typeof S.dluhy>[number];
 /** Úrok po splatnosti: za každý den zvlášť, ať se jede najednou, nebo po kouskách. Který den už je započítaný, drží dluh sám. */
 export function rustDluhu() {
@@ -20,7 +20,8 @@ function okno(d: Dluh): { s: any; k: any } | null {
   if (!dluzim(d)) return null;
   const kolik = Math.ceil(d.kolik),
     n = d.kdo === 'vor' ? 4 : 3;
-  const pryc = () => void (S.dluhy = S.dluhy!.filter(x => x !== d));
+  // peníze už si vzali: dluh se zavře stejně, jako by se zaplatil na trhu
+  const pryc = () => vyrovnano(d);
   return {
     s: {
       id: 'vymahaci',
@@ -32,12 +33,12 @@ function okno(d: Dluh): { s: any; k: any } | null {
       o: [
         { cs: 'Zaplatit', ic: 'coin', p: 100, rub: kolik, ok: { t: 'Přepočítali to dvakrát. Sedí.', fce: pryc } },
         {
-          cs: 'Slíbit zítřek',
+          cs: 'Slíbit pozítří',
           ic: 'conv',
           p: 38,
           m: 'talk',
-          ok: { t: 'Zítra. Ale vážně zítra.', fce: () => void (d.do = dayN() + 2) },
-          no: { t: 'Zítřek nás nezajímá.', boj: ['maroder', n] }
+          ok: { t: 'Pozítří. Ale vážně pozítří.', fce: () => void (d.do = dayN() + 2) },
+          no: { t: 'Pozítří nás nezajímá.', boj: ['maroder', n] }
         },
         {
           cs: 'Půlku hned',

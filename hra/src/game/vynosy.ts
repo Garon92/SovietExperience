@@ -40,6 +40,8 @@ export const VYNOS: Partial<Record<BK, Vynos>> = {
     ob: [3, 'penicilin', 1],
     f: (G, c) => {
       for (const q of c.crew) {
+        // k tomu, kdo je pryč nebo v zajetí, se sestra nedostane
+        if (q.vyp) continue;
         if (lezi(q)) q.zran! -= 720;
         else if (q.hp) pridejZdravi(G, q, zivoty(q) * 0.5);
       }

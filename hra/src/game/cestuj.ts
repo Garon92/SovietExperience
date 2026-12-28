@@ -13,6 +13,7 @@ import { zacniStat } from './stojan';
 import { poKoleji } from '../data/auta';
 import { Auto, denSvazu, zapisCeny, svaz, smena } from './obchod';
 import { denTras } from './trasy';
+import { denVztahu } from './vztahy';
 import { denDluhu } from './vymahaci';
 import { prosle } from './ucinky';
 import { denDoma, denDomova } from './domov';
@@ -115,6 +116,7 @@ export function dnyPryc(G: Hra, d0: number, /** čím hráč jede: to v mrazu ne
     denMoci(G, V);
     denNoci(G, V, true);
     denPraci(G, V);
+    denVztahu(G);
     denVyprav(G, V);
     denHlasu(V);
     zamrzne(V, jede || null);
@@ -275,6 +277,21 @@ export function dorazil(
 /** Kolik minut nebyl hráč v místě, kam právě dorazil. */
 let dlouho = 0;
 /** Co se ozve, když už hráč stojí v cíli: okna doma, hlas ze tmy, brána, noviny. */
+/** Co u města čeká jako první. Dokud si hráč nevybere, pamatuje si to město i po zavření hry. */
+function uvitej(G: Hra, v: NonNullable<ReturnType<typeof prijezd>>, a: { id?: string } | null) {
+  const n = G.c;
+  n.uv = a?.id || '';
+  G.spust({ ...v, probehla: () => (delete n.uv, v.probehla?.()) }, 'cesta', 1500);
+}
+/** Hra zavřená u brány: závora, stůl i loď tam po načtení pořád jsou. */
+export function dovitej(G: Hra) {
+  const n = S.cities[S.city];
+  if (n?.uv === undefined) return;
+  const a = (S.auta || []).find(q => q.id === n.uv && q.kde === S.city) || null,
+    v = prijezd(G, a as any, false);
+  if (v) uvitej(G, v, a);
+  else delete n.uv;
+}
 function poPrijezdu(G: Hra, c: { auto: any }, nov: boolean, N: string[]) {
   const n = G.c,
     vidiDomov = dlouho > 360 && navrat(G as any);
@@ -285,9 +302,10 @@ function poPrijezdu(G: Hra, c: { auto: any }, nov: boolean, N: string[]) {
     return;
   }
   if (S.hl?.vzk?.length) N.unshift(...S.hl.vzk.splice(0));
+  delete n.uv;
   const uvod = prijezd(G, c.auto || null, nov);
   const byt = uvod ? null : nabidka(G);
-  if (uvod) G.spust(uvod, 'cesta', 1500);
+  if (uvod) uvitej(G, uvod, c.auto);
   else if (byt) G.spust(byt, 'mesto', 5200);
   if (N.length) {
     n.news = N;

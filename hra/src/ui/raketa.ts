@@ -103,7 +103,7 @@ export function raketaOkno(ui: Ui) {
       'Start',
       !ma ? 'Rampa ještě nemá všechno.' : venku ? `Nahoru letí ${d.cs.toLowerCase()} družice.` : 'Vyjdi ven, ať to vidíš.',
       [
-        [d.k[0], bonus(d, 1).split(' ' + d.k[0])[0], 1],
+        ...((K.druhu(d.id) < MAX_DRUZ ? [[d.k[0], bonus(d, 1).split(' ' + d.k[0])[0], 1]] : []) as [string, string, number][]),
         ['hvězdné mapy', '+' + MAPY, 1]
       ]
     )}>${ic('raketa')}Start</button></div></div>`;

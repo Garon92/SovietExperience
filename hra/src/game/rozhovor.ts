@@ -130,7 +130,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
   const n = u.npc!,
     c = n.c!,
     o: Moz[] = [];
-  if (!c) return [];
+  if (!c || c.mrtvy) return [];
   if (sub === 'dat') {
     // třetí dárek zavře nabídku, i když je zrovna otevřená
     if ((n.hot.dar || 0) > 2) return [{ id: 'nic', cs: 'Dneska už si nic nevezme', ic: 'x', off: 'zkus to zítra' }];

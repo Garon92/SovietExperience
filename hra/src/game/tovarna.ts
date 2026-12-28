@@ -116,7 +116,7 @@ export function vyndejModul(G: Game, m: Mach, n: number): boolean {
   const i = m.mo?.[n];
   if (!i) return false;
   m.mo!.splice(n, 1);
-  if (!m.mo!.length) ((m.mo = undefined), (m.vb = undefined));
+  if (!m.mo!.length) ((m.mo = undefined), (m.vb = m.vbp = undefined));
   add(S.store, mk(i, 1));
   audio.sfx('click');
   G.yard.index();

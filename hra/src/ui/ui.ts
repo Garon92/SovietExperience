@@ -1973,7 +1973,7 @@ export class Ui extends Panels implements UI {
       if (t.closest('[data-l=sem]')) {
         this.close();
         G.save();
-        return this.bag(undefined, { id: b.id, cs: b.cs });
+        return this.bag(undefined, { id: b.id, cs: b.cs, zem: b.id.startsWith('pytel|'), b });
       }
       if (t.closest('[data-l=all]')) {
         for (const s of [...L]) grab(s);

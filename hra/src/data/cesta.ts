@@ -24,7 +24,8 @@ export const NA_CESTE: Sit[] = [
     [
       V('Vypít ho', 'tea', 100, { t: 'Hořký. Nejlepší na světě.', warm: 25, water: 10 }),
       V('Přidat jí cukr do zásoby', 'gift', 100, { t: 'Do konce cesty měl každý sladký.', warm: 25, nrg: 15, pov: { k: 5 }, xp: 20 }, undefined, {
-        da: [['cukr', 1]]
+        da: [['cukr', 1]],
+        dar: 1
       })
     ],
     { ...KOLEJ, kdy: kupe, w: 1.2, nap: -1 }

@@ -6,7 +6,7 @@ import type { Sit, Kde } from '../data/situace';
 import { S, clamp, temp } from '../core/state';
 import { el, ic, im, itm, por, pct } from './kit';
 import { audio } from '../audio/audio';
-import { Kdo, smi, sanceV, text, ucin, zaplat, povCs, naSvych, doKdy } from '../game/rezie';
+import { Kdo, dilJidla, smi, sanceV, text, ucin, zaplat, povCs, naSvych, doKdy } from '../game/rezie';
 import { hod } from '../core/stesti';
 import { cvic } from '../game/vyvoj';
 import { T, rozpis } from './rozhovor';
@@ -69,9 +69,11 @@ const stoji = (o: Vol, i?: string) =>
         .join(', ')
     : o.jid
       ? `Dáš nejlevnější jídlo: ${it(i!).cs.toLowerCase()}${o.jid > 1 ? ' ' + o.jid + '×' : ''}`
-      : o.strel
-        ? `${it(i!).cs}, padnou ${mn(o.strel, 'náboj', 'náboje', 'nábojů')}`
-        : '';
+      : o.jidD
+        ? `Dáš ${mn(dilJidla(o), 'kus', 'kusy', 'kusů')} jídla ze skladu, od nejlevnějšího. Zamčené ti zůstane.`
+        : o.strel
+          ? `${it(i!).cs}, padnou ${mn(o.strel, 'náboj', 'náboje', 'nábojů')}`
+          : '';
 /** Situace do okna. Navíc smí mít vlastní obrázek místo ikony a řádek s čísly mezi větou a volbami. */
 export type Vjev = Pick<Sit, 't' | 'ic' | 'o' | 'plati'> & { obr?: string; pas?: string };
 /** Ukáže situaci v daném hostiteli a počká, až ji hráč dohraje. Vrací boj, když z ní vznikl. */
@@ -91,7 +93,7 @@ export function prihoda(ui: Ui, host: HTMLElement, v: { s: Vjev; k: Kdo; probehl
         `<div class="w pl pri"><div class="hl">${obr}<div class="sp pp"><div>${tx(s.t)}</div></div></div>${s.pas ? `<div class="pas3">${s.pas}</div>` : ''}<div class="op">${V.map(
           ({ o, i, m, s: q }, j) => {
             const cs = tx(o.cs);
-            return `<button class="o" data-v="${i}" ${m.ok ? '' : 'data-off="1" style="opacity:.42"'} ${m.ok ? (q.p < 100 ? rozpis(cs, q.p, q.z, stoji(o, m.im) || 'Co se stane, uvidíš až potom.') : T(cs, [m.dik ? 'Můžeš díky: ' + m.dik : '', stoji(o, m.im)].filter(Boolean).join('. '))) : T(cs, 'Teď to nejde.', [['proč', m.proc || '']])}><span class="num">${j + 1}</span>${m.im ? `<span class="it s">${im(m.im)}</span>` : ic(o.ic)}<span class="tx">${cs}${m.ok ? '' : `<small>${m.proc}</small>`}</span>${m.ok && m.dik ? `<span class="dik">${ic('star')}${m.dik}</span>` : ''}${o.rub ? `<span class="rb">${o.rub} ₽</span>` : ''}${o.vp ? `<span class="rb">${o.vp}</span>` : ''}${m.ok && q.p < 100 ? pct(q.p) : ''}</button>`;
+            return `<button class="o" data-v="${i}" ${m.ok ? '' : 'data-off="1" style="opacity:.42"'} ${m.ok ? (q.p < 100 ? rozpis(cs, q.p, q.z, stoji(o, m.im) || 'Co se stane, uvidíš až potom.') : T(cs, [m.dik ? 'Můžeš díky: ' + m.dik : '', stoji(o, m.im)].filter(Boolean).join('. '))) : T(cs, 'Teď to nejde.', [['proč', m.proc || '']])}><span class="num">${j + 1}</span>${m.im ? `<span class="it s">${im(m.im)}</span>` : ic(o.ic)}<span class="tx">${cs}${m.ok ? '' : `<small>${m.proc}</small>`}</span>${m.ok && m.dik ? `<span class="dik">${ic('star')}${m.dik}</span>` : ''}${o.rub ? `<span class="rb">${o.rub} ₽</span>` : ''}${m.ok && o.jidD ? `<span class="rb">${dilJidla(o)}×</span>` : ''}${o.vp ? `<span class="rb">${o.vp}</span>` : ''}${m.ok && q.p < 100 ? pct(q.p) : ''}</button>`;
           }
         ).join('')}${
           // komu u hlasu něco chybí, ten pro to může odejít a vrátit se

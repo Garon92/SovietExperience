@@ -87,7 +87,7 @@ import { HLAVNI } from '../data/moc';
 import type { Save } from '../core/state';
 import { FOES } from '../data/rules';
 import { prohraOkno, konecOkno } from './vchod';
-import { batohOkno } from './batoh';
+import { batohOkno, type Skrin } from './batoh';
 import { poradiD } from '../data/druhy';
 import { menuOkno } from './menu';
 const SLOTS: [Slot, string, string][] = [
@@ -250,13 +250,13 @@ export class Panels {
   }
   // ——— batoh a postava ———
   /** Batoh; `auto` = které auto má být vedle něj, `skrin` = do čeho se odkládá. */
-  bag(auto?: string, skrin?: { id: string; cs: string }) {
+  bag(auto?: string, skrin?: Skrin) {
     batohOkno(this as any, auto, skrin);
   }
-  equip(s: St, from: St[]) {
+  equip(s: St, from: St[], misto?: Slot) {
     const d = it(s);
     let q = d.slot!;
-    if (q === 'zbran') q = mistoZbrani();
+    if (q === 'zbran') q = misto || mistoZbrani();
     const old = S.eq[q],
       x = take(from, s);
     // co už v ruce ani v batohu není, to se nedá nasadit

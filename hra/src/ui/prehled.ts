@@ -13,7 +13,7 @@ import { audio } from '../audio/audio';
 import { thumbs } from '../world/yardview';
 import { spocitej, vyrobky, brzdy, hlad, type Brzda } from '../game/planovac';
 import { kusuN, plneni, premie, prikraslit, sanceVykazu, novaNorma, PRAPOR, zaDen, prapor } from '../game/norma';
-import { KYBL, skl } from '../game/yard';
+import { KYBL, skl, vKrabici } from '../game/yard';
 import { misto } from '../data/mista';
 import { SIGNALU, SIGNALY } from '../game/rizeni';
 import { htmlCidla, klikRizeni, slovyR, type Rozklik } from './rizeni';
@@ -76,7 +76,7 @@ export function prehledOkno(ui: Ui, t = '') {
     ['rizeni', 'Řízení', 'cidlo'],
     ['dvory', 'Moje dvory', 'dvory']
   ];
-  const rada = (co: 'm' | 'u', i: string) => hladka(Y().kyb.map(k => ((k[co][i] || 0) * 60) / Math.max(1, k.t)));
+  const rada = (co: 'm' | 'u', i: string) => hladka(Y().kyb.map(k => ((k[co][i] || 0) * 60 * vKrabici(i)) / Math.max(1, k.t)));
   /** Dvě čáry s popisky na konci a s křížem pod myší. */
   const graf = (id: string, A: number[], C: number[], na: string, nc: string, j = '') => {
     const w = 370,
@@ -138,19 +138,19 @@ export function prehledOkno(ui: Ui, t = '') {
       kn = y.kyb.map(k => k.kn),
       kour = y.kour(),
       BR = (brz = brzdy(y).slice(0, 5)),
-      chce = hlad(y, vyb, lide());
+      chce = hlad(y, vyb, lide()) * vKrabici(vyb);
     data.v = [m, u, 'vyrobeno', 'spotřeba'];
     data.p = [kw, kn, 'vyrobeno', 'potřeba'];
     return `<div class="te"><div class="tm sez"><div class="ra hd"><span></span><span>věc</span><span class="cn" ${T('Vyrobí za minutu', 'Průměr za dobu, kterou vybereš nahoře. Minuta je skutečná, ne herní.')}>vyrobí</span><span class="cn" ${T('Spotřebuje za minutu', 'Co si vzaly stroje.')}>spotřebuje</span><span class="cn">v zásobách</span><span class="sph">15 minut</span><span ${T('Vejde se', 'Víc než tolik sklad nepustí dovnitř a pás za ním stojí. Každý další sklad přidá 60 kusů od všeho. Když jsi na cestách, správce uschová ještě 60 a zbytek levně prodá. Velké hromady jdou skoro za nic.', [], 'Klik na číslo: menší strop, ať sklad nebere všechno.')}>vejde se</span><span ${T('Nechat si', 'Tolik zůstane doma. Pod tuhle hranici to na trhu neprodáš a řidiči to neodvezou.', [], 'Klik na číslo: změnit.')}>nechat si</span></div>${L.map(
       i => {
-        const a = Q.m[i] || 0,
-          b = Q.u[i] || 0,
+        const a = (Q.m[i] || 0) * vKrabici(i),
+          b = (Q.u[i] || 0) * vKrabici(i),
           R = rada('m', i),
           mx = Math.max(0.1, ...R, ...rada('u', i)),
           l = G.c.lim?.[i],
-          mi = G.c.min?.[i] || 0,
+          mi = (G.c.min?.[i] || 0) * vKrabici(i),
           [jak, proc] = kdo(i);
-        return `<div class="ra ${vyb === i ? 'on' : ''}" data-v="${i}">${im(i)}<b><i class="ptc ${jak}"></i>${it(i).cs}<small class="${jak === 'ok' || !jak ? '' : 'no'}">${proc}</small></b><span class="cn ${a ? 'ok' : 'dim'}">${malo ? '…' : cz(a)}</span><span class="cn ${b > a * 1.05 && a ? 'no' : b ? '' : 'dim'}">${malo ? '…' : cz(b)}</span><span class="cn">${skl(i)}</span><svg class="spk" viewBox="0 0 104 26" preserveAspectRatio="none"><path d="${cara(R, 104, 24, mx)}" fill="none" stroke="${B.m}" stroke-width="1.8"/><path d="${cara(rada('u', i), 104, 24, mx)}" fill="none" stroke="${B.u}" stroke-width="1.8"/></svg><button class="st ${l != null ? 'on' : ''}" data-l="${i}" ${T((l == null ? 'Vejde se ' : 'Tvůj strop ') + y.vejde(i), l == null ? 'Na cestách správce uschová ještě 60 a zbytek levně prodá.' : 'Víc se nevyrobí a správce nic neprodá.', [], 'Klik: změnit strop.')}>${y.vejde(i)}</button><button class="st ${mi ? 'on' : ''}" data-n="${i}" ${T(mi ? 'Doma zůstane ' + mi : 'Prodat jde všechno', mi ? 'Neprodáš to a řidiči to neodvezou.' : 'Nastav, kolik má doma zůstat.', [], 'Klik: víc. Pravé: míň.')}>${mi || '–'}</button></div>`;
+        return `<div class="ra ${vyb === i ? 'on' : ''}" data-v="${i}">${im(i)}<b><i class="ptc ${jak}"></i>${it(i).cs}<small class="${jak === 'ok' || !jak ? '' : 'no'}">${proc}</small></b><span class="cn ${a ? 'ok' : 'dim'}">${malo ? '…' : cz(a)}</span><span class="cn ${b > a * 1.05 && a ? 'no' : b ? '' : 'dim'}">${malo ? '…' : cz(b)}</span><span class="cn">${skl(i) * vKrabici(i)}</span><svg class="spk" viewBox="0 0 104 26" preserveAspectRatio="none"><path d="${cara(R, 104, 24, mx)}" fill="none" stroke="${B.m}" stroke-width="1.8"/><path d="${cara(rada('u', i), 104, 24, mx)}" fill="none" stroke="${B.u}" stroke-width="1.8"/></svg><button class="st ${l != null ? 'on' : ''}" data-l="${i}" ${T((l == null ? 'Vejde se ' : 'Tvůj strop ') + y.vejde(i), l == null ? 'Na cestách správce uschová ještě 60 a zbytek levně prodá.' : 'Víc se nevyrobí a správce nic neprodá.', [], 'Klik: změnit strop.')}>${y.vejde(i)}</button><button class="st ${mi ? 'on' : ''}" data-n="${i}" ${T(mi ? 'Doma zůstane ' + mi : 'Prodat jde všechno', mi ? 'Neprodáš to a řidiči to neodvezou.' : 'Nastav, kolik má doma zůstat.', [], 'Klik: víc. Pravé: míň.')}>${mi || '–'}</button></div>`;
       }
     ).join(
       ''
@@ -173,11 +173,11 @@ export function prehledOkno(ui: Ui, t = '') {
       V = vyrobky(y).sort((a, b) => rad(a) - rad(b) || ORDER.indexOf(a) - ORDER.indexOf(b));
     if (!V.length) return prazdno('kalk', 'Tady se zatím nic vyrobit nedá', 'Postav na dvoře první stroj.');
     if (!V.includes(cil2)) cil2 = V.includes('v_cerv') ? 'v_cerv' : V[0];
-    const P = spocitej(y, cil2, kolik, lide());
+    const P = spocitej(y, cil2, kolik / vKrabici(cil2), lide());
     return `<div class="pl2"><div class="tm vyb">${V.map(i => `<button class="it s ${i === cil2 ? 'sel' : ''}" data-c="${i}" ${T(it(i).cs)}>${im(i)}</button>`).join('')}</div><div class="tm"><div class="kol">${im(cil2)}${it(cil2).cs}<button class="ib" data-k="-">−</button><em>${kolik}</em><button class="ib" data-k="+">+</button>za minutu<small><span ${T('Proud', 'Kolik všechno dohromady vezme.')}>${ic('bolt')}${Math.round(P.kw)} kW</span><span ${T('Kouř', 'O kolik víc budete vidět.')}>${ic('komin')}${Math.round(P.kour)}</span></small></div>${P.L.map(
       q => {
         const nn = Math.ceil(q.s - 0.02);
-        return `<div class="rp">${im(q.i)}<b>${it(q.i).cs}</b><em>${cz(q.n)}/min</em>${
+        return `<div class="rp">${im(q.i)}<b>${it(q.i).cs}</b><em>${cz(q.n * vKrabici(q.i))}/min</em>${
           q.k
             ? `<i style="background-image:url(${pic[q.k]})"></i><span class="${q.zam ? 'no' : ''}">${STAVBY[q.k]!.cs}${q.zam ? ' (výzkum)' : ''}</span><em class="${q.mam >= nn ? 'ok' : 'no'}" ${T(
                 'Strojů',
@@ -187,7 +187,7 @@ export function prehledOkno(ui: Ui, t = '') {
                   ['stojí', String(q.mam)]
                 ]
               )}>${q.mam} z ${nn}</em>`
-            : `<span></span><span>${it(q.i).jen ? kdeKraj(q.i) : 'dovézt, nebo nasbírat'}</span><em>${skl(q.i)} doma</em>`
+            : `<span></span><span>${it(q.i).jen ? kdeKraj(q.i) : 'dovézt, nebo nasbírat'}</span><em>${skl(q.i) * vKrabici(q.i)} doma</em>`
         }</div>`;
       }
     ).join(
@@ -288,7 +288,7 @@ export function prehledOkno(ui: Ui, t = '') {
       tady = Object.keys(Q.s)
         .filter(i => ITEMS[i] && Math.abs(Q.s[i]) > 0.02)
         .sort((a, b) => Q.s[b] - Q.s[a])
-        .map(i => [i, Q.s[i] * 24, skl(i)] as [string, number, number]);
+        .map(i => [i, Q.s[i] * 24 * vKrabici(i), skl(i) * vKrabici(i)] as [string, number, number]);
     return `<div class="dvo">${karta('home', misto(S.city)?.cs || '', Y().y.m.length, 'tady jsi', tady)}${jinde()
       .map(([id, c]) =>
         karta(
@@ -299,7 +299,7 @@ export function prehledOkno(ui: Ui, t = '') {
           Object.entries(tokDne(c))
             .filter(([, n]) => Math.abs(n) > 0.05)
             .sort((a, b) => b[1] - a[1])
-            .map(([i, n]) => [i, n * MIN_DEN, has(c.sklad || [], i)] as [string, number, number])
+            .map(([i, n]) => [i, n * MIN_DEN * vKrabici(i), has(c.sklad || [], i)] as [string, number, number])
         )
       )
       .join('')}</div>`;

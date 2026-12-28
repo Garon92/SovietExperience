@@ -117,7 +117,9 @@ const PRIBYLO = /^(\+\d|Doma vyrobili|Doma přibylo: )/;
 /** Počty, které se za víc dní sečtou. */
 const SOUCET: [RegExp, (n: number) => string][] = [
   [/^Doma přibylo lidí: (\d+)$/, n => `Doma přibylo lidí: ${n}`],
-  [/^Doma ubylo lidí: (\d+)$/, n => `Doma ubylo lidí: ${n}`],
+  ...['', ', nebylo co jíst', ', nebylo čím topit', ', nebylo co jíst ani čím topit'].map(
+    p => [new RegExp(`^Doma ubylo lidí: (\\d+)${p}$`), (n: number) => `Doma ubylo lidí: ${n}${p}`] as [RegExp, (n: number) => string]
+  ),
   [/^V noci lidé opravili (\d+) stroj\S*$/, n => `V noci lidé opravili ${mn(n, 'stroj', 'stroje', 'strojů')}`]
 ];
 /** Stav, který se den ode dne mění: platí jen poslední zpráva. */

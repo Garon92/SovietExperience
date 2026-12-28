@@ -18,7 +18,7 @@ import { ST5 } from '../data/moc';
 import { odkudJe } from '../data/odkud';
 import { uziti } from '../data/uziti';
 import { RECM } from '../data/kraft';
-import { mojeZak, zakJm, poRuce, cekaZak, VERITEL } from '../game/obchod';
+import { mojeZak, zakJm, poRuce, naZak, zamcZak, cekaZak, VERITEL } from '../game/obchod';
 import { zijeProblem, postupPlanu, kolikSviti } from '../game/moc';
 import { hledany, kolik, nutne, znaPlan } from '../game/dilna';
 import { SMERY, smerCile } from '../data/smery';
@@ -137,11 +137,13 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       cs = new Map(G.vsechnyUkoly().map(g => [g.id, g.cs]));
     return `<div class="smky">${SMERY.map(s => {
       const n = hodnost(s.id),
-        hod = s.hod.map((h, i) => {
-          const ma = !!S.goals[h[2]];
+        // hodnost přidá kterýkoli z pěti úkolů: hotové jsou napřed, svítí jen to, co hráč doopravdy má
+        ukol = [...s.hod].sort((a, b) => +!!S.goals[b[2]] - +!!S.goals[a[2]]).map(h => h[2]),
+        hod = s.hod.map((_, i) => {
+          const ma = i < n;
           return [
             `${nazev(s.id, i + 1)}`,
-            `${ma ? '✓ ' : ''}${cs.get(h[2]) || (s.id === 'mosk' ? 'v Moskvě' : 'časem')} · ${vyhoda(s.id, i + 1)}`,
+            `${ma ? '✓ ' : ''}${cs.get(ukol[i]) || (s.id === 'mosk' ? 'v Moskvě' : 'časem')} · ${vyhoda(s.id, i + 1)}`,
             ma ? 1 : 0
           ] as [string, string, number];
         });
@@ -278,8 +280,8 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
             radek({
               ic: im(z.i),
               b: zakJm(z),
-              t: `${cz(z.cena)} ₽ · propadnutí ${cz(z.pok)} ₽${cekaZak(z) ? ' · další za ' + dni(cekaZak(z)) : ''}`,
-              ma: poRuce(z.i),
+              t: `${cz(z.cena)} ₽ · propadnutí ${cz(z.pok)} ₽${cekaZak(z) ? ' · další za ' + dni(cekaZak(z)) : ''}${zamcZak(z.i) ? ` · zamčené ${cz(zamcZak(z.i))}` : ''}`,
+              ma: naZak(z.i),
               n: z.n,
               do: z.do,
               kam: z.kam

@@ -263,7 +263,7 @@ export const VYHLASKY: Vyhl[] = [
     minus: 'dvůr v noci stojí, daně žádné',
     c: { strach: -8, lide: -10, proud: 10 }
   },
-  { id: 'pridel', cs: 'Příděl', ic: 'kotlik', plus: 'jídlo vydrží déle', minus: 'lidem se to nelíbí', c: { jidlo: 18, lide: -8, strach: 4 } },
+  { id: 'pridel', cs: 'Příděl', ic: 'kotlik', plus: 'jídlo ve městě +18', minus: 'lidem se to nelíbí', c: { jidlo: 18, lide: -8, strach: 4 } },
   { id: 'vychazeni', cs: 'Zákaz vycházení', ic: 'locked', plus: 'strach klesá', minus: 'trh zavírá dřív, daně nižší', c: { strach: -18, lide: -6 } },
   { id: 'brigada', cs: 'Brigáda', ic: 'odbory', plus: 'dvůr jede o pětinu rychleji', minus: 'partě klesá nálada', c: { teplo: 6, lide: -4 } },
   {
@@ -274,7 +274,7 @@ export const VYHLASKY: Vyhl[] = [
     minus: 'jídlo mizí, svítí se dlouho',
     c: { lide: 18, jidlo: -14, strach: -4 }
   },
-  { id: 'talony', cs: 'Tisk talónů', ic: 'penize', plus: 'daně dvojnásobné', minus: 'ceny rostou každý den', c: { lide: 2, strach: 3 } }
+  { id: 'talony', cs: 'Tisk talónů', ic: 'penize', plus: 'daně skoro dvojnásobné', minus: 'ceny rostou každý den', c: { lide: 2, strach: 3 } }
 ];
 export const VYH: Record<string, Vyhl> = Object.fromEntries(VYHLASKY.map(v => [v.id, v]));
 

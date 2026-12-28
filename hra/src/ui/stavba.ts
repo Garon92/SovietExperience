@@ -87,7 +87,7 @@ interface Krok {
   /** v jakém stavu stroje byly: kde stál, který to je a co na něm zůstane */ st: [number, number, string, Partial<Mach>][];
 }
 /** Co ke stroji patří, ale do šablony ne: porucha, kdy se spraví, dnešní start rampy, náboj akumulátoru, hnojivo a rozdělaný kus navíc. */
-const stavS = (m: Mach): Partial<Mach> => ({ po: m.po, pd: m.pd, den: m.den, e: m.e, hn: m.hn, hz: m.hz, vb: m.vb });
+const stavS = (m: Mach): Partial<Mach> => ({ po: m.po, pd: m.pd, den: m.den, e: m.e, hn: m.hn, hz: m.hz, vb: m.vb, vbp: m.vbp && { ...m.vbp } });
 const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b: [], t: [] }, u: [], z: [], st: [] });
 /** Co z věci na dvoře zbude, když se uklidí. Co patří na stavbu domu, to se nerozebírá. */
 const uklidit = (p: { k: string; sta?: boolean; ul?: any }) => (p.sta ? undefined : zbudeP(p));

@@ -13,6 +13,7 @@ import type { Ui } from './ui';
 import { S, St, Crew, it, take, add, volne, zaplat, zRuky, proNedam, clamp, jeZam, stat } from '../core/state';
 import { ic, im, itm, por, score, prazdno } from './kit';
 import { audio } from '../audio/audio';
+import { vejde } from '../game/obchod';
 import { DOVCS, DOV, Dov } from '../data/postava';
 import { RYS, PRN } from '../data/lide';
 import { JOBS } from '../data/rules';
@@ -297,14 +298,21 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       zas()
         .flat()
         .filter(s => it(s).slot === sl)
-        .sort((a, b) => it(b).val - it(a).val)
+        // zamčené až na konec, ať nezakryjí to, co se dát dá
+        .sort((a, b) => +jeZam(a) - +jeZam(b) || it(b).val - it(a).val)
         .slice(0, 12),
+    /** Sundanou věc odloží tam, kam patří; do plného vlaku se už nevejde, tak zůstane hráči v batohu. */
+    odloz = (L: St[], s: St) => {
+      const plno = L === S.store && vejde('sklad', s.i) < 1;
+      add(plno ? S.inv : L, s);
+      if (plno) ui.toast(`Vlak je plný, ${it(s).cs} je v batohu`, 'bag');
+    },
     /** Oblékne člověku věc z hromádky; co měl, jde do skladu. */
     oblec = (q: Crew, sl: Slot, s: St, z: St[]): boolean => {
       const y = take(z, s, 1);
       if (!y) return false;
       const o = (q.eq ||= {})[sl];
-      if (o) add(kam(q), o);
+      if (o) odloz(kam(q), o);
       else if (!(q.obl ||= []).includes(sl)) {
         // první kousek na každé místo potěší, převlékání už ne
         q.obl.push(sl);
@@ -456,7 +464,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
     if ((x = f('[data-s]'))) {
       const sl = x.dataset.s as Slot;
       if (slot === sl && q.eq?.[sl]) {
-        add(kam(q), q.eq[sl]!);
+        odloz(kam(q), q.eq[sl]!);
         delete q.eq[sl];
         slot = '';
         G.oblecParty?.();
@@ -492,7 +500,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         const kde = new Map([q, manzel(q)].filter(Boolean).map(y => [y!, kam(y!)]));
         for (const y of odejde(q, 0)) {
           if (S.lide[y.id]) pamatuj(S.lide[y.id], 'nechal');
-          for (const s of Object.values(y.eq || {})) if (s) add(kde.get(y)!, s as St);
+          for (const s of Object.values(y.eq || {})) if (s) odloz(kde.get(y)!, s as St);
         }
         srovnejVypravy();
         G.oblecParty?.();

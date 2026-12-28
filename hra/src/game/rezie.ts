@@ -327,6 +327,8 @@ const jidlo = (L: St[][]) =>
   L.flat()
     .filter(s => it(s).food && !svoje(s) && !jeZam(s))
     .sort((a, b) => it(a).val - it(b).val);
+/** Kolik jídla ze skladu stojí volba, která si bere podíl. Zamčené se nepočítá. */
+export const dilJidla = (v: Vol) => (v.jidD ? Math.max(v.jidD[1], Math.ceil(jidlo([S.store]).reduce((a, s) => a + s.n, 0) * v.jidD[0])) : 0);
 /** Zbraň, ze které jde vystřelit aspoň `n` ran: počítá se zásobník i náboje k ní. */
 const strelna = (L: St[][], n = 1) =>
   ([S.eq.zbran, S.eq.zbran2, ...S.inv].filter(Boolean) as St[]).find(s => {
@@ -388,6 +390,13 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
         'chleb'
       );
     else da(J[0].i, v.jid);
+  }
+  if (v.jidD) {
+    const J = jidlo([S.store]),
+      n = dilJidla(v);
+    if (J.reduce((a, s) => a + s.n, 0) < n)
+      chybi((S.store.some(s => it(s).food && jeZam(s)) ? 'bez zamčeného ve skladu chybí' : 've skladu chybí') + `: jídlo ${n}×`, 'chleb');
+    else da(J[0].i, n);
   }
   if (v.strel) {
     const s = strelna(L, v.strel),
@@ -599,11 +608,12 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   }
   if (f.rub) {
     // cizí člověk dá jen to, co má u sebe
-    const r = k.n && f.rub > 0 ? Math.min(f.rub, Math.floor(k.n.rub)) : f.rub,
+    // a z prázdné kapsy se nevezme nic
+    const r = f.rub > 0 ? (k.n ? Math.min(f.rub, Math.floor(k.n.rub)) : f.rub) : -Math.min(-f.rub, Math.floor(S.rub)),
       pred = S.rub;
     S.rub = Math.max(0, S.rub + r);
     if (k.n) k.n.rub = Math.max(0, k.n.rub + pred - S.rub);
-    pozn.push(r ? `${r > 0 ? '+' : '−'}${Math.abs(r)} ₽` : 'Neměl' + (k.n!.f ? 'a' : '') + ' u sebe ani rubl');
+    pozn.push(r ? `${r > 0 ? '+' : '−'}${Math.abs(r)} ₽` : f.rub < 0 ? 'V kapse nemáš ani rubl' : 'Neměl' + (k.n!.f ? 'a' : '') + ' u sebe ani rubl');
   }
   if (f.hp) {
     // rána nikoho nezabije, ale ani nevyléčí: komu zbývá míň než pět, ten zůstane, kde je
@@ -774,6 +784,14 @@ export function zaplat(v: Vol, kde?: Kde, G?: Hra, k?: Kdo) {
   for (let n = v.jid || 0; n > 0; n--) {
     const s = jidlo(L)[0];
     if (s) spend(L, s.i, 1);
+  }
+  for (let n = dilJidla(v); n > 0;) {
+    const s = jidlo([S.store])[0];
+    if (!s) break;
+    const q = Math.min(n, volne([s], s.i));
+    if (q < 1) break;
+    take(S.store, s, q);
+    n -= q;
   }
   const g = v.strel ? strelna(L, v.strel) : undefined;
   if (g) {

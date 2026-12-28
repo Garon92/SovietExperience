@@ -14,6 +14,7 @@ import { poSmrti, ukolOd } from './ukoly';
 import { naProblem } from './moc';
 
 import { domov } from './svet';
+import { skladV } from './dvory';
 import { zapis } from './denik';
 /** Kdo má kam jít: tulák z ulice nebo obyvatel bytu. Adresáti, prodavači a lidé z hlasů mají svůj příběh jinde. */
 const svuj = (c: Clovek) => /^[szfxc]?\d/.test(c.id.slice(c.id.indexOf('/') + 1));
@@ -58,7 +59,7 @@ const VAHA: Record<string, Vaha> = {
   prace: c => (c.prani === 'prace' ? 12 : 0),
   nemoc: c => (c.nem || c.prani === 'lek' || c.kram ? 0 : (obdobi() === 0 ? 5 : 2.4) * (c.vek > 55 ? 1.6 : 1)),
   darek: (c, k) => (c.vz >= 30 && k.doma ? 14 : 0),
-  msta: (c, k) => (c.vz <= -30 && k.doma && S.store.some(berou) ? (maRys(c, 'pomstychtivy') ? 34 : 16) : 0),
+  msta: (c, k) => (c.vz <= -30 && k.doma && (skladV(k.doma) || []).some(berou) ? (maRys(c, 'pomstychtivy') ? 34 : 16) : 0),
   dvojice: c => (c.vek > 19 && c.vek < 66 && !vazba(c, 'par') && protejsek(c) ? 8 : 0),
   dite: c => (c.f && c.vek < 43 && !c.dite && c.vz >= 20 && c.os?.[0] === 'dvojice' && dayN() - c.os[1] > 13 ? 40 : 0),
   gang: c => (!c.gang && !c.kram && c.vz < 25 && c.vek > 15 && c.vek < 58 && c.rysy.some(r => DRSNI.includes(r)) && !c.nem ? 7 : 0),
@@ -104,13 +105,14 @@ const CO: Record<string, (c: Clovek, N: string[], svit: string[]) => void> = {
   },
   darek(c, N) {
     const s = pozornost(c);
-    add(S.store, s);
+    add(uDveri(), s);
     stalo(c, 'darek', N, true, { co: `${s.n} ${it(s).cs}` });
   },
   msta(c, N) {
-    const s = R.pick(S.store.filter(berou)),
+    const L = uDveri(),
+      s = R.pick(L.filter(berou)),
       n = Math.min(s.n, R.int(2, 4));
-    take(S.store, s, n);
+    take(L, s, n);
     c.vz = clamp(c.vz + 22, -100, 100);
     stalo(c, 'msta', N, true, { co: `${n}× ${it(s).cs}` });
   },
@@ -148,11 +150,23 @@ const CO: Record<string, (c: Clovek, N: string[], svit: string[]) => void> = {
   },
   odkaz(c, N) {
     const s = mk(R.pick(['hodinky', 'samovar', 'ikona', 'medaile', 'fotak'].filter(i => it(i))), 1, 60);
-    add(S.store, s);
+    add(uDveri(), s);
     stalo(c, 'odkaz', N, true, { co: it(s).cs });
     zemrel(c);
   }
 };
+/** Co kdo nechá na prahu nebo z něj vezme, to leží doma, ať je hráč kde chce. Bez domova mu to předají do ruky. */
+const uDveri = () => skladV(domov()) || S.inv;
+/** Kdo v noci umřel, ten ráno na ulici ani za dveřmi nestojí. */
+function uklidMrtve(G: any) {
+  const pryc = (u: Unit) => !!u.npc?.c?.mrtvy && u.st !== 'mrtvy' && !u.crew;
+  for (const u of [...new Set<Unit>([...(G.units || []), ...(G.street || [])])].filter(pryc)) {
+    G.units = G.units.filter((x: Unit) => x !== u);
+    if (G.street) G.street = G.street.filter((x: Unit) => x !== u);
+    u.dispose?.();
+  }
+  if (G.schovani) G.schovani = G.schovani.filter((q: { u: Unit }) => !pryc(q.u));
+}
 /** Už nežije. Kdo ho měl rád, to ví. */
 function zemrel(c: Clovek, vinik = false) {
   c.mrtvy = 1;
@@ -166,9 +180,9 @@ function zemrel(c: Clovek, vinik = false) {
   }
 }
 /** Nemoc: hráč má týden na to, aby se o ní dozvěděl a něco přinesl. Pak rozhodne, jestli se tam svítí a topí. */
-function stonani(N: string[]) {
+function stonani(N: string[], tady?: Clovek) {
   for (const c of Object.values(S.lide)) {
-    if (!c.nem || c.mrtvy) continue;
+    if (!c.nem || c.mrtvy || c === tady) continue;
     // u hráče se o něj postará domácnost: sám ve tmě už neleží a lék si řekne dál
     if (uHrace(c.id)) {
       c.nem = undefined;
@@ -193,8 +207,16 @@ function stonani(N: string[]) {
 }
 /** Jeden den v životě známých: nejvýš jedna příhoda, a to spíš tomu, na kom hráči záleží. */
 export function denLidi(G: Hra, N: string[]) {
-  stonani(N);
-  const L = volni().filter(c => !c.nem && (!c.os || dayN() - c.os[1] > 4) && S.t - (c.pam.at(-1)?.[1] || 0) > 1200);
+  osudDne(G, N);
+  uklidMrtve(G);
+}
+function osudDne(G: Hra, N: string[]) {
+  // s kým hráč zrovna sedí, tomu se nic nestane, dokud nedomluví
+  const tady = (G as any).ui?.kdo?.c;
+  stonani(N, tady);
+  const L = volni()
+    .filter(c => c !== tady)
+    .filter(c => !c.nem && (!c.os || dayN() - c.os[1] > 4) && S.t - (c.pam.at(-1)?.[1] || 0) > 1200);
   if (!L.length || !R.ch(0.6)) return;
   const k = { doma: domov(), svit: Object.keys(S.svit || {}).filter(m => sviti(m) && MESTO[m]) };
   for (let i = 0; i < 4; i++) {
@@ -205,7 +227,6 @@ export function denLidi(G: Hra, N: string[]) {
     if (!Object.values(W).some(v => v > 0)) continue;
     return void CO[R.w(W)](c, N, k.svit);
   }
-  void G;
 }
 const vaz = <X>(L: X[], f: (x: X) => number): X => {
   let k = R() * L.reduce((a, x) => a + f(x), 0);

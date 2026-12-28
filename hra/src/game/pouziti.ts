@@ -399,6 +399,11 @@ export function pouzijVec(G: Hra, s: St): boolean {
       const x = take(S.store, s);
       if (!x) return false;
       s = add(S.inv, x);
+      if (f(G, s) !== false) return true;
+      // nešlo to: věc se vrátí, odkud byla
+      const zpet = take(S.inv, s);
+      if (zpet) add(S.store, zpet);
+      return false;
     }
     return f(G, s) !== false;
   }

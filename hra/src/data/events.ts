@@ -67,8 +67,9 @@ export interface Vol {
   no?: Fx;
   /** musí mít u sebe nebo doma */ ma?: string[];
   /** spotřebuje */ da?: [string, number][];
-  /** dává se to někomu z ruky do ruky: zamčené se nevezme */ dar?: 1;
+  /** dává se to někomu z ruky do ruky: zamčené se nevezme. Kdo „Dá“, „Prodá“ nebo „Nalije“, u toho se to pozná samo */ dar?: 1;
   /** kolik kusů jídla to stojí; vezme se nejlevnější */ jid?: number;
+  /** kolik dílů jídla ze skladu to stojí a kolik kusů nejmíň; vezme se nejlevnější */ jidD?: [number, number];
   /** chce nabitou zbraň; kolik ran padne */ strel?: number;
   rub?: number;
   /** kolik rublů zaplatí, až když se to povede; kdo je nemá, ten ani nesmlouvá */ az?: number;

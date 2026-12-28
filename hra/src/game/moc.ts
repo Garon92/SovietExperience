@@ -121,9 +121,10 @@ function sousedniSit(kraj: string): Set<string> {
   return o;
 }
 /** Kolik proudu kraj má a kolik ho svítící města berou. */
-export function sit(kraj: string): { ma: number; chce: number; z: [string, number][] } {
-  const L = sousedniSit(kraj),
-    z: [string, number][] = [];
+export const sit = (kraj: string) => sitSiti(sousedniSit(kraj));
+/** Totéž pro víc spojených krajů: každá stavba se počítá jednou, ať krmí, koho chce. */
+function sitSiti(L: Set<string>): { ma: number; chce: number; z: [string, number][] } {
+  const z: [string, number][] = [];
   let ma = 0,
     chce = 0;
   for (const id of kdeSviti()) {
@@ -185,10 +186,10 @@ export function rozsv(G: Hra, id: string): Rozsv {
         s.hotovo &&
         ((s.id === 'elektrarna' && M(s.m).kraj === kr) || (s.id === 'prehrada' && (M(s.m).kraj === kr || SOUSEDI(M(s.m).kraj).includes(kr))))
     );
-  const zbyva = zbytky(),
-    // elektrárna v kraji krmí krajskou síť, z té se bere bez drátů
-    krajska = velke ? Math.max(0, doma.ma - doma.chce) : 0,
-    svoje = velke ? sousedniSit(kr) : new Set<string>();
+  // elektrárna v kraji krmí krajskou síť, z té se bere bez drátů
+  const krajska = velke ? Math.max(0, doma.ma - doma.chce) : 0,
+    svoje = velke ? sousedniSit(kr) : new Set<string>(),
+    zbyva = zbytky(kr, krajska);
   if (krajska) {
     z.push(['síť kraje', krajska]);
     ma += krajska;
@@ -222,10 +223,13 @@ export function rozsv(G: Hra, id: string): Rozsv {
     return { traf, kw: { ma, chce, z }, pan: false, veze: { ma: Object.keys(S.mos?.maj || {}).length, chce: 7 }, jde: false };
   return { traf, kw: { ma, chce, z }, pan: p, ved, jde: !sviti(id) && !zhaslo(id) && traf.ma >= traf.chce && ma >= chce && !p };
 }
-/** Kolik proudu zbývá v kterém kraji; každý se spočítá jednou. */
-const zbytky = () => {
-  const Z: Record<string, number> = {};
-  return (kr: string) => (Z[kr] ??= ((s = sit(kr)) => Math.max(0, s.ma - s.chce))());
+/** Kolik proudu by do kraje `kam` přiteklo z kterého jiného. Vedení obě sítě spojí: přehrada, která krmí obě, tím druhou vodu nedostane. `uz` = co má i bez něj. */
+const zbytky = (kam: string, uz: number) => {
+  const Z: Record<string, number> = {},
+    volno = (s: { ma: number; chce: number }) => Math.max(0, s.ma - s.chce),
+    doma = sousedniSit(kam);
+  return (kr: string) =>
+    (Z[kr] ??= doma.has(kr) ? volno(sit(kr)) : Math.max(0, Math.min(volno(sit(kr)), volno(sitSiti(new Set([...doma, ...sousedniSit(kr)]))) - uz)));
 };
 /** Odkud táhnout nové vedení: nejbližší svítící město, které proudu zbývá dost, jinak aspoň nějaký, jinak prostě nejbližší. */
 function odkudProud(id: string, chybi: number, zbyva: (kr: string) => number, krome: Set<string>): string | undefined {
@@ -442,7 +446,8 @@ export function cile(id: string): Record<Cislo5, { v: number; z: [string, number
     [['zima', 'jaro', 'léto', 'podzim'][ob], [0, 12, 34, 10][ob]],
     ['mráz v kraji', -Math.max(0, -KRAJ[k].mraz[ob] - 16) * 0.55],
     ['kotelna', ma('kotelna') ? 14 : 0],
-    ['tvoje teplárna', topiMesto(c) ? 26 : 0]
+    // teplárna hřeje celé město, ať stojí v kterékoli čtvrti
+    ['tvoje teplárna', zaznamy(id).some(x => topiMesto(x)) ? 26 : 0]
   ]);
   dej(
     'proud',
@@ -518,7 +523,8 @@ export function rady(G: Hra, id: string): Rada[] {
   zbozi('teplo', 'uhli', 0.55);
   zbozi('teplo', 'drevo', 0.45);
   const st = sit(m.kraj);
-  if (sviti(o) && st.ma < st.chce)
+  // město, které se rozsvítilo s celým krajem, si proud našlo samo: tomu by elektrárna nepomohla
+  if (sviti(o) && S.svit![o] >= 0 && st.ma < st.chce)
     L.push({ co: 'proud', o: 58 * (1 - st.ma / st.chce), t: 'Přidat proud', pod: `kraji chybí ${Math.ceil(st.chce - st.ma)} kW`, kam: 'stavby' });
   if (m.kraj !== 'moskva' && !pan(m.kraj))
     L.push({ co: 'strach', o: 12, t: 'Zbavit se pána kraje', pod: `${SEFOVE[m.kraj].cs}, ${M(HLAVNI[m.kraj]).cs}`, kam: 'panske' });
@@ -545,13 +551,11 @@ export function rady(G: Hra, id: string): Rada[] {
     .slice(0, 7);
 }
 /** Kolik město zaplatí za den. */
-export function dan(c: City): number {
-  if (!sviti(c.id) || c.vyhl === 'tma') return 0;
+export function dan(c: City, vyhl = c.vyhl): number {
+  if (!sviti(c.id) || vyhl === 'tma') return 0;
   const m = M(c.id),
     x = cisla(c);
-  return Math.round(
-    m.pop * m.pop * 4 * (x.lide / 50) * (1 - x.strach / 170) * (c.vyhl === 'talony' ? 2 : c.vyhl === 'vychazeni' ? 0.7 : 1) + m.pop * 3
-  );
+  return Math.round(m.pop * m.pop * 4 * (x.lide / 50) * (1 - x.strach / 170) * (vyhl === 'talony' ? 2 : vyhl === 'vychazeni' ? 0.7 : 1) + m.pop * 3);
 }
 export function vyhlas(G: Hra, id: string, v: string) {
   const c = hlavniZ(id)!;
@@ -953,10 +957,9 @@ export function nabidka(): string[] {
     // háček, který dar kraje ruší, by nebyl háček
     L = PLANY5.filter(p => !hot.has(p.id) && dosazitelny(p.id) && !(p.hacek[0] === 'myto' && dar('k:jih'))),
     r = rng(hash(S.seed + '/pet/' + m.hot.length));
-  return (m.nab = r
-    .shuf(L.length >= 3 ? L : PLANY5.filter(p => dosazitelny(p.id)))
-    .slice(0, 3)
-    .map(p => p.id));
+  // když nových nezbývá dost, doplní se hotovými; plán s háčkem bez účinku až nakonec
+  const zbyva = PLANY5.filter(p => !L.includes(p) && dosazitelny(p.id)).sort((a, b) => +!platne([a.hacek[0]]).length - +!platne([b.hacek[0]]).length);
+  return (m.nab = [...r.shuf(L), ...zbyva].slice(0, 3).map(p => p.id));
 }
 /** Cíl plánu: každá další pětiletka chce o něco víc. */
 export const cilPlanu = (id: string) => {
@@ -1001,8 +1004,10 @@ export const hackyNavic = (id: string): string[] => {
   const k = mocS().hot.length,
     n = k >= 4 ? 2 : k >= 2 ? 1 : 0,
     r = rng(hash(S.seed + '/hac/' + k + id));
-  return r.shuf(PLANY5.filter(p => p.id !== id).map(p => p.hacek[0])).slice(0, n);
+  return platne(r.shuf(PLANY5.filter(p => p.id !== id).map(p => p.hacek[0])).slice(0, n));
 };
+/** Háčky, které opravdu bolí: mýto po celém Svazu dar Jihu ruší, ať ho přinesl kterýkoli plán. */
+export const platne = (L: string[]) => (dar('k:jih') ? L.filter(k => k !== 'myto') : L);
 export function zacniPlan(G: Hra, id: string) {
   const m = mocS();
   m.p5 = { id, od: dayN(), z: P5[id].stav ? 0 : mer(P5[id].mer) };

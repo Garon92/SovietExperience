@@ -125,8 +125,12 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
     zas = doma ? [S.store] : vlak ? [S.store, S.inv] : [S.inv],
     vari = lidi.filter(q => q.job === 'vari').reduce((a, q) => a + platny(q), 0);
   for (const q of denZdravi(G, c)) N.push(`${j(q)} je zase na nohou`);
+  // doktor napřed: koho postaví na nohy, ten dneska ještě pracuje, ať je v seznamu před ním, nebo za ním
+  const smena = new Map(lidi.filter(q => q.job === 'leci').map(q => [q, platny(q)]));
+  for (const [q, k] of [...smena]) for (const x of lidi) if (k && lezi(x) && x !== q) x.zran! -= 1440 * 0.5 * k;
+  for (const q of lidi) if (!smena.has(q)) smena.set(q, platny(q));
   for (const q of lidi) {
-    const k = platny(q),
+    const k = smena.get(q)!,
       ch = maRys(q, 'chytry') || povol('ucitel') ? 2 : 1;
     // učí se ten, kdo pracuje. Zajatý a zraněný ne, a kdo je na výpravě, má zkušenosti z ní
     if (!k) continue;
@@ -148,7 +152,6 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
       }
     } else if (q.job === 'leci') {
       if (!bezTebe) S.hp = clamp(S.hp + 14 * k, 0, maxHp());
-      for (const x of lidi) if (lezi(x) && x !== q) x.zran! -= 1440 * 0.5 * k;
     } else if (q.job === 'opravuje') {
       const n = Math.ceil(2 * k),
         stroju = G.spraviSam(n),
@@ -326,8 +329,8 @@ export function denDomova(G: Hra, N: string[], get?: (i: string, n?: number) => 
   }
   // z dálky se hráč dozví jen to, co stojí za řeč
   if (D.prislo) N.push(`Doma přibylo lidí: ${D.prislo}`);
-  if (D.odeslo) N.push(`Doma ubylo lidí: ${D.odeslo}`);
-  if (D.chybi) N.push(D.chybi === 'jidlo' ? 'Doma dochází jídlo' : 'Doma dochází uhlí');
+  if (D.odeslo) N.push(`Doma ubylo lidí: ${D.odeslo}, ${D.proc}`);
+  for (const k of D.hrozi || []) N.push(k === 'jidlo' ? 'Doma dochází jídlo' : 'Doma dochází uhlí');
 }
 /** Kolik bude stát další oprava: napřed vlastní vchod, potom ten, který hráč zabral. */
 export function cenaDalsi(G: Hra, co: Oprava): [string, number][] {

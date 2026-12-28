@@ -278,6 +278,8 @@ export interface DenLidi {
   prislo: number;
   odeslo: number;
   /** co jim ten den chybělo */ chybi?: 'jidlo' | 'teplo';
+  /** kvůli čemu opravdu odešli, a co zatím jen dochází */ proc?: string;
+  hrozi?: ('jidlo' | 'teplo')[];
 }
 /** Jeden den doma: najedí se, zatopí si, něco udělají, zaplatí a někdo nový přijde. `get` přidá věc do domácího skladu. */
 export function denLidi(G: Hra, c: City, N: string[], get: (i: string, n: number) => void, tady: boolean): DenLidi {
@@ -323,16 +325,21 @@ export function denLidi(G: Hra, c: City, N: string[], get: (i: string, n: number
   for (const k of ['jidlo', 'teplo'] as const) {
     const z = zle[k] || 0;
     if (!z) continue;
-    D.chybi = k;
+    D.chybi ||= k;
     if (trpeli(c)) N.push(k === 'jidlo' ? 'Lidé ve vánici hladoví' : 'Lidem je ve vánici zima, není čím topit');
     else if (z > trpi()) {
       const o = Math.min(n0 - sami(c), Math.max(1, Math.round(n0 * 0.08)));
-      if (o > 0) D.odeslo = Math.max(D.odeslo, o);
+      if (o > 0) {
+        D.odeslo = Math.max(D.odeslo, o);
+        D.proc = D.proc ? 'nebylo co jíst ani čím topit' : k === 'jidlo' ? 'nebylo co jíst' : 'nebylo čím topit';
+        continue;
+      }
     } else N.push(varovani(k, trpi() - z + 1));
+    (D.hrozi ||= []).push(k);
   }
   if (D.odeslo) {
     c.lidi = Math.max(0, n0 - D.odeslo);
-    N.push(`${mn(D.odeslo, 'člověk odešel', 'lidé odešli', 'lidí odešlo')}: ${D.chybi === 'jidlo' ? 'nebylo co jíst' : 'nebylo čím topit'}`);
+    N.push(`${mn(D.odeslo, 'člověk odešel', 'lidé odešli', 'lidí odešlo')}: ${D.proc}`);
     zapis('exit', `${mn(D.odeslo, 'člověk odešel', 'lidé odešli', 'lidí odešlo')} z domova`);
   } else if (!D.chybi && !zuri(c.kraj)) {
     D.prislo = prijdeZitra(c);

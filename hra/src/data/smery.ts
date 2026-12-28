@@ -8,7 +8,7 @@ export interface Smer {
   cs: [string, string];
   ic: string;
   /** o co jde, jednou větou */ t: string;
-  /** pět hodností; každou dá úkol, který je u ní napsaný */ hod: [on: string, ona: string, ukol: string][];
+  /** pět hodností a pět úkolů; hodnost přidá kterýkoli z nich, na pořadí nezáleží */ hod: [on: string, ona: string, ukol: string][];
   /** co která hodnost přidá natrvalo */ m: Partial<Record<Mod, number>>[];
   /** co po poslední hodnosti stojí doma */ dar: [PropKind, string];
 }

@@ -5,7 +5,7 @@ import type { Rec, Stavba } from '../data/vyroba';
 import { STAVBY, PORADI, MODULY, RUCNE } from '../data/vyroba';
 import { S } from '../core/state';
 import { ITEMS } from '../data/items';
-import { umiStavet } from './yard';
+import { rid, umiStavet } from './yard';
 import { silaN } from './vyzkum';
 export interface Radek {
   i: string;
@@ -32,7 +32,10 @@ const rychlost = (Y: Yard, k: Stavba, r: Rec, lide: number) => {
   return t * lide;
 };
 const stroje = (Y: Yard, k: Stavba, r: Rec) =>
-  Y.y.m.filter(m => m.k === k && m.hp > 0 && Y.rec(m)?.out === r.out && Y.rec(m)?.in[0]?.[0] === r.in[0]?.[0]);
+  Y.y.m.filter(m => {
+    const q = m.k === k && m.hp > 0 ? Y.rec(m) : undefined;
+    return !!q && rid(q) === rid(r);
+  });
 /** Čím se věc v tomhle kraji dělá: přednost má to, co už stojí, pak to, co jde postavit. */
 export function cimSeDela(Y: Yard, i: string): { k: Stavba; r: Rec; zam: boolean } | null {
   let o: { k: Stavba; r: Rec; zam: boolean; b: number } | null = null;
@@ -80,23 +83,15 @@ export function spocitej(Y: Yard, cil: string, zaMin: number, lide = 1): Plan {
     const M = stroje(Y, d.k, d.r),
       s = q.n / ((60 / d.r.t) * d.r.n * rychlost(Y, d.k, d.r, lide)),
       D = STAVBY[d.k]!,
-      kw1 = M.length ? M.reduce((a, m) => a + Y.kwOf(m), 0) / M.length : D.kw || 0;
-    return {
-      i,
-      n: q.n,
-      h: q.h,
-      k: d.k,
-      r: d.r,
-      s,
-      mam: M.length,
-      kw: s * kw1,
-      kour: s * (D.kour || 0) * (S.vyz.includes('filtry') ? 0.5 : 1),
-      zam: d.zam
-    };
+      kw1 = M.length ? M.reduce((a, m) => a + Y.kwOf(m), 0) / M.length : D.kw || 0,
+      // moduly i Naplno mění kouř stejně, jako když stroj doopravdy jede
+      kour1 = M.length ? M.reduce((a, m) => a + Y.dym(m), 0) / M.length : (D.kour || 0) * (S.vyz.includes('filtry') ? 0.5 : 1);
+    return { i, n: q.n, h: q.h, k: d.k, r: d.r, s, mam: M.length, kw: s * kw1, kour: s * kour1, zam: d.zam };
   });
   // vedlejší produkty: co z nich plán sám spotřebuje, to se odečte
   const V = new Map<string, number>();
-  for (const q of L) if (q.r?.b) V.set(q.r.b[0], (V.get(q.r.b[0]) || 0) + (q.n / q.r.n) * q.r.b[1]);
+  // modul výtěžku přidává jen hlavní věc: vedlejší se počítá z dávek, ne z kusů
+  for (const q of L) if (q.r?.b) V.set(q.r.b[0], (V.get(q.r.b[0]) || 0) + (q.n / q.r.n / (1 + navicPrumer(Y, q.k!, q.r))) * q.r.b[1]);
   const vedl = [...V].map(([i, n]) => [i, n - (need.get(i)?.n || 0)] as [string, number]).filter(q => q[1] > 0.05);
   L.sort((a, b) => a.h - b.h || b.n - a.n);
   return { L, vedl, kw: L.reduce((a, q) => a + q.kw, 0), kour: L.reduce((a, q) => a + q.kour, 0) };

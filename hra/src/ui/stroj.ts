@@ -211,7 +211,10 @@ export function takt(
   const mo = (m.mo || []).reduce((a, i) => a + MODULY[i].t, 0),
     nav = Y.navic(m);
   if (mo) z.push(['moduly', (mo > 0 ? '+' : '−') + Math.abs(Math.round(mo * 100)) + ' %']);
-  if (nav) z.push(['kusy navíc', '+' + Math.round(nav * 100) + ' %']);
+  if (nav) {
+    z.push(['kusy navíc', '+' + Math.round(nav * 100) + ' %']);
+    z.push(['další zadarmo', `hotovo ${Math.round((m.vbp?.[q.out] || 0) * 100)} %`]);
+  }
   const vy = silaN('n_tempo') + (m.k === 'rypadlo' || m.k === 'vrt' ? silaN('n_tezba') : 0);
   if (vy) z.push(['výzkum', '+' + Math.round(vy * 100) + ' %']);
   if (r.b) z.push(['rozhlas', '+' + Math.round(r.b * 100) + ' %']);

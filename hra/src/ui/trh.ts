@@ -361,6 +361,14 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
     if (l) l.scrollTop = st;
   };
   draw();
+  // co se dá vzít zpátky, to platí, až hráč odejde
+  O.visi.jde = () => e.isConnected && zpet.length > 0;
+  const potom = ui.po;
+  ui.po = () => {
+    zpet.length = 0;
+    potom?.();
+    G.checkGoals();
+  };
   /** Prodá n kusů u toho pultu, který je zrovna otevřený. Vrátí tržbu. */
   /** Co se koupilo za cenu sraženou prodejem, to prodej potvrdilo. */
   const plati = () => {

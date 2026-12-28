@@ -284,6 +284,8 @@ export interface City {
   /** za jakých okolností to platí: období, co ve skladu došlo a čeho je po strop; bez toho se přeměří */ tokK?: string;
   /** na co při tom něco čekalo a ve skladu to nebylo: jakmile to přibude, přeměří se */ tokC?: string[];
   /** průměr za celý den, když se přes den střídá, co jede */ tokD?: Record<string, number>;
+  /** kolik dávek za minutu která hala stihne, a jestli zrovna má z čeho; v `tok` už jsou započítané */ tokH?: Record<string, [number, 0 | 1]>;
+  /** kousky, které na dálku ještě nedaly celou věc: počkají na příště */ zlom?: Record<string, number>;
   /** převzaté vchody, kde ještě hráč neřekl, co tam bude platit: klíč a co u toho kdo řekl */ prav?: [string, string][];
   /** čísla města 0 až 100 */ cis?: Record<Cislo, number>;
   /** co má hráč ve městě, když je jinde */ sklad?: St[];
@@ -292,6 +294,7 @@ export interface City {
   /** účet v místě, kde neplatí peníze */ ucet?: number;
   /** do kdy je věc na ulici vybraná: klicVenku() → čas */ venku?: Record<string, number>;
   /** do kdy je tu hráč hostem, kterého nikdo nenapadne */ host?: number;
+  /** u města na hráče ještě někdo čeká; čím přijel, prázdné = pěšky */ uv?: string;
   /** nabídka zakázek a den, kdy vznikla */ zak?: any[];
   zakD?: number;
   /** pult pod pultem a jestli o něm hráč ví */ pult?: any;
@@ -482,6 +485,7 @@ export interface Cidlo {
   /** který výrobek dělá: pořadí receptů se výzkumem mění */ co?: string;
   /** moduly ve stroji a rozdělaný kus navíc */ mo?: string[];
   vb?: number;
+  /** totéž zvlášť pro každou vyráběnou věc */ vbp?: Record<string, number>;
   /** výhybka: co smí kterým směrem a kam přednostně */ vf?: Record<number, string>;
   vp?: number;
   /** výhybka: věc, kterou drží, je ze zásob, ne nově vyrobená */ fz?: 1;
@@ -1278,11 +1282,13 @@ const SLOZ = new Map<string, Item>();
 export const POLEVKA = ['z_koren', '38'];
 /** Jídlo z hrnce: jmenuje se podle receptu a zasytí podle toho, co do něj přišlo. */
 const uvarene = (u: string[]): Item => {
-  const k = 'esus|' + u.join('|');
+  // sytost se drží přesně, ukazuje se celá: jinak by se přendáváním po jedné porci ztrácela, nebo množila
+  const f = Math.round(+(u[1] || 38)),
+    k = 'esus|' + u[0] + '|' + f;
   let d = SLOZ.get(k);
   if (!d) {
     const j = receptZ(u[0]);
-    SLOZ.set(k, (d = { ...ITEMS.esus, cs: j.cs, hint: '', food: +(u[1] || 38), water: j.water, warm: j.warm || 8 }));
+    SLOZ.set(k, (d = { ...ITEMS.esus, cs: j.cs, hint: '', food: f, water: j.water, warm: j.warm || 8 }));
   }
   return d;
 };
@@ -1382,7 +1388,7 @@ export const add = (L: St[], s: St): St => {
   const e = L.find(x => same(x, s));
   if (!e) return L[L.push({ ...s }) - 1];
   // stejné jídlo se slije dohromady, takže zasytí průměrně
-  if (e.i === 'esus' && e.u && s.u) e.u = [e.u[0], String(Math.round((+e.u[1] * e.n + +s.u[1] * s.n) / (e.n + s.n)))];
+  if (e.i === 'esus' && e.u && s.u) e.u = [e.u[0], String(Math.round(((+e.u[1] * e.n + +s.u[1] * s.n) / (e.n + s.n)) * 1e4) / 1e4)];
   e.n += s.n;
   return e;
 };

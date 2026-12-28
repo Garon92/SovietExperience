@@ -257,7 +257,7 @@ export const NOVE: Sit[] = [
       55,
       { t: 'Přikreslil i vchod.', tip: true },
       { t: 'Mapa vlasti pro třetí třídu.', give: 'mapa' },
-      { da: [['cigarety', 2]] }
+      { da: [['cigarety', 2]], dar: 1 }
     ),
     pryc('Prodává dál.', 'Projet')
   ]),
@@ -509,7 +509,7 @@ export const NOVE: Sit[] = [
         { t: 'Lovec. Z tajgy neodcházejí svědci.', boj: ['lovec', 1] },
         { m: 'talk' }
       ),
-      V('Nechat dárek', 'gift', 100, { t: 'Ráno ležela na prahu kožešina.', give: 'kozesina' }, undefined, { da: [['sul', 1]] }),
+      V('Nechat dárek', 'gift', 100, { t: 'Ráno ležela na prahu kožešina.', give: 'kozesina' }, undefined, { da: [['sul', 1]], dar: 1 }),
       pryc('Kouř z komína tě chvíli sledoval.')
     ],
     { kraj: ['vsibir', 'jakut', 'dalny'] }
@@ -736,7 +736,7 @@ export const NOVE: Sit[] = [
           ]
         },
         undefined,
-        { da: [['cigarety', 2]] }
+        { da: [['cigarety', 2]], dar: 1 }
       ),
       V('Jít s nimi', 'walk', 100, { t: 'Velbloud ti snědl čepici. Skoro.', h: 4, food: 20, water: 20, nrg: 8, pov: { k: 4 } }),
       pryc('Zvonky slyšíš, i když už nejsou.')
@@ -1197,7 +1197,7 @@ export const NOVE: Sit[] = [
   ),
   S('d_hospoda', 'dum', 'cup', 'V kuchyni je hospoda. Cedule: TICHO, PIJE SE.', [
     V('Dát si jednu', 'vodka', 100, { t: 'Barman šeptá adresy.', uc: ['opily', 1], tip: true }, undefined, { rub: 6 }),
-    V('Zahrát si', 'dice', 48, { t: 'Odcházíš bohatší a rychle.', rub: 26 }, { t: 'Kostky mají svůj názor.', rub: -18 }),
+    V('Zahrát si', 'dice', 48, { t: 'Odcházíš bohatší a rychle.', rub: 26 }, { t: 'Kostky mají svůj názor.', rub: -18 }, { az: 18 }),
     V('Udat je', 'badge', 100, { t: 'Zavřeli. Celý dům tě nenávidí.', pov: { 'f:odbory': 6, 'f:vor': -9 }, calm: -30 })
   ]),
   S(
@@ -1468,7 +1468,7 @@ export const NOVE: Sit[] = [
   ),
   S('h_soused', 'noc', 'bulb', 'Soused klepe. „Nemáte jedno světlo navíc?“', [
     V('Dát žárovku', 'bulb', 100, { t: 'Za chvíli se rozsvítilo naproti.', pov: { m: 8 }, xp: 15 }, undefined, { da: [['zarovka', 1]] }),
-    V('Prodat', 'coin', 100, { t: 'Počítal kopejky dlouho.', rub: 16, pov: { m: -1 } }, undefined, { da: [['zarovka', 1]] }),
+    V('Prodat', 'coin', 100, { t: 'Počítal kopejky dlouho.', rub: 16, pov: { m: -1 } }, undefined, { da: [['zarovka', 1]], dar: 1 }),
     V('Zavřít', 'door', 100, { t: 'Poděkoval. To bylo horší.', pov: { m: -3 } })
   ]),
   S(
@@ -1918,7 +1918,7 @@ export const NOVE: Sit[] = [
     'dice',
     '{jm} prohrál{|a} v kostkách tvoje boty.',
     [
-      V('Vyhrát je zpět', 'dice', 52, { t: 'I s ponožkami soupeře.', give: 'latka', ver: 6 }, { t: 'Teď dlužíš ještě kabát.', rub: -25 }),
+      V('Vyhrát je zpět', 'dice', 52, { t: 'I s ponožkami soupeře.', give: 'latka', ver: 6 }, { t: 'Teď dlužíš ještě kabát.', rub: -25 }, { az: 25 }),
       V('Zaplatit', 'coin', 100, { t: 'Boty voní cizím tabákem.', ver: 9 }, undefined, { rub: 18 }),
       V('Vybít to na {něm|ní}', 'fist', 100, { t: 'Boty zpátky, úsměv pryč.', ver: -16 })
     ],
@@ -2193,7 +2193,8 @@ export const NOVE: Sit[] = [
     'Svatba ve vchodě tři. Chtějí tě za svědka.',
     [
       V('Jít s dárkem', 'gift', 100, { t: 'Tančilo se na betonu.', pov: { m: 13 }, uc: ['hostina', 1], h: 4, food: 40 }, undefined, {
-        da: [['vodka', 1]]
+        da: [['vodka', 1]],
+        dar: 1
       }),
       V('Jít s prázdnou', 'hand', 100, { t: 'Podpis stačil. Pohledy ne.', pov: { m: 4 }, h: 3, food: 25 }),
       V('Zahrát jim', 'music', 100, { t: 'Nevěsta plakala správným způsobem.', pov: { m: 16 }, rub: 20, h: 4 }, undefined, {
@@ -2303,15 +2304,21 @@ export const NOVE: Sit[] = [
     'people',
     'U brány stojí pět lidí. Chtějí práci za polévku.',
     [
-      V('Vzít je na den', 'pot', 100, {
-        t: 'Dvůr nikdy neběžel líp.',
-        ztr: 0.15,
-        skl: [
-          ['ocel', 8],
-          ['prkna', 6]
-        ],
-        pov: { m: 6, 'f:odbory': 4 }
-      }),
+      V(
+        'Vzít je na den',
+        'pot',
+        100,
+        {
+          t: 'Dvůr nikdy neběžel líp.',
+          skl: [
+            ['ocel', 8],
+            ['prkna', 6]
+          ],
+          pov: { m: 6, 'f:odbory': 4 }
+        },
+        undefined,
+        { jidD: [0.15, 5] }
+      ),
       V('Vybrat jednoho', 'person', 100, { t: 'Ostatní mu popřáli.', crew: true }),
       V('Zavřít bránu', 'lock', 100, { t: 'Seděli tam do večera.', pov: { m: -4 } })
     ],
@@ -2362,7 +2369,8 @@ export const NOVE: Sit[] = [
     'Starý mistr se přišel jen podívat.',
     [
       V('Pozvat ho dál', 'cup', 100, { t: 'Ukázal na tři chyby a jeden zázrak.', dov: ['mec', 12], plan: '?', h: 1 }, undefined, {
-        da: [['caj', 1]]
+        da: [['caj', 1]],
+        dar: 1
       }),
       V(
         'Zeptat se na názor',

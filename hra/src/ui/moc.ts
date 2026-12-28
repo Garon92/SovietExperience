@@ -195,7 +195,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
           'Když proud nestačí, číslo Proud klesá všem.'
         )
       )}</div>
-      <h2 style="margin:13px 0 8px;font-size:19px;color:var(--t2)">Vyhláška</h2><div class="mcy">${VYHLASKY.map(v => `<button class="${c.vyhl === v.id ? 'on' : ''}" data-v="${v.id}" ${T(v.cs, v.plus[0].toUpperCase() + v.plus.slice(1) + '.', [['ale', v.minus, -1], ...CISLA.filter(q => v.c[q.id]).map(q => [q.cs, sk(v.c[q.id]!), (q.id === 'strach' ? v.c[q.id]! < 0 : v.c[q.id]! > 0) ? 1 : -1] as any)] as any, 'Platí jen jedna, změnit jde kdykoliv.')}>${ic(v.ic)}<b>${v.cs}</b><small>${v.plus}</small><em>${v.minus}</em></button>`).join('')}</div></div>`;
+      <h2 style="margin:13px 0 8px;font-size:19px;color:var(--t2)">Vyhláška</h2><div class="mcy">${VYHLASKY.map(v => `<button class="${c.vyhl === v.id ? 'on' : ''}" data-v="${v.id}" ${T(v.cs, v.plus[0].toUpperCase() + v.plus.slice(1) + '.', [['ale', v.minus, -1], ...(M.dan(c, v.id) !== M.dan(c, '') ? [['daně za den', `místo ${M.dan(c, '')} ₽ ${M.dan(c, v.id)} ₽`, M.dan(c, v.id) > M.dan(c, '') ? 1 : -1] as any] : []), ...CISLA.filter(q => v.c[q.id]).map(q => [q.cs, sk(v.c[q.id]!), (q.id === 'strach' ? v.c[q.id]! < 0 : v.c[q.id]! > 0) ? 1 : -1] as any)] as any, 'Platí jen jedna, změnit jde kdykoliv.')}>${ic(v.ic)}<b>${v.cs}</b><small>${v.plus}</small><em>${v.minus}</em></button>`).join('')}</div></div>`;
     }
     return `<div class="mct mes"><div class="mcl"><div class="mcn"><span class="lm ${sv ? 'on' : ''}">${ic('bulb')}</span><div><h2>${C.cs}</h2><em>${KRAJ[C.kraj].cs}${M.jeHlavni(m) ? ', hlavní město' : ''}</em></div><div class="ot">${
       L.length > 1
@@ -315,7 +315,13 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       h = (k: string) => PLANY5.find(q => q.hacek[0] === k)!.hacek;
     if (p) {
       const zb = 28 - p.den;
-      return `<div class="mcx">${ic(p.P.ic)}<h2>${p.P.cs}</h2><div class="li"><i style="width:${(p.ma / p.n) * 100}%"></i><span>${p.P.cil.replace('{n}', String(p.n))}: ${p.ma} z ${p.n}</span></div><div class="hk">${S.moc.hacky.map(k => `<span class="z">${ic(h(k)[1])}${h(k)[2]}</span>`).join('')}<span class="d">${ic(p.P.dar[1])}${p.P.dar[2]}</span><span style="color:var(--t2)" ${T('Předčasně', 'Splň plán do 28 dní a dostaneš i bod vlastnosti.')}>${ic('clock')}${zb > 0 ? `předčasně ještě ${dni(zb)}` : zb === 0 ? 'předčasně ještě dnes' : 'na čas už to není'}</span></div><button class="bt vzdp" data-vzdat ${T('Vzdát plán', 'Háčky zmizí, dar nepřijde. Pak si vybereš jiný.')}>${ic('x')}${vzdat ? 'Opravdu vzdát?' : 'Vzdát'}</button></div>${dary()}`;
+      return `<div class="mcx">${ic(p.P.ic)}<h2>${p.P.cs}</h2><div class="li"><i style="width:${(p.ma / p.n) * 100}%"></i><span>${p.P.cil.replace('{n}', String(p.n))}: ${p.ma} z ${p.n}</span></div><div class="hk">${M.platne(
+        S.moc.hacky
+      )
+        .map(k => `<span class="z">${ic(h(k)[1])}${h(k)[2]}</span>`)
+        .join(
+          ''
+        )}<span class="d">${ic(p.P.dar[1])}${p.P.dar[2]}</span><span style="color:var(--t2)" ${T('Předčasně', 'Splň plán do 28 dní a dostaneš i bod vlastnosti.')}>${ic('clock')}${zb > 0 ? `předčasně ještě ${dni(zb)}` : zb === 0 ? 'předčasně ještě dnes' : 'na čas už to není'}</span></div><button class="bt vzdp" data-vzdat ${T('Vzdát plán', 'Háčky zmizí, dar nepřijde. Pak si vybereš jiný.')}>${ic('x')}${vzdat ? 'Opravdu vzdát?' : 'Vzdát'}</button></div>${dary()}`;
     }
     if (!M.petiletkaJde()) {
       const n = M.krajuCelych();

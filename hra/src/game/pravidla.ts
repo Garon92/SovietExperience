@@ -18,6 +18,7 @@ import {
   take,
   spend,
   volne,
+  zRuky,
   it,
   um,
   mod,
@@ -129,30 +130,51 @@ export function prozrad(od: string, km: (a: string, b: string) => number, do_ = 
 // ——— příjezd ———
 const F = (t: string, x: Partial<Fx> = {}): Fx => ({ t, ...x });
 const V = (cs: string, ic: string, p: number, ok: Fx, no?: Fx, x: Partial<Vol> = {}): Vol => ({ cs, ic, p, ok, no, ...x });
-const sit = (id: string, ic: string, t: string, o: Vol[], k: any = {}) => ({ s: { id, kde: ['cesta'], ic, t, o }, k });
+/** `byla` se zavolá, až když si hráč opravdu něco vybral: na co se jen čekalo, to se příště nabídne znovu. */
+const sit = (id: string, ic: string, t: string, o: Vol[], k: any = {}, byla?: () => void) => ({
+  s: { id, kde: ['cesta'], ic, t, o },
+  k,
+  probehla: byla
+});
 type Sit = ReturnType<typeof sit>;
 const naklad = (a: Auto | null) => naOcich(a);
 const okr = (n: number) => Math.max(5, Math.round(n / 5) * 5);
 
-function myto(a: Auto | null): Sit | null {
+/** `znova` = po nepovedeném smlouvání: cena už stoupla a mluvit s nimi nejde. */
+function myto(a: Auto | null, znova = 0): Sit | null {
   if ((S.stats.myto || 0) >= dayN()) return null;
-  const c = okr((14 + naklad(a) * 0.05) * (rodak() ? 0.5 : 1)),
+  const c = znova || okr((14 + naklad(a) * 0.05) * (rodak() ? 0.5 : 1)),
+    draz = okr(c * 1.4),
     n = clamp(2 + Math.floor(cityS().danger / 2), 2, 4),
     zapl = () => void (S.stats.myto = dayN() + 3);
   return sit(
-    'myto',
+    znova ? 'myto2' : 'myto',
     'zavora',
-    R.pick(['Závora z kolejnice. „Tady se platí.“', 'Dva žigulíky napříč a stolek s pokladnou.', 'Chlap v čepici počítá auta. A lidi.']),
+    znova
+      ? `Závora je pořád dole. „Říkali jsme ${c}.“`
+      : R.pick(['Závora z kolejnice. „Tady se platí.“', 'Dva žigulíky napříč a stolek s pokladnou.', 'Chlap v čepici počítá auta. A lidi.']),
     [
       V('Zaplatit', 'coin', 100, F('Dal ti stvrzenku. Platí tři dny.', { fce: zapl }), undefined, { rub: c }),
-      V(
-        'Smlouvat',
-        'conv',
-        38,
-        F('Dneska výjimečně. Prý.', { fce: zapl, xp: 20 }),
-        F(`Cena právě stoupla. ${okr(c * 1.4)} ₽.`, { rub: -okr(c * 1.4), fce: zapl }),
-        { m: 'talk' }
-      ),
+      ...(znova
+        ? []
+        : [
+            V(
+              'Smlouvat',
+              'conv',
+              38,
+              F('Dneska výjimečně. Prý.', { fce: zapl, xp: 20 }),
+              // bez peněz žádná stvrzenka: závora zůstane dole a je potřeba to vyřešit jinak
+              S.rub >= draz
+                ? F(`Cena právě stoupla. ${draz} ₽.`, { rub: -draz, fce: zapl })
+                : F(`Cena právě stoupla. ${draz} ₽. Tolik nemáš a oni to vidí.`, {
+                    fce: () => {
+                      const m = myto(a, draz);
+                      if (m) hra?.spust(m, 'cesta', 300, true);
+                    }
+                  }),
+              { m: 'talk' }
+            )
+          ]),
       a
         ? V(
             'Prorazit závoru',
@@ -171,8 +193,9 @@ function myto(a: Auto | null): Sit | null {
 function hostina(): Sit | null {
   const c = cityS();
   if (c.met['host'] || povK() < -20) return null;
-  c.met['host'] = 1;
-  const ma = ['vino', 'cokolada', 'caj', 'vodka', 'med'].filter(i => has(S.inv, i)),
+  const vse = ['vino', 'cokolada', 'caj', 'vodka', 'med'].filter(i => has(S.inv, i)),
+    // napřed to, co se smí dát z ruky: zamčená láhev nesmí zakrýt volný čaj
+    ma = [...vse.filter(i => zRuky([S.inv], i) > 0), ...vse],
     st = () => {
       c.host = S.t + 1440;
       S.warm = Math.max(S.warm, 80);
@@ -206,7 +229,9 @@ function hostina(): Sit | null {
           ]
         : []),
       V('Omluvit se', 'end', 100, F('Chleba zůstal na stole. Dívají se.', { pov: { k: -5 } }))
-    ]
+    ],
+    {},
+    () => (c.met['host'] = 1)
   );
 }
 function vratnice(a: Auto | null): Sit | null {
@@ -248,11 +273,17 @@ export function lodTyp(d = dayN()): 'nic' | 'zbozi' | 'lide' | 'prazdna' | 'bali
 }
 const CIZI = ['kava', 'cokolada', 'cigarety', 'kazeta', 'magnetofon', 'vonavka', 'televizor', 'hodinky', 'cip', 'baterie'];
 function lod(): Sit | null {
+  const v = lodNabidka();
+  if (!v) return null;
+  const c = cityS(),
+    k = 'lod' + Math.floor(dayN() / 3.5);
+  return { ...v, probehla: () => void (c.met[k] = 1) };
+}
+function lodNabidka(): Sit | null {
   const c = cityS(),
     t = lodTyp(),
     k = 'lod' + Math.floor(dayN() / 3.5);
   if (t === 'nic' || c.met[k]) return null;
-  c.met[k] = 1;
   const sl = rodak() ? 0.8 : 1;
   if (t === 'zbozi') {
     const i = CIZI[hash(k + S.city) % CIZI.length],

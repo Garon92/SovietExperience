@@ -156,9 +156,9 @@ export function porazka(G: Hra): Porazka {
   // gang: vezme peníze a věci, ale jdou najít
   // vorové drží slovo: peníze nechají. Věřící tě odnesou dřív, než ti stihnou obrátit kapsy
   const klid = prizen('verici') >= 4,
-    rub = maEf('skrys') || prizen('vor') >= 3 || klid ? 0 : Math.round(S.rub * 0.6),
+    rub = maEf('skrys') || prizen('vor') >= 3 || klid ? 0 : Math.floor(S.rub * 0.6),
     x = klid ? [] : vezmou(0.6, true);
-  S.rub -= rub;
+  S.rub = Math.round((S.rub - rub) * 10) / 10;
   if (rub) L.push(['coin', rub + ' ₽ je pryč']);
   if (x.length) {
     const k = G.skrysGangu(x);

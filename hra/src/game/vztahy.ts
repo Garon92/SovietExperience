@@ -136,6 +136,7 @@ export function duchV(q: Crew, L: Crew[]): number {
 /** Ráno: každá dvojice se o kousek posune a dvojicím, které se mají rády nebo nesnesou, se podle toho změní nálada. */
 export function denVztahu(G: Hra) {
   if (!S.parta.length && !vsichni().length) return;
+  sparuj();
   const skup = [S.parta, (S.cities[domov()]?.crew || []).filter(q => !q.vyp)],
     tanci = maVec(S.cities[domov()], 'tanecni') ? 6 : 0;
   skup.forEach((L, i) => {
@@ -163,7 +164,28 @@ export function denVztahu(G: Hra) {
   }
   void G;
 }
+/** Kdo se dal dohromady ještě venku, zůstane dvojicí i u hráče, ať přišli v jakémkoli pořadí. */
+export function sparuj() {
+  const L = vsichni();
+  for (const a of L)
+    for (const r of S.lide?.[a.id]?.rod || []) {
+      const b = r.startsWith('par:') && L.find(q => q.id === r.slice(4));
+      if (!b || b === a || protejsek(a) || protejsek(b)) continue;
+      const q = pis(a, b);
+      q.t = 'par';
+      q.od = dayN();
+      q.v = Math.max(q.v, 62);
+    }
+}
 function rozchod(a: Crew, b: Crew) {
+  // rozešli se doopravdy: ani to, co mezi nimi bylo dřív, už neplatí
+  for (const [x, y] of [
+    [a, b],
+    [b, a]
+  ]) {
+    const c = S.lide?.[x.id];
+    if (c?.rod) c.rod = c.rod.filter(r => r !== 'par:' + y.id);
+  }
   const q = pis(a, b);
   delete q.t;
   delete q.sv;
@@ -216,7 +238,8 @@ export function vyberScenu(G: Hra, jen?: Scena['kdy']): { s: Scena; a: Crew; b: 
   else
     for (const a of P) {
       const b = protejsek(a);
-      if (b && !P.includes(b)) zkus(a, b, 'parta', true);
+      // stýská se jen po tom, kdo opravdu čeká doma: ne po tom, kdo se belhá s partou nebo je sám na cestě
+      if (b && !b.vyp && !S.parta.includes(b)) zkus(a, b, 'parta', true);
     }
   if (!D.length) return null;
   const i = R.w(Object.fromEntries(D.map((d, i) => [i, d.w])));
@@ -281,6 +304,7 @@ export function srovnejPary() {
       delete q.sv;
     } else (ma.add(a), ma.add(b));
   }
+  sparuj();
 }
 /** Dítě, kterému starší hra nestihla dát jméno: otázka přijde znovu. Kdo jméno má, toho se to netýká. */
 export function srovnejDeti() {
@@ -292,6 +316,7 @@ export function srovnejDeti() {
 }
 function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
   const q = pis(a, b),
+    v0 = q.v,
     pred = stavV(a, b);
   if (f.v || f.z) posun(a, b, f.v || 0, f.z);
   if (f.ver1) a.ver = clamp((a.ver ?? 50) + f.ver1, 0, 100);
@@ -342,7 +367,10 @@ function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
   }
   const po = stavV(a, b);
   if (po !== pred) return `${jm(a)} a ${jm(b)}: ${STAV_V[po].cs}`;
-  if (f.v) return `${jm(a)} a ${jm(b)}: vztah ${f.v > 0 ? '+' : '−'}${Math.abs(f.v)}`;
+  // říká se, co se doopravdy pohnulo: u dobrých přátel přibývá pomaleji a výš než naplno to nejde
+  const d = Math.round(q.v) - Math.round(v0);
+  if (f.v)
+    return `${jm(a)} a ${jm(b)}: ${d ? `vztah ${d > 0 ? '+' : '−'}${Math.abs(d)}` : f.v > 0 ? 'blíž už k sobě mít nemůžou' : 'vztah se nezměnil'}`;
 }
 /** Odejde navždy, a s ním i ten, s kým má svatbu. Kdo je na cestě nebo ho drží pán, ten odejít nemůže. Vrátí, kdo všechno šel. */
 export function odejde(x: Crew, vz = -20): Crew[] {

@@ -38,6 +38,7 @@ import { jdePouzit, kolemVoda, kolikDa } from '../game/pouziti';
 import { AUT } from '../data/auta';
 import { autaTu, autoJm, kapacita, naplneno, nakladK, nespaleno, vejde, lehkeLetadlo, type Kam, hotove } from '../game/obchod';
 import { kusu, vedle, srovnej } from '../game/veci';
+import type { Box } from '../world/level';
 import { HROMADKA, uNohou, zapis } from '../game/odlozene';
 import { volby, pis } from './menu';
 import { ic, im, itm, zamek, facts, qn, score, U, imK, sg } from './kit';
@@ -188,8 +189,15 @@ const RAZENI: [string, (a: St, b: St) => number][] = [
 const uroven = (s: St) => s.q || 0;
 /** Kolik kusů naráz přidá krok u „nosit u sebe“: náboje po deseti. */
 const krokN = (s: St) => (it(s).cat === 'naboje' ? 10 : 1);
+/** Do čeho se odkládá: cizí skříň, nebo hromádka na zemi (`zem`). `b` = na čem se pozná, že ji hráč vybral do dna. */
+export interface Skrin {
+  id: string;
+  cs: string;
+  zem?: boolean;
+  b?: Box;
+}
 /** Batoh; vedle něj sklad, auto, nebo místo, kam se dají věci odložit. `auto` = které auto má být vedle, `skrin` = otevřená cizí skříň. */
-export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: string }) {
+export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
   const G = ui.G,
     home = G.isHome(),
     /** Kde se dá odkládat: všude mimo domov. Hromádka vznikne, až když do ní něco přijde. */
@@ -509,6 +517,13 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
     telo();
     detail();
   };
+  /** Kdo vybere cizí skříň do dna odsud, dopadne stejně, jako když ji vybere rovnou. */
+  let cizi = !!skrin?.b && !!(G.c.boxes[skrin.id] || []).length;
+  const doDna = () => {
+    if (!cizi || kam !== TADY || G.c.boxes[skrin!.id]?.length) return;
+    cizi = false;
+    G.vybrano(skrin!.b!);
+  };
   const jeste = (s: St) => S.inv.includes(s) || (!!kam && sada('store').includes(s)) || Object.values(S.eq).includes(s);
   /** Nechá věc tady: ve skříni, na hromádce u nohou, nebo založí novou. */
   const odloz = (x: St) => {
@@ -520,8 +535,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
   /** Skladem je i náklad vlaku, ve kterém hráč jede, a ten má svůj strop. */
   const plno = () => ui.toast(kam === 'sklad' ? 'Vlak je plný' : lehkeLetadlo(autaTu().find(a => a.id === kam)) || 'Auto je plné', icK(kam!), -1);
   /** Zamčenou věc nejde nechat ležet venku, ať se to zkusí kterýmkoli způsobem. Do skříně, skladu a auta ano. */
-  const drziZamek = (s: St) => kam === TADY && !skrin && jeZam(s) && (ui.toast('Je to zamčené', 'zamek', -1), true);
-  const udelej = (a: string, s: St, odkud: Kde, n = s.n) => {
+  const drziZamek = (s: St) => kam === TADY && (!skrin || skrin.zem) && jeZam(s) && (ui.toast('Je to zamčené', 'zamek', -1), true);
+  const udelej = (a: string, s: St, odkud: Kde, n = s.n, misto?: Slot) => {
     if (odjelo()) return kresli();
     if (daleko(odkud) || (a === 'put' && kam === DOMA)) return void nedosahne();
     // věc mezitím odešla jinam: vybraná už být nemůže
@@ -532,14 +547,22 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
     const z = sada(odkud);
     if (a === 'use') {
       // z auta se věc nejdřív vezme do ruky
-      if (odkud === 'store' && kam !== 'sklad') {
+      const zAuta = odkud === 'store' && kam !== 'sklad';
+      if (zAuta) {
         const x = take(z, s, 1);
         if (!x) return;
         s = add(S.inv, x);
       }
-      if (!G.use(s)) return;
+      if (!G.use(s)) {
+        // nešlo to: věc se vrátí, odkud byla
+        const x = zAuta && take(S.inv, s, 1);
+        if (x) add(z, x);
+        return kresli();
+      }
+      doDna();
     } else if (a === 'on') {
-      ui.equip(s, z);
+      ui.equip(s, z, misto);
+      doDna();
       fig.hraj(it(s).slot === 'zbran' ? 'aim' : 'search');
     } else if (a === 'off') {
       const k = slotOf(s)!;
@@ -558,6 +581,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
       else if (x) add(a === 'put' ? sada('store') : S.inv, x);
       // z vybrané hromádky na zemi nic nezbude
       if (a === 'take' && kam === TADY && !z.length && !skrin) ((zem = ''), G.bags());
+      if (a === 'take') doDna();
     } else if (a === 'drop') {
       if (jeZam(s)) return ui.toast('Je to zamčené', 'zamek', -1);
       const x = take(S.inv, s, n);
@@ -639,9 +663,11 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
     t.g.remove();
     nedavno = performance.now();
     const [, k] = cil(ev.clientX, ev.clientY),
-      d = it(t.s);
+      d = it(t.s),
+      // puštěná na konkrétní místo pro zbraň patří tam; na postavu si hra vybere sama
+      sl = (document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-s]') as HTMLElement | null)?.dataset.s;
     if (k === 'eq' && t.k !== 'eq') {
-      if (d.slot) return udelej('on', t.s, t.k);
+      if (d.slot) return udelej('on', t.s, t.k, t.s.n, d.slot === 'zbran' && (sl === 'zbran' || sl === 'zbran2') ? sl : undefined);
       if (jdePouzit(t.s)) return udelej('use', t.s, t.k);
     } else if (k === 'inv' && t.k === 'store') return udelej('take', t.s, t.k);
     else if (k === 'store' && t.k === 'inv') return udelej('put', t.s, t.k);
@@ -688,6 +714,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: { id: string; cs: strin
     m => {
       if (!m || ui.cur !== 'bag') return;
       if (kam === TADY && !skrin && G.c.boxes[zem] && !G.c.boxes[zem].length) ((zem = ''), G.bags());
+      doDna();
       G.save();
       ui.hud();
       kresli();

@@ -144,7 +144,11 @@ export const ZABRANY = new Set(['plot', 'zed']);
 export const key = (x: number, z: number) => z * 1000 + x;
 /** Kolik krabiček věci je ve skladu a jak se z něj berou: náboje jsou po pěti až šesti. */
 const kus = (i: string) => it(i).stack || 1;
+/** Kusů v jedné krabičce: dvůr počítá krabičky, hráči se všude ukazují kusy. */
+export const vKrabici = kus;
 export const skl = (i: string) => Math.floor(has(S.store, i) / kus(i));
+/** Má hala ve skladu na celou další dávku? */
+export const maNaDavku = (L: St[], R: Rec) => R.in.every(([i, n]) => volne(L, i) >= n * kus(i));
 /** Vozík: 0 stojí ve vozovně, 1 veze, 2 vrací se. */
 export interface Vuz {
   st: 0 | 1 | 2;
@@ -2011,9 +2015,12 @@ export class Yard {
         if (m.hn! % 2) n++;
       }
       if (m.mo) {
-        m.vb = (m.vb || 0) + n * this.navic(m);
-        const w = Math.floor(m.vb + 1e-9);
-        m.vb -= w;
+        // na kus zdarma se šetří u každé věci zvlášť: devět baterií nedá družici
+        const P = (m.vbp ||= m.vb ? { [R.out]: m.vb } : {}),
+          v = (P[R.out] || 0) + n * this.navic(m),
+          w = Math.floor(v + 1e-9);
+        m.vb = undefined;
+        P[R.out] = v - w;
         n += w;
       }
       if (R.b) {
@@ -2449,13 +2456,21 @@ export class Yard {
       (RUCNE + (1 - RUCNE) * (n >= 0 ? this.nets[n].s[this.tridaH(h)] : 0))
     );
   }
+  /** Měření dvora na dálku: haly jen berou proud a hlásí svoje tempo, dávky za ně počítá den po dni skutečný sklad. */
+  oko?: { r: Record<string, number>; stoji: Set<string> };
+  /** Vejde se domů celá další dávka, i když vedle dodělají ty, co už jedou? */
+  private vejdeDavka(k: string, R: Rec) {
+    let n = 0;
+    for (const [q, h] of Object.entries(this.c.haly!)) if (q !== k && h.p > 0 && this.halaRec(h)?.out === R.out) n += this.halaRec(h)!.n;
+    return this.misto(R.out) - n >= Math.min(R.n, this.vejde(R.out) / kus(R.out));
+  }
   /** Hala bere z domácích zásob a zase je tam dává. */
   private haly(dt: number, speed: number) {
     const vem = (R: Rec) => {
       for (const [i, n] of R.in) {
-        spend([S.store], i, n);
-        this.pis('s', i, -n / kus(i));
-        this.pis('u', i, n / kus(i));
+        spend([S.store], i, n * kus(i));
+        this.pis('s', i, -n);
+        this.pis('u', i, n);
       }
     };
     for (const [k, h] of Object.entries(this.c.haly!)) {
@@ -2468,12 +2483,17 @@ export class Yard {
         h.st = 'vyber';
         continue;
       }
+      if (this.oko) {
+        h.st = this.oko.stoji.has(k) ? 'ceka:' : 'jede';
+        this.oko.r[k] = (this.oko.r[k] || 0) + (dt * speed * this.halaTempo(k, h)) / R.t;
+        continue;
+      }
       if (h.p <= 0) {
-        if (this.misto(R.out) <= 0) {
+        if (!this.vejdeDavka(k, R)) {
           h.st = 'plno';
           continue;
         }
-        const mi = R.in.find(([i, n]) => volne(S.store, i) < n);
+        const mi = R.in.find(([i, n]) => volne(S.store, i) < n * kus(i));
         if (mi) {
           h.st = 'ceka:' + mi[0];
           continue;
@@ -2488,7 +2508,7 @@ export class Yard {
         this.doSkladu(R.out, R.n);
         h.p -= 1;
         // další várka jen z toho, co opravdu je; jinak se začne znovu od nuly
-        if (this.misto(R.out) > 0 && R.in.every(([i, n]) => volne(S.store, i) >= n)) {
+        if (this.vejdeDavka(k, R) && maNaDavku(S.store, R)) {
           vem(R);
           h.p = Math.max(1e-6, h.p);
         } else {

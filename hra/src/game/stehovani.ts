@@ -391,6 +391,8 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
     delete o.tokM;
     delete o.tokV;
     delete o.tokK;
+    delete o.tokH;
+    delete o.zlom;
   }
   stat('stehovani');
   zapis('home', `Nový domov: ${misto(P.kam)!.cs}`);

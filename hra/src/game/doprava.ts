@@ -1076,16 +1076,27 @@ export function opravVrak(G: Hra, a: Auto): string {
   return 'ok';
 }
 /** Oprava: kolik součástek chce do plného stavu. */
-export const cenaOpravy = (a: Auto) => Math.max(1, Math.ceil(((100 - a.st) / 100) * dilny[a.t] * (um('mecLevne') ? 0.5 : 1)));
+const plnaOprava = (a: Auto) => Math.max(1, Math.ceil(((100 - a.st) / 100) * dilny[a.t] * (um('mecLevne') ? 0.5 : 1)));
+/** Do jakého stavu to mechanik umí dostat. */
+export const stropOpravy = () => Math.min(100, 82 + S.dov.mec * 0.4);
+/** Kolik součástek oprava vezme: jen tolik, kolik stačí na stav, který mechanik zvládne. */
+export function cenaOpravy(a: Auto): number {
+  const plna = plnaOprava(a),
+    zaKus = Math.max(0.01, 100 - a.st) / plna;
+  return clamp(Math.ceil((stropOpravy() - a.st) / zaKus - 1e-6), 1, plna);
+}
+/** V jakém stavu bude, když je na opravu tolik součástek. */
+export const poOprave = (a: Auto, mam: number) =>
+  Math.max(a.st, Math.min(stropOpravy(), a.st + ((100 - a.st) * Math.min(mam, cenaOpravy(a))) / plnaOprava(a)));
 export function opravAuto(G: Hra, a: Auto): string {
   if (a.st > 97) return 'Jede jako nové';
-  const strop = Math.min(100, 82 + S.dov.mec * 0.4);
+  const strop = stropOpravy();
   if (a.st >= strop - 0.5) return 'Líp to neumíš';
   const n = cenaOpravy(a),
     m = Math.min(n, poRuce('soucastky'));
   if (!m) return 'Chybí součástky';
   zPoRuky('soucastky', m);
-  a.st = clamp(a.st + ((100 - a.st) * m) / n, 0, strop);
+  a.st = poOprave(a, m);
   G.pass(20 + m * 12);
   cvic('mec', 40, 'auto');
   return 'ok';

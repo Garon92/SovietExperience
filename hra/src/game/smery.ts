@@ -9,8 +9,7 @@ import { svitiSvaz } from './moc';
 import { hl } from './hlasy';
 import { misto } from '../data/mista';
 import { VYSTAVISTE } from '../data/moskva';
-import { kmM } from './doprava';
-import { trasy } from './trasy';
+import { trasaKm, trasy } from './trasy';
 import { zapis } from './denik';
 import { MOD } from '../data/rules';
 import type { Mod } from '../data/rules';
@@ -81,7 +80,7 @@ export function ukolySmeru(): [string, Goal][] {
       'cesta',
       {
         id: 'auto',
-        cs: 'Sežeň si auto',
+        cs: 'Sežeň si, čím jezdit',
         ic: 'truck',
         n: 1,
         have: () => (S.auta || []).filter(a => !(a as any).vrak).length,
@@ -105,14 +104,7 @@ export function ukolySmeru(): [string, Goal][] {
     ['vydelek', { id: 'trasy5', cs: 'Měj pět tras najednou', ic: 'kam', n: 5, have: () => trasy().length, xp: 900 }],
     [
       'trasy5',
-      {
-        id: 'dalka',
-        cs: 'Trasa delší než 2 000 km',
-        ic: 'map',
-        n: 2000,
-        have: () => Math.round(Math.max(0, ...trasy().map(t => kmM(t.a, t.b)))),
-        xp: 1400
-      }
+      { id: 'dalka', cs: 'Trasa delší než 2 000 km', ic: 'map', n: 2000, have: () => Math.round(Math.max(0, ...trasy().map(trasaKm))), xp: 1400 }
     ],
     ['dalka', { id: 'milion', cs: 'Vydělej milion', ic: 'coin', n: 1e6, have: vydelano, xp: 9000 }],
     ['hlasem', { id: 'hlasy5', cs: 'Dojdi za pěti hlasy', ic: 'radio', n: 5, have: st('hlasu'), xp: 260 }],

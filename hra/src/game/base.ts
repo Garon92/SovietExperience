@@ -1,5 +1,5 @@
 // Základna, dny, ovládnutí domů, cesta do jiného města. Rozšiřuje jádro hry.
-import { denVztahu } from './vztahy';
+import { denVztahu, sparuj } from './vztahy';
 import { darPodz } from './podzemi';
 import { dejUc } from './ucinky';
 import { dorovnejPalandy, zUtulna } from './zarid';
@@ -33,7 +33,7 @@ import { oddech } from './oddech';
 import { Npc, worth, makeNpc } from './people';
 import { novyClovek, uHrace, uloz, rysJm, veta, pamatuj } from './lide';
 import { novyCrew as zKoho, denDoma, platny } from './domov';
-import { denSvazu, zpravaTrhu, zasobaMesta } from './obchod';
+import { denSvazu, zpravaTrhu, zasobaMesta, visi } from './obchod';
 import { denDluhu } from './vymahaci';
 import { denDvoru } from './dvory';
 import { cilPatro } from './obsazeni';
@@ -1121,6 +1121,8 @@ export class Hra extends Dvur {
     return this.mades('>' + i);
   }
   checkGoals() {
+    // prodej, který jde vzít zpátky, ještě nic nesplnil: počká se, až hráč od pultu odejde
+    if (visi.jde()) return;
     kontrolaPrizne(this);
     if (S.ukoly?.some(u => u.hl)) srovnejSliby(this);
     const P = zkusPlan(this);
@@ -1866,6 +1868,7 @@ export class Hra extends Dvur {
     // tentýž člověk se nepřidá podruhé, i kdyby u dveří stál dvakrát
     const uz = n.c && uHrace(n.c.id);
     if (uz) return uz;
+    if (n.c?.mrtvy) return null;
     const kam = kamNovy();
     if (!kam) return null;
     const q = this.novyCrew(n.c || null),
@@ -1881,6 +1884,7 @@ export class Hra extends Dvur {
       // s kým hráč zrovna mluví, ten se přidá, až hovor skončí
       if (!this.units.some(u => u.npc?.c?.id === q.id)) druzinaSem(this);
     }
+    sparuj();
     stat('parta');
     return q;
   }
