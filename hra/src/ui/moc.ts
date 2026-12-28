@@ -251,7 +251,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       R.obchod.zbo.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1] as any),
       R.obchod.ne
     )}>${ic('scales')}<b>${R.obchod.cs}</b><span class="ce">${ceny(R.obchod.zbo, R.obchod.rub)}</span></button>
-    <button data-r="tech" ${t.ne ? 'data-off="1"' : ''} ${T(t.cs, 'Cesta technikou, na hodinu a půl. Když se nepovede, půlka materiálu je pryč.', [[DOV[nej].cs, `${Math.round(Math.max(S.dov[nej], ...S.parta.map(q => q.dov?.[nej] || 0)))} z ${t.min}`, S.dov[nej] >= t.min ? 1 : -1], ...t.zbo.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1])] as any, t.ne)}>${ic('gears')}<b>${t.cs}</b><span class="ce">${ceny(t.zbo)}</span><span class="sa">${pct(t.sance)}</span></button></div>${tu ? '' : `<small style="font:15px 'PT Mono';color:#b3a37d">Na místě by to bylo levnější.</small>`}${jeste ? `<div class="mra"><h4>Co ještě by pomohlo</h4>${jeste}</div>` : ''}</div>`;
+    <button data-r="tech" ${t.ne ? 'data-off="1"' : ''} ${T(t.cs, 'Cesta technikou, na hodinu a půl. Když se nepovede, půlka materiálu je pryč.', [[t.kdo ? `${DOV[nej].cs}, ${t.kdo.split(' ')[0]}` : DOV[nej].cs, `${Math.round(t.um)} z ${t.min}`, t.um >= t.min ? 1 : -1], ...t.zbo.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1])] as any, t.ne)}>${ic('gears')}<b>${t.cs}</b><span class="ce">${ceny(t.zbo)}</span><span class="sa">${pct(t.sance)}</span></button></div>${tu ? '' : `<small style="font:15px 'PT Mono';color:#b3a37d">Na místě by to bylo levnější.</small>`}${jeste ? `<div class="mra"><h4>Co ještě by pomohlo</h4>${jeste}</div>` : ''}</div>`;
   };
   const jine = (m0: string) => {
     const L = M.zijeProblem().filter(p => p.m !== m0);
@@ -385,8 +385,8 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
         'Materiál se vozí po částech.'
       )}>${ic(s.ic)}<h3>${s.cs}${n ? ` ${n}×` : ''}</h3><p>${s.t}</p><div class="fz">${s.f
         .map(
-          ([cs, , d], j) =>
-            `<div><b>${cs}</b><span ${T(cs, 'Práce trvá, i když jsi jinde.', [...M.cenaFaze(s, j).map(([k, q]) => [ITEMS[k].cs, q] as any), ['trvá', dni(d)]])}>${M.cenaFaze(
+          ([cs], j) =>
+            `<div><b>${cs}</b><span ${T(cs, 'Práce trvá, i když jsi jinde.', [...M.cenaFaze(s, j).map(([k, q]) => [ITEMS[k].cs, q] as any), ['trvá', dni(M.dobaFaze(s, j))]])}>${M.cenaFaze(
               s,
               j
             )

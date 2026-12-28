@@ -1,7 +1,7 @@
 // POZOR, PROZRAZUJE: co se děje u pultu, když za ním stojí hráč, a lidé, kteří ke krámu doopravdy chodí.
 import type { Hra } from './base';
 import { Unit, SPD } from './units';
-import { S, add, clamp, dayN, hour, it, mk, mod, storm, val, type St } from '../core/state';
+import { S, add, clamp, dayN, hour, it, mk, mod, storm, val, zKrabic, type St } from '../core/state';
 import { hash, R } from '../core/rng';
 import { ITEMS } from '../data/items';
 import { MESTO } from '../data/cities';
@@ -15,6 +15,8 @@ import { podobaParty, podobaVenku } from './podoba';
 import { cz, naCenu, oKomSeMluvi, svaz, ix, zapisCeny } from './obchod';
 import { zuri } from './vanice';
 import * as K from './kram';
+import { povest } from './rezie';
+import { jeSnih } from './hrnec';
 import type { Kram, Prani } from './kram';
 
 // ——— kdo stojí před pultem ———
@@ -96,20 +98,25 @@ const host = (c: Ctx, typ: string, rec: string, volby: Volba[], o: Partial<Host>
   reg: o.s && o.ks ? [o.s, o.ks] : undefined,
   ...o
 });
-/** Cizí věc z nabídky: něco rozumného, co má pro hráče cenu. */
-const cizi = (od: number, dop: number, cat?: string): St => {
-  const L = Object.entries(ITEMS).filter(
-    ([i, d]) =>
-      d.val >= od &&
-      d.val <= dop &&
-      (cat ? d.cat === cat : d.cat !== 'material' || R.ch(0.25)) &&
-      !d.jen &&
-      !['uran', 'druzice', 'dil_rak', 'talony', 'esus', 'dopis', 'propustka', 'mapa'].includes(i) &&
-      !i.startsWith('v_') &&
-      !i.startsWith('m_') &&
-      !i.includes('mina')
-  );
-  return mk(L.length ? R.pick(L)[0] : 'cigarety', 1, 20);
+/** Kolik stojí tolik, kolik se toho nabízí najednou: náboje po krabičkách, všechno ostatní po kusu. */
+const cenaDavky = (i: string) => ITEMS[i].val * zKrabic(i, 1);
+/** Cizí věc z nabídky: něco rozumného, co má pro hráče cenu. Nic takového není = null, ať přijde někdo jiný. */
+const cizi = (od: number, dop: number, cat?: string, cena: (i: string) => number = cenaDavky): St | null => {
+  const K0 = Object.entries(ITEMS).filter(
+      ([i, d]) =>
+        d.val > 0 &&
+        (cat ? d.cat === cat : d.cat !== 'material' || R.ch(0.25)) &&
+        !d.jen &&
+        !['uran', 'druzice', 'dil_rak', 'talony', 'esus', 'dopis', 'propustka', 'mapa'].includes(i) &&
+        !i.startsWith('v_') &&
+        !i.startsWith('m_') &&
+        !i.includes('mina')
+    ),
+    L = K0.filter(([i]) => cena(i) >= od && cena(i) <= dop),
+    // chce určitý druh a nic z něj není tak levné: nejlevnější, co se dá sehnat
+    nej = cat && !L.length ? K0.filter(([i]) => cena(i) >= od).sort((a, b) => cena(a[0]) - cena(b[0]))[0] : undefined,
+    v = L.length ? R.pick(L) : nej;
+  return v ? mk(v[0], 1, 20) : null;
 };
 const sance = (p: number) => Math.round(p * 100) + ' %';
 /** Prodá věc z regálu za danou cenu. */
@@ -225,8 +232,8 @@ const PRIBEHY: Record<string, Pribeh> = {
     f: c => {
       // za tím, co tu není: buď objednávka, nebo aspoň něco podobného
       const s = cizi(8, 40 + S.lvl * 14, c.p.cat);
-      if (c.k.Z.some(q => q.i === s.i)) return null;
-      const n = it(s).slot || it(s).val > 25 ? 1 : R.int(2, 6),
+      if (!s || c.k.Z.some(q => q.i === s.i)) return null;
+      const n = zKrabic(s.i, it(s).slot || cenaDavky(s.i) > 25 ? 1 : R.int(2, 6)),
         da = naCenu(K.obvykla(c.k, s) * n * R.f(1.5, 2.1)),
         dni = R.int(2, 5);
       return host(
@@ -247,7 +254,8 @@ const PRIBEHY: Record<string, Pribeh> = {
           },
           NIC(c, 'To nemám', -0.1)
         ],
-        { s: { ...s, n } }
+        // bere jakýkoliv kus toho druhu, obrázek tedy nesmí slibovat vzácný
+        { s: it(s).slot ? { i: s.i, n } : { ...s, n } }
       );
     }
   },
@@ -322,8 +330,9 @@ const PRIBEHY: Record<string, Pribeh> = {
   nabizi: {
     v: 9,
     f: c => {
-      const s = cizi(14, 60 + S.lvl * 22),
-        ob = val(s),
+      const s = cizi(14, 60 + S.lvl * 22);
+      if (!s) return null;
+      const ob = val(s),
         chce = naCenu(ob * R.f(0.35, 0.62)),
         min = naCenu(chce * R.f(0.6, 0.85)),
         p = K.sanceK(c.k, 0.5),
@@ -361,7 +370,9 @@ const PRIBEHY: Record<string, Pribeh> = {
       if (!L.length) return null;
       const s = R.pick(L),
         o = K.obvykla(c.k, s),
-        za = cizi(o * 0.7, o * 1.7 + 4);
+        // obě věci se cení tady a teď, stejně jako na regálu
+        za = cizi(o * 0.7, o * 1.7 + 4, undefined, i => K.obvykla(c.k, { i, n: 1 }) * zKrabic(i, 1));
+      if (!za) return null;
       return host(
         c,
         'vymena',
@@ -371,9 +382,9 @@ const PRIBEHY: Record<string, Pribeh> = {
             cs: 'Vyměnit',
             ic: 'swap',
             g: 1,
-            v: `${rub(naCenu(o))} za ${rub(naCenu(val(za)))}`,
+            v: `${rub(naCenu(o))} za ${rub(naCenu(K.obvykla(c.k, za) * za.n))}`,
             da: [[s, 1]],
-            t: 'Obvyklé ceny obou věcí.',
+            t: 'Obvyklé ceny obou věcí tady ve městě.',
             f: () => {
               K.prodano(c.k, s, 1, 0);
               K.povest(c.k, 0.6);
@@ -679,20 +690,20 @@ const PRIBEHY: Record<string, Pribeh> = {
             f: () => (
               K.prodano(c.k, s, 1, 0),
               K.povest(c.k, 2.4),
-              S.pov && (S.pov['m:' + S.city.split('#')[0]] = (S.pov['m:' + S.city.split('#')[0]] || 0) + 1),
+              povest('m', 1),
               { t: 'Bůh ti to oplať. Jestli tu ještě je.', q: 1, dal: { ...s, n: 1 } }
             )
           },
           {
-            cs: 'Za odklizení sněhu',
+            cs: jeSnih() ? 'Za odklizení sněhu' : 'Za zametení chodníku',
             ic: 'lopata',
             v: jm(s),
             da: [[s, 1]],
-            t: 'Čistý chodník přivede pár lidí navíc.',
+            t: `Čistý chodník přivede do večera o ${Math.round((K.UKLIZENO - 1) * 100)} % lidí víc.`,
             f: () => (
               K.prodano(c.k, s, 1, 0),
               K.povest(c.k, 1.4),
-              (c.k.hud = Math.max(c.k.hud || 0, S.t + 420)),
+              (c.k.uk = Math.max(c.k.uk || 0, S.t + 420)),
               { t: 'Rád. Aspoň se zahřeju.'.replace('Rád', c.n.f ? 'Ráda' : 'Rád'), q: 1, dal: { ...s, n: 1 } }
             )
           },

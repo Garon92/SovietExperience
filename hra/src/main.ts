@@ -154,6 +154,7 @@ import { SILCSS } from './ui/silueta';
 import { UVOCSS } from './ui/uvod';
 import { ZACCSS } from './ui/zacatky';
 import { zacniZac, zacTu, zalozZac } from './game/zacatky';
+import { ZAC } from './data/zacatky';
 import { PRISCSS } from './ui/pristav';
 import { POHCSS, klavesaV } from './ui/pohlednice';
 import { VYSCSS } from './ui/moskva-vystava';
@@ -486,7 +487,7 @@ function fresh(p: Pas, seed: number) {
   newSave(p, seed, k.start, Game.fresh(k.start, seed, 1, k.biome, { kraj: k.id, vel: velikost(misto(k.start)!), prvni: true }));
   // rodák z Uralu zná jedno město, které na mapě není
   if (p.rod === 'ural') PRAV.prozrad(k.start, kmM);
-  if (p.zac) zalozZac(p.zac);
+  if (p.zac && ZAC[p.zac].kr.includes(p.rod)) zalozZac(p.zac);
 }
 async function titleScreen() {
   title = true;
@@ -711,14 +712,26 @@ ui.stafeta = () => {
     t = el('<div id="ti"></div>');
   uiEl.append(t);
   ui.show(false);
+  // než se rozhodne, kdo hraje dál, svět stojí
+  const stoji = G.mode === 'volno';
+  if (stoji) ((G.mode = 'okno'), (ui.cur = 'pas'));
+  const pust = () => {
+    if (!stoji) return;
+    ui.cur = '';
+    G.mode = 'volno';
+  };
   pasOkno(t, {
     seed: Math.floor(Math.random() * 1e9),
+    stafeta: old.name || 'předchůdce',
     zpet: () => {
-      if (!zije) return;
       t.remove();
       ui.show(true);
+      pust();
+      // po smrti je zase na výběr to, co předtím
+      if (!zije) ui.dead();
     },
     hotovo: p => {
+      pust();
       predej(p, old);
       // od téhle chvíle hraje někdo nový: předává se jen jednou
       void start(t, false).then(() => save());

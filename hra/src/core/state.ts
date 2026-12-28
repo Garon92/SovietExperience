@@ -374,6 +374,7 @@ export interface StavS {
   dano: Record<string, number>;
   /** do kdy se staví rozdělaná fáze */ do?: number;
   /** cíl dálkové trati */ kam?: string;
+  /** záznam čtvrti, ve které stojí staveniště */ kde?: string;
   hotovo?: number;
 }
 /** Pán čtvrti: 0 ještě se neviděli, 1 mluvili spolu, 2 spojenec, 3 poražený. */

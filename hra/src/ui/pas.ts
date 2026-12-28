@@ -145,6 +145,10 @@ export function pasOkno(root: HTMLElement, o: PasVolby) {
   p.name = jmeno('sever', p.zena, r);
   p.str = [];
   obleknout();
+  // kdo přebírá štafetu, začíná ve světě, který už běží: jinou první noc ani jiné město si nevybírá
+  const zalozky = ZAL.filter(z => !o.stafeta || z[0] !== 'zac');
+  /** pas je podepsaný a předává se: víc už se měnit ani vracet nedá */
+  let hotov = false;
   const e = el(`<div class="pas"><div class="pas-in"></div></div>`),
     box = e.firstElementChild as HTMLElement;
   root.append(e);
@@ -155,8 +159,15 @@ export function pasOkno(root: HTMLElement, o: PasVolby) {
   };
   vel();
   addEventListener('resize', vel);
+  // pod pasem může být rozehraná hra: co se píše do jména, to nesmí zout boty ani otevřít batoh
+  const klav = (ev: KeyboardEvent) => {
+    ev.stopImmediatePropagation();
+    if (ev.key === 'Escape') e.querySelector<HTMLElement>('[data-x="zpet"]')?.click();
+  };
+  addEventListener('keydown', klav, true);
   const konec = () => {
     removeEventListener('resize', vel);
+    removeEventListener('keydown', klav, true);
     zavri();
     e.remove();
   };
@@ -187,7 +198,7 @@ export function pasOkno(root: HTMLElement, o: PasVolby) {
     return `<div class="dok"><div class="pp st1">${sit(322, 516)}<div class="nad">ПАСПОРТ</div><div class="pfo ${foto ? '' : 'vyv'}" data-p="ksicht"><i style="${foto ? `background-image:url(${foto})` : ''}"></i><b>${ic('head')}Upravit ksicht</b></div>
     <svg class="raz" viewBox="0 0 132 132" fill="none" stroke="#4a3a86"><circle cx="66" cy="66" r="60" stroke-width="4"/><circle cx="66" cy="66" r="41" stroke-width="2"/><defs><path id="kr" d="M66 66m-49 0a49 49 0 1 1 98 0a49 49 0 1 1 -98 0"/></defs><text font-family="Russo One" font-size="13" fill="#4a3a86" stroke="none" letter-spacing="2.4"><textPath href="#kr">ПАСПОРТНЫЙ СТОЛ · СССР · ВНУТР. ДЕЛ ·</textPath></text><text x="66" y="73" text-anchor="middle" font-family="PT Mono" font-size="21" fill="#4a3a86" stroke="none">1987</text></svg>
     <div class="pod">${ic('note')}<input class="jm" maxlength="26" spellcheck="false" value="${p.name.replace(/"/g, '')}" style="font-size:${velJm(p.name)}" title="Jméno můžeš přepsat"><button class="kost" data-x="jmeno" data-tip="Jiné jméno|Vylosuje se podle rodiště.">${ic('dice')}</button></div></div>
-    <div class="pp st2">${sit(484, 516)}<div class="pol">${pole('rod', 'rodiště a začátek', `${MESTO[k.start].cs}`, `${k.cs}: ${k.rodak}`)}${pole('pov', 'povolání', rodem(c.cs, p.zena), c.umi)}${pole('str', 'silné stránky', J(P), P.map(s => s.t).join(' · ') || 'vyber si je', '')}${pole('str', 'slabé stránky', J(N), N.map(s => s.t).join(' · ') || 'vrátí ti body', 'sl2')}</div>
+    <div class="pp st2">${sit(484, 516)}<div class="pol">${o.stafeta ? pole('rod', 'rodiště', k.cs, k.rodak) : pole('rod', 'rodiště a začátek', `${MESTO[k.start].cs}`, `${k.cs}: ${k.rodak}`)}${pole('pov', 'povolání', rodem(c.cs, p.zena), c.umi)}${pole('str', 'silné stránky', J(P), P.map(s => s.t).join(' · ') || 'vyber si je', '')}${pole('str', 'slabé stránky', J(N), N.map(s => s.t).join(' · ') || 'vrátí ti body', 'sl2')}</div>
     <div class="vyb"><small>s sebou</small><b data-tip="Rubly|Peníze do začátku. V malých místech neplatí.">${c.rub} ₽</b><div>${[...[...zFotky(p.tvar), ...c.eq].map(i => [i, 1] as [string, number]), ...c.start].map(([i, n]) => `<span class="it s">${im(i)}${n > 1 ? `<span class="n">${n}</span>` : ''}</span>`).join('')}</div></div>
     <div class="vlj">${AT.map(
       a =>
@@ -224,8 +235,15 @@ export function pasOkno(root: HTMLElement, o: PasVolby) {
       ).join('')}</div>`;
     if (tab === 'rod')
       return (
-        zav('Kde se vzbudíš') +
-        `<div class="kar kr2">${KRAJE_SVAZU.map(k => `<button class="pvk ${k.id === p.rod ? 'on' : ''}" data-r="${k.id}" data-tip="${k.cs}|${k.pravidlo}: ${k.prav}.|začínáš=${MESTO[k.start].cs};v zimě ve dne=${stupne(k.mraz[0] + 6)};v zimě v noci=${stupne(k.mraz[0] - 6)};v létě ve dne=${stupne(k.mraz[2] + 6)};víš navíc=${k.rodak}">${ic(k.ic)}<div><b>${k.cs}</b><small>${k.prav}</small></div><em class="${k.mraz[0] < -20 ? 'c' : k.mraz[0] > -5 ? 't' : ''}">${stupne(k.mraz[0])}</em></button>`).join('')}</div>`
+        zav(o.stafeta ? 'Odkud pochází' : 'Kde se vzbudíš') +
+        `<div class="kar kr2">${KRAJE_SVAZU.map(
+          k =>
+            `<button class="pvk ${k.id === p.rod ? 'on' : ''}" data-r="${k.id}" data-tip="${
+              o.stafeta
+                ? `${k.cs}|Hraje dál tam, kde štafetu převezme.|umí navíc=${k.rodak}`
+                : `${k.cs}|${k.pravidlo}: ${k.prav}.|začínáš=${MESTO[k.start].cs};v zimě ve dne=${stupne(k.mraz[0] + 6)};v zimě v noci=${stupne(k.mraz[0] - 6)};v létě ve dne=${stupne(k.mraz[2] + 6)};víš navíc=${k.rodak}`
+            }">${ic(k.ic)}<div><b>${k.cs}</b><small>${o.stafeta ? k.rodak : k.prav}</small></div>${o.stafeta ? '' : `<em class="${k.mraz[0] < -20 ? 'c' : k.mraz[0] > -5 ? 't' : ''}">${stupne(k.mraz[0])}</em>`}</button>`
+        ).join('')}</div>`
       );
     if (tab === 'zac')
       return `<p class="mt">Jak začneš první noc. Pak se vždycky dostaneš domů.</p><div class="zcl">${[DOMA_Z, ...ZACATKY]
@@ -249,7 +267,7 @@ export function pasOkno(root: HTMLElement, o: PasVolby) {
   }
   function kresli() {
     const y = e.querySelector('.vpr .scr')?.scrollTop || 0;
-    box.innerHTML = `<div class="lev">${vlevo()}</div><div class="vpr dk"><div class="zal">${ZAL.map(([k, i, t]) => `<button class="${k === tab ? 'on' : ''}" data-p="${k}">${ic(i)}${t}</button>`).join('')}</div><div class="scr">${vpravo()}</div><label class="tvr" data-tip="Tvrdý režim|Když umřeš, hra opravdu skončí.||Bez něj tě smrt jen něco stojí.">${ic('skull')}<input type="checkbox" ${p.tvrdy ? 'checked' : ''}>smrt je konec</label><div class="ko">${o.zpet ? `<button class="bt" data-x="zpet">Zpět</button>` : ''}<button class="bt g" data-x="hotovo" ${zbyva(p) < 0 ? 'disabled' : ''}>${ic('bulb')}${o.stafeta ? 'Převzít štafetu' : 'Vzbudit se'}</button></div></div>`;
+    box.innerHTML = `<div class="lev">${vlevo()}</div><div class="vpr dk"><div class="zal">${zalozky.map(([k, i, t]) => `<button class="${k === tab ? 'on' : ''}" data-p="${k}">${ic(i)}${t}</button>`).join('')}</div><div class="scr">${vpravo()}</div><label class="tvr" data-tip="Tvrdý režim|Když umřeš, hra opravdu skončí.||Bez něj tě smrt jen něco stojí.">${ic('skull')}<input type="checkbox" ${p.tvrdy ? 'checked' : ''}>smrt je konec</label><div class="ko">${o.zpet ? `<button class="bt" data-x="zpet">Zpět</button>` : ''}<button class="bt g" data-x="hotovo" ${zbyva(p) < 0 ? 'disabled' : ''}>${ic('bulb')}${o.stafeta ? 'Převzít štafetu' : 'Vzbudit se'}</button></div></div>`;
     const s = e.querySelector('.vpr .scr');
     if (s) s.scrollTop = y;
   }
@@ -273,6 +291,7 @@ export function pasOkno(root: HTMLElement, o: PasVolby) {
   };
   e.addEventListener('input', ev => {
     const t = ev.target as HTMLInputElement;
+    if (hotov) return;
     if (t.classList.contains('jm')) {
       p.name = t.value.replace(/[<>&"]/g, '').trim();
       t.style.fontSize = velJm(t.value);
@@ -282,16 +301,20 @@ export function pasOkno(root: HTMLElement, o: PasVolby) {
     const q = (s: string) => (ev.target as HTMLElement).closest(s) as HTMLElement | null;
     let x: HTMLElement | null;
     ev.stopPropagation();
+    if (hotov) return void ev.preventDefault();
     if (q('input') || q('label')) return;
     if ((x = q('[data-x]'))) {
       const k = x.dataset.x;
       if (k === 'hotovo') {
+        // fotka se chvíli vyvolává: druhé kliknutí ani Zpět už nesmí nic přidat
+        hotov = true;
+        e.classList.add('hot');
         if (!p.name) p.name = jmeno(p.rod, p.zena, r);
         audio.sfx('razitko');
         setTimeout(() => audio.sfx('door'), 420);
         void (async () => {
           if (!p.foto || e.querySelector('.pfo.vyv')) {
-            const u = await Promise.race([vyfot(naFotku()), new Promise<null>(z => setTimeout(z, 4000, null))]);
+            const u = await Promise.race([vyfot(naFotku()).catch(() => null), new Promise<null>(z => setTimeout(z, 4000, null))]);
             if (u) p.foto = u;
           }
           konec();
@@ -308,7 +331,11 @@ export function pasOkno(root: HTMLElement, o: PasVolby) {
         p.name = jmeno(p.rod, p.zena, r);
         audio.sfx('psaci', { vol: 0.7 });
       } else {
-        Object.assign(p, nahodnyPas(r));
+        // vybraný začátek zůstává: vylosuje se někdo, kdo tam mohl být
+        let q = nahodnyPas(r);
+        for (let i = 0; p.zac && i < 200 && !ZAC[p.zac].kr.includes(q.rod); i++) q = nahodnyPas(r);
+        Object.assign(p, q);
+        if (p.zac && !ZAC[p.zac].kr.includes(p.rod)) p.zac = undefined;
         kdo = tvare(r);
         obleceno = true;
         dorovnej();

@@ -109,7 +109,8 @@ export function vynosOsady(id: string): [string, number] | null {
   return [z.i, Math.max(1, Math.round(zb[1] * z.ks * 0.62 * (dar('osady') ? 1.5 : 1)))];
 }
 // ——— týden ———
-const tyden = () => (S.osy ||= { od: dayN(), rub: 0, v: {} });
+// první den se počítá do týdne taky
+const tyden = () => (S.osy ||= { od: dayN() - 1, rub: 0, v: {} });
 /** Co osada vyrobila nebo prodala, sečte se do nedělní zprávy. */
 export function doTydne(i: string, n: number) {
   const T = tyden();

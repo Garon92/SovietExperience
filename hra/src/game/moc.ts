@@ -33,6 +33,7 @@ import {
   kdeSviti
 } from '../core/state';
 import { naladaV } from './vliv';
+import { zdravy } from './parta';
 import { klidZony } from './pravidla';
 import { chceMluvit } from './pani';
 import { ITEMS } from '../data/items';
@@ -40,7 +41,7 @@ import { CITIES, MESTO, MEST_SVAZU, City as MestoD } from '../data/cities';
 import { KRAJ, KRAJE_SVAZU } from '../data/kraje';
 import { poKoleji } from '../data/auta';
 import { VYZKUM } from '../data/vyroba';
-import { misto, obecM, okoli, kMestu, jeMale, casti, DRUH, Male } from '../data/mista';
+import { misto, obecM, okoli, kMestu, jeMale, jeVlak, casti, DRUH, Male } from '../data/mista';
 import { HLAVNI, DAR, FRAKCE, FR, STUPNE_F, CISLA, Cislo5, VYH, ST5, Stavba5, PLANY5, P5, HODNOSTI } from '../data/moc';
 import { PROBLEMY, PROBL, Problem } from '../data/problemy';
 import { potizPryc, slabina, splnenoMoc, volaPotiz } from './hlas-moc';
@@ -615,7 +616,9 @@ export function reseni(p: ProbS) {
       : Math.round((rub || zbo.reduce((a, [i, n]) => a + ITEMS[i].val * n, 0)) * 1.5),
     tz = krat(D.tech[1], 0.75 + p.k * 0.25),
     d = D.tech[2],
-    um_ = Math.max(S.dov[d], ...S.parta.map(q => q.dov?.[d] || 0)),
+    // poradí ten, kdo to umí nejlíp; kdo leží, ten ne
+    nej = S.parta.filter(q => zdravy(q)).reduce<[number, string]>((a, q) => ((q.dov?.[d] || 0) > a[0] ? [q.dov![d]!, q.name] : a), [S.dov[d], '']),
+    um_ = nej[0],
     sance = Math.round(clamp(62 + (um_ - D.tech[3]) * 2.4 + S.a.roz * 1.5, 12, 97));
   return {
     sila: { cs: D.sila[0], foe: D.sila[1], n: Math.max(1, Math.round(D.sila[2] * (0.75 + p.k * 0.25))), ne: neni },
@@ -634,7 +637,7 @@ export function reseni(p: ProbS) {
           ? `chybí ${Math.ceil(dal - S.rub)} ₽`
           : ''
     },
-    tech: { cs: D.tech[0], zbo: tz, dov: d, min: D.tech[3], sance, ne: neni || (mamNa(tz) ? '' : 'chybí materiál') }
+    tech: { cs: D.tech[0], zbo: tz, dov: d, um: um_, kdo: nej[1], min: D.tech[3], sance, ne: neni || (mamNa(tz) ? '' : 'chybí materiál') }
   };
 }
 /** Povedlo se: číslo se zvedne, pověst taky a ve městě po tom něco zůstane. */
@@ -649,9 +652,9 @@ export function vyreseno(G: Hra, p: ProbS, jak: 'sila' | 'obchod' | 'tech') {
   p.den = dayN();
   x[D.co] = clamp(x[D.co] + (D.co === 'strach' ? -26 : 26), 0, 100);
   x.lide = clamp(x.lide + 4, 0, 100);
-  S.pov['m:' + p.m] = clamp((S.pov['m:' + p.m] || 0) + 9, -100, 100);
+  povest('m:' + p.m, 9);
   const kr = M(p.m).kraj;
-  S.pov['k:' + kr] = clamp((S.pov['k:' + kr] || 0) + 4, -100, 100);
+  povest('k:' + kr, 4);
   frakce(G, jak === 'sila' ? 'armada' : jak === 'obchod' ? 'koop' : R.ch(0.5) ? 'vedci' : 'odbory', 5);
   stat('problemu');
   G.xp(Math.round(70 * p.k + 30));
@@ -880,18 +883,22 @@ export function zacniStavbu(G: Hra, s: Stavba5): StavS | null {
   if (stavbaNe(s, S.city)) return null;
   const x: StavS = { id: s.id, m: obecM(S.city), f: 0, dano: {} };
   if (s.id === 'trat') x.kam = kamTrat(x.m);
+  // z vlaku se staví ve městě, u kterého stojí
+  x.kde = !jeVlak(S.city) && S.cities[S.city] ? S.city : hlavniZ(x.m)?.id;
   mocS().st.push(x);
-  G.pridejVec(x.m, 'staveniste');
+  G.pridejVec(x.kde || x.m, 'staveniste');
   zapis(s.ic, `Začala stavba: ${s.cs}, ${misto(x.m)!.cs}`);
   audio.sfx('razitko');
   audio.sfx('build');
   G.save();
   return x;
 }
+/** Kolik dní se fáze staví; přízeň vědců den ubere. */
+export const dobaFaze = (s: Stavba5, f: number) => Math.max(1, s.f[f][2] - (prizen('vedci') >= 4 ? 1 : 0));
 /** Když je na fázi všechno navezené, začne se stavět. Termín se tím určí jednou provždy. */
 function rozbehni(x: StavS): boolean {
   if (x.hotovo || x.do || !cenaFaze(ST5[x.id], x.f).every(([i, n]) => (x.dano[i] || 0) >= n)) return false;
-  x.do = dayN() + Math.max(1, ST5[x.id].f[x.f][2] - (prizen('vedci') >= 4 ? 1 : 0));
+  x.do = dayN() + dobaFaze(ST5[x.id], x.f);
   x.dano = {};
   return true;
 }
@@ -900,6 +907,8 @@ export const rozbehniStavby = () => mocS().st.filter(rozbehni).length;
 /** Přiveze na stavbu, co je po ruce. Vrátí, kolik kusů to bylo. */
 export function navez(G: Hra, x: StavS): number {
   if (x.hotovo || x.do || obecM(S.city) !== x.m) return 0;
+  // zkušenost je za fázi, ne za každé kliknutí: dovézt to najednou i po kusech dá stejně
+  const prvni = !Object.values(x.dano).some(n => n > 0);
   let k = 0;
   for (const [i, n] of cenaFaze(ST5[x.id], x.f)) {
     const m = Math.min(n - (x.dano[i] || 0), poRuce(i));
@@ -910,13 +919,16 @@ export function navez(G: Hra, x: StavS): number {
   }
   if (rozbehni(x)) audio.sfx('build');
   else if (k) audio.sfx('place');
-  if (k) {
+  if (k && prvni) {
     cvic('mec', 40, 'stavba5');
     G.xp(20);
-    G.save();
   }
+  if (k) G.save();
   return k;
 }
+/** Záznam čtvrti se staveništěm. Stavby založené dřív, než se to psalo, se najdou podle něj. */
+const kdeStavi = (x: StavS): string | undefined =>
+  x.kde && S.cities[x.kde] ? x.kde : zaznamy(x.m).find(c => c.nove?.some(q => q[0] === 'staveniste'))?.id;
 function hotovaStavba(G: Hra, x: StavS, N: string[]) {
   const s = ST5[x.id],
     m = misto(x.m)!;
@@ -928,7 +940,14 @@ function hotovaStavba(G: Hra, x: StavS, N: string[]) {
   for (const f of ['vedci', 'odbory']) frakce(G, f, 6);
   zapis(s.ic, `Stojí: ${s.cs}, ${m.cs}`);
   N.push(`${s.cs} ve městě ${m.cs} stojí. ${s.t}`);
-  G.pridejVec(x.m, s.prop, 'staveniste');
+  // tam, kde stojí jeho staveniště, ne tam, kde je zrovna hráč; a právě tohle, když je jich ve čtvrti víc
+  const kde = kdeStavi(x);
+  G.pridejVec(
+    kde || x.m,
+    s.prop,
+    'staveniste',
+    kde ? mocS().st.filter(q => q !== x && !q.hotovo && kdeStavi(q) === kde && mocS().st.indexOf(q) < mocS().st.indexOf(x)).length : 0
+  );
   if (x.id === 'trat' && x.kam) {
     const L = poKolejich(x.m, x.kam, false)?.L || [];
     for (let i = 1; i < L.length; i++) if (!opraveno(L[i - 1], L[i])) hotovyUsek(klicTrati(L[i - 1], L[i]));
@@ -1062,7 +1081,9 @@ export function denMoci(G: Hra, N: string[]) {
     dane += dan(c);
     if (c.vyhl === 'talony' && sviti(id)) tisk++;
     // vyhláška platí pro celé město, i pro jeho čtvrti
-    if (c.vyhl === 'brigada') for (const q of zaznamy(id).flatMap(x => x.crew)) q.mood = Math.max(-3, q.mood - 0.12 * naladaV());
+    // na brigádu chodí, kdo tu je a stojí na nohou: kdo je pryč, v zajetí nebo leží, tomu náladu nekazí
+    if (c.vyhl === 'brigada')
+      for (const q of zaznamy(id).flatMap(x => x.crew.filter(q => zdravy(q)))) q.mood = Math.max(-3, q.mood - 0.12 * naladaV());
     // kde se slaví, tam se zůstává
     if (c.vyhl === 'slavnost' && id === obecM(domov())) prijdou(S.cities[domov()], R.int(1, 3), N, 'Ze slavnosti: ');
   }

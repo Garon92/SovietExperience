@@ -136,7 +136,7 @@ export function kramOkno(ui: Ui, t0?: Tab) {
         k.ob
           .map((o, i) => {
             const ma = K.maNaObj(G, o);
-            return `<div class="kxz">${por(o.por, true)}<b>${o.kdo}<small>${doDni(o.do - dayN())}</small></b><span ${T(ITEMS[o.i].cs, 'Bere se z regálu, ze skladu i z batohu. Zamčené jen z regálu.')}>${im(o.i)}${o.n}×</span><button class="bt sm ${ma ? 'g' : ''}" data-o="${i}" ${ma ? '' : 'disabled'} ${T('Předat', ma ? '' : K.proObj(o) ? 'Do objednávky ho nedáš: ' + K.proObj(o) + '.' : 'Ještě to nemáš.')}>+${rub(o.c)}</button></div>`;
+            return `<div class="kxz">${por(o.por, true)}<b>${o.kdo}<small>${doDni(o.do - dayN())}</small></b><span ${T(ITEMS[o.i].cs, it(o).slot ? 'Dáš nejobyčejnější kus, co máš na regálu, ve skladu nebo v batohu.' : 'Bere se z regálu, ze skladu i z batohu. Zamčené jen z regálu.')}>${im(o.i)}${o.n}×</span><button class="bt sm ${ma ? 'g' : ''}" data-o="${i}" ${ma ? '' : 'disabled'} ${T('Předat', ma ? '' : K.proObj(o) ? 'Do objednávky ho nedáš: ' + K.proObj(o) + '.' : 'Ještě to nemáš.')}>+${rub(o.c)}</button></div>`;
           })
           .join('') || '<p class="kxp">Lidé se ptají na věci, které nemáš. Když stojíš za pultem, můžeš jim je slíbit.</p>'
       }<h4>${ic('banka')}Na dluh</h4>${k.dl.map(d => `<div class="kxz"><b>${d.kdo}<small>${doDni(d.den - dayN())}</small></b><span>${rub(d.c)}</span></div>`).join('') || '<p class="kxp">Nikdo ti nic nedluží.</p>'}</section></div>`;
@@ -170,9 +170,19 @@ export function kramOkno(ui: Ui, t0?: Tab) {
       ne = K.neKram(G, 1);
     return `<div class="kx0"><img src="${foto(ui, 1, 'ЗАРЯ|0|' + PLNY)}" alt=""><h2>Vlastní krám</h2><p>Postavíš ho před domem. Určíš ceny a lidé si přijdou nakoupit. Čím víc oken svítí a čím lepší máš pověst, tím víc jich chodí.</p>${ui.cost(d.cena)}<button class="bt ${ne ? '' : 'g'}" data-x="postav" ${ne ? 'disabled' : ''}>${ne || 'Postavit stánek'}</button></div>`;
   };
+  // domov je jinde než krám: postaví se tady, ještě než se na něj kdo podívá
+  if (K.kram() && K.kram()!.m !== S.dom) K.stehujKram(G);
+  const jede = (k: K.Kram) =>
+    `<div class="kx0"><img src="${foto(ui, k.l, `${k.jm}|${k.b}|${PLNY}`)}" alt=""><h2>Krám čeká na místo</h2><p>${
+      G.c.id === S.dom ? 'Kolem domu na něj není dost místa. Něco odkliď a postaví se sám.' : 'Postaví se před domem, až budeš zpátky.'
+    } Zboží i pokladna na něj čekají.</p></div>`;
   const draw = () => {
     const k = K.kram();
-    if (!k || k.m !== S.dom) {
+    if (k && k.m !== S.dom) {
+      e.innerHTML = jede(k);
+      return;
+    }
+    if (!k) {
       e.innerHTML = novy();
       return;
     }
@@ -245,7 +255,6 @@ export function kramOkno(ui: Ui, t0?: Tab) {
     }
     if ((x = q('[data-z]'))) {
       const s = k.Z[+x.dataset.z!];
-      delete k.d[s.i];
       K.stahni(doma() ? S.store : S.inv, s, s.n);
       audio.sfx('click', { vol: 0.5 });
       return draw();
