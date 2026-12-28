@@ -212,7 +212,7 @@ export const PRIH_Z: Record<string, PrihZ> = {
   },
   v_soused: {
     ic: 'lock',
-    t: 'Za sousední mříží stojí ten, kdo klepal. Kouká na drát ve tvé ruce.',
+    t: 'Za sousední mříží stojí ten, kdo klepal. Kouká na tvoje otevřené dveře.',
     o: [
       {
         cs: 'Odemknout',
@@ -221,10 +221,10 @@ export const PRIH_Z: Record<string, PrihZ> = {
         ok: { t: '„Dlužím ti život. Mám jen tenhle, tak si na něj dej pozor.“ Jde s tebou.', z: { soused: 1 }, xp: 20 }
       },
       {
-        cs: 'Podat drát a jít',
+        cs: 'Nechat mu drát, ať si odemkne',
         ic: 'hand',
         p: 100,
-        ok: { t: '„Aspoň že tak.“ Za rohem slyšíš cvaknout zámek a rychlé kroky.', pov: { 'f:vor': 6 } }
+        ok: { t: '„Aspoň že tak.“ Za rohem slyšíš cvaknout zámek a rychlé kroky.', pov: { 'f:vor': 6 }, z: { nechat: 1 } }
       },
       { cs: 'Projít bez slova', ic: 'end', p: 100, ok: { t: 'Do zad ti nikdo nenadává. To je na tom to nejhorší.', pov: { 'f:vor': -8 } } }
     ]

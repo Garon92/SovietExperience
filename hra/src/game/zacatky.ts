@@ -5,7 +5,7 @@ import type { Estate } from '../world/estate';
 import type { Floor } from '../world/interior';
 import type { P2 } from '../world/level';
 import type { Napoveda, Zn } from './uvod';
-import { S, add, mk, dayN, clamp, maxHp, uber } from '../core/state';
+import { S, add, mk, dayN, clamp, has, maxHp, spend, uber } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { audio } from '../audio/audio';
 import { HLASKY, KROKY, PRIH_Z, ZAC, rodZ, type KrokZ, type Nalozit, type OkZ, type ZacId } from '../data/zacatky';
@@ -323,7 +323,8 @@ function dal(G: G, o: { nic?: boolean } = {}) {
   G.ui.hud();
   G.save();
 }
-const prace = async (G: G, ms: number, cs: string, zvuk: string, min: number) => {
+/** Vrátí, jestli je práce hotová: bez toho by se žádný krok nepohnul dál. */
+export const prace = async (G: G, ms: number, cs: string, zvuk: string, min: number): Promise<boolean> => {
   G.lock = true;
   G.me.play('search');
   audio.sfx(zvuk as any);
@@ -332,6 +333,7 @@ const prace = async (G: G, ms: number, cs: string, zvuk: string, min: number) =>
   G.lock = false;
   if (cele === false || G.mode !== 'volno') return false;
   G.pass(min);
+  return true;
 };
 /** Volba v okně příhody. Následky značek zapíše a pak pokračuje. */
 function prih(G: G, id: string, po: () => void) {
@@ -489,6 +491,7 @@ const AKCE: Record<string, (G: G) => Promise<void>> = {
     prih(G, 'v_klepe', () => {
       dal(G);
       if (S.prolog!.z.dvere) otevriCelu(G);
+      else podejDrat(G);
     });
   },
   async zamek(G) {
@@ -502,6 +505,7 @@ const AKCE: Record<string, (G: G) => Promise<void>> = {
   },
   async soused(G) {
     prih(G, 'v_soused', () => {
+      if (S.prolog!.z.nechat) spend([S.inv], 'drat', Math.min(1, has(S.inv, 'drat')));
       if (S.prolog!.z.soused) {
         const q = novyCrew(objednany('zac:soused', hash('soused' + S.seed), sousedClovek().name, { vek: 1, zena: false }) as any, 2);
         q.ver = 82;
@@ -618,6 +622,14 @@ const AKCE: Record<string, (G: G) => Promise<void>> = {
     });
   }
 };
+/** Drát od souseda jde hned do batohu, ať je vidět, čím se odemyká. Kdo ho dostal dřív, než tam začal padat, dostane ho teď. */
+function podejDrat(G: G) {
+  const z = S.prolog?.z;
+  if (z?.drat !== 1) return;
+  z.drat = 2;
+  vec('drat');
+  G.ui.toast('Drát od souseda. Zkus s ním zámek', 'lock', 1);
+}
 function otevriCelu(G: G) {
   const F = G.floor,
     r = F && mojeCela(F),
@@ -812,6 +824,7 @@ export function zacTick(G: G, dt: number) {
   if (z.k < DOMU && S.city !== z.m) return ukonci(G);
   if (naOdchodu()) return void naCestu(G);
   if (maUtichnout()) void utis(G);
+  if (z.id === 'vezeni' && z.z.drat === 1 && G.mode === 'volno' && !G.ui.cur && krokZ()?.id === 'zamek') podejDrat(G);
   if (z.k >= DOMU) {
     // doma: dál vede obyčejný první večer
     if (S.city === z.d && G.floor && G.isHome()) {
