@@ -40,6 +40,7 @@ import { prehravac } from './radio';
 import { uSkladu } from './veci';
 import { makeNpc } from './people';
 import { UCINKY } from '../data/ucinky';
+import { svickaZBatohu } from './uvod';
 type Fn = (G: Hra, s: St) => boolean | void;
 const chyba = (G: Hra, t: string, i: string) => {
   G.ui.toast(t, i, -1);
@@ -120,6 +121,8 @@ const POUZIJ: Record<string, Fn> = {
     G.noviny();
   },
   svicka: (G, s) => {
+    // první večer ve tmě: svíčka rozsvítí byt, ať je z okna, nebo z batohu
+    if (svickaZBatohu(G as any)) return;
     take(S.inv, s);
     S.warm = clamp(S.warm + 6, 0, 100);
     zrusUc('tma');

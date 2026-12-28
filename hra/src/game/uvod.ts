@@ -3,7 +3,7 @@
 import type { Game } from './game';
 import type { UvodS } from '../core/state';
 import { S, dayN } from '../core/state';
-import type { Rng } from '../core/rng';
+import { hash, rng, type Rng } from '../core/rng';
 import type { Mood } from '../render/engine';
 import { SPD, wait } from './units';
 import { zOci } from '../world/oci';
@@ -239,6 +239,37 @@ function rozsvitVec(G: Game, k: string) {
   if (G.floor) G.rebuild();
 }
 const nazev = (G: Game) => misto(G.c.id)?.cs || '';
+/** Co první večer potřebuje a doma to není, to se dostaví: bez svíčky by hráč zůstal ve tmě a bez rádia by se nikdo neozval. */
+function doplnDomov(G: Game, k: KrokU) {
+  const F = G.floor!,
+    b = G.c.base,
+    byt = [b.b, b.sec, b.floor, b.flat].join('/'),
+    P = G.c.puts[byt];
+  if (!P || F.b.id !== b.b || F.sec !== b.sec || F.f !== b.floor) return;
+  const r = rng(hash(G.c.seed + byt)),
+    pokoje = F.rooms.filter(q => q.flat === b.flat && q.type !== 'koupelna'),
+    chybi = (['svicka', 'kamna', 'prijimac'] as const).filter(
+      v => !vByte(F, v) && (v === 'svicka' ? k === 'tma' : v !== 'kamna' || ((k === 'tma' || k === 'kamna') && !G.c.stations.kamna))
+    );
+  if (!chybi.length) return;
+  for (const v of chybi) {
+    const n0 = F.puts.length;
+    if (v === 'svicka') polozSvicku(G, F, b.flat, r);
+    else pokoje.some(q => F.place(q, v, { on: false, walls: 'NW', r }) || F.place(q, v, { on: false, r }));
+    P.push(...F.puts.slice(n0).map(p => ({ ...p })));
+  }
+  G.rebuild();
+  // plný byt, kam se svíčka nevejde: tma stejně skončí
+  if (k === 'tma' && !doma(G, 'svicka')) krok(G, G.c.stations.kamna ? 'okno' : 'kamna');
+}
+/** Svíčka z batohu platí taky: hráč dojde k oknu a zapálí ji tam. Vrátí false, když zrovna tma není. */
+export function svickaZBatohu(G: Game): boolean {
+  const p = krokU() === 'tma' ? doma(G, 'svicka') : null;
+  if (!p) return false;
+  G.ui.close();
+  G.act(dlazdiceVeci(p), true, () => void zapalSvicku(G));
+  return true;
+}
 /** Škrtne, chytne to, a pokoj se vynoří ze tmy. */
 export async function zapalSvicku(G: Game) {
   const p = doma(G, 'svicka');
@@ -471,6 +502,7 @@ export function uvodTick(G: Game, dt: number) {
   prah = 0.3;
   if (G.mode !== 'volno' || G.lock || G.scena) return;
   if (dayN() > 3) return krok(G, null);
+  if (G.isHome()) doplnDomov(G, k);
   const F = G.floor;
   // první krok do cizí tmy
   if (k === 'vchod' && F?.f === 0 && !S.stats.vchodVidel) {

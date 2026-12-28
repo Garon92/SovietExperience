@@ -1265,7 +1265,7 @@ export class Game {
         if (c.puts[k]) fixed[n] = c.puts[k];
       } else if (this.cekaji(k)) (c.gone ||= {})['byt|' + k] = 1;
     }
-    const F = (this.floor = new Floor(this.city.blds[b], sec, f, c.seed, { own, fixed, gone: c.gone, kraj: c.kraj, ...this.svetlaPatra(b, sec, f) }));
+    let F = (this.floor = new Floor(this.city.blds[b], sec, f, c.seed, { own, fixed, gone: c.gone, kraj: c.kraj, ...this.svetlaPatra(b, sec, f) }));
     this.lvl = F.lvl;
     this.e.scene.add(F.root);
     this.podzem(f < 0 || naVlaku());
@@ -1278,7 +1278,13 @@ export class Game {
     WU.uRezY.value = F.y;
     this.units = [];
     const h = this.house(b, sec);
-    if (via === 'domu' && !Object.keys(fixed).length) this.baseInit(F, fk(b, sec, f, c.base.flat), c.base.flat);
+    // byt se zařídí, když do něj hráč vejde poprvé, ať se v něm hra otevřela, nebo k němu přišel po schodech (jiné začátky)
+    const D = c.base,
+      kD = fk(D.b, D.sec, D.floor, D.flat);
+    if ((via === 'domu' && !Object.keys(fixed).length) || (b === D.b && sec === D.sec && f === D.floor && c.own.includes(kD) && !c.puts[kD])) {
+      this.baseInit(F, fk(b, sec, f, D.flat), D.flat);
+      F = this.floor!;
+    }
     for (const d of F.lvl.doors) {
       const s = c.doors[d.id];
       if (s == null) continue;
