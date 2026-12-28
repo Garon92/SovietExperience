@@ -684,7 +684,7 @@ export function fotorezim(ui: Ui) {
 
   /** Snímek z plátna: kreslí se hned po vykreslení, jinak by v plátně nic nezůstalo. */
   const snimek = (sir: number): HTMLCanvasElement => {
-    e.frame(0);
+    e.frame(0, true);
     const w = cv.width,
       h = cv.height,
       R = ramecek(ram, w, h, kde, den, dole),
@@ -817,7 +817,7 @@ export function fotorezim(ui: Ui) {
   // náhled pro tlačítka s filmy: co je před objektivem hned na začátku
   setTimeout(() => {
     if (hotovo) return;
-    e.frame(0);
+    e.frame(0, true);
     const k = document.createElement('canvas');
     k.width = 184;
     k.height = 124;

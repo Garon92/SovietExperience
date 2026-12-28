@@ -21,7 +21,9 @@ for (const [i, id] of L.entries()) {
     await p.close();
     p = await nova();
   }
-  const [a, b, z] = JSON.parse(await p.eval(`JSON.stringify(window.par('${id}', ${+sem}, '${jen ? 'den' : nal}'))`));
+  await p.eval(`window.PAR = null; window.par('${id}', ${+sem}, '${jen ? 'den' : nal}').then(q => (window.PAR = q)); 1`);
+  await p.until('window.PAR !== null', 20000);
+  const [a, b, z] = JSON.parse(await p.eval('JSON.stringify(window.PAR)'));
   if (!a) {
     console.log(id, 'v tomhle světě nestojí');
     continue;

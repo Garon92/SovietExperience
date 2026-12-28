@@ -2,7 +2,7 @@
 import { plat } from './obchod';
 import type { Hra } from './base';
 import type { Npc } from './people';
-import { S, cityS, clamp, dayN, obrazek, stat, sviti, uklidObrazky, ulozObrazek, type Poh } from '../core/state';
+import { S, cityS, clamp, dayN, obrazek, smazObrazek, stat, sviti, uklidObrazky, ulozObrazek, type Poh } from '../core/state';
 import { R, hash, rng, type Rng } from '../core/rng';
 import { POHLED, POHLEDY, pohMesto, type Pohled } from '../data/pohlednice';
 import { KRAJ } from '../data/kraje';
@@ -182,7 +182,7 @@ const doTextu = (k: HTMLCanvasElement) => {
   },
   chvilku = () => new Promise<void>(r => setTimeout(r, 24));
 /** Obrázek z paměti, z disku, nebo nově nakreslený. Kreslí se po jednom, ať hra mezi nimi stačí dýchat. */
-function obraz(k: string, kresli: () => HTMLCanvasElement | null): Promise<string> {
+function obraz(k: string, kresli: () => Promise<HTMLCanvasElement> | null): Promise<string> {
   const kl = S.seed + '/' + k;
   if (PAM.has(kl)) return Promise.resolve(PAM.get(kl)!);
   if (!CEKA.has(kl)) {
@@ -199,7 +199,7 @@ function obraz(k: string, kresli: () => HTMLCanvasElement | null): Promise<strin
         await minuly;
         await chvilku();
         try {
-          const c = kresli();
+          const c = await kresli();
           if (c) {
             u = doTextu(c);
             void ulozObrazek(k, u);
@@ -216,11 +216,18 @@ function obraz(k: string, kresli: () => HTMLCanvasElement | null): Promise<strin
   }
   return CEKA.get(kl)!;
 }
+/** pod čím se ukládají staré fotky */
+const TEHDY = 'tehdy/';
 /** Jak to tam vypadalo. */
 export const obrazTehdy = (G: Hra, id: string) =>
-  obraz('t' + id, () => {
+  obraz(TEHDY + id, () => {
     const Z = zaberPoh(id);
-    return Z && fotoTehdy(G.e, zaMlada(POHLED[id].m), Z, POHLED[id], SIRKA, VYSKA);
+    // ve verzích 2.24.27 a 2.24.28 se staré fotky uložily bez domů: nakreslí se znovu a ty vadné zmizí
+    void smazObrazek('t' + id);
+    if (!Z) return null;
+    // město a jeho fotka jsou dva kusy práce: mezi nimi se hra stihne nadechnout
+    const E = zaMlada(POHLED[id].m);
+    return chvilku().then(() => fotoTehdy(G.e, E, Z, POHLED[id], SIRKA, VYSKA));
   });
 /** Jeho fotka. Když ji nemá s sebou (hra přenesená jinam), vyfotí se to město znovu, jak stojí. */
 export const obrazTed = (G: Hra, id: string) =>
@@ -230,7 +237,7 @@ export const obrazTed = (G: Hra, id: string) =>
     return Z && c ? fotoZnovu(G.e, postav(c), Z, SIRKA, VYSKA, !!zaznam(id)?.s) : null;
   });
 /** Už nakreslený obrázek hned, bez čekání. */
-export const hned = (id: string, ted = false) => PAM.get(S.seed + '/' + (ted ? 'n' : 't') + id) || '';
+export const hned = (id: string, ted = false) => PAM.get(S.seed + '/' + (ted ? 'n' : TEHDY) + id) || '';
 
 // ——— fotka ———
 /** Cvakne to, co je zrovna před kamerou, a zapíše dvojici. */

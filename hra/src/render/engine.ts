@@ -592,10 +592,7 @@ export class Engine {
       /* co nejde přeložit předem, přeloží se při kreslení */
     }
     // čeká se na všechny překlady: jeden materiál jich může mít víc, třeba když je na věci i na jejích kopiích
-    for (const t = performance.now(); performance.now() - t < nejdyl;) {
-      if ((this.r.info.programs || []).every(p => (p as any).isReady())) break;
-      await new Promise(r => setTimeout(r, 12));
-    }
+    await this.prelozeno(nejdyl);
     this.hreje = false;
     // samotný překlad nestačí, karta dopočítává i první kreslení: to proběhne taky ještě potmě
     this.trail?.zahrej(this.r);
@@ -609,6 +606,22 @@ export class Engine {
       stiny();
     }
     await Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), new Promise(r => setTimeout(r, 400))]);
+  }
+  /** Přeloží vedle hry, co se teprve bude kreslit, a počká na to. */
+  async nachystej(L: THREE.Object3D[], nejdyl = 3000) {
+    try {
+      const S = { traverse: (f: (o: THREE.Object3D) => void) => L.forEach(o => o.traverse(f)), traverseVisible: () => {} };
+      this.r.compile(S as unknown as THREE.Object3D, this.cam, this.scene);
+    } catch {
+      /* co nejde přeložit předem, přeloží se při kreslení */
+    }
+    await this.prelozeno(nejdyl);
+  }
+  private async prelozeno(nejdyl: number) {
+    for (const t = performance.now(); performance.now() - t < nejdyl;) {
+      if ((this.r.info.programs || []).every(p => (p as any).isReady())) break;
+      await new Promise(r => setTimeout(r, 12));
+    }
   }
   resize(force = false) {
     const w = this.host.clientWidth || innerWidth,
@@ -691,8 +704,9 @@ export class Engine {
       this.bylo.equals(this.offset)
     );
   }
-  frame(dt: number) {
-    if (this.hreje) return;
+  /** `cela`: jeden snímek pro fotku. Je na něm všechno hned a nečeká ani na to, co se zrovna chystá do tmy. */
+  frame(dt: number, cela = false) {
+    if (this.hreje && !cela) return;
     this.t += dt;
     if (!!this.film !== this.bylFilm) {
       this.bylFilm = !!this.film;
@@ -838,7 +852,7 @@ export class Engine {
     WU.uCloud.value = mraky(m);
     this.trail?.flush(this.r, dt, this.wn);
     this.r.info.reset();
-    this.render(span);
+    this.render(span, cela);
   }
   /** Nastaví kameru z očí a všechno, co se jí řídí. */
   private kameraOci(hw: number, hh: number) {
@@ -1085,7 +1099,7 @@ export class Engine {
     this.r.setRenderTarget(t);
     this.r.render(this.fsc, this.fcam);
   }
-  private render(span: number) {
+  private render(span: number, cela = false) {
     const r = this.r,
       m = this.mood,
       W = this.rt.width,
@@ -1093,7 +1107,7 @@ export class Engine {
       c = this.cam;
     const nove = (this.nove ||= new Nove(r, this.scene));
     // ve tmě se připravuje všechno najednou a záběr z očí musí být celý hned od začátku
-    if (this.fade.value > 0.99 || this.oko || this.reziser) nove.zapomen();
+    if (cela || this.fade.value > 0.99 || this.oko || this.reziser) nove.zapomen();
     else nove.tik(this.oko ? this.okoCam : c, performance.now());
     r.setRenderTarget(this.rt);
     r.clear();

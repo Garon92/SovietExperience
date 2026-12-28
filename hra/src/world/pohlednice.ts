@@ -123,6 +123,9 @@ function snimek(e: Engine, Z: Zaber, W: number, H: number, o: { mood?: Mood; lam
       shake: e.shake,
       focus: e.focus,
       mood: e.mood,
+      oko: e.oko,
+      reziser: e.reziser,
+      film: e.film,
       mT: q.mT
     },
     // co se vejde na plátno a má poměr stran pohlednice
@@ -131,12 +134,14 @@ function snimek(e: Engine, Z: Zaber, W: number, H: number, o: { mood?: Mood; lam
   e.offset.set(0, 0);
   e.ppm = e.ppmGoal = sirka / Z.w;
   e.fade.value = e.flash = e.shake = e.focus = 0;
+  // fotí se shora a svým záběrem, i kdyby se hráč zrovna díval z očí nebo jel krajinou
+  e.oko = e.reziser = e.film = null;
   if (o.lamps) e.lamps = o.lamps;
   if (o.mood) {
     e.mood = o.mood;
     q.mT = 1;
   }
-  e.frame(0);
+  e.frame(0, true);
   const k = document.createElement('canvas'),
     x = k.getContext('2d', { willReadFrequently: true })!,
     c = e.r.domElement,
@@ -158,7 +163,10 @@ function snimek(e: Engine, Z: Zaber, W: number, H: number, o: { mood?: Mood; lam
     flash: pred.flash,
     shake: pred.shake,
     focus: pred.focus,
-    mood: pred.mood
+    mood: pred.mood,
+    oko: pred.oko,
+    reziser: pred.reziser,
+    film: pred.film
   });
   q.mT = pred.mT;
   return k;
@@ -172,19 +180,52 @@ function orez(E: Estate, Z: Zaber) {
   E.props = E.props.filter((q: Prop) => vidi(Z, q.x - 2, q.z - 2, 4, 4, PROPS[q.k]?.h || 2, 5));
   E.curbs = E.curbs.filter(([x, z, l]) => vidi(Z, x - l / 2, z - l / 2, l, l, 0.2, 2));
 }
-/** Postaví kulisu vedle světa, ve kterém hráč zrovna je, vyfotí ji a zase uklidí. */
-function stranou(e: Engine, E: Estate, Z: Zaber, W: number, H: number, mood: Mood, lamps: Lamp[], navic?: THREE.Object3D): HTMLCanvasElement {
-  // společné hodnoty shaderů patří městu, ve kterém hráč zrovna stojí
-  const U = { snow: WU.uSnow.value, mask: WU.uMask.value, info: WU.uMaskInfo.value.clone(), trail: WU.uTrail.value, stopy: e.trail, sez: { ...SEZ } },
+/** Společné hodnoty shaderů: patří městu, ve kterém hráč zrovna stojí, a každá postavená kulisa si je přepíše svými. */
+const spolecne = (e: Engine) => ({
+  snow: WU.uSnow.value,
+  mask: WU.uMask.value,
+  info: WU.uMaskInfo.value.clone(),
+  trail: WU.uTrail.value,
+  stopy: e.trail,
+  sez: { ...SEZ }
+});
+function nastavSpolecne(e: Engine, U: ReturnType<typeof spolecne>) {
+  WU.uSnow.value = U.snow;
+  WU.uMask.value = U.mask;
+  WU.uMaskInfo.value.copy(U.info);
+  WU.uTrail.value = U.trail;
+  e.trail = U.stopy;
+  nastavSezonu(U.sez);
+}
+/**
+ * Postaví kulisu vedle světa, ve kterém hráč zrovna je, vyfotí ji a zase uklidí. Letní zem a vodu karta v zimě nezná:
+ * kulisa proto počká schovaná, než se připraví, a hra zatím běží. Samotná fotka už proběhne v jednom kroku.
+ */
+async function stranou(e: Engine, E: Estate, Z: Zaber, W: number, H: number, mood: Mood, lamps: Lamp[], navic?: THREE.Object3D) {
+  const doma = spolecne(e),
+    byli = new Set(e.scene.children),
+    c = new CityView(e, E);
+  c.revealAll();
+  if (navic) e.scene.add(navic);
+  const jeji = spolecne(e),
+    kulisa = e.scene.children.filter(o => !byli.has(o));
+  for (const o of kulisa) o.visible = false;
+  nastavSpolecne(e, doma);
+  await new Promise(r => setTimeout(r, 24));
+  await e.nachystej(kulisa);
+  // mezitím se mohlo změnit cokoliv, i město
+  const ted = spolecne(e),
     skryte: THREE.Object3D[] = [];
   for (const o of e.scene.children)
     if (o.visible && !(o as any).isLight && o !== e.snow && !o.children.some(c => (c as any).isLight)) {
       o.visible = false;
       skryte.push(o);
     }
-  const c = new CityView(e, E);
-  c.revealAll();
-  if (navic) e.scene.add(navic);
+  for (const o of kulisa) {
+    if (!o.parent) e.scene.add(o);
+    o.visible = true;
+  }
+  nastavSpolecne(e, jeji);
   const k = snimek(e, Z, W, H, { mood, lamps });
   if (navic) {
     navic.removeFromParent();
@@ -192,16 +233,11 @@ function stranou(e: Engine, E: Estate, Z: Zaber, W: number, H: number, mood: Moo
   }
   c.dispose();
   for (const o of skryte) o.visible = true;
-  WU.uSnow.value = U.snow;
-  WU.uMask.value = U.mask;
-  WU.uMaskInfo.value.copy(U.info);
-  WU.uTrail.value = U.trail;
-  e.trail = U.stopy;
-  nastavSezonu(U.sez);
+  nastavSpolecne(e, ted);
   return k;
 }
 /** Jak to tam vypadalo. E je město v létě; domy v něm fotograf opraví a uklidí. */
-export function fotoTehdy(e: Engine, E: Estate, Z: Zaber, p: Pohled, W: number, H: number, lidi = 13): HTMLCanvasElement {
+export async function fotoTehdy(e: Engine, E: Estate, Z: Zaber, p: Pohled, W: number, H: number, lidi = 13): Promise<HTMLCanvasElement> {
   orez(E, Z);
   E.props = E.props.filter(q => !PRYC.test(q.k));
   E.biome = { ...E.biome, snow: 0, grass: mix(E.biome.grass, '#5f7a32', 0.45), grass2: mix(E.biome.grass2, '#8a9444', 0.45) };
@@ -212,10 +248,10 @@ export function fotoTehdy(e: Engine, E: Estate, Z: Zaber, p: Pohled, W: number, 
     b.top = undefined;
   }
   for (const q of E.props) if (/^(chladici_vez|dum_stary)$/.test(q.k)) q.txt = 'cele';
-  return zeleza(stranou(e, E, Z, W, H, LETO, [], slavnost(E, Z, rng(hash('pohled' + p.id)), lidi)), p);
+  return zeleza(await stranou(e, E, Z, W, H, LETO, [], slavnost(E, Z, rng(hash('pohled' + p.id)), lidi)), p);
 }
 /** Totéž místo dnes, když tam hráč zrovna není: večer, a kde se svítí, tam i s lampami. */
-export function fotoZnovu(e: Engine, E: Estate, Z: Zaber, W: number, H: number, sviti: boolean): HTMLCanvasElement {
+export function fotoZnovu(e: Engine, E: Estate, Z: Zaber, W: number, H: number, sviti: boolean): Promise<HTMLCanvasElement> {
   orez(E, Z);
   return stranou(e, E, Z, W, H, MOODS.soumrak, sviti ? E.lamps.filter(l => vidi(Z, l.x, l.z, 0, 0, l.y, 14)) : []);
 }

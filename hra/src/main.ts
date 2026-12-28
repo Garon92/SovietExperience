@@ -160,6 +160,7 @@ import { POHCSS, klavesaV } from './ui/pohlednice';
 import { VYSCSS } from './ui/moskva-vystava';
 import { vyplatVystavu } from './game/moskva-vystava';
 import * as POH from './game/pohlednice';
+import { POHLEDY } from './data/pohlednice';
 import * as OBD from './game/obdobi';
 import * as OSU from './game/osudy';
 import * as PR from './game/pristav';
@@ -407,6 +408,7 @@ ui.G = G;
     VYPR,
     MOS: { ...MOS, ...MOSU, ...MOSV, ...MOSO, ...MOSM, ...MOST, ...MOSP, misto0: () => misto(MOS.domovM())!.cs },
     POH,
+    POHLEDY,
     OBD,
     OSU,
     ZAST

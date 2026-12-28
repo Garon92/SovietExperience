@@ -31,13 +31,13 @@ Object.assign(window, {
   e,
   VSE: POHLEDY.map(p => p.id),
   /** Vrátí [tehdy, teď, zpráva]; teď = zima, ruiny a tma, nebo den. */
-  par(id: string, sem = 1, nal: 'den' | 'soumrak' | 'noc' = 'soumrak', W = 420, H = 280) {
+  async par(id: string, sem = 1, nal: 'den' | 'soumrak' | 'noc' = 'soumrak', W = 420, H = 280) {
     const p = POHLED[id],
       E = mesto(id, sem, 0, 0.5),
       Z = zaber(E, p);
     if (!Z) return ['', '', 'nic'];
     const t0 = performance.now(),
-      a = fotoTehdy(e, mesto(id, sem, 2, 0.5), Z, p, W, H).toDataURL('image/webp', 0.9),
+      a = (await fotoTehdy(e, mesto(id, sem, 2, 0.5), Z, p, W, H)).toDataURL('image/webp', 0.9),
       t1 = performance.now(),
       c = new CityView(e, E);
     c.revealAll();
