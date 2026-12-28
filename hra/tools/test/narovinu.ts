@@ -388,8 +388,9 @@ for (const odebrat of [true, false])
     Y.run(4);
     over(ropy() === 12, `potrubí ${odebrat ? 'pryč' : 'zůstalo'}, sklad ${sklad}: z 12 nafty je ${ropy()}`);
   }
-for (const zed of [true, false]) {
-  // otočit jde jen to, kolem čeho se dá pak projít
+for (const kolem of ['nic', 'strany', 'kruh']) {
+  const zed = kolem === 'kruh';
+  // otočit jde jen to, kolem čeho se dá pak projít; volnými rohy mezi stroji se projít dá
   const { G, Y, B, misto } = dvur();
   G.solids = Game.prototype.solids;
   G.solids();
@@ -399,16 +400,25 @@ for (const zed of [true, false]) {
   });
   G.me = { x, z: z + 3 };
   (Y as any).ja = () => [x, z + 3];
-  if (zed)
+  if (kolem !== 'nic')
     for (const p of [
       [x - 1, z + 3],
       [x + 1, z + 3],
-      [x, z + 4]
+      [x, z + 4],
+      ...(zed
+        ? [
+            [x - 1, z + 2],
+            [x - 1, z + 4],
+            [x + 1, z + 4]
+          ]
+        : [])
     ])
       (Y.put('sloup', p[0], p[1]), G.solids());
   const m = Y.put('montaz', x, z)!;
   G.solids();
-  over(B.otocStroj(m) === !zed && m.r === (zed ? 0 : 1), `otočení ${zed ? 'zavřelo hráče' : 'volného stroje nejde'}`);
+  over(B.otocStroj(m) === !zed && m.r === (zed ? 0 : 1), `otočení ${zed ? 'zavřelo hráče' : 'stroje nejde, i když kolem zbývá cesta: ' + kolem}`);
+  G.solids();
+  over(!!G.city.lvl.path([x, z + 3], [x - 3, z + 3]), 'po otočení se hráč nedostane ven: ' + kolem);
 }
 for (const cas of [0, 4, 125]) {
   const { G, Y, misto } = dvur(),

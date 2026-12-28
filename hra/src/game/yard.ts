@@ -46,6 +46,7 @@ import {
 import { KRAJOVA } from '../data/krajove';
 import { STROJE, StrojKind } from '../world/stroje';
 import { naKolejich } from '../world/trat-mesta';
+import { PROPS, propBox } from '../world/props';
 import { sezona } from '../world/sezona';
 import type { Estate } from '../world/estate';
 import type { P2 } from '../world/level';
@@ -529,15 +530,35 @@ export class Yard {
   // ——— průchod: stroji se nesmí obestavět vchod ani hráč ———
   /** Kde hráč venku stojí; nastavuje hra. */ ja: () => P2 | null = () => null;
   /** Dlaždice pod auty; nastavuje hra. */ vozy3d: () => number[] = () => [];
-  private pru: { ver: string; z: Uint8Array | null; B: Uint8Array; hl: Uint8Array; od: number } | null = null;
+  private pru: { ver: string; z: Uint8Array | null; B: Uint8Array; T: Uint8Array; hl: Uint8Array; od: number } | null = null;
   /** Stroj, kterým se neprojde. Vlastními zábranami hráč projde. */
   private pevna(k: string) {
     return this.def(k).solid && !ZABRANY.has(k as StrojKind);
   }
-  /** Kam se dá z políčka dojít, když je plné to, co je v B. */
-  private rozlij(B: Uint8Array, od: number, D = new Uint8Array(B.length)): number[] {
+  /** Kde kolem dvora mohou být škvíry: 1 = stroj, 2 = věc na ulici nebo halda. Mezi zábranami škvíra není, ty drží. */
+  skviry(): Uint8Array {
+    const L = this.E.lvl,
+      T = new Uint8Array(L.solid.length),
+      dej = (x: number, z: number, v: number) => void (L.in(x, z) && (T[L.i(x, z)] = v));
+    for (const p of this.E.props) {
+      if (p.off || !PROPS[p.k].solid) continue;
+      const q = propBox(p);
+      for (let z = q.z; z < q.z + q.h; z++) for (let x = q.x; x < q.x + q.w; x++) dej(x, z, 2);
+    }
+    for (const q of this.E.heaps) for (let z = 0; z < 3; z++) for (let x = 0; x < 3; x++) dej(q.x + x, q.z + z, 2);
+    for (const m of this.y.m) if (this.pevna(m.k)) for (const [x, z] of this.cells(m)) dej(x, z, 1);
+    return T;
+  }
+  /** Kam se dá z políčka dojít, když je plné to, co je v B. T = kde se dá protáhnout šikmo přes roh. */
+  private rozlij(B: Uint8Array, T: Uint8Array, od: number, D = new Uint8Array(B.length)): number[] {
     const { w, h } = this.E.lvl,
-      Q = [od];
+      Q = [od],
+      roh = (c: number, dx: number, dz: number) => {
+        const a = c + dx,
+          b = c + dz * w,
+          n = b + dx;
+        if (T[b] && (T[a] | T[b]) & 1 && B[a] && B[b] && !B[n] && !D[n]) ((D[n] = 1), Q.push(n));
+      };
     D[od] = 1;
     for (let i = 0; i < Q.length; i++) {
       const c = Q[i],
@@ -546,6 +567,12 @@ export class Yard {
       if (x < w - 1 && !B[c + 1] && !D[c + 1]) ((D[c + 1] = 1), Q.push(c + 1));
       if (c >= w && !B[c - w] && !D[c - w]) ((D[c - w] = 1), Q.push(c - w));
       if (c < w * (h - 1) && !B[c + w] && !D[c + w]) ((D[c + w] = 1), Q.push(c + w));
+      for (let s = -1; s < 2; s += 2) {
+        if (s < 0 ? !x : x === w - 1) continue;
+        if (!T[c + s]) continue;
+        if (c >= w) roh(c, s, -1);
+        if (c < w * (h - 1)) roh(c, s, 1);
+      }
     }
     return Q;
   }
@@ -556,6 +583,7 @@ export class Yard {
       ver = [this.ver, A.length, A[0]].join();
     if (this.pru?.ver === ver && this.pru.z === z) return this.pru;
     const L = this.E.lvl,
+      T = this.skviry(),
       B = (z || L.solid).slice();
     for (const i of A) B[i] = 1;
     for (const m of this.y.m) if (this.pevna(m.k)) for (const [x, y] of this.cells(m)) B[L.i(x, y)] = 1;
@@ -563,7 +591,7 @@ export class Yard {
     let n: number[] = [];
     for (let i = 0; i < B.length; i++) {
       if (B[i] || vse[i]) continue;
-      const Q = this.rozlij(B, i, vse);
+      const Q = this.rozlij(B, T, i, vse);
       if (Q.length > n.length) n = Q;
     }
     const hl = new Uint8Array(B.length),
@@ -579,7 +607,7 @@ export class Yard {
         od = c;
       }
     }
-    return (this.pru = { ver, z, B, hl, od });
+    return (this.pru = { ver, z, B, T, hl, od });
   }
   /** Stojí tohle políčko odříznuté od ulice? Stává se jen ve starších hrách, dnes takhle stavět nejde. */
   odriznuto(p: P2): boolean {
@@ -606,10 +634,11 @@ export class Yard {
     }
     const N = cs.map(c => L.i(...c)).filter(i => !P.B[i] && i !== P.od);
     if (!N.length) return '';
-    for (const i of N) P.B[i] = 1;
+    const byl = N.map(i => P.T[i]);
+    for (const i of N) P.B[i] = P.T[i] = 1;
     const D = new Uint8Array(P.B.length);
-    this.rozlij(P.B, P.od, D);
-    for (const i of N) P.B[i] = 0;
+    this.rozlij(P.B, P.T, P.od, D);
+    N.forEach((i, j) => ((P.B[i] = 0), (P.T[i] = byl[j])));
     const pryc = (p: P2 | null) => !!p && L.in(...p) && !!P.hl[L.i(...p)] && !D[L.i(...p)];
     if (this.E.entries.some(e => pryc(e.out))) return 'Zastavíš si cestu ke vchodu';
     return pryc(this.ja()) ? 'Zavřeš se mezi stroji' : '';

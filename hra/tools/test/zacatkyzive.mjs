@@ -57,9 +57,10 @@ async function projdi([id, volba, odKud]) {
     let s = await p.eval(stav),
       posledni = s.k,
       stojim = 0,
+      ceka = 0,
       drat = 0;
     ok(jm + ': začátek běží', s.k === (odKud === 'zamek' ? 1 : 0) && s.m.includes('~n.'), s);
-    for (let i = 0; i < 110 && s.k >= 0 && s.k < 90; i++) {
+    for (let i = 0; i < 300 && s.k >= 0 && s.k < 90; i++) {
       // okno příhody: zvolit a dočíst; výběr věcí: vzít první, co se vejdou
       await p.eval(`(()=>{
         const G=se.G,D=document,vid=e=>e&&!e.disabled&&e.offsetParent!==null;
@@ -78,14 +79,16 @@ async function projdi([id, volba, odKud]) {
       drat = Math.max(drat, s.drat);
       if (s.k !== posledni) {
         posledni = s.k;
-        stojim = 0;
+        stojim = ceka = 0;
         if (odKud === 'nacti' && s.k >= 0 && s.k < 90) {
           await znovu();
           const q = await p.eval(stav);
           ok(`${jm}: krok ${s.k + 1} přežil zavření hry`, q.k === s.k && q.m === s.m && q.drat === s.drat, { s, q });
         }
-      } else stojim++;
-      if (stojim > 70) break;
+      } else if (s.lock || s.mode === 'boj')
+        ceka++; // scéna, souboj nebo načítání města: na vytíženém počítači to trvá déle
+      else stojim++;
+      if (stojim > 70 || ceka > 140) break;
     }
     ok(jm + ': dojde se až do města', s.k >= 90 || s.k < 0, {
       ...s,

@@ -792,6 +792,7 @@ export class Game {
         if (ZABRANY.has(m.k)) s[i] = 1;
       }
     }
+    L.stroje = Y.skviry();
     // kde teď stojí stroj, odtud auto přeparkuje
     if (this.vozy?.usad()) this.vozySem();
     this.yver = Y.ver;

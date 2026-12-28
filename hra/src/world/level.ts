@@ -69,6 +69,15 @@ export class Level {
   /** soft = vlastní zábrany: projde jimi jen hráč (po dobu, co je pass zapnuté). */ soft?: Uint8Array;
   pass = false;
   /** kout zastavěný nábytkem: není tam nic, ale dojít se tam nedá, tak tam nikdo nestojí a nic nespadne */ kout?: Uint8Array;
+  /** 1 = vlastní stroj, 2 = věc na ulici. Kde se stroj něčeho dotýká jen rohem, zbývá škvíra. */ stroje?: Uint8Array;
+  /** Dá se z dlaždice protáhnout šikmo mezi dvěma stroji? */
+  skvira(x: number, z: number, dx: number, dz: number): boolean {
+    const s = this.stroje;
+    if (!s || !dx || !dz || !this.in(x + dx, z) || !this.in(x, z + dz)) return false;
+    const a = s[this.i(x + dx, z)],
+      b = s[this.i(x, z + dz)];
+    return !!a && !!b && !!((a | b) & 1);
+  }
   free(x: number, z: number) {
     if (!this.in(x, z)) return false;
     const i = this.i(x, z);
@@ -103,8 +112,7 @@ export class Level {
     const ok = (e: number) => e === E_NONE || e === E_OPEN || (shut && e === E_SHUT) || (shut === 2 && e === E_LOCK);
     if (!dx || !dz) return ok(this.edge(x, z, dx, dz));
     return (
-      this.free(x + dx, z) &&
-      this.free(x, z + dz) &&
+      ((this.free(x + dx, z) && this.free(x, z + dz)) || this.skvira(x, z, dx, dz)) &&
       ok(this.edge(x, z, dx, 0)) &&
       ok(this.edge(x, z, 0, dz)) &&
       ok(this.edge(x + dx, z, 0, dz)) &&
@@ -252,6 +260,10 @@ export class Level {
    * Čára po dlaždicích vede odsud tam jinudy než zpátky, proto se zkusí obě: kdo vidí mě, toho vidím i já.
    */
   los(a: P2, b: P2): boolean {
+    // kudy se dá protáhnout, tudy se dá i dosáhnout
+    const dx = b[0] - a[0],
+      dz = b[1] - a[1];
+    if (Math.abs(dx) === 1 && Math.abs(dz) === 1 && this.skvira(a[0], a[1], dx, dz)) return true;
     return this.paprsek(a, b) || this.paprsek(b, a);
   }
   private paprsek(a: P2, b: P2): boolean {
