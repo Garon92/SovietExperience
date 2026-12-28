@@ -189,7 +189,7 @@ export function rozsv(G: Hra, id: string): Rozsv {
   // elektrárna v kraji krmí krajskou síť, z té se bere bez drátů
   const krajska = velke ? Math.max(0, doma.ma - doma.chce) : 0,
     svoje = velke ? sousedniSit(kr) : new Set<string>(),
-    zbyva = zbytky(kr, krajska);
+    zbyva = zbytky(kr);
   if (krajska) {
     z.push(['síť kraje', krajska]);
     ma += krajska;
@@ -223,13 +223,19 @@ export function rozsv(G: Hra, id: string): Rozsv {
     return { traf, kw: { ma, chce, z }, pan: false, veze: { ma: Object.keys(S.mos?.maj || {}).length, chce: 7 }, jde: false };
   return { traf, kw: { ma, chce, z }, pan: p, ved, jde: !sviti(id) && !zhaslo(id) && traf.ma >= traf.chce && ma >= chce && !p };
 }
-/** Kolik proudu by do kraje `kam` přiteklo z kterého jiného. Vedení obě sítě spojí: přehrada, která krmí obě, tím druhou vodu nedostane. `uz` = co má i bez něj. */
-const zbytky = (kam: string, uz: number) => {
+/**
+ * Kolik proudu by do kraje `kam` přiteklo z kterého jiného. Vedení obě sítě spojí: přehrada, která krmí obě, tím druhou vodu nedostane.
+ * Co městům v kraji `kam` chybělo už předtím, to se novému vedení nepřičítá.
+ */
+const zbytky = (kam: string) => {
   const Z: Record<string, number> = {},
-    volno = (s: { ma: number; chce: number }) => Math.max(0, s.ma - s.chce),
     doma = sousedniSit(kam);
-  return (kr: string) =>
-    (Z[kr] ??= doma.has(kr) ? volno(sit(kr)) : Math.max(0, Math.min(volno(sit(kr)), volno(sitSiti(new Set([...doma, ...sousedniSit(kr)]))) - uz)));
+  return (kr: string) => {
+    if (Z[kr] !== undefined) return Z[kr];
+    const s = sit(kr),
+      dvakrat = doma.has(kr) ? 0 : sitSiti(doma).ma + s.ma - sitSiti(new Set([...doma, ...sousedniSit(kr)])).ma;
+    return (Z[kr] = Math.max(0, s.ma - s.chce - dvakrat));
+  };
 };
 /** Odkud táhnout nové vedení: nejbližší svítící město, které proudu zbývá dost, jinak aspoň nějaký, jinak prostě nejbližší. */
 function odkudProud(id: string, chybi: number, zbyva: (kr: string) => number, krome: Set<string>): string | undefined {
