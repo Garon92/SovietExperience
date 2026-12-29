@@ -2303,10 +2303,16 @@ function podvozek(g: GB, x: number, N: number[], R: number, c: CF, s: number) {
   for (const q of N) {
     nos(g, [x + q, y, -0.68], [x + q, y, 0.68], 0.13, 0.13, TM, { cap: false });
     for (const d of [-1, 1]) {
-      valec(g, [x + q, y, d * 0.69], [x + q, y, d * 0.82], R, '#b5b0a4', 13);
-      g.push().t(x + q, y, d * 0.824);
-      if (d < 0) g.ry(PI);
-      disc(g, R * 0.86, p => dk('#7a6350', 0.7 + 0.5 * nz(p[0] * 7 + s, p[1] * 7)), { seg: 11 });
+      g.push().t(x + q, y, 0);
+      g.kolo(R, () => {
+        valec(g, [0, 0, d * 0.69], [0, 0, d * 0.82], R, '#b5b0a4', 13);
+        g.t(0, 0, d * 0.824);
+        if (d < 0) g.ry(PI);
+        disc(g, R * 0.86, p => dk('#7a6350', 0.7 + 0.5 * nz(p[0] * 7 + s, p[1] * 7)), { seg: 11 });
+        // otvory v kotouči: podle nich je vidět, že se kolo točí
+        for (let i = 0; i < 4; i++)
+          g.at(Math.cos(i * 1.571 + 0.6) * R * 0.58, Math.sin(i * 1.571 + 0.6) * R * 0.58, 0.006, g => disc(g, R * 0.15, '#14110f', { seg: 7 }));
+      });
       g.pop();
       kv(g, x + q, y - 0.15, d * 0.97, 0.27, 0.32, 0.2, c, { b: 0.025 });
       g.push().t(x + q, y, d * 1.075);

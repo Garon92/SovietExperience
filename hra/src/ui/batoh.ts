@@ -36,7 +36,7 @@ import { PERKS, MOD, Mod } from '../data/rules';
 import { POV, rodem, postavicka } from '../data/postava';
 import { jdePouzit, kolemVoda, kolikDa } from '../game/pouziti';
 import { AUT } from '../data/auta';
-import { autaTu, autoJm, kapacita, naplneno, nakladK, nespaleno, vejde, lehkeLetadlo, type Kam, hotove } from '../game/obchod';
+import { autaTu, autoJm, kapacita, nakladK, nespaleno, vCisterne, vejde, lehkeLetadlo, zabira, type Kam, hotove } from '../game/obchod';
 import { kusu, kVylozeni, vedle, srovnej, vyloz } from '../game/veci';
 import type { Box } from '../world/level';
 import { HROMADKA, uNohou, zapis } from '../game/odlozene';
@@ -291,13 +291,14 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       const vlak = kam === 'sklad' && S.vlak && S.auta?.find(x => x.nak === S.store);
       if (vlak) {
         // za jízdy si nespálené palivo drží místo: číslo sedí s tím, co se ještě vejde
-        const n = naplneno(l),
+        const n = zabira(vlak),
+          C = vCisterne(vlak),
           r = nespaleno(),
           m = kapacita(vlak);
         return pruh(
           `${cs(n + r)} / ${cs(m)} beden · ${cena} ₽`,
           (n + r) / m,
-          `Náklad vlaku|Jede s tebou.${r ? ' Palivo, které ještě neshořelo, si drží místo.' : ''}|naloženo=${cs(n)} beden;${r ? `palivo na cestu=${cs(r)} beden;` : ''}uveze=${cs(m)} beden`,
+          `Náklad vlaku|Jede s tebou.${r ? ' Palivo, které ještě neshořelo, si drží místo.' : ''}|naloženo=${cs(n)} beden;${r ? `palivo na cestu=${cs(r)} beden;` : ''}uveze=${cs(m)} beden${C.max ? `;v cisternách=${cs(C.je)} z ${cs(C.max)}` : ''}`,
           n + r > m + 0.01
         );
       }
@@ -308,13 +309,14 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
           `Sklad|Vejde se do něj cokoli. Dílna, stavění i dvůr berou rovnou odsud.`
         );
       const a = autaTu().find(x => x.id === kam)!,
-        n = naplneno(a.nak),
+        n = zabira(a),
+        C = vCisterne(a),
         m = kapacita(a);
       return pruh(
         `${cs(n)} / ${cs(m)} beden · ${cena} ₽`,
         n / m,
-        `Náklad|Pojede s tebou, kam pojede auto.|naloženo=${cs(n)} beden;uveze=${cs(m)} beden`,
-        n > m
+        `Náklad|Pojede s tebou, kam pojede auto.|naloženo=${cs(n)} beden;uveze=${cs(m)} beden${C.max ? `;v cisternách=${cs(C.je)} z ${cs(C.max)}` : ''}`,
+        n > m + 0.01
       );
     };
     const kus = (k: 'inv' | 'store') => {

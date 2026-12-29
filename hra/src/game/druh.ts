@@ -1,11 +1,13 @@
 // POZOR, PROZRAZUJE: řeč s vlastními lidmi. Co jim je, co si myslí o ostatních, co jim jde dát a jak s nimi posedět.
-import { S, clamp, dayN, has, it, proNedam, spend, stat, take, val, volne, zRuky, zaplat } from '../core/state';
+import { S, add, clamp, dayN, has, it, proNedam, spend, stat, take, val, volne, zRuky, zaplat } from '../core/state';
 import type { Clovek, Crew, St } from '../core/state';
 import { R } from '../core/rng';
 import { mn } from '../core/rod';
 import { audio } from '../audio/audio';
 import { CO_POMUZE, DALSI, DAREK, JAK_JE, NAZOR, POSEZENI, type JakMu } from '../data/druh';
 import { MESTO } from '../data/cities';
+import { odVlaku } from '../data/mista';
+import { uCekarny, uOdstavne } from './nadrazi';
 import { STAV_V } from '../data/vztahy';
 import { PRN, TJ } from '../data/lide';
 import { obytny } from '../world/domy';
@@ -15,7 +17,10 @@ import { jedlici, nezbyde, smir, vernostRano, zabava } from './domov';
 import { spoluhraci } from './karty';
 import { nocRec, pamatuj, poznej, praceRec, praniJak, praniRec, maRys, tajRec, veta, vylec } from './lide';
 import { neumiJidla, naucJidlo } from './hrnec';
-import { kolikParty, lezi, osetreni, osetri, vem } from './parta';
+import { domu, kolikParty, lezi, osetreni, osetri, vem } from './parta';
+import { volnoJmen } from './obyvatele';
+import { vejde } from './obchod';
+import { srovnejVypravy } from './vyprava';
 import { cerstva, chut, DARKY, JIDLO_DAR, jdeDat, klicKusu, type Moz, type Odp } from './rozhovor';
 import { domov, maDomov } from './svet';
 import { dejUc, zrusUc } from './ucinky';
@@ -23,7 +28,7 @@ import { hotovyUkol, slib, SLIB, slibChce, ukolOd, BEZ_TERMINU } from './ukoly';
 import { ukolCs } from './adresa';
 import { vedle } from './veci';
 import { cvic } from './vyvoj';
-import { chemie, protejsek, stavV, vsichni, vztah } from './vztahy';
+import { chemie, manzel, odejde, protejsek, stavV, vsichni, vztah } from './vztahy';
 
 const krestni = (q: Crew) => q.name.split(' ')[0];
 const zn = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
@@ -125,10 +130,44 @@ export function osloven(G: Hra, q: Crew): string {
 export function procNejde(G: Hra, q: Crew): string {
   if (S.parta.includes(q)) return domov() ? '' : 'Zatím nemáš domov, nemá kde zůstat.';
   if (q.vyp) return 'Teď je na výpravě.';
-  if (!G.isHome() && !G.naDvore()) return `Musíš se pro ${q.f ? 'ni' : 'něj'} zastavit doma.`;
+  // ve vlaku je hráč doma všude, ale lidi z města si zavolá, jen když vlak stojí u nich
+  if (naVlaku() ? !uVlakuDoma(G) : !G.isHome() && !G.naDvore() && !uVlakuDoma(G)) return `Musíš se pro ${q.f ? 'ni' : 'něj'} zastavit doma.`;
   if (lezi(q)) return 'Nejdřív se musí vyležet.';
-  return S.parta.length >= kolikParty() ? 'Víc lidí s tebou nepůjde. Přidá to Velení.' : '';
+  return S.parta.length >= kolikParty() ? 'Víc lidí s tebou nepůjde. Místo přidá Velení nebo kasárenský vůz.' : '';
 }
+/** Ve městě, kde je domov, sedí hráč ve stojícím vlaku nebo je na nádraží: na lidi z domu zavolá a přijdou. */
+const uVlakuDoma = (G: Hra) => {
+  if (odVlaku(S.city) !== domov()) return false;
+  if (naVlaku()) return !S.vlak!.j;
+  if (G.floor || !G.city) return false;
+  return [uCekarny(G.city), uOdstavne(G.city)?.p].some(p => p && Math.hypot(p[0] - G.me.x, p[1] - G.me.z) < 45);
+};
+/** Kam jdou jeho věci: do skladu města, kde bydlí. Kdo je s hráčem, tomu do batohu, pokud sklad není po ruce. */
+export function kamVeci(G: Hra, q: Crew): St[] {
+  const m = !S.parta.includes(q) && Object.values(S.cities).find(x => x.crew?.includes(q));
+  if (m && m.id !== S.city) return (m.sklad ||= []);
+  return (S.parta.includes(q) ? nadosah(G) : maDomov(G.c)) ? S.store : S.inv;
+}
+/** Rozloučí se s ním nadobro. Odejde i s tím, s kým je svůj, a co mají od hráče na sobě, to mu nechají. */
+export function rozluc(G: Hra, q: Crew) {
+  const kde = new Map([q, manzel(q)].filter(Boolean).map(y => [y!, kamVeci(G, y!)]));
+  for (const y of odejde(q, 0)) {
+    if (S.lide[y.id]) pamatuj(S.lide[y.id], 'nechal');
+    for (const s of Object.values(y.eq || {})) if (s) add(kde.get(y) === S.store && vejde('sklad', s.i) < 1 ? S.inv : kde.get(y)!, s);
+  }
+  srovnejVypravy();
+  (G as any).oblecParty?.();
+}
+/**
+ * Kdo může uvolnit místo novému člověku a co s ním bude: z plné party se jde domů.
+ * Když hráč neuživí víc lidí ani doma, nebo domov nemá, odejde ten vybraný nadobro.
+ */
+export function zaKoho(): { q: Crew; jak: 'domu' | 'pryc' }[] {
+  const plno = volnoJmen() < 1,
+    L = plno ? [...S.parta, ...(S.cities[domov()]?.crew || [])] : S.parta;
+  return L.filter(q => !q.vyp && !manzel(q)?.vyp).map(q => ({ q, jak: plno || !domov() ? 'pryc' : 'domu' }));
+}
+export const uvolniMisto = (G: Hra, z: { q: Crew; jak: 'domu' | 'pryc' }) => (z.jak === 'pryc' ? rozluc(G, z.q) : void domu(G as any, z.q));
 /** Totéž malým písmem pod volbou. */
 const male = (t: string) => t && t[0].toLowerCase() + t.slice(1).replace(/\.$/, '');
 const NACINI = ['krumpac', 'lopatka'];

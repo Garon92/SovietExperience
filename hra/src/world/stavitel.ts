@@ -164,7 +164,7 @@ export class Stavitel {
     x = Math.round(x);
     z = Math.round(z);
     if (!this.volno(x - m, z - m, x + w + (dir ? 3 : m), z + h + (dir ? m : 3))) return null;
-    const kul = this.kraj === 'jakut' && !d.dum && !['metro', 'bunkr', 'dul', 'lod', 'benzinka', 'stodola', 'hangar'].includes(kind),
+    const kul = this.kraj === 'jakut' && !d.dum && !['metro', 'bunkr', 'dul', 'lod', 'benzinka', 'stodola', 'hangar', 'souprava'].includes(kind),
       b: Bld = {
         id: this.E.blds.length,
         kind,

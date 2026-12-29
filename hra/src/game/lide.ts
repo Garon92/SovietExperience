@@ -11,7 +11,7 @@ import { tvarKraje, tvarLidi } from '../render/portret/lide';
 import { CITIES, MESTO } from '../data/cities';
 import { ohni, mn } from '../core/rod';
 import type { Npc } from './people';
-import { misto, obecM } from '../data/mista';
+import { misto, obecM, odVlaku } from '../data/mista';
 import { povidaSe } from './smery';
 import { DRIVE, DRIVE_MLADY, DRIVE_RYS, TA_NOC, TA_NOC_MLADY, TA_NOC_RYS, TA_NOC_STARY, NALADY } from '../data/minulost';
 import { OSUD } from '../data/osudy';
@@ -298,8 +298,10 @@ function potrebni(): Set<string> {
 /** Zařadí člověka mezi známé; občas ho sváže s někým, koho už hráč zná. */
 export function uloz(c: Clovek) {
   if (S.lide[c.id]) return;
-  const Z = Object.values(S.lide).filter(q => q.mesto === S.city && !q.mrtvy);
-  c.mesto = S.city;
+  // koho hráč potká ve vlaku, ten je z města, ve kterém vlak zrovna stojí
+  const m = odVlaku(S.city),
+    Z = Object.values(S.lide).filter(q => q.mesto === m && !q.mrtvy);
+  c.mesto = m;
   S.lide[c.id] = c;
   if (Z.length && !c.rod && R.ch(0.34)) {
     const k = R.pick(Z),

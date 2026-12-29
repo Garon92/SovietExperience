@@ -2,21 +2,22 @@
 import * as THREE from 'three';
 import { GB } from '../render/geo';
 import { clamp, hash, rng } from '../core/rng';
-import { AUTA3D, DEF_AUTA } from './auta3d';
 import { MUSTEK, VAG, VAG_D, VAG_L, zacatek } from '../data/vagony';
 import { VLAK_X, VLAK_Z } from './souprava';
 import { rychlU, stupen } from '../data/tuning';
 import { frezaKolo, kdeDyza, kdeFreza } from './vlak-vybava';
-import { celoVlaku, delkaNavic, kominy, strojeVpredu, strojeVzadu } from './vlak-celek';
+import { delkaNavic, kominy, pulStroje, strojeVpredu, strojeVzadu, zadStroje } from './vlak-celek';
+import { konecRamu, meziVozyUvnitr, schodyUvnitr } from './vlak-plast';
+import { spojka } from './spojeni';
 import { DRUHY_VOZU } from './vozy-pancir';
 import { lakN, natPancir, natV } from './nater3d';
 import { KOV, lat, pancir, stav } from './auta-dily';
 import { zar } from './dominanty';
 import { hx, pn } from './props-street';
-import { krajina, kolejnice, sloupy, vesnice, Krajina } from './krajina';
+import { krajinaG, kolejnice, popredi, sloupy, TAH, trat, vesnice, Krajina } from './krajina';
 import { nastavSezonu, sezona, SEZ } from './sezona';
 import { DRUHY } from './obzor';
-import { kus, uklid, zareTex } from './pohled-ramy';
+import { kus, otaceni, uklid, zareTex } from './pohled-ramy';
 import { addProp } from './props';
 import { Kour } from './kour';
 import type { PropKind } from './props';
@@ -33,6 +34,46 @@ const VYJEVY: { kde?: string[]; f: (d: Dej, r: ReturnType<typeof rng>) => void }
   { kde: ['pole', 'step', 'les', 'brizy', 'poust'], f: d => (d('studna', 0, 0), d('plot_proutek', 3.4, 1.4), d('plot_proutek', 6.5, 1.6, 0.1)) }, // prettier-ignore
   { f: (d, r) => (d('zavora', 0, 3), d('vrak', -6, 1, 1.5 + r.f(-0.2, 0.2))) }, // prettier-ignore
   { f: d => [0, 3.05, 6.1, 9.15].forEach((x, i) => i !== 2 && d('plot', x, 0, i === 3 ? 0.14 : 0)) } // prettier-ignore
+];
+/** Co leží u trati na straně ke kameře: nízké, ať to nezakryje vlak. */
+const U_TRATI: ((g: GB, r: ReturnType<typeof rng>) => void)[] = [
+  // vyměněné pražce na hromadě
+  (g, r) => {
+    for (let v = 0; v < 3; v++)
+      for (let i = 0; i < 5 - v; i++)
+        g.at(v % 2 ? 0 : (i - (4 - v) / 2) * 0.34, 0.08 + v * 0.17, v % 2 ? (i - (4 - v) / 2) * 0.42 : 0, g => {
+          if (v % 2) g.ry(Math.PI / 2);
+          g.box(0.27, 0.15, 2.3 + r.f(-0.2, 0.15), r.pick(['#3b2f24', '#4a3a2b', '#54442f', '#2f261d']), { j: 0.15 });
+        });
+  },
+  // kolo s nápravou, které tu zůstalo po vykolejení
+  g => {
+    g.rz(0.16);
+    g.at(0, 0.42, 0, g => g.rx(Math.PI / 2).cyl(0.075, 0.075, 1.9, '#4b463e', { seg: 8, e: KOV }));
+    for (const s of [-0.74, 0.74]) {
+      g.at(0, 0.42, s, g => g.rx(Math.PI / 2).cyl(0.43, 0.43, 0.1, '#3f3831', { seg: 16, j: 0.05 }));
+      g.at(0, 0.42, s * 0.93, g => g.rx(Math.PI / 2).cyl(0.47, 0.47, 0.04, '#57493c', { seg: 16, j: 0.05 }));
+    }
+  },
+  // reléová skříň
+  (g, r) => {
+    for (const [x, z] of [[-0.25, -0.16], [0.25, -0.16], [-0.25, 0.16], [0.25, 0.16]]) g.at(x, 0.16, z, g => g.box(0.06, 0.34, 0.06, '#2e2c28', { j: 0.05 })); // prettier-ignore
+    g.at(0, 0.82, 0, g => g.box(0.72, 1, 0.46, r.pick(['#5f6660', '#686a5d', '#59605f']), { j: 0.05 }));
+    g.at(0, 1.35, 0, g => g.box(0.82, 0.06, 0.56, '#4a4e49', { j: 0.05 }));
+    g.at(0, 0.82, 0.235, g => g.box(0.03, 0.9, 0.01, '#2b2d2a', { j: 0 }));
+    g.at(0.12, 0.86, 0.245, g => g.box(0.05, 0.14, 0.03, '#8f8a78', { j: 0, e: KOV }));
+  },
+  // kolejnice srovnané pro výměnu
+  (g, r) => {
+    for (const x of [-2, 2]) g.at(x, 0.08, 0, g => g.box(0.24, 0.16, 1.1, '#3f3225', { j: 0.1 }));
+    for (let i = 0; i < 4; i++)
+      g.at(r.f(-0.2, 0.2), 0.23, -0.34 + i * 0.22, g => g.box(6.4, 0.13, 0.08, r.pick(['#6d4a35', '#5b4434', '#75523b']), { j: 0.04, e: -0.3 }));
+  },
+  // polámaná bedna a sud
+  (g, r) => {
+    addProp(g, 'barel', r.int(1, 90), {});
+    g.at(1.1, 0, 0.3, g => (g.ry(0.7), addProp(g, 'bedna', r.int(1, 90), {})));
+  }
 ];
 type SceF = (d: Dej, po: boolean) => void;
 /** Zastávka, kolem které vlak jede nebo u ní stojí: za kolejemi to nejvýraznější, vpředu jen nízké věci. */
@@ -95,7 +136,9 @@ const SCENY: Record<string, SceF> = {
 export const ZEM = -1.3;
 const KUS = 48,
   STRED = VLAK_Z + VAG_D / 2,
-  PRED = VLAK_Z + VAG_D;
+  PRED = VLAK_Z + VAG_D,
+  /** od čela rámu k talíři nárazníku */ NARAZ = 0.4,
+  /** podlaha vozů nad prahem */ PODL = 0.07;
 /** Jak rychle krajina ubíhá, v metrech za vteřinu. */
 export const RYCHLOST = 15;
 export interface VlakO {
@@ -125,9 +168,11 @@ export class VlakVen {
   v = 0;
   /** kde má zastavit, v metrech trati */ cil: number | null = null;
   /** kde (v metrech trati) leží nástupiště; bez udání žádné není */ peron: { g: THREE.Group; s: number } | null = null;
+  /** kolik metrů ujela kola: lokomotivy se dívají doleva, podvozky vagonů jsou postavené rovnou ve světě */ private kola = { value: 0 };
+  private kolaV = { value: 0 };
   private L = new Map<number, Dil>();
+  /** kus, který se zrovna po částech staví za obzorem */ private stavi: { k: number; g: Generator<void, Dil> } | null = null;
   private predlohy = new Map<string, THREE.BufferGeometry>();
-  private koleje: THREE.Mesh;
   private draty: THREE.Object3D;
   /** kouř z každé lokomotivy: kde má komín a co z něj jde */ private kour: { k: Kour; x: number; y: number }[] = [];
   /** x komína, ze kterého létají jiskry */ private jisk: [number, number] | null = null;
@@ -154,10 +199,10 @@ export class VlakVen {
   constructor(private o: VlakO) {
     nastavSezonu(sezona(o.kraj, o.obd));
     const konec = VLAK_X + zacatek(o.vag.length) - MUSTEK,
-      D = DEF_AUTA[o.t],
       [navicV, navicZ] = delkaNavic(o.up),
-      stredL = VLAK_X - 1.1 - D.w / 2;
-    this.celo = VLAK_X - 1.1 - D.w - navicV;
+      // stroj se nárazníky dotýká plošiny služebního vozu
+      stredL = VLAK_X - NARAZ - navicV - zadStroje(o.t);
+    this.celo = stredL - pulStroje(o.t);
     this.x0 = VLAK_X - 78 - navicV;
     this.x1 = konec + navicZ + 58;
     this.root.position.y = ZEM;
@@ -166,23 +211,20 @@ export class VlakVen {
     g.r = rng(hash(o.t) & 1023);
     const vz = { st: o.st, up: [...o.up, '*toci'], nak: o.nak, on: true, bezKoleji: true, s: hash(o.t) & 1023 };
     strojeVpredu(g, o.t, vz);
-    const lok = kus(g, { snih: SEZ.snih * 0.55, pevne: true });
+    const lok = kus(g, { snih: SEZ.snih * 0.55, pevne: true, kola: this.kola });
     lok.rotation.y = Math.PI;
     lok.position.set(stredL, 0, STRED);
     this.root.add(lok, this.podvozky(konec, navicZ > 0));
     if (navicZ) {
       const g = new GB(9);
       strojeVzadu(g, 0, vz);
-      const m = kus(g, { snih: SEZ.snih * 0.55, pevne: true });
+      const m = kus(g, { snih: SEZ.snih * 0.55, pevne: true, kola: this.kola });
       m.rotation.y = Math.PI;
-      m.position.set(konec + 0.7, 0, STRED);
+      m.position.set(konec + NARAZ, 0, STRED);
       this.root.add(m);
     }
     this.stroje(lok);
-    // ——— trať pod vlakem a dráty podél ní ———
-    this.koleje = kolejnice(this.x0 - 4, this.x1 + 4, 0);
-    this.koleje.position.z = STRED;
-    this.root.add(this.koleje);
+    // ——— dráty podél trati; koleje jedou s krajinou ———
     this.draty = new THREE.Group().add(sloupy(() => -0.7, this.x0 - 168, this.x1 + 40, -7.4, 42, undefined, true) as unknown as THREE.Object3D);
     this.draty.position.z = STRED;
     this.root.add(this.draty);
@@ -344,9 +386,18 @@ export class VlakVen {
         // rám podvozku, pružiny a ložiska
         box(p, Y0 - 0.66, PRED - 0.12, odp > 2 ? 3.3 : 2.9, 0.16, 0.14, '#26231f');
         for (const q of K) {
-          g.at(p + q, Y0 - 0.83, PRED - 0.28, g => g.rx(Math.PI / 2).cyl(0.45, 0.45, 0.16, '#322e2a', { seg: 16, j: 0.03 }));
-          if (odp > 1) g.at(p + q, Y0 - 0.83, PRED - 0.2, g => g.rx(Math.PI / 2).cyl(0.44, 0.44, 0.045, '#7d7a70', { seg: 18, j: 0.03, e: KOV }));
-          g.at(p + q, Y0 - 0.83, PRED - 0.185, g => g.rx(Math.PI / 2).cyl(0.37, 0.37, 0.05, '#47413b', { seg: 16, j: 0.03 }));
+          g.push().t(p + q, Y0 - 0.83, 0);
+          g.kolo(0.45, () => {
+            g.at(0, 0, PRED - 0.28, g => g.rx(Math.PI / 2).cyl(0.45, 0.45, 0.16, '#322e2a', { seg: 16, j: 0.03 }));
+            if (odp > 1) g.at(0, 0, PRED - 0.2, g => g.rx(Math.PI / 2).cyl(0.44, 0.44, 0.045, '#7d7a70', { seg: 18, j: 0.03, e: KOV }));
+            g.at(0, 0, PRED - 0.185, g => g.rx(Math.PI / 2).cyl(0.37, 0.37, 0.05, '#47413b', { seg: 16, j: 0.03 }));
+            // odlehčovací otvory: podle nich je vidět, že se kolo točí
+            for (let j = 0; j < 4; j++)
+              g.at(Math.cos(j * 1.571 + 0.5) * 0.25, Math.sin(j * 1.571 + 0.5) * 0.25, PRED - 0.13, g =>
+                g.rx(Math.PI / 2).cyl(0.07, 0.07, 0.012, '#0b0a09', { seg: 7, j: 0 })
+              );
+          });
+          g.pop();
           box(p + q, Y0 - 0.8, PRED - 0.08, 0.26, 0.26, 0.14, '#3c3831');
         }
         for (const q of odp > 2 ? [-0.7, -0.42, 0.42, 0.7] : [-0.24, 0, 0.24])
@@ -359,27 +410,19 @@ export class VlakVen {
             for (let j = 0; j < 3; j++) g.at(p + q, Y0 - 0.62 + j * 0.09, PRED - 0.08, g => g.cyl(0.13, 0.13, 0.07, '#1c1b19', { seg: 9 }));
       }
       if (odp > 2 && op < 3) box(c, Y0 - 0.66, PRED + 0.02, VAG_L - 6.9, 0.62, 0.06, '#302f2b', 0.06);
-      // měch a spřáhlo k dalšímu vozu; první můstek má schůdky
-      if (i) {
-        for (let q = 0; q < 7; q++) box(x - MUSTEK + 0.17 + q * 0.28, Y0 - 0.12, PRED - 0.02, 0.16, 0.36, 0.1, q % 2 ? '#1f1d1b' : '#2b2826');
-        box(x - 1, Y0 - 0.55, PRED - 0.7, 2.2, 0.14, 0.3, '#201e1b');
-      } else {
-        box(x - 1, Y0 - 0.14, PRED + 0.05, MUSTEK, 0.3, 0.1, '#2d2b27');
-        for (const [q, d] of [
-          [0.42, 0.2],
-          [0.78, 0.42]
-        ])
-          box(x - 1, Y0 - q, PRED + d, 1.5, 0.06, 0.34, '#57504a');
-        for (const s of [-0.78, 0.78]) box(x - 1 + s, Y0 - 0.45, PRED + 0.3, 0.06, 0.9, 0.5, '#33302b');
-      }
+      // k dalšímu vozu vede krytý přechod, na první plošinu schůdky
+      if (i) meziVozyUvnitr(g, x - MUSTEK, x, Y0 + PODL, STRED, VAG_D / 2, 1, U, i);
+      else schodyUvnitr(g, x - MUSTEK, x, Y0 + PODL, PRED, '#33302b');
     });
-    // nárazníky a koncová světla; když vzadu tlačí další stroj, svítí až na něm
-    for (const s of [-1, 1]) {
-      g.at(konec + 0.3, Y0 - 0.35, STRED + s * 1.1, g => g.rz(Math.PI / 2).cyl(0.1, 0.1, 0.6, '#3a3630', { seg: 8 }));
-      g.at(konec + 0.62, Y0 - 0.35, STRED + s * 1.1, g => g.rz(Math.PI / 2).cyl(0.24, 0.24, 0.07, '#4c463d', { seg: 12 }));
-      if (!postrk) g.at(konec + 0.14, Y0 + 0.02, STRED + s * 1.6, g => g.box(0.12, 0.2, 0.2, '#ff4a2a', { e: 2.2 }));
-    }
-    return kus(g, { snih: SEZ.snih * 0.3 });
+    // čela rámů: vpředu ke stroji, vzadu ke konci vlaku
+    konecRamu(g, VLAK_X, Y0 + PODL, STRED, -1, NARAZ, VAG_D / 2);
+    konecRamu(g, konec, Y0 + PODL, STRED, 1, NARAZ, VAG_D / 2);
+    g.push().t(0, 0, STRED);
+    spojka(g, VLAK_X - NARAZ, Y0 + PODL - 0.36, { w: NARAZ, up: U });
+    g.pop();
+    // koncová světla; když vzadu tlačí další stroj, svítí až na něm
+    if (!postrk) for (const s of [-1, 1]) g.at(konec + 0.14, Y0 + 0.02, STRED + s * 1.6, g => g.box(0.12, 0.2, 0.2, '#ff4a2a', { e: 2.2 }));
+    return kus(g, { snih: SEZ.snih * 0.3, kola: this.kolaV });
   }
   /** Co se na vylepšeném vlaku za jízdy hýbe: kolo frézy, plamen za turbínou a pára z topení. */
   private stroje(lok: THREE.Object3D) {
@@ -399,15 +442,14 @@ export class VlakVen {
         this.root.add(s);
         return s;
       },
-      celo = celoVlaku(t, up),
-      F = stupen(up, 'pluh') > 2 && kdeFreza(celo.t),
+      F = stupen(up, 'pluh') > 2 && kdeFreza(t),
       Z = stupen(up, 'stroj') > 2 && kdeDyza(t);
     if (F) {
       const g = new GB(5);
       frezaKolo(g, 0, 0, '#5a564b');
       const m = kus(g, {}) as unknown as THREE.Mesh;
       m.scale.setScalar(F[2]);
-      m.position.set(celo.x + F[0], F[1], 0);
+      m.position.set(F[0], F[1], 0);
       lok.add(m);
       this.freza = {
         m,
@@ -430,8 +472,8 @@ export class VlakVen {
   private vyhybna(k: number) {
     return k !== 0 && (hash(this.o.seed + 'vyh' + k) >>> 0) % 9 === 4;
   }
-  /** Kus krajiny číslo k: leží na trati od k·48 metrů. */
-  private dil(k: number): Dil {
+  /** Kus krajiny číslo k: leží na trati od k·48 metrů. Staví se po částech, za jízdy každý snímek jedna. */
+  private *dil(k: number): Generator<void, Dil> {
     const o = this.o,
       x0 = k * KUS,
       kraj = k < this.hranice ? this.kraj2 : o.kraj,
@@ -439,8 +481,7 @@ export class VlakVen {
       g = new THREE.Group(),
       hrana = this.hranice > -Infinity ? [this.hranice * KUS] : [],
       peron = this.peron;
-    if (kraj !== o.kraj) nastavSezonu(sezona(kraj, o.obd));
-    const K: Krajina = krajina({
+    const K: Krajina = yield* krajinaG({
       kraj,
       seed: o.seed,
       kus: k,
@@ -450,6 +491,9 @@ export class VlakVen {
       hloubka: 66,
       cesta: 'kolej',
       nasep: 0.7,
+      // na straně ke kameře leží vlny navátého sněhu: na hladké pláni by nebylo co vidět ubíhat
+      kamera: 1,
+      pred: 24,
       q: Math.min(1, o.q),
       hust: 3,
       predloha: this.predlohy,
@@ -465,8 +509,13 @@ export class VlakVen {
       holo: (_x, z) => (z > 0 ? z < 25 : z > -10)
     });
     g.add(K.g);
+    yield;
+    // koleje jedou s krajinou: co je na nich, to pod vlakem opravdu ujíždí
+    g.add(trat(x0, x0 + KUS, hash(o.seed + 'trat' + k)));
+    yield;
     let ves: Dil['ves'];
-    const uPeronu = peron && Math.abs(x0 + KUS / 2 + peron.s) < 90;
+    const uPeronu = peron && Math.abs(x0 + KUS / 2 + peron.s) < 90,
+      naPeronu = (x: number) => !!peron && Math.abs(x + peron.s - 10) < 26;
     const odstavne = !uPeronu && this.vyhybna(k);
     if (uPeronu || (!odstavne && r.ch(0.17))) {
       ves = vesnice(
@@ -480,8 +529,43 @@ export class VlakVen {
       );
       g.add(ves.g);
     }
+    yield;
+    g.add(popredi(K.Y, x0, x0 + KUS, 2.9, 23, hash(o.seed + 'pred' + k), 1, naPeronu));
+    yield;
     const p = new GB(hash(o.seed + 'veci' + k) & 1023);
     let je = false;
+    // drátovod k návěstidlům: nízké kůly s kladkami těsně u trati, podle nich je vidět každý ujetý metr
+    for (let x = x0 + 4; x < x0 + KUS; x += 8) {
+      if (naPeronu(x)) continue;
+      const z = 3.35,
+        y = K.Y(x, z) - 0.1;
+      p.at(
+        x,
+        y,
+        z,
+        g => {
+          g.at(0, 0.4, 0, g => g.box(0.09, 0.8, 0.09, r.pick(['#4b4a45', '#57544c', '#403d38']), { j: 0.08 }));
+          g.at(0, 0.74, 0, g => g.box(0.07, 0.07, 0.34, '#33312d', { j: 0.05 }));
+          for (const s of [-0.13, 0.13]) g.at(0, 0.66, s, g => g.rx(Math.PI / 2).cyl(0.055, 0.055, 0.03, '#6d675b', { seg: 8, e: KOV }));
+        },
+        r.f(-0.06, 0.06)
+      );
+      if (!naPeronu(x + 8)) {
+        const y2 = K.Y(x + 8, z) - 0.1;
+        for (const s of [-0.13, 0.13])
+          p.tube(
+            [
+              [x, y + 0.66, z + s],
+              [x + 4, (y + y2) / 2 + 0.58, z + s],
+              [x + 8, y2 + 0.66, z + s]
+            ],
+            0.012,
+            '#3b3833',
+            { seg: 3 }
+          );
+      }
+      je = true;
+    }
     for (let i = 0; i < 2; i++)
       if (r.ch(0.4)) {
         const x = x0 + r.f(4, KUS - 4),
@@ -489,6 +573,36 @@ export class VlakVen {
         p.at(x, K.Y(x, z) - 0.1, z, g => addProp(g, r.pick(['barel', 'ker', 'sut_velka', 'kontejner', 'pneu']) as PropKind, 3 + i, {}), r.f(0, 6));
         je = true;
       }
+    yield;
+    // mezi tratí a kamerou: keře, stromky a co tu po dráze zůstalo, těsně u kolejí, ale nízké
+    for (let i = 0; i < 15; i++) {
+      const x = x0 + ((i + r()) / 15) * KUS,
+        z = 4.7 + r() ** 1.3 * 15,
+        d = r.pick(
+          K.typ === 'poust' || K.typ === 'step' ? ['kamen', 'ker', 'ker'] : K.typ === 'tundra' || K.typ === 'hory' ? ['kamen', 'ker', 'smrcek'] : ['ker', 'ker', 'smrcek', 'kamen'] // prettier-ignore
+        ),
+        k = d === 'kamen' ? r.f(0.25, 0.6) : r.f(0.5, 0.75) + Math.min(0.4, (z - 4.7) * 0.05);
+      if (naPeronu(x)) continue;
+      p.at(
+        x,
+        K.Y(x, z) - 0.08,
+        z,
+        g => {
+          g.push().s(k);
+          DRUHY[d] ? DRUHY[d](g, rng(hash(d + k + i))) : addProp(g, d as PropKind, 9 + i, {});
+          g.pop();
+        },
+        r.f(0, 6)
+      );
+      je = true;
+    }
+    if (r.ch(0.6)) {
+      const x = x0 + r.f(5, KUS - 5),
+        z = r.f(5.2, 7.5),
+        f = r.pick(U_TRATI);
+      if (!naPeronu(x)) p.at(x, K.Y(x, z) - 0.05, z, g => f(g, r), r.f(-0.25, 0.25));
+    }
+    yield;
     // křoví a kameny u trati: podle nich je vidět, jak rychle se jede
     for (let i = 0; i < 9; i++) {
       const x = x0 + r.f(1, KUS - 1),
@@ -517,7 +631,7 @@ export class VlakVen {
     }
     if (odstavne) {
       // odstavený vlak, který už nikam nejede
-      g.add(kolejnice(x0 + 1, x0 + KUS - 1, -11.5));
+      g.add(kolejnice(x0 + 1, x0 + KUS - 1, -11.5, 0, true));
       const n = r.int(2, 4);
       for (let i = 0; i < n; i++) {
         const x = x0 + 6 + i * 11.6 + r.f(0, 0.8);
@@ -588,9 +702,11 @@ export class VlakVen {
       });
       je = true;
     }
+    yield;
     if (je) g.add(kus(p, { snih: SEZ.snih * 0.9, pevne: true }));
-    if (kraj !== o.kraj) nastavSezonu(sezona(o.kraj, o.obd));
     g.position.z = STRED;
+    // kus vzniká kdykoliv během jízdy: rovnou na místo, ne o snímek později
+    g.position.x = this.s;
     this.root.add(g);
     const pr = new Set(this.predlohy.values()),
       vlastni: THREE.BufferGeometry[] = [];
@@ -606,16 +722,31 @@ export class VlakVen {
     });
     this.L.delete(d.k);
   }
-  /** Doplní kusy, které najíždějí zleva, a zruší ty, co ujely. `nejvys` = kolik jich smí vzniknout najednou. */
-  private napln(nejvys = 99) {
+  /** Jeden krok stavby kusu; kus z druhého kraje má i jinou sezónu. */
+  private krok(q: { k: number; g: Generator<void, Dil> }): boolean {
+    const o = this.o,
+      jiny = q.k < this.hranice && this.kraj2 !== o.kraj;
+    if (jiny) nastavSezonu(sezona(this.kraj2, o.obd));
+    const h = q.g.next();
+    if (jiny) nastavSezonu(sezona(o.kraj, o.obd));
+    if (h.done) this.L.set(q.k, h.value);
+    return !!h.done;
+  }
+  private hned(k: number) {
+    if (this.stavi?.k === k) this.stavi = null;
+    const q = { k, g: this.dil(k) };
+    while (!this.krok(q));
+  }
+  /** Doplní kusy, které najíždějí zleva, a zruší ty, co ujely. `poKrocich` = za jízdy: každý snímek kousek, a to dřív, než je kus vidět. */
+  private napln(poKrocich = false) {
     const od = Math.floor((this.x0 - this.s) / KUS),
       az = Math.floor((this.x1 - this.s) / KUS);
-    for (const d of [...this.L.values()]) if (d.k > az || d.k < od - 1) this.zrus(d);
-    for (let k = az; k >= od && nejvys > 0; k--)
-      if (!this.L.has(k)) {
-        this.L.set(k, this.dil(k));
-        nejvys--;
-      }
+    for (const d of [...this.L.values()]) if (d.k > az || d.k < od - 2) this.zrus(d);
+    // co má být vidět teď, je hotové hned
+    for (let k = az; k >= od; k--) if (!this.L.has(k)) this.hned(k);
+    if (!poKrocich || this.L.has(od - 1)) return;
+    if (this.stavi?.k !== od - 1) this.stavi = { k: od - 1, g: this.dil(od - 1) };
+    if (this.krok(this.stavi)) this.stavi = null;
   }
   /** Nástupiště nebo zastávka, u které vlak stojí nebo k ní dojede za `za` metrů. `mine` = jen kolem ní projede. */
   nastupiste(za = 0, typ = '', po = false, mine = false) {
@@ -648,7 +779,8 @@ export class VlakVen {
     this.root.add(G);
     this.peron = { g: G, s: this.s + za };
     if (za && !mine) this.cil = this.s + za;
-    // kusy kolem nástupiště se postaví znovu, rovné
+    // kusy kolem nástupiště se postaví znovu, rovné; rozestavěný o něm ještě neví
+    this.stavi = null;
     for (const d of [...this.L.values()]) if (Math.abs(d.k * KUS + KUS / 2 + this.peron.s) < 120 && !(za && this.videt(d.k))) this.zrus(d);
     this.napln();
   }
@@ -661,11 +793,14 @@ export class VlakVen {
     if (kraj === (this.kraj2 || this.o.kraj)) return;
     if (this.kraj2) this.o.kraj = this.kraj2;
     this.kraj2 = kraj;
+    this.stavi = null;
     this.hranice = Math.min(...this.L.keys());
   }
   /** @param noc 0–1 @param x kde je hráč @param snih jak hustě sněží, 0–1 */
   tik(dt: number, noc: number, x: number, t: number, nebe: THREE.Color, snih = 0) {
     this.s += this.v * dt;
+    this.kola.value += otaceni(this.v) * dt;
+    this.kolaV.value = -this.kola.value;
     const s = this.s,
       jede = this.v / RYCHLOST;
     // poslední kus starého kraje ujel
@@ -675,7 +810,10 @@ export class VlakVen {
       this.kraj2 = '';
       nastavSezonu(sezona(this.o.kraj, this.o.obd));
     }
-    this.napln(1);
+    this.napln(true);
+    // pražec se rozmaže o to, co ujede během půl snímku
+    TAH.value += (Math.min(0.5, this.v * dt * 0.5) - TAH.value) * 0.2;
+    if (this.v < 0.05) TAH.value = 0;
     for (const d of this.L.values()) {
       d.g.position.x = s;
       (d.ves as any)?.tik?.(t, dt, noc);
@@ -687,7 +825,6 @@ export class VlakVen {
         this.peron = null;
       }
     }
-    this.koleje.position.x = s % 0.72;
     this.draty.position.x = s % 168;
     // vlak se na spojích lehce pohupuje: hýbe se zem, ne nábytek
     this.root.position.y = ZEM + (Math.sin(s * 0.9) + Math.sin(s * 2.1)) * 0.012 * Math.min(1, jede * 1.4);

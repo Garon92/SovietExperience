@@ -75,7 +75,7 @@ export const TRATOVA: Record<string, Def> = {
     f(m, K) {
       const { z, s } = osa(m, { holo: true, mezera: 3 }),
         T = m.E.trat!,
-        cx = Math.round((T.ao[0] + T.ao[1]) / 2);
+        cx = Math.round(T.str);
       m.vec('vodojem', cx - 8, z - 7, 0);
       m.vec('jerab_vodni', cx + 3, s - 0.6, 0, { broken: true });
       m.vec('jerab_vodni', cx + 17, s - 0.6, 0, { broken: true });
@@ -163,7 +163,7 @@ export const TRATOVA: Record<string, Def> = {
     f(m, K) {
       const { z, s } = osa(m, { holo: true, mezera: 5 }),
         T = m.E.trat!,
-        cx = Math.round((T.ao[0] + T.ao[1]) / 2);
+        cx = Math.round(T.str);
       m.vec('rampa_trat', cx - 4, s - 1.4, 0, { broken: true });
       oprava(m, cx - 4, s - 2, 4.4);
       const a = m.dum('sklad', 6, z - 26, 0, { ruin: m.ruin }),

@@ -648,7 +648,7 @@ export const hloubkaV = (b: Bld, sec: number) => hloubka(b) - (b.podz && b.podz.
 export function pudorysy(kind: BK, r: Rng, n: number, floors: number, o: { pod?: number } = {}): Pick<Bld, 'tpl' | 'patra' | 'pod'> {
   if (kind === 'souprava') {
     const p = pudorysVlaku(vlakTed.vag);
-    return { tpl: [T([[p.radek, VAG_D]], p.map, p.doors.join(' '))] };
+    return { tpl: [T([[p.kraj, 1], [p.radek, VAG_D - 2], [p.kraj, 1]], p.map, p.doors.join(' '))] }; // prettier-ignore
   }
   const d = DOMY[kind],
     mir = (t: Tpl) => (r.ch(0.5) ? mirror(t) : t);

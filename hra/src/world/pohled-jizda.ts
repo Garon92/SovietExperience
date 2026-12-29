@@ -21,8 +21,8 @@ import type { PropKind } from './props';
 import type { Zaber } from './oci';
 import { naladaOci } from './pohled-ven';
 import { vzduch } from './jeviste';
-import { krajina, kolejnice, patniky, silnice, sloupy, vesnice } from './krajina';
-import { hladce, kus, V3, zareTex } from './pohled-ramy';
+import { krajina, kolejnice, patniky, popredi, silnice, sloupy, vesnice } from './krajina';
+import { hladce, kus, otaceni, V3, zareTex } from './pohled-ramy';
 import { sprezeni } from './pohled-vozy';
 
 export interface JizdaO {
@@ -220,7 +220,8 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
         nasep: kolej ? 0.7 : 0.35,
         q: e.q,
         hust: leti ? 0.9 : 1,
-        holo: (_x, z) => !leti && Math.abs(z) < 8
+        holo: (_x, z) => !leti && Math.abs(z) < 8,
+        pred: leti ? 0 : 24
       });
       Z.add(K.g);
       // cestou se mine jedna vesnice a pár věcí u krajnice
@@ -230,6 +231,7 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
       else {
         Z.add(kolej ? kolejnice(x0, x1, 0) : silnice(x0, x1, seed & 1023), sloupy(K.Y, x0, x1, kolej ? 6.6 : 8.8, 42));
         if (!kolej) Z.add(patniky(K.Y, x0, x1).g);
+        Z.add(popredi(K.Y, zapad ? -26 : -CELKEM - 60, zapad ? CELKEM + 60 : 26, kolej ? 2.7 : 4.7, Math.max(6, V.d * 0.62), seed));
         const g = new GB(seed & 511);
         for (let i = 0; i < 4; i++) {
           const x = (zapad ? 1 : -1) * CELKEM * (0.12 + i * 0.26) + r.f(-6, 6),
@@ -244,13 +246,14 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
     J.add(Z);
     // ——— co jede ———
     const W = new THREE.Group(),
+      kola = { value: 0 },
       sit = (nazev: string, x: number, s: number, f: (g: GB) => void) => {
         const g = new GB(s);
         g.r = rng(s + 77);
         g.push().t(x, 0, 0);
         f(g);
         g.pop();
-        const m = kus(g, { snih: SEZ.snih * 0.55, pevne: true });
+        const m = kus(g, { snih: SEZ.snih * 0.55, pevne: true, kola: kolej ? kola : undefined });
         m.name = nazev;
         W.add(m);
       };
@@ -330,8 +333,7 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
     }
     (V.druzi || []).slice(0, parta.length).forEach(([x, y, z, a, s], i) => jede1(podobaParty(parta[i]), x, y, t0 === 'pesky' ? z * k : z, a, s));
     // ——— světla a kouř ———
-    const predek = kolej ? delkaNavic(o.up)[0] : 0,
-      sv = V.svetla,
+    const sv = V.svetla,
       D = DEF_AUTA[t0],
       delka = t0 === 'spoj' ? 46 : D?.w || 1,
       dilna: Lamp = { x: 0, y: 0, z: 0, color: 0xffb070, int: 0, dist: delka > 15 ? 13 : 7, flicker: 0.05, prio: 200, quiet: true },
@@ -404,6 +406,7 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
           psi?.bez(jede);
         }
         X = Math.min(X + v * dt, CELKEM + 30);
+        kola.value += otaceni(v) * dt;
         const houpe = V.v > 3 ? (Math.sin(X * 0.9) * 0.5 + Math.sin(X * 2.1) * 0.5) * 0.012 * Math.min(1, v / 6) : 0;
         if (voda) {
           W.position.set(X, -0.95 + Math.sin(t * 0.9) * 0.16, 0);
@@ -445,8 +448,8 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
         const nabeh = 0.12 + 0.88 * tm;
         e.kuzely = sv
           ? (sv.z ? [-sv.z, sv.z] : [0]).map((q, i): Kuzel => ({
-              p: [X + sv.x + predek, sv.y, q],
-              l: [X + sv.x + predek + 16, 0.2, q * 1.6],
+              p: [X + sv.x, sv.y, q],
+              l: [X + sv.x + 16, 0.2, q * 1.6],
               barva: sv.barva ?? (kolej ? 0xffe9c4 : 0xffe2b0),
               int: (sv.int ?? 60) * nabeh * (sv.z ? 0.7 : 1),
               uhel: 0.3,
@@ -471,7 +474,12 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
           const q = dym.reduce((a, b) => (a.t > b.t ? a : b));
           q.t = 0;
           const komin = V.kour && !vlakK && (kolej || !snih || R.ch(0.3)) ? V.kour : null;
-          q.s.position.set(X + (komin ? komin[0] : -delka / 2 + 0.4), komin ? komin[1] : 0.25, komin ? 0 : R.f(-0.8, 0.8));
+          // sníh se u vlaku zvedá až za ním, ať zpředu nezakryje kola
+          q.s.position.set(
+            X + (komin ? komin[0] : -delka / 2 + 0.4),
+            komin ? komin[1] : 0.25,
+            komin ? 0 : kolej ? k * R.f(1.3, 2.1) : R.f(-0.8, 0.8)
+          );
           q.vx = v * (komin ? 0.24 : 0.45);
           q.vy = komin && kolej ? R.f(1.6, 2.5) : R.f(0.25, 0.7);
           q.vel = komin && kolej ? 1.5 : 0.8;

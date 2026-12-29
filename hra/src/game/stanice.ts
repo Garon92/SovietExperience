@@ -9,6 +9,8 @@ import { teploK } from './pravidla';
 import { adresa } from './adresa';
 import { topiMesto } from './krajove';
 import { topiVanice } from './vanice';
+import { naVlaku, vlakJa } from './souprava';
+import { teploVoze } from './sila-vlaku';
 
 const vec = (id: string) => STATIONS.find(s => s.id === id)!.prop;
 /** Klíč bytu, kde stanice stojí. Starší hry to zapsané nemají, najde se podle nábytku. */
@@ -82,8 +84,11 @@ export function bezZasuvek(c: City, patro: string, boxy: { id: string }[]): St[]
 /** Kolik minut vydrží jeden kus v kamnech. */
 export const HORI: Record<string, number> = { uhli: 240, vorkut: 480, drevo: 150 };
 export const paliva = () => Object.keys(HORI).map(i => [i, has(S.store, i) + has(S.inv, i)] as [string, number]);
-/** Je venku tak, že se vyplatí topit? */
-export const jeTreba = (G: Game) => temp() + teploK(G) < 14;
+/** Je taková zima, že se vyplatí topit? Ve vlaku se do kamen přikládá, jen když nestačí kotel a topení vagonů. */
+export const jeTreba = (G: Game) => {
+  const t = temp() + teploK(G);
+  return (naVlaku() ? teploVoze(vlakJa(), t, !!S.vlak!.j) : t) < 14;
+};
 /** Do kterého času kamna hoří. */
 export const hori = (G: Game) => (G.c.topi || 0) > S.t;
 /** Přiloží jeden kus. Uhlí má přednost, když je ho dost; otužilec v partě hlídá, aby se zbytečně netopilo. */

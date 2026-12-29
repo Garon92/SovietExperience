@@ -162,8 +162,10 @@ import { zajK } from './umeni';
 import { vidiK, dohledK, zizenK, teploK, smir, zareniK, blato } from './pravidla';
 import { hlidky, obsad, oknoOcc, straze, vBytech, vDomku } from './obsazeni';
 import { RAD_KDO } from '../data/spravci';
-import { naVlaku } from './souprava';
+import { naVlaku, vlakJa } from './souprava';
+import { teploVoze } from './sila-vlaku';
 import { naladaVlaku, postavObraz, zrusObraz } from './vlak-obraz';
+import { palubaKus, palubaOdhad, proudTu } from './paluba';
 /** Kde může ležet cihla nebo hrst součástek. */
 /** Kde je na první pohled vidět, že je plno. */
 const PLNE = ['uhlak', 'obili', 'bavlna', 'kozesiny', 'vojsko', 'hrob', 'kompoty', 'brambory', 'zila', 'truhlarna', 'sarkofag'];
@@ -209,7 +211,7 @@ export interface UI {
   trafo(i: number): void;
   rampa(): void;
   auta(kdo?: string): void;
-  /** nádraží; nastoupit = klik na stojící vlak */ nadrazi(nastoupit?: boolean): void;
+  /** nádraží; nastoupit = klik na stojící vlak, co = který stroj má být vybraný */ nadrazi(nastoupit?: boolean, co?: string): void;
   /** stěhování domova, rovnou s cílem */ stehovani(kam?: string): void;
   board(): void;
   radio(prvni?: boolean): void;
@@ -2074,16 +2076,20 @@ export class Game {
     const home = this.isHome(),
       T = temp() + teploK(this) - zimaNavic(this) + (S.a.vyd >= 6 ? storm() * 9 : 0),
       kam = hreje(this),
+      // ve vagonech hřeje i topení vlaku a za jízdy kotel
+      vuz = naVlaku() ? teploVoze(vlakJa(), T, !!S.vlak!.j) + (o.rest ? 9 : 0) : -99,
       room =
         o.fire || this.fireNear() || teploDole()
           ? 24
           : teploPodz() != null
             ? teploPodz()!
             : home && kam
-              ? 18 + kam * 3
-              : this.floor
-                ? T * 0.35 + 2 + (o.rest ? (home ? 12 : 5) : home ? 3 : 0)
-                : T,
+              ? Math.max(18 + kam * 3, vuz)
+              : vuz > -99
+                ? vuz
+                : this.floor
+                  ? T * 0.35 + 2 + (o.rest ? (home ? 12 : 5) : home ? 3 : 0)
+                  : T,
       needH = maJm('srdceledu') ? 0 : clamp(16 - room, 0, 60) * mrazV() * (o.pytel ? 0.25 : 1);
     return clamp((mod('heat') - needH) * 0.011 + (needH < 2 ? 0.5 : 0), -0.34, o.fire ? 1.6 : 0.6);
   }
@@ -2136,10 +2142,19 @@ export class Game {
     const t = S.t,
       c = this.c,
       topi = c.topi,
-      v = [S.food, S.water, S.warm];
+      v = [S.food, S.water, S.warm],
+      vezmeSi = palubaOdhad(this as any);
     S.t += min;
     try {
-      this.useky(min, o, (_, ub) => v.forEach((x, i) => (v[i] = clamp(x - ub[i], 0, 100))) as void, paliva());
+      this.useky(
+        min,
+        o,
+        (_, ub) => {
+          v.forEach((x, i) => (v[i] = clamp(x - ub[i], 0, 100)));
+          vezmeSi(v);
+        },
+        paliva()
+      );
     } finally {
       S.t = t;
       if (topi === undefined) delete c.topi;
@@ -2149,7 +2164,8 @@ export class Game {
   }
   pass(min: number, o: { rest?: boolean; fire?: boolean; flow?: boolean; pytel?: boolean } = {}) {
     const d0 = dayN(),
-      vazne = () => maJm('placici') && !!dnes('placici');
+      vazne = () => maJm('placici') && !!dnes('placici'),
+      /** ve vlaku si hráč bere jídlo a pití sám */ palu = naVlaku();
     let k = this.rad(),
       /** ikona zachránila hráče během téhle doby: její zbytek ho už nezabije, ať ho předtím zachránila včera, nebo nikdy */ zachr = false;
     S.t += min;
@@ -2166,6 +2182,7 @@ export class Game {
       S.water = clamp(S.water - ub[1], 0, 100);
       S.nrg = clamp(S.nrg - ub[3], 0, 100);
       S.warm = clamp(S.warm - ub[2], 0, 100);
+      if (palu) palubaKus(this as any, d, !!o.rest);
       // zóna dýchá: záření se bere podle toho, kolik je zrovna hodin, ne kolik bylo na začátku
       S.t -= d / 2;
       const zar0 = this.rad();
@@ -2205,7 +2222,7 @@ export class Game {
       this.ui.toast('Je ti vedro. Svlékni něco, ušetříš vodu', 'sun', -1);
     }
     hojeni(this, min, !!o.rest, 1 + tady(this, 'lekar') * 0.8);
-    if (S.torch) {
+    if (S.torch && !proudTu()) {
       const lampa = svetloZ().i === 'kanystr',
         { novych, sviti } = svit(min);
       if (!sviti) {

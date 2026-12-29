@@ -54,6 +54,8 @@ import { vybava } from './vlak-vybava';
 import { kolos } from './lok-kolos';
 import { lakN, natPancir, natV, tmavsi } from './nater3d';
 import { YK, celnik, lucerna, podvozekX, trup, vez, zabradli, zabradliX } from './trat-dily';
+import { hlava, LITINA, mechVen, plosinka, spojka, tendrBudka } from './spojeni';
+import { cepice, zavej } from './vlak-zima';
 
 /** Parní lokomotiva s tendrem a nízkostěnným vagonem, stojí na kousku vlastní koleje. */
 function parni(g: GB, r: Rng, o: AutoOpt) {
@@ -81,6 +83,11 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
   dil(g, 5.9, 0.86, 0, 8.4, 0.3, 1.1, p => dk(RU(p), 0.7), { rovny: true });
   dil(g, 5.4, 1.1, 0, 7.6, 0.55, 0.9, TMA, { rovny: true, ao: 0 });
   dil(g, 10.02, 0.98, 0, 0.16, 0.42, 2.7, RU, { b: 0.03 });
+  // zadní konec rámu pod budkou: čelník, do kterého je zavěšené oje tendru, popelník a podlaha
+  dil(g, 1.02, 0.95, 0, 0.16, 0.42, 2.56, RU, { b: 0.03 });
+  dil(g, 1.42, 0.86, 0, 0.7, 0.34, 1.1, p => dk(RU(p), 0.62), { rovny: true });
+  dil(g, 1.4, 1.2, 0, 0.7, 0.2, 1.7, TMA, { rovny: true, ao: 0 });
+  dil(g, 1.36, 1.38, 0, 0.78, 0.07, 2.66, '#3b332a', { rovny: true });
   for (const s of [1, -1]) {
     q4(
       g,
@@ -90,13 +97,22 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
       [10.112, 1.38, s * 1.33 + (s > 0 ? 0 : 0.26)],
       KR([10, 1, s])
     );
-    if (!(V && s > 0)) rotX(g, 10.1, 1.2, s * 0.88, [0.13, 0, 0.1, 0.06, 0.085, 0.3, 0.2, 0.31, 0.215, 0.34, 0, 0.375], CK, 10, { e: KOV * 0.5 });
+    if (!(V && s > 0))
+      rotX(
+        g,
+        10.1,
+        1.2,
+        s * 0.88,
+        [0.16, 0, 0.16, 0.035, 0.13, 0.05, 0.12, 0.2, 0.085, 0.21, 0.085, 0.3, 0.215, 0.31, 0.225, 0.34, 0.12, 0.365, 0, 0.375],
+        LITINA,
+        12,
+        { e: KOV * 0.22 }
+      );
     // spodní světla
     dil(g, 10.0, 1.4, s * 0.92, 0.14, 0.2, 0.2, CK, { rovny: true });
     reflektor(g, 10.09, 1.52, s * 0.92, 0.11, q, { pryc: V || (q.zle && s < 0), kruh: KR, hl: 0.05 });
   }
-  dil(g, 10.18, 1.06, 0, 0.2, 0.24, 0.16, '#4b4742', { rovny: true, e: KOV });
-  tyc(g, [10.26, 1.1, 0, 10.36, 0.86, 0, 10.24, 0.72, 0], 0.03, '#4b4742', { seg: 4, e: KOV });
+  hlava(g, 10.475, 1.04, 1, 0.24);
   // kotel, dýmnice, dvířka dýmnice
   const kot = (p: V3): C3 => dk(P(p), lp(0.5, 1.12, sst(1.7, 3.1, p[1])));
   rotX(g, 2.7, yB, 0, [0.77, 0, 0.77, 1.4, 0.77, 2.8, 0.77, 4.2, 0.77, 5.55], kot, 18, { e: -0.1 });
@@ -167,16 +183,27 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
     // válec, křižák, ojnice
     rotX(g, 7.95, 1.02, 1.14, [0, 0, 0.27, 0.01, 0.3, 0.06, 0.3, 0.95, 0.27, 1.0, 0, 1.03], p => dk(RU(p), lp(0.7, 1.05, sst(0.7, 1.3, p[1]))), 12);
     rotX(g, 8.0, 1.44, 1.06, [0, 0, 0.15, 0.01, 0.15, 0.88, 0, 0.9], CK, 9);
-    lat(g, [6.9, 1.2, 1.12, 7.95, 1.2, 1.12], 0.06, 0.05, OCEL, { cap: false, e: KOV });
-    lat(g, [6.9, 0.86, 1.12, 7.95, 0.86, 1.12], 0.06, 0.05, OCEL, { cap: false, e: KOV });
-    dil(g, 7.3, 0.88, 1.12, 0.26, 0.3, 0.12, '#8f8a7e', { rovny: true, e: KOV });
-    tyc(g, [7.3, 1.03, 1.12, 7.98, 1.03, 1.12], 0.035, '#a8a396', { seg: 5, e: KOV });
+    lat(g, [6.58, 1.2, 1.12, 7.95, 1.2, 1.12], 0.06, 0.05, OCEL, { cap: false, e: KOV });
+    lat(g, [6.58, 0.86, 1.12, 7.95, 0.86, 1.12], 0.06, 0.05, OCEL, { cap: false, e: KOV });
+    g.ojnice(
+      0.66,
+      Math.cos(-0.5) * 0.3,
+      Math.sin(-0.5) * 0.3,
+      () => {
+        dil(g, 7.3, 0.88, 1.12, 0.26, 0.3, 0.12, '#8f8a7e', { rovny: true, e: KOV });
+        // pístní tyč sahá hluboko do válce, ať z něj při zdvihu nevyjede
+        tyc(g, [7.3, 1.03, 1.12, 8.7, 1.03, 1.12], 0.035, '#a8a396', { seg: 5, e: KOV });
+      },
+      0
+    );
     // stupátka
     for (const y of [0.55, 0.95]) dil(g, 2.6, y, 1.24, 0.42, 0.03, 0.2, CK, { rovny: true });
     for (const x of [2.42, 2.78]) lat(g, [x, 0.55, 1.33, x, 1.5, 1.33], 0.03, 0.05, CK, { cap: false });
   });
   // žár pod topeništěm
-  dil(g, 2.75, 0.86, 0, 0.9, 0.16, 1.1, q.on ? zar('#ff6a20', 0.8)[0] : TMA, { rovny: true, ao: 0, e: q.on ? zar('#ff6a20', 0.8)[1] : 0 });
+  // popelník: vana pod roštem, škvírou v jejím boku je vidět žár
+  dil(g, 2.75, 0.6, 0, 0.94, 0.26, 0.94, TMA, { rovny: true, ao: 0 });
+  dil(g, 2.75, 0.6, 0, 0.76, 0.07, 0.98, q.on ? zar('#ff6a20', 0.8)[0] : TMA, { rovny: true, ao: 0, e: q.on ? zar('#ff6a20', 0.8)[1] : 0 });
   // kabina
   const kab = (p: V3): C3 => dk(P(p), lp(0.8, 1.08, sst(1.5, 3.4, p[1]))),
     X0 = 0.95,
@@ -247,6 +274,7 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
     q.on ? zar('#c8541c', 0.35)[1] : 0
   );
   strecha(g, 0.42, 2.78, 1.47, 3.46, 0.44, p => dk(CK(p), 1.15));
+  cepice(g, 0.42, 2.78, 1.47, 3.46, 0.44, 11, { tl: 0.12 });
   dil(g, 1.35, 3.86, 0, 0.6, 0.09, 0.7, CK, { rovny: true });
   if (q.zle)
     buch(g, od, [
@@ -273,10 +301,13 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
       dx = Math.cos(kl) * 0.3,
       oc = lak('#a09a8c', q, { bl: 0, k: 0.8 });
     if (!(V && sd > 0)) {
-      lat(g, [hn[0] + dx - 0.12, cy, 0.95, hn[2] + dx + 0.12, cy, 0.95], 0.05, 0.12, oc, { n: 4, e: KOV });
-      lat(g, [hn[1] + dx, cy, 1.05, 7.3, 1.03, 1.08], 0.05, 0.11, oc, { n: 2, e: KOV });
+      const dy = Math.sin(kl) * 0.3;
+      g.ojnice(0.66, dx, dy, () => {
+        lat(g, [hn[0] + dx - 0.12, cy, 0.95, hn[2] + dx + 0.12, cy, 0.95], 0.05, 0.12, oc, { n: 4, e: KOV });
+        for (const x of hn) valec(g, [x + dx, cy, 0.86], [x + dx, cy, 1.02], 0.085, RU, 7);
+      });
+      g.ojnice(0.66, dx, dy, () => lat(g, [hn[1] + dx, cy, 1.05, 7.3, 1.03, 1.08], 0.05, 0.11, oc, { n: 2, e: KOV }), hn[1] + dx, 7.3);
     }
-    for (const x of hn) if (!(V && sd > 0)) valec(g, [x + dx, cy, 0.86], [x + dx, cy, 1.02], 0.085, RU, 7);
   });
   for (const x of [...hn, 8.55])
     if (!(V && x > 8)) tyc(g, [x, yK + (x > 8 ? 0.42 : 0.68), -0.7, x, yK + (x > 8 ? 0.42 : 0.68), 0.7], 0.08, '#2b2825', { seg: 5 });
@@ -329,7 +360,15 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
       dil(g, x, 0.54, 1.03, 0.26, 0.26, 0.14, CK, { b: 0.03 });
       tyc(g, [x - 0.42, 0.98, 1.09, x, 0.86, 1.1, x + 0.42, 0.98, 1.09], 0.035, '#3a3630', { seg: 4 });
     }
-    lat(g, [tB + 0.02, 1.0, 1.28, tB + 0.02, 2.7, 1.28], 0.03, 0.04, MO, { cap: false });
+    // řady nýtů, výztuhy v rozích a madlo u žebříku
+    for (const y of [1.3, 2.56])
+      for (let i = 0; i < 24; i++) dil(g, lp(tA + 0.14, tB - 0.14, i / 23), y, 1.352, 0.028, 0.028, 0.016, '#4a4a40', { rovny: true, ao: 0 });
+    for (const x of [tA + 0.1, tm, tB - 0.1])
+      for (let i = 0; i < 9; i++) dil(g, x, 1.42 + i * 0.125, 1.352, 0.026, 0.026, 0.016, '#4a4a40', { rovny: true, ao: 0 });
+    dil(g, tm - 0.62, 1.05, 1.18, 0.95, 0.3, 0.32, CK, { b: 0.02 });
+    lat(g, [tm - 1.08, 1.27, 1.345, tm - 0.16, 1.27, 1.345], 0.02, 0.03, '#4b4742', { cap: false });
+    tyc(g, [tA + 0.02, 1.45, 1.42, tA + 0.02, 2.35, 1.42], 0.02, MO, { seg: 5 });
+    naBok(g, sd, tm + 0.75, 1.76, 1.362, () => napis(g, '417', 0.3, p => dk(KR([p[0], p[1], 5]), 0.8), { t: 0.05 }));
   });
   for (const z of [1.27, -1.27]) lat(g, [-2.0, 2.82, z, tB - 0.1, 2.82, z], 0.03, 0.34, p => dk(w(p), 0.8), { n: 3 });
   lat(g, [-2.02, 2.82, -1.28, -2.02, 2.82, 1.28], 0.04, 0.34, w, { n: 2 });
@@ -357,10 +396,16 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
         g.box(0.24, 0.17, 0.2, '#34383f', { j: 0.3, e: GUMA }),
         g.pop());
   }
+  zavej(g, tA + 0.08, -2.06, -1.28, 1.28, 2.66, 0.1, 5);
   ko(-2.62, 2.66, [0.26, 0, 0.26, 0.12, 0.2, 0.17, 0, 0.18], CK, 10);
   zebrikX(g, tA - 0.03, 0.7, 1.35, 2.66, 0.42, 5, CK);
   for (const s of [1, -1])
-    if (!(V && s < 0)) rotX(g, tA - 0.42, 1.12, s * 0.88, [0, 0, 0.21, 0.02, 0.2, 0.06, 0.085, 0.08, 0.1, 0.42], CK, 9, { e: KOV * 0.5 });
+    if (!(V && s < 0))
+      rotX(g, tA - 0.42, 1.12, s * 0.88, [0, 0, 0.12, 0.005, 0.22, 0.03, 0.21, 0.06, 0.085, 0.07, 0.085, 0.2, 0.12, 0.22, 0.13, 0.42], LITINA, 11, {
+        e: KOV * 0.22
+      });
+  hlava(g, tA - 0.42, 1.04, -1, 0.3);
+  tendrBudka(g, tB, 0.95, p => dk(P(p), lp(0.8, 1.08, sst(1.5, 3.4, p[1]))), V);
   for (const s of [1, -1]) svetylko(g, tA + 0.05, 2.35, s * 1.1, 0.12, 0.12, '#a02a20', q.on, -1, 0.06);
   if (q.zle)
     buch(g, od, [
@@ -404,10 +449,18 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
       lat(g, [a, 1.0, 1.02, b, 0.72, 1.02], 0.04, 0.05, CK, { cap: false });
   });
   for (const s of [1, -1]) {
-    rotX(g, vA - 0.4, 1.12, s * 0.88, [0, 0, 0.21, 0.02, 0.2, 0.06, 0.085, 0.08, 0.1, 0.4], CK, 9, { e: KOV * 0.5 });
-    rotX(g, vB, 1.12, s * 0.88, [0.1, 0, 0.085, 0.14, 0.2, 0.15, 0.21, 0.18, 0, 0.21], CK, 9, { e: KOV * 0.5 });
+    rotX(g, vA - 0.42, 1.12, s * 0.88, [0, 0, 0.12, 0.005, 0.22, 0.03, 0.21, 0.06, 0.085, 0.07, 0.085, 0.2, 0.12, 0.22, 0.13, 0.42], LITINA, 11, {
+      e: KOV * 0.22
+    });
+    rotX(g, vB, 1.12, s * 0.88, [0.13, 0, 0.12, 0.05, 0.085, 0.06, 0.085, 0.13, 0.21, 0.14, 0.22, 0.17, 0.1, 0.195, 0, 0.2], LITINA, 11, {
+      e: KOV * 0.22
+    });
   }
-  if (!V) tyc(g, [vB, 1.06, 0, -3.88, 0.96, 0, tA, 1.06, 0], 0.05, '#4b4742', { seg: 5, e: KOV });
+  hlava(g, vA - 0.42, 1.04, -1, 0.3);
+  if (!V) {
+    hlava(g, tA - 0.42, 1.04, 1, 0.1);
+    spojka(g, tA - 0.42, 1.04, { w: 0.3 });
+  }
   // brzdařská budka na konci
   const bm = (vA + bud) / 2 - 0.02,
     bW = bud - vA;
@@ -439,6 +492,7 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
   );
   g.push().t(0, 0, 0.1);
   strecha(g, vA - 0.12, bud + 0.14, 0.88, 3.38, 0.2, CK);
+  cepice(g, vA - 0.12, bud + 0.14, 0.88, 3.38, 0.2, 4);
   g.pop();
   if (q.zle)
     buch(g, od, [
@@ -491,6 +545,7 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
       g.pop();
     }
     strecha(g, kab2 - 0.16, vB + 0.18, hv + 0.1, 3.58, 0.44, lak('#6d6a62', q, { bl: 0, k: 1.3 }));
+    cepice(g, kab2 - 0.16, vB + 0.18, hv + 0.1, 3.58, 0.44, 6);
   }
   if (up('kamna')) {
     if (korba) kominek(g, -5.9, 3.92, -0.5, 0.85, q, { R: 0.09 });
@@ -558,11 +613,13 @@ function drezina(g: GB, r: Rng, o: AutoOpt) {
   // vahadlo s madly na obou koncích, táhlo dolů ke klice
   const nk = V ? 0.34 : 0.2;
   g.push().t(0, vr, 0).rz(nk);
-  lat(g, [V ? -0.4 : -1.08, 0.03, 0, 1.08, 0.03, 0], 0.075, 0.1, w2, { n: 3 });
-  for (const x of V ? [1.08] : [-1.08, 1.08]) {
-    tyc(g, [x, 0.03, -0.46, x, 0.03, 0.46], 0.026, OCEL, { seg: 6, e: KOV });
-    for (const s of [-1, 1]) tyc(g, [x, 0.03, s * 0.24, x, 0.03, s * 0.46], 0.036, '#2a2018', { seg: 6 });
-  }
+  g.paka(() => {
+    lat(g, [V ? -0.4 : -1.08, 0.03, 0, 1.08, 0.03, 0], 0.075, 0.1, w2, { n: 3 });
+    for (const x of V ? [1.08] : [-1.08, 1.08]) {
+      tyc(g, [x, 0.03, -0.46, x, 0.03, 0.46], 0.026, OCEL, { seg: 6, e: KOV });
+      for (const s of [-1, 1]) tyc(g, [x, 0.03, s * 0.24, x, 0.03, s * 0.46], 0.036, '#2a2018', { seg: 6 });
+    }
+  });
   g.pop();
   tyc(g, [0.42, vr + Math.sin(nk) * 0.42, 0.06, 0.22, YK + 0.42, 0.2], 0.024, OCEL, { seg: 5, e: KOV });
   // sedátko z bedny, brzda, lucerna na tyči vpředu
@@ -672,6 +729,7 @@ function motorova(g: GB, r: Rng, o: AutoOpt) {
   pn(g, [X0, yR, -hc], [X0, yR, hc], [X0, yT, hc - 0.06], [X0, yT, -hc + 0.06], 3, 3, p => dk(P(p), 0.85));
   okno(g, r, q, [[X0, yS + 0.08, -0.6], [X0, yS + 0.08, 0.6], [X0, yT - 0.14, 0.6], [X0, yT - 0.14, -0.6]], { sv: 0.5, w: 0.04 }); // prettier-ignore
   strecha(g, X0 - 0.12, X1 + 0.06, hc + 0.08, yT - 0.02, 0.22, p => dk(CK(p), 1.25));
+  cepice(g, X0 - 0.12, X1 + 0.06, hc + 0.08, yT - 0.02, 0.22, 8, { tl: 0.08 });
   // houkačka, maják, výfuk
   tyc(g, [1.5, yT + 0.18, -0.4, 1.5, yT + 0.3, -0.4, 1.95, yT + 0.32, -0.4], [0.03, 0.03, 0.07], CHROM, { seg: 7, e: KOV });
   if (!V) {
@@ -814,6 +872,7 @@ function vlak(g: GB, r: Rng, o: AutoOpt) {
   pn(g, [c0, yL, -hz], [c0, yL, hz], [c0, yC, hz], [c0, yC, -hz], 4, 4, p => dk(P(p), 0.85));
   for (const s of [1, -1]) okno(g, r, q, [[c0, 2.5, s * 0.66 - 0.42], [c0, 2.5, s * 0.66 + 0.42], [c0, 3.24, s * 0.66 + 0.42], [c0, 3.24, s * 0.66 - 0.42]], { sv: 0.55, w: 0.04, c: '#4c4a3c' }); // prettier-ignore
   strecha(g, c0 - 0.14, c1 + 0.16, hz + 0.08, yC - 0.02, 0.3, p => dk(CK(p), 1.2));
+  cepice(g, c0 - 0.14, c1 + 0.16, hz + 0.08, yC - 0.02, 0.3, 9);
   for (const z of [0.4, 0.62]) tyc(g, [2.9, yC + 0.22, z, 2.9, yC + 0.36, z, 3.4, yC + 0.38, z], [0.03, 0.03, 0.075], CHROM, { seg: 7, e: KOV });
   // krátká přístavba za kabinou
   dil(g, 1.02, yL, 0, 0.78, 0.92, 1.9, p => dk(P(p), 0.95), { b: 0.08 });
@@ -867,7 +926,9 @@ function vlak(g: GB, r: Rng, o: AutoOpt) {
   dil(g, vm, 0.98, 0, vB - vA, 0.26, 2.4, p => dk(CK(p), 0.9), { rovny: true });
   podvozekX(g, -2.75, [-0.86, 0.86], 0.46, CK);
   podvozekX(g, -8.7, [-0.86, 0.86], 0.46, CK, V ? 0 : -1);
-  celnik(g, vB + 0.02, 1.14, 1, dk('#3a3430', 1), q);
+  // vagon má vpředu plošinu brzdaře: sahá až k lokomotivě a nárazníky se dotýkají
+  plosinka(g, vB, vB + 0.56, 1.42, -1, CK);
+  celnik(g, vB + 0.55, 1.14, 1, dk('#3a3430', 1), q);
   celnik(g, vA - 0.02, 1.14, -1, dk('#3a3430', 1), q);
   const dA = vm - 1.05,
     dB = vm + 1.05,
@@ -920,6 +981,7 @@ function vlak(g: GB, r: Rng, o: AutoOpt) {
     g.pop();
   }
   strecha(g, vA - 0.14, vB + 0.14, vz + 0.12, yN - 0.02, 0.42, lak('#6d6a62', q, { bl: 0, k: 1.3 }));
+  if (!up('korba') || up('korba2')) cepice(g, vA - 0.14, vB + 0.14, vz + 0.12, yN - 0.02, 0.42, 12);
   zebrikX(g, vA - 0.06, -0.9, yV, yN + 0.1, 0.42, 7, CK);
   if (q.zle)
     buch(g, od, [
@@ -932,7 +994,7 @@ function vlak(g: GB, r: Rng, o: AutoOpt) {
   if (up('kamna')) kominek(g, vB - 2.3, yN + 0.3, 0.5, 0.95, q, { R: 0.09 });
   if (up('skrys')) skrys(g, vm, 0.46, 0, 1.6, 0.46, 1.7, q);
   g.pop();
-  tyc(g, [vB + 0.1, 1.06, 0, -0.1, 0.96, 0, xA, 1.06, 0], 0.05, '#4b4742', { seg: 5, e: KOV });
+  if (!V) spojka(g, 0.18, 1.16, { up: o.up });
   vybava(g, 'vlak', q, o.up, N, NV);
 }
 /** Obrněný vlak: dělový vůz, pancéřová lokomotiva a vůz pro lidi. Všechno z plátů, které uvařil Ural. */
@@ -986,7 +1048,7 @@ function obrneny(g: GB, r: Rng, o: AutoOpt) {
   dil(g, (l0 + l1) / 2, 0.94, 0, l1 - l0, 0.24, 2.4, p => dk(CK(p), 0.9), { rovny: true });
   obe(g, sd => {
     for (const x of [-0.9, 0.55, 2.0]) g.at(x, YK + 0.62, 0.76, g => zelkolo(g, 0.62, p => dk(RU([p[0] + x, p[1], sd]), 1), { lou: 9, prot: 1.2 }));
-    lat(g, [-1.1, YK + 0.42, 0.96, 2.2, YK + 0.42, 0.96], 0.05, 0.11, '#a09a8c', { n: 3, e: KOV });
+    g.ojnice(0.62, 0, -0.2, () => lat(g, [-1.1, YK + 0.42, 0.96, 2.2, YK + 0.42, 0.96], 0.05, 0.11, '#a09a8c', { n: 3, e: KOV }));
     for (const x of [-2.6, 3.35]) g.at(x, YK + 0.4, 0.76, g => zelkolo(g, 0.4, RU, { seg: 12 }));
   });
   trup(g, q, l0 + 2.15, l1, {
@@ -1052,7 +1114,10 @@ function obrneny(g: GB, r: Rng, o: AutoOpt) {
   celnik(g, b0 - 0.02, 0.92, -1, RU, q);
   for (const s of [1, -1]) svetylko(g, b0 - 0.03, 1.5, s * 1.1, 0.14, 0.14, '#a02a20', q.on, -1, 0.06);
   g.pop();
-  for (const x of [4.47, -3.95]) tyc(g, [x + 0.34, 0.96, 0, x, 0.84, 0, x - 0.34, 0.96, 0], 0.055, '#4b4742', { seg: 5, e: KOV });
+  // pancéřové vozy drží těsně u stroje: mezi nimi je jen krátký měch
+  mechVen(g, 4.475, 0.27, 1.02, 1.42, 0.8);
+  mechVen(g, -3.95, 0.25, 1.02, 1.7, 0.8);
+  for (const x of [4.475, -3.95]) spojka(g, x, 0.92, { w: 0.27, up: o.up });
   vybava(g, 'obrneny', q, o.up, N, N, J);
 }
 export const DEF_TRATNI: Record<string, PropDef> = {

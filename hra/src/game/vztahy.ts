@@ -15,6 +15,7 @@ import { maRys, sklon, veta, vekSk } from './lide';
 import { domu, lezi, srovnejDruzinu } from './parta';
 import { smir } from './domov';
 import { domov } from './svet';
+import { odVlaku } from '../data/mista';
 import { zapis } from './denik';
 import { audio } from '../audio/audio';
 
@@ -386,7 +387,7 @@ export function odejde(x: Crew, vz = -20): Crew[] {
     const k = S.lide[q.id];
     if (!k) continue;
     k.vz = clamp(k.vz + vz, -100, 100);
-    k.mesto = S.city;
+    k.mesto = odVlaku(S.city);
   }
   return L;
 }

@@ -1,6 +1,9 @@
 // Doprava: čím, jak dlouho a za co se dostaneš jinam. Cesta, palivo, zima, nebezpečí, opravy aut a tratí.
 import { naVlaku, vlakJa } from './souprava';
-import { odVlaku } from '../data/mista';
+import { nejV, VAG } from '../data/vagony';
+import { dnyVeVlaku } from './paluba';
+import { hojeni, zdravy } from './parta';
+import { jeVlak, odVlaku } from '../data/mista';
 import { vykupVagonu } from '../data/vagony';
 import {
   pan,
@@ -26,6 +29,7 @@ import {
   mrazV,
   sviti,
   add,
+  mk,
   jeZam,
   kusy,
   spend,
@@ -42,10 +46,10 @@ import { R, rng, hash } from '../core/rng';
 import { MESTO, CITIES } from '../data/cities';
 import { misto, jeMale, kMestu, DRUH, Male } from '../data/mista';
 import { domov } from './svet';
-import { AUT, AUTA, AutoD, NEJEDE, VYL, VylD, naSkluz } from '../data/auta';
+import { AUT, AUTA, AutoD, NEJEDE, VYL, VylD, naSkluz, poKoleji } from '../data/auta';
 import { poruchU, rychlU, stupen, usporaU } from '../data/tuning';
 import { nocNaCeste } from './nebe';
-import { jePancir, kolejeV, nocVlaku, palivoVl, rychlV, strojuNavic, teploV } from './sila-vlaku';
+import { jePancir, kolejeV, nocVlaku, palivoVl, rychlV, strojuNavic, teploV, teploVoze } from './sila-vlaku';
 import { cenaUprav, jeStroj, maFrezu } from './tuning';
 import { uklidZatar } from './zastavky';
 import {
@@ -63,7 +67,11 @@ import {
   maloPenez,
   plat,
   pripis,
-  autoJm
+  autoJm,
+  skladMesta,
+  prelozeno,
+  volnoNa,
+  zabira
 } from './obchod';
 import { IX, M as MZ } from './svaz';
 import { nejedeSe } from './vanice';
@@ -88,13 +96,13 @@ import {
   jezdiVlaky,
   doVagonu,
   depo,
+  depoD,
   klicTrati,
   usek,
   podilU,
   naCesteZ,
   zKterych
 } from './koleje';
-import { volniTu } from './parta';
 import { zapis } from './denik';
 import type { Hra } from './base';
 import { cestujici, jeZast, naUseku, opravenaZ, stavi, zatarZ } from './zastavky';
@@ -291,6 +299,7 @@ export interface Cesta {
   /** kolik lidí cestou jí */ lidi: number;
   mraz: number;
   /** kolik stupňů chybí do tepla */ zima: number;
+  /** kolik je cestou ve vagonech; null = jede se bez nich */ vuz?: number | null;
   /** procento, že hráče po cestě někdo zastaví */ neb: number;
   /** procento, že se auto rozbije */ por: number;
   /** procento, že pod autem praskne led */ led: number;
@@ -305,7 +314,10 @@ export interface Cesta {
   /** co se cestou opraví: úseky, materiál dohromady, kolik dní to přidá a kdo pomůže */ oprava?: OpravaC;
   /** jízdenka na osobní vlak */ jizdne?: number;
   /** vrak, který jede na laně */ vlek?: Auto;
-  /** kolik lidí bude chybět, aby vlak z cíle zase odjel */ zpet?: number;
+  /** zastávka, u které leží zátaras nebo závěj: tam se dá dojet a uklidit to */ zed?: string;
+  /** kolik rukou stroji chybí: jede se i bez nich, jen pomaleji */ ruce?: number;
+  /** úseky, na kterých pracuje četa a vlak si na ni počká: kolik dní */ ceta?: { k: string; dni: number }[];
+  /** palivo nestačí: kolik ho je třeba a o kolik dní se cesta protáhne */ sucho?: { n: number; dni: number };
   /** přepadnout ho může někdo jen v noci */ noc?: 1;
   /** kolik minut se cestou ušetřilo zkratkou */ zk?: number;
 }
@@ -342,6 +354,44 @@ export interface OpravaC {
   dni: number;
   pom: Pomoc[];
   /** stačí materiál na všechno, co je na cestě rozbité */ vse: boolean;
+}
+/** Jak rychle si kdo spravuje trať: ručně, motorem, nebo s celým vlakem kolejnic. */
+const OPRAVUJE: Record<string, number> = { motorova: 0.7, parni: 0.6, vlak: 0.5, obrneny: 0.35, kolos: 0.35 };
+/** Kolik z rychlosti zbude, když stroji chybí jeden, dva, tři lidi. Vyjet se dá vždycky, i sám. */
+export const RUCE = [1, 0.85, 0.7, 0.6];
+/** O kolik dní smí být objížďka kolem zátarasu delší, než se řekne, ať ho hráč jede uklidit. */
+const OBJEZD = 2;
+/** Kolik lidí stroji chybí. Počítá se hráč a parta, která stojí na nohou; strojvůdce to zvládne sám. */
+export const chybiRuce = (t: string, vag?: string[]) =>
+  um('rizVlak') ? 0 : clamp((AUT[t].lidi || 1) - 1 - S.parta.filter(zdravy).length - nejV(vag, 'ruce'), 0, 3);
+/** Rozbitá trať úsek po úseku: spravené naplno, kde dělá četa, tam se na ni počká, když je to rychlejší, jinak krokem. */
+function poRozbite(L: string[], km: number, v: number, rozb: number, o?: OpravaC) {
+  const U = L.slice(1).map((m, i): [string, string, number] => [L[i], m, usek(L[i], m)[2]]),
+    f = km / (U.reduce((a, q) => a + q[2], 0) || 1),
+    spr = new Set((o?.U || []).map(q => klicTrati(...q))),
+    ceta: { k: string; dni: number }[] = [];
+  let dni = o?.dni || 0,
+    zbyde = 0;
+  for (const [a, b, d] of U) {
+    const k = klicTrati(a, b),
+      jizda = (d * f) / v;
+    if (opraveno(a, b) || spr.has(k)) {
+      dni += jizda;
+      continue;
+    }
+    const p = naPraci(a, b),
+      krokem = rozb ? jizda / rozb : Infinity,
+      // četa je hotová o půlnoci
+      ceka = p ? Math.max(0, p.do - 1 - S.t / 1440 - dni) : Infinity;
+    if (ceka + jizda < krokem) {
+      dni += ceka + jizda;
+      ceta.push({ k, dni: ceka });
+    } else {
+      dni += krokem;
+      zbyde += d * f;
+    }
+  }
+  return { dni, zbyde, ceta };
 }
 /** Kolik rozbitých úseků po cestě jde spravit z toho, co je po ruce. */
 function opravaCestou(roz: [string, string][], rychle: number): OpravaC | undefined {
@@ -428,7 +478,9 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     lidi = 1 + S.parta.length;
   let km = kmM(od, kam),
     ne: string | undefined,
-    zpet = 0,
+    ruce = 0,
+    rozb = 0,
+    zedZ: string | undefined,
     pres: string[] | undefined,
     chybi: [string, string] | undefined,
     roz = 0,
@@ -491,11 +543,29 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     v *= krat(r, 'kraj');
   } else if (d.kudy === 'koleje') {
     // po opravené trati jede cokoliv, po rozbité jen to, co se dá přes díru přenést, nebo si koleje veze
-    let t = d.rozbita ? poKolejich(od, kam, false, 1 / d.rozbita) : poKolejich(od, kam);
+    // těžký stroj s hráčem taky: spraví si ji, a když není z čeho, přendává koleje zezadu dopředu
+    const sam = !jeSpoj(auto) && !bezTebe,
+      jakO = (OPRAVUJE[d.id] ?? 1) * kolejeV(auto);
+    rozb = d.rozbita ?? (sam && d.krokem) ?? 0;
+    let t = rozb ? poKolejich(od, kam, false, 1 / rozb) : poKolejich(od, kam),
+      /** cesta, na které leží zátaras a kvůli které se má jet uklidit */ zahrad: PoKoleji | null = null;
+    if (t?.roz !== 0 && opravit && !d.rozbita && rozb) {
+      // na co je materiál, tudy je to blíž než objížďkou
+      const q = poKolejich(od, kam, false, 1 + (d.km * jakO) / 200),
+        za = (x: PoKoleji) => poRozbite(x.L, x.km, d!.km, rozb, opravaCestou(rozbiteNa(x.L), jakO)).dni;
+      if (q && t && za(q) < za(t)) t = q;
+    }
+    // zátaras na cestě: kousek se objede, ale přes půl Svazu kvůli němu nikdo nepojede. Radši se k němu dojede a uklidí se
+    if (t && rozb && S.zatar?.length) {
+      const primo = poKolejich(od, kam, false, 1 / rozb, true),
+        dni = (x: PoKoleji) => poRozbite(x.L, x.km, d!.km, rozb, opravit ? opravaCestou(rozbiteNa(x.L), jakO) : undefined).dni;
+      if (primo && naCesteZ(primo.L).length && dni(t) > dni(primo) + OBJEZD) ((t = null), (zahrad = primo));
+    }
     // fréza závějí projede, zátarasem z klád ne
     if (!t && maFrezu(auto)) {
-      const q = poKolejich(od, kam, true, 1.6, true);
-      if (q && naCesteZ(q.L).every(z => z.t === 'zavej')) {
+      const jde = (x: PoKoleji | null) => (x && naCesteZ(x.L).every(z => z.t === 'zavej') ? x : null),
+        q = jde(poKolejich(od, kam, true, 1.6, true)) || (rozb ? jde(poKolejich(od, kam, false, 1 / rozb, true)) : null);
+      if (q) {
         t = q;
         rych.push(['fréza', 'projede závějí']);
       }
@@ -504,7 +574,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     const zed = auto && t ? zaZatar(auto, od, t.L) : null;
     if (zed) t = zed.t;
     const c = t ? null : poKolejich(od, kam, false);
-    if (zed && !t) ne = `Trať je ${zed.z.t === 'zavej' ? 'zapadlá' : 'přehrazená'}: ${misto(od)?.cs}`;
+    if (zed && !t) ne = zed.z.t === 'zavej' ? 'Před vlakem je závěj. Vystup a odházej ji' : 'Před vlakem je zátaras. Vystup a rozeber ho';
     else if (t) {
       ((km = t.km), (pres = t.L), (roz = t.roz));
       if (jeSpoj(auto) && (!stavi(od) || !stavi(kam))) ne = 'Osobní vlak tu nestaví';
@@ -512,13 +582,14 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
         const R0 = rozbiteNa(t.L);
         // napřed úsek, se kterým se dá ještě něco dělat
         chybi = R0.find(q => !naPraci(...q)) || R0[0];
-        if (opravit) oprava = opravaCestou(R0, (jePancir(d.id) ? 0.35 : d.id === 'motorova' ? 0.7 : 1) * kolejeV(auto));
+        if (opravit) oprava = opravaCestou(R0, jakO);
       }
     } else if (!naTrati(od)) ne = 'Tady nejsou koleje';
-    else if (!c && poKolejich(od, kam, false, 1.6, true)) {
-      const q = poKolejich(od, kam, false, 1.6, true)!,
+    else if (zahrad || (!c && poKolejich(od, kam, false, 1.6, true))) {
+      const q = zahrad || poKolejich(od, kam, false, 1.6, true)!,
         z = naCesteZ(q.L)[0];
       ne = `Trať je ${z?.t === 'zavej' ? 'zapadlá' : 'přehrazená'}: ${z ? misto(z.z)?.cs : ''}`;
+      zedZ = z?.z;
       ((km = q.km), (pres = q.L));
     } else if (!naTrati(kam) || !c) ne = 'Koleje tam nevedou';
     else if (jeSpoj(auto)) ne = 'Osobní vlak tam nejezdí';
@@ -526,14 +597,10 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
       ne = 'Trať je rozbitá';
       ((km = c.km), (pres = c.L), (chybi = rozbiteNa(c.L)[0]));
     }
-    const treba = um('rizVlak') ? 1 : d.lidi || 1,
-      C = S.cities[kam];
-    // co vyjede s lidmi z města, to v cíli stojí, dokud tam nikdo další není
-    if (!jeSpoj(auto) && !jeZast(kam)) zpet = Math.max(0, treba - lidi - volniTu(C) - (C?.lidi || 0));
-    // ve vlaku se počítají lidi z města, u kterého stojí
-    const zde = naVlaku() ? S.cities[od] : G.c;
-    // na zastávku dojela celá osádka, tak s ní i odjede
-    if (!jeZast(od) && lidi + volniTu(zde) + (zde?.lidi || 0) < treba) ne ||= treba === 2 ? 'Chce to topiče, tedy dva lidi' : 'Vlak chce tři lidi';
+    // komu chybí ruce nebo zdraví stroje, ten jede pomaleji. Stát kvůli tomu nikde nezůstane
+    if (sam && (ruce = chybiRuce(d.id, auto?.vag)))
+      v *= krat(RUCE[ruce], ruce > 1 ? 'malá posádka' : d.id === 'parni' ? 'bez topiče' : 'bez pomocníka');
+    if (sam && auto!.st < NEJEDE) v *= krat(0.3, 'stroj sotva jede');
     if (st === 'snih' && !auto!.up.includes('pluh')) v *= krat(d.snih, 'sníh');
     if (stupen(auto!.up, 'stroj')) v *= krat(rychlU(auto!.up), 'lepší stroj');
     if (strojuNavic(auto)) v *= krat(rychlV(auto), 'víc lokomotiv');
@@ -554,18 +621,19 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     rych.push(['Severka', '−25 % km']);
   }
   if (d && !bezTebe && d.mist < lidi) ne ||= `Místo je pro ${d.mist}, je vás ${lidi}`;
-  if (auto) ne ||= vozNe(auto);
+  if (auto) ne ||= vozNe(auto, d!.kudy === 'koleje' && !bezTebe);
   if (jeSpoj(auto) && jizdne(km) > S.rub) ne ||= 'Nemáš na jízdenku';
   // rozbitou tratí pomalu, opravenou hned naplno; oprava něco zabere
   // z opraveného úseku se počítá jen to, co se z něj vážně jede: od zastávky uprostřed je to jen kus
-  const ujede = (k: string) => (pres || []).reduce((q, m, i, P) => q + (i && klicTrati(P[i - 1], m) === k ? usek(P[i - 1], m)[2] : 0), 0),
-    zbyva = roz - (oprava ? oprava.U.reduce((q, [a, b]) => q + ujede(klicTrati(a, b)), 0) : 0),
+  const T = roz && pres && !ne ? poRozbite(pres, km, v, rozb, oprava) : null,
     // délka cesty je na celé kilometry, úseky ne: zlomek kilometru navíc není rozbitá trať
-    zbyde = zbyva < 1 ? 0 : zbyva,
-    den0 = Math.max(0.05, (km - zbyde) / v + (zbyde ? zbyde / (v * d!.rozbita!) : 0) + (oprava?.dni || 0));
-  let den = den0;
+    zbyde = T && T.zbyde >= 1 ? T.zbyde : 0,
+    ceka = T ? T.ceta.reduce((a, q) => a + q.dni, 0) : 0;
+  let den = Math.max(0.05, T ? T.dni : km / v);
   if (rych.length > 1) rych.push(['celkem', Math.round(v) + ' km za den']);
-  if (zbyde) rych.push([`rozbitá trať, ${Math.round(zbyde)} km`, ks(d!.rozbita! - 1)]);
+  if (zbyde) rych.push([d!.rozbita ? `rozbitá trať, ${Math.round(zbyde)} km` : `koleje se přendávají, ${Math.round(zbyde)} km`, ks(rozb - 1)]);
+  if (ceka > 0.04)
+    rych.push(['počká se na četu', `+${ceka < 1 ? Math.round(ceka * 24) + ' h' : String(Math.round(ceka * 10) / 10).replace('.', ',') + ' dne'}`]);
   if (oprava) rych.push(['oprava kolejí', '+' + String(Math.round(oprava.dni * 10) / 10).replace('.', ',') + ' dne']);
   // co na trati stojí: vodárny ušetří palivo, zbořené mosty zdrží, strážní domky hlídají
   const Z = d?.kudy === 'koleje' && pres ? zastNaCeste(pres) : [],
@@ -578,26 +646,41 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     rych.push([krokem > 1 ? `krokem přes ${krokem} mosty` : 'krokem přes zbořený most', `+${Math.round(krokem * 1.4)} h`]);
   }
   // palivo
+  let sucho: Cesta['sucho'];
   let pal: Cesta['pal'] = null;
   if (d?.pali) {
     const i = d.pali[0],
       zimni = mrazMotoru() && (i === 'ropa' || i === 'kanystr') && K.some(k => k.id === 'jakut') && o === 0 && S.rod !== 'jakut' ? 1.5 : 1,
-      n = (km / 100) * d.pali[1] * zimni * palivoV() * naftaV() * usporaU(auto!.up) * (vlek ? 1.3 : 1) * palivoVl(auto) * (1 - voda * 0.5);
+      n = km * spalNaKm(auto!) * zimni * (vlek ? 1.3 : 1) * (1 - voda * 0.5);
     if (voda > 0.02) rych.push(['vodárny na trati', `−${Math.round(voda * 50)} % paliva`]);
     // co z kanystru nedohoří, zůstane v nádrži na příště
     pal = [i, i === 'kanystr' ? Math.max(0.1, Math.ceil(n * 10) / 10) : Math.max(1, Math.ceil(n)), palivo(i, auto)];
+    // vlak bez paliva nezůstane stát: na chybějící kus se topí, co se u trati nasbírá, a to se vleče
+    if (d.kudy === 'koleje' && !bezTebe && pal[2] < pal[1]) {
+      sucho = { n: pal[1], dni: (km / v) * (1 - pal[2] / pal[1]) * 2.5 };
+      den += sucho.dni;
+      pal[1] = pal[2];
+      rych.push([
+        'chybí palivo, sbírá se cestou',
+        `+${sucho.dni < 1 ? Math.round(sucho.dni * 24) + ' h' : String(Math.round(sucho.dni * 10) / 10).replace('.', ',') + ' dne'}`
+      ]);
+    }
   }
   // jídlo pro všechny
   const tajga = S.rod === 'vsibir' && K.some(k => k.id === 'vsibir') ? 0.4 : 1,
-    jidla = (k: number) => Math.ceil(den * 2 * lidi * (1 + mod('eat') / 100) * (um('varCesta') ? 0.5 : 1) * k * tajga - 0.35),
+    // kuchař v jídelním voze nakrmí ze stejných zásob víc lidí
+    syti = 1 + nejV(auto?.vag, 'syti') / 100,
+    jidla = (k: number) => Math.ceil((den * 2 * lidi * (1 + mod('eat') / 100) * (um('varCesta') ? 0.5 : 1) * k * tajga) / syti - 0.35),
     // z okna osobního vlaku se ryby nechytají
     jidlo = !jeSpoj(auto) && udice && jidla(0.8) < jidla(1) && beru('udice') ? jidla(0.8) : jidla(1),
-    porce = [...S.inv, ...S.store, ...(auto && auto.nak !== S.store ? auto.nak : [])].filter(s => it(s).food),
+    porce = [...S.inv, ...S.store, ...(skladMesta() || []), ...(auto && auto.nak !== S.store ? auto.nak : [])].filter(s => it(s).food),
     // co si hráč zamkl, na to cesta nesáhne; co sežere spřežení, to už nikdo nesní
     mam = porce.filter(s => !jeZam(s)).reduce((a, s) => a + s.n, 0) - krmeni(pal, porce),
     zamc = porce.filter(jeZam).reduce((a, s) => a + s.n, 0);
   const mraz = mrazNa(den > 0.6),
-    zima = Math.max(0, Math.round(16 - mraz - mod('heat') - ohrej(mraz)));
+    // ve vlaku se služebním vozem se sedí uvnitř: rozhoduje, kolik je ve vagonech, ne kolik je venku
+    vuz = auto?.vag?.length && !jeSpoj(auto) && !maJm('srdceledu') ? Math.round(teploVoze(auto, mraz, true)) : null,
+    zima = Math.max(0, Math.round(16 - mod('heat') - (vuz ?? mraz + ohrej(mraz))));
   // nebezpečí
   const cena = bezTebe ? 0 : naOcich(auto) + cenaVyst(vyst, auto),
     nk = (KRJ[K[0].id][0] + KRJ[K[1].id][0]) / 2,
@@ -672,6 +755,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     lidi,
     mraz,
     zima,
+    vuz,
     neb,
     noc: vagony ? 1 : undefined,
     por,
@@ -685,7 +769,10 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     roz: roz || undefined,
     oprava,
     jizdne: jeSpoj(auto) && !ne ? jizdne(km) : undefined,
-    zpet: (!ne && zpet) || undefined,
+    zed: zedZ,
+    ruce: ruce || undefined,
+    ceta: T?.ceta.length ? T.ceta : undefined,
+    sucho,
     cest: d?.kudy === 'koleje' && auto?.vag?.length && !zbyde && !ne ? cestujici(auto.vag, od, kam, km, lidi, auto.up) : undefined,
     vlek
   };
@@ -693,8 +780,8 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
 const BEZ_SNEHU = 'Bez sněhu nejedou, počkej na zimu';
 export { NEJEDE };
 /** Proč vůz sám nikam nejede, ať je to přes ulici nebo přes půl Svazu. */
-const vozNe = (a: Auto): string | undefined =>
-  a.st < NEJEDE ? 'Auto nejede, oprav ho' : naplneno(a.nak) > kapacita(a) + 0.01 ? lehkeLetadlo(a) || 'Přeloženo' : undefined;
+const vozNe = (a: Auto, doplazi = false): string | undefined =>
+  a.st < NEJEDE && !doplazi ? 'Auto nejede, oprav ho' : prelozeno(a) ? lehkeLetadlo(a) || 'Přeloženo' : undefined;
 /** Totéž do jiné čtvrti téhož města: i tam sáně potřebují sníh. */
 export function pocastiNe(a: Auto, od: string, kam: string): string {
   const st = naSkluz(a.t) ? stavCest(od, kam) : '';
@@ -710,11 +797,19 @@ export const palivo = (i: string, a?: Auto | null) =>
     ? d1(poRuce(i) + (a?.nad || 0) + (um('varPalenka') ? poRuce('vodka') / 5 : 0))
     : it(i).food
       ? zRuky([...new Set(zKterych())], i)
-      : poRuce(i);
+      : poRuce(i) + (i === 'uhli' ? Math.floor(poRuce('drevo') / POLEN) : 0);
+/** Kolik polen nahradí jedno uhlí: v kotli hoří i dřevo, jen ho je potřeba víc. */
+export const POLEN = 3;
 /** Kolik lahví pálenky dá tolik kanystrů. Počítá se v desetinách, jinak by drobek za čárkou stál celou lahev navíc. */
 const lahvi = (n: number) => Math.ceil(d1(n * 5));
 export function spalPalivo(i: string, n: number, a?: Auto | null) {
-  if (i !== 'kanystr') return zPoRuky(i, Math.min(n, palivo(i)));
+  if (i !== 'kanystr') {
+    n = Math.min(n, palivo(i));
+    const m = i === 'uhli' ? Math.min(n, poRuce(i)) : n;
+    zPoRuky(i, m);
+    if (n > m) zPoRuky('drevo', (n - m) * POLEN);
+    return;
+  }
   n = d1(n - (a?.nad || 0));
   if (a) a.nad = Math.max(0, -n);
   if (n <= 0) return;
@@ -727,6 +822,7 @@ export function spalPalivo(i: string, n: number, a?: Auto | null) {
 const naNadrazi = (a: Auto) =>
   [
     S.store,
+    skladMesta(),
     ...autaTu()
       .filter(x => x !== a)
       .map(x => x.nak)
@@ -736,7 +832,7 @@ export function nalozit(a: Auto, c: Cesta): { L: [string, number][]; ne: string 
   const L: [string, number][] = [],
     uvnitr = (i: string) => volne(S.inv, i) + volne(a.nak, i),
     venku = (i: string) => poRuce(i) - uvnitr(i);
-  let misto = kapacita(a) - naplneno(a.nak),
+  let misto = kapacita(a) - zabira(a),
     ne = '';
   const dej = (i: string, n: number) => {
     n = Math.min(Math.ceil(n), venku(i));
@@ -752,6 +848,7 @@ export function nalozit(a: Auto, c: Cesta): { L: [string, number][]; ne: string 
       zb = treba - dej(i, treba);
     // na co benzín nestačí, to plán počítá s pálenkou: i ta musí s sebou
     if (i === 'kanystr' && um('varPalenka')) dej('vodka', lahvi(zb) - uvnitr('vodka'));
+    if (i === 'uhli' && zb > 0) dej('drevo', zb * POLEN - uvnitr('drevo'));
   }
   for (const [i, n] of c.oprava?.co || []) {
     let zb = n - uvnitr(i);
@@ -786,6 +883,8 @@ export function naloz(a: Auto, L: [string, number][]) {
     }
   }
 }
+/** Kolik paliva spálí na kilometr celá souprava, když je teplo a nic netáhne na laně. */
+export const spalNaKm = (a: Auto) => ((AUT[a.t].pali?.[1] || 0) / 100) * palivoV() * naftaV() * usporaU(a.up) * palivoVl(a);
 /** Kolik ujede na kanystr nebo kolik spálí na sto kilometrů, slovy. */
 export const spotreba = (t: string, up: string[] = []): [string, string, string, string] => {
   const p = AUT[t].pali;
@@ -802,11 +901,12 @@ export const spotreba = (t: string, up: string[] = []): [string, string, string,
 };
 /** Palivo, které na cestu chybí, jde koupit rovnou z mapy, když je ve městě trh. */
 export function dokupit(G: Hra, c: Cesta): { i: string; n: number; cena: number } | null {
-  if (!c.pal || !c.auto || c.pal[2] >= c.pal[1] || !it({ i: c.pal[0], n: 1 }).zb) return null;
+  const treba = c.sucho?.n ?? c.pal?.[1] ?? 0;
+  if (!c.pal || !c.auto || c.pal[2] >= treba || !it({ i: c.pal[0], n: 1 }).zb) return null;
   // co má hráč zamčené, to by i nově koupené zůstalo zamčené
   if (trhZavren() || !G.city.spots.some(s => s.t === 'trh') || (it(c.pal[0]).food && jeZam({ i: c.pal[0], n: 1 }))) return null;
   const i = c.pal[0],
-    n = Math.ceil(d1(c.pal[1] - c.pal[2]));
+    n = Math.ceil(d1(treba - c.pal[2]));
   return naSklade(i) >= n && vejde(c.auto.id, i) >= n ? { i, n, cena: Math.ceil(cenaKoupe(i, n)) } : null;
 }
 /** Cena nákladu, který je vidět: dvojité dno půlku schová. */
@@ -855,13 +955,19 @@ function krmeni(pal: Cesta['pal'], porce: St[]): number {
 }
 /** Kolik minut cesta trvá. Zkratka ji zkrátí, čas ale nikdy nevrátí. */
 export const minutCesty = (c: Cesta) => Math.max(10, Math.round(c.den * 1440) - Math.round(c.zk || 0));
+/** Vlastní vlak s kotlem nebo naftovým motorem, ve kterém se dá ohřát. */
+const uKotle = (a: Auto | null) => !!a && !jeSpoj(a) && poKoleji(a.t) && AUT[a.t].teplo >= 20;
 /** Co s tělem udělá cesta: jídlo, zima, únava, neošetřené rány. Vrátí, kolik by ubylo zdraví a co z toho vezme kolik. */
+/** Kolikrát rychleji se rány hojí s ošetřovnou ve vlaku. */
+export const lekV = (a?: Auto | null) => 1 + 0.8 * Math.max(0, ...(a?.vag || []).map(v => VAG[v]?.st?.lekar || 0));
 export function dopad(c: Cesta): { hp: number; hlad: number; mraz: number; rany: number; food: number; warm: number; nrg: number } {
   const chyb = c.jidlo ? clamp(1 - c.mam / c.jidlo, 0, 1) : 0,
     hlad = Math.round(Math.max(0, chyb * c.den * 26 - 14)),
-    mraz = c.zima > 0 ? Math.round(Math.max(0, Math.min(c.den, 6) * c.zima * 0.85 - 12)) : 0,
     // kdo má co jíst, tomu se cestou i něco zahojí, stejně jako doma
-    rany = Math.round(ztrataUc(minutCesty(c), chyb ? 0 : 1.9));
+    rany = Math.round(ztrataUc(minutCesty(c), chyb ? 0 : 1.9 * lekV(c.auto))),
+    m0 = c.zima > 0 ? Math.round(Math.max(0, Math.min(c.den, 6) * c.zima * 0.85 - 12)) : 0,
+    // u kotle vlastního vlaku mráz unaví, ale nezabije: zmrznout se dá jen tam, kde se netopí
+    mraz = uKotle(c.auto) ? Math.min(m0, 20, Math.max(0, Math.ceil(S.hp - hlad - rany - 5))) : m0;
   return {
     hp: hlad + mraz + rany,
     hlad,
@@ -869,7 +975,7 @@ export function dopad(c: Cesta): { hp: number; hlad: number; mraz: number; rany:
     rany,
     food: Math.round(clamp(72 - chyb * 62 * Math.min(1, c.den), 5, 80)),
     warm: Math.round(clamp(72 - c.zima * 3.2 * Math.min(1, c.den * 1.6), 4, 80)),
-    nrg: Math.round(clamp(c.auto ? 74 - c.den * 5 : 62 - c.den * 6, 18, 80))
+    nrg: Math.round(clamp(c.auto ? 74 - c.den * 5 + 6 * nejV(c.auto.vag, 'odp') : 62 - c.den * 6, 18, 90))
   };
 }
 /** O kolik stupňů pěšky zahřeje, co má hráč s sebou na noc. */
@@ -887,7 +993,7 @@ const kusVyst = (i: string): [St[], St] | undefined => {
   return s && [z!, s];
 };
 /** Vejde se to do vozu? Platí i pro vůz, který si hráč teprve prohlíží v garáži. */
-const doVozu = (a: Auto | null, i: string) => !!a && !jeSpoj(a) && kapacita(a) - naplneno(a.nak) >= objem(i) - 1e-6;
+const doVozu = (a: Auto | null, i: string) => !!a && !jeSpoj(a) && volnoNa(a, i) >= objem(i) - 1e-6;
 /** Při odjezdu jde s sebou: do vozu, kterým se jede, a když tam není místo nebo se jde pěšky, do batohu. */
 export function pribal(c: Cesta) {
   /** co se odkud kam přendalo: kdo nedojede, tomu se to vrátí */ const o: [St[], St[], St][] = [];
@@ -912,7 +1018,12 @@ export const porciVeVlaku = (a: Auto, L: [string, number][]) =>
   [...S.inv, ...a.nak].filter(s => it(s).food && !jeZam(s)).reduce((n, s) => n + s.n, 0) +
   L.filter(([i]) => it(i).food).reduce((n, q) => n + q[1], 0);
 /** Odkud se na cestu bere: jméno místa a co v něm je. */
-const zdrojeCesty = (): [string, St[]][] => [['inv', S.inv], ['sklad', S.store], ...autaTu().map(a => [a.id, a.nak] as [string, St[]])];
+const zdrojeCesty = (): [string, St[]][] => [
+  ['inv', S.inv],
+  ['sklad', S.store],
+  ...(skladMesta() ? [['mesto', skladMesta()] as [string, St[]]] : []),
+  ...autaTu().map(a => [a.id, a.nak] as [string, St[]])
+];
 /**
  * Při výjezdu: palivo, jídlo, jízdenka a materiál na trať jdou stranou. Co má na cestu odložené, to už po cestě nemůže rozdat ani prodat.
  * Zapíše se, odkud co je: kdo nedojede nebo hru uprostřed zavře, tomu se to vrátí na místo.
@@ -949,7 +1060,7 @@ export function vratZCesty() {
   if (!q) return;
   delete S.nacestu;
   const A = (S.auta || []) as Auto[],
-    kam = (k: string) => (k === 'inv' ? S.inv : (k !== 'sklad' && A.find(a => a.id === k)?.nak) || S.store);
+    kam = (k: string) => (k === 'inv' ? S.inv : (k === 'mesto' && skladMesta()) || (k !== 'sklad' && A.find(a => a.id === k)?.nak) || S.store);
   for (const [k, s] of q.L) add(kam(k), s);
   // přibalená výstroj jde zpátky na místo, pokud ji hráč mezitím nedal jinam
   for (const [z, d, s] of q.prib || []) {
@@ -977,7 +1088,18 @@ export function zaplatCestu(G: Hra, c: Cesta) {
   S.nrg = c.den < 0.4 ? clamp(S.nrg - c.den * (c.auto ? 25 : 70), 5, 100) : t.nrg;
   if (c.zima > 8 && R.ch(Math.min(0.75, (c.zima / 40) * nemocV()))) dejUc('nachlaz', 2880);
   if (c.auto && !jeSpoj(c.auto)) odjezdi(c, S.city, (c.auto.dal?.kam === c.kam && c.auto.dal.km) || 0);
-  else if (!c.auto && c.km > 40) cvic('riz', 8, 'pesky');
+  if (c.auto?.vag?.length) {
+    // ve vlastním vlaku se rány hojí a vagony pracují stejně, ať hráč cestu prožije uvnitř, nebo ji přeskočí
+    if (!t.hlad) {
+      S.hp = clamp(S.hp + c.den * 26 * lekV(c.auto), 1, maxHp());
+      hojeni(G as any, c.den * 1440, false, lekV(c.auto));
+    }
+    const a = c.auto;
+    dnyVeVlaku(a, c.den, (i, n) => {
+      const v = Math.min(n, Math.floor(volnoNa(a, i) / objem(i) + 1e-6));
+      if (v > 0) add(a.nak, mk(i, v));
+    });
+  } else if (!c.auto && c.km > 40) cvic('riz', 8, 'pesky');
   stat('km', c.km);
   void G;
 }
@@ -1038,7 +1160,8 @@ export function nabidkaAut(): NabA[] {
     L = AUTA.filter(
       a =>
         a.od <= pop &&
-        (a.kudy !== 'koleje' || naTrati(m.id)) &&
+        // stroje na koleje má depo u nádraží, a pořád: na autoplace by čekaly jen náhodou
+        a.kudy !== 'koleje' &&
         (a.kudy !== 'voda' || pristav(m.id)) &&
         (a.id !== 'sane' || krajM(m.id).mraz[0] < -14)
     ),
@@ -1072,7 +1195,7 @@ export function kupAuto(n: NabA): string {
   if (!plat(n.cena)) return maloPenez();
   (S.koupA ||= []).push(n.id);
   if (S.koupA.length > 60) S.koupA.splice(0, 20);
-  const a: Auto = { id: novaIdA(), t: n.t, kde: S.city, st: n.st - (n.vada || 0), nak: [], up: [...n.up] };
+  const a: Auto = { id: novaIdA(), t: n.t, kde: odVlaku(S.city), st: n.st - (n.vada || 0), nak: [], up: [...n.up] };
   // na dojetí domů v nádrži něco nechají
   if (AUT[n.t].pali?.[0] === 'kanystr') a.nad = 0.5;
   (S.auta ||= []).push(a);
@@ -1106,6 +1229,24 @@ const bydlim = (id: string) => (S.cities[id]?.base.b ?? -1) >= 0;
 /** Vraky, o kterých hráč ví a nejsou tady: všechny z kolejí a z ostatních ty, na které se podíval. */
 export const vrakyJinde = (kde?: string): Auto[] =>
   ((S.auta || []) as Auto[]).filter(a => a.vrak && !a.trasa && a.kde !== S.city && (!kde || a.kde === kde) && (a.vi || AUT[a.t].kudy === 'koleje'));
+const zDoslechu = (t: string, m: string) => ({ id: 'depo:' + m, t, kde: m, st: 5, nak: [], up: [], vrak: 1 }) as Auto;
+/** Kdo už jezdí parou, tomu železničáři v kraji řeknou i o odstaveném dieselu. */
+export function dieselDoslech(): Auto[] {
+  const kr = misto(kMestu(S.city))?.kraj,
+    d = kr && ((S.auta || []) as Auto[]).some(a => !a.vrak && ['parni', 'vlak', 'obrneny', 'kolos'].includes(a.t)) ? depoD(kr) : undefined;
+  return d && !S.cities[d] ? [zDoslechu('vlak', d)] : [];
+}
+/** Staré stroje na kolejích, o kterých hráč ví: vraky tady i jinde a pára v depu, kam ještě nedojel. */
+export const vrakyKoleje = (t?: string): Auto[] =>
+  [
+    ...vrakyTu().filter(a => !a.trasa),
+    ...vrakyJinde(),
+    ...(S.depa || []).filter(m => !S.cities[m]).map(m => zDoslechu('parni', m)),
+    ...dieselDoslech()
+  ].filter(a => AUT[a.t].kudy === 'koleje' && (!t || a.t === t));
+/** Všechno, co stojí jinde a jde to spravit: nalezené vraky i stroje, o kterých se jen mluví. */
+export const vrakyVim = (kde?: string): Auto[] =>
+  [...new Set([...vrakyJinde(), ...vrakyKoleje()])].filter(a => a.kde !== S.city && (!kde || a.kde === kde));
 export function cenaVraku(a: Auto): [string, number][] {
   const k = (um('mecLevne') ? 0.5 : 1) * (um('rizVlek') && bydlim(a.kde) ? 0.6 : 1);
   return (a.dil || AUT[a.t].vrak || ([['soucastky', dilny[a.t]]] as [string, number][])).map(([i, n]) => [i, Math.max(1, Math.ceil(n * k))]);
@@ -1138,15 +1279,25 @@ export function cenaOpravy(a: Auto): number {
 /** V jakém stavu bude, když je na opravu tolik součástek. */
 export const poOprave = (a: Auto, mam: number) =>
   Math.max(a.st, Math.min(stropOpravy(), a.st + ((100 - a.st) * Math.min(mam, cenaOpravy(a))) / plnaOprava(a)));
+/** Co se dá opravit: stroj sám a po něm i ty, které jedou s ním. */
+const keOprave = (a: Auto) => [a, ...((a.lok || []) as { t: string; st: number }[])].filter(s => s.st <= 97 && s.st < stropOpravy() - 0.5) as Auto[];
+/** Kolik součástek vezme oprava všech strojů ve vlaku; 0 = není co opravovat, nebo to mechanik líp neumí. */
+export const cenaOprav = (a: Auto) => keOprave(a).reduce((n, s) => n + cenaOpravy(s), 0);
+/** Nejhorší stroj soupravy: podle něj je vidět, jestli je na co sahat. */
+export const nejhorsiSt = (a: Auto) => Math.min(a.st, ...(a.lok || []).map(l => l.st));
 export function opravAuto(G: Hra, a: Auto): string {
-  if (a.st > 97) return 'Jede jako nové';
-  const strop = stropOpravy();
-  if (a.st >= strop - 0.5) return 'Líp to neumíš';
-  const n = cenaOpravy(a),
-    m = Math.min(n, poRuce('soucastky'));
-  if (!m) return 'Chybí součástky';
+  const L = keOprave(a);
+  if (!L.length) return nejhorsiSt(a) > 97 ? 'Jede jako nové' : 'Líp to neumíš';
+  const mam = poRuce('soucastky');
+  if (!mam) return 'Chybí součástky';
+  let m = 0;
+  for (const s of L) {
+    const n = Math.min(cenaOpravy(s), mam - m);
+    if (n < 1) break;
+    s.st = poOprave(s, n);
+    m += n;
+  }
   zPoRuky('soucastky', m);
-  a.st = poOprave(a, m);
   G.pass(20 + m * 12);
   cvic('mec', 40, 'auto');
   return 'ok';
@@ -1161,7 +1312,7 @@ export function postavVozidlo(G: Hra, t: string): string {
   if (d.kudy === 'koleje' && !naTrati(S.city)) return 'Tady nejsou koleje';
   for (const [i, n] of cenaStavby(d)) if (poRuce(i) < n) return `Chybí ${it(i).cs.toLowerCase()} ${n - poRuce(i)}×`;
   for (const [i, n] of cenaStavby(d)) zPoRuky(i, n);
-  (S.auta ||= []).push({ id: novaIdA(), t, kde: S.city, st: stavPoStavbe(), nak: [], up: [] });
+  (S.auta ||= []).push({ id: novaIdA(), t, kde: odVlaku(S.city), st: stavPoStavbe(), nak: [], up: [] });
   G.pass(hodinStavby(d) * 60);
   cvic('mec', 80, 'stavba');
   stat('auta');
@@ -1182,6 +1333,8 @@ export function vylepsiAuto(G: Hra, a: Auto, v: VylD): string {
 /** Vraky stojící ve městě: v prvním vždycky jeden, jinde jak kde. */
 export function vrakyTu(): Auto[] {
   const c = cityS();
+  // ve vlaku žádné vraky nestojí: ukážou se, až hráč vystoupí do města
+  if (naVlaku()) return [];
   if (!c.vraky) {
     c.vraky = 1;
     const r = rng(hash('vrak' + c.seed)),
@@ -1201,15 +1354,18 @@ export function vrakyTu(): Auto[] {
     // v nádraží zůstává, po čem nikdo nesáhl: tu a tam drezína a v jednom depu v kraji stará pára
     if (c.seed !== S.seed && naTrati(c.id)) {
       if (depo(m.kraj) === c.id) L.push('parni');
-      else if (r.ch(0.24)) L.push('drezina');
+      else if (depoD(m.kraj) === c.id) L.push('vlak');
+      else if (r.ch(0.3)) L.push(r.ch(0.35) ? 'motorova' : 'drezina');
     }
     for (const t of L) (S.auta ||= []).push({ id: novaIdA(), t, kde: c.id, st: 5, nak: [], up: [], vrak: 1 });
   }
   return ((S.auta || []) as Auto[]).filter(a => a.vrak && a.kde === c.id);
 }
-/** Vrak visí na laně jen tam, kde stojí i auto. Starší verze ho nechala za autem, které mezitím odjelo. Volá se při načtení. */
+/** Vrak visí na laně jen tam, kde stojí i auto. Starší verze ho nechala za autem, které mezitím odjelo, a některé vraky zapsala
+ * do vlaku místo do města, ve kterém vlak stál. Volá se při načtení. */
 export function srovnejVlek() {
   const A = (S.auta || []) as Auto[];
+  for (const a of A) if (jeVlak(a.kde || '')) a.kde = odVlaku(a.kde);
   for (const a of A) if (a.vlek && !A.some(b => b.id === a.vlek && b.kde === a.kde && !b.trasa)) delete a.vlek;
 }
 /** Přesune auto a s ním vrak na laně. Doma se vrak odpojí, jinde jede příště dál. Vrátí zprávu o něm. */

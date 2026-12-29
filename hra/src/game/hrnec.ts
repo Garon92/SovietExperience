@@ -1,5 +1,5 @@
 // Vaření v hrnci: na čem, z čeho, kolik porcí a co jídlo udělá, až ho někdo sní.
-import { maVagon } from './souprava';
+import { sytiV } from './souprava';
 import { jdeTopit, kolikVareni, zatop } from './stanice';
 import { jedlici } from './domov';
 import type { Hra } from './base';
@@ -69,7 +69,7 @@ export function slozky(j: Jidlo, Z: { i: string; n: number }[]): string[] | null
 export const porci = (n: number) => (um('varTri') ? 3 : S.dov.var >= 30 ? 2 : 1) + (n > 2 ? 1 : 0) + (maJm('nevadi') ? 1 : 0);
 /** Kolik zasytí jedna porce: podle toho, co do hrnce přišlo a na kolik porcí se to rozdělí. */
 const vPorci = (j: Jidlo, X: string[], p = porci(X.length)) =>
-  Math.round(((X.reduce((a, i) => a + (ITEMS[i].food || 0), 0) * 1.25) / Math.max(1, p * 0.75) + j.food) * (maVagon('jidelni') ? 1.25 : 1));
+  Math.round((X.reduce((a, i) => a + (ITEMS[i].food || 0), 0) * 1.25) / Math.max(1, p * 0.75) + j.food);
 /** Z čeho se to vaří nejspíš, když suroviny zrovna nejsou po ruce. */
 const obvykle = (j: Jidlo) =>
   j.z
@@ -113,18 +113,17 @@ export function uvar(G: Hra, L: string[]): Jidlo | null {
 }
 export const jidloZ = (s: St): Jidlo => receptZ(s.u?.[0]);
 /** Kolik jídla je v jednom ešusu. */
-export const sytost = (s: St) => Math.round(+(s.u?.[1] || 38) * (1 + mod('jidlo') / 100));
+export const sytost = (s: St) => Math.round(+(s.u?.[1] || 38) * (1 + mod('jidlo') / 100) * sytiV());
 export const jakDlouho = (m: number) => Math.round(m * (1 + S.dov.var / 140) * (povol('kuchar') ? 1.6 : 1));
-export function snezEsus(G: Hra, s: St): boolean {
-  const j = jidloZ(s),
-    L = S.inv.includes(s) ? S.inv : S.store;
+/** Sní jeden ešus: co udělá s tělem a jak dlouho to vydrží. */
+export function ucinkyEsusu(s: St, L: St[]) {
+  const j = jidloZ(s);
   S.food = clamp(S.food + sytost(s), 0, 100);
   if (j.water) S.water = clamp(S.water + j.water, 0, 100);
   S.warm = clamp(S.warm + (j.warm || 8), 0, 100);
   if (j.lek) zrusUc(j.lek);
   if (j === BRECKA) {
     if (!stranka('zaludek') && R.ch(Math.min(0.9, 0.5 * nemocV()))) dejUc('otrava', 300);
-    G.ui.float(G.me.head, R.pick(['Fuj.', 'To snad ne.', 'Radši nedýchat.']), '#d8a070');
   } else {
     for (const u of Z_JIDLA) if (!j.e.some(x => x[0] === u)) zrusUc(u);
     for (const [u, m] of j.e) dejUc(u, jakDlouho(m));
@@ -134,8 +133,13 @@ export function snezEsus(G: Hra, s: St): boolean {
   }
   s.n--;
   if (s.n <= 0) L.splice(L.indexOf(s), 1);
-  audio.sfx('eat');
   stat('snezeno');
+}
+export function snezEsus(G: Hra, s: St): boolean {
+  const j = jidloZ(s);
+  ucinkyEsusu(s, S.inv.includes(s) ? S.inv : S.store);
+  if (j === BRECKA) G.ui.float(G.me.head, R.pick(['Fuj.', 'To snad ne.', 'Radši nedýchat.']), '#d8a070');
+  audio.sfx('eat');
   G.pass(6);
   G.look2();
   return true;

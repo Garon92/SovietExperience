@@ -1,4 +1,5 @@
 // Stavění na dvoře: nabídka strojů, pásy, podchody a potrubí tažením, řady strojů, kopírování, vylepšování a krok zpět.
+import { poKoleji } from '../data/auta';
 import { dilaTu, neznamy } from '../game/krajove';
 import { mn } from '../core/rod';
 import type { Ui } from './ui';
@@ -256,6 +257,8 @@ export class Stavby {
     } else if (a.startsWith('dilo:')) {
       this.vem(null);
       this.podokno = true;
+      // stroj na koleje se zakládá na nádraží, tam je vidět i kam pak pojede
+      if (poKoleji(a.slice(5))) return this.ui.nadrazi(false, a.slice(5));
       return this.ui.auta('st:' + a.slice(5));
     } else if (a === 'vy' || a.startsWith('vy:')) {
       this.vem(null);

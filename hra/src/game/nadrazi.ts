@@ -503,7 +503,7 @@ export function uOdstavne(E: Estate): { p: P2; ry: number } | null {
   const T = E.trat;
   if (!T) return null;
   const L = E.lvl,
-    m = (T.ao[0] + T.ao[1]) / 2;
+    m = T.str;
   for (let k = 0; k < 40; k++)
     // mezi kolejemi je před svým vozem vidět, z druhé strany by ho schoval; když tam něco stojí, tak na nástupišti
     for (const c of [T.od + 2.2, T.nast[0] + 1.4]) {

@@ -1,7 +1,7 @@
 // Režisér: vybere situaci podle toho, kde hráč je, co mu chybí a co dlouho neviděl. Umí i následky.
 import { dejPohlednici } from './pohlednice';
 import { domuLide, volnoDoma, volnoJmen, oken } from './obyvatele';
-import { kMestu, obecM, misto, jeMale, hlasMista, type Male } from '../data/mista';
+import { kMestu, obecM, misto, jeMale, hlasMista, odVlaku, type Male } from '../data/mista';
 import type { Hra } from './base';
 import type { Unit } from './units';
 import type { Npc } from './people';
@@ -723,7 +723,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     if (p) pozn.push('Nový plán: ' + p);
   }
   if (f.dluh) {
-    (S.dluhy ||= []).push({ kdo: 'lichvar', kolik: f.dluh, do: dayN() + 7, mesto: S.city });
+    (S.dluhy ||= []).push({ kdo: 'lichvar', kolik: f.dluh, do: dayN() + 7, mesto: odVlaku(S.city) });
     pozn.push(`Dlužíš ${f.dluh} ₽`);
   }
   // nájezdy chodí domů, ať se příhoda stala kdekoliv

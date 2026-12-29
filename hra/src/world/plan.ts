@@ -255,7 +255,7 @@ export const RT_CS: Record<RT, string> = {
   silo: 'Raketové silo',
   strojovna: 'Strojovna',
   trezorova: 'Trezorová místnost',
-  w_tambur: 'Můstek',
+  w_tambur: 'Přechod',
   w_sluzba: 'Služební vůz',
   w_spaci: 'Spací vůz',
   w_jidelna: 'Jídelní vůz',

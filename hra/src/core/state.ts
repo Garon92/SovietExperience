@@ -841,7 +841,7 @@ export interface Save {
   /** opravené úseky kolejí a rozdělané práce v kraji */ trate?: string[];
   /** projeté cesty mezi městy, každá jednou: 'a|b' podle abecedy */ pout?: string[];
   /** města, kde podle železničářů stojí v depu stará pára */ depa?: string[];
-  prace?: { typ: string; k: string; do: number }[];
+  prace?: { typ: string; k: string; do: number; od?: number }[];
   /** koupená auta z nabídek, ať se neobjeví znovu */ koupA?: string[];
   /** známá malá místa */ zna?: string[];
   /** opravené zastávky na trati a kdy to bylo */ zast?: Record<string, number>;
@@ -919,6 +919,7 @@ export interface Save {
   /** věc na úkol → kolik skříní, kde bývá, bylo prohledáno marně */ marne?: Record<string, number>;
   /** ranní zprávy: den, nadpis, řádky */ zpravy?: [number, string, string[]][];
   /** batoh se srovná sám, když hráč přijde domů */ samo?: 1;
+  /** vlak a auto se doma samy vyloží do skladu; palivo a jídlo v nich zůstane */ vylV?: 1;
   /** druhy věcí pod zámkem */ zamky?: string[];
   /** co dělají parťáci v boji; bez záznamu bojují po svém */ rozkaz?: 'sami' | 'umne' | 'kryj' | 'cil';
   /** komu hráč dluží a do kterého dne */ dluhy?: {

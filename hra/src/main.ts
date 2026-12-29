@@ -16,7 +16,7 @@ import { vlakVen } from './game/vlak-obraz';
 import { soupravaZa } from './world/vagony3d';
 import { celyVlak } from './world/vlak-celek';
 import { AUTA3D, DEF_AUTA } from './world/auta3d';
-import { fotoStroj, OBR, fotoLoko, fotoVagonu, fotoVylep } from './ui/vagon3d';
+import { fotoStroj, OBR, fotoLoko, fotoOdkud, fotoVagonu, fotoVylep } from './ui/vagon3d';
 import { GB } from './render/geo';
 import { Mesh } from 'three';
 import { nastup, vystup } from './game/jizda-vlaku';
@@ -109,6 +109,10 @@ import { druzinaSem } from './game/parta';
 import { KARTYCSS, karty } from './ui/karty';
 import { FOTOCSS, fotiSe, fotky, fotorezim, smiFotit } from './ui/foto';
 import { VLAKCSS, vagony } from './ui/vlak';
+import { VJZCSS } from './ui/vlak-lista';
+import { NKLCSS } from './ui/naklad';
+import { TRATCSS } from './ui/trat';
+import { ZDRCSS } from './ui/zdroje';
 import { ZASTCSS, oslava, uvolnit, zastavkaOkno } from './ui/zastavka';
 import { VANCSS, vanOkno, preckej } from './ui/vanice';
 import { udelejVchod } from './game/umim';
@@ -225,12 +229,16 @@ st.textContent =
       MAPCSS +
       TRASACSS +
       ODJCSS +
-      GARCSS +
+      CESCSS +
       KARTYCSS +
       FOTOCSS +
       PRENOSCSS +
       GARCSS +
       VLAKCSS +
+      VJZCSS +
+      NKLCSS +
+      TRATCSS +
+      ZDRCSS +
       ZASTCSS +
       VANCSS +
       SLCSS +
@@ -384,13 +392,13 @@ ui.G = G;
       m.castShadow = m.receiveShadow = true;
       G.view.root.add(m);
     },
-    /** uložená hra tam a zpátky, jako po obnovení stránky */ znovu() {
-      this.nacti(JSON.stringify(S));
+    /** uložená hra tam a zpátky, jako po obnovení stránky; `kde` = místo, na kterém má hráč stát */ znovu(kde?: any) {
+      this.nacti(JSON.stringify(S), kde);
       ui.hud();
     },
-    /** otevře hru z tohohle zápisu */ nacti(t: string) {
+    /** otevře hru z tohohle zápisu */ nacti(t: string, kde?: any) {
       setS(srovnej(JSON.parse(t))!);
-      S.kde = undefined;
+      S.kde = kde;
       G.load();
     },
     objev,
@@ -405,6 +413,8 @@ ui.G = G;
     fotoLoko: (t: string, up: string[], st = 90) => fotoLoko({ t, st, up }, G.view.pm),
     fotoVylep: (t: string, up: string[], z: any, vag: string[] = [], w = 1650, h = 480) => fotoVylep({ t, st: 90, up, vag }, G.view.pm, z, [w, h]),
     fotoVagonu: (id: string, up: string[], i = 0) => fotoVagonu(id, G.view.pm, up, i),
+    /** vlak nebo auto odkudkoliv */ fotoOdkud: (a: any, od: number[], na: number[], uhel = 25, px: [number, number] = [1400, 700]) =>
+      fotoOdkud({ st: 90, up: [], ...a }, G.view.pm, px, od, na, uhel),
     // sousední města po kolejích, tratě k nim hned spravené
     kolejeZ: () => {
       const m = odVlaku(S.city);

@@ -27,6 +27,7 @@ import {
 } from './auta-dily';
 import { lakN, natPancir, natV } from './nater3d';
 import { celnik, podvozekX, trup, vez } from './trat-dily';
+import { mechVen, spojka } from './spojeni';
 import { vybava, vezicka } from './vlak-vybava';
 
 export function kolos(g: GB, r: Rng, o: AutoOpt) {
@@ -178,8 +179,8 @@ export function kolos(g: GB, r: Rng, o: AutoOpt) {
     void a;
   }
   // přechod mezi díly: měch a kabely
-  for (let i = 0; i < 4; i++)
-    dil(g, 0.32 + i * 0.15, 1.05, 0, 0.13, 1.95 + 0.1 * (i % 2), 1.3 + 0.1 * (i % 2), i % 2 ? '#1a1918' : '#262422', { rovny: true });
+  mechVen(g, 0.55, 0.35, 1.05, 1.95, 0.86);
+  spojka(g, 0.55, 0.9, { w: 0.35, stroje: true });
   for (const z of [-1, 1]) had(g, [0.1, 2.3, z, 0.55, 1.95, z * 1.05, 1.0, 2.3, z], 8, 0.05, '#1a1918', { seg: 6 });
   celnik(g, b0 - 0.02, 0.86, -1, CK, q);
   for (const s of [1, -1]) for (const y of [1.3, 1.7]) svetylko(g, b0 - 0.05, y, s * 1.05, 0.16, 0.16, '#c22a18', q.on, -1, 0.06);

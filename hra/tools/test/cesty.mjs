@@ -107,6 +107,8 @@ try {
         `(()=>{const w=document.querySelector('.pri');if(w){const b=w.querySelector('[data-e]')||w.querySelector('[data-v]:not([data-off])');b&&b.click();return 1}if(se.G.ui.cur)se.G.ui.close();return 0})()`
       );
     }
+    // poslední zavřené okno mohlo ještě spustit krátkou chvíli, která hru zamkne; vada je, když zámek nepovolí
+    for (let q = 0; q < 24 && (s = await stav()).lock; q++) await p.wait(400);
     s = await stav();
     for (const [k, v, t] of [
       ['city', r.kam, 'hráč není v cíli'],

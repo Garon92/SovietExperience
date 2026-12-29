@@ -3,6 +3,7 @@ import type { GB } from '../render/geo';
 import { PI, C, dk, hx, lp, patch, pn, type C3, type CF, type Cl, type V3 } from './props-street';
 import { rot, zar } from './dominanty';
 import { B2, bar, KOV, TMA, dil, lak, lat, obe, pancir, rotX, tyc, zelkolo, type Stav } from './auta-dily';
+import { hlava, LITINA } from './spojeni';
 
 /** Temeno kolejí a čelo rámu s nárazníky, spřáhlem a trubkami; dir = +1 předek. */
 export const YK = 0.2;
@@ -10,11 +11,17 @@ export function celnik(g: GB, x: number, y: number, dir: number, c: CF, q: Stav,
   dil(g, x, y - 0.14, 0, 0.16, 0.4, o.w ?? 2.6, c, { b: 0.03 });
   for (const s of [1, -1]) {
     if (o.bez && s > 0) continue;
-    const P = [0.1, 0, 0.09, 0.2, 0.2, 0.21, 0.22, 0.25, 0, 0.28];
-    if (dir > 0) rotX(g, x + 0.06, y + 0.08, s * 0.88, P, '#33342f', 10, { e: KOV * 0.5 });
-    else rotX(g, x - 0.34, y + 0.08, s * 0.88, [0, 0, 0.22, 0.03, 0.2, 0.07, 0.09, 0.08, 0.1, 0.3], '#33342f', 10, { e: KOV * 0.5 });
+    // příruba, pouzdro, píst a mírně vypouklý talíř s ohmataným středem
+    const P = [0.155, 0, 0.155, 0.035, 0.125, 0.04, 0.12, 0.15, 0.085, 0.155, 0.085, 0.215, 0.215, 0.225, 0.225, 0.25, 0.12, 0.275, 0, 0.28],
+      Q = P.slice();
+    if (dir < 0)
+      for (let i = 0, n = P.length / 2; i < n; i++) {
+        Q[i * 2] = P[(n - 1 - i) * 2];
+        Q[i * 2 + 1] = 0.28 - P[(n - 1 - i) * 2 + 1];
+      }
+    rotX(g, dir > 0 ? x + 0.06 : x - 0.34, y + 0.08, s * 0.88, Q, LITINA, 12, { e: KOV * 0.22 });
   }
-  tyc(g, [x + dir * 0.08, y + 0.02, 0, x + dir * 0.24, y - 0.06, 0, x + dir * 0.2, y - 0.3, 0], 0.035, '#4b4742', { seg: 5, e: KOV });
+  hlava(g, x + dir * 0.34, y + 0.02, dir);
   void q;
 }
 /** Podvozek se dvěma nebo třemi nápravami pod středem x: kola, rám, ložiska a pružiny. */

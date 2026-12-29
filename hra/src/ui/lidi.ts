@@ -1,6 +1,6 @@
 // Domov, záložka Lidé: kdo u mě žije, co umí, co dělá, co má na sobě a co by chtěl.
-import { manzel, odejde, vsichni } from '../game/vztahy';
-import { nadosah, naladaCs, procNejde, splnDruhovi } from '../game/druh';
+import { manzel, vsichni } from '../game/vztahy';
+import { kamVeci, nadosah, naladaCs, procNejde, rozluc, splnDruhovi } from '../game/druh';
 import { druhOkno, vernostTip } from './druh';
 import { spoluhraci } from '../game/karty';
 import { karty } from './karty';
@@ -18,11 +18,11 @@ import { vejde } from '../game/obchod';
 import { DOVCS, DOV, Dov } from '../data/postava';
 import { RYS, PRN } from '../data/lide';
 import { JOBS } from '../data/rules';
-import { rysJm, prace, praniJak, pamatuj, veta } from '../game/lide';
+import { rysJm, prace, praniJak, veta } from '../game/lide';
 import { platny, PRACED, jobsCs, zakazniku } from '../game/domov';
 import { vem, kolikParty, naUroven, lezi, stavZdravi, osetreni, osetri } from '../game/parta';
 import { slib, ukolOd } from '../game/ukoly';
-import { VYPRAVY, TypV, vypravy, clenove, kolikVyprav, nebezpeci, slibena, srovnejVypravy, vysli } from '../game/vyprava';
+import { VYPRAVY, TypV, vypravy, clenove, kolikVyprav, nebezpeci, slibena, vysli } from '../game/vyprava';
 import { zbyvaMist } from '../game/cestuj';
 import { dni } from './kit';
 import { dayN } from '../core/state';
@@ -122,13 +122,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
     pryc = false;
   /** kdo půjde na výpravu */ const jdou = new Set<string>();
   const usklad = () => nadosah(G as any),
-    /** Kam jdou sundané věci: kdo jde s hráčem, odkládá tam, kde zrovna jsou; kdo je doma, do skladu. */
-    /** Kam jdou jeho věci: do skladu města, kde bydlí. Kdo je s hráčem, tomu do batohu, pokud sklad není po ruce. */
-    kam = (q: Crew): St[] => {
-      const m = !S.parta.includes(q) && Object.values(S.cities).find(x => x.crew?.includes(q));
-      if (m && m.id !== S.city) return (m.sklad ||= []);
-      return (S.parta.includes(q) ? usklad() : maDomov(c)) ? S.store : S.inv;
-    },
+    kam = (q: Crew): St[] => kamVeci(G as any, q),
     zas = () => (usklad() ? [S.inv, S.store] : [S.inv]);
   const krestni = (y: Crew) => y.name.split(' ')[0];
   /** Proč na něj hráč zrovna nedosáhne: je v zajetí, na výpravě, nebo doma a hráč ne. */
@@ -501,14 +495,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
           return draw();
         }
         pryc = false;
-        // manželé jdou spolu; co na sobě mají od hráče, to mu nechají
-        const kde = new Map([q, manzel(q)].filter(Boolean).map(y => [y!, kam(y!)]));
-        for (const y of odejde(q, 0)) {
-          if (S.lide[y.id]) pamatuj(S.lide[y.id], 'nechal');
-          for (const s of Object.values(y.eq || {})) if (s) odloz(kde.get(y)!, s as St);
-        }
-        srovnejVypravy();
-        G.oblecParty?.();
+        rozluc(G as any, q);
       } else if (a === 'kam') {
         const u = ukolOd(q.id),
           n = u && u.mesto === S.city ? kamByt(ui, u.key) : null;

@@ -10,6 +10,7 @@ import { napis, nos, rot, zar } from './dominanty';
 import { B2, KOV, OCEL, TMA, bar, cara, dil, drev, had, lak, lat, naBok, obe, okno, pancir, prkna, pytel, reflektor, rotX, strecha, svetylko, tyc, zebrikX, zelkolo, type Stav } from './auta-dily'; // prettier-ignore
 import { YK, celnik, trup } from './trat-dily';
 import { vezicka } from './vlak-vybava';
+import { cepice, zavej } from './vlak-zima';
 
 const L = VAG_L,
   A = -L / 2,
@@ -132,6 +133,29 @@ function spodek(g: GB, v: V) {
       const a = n[0] - 0.42,
         b = n[n.length - 1] + 0.42;
       lat(g, [p + a, YK + R + 0.2, 1.0, p + b, YK + R + 0.2, 1.0], 0.12, 0.2, CK, { n: 3 });
+      // litá bočnice: od ložisek šikmo dolů k pružinám a mezi nimi spodní pás
+      for (let i = 0; i + 1 < n.length; i++) {
+        const l = p + n[i],
+          rr = p + n[i + 1],
+          m = (l + rr) / 2,
+          s = Math.min(0.36, (rr - l) * 0.24);
+        for (const [q, f] of [
+          [l, 1],
+          [rr, -1]
+        ]) {
+          lat(g, [q + f * 0.1, YK + R + 0.05, 1.07, m - f * s, YK + 0.2, 1.07], 0.07, 0.13, p => dk(CK(p), 1.25), { up: [0, 0, 1] });
+          lat(g, [q + f * 0.1, YK + R + 0.13, 1.07, m - f * s * 0.8, YK + R + 0.2, 1.07], 0.07, 0.1, p => dk(CK(p), 1.35), { up: [0, 0, 1] });
+          // víko ložiska
+          g.at(q, YK + R, 1.09, g => g.rx(PI / 2).cyl(0.085, 0.095, 0.05, '#45423a', { seg: 8, e: KOV * 0.4 }));
+        }
+        lat(g, [m - s - 0.05, YK + 0.17, 1.07, m + s + 0.05, YK + 0.17, 1.07], 0.07, 0.12, p => dk(CK(p), 1.2));
+        // brzdový špalek u každého kola
+        for (const [q, f] of [
+          [l, 1],
+          [rr, -1]
+        ])
+          lat(g, [q + f * (R + 0.05), YK + R + 0.12, 0.8, q + f * (R + 0.07), YK + 0.24, 0.8], 0.09, 0.06, '#3f2a20', { cap: false });
+      }
       for (let i = 0; i + 1 < n.length; i++) {
         const m = p + (n[i] + n[i + 1]) / 2;
         for (const k of od ? [-0.17, 0, 0.17] : [-0.1, 0.1])
@@ -175,13 +199,26 @@ function klenba(g: GB, v: V, x0: number, x1: number, h = YS, y = Y1) {
       nos(g, Q(a), Q(b), 0.05, 0.045, '#2a2927', { cap: false, up: [0, 1, 0] });
     }
   }
+  cepice(g, x0, x1, W + 0.1, y, h, v.i * 1.7 + v.D.vez + 3);
+}
+/** Dva schůdky na závěsech pod prahem: rýhovaný plech mezi bočnicemi. */
+function schudky(g: GB, x: number, w: number, c: CF) {
+  for (const a of [-w / 2, w / 2]) {
+    lat(g, [x + a, 1.06, W - 0.06, x + a, 0.42, W + 0.06], 0.035, 0.1, c, { cap: false, up: [0, 0, 1] });
+    lat(g, [x + a, 0.75, W - 0.12, x + a, 0.75, W + 0.12], 0.03, 0.05, c);
+  }
+  for (const [y, z] of [
+    [0.42, 0.04],
+    [0.74, 0]
+  ])
+    dil(g, x, y, W + z, w, 0.03, 0.24, p => dk('#4a4740', 0.7 + 0.5 * nz(p[0] * 11, y, p[2] * 11)), { rovny: true, e: KOV * 0.35 });
 }
 /** Dveře se schůdky na konci boku. */
 function dvere(g: GB, v: V, x: number, h = 1.72) {
   dil(g, x, Y0 + 0.05, W + 0.005, 0.72, h, 0.05, p => dk(v.c(p), 0.8), { rovny: true });
   for (const a of [-0.38, 0.38]) lat(g, [x + a, Y0 + 0.05, W + 0.03, x + a, Y0 + h + 0.08, W + 0.03], 0.04, 0.05, v.CK, { cap: false });
   dil(g, x + 0.24, Y0 + 0.86, W + 0.035, 0.03, 0.2, 0.05, OCEL, { rovny: true, e: KOV });
-  for (const y of [0.42, 0.74]) dil(g, x, y, W - 0.02, 0.62, 0.035, 0.26, v.CK, { rovny: true });
+  schudky(g, x, 0.62, v.CK);
   for (const a of [-0.48, 0.48]) tyc(g, [x + a, 1.0, W + 0.1, x + a, 2.3, W + 0.1], 0.018, OCEL, { seg: 4, e: KOV });
 }
 /** Okno na boku podle toho, jak je vůz obrněný: sklo, mříž a okenice, nebo plát se škvírou. */
@@ -306,7 +343,7 @@ function prkenny(g: GB, v: V) {
     const vys = v.id === 'kasarna' ? [1.62, 2.52] : [2.56];
     for (const x of v.okna.length ? v.okna : [A + 1.3, B - 1.3])
       for (const y of vys) oknoVozu(g, v, sd, x < 0 ? Math.min(x, -1.75) : Math.max(x, 1.75), y, 0.6, 0.3, W + (v.op > 1 ? 0.1 : 0.035));
-    for (const y of [0.42, 0.74]) dil(g, 0, y, W - 0.02, 0.8, 0.035, 0.26, CK, { rovny: true });
+    schudky(g, 0, 0.8, CK);
   });
   for (const [x, s] of [
     [A, -1],
@@ -1203,20 +1240,4 @@ export function kresliVuz(g: GB, r: Rng, id: string, okna: number[], q: Stav, o:
   void svetylko;
   void hx;
   void cara;
-}
-/** Měch, spřáhlo a hadice mezi dvěma vozy; x = střed mezery. */
-export function mezivozi(g: GB, x: number, mezera: number, up: string[] | undefined, mech: boolean) {
-  const w = mezera / 2;
-  tyc(g, [x - w, 0.98, 0, x, 0.9, 0, x + w, 0.98, 0], 0.06, '#4b4742', { seg: 6, e: KOV });
-  for (const s of [-0.45, 0.45]) had(g, [x - w, 0.95, s, x, 0.62, s, x + w, 0.95, s], 6, 0.035, '#1d1c1a', { seg: 5 });
-  if (mech) {
-    const n = 5;
-    for (let i = 0; i < n; i++) {
-      const X = x - w + ((i + 0.5) / n) * mezera,
-        k = i % 2 ? 1 : 1.07;
-      dil(g, X, 1.04, 0, (mezera / n) * 0.92, 2.0 * k, 1.12 * k, i % 2 ? '#1a1918' : '#262422', { rovny: true });
-    }
-  }
-  if (stupen(up, 'kamna') > 1) had(g, [x - w - 0.2, 1.0, 0.9, x, 0.5, 1.0, x + w + 0.2, 1.0, 0.9], 8, 0.06, '#5b5648', { seg: 7 });
-  if (stupen(up, 'osv') > 1) had(g, [x - w - 0.1, 2.9, 0.8, x, 2.55, 0.85, x + w + 0.1, 2.9, 0.8], 6, 0.022, '#171513', { seg: 4 });
 }

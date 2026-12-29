@@ -1,12 +1,12 @@
 // Autoplac: moje auta, vraky, co je na prodej a co jde postavit. Oprava, vylepšení, náklad, odtah.
+// Co jezdí po kolejích, je na nádraží; odsud se ukáže jen drezína, na kterou hráč klikl.
 import { maDomov } from '../game/svet';
 import type { Ui } from './ui';
 import { S, it, um, clamp } from '../core/state';
-import { ic, im, itm, el, autoIm, dni, poKliku } from './kit';
+import { ic, im, autoIm, dni, poKliku } from './kit';
 import { mojeIm } from './vagon3d';
 import { audio } from '../audio/audio';
-import { MESTO } from '../data/cities';
-import { AUT, VYL, VylD, naSkluz, vylT } from '../data/auta';
+import { AUT, VYL, VylD, naSkluz, poKoleji, vylT } from '../data/auta';
 import * as O from '../game/obchod';
 import * as D from '../game/doprava';
 import { dilaTu, zalozDilo } from '../game/krajove';
@@ -17,12 +17,8 @@ import { misto, kMestu } from '../data/mista';
 import { soused } from '../game/dalsikraj';
 import { kudyTam } from '../game/kudytam';
 import { DOV } from '../data/postava';
-import { TAH } from '../data/vagony';
-import { nejdeNastoupit, vagTah } from '../game/souprava';
-import { hotovoSt, jeStroj, slotyPro } from '../game/tuning';
-import { rychlU, stupen, teploU } from '../data/tuning';
-import { nastup } from '../game/jizda-vlaku';
-import { vagony } from './vlak';
+import { rychlU, teploU } from '../data/tuning';
+import { staciV, zdrojeHtml } from './zdroje';
 const cz = (v: number) => O.cz(v);
 export const GARCSS = `
 .gar{width:min(1200px,95vw);height:min(86vh,760px);display:grid;grid-template-rows:auto 1fr;gap:9px}.gar .plate{margin:0;display:flex;align-items:center;gap:14px;padding-right:46px}.gar .plate b{font-size:23px}.gar .plate span{margin-left:auto;font:400 19px 'Russo One'}
@@ -48,11 +44,7 @@ const MOJE: Record<string, string> = {
   sane: 'MOJE SANĚ',
   sobi: 'MOJE SANĚ',
   lod: 'MOJE LOĎ',
-  an2: 'MOJE LETADLO',
-  parni: 'MŮJ VLAK',
-  vlak: 'MŮJ VLAK',
-  obrneny: 'MŮJ VLAK',
-  kolos: 'MŮJ VLAK'
+  an2: 'MOJE LETADLO'
 };
 type Co = { d: 'moje' | 'vrak'; a: O.Auto } | { d: 'prodej'; n: D.NabA } | { d: 'stavba'; s: Dilo } | { d: 'postav'; t: string };
 export function garaz(ui: Ui, kdo?: string) {
@@ -62,7 +54,7 @@ export function garaz(ui: Ui, kdo?: string) {
   // přímo u auta: jen ono samo, kupovat a prodávat se chodí na autoplac
   const stavba = /^st(av)?:/.test(kdo || ''),
     sam = !!kdo && !stavba,
-    /** staví se u nádraží: jen to, co jezdí po kolejích */ trat = !!kdo?.startsWith('stav:');
+    /** na autoplac patří jen to, co nejezdí po kolejích */ sem = (x: { t: string }) => !poKoleji(x.t);
   if (!kdo) audio.scene('trade');
   let vyb: string | null = kdo || null,
     vyl = false,
@@ -129,15 +121,6 @@ export function garaz(ui: Ui, kdo?: string) {
       ];
     return `<div class="fk">${F.map(f => `<div class="${f[4] || ''}" ${T(f[1], f[3])}>${ic(f[0])}<span>${f[1]}</span><b>${f[2]}</b></div>`).join('')}</div>`;
   };
-  const dily = (L: [string, number][]) =>
-    `<div class="dl">${L.map(([i, n]) => {
-      const m = O.poRuce(i);
-      return `<span class="${m < n ? 'z' : ''}" ${T(it(i).cs, 'Bere se z batohu, skladu i z aut.', [
-        ['třeba', n],
-        ['máš', m]
-      ])}>${im(i)}${m}/${n}</span>`;
-    }).join('')}</div>`;
-  const staci = (L: [string, number][]) => L.every(([i, n]) => O.poRuce(i) >= n);
   const bok = () => {
     const c = najdi();
     if (!c) return `<p style="text-align:center;padding:60px 10px">Vyber auto.</p>`;
@@ -145,10 +128,10 @@ export function garaz(ui: Ui, kdo?: string) {
       const s = c.s,
         A = AUT[s.t],
         L = [...s.kos, ...s.dil];
-      return `<div class="aft">${autoIm(s.t, true)}</div><h3>${s.cs}</h3><p>${s.p}</p>${fakta(s.t, 97, s.up || [])}<h4 class="stv">Kostra</h4>${dily(s.kos)}<h4 class="stv">Potom ještě</h4>${dily(s.dil)}
-      <div class="bts"><button class="bt" data-zaloz ${staci(s.kos) ? '' : 'disabled'} ${T(
+      return `<div class="aft">${autoIm(s.t, true)}</div><h3>${s.cs}</h3><p>${s.p}</p>${fakta(s.t, 97, s.up || [])}<h4 class="stv">Kostra</h4>${zdrojeHtml(s.kos)}<h4 class="stv">Potom ještě</h4>${zdrojeHtml(s.dil)}
+      <div class="bts"><button class="bt" data-zaloz ${staciV(s.kos) ? '' : 'disabled'} ${T(
         'Založit kostru',
-        staci(s.kos) ? `Bude stát venku a dodělá se jako vrak: ${A.cs.toLowerCase()} od prvního šroubu.` : 'Na kostru ještě něco chybí.',
+        staciV(s.kos) ? `Bude stát venku a dodělá se jako vrak: ${A.cs.toLowerCase()} od prvního šroubu.` : 'Na kostru ještě něco chybí.',
         [['celkem druhů', L.length]]
       )}>${ic('hammer')}Založit kostru</button></div>`;
     }
@@ -173,9 +156,9 @@ export function garaz(ui: Ui, kdo?: string) {
     if (c.d === 'postav') {
       const A = AUT[c.t],
         L = D.cenaStavby(A),
-        ok = staci(L);
-      return `<div class="aft">${autoIm(c.t, false)}</div><h3>${A.cs}</h3><p>${A.t}</p>${fakta(c.t, D.stavPoStavbe(), [])}${dily(L)}
-      <div class="bts"><button class="bt" data-stav ${ok ? '' : 'disabled'} ${T('Postavit', ok ? 'Bude hned tvoje a postaví se na kolej u nádraží.' : 'Chybí díly. Které, je vidět nahoře.', [['zabere', D.hodinStavby(A) + ' h']])}>${ic('hammer')}Postavit</button></div>`;
+        ok = staciV(L);
+      return `<div class="aft">${autoIm(c.t, false)}</div><h3>${A.cs}</h3><p>${A.t}</p>${fakta(c.t, D.stavPoStavbe(), [])}${zdrojeHtml(L)}
+      <div class="bts"><button class="bt" data-stav ${ok ? '' : 'disabled'} ${T('Postavit', ok ? 'Bude hned tvoje.' : 'Chybí díly. Které, je vidět nahoře.', [['zabere', D.hodinStavby(A) + ' h']])}>${ic('hammer')}Postavit</button></div>`;
     }
     const a = c.a,
       A = AUT[a.t];
@@ -185,8 +168,8 @@ export function garaz(ui: Ui, kdo?: string) {
         muze = utahnou();
       // kdo ho jednou viděl, najde ho i na mapě
       a.vi = 1;
-      return `<div class="aft">${autoIm(a.t, true)}</div><h3>${A.cs}, vrak</h3><p>${A.t}</p>${fakta(a.t, a.st, a.up, prinese(a.t, a.up))}${dily(L)}${staci(L) || maDomov(G.c) ? '' : `<p>Najdeš ho na mapě: klikni na ${misto(S.city)!.cs} a uvidíš, co vzít.</p>`}
-      <div class="bts"><button class="bt" data-vrak ${staci(L) ? '' : 'disabled'} ${T('Opravit vrak', staci(L) ? 'Zabere šest hodin. Lepší mechanik ho spraví líp.' : 'Chybí díly. Které, je vidět nahoře.', [['bude mít', Math.round(clamp(46 + S.dov.mec * 0.4, 46, 92)) + ' %']])}>${ic('wrench')}Opravit</button>${
+      return `<div class="aft">${autoIm(a.t, true)}</div><h3>${A.cs}, vrak</h3><p>${A.t}</p>${fakta(a.t, a.st, a.up, prinese(a.t, a.up))}${zdrojeHtml(L)}${staciV(L) || maDomov(G.c) ? '' : `<p>Najdeš ho na mapě: klikni na ${misto(S.city)!.cs} a uvidíš, co vzít.</p>`}
+      <div class="bts"><button class="bt" data-vrak ${staciV(L) ? '' : 'disabled'} ${T('Opravit vrak', staciV(L) ? 'Zabere šest hodin. Lepší mechanik ho spraví líp.' : 'Chybí díly. Které, je vidět nahoře.', [['bude mít', Math.round(clamp(46 + S.dov.mec * 0.4, 46, 92)) + ' %']])}>${ic('wrench')}Opravit</button>${
         A.kudy !== 'silnice'
           ? ''
           : `<button class="bt" data-vlek ${um('rizVlek') && muze.length ? '' : 'disabled'} ${T(
@@ -203,14 +186,7 @@ export function garaz(ui: Ui, kdo?: string) {
     }
     const n = D.cenaOpravy(a),
       m = O.poRuce('soucastky'),
-      vl = jeStroj(a.t),
-      // vlak má výbavu po stupních: ukáže se nejvyšší
-      sl = vl
-        ? slotyPro(a.t).flatMap(s => {
-            const k = stupen(a.up, s.id);
-            return k ? [`<span class="m" ${T(s.L[k - 1].cs, s.L[k - 1].t)}>${ic(s.ic)}</span>`] : [];
-          })
-        : a.up.map(u => `<span class="m" ${T(vylT(VYL[u], a.t).cs, vylT(VYL[u], a.t).t)}>${ic(VYL[u].ic)}</span>`);
+      sl = a.up.map(u => `<span class="m" ${T(vylT(VYL[u], a.t).cs, vylT(VYL[u], a.t).t)}>${ic(VYL[u].ic)}</span>`);
     // na autě je místo pro tři úpravy
     if (a.up.length < 3 && D.vylPro(a).length)
       sl.push(
@@ -245,7 +221,7 @@ export function garaz(ui: Ui, kdo?: string) {
             .map(v => vylT(v, a.t))
             .map(
               v =>
-                `<button data-up="${v.id}" class="${staci(v.c) ? '' : 'ne'}" ${T(
+                `<button data-up="${v.id}" class="${staciV(v.c) ? '' : 'ne'}" ${T(
                   v.cs,
                   v.t,
                   v.c.map(([i, k]) => [it(i).cs.toLowerCase(), `${O.poRuce(i)}/${k}`] as [string, string])
@@ -261,20 +237,16 @@ export function garaz(ui: Ui, kdo?: string) {
             .join('')}</div>`
         : ''
     }
-    <div class="bts">${
-      TAH[a.t]
-        ? `<button class="bt g" data-nast ${nejdeNastoupit(a) ? 'disabled' : ''} ${T('Nastoupit', nejdeNastoupit(a) ? nejdeNastoupit(a) + '. Koupíš ho mezi vagony.' : 'Ve vlaku se dá bydlet a jet s ním, kam vedou koleje.')}>${ic('train')}Nastoupit</button><button class="bt" data-vag ${T('Vagony', 'Spací vůz, kuchyň, dílna, kulomet… Z vlaku je pojízdný domov.', [['připojené', `${a.vag?.length || 0} z ${vagTah(a)}`]])}>${ic('vlak')}Vagony</button>${vl ? `<button class="bt" data-vyb ${T('Vylepšit', 'Stroj, kola, pancíř, houkačka, nátěr… Všechno je na vlaku vidět.', [['hotovo', hotovoSt(a).join(' z ')]])}>${ic('wrench')}Vylepšit</button>` : ''}`
-        : ''
-    }<button class="bt" data-nak ${T('Náklad', 'Otevře batoh a vedle něj náklad.')}>${ic('crate')}Nakládat</button><button class="bt" data-vyklad ${a.nak.length && maDomov(G.c) ? '' : 'disabled'} ${T('Vyložit', maDomov(G.c) ? 'Všechen náklad do skladu.' : 'Tady sklad nemáš. Vyložíš doma, nebo to prodej na trhu.')}>${ic('sklad')}Vyložit</button><button class="bt" data-opr ${a.st > 97 || !m ? 'disabled' : ''} ${T('Oprava', a.st > 97 ? 'Jede jako nové.' : 'Čím lepší mechanik, tím líp se povede.', [['součástek', `${Math.min(m, n)}/${n}`], ...(a.st > 97 || !m ? [] : [['bude mít', Math.round(D.poOprave(a, m)) + ' %'] as [string, string]])])}>${ic('wrench')}Opravit</button>${sam ? '' : `<button class="bt" data-pro ${a.nak.length ? 'disabled' : ''} ${T('Prodat', a.nak.length ? 'Nejdřív vylož náklad.' : a.bp ? 'Nemá papíry, vykoupí ho jen na šrot.' : 'Dostaneš hned na ruku.')}>${ic('coin')}Prodat ${cz(D.vykupAuta(a))} ₽</button>`}</div>`;
+    <div class="bts"><button class="bt" data-nak ${T('Náklad', 'Co má jet s tebou a co zůstane tady.')}>${ic('crate')}Nakládat</button><button class="bt" data-vyklad ${a.nak.length && maDomov(G.c) ? '' : 'disabled'} ${T('Vyložit', maDomov(G.c) ? 'Všechen náklad do skladu.' : 'Tady sklad nemáš. Vyložíš doma, nebo to prodej na trhu.')}>${ic('sklad')}Vyložit</button><button class="bt" data-opr ${a.st > 97 || !m ? 'disabled' : ''} ${T('Oprava', a.st > 97 ? 'Jede jako nové.' : 'Čím lepší mechanik, tím líp se povede.', [['součástek', `${Math.min(m, n)}/${n}`], ...(a.st > 97 || !m ? [] : [['bude mít', Math.round(D.poOprave(a, m)) + ' %'] as [string, string]])])}>${ic('wrench')}Opravit</button>${sam ? '' : `<button class="bt" data-pro ${a.nak.length ? 'disabled' : ''} ${T('Prodat', a.nak.length ? 'Nejdřív vylož náklad.' : a.bp ? 'Nemá papíry, vykoupí ho jen na šrot.' : 'Dostaneš hned na ruku.')}>${ic('coin')}Prodat ${cz(D.vykupAuta(a))} ₽</button>`}</div>`;
   };
   const kresli = () => {
     G.vozySem();
-    const M = O.autaTu(),
-      V = D.vrakyTu(),
-      N = D.nabidkaAut(),
-      jinde = ((S.auta || []) as O.Auto[]).filter(a => !a.vrak && (a.kde !== S.city || a.trasa)),
-      B = dilaTu(),
-      B1 = D.stavitelna();
+    const M = O.autaTu().filter(sem),
+      V = D.vrakyTu().filter(sem),
+      N = D.nabidkaAut().filter(sem),
+      jinde = ((S.auta || []) as O.Auto[]).filter(a => !a.vrak && sem(a) && (a.kde !== S.city || a.trasa)),
+      B = dilaTu().filter(sem),
+      B1 = D.stavitelna().filter(d => sem({ t: d.id }));
     if (sam) {
       const c = najdi();
       if (!c || c.d === 'prodej' || c.d === 'stavba' || c.d === 'postav') return void (ui.zpet ? ui.zpet() : ui.close());
@@ -284,16 +256,12 @@ export function garaz(ui: Ui, kdo?: string) {
     }
     // stavět jde kdekoliv, nakupovat jen na autoplacu
     if (stavba) {
-      const L = (t: string) => !trat || AUT[t].kudy === 'koleje',
-        Mj = M.filter(a => L(a.t));
-      e.innerHTML = `<div class="plate"><b>${trat ? 'POSTAVIT NA KOLEJE' : 'POSTAVIT'}</b><span>z tvého materiálu</span></div>
-    <div class="tl"><div class="lst pp"><div class="mr">${B1.filter(d => L(d.id))
-      .map(d => karta('stav:' + d.id, d.id, D.stavPoStavbe(), [], false, staci(D.cenaStavby(d)) ? 'máš na to' : ''))
-      .join('')}${B.filter(d => L(d.t))
-      .map(d => karta('st:' + d.t, d.t, staci(d.kos) ? 60 : 5, [], true, staci(d.kos) ? 'máš na to' : 'kostra'))
-      .join(
-        ''
-      )}</div>${Mj.length ? `<h4>Už máš</h4><div class="mr">${Mj.map(a => karta(a.id, a.t, a.st, a.up, false, '', false, O.autoJm(a), mojeIm(a, G.view.pm))).join('')}</div>` : ''}</div>
+      e.innerHTML = `<div class="plate"><b>POSTAVIT</b><span>z tvého materiálu</span></div>
+    <div class="tl"><div class="lst pp"><div class="mr">${B1.map(d =>
+      karta('stav:' + d.id, d.id, D.stavPoStavbe(), [], false, staciV(D.cenaStavby(d)) ? 'máš na to' : '')
+    ).join('')}${B.map(d => karta('st:' + d.t, d.t, staciV(d.kos) ? 60 : 5, [], true, staciV(d.kos) ? 'máš na to' : 'kostra')).join(
+      ''
+    )}</div>${M.length ? `<h4>Už máš</h4><div class="mr">${M.map(a => karta(a.id, a.t, a.st, a.up, false, '', false, O.autoJm(a), mojeIm(a, G.view.pm))).join('')}</div>` : ''}</div>
     <div class="bok dk">${bok()}</div></div>`;
       return;
     }
@@ -303,7 +271,7 @@ export function garaz(ui: Ui, kdo?: string) {
     ${V.length ? `<h4>Vraky<i>spravíš, je tvoje</i></h4><div class="mr">${V.map(a => karta(a.id, a.t, a.st, a.up, true, O.autaTu().some(x => x.id === a.vlek) ? 'na laně' : 'vrak', true)).join('')}</div>` : ''}
     ${
       B.length + B1.length
-        ? `<h4>Postavit<i>z tvého materiálu</i></h4><div class="mr">${B1.map(d => karta('stav:' + d.id, d.id, D.stavPoStavbe(), [], false, staci(D.cenaStavby(d)) ? 'máš na to' : '')).join('')}${B.map(d => karta('st:' + d.t, d.t, staci(d.kos) ? 60 : 5, [], true, staci(d.kos) ? 'kostra' : '', false, d.cs)).join('')}</div>`
+        ? `<h4>Postavit<i>z tvého materiálu</i></h4><div class="mr">${B1.map(d => karta('stav:' + d.id, d.id, D.stavPoStavbe(), [], false, staciV(D.cenaStavby(d)) ? 'máš na to' : '')).join('')}${B.map(d => karta('st:' + d.t, d.t, staciV(d.kos) ? 60 : 5, [], true, staciV(d.kos) ? 'kostra' : '', false, d.cs)).join('')}</div>`
         : ''
     }
     <h4>Na prodej<i>za ${dni(D.dalsiAuta())} jiné</i></h4>${N.length ? `<div class="mr">${N.map(n => karta(n.id, n.t, n.st, n.up, false, cz(n.cena) + ' ₽')).join('')}</div>` : '<p style="color:var(--t2)">Dneska nikdo neprodává.</p>'}
@@ -403,13 +371,10 @@ export function garaz(ui: Ui, kdo?: string) {
       });
       return;
     }
-    if (q.vag !== undefined) return vagony(ui, c.a);
-    if (q.vyb !== undefined) return vagony(ui, c.a, 'vybava');
-    if (q.nast !== undefined) {
-      ui.close();
-      return void nastup(G as any, c.a);
+    if (q.nak !== undefined) {
+      ui.naklad(c.a.id);
+      return ui.zpatky(sam ? 'Zpátky' : 'Autoplac', () => garaz(ui, sam ? c.a.id : undefined));
     }
-    if (q.nak !== undefined) return ui.bag(c.a.id);
     if (q.vyklad !== undefined) {
       for (const s of [...c.a.nak]) O.presunVec(c.a.id, 'sklad', s, s.n);
       return hotovo('ok', 'Vyloženo do skladu', 'crate', 'loot');
@@ -434,7 +399,4 @@ export function garaz(ui: Ui, kdo?: string) {
       if (D.prodejAuto(c.a)) hotovo('ok', 'Prodáno', 'coin', 'trade');
     }
   });
-  void itm;
-  void el;
-  void MESTO;
 }

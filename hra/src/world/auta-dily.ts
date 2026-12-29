@@ -1220,18 +1220,28 @@ export const rotX = (g: GB, x: number, y: number, z: number, P: number[], c: CF,
 };
 /** Železniční kolo s okolkem v rovině XY, líc k +Z: lou = počet loukotí (0 = plné), prot = protizávaží. */
 export function zelkolo(g: GB, R: number, c: CF, o: { lou?: number; prot?: number; seg?: number } = {}) {
-  const seg = o.seg ?? 16,
+  g.kolo(R, () => kolo1(g, R, c, o));
+}
+function kolo1(g: GB, R: number, c: CF, o: { lou?: number; prot?: number; seg?: number }) {
+  const seg = o.seg ?? (R > 0.5 ? 26 : 18),
     bila = '#77726a';
   g.push().rx(PI / 2);
   rot(
     g,
     B2([R + 0.045, -0.07, R + 0.045, -0.035, R, -0.03, R, 0.06, R * 0.9, 0.06, R * 0.88, 0.02]),
     (p, u, v) => (v > 0.55 && v < 0.85 ? C(bila) : v < 0.55 ? C('#6e6a62') : dk(bar(c, p), 0.8)),
-    { seg, e: KOV * 0.7 }
+    { seg, e: KOV * 0.5 }
   );
   if (!o.lou) rot(g, B2([R * 0.9, 0.025, R * 0.6, 0.0, R * 0.3, 0.03, R * 0.26, 0.1, 0, 0.11]), c, { seg });
   else rot(g, B2([R * 0.24, -0.04, R * 0.23, 0.09, 0, 0.1]), c, { seg: 9 });
   g.pop();
+  // odlehčovací otvory: podle nich je na plném kole vidět, že se točí
+  if (!o.lou)
+    for (let i = 0; i < 4; i++) {
+      const a = (i + 0.4) * (PI / 2);
+      g.at(Math.cos(a) * R * 0.6, Math.sin(a) * R * 0.6, 0.02, g => disc(g, R * 0.15, '#0b0a09', { seg: 8 }));
+      g.at(Math.cos(a) * R * 0.6, Math.sin(a) * R * 0.6, 0.016, g => disc(g, R * 0.2, '#77706a', { seg: 8, e: KOV * 0.5 }));
+    }
   if (o.lou) {
     for (let i = 0; i < o.lou; i++) {
       const a = ((i + 0.5) / o.lou) * TAU;

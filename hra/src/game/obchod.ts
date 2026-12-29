@@ -5,13 +5,13 @@ import { oken } from './obyvatele';
 import { mn } from '../core/rod';
 import { maDomov, domov, domovMesto } from './svet';
 import { nadZasobu } from './dvory';
-import { obecM, kMestu } from '../data/mista';
+import { jeVlak, obecM, kMestu, odVlaku } from '../data/mista';
 import { Svaz, IX, N, M, kmI, zprava, silnice } from './svaz';
 import { CITIES, MESTO } from '../data/cities';
 import { ITEMS, Item } from '../data/items';
 import { ZBOZI, ZB, ZBI, koho, OTRESY, objem } from '../data/zbozi';
 import { AUT } from '../data/auta';
-import { VAG, type LokN, type StrojSvuj } from '../data/vagony';
+import { soucetV, type LokN, type StrojSvuj } from '../data/vagony';
 import { korbaU } from '../data/tuning';
 import type { City } from '../core/state';
 import {
@@ -257,7 +257,7 @@ export interface Auto {
 }
 export const autaTu = (mesto = S.city): Auto[] => ((S.auta || []) as Auto[]).filter(a => a.kde === mesto && !a.trasa && !a.vrak);
 /** Kolik beden přidají vagony. */
-export const bednyVag = (a: Auto) => (a.vag || []).reduce((n, v) => n + (VAG[v]?.bedny || 0), 0);
+export const bednyVag = (a: Auto) => soucetV(a.vag, 'bedny');
 export const kapacita = (a: Auto) => {
   const n = (AUT[a.t].bedny * korbaU(a.up) + bednyVag(a)) * korbaV(AUT[a.t].kudy);
   return lehkeLetadlo(a) ? Math.min(BEZ_MOSTU, n) : n;
@@ -267,16 +267,52 @@ const BEZ_MOSTU = 4;
 /** Proč letadlo neuveze plný náklad; '' = uveze, nebo to letadlo není. */
 export const lehkeLetadlo = (a?: { t: string }) => (a?.t === 'an2' && !um('rizLet') ? `Bez vzdušného mostu uveze jen ${BEZ_MOSTU} bedny` : '');
 export const naplneno = (L: St[]) => L.reduce((a, s) => a + objem(s.i) * s.n, 0);
+/** Co teče: jen tohle se dá vozit v cisterně. */
+const TECE = new Set(['kanystr', 'ropa', 'surova', 'mazut', 'dehet', 'voda']);
+export const tece = (i: string) => TECE.has(i);
+/** Kolik beden tekutin je v cisternách a kolik se do nich ještě vejde. */
+export function vCisterne(a: Auto): { je: number; volno: number; max: number } {
+  const max = soucetV(a.vag, 'nadrz'),
+    je = max ? Math.min(max, naplneno(a.nak.filter(s => TECE.has(s.i)))) : 0;
+  return { je, volno: max - je, max };
+}
+/** Kolik beden zabírá náklad v ostatních vagonech: co je v cisternách, to místo nebere. */
+export const zabira = (a: Auto) => naplneno(a.nak) - vCisterne(a).je;
+/** Je naloženo víc, než se tam vejde? */
+export const prelozeno = (a: Auto, kap = kapacita(a)) => zabira(a) > kap + 0.01;
+/** Kolik beden téhle věci by se ještě vešlo. */
+export const volnoNa = (a: Auto, i: string) => Math.max(0, kapacita(a) - zabira(a)) + (TECE.has(i) ? vCisterne(a).volno : 0);
 /** Počet beden slovy: 9 beden, 1 bedna, 4,5 bedny; u velkých nákladů bez desetin. */
 export const beden = (v: number) => {
   const n = v < 20 ? Math.round(v * 10) / 10 : Math.round(v);
   return n % 1 ? String(n).replace('.', ',') + ' bedny' : mn(n, 'bedna', 'bedny', 'beden');
 };
 export const autoJm = (a: Auto) => a.jm || AUT[a.t].cs;
-export type Kam = 'batoh' | 'sklad' | string;
-/** Sklad je jen tam, kde hráč bydlí; ve starší hře mohl něco nechat i jinde. */
-export const kamy = (): Kam[] => ['batoh', ...(maDomov(cityS()) || S.store.length || S.vlak ? ['sklad'] : []), ...autaTu().map(a => a.id)];
-export const nakladK = (k: Kam): St[] => (k === 'batoh' ? S.inv : k === 'sklad' ? S.store : ((S.auta || []) as Auto[]).find(a => a.id === k)!.nak);
+export type Kam = 'batoh' | 'sklad' | 'mesto' | string;
+/** Sklad města, u kterého vlak stojí, když je hráč uvnitř: `S.store` je tam náklad vlaku. Za jízdy a tam, kde hráč nebydlí, nic. */
+export const skladMesta = (): St[] | null => {
+  const m = S.vlak && !S.vlak.j && jeVlak(S.city) ? odVlaku(S.city) : '',
+    c = m && S.cities[m];
+  return c && maDomov(c) ? (c.sklad ||= []) : null;
+};
+/** Sklad je jen tam, kde hráč bydlí; ve starší hře mohl něco nechat i jinde. Ve vlaku je `sklad` jeho náklad a `mesto` sklad za oknem. */
+export const kamy = (): Kam[] => [
+  'batoh',
+  ...(maDomov(cityS()) || S.store.length || S.vlak ? ['sklad'] : []),
+  ...(skladMesta() ? ['mesto'] : []),
+  ...autaTu().map(a => a.id)
+];
+export const nakladK = (k: Kam): St[] =>
+  k === 'batoh' ? S.inv : k === 'sklad' ? S.store : k === 'mesto' ? skladMesta() || [] : ((S.auta || []) as Auto[]).find(a => a.id === k)!.nak;
+/** Vlak, ve kterém hráč je a jehož náklad je tu skladem. */
+export const vlakSklad = (): Auto | undefined => (S.vlak ? ((S.auta || []) as Auto[]).find(x => x.nak === S.store) : undefined);
+/** Jak se to místo jmenuje. */
+export const kamJm = (k: Kam): string => {
+  if (k === 'batoh') return 'Batoh';
+  if (k === 'mesto') return 'Sklad';
+  const v = k === 'sklad' ? vlakSklad() : ((S.auta || []) as Auto[]).find(a => a.id === k);
+  return v ? autoJm(v) : 'Sklad';
+};
 /** Kolik beden zabírá palivo, které vlak za jízdy ještě nespálil. Když zabrzdí dřív, vrátí se do nákladu a musí tam mít místo. */
 export function nespaleno(): number {
   const j = S.vlak?.j,
@@ -295,11 +331,11 @@ export function nespaleno(): number {
 export function vejde(k: Kam, i: string): number {
   // ve vlaku je skladem jeho náklad, a ten má strop. Uhlí, které za jízdy ještě neshořelo, si svoje místo drží
   const v = k === 'sklad' && S.vlak && ((S.auta || []) as Auto[]).find(x => x.nak === S.store);
-  if (v) return Math.max(0, Math.floor((kapacita(v) - naplneno(v.nak) - nespaleno()) / objem(i) + 1e-6));
-  if (k === 'sklad') return 9999;
+  if (v) return Math.max(0, Math.floor((volnoNa(v, i) - nespaleno()) / objem(i) + 1e-6));
+  if (k === 'sklad' || k === 'mesto') return 9999;
   if (k === 'batoh') return vahaKs(i) ? Math.max(0, Math.floor((maxKg() * 1.25 - kg()) / Math.max(0.01, vahaKs(i)))) : 9999;
   const a = ((S.auta || []) as Auto[]).find(x => x.id === k)!;
-  return Math.max(0, Math.floor((kapacita(a) - naplneno(a.nak)) / objem(i) + 1e-6));
+  return Math.max(0, Math.floor(volnoNa(a, i) / objem(i) + 1e-6));
 }
 export function koupit(G: Hra, i: string, n: number, kam: Kam): number {
   n = Math.min(n, vejde(kam, i), naSklade(i));
@@ -380,7 +416,7 @@ export function prodat(G: Hra, s: St, n: number, kam: Kam, p?: Prodano): number 
 /** Kolikrát se u pultu v kterém druhu zboží koupilo za cenu, kterou dřívější prodej srazil. Takový prodej už platí. */
 const nakup: Record<string, number> = {};
 export const uzavri = (zb: string) => void (nakup[zb] = (nakup[zb] || 0) + 1);
-const zatez = (k: Kam) => (k === 'batoh' ? kg() : k === 'sklad' ? 0 : naplneno(nakladK(k)));
+const zatez = (k: Kam) => (k === 'batoh' ? kg() : k === 'sklad' || k === 'mesto' ? 0 : naplneno(nakladK(k)));
 /** Co hráč zrovna prodal a může si to za stejné peníze vzít zpátky, dokud neodejde od pultu. */
 export type Prodano = {
   s: St;

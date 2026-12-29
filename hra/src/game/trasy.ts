@@ -9,7 +9,8 @@ import { AUT, poKoleji } from '../data/auta';
 import { ZB, ZBI, ZBOZI, objem } from '../data/zbozi';
 import { ranaU, stupen, usporaU } from '../data/tuning';
 import { palivoVl, skodaV } from './sila-vlaku';
-import { Auto, autoJm, kapacita, lehkeLetadlo, naplneno, svaz, znama, prirazka, znakKvality, cz, beden, cenaKoupe, samiShani } from './obchod';
+import { Auto, autoJm, kapacita, lehkeLetadlo, naplneno, svaz, znama, prirazka, znakKvality, cz, beden, cenaKoupe, samiShani, tece } from './obchod';
+import { soucetV } from '../data/vagony';
 import { MIN_DEN, kPrevozu, proRidice, skladV, tokDne, volnoV } from './dvory';
 import { denneJen, odeberJen, zasobaJen } from './jentady';
 import { kmM, naLane, planCesty, stavCest, poKolejich, poVode, naftaV, skryto } from './doprava';
@@ -103,7 +104,7 @@ export function jizda(G: Hra, a: Auto, x: string, y: string): Jede {
     neb: c.neb,
     pres: c.pres,
     v: Math.max(30, c.km / Math.max(0.05, c.den)),
-    ne: c.ne && /pro \d|lidi$|Auto nejede/.test(c.ne) ? undefined : c.ne
+    ne: c.ne && /pro \d|Auto nejede/.test(c.ne) ? undefined : c.ne
   };
 }
 
@@ -130,6 +131,7 @@ interface Dvojice {
 /** Auto na cestě: kolik uveze, co spálí a co mu cestou v průměru seberou, když veze náklad za tolik. */
 interface Vuz {
   kap: number;
+  /** beden navíc jen na benzín */ tek: number;
   pal(km: number): number;
   rz(cena: number): number;
 }
@@ -168,7 +170,7 @@ type SeSkl = Pick<Trasa, 'tam' | 'zpet' | 'sklad' | 'zsk' | 'tdo' | 'zdo'>;
 const zeSkl = (t: SeSkl, tam: boolean) => (tam ? t.tam !== SAM && !!t.sklad : t.zpet !== SAM && !!t.zsk);
 export const doSkl = (t: SeSkl, tam: boolean) => (tam ? t.tam !== SAM && !!t.tdo : t.zpet !== SAM && !!t.zdo);
 /** Co v městě m naložit: vybrané zboží, nebo to, co se na druhém konci prodá nejlíp, klidně víc druhů. */
-function vyber(t: Jizda, W: Dvojice, m: Konec, { kap, rz }: Vuz, palivo = 0): { L: Kus[]; proc?: Proc } {
+function vyber(t: Jizda, W: Dvojice, m: Konec, { kap, tek, rz }: Vuz, palivo = 0): { L: Kus[]; proc?: Proc } {
   const chce = m ? t.zpet : t.tam,
     ze = zeSkl(t, !m),
     dom = doSkl(t, !m),
@@ -177,7 +179,7 @@ function vyber(t: Jizda, W: Dvojice, m: Konec, { kap, rz }: Vuz, palivo = 0): { 
   if (jenTam(chce)) {
     const i = vecT(chce),
       [mam, kus] = W.jen(m, i),
-      vic = kap / objem(i);
+      vic = (kap + (tece(i) ? tek : 0)) / objem(i);
     let n = Math.min(vic, mam);
     if (n < 1) return { L: [], proc: 'sklad' };
     n = Math.min(n, W.volno(cil, i));
@@ -191,7 +193,7 @@ function vyber(t: Jizda, W: Dvojice, m: Konec, { kap, rz }: Vuz, palivo = 0): { 
     const i = vecT(chce),
       sve = dom || jenMoje(chce),
       zeS = ze || jenMoje(chce),
-      vic = kap / objem(i),
+      vic = (kap + (tece(i) ? tek : 0)) / objem(i),
       k = ZBI[chce];
     // zamčené se neprodává ani řidičem; mezi vlastními sklady se převézt smí
     if (zeS && !sve && jeZam({ i, n: 1 })) return { L: [], proc: 'zamek' };
@@ -219,14 +221,16 @@ function vyber(t: Jizda, W: Dvojice, m: Konec, { kap, rz }: Vuz, palivo = 0): { 
   );
   if (!V.length && chce !== SAM && W.shani(m, vecT(chce))) return { L: [], proc: 'shani' };
   let volno = kap,
+    /** cisterny: berou jen benzín a ten do nich jde dřív než mezi bedny */ volnoT = tek,
     rub = naZbozi(W, palivo),
     dano = 0,
     chudy = false;
-  for (let j = 0; j < 18 && volno > 0.02; j++) {
+  for (let j = 0; j < 18 && volno + volnoT > 0.02; j++) {
     let nej: [(typeof V)[0], number, number, number] | null = null,
       top = 0;
     for (const v of V) {
-      const o = Math.min(v.max - v.n, Math.floor(volno * v.z.ks + 1e-6), Math.max(1, Math.round((kap / 12) * v.z.ks)));
+      const mist = volno + (tece(v.z.i) ? volnoT : 0),
+        o = Math.min(v.max - v.n, Math.floor(mist * v.z.ks + 1e-6), Math.max(1, Math.round((Math.max(kap, mist) / 12) * v.z.ks)));
       if (o < 1) continue;
       const c = zaKolik(W, m, v.k, v.n + o),
         y = vynese(W, cil, v.k, v.n + o, v.uz),
@@ -244,7 +248,10 @@ function vyber(t: Jizda, W: Dvojice, m: Konec, { kap, rz }: Vuz, palivo = 0): { 
     }
     if (!nej) break;
     const [v, n, c, y] = nej;
-    volno -= (n - v.n) / v.z.ks;
+    const bed = (n - v.n) / v.z.ks,
+      vT = tece(v.z.i) ? Math.min(volnoT, bed) : 0;
+    volnoT -= vT;
+    volno -= bed - vT;
     rub -= c - v.cena;
     dano += c - v.cena;
     v.n = n;
@@ -372,13 +379,14 @@ const ubrani = (a: Auto, straz: number) =>
       straz * 0.24 +
       [0, 0.25, 0.35, 0.45][stupen(a.up, 'kulomet')] +
       [0, 0.06, 0.12, 0.2][stupen(a.up, 'ostr')] +
-      (a.vag?.includes('delovy') ? 0.12 : 0)
+      soucetV(a.vag, 'proraz') * 0.006
   );
 /** Kolik stojí spravit auto o tolik procent. */
 const oprava = (a: Auto, st: number) => st * 0.4 * Math.sqrt(AUT[a.t].cena / 100);
 const opotrebi = (t: { a: string; b: string }, km: number) => (km / 100) * (stavCest(t.a, t.b) === 'sucho' ? 0.35 : 0.5);
 const vuz = (a: Auto, j: Jede, straz: number, cena = 1): Vuz => ({
   kap: kapacita(a),
+  tek: soucetV(a.vag, 'nadrz'),
   pal: palivoZa(a, cena),
   rz: c => Math.min(0.9, riziko(j, c * skryto(a), straz) * Math.max(0.3, j.km / j.v)) * (1 - ubrani(a, straz)) * (c + oprava(a, 22))
 });

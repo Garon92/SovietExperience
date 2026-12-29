@@ -321,7 +321,14 @@ for (const [jak, f] of [
   S.auta = [{ id: 'a', t: 'parni', kde: 'vorkuta', st: 100, up: [], vag: ['sluzba'], ukaz: 'parnisluzba', nak: [kusy('uhli', 90)] }] as any;
   S.store = [kusy('chleb', 20)];
   const p = planCesty(G, 'inta', S.auta![0]);
-  over(/topič/.test(p.ne || '') === !je, `${jak}: parní lokomotiva ${p.ne || 'jede'}`);
+  // vlak vyjede vždycky; topí jen ten, kdo jede s hráčem a stojí na nohou, jinak je to pomalejší
+  over(!p.ne && p.ruce === 1, `${jak}, zůstal doma: ${p.ne}, chybí ${p.ruce}`);
+  c.crew = c.crew.filter(x => x !== q);
+  S.parta.push(q);
+  const s = planCesty(G, 'inta', S.auta![0]);
+  over(!s.ne && !!s.ruce === !je && (je ? s.den < p.den : s.den === p.den), `${jak}, jede s sebou: ${s.ne}, chybí ${s.ruce}, ${s.den} dní`);
+  S.parta = S.parta.filter(x => x !== q);
+  c.crew.push(q);
   // vypnutá hra: pracuje jen ten, kdo doma doopravdy byl
   G.catchUp = bez;
   S.last = Date.now() - 12 * 36e5;

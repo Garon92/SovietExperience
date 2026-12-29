@@ -21,7 +21,7 @@ import { bytyPatra, jeDum, obytny } from '../world/domy';
 import { naKolejich } from '../world/trat-mesta';
 import type { Estate } from '../world/estate';
 import type { P2 } from '../world/level';
-import { Auto, objem, kapacita, naplneno } from './obchod';
+import { Auto, objem, kapacita, naplneno, zabira } from './obchod';
 import { naLane, planCesty } from './doprava';
 import { poKolejich, naTrati } from './koleje';
 import { umiStavet } from './yard';
@@ -251,7 +251,7 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
     P.den = P.km / 520 + 0.4;
   } else {
     P.stoji = Au.filter(a => !jedeSam(a)).map(a => AUT[a.t].cs);
-    P.svoje = N.reduce((a, q) => a + Math.max(0, kapacita(q) - naplneno(q.nak)), 0);
+    P.svoje = N.reduce((a, q) => a + Math.max(0, kapacita(q) - zabira(q)), 0);
     // jen jestli se tam dá dojet: kolik lidí se vejde, to se počítá z celé kolony
     const c2 = planCesty(G, kam, { id: '~', t: 'zil', kde: od, st: 100, up: [], nak: [] } as Auto, od, false, true);
     if (c2.ne) return { ...P, km: c2.km, ne: nejedeSe(od, kam) ? c2.ne : 'Po zemi se tam nedá dojet' };

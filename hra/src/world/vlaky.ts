@@ -37,7 +37,7 @@ function vuz(k: PropKind, s: number, ry: number) {
     g.push().ry(ry);
     addProp(g, k, s, { on: true, bezKoleji: true } as object);
     g.pop();
-    HOTOVE.set(id, (q = g.build()));
+    HOTOVE.set(id, (q = g.build(true)));
   }
   return q;
 }
@@ -50,11 +50,13 @@ export function chystejVlak(T: Trat, druh: DruhVlaku, smer: number): boolean {
 }
 let MAT: WMat | null = null,
   matS = -1;
+/** Městem jede vždycky jen jeden vlak: kola se točí podle toho, kde na trati zrovna je. */
+const KOLA = { value: 0 };
 const material = (snih: number) => {
   if (MAT && matS === snih) return MAT;
   MAT?.dispose();
   matS = snih;
-  return (MAT = wmat({ snow: snih * 0.7, mask: true, occl: true, stav: true, double: true, jede: true }));
+  return (MAT = wmat({ snow: snih * 0.7, mask: true, occl: true, stav: true, double: true, jede: true, kola: KOLA }));
 };
 interface Chomac {
   s: THREE.Sprite;
@@ -126,6 +128,7 @@ export class Souprava {
   /** Postaví soupravu na místo a posune světla. noc = 0 až 1, topi = jak moc se kouří. */
   tik(dt: number, noc: number, topi: number) {
     this.root.position.set(...this.bod(this.a));
+    KOLA.value = this.a;
     const dej = (l: Lamp, a: number, s: number, int: number) => {
         [l.x, l.y, l.z] = this.bod(a, l.y, s);
         l.int = int;

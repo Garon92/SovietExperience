@@ -119,6 +119,14 @@ const LFB = zhas(
   'getDirectionalLightInfo( directionalLight, directLight );',
   'getDirectionalLightInfo( directionalLight, directLight ); directLight.color*=gCl;'
 );
+/** Kola a ojnice vlaku se točí přímo na grafice: `kol` = střed kola (nebo klika), poloměr (záporný = jede se podél Z) a druh: 1 kolo, 2–3 ojnice, 4 páka. */
+const KOLA = `
+attribute vec4 kol; uniform float uKola;
+vec2 kOtoc(vec2 p,float a){ float c=cos(a),s=sin(a); return vec2(p.x*c-p.y*s,p.x*s+p.y*c); }
+float kUhel(){ return kol.w>3.5?.2*sin(uKola*.62):-uKola/abs(kol.z); }
+vec3 kToci(vec3 v){ vec2 p=kol.z>0.?v.xy:v.zy; float a=kUhel();
+  if(kol.w<1.5||kol.w>3.5) p=kol.xy+kOtoc(p-kol.xy,a); else p+=(kOtoc(kol.xy,a)-kol.xy)*vec2(1.,3.-kol.w);
+  return kol.z>0.?vec3(p,v.z):vec3(v.x,p.y,p.x); }`;
 export interface WO {
   color?: THREE.ColorRepresentation;
   grunge?: number;
@@ -130,6 +138,7 @@ export interface WO {
   /** nábytek: co z vedlejší místnosti zakrývá tu, ve které hráč stojí, se rozplyne (půdorys v `uPred`) */ pred?: boolean;
   double?: boolean;
   /** věc se hýbe: špína a sníh drží na ní, ne na místě, kudy projíždí */ pevne?: boolean;
+  /** stroj s koly: kolik metrů ujel, podle toho se točí kola a chodí ojnice (viz `GB.kolo`) */ kola?: { value: number };
   /** totéž pro věc, která jede městem: jen se posouvá a mapa viděného i výřez kolem hráče platí dál */ jede?: boolean;
   emiBoost?: number;
   transparent?: boolean;
@@ -138,6 +147,7 @@ export interface WO {
   vert?: string;
   pre?: string;
   decl?: string;
+  /** totéž pro vertexový shader */ declV?: string;
   frag?: string;
   uni?: Record<string, { value: any }>;
   key?: string;
@@ -177,6 +187,7 @@ export function wmat(o: WO = {}): WMat {
       o.stav ? 1 : 0,
       o.pred ? 1 : 0,
       o.pevne ? 1 : o.jede ? 2 : 0,
+      o.kola ? 1 : 0,
       o.vert ? o.vert.length : 0,
       o.frag ? o.frag.length : 0,
       o.pre ? o.pre.length : 0,
@@ -184,16 +195,20 @@ export function wmat(o: WO = {}): WMat {
     ].join('|');
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, WU, m.u, { uSpina: spina, uSnih: snih }, o.uni || {});
+    Object.assign(sh.uniforms, WU, m.u, { uSpina: spina, uSnih: snih }, o.kola ? { uKola: o.kola } : {}, o.uni || {});
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>\nattribute float emi; uniform float uCutY; varying float vEmi; varying vec3 vWp; ${o.jede ? 'varying vec3 vWl; ' : ''}varying vec3 vWn; varying vec3 vPl; varying vec2 vPw;`
+        `#include <common>\nattribute float emi; uniform float uCutY; varying float vEmi; varying vec3 vWp; ${o.jede ? 'varying vec3 vWl; ' : ''}varying vec3 vWn; varying vec3 vPl; varying vec2 vPw;${o.kola ? KOLA : ''}${o.declV || ''}`
+      )
+      .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>${o.kola ? '\n if(abs(kol.z)>.01&&(kol.w<1.5||kol.w>3.5)){ if(kol.z>0.) objectNormal.xy=kOtoc(objectNormal.xy,kUhel()); else objectNormal.zy=kOtoc(objectNormal.zy,kUhel()); }' : ''}`
       )
       .replace(
         '#include <begin_vertex>',
         // závěj, které uříznutý dům vzal zeď, se sesune: bez zdi by trčela jako ledovec
-        `#include <begin_vertex>\n vEmi=emi; if(emi<-6.5&&uCutY<999.) transformed.y*=.38; ${o.vert || ''}`
+        `#include <begin_vertex>${o.kola ? '\n if(abs(kol.z)>.01) transformed=kToci(transformed);' : ''}\n vEmi=emi; if(emi<-6.5&&uCutY<999.) transformed.y*=.38; ${o.vert || ''}`
       )
       .replace(
         '#include <project_vertex>',

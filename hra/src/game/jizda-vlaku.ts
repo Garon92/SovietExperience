@@ -31,8 +31,10 @@ import { porucha, prepadeni } from './prepad';
 import { uOdstavne } from './nadrazi';
 import { zacniStat } from './stojan';
 import { kolik } from '../ui/cesta';
-import { lista } from '../ui/vlak';
+import { lista } from '../ui/vlak-lista';
 import { ukazSoupravu, venku, zpatkyDovnitr } from './vlak-pohled';
+import { vyloz } from './naklad';
+import { postavDo } from './paluba';
 
 /** Nastoupí do vlaku, který stojí ve městě. Město zůstane, jak bylo. */
 export function nastup(G: Hra, a: Auto, pak?: () => void): boolean {
@@ -61,14 +63,7 @@ export function nastup(G: Hra, a: Auto, pak?: () => void): boolean {
 }
 /** Z můstku rovnou ke kamnům, parta s ním. */
 function dovnitr(G: Hra) {
-  const x = VLAK_X + zacatek(0) + 4,
-    z = VLAK_Z + 2;
-  if (!G.floor || !G.lvl.free(x, z)) return;
-  G.me.at(x, z, G.floor.y);
-  G.me.face(x + 1, z + 1);
-  druzinaSem(G as any);
-  G.look2();
-  G.e.snap(G.me.px, 0.6, G.me.pz);
+  postavDo(G, 0);
 }
 /** Kde se u vlaku stojí: kousek od jeho lokomotivy. */
 function uVlaku(G: Hra, a: Auto): { p: P2; ry: number } | null {
@@ -165,6 +160,8 @@ export function rozjed(G: Hra, c: Cesta): string {
       const q = cenaUseku(x, y);
       return { k: klicTrati(x, y), co: q.co, min: Math.round((c.oprava!.dni * 1440 * q.km) / vse) };
     });
+  // kde dělá četa, tam vlak počká: materiál je zaplacený a úsek je pak hotový
+  for (const q of c.ceta || []) opr.push({ k: q.k, co: [], min: Math.round(q.dni * 1440) });
   zaplatUseky(U);
   if (c.pal) spalPalivo(c.pal[0], c.pal[1], a);
   // hlasy města zůstanou za vlakem
@@ -274,8 +271,9 @@ export function zabrzdi(G: Hra) {
       opr = spravi(j, q.k);
     j.puv = { ...JSON.parse(JSON.stringify(puv)), kz: q.k };
     // kolik by spálil rovnou sem: vodárna, ke které nedojel, mu nic neušetřila
-    const pal = puv.pal && planCesty(G, q.id, vlakJa()!, od, false).pal;
-    if (pal && pal[0] === puv.pal![0]) j.pal = [pal[0], Math.min(pal[1], puv.pal![1])];
+    // v tendru je teď jen to, co zbylo po zaplacení celé cesty: počítá se, kolik by bylo potřeba, ne kolik tam leží
+    const c = puv.pal && planCesty(G, q.id, vlakJa()!, od, false);
+    if (c?.pal && c.pal[0] === puv.pal![0]) j.pal = [c.pal[0], Math.min(c.sucho?.n ?? c.pal[1], puv.pal![1])];
     if (j.opr) j.opr = opr;
     j.pres = [...j.pres.slice(0, i), q.id];
     j.kam = q.id;
@@ -435,6 +433,9 @@ export function dojel(G: Hra, a: Auto, j: JizdaV) {
   vUkolech.mesto(G, j.kam);
   mesto = '';
   uklidFrezou(G, a, j, 1);
+  // kdo to tak chce, tomu se doma náklad sám vyloží
+  const vyl = S.vylV ? vyloz(a) : 0;
+  if (vyl) G.ui.toast(`Vyloženo do skladu ${vyl}×`, 'sklad', 1);
   audio.sfx('steam', { vol: 0.4 });
   G.ui.banner(misto(j.kam)!.cs, jeZast(j.kam) ? 'Vlak stojí na trati. Venku je ticho' : 'Vlak stojí ve stanici');
   G.ui.hud();

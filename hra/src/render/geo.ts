@@ -118,6 +118,47 @@ export class GB {
     this.col.push(r, g, b);
     this.emi.push(e);
   }
+  /** Co se za jízdy točí: od kterého vrcholu po který, střed kola (nebo klika od něj), poloměr a druh. Otáčí to až materiál s `kola`. */
+  kola: { a: number; b: number; s: number; y: number; R: number; d: number; z?: [number, number] }[] = [];
+  /** Jede se podél X, nebo je model natočený podél Z? */
+  private podelZ() {
+    return Math.abs(this.M.elements[2]) > Math.abs(this.M.elements[0]);
+  }
+  /** Všechno nakreslené v `f` se točí s kolem o poloměru R, které má střed v počátku. */
+  kolo(R: number, f: () => void) {
+    const a = this.emi.length,
+      m = this.M.elements,
+      z = this.podelZ(),
+      k = { a, b: a, s: m[z ? 14 : 12], y: m[13], R: z ? -R : R, d: 1 };
+    f();
+    k.b = this.emi.length;
+    this.kola.push(k);
+    return this;
+  }
+  /** Ojnice jede s klikou (x, y od středu kola). Mezi x0 a x1 přechází v táhlo, které už chodí jen sem a tam. */
+  ojnice(R: number, x: number, y: number, f: () => void, x0?: number, x1?: number) {
+    const a = this.emi.length,
+      m = this.M.elements,
+      z = this.podelZ(),
+      p = (q: number) => (z ? m[2] * q + m[14] : m[0] * q + m[12]);
+    f();
+    this.kola.push({
+      a,
+      b: this.emi.length,
+      s: z ? m[2] * x + m[6] * y : m[0] * x + m[4] * y,
+      y: m[1] * x + m[5] * y,
+      R: z ? -R : R,
+      d: 2,
+      z: x0 === undefined ? undefined : [p(x0), p(x1 ?? x0)]
+    });
+    return this;
+  }
+  /** Páka drezíny: kývá se kolem počátku. */
+  paka(f: () => void) {
+    this.kolo(1, f);
+    this.kola[this.kola.length - 1].d = 4;
+    return this;
+  }
   /** Čtyřúhelník a-b-c-d proti směru hodin při pohledu zvenku. shade = 4 násobky jasu ve vrcholech. */
   quad(a: V3, b: V3, c: V3, d: V3, col: Col, o: GO = {}, shade: [number, number, number, number] = [1, 1, 1, 1]) {
     nm.getNormalMatrix(this.M);
@@ -354,7 +395,7 @@ export class GB {
   odlij(): Odlitek {
     return { p: Float32Array.from(this.pos), n: Float32Array.from(this.nor), c: Float32Array.from(this.col), e: Float32Array.from(this.emi) };
   }
-  build(): THREE.BufferGeometry {
+  build(kola = false): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(),
       K = this.kusy,
       n = this.emi.length + K.reduce((a, k) => a + k.e.length, 0),
@@ -372,6 +413,16 @@ export class GB {
     g.setAttribute('normal', pole(this.nor, 'n', 3));
     g.setAttribute('color', pole(this.col, 'c', 3));
     g.setAttribute('emi', pole(this.emi, 'e', 1));
+    if (kola) {
+      const A = new Float32Array(n * 4);
+      for (const k of this.kola)
+        for (let i = k.a; i < k.b; i++) {
+          const v = this.pos[i * 3 + (k.R < 0 ? 2 : 0)],
+            t = !k.z ? 0 : k.z[0] === k.z[1] ? 1 : Math.min(1, Math.max(0, (v - k.z[0]) / (k.z[1] - k.z[0])));
+          A.set([k.s, k.y, k.R, k.d + t], i * 4);
+        }
+      g.setAttribute('kol', new THREE.BufferAttribute(A, 4));
+    }
     g.boundingSphere = obal(g.attributes.position.array as Float32Array);
     return g;
   }

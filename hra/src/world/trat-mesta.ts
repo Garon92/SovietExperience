@@ -11,7 +11,8 @@ const PI = Math.PI,
   HL = 7.1,
   N0 = 9.2,
   N1 = 12.4,
-  SIR = 13;
+  SIR = 13,
+  /** jak dlouhá smí být odstavná kolej: lokomotiva a deset vagonů */ DLOUHA = 150;
 export interface TratO {
   /** jen koleje: žádná čekárna ani nástupiště */ holo?: boolean;
   /** všechno svítí */ sviti?: boolean;
@@ -39,9 +40,11 @@ export function trat(m: Stavitel, T: Pruh, S: Ulice[], start: [number, number], 
     // výhybka míří k tomu konci, kudy se vyjíždí do polí
     ven: [boolean, boolean] = [T.a0 <= 0, T.a1 >= konec],
     lo = Math.min(58, len - 17),
-    ao: [number, number] = ven[1] ? [g[1] - 15 - lo, g[1] - 15] : [g[0] + 15, g[0] + 15 + lo],
+    // odstavná kolej pokračuje přes přejezdy podél celého města: vejde se na ni vlak i s vagony
+    dl = Math.max(lo, Math.min(DLOUHA, ven[1] ? g[1] - 15 - T.a0 - 6 : T.a1 - 6 - g[0] - 15)),
+    ao: [number, number] = ven[1] ? [g[1] - 15 - dl, g[1] - 15] : [g[0] + 15, g[0] + 15 + dl],
     ln = Math.min(40, len - 14),
-    stred = (ao[0] + ao[1]) / 2,
+    stred = ven[1] ? g[1] - 15 - lo / 2 : g[0] + 15 + lo / 2,
     a0 = Math.max(g[0] + 1, Math.min(g[1] - ln - 8, stred - ln / 2 - 2)),
     t: Trat = {
       svisle: sv,
@@ -50,6 +53,7 @@ export function trat(m: Stavitel, T: Pruh, S: Ulice[], start: [number, number], 
       nast: [s + N0, s + N1],
       a: [T.a0, T.a1],
       ao,
+      str: stred,
       an: [a0, a0 + ln],
       pr,
       ven,
@@ -171,7 +175,7 @@ export function trat3d(E: Estate, g: GB) {
     kv(q + 1, 0, t.nast[0] - 0.1, 1.97, 0.26 + r.f(-0.02, 0.02), 0.42, r.pick(['#8d887c', '#98928a', '#7f7b72']), { j: 0.1 });
   for (let q = a0 + 0.2; q < a1 - 1; q += 1.4) if (!r.ch(0.18)) kv(q + 0.4, 0.262, t.nast[0] - 0.12, 0.84, 0.012, 0.2, '#d8d2c2', { j: 0.05 });
   // hromádka pražců a kolejnic pro toho, kdo chce trať spravit
-  const h = P((t.ao[0] + t.ao[1]) / 2 - 6, 0, t.od - 2.2);
+  const h = P(t.str - 6, 0, t.od - 2.2);
   g.at(h[0], 0, h[2], g => {
     if (sv) g.ry(PI / 2);
     for (let y = 0; y < 3; y++) for (let i = 0; i < 4 - y; i++) g.at(r.f(-0.08, 0.08), y * 0.2, (i - (3 - y) / 2) * 0.3, g => g.box(2.4, 0.18, 0.26, r.pick(['#4a3a2a', '#5a4833', '#3e3126']), { j: 0.16 }), r.f(-0.04, 0.04)); // prettier-ignore

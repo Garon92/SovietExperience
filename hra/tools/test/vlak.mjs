@@ -1,5 +1,6 @@
 // Vlak jako domov: koupit vagony, nastoupit, jet, uložit a načíst za jízdy, vyspat se, uvařit, ubránit se a vystoupit.
-// node tools/build.mjs --robot && node tools/test/vlak.mjs [cesta|doma|noc|trat]
+// Po každé přestavbě musí krajina i koleje za okny dál ubíhat, z kteréhokoliv vagonu se dá rovnou vystoupit a parta jde řídit na dálku.
+// node tools/build.mjs --robot && node tools/test/vlak.mjs [cesta|doma|noc|trat|lide|nadrazi]
 import { open } from '../drive.mjs';
 import path from 'node:path';
 const K = path.join(import.meta.dirname, '../..'),
@@ -37,7 +38,55 @@ function vStrance(co) {
       b.click();
     },
     vlak = () => se.S.auta.find(a => a.id === 'vt'),
+    // vagon se napřed ukáže v soupravě na zkoušku a teprve druhým tlačítkem se koupí
+    kup = v => {
+      if (!document.querySelector('.vgn [data-nab=vag].on')) klik('.vgn [data-nab=vag]');
+      klik(`.vgn [data-zk="vag:${v}"]`);
+      klik('.vgn [data-pripoj]');
+    },
+    /** Namontuje první díl, na který se dá dosáhnout. */
+    namontuj = () => {
+      for (let i = 0; i < document.querySelectorAll('.vgn [data-ms]').length; i++) {
+        document.querySelectorAll('.vgn [data-ms]')[i].click();
+        const b = document.querySelector('.vgn [data-mon]:not([disabled])');
+        if (b) return (b.click(), true);
+      }
+      return false;
+    },
+    /** Ubíhají za okny koleje? Kus krajiny pod vlakem musí být ve scéně a za chvíli jinde. */
+    ubiha = async kdy => {
+      const kde = () => {
+          const V = se.T.vlakVen(),
+            x = V && V.root.parent === G.e.scene ? [...V.L.entries()].sort((a, b) => a[0] - b[0]) : [];
+          return x.map(([k, d]) => [k, (d.g || d.root || d).position.x]);
+        },
+        a = kde(),
+        s = se.T.vlakVen()?.s;
+      await cekej(500);
+      const b = new Map(kde()),
+        posun = a.filter(([k]) => b.has(k)).map(([k, x]) => Math.abs(b.get(k) - x));
+      ok(
+        a.length > 3 && posun.length && Math.min(...posun) > 0.5,
+        `${kdy}: koleje za okny stojí (${a.length} kusů, posun ${posun.map(q => q.toFixed(1)).slice(0, 4)}, ujeto ${(se.T.vlakVen()?.s - s).toFixed(1)})`
+      );
+    },
     volno = () => G.mode === 'volno' && !G.lock && !G.ui.cur,
+    /** Pustí jízdu až na konec. Když někdo z party cestou něco chce, vybere poslední možnost a jede dál. */
+    dojed = async kam => {
+      klik('#vjz [data-co=dojed]');
+      await az(
+        () => {
+          if (volno() && !se.S.vlak.j) return true;
+          if (G.ui.cur === 'event')
+            (document.querySelector('.op [data-e]') || [...document.querySelectorAll('.op [data-v]:not([data-off])')].pop())?.click();
+          // po přerušené jízdě se doveze zbytek; za okny se mezitím dál jede
+          else if (volno()) document.querySelector('#vjz [data-co=dojed]')?.click();
+          return false;
+        },
+        45000,
+        'nedojel ' + kam
+      );
+    },
     nastup = async () => {
       se.T.vagony(G.ui, vlak());
       klik('.vgn [data-nast]');
@@ -74,8 +123,12 @@ function vStrance(co) {
       sklad = S.store,
       kusu = () => vlak().nak.reduce((a, s) => a + (s.n || 1), 0);
     se.T.vagony(G.ui, vlak());
-    for (const v of ['sluzba', 'spaci', 'jidelni']) klik(`[data-pr=${v}]`);
-    ok(S.rub === 60000 - 1100 - 3200 - 3800, 'cena vagonů nesedí');
+    klik('.vgn [data-zk="vag:sluzba"]');
+    ok(!vlak().vag?.length && S.rub === 60000, 'náhled vagonu se rovnou koupil');
+    klik('.vgn [data-nic]');
+    ok(!document.querySelector('.vgn [data-pripoj]') && S.rub === 60000, 'zavřený náhled zůstal');
+    for (const v of ['sluzba', 'spaci', 'jidelni']) kup(v);
+    ok(vlak().vag.join() === 'sluzba,spaci,jidelni' && S.rub === 60000 - 1100 - 3200 - 3800, 'cena vagonů nesedí: ' + S.rub);
     G.ui.close();
     await nastup();
     ok(S.city === doma + '~vlak' && S.store === vlak().nak, 'uvnitř není sklad vlaku');
@@ -99,8 +152,7 @@ function vStrance(co) {
       ok(JSON.stringify(se.S.vlak.j) === j, 'po načtení jede jinam');
       ok(se.S.store === vlak().nak && Math.abs(kusu() - n) <= 1, 'po načtení nesedí náklad');
       await az(() => se.T.vlakVen().v > 5, 9000, 'po načtení nejede');
-      klik('#vjz [data-co=dojed]');
-      await az(() => volno() && !se.S.vlak.j, 45000, 'nedojel');
+      await dojed('do cíle');
       ok(se.S.city === cil + '~vlak' && vlak().kde === cil, 'dojel jinam');
       await az(() => document.querySelector('#vjz [data-co=ven]'), 3000, 'lišta u nástupiště');
       klik('#vjz [data-co=ven]');
@@ -119,9 +171,11 @@ function vStrance(co) {
         vagonu = () => vlak().vag.length;
       G.ui.cmd('base');
       ok(document.querySelector('.vgn'), 'klávesa H neukáže vagony');
-      klik('[data-pr=nakladni]');
-      klik('[data-pr=radio]');
+      kup('nakladni');
+      kup('radio');
       ok(vagonu() === 5, 'vagon se ve vlaku nepřipojil');
+      // pátý vagon má podlahu, po které se dá jít
+      ok(F().lvl.in(10 + 14 * 4 + 5, 11), 'přikoupený vagon ve vlaku nestojí');
       const veci = F().puts.length;
       klik('[data-od="1"]');
       klik('[data-ven]');
@@ -131,18 +185,17 @@ function vStrance(co) {
       ok(F().puts.length < veci, 'věci z prodaného vagonu zůstaly');
       const mimo = F().puts.filter(p => !F().lvl.in(Math.floor(p.x), Math.floor(p.z)));
       ok(!mimo.length, 'věci mimo vlak: ' + mimo.map(p => p.k));
-      klik('[data-pr=spaci]');
+      kup('spaci');
       // přesun, přípřež a nátěr celého vlaku
       const rada = vlak().vag.join();
       klik('[data-od="1"]');
       klik('[data-po="1"]');
       ok(vlak().vag.join() !== rada && vagonu() === 5, 'vagon se neposunul');
       klik('[data-nab=lok]');
-      klik('[data-kup=motorova]');
-      ok(
-        vlak().lok?.length === 1,
-        'lokomotiva se nepřipojila: ' + (document.querySelector('[data-kup=motorova]')?.textContent || 'není v seznamu') + ' ' + S.rub
-      );
+      klik('[data-zk="lok:motorova"]');
+      ok(!vlak().lok?.length, 'náhled lokomotivy se rovnou koupil');
+      klik('[data-pripoj]');
+      ok(vlak().lok?.length === 1, 'lokomotiva se nepřipojila, zbylo ' + S.rub);
       klik('[data-zal=nater]');
       klik('[data-nat=tajga]');
       klik('[data-natri]');
@@ -171,6 +224,129 @@ function vStrance(co) {
       G.exit();
       await az(() => S.city === doma && !G.lock, 9000, 'nevystoupil');
       ok(S.store === sklad, 'doma není původní sklad');
+    }
+    if (co === 'okoli') {
+      // co se uvnitř koupí, to se hned přestaví, a krajina kolem musí ubíhat dál
+      const F = () => G.floor;
+      for (const [i, n] of [['soucastky', 20], ['ocel', 30], ['srot', 30]]) vlak().nak.push({ i, n }); // prettier-ignore
+      G.ui.cmd('base');
+      kup('nakladni');
+      klik('[data-nab=lok]');
+      klik('[data-zk="lok:motorova"]');
+      klik('[data-pripoj]');
+      klik('[data-zal=vybava]');
+      const pred = vlak().up.length;
+      namontuj();
+      ok(vlak().up.length > pred, 'díl se nenamontoval');
+      klik('[data-zal=nater]');
+      klik('[data-nat=tajga]');
+      klik('[data-natri]');
+      G.ui.close();
+      await az(volno, 5000, 'okno vlaku');
+      const cil = await vyraz();
+      S.vlak.j.ud = [];
+      await az(() => se.T.vlakVen()?.v > 5, 12000, 'nerozjel se');
+      await ubiha('po přestavbě ve stanici');
+      // do kteréhokoliv vagonu se dá skočit rovnou z lišty
+      for (const i of [3, 0]) {
+        klik(`#vjz [data-v="${i}"]`);
+        await az(() => !G.lock && Math.floor((G.me.x - 10) / 14) === i, 3000, `do vagonu ${i} se nedá skočit`);
+        await ubiha('ve vagonu ' + i);
+      }
+      // výměna, která se dá udělat za jízdy, nesmí okolí zastavit
+      G.ui.cmd('base');
+      klik('[data-zal=vybava]');
+      namontuj();
+      G.ui.close();
+      await az(() => se.T.vlakVen()?.v > 5, 9000, 'po výměně za jízdy se nerozjel');
+      await ubiha('po výměně za jízdy');
+      // uložené místo v přechodu mezi vozy, kde teď stojí stěna: hráč se probudí vedle, ne ve zdi
+      G.save();
+      S.kde = { ...S.kde, x: 10 + 12, z: 10 };
+      const kde = JSON.parse(JSON.stringify(S.kde));
+      se.T.znovu(kde);
+      await az(() => volno() && se.T.vlakVen(), 9000, 'po načtení není ve vlaku');
+      ok(F().lvl.free(G.me.x, G.me.z), 'po načtení stojí ve zdi');
+      await az(() => se.T.vlakVen()?.v > 5, 9000, 'po načtení nejede');
+      await ubiha('po načtení');
+      await dojed('do cíle');
+      // z posledního vagonu se vystoupí hned, bez chůze celým vlakem
+      klik('#vjz [data-v="3"]');
+      await az(() => volno() && G.me.x > 50, 3000, 'poslední vagon');
+      klik('#vjz [data-co=ven]');
+      await az(() => se.S.city === cil && !G.lock, 6000, 'z posledního vagonu se nedá rovnou vystoupit');
+    }
+    if (co === 'lide') {
+      // kdo jede se mnou, kdo je doma a jak se to dá změnit na dálku
+      const doma2 = () => S.cities[doma].crew;
+      S.parta.length = 1;
+      for (let i = 0; i < 2; i++) doma2().push(G.novyCrew(null));
+      klik('#vjz [data-co=posadka]');
+      ok(document.querySelectorAll('.vgn .psk[data-id], .vgn [data-domu]').length === 1, 'v posádce není vidět, kdo jede');
+      const kdo = S.parta[0].id,
+        n = S.parta.length,
+        d = doma2().length;
+      klik(`[data-domu="${kdo}"]`);
+      ok(S.parta.length === n, 'poslal domů bez ptaní');
+      klik(`[data-domu="${kdo}"]`);
+      ok(S.parta.length === n - 1 && doma2().some(q => q.id === kdo), `na dálku domů: v partě ${S.parta.length}, doma ${doma2().length} z ${d + 1}`);
+      klik(`[data-vzit="${kdo}"]`);
+      ok(S.parta.some(q => q.id === kdo) && !doma2().some(q => q.id === kdo), 'z domova si ho nevzal');
+      klik(`[data-mluv="${kdo}"]`);
+      ok(!document.querySelector('.vgn') && G.ui.cur, 'okno rozhovoru se neotevřelo');
+      klik('#wn .zpt');
+      ok(document.querySelector('.vgn [data-domu]'), 'z rozhovoru se nevrátil do posádky');
+      G.ui.close();
+      await az(volno, 4000, 'okna se nezavřela');
+      // za jízdy a daleko od domova se dá poslat domů taky, přibrat z domova ne
+      await vyraz();
+      S.vlak.j.ud = [];
+      await az(() => se.T.vlakVen()?.v > 5, 12000, 'nerozjel se');
+      klik('#vjz [data-co=posadka]');
+      klik(`[data-domu="${kdo}"]`);
+      klik(`[data-domu="${kdo}"]`);
+      ok(!S.parta.some(q => q.id === kdo) && doma2().some(q => q.id === kdo), 'za jízdy ho domů neposlal');
+      ok(document.querySelector(`[data-vzit="${kdo}"]`)?.disabled !== false, 'za jízdy se dá přibrat někdo z domova');
+      G.ui.close();
+      await ubiha('po změně party');
+    }
+    if (co === 'nadrazi') {
+      // jedno místo na všechno kolem kolejí; nic neodjede, dokud se na mapě nepotvrdí cíl
+      G.exit();
+      await az(() => S.city === doma && !G.lock, 9000, 'nevystoupil');
+      const t = S.t,
+        kde = () => [S.city, vlak().kde, S.vlak?.j ? 'jede' : 'stojí', S.t - t > 3 ? 'čas běží' : ''].join(),
+        klid = kde();
+      G.ui.nadrazi();
+      ok(document.querySelector('.nadr'), 'okno nádraží');
+      for (const s of ['[data-moje]', '[data-stroj=drezina]', '[data-stroj=parni]', '[data-odj]', '[data-smer]', '[data-moje=vt]']) {
+        const b = document.querySelector('.nadr ' + s);
+        b?.click();
+        ok(document.querySelector('.nadr') && kde() === klid, `klik na ${s} něco rozjel: ${kde()}`);
+      }
+      for (const o of ['vagony', 'naklad', 'vybava', 'nater']) {
+        klik(`.nadr [data-okno=${o}]`);
+        ok(document.querySelector('.vgn') && kde() === klid, `${o} z nádraží: ${kde()}`);
+        klik('#wn .zpt');
+        ok(document.querySelector('.nadr'), `z okna ${o} se nevrátil na nádraží`);
+      }
+      klik('.nadr [data-jet]');
+      await az(() => G.ui.cur === 'map' && !document.querySelector('.nadr'), 4000, 'mapa z nádraží');
+      ok(kde() === klid, 'Vyrazit rovnou odjelo: ' + kde());
+      G.ui.close();
+      // druhý stroj se koupí na zkoušku a zůstane stát u nádraží
+      const rub = S.rub;
+      G.ui.nadrazi(false, 'drezina');
+      const b = document.querySelector('.nadr [data-koup]:not([disabled])');
+      if (b) {
+        b.click();
+        const n = S.auta.at(-1);
+        ok(
+          n.t === 'drezina' && !n.vrak && n.kde === doma && S.rub < rub && kde() === klid,
+          `koupená drezína nestojí u nádraží: ${JSON.stringify([n, S.rub - rub, kde(), klid])}`
+        );
+      }
+      G.ui.close();
     }
     if (co === 'noc') {
       S.t = Math.floor(S.t / 1440) * 1440 + 21 * 60;
@@ -231,8 +407,7 @@ function vStrance(co) {
       klik('#vjz [data-co=stuj]');
       const z = S.vlak.j.kam;
       await foto('brzdi');
-      klik('#vjz [data-co=dojed]');
-      await az(() => volno() && !S.vlak.j, 45000, 'nezastavil');
+      await dojed('k zastávce');
       ok(S.city === z + '~vlak' && vlak().kde === z, 'zastavil jinde');
       ok(vlak().dal?.kam === cil0, 'zapomněl, kam jel');
       ok(S.vst?.id === z, 'stojící vlak nikoho neláká');
@@ -278,13 +453,13 @@ function vStrance(co) {
       ok(S.vlak.j.kam === cil0, 'dál jede jinam');
       ok(!S.vst, 'vlak už jede a pořád na něj někdo čeká');
       await az(() => se.T.vlakVen().v > 5, 9000, 'nerozjel se dál');
-      klik('#vjz [data-co=dojed]');
-      await az(() => volno() && !S.vlak.j, 45000, 'nedojel dál');
+      await dojed('dál');
       ok(S.city === cil0 + '~vlak', 'dojel jinam než měl');
     }
     return JSON.stringify({ chyby, stav: stav() });
   })();
 }
+const CASTI = ['cesta', 'doma', 'noc', 'trat', 'okoli', 'lide', 'nadrazi'];
 const jeden = async co => {
   const p = await open(`file://${path.join(K, '.tmp/robot.html')}?auto=hornik&seed=777&kraj=sever&q=0`, { w: 1200, h: 720 });
   try {
@@ -321,5 +496,5 @@ const jeden = async co => {
     await p.close();
   }
 };
-const r = await Promise.all(['cesta', 'doma', 'noc', 'trat'].filter(c => !JEN.length || JEN.includes(c)).map(jeden));
+const r = await Promise.all(CASTI.filter(c => !JEN.length || JEN.includes(c)).map(jeden));
 if (r.some(Boolean)) process.exit(1);

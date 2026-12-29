@@ -4,7 +4,9 @@ import { kolikJe, odlozeno } from '../game/odlozene';
 import { oken as okenM } from '../game/obyvatele';
 import { nalezeny } from '../game/divy';
 import { coSTmou, ohrozene, slovoT, zhaslo } from '../game/tma';
-import { cetaLidi, chybiNa, jizdniRad, naTrat } from '../game/koleje';
+import { jizdniRad } from '../game/koleje';
+import { posliCety, tratCesty } from './trat';
+import { vagony } from './vlak';
 import { domov, domovMesto } from '../game/svet';
 import { mn } from '../core/rod';
 import { kdeCeka, svezou } from '../game/ukoly';
@@ -26,7 +28,8 @@ import { misto, okoli, jeMale, DRUH, Male, kMestu, obecM, odVlaku } from '../dat
 import { AUT } from '../data/auta';
 import { ZBOZI, ZB } from '../data/zbozi';
 import { DRUHY_P, podzemiM } from '../data/podzemi';
-import { ic, el, im, dni, small } from './kit';
+import { ic, el, im, dni, por, small } from './kit';
+import { lezi } from '../game/parta';
 import { audio } from '../audio/audio';
 import { T } from './rozhovor';
 import * as D from '../game/doprava';
@@ -42,6 +45,7 @@ import { hodiny, slunce } from '../game/nebe';
 import { vyjed } from './cesta';
 import { trasaOkno } from './trasa';
 import { cz } from '../game/obchod';
+import { HORI } from '../game/stanice';
 import { chtejiHtml } from './chteji';
 import { naslouch, poprve, SLOUPEC } from './naslouch';
 import type { Naslouch } from './naslouch';
@@ -59,7 +63,8 @@ export const MAPCSS = `
 .mtr{display:none;position:absolute;left:calc(var(--lev) + 18px);bottom:calc(66px + var(--sb));width:290px;max-height:52vh;overflow:auto;border-radius:4px;padding:10px 12px;color:var(--t2)}.mtr.on{display:block}.mtr h3{display:flex;gap:7px;align-items:center;font-size:16px;margin:0 0 4px}.mtr .ta{display:grid;grid-template-columns:26px 1fr auto;gap:2px 8px;align-items:center;padding:7px 2px;border-top:1px solid var(--l2);cursor:pointer}.mtr .ta svg{font-size:21px;color:var(--t2)}.mtr .ta.on svg{color:var(--zar2)}.mtr .ta b{font:400 14px 'Russo One'}.mtr .ta small{grid-column:2/-1;font:14px 'PT Mono';color:var(--t3)}.mtr .ta u{text-decoration:none;font:15px 'PT Mono'}.mtr .ta u.z{color:var(--zle)}.mtr .ta u.d{color:var(--dobre)}.mtr h3 small{margin-left:auto;font:14px 'PT Mono';color:var(--t3);display:flex;gap:4px;align-items:center}.mtr .ta.on{background:var(--kar2)}.mtr .tad{grid-column:1/-1;display:grid;gap:5px;padding:8px 2px 4px}.mtr .tad small{grid-column:auto;line-height:1.25}.mtr .tad p{display:flex;justify-content:space-between;margin:0;font:13px 'PT Mono';color:var(--t3)}.mtr .tap{height:4px;border-radius:2px;background:var(--p4);margin:9px 12px 5px;position:relative}.mtr .tap i{position:absolute;top:-9px;margin-left:-11px;width:22px;height:22px;border-radius:50%;background:var(--zar2);display:grid;place-items:center}.mtr .tap svg{font-size:13px!important;color:var(--ink)!important}.mtr .tad div:last-child{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:3px}.mtr .tad .bt{min-height:34px;padding:3px 6px;font-size:13px}
 .slo.zvladnes{color:var(--dobre)}.slo.tesne{color:var(--zar)}.slo.jestene{color:var(--zle)}.cesp{position:absolute;right:16px;bottom:calc(16px + var(--sb));width:372px;max-height:calc(var(--vh)*100 - 90px);overflow:auto;padding:14px 16px;border-radius:4px;pointer-events:auto;animation:cespin .22s ease-out}@keyframes cespin{from{opacity:0;transform:translateY(10px)}}.cesp h3{font-size:22px;display:flex;align-items:center;gap:9px;margin:0;padding-right:30px}.cesp .zv{position:absolute;right:8px;top:8px;width:30px;height:30px;font-size:15px}.cesp .pod{font:15px 'PT Mono';color:var(--t2);margin:2px 0 9px;display:flex;gap:4px 12px;flex-wrap:wrap}.cesp .pod span{display:inline-flex;gap:5px;align-items:center}
 .cesp .cim{display:flex;gap:5px;padding-bottom:3px;margin-bottom:8px;flex-wrap:wrap}.cesp .cim button{flex:0 0 auto;min-width:74px;height:62px;border-radius:3px;background:var(--p3);color:var(--t2);font:400 13px 'Russo One';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 7px;box-shadow:inset 0 0 0 1px var(--l3)}.cesp .cim button svg{font-size:23px}.cesp .cim button small{font:13px 'PT Mono';color:var(--t3)}.cesp .cim button.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.cesp .cim button.on small{color:var(--t2)}.cesp .cim button.ne{opacity:.5}
-.cesp .uk{display:grid;grid-template-columns:minmax(max-content,1fr) 1fr;gap:5px 14px;margin:4px 0 9px}.cesp .uk div{display:flex;gap:7px;align-items:center;font:16px 'PT Mono';letter-spacing:-.03em;white-space:nowrap;color:var(--t1);border-bottom:1px solid var(--l2);padding:4px 0;cursor:help}.cesp .uk svg{font-size:20px;color:var(--t2);flex:none}.cesp .uk .z{color:var(--zle)}.cesp .uk .z svg{color:var(--zle)}.cesp .uk b{font:inherit;margin-left:auto}
+.cesp .skt{display:flex;gap:8px;align-items:center;margin:0 0 9px}.cesp .skt button{display:flex;align-items:center;gap:4px;min-height:36px;padding:3px 10px 3px 5px;border-radius:3px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);font:16px 'PT Sans Narrow'}.cesp .skt button span{margin-left:5px;white-space:nowrap}.cesp .skt .por{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1px #000,0 0 0 1px var(--l3)}.cesp .skt [data-kdo]>.i{margin-left:5px;color:var(--t3)}.cesp .skt .tb{margin-left:auto}.cesp .skt .tb.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.cesp .neb .tb{margin-left:auto;flex:none}
+.cesp .uk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 14px;margin:4px 0 9px}.cesp .uk div{display:flex;gap:7px;align-items:center;font:16px 'PT Mono';letter-spacing:-.03em;white-space:nowrap;color:var(--t1);border-bottom:1px solid var(--l2);padding:4px 0;cursor:help}.cesp .uk svg{font-size:20px;color:var(--t2);flex:none}.cesp .uk .z{color:var(--zle)}.cesp .uk .z svg{color:var(--zle)}.cesp .uk span{overflow:hidden;text-overflow:ellipsis}.cesp .uk b{font:inherit;margin-left:auto;flex:none}
 .mdv{display:flex;gap:7px;align-items:center;color:var(--zar2);font:16px 'PT Sans Narrow';margin:0 0 5px}.mdv svg{font-size:18px;color:var(--zar)}.cesp .mdv{font-size:17px;margin:-3px 0 9px}.cesp .mtm{display:flex;align-items:center;gap:9px;width:100%;margin:0 0 9px;text-align:left;color:var(--zle);box-shadow:inset 3px 0 0 var(--zle),inset 0 0 0 1px var(--l2)}.cesp .mtm.d{color:var(--zar2);box-shadow:inset 3px 0 0 var(--zar),inset 0 0 0 1px var(--l2)}.cesp .mtm span{white-space:nowrap}.cesp .mtm small{margin-left:auto;color:var(--t2);font:15px 'PT Mono'}
 .cesp .dok{width:100%;margin:0 0 8px;color:var(--t1)}
 .cesp .zb{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 9px}.cesp .zb span{display:inline-flex;align-items:center;gap:4px;padding:2px 7px 2px 3px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l2);border-radius:3px;font:15px 'PT Mono';color:var(--t1);cursor:help}.cesp .zb .im{width:26px;height:26px}.cesp .zb .d{color:var(--dobre)}.cesp .zb .z{color:var(--zle)}.cesp .bts{display:flex;gap:8px}.cesp .bts .bt{flex:1}
@@ -133,11 +138,12 @@ function zastRadek(z: Zast): string {
     .map(([i, n]) => `<span>${im(i)}${n}</span>`)
     .join('')}<b>${Z.darZ(z)}</b></div>`;
 }
-export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLElement, cil?: string, rd?: { prvni: boolean }): MapaS {
+export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLElement, cil?: string, rd?: { prvni: boolean }, vuz0?: string): MapaS {
   const G = ui.G;
   let zbo: string | null = null,
-    auto: O.Auto | null = O.autaTu().find(a => AUT[a.t].kudy === 'silnice') || null,
-    /** hráč si vůz vybral sám; dokud ne, mapa počítá s tím, co dojede */ vybral = false,
+    /** přišel sem rovnou od svého vlaku nebo auta */ sVozem = O.autaTu().find(a => a.id === vuz0),
+    auto: O.Auto | null = sVozem || O.autaTu().find(a => AUT[a.t].kudy === 'silnice') || null,
+    /** hráč si vůz vybral sám; dokud ne, mapa počítá s tím, co dojede */ vybral = !!sVozem,
     sel: string | null = null,
     /** rozbité koleje se spravují cestou, dokud to hráč nevypne */ opravit = true,
     card: HTMLElement | null = null,
@@ -353,7 +359,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       new Set([
         ...cenovky(k).map(c => c.m),
         ...cile(),
-        ...D.vrakyJinde().map(a => a.kde),
+        ...D.vrakyVim().map(a => a.kde),
         ...zijeProblem().map(q => q.m),
         ...S.moc.st.map(q => q.m),
         ...(S.ukoly || []).filter(u => u.hl).map(u => u.mesto),
@@ -460,7 +466,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ['dobrá výbava', vybavaTam(id).cs, vybavaTam(id).k],
         ['cesta', jak(c.den)],
         ...(stojiTu(id) ? [['stojí tu', stojiTu(id), 1] as [string, string, number]] : []),
-        ...D.vrakyJinde(id).map(a => ['vrak', AUT[a.t].cs] as [string, string]),
+        ...D.vrakyVim(id).map(a => ['na opravu', AUT[a.t].cs] as [string, string]),
         ...(S.ukoly || [])
           .filter(u => u.hl && u.mesto === id)
           .map(u => ['slib', u.cs[0].toLowerCase() + u.cs.slice(1), 1] as [string, string, number]),
@@ -472,7 +478,15 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ...(le.length ? [['levno', veci(le)]] : []),
         ...(L ? [[ZB[zbo!].cs.toLowerCase(), `${cz(L.c)} ₽${L.stari ? ', ' + dni(L.stari) + ' stará zpráva' : ''}`]] : [])
       ],
-      d: sviti(id) ? 'Svítí.' : S.cities[id] ? 'Byl jsi tu.' : S.depa?.includes(id) ? 'V depu prý stojí stará pára.' : ''
+      d: sviti(id)
+        ? 'Svítí.'
+        : S.cities[id]
+          ? 'Byl jsi tu.'
+          : S.depa?.includes(id)
+            ? 'V depu prý stojí stará pára.'
+            : D.vrakyVim(id).length
+              ? 'Prý tam stojí odstavený diesel.'
+              : ''
     };
   };
   ui.wm = wm;
@@ -694,36 +708,11 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ])}>${im(q.z.i)}${q.k > 1 ? '×' : '÷'}${(q.k > 1 ? q.k : 1 / q.k).toFixed(1).replace('.', ',')}</span>`
     ).join('')}</div>`;
   };
-  /** Řádek o kolejích: co se cestou spraví a kdo pomůže, nebo co k opravě chybí. */
-  const oKolejich = (c: D.Cesta, id: string): string => {
-    if (!c.chybi) return '';
-    const [a, b] = D.klicTrati(...c.chybi).split('|') as [string, string],
-      // na čem po cestě už dělá četa, to má zaplacené a doma se to nespravuje znovu
-      P = c.pres ? D.rozbiteNa(c.pres).flatMap(q => D.naPraci(...q) || []) : [],
-      cety = P.length
-        ? `<div class="kol"><b>${ic('kolej')}${P.length > 1 ? mn(P.length, 'úsek', 'úseky', 'úseků') : Z.usekCs(P[0].k)}</b><span>četa hotová za ${dni(Math.max(...P.map(p => p.do)) - dayN())}</span></div>`
-        : '',
-      vec = (i: string, n: number, m: number) =>
-        `<span class="${m < n ? 'z' : ''}" ${T(it(i).cs, i === 'ocel' ? 'Na opravu kolejí. Jedna kolejnice vydá za pět.' : 'Na opravu kolejí.', [
-          ['třeba', n],
-          ['máš', m]
-        ])}>${im(i)}${m < n ? m + '/' + n : n + '×'}</span>`,
-      kde = (n: number) => `<b>${ic('kolej')}${n > 1 ? mn(n, 'úsek', 'úseky', 'úseků') : `${misto(a)!.cs} – ${misto(b)!.cs}`}</b>`;
-    if (D.naPraci(...c.chybi)) return cety;
-    // na co je materiál, to se spraví rovnou cestou; kdo spěchá, vypne to
-    const o = c.oprava || (opravit ? undefined : D.planCesty(G, id, c.auto || null).oprava);
-    if (o)
-      return `${cety}<div class="kol">${kde(o.U.length)}${o.co.map(([i, n]) => vec(i, n, naTrat(i))).join('')}${o.pom
-        .map(p => `<span class="pm" ${T(p.cs, p.t)}>${ic(p.ic)}</span>`)
-        .join('')}<button class="tb ${opravit ? 'on' : ''}" data-opr ${T(
-        'Spravit cestou',
-        o.vse ? 'Pojede se pomaleji, ale trať zůstane.' : 'Na celou cestu materiál nestačí, spraví se aspoň kus.',
-        [['přidá', '+' + (Math.round(o.dni * 10) / 10).toFixed(1).replace('.', ',') + ' dne']]
-      )}>${ic('wrench')}Spravit</button></div>`;
-    return `${cety}<div class="kol">${kde(1)}${D.cenaUseku(a, b)
-      .co.map(([i, n]) => vec(i, n, naTrat(i)))
-      .join('')}</div>`;
-  };
+  /** Trať před vlakem: co se spraví cestou, i když to má hráč zrovna vypnuté, a co by stály čety. */
+  const oKolejich = (c: D.Cesta, id: string): string =>
+    c.auto && AUT[c.auto.t].kudy === 'koleje' && c.pres
+      ? tratCesty(c, c.oprava || (opravit ? undefined : D.planCesty(G, id, c.auto, zde, true).oprava), opravit)
+      : '';
   const pick = (id: string, znova = true) => {
     card?.remove();
     card = null;
@@ -740,8 +729,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       N = new Map<D.Cesta, ReturnType<typeof D.nalozit>>(),
       P = V.map(a => {
         const p = D.planCesty(G, id, a, zde, opravit);
-        if (!uvnitr(p) || p.ne || (p.pal && p.pal[2] < p.pal[1])) return p;
-        // jede se uvnitř: co leží jen na nádraží, se musí napřed naložit, a cestou se jí jen to, co se vešlo
+        if (!(uvnitr(p) || (naVlaku() && O.skladMesta())) || p.ne || (p.pal && p.pal[2] < p.pal[1])) return p;
+        // jede se uvnitř: co leží jen na nádraží nebo doma, se musí napřed naložit, a cestou se jí jen to, co se vešlo
         const nal = D.nalozit(a!, p),
           q = { ...p, mam: D.porciVeVlaku(a!, nal.L) };
         N.set(q, nal);
@@ -756,7 +745,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       odl = odlozeno(S.cities[id]).flatMap(q => q.L),
       tm = oTme(id),
       proc = procSem(id),
-      dok = malo ? D.dokupit(G, c) : null,
+      dok = malo || c.sucho ? D.dokupit(G, c) : null,
       kusu = (n: number) => String(n).replace('.', ','),
       smrt = dop.hp >= S.hp,
       zak = O.mojeZak().filter(z => z.kam === id),
@@ -767,8 +756,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       // četu jde poslat jen odtud, kde je koho poslat
       hlas = hl().L.find(q => q.st && !kruh(q) && cilH(q) === id),
       ch = hlas ? chteji(hlas, c.auto || null) : [],
-      vrk = D.vrakyJinde(id).map(a => ({ a, L: coMam(D.cenaVraku(a), c.auto || null) })),
-      ceta = c.chybi && !D.naPraci(...c.chybi) && cetaLidi(...c.chybi) ? D.cenaUseku(...c.chybi) : null;
+      vrk = D.vrakyVim(id).map(a => ({ a, L: coMam(D.cenaVraku(a), c.auto || null) }));
     card = el(
       `<div class="cesp pl"><button class="ib zv" ${T('Zavřít', '', [], 'Esc')}>${ic('x')}</button><h3>${ic(jeMale(id) ? DRUH[(m as Male).typ].ic : KRAJ[m.kraj].ic)}${m.cs}</h3>
       <div class="pod"><span>${jeMale(id) ? m.ru : KRAJ[m.kraj].cs}</span><span ${T(st[0], st[2])}>${ic(st[1])}${st[0]}</span>${id === domov() ? `<span class="slo zvladnes" ${T('Doma', 'Tady bydlíš.')}>${ic('home')}doma</span>` : `<span class="slo ${slovoTam(id)}" ${T('Síla místa', SLOVA[slovoTam(id)].t, [['dobrá výbava', vybavaTam(id).cs, vybavaTam(id).k]])}>${SLOVA[slovoTam(id)].cs}</span>`}${sviti(id) ? `<span>${ic('bulb')}svítí</span>` : ''}${odl.length ? `<span ${T('Odložené věci', kolikJe(odl) + '. Kde leží, je na plánu města.')}>${ic('crate')}odložené věci</span>` : ''}</div>${dv ? `<div class="mdv" ${T(dv.cs, 'Tady to najdeš rozsvícené, kdykoliv se vrátíš.')}>${ic(dv.ic)}${dv.cs}</div>` : ''}${Z.jeZast(id) ? zastRadek(Z.zastM(id)!) : ''}${
@@ -782,16 +770,29 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       }
       ${stojiTu(id) ? `<div class="kol"><b>${ic('truck')}Stojí tu: ${stojiTu(id)}</b></div>` : ''}
       <div class="cim">${P.map((q, i) => `<button data-a="${i}" class="${q === c ? 'on' : ''} ${q.ne ? 'ne' : ''}" ${T(q.cs, q.ne || '', q.rych as any)}>${ic(q.ic)}${q.auto ? O.autoJm(q.auto) : q.cs}<small>${q.ne ? '–' : jak(q.den)}</small></button>`).join('')}</div>
-      ${c.ne ? `<div class="neb">${ic('x')}${c.ne}</div>` : smrt ? `<div class="neb" ${T('Tahle cesta tě zabije', dop.rany ? 'Nejdřív se ošetři.' : 'Pomůže teplejší oblečení, víc jídla v batohu, nebo auto.')}>${ic('skull')}Tohle bys nepřežil${S.zena ? 'a' : ''}</div>` : ''}
+      <div class="skt"><button data-kdo ${T(
+        'Kdo jde s tebou',
+        S.parta.length ? 'Klik: poslat někoho domů, nebo vzít někoho dalšího.' : 'Nikdo s tebou nejde. Klik: vzít někoho s sebou.',
+        S.parta.map(q => [q.name, lezi(q) ? 'leží' : 'jde s tebou'] as [string, string])
+      )}>${
+        S.parta.length
+          ? S.parta
+              .slice(0, 4)
+              .map(q => por(q.por, true))
+              .join('') +
+            `<span>${S.parta.length > 2 ? mn(S.parta.length, 'člověk', 'lidé', 'lidí') + ' s tebou' : 's tebou ' + S.parta.map(q => q.name.split(' ')[0]).join(' a ')}</span>`
+          : `${ic('person')}<span>bez party</span>`
+      }</button>${
+        !naVlaku() && c.auto?.vag?.length && !nejdeNastoupit(c.auto)
+          ? `<button class="tb ${S.uvnitr === 0 ? '' : 'on'}" data-uvn ${T('Jet uvnitř', 'Cestu strávíš ve svých vagonech. Vypnuté: pojede se rychle po mapě.')}>${ic('train')}Jet uvnitř</button>`
+          : ''
+      }</div>
+      ${c.ne ? `<div class="neb">${ic('x')}<span>${c.ne}</span>${c.zed && c.zed !== id && c.zed !== zde ? `<button class="tb" data-zed>${ic('train')}Dojet tam</button>` : ''}</div>` : smrt ? `<div class="neb" ${T('Tahle cesta tě zabije', dop.rany ? 'Nejdřív se ošetři.' : 'Pomůže teplejší oblečení, víc jídla v batohu, nebo auto.')}>${ic('skull')}Tohle bys nepřežil${S.zena ? 'a' : ''}</div>` : ''}
       ${oKolejich(c, id)}${
         prib.length
           ? `<div class="kol"><b ${T('Vezmeš s sebou', 'Leží to doma nebo v autě. Při odjezdu se to samo přibalí.')}>${ic('bag')}Vezmeš s sebou</b>${prib
               .map(i => `<span ${T(it(i).cs, it(i).hint || '')}>${im(i)}</span>`)
               .join('')}</div>`
-          : ''
-      }${
-        !naVlaku() && c.auto?.vag?.length && !nejdeNastoupit(c.auto)
-          ? `<div class="kol"><button class="tb ${S.uvnitr === 0 ? '' : 'on'}" data-uvn ${T('Jet uvnitř', 'Cestu strávíš ve svých vagonech. Vypnuté: pojede se rychle po mapě.')}>${ic('train')}Jet uvnitř</button></div>`
           : ''
       }
       <div class="uk">
@@ -841,11 +842,16 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         }
         ${
           c.pal
-            ? `<div class="${malo ? 'z' : ''}" ${T(
+            ? `<div class="${malo || c.sucho ? 'z' : ''}" ${T(
                 it(c.pal[0]).cs,
-                c.pal[0] === 'kanystr' ? 'Kanystry z auta, skladu i batohu. Co nedohoří, zůstane v nádrži.' : 'Bere se z auta, skladu i batohu.',
+                c.sucho
+                  ? 'Na celou cestu nestačí. Vlak nezůstane stát: na zbytek se topí tím, co se u trati nasbírá, a to se vleče.'
+                  : c.pal[0] === 'kanystr'
+                    ? 'Kanystry z auta, skladu i batohu. Co nedohoří, zůstane v nádrži.'
+                    : 'Bere se z auta, skladu i batohu.',
                 [
-                  [c.pal[0] === 'kanystr' ? 'spálí kanystrů' : 'spálí', kusu(c.pal[1])],
+                  [c.pal[0] === 'kanystr' ? 'spálí kanystrů' : c.sucho ? 'bylo by třeba' : 'spálí', kusu(c.sucho?.n ?? c.pal[1])],
+                  ...(c.sucho ? [['zdrží to', jak(c.sucho.dni)] as [string, string]] : []),
                   ['máš', kusu(c.pal[2])],
                   ...(it(c.pal[0]).food && O.poRuce(c.pal[0]) > c.pal[2]
                     ? [['zamčené zůstane', O.poRuce(c.pal[0]) - c.pal[2]] as [string, number]]
@@ -854,12 +860,12 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                   ...(nal?.L.filter(q => q[0] === c.pal![0]).map(q => ['při odjezdu se naloží', kusu(q[1])] as [string, string]) || [])
                 ],
                 nal?.ne || undefined
-              )}>${ic(c.pal[0] === 'uhli' ? 'uhli' : c.pal[0] === 'maso' ? 'meat' : 'fuel')}<span>${it(c.pal[0]).cs.toLowerCase()}</span><b>${kusu(c.pal[2])}/${kusu(c.pal[1])}</b></div>`
+              )}>${ic(c.pal[0] === 'uhli' ? 'uhli' : c.pal[0] === 'maso' ? 'meat' : 'fuel')}<span>${it(c.pal[0]).cs.toLowerCase()}</span><b>${kusu(c.pal[2])}/${kusu(c.sucho?.n ?? c.pal[1])}</b></div>`
             : ''
         }
         ${
           c.auto?.dal?.kam === id && c.auto.dal.cest
-            ? `<div ${T('Cestující', 'Čekají ve vlaku, až dojedeš, kam původně mířil. Zaplatí v cíli.')}>${ic('people')}<span>cestující ${c.auto.dal.cest[0]}</span><b>+${cz(c.auto.dal.cest[1])} ₽</b></div>`
+            ? `<div ${T('Cestující', 'Čekají ve vlaku, až dojedeš, kam původně mířil. Zaplatí v cíli.', [['čeká jich', c.auto.dal.cest[0]]])}>${ic('people')}<span>jízdné</span><b>+${cz(c.auto.dal.cest[1])} ₽</b></div>`
             : c.cest?.mist
               ? `<div ${T(
                   'Cestující',
@@ -868,19 +874,34 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                     ['volných lůžek', c.cest.mist],
                     ['pojede jich', c.cest.n]
                   ]
-                )}>${ic('people')}<span>cestující ${c.cest.n}</span><b>${c.cest.rub ? '+' + cz(c.cest.rub) + ' ₽' : '–'}</b></div>`
+                )}>${ic('people')}<span>jízdné</span><b>${c.cest.rub ? '+' + cz(c.cest.rub) + ' ₽' : '–'}</b></div>`
               : ''
         }
-        <div class="${c.zima > 6 ? 'z' : ''}" ${T('Zima na cestě', c.zima ? 'Bez tepla ubývá zdraví.' : 'Vydržíš v tom, co máš.', [
-          ['nejhůř', mrz(c.mraz)],
-          ['oblečení', '+' + Math.round(mod('heat'))],
-          ...(c.zima
-            ? ([
-                ['chybí', mn(c.zima, 'stupeň', 'stupně', 'stupňů')],
-                ['stojí tě', dop.mraz + ' zdraví']
-              ] as [string, string][])
-            : [])
-        ])}>${ic('cold')}<span>${mrz(c.mraz)}</span><b>${c.zima ? (dop.mraz ? '−' + dop.mraz + ' ♥' : 'zima') : 'dobré'}</b></div>
+        <div class="${c.zima > 6 ? 'z' : ''}" ${T(
+          'Zima na cestě',
+          c.vuz != null
+            ? c.zima
+              ? 'Na takový mráz lokomotiva nestačí. Pomůže topení ve vagonech.'
+              : 'Ve vagonech topí lokomotiva.'
+            : c.zima
+              ? 'Bez tepla ubývá zdraví.'
+              : 'Vydržíš v tom, co máš.',
+          [
+            [c.vuz != null ? 'venku nejhůř' : 'nejhůř', mrz(c.mraz)],
+            ...(c.vuz != null ? [['ve vagonech', mrz(c.vuz)] as [string, string]] : []),
+            ['oblečení', '+' + Math.round(mod('heat'))],
+            // když lokomotiva nestačí, přikládá se uvnitř i do kamen
+            ...(c.vuz != null && c.vuz < 14 && uvnitr(c)
+              ? [['kamna k tomu spálí', Math.ceil((c.den * 1440) / HORI.uhli) + ' uhlí'] as [string, string]]
+              : []),
+            ...(c.zima
+              ? ([
+                  ['chybí', mn(c.zima, 'stupeň', 'stupně', 'stupňů')],
+                  ['stojí tě', dop.mraz + ' zdraví']
+                ] as [string, string][])
+              : [])
+          ]
+        )}>${ic('cold')}<span>${mrz(c.mraz)}</span><b>${c.zima ? (dop.mraz ? '−' + dop.mraz + ' ♥' : 'zima') : c.vuz != null ? 'v teple' : 'dobré'}</b></div>
         <div class="${c.neb > 45 ? 'z' : ''}" ${T('Přepadení', 'Šance, že tě po cestě někdo zastaví.', c.zneb as any)}>${ic('bandita')}<span>přepadení</span><b>${c.neb} %</b></div>
         ${
           c.por
@@ -891,7 +912,19 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
             : ''
         }
         ${c.vlek ? `<div ${T('Vrak na laně', 'Zpomalí tě a víc se spálí. Odpojí se, až budeš v městě, kde bydlíš.')}>${ic('rope')}<span>na laně</span><b>${AUT[c.vlek.t].cs}</b></div>` : ''}
-        ${c.zpet ? `<div class="z" ${T('Cesta zpátky', 'Vlak tě tam doveze s lidmi, kteří tu zůstanou. V cíli zatím nikoho nemáš: vezmi je do party, nebo se vrať osobním vlakem.', [['bude chybět', mn(c.zpet, 'člověk', 'lidé', 'lidí')]])}>${ic('people')}<span>zpátky chybí</span><b>${c.zpet}</b></div>` : ''}
+        ${
+          c.ruce
+            ? `<div ${T(
+                'Posádka',
+                c.auto!.t === 'parni' ? 'Řídíš a k tomu topíš, tak se jede pomaleji.' : 'Na tenhle stroj vás je málo, tak se jede pomaleji.',
+                [
+                  ['chybí', mn(c.ruce, 'člověk', 'lidé', 'lidí')],
+                  ['rychlost', '−' + Math.round((1 - D.RUCE[c.ruce]) * 100) + ' %']
+                ],
+                'Vezmi někoho do party, nebo se vyuč strojvůdcem.'
+              )}>${ic('people')}<span>posádka</span><b>−${Math.round((1 - D.RUCE[c.ruce]) * 100)} %</b></div>`
+            : ''
+        }
         ${dop.rany ? `<div class="z" ${T('Rány a nemoci', 'Cestou je nikdo neošetří. Nejdřív se uzdrav, nic to stát nebude.')}>${ic('krvaci')}<span>bez ošetření</span><b>−${dop.rany} ♥</b></div>` : ''}
         ${c.led ? `<div class="z" ${T('Tenký led', 'Jede se po řece. Čím těžší auto, tím větší sázka.', [['praskne', c.led + ' %']], 'Rodák z Povolží ví, kudy.')}>${ic('led')}<span>led praskne</span><b>${c.led} %</b></div>` : ''}
       </div>
@@ -909,7 +942,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       ${vrk
         .map(
           ({ a, L }, i) =>
-            `<div class="kol cht"><em style="display:flex;align-items:center;gap:6px;width:100%" ${T('Vrak', 'Tyhle díly ho spraví. Vezmi je s sebou, oprava je na místě.')}>${ic('wrench')} ${AUT[a.t].cs}, vrak</em>${chtejiHtml(L, false, 'Na opravu')}${
+            `<div class="kol cht"><em style="display:flex;align-items:center;gap:6px;width:100%" ${T(AUT[a.t].cs, 'Stojí tam na opravu. Tohle je potřeba, vezmi to s sebou. Opravuje se na místě.')}>${ic(AUT[a.t].kudy === 'koleje' ? 'train' : 'wrench')} Na opravu tam stojí ${AUT[a.t].cs.toLowerCase()}</em>${chtejiHtml(L, false, 'Na opravu')}${
               jdeVzit(L)
                 ? `<button class="tb" data-dily="${i}" ${T('Vzít s sebou', 'Co chybí, vezme se ze skladu do auta nebo do batohu.')}>${ic('sklad')}Vzít ze skladu</button>`
                 : ''
@@ -924,13 +957,11 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
             ])}>${ic('radio')}Rádiem</button>`
           : ''
       }${
-        ceta
-          ? `<button class="bt" data-kol ${chybiNa(...c.chybi!).length ? 'disabled' : ''} ${T('Poslat četu', 'Spraví první úsek, než tam dojedeš. Materiál si vezme odtud.', [['hotovo za', dni(ceta.dni)]])}>${ic('kolej')}Poslat četu</button>`
-          : c.auto && !naVlaku() && !D.jeSpoj(c.auto) && !jeMale(id) && !jeMale(zde) && !c.ne
-            ? `<button class="bt" data-tr ${T('Stálá trasa', 'Auto bude jezdit samo tam a zpátky a obchodovat.')}>${ic('karavana')}Trasa</button>`
-            : !c.auto && !naVlaku() && !jeMale(id) && !jeMale(zde)
-              ? `<button class="bt" disabled ${T('Stálá trasa', 'Auto by jezdilo samo tam a zpátky a vozilo zboží, třeba rovnou do skladu ke strojům.', undefined, S.auta?.some(a => a.kde === S.city && a.st > 0) ? 'Nahoře vyber auto.' : 'Napřed sežeň auto: prodávají je na autoplacu, nebo sprav vrak.')}>${ic('karavana')}Trasa</button>`
-              : ''
+        c.auto && !naVlaku() && !D.jeSpoj(c.auto) && !jeMale(id) && !jeMale(zde) && !c.ne
+          ? `<button class="bt" data-tr ${T('Stálá trasa', 'Auto bude jezdit samo tam a zpátky a obchodovat.')}>${ic('karavana')}Trasa</button>`
+          : !c.auto && !naVlaku() && !jeMale(id) && !jeMale(zde)
+            ? `<button class="bt" disabled ${T('Stálá trasa', 'Auto by jezdilo samo tam a zpátky a vozilo zboží, třeba rovnou do skladu ke strojům.', undefined, S.auta?.some(a => a.kde === S.city && a.st > 0) ? 'Nahoře vyber auto.' : 'Napřed sežeň auto: prodávají je na autoplacu, nebo sprav vrak.')}>${ic('karavana')}Trasa</button>`
+            : ''
       }</div></div>`
     );
     card.addEventListener('click', ev => {
@@ -953,13 +984,18 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         audio.sfx('click', { vol: 0.5 });
         return pick(id, false);
       }
-      if (t.closest('[data-kol]') && c.chybi) {
-        const r = D.opravUsek(...c.chybi);
-        if (r !== 'ok') return ui.toast(r, 'kolej', -1);
-        audio.sfx('build');
-        ui.toast('Četa vyrazila na trať', 'kolej', 1);
-        G.save();
-        return pick(id);
+      const cety = t.closest('[data-cety]') as HTMLElement | null;
+      if (cety && c.pres) {
+        if (posliCety(ui, c.pres, +cety.dataset.cety!)) (G.save(), ui.hud());
+        return pick(id, false);
+      }
+      if (t.closest('[data-zed]')) return pick(c.zed!);
+      if (t.closest('[data-kdo]')) {
+        const zp: [string, () => void] = ['Zpátky na mapu', () => ui.map('zeme', id)];
+        // u vlaku je parta posádka, jinak se otevřou lidé doma
+        if (c.auto && AUT[c.auto.t].kudy === 'koleje' && !D.jeSpoj(c.auto)) return vagony(ui, c.auto, 'posadka', zp);
+        ui.base('lide');
+        return ui.zpatky(...zp);
       }
       if (t.closest('[data-dok]') && dok) {
         const n = O.koupit(G as any, dok.i, dok.n, c.auto!.id);
@@ -1003,8 +1039,14 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
   const jed = (c: D.Cesta) => {
     if (G.rd) return void ui.toast('Na dvoře se bojuje', 'sirena', -1);
     if (naVlaku()) {
-      const r = rozjed(G as any, c);
+      // co na cestu leží jen ve skladu města, to se do vlaku přeloží při odjezdu
+      const a = c.auto!,
+        nal = O.skladMesta() ? D.nalozit(a, c) : { L: [], ne: '' };
+      if (nal.ne) return void ui.toast(nal.ne, 'crate', -1);
+      D.naloz(a, nal.L);
+      const r = rozjed(G as any, nal.L.length ? D.planCesty(G, c.kam, a, zde, opravit) : c);
       if (r !== 'ok') return ui.toast(r, 'train', -1);
+      if (nal.L.length) ui.toast('Naloženo: ' + nal.L.map(([i, n]) => `${it(i).cs.toLowerCase()} ${n}×`).join(', '), 'crate', 1);
       return ui.close();
     }
     // vlak s vagony: nastoupí se a cesta se prožije uvnitř

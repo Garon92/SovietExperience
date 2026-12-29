@@ -654,8 +654,8 @@ export function vrstvy(mala: Male[], cile: () => Set<string>): Vrstvy {
             z.t === 'zavej' ? '#a9d2ff' : ZLE
           );
         }
-        // v depu prý stojí stará pára; kdo tam byl, ten už ví
-        for (const m of S.depa || [])
+        // v depu prý stojí stará pára nebo odstavený diesel; kdo tam byl, ten už ví
+        for (const m of [...(S.depa || []), ...D.dieselDoslech().map(a => a.kde)])
           if (!S.cities[m]) {
             const p = bod(m);
             zeton(x, 'train', v.X(p[0]) + 17, v.Y(p[1]) - 14, 11, ZAR);

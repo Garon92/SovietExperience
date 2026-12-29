@@ -139,14 +139,14 @@ for (const [vlak, batoh] of [
   over(has(S.inv, 'tusonka') + has(S.store, 'tusonka') < 20, `ve vlaku ${vlak} a v batohu ${batoh}: nikdo nejedl`);
 }
 
-// ——— před odjezdem je vidět, že na zpáteční cestu nebude mít kdo jet ———
+// ——— vlak vyjede i s jediným člověkem: málo rukou ho zpomalí, ale nikdy nezastaví ———
 {
-  const a = souprava();
-  over(!planCesty(G, 'leningrad', a).zpet, 's celou osádkou se varuje před návratem');
+  const a = souprava(),
+    plna = planCesty(G, 'leningrad', a);
+  over(!plna.ne && !plna.ruce, `celá osádka: ${plna.ne}, chybí ${plna.ruce}`);
   S.parta = [];
-  G.c.lidi = 2;
   const c = planCesty(G, 'leningrad', a);
-  over(!c.ne && c.zpet === 2, `sám s lidmi z města: ${c.ne}, na zpátek chybí ${c.zpet}`);
+  over(!c.ne && c.ruce === 2 && c.den > plna.den * 1.3, `sám: ${c.ne}, chybí ${c.ruce}, ${c.den} dní proti ${plna.den}`);
 }
 
 // ——— žádost o okna počítá všechna, za kterými někdo bydlí ———

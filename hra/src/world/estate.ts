@@ -107,6 +107,7 @@ export interface Trat {
   nast: [number, number];
   /** odkud kam podél trati: celá trať, odstavná kolej, nástupiště */ a: [number, number];
   ao: [number, number];
+  /** kde podél trati je střed nádraží: stroje, lidé i místa se drží kolem něj, i když odstavná kolej vede dál */ str: number;
   an: [number, number];
   /** přejezdy: od, do podél trati */ pr: [number, number][];
   /** konec v poli: tudy se odjíždí (malé a velké a) */ ven: [boolean, boolean];

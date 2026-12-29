@@ -27,6 +27,7 @@ import { BYDLELI } from '../data/najemnici';
 import type { Lamp } from '../render/engine';
 import { MUSTEK, oknaVagonu, VAG_L, vlakTed } from '../data/vagony';
 import { vybavaUvnitr } from './vlak-vnitrek';
+import { plastVlaku } from './vlak-plast';
 import { stupen } from '../data/tuning';
 import { bezPricek, dilyHaly, HalaO, kresliHalu, tocHalu, Vnitrek, zaridHalu } from './hala';
 export interface Room {
@@ -187,6 +188,7 @@ export class Floor {
   root = new THREE.Group();
   private mr: WMat[] = [];
   private mw: WMat[] = [];
+  /** čela vagonů: materiál zvlášť, aby šla snížit sama */ private mc: Record<number, WMat> = {};
   private leaf = new Map<Door, { o: THREE.Object3D; a: number }>();
   keep = new Set<number>();
   cur = -1;
@@ -1230,7 +1232,7 @@ export class Floor {
         if (hole) continue;
         const T = R.type,
           pv = this.nova || T === 'hala' ? povrchDomu(T, this.b) : undefined;
-        if (T === 'skala' || T === 'p_zem') continue;
+        if (T === 'skala' || T === 'p_zem' || T === 'w_tambur') continue;
         if (T === 'v_dira') {
           this.propast(g, x, z);
           continue;
@@ -1331,7 +1333,10 @@ export class Floor {
     }
     // zadní zdi místností (severní a západní hrany) + vnější jižní a východní zdi
     const out = new GB(3),
-      door = '#5a3d26';
+      door = '#5a3d26',
+      /** vlak nemá omítku ani cihly: boky, čela a přechody kreslí plášť */ vlak = this.b.kind === 'souprava',
+      plast = new GB(5),
+      cela: Record<number, GB> = {};
     const wall = (g: GB, R: Room | undefined, x: number, z: number, s: 'N' | 'W', e: number, outer: boolean) => {
       g.push().t(s === 'N' ? x : x, y, s === 'N' ? z : z + 1);
       if (s === 'W') g.ry(Math.PI / 2);
@@ -1552,6 +1557,17 @@ export class Floor {
           this.skalni(x, z, g0, out);
           continue;
         }
+        if (vlak && (R.type === 'p_zem' || R.type === 'w_tambur')) {
+          // co je mezi vagony, kreslí plášť vlaku; tady jen čelo vozu s dveřmi, jak je vidět z přechodu
+          if (w && R.type === 'w_tambur' && x > L.ox) wall(g0(R.id).w, R, x, z, 'W', w, false);
+          continue;
+        }
+        if (vlak) {
+          // čelo vozu je zvlášť: kdo stojí v přechodu před ním, nesmí za ním zmizet
+          if (n) wall(g0(R.id).w, R, x, z, 'N', n, z === L.oz);
+          if (w) wall((cela[R.id] ||= new GB(R.id + 9)), R, x, z, 'W', w, false);
+          continue;
+        }
         if (R.type === 'p_zem') {
           // za zdí je jen zem: zvenku je vidět rub zdi
           if (n) wall(out, undefined, x, z, 'N', n, true);
@@ -1606,9 +1622,13 @@ export class Floor {
           this.lamps.push({ ...l, x: R.x0 + l.x, y: y + l.y, z: L.oz + l.z, room: R.id });
         g.pop();
       }
+    if (vlak)
+      for (const l of plastVlaku(plast, (x, z) => g0(this.room(x, z)!.id), vlakTed.vag, vlakTed.up, L.ox, L.oz, y))
+        this.lamps.push({ ...l, room: this.room(l.mx, l.mz)!.id });
     const ex = (x: number, z: number) => this.exit?.some(p => p[0] === x && p[1] === z);
-    for (let x = L.ox; x < L.ox + L.w && !metro; x++) if (this.side || !ex(x, L.oz + L.h - 1)) wall(out, undefined, x, L.oz + L.h, 'N', E_WALL, true);
-    for (let z = L.oz; z < L.oz + L.h && !metro; z++)
+    for (let x = L.ox; x < L.ox + L.w && !metro && !vlak; x++)
+      if (this.side || !ex(x, L.oz + L.h - 1)) wall(out, undefined, x, L.oz + L.h, 'N', E_WALL, true);
+    for (let z = L.oz; z < L.oz + L.h && !metro && !vlak; z++)
       if (!this.side || !ex(L.ox + L.w - 1, z)) wall(out, undefined, L.ox + L.w, z, 'W', E_WALL, true);
     // schodiště
     if (this.rooms.some(q => q.type === 'schody')) {
@@ -1681,14 +1701,16 @@ export class Floor {
       this.root.add(o);
       return o;
     };
+    const zdivo = () =>
+      wmat({
+        grunge: 0.75,
+        double: true,
+        key: 'wall',
+        frag: `if(!gl_FrontFacing) diffuseColor.rgb=vec3(.012,.012,.014); else if(uCutY-vWp.y<.045) diffuseColor.rgb=vec3(.42,.40,.35);`
+      });
     for (const R of this.rooms) {
       const mr = wmat({ grunge: 0.8, double: true, pred: true }),
-        mw = wmat({
-          grunge: 0.75,
-          double: true,
-          key: 'wall',
-          frag: `if(!gl_FrontFacing) diffuseColor.rgb=vec3(.012,.012,.014); else if(uCutY-vWp.y<.045) diffuseColor.rgb=vec3(.42,.40,.35);`
-        });
+        mw = zdivo();
       this.mr.push(mr);
       this.mw.push(mw);
       mr.u.uDim.value = mw.u.uDim.value = 0.05;
@@ -1696,6 +1718,12 @@ export class Floor {
       mr.u.uCutY.value = y + 0.62;
       add(this.geo[R.id].g, mr);
       add(this.geo[R.id].w, mw);
+      if (cela[R.id]) {
+        const mc = (this.mc[R.id] = zdivo());
+        mc.u.uDim.value = 1;
+        mc.u.uCutY.value = y + 1;
+        add(cela[R.id], mc);
+      }
     }
     if (this.hala) dilyHaly(this, this.hala, id => this.mr[id]);
     const mo = wmat({
@@ -1707,6 +1735,7 @@ export class Floor {
     mo.u.uCutY.value = y + 0.62;
     mo.u.uDim.value = 0.7;
     add(out, mo);
+    if (vlak) add(plast, wmat({ grunge: 0.8, double: true }));
     for (const R of this.rooms) {
       const O = this.okna.filter(o => o.id === R.id),
         p = O.length ? paprsky(O, y, (a, b) => this.room(Math.floor(a), Math.floor(b)) === R) : ([null, null] as ReturnType<typeof paprsky>);
@@ -1733,7 +1762,7 @@ export class Floor {
         g.at(0.34, 0.98, 0.05, g => g.box(0.05, 0.05, 0.05, '#a8a08a'));
         g.at(0.3, 0.99, 0.075, g => g.box(0.13, 0.025, 0.02, '#a8a08a'));
       });
-      const m = add(g, this.mw[d.a])!;
+      const m = add(g, this.mc[d.a] || this.mw[d.a])!;
       const o = new THREE.Group();
       o.add(m);
       this.root.add(o);
@@ -1834,7 +1863,8 @@ export class Floor {
       const v = vlak || vis.has(i),
         d = i === cur ? 1 : v ? 0.92 : R.seen ? 0.3 : 0.045,
         // stěny ostatních místností jen jako obrys, v boji ještě nižší: nikdo za nimi nesmí zmizet
-        h = i === cur || (vlak && !boj) ? 2.64 : boj ? 0.24 : 0.62;
+        // čelo vozu u přechodu stojí před vozem: vysoké je, jen když v přechodu hráč je
+        h = i === cur || (vlak && !boj && R.type !== 'w_tambur') ? 2.64 : boj ? 0.24 : 0.62;
       if (v) R.seen = true;
       const a = this.mr[i].u,
         w = this.mw[i].u;
@@ -1845,6 +1875,11 @@ export class Floor {
       else a.uPred.value.set(0, 0, -1, -1);
       w.uDim.value = lerp(w.uDim.value, i === cur ? 1 : d * 0.95, k);
       w.uCutY.value = lerp(w.uCutY.value, y + h, k);
+      const c = this.mc[i]?.u;
+      if (c) {
+        c.uDim.value = w.uDim.value;
+        c.uCutY.value = lerp(c.uCutY.value, y + (M?.type === 'w_tambur' && M.x1 <= R.x0 && R.x0 - M.x1 < 2 ? 0.62 : h), k);
+      }
       if (this.pr[i]) svitDoMistnosti(this.pr[i], i === cur ? (boj ? 0.55 : 1) : v ? 0.5 : 0);
     });
     for (const [d, l] of this.leaf) l.o.rotation.y = lerp(l.o.rotation.y, l.a + (d.open ? 1.75 : 0), k);

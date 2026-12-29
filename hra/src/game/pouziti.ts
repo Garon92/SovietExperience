@@ -1,5 +1,8 @@
 // Co se stane, když hráč věc použije mimo boj. Každá věc, která jde použít, je tady; k čemu ještě je, říká data/uziti.ts.
 import { jdeTopit, zatop } from './stanice';
+import { sytiV } from './souprava';
+import { jidloZ, ucinkyEsusu } from './hrnec';
+import { BRECKA } from '../data/kuchyne';
 import { SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import type { Hra } from './base';
 import { nemocV } from './vliv';
@@ -27,7 +30,8 @@ import {
   krajS,
   svetloZ,
   nabiti,
-  temp
+  temp,
+  jeZam
 } from '../core/state';
 import { R } from '../core/rng';
 import { DOVN, DOV } from '../data/postava';
@@ -353,8 +357,26 @@ export function kolikDa(G: Hra, s: St, k: 'food' | 'water' | 'warm' | 'nrg' | 'h
   const d = it(s),
     v = d[k] || 0;
   if (!v || s.jm) return 0;
-  if (k === 'food') return v * (SYROVE.has(s.i) ? (jdeTopit(G) ? sytiVarene : sytiSyrove) : 1) * (1 + mod('jidlo') / 100);
+  if (k === 'food') return v * (SYROVE.has(s.i) ? (jdeTopit(G) ? sytiVarene : sytiSyrove) : 1) * (1 + mod('jidlo') / 100) * sytiV();
   return k === 'hp' || (k === 'rad' && d.cat === 'leky') ? v * (1 + mod('heal') / 100) : v;
+}
+/** Vzal by si to ve vlaku k jídlu sám od sebe? Nic zamčeného, nic, po čem může být zle, a léky taky ne. */
+export function snimSam(G: Hra, s: St): boolean {
+  const d = it(s);
+  if (jeZam(s) || s.jm) return false;
+  if (s.i === 'esus') return jidloZ(s) !== BRECKA;
+  return !!d.food && d.cat !== 'leky' && (!SYROVE.has(s.i) || jdeTopit(G));
+}
+/** Sní jeden kus potichu, bez řečí a bez ztráty času: tak se jí ve vlaku. Zasytí stejně, jako když si hráč vezme sám. */
+export function snezTise(G: Hra, L: St[], s: St) {
+  if (s.i === 'esus') return void ucinkyEsusu(s, L);
+  const d = it(s),
+    f = kolikDa(G, s, 'food');
+  if (SYROVE.has(s.i)) zatop(G);
+  take(L, s);
+  S.food = clamp(S.food + f, 0, 100);
+  for (const k of ['water', 'warm', 'nrg'] as const) if (d[k]) S[k] = clamp(S[k] + d[k]!, 0, 100);
+  stat('snezeno');
 }
 /** Jde věc použít z batohu? Vrátí popisek tlačítka. */
 export function jdePouzit(s: St): [string, string] | null {
@@ -414,7 +436,7 @@ export function pouzijVec(G: Hra, s: St): boolean {
     H = (1 + mod('heal') / 100) * (lek ? 1 : 1),
     syrove = SYROVE.has(s.i),
     varit = syrove && jdeTopit(G) && zatop(G),
-    J = 1 + mod('jidlo') / 100;
+    J = (1 + mod('jidlo') / 100) * sytiV();
   // lék se neplýtvá: musí umět aspoň jednu věc, která hráči opravdu schází
   if (lek && !pomuze(s)) return chyba(G, S.hp >= maxHp() && S.rad <= 0 ? 'Nic ti není' : `${d.cs}: na tohle nepomáhá`, 'plus');
   take(L, s);

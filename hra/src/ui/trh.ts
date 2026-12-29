@@ -80,7 +80,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         ? `${Math.round(kg())}/${maxKg()} kg`
         : k === 'sklad'
           ? ''
-          : `${Math.round(O.naplneno(O.nakladK(k)))}/${Math.round(O.kapacita(S.auta!.find(a => a.id === k)))} beden`;
+          : `${Math.round(O.zabira(S.auta!.find(a => a.id === k)!))}/${Math.round(O.kapacita(S.auta!.find(a => a.id === k)))} beden`;
   /** Mezi starými krámy někdy leží pohlednice. */
   const pohled = () => {
     const q = pohNaTrhu();

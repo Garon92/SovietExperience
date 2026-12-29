@@ -1,7 +1,7 @@
 // Jak dlouho a čím by to hráči trvalo nejrychleji: počítá to stejný plán cesty jako mapa, ať rádio slibuje totéž co ona.
 import { S, dayN, maJm, tihne, um } from '../core/state';
 import { AUT } from '../data/auta';
-import { autaTu, kapacita, naplneno, poRuce, smena } from './obchod';
+import { autaTu, naplneno, poRuce, prelozeno, smena } from './obchod';
 import { cim, jeSpoj, planCesty } from './doprava';
 import { jizdne, stojici, trate } from './koleje';
 import { volniTu } from './parta';
@@ -46,12 +46,13 @@ export const klicCest = () =>
     smena() ? 1 : 0,
     // vánice zavírá silnice
     S.van && S.t >= S.van.od && S.t < S.van.do ? S.van.kr : '',
-    // vlak chce lidi i z města
-    volniTu(S.cities[S.city]) + (S.cities[S.city]?.lidi || 0),
+    // rozbitou trať si vlak spraví z toho, co je po ruce, a na četu na trati počká
+    ...['ocel', 'kolej', 'prkna', 'hrebiky', 'drevo'].map(i => Math.min(400, poRuce(i))),
+    (S.prace || []).map(p => p.k + p.do).join(),
     S.vlak ? 1 : 0,
     ...autaTu().map(
       a =>
-        `${a.id}${a.t}${a.st < 8 ? 'x' : a.st < 40 ? 'p' : 'j'}${a.up.join()}${naplneno(a.nak) > kapacita(a) + 0.01 ? 'n' : ''}${naplneno(a.nak) > 4 ? 4 : ''}${a.trasa ? 't' : ''}${a.vag?.length || 0}${a.lok?.length || 0}${a.nad ? Math.round(a.nad * 10) : ''}`
+        `${a.id}${a.t}${a.st < 8 ? 'x' : a.st < 40 ? 'p' : 'j'}${a.up.join()}${prelozeno(a) ? 'n' : ''}${naplneno(a.nak) > 4 ? 4 : ''}${a.trasa ? 't' : ''}${a.vag?.length || 0}${a.lok?.length || 0}${a.nad ? Math.round(a.nad * 10) : ''}`
     )
   ].join('/');
 /** Zapomene spočítané cesty; jen pro měření rychlosti. */

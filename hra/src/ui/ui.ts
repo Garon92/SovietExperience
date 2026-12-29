@@ -35,7 +35,9 @@ import type { Box, Door } from '../world/level';
 import type { Entry } from '../world/estate';
 import { dlazdiceVeci, type Flat } from '../world/interior';
 import { jmenoDomu, jmenoPatra, obytny, schodyKam } from '../world/domy';
-import { naVlaku, vlakJa } from '../game/souprava';
+import { jedeVlak, naVlaku, vlakJa } from '../game/souprava';
+import { koupel } from '../game/paluba';
+import { miniTrat } from './mini-trat';
 import { vagony } from './vlak';
 import { pruhVanice, zasypaneDvere } from './vanice';
 import { znackySlidy } from './slidy';
@@ -68,7 +70,8 @@ import {
   prehrati,
   dobijSvetlo,
   svetloZ,
-  nabiti
+  nabiti,
+  dnes
 } from '../core/state';
 import { RULES, FOES, PNAMES, PORTRAITS, SPOTREBICE } from '../data/rules';
 import { boj, bojCmd } from './boj';
@@ -1091,7 +1094,8 @@ export class Ui extends Panels implements UI {
         if (F.f > 1 || (F.f > 0 && G.mujVchod()))
           o.push({ k: 'ven', p: [t[0] + 1.6, y + 0.3, t[1] + 1.6], ic: 'exit', c: 'l', l: 'Ven', f: r => G.ven(r) });
       }
-      if (F.exit)
+      // za jízdy se nevystupuje, tak se to ani nenabízí
+      if (F.exit && !jedeVlak())
         o.push({
           k: 'ex',
           p: [F.exit[0][0] + 0.5, y + 1.3, F.exit[0][1] + 0.5],
@@ -1114,6 +1118,7 @@ export class Ui extends Panels implements UI {
       if (G.isHome()) {
         let bed = 0,
           stul = 0;
+        const vagon = naVlaku() ? new Set<number>() : null;
         for (const p of F.puts) {
           if (F.rooms[p.room]?.flat !== rm?.flat && !G.visRooms.has(p.room)) continue;
           const P: [number, number, number] = [p.x, y + 1.5, p.z],
@@ -1156,7 +1161,46 @@ export class Ui extends Panels implements UI {
           } else if (k === 'ponk') o.push({ k: 'ponk', p: P, ic: 'hammer', c: '', l: 'Dílna', f: () => this.dilna() });
           else if (k === 'siciak' && G.c.stations.sici)
             o.push({ k: 'sici', p: P, ic: 'sicistroj', c: '', l: 'Šít', f: () => this.dilna('vyrob', undefined, 'sici') });
-          else if (k === 'vysilacka') o.push({ k: 'vys', p: P, ic: 'radio', c: '', l: 'Rádio', f: () => this.radio() });
+          else if (k === 'lekar' && G.c.stations.lekar)
+            o.push({
+              k: 'lek',
+              p: P,
+              ic: 'plus',
+              c: '',
+              l: 'Ošetřovna',
+              f: () => G.act(dlazdiceVeci(p), true, () => this.dilna('vyrob', undefined, 'lekar'))
+            });
+          else if (k === 'zbrojnice' && G.c.stations.zbrojnice)
+            o.push({
+              k: 'zbr' + p.x,
+              p: P,
+              ic: 'gun',
+              c: '',
+              l: 'Zbrojnice',
+              f: () => G.act(dlazdiceVeci(p), true, () => this.dilna('vyrob', undefined, 'zbrojnice'))
+            });
+          else if (vagon && !vagon.has(p.room) && (k === 'regal' || k === 'nadrz_vuz')) {
+            // nákladní vůz a cisterna: jedna ikona na vagon otevře náklad
+            vagon.add(p.room);
+            o.push({
+              k: 'nak' + p.x,
+              p: P,
+              ic: k === 'regal' ? 'crate' : 'fuel',
+              c: '',
+              l: 'Náklad',
+              f: () => G.act(dlazdiceVeci(p), true, () => this.naklad(vlakJa()!.id))
+            });
+          } else if (vagon && !vagon.has(p.room) && k === 'vana') {
+            vagon.add(p.room);
+            o.push({
+              k: 'vana',
+              p: P,
+              ic: 'water',
+              c: dnes('koupel') ? 'l' : 'p',
+              l: 'Vykoupat se',
+              f: () => G.act(dlazdiceVeci(p), true, () => koupel(G as any))
+            });
+          } else if (k === 'vysilacka') o.push({ k: 'vys', p: P, ic: 'radio', c: '', l: 'Rádio', f: () => this.radio() });
           else if (k === 'prijimac')
             o.push({
               k: 'pri' + p.x,
@@ -1753,8 +1797,14 @@ export class Ui extends Panels implements UI {
       c = this.mini,
       x = c.getContext('2d')!,
       n = c.width,
-      k = 2.35,
-      me = G.floor ? G.city.entries.find(e => e.b === G.floor!.b.id && e.sec === G.floor!.sec)!.out : [G.me.px, G.me.pz];
+      k = 2.35;
+    if (naVlaku()) {
+      miniTrat(x, n);
+      const r = G.room();
+      this.set(this.R.mt, r?.type === 'w_tambur' && r.x0 < 10 ? 'Plošina' : (r && RT_CS[r.type]) || 'Vlak');
+      return;
+    }
+    const me = G.floor ? G.city.entries.find(e => e.b === G.floor!.b.id && e.sec === G.floor!.sec)!.out : [G.me.px, G.me.pz];
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.fillStyle = '#15150f';
     x.fillRect(0, 0, n, n);
@@ -1807,8 +1857,7 @@ export class Ui extends Panels implements UI {
     this.set(
       this.R.mt,
       F
-        ? mistoDole() ||
-            ((r && F.jmenoBytu(r.flat)) || (r && r.flat > 0 && RT_CS[r.type]) || jmenoDomu(F.b)) + (naVlaku() ? '' : ' · ' + jmenoPatra(F.f))
+        ? mistoDole() || ((r && F.jmenoBytu(r.flat)) || (r && r.flat > 0 && RT_CS[r.type]) || jmenoDomu(F.b)) + ' · ' + jmenoPatra(F.f)
         : cityName(G.c.id)
     );
   }

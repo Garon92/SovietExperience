@@ -178,12 +178,12 @@ export const SLOTY: SlotD[] = [
     ic: 'fire',
     kde: 'vuz',
     L: [
-      { id: 'kamna', cs: 'Kamínka', t: 'Na cestě je o 14 stupňů tepleji.', rub: 400, c: c('ocel:4 trubka:2 cihly:6'), h: 2 },
-      { id: 'kamna2', cs: 'Radiátory', t: 'O 24 stupňů tepleji ve všech vozech.', rub: 4400, c: c('trubka:24 ocel:20 cu:10'), h: 6 },
+      { id: 'kamna', cs: 'Kamínka', t: 'Ve vagonech je o 14 stupňů tepleji.', rub: 400, c: c('ocel:4 trubka:2 cihly:6'), h: 2 },
+      { id: 'kamna2', cs: 'Radiátory', t: 'O 24 stupňů tepleji. Do kamen se skoro nepřikládá.', rub: 4400, c: c('trubka:24 ocel:20 cu:10'), h: 6 },
       {
         id: 'kamna3',
         cs: 'Dvojitý plášť',
-        t: 'O 34 stupňů tepleji a parta má lepší náladu.',
+        t: 'O 34 stupňů tepleji i v největším mrazu. Parta má lepší náladu.',
         rub: 14000,
         c: c('latka:40 hlinik:16 kozesina:8 trubka:12'),
         h: 10

@@ -4,7 +4,7 @@ import type { City } from '../core/state';
 import { S, dayN, zavesVlak } from '../core/state';
 import { AUT, NEJEDE } from '../data/auta';
 import { jeVlak, odVlaku, VLAK, misto } from '../data/mista';
-import { MAX_LOK, MAX_VAGONU, MUSTEK, TAH, TAH_NAVIC, VAG, VAG_L, zacatek } from '../data/vagony';
+import { MAX_LOK, MAX_VAGONU, MUSTEK, nejV, TAH, TAH_NAVIC, VAG, VAG_L, zacatek } from '../data/vagony';
 import { SLOTY, STUP, stupen, VELIKOST } from '../data/tuning';
 import { presunNater } from '../data/nater';
 import { PROPS } from '../world/props';
@@ -29,6 +29,8 @@ export const zastavka = () => {
 /** Jede právě teď? */
 export const jedeVlak = () => (naVlaku() ? S.vlak!.j : undefined);
 export const maVagon = (id: string, a = vlakJa()) => !!a?.vag?.includes(id);
+/** Kolikrát víc zasytí jídlo, když ho podává kuchař v jídelním voze. */
+export const sytiV = () => 1 + nejV(vlakJa()?.vag, 'syti') / 100;
 /** Kolik vagonů ještě utáhne. */
 export const vagTah = (a: Auto) =>
   TAH[a.t]

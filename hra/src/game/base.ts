@@ -67,7 +67,7 @@ import { denLidi } from './osudy';
 import { cenaBytu, noveMisto, osady } from './osady';
 import { cenaDalsi, denDomova } from './domov';
 import { obranaM, oken, prepocti } from './obyvatele';
-import { jeMale, misto, hlasMista } from '../data/mista';
+import { jeMale, misto, hlasMista, odVlaku } from '../data/mista';
 import { JOBF, FOES } from '../data/rules';
 import { pouzijVec } from './pouziti';
 import * as drob from './drobnosti';
@@ -124,7 +124,8 @@ import { krokStani } from './stojan';
 import { denVanice, krokVanice } from './vanice';
 import { jedeVlak, maVagon, naVlaku, vlakJa } from './souprava';
 import { stupen } from '../data/tuning';
-import { vcas, zivotV } from './sila-vlaku';
+import { oslni, vcas, zivotV } from './sila-vlaku';
+import { ranoVeVlaku } from './paluba';
 export interface Goal {
   id: string;
   cs: string;
@@ -355,7 +356,7 @@ export class Hra extends Dvur {
     this.fotoZnovu();
   }
   dluh(kdo: string, kolik: number, dni: number) {
-    (S.dluhy ||= []).push({ kdo, kolik, do: dayN() + dni, mesto: S.city });
+    (S.dluhy ||= []).push({ kdo, kolik, do: dayN() + dni, mesto: odVlaku(S.city) });
   }
   kapsy(u: Unit) {
     const L = korist(this, u);
@@ -620,7 +621,7 @@ export class Hra extends Dvur {
   jump(id: string, n: number, sam = false) {
     const me = this.me,
       P: P2[] = naVlaku() ? nalodeni(this, n) : [];
-    if (naVlaku() && (vcas(vlakJa()) || (tma() > 0.5 && (stupen(vlakJa()?.up, 'svetla') > 2 || maVagon('svetlomet'))))) sam = true;
+    if (naVlaku() && (vcas(vlakJa()) || (tma() > 0.5 && oslni(vlakJa())))) sam = true;
     for (let r = 1; r < 6 && P.length < n; r++)
       for (let a = -r; a <= r; a++)
         for (let b = -r; b <= r; b++)
@@ -1667,12 +1668,7 @@ export class Hra extends Dvur {
     this.sleeping = this.usnul = false;
     S.nrg = clamp(S.nrg + (naspal + zbyva) * (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1), 0, 100);
     // zdraví přibývá za naspaný čas: po pěti hodinách celá dávka, dvě půlhodiny dají stejně jako jedna hodina
-    if (safe)
-      S.hp = clamp(
-        S.hp + Math.min(1, (naspal + zbyva) / 5) * maxHp() * (0.16 + lek * 0.2) * (darPodz('klaster') ? 1.5 : 1) * (maVagon('lazne') ? 1.25 : 1),
-        0,
-        maxHp()
-      );
+    if (safe) S.hp = clamp(S.hp + Math.min(1, (naspal + zbyva) / 5) * maxHp() * (0.16 + lek * 0.2) * (darPodz('klaster') ? 1.5 : 1), 0, maxHp());
     const ut = zUtulna(this);
     if (ut && naspal + zbyva >= 4) dejUc('doma', 960, ut);
     this.lock = false;
@@ -1790,13 +1786,7 @@ export class Hra extends Dvur {
     denVanice(N);
     denVysilani(this, N);
     denVztahu(this);
-    // ve spacím voze se vyspí každý
-    if (maVagon('sklenik')) {
-      get('okurky', 2);
-      get('brambory', 2);
-    }
-    if (maVagon('lazne')) for (const q of S.parta) q.mood = Math.min(3, q.mood + 0.4);
-    if (maVagon('spaci')) for (const q of S.parta) q.mood = Math.min(3, q.mood + 0.4 + (stupen(vlakJa()?.up, 'kamna') > 2 ? 0.3 : 0));
+    ranoVeVlaku(get);
     // co se přes noc změnilo, je ráno z okna vidět
     if (jineObdobi(this.city) && this.floor) this.prekresli();
     if (svolaniObchodnici(c) && !S.stats.svolani) {

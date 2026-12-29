@@ -1,331 +1,370 @@
-// Nádraží: plánek kolejí kolem města, co je rozbité a kdo to spraví, co kdy přijede a co stojí na odstavné koleji.
+// Nádraží: co ti stojí na kolejích, jak přijít k dalšímu stroji, co kdy odjíždí a celá trať dopředu i s tím, co na ní chybí.
+// Odtud se nikdy neodjede jinak než tlačítkem, na kterém je napsané kam, za jak dlouho a za kolik.
 import type { Ui } from './ui';
-import { S, it, dayN, clamp, sviti } from '../core/state';
+import type { Hra } from '../game/base';
+import { S } from '../core/state';
 import { mn } from '../core/rod';
-import { misto, kMestu } from '../data/mista';
-import { AUT, poKoleji } from '../data/auta';
-import { project } from '../map/worldmap';
+import { misto, kMestu, jeMale, odVlaku } from '../data/mista';
+import { AUT, NEJEDE, poKoleji } from '../data/auta';
+import { DILO } from '../data/krajove';
+import { TAH } from '../data/vagony';
+import { UZEL } from '../data/vyroba';
+import { rychlU } from '../data/tuning';
 import * as D from '../game/doprava';
 import * as K from '../game/koleje';
 import * as O from '../game/obchod';
+import type { Auto } from '../game/obchod';
+import { cenaDepa, cenaLok, kdeMaji, kupLok, maDepo, ST_DEPA, sVozem } from '../game/depo';
+import { dilaTu, zalozDilo } from '../game/krajove';
+import { nastup } from '../game/jizda-vlaku';
+import { jeTu, vydrzi } from '../game/naklad';
 import { uNastupiste } from '../game/nadrazi';
+import { nejdeNastoupit, nejdeLok, vagTah } from '../game/souprava';
 import { domov } from '../game/svet';
+import { hotovoSt } from '../game/tuning';
+import { trva } from './cas';
 import { audio } from '../audio/audio';
-import { ic, im, autoIm, dni } from './kit';
-import { mojeIm } from './vagon3d';
+import { ic, U, vh, vw } from './kit';
+import { castka, sDluhem, zapl } from './platba';
 import { T } from './rozhovor';
+import { celaHtml, posliCety } from './trat';
+import { delkaStroje, fotoStroj, fotoVylep, VYSKA } from './vagon3d';
+import { vagony } from './vlak';
+import { staciV, veciHtml, zdrojeHtml } from './zdroje';
+import { upV } from '../data/tuning';
 
 export const NADCSS = `
-.nadr{width:min(1080px,95vw);display:grid;gap:10px}.nadr .plate{margin:0}.nadr .hl{display:grid;grid-template-columns:1fr 366px;gap:10px;height:min(56vh,440px)}
-.nadr .sch{position:relative;border-radius:4px;overflow:hidden;background:radial-gradient(90% 80% at 50% 50%,#2a241633,#0000 70%),var(--p0);box-shadow:inset 0 0 0 1px var(--l1),inset 0 0 40px #000}.nadr .sch svg{width:100%;height:100%;display:block}
-.nadr .us{fill:none;stroke-linecap:round}.nadr .us.pr{stroke:#0000;stroke-width:22;cursor:pointer}.nadr .us.ok{stroke:var(--zar);stroke-width:3.2}.nadr .us.okz{stroke:#ffb45422;stroke-width:12}.nadr .us.ne{stroke:#6d6147;stroke-width:2.4;stroke-dasharray:3 8}.nadr .us.de{stroke:var(--zar2);stroke-width:2.6;stroke-dasharray:9 7;animation:nadus 1.1s linear infinite}.nadr .us.vy{stroke:#fff0cc55;stroke-width:9}@keyframes nadus{to{stroke-dashoffset:-16}}
-.nadr .uz{cursor:pointer}.nadr .uz circle{fill:var(--p2);stroke:#7a6536;stroke-width:2;transition:stroke .12s}.nadr .uz.sv circle{fill:#5a3c10;stroke:var(--zar)}.nadr .uz:hover circle{stroke:var(--zar2)}.nadr .uz.on circle{stroke:var(--t0);stroke-width:3.4}.nadr .uz.tu circle{fill:var(--zar);stroke:var(--t0);cursor:default}.nadr .uz text{font:18px 'PT Sans Narrow';fill:var(--t2);text-anchor:middle;paint-order:stroke;stroke:#0b0b08;stroke-width:5px;stroke-linejoin:round;letter-spacing:.02em}.nadr .uz.on text,.nadr .uz.tu text{fill:var(--t0)}.nadr .uz.da text{fill:var(--t3);font-size:16px}
-.nadr .vl{fill:var(--zar2);filter:drop-shadow(0 0 5px #ffb454)}.nadr .vl.nakl{fill:#a39a80;filter:none}.nadr .vl.muj{fill:#fff0cc}
-.nadr .bk{overflow:auto;padding:12px 15px;border-radius:4px;display:flex;flex-direction:column;gap:9px}.nadr .bk h3{font-size:22px;display:flex;gap:9px;align-items:center}.nadr .bk h3 svg{font-size:19px;color:var(--zar)}.nadr .pod{font:15px 'PT Mono';color:var(--t2);display:flex;gap:4px 12px;flex-wrap:wrap;margin-top:-6px}.nadr .pod .d{color:var(--dobre)}.nadr .pod .z{color:var(--zle)}
-.nadr .opr{padding:9px 11px 11px;border-radius:4px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l2);display:grid;gap:7px}.nadr .opr h4{margin:0;font:400 15px 'Russo One';color:var(--t1);display:flex;gap:7px;align-items:center}.nadr .opr h4 small{margin-left:auto;font:14px 'PT Mono';color:var(--t2)}.nadr .opr h4 svg{font-size:18px;color:var(--t2)}
-.nadr .ch{display:flex;flex-wrap:wrap;gap:6px 11px}.nadr .ch span{display:inline-flex;gap:5px;align-items:center;font:15px 'PT Mono';color:var(--t1);cursor:help}.nadr .ch .im{width:32px;height:32px}.nadr .ch .z{color:var(--zle)}.nadr .ch.lid span{padding:3px 9px 3px 6px;border-radius:12px;background:var(--p3);font:15px 'PT Sans Narrow';color:var(--t2)}.nadr .ch.lid svg{font-size:16px;color:var(--zar)}
-.nadr .jet{display:grid;gap:6px;margin-top:auto}.nadr .jet button{display:grid;grid-template-columns:56px 1fr auto;gap:0 10px;align-items:center;text-align:left;min-height:52px;padding:4px 12px 4px 4px;border-radius:4px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1)}.nadr .jet button.g{background:var(--onb);box-shadow:var(--ons)}.nadr .jet button:hover:not(:disabled){filter:brightness(1.2)}.nadr .jet button:disabled{opacity:.55}.nadr .jet .aim,.nadr .jet button>svg{grid-row:1/3;width:56px;height:38px}.nadr .jet button>svg{height:30px;color:var(--zar2)}.nadr .jet b{font:400 15px 'Russo One'}.nadr .jet small{grid-column:2;font:14px 'PT Mono';color:var(--t2)}.nadr .jet small.z{color:var(--zle)}.nadr .jet em{grid-row:1/3;grid-column:3;font:400 17px 'Russo One';color:var(--zar2);font-style:normal;white-space:nowrap}
-.nadr .jet button.jzd{display:grid;grid-template-columns:1fr auto;gap:2px 14px;min-height:112px;padding:12px 26px 11px;border-radius:3px;color:#2a1d0c;background:radial-gradient(120% 90% at 30% 10%,#fff1,#0000 60%),repeating-linear-gradient(93deg,#0000000a 0 1px,#0000 1px 4px),linear-gradient(#b7975f,#9c7c48);box-shadow:none;-webkit-mask:radial-gradient(circle 9px at 0 50%,#0000 96%,#000) 0 0/51% 100% no-repeat,radial-gradient(circle 9px at 100% 50%,#0000 96%,#000) 100% 0/51% 100% no-repeat;mask:radial-gradient(circle 9px at 0 50%,#0000 96%,#000) 0 0/51% 100% no-repeat,radial-gradient(circle 9px at 100% 50%,#0000 96%,#000) 100% 0/51% 100% no-repeat}.nadr .jzd small{grid-column:1/3!important;display:flex;justify-content:space-between;font:14px 'PT Mono'!important;color:#4c371a!important;border-bottom:1px solid #4c371a55;padding-bottom:3px}.nadr .jzd b{font:400 20px/1.15 'Russo One'!important;align-self:center}.nadr .jzd b u{text-decoration:none;color:#7a2f16;padding:0 3px}.nadr .jzd em{grid-row:auto!important;grid-column:2!important;color:#2a1d0c!important;font:400 24px 'Russo One'!important;align-self:center}.nadr .jzd span{grid-column:1/3;font:15px 'PT Mono';color:#4c371a}
-.nadr .sp{display:grid;grid-template-columns:minmax(300px,1fr) 1.25fr;gap:10px}.nadr .tab{border-radius:4px;padding:9px 14px;background:linear-gradient(#0a0a08,#11100c);box-shadow:inset 0 0 0 1px var(--l2),inset 0 0 20px #000}.nadr .tab h4,.nadr .ods h4{margin:0 0 5px;font:400 14px 'Russo One';color:var(--t3);letter-spacing:.06em}.nadr .tab div{display:grid;grid-template-columns:78px 1fr auto;gap:10px;font:16px 'PT Mono';color:var(--zar2);padding:3px 0;border-top:1px solid #ffffff0a}.nadr .tab div span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nadr .tab div small{font:14px 'PT Mono';color:var(--t3)}.nadr .tab div.nakl{color:var(--t2)}.nadr .tab div.ted{color:var(--t0)}.nadr .tab div.ted small{color:var(--dobre)}.nadr .tab p{margin:4px 0;color:var(--t2);font:16px 'PT Sans Narrow'}
-.nadr .ods{border-radius:4px;padding:9px 12px}.nadr .ods .rd{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}.nadr .voz{display:grid;grid-template-columns:74px auto;gap:0 9px;align-items:center;text-align:left;padding:3px 12px 3px 3px;min-height:54px;border-radius:4px;background:var(--kar);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1)}.nadr .voz:hover{filter:brightness(1.18)}.nadr .voz .aim{grid-row:1/3;width:74px;height:48px}.nadr .voz>svg{grid-row:1/3;justify-self:center;font-size:30px;color:var(--t2)}.nadr .voz b{font:400 14px 'Russo One';align-self:end}.nadr .voz small{font:13px 'PT Mono';color:var(--t2);align-self:start}.nadr .voz.vic{grid-template-columns:26px auto;padding-left:12px;color:var(--t2)}.nadr .voz.vic svg{grid-row:1/3;font-size:24px;color:var(--zar)}
-@media(max-width:860px){.nadr{max-height:86vh;overflow:auto}.nadr .hl,.nadr .sp{grid-template-columns:1fr;height:auto}.nadr .sch{height:46vh}}
+.nadr{width:min(1240px,calc(var(--vw)*95));height:min(calc(var(--vh)*90),806px);display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px}.nadr .plate{margin:0;gap:12px;padding-right:46px}.nadr .plate>.i{font-size:25px;color:var(--zar)}.nadr .plate u{flex:1;text-decoration:none}.nadr .plate span{margin:0}.nadr .plate .pen{font:400 19px 'Russo One';color:var(--zar);white-space:nowrap}
+.nadr .dva{display:grid;grid-template-columns:minmax(0,1fr) 392px;gap:10px;min-height:0}.nadr .lev{display:grid;grid-template-rows:minmax(0,1fr) auto auto;gap:10px;min-height:0;min-width:0}
+.nadr .hro{position:relative;overflow:hidden;border-radius:4px;min-height:200px;background:radial-gradient(90% 110% at 62% 58%,#4a4230 0,#211d15 52%,#0c0b08 100%);box-shadow:inset 0 0 0 1px var(--l2)}.nadr .hro img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.nadr .hro:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0b0a08f0 0,#0b0a08b8 26%,#0b0a0800 56%),linear-gradient(0deg,#0b0a08cc 0,#0b0a0800 30%);pointer-events:none}.nadr .hrt{position:absolute;z-index:1;left:18px;top:15px;width:min(330px,60%);display:grid;gap:7px}.nadr .hrt h3{margin:0;font-size:26px;color:var(--t0);text-shadow:0 2px 6px #000}.nadr .hrt h3 small{display:block;font:16px 'PT Sans Narrow';color:var(--zar2)}.nadr .hrt p{margin:0;font:17px/1.25 'PT Sans Narrow';color:var(--t1);text-shadow:0 1px 3px #000}
+.nadr .hrf{position:absolute;z-index:1;left:18px;right:18px;bottom:12px;display:flex;flex-wrap:wrap;gap:5px 20px}.nadr .hrf span{display:inline-flex;gap:7px;align-items:center;font:16px 'PT Sans Narrow';color:var(--t2);cursor:help;text-shadow:0 1px 3px #000}.nadr .hrf .i{color:var(--zar);font-size:18px}.nadr .hrf b{font:16px 'PT Mono';letter-spacing:-.3px;color:var(--t0)}.nadr .hrf .z b{color:var(--zle)}
+.nadr .csty{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px;min-height:168px}.nadr .cstk{display:flex;flex-direction:column;gap:7px;padding:11px 13px 12px;border-radius:4px;background:linear-gradient(#0c0c09,#14130e);box-shadow:inset 0 0 0 1px var(--l2);min-width:0}.nadr .cstk.nej{box-shadow:inset 0 0 0 1px var(--zar)}.nadr .cstk h4{margin:0;display:flex;gap:8px;align-items:center;font:400 16px 'Russo One';color:var(--t1)}.nadr .cstk h4 .i{color:var(--zar);font-size:19px}.nadr .cstk h4 b{margin-left:auto;font:400 17px 'Russo One';color:var(--zar);white-space:nowrap}.nadr .cstk h4 b.z{color:var(--zle)}.nadr .cstk h4 small{margin-left:auto;font:15px 'PT Sans Narrow';color:var(--dobre)}
+.nadr .cstk p{margin:0;font:16px/1.25 'PT Sans Narrow';color:var(--t2)}.nadr .cstk p.z{color:var(--zle)}.nadr .cstk .bt{margin-top:auto;min-height:40px;font-size:14.5px;padding:6px 10px}.nadr .cstk .bt+.bt{margin-top:0}
+.nadr .dln{display:grid;grid-template-columns:1.2fr repeat(3,minmax(0,1fr));gap:8px;align-content:start;min-height:168px}.nadr .dln .jeda{grid-row:1/3}.nadr .dln button{display:grid;justify-items:start;align-content:center;gap:1px;min-height:80px;padding:8px 13px;border:0;border-radius:4px;background:linear-gradient(#1b1912,#14130e);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);text-align:left}.nadr .dln button:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--zar)}.nadr .dln button .i{font-size:22px;color:var(--zar);margin-bottom:3px}.nadr .dln b{font:400 15.5px 'Russo One'}.nadr .dln small{font:15px 'PT Sans Narrow';color:var(--t2)}.nadr .dln small.z{color:var(--zle)}.nadr .dln .jeda{background:linear-gradient(#ffc46b,#d98b2c);color:#241704;box-shadow:none}.nadr .dln .jeda .i,.nadr .dln .jeda small{color:#4a2f08}.nadr .dln .jeda .i{font-size:34px}.nadr .dln .jeda b{font-size:21px}.nadr .dln .jeda:hover{filter:brightness(1.07);box-shadow:none}.nadr .dln button:disabled{opacity:.5}
+.nadr .plcs{display:flex;gap:16px;min-width:0}.nadr .plc{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;align-content:start;min-width:0;flex:1 1 auto}.nadr .plc.mo{flex:0 0 auto;max-width:46%}.nadr .plcs.dve{flex-direction:column;gap:7px}.nadr .plcs.dve .plc.mo{max-width:none}.nadr .plc h4{margin:0;font:400 14.5px 'Russo One';color:var(--zar2)}.nadr .rad1{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(104px,1fr);gap:7px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#8a764a transparent;padding:1px}.nadr .st1{position:relative;display:grid;gap:0;padding:4px 9px 7px;border:0;border-radius:4px;background:linear-gradient(#24211a,#16150f);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);text-align:left;min-width:0}.nadr .st1:hover{filter:brightness(1.15)}.nadr .st1.on{box-shadow:inset 0 0 0 2px var(--zar)}
+.nadr .st1 .obz{height:52px;display:flex;align-items:flex-end;justify-content:center;border-bottom:2px solid #6d655866;margin-bottom:5px}.nadr .st1 .obz img{max-width:100%;max-height:52px;display:block}.nadr .st1.ne .obz img{filter:brightness(.3) grayscale(1)}.nadr .st1 b{display:flex;align-items:center;min-height:27px;font:400 13px/1.04 'Russo One';overflow:hidden;overflow-wrap:anywhere;color:var(--t1)}.nadr .st1 small{font:15px 'PT Sans Narrow';color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nadr .st1 small.d{color:var(--dobre)}.nadr .st1 small.c{color:var(--zar)}
+.nadr .pra{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0;min-width:0}.nadr .odz,.nadr .trk{border-radius:4px;padding:11px 13px 13px;min-width:0}.nadr .odz{background:linear-gradient(#0a0a08,#11100c);box-shadow:inset 0 0 0 1px var(--l2),inset 0 0 22px #000}.nadr .odz h4,.nadr .trk h4{margin:0 0 7px;font:400 14.5px 'Russo One';color:var(--zar2);display:flex;align-items:center;gap:8px}.nadr .odz p,.nadr .trk>p{margin:0;font:16.5px/1.25 'PT Sans Narrow';color:var(--t2)}
+.nadr .rdj{width:100%;display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:7px 8px;border:0;border-radius:3px;background:none;text-align:left;font:16.5px 'PT Mono';color:#d9a54a;border-bottom:1px solid #7a653633}.nadr button.rdj:hover{background:#ffb45414}.nadr .rdj.on{background:#ffb4541f}.nadr .rdj b{font:400 16px 'Russo One';color:#ffc772;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nadr .rdj small{font:15px 'PT Sans Narrow';color:var(--t2)}.nadr .rdj.nk,.nadr .rdj.nk b{color:#7d7257}.nadr .rdj.ted i{color:var(--dobre);font-style:normal}
+.nadr .jzd{position:relative;margin:7px 0 4px;display:grid;gap:3px;padding:11px 15px 12px;border-radius:3px;color:#2a1d0c;background:radial-gradient(120% 90% at 30% 10%,#fff1,#0000 60%),repeating-linear-gradient(93deg,#0000000a 0 1px,#0000 1px 4px),linear-gradient(#b7975f,#9c7c48)}.nadr .jzd b{font:400 18px 'Russo One'}.nadr .jzd span{font:16px/1.25 'PT Sans Narrow'}.nadr .jzd span.z{color:#7a1509}.nadr .jzd .bt{margin-top:7px}
+.nadr .trk{overflow:auto;scrollbar-width:thin;scrollbar-color:#8a764a transparent;background:linear-gradient(#0c0c09,#14130e);box-shadow:inset 0 0 0 1px var(--l2);display:flex;flex-direction:column;gap:9px}.nadr .trk h4{margin:0}.nadr .smr{display:flex;flex-wrap:wrap;gap:6px}.nadr .smr .tb{min-height:36px;padding:4px 12px;font-size:14.5px}.nadr .smr .tb u{width:8px;height:8px;border-radius:50%;background:var(--zle)}.nadr .smr .tb u.d{background:var(--dobre)}.nadr .smr .tb u.p{background:var(--zar)}.nadr .trk .pzn{margin-top:auto;font-size:15.5px;color:var(--t3)}
+@media(max-width:560px){.nadr .plate b{font-size:17px}.nadr .plate .tb{padding:5px 9px}}
+@media(max-width:940px),(max-height:560px){.nadr{height:auto;max-height:calc(var(--vh)*94);overflow:auto;grid-template-rows:none}.nadr .dva{grid-template-columns:1fr}.nadr .lev{grid-template-rows:none}.nadr .hro{height:230px}.nadr .csty{grid-auto-flow:row}.nadr .dln{grid-template-columns:1fr 1fr 1fr}.nadr .dln .jeda{grid-row:auto;grid-column:1/-1}.nadr .pra{grid-template-rows:none}.nadr .trk{overflow:visible}}@media(max-width:560px){.nadr .dln{grid-template-columns:1fr 1fr}.nadr .hrt{width:74%}}
 `;
-const W = 640,
-  V = 420;
-interface Uzel {
-  id: string;
-  /** kolik stanic odsud */ h: number;
-  x: number;
-  y: number;
-}
-/** Stanice kolem: světové strany sedí, vzdálenosti jsou stlačené, ať se vejdou i ty daleké a jména na sebe nelezou. */
-export function planek(m: string): Uzel[] {
-  const H = new Map([[m, 0]]),
-    Q = [m];
-  for (const a of Q) {
-    const h = H.get(a)!;
-    if (h > 2) continue;
-    for (const b of K.sousedi(a)) if (!H.has(b)) (H.set(b, h + 1), Q.push(b));
-  }
-  const p = (id: string) => project(misto(id)!.lat, misto(id)!.lon),
-    [x0, y0] = p(m),
-    L = [...H]
-      .filter(q => q[1])
-      .map(([id, h]) => {
-        const [x, y] = p(id);
-        return { id, h, x: x - x0, y: y - y0, d: Math.hypot(x - x0, y - y0) };
-      })
-      .sort((a, b) => Math.min(a.h, 2) - Math.min(b.h, 2) || a.d - b.d)
-      .slice(0, 13),
-    D0 = Math.max(...L.map(q => q.d), 1);
-  for (const q of L) {
-    const r = Math.pow(q.d / D0, 0.58) / (q.d || 1);
-    q.x *= r * (W / 2 - 62);
-    q.y *= r * (V / 2 - 46);
-  }
-  const M = [{ id: m, h: 0, x: 0, y: 0 }, ...L];
-  for (let k = 0; k < 90; k++)
-    for (let i = 0; i < M.length; i++)
-      for (let j = i + 1; j < M.length; j++) {
-        const a = M[i],
-          b = M[j],
-          dx = (b.x - a.x) / 92,
-          dy = (b.y - a.y) / 52,
-          d = Math.hypot(dx, dy);
-        if (d >= 1) continue;
-        const f = (1 - d) * 0.5,
-          ux = d > 0.01 ? dx / d : 0.7,
-          uy = d > 0.01 ? dy / d : 0.7;
-        if (i) ((a.x -= ux * f * 46), (a.y -= uy * f * 26));
-        b.x += ux * f * 46 * (i ? 1 : 2);
-        b.y += uy * f * 26 * (i ? 1 : 2);
-      }
-  return M.map(q => ({ id: q.id, h: q.h, x: clamp(q.x + W / 2, 58, W - 58), y: clamp(q.y + V / 2 - 6, 24, V - 34) }));
-}
 const cas = (t: number) => {
   const m = Math.floor(((t % 1440) + 1440) % 1440);
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 };
-/** Jak dlouho se jede, co nejkratším slovem. */
-const jizda = (den: number) =>
-  den < 0.95
-    ? `${Math.max(1, Math.round(den * 24))} h`
-    : den < 1.95
-      ? `${String(Math.round(den * 10) / 10).replace('.', ',')} dne`
-      : dni(Math.round(den));
-/** nastoupit = hráč klikl na stojící vlak: rovnou se vybírá, kam. */
-export function nadraziOkno(ui: Ui, nastoupit = false) {
-  const G = ui.G,
+/** Stroje na koleje od nejmenšího: každý další chce větší město, nebo si ho člověk spraví a postaví sám. */
+const STROJE = ['drezina', 'motorova', 'parni', 'vlak', 'obrneny', 'kolos'];
+const moje = (): Auto[] => ((S.auta || []) as Auto[]).filter(a => !a.vrak && poKoleji(a.t));
+/** Co je vybrané: vlastní stroj, nebo druh stroje, ke kterému se dá přijít. */
+type Vyb = { a: string } | { t: string };
+/**
+ * @param nastoupit hráč klikl na stojící osobní vlak: rovnou se ukáže jeho jízdenka
+ * @param co druh stroje, nebo id vlastního, který má být vybraný
+ */
+export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
+  const G = ui.G as unknown as Hra,
     m = kMestu(S.city);
   if (!K.naTrati(m)) return;
+  K.ptejSeNaDepo();
   const e = ui.win('nadrazi', '<div class="nadr"></div>', {}).firstElementChild as HTMLElement,
-    U = planek(m),
-    P = Object.fromEntries(U.map(u => [u.id, u])),
-    US = K.useky().filter(u => P[u[0]] && P[u[1]]),
-    dojede = (id: string) => K.poKolejich(m, id),
-    /** nejbližší místo, kam se dá jet, nebo kde má smysl začít s opravou */
-    prvni = () => {
-      const S1 = K.sousedi(m)
-        .slice()
-        .sort((a, b) => K.usek(m, a)[2] - K.usek(m, b)[2]);
-      return (nastoupit && uNastupiste()?.z) || S1.find(b => !K.opraveno(m, b)) || S1[0];
-    };
+    mat = ui.G.view.pm,
+    tady = () => moje().filter(jeTu),
+    zpet: [string, () => void] = ['Nádraží', () => nadraziOkno(ui, false, 'a' in vyb ? vyb.a : vyb.t)];
   audio.scene('map');
-  let sel = prvni();
-  const vPraci = K.naPraci;
-  const cesta = (id: string) => K.poKolejich(m, id, false, 1);
-  const schema = () => {
-    const vyb = new Set<string>(),
-      c = cesta(sel);
-    if (c) for (let i = 1; i < c.L.length; i++) vyb.add(K.klicTrati(c.L[i - 1], c.L[i]));
-    const cara = (u: K.Usek, cls: string) =>
-      `<path class="us ${cls}" data-us="${u[0]}|${u[1]}" d="M${P[u[0]].x.toFixed(1)} ${P[u[0]].y.toFixed(1)}L${P[u[1]].x.toFixed(1)} ${P[u[1]].y.toFixed(1)}"/>`;
-    return `<svg viewBox="0 0 ${W} ${V}" preserveAspectRatio="xMidYMid meet">${US.filter(u => vyb.has(K.klicTrati(u[0], u[1])))
-      .map(u => cara(u, 'vy'))
-      .join(
-        ''
-      )}${US.map(u => (K.opraveno(u[0], u[1]) ? cara(u, 'okz') + cara(u, 'ok') : vPraci(u[0], u[1]) ? cara(u, 'de') : cara(u, 'ne'))).join('')}${US.map(u => cara(u, 'pr')).join('')}<g class="vlk"></g>${U.map(
-      u =>
-        `<g class="uz ${u.id === m ? 'tu' : ''} ${u.id === sel ? 'on' : ''} ${sviti(u.id) ? 'sv' : ''} ${u.h > 1 ? 'da' : ''}" data-u="${u.id}"><circle cx="${u.x.toFixed(1)}" cy="${u.y.toFixed(1)}" r="${u.h > 1 ? 7 : 10}"/><text x="${u.x.toFixed(1)}" y="${(u.y + (u.h > 1 ? 24 : 28)).toFixed(1)}">${misto(u.id)!.cs}</text></g>`
-    ).join('')}</svg>`;
+  const SM = K.smery(m);
+  let vyb: Vyb =
+      co && STROJE.includes(co)
+        ? { t: co }
+        : co && moje().some(a => a.id === co)
+          ? { a: co }
+          : tady().length
+            ? { a: tady().sort((a, b) => (TAH[b.t] || 0) - (TAH[a.t] || 0))[0].id }
+            : { t: STROJE.find(t => D.vrakyKoleje(t).some(a => a.kde === S.city) || maDepo(t)) || 'drezina' },
+    /** kam se zrovna ukazuje jízdenka */ jizd: string | null = (nastoupit && uNastupiste()?.z) || null,
+    /** která trať je rozbalená: napřed ta, na které je co spravit */ smer = Math.max(
+      0,
+      SM.findIndex(L => K.celaTrat(L).U.length)
+    );
+  // ——— obrázek nahoře ———
+  const obr = (a: { t: string; st: number; up: string[]; vag?: string[] }) => {
+    const uzke = vw() < 940 || vh() < 560,
+      w = Math.min(1240, vw() * 0.95) - (uzke ? 28 : 430),
+      h = uzke ? 230 : Math.max(220, Math.min(806, vh() * 0.9) - 480),
+      k = Math.min(1.6, (devicePixelRatio || 1) * U.k);
+    return `<img src="${fotoVylep({ ...a, st: Math.max(60, a.st), up: upV(a) }, mat, 'celo', [Math.round(w * k), Math.round(h * k)])}" alt="">`;
   };
-  /** Vlaky na plánku jsou tam, kde právě opravdu jsou. */
-  const vlaky = () => {
-    const g = e.querySelector('.vlk');
-    if (!g) return;
-    g.innerHTML = K.vlakyTed()
-      .filter(v => P[v.a] && P[v.b])
-      .map(v => {
-        const a = P[v.a],
-          b = P[v.b],
-          t = clamp(v.t, 0.06, 0.94);
-        return `<rect class="vl ${v.kind === 'nakladni' ? 'nakl' : v.kind === 'muj' ? 'muj' : ''}" x="-9" y="-3.4" width="18" height="6.8" rx="2.4" transform="translate(${(a.x + (b.x - a.x) * t).toFixed(1)} ${(a.y + (b.y - a.y) * t).toFixed(1)}) rotate(${((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI).toFixed(1)})"/>`;
-      })
-      .join('');
+  type F = [string, string, string, string, boolean?];
+  const fakta = (L: F[]) =>
+    `<div class="hrf">${L.map(f => `<span class="${f[4] ? 'z' : ''}" ${T(f[1], f[3])}>${ic(f[0])}${f[1]}<b>${f[2]}</b></span>`).join('')}</div>`;
+  const umi = (t: string): F[] => {
+    const A = AUT[t];
+    return [
+      ['crate', 'uveze', O.beden(A.bedny), 'Bedna je patnáct uhlí, deset ryb nebo pět lékárniček.'],
+      ['map', 'za den', O.cz(A.km) + ' km', 'Po opravené trati.'],
+      ...(TAH[t] ? [['vlak', 'utáhne', mn(TAH[t], 'vagon', 'vagony', 'vagonů'), 'Ve vagonech se dá bydlet, vařit i pracovat.'] as F] : []),
+      A.pali ? (D.spotreba(t, []) as unknown as F) : ['hand', 'palivo', 'žádné', 'Šlapeš sám.'],
+      ...(A.lidi && A.lidi > 1 ? [['people', 'posádka', String(A.lidi), 'Když je vás míň, pojede pomaleji.'] as F] : [])
+    ];
   };
-  const oprava = (a: string, b: string) => {
-    const c = K.cenaUseku(a, b),
-      pr = vPraci(a, b),
-      hl = `<h4>${ic('kolej')}${misto(a)!.cs} – ${misto(b)!.cs}<small>${c.km} km</small></h4>`;
-    if (pr)
-      return `<div class="opr">${hl}<div class="ch lid"><span>${ic('hammer')}Četa na tom dělá, hotovo za ${dni(Math.max(1, pr.do - dayN()))}</span></div></div>`;
-    const lidi = K.cetaLidi(a, b),
-      ch = K.chybiNa(a, b)[0],
-      ne = !lidi ? 'Nemáš koho poslat. Sprav ji cestou, drezínou.' : ch ? `Chybí ${it(ch[0]).cs.toLowerCase()} ${ch[1]}×.` : '';
-    return `<div class="opr">${hl}<div class="ch">${c.co
-      .map(([i, n]) => {
-        const mam = K.naTrat(i);
-        return `<span class="${mam < n ? 'z' : ''}" ${T(
-          it(i).cs,
-          i === 'ocel' ? 'Kolejnice z válcovny dá tolik co pět kusů oceli.' : 'Bere se ze skladu, batohu i z aut.',
-          [
-            ['třeba', n],
-            ['máš', mam]
+  // ——— vlastní stroj ———
+  const hlMoje = (a: Auto): string => {
+    const tu = jeTu(a),
+      V = a.vag?.length || 0,
+      kde = a.trasa ? 'jezdí sám na trase' : tu ? 'stojí tady' : `stojí v místě ${misto(a.kde)?.cs || '?'}`,
+      st = Math.round(D.nejhorsiSt(a)),
+      d = vydrzi(a, 'pal');
+    return `<div class="hro">${obr(a)}<div class="hrt"><h3>${O.autoJm(a)}<small>${a.jm ? AUT[a.t].cs.toLowerCase() + ', ' : ''}${kde}</small></h3>${
+      tu && st < NEJEDE ? '<p>Je rozbitý. Bez opravy se nehne.</p>' : ''
+    }</div>${fakta([
+      ['wrench', 'stav', st + ' %', 'Čím horší, tím častěji se cestou něco pokazí.', st < 35],
+      ['map', 'za den', O.cz(Math.round(AUT[a.t].km * rychlU(a.up))) + ' km', 'Po opravené trati.'],
+      ...(AUT[a.t].pali
+        ? [
+            [
+              'fuel',
+              'dojede',
+              d === Infinity ? 'kamkoliv' : O.cz(Math.floor(d / 10) * 10) + ' km',
+              'S palivem, které veze. Doma se před cestou naloží, kolik je potřeba.',
+              d < 100
+            ] as F
           ]
-        )}>${im(i)}${Math.min(mam, 9999)}/${n}</span>`;
-      })
-      .join(
-        ''
-      )}</div>${c.pom.length ? `<div class="ch lid">${c.pom.map(p => `<span ${T(p.cs, p.t)}>${ic(p.ic)}${p.cs}</span>`).join('')}</div>` : ''}<button class="bt ${ne ? '' : 'g'}" data-ceta="${a}|${b}" ${ne ? 'disabled' : ''} ${T(
-      'Poslat četu',
-      ne || 'Lidé to spraví bez tebe. Opravená trať vydrží napořád a jezdí po ní vlaky.',
-      [
-        ['hotovo za', dni(c.dni)],
-        ['lidí', lidi]
-      ]
-    )}>${ic('people')}Poslat četu, ${dni(c.dni)}</button></div>`;
+        : []),
+      ...(V ? [['vlak', 'vagonů', `${V} z ${vagTah(a)}`, 'Víc utáhne s lepšími koly a spřáhly, nebo s další lokomotivou.'] as F] : [])
+    ])}</div>`;
   };
-  /** Čím se tam dá po kolejích jet a co to bude stát. */
-  const jet = (id: string) => {
-    const V0 = D.cim(id).filter(a => a && poKoleji(a.t)),
-      spoj = V0.find(a => K.jeSpoj(a));
-    if (!V0.length) {
-      const jde = D.stavitelna().find(d => d.id === 'drezina');
-      return jde
-        ? `<div class="jet"><button data-stav="${jde.id}" ${T(jde.cs, jde.t)}>${autoIm(jde.id)}<b>Postavit drezínu</b><small>po rozbité trati, a cestou ji spravíš</small></button></div>`
-        : '';
+  const dilna = (a: Auto): string => {
+    const tu = jeTu(a),
+      vlak = !!TAH[a.t],
+      st = Math.round(D.nejhorsiSt(a)),
+      nic = nejdeNastoupit(a),
+      [n, z] = hotovoSt(a),
+      B = (d: string, i: string, cs: string, pod: string, tip: string, ne = '', cls = '') =>
+        `<button data-${d} class="${cls}" ${ne ? 'disabled' : ''} ${T(cs, ne ? ne + '.' : tip)}>${ic(i)}<b>${cs}</b><small>${pod}</small></button>`;
+    if (!tu)
+      return `<div class="dln">${B(`mapa="${a.kde}"`, 'map', 'Ukázat na mapě', misto(a.kde)?.cs || '', 'Kde stojí a jak se k němu dostaneš.', '', 'jeda')}${vlak ? B('okno="vagony"', 'vlak', 'Prohlédnout', 'co veze a umí', 'Vagony, náklad i výbava.') : ''}</div>`;
+    return `<div class="dln">${B('jet', 'map', 'Vyrazit', 'vybereš cíl na mapě', 'Otevře mapu. Vyjede se až tam, tlačítkem u cíle.', st < NEJEDE ? 'Napřed ho oprav' : '', 'jeda')}${
+      vlak
+        ? B(
+            'nast',
+            'exit',
+            'Nastoupit',
+            nic ? 'chce služební vůz' : 'bydlet a jet uvnitř',
+            'Ve vlaku se dá spát, vařit a pracovat. Město zůstane, jak je.',
+            nic
+          ) +
+          B('okno="vagony"', 'vlak', 'Souprava', `${a.vag?.length || 0} z ${vagTah(a)} vagonů`, 'Připojit, prodat a přehodit vagony i lokomotivy.')
+        : ''
+    }${B('okno="naklad"', 'crate', 'Náklad', `${Math.round(O.zabira(a))}/${O.beden(O.kapacita(a))}`, 'Naložit a vyložit.')}${
+      vlak
+        ? B('okno="vybava"', 'wrench', 'Výbava', `${n} z ${z} dílů`, 'Kola, kotel, pluh, plát a další. Uvidíš je rovnou na vlaku.') +
+          B('okno="nater"', 'barva', 'Nátěr', 'barvy a znaky', 'Přemaluješ celou soupravu.')
+        : ''
+    }${st < 100 ? B('okno="oprava"', 'hammer', 'Opravit', `stav ${st} %`, 'Co na to je potřeba, uvidíš předem.') : ''}</div>`;
+  };
+  // ——— druh stroje a jak k němu přijít ———
+  const cesty = (t: string): string => {
+    const A = AUT[t],
+      C: string[] = [],
+      sou = tady().find(a => TAH[a.t] && a.vag?.length && t !== 'drezina' && !nejdeLok(a));
+    // depo
+    if (cenaDepa(t) && ['drezina', 'motorova', 'parni', 'vlak'].includes(t)) {
+      const tu = maDepo(t),
+        kde = tu ? undefined : kdeMaji(t),
+        c = cenaDepa(t),
+        pl = zapl(c),
+        voz = sVozem(t).length > 0;
+      C.push(`<div class="cstk"><h4>${ic('coin')}Koupit v depu<b class="${tu && !pl.jde ? 'z' : ''}">${castka(c)}</b></h4><p>${tu ? `${voz ? 'I se služebním vozem, dá se v něm hned bydlet. ' : ''}Stav ${ST_DEPA} %.` : jeMale(odVlaku(S.city)) ? 'Depo je jen ve městech.' : `Tady ho nemají, je to na ně malé nádraží. Prodávají ho v místě ${kde ? misto(kde)!.cs : '?'}.`}</p>${
+        tu
+          ? `${pl.t ? `<p class="${pl.jde ? '' : 'z'}">${pl.t}</p>` : ''}<button class="bt g" data-koup ${pl.jde ? '' : 'disabled'} ${T('Koupit', 'Postaví se na kolej tady u nádraží a nikam sám neodjede.', pl.r)}>${ic('coin')}Koupit za ${castka(c)}</button>${sou ? `<button class="bt" data-kvlaku="${sou.id}" ${T('Další do soupravy', 'Bude pomáhat táhnout. Uvidíš ji na vlaku, než ji zaplatíš.')}>${ic('vlak')}K vlaku ${O.autoJm(sou)} za ${castka(cenaLok(t))}</button>` : ''}`
+          : kde
+            ? `<button class="bt" data-mapa="${kde}">${ic('map')}Ukázat na mapě</button>`
+            : ''
+      }</div>`); // prettier-ignore
     }
-    return `<div class="jet">${V0.map(a => {
-      const c = D.planCesty(G as any, id, a),
-        d = D.dopad(c),
-        malo = !!c.pal && c.pal[2] < c.pal[1],
-        smrt = d.hp >= S.hp,
-        ne =
-          c.ne ||
-          (malo
-            ? `Málo paliva: ${it(c.pal![0]).cs.toLowerCase()} ${String(c.pal![1]).replace('.', ',')}`
-            : smrt
-              ? `Tohle bys nepřežil${S.zena ? 'a' : ''}`
-              : ''),
-        n = c.oprava?.U.length || 0,
-        dal = [
-          c.jizdne ? `${c.jizdne} ₽` : '',
-          n ? `cestou ${n === 1 ? 'spravíš úsek' : `spravíš ${mn(n, 'úsek', 'úseky', 'úseků')}`}` : c.roz ? 'po rozbité trati' : '',
-          c.jidlo > c.mam ? 'málo jídla' : '',
-          d.hp ? `−${d.hp} zdraví` : ''
-        ].filter(Boolean);
-      if (a === spoj && !ne)
-        return `<button class="jzd" data-jed="${a!.id}" ${T('Jízdenka', 'Klikni a jedeš. Vlak jede sám, s sebou máš jen to, co uneseš. V čase je i čekání, takže když už stojí u nástupiště, jsi tam dřív.', c.rych as any)}><small><span>Osobní vlak</span><span>č. ${String(1000 + (Math.floor(S.t / 7) % 9000)).padStart(6, '0')}</span></small><b>${misto(m)!.cs} <u>–</u> ${misto(id)!.cs}</b><em>${jizda(c.den)}</em><span>${c.jizdne} ₽${K.stojici() && K.stojici() === c.pres?.[1] ? ' · stojí u nástupiště' : ''}${c.jidlo > c.mam ? ' · vezmi si jídlo' : ''}</span></button>`;
-      return `<button class="${ne || spoj ? '' : 'g'}" data-jed="${a!.id}" ${ne ? 'disabled' : ''} ${T(
-        O.autoJm(a!),
-        ne ||
-          (c.pres && c.pres.length > 2
-            ? 'Přes: ' +
-              c.pres
-                .slice(1, -1)
-                .map(q => misto(q)!.cs)
-                .join(', ')
-            : AUT[a!.t].t),
-        c.rych as any
-      )}>${mojeIm(a!, G.view.pm)}<b>${O.autoJm(a!)}</b><small class="${ne ? 'z' : ''}">${ne || dal.join(' · ') || `${c.km} km`}</small><em>${c.ne ? '' : jizda(c.den)}</em></button>`;
+    // starý stroj: tady, nebo jinde
+    const V = D.vrakyKoleje(t).sort((a, b) => +(b.kde === S.city) - +(a.kde === S.city) || km(a.kde) - km(b.kde));
+    if (V.length || A.vrak) {
+      const v = V[0];
+      if (!v)
+        C.push(
+          `<div class="cstk"><h4>${ic('wrench')}Opravit starý</h4><p>O žádném zatím nevíš. Odstavené stroje stojí na nádražích po celé zemi. Který najdeš, ten uvidíš tady i na mapě.</p></div>`
+        );
+      else {
+        const L = D.cenaVraku(v),
+          tu = v.kde === S.city,
+          ok = staciV(L);
+        // vlastní kostra se dodělává stejně jako starý stroj, jen se tak nejmenuje
+        C.push(`<div class="cstk nej"><h4>${ic(v.dil ? 'hammer' : 'wrench')}${v.dil ? 'Dodělat' : 'Opravit starý'}<small>${v.dil ? 'kostra stojí' : 'nejlevnější'}</small></h4><p>${tu ? (v.dil ? 'Čeká na koleji. Ještě chce:' : 'Stojí přímo tady.') : `${v.id.startsWith('depo:') ? 'Železničáři říkají, že stojí v depu' : 'Stojí v místě'} ${misto(v.kde)!.cs}, ${O.cz(Math.round(km(v.kde) / 10) * 10)} km. Dojeď tam a vezmi s sebou:`}</p>${tu ? zdrojeHtml(L) : veciHtml(L)}${
+          tu
+            ? `<button class="bt g" data-vrak="${v.id}" ${ok ? '' : 'disabled'} ${T(v.dil ? 'Dodělat' : 'Opravit', ok ? 'Bude hned tvůj. Lepší mechanik ho spraví líp.' : 'Něco ještě chybí, je to červeně.', [['zabere', '6 h']])}>${ic(v.dil ? 'hammer' : 'wrench')}${v.dil ? 'Dodělat' : 'Opravit'}, 6 hodin</button>`
+            : `${ok ? '<p>Všechno máš, stačí to naložit.</p>' : ''}<button class="bt" data-mapa="${v.kde}">${ic('map')}Ukázat na mapě</button>`
+        }</div>`); // prettier-ignore
+      }
+    }
+    // vlastní stavba
+    const dilo = DILO[t];
+    if (A.stavba) {
+      const L = D.cenaStavby(A),
+        ok = staciV(L);
+      C.push(`<div class="cstk"><h4>${ic('hammer')}Postavit</h4><p>Z tvého materiálu, stav ${D.stavPoStavbe()} %.</p>${zdrojeHtml(L)}<button class="bt ${ok ? 'g' : ''}" data-postav ${ok ? '' : 'disabled'} ${T('Postavit', ok ? 'Bude stát na koleji tady u nádraží.' : 'Něco ještě chybí, je to červeně.')}>${ic('hammer')}Postavit, ${D.hodinStavby(A)} h</button></div>`); // prettier-ignore
+    } else if (dilo && !V.some(v => v.dil)) {
+      const umim = dilaTu().some(d => d.t === t),
+        ok = staciV(dilo.kos);
+      C.push(`<div class="cstk"><h4>${ic('hammer')}Postavit doma</h4><p>${umim ? 'Napřed kostra, zbytek se dodělá na koleji.' : S.city !== domov() ? 'Staví se jen doma, na vlastním nádraží.' : `Napřed výzkum ${UZEL[dilo.v]?.cs || ''}.`}</p>${zdrojeHtml(dilo.kos)}${umim ? `<button class="bt ${ok ? 'g' : ''}" data-dilo ${ok ? '' : 'disabled'} ${T('Založit kostru', ok ? 'Bude stát na koleji a dodělá se jako starý stroj.' : 'Na kostru ještě něco chybí.')}>${ic('hammer')}Založit kostru</button>` : ''}</div>
+      <div class="cstk"><h4>${ic('wrench')}Potom ještě</h4><p>Až bude stát kostra.</p>${veciHtml(dilo.dil)}</div>`); // prettier-ignore
+    }
+    return `<div class="csty">${C.join('')}</div>`;
+  };
+  const km = (id: string) => K.poKolejich(m, kMestu(id), false, 1, true)?.km ?? 1e6;
+  const hlStroj = (t: string): string =>
+    `<div class="hro">${obr({ t, st: 90, up: [], vag: sVozem(t) })}<div class="hrt"><h3>${AUT[t].cs}</h3><p>${DILO[t]?.p || AUT[t].t}</p></div>${fakta(umi(t))}</div>`;
+  /** Krátce na kartě, jak je k mání nejlevněji. */
+  const jak = (t: string): [string, string] => {
+    const V = D.vrakyKoleje(t);
+    if (V.some(a => a.kde === S.city)) return [V.some(a => a.dil) ? 'kostra čeká' : 'stojí tu starý', 'd'];
+    if (V.length) return ['starý: ' + misto(V.sort((a, b) => km(a.kde) - km(b.kde))[0].kde)!.cs, 'd'];
+    if (maDepo(t)) return [castka(cenaDepa(t)), 'c'];
+    if (AUT[t].stavba || dilaTu().some(d => d.t === t)) return ['dá se postavit', ''];
+    if (DILO[t]) return ['staví se doma', ''];
+    return ['jinde', ''];
+  };
+  const police = (): string => {
+    const M = moje().sort((a, b) => +jeTu(b) - +jeTu(a) || (TAH[b.t] || 0) - (TAH[a.t] || 0)),
+      karta = (d: string, on: boolean, t: string, st: number, up: string[], b: string, small: string, cls: string, ne = false) =>
+        `<button class="st1 ${on ? 'on' : ''} ${ne ? 'ne' : ''}" ${d}><span class="obz"><img src="${fotoStroj(t, st, up, mat)}" alt="" style="aspect-ratio:${delkaStroje(t) / VYSKA}"></span><b>${b}</b><small class="${cls}">${small}</small></button>`;
+    return `${
+      M.length
+        ? `<div class="plc mo"><h4>Tvoje</h4><div class="rad1" style="grid-auto-columns:128px">${M.map(a =>
+            karta(`data-moje="${a.id}"`, 'a' in vyb && vyb.a === a.id, a.t, Math.max(60, a.st), upV(a).filter(u => /^(n:|nL:)/.test(u)), O.autoJm(a), a.trasa ? 'jezdí na trase' : jeTu(a) ? (a.vag?.length ? mn(a.vag.length, 'vagon', 'vagony', 'vagonů') : 'stojí tady') : misto(a.kde)?.cs || '', jeTu(a) ? 'd' : '')
+          ).join('')}</div></div>` // prettier-ignore
+        : ''
+    }<div class="plc"><h4>Stroje na koleje a jak k nim přijít</h4><div class="rad1">${STROJE.map(t => {
+      const [s, c] = jak(t);
+      return karta(`data-stroj="${t}"`, 't' in vyb && vyb.t === t, t, 90, [], AUT[t].cs, s, c, !c && !moje().some(a => a.t === t));
+    }).join('')}</div></div>`;
+  };
+  // ——— odjezdy ———
+  const jizdenka = (z: string): string => {
+    const c = D.planCesty(G, z, K.SPOJ()),
+      stoji = uNastupiste()?.z === z ? uNastupiste()! : null,
+      d = D.dopad(c),
+      ne = c.ne || (d.hp >= S.hp ? 'Tohle bys nepřežil' + (S.zena ? 'a' : '') : '');
+    return `<div class="jzd"><b>${misto(z)!.cs}</b><span>${stoji ? `Vlak stojí u nástupiště, odjíždí v ${cas(Math.max(S.t, stoji.odj))}.` : 'Počkáš na vlak a pojedeš.'} Tam budeš za ${trva(c.den * 24)}.</span><span>${c.jizdne ? `Jízdenka ${castka(c.jizdne)} pro celou partu.` : 'Vezou zadarmo.'} S sebou máš jen to, co uneseš, vlastní vlak zůstane tady.</span>${ne ? `<span class="z">${ne}.</span>` : ''}<button class="bt" data-jet-spoj="${z}" ${ne ? 'disabled' : ''}>${ic('train')}Jet osobním vlakem</button></div>`; // prettier-ignore
+  };
+  const odjezdy = (): string => {
+    const st = uNastupiste(),
+      vid = new Set<string>(),
+      L = K.jizdniRad(m)
+        .filter(q => (q.stoji || q.za) && !vid.has(q.z + q.nakl) && vid.add(q.z + q.nakl))
+        .slice(0, 5);
+    if (!L.length) return `<div class="odz"><h4>${ic('clock')}ODJEZDY</h4><p>Nic nejede. Trať je ze všech stran rozbitá.</p></div>`;
+    return `<div class="odz"><h4>${ic('clock')}ODJEZDY</h4>${L.map(q => {
+      const ted = !q.nakl && st?.z === q.z,
+        kdy = ted ? Math.max(S.t, st!.odj) : q.stoji ? S.t + q.stoji : S.t + q.za + 34,
+        z = Math.floor(kdy / 1440) - Math.floor(S.t / 1440),
+        den = ['', 'zítra', 'pozítří'][Math.min(z, 2)];
+      return q.nakl
+        ? `<div class="rdj nk"><span>${cas(kdy)}</span><b>${misto(q.z)!.cs}</b><small>nákladní${den ? ', ' + den : ''}</small></div>`
+        : `<button class="rdj ${ted ? 'ted' : ''} ${jizd === q.z ? 'on' : ''}" data-odj="${q.z}" ${T('Osobní vlak', 'Klikni a uvidíš jízdenku. Ještě se nikam nejede.')}><span>${cas(kdy)}</span><b>${misto(q.z)!.cs}</b><small>${ted ? '<i>stojí tu</i>' : den || 'osobní'}</small></button>${jizd === q.z ? jizdenka(q.z) : ''}`;
     }).join('')}</div>`;
   };
-  const bok = () => {
-    const c = cesta(sel);
-    if (!c) return '';
-    const R = K.rozbiteNa(c.L),
-      hot = dojede(sel);
-    return `<h3>${misto(sel)!.cs}${sviti(sel) ? ic('bulb') : ''}</h3><div class="pod"><span>${hot?.km ?? c.km} km</span>${
-      hot ? '<span class="d">jezdí tam vlaky</span>' : `<span class="z">rozbitých ${c.roz} km</span>`
-    }${c.L.length > 2 && !hot ? `<span>chybí ${mn(R.length, 'úsek', 'úseky', 'úseků')}</span>` : ''}</div>${R.length ? oprava(...R[0]) : ''}${jet(sel)}`;
-  };
-  const rad = () => {
-    const L = K.jizdniRad(m)
-      .filter(q => q.stoji || q.za)
-      .slice(0, 4);
-    if (!L.length) return `<p>Nic nejede. Trať je ze všech stran rozbitá.</p>`;
-    return L.map(q => {
-      const t = S.t + q.za,
-        z = Math.floor(t / 1440) - Math.floor(S.t / 1440);
-      return `<div class="${q.stoji ? 'ted' : ''} ${q.nakl ? 'nakl' : ''}"><b>${q.stoji ? 'stojí' : cas(t)}</b><span>${misto(q.z)!.cs}</span><small>${q.stoji ? `odjede ${cas(uNastupiste() ? Math.max(S.t, uNastupiste()!.odj) : S.t + q.stoji)}` : ['', 'zítra, ', 'pozítří, '][Math.min(z, 2)] + (q.nakl ? 'nákladní' : 'osobní')}</small></div>`;
-    }).join('');
-  };
-  const kolej = () => {
-    const A = O.autaTu().filter(a => poKoleji(a.t) && !a.trasa),
-      Vr = D.vrakyTu().filter(a => poKoleji(a.t)),
-      St = D.stavitelna().filter(d => poKoleji(d.id)),
-      doma = domov() === S.city;
-    return `<div class="rd">${[...A, ...Vr]
-      .map(
-        a =>
-          `<button class="voz" data-voz="${a.id}" ${T(O.autoJm(a), AUT[a.t].t, [
-            ['uveze', O.beden(O.kapacita(a))],
-            ['za den', AUT[a.t].km + ' km']
-          ])}>${autoIm(a.t, !!a.vrak)}<b>${O.autoJm(a)}</b><small>${a.vrak ? 'vrak, jde spravit' : a.nak.length ? 'naloženo ' + O.beden(O.naplneno(a.nak)) : `stav ${Math.round(a.st)} %`}</small></button>`
-      )
-      .join('')}${D.vrakyJinde()
-      .filter(a => poKoleji(a.t))
-      .map(
-        a =>
-          `<button class="voz" data-jinde="${a.kde}" ${T(O.autoJm(a), 'Ukáže na mapě, kde stojí a co vzít na opravu.')}>${autoIm(a.t, true)}<b>${O.autoJm(a)}</b><small>vrak, ${misto(a.kde)!.cs}</small></button>`
-      )
-      .join(
-        ''
-      )}${St.length ? `<button class="voz vic" data-stav="${St[0].id}" ${T('Postavit stroj na koleje', 'Drezína, motorový vůz a další, z tvého materiálu.')}>${ic('hammer')}<b>Postavit</b><small>${St.length === 1 ? St[0].cs.toLowerCase() : 'na výběr ' + St.length}</small></button>` : ''}${
-      domov()
-        ? `<button class="voz vic" data-steh ${T('Přestěhovat domov', doma ? 'Naložit sklad, stroje i lidi a začít znovu jinde. Tady zůstane osada.' : 'Tohle město by mohlo být tvůj nový domov.')}>${ic('home')}<b>Stěhování</b><small>${doma ? 'domov na kolejích' : 'sem, nebo jinam'}</small></button>`
+  // ——— trať ———
+  const trat = (): string => {
+    const L = SM[smer];
+    return `<div class="trk"><h4>${ic('kolej')}TRAŤ</h4>${
+      SM.length > 1
+        ? `<div class="smr">${SM.map((q, i) => {
+            const t = K.celaTrat(q);
+            return `<button class="tb ${i === smer ? 'on' : ''}" data-smer="${i}">${misto(q[q.length - 1])!.cs}<u class="${t.U.length ? '' : t.prace.length ? 'p' : 'd'}"></u></button>`;
+          }).join('')}</div>`
         : ''
-    }</div>`;
-  };
-  /** Města, kam už odsud hráč dojel: tabule na nádraží je zná jménem. */
-  const spojena = () => {
-    const L = [
-      ...new Set(
-        (S.pout || [])
-          .map(k => k.split('|'))
-          .filter(k => k.includes(m))
-          .map(k => (k[0] === m ? k[1] : k[0]))
-      )
-    ].filter(k => misto(k));
-    return L.length
-      ? `<span class="spj" ${T('Odtud už znáš cestu', L.map(k => misto(k)!.cs).join(', '))}>${ic('map')}${L.slice(-3)
-          .map(k => misto(k)!.cs)
-          .join(' · ')}${L.length > 3 ? ` +${L.length - 3}` : ''}</span>`
-      : '';
+    }${celaHtml(L)}${K.celaTrat(L).U.length ? '<p class="pzn">Vlak nebo drezína si trať spraví i cestou, když vezou materiál. Četa ji spraví bez tebe.</p>' : ''}</div>`;
   };
   const kresli = () => {
-    const st = uNastupiste();
-    e.innerHTML = `<div class="plate">${ic('train')}<b>NÁDRAŽÍ ${misto(m)!.cs.toUpperCase()}</b>${st ? `<span>vlak stojí, odjíždí v ${cas(Math.max(S.t, st.odj))}</span>` : ''}${spojena()}</div>
-    <div class="hl"><div class="sch">${schema()}</div><div class="bk dk">${bok()}</div></div>
-    <div class="sp"><div class="tab"><h4>PŘÍJEZDY</h4>${rad()}</div><div class="ods dk"><h4>ODSTAVNÁ KOLEJ</h4>${kolej()}</div></div>`;
-    vlaky();
+    if ('a' in vyb && !moje().some(a => a.id === (vyb as { a: string }).a)) vyb = { t: 'drezina' };
+    const st = uNastupiste(),
+      a = 'a' in vyb ? moje().find(x => x.id === (vyb as { a: string }).a)! : null,
+      sc = [...e.querySelectorAll('.trk,.rad1')].map(x => [x.scrollTop, x.scrollLeft]);
+    e.innerHTML = `<div class="plate">${ic('train')}<b>NÁDRAŽÍ ${misto(m)!.cs.toUpperCase()}</b>${st ? `<span>osobní vlak stojí, odjíždí v ${cas(Math.max(S.t, st.odj))}</span>` : ''}<u></u>${
+      domov() && !jeMale(S.city)
+        ? `<button class="tb" data-steh ${T('Přestěhovat domov', domov() === S.city ? 'Naložit sklad, stroje i lidi a začít znovu jinde. Tady zůstane osada.' : 'Tohle město by mohlo být tvůj nový domov.')}>${ic('home')}Stěhování</button>`
+        : ''
+    }<span class="pen">${O.penizeTu()}</span></div>
+    <div class="dva"><div class="lev">${a ? hlMoje(a) + dilna(a) : hlStroj((vyb as { t: string }).t) + cesty((vyb as { t: string }).t)}<div class="plcs ${moje().length > 2 ? 'dve' : ''}">${police()}</div></div><div class="pra">${odjezdy()}${trat()}</div></div>`;
+    e.querySelectorAll('.trk,.rad1').forEach((x, i) => sc[i] && ((x.scrollTop = sc[i][0]), (x.scrollLeft = sc[i][1])));
   };
   kresli();
-  const h = setInterval(() => (e.isConnected ? vlaky() : clearInterval(h)), 700);
+  const hotovo = (r: string, ok: string, i: string, zv: Parameters<typeof audio.sfx>[0] = 'build') => {
+    if (r !== 'ok') return void ui.toast(r, i, -1);
+    audio.sfx(zv);
+    ui.toast(ok, i, 1);
+    (G as any).vozySem?.();
+    ui.hud();
+    G.save();
+    kresli();
+  };
+  const posledni = () => (vyb = { a: S.auta![S.auta!.length - 1].id });
   e.addEventListener('click', ev => {
-    const t = ev.target as Element,
-      d = (s: string) => (t.closest(`[data-${s}]`) as HTMLElement | null)?.getAttribute(`data-${s}`);
-    let x: string | null | undefined;
-    if ((x = d('u')) || (x = d('us'))) {
-      // na úsek se klikne, když jde o koleje: vybere se ten jeho konec, který je dál
-      const id = x.includes('|') ? x.split('|').sort((a, b) => (P[b].h || 0) - (P[a].h || 0))[0] : x;
-      if (id === m) return;
-      sel = id;
-      audio.sfx('click', { vol: 0.5 });
-      return kresli();
+    const b = (ev.target as Element).closest('button') as HTMLElement | null;
+    if (!b) return;
+    const q = b.dataset,
+      a = 'a' in vyb ? moje().find(x => x.id === (vyb as { a: string }).a) : undefined,
+      t = 't' in vyb ? vyb.t : '';
+    const klik = () => audio.sfx('click', { vol: 0.5 });
+    if (q.moje) return ((vyb = { a: q.moje }), klik(), kresli());
+    if (q.stroj) return ((vyb = { t: q.stroj }), klik(), kresli());
+    if (q.odj) return ((jizd = jizd === q.odj ? null : q.odj), klik(), kresli());
+    if (q.smer) return ((smer = +q.smer), klik(), kresli());
+    if (q.steh != null) return void ui.stehovani();
+    if (q.mapa) return void ui.map('zeme', q.mapa);
+    if (q.jetSpoj) return void ui.vyjed(D.planCesty(G, q.jetSpoj, K.SPOJ()));
+    if (q.cety) {
+      if (posliCety(ui, SM[smer], +q.cety)) (G.save(), kresli());
+      return;
     }
-    if ((x = d('ceta'))) {
-      const [a, b] = x.split('|'),
-        r = K.opravUsek(a, b);
-      if (r !== 'ok') return ui.toast(r, 'kolej', -1);
-      audio.sfx('build');
-      ui.toast('Četa vyrazila na trať', 'kolej', 1);
-      G.save();
-      return kresli();
+    if (a) {
+      if (q.jet != null) return void ui.map('zeme', undefined, undefined, a.id);
+      if (q.nast != null) {
+        ui.close();
+        // nádraží jde otevřít i ze stavění; ve vlaku se nestaví
+        if (ui.st.on) ui.st.close();
+        return void nastup(G as any, a);
+      }
+      if (q.okno) {
+        if (TAH[a.t]) return void vagony(ui, a, q.okno === 'oprava' ? 'vagony' : q.okno, zpet);
+        if (q.okno === 'naklad') ui.naklad(a.id);
+        else ui.auta(a.id);
+        return ui.zpatky(...zpet);
+      }
+      return;
     }
-    if ((x = d('jed'))) {
-      const a = D.cim(sel).find(a => a?.id === x) || null;
-      return void ui.vyjed(D.planCesty(G as any, sel, a));
+    if (q.koup != null) {
+      const r = sDluhem(ui, () => kupLok(t));
+      if (r === 'ok') posledni();
+      return hotovo(r, `${AUT[t].cs} je tvoje a stojí na koleji`, AUT[t].ic, 'trade');
     }
-    if ((x = d('jinde'))) return void ui.map('zeme', x);
-    if ((x = d('voz'))) {
-      ui.auta(x);
-      return ui.zpatky('Nádraží', () => nadraziOkno(ui));
+    if (q.kvlaku)
+      return void vagony(
+        ui,
+        moje().find(x => x.id === q.kvlaku)!,
+        'lok:' + t,
+        zpet
+      );
+    if (q.vrak) {
+      const v = ((S.auta || []) as Auto[]).find(x => x.id === q.vrak);
+      if (!v) return;
+      const r = D.opravVrak(G as any, v);
+      if (r === 'ok') vyb = { a: v.id };
+      return hotovo(r, `${O.autoJm(v)} zase jede`, AUT[v.t].ic, 'motor');
     }
-    if ((x = d('stav'))) {
-      ui.auta('stav:' + x);
-      return ui.zpatky('Nádraží', () => nadraziOkno(ui));
+    if (q.postav != null) {
+      const r = D.postavVozidlo(G as any, t);
+      if (r === 'ok') posledni();
+      return hotovo(r, `${AUT[t].cs}: hotovo`, AUT[t].ic, 'svar');
     }
-    if (d('steh') != null) ui.stehovani();
+    if (q.dilo != null) return hotovo(zalozDilo(G as any, DILO[t]), `${DILO[t].cs}: kostra stojí na koleji`, 'hammer');
   });
 }

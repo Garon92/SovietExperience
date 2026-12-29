@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
 import { clamp, hash, rng } from '../core/rng';
+import type { Rng } from '../core/rng';
 import { DRUHY, sum2 } from './obzor';
 import { STAV } from './stavebnice';
 import type { Obzor } from './stavebnice';
@@ -24,6 +25,8 @@ export interface KrajinaO {
   cesta: 'kolej' | 'silnice';
   /** jak vysoko nad okolím cesta vede */ nasep?: number;
   /** kde má být rovno a holo (0–1): nástupiště, vesnice */ volno?: (x: number, z: number) => number;
+  /** kolik metrů země je i na straně kamery (z < 0): zvlněná a jemnější, ať je na ní vidět rychlost */ pred?: number;
+  /** 1 = kamera se dívá z kladné strany Z, jako když je hráč ve vlaku */ kamera?: 1;
   /** kde jen nerostou stromy, ať je kudy vidět */ holo?: (x: number, z: number) => boolean;
   /** hustota porostu */ hust?: number;
   /** kvalita obrazu */ q?: number;
@@ -102,7 +105,20 @@ const DROBNE: Partial<Record<Obzor, [string, number][]>> = {
   hory: [['kamen', 0.2], ['trava', 0.3]] // prettier-ignore
 };
 
+/** Žebra, která na pláni navál vítr, napříč trati: shora je podle nich vidět, jak rychle zem ubíhá. Bez sněhu jsou to pruhy hlíny a trávy. */
+const ZEBRA = `{ vec2 q=vec2(vWp.x*.42+vWp.z*.91,vWp.x*.91-vWp.z*.42);
+  float v1=texture2D(uNoise,vec2(q.x*.0065,q.y*.031)).r, v2=texture2D(uNoise,vec2(q.x*.021+.3,q.y*.093)).r, z1=smoothstep(.38,.64,v1*.62+v2*.38), dal=smoothstep(1.7,3.2,abs(vWp.z));
+  diffuseColor.rgb*=mix(vec3(1.),mix(mix(vec3(.80,.77,.70),vec3(1.06,1.04,.98),z1),mix(vec3(.62,.73,.88),vec3(1.07),z1),ksn),dal);
+  gH+=dal*z1*.42*(.35+.65*ksn); }`;
 export function krajina(o: KrajinaO): Krajina {
+  const g = krajinaG(o);
+  for (;;) {
+    const q = g.next();
+    if (q.done) return q.value;
+  }
+}
+/** Totéž po částech: za jízdy se další kus staví během několika snímků, aby vlak necukl. */
+export function* krajinaG(o: KrajinaO): Generator<void, Krajina> {
   const G = new THREE.Group(),
     K = STAV[o.kraj] || STAV.stred,
     typ = K.obzor[0] === 'mesto' ? (K.obzor[1] ?? 'brizy') : K.obzor[0],
@@ -111,6 +127,7 @@ export function krajina(o: KrajinaO): Krajina {
     nasep = o.nasep ?? 0.9,
     HL = o.hloubka ?? 390,
     volno = o.volno ?? (() => 0),
+    kam = o.kamera ?? -1,
     q = o.q ?? 2;
   const kopce = (x: number, z: number, d: number): number => {
     switch (typ) {
@@ -140,8 +157,14 @@ export function krajina(o: KrajinaO): Krajina {
     // závěje u cesty a příkop podél ní
     const val =
       o.cesta === 'silnice' ? (0.2 + 0.55 * SEZ.snih) * (0.65 + 0.7 * n(x * 0.13, z * 0.4 + 9)) * hladce(3.4, 4.5, d) * (1 - hladce(4.7, 6.6, d)) : 0;
+    // na straně kamery leží hřbítky navátého sněhu, v létě jen drobné vlny
+    const vlny =
+      o.pred && z * kam > 2.6
+        ? (0.1 + 0.42 * SEZ.snih) * Math.pow(1 - Math.abs(n(x * 0.11 + z * 0.08 + 31, z * 0.34) * 2 - 1), 2.2) * hladce(2.8, 5.4, d)
+        : 0;
     return (
-      -nasep * hladce(o.cesta === 'silnice' ? 4.6 : 2.3, o.cesta === 'silnice' ? 8 : 4.6, d) +
+      vlny -
+      nasep * hladce(o.cesta === 'silnice' ? 4.6 : 2.3, o.cesta === 'silnice' ? 8 : 4.6, d) +
       val +
       kopce(x, z, d) * u +
       (n(x * 0.09, z * 0.09) - 0.5) * 0.5 * hladce(6, 16, d)
@@ -170,11 +193,8 @@ export function krajina(o: KrajinaO): Krajina {
     }
     return c.lerp(podklad, 1 - hladce(o.cesta === 'silnice' ? 3 : 2.2, 4.2, d));
   };
-  {
-    const R = RADY.filter(z => z <= HL),
-      Z = [...(o.obe ? R.map(z => -z).reverse() : [-1.9]), -0.9, 0, 0.9, ...R],
-      krok = 5,
-      nx = Math.ceil((o.x1 - o.x0) / krok),
+  const zeme = (Z: number[], krok: number) => {
+    const nx = Math.ceil((o.x1 - o.x0) / krok),
       P: number[] = [],
       N: number[] = [],
       C: number[] = [],
@@ -203,12 +223,29 @@ export function krajina(o: KrajinaO): Krajina {
     g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     g.setAttribute('emi', new THREE.BufferAttribute(new Float32Array(P.length / 3), 1));
     g.setIndex(I);
-    const m = new THREE.Mesh(g, wmat({ snow: SEZ.snih, mask: false, grunge: 1, pevne: o.kus != null }));
+    const m = new THREE.Mesh(
+      g,
+      wmat({ snow: SEZ.snih, mask: false, grunge: 1, pevne: o.kus != null, ...(o.kamera ? { frag: ZEBRA, key: 'zebra' } : {}) })
+    );
     m.receiveShadow = true;
     // hory vrhají stín samy na sebe
     m.castShadow = typ === 'hory' || typ === 'poust';
     m.frustumCulled = false;
     G.add(m);
+  };
+  {
+    const R = RADY.filter(z => z <= HL),
+      P = [1.9];
+    for (let z = 2.5; z < (o.pred || 0); z += 0.55 + z * 0.045) P.push(z);
+    if (o.kamera) {
+      zeme([...R.map(z => -z).reverse(), -0.9, 0, 0.9, 1.9], 5);
+      yield;
+      zeme([...P, ...R.filter(z => z > (o.pred || 0) + 1)], 1.5);
+    } else {
+      zeme([...(o.obe ? R.map(z => -z).reverse() : [-1.9]), -0.9, 0, 0.9, ...R], 5);
+      if (o.pred) zeme([-o.pred, ...P.map(z => -z).reverse()], 1.4);
+    }
+    yield;
   }
   // stromy: u cesty stejné jako za městem, dál jen obrysy
   const L = o.x1 - o.x0,
@@ -271,8 +308,8 @@ export function krajina(o: KrajinaO): Krajina {
   }
   return { g: G, Y, typ };
 }
-/** Koleje: pražce a dvě lesklé kolejnice podél osy X. */
-export function kolejnice(x0: number, x1: number, z: number, y = 0): THREE.Mesh {
+/** Koleje: pražce a dvě lesklé kolejnice podél osy X. `pevne` = trať, která ubíhá: sníh a špína jedou s ní, ne s vlakem. */
+export function kolejnice(x0: number, x1: number, z: number, y = 0, pevne = false): THREE.Mesh {
   const g = new GB(9),
     r = rng(31);
   for (let x = x0; x < x1; x += 0.72)
@@ -288,7 +325,65 @@ export function kolejnice(x0: number, x1: number, z: number, y = 0): THREE.Mesh 
       g.at(x + 20, y + 0.08, z + o, g => g.box(40, 0.05, 0.15, '#4d3a30', { e: -0.2 }));
       g.at(x + 20, y + 0.12, z + o, g => g.box(40, 0.11, 0.075, '#9a9793', { e: -0.6 }));
     }
-  return kus(g, { snih: SEZ.snih * 0.62, stin: false });
+  return kus(g, { snih: SEZ.snih * 0.62, stin: false, pevne });
+}
+/** Jak moc jsou pražce rozmazané jízdou: kolik metrů ujely během jednoho snímku. */
+export const TAH = { value: 0 };
+const PRAZCU = 1 / 0.72,
+  SIRE = 0.26;
+/** Kus trati, která jede pod vlakem: každý pražec je jiný a veze si svůj sníh. Ostrý pražec by v rychlosti pro oko stál nebo couval
+ * (jako kola ve filmu), proto se za jízdy protáhne a zprůhlední, přesně jako když ho zachytí kamera. */
+export function trat(x0: number, x1: number, seed: number): THREE.Group {
+  const G = new THREE.Group(),
+    p = new GB(seed & 1023),
+    k = new GB((seed & 1023) + 1),
+    r = rng(seed ^ 0x7a1),
+    n = Math.round((x1 - x0) * PRAZCU),
+    krok = (x1 - x0) / n;
+  // novější pražce leží v trati po skupinách, jak je kdysi měnili
+  let novy = 0;
+  for (let i = 0; i < n; i++) {
+    if (novy > 0) novy--;
+    else if (r.ch(0.05)) novy = r.int(2, 6);
+    const x = x0 + (i + 0.5) * krok,
+      c = novy ? r.pick(['#6b5536', '#644e30', '#725c3c']) : r.pick(['#3a2c20', '#453525', '#31251b', '#291f17', '#4b3b2a']);
+    p.at(x, -0.04, r.f(-0.09, 0.09), g => g.box(SIRE - 0.02, 0.13, 2.5 + r.f(-0.16, 0.16), c, { j: 0.2 }), r.ch(0.07) ? r.f(-0.05, 0.05) : 0);
+  }
+  const V = 'float c=(floor(transformed.x/uKrok)+.5)*uKrok; transformed.x+=clamp((transformed.x-c)*40.,-1.,1.)*uTah*.5;',
+    m = new THREE.Mesh(
+      p.build(),
+      wmat({
+        // vichr od vlaku pražce ometá
+        snow: SEZ.snih * 0.3,
+        mask: false,
+        grunge: 0.7,
+        pevne: true,
+        transparent: true,
+        decl: 'uniform float uTah;',
+        declV: ' uniform float uTah, uKrok;',
+        vert: V,
+        frag: `diffuseColor.a*=${SIRE}/(${SIRE}+uTah);`,
+        uni: { uTah: TAH, uKrok: { value: krok } },
+        key: 'prazce'
+      })
+    );
+  m.receiveShadow = true;
+  m.renderOrder = 1;
+  for (const o of [-0.76, 0.76]) {
+    k.at((x0 + x1) / 2, 0.08, o, g => g.box(x1 - x0, 0.05, 0.15, '#4d3a30', { e: -0.2 }));
+    k.at((x0 + x1) / 2, 0.12, o, g => g.box(x1 - x0, 0.11, 0.075, '#9a9793', { e: -0.6 }));
+    // spojky: na každé to pod vlakem klapne
+    for (let x = x0 + 6 + (o > 0 ? 0 : 0.9); x < x1; x += 12)
+      for (const s of [-1, 1]) k.at(x, 0.115, o + s * 0.052, g => g.box(0.62, 0.07, 0.03, '#5e4a3c', { e: -0.3 }));
+  }
+  // kamení a led mezi pražci
+  for (let x = x0; x < x1; x += r.f(0.25, 0.9)) {
+    const z = r.f(-1.5, 1.5);
+    if (Math.abs(Math.abs(z) - 0.76) > 0.16)
+      k.at(x, 0, z, g => g.sph(r.f(0.03, 0.075), r.pick(['#5c574e', '#4b4740', '#6a655b']), { seg: 5, j: 0.3 }));
+  }
+  G.add(m, kus(k, { snih: SEZ.snih * 0.62, stin: false, pevne: true }));
+  return G;
 }
 /** Silnice: ujetý sníh se dvěma kolejemi, na jihu popraskaný asfalt. */
 export function silnice(x0: number, x1: number, seed: number): THREE.Mesh {
@@ -357,6 +452,88 @@ export function patniky(Y: Krajina['Y'], x0: number, x1: number, krok = 25): { g
       L.push([x - 0.08, y + 0.92, z]);
     }
   return { g: kus(g, { snih: SEZ.snih * 0.7 }), odrazky: L };
+}
+/** Trs suché trávy: tenká stébla z jednoho místa, každé jinak ohnuté. */
+function trs(g: GB, r: Rng, h: number, c: string[]) {
+  const n = r.int(7, 13);
+  for (let i = 0; i < n; i++) {
+    const a = r() * TAU,
+      l = h * r.f(0.45, 1),
+      o = r.f(0.12, 0.5) * l,
+      x = Math.cos(a),
+      z = Math.sin(a),
+      p = r.f(0, 0.07),
+      s = 0.011;
+    g.tri([x * p - z * s, 0, z * p + x * s], [x * p + z * s, 0, z * p - x * s], [x * (p + o), l, z * (p + o)], c[i % c.length]);
+  }
+}
+/** Popředí mezi kamerou a cestou (z < 0, nebo s `strana` = 1 z > 0): nízké věci, které se jen mihnou. Bez nich by nebylo vidět,
+ * jak rychle se jede. Nic z toho nesahá před kola. */
+export function popredi(
+  Y: Krajina['Y'],
+  x0: number,
+  x1: number,
+  od: number,
+  az: number,
+  seed: number,
+  strana: 1 | -1 = -1,
+  vynech?: (x: number) => boolean
+): THREE.Mesh {
+  const g = new GB(seed & 1023),
+    r = rng(seed ^ 0x35),
+    c = SEZ.rost === 2 ? ['#5d6437', '#6b6f3f', '#4d5530'] : SEZ.rost === 1 ? ['#59663a', '#6a7544', '#4c5a33'] : ['#6e6148', '#5a4f3b', '#7d7055'];
+  for (let x = x0; x < x1; x += r.f(0.8, 2.6)) {
+    const z = strana * (od + r() ** 1.4 * (az - od)),
+      // u trati jen drobnosti, blíž ke kameře smí být vyšší
+      v = Math.min(1, 0.45 + (Math.abs(z) - od) * 0.09);
+    if (vynech?.(x)) continue;
+    if (r.ch(0.72))
+      // trsy rostou po hnízdech
+      for (let i = r.int(1, 5); i > 0; i--) {
+        const a = x + r.f(-0.9, 0.9),
+          b = z + r.f(-0.5, 0.5);
+        g.at(a, Y(a, b) - 0.03, b, g => trs(g, r, r.f(0.3, 0.62) * v, c));
+      }
+    else if (r.ch(0.7))
+      // kameny napůl v zemi
+      g.at(
+        x,
+        Y(x, z) - 0.03,
+        z,
+        g => (
+          g.push().s(r.f(0.9, 1.7), r.f(0.55, 0.8), 1),
+          g.sph(r.f(0.07, 0.17), r.pick(['#4d4a45', '#5a564f', '#433f3a']), { seg: 6, j: 0.3 }),
+          g.pop()
+        ),
+        r.f(0, 6)
+      );
+    // holé pruty keře
+    else
+      g.at(x, Y(x, z) - 0.05, z, g => {
+        for (let i = r.int(5, 9); i > 0; i--) {
+          const a = r() * TAU,
+            h = r.f(0.35, 0.85) * v,
+            o = h * r.f(0.2, 0.6);
+          g.tube(
+            [
+              [0, 0, 0],
+              [Math.cos(a) * o * 0.4, h * 0.6, Math.sin(a) * o * 0.4],
+              [Math.cos(a) * o, h, Math.sin(a) * o]
+            ],
+            0.011,
+            '#3d332a',
+            { seg: 3 }
+          );
+        }
+      });
+  }
+  // kilometrovníky a kůly u náspu
+  for (let x = x0 + 9; x < x1 && strana < 0; x += 25)
+    g.at(x, Y(x, -od - 0.6) - 0.12, -od - 0.6, g => {
+      g.box(0.1, 0.62, 0.1, '#cfcab9', { j: 0.05 });
+      g.at(0, 0.44, 0, g => g.box(0.105, 0.1, 0.105, '#1d1d1d', { ao: 0 }));
+    });
+  return kus(g, { snih: SEZ.snih * 0.8, stin: strana > 0, pevne: strana > 0 });
 }
 /** Telegrafní sloupy s prověšenými dráty podél osy X. */
 export function sloupy(

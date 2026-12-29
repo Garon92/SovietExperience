@@ -1,4 +1,5 @@
 // Velká okna: batoh a postava, domov, rozhovor, obchod na vahách, mapa, nová úroveň, ranní zprávy.
+import { poKoleji } from '../data/auta';
 import { kramOkno } from './kram';
 import { bodyUtulna, jdeZaridit, utulno } from '../game/zarid';
 import { STUPNE_UTULNA } from '../data/nabytek';
@@ -11,7 +12,7 @@ import { jeNapeti } from '../game/neklid';
 import { lideDoma, domyTab, osadaTab } from './obyvatele';
 import { domuPak } from '../game/misto';
 import { pis, volby } from '../core/volby';
-import { smena } from '../game/obchod';
+import { smena, type Auto } from '../game/obchod';
 import { dluznik } from '../game/dluznik';
 import { jedlici, proLidi } from '../game/domov';
 import { LOZ_CS } from '../data/vyroba';
@@ -84,6 +85,9 @@ import { stehovaniOkno } from './stehovani';
 import type { MapaS } from './mapa';
 import type { Cesta } from '../game/doprava';
 import { garaz } from './garaz';
+import { vagony } from './vlak';
+import { nakladOkno } from './naklad';
+import { jeStroj } from '../game/tuning';
 import { misto, obecM } from '../data/mista';
 import type { Tip } from './tip';
 import { cityPlan } from './cityplan';
@@ -558,7 +562,19 @@ export class Panels {
     trh(this as any, tab);
   }
   auta(kdo?: string) {
+    // vlak má svoje okno: soupravu, náklad, výbavu i nátěr
+    const v = kdo ? ((S.auta || []) as Auto[]).find(a => a.id === kdo) : undefined;
+    if (v && !v.vrak && jeStroj(v.t)) return vagony(this as any, v);
+    // starý stroj na kolejích se spravuje na nádraží: tam je vidět i to, za kolik je nový
+    if (v?.vrak && poKoleji(v.t)) return nadraziOkno(this as any, false, v.t);
     garaz(this as any, kdo);
+  }
+  /** Náklad vlaku nebo auta: co má jet s ním a co zůstane doma. */
+  naklad(kdo: string) {
+    const v = ((S.auta || []) as Auto[]).find(a => a.id === kdo);
+    if (!v) return;
+    if (jeStroj(v.t)) vagony(this as any, v, 'naklad');
+    else nakladOkno(this as any, v);
   }
   // ——— obchod: váhy ———
   trade(u: Unit) {
@@ -802,9 +818,9 @@ export class Panels {
     this.map('zeme', c.kam);
     this.wmJed?.(c);
   }
-  /** Nádraží: koleje kolem města, příjezdy a odstavná kolej. */
-  nadrazi(nastoupit = false) {
-    nadraziOkno(this as any, nastoupit);
+  /** Nádraží: vlastní stroje, jak přijít k dalším, odjezdy a celá trať. `co` = který stroj má být vybraný. */
+  nadrazi(nastoupit = false, co?: string) {
+    nadraziOkno(this as any, nastoupit, co);
   }
   /** Stěhování domova; kam = místo, o kterém se zrovna mluví. */
   stehovani(kam?: string) {
@@ -812,8 +828,8 @@ export class Panels {
   }
   /** Která polovina mapy se otevře klávesou: ta, na kterou se hráč díval naposled. */
   private pul: 'mesto' | 'zeme' = 'zeme';
-  /** Mapa Svazu nebo plán města; `rd` = rovnou i s přijímačem. */
-  map(tab: 'mesto' | 'zeme' = this.pul, cil?: string, rd?: { prvni: boolean }) {
+  /** Mapa Svazu nebo plán města; `rd` = rovnou i s přijímačem, `vuz` = čím se má jet. */
+  map(tab: 'mesto' | 'zeme' = this.pul, cil?: string, rd?: { prvni: boolean }, vuz?: string) {
     const G = this.G,
       /** vlak nemá město: z něj se kouká jen na Svaz */ vlak = naVlaku();
     if (G.mode === 'konec' || G.mode === 'boj') return;
@@ -858,7 +874,7 @@ export class Panels {
       }
     });
     if (tab === 'zeme') {
-      this.mapaS = mapaSvazu(this as any, e, hst, ttl, cil, rd);
+      this.mapaS = mapaSvazu(this as any, e, hst, ttl, cil, rd, vuz);
       return;
     }
     const m = Object.values(G.c.houses).filter(h => h.mine).length;

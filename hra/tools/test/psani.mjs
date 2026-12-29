@@ -14,7 +14,7 @@ const vlak = `(se.S.auta.find(a => a.id === 'psv') || (se.S.auta.push({ id: 'psv
 /** políčko: v kterém souboru je, čím se otevře, jak se najde, čím se dá psaní ukončit a kde je pak jméno uložené */
 const POLE = {
   'jméno vlaku': [
-    'ui/tuning.ts',
+    'ui/vlak.ts',
     `se.T.vagony(se.ui, ${vlak}, 'nater')`,
     '.vgn input',
     { klik: '.vgn [data-zal=vagony]', po: '!!document.querySelector(".vgn .nab")', jmeno: `${vlak}.jm` }
@@ -23,7 +23,7 @@ const POLE = {
     'ui/garaz.ts',
     `${auto}; se.ui.auta('psa'); document.querySelector('#wn [data-jm]').click()`,
     '.jma input',
-    { klik: '#wn [data-nak]', po: `se.ui.cur === 'bag'`, jmeno: `${auto}.jm` }
+    { klik: '#wn [data-nak]', po: `se.ui.cur === 'naklad'`, jmeno: `${auto}.jm` }
   ],
   'hledání v dílně': ['ui/dilna.ts', 'se.ui.dilna()', '#wn .hl input', {}],
   'hledání v batohu': ['ui/batoh.ts', 'se.ui.bag()', '#wn input:not([type=range])', {}],

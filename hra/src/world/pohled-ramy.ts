@@ -212,12 +212,17 @@ export function ramOkna(o: { mrzne: boolean; prsi: boolean; seed: number }): Ram
   return { g, svit };
 }
 /** Hotové tvary do scény: stíní a berou stín jako všechno ostatní ve hře. */
-export function kus(g: GB, o: { snih?: number; stin?: boolean; double?: boolean; grunge?: number; pevne?: boolean } = {}) {
-  const m = new THREE.Mesh(g.build(), wmat({ snow: o.snih ?? 0, mask: false, double: o.double ?? true, grunge: o.grunge ?? 0.7, pevne: o.pevne }));
+export function kus(g: GB, o: { snih?: number; stin?: boolean; double?: boolean; grunge?: number; pevne?: boolean; kola?: { value: number } } = {}) {
+  const m = new THREE.Mesh(
+    g.build(!!o.kola),
+    wmat({ snow: o.snih ?? 0, mask: false, double: o.double ?? true, grunge: o.grunge ?? 0.7, pevne: o.pevne, kola: o.kola })
+  );
   m.castShadow = o.stin ?? true;
   m.receiveShadow = true;
   return m;
 }
+/** Jak rychle se točí kola (m/s po obvodu). Naplno by oko ztratilo paprsky a kolo by zdánlivě stálo, proto se v rychlosti kousek ubere. */
+export const otaceni = (v: number) => v * (1 - 0.4 * hladce(5, 16, Math.abs(v)));
 /** Uvolní, co si pohled vyrobil. */
 export function uklid(g: THREE.Object3D) {
   g.traverse((q: any) => {

@@ -76,7 +76,8 @@ export function slib(G: Hra, c: Clovek): string {
       ic: PRN[k]?.ic || 'quest',
       n,
       h: 0,
-      mesto: S.city,
+      // prosba od někoho z party vyslovená ve vlaku patří k městu, ve kterém vlak stojí
+      mesto: odVlaku(S.city),
       od: S.t
     };
   if (k === 'vzkaz' || k === 'najit') {

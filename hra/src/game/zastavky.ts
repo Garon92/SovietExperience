@@ -6,7 +6,7 @@ import { MESTO } from '../data/cities';
 import { KRAJ } from '../data/kraje';
 import { misto } from '../data/mista';
 import { DZ, Zast, cenaZast, jeZast, naUseku, usekZ, zastM } from '../data/zastavky';
-import { VAG, VAGONY } from '../data/vagony';
+import { soucetV, VAG, VAGONY } from '../data/vagony';
 import { cestU, stupen } from '../data/tuning';
 import { maFrezu } from './tuning';
 import { poKoleji } from '../data/auta';
@@ -338,8 +338,9 @@ export function pokrok(): { cs: string; t: string; expres?: boolean } | null {
 export const krajeVelke = () => [...new Set((velka()?.L || []).map(m => MESTO[m].kraj))].map(k => KRAJ[k]?.cs || k);
 
 // ——— cestující ———
-const MIST: Record<string, number> = { spaci: 6, salonni: 4, jidelni: 0, sluzba: 2, kasarna: 4 };
-/** Kolik vydělá vlastní vlak na cestujících po opravené trati: lůžka, jídelní vůz a kolik lidí v těch městech je. */
+/** Kolik platí cestující za kilometr: lůžko ve vlastním voze je dražší než lavice v osobním vlaku. */
+const LUZKO = 0.12;
+/** Kolik vydělá vlastní vlak na cestujících po opravené trati: volná místa, pohodlí a kolik lidí v těch městech je. */
 export function cestujici(
   vag: string[] | undefined,
   od: string,
@@ -348,14 +349,8 @@ export function cestujici(
   lidi: number,
   up?: string[]
 ): { n: number; rub: number; mist: number } {
-  const m = Math.max(0, (vag || []).reduce((a, v) => a + (MIST[v] ?? 0), 0) - lidi),
+  const m = Math.max(0, soucetV(vag, 'cest') - lidi),
     zaj = (id: string) => (jeZast(id) ? (stavi(id) ? 2 : 0) : id.includes('~') ? 0 : (MESTO[id.split('#')[0]]?.pop || 1) * 2.5),
     n = zaj(od) && zaj(kam) ? Math.min(m, Math.floor((zaj(od) + zaj(kam)) / 2)) : 0;
-  return {
-    n,
-    mist: m,
-    rub: Math.round(
-      n * km * 0.05 * (vag?.includes('jidelni') ? 1.4 : 1) * (vag?.includes('salonni') ? 1.2 : 1) * (vag?.includes('lazne') ? 1.15 : 1) * cestU(up)
-    )
-  };
+  return { n, mist: m, rub: Math.round(n * km * LUZKO * (1 + soucetV(vag, 'jizdne') / 100) * cestU(up)) };
 }

@@ -16,6 +16,7 @@ export interface AutoD {
   /** od které velikosti města se prodává */ od: number;
   /** vrak: co je potřeba na opravu */ vrak?: [string, number][];
   /** po kolejích: jakou částí rychlosti projede i rozbitou tratí; chybí = jen po opravené */ rozbita?: number;
+  /** těžký stroj bez materiálu: koleje se před ním přendávají zezadu dopředu. Jen s hráčem, řidič na trase to nedělá */ krokem?: number;
   /** kolik lidí chce, aby se hnul: počítá se parta i lidé z města, kde stojí */ lidi?: number;
   /** co je potřeba, když si ho hráč postaví sám, a kolik hodin to trvá */ stavba?: [string, number][];
   hodin?: number;
@@ -230,8 +231,9 @@ export const AUTA: AutoD[] = [
     bahno: 1,
     kudy: 'koleje',
     teplo: 26,
-    t: 'Jen po opravené trati. Topí se uhlím a je u ní teplo.',
+    t: 'Topí se uhlím a je u ní teplo. Rozbitou trať si cestou spraví.',
     od: 3,
+    krokem: 0.12,
     lidi: 2,
     vrak: [
       ['ocel', 20],
@@ -252,9 +254,17 @@ export const AUTA: AutoD[] = [
     bahno: 1,
     kudy: 'koleje',
     teplo: 24,
-    t: 'Jen po opravené trati. Uveze půl města.',
+    t: 'Uveze půl města. Rozbitou trať si cestou spraví.',
     od: 4,
-    lidi: 3
+    krokem: 0.1,
+    lidi: 3,
+    vrak: [
+      ['motor', 3],
+      ['ocel', 40],
+      ['trubka', 20],
+      ['kabel', 24],
+      ['soucastky', 60]
+    ]
   }),
   A({
     id: 'obrneny',
