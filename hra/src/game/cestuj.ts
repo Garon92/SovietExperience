@@ -17,7 +17,7 @@ import { denVztahu } from './vztahy';
 import { denDluhu } from './vymahaci';
 import { prosle } from './ucinky';
 import { denDoma, denDomova } from './domov';
-import { nasedli, svezou, vUkolech } from './ukoly';
+import { nasedli, vUkolech } from './ukoly';
 import { zapis } from './denik';
 import { cvic } from './vyvoj';
 import { zapomen } from './mesto';
@@ -32,11 +32,11 @@ import { denMoci } from './moc';
 import { denNoci, zaNoci } from './noc';
 import { denVyprav } from './vyprava';
 import { denTvare } from './tvar';
-import { denUmeni } from './umeni';
-import { denHlasu, hl, odjelH, prijelH } from './hlasy';
+import { propustZaj, vynosUmeni } from './umeni';
+import { denHlasu, hl, odjelH, prijelH, zmlkliCestou } from './hlasy';
 import { prilet } from './uhlasu';
 import { zapisTok, denDvoru } from './dvory';
-import { jsemU } from './kram';
+import { denKram, jsemU } from './kram';
 import { denKrajove } from './krajove';
 import { denStehovani, nabidka } from './stehovani';
 import { srovnej } from './noviny';
@@ -60,6 +60,8 @@ export function objevU(mesto: string, n = 1): Male[] {
   for (const m of okoli(kMestu(mesto))) if (o.length < n && !zna(m.id) && objev(m.id)) o.push(m);
   return o;
 }
+/** Kolik malých míst v okolí města hráč ještě nezná. */
+export const zbyvaMist = (mesto: string) => okoli(kMestu(mesto)).filter(m => !zna(m.id)).length;
 /** Nové město podle kraje; první příjezd ho založí. */
 export function nove(id: string): City {
   return zapomen.nove(id, seminko(id), silaM(id), misto(id)!);
@@ -76,6 +78,7 @@ export function prestup(G: Hra, id: string, od: number) {
     usek = [kMestu(S.city), kMestu(id)].sort();
   // po mapě zůstane vidět, kudy hráč putoval
   if (usek[0] !== usek[1] && !(S.pout ||= []).includes(usek.join('|'))) S.pout.push(usek.join('|'));
+  zmlkliCestou();
   odjelH();
   if (nov) S.cities[id] = nove(id);
   S.city = id;
@@ -111,11 +114,14 @@ export function dnyPryc(G: Hra, d0: number, /** čím hráč jede: to v mrazu ne
     denDvoru(G, V, true);
     denKrajove(G, V);
     denStavby(V);
+    // zásilky musí být ve skladu dřív, než se doma jí a topí: stejně jako když hráč půlnoc prostojí
+    denPraci(G, V);
     denDomova(G, V);
+    // krám si bere ze skladu, až se doma najedli
+    denKram(V);
     denVysilani(G, V);
     denMoci(G, V);
     denNoci(G, V, true);
-    denPraci(G, V);
     denVztahu(G);
     denVyprav(G, V);
     denHlasu(V);
@@ -173,8 +179,9 @@ function doma(G: Hra, dni: number, N: string[]) {
     if (c.stations.truhlik) get('brambory', [0, 1, 2, 4][c.stations.truhlik]);
     if (c.crew.length) denDoma(G, L, get, true);
     vynosDomu(G, c, get, N, dayN() - i);
+    vynosUmeni(c, get, dayN() - i);
   }
-  denUmeni(G, N, get, true);
+  propustZaj(c, N);
   const V = [...out].sort((a, b) => b[1] * it(b[0]).val - a[1] * it(a[0]).val).slice(0, 4);
   if (V.length) N.push('Doma přibylo: ' + V.map(([i, n]) => `${it(i).cs} ${n}×`).join(', '));
   for (const x of [...(B?.N || []), ...L.filter(x => /odeš|zmiz|domlá|umř/.test(x))].slice(0, 3)) N.push(x);
@@ -188,6 +195,7 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
     d0 = dayN(),
     pryc = S.city;
   if (G.floor) G.packSeen();
+  nasedli(c.kam, c.auto, pryc);
   zaplatCestu(G, c);
   // co se cestou spravilo, po tom už vlaky jezdí samy
   for (const [a, b] of c.oprava?.U || []) {
@@ -236,7 +244,6 @@ export function dorazil(
   nov: boolean,
   /** jen spočítat a vrátit zprávy, okna až potom */ tise = false
 ): string[] {
-  nasedli(svezou(S.city, c.auto).jede);
   const m = misto(S.city)!,
     N = dnyPryc(G, d0, c.auto),
     n = G.c,
@@ -253,7 +260,7 @@ export function dorazil(
     }
     if (!jeMale(S.city) && smena()) N.push('Rubly tu neberou, jen věc za věc');
   }
-  vUkolech.mesto(G, S.city, c.auto);
+  vUkolech.mesto(G, S.city);
   N.push(...G.vzkazy.splice(0), ...dozen(G));
   svaz();
   if (!jeMale(S.city)) zapisCeny();
@@ -378,6 +385,7 @@ export async function doCasti(G: Hra, id: string, jak: JakCast, /** z metra naho
   if (G.floor) G.packSeen();
   S.rub -= J.cena;
   zdola?.();
+  if (jak === 'metro' && !zdola) stat('jizdMetrem');
   if (J.pet && S.mos) S.mos.pet = Math.max(0, S.mos.pet - J.pet);
   jsemU(false);
   G.pass(J.min, jak === 'pesky' ? {} : { rest: true });

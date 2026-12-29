@@ -38,7 +38,7 @@ export const ROZCSS = `
 .rz .o .it{width:38px;height:38px;margin:-5px 0;flex:none}.rz .dl{grid-column:1/-1}.rz .ci{display:flex;align-items:center;gap:6px;font:14px 'PT Sans Narrow';color:var(--t3);text-transform:uppercase;letter-spacing:.08em;grid-column:1/-1;margin:2px 0 -1px}
 @media(max-width:760px){.rz{grid-template-columns:1fr;gap:10px}.rz .fo2{display:none}.rz .op{grid-template-columns:1fr;min-height:0}}
 `;
-const ZLE = ['videl', 'zabil', 'okradl', 'hrozil', 'bil', 'lhal', 'zradil', 'odmitl', 'nechal', 'slyselz'];
+export const ZLE = ['videl', 'zabil', 'okradl', 'hrozil', 'bil', 'lhal', 'zradil', 'odmitl', 'nechal', 'slyselz'];
 export const PAMCS: Record<string, string> = {
   dal: 'Jídlo od tebe',
   dar: 'Dárek od tebe',

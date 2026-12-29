@@ -31,13 +31,16 @@ import { KRAJ } from '../data/kraje';
 import { dosahy } from '../game/dosah';
 import * as tov from '../game/tovarna';
 import { barvy, cil, davek, hotovoD, maVyz, silaN } from '../game/vyzkum';
-import { kdyRoste, skl, jdeRidit, slovyRoste, umiStavet, nabij, nabito } from '../game/yard';
+import { kdyRoste, skl, jdeRidit, muzeMazlit, slovyRoste, umiStavet, nabij, nabito } from '../game/yard';
 import { hlidkuji } from '../game/domov';
 import { SIGNALY } from '../game/rizeni';
 import { htmlKdy, klikRizeni, slovyR, type Rozklik } from './rizeni';
 import { prehledOkno } from './prehled';
 import { vyzkumOkno } from './tovarna';
 import { T } from './rozhovor';
+import { koho as kohoZ, ZB, type Zbozi } from '../data/zbozi';
+import { vazne, zatimNe } from '../game/odjinud';
+import { odjinudOkno } from './odjinud';
 import { ic, im, prekresli } from './kit';
 import { Vyber } from './vyber';
 import { audio } from '../audio/audio';
@@ -91,7 +94,10 @@ export const kdoVyrobi = (Y: Ui['G']['yard'], i: string, koho = ''): string => {
     L = PORADI.filter(k => dela(STAVBY[k]!.recs));
   if (!L.length) return '';
   const kraj = Y.c.kraj || '',
-    tady = L.filter(k => dela(STAVBY[k]!.recs!.filter(r => !r.kr || r.kr.includes(kraj))) && (k !== 'pole' || kdyRoste(kraj).length)),
+    // na čem to v tomhle kraji vázne: stroj na to je, ale surovina se musí dovézt
+    z = vazne(i, kraj);
+  if (z?.i === i && !zatimNe(i, kraj)) return '. Tady nevzniká, musí se dovézt';
+  const tady = L.filter(k => dela(STAVBY[k]!.recs!.filter(r => !r.kr || r.kr.includes(kraj))) && (k !== 'pole' || kdyRoste(kraj).length)),
     jede = (k: Stavba) => (k === 'tavic' ? Y.env.snih : k !== 'pole' || (Y.env.obd > 0 && !Y.env.spi)),
     umim = tady.filter(k => umiStavet(k) && dela(Y.umim(STAVBY[k]!.recs!))),
     hned = umim.some(jede) || !tady.some(jede) ? umim.filter(k => jede(k) || !umim.some(jede)) : [],
@@ -100,10 +106,11 @@ export const kdoVyrobi = (Y: Ui['G']['yard'], i: string, koho = ''): string => {
       L.slice(0, 2)
         .map(k => STAVBY[k]!.cs.toLowerCase())
         .join(' nebo ');
+  const dovez = z && z.i !== i ? `, ${kohoZ(z)} ale ${zatimNe(z.i, kraj) ? 'zatím ' : ''}musíš dovézt` : '';
   return hned.length
-    ? `. ${koho ? koho[0].toUpperCase() + koho.slice(1) + ' umí' : 'Umí to'} ${slovy(hned)}`
+    ? `. ${koho ? koho[0].toUpperCase() + koho.slice(1) + ' umí' : 'Umí to'} ${slovy(hned)}${dovez}`
     : pak.length
-      ? `. Po výzkumu ${koho || 'to'} umí ${slovy(pak)}`
+      ? `. Po výzkumu ${koho || 'to'} umí ${slovy(pak)}${dovez}`
       : '. Tady nevzniká, kup nebo dovez';
 };
 export function stavStroje(ui: Ui, m: Mach): [string, 'ok' | 'no'] {
@@ -439,6 +446,13 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
             )
             .join('')}</div>`
         : '') +
+      // co tady nevzniká a doma to není: odkud to brát, jedním klikem
+      ((m.k === 'ustav' ? [] : chce).map(i => (skl(i) ? undefined : vazne(i))).filter((z, j, A) => z && A.indexOf(z) === j) as Zbozi[])
+        .map(
+          z =>
+            `<button class="bt odkb" data-m="odj:${z.id}" ${T('Odkud to brát', (zatimNe(z.i, Y.c.kraj) ? 'Tady to zatím neumíš.' : 'Tady nevzniká.') + ' Ukáže, kde toho mají dost a jak to nechat vozit.')}>${im(z.i)}Odkud brát ${kohoZ(z)}</button>`
+        )
+        .join('') +
       (tk
         ? `<div class="takt" ${T('Kolik právě dělá', 'Průměr za poslední půlminutu. Minuta je skutečná, ne herní.', tk.z)}><b>${cz(tk.ted, tk.ted < 9.95 ? 1 : 0)}</b>${r.use < 0.95 ? `<small>z ${cz(tk.n, tk.n < 10 ? 1 : 0)}</small>` : ''} za min<i class="${r.use < 0.8 ? 'malo' : ''}"><s style="width:${Math.round(r.use * 20) * 5}%"></s></i></div>`
         : '') +
@@ -489,7 +503,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       (up && m.hp > 0 && maVyz(up.v)
         ? `<div class="ac3 lep"><button class="bt" data-m="up" ${G.can(up.cena) ? '' : 'disabled'} ${T('Vylepšit', `Pojede ${cz(up.k)}× rychleji než nový.`, [['proud', '×' + cz(up.kw)], ...(maVyz('moduly') ? [['místo na modul', '+1'] as [string, string]] : [])])}>${ic('stupen')}Vylepšit</button><div class="cst">${ui.cost(up.cena)}</div></div>`
         : '') +
-      (um('mecTrikrat') && d.recs && m.hp > 0
+      (um('mecTrikrat') && muzeMazlit(m.k) && m.hp > 0
         ? `<div class="ac3 lep"><button class="bt ${m.obl ? 'g' : ''}" data-m="obl" ${T('Mazlíček', 'Jeden stroj na dvoře jede třikrát rychleji.')}>${ic('heart')}${m.obl ? 'Tvůj mazlíček' : 'Vybrat za mazlíčka'}</button></div>`
         : '') +
       (r.st === 'plno' && q?.b && r.miss === q.b[0] && tov.mistoSkladu(G, m)
@@ -519,6 +533,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
     const a = b.dataset.m!,
       pred = () => st.dotkni(m.x, m.z);
     audio.sfx('click', { vol: 0.5 });
+    if (a.startsWith('odj:')) return odjinudOkno(ui, ZB[a.slice(4)]);
     if (a.startsWith('rec:')) {
       let jde = true;
       st.jakoKrok(() => {
@@ -600,7 +615,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
         if (spend([S.store, S.inv], n[0], n[1])) nabij(m, n[0], n[1]);
         audio.sfx('reload');
       }
-    } else if (a === 'turn') st.jakoKrok(() => (pred(), st.otocStroj(m)));
+    } else if (a === 'turn') st.otocStroj(m);
     else if (a === 'del') {
       ui.close();
       st.zbourej(m);

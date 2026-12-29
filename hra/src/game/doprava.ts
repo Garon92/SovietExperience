@@ -42,7 +42,7 @@ import { R, rng, hash } from '../core/rng';
 import { MESTO, CITIES } from '../data/cities';
 import { misto, jeMale, kMestu, DRUH, Male } from '../data/mista';
 import { domov } from './svet';
-import { AUT, AUTA, AutoD, VYL, VylD, naSkluz } from '../data/auta';
+import { AUT, AUTA, AutoD, NEJEDE, VYL, VylD, naSkluz } from '../data/auta';
 import { poruchU, rychlU, stupen, usporaU } from '../data/tuning';
 import { nocNaCeste } from './nebe';
 import { jePancir, kolejeV, nocVlaku, palivoVl, rychlV, strojuNavic, teploV } from './sila-vlaku';
@@ -541,7 +541,9 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   if (auto) ne ||= vozNe(auto);
   if (jeSpoj(auto) && jizdne(km) > S.rub) ne ||= 'Nemáš na jízdenku';
   // rozbitou tratí pomalu, opravenou hned naplno; oprava něco zabere
-  const zbyde = roz ? Math.max(0, roz - (oprava ? oprava.U.reduce((q, [a, b]) => q + cenaUseku(a, b).km, 0) : 0)) : 0,
+  // z opraveného úseku se počítá jen to, co se z něj vážně jede: od zastávky uprostřed je to jen kus
+  const ujede = (k: string) => (pres || []).reduce((q, m, i, P) => q + (i && klicTrati(P[i - 1], m) === k ? usek(P[i - 1], m)[2] : 0), 0),
+    zbyde = roz ? Math.max(0, roz - (oprava ? oprava.U.reduce((q, [a, b]) => q + ujede(klicTrati(a, b)), 0) : 0)) : 0,
     den0 = Math.max(0.05, (km - zbyde) / v + (zbyde ? zbyde / (v * d!.rozbita!) : 0) + (oprava?.dni || 0));
   let den = den0;
   if (rych.length > 1) rych.push(['celkem', Math.round(v) + ' km za den']);
@@ -671,8 +673,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   };
 }
 const BEZ_SNEHU = 'Bez sněhu nejedou, počkej na zimu';
-/** Pod kolik procent už vůz sám nejede. */
-export const NEJEDE = 8;
+export { NEJEDE };
 /** Proč vůz sám nikam nejede, ať je to přes ulici nebo přes půl Svazu. */
 const vozNe = (a: Auto): string | undefined =>
   a.st < NEJEDE ? 'Auto nejede, oprav ho' : naplneno(a.nak) > kapacita(a) + 0.01 ? lehkeLetadlo(a) || 'Přeloženo' : undefined;
@@ -1199,7 +1200,11 @@ export function presunAuto(c: Cesta): string | undefined {
   if (jeSpoj(c.auto)) {
     // kolo, sáně a drezínu vezme zavazadlový vůz
     const L = doVagonu();
-    for (const a of L) a.kde = c.kam;
+    for (const a of L) {
+      a.kde = c.kam;
+      // i drezína vyložená u zátarasu ví, ze které strany přijela
+      if (AUT[a.t].kudy === 'koleje') prijelK(a, c.pres);
+    }
     return L.length ? `Vlakem s tebou ${L.length > 1 ? 'přijely' : 'přijela'}: ${L.map(a => AUT[a.t].cs.toLowerCase()).join(', ')}` : undefined;
   }
   const a = naLane(c.auto, c.auto.kde);

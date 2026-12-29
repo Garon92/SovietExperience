@@ -270,6 +270,8 @@ export function poves(G: Hra, id: string): string {
   if (!q || q.v || q.t == null) return '';
   q.v = naZdi().length + 1;
   stat('povesene');
+  // celý kraj na zdi se počítá hned s poslední fotkou, ne až se pověsí i ty ostatní
+  if (krajCely(p.kraj)) G.xp(120);
   if (p.ef === 'lide') {
     q.l = 2 + (hash(id + S.seed) % 3);
     const N: string[] = [];

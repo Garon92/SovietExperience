@@ -20,7 +20,8 @@ interface Vynos {
   ob2?: [number, string, number];
   f?: (G: Hra, c: City, N: string[]) => void;
 }
-const nalada = (c: City, n: number) => c.crew.forEach(q => (q.mood = Math.min(3, (q.mood || 0) + n)));
+/** Film, lázeň i hudbu si užije jen ten, kdo je doma: ne ten na výpravě ani v zajetí. */
+const nalada = (c: City, n: number) => c.crew.forEach(q => q.vyp || (q.mood = Math.min(3, (q.mood || 0) + n)));
 export const VYNOS: Partial<Record<BK, Vynos>> = {
   gastronom: {
     t: 'každý den chleba a konzerva',
@@ -33,7 +34,7 @@ export const VYNOS: Partial<Record<BK, Vynos>> = {
   skola: { t: 'zkušenosti každé ráno', f: G => G.xp(20) },
   poliklinika: { t: 'obvazy a prášky', L: [['obvaz', 1]], ob: [2, 'prasky', 1] },
   kotelna: { t: 'dřevo a teplejší noci', L: [['drevo', 2]] },
-  kino: { t: 'partě se zvedne nálada', f: (_, c, N) => (nalada(c, 0.12), prachy(7, 'Kino', N)) },
+  kino: { t: 'lidem doma se zvedne nálada', f: (_, c, N) => (nalada(c, 0.12), prachy(7, 'Kino', N)) },
   nemocnice: {
     t: 'léky a rychlejší hojení',
     L: [['obvaz', 1]],

@@ -7,7 +7,7 @@ import { zapis } from '../game/denik';
 import { audio } from '../audio/audio';
 import { jeMale, misto, odVlaku } from '../data/mista';
 import { TAH_NAVIC, VAG, VAGONY, type LokN, type VagonD, vykupVagonu } from '../data/vagony';
-import { AUT } from '../data/auta';
+import { AUT, NEJEDE } from '../data/auta';
 import { naterV, rozloz, sloz, type Ctyri } from '../data/nater';
 import { cenaAuta, novaIdA } from '../game/doprava';
 import * as O from '../game/obchod';
@@ -39,9 +39,9 @@ import { T } from './rozhovor';
 import { zvenku } from '../game/vlak-pohled';
 import { ROZTEC } from '../world/vagony3d';
 import { delkaLoko, delkaStroje, fotoLoko, fotoStroj, fotoVagonu, VYSKA } from './vagon3d';
-import { htmlNater, htmlVybava, jeSlot, navrhy, posunNavrh, tunSt, TUNCSS, upNatru } from './tuning';
+import { cenaZmen, htmlNater, htmlVybava, jeSlot, navrhy, posunNavrh, tunSt, TUNCSS, upNatru } from './tuning';
 import { SLOT, STUP, stupen, upV } from '../data/tuning';
-import { dalsiSt, hotovoSt, jeStroj, namontuj, natri, ozdob } from '../game/tuning';
+import { dalsiSt, hotovoSt, jeStroj, namontuj, prevlec } from '../game/tuning';
 import { zahoukej } from '../game/stojan';
 import { zrusObraz } from '../game/vlak-obraz';
 
@@ -194,7 +194,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony') {
     if (vyb && typeof vyb === 'object' && 'l' in vyb && a.lok?.[vyb.l]) {
       const l = a.lok[vyb.l],
         c = cenaVymeny(a, l.t);
-      return `<div class="kv"><div><b>${l.jm || AUT[l.t].cs}</b><p>Utáhne o ${TAH_NAVIC[l.t]} ${TAH_NAVIC[l.t] < 5 ? (TAH_NAVIC[l.t] < 2 ? 'vagon' : 'vagony') : 'vagonů'} víc, vlak zrychlí o 5 % a spálí o třetinu víc.</p></div><div class="bts">${B('data-strana', l.zad ? '▶' : '◀', l.zad ? 'Dopředu' : 'Dozadu', l.zad ? 'Bude táhnout vpředu.' : 'Bude tlačit zezadu.')}${B('data-celo1', 'train', `Hlavní stroj${c ? ', ' + cz(c) + ' ₽' : ''}`, `Postaví se do čela místo stroje ${AUT[a.t].cs}. Výbava vlaku se přeloží na něj. Co je jeho vlastní, počká, až zase pojede druhý.`, tu || (S.rub < c ? 'Málo rublů' : ''))}${B('data-lven', 'kolej', 'Odpojit', 'Zůstane stát v depu a je pořád tvůj.', tu, 'g')}</div></div>`;
+      return `<div class="kv"><div><b>${l.jm || AUT[l.t].cs}</b><p>${l.st < NEJEDE ? 'Rozbitá, jen se veze. Odpoj ji v depu a oprav, pak začne táhnout.' : `Utáhne o ${TAH_NAVIC[l.t]} ${TAH_NAVIC[l.t] < 5 ? (TAH_NAVIC[l.t] < 2 ? 'vagon' : 'vagony') : 'vagonů'} víc, vlak zrychlí o 5 % a spálí o třetinu víc.`}</p></div><div class="bts">${B('data-strana', l.zad ? '▶' : '◀', l.zad ? 'Dopředu' : 'Dozadu', l.zad ? 'Bude táhnout vpředu.' : 'Bude tlačit zezadu.')}${B('data-celo1', 'train', `Hlavní stroj${c ? ', ' + cz(c) + ' ₽' : ''}`, `Postaví se do čela místo stroje ${AUT[a.t].cs}. Výbava vlaku se přeloží na něj. Co je jeho vlastní, počká, až zase pojede druhý.`, tu || (S.rub < c ? 'Málo rublů' : ''))}${B('data-lven', 'kolej', 'Odpojit', 'Zůstane stát v depu a je pořád tvůj.', tu, 'g')}</div></div>`;
     }
     const t = vagTah(a);
     return `<div class="kv"><div><b>${O.autoJm(a)}</b><p>${V.length} z ${t} vagonů${a.lok?.length ? `, ${a.lok.length + 1} lokomotivy` : ''}. ${V.length > 1 ? 'Klikni na vagon, tažením ho přesuneš.' : V.length ? 'Klikni na vagon a uvidíš, co s ním jde.' : 'Začni služebním vozem, bydlí se v něm.'}</p></div><div class="bts">${
@@ -239,7 +239,10 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony') {
       up = upV(a).filter(u => /^(n:|nL:)/.test(u)),
       radek = (t: string, d: string, cena: string, p: string, ne: string, zd = false, st = 90) =>
         `<button class="nb1 lk ${zd ? 'zd' : ''}" ${d} ${ne ? 'disabled' : ''}><img src="${fotoStroj(t, st, up, mat)}" alt="" style="aspect-ratio:${delkaStroje(t)}/${VYSKA}"><b>${AUT[t].cs}</b><p>${p}</p><i class="${ne === 'málo rublů' ? 'z' : ''}">${ne && ne !== 'málo rublů' ? ne : cena}</i></button>`,
-      kolik = (t: string) => `O ${TAH_NAVIC[t]} ${TAH_NAVIC[t] < 5 ? (TAH_NAVIC[t] < 2 ? 'vagon' : 'vagony') : 'vagonů'} víc.`;
+      kolik = (t: string, st = 100) =>
+        st < NEJEDE
+          ? 'Rozbitá: jen se poveze, netáhne.'
+          : `O ${TAH_NAVIC[t]} ${TAH_NAVIC[t] < 5 ? (TAH_NAVIC[t] < 2 ? 'vagon' : 'vagony') : 'vagonů'} víc.`;
     return (
       volneLok(a)
         .map(x =>
@@ -247,7 +250,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony') {
             x.t,
             `data-moje="${x.id}"`,
             'tvoje, připojit',
-            `${x.jm ? x.jm + '. ' : ''}${kolik(x.t)} Stojí tu v depu.`,
+            `${x.jm ? x.jm + '. ' : ''}${kolik(x.t, x.st)} Stojí tu v depu.`,
             tu,
             true,
             Math.max(60, x.st)
@@ -280,7 +283,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony') {
     radaP = radaT;
     if (N) sn = N.scrollTop;
     const hot = hotovoSt(a),
-      hlava = `<div class="plate"><b>${O.autoJm(a).toUpperCase()}</b><span>${cz(Math.floor(S.rub))} ₽</span></div>${
+      hlava = `<div class="plate"><b>${O.autoJm(a).toUpperCase()}</b><span>${O.penizeTu()}</span></div>${
         jeStroj(a.t)
           ? `<div class="tabs">${(
               [
@@ -384,15 +387,9 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony') {
       Q.celo = undefined;
       kresli();
     } else if (q.natri !== undefined) {
-      const L = navrhy(a, Q);
-      for (const [k, id] of L) {
-        const r = natri(a, k === '' || k === 'L' ? k : +k, id);
-        if (r !== 'ok') return (ui.toast(r, 'barva', -1), true);
-      }
-      if (Q.celo !== undefined) {
-        const r = ozdob(a, Q.celo);
-        if (r !== 'ok') return (ui.toast(r, 'barva', -1), true);
-      }
+      const L = navrhy(a, Q),
+        r = prevlec(a, upNatru(a, Q), cenaZmen(a, Q));
+      if (r !== 'ok') return (ui.toast(r, 'barva', -1), true);
       Object.assign(Q, { nat: {}, celo: undefined, nove: true });
       audio.sfx('trade');
       ui.toast('Natřeno', 'barva', 1);

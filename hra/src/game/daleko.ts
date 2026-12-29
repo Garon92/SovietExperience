@@ -1,5 +1,6 @@
 // POZOR, PROZRAZUJE: nájezd na domov, u kterého hráč není. Nad domem je záře, v rádiu křik a chvíle na rozmyšlenou: doběhnout, věřit dvoru, zaplatit.
 // Kdo na to nereaguje, tomu se noc dopočítá stejnou šancí, jakou by viděl. Nikdy se neztratí nic, co by nešlo získat zpátky.
+import { kresliPasti } from './umim';
 import { S, City } from '../core/state';
 import { R } from '../core/rng';
 import { zaNoci } from './noc';
@@ -151,6 +152,7 @@ async function rozhodni(G: Hra, c: City, k: string, t: Tah, ven: (() => void) | 
     k,
     t,
     p: ubrani(o),
+    houka: d.bezi('sirena') > 0,
     cena: cenaKlidu(d.sklad, okna),
     konec: jak => {
       hotovo = true;
@@ -162,6 +164,7 @@ async function rozhodni(G: Hra, c: City, k: string, t: Tah, ven: (() => void) | 
       if (c.id === S.city) {
         G.yard.index();
         G.solids();
+        kresliPasti(G as any);
       }
       if (drzi) G.xp(15 + o.n * 4);
       return N.slice(1).join('. ').replace(/\.\./g, '.');

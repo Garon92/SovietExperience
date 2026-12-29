@@ -2,7 +2,7 @@
 import type { Game } from './game';
 import type { City } from '../core/state';
 import { S, dayN, zavesVlak } from '../core/state';
-import { AUT } from '../data/auta';
+import { AUT, NEJEDE } from '../data/auta';
 import { jeVlak, odVlaku, VLAK, misto } from '../data/mista';
 import { MAX_LOK, MAX_VAGONU, MUSTEK, TAH, TAH_NAVIC, VAG, VAG_L, zacatek } from '../data/vagony';
 import { SLOTY, STUP, stupen, VELIKOST } from '../data/tuning';
@@ -31,7 +31,9 @@ export const jedeVlak = () => (naVlaku() ? S.vlak!.j : undefined);
 export const maVagon = (id: string, a = vlakJa()) => !!a?.vag?.includes(id);
 /** Kolik vagonů ještě utáhne. */
 export const vagTah = (a: Auto) =>
-  TAH[a.t] ? Math.min(MAX_VAGONU, TAH[a.t] + stupen(a.up, 'tah') + (a.lok || []).reduce((n, l) => n + (TAH_NAVIC[l.t] || 0), 0)) : 0;
+  TAH[a.t]
+    ? Math.min(MAX_VAGONU, TAH[a.t] + stupen(a.up, 'tah') + (a.lok || []).reduce((n, l) => n + (l.st < NEJEDE ? 0 : TAH_NAVIC[l.t] || 0), 0))
+    : 0;
 export const volnoVag = (a: Auto) => Math.max(0, vagTah(a) - (a.vag?.length || 0));
 /** Proč se nedá nastoupit; prázdné = dá. */
 export function nejdeNastoupit(a: Auto): string {

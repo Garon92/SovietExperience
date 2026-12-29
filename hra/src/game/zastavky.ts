@@ -307,6 +307,12 @@ export const STUPNE: [number, number, string][] = [
   [0.5, 1500, 'Půlka země'],
   [0.75, 3000, 'Tři čtvrtiny země']
 ];
+/** Je Velká cesta za další hranicí a ještě to nikdo neoslavil? Počítá se i most, načtená hra a hranice, na kterou nebyl čas. */
+export function jeCoSlavit(): boolean {
+  if (S.expres) return false;
+  const i = S.vcM || 0;
+  return (velka()?.p || 0) >= (i < STUPNE.length ? STUPNE[i][0] : 0.9999);
+}
 /** Po každé opravě: přibyl další kus Velké cesty? Vrátí, co se má oslavit. */
 export function pokrok(): { cs: string; t: string; expres?: boolean } | null {
   const c = velka();

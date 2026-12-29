@@ -2,6 +2,7 @@
 import { S, Crew, City, Clovek, St, add } from '../core/state';
 import { domov } from './svet';
 import { poMrtvem } from './ukoly';
+import { uHrace } from './lide';
 import { NOSI_PARTA } from './parta';
 import { srovnejPary } from './vztahy';
 
@@ -61,7 +62,12 @@ function karty() {
 function sliby() {
   const L = S.ukoly || [];
   S.ukoly = L.filter(u => !(poMrtvem(u) && (u.hot || u.k === 'domu')));
-  if (S.vezu) S.vezu = S.vezu.filter(v => S.lide[v.id] && S.ukoly!.some(u => u.kdo === v.id && u.k === 'domu'));
+  const V = (S.vezu || []).filter(v => S.lide[v.id] && S.ukoly!.some(u => u.kdo === v.id && u.k === 'domu'));
+  if (S.vezu) S.vezu = V;
+  // dřív se nepsalo, kdo už sedí ve vlaku: pozná se to podle toho, že doma nepracuje, nebo že vlak jede právě tam
+  if (S.vlak) for (const v of V) if (!v.kde && !v.jede && (uHrace(v.id)?.vyp === 'cesta' || S.vlak.j?.kam === v.kam)) v.jede = 1;
+  // na cestě je jen ten, koho hráč opravdu veze
+  for (const c of Object.values(S.cities)) for (const q of c.crew || []) if (q.vyp === 'cesta' && !V.some(v => v.jede && v.id === q.id)) delete q.vyp;
 }
 /** Výstroj, na kterou parťák nedosáhne: po předání štafety mu zůstala na těle a nešla sundat. */
 function vystroj() {

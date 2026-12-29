@@ -127,6 +127,12 @@ export function cilH(h: HlasS): string {
   return v?.trasa ? h.tu || potkani(v).m : h.m;
 }
 
+/** Je ten, kdo volá, právě tady? U vlaku nestačí, že sem jednou dojede, ani že odsud volal poprvé. */
+export function jeTu(h: HlasS, id = S.city): boolean {
+  const v = vel(h.id);
+  return v?.trasa ? h.tu === id || rad(v, 1)[0].m === id : h.m === id;
+}
+
 // ——— jak daleko je slyšet ———
 export interface Zdroj {
   m: string;
@@ -449,6 +455,10 @@ function zmlkne(h: HlasS) {
   H.L = H.L.filter(x => x !== h);
   H.dal[h.sl] = pristiVecer();
 }
+/** Než hráč dojel, lhůta uběhla: na místě už nikdo nečeká. Volá se ještě před příjezdem, dokud na něj nikdo nekouká. */
+export function zmlkliCestou() {
+  for (const h of [...(S.hl?.L || [])]) if (h.do < dayN()) zmlkne(h);
+}
 /** Nový den: kdo dlouho volal, zmlkne, a kdo závodil, možná už dorazil. */
 export function denHlasu(N: string[]) {
   const H = hl(),
@@ -461,7 +471,7 @@ export function denHlasu(N: string[]) {
     }
     if (h.r != null && h.r <= S.t && h.r > S.t - 1440 && h.st && S.city !== h.m) N.push(`${v.rival || 'Někdo jiný'} tam už je. ${v.cs}`);
     // k tomu, u koho hráč zrovna stojí, se nemlčí
-    if (h.do < d && S.city !== h.m && h.tu !== S.city) zmlkne(h);
+    if (h.do < d && !jeTu(h)) zmlkne(h);
   }
 }
 

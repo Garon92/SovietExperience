@@ -2,7 +2,7 @@
 // Nic z toho není povinné. Kdo chce zůstat doma, tomu se nic nezavře ani neuteče.
 import type { Goal } from './base';
 import type { City as Mesto } from '../core/state';
-import { S, dayN, has } from '../core/state';
+import { S, cityS, dayN, has } from '../core/state';
 import { CITIES, MESTO } from '../data/cities';
 import { HLAVNI } from '../data/moc';
 import { ITEMS } from '../data/items';
@@ -11,6 +11,7 @@ import { KRAJOVA, KRAJOVE } from '../data/krajove';
 import { mn } from '../core/rod';
 import { SOUSEDI } from './moc';
 import { autaTu, smena } from './obchod';
+import { zasobaJen } from './jentady';
 import { domov } from './svet';
 import { hl } from './hlasy';
 import { klicTrati, naTrati, poKolejich, trate, usek } from './koleje';
@@ -25,10 +26,13 @@ const domaKraj = () => S.cities[domov()]?.kraj || '';
 /** Kraje, které svítí na mapě, rodný první. */
 export const svitiNaMape = (): string[] => {
   const k = domaKraj();
-  return [k, ...Object.keys(namape()).filter(x => x !== k && KRAJOVA[x])].filter(Boolean);
+  return [k, ...Object.keys(namape()).filter(x => x !== k)].filter(x => KRAJOVA[x]);
 };
-/** Kolik cizích krajů už na mapě svítí. */
-export const odjinud = () => svitiNaMape().length - (domaKraj() ? 1 : 0);
+/** Kolik cizích krajů už na mapě svítí. Moskva na ní žárovku nemá, kdo v ní bydlí, má cizí všechny. */
+export const odjinud = () => svitiNaMape().length - rodny();
+const rodny = () => (KRAJOVA[domaKraj()] ? 1 : 0);
+/** Přivezl už hráč domů něco odjinud? Že se přistěhoval z jiného kraje, to samo nestačí. */
+export const dovezl = () => odjinud() > 0 && !!(namape().pr || S.goals.soused);
 /** Co hráč přinesl domů odjinud, rozsvítí na mapě další žárovky. Vrátí všechny kraje, které se právě rozsvítily. */
 export function prinesl(): string[] {
   if (!domov() || S.city !== domov() || !S.store) return [];
@@ -36,11 +40,13 @@ export function prinesl(): string[] {
     L = [S.inv, S.store, ...autaTu().map(a => a.nak)],
     nove = KRAJOVE.filter(k => M[k.kraj] == null && L.some(l => has(l, k.vec) > 0)).map(k => k.kraj);
   for (const k of nove) M[k] = dayN();
-  return nove.filter(k => k !== domaKraj());
+  const cizi = nove.filter(k => k !== domaKraj());
+  if (cizi.length) M.pr ??= dayN();
+  return cizi;
 }
 /** Mapa na zdi nebo v komoře vždycky ukazuje, co platí teď. 1 = přibyla do komory, 2 = na zdi se něco rozsvítilo. */
 export function dorovnejMapu(c: Mesto): 0 | 1 | 2 {
-  if (odjinud() < 1) return 0;
+  if (!S.mapaD?.ma && !dovezl()) return 0;
   const txt = svitiNaMape().join(',');
   let je = false,
     zmena = false;
@@ -74,6 +80,7 @@ interface Soused {
   m: string;
   den: number;
   /** palivo na to tu není */ malo?: true;
+  /** leží to tady na trhu, nikam se jet nemusí */ tady?: true;
 }
 // a kde neberou rubly, tam se napřed musí něco prodat
 const tiha = (s: { kraj: string; m: string; t: string }) => (!s.t && ITEMS[KRAJOVA[s.kraj].vec].kg > 15 ? 3 : 0) + (smena(s.m) ? 0.7 : 0);
@@ -83,7 +90,10 @@ let paS = '',
 /** Kam je to nejblíž pro věc, kterou doma ještě nemají. Počítá se tím, čím se tam hráč opravdu dostane. */
 export function soused(): Soused | null {
   const M = namape(),
-    p = klicCest() + '|' + Object.keys(M).length;
+    tu = cityS()?.kraj || '';
+  // hráč už dojel, kam měl: teď jde o to dojít k pultu, ne jet o město dál
+  if (tu !== domaKraj() && KRAJOVA[tu] && M[tu] == null && zasobaJen() > 0) return { kraj: tu, m: S.city, den: 0, tady: true };
+  const p = klicCest() + '|' + Object.keys(M).length;
   if (p === paS && paK.every(platiCesta)) return soN;
   paS = p;
   paK = [];
@@ -118,13 +128,15 @@ export function ukolyCesty(): [string, Goal][] {
     v = n < 14 ? vezu() : null,
     h = v
       ? `${ITEMS[v.vec].cs}: máš naloženo. Teď ${S.city === domov() ? 'dojít domů' : `domů, ${MESTO[domov()]?.cs || 'do vlaku'}`}`
-      : s
-        ? `${ITEMS[KRAJOVA[s.kraj].vec].cs}: ${MESTO[s.m].cs}, ${KRAJ[s.kraj].cs}, ${dnu(s.den)}${s.malo ? '. Chybí palivo' : ''}`
-        : undefined,
+      : s?.tady
+        ? `${ITEMS[KRAJOVA[s.kraj].vec].cs}: ${S.rub < 1 && !smena(S.city) ? 'na trhu tady, chce to peníze' : smena(S.city) ? 'na trhu tady, napřed tam něco prodej' : 'kup ji tady na trhu'}`
+        : s
+          ? `${ITEMS[KRAJOVA[s.kraj].vec].cs}: ${MESTO[s.m].cs}, ${KRAJ[s.kraj].cs}, ${dnu(s.den)}${s.malo ? '. Chybí palivo' : ''}`
+          : undefined,
     T = Object.values(S.moc?.trat || {}).sort((a, b) => b.den - a.den)[0],
     byl = (k: string) => Object.values(S.cities).some(c => c.kraj === k && c.id !== S.city) || S.cities[S.city]?.kraj === k;
   return [
-    ['dilna', { id: 'soused', cs: 'Přivez věc z cizího kraje', ic: 'map', n: 1, have: () => (domov() ? odjinud() : 0), xp: 260, mimo: !cas, h }],
+    ['dilna', { id: 'soused', cs: 'Přivez věc z cizího kraje', ic: 'map', n: 1, have: () => (domov() && dovezl() ? 1 : 0), xp: 260, mimo: !cas, h }],
     [
       'pan',
       {
@@ -138,8 +150,19 @@ export function ukolyCesty(): [string, Goal][] {
         h: T && tratCs(T)
       }
     ],
-    ['pan', { id: 'soused5', cs: 'Rozsviť na mapě doma pět krajů', ic: 'map', n: 5, have: () => (domov() ? odjinud() : 0), xp: 1600, h }],
-    ['kraje5', { id: 'soused13', cs: 'Rozsviť na mapě doma celý Svaz', ic: 'star', n: 13, have: () => (domov() ? odjinud() : 0), xp: 7000, h }]
+    ['pan', { id: 'soused5', cs: 'Rozsviť na mapě doma pět cizích krajů', ic: 'map', n: 5, have: () => (domov() ? odjinud() : 0), xp: 1600, h }],
+    [
+      'kraje5',
+      {
+        id: 'soused13',
+        cs: 'Rozsviť na mapě doma celý Svaz',
+        ic: 'star',
+        n: KRAJOVE.length - rodny(),
+        have: () => (domov() ? odjinud() : 0),
+        xp: 7000,
+        h
+      }
+    ]
   ];
 }
 

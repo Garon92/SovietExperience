@@ -19,6 +19,7 @@ import { audio } from '../audio/audio';
 import { autoIm, dni, el, ic, im, por } from './kit';
 import { mojeIm } from './vagon3d';
 import { T } from './rozhovor';
+import { vozit } from './odjinud';
 
 export const TRASACSS = `
 .tro{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(884px,95vw);max-height:92vh;overflow:auto;padding:0 0 14px;border-radius:5px;pointer-events:auto;cursor:default}
@@ -95,10 +96,11 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
   const G = ui.G;
   let a = a0,
     tam = TR.SAM,
-    zpet = TR.SAM,
+    zpet = vozit.w?.isConnected && mujSklad(x) ? vozit.z : TR.SAM,
     /** dokud si hráč nevybere sám, jede tolik stráží, kolik se vyplatí nejvíc */ straz = -1,
     rid: Crew | undefined;
-  const K: TR.Sklady = {},
+  // kdo si přišel pro surovinu, tomu ji auto vozí rovnou domů do skladu
+  const K: TR.Sklady = zpet === TR.SAM ? {} : { zdo: true },
     sx = mujSklad(x),
     sy = mujSklad(y),
     ridici = TR.ridiciDoma().slice(0, 5),

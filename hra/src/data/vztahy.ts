@@ -47,6 +47,7 @@ export interface Scena {
   /** jen když se povahy bijí */ smir?: 1;
   /** první z dvojice má tuhle povahu */ rys?: string;
   /** jeden je s hráčem, druhý doma */ dal?: 1;
+  /** jen když venku leží sníh */ snih?: 1;
   od?: number;
   do?: number;
   kdy?: 'svatba' | 'dite';
@@ -116,7 +117,7 @@ export const SCENY: Scena[] = [
     w: 7,
     t: ['{jm} kreslí na zeď, jak se co dělá. {jm2} si to opisuje.'],
     o: [
-      V('Dát jim volno', 'clock', { t: 'Do večera to uměli oba.', v: 12, dovp: 4, h: 2, z: 'učili se spolu' }),
+      V('Dát jim volno', 'clock', { t: 'Do večera to uměli oba.', v: 12, dovp: 4, dovo: 1, h: 2, z: 'učili se spolu' }),
       V('Až po práci', 'hammer', { t: 'Zeď zůstala popsaná. Dodělají to potají.', v: 4 })
     ]
   },
@@ -316,6 +317,7 @@ export const SCENY: Scena[] = [
   },
   {
     id: 'snih',
+    snih: 1,
     stav: ['znami', 'pratele', 'par', 'spor'],
     ic: 'snow',
     w: 8,

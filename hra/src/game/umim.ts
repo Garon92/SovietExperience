@@ -742,7 +742,8 @@ export function sklapla(G: Game, t: Past['t'], x: number, z: number, u: Unit | n
     G.e.flash = 0.7;
     if (G.floor) G.calm(-35, 'Výbuch', 'burst');
     for (const w of [...G.units]) {
-      if (w.st === 'mrtvy' || Math.max(Math.abs(w.x - x), Math.abs(w.z - z)) > 1 || w.side === 'npc') continue;
+      // hlídka z domu a vojáci jsou jen zastoupení: jejich rány by se nikam nezapsaly
+      if (w.st === 'mrtvy' || Math.max(Math.abs(w.x - x), Math.abs(w.z - z)) > 1 || w.side === 'npc' || (w.side === 'druh' && !w.crew)) continue;
       G.zranU(w, R.int(26, 44) * (w === u ? 1.2 : 0.7));
     }
     if (Math.max(Math.abs(G.me.x - x), Math.abs(G.me.z - z)) <= 1) {
@@ -889,6 +890,9 @@ export const smiOkrast = (G: Game, u: Unit) =>
   !(dayN() - (G.c.okr?.[u.id] ?? -99) < KAPSA_DNI) &&
   !u.npc?.hot.obran &&
   (u.side === 'npc' || (u.side === 'zly' && !u.angry)) &&
+  // vlastním lidem se do kapes nesahá
+  !u.crew &&
+  !u.npc?.hired &&
   u.dist(G.me) < 7;
 /** Tahle kapsa je vybraná, ať se do ní sahalo z rozhovoru, nebo mlčky. */
 export function kapsaPryc(G: Game, u: Unit) {

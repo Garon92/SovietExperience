@@ -7,7 +7,7 @@ import { KRAJOVA } from '../data/krajove';
 import { doDni } from '../core/rod';
 import { misto, obecM } from '../data/mista';
 import type { Ui } from './ui';
-import { S, St, it, cityS, dayN, kg, maxKg, val, um, clamp, take, jeZam, svoje, nosit } from '../core/state';
+import { S, St, it, cityS, dayN, kg, maxKg, mk, val, um, clamp, take, jeZam, svoje, nosit } from '../core/state';
 import { drz } from './drz';
 import { ic, im, itm, zamek, el, dni } from './kit';
 import { trhZavren, nakupV } from '../game/vliv';
@@ -20,6 +20,8 @@ import { domov } from '../game/svet';
 import * as J from '../game/jentady';
 import { ZBOZI, ZB, objem } from '../data/zbozi';
 import { T } from './rozhovor';
+import { vazne } from '../game/odjinud';
+import { odjinudOkno } from './odjinud';
 import { kmI } from '../game/svaz';
 import { kmM } from '../game/doprava';
 import { dluznik, kdeBydli } from '../game/dluznik';
@@ -28,7 +30,7 @@ export const TRHCSS = `
 .trh{width:min(1180px,95vw);height:min(86vh,760px);display:grid;grid-template-rows:auto auto 1fr;gap:9px}.trh .plate{margin:0;display:flex;align-items:center;gap:14px;padding-right:46px}.trh .plate b{font-size:23px}.trh .plate span{margin-left:auto;font:400 19px 'Russo One'}
 .trh .tl{display:grid;grid-template-columns:1fr 318px;gap:10px;min-height:0}.trh .lst{overflow:auto;scrollbar-gutter:stable;padding:4px 10px 8px}.trh .bok{overflow:auto;display:flex;flex-direction:column;gap:9px}.trh .bok .dk{padding:10px 12px;border-radius:4px}.trh .bok h3{font-size:16px;color:var(--t1);margin:0 0 7px;display:flex;gap:8px;align-items:center}.trh .bok h3 .i{color:var(--zar);font-size:19px}
 .tdr{display:grid;grid-template-columns:44px minmax(74px,1fr) 58px 104px 62px minmax(118px,1.15fr) 154px;align-items:center;gap:9px;min-height:47px;border-bottom:1px solid #4a412855;padding:0 4px}.tdr.h{min-height:24px;font:14px 'PT Mono';color:var(--t2);position:sticky;top:0;background:var(--p3);z-index:1}.tdr>b{font:400 17px 'Russo One';color:var(--t1)}.tdr>b small{display:block;font:13.5px 'PT Mono';color:var(--t2)}.tdr .c{font:400 21px 'Russo One';color:var(--t1);text-align:right}.tdr .z{height:11px;background:#0003;box-shadow:inset 0 0 0 1px #4a412888;position:relative}.tdr .z i{position:absolute;inset:0 auto 0 0;background:#7a5a2c}.tdr .z.lo i{background:#a3301c}.tdr .it{width:42px;height:42px}.tdr.jen{background:linear-gradient(90deg,#3a2a0e99,#3a2a0e00);box-shadow:inset 3px 0 0 var(--zar)}.tdr.jen>b small{color:var(--zar2)}
-.kamt{display:flex;gap:6px;align-items:center;font:15px 'PT Mono';white-space:nowrap;overflow:hidden}.kamt .i{font-size:17px;flex:none}.kamt em{font-style:normal;overflow:hidden;text-overflow:ellipsis}.kamt u{text-decoration:none;color:var(--t2);margin-left:auto;flex:none}.tdr .kp{display:grid;grid-template-columns:1fr 1fr;gap:5px}.tdr .kp button{height:34px;border-radius:3px;font:400 14px 'Russo One';color:var(--t1);background:linear-gradient(#3b2c12,#251b0b);box-shadow:inset 0 0 0 1px #7a5a26,0 1px 2px #0006;padding:0 4px;white-space:nowrap}.tdr .kp button.p{background:linear-gradient(#2f3a1c,#1d2511);box-shadow:inset 0 0 0 1px #5d7434,0 1px 2px #0006}.tdr .kp button:hover{filter:brightness(1.14)}.tdr .kp button:disabled{filter:grayscale(1) brightness(.75);opacity:.5}
+.kamt.odkud{color:var(--zar2);cursor:pointer;background:none;padding:4px 6px;border-radius:3px;box-shadow:inset 0 0 0 1px var(--l2)}.kamt.odkud:hover{filter:brightness(1.25)}.kamt{display:flex;gap:6px;align-items:center;font:15px 'PT Mono';white-space:nowrap;overflow:hidden}.kamt .i{font-size:17px;flex:none}.kamt em{font-style:normal;overflow:hidden;text-overflow:ellipsis}.kamt u{text-decoration:none;color:var(--t2);margin-left:auto;flex:none}.tdr .kp{display:grid;grid-template-columns:1fr 1fr;gap:5px}.tdr .kp button{height:34px;border-radius:3px;font:400 14px 'Russo One';color:var(--t1);background:linear-gradient(#3b2c12,#251b0b);box-shadow:inset 0 0 0 1px #7a5a26,0 1px 2px #0006;padding:0 4px;white-space:nowrap}.tdr .kp button.p{background:linear-gradient(#2f3a1c,#1d2511);box-shadow:inset 0 0 0 1px #5d7434,0 1px 2px #0006}.tdr .kp button:hover{filter:brightness(1.14)}.tdr .kp button:disabled{filter:grayscale(1) brightness(.75);opacity:.5}
 .krok{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.krok button{height:34px;padding:0 11px;border-radius:3px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font:400 14px 'Russo One'}.krok button.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.krok button:hover{filter:brightness(1.2)}.krok .sp0{flex:1}
 .zak{display:grid;grid-template-columns:46px 1fr auto;gap:3px 10px;align-items:center;padding:8px 10px;border-radius:3px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l3);margin:7px 0;color:var(--t1)}.zak .it{width:46px;height:46px;grid-row:1/3}.zak b{font:400 16.5px 'Russo One';display:flex;gap:7px;align-items:center}.zak small{font:14.5px 'PT Mono';color:var(--t2);grid-column:2}.zak .od{font:400 19px 'Russo One';color:var(--dobre)}.zak .bt{min-height:36px;grid-column:3;grid-row:1/3;align-self:center}.zak.pult{background:#2a261bcc;color:var(--t1);box-shadow:inset 0 0 0 1px var(--l3)}.zak.pult small{color:#b3a67f}
 .trh .zp{display:flex;gap:8px;align-items:center;font:15px 'PT Mono';color:var(--t2);padding:5px 0;border-top:1px solid #7a653644}.trh .zp .i{font-size:18px;color:var(--zar);flex:none}.trh .mal .zak{background:none;box-shadow:none;border-top:1px solid #7a653644;border-radius:0;color:var(--t1);margin:0;padding:6px 0;grid-template-columns:38px 1fr}.trh .mal .zak .it{width:38px;height:38px}.trh .mal .zak small{color:#b3a67f}.trh .mal .zak b{font-size:14.5px}.trh .mal .zak .bt{padding:5px 9px;min-height:0;font-size:14px}.trh .mal .zak .nam{display:none}
@@ -124,11 +126,15 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       nk = kolik(Math.max(1, Math.floor(1 / objem(i))), max),
       ck = nk ? O.cenaKoupe(i, nk) : 0,
       { jde: ma, t: tz, r: rz } = zapl(ck),
-      den = J.denneJen(c);
+      den = J.denneJen(c),
+      // kolik za to dají jinde, se ví jen z míst, kde hráč byl; doma ho to zajímá nejvíc
+      jinde = [domov(), ...Object.keys(S.cities)].find(m => m && MESTO[m] && MESTO[m].kraj !== c.kraj);
     return `<div class="tdr jen" ${T(ITEMS[i].cs, `Jinde se neprodává. Doma z toho: ${k.doma}.`, [
-      ['jinde za to dají', 'asi ' + cz(ITEMS[i].val * 1.2) + ' ₽'],
+      ...(jinde
+        ? [[`${jinde === domov() ? 'doma' : misto(jinde)?.cs} za to dá`, 'asi ' + cz(O.cenaProdeje(mk(i, 1), 1, jinde)) + ' ₽'] as [string, string]]
+        : []),
       ['přibude', den >= 1 ? `${cz(Math.round(den))} za den` : `jeden za ${dni(Math.round(1 / den))}`]
-    ])}>${itm({ i, n: 1 }, '')}<b>${ITEMS[i].cs}<small>jen ${KRAJ[k.kraj].v}</small></b><span class="c">${cz(O.cenaKoupe(i, 1))}</span><span></span><span class="z"><i style="width:${Math.min(100, (n / J.stropJen(c)) * 100)}%"></i></span><span class="mono">${n ? O.ks(n) + ' ks' : 'zítra víc'}</span><div class="kp"><span></span><button data-jen="1" ${nk && ma ? '' : 'disabled'} ${
+    ])}>${itm({ i, n: 1 }, '')}<b>${ITEMS[i].cs}<small>jen ${KRAJ[k.kraj].v}</small></b><span class="c">${cz(O.cenaKoupe(i, 1))}</span><span></span><span class="z"><i style="width:${Math.min(100, (n / J.stropJen(c)) * 100)}%"></i></span><span class="mono">${n ? O.ks(n) + ' ks' : J.dalsiJen() > 1 ? 'víc za ' + dni(J.dalsiJen()) : 'zítra víc'}</span><div class="kp"><span></span><button data-jen="1" ${nk && ma ? '' : 'disabled'} ${
       nk ? T('Koupit ' + O.ks(nk) + '×', tz, rz as any) : T('Nejde koupit', n ? 'Víc se sem nevejde.' : 'Vyprodáno.')
     }>${nk ? '−' + cz(ck) : 'Koupit'}</button></div></div>`;
   };
@@ -161,12 +167,14 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         proc = !O.naSklade(z.i)
           ? O.samiShani(z.i)
             ? 'Sami to shánějí, viz Zakázky.'
-            : 'Vyprodáno.'
+            : 'Vyprodáno. Pár kusů přibude každý den.'
           : !O.vejde(kam, z.i)
             ? 'Víc se sem nevejde.'
             : '',
         dni = O.svaz().zasobaDni(S.city, z.id),
-        s = zakl ? O.kamS(z.id) : null,
+        // vyprodané a tady to nikdo nedělá: místo ceny odjinud rovnou rada, odkud to brát
+        odj = zakl && !O.naSklade(z.i) && !O.samiShani(z.i) ? vazne(z.i) : undefined,
+        s = zakl && !odj ? O.kamS(z.id) : null,
         tr = O.trend(z.id),
         nk = kolik(z.ks, Math.min(O.vejde(kam, z.i), O.naSklade(z.i))),
         np = kolik(z.ks, mam),
@@ -184,7 +192,9 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
                 ['zpráva stará', s.stari + (s.stari === 1 ? ' den' : s.stari < 5 && s.stari ? ' dny' : ' dní')]
               ] as any
             )}>${ic(s.prodat ? 'truck' : 'cart')}<em>${MESTO[s.mesto].cs}</em><u>${cz(s.c)}</u></div>`
-          : '<span></span>'
+          : odj
+            ? `<button class="kamt odkud" data-odj="${odj.id}" ${T('Odkud to brát', 'Tady to nikdo nedělá. Ukáže, kde toho mají dost a jak to nechat vozit.')}>${ic('karavana')}<em>odkud brát?</em></button>`
+            : '<span></span>'
       }<div class="kp"><button class="p" data-p="${k}" ${np ? '' : 'disabled'} ${np ? T('Prodat ' + O.ks(np) + '×', 'Čím víc prodáš, tím míň dají.', [['dostaneš', castka(cp)]] as any) : T('Není co prodat', vse > mam ? 'Tolik si necháváš doma. Změníš to v přehledu dvora.' : (kam === 'batoh' ? 'V batohu' : kam === 'sklad' ? 'Doma ve skladu' : 'V autě') + ' žádné volné není.')}>${np ? '+' + cz(cp) : 'Prodat'}</button><button data-k="${k}" ${nk && pl.jde ? '' : 'disabled'} ${proc ? T('Nejde koupit', proc) : T('Koupit ' + O.ks(nk) + '×', pl.t || 'Čím víc koupíš, tím dráž.', pl.r as any)}>${nk ? '−' + cz(ck) : 'Koupit'}</button></div></div>`;
     }).join('');
   /** Co je na výkupu vidět: věc a odkud je. */
@@ -207,6 +217,18 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
           V.map(q => q.s)
         );
       }),
+    /** Kolik z každé hromádky opravdu půjde: co si hráč nechává doma, se odečte jednou za všechny hromádky téže věci. */
+    naPult = (L: { s: St; k: O.Kam }[]) => {
+      const zb: Record<string, number> = {};
+      return L.map(v => {
+        const i = v.k + '|' + v.s.i;
+        zb[i] ??= O.naProdej(v.k, v.s.i);
+        const n = svoje(v.s) ? v.s.n : Math.min(v.s.n, zb[i]);
+        zb[i] -= n;
+        return [v, n] as const;
+      }).filter(q => q[1] > 0);
+    },
+    celkem = (L: ReturnType<typeof naPult>, cena: (s: St) => number) => L.reduce((a, [v, n]) => a + O.naCenu(cena({ ...v.s, n })), 0),
     /** Všechno, co jde prodat, z batohu, skladu i z aut. */
     prodejna = (jde: (s: St) => boolean, cena: (s: St) => number, hromadne: boolean) => {
       V = [];
@@ -220,16 +242,16 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
               : '';
           })
           .join(''),
-        C = hromadne ? cennosti() : [],
-        B = hromadne ? slabsi() : [],
+        C = hromadne ? naPult(cennosti()) : [],
+        B = hromadne ? naPult(slabsi()) : [],
         p = zpet[zpet.length - 1];
       return `<div class="vkh"><span class="mono">klik: jeden kus · Shift + klik: všechny · drž pravé: jedou samy</span>${p ? `<button class="bt" data-zpet ${T('Vzít zpátky', it(p.s).cs + (p.s.n > 1 ? ' ×' + p.s.n : '') + ' za stejné peníze.' + (it(p.s).zb ? ' Dokud tu nekoupíš zboží stejného druhu.' : ''))}>${ic('undo')}−${cz(p.c)}</button>` : ''}${
         C.length
-          ? `<button class="bt" data-cen ${T('Prodat cennosti', 'Všechno, co se jinak nehodí. Zamčené, pojmenované a upravené věci nechá být.')}>${ic('coin')}Cennosti +${cz(C.reduce((a, q) => a + cena(q.s), 0))}</button>`
+          ? `<button class="bt" data-cen ${T('Prodat cennosti', 'Všechno, co se jinak nehodí. Zamčené, pojmenované a upravené věci nechá být.')}>${ic('coin')}Cennosti +${cz(celkem(C, cena))}</button>`
           : ''
       }${
         B.length
-          ? `<button class="bt" data-sla ${T('Prodat slabší výbavu', 'Horší ve všem, než co máš na sobě. Kusy, které v něčem vynikají, zamčené a pojmenované nechá být.', [['kusů', B.reduce((a, q) => a + q.s.n, 0)]] as any)}>${ic('armor')}Slabší výbava +${cz(B.reduce((a, q) => a + cena(q.s), 0))}</button>`
+          ? `<button class="bt" data-sla ${T('Prodat slabší výbavu', 'Horší ve všem, než co máš na sobě. Kusy, které v něčem vynikají, zamčené a pojmenované nechá být.', [['kusů', B.reduce((a, [, n]) => a + n, 0)]] as any)}>${ic('armor')}Slabší výbava +${cz(celkem(B, cena))}</button>`
           : ''
       }</div>${L || '<p class="mono" style="color:var(--t2)">Nic, co by chtěli.</p>'}`;
     };
@@ -494,9 +516,9 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       return draw();
     }
     if (q('[data-cen]') || q('[data-sla]')) {
-      const C = q('[data-sla]') ? slabsi() : cennosti();
+      const C = naPult(q('[data-sla]') ? slabsi() : cennosti());
       let c = 0;
-      for (const v of C) c += prodej(v, v.s.n, true);
+      for (const [v, n] of C) c += prodej(v, n, true);
       ui.toast('+' + castka(c), 'coin', 2);
       return draw();
     }
@@ -513,6 +535,10 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       if (m) ui.toast(m, 'crate', -1);
       audio.sfx(m ? 'locked' : 'razitko');
       return draw();
+    }
+    if ((x = q('[data-odj]'))) {
+      odjinudOkno(ui, ZB[x.dataset.odj!]);
+      return ui.zpatky('Trh', () => trh(ui));
     }
     if ((x = q('[data-dovoz]'))) {
       const m = x.dataset.dovoz!;

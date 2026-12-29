@@ -23,6 +23,7 @@ import { smiLek, bylLek, rozsvit } from './strach';
 import { naladaVenku } from './nebe';
 import { misto } from '../data/mista';
 import { domovMesto } from './svet';
+import { dratDrzi } from './umim';
 import { zOci } from '../world/oci';
 import { hodinyOkno, kdeVaha, mericVeze, panorama, vahyOkno } from '../ui/moskva';
 
@@ -319,6 +320,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
         o: Mk[] = [],
         vys = mos().vys[q.c] || 0,
         jede = majM(q.c) || !!S.mos?.vez[q.c + '/v'],
+        motor = CTVRTI_M[q.c].p.indexOf('vytah'),
         t = q.F.up?.tiles[0];
       o.push(
         ...uVeci(
@@ -332,7 +334,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
               return void (
                 audio.sfx('locked'),
                 G.ui.toast(
-                  CTVRTI_M[q.c].p.includes('vytah') ? 'Motor je nahoře, v páté etáži nebo výš' : 'Rozjede se, až nahoře svítí maják',
+                  motor > 0 ? `Motor je nahoře, ${motor > 1 && motor < 5 ? 've' : 'v'} ${motor}. patře` : 'Rozjede se, až nahoře svítí maják',
                   'oprava'
                 )
               );
@@ -377,14 +379,17 @@ const MOD: Partial<Record<Patro, Modul>> = {
   },
   para: {
     tik: (q, dt) => pasyTik(q, dt, () => rana(q, 13, 'Au', 'para')),
+    // pára se dá zavřít hned, topení se dá spravit i později: na materiál se smí odejít a vrátit
     zn: q =>
-      q.ok
+      q.ok && (q.c !== 5 || viM(5, 'topeni'))
         ? []
-        : uVeci(q, 'spinac', 'para', 'Ventil', () =>
-            praci(q, 1300, 'Otáčíš ventilem', async () => {
+        : uVeci(q, 'spinac', q.ok ? 'oprava' : 'para', q.ok ? 'Prasklá trubka' : 'Ventil', () =>
+            praci(q, 1300, q.ok ? 'Prohlížíš trubku' : 'Otáčíš ventilem', async () => {
               if (q.c !== 5) return vyres(q, 'Pára utichla');
               await oknoM(q.G, 'ventil', 'para', 'Trubka vede nahoru, do zahrady. Je studená a prasklá.', [
-                { cs: 'Zavřít ventil a jít', ic: 'steps', p: 100, ok: { t: 'Pára utichla. Trubka zůstala studená.' } },
+                q.ok
+                  ? { cs: 'Přijít s materiálem', ic: 'steps', p: 100, ok: { t: 'Trubka zůstala studená.' } }
+                  : { cs: 'Zavřít ventil a jít', ic: 'steps', p: 100, ok: { t: 'Pára utichla. Trubka zůstala studená.' } },
                 {
                   cs: 'Spravit topení',
                   ic: 'oprava',
@@ -396,7 +401,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
                   ok: { t: 'Zabublalo to. O pár pater výš někdo tleskl.', xp: 60, fce: () => (hotove(q), nauc(5, 'topeni')) }
                 }
               ] as Vol[]);
-              vyres(q, 'Pára utichla');
+              if (!q.ok) vyres(q, 'Pára utichla');
             })
           )
   },
@@ -721,6 +726,8 @@ const MOD: Partial<Record<Patro, Modul>> = {
                     ic: 'lock',
                     p: 58,
                     m: 'lock',
+                    // stejně jako u každých jiných dveří: chce to drát, a kdo to neumí, tomu se zničí
+                    ...(dratDrzi() ? { ma: ['drat', 'paklice'] } : { da: [['drat', 1]] }),
                     ok: {
                       t: 'Cvaklo to. Někdy stačí být trpěliv[ý|á].',
                       xp: 25,

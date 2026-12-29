@@ -1,6 +1,6 @@
 // Vaření v hrnci: na čem, z čeho, kolik porcí a co jídlo udělá, až ho někdo sní.
 import { maVagon } from './souprava';
-import { jdeTopit, zatop } from './stanice';
+import { jdeTopit, kolikVareni, zatop } from './stanice';
 import { jedlici } from './domov';
 import type { Hra } from './base';
 import { nemocV } from './vliv';
@@ -21,6 +21,14 @@ export function ohen(G: Hra): 'kamna' | 'sud' | 'varic' | '' {
   if (!G.floor && G.fireNear()) return 'sud';
   if (has(S.inv, 'varic')) return 'varic';
   return '';
+}
+/** Kolik dávek půjde uvařit za sebou a kolik minut to zabere. V kamnech, dokud je čím topit, pak se dovaří na vařiči. */
+export function davky(G: Hra, max: number): { n: number; min: number; kamna: number } {
+  const na = ohen(G);
+  if (na !== 'kamna') return { n: na ? max : 0, min: na ? max * 30 : 0, kamna: 0 };
+  const k = kolikVareni(G as any, max),
+    n = has(S.inv, 'varic') ? max : k;
+  return { n, min: k * 20 + (n - k) * 30, kamna: k };
 }
 /** Venku leží sníh, který jde rozpustit. */
 export const jeSnih = () => sezona(cityS()?.kraj || 'sever', obdobi()).snih > 0.04;

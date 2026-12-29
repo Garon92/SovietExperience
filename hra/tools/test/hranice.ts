@@ -141,6 +141,12 @@ for (const jak of ['spát', 'čekat'])
     if (co === 'krev') dejUc('krvaci', 300);
     if (co === 'zima') G.warmFlow = () => -0.3;
     const t0 = S.t;
+    // čekat se dá nejdéle do nuly: kdo už na ní je, ten se do čekání nedá a neumře jím
+    if (jak === 'čekat' && co !== 'krev') {
+      const [n, proc] = G.pockej(8);
+      over(!n && !!proc && G.mode === 'volno' && S.hp === 6 && S.t === t0, `čekat, ${co} na nule: ${n} h, „${proc}“, zdraví ${S.hp}`);
+      continue;
+    }
     jak === 'spát' ? await G.sleep(8) : G.pockej(8);
     over(G.mode === 'konec' && S.hp === 0, `${jak}, ${co}: po smrti má ${S.hp} zdraví, ${G.mode}`);
     over(jak === 'spát' || S.t - t0 <= 180, `${jak}, ${co}: po smrti uběhlo ještě ${S.t - t0} minut`);

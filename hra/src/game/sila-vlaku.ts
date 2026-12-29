@@ -1,6 +1,7 @@
 // Co vlaku dávají vagony, výbava a lokomotivy navíc: přepadení, palivo, rychlost, teplo. Jedno místo pro cestu, trasy i boj ve vlaku.
 import type { Auto } from './obchod';
 import { klidU, kolikU, nocU, palbaU, skodaU, stupen, teploU, zivotU } from '../data/tuning';
+import { NEJEDE } from '../data/auta';
 
 type V = Pick<Auto, 't' | 'up' | 'vag' | 'lok'> | null | undefined;
 const ma = (a: V, id: string) => !!a?.vag?.includes(id);
@@ -29,12 +30,13 @@ export const vcas = (a: V) => ma(a, 'radio') || ma(a, 'velitelsky');
 export const skodaV = (a: V) => skodaU(a?.up);
 /** Šance prorazit zátaras navíc, v procentech. */
 export const prorazV = (a: V) =>
-  [0, 0, 22, 30][stupen(a?.up, 'pluh')] + (ma(a, 'velitelsky') ? 8 : 0) + (ma(a, 'delovy') ? 20 : 0) + (a?.lok?.length || 0) * 4;
-/** Kolik je lokomotiv navíc. */
-export const strojuNavic = (a: V) => a?.lok?.length || 0;
+  [0, 0, 22, 30][stupen(a?.up, 'pluh')] + (ma(a, 'velitelsky') ? 8 : 0) + (ma(a, 'delovy') ? 20 : 0) + strojuNavic(a) * 4;
+/** Kolik lokomotiv navíc opravdu táhne. Rozbitá se jen veze: do opravny s vlakem dojede, ale nepomůže. */
+export const strojuNavic = (a: V) => (a?.lok || []).filter(l => l.st >= NEJEDE).length;
 export const rychlV = (a: V) => 1 + 0.05 * strojuNavic(a);
-/** Palivo: vagony ho přidávají, cisterna kus ušetří, každá lokomotiva navíc si vezme svoje. */
-export const palivoVl = (a: V) => (1 + 0.05 * (a?.vag?.length || 0)) * (1 + 0.35 * strojuNavic(a)) * (ma(a, 'cisterna') ? 0.88 : 1);
+/** Palivo: vagony ho přidávají, cisterna kus ušetří, každá lokomotiva navíc si vezme svoje; rozbitá váží jako vagon. */
+export const palivoVl = (a: V) =>
+  (1 + 0.05 * ((a?.vag?.length || 0) + (a?.lok?.length || 0) - strojuNavic(a))) * (1 + 0.35 * strojuNavic(a)) * (ma(a, 'cisterna') ? 0.88 : 1);
 export const teploV = (a: V) => teploU(a?.up) + (ma(a, 'elektrarna') ? 10 : 0);
 /** Kolik materiálu chce oprava kolejí po cestě. */
 export const kolejeV = (a: V) => (ma(a, 'jerabovy') ? 0.67 : 1);

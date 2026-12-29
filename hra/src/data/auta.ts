@@ -365,6 +365,8 @@ export const SPOJ: AutoD = A({
 export const AUT: Record<string, AutoD> = Object.fromEntries([...AUTA, SPOJ].map(a => [a.id, a]));
 /** Po kolejích jezdí jen tohle. */
 export const poKoleji = (t: string) => AUT[t]?.kudy === 'koleje';
+/** Pod kolik procent už vůz sám nejede. */
+export const NEJEDE = 8;
 export interface VylD {
   id: string;
   cs: string;

@@ -107,8 +107,7 @@ export interface Odp {
   /** drobný řádek pod větou */ pozn?: string[];
   ok?: boolean;
 }
-const JIDLO_DAR = JIDLO_DARY,
-  DARKY = CO_DAR;
+export { JIDLO_DARY as JIDLO_DAR, CO_DAR as DARKY } from '../data/lide';
 const POH_CLOVEK = [
     'Tam jsem {vyrostl|vyrostla}. Vezmi si ji, ty se tam možná dostaneš.',
     'Znám ji nazpaměť, klidně si ji nech.',
@@ -121,9 +120,9 @@ const spech = (n: Npc) =>
 const vlidne = (n: Npc) => (um('recVlidne') ? 1 : 0) + n.mood;
 const nej = (c: Clovek): [Dov, number] => (Object.entries(c.dov).sort((a, b) => b[1]! - a[1]!)[0] || ['mec', 5]) as any;
 /** Dá se to dát z ruky? Co je zamčené, vylepšené nebo pojmenované, to se ani nenabídne. */
-const jdeDat = (s: St) => !svoje(s) && !jeZam(s);
+export const jdeDat = (s: St) => !svoje(s) && !jeZam(s);
 /** Který kus to je: výbava leží v batohu po kusech, ostatní na hromádce. */
-const klicKusu = (s: St) =>
+export const klicKusu = (s: St) =>
   it(s).slot ? [s.i, s.q || 0, s.o || 0, s.z || 0, String(s.m || '')].join('~') : s.i === 'esus' ? 'esus~' + coJeTo(s) : s.i;
 /** Nabídka. sub = rozbalená skupina. */
 export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
@@ -134,7 +133,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
   if (sub === 'dat') {
     // třetí dárek zavře nabídku, i když je zrovna otevřená
     if ((n.hot.dar || 0) > 2) return [{ id: 'nic', cs: 'Dneska už si nic nevezme', ic: 'x', off: 'zkus to zítra' }];
-    const L = S.inv.filter(s => jdeDat(s) && (JIDLO_DAR.includes(s.i) || DARKY.includes(s.i) || s.i === c.pn));
+    const L = S.inv.filter(s => jdeDat(s) && (JIDLO_DARY.includes(s.i) || CO_DAR.includes(s.i) || s.i === c.pn));
     for (const s of L.sort((a, b) => val({ ...a, n: 1 }) - val({ ...b, n: 1 })).slice(0, 9))
       o.push({
         id: 'dej:' + klicKusu(s),
@@ -417,7 +416,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
 /** Proč se do party nemůže nikdo přidat. */
 const PLNO = 'parta je plná';
 /** Poslední zápis v deníku, dokud je čerstvý: dá se vyprávět dál. */
-const cerstva = (): string => {
+export const cerstva = (): string => {
   const L = (S.denik || []) as [number, string, string][],
     x = L[L.length - 1];
   return x && S.t - x[0] < 4320 ? x[2].replace(/\.$/, '') : '';
@@ -643,8 +642,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
     else n.rub += st * 2;
     pamatuj(c, 'zahral', false);
     // osamělému stačí, že s ním někdo hrál, ať to dopadlo jakkoliv
-    const spolu = () =>
-      c.prani === 'spolecnost' ? { t: `${rekni(v ? 'vyhra' : 'prohra', f)} ${diky(c)}`, got: splnSpolecnost(G, c), ev: 'dar' as const } : {};
+    const spolu = (t: string) => (c.prani === 'spolecnost' ? { t: `${t} ${diky(c)}`, got: splnSpolecnost(G, c), ev: 'dar' as const } : { t });
     audio.sfx('karty');
     setTimeout(() => audio.sfx(v ? 'mince' : 'locked', { vol: 0.7 }), 650);
     if (v && stranka('kostky') && R.ch(0.12)) {
@@ -659,13 +657,13 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
       S.rub += st * 2;
       n.rub = Math.max(0, n.rub - st * 2);
       return {
-        t: `Chytil${S.zena ? 'a' : ''} jsi mu ruku v rukávu. Platí dvojnásob.`.replace('mu', f ? 'jí' : 'mu'),
+        ...spolu(`Chytil${S.zena ? 'a' : ''} jsi mu ruku v rukávu. Platí dvojnásob.`.replace('mu', f ? 'jí' : 'mu')),
         pozn: [`+${st} ₽`],
         rys: maRys(c, 'lhar') ? 'lhar' : 'dlouhoprsty',
         ok: true
       };
     }
-    return { t: rekni(v ? 'vyhra' : 'prohra', f), pozn: [`${v ? '+' : '−'}${st} ₽`], rys: zjisti(1.5), ok: v, ...spolu() };
+    return { pozn: [`${v ? '+' : '−'}${st} ₽`], rys: zjisti(1.5), ok: v, ...spolu(rekni(v ? 'vyhra' : 'prohra', f)) };
   }
   if (id === 'vodka' || id === 'caj' || id === 'sachy' || id === 'hudba') {
     n.hot[id] = 1;
@@ -847,12 +845,19 @@ export const splnSpolecnost = (G: Hra, c: Clovek): St[] => {
   stat('prosby');
   return [s];
 };
+/** Kolikrát víc potěší zrovna tahle věc zrovna tohohle člověka. */
+export const chut = (c: { rysy?: string[] }, i: string): number =>
+  (maRys(c, 'opilec') && ['vodka', 'vino'].includes(i) ? 2.6 : 1) *
+  (maRys(c, 'sberatel') && it(i).cat === 'cennost' ? 2.2 : 1) *
+  (maRys(c, 'zimomrivy') && it(i).heat ? 2 : 1) *
+  (maRys(c, 'hudebnik') && (i === 'kazeta' || i === 'deska') ? 2 : 1) *
+  (maRys(c, 'pobozny') && i === 'ikona' ? 2.4 : 1);
 /** Dárek: hrdého urazí, zoufalý ho vytrhne, štědrý vrátí. */
 function dar(G: Hra, n: Npc, s: St, pryc: () => void, zjisti: (s?: number) => string | undefined): Odp {
   const c = n.c!,
     f = c.f,
     i = s.i;
-  const jidlo = JIDLO_DAR.includes(i);
+  const jidlo = JIDLO_DARY.includes(i);
   if (jidlo && maRys(c, 'hrdy') && c.vz < 20) {
     c.vz -= 6;
     c.zn.includes('hrdy') || c.zn.push('hrdy');
@@ -865,12 +870,7 @@ function dar(G: Hra, n: Npc, s: St, pryc: () => void, zjisti: (s?: number) => st
   n.hot.dar = kolik + 1;
   let v = (4 + Math.sqrt(it(i).val) * 2.4) * ([1, 0.5, 0.25][kolik] ?? 0.1);
   if (jidlo) v *= maRys(c, 'zoufaly') || nalada(c) === 'hlad' ? 2 : 1.2;
-  if (maRys(c, 'opilec') && ['vodka', 'vino'].includes(i)) v *= 2.6;
-  if (maRys(c, 'stridmy') && ['vodka', 'vino'].includes(i)) v = 1;
-  if (maRys(c, 'sberatel') && it(i).cat === 'cennost') v *= 2.2;
-  if (maRys(c, 'zimomrivy') && it(i).heat) v *= 2;
-  if (maRys(c, 'hudebnik') && (i === 'kazeta' || i === 'deska')) v *= 2;
-  if (maRys(c, 'pobozny') && i === 'ikona') v *= 2.4;
+  v = maRys(c, 'stridmy') && ['vodka', 'vino'].includes(i) ? 1 : v * chut(c, i);
   if (i === 'sputnik') povest('f:vedci', 3);
   n.mood += v / 12;
   c.vz = clamp(c.vz + v, -100, 100);

@@ -37,6 +37,7 @@ import { novyCrew as zKoho, denDoma, platny } from './domov';
 import { denSvazu, zpravaTrhu, zasobaMesta, visi } from './obchod';
 import { denDluhu } from './vymahaci';
 import { denDvoru } from './dvory';
+import { denKram } from './kram';
 import { cilPatro } from './obsazeni';
 import { SPRAVCI } from '../data/spravci';
 import { denKrajove, ukolVraku } from './krajove';
@@ -48,7 +49,8 @@ import { vyber, povest } from './rezie';
 import { vUkolech, diky } from './ukoly';
 import { snezEsus } from './hrnec';
 import { podobaParty } from './podoba';
-import { druzinaSem, kamNovy, zdravy } from './parta';
+import { druzinaSem, kamNovy, mujClovek, zdravy } from './parta';
+import { NEMA_CAS } from '../data/druh';
 import type { Clovek, Cislo } from '../core/state';
 import { RYS } from '../data/lide';
 import type { Box, P2 } from '../world/level';
@@ -1585,11 +1587,16 @@ export class Hra extends Dvur {
   // ——— den a noc ———
   /** Čekání po hodinách. Přeruší ho hlad, žízeň, zima, nájezd nebo cizí kroky; vrátí, kolik hodin uteklo a proč konec. */
   pockej(h: number): [number, string] {
+    const chybi = () => (S.water < 14 ? 'máš žízeň' : S.food < 14 ? 'máš hlad' : S.warm < 14 ? 'je ti zima' : '');
     let n = 0;
     while (n < h - 0.01) {
+      // skončí se ve chvíli, kdy něco začne docházet, ne až s koncem hodiny. Kdo se dal do čekání už žíznivý, vydrží nejdéle do nuly
+      const [j, v, z] = this.tok({ rest: true }),
+        dojde = Math.min(...[[S.food, j], [S.water, v], [S.warm, z]].map(([x, u]) => (u > 0 ? Math.max(0, x > 14 ? x - 13.9 : x) / u : 60))); // prettier-ignore
+      if (dojde < 0.5 && chybi()) return [n, chybi()];
       // čeká se přesně do chvíle, kdy venku ztichne, ne až o hodinu déle
       const at = vzbudit(this),
-        k = Math.min(1, h - n, at > S.t ? Math.max(1 / 60, (at - S.t) / 60) : 1);
+        k = Math.min(1, h - n, Math.max(1, Math.floor(dojde)) / 60, at > S.t ? Math.max(1 / 60, (at - S.t) / 60) : 1);
       this.pass(k * 60, { rest: true });
       n += k;
       if (this.poSmrti()) return [n, ''];
@@ -1597,8 +1604,7 @@ export class Hra extends Dvur {
       if (at && S.t >= at) return [n, naVlaku() ? (jedeVlak() ? 'vlak brzdí' : 'někdo jde po kolejích') : 'venku je najednou ticho'];
       const kdo = this.hrozi();
       if (kdo) return [n, 'je tu ' + (kdo.name || kdo.foe!.cs)];
-      const z = S.water < 14 ? 'máš žízeň' : S.food < 14 ? 'máš hlad' : S.warm < 14 ? 'je ti zima' : '';
-      if (z && n < h - 0.01) return [n, z];
+      if (chybi() && n < h - 0.01) return [n, chybi()];
     }
     return [n, ''];
   }
@@ -1760,16 +1766,19 @@ export class Hra extends Dvur {
     vynosDomu(this, c, get, N, dayN());
     denSvazu(this, N);
     denTras(this, N);
+    // co dnes přijede po rádiu, z osad a z ostatních dvorů, to leží ve skladu dřív, než se doma jí a topí
     denPraci(this, N);
+    denDvoru(this, N);
     denDluhu(this, N);
     denDoma(this, N, get);
     denDomova(this, N, get);
+    // krám si bere ze skladu, až se doma najedli
+    denKram(N);
     denLidi(this, N);
     rano(this, N, get);
     vUkolech.den(this);
     denPoruch(this, N);
     denPrespolnich(this, N);
-    denDvoru(this, N);
     denKrajove(this, N);
     denNormy(this, N);
     denVyprav(this, N);
@@ -1937,7 +1946,15 @@ export class Hra extends Dvur {
     const k = c || novyClovek(S.city + '/c' + Math.floor(R() * 1e9), R, this.c.kraj);
     uloz(k);
     k.mesto = '';
-    return zKoho(k);
+    const q = zKoho(k);
+    // kdo hledal práci, ten ji právě dostal: je to splněná prosba jako každá jiná
+    if (k.prani === 'prace') {
+      k.prani = k.pn = undefined;
+      q.ver = clamp((q.ver ?? 50) + 25, 0, 100);
+      pamatuj(k, 'splnil');
+      stat('prosby');
+    }
+    return q;
   }
   /** Parťák, kterého si hráč vybral. Kdo přijde sám, ten jde mezi obyvatele a jméno neříká. */
   recruit(n: Npc): Crew | null {
@@ -1947,13 +1964,7 @@ export class Hra extends Dvur {
     if (n.c?.mrtvy) return null;
     const kam = kamNovy();
     if (!kam) return null;
-    const q = this.novyCrew(n.c || null),
-      k = S.lide[q.id] || n.c;
-    // kdo hledal práci, ten ji právě dostal
-    if (k?.prani === 'prace') {
-      k.prani = k.pn = undefined;
-      q.ver = clamp((q.ver ?? 50) + 25, 0, 100);
-    }
+    const q = this.novyCrew(n.c || null);
     if (kam === 'doma') S.cities[domov()].crew.push(q);
     else {
       S.parta.push(q);
@@ -2028,13 +2039,19 @@ export class Hra extends Dvur {
   }
   // ——— lidé ———
   talk(u: Unit, run = false) {
-    if (u.st === 'mrtvy' || !u.npc || mluvZac(this as any, u) || mluvVez(this, u) || mluvMetro(this, u)) return;
+    const muj = mujClovek(u);
+    if (u.st === 'mrtvy' || (!u.npc && !muj) || mluvZac(this as any, u) || mluvVez(this, u) || mluvMetro(this, u)) return;
     // kdo volal z rádia, ten nejdřív řekne, proč
     if (mluviHlas(u)) return void this.act([[u.x, u.z]], true, () => void otevriHlas(this), run);
+    // voják, hlídka za nájezdu ani ten, koho právě táhnou pryč, na řeč čas nemá
+    if (u.npc?.hired && !muj) return this.ui.float(u.head, R.pick(NEMA_CAS[u.docasny ? 'unos' : 'vojak']), '#f4ead0');
+    if (muj && this.rd) return this.ui.float(u.head, R.pick(NEMA_CAS.najezd), '#f4ead0');
     const osloveni = () => {
-      vzbud(this, u);
+      // raněný si povídá vleže
+      if (!u.stune) vzbud(this, u);
       // kdo hraje nebo jí vsedě, ten kvůli řeči nevstane, jen toho nechá
       if (sedne(u.cin)) u.play('sit');
+      else if (u.stune) u.vsiml = true;
       else if (u.cin !== 'sit') {
         u.vsiml = true;
         u.face(this.me.x, this.me.z);
@@ -2042,12 +2059,15 @@ export class Hra extends Dvur {
       }
       this.me.face(u.x, u.z);
       audio.sfx('click');
-      stat('mluvil');
+      // „Promluv si se sousedem“ neplní řeč s vlastními
+      if (!muj) stat('mluvil');
       this.mode = 'okno';
       this.ui.talk(u);
       setTimeout(() => u.st !== 'mrtvy' && u.klidne(), 1500);
       this.checkGoals();
     };
+    // kdo jde s hráčem, ten stojí vedle něj: není kam chodit
+    if (muj && this.druzi.includes(u) && u.dist(this.me) < 4) return osloveni();
     // kdo šel kolem, ten na zavolání počká
     if (!u.crew && u.side === 'npc') pockej(u);
     this.act([u.path[0] || [u.x, u.z]], true, osloveni, run);

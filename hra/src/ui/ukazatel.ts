@@ -9,7 +9,8 @@ import { S, maxHp, weapon, it } from '../core/state';
 import { JOBS } from '../data/rules';
 import { FR } from '../data/moc';
 import { ic } from './kit';
-import { lezi, stavZdravi } from '../game/parta';
+import { lezi, mujClovek, stavZdravi } from '../game/parta';
+import { naladaCs } from '../game/druh';
 import { stavStroje } from './stroj';
 import { LOZ_CS, NA_HALDE, Lozisko } from '../data/vyroba';
 import { darPod } from '../game/kulisy';
@@ -47,7 +48,8 @@ export function naCo(ui: Ui, sx: number, sy: number): Cil {
   for (const q of G.units) {
     if (!q.vis || q.st === 'mrtvy') continue;
     const d = Math.min(near(q.px, q.y + 1, q.pz), near(q.px, q.y + 0.3, q.pz) + 6);
-    if (d < bd) {
+    // kdo jde s hráčem, stojí mu pořád za zády: klik vedle něj patří zemi, ne jemu
+    if (d < bd && (d < dosah * 0.5 || !G.druzi?.includes(q))) {
       bd = d;
       u = q;
     }
@@ -273,7 +275,7 @@ export class Ukazatel {
     const G = this.ui.G,
       f = u.foe,
       n = u.npc,
-      q = u.crew;
+      q = mujClovek(u) || u.crew;
     if (G.mode === 'boj' && u.side === 'zly') return this.ui.tip.sance(u);
     const krok = G.mode === 'boj' && G.F?.my && !G.F.busy && G.F.partak(u.x, u.z) ? G.F.reach.get(u.x + ',' + u.z) : 0;
     if (krok)
@@ -315,8 +317,9 @@ export class Ukazatel {
         r: [
           ...(lezi(q) ? [] : [['životy', stavZdravi(G, q).join(' / ')] as [string, string]]),
           ['práce', JOBS[q.job]?.[0] || 'jde s tebou'],
-          ['nálada', q.mood > 1 ? 'dobrá' : q.mood < -1 ? 'špatná' : 'ujde', q.mood > 1 ? 1 : q.mood < -1 ? -1 : 0]
-        ]
+          ['nálada', naladaCs(q)[0], q.mood > 1.5 ? 1 : q.mood < 0 ? -1 : 0]
+        ],
+        d: G.mode === 'boj' || G.rd ? '' : 'Klik: promluvit.'
       };
     if (!n) return { h: u.name || 'Někdo' };
     const zn = n.known,

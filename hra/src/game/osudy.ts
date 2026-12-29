@@ -322,7 +322,8 @@ export function znamyVBoji(G: Hra, foes: Unit[]): Unit | null {
   const L = Object.values(S.lide).filter(c => c.gang && !c.mrtvy && obecM(c.mesto) === obecM(S.city) && !(c.os?.[0] === 'odgangu'));
   if (!L.length || !R.ch(0.55)) return null;
   const c = R.pick(L),
-    u = foes.find(q => q.foe && LUPICI.includes(q.foe.id) && !q.elite && !q.raid && !q.hlas && !!q.a.look.female === c.f);
+    // kdo už se jednou představil, ten je to pořád: podruhé se nevybírá a nezesílí
+    u = foes.find(q => !q.znamy && q.foe && LUPICI.includes(q.foe.id) && !q.elite && !q.raid && !q.hlas && !!q.a.look.female === c.f);
   if (!u) return null;
   u.name = c.name;
   u.znamy = c.id;

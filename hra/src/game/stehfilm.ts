@@ -11,6 +11,7 @@ import { prestehuj, StehPlan, Vylozeno } from './stehovani';
 import { dorazil, nocNaCeste } from './cestuj';
 import { prisli, vyklid, vystupTady } from './nadrazi';
 import { mn } from '../core/rod';
+import { nasedli } from './ukoly';
 
 /** Naloží, odjede, dojede a vyloží. Vrátí, jestli se jelo. */
 export async function stehujSe(G: Hra, P: StehPlan): Promise<boolean> {
@@ -65,6 +66,8 @@ export async function stehujSe(G: Hra, P: StehPlan): Promise<boolean> {
 }
 /** Dny na cestě se odžijí a hra se uloží; od téhle chvíle je domov jinde. */
 function hotovo(G: Hra, P: StehPlan, v: Vylozeno): string[] {
+  // kdo ve starém městě čekal na odvoz právě sem, jede taky
+  nasedli(P.kam, null, v.od);
   const N = dorazil(G, { km: P.km, auto: null }, v.od, v.d0, v.nov, true);
   G.xp(v.nov ? 200 : 60);
   // maringotky a nový dvůr jsou vidět, až když se město postaví znovu

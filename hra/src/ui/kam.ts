@@ -430,6 +430,7 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
     // věc už má: teď ji jenom donést domů
     if (vezu()) return jeDomov(G.c) ? pesky('home', 'Dojdeš až k sobě domů.', () => domuPak(G, () => {})) : domu;
     const s = soused();
+    if (s?.tady) return pesky('scales', 'Dojdeš na tržiště.', () => dojdi(G, 'trh'));
     return s ? okno('map', 'Mapa', 'Ukáže cestu: ' + MESTO[s.m].cs + '.', () => ui.map('zeme', s.m)) : null;
   }
   if (id === 'zatrat') {

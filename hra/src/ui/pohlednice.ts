@@ -487,6 +487,5 @@ async function povesVse(ui: Ui) {
   const cely = kraje.filter(P.krajCely);
   if (P.naZdi().length === POHLEDY.filter(pohMesto).length) ui.banner('Celý Svaz na jedné zdi');
   else if (cely.length) ui.banner(kraj(cely[0]), 'celý kraj visí na zdi');
-  if (cely.length) G.xp(120 * cely.length);
   G.save();
 }

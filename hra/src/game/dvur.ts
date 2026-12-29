@@ -23,6 +23,7 @@ import { hlidkuji, platny, predtucha } from './domov';
 import { podobaParty } from './podoba';
 import { silaHlidky, zvukZbrane } from './strelba';
 import { ZABRANY, rozeberStroj, spravStroje, vystrel } from './yard';
+import { kresliPasti } from './umim';
 import { poruchaSit } from './tovarna';
 import { cvic } from './vyvoj';
 import type { P2 } from '../world/level';
@@ -878,6 +879,7 @@ export class Dvur extends Game {
     }
     if (r.nakl < NAKLAD) return;
     r.odvez = m;
+    (this.c.korba ||= {}).m = m;
     this.yv.spark(x, z, 6);
     this.pryc(m);
     this.ui.toast(Y.def(m.k).cs + ': odvážejí ho!', 'truck', -1);
@@ -895,6 +897,14 @@ export class Dvur extends Game {
     const ok = this.zpet(m);
     if (!ok) rozeberStroj(m, this.yard.rec(m));
     return ok;
+  }
+  /** Hra skončila uprostřed nájezdu a ten teď začne znovu: co už měli na korbě a v rukou, je zpátky. */
+  vratKorbu() {
+    const k = this.c.korba;
+    if (!k || this.rd) return;
+    delete this.c.korba;
+    for (const s of k.L || []) add(S.store, s);
+    if (k.m) this.zKorby(k.m);
   }
   /** Stroj se vrátil na svoje místo. Když je zabrané, nestane se nic a vrátí se ne. */
   zpet(m: Mach): boolean {
@@ -958,6 +968,11 @@ export class Dvur extends Game {
   private ukradni(u: Unit, r: Raid, dil: number) {
     const L = S.store.filter(s => !it(s).slot && !s.jm && s.n >= 1);
     u.raid!.flee = true;
+    // petlice drží, ať u toho hráč stojí, nebo ne
+    if (um('zamZavora')) {
+      if (u.vis) this.ui.float(u.head, 'Závora drží', '#cfe89a');
+      return;
+    }
     if (!L.length) return;
     const s = L.sort((a, b) => it(b).val * Math.ceil(b.n * dil) - it(a).val * Math.ceil(a.n * dil))[0],
       [w, n] = r.f === 'podil' ? [s, clamp(Math.ceil(s.n * dil), 1, 14)] : lup(L, dil, bohatstvi(S.store))!,
@@ -965,6 +980,7 @@ export class Dvur extends Game {
       g = take(S.store, w, darPodz('kryt') ? Math.ceil(n / 2) : n);
     if (!g) return;
     u.raid!.loot = g;
+    ((this.c.korba ||= {}).L ||= []).push(g);
     r.stolen.set(g.i, (r.stolen.get(g.i) || 0) + g.n);
     if (u.vis) this.ui.float(u.head, 'Mám to!', '#ffb09a');
     audio.sfx('loot', { vol: 0.5 });
@@ -1390,6 +1406,7 @@ export class Dvur extends Game {
     const r = this.rd;
     if (!r) return;
     this.rd = null;
+    delete this.c.korba;
     this.odchod(!!r.odvez && !!r.utekl);
     const B = r.broke,
       Y = this.yard;
@@ -1448,6 +1465,9 @@ export class Dvur extends Game {
       d = this.dvorek(),
       drzi = R.ch(this.ubrani(this.odds(m, t)) / 100);
     if (r) {
+      // co mají v rukou, to položí: o celé noci rozhodne teď ta šance
+      for (const u of r.foes) if (u.raid?.loot) add(S.store, u.raid.loot);
+      delete this.c.korba;
       for (const u of [...r.foes]) this.gone(u, r);
       if (r.odvez) this.zKorby(r.odvez);
       this.odchod(false);
@@ -1459,8 +1479,9 @@ export class Dvur extends Game {
     if (drzi) this.xp(20 + m * 5);
     this.yard.index();
     this.solids();
+    kresliPasti(this);
     if (this.sleeping) this.morning.push(...N);
-    else for (const t of N.slice(0, 2)) this.ui.toast(t, 'sirena', drzi ? 1 : -1);
+    else for (const t of N.slice(0, 3)) this.ui.toast(t, 'sirena', drzi ? 1 : -1);
     this.checkGoals();
     this.save();
     return drzi;

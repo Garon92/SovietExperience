@@ -710,12 +710,13 @@ for (const t of ['drat', 'zelezo', 'medvedi'])
     void hour;
   }
 }
-for (const navrat of [false, true]) {
+{
+  // tělo se čistí jednou za den, ať je hráč kdekoliv; návrat domů k tomu nic nepřidá
   const { G } = nova();
   S.umi = ['cheZareni'];
   S.rad = 90;
-  denUmeni(G, [], bez, navrat);
-  over(S.rad === (navrat ? 90 : 65), `Velký úklid (návrat ${navrat}): ${S.rad}`);
+  denUmeni(G, [], bez);
+  over(S.rad === 65, `Velký úklid: ${S.rad}`);
 }
 over(/25/.test(SCH.cheZareni.t), 'Velký úklid neříká, co dělá');
 {

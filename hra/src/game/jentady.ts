@@ -46,6 +46,14 @@ export function zasobaJen(id = S.city): number {
   if (!j) return Math.max(1, Math.floor(denneJen(c) * 3));
   return Math.floor(Math.min(stropJen(c), j.n + denneJen(c) * Math.max(0, dayN() - j.d)) + 1e-6);
 }
+/** Za kolik dní tu bude další celý kus: počítá se i to, co už se nastřádalo. */
+export function dalsiJen(id = S.city): number {
+  const c = S.cities[id],
+    za = c ? denneJen(c) : 0;
+  if (!za || !c.jen) return 1;
+  const ma = Math.min(stropJen(c), c.jen.n + za * Math.max(0, dayN() - c.jen.d));
+  return Math.max(1, Math.ceil((Math.floor(ma + 1e-6) + 1 - ma) / za - 1e-6));
+}
 /** Odebere z pultu a zapíše, odkdy se zase plní. */
 export function odeberJen(id: string, n: number) {
   const c = S.cities[id];

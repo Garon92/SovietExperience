@@ -250,6 +250,8 @@ export async function slovoPana(G: Hra, c: number, /** co platí hned s dohodou 
         cs: P.chce.cs + (chce.h ? ` (${chce.h} h)` : ''),
         ic: P.chce.ic,
         p: 100,
+        // dává se to jemu do ruky: co je zamčené, to zůstane hráči
+        dar: 1,
         da: chce.da,
         rub: chce.rub,
         ok: { t: P.chce.t, h: chce.h, fce: spoj }

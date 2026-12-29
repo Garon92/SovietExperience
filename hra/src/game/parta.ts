@@ -35,13 +35,18 @@ export const volniTu = (c?: { crew: Crew[] }) => (c?.crew || []).filter(zdravy).
 /** Kolik má životů a kolik jich může mít. Kdo stojí ve světě, toho zná svět, ostatní jejich karta. */
 export function stavZdravi(G: Game, q: Crew): [number, number] {
   const u = G.druzi.find(x => x.crew === q),
-    m = Math.max(1, Math.round(u?.max || zivoty(q)));
+    m = Math.max(1, Math.round(strop(q, u)));
   return [lezi(q) ? 0 : clamp(Math.ceil(u ? u.hp : q.hp || m), 1, m), m];
 }
+/** Kolik životů může mít právě teď: povýšení i lepší velení platí hned, ne až s dalším patrem. */
+const strop = (q: Crew, u?: Unit) => (u?.docasny ? u.max : zivoty(q));
 /** Přidá životy; kdo je celý, nemá na kartě nic. */
 export function pridejZdravi(G: Game, q: Crew, k: number) {
   const u = G.druzi.find(x => x.crew === q);
-  if (u) u.hp = clamp(u.hp + k, 1, u.max);
+  if (u) {
+    u.max = strop(q, u);
+    u.hp = clamp(u.hp + k, 1, Math.max(u.hp, u.max));
+  }
   const m = zivoty(q),
     h = u ? u.hp : (q.hp || m) + k;
   q.hp = h >= m ? undefined : Math.max(1, h);
@@ -221,6 +226,9 @@ export function zaMnou(G: Game, u: Unit) {
   if (e && !e.open && !e.brick) G.floor!.setDoor(e, true);
   u.goto(p.slice(0, -1).slice(0, 7));
 }
+/** Který z lidí hráče to je: jde s ním, pracuje kolem domu, sedí doma, nebo stojí na hlídce. Voják, cizí a odvlečený ne. */
+export const mujClovek = (u?: Unit | null): Crew | undefined =>
+  !u || u.docasny ? undefined : u.crew || (u.npc?.hired ? [...S.parta, ...cityS().crew].find(q => q.id === u.id || 'h' + q.id === u.id) : undefined);
 /** Vezme někoho ze základny ven, nebo ho pošle domů. */
 export function vem(q: Crew): boolean {
   const c = cityS();
@@ -260,12 +268,14 @@ export function roste(G: Game, L: Crew[], n: number) {
     while (q.lvl < 12 && q.xp >= naUroven(q.lvl)) {
       q.xp -= naUroven(q.lvl);
       q.lvl++;
+      const u = G.druzi.find(x => x.crew === q);
+      if (u) u.max = strop(q, u);
       G.ui.toast(q.name + (q.f ? ' je lepší: ' : ' je lepší: ') + q.lvl + '. úroveň', 'star', 1);
     }
   }
 }
 /** Kam s novým parťákem: jde rovnou s hráčem, nebo počká doma. Prázdné = parta je plná a další už jen mezi obyvatele. */
-export const kamNovy = (): 'doma' | 'parta' | '' => (S.parta.length < kolikParty() ? 'parta' : domov() && volnoJmen() > 0 ? 'doma' : '');
+export const kamNovy = (): 'doma' | 'parta' | '' => (volnoJmen() < 1 ? '' : S.parta.length < kolikParty() ? 'parta' : domov() ? 'doma' : '');
 /** Odejde z místa po svých a zmizí. Kdo se právě přidal k partě, ten zůstane stát jako parťák. */
 export function zmizi(G: Game, u: Unit) {
   const q = u.npc && S.parta.find(x => x.id === u.npc!.c?.id);

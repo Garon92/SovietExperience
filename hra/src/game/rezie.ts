@@ -1,6 +1,6 @@
 // Režisér: vybere situaci podle toho, kde hráč je, co mu chybí a co dlouho neviděl. Umí i následky.
 import { dejPohlednici } from './pohlednice';
-import { domuLide, volnoDoma, oken } from './obyvatele';
+import { domuLide, volnoDoma, volnoJmen, oken } from './obyvatele';
 import { kMestu, obecM, misto, jeMale, hlasMista, type Male } from '../data/mista';
 import type { Hra } from './base';
 import type { Unit } from './units';
@@ -54,7 +54,7 @@ import { kamNovy, kolikParty, ulehl } from './parta';
 import { zapis } from './denik';
 import { AUT, naSkluz } from '../data/auta';
 import { maDomov, domov, jeOsada, skladDoma } from './svet';
-import { Auto, autaTu, vejde } from './obchod';
+import { Auto, autaTu, cz, vejde } from './obchod';
 import { novaIdA } from './doprava';
 import { objev, objevU, zna } from './cestuj';
 import { jmenovana, pojmenovana, ziskana } from './nalezy';
@@ -663,9 +663,15 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   if (q) {
     if (f.ver) q.ver = clamp((q.ver ?? 50) + f.ver, 0, 100);
     if (f.dovp) {
-      const d = (Object.entries(q.dov || {}).sort((a, b) => b[1]! - a[1]!)[0]?.[0] || 'mec') as any;
-      (q.dov ||= {})[d as 'mec'] = Math.min(100, ((q.dov as any)[d] || 0) + f.dovp);
-      pozn.push(`${q.name.split(' ')[0]}: ${DOVCS[d as 'mec'].toLowerCase()} +${f.dovp}`);
+      // co uměli oba, to se připíše oběma; kdo už víc umět nemůže, o tom se nic nehlásí
+      for (const x of f.dovo && k.q2 ? [q, k.q2] : [q]) {
+        const d = (Object.entries(x.dov || {}).sort((a, b) => b[1]! - a[1]!)[0]?.[0] || 'mec') as 'mec',
+          bylo = x.dov?.[d] || 0,
+          ted = Math.min(100, bylo + f.dovp);
+        (x.dov ||= {})[d] = ted;
+        const o = Math.round((ted - bylo) * 10) / 10;
+        if (o > 0) pozn.push(`${x.name.split(' ')[0]}: ${DOVCS[d].toLowerCase()} +${cz(o)}`);
+      }
     }
     if (f.zran) {
       // zraněný se vrací domů, i když se to stalo cestou nebo v cizím městě
@@ -686,7 +692,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     }
   if (f.crew || f.jde) {
     // koho hráč zná jménem, jde s partou. Ostatní, a pro koho v ní není místo, dojdou k němu domů po svých
-    const venku = (kde === 'cesta' || uHlasu) && S.parta.length < kolikParty(),
+    const venku = (kde === 'cesta' || uHlasu) && S.parta.length < kolikParty() && volnoJmen() > 0,
       kdo = (k.jde ? k.jde() : k.c) || null,
       uz = kdo && uHrace(kdo.id),
       n = !kdo ? null : uz || (venku ? G.novyCrew(kdo) : kamNovy() ? G.recruit({ c: kdo } as any) : null);

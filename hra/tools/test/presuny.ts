@@ -33,7 +33,7 @@ import { jidloZ, uvar } from '../../src/game/hrnec';
 import { jmenovana } from '../../src/game/nalezy';
 import { novyClovek, uloz, ochota } from '../../src/game/lide';
 import { novyCrew } from '../../src/game/domov';
-import { diky, slib, ukolOd, vUkolech } from '../../src/game/ukoly';
+import { diky, nasedli, slib, ukolOd, vUkolech } from '../../src/game/ukoly';
 import { ztrata } from '../../src/game/parta';
 import { dalekKrok, slysiKrok } from '../../src/game/plizeni';
 import { zapomenLidi } from '../../src/game/people';
@@ -343,7 +343,7 @@ for (const kdy of ['žije', 'jinde', 'před', 'po'])
     S.parta = [q];
     const splnit = () => {
         if (druh === 'pomsta') (vUkolech.zabit(G, 'lupic', 'lupic'), vUkolech.zabit(G, 'lupic', 'lupic'));
-        else if (druh === 'domu') vUkolech.mesto(G, 'tula');
+        else if (druh === 'domu') (nasedli('tula', null, S.city), vUkolech.mesto(G, 'tula'));
         else {
           ukolOd(c.id) && (ukolOd(c.id)!.n = 0);
           vUkolech.den(G);

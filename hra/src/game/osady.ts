@@ -1,6 +1,5 @@
 // Osady: každé místo mimo domov, kde má hráč byt nebo kde nechal lidi. Vede je správce. Dvůr tam jede dál, poruchy
 // i obranu řeší on a po hráči nikdo nic nechce; jednou za týden přijde jeden řádek, co poslali.
-import { denKram } from './kram';
 import { mista } from './obyvatele';
 import type { Hra } from './base';
 import { S, City, add, dar, dayN, it, kusy, stat } from '../core/state';
@@ -152,7 +151,6 @@ export function denOsad(N: string[]) {
   denZast(N);
   denPodz();
   vyuctujPrebytky(N);
-  denKram(N);
   if (dayN() - T.od < 7) return;
   const V = Object.entries(T.v)
     .sort((a, b) => it(b[0]).val * b[1] - it(a[0]).val * a[1])

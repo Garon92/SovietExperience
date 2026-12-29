@@ -13,7 +13,8 @@ import { panHlas } from '../ui/panhlas';
 import type { Hra } from './base';
 import { bezHrace, drzi, klidPana, Konec, pamet, tahNoci, veta, vrat, vyberTah } from './pani';
 import { domov } from './svet';
-import { bohatstvi, cenaKlidu, jeMaly, stoji } from './obrana';
+import { bohatstvi, cenaKlidu, jeMaly } from './obrana';
+import { kresliPasti } from './umim';
 import { doma } from './daleko';
 import { nocT } from './tma';
 import { naHlidce, oken } from './obyvatele';
@@ -38,6 +39,7 @@ export interface Kontext {
   k: string;
   t: Tah;
   /** na kolik procent se dvůr ubrání sám */ p: number;
+  /** siréna má proud a dá se pustit; odpojená nepomůže */ houka: boolean;
   cena: number;
   /** rozhodnuto: zapíše se to do dvora i do paměti pána */ konec(jak: Konec): void;
   /** nechat to na dvoře; padlo-li, tak s následky */ dvur(drzi: boolean): string;
@@ -63,7 +65,7 @@ const PROTITAH: Partial<Record<Tah, (q: Kontext) => Vol>> = {
     V(
       'Bouchat na všechno, co zvoní',
       'bell',
-      55 + (naHlidce(q.G.c) || hlidkuji(q.G.c).length ? 18 : 0) + (stoji(q.G.c, 'sirena') ? 20 : 0),
+      55 + (naHlidce(q.G.c) || hlidkuji(q.G.c).length ? 18 : 0) + (q.houka ? 20 : 0),
       { t: 'Hrnce, poklice, roura. Někdo venku upustil tvůj zámek a utíká.', xp: 25, fce: () => q.konec('otocen') },
       { t: 'Rámus byl. Sklad už byl taky.', fce: () => q.dvur(false) }
     ),
@@ -136,9 +138,9 @@ const PROTITAH: Partial<Record<Tah, (q: Kontext) => Vol>> = {
   },
   mlha: q =>
     V(
-      stoji(q.G.c, 'sirena') ? 'Pustit sirénu' : 'Bít do zvonu, dokud to jde',
+      q.houka ? 'Pustit sirénu' : 'Bít do zvonu, dokud to jde',
       'bell',
-      stoji(q.G.c, 'sirena') ? 95 : 64,
+      q.houka ? 95 : 64,
       { t: 'Mlha před tím zvukem couvá. Metr po metru.', nrg: -8, xp: 25, fce: () => q.konec('otocen') },
       { t: 'Odpověděl ti jiný zvon. Z druhé strany.', nrg: -8, fce: () => q.dvur(false) }
     ),
@@ -355,6 +357,7 @@ export function kontext(G: Hra, k: string, t: Tah): Kontext {
     k,
     t,
     p: G.ubrani(o),
+    houka: G.dvorek().bezi('sirena') > 0,
     cena: cenaKlidu(S.store, oken(G.c)),
     konec: jak => G.konec(k, t, jak),
     dvur: drzi => {
@@ -362,6 +365,7 @@ export function kontext(G: Hra, k: string, t: Tah): Kontext {
       G.navic = [0, -1];
       G.yard.index();
       G.solids();
+      kresliPasti(G as any);
       if (drzi) G.xp(20 + o.n * 5);
       return N.slice(1).join('. ').replace(/\.\./g, '.');
     }

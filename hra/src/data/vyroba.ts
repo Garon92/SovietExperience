@@ -81,7 +81,7 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
       R('srot:3 koks', 'ocel', 3, 7.2, { v: 'k_sever' })
     ]
   }),
-  vrt: D('vyroba', 'Vrt', 'fuel', 'trubka:4 ocel:6 soucastky:6', 120, 'vodu ze země kdekoliv, jinde i sůl a naftu', {
+  vrt: D('vyroba', 'Vrt', 'fuel', 'trubka:4 ocel:6 soucastky:6', 120, 'vodu ze země kdekoliv. Na jihu i sůl, v západní Sibiři i ropu', {
     kw: 20,
     v: 'vrt',
     mraz: -25,
@@ -163,25 +163,33 @@ export const STAVBY: Partial<Record<Stavba, Def>> = {
     kour: 2,
     recs: [R('cihly:2 uhli', 'cement', 3, 5), R('cement:3 ocel voda', 'panel', 1, 9)]
   }),
-  rafinerie: D('dily', 'Rafinerie', 'retort', 'ocel:16 trubka:8 cihly:10', 160, 'z nafty benzín, guma, bakelit, barva. Z ropy i nafta', {
-    kw: 25,
-    v: 'rafinerie',
-    mraz: -30,
-    kour: 8,
-    recs: [
-      R('ropa:3', 'kanystr', 1, 6),
-      R('ropa:2', 'guma', 2, 4.5),
-      R('ropa:2', 'bakelit', 2, 4),
-      R('ropa uhli', 'barva', 2, 6),
-      R('guma:2', 'pneu', 1, 6),
-      R('surova:5', 'ropa', 4, 4, { b: ['mazut', 2], v: 'k_zsibir' }),
-      R('surova:3', 'guma', 3, 4.8, { b: ['mazut', 1], v: 'k_zsibir' }),
-      R('surova:3', 'bakelit', 3, 4.8, { b: ['mazut', 1], v: 'k_zsibir' }),
-      R('mazut:2', 'bakelit', 1, 4, { v: 'k_zsibir' }),
-      R('dehet:3', 'guma', 2, 10.8, { v: 'k_sever' }),
-      R('dehet:3', 'barva', 2, 10.8, { v: 'k_sever' })
-    ]
-  }),
+  rafinerie: D(
+    'dily',
+    'Rafinerie',
+    'retort',
+    'ocel:16 trubka:8 cihly:10',
+    160,
+    'z nafty benzín, guma, bakelit a barva. Naftu z ropy umí v západní Sibiři',
+    {
+      kw: 25,
+      v: 'rafinerie',
+      mraz: -30,
+      kour: 8,
+      recs: [
+        R('ropa:3', 'kanystr', 1, 6),
+        R('ropa:2', 'guma', 2, 4.5),
+        R('ropa:2', 'bakelit', 2, 4),
+        R('ropa uhli', 'barva', 2, 6),
+        R('guma:2', 'pneu', 1, 6),
+        R('surova:5', 'ropa', 4, 4, { b: ['mazut', 2], v: 'k_zsibir' }),
+        R('surova:3', 'guma', 3, 4.8, { b: ['mazut', 1], v: 'k_zsibir' }),
+        R('surova:3', 'bakelit', 3, 4.8, { b: ['mazut', 1], v: 'k_zsibir' }),
+        R('mazut:2', 'bakelit', 1, 4, { v: 'k_zsibir' }),
+        R('dehet:3', 'guma', 2, 10.8, { v: 'k_sever' }),
+        R('dehet:3', 'barva', 2, 10.8, { v: 'k_sever' })
+      ]
+    }
+  ),
   kabelovna: D('dily', 'Kabelovna', 'wire', 'ocel:10 soucastky:10 lozisko:2', 110, 'kabely a cívky z mědi', {
     kw: 20,
     v: 'kabelovna',
@@ -528,7 +536,7 @@ export const VYZKUM: Uzel[] = [
   U('rozhlas', 'doprava', 6, 'Rozhlas', 'rozhlas', 'moduly', '100 czml 15', 'rozhlas', 'písně zrychlí stroje kolem'),
   U('vetrnik', 'proud', 0, 'Větrník', 'vitr', '', '10 c 5', 'vetrnik', 'proud bez uhlí'),
   U('vodni', 'proud', 1, 'Vodní kolo', 'vodnik', 'vetrnik', '15 c 5', 'vodni', 'proud z řeky'),
-  U('vrt', 'proud', 2, 'Vrt', 'fuel', 'slevarna', '20 cz 8', 'vrt', 'voda, sůl nebo nafta ze země'),
+  U('vrt', 'proud', 2, 'Vrt', 'fuel', 'slevarna', '20 cz 8', 'vrt', 'voda ze země, na jihu i sůl'),
   U('agregat', 'proud', 3, 'Agregát', 'agregat', 'vrt', '30 cz 8', 'agregat', 'silný zdroj na naftu'),
   U('izolace', 'proud', 4, 'Izolace', 'cold', 'vrt', '30 cz 8', '', 'nic už nezamrzne'),
   U('akumulator', 'proud', 5, 'Akumulátor', 'battery', 'vetrnik montaz', '40 czm 10', 'akumulator', 'zásoba proudu na noc'),

@@ -126,6 +126,23 @@ export function zatop(G: Game): boolean {
 export const hreje = (G: Game) => Math.max(hori(G) ? tady(G, 'kamna') : 0, G.floor && G.isHome() && topiMesto(G.c) ? 3 : 0);
 /** Dá se tu vařit? Buď hoří, nebo je čím zatopit. */
 export const jdeTopit = (G: Game) => !!tady(G, 'kamna') && (hori(G) || paliva().some(x => x[1] > 0));
+/** Na kolik vaření po sobě vystačí kamna i s tím, co se do nich ještě dá přiložit. Počítá to stejně, jako se pak přikládá. */
+export function kolikVareni(G: Game, max: number, min = 20): number {
+  if (!tady(G, 'kamna')) return 0;
+  const P = paliva(),
+    v = topiVanice(G.c),
+    samo = jeTreba(G) && !topiMesto(G.c);
+  let h = Math.max(0, (G.c.topi || 0) - S.t),
+    n = 0;
+  for (; n < max; n++) {
+    if (h <= 0) h = priloz(G, P) / v;
+    if (h <= 0) break;
+    h -= min;
+    // když je zima, přiloží se samo, sotva dohoří
+    for (let d = 1; samo && h < 0 && d;) h += (d = priloz(G, P)) / v;
+  }
+  return n;
+}
 // ——— generátor ———
 /** Kolik dní vydrží kanystr. */
 export const NADRZ = 4;

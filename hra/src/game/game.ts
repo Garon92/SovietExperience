@@ -3,7 +3,7 @@ import { vztahTik } from './vztahy';
 import { kramTick } from './pult';
 import { dorovnejPalandy, vratNaMisto } from './zarid';
 import { dorovnejTrofeje, vratSkryte, zabydli } from './pamet';
-import { dorovnejMapu, odjinud, prinesl } from './dalsikraj';
+import { dorovnejMapu, dovezl, prinesl } from './dalsikraj';
 import { zapis } from './denik';
 import { ozveSe } from './obchod';
 import { KRAJ } from '../data/kraje';
@@ -107,7 +107,7 @@ import type { Crew } from '../core/state';
 import { rng, R, hash, clamp, lerp, type Rng } from '../core/rng';
 import { Unit, wait, SPD } from './units';
 import { clovekTady, odesel, say, zapomenLidi, objednany, ulozRance } from './people';
-import { druhSem, pustDruha, ztrata, zmizi, druzinaPryc, druzinaSem, zaMnou, hojeni, lezi, pridejZdravi } from './parta';
+import { druhSem, pustDruha, ztrata, zmizi, druzinaPryc, druzinaSem, zaMnou, hojeni, lezi, pridejZdravi, ulehl } from './parta';
 import { cvic, doplnVolby } from './vyvoj';
 import { behDvora, prapor, hlidejNormu } from './norma';
 import { platny } from './domov';
@@ -157,7 +157,7 @@ import { plizFrame, slysiKrok } from './plizeni';
 import { ctvrtTady } from './vynosy';
 import * as vliv from './vliv';
 import { silaD, tvrdost } from './sila';
-import { kolikPadlo, partaV, postavPartu, znajiTe } from './prespolni';
+import { kolikPadlo, odtahli, partaV, postavPartu, znajiTe } from './prespolni';
 import { zajK } from './umeni';
 import { vidiK, dohledK, zizenK, teploK, smir, zareniK, blato } from './pravidla';
 import { hlidky, obsad, oknoOcc, straze, vBytech, vDomku } from './obsazeni';
@@ -487,6 +487,9 @@ export class Game {
   private mesto(first = false) {
     const c = this.c;
     vratZRuky(c);
+    // přespolní, kterým mezitím vypršel čas, tu na hráče nečekají
+    const pryc = odtahli(c, S.kde?.m === c.id && S.kde.b !== undefined ? [S.kde.b, S.kde.s, ''].join('/') : '');
+    if (pryc) this.vzkazy.push(pryc);
     this.city = postav(c, first || prvni(c));
     odnes(this.city, c.gone || {});
     ohne(this.city, ohneHori());
@@ -514,6 +517,8 @@ export class Game {
     this.base0 = null;
     this.solids();
     this.vozySem();
+    // co stálo naložené na korbě, když hra skončila, je zpátky na dvoře
+    (this as any).vratKorbu?.();
     srovnejVenku(this);
     setTimeout(() => (this as any).dedictvi?.(), 1500);
     this.e.scene.add(this.ring, this.mark, this.prints);
@@ -1361,6 +1366,7 @@ export class Game {
     this.e.snap(p[0] + 0.5, F.y + 0.6, p[1] + 0.5);
     if (own.size && !naVlaku()) {
       const pal = dorovnejPalandy(this as any),
+        drive = dovezl(),
         kraje = prinesl(),
         mapa = dorovnejMapu(this.c),
         nove = dorovnejTrofeje(this.c),
@@ -1384,7 +1390,7 @@ export class Game {
       if (zprava) setTimeout(() => this.isHome() && this.ui.toast(zprava, kdo ? 'gauc' : 'trophy', 1), 1400);
       // první věc z cizího kraje se roznese: překupník doma přitvrdí
       const zve = ozveSe();
-      if (zve || (kraje.length && odjinud() === kraje.length && !sviti() && this.c.danger < 4)) {
+      if (zve || (kraje.length && !drive && !sviti() && this.c.danger < 4)) {
         zapis('spy', zve ? 'Chlap s dlouhou bednou čeká na tržišti, pod pultem' : 'Pod pultem doma teď mívají lepší zbraně');
         const t = zve
           ? 'U nádraží se po tobě ptal chlap s dlouhou bednou. Najdeš ho na tržišti, pod pultem'
@@ -2142,9 +2148,9 @@ export class Game {
   }
   pass(min: number, o: { rest?: boolean; fire?: boolean; flow?: boolean; pytel?: boolean } = {}) {
     const d0 = dayN(),
-      vazne = () => maJm('placici') && !!dnes('placici'),
-      plakala = vazne();
-    let k = this.rad();
+      vazne = () => maJm('placici') && !!dnes('placici');
+    let k = this.rad(),
+      /** ikona zachránila hráče během téhle doby: její zbytek ho už nezabije, ať ho předtím zachránila včera, nebo nikdy */ zachr = false;
     S.t += min;
     if (!o.flow && this.yard && !(S.t < (this.c.stoji || 0))) {
       this.okoliDvora();
@@ -2165,28 +2171,30 @@ export class Game {
       S.t += d / 2;
       k = Math.max(k, zar0);
       if (zar0) this.ozareni(d, zar0);
-      // koho dnes zachránila ikona, toho zbytek téže doby nezabije
-      const drzi = !plakala && vazne(),
-        zbylo = S.hp;
-      this.telo(d, posl, drzi);
-      if (drzi) S.hp = Math.max(1, Math.min(zbylo, S.hp));
-      // koho tělo zradilo, toho už nic neléčí ani neunaví; jen den se dopočítá
-      if (this.poSmrti()) return false;
       // bolí jen ta část času, po kterou něco opravdu chybělo; kdo spí nebo čeká, tomu odpočinek nechybí
       const po = [S.food, S.water, S.warm, S.nrg],
         boli = po.map((v, i) => (v > 0 || (i === 3 && o.rest) ? 0 : pred[i] <= 0 || ub[i] <= 0 ? 1 : clamp(1 - pred[i] / ub[i], 0, 1))),
         // a záření teprve od chvíle, kdy ho je v těle moc
         zar = S.rad > 70 ? (rad > 70 ? 1 : clamp((S.rad - 70) / (S.rad - rad), 0, 1)) : 0,
         bad = boli.reduce((a, v) => a + v, 0) + zar,
-        klid = 1 - Math.max(zar, ...boli);
+        klid = 1 - Math.max(zar, ...boli),
+        zbylo = S.hp,
+        plakala = vazne();
+      // hojí se a krvácí zároveň: o životě nesmí rozhodnout, co z toho hra spočítá dřív
+      if (klid > 0 && (pred[0] + po[0]) / 2 > 35 && (pred[1] + po[1]) / 2 > 35)
+        S.hp += d * klid * (o.rest ? 0.06 : 0.018) * (1 + tady(this, 'lekar') * 0.8);
+      this.telo(d, posl, zachr);
+      if (zachr) S.hp = Math.max(1, Math.min(zbylo, S.hp));
+      // koho tělo zradilo, toho už nic neunaví; jen den se dopočítá
+      if (this.poSmrti()) return false;
+      if (!plakala && vazne()) zachr = true;
       // stejná doba nesmí dorazit toho, koho ikona zachránila před chvílí
-      if (bad && !drzi && (plakala || !vazne())) {
+      if (bad && !zachr) {
         const zima = boli[2] > 0 && boli[2] >= Math.max(boli[0], boli[1], boli[3]);
         this.hurt(d * 0.11 * bad, true, zima ? 'mraz' : boli.some(v => v > 0) ? 'hlad' : 'rany');
         if (this.poSmrti()) return false;
+        if (!plakala && vazne()) zachr = true;
       }
-      if (klid > 0 && (pred[0] + po[0]) / 2 > 35 && (pred[1] + po[1]) / 2 > 35)
-        S.hp += d * klid * (o.rest ? 0.06 : 0.018) * (1 + tady(this, 'lekar') * 0.8);
       // co přidával účinek, který už skončil, to skončilo s ním
       S.hp = Math.min(S.hp, maxHp());
     });
@@ -3608,6 +3616,11 @@ export class Game {
     u.hp -= n;
     u.hurt = 1;
     this.ui.float(u.head, '−' + Math.round(n), '#ff8a6a', true);
+    // parťák si ránu nese na kartě, i když se zrovna nebojuje; kdo padne, jde se vyležet jako po každém boji
+    if (u.crew && S.parta.includes(u.crew)) {
+      if (u.hp <= 0) return void this.ui.toast(ulehl(this, u.crew, um('lecHoji') ? 720 : 2880), 'plus', -1);
+      u.crew.hp = u.hp;
+    }
     if (u.hp > 0) return void u.play('hit');
     if (u.side === 'zly') this.potichu(u);
   }

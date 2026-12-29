@@ -105,6 +105,8 @@ const zdroj = (k: string) => (STAVBY[k as Stavba]?.kw || 0) < 0;
 const uzel = (k: string) => k === 'sloup' || zdroj(k);
 /** Co topí palivem. */
 const TOPI = new Set(['kotel', 'agregat', 'turbo', 'teplarna']);
+/** Má smysl dělat z něj mazlíčka? Kotel dává proud a čajovna hosty podle svého, rychlejší být nemůžou. */
+export const muzeMazlit = (k: string) => !!STROJE[k]?.recs && !TOPI.has(k) && k !== 'cajovna';
 /** Kdo má plnou náruč různých věcí a rozdává, co zrovna drží. */
 const NARUC = new Set(['prekladiste', 'kombajn']);
 /** Co bere proud pořád, i když zrovna nic nedělá. */

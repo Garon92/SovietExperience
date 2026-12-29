@@ -8,7 +8,7 @@ import { R } from '../core/rng';
 import type { Dov } from '../data/postava';
 import { platny, proLidi } from './domov';
 import { roste, ulehl } from './parta';
-import { objevU } from './cestuj';
+import { objevU, zbyvaMist } from './cestuj';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
 export interface Vyprava {
@@ -93,7 +93,7 @@ export function vysli(G: Hra, t: TypV, L: Crew[]): string {
 }
 const vsichni = () => [...S.parta, ...Object.values(S.cities).flatMap(c => c.crew)];
 /** Kdo z výpravy ještě žije, ať je teď doma kdekoliv. */
-const clenove = (v: Vyprava) => vsichni().filter(q => q.vyp === v.id && v.kdo.includes(q.id));
+export const clenove = (v: Vyprava) => vsichni().filter(q => q.vyp === v.id && v.kdo.includes(q.id));
 /** Kdo je zapsaný na výpravě, která už neexistuje, ten je doma: jinak by nesměl pracovat ani jít s hráčem. */
 export function srovnejVypravy() {
   for (const q of vsichni()) if (/^v\d/.test(q.vyp || '') && !vypravy().some(v => v.id === q.vyp && v.kdo.includes(q.id))) delete q.vyp;
@@ -102,6 +102,7 @@ export function srovnejVypravy() {
 }
 /** Ráno: kdo má dneska dojít, dojde. */
 export function denVyprav(G: Hra, N: string[]) {
+  let doma = false;
   for (const v of [...vypravy()]) {
     if (v.do > dayN()) continue;
     S.vypravy = vypravy().filter(x => x !== v);
@@ -111,6 +112,7 @@ export function denVyprav(G: Hra, N: string[]) {
       c = S.cities[v.m] || kam;
     if (!L.length) continue;
     for (const q of L) delete q.vyp;
+    if (kam.id === S.city) doma = true;
     const V = VYPRAVY[v.typ],
       sk = kam.id === S.city ? S.store : (kam.sklad ||= []),
       um0 = Math.max(...L.map(q => q.dov?.[V.dov] || 0)),
@@ -135,8 +137,10 @@ export function denVyprav(G: Hra, N: string[]) {
           (vec.map(([i, n]) => `${zKrabic(i, n)}× ${ITEMS[i].cs.toLowerCase()}`).join(', ') || 'nic')
       );
       if (v.typ === 'pruzkum') {
-        const o = objevU(v.m, zle ? 0 : 1 + (um0 > 55 ? 1 : 0));
+        const zbylo = zbyvaMist(v.m),
+          o = objevU(v.m, zle ? 0 : 1 + (um0 > 55 ? 1 : 0));
         for (const x of o) N.push(`Na mapě přibylo: ${misto(x.id)!.cs}`);
+        if (!o.length) N.push(zbylo ? 'Nové místo tentokrát nenašli' : 'Nové místo už v okolí není');
       }
     }
     for (const q of L) {
@@ -153,4 +157,6 @@ export function denVyprav(G: Hra, N: string[]) {
     zapis('map', `Výprava: ${V.cs.toLowerCase()}, ${jm}`);
   }
   srovnejVypravy();
+  // kdo se vrátil, ten je doma i vidět, ne až po příštím načtení
+  if (doma && G.floor) G.oblecParty();
 }

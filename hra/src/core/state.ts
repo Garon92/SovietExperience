@@ -26,6 +26,7 @@ export interface St {
   /** opotřebení 0–100 */ o?: number;
   /** materiál a úpravy z dílny */ mt?: string[];
   up?: string[];
+  /** kusy výbavy, které na úpravách jsou (baterka na čelovce): při sundání se vrátí zase ony */ dil?: Record<string, St>;
   /** pojmenovaná věc */ jm?: string;
   /** kraj, jehož střihem je lepší kus ušitý: podle něj vypadá */ kr?: string;
   /** co je v ešusu, nahrávka na kazetě… */ u?: string[];
@@ -138,6 +139,7 @@ export interface Crew {
   /** pryč na výpravě, id výpravy */ vyp?: string;
   zaj?: 1;
   /** na která místa už od hráče dostal výbavu */ obl?: string[];
+  /** co se s ním dneska dělo: [den, kolikrát co] */ dnes?: [number, Record<string, number>];
 }
 export interface House {
   klid: number;
@@ -273,6 +275,7 @@ export interface City {
   /** komu už hráč sahal do kapsy a který den */ okr?: Record<string, number>;
   /** do kterého dne nepřijde nájezd a kdy přijde určitě */ klidDo?: number;
   vynuc?: number;
+  /** co nájezd právě odnáší: po obnovení hry začne nájezd znovu, a tohle se proto vrátí */ korba?: { m?: Mach; L?: St[] };
   /** do kdy stojí dvůr */ stoji?: number;
   /** kolik vydělal prodej */ kasa?: number;
   /** ložiska: druh, místo, vydatnost */ loz?: [string, number, number, number][];
@@ -814,7 +817,12 @@ export interface Save {
     s?: number;
     f?: number;
   };
-  /** koho hráč veze a kam */ vezu?: { id: string; kam: string }[];
+  /** koho hráč slíbil odvézt a kam; kde na to čeká ten, kdo u hráče nebydlí; jede = už nastoupil */ vezu?: {
+    id: string;
+    kam: string;
+    kde?: string;
+    jede?: 1;
+  }[];
   /** auta: kde stojí, v jakém jsou stavu, co vezou */ auta?: any[];
   /** ekonomika: den, zásoby, otřesy */ svaz?: any;
   /** rozsvícená města: který den */ svit?: Record<string, number>;
@@ -971,7 +979,14 @@ export interface JizdaV {
   /** kolik paliva cesta spálila: [čím, kolik] */ pal?: [string, number];
   /** kilometry a opotřebení se připíšou až v cíli, podle toho, kam vlak opravdu dojel */ vc?: 1;
   /** kolik kilometrů k témuž cíli ujel před zastávkou */ uz?: number;
-  /** původní cesta, když hráč nechal zastavit u zastávky */ puv?: Omit<JizdaV, 'puv' | 'od' | 't0'>;
+  /** úseky, které se cestou spravují: co je na ně naložené a kolik minut zaberou. Hotové jsou, až vlak dojede */ opr?: {
+    k: string;
+    co: [string, number][];
+    min: number;
+  }[];
+  /** původní cesta, když hráč nechal zastavit u zastávky */ puv?: Omit<JizdaV, 'puv' | 'od' | 't0'> & {
+    /** podíl cesty, na kterém ta zastávka leží */ kz?: number;
+  };
 }
 /** Vlak, ve kterém hráč zrovna je, visí mezi městy jen potichu: patří k vozidlu, ne na mapu, a ukládá se s ním. */
 export function zavesVlak(s: Save) {
@@ -1480,6 +1495,7 @@ export const stejnyKus = (a: St, b: St) =>
       a.jm === b.jm &&
       (a.z || 0) === (b.z || 0) &&
       String(a.up || '') === String(b.up || '') &&
+      JSON.stringify(a.dil || 0) === JSON.stringify(b.dil || 0) &&
       // díly z jiného materiálu vyměnil hráč v dílně: taková zbraň je jen jedna
       String(a.mt || '') === String(b.mt || '') &&
       String(a.m || '') === String(b.m || '')));
@@ -1717,6 +1733,12 @@ export const boureDne = (d = dayN()) => {
   const k = Math.abs(Math.sin(d * 127.1 + c.seed * 0.37) * 43758.5) % 1,
     od = 6 + ((k * 40) % 12);
   return k > 0.34 || [0, 2.5, 5].some(h => teplota((d - 1) * 1440 + (od + h) * 60) > 1.4) ? -1 : od;
+};
+/** Od kolika hodin bude ten den opravdu foukat, nebo −1: sonda a rozsvícené město kus vánice odeženou. */
+export const boureCeka = (d = dayN()) => {
+  const a = boureDne(d),
+    ciste = ((S.jasno || 0) - (d - 1) * 1440) / 60;
+  return a < 0 || ciste >= a + 5 ? -1 : Math.max(a, ciste);
 };
 /** Vánice: některé dny na pár hodin, 0 až 1. V poušti místo ní písečná bouře. */
 export const storm = () => {

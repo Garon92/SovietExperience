@@ -356,6 +356,7 @@ for (const min of [0, 45, 420])
         const p = D.planCesty(G, 'inta', a);
         over(!p.ne, 'vlak nejede: ' + p.ne);
         S.city = 'vorkuta' + VLAK;
+        S.cities[S.city] ||= nove('vorkuta');
         S.vlak = { a: a.id } as any;
         S.zna = NA_TRATI().map(z => z.id);
         const j: any = { od: 'vorkuta', kam: 'inta', t0: S.t, t1: S.t + 900, km: p.km, pres: p.pres, ud: [], pal: ['uhli', 9], vc: 1 };
@@ -510,10 +511,24 @@ for (const t of ['uaz', 'zil', 'drezina', ''])
   const { G } = nova('vorkuta'),
     q = osoba(G, 3);
   G.c.crew = [q];
-  UK.nasedli([q.id]);
-  over(q.vyp === 'cesta', 'kdo nasedl, je pořád doma');
-  UK.vystoupili();
-  over(!q.vyp, 'kdo vystoupil, je pořád na cestě');
+  S.vezu = [{ id: q.id, kam: 'inta' }];
+  S.ukoly = [{ id: 'q', k: 'domu', kdo: q.id, cs: '', ic: '', n: 1, h: 0, mesto: 'inta', od: 0 }] as any;
+  // jede se jinam, nebo odjinud: zůstává doma a pracuje
+  UK.nasedli('pecora', null, 'vorkuta');
+  over(!q.vyp && !S.vezu[0].jede, 'nastoupila do vlaku, který jede jinam');
+  UK.nasedli('inta', null, 'pecora');
+  over(!q.vyp && !S.vezu[0].jede, 'nastoupila v městě, kde není');
+  UK.nasedli('inta', null, 'vorkuta');
+  over(q.vyp === 'cesta' && !!S.vezu[0].jede, 'kdo nasedl, je pořád doma');
+  // zastávka cestou: jede se dál
+  UK.vUkolech.mesto(G, 'pecora');
+  over(q.vyp === 'cesta' && !!S.vezu[0]?.jede && !S.ukoly![0].hot, 'vystoupila na zastávce, kam nechtěla');
+  // z ní na kole nikoho nesveze: vrátí se domů a slib platí dál
+  UK.nasedli('inta', auto('kolo'), 'pecora');
+  over(!q.vyp && !S.vezu[0].jede && UK.kdeCeka(S.vezu[0]) === 'vorkuta', 'kdo se nevešel, je pořád na cestě');
+  UK.nasedli('inta', null, 'vorkuta');
+  UK.vUkolech.mesto(G, 'inta');
+  over(!q.vyp && !S.vezu.length && !!S.ukoly![0].hot, 'v cíli nevystoupila');
 }
 
 // ═════════ slíbená světla se počítají ve svém městě, ať je hráč kdekoliv ═════════

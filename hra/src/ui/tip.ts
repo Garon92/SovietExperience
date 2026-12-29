@@ -5,15 +5,18 @@ import { kOdneseni, minutOdnest } from '../game/zarid';
 import { UTULNE } from '../data/nabytek';
 import { oken, naHlidce } from '../game/obyvatele';
 import { maDomov, domov } from '../game/svet';
+import { vazne, zatimNe } from '../game/odjinud';
+import { koho } from '../data/zbozi';
 import { hlidkuji, jedlici } from '../game/domov';
-import { stavZdravi, lezi } from '../game/parta';
+import { stavZdravi, lezi, mujClovek } from '../game/parta';
+import { JOBS } from '../data/rules';
 import { rysJm } from '../game/lide';
 import { hori, jeTreba, paliva, hreje, vydrzi } from '../game/stanice';
 import { odkudKratce } from '../data/odkud';
 import { radkyVyroby } from './vyrabi';
 import { ohni, mn } from '../core/rod';
 import type { Ui } from './ui';
-import { jeZam, prizen, boureDne, propusti, prehrati, svetloZ, nabiti } from '../core/state';
+import { cityS, jeZam, prizen, boureCeka, propusti, prehrati, svetloZ, nabiti } from '../core/state';
 import { S, St, it, has, kg, maxKg, brzda, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
 import { Slot, Cat } from '../data/items';
 import { UPR } from '../data/dilna';
@@ -367,7 +370,8 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   const jidlo = s.i === 'esus' && s.u ? jidloZ(s) : null;
   if (jidlo) for (const [a, b] of ucinkyJidla(jidlo)) r.push([a.toLowerCase(), b, 1]);
   const U = uziti(s.i),
-    kde = odkudKratce(s.i, true);
+    kde = odkudKratce(s.i, true),
+    z = s.jm || d.slot || jidlo || !maDomov(cityS()) ? undefined : vazne(s.i);
   return {
     ic: `<i class="ti">${imK(s)}</i>`,
     h: d.cs + (s.n > 1 ? ` ×${s.n}` : ''),
@@ -377,7 +381,16 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
       ...r,
       ...(U.length && !jidlo ? [['hodí se', U.slice(0, 3).join(', ')] as [string, string]] : []),
       ...(s.jm || jidlo ? [] : radkyVyroby(s.i)),
-      ...(!s.jm && !d.slot && !jidlo && kde ? [['kde vzít', kde] as [string, string]] : [])
+      ...(!s.jm && !d.slot && !jidlo && kde ? [['kde vzít', kde] as [string, string]] : []),
+      // co se tady nedá vyrobit pořád dokola, protože tu chybí surovina
+      ...(z
+        ? [
+            [
+              'natrvalo',
+              z.i === s.i ? (zatimNe(s.i) ? 'chce to výzkum, zatím dovozem' : 'jen dovozem, tady nevzniká') : 'chce to dovézt ' + koho(z)
+            ] as [string, string]
+          ]
+        : [])
     ],
     d: d.slot && !e.closest('.vyf,.wp,.pas') ? proti(s, mam, t.ui.lepsi(s)) : ''
   };
@@ -625,19 +638,23 @@ const znacka: Say = (e, t) => {
               : 'Klik: začít boj, první tah máš ty.'
       };
     }
-    const q = u?.side === 'druh' ? u.crew : undefined;
+    // vlastní člověk, ať jde s hráčem, pracuje kolem domu, nebo stojí na hlídce
+    const q = mujClovek(u);
     if (q) {
       const [z, max] = stavZdravi(G, q);
       return {
         h: q.name,
-        p: lezi(q) ? 'Stůně a nebojuje.' : 'Jde s tebou.',
+        p: lezi(q) ? 'Stůně a nebojuje.' : S.parta.includes(q) ? 'Jde s tebou.' : `Je z tvých. ${JOBS[q.job]?.[0] || 'Pomáhá doma'}.`,
         r: [
           ['zdraví', `${z} z ${max}`, z > max * 0.6 ? 1 : -1],
           ['úroveň', q.lvl]
         ],
-        d: 'Klik: otevře kartu.'
+        d: G.rd
+          ? 'Teď nemá čas.'
+          : 'Klik: promluvit, něco mu dát nebo ho vzít s sebou.'.replace('mu', q.f ? 'jí' : 'mu').replace(' ho ', q.f ? ' ji ' : ' ho ')
       };
     }
+    if (u?.side === 'druh') return { h: u.name || u.npc?.name || '', p: 'Hlídá dvůr.', d: '' };
     const c = u?.npc?.c,
       zna = !!u?.npc && znaJmeno(u.npc),
       vz = c?.vz || 0;
@@ -1115,7 +1132,7 @@ const RULE: [string, Say][] = [
               : [[den ? 'stmívá se v' : 'svítá v', hod(den ? d.dark! : (zitra || d).up!)]]) as Row[]),
           ['období', `${OBDOBI[obdobi()][0]}, ${((dayN() - 1) % 7) + 1}. den ze 7`],
           ...((dayN() - 1) % 7 > 3 ? [['přijde', OBDOBI[(obdobi() + 1) % 4][0]] as Row] : []),
-          ...(prizen('vedci') >= 2 && boureDne() > hour() ? [['dnes vánice od', hod(boureDne()), -1] as Row] : [])
+          ...(prizen('vedci') >= 2 && boureCeka() > hour() ? [['dnes vánice od', hod(boureCeka()), -1] as Row] : [])
         ],
         p: pj ? POCASI[pj][2] : n ? 'V noci chodí víc nepřátel a je zima.' : 'Ve dne vidíš dál a je tepleji.'
       };

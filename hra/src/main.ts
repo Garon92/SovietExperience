@@ -57,7 +57,6 @@ import * as MISTA from './data/mista';
 import * as OBCH from './game/obchod';
 import * as VYPR from './game/vyprava';
 import { novyClovek } from './game/lide';
-import { vystoupili } from './game/ukoly';
 import { SITM } from './data/situace';
 import { odpovez, moznosti } from './game/rozhovor';
 import { PRICSS } from './ui/prihoda';
@@ -103,6 +102,7 @@ import * as MOST from './game/moskva-tunely';
 import * as MOSP from './ui/moskva-plan';
 import { MAPCSS } from './ui/mapa';
 import { TRASACSS } from './ui/trasa';
+import { ODJCSS } from './ui/odjinud';
 import { CESCSS } from './ui/cesta';
 import { GARCSS } from './ui/garaz';
 import { druzinaSem } from './game/parta';
@@ -223,6 +223,7 @@ st.textContent =
       TRHCSS +
       MAPCSS +
       TRASACSS +
+      ODJCSS +
       GARCSS +
       KARTYCSS +
       FOTOCSS +
@@ -779,7 +780,6 @@ async function start(t: HTMLElement, neu: boolean) {
     // co po sobě nechaly chyby starších verzí
     MOC.srovnejPany(G);
     VYPR.srovnejVypravy();
-    if (!S.vlak) vystoupili();
     const mrtvy = !neu && !!S.tvrdy && S.hp <= 0;
     uvod = !mrtvy && zacniUvod(G);
     const off = neu || mrtvy ? [] : G.offline();
@@ -923,7 +923,8 @@ function tap(sx: number, sy: number, run: boolean) {
     return;
   }
   if (bu) {
-    if (bu.side === 'npc') return G.talk(bu);
+    // pravé tlačítko na vlastního člověka znamená běžet k němu, ne ho zdržovat
+    if (bu.side === 'npc' || (bu.side === 'druh' && !run)) return G.talk(bu);
     if (bu.side === 'zly') {
       if (G.me.pliz) return zeTmy(G, bu);
       if (bu.a.look.kind === 'najemnik' && !bu.angry) return soused(ui, bu);

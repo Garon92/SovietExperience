@@ -89,7 +89,8 @@ export function garaz(ui: Ui, kdo?: string) {
     `<button class="akr ${vyb === id ? 'on' : ''}" data-id="${id}"><div class="aft">${obr}</div>${cena ? `<span class="ce ${m ? 'm' : ''}">${cena}</span>` : ''}<b>${jm}</b>${rada(t, up, st, id)}<i class="sv" style="width:${clamp(st, 2, 100)}%;background:${st > 60 ? '#7f9a34' : st > 30 ? '#c69a34' : '#b8442c'}"></i></button>`;
   /** Co se opravou změní: o kolik dřív se s ním dojede tam, kam má hráč zrovna namířeno. */
   const prinese = (t: string, up: string[]): [string, string, string, string, string?][] => {
-    const m = soused()?.m,
+    const s = soused(),
+      m = s?.tady ? undefined : s?.m,
       M = m && misto(kMestu(m));
     if (!m || !M) return [];
     const p = D.planCesty(G, m, { id: '~', t, kde: S.city, st: 100, up, nak: [] } as O.Auto),

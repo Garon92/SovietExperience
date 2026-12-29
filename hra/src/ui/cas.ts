@@ -30,8 +30,12 @@ export function casOkno(ui: Ui) {
     doRana = Math.ceil(((30 - hod) % 24 || 24) * 60) / 60,
     doVecera = Math.ceil((20 - hod) * 60) / 60,
     /** Co hráče čeká, když tu prospí celou zvolenou dobu. */
-    KDE = (): [string, number] =>
-      !safe && potom(true)[2] < 1 ? [pytel && has(S.inv, 'spacak') ? 'ani spacák nestačí, promrzneš' : 'promrzneš', -1] : KDE0,
+    KDE = (): [string, number] => {
+      const w = potom(true)[2];
+      // kamna, která za chvíli vyhasnou, teplo do rána neudrží
+      if (w < 1) return [safe ? 'bezpečí, ale promrzneš' : pytel && has(S.inv, 'spacak') ? 'ani spacák nestačí, promrzneš' : 'promrzneš', -1];
+      return KDE0[1] > 0 && w < 22 && w < S.warm ? ['bezpečí, ale vychladne ti', 0] : KDE0;
+    },
     KDE0: [string, number] = safe
       ? !doma || !jeTreba(G) || (wood && kam)
         ? ['teplo a bezpečí', 1]

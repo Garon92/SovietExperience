@@ -50,6 +50,8 @@ import {
   cityS,
   um,
   jeZam,
+  stejnyKus,
+  svoje,
   nosit
 } from '../core/state';
 import { halaOkno, vyzkumOkno } from './tovarna';
@@ -70,6 +72,8 @@ import { Kdo } from '../game/rezie';
 import type { Sit, Kde } from '../data/situace';
 import { prihoda, Vjev } from './prihoda';
 import { rozhovor } from './rozhovor';
+import { druhOkno } from './druh';
+import { mujClovek } from '../game/parta';
 import { lideTab } from './lidi';
 import { zapisnikOkno } from './zapisnik';
 import { oknoDilna } from './dilna';
@@ -544,8 +548,9 @@ export class Panels {
   }
   // ——— rozhovor ———
   talk(u: Unit) {
-    if (u.npc?.hired || !u.npc?.c) return this.base('lide', u.crew?.id || u.id);
-    rozhovor(this as any, u);
+    const q = mujClovek(u);
+    if (q) druhOkno(this as any, q, u);
+    else if (u.npc?.c) rozhovor(this as any, u);
   }
   // ——— tržiště a autoplac ———
   trh(tab?: TrhTab) {
@@ -573,15 +578,27 @@ export class Panels {
     const doplat = () => {
       rub = 0;
       if (!berou || volby.rub === 0 || !(my.size + his.size)) return;
-      const a = v(my, true),
-        b = v(his, false) * thr();
+      const a = v(true),
+        b = v(false) * thr();
       rub = a < b ? Math.min(Math.ceil(b - a), Math.floor(S.rub)) : -Math.min(Math.floor((a - b) / thr()), Math.floor(n.rub || 0));
     };
-    const v = (m: Map<St, number>, mine: boolean) => [...m].reduce((a, [s, c]) => a + worth(n, { ...s, n: c }, mine), 0),
+    /** Co leží na obou miskách stejné, to se vyruší: za tutéž věc nikdo nic nedoplácí. */
+    const ciste = () => {
+      const a = new Map(my),
+        b = new Map(his);
+      for (const s of a.keys())
+        for (const q of b.keys()) {
+          const k = Math.min(a.get(s) || 0, b.get(q) || 0);
+          if (k > 0 && stejnyKus(s, q) && String(s.u || '') === String(q.u || '')) (a.set(s, a.get(s)! - k), b.set(q, b.get(q)! - k));
+        }
+      for (const M of [a, b]) for (const [s, k] of M) if (!k) M.delete(s);
+      return [a, b];
+    };
+    const v = (mine: boolean) => [...ciste()[mine ? 0 : 1]].reduce((a, [s, c]) => a + worth(n, { ...s, n: c }, mine), 0),
       thr = () => tvrdost(n),
       ok = () => {
-        const a = v(my, true) + Math.max(0, rub),
-          b = v(his, false) + Math.max(0, -rub);
+        const a = v(true) + Math.max(0, rub),
+          b = v(false) + Math.max(0, -rub);
         // za nic se nic nedává, i kdyby to byla jen drobnost
         return a > 0 && a >= b * thr() - 0.01;
       };
@@ -593,9 +610,9 @@ export class Panels {
             z = side === 'a' && jeZam(s);
           return s.n - c > 0 ? itm({ ...s, n: s.n - c }, side + i, z ? 'no' : '', z ? zamek(s) : '') : '';
         }).join(''),
-      /** Co se nabídne samo, když má hráč dorovnat váhu: nejdřív cennosti, pak materiál. Nic zamčeného ani „nosit u sebe“. */
+      /** Co se nabídne samo, když má hráč dorovnat váhu: nejdřív cennosti, pak materiál. Nic zamčeného, upraveného ani „nosit u sebe“. */
       volne = () =>
-        A.filter(s => !jeZam(s) && !s.jm && !nosit(s.i) && ['cennost', 'material'].includes(it(s).cat) && s.n > (my.get(s) || 0)).sort(
+        A.filter(s => !jeZam(s) && !svoje(s) && !nosit(s.i) && ['cennost', 'material'].includes(it(s).cat) && s.n > (my.get(s) || 0)).sort(
           (a, b) => (it(a).cat === 'cennost' ? 0 : 1) - (it(b).cat === 'cennost' ? 0 : 1) || it(a).val - it(b).val
         ),
       pan = (L: St[], M: Map<St, number>, side: string) =>
@@ -612,8 +629,8 @@ export class Panels {
       A = S.inv.slice().sort((a, b) => cOrd(a) - cOrd(b));
       B = n.goods;
       doplat();
-      const a = v(my, true) + Math.max(0, rub),
-        b = (v(his, false) + Math.max(0, -rub)) * thr(),
+      const a = v(true) + Math.max(0, rub),
+        b = (v(false) + Math.max(0, -rub)) * thr(),
         d = clamp((a - b) / Math.max(18, a, b), -1, 1) * 17,
         Y = Math.sin((d * Math.PI) / 180) * 88,
         good = ok(),
@@ -639,7 +656,8 @@ export class Panels {
             mine = k[0] === 'a' || k[0] === 'x',
             s = (mine ? A : B)[+k.slice(1)];
           if (!s) return;
-          const w1 = worth(n, { ...s, n: 1 }, mine),
+          // stejné číslo, za jaké se to teď vážně kupuje nebo prodává, i s tím, co se usmlouvalo
+          const w1 = mine ? worth(n, { ...s, n: 1 }, mine) / thr() : worth(n, { ...s, n: 1 }, mine) * thr(),
             r = w1 / Math.max(0.5, val({ ...s, n: 1 }));
           q.append(el(`<i class="hdn ${r > 1.08 ? 'up' : r < 0.8 ? 'dn' : ''}">${w1 < 10 ? w1.toFixed(1).replace('.', ',') : Math.round(w1)}</i>`));
         });
@@ -709,16 +727,17 @@ export class Panels {
           n.mood -= 0.3;
           return draw();
         }
-        const gift = !his.size && rub >= 0,
-          cheat = n.trait === 'lhar' && his.size && R.ch(0.22);
+        const [dam, vezmu] = ciste(),
+          gift = !vezmu.size && rub >= 0,
+          cheat = n.trait === 'lhar' && vezmu.size && R.ch(0.22);
         let bad = '';
-        for (const [s, c] of my) doUctu(n, { ...s, n: c }, true);
-        for (const [s, c] of his) doUctu(n, { ...s, n: c }, false);
-        for (const [s, c] of my) {
+        for (const [s, c] of dam) doUctu(n, { ...s, n: c }, true);
+        for (const [s, c] of vezmu) doUctu(n, { ...s, n: c }, false);
+        for (const [s, c] of dam) {
           const y = take(S.inv, s, c);
           if (y) add(n.goods, y);
         }
-        for (const [s, c] of his) {
+        for (const [s, c] of vezmu) {
           const y = take(n.goods, s, c);
           if (!y) continue;
           if (cheat && !bad && !it(y).slot) {

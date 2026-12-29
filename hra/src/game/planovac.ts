@@ -6,6 +6,7 @@ import { STAVBY, PORADI, MODULY, RUCNE } from '../data/vyroba';
 import { S } from '../core/state';
 import { ITEMS } from '../data/items';
 import { rid, umiStavet } from './yard';
+import { vazne, zatimNe } from './odjinud';
 import { silaN } from './vyzkum';
 export interface Radek {
   i: string;
@@ -73,6 +74,8 @@ export function spocitej(Y: Yard, cil: string, zaMin: number, lide = 1): Plan {
       if (!dela.has(i)) dela.set(i, cimSeDela(Y, i));
       const d = dela.get(i);
       if (!d) return;
+      // zboží, které v tomhle kraji nevznikne ani z ničeho, se vozí: stroje na něj by neměly z čeho dělat
+      if (cesta.length && !stroje(Y, d.k, d.r).length && vazne(i, Y.c.kraj)?.i === i && !zatimNe(i, Y.c.kraj)) return void dela.set(i, null);
       const nav = 1 + navicPrumer(Y, d.k, d.r);
       for (const [j, k] of d.r.in) pridej(j, (n * k) / d.r.n / nav, h + 1, [...cesta, i]);
     };

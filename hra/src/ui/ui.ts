@@ -304,7 +304,7 @@ export class Ui extends Panels implements UI {
     }
     if (a === 'zpet') {
       const k = kdoDrzi();
-      return void (k && this.G.mode === 'volno' && !this.cur && zpetOkno(G as any, k));
+      return void (k != null && this.G.mode === 'volno' && !this.cur && zpetOkno(G as any, k));
     }
     if (a === 'obrana') return this.st.on ? this.st.cmd('c:obrana') : kObrane(this);
     if (this.st.on) return;
@@ -726,7 +726,7 @@ export class Ui extends Panels implements UI {
       y = G.yard?.y,
       // koho nebo co si pán odvezl: dokud to hráč neřeší, je to pořád na očích
       drz = kdoDrzi(),
-      x = drz && drzi(drz)[0],
+      x = drz != null && drzi(drz)[0],
       zpet =
         x && y && !G.rd
           ? `<div class="hz dk zle" data-a="zpet" data-tic="${x.typ === 'clovek' ? 'person' : 'truck'}" data-tip="${x.cs}|Má to u sebe ${jmenoPana(drz!)}.|samo se vrátí=za ${mn(Math.max(1, x.do - G.nid()), 'den', 'dny', 'dní')}|Klik: jak to dostat zpátky.">${ic(x.typ === 'clovek' ? 'person' : 'truck')}<span>Dostat zpátky</span></div>`
@@ -943,15 +943,7 @@ export class Ui extends Panels implements UI {
           f: () => (smiVic(this, u) ? nadPop(this, u) : G.talk(u))
         });
       else if (u.side === 'druh') {
-        if (D(u.x, u.z) < 5)
-          o.push({
-            k: 'u' + u.id,
-            p: h,
-            ic: 'people',
-            c: 'e',
-            l: u.crew?.name.split(' ')[0] || u.npc?.name,
-            f: () => this.base('lide', u.crew?.id || u.id)
-          });
+        if (D(u.x, u.z) < 5) o.push({ k: 'u' + u.id, p: h, ic: 'talk', c: 'e', l: (u.crew?.name || u.npc?.name)?.split(' ')[0], f: () => G.talk(u) });
       } else if (u.a.look.kind === 'najemnik' && !u.angry) {
         // značka zůstane, dokud soused stojí poblíž: pozdravit jde i pozdě a kdo už pozdravil, ten s ním prohodí slovo
         if (D(u.x, u.z) < 8)

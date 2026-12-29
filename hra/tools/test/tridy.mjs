@@ -14,7 +14,9 @@ const K = path.resolve(import.meta.dirname, '../../src'),
     obp2: ['obyvatele.ts'],
     sil: ['obyvatele.ts'],
     cid: ['prehled.ts', 'stroj.ts'],
-    zr: ['prehled.ts', 'stroj.ts']
+    zr: ['prehled.ts', 'stroj.ts'],
+    rz: ['druh.ts'],
+    odkb: ['stroj.ts']
   },
   T = {};
 for (const d of ['ui', 'map', 'game'])

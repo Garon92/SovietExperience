@@ -23,6 +23,7 @@ import {
   type Spoluhrac
 } from '../game/karty';
 import { veta } from '../game/lide';
+import { novyDen } from '../game/people';
 import type { Unit } from '../game/units';
 import { promluv } from './hlas';
 import { el, ic, im, itm, por, porCss } from './kit';
@@ -145,12 +146,13 @@ const jmenoK = (k: number) =>
 let naposled: Sazka['id'] | null = null;
 
 /** Posadí hráče ke stolu: naproti `u` z rozhovoru, jinak vlastní parta. `zpet` = kam se vrátit, až vstane. */
-export function karty(ui: Ui, u?: Unit, zpet?: () => void) {
+/** `kym` = koho z vlastních posadit ke stolu jako prvního. */
+export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
   const G = ui.G as unknown as Hra,
-    stul: StulD = stulU(G),
-    vsichni = u ? [zNpc(u)] : spoluhraci(G);
+    stul: StulD = stulU(G);
+  let vsichni = u ? [zNpc(u)] : spoluhraci(G);
   if (!vsichni.length) return;
-  let kdo = new Set(vsichni.slice(0, 3).map(p => p.id)),
+  let kdo = new Set(vsichni.some(p => p.id === kym) ? [kym!] : vsichni.slice(0, 3).map(p => p.id)),
     z: Sazka = { id: 'nic' },
     // která z nabídnutých věcí je vybraná: soupeřova a moje
     vi = -1,
@@ -542,7 +544,14 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void) {
   }
   function vysledek(du: number, L: string[], got: St[], slovo: string | undefined, p: Spoluhrac) {
     hor.querySelectorAll('.ovl,.roh').forEach(x => x.remove());
-    const znovu = !uzHral(P[0]),
+    // partie mohla skončit po půlnoci: soupeř má nové peníze i věci a z domu mohl někdo odejít
+    if (u?.npc) novyDen(u.npc);
+    else {
+      vsichni = spoluhraci(G);
+      kdo = new Set([...kdo].filter(id => vsichni.some(q => q.id === id)));
+      if (!kdo.size && vsichni.length) kdo.add(vsichni[0].id);
+    }
+    const znovu = !!vsichni.length && !uzHral(P[0]),
       w =
         el(`<div class="prd"><div><div class="kvs"><div class="ftk ${du < 0 ? 'nik' : ''}">${por(du ? p.por : 'ja')}</div><div><h2>${du < 0 ? 'Nikdo není durak' : du ? `Durak je ${p.jm}` : 'Durak jsi ty'}</h2><ul>${L.map(x => `<li>${x}</li>`).join('')}</ul>${got.length ? `<div class="gr">${got.map((s, i) => itm(s, 'v' + i)).join('')}</div>` : ''}${slovo ? `<q>${slovo}</q>` : ''}</div></div>
       <div class="bts1"><button class="bt" data-pryc>${ic('exit')}Vstát</button><button class="bt g" data-zno ${znovu ? '' : 'disabled'}>${ic('karty')}${znovu ? 'Ještě jednou' : 'Dnes už má dost'}</button></div></div></div>`);
@@ -554,7 +563,17 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void) {
       vrs.innerHTML = '';
       d = obr = null;
       // sázka, která už nejde dorovnat, se nabídne znovu od začátku
-      if (z.id === 'vec' || (z.id === 'rub' && !castky(P[0].n).includes(z.rub!)) || (z.id === 'slovo' && !maSlovo(P[0], G))) z = { id: 'nic' };
+      if (
+        z.id === 'vec' ||
+        (z.id === 'rub' && !castky(P[0].n).includes(z.rub!)) ||
+        (z.id === 'slovo' &&
+          (kdo.size > 1 ||
+            !maSlovo(
+              vsichni.find(q => kdo.has(q.id))!,
+              G
+            )))
+      )
+        z = { id: 'nic' };
       predem();
     });
     hor.append(w);
@@ -618,8 +637,8 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void) {
     } else if (b.dataset.kouk !== undefined && d && !ceka) {
       koukal = true;
       if (hod(sanceK(), 'karty').ok) {
-        // koukne se tomu, na kom teď záleží
-        vidi = d.ob === 0 ? d.ut : d.ob;
+        // koukne se tomu, na kom teď záleží; kdo už nic nedrží, u toho není na co
+        vidi = [d.ob === 0 ? d.ut : d.ob, ...d.r.keys()].find(i => i > 0 && d!.r[i].length)!;
         audio.sfx('karta', { vol: 0.4 });
       } else {
         rec(d.ob || d.ut, 'kouka');

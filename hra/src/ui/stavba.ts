@@ -85,10 +85,21 @@ interface Krok {
   /** co se při tom uklidilo (stromy, harampádí) */ u: Uklizeno[];
   /** co se má uklidit znovu, když se jde zase vpřed */ z: number[];
   /** v jakém stavu stroje byly: kde stál, který to je a co na něm zůstane */ st: [number, number, string, Partial<Mach>][];
+  /** stroje, které se jen otočily: kde stojí, který to je a kam mířil */ ot: [number, number, string, number][];
 }
-/** Co ke stroji patří, ale do šablony ne: porucha, kdy se spraví, dnešní start rampy, náboj akumulátoru, hnojivo a rozdělaný kus navíc. */
-const stavS = (m: Mach): Partial<Mach> => ({ po: m.po, pd: m.pd, den: m.den, e: m.e, hn: m.hn, hz: m.hz, vb: m.vb, vbp: m.vbp && { ...m.vbp } });
-const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b: [], t: [] }, u: [], z: [], st: [] });
+/** Co ke stroji patří, ale do šablony ne: porucha, kdy se spraví, dnešní start rampy, náboj akumulátoru, hnojivo, rozdělaný kus navíc a mazlíček. */
+const stavS = (m: Mach): Partial<Mach> => ({
+  obl: m.obl,
+  po: m.po,
+  pd: m.pd,
+  den: m.den,
+  e: m.e,
+  hn: m.hn,
+  hz: m.hz,
+  vb: m.vb,
+  vbp: m.vbp && { ...m.vbp }
+});
+const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b: [], t: [] }, u: [], z: [], st: [], ot: [] });
 /** Co z věci na dvoře zbude, když se uklidí. Co patří na stavbu domu, to se nerozebírá. */
 const uklidit = (p: { k: string; sta?: boolean; ul?: any }) => (p.sta ? undefined : zbudeP(p));
 const minuty = (m: number) => (m < 60 ? m + ' min' : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
@@ -313,9 +324,15 @@ export class Stavby {
     this.otocil = true;
     if (this.tool && !NENI_STROJ.has(this.tool) && this.gx != null) this.ghost(this.gx, this.gz!);
   }
+  /** Otočí stroj o čtvrt kola. Ať klávesou, nebo z okna stroje, je to jeden krok, který jde vzít zpátky. */
   otocStroj(m: Mach): boolean {
+    let ok = false;
+    this.jakoKrok(() => (ok = this.naSmer(m, (m.r + 1) % 4)));
+    return ok;
+  }
+  /** Přetočí stroj na místě. Nic jiného se na něm nemění, ani když se to bere zpátky. */
+  private naSmer(m: Mach, r: number): boolean {
     const Y = this.Y,
-      r = (m.r + 1) % 4,
       // co stojí na místě, to se jen přetočí; kdo mění půdorys, ten musí projít stejně jako nová stavba
       ne = Y.cells({ ...m, r }).every(([a, b]) => Y.at.get(key(a, b)) === m)
         ? ''
@@ -324,6 +341,7 @@ export class Stavby {
       this.ui.toast(ne === 'Tady už něco stojí' ? 'Nemá se kam otočit' : `Otočit nejde. ${ne}`, 'x', -1);
       return false;
     }
+    this.krok?.ot.push([m.x, m.z, m.k, m.r]);
     m.r = r;
     this.G.yv.aim.delete(m.id);
     Y.index();
@@ -358,7 +376,7 @@ export class Stavby {
   private konecKroku() {
     const q = this.krok;
     this.krok = null;
-    if (!q || (!q.c.size && !q.u.length)) return;
+    if (!q || (!q.c.size && !q.u.length && !q.ot.length)) return;
     this.zpetL.push(q);
     if (this.zpetL.length > 60) this.zpetL.shift();
     this.vpredL = [];
@@ -403,15 +421,26 @@ export class Stavby {
       if (n) this.ui.toast('Na všechno není materiál', 'x', -1);
     }
     for (const m of q.s.m) {
-      const n = Y.mach(m.x, m.z);
-      if (n && m.hp) n.hp = Math.min(Y.hpMax(n), m.hp);
+      const n = Y.mach(m.x, m.z),
+        ted = o.s.m.find(q => q.x === m.x && q.z === m.z && q.k === m.k);
+      if (n && m.hp) n.hp = Math.min(Y.hpMax(n), ted?.hp || m.hp);
     }
     // krok zpět není oprava ani nový stroj: porucha, dnešní start i náboj v akumulátoru zůstanou, jak byly
     for (const [x, z, k, v] of q.st) {
       const n = Y.mach(x, z);
-      if (n?.k === k) Object.assign(n, v);
+      if (n?.k !== k) continue;
+      // stroj, který celou dobu stál, žil dál: co mezitím spotřeboval, to krok zpět nevrátí
+      const ted = o.st.find(q => q[0] === x && q[1] === z && q[2] === k)?.[3];
+      Object.assign(n, ted || v);
+      // mazlíček je na dvoře jeden a platí ten, kterého si hráč vybral naposled
+      if (!ted && n.obl && Y.y.m.some(q => q !== n && q.obl)) delete n.obl;
     }
     Y.index();
+    for (const [x, z, k, r] of q.ot) {
+      const m = Y.mach(x, z),
+        byl = m?.r;
+      if (m?.k === k && this.naSmer(m, r)) o.ot.push([x, z, k, byl!]);
+    }
     G.solids();
     G.save();
     this.draw();

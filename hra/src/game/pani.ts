@@ -147,7 +147,8 @@ export function konecNoci(c: City, k: string, t: Tah, jak: Konec) {
   // ráno to ví celá čtvrť: kde se ubránili, tam se lidé nebojí přijít
   const x = cisla(c);
   x.strach = clamp(x.strach + { uspel: 9, plat: 3, nic: 0, odrazen: -7, otocen: -7 }[jak], 0, 100);
-  stat('najezdy');
+  // host, posel nebo prázdná ulice nájezd nejsou: počítá se jen noc, kdy o něco šlo
+  if (jak !== 'nic') stat('najezdy');
   if (jak === 'odrazen') stat('odrazeno');
   if (!k) return;
   const P = pamet(k);
@@ -223,7 +224,7 @@ export function drzi(k: string): VzalS[] {
   // co už je zaplacené a jen čeká na hráče, to pán nedrží; a za co už vypršel čas, to se vrací samo
   return L.filter(x => !x.zpet && nocT() < x.do);
 }
-/** Kdo z pánů zrovna něco nebo někoho drží. */
+/** Kdo z pánů zrovna něco nebo někoho drží. Prázdné jméno = cizí parta, i s tou se dá mluvit; undefined = nikdo. */
 export const kdoDrzi = (id?: string) => Object.keys(S.pani || {}).find(k => drzi(k).some(x => !id || x.id === id));
 export function vzalStroj(k: string, m: Mach, cs: string) {
   (pamet(k).ma ||= []).push({ typ: 'stroj', id: String(m.id), cs, do: nocT() + DRZI, m, kde: domov() });
@@ -313,7 +314,9 @@ export function bezHrace(d: Dvorek, k: string, t: Tah, n: number, drzi: boolean)
     vzalStroj(k, X.stroj, STAVBY[X.stroj.k as Stavba]!.cs);
   }
   if (X.clovek) vzalCloveka(k, X.clovek);
-  N.push(`${Q.cs}: ${kolik}.` + (X.rozbil.length ? ` ${Q.jak === 'ohen' ? 'Shořelo' : 'Rozbito'}: ${pohromade(X.rozbil, 4)}.` : ''));
+  // první věta je úvod a okno místo ní dává svůj: škoda proto patří až za ni
+  N.push(`${Q.cs}: ${kolik}.`);
+  if (X.rozbil.length) N.push(`${Q.jak === 'ohen' ? 'Shořelo' : 'Rozbito'}: ${pohromade(X.rozbil, 4)}.`);
   if (X.stroj) N.push(`Odvezli: ${STAVBY[X.stroj.k as Stavba]!.cs}. Dá se získat zpátky`);
   if (X.clovek) N.push(`Odvedli: ${X.clovek.name}. Dá se získat zpátky`);
   if (X.vzal.length) N.push((Q.jak === 'jidlo' ? 'Snědli ' : Q.jak === 'ohen' ? 'Spálili ' : 'Odnesli ') + X.vzal.join(', ') + '.');

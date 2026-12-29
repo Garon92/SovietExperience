@@ -7,7 +7,7 @@ import { coSTmou, ohrozene, slovoT, zhaslo } from '../game/tma';
 import { cetaLidi, chybiNa, jizdniRad, naTrat } from '../game/koleje';
 import { domov, domovMesto } from '../game/svet';
 import { mn } from '../core/rod';
-import { svezou } from '../game/ukoly';
+import { kdeCeka, svezou } from '../game/ukoly';
 import type { Ui } from './ui';
 import type { WorldMap } from '../map/worldmap';
 import { createWorldMap, project } from '../map/worldmap';
@@ -196,8 +196,11 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
     }
     return cenL;
   };
-  /** Zakázky a svěření lidé: kam se má dojet. */
-  const cile = () => new Set<string>([...O.mojeZak().map(q => q.kam), ...(S.vezu || []).map(q => q.kam)].filter(m => m !== tu));
+  /** Zakázky a svěření lidé: kam se má dojet. Pro koho se musí teprve zajet, u toho svítí místo, kde čeká. */
+  const cile = () =>
+    new Set<string>(
+      [...O.mojeZak().map(q => q.kam), ...(S.vezu || []).map(q => (['', kMestu(tu)].includes(kdeCeka(q)) ? q.kam : kdeCeka(q)))].filter(m => m !== tu)
+    );
   const vr = vrstvy(mala, cile);
   vr.cenovky = cenovky;
   vr.podM = m => wm.polomer(m) + 12;
@@ -812,15 +815,23 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           ...(dop.hlad ? [['hlad tě stojí', dop.hlad + ' zdraví'] as [string, string]] : [])
         ])}>${ic('food')}<span>jídlo</span><b>${c.mam}/${c.jidlo}</b></div>
         ${
-          sv.jede.length + sv.ceka.length
-            ? `<div class="${sv.ceka.length ? 'z' : ''}" ${T(
+          sv.jede.length + sv.ceka.length + sv.jinde.length
+            ? `<div class="${sv.ceka.length + sv.jinde.length ? 'z' : ''}" ${T(
                 'Slíbený odvoz',
-                sv.ceka.length ? 'Všichni se nevejdou. Kdo zbude, počká na větší auto.' : 'Koho slíbíš dovézt, ten jede s tebou. Jídlo má svoje.',
+                sv.jinde.length
+                  ? 'Kdo čeká jinde, pro toho napřed zajeď.'
+                  : sv.ceka.length
+                    ? 'Všichni se nevejdou. Kdo zbude, počká na větší auto.'
+                    : 'Koho slíbíš dovézt, ten jede s tebou. Jídlo má svoje.',
                 [
                   ...sv.jede.map(q => [S.lide[q]?.name || '', 'jede'] as [string, string]),
-                  ...sv.ceka.map(q => [S.lide[q]?.name || '', 'počká', -1] as [string, string, number])
+                  ...sv.ceka.map(q => [S.lide[q]?.name || '', 'počká', -1] as [string, string, number]),
+                  ...sv.jinde.map(
+                    q =>
+                      [S.lide[q]?.name || '', 'čeká: ' + (misto(kdeCeka(S.vezu!.find(v => v.id === q)!))?.cs || '?'), -1] as [string, string, number]
+                  )
                 ]
-              )}>${ic('people')}<span>slíbený odvoz</span><b>${sv.jede.length}${sv.ceka.length ? '/' + (sv.jede.length + sv.ceka.length) : ''}</b></div>`
+              )}>${ic('people')}<span>slíbený odvoz</span><b>${sv.jede.length}${sv.ceka.length + sv.jinde.length ? '/' + (sv.jede.length + sv.ceka.length + sv.jinde.length) : ''}</b></div>`
             : ''
         }
         ${
@@ -917,7 +928,9 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           ? `<button class="bt" data-kol ${chybiNa(...c.chybi!).length ? 'disabled' : ''} ${T('Poslat četu', 'Spraví první úsek, než tam dojedeš. Materiál si vezme odtud.', [['hotovo za', dni(ceta.dni)]])}>${ic('kolej')}Poslat četu</button>`
           : c.auto && !naVlaku() && !D.jeSpoj(c.auto) && !jeMale(id) && !jeMale(zde) && !c.ne
             ? `<button class="bt" data-tr ${T('Stálá trasa', 'Auto bude jezdit samo tam a zpátky a obchodovat.')}>${ic('karavana')}Trasa</button>`
-            : ''
+            : !c.auto && !naVlaku() && !jeMale(id) && !jeMale(zde)
+              ? `<button class="bt" disabled ${T('Stálá trasa', 'Auto by jezdilo samo tam a zpátky a vozilo zboží, třeba rovnou do skladu ke strojům.', undefined, S.auta?.some(a => a.kde === S.city && a.st > 0) ? 'Nahoře vyber auto.' : 'Napřed sežeň auto: prodávají je na autoplacu, nebo sprav vrak.')}>${ic('karavana')}Trasa</button>`
+              : ''
       }</div></div>`
     );
     card.addEventListener('click', ev => {

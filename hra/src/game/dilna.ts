@@ -2,7 +2,7 @@
 import { kdeCs, tady } from './stanice';
 import { jeSnih } from './hrnec';
 import type { Hra } from './base';
-import { S, St, cityS, it, add, mk, take, has, spend, um, mod, stat, clamp, volne, kusy, dnes, pouzij } from '../core/state';
+import { S, St, cityS, it, add, mk, take, has, spend, svoje, um, mod, stat, clamp, volne, kusy, dnes, pouzij } from '../core/state';
 import { ITEMS } from '../data/items';
 import { MISTA, Misto, PLANY, Recept, RECEPTY, RECM, ROZ, VENKU_BERE, zbude } from '../data/kraft';
 import { dilyVeci, druhVeci, hodiSe, MISTDALSICH, opravaZa, puvodni, slozeny, UPR, vadi } from '../data/dilna';
@@ -308,10 +308,19 @@ function prebytek(s: St) {
   s.z = d.mag;
   add(S.inv, { i: d.ammo, n });
 }
+/** Kus výbavy, po kterém se při placení sáhne: ten nejhorší, co je po ruce. */
+const nejhorsi = (G: Hra, i: string): St | undefined =>
+  (G.isHome() ? [S.store, S.inv] : [S.inv])
+    .flatMap(L => L.filter(s => s.i === i && !svoje(s)))
+    .sort((a, b) => (a.q || 0) - (b.q || 0) || (b.o || 0) - (a.o || 0))[0];
 export function uprav(G: Hra, s: St, id: string): boolean {
   if (G.poSmrti() || braniUprave(G, s, id)) return false;
+  // baterka, nůž nebo dalekohled jdou na úpravu jako určitý kus, a až se sundá, vrátí se zase ten
+  const kus = UPR[id].need.filter(([i]) => ITEMS[i].slot).map(([i]) => nejhorsi(G, i))[0],
+    vzor = kus && { ...kus, n: 1 };
   zaplatSur(G, UPR[id].need);
   s.up = [...(s.up || []), id];
+  if (vzor) (s.dil ||= {})[id] = vzor;
   prebytek(s);
   G.pass(35);
   cvic('mec', 70, 'up:' + id);
@@ -326,7 +335,14 @@ export function sundej(G: Hra, s: St, id: string) {
   s.up = (s.up || []).filter(x => x !== id);
   if (!s.up.length) delete s.up;
   prebytek(s);
-  for (const [i, n] of UPR[id].need) if (Math.floor(n / 2) || ITEMS[i].cat === 'nastroj') uloz(G, mk(i, Math.max(1, Math.floor(n / 2))));
+  const kus = s.dil?.[id];
+  for (const [i, n] of UPR[id].need)
+    if (kus?.i === i) uloz(G, { ...kus });
+    // z dřívější hry se neví, který to byl: vrátí se obyčejný
+    else if (ITEMS[i].slot && ITEMS[i].cat === 'nastroj') uloz(G, { i, n: 1 });
+    else if (Math.floor(n / 2) || ITEMS[i].cat === 'nastroj') uloz(G, mk(i, Math.max(1, Math.floor(n / 2))));
+  if (kus) delete s.dil![id];
+  if (s.dil && !Object.keys(s.dil).length) delete s.dil;
   audio.sfx('clank');
   G.pass(10);
   G.dress();
@@ -363,7 +379,6 @@ export function zbytky(s: St): [string, number][] {
     u = um('mecBourat') ? 0.75 : 0.5;
   if (ROZ[s.i] || RECM[s.i]) for (const [i, n] of zbude(s.i, u)) L[i] = n;
   else if (d.slot) puvodni(d).forEach((m, j) => ITEMS[m] && dily(s)[j] === m && (L[m] = (L[m] || 0) + 1));
-  for (const id of s.up || []) for (const [i, n] of UPR[id].need) L[i] = (L[i] || 0) + Math.floor(n * u);
   if (s.mt) {
     const P = puvodni(d),
       O = obsah(s.i),
@@ -373,6 +388,9 @@ export function zbytky(s: St): [string, number][] {
       for (const m of new Set(P.filter((m, j) => s.mt![j] !== m))) if (L[m]) L[m] = Math.min(L[m], Math.floor(Math.max(0, (O[m] || 0) - V[m]) * u));
     dilyVeci(d).forEach((x, j) => s.mt![j] !== P[j] && (L[s.mt![j]] = (L[s.mt![j]] || 0) + Math.floor(x.n * u)));
   }
+  // úpravy se přidaly navíc: kolik z nich zbude, na výměnách původních dílů nezáleží
+  for (const id of s.up || []) for (const [i, n] of UPR[id].need) if (s.dil?.[id]?.i !== i) L[i] = (L[i] || 0) + Math.floor(n * u);
+  for (const k of Object.values(s.dil || {})) L[k.i] = (L[k.i] || 0) + 1;
   const V = Object.entries(L).filter(x => x[1] > 0 && ITEMS[x[0]]) as [string, number][];
   return V;
 }
@@ -404,7 +422,12 @@ export function rozeber(G: Hra, s: St): [string, number][] | null {
     if (!k) return null;
     delete S.eq[k];
   }
-  for (const [i, n] of Z) uloz(G, mk(i, n));
+  const D = Object.values(s.dil || {});
+  for (const [i, n] of Z) {
+    const K = D.filter(k => k.i === i);
+    for (const k of K) uloz(G, { ...k });
+    if (n > K.length) uloz(G, mk(i, n - K.length));
+  }
   if (s.z! > 0 && it(s).ammo) add(S.inv, { i: it(s).ammo!, n: s.z });
   S.stats['roz:' + s.i] = (S.stats['roz:' + s.i] || 0) + 1;
   G.pass(15);

@@ -599,6 +599,8 @@ export const UPRAVY: Uprava[] = [
   }
 ];
 export const UPR: Record<string, Uprava> = Object.fromEntries(UPRAVY.map(u => [u.id, u]));
+/** V jakém pořadí se úpravy počítají. Zkrácená hlaveň ubírá z dostřelu samotné zbraně, puškohled a delší hlaveň se přičtou až k tomu. */
+const poradiU = (id: string) => (id === 'zkratit' ? -1 : UPRAVY.findIndex(u => u.id === id));
 /** Dvě úpravy na stejném místě: na konci hlavně a na podrážce je místo jen pro jednu. */
 const VADI: [string, string][] = [
   ['tlumic', 'bajonet'],
@@ -655,7 +657,8 @@ export function slozeny(d: Item, s: { mt?: string[]; up?: string[]; jm?: string 
     o.mz = Math.max(0, Math.min(10, 5 + (V.z || 0)));
     o.jam = Math.max(-12, V.j || 0);
   }
-  for (const u of s.up || []) UPR[u]?.f(o);
+  // na pořadí montáže nezáleží: co ubírá podílem, to platí pro samotnou zbraň, a teprve pak se přičítá
+  for (const u of [...(s.up || [])].sort((a, b) => poradiU(a) - poradiU(b))) UPR[u]?.f(o);
   j?.g?.(o);
   o.kg = r1(o.kg);
   if (s.up?.length) o.val = Math.round(o.val * (1 + 0.18 * s.up.length));

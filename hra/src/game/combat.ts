@@ -119,6 +119,7 @@ function lup(G: Game, u: Unit): St | undefined {
     const z = (r.stolen.get(l.i) || 0) - l.n;
     z > 0 ? r.stolen.set(l.i, z) : r.stolen.delete(l.i);
   }
+  if (G.c.korba?.L) G.c.korba.L = G.c.korba.L.filter(s => s !== l);
   u.raid!.loot = undefined;
   return l;
 }

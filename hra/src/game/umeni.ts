@@ -3,19 +3,28 @@ import { domuLide } from './obyvatele';
 import type { Hra } from './base';
 import { S, City, um, dayN, clamp, stat } from '../core/state';
 import { R } from '../core/rng';
-/** Ráno: domácí chemik má po ruce drobnost navíc, zajatci si odpracují svobodu. `navrat` = dny na cestě už se tělu připsaly. */
-export function denUmeni(G: Hra, N: string[], get: (i: string, n?: number) => void, navrat = false) {
-  const c = G.c,
-    d = dayN();
+type Dej = (i: string, n?: number) => void;
+/** Ráno: domácí chemik má po ruce drobnost navíc, ať je kdekoliv, a dvůr, u kterého hráč stojí, má za sebou další den. */
+export function denUmeni(G: Hra, N: string[], get: Dej) {
+  const d = dayN();
   if (um('cheKoure') && d % 3 === 0) get('kourovka');
   if (um('cheSvetlo') && d % 3 === 1) get('svetlice');
+  if (um('cheZareni') && S.rad > 0) S.rad = clamp(S.rad - 25, 0, 100);
+  vynosUmeni(G.c, get, d);
+  propustZaj(G.c, N);
+}
+/** Co za jeden den přibude na dvoře: ošetřovna uvaří lék a zajatci si odpracují kus svobody. Patří to k místu, ne k hráči. */
+export function vynosUmeni(c: City, get: Dej, d: number) {
   if (um('chePen') && d % 5 === 0 && c.stations.lekar) get('penicilin');
-  if (!navrat && um('cheZareni') && S.rad > 0) S.rad = clamp(S.rad - 25, 0, 100);
-  const Z = (c.zaj || []).filter(x => x >= d);
-  if (Z.length) {
-    get('srot', Z.length * 3);
-    get('prkna', Z.length * 2);
+  const n = (c.zaj || []).filter(x => x >= d).length;
+  if (n) {
+    get('srot', n * 3);
+    get('prkna', n * 2);
   }
+}
+/** Komu lhůta vypršela, může jít. Každý jednou. */
+export function propustZaj(c: City, N: string[]) {
+  const Z = (c.zaj || []).filter(x => x >= dayN());
   if (c.zaj && Z.length < c.zaj.length) {
     const n = c.zaj.length - Z.length;
     // kdo si to odpracoval, může jít; občas zůstane

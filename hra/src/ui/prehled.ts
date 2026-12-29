@@ -1,5 +1,8 @@
 // Přehled dvora: kolik se čeho vyrobí a spotřebuje za minutu, co brzdí, proud a kouř, plánovač, norma a ostatní dvory.
 import { kdeKraj } from '../game/krajove';
+import { vazne, zatimNe } from '../game/odjinud';
+import { koho, ZB } from '../data/zbozi';
+import { odjinudOkno } from './odjinud';
 import { MIN_DEN, dvurZije, tokDne } from '../game/dvory';
 import { mn } from '../core/rod';
 import type { Ui } from './ui';
@@ -24,7 +27,7 @@ import type { Mach } from '../core/state';
 export const PRECSS = `
 .prh{width:min(1240px,calc(100vw - 50px));height:min(700px,calc(100vh - 84px));display:flex;flex-direction:column;gap:10px}.prh>.te,.prh>.pl2{flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}.prh>.te>*,.prh>.pl2>*{min-height:0;max-height:100%;overflow:auto;scrollbar-width:thin}.prh .hl{display:flex;gap:6px;align-items:center;margin-right:50px}.prh .hl h2{margin-right:14px}.prh .hl .tb{min-height:34px}.prh .hl u{flex:1}
 .prh .te{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:12px;align-items:start}.prh .tm{border-radius:4px;background:radial-gradient(circle at 30% 10%,var(--p4),var(--p2) 85%);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);padding:12px 14px}
-.prh .sez{overflow:auto;padding:0}.prh .ra{display:grid;grid-template-columns:40px minmax(0,1.4fr) .8fr .9fr .8fr 100px 72px 72px;align-items:center;gap:4px 14px;padding:3px 12px;border-bottom:1px solid #ffffff10;font:16px 'PT Sans Narrow';cursor:pointer;min-height:42px}.prh .ra:hover{background:#ffffff0c}.prh .ra.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.prh .ra.hd{position:sticky;top:0;z-index:2;background:var(--p3);cursor:default;min-height:32px;font:14px 'PT Mono';color:var(--t2)}.prh .ra .im{width:38px;height:38px}.prh .ra b{font:16px 'Russo One';font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prh .ra b small{display:block;font:14px 'PT Sans Narrow';color:var(--t2);overflow:hidden;text-overflow:ellipsis}.prh .ra b small.no{color:var(--zle)}.prh .ptc{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#6b6450}.prh .ptc.ok{background:var(--dobre)}.prh .ptc.po{background:#e9ab33}.prh .ptc.no{background:#e8502f}.prh .ra .cn{font:16px 'PT Mono';text-align:right;white-space:nowrap}.prh .ra .cn.dim{color:var(--t3)}.prh .ra .cn.no{color:var(--zle)}.prh .ra .cn.ok{color:var(--dobre)}.prh .ra svg.spk{width:104px;height:26px;display:block}
+.prh .odkaz{background:none;color:var(--zar2);text-align:left;padding:0;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.prh .sez{overflow:auto;padding:0}.prh .ra{display:grid;grid-template-columns:40px minmax(0,1.4fr) .8fr .9fr .8fr 100px 72px 72px;align-items:center;gap:4px 14px;padding:3px 12px;border-bottom:1px solid #ffffff10;font:16px 'PT Sans Narrow';cursor:pointer;min-height:42px}.prh .ra:hover{background:#ffffff0c}.prh .ra.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.prh .ra.hd{position:sticky;top:0;z-index:2;background:var(--p3);cursor:default;min-height:32px;font:14px 'PT Mono';color:var(--t2)}.prh .ra .im{width:38px;height:38px}.prh .ra b{font:16px 'Russo One';font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prh .ra b small{display:block;font:14px 'PT Sans Narrow';color:var(--t2);overflow:hidden;text-overflow:ellipsis}.prh .ra b small.no{color:var(--zle)}.prh .ptc{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#6b6450}.prh .ptc.ok{background:var(--dobre)}.prh .ptc.po{background:#e9ab33}.prh .ptc.no{background:#e8502f}.prh .ra .cn{font:16px 'PT Mono';text-align:right;white-space:nowrap}.prh .ra .cn.dim{color:var(--t3)}.prh .ra .cn.no{color:var(--zle)}.prh .ra .cn.ok{color:var(--dobre)}.prh .ra svg.spk{width:104px;height:26px;display:block}
 .prh .st{height:30px;min-width:66px;border-radius:3px;background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);font:14px 'PT Mono';cursor:pointer}.prh .st:hover{filter:brightness(1.25)}.prh .st.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}
 .prh .pn{display:flex;flex-direction:column;gap:12px}.prh h4{font:15px 'Russo One';font-weight:400;color:var(--t2);margin:0 0 6px;display:flex;align-items:center;gap:7px}.prh h4 svg{font-size:19px}.prh h4 .im{width:32px;height:32px;margin:-6px 0;flex:none}.prh .ra svg.spk{width:104px;height:32px}.prh .dol span{display:inline-flex;align-items:center;gap:6px}.prh h4 em{margin-left:auto;font:15px 'PT Mono';font-style:normal;color:var(--t1)}
 .prh .gr{position:relative}.prh .gr svg{display:block;width:100%;height:118px;overflow:visible}.prh .gr .lb{position:absolute;right:0;font:13px 'PT Sans Narrow';font-weight:700;color:var(--t1);display:flex;align-items:center;gap:5px;transform:translateY(-50%);background:#1d1b14d0;padding:0 3px;border-radius:2px;pointer-events:none}.prh .gr .lb i{width:10px;height:3px;border-radius:2px}.prh .gr .tt{position:absolute;top:-4px;transform:translate(-50%,-100%);background:var(--p1);color:var(--t1);padding:4px 8px;border-radius:3px;font:14px 'PT Mono';white-space:nowrap;pointer-events:none;display:none;z-index:4}
@@ -158,6 +161,13 @@ export function prehledOkno(ui: Ui, t = '') {
       BR
     )}<div class="tm" ${T('Kouř', 'Pece, kotle a rafinerie jsou vidět na kilometry. Filtry kouř půlí, modul úspory taky ubere.')}><h4>${ic('komin')}Kouř<em>${Math.round(kour)}</em></h4><div class="mono sm" style="margin:0">${kour < KOUR_NAJEZD * 0.5 ? 'Nikdo si tě nevšimne.' : `Přitáhne ${kour >= KOUR_NAJEZD * 1.5 ? 'asi ' + Math.round(kour / KOUR_NAJEZD) + ' nájezdníky' : 'jednoho nájezdníka'} navíc.`}</div></div></div></div>`;
   };
+  /** Co dvůr sám neudělá: krajová věc jen ve svém kraji, dovozové zboží s radou, odkud ho brát, ostatní se dá nasbírat. */
+  const odj = (i: string) => {
+    const z = it(i).jen ? undefined : vazne(i);
+    return z
+      ? `<button class="odkaz" data-odj="${z.id}" ${T('Odkud to brát', (zatimNe(z.i) ? 'Tady to zatím neumíš.' : 'Tady to nikdo nedělá.') + ' Ukáže, kde toho mají dost a jak to nechat vozit.')}>odkud brát ${koho(z)}?</button>`
+      : `<span>${it(i).jen ? kdeKraj(i) : 'dovézt, nebo nasbírat'}</span>`;
+  };
   const planovac = () => {
     const y = Y(),
       rad = (i: string) =>
@@ -187,7 +197,7 @@ export function prehledOkno(ui: Ui, t = '') {
                   ['stojí', String(q.mam)]
                 ]
               )}>${q.mam} z ${nn}</em>`
-            : `<span></span><span>${it(q.i).jen ? kdeKraj(q.i) : 'dovézt, nebo nasbírat'}</span><em>${skl(q.i) * vKrabici(q.i)} doma</em>`
+            : `<span></span>${odj(q.i)}<em>${skl(q.i) * vKrabici(q.i)} doma</em>`
         }</div>`;
       }
     ).join(
@@ -367,6 +377,11 @@ export function prehledOkno(ui: Ui, t = '') {
   e.addEventListener('click', ev => {
     const b = ev.target as HTMLElement,
       q = (a: string) => (b.closest(`[data-${a}]`) as HTMLElement)?.dataset[a];
+    if (q('odj')) {
+      const kde = tab;
+      odjinudOkno(ui, ZB[q('odj')!]);
+      return ui.zpatky('Přehled dvora', () => prehledOkno(ui, kde));
+    }
     if (q('t')) tab = q('t')!;
     else if (q('o')) okno = +q('o')!;
     else if (q('l')) {

@@ -1,5 +1,6 @@
 // Stěhování domova. Co se vejde do vagonů nebo na náklaďáky, jede s hráčem; zbytek zůstane v osadě, kterou převezme správce.
 // Nic se cestou neztratí: co je zrovna naložené, leží v S.steh, a kdyby se hra uprostřed zavřela, vyloží se to při dalším spuštění.
+import { dorovnejMapu } from './dalsikraj';
 import { dorovnejPalandy } from './zarid';
 import type { Hra } from './base';
 import type { City, Sablona, St } from '../core/state';
@@ -12,7 +13,7 @@ import { NABIDKA } from '../data/cesta';
 import type { Sit } from '../data/situace';
 import { STATIONS } from '../data/rules';
 import { STAVBY, Stavba } from '../data/vyroba';
-import { AUT, poKoleji } from '../data/auta';
+import { AUT, NEJEDE, poKoleji } from '../data/auta';
 import { misto, kMestu, jeMale, hlasMista } from '../data/mista';
 import { VYSTAVISTE } from '../data/moskva';
 import { STROJE, StrojKind } from '../world/stroje';
@@ -21,7 +22,7 @@ import { naKolejich } from '../world/trat-mesta';
 import type { Estate } from '../world/estate';
 import type { P2 } from '../world/level';
 import { Auto, objem, kapacita, naplneno } from './obchod';
-import { naLane, NEJEDE, planCesty } from './doprava';
+import { naLane, planCesty } from './doprava';
 import { poKolejich, naTrati } from './koleje';
 import { umiStavet } from './yard';
 import { cenaStroje } from './vliv';
@@ -525,6 +526,8 @@ export function vyloz(G: Hra): { lidi: number; stroju: number; rozebrano: number
   prelejNadrz(n, H.benz);
   if (H.komora?.length) n.komora = [...H.komora, ...(n.komora || [])];
   dorovnejPalandy(G, n.stations.palanda ? pal : 0);
+  // mapa přijela až teď s výbavou: svítí na ní i nový domov
+  dorovnejMapu(n);
   G.rebuild();
   prepocti(G);
   n.vag = Math.max(0, Math.ceil((n.lidi - mista({ ...n, vag: 0 })) / V_MARINGOTCE)) || undefined;

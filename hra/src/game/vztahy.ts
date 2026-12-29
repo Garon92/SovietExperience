@@ -3,7 +3,8 @@
 import { maVec } from './mojeulice';
 import type { Hra } from './base';
 import type { Unit } from './units';
-import { S, cityS, clamp, dayN, hour, storm, stat, type City, type Crew } from '../core/state';
+import { S, cityS, clamp, dayN, hour, obdobi, storm, stat, type City, type Crew } from '../core/state';
+import { sezona } from '../world/sezona';
 import { hash, R } from '../core/rng';
 import { mn } from '../core/rod';
 import { SCENY, STAV_V, VYKRIK, type Scena, type StavV, type Zmena } from '../data/vztahy';
@@ -202,6 +203,7 @@ export function vyberScenu(G: Hra, jen?: Scena['kdy']): { s: Scena; a: Crew; b: 
   const doma = G.c.id === domov(),
     H = doma ? G.c.crew.filter(q => !q.vyp && !lezi(q)) : [],
     P = S.parta.filter(q => !q.vyp && !lezi(q)),
+    snih = sezona(G.c.kraj || 'sever', obdobi()).snih > 0.2,
     D: { s: Scena; a: Crew; b: Crew; w: number }[] = [],
     zkus = (a: Crew, b: Crew, kde: 'doma' | 'parta', dal = false) => {
       const st = stavV(a, b),
@@ -213,6 +215,7 @@ export function vyberScenu(G: Hra, jen?: Scena['kdy']): { s: Scena; a: Crew; b: 
         if (s.do != null && q.v > s.do) continue;
         if (s.laska && !mohliBy(a, b)) continue;
         if (s.smir && !smir(a, b) && !smir(b, a)) continue;
+        if (s.snih && !snih) continue;
         // co se stalo jednou, to se hned tak nestane jiným
         const g0 = S.vztB?.[s.id];
         // svatba má slíbený den a na cizí se nečeká

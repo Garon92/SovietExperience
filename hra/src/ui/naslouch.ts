@@ -17,7 +17,7 @@ import { misto } from '../data/mista';
 import { MOSKVA_X, NA_STUPNICI, STANICE, khz } from '../data/radio';
 import { DRUHYH } from '../data/hlasy';
 import { SLOVA } from '../game/sila';
-import { cilH, dnyH, hl, kruh, potkani, rad, sigH, slova, slovoH, slys, slysMoskvu, souperZa, vecerHlasu, vel, oMoskve } from '../game/hlasy';
+import { cilH, dnyH, hl, jeTu, kruh, potkani, rad, sigH, slova, slovoH, slys, slysMoskvu, souperZa, vecerHlasu, vel, oMoskve } from '../game/hlasy';
 import { kmM } from '../game/doprava';
 import { cz } from '../game/obchod';
 import { mamQ } from '../game/rezie';
@@ -206,16 +206,23 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
       const s = slovoH(h),
         k = kruh(h),
         m = cilH(h),
-        tady = m === S.city,
+        tady = jeTu(h),
         rz = souperZa(h),
         D = DRUHYH[w.d],
         km = kmM(S.city, m),
         pot = w.trasa && !tady ? potkani(w) : null,
         ch = tady ? [] : chteji(h),
-        kud = tady ? null : kudyTam(pot ? pot.m : h.m),
+        sem = pot?.m === S.city,
+        kud = tady || sem ? null : kudyTam(pot ? pot.m : h.m),
+        // malé volání má lhůtu: kdo přijede po ní, nikoho už nenajde
+        pozde = !!w.maly && !tady && Math.floor(S.t / 1440 + dnyH(h)) + 1 > h.do,
         cas = tady
           ? 'jsi tady'
-          : `<i class="ncim ${kud!.malo ? 'z' : ''}" ${T('Nejrychleji', cimTam(kud!)[1][0].toUpperCase() + cimTam(kud!)[1].slice(1) + (kud!.malo ? '. Chybí palivo.' : '.'))}>${ic(cimTam(kud!)[0])}</i>${jak(dnyH(h))} · ${k ? 'asi ' + cz(Math.round(km / 50) * 50) : cz(km)} km`;
+          : sem
+            ? pot!.pozde
+              ? 'sem už nedojede'
+              : 'dojede sem za ' + jak(pot!.den)
+            : `<i class="ncim ${kud!.malo ? 'z' : ''}" ${T('Nejrychleji', cimTam(kud!)[1][0].toUpperCase() + cimTam(kud!)[1].slice(1) + (kud!.malo ? '. Chybí palivo.' : '.'))}>${ic(cimTam(kud!)[0])}</i>${jak(dnyH(h))} · ${k ? 'asi ' + cz(Math.round(km / 50) * 50) : cz(km)} km`;
       return `<div class="nkc ${w.maly ? (w.maly.moc ? 'moc' : '') : 'velky'} ${na ? 'on' : ''}" data-h="${h.id}">${w.maly ? '' : `<u class="nvm">${ic(w.ic)}</u>`}<div class="nhl"><i class="nik" ${T(
         D.cs[0].toUpperCase() + D.cs.slice(1),
         D.t
@@ -226,7 +233,7 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
         rz == null
           ? ''
           : `<span class="${rz < dnyH(h) + 0.6 ? 'z' : 'nj'}" ${T(w.rival || 'Někdo jiný', rz < dnyH(h) + 0.6 ? 'Budou tam dřív. Kdo přijde první, bere všechno.' : 'Když vyrazíš, budeš tam první.')}>${ic('stopy2')}${rz <= 0 ? 'už tam jsou' : 'jdou tam taky · ' + jak(rz)}</span>`
-      }${h.ver === 0 && !na ? `<span class="nj" ${T('Nevěříš mu', 'Přijdeš se zbraní v ruce.')}>${ic('gun')}</span>` : ''}${h.vi ? `<span class="nci" ${T('Číslo', 'Bude se hodit u dveří. Co chybí, uslyšíš blíž nebo v noci.')}>${h.vi}</span>` : ''}</div></div>${
+      }${pozde ? `<span class="z" ${T('Nestihneš to', 'Než dojedeš, přestane volat a nikdo tam nebude. Chce to rychlejší vůz.')}>${ic('clock')}nestihneš</span>` : ''}${h.ver === 0 && !na ? `<span class="nj" ${T('Nevěříš mu', 'Přijdeš se zbraní v ruce.')}>${ic('gun')}</span>` : ''}${h.vi ? `<span class="nci" ${T('Číslo', 'Bude se hodit u dveří. Co chybí, uslyšíš blíž nebo v noci.')}>${h.vi}</span>` : ''}</div></div>${
         na
           ? `<div class="ndl"><p>${k && w.d !== 'pisnicka' ? 'Odkud přesně, to půjde poznat blíž, nebo v noci.' : w.t}</p>${
               pot

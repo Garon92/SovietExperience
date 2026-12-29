@@ -40,6 +40,7 @@ import { tma } from './nebe';
 import { zapis } from './denik';
 import { ZAVR } from './sila';
 import { mrazMotoru, mytoV } from './vliv';
+import { zimaNavic } from './vanice';
 const tady = () => cityS()?.kraj || misto(S.city)?.kraj || 'stred';
 /** Hráč je v kraji, kde se narodil. */
 export const rodak = (k = tady()) => S.rod === k;
@@ -60,7 +61,8 @@ export function teploK(G: Hra | any): number {
   return t;
 }
 /** Jak dlouho hráč vydrží venku a co mu dojde první. Počítá totéž co ukazatel tepla, jen pro místo pod širým nebem. */
-export const venkuVydrzi = (): [number, string] => lasts(teploK({ floor: 1 }) + (S.a.vyd >= 6 ? storm() * 9 : 0), zizenK(false));
+export const venkuVydrzi = (): [number, string] =>
+  lasts(teploK({ floor: 1 }) - zimaNavic({ floor: null, me: null }) + (S.a.vyd >= 6 ? storm() * 9 : 0), zizenK(false));
 export const uTeplovodu = (G: any) =>
   !G.floor &&
   G.city?.props.some(

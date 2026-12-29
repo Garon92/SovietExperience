@@ -6,7 +6,8 @@ import { STOLY, type StulD } from '../data/karty';
 import { TJ } from '../data/lide';
 import type { Hra } from './base';
 import type { Styl } from './durak';
-import { maRys, nalada, pamatuj, sklon, tajRec, veta } from './lide';
+import { splnDruhovi } from './druh';
+import { maRys, nalada, pamatuj, sklon, tajRec, uloz, veta } from './lide';
 import { lezi } from './parta';
 import type { Npc } from './people';
 import { diky, splnSpolecnost } from './rozhovor';
@@ -92,7 +93,9 @@ export const mojeVeci = (s: St): St[] => {
     .slice(0, 3);
 };
 /** Ví ještě něco, co by mohl prohrát? Soused zná adresu, jen když ve městě ještě nějaká zbývá. */
-export const maSlovo = (p: Spoluhrac, G: Hra) => (!!p.c.taj && !p.c.tajz) || (!!p.n && !p.n.hot.tip && G.maTip());
+export const maSlovo = (p: Spoluhrac, G: Hra) => (!!tajZ(p).taj && !tajZ(p).tajz) || (!!p.n && !p.n.hot.tip && G.maTip());
+/** Tajemství podle karty člověka: pomocník si doma nese jen opis z chvíle, kdy se přidal, a co se mezitím vyřešilo, to už neplatí. */
+const tajZ = (p: Spoluhrac): { taj?: string; tajz?: number } => S.lide[p.c.id!] || p.c;
 /** Cena toho, co ví, kdyby hráč prohrál. */
 export const SLOVO = 15;
 export const uzHral = (p: Spoluhrac) => (p.n ? (p.n.hot.durak || 0) > 2 : false);
@@ -168,10 +171,11 @@ export function dohraj(G: Hra, P: Spoluhrac[], z: Sazka, durak: number, vzdal = 
   } else if (z.id === 'slovo') {
     if (vyhra) {
       S.rub += SLOVO;
-      if (p.c.taj && !p.c.tajz) {
-        p.c.tajz = 1;
-        rec = tajRec(p.c as Clovek);
-        L.push(veta(TJ[p.c.taj]?.cs || '', p.f));
+      const t = tajZ(p);
+      if (t.taj && !t.tajz) {
+        t.tajz = p.c.tajz = 1;
+        rec = tajRec(t as Clovek);
+        L.push(veta(TJ[t.taj]?.cs || '', p.f));
       } else if (p.n) {
         p.n.hot.tip = (p.n.hot.tip || 0) + 1;
         rec = G.tip(p.n) || undefined;
@@ -186,14 +190,18 @@ export function dohraj(G: Hra, P: Spoluhrac[], z: Sazka, durak: number, vzdal = 
       L.push('Myješ nádobí. Parta se baví.');
     } else L.push(`Nádobí myje ${P[durak - 1].jm}.`);
   }
-  // kdo spolu sedí u karet, ten se sblíží; doma se to počítá dvakrát za den
+  // kdo spolu sedí u karet, ten se sblíží; doma se to počítá dvakrát za den. Kdo o půlnoci odešel, tomu už je to jedno
+  const jsou = new Set(spoluhraci(G).map(q => q.id));
   for (const q of P) {
     const c = q.c;
+    if (!q.n && !jsou.has(q.id)) continue;
     if (q.n) {
       q.n.hot.durak = (q.n.hot.durak || 0) + 1;
       q.n.mood += 1;
       const k = c as Clovek;
       if (!vzdal) pamatuj(k, 'zahral', false);
+      // kdo hráče obral, ten si to pamatuje a peníze mu zůstanou, i když se potkali poprvé
+      else if (z.id !== 'nic') uloz(k);
       k.vz = clamp(k.vz + (vzdal ? 1 : (z.id === 'nic' ? 10 : vyhra ? 3 : 7) + (nalada(k) === 'smutek' ? 8 : 0)), -100, 100);
       // komu chyběla společnost, ten ji teď měl
       if (!vzdal && k.prani === 'spolecnost') {
@@ -205,9 +213,11 @@ export function dohraj(G: Hra, P: Spoluhrac[], z: Sazka, durak: number, vzdal = 
       m.mood = Math.min(3, m.mood + (durak > 0 && P[durak - 1] === q ? 0.2 : 0.5) + (maRys(m, 'hrac') ? 0.3 : 0));
       m.ver = clamp((m.ver ?? 50) + 1.5, 0, 100);
     }
+    // komu z vlastních chyběla společnost, ten ji teď měl taky
+    if (!q.n && !vzdal && S.lide[q.id]?.prani === 'spolecnost' && !splnDruhovi(G, c as Crew, [])) L.push(diky(S.lide[q.id]));
   }
   if (P.length > 1 && doma && K.dnes! < 3) {
-    for (const [a, b] of dvojice(P.map(q => q.c as Crew))) posun(a, b, 3 + R.f(0, 2));
+    for (const [a, b] of dvojice(P.filter(q => jsou.has(q.id)).map(q => q.c as Crew))) posun(a, b, 3 + R.f(0, 2));
     L.push('Parta drží víc pohromadě.');
   }
   G.save();

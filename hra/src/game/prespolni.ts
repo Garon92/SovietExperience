@@ -51,16 +51,21 @@ export function kolikPadlo(c: City, j: Job): number {
 }
 export const slovoParty = (j: Job) => SLOVA[slovo(skore(j.sil || 1))].cs;
 
+/** Komu vypršel čas, ten je pryč, i když se na to hráč celou dobu nedíval. `vchod` = kde hráč zrovna je: odtamtud se neztratí. Vrátí zprávu. */
+export function odtahli(c: City, vchod = ''): string {
+  const j = parta(c);
+  if (!j || dayN() <= (j.do || 0) || kolikPadlo(c, j) >= j.n || (vchod && j.key!.startsWith(vchod))) return '';
+  c.board = c.board!.filter(x => x !== j);
+  c.presp = (j.do || 0) + 4;
+  return `Přespolní ${j.kdo} odtáhli dál`;
+}
 /** Jednou za den: přijdou, zůstanou, nebo odtáhnou. */
 export function denPrespolnich(G: Hra, N: string[]) {
   const c = G.c,
-    j = parta(c),
     d = dayN();
-  if (j) {
-    if (kolikPadlo(c, j) >= j.n || d <= (j.do || 0) || (G.floor && j.key!.startsWith([G.floor.b.id, G.floor.sec, ''].join('/')))) return;
-    c.board = c.board!.filter(x => x !== j);
-    c.presp = d + 3;
-    N.push(`Přespolní ${j.kdo} odtáhli dál`);
+  if (parta(c)) {
+    const z = odtahli(c, G.floor ? [G.floor.b.id, G.floor.sec, ''].join('/') : '');
+    if (z) N.push(z);
     return;
   }
   if (!jeDomov(c) || !MESTO[c.id] || d < 9 || d < (c.presp || 0) || G.hrozi()) return;

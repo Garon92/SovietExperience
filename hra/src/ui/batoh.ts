@@ -562,14 +562,14 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       if (zAuta) {
         const x = take(z, s, 1);
         if (!x) return;
-        s = add(S.inv, x);
+        // drží se zvlášť: jídlo z auta se nesmí smíchat s tím v batohu dřív, než se sní
+        S.inv.push((s = x));
       }
-      if (!G.use(s)) {
-        // nešlo to: věc se vrátí, odkud byla
-        const x = zAuta && take(S.inv, s, 1);
-        if (x) add(z, x);
-        return kresli();
-      }
+      const slo = G.use(s);
+      // co po použití zbylo, se srovná k ostatním; když to nešlo, vrátí se to, odkud to bylo
+      const x = zAuta && take(S.inv, s, s.n);
+      if (x) add(slo ? S.inv : z, x);
+      if (!slo) return kresli();
       doDna();
     } else if (a === 'on') {
       ui.equip(s, z, misto);

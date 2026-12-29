@@ -1,6 +1,7 @@
 // Domov, záložka Lidé: kdo u mě žije, co umí, co dělá, co má na sobě a co by chtěl.
 import { manzel, odejde, vsichni } from '../game/vztahy';
-import { vedle } from '../game/veci';
+import { nadosah, naladaCs, procNejde, splnDruhovi } from '../game/druh';
+import { druhOkno, vernostTip } from './druh';
 import { spoluhraci } from '../game/karty';
 import { karty } from './karty';
 import { vztahyTab } from './vztahy';
@@ -10,18 +11,19 @@ import { maDomov, domov } from '../game/svet';
 import { ukolCs } from '../game/adresa';
 import { mn } from '../core/rod';
 import type { Ui } from './ui';
-import { S, St, Crew, it, take, add, volne, zaplat, zRuky, proNedam, clamp, jeZam, stat } from '../core/state';
+import { S, St, Crew, it, take, add, volne, zaplat, zRuky, proNedam, clamp, jeZam } from '../core/state';
 import { ic, im, itm, por, score, prazdno } from './kit';
 import { audio } from '../audio/audio';
 import { vejde } from '../game/obchod';
 import { DOVCS, DOV, Dov } from '../data/postava';
 import { RYS, PRN } from '../data/lide';
 import { JOBS } from '../data/rules';
-import { rysJm, prace, praniJak, pamatuj, veta, vylec } from '../game/lide';
-import { platny, smir, PRACED, jobsCs, zakazniku } from '../game/domov';
+import { rysJm, prace, praniJak, pamatuj, veta } from '../game/lide';
+import { platny, PRACED, jobsCs, zakazniku } from '../game/domov';
 import { vem, kolikParty, naUroven, lezi, stavZdravi, osetreni, osetri } from '../game/parta';
-import { slib, ukolOd, hotovyUkol } from '../game/ukoly';
-import { VYPRAVY, TypV, vypravy, kolikVyprav, nebezpeci, slibena, srovnejVypravy, vysli } from '../game/vyprava';
+import { slib, ukolOd } from '../game/ukoly';
+import { VYPRAVY, TypV, vypravy, clenove, kolikVyprav, nebezpeci, slibena, srovnejVypravy, vysli } from '../game/vyprava';
+import { zbyvaMist } from '../game/cestuj';
 import { dni } from './kit';
 import { dayN } from '../core/state';
 import { T } from './rozhovor';
@@ -119,8 +121,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
     slot: Slot | '' = '',
     pryc = false;
   /** kdo půjde na výpravu */ const jdou = new Set<string>();
-  /** Je sklad na dosah? Doma, na dvoře a u skladu venku. V cizím bytě přes půl města ne. */
-  const usklad = () => G.isHome() || G.naDvore() || vedle(G).includes('sklad'),
+  const usklad = () => nadosah(G as any),
     /** Kam jdou sundané věci: kdo jde s hráčem, odkládá tam, kde zrovna jsou; kdo je doma, do skladu. */
     /** Kam jdou jeho věci: do skladu města, kde bydlí. Kdo je s hráčem, tomu do batohu, pokud sklad není po ruce. */
     kam = (q: Crew): St[] => {
@@ -164,7 +165,8 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         pec = q.vyp || (!ven && !(G.isHome() || G.naDvore())) ? null : osetreni(G, q),
         // na vlastním dvoře se na ně dá zavolat, přes celé město ne
         doma = G.isHome() || G.naDvore(),
-        neh = A.filter(x => x !== q && smir(q, x)),
+        nejde = procNejde(G as any, q),
+        [nal, nic] = naladaCs(q),
         // seznam zůstane tam, kam ho hráč posunul
         kde = host.querySelector('.lsx')?.scrollTop || 0;
       host.innerHTML = `<div class="ld"><div class="ls"><div class="lsx">${A.map((x, j) => {
@@ -183,7 +185,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         )
         .join(
           ''
-        )}</div><div class="rch"><span class="chp" ${T('Věrnost ' + s1, 'Pod 20 začne balit. Nad 80 tě nikdy nezradí.', [['jídlo a teplo', 'zvedá'], ['splněné přání', '+25'], ['výbava', '+6'], ...neh.map(x => ['nesnese: ' + x.name.split(' ')[0], '−1 denně'] as [string, string])])}>${ic('heart2')}věrnost ${s1}</span><span class="chp" ${T('Nálada', 'Mění, jak dobře pracuje.')}>${ic(q.mood < 0 ? 'vztek' : 'heart')}${q.mood < -1 ? 'chce pryč' : q.mood < 0 ? 'nespokojen' + (q.f ? 'á' : 'ý') : q.mood > 1.5 ? 'jako doma' : 'v pohodě'}</span><span class="chp" ${T(q.lvl + '. úroveň', 'Roste prací a bojem.', [['do další', Math.max(0, Math.round(naUroven(q.lvl) - (q.xp || 0)))]])}>${ic('star')}${q.lvl}. úroveň</span>${lezi(q) ? `<span class="chp" style="background:#8c2f1c" ${T('Stůně', 'Nepracuje a nebojuje. Obvaz a ošetřovna to zkrátí.')}>${ic('bandage')}stůně ještě ${lezeni(q)}</span>` : `<span class="chp" ${zdr[0] < zdr[1] * 0.5 ? 'style="background:#8c2f1c"' : ''} ${T('Zdraví', 'Hojí se samo, nejvíc spánkem. Ošetřovna to zrychlí, obvaz pomůže hned.')}>${ic('plus')}${zdr[0]} / ${zdr[1]}</span>`}</div><div class="dvd">${(
+        )}</div><div class="rch"><span class="chp" ${vernostTip(ui, q, A)}>${ic('heart2')}věrnost ${s1}</span><span class="chp" ${T('Nálada', 'Mění, jak dobře pracuje.')}>${ic(nic)}${nal}</span><span class="chp" ${T(q.lvl + '. úroveň', 'Roste prací a bojem.', [['do další', Math.max(0, Math.round(naUroven(q.lvl) - (q.xp || 0)))]])}>${ic('star')}${q.lvl}. úroveň</span>${lezi(q) ? `<span class="chp" style="background:#8c2f1c" ${T('Stůně', 'Nepracuje a nebojuje. Obvaz a ošetřovna to zkrátí.')}>${ic('bandage')}stůně ještě ${lezeni(q)}</span>` : `<span class="chp" ${zdr[0] < zdr[1] * 0.5 ? 'style="background:#8c2f1c"' : ''} ${T('Zdraví', 'Hojí se samo, nejvíc spánkem. Ošetřovna to zrychlí, obvaz pomůže hned.')}>${ic('plus')}${zdr[0]} / ${zdr[1]}</span>`}</div><div class="dvd">${(
         Object.entries(q.dov || {}) as [Dov, number][]
       )
         .sort((a, b) => b[1] - a[1])
@@ -219,7 +221,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
                 .join('') || '<span class="mono" style="color:var(--t2)">Nic takového nemáš.</span>'
             }</div>`
           : ''
-      }</div>${q.vyp === 'pan' ? '' : prani(q)}<div class="cn">${q.vyp === 'pan' && !kdoDrzi(q.id) ? `<span class="mono" style="color:var(--t2);display:inline-flex;align-items:center;gap:6px;align-self:center;white-space:nowrap">${ic('door')}Na cestě domů</span>` : q.vyp === 'pan' ? `<button class="bt g" data-c="zpet" ${T('Dostat zpátky', 'Zaplatit, dojít si, nebo počkat.')}>${ic('door')}Dostat zpátky</button>` : ''}<button class="bt ${ven ? '' : 'g'}" data-c="ven" ${(ven ? !domov() : !doma || S.parta.length >= kolikParty() || lezi(q) || !!q.vyp) ? 'disabled' : ''} ${T(ven ? 'Nechat doma' : 'Vzít s sebou', ven ? (domov() ? (c.id === domov() ? 'Zůstane doma a pomůže tam, kde je třeba.' : 'Vrátí se domů po svých.') : 'Zatím nemáš domov, nemá kde zůstat.') : q.vyp ? 'Teď je na výpravě.' : !doma ? 'Musíš se pro něj zastavit doma.'.replace('něj', q.f ? 'ni' : 'něj') : lezi(q) ? 'Nejdřív se musí vyležet.' : S.parta.length >= kolikParty() ? 'Víc lidí s tebou nepůjde. Přidá to Velení.' : 'Bojuje po tvém boku.', [['venku', `${S.parta.length} z ${kolikParty()}`]])}>${ic(ven ? 'home' : 'walk')}${ven ? 'Nechat doma' : 'Vzít s sebou'}</button>${pec ? `<button class="bt ${pec.s ? 'g' : ''}" data-c="osetri" ${pec.s ? '' : 'disabled'} ${T('Ošetřit', lezi(q) ? 'Vstane z postele dřív.' : 'Přidá mu zdraví hned.'.replace('mu', q.f ? 'jí' : 'mu'), pec.s ? [['ubude', it(pec.s).cs.toLowerCase()], lezi(q) ? ['poleží o', `${pec.hod} h míň`, 1] : ['zdraví', '+' + pec.hp, 1]] : [], pec.s ? undefined : 'Chybí obvaz, zelenka, penicilin nebo lékárnička.')}>${ic('bandage')}Ošetřit</button>` : ''}${
+      }</div>${q.vyp === 'pan' ? '' : prani(q)}<div class="cn">${q.vyp === 'pan' && kdoDrzi(q.id) == null ? `<span class="mono" style="color:var(--t2);display:inline-flex;align-items:center;gap:6px;align-self:center;white-space:nowrap">${ic('door')}Na cestě domů</span>` : q.vyp === 'pan' ? `<button class="bt g" data-c="zpet" ${T('Dostat zpátky', 'Zaplatit, dojít si, nebo počkat.')}>${ic('door')}Dostat zpátky</button>` : ''}<button class="bt" data-c="mluv" ${ven || doma ? '' : 'disabled'} ${T('Promluvit', ven || doma ? 'Zeptat se, dát dárek, zahrát karty nebo si sednout k čaji.' : `Musíš se za ${q.f ? 'ní' : 'ním'} zastavit doma.`)}>${ic('talk')}Promluvit</button><button class="bt ${ven ? '' : 'g'}" data-c="ven" ${nejde ? 'disabled' : ''} ${T(ven ? 'Nechat doma' : 'Vzít s sebou', nejde || (ven ? (c.id === domov() ? 'Zůstane doma a pomůže tam, kde je třeba.' : 'Vrátí se domů po svých.') : 'Bojuje po tvém boku.'), [['venku', `${S.parta.length} z ${kolikParty()}`]])}>${ic(ven ? 'home' : 'walk')}${ven ? 'Nechat doma' : 'Vzít s sebou'}</button>${pec ? `<button class="bt ${pec.s ? 'g' : ''}" data-c="osetri" ${pec.s ? '' : 'disabled'} ${T('Ošetřit', lezi(q) ? 'Vstane z postele dřív.' : 'Přidá mu zdraví hned.'.replace('mu', q.f ? 'jí' : 'mu'), pec.s ? [['ubude', it(pec.s).cs.toLowerCase()], lezi(q) ? ['poleží o', `${pec.hod} h míň`, 1] : ['zdraví', '+' + pec.hp, 1]] : [], pec.s ? undefined : 'Chybí obvaz, zelenka, penicilin nebo lékárnička.')}>${ic('bandage')}Ošetřit</button>` : ''}${
         q.vyp === 'pan'
           ? ''
           : `<button class="bt r" data-c="pryc" style="margin-left:auto" ${q.vyp || man?.vyp ? 'disabled' : ''} ${T(
@@ -247,7 +249,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
           : '';
       return `<div class="vpr"><h4>${ic('kompas')}Výprava${V.length < max && D.length ? `<small>${P.length ? mn(P.length, 'jde', 'jdou', 'jde') : 'kdo půjde?'}</small>` : ''}</h4>${V.map(
         v => {
-          const Q = v.kdo.map(id => S.cities[v.m]?.crew.find(x => x.id === id)).filter(Boolean) as Crew[];
+          const Q = clenove(v);
           return `<div class="vpv" ${T(VYPRAVY[v.typ].cs, Q.map(x => x.name).join(', '), [['vrátí se', v.do - dayN() <= 1 ? 'zítra ráno' : `za ${dni(v.do - dayN())}`]])}>${ic(VYPRAVY[v.typ].ic)}${Q.map(x => por(x.por, true)).join('')}<span>${v.do - dayN() <= 1 ? 'zítra ráno' : `za ${dni(v.do - dayN())}`}</span></div>`;
         }
       ).join('')}${
@@ -272,12 +274,14 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
             }).join('')}</div><div class="vpt">${(Object.keys(VYPRAVY) as TypV[])
               .map(t => {
                 const Y = VYPRAVY[t],
-                  n = P.length ? nebezpeci(c, t, P) : 0;
+                  n = P.length ? nebezpeci(c, t, P) : 0,
+                  // okolí, které už hráč zná celé, žádné nové místo nevydá: řekne se to dřív, než vezmou jídlo
+                  vse = t === 'pruzkum' && !zbyvaMist(c.id);
                 return `<button data-vt="${t}" ${P.length ? '' : 'disabled'} ${T(
                   Y.cs,
-                  Y.t,
+                  vse ? 'Všechna místa v okolí už znáš, nové nenajdou.' : Y.t,
                   [
-                    ['přinesou', Y.co],
+                    ['přinesou', vse ? 'jen drobnosti' : Y.co],
                     ['trvá', dni(Y.dni)],
                     ['rozhoduje', DOVCS[Y.dov].toLowerCase()],
                     ...(P.length
@@ -288,7 +292,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
                       : [])
                   ],
                   P.length ? 'Víc lidí a lepší výbava nebezpečí srazí.' : 'Nejdřív nahoře vyber, kdo půjde.'
-                )}>${ic(Y.ic)}<b>${Y.cs}</b><small class="${n > 25 ? 'zle' : ''}">${P.length ? `riziko ${n} %` : Y.co}</small></button>`;
+                )}>${ic(Y.ic)}<b>${Y.cs}</b><small class="${n > 25 ? 'zle' : ''}">${P.length ? `riziko ${n} %` : vse ? 'už nic nového' : Y.co}</small></button>`;
               })
               .join('')}</div>`
           : ''
@@ -475,7 +479,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
     if ((x = f('[data-c="zpet"]'))) {
       const k = kdoDrzi(q.id);
       ui.close();
-      return void (k && zpetOkno(G as any, k, q.id));
+      return void (k != null && zpetOkno(G as any, k, q.id));
     }
     if ((x = f('[data-c]'))) {
       if ((x as HTMLButtonElement).disabled) return;
@@ -483,7 +487,8 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       if (a === 'osetri') {
         const z = osetri(G, q);
         if (z) ui.toast(`${q.name.split(' ')[0]}: ${z}`, 'bandage', 1);
-      } else if (a === 'ven') {
+      } else if (a === 'mluv') return druhOkno(ui, q, undefined, () => ui.base('lide', q.id));
+      else if (a === 'ven') {
         if (vem(q)) {
           audio.sfx('door', { vol: 0.5 });
           G.oblecParty?.();
@@ -512,42 +517,20 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         return ui.zapisnik('veci', x.dataset.v);
       } else if (a === 'prani' || a === 'hotovo') {
         const k = S.lide[q.id],
-          u = ukolOd(k.id);
-        // odevzdaný úkol si vzpomínku zapíše sám
-        const zapsal = a === 'hotovo' && !!u;
-        if (zapsal) hotovyUkol(u!);
-        else if (['vec', 'lek'].includes(k.prani!)) {
-          // bez předané věci žádná věrnost
-          if (daleko(q) || !zRuky(zas(), k.pn!) || !zaplat(zas(), [[k.pn!, 1]])) return draw();
-          if (k.prani === 'lek') vylec(k);
-          k.prani = k.pn = undefined;
-        } else if (k.prani === 'spolecnost') {
-          if (daleko(q) || !zRuky(zas(), 'caj') || !zaplat(zas(), [['caj', 1]])) return draw();
-          G.pass(30);
-          k.prani = undefined;
-        } else if (k.prani === 'dluh') {
-          if (S.rub < +k.pn!) return draw();
-          S.rub -= +k.pn!;
-          k.prani = k.pn = undefined;
-        } else if (k.prani === 'hrob') {
-          // krumpáč se půjčí ze skladu
-          if (!['krumpac', 'lopatka'].some(i => [...S.inv, ...S.store, ...Object.values(S.eq)].some(s => s?.i === i))) {
-            ui.toast('Chybí lopatka nebo krumpáč', 'hrob', -1);
-            return;
+          hotovo = !!ukolOd(k.id)?.hot;
+        // dluh se zaplatí a hrob vykope i bez něj, předat věc, posadit se k čaji ani slíbit na dálku nejde
+        if (!hotovo && !['dluh', 'hrob'].includes(k.prani!)) {
+          if (daleko(q)) return draw();
+          if (k.prani === 'spolecnost') {
+            if (!zRuky(zas(), 'caj') || !zaplat(zas(), [['caj', 1]])) return draw();
+            G.pass(30);
+          } else if (!['vec', 'lek'].includes(k.prani!)) {
+            slib(G, k);
+            return draw();
           }
-          G.pass(90);
-          S.nrg = clamp(S.nrg - 14, 0, 100);
-          k.prani = undefined;
-        } else {
-          if (!daleko(q)) slib(G, k);
-          return draw();
         }
-        q.prani = q.pn = undefined;
-        q.ver = clamp((q.ver ?? 50) + 25, 0, 100);
-        q.mood = Math.min(3, q.mood + 1.2);
-        // splněná prosba je splněná prosba, ať se vyřídí v rozhovoru, nebo tady
-        if (!zapsal) (pamatuj(k, 'splnil'), stat('prosby'));
-        audio.sfx('level_up', { vol: 0.5 });
+        const ne = splnDruhovi(G as any, q, zas());
+        if (ne) return void (ui.toast(ne.replace(/\.$/, ''), 'heart', -1), draw());
         ui.toast(q.name.split(' ')[0] + ': věrnost +25', 'heart', 1);
       }
       G.save();

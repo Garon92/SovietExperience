@@ -4,7 +4,7 @@ import { zije } from './obyvatele';
 import type { Goal, Hra } from './base';
 import type { City, Mach } from '../core/state';
 import type { Rec, Stavba } from '../data/vyroba';
-import { S, add, boureDne, cityS, clamp, dayN, has, mk, obdobi, spend, stat, teplota, volne } from '../core/state';
+import { S, add, boureCeka, cityS, clamp, dayN, has, mk, obdobi, spend, stat, teplota, volne } from '../core/state';
 import { DILA, DILO, KRAJOVE, KRAJOVA, JEN_Z, type Dilo } from '../data/krajove';
 import { KRAJ } from '../data/kraje';
 import { STAVBY } from '../data/vyroba';
@@ -235,7 +235,7 @@ export const predpoved = (): Den3[] =>
         .filter(d => dayN() + d <= S.sonda!)
         .map(d => {
           const t0 = (dayN() + d - 1) * 1440;
-          return { d, od: Math.round(teplota(t0 + 240)), do: Math.round(teplota(t0 + 840)), boure: boureDne(dayN() + d) };
+          return { d, od: Math.round(teplota(t0 + 240)), do: Math.round(teplota(t0 + 840)), boure: boureCeka(dayN() + d) };
         });
 /** Co se na dvoře stalo a stojí za řeč. */
 /** Signál, který má dát vědět, se rozsvítil. */

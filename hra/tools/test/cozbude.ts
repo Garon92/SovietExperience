@@ -367,6 +367,8 @@ for (const f of Object.values(FOES)) {
   S.mapaD = { sever: 1 } as any;
   over(odjinud() === 0 && O.silaPultu() < 1, 'domov bez věci od sousedů má plný pult');
   S.mapaD = { sever: 1, stred: 5 } as any;
+  over(O.silaPultu() < 1, 'pult je plný, i když domů nikdo nic nepřivezl');
+  S.mapaD = { sever: 1, stred: 5, pr: 5 } as any;
   over(odjinud() === 1 && O.silaPultu() === 1, 'věc od sousedů doma pult nezlepšila');
   S.cities.inta = mesto('inta', 777);
   over(O.silaPultu(S.cities.inta) < 1, 'věc od sousedů zlepšila i cizí pult');
@@ -525,6 +527,8 @@ for (const { start, id: kraj } of KRAJE) {
   const znal = O.znamPult();
   over(znal === (kraj === 'dalny') && !O.ozveSe() && O.znamPult() === znal, `${start}: kontakt přišel bez cesty`);
   S.mapaD = { [kraj]: 1, [kraj === 'stred' ? 'sever' : 'stred']: 9 } as any;
+  over(!O.ozveSe() && O.znamPult() === znal, `${start}: kontakt přišel dřív, než hráč něco přivezl`);
+  S.mapaD.pr = 9;
   over(O.ozveSe() === !znal && O.znamPult(), `${start}: po první věci z cizího kraje se překupník neozval`);
   over(!O.ozveSe(), `${start}: překupník se ozval dvakrát`);
   // přestěhuje se jinam: tam ho ještě nikdo nezná, dokud město nerozsvítí

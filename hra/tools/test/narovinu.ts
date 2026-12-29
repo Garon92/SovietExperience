@@ -458,7 +458,7 @@ for (const co of ['otocit', 'vylepsit'] as const)
   Y.run(125);
   const den = m.den;
   over(den !== undefined, 'rampa nevystřelila');
-  B.jakoKrok(() => (B.dotkni(x, z), B.otocStroj(m)));
+  B.otocStroj(m);
   B.zpet();
   over(Y.mach(x, z)?.den === den, 'po kroku zpět smí rampa střílet podruhé za den');
 }

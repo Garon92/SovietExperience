@@ -57,7 +57,7 @@ import { povestM } from './lide';
 import { objev } from './cestuj';
 import { cenaK, pultVsem, slevaPult, rodak } from './pravidla';
 import { pojmenovana, ziskana, MISTNI } from './nalezy';
-import { odjinud } from './dalsikraj';
+import { dovezl } from './dalsikraj';
 import { UPR } from '../data/dilna';
 import { kupciDoma, VYS } from './vysilani';
 import type { Hra } from './base';
@@ -182,12 +182,14 @@ export const smena = (mesto = S.city) => {
   return (MESTO[m]?.pop || 1) <= 1 && !jeSvetlo(m) && !um('obcPenize');
 };
 /** Co má hráč u místních na účtu. Utratí se to tady jako první, i když už berou rubly. */
-export const uNich = () => cityS().ucet || 0;
+export const uNich = () => mistni().ucet || 0;
+/** Kde ten účet je: ve stojícím vlaku platí město za oknem, za jízdy žádné. */
+const mistni = () => (S.vlak?.j ? undefined : S.cities[S.city.replace('~vlak', '')]) || cityS();
 export const naUctu = () => desetnik((smena() ? 0 : S.rub) + uNich());
 /** Peníze nahoře v okně: hotovost a k ní, co má hráč u místních. */
 export const penizeTu = () =>
   smena() ? 'rubly neberou · máš u nich ' + hotove(uNich()) : hotove(S.rub) + ' ₽' + (uNich() ? ` · u nich ${hotove(uNich())} ₽` : '');
-const zUctu = (n: number) => void (cityS().ucet = desetnik(Math.max(0, uNich() - n)));
+const zUctu = (n: number) => void (mistni().ucet = desetnik(Math.max(0, uNich() - n)));
 /** Jde to tady zaplatit, a kolik z toho zůstane na dluh. Podle toho se kreslí tlačítko i platí. */
 export function zaplatim(n: number): { jde: boolean; dluh: number } {
   n = naCenu(n);
@@ -212,9 +214,10 @@ export function plat(n: number): boolean {
 }
 export function pripis(n: number) {
   n = naCenu(n);
-  if (smena()) cityS().ucet = desetnik(uNich() + n);
+  const c = mistni();
+  if (smena()) c.ucet = desetnik(uNich() + n);
   else S.rub = desetnik(S.rub + n);
-  cityS().kasa = desetnik((cityS().kasa || 0) + n);
+  c.kasa = desetnik((c.kasa || 0) + n);
 }
 
 // ——— kam se nakládá ———
@@ -270,13 +273,17 @@ export const kamy = (): Kam[] => ['batoh', ...(maDomov(cityS()) || S.store.lengt
 export const nakladK = (k: Kam): St[] => (k === 'batoh' ? S.inv : k === 'sklad' ? S.store : ((S.auta || []) as Auto[]).find(a => a.id === k)!.nak);
 /** Kolik beden zabírá palivo, které vlak za jízdy ještě nespálil. Když zabrzdí dřív, vrátí se do nákladu a musí tam mít místo. */
 export function nespaleno(): number {
-  const j = S.vlak?.j;
-  if (!j?.pal) return 0;
-  const [i, n] = j.pal,
-    zb = n * (1 - clamp((S.t - j.t0) / Math.max(1, (j.puv?.t1 ?? j.t1) - j.t0), 0, 1)),
+  const j = S.vlak?.j,
+    // kolejnice a pražce na cestu leží ve vlaku, dokud nejsou pod ním
+    mat = (j?.puv?.opr || j?.opr || []).reduce((a, o) => a + o.co.reduce((b, [i, n]) => b + objem(i) * n, 0), 0);
+  if (!j?.pal) return mat;
+  const [i, n] = j.puv?.pal || j.pal,
+    // kolik se spálí tam, kam vlak zrovna míří
+    sem = !j.puv ? n : j.pal[1] < n ? j.pal[1] : (n * j.km) / Math.max(1, j.puv.km),
+    zb = n - sem * clamp((S.t - j.t0) / Math.max(1, j.t1 - j.t0), 0, 1),
     a = ((S.auta || []) as Auto[]).find(x => x.id === S.vlak!.a);
   // z benzínu se vrátí jen celé kanystry, načatý zůstane v nádrži
-  return objem(i) * (i === 'kanystr' ? Math.floor((a?.nad || 0) + zb + 0.15) : Math.ceil(zb));
+  return mat + objem(i) * (i === 'kanystr' ? Math.floor((a?.nad || 0) + zb + 0.15) : Math.ceil(zb));
 }
 /** Kolik kusů se tam ještě vejde. Do batohu se dá přetížit o čtvrtinu. */
 export function vejde(k: Kam, i: string): number {
@@ -831,7 +838,7 @@ const VAHY: Record<string, number> = { svd: 1.4, kulomet: 0.7, pancir: 1 },
   TEZKE = Object.keys(VAHY);
 /** Po první věci z cizího kraje se překupník doma ozve sám. Jen jednou a jen tam, kde hráč zrovna bydlí. Vrátí, jestli ho předtím neznal. */
 export function ozveSe(): boolean {
-  if (odjinud() < 1 || S.stats.kontakt) return false;
+  if (!dovezl() || S.stats.kontakt) return false;
   const znal = znamPult();
   S.stats.kontakt = 1;
   cityS().pultik = 1;
@@ -842,7 +849,7 @@ export const silaPultu = (c = cityS()) => (pultNaplno(c) ? 1 : clamp((c.danger |
 /** Kdo ví, kde zaklepat: pověst u vorů, zkušenost, nebo ti to někdo řekl. A kdo městu rozsvítil, toho tu zná každý. */
 export const znamPult = () => pultVsem() || prizen('vor') >= 1 || S.dov.obc >= 20 || !!cityS().pultik || jeSvetlo() || !!S.svit?.[obecM(S.city)];
 /** Vozí překupník i to nejlepší? Tam, kde se svítí, v silném městě, a doma, jakmile mapa na zdi ukáže cizí kraj. */
-export const pultNaplno = (c = cityS()) => jeSvetlo(c.id) || (c.id === domov() && odjinud() > 0);
+export const pultNaplno = (c = cityS()) => jeSvetlo(c.id) || (c.id === domov() && dovezl());
 export function podPultem(): Pult {
   const c = cityS(),
     d = dayN();
@@ -1058,7 +1065,11 @@ export function denSvazu(G: Hra, N: string[]) {
   x.d = dayN();
   zapisCeny();
   const v = cityS().stations.vysilacka || 0,
-    r = v || has(S.inv.concat(S.store), 'radio') || has(S.inv, 'vysilacka') ? 1 : 0;
+    // vysílačka ve voze slyší ceny taky, když v něm hráč zrovna jede; v garáži doma nic nehlásí
+    r =
+      v || has(S.inv.concat(S.store), 'radio') || has(S.inv, 'vysilacka') || (S.auta || []).some(a => a.id === S.vlak?.a && a.up.includes('radio'))
+        ? 1
+        : 0;
   // vlastní vysílač slyší celou zemi
   const vys = S.moc?.st.some(q => q.id === 'vysilac' && q.hotovo);
   slysel(vys ? 60 : r ? 1 + v * 2 : R.ch(0.45) ? 1 : 0, S.city, !vys && !r);

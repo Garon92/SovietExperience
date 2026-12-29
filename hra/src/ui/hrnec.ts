@@ -7,7 +7,7 @@ import { ic, im, sg, coUdela, stitky } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
 import { BRECKA, coZToho, DRUHY, JIDLA, Jidlo } from '../data/kuchyne';
-import { jeSnih, ohen, porceZ, porci, rozpustSnih, ucinkyJidla, slozky, uvar, zasoby } from '../game/hrnec';
+import { davky, jeSnih, ohen, porceZ, porci, rozpustSnih, ucinkyJidla, slozky, uvar, zasoby } from '../game/hrnec';
 import { UCINKY } from '../data/ucinky';
 export const HRNCSS = `
 .hr{width:min(1080px,calc(100vw - 60px));height:min(640px,calc(100vh - 110px));display:grid;grid-template-rows:auto 1fr;gap:10px}.hr .te{display:grid;grid-template-columns:270px 1fr 290px;gap:12px;min-height:0}.hr .su{overflow:auto;scrollbar-gutter:stable;border-radius:4px;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:7px;align-content:start}.hr .su button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border-radius:4px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);position:relative}.hr .su button:hover{background:var(--p4)}.hr .su .im{width:50px;height:50px}.hr .su b{font:400 12px/1 'Russo One';text-align:center;min-height:22px}.hr .su .n{position:absolute;right:4px;top:3px;font:400 13px 'Russo One';color:var(--zar)}.hr .su small{font:13px 'PT Mono';color:#b6a67f}.hr .su button.vy{opacity:.35}
@@ -61,8 +61,9 @@ export function hrnec(ui: Ui, L0: string[] = []) {
   /** Dovednost může během vaření přeskočit přes třicítku a další várka dá víc. */
   const skoro = (k: number) => S.dov.var < 30 && S.dov.var + k * 2 >= 30 && !um('varTri');
   /** Kolikrát po sobě jde uvařit to, co je v hrnci. Sekera se nerozvaří. */
-  const kolikrat = () =>
-    L.length ? Math.min(...[...new Set(L)].filter(i => i !== 'sekera').map(i => Math.floor((Z.find(z => z.i === i)?.n || 0) / pocet(i))), 20) : 0;
+  const surovin = () =>
+      L.length ? Math.min(...[...new Set(L)].filter(i => i !== 'sekera').map(i => Math.floor((Z.find(z => z.i === i)?.n || 0) / pocet(i))), 20) : 0,
+    kolikrat = () => davky(G as any, surovin()).n;
   const kresli = () => {
     Z = zasoby(G);
     L = L.filter((i, k) => Z.some(z => z.i === i && z.n > L.slice(0, k).filter(x => x === i).length));
@@ -96,10 +97,11 @@ export function hrnec(ui: Ui, L0: string[] = []) {
       j && na && kolikrat() > 1 && zn
         ? `<div class="vce">${[...new Set([2, 5, kolikrat()])]
             .filter(k => k <= kolikrat() && k <= 20)
-            .map(
-              k =>
-                `<button data-va="${k}" ${T(`${k}× za sebou`, `${skoro(k) ? 'Nejméně ' : ''}${mn(porci(L.length) * k, 'porce', 'porce', 'porcí')}, ${k * (na === 'kamna' ? 20 : 30)} minut.`)}>${k}×</button>`
-            )
+            .map(k => {
+              const V = davky(G as any, k),
+                dal = na !== 'kamna' ? '' : V.kamna < k ? ` Topivo stačí na ${V.kamna}, zbytek se dovaří na vařiči.` : k < 20 && k < surovin() && k === kolikrat() ? ' Na víc není čím topit.' : ''; // prettier-ignore
+              return `<button data-va="${k}" ${T(`${k}× za sebou`, `${skoro(k) ? 'Nejméně ' : ''}${mn(porci(L.length) * k, 'porce', 'porce', 'porcí')}, ${V.min} minut.${dal}`)}>${k}×</button>`;
+            })
             .join('')}</div>`
         : ''
     }</div><div class="za pp"><h3>${ic('zapisnik').replace('class="i"', 'class="i" style="display:inline-block;vertical-align:-2px"')} Zápisník <small>${umi.length}/${N.length}</small></h3>${umi

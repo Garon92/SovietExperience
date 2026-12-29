@@ -122,7 +122,8 @@ export function metrem(kam: string): CestaCast {
     id: 'metro',
     cs: 'Metrem',
     ic: 'metro',
-    min: 12,
+    // stejně dlouho, jako když si to hráč odjede sám: dolů, přes všechny úseky a zase nahoru
+    min: 10 + Math.max(1, L.length) * 3,
     cena: 0,
     pet: vse || undefined,
     ne: !L.length ? (znamSt(a) ? 'tudy dole cestu neznáš' : 'dole to ještě neznáš') : pet() < vse ? `chybí ${petCs(vse - pet())}` : '',
@@ -838,6 +839,8 @@ function povoleno(G: Hra, dobrym: boolean) {
     panSkoncil('moskva');
     G.xp(420);
   }
+  if (bylM('povoleno')) return;
+  stalo('povoleno');
   povestDole(G, 12);
   // kdo se rozhodl jít nahoru, ten jde hned; dozvíme se to, až ztichne sláva
   if (duvera() >= 50 && kolikMaj()) stehuji(G);
@@ -1079,7 +1082,8 @@ export function mluvMetro(G: Hra, a: Unit): boolean {
     a.face(G.me.x, G.me.z);
     G.me.face(a.x, a.z);
     if (a.id === 'mm:kdo') void mluvKdo(q);
-    else if (a.id === 'mm:pan') void reditel(q);
+    // co podepsal, to platí: podruhé se s ním nic nevyjednává
+    else if (a.id === 'mm:pan' && !volnoNahoru()) void reditel(q);
     else rekni(q, a);
   });
   return true;

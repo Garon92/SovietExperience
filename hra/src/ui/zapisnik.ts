@@ -5,11 +5,11 @@ import { oken } from '../game/obyvatele';
 import { ohni } from '../core/rod';
 import { ikonaZpravy } from '../game/noviny';
 import { ukolCs, zamceno } from '../game/adresa';
-import { hotovoZ, poMrtvem } from '../game/ukoly';
+import { hotovoZ, kdeCeka, poMrtvem } from '../game/ukoly';
 import { kdeZije } from '../game/ulice';
 import { pocetVidenych } from '../game/rezie';
 import type { Ui } from './ui';
-import { S, clamp, dayN } from '../core/state';
+import { S, clamp, dayN, zRuky } from '../core/state';
 import { ITEMS, ORDER, QN } from '../data/items';
 import { MESTO } from '../data/cities';
 import { KRAJE_SVAZU } from '../data/kraje';
@@ -38,7 +38,7 @@ import { audio } from '../audio/audio';
 import { ic, im, por, facts, dni, porFoe } from './kit';
 import { T, PAMCS, PAMIC } from './rozhovor';
 import { OSUD } from '../data/osudy';
-import { misto } from '../data/mista';
+import { kMestu, misto, odVlaku } from '../data/mista';
 import { kdeBydli, prace, uHrace, veta } from '../game/lide';
 import type { Clovek } from '../core/state';
 
@@ -219,7 +219,8 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
         'Z nástěnky',
         '',
         J.map(({ c, j }) => {
-          const ma = c.id === S.city || j.k !== 'sezen' ? G.jobHave(j) : 0;
+          // co se shání jinam, to si hráč veze v batohu; ze zdejšího skladu se tam nic nedá
+          const ma = c.id === S.city || j.k !== 'sezen' ? G.jobHave(j) : zRuky([S.inv], j.i);
           return radek({
             ic: j.k === 'sezen' ? im(j.i) : ic(j.k === 'byt' ? 'search' : 'swords'),
             b: G.jobName(j),
@@ -246,8 +247,12 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
         'Slíbil' + (S.zena ? 'a' : '') + ' jsi',
         '',
         S.ukoly
-          .map(u =>
-            radek({
+          .map(u => {
+            // koho má hráč odvézt, u toho je napřed důležité, kde čeká
+            const v = u.k === 'domu' && !u.hot ? S.vezu?.find(v => v.id === u.kdo) : undefined,
+              ceka = v ? kdeCeka(v) : '',
+              tu = kMestu(odVlaku(S.city));
+            return radek({
               ic: ic(u.ic),
               b: ukolCs(u),
               t: u.hot
@@ -257,7 +262,15 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
                 : [
                     poMrtvem(u) ? 'na památku' : '',
                     u.pro && u.kdo && S.lide[u.kdo] ? 'od: ' + S.lide[u.kdo].name : '',
-                    u.mesto !== S.city || !u.kde ? kde(u.mesto) : '',
+                    v
+                      ? v.jede || S.parta.some(q => q.id === v.id)
+                        ? 'jede s tebou'
+                        : ceka && ceka !== tu
+                          ? 'čeká: ' + (misto(ceka)?.cs || '?')
+                          : 'čeká tady, nastoupí při odjezdu'
+                      : u.mesto !== S.city || !u.kde
+                        ? kde(u.mesto)
+                        : '',
                     u.kde
                   ]
                     .filter(Boolean)
@@ -265,7 +278,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
               ma: hotovoZ(u),
               n: u.n,
               do: u.do,
-              kam: u.hot ? undefined : u.mesto,
+              kam: u.hot ? undefined : ceka && ceka !== tu ? ceka : u.mesto,
               jdi: u.hot
                 ? u.kdo && uHrace(u.kdo)
                   ? { ic: 'people', cs: 'Lidé', t: 'Otevře kartu, na které slib uzavřeš.', f: () => void ui.base('lide', u.kdo) }
@@ -274,8 +287,8 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
                   ? kamSlib(ui, u)
                   : null,
               hot: !!u.hot
-            })
-          )
+            });
+          })
           .join('')
       ]);
     if (mojeZak().length)

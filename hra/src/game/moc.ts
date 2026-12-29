@@ -29,7 +29,7 @@ import {
   sviti,
   pan,
   St,
-  boureDne,
+  boureCeka,
   kdeSviti
 } from '../core/state';
 import { naladaV } from './vliv';
@@ -1101,7 +1101,7 @@ export function denMoci(G: Hra, N: string[]) {
     if (p) N.push('Vědci poslali plán: ' + p);
   }
   if (prizen('vedci') >= 2) {
-    const b = boureDne(dayN() + 1),
+    const b = boureCeka(dayN() + 1),
       h = (x: number) =>
         `${Math.floor(x)}:${String(Math.round((x % 1) * 6) * 10)
           .padStart(2, '0')

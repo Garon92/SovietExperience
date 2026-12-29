@@ -1,5 +1,4 @@
 // Okno zastávky na trati: co je tu rozbité, z čeho se to spraví a co to dá napořád.
-import { trate } from '../game/koleje';
 import type { Ui } from './ui';
 import { S, it, uber } from '../core/state';
 import { audio } from '../audio/audio';
@@ -122,16 +121,9 @@ export function oslava(ui: Ui) {
   ui.hud();
   G.save();
 }
-let useku = -1;
-/** Přibyl opravený úsek: možná se tím Velká cesta zase o kus prodloužila. Počká, až hráč nic jiného nedělá. */
+/** Velká cesta se zase o kus prodloužila. Počká, až hráč nic jiného nedělá. */
 export function hlidejCestu(ui: Ui) {
-  const n = trate().length,
-    // celá trať už stojí a expres ještě nevyjel: starší hra to při opravě přehlédla
-    dluh = !S.expres && (Z.velka()?.p || 0) >= 0.9999;
-  if (useku < 0 || n < useku) useku = n;
-  if ((n === useku && !dluh) || ui.cur || ui.G.lock || ui.G.mode !== 'volno') return;
-  useku = n;
-  oslava(ui);
+  if (!ui.cur && !ui.G.lock && ui.G.mode === 'volno' && Z.jeCoSlavit()) oslava(ui);
 }
 /** Značky nad tím, co se tu dá spravit nebo uklidit. */
 export function znackyZast(ui: Ui, D: (x: number, z: number) => number, cely: (x: number, z: number, r: number) => [number, number][]) {

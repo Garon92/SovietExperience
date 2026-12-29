@@ -31,6 +31,7 @@ export interface Fx {
   /** účinek pryč */ bez?: string;
   dov?: [Dov, number];
   /** totéž pro parťáka z příhody */ dovp?: number;
+  /** a pro toho druhého z dvojice taky */ dovo?: 1;
   odejde?: 1;
   jde?: 1;
   zran?: number;
