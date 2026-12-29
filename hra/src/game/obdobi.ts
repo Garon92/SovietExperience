@@ -1,7 +1,7 @@
 // POZOR, PROZRAZUJE: roční období jako událost. Přelom se odehraje před očima, každé období nechá ve městech něco, co jindy není.
 import type { Game } from './game';
 import type { City } from '../core/state';
-import type { Estate, Prop } from '../world/estate';
+import { dropProp, type Estate, type Prop } from '../world/estate';
 import type { P2 } from '../world/level';
 import type { PropKind } from '../world/props';
 import { S, cityS, dayN, mrazS, obdobi, tuzsi } from '../core/state';
@@ -61,9 +61,11 @@ export function oblecObdobi(c: City, E: Estate) {
       .sort((a, b) => Math.abs(a[0] - 34) - Math.abs(b[0] - 34))
       .map(q => q[1]);
   if (!blizko.length) blizko.push(od);
+  // místa se losují pro všechno, i pro to, co už hráč vybral: jinak by se zbytek po načtení přestěhoval
+  const vybrane: number[] = [];
   nalezy(c, o).forEach((n, i) => {
     const id = cisloObd() + ':' + i;
-    if (c.venku?.['s:' + id] || !(n.k in PROPS)) return;
+    if (!(n.k in PROPS)) return;
     for (let t = 0; t < 10; t++) {
       // první je vždycky blízko: od domu, nebo od vjezdu do města
       const e = i ? E.entries[r.int(0, E.entries.length - 1)].out : blizko[t % blizko.length],
@@ -84,9 +86,11 @@ export function oblecObdobi(c: City, E: Estate) {
       }
       p.sez = id;
       N.set(p, n);
+      if (c.venku?.['s:' + id]) vybrane.push(j);
       break;
     }
   });
+  for (const j of vybrane) dropProp(E, j);
 }
 /** Ranní zpráva dva dny před přelomem. */
 export const predzvest = (): string | null => ((dayN() - 1) % 7 === 5 ? PREDZVEST[((obdobi() + 1) % 4) as Obd] : null);
@@ -104,6 +108,8 @@ const smi = (G: Game) =>
   !jeNapeti() &&
   slunce() > 3 &&
   !document.querySelector('.pri');
+/** Je venku postavené město z minulého období? */
+const jinaDoba = (G: Game) => G.city.obd != null && G.city.obd !== obdobi();
 async function prelom(G: Game) {
   const o = obdobi() as Obd,
     c = G.c,
@@ -113,7 +119,8 @@ async function prelom(G: Game) {
     casy: number[] = [],
     za = (ms: number, f: () => void) => casy.push(window.setTimeout(() => !hotovo && f(), ms / SPD.k)),
     el = document.createElement('div');
-  let hotovo = false;
+  let hotovo = false,
+    /** hráč byl venku, když se to zlomilo: město ještě vypadá postaru */ stare = jinaDoba(G);
   S.stats.obdobi = cisloObd() + 1;
   const konec = () => {
     if (hotovo) return;
@@ -125,6 +132,8 @@ async function prelom(G: Game) {
     document.body.classList.remove('scena');
     G.lock = false;
     G.scena = null;
+    // kdo scénu přeskočí, tomu roztaje taky
+    if (stare && G.mode === 'volno' && !G.floor && !G.rd) ((stare = false), G.obnovVen());
     void G.dim(0, 200);
     dal();
     zapis(['snow', 'jaro', 'sun', 'list'][o], D.cs);
@@ -144,10 +153,11 @@ async function prelom(G: Game) {
   G.lock = true;
   const dal = G.zadrz();
   ZVUK[o](za, bily);
-  // hráč byl venku, když se to zlomilo: město se promění, když na chvíli zavře oči
-  if (G.city.obd != null && G.city.obd !== o) {
+  // město se promění, když na chvíli zavře oči
+  if (stare) {
     await G.dim(1, 700 / SPD.k);
     if (hotovo) return;
+    stare = false;
     G.obnovVen();
     G.lock = true;
   }
@@ -231,6 +241,8 @@ export function tikObdobi(G: Game, dt: number) {
   // uložená hra z dřívějška začne počítat od teď
   S.stats.obdobi ??= cisloObd() + 1;
   if (S.stats.obdobi < cisloObd() + 1 && smi(G)) return void prelom(G);
+  // scénu přerušil boj nebo cesta: město doroste do nového období hned, jak je klid
+  if (S.stats.obdobi > cisloObd() && jinaDoba(G) && smi(G)) G.obnovVen();
   if (o === 0 && snezi(G.c, 0)) for (const p of G.city.props) if (p.sez && !p.off && Math.hypot(p.x - G.me.px, p.z - G.me.pz) < 32) stopyK(G, p);
 }
 /** Blesk si jednou za pár dní vybere strom kousek od hráče. */

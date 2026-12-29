@@ -43,6 +43,7 @@ interface VecV {
   /** kdy má smysl to vůbec nabízet */ kdy?: (G: Hra, p: Put) => boolean;
   /** po práci věc z ulice zmizí; ze stromu zůstane pařez */ pryc?: boolean | 'parez';
   /** nabídne se, až když u toho hráč stojí (stromů je plná ulice) */ dosah?: number;
+  /** kolik to zabere právě teď, když to není pořád stejně */ trva?: () => number;
   f: (G: Hra, p: Put) => Vysl | void;
   /** v jiném stavu se s věcí dělá něco jiného */ jinak?: (p: Put) => VecV | undefined;
   /** co z toho padne jen někdy: zápisník to neslibuje */ mozna?: string[];
@@ -50,6 +51,8 @@ interface VecV {
 }
 /** Co se s věcí dá dělat právě teď. */
 export const delat = (p: Put): VecV | undefined => (p.sez ? sezonni(p) : VENKU_D[p.k]?.jinak?.(p) || VENKU_D[p.k]);
+/** Kolik minut to teď zabere. Totéž číslo ukazuje bublina i odečte práce. */
+export const trvaV = (d: VecV) => d.trva?.() ?? d.min;
 /** Co ve městě nechalo roční období: jde to jednou a příští týden už to tu není. */
 function sezonni(p: Put): VecV | undefined {
   const n = nalezU(p);
@@ -171,11 +174,13 @@ const voda: VecV = {
   dny: 1,
   dela: 'Nabírám vodu',
   ne: () => (temp() < -14 && !sekera() ? 'Zamrzlá, chce to sekeru' : ''),
+  // v mrazu se k ní musí nejdřív prosekat
+  trva: () => (temp() < -14 ? 22 : 8),
   f: () => {
     // v Asii je voda na příděl
     const n = kraj() === 'asie' || (kraj() === 'kazach' && !rodak()) ? 1 : 3;
     S.water = clamp(S.water + 25, 0, 100);
-    return { t: n === 1 ? 'Víc ti nedají, je na příděl' : 'Studená, až bolí zuby', dej: [['voda', n]], min: temp() < -14 ? 14 : 0 };
+    return { t: n === 1 ? 'Víc ti nedají, je na příděl' : 'Studená, až bolí zuby', dej: [['voda', n]] };
   }
 };
 const nafta = (t: string, n: number, dny: number): VecV => ({
@@ -270,10 +275,15 @@ const telefon: VecV = {
     if (!zvoni && !R.ch(0.3)) return { t: 'Jen dlouhý tón' };
     const v = vyber(G, 'mesto');
     if (!v) return { t: 'Někdo dýchá a zavěsí' };
+    // dokud hovor nezačne, je zapsaný: zavřená hra ho nepoloží
+    c.met.hovor = 1;
     setTimeout(() => {
+      // město se mezitím načetlo znovu a telefon už zase zvoní, nebo hráč odjel
+      if (cityS() !== c || !c.met.hovor) return;
+      delete c.met.hovor;
       if (G.mode === 'volno' && !G.lock) return void G.ui.situace(v, 'mesto');
       // vpadl do toho boj: hovor se neztratí, sluchátko jde pak zvednout znovu
-      if (cityS() === c) zavolaZnovu(G, p);
+      zavolaZnovu(G, p);
     }, 500);
     return { t: 'Někdo tam je' };
   }
@@ -285,6 +295,12 @@ function zavolaZnovu(G: Hra, p: Put) {
 }
 /** Do verze 2.2.1 boj hovor přerušil a telefon zůstal němý. Kdo má takový ve městě, tomu jednou zavolá znovu. */
 export function vratTelefon(G: Hra) {
+  // hráč zvedl sluchátko a hra skončila dřív, než se druhý konec ozval
+  const m = cityS()?.met;
+  if (m?.hovor) {
+    delete m.hovor;
+    m.zvoni = S.t + 720;
+  }
   if (S.stats.telefon221) return;
   S.stats.telefon221 = 1;
   G.city.props.forEach((p, i) => delat(p) === telefon && hotovo(G, i, p) > S.t && zavolaZnovu(G, p));
@@ -815,7 +831,9 @@ function tipSloup(G: Hra) {
   G.ui.hud();
 }
 /** Kdy půjde věc znovu: v zápisu města je den, od kterého je hotová. */
-const hotovo = (G: Hra, i: number, p: Put) => (cityS().venku ||= {})[klicVenku(G.city, i, p as Prop)] ?? 0;
+const hotovo = (G: Hra, i: number, p: Put) =>
+  // zvonící telefon jde zvednout, i když z něj hráč dnes už zkoušel volat
+  p.k === 'telefon_boudy' && (cityS().met.zvoni || 0) > S.t ? 0 : ((cityS().venku ||= {})[klicVenku(G.city, i, p as Prop)] ?? 0);
 export interface VenkuZn {
   i: number;
   p: Put;
@@ -902,7 +920,8 @@ export async function pouzijVenku(G: Hra, i: number) {
   G.me.face(Math.floor(p.x), Math.floor(p.z));
   G.me.play('search');
   if (ZVUKY[p.k]) audio.sfx(...ZVUKY[p.k]);
-  const ok = await G.ui.busy(Math.min(2200, 500 + d.min * 60), d.dela || d.cs);
+  const trva = trvaV(d),
+    ok = await G.ui.busy(Math.min(2200, 500 + trva * 60), d.dela || d.cs);
   G.lock = false;
   G.me.play('idle');
   // přerušená práce nic nestojí a věc zůstane, jak byla
@@ -910,7 +929,7 @@ export async function pouzijVenku(G: Hra, i: number) {
   const v = d.f(G, p) || {};
   (cityS().venku ||= {})[klicVenku(G.city, i, p)] = d.dny ? S.t + d.dny * 1440 : 1e9;
   stat('venku');
-  G.pass(d.min + (v.min || 0));
+  G.pass(trva + (v.min || 0));
   for (const [k, n] of v.dej || []) {
     if (n <= 0) continue;
     add(S.inv, mk(k, n));

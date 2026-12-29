@@ -85,6 +85,7 @@ export interface Clovek {
   lvl: number;
   /** kus další úrovně, který si odnesl od hráče */ xp?: number;
   dov: Partial<Record<Dov, number>>;
+  /** odešel zraněný: do kdy se léčí, ať je kdekoliv */ zran?: number;
   /** recept už prozradil */ rec?: 1;
   /** co se přihodilo, když u toho hráč nebyl: [co, den, už to od něj slyšel, s kým] */ os?: [string, number, 0 | 1, string];
   /** den, kdy ulehl s horečkou */ nem?: number;
@@ -307,6 +308,7 @@ export interface City {
   /** kolik lidí tu dostalo teplý kabát */ kab?: number;
   /** účet v místě, kde neplatí peníze */ ucet?: number;
   /** do kdy je věc na ulici vybraná: klicVenku() → čas */ venku?: Record<string, number>;
+  /** ohně, které tu hráč rozdělal; hoří, dokud neodjede */ roz?: string[];
   /** vybrané věci, které hráč rozebral: druh a do kdy by se na nich nic neurodilo */ vybr?: [string, number][];
   /** do kdy je tu hráč hostem, kterého nikdo nenapadne */ host?: number;
   /** u města na hráče ještě někdo čeká; čím přijel, prázdné = pěšky */ uv?: string;
@@ -1101,6 +1103,8 @@ export function srovnej(q: any): Save | null {
   s.rub ??= p.rub;
   s.parta ??= [];
   s.lide ??= {};
+  // kdo odešel z vlaku, ten zůstal ve městě, kde vlak stál
+  for (const k of Object.values(s.lide) as Clovek[]) if (k.mesto?.endsWith('~vlak')) k.mesto = k.mesto.slice(0, -5);
   // hotový slib nebo cesta domů někoho, kdo už nežije: dřív na ně zápisník čekal navždy
   s.ukoly = s.ukoly?.filter(u => !(u.kdo && s.lide[u.kdo]?.mrtvy && (u.hot || u.k === 'domu')));
   s.pov ??= {};
@@ -1723,6 +1727,9 @@ export const sviti = (id = S.city) => {
 export const kdeSviti = () => Object.keys(S.svit || {}).filter(m => !S.tma?.m[m]);
 /** Vlastnosti samotné rány: platí jen u zbraně, kterou má zrovna v ruce. */
 const RANA = new Set<Mod>(['melee', 'gun', 'hit', 'crit', 'quiet']);
+/** Kolik pancíře dá jeden kus výstroje i s tím, co má navíc. Na hráči i na parťákovi stejně. */
+export const pancirKusu = (s: St): number =>
+  (it(s).arm || 0) + [...(s.m || []), ...(it(s).mm || [])].reduce((a, [k, n]) => a + (k === 'arm' ? n : 0), 0);
 /** Součet všech bonusů: povolání, dovednosti, schopnosti, stránky, účinky, výbava, pravidla vlastních domů. */
 export function mod(m: Mod, /** rána pěstí nebo hodem: co má na sobě zbraň v ruce, to jí nepomůže */ naprazdno = false): number {
   let v = POV[S.cls]?.m[m] || 0;

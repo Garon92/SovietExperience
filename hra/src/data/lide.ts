@@ -310,7 +310,7 @@ export const RYSY: Rys[] = [
     ic: 'rule',
     p: { obch: 6, cest: 10 },
     rec: ['Boty si očisti.', 'Pořádek musí být i po konci světa.'],
-    t: 'V domě, kde je klid, dělá za dva.'
+    t: 'V domě, kde je opravdu klid (přes 70), udělá o 60 % víc.'
   },
   {
     id: 'vtipalek',

@@ -14,7 +14,7 @@ import { rozsvit, rozsv, jeHlavni } from './moc';
 import { audio } from '../audio/audio';
 import { SPD, wait } from './units';
 import { oddech } from './oddech';
-import { jeCas, KDY, odolnost, rekniTmu, rozhodni, slovoT, uVypinace, vratSvetlo, Vysl, zhaslo, zprava } from './tma';
+import { hrozba, jeCas, KDY, odolnost, rekniTmu, rozhodni, slovoT, uVypinace, vratSvetlo, Vysl, zhaslo, zprava } from './tma';
 import { zachvej } from './strach';
 import { zapis } from './denik';
 import { SEFOVE } from '../data/nepratele';
@@ -371,6 +371,8 @@ export async function prijdeTma(G: Hra) {
   const h = S.tma?.hr;
   if (!h || ptala === h.n || G.mode !== 'volno' || G.lock || G.ui.cur || G.rd || G.F || !oddech()) return;
   ptala = h.n;
+  // hráč tu mezitím zapustil kořeny nebo kolem všechno svítí: nikdo nepřijde
+  if (!hrozba()) return void rozhodni();
   const jiste = S.dif === 0 || (S.tma!.st[h.m] || 0) >= h.n,
     q = odolnost(h.m, h.k),
     F = SEFOVE[h.k];

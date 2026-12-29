@@ -2,7 +2,7 @@
 import { tady } from './stanice';
 import { stozarKm } from './krajove';
 import type { Hra } from './base';
-import { S, cityS, clamp, dnes, has, pouzij, storm, sviti, svoje, volne } from '../core/state';
+import { S, cityS, clamp, dnes, has, pouzij, storm, sviti, svoje, volne, zRuky } from '../core/state';
 import type { HlasS } from '../core/state';
 import { R } from '../core/rng';
 import { HLAVNI } from '../data/moc';
@@ -16,6 +16,8 @@ import { jeSpoj } from './koleje';
 import { hl, presne, sig, sigH, vel } from './hlasy';
 import { dejUc } from './ucinky';
 import { zapis } from './denik';
+import { zRukyJde } from './rezie';
+import type { Vol } from '../data/events';
 import { tma } from './nebe';
 import { audio } from '../audio/audio';
 
@@ -34,18 +36,26 @@ export interface Chteji {
   /** kolik jich potřebují */ n: number;
   /** kolik jich hráč poveze: v batohu a v autě */ ma: number;
   /** kolik jich leží doma ve skladu */ sklad: number;
+  /** má jich dost, ale zamčené */ zam?: 1;
 }
 /** Co mu chybí a kolik toho hráč má. Dokud ho šum přehlušuje, neví se to. `auto` = čím se tam pojede; bez něj platí každé, co tu stojí. */
 export function chteji(h: HlasS, auto?: Auto | null): Chteji[] {
   const v = vel(h.id);
   if (!v?.chce || !h.st || !presne(h)) return [];
-  return coMam(v.chce, auto);
+  // co se někomu dává do ruky, z toho zamčené nepůjde; na opravu ano
+  return coMam(v.chce, auto, i => ((v.o as Vol[]) || []).some(o => zRukyJde(o) && o.da?.some(q => q[0] === i)));
 }
 /** Kolik z toho hráč poveze a kolik mu leží doma. */
-export function coMam(L: [string, number][], auto?: Auto | null): Chteji[] {
+export function coMam(L: [string, number][], auto?: Auto | null, darem: (i: string) => boolean = () => false): Chteji[] {
   const A = auto === undefined ? autaTu() : auto ? [auto] : [],
     doma = S.city === S.dom || kamy().includes('sklad') ? S.store : S.cities[S.dom || '']?.sklad || [];
-  return L.map(([i, n]) => ({ i, n, ma: volne(S.inv, i) + A.reduce((a, q) => a + volne(q.nak, i), 0), sklad: volne(doma, i) }));
+  return L.map(([i, n]) => {
+    const vse = [S.inv, ...A.map(a => a.nak)],
+      ma = vse.reduce((a, L) => a + volne(L, i), 0);
+    if (!darem(i)) return { i, n, ma, sklad: volne(doma, i) };
+    const da = zRuky(vse, i);
+    return { i, n, ma: da, sklad: zRuky([doma], i), ...(da < n && ma >= n ? { zam: 1 as const } : {}) };
+  });
 }
 /** Dá se teď něco z toho vzít ze skladu? */
 export const jdeVzit = (L: Chteji[]) => kamy().includes('sklad') && L.some(q => q.ma < q.n && volne(S.store, q.i) > 0);
@@ -104,7 +114,9 @@ export function signal(G: Hra, k: string): { s: number; km: number; rad: [string
     svit = sviti(HLAVNI[k]),
     stoz = stozarKm(),
     oprav = hl().pre.includes(k),
-    dosah = (620 + v * 430 + stoz) * (1 + noc * 0.55) * (svit || oprav ? 1.6 : 1) * (1 - storm() * 0.35),
+    // lepší rádio slyší líp všechno: hlasy i stanice
+    lepsi = hl().dosah,
+    dosah = (620 + v * 430 + stoz + lepsi) * (1 + noc * 0.55) * (svit || oprav ? 1.6 : 1) * (1 - storm() * 0.35),
     s = zmlkla(k) ? 0 : vysilac() ? 1 : clamp(Math.max(1.25 - km / dosah, cityS().kraj === k ? 0.72 - storm() * 0.3 : 0), 0, 1),
     rad: [string, string, number?][] = [['daleko', Math.round(km) + ' km']];
   if (vysilac()) rad.push(['vlastní vysílač', 'slyší všechno', 1]);
@@ -113,6 +125,7 @@ export function signal(G: Hra, k: string): { s: number; km: number; rad: [string
   else if (oprav) rad.push(['opravený vysílač', 'silnější', 1]);
   if (v) rad.push(['tvoje anténa', '+' + v * 430 + ' km', 1]);
   if (stoz) rad.push(['tvůj stožár', '+' + stoz + ' km', 1]);
+  if (lepsi) rad.push(['lepší rádio', '+' + lepsi + ' km', 1]);
   if (storm() > 0.2) rad.push(['vánice', 'ruší', -1]);
   return { s, km, rad };
 }

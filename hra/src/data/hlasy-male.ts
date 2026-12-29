@@ -132,7 +132,7 @@ export const MALE: Maly[] = [
         58,
         { t: '{Celou} jsi měnil mokrá plátna. Pak chtěl jíst.', hl: 1, h: 8, nrg: -30, pov: { m: 12 }, dov: ['lec', 4], xp: 110 },
         { t: 'Nehnuli jste se od něj {do}. Odvezli ho dál. Snad dojeli.', hl: 2, h: 8, nrg: -30, pov: { m: 5 }, xp: 30 },
-        { da: [['bylinky', 2]], m: 'heal' }
+        { dar: 1, da: [['bylinky', 2]], m: 'heal' }
       ),
       dal('Zatáhl{|a} plachtu, ať dovnitř netáhne.', 'Nic u sebe nemám')
     ],

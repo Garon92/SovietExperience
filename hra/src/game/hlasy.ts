@@ -4,7 +4,7 @@ import { S, HlasS, HlasyS, clamp, dayN, obdobi, pan, stat, storm, sviti, kdeSvit
 import { hash, rng } from '../core/rng';
 import type { Rng } from '../core/rng';
 import { CITIES, City, MESTO } from '../data/cities';
-import { misto, kMestu, hlasMista, mistoHlasu, okoli, jeMale } from '../data/mista';
+import { misto, kMestu, hlasMista, mistoHlasu, okoli, jeMale, odVlaku } from '../data/mista';
 import { VYSTAVISTE } from '../data/moskva';
 import { MOSKVA, VEL, VSECHNY, VELKE } from '../data/hlasy';
 import type { Druh, StupenMoskvy, Velky } from '../data/hlasy';
@@ -603,7 +603,6 @@ export function hlasTady(id = S.city): { v: Velky & { maly?: Maly }; h?: HlasS }
   if (!H) return null;
   const b = hlasMista(id);
   if (b) return H.h[b] || !VEL[b] ? null : { v: VEL[b], h: H.L.find(h => h.id === b) };
-  if (H.po) return null;
   for (const h of H.L) {
     const v = vel(h.id);
     if (!v) continue;
@@ -616,8 +615,8 @@ export function kulisa(id = S?.city): (Velky & { maly?: Maly }) | null {
   // na titulní obrazovce ještě žádná hra není
   const H = S?.hl;
   if (!H || hlasMista(id)) return null;
-  if (H.po?.m === id) return vel(H.po.id) || null;
-  return hlasTady(id)?.v || null;
+  // kdo tu ještě čeká, má přednost před tím, s kým je domluveno
+  return hlasTady(id)?.v || (H.po?.m === id && vel(H.po.id)) || null;
 }
 /** Podle čeho se pozná, že se město má postavit znovu: přijel cirkus, nebo naopak odjel. */
 /** Bydlí na místě za hlasem někdo, kdo tam svítí doopravdy? Léčka svítí taky, ale nikdo tam není. */
@@ -636,8 +635,11 @@ export function prijelH() {
   }
   prijelMoc();
 }
+/** O oheň, který hráč rozdělal, se po jeho odjezdu nikdo nestará. */
+export const dohorelo = (id = S.city) => void delete S.cities[odVlaku(id)]?.roz;
 /** Odjezd: co zůstalo stát jen kvůli hráči, je pryč. */
 export function odjelH() {
+  dohorelo();
   const H = S.hl;
   if (!H) return;
   delete H.po;

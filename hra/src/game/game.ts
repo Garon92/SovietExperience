@@ -8,7 +8,7 @@ import { zapis } from './denik';
 import { ozveSe } from './obchod';
 import { KRAJ } from '../data/kraje';
 import { vratTelefon } from './venku';
-import { pamatujVybrane, vratZRuky, type VecU } from './mojeulice';
+import { horiDal, pamatujVybrane, rozdelal, vratZRuky, type VecU } from './mojeulice';
 import { VYROBIT, cenaKusu } from '../data/nabytek';
 import { partaNaDvore } from './sousede';
 import { lampyVchodu, oblecDomy } from './dum';
@@ -137,7 +137,7 @@ import { YardView } from '../world/yardview';
 import { dropProp, klicVeci, odnes, pokacProp } from '../world/estate';
 import { STROMY } from '../data/vyroba';
 import type { Prop } from '../world/estate';
-import { mistoPro, ohne, opravRampu, pridej, rozdelej, zapal } from '../world/pridane';
+import { mistoPro, ohne, opravRampu, pridej, zapal } from '../world/pridane';
 import { obecM, jeCast, jeVlak } from '../data/mista';
 import { SEFOVE } from '../data/nepratele';
 import { jeSidlo, sefCeka, sefUvod } from './sefove';
@@ -500,6 +500,7 @@ export class Game {
     this.city = postav(c, first || prvni(c));
     odnes(this.city, c.gone || {});
     ohne(this.city, ohneHori());
+    horiDal(c, this.city);
     vratTelefon(this as any);
     this.adresy();
     oblecDomy(this);
@@ -736,7 +737,7 @@ export class Game {
   }
   /** Vyhaslé ohniště zase hoří a rozsvítí kus tmy kolem. */
   rozdelejOhen(p: Prop) {
-    rozdelej(this.city, p);
+    rozdelal(this.c, this.city, p);
     this.view.rechunk(p);
     this.outLamps();
   }
@@ -2513,10 +2514,12 @@ export class Game {
     this.domu();
     if (uloz) this.save();
   }
-  xp(n: number) {
+  /** Přidá zkušenosti. Vrátí, kolik jich s bonusy opravdu přibylo. */
+  xp(n: number): number {
     // nová úroveň vrací život, mrtvého ale nevzkřísí
-    if (this.poSmrti()) return;
-    S.xp += Math.round(n * (1 + mod('xp') / 100));
+    if (this.poSmrti()) return 0;
+    const zisk = Math.round(n * (1 + mod('xp') / 100));
+    S.xp += zisk;
     const pred = S.lvl;
     while (S.xp >= need(S.lvl)) {
       S.xp -= need(S.lvl);
@@ -2530,6 +2533,7 @@ export class Game {
     // okno s výběrem nechá napřed doznít, co se právě stalo: výsledek, hodnost, světla kolem
     if (S.lvl > pred) SPD.sim ? this.ui.level() : this.povyseni();
     this.ui.hud();
+    return zisk;
   }
   private povysT = 0;
   /** Výběr schopnosti počká, až dohraje scéna nebo pohled z očí a až se zavře okno, které je zrovna otevřené. */

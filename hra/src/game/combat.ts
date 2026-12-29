@@ -51,7 +51,8 @@ import {
   volne,
   svetloZ,
   dobijSvetlo,
-  zRuky
+  zRuky,
+  pancirKusu
 } from '../core/state';
 import { R, hash } from '../core/rng';
 import { mn } from '../core/rod';
@@ -2312,7 +2313,7 @@ export class Fight {
   mateZasah(u: Unit, k: number, primo = 0) {
     const G = this.G,
       // chrání ho všechno, co má na sobě, ne jen vesta
-      zbroj = Object.values(u.crew?.eq || {}).reduce((a, s) => a + ((s && it(s).arm) || 0), 0),
+      zbroj = Object.values(u.crew?.eq || {}).reduce((a, s) => a + (s ? pancirKusu(s) : 0), 0),
       D = primo || Math.max(1, Math.round(k * propusti(4 + (u.crew?.lvl || 1) * 2 + zbroj)));
     u.hp -= D;
     G.ui.float(u.head, '−' + D, '#ff9a70');

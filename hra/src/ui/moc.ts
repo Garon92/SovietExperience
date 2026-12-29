@@ -1,5 +1,5 @@
 // Okno Moc: město a jeho čísla, celý Svaz s pětiletkou, velké stavby a frakce.
-import { doDni, ks } from '../core/rod';
+import { doDni, ks, mn } from '../core/rod';
 import type { Ui } from './ui';
 import { naVlaku } from '../game/souprava';
 import { S, dayN, it, has, clamp, prizen, prizenN, sviti, pan } from '../core/state';
@@ -16,7 +16,7 @@ import * as M from '../game/moc';
 import * as O from '../game/osady';
 import { poRuce } from '../game/obchod';
 import { rozsvitScena, podleVyhlasky, vratScena } from '../game/svetlo';
-import { cenaOpravy, coSTmou, ohrozene, slovoT, zhaslo } from '../game/tma';
+import { cenaOpravy, coSTmou, kdyTma, ohrozene, slovoT, zhaslo } from '../game/tma';
 import { dojdi, keDverim, zvenku } from '../game/misto';
 import { ic, im, dni, pct, por, coChybi } from './kit';
 import { T } from './rozhovor';
@@ -296,9 +296,9 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
                   : 'Sahá sem tma. Dá se podržet.',
               [
                 ['posílá ji', o.jm],
-                [o.stav === 'tma' ? 'samo se vrátí' : 'přijde', `za ${o.za} ${o.za === 1 ? 'noc' : o.za && o.za < 5 ? 'noci' : 'nocí'}`]
+                [o.stav === 'tma' ? 'samo se vrátí' : 'přijde', o.stav === 'tma' ? 'za ' + mn(o.za, 'den', 'dny', 'dní') : kdyTma(o.za)]
               ] as any
-            )}>${ic(o.stav === 'tma' ? 'moon' : 'bulb')}<div><b>${MESTO[o.m].cs}</b><small>${o.stav === 'tma' ? (o.op ? 'opravář je na cestě' : 'tma') : o.p >= 100 ? 'vydrží' : slovoT(o.p)}</small></div></div>`
+            )}>${ic(o.stav === 'tma' ? 'moon' : 'bulb')}<div><b>${MESTO[o.m].cs}</b><small>${o.stav === 'tma' ? (o.op ? 'opravář je na cestě' : 'tma') : o.jen ? 'lampy cukají' : o.p >= 100 ? 'vydrží' : slovoT(o.p)}</small></div></div>`
         ).join('')}</div></div>`
       : '';
   };

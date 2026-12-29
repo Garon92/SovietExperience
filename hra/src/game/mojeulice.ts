@@ -7,7 +7,7 @@ import { STROMY, UKLID } from '../data/vyroba';
 import { PROPS, propBox, type PropDef, type PropKind } from '../world/props';
 import { dropProp, klicVeci, type Estate, type Prop } from '../world/estate';
 import { key as klicPole } from './yard';
-import { pridej, rozsvitLampu, zhasniLampu } from '../world/pridane';
+import { pridej, rozdelej, rozsvitLampu, zhasniLampu } from '../world/pridane';
 import { maDomov } from './svet';
 import { presunKram } from './kram';
 import { zapis } from './denik';
@@ -372,4 +372,13 @@ export function jdeUlice(G: G): boolean {
   if (G.floor || !G.city || !G.me || !maDomov(G.c)) return false;
   const o = dvereU(G.c, G.city);
   return !!o && Math.hypot(G.me.x - o[0], G.me.z - o[1]) < DOSAH + 6;
+}
+/** Hráč rozdělal oheň: zapíše se, ať hoří i po načtení. */
+export function rozdelal(c: City, E: Estate, p: Prop) {
+  (c.roz ||= []).push(klicVenku(E, E.props.indexOf(p), p));
+  rozdelej(E, p);
+}
+/** Ohně, které tu hráč rozdělal, zase hoří. */
+export function horiDal(c: City, E: Estate) {
+  if (c.roz) E.props.forEach((p, i) => p.zhasle && c.roz!.includes(klicVenku(E, i, p)) && rozdelej(E, p));
 }

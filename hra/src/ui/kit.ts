@@ -4,7 +4,7 @@ import { IC } from './icons.gen';
 import { ITEMS, ORDER, QN, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import { MOD, Mod } from '../data/rules';
 import { sytiV } from '../game/souprava';
-import { S, St, it, jeZam, maxAp, mistoZbrani, mod, temp } from '../core/state';
+import { S, St, it, jeZam, maxAp, mistoZbrani, mod, pancirKusu, temp } from '../core/state';
 import { POV } from '../data/postava';
 import { hlavniSur } from '../data/kuchyne';
 import { LIDI, LW } from '../render/portret/lide';
@@ -161,6 +161,14 @@ export const por = (id: string, round = false, cls = '') => `<div class="por ${c
 export const itm = (s: St, k: string | number, cls = '', pri = '') =>
   `<div class="it q${it(s).slot ? s.q || 0 : Math.min(it(s).q, 3)} ${cls}" data-k="${k}" data-i="${s.i}" data-n="${s.n}" data-q="${s.q || 0}"${s.m?.length ? ` data-m='${JSON.stringify(s.m)}'` : ''}${s.mt || s.up || s.jm || s.o || s.u ? ` data-x='${JSON.stringify({ mt: s.mt, up: s.up, jm: s.jm, o: s.o && Math.round(s.o), u: s.u })}'` : ''}>${imK(s)}${s.jm ? '<span class="jm">★</span>' : ''}${s.n > 1 ? `<span class="n">${s.n}</span>` : ''}${it(s).slot && better(s) ? '<span class="up">▲</span>' : ''}${pri}</div>`;
 export const zamek = (s: St) => (jeZam(s) ? `<span class="zk">${ic('zamek')}</span>` : '');
+/** Lepší kus na parťáka, než má teď. Platí na něm hlavně pancíř; teprve při stejném rozhodne, který je celkově lepší. */
+export function lepsiNaDruha(sl: string, L: St[], o?: St): St | undefined {
+  const proti = (a: St, b: St) => (sl === 'zbran' ? 0 : pancirKusu(a) - pancirKusu(b)),
+    s = L.filter(s => it(s).slot === sl && !jeZam(s) && !s.jm).sort((a, b) => proti(b, a) || score(b) - score(a))[0];
+  if (!s || !o) return s;
+  const p = proti(s, o);
+  return p > 0 || (!p && score(s) > score(o) + 0.4) ? s : undefined;
+}
 /** Jak dobrý kus výbavy to je, jedním číslem. */
 export const score = (s: St) => {
   const d = it(s);

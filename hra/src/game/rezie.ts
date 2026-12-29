@@ -36,7 +36,8 @@ import {
   jeZam,
   kusy,
   zKrabic,
-  pribude
+  pribude,
+  dar
 } from '../core/state';
 import { R, hash } from '../core/rng';
 import { ITEMS, LOOT } from '../data/items';
@@ -341,7 +342,8 @@ const strelna = (L: St[][], n = 1) =>
     return !!a && (s.z || 0) + L.reduce((k, l) => k + volne(l, a), 0) >= n;
   });
 /** Dává, prodává nebo mění hráč něco s někým? Na opravu zámek neplatí, na cizí ruce ano. */
-const zRukyJde = (v: Vol) => !!v.dar || v.ic === 'swap' || /^(Dát|Darovat|Nalít|Dolít|Přinést|Přivézt|Prodat|Rozdat|Nabídnout|Pohostit) /.test(v.cs);
+export const zRukyJde = (v: Vol) =>
+  !!v.dar || v.ic === 'swap' || /^(Dát|Darovat|Nalít|Dolít|Přinést|Přivézt|Prodat|Rozdat|Nabídnout|Pohostit) /.test(v.cs);
 /** Smí hráč tuhle volbu? Musí platit všechno, co chce, a co chybí, to se řekne najednou. */
 export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
   const L = dosah(kde, G),
@@ -462,14 +464,18 @@ export function zTabulky(tbl: string, n: number, bonus = 0): St[] {
   return o;
 }
 /** Pověst: klíč m = tohle město, k = kraj, jinak přímo f:frakce. Co se stane cestou, to se vypráví tam, kam jedeš. */
-export function povest(kl: string, n: number) {
+export function povest(kl: string, n: number): number {
   const k =
     kl === 'm' ? 'm:' + obecM(kMestu(CESTA?.kam || S.city)) : kl === 'k' ? 'k:' + ((CESTA ? misto(CESTA.kam)?.kraj : cityS().kraj) || 'stred') : kl;
   // v kukle tě pozná jen půlka svědků
   if (n < 0 && /^[mk]:/.test(k) && S.eq.oblicej?.i === 'kukla') n *= 0.5;
-  S.pov[k] = clamp((S.pov[k] || 0) + n, -100, 100);
+  // s frakcemi, se kterými je hráč zadobře, to jde rychleji odkudkoliv, nejen z jejich žádostí
+  if (n > 0 && k.startsWith('f:') && dar('povest')) n *= 1.33;
+  const pred = S.pov[k] || 0;
+  S.pov[k] = clamp(pred + n, -100, 100);
   // mluvčí kraje: co uděláš v jednom městě, ví celý kraj
   if (k[0] === 'm' && n > 0 && um('recKraj')) povest('k:' + (misto(k.slice(2))?.kraj || 'stred'), n * 0.5);
+  return Math.round((S.pov[k] - pred) * 10) / 10;
 }
 export const FRAKCE_CS: Record<string, string> = {
   odbory: 'odbory',
@@ -626,10 +632,16 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     S.hp = f.hp > 0 ? Math.max(pred, Math.min(maxHp(), pred + f.hp)) : Math.min(pred, Math.max(5, pred + f.hp));
     f = { ...f, hp: Math.round(S.hp - pred) };
   }
-  if (f.warm) S.warm = clamp(S.warm + f.warm, 0, 100);
-  if (f.food) S.food = clamp(S.food + f.food, 0, 100);
-  if (f.water) S.water = clamp(S.water + f.water, 0, 100);
-  if (f.rad) S.rad = clamp(S.rad + f.rad * (stranka('plice') && f.rad > 0 ? 0.5 : 1), 0, 100);
+  // výsledek ukáže, co se opravdu změnilo: plný se víc nenají a dobré plíce pustí půlku
+  const zmen = (k: 'warm' | 'food' | 'water' | 'rad' | 'nrg', n: number) => {
+    const pred = S[k];
+    S[k] = clamp(pred + n, 0, 100);
+    f = { ...f, [k]: Math.round((S[k] - pred) * 10) / 10 };
+  };
+  if (f.warm) zmen('warm', f.warm);
+  if (f.food) zmen('food', f.food);
+  if (f.water) zmen('water', f.water);
+  if (f.rad) zmen('rad', f.rad * (stranka('plice') && f.rad > 0 ? 0.5 : 1));
   if (f.do !== undefined) f = doKdy(f);
   // zkratka zkrátí jen cestu, která ještě zbývá: čas na světě nikdy neteče zpátky
   if (f.h! < 0) f = { ...f, h: -Math.round(((kde === 'cesta' && ZKRAT?.(-f.h! * 60)) || 0) / 6) / 10 || undefined };
@@ -644,19 +656,19 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     if (dayN() !== d) G.newDay();
     G.smenaUlice();
   }
-  if (f.nrg) S.nrg = clamp(S.nrg + f.nrg, 0, 100);
+  if (f.nrg) zmen('nrg', f.nrg);
   if (f.calm && G.floor) G.calm(f.calm, f.calm > 0 ? 'Klid' : 'Neklid', 'quiet');
   else if (f.calm && dom) {
     const h = dom.houses[hk(dom.base.b, dom.base.sec)];
     if (h && !h.mine) h.klid = clamp(h.klid + f.calm, 0, 100);
   }
   // za hlasem se chodí daleko: každý musí hráče znatelně posunout, i když už je silný
-  if (f.xp) G.xp(Math.round(k.hlas ? f.xp * (1 + S.lvl * 0.35) : f.xp));
+  if (f.xp) f = { ...f, xp: G.xp(Math.round(k.hlas ? f.xp * (1 + S.lvl * 0.35) : f.xp)) };
   if (f.fce) {
     const z = f.fce();
     if (z) pozn.push(z);
   }
-  for (const [p, n] of Object.entries(f.pov || {})) povest(p, n);
+  if (f.pov) f = { ...f, pov: Object.fromEntries(Object.entries(f.pov).map(([p, n]) => [p, povest(p, n)])) };
   if (f.uc) dejUc(f.uc[0], (f.uc[1] || 1) * 1440);
   if (f.bez) zrusUc(f.bez);
   if (f.dov) cvic(f.dov[0], f.dov[1] * 12);

@@ -31,6 +31,17 @@ export const KDY = 10.5 * 60;
 /** Od kolika svítících měst už hráč nedostává okno, jen zprávu a značku na mapě: velká říše by ho jinak uklikala. */
 const OKEN = 12;
 const T = (): TmaS => (S.tma ||= { m: {}, od: 0, st: {}, la: {} });
+/** Kolikátý den to je podle kalendáře. Tma chodí večer dne, jehož číslo má její noc, a co má svítit, svítí od půlnoci po té noci. */
+const dnes = () => Math.floor(S.t / 1440);
+/** Za kolik dní sáhne tma na město: 0 = dnes večer. */
+const doTmy = (n: number) => Math.max(0, n - dnes());
+/** Za kolik dní bude zase svítit: světlo se vrací o půlnoci. */
+const doSvetla = (zp: number) => Math.max(1, zp + 1 - dnes());
+/** Co opravdu hrozí. Když hráč ve městě mezitím bydlí nebo kolem svítí, varování už neplatí. */
+export const hrozba = () => {
+  const h = S.tma?.hr;
+  return h && okraj(h.m) ? h : undefined;
+};
 
 // ——— kde světlo končí ———
 const NEJ = new Map<string, string[]>();
@@ -122,21 +133,21 @@ export interface Ohrozeni {
 /** Co mapa ukáže: nejvýš jedno ohrožené město a všechna zhaslá. */
 export function ohrozene(): Ohrozeni[] {
   const t = S.tma,
-    n = nocT(),
+    h = hrozba(),
     o: Ohrozeni[] = [];
   if (!t) return o;
-  if (t.hr)
+  if (h)
     o.push({
-      m: t.hr.m,
+      m: h.m,
       stav: 'hrozi',
-      k: t.hr.k,
-      jm: SEFOVE[t.hr.k]?.cs || '',
-      za: Math.max(0, t.hr.n - n),
-      p: drziDo(t.hr.m) >= t.hr.n ? 100 : odolnost(t.hr.m, t.hr.k).p,
+      k: h.k,
+      jm: SEFOVE[h.k]?.cs || '',
+      za: doTmy(h.n),
+      p: S.dif === 0 || drziDo(h.m) >= h.n ? 100 : odolnost(h.m, h.k).p,
       ...(S.dif === 0 ? { jen: 1 as const } : {})
     });
   for (const [m, x] of Object.entries(t.m))
-    o.push({ m, stav: 'tma', k: x.k, jm: SEFOVE[x.k]?.cs || '', za: Math.max(1, x.zp - n), p: 0, ...(x.op ? { op: 1 as const } : {}) });
+    o.push({ m, stav: 'tma', k: x.k, jm: SEFOVE[x.k]?.cs || '', za: doSvetla(x.zp), p: 0, ...(x.op ? { op: 1 as const } : {}) });
   return o;
 }
 export const zhaslo = (id: string) => !!S.tma?.m[obecM(id)];
@@ -209,11 +220,11 @@ export const lampyDo = (m: string): [string, number][] => [
 const LAMP = 3;
 /** Volby, jak ohrožené město podržet. Dvě jsou jisté, třetí je dobrodružství a čtvrtá nic nestojí. */
 export function posily(G: Hra): Vol[] {
-  const h = T().hr;
+  const h = hrozba();
   if (!h) return [];
   const m = h.m,
     tam = obecM(S.city) === m,
-    /** tuhle noc už je o město postaráno, druhá hlídka by nic nezlepšila */ jiste = drziDo(m) >= h.n,
+    /** tuhle noc už je o město postaráno, nebo lampy jen cukají: hlídka by nic nezlepšila */ jiste = S.dif === 0 || drziDo(m) >= h.n,
     /** víc lamp už se nevejde: další zásilka jen podrží, co svítí */ plno = (T().la[m] || 0) >= LAMP;
   return [
     // lampy, které by nic nezlepšily ani neprodloužily, si město nevezme
@@ -261,16 +272,20 @@ export function posily(G: Hra): Vol[] {
     { cs: 'Nechat to na nich', ic: 'end', p: 100, vp: slovoT(jiste ? 100 : odolnost(m, h.k).p), ok: { t: 'Sedí tam u lamp a čekají.' } }
   ] as Vol[];
 }
-const kdyCs = (n: number) => {
-  const za = n - nocT();
-  return za <= 0 ? 'dnes v noci' : za === 1 ? 'zítra v noci' : `za ${za} noci`;
-};
+/** Kdy tma přijde, slovy a podle kalendáře. */
+export const kdyTma = (za: number) => (za <= 0 ? 'dnes ve 22.30' : za === 1 ? 'zítra ve 22.30' : `za ${mn(za, 'den', 'dny', 'dní')} ve 22.30`);
+const kdyCs = (n: number) => kdyTma(doTmy(n));
 /** Situace, kterou se hráč dozví, že na některé město sahá tma. Dá se otevřít i z mapy. */
 export function varovani(G: Hra): { s: any; k: {} } {
   const h = T().hr!,
-    /** co o městě platilo, když se zpráva psala */ stav = () => (S.tma?.hr?.m === h.m ? [S.tma.hr.n, drziDo(h.m), S.tma.la[h.m] || 0].join() : ''),
+    /** co o městě platilo, když se zpráva psala */ stav = () => (hrozba()?.m === h.m ? [S.tma!.hr!.n, drziDo(h.m), S.tma!.la[h.m] || 0].join() : ''),
     psano = stav();
-  const t = drziDo(h.m) >= h.n ? '„Lampy hlídáme. Tuhle noc vydrží.“' : '„Krajní lampy cukají a nikdo k nim nechce jít.“';
+  const t =
+    S.dif === 0
+      ? '„Lampy cukají. Zhasnout ale nezhasnou.“'
+      : drziDo(h.m) >= h.n
+        ? '„Lampy hlídáme. Tuhle noc vydrží.“'
+        : '„Krajní lampy cukají a nikdo k nim nechce jít.“';
   return {
     s: {
       id: 'tma',
@@ -292,21 +307,22 @@ export const cenaOpravy = (m: string): [string, number][] => [
   ['kabel', 1 + Math.floor((MESTO[m]?.pop || 1) / 3)],
   ['soucastky', 1 + Math.floor((MESTO[m]?.pop || 1) / 2)]
 ];
-/** Za kolik nocí bude svítit, když opravář vyrazí hned. Kam vede z domova opravená trať, tam je vlakem do rána. */
+/** Za kolik dní bude svítit, když opravář vyrazí hned. Kam vede z domova opravená trať, tam je vlakem do rána. */
 export const denOpravy = (m: string) => (poKolejich(obecM(domov()), m) ? 1 : 1 + Math.min(3, Math.round(kmDomu(m) / 700)));
 /** Pošle do zhaslého města opraváře. Materiál dává ten, kdo ho posílá. */
 function opravar(m: string) {
   const x = T().m[m];
   if (!x) return;
   x.op = 1;
-  x.zp = Math.min(x.zp, nocT() + denOpravy(m));
+  // „do rána“ je do rána, ať vyrazí dopoledne, nebo odpoledne
+  x.zp = Math.min(x.zp, dnes() + denOpravy(m) - 1);
   audio.sfx('repair', { vol: 0.6 });
 }
 /** Zhaslé město: poslat opraváře, dojet, nebo počkat. Otevře se ráno poté, nebo z mapy. */
 export function zhasleOkno(G: Hra, m: string): { s: any; k: {} } {
   const x = T().m[m],
     kam = kamOdesli(m),
-    za = Math.max(1, x.zp - nocT()),
+    za = doSvetla(x.zp),
     op = x.op;
   return {
     s: {
@@ -345,7 +361,7 @@ export function zhasleOkno(G: Hra, m: string): { s: any; k: {} } {
   };
 }
 /** Co ohrožené nebo zhaslé město nabízí; null = s tím městem nic není. Pro mapu a pro okno moci. */
-export const coSTmou = (G: Hra, m: string) => (S.tma?.m[m] ? zhasleOkno(G, m) : S.tma?.hr?.m === m ? varovani(G) : null);
+export const coSTmou = (G: Hra, m: string) => (S.tma?.m[m] ? zhasleOkno(G, m) : hrozba()?.m === m ? varovani(G) : null);
 /** Světlo je zpátky: ať ho nahodil hráč, opravář, nebo lidé sami. Vrátí, kolik lidí od hráče odešlo domů. */
 export function vratSvetlo(m: string, hrac = false): number {
   const t = T();
@@ -463,7 +479,8 @@ export const zprava = (v: Vysl) => {
 };
 /** Jednou denně, i na cestě: co se vrátilo, co zhaslo, když se hráč nedíval, a na koho si tma myslí teď. */
 export function denTmy(N: string[]) {
-  const n = nocT();
+  // nový den začíná uprostřed noci; kdo se probral až odpoledne, tomu se počítá stejně
+  const n = dnes() - 1;
   // kdo se o město zrovna pere, ten rozhodne sám
   if (jeCas() && !uVypinace.ted()) {
     const v = rozhodni();

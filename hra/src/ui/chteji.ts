@@ -8,7 +8,14 @@ import type { Chteji } from '../game/radio';
 /** `mal` = na zavřenou kartu stačí ikona, barva řekne zbytek. */
 export const chtejiHtml = (L: Chteji[], mal = false, co = 'Chtějí'): string =>
   L.map(q => {
-    const kde = q.ma >= q.n ? 'Máš to s sebou.' : q.sklad ? `Ve skladu máš ${q.sklad}.` : odkudKratce(q.i);
+    const kde =
+      q.ma >= q.n
+        ? 'Máš to s sebou.'
+        : q.zam
+          ? 'Máš to s sebou, ale zamčené. Odemkni to v batohu.'
+          : q.sklad
+            ? `Ve skladu máš ${q.sklad}.`
+            : odkudKratce(q.i);
     return `<span class="chc ${q.ma >= q.n ? 'd' : 'z'}" ${T(`${co}: ${ITEMS[q.i].cs.toLowerCase()}`, kde, [
       ['třeba', `${q.n}×`],
       ['máš u sebe', `${q.ma}×`, q.ma >= q.n ? 1 : -1]

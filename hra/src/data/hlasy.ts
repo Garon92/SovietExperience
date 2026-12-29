@@ -327,6 +327,7 @@ export const VELKE: Velky[] = [
           { t: '„Od hladových neberu a chytrákům nedávám.“', xp: 10 },
           {
             m: 'talk',
+            dar: 1,
             da: [
               ['mouka', 2],
               ['cukr', 1]
@@ -751,9 +752,11 @@ export const VELKE: Velky[] = [
       s: '„Pec nesmí vychladnout. Od toho je to pec.“',
       o: [
         V('Helmu', 'shield', 100, { t: 'Ještě teplá. Uvnitř má vyklepané tvoje jméno.', hl: 1, give: 'helma', xp: 70 }, undefined, {
+          dar: 1,
           da: [['srot', 10]]
         }),
         V('Sekeru', 'sekera', 100, { t: 'Rozsekla kovadlinu. „Tu platit nemusíš.“', hl: 1, jm: 'ledovka', xp: 70 }, undefined, {
+          dar: 1,
           da: [['srot', 16]]
         }),
         V('Chvíli mu dmýchat', 'fire', 100, {
@@ -1458,7 +1461,7 @@ export const VELKE: Velky[] = [
           100,
           { t: 'Mlčeli jste tři hodiny. Pak ti dala saně i se soby.', hl: 1, auto: 'sobi', give: 'kozich', h: 3, warm: 50, xp: 80 },
           undefined,
-          { da: [['caj', 2]] }
+          { dar: 1, da: [['caj', 2]] }
         ),
         V(
           'Zůstat a hlídat stádo',
@@ -2099,7 +2102,7 @@ export const VELKE: Velky[] = [
           100,
           { t: 'Ještě chvíli kašlal. Pak si řekl o med.', hl: 1, skl: [['med', 5]], xp: 80, pov: { m: 6 } },
           undefined,
-          { da: [['bylinky', 2]] }
+          { dar: 1, da: [['bylinky', 2]] }
         ),
         V('Dát mu penicilin', 'pills', 100, { t: 'Za dva dny tancoval mezi úly.', hl: 1, skl: [['med', 8]], xp: 120, pov: { m: 10 } }, undefined, {
           da: [['penicilin', 1]]
@@ -2498,7 +2501,7 @@ export const VELKE: Velky[] = [
           100,
           { t: 'Nevěsta ti dala stuhu. „Přijedeme na křtiny.“ Přijeli.', hl: 1, nal: 0.9, crew: true, skl: [['vino', 4]], h: 8, xp: 140 },
           undefined,
-          { da: [['mydlo', 1]] }
+          { dar: 1, da: [['mydlo', 1]] }
         ),
         dal('Autobus zatroubil Mendelssohna.')
       ],
@@ -2573,7 +2576,7 @@ export const VELKE: Velky[] = [
             xp: 150
           },
           undefined,
-          { da: [['cokolada', 1]] }
+          { dar: 1, da: [['cokolada', 1]] }
         ),
         V(
           'Prohledat a zmizet',
@@ -2952,7 +2955,7 @@ export const VELKE: Velky[] = [
           xp: 130
         }),
         V('Roznést ostatní balíky', 'dopis', 100, {
-          t: 'Čtyři dny po stepi. V každé jurtě čaj. Brašna zůstala tobě.',
+          t: 'Den a noc po stepi. V každé jurtě čaj. Brašna zůstala tobě.',
           hl: 1,
           poh: 'ural',
           jm: 'bezedny',

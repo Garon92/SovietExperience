@@ -355,7 +355,7 @@ function prih(G: G, id: string, po: () => void) {
       ic: v.ic,
       p: v.p ?? 100,
       ...(v.a ? { a: v.a } : {}),
-      ...(v.da ? { da: v.da } : {}),
+      ...(v.da ? { da: v.da, dar: v.dar } : {}),
       ok: F(v.ok),
       ...(v.no ? { no: F(v.no) } : {})
     }));

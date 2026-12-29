@@ -811,9 +811,15 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
     kapsaPryc(G as any, u);
     if (ok) {
       const { g, r } = zKapsy(n);
-      stat('okradeno');
+      // prázdná kapsa není kořist
+      if (g || r) stat('okradeno');
       if (stranka('svedomi')) dejUc('svedomi', 1440);
-      return { t: '…Říkal' + (S.zena ? 'a' : '') + ' jsi něco?', got: g ? [g] : [], pozn: r ? [`+${r} ₽`] : [], ok: true };
+      return {
+        t: '…Říkal' + (S.zena ? 'a' : '') + ' jsi něco?',
+        got: g ? [g] : [],
+        pozn: r ? [`+${r} ₽`] : g ? [] : ['Kapsa byla prázdná'],
+        ok: true
+      };
     }
     pamatuj(c, 'okradl');
     povest('m', -5);
@@ -836,11 +842,17 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
       n.rub -= r;
       pamatuj(c, 'hrozil');
       povest('m', -4);
-      stat('okradeno');
+      if (g.length || r) stat('okradeno');
       if (stranka('svedomi')) dejUc('svedomi', 2 * 1440);
       zrada(G);
       pryc();
-      return { t: rekni('strach', f), ev: 'pryc', got: g, pozn: r ? [`+${r} ₽`] : [], ok: true };
+      return {
+        t: rekni('strach', f),
+        ev: 'pryc',
+        got: g,
+        pozn: r ? [`+${r} ₽`] : g.length ? [] : ['Neměl' + (c.f ? 'a' : '') + ' u sebe nic'],
+        ok: true
+      };
     }
     pamatuj(c, 'hrozil');
     povest('m', -2);

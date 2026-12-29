@@ -4,9 +4,10 @@ import { S, Crew, City, zKrabic, um, cesta, dayN, stat, clamp, it, take, cityS, 
 import { maRys } from './lide';
 import { ITEMS } from '../data/items';
 import { misto } from '../data/mista';
+import { JOBS } from '../data/rules';
 import { R } from '../core/rng';
 import type { Dov } from '../data/postava';
-import { platny, proLidi } from './domov';
+import { jinaPrace, platny, proLidi } from './domov';
 import { roste, ulehl } from './parta';
 import { objevU, zbyvaMist } from './cestuj';
 import { cvic } from './vyvoj';
@@ -146,6 +147,7 @@ export function denVyprav(G: Hra, N: string[]) {
     for (const q of L) {
       q.mood = Math.min(3, q.mood + (zle ? -0.5 : 0.35));
       if (q.dov) q.dov[V.dov] = Math.min(100, (q.dov[V.dov] || 0) + 2.4);
+      if (jinaPrace(q)) N.push(`${q.name.split(' ')[0]} teď doma ${JOBS[q.job][0].toLowerCase()}, jde ${q.f ? 'jí' : 'mu'} to líp`);
     }
     if (zle) {
       const q = R.pick(L);

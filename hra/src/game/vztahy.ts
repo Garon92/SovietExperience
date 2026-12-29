@@ -205,6 +205,8 @@ export function naucene(q: Crew) {
   k.lvl = q.lvl;
   k.xp = q.xp;
   k.dov = { ...k.dov, ...q.dov };
+  // rána se rozloučením nezahojí
+  k.zran = lezi(q) ? q.zran : undefined;
 }
 /** Má někoho venku: živého a jiného než `krome`. */
 const maVenku = (id: string, krome?: string) =>
@@ -297,7 +299,7 @@ export function pustScenu(G: Hra, x: { s: Scena; a: Crew; b: Crew }) {
       ic: v.ic,
       p: v.p ?? 100,
       m: v.m as any,
-      ...(v.da ? { da: v.da } : {}),
+      ...(v.da ? { da: v.da, dar: v.dar } : {}),
       ...(v.jid ? { jid: v.jid } : {}),
       ok: F(v.ok),
       ...(v.no ? { no: F(v.no) } : {})

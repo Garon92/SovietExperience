@@ -56,7 +56,7 @@ export function vysledek(f: Fx): string {
       d = k === 'rad' || k === 'h' ? v < 0 : v > 0;
     return `<span class="${d ? 'd' : 'z'}">${ic(i)}${k === 'h' ? pm(v) + ' h' : cs + ' ' + pm(v)}</span>`;
   });
-  for (const [p, n] of Object.entries(f.pov || {})) o.push(`<span class="${n > 0 ? 'd' : 'z'}">${ic('flag')}${povCs(p)} ${pm(n)}</span>`);
+  for (const [p, n] of Object.entries(f.pov || {})) if (n) o.push(`<span class="${n > 0 ? 'd' : 'z'}">${ic('flag')}${povCs(p)} ${pm(n)}</span>`);
   if (f.uc && UCINKY[f.uc[0]]) o.push(`<span class="${UCINKY[f.uc[0]].dob ? 'd' : 'z'}">${ic(UCINKY[f.uc[0]].ic)}${UCINKY[f.uc[0]].cs}</span>`);
   return o.length ? `<div class="vys">${o.join('')}</div>` : '';
 }

@@ -420,12 +420,12 @@ for (const [rub, tal, jede] of [
 
 // ═════════ z ruky do ruky: zamčené nedá v žádné příhodě, i když se tlačítko jmenuje jakkoliv ═════════
 {
-  // tohle si hráč spotřebuje sám: na opravu, na oheň, na ošetření. Nová volba patří sem, nebo k předání
+  // tohle si hráč spotřebuje sám: na opravu, na oheň, na past. Co skončí u někoho jiného, i u zvířete, patří k předání
   const PRO_SEBE = new Set(
     (
-      'c_pneu/Vyměnit c_porod/Zatopit jí c_nafta/Zapálit pod ním oheň c_obrazy/Zakrýt je r_vsibir2/Hodit mu maso r_jakut1/Rozdělat oheň ' +
-      'r_pobalti2/Zapálit svou r_kavkaz2/Opravit lano u_stavka/Napsat jim ho d_mrkev/Zalít ji d_led/Rozmrazit d_kapky/Ošetřit ho h_trubka/Vyměnit ji ' +
-      'h_trubka/Zalepit h_krysy/Nastražit past p_oslava/Upéct dort p_horecka/Zábaly a čaj p_oltar/Zapálit svíčku p_kompas/Dolít p_strecha/Uvařit kávu ' +
+      'c_pneu/Vyměnit c_porod/Zatopit jí c_nafta/Zapálit pod ním oheň c_obrazy/Zakrýt je r_jakut1/Rozdělat oheň ' +
+      'r_pobalti2/Zapálit svou r_kavkaz2/Opravit lano d_mrkev/Zalít ji d_led/Rozmrazit h_trubka/Vyměnit ji ' +
+      'h_trubka/Zalepit h_krysy/Nastražit past p_oslava/Upéct dort p_oltar/Zapálit svíčku ' +
       'm_konec/Slavit y_pasy/Zatopit pod nimi y_kabel/Vyměnit y_kbelik/Nastražit past k_zizen/Zapálit pod ním oheň a_led/Umýt křídla vodkou'
     )
       .split(/ (?=[a-z]+_?[a-z0-9]*\/)/)

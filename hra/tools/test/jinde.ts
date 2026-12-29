@@ -430,6 +430,8 @@ over(Object.keys(tokDne(undefined)).length === 0, 'přehled: neznámé město n�
 // ——— 5. hlídka se platí jednou a okno říká totéž co mapa ———
 {
   const { G } = nova('saratov', 123457);
+  // varování platí, jen dokud město svítí na okraji světla
+  (S.svit ||= {}).volgograd = 1;
   S.tma = { m: {}, hr: { m: 'volgograd', n: 19, k: 'povolzi' }, od: 0, st: {}, la: {} } as any;
   const V = () => posily(G) as any[],
     hlidka = () => V().find(q => q.ic === 'eye'),

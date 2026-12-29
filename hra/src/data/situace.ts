@@ -520,7 +520,7 @@ export const NOVE: Sit[] = [
     'dog',
     'Medvěd sedí u silnice jako pes.',
     [
-      V('Hodit mu maso', 'meat', 100, { t: 'Šel s tebou až k řece.', xp: 30, uc: ['odvaha', 1] }, undefined, { da: [['maso', 1]] }),
+      V('Hodit mu maso', 'meat', 100, { t: 'Šel s tebou až k řece.', xp: 30, uc: ['odvaha', 1] }, undefined, { dar: 1, da: [['maso', 1]] }),
       V('Čekat', 'wait', 74, { t: 'Zívl a odešel.', h: 2 }, { t: 'Nečekal on.', boj: ['medved', 1] }),
       V('Na něj', 'swords', 100, { t: 'Vstal. Je ho hodně.', boj: ['medved', 1] })
     ],
@@ -1146,7 +1146,7 @@ export const NOVE: Sit[] = [
     'hlasuj',
     'Stávka. Nesou transparent bez nápisu.',
     [
-      V('Napsat jim ho', 'barva', 100, { t: 'CHLEBA. Prosté a pravdivé.', pov: { 'f:odbory': 9, m: 4 } }, undefined, { da: [['barva', 1]] }),
+      V('Napsat jim ho', 'barva', 100, { t: 'CHLEBA. Prosté a pravdivé.', pov: { 'f:odbory': 9, m: 4 } }, undefined, { dar: 1, da: [['barva', 1]] }),
       V('Přidat se', 'people', 100, { t: 'Šli jste třikrát kolem bloku.', h: 2, pov: { 'f:odbory': 5 } }),
       V(
         'Nabídnout práci',
@@ -1336,6 +1336,7 @@ export const NOVE: Sit[] = [
     [
       V('Podívat se', 'eye', 56, { t: 'Lékařská brašna. A mapa.', loot: 'lekar', n: 2, tip: true }, { t: 'Krysy taky krvácejí.', boj: ['krysa', 4] }),
       V('Ošetřit ho', 'bandage', 100, { t: 'Kluk s kulkou v noze. Zapamatuje si tě.', calm: 15, pov: { m: 7 }, xp: 25 }, undefined, {
+        dar: 1,
         da: [['obvaz', 1]]
       }),
       pryc('Zavřel[|a] jsi dveře hodně potichu.')
@@ -1698,7 +1699,7 @@ export const NOVE: Sit[] = [
         56,
         { t: 'Teta by na tebe byla pyšná.', ver: 14, zran: 2, dov: ['lec', 5] },
         { t: 'Nezabralo to.', zran: 7, ver: 3 },
-        { m: 'heal', da: [['caj', 1]] }
+        { m: 'heal', dar: 1, da: [['caj', 1]] }
       ),
       V('Nechat vyspat', 'sleep', 100, { t: 'Prospal{|a} skoro týden.', zran: 5, ver: -7 })
     ],
@@ -1816,7 +1817,10 @@ export const NOVE: Sit[] = [
     '{jm} vypil{|a} líh z kompasu.',
     [
       V('Na vzduch s {ním|ní}', 'walk', 100, { t: 'Sever už ukazuje zase správně.', zran: 1, ver: -3 }),
-      V('Dolít', 'vodka', 100, { t: 'Vyprávěl{|a} do rána. I o skladu.', tip: true, ver: 11, uc: ['opily', 1] }, undefined, { da: [['vodka', 1]] }),
+      V('Dolít', 'vodka', 100, { t: 'Vyprávěl{|a} do rána. I o skladu.', tip: true, ver: 11, uc: ['opily', 1] }, undefined, {
+        dar: 1,
+        da: [['vodka', 1]]
+      }),
       V('Vylít zbytek', 'x', 100, { t: 'Nenávist na dva dny, střízlivost na tři.', ver: -8 })
     ],
     { kdo: 'parta', rys: ['opilec'] }
@@ -1872,7 +1876,7 @@ export const NOVE: Sit[] = [
     'moon',
     '{jm} stál{|a} celou noc na střeše. Nikdo nepřišel.',
     [
-      V('Uvařit kávu', 'cup', 100, { t: 'Voněla až dolů.', ver: 18 }, undefined, { da: [['kava', 1]] }),
+      V('Uvařit kávu', 'cup', 100, { t: 'Voněla až dolů.', ver: 18 }, undefined, { dar: 1, da: [['kava', 1]] }),
       V('Poděkovat', 'hand', 100, { t: '„Příště zase.“', ver: 8, najezd: 1 }),
       V('Poslat spát', 'bed', 100, { t: 'Spal{|a} i s čepicí.', ver: 4 })
     ],

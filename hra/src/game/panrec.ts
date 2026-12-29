@@ -3,7 +3,7 @@ import type { Hra } from './base';
 import { S, hour, pan } from '../core/state';
 import { MESTO } from '../data/cities';
 import { SEFOVE } from '../data/nepratele';
-import { nocT } from './tma';
+import { hrozba, nocT } from './tma';
 import { chceMluvit, pamet, panDomova, smiMluvit, vratCekajici, veta } from './pani';
 import { panHlas, panMluvi } from '../ui/panhlas';
 import { ranniVykupne } from './tahy';
@@ -25,7 +25,7 @@ const rekl = (k: string) => {
 export function krokPana(G: Hra) {
   if (G.mode !== 'volno' || G.lock || G.ui.cur || G.rd || G.F || panMluvi() || !oddech()) return;
   // večer té noci, kdy si někdo jde pro město na okraji světla: ozve se, ať je hráč kdekoliv, kde hraje rádio
-  const o = S.tma?.hr;
+  const o = hrozba();
   if (o && !o.hl && o.n === nocT() && hour() >= 18 && hour() < 22 && !G.city.vlastni && smiMluvit(o.k)) {
     o.hl = 1;
     return panHlas(G, o.k, veta(o.k, 'mesto'), 'zle');

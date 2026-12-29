@@ -3,7 +3,7 @@ import { cimTam, kudyTam } from '../game/kudytam';
 import { kolikJe, odlozeno } from '../game/odlozene';
 import { oken as okenM } from '../game/obyvatele';
 import { nalezeny } from '../game/divy';
-import { coSTmou, ohrozene, slovoT, zhaslo } from '../game/tma';
+import { coSTmou, kdyTma, ohrozene, slovoT, zhaslo } from '../game/tma';
 import { jizdniRad } from '../game/koleje';
 import { posliCety, tratCesty } from './trat';
 import { vagony } from './vlak';
@@ -419,10 +419,10 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
   /** Co je se světlem: sahá sem tma, nebo už zhaslo? */
   const oTme = (id: string): [string, string, number] | null => {
     const o = ohrozene().find(q => q.m === id),
-      noci = (n: number) => mn(n, 'noc', 'noci', 'nocí');
+      dni = (n: number) => mn(n, 'den', 'dny', 'dní');
     if (!o) return null;
-    if (o.stav === 'tma') return ['zhaslo tu', o.op ? 'opravář je na cestě' : 'samo se vrátí za ' + noci(o.za), -1];
-    const kdy = o.za ? 'za ' + noci(o.za) : 'dnes v noci';
+    if (o.stav === 'tma') return ['zhaslo tu', o.op ? 'opravář je na cestě' : 'samo se vrátí za ' + dni(o.za), -1];
+    const kdy = kdyTma(o.za);
     return o.jen ? ['lampy tu cukají', kdy, 1] : ['sahá sem tma', `${kdy} · ${slovoT(o.p)}`, o.p >= 65 ? 1 : -1];
   };
   /** Nejbližší osobní vlak podle jízdního řádu. Na trati, kde nic nejezdí, mlčí. */

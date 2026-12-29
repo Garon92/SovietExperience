@@ -227,7 +227,7 @@ export const FRAKCE: Frakce[] = [
       ['zlato', 1]
     ],
     skutek: [
-      ['okradeno', 2, n => `Vytáhni ${mn(n, 'peněženku', 'peněženky', 'peněženek')}`],
+      ['okradeno', 2, n => `Okraď ${mn(n, 'člověka', 'lidi', 'lidí')}`],
       ['pult', 2, n => `Nakup ${n}× pod pultem`],
       ['dvere', 4, n => `Otevři ${mn(n, 'zámek', 'zámky', 'zámků')}`]
     ]
@@ -505,7 +505,7 @@ export const PLANY5: Plan5[] = [
     mer: 'pratele',
     stav: 1,
     hacek: ['hadky', 'fist', 'frakce se hádají dvakrát víc'],
-    dar: ['povest', 'love', 'pověst roste o třetinu rychleji']
+    dar: ['povest', 'love', 'přízeň frakcí roste o třetinu rychleji']
   },
   {
     id: 'cesty',

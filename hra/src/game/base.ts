@@ -2006,6 +2006,11 @@ export class Hra extends Dvur {
     if (n.c?.mrtvy) return null;
     if (!kam) return null;
     const q = this.novyCrew(n.c || null);
+    // kdo ještě stůně, jde se k hráči domů vyležet, na cestu zatím nemůže
+    if (kam === 'parta' && !zdravy(q) && domov()) {
+      kam = 'doma';
+      this.ui.toast(`${q.name.split(' ')[0]} ještě stůně, jde k tobě domů`, 'bandage');
+    }
     if (kam === 'doma') S.cities[domov()].crew.push(q);
     else {
       S.parta.push(q);

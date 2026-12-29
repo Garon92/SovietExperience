@@ -462,7 +462,8 @@ for (const zVlaku of [false, true, 'stary'] as const) {
   // s chladnými pojistkami hlavní vypínač nepomůže
   over(!M.rozsv(G, 'sumy').jde, 'zhaslé město jde rozsvítit vypínačem bez opravy');
   pridej('charkov');
-  S.t = S.tma.m.sumy.zp! * 1440 + 800;
+  // svítit začne po půlnoci, která následuje po poslední noci tmy
+  S.t = (S.tma.m.sumy.zp! + 1) * 1440 + 1;
   denTmy([]);
   M.denMoci(G, []);
   over(S.pov['k:ukraj'] > 0 && !S.pov['k:sever'], 'pověst dostal ' + JSON.stringify(S.pov));

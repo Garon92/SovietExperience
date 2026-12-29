@@ -12,7 +12,7 @@ import { ukolCs } from '../game/adresa';
 import { mn } from '../core/rod';
 import type { Ui } from './ui';
 import { S, St, Crew, it, take, add, volne, zaplat, zRuky, proNedam, clamp, jeZam } from '../core/state';
-import { ic, im, itm, por, score, prazdno } from './kit';
+import { ic, im, itm, por, lepsiNaDruha, prazdno } from './kit';
 import { audio } from '../audio/audio';
 import { vejde } from '../game/obchod';
 import { DOVCS, DOV, Dov } from '../data/postava';
@@ -210,7 +210,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         .join('')}</div></div>${
         ven
           ? ''
-          : `<div class="dela" ${T('Doma', 'Doma si práci najde. Dělá to, co umí nejlíp.', [[DOVCS[PRACED[q.job]] || 'umí', Math.round(q.dov?.[PRACED[q.job]] || 0)]])}>${ic(JOBS[q.job]?.[1] || 'hand')}<b>Doma ${JOBS[q.job]?.[0].toLowerCase() || 'pomáhá'}</b><span>${JOBS[q.job]?.[2] || ''}</span></div>`
+          : `<div class="dela" ${T('Doma', q.job === 'prodava' ? 'Prodává, dokud krám nepřevezme někdo jiný.' : 'Doma si práci najde. Dělá to, co umí nejlíp.', [[DOVCS[PRACED[q.job]] || 'umí', Math.round(q.dov?.[PRACED[q.job]] || 0)]])}>${ic(JOBS[q.job]?.[1] || 'hand')}<b>Doma ${JOBS[q.job]?.[0].toLowerCase() || 'pomáhá'}</b><span>${JOBS[q.job]?.[2] || ''}</span></div>`
       }<div class="vyb">${SLOTY.map(([sl, n, k]) => {
         const s = q.eq?.[sl];
         return `<div class="sl ${slot === sl ? 'on' : ''}" data-s="${sl}" ${s ? '' : T(n, 'Klikni a vyber, co má nosit.' + (sl === 'zbran' ? ' Náboje si shání sám.'.replace('sám', q.f ? 'sama' : 'sám') : ''))}>${s ? itm(s, 'e' + sl) : `<span class="g">${ic(k === 'sword' ? 'swords' : k)}</span>`}</div>`;
@@ -294,7 +294,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
                         ] as [string, string, number?][])
                       : [])
                   ],
-                  P.length ? 'Víc lidí a lepší výbava nebezpečí srazí.' : 'Nejdřív nahoře vyber, kdo půjde.'
+                  P.length ? 'Nebezpečí srazí víc lidí, zkušenost a zbraň v ruce.' : 'Nejdřív nahoře vyber, kdo půjde.'
                 )}>${ic(Y.ic)}<b>${Y.cs}</b><small class="${n > 25 ? 'zle' : ''}">${P.length ? `riziko ${n} %` : vse ? 'už nic nového' : Y.co}</small></button>`;
               })
               .join('')}</div>`
@@ -333,9 +333,8 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       let n = 0;
       if (!usklad()) return 0;
       for (const [sl] of SLOTY) {
-        const s = S.store.filter(s => it(s).slot === sl && !jeZam(s) && !s.jm).sort((a, b) => score(b) - score(a))[0],
-          o = q.eq?.[sl];
-        if (s && (!o || score(s) > score(o) + 0.4) && oblec(q, sl, s, S.store)) n++;
+        const s = lepsiNaDruha(sl, S.store, q.eq?.[sl]);
+        if (s && oblec(q, sl, s, S.store)) n++;
       }
       return n;
     },

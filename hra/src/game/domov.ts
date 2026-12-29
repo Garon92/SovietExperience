@@ -37,6 +37,7 @@ import { R } from '../core/rng';
 import { RYS } from '../data/lide';
 import { DOVCS, Dov } from '../data/postava';
 import { JOBS } from '../data/rules';
+import { odVlaku } from '../data/mista';
 import { denZdravi, lezi, roste, srovnejDruzinu, ulehl } from './parta';
 import { maDomov, domov, jeDomov } from './svet';
 import { cenaOpravy, denLidi, oken, Oprava } from './obyvatele';
@@ -73,6 +74,14 @@ export const naCo = (dov: Partial<Record<Dov, number>> = {}, krome?: Dov) => {
   const P = Object.entries(PRACED).filter(([k, d]) => k !== 'vari' && d !== krome);
   return P.reduce((a, b) => ((dov[b[1]] || 0) > (dov[a[1]] || 0) ? b : a), ['hleda', PRACED.hleda])[0];
 };
+/** Naučil se něco líp než svou práci? Doma pak dělá to. Koho hráč postavil za pult nebo k hrnci, ten tam zůstane. Vrátí, jestli změnil práci. */
+export function jinaPrace(q: Crew): boolean {
+  const n = naCo(q.dov);
+  if (!q.dov || q.job === 'prodava' || q.job === 'vari' || n === q.job) return false;
+  if ((q.dov[PRACED[n]] || 0) <= (q.dov[PRACED[q.job]] || 0)) return false;
+  q.job = n;
+  return true;
+}
 /** Kdo na dvoře opravdu hlídá: zraněný, zajatý ani ten na výpravě to není. */
 export const hlidkuji = (c: { crew: Crew[] }) => c.crew.filter(q => q.job === 'hlida' && platny(q) > 0);
 /** Z člověka parťák. Paměť, povaha i přání jdou s ním. */
@@ -96,7 +105,8 @@ export function novyCrew(c: Clovek, lvl = c.lvl): Crew {
     dov: { ...c.dov },
     kraj: c.kraj,
     fr: c.fr,
-    vek: c.vek
+    vek: c.vek,
+    ...((c.zran || 0) > S.t ? { zran: c.zran } : {})
   };
 }
 /** Jak moc je v dané práci platný: 1 = obyčejný člověk. */
@@ -347,7 +357,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
     N.push(j(q) + (q.f ? ' odešla' : ' odešel') + ' v noci');
     zapis('exit', q.name + (q.f ? ' odešla' : ' odešel'));
     const k = S.lide[q.id];
-    if (k) ((k.vz = clamp(k.vz - 40, -100, 100)), (k.mesto = S.city));
+    if (k) ((k.vz = clamp(k.vz - 40, -100, 100)), (k.mesto = odVlaku(S.city)));
     if ((maRys(q, 'vypocitavy') || maRys(q, 'dlouhoprsty') || maRys(q, 'lhar')) && S.store.length) {
       let vzal = false;
       for (let i = 0; i < 3; i++) {

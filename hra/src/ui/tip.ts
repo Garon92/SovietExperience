@@ -37,7 +37,7 @@ import { worth, znaJmeno } from '../game/people';
 import { hodiny, slunce, obloha, POCASI } from '../game/nebe';
 import { smiVic } from './vchod';
 import { bytDomovnika, kdeDomovnik } from '../game/domovnik';
-import { delat } from '../game/venku';
+import { delat, trvaV } from '../game/venku';
 import { AUT } from '../data/auta';
 import { radkyKraje, venkuVydrzi } from '../game/pravidla';
 import { krajS, obdobi, OBDOBI, dayN } from '../core/state';
@@ -876,7 +876,7 @@ const znacka: Say = (e, t) => {
         p: d.t,
         r: [
           ...(ne ? [['teď ne', ne, -1] as Row] : []),
-          ['trvá', d.min + ' min'],
+          ['trvá', trvaV(d) + ' min'],
           ...(d.dny ? (d.dny >= 1 ? [['znovu za', d.dny === 1 ? 'den' : d.dny + ' dny'] as Row] : []) : [['', 'jen jednou'] as Row])
         ],
         d: ne ? '' : klik('dojít tam a pustit se do toho')

@@ -945,7 +945,7 @@ export function okrad(G: Game, u: Unit) {
           .join(', ') || 'Prázdno',
         '#f0dca0'
       );
-      stat('okradeno');
+      if (s || rub) stat('okradeno');
       cvic('tic', 50, 'kapsa');
       if (stranka('svedomi') && t % 3 === 0) dejUc('svedomi', 900);
       return;

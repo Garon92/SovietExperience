@@ -21,7 +21,7 @@ import { zacatek } from '../data/vagony';
 import { VLAK_X, VLAK_Z } from '../world/souprava';
 import { dorazil, dozen, nove } from './cestuj';
 import { nocNaCeste, nocPo } from './nebe';
-import { odjelH, prijelH } from './hlasy';
+import { dohorelo, odjelH, prijelH } from './hlasy';
 import {
   cimTopi,
   odjezdi,
@@ -176,6 +176,7 @@ export function rozjed(G: Hra, c: Cesta): string {
     vz = c.pal ? spalPalivo(c.pal[0], c.pal[1], a) : undefined;
   // hlasy města zůstanou za vlakem
   if (!S.vlak!.km) odjelH();
+  dohorelo();
   S.vlak!.od ||= od;
   nasedli(c.kam, a, od);
   S.vlak!.j = {

@@ -16,6 +16,7 @@ export interface VolbaV {
   p?: number;
   m?: string;
   da?: [string, number][];
+  /** dává se to někomu z ruky: zamčené se nevezme */ dar?: 1;
   jid?: number;
   ok: Fx & Zmena;
   no?: Fx & Zmena;
@@ -189,7 +190,7 @@ export const SCENY: Scena[] = [
         { t: 'Odplata přišla v noci: bota plná sněhu.', v: 10, nal: 0.4, z: 'moucha v čajníku' },
         { p: 74, no: { t: '„To byl poslední čaj.“ Nikdo se nesměje.', v: -9, z: 'moucha v čajníku' } }
       ),
-      V('Uvařit nový', 'tea', { t: 'Druhý hrnek je bez mouchy. Zkontrolovali to třikrát.', v: 9 }, { da: [['caj', 1]] })
+      V('Uvařit nový', 'tea', { t: 'Druhý hrnek je bez mouchy. Zkontrolovali to třikrát.', v: 9 }, { dar: 1, da: [['caj', 1]] })
     ]
   },
   {
@@ -218,7 +219,7 @@ export const SCENY: Scena[] = [
         { t: 'Bota je doma. {jm} líbá podrážku.', v: 12, ver1: 6, z: 'prohraná bota' },
         { p: 55, no: { t: 'Teď jsou boty čtyři.', v: 3 } }
       ),
-      V('Vyměnit za cigarety', 'cig', { t: 'Obchod je obchod. Bota je na noze.', v: 8 }, { da: [['cigarety', 2]] }),
+      V('Vyměnit za cigarety', 'cig', { t: 'Obchod je obchod. Bota je na noze.', v: 8 }, { dar: 1, da: [['cigarety', 2]] }),
       V('Hra je hra', 'karty', { t: '{jm} chodí po schodech a každý druhý krok pleskne.', v: -6, nal: 0.2 })
     ]
   },
@@ -576,7 +577,7 @@ export const SCENY: Scena[] = [
         'Obětovat zlaté hodinky',
         'prsten',
         { t: 'Z pouzdra je prsten. „Ano,“ slyší celý barák.', svatba: 2, v: 14, ver1: 15, ver2: 8, z: 'zlatý prsten' },
-        { da: [['hodinky', 1]] }
+        { dar: 1, da: [['hodinky', 1]] }
       ),
       V(
         'Vysoustružit z matky',

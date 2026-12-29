@@ -136,6 +136,7 @@ export const PORUCHY: Porucha[] = [
       V('Pustit na ně kočku', 'cat', 100, { t: 'Trvalo to deset minut. Teď spí.', xp: 10 }, undefined, 'H', { ma: ['#kocka'] }),
       V('Nalíčit past', 'trap', 100, { t: 'Klapalo to celou noc.' }, undefined, 'H', { da: [['past', 1]] }),
       V('Obětovat špek', 'meat', 72, { t: 'Šly za ním až k sousedům.', pov: { m: -2 } }, { t: 'Špek snědly. Zůstaly.', ztr: 0.1 }, 'H', {
+        dar: 1,
         da: [['salo', 1]],
         m: 'quiet'
       }),
@@ -151,7 +152,7 @@ export const PORUCHY: Porucha[] = [
     kdy: k => k.lidi > 2 && k.nal < 0.6,
     t: 'Lidi sedí u stroje a mlčí. Mají ceduli.',
     o: [
-      V('Navařit jim', 'pot', 100, { t: 'S plnou pusou se nestávkuje.', nal: 2 }, undefined, 'H', { da: [['tusonka', 3]] }),
+      V('Navařit jim', 'pot', 100, { t: 'S plnou pusou se nestávkuje.', nal: 2 }, undefined, 'H', { dar: 1, da: [['tusonka', 3]] }),
       V('Mluvit s nimi', 'talk', 52, { t: 'Chtěli jen, aby se někdo zeptal.', nal: 1, dov: ['rec', 4] }, { t: 'Ceduli jen zvedli výš.' }, 'H', {
         m: 'talk'
       }),
@@ -184,7 +185,7 @@ export const PORUCHY: Porucha[] = [
     kdy: k => k.env.obd !== 2 && ['vsibir', 'jakut', 'ural', 'dalny', 'sever', 'zsibir'].includes(k.kraj),
     t: 'Ve skladu spí medvěd. Pod hlavou má pytel.',
     o: [
-      V('Vylákat ho medem', 'food', 100, { t: 'Odešel. I se sklenicí.', xp: 20 }, undefined, 'H', { da: [['med', 1]] }),
+      V('Vylákat ho medem', 'food', 100, { t: 'Odešel. I se sklenicí.', xp: 20 }, undefined, 'H', { dar: 1, da: [['med', 1]] }),
       V('Probudit ho', 'medved', 100, { t: 'Není ranní ptáče.', boj: ['medved', 1] }, undefined, 'H'),
       V('Počkat, až se vyspí', 'sleep', 100, { t: 'Snědl část zásob a poděkoval ocasem.', ztr: 0.2 }, undefined, 'D')
     ]
@@ -217,7 +218,10 @@ export const PORUCHY: Porucha[] = [
         m: 'quiet'
       }),
       V('Kopat vedle', 'lopata', 100, { t: 'Dva metry vedle je taky země.', h: 2, nrg: -10 }, undefined, 'H'),
-      V('Zavolat vojáky', 'armada', 100, { t: 'Vzali si to. A trochu uhlí.', pov: { 'f:armada': 4 }, h: 1 }, undefined, 'H', { da: [['uhli', 6]] })
+      V('Zavolat vojáky', 'armada', 100, { t: 'Vzali si to. A trochu uhlí.', pov: { 'f:armada': 4 }, h: 1 }, undefined, 'H', {
+        dar: 1,
+        da: [['uhli', 6]]
+      })
     ]
   },
   {
