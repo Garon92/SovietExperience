@@ -125,6 +125,8 @@ export function kmM(a: string, b: string): number {
   const q = Math.sin(((B.lat - A.lat) * RAD) / 2) ** 2 + Math.cos(A.lat * RAD) * Math.cos(B.lat * RAD) * Math.sin(((B.lon - A.lon) * RAD) / 2) ** 2;
   return Math.max(4, Math.round(2 * 6371 * Math.asin(Math.min(1, Math.sqrt(q))) * 1.25));
 }
+/** Kdo umí jezdit mimo cesty, má to po souši blíž. Totéž číslo platí pro odhad, jízdu i cíle. */
+export const mimoCesty = (km: number) => (um('rizTeren') ? Math.round(km * 0.8) : km);
 /** Po cestě se počasí mění: vezme se horší konec. */
 const krajM = (id: string) => KRAJ[misto(id)?.kraj || 'stred'] || KRAJ.stred;
 
@@ -571,7 +573,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   rych.push([d ? 'běžně' : 'kus pěšky, kus stopem', v + ' km za den']);
   if (!d || d.kudy === 'silnice') {
     if (um('rizTeren')) {
-      km = Math.round(km * 0.8);
+      km = mimoCesty(km);
       rych.push(['Mimo cesty', '−20 % km']);
     }
     if (!d) {

@@ -36,6 +36,8 @@ export interface Pz {
 }
 /** Velké podzemí pod městem: vchod nad ním je jiný dům, s jinými pojistkami a jinými lidmi. */
 export const podMestem = (F?: Floor | null): boolean => !!F?.b.podz && F.f === -2;
+/** Stanice a tunely metra. Vestibul nad nimi je jen vchod, kterým hráč zrovna přišel: co se stane dole, to se ho netýká. */
+export const vMetru = (F?: Floor | null): boolean => !!F && F.b.stanic != null && F.f < 0;
 export const pzTady = (): Pz | undefined => cityS()?.pz;
 export const druhTady = () => podzemiM(S.city);
 /** Je podzemí města v pořádku a patří k tomuhle druhu? */
@@ -242,6 +244,10 @@ export function obsadPodz(G: Hra, F: Floor, k: string) {
     tyden = zb ? zb.t : Math.floor(dayN() / 6),
     neni = (uid: string) => !!c.dead[uid] || (!!zb && !zb.L.includes(uid)),
     r = rng(hash(k + c.seed + tyden)),
+    // každá tlupa má vlastní los: kdo už padl, ten nesmí po načtení změnit, kdo je tu s ním
+    los = (co: string | number) => rng(hash(k + c.seed + tyden + '/' + co)),
+    /** kolik jich bylo, když se dole něco opravilo: ti tu zůstanou, i kdyby jich los dal míň */
+    bylo = (pre: string) => Math.max(0, ...(zb?.L || []).filter(x => x.startsWith(pre)).map(x => +x.slice(pre.length) + 1 || 0)),
     // u schodů a u žebříků se nečeká: hráč má mít kam sejít
     ex = [F.up?.at, ...[0, 1, 2].map(i => F.body?.['z' + i] as number[] | undefined)].filter(Boolean) as number[][],
     volne = (t: (R: Floor['rooms'][0]) => boolean, dal = 7) =>
@@ -263,7 +269,8 @@ export function obsadPodz(G: Hra, F: Floor, k: string) {
     return;
   }
   for (const [i, [kdo, a, b]] of P.kdo.entries()) {
-    const n = r.int(a, b),
+    const r = los(i),
+      n = Math.max(r.int(a, b), bylo(`${k}:p${tyden}${i}:`)),
       L = volne(R => /^p_.*2$/.test(R.type) || R.type === 'p_stroj' || (R.type as string) === 'p_' + d);
     if (!L.length) break;
     const s = r.pick(L),
@@ -277,11 +284,12 @@ export function obsadPodz(G: Hra, F: Floor, k: string) {
   }
   // ti, co nevidí: potulují se po chodbách a poslouchají
   const CH = volne(R => (R.type as string) === 'p_' + d || /^p_.*2$/.test(R.type), 10),
-    ns = r.int(...P.slepi);
+    rs = los('slepi'),
+    ns = Math.max(rs.int(...P.slepi), bylo(`${k}:s:`));
   for (let i = 0; i < ns && CH.length; i++) {
     const uid = `${k}:s:${i}`;
     if (neni(uid)) continue;
-    const u = G.foe('bledy', uid, r.pick(CH), G.units, F.y, 'bloudi', ns);
+    const u = G.foe('bledy', uid, rs.pick(CH), G.units, F.y, 'bloudi', ns);
     u.home = CH;
   }
   // za vodou hlídá srdce ta nejstarší

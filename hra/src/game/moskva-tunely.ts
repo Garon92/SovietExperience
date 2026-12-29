@@ -800,12 +800,14 @@ function naOse(T: TunelTed, m: number): P2 {
 }
 
 // ——— hlídka: lampa tam a zase zpátky ———
+const idHlidky = (q: Dole) => 'mm:hl' + q.t + '/' + dayN();
 const hlidka: Udalost = {
   vejdi(q) {
     const { d } = q,
       T = tt(q);
     d.poz = 0;
-    if (volnoNahoruTed()) return;
+    // kdo dnes padl, ten tu dnes znovu nechodí
+    if (volnoNahoruTed() || q.G.c.dead[idHlidky(q)]) return;
     const u = postava(q, 'mm:hlid', FOES.metrar.look[0], bunka(q, T.L * 0.62));
     u.spd = 1.7;
     d.u = u;
@@ -932,7 +934,7 @@ async function chyti(q: Dole, u: Unit) {
     d.lam.int = 0;
     d.kuz?.removeFromParent();
     mericUlice(null);
-    G.foe('metrar', 'mm:hl' + q.t + '/' + dayN(), p, G.units, q.F.y, 'zly', 1).angry = true;
+    G.foe('metrar', idHlidky(q), p, G.units, q.F.y, 'zly', 1).angry = true;
     G.look2();
     return void G.fight(true);
   }

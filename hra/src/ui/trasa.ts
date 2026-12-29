@@ -215,7 +215,7 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
               .join('')}</div>`
           : '',
       tyden = o.den * 7,
-      neznamo = o.stare === undefined && !o.ne && !o.kusu && !o.bezMzdy;
+      neznamo = o.stare === undefined && !o.ne && !o.kusu && !o.bezMzdy && !o.bezPaliva;
     w.innerHTML = `<button class="ib zv" data-ne ${T('Zavřít', '', [], 'Esc')}>${ic('x')}</button>
     <div class="trob ${kudy === 'vzduch' ? 'vzd' : ''}">${obraz(x, y, kudy)}<div class="jm a">${misto(x)!.cs}</div><div class="jm b">${misto(y)!.cs}</div>
       <div class="trpo" ${T(
@@ -273,13 +273,15 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
               )}>${n ? ic('gun').repeat(n) : 'nikdo'}</button>`
           ).join('')}</div></div>`
     }
-    <div class="dole"><div class="od ${o.ne || (tyden < 0 && !o.kusu) || o.bezMzdy ? 'z' : ''} ${o.ne || neznamo || o.bezMzdy ? 'n' : ''}" ${T(
-      o.bezMzdy ? 'Není na výplatu' : neznamo ? 'Ceny neznáš' : 'Za týden',
+    <div class="dole"><div class="od ${o.ne || (tyden < 0 && !o.kusu) || o.bezMzdy || o.bezPaliva ? 'z' : ''} ${o.ne || neznamo || o.bezMzdy || o.bezPaliva ? 'n' : ''}" ${T(
+      o.bezMzdy ? 'Není na výplatu' : o.bezPaliva ? 'Není na palivo' : neznamo ? 'Ceny neznáš' : 'Za týden',
       o.bezMzdy
         ? 'Trasu můžeš založit, řidič ale vyjede, až na něj bude. Bere rubly i talóny ze skladu doma.'
-        : neznamo
-          ? 'Kdo tam jezdí, ten ví. Dozvíš se je, až tam dojedeš, od lidí a z rádia.'
-          : o.ne || `Podle cen, které znáš${o.stare ? ` (${dni(o.stare)} staré)` : ''}, i s mzdou, palivem a opravami.`,
+        : o.bezPaliva
+          ? 'Trasu můžeš založit, auto ale vyjede, až na cestu bude. Tankuje se za tvoje rubly.'
+          : neznamo
+            ? 'Kdo tam jezdí, ten ví. Dozvíš se je, až tam dojedeš, od lidí a z rádia.'
+            : o.ne || `Podle cen, které znáš${o.stare ? ` (${dni(o.stare)} staré)` : ''}, i s mzdou, palivem a opravami.`,
       o.proc,
       o.uz
         ? `Už sem ${o.uz === 1 ? 'vede jedna tvoje trasa' : o.uz < 5 ? `vedou ${o.uz} tvoje trasy` : `vede ${o.uz} tvých tras`}, ceny si srážejí navzájem.`
@@ -289,11 +291,13 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
         ? o.ne
         : o.bezMzdy
           ? 'Řidič počká, není na výplatu.'
-          : neznamo
-            ? 'Ceny tam neznáš, řidič si poradí sám.'
-            : o.kusu && !o.tam.concat(o.zpet).some(q => !q.sve)
-              ? `${cz(Math.round(o.kusu))}<small>${kolik(Math.round(o.kusu)).replace(/^[\d\s\u00a0]+/, '')} za týden domů, ${rub(tyden)}</small>`
-              : `${rub(tyden)}<small>za týden${o.kusu ? ` a domů ${kolik(Math.round(o.kusu))}` : ''}</small>`
+          : o.bezPaliva
+            ? 'Auto počká, není na palivo.'
+            : neznamo
+              ? 'Ceny tam neznáš, řidič si poradí sám.'
+              : o.kusu && !o.tam.concat(o.zpet).some(q => !q.sve)
+                ? `${cz(Math.round(o.kusu))}<small>${kolik(Math.round(o.kusu)).replace(/^[\d\s\u00a0]+/, '')} za týden domů, ${rub(tyden)}</small>`
+                : `${rub(tyden)}<small>za týden${o.kusu ? ` a domů ${kolik(Math.round(o.kusu))}` : ''}</small>`
     }</div><button class="bt g" data-ok ${o.ne ? 'disabled' : ''}>${ic(AUT[a.t].ic)}Rozjet trasu</button></div>`;
     straz = straz < 0 ? -1 : clamp(straz, 0, L.length - 1);
   };

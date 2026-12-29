@@ -1,7 +1,7 @@
 // Základna, dny, ovládnutí domů, cesta do jiného města. Rozšiřuje jádro hry.
 import { srovnejDvur } from './sousede';
 import { denVztahu, sparuj } from './vztahy';
-import { darPodz } from './podzemi';
+import { darPodz, vMetru } from './podzemi';
 import { dejUc, prosle } from './ucinky';
 import { dorovnejPalandy, zUtulna } from './zarid';
 import { sedne } from '../render/actors';
@@ -155,13 +155,16 @@ const RYS_ID = Object.keys(RYS);
 export class Hra extends Dvur {
   F: Fight | null = null;
   /** stavba, která byla dnes ráno hotová: ukáže se */ poStavbe: StavS | null = null;
-  /** Začne boj. `kdo` ho vyvolal a je v něm vždycky; když v dosahu nikdo není, nestane se nic. */
-  fight(first: boolean, kdo?: Unit) {
+  /**
+   * Začne boj. `kdo` ho vyvolal a je v něm vždycky; když v dosahu nikdo není, nestane se nic.
+   * `first` = začíná hráč, `vedi` = všimli si ho dřív, takže i když začne, nepřekvapí je.
+   */
+  fight(first: boolean, kdo?: Unit, vedi = false) {
     if (this.F || this.mode === 'boj' || this.mode === 'konec') return;
     // kdo se mezitím vzdal, utekl nebo padl, ten už boj nevyvolá
     if (kdo && (!kdo.foe || kdo.side !== 'zly' || kdo.st === 'mrtvy')) kdo = undefined;
     if (!kdo && !this.units.some(u => u.side === 'zly' && u.st !== 'mrtvy' && this.naDosah(u))) return;
-    this.F = new Fight(this, first, kdo);
+    this.F = new Fight(this, first, kdo, vedi);
     if (!this.F.foes.length) this.F.end('');
   }
   /** Kdo padl do pasti nebo ve spánku: vchod po domovníkovi, kraj po pánovi, místo v nájezdu. */
@@ -174,7 +177,7 @@ export class Hra extends Dvur {
       f = this.floor,
       F = this.F;
     if (id.startsWith('sef_')) sefPadl(this, id.slice(4));
-    if (f && (id === 'domovnik' || /^(spr|sef)_/.test(id))) {
+    if (f && !vMetru(f) && (id === 'domovnik' || /^(spr|sef)_/.test(id))) {
       const b = f.b.id,
         s = f.sec;
       if (F) (F as any).won = [b, s];

@@ -156,18 +156,35 @@ export function plizFrame(G: Game, dt: number) {
     }
   }
 }
-/** Připlížit se k soupeři a udělat, co jde: omráčit ho zezadu, nebo udeřit první. */
-export function zeTmy(G: Game, u: Unit, pokus = 0) {
+/** Hráč zaútočí první. Kdo se vrhne na klidného souseda, toho si dům zapamatuje, ať na něj šel zpříma, nebo potmě. */
+export function zautoc(G: Game, u: Unit) {
+  const klidny = u.a.look.kind === 'najemnik' && !u.angry && u.foe?.id !== 'domovnik';
+  G.fight(true, u);
+  if (klidny && G.mode === 'boj') G.calm(-20, 'Napadení souseda', 'fist');
+}
+/**
+ * Připlížit se k soupeři a udělat, co slibuje nápověda u kurzoru: omráčit ho, nebo udeřit první. Co se jednou začalo potichu,
+ * to se cestou nezmění v přepadení. `rovnou` = hráč omračovat nechce.
+ */
+export function zeTmy(G: Game, u: Unit, rovnou = false, pokus = 0, tise = !rovnou && umim.smiOmracit(G, u)) {
   const w = weapon(),
     d = Math.hypot(u.x - G.me.x, u.z - G.me.z);
-  if (umim.smiOmracit(G, u) && u.dist(G.me) <= 1) return umim.omrac(G, u);
-  const dosah = w ? it(w).rng || 1 : 1;
-  if (d <= (dosah > 1 ? dosah : 1.5) && G.sees(u)) return G.fight(true, u);
+  if (tise) {
+    if (!umim.smiOmracit(G, u)) return G.ui.toast('Potichu už to nepůjde', 'eye', -1);
+    if (u.dist(G.me) <= 1) return umim.omrac(G, u);
+  } else {
+    const dosah = w ? it(w).rng || 1 : 1;
+    if (d <= (dosah > 1 ? dosah : 1.5) && G.sees(u)) return zautoc(G, u);
+  }
   if (pokus > 4) return;
   // napřed místo za jeho zády, teprve když je obsazené, tak kterékoliv vedle
   const z: P2 = [Math.round(u.x - Math.sin(u.ry)), Math.round(u.z - Math.cos(u.ry))],
-    volne = G.lvl.free(z[0], z[1]) && !G.occu(z[0], z[1]);
+    volne =
+      G.lvl.free(z[0], z[1]) &&
+      !G.occu(z[0], z[1]) &&
+      G.lvl.los(z, [u.x, u.z]) &&
+      !!G.lvl.mine(() => G.lvl.path([G.me.x, G.me.z], z, { shut: true }));
   G.act(volne ? z : [u.x, u.z], !volne, () => {
-    if (G.mode === 'volno' && u.st !== 'mrtvy' && u.side === 'zly') zeTmy(G, u, pokus + 1);
+    if (G.mode === 'volno' && u.st !== 'mrtvy' && u.side === 'zly') zeTmy(G, u, rovnou, pokus + 1, tise);
   });
 }

@@ -564,7 +564,7 @@ const sance = (u: Unit, t: Tip): T => {
       // vlastní kyselina hráče neleptá a kouř ani světlice nezraňují; výbuch si nevybírá
       if ((h.hod === 'ohen' || h.hod === 'vybuch') && u.dist(t.G.me) <= R) r.push(['dosáhne i na tebe', '', -1]);
     }
-  } else if (F.my) {
+  } else if (F.my && !F.mimo(u)) {
     const c = F.chance(u);
     if (!c) r.push(['zásah', 'nedosáhneš', -1]);
     else {

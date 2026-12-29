@@ -25,6 +25,8 @@ export const SKILL: Record<string, { cs: string; ic: string; ap: number; cd: num
 /** Čím je který soupeř jiný. Hráč to vidí na jeho kartě od první chvíle, ať na to může myslet. */
 export type Trik = 'skok' | 'svetlo' | 'kapsar' | 'bok' | 'nabiji' | 'zada' | 'namesic' | 'zare' | 'buseni';
 /** Jak daleko od místa dopadu která lahev nebo granát ještě zasáhne, v metrech. */
+/** Kam až oslní rozzářená tvář: totéž ukazuje kruh pod ní. */
+export const ZARE = 7.5;
 export const DOSAH_HODU: Record<string, number> = { ohen: 1.6, vybuch: 2.4, kour: 2.6, kyselina: 1.2, zar: 4.2, plyn: 2.6 };
 export const TRIKY: Record<Trik, { cs: string; ic: string; t: string }> = {
   skok: { cs: 'Skáče', ic: 'wolf', t: 'Přikrčí se a příští tah skočí tam, kde teď stojíš. Uhni a zůstane ležet.' },
@@ -36,7 +38,7 @@ export const TRIKY: Record<Trik, { cs: string; ic: string; t: string }> = {
   namesic: {
     cs: 'Je náměsíčný',
     ic: 'sleep',
-    t: 'Dokud se ho nikdo nedotkne, spí. Rána ho probudí a pak má o tři akce víc. Nech si ho nakonec, nebo ho nech být.'
+    t: 'Spí a ohání se jen po tom, kdo mu stojí u nosu. Rána ho probudí a pak má o tři akce víc. Nech si ho nakonec, nebo ho nech být.'
   },
   zare: { cs: 'Oslňuje', ic: 'tv', t: 'Tvář se mu rozzáří a kdo na něj vidí, další tah skoro netrefí. Schovej se, nebo ho včas trefi do hlavy.' },
   buseni: { cs: 'Svolává dům', ic: 'wrench', t: 'Buší do topení a sousedi přijdou za ním. Trefi ho do rukou a zmlkne.' }

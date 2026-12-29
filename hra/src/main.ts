@@ -144,7 +144,7 @@ import { prepniSam } from './game/samo';
 import { semeno, misto } from './data/mista';
 import { velikost, zapomen } from './game/mesto';
 import { ulozSvaz } from './game/obchod';
-import { dojdi } from './game/misto';
+import { dojdi, napadni } from './game/misto';
 import { prestup, dorazil, dovitej, dojed, nove, objev } from './game/cestuj';
 import { dohrajStret } from './game/stret';
 import * as PRAV from './game/pravidla';
@@ -892,7 +892,7 @@ const up = (ev: PointerEvent) => {
   lastX = ev.clientX;
   lastY = ev.clientY;
   if (d.p && G.mode === 'boj') return pravyBoj(ev.clientX, ev.clientY);
-  tap(ev.clientX, ev.clientY, dbl || ev.shiftKey || d.p);
+  tap(ev.clientX, ev.clientY, dbl || ev.shiftKey || d.p, ev.shiftKey || d.p);
 };
 /** Pravé tlačítko v boji: vybere soupeře, podruhé přehodí, kam se míří. Jinde zruší hod. */
 function pravyBoj(sx: number, sy: number) {
@@ -931,13 +931,15 @@ cv.addEventListener(
   { passive: false }
 );
 /** Klepnutí do světa: postava, schránka, dveře, nebo místo na zemi. */
-function tap(sx: number, sy: number, run: boolean) {
+function tap(sx: number, sy: number, run: boolean, prave = false) {
   if (!G.me || G.mode === 'konec' || G.mode === 'okno') return;
   if (performance.now() - ui.busyOd > 400) ui.cancel = true;
   const { u: bu, m, h, b: box, x, z } = naCo(ui, sx, sy);
   if (G.mode === 'boj') {
     if (G.F?.sam) return prepniSam(G.F, false);
     if (bu && G.F?.foes.includes(bu)) G.F.attack(bu);
+    // kdo se do rvačky neplete, na toho se neútočí, a hráč kvůli němu nikam nejde
+    else if (bu && !G.F?.hazi && G.F?.mimo(bu)) ui.toast('Do boje se zatím neplete', 'eye');
     else G.F?.click(x, z);
     return;
   }
@@ -945,9 +947,9 @@ function tap(sx: number, sy: number, run: boolean) {
     // pravé tlačítko na vlastního člověka znamená běžet k němu, ne ho zdržovat
     if (bu.side === 'npc' || (bu.side === 'druh' && !run)) return G.talk(bu);
     if (bu.side === 'zly') {
-      if (G.me.pliz) return zeTmy(G, bu);
+      if (G.me.pliz) return zeTmy(G, bu, prave);
       if (bu.a.look.kind === 'najemnik' && !bu.angry) return soused(ui, bu);
-      return G.fight(true);
+      return napadni(G, bu);
     }
   }
   if (m)

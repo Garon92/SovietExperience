@@ -193,7 +193,7 @@ export function plizObraz(ui: Ui, dt: number) {
 /** Co s přikrčeným hráčem půjde udělat s tím, na koho ukazuje myš. */
 export function coZeTmy(ui: Ui, u: Unit, omrac: boolean): string {
   return omrac
-    ? 'Klik: omráčit ho, potichu.'
+    ? 'Klik: omráčit ho, potichu. Pravým: rovnou zaútočit.'
     : zezadu(ui.G, u)
       ? 'Klik: udeřit ze tmy. První rána bolí víc.'
       : `Klik: připlížit se ${S.boots ? '' : 'v ponožkách '}a udeřit.`;

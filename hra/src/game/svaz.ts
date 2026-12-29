@@ -61,8 +61,9 @@ export interface SvazS {
   /** odříznuté kraje: index → do kdy */ x?: Record<number, number>;
   /** kde se dnes obchodovalo: přesná zásoba, ať drobný nákup po načtení nezmizí */ z?: Record<number, number>;
 }
-const LO = 0.3,
-  HI = 170,
+/** Kolik si město nechá, i kdyby se kupovalo sebevíc: díl denní spotřeby. */
+export const LO = 0.3;
+const HI = 170,
   KQ = 255 / Math.log(HI / LO);
 export interface Tok {
   a: number;

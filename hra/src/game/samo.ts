@@ -79,7 +79,7 @@ async function krok(F: Fight) {
     if (!ch && !zdalky) {
       const p = F.cesta([u.x, u.z], true);
       if (!p) continue;
-      k = p.length + cena <= F.ap ? 0.7 : 0.3 / (1 + p.length / 12);
+      k = F.stihne(u) ? 0.7 : 0.3 / (1 + p.length / 12);
       ch = 70;
     }
     if (!ch) continue;

@@ -13,6 +13,7 @@ import { naVlaku } from './souprava';
 import { DRUHY_P } from '../data/podzemi';
 import { druhTady } from './podzemi';
 import { txTrafa } from '../world/pridane';
+import { zautoc } from './plizeni';
 /** Je k-tá trafostanice téhle čtvrti opravená? Ptá se záznamu města, ne nápisu z doby, kdy se město stavělo. */
 export const opravenaT = (k: number) => !!((cityS().trafo || 0) & (1 << k));
 export interface Misto {
@@ -182,12 +183,7 @@ export function zvenku(G: Hra, jdi: () => void) {
 /** Pustí se do soupeře. Kdo je moc daleko, k tomu napřed doběhne, i když se hýbe. */
 export function napadni(G: Hra, u: Unit) {
   if (G.mode !== 'volno' || G.lock) return;
-  const klidny = u.a.look.kind === 'najemnik' && !u.angry && u.foe?.id !== 'domovnik',
-    boj = () => {
-      G.fight(true, u);
-      // kdo se vrhne na klidného souseda, toho si dům zapamatuje
-      if (klidny && G.mode === 'boj') G.calm(-20, 'Napadení souseda', 'fist');
-    },
+  const boj = () => zautoc(G, u),
     dost = () => G.naDosah(u),
     // až těsně k němu: místo jen „poblíž“ může být za zdí ve vedlejším pokoji
     bez = () => ((x = u.x), (z = u.z), G.act([u.x, u.z], true, () => {}, true));

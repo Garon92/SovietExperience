@@ -4,7 +4,7 @@ import type { Game } from './game';
 import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
 import { zahod } from '../render/uklid';
-import { DOSAH_HODU } from '../data/boj';
+import { DOSAH_HODU, ZARE } from '../data/boj';
 import { ITEMS } from '../data/items';
 import type { Unit } from './units';
 let TEX: THREE.Texture | null = null;
@@ -118,7 +118,7 @@ export class Efekty {
     let o: THREE.Object3D;
     if (p.t !== 'mir') {
       // kruh ukazuje, kam až to doopravdy sahá: každá lahev jinam
-      const r = p.t === 'hod' ? DOSAH_HODU[ITEMS[u.foe!.hod || 'molotov'].hod!] : p.t === 'zare' ? 7.3 : 1.1;
+      const r = p.t === 'hod' ? DOSAH_HODU[ITEMS[u.foe!.hod || 'molotov'].hod!] : p.t === 'zare' ? ZARE - 0.2 : 1.1;
       o = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.2, 40).rotateX(-Math.PI / 2), m);
       o.position.set(p.x + 0.5, y, p.z + 0.5);
     } else {

@@ -398,6 +398,8 @@ export function sefDohoda(G: Hra, kraj: string) {
  * rozsvítit. Kdo doma prokazatelně není, ten končí dohodou. Jednou: podruhé už vládu nemá kdo ztratit.
  */
 export function srovnejPany(G: Hra) {
+  // s kým se hráč dohodl v metru, ten se dřív mezi pány, kteří už nevládnou, nepočítal
+  S.stats.pani = Math.max(S.stats.pani || 0, Object.keys(mocS().sef).length);
   for (const c of Object.values(S.cities)) {
     const k = c.kraj;
     if (!k || !c.sef || !SEFOVE[k] || HLAVNI[k] !== c.id || pan(k)) continue;
@@ -405,7 +407,7 @@ export function srovnejPany(G: Hra) {
   }
 }
 /** Trať, kterou pán držel zavřenou, se otevře. Řekne se to, až se dočte, že skončil. */
-function volnaTrat(G: Hra, kraj: string) {
+export function volnaTrat(G: Hra, kraj: string) {
   const t = otevriTrat(kraj);
   if (t) setTimeout(() => G.ui?.toast(tratVzkaz(t, kraj), 'train', 2), 4200);
 }

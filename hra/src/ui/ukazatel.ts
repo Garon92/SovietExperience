@@ -308,7 +308,9 @@ export class Ukazatel {
                 : u.greet === 2
                   ? 'Klik: vybereš si, co dál.'
                   : 'Klik: pozdravit.'
-            : 'Klik: začít boj.'
+            : G.naDosah(u)
+              ? 'Klik: začít boj.'
+              : 'Klik: doběhnout k němu a začít boj.'
       };
     }
     if (q)

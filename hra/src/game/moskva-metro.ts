@@ -21,6 +21,8 @@ import { zrusUc } from './ucinky';
 import { zapis } from './denik';
 import { doCasti, type CestaCast } from './cestuj';
 import { panSkoncil } from './pani';
+import { volnaTrat } from './moc';
+import { splnenoMoc } from './hlas-moc';
 import { domov } from './svet';
 import { jmenoCasti, misto } from '../data/mista';
 import { oken, prijdou, zije } from './obyvatele';
@@ -837,7 +839,11 @@ function povoleno(G: Hra, dobrym: boolean) {
   // když padl v boji, vláda už skončila tam
   if (!S.moc.sef.moskva) {
     S.moc.sef.moskva = dobrym ? -dayN() : dayN();
+    stat('pani');
     panSkoncil('moskva');
+    // dohoda otevře totéž co vyhraný boj: trať dál i splněný plán, a hned
+    splnenoMoc(G, 'pan', 'moskva');
+    volnaTrat(G, 'moskva');
     G.xp(420);
   }
   if (bylM('povoleno')) return;
@@ -851,6 +857,8 @@ function povoleno(G: Hra, dobrym: boolean) {
  * získá až po povolení, k tomu přijdou potom.
  */
 function zkusStehovani(G: Hra) {
+  // ředitel padl, ale hra se zavřela dřív, než jeho lidé dobojovali: co jeho konec znamená, se doplní teď, a jen jednou
+  if (S.moc?.sef.moskva && !bylM('povoleno')) return povoleno(G, S.moc.sef.moskva < 0);
   const dom = S.cities[domov()];
   if (!dom || !bylM('povoleno') || bylM('stehuji') || duvera() < 50 || !kolikMaj()) return;
   const n = prijdou(dom, 6 + stupenDole() * 3);
@@ -910,8 +918,8 @@ export function vstupMetro(G: Hra, F: Floor) {
   D = q;
   zkusStehovani(G);
   G.e.scene.add(g);
-  // co na stanici stojí, to někomu patří
-  F.lvl.boxes.length = 0;
+  // co na stanici stojí, to někomu patří. Pytle po padlých ne, ty jsou k prohledání
+  F.lvl.boxes = F.lvl.boxes.filter(b => b.id.startsWith('pytel|'));
   if (t >= 0) {
     vstupTunelu(q);
     return meric();

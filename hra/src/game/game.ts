@@ -2799,7 +2799,7 @@ export class Game {
       u.t = 0;
       return this.ui.toast(`${u.name || u.foe!.cs} běží k tobě`, 'threat', -1);
     }
-    this.fight(R() * 100 < 35 + mod('quiet') * 0.6 + (stranka('sest') ? 30 : 0) - (this.me.run ? 25 : 0), u);
+    this.fight(R() * 100 < 35 + mod('quiet') * 0.6 + (stranka('sest') ? 30 : 0) - (this.me.run ? 25 : 0), u, true);
   }
   /** Běží za hráčem, kterého zahlédl z dálky. Boj začne, až bude blízko; když se mu hráč ztratí, nechá toho. */
   private zaHracem(u: Unit, dt: number, d: number): boolean {
@@ -2833,9 +2833,10 @@ export class Game {
     }
     return true;
   }
-  fight(first: boolean, kdo?: Unit) {
+  fight(first: boolean, kdo?: Unit, vedi?: boolean) {
     void first;
     void kdo;
+    void vedi;
   }
   // ——— co jde udělat ———
   /** Parťák, za kterým hráč zrovna jde. Počká na něj: kdyby si šli naproti, sešli by se na jedné dlaždici. */
