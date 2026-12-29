@@ -186,7 +186,9 @@ await Promise.all(
         const o = await p.eval(`await (async () => { ${zmer}; return await (${projdi})(${JSON.stringify(STROJE)}); })()`);
         for (const t of [...new Set(o.vady)]) vada(kde + t);
         if (o.bez.length > 6) vada(`${kde}bez okénka: ${o.bez}`);
-        oken += await p.eval('window.OKEN');
+        // dvě velikosti běží naráz: napřed přečíst, pak teprve přičíst
+        const kolik = await p.eval('window.OKEN');
+        oken += kolik;
         const ch = p.logs.filter(x => /TypeError|ReferenceError|Uncaught/.test(JSON.stringify(x)));
         if (ch.length) vada(kde + 'konzole: ' + JSON.stringify(ch[0]).slice(0, 240));
       } catch (e) {

@@ -604,7 +604,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       ).join('')}</div>${
         small()
           ? ''
-          : `<div class="mlg"><span ${T('Opravená trať', 'Jezdí po ní vlaky. Nastupuje se na nádraží, na plánu města má svou značku.')}><i class="opr"></i>opravená trať</span><span ${T('Rozbitá trať', 'Projede po ní jen drezína. Úseky se opravují na nádraží nebo cestou.')}><i></i>rozbitá trať</span></div>`
+          : `<div class="mlg"><span ${T('Opravená trať', 'Jezdí po ní vlaky. Nastupuje se na nádraží, na plánu města má svou značku.')}><i class="opr"></i>opravená trať</span><span ${T('Rozbitá trať', 'Osobní vlaky tudy nejezdí. Tvůj vlak i drezína si ji cestou spraví, nebo ji z nádraží spraví četa.')}><i></i>rozbitá trať</span></div>`
       }</div>`
     ),
     zboL = dok.querySelector('.mzb') as HTMLElement,

@@ -9,7 +9,6 @@ import { AUT, NEJEDE, poKoleji } from '../data/auta';
 import { DILO } from '../data/krajove';
 import { TAH } from '../data/vagony';
 import { UZEL } from '../data/vyroba';
-import { rychlU } from '../data/tuning';
 import * as D from '../game/doprava';
 import * as K from '../game/koleje';
 import * as O from '../game/obchod';
@@ -117,10 +116,14 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
       st = Math.round(D.nejhorsiSt(a)),
       d = vydrzi(a, 'pal');
     return `<div class="hro">${obr(a)}<div class="hrt"><h3>${O.autoJm(a)}<small>${a.jm ? AUT[a.t].cs.toLowerCase() + ', ' : ''}${kde}</small></h3>${
-      tu && st < NEJEDE ? '<p>Je rozbitý. Bez opravy se nehne.</p>' : ''
+      !tu || st >= NEJEDE
+        ? ''
+        : a.st < NEJEDE
+          ? '<p>Stroj je na odpis. Pojede, ale jen krokem. Napřed ho radši oprav.</p>'
+          : '<p>Jedna lokomotiva je rozbitá a jen se veze.</p>'
     }</div>${fakta([
       ['wrench', 'stav', st + ' %', 'Čím horší, tím častěji se cestou něco pokazí.', st < 35],
-      ['map', 'za den', O.cz(Math.round(AUT[a.t].km * rychlU(a.up))) + ' km', 'Po opravené trati.'],
+      ['map', 'za den', O.cz(D.denKm(a)) + ' km', 'Po opravené trati. ' + D.procPomalu(a), !!D.procPomalu(a)],
       ...(AUT[a.t].pali
         ? [
             [
@@ -145,7 +148,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
         `<button data-${d} class="${cls}" ${ne ? 'disabled' : ''} ${T(cs, ne ? ne + '.' : tip)}>${ic(i)}<b>${cs}</b><small>${pod}</small></button>`;
     if (!tu)
       return `<div class="dln">${B(`mapa="${a.kde}"`, 'map', 'Ukázat na mapě', misto(a.kde)?.cs || '', 'Kde stojí a jak se k němu dostaneš.', '', 'jeda')}${vlak ? B('okno="vagony"', 'vlak', 'Prohlédnout', 'co veze a umí', 'Vagony, náklad i výbava.') : ''}</div>`;
-    return `<div class="dln">${B('jet', 'map', 'Vyrazit', 'vybereš cíl na mapě', 'Otevře mapu. Vyjede se až tam, tlačítkem u cíle.', st < NEJEDE ? 'Napřed ho oprav' : '', 'jeda')}${
+    return `<div class="dln">${B('jet', 'map', 'Vyrazit', 'vybereš cíl na mapě', 'Otevře mapu. Vyjede se až tam, tlačítkem u cíle.', '', 'jeda')}${
       vlak
         ? B(
             'nast',

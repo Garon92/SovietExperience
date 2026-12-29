@@ -364,6 +364,14 @@ const OBJEZD = 2;
 /** Kolik lidí stroji chybí. Počítá se hráč a parta, která stojí na nohou; strojvůdce to zvládne sám. */
 export const chybiRuce = (t: string, vag?: string[]) =>
   um('rizVlak') ? 0 : clamp((AUT[t].lidi || 1) - 1 - S.parta.filter(zdravy).length - nejV(vag, 'ruce'), 0, 3);
+/** Kolik z rychlosti zbude stroji, který sotva drží pohromadě. */
+const SOTVA = 0.3;
+/** Kolik kilometrů ujede vlak nebo drezína za den po opravené trati: výbava, další stroje, posádka i stav. Ve všech oknech je to stejné číslo. */
+export const denKm = (a: Auto): number =>
+  Math.round(AUT[a.t].km * rychlU(a.up) * rychlV(a) * RUCE[chybiRuce(a.t, a.vag)] * (a.st < NEJEDE ? SOTVA : 1));
+/** Proč je to míň, než co ten stroj umí; prázdné = jede naplno. */
+export const procPomalu = (a: Auto): string =>
+  a.st < NEJEDE ? 'Stroj je skoro na odpis, tak se vleče.' : chybiRuce(a.t, a.vag) ? 'Je vás na něj málo, tak jede pomaleji.' : '';
 /** Rozbitá trať úsek po úseku: spravené naplno, kde dělá četa, tam se na ni počká, když je to rychlejší, jinak krokem. */
 function poRozbite(L: string[], km: number, v: number, rozb: number, o?: OpravaC) {
   const U = L.slice(1).map((m, i): [string, string, number] => [L[i], m, usek(L[i], m)[2]]),
@@ -600,7 +608,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     // komu chybí ruce nebo zdraví stroje, ten jede pomaleji. Stát kvůli tomu nikde nezůstane
     if (sam && (ruce = chybiRuce(d.id, auto?.vag)))
       v *= krat(RUCE[ruce], ruce > 1 ? 'malá posádka' : d.id === 'parni' ? 'bez topiče' : 'bez pomocníka');
-    if (sam && auto!.st < NEJEDE) v *= krat(0.3, 'stroj sotva jede');
+    if (sam && auto!.st < NEJEDE) v *= krat(SOTVA, 'stroj sotva jede');
     if (st === 'snih' && !auto!.up.includes('pluh')) v *= krat(d.snih, 'sníh');
     if (stupen(auto!.up, 'stroj')) v *= krat(rychlU(auto!.up), 'lepší stroj');
     if (strojuNavic(auto)) v *= krat(rychlV(auto), 'víc lokomotiv');

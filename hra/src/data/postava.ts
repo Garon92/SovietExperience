@@ -128,7 +128,7 @@ export const SCHOP: Schop[] = [
     ['Nafta', 'Lehká noha', 'fuel', 'Poloviční spotřeba.'],
     ['Kolona', 'Kolona', 'truck', 'Jedno auto vede další tři.'],
     ['Teren', 'Mimo cesty', 'map', 'Jedeš rovně, i kde není cesta.'],
-    ['Vlak', 'Strojvůdce', 'train', 'Vlak jede bez posádky.'],
+    ['Vlak', 'Strojvůdce', 'train', 'Vlak jede naplno i bez posádky.'],
     ['Let', 'Vzdušný most', 'plane', 'Letadlo veze náklad.']
   ]),
   ...A('obc', [

@@ -135,7 +135,7 @@ Rostou používáním: `zisk = obtížnost × (1 − dovednost/110)`, opakován�
 | Chemie | Náboje bez oceli / Umíš míchat kouřovky | Rozežere zámek i pancíř / Oslepí celou místnost | Penicilin ze starého chleba / Uspíš celou chodbu naráz | Vyčistíš dům od záření / Jednou za den přivoláš spojence |
 | Vaření | Z jednoho hrnce se nají tři / Na cestách máš poloviční hlad | Pálenka je palivo i platidlo / Hostina zvedne náladu celému domu | Po tvém jídle akce navíc celý den / Z vlka i psa je večeře | Každé jídlo má účinek navíc / Dokud vaříš, město nehladoví |
 | Léčení | Ošetření za jednu akci / Vidíš, kde to bolí nejvíc | Zranění po tobě nezůstávají / Zvedneš parťáka přímo v boji | Nákaza se od tebe nešíří / Po pádu máš jedno kolo navíc | Ošetřený nepřítel se přidá k tobě / Město se hojí samo |
-| Řízení | Vánice ani závěje nezdrží / Odtáhneš vrak domů | Na silnici bojuješ z krytu / Poloviční spotřeba | Jedno auto vede další tři / Jedeš rovně, i kde není cesta | Vlak jede bez posádky / Letadlo veze náklad |
+| Řízení | Vánice ani závěje nezdrží / Odtáhneš vrak domů | Na silnici bojuješ z krytu / Poloviční spotřeba | Jedno auto vede další tři / Jedeš rovně, i kde není cesta | Vlak jede naplno i bez posádky / Letadlo veze náklad |
 | Obchod | Vidíš, co věc opravdu stojí / Koupíš, i když nemáš | Nepřítele jde uplatit / Jedno zboží má měsíc stejnou cenu | Ve městě prodáváš jediný ty / Obchoduješ na dálku | Tvoje peníze platí všude / Koupíš celý vchod bez boje |
 | Řeč | Cizí začínají vlídněji / Slabší s tebou nebojují | Každý prozradí jedno tajemství / Jednou za boj ho můžeš utnout větou | Přetáhneš člověka jiné partě / Vydáváš se za jinou frakci | Tvoje slovo slyší celý kraj / Usmíříš dvě frakce |
 | Velení | Vezmeš s sebou druhého parťáka / Parťáci jdou po tom, na koho ukážeš | Parta ubrání dvůr bez tebe / Pošleš partu na výpravu bez sebe | Dvě výpravy naráz / Zajatci si svobodu odpracují | V terénu vás může být šest / Města se brání sama |
@@ -315,6 +315,12 @@ Malá místa jsou v každé hře jiná, ale sedí k zeměpisu: vraky lodí lež�
 | 12 h | letadlo, loď | odříznutá místa, ostrovy, pašování |
 
 **Vlak je pojízdný domov.** Za lokomotivu se dají přivěsit vagony: služební, spací, jídelní, dílna, nákladní, rádiový, lékařský, obranný a salonní. Uvnitř se chodí jako v domě, skříně jsou jeden společný sklad a parta jede s tebou. Krajina ubíhá za okny podle kraje a denní doby, jet jde třemi tempy a kdykoliv se podívat zvenku (`V`). V noci může někdo naskočit. Kdo nechce, jede jako dřív přes mapu (přepínač „Jet uvnitř“). Dvůr a stavění zůstávají doma, vlak je na cestu.
+
+- **Vlak nikde neuvázne.** Bez topiče, paliva, materiálu na trať nebo se strojem na dně jede jen pomaleji. Karta cesty ukáže celou trať: co je spravené, co se spraví cestou, kolik dní to zabere a co na to chybí. Kdo nechce čekat, pošle čety napřed.
+- **Vagony pracují samy** a každý má číslo, kolik čeho přidá: postele, jídlo, náklad, hojení, opravy, teplo. Hráč se ve vlaku nají a napije sám, stejně jako když jízdu přeskočí přes mapu.
+- **Teplo ve vagonech má jedno pravidlo** na mapě i za jízdy: stěny, topení, elektrárna a za jízdy kotel. Kamna se přikládají, jen když to nestačí.
+- **Posádka je vidět** v pruhu nahoře. Poslat domů nebo propustit jde odkudkoliv, zavolat někoho z domu jen z vlaku, který doma stojí, nebo z domácího nádraží.
+- **Vystoupit a přejít do kteréhokoliv vagonu** jde jedním klikem v pruhu, nemusí se projít celý vlak.
 
 **Trať mezi městy žije.** Na každém delším úseku leží jedna až tři zastávky (celkem přes sedm set, pokaždé na stejném místě). Vlak u nich zastaví tlačítkem v pruhu nahoře, dojít se k nim dá i pěšky.
 
@@ -545,6 +551,8 @@ V pasu je záložka **Začátek**. Kromě obyčejného začátku doma jsou tu č
 | Obrněný vlak | staví se doma z krajových věcí | 9 | 340 000 ₽ |
 | Kolos | staví se doma, dva pancéřové díly | 12 | 1 750 000 ₽ se vším všudy |
 
+- **Nádraží je jedno místo.** Vlastní vlaky, prodej v depu, staré stroje k opravě a koleje na všechny strany. Větší stroj mají jen ve větším městě; levnější cesta je dojet si pro starý a spravit ho. Obě ceny jsou vedle sebe.
+- **Vlak drží pohromadě.** Stroje i vagony spojuje spřáhlo, hadice a měch, uvnitř se mezi vagony chodí krytým přechodem. Za okny ubíhá krajina i s kolejemi, hlídá to `vlak.mjs okoli`.
 - **Souprava je volná.** Osmnáct druhů vagonů, až tři lokomotivy navíc vpředu jako přípřež nebo vzadu jako postrk. Vagony se přetahují myší, i když v nich někdo bydlí: vybavení se stěhuje s nimi.
 - **Šestnáct míst výbavy, 45 dílů.** Tři z nich patří vozům: světla, pancíř, střílny a věže. Montuje se v depu, větší práce jen ve městě, které svítí.
 - **Každý díl je vidět zvenku i uvnitř.** Pláty zakryjí stěny a okna se zúží na štěrbiny, u střílen visí zbraně, topení vede trubky, lampy mění barvu světla. Fréza se točí a metá sníh.
@@ -592,7 +600,7 @@ Putovat má dávat smysl i tomu, kdo se zabydlel. Nic z toho není povinné a ni
 
 - Pás se smíšeným zbožím nepustí jednu surovinu do cizího podílu, takže se linka neucpe. Rozdělaná bedna se při změně receptu vrátí.
 - Úroda, nájem a práce doma běží, i když je hráč pryč, a nic se nezapočítá dvakrát.
-- Do vlaku se před odjezdem naloží nafta, materiál na trať i jídlo. Když se to nevejde, řekne to tlačítko dřív, než se nastoupí.
+- Do vlaku se před odjezdem naloží nafta, materiál na trať i jídlo. Když se to nevejde, řekne to tlačítko dřív, než se nastoupí. U každé ceny je napsané, odkud se věci vezmou.
 - Hromadný prodej, rozebrání a oblékání porovnávají výbavu po vlastnostech: nosnost, opotřebení a zvláštní schopnosti nezmizí v jednom čísle.
 - Lokomotiva si své jméno a úpravy nese i cizím vlakem.
 - Úpravy zbraní jsou vidět na modelu a tlumič i slyšet. Hlídka na dvoře má v ruce to, co jí hráč dal.

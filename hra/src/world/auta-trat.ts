@@ -203,7 +203,7 @@ function parni(g: GB, r: Rng, o: AutoOpt) {
   // žár pod topeništěm
   // popelník: vana pod roštem, škvírou v jejím boku je vidět žár
   dil(g, 2.75, 0.6, 0, 0.94, 0.26, 0.94, TMA, { rovny: true, ao: 0 });
-  dil(g, 2.75, 0.6, 0, 0.76, 0.07, 0.98, q.on ? zar('#ff6a20', 0.8)[0] : TMA, { rovny: true, ao: 0, e: q.on ? zar('#ff6a20', 0.8)[1] : 0 });
+  dil(g, 2.75, 0.6, 0, 0.76, 0.05, 0.98, q.on ? zar('#d8480f', 0.3)[0] : TMA, { rovny: true, ao: 0, e: q.on ? zar('#d8480f', 0.3)[1] : 0 });
   // kabina
   const kab = (p: V3): C3 => dk(P(p), lp(0.8, 1.08, sst(1.5, 3.4, p[1]))),
     X0 = 0.95,

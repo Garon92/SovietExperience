@@ -14,7 +14,6 @@ import { cenaLok, kdeMaji, maDepo, ST_DEPA } from '../game/depo';
 import * as O from '../game/obchod';
 import type { Auto } from '../game/obchod';
 import { jeTu } from '../game/naklad';
-import { rychlV } from '../game/sila-vlaku';
 import {
   cenaVymeny,
   doCela,
@@ -41,7 +40,7 @@ import { delkaStroje, fotoStroj, fotoVagonu, VYSKA } from './vagon3d';
 import { hlavni, prinosy, type Prinos } from './prinosy';
 import { kratce } from './vlak-lista';
 import { cenaZmen, htmlNater, htmlVybava, jeSlot, navrhy, posunNavrh, tunSt, TUNCSS, upNatru } from './tuning';
-import { azbuka, rychlU, SLOT, STUP, stupen, upV } from '../data/tuning';
+import { azbuka, SLOT, STUP, stupen, upV } from '../data/tuning';
 import { dalsiSt, hotovoSt, namontuj, prevlec } from '../game/tuning';
 import { zrusObraz } from '../game/vlak-obraz';
 import { jeL, jeV, PASCSS, pasVlaku, type Kus } from './vlak-pas';
@@ -88,7 +87,7 @@ export function faktaStroje(a: Auto): Fakt[] {
     V = a.vag?.length || 0;
   return [
     ['vlak', 'utáhne', vagTah(a) ? (V ? `${V} z ${vagTah(a)}` : mn(vagTah(a), 'vagon', 'vagony', 'vagonů')) : '–', 'Víc utáhne s lepšími koly a spřáhly, nebo s další lokomotivou.'],
-    ['map', 'za den', O.cz(Math.round(A.km * rychlU(a.up) * rychlV(a) * D.RUCE[ruce])) + ' km', 'Po opravené trati. Rozbitou si cestou spraví, když veze materiál.'],
+    ['map', 'za den', O.cz(D.denKm(a)) + ' km', `Po opravené trati. ${D.procPomalu(a) || 'Rozbitou si cestou spraví, když veze materiál.'}`, !!D.procPomalu(a)],
     A.pali ? ['fuel', 'na 100 km', na100(D.spalNaKm(a) * 100, A.pali[0]), 'Vagony spotřebu trochu zvednou, další lokomotiva hodně.'] : ['hand', 'palivo', 'žádné', 'Šlapeš sám.'],
     ['crate', 'uveze', O.beden(O.kapacita(a)), 'Bedna je patnáct uhlí, deset ryb nebo pět lékárniček. Víc uveze s nákladními vagony.'],
     ['people', 'posádka', ruce ? `−${Math.round((1 - D.RUCE[ruce]) * 100)} %` : A.lidi && A.lidi > 1 ? 'stačí' : 'sám', ruce ? 'Je vás na něj málo, tak pojede pomaleji. Vezmi někoho do party, nebo se vyuč strojvůdcem.' : 'Víc lidí nepotřebuje.', !!ruce],

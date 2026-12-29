@@ -10,7 +10,7 @@ import { velikost, zapomen } from '../../src/game/mesto';
 import { S, setS, newSave, cityS, mk, has } from '../../src/core/state';
 import { postav } from '../../src/game/svet';
 import { useky, klicTrati, opraveno, cenaUseku, opravUsek, naPraci, mzda, rozbiteNa } from '../../src/game/koleje';
-import { planCesty, spalPalivo, POLEN } from '../../src/game/doprava';
+import { denKm, planCesty, spalPalivo, POLEN } from '../../src/game/doprava';
 import { cestuj } from '../../src/game/cestuj';
 let zle = 0,
   n = 0;
@@ -96,6 +96,16 @@ for (const [kraj, L] of Object.entries(CILE))
       over(plan({ p: 0 }).den >= vse.den - 1e-9, `${kde}: sám je rychlejší než s partou`);
       if ((d.lidi || 1) > 1) over(plan({ p: 0 }).den > vse.den * 1.15, `${kde}: sám jede stejně rychle jako s posádkou`);
       over(plan({ st: 2 }).den > vse.den * 1.5, `${kde}: polámaný stroj jede jako nový`);
+      // „za den“ v oknech říká totéž co plán cesty: mezi stavy se mění o stejný díl, ať je venku jakkoliv
+      const rychlost = (o: Parameters<typeof plan>[0]): [number, number] => {
+          const q = plan(o).rych.find(r => r[0] === 'celkem');
+          return [q ? parseInt(q[1]) : d.km, denKm(S.auta![0] as any)];
+        },
+        [v0, o0] = rychlost({});
+      for (const o of [{ p: 0 }, { p: 1 }, { st: 2 }, { p: 0, st: 2 }]) {
+        const [v1, o1] = rychlost(o);
+        over(Math.abs(v1 / v0 - o1 / o0) < 0.02, `${kde}: ${JSON.stringify(o)} jede ${v1}/${v0}, okno říká ${o1}/${o0}`);
+      }
       if (d.pali) {
         const bez = plan({ pal: 0 });
         over(bez.den > vse.den * 1.8 && bez.sucho, `${kde}: bez paliva jede stejně rychle`);

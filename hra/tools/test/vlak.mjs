@@ -334,6 +334,24 @@ function vStrance(co) {
       await az(() => G.ui.cur === 'map' && !document.querySelector('.nadr'), 4000, 'mapa z nádraží');
       ok(kde() === klid, 'Vyrazit rovnou odjelo: ' + kde());
       G.ui.close();
+      // polámaný stroj jede krokem a rozbitá lokomotiva navíc se jen veze: nádraží ani mapa kvůli tomu nic nezakážou
+      for (const [hl, pr] of [
+        [3, 90],
+        [90, 3]
+      ]) {
+        const a = vlak(),
+          [st, lok] = [a.st, a.lok];
+        ((a.st = hl), (a.lok = [{ t: 'parni', st: pr }]));
+        G.ui.nadrazi();
+        klik('.nadr [data-jet]');
+        await az(() => G.ui.cur === 'map' && !document.querySelector('.nadr'), 4000, `mapa se stroji ${hl} a ${pr} %`);
+        ok(
+          se.T.kolejeZ().some(k => (G.ui.wmPick(k), document.querySelector('[data-jed]:not([disabled])'))),
+          `se stroji ${hl} a ${pr} % mapa nikam nepustí`
+        );
+        G.ui.close();
+        ((a.st = st), (a.lok = lok));
+      }
       // druhý stroj se koupí na zkoušku a zůstane stát u nádraží
       const rub = S.rub;
       G.ui.nadrazi(false, 'drezina');

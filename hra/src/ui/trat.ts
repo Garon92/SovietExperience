@@ -32,7 +32,7 @@ const STAVU: Record<StavU, [string, string]> = {
   ok: ['', 'Koleje jsou v pořádku, jezdí tu vlaky.'],
   de: ['hammer', 'Četa na tom dělá.'],
   sp: ['wrench', 'Spraví se cestou a zůstane spravené.'],
-  ro: ['', 'Rozbité koleje. Jede se krokem, nebo vůbec.']
+  ro: ['', 'Rozbité koleje. Jede se po nich jen krokem.']
 };
 /** Kus linky: jeden úsek, nebo víc sousedních, které splynuly. `zl` = kolik jich je rozbitých. */
 interface Kus {
