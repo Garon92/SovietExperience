@@ -36,7 +36,7 @@ import type { Uklizeno } from '../game/dvur';
 import { S, it, save, clamp, add, mk } from '../core/state';
 import { PROPS, propBox } from '../world/props';
 import { ITEMS } from '../data/items';
-import { autoIm, el, ic, im, small, U } from './kit';
+import { autoIm, el, ic, im, poKliku, small, U } from './kit';
 import { thumbs } from '../world/yardview';
 import { audio, type Sfx } from '../audio/audio';
 import { cvic } from '../game/vyvoj';
@@ -576,7 +576,7 @@ export class Stavby {
       p.classList.remove('sjm');
       s.cs = p.value.replace(/[<>&"|;=]/g, '').trim() || s.cs;
       save();
-      this.draw();
+      poKliku(() => this.on && this.draw());
     };
     p.addEventListener('blur', uloz);
     p.addEventListener('click', ev => ev.stopPropagation());

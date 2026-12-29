@@ -135,7 +135,7 @@ import { BATCSS } from './ui/batoh';
 import { MENCSS, meritko, volby, klavesyOkno, vyberOdlozenou, prevezmi } from './ui/menu';
 import { PRENOSCSS, prenosOkno, prijemTitul, zOdkazu } from './ui/prenos';
 import { Ukazatel, naCo } from './ui/ukazatel';
-import { jed, klavesa } from './ui/kit';
+import { jed, klavesa, pise } from './ui/kit';
 import { prepniSam } from './game/samo';
 import { semeno, misto } from './data/mista';
 import { velikost, zapomen } from './game/mesto';
@@ -955,7 +955,8 @@ const jedine = (): HTMLButtonElement | null => {
   return L.length === 1 && !L[0].disabled && !L[0].dataset.off ? L[0] : null;
 };
 addEventListener('keydown', ev => {
-  if (title || !G.me || fotiSe()) return;
+  // co se píše do jména nebo do hledání, to nesmí zároveň otvírat okna a rozsvěcet baterku; jen Escape zůstává všem stejný
+  if (title || !G.me || fotiSe() || (pise(ev) && ev.key !== 'Escape')) return;
   const k = klavesa(ev);
   keys.add(k);
   if (ev.repeat) return;

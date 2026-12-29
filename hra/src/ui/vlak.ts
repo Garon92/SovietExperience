@@ -34,14 +34,14 @@ import { DZ, jeZast, opravenaZ, zatarZ, zastM } from '../game/zastavky';
 import { stojiJak } from '../game/stojan';
 import { SPD } from '../game/units';
 import { trva } from './cas';
-import { el, ic } from './kit';
+import { el, ic, poKliku } from './kit';
 import { T } from './rozhovor';
 import { castka, sDluhem, zapl } from './platba';
 import { zvenku } from '../game/vlak-pohled';
 import { ROZTEC } from '../world/vagony3d';
 import { delkaLoko, delkaStroje, fotoLoko, fotoStroj, fotoVagonu, VYSKA } from './vagon3d';
 import { cenaZmen, htmlNater, htmlVybava, jeSlot, navrhy, posunNavrh, tunSt, TUNCSS, upNatru } from './tuning';
-import { SLOT, STUP, stupen, upV } from '../data/tuning';
+import { azbuka, SLOT, STUP, stupen, upV } from '../data/tuning';
 import { dalsiSt, hotovoSt, jeStroj, namontuj, prevlec } from '../game/tuning';
 import { zahoukej } from '../game/stojan';
 import { zrusObraz } from '../game/vlak-obraz';
@@ -313,7 +313,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony') {
     else (G as any).vozySem?.();
     ui.hud();
     G.save();
-    kresli();
+    if (e.isConnected) kresli();
   };
   const klik = () => audio.sfx('click', { vol: 0.5 });
   /** Přesune vagon a nechá ho vybraný. */
@@ -430,7 +430,20 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony') {
     const i = ev.target as HTMLInputElement;
     if (i.tagName !== 'INPUT') return;
     a.jm = i.value.replace(/[<>&"]/g, '').trim() || undefined;
-    zmena();
+    G.save();
+    poKliku(zmena);
+  });
+  // jméno je hned při psaní vidět tak, jak bude na boku; Enter i Escape ho potvrdí a okno nechají otevřené
+  e.addEventListener('input', ev => {
+    const i = ev.target as HTMLInputElement,
+      az = i.parentElement?.querySelector('.az');
+    if (az) az.textContent = azbuka(i.value.replace(/[<>&"]/g, '').trim());
+  });
+  e.addEventListener('keydown', ev => {
+    const i = ev.target as HTMLInputElement;
+    if (i.tagName !== 'INPUT') return;
+    ev.stopPropagation();
+    if (ev.key === 'Enter' || ev.key === 'Escape') i.blur();
   });
   // dlouhý vlak se posouvá i obyčejným kolečkem
   e.addEventListener(

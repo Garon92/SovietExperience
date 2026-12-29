@@ -245,6 +245,18 @@ export const klavesa = (ev: KeyboardEvent): string => {
   const p = /^Key([A-Z])$/.exec(ev.code || '');
   return p && !/^[a-z]$/.test(k) ? p[1].toLowerCase() : k;
 };
+/** Píše se zrovna do políčka? Pak písmena patří jemu a hru ovládat nesmí. */
+export const pise = (ev: Event): boolean => {
+  const t = ev.target as HTMLInputElement | null;
+  return (
+    t?.tagName === 'TEXTAREA' || (t?.tagName === 'INPUT' && !/^(range|checkbox|radio|button|file|color)$/.test(t.type)) || !!t?.isContentEditable
+  );
+};
+let stisk = false;
+globalThis.addEventListener?.('mousedown', () => (stisk = true), true);
+globalThis.addEventListener?.('mouseup', () => (stisk = false), true);
+/** Psaní často ukončí klik na jiné tlačítko. Překreslení na něj počká, jinak by tlačítko pod myší zmizelo a klik s ním. */
+export const poKliku = (f: () => void) => void (stisk ? addEventListener('mouseup', () => setTimeout(f), { once: true, capture: true }) : f());
 /** „Chybí 4× Prkna, 2× Ocel.“ Prázdné = je všechno. */
 export function coChybi(mam: (i: string) => number, c: readonly [string, number][]) {
   const L = c.filter(([i, n]) => mam(i) < n).map(([i, n]) => `${n - mam(i)}× ${it(i).cs}`);

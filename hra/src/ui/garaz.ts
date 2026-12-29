@@ -2,7 +2,7 @@
 import { maDomov } from '../game/svet';
 import type { Ui } from './ui';
 import { S, it, um, clamp } from '../core/state';
-import { ic, im, itm, el, autoIm, dni } from './kit';
+import { ic, im, itm, el, autoIm, dni, poKliku } from './kit';
 import { mojeIm } from './vagon3d';
 import { audio } from '../audio/audio';
 import { MESTO } from '../data/cities';
@@ -394,7 +394,7 @@ export function garaz(ui: Ui, kdo?: string) {
         if (v && v !== AUT[c.a.t].cs) c.a.jm = v;
         else delete c.a.jm;
         G.save();
-        kresli();
+        poKliku(() => e.isConnected && kresli());
       };
       i.addEventListener('blur', uloz);
       i.addEventListener('keydown', ev => {
