@@ -400,7 +400,9 @@ function vratPalivo(a: Auto, j: JizdaV) {
 function vratMaterial(j: JizdaV) {
   const m = j.puv?.mat;
   if (!m) return;
-  const s = cimZaplatit(sectiRozpis((j.opr || []).map(o => o.co)), i => kolikJe(m.co, i) + (i === 'ocel' ? m.ocel : 0));
+  // volná ocel, co byla po ruce při odjezdu, se mohla cestou spotřebovat: platí jen ta, která tu ještě je
+  const volna = Math.min(m.ocel, poRuce('ocel')),
+    s = cimZaplatit(sectiRozpis((j.opr || []).map(o => o.co)), i => kolikJe(m.co, i) + (i === 'ocel' ? volna : 0));
   doNakladu(zbytek(m.co, s));
   // na kratší kus se nevyplatí načínat kolejnici: pár kusů oceli navíc se vezme z nákladu
   const navic = kolikJe(s, 'ocel') - kolikJe(m.co, 'ocel');

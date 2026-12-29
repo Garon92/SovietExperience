@@ -5,7 +5,7 @@ import { ic } from './kit';
 import { audio } from '../audio/audio';
 import { S, um } from '../core/state';
 import { CESTY, DOV, Dov, DOVN, dvojice, PRAHY, SCH } from '../data/postava';
-import { cestaJde, cestSmi, vezmi } from '../game/vyvoj';
+import { cekaUroven, cestaJde, cestSmi, vezmi } from '../game/vyvoj';
 import { mody } from './pas';
 import { ATTR, Attr } from '../data/rules';
 import { VLASTNOSTI, STUPNE } from '../data/postava';
@@ -77,7 +77,7 @@ export function vyvojOkno(U: Panels) {
     ).join('')}</div>`;
   };
   const draw = () => {
-    e.innerHTML = `<div class="vyv2"><div class="dk le"><div class="hl"><h2>DOVEDNOSTI</h2><em>rostou tím, co děláš</em>${muzeOholit() && !['ne', 'strniste'].includes(S.tvar.vousy || 'ne') ? `<button class="bt" data-x="holit" data-tip="Oholit se|Plnovous hřeje, ale plynovka netěsní.|voda=1;času=10 min">${ic('knife')}Oholit</button>` : ''}<button class="bt ${S.pts ? 'g' : ''}" data-x="lvl" ${S.pts ? '' : 'disabled'} data-tip="Úroveň ${S.lvl}|Za úroveň je bod do vlastnosti a jeden zvyk.|zkušenosti=${S.xp} z ${need(S.lvl)}${S.pts ? `;čeká na tebe=${S.pts}` : ''}">${ic('up')}Úroveň ${S.lvl}</button></div><div class="dvs">${DOVN.map(dov).join('')}</div>
+    e.innerHTML = `<div class="vyv2"><div class="dk le"><div class="hl"><h2>DOVEDNOSTI</h2><em>rostou tím, co děláš</em>${muzeOholit() && !['ne', 'strniste'].includes(S.tvar.vousy || 'ne') ? `<button class="bt" data-x="holit" data-tip="Oholit se|Plnovous hřeje, ale plynovka netěsní.|voda=1;času=10 min">${ic('knife')}Oholit</button>` : ''}<button class="bt ${cekaUroven() ? 'g' : ''}" data-x="lvl" ${cekaUroven() ? '' : 'disabled'} data-tip="Úroveň ${S.lvl}|Za úroveň je bod do vlastnosti a jeden zvyk.|zkušenosti=${S.xp} z ${need(S.lvl)}${S.pts ? `;čeká na tebe=${S.pts}` : ''}${S.pasB ? `;body z pasu=${S.pasB}` : ''}">${ic('up')}Úroveň ${S.lvl}</button></div><div class="dvs">${DOVN.map(dov).join('')}</div>
     <div class="vls">${(Object.keys(ATTR) as Attr[]).map(a => `<div data-tip="${ATTR[a][0]}|${ATTR[a][2]}|${STUPNE.map((q, i) => `na ${q}=${VLASTNOSTI[a][i]}=${S.a[a] >= q ? 1 : 0}`).join(';')}">${ic(ATTR[a][1])}<b>${S.a[a]}</b><i>${STUPNE.map(q => `<u class="${S.a[a] >= q ? 'on' : ''}"></u>`).join('')}</i><small>${ATTR[a][0]}</small></div>`).join('')}</div></div>
     <div class="dk pr2">${prave()}</div>
     <div class="cst2">${CESTY.map(c => {

@@ -12,6 +12,9 @@ import { jmenoDomu, jmenoPatra } from '../world/domy';
 import { naVlaku } from './souprava';
 import { DRUHY_P } from '../data/podzemi';
 import { druhTady } from './podzemi';
+import { txTrafa } from '../world/pridane';
+/** Je k-tá trafostanice téhle čtvrti opravená? Ptá se záznamu města, ne nápisu z doby, kdy se město stavělo. */
+export const opravenaT = (k: number) => !!((cityS().trafo || 0) & (1 << k));
 export interface Misto {
   id: string;
   cs: string;
@@ -39,7 +42,14 @@ export function mista(G: Hra): Misto[] {
   if (a)
     o.push({ id: 'auta', cs: 'Autoplac', ic: 'truck', p: [a.x, a.z], t: autaTu().length ? 'Stojí tu tvoje auta.' : 'Auta na prodej a na cestu.' });
   for (const s of C.spots)
-    if ((s as any).cs) o.push({ id: s.t, cs: (s as any).cs, ic: (s as any).ic || 'eye', p: [s.x, s.z], t: (s as any).tx || '' });
+    if ((s as any).cs)
+      o.push({
+        id: s.t,
+        cs: (s as any).cs,
+        ic: (s as any).ic || 'eye',
+        p: [s.x, s.z],
+        t: s.t.startsWith('trafo') ? txTrafa(opravenaT(+s.t.slice(5))) : (s as any).tx || ''
+      });
   // kudy se leze do podzemí; zrezlé poklopy se ukážou, až povolí
   const D = druhTady(),
     pz = D && G.c.pz;
@@ -119,13 +129,14 @@ export function dojdi(G: Hra, id: string) {
 export const dojdiK = (G: Hra, [x, z]: P2, pak = () => {}) => zvenku(G, () => G.act(G.around1(x, z), false, pak, true));
 /** Dojde ke dveřím vchodu a zůstane před nimi stát. */
 export const keDverim = (G: Hra, en: { out: P2 }) => zvenku(G, () => G.act(en.out, false, () => {}));
-/** Až k sobě domů a tam `pak`: ulicí ke vchodu, po schodech na své patro a ke svým dveřím. */
-export function domuPak(G: Hra, pak: () => void, beh = true) {
-  if (G.isHome()) return pak();
-  const b = cityS().base,
-    F = G.floor,
-    en = G.city.entries.find(e => e.b === b.b && e.sec === b.sec),
-    dal = () => domuPak(G, pak, beh);
+/** Až k sobě domů a tam `pak`: ulicí ke vchodu, po schodech na své patro a ke svým dveřím. `adresa` = do kterého z vlastních bytů, když na tom záleží. */
+export function domuPak(G: Hra, pak: () => void, beh = true, adresa?: string) {
+  const [b0, s0, f0, n0] = (adresa || '').split('/').map(Number),
+    b = adresa ? { b: b0, sec: s0, floor: f0, flat: n0 } : cityS().base,
+    F = G.floor;
+  if (adresa ? F?.b.id === b.b && F.sec === b.sec && F.f === b.floor && G.room()?.flat === b.flat : G.isHome()) return pak();
+  const en = G.city.entries.find(e => e.b === b.b && e.sec === b.sec),
+    dal = () => domuPak(G, pak, beh, adresa);
   if (!en) return;
   if (!F || F.b.id !== b.b || F.sec !== b.sec)
     return zvenku(G, () =>
@@ -140,14 +151,14 @@ export function domuPak(G: Hra, pak: () => void, beh = true) {
       )
     );
   if (F.f !== b.floor) {
-    if (F.f >= 0 && F.f < b.floor) G.kSobe(beh);
+    if (!adresa && F.f >= 0 && F.f < b.floor) G.kSobe(beh);
     else G.naPatro(b.floor, beh, () => {});
     return az(G, () => G.floor?.f === b.floor, dal);
   }
   const d = G.lvl.doors.find(d => d.kind === 'byt' && d.flat === b.flat);
   if (!d) return pak();
   G.atDoor(d, beh);
-  az(G, () => G.isHome(), pak);
+  az(G, () => (adresa ? G.room()?.flat === b.flat : G.isHome()), pak);
 }
 /** Udělá něco venku; kdo je v domě, nejdřív z něj vyjde. Klik nebo klávesa cestu zruší. */
 /** Z vlaku se nejdřív vystoupí a cesta začne až na nástupišti. Za jízdy to nejde a hra to řekne. */

@@ -600,6 +600,12 @@ const VLASTNOST: Record<Styl, any[]> = {
   domased: ['roz', 'vyd', 'sil', 'mrs']
 };
 function rust() {
+  while (S.pasB! > 0) {
+    const V = (styl === 'nahodny' ? VLASTNOST.nahodny : VLASTNOST[styl]).filter(k => (S.a as any)[k] < 10);
+    if (!V.length) break;
+    (S.a as any)[r.pick(V)]++;
+    S.pasB!--;
+  }
   while (S.pts > 0) {
     const a = styl === 'nahodny' ? r.pick(VLASTNOST.nahodny) : VLASTNOST[styl][S.lvl % VLASTNOST[styl].length];
     if (!S.pick?.length) S.pick = G.offer();

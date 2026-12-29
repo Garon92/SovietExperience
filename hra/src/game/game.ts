@@ -19,7 +19,7 @@ import { probral, zacPad, zacPatro, zacTma, zacTu, zacUlice } from './zacatky';
 import { krokU, polozSvicku, uSvicky, uvodDen, uvodNalada, uvodAura, uvodTick, uvodTicho } from './uvod';
 import { okoliTick, zivyDvur, predDomem } from './okoli';
 import { tikPockej } from './pockej';
-import { bydli, oken, patraHaly, svetloOkna, tempoLidi } from './obyvatele';
+import { bydli, oken, patraHaly, svetloOkna } from './obyvatele';
 import { denniSvetlo } from '../world/paprsky';
 import { hk, fk } from './klice';
 import { oznacPosledni, pohVKrabici } from './pohlednice';
@@ -27,7 +27,7 @@ import { zij, vzbud, vstan, partakVeVlaku, usadVenku, usadUCaje, usadDoma } from
 import { civilTick, rozpustSchovane, type Schovany } from './civil';
 import { bezZasuvek, hori, hreje, jeStanice, jeTreba, paliva, prazdnaStanice, proud, srovnejVybavu, tady, topeni } from './stanice';
 import { snihNaOknech, zimaNavic } from './vanice';
-import { hlasDvora, hlasSignal, kabatyV, objevy, zacatekKraje, zapisKr } from './krajove';
+import { hlasDvora, hlasSignal, objevy, zacatekKraje, zapisKr } from './krajove';
 import { adresatN, mujPytel, odstehovany } from './adresa';
 import { mestoMa } from './lide';
 import { hlasSrovnani } from '../ui/batoh';
@@ -111,8 +111,8 @@ import { rng, R, hash, clamp, lerp, type Rng } from '../core/rng';
 import { Unit, wait, SPD } from './units';
 import { clovekTady, odesel, say, zapomenLidi, objednany, ulozRance } from './people';
 import { druhSem, pustDruha, ztrata, zmizi, druzinaPryc, druzinaSem, zaMnou, hojeni, lezi, pridejZdravi, ulehl } from './parta';
-import { cvic, doplnVolby } from './vyvoj';
-import { behDvora, prapor, hlidejNormu } from './norma';
+import { cekaUroven, cvic, doplnVolby } from './vyvoj';
+import { behDvora, hlidejNormu } from './norma';
 import { platny } from './domov';
 import { dejUc, rozsvit, ucTik, zrusUc } from './ucinky';
 import { hod, STROP } from '../core/stesti';
@@ -161,7 +161,7 @@ import { ctvrtTady } from './vynosy';
 import * as vliv from './vliv';
 import { silaD, tvrdost } from './sila';
 import { kolikPadlo, odtahli, partaV, postavPartu, znajiTe } from './prespolni';
-import { zajK } from './umeni';
+import { tempoDvora, tempoLidu } from './dvory';
 import { vidiK, dohledK, zizenK, teploK, smir, zareniK, blato } from './pravidla';
 import { hlidky, obsad, oknoOcc, straze, vBytech, vDomku } from './obsazeni';
 import { RAD_KDO } from '../data/spravci';
@@ -888,7 +888,7 @@ export class Game {
     zapisKr(this as any);
   }
   yspeed() {
-    return (1 + tempoLidi(this.c)) * vliv.dvurV() * zajK(this.c) * kabatyV(temp()) * (cesta('inzenyr') ? 1.2 : 1) * prapor(this);
+    return tempoLidu(this) * tempoDvora(this.c);
   }
   /** Vzhled hráče podle výbavy. */
   look(b: Look): Look {
@@ -1731,7 +1731,8 @@ export class Game {
       st = { b: F.b.id, s: F.sec, f: F.f },
       own = new Set<number>(),
       fixed: any = {},
-      seen = F.rooms.map(r => r.seen);
+      seen = F.rooms.map(r => r.seen),
+      /** kdo na patře sedí na nábytku */ sedi = this.units.filter(u => u.st === 'sedi' && F.seats.some(q => q.x === u.x && q.z === u.z));
     for (const n of [1, 2]) {
       const k = fk(st.b, st.s, st.f, n);
       if (this.c.own.includes(k)) {
@@ -1744,6 +1745,13 @@ export class Game {
     F.dispose();
     this.floor = N;
     this.lvl = N.lvl;
+    // komu hráč odnesl křeslo, ten vstane
+    for (const u of sedi)
+      if (!N.seats.some(q => q.x === u.x && q.z === u.z)) {
+        u.st = 'bloudi';
+        u.t = 0;
+        u.klidne();
+      }
     this.bags();
     for (const d of N.lvl.doors) {
       const s = this.c.doors[d.id];
@@ -2218,7 +2226,8 @@ export class Game {
       c = this.c,
       topi = c.topi,
       v = [S.food, S.water, S.warm, 0],
-      vezmeSi = palubaOdhad(this as any);
+      topivo = paliva(),
+      vezmeSi = palubaOdhad(this as any, topivo);
     S.t += min;
     try {
       this.useky(
@@ -2228,7 +2237,7 @@ export class Game {
           for (let i = 0; i < 3; i++) v[i] = clamp(v[i] - ub[i], 0, 100);
           vezmeSi(v);
         },
-        paliva()
+        topivo
       );
     } finally {
       S.t = t;
@@ -2514,7 +2523,8 @@ export class Game {
       S.lvl++;
       S.pts++;
       S.hp = maxHp();
-      S.pick = this.offer();
+      // nabídka, kterou si hráč už prohlédl a odložil, na něj počká; další se losuje, až si vybere
+      if (!S.pick?.length) S.pick = this.offer();
       if (!uvodTicho()) audio.sfx('level_up');
     }
     // okno s výběrem nechá napřed doznít, co se právě stalo: výsledek, hodnost, světla kolem
@@ -2526,7 +2536,7 @@ export class Game {
   private povyseni() {
     clearTimeout(this.povysT);
     this.povysT = window.setTimeout(() => {
-      if (!S?.pts || this.ui.cur === 'level') return;
+      if (!S || !cekaUroven() || this.ui.cur === 'level') return;
       // komu se zrovna někdo dívá přes rameno, toho výběr nevyruší
       this.scena || this.e.reziser || this.ui.cur || this.plizi || this.mode === 'boj' ? this.povyseni() : this.ui.level(true);
     }, 900);

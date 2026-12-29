@@ -52,6 +52,7 @@ import { prirazkaV, prirazkaM, nakupV, vykupV, korbaV, pultNavic } from './vliv'
 import { R, rng, hash } from '../core/rng';
 import { mistoJizdy } from '../core/prubeh';
 import { cvic } from './vyvoj';
+import { PRAHY } from '../data/postava';
 import { zapis } from './denik';
 import { povest, FRAKCE_CS } from './rezie';
 import { povestM } from './lide';
@@ -417,8 +418,7 @@ export function prodat(G: Hra, s: St, n: number, kam: Kam, p?: Prodano): number 
     v0 = S.dov.obc || 0,
     t0 = toceni(s.i)[2],
     dil = otoc(s.i, -n) / n,
-    st = desetnik(c * dil),
-    volby = S.volby.length;
+    st = desetnik(c * dil);
   if (d.zb) x.zmena(ix(S.city), ZBI[d.zb], ekv(d, n));
   pripis(c);
   obrat('prodano', st);
@@ -428,8 +428,7 @@ export function prodat(G: Hra, s: St, n: number, kam: Kam, p?: Prodano): number 
     p.zas = q < 0 ? 0 : x.s[q] - s0;
     p.st = st;
     p.kr = dil ? 1 : 0;
-    // za co už padla nová schopnost, to se zpátky nebere
-    p.uc = S.volby.length > volby ? 0 : (S.dov.obc || 0) - v0;
+    p.uc = (S.dov.obc || 0) - v0;
   }
   zapisCeny();
   G.ui.hud();
@@ -498,7 +497,8 @@ export function vratProdej(G: Hra, p: Prodano): boolean {
     const zb = it(p.s).zb,
       cv = S.cv.trh;
     if (zb && p.zas) svaz().zmena(ix(S.city), ZBI[zb], -p.zas);
-    if (p.uc) S.dov.obc = Math.max(0, Math.round((S.dov.obc - p.uc) * 1000) / 1000);
+    // za co už padla nová schopnost, to se zpátky nebere, ať se vrací jeden prodej, nebo několik po sobě
+    if (p.uc) S.dov.obc = Math.max(0, ...PRAHY.filter(h => h <= S.dov.obc), Math.round((S.dov.obc - p.uc) * 1000) / 1000);
     if (cv && p.kr) cv[1] = Math.max(0, cv[1] - p.kr);
     zapisCeny();
   }

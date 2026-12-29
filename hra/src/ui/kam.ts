@@ -12,7 +12,7 @@ import { SCRAP, SPOTREBICE } from '../data/rules';
 import { fk, hk } from '../game/game';
 import type { Box, Door } from '../world/level';
 import { umiStavet } from '../game/yard';
-import { az, dojdi, dojdiK, domuPak, keDverim, napadni, zvenku } from '../game/misto';
+import { az, dojdi, dojdiK, domuPak, keDverim, napadni, opravenaT, zvenku } from '../game/misto';
 import { domov, domovMesto, maDomov, jeDomov } from '../game/svet';
 import { bytyPatra, obytny } from '../world/domy';
 import { nejblizVenku } from '../game/venku';
@@ -132,6 +132,13 @@ const uVchodu = (G: Ui['G'], en: { out: [number, number] }) => !G.floor && Math.
 /** Vchody, kde už dnes není co otevřít ani prohledat: další krok vede jinam, ne zase tam. */
 const PROSLE = new Map<string, number>(),
   prosly = (b: number, s: number) => PROSLE.get(S.city + ':' + hk(b, s)) === Math.floor(S.t / 1440);
+/** Bydlí se za tím vchodem, a není to jen vlastní byt? V kině ani ve skladu se žádný cizí byt nenajde. */
+const ciziByt = (G: Ui['G'], e: { b: number; sec: number }) => {
+  const B = G.city.blds[e.b];
+  if (!obytny(B)) return false;
+  for (let f = B.top?.[e.sec] ?? B.floors; f-- > 0;) if (bytyPatra(B, e.sec, f).some(n => !G.c.own.includes(fk(e.b, e.sec, f, n)))) return true;
+  return false;
+};
 /** Dostane se k té věci hráč, aniž by musel vyrážet dveře? */
 const dosahne = (G: Ui['G'], b: Box) => !!G.lvl.mine(() => G.lvl.path([G.me.x, G.me.z], G.boxTiles(b), { near: true, shut: true }));
 /** Co si doma nikdo sám nerozebere: na čem se spí a čím se svítí. */
@@ -455,7 +462,7 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
     if (!jeDomov(G.c)) return domu;
     if (sehnat) return sehnat;
     if (id === 'kamna' && S.cities[domov()]?.stations.kamna)
-      return pesky('fire', 'Dojdeš ke kamnům a zatopíš.', () => domuPak(G, () => keKamnum(ui)));
+      return pesky('fire', 'Dojdeš ke kamnům a zatopíš.', () => domuPak(G, () => keKamnum(ui), true, kdeStoji(G.c, 'kamna')));
     // stavět jde jen doma: kdo má všechno u sebe, toho tam tlačítko rovnou dovede
     const k = G.cenaStanice(BYT[id]);
     if (!G.isHome() && k && G.can(k)) return pesky('home', 'Všechno máš. Dojdeš domů a otevře se stavba.', () => domuPak(G, () => ui.base()));
@@ -468,7 +475,7 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
     const e = nejbliz(
       ui,
       G.city.entries
-        .filter(e => !(e.b === G.c.base.b && e.sec === G.c.base.sec) && !G.c.houses[hk(e.b, e.sec)]?.mine && !prosly(e.b, e.sec))
+        .filter(e => !(e.b === G.c.base.b && e.sec === G.c.base.sec) && !G.c.houses[hk(e.b, e.sec)]?.mine && !prosly(e.b, e.sec) && ciziByt(G, e))
         .map(e => ({ e, x: e.out[0], z: e.out[1] }))
     );
     if (e)
@@ -485,7 +492,7 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
   if (id === 'trafo') {
     const s = nejbliz(
       ui,
-      G.city.spots.filter(s => /^trafo\d/.test(s.t) && (s as any).tx !== 'Bzučí.')
+      G.city.spots.filter(s => /^trafo\d/.test(s.t) && !opravenaT(+s.t.slice(5)))
     );
     return s ? pesky('bolt', 'Dojdeš k trafostanici.', () => dojdi(G, s.t)) : null;
   }

@@ -778,6 +778,7 @@ export interface Save {
   xp: number;
   lvl: number;
   pts: number;
+  /** body z pasu, které si hráč na začátku nerozdal: zvednou jen vlastnost, zvyk k nim nepatří */ pasB?: number;
   a: Record<Attr, number>;
   perks: Record<string, number>;
   inv: St[];
@@ -1068,6 +1069,11 @@ export function srovnej(q: any): Save | null {
   // úrok, který narostl ve starších verzích, se nezapočítá podruhé
   for (const d of s.dluhy || []) if (d.do < dayN(s.t)) d.ur ??= dayN(s.t);
   s.tvar ??= { ...(s.zena ? { zena: 1 as const, vlasy: 'dlouhe' as const } : { vousy: 'kratke' as const }), cepice: 'usanka', odev: 'vatnik' };
+  // body z pasu dřív platily za celé úrovně i se zvykem. Co je navíc proti opravdovým úrovním, to je z pasu; vybrané zvyky zůstanou
+  if (s.pasB == null && s.pts > 0) {
+    const u = Math.min(s.pts, (s.lvl || 1) - 1 + (s.moc?.hot || []).filter((h: any) => h?.za <= 28).length);
+    if (s.pts > u) ((s.pasB = s.pts - u), (s.pts = u));
+  }
   s.rod ??= 'sever';
   s.str ??= [];
   s.dov = { ...(Object.fromEntries(DOVN.map(d => [d, p.dov[d] || 0])) as Record<Dov, number>), ...(s.dov || {}) };
@@ -2052,7 +2058,8 @@ export function newSave(p: Pas, seed: number, cityId: string, city: City): Save 
   add(s.store, mk('soucastky', 1));
   s.uvod = { k: 'tma' };
   // body, které si hráč v pase nerozdal, si rozdá později
-  s.pts = Math.max(0, BODY - Object.values(p.a).reduce((a, x) => a + x, 0) - p.str.reduce((a, x) => a + STR[x].s * 2, 0));
+  const zbylo = BODY - Object.values(p.a).reduce((a, x) => a + x, 0) - p.str.reduce((a, x) => a + STR[x].s * 2, 0);
+  if (zbylo > 0) s.pasB = zbylo;
   s.pov['k:' + p.rod] = 20;
   // řidič má od začátku čím jezdit, i když to drží na drátu
   if (p.cls === 'ridic') s.auta = [{ id: 'a0', t: 'ziguli', kde: cityId, st: 46, nak: [], up: [], bp: 1, nad: 0.4 }];

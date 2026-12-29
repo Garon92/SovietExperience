@@ -2787,12 +2787,24 @@ export class Yard {
     const L = this.E.lvl,
       S0 = this.pevne || L.solid,
       volno = (x: number, z: number) => this.inZone(x, z) && !S0[L.i(x, z)] && !this.at.has(key(x, z)),
-      krmeny = (b: Belt) => this.y.b.some(q => q !== b && q.x + DIR[q.d][0] === b.x && q.z + DIR[q.d][1] === b.z);
+      krmeny = (b: Belt) => this.y.b.some(q => q !== b && q.x + DIR[q.d][0] === b.x && q.z + DIR[q.d][1] === b.z),
+      /** Dojede se z `n` zase zpátky do `b`? Na vlastní začátek se konec nenapojuje, jezdilo by to dokola. */ kruh = (n: Belt, b: Belt) => {
+        const S1 = new Set<Belt>();
+        for (let q: Belt | Mach | null | undefined = n; q && this.isBelt(q) && !S1.has(q); q = this.nx.get(q)) {
+          if (q === b) return true;
+          S1.add(q);
+        }
+        return false;
+      };
     for (const b of this.y.b) {
       const p: P2 = [b.x + DIR[b.d][0], b.z + DIR[b.d][1]];
       if (b.u || !volno(...p)) continue;
       // další pás začíná hned vedle, jen k němu tenhle není natočený
-      if ([(b.d + 1) % 4, (b.d + 3) % 4].some(s => ((n = this.belt(b.x + DIR[s][0], b.z + DIR[s][1])) => !!n && !n.u && n.d === s && !krmeny(n))()))
+      if (
+        [(b.d + 1) % 4, (b.d + 3) % 4].some(s =>
+          ((n = this.belt(b.x + DIR[s][0], b.z + DIR[s][1])) => !!n && !n.u && n.d === s && !krmeny(n) && !kruh(n, b))()
+        )
+      )
         return [[b.x, b.z]];
       const od = new Map<number, number>([[key(...p), -1]]),
         Q: P2[] = [p];
@@ -2803,7 +2815,7 @@ export class Yard {
         for (const [a, c] of DIR) {
           const n = this.belt(x + a, z + c),
             k = key(x + a, z + c);
-          if (n && n !== b && !krmeny(n) && (DIR[n.d][0] !== -a || DIR[n.d][1] !== -c)) return o.reverse();
+          if (n && n !== b && !krmeny(n) && !kruh(n, b) && (DIR[n.d][0] !== -a || DIR[n.d][1] !== -c)) return o.reverse();
           if (o.length < max && !od.has(k) && volno(x + a, z + c)) {
             od.set(k, key(x, z));
             Q.push([x + a, z + c]);
@@ -2813,7 +2825,57 @@ export class Yard {
     }
     return [];
   }
-  /** Kudy pojede materiál po chybějících políčkách: k dalšímu z nich, z posledního do pásu, který na něj čeká. */
+  /** Kam dojede, co rypadlo naloží: [dojede to někam, kde to někdo vezme, slepé konce pásů]. Bez rypadla se nemá odkud začít. */
+  private odRypadla(): [boolean, Belt[]] {
+    const Q: (Belt | Mach)[] = this.y.m.filter(m => m.k === 'rypadlo'),
+      S0 = new Set(Q),
+      konce: Belt[] = [];
+    if (!Q.length) return [true, konce];
+    for (let i = 0; i < Q.length; i++) {
+      const o = Q[i],
+        dal = this.isBelt(o) ? [this.nx.get(o) || null] : o.k === 'rypadlo' || o.k === 'vyhybka' ? this.rt.get(o)?.outs || [] : null;
+      // stroj, který si to vezme: sklad, pec nebo cokoliv, z čeho to dál rozváží
+      if (!dal) return [true, []];
+      for (const n of dal)
+        if (!n) konce.push(o as Belt);
+        else if (!S0.has(n)) (S0.add(n), Q.push(n));
+    }
+    return [false, konce];
+  }
+  /** Dojede šrot od rypadla až do skladu nebo do stroje? */
+  pasDojede = () => this.odRypadla()[0];
+  /** Pás od rypadla končí naprázdno: políčka od jeho konce k nejbližšímu skladu nebo peci. Prázdné, když vede, nebo tudy cesta není. */
+  konecPasu(max = 14): P2[] {
+    const [jede, konce] = this.odRypadla(),
+      L = this.E.lvl,
+      S0 = this.pevne || L.solid,
+      volno = (x: number, z: number) => this.inZone(x, z) && !S0[L.i(x, z)] && !this.at.has(key(x, z)),
+      cil = (x: number, z: number) => DIR.some(([a, c]) => ['sklad', 'pec'].includes(this.mach(x + a, z + c)?.k || ''));
+    let o: P2[] = [];
+    if (jede) return o;
+    for (const b of konce) {
+      const p: P2 = [b.x + DIR[b.d][0], b.z + DIR[b.d][1]];
+      if (b.u || !volno(...p)) continue;
+      const od = new Map<number, number>([[key(...p), -1]]);
+      for (const Q: [P2, number][] = [[p, 1]]; Q.length;) {
+        const [[x, z], n] = Q.shift()!;
+        if (cil(x, z)) {
+          const T: P2[] = [];
+          for (let k = key(x, z); k >= 0; k = od.get(k)!) T.push([k % 1000, Math.floor(k / 1000)]);
+          if (!o.length || T.length < o.length) o = T.reverse();
+          break;
+        }
+        if (n >= max) continue;
+        for (const [a, c] of DIR)
+          if (!od.has(key(x + a, z + c)) && volno(x + a, z + c)) {
+            od.set(key(x + a, z + c), key(x, z));
+            Q.push([[x + a, z + c], n + 1]);
+          }
+      }
+    }
+    return o;
+  }
+  /** Kudy pojede materiál po chybějících políčkách: k dalšímu z nich, z posledního do pásu, který na něj čeká, nebo do skladu či pece. */
   smery(D: P2[]): number[] {
     return D.map(([x, z], i) => {
       const n = D[i + 1],
@@ -2823,7 +2885,14 @@ export class Yard {
         const q = this.belt(x + DIR[d][0], z + DIR[d][1]);
         return q && q.d !== (d + 2) % 4 && !(o && o[0] === q.x && o[1] === q.z);
       });
-      return L.find(d => this.belt(x + DIR[d][0], z + DIR[d][1])!.d === d) ?? L[0] ?? 0;
+      return (
+        L.find(d => this.belt(x + DIR[d][0], z + DIR[d][1])!.d === d) ??
+        L[0] ??
+        Math.max(
+          0,
+          DIR.findIndex(([a, b]) => ['sklad', 'pec'].includes(this.mach(x + a, z + b)?.k || ''))
+        )
+      );
     });
   }
   /** Oprava: co to stojí. */

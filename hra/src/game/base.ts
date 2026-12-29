@@ -9,7 +9,8 @@ import { dalsiPlan, jmenoPlanu } from './dilna';
 import { uvodTicho } from './uvod';
 import { mluvZac } from './zacatky';
 import { usadDoma, vstan, vzbud } from './cinnost';
-import { Lozisko } from '../data/vyroba';
+import { cenaStroje } from './vliv';
+import { Lozisko, type Stavba } from '../data/vyroba';
 import { novyListek, zkusenost } from './nastenka';
 import { denPrespolnich, kolikPadlo, parta, vyhralTu } from './prespolni';
 import { dolej, jdeTopit, jeTreba, kdeStoji, klicZasuvek, NADRZ, paliva, proud, tady, vemKus, zatop } from './stanice';
@@ -1177,13 +1178,15 @@ export class Hra extends Dvur {
     if (k > 0) L.unshift(...L.splice(k, 1));
     return L;
   }
-  /** Kde chybí kus pásu, dokud je to úkol: hned po prohledaném bytu, ať jde pás doplnit i před opravou rypadla. */
+  /** Kde chybí kus pásu, dokud je to úkol: hned po prohledaném bytu, ať jde pás doplnit i před opravou rypadla. Mezera uprostřed má přednost před koncem. */
   chybiPas(): P2[] {
-    return S.goals.pas || !(S.goals.rypadlo || S.goals.krabice) || !this.yard || this.del('srot') > 0 ? [] : this.yard.dira();
+    if (S.goals.pas || !(S.goals.rypadlo || S.goals.krabice) || !this.yard || this.del('srot') > 0) return [];
+    const D = this.yard.dira();
+    return D.length ? D : this.yard.konecPasu();
   }
-  /** Pás už je celý, jen po něm ještě nic nejede. */
+  /** Pás už vede od rypadla až tam, kde šrot někdo vezme, jen po něm ještě nic nejede. */
   pasCeka() {
-    return !S.goals.pas && !!S.goals.krabice && !!this.yard?.y.m.length && !this.chybiPas().length;
+    return !S.goals.pas && !!S.goals.krabice && !!this.yard?.y.m.length && !this.chybiPas().length && this.yard.pasDojede();
   }
   /** Kolik čeho vyrobily stroje a kolik toho přijelo do skladu. */
   mades(i: string) {
@@ -1438,7 +1441,7 @@ export class Hra extends Dvur {
       return m ? this.yard!.fixCost(m) : [];
     }
     // co už na dvoře stojí, na to se materiál nepočítá: kulomet pak chce jen nabít
-    return ['pec', 'kreslirna', 'ustav', 'kulomet'].includes(id) && !this.yard?.y.m.some(m => m.k === id) ? this.yard?.def(id).cost || [] : [];
+    return ['pec', 'kreslirna', 'ustav', 'kulomet'].includes(id) && !this.yard?.y.m.some(m => m.k === id) ? cenaStroje(id as Stavba) : [];
   }
   /** Co z toho hráč ještě nemá a kolik. Počítá se i domácí sklad, ať stojí kdekoliv. */
   chybiNa(id: string): [string, number][] {
@@ -1616,6 +1619,8 @@ export class Hra extends Dvur {
     const chybi = () => (S.water < 14 ? 'máš žízeň' : S.food < 14 ? 'máš hlad' : S.warm < 14 ? 'je ti zima' : '');
     let n = 0;
     while (n < h - 0.01) {
+      // vlak už je na místě a brzdí: dokud nezastaví, čekat nejde
+      if (jedeVlak() && S.t >= vzbudit(this)) return [n, 'vlak brzdí'];
       // skončí se ve chvíli, kdy něco začne docházet, ne až s koncem hodiny. Kdo se dal do čekání už žíznivý, vydrží nejdéle do nuly
       const [j, v, z] = this.tok({ rest: true }),
         dojde = Math.min(...[[S.food, j], [S.water, v], [S.warm, z]].map(([x, u]) => (u > 0 ? Math.max(0, x > 14 ? x - 13.9 : x) / u : 60))); // prettier-ignore
@@ -1641,6 +1646,8 @@ export class Hra extends Dvur {
       safe = doma || (this.vKostele() && prizen('verici') >= 2),
       at = vzbudit(this),
       end = S.t + h * 60;
+    // vlak už brzdí: než zastaví, usnout se nestihne
+    if (naVlaku() && at && at <= S.t) return this.ui.toast('Vlak brzdí, teď se neusne', 'train');
     let wake = doma && at > S.t && at < end ? at : 0;
     if (wake) h = Math.max(0.1, (wake - S.t) / 60);
     this.sleeping = !wake;
@@ -1719,7 +1726,11 @@ export class Hra extends Dvur {
     this.ui.hud();
     if (doma && !wake) zaspal(this);
     this.ranoTed(!wake);
-    if (wake && naVlaku()) return void (jedeVlak() && this.ui.toast('Vlak brzdí. Něco je na trati', 'train', -1));
+    if (wake && naVlaku()) {
+      const j = jedeVlak();
+      if (j) S.t >= j.t1 - 0.01 ? this.ui.toast('Vlak dojíždí do stanice', 'train') : this.ui.toast('Vlak brzdí. Něco je na trati', 'train', -1);
+      return;
+    }
     if (wake) {
       this.nap = end;
       this.ui.toast('Něco tě vzbudilo', 'moon', -1);

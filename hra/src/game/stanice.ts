@@ -119,11 +119,11 @@ export function topeni(G: Game, min: number, nanecisto?: [string, number][]) {
   }
   c.topi = t;
 }
-/** Rozdělá oheň, když nehoří. Vrátí, jestli je na čem vařit a u čeho se ohřát. */
-export function zatop(G: Game): boolean {
+/** Rozdělá oheň, když nehoří. Vrátí, jestli je na čem vařit a u čeho se ohřát. `nanecisto` = přikládá se jen z vypsaných zásob. */
+export function zatop(G: Game, nanecisto?: [string, number][]): boolean {
   if (!tady(G, 'kamna')) return false;
   if (hori(G)) return true;
-  const d = priloz(G);
+  const d = priloz(G, nanecisto);
   // jedna dávka vydrží stejně, ať ji přiloží kdokoliv: ve velké vánici to z kamen vytahuje komín
   if (d) G.c.topi = S.t + d / topiVanice(G.c);
   return !!d;
@@ -131,7 +131,7 @@ export function zatop(G: Game): boolean {
 /** Co doma hřeje právě teď: kamna podle stupně, nebo radiátor z teplárny. Nula = nic. */
 export const hreje = (G: Game) => Math.max(hori(G) ? tady(G, 'kamna') : 0, G.floor && G.isHome() && topiMesto(G.c) ? 3 : 0);
 /** Dá se tu vařit? Buď hoří, nebo je čím zatopit. */
-export const jdeTopit = (G: Game) => !!tady(G, 'kamna') && (hori(G) || paliva().some(x => x[1] > 0));
+export const jdeTopit = (G: Game, nanecisto?: [string, number][]) => !!tady(G, 'kamna') && (hori(G) || (nanecisto || paliva()).some(x => x[1] > 0));
 /** Na kolik vaření po sobě vystačí kamna i s tím, co se do nich ještě dá přiložit. Počítá to stejně, jako se pak přikládá. */
 export function kolikVareni(G: Game, max: number, min = 20): number {
   if (!tady(G, 'kamna')) return 0;

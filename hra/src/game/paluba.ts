@@ -6,7 +6,9 @@ import { MUSTEK, nejV, soucetV, VAG, VAG_D, VAG_L, zacatek } from '../data/vagon
 import { VLAK_X, VLAK_Z } from '../world/souprava';
 import { stupen } from '../data/tuning';
 import { vejde, type Auto } from './obchod';
+import { SYROVE } from '../data/items';
 import { kolikDa, snezTise, snimSam } from './pouziti';
+import { jdeTopit, zatop } from './stanice';
 import { naVlaku, vlakJa } from './souprava';
 import { druzinaPryc, druzinaSem } from './parta';
 import { zrusUc } from './ucinky';
@@ -113,14 +115,16 @@ export function postavDo(G: Hra, i: number) {
 /** Svítilna si bere proud z vlaku, baterku nevybíjí. Petrolejka hoří dál ze svého. */
 export const proudTu = () => naVlaku() && nejV(vlakJa()?.vag, 'proud') > 0 && svetloZ().i === 'baterie';
 /** Odhad na `min` minut dopředu: co si hráč za tu dobu vezme, po celých kusech a ve stejném pořadí jako doopravdy. Mění `v` = jídlo, voda, teplo a odpočinek. */
-export function palubaOdhad(G: Hra): (v: number[]) => void {
+export function palubaOdhad(G: Hra, topivo: [string, number][]): (v: number[]) => void {
   if (!naVlaku()) return () => {};
-  const K = kJidlu(G).map(([, s]) => ({ n: s.n, f: kolikDa(G, s, 'food'), d: it(s) }));
+  const K = kJidlu(G).map(([, s]) => ({ n: s.n, f: kolikDa(G, s, 'food'), d: it(s), syr: SYROVE.has(s.i) }));
   return v => {
     if (v[1] < PIT) v[1] = PIT + 25;
     for (let i = 0; i < NARAZ && v[0] < JIST; i++) {
-      const q = K.find(x => x.n > 0);
+      // než přijde na řadu, může v kamnech dohořet: syrové si pak nikdo nevezme
+      const q = K.find(x => x.n > 0 && (!x.syr || jdeTopit(G as any, topivo)));
       if (!q) break;
+      if (q.syr) zatop(G as any, topivo);
       q.n--;
       [q.f, q.d.water || 0, q.d.warm || 0, q.d.nrg || 0].forEach((x, k) => (v[k] = clamp((v[k] || 0) + x, 0, 100)));
     }

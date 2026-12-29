@@ -281,7 +281,8 @@ export class Zarid {
       x = Math.round(a.x - w / 2),
       z = Math.round(a.z - h / 2),
       kdo = d.solid && G.units.find(u => u.st !== 'mrtvy' && u.x >= x && u.x < x + w && u.z >= z && u.z < z + h),
-      vadi = G.floor.smi(k, x, z, this.r) || (kdo ? 'Někdo tu stojí' : '') || (this.v.novy ? coChybi(i => G.count(i), cenaKusu(k)) : '');
+      vadi =
+        G.floor.smi(k, x, z, this.r, [G.me.x, G.me.z]) || (kdo ? 'Někdo tu stojí' : '') || (this.v.novy ? coChybi(i => G.count(i), cenaKusu(k)) : '');
     this.misto = { x, z, ok: !vadi };
     this.ukaz(this.v, x, z, this.r, vadi ? 0 : 1);
     this.hint(vadi || `<b>${jm(this.v)}</b> · klik postaví · R otočí · pravé tlačítko vrátí`, !!vadi);

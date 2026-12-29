@@ -1,7 +1,7 @@
 // Vlak jako domov: vagony, nastupování a vystupování. Vlak je vlastní malé místo, které jede s hráčem.
 import type { Game } from './game';
 import type { City } from '../core/state';
-import { S, dayN, zavesVlak } from '../core/state';
+import { S, add, dayN, mk, zavesVlak, type St } from '../core/state';
 import { AUT, NEJEDE } from '../data/auta';
 import { jeVlak, odVlaku, VLAK, misto } from '../data/mista';
 import { MAX_LOK, MAX_VAGONU, MUSTEK, nejV, TAH, TAH_NAVIC, VAG, VAG_L, zacatek } from '../data/vagony';
@@ -18,13 +18,13 @@ export const BYT_V = '0/0/0/1';
 /** Vlak, ve kterém hráč zrovna je. */
 export const vlakJa = (): Auto | undefined => (S.vlak && jeVlak(S.city) ? (S.auta as Auto[] | undefined)?.find(a => a.id === S.vlak!.a) : undefined);
 export const naVlaku = () => !!S?.vlak && jeVlak(S.city);
-/** Kdy se vlak cestou příště zastaví; 0 = už nikde. */
+/** Kdy se vlak příště zastaví: u další příhody, nebo v cíli. 0 = stojí a nikdo k němu nejde. */
 export const zastavka = () => {
   const j = naVlaku() ? S.vlak!.j : undefined,
     u = j?.ud[0];
   // stojící vlak na trati: probudí toho, kdo v něm spí, dřív než dojdou až k němu
   if (!j) return S?.vst && odVlaku(S.city) === S.vst.id ? Math.max(S.t + 1, S.vst.v - (S.vst.h ? 0 : 25)) : 0;
-  return u ? j.t0 + (j.t1 - j.t0) * u[0] : 0;
+  return u ? j.t0 + (j.t1 - j.t0) * u[0] : j.t1;
 };
 /** Jede právě teď? */
 export const jedeVlak = () => (naVlaku() ? S.vlak!.j : undefined);
@@ -102,6 +102,7 @@ function zaznam(a: Auto, mesto: string): City {
   a.ves!.id = id;
   a.ves!.kraj = m.kraj;
   zarid(a);
+  vratZaKoncem(a);
   return a.ves!;
 }
 /** Vlak se právě přesunul k jinému městu: všechno kromě vlaku samotného platí podle něj. */
@@ -128,7 +129,77 @@ export function pripoj(a: Auto, id: string) {
   (a.vag ||= []).push(id);
   if (a.ves) zarid(a);
 }
-/** Přesune vagon na jiné místo v soupravě i se vším, co v něm stojí. Vrátí, kde který teď je. */
+/**
+ * Vagony se přeskupily: `kam` říká, kde stojí který dřív. Co leželo na zemi, co je v zásuvkách a kde jsou nastražené pasti,
+ * to jede s vagonem. Z odpojeného vagonu se všechno přenese na hromádku do zbytku vlaku.
+ */
+function posunVeci(a: Auto, kam: number[]) {
+  const c = a.ves!,
+    krok = VAG_L + MUSTEK,
+    patro = BYT_V.split('/').slice(0, 3).join('/'),
+    /** kde teď leží, co bylo na x; null = jeho vagon je pryč */ X = (x: number): number | null => {
+      const i = Math.floor((x - VLAK_X - MUSTEK) / krok),
+        n = kam[i];
+      return n === undefined ? x : n < 0 ? null : x + (n - i) * krok;
+    },
+    klic = (k: string): string | null => {
+      const q = k.split('|');
+      if (q[0] === 'pytel') {
+        if (q[1] !== patro || q[2][0] === '?') return k;
+        const [x, z] = q[2].split(',').map(Number),
+          n = X(x);
+        // otazník: přesné volné místo se najde, až tam hráč přijde
+        return n === null ? ['pytel', patro, '?1', q[3]].join('|') : ['pytel', q[1], n + ',' + z, ...q.slice(3)].join('|');
+      }
+      const m = k.startsWith(patro + ':') && /^(.*?)(-?\d+),(-?\d+)$/.exec(k);
+      if (!m) return k;
+      const n = X(+m[2]);
+      return n === null ? null : m[1] + n + ',' + m[3];
+    },
+    bylo = c.boxes,
+    zbylo: St[] = [];
+  c.boxes = {};
+  for (const [k, L] of Object.entries(bylo)) {
+    const n = klic(k);
+    if (n === null) zbylo.push(...L);
+    else if (c.boxes[n]) for (const s of L) add(c.boxes[n], s);
+    else c.boxes[n] = L;
+  }
+  if (c.gone) c.gone = Object.fromEntries(Object.entries(c.gone).flatMap(([k, v]) => (klic(k) ? [[klic(k), v]] : [])));
+  if (c.odl) c.odl = [...new Set(c.odl.flatMap(k => klic(k) || []))];
+  if (c.pasti)
+    c.pasti = c.pasti.filter(p => {
+      if (p.k !== patro) return true;
+      const n = X(p.x);
+      if (n === null) return (zbylo.push(mk(p.t, 1)), false);
+      p.x = n;
+      return true;
+    });
+  if (zbylo.length) {
+    const h = ['pytel', patro, '?1', 'Tvoje věci'].join('|');
+    for (const s of zbylo) add((c.boxes[h] ||= []), s);
+  }
+  vratZaKoncem(a);
+}
+/** Co leželo na můstku za posledním vagonem, nebo ve starších hrách zůstalo za koncem kratšího vlaku, to se vrátí na dosah. */
+function vratZaKoncem(a: Auto) {
+  const c = a.ves!,
+    konec = VLAK_X + zacatek(a.vag?.length || 0) - MUSTEK,
+    patro = BYT_V.split('/').slice(0, 3).join('/');
+  if ((c.pasti || []).some(p => p.k === patro && p.x >= konec)) {
+    for (const p of c.pasti!) if (p.k === patro && p.x >= konec) add(a.nak, mk(p.t, 1));
+    c.pasti = c.pasti!.filter(p => p.k !== patro || p.x < konec);
+  }
+  for (const k of Object.keys(c.boxes)) {
+    const q = k.split('|');
+    if (q[0] !== 'pytel' || q[1] !== patro || !(+q[2].split(',')[0] >= konec)) continue;
+    const h = ['pytel', patro, '?1', q[3]].join('|'),
+      L = c.boxes[k];
+    delete c.boxes[k];
+    for (const s of L) add((c.boxes[h] ||= []), s);
+  }
+}
+/** Přesune vagon na jiné místo v soupravě i se vším, co v něm stojí a leží. Vrátí, kde který teď je. */
 export function presun(a: Auto, z: number, na: number): number[] {
   const V = a.vag || [];
   na = Math.max(0, Math.min(V.length - 1, na));
@@ -147,6 +218,7 @@ export function presun(a: Auto, z: number, na: number): number[] {
       const i = Math.floor((p.x - VLAK_X - MUSTEK) / krok);
       return kam[i] === undefined || kam[i] === i ? p : { ...p, x: p.x + (kam[i] - i) * krok };
     });
+  posunVeci(a, kam);
   a.ves.doors = {};
   return kam;
 }
@@ -207,13 +279,11 @@ export function cenaVymeny(a: Auto, t: string): number {
 /** Stroj číslo i se postaví do čela jako hlavní; ten dosavadní jede dál jako druhý. */
 export function doCela(a: Auto, i: number): string {
   const L = a.lok![i],
-    n = { ...a, t: L.t, lok: a.lok!.map((q, k) => (k === i ? { ...q, t: a.t } : q)) } as Auto;
-  if ((a.vag?.length || 0) > vagTah(n)) return 'Tolik vagonů by v čele neutáhl';
-  const st = a.st,
-    bp = a.bp,
-    nad = a.nad;
-  // výbava a jméno vlaku zůstávají vlaku; co je stroje samotného, to si nese s sebou
-  a.lok![i] = { t: a.t, st, ...a.vl, ...(L.zad ? { zad: 1 as const } : {}), ...(bp ? { bp } : {}), ...(nad ? { nad } : {}) };
+    // výbava a jméno vlaku zůstávají vlaku; co je stroje samotného, i jeho stav, to si nese s sebou
+    druhy = { t: a.t, st: a.st, ...a.vl, ...(L.zad ? { zad: 1 as const } : {}), ...(a.bp ? { bp: a.bp } : {}), ...(a.nad ? { nad: a.nad } : {}) },
+    lok = a.lok!.map((q, k) => (k === i ? druhy : q));
+  if ((a.vag?.length || 0) > vagTah({ ...a, t: L.t, st: L.st, lok } as Auto)) return 'Tolik vagonů by v čele neutáhl';
+  a.lok = lok;
   a.vl =
     L.jm || L.up?.length || L.vl
       ? { ...(L.jm ? { jm: L.jm } : {}), ...(L.up?.length ? { up: L.up } : {}), ...(L.vl ? { vl: L.vl } : {}) }
@@ -237,6 +307,7 @@ export function odpoj(a: Auto, i: number): number[] {
   const P = a.ves.puts[BYT_V] as any[] | undefined;
   if (P) a.ves.puts[BYT_V] = P.filter(p => p.x < x0 || p.x >= x0 + VAG_L).map(p => (p.x < x0 ? p : { ...p, x: p.x - krok }));
   a.vyb = Math.min(a.vyb || 0, (a.vyb || 0) > i ? (a.vyb || 0) - 1 : a.vyb || 0);
+  posunVeci(a, kam);
   a.ves.doors = {};
   zarid(a);
   return kam;

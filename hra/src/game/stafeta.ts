@@ -32,6 +32,7 @@ const SVET: Record<keyof Save, 0 | 1> = {
   xp: 0,
   lvl: 0,
   pts: 0,
+  pasB: 0,
   perks: 0,
   pick: 0,
   smery: 0,

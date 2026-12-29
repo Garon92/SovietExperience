@@ -188,6 +188,8 @@ export const stred = (E: Estate): P2 => {
   return s ? [s.x, s.z] : [E.w / 2, E.h / 2];
 };
 /** Doplní do města trafostanice, věci po problémech a stavby. Vždycky stejně, protože nic nelosuje. */
+/** Co je na cedulce trafostanice. */
+export const txTrafa = (ok: boolean) => (ok ? 'Bzučí.' : 'Chce kabel, měď a součástky.');
 export interface Stav {
   lide: number;
   jidlo: number;
@@ -256,7 +258,7 @@ export function dopln(
         t: 'trafo' + k,
         cs: 'Trafostanice',
         ic: 'bolt',
-        tx: o.opravene & (1 << k) ? 'Bzučí.' : 'Chce kabel, měď a součástky.'
+        tx: txTrafa(!!(o.opravene & (1 << k)))
       } as any);
     });
   }

@@ -472,7 +472,7 @@ for (const [jak, inv, vlak, sni] of [
   );
   // odhad předem říká totéž
   const v = [5, 5, 50];
-  P.palubaOdhad(G)(v);
+  P.palubaOdhad(G, [])(v);
   over(v[1] >= P.PIT, `${jak}: odhad čeká žízeň ${v[1]}`);
 }
 {

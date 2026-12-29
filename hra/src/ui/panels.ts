@@ -18,6 +18,7 @@ import { dluznik } from '../game/dluznik';
 import { jedlici, proLidi } from '../game/domov';
 import { LOZ_CS } from '../data/vyroba';
 import { dohotov } from '../game/vyzkum';
+import { cekaUroven } from '../game/vyvoj';
 import { novinyHtml } from './noviny';
 import { srovnej } from '../game/noviny';
 import { kmM } from '../game/doprava';
@@ -499,9 +500,26 @@ export class Panels {
       return;
     }
     this.lvlCeka = false;
-    if (this.G.mode === 'boj' || !S.pts) return;
-    if (!S.pick?.length) S.pick = this.G.offer();
+    if (this.G.mode === 'boj' || !cekaUroven()) return;
+    // body, které zbyly z pasu, jdou první: jsou to jen vlastnosti, zvyk přijde až s opravdovou úrovní
+    const zPasu = (S.pasB || 0) > 0;
+    if (!zPasu && !S.pick?.length) S.pick = this.G.offer();
     const e = this.win('level', '', { x: true }),
+      /** v pase končí vlastnosti na deseti, s body z něj to platí i později */ plna = (k: Attr) =>
+        zPasu && S.a[k] >= 10 && (Object.keys(ATTR) as Attr[]).some(q => S.a[q] < 10),
+      bodPasu = (k: Attr) => {
+        const pred = maxHp();
+        S.a[k]++;
+        S.pasB!--;
+        dohotov();
+        S.hp = Math.min(maxHp(), S.hp + Math.max(0, maxHp() - pred));
+        audio.sfx('level_up');
+        this.G.save();
+        this.hud();
+        if (S.pasB) return draw();
+        this.close();
+        if (S.pts) this.level();
+      },
       hotovo = (id?: string) => {
         S.a[a!]++;
         if (id) S.perks[id] = (S.perks[id] || 0) + 1;
@@ -517,13 +535,13 @@ export class Panels {
     let a: Attr | null = null;
     const draw = () => {
       e.innerHTML =
-        `<h2 style="text-align:center;font-size:30px;color:var(--zar2);margin-bottom:14px">ÚROVEŇ ${Math.max(1, S.lvl - S.pts + 1)}</h2>${
-          S.pts > 1
+        `<h2 style="text-align:center;font-size:30px;color:var(--zar2);margin-bottom:14px">${zPasu ? 'BODY Z PASU' : 'ÚROVEŇ ' + Math.max(1, S.lvl - S.pts + 1)}</h2>${
+          !zPasu && S.pts > 1
             ? `<div class="mono" style="position:absolute;left:16px;top:16px;opacity:.75">ještě ${mn(S.pts - 1, 'další', 'další', 'dalších')}</div>`
             : ''
         }` +
         (!a
-          ? `<div class="mono" style="text-align:center;margin-bottom:10px">Vlastnost +1</div><div class="atr" style="width:min(560px,calc(var(--vw)*90))">${(Object.keys(ATTR) as Attr[]).map((k, i) => `<button class="o" data-a2="${k}"><i class="num">${i + 1}</i>${ic(ATTR[k][1])}<span>${ATTR[k][0]}<br><small>${ATTR[k][2]}</small></span><span class="p">${S.a[k]}</span></button>`).join('')}</div>`
+          ? `<div class="mono" style="text-align:center;margin-bottom:10px">Vlastnost +1${zPasu ? ` · ${S.pasB! > 1 && S.pasB! < 5 ? 'zbývají' : 'zbývá'} ${mn(S.pasB!, 'bod', 'body', 'bodů')}` : ''}</div><div class="atr" style="width:min(560px,calc(var(--vw)*90))">${(Object.keys(ATTR) as Attr[]).map((k, i) => `<button class="o" data-a2="${k}" ${plna(k) ? 'disabled' : ''}><i class="num">${i + 1}</i>${ic(ATTR[k][1])}<span>${ATTR[k][0]}<br><small>${ATTR[k][2]}</small></span><span class="p">${S.a[k]}</span></button>`).join('')}</div>`
           : `<div class="mono" style="text-align:center;margin-bottom:10px"><button class="tb" data-zp="1" ${TT('Zpátky', 'Vybrat jinou vlastnost.', [], 'Esc')} style="margin-right:12px;display:inline-flex;vertical-align:middle">${ic('zpet')}${ATTR[a][0]} +1</button>a k tomu jeden zvyk</div><div class="pk" style="width:min(640px,calc(var(--vw)*92))">${S.pick!.map(
               (id, i) => {
                 const p = PERKS.find(x => x.id === id)!;
@@ -543,6 +561,7 @@ export class Panels {
       if (q('[data-zp]')) return void this.zpet?.();
       let x = q('[data-a2]');
       if (x) {
+        if (zPasu) return bodPasu(x.dataset.a2 as Attr);
         a = x.dataset.a2 as Attr;
         audio.sfx('click');
         if (!S.pick!.length) return hotovo();

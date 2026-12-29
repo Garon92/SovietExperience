@@ -56,7 +56,9 @@ export function vezmi(id: string) {
 export const cestSmi = () => (S.lvl >= 20 ? 2 : 1);
 export const cestaJde = (c: Cesta) => !S.cesty.includes(c.id) && S.cesty.length < cestSmi() && Math.max(S.dov[c.d[0]], S.dov[c.d[1]]) >= 50;
 export const cekaCesta = () => CESTY.some(cestaJde);
+/** Čeká na hráče nová úroveň nebo body, které mu zbyly z pasu? */
+export const cekaUroven = () => S.pts > 0 || (S.pasB || 0) > 0;
 /** Co všechno si hráč může hned vybrat. */
-export const ceka = () => S.volby.length + (cekaCesta() ? 1 : 0) + (S.pts > 0 ? 1 : 0);
+export const ceka = () => S.volby.length + (cekaCesta() ? 1 : 0) + (cekaUroven() ? 1 : 0);
 /** Nejlepší dovednost: podle ní svět pozná, co je hráč zač. */
 export const hlavni = (): Dov => (Object.keys(DOV) as Dov[]).reduce((a, b) => (S.dov[b] > S.dov[a] ? b : a));

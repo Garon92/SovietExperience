@@ -1,7 +1,7 @@
 // Dvory tam, kde hráč zrovna není: jedou dál podle toho, co uměly, když u nich byl naposledy. O ostatní se stará správce.
 import type { Hra } from './base';
 import type { Cidlo, City, Hala } from '../core/state';
-import { S, add, clamp, kusy, has, it, naKopii, obdobi, spend, stat, svoje, temp, vitr, volne, pribude } from '../core/state';
+import { S, add, cesta, clamp, kusy, has, it, naKopii, obdobi, spend, stat, svoje, temp, vitr, volne, pribude } from '../core/state';
 import { hash } from '../core/rng';
 import type { Estate } from '../world/estate';
 import type { Rec, Stavba } from '../data/vyroba';
@@ -16,9 +16,11 @@ import { meze, rekne } from './rizeni';
 import { tma } from './nebe';
 import { zapisDruhy } from './vynosy';
 import { denOsad, doTydne, prodejPrebytek } from './osady';
-import { normaPryc } from './norma';
-import { sondaLeti } from './krajove';
-import { kdyzSmi, stojiVTme } from './vliv';
+import { kabatyV, sondaLeti } from './krajove';
+import { dvurV, kdyzSmi, stojiVTme } from './vliv';
+import { tempoLidi } from './obyvatele';
+import { normaPryc, prapor } from './norma';
+import { zajK } from './umeni';
 import { obecM } from '../data/mista';
 /** Kolik minut práce dvora se vejde do dne, kdy na něj nikdo nedohlíží. Lidé u strojů jsou už v rychlosti dvora (`yspeed`). */
 export const MIN_DEN = 14.4;
@@ -124,6 +126,15 @@ function okoliV(c: City, E: Estate): Yard['env'] {
   for (let h = 0; h < 24; h++) v += vitr(S.t + h * 60) / 24;
   return { vitr: v, T: temp(), led: !!E.led, snih: z.snih > 0.04, obd: o, spi: !z.rost };
 }
+/** Kolikrát rychleji dvůr jede díky lidem u strojů a praporu za splněné normy. */
+export const tempoLidu = (G: { c: City; yard?: { y: { serie?: number } } }) => (1 + tempoLidi(G.c)) * prapor(G);
+/** Kolikrát rychleji jede díky všemu ostatnímu: vyhlášky, dary, zajatci, kabáty v mrazu a co umí hráč. */
+export const tempoDvora = (c: City) => dvurV() * zajK(c) * kabatyV(temp()) * (cesta('inzenyr') ? 1.2 : 1);
+/** Podle čeho se pozná, že dvůr jede jinou rychlostí, než když se měřil. Lidí přibývá po jednom, kvůli každému se neměří. */
+const stupenTempa = (c: City) =>
+  tam(c.id, () =>
+    kdyzSmi(() => `t${Math.round(tempoDvora(c) * 1000)}/${Math.round(tempoLidu({ c, yard: c.yard ? { y: c.yard } : undefined }) * 20)}`)
+  );
 /** Jak rychle dvůr jede, když jet smí. Hodiny, kdy se při zatemnění stojí, má na starosti rozdělení dne. */
 const rychlost = (G: Hra, c: City, Y: Yard): number => kdyzSmi(() => Object.create(G, { c: { value: c }, yard: { value: Y } }).yspeed?.() ?? 1);
 /** Spočítané běhy dvora podle okolností; platí, dokud u něj hráč zase nebyl. */
@@ -290,6 +301,7 @@ function jakJede(G: Hra, id: string, doslo: Set<string>, plno: Set<string>, noc:
       (noc ? 'n' : 'd') + rika + (S.cities[obecM(id)]?.vyhl === 'brigada' ? 'b' : ''),
       ...(u === null ? [] : [u ? u.b + u.t : '-']),
       'd' + otisk(c),
+      stupenTempa(c),
       'h' + [...stoji].sort()
     ].join('|'),
     // co tehdy chybělo a teď je: platilo to za jiných okolností

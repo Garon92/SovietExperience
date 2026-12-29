@@ -1108,7 +1108,13 @@ const RULE: [string, Say][] = [
       h: S.name || rodem(POV[S.cls].cs, S.zena),
       s: 'úroveň ' + S.lvl,
       r: [['zkušenosti', `${S.xp} z ${need(S.lvl)}`], ...(titul() ? [['říkají ti', titul()!.cs.toLowerCase()] as [string, string]] : [])],
-      d: S.pts ? 'Čeká na tebe nová úroveň.' : S.volby.length ? 'Můžeš si vybrat schopnost.' : `${key('K')}: vývoj postavy.`
+      d: S.pasB
+        ? 'Zbývají ti body z pasu.'
+        : S.pts
+          ? 'Čeká na tebe nová úroveň.'
+          : S.volby.length
+            ? 'Můžeš si vybrat schopnost.'
+            : `${key('K')}: vývoj postavy.`
     })
   ],
   [
