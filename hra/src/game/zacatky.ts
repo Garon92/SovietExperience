@@ -5,7 +5,7 @@ import type { Estate } from '../world/estate';
 import type { Floor } from '../world/interior';
 import type { P2 } from '../world/level';
 import type { Napoveda, Zn } from './uvod';
-import { S, add, mk, dayN, clamp, has, maxHp, spend, uber } from '../core/state';
+import { S, add, mk, dayN, clamp, maxHp, uber } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { audio } from '../audio/audio';
 import { HLASKY, KROKY, PRIH_Z, ZAC, rodZ, type KrokZ, type Nalozit, type OkZ, type ZacId } from '../data/zacatky';
@@ -355,6 +355,7 @@ function prih(G: G, id: string, po: () => void) {
       ic: v.ic,
       p: v.p ?? 100,
       ...(v.a ? { a: v.a } : {}),
+      ...(v.da ? { da: v.da } : {}),
       ok: F(v.ok),
       ...(v.no ? { no: F(v.no) } : {})
     }));
@@ -391,7 +392,7 @@ async function az(G: G, jeste: () => boolean, co: () => Promise<void>) {
   if (g.zacCeka) return;
   g.zacCeka = true;
   try {
-    while (G.ui.cur || G.mode !== 'volno' || G.lock) await wait(300);
+    while (G.ui.cur || G.mode !== 'volno' || G.lock || S.stret) await wait(300);
     if (zacTu() && jeste()) await co();
   } finally {
     g.zacCeka = false;
@@ -418,7 +419,8 @@ const utis = (G: G) =>
     G.ui.hud();
     G.save();
   });
-const AKCE: Record<string, (G: G) => Promise<void>> = {
+/** Co se stane na kterém místě. */
+export const AKCE: Record<string, (G: G) => Promise<void>> = {
   // ——— polární stanice ———
   async agregat(G) {
     if (!(await prace(G, 1500, 'Startér je zmrzlý', 'clank', 3))) return;
@@ -490,35 +492,28 @@ const AKCE: Record<string, (G: G) => Promise<void>> = {
     await wait(500);
     prih(G, 'v_klepe', () => {
       dal(G);
-      if (S.prolog!.z.dvere) otevriCelu(G);
-      else podejDrat(G);
+      if (S.prolog!.z.dvere) {
+        otevriCelu(G);
+        // vyražené dveře nemají zámek, který by šel odemykat
+        dal(G, { nic: true });
+      } else podejDrat(G);
     });
   },
   async zamek(G) {
-    if (!S.prolog!.z.dvere) {
-      if (!(await prace(G, 1900, 'Drát klouže', 'paka', 6))) return;
-      G.ui.float((G.me as any).head, 'cvak', '#ffd86a');
-      if (!(await prace(G, 1500, 'Ještě kousek', 'locked', 4))) return;
-    }
+    if (!(await prace(G, 1900, 'Drát klouže', 'paka', 6))) return;
+    G.ui.float((G.me as any).head, 'cvak', '#ffd86a');
+    if (!(await prace(G, 1500, 'Ještě kousek', 'locked', 4))) return;
     otevriCelu(G);
     dal(G);
   },
   async soused(G) {
     prih(G, 'v_soused', () => {
-      if (S.prolog!.z.nechat) spend([S.inv], 'drat', Math.min(1, has(S.inv, 'drat')));
+      if (S.prolog!.z.nechat) sousedPryc(G);
       if (S.prolog!.z.soused) {
         const q = novyCrew(objednany('zac:soused', hash('soused' + S.seed), sousedClovek().name, { vek: 1, zena: false }) as any, 2);
         q.ver = 82;
         (S.parta ||= []).push(q);
-        const u = G.units.find(u => u.id === 'zac:soused'),
-          p: P2 = u ? [u.x, u.z] : volno(G, G.me.x, G.me.z, 1);
-        if (u) {
-          G.units.splice(G.units.indexOf(u), 1);
-          u.dispose();
-        }
-        if (G.floor) for (const d of G.floor.lvl.doors) if (Math.hypot(d.x - p[0], d.z - p[1]) < 4) G.floor.setDoor(d, true);
-        audio.sfx('dvere_kov', { vol: 0.7 });
-        G.druhSem(q, p);
+        G.druhSem(q, sousedPryc(G));
       }
       dal(G);
     });
@@ -622,6 +617,18 @@ const AKCE: Record<string, (G: G) => Promise<void>> = {
     });
   }
 };
+/** Soused je z cely venku, ať už jde s hráčem, nebo po svém: otevřené dveře a prázdná pryčna. Vrátí, kde stál. */
+function sousedPryc(G: G): P2 {
+  const u = G.units.find(u => u.id === 'zac:soused'),
+    p: P2 = u ? [u.x, u.z] : volno(G, G.me.x, G.me.z, 1);
+  if (u) {
+    G.units.splice(G.units.indexOf(u), 1);
+    u.dispose();
+  }
+  if (G.floor) for (const d of G.floor.lvl.doors) if (Math.hypot(d.x - p[0], d.z - p[1]) < 4) G.floor.setDoor(d, true);
+  audio.sfx('dvere_kov', { vol: 0.7 });
+  return p;
+}
 /** Drát od souseda jde hned do batohu, ať je vidět, čím se odemyká. Kdo ho dostal dřív, než tam začal padat, dostane ho teď. */
 function podejDrat(G: G) {
   const z = S.prolog?.z;
@@ -824,12 +831,17 @@ export function zacTick(G: G, dt: number) {
   if (z.k < DOMU && S.city !== z.m) return ukonci(G);
   if (naOdchodu()) return void naCestu(G);
   if (maUtichnout()) void utis(G);
-  if (z.id === 'vezeni' && z.z.drat === 1 && G.mode === 'volno' && !G.ui.cur && krokZ()?.id === 'zamek') podejDrat(G);
+  if (z.id === 'vezeni' && G.mode === 'volno' && !G.ui.cur && krokZ()?.id === 'zamek') {
+    // kdo hru uložil s vyraženými dveřmi dřív, než se zámek přeskakoval
+    if (z.z.dvere) dal(G, { nic: true });
+    else if (z.z.drat === 1) podejDrat(G);
+  }
   if (z.k >= DOMU) {
-    // doma: dál vede obyčejný první večer
-    if (S.city === z.d && G.floor && G.isHome()) {
+    const doma = S.city === z.d;
+    // doma dál vede obyčejný první večer; kdo odjel dřív, než do bytu došel, hraje už naplno
+    if (!doma || (G.floor && G.isHome())) {
       S.prolog = undefined;
-      zapis('home', 'Konečně doma');
+      if (doma) zapis('home', 'Konečně doma');
       G.ui.hud();
       G.save();
     }

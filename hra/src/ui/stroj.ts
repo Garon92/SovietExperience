@@ -31,7 +31,7 @@ import { KRAJ } from '../data/kraje';
 import { dosahy } from '../game/dosah';
 import * as tov from '../game/tovarna';
 import { barvy, cil, davek, hotovoD, maVyz, silaN } from '../game/vyzkum';
-import { kdyRoste, skl, jdeRidit, muzeMazlit, slovyRoste, umiStavet, nabij, nabito } from '../game/yard';
+import { kdyRoste, skl, jdeRidit, muzeMazlit, slovyRoste, umiStavet, nabij, nabito, vKrabici } from '../game/yard';
 import { hlidkuji } from '../game/domov';
 import { SIGNALY } from '../game/rizeni';
 import { htmlKdy, klikRizeni, slovyR, type Rozklik } from './rizeni';
@@ -409,7 +409,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
             const o = x.out || x.in[0][0];
             // stejná věc jde vyrobit dvěma způsoby: v rohu je vidět, z čeho
             const jiny = x.out && R.filter(y => y.out === x.out).length > 1 ? x.in[0][0] : '';
-            return `<button class="it s ${i === m.rec ? 'sel' : x.z && !G.can(x.z) ? 'off' : ''}" data-m="rec:${i}" ${T(it(o).cs + (jiny ? ' z: ' + it(jiny).cs.toLowerCase() : ''), x.out ? (x.b ? 'Přitom vzniká ' + it(x.b[0]).cs.toLowerCase() + ' a musí mít kam téct.' : '') : m.k === 'cajovna' ? 'Tohle se bude večer nalévat.' : 'Tímhle se topí.', x.out ? [...x.in.map(([a, n]) => [it(a).cs, n + '×'] as [string, string]), ...(x.z || []).map(([a, n]) => ['zasadit jednou: ' + it(a).cs.toLowerCase(), n + '×'] as [string, string]), ['vyrobí', `${x.n}× za ${cz(x.t)} s`], ...(x.b ? [['a k tomu', `${x.b[1]}× ${it(x.b[0]).cs.toLowerCase()}`] as [string, string]] : [])] : [])}>${im(o)}${jiny ? `<span class="zc">${im(jiny)}</span>` : ''}${x.n > 1 ? `<span class="n">${x.n}</span>` : ''}</button>`;
+            return `<button class="it s ${i === m.rec ? 'sel' : !G.can(tov.kDosazeni(q, x)) ? 'off' : ''}" data-m="rec:${i}" ${T(it(o).cs + (jiny ? ' z: ' + it(jiny).cs.toLowerCase() : ''), x.out ? (x.b ? 'Přitom vzniká ' + it(x.b[0]).cs.toLowerCase() + ' a musí mít kam téct.' : '') : m.k === 'cajovna' ? 'Tohle se bude večer nalévat.' : 'Tímhle se topí.', x.out ? [...x.in.map(([a, n]) => [it(a).cs, n + '×'] as [string, string]), ...(x.z || []).map(([a, n]) => ['zasadit jednou: ' + it(a).cs.toLowerCase(), n + '×'] as [string, string]), ['vyrobí', `${x.n}× za ${cz(x.t)} s`], ...(x.b ? [['a k tomu', `${x.b[1]}× ${it(x.b[0]).cs.toLowerCase()}`] as [string, string]] : [])] : [])}>${im(o)}${jiny ? `<span class="zc">${im(jiny)}</span>` : ''}${x.n > 1 ? `<span class="n">${x.n}</span>` : ''}</button>`;
           }).join('')}</div>`
         : '') +
       (q && q.out
@@ -422,20 +422,20 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
                     it(i).cs,
                     TEKUTE.includes(i) ? 'Teče i potrubím.' : '',
                     [
-                      ['na jednu várku', String(n)],
-                      ['v zásobách', String(skl(i))]
+                      ['na jednu várku', String(n * vKrabici(i))],
+                      ['v zásobách', String(has(S.store, i))]
                     ]
-                  )}>${im(i)}${m.in[i] || 0}</span>`
+                  )}>${im(i)}${(m.in[i] || 0) * vKrabici(i)}</span>`
               )
               .join('') || ic('bagr')
-          }<b>→</b><span class="c1" data-co="${q.out}" ${T(it(q.out).cs, '', [['v zásobách', String(skl(q.out))]])}>${im(q.out)}${m.out}</span>${
+          }<b>→</b><span class="c1" data-co="${q.out}" ${T(it(q.out).cs, '', [['v zásobách', String(has(S.store, q.out))]])}>${im(q.out)}${m.out * vKrabici(q.out)}</span>${
             q.b
               ? `<span class="c1 vdl ${r.st === 'plno' && r.miss === q.b[0] ? 'no' : ''}" ${T(
                   it(q.b[0]).cs,
                   'Vzniká zároveň a musí mít kam téct: potrubím, do skladu hned vedle, nebo do pochodně.',
                   [
                     ['z jedné várky', String(q.b[1])],
-                    ['v zásobách', String(skl(q.b[0]))]
+                    ['v zásobách', String(has(S.store, q.b[0]))]
                   ]
                 )}>+${im(q.b[0])}${m.ob || 0}</span>`
               : ''
@@ -481,7 +481,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
           vyb.html(
             veSkladu(),
             i =>
-              `<div class="it s" ${T(it(i).cs, Y.plny(i) ? 'Víc se nevejde, stroje s tím čekají. Použij to, prodej, nebo přistav sklad.' : '', [['ve skladu', `${skl(i)} z ${Y.vejde(i)}`]])}>${im(i)}<span class="n ${Y.plny(i) ? 'pln' : ''}">${skl(i)}</span></div>`
+              `<div class="it s" ${T(it(i).cs, Y.plny(i) ? 'Víc se nevejde, stroje s tím čekají. Použij to, prodej, nebo přistav sklad.' : '', [['ve skladu', `${has(S.store, i)} z ${Y.vejde(i)}`]])}>${im(i)}<span class="n ${Y.plny(i) ? 'pln' : ''}">${has(S.store, i)}</span></div>`
           )
         : '') +
       (ammo
@@ -535,12 +535,15 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
     audio.sfx('click', { vol: 0.5 });
     if (a.startsWith('odj:')) return odjinudOkno(ui, ZB[a.slice(4)]);
     if (a.startsWith('rec:')) {
+      const ted = Y.rec(m),
+        novy = Y.recs(m)[+a.slice(4)];
+      if (tov.tyzVyrobek(ted, novy)) return;
       let jde = true;
       st.jakoKrok(() => {
         pred();
         jde = tov.zmenVyrobek(G, m, +a.slice(4));
       });
-      if (!jde) ui.toast('Chybí ' + it(Y.recs(m)[+a.slice(4)].z![0][0]).cs.toLowerCase(), 'sazenice', -1);
+      if (!jde) ui.toast('Chybí ' + it(tov.kDosazeni(ted, novy)[0][0]).cs.toLowerCase(), 'sazenice', -1);
       st.pamatuj(m);
     } else if (a.startsWith('fi:')) vyb.klik(a.slice(3));
     else if (a.startsWith('f:')) {

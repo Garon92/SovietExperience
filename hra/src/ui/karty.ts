@@ -554,7 +554,7 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
     const znovu = !!vsichni.length && !uzHral(P[0]),
       w =
         el(`<div class="prd"><div><div class="kvs"><div class="ftk ${du < 0 ? 'nik' : ''}">${por(du ? p.por : 'ja')}</div><div><h2>${du < 0 ? 'Nikdo není durak' : du ? `Durak je ${p.jm}` : 'Durak jsi ty'}</h2><ul>${L.map(x => `<li>${x}</li>`).join('')}</ul>${got.length ? `<div class="gr">${got.map((s, i) => itm(s, 'v' + i)).join('')}</div>` : ''}${slovo ? `<q>${slovo}</q>` : ''}</div></div>
-      <div class="bts1"><button class="bt" data-pryc>${ic('exit')}Vstát</button><button class="bt g" data-zno ${znovu ? '' : 'disabled'}>${ic('karty')}${znovu ? 'Ještě jednou' : 'Dnes už má dost'}</button></div></div></div>`);
+      <div class="bts1"><button class="bt" data-pryc>${ic('exit')}Vstát</button><button class="bt g" data-zno ${znovu ? '' : 'disabled'}>${ic('karty')}${znovu ? 'Ještě jednou' : vsichni.length ? 'Dnes už má dost' : 'Už není s kým'}</button></div></div></div>`);
     w.addEventListener('click', ev => {
       const b = (ev.target as HTMLElement).closest('button');
       if (!b || b.disabled) return;

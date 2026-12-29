@@ -35,7 +35,8 @@ import {
   zRuky,
   jeZam,
   kusy,
-  zKrabic
+  zKrabic,
+  pribude
 } from '../core/state';
 import { R, hash } from '../core/rng';
 import { ITEMS, LOOT } from '../data/items';
@@ -553,7 +554,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   for (const [i, n] of f.skl || []) {
     got.push({ i, n: uHlasu ? n : zKrabic(i, n) });
     if (uHlasu) odvez(i, n, kam);
-    else add(f.domu ? skladDoma() : S.store, mk(i, n));
+    else pribude(f.domu ? skladDoma() : S.store, i, n);
   }
   if (kam.dny) pozn.push(`${kam.auto ? 'Auto je plné, zbytek' : 'Náklad'} dovezou domů za ${mn(kam.dny, 'den', 'dny', 'dní')}`);
   else if (kam.auto) pozn.push('Naloženo do auta');
@@ -670,7 +671,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
           ted = Math.min(100, bylo + f.dovp);
         (x.dov ||= {})[d] = ted;
         const o = Math.round((ted - bylo) * 10) / 10;
-        if (o > 0) pozn.push(`${x.name.split(' ')[0]}: ${DOVCS[d].toLowerCase()} +${cz(o)}`);
+        if (o > 0) pozn.push(`${x.name.split(' ')[0]}: ${DOVCS[d].toLowerCase()} +${String(o).replace('.', ',')}`);
       }
     }
     if (f.zran) {

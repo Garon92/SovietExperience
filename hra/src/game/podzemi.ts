@@ -32,7 +32,10 @@ export interface Pz {
   vo?: 1;
   sr?: 1;
   /** kdy to celé dal do pořádku */ x?: number;
+  /** kdo tu v tu chvíli ještě zbyl: dokud hráč neodejde nahoru, jsou to pořád oni, i po načtení */ zb?: { t: number; L: string[] };
 }
+/** Velké podzemí pod městem: vchod nad ním je jiný dům, s jinými pojistkami a jinými lidmi. */
+export const podMestem = (F?: Floor | null): boolean => !!F?.b.podz && F.f === -2;
 export const pzTady = (): Pz | undefined => cityS()?.pz;
 export const druhTady = () => podzemiM(S.city);
 /** Je podzemí města v pořádku a patří k tomuhle druhu? */
@@ -132,10 +135,12 @@ export function mistoU(F: Floor, k: string): P2 | null {
         L.push([Math.floor(b[0]) + x, Math.floor(b[1]) + z]);
   return L.sort((p, q) => dal(p) - dal(q))[0] || null;
 }
-export function opustPodz() {
+export function opustPodz(/** jen se překresluje, hráč tu zůstává */ prekresli = false) {
   const q = D;
   if (!q) return;
   D = null;
+  // kdo dole zbyl, ten se rozejde, až když tu hráč není
+  if (!prekresli) delete q.pz.zb;
   // čerpadlo doběhne i bez hráče a platí se za něj stejně. Načetla se mezitím jiná hra? Té se to netýká
   if (q.cerpa > 0 && !q.pz.vo) {
     q.cerpa = 0;
@@ -157,7 +162,7 @@ export function vstupPodz(G: Hra, F: Floor) {
   const tady = !!D && F.f === -2 && D.F.f === -2 && D.F.b.id === F.b.id && D.F.sec === F.sec,
     bezi = tady ? D!.cerpa : 0;
   if (tady) D!.cerpa = 0;
-  opustPodz();
+  opustPodz(tady);
   if (!F.b.podz || F.f !== -2) return;
   const pz = pzTady();
   if (!pz) return;
@@ -233,7 +238,9 @@ export function obsadPodz(G: Hra, F: Floor, k: string) {
     pz = pzTady(),
     d = F.b.podz!.d,
     P = DRUHY_P[d],
-    tyden = Math.floor(dayN() / 6),
+    zb = pz?.zb,
+    tyden = zb ? zb.t : Math.floor(dayN() / 6),
+    neni = (uid: string) => !!c.dead[uid] || (!!zb && !zb.L.includes(uid)),
     r = rng(hash(k + c.seed + tyden)),
     // u schodů a u žebříků se nečeká: hráč má mít kam sejít
     ex = [F.up?.at, ...[0, 1, 2].map(i => F.body?.['z' + i] as number[] | undefined)].filter(Boolean) as number[][],
@@ -245,7 +252,7 @@ export function obsadPodz(G: Hra, F: Floor, k: string) {
           p => F.lvl.free(...p) && !ex.some(e => Math.hypot(e[0] - p[0], e[1] - p[1]) < dal) && !G.units.some(u => u.x === p[0] && u.z === p[1])
         );
   if (!pz) return;
-  if (pz.x) {
+  if (pz.x && !zb) {
     // hotové podzemí ožije: sejdou se tu lidé
     for (let i = 0; i < 3 + (r.ch(0.5) ? 1 : 0); i++) {
       const id = `${k}:lid${tyden}.${i}`,
@@ -263,7 +270,7 @@ export function obsadPodz(G: Hra, F: Floor, k: string) {
       kolem = L.filter(p => Math.hypot(p[0] - s[0], p[1] - s[1]) < 5);
     for (let j = 0; j < n; j++) {
       const uid = `${k}:p${tyden}${i}:${j}`;
-      if (c.dead[uid] || !kolem.length) continue;
+      if (neni(uid) || !kolem.length) continue;
       const u = G.foe(kdo, uid, kolem.splice(r.int(0, kolem.length - 1), 1)[0], G.units, F.y, 'bloudi', n);
       u.home = L.filter(p => Math.hypot(p[0] - s[0], p[1] - s[1]) < 7);
     }
@@ -273,14 +280,14 @@ export function obsadPodz(G: Hra, F: Floor, k: string) {
     ns = r.int(...P.slepi);
   for (let i = 0; i < ns && CH.length; i++) {
     const uid = `${k}:s:${i}`;
-    if (c.dead[uid]) continue;
+    if (neni(uid)) continue;
     const u = G.foe('bledy', uid, r.pick(CH), G.units, F.y, 'bloudi', ns);
     u.home = CH;
   }
   // za vodou hlídá srdce ta nejstarší
   const H = volne(R => (R.type as string) === 'p_' + d + '3', 0),
     uid = k + ':matka';
-  if (H.length && !c.dead[uid] && !pz.sr) {
+  if (H.length && !neni(uid) && (!pz.sr || zb)) {
     const pr = G.velitel;
     G.velitel = uid;
     const u = G.foe('bledy', uid, r.pick(H), G.units, F.y, 'bloudi', 1);
@@ -391,6 +398,7 @@ export function srdce(G: Hra) {
       G.units = G.units.filter(o => o !== u);
       u.dispose();
     }
+  q.pz.zb = { t: Math.floor(dayN() / 6), L: G.units.filter(u => u.foe && u.side === 'zly' && u.st !== 'mrtvy').map(u => u.id) };
   G.rebuild();
   audio.sfx('objev', { vol: 0.8 });
   if (!SPD.sim) setTimeout(() => G.ui.banner(P.srdce.cs, `${P.dar.cs}: ${P.dar.tx.charAt(0).toLowerCase()}${P.dar.tx.slice(1)}`), 700);

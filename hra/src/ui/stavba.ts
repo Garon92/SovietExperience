@@ -504,7 +504,8 @@ export class Stavby {
             return `<button class="sk ${t === 'sablona' && this.sabI === i ? 'on' : ''} ${G.can(c) ? '' : 'no'}" data-s="s:${i}" ${T(
               s.cs,
               `${mn(s.m.length, 'stroj', 'stroje', 'strojů')} a ${mn(s.b.length, 'díl', 'díly', 'dílů')} pásu.` +
-                (u.navic.length ? ' Cena je i s vylepšením, na které máš.' : ''),
+                (u.navic.length ? ' Cena je i s vylepšením, na které máš.' : '') +
+                (u.misto ? ` Bez sazenic tu porostou: ${u.misto}.` : ''),
               c.map(([a, n]) => [it(a).cs, `${n} (máš ${G.count(a)})`] as [string, string]),
               'Klik: vzít do ruky. R otáčí.'
             )}><i class="ma">${this.mapka(s)}</i><b>${s.cs}</b><span>${c
@@ -1020,9 +1021,14 @@ export class Stavby {
     this.hint(
       vadi || (poor ? this.malo(cena) : ''),
       this.uklidi(uklid) ||
-        (ucet.navic.length
-          ? `I s vylepšením, to vezme navíc: <b>${ucet.navic.map(([i, n]) => `${n}× ${it(i).cs.toLowerCase()}`).join(', ')}</b>`
-          : '')
+        [
+          ucet.navic.length
+            ? `I s vylepšením, to vezme navíc: <b>${ucet.navic.map(([i, n]) => `${n}× ${it(i).cs.toLowerCase()}`).join(', ')}</b>`
+            : '',
+          ucet.misto ? `Bez sazenic tu porostou: <b>${ucet.misto}</b>` : ''
+        ]
+          .filter(Boolean)
+          .join(' · ')
     );
     return { x, z, uklid, ok: !vadi && !poor };
   }
@@ -1087,6 +1093,7 @@ export class Stavby {
         return;
       }
       if (ev.button === 0 && this.vzorM) {
+        this.zacniKrok();
         this.mode = 'nastav';
         if (m) this.vloz(m);
         return;
@@ -1107,6 +1114,7 @@ export class Stavby {
   private vloz(m: Mach) {
     if (!this.vzorM || m.k !== this.vzorM.k || (this.last && this.last.x === m.id)) return;
     this.last = { x: m.id, z: 0 };
+    this.dotkni(m.x, m.z);
     tov.nastavPodle(this.G, m, this.vzorM);
     const [x, z] = this.Y.mid(m);
     this.ui.float([x, 1.8, z], 'Nastaveno', '#cfe08a');
@@ -1127,8 +1135,8 @@ export class Stavby {
       if (m) this.last = { x, z, mach: true };
       else if (b) {
         this.last = { x, z, own: true };
-        // rychlejší pás starý rovnou vylepší, stejný ho klepnutím otočí
-        if ((STUPEN_PASU[t as K] || 0) > (b.l || 0)) this.lay(x, z, b.d);
+        // rychlejší pás starý rovnou vylepší, stejný ho klepnutím otočí; na křížení se napřed čeká, kterým směrem se potáhne
+        if (!b.x2 && (STUPEN_PASU[t as K] || 0) > (b.l || 0)) this.lay(x, z, b.d);
         else this.had = true;
       } else if (this.lay(x, z, this.smerPasu(x, z))) this.last = { x, z, own: true };
     } else if (t === 'podchod') {
@@ -1358,6 +1366,9 @@ export class Stavby {
         for (const i of b.its) i[2] = b.d;
         this.Y.index();
         this.sfx('belt');
+      } else if (!this.moved && this.had && b?.x2) {
+        // klepnutí na křížení rychlejším pásem vylepší obě větve
+        for (const q of [b, this.Y.at2.get(key(x, z))]) if (q && (STUPEN_PASU[this.tool as K] || 0) > (q.l || 0)) this.lay(x, z, q.d);
       } else if (l?.own && !this.trasa.size) this.dotoc(l.x, l.z);
       else if (l?.pend && !this.trasa.size) {
         // poslední díl stejného směru se taky vylepší
@@ -1568,7 +1579,11 @@ export class Stavby {
         } else if (!this.lay(l.x, l.z, d)) return;
       } else if (l.own && !this.trasa.has(key(l.x, l.z)) && !(this.had && this.trasa.has(key(x, z)))) {
         const o = this.Y.belt(l.x, l.z);
-        if (o && o.d !== d && !o.u) {
+        if (o?.x2) {
+          // tah z křížení patří té větvi, po které vede; druhá zůstane kolmo
+          const q = [o, this.Y.at2.get(key(l.x, l.z))].find(q => q && q.d % 2 === d % 2);
+          if (q && (q.d !== d || (STUPEN_PASU[this.tool as K] || 0) > (q.l || 0)) && !this.lay(l.x, l.z, d)) return;
+        } else if (o && o.d !== d && !o.u) {
           this.dotkni(l.x, l.z);
           o.d = d;
           this.Y.index();

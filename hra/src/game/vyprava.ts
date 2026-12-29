@@ -1,6 +1,6 @@
 // Výpravy: parta vyrazí bez hráče, za den dva se vrátí s nákladem, zprávou, nebo s obvazem na hlavě.
 import type { Hra } from './base';
-import { S, Crew, City, add, mk, zKrabic, um, cesta, dayN, stat, clamp, it, take, cityS } from '../core/state';
+import { S, Crew, City, zKrabic, um, cesta, dayN, stat, clamp, it, take, cityS, pribude } from '../core/state';
 import { maRys } from './lide';
 import { ITEMS } from '../data/items';
 import { misto } from '../data/mista';
@@ -130,10 +130,10 @@ export function denVyprav(G: Hra, N: string[]) {
         const w = R.w(V.W);
         sum.set(w, (sum.get(w) || 0) + 1);
       }
-      for (const [i, n] of sum) add(sk, mk(i, n, 20));
+      for (const [i, n] of sum) pribude(sk, i, n, 20);
       const vec = [...sum].sort((a, b) => ITEMS[b[0]].val * b[1] - ITEMS[a[0]].val * a[1]).slice(0, 6);
       N.push(
-        `${jm} se vrátil${L.length > 1 ? 'i' : L[0].f ? 'a' : ''}: ` +
+        `${jm} se vrátil${L.length > 1 ? (L.every(q => q.f) ? 'y' : 'i') : L[0].f ? 'a' : ''}: ` +
           (vec.map(([i, n]) => `${zKrabic(i, n)}× ${ITEMS[i].cs.toLowerCase()}`).join(', ') || 'nic')
       );
       if (v.typ === 'pruzkum') {

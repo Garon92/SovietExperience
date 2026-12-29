@@ -48,7 +48,23 @@ import { nocNaCeste } from './nebe';
 import { jePancir, kolejeV, nocVlaku, palivoVl, rychlV, strojuNavic, teploV } from './sila-vlaku';
 import { cenaUprav, jeStroj, maFrezu } from './tuning';
 import { uklidZatar } from './zastavky';
-import { Auto, autaTu, kapacita, lehkeLetadlo, naplneno, cenaKoupe, poRuce, naSklade, vejde, svaz, prirazka, plat, pripis, autoJm } from './obchod';
+import {
+  Auto,
+  autaTu,
+  kapacita,
+  lehkeLetadlo,
+  naplneno,
+  cenaKoupe,
+  poRuce,
+  naSklade,
+  vejde,
+  svaz,
+  prirazka,
+  maloPenez,
+  plat,
+  pripis,
+  autoJm
+} from './obchod';
 import { IX, M as MZ } from './svaz';
 import { nejedeSe } from './vanice';
 import { ZBI, objem } from '../data/zbozi';
@@ -543,7 +559,9 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   // rozbitou tratí pomalu, opravenou hned naplno; oprava něco zabere
   // z opraveného úseku se počítá jen to, co se z něj vážně jede: od zastávky uprostřed je to jen kus
   const ujede = (k: string) => (pres || []).reduce((q, m, i, P) => q + (i && klicTrati(P[i - 1], m) === k ? usek(P[i - 1], m)[2] : 0), 0),
-    zbyde = roz ? Math.max(0, roz - (oprava ? oprava.U.reduce((q, [a, b]) => q + ujede(klicTrati(a, b)), 0) : 0)) : 0,
+    zbyva = roz - (oprava ? oprava.U.reduce((q, [a, b]) => q + ujede(klicTrati(a, b)), 0) : 0),
+    // délka cesty je na celé kilometry, úseky ne: zlomek kilometru navíc není rozbitá trať
+    zbyde = zbyva < 1 ? 0 : zbyva,
     den0 = Math.max(0.05, (km - zbyde) / v + (zbyde ? zbyde / (v * d!.rozbita!) : 0) + (oprava?.dni || 0));
   let den = den0;
   if (rych.length > 1) rych.push(['celkem', Math.round(v) + ' km za den']);
@@ -1051,7 +1069,7 @@ export const dalsiAuta = () => 4 - ((dayN() + (hash(misto(S.city)!.id) % 4)) % 4
 /** Mechanik pozná, že auto není v tom stavu, jak ho prodávají. */
 export const vidiVadu = () => S.dov.mec >= 25 || S.dov.riz >= 25;
 export function kupAuto(n: NabA): string {
-  if (!plat(n.cena)) return 'Málo peněz';
+  if (!plat(n.cena)) return maloPenez();
   (S.koupA ||= []).push(n.id);
   if (S.koupA.length > 60) S.koupA.splice(0, 20);
   const a: Auto = { id: novaIdA(), t: n.t, kde: S.city, st: n.st - (n.vada || 0), nak: [], up: [...n.up] };

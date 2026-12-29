@@ -12,6 +12,7 @@ import * as D from '../game/doprava';
 import { dilaTu, zalozDilo } from '../game/krajove';
 import type { Dilo } from '../data/krajove';
 import { T } from './rozhovor';
+import { castka, sDluhem, zapl } from './platba';
 import { misto, kMestu } from '../data/mista';
 import { soused } from '../game/dalsikraj';
 import { kudyTam } from '../game/kudytam';
@@ -154,6 +155,7 @@ export function garaz(ui: Ui, kdo?: string) {
     if (c.d === 'prodej') {
       const n = c.n,
         A = AUT[n.t],
+        pl = zapl(n.cena),
         vi = n.vada && D.vidiVadu();
       return `<div class="aft">${autoIm(n.t, false)}</div><h3>${A.cs}</h3><p>${A.t}</p>${fakta(n.t, vi ? n.st - n.vada! : n.st, n.up)}${
         n.up.length
@@ -163,14 +165,10 @@ export function garaz(ui: Ui, kdo?: string) {
               .join('')}</div>`
           : ''
       }${vi ? `<p style="color:var(--zle)">${ic('x')} Prodavač lže. Je to o ${n.vada} % horší.</p>` : ''}
-      <div class="bts"><button class="bt" data-koup ${O.naUctu() >= n.cena ? '' : 'disabled '}${T(
-        'Koupit',
-        O.naUctu() >= n.cena ? 'Auto bude hned tvoje.' : 'Na tohle nemáš.',
-        [
-          ['cena', cz(n.cena)],
-          ['máš', O.hotove(O.naUctu()), O.naUctu() >= n.cena ? 1 : -1]
-        ]
-      )}>${ic('coin')}Koupit ${cz(n.cena)}${O.smena() ? '' : ' ₽'}</button></div>`;
+      <div class="bts"><button class="bt" data-koup ${pl.jde ? '' : 'disabled '}${T('Koupit', pl.t || 'Auto bude hned tvoje.', [
+        ...pl.r,
+        ['máš', O.hotove(O.naUctu()), pl.jde ? 1 : -1]
+      ])}>${ic('coin')}Koupit ${castka(n.cena)}</button></div>`;
     }
     if (c.d === 'postav') {
       const A = AUT[c.t],
@@ -346,7 +344,7 @@ export function garaz(ui: Ui, kdo?: string) {
     }
     if (!c) return;
     if (q.koup !== undefined && c.d === 'prodej') {
-      const r = D.kupAuto(c.n);
+      const r = sDluhem(ui, () => D.kupAuto(c.n));
       if (r === 'vada') {
         audio.sfx('steam');
         ui.toast('Za rohem to začalo klepat', 'x', -1);

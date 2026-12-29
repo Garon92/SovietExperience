@@ -1199,6 +1199,7 @@ export class Game {
     u.st = st;
     // koho hráč uspal, ten spí i potom, co se patro postavilo znovu
     if ((this.c?.spi?.[uid] || 0) > S.t) u.spi = this.c.spi![uid];
+    if (this.c?.zdrav?.[uid] === dayN()) u.greet = 2;
     if (id === 'omrzlik') u.angry = true;
     // slabší jdou z cesty tomu, kdo je dost velký strašák nebo koho tu znají
     u.pritel =
@@ -2577,7 +2578,7 @@ export class Game {
       const d = u.dist(this.me),
         ten = u.a.look.kind === 'najemnik';
       if (!u.seen || (d <= 9 && !u.greet)) {
-        if (ten && d <= 5 && !u.greet && !vTme && !(h && h.tv)) {
+        if (ten && d <= 5 && !u.greet && !umim.uspany(u) && !vTme && !(h && h.tv)) {
           u.greet = 0.01;
           if (this.rule('pozdrav')) this.ui.toast('Pozdrav souseda', 'talk');
           if (Math.random() < 0.5) this.ui.float(u.head, say('najemnik'), '#a9d2ff');
@@ -2717,8 +2718,11 @@ export class Game {
     void kdo;
   }
   // ——— co jde udělat ———
+  /** Parťák, za kterým hráč zrovna jde. Počká na něj: kdyby si šli naproti, sešli by se na jedné dlaždici. */
+  volam: Unit | null = null;
   act(goal: P2 | P2[], near: boolean, f: () => void, run = false): boolean {
     if (this.mode !== 'volno' || this.lock) return false;
+    this.volam = null;
     this.ui.close();
     const busy = (x: number, z: number) => this.units.some(u => u.st !== 'mrtvy' && u.x === x && u.z === z),
       from: P2 = [this.me.x, this.me.z],
@@ -2941,7 +2945,8 @@ export class Game {
         stat('prohledano');
         const own = this.isStore(b);
         if (this.floor && !own && b.room != null && this.floor.rooms[b.room].flat > 0) {
-          stat('byty');
+          // byt je jen to, kde se bydlí: strojovna ani sklep ne
+          if (this.floor.byty) stat('byty');
           pohVKrabici(b.tbl);
           this.searched(fk(this.floor.b.id, this.floor.sec, this.floor.f, this.floor.rooms[b.room].flat), L);
         }
@@ -3024,7 +3029,13 @@ export class Game {
     if (!this.floor || um('ticKradez')) return;
     const w = this.units.find(
       u =>
-        u.foe && u.a.look.kind === 'najemnik' && u.st !== 'mrtvy' && u.vis && u.dist(this.me) < 9 && this.lvl.los([u.x, u.z], [this.me.x, this.me.z])
+        u.foe &&
+        u.a.look.kind === 'najemnik' &&
+        u.st !== 'mrtvy' &&
+        !umim.uspany(u) &&
+        u.vis &&
+        u.dist(this.me) < 9 &&
+        this.lvl.los([u.x, u.z], [this.me.x, this.me.z])
     );
     if (w) {
       this.ui.float(w.head, R.pick(['To není vaše!', 'Zloděj!', 'Pusťte to!']), '#a9d2ff');
@@ -3034,8 +3045,8 @@ export class Game {
       if (R.ch(0.25 * hur)) w.angry = true;
     }
     // kdo spí, ten nic neviděl, pokud ho to nevzbudí
-    for (const u of this.units) if (u.cin === 'spi' && u.dist(this.me) < 9 && R.ch(0.3 * hur)) vzbud(this, u);
-    const z = this.units.find(u => u.side === 'npc' && u.cin !== 'spi' && u.vis && u.npc && !u.crew && u.dist(this.me) < 9);
+    for (const u of this.units) if (u.cin === 'spi' && !umim.uspany(u) && u.dist(this.me) < 9 && R.ch(0.3 * hur)) vzbud(this, u);
+    const z = this.units.find(u => u.side === 'npc' && u.cin !== 'spi' && !umim.uspany(u) && u.vis && u.npc && !u.crew && u.dist(this.me) < 9);
     if (z) this.videl(z);
   }
   /** Jde ten kus rozebrat? Vlastní nábytek taky, jen ne postavená stanice: ta se stěhuje. */
@@ -3535,8 +3546,12 @@ export class Game {
   }
   /** Pozdraví souseda. Podruhé si s ním jen prohodí slovo, odměna je za první pozdrav a za včasný větší. */
   greet(u: Unit) {
-    const znovu = u.greet === 2,
+    // první pozdrav za den se počítá jednou, ať hráč mezitím odejde na jiné patro, nebo hru načte
+    const Z = (this.c.zdrav ||= {}),
+      znovu = u.greet === 2 || Z[u.id] === dayN(),
       vcas = u.greet < 2;
+    for (const id in Z) if (Z[id] !== dayN()) delete Z[id];
+    Z[u.id] = dayN();
     u.greet = 2;
     this.me.face(u.x, u.z);
     this.me.play('talk');
@@ -3996,6 +4011,7 @@ export class Game {
   private idle(u: Unit, dt: number) {
     u.vis = this.sees(u);
     if (u.crew && this.druzi.includes(u)) {
+      if (this.volam === u && this.goalAct) return;
       if (!naVlaku()) return zaMnou(this, u);
       // vagony jsou otevřené: parťák je vidět i vedle
       u.vis = true;

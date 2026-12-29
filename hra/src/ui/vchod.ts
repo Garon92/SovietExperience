@@ -199,14 +199,18 @@ export function nadPop(U: Ui, u: Unit) {
 export function soused(U: Ui, u: Unit) {
   const G = U.G;
   if (G.mode !== 'volno' || G.lock) return;
-  const D = jeDomovnik(u);
-  if (!D && u.greet !== 2) return G.greet(u);
-  const L: Volba[] = [
-    u.greet === 2
-      ? { id: 'pozdrav', cs: 'Prohodit slovo', ic: 'talk', t: 'Jen tak, na schodech.' }
-      : { id: 'pozdrav', cs: 'Pozdravit', ic: 'talk', t: 'Dům se uklidní a líp se s ním domluvíš.' }
-  ];
-  if (D) {
+  const D = jeDomovnik(u),
+    spi = umim.uspany(u);
+  if (!D && !spi && u.greet !== 2) return G.greet(u);
+  // kdo spí, s tím řeč není
+  const L: Volba[] = spi
+    ? []
+    : [
+        u.greet === 2
+          ? { id: 'pozdrav', cs: 'Prohodit slovo', ic: 'talk', t: 'Jen tak, na schodech.' }
+          : { id: 'pozdrav', cs: 'Pozdravit', ic: 'talk', t: 'Dům se uklidní a líp se s ním domluvíš.' }
+      ];
+  if (D && !spi) {
     const d = sanceDomluva(G, u),
       h = sanceHrozba(G, u);
     L.push(
@@ -227,7 +231,7 @@ export function soused(U: Ui, u: Unit) {
   if (umim.smiOkrast(G, u)) L.push({ id: 'okrast', cs: 'Sáhnout do kapsy', ic: 'hand', t: 'Peníze a jedna věc.', p: umim.sanceOkrast(G, u) });
   const e = U.popAt(
     [u.px, u.y + 1.9, u.pz],
-    `<h3>${ic(D ? 'keys' : 'people')}${u.name || FOES[u.foe!.id].cs}</h3><div class="op">${L.map(volba).join('')}</div>`,
+    `<h3>${ic(spi ? 'sleep' : D ? 'keys' : 'people')}${u.name || FOES[u.foe!.id].cs}${spi ? ', spí' : ''}</h3><div class="op">${L.map(volba).join('')}</div>`,
     'nad'
   );
   e.addEventListener('click', ev => {

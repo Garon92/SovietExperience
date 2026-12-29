@@ -242,6 +242,7 @@ export interface City {
   /** skříně na ulici už mají číslo podle místa, ne podle pořadí */ bx?: 1;
   dead: Record<string, 1>;
   /** koho hráč uspal a do kdy: přežije schody i uložení */ spi?: Record<string, number>;
+  /** se kterými sousedy se dnes už pozdravil: číslo dne */ zdrav?: Record<string, number>;
   seen: string;
   stations: Record<string, number>;
   /** ve kterém bytě která stanice stojí */ stan?: Record<string, string>;
@@ -853,6 +854,12 @@ export interface Save {
   /** 0 = s obytným vlakem se cestuje postaru, po mapě */ uvnitr?: 0;
   /** velká vánice: ohlášená, nebo už zuří */ van?: VanS;
   /** jiný začátek: hraje se první noc mimo domov, viz game/zacatky.ts */ prolog?: import('../game/zacatky').ZacS;
+  /** střet, který příhoda ohlásila a ještě není dobojovaný: kdo, kolik jich zbývá, ve kterém městě a kdo z mluvících to byl */ stret?: {
+    kdo: string;
+    n: number;
+    m: string;
+    u?: string;
+  };
   /** karty: kolikrát se hrálo, výhry, prohry a kolikrát dnes */ karty?: { n: number; v: number; p: number; den?: number; dnes?: number };
   /** rozehraná partie: co leží na stole a s kým se hraje. Kdyby se hra zavřela, vrátí se to */ stul?: {
     z: import('../game/karty').Sazka;
@@ -1410,6 +1417,12 @@ export const add = (L: St[], s: St): St => {
   e.n += s.n;
   return e;
 };
+/** Do `L` přibude `n` nových věcí. Výstroj se nekupí, každý kus má svou jakost: musí jich tam být opravdu tolik. */
+export function pribude(L: St[], i: string, n = 1, luck = 0) {
+  if (n <= 0) return;
+  if (!ITEMS[i].slot) add(L, mk(i, n, luck));
+  else for (let k = Math.max(1, Math.round(n)); k > 0; k--) add(L, mk(i, 1, luck));
+}
 export const take = (L: St[], s: St, n = 1) => {
   const k = L.indexOf(s);
   if (k < 0) return null;

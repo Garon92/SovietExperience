@@ -141,6 +141,7 @@ export interface VolZ {
   p?: number;
   a?: Vol['a'];
   dov?: Vol['dov'];
+  /** dá to z batohu, bez toho to nejde */ da?: Vol['da'];
   ok: OkZ;
   no?: OkZ;
 }
@@ -224,6 +225,7 @@ export const PRIH_Z: Record<string, PrihZ> = {
         cs: 'Nechat mu drát, ať si odemkne',
         ic: 'hand',
         p: 100,
+        da: [['drat', 1]],
         ok: { t: '„Aspoň že tak.“ Za rohem slyšíš cvaknout zámek a rychlé kroky.', pov: { 'f:vor': 6 }, z: { nechat: 1 } }
       },
       { cs: 'Projít bez slova', ic: 'end', p: 100, ok: { t: 'Do zad ti nikdo nenadává. To je na tom to nejhorší.', pov: { 'f:vor': -8 } } }

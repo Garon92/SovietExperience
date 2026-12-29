@@ -61,6 +61,7 @@ const SVET: Record<keyof Save, 0 | 1> = {
   vst: 0,
   uvod: 0,
   prolog: 0,
+  stret: 0,
   denik: 0,
   kody: 0,
   karty: 0,

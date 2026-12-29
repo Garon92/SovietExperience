@@ -5,7 +5,7 @@ import { SLOT, SLOTY, STUP, VELIKOST, jeUprava, stupen, type Stup } from '../dat
 import { CELA, NATER, celoV, naterV, rozloz, sNaterem, type Kam } from '../data/nater';
 import { VYL } from '../data/auta';
 import { jeMale, kMestu, odVlaku } from '../data/mista';
-import { poRuce, plat, zaplatim, type Auto } from './obchod';
+import { maloPenez, poRuce, plat, zaplatim, type Auto } from './obchod';
 import { zMist } from './koleje';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
@@ -45,7 +45,7 @@ export function nejdeSt(a: Auto, slot: string): string {
   const ne = nejdeDilna(a, STUP[d.id].n);
   if (ne) return ne;
   const c = cenaSt(a, d);
-  if (!zaplatim(c.rub).jde) return 'Málo rublů';
+  if (!zaplatim(c.rub).jde) return maloPenez();
   const ch = c.c.find(([i, n]) => poRuce(i) < n);
   return ch ? `Chybí ${it(ch[0]).cs.toLowerCase()}` : '';
 }
@@ -54,7 +54,7 @@ export function namontuj(G: Hra, a: Auto, slot: string): string {
   if (ne) return ne;
   const d = dalsiSt(a, slot)!,
     c = cenaSt(a, d);
-  if (!plat(c.rub)) return 'Málo rublů';
+  if (!plat(c.rub)) return maloPenez();
   for (const [i, n] of c.c) zMist(i, n);
   a.up.push(d.id);
   G.pass(c.h * 60);
@@ -75,7 +75,7 @@ export function natri(a: Auto, kam: Kam, id: string): string {
   if (ne) return ne;
   if (typeof kam === 'number' && !a.vag?.[kam]) return 'Ten vagon už ve vlaku není';
   const c = cenaNatru(a, kam, id);
-  if (c && !plat(c)) return 'Málo rublů';
+  if (c && !plat(c)) return maloPenez();
   a.up = sNaterem(a.up, kam, id);
   return 'ok';
 }
@@ -87,7 +87,7 @@ export function ozdob(a: Auto, id: string): string {
   const ne = nejdeDilna(a);
   if (ne) return ne;
   const c = cenaCela(a, id);
-  if (c && !plat(c)) return 'Málo rublů';
+  if (c && !plat(c)) return maloPenez();
   a.up = sCelem(a.up, id);
   return 'ok';
 }
@@ -95,7 +95,7 @@ export function ozdob(a: Auto, id: string): string {
 export function prevlec(a: Auto, up: string[], cena: number): string {
   const ne = nejdeDilna(a);
   if (ne) return ne;
-  if (cena && !plat(cena)) return 'Málo rublů';
+  if (cena && !plat(cena)) return maloPenez();
   a.up = up;
   return 'ok';
 }

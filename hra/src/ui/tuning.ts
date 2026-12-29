@@ -1,6 +1,7 @@
 // Vylepšování vlaku v okně: velký náhled, místa na vlaku, tři stupně vedle sebe a nátěr. Co je vybrané, je na obrázku hned vidět.
 import { S, it } from '../core/state';
-import { poRuce, cz, zaplatim, type Auto } from '../game/obchod';
+import { poRuce, type Auto } from '../game/obchod';
+import { castka, zapl } from './platba';
 import { cenaCela, cenaNatru, cenaSt, nejdeDilna, nejdeSt, sCelem, slotyPro } from '../game/tuning';
 import { azbuka, SLOT, stupen, upV, type SlotD } from '../data/tuning';
 import {
@@ -109,9 +110,9 @@ export function htmlVybava(a: Auto, q: TunSt, mat: THREE.Material): string {
     return `<div class="stk ${n <= ma ? 'ma' : ''} ${n === q.n ? 'on' : ''}" data-nh="${n}"><h4><s>${n}</s>${d.cs}</h4><p>${d.t}</p>${
       n <= ma
         ? `<span class="hot">${ic('check')}Je na vlaku</span>`
-        : `<div class="cn"><span class="k ${zaplatim(c.rub).jde ? '' : 'z'}">${cz(c.rub)} ₽</span>${mat1(c.c)}</div>${
+        : `<div class="cn"><span class="k ${zapl(c.rub).jde ? '' : 'z'}">${castka(c.rub)}</span>${mat1(c.c)}</div>${
             dalsi
-              ? `<button class="bt" data-mon ${ne ? 'disabled' : ''} ${T('Namontovat', ne ? ne + '.' : 'Udělají to v depu, počkáš na to.', [['zabere', c.h + ' h']])}>${ic('wrench')}${ne && !tady ? ne : `Namontovat, ${c.h} h`}</button>`
+              ? `<button class="bt" data-mon ${ne ? 'disabled' : ''} ${T('Namontovat', ne ? (zapl(c.rub).jde || tady ? ne + '.' : zapl(c.rub).t) : zapl(c.rub).t || 'Udělají to v depu, počkáš na to.', [...zapl(c.rub).r, ['zabere', c.h + ' h']])}>${ic('wrench')}${ne && !tady ? ne.split('. ')[0] : `Namontovat, ${c.h} h`}</button>`
               : `<p>Napřed ${s.L[ma].cs.toLowerCase()}.</p>`
           }`
     }</div>`;
@@ -167,7 +168,8 @@ export function htmlNater(a: Auto, q: TunSt, mat: THREE.Material, pas: string): 
     c = cenaZmen(a, q),
     zm = jsouZmeny(a, q),
     tady = nejdeDilna(a),
-    malo = !!c && !zaplatim(c).jde,
+    pl = zapl(c),
+    malo = !!c && !pl.jde,
     k = q.kam,
     je = k === '' ? naterV(up, '') : naterKde(up, k),
     vid = naterV(up, k),
@@ -194,14 +196,14 @@ export function htmlNater(a: Auto, q: TunSt, mat: THREE.Material, pas: string): 
   <div class="ntr1"><h4>Na čele</h4><div class="rd">${[{ id: '', cs: 'Nic', cena: 0 }, ...CELA]
     .map(
       x =>
-        `<button data-celo="${x.id}" class="${x.id === celo ? 'on' : ''}" ${T(x.cs, celoV(a.up) === x.id ? 'Tohle na vlaku je.' : '', cenaCela(a, x.id) ? [['stojí', cz(cenaCela(a, x.id)) + ' ₽']] : [])}>${x.cs}</button>`
+        `<button data-celo="${x.id}" class="${x.id === celo ? 'on' : ''}" ${T(x.cs, celoV(a.up) === x.id ? 'Tohle na vlaku je.' : '', cenaCela(a, x.id) ? [['stojí', castka(cenaCela(a, x.id))]] : [])}>${x.cs}</button>`
     )
     .join(
       ''
     )}</div><h4>Jméno na boku</h4><div class="rd"><input maxlength="14" value="${(a.jm || '').replace(/["<&]/g, '')}" placeholder="Bez jména" aria-label="Jméno vlaku"><span class="az">${azbuka(a.jm || '')}</span></div></div>
   <div class="dol">${tady ? `<span class="nx">${tady}.</span>` : ''}${
     zm
-      ? `<button class="bt g" data-zpet>Nechat, jak je</button><button class="bt" data-natri ${tady || malo ? 'disabled' : ''} ${T('Natřít', malo ? 'Málo rublů.' : 'Udělají to v depu hned.')}>${ic('barva')}Natřít${c ? ' ' + cz(c) + ' ₽' : ''}</button>`
+      ? `<button class="bt g" data-zpet>Nechat, jak je</button><button class="bt" data-natri ${tady || malo ? 'disabled' : ''} ${T('Natřít', c ? pl.t || 'Udělají to v depu hned.' : 'Udělají to v depu hned.', c ? pl.r : undefined)}>${ic('barva')}Natřít${c ? ' ' + castka(c) : ''}</button>`
       : ''
   }</div></div>`;
 }

@@ -33,6 +33,11 @@ export const uvodTicho = (G?: Game) => {
   const k = krokU();
   return !!k && k !== 'vecer' && !(G ? !uSebe(G) : mimo);
 };
+/** Kolik je první večer slyšet hudba a okolí: ve tmě skoro nic, u svíčky trochu. Jen doma; kdo odešel, slyší všechno. */
+const hlasitost = () => {
+  const k = krokU();
+  return !k || mimo || zacBezi() ? 1 : k === 'tma' ? (S.uvod!.sv ? 0.35 : 0.1) : k === 'kamna' ? 0.35 : 1;
+};
 /** Ve tmě není vidět ani lišta, ale jen dokud je hráč doma. */
 const tmaVBytu = (G: Game) => document.body.classList.toggle('uvtma', krokU() === 'tma' && uKoho(G));
 // ——— tma ———
@@ -208,6 +213,7 @@ function krok(G: Game, k: KrokU | null) {
     rozsvitVec(G, 'prijimac');
   }
   cil = k ? JAS[k] : 1;
+  audio.pritlum(hlasitost());
   tmaVBytu(G);
   // první svíčka je vidět i z ulice
   if (tma) G.lit();
@@ -223,14 +229,15 @@ export function zacniUvod(G: Game, bez = false): boolean {
     // zkušební robot svíčku nehledá
     if (S.uvod) (rozsvitVec(G, 'svicka'), (S.uvod = undefined));
     videt = cil = 1;
+    audio.pritlum(hlasitost());
     return false;
   }
   videt = cil = JAS[S.uvod.k];
   tmaVBytu(G);
   G.moodNow(0.01);
-  if (zacBezi()) return false;
-  if (S.uvod.k === 'tma') audio.ztis(0.1);
-  return S.uvod.k === 'tma';
+  mimo = !uSebe(G);
+  audio.pritlum(hlasitost());
+  return !zacBezi() && S.uvod.k === 'tma';
 }
 /** Zapne věc doma, ať svítí i po dalším načtení. */
 function rozsvitVec(G: Game, k: string) {
@@ -291,7 +298,7 @@ export async function zapalSvicku(G: Game) {
       zablesk = 0;
       cil = JAS.kamna;
       G.moodNow(2.4);
-      audio.ztis(0.35);
+      audio.pritlum(hlasitost());
     },
     // první sirka zhasne, druhá chytne
     sirky = async () => {
@@ -345,7 +352,6 @@ async function rozchodKamna(G: Game) {
   G.rebuild();
   g.checkGoals();
   audio.sfx('ohen');
-  audio.ztis(1);
   S.warm = Math.min(100, S.warm + 12);
   const min = Math.max(20, 17 * 60 + 10 - (S.t % 1440));
   setmelo = min > 20;
@@ -486,6 +492,7 @@ let prah = 0,
 /** Hlídá, co už hráč udělal sám, a kdy se setmí. Volá se každý snímek. */
 export function uvodTick(G: Game, dt: number) {
   if (videt !== cil) videt = Math.abs(videt - cil) < 0.004 ? cil : videt + (cil - videt) * Math.min(1, dt * 1.5);
+  audio.pritlum(hlasitost());
   if (zacBezi()) return zacTick(G, dt);
   const k = krokU();
   if (!k) return;
@@ -513,8 +520,9 @@ export function uvodTick(G: Game, dt: number) {
   const m = S.t % 1440;
   // ozve se, když je hráč doma nebo aspoň ve svém domě: přes dveře je ho slyšet až dolů. Rozdělanou věc mu ale nevezme,
   // a kdo jde k pojistkám, ten k nim dojde
-  const hotovo = k === 'vecer' || (m >= POZDE && k !== 'tma' && !(k === 'vchod' && !G.isHome()));
-  if (hotovo && m >= VECER && m < 23 * 60 && !mimo && !G.ui.cur) {
+  const hotovo = k === 'vecer' || (m >= POZDE && k !== 'tma' && k !== 'radio' && !(k === 'vchod' && !G.isHome())),
+    vysila = m >= VECER && m < 23 * 60 && !mimo && !G.ui.cur;
+  if (hotovo && vysila) {
     vecerHlasu();
     if (S.hl?.L.length) {
       audio.sfx('static', { vol: G.isHome() ? 0.5 : 0.25, rate: 0.8 });
@@ -525,6 +533,7 @@ export function uvodTick(G: Game, dt: number) {
     // kdo ho ještě nepustil, tomu jednou za čas zapraská
     if ((sum -= 0.3) < 0) {
       sum = 7;
+      if (vysila) vecerHlasu();
       if (!mimo && !G.ui.cur) audio.sfx('static', { vol: G.isHome() ? 0.22 : 0.1, rate: 0.7 });
     }
     if (S.hl?.L.some(h => h.st > 0)) krok(G, null);

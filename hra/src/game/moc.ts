@@ -10,8 +10,6 @@ import {
   ProbS,
   StavS,
   ZadF,
-  add,
-  mk,
   it,
   clamp,
   dayN,
@@ -30,7 +28,8 @@ import {
   pan,
   St,
   boureCeka,
-  kdeSviti
+  kdeSviti,
+  pribude
 } from '../core/state';
 import { naladaV } from './vliv';
 import { zdravy } from './parta';
@@ -1068,7 +1067,7 @@ export const hodnost = () => {
 // ——— každý den ———
 export function denMoci(G: Hra, N: string[]) {
   const m = mocS(),
-    get = (i: string, n: number) => add(skladDoma(), mk(i, n));
+    get = (i: string, n: number) => pribude(skladDoma(), i, n);
   zmer(G);
   denTrati(N);
   let dane = 0,

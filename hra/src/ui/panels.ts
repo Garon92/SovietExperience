@@ -96,6 +96,7 @@ import { prohraOkno, konecOkno } from './vchod';
 import { batohOkno, type Skrin } from './batoh';
 import { poradiD } from '../data/druhy';
 import { menuOkno } from './menu';
+import { ohlasStret, zacniStret } from '../game/stret';
 const SLOTS: [Slot, string, string][] = [
   ['hlava', 'head', 'Hlava'],
   ['oblicej', 'mask', 'Obličej'],
@@ -898,7 +899,7 @@ export class Panels {
     G.mode = 'okno';
     this.wn.className = 'on dim';
     this.wn.onclick = null;
-    const r = await prihoda(this as any, this.wn, v, kde);
+    const r = await prihoda(this as any, this.wn, v, kde, b => ohlasStret(b, kde === 'hlas' ? undefined : v.k.u));
     if (this.cur === 'event') this.close();
     // co si hráč řekl, to přijde hned; zprávy, které čekají, až po tom
     if (r.po) r.po();
@@ -907,7 +908,7 @@ export class Panels {
     // u hlasu se bije s těmi, kdo přišli, ne s tím, kdo volal
     if (u && ((v.k as any).pryc || (r.boj && kde !== 'hlas'))) {
       if (r.boj && G.units.includes(u)) {
-        G.naNoze(u);
+        zacniStret(G, u);
         G.save();
         return;
       }
@@ -916,7 +917,7 @@ export class Panels {
       G.zmizi(u);
     }
     G.save();
-    if (r.boj) G.jump(r.boj[0], r.boj[1]);
+    if (r.boj) zacniStret(G);
   }
   /** Nástěnka u vchodu: tři lístky, každý den nové. */
   board() {

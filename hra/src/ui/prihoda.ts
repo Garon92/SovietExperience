@@ -81,7 +81,8 @@ export function prihoda(
   ui: Ui,
   host: HTMLElement,
   v: { s: Vjev; k: Kdo; probehla?: () => void },
-  kde: Kde
+  kde: Kde,
+  /** volba skončí bojem: volá se dřív, než se uloží její následky */ boj?: (b: [string, number]) => void
 ): Promise<{ boj?: [string, number]; po?: () => void }> {
   return new Promise(done => {
     const G = ui.G,
@@ -142,6 +143,7 @@ export function prihoda(
         zaplat(x.o, kde, G, v.k);
         if (x.o.dov) cvic(x.o.dov[0], 22, 'prih');
         else if (x.o.m === 'talk') cvic('rec', 18, 'prih');
+        if (f.boj) boj?.(f.boj);
         const r = ucin(G, f, k, kde);
         vys = { boj: r.boj, po: f.po };
         if (x.o.hned) {

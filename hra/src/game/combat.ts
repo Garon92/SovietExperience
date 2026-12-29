@@ -61,6 +61,7 @@ import { obytny, jeDum } from '../world/domy';
 import { ITEMS, Item } from '../data/items';
 import { domu, druzinaSem, srovnejDruzinu, kdeLeky, lezi, osetreni, osetri, roste, ulehl, zmizi, kamNovy } from './parta';
 import { zajmi } from './umeni';
+import { podMestem } from './podzemi';
 import { dosahl, hledejPasti, vidiPast, zezadu } from './umim';
 import { DOSAH_HODU, FX, Fx, PAPIRY, RADY, SKILL, SLABINA, TRIK, UMI_ZBRAN } from '../data/boj';
 import { rozkaz } from './rozkazy';
@@ -74,6 +75,7 @@ import { SEFOVE } from '../data/nepratele';
 import { jmenovana } from './nalezy';
 import { cenaSefa, sefDohoda, sefPadl } from './moc';
 import { samo } from './samo';
+import { konecStretu, ubyloStret } from './stret';
 export { SKILL };
 export type Part = 'telo' | 'hlava' | 'ruce' | 'nohy';
 /** Míření: o kolik klesne šance a kolikrát víc to bolí. */
@@ -2939,6 +2941,7 @@ export class Fight {
   /** Právě vybuchuje: vítězství počká, až dostanou všichni. */ private vybuch = false;
   check() {
     // kdo padl s posledním soupeřem, ten nevyhrál; boj uzavře prohra
+    ubyloStret(this.foes.length);
     if (!this.foes.length && !this.over && !this.vybuch && S.hp > 0) this.end('Vítězství', true);
   }
   end(t: string, vyhra = false) {
@@ -2970,6 +2973,7 @@ export class Fight {
     this.poBoji(vyhra);
     if (vyhra && !G.floor && S.hp > 0 && this.round > 1) svedci(G as any, 'ubranil', 18);
     (G as any).F = null;
+    konecStretu();
     // vchod patří hráči, i když v tom samém boji padl
     const w0 = (this as any).won;
     if (w0 && S.hp <= 0) {
@@ -3009,7 +3013,7 @@ export class Fight {
   /** Co bude s těmi, kdo leží, a s pomocníky na jeden boj. */
   private poBoji(vyhra: boolean) {
     const G = this.G;
-    if (G.floor) G.house(G.floor.b.id, G.floor.sec).boj = 1;
+    if (G.floor && !podMestem(G.floor)) G.house(G.floor.b.id, G.floor.sec).boj = 1;
     if (vyhra)
       roste(
         G,

@@ -20,7 +20,7 @@ import { hk, fk } from './klice';
 import { Dvur } from './dvur';
 import { Fight } from './combat';
 import { DRUH, NAJEMNICI_FOE } from '../data/nepratele';
-import { jeZam, tuzsi, prizen, storm, zKrabic, zRuky } from '../core/state';
+import { jeZam, tuzsi, prizen, storm, zKrabic, zRuky, pribude } from '../core/state';
 import { denVyprav } from './vyprava';
 import { denUmeni } from './umeni';
 import { S, City, Crew, add, mk, has, pridejBonus, spend, take, mod, save, dayN, it, maxHp, clamp, stat, St, hour, kgOf, temp } from '../core/state';
@@ -750,7 +750,7 @@ export class Hra extends Dvur {
     vUkolech.byt(this, k);
     this.tipSedel(k, L);
     // stín: čtyři vybrané byty bez boje prozradí schovku celého vchodu
-    const h = this.floor && !this.c.met['v:' + k] ? this.house(this.floor.b.id, this.floor.sec) : null;
+    const h = this.floor?.byty && !this.c.met['v:' + k] ? this.house(this.floor.b.id, this.floor.sec) : null;
     if (h) {
       this.c.met['v:' + k] = 1;
       h.vybr = (h.vybr || 0) + 1;
@@ -1754,7 +1754,7 @@ export class Hra extends Dvur {
       P = this.power(),
       out = new Map<string, number>(),
       get = (i: string, n = 1) => {
-        add(S.store, mk(i, n, 10));
+        pribude(S.store, i, n, 10);
         out.set(i, (out.get(i) || 0) + zKrabic(i, n));
       };
     if (bezel && !jede && jeDomov(c)) N.push('Generátor stojí. Došel benzín');
@@ -2070,7 +2070,9 @@ export class Hra extends Dvur {
     if (muj && this.druzi.includes(u) && u.dist(this.me) < 4) return osloveni();
     // kdo šel kolem, ten na zavolání počká
     if (!u.crew && u.side === 'npc') pockej(u);
-    this.act([u.path[0] || [u.x, u.z]], true, osloveni, run);
+    if (!this.act([u.path[0] || [u.x, u.z]], true, osloveni, run) || !muj) return;
+    this.volam = u;
+    u.path = u.path.slice(0, 1);
   }
   /** Tip od člověka. Lhář si vymýšlí a pozná se to až v bytě. */
   tip(n: { c?: Clovek; trait?: string }): string {

@@ -950,7 +950,9 @@ export class Ui extends Panels implements UI {
           o.push(
             jeDomovnik(u)
               ? { k: 'u' + u.id, p: h, ic: 'keys', c: 't', l: 'Domovník', f: () => soused(this, u) }
-              : { k: 'u' + u.id, p: h, ic: 'talk', c: u.greet === 2 ? 'e' : 't', l: u.greet === 2 ? '' : 'Pozdravit', f: () => soused(this, u) }
+              : umim.uspany(u)
+                ? { k: 'u' + u.id, p: h, ic: 'sleep', c: 'e', l: 'Spí', f: () => soused(this, u) }
+                : { k: 'u' + u.id, p: h, ic: 'talk', c: u.greet === 2 ? 'e' : 't', l: u.greet === 2 ? '' : 'Pozdravit', f: () => soused(this, u) }
           );
       } else
         o.push({

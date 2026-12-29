@@ -197,6 +197,8 @@ export function zaplatim(n: number): { jde: boolean; dluh: number } {
   const jde = !smena() && um('obcSekera') && naUctu() >= n * 0.3 && !(S.dluhy || []).some(d => d.kdo === 'trh');
   return { jde, dluh: jde ? Math.ceil(desetnik((n - naUctu()) * 1.15)) : 0 };
 }
+/** Proč na to nemá: kde rubly neberou, pomůže jen něco jim tu prodat. */
+export const maloPenez = () => (smena() ? 'Rubly tu neberou. Napřed jim něco prodej' : 'Málo rublů');
 export function plat(n: number): boolean {
   const { jde, dluh } = zaplatim(n);
   if (!jde) return false;
@@ -212,11 +214,15 @@ export function plat(n: number): boolean {
   S.rub = desetnik(S.rub - (n - u));
   return true;
 }
+/** Peníze od místních: kde rubly neberou, připíšou je hráči na účet. */
+export function vyplat(n: number) {
+  if (smena()) mistni().ucet = desetnik(uNich() + n);
+  else S.rub = desetnik(S.rub + n);
+}
 export function pripis(n: number) {
   n = naCenu(n);
+  vyplat(n);
   const c = mistni();
-  if (smena()) c.ucet = desetnik(uNich() + n);
-  else S.rub = desetnik(S.rub + n);
   c.kasa = desetnik((c.kasa || 0) + n);
 }
 

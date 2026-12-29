@@ -1,7 +1,7 @@
 // Dvory tam, kde hráč zrovna není: jedou dál podle toho, co uměly, když u nich byl naposledy. O ostatní se stará správce.
 import type { Hra } from './base';
 import type { Cidlo, City, Hala } from '../core/state';
-import { S, add, clamp, kusy, mk, has, it, naKopii, obdobi, spend, stat, svoje, temp, vitr, volne } from '../core/state';
+import { S, add, clamp, kusy, has, it, naKopii, obdobi, spend, stat, svoje, temp, vitr, volne, pribude } from '../core/state';
 import { hash } from '../core/rng';
 import type { Rec, Stavba } from '../data/vyroba';
 import { KONTEJNER, STAVBY } from '../data/vyroba';
@@ -339,7 +339,7 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void) {
         m = Math.max(0, Math.min(x, Math.floor(l == null ? volnoV(id, i) / kus(i) : l - ma(i))));
       if (x > m && l == null) prodejPrebytek(i, (x - m) * kus(i));
       if (!m) return;
-      add(L, mk(i, m));
+      pribude(L, i, m);
       c.yard!.made['>' + i] = (c.yard!.made['>' + i] || 0) + m;
       dal(i, m);
     },

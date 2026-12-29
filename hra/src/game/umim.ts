@@ -1,5 +1,6 @@
 // Co postava umí ve světě: dveře, sklepy, rozvaděče a výtahy, pasti, omráčení a obírání. UI se ptá, co jde, a řekne, co z toho udělat.
 import { stopaOpravy } from './okoli';
+import { podMestem } from './podzemi';
 import { opravVchod } from './obyvatele';
 import { halaJde } from './tovarna';
 import * as THREE from 'three';
@@ -66,10 +67,13 @@ export interface Volba {
 }
 const ma = (i: string) => has(S.inv, i) > 0 || Object.values(S.eq).some(s => s?.i === i);
 const kopat = () => ['krumpac', 'lopatka', 'kladivo'].find(ma);
+/** Pojistky jsou od vchodu: podzemí pod městem má vlastní agregát. */
 export const vTme = (G: Game) => {
   const F = G.floor;
-  return !!F && (G.house(F.b.id, F.sec).tma || 0) > S.t;
+  return !!F && !podMestem(F) && (G.house(F.b.id, F.sec).tma || 0) > S.t;
 };
+/** Koho hráč uspal, ten nic nevidí, neslyší a nepozdraví. */
+export const uspany = (u: { spi?: number }) => (u.spi || 0) > S.t;
 /** Kdo je za dveřmi, když máš dobré uši. */
 const KDO: Record<string, string> = {
   nic: 'nikdo',

@@ -5,7 +5,7 @@ import { ITEMS, ORDER } from '../data/items';
 import { maVyz } from '../game/vyzkum';
 import { CIDEL, CISLO, SIGNALY, cis, druha, noveCidlo, posun, slovy, slovyR } from '../game/rizeni';
 export { slovyR };
-import { skl, type Yard } from '../game/yard';
+import { skl, vKrabici, type Yard } from '../game/yard';
 import { ic, im } from './kit';
 import { T } from './rozhovor';
 import { Vyber } from './vyber';
@@ -40,6 +40,8 @@ const rika = (Y: Yard, c: Cidlo): boolean => {
   return CISLO.has(c.k) ? !!c.on : c.k === 'n' ? H.noc !== !!c.ne : c.k === 'r' ? H.najezd !== !!c.ne : H.signal(c.s || 0) !== !!c.ne;
 };
 /** Kolik čidlo právě měří. */
+/** Čidlo počítá náboje po krabičkách, stejně jako pásy. */
+const zasob = (i: string) => skl(i) + (vKrabici(i) > 1 ? ' krabiček' : '');
 const meri = (Y: Yard, c: Cidlo) => (c.k === 'z' ? skl(c.i!) : Math.round(c.k === 'a' ? Y.hodnoty.aku : c.k === 't' ? Y.hodnoty.T : Y.hodnoty.kour));
 /** Na jaké věci se dá dívat: napřed co se týká stroje, pak co je ve skladu nebo prošlo dvorem. */
 function veci(Y: Yard, blizke: string[]): string[] {
@@ -75,14 +77,13 @@ export function htmlCidla(Y: Yard, q: Rizeni | undefined, R: Rozklik, d: string,
         : '') +
       `<div class="cid ${rika(Y, c) ? 'ano' : ''}">${
         c.k === 'z'
-          ? `<button class="it s ${R.vec === j ? 'sel' : ''}" ${a('v:' + j)} ${T(it(c.i!).cs, 'Klik: jiná věc.', [['ve skladu', String(skl(c.i!))]])}>${im(c.i!)}</button>`
+          ? `<button class="it s ${R.vec === j ? 'sel' : ''}" ${a('v:' + j)} ${T(it(c.i!).cs, 'Klik: jiná věc.', [['ve skladu', zasob(c.i!)]])}>${im(c.i!)}</button>`
           : `<i class="ci" ${CISLO.has(c.k) ? T(NAZEV[c.k][0], '', [['teď', cis(c, meri(Y, c))]]) : ''}>${ic(IKONA[c.k])}</i>`
       }${telo}<u></u><i class="led" ${T(rika(Y, c) ? 'Teď ano' : 'Teď ne', '', CISLO.has(c.k) ? [['měří', cis(c, meri(Y, c))]] : [])}></i><button class="kz" ${a('x:' + j)} ${T('Odebrat')}>${ic('x')}</button></div>` +
       (R.vec === j && c.k === 'z'
         ? (R.vyb ||= new Vyber(`data-${d}="ri:fi:`)).html(
             veci(Y, blizke),
-            i =>
-              `<button class="it s ${i === c.i ? 'sel' : ''}" ${a(`i${i}:${j}`)} ${T(it(i).cs, '', [['ve skladu', String(skl(i))]])}>${im(i)}</button>`
+            i => `<button class="it s ${i === c.i ? 'sel' : ''}" ${a(`i${i}:${j}`)} ${T(it(i).cs, '', [['ve skladu', zasob(i)]])}>${im(i)}</button>`
           )
         : '')
     );

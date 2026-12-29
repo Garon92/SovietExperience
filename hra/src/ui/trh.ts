@@ -20,6 +20,7 @@ import { domov } from '../game/svet';
 import * as J from '../game/jentady';
 import { ZBOZI, ZB, objem } from '../data/zbozi';
 import { T } from './rozhovor';
+import { castka, sDluhem, zapl } from './platba';
 import { vazne } from '../game/odjinud';
 import { odjinudOkno } from './odjinud';
 import { kmI } from '../game/svaz';
@@ -71,8 +72,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
     // 0 = kus, 1 = bedna, 2 = deset beden, 3 = co se vejde; kdo nemá auto ani na jednu bednu, začíná po kuse
     krok = O.autaTu().length || O.naUctu() >= 150 ? 1 : 0;
   audio.scene('trade');
-  const castka = (v: number) => cz(v) + (O.smena() ? '' : ' ₽'),
-    kolik = (ks: number, max: number) => clamp(krok === 0 ? 1 : krok === 1 ? ks : krok === 2 ? ks * 10 : max, 0, max),
+  const kolik = (ks: number, max: number) => clamp(krok === 0 ? 1 : krok === 1 ? ks : krok === 2 ? ks * 10 : max, 0, max),
     kde = (m: string) => (m === obecM(S.city) ? 'tady' : `${MESTO[m].cs}, ${cz(Math.round(kmI(O.ix(S.city), O.ix(m)) / 10) * 10)} km`),
     kamJm = (k: O.Kam) => (k === 'batoh' ? 'Batoh' : k === 'sklad' ? 'Sklad' : O.autoJm(S.auta!.find(a => a.id === k))),
     kamPl = (k: O.Kam) =>
@@ -81,29 +81,6 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         : k === 'sklad'
           ? ''
           : `${Math.round(O.naplneno(O.nakladK(k)))}/${Math.round(O.kapacita(S.auta!.find(a => a.id === k)))} beden`;
-  /** Jak se cena zaplatí: stejná kontrola, jakou pak udělá pult. Dluh je vidět dřív, než se klikne. */
-  const zapl = (c: number) => {
-    const { jde, dluh } = O.zaplatim(c);
-    return {
-      jde,
-      t: jde
-        ? dluh
-          ? 'Dáš, co máš. Zbytek vrátíš s přirážkou do sedmi dnů, v záložce Dluhy.'
-          : ''
-        : O.smena()
-          ? 'Rubly tu neberou. Nejdřív jim něco prodej, v záložce Výkup vezmou i věci z batohu.'
-          : 'Na to nemáš peníze.',
-      r: [['zaplatíš', dluh ? O.hotove(O.naUctu()) + ' ₽' : castka(c), jde ? 0 : -1], ...(dluh ? [['na dluh', cz(dluh) + ' ₽', -1]] : [])] as any[]
-    };
-  };
-  /** Nákup; když při něm vznikl dluh, řekne kolik a do kdy. */
-  const sDluhem = <X>(f: () => X): X => {
-    const k = (S.dluhy || []).length,
-      r = f(),
-      d = S.dluhy?.[k];
-    if (r && d) ui.toast(`Na dluh ${cz(d.kolik)} ₽. Vrať to do sedmi dnů`, 'papir', -1);
-    return r;
-  };
   /** Mezi starými krámy někdy leží pohlednice. */
   const pohled = () => {
     const q = pohNaTrhu();
@@ -481,20 +458,20 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
     }
     if ((x = q('[data-k]')) && !x.disabled && tab === 'zbozi') {
       const z = RADKY[+x.dataset.k!],
-        n = sDluhem(() => O.koupit(G as any, z.i, kolik(z.ks, Math.min(O.vejde(kam, z.i), O.naSklade(z.i))), kam));
+        n = sDluhem(ui, () => O.koupit(G as any, z.i, kolik(z.ks, Math.min(O.vejde(kam, z.i), O.naSklade(z.i))), kam));
       audio.sfx(n ? 'trade' : 'locked', { vol: 0.6 });
       if (!n) ui.toast(O.smena() ? 'Rubly tu neberou. Nejdřív něco prodej' : 'Nemáš dost peněz', 'coin', -1);
       plati();
       return draw();
     }
     if ((x = q('[data-poh]')) && !x.disabled) {
-      audio.sfx(sDluhem(kupPoh) ? 'paper' : 'locked', { vol: 0.8 });
+      audio.sfx(sDluhem(ui, kupPoh) ? 'paper' : 'locked', { vol: 0.8 });
       ui.hud();
       return draw();
     }
     if ((x = q('[data-jen]')) && !x.disabled) {
       const i = J.jenTu(),
-        n = sDluhem(() => J.koupitJen(G as any, kolik(Math.max(1, Math.floor(1 / objem(i))), Math.min(O.vejde(kam, i), J.zasobaJen())), kam));
+        n = sDluhem(ui, () => J.koupitJen(G as any, kolik(Math.max(1, Math.floor(1 / objem(i))), Math.min(O.vejde(kam, i), J.zasobaJen())), kam));
       audio.sfx(n ? 'loot_rare' : 'locked', { vol: 0.7 });
       if (n) G.checkGoals();
       else ui.toast(O.smena() ? 'Rubly tu neberou. Nejdřív něco prodej' : 'Nemáš dost peněz', 'coin', -1);

@@ -153,7 +153,7 @@ export function prehledOkno(ui: Ui, t = '') {
           l = G.c.lim?.[i],
           mi = (G.c.min?.[i] || 0) * vKrabici(i),
           [jak, proc] = kdo(i);
-        return `<div class="ra ${vyb === i ? 'on' : ''}" data-v="${i}">${im(i)}<b><i class="ptc ${jak}"></i>${it(i).cs}<small class="${jak === 'ok' || !jak ? '' : 'no'}">${proc}</small></b><span class="cn ${a ? 'ok' : 'dim'}">${malo ? '…' : cz(a)}</span><span class="cn ${b > a * 1.05 && a ? 'no' : b ? '' : 'dim'}">${malo ? '…' : cz(b)}</span><span class="cn">${skl(i) * vKrabici(i)}</span><svg class="spk" viewBox="0 0 104 26" preserveAspectRatio="none"><path d="${cara(R, 104, 24, mx)}" fill="none" stroke="${B.m}" stroke-width="1.8"/><path d="${cara(rada('u', i), 104, 24, mx)}" fill="none" stroke="${B.u}" stroke-width="1.8"/></svg><button class="st ${l != null ? 'on' : ''}" data-l="${i}" ${T((l == null ? 'Vejde se ' : 'Tvůj strop ') + y.vejde(i), l == null ? 'Na cestách správce uschová ještě 60 a zbytek levně prodá.' : 'Víc se nevyrobí a správce nic neprodá.', [], 'Klik: změnit strop.')}>${y.vejde(i)}</button><button class="st ${mi ? 'on' : ''}" data-n="${i}" ${T(mi ? 'Doma zůstane ' + mi : 'Prodat jde všechno', mi ? 'Neprodáš to a řidiči to neodvezou.' : 'Nastav, kolik má doma zůstat.', [], 'Klik: víc. Pravé: míň.')}>${mi || '–'}</button></div>`;
+        return `<div class="ra ${vyb === i ? 'on' : ''}" data-v="${i}">${im(i)}<b><i class="ptc ${jak}"></i>${it(i).cs}<small class="${jak === 'ok' || !jak ? '' : 'no'}">${proc}</small></b><span class="cn ${a ? 'ok' : 'dim'}">${malo ? '…' : cz(a)}</span><span class="cn ${b > a * 1.05 && a ? 'no' : b ? '' : 'dim'}">${malo ? '…' : cz(b)}</span><span class="cn">${has(S.store, i)}</span><svg class="spk" viewBox="0 0 104 26" preserveAspectRatio="none"><path d="${cara(R, 104, 24, mx)}" fill="none" stroke="${B.m}" stroke-width="1.8"/><path d="${cara(rada('u', i), 104, 24, mx)}" fill="none" stroke="${B.u}" stroke-width="1.8"/></svg><button class="st ${l != null ? 'on' : ''}" data-l="${i}" ${T((l == null ? 'Vejde se ' : 'Tvůj strop ') + y.vejde(i), l == null ? 'Na cestách správce uschová ještě 60 a zbytek levně prodá.' : 'Víc se nevyrobí a správce nic neprodá.', [], 'Klik: změnit strop.')}>${y.vejde(i)}</button><button class="st ${mi ? 'on' : ''}" data-n="${i}" ${T(mi ? 'Doma zůstane ' + mi : 'Prodat jde všechno', mi ? 'Neprodáš to a řidiči to neodvezou.' : 'Nastav, kolik má doma zůstat.', [], 'Klik: víc. Pravé: míň.')}>${mi || '–'}</button></div>`;
       }
     ).join(
       ''
@@ -197,7 +197,7 @@ export function prehledOkno(ui: Ui, t = '') {
                   ['stojí', String(q.mam)]
                 ]
               )}>${q.mam} z ${nn}</em>`
-            : `<span></span>${odj(q.i)}<em>${skl(q.i) * vKrabici(q.i)} doma</em>`
+            : `<span></span>${odj(q.i)}<em>${has(S.store, q.i)} doma</em>`
         }</div>`;
       }
     ).join(
@@ -298,7 +298,7 @@ export function prehledOkno(ui: Ui, t = '') {
       tady = Object.keys(Q.s)
         .filter(i => ITEMS[i] && Math.abs(Q.s[i]) > 0.02)
         .sort((a, b) => Q.s[b] - Q.s[a])
-        .map(i => [i, Q.s[i] * 24 * vKrabici(i), skl(i) * vKrabici(i)] as [string, number, number]);
+        .map(i => [i, Q.s[i] * 24 * vKrabici(i), has(S.store, i)] as [string, number, number]);
     return `<div class="dvo">${karta('home', misto(S.city)?.cs || '', Y().y.m.length, 'tady jsi', tady)}${jinde()
       .map(([id, c]) =>
         karta(

@@ -4,7 +4,7 @@ import { coNaPatrech, mista, NA_BYT, NaPatre, patraHaly, prace, prepocti, rukyPa
 import { cile } from './adresa';
 import { bytyPatra, obytny } from '../world/domy';
 import type { Game } from './game';
-import { S, Mach, Belt, Hala, Sablona, Crew, stat, dayN, clamp, add, mk } from '../core/state';
+import { S, Mach, Belt, Hala, Sablona, Crew, stat, dayN, clamp, add, mk, it, pribude } from '../core/state';
 import type { Rec } from '../data/vyroba';
 import {
   STAVBY,
@@ -398,12 +398,20 @@ export function nastavPodle(G: Game, m: Mach, s: MSab, moduly = true): boolean {
     m.pr = { ...m.pr, ...vezmiPr(G, m, s.pr) };
     if (plny) m.hp = Y.hpMax(m);
   }
+  let vlozeno = 0;
   if (moduly)
     for (const i of s.mo || [])
       if ((m.mo?.length || 0) < mistaM(m) && (m.mo || []).filter(x => x === i).length < s.mo!.filter(x => x === i).length && (G as Dv).count(i) > 0) {
         (G as Dv).pay([[i, 1]]);
         (m.mo ||= []).push(i);
+        vlozeno++;
       }
+  // stejný počet jako při ručním vkládání: učí jen modul navíc
+  const n = vlozeno ? novychModulu(Y, vlozeno) : 0;
+  if (n) {
+    stat('modulu', n);
+    for (let k = 0; k < n; k++) cvic('mec', 20, 'modul');
+  }
   Y.index();
   return true;
 }
@@ -417,33 +425,41 @@ const vezmiPr = (G: Game, m: Mach, vzor: NonNullable<Mach['pr']>): Mach['pr'] =>
     }
   return Object.keys(o).length ? o : undefined;
 };
+/** Co se musí dosadit, když se z `r` přejde na `novy`: co už ve stroji roste, to se jen přesadí. */
+export const kDosazeni = (r: Rec | undefined, novy: Rec | undefined): N =>
+  (novy?.z || []).map(([i, k]) => [i, k - (r?.z?.find(q => q[0] === i)?.[1] || 0)] as [string, number]).filter(q => q[1] > 0);
+/** Je to pořád ten samý výrobek? */
+export const tyzVyrobek = (r: Rec | undefined, novy: Rec | undefined) => !!r && !!novy && (r === novy || rid(r) === rid(novy));
 /** Přepne výrobek a co bylo uvnitř, vrátí domů. Co se sází, stojí jednou sazenice; po vykopání se vrátí. */
 export function zmenVyrobek(G: Game, m: Mach, n: number): boolean {
   const Y = G.yard,
     r = Y.rec(m),
     novy = Y.recs(m)[n];
-  if (novy?.z && novy !== r) {
-    if (!(G as Dv).can(novy.z)) return false;
-    (G as Dv).pay(novy.z);
+  // klik na to, co už běží, nesmí vysypat rozdělanou várku ani palivo
+  if (tyzVyrobek(r, novy)) return (Y.vyber(m, n), true);
+  const chce = kDosazeni(r, novy);
+  if (chce.length) {
+    if (!(G as Dv).can(chce)) return false;
+    (G as Dv).pay(chce);
   }
-  if (r?.z && novy !== r) for (const [i, k] of r.z) add(S.store, mk(i, k));
-  if (r?.b && m.ob) add(S.store, mk(r.b[0], m.ob));
+  for (const [i, k] of kDosazeni(novy, r)) add(S.store, mk(i, k));
+  if (r?.b && m.ob) pribude(S.store, r.b[0], m.ob);
   m.ob = undefined;
-  if (r?.out && m.out > 0) add(S.store, mk(r.out, m.out));
+  if (r?.out && m.out > 0) pribude(S.store, r.out, m.out);
   // rozdělaná várka se vrátí celá
-  if (m.p > 0 && r?.out) for (const [i, k] of r.in) add(S.store, mk(i, k));
+  if (m.p > 0 && r?.out) for (const [i, k] of r.in) pribude(S.store, i, k);
   m.out = 0;
   m.p = 0;
   Y.vyber(m, n);
   const q = Y.rec(m);
   for (const [i, k] of Object.entries(m.in))
     if (k > 0 && !q?.in.some(x => x[0] === i)) {
-      add(S.store, mk(i, Math.floor(k)));
+      pribude(S.store, i, Math.floor(k));
       delete m.in[i];
     }
   for (const [i, k] of Object.entries(m.bed || {}))
     if (!q?.in.some(x => x[0] === i)) {
-      add(S.store, mk(i, k));
+      pribude(S.store, i, k);
       delete m.bed![i];
     }
   Y.index();
@@ -562,15 +578,29 @@ export function cenaSablony(G: Game, s: Sablona, lepsi = false): N {
   if (s.t?.length) p(cenaStroje('potrubi'), s.t.length);
   return [...o].filter(q => q[1]).sort((a, b) => b[1] - a[1]) as N;
 }
+/** Co se do stroje ze šablony v tomhle kraji zasadí: recepty a který z nich to bude. */
+const vysadba = (G: Game, m: MSab, x = 0, z = 0) => {
+  const L = G.yard.recs({ k: m.k, x: x + m.x, z: z + m.z, r: m.r });
+  return { L, n: receptTady(L, m) };
+};
 /** Co stavba ze šablony opravdu vezme: vylepšení, jen když je na všechna, a moduly a přestavby, které jsou v zásobách. Podle toho se platí i kreslí. */
-export function ucetSablony(G: Game, s: Sablona): { c: N; lep: boolean; navic: N } {
+export function ucetSablony(
+  G: Game,
+  s: Sablona
+): { c: N; lep: boolean; navic: N; /** co poroste místo toho, na co nejsou sazenice */ misto: string } {
   const drahe = cenaSablony(G, s, true),
     lep = (G as Dv).can(drahe),
     zaklad = cenaSablony(G, s),
     o = new Map<string, number>(lep ? drahe : zaklad),
     zbyva = (i: string) => (G as Dv).count(i) - (o.get(i) || 0),
     vem = (i: string) => (zbyva(i) >= 1 ? !!o.set(i, (o.get(i) || 0) + 1) : false);
+  let misto = '';
   for (const m of s.m) {
+    const { L, n: r } = vysadba(G, m);
+    if (L[r]?.z) {
+      if (L[r].z!.every(([i, n]) => zbyva(i) >= n)) for (const [i, n] of L[r].z!) o.set(i, (o.get(i) || 0) + n);
+      else misto = it(L[0].out).cs.toLowerCase();
+    }
     if (m.pr) for (const p of prestavby({ k: m.k } as Mach)) for (let n = 0; n < (m.pr[p.id] || 0) && vem(p.i); n++);
     let n = maVyz('moduly') ? slotu(m.k, lep ? stupenTed(m) : 0) : 0;
     for (const i of m.mo || []) if (n > 0 && vem(i)) n--;
@@ -579,6 +609,7 @@ export function ucetSablony(G: Game, s: Sablona): { c: N; lep: boolean; navic: N
   return {
     c: [...o].sort((a, b) => b[1] - a[1]) as N,
     lep: lep && drahe.some(([i, n]) => n > (z.get(i) || 0)),
+    misto,
     navic: [...o].map(([i, n]) => [i, n - (z.get(i) || 0)]).filter(q => (q[1] as number) > 0) as N
   };
 }
@@ -651,9 +682,10 @@ export function postavSablonu(G: Game, s: Sablona, x: number, z: number, tise = 
   }
   for (const [a, b] of nove.t || []) (Y.y.tr ||= []).push((z + b) * 1000 + x + a);
   for (const m of M) {
-    const L = Y.recs({ k: m.k, x: x + m.x, z: z + m.z, r: m.r }),
+    const V = vysadba(G, m, x, z),
+      L = V.L,
       mo: string[] = [];
-    let n = receptTady(L, m);
+    let n = V.n;
     if (L[n]?.z) {
       if ((G as Dv).can(L[n].z!)) (G as Dv).pay(L[n].z!);
       else n = 0;

@@ -28,7 +28,8 @@ import {
   tempV,
   um,
   povol,
-  maJm
+  maJm,
+  pribude
 } from '../core/state';
 import { R } from '../core/rng';
 import { RYS } from '../data/lide';
@@ -319,7 +320,7 @@ function denBezTebe(G: Hra, c: ReturnType<typeof cityS>, /** hráč dnes nocuje 
     puv = tu?.sklad,
     N: string[] = [],
     get = (i: string, n = 1) => {
-      add(S.store, mk(i, n, 10));
+      pribude(S.store, i, n, 10);
       B.co[i] = (B.co[i] || 0) + zKrabic(i, n);
     };
   B.dni++;
@@ -363,7 +364,7 @@ export function denDomova(G: Hra, N: string[], get?: (i: string, n?: number) => 
     L: string[] = [];
   // napřed práce a sklizeň, teprve potom se jí: stejně jako když je hráč doma
   if (!tady) denBezTebe(G, c, !!get && c.id !== S.city && maDomov(cityS()));
-  const D = denLidi(G, c, tady ? N : L, tady ? get! : (i, n) => add(skladV(c.id)!, mk(i, n)), tady);
+  const D = denLidi(G, c, tady ? N : L, tady ? get! : (i, n) => pribude(skladV(c.id)!, i, n), tady);
   if (tady) {
     if (D.prislo || D.odeslo) G.lit();
     return;

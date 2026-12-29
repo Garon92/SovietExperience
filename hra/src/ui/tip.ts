@@ -8,6 +8,7 @@ import { maDomov, domov } from '../game/svet';
 import { vazne, zatimNe } from '../game/odjinud';
 import { koho } from '../data/zbozi';
 import { hlidkuji, jedlici } from '../game/domov';
+import { uspany } from '../game/umim';
 import { stavZdravi, lezi, mujClovek } from '../game/parta';
 import { JOBS } from '../data/rules';
 import { rysJm } from '../game/lide';
@@ -628,11 +629,13 @@ const znacka: Say = (e, t) => {
         d: !u.vis
           ? ''
           : soused
-            ? u.foe!.id === 'domovnik'
-              ? 'Drží klíče od vchodu. Klik: domluvit se, pohrozit, nebo zaútočit.'
-              : u.greet === 2
-                ? 'Klik: vybereš si, co dál.'
-                : 'Klik: pozdravit.'
+            ? uspany(u)
+              ? 'Spí a o ničem neví. Klik: vybereš si, co dál.'
+              : u.foe!.id === 'domovnik'
+                ? 'Drží klíče od vchodu. Klik: domluvit se, pohrozit, nebo zaútočit.'
+                : u.greet === 2
+                  ? 'Klik: vybereš si, co dál.'
+                  : 'Klik: pozdravit.'
             : smiVic(t.ui, u)
               ? 'Klik: vybereš si, co dál.'
               : 'Klik: začít boj, první tah máš ty.'

@@ -420,12 +420,14 @@ const lack = (id: string, ks: string[]) => {
 };
 const curve = (v: number) => clamp(v) ** 1.7,
   hidden = () => typeof document !== 'undefined' && document.hidden;
+/** Jak nahlas hraje svět sám od sebe: první večer ve tmě skoro nic. Scény si ztišují navíc a jedna druhé to nepřepíše. */
+let zaklad = 1;
 /** Stáhne nebo pustí hudbu a okolí za `tau` vteřin. */
 const ztlum = (tau: number) => {
   if (!e) return;
   const t = e.c.currentTime;
-  e.stah.gain.setTargetAtTime(ticho.v * ustup, t, tau);
-  e.okol.gain.setTargetAtTime(ticho.v, t, tau);
+  e.stah.gain.setTargetAtTime(ticho.v * zaklad * ustup, t, tau);
+  e.okol.gain.setTargetAtTime(ticho.v * zaklad, t, tau);
 };
 /** Kdo mluví, má přednost: hudba mu uhne a po něm se zase pomalu vrátí. V boji neuhýbá nikomu. */
 const uhni = () => {
@@ -435,7 +437,7 @@ const uhni = () => {
   if (Math.abs(u - ustup) < 0.04 && (u < 1 || ustup === 1)) return;
   const tau = u < ustup ? 0.18 : 0.8;
   ustup = u;
-  e.stah.gain.setTargetAtTime(ticho.v * u, t, tau);
+  e.stah.gain.setTargetAtTime(ticho.v * zaklad * u, t, tau);
 };
 /** Přepne na to, co má znít. Volá se při každé změně a pak s každým taktem hodin, dokud není po ruce, čím začít. */
 function srovnej() {
@@ -816,6 +818,12 @@ export const audio = {
   /** Stáhne hudbu a okolí na `v` (0–1). Po `s` vteřinách je pustí zpátky; bez `s` platí, dokud se nezavolá znovu. */
   ztis(v: number, s = 0) {
     ticho = { v: clamp(v), do: s && e ? e.c.currentTime + s : 0 };
+    ztlum(v < 1 ? 0.16 : 0.9);
+  },
+  /** Trvalá hlasitost světa (0–1), kterou drží úvod. Volat se smí každý snímek. */
+  pritlum(v: number) {
+    if (zaklad === v) return;
+    zaklad = v;
     ztlum(v < 1 ? 0.16 : 0.9);
   },
   /** Tlukot srdce na `s` vteřin. */

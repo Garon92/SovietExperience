@@ -142,6 +142,7 @@ import { velikost, zapomen } from './game/mesto';
 import { ulozSvaz } from './game/obchod';
 import { dojdi } from './game/misto';
 import { prestup, dorazil, dovitej, nove, objev } from './game/cestuj';
+import { dohrajStret } from './game/stret';
 import * as PRAV from './game/pravidla';
 import { okolo, pouzijVenku } from './game/venku';
 import { kmM, srovnejSane, srovnejVlek } from './game/doprava';
@@ -776,7 +777,7 @@ async function start(t: HTMLElement, neu: boolean) {
     // a uprostřed slavnosti: co se rozsvítilo, to se i vyplatí
     vyplatVystavu(G);
     // u brány města ještě někdo čeká, až se s ním hráč domluví
-    if (!neu) dovitej(G);
+    if (!neu) (dovitej(G), dohrajStret(G));
     // co po sobě nechaly chyby starších verzí
     MOC.srovnejPany(G);
     VYPR.srovnejVypravy();

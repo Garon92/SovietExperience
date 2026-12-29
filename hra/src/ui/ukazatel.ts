@@ -15,7 +15,7 @@ import { stavStroje } from './stroj';
 import { LOZ_CS, NA_HALDE, Lozisko } from '../data/vyroba';
 import { darPod } from '../game/kulisy';
 import { radkyDaru } from '../game/dary';
-import { sanceOmracit, smiOmracit } from '../game/umim';
+import { sanceOmracit, smiOmracit, uspany } from '../game/umim';
 import { coZeTmy } from './pliz';
 import { podMysi } from '../game/zarid';
 import { jmenoPameti, vetaPameti } from '../game/pamet';
@@ -301,11 +301,13 @@ export class Ukazatel {
         d: pl
           ? coZeTmy(this.ui, u, smiOmracit(G, u))
           : u.a.look.kind === 'najemnik' && !u.angry
-            ? f.id === 'domovnik'
-              ? 'Drží klíče od vchodu. Klik: domluvit se, pohrozit, nebo zaútočit.'
-              : u.greet === 2
-                ? 'Klik: vybereš si, co dál.'
-                : 'Klik: pozdravit.'
+            ? uspany(u)
+              ? 'Spí a o ničem neví. Klik: vybereš si, co dál.'
+              : f.id === 'domovnik'
+                ? 'Drží klíče od vchodu. Klik: domluvit se, pohrozit, nebo zaútočit.'
+                : u.greet === 2
+                  ? 'Klik: vybereš si, co dál.'
+                  : 'Klik: pozdravit.'
             : 'Klik: začít boj.'
       };
     }

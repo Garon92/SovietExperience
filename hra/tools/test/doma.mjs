@@ -432,6 +432,40 @@ async function uvnitr() {
       plati('stromy zavřely hráče na jednom políčku', V.slice(0, 3).every(v => !v) && !!V[3] && G.act(e, false, () => {}), V);
     }
   }
+  // ═════════ parťák na zavolání počká: nesejdou se na jedné dlaždici a po řeči jde zase s hráčem ═════════
+  {
+    znovu();
+    volno();
+    const q = G.novyCrew(null),
+      m = G.me,
+      L = G.lvl;
+    se.S.parta = [q];
+    G.oblecParty();
+    T.druzinaSem(G);
+    const u = G.druzi.find(u => u.crew === q);
+    plati('parťák nepřišel', !!u);
+    if (u)
+      for (const daleko of [6, 9, 12]) {
+        volno();
+        const C = [...Array(3600).keys()]
+          .map(i => [m.x + (i % 60) - 30, m.z + Math.floor(i / 60) - 30])
+          .find(c => L.free(...c) && Math.round(Math.hypot(c[0] - m.x, c[1] - m.z)) === daleko && (L.path([m.x, m.z], c) || []).length === daleko);
+        if (!C) continue;
+        u.at(...C);
+        // vyšel hráči naproti
+        for (let i = 0; i < 3; i++) G.update(0.05);
+        G.talk(u);
+        for (let i = 0; i < 900 && !ui.cur; i++) G.update(0.05);
+        plati(`na ${daleko} kroků: řeč nezačala`, ui.cur === 'talk');
+        plati(`na ${daleko} kroků: stojí na sobě`, u.dist(m) >= 1, [u.x, u.z, m.x, m.z]);
+        volno();
+        // hráč odejde a parťák jde zase za ním
+        const pryc = C.map((v, i) => (i ? m.z : m.x) - (v - (i ? m.z : m.x)));
+        if (!G.act(pryc, true, () => {})) continue;
+        for (let i = 0; i < 1500 && (m.path.length || u.path.length || u.dist(m) > 4); i++) G.update(0.05);
+        plati(`na ${daleko} kroků: po řeči zůstal stát`, u.dist(m) <= 4, [u.x, u.z, m.x, m.z]);
+      }
+  }
   return vady;
   async function p_klavesa(k) {
     for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { key: k, code: 'Key' + k.toUpperCase(), bubbles: true }));
