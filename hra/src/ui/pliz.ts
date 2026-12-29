@@ -101,7 +101,7 @@ function kamenObraz(ui: Ui, dt: number) {
     tuk = plocha(KRUH, { R: 1, a: 0, t: 0, v: 1, c: CTV.clone() });
   }
   if (kamen.parent !== G.e.scene) G.e.scene.add(kamen, tuk!);
-  k.t += dt;
+  if (G.mode !== 'okno') k.t += dt;
   const q = Math.min(1, k.t / k.T),
     po = (k.t - k.T) / 1.1;
   kamen.visible = k.t < k.T + 2;

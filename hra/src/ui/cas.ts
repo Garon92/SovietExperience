@@ -1,6 +1,6 @@
 // Okno Čas: jedním posuvníkem se určí, jak dlouho čekat nebo spát, a hned je vidět, co to bude stát.
 import type { Ui } from './ui';
-import { S, clamp, has, prizen, stranka, temp } from '../core/state';
+import { S, clamp, has, hodCs, prizen, stranka, temp } from '../core/state';
 import { domuPak } from '../game/misto';
 import { hori, jeTreba, paliva, tady } from '../game/stanice';
 import { maDomov } from '../game/svet';
@@ -12,7 +12,6 @@ export const trva = (h: number) => {
   const m = Math.round(h * 60);
   return [m >= 60 ? `${Math.floor(m / 60)} h` : '', m % 60 ? `${m % 60} min` : ''].filter(Boolean).join(' ');
 };
-const hodCs = (t: number) => `${Math.floor((t % 1440) / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 export function casOkno(ui: Ui) {
   const G = ui.G,
     doma = G.isHome(),

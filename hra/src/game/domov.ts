@@ -1,5 +1,5 @@
 // Život doma: co kdo za den udělal, co snědl, kdo si s kým nesedl a kdo to vzdá.
-import { duchV, manzel } from './vztahy';
+import { duchV, konecParu, manzel, naucene, spoluVenku } from './vztahy';
 import { utulno } from './zarid';
 import { stupenU } from './mojeulice';
 import { dolej } from './stanice';
@@ -84,6 +84,7 @@ export function novyCrew(c: Clovek, lvl = c.lvl): Crew {
     f: c.f,
     job: naCo(c.dov),
     lvl,
+    xp: c.xp,
     mood: 1,
     ver: clamp(46 + c.vz * 0.35 + (maRys(c, 'verny') ? 15 : 0), 15, 95),
     rysy: c.rysy,
@@ -324,7 +325,8 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
   // kdo má dost, odejde; zrádce přitom něco vezme
   const tady = bezTebe ? lidi : lidi.concat(S.parta),
     maDost = (q: Crew) => chceJit(q, q.ver ?? 50, q.mood, hlad > 0),
-    zustal = new Set<Crew>();
+    zustal = new Set<Crew>(),
+    /** komu už dnes odešel ten druhý */ zpary = new Set<Crew>();
   for (const q of tady) {
     const m = manzel(q);
     if (!maDost(q) || zustal.has(q)) continue;
@@ -335,6 +337,11 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
       N.push(`${j(q)} ${q.f ? 'chtěla' : 'chtěl'} odejít. Bez ${m.f ? 'manželky' : 'manžela'} ale ne`);
       continue;
     }
+    // manželé o sobě vědí i venku, ať odešli sami od sebe, nebo je hráč propustil
+    if (m) (spoluVenku(q, m), spoluVenku(m, q));
+    else if (!zpary.has(q)) konecParu(q.id);
+    if (m) zpary.add(m);
+    naucene(q);
     c.crew = c.crew.filter(x => x !== q);
     S.parta = S.parta.filter(x => x !== q);
     N.push(j(q) + (q.f ? ' odešla' : ' odešel') + ' v noci');
@@ -342,11 +349,12 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
     const k = S.lide[q.id];
     if (k) ((k.vz = clamp(k.vz - 40, -100, 100)), (k.mesto = S.city));
     if ((maRys(q, 'vypocitavy') || maRys(q, 'dlouhoprsty') || maRys(q, 'lhar')) && S.store.length) {
+      let vzal = false;
       for (let i = 0; i < 3; i++) {
         const s = R.pick(S.store.filter(s => !it(s).slot && !s.jm));
-        if (s) take(S.store, s, Math.ceil(s.n / 3));
+        if (s) vzal = !!take(S.store, s, Math.ceil(s.n / 3)) || vzal;
       }
-      N.push('A vzal' + (q.f ? 'a' : '') + ' si odstupné');
+      if (vzal) N.push('A vzal' + (q.f ? 'a' : '') + ' si odstupné');
     }
   }
   if (!bezTebe) (srovnejDruzinu(G), G.domaci());

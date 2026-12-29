@@ -69,7 +69,8 @@ export function vzbudit(G: Hra): number {
   if (SPD.sim || !smiNoc()) return at;
   if (at) return Math.max(Math.min(at, S.t + 1), at - PREDEM);
   const p = planNoci(G);
-  return p.typ === 'plane' && p.at > S.t + 30 && hash(S.seed + '/budi/' + nocT()) % 5 < 2 ? p.at - PREDEM : 0;
+  // planý poplach je jen u domu: na druhém konci města ho nikdo neslyší
+  return p.typ === 'plane' && uDomu(G) && p.at > S.t + 30 && hash(S.seed + '/budi/' + nocT()) % 5 < 2 ? p.at - PREDEM : 0;
 }
 
 // ——— znamení ———

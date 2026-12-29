@@ -212,11 +212,14 @@ export function denKrajove(_G: Hra, N: string[]) {
 }
 // ——— rampa a elektrolýza ———
 /** Sonda vyletěla: den se vyjasní a na tři dny dopředu je vidět, co přijde. */
-function startSondy(G: Hra, m: Mach) {
+export function sondaLeti(G: Hra) {
   vyjasni(1440);
   S.sonda = dayN() + 3;
   stat('sond');
   G.xp(20);
+}
+function startSondy(G: Hra, m: Mach) {
+  sondaLeti(G);
   G.yv?.sonda(...G.yard.mid(m), m.r);
   audio.sfx('sonda', { vol: 1 });
   G.ui.toast('Sonda letí, nebe se vyjasní', 'radar', 1);

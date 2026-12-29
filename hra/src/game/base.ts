@@ -1,4 +1,5 @@
 // Základna, dny, ovládnutí domů, cesta do jiného města. Rozšiřuje jádro hry.
+import { srovnejDvur } from './sousede';
 import { denVztahu, sparuj } from './vztahy';
 import { darPodz } from './podzemi';
 import { dejUc, prosle } from './ucinky';
@@ -20,7 +21,7 @@ import { hk, fk } from './klice';
 import { Dvur } from './dvur';
 import { Fight } from './combat';
 import { DRUH, NAJEMNICI_FOE } from '../data/nepratele';
-import { jeZam, tuzsi, prizen, storm, zKrabic, zRuky, pribude } from '../core/state';
+import { ceka, jeZam, tuzsi, prizen, storm, zKrabic, zRuky, pribude } from '../core/state';
 import { denVyprav } from './vyprava';
 import { denUmeni } from './umeni';
 import { S, City, Crew, add, mk, has, pridejBonus, spend, take, mod, save, dayN, it, maxHp, clamp, stat, St, hour, kgOf, temp } from '../core/state';
@@ -63,7 +64,7 @@ import { vynosDomu, coDa } from './vynosy';
 import { splnenoMoc, srovnejSliby } from './hlas-moc';
 import { maDomov, domov, domovMesto, jineObdobi, jeDomov } from './svet';
 import { predzvest } from './obdobi';
-import { denLidi } from './osudy';
+import { denLidi, denTela } from './osudy';
 import { cenaBytu, noveMisto, osady } from './osady';
 import { cenaDalsi, denDomova } from './domov';
 import { obranaM, oken, prepocti } from './obyvatele';
@@ -107,6 +108,7 @@ import { predNoci, prijeli } from './tahy';
 import { denNoci } from './noc';
 import { krokPana } from './panrec';
 import { zDalky } from './daleko';
+import { nocT } from './tma';
 import { jeNapeti, krokNeklidu, neusnes, smiNoc, vzbudit, zaspal } from './neklid';
 import { denPanu } from './pani';
 import { krokTmy, srovnejSvetla } from './svetlo';
@@ -1681,6 +1683,20 @@ export class Hra extends Dvur {
     }
     const kam = tady(this, 'kamna'),
       lek = doma ? tady(this, 'lekar') : 0;
+    // spánek přes poledne: odpoledne už patří k další noci a její návštěva spáče vzbudí, i když si lehl ještě dopoledne
+    const dopol = (nocT() + 1) * 1440 + 720 - S.t;
+    if (dopol > 0 && zbyva * 60 > dopol) {
+      this.pass(dopol, jak);
+      if (konec()) return;
+      naspal += dopol / 60;
+      zbyva -= dopol / 60;
+      const v = doma ? vzbudit(this) : 0;
+      if (v > S.t && v < end) {
+        wake = v;
+        zbyva = (v - S.t) / 60;
+        this.sleeping = false;
+      }
+    }
     this.pass(zbyva * 60, jak);
     if (konec()) return;
     if (kam && jeTreba(this) && !jdeTopit(this)) this.ui.toast('Kamna vyhasla. Chybí dřevo nebo uhlí', 'fire', -1);
@@ -1761,7 +1777,7 @@ export class Hra extends Dvur {
     this.pass(20, { fire: true, rest: true });
   }
   newDay() {
-    if (S.stats.morfium > 0 && R.ch(0.34)) S.stats.morfium--;
+    denTela();
     const c = this.c,
       N: string[] = [],
       bezel = this.power() > 1,
@@ -1827,14 +1843,14 @@ export class Hra extends Dvur {
     c.day = dayN();
     if (N.length) c.news = N;
     // včerejší noviny nikdo nečetl: co je v obou, se sečte
-    this.cekaRano = srovnej([...(this.cekaRano || []), ...N]);
-    this.cekaDni++;
+    const Q = ceka();
+    Q.r = srovnej([...(Q.r || []), ...N]);
+    Q.dni++;
   }
-  /** Co se stalo přes noc: řekne se to až ráno, ne minutu po půlnoci. */ private cekaRano: string[] | null = null;
-  /** za kolik dní se zprávy nasbíraly */ private cekaDni = 0;
-  /** @param vstal právě se probudil: zprávy nečekají na šestou */
+  /** Co se stalo přes noc, řekne se až ráno, ne minutu po půlnoci. @param vstal právě se probudil: zprávy nečekají na šestou */
   ranoTed(vstal = false) {
-    const N = this.cekaRano || (this.morning.length ? [] : null);
+    const Q = ceka(),
+      N = Q.r || (Q.noc.length ? [] : null);
     // cestou ho nezdržuje: počká, až dojde a udělá, pro co šel
     if (!vstal && (this.me.path.length || this.goalAct)) return;
     if (!N || this.sleeping || hour() < (vstal ? 3 : 6) || this.mode !== 'volno' || this.lock || this.rd || this.F || this.ui.cur || !oddech())
@@ -1842,11 +1858,11 @@ export class Hra extends Dvur {
     // za hlasem ve tmě se noviny nečtou: počkají, až bude vyřešený, nebo na příští město
     const h = hlasMista(S.city);
     if (h && !S.hl?.h[h] && !jeDomov(this.c)) return;
-    this.cekaRano = null;
+    Q.r = null;
     // co přišlo v noci, patří na první řádek
-    const noc = [...new Set(this.morning.splice(0))],
-      dni = this.cekaDni;
-    this.cekaDni = 0;
+    const noc = [...new Set(Q.noc.splice(0))],
+      dni = Q.dni;
+    Q.dni = 0;
     if (N.length || noc.length) this.ui.news([...noc, ...N], 'Den ' + dayN(), { noc: noc.length, dni });
     this.rano();
     const x = this.poStavbe;
@@ -1894,6 +1910,7 @@ export class Hra extends Dvur {
         this.pustDruha(u);
       }
     for (const u of this.druzi) u.a.setLook(podobaParty(u.crew!));
+    srovnejDvur(this);
     druzinaSem(this);
     const novi = this.domaci(undefined, kde);
     if (this.floor && novi.length) usadDoma(this, this.floor, novi);

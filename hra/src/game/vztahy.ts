@@ -194,9 +194,17 @@ export function sparuj() {
     }
 }
 /** Pár, který od hráče odchází: jeden o druhém ví i jako známí venku. */
-function spoluVenku(a: Crew, b: Crew) {
+export function spoluVenku(a: Crew, b: Crew) {
   const c = S.lide[a.id];
   if (c && !c.rod?.includes('par:' + b.id)) (c.rod ||= []).push('par:' + b.id);
+}
+/** Co se člověk u hráče naučil, to umí, i když odejde. */
+export function naucene(q: Crew) {
+  const k = S.lide[q.id];
+  if (!k) return;
+  k.lvl = q.lvl;
+  k.xp = q.xp;
+  k.dov = { ...k.dov, ...q.dov };
 }
 /** Má někoho venku: živého a jiného než `krome`. */
 const maVenku = (id: string, krome?: string) =>
@@ -388,7 +396,11 @@ function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
   if (f.dite) {
     q.dite = f.dite;
     const c = S.cities[domov()];
-    if (c) c.lidi = (c.lidi || 0) + 1;
+    if (c) {
+      c.lidi = (c.lidi || 0) + 1;
+      c.lidiMax = Math.max(c.lidiMax || 0, c.lidi);
+      c.lidiOd ??= dayN();
+    }
     zapis('baby', `${jm(a)} a ${jm(b)} mají dítě: ${f.dite}`);
     stat('deti');
     G.xp(200);
@@ -429,6 +441,7 @@ export function odejde(x: Crew, vz = -20): Crew[] {
     if (!k) continue;
     k.vz = clamp(k.vz + vz, -100, 100);
     k.mesto = odVlaku(S.city);
+    naucene(q);
   }
   return L;
 }

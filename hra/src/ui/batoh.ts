@@ -260,6 +260,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     const n = (c: DruhV | '') => [...S.inv, ...(kam ? sada('store') : [])].filter(s => jeDruh(s.i, c)).length;
     // úroveň mají jen věci na sebe a do ruky, materiál se do ní nepočítá
     const nu = (i: number) => [...S.inv, ...(kam ? sada('store') : [])].filter(s => (it(s).slot || uroven(s)) && uroven(s) === i).length;
+    // poslední kus vybrané úrovně je na sobě nebo pryč: batoh nezůstane prázdný a zamčený
+    if (jenQ >= 0 && !nu(jenQ)) jenQ = -1;
     q('.vyhl').innerHTML =
       [['', 'Vše', 'bag'] as [DruhV | '', string, string], ...DRUHY_V]
         .map(c => `<button class="tb ${tab === c[0] ? 'on' : ''}" data-c="${c[0]}" data-tt="${c[1]}">${ic(c[2])}<small>${n(c[0])}</small></button>`)

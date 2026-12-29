@@ -339,6 +339,8 @@ export function prijelK(a: Auto, pres?: string[]) {
     q = kam ? zatarZ(kam) : undefined;
   delete a.zs;
   if (q && pres!.length > 1) a.zs = { z: q.z + q.od, s: stranaZ(pres!.at(-2)!, q) };
+  // osobní vlak hráči nepatří: kde z něj vystoupil, to si pamatuje hra sama
+  if (jeSpoj(a)) S.zs = a.zs;
 }
 const stranaZ = (m: string, q: { k: string; z: string }) => (podilU(m, q.k) < zastM(q.z)!.p! ? 0 : 1);
 /** Míří cesta odsud přes zátaras, u kterého vlak stojí? Vrátí objížďku z té strany, odkud přijel, když nějaká je. */
@@ -678,7 +680,8 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   }
   if (d && !bezTebe && d.mist < lidi) ne ||= `Místo je pro ${d.mist}, je vás ${lidi}`;
   if (auto) ne ||= vozNe(auto, d!.kudy === 'koleje' && !bezTebe);
-  if (jeSpoj(auto) && jizdne(km) > S.rub) ne ||= 'Nemáš na jízdenku';
+  const listek = jeSpoj(auto) && !ne ? jizdne(km) : undefined;
+  if (listek && listek > S.rub) ne = 'Nemáš na jízdenku';
   // rozbitou tratí pomalu, opravenou hned naplno; oprava něco zabere
   // z opraveného úseku se počítá jen to, co se z něj vážně jede: od zastávky uprostřed je to jen kus
   const T = roz && pres && !ne ? poRozbite(pres, km, v, rozb, oprava) : null,
@@ -833,7 +836,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     chybi,
     roz: roz || undefined,
     oprava,
-    jizdne: jeSpoj(auto) && !ne ? jizdne(km) : undefined,
+    jizdne: listek,
     zed: zedZ,
     ruce: ruce || undefined,
     ceta: T?.ceta.length ? T.ceta : undefined,

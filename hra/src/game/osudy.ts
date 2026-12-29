@@ -208,6 +208,10 @@ function stonani(N: string[], tady?: Clovek) {
     }
   }
 }
+/** Co se s hráčovým tělem děje každý den, doma i na cestě: pomalu si odvyká. */
+export function denTela() {
+  if (S.stats.morfium > 0 && R.ch(0.34)) S.stats.morfium--;
+}
 /** Jeden den v životě známých: nejvýš jedna příhoda, a to spíš tomu, na kom hráči záleží. */
 export function denLidi(G: Hra, N: string[]) {
   osudDne(G, N);

@@ -7,7 +7,7 @@ import { rozprchni, najezdPomoc, najezdKonec } from './civil';
 import { jeDomov } from './svet';
 import { Game, Kudy } from './game';
 import { Fight } from './combat';
-import { S, City, St, Mach, Crew, add, mk, has, volne, dost, zaplat, spend, take, it, stat, clamp, prizen, um, pocasi } from '../core/state';
+import { ceka, S, City, St, Mach, Crew, add, mk, has, volne, dost, zaplat, spend, take, it, stat, clamp, prizen, um, pocasi } from '../core/state';
 import { KULOMET, KOPANI, NA_HALDE, Lozisko, VEZ, DELO, REFLEKTOR, STUPNE, UKLID, STROMY, praceUklidu, zbranV } from '../data/vyroba';
 import { PROPS, propBox } from '../world/props';
 import { silaN } from './vyzkum';
@@ -94,7 +94,9 @@ export class Dvur extends Game {
   private gunT = new Map<number, number>();
   private rT = 0;
   private boom = 0;
-  morning: string[] = [];
+  get morning(): string[] {
+    return ceka().noc;
+  }
   /** Kolik toho jde použít. Zamčená, vylepšená a pojmenovaná výbava se nepočítá: ta se nikdy nespotřebuje. */
   count(i: string) {
     return volne(S.inv, i) + volne(S.store, i);
@@ -336,7 +338,14 @@ export class Dvur extends Game {
     void min;
   }
   pass(min: number, o: { rest?: boolean; fire?: boolean; flow?: boolean; pytel?: boolean } = {}) {
+    const n = nocT(),
+      zije = this.yard?.live();
     super.pass(min, o);
+    // dvůr stál už před polednem: nová noc na něj platí, i když se přeskočila naráz
+    if (zije && nocT() !== n && this.yard?.y.arm !== nocT()) {
+      const at = this.raidAt();
+      if (at && S.t >= at) this.yard.y.arm = nocT();
+    }
     this.watch();
     this.venku(min);
   }
@@ -354,7 +363,16 @@ export class Dvur extends Game {
   /** Jednou za vteřinu: tma na okraji světla, hlasy pánů, neklid. Plní to Hra. */
   nocniKrok() {}
   /** Na kterou noc už nájezd došel; dokud se nerozhodne, nepřijde podruhé. */
-  prislo = -1;
+  get prislo() {
+    return this.kdyPrislo.s === S ? this.kdyPrislo.n : -1;
+  }
+  set prislo(n: number) {
+    this.kdyPrislo = { s: S, n };
+  }
+  /** platí jen pro hru, ve které se to stalo: po načtení starší pozice přijdou znovu */ private kdyPrislo: { s: unknown; n: number } = {
+    s: null,
+    n: -1
+  };
   /** Je čas? Přes den stopy, večer hlas, v noci přijdou. */
   watch() {
     if (this.rd || !this.yard || !this.me || this.mode === 'konec') return;

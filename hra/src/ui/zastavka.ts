@@ -123,7 +123,8 @@ export function oslava(ui: Ui) {
 }
 /** Velká cesta se zase o kus prodloužila. Počká, až hráč nic jiného nedělá. */
 export function hlidejCestu(ui: Ui) {
-  if (!ui.cur && !ui.G.lock && ui.G.mode === 'volno' && Z.jeCoSlavit()) oslava(ui);
+  // dvě hranice naráz: druhá počká, až zmizí nápis té první
+  if (!ui.cur && !ui.G.lock && ui.G.mode === 'volno' && !ui.bn.innerHTML && Z.jeCoSlavit()) oslava(ui);
 }
 /** Značky nad tím, co se tu dá spravit nebo uklidit. */
 export function znackyZast(ui: Ui, D: (x: number, z: number) => number, cely: (x: number, z: number, r: number) => [number, number][]) {

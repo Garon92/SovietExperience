@@ -42,6 +42,5 @@ function noc(c: City, n: number, N: string[]): void {
   if (c.id === S.city) d.sklad = S.store;
   const o = odhad(d, t),
     L = bezHrace(d, k, t, o.n, R.ch(ubrani(o) / 100));
-  // z dálky stačí první věta a to, co chybí
-  N.push(...L.slice(0, 2).map((x, i) => (i ? x : 'Doma. ' + x)));
+  N.push(...L.map((x, i) => (i ? x : 'Doma. ' + x)));
 }

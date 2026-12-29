@@ -136,7 +136,7 @@ import * as nadr from './game/nadrazi';
 import * as doprava from './game/doprava';
 import { MOCCSS } from './ui/moc';
 import { BATCSS } from './ui/batoh';
-import { MENCSS, meritko, volby, klavesyOkno, vyberOdlozenou, prevezmi } from './ui/menu';
+import { MENCSS, meritko, volby, klavesyOkno, vyberOdlozenou, prevezmi, NEKAM, type Prevzeti } from './ui/menu';
 import { PRENOSCSS, prenosOkno, prijemTitul, zOdkazu } from './ui/prenos';
 import { Ukazatel, naCo } from './ui/ukazatel';
 import { jed, klavesa, pise } from './ui/kit';
@@ -177,7 +177,7 @@ import * as OB from './game/obyvatele';
 import * as OS from './game/osady';
 import { zacniUvod } from './game/uvod';
 import { kdeBydli } from './game/dluznik';
-import { loadIdb, novejsi, obdobi, odloz, odlozene, odlozPred, staraHra, sviti } from './core/state';
+import { loadIdb, novejsi, obdobi, odloz, odlozene, odlozPred, staraHra, sviti, uschovej } from './core/state';
 import { cloud, cloudOpen, cloudTake, cloudHold } from './core/cloud';
 import { hook, S, setS, setRaw, srovnej, Save, Pas, newSave, loadRaw, save, dayN, cityS, it, kg, maxKg, pocasi } from './core/state';
 import { Game } from './game/game';
@@ -552,9 +552,9 @@ async function titleScreen() {
   const loc = await zdejsi(),
     cs = await Promise.race([sky, wait(4500).then(() => undefined)]);
   if (cs && cs.last > (loc?.last || 0) + 3000) {
-    // na jiném zařízení běží jiný svět: ten zdejší se neztratí
-    if (loc && loc.seed !== cs.seed) await odloz(loc);
-    setRaw(cs);
+    // na jiném zařízení běží jiný svět nebo jiná větev: zdejší se neztratí, a když ji není kam schovat, hra se zeptá
+    if (await uschovej(loc, cs)) setRaw(cs);
+    else late = cs;
   }
   const old = loadRaw(),
     stara = staraHra(),
@@ -609,8 +609,11 @@ async function zdejsi(): Promise<Save | null> {
     return loc;
   }
   if (!z || novejsi(loc, z) === loc) return loc;
-  if (loc && loc.seed !== z.seed) await odloz(loc);
-  else if (loc && loc.t > z.t + 5) await odlozPred(loc);
+  if (loc && (loc.seed !== z.seed || loc.t > z.t) && !(await uschovej(loc, z))) {
+    late = z;
+    lateTady = true;
+    return loc;
+  }
   setRaw(z);
   return z;
 }
@@ -663,7 +666,8 @@ setInterval(() => {
   ui.newer(
     s,
     async () => {
-      if (S && S.seed !== s.seed) await odloz(S);
+      G.save();
+      if (!(await uschovej(S, s))) return void ui.toast(NEKAM, 'save', -1);
       setRaw(s);
       setS(s);
       if (!tady) cloudTake(s.last);
@@ -675,7 +679,7 @@ setInterval(() => {
   );
 }, 700);
 /** Hra ze souboru rovnou z titulu: pro toho, kdo přichází z jiné adresy nebo z jiného počítače. */
-function nahraj(t: HTMLElement, vyber: (e: HTMLElement, hotovo: (s: Save) => void, krome?: number) => void) {
+function nahraj(t: HTMLElement, vyber: (e: HTMLElement, hotovo: Prevzeti, krome?: number) => void) {
   const V = [...t.querySelectorAll('.lg,.mn')] as HTMLElement[],
     o = el(`<div class="chs"><div class="w pl"><button class="ib x">${ic('x')}</button><div class="in"></div></div></div>`),
     zpet = () => {
@@ -696,9 +700,11 @@ function nahraj(t: HTMLElement, vyber: (e: HTMLElement, hotovo: (s: Save) => voi
   });
   vyber(
     o.querySelector('.in')!,
-    s => {
+    async s => {
+      if (!(await prevezmi(s))) return (ui.toast(NEKAM, 'save', -1), false);
       removeEventListener('keydown', esc);
-      void prevezmi(s).then(() => start(t, false));
+      void start(t, false);
+      return true;
     },
     loadRaw()?.seed
   );

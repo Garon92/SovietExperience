@@ -95,8 +95,13 @@ function jizdou(G: Hra): Cesta | null {
 }
 /** Hráč je v jiném městě a na domov dnes jdou: odpoledne se to dozví z rádia, v noci uvidí záři. Volá se jednou za vteřinu. */
 let pta = -1,
-  rek = -1;
+  rek = -1,
+  /** ve které hře to platí: po načtení se rozhoduje znovu */ hra: unknown = null;
 export function zDalky(G: Hra): void {
+  if (hra !== S) {
+    hra = S;
+    pta = rek = -1;
+  }
   const c = S.cities[domov()],
     n = nocT();
   if (!c?.yard || S.city === c.id || pta === n || G.mode !== 'volno' || G.lock || G.ui.cur || G.rd) return;

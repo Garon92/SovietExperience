@@ -83,6 +83,7 @@ export interface Clovek {
   kde?: string;
   rod?: string[];
   lvl: number;
+  /** kus další úrovně, který si odnesl od hráče */ xp?: number;
   dov: Partial<Record<Dov, number>>;
   /** recept už prozradil */ rec?: 1;
   /** co se přihodilo, když u toho hráč nebyl: [co, den, už to od něj slyšel, s kým] */ os?: [string, number, 0 | 1, string];
@@ -171,6 +172,7 @@ export interface House {
   /** den, kdy hráč opravil proud a topení; teprve pak se sem dá nastěhovat */ el?: number;
   top?: number;
   /** kolik bytů je tu k bydlení; spočítá se u domu, čte se i z dálky */ byt?: number;
+  /** kolik má chalupa nebo jurta doopravdy cizích bytů, a tedy oken; jinde není */ okn?: number;
 }
 /** Úvod: který krok je na řadě a co už hoří. */
 export interface UvodS {
@@ -782,6 +784,13 @@ export interface Save {
   goals: Record<string, number>;
   stats: Record<string, number>;
   last: number;
+  /** co se hráč teprve dozví: noviny na ráno, co se stalo v noci, vzkazy na první volnou chvíli */ ceka?: {
+    r: string[] | null;
+    dni: number;
+    noc: string[];
+    vz: string[];
+  };
+  /** časy ranních záloh z posledních dnů: k nim se dá vrátit */ zal?: number[];
   over?: boolean;
   pick?: string[];
   evs?: string[];
@@ -858,6 +867,7 @@ export interface Save {
   /** přehrazené úseky trati: kde, čím, kdo a do kdy */ zatar?: ZatarS[];
   /** vagony z trati, které čekají na připojení */ vagNaz?: string[];
   /** den, kdy vyjel expres přes celou zemi */ expres?: number;
+  /** u kterého zátarasu hráč vystoupil z osobního vlaku a na které straně */ zs?: { z: string; s: number };
   /** kolik z Velké cesty už bylo oslaveno */ vcM?: number;
   /** zboží koupené po rádiu na cestě */ dodavky?: { i: string; n: number; do: number; kam: string }[];
   /** rozjetá cesta, když ji něco přerušilo */ jede?: any;
@@ -1193,14 +1203,47 @@ export const save = (zalohy = true) => {
   if (!S) return;
   S.last = ted();
   hook.pred();
+  // první uložení dne je jeho ráno: k němu se dá vrátit a večer ho nepřepíše
+  const rano = zalohy && (!S.zal?.length || dayN(S.zal.at(-1)) !== dayN());
+  if (rano) S.zal = [...(S.zal || []).filter(t => t < S.t), S.t].slice(-DNU - 1);
   uloz(JSON.stringify(S));
+  if (rano) void zalozDen(S, mem!);
   if (zalohy && performance.now() - idbT > 20000) {
     idbT = performance.now();
     if (!plno) void IDB.put(ZAL + 'ted', mem!);
-    void IDB.put(ZAL + 'den' + (dayN() % 3), mem!);
   }
   hook.saved();
 };
+/** Hodina a minuta herního času, třeba 8:05. */
+export const hodCs = (t = S.t) => `${Math.floor((t % 1440) / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+/** Zprávy, které ještě nikdo nečetl. Patří ke hře, ne k otevřenému oknu: jiný svět je nedostane a zavřením se neztratí. */
+export const ceka = () => (S.ceka ??= { r: null, dni: 0, noc: [], vz: [] });
+/** Kolik předchozích dnů zpátky se dá vrátit. */
+export const DNU = 3;
+/** Každý svět má svá rána zvlášť, ať si je hry navzájem nepřepíšou. */
+const denKlic = (s: Save) => ZAL + 'den' + s.seed + '/' + (dayN(s.t) % (DNU + 1));
+async function zalozDen(s: Save, j: string) {
+  const t = s.t;
+  // co se nezapsalo, zkusí příští uložení znovu
+  if (!(await IDB.put(denKlic({ ...s, t }), j))) s.zal = s.zal?.filter(x => x !== t);
+  await presunStare();
+}
+let presunuto = false;
+/** Zálohy z dřívějška ležely na jedné hromadě pro všechny světy. */
+async function presunStare() {
+  if (presunuto) return;
+  presunuto = true;
+  for (const k of ['den0', 'den1', 'den2', 'pred']) {
+    const j = await IDB.get(ZAL + k),
+      s = cti(j);
+    if (!j) continue;
+    if (s) {
+      const kam = k === 'pred' ? ZAL + 'pred' + s.seed : denKlic(s);
+      if (!(await IDB.get(kam)) && !(await IDB.put(kam, j))) continue;
+    }
+    await IDB.put(ZAL + k, null);
+  }
+}
 const cti = (j: string | null) => {
   try {
     const s: Save | null = j ? srovnej(JSON.parse(j)) : null;
@@ -1228,17 +1271,37 @@ export function staraHra(j?: string): { name: string; den: number } | null {
 }
 /** Poslední stav ze zálohy: pro případ, že běžné úložiště prohlížeč smazal nebo se do něj hra nevešla. */
 export const loadIdb = async () => cti(await IDB.get(ZAL + 'ted'));
-/** Zálohy z posledních tří herních dnů, od nejnovější. */
-export const zalohy = async () =>
-  (await Promise.all([0, 1, 2].map(async i => cti(await IDB.get(ZAL + 'den' + i)))))
-    .filter((s): s is Save => !!s && s.seed === S?.seed)
-    .sort((a, b) => b.t - a.t);
-/** Hra, kterou nahradila novější nebo starší z jiného zařízení. Drží se jen ta poslední. */
-export const odlozPred = (s: Save) => IDB.put(ZAL + 'pred', JSON.stringify(s));
-export const predPrenosem = async () => {
-  const s = cti(await IDB.get(ZAL + 'pred'));
-  return s && s.seed === S?.seed ? s : null;
+/** Rána předchozích dnů téhle hry, od nejnovějšího. Co patří ke dnům, ze kterých se hráč už jednou vrátil, to se nenabízí. */
+export const zalohy = async () => {
+  await presunStare();
+  return (await Promise.all(Array.from({ length: DNU + 1 }, async (_, i) => cti(await IDB.get(ZAL + 'den' + S.seed + '/' + i)))))
+    .filter((s): s is Save => !!s && s.seed === S.seed && dayN(s.t) < dayN() && (!s.zal || !!S.zal?.includes(s.t)))
+    .sort((a, b) => b.t - a.t)
+    .slice(0, DNU);
 };
+/** Zapíše hru stranou: do zálohy, a kde ji prohlížeč nedovolí, do běžného úložiště. */
+const stranouDej = async (k: string, l: string, j: string) => {
+  if (await IDB.put(k, j)) return true;
+  try {
+    localStorage.setItem(l, j);
+    return true;
+  } catch {
+    return false;
+  }
+};
+/** Stav, který nahradil jiný stav téže hry: z jiného zařízení nebo ze zálohy. Drží se jen ten poslední. */
+const PRED = 'sovietexperience.v4pred';
+export const odlozPred = (s: Save) => stranouDej(ZAL + 'pred' + s.seed, PRED + s.seed, JSON.stringify(s));
+export const predPrenosem = async () => {
+  await presunStare();
+  const s = novejsi(cti(await IDB.get(ZAL + 'pred' + S.seed)), cti(ctiKlic(PRED + S.seed)));
+  return s && s.seed === S.seed ? s : null;
+};
+/** Liší se jen tím, kdy se zapsaly? */
+export const stejnyStav = (a: Save, b: Save) => a.t === b.t && JSON.stringify({ ...a, last: 0 }) === JSON.stringify({ ...b, last: 0 });
+/** Než hru `o` přepíše jiná, schová se. false = není kam a přepsat se nesmí. */
+export const uschovej = async (o: Save | null | undefined, za: Save): Promise<boolean> =>
+  !o || (o.seed !== za.seed ? odloz(o) : stejnyStav(o, za) || odlozPred(o));
 /** Některé prohlížeče zálohy nedovolí (třeba v soukromém okně), odložené hry pak drží běžné úložiště. */
 const STRANOU = 'sovietexperience.v4svet';
 const stranou = (): string[] => {
@@ -1255,13 +1318,7 @@ export const odloz = async (s: Save | null | undefined): Promise<boolean> => {
     k = ZAL + 'svet' + s.seed;
   // co je stranou novější, to starší kopie nepřepíše
   if (((cti(await IDB.get(k)) as Save | null)?.last || 0) > (s.last || 0)) return true;
-  if (await IDB.put(k, j)) return true;
-  try {
-    localStorage.setItem(STRANOU + s.seed, j);
-    return true;
-  } catch {
-    return false;
-  }
+  return stranouDej(k, STRANOU + s.seed, j);
 };
 /** Odložené hry kromě té rozehrané, od naposledy hrané. */
 export const odlozene = async (krome?: number): Promise<Save[]> =>
@@ -1275,7 +1332,10 @@ export const odlozene = async (krome?: number): Promise<Save[]> =>
 export const zahodHru = (seed: number) => {
   try {
     localStorage.removeItem(STRANOU + seed);
+    localStorage.removeItem(PRED + seed);
   } catch {}
+  for (let i = 0; i <= DNU; i++) void IDB.put(ZAL + 'den' + seed + '/' + i, null);
+  void IDB.put(ZAL + 'pred' + seed, null);
   return IDB.put(ZAL + 'svet' + seed, null);
 };
 /** Obrázky k rozehrané hře leží vedle ní, ne v ní: psát je s každým uložením znovu by hru brzdilo. */
@@ -1291,7 +1351,7 @@ export const snimky = async (p: string): Promise<string[]> => {
     .sort();
 };
 export const smazObrazek = (k: string) => IDB.put(OBR + S.seed + '/' + k, null);
-/** Po hrách, které už nejsou, nezůstanou ani obrázky. */
+/** Po hrách, které už nejsou, nezůstanou ani obrázky, ani zálohy. */
 export async function uklidObrazky() {
   const K = await IDB.klice(),
     svet = ZAL + 'svet',
@@ -1300,7 +1360,10 @@ export async function uklidObrazky() {
       ...K.filter(k => k.startsWith(svet)).map(k => k.slice(svet.length)),
       ...stranou().map(k => k.slice(STRANOU.length))
     ]);
-  for (const k of K) if (k.startsWith(OBR) && !zije.has(k.split('/')[1])) await IDB.put(k, null);
+  for (const k of K) {
+    const cis = k.startsWith(OBR) ? k.split('/')[1] : k.match(/^[^/]*?(?:den|pred)(\d+)(?:\/\d)?$/)?.[1];
+    if (cis && !zije.has(cis) && !/den[0-2]$/.test(k)) await IDB.put(k, null);
+  }
 }
 /** Hra jako text do souboru a zpátky. */
 export const naText = () => {

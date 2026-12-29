@@ -785,7 +785,8 @@ export function denTras(G: Hra, N: string[]) {
       t.ceka = undefined;
       t.stoji = dayN() + 2;
       t.opr = { st: a.st + ((70 - a.st) * c) / plna, c };
-      N.push(`${autoJm(a)} je v opravně. Stálo to ${cz(c)} ₽${c < plna ? ', na celou opravu to nestačilo' : ''}`);
+      N.push(`${autoJm(a)} je v opravně. Stálo to ${cz(c)} ₽`);
+      if (c < plna) N.push(`${autoJm(a)}: na celou opravu peníze nestačily`);
       hotovo(c);
       continue;
     }

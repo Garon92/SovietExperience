@@ -3,6 +3,8 @@ import { ITEMS } from '../data/items';
 import { PROBL } from '../data/problemy';
 import { mn, ohni } from '../core/rod';
 import { cz } from '../game/obchod';
+import { zijeProblem } from '../game/moc';
+import { misto } from '../data/mista';
 import { ikonaZpravy, potiz, prehled, rozeber, type Prijem, type Skupina } from '../game/noviny';
 import { ic, im } from './kit';
 import { T } from './rozhovor';
@@ -30,7 +32,8 @@ function radek(l: string): string {
     [i, ton] = ikonaZpravy(l),
     p = potiz(l);
   // trápení města: název sám nic neřekne, tak u něj stojí, o co jde a kde se to řeší
-  if (p)
+  // co mezitím propadlo nebo se vyřešilo, na tom už není co řešit
+  if (p && zijeProblem().some(q => q.id === p && l.startsWith(misto(q.m)?.cs + ':')))
     return `<div class="zpr zle">${ic(i)}<div>${ohni(l)}<small>${PROBL[p].t}</small></div><button class="bt" data-moc ${T('Moc', 'Tam se to dá vyřešit.')}>Řešit</button></div>`;
   return `<div class="zpr ${ton}">${ic(i)}<div>${t}</div>${L.length ? `<div class="zpk">${veci(L)}</div>` : ''}</div>`;
 }

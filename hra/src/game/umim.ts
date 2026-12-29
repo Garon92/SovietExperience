@@ -72,6 +72,8 @@ export const vTme = (G: Game) => {
   const F = G.floor;
   return !!F && !podMestem(F) && (G.house(F.b.id, F.sec).tma || 0) > S.t;
 };
+/** Hráče teď nikdo cizí neuvidí: ve vchodě je po pojistkách tma, nebo je kolem kouř. */
+export const skryty = (G: Game) => vTme(G) || (S.stats.kourdo || 0) > S.t;
 /** Koho hráč uspal, ten nic nevidí, neslyší a nepozdraví. */
 export const uspany = (u: { spi?: number }) => (u.spi || 0) > S.t;
 /** Kdo je za dveřmi, když máš dobré uši. */

@@ -35,7 +35,7 @@ const O_CEM: [RegExp, string, Ton][] = [
   [/otevřela? stánek/, 'kram', ''],
   [/^Vědci/, 'veda', ''],
   [/plán/, 'plan', 'dobre'],
-  [/^(Trasy|Řidiči)|v opravně/, 'truck', ''],
+  [/^(Trasy|Řidiči)|v opravně|na celou opravu/, 'truck', ''],
   [/^Osad/, 'stan', ''],
   [/orma/, 'norma', ''],
   [/svítí celý/, 'bulb', 'dobre'],
@@ -175,7 +175,7 @@ export function srovnej(V: string[]): string[] {
 export type Skupina = 'noc' | 'pozor' | 'lide' | 'nove';
 /** Co se dělo potmě: nájezd a co po něm zbylo, patří k sobě. */
 const NOC =
-    / v noci (jich )?přiš|v noci si někdo|na ně posvítil|^(Odnesli|Snědli|Spálili|Odvezli|Odvedli|Zbylo po nich|Závora na dveřích|A vzala? si odstupné)|zmizelo: | odeš(el|la) v noci/,
+    / v noci (jich )?přiš|v noci si někdo|na ně posvítil|^(Rozbito|Shořelo|Odnesli|Snědli|Spálili|Odvezli|Odvedli|Zbylo po nich|Závora na dveřích|A vzala? si odstupné)|zmizelo: | odeš(el|la) v noci/,
   LIDE =
     /na nohou|odeš(el|la|li|lo)|odejít|přiš(el|la|li)|[Zz]ůstan|nastěhoval|lidí|člověk|[Ll]idé|opraven|opravili|obvaz|domlácen|se vrátil|naš(el|la) |[Zz]ajat|psaní|[Ss]oused|šediny|zrcadle|^Hlava|[Pp]lnovous|[Kk]očka|snídala|[Mm]aringot/;
 /** „Lev Orlov si otevřel stánek“: komu se něco přihodilo. Města mají za jménem dvojtečku. */

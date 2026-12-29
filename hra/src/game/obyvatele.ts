@@ -79,6 +79,11 @@ function volneByty(G: Hra, b: number, s: number): string[] {
     }
   return L;
 }
+/** Byty v chalupě nebo jurtě, které opravdu jsou a hráč v nich nebydlí. */
+const bytyDomu = (G: Hra, b: number, s: number) =>
+  bytyPatra(G.city.blds[b], s, 0)
+    .map(n => `${b}/${s}/0/${n}`)
+    .filter(k => !G.c.own.includes(k));
 /** Přepočítá byty v opravených vchodech; volá se, když je scéna města po ruce. */
 export function prepocti(G: Hra) {
   if (!maDomov(G.c)) return;
@@ -87,6 +92,9 @@ export function prepocti(G: Hra) {
     if (opraveny(h) || k === doma) {
       const [b, s] = k.split('/').map(Number);
       h.byt = bytuVe(G, b, s);
+      // v chalupě se vejde víc lidí, než kolik má oken
+      const B = G.city.blds[b];
+      h.okn = B && jeDum(B) ? bytyDomu(G, b, s).length : undefined;
     }
   KDE.k = '';
 }
@@ -98,7 +106,21 @@ export const mista = (c: City) => {
   return (b && b + [0, 3, 7, 12][c.stations.palanda || 0] + (c.id === domov() ? zDaru('luzka') : 0)) + (c.vag || 0) * V_MARINGOTCE;
 };
 /** Kolik bytů svítí: hráčovy a obydlené. */
-export const oken = (c: City) => c.own.length + Math.ceil(Math.min(c.lidi || 0, mista(c)) / NA_BYT);
+export const oken = (c: City) => {
+  let zb = Math.min(c.lidi || 0, mista(c)),
+    n = c.own.length;
+  for (const [, h] of zabydlene(c)) {
+    const v = Math.min(zb, (h.byt || 0) * NA_BYT);
+    n += Math.min(h.okn ?? 1e9, Math.ceil(v / NA_BYT));
+    zb -= v;
+  }
+  return n + Math.ceil(zb / NA_BYT);
+};
+/** Opravené domy v pořadí, v jakém se zabydlují: počítadlo oken i světla ve scéně podle stejného. */
+const zabydlene = (c: City) =>
+  Object.entries(c.houses)
+    .filter(h => opraveny(h[1]))
+    .sort((a, b) => Math.max(a[1].el!, a[1].top!) - Math.max(b[1].el!, b[1].top!) || (a[0] < b[0] ? -1 : 1));
 /** Jak moc svítící dům láká nájezdníky. První okna v tmavém městě bijí do očí nejvíc, padesáté už nic nepřidá. */
 export const lakadlo = (c: City) => Math.min(6, 1.6 * Math.sqrt(oken(c)));
 // ——— kdo kde bydlí ———
@@ -112,14 +134,13 @@ export function obyvane(G: Hra): Set<string> {
   const V = new Set<string>();
   let n = Math.ceil((c.lidi || 0) / NA_BYT);
   if (n)
-    for (const [d] of Object.entries(c.houses)
-      .filter(h => opraveny(h[1]))
-      .sort((a, b) => Math.max(a[1].el!, a[1].top!) - Math.max(b[1].el!, b[1].top!) || (a[0] < b[0] ? -1 : 1))) {
+    for (const [d] of zabydlene(c)) {
       const [b, s] = d.split('/').map(Number),
         B = G.city.blds[b];
       if (!B) continue;
-      const L = jeDum(B) ? [`${b}/${s}/0/1`, `${b}/${s}/0/2`] : volneByty(G, b, s);
-      for (const x of L) if (n-- > 0) V.add(x);
+      const L = jeDum(B) ? bytyDomu(G, b, s) : volneByty(G, b, s);
+      L.slice(0, n).forEach(x => V.add(x));
+      n -= jeDum(B) ? c.houses[d].byt || L.length : L.length;
       if (n <= 0) break;
     }
   return (KDE.s = V);
@@ -359,7 +380,8 @@ export function prijdou(c: City, n: number, N?: string[], odkud = ''): number {
   n = Math.floor(Math.min(n, Math.max(0, mista(c) - m)) + 1e-6);
   if (n <= 0) return 0;
   c.lidi = m + n;
-  const prvni = !c.lidiMax;
+  // děti narozené ještě před opravou nejsou nikdo, kdo by přišel
+  const prvni = !c.stopy?.prisli && (c.lidiMax || 0) < 3;
   c.lidiOd ??= dayN();
   c.lidiMax = Math.max(c.lidiMax || 0, c.lidi);
   (c.stopy ||= {}).prisli = dayN();
@@ -474,7 +496,7 @@ export function opravVchod(G: Hra, b: number, s: number, co: Oprava): boolean {
   if (opraveny(h)) {
     prepocti(G);
     // první nečekají do rána: šli za světlem a stojí před domem
-    if (!c.lidi) prijdou(c, Math.min(3, mista(c)));
+    if (!c.lidi || (!c.stopy?.prisli && c.lidi < 3)) prijdou(c, Math.min(3, mista(c)));
   }
   (c.stopy ||= {})[co] = dayN();
   stat('oprav');

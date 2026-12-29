@@ -309,7 +309,7 @@ for (const skok of [1, 30, 60, 179, 181, 400, 599, 601, 1440, 4085]) {
     d0 = dayN();
   S.uc = [{ id: 'opily', do: S.t + 180 }];
   S.t += 3 * 1440;
-  Object.assign(G, { catchUp: () => '', rozbiteLampy: [], morning: [] });
+  Object.assign(G, { catchUp: () => '', rozbiteLampy: [] });
   try {
     dnyPryc(G, d0);
   } catch {}

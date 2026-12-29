@@ -1,4 +1,5 @@
 // Přejezd: zaplatit cestu, přepnout město i se skladem, dopočítat dny, které mezitím uběhly doma i ve Svazu.
+import { denLidi, denTela } from './osudy';
 import { navrat } from './okoli';
 import { zaplatili } from './jizda-vlaku';
 import { denStavby } from './pristav';
@@ -120,6 +121,9 @@ export function dnyPryc(G: Hra, d0: number, /** čím hráč jede: to v mrazu ne
     denDomova(G, V);
     // krám si bere ze skladu, až se doma najedli
     denKram(V);
+    // známí žijí dál, i když je hráč na cestě
+    denLidi(G, V);
+    denTela();
     denVysilani(G, V);
     denMoci(G, V);
     denNoci(G, V, true);
@@ -210,6 +214,7 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
     nov = prestup(G, c.kam, od);
   if (vrak) G.vzkazy.push(vrak);
   // kdo čekal ve vlaku na jiný cíl, ten vystoupil: tahle cesta je nová
+  if (!jeSpoj(c.auto)) delete S.zs;
   if (c.auto) {
     delete c.auto.dal;
     prijelK(c.auto, c.pres);

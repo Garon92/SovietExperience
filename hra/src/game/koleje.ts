@@ -1,7 +1,7 @@
 // Koleje: síť úseků, co stojí oprava a kdo s ní pomůže, osobní vlaky po hotové trati a kde který vlak právě je.
 // Opravený úsek zůstane opravený navždy: nikdo na něm nepřepadá, vlaky po něm jezdí samy a sveze se po něm i hráč.
 import { volniTu, zdravy } from './parta';
-import { S, dayN, stat, volne, it, cityS, prizen, um, clamp, spend, svoje, horsi, St } from '../core/state';
+import { S, dayN, stat, volne, it, cityS, prizen, um, clamp, spend, svoje, horsi, St, sviti } from '../core/state';
 import { ITEMS } from '../data/items';
 import { mn } from '../core/rod';
 import { hash } from '../core/rng';
@@ -176,7 +176,7 @@ export function pomocnici(a: string, b: string): Pomoc[] {
     p = S.parta.filter(zdravy).length;
   if (p) L.push({ ic: 'people', cs: mn(p, 'parťák', 'parťáci', 'parťáků'), t: 'Kdo z party je na nohou.', mat: 0, lidi: p });
   for (const m of [a, b])
-    if (S.svit?.[m]) L.push({ ic: 'bulb', cs: misto(m)!.cs, t: 'Město svítí. Lidé přijdou sami a pražce přinesou.', mat: 0.2, lidi: 3 });
+    if (sviti(m)) L.push({ ic: 'bulb', cs: misto(m)!.cs, t: 'Město svítí. Lidé přijdou sami a pražce přinesou.', mat: 0.2, lidi: 3 });
   if (prizen('odbory') >= 1) L.push({ ic: 'odbory', cs: 'Odbory', t: 'Pošlou četu i materiál.', mat: 0.33, lidi: 2 });
   return L;
 }
@@ -457,7 +457,7 @@ export function ptejSeNaDepo() {
 // ——— osobní vlaky ———
 /** Vlak, který nepatří nikomu. V nabídce dopravy vypadá jako auto, ale nic se v něm nedá nechat. */
 const SPOJ1: Auto = { id: 'spoj', t: 'spoj', kde: '', st: 100, nak: [], up: [] };
-export const SPOJ = (): Auto => ((SPOJ1.kde = S.city), (SPOJ1.nak = []), SPOJ1);
+export const SPOJ = (): Auto => ((SPOJ1.kde = S.city), (SPOJ1.nak = []), (SPOJ1.zs = S.zs), SPOJ1);
 export const jeSpoj = (a?: Auto | null) => a?.t === 'spoj';
 /** Jízdenka pro hráče a partu. Kde se platí věcmi, vozí zadarmo. */
 export const jizdne = (km: number) => (smena() ? 0 : Math.max(1, Math.round(km * 0.045 * (1 + S.parta.length))));
@@ -480,6 +480,7 @@ interface Spoj {
   /** posun jízdního řádu */ f: number;
 }
 let klicS = '',
+  /** ze kterých tratí se jízdní řád počítal: jiná načtená hra má jiné, i když jich je stejně */ tratiS: string[] | null = null,
   SP: Spoj[] = [];
 /** Po kolika hodinách má na nádraží něco přijet: na dlouhém úseku se otáčí víc vlaků za sebou. */
 const PO = 420;
@@ -487,8 +488,9 @@ const PO = 420;
 function spoje(): Spoj[] {
   const T = trate(),
     k = S.seed + '/' + T.length + '/' + (S.zatar || []).map(z => z.k).join();
-  if (k === klicS) return SP;
+  if (k === klicS && T === tratiS) return SP;
   klicS = k;
+  tratiS = T;
   SP = [];
   for (const u of T) {
     const q = UK[u];

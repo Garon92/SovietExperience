@@ -2,11 +2,12 @@
 import { audio } from '../audio/audio';
 import { Prijem, roztahni, stlac, zabal, type Zasilka } from '../core/prenos';
 import { qr, verzePro, type Qr } from '../core/qr';
-import { S, dayN, loadRaw, naText, staraHra, zTextu, type Save } from '../core/state';
+import { S, dayN, hodCs, loadRaw, naText, staraHra, stejnyStav, zTextu, type Save } from '../core/state';
 import { CITIES } from '../data/cities';
 import { azbuka } from '../data/tuning';
 import { el, ic } from './kit';
 import { T } from './rozhovor';
+import type { Prevzeti } from './menu';
 import type { Ui } from './ui';
 
 const VEREJNA = 'https://garon92.github.io/SovietExperience/';
@@ -215,7 +216,7 @@ const umiCist = async () => {
   }
 };
 /** Nakreslí příjem do `h`. `hned` = přišlo se z odkazu, kamera se zapne sama. */
-export function prijmout(h: HTMLElement, hotovo: (s: Save) => void, hned = false) {
+export function prijmout(h: HTMLElement, hotovo: Prevzeti, hned = false) {
   h.innerHTML = `<div class="ps"><div class="hle"><div class="roh"></div><div class="zap"></div></div><div><div class="pdu"><div class="bud">${'<i></i>'.repeat(OKEN)}</div></div><div class="poc"><span class="kol">Čeká na zásilku</span><b></b></div>
   <div class="dal"><span>Nebo ze souboru</span><div class="rad"><button class="bt sm" data-a="f">${ic('nahrat')}Vybrat soubor</button><button class="bt sm" data-a="t">${ic('papir')}Vložit text</button></div><textarea hidden placeholder="Sem vlož zkopírovanou hru"></textarea><span class="hla"></span></div>
   <input type="file" accept=".json,.txt,application/json,text/plain" hidden></div></div>`;
@@ -348,33 +349,42 @@ export function prijmout(h: HTMLElement, hotovo: (s: Save) => void, hned = false
   };
 }
 /** Zásilka je tu: kdo přišel a co bude s hrou, která tu už je. */
-function dorazila(h: HTMLElement, s: Save, hotovo: (s: Save) => void) {
+function dorazila(h: HTMLElement, s: Save, hotovo: Prevzeti) {
   const tu = loadRaw(),
     stejna = !!tu && tu.seed === s.seed,
-    dal = stejna && tu!.t > s.t + 5;
+    tataz = stejna && stejnyStav(tu!, s),
+    dal = stejna && !tataz && (tu!.t > s.t || (tu!.t === s.t && (tu!.last || 0) > (s.last || 0))),
+    kdy = (q: Save) => `den ${dayN(q.t)}${dayN(q.t) === dayN(s.t) && dayN(tu!.t) === dayN(s.t) ? ', ' + hodCs(q.t) : ''}`;
   audio.sfx('razitko');
   h.innerHTML = `<div class="ps"><div class="dor"><div class="pst">${celo}<div class="kdo">${s.name || 'Bez jména'}</div><div class="kde">den ${dayN(s.t)} · úroveň ${s.lvl}${mesto(s.city) ? '<br>' + mesto(s.city) : ''}</div>${razitko(s)}</div></div>
   <div class="dor">${
     dal
-      ? `<p class="zl">Tady jsi v téhle hře dál, je tu den ${dayN(tu!.t)}. Zásilka tě vrátí zpátky.</p>`
+      ? `<p class="zl">Tady jsi v téhle hře dál, je tu ${kdy(tu!)}. Zásilka tě vrátí zpátky. Co máš teď, najdeš v nastavení pod Vrátit se o den.</p>`
       : stejna
-        ? `<p>Je to pokračování hry, kterou tu máš (den ${dayN(tu!.t)}).</p>`
+        ? tataz
+          ? '<p>Je to přesně ta hra, kterou tu máš.</p>'
+          : `<p>Je to pokračování hry, kterou tu máš (${kdy(tu!)}).</p>`
         : tu
           ? `<p>Hra, kterou tu máš (${tu.name || 'Bez jména'}, den ${dayN(tu.t)}), se odloží. Najdeš ji v odložených hrách.</p>`
           : '<p>Všechno je tu. Můžeš pokračovat přesně tam, kde to skončilo.</p>'
-  }<button class="bt g" data-a="jo">${ic(dal ? 'zpet' : 'boots')}${dal ? `Vrátit se na den ${dayN(s.t)}` : 'Pokračovat tady'}</button></div></div>`;
+  }<button class="bt g" data-a="jo">${ic(dal ? 'zpet' : 'boots')}${dal ? `Vrátit se na ${kdy(s)}` : 'Pokračovat tady'}</button></div></div>`;
   h.onclick = ev => {
     const b = (ev.target as HTMLElement).closest('[data-a]') as HTMLButtonElement | null;
     if (!b) return;
     ev.stopPropagation();
+    if (b.disabled) return;
     b.disabled = true;
-    h.onclick = null;
-    hotovo(s);
+    // když zdejší hru není kam schovat, zůstane všechno, jak bylo
+    void Promise.resolve(hotovo(s)).then(ok => {
+      if (ok === false) b.disabled = false;
+    });
   };
 }
 
 /** Okno ve hře: poslat odsud, nebo přijmout sem. */
-export function prenosOkno(ui: Ui, hotovo: (s: Save) => void, zal: 'ven' | 'sem' = 'ven') {
+export function prenosOkno(ui: Ui, hotovo: Prevzeti, zal: 'ven' | 'sem' = 'ven') {
+  // porovnává se s tím, co hráč opravdu má, ne s posledním uložením
+  if (ui.G?.me) ui.G.save();
   const e = ui.win(
       'soubor',
       `<div class="pre"><div class="hl"><h2>PŘENÉST HRU</h2><button class="tb" data-z="ven" ${T('Poslat odsud', 'Tahle hra tu zůstane a na druhém zařízení bude taky.')}>${ic('mobil')}Poslat odsud</button><button class="tb" data-z="sem" ${T('Přijmout sem', 'Hra z telefonu, z počítače nebo ze souboru.')}>${ic('nahrat')}Přijmout sem</button></div><div class="tel"></div></div>`,
@@ -399,7 +409,7 @@ export function prenosOkno(ui: Ui, hotovo: (s: Save) => void, zal: 'ven' | 'sem'
   kresli();
 }
 /** Příjem na titulu, kde ještě žádná hra neběží. */
-export const prijemTitul = (e: HTMLElement, hotovo: (s: Save) => void) => {
+export const prijemTitul = (e: HTMLElement, hotovo: Prevzeti) => {
   e.innerHTML = `<div class="pre"><div class="hl"><h2>PŘINÉST HRU ODJINUD</h2></div><div class="tel"></div></div>`;
   const hned = zOdkazu();
   if (hned) zahodOdkaz();

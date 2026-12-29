@@ -174,6 +174,155 @@ for (const lezi of [6, 30]) {
   over(bylo === je, `pás s ${lezi} kusy: bylo ${bylo}, je ${je}`);
   over(doma === vedle, `pás s ${lezi} kusy: ve skladu ${doma}, na místě ${vedle}`);
 }
+// ═════════ co dojíždí, vybije se nebo se opraví, to se stane jednou: totéž, jako kdyby u toho hráč stál, a pak už nic dalšího ═════════
+{
+  const volno = (Y: Yard, L: [string, number, number, any?][]) => {
+      for (let x = 1; x < E.w - 8; x++)
+        for (let z = 1; z < E.h - 8; z++) {
+          const obs = new Set<number>(),
+            jde = L.every(
+              ([k, dx, dz]) =>
+                !Y.why(k as any, x + dx, z + dz) &&
+                Y.cells({ k, x: x + dx, z: z + dz, r: 0 } as any).every(([a, b]) => !obs.has(b * 1000 + a) && obs.add(b * 1000 + a))
+            );
+          if (jde) return L.map(([k, dx, dz, o]) => Y.put(k as any, x + dx, z + dz, 0, o) as any);
+        }
+      throw Error('není místo');
+    },
+    /** všechno, na čem záleží: sklad, pásy, trubky, vstupy, hotové kusy, energie, zdraví */ stav = (D: Dv) => {
+      const Y = D.Y,
+        o = vsude(D);
+      for (const k in o) if (!o[k]) delete o[k];
+      for (const t of Y.trub) if (t.q) o[t.co] = (o[t.co] || 0) + t.q;
+      // i to, s čím vozíky zůstaly stát bez proudu
+      Y.naloz();
+      for (const [i, n] of D.c.yard.nv || []) o[i] = (o[i] || 0) + n;
+      const e = D.c.yard.m.reduce((a: number, m: any) => a + (m.e || 0), 0);
+      return JSON.stringify([Object.entries(o).sort(), Math.round(e / 60), D.c.yard.m.map((m: any) => [m.k, m.hp])]);
+    },
+    porovnej = (t: string, priprav: () => Dv, v = 0) => {
+      const L = ['na místě', 'na cestě', 'v jiném městě'].map((jm, pryc) => {
+        const D = priprav();
+        if (pryc > 1) (zapisTok(D.G), D.Y.naloz(), (D.G.yard = null), (S.city = 'inta'), (D.c.sklad = S.store), (S.store = []));
+        for (let d = 0; d < 3; d++) {
+          if (pryc === 1 && !d) zapisTok(D.G);
+          S.t += 1440;
+          if (pryc) denDvoru(D.G, [], pryc === 1);
+          else ((D.Y.env = { ...D.Y.env, vitr: v }), D.Y.run(60 * MIN_DEN));
+        }
+        if (pryc > 1) ((S.store = D.c.sklad), (D.Y = new Yard(D.c, E)));
+        return [stav(D), D, jm] as const;
+      });
+      for (const [q, , jm] of L.slice(1)) over(L[0][0] === q, `${t}: na místě ${L[0][0]}, ${jm} ${q}`);
+      return L[2][1];
+    };
+  for (const voda of [1, 2, 5, 12])
+    porovnej(`v trubce ${voda} vody do skleníku`, () => {
+      const D = dvur(),
+        { Y } = D,
+        [a, k, b] = volno(Y, [['vydej', 0, 0, { f: 'voda' }], ['sklenik', 2, 0], ['sklad', 4, 0]]); // prettier-ignore
+      Y.take(k.x, k.z);
+      Y.trubka(a.x + 1, a.z);
+      Y.index();
+      S.store.push(kusy('voda', voda));
+      Y.run(8);
+      Y.take(a.x, a.z);
+      Y.put('sklenik', k.x, k.z, 0);
+      Y.index();
+      over(Y.trub.reduce((s, t) => s + t.q, 0) === voda && !has(S.store, 'voda') && b, `trubka se nenaplnila: ${voda}`);
+      return D;
+    });
+  for (const kolik of [1, 2, 3, 5]) {
+    porovnej(`${kolik} ocelí na pásu`, () => {
+      const D = dvur(),
+        { Y } = D,
+        [s] = volno(Y, [['sklad', 0, 0], ['sklad', 0, 4]]); // prettier-ignore
+      for (let q = 1; q <= 6; q++) Y.lay(s.x - q < 1 ? s.x + 1 + q : s.x - q, s.z, s.x - q < 1 ? 3 : 1);
+      Y.index();
+      let zb = kolik;
+      for (const b of D.c.yard.b) if (zb-- > 0) b.its.push(['ocel', 0.3, b.d]);
+      return D;
+    });
+    porovnej(`${kolik} ocelí na překladišti`, () => {
+      const D = dvur();
+      volno(D.Y, [['prekladiste', 0, 0]]);
+      D.Y.index();
+      D.Y.privez('ocel', kolik);
+      return D;
+    });
+  }
+  for (const davek of [1, 2])
+    porovnej(`hotová prkna v katru, ${davek}× dávka`, () => {
+      const D = dvur(),
+        { Y } = D,
+        [k] = volno(Y, [['katr', 0, 0], ['sklad', 4, 0]]); // prettier-ignore
+      Y.index();
+      S.store = [kusy('drevo', davek * 2)];
+      Y.naplnit(k);
+      Y.run(180);
+      Y.lay(k.x + 2, k.z, 1);
+      Y.lay(k.x + 3, k.z, 1);
+      Y.index();
+      return D;
+    });
+  for (const e of [0, 900, 5400])
+    porovnej(`akumulátor ${e}, vozovna a katr`, () => {
+      const D = dvur(),
+        { Y } = D,
+        [m] = volno(Y, [['akumulator', 0, 4], ['vozovna', 0, 0], ['katr', 5, 0], ['sklad', 5, 4]]); // prettier-ignore
+      m.e = e;
+      Y.index();
+      S.store = [kusy('drevo', 60)];
+      return D;
+    });
+  for (const dilu of [0, 1, 2, 6]) {
+    // vítr se za ty dny mění, proto proud z akumulátoru
+    const D = porovnej(`údržba a rozbité stroje, ${dilu} součástek`, () => {
+      const D = dvur(),
+        { Y } = D,
+        [, k, a] = volno(Y, [['opravna', 0, 0], ['katr', 3, 0], ['akumulator', 0, 3], ['sklad', 6, 0]]); // prettier-ignore
+      k.hp = 0;
+      a.e = 5400;
+      Y.index();
+      S.store = dilu ? [kusy('soucastky', dilu * kus('soucastky'))] : [];
+      return D;
+    });
+    over(D.c.yard.m.find((m: any) => m.k === 'katr').hp > 0 === dilu > 0, `údržba s ${dilu} díly: katr ${JSON.stringify(D.c.yard.m)}`);
+  }
+  // sonda: start se počítá jednou, ať ho hráč vidí, nebo ne
+  for (const pryc of [false, true]) {
+    const D = dvur(),
+      [m] = volno(D.Y, [['rampa', 0, 0]]),
+      N: string[] = [];
+    let videl = 0;
+    D.Y.hlas = (_: any, co: string) => void (co === 'start' && videl++);
+    D.G.xp = () => 0;
+    D.Y.index();
+    S.store = D.Y.rec(m)!.in.map(([i, q]) => kusy(i, q * kus(i)));
+    D.Y.naplnit(m);
+    D.Y.run(5);
+    if (pryc) (zapisTok(D.G), D.Y.naloz(), (D.G.yard = null), (S.city = 'inta'), (D.c.sklad = S.store), (S.store = []));
+    S.stats.sond = 0;
+    for (let d = 0; d < 3; d++) ((S.t += 1440), pryc ? denDvoru(D.G, N, false) : D.Y.run(60 * MIN_DEN));
+    over(
+      pryc ? S.stats.sond === 1 && N.filter(l => /^Sonda/.test(l)).length === 1 : videl === 1,
+      `sonda ${pryc ? 'pryč' : 'doma'}: ${S.stats.sond}/${videl} ${N}`
+    );
+  }
+  // prázdná trubka nikoho nezásobí: vodu dovezou vozíky
+  for (const trubka of [false, true]) {
+    const D = dvur(),
+      { Y } = D,
+      [v, k] = volno(Y, [['vozovna', 0, 0], ['sklenik', 5, 0], ['akumulator', 0, 4], ['sklad', 8, 3]]); // prettier-ignore
+    D.c.yard.m.find((m: any) => m.k === 'akumulator').e = 5400;
+    if (trubka) Y.trubka(k.x - 1, k.z);
+    Y.index();
+    if (trubka) Y.trub[0].co = 'voda';
+    S.store = [kusy('voda', 10)];
+    Y.run(400);
+    over(v && !has(S.store, 'voda'), `vozíky a ${trubka ? 'prázdná trubka' : 'nic'}: ve skladu zbylo ${has(S.store, 'voda')} vody`);
+  }
+}
 // ═════════ zásobovaná linka jede dál stejně rychle jako s hráčem ═════════
 let linek = 0;
 for (const [k, r] of Object.entries(STAVBY).flatMap(([k, B]) =>

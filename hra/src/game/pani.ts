@@ -146,7 +146,8 @@ export function konecNoci(c: City, k: string, t: Tah, jak: Konec) {
   if (!jeMaly(c) || y.wave) if (TAHY[t].jak !== 'nic') y.wave++;
   (y.byli ||= {})[t] = (y.byli![t] || 0) + 1;
   y.byl = t;
-  c.vynuc = undefined;
+  // co je domluvené až na jindy, to dnešek neruší
+  if ((c.vynuc || 0) <= n + 1) c.vynuc = undefined;
   c.raid++;
   // ráno to ví celá čtvrť: kde se ubránili, tam se lidé nebojí přijít
   const x = cisla(c);

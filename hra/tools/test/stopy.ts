@@ -376,7 +376,7 @@ for (const v of VSECHNY.filter((v: any) => v.trasa) as any[]) {
   G.city = postav(G.c);
   G.yard = new Yard(G.c, G.city);
   const [x, z] = G.city.start || G.city.entries[0].out;
-  Object.assign(G, { floor: null, scena: null, cam: null, rd: null, goalAct: null, view: { mask: [] }, cekaDni: 0, morning: [] });
+  Object.assign(G, { floor: null, scena: null, cam: null, rd: null, goalAct: null, view: { mask: [] }, cekaDni: 0 });
   Object.assign(G.me, { x, z, px: x + 0.5, pz: z + 0.5, dist: () => 99 });
   Object.assign(G.ui, { cur: '', ulc: { on: false }, tma: bez, root: prvek() });
   G.npc = (n: any, p: any, L: any[]) => (

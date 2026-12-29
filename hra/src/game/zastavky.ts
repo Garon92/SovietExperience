@@ -317,7 +317,9 @@ export function jeCoSlavit(): boolean {
 export function pokrok(): { cs: string; t: string; expres?: boolean } | null {
   const c = velka();
   if (!c) return null;
-  if (!S.expres && c.p >= 0.9999) {
+  const i = S.vcM || 0;
+  // napřed každá hranice, ke které trať mezitím došla: i když se dostavělo všechno naráz, žádná se nepřeskočí
+  if (!S.expres && c.p >= 0.9999 && i >= STUPNE.length) {
     S.expres = dayN();
     S.vcM = 4;
     S.rub += 6000;
@@ -325,8 +327,7 @@ export function pokrok(): { cs: string; t: string; expres?: boolean } | null {
     zapis('train', `Velká cesta: ${misto(c.od)!.cs} – ${misto(VYCHOD)!.cs}, ${c.km} km`);
     return { cs: 'Velká cesta', t: `${misto(c.od)!.cs} – ${misto(VYCHOD)!.cs}`, expres: true };
   }
-  const i = S.vcM || 0;
-  if (i < STUPNE.length && c.p >= STUPNE[i][0]) {
+  if (!S.expres && i < STUPNE.length && c.p >= STUPNE[i][0]) {
     S.vcM = i + 1;
     S.rub += STUPNE[i][1];
     zapis('train', `${STUPNE[i][2]} svítí: ${c.hot} z ${c.km} km Velké cesty`);

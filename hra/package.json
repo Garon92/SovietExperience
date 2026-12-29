@@ -1,6 +1,6 @@
 {
   "name": "sovietexperience",
-  "version": "2.25.3",
+  "version": "2.25.4",
   "description": "Temné RPG o přežití, továrně a obchodu na mapě Sovětského svazu. Hraje se v prohlížeči.",
   "license": "MIT",
   "homepage": "https://garon92.github.io/SovietExperience/",
@@ -119,6 +119,7 @@
     "test:dojezd": "node tools/test/spust.mjs dojezd",
     "test:zitrek": "node tools/test/spust.mjs zitrek",
     "test:vymeny": "node tools/test/spust.mjs vymeny",
+    "test:naraz": "node tools/test/spust.mjs naraz",
     "roboti": "node tools/build.mjs --robot && node tools/test/roboti.mjs",
     "opice": "node tools/build.mjs --robot && node tools/test/opice.mjs",
     "zive": "node tools/build.mjs --robot && node tools/test/zive.mjs",
@@ -127,6 +128,8 @@
     "okna": "node tools/build.mjs --robot && node tools/test/okna.mjs",
     "prevzeti": "node tools/build.mjs --robot && node tools/test/prevzeti.mjs",
     "uloziste": "node tools/build.mjs --robot && node tools/test/uloziste.mjs",
+    "prepnuti": "node tools/build.mjs --robot && node tools/test/prepnuti.mjs",
+    "skryse": "node tools/build.mjs --robot && node tools/test/skryse.mjs",
     "situace": "node tools/build.mjs --robot && node tools/test/situace.mjs",
     "nalezy": "node tools/build.mjs --robot && node tools/test/nalezy.mjs && node tools/test/pohnalez.mjs && node tools/test/pohfotky.mjs",
     "zvuk": "node tools/test/zvuk.mjs"

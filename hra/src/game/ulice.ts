@@ -4,7 +4,7 @@ import { panD } from './pani';
 import { nikdoNestoji } from './lide';
 import { DRUH } from '../data/nepratele';
 import type { Game } from './game';
-import type { P2 } from '../world/level';
+import type { Level, P2 } from '../world/level';
 import { S, City, dayN, neb, navic, hour, storm } from '../core/state';
 import { rng, hash, clamp } from '../core/rng';
 import type { Stav } from '../world/pridane';
@@ -306,14 +306,16 @@ export function rozestav(G: Game, mimo?: (x: number, z: number) => boolean) {
   const c = G.c,
     E = G.city,
     { d, noc, k: sm } = smena(G),
-    r = rng(hash(c.seed + '/ulice/' + sm)),
+    /** každé místo a každý člověk má svou kostku: kdo zmizí, ten ostatním nic nepřehodí */ kostka = (k: string | number) =>
+      rng(hash(c.seed + '/ulice/' + sm + '/' + k)),
     vanice = storm() > 0.45,
     L = E.lvl,
     ulice = G.street,
     trh = E.spots.find(s => s.t === 'trh'),
     volne = (x: number, z: number) => L.free(x, z) && !ulice.some(u => u.x === x && u.z === z) && !(G.me && G.me.x === x && G.me.z === z);
   const stoji = (k: string) => ulice.some(u => u.id === k);
-  const put = (s: { x: number; z: number }, q: number): P2 => {
+  const put = (s: { x: number; z: number }, q: number, k: string): P2 => {
+    const r = kostka('kde' + k);
     for (let t = 0; t < 40; t++) {
       const x = s.x + r.int(-q, q),
         z = s.z + r.int(-q, q);
@@ -328,7 +330,7 @@ export function rozestav(G: Game, mimo?: (x: number, z: number) => boolean) {
     // na tržišti stojí pořád stejný člověk
     const n = makeNpc('trh', hash('trh' + c.seed), true);
     n.line = noc ? 'Zavřeno není nikdy. Co potřebuješ?' : 'Co bude dneska?';
-    G.npc(n, volne(trh.x, trh.z) ? [trh.x, trh.z] : put(trh, 2), ulice, 0);
+    G.npc(n, volne(trh.x, trh.z) ? [trh.x, trh.z] : put(trh, 2, 'trh'), ulice, 0);
   }
   // rozsvícené město žije: víc lidí, míň vlků. Vystrašené se schovává a ulice patří jiným
   const st = stavM(c.id),
@@ -345,15 +347,15 @@ export function rozestav(G: Game, mimo?: (x: number, z: number) => boolean) {
     const L = panD(zt.kr).s;
     for (let j = 0; j < 4; j++) {
       const k = `zt${zt.od}:${j}`;
-      if (!c.dead[k] && !stoji(k)) G.foe(L[j % L.length], k, put({ x: E.zatar[0] + 3, z: Math.round(E.zatar[1]) - 3 }, 3), ulice, 0, 'bloudi', 4);
+      if (!c.dead[k] && !stoji(k)) G.foe(L[j % L.length], k, put({ x: E.zatar[0] + 3, z: Math.round(E.zatar[1]) - 3 }, 3, k), ulice, 0, 'bloudi', 4);
     }
   }
   const he = maDomov(c) ? E.entries.find(e => e.b === c.base.b && e.sec === c.base.sec)?.out : null,
     start = E.start;
   E.spots.forEach((s, i) => {
-    if (s === trh || (s as any).cs || mimo?.(s.x, s.z)) return;
-    const id = 's' + sm + ':' + i;
-    if (c.met[id] || c.dead[id]) return;
+    if (s === trh || (s as any).cs) return;
+    const id = 's' + sm + ':' + i,
+      r = kostka(i);
     // dokud hráč s nikým nemluvil, u sudu před domem vždycky někdo stojí
     const ceka = i === 0 && prvni(c) && !S.stats.mluvil,
       poprve = prvni(c) && d === 1,
@@ -381,6 +383,8 @@ export function rozestav(G: Game, mimo?: (x: number, z: number) => boolean) {
       if (['pes', 'vlk', 'krysa', 'medved', 'ozarpes'].includes(q[0]) && ++zver > (noc ? 2 : 1) + (c.vel === 3 ? 1 : 0)) return;
       if (++zle > Math.min(3 + Math.floor(neb(c)), 3 + Math.floor(d / 2)) + (c.vel === 3 ? 2 : 0)) return;
     }
+    // vylosováno je vždycky stejně, ať už tam někdo chybí, nebo se tam hráč zrovna dívá
+    if (c.met[id] || c.dead[id] || mimo?.(s.x, s.z)) return;
     const n0 = r.int(q[3], q[4]),
       n =
         n0 +
@@ -394,28 +398,45 @@ export function rozestav(G: Game, mimo?: (x: number, z: number) => boolean) {
     if (q[0] === 'clovek' || q[0] === 'obchodnik') {
       for (let j = 0; j < n; j++) {
         const k = j ? id + 'n' + j : id;
-        if (!c.met[k] && !c.dead[k] && !stoji(k)) G.npc(makeNpc(k, hash(k + c.seed), q[0] === 'obchodnik'), put(s, j ? 2 : 1), ulice, 0);
+        if (!c.met[k] && !c.dead[k] && !stoji(k)) G.npc(makeNpc(k, hash(k + c.seed), q[0] === 'obchodnik'), put(s, j ? 2 : 1, k), ulice, 0);
       }
       return;
     }
     for (let j = 0; j < n; j++) {
       const k = id + ':' + j;
-      if (!c.dead[k] && !stoji(k)) G.foe(ZLE.includes(q[0]) ? G.koho(q[0] as any, k) : q[0], k, put(s, 3), ulice, 0, 'bloudi', n);
+      if (!c.dead[k] && !stoji(k)) G.foe(ZLE.includes(q[0]) ? G.koho(q[0] as any, k) : q[0], k, put(s, 3, k), ulice, 0, 'bloudi', n);
     }
   });
-  if (he && svolaniObchodnici(c, noc) && !mimo?.(he[0], he[1])) {
+  if (he && svolaniObchodnici(c, noc)) {
     // silná vysílačka: obchodníci čekají kousek od dveří, ale nestojí v nich
-    const M: P2[] = [];
+    const r = kostka('kupci'),
+      M: P2[] = [];
     for (let a = -5; a <= 5; a++)
       for (let b = -5; b <= 5; b++) if (Math.hypot(a, b) > 2.2 && volne(he[0] + a, he[1] + b)) M.push([he[0] + a, he[1] + b]);
     r.shuf(M)
       .slice(0, kupciDoma(c.id) || r.ch(0.4) ? 2 : 1)
       .forEach((p, j) => {
         const k = `s${sm}:v${j}`;
-        if (!c.met[k] && !c.dead[k] && !stoji(k)) G.npc(makeNpc(k, hash(k + c.seed), true), p, ulice, 0);
+        if (c.met[k] || c.dead[k] || stoji(k)) return;
+        // kdo na ně čeká přede dveřmi, uvidí je přicházet
+        const od = mimo?.(p[0], p[1]) && zdalky(L, p, mimo, volne);
+        const u = G.npc(makeNpc(k, hash(k + c.seed), true), od ? od[0] : p, ulice, 0);
+        if (od) u.goto(od.slice(1));
       });
   }
   if (st) chodci(G, st, mimo);
+}
+/** Cesta k `p` odněkud, kam hráč nevidí. Když z žádné strany nevede, null: objeví se rovnou na místě. */
+function zdalky(L: Level, p: P2, mimo: (x: number, z: number) => boolean, volne: (x: number, z: number) => boolean): P2[] | null {
+  for (let d = 30; d <= 44; d += 7)
+    for (let a = 0; a < 12; a++) {
+      const x = Math.round(p[0] + Math.cos(a * 0.5236) * d),
+        z = Math.round(p[1] + Math.sin(a * 0.5236) * d);
+      if (!L.in(x, z) || mimo(x, z) || !volne(x, z)) continue;
+      const c = L.path([x, z], p, { max: 6000 });
+      if (c?.length && c.length < d * 2.2) return [[x, z], ...c];
+    }
+  return null;
 }
 /** Vysílačka třetího stupně nebo pozvánka do éteru přivede obchodníky až před dům. Za tmy a ve vánici nikdo nejde. */
 export const svolaniObchodnici = (c: City, noc = false) => ((c.stations.vysilacka || 0) > 2 || kupciDoma(c.id)) && !noc && storm() <= 0.45;
@@ -440,7 +461,9 @@ function chodci(G: Game, st: Stav, mimo?: (x: number, z: number) => boolean) {
       if (ry != null) u.ry = u.tr = ry;
     },
     n = Math.round((1.5 + st.lide / 22) * clamp((110 - st.strach) / 70, 0.3, 1.3) * (noc ? 0.55 : 1) * (storm() > 0.45 ? 0.3 : 1));
-  for (let k = 0; k < Math.min(7, n); k++)
+  for (let k = 0; k < Math.min(7, n); k++) {
+    // každý má svou kostku: kdo odešel, ten ostatní nepřemístí
+    const r = rng(hash(c.seed + '/chodci/' + d + '/' + k));
     for (let t = 0; t < 30; t++) {
       const a = x + r.int(-13, 13),
         b = z + r.int(-13, 13);
@@ -448,6 +471,7 @@ function chodci(G: Game, st: Stav, mimo?: (x: number, z: number) => boolean) {
       dej(`z${d}:${k}`, [a, b], true);
       break;
     }
+  }
   if (st.jidlo < 40 && !noc) {
     // fronta: stojí za sebou a nikdo přesně neví na co
     for (let t = 0; t < 60; t++) {

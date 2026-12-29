@@ -84,6 +84,8 @@ const SVET: Record<keyof Save, 0 | 1> = {
   dif: 1,
   t: 1,
   last: 1,
+  zal: 1,
+  ceka: 1,
   jasno: 1,
   sonda: 1,
   van: 1,
@@ -150,6 +152,7 @@ const SVET: Record<keyof Save, 0 | 1> = {
   vagNaz: 1,
   expres: 1,
   vcM: 1,
+  zs: 0,
   // ——— sbírky ———
   album: 1,
   poh: 1,

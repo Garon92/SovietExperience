@@ -41,6 +41,8 @@ export interface Kram {
   pov: number;
   /** posledních čtrnáct dní: [tržba, prodáno lidem, odešlo s prázdnou] */ D: [number, number, number][];
   dn: [number, number, number, number];
+  /** kolik z tržby dnes a včera byly splátky dluhů: ty noviny hlásí zvlášť */ sp?: number;
+  spv?: number;
   den: number;
   /** co lidé dnes chtěli a nebylo */ ch: Record<string, number>;
   /** kolik se čeho prodalo celkem */ pr: Record<string, number>;
@@ -513,6 +515,8 @@ function uzaverka(k: Kram, den: number) {
   k.D.push([Math.round(k.dn[0]), k.dn[1], k.dn[2]]);
   if (k.D.length > 14) k.D.shift();
   k.dn = [0, 0, 0, 0];
+  k.spv = k.sp;
+  delete k.sp;
   k.den = den;
   k.ch = {};
   // pověst sama od sebe pomalu bledne
@@ -527,12 +531,16 @@ export function denKram(N: string[]) {
   // přesně o půlnoci krám ještě nezačal nový den: včerejšek se uzavře teď, ať je v ranním hlášení ten správný
   if (k.den < dayN()) uzaverka(k, dayN());
   const v = k.D.at(-1);
-  if (v && (v[1] || v[2])) N.push(`Krám: ${v[1]} ${v[1] === 1 ? 'zákazník' : v[1] > 1 && v[1] < 5 ? 'zákazníci' : 'zákazníků'}, +${v[0]} ₽`);
+  if (v && (v[1] || v[2]))
+    N.push(
+      `Krám: ${v[1]} ${v[1] === 1 ? 'zákazník' : v[1] > 1 && v[1] < 5 ? 'zákazníci' : 'zákazníků'}, +${Math.max(0, v[0] - Math.round(k.spv || 0))} ₽`
+    );
   for (const d of [...k.dl])
     if (d.den <= dayN()) {
       k.dl.splice(k.dl.indexOf(d), 1);
       if (d.ok) {
         trzba(k, d.c);
+        k.sp = (k.sp || 0) + d.c;
         N.push(`${d.kdo}: dluh v krámě zaplacen, +${Math.round(d.c)} ₽`);
       } else N.push(`${d.kdo}: dluh v krámě už nikdo nezaplatí`);
     }

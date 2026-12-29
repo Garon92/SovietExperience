@@ -4,7 +4,7 @@ import type { Game } from './game';
 import type { Unit } from './units';
 import type { Estate, Trat } from '../world/estate';
 import type { P2 } from '../world/level';
-import { S, stat, clamp } from '../core/state';
+import { S, stat, clamp, sviti } from '../core/state';
 import { hash, R } from '../core/rng';
 import { misto, kMestu } from '../data/mista';
 import { audio } from '../audio/audio';
@@ -194,7 +194,7 @@ function vedle(n: Stanice, u: { px: number; pz: number }): P2 | null {
 function vystup(G: Game, n: Stanice) {
   const s = n.s!,
     L = n.E.lvl,
-    kolik = 2 + Math.floor(R() * 2) + (S.svit?.[kMestu(S.city)] ? 1 : 0),
+    kolik = 2 + Math.floor(R() * 2) + (sviti(kMestu(S.city)) ? 1 : 0),
     V = R.shuf(n.E.entries.filter(e => Math.hypot(e.out[0] - G.me.px, e.out[1] - G.me.pz) < 120));
   for (let i = 0; i < kolik && V.length; i++) {
     const a = s.a - s.smer * (18 + i * 6.7),

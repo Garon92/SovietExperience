@@ -250,6 +250,22 @@ export function zije(G: Game, u: Unit, dite: boolean, jini: Unit[], dt: number) 
 // ——— tvoji lidé na dvoře ———
 /** U čeho se která práce dělá. */
 const KDE: Record<string, string[]> = { hlida: ['brana', 'vez', 'strazni_vez', 'kulomet'], pestuje: ['sklenik', 'pole', 'zahon'] };
+/** Smí být z domova venku? Ne ten, kdo leží, je pryč, jde s hráčem, pracuje jinde nebo už tu nebydlí. */
+const muzeVen = (c: City, q: Crew) => c.crew.includes(q) && zdravy(q) && !S.parta.includes(q) && q.job !== 'hleda' && q.job !== 'prodava';
+/** S lidmi se něco změnilo: kdo odešel, zmizí i z dvora, a kdo se převlékl, je tak vidět. */
+export function srovnejDvur(G: Game) {
+  for (const u of [...G.street]) {
+    if (!u.crew || u.docasny || G.druzi.includes(u)) continue;
+    if (muzeVen(G.c, u.crew)) {
+      u.a.setLook(podobaParty(u.crew));
+      continue;
+    }
+    G.units = G.units.filter(x => x !== u);
+    G.street = G.floor ? G.street.filter(x => x !== u) : G.units;
+    u.dispose();
+  }
+  G.schovani = G.schovani.filter(o => !o.u.crew || o.u.docasny || muzeVen(G.c, o.u.crew) || (o.u.dispose(), false));
+}
 /** Ve dne jsou tvoji lidé venku a pracují: kdo opravuje, ten je u stroje, kdo vaří, nosí vodu. Večer jdou domů. */
 export function partaNaDvore(G: Game, L: Unit[]) {
   const c = G.c,
@@ -258,11 +274,7 @@ export function partaNaDvore(G: Game, L: Unit[]) {
   if ((G as any).rd || !c.base || !Y || h < 7 || h > 18.5 || storm() > 0.55) return;
   const r = rng(hash(c.seed + '/dvorem/' + dayN() + (h > 13 ? 'o' : 'd'))),
     en = G.city.entries.find(e => e.b === c.base.b && e.sec === c.base.sec),
-    lidi = c.crew
-      .filter(
-        (q: Crew) => zdravy(q) && !S.parta.includes(q) && !L.some(u => u.crew === q || u.id === q.id) && q.job !== 'hleda' && q.job !== 'prodava'
-      )
-      .slice(0, 6),
+    lidi = c.crew.filter(q => muzeVen(c, q) && !L.some(u => u.crew === q || u.id === q.id)).slice(0, 6),
     stroje = Y.y.m.filter(m => !Y.isBelt(m));
   if (!en) return;
   for (const q of lidi) {

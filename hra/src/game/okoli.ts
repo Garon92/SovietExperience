@@ -400,12 +400,19 @@ function navratTick(G: Game, dt: number) {
   nav.s.z = nav.z + (G.me.pz - nav.z) * u;
   nav.s.y = nav.y + (0.9 - nav.y) * u;
 }
-let hlasT = 6;
+let hlasT = 6,
+  /** za jak dlouho se zase podívat, jestli se má dvůr naplnit */ dvurT = 0;
 /** Chůze lidí na dvoře a zvuky domu. Volá se každý snímek. */
 export function okoliTick(G: Game, dt: number) {
   navratTick(G, dt);
   svitUlice(G as any, dt);
   if (FIG.length && (G.floor || G.rd || G.mode === 'boj')) rozpustOkoli();
+  // po rvačce se lidé na dvůr vrátí, až se hráč nedívá
+  if (!FIG.length && !G.floor && G.mode === 'volno' && (dvurT -= dt) < 0) {
+    dvurT = 4;
+    const en = vchodDomu(G.c, G.city);
+    if (en && Math.hypot(en.out[0] - G.me.x, en.out[1] - G.me.z) > 60) zivyDvur(G);
+  }
   const jini = FIG.length ? [...FIG.map(f => f.u), ...G.units] : [];
   for (const f of [...FIG]) {
     const u = f.u;

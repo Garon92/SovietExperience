@@ -255,7 +255,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
       stoji = uNastupiste()?.z === z ? uNastupiste()! : null,
       d = D.dopad(c),
       ne = c.ne || (d.hp >= S.hp ? 'Tohle bys nepřežil' + (S.zena ? 'a' : '') : '');
-    return `<div class="jzd"><b>${misto(z)!.cs}</b><span>${stoji ? `Vlak stojí u nástupiště, odjíždí v ${cas(Math.max(S.t, stoji.odj))}.` : 'Počkáš na vlak a pojedeš.'} Tam budeš za ${trva(c.den * 24)}.</span><span>${c.jizdne ? `Jízdenka ${castka(c.jizdne)} pro celou partu.` : 'Vezou zadarmo.'} S sebou máš jen to, co uneseš, vlastní vlak zůstane tady.</span>${ne ? `<span class="z">${ne}.</span>` : ''}<button class="bt" data-jet-spoj="${z}" ${ne ? 'disabled' : ''}>${ic('train')}Jet osobním vlakem</button></div>`; // prettier-ignore
+    return `<div class="jzd"><b>${misto(z)!.cs}</b><span>${stoji ? `Vlak stojí u nástupiště, odjíždí v ${cas(Math.max(S.t, stoji.odj))}.` : 'Počkáš na vlak a pojedeš.'} Tam budeš za ${trva(c.den * 24)}.</span><span>${c.jizdne ? `Jízdenka ${castka(c.jizdne)} pro celou partu.` : c.jizdne === 0 ? 'Vezou zadarmo.' : ''} S sebou máš jen to, co uneseš, vlastní vlak zůstane tady.</span>${ne ? `<span class="z">${ne}.</span>` : ''}<button class="bt" data-jet-spoj="${z}" ${ne ? 'disabled' : ''}>${ic('train')}Jet osobním vlakem</button></div>`; // prettier-ignore
   };
   const odjezdy = (): string => {
     const st = uNastupiste(),

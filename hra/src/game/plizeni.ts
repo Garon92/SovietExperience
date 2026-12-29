@@ -104,9 +104,11 @@ export function hodKamen(G: Game, x: number, z: number): P2 | null {
   const zvuk = 9 * (G.floor ? 1 : 1 - 0.45 * storm()),
     T = 0.2 + d * 0.035;
   G.kamen = { a: [me.px, me.y + 1.1, me.pz], b: [x, me.y + 0.06, z], t: 0, T, r: zvuk };
-  setTimeout(() => {
+  const dopad = () => {
     // kdo mezitím odešel jinam, toho se dopad netýká, a tam, kam přišel, žádný kamínek nespadl
     if (G.lvl !== kde) return void (G.kamen = null);
+    // v okně se nic nehýbe: ťukne, až ho hráč zavře
+    if (G.mode === 'okno') return void setTimeout(dopad, 80);
     if (G.mode !== 'volno') return;
     audio.sfx('clank', { vol: 0.3, pan: clamp((x - z + me.pz - me.px) / 18, -0.85, 0.85) });
     let n = 0;
@@ -118,13 +120,15 @@ export function hodKamen(G: Game, x: number, z: number): P2 | null {
       n++;
     }
     if (n) cvic('tic', 14, 'kamen');
-  }, T * 1000);
+  };
+  setTimeout(dopad, T * 1000);
   return [x, z];
 }
 /** Každý snímek: kdo přikrčeného hráče vidí, tomu to postupně dochází; komu zmizí z očí, ten na něj zapomene. */
 export function plizFrame(G: Game, dt: number) {
   const me = G.me;
-  if (!me) return;
+  // v okně a při práci stojí všechno: nikomu nic nedochází, ale taky nikdo nezapomíná
+  if (!me || G.mode === 'okno' || (G.mode === 'volno' && G.lock)) return;
   // doma se není před kým krčit
   if (G.plizi && G.isHome()) G.plizi = false;
   me.pliz = G.plizi && !me.run && G.mode === 'volno';

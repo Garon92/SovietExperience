@@ -1570,20 +1570,13 @@ export class Yard {
     n: number
   ) => void;
   /**
-   * Zapamatuje si, co je zrovna ve strojích a na pásech. Vrácená funkce pak řekne, co z toho za tu dobu ubylo a nikdo to nedoplnil:
-   * klíč 'stroj:věc' → kusů, u paliva i zlomek toho, co hoří. Klíč '' = dojíždí várka nebo pás, za kterými už nic nejde.
+   * Zapamatuje si, co je zrovna ve strojích. Vrácená funkce pak řekne, co z toho za tu dobu ubylo a nikdo to nedoplnil:
+   * klíč 'stroj:věc' → kusů, u paliva i zlomek toho, co hoří. Klíč '' = dojíždí várka, za kterou už nic nejde.
    */
   naZasobe(): () => Record<string, number> {
     const D = new Map<string, number>(),
       kolik = (m: Mach, i: string) => (m.in[i] || 0) + (m.bed?.[i] || 0) + (hori(m) === i ? Math.max(0, m.p) : 0),
-      naPasech = () => {
-        const o: Record<string, number> = {};
-        for (const b of this.y.b) for (const q of b.its) o[q[0]] = (o[q[0]] || 0) + 1;
-        for (const m of this.y.m) for (const [i, n] of m.pri || []) o[i] = (o[i] || 0) + n;
-        return o;
-      },
       hori = (m: Mach) => (!HORI.has(m.k) ? undefined : m.k === 'pochoden' ? PALI.find(i => (m.in[i] || 0) > 0) : this.rec(m)?.in[0]?.[0]),
-      P0 = naPasech(),
       S0 = this.y.m
         .filter(m => m.hp > 0)
         .map(m => {
@@ -1610,11 +1603,39 @@ export class Yard {
         }
         if (!pal && p > 0 && m.p !== p) for (const [i, n] of chce) if ((m.in[i] || 0) < n && (D.get(m.id + ':' + i) || 0) <= 0) o[''] = 1;
       }
-      const P1 = naPasech();
-      for (const i in P0) if (P0[i] - (P1[i] || 0) >= 3 && (P1[i] || 0) < P0[i] * 0.6) o[''] = 1;
       return o;
     };
   }
+  /**
+   * Co je venku a není to vstup žádného stroje: na pásech, v trubkách, na překladišti a hotové u strojů. K tomu nabité akumulátory ('~e')
+   * a v jakém stavu stroje jsou ('~hp', '~po'). Dokud se něco z toho mění jedním směrem, nejede dvůr ustáleně.
+   */
+  venku(): Record<string, number> {
+    const o: Record<string, number> = {},
+      dej = (k: string, n = 0) => n && (o[k] = (o[k] || 0) + n);
+    for (const b of this.y.b) for (const q of b.its) dej(q[0], 1);
+    for (const t of this.trub) dej(t.co, t.q);
+    for (const m of this.y.m) {
+      for (const [i, n] of m.pri || []) dej(i, n);
+      const R = m.out || m.ob ? this.rec(m) : undefined;
+      if (R) dej(R.out, m.out);
+      if (R?.b) dej(R.b[0], m.ob);
+      dej('~e', (m.e || 0) / 60);
+      dej('~hp', m.hp);
+      if (m.po) dej('~po', 1);
+    }
+    return o;
+  }
+  /** Teče touhle trubkou, co stroj chce, nebo to do ní aspoň někdo umí poslat? Prázdná trubka nikoho nezásobí. */
+  private tece1 = (t: Trubky, i: string): boolean =>
+    t.co === i &&
+    (t.q > 0 ||
+      t.m.some(m => {
+        if (m.hp <= 0 || m.po) return false;
+        if (m.k === 'vydej') return m.f === i;
+        const R = this.rec(m);
+        return !!R && (R.out === i || R.b?.[0] === i);
+      }));
   /** Zkusí dát jednu hotovou věc dál. */
   private push(m: Mach, i: string, r: Rt, zas?: 1): boolean {
     if (r.tr.length && TEKUTE.includes(i) && this.nalij(r, i)) return true;
@@ -2406,10 +2427,10 @@ export class Yard {
       const u = cil();
       return u ? barvy(u).filter(i => !this.dostava(m, i)).map(i => [i, USTAV_MAX, 2]) : []; // prettier-ignore
     }
-    if (m.k === 'kombajn') return r.tr.some(t => t.co === 'voda') || this.dostava(m, 'voda') ? [] : [['voda', KOMBAJN.n, 4]];
+    if (m.k === 'kombajn') return r.tr.some(t => this.tece1(t, 'voda')) || this.dostava(m, 'voda') ? [] : [['voda', KOMBAJN.n, 4]];
     const R = this.rec(m);
     return (R?.in || [])
-      .filter(([i]) => !(r.tr.length && TEKUTE.includes(i) && r.tr.some(t => t.co === i)) && !this.dostava(m, i))
+      .filter(([i]) => !(r.tr.length && TEKUTE.includes(i) && r.tr.some(t => this.tece1(t, i))) && !this.dostava(m, i))
       .map(([i, n]) => [i, this.strop(m, n), n]);
   }
   /** Vozí tuhle věc do stroje pás nebo mu ji podává soused? */

@@ -58,6 +58,11 @@ function ozij(c: City) {
   h.el ||= dayN();
   if (dni > 3) h.top ||= dayN();
   if (dni % 2 === 0 && (c.lidi || 0) < Math.min(mista(c), LIDI_OSADY)) c.lidi = (c.lidi || 0) + 1;
+  // i pod správcem se počítá, jak dlouho tu lidé žijí: až tu bude domov, umějí se o sebe postarat
+  if (c.lidi) {
+    c.lidiOd ??= Math.min(dayN(), S.moc.osady[c.id].den + 4);
+    c.lidiMax = Math.max(c.lidiMax || 0, c.lidi);
+  }
 }
 /** Z osady je domov: tady se teď žije, sem se vozí dárky a sem chodí lidé. */
 export function staneSeDomovem(c: City) {

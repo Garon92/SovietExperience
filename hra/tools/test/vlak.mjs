@@ -439,6 +439,8 @@ function vStrance(co) {
       const o = G.city.oprava;
       ok(o, 'není co opravit');
       G.street.forEach(u => u.side === 'zly' && (u.st = 'mrtvy'));
+      // tady se zkouší oprava trati: kdo by se v noci připletl, ten do toho nemluví
+      G.fight = async () => {};
       const c = Z.zastM(z);
       for (const [i, n] of Z.chybiZ(c)) vlak().nak.push({ i, n });
       G.naUlici([Math.round(o[0]), Math.round(o[2]) - 3], 0);

@@ -15,7 +15,8 @@ import {
   odloz,
   odlozene,
   zahodHru,
-  odlozPred,
+  uschovej,
+  hodCs,
   predPrenosem,
   type Save
 } from '../core/state';
@@ -133,7 +134,7 @@ export function menuOkno(ui: Ui) {
         volby.boj
       )}</div>
       <button class="ra" data-s="pren" data-tip="Přenést hru|Na telefon, na počítač nebo do souboru. Tam i zpátky.">${ic('mobil')}Přenést hru</button>
-      ${hra ? `<button class="ra" data-s="den" ${boj ? 'disabled ' : ''}data-tip="Vrátit se o den|${boj ? 'V boji to nejde.' : 'Hra se vrátí na včerejší ráno.'}">${ic('zpet')}Vrátit se o den</button>` : ''}
+      ${hra ? `<button class="ra" data-s="den" ${boj ? 'disabled ' : ''}data-tip="Vrátit se o den|${boj ? 'V boji to nejde.' : 'Na začátek některého ze tří předchozích dnů.'}">${ic('zpet')}Vrátit se o den</button>` : ''}
       ${hra && !boj ? `<button class="ra" data-s="staf" style="${sure === 'staf' ? 'color:var(--zar2)' : ''}" data-tip="Předat štafetu|Ve stejném světě začneš s někým jiným. Tahle postava zůstane jako hlídač.">${ic('people')}${sure === 'staf' ? 'Opravdu začít s někým jiným?' : 'Předat štafetu'}</button>` : ''}
       ${boj ? '' : `<button class="ra" data-s="nova" style="${sure === 'nova' ? 'color:var(--zle)' : ''}">${ic(sure === 'nova' && !odlozi ? 'skull' : 'boots')}${sure === 'nova' ? (odlozi ? 'Tuhle hru odložit a začít novou?' : 'Opravdu smazat a začít znovu?') : 'Nová hra'}</button><button class="ra" data-s="hry" data-tip="Odložené hry|Když začneš novou, stará se schová sem.">${ic('book')}Odložené hry</button>`}
       <a class="ra" href="${DOMU}" data-tip="garon.cz|Hra se při odchodu sama uloží.">${ic('exit')}Zpět na garon.cz</a>
@@ -203,7 +204,7 @@ export function menuOkno(ui: Ui) {
     if ((x = q('[data-s]'))) {
       const a = x.dataset.s!;
       audio.sfx('click');
-      if (a === 'pren') return prenosOkno(ui, s => void nasad(ui, s));
+      if (a === 'pren') return prenosOkno(ui, s => nasad(ui, s));
       if (a === 'den') return void oDen(ui);
       if (a === 'hry') return void jineHry(ui);
       if (sure !== a) {
@@ -223,8 +224,14 @@ export function menuOkno(ui: Ui) {
       }
       void (async () => {
         if (hra) {
-          save();
-          await odloz(S);
+          G.save();
+          // slíbilo se odložení: když na něj mezitím není místo, nic se nesmaže a zeptá se znovu
+          if (odlozi && !(await odloz(S))) {
+            odlozi = false;
+            sure = '';
+            if (e.isConnected) kresli();
+            return ui.toast(NEKAM, 'save', -1);
+          }
         }
         ui.close();
         wipe();
@@ -234,7 +241,7 @@ export function menuOkno(ui: Ui) {
   });
 }
 /** Seznam odložených her: jméno, úroveň, den, kde stojí a kdy se hrála. Smazání chce druhé klepnutí. */
-export async function vyberOdlozenou(e: HTMLElement, hotovo: (s: Save) => void, krome?: number) {
+export async function vyberOdlozenou(e: HTMLElement, hotovo: Prevzeti, krome?: number) {
   let L = await odlozene(krome),
     pryc = -1;
   const kresli = () => {
@@ -267,30 +274,32 @@ export async function vyberOdlozenou(e: HTMLElement, hotovo: (s: Save) => void, 
     if ((x = q('[data-i]'))) hotovo(L[+x.dataset.i!]);
   });
 }
-const jineHry = (ui: Ui) => vyberOdlozenou(ui.win('soubor', ''), s => void nasad(ui, s), S?.seed);
-/** Vybraná hra se stane tou rozehranou. Ta, co se hrála doteď, se odloží, pokud je to jiný svět. */
-export const prevezmi = async (s: Save) => {
-  const o = loadRaw();
-  if (o && o.seed !== s.seed) await odloz(o);
-  // stejná hra z jiného zařízení: ta zdejší zůstane po ruce, kdyby v ní byl hráč dál
-  else if (o && Math.abs(o.t - s.t) > 5) await odlozPred(o);
+const jineHry = (ui: Ui) => vyberOdlozenou(ui.win('soubor', ''), s => nasad(ui, s), S?.seed);
+/** Převezme hru. false = zdejší hru není kam schovat, takže zůstala, jak je. */
+export type Prevzeti = (s: Save) => void | Promise<boolean>;
+export const NEKAM = 'Rozehranou hru není kam odložit. Dej ji napřed do souboru: nastavení, Přenést hru';
+/** Vybraná hra se stane tou rozehranou. Ta, co se hrála doteď, se napřed schová: jiný svět mezi odložené, stejný mezi návraty. */
+export const prevezmi = async (s: Save): Promise<boolean> => {
+  if (!(await uschovej(loadRaw(), s))) return false;
   s.last = ted();
   setRaw(s);
   setS(s);
+  return true;
 };
-const nasad = async (ui: Ui, s: Save) => {
-  if (S && G0(ui)) save();
-  await prevezmi(s);
+const nasad = async (ui: Ui, s: Save): Promise<boolean> => {
+  // zapíše se i to, co se stalo od posledního uložení
+  if (S && ui.G.me) ui.G.save();
+  if (!(await prevezmi(s))) return (ui.toast(NEKAM, 'save', -1), false);
   ui.close();
   ui.odZnova();
+  return true;
 };
-const G0 = (ui: Ui) => !!ui.G.me && ui.G.mode === 'volno';
 async function oDen(ui: Ui) {
   const pred = await predPrenosem(),
-    L = (await zalohy()).filter(s => dayN(s.t) < dayN()),
+    L = await zalohy(),
     e = ui.win(
       'soubor',
-      `<div class="sou"><h2>VRÁTIT SE O DEN</h2>${L.length ? L.map((s, i) => `<button class="bt" data-i="${i}">${ic('zpet')}Den ${dayN(s.t)}, úroveň ${s.lvl}<span style="margin-left:auto;font:14px 'PT Mono';color:#b3a67f">před ${dni(dayN() - dayN(s.t))}</span></button>`).join('') : pred ? '' : '<div class="mono" style="font-size:16px;color:#b3a67f">Zatím není kam. Hra si pamatuje tři dny zpátky.</div>'}${pred ? `<button class="bt" data-i="pred">${ic('mobil')}Den ${dayN(pred.t)}, úroveň ${pred.lvl}<span style="margin-left:auto;font:14px 'PT Mono';color:#b3a67f">před přenosem</span></button>` : ''}</div>`
+      `<div class="sou"><h2>VRÁTIT SE O DEN</h2>${L.length ? L.map((s, i) => `<button class="bt" data-i="${i}">${ic('zpet')}Den ${dayN(s.t)}, ${hodCs(s.t)}<small>úroveň ${s.lvl}</small><span style="margin-left:auto;font:14px 'PT Mono';color:#b3a67f">před ${dni(dayN() - dayN(s.t))}</span></button>`).join('') : pred ? '' : '<div class="mono" style="font-size:16px;color:#b3a67f">Zatím není kam. Hra si pamatuje ráno tří předchozích dnů.</div>'}${pred ? `<button class="bt" data-i="pred">${ic('mobil')}Den ${dayN(pred.t)}, ${hodCs(pred.t)}<small>úroveň ${pred.lvl}</small><span style="margin-left:auto;font:14px 'PT Mono';color:#b3a67f">co tu bylo předtím</span></button>` : ''}</div>`
     );
   e.addEventListener('click', ev => {
     ev.stopPropagation();
