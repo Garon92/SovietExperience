@@ -597,7 +597,12 @@ export const SCENY: Scena[] = [
     w: 99,
     t: ['Celý dvůr je vzhůru. {jm} a {jm2} stojí na schodech a nevědí, co s rukama.'],
     o: [
-      V('Vystrojit hostinu', 'food', { t: 'Hořko! Hořko!', v: 20, nal: 1.6, ver1: 15, ver2: 15, z: 'svatba' }, { jid: 8, da: [['vodka', 2]] }),
+      V(
+        'Vystrojit hostinu',
+        'food',
+        { t: 'Hořko! Hořko!', v: 20, nal: 1.6, ver1: 15, ver2: 15, z: 'svatba' },
+        { jid: 8, dar: 1, da: [['vodka', 2]] }
+      ),
       V('Chléb a sůl', 'chleb', { t: 'Hořko! Hořko!', v: 18, nal: 1, ver1: 9, ver2: 9, z: 'svatba' }, { jid: 2 }),
       V('Jen světla a hudbu', 'music', { t: 'Hořko! Hořko!', v: 16, nal: 0.7, ver1: 6, ver2: 6, z: 'svatba' })
     ]

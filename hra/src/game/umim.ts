@@ -50,7 +50,7 @@ import { dejUc } from './ucinky';
 import { audio } from '../audio/audio';
 import { say, type Npc } from './people';
 import { jeSidlo } from './sefove';
-import { hlidky } from './obsazeni';
+import { hlidky, hlidkyKdo } from './obsazeni';
 import { mn } from '../core/rod';
 import type { Bld } from '../world/panelak';
 /** Jedna možnost v malém okénku. p = šance, no = proč to nejde. */
@@ -975,7 +975,7 @@ export const puskaDoOkna = () =>
 export async function strelDoOkna(G: Game, k: string) {
   const w = puskaDoOkna(),
     [b, s, f, n] = k.split('/').map(Number),
-    cil = hlidky(G, b, s, f, n)[0],
+    [cil, kdo] = hlidkyKdo(G, b, s, f, n)[0] || [],
     svitilo = G.svetloBytu(b, s, f, n) !== undefined;
   if (!cil) return void G.ui.toast('V okně už nikdo není', 'eye', -1);
   if (!w) return void G.ui.toast('Chce to pušku a náboj', 'gun', -1);
@@ -993,6 +993,7 @@ export async function strelDoOkna(G: Game, k: string) {
     'target',
     1
   );
+  G.killed(kdo!);
   stat('okna');
   setTimeout(() => G.mode === 'volno' && G.me.play('idle'), 700);
   G.lit();

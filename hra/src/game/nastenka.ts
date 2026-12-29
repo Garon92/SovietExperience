@@ -6,7 +6,7 @@ import { ITEMS } from '../data/items';
 import { FOES, JOBF, JOBI } from '../data/rules';
 import { MESTO } from '../data/cities';
 import { jmeno } from '../data/jmena';
-import { obytny } from '../world/domy';
+import { bytyPatra, obytny } from '../world/domy';
 import { nasobek } from './obchod';
 import { zijeTu } from './ulice';
 import { hledanaVec, maVchod, popisJob } from './adresa';
@@ -99,6 +99,23 @@ export function odmena(hodnota: number, krome = '', vybava = 0.35): St[] {
 /** Cena jedné hlavy na lístku podle toho, jak je kdo nebezpečný. */
 const zaHlavu = (i: string) => 3 + FOES[i].xp * 0.62;
 
+/** Žije jich ve městě aspoň `n`? Ve vchodech, které už patří hráči, nájemníci nejsou. */
+export function najemniku(G: Hra, n = 1): boolean {
+  const c = G.c;
+  for (const b of G.city.blds.filter(obytny))
+    for (let s = 0; s < b.tpl.length; s++) {
+      if (c.houses[b.id + '/' + s]?.mine || !maVchod(G, b.id + '/' + s)) continue;
+      const top = b.top?.[s] ?? b.floors;
+      for (let f = 0; f < top; f++)
+        for (const x of bytyPatra(b, s, f)) {
+          const k = [b.id, s, f, x].join('/'),
+            o = G.occ(b.id, s, f, x);
+          for (let i = 0; i < (o === 'dva' ? 2 : o === 'najemnik' || o === 'najemnice' ? 1 : 0); i++)
+            if (!c.dead[k + ':' + i] && --n <= 0) return true;
+        }
+    }
+  return false;
+}
 /** Nový lístek, nebo nic, když se zrovna žádný rozumný nenajde. */
 export function novyListek(G: Hra, L: Job[]): Job | null {
   const c = G.c,
@@ -122,7 +139,7 @@ export function novyListek(G: Hra, L: Job[]): Job | null {
       x =>
         x[2] <= c.danger &&
         !L.some(q => q.i === x[0]) &&
-        (x[0] === 'najemnik' ? G.city.blds.some(obytny) : ['pes', 'vlk', 'vojak'].includes(x[0]) ? zijeTu(G, x[0]) : true)
+        (x[0] === 'najemnik' ? najemniku(G, Math.round(x[1] * ns)) : ['pes', 'vlk', 'vojak'].includes(x[0]) ? zijeTu(G, x[0]) : true)
     );
     if (!V.length) return null;
     const f = R.pick(V);

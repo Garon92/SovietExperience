@@ -146,7 +146,8 @@ const PROTITAH: Partial<Record<Tah, (q: Kontext) => Vol>> = {
     ),
   obrneni: q =>
     V('Nechat jim před vraty železo', 'srot', 100, { t: 'Naložili ho a země se přestala třást.', xp: 10, fce: () => q.konec('plat') }, undefined, {
-      da: [['srot', 12]]
+      da: [['srot', 12]],
+      dar: 1
     })
 };
 
@@ -458,7 +459,7 @@ export function predNoci(G: Hra, t: Tah) {
   if (cesta('kupec'))
     o.push(
       zver
-        ? V('Nechat jim maso', 'meat', 100, { t: 'Olizují se. Dnes už nikam nejdou.', fce: klid(3) }, undefined, { da: [['maso', 4]] })
+        ? V('Nechat jim maso', 'meat', 100, { t: 'Olizují se. Dnes už nikam nejdou.', fce: klid(3) }, undefined, { da: [['maso', 4]], dar: 1 })
         : V('Poslat jim peníze', 'coin', 100, { t: 'Vzkázali, že tě mají rádi.', dov: ['obc', 6], fce: klid(4) }, undefined, {
             rub: Math.max(60, Math.round(cenaKlidu(S.store, oken(G.c)) * 0.09) * 10)
           })

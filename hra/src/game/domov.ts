@@ -165,27 +165,41 @@ const porceRano = (naj: Crew[], vari: number, doma: boolean, syti = 1): number =
       1e6
   ) / 1e6;
 /** Kolik porcí ráno padne doma, i se psem a s tím, co ušetří kuchař. */
-export const snidaniDen = (c: City) =>
-  porceRano(
-    jedlici(c),
-    c.crew.filter(q => q.job === 'vari').reduce((a, q) => a + platny(q), 0),
-    maDomov(c)
-  );
+export function snidaniDen(c: City): number {
+  // parta jí tam, kde je hráč, a pes s ním, když má v tom městě byt: domů jim ráno nikdo nic nebere
+  const tady = c.id === S.city,
+    uz = pesJinde;
+  pesJinde ||= !tady && maDomov(cityS());
+  try {
+    return porceRano(
+      tady ? jedlici(c) : c.crew.filter(q => !q.vyp),
+      c.crew.filter(q => q.job === 'vari').reduce((a, q) => a + platny(q), 0),
+      maDomov(c)
+    );
+  } finally {
+    pesJinde = uz;
+  }
+}
+/** Kolik brambor dá za noc truhlík v bytě. */
+export const zTruhliku = (c: City, proud: number) => Math.round(([0, 1, 2, 4][c.stations.truhlik || 0] || 0) * proud);
+/** Totéž dopředu: sklidí se dřív, než se ráno jí. Platí doma a v domově, od kterého je hráč pryč; jinde se sklízí, až se vrátí. */
+export const dozrajeDoRana = (G: Hra, c: City): number =>
+  c === G.c ? zTruhliku(c, G.power()) : c.id === domov() ? zTruhliku(c, (Object.create(G, { c: { value: c } }) as Hra).power()) : 0;
 /** Na kolik lidí ráno nezbyde, když se do té doby nic nezmění. Počítá stejně jako samotné ráno, jen půl porce nezaokrouhlí. `vlak` = snídá se za jízdy: pomůže jídelní vůz a co do rána dozraje ve skleníku. */
-export function nezbyde(c: City, naj: Crew[], zas: St[][], vlak = false): number {
+export function nezbyde(c: City, naj: Crew[], zas: St[][], vlak = false, /** co ještě před snídaní dozraje v bytě */ dozraje = 0): number {
   const doma = maDomov(c),
     vari = c.crew.filter(q => q.job === 'vari').reduce((a, q) => a + platny(q), 0),
     sklenik = vlak ? uroda(vlakJa()).reduce((a, [i, n]) => a + (proLidi([mk(i, n)]).length ? Math.min(n, vejde('sklad', i)) : 0), 0) : 0,
-    jidla = zas.flatMap(proLidi).reduce((a, s) => a + s.n, sklenik);
+    jidla = zas.flatMap(proLidi).reduce((a, s) => a + s.n, sklenik + dozraje);
   return Math.min(naj.length, Math.max(0, porceRano(naj, vari, doma, vlak ? sytiV() : 1) - jidla));
 }
 /** Jak může snídaně dopadnout: na kolik lidí nezbyde a kolik porcí bude teplých i bez kuchaře. Půlka porce navíc dá dvě možnosti. */
-export function snidane(c: City, naj: Crew[], zas: St[][], vlak = false): { hlad: number; tepla: number }[] {
-  const n = nezbyde(c, naj, zas, vlak),
+export function snidane(c: City, naj: Crew[], zas: St[][], vlak = false, dozraje = 0): { hlad: number; tepla: number }[] {
+  const n = nezbyde(c, naj, zas, vlak, dozraje),
     vari = c.crew.filter(q => q.job === 'vari').reduce((a, q) => a + platny(q), 0),
     P = porceRano(naj, vari, maDomov(c), vlak ? sytiV() : 1),
     // jí se od nejlevnějšího, stejně jako ráno
-    L = zas.flatMap(proLidi).sort((a, b) => it(a).val - it(b).val);
+    L = [...zas.flatMap(proLidi), ...(dozraje > 0 ? [mk('brambory', dozraje)] : [])].sort((a, b) => it(a).val - it(b).val);
   return [...new Set([Math.floor(P), Math.ceil(P)])].map((porci, i) => {
     let z = porci,
       tepla = 0;
@@ -250,7 +264,13 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
   for (const q of denZdravi(G, c)) N.push(`${j(q)} je zase na nohou`);
   // doktor napřed: koho postaví na nohy, ten dneska ještě pracuje, ať je v seznamu před ním, nebo za ním
   const smena = new Map(lidi.filter(q => q.job === 'leci').map(q => [q, platny(q)]));
-  for (const [q, k] of [...smena]) for (const x of lidi) if (k && lezi(x) && x !== q) x.zran! -= 1440 * 0.5 * k;
+  for (const [q, k] of [...smena])
+    for (const x of lidi)
+      if (k && lezi(x) && x !== q) {
+        x.zran! -= 1440 * 0.5 * k;
+        // komu pomohl na nohy, tomu ležení skončilo hned: co se mu stane potom, je nová rána
+        if (!lezi(x)) ((x.zran = x.hp = undefined), N.push(`${j(x)} je zase na nohou`));
+      }
   for (const q of lidi) if (!smena.has(q)) smena.set(q, platny(q));
   // vaří ten, kdo dnes na směnu nastoupil, i když ho doktor postavil na nohy teprve ráno
   const vari = lidi.filter(q => q.job === 'vari').reduce((a, q) => a + smena.get(q)!, 0);
@@ -310,7 +330,8 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
     }
   }
   const rano = { naj, c, doma, zab: zabava(), den: dayN() },
-    nemocni = Math.min(naj.length, hlad);
+    nemocni = Math.min(naj.length, hlad),
+    /** na koho ráno opravdu nezbylo */ hladni = new Set<Crew>();
   R.shuf(naj.slice()).forEach((q, i) => {
     const { mood, ver } = probuzeni(q, rano, {
       hlad: i < nemocni,
@@ -320,6 +341,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
     });
     q.mood = mood;
     q.ver = ver;
+    if (i < nemocni) hladni.add(q);
     if (maRys(q, 'dlouhoprsty') && q.ver < 55 && R.ch(0.16)) {
       const L = zas.flat().filter(s => !s.jm && (it(s).cat === 'cennost' || it(s).val > 8));
       if (L.length) {
@@ -334,7 +356,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
   if (hlad) N.push((doma ? 'Chybí jídlo: ' : 'Parta nemá co jíst: ') + hlad + '×');
   // kdo má dost, odejde; zrádce přitom něco vezme
   const tady = bezTebe ? lidi : lidi.concat(S.parta),
-    maDost = (q: Crew) => chceJit(q, q.ver ?? 50, q.mood, hlad > 0),
+    maDost = (q: Crew) => chceJit(q, q.ver ?? 50, q.mood, hladni.has(q)),
     zustal = new Set<Crew>(),
     /** komu už dnes odešel ten druhý */ zpary = new Set<Crew>();
   for (const q of tady) {
@@ -406,11 +428,11 @@ function denBezTebe(G: Hra, c: ReturnType<typeof cityS>, /** hráč dnes nocuje 
         spraviSam: { value: (n: number) => spravStroje(c, S.store, n) },
         windows: { value: () => oken(c) }
       }) as Hra,
-      g = c.stations.truhlik || 0,
       bezel = H.power() > 1;
     // generátor pálí, i když se nikdo nedívá; do batohu na cestách ale nesahá
     if (!dolej(c, [S.store]) && bezel) B.N.push('Generátor stojí. Došel benzín');
-    if (g) get('brambory', Math.round([0, 1, 2, 4][g] * H.power()));
+    const b = zTruhliku(c, H.power());
+    if (b) get('brambory', b);
     vynosDomu(H, c, get, [], dayN());
     vynosUmeni(c, get, dayN());
     propustZaj(c, B.N);

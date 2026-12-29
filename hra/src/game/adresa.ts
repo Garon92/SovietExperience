@@ -2,7 +2,7 @@
 import { slovoParty } from './prespolni';
 import { kdeZije } from './ulice';
 import type { Hra } from './base';
-import { S, City, Job, Ukol, Clovek, tihne, volne, zRuky } from '../core/state';
+import { S, City, Job, Ukol, Clovek, povol, tihne, volne, zRuky } from '../core/state';
 import { hash } from '../core/rng';
 import { flatNo } from '../world/interior';
 import { jmenoDomu, jmenoPatra, obytny } from '../world/domy';
@@ -106,9 +106,9 @@ export function tipJob(G: Hra, j: Job): string {
             : j.k === 'oprav'
               ? j.h
                 ? 'Jede. Řekni to u nástěnky.'
-                : 'Dole ve vchodě u schránek. Chce to dvě součástky.'
+                : `Dole ve vchodě u schránek.${povol('elektrikar') ? '' : ' Chce to dvě součástky.'}`
               : j.k === 'zabij'
-                ? `Nejspíš ${kdeZije(G, j.i)}. Počítají se i jim podobní.`
+                ? `Nejspíš ${kdeZije(G, j.i)}. Počítají se i jim podobní, a kdo uteče, taky.`
                 : `Odevzdáš u nástěnky. Bere se i ze skladu${zamceno(j) ? ', zamčené ne' : ''}.`;
   const kv = [
     kde,

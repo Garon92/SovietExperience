@@ -2099,6 +2099,8 @@ export class Fight {
     const l = lup(G, u);
     if (l) add(S.store, l);
     zNajezdu(G, u);
+    // odešel sám, ale je pryč: na lístku „Zažeň“ se to počítá
+    G.zahnan(u.foe!.id);
     G.xp(Math.round(u.foe!.xp * xp));
     if (G.floor) {
       G.tlupaPryc(u);

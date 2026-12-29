@@ -1,7 +1,8 @@
 // Co se stane, když hráč věc použije mimo boj. Každá věc, která jde použít, je tady; k čemu ještě je, říká data/uziti.ts.
 import { jdeTopit, zatop } from './stanice';
 import { sytiV } from './souprava';
-import { ucinkyEsusu, zlePoBrecce } from './hrnec';
+import { jidloZ, ucinkyEsusu, zlePoBrecce } from './hrnec';
+import { vMetru } from './podzemi';
 import { OPIJE, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import type { Hra } from './base';
 import { nemocV } from './vliv';
@@ -66,7 +67,8 @@ const vedle = (G: Hra, r: number): P2 | null => {
 const uspi = (G: Hra, u: Unit, min: number) => {
   const L = (G.c.spi ||= {});
   for (const id in L) if (L[id] <= S.t) delete L[id];
-  L[u.id] = u.spi = S.t + min;
+  // kdo už spí déle, toho píseň nevzbudí dřív
+  L[u.id] = u.spi = Math.max(L[u.id] || 0, S.t + min);
   u.path = [];
 };
 const kdeHraje = (G: Hra) => 'hudba' + G.c.id + ':' + (G.floor ? G.floor.b.id + '/' + G.floor.sec : 'ulice');
@@ -185,6 +187,7 @@ const POUZIJ: Record<string, Fn> = {
   televizor: (G, s) => {
     const F = G.floor;
     if (!F || G.isHome()) return chyba(G, 'Patří do cizího vchodu', 'tv');
+    if (F.f < -1 || vMetru(F)) return chyba(G, 'Pod zemí nikdo nebydlí', 'tv');
     const h = G.house(F.b.id, F.sec);
     if (h.tv && h.klid >= 100) return chyba(G, 'Televize tu už hraje', 'tv');
     take(S.inv, s);
@@ -382,7 +385,8 @@ export function hroziZle(G: Hra, s: St): number {
 export function snimSam(G: Hra, s: St): boolean {
   const d = it(s);
   if (jeZam(s) || s.jm) return false;
-  if (s.i === 'esus') return !radsiNe(s);
+  // svařák ani víno z hrnce si k jídlu nikdo nevezme bez ptaní: motá se po nich hlava
+  if (s.i === 'esus') return !radsiNe(s) && !jidloZ(s).e.some(x => x[0] === 'opily');
   return !!d.food && d.cat !== 'leky' && !OPIJE.has(s.i) && (!SYROVE.has(s.i) || jdeTopit(G));
 }
 /** Sní jeden kus potichu, bez řečí a bez ztráty času: tak se jí ve vlaku. S tělem udělá totéž, jako když si hráč vezme sám. */

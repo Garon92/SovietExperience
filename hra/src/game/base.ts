@@ -11,7 +11,7 @@ import { mluvZac } from './zacatky';
 import { usadDoma, vstan, vzbud } from './cinnost';
 import { cenaStroje } from './vliv';
 import { Lozisko, type Stavba } from '../data/vyroba';
-import { novyListek, zkusenost } from './nastenka';
+import { najemniku, novyListek, zkusenost } from './nastenka';
 import { denPrespolnich, kolikPadlo, parta, vyhralTu } from './prespolni';
 import { dolej, jdeTopit, jeTreba, kdeStoji, klicZasuvek, NADRZ, paliva, proud, tady, vemKus, zatop } from './stanice';
 import { PROPS } from '../world/props';
@@ -67,7 +67,7 @@ import { maDomov, domov, domovMesto, jineObdobi, jeDomov } from './svet';
 import { predzvest } from './obdobi';
 import { denLidi, denTela } from './osudy';
 import { cenaBytu, noveMisto, osady } from './osady';
-import { cenaDalsi, denDomova } from './domov';
+import { cenaDalsi, denDomova, zTruhliku } from './domov';
 import { obranaM, oken, prepocti } from './obyvatele';
 import { jeMale, misto, hlasMista, odVlaku } from '../data/mista';
 import { JOBF, FOES } from '../data/rules';
@@ -152,6 +152,8 @@ const NA_DVORE = new Set(
 /** Práce na celém městě. Dřív než po prvním vlastním vchodu se nenabízí. */
 const MESTSKE = new Set('trafo svetlo problem frakce mesta3'.split(' '));
 const RYS_ID = Object.keys(RYS);
+/** Čím je kdo doopravdy: horal je taky lupič nebo marodér a nájemnice je nájemník. */
+const druhM = (id: string) => DRUH[id] || (NAJEMNICI_FOE.has(id) ? 'najemnik' : id);
 export class Hra extends Dvur {
   F: Fight | null = null;
   /** stavba, která byla dnes ráno hotová: ukáže se */ poStavbe: StavS | null = null;
@@ -601,6 +603,9 @@ export class Hra extends Dvur {
     // úkol v domě, do kterého nevede vchod, nejde splnit: lístek zmizí a slib dostane jinou adresu
     c.board = c.board?.filter(j => !j.key || j.h || j.i === 'dopis' || maVchod(this, j.key));
     c.tips = c.tips.filter(t => !['crate', 'skull'].includes(t.ic) || maVchod(this, t.key));
+    // když jsou všechny vchody moje, není už koho zahnat: přijatý lístek je splněný, nepřijatý zmizí
+    if (c.board?.some(j => j.k === 'zabij' && j.i === 'najemnik' && j.h < j.n) && !najemniku(this))
+      c.board = c.board.filter(j => j.k !== 'zabij' || j.i !== 'najemnik' || (j.on && (j.h = j.n)));
     let nikdo = 0,
       rub = 0;
     for (const j of [...(c.board || [])]) {
@@ -615,9 +620,7 @@ export class Hra extends Dvur {
         rub += 4 + (hash(j.id) % 9);
         pryc();
       } else {
-        // výtah se koupí vchodu neopraví; ostatní, co mělo ležet v bytě, je s bytem moje
-        if (j.k === 'oprav') j.h = c.houses[j.key]?.vytah ? 1 : 0;
-        else if (j.k === 'byt' && j.i !== 'dopis' && !j.h && muj(j.key)) j.h = 1;
+        if (j.k === 'oprav' || j.k === 'byt') this.uzMam(j);
         // starší verze při převzetí vchodu odečetla jednoho přespolního, který dál stojí v bytě
         else if (j.k === 'parta' && muj(j.key)) ((j.h = 0), kolikPadlo(c, j));
         popisJob(this, j);
@@ -723,10 +726,16 @@ export class Hra extends Dvur {
     if (j.key && !j.kde) popisJob(this, j);
     return j.kde || '';
   }
+  /** Co je na lístku hotové už předem. Výtah se koupí vchodu neopraví; co mělo ležet v bytě, je s bytem moje. */
+  private uzMam(j: Job) {
+    const c = this.c;
+    if (j.k === 'oprav') j.h = c.houses[j.key!]?.vytah ? 1 : 0;
+    else if (j.k === 'byt' && j.i !== 'dopis' && !j.h && (c.own.includes(j.key!) || c.houses[j.key!.split('/').slice(0, 2).join('/')]?.mine)) j.h = 1;
+  }
   jobTake(j: Job) {
     if (this.mamListku() >= 4) return;
     j.on = true;
-    if (j.k === 'oprav' && this.c.houses[j.key!]?.vytah) j.h = 1;
+    this.uzMam(j);
     audio.sfx('paper');
     this.save();
     this.ui.hud();
@@ -755,13 +764,17 @@ export class Hra extends Dvur {
     this.ui.hud();
     return j.r;
   }
+  /** Někoho hráč vyřídil: v boji, potichu, nebo oknem z ulice. */
   killed(id: string) {
-    // místní jméno nevadí: horal je taky lupič nebo marodér a nájemnice je nájemník
-    const d = DRUH[id] || (NAJEMNICI_FOE.has(id) ? 'najemnik' : id);
-    vUkolech.zabit(this, id, d);
+    vUkolech.zabit(this, id, druhM(id));
     // frakce si všímají, koho máš na svědomí
     if (FOES[id]?.fr) povest('f:' + FOES[id].fr, -3);
     else if (id === 'lupic' || DRUH[id] === 'lupic') (povest('f:vor', -0.5), povest('f:armada', 0.4));
+    this.zahnan(id);
+  }
+  /** Někdo tu už není: lístek „Zažeň“ počítá i toho, kdo utekl nebo si nechal říct. */
+  zahnan(id: string) {
+    const d = druhM(id);
     for (const j of this.c.board || [])
       if (j.on && j.k === 'zabij' && (j.i === id || j.i === d)) {
         j.h++;
@@ -1809,8 +1822,8 @@ export class Hra extends Dvur {
     if (bezel && !jede && jeDomov(c)) N.push('Generátor stojí. Došel benzín');
     const jineOb = predzvest();
     if (jineOb) N.push(jineOb);
-    const g = c.stations.truhlik || 0;
-    if (g) get('brambory', Math.round([0, 1, 2, 4][g] * P));
+    const b = zTruhliku(c, P);
+    if (b) get('brambory', b);
     denStavby(N);
     vynosDomu(this, c, get, N, dayN());
     denSvazu(this, N);

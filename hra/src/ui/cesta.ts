@@ -10,7 +10,7 @@ import { zahoukej } from '../game/houkani';
 import { KRAJ } from '../data/kraje';
 import { misto, jeMale, kMestu, hlasMista } from '../data/mista';
 import { audio } from '../audio/audio';
-import { odlozNaCestu, rozjeto, type Cesta } from '../game/doprava';
+import { minutCesty, odlozNaCestu, rozjeto, type Cesta } from '../game/doprava';
 import { jeSpoj } from '../game/koleje';
 import { prepadeni, porucha, ledPraskl } from '../game/prepad';
 import { vyber, naCeste } from '../game/rezie';
@@ -102,6 +102,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
     zije = () => e.isConnected;
   let J: Jizda | null = null,
     svet: ReturnType<typeof jeviste> | null = null,
+    den = d0,
     k = 0;
   const zatmi = async (na: boolean) => {
       tma.classList.toggle('on', na);
@@ -227,7 +228,9 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
         if (J) J.kde.k = q;
         if (stoji) return;
         jp.style.transform = `scaleX(${q.toFixed(3)})`;
-        jd.textContent = `den ${Math.max(d0, Math.round(d0 + (c.den - (c.zk || 0) / 1440) * q))}`;
+        // den podle hodin: kolik už se ujelo a kolik zabraly zastávky
+        den = Math.max(den, dayN(S.t + minutCesty(c) * q));
+        jd.textContent = `den ${den}`;
         hlas(q);
       }
     );

@@ -21,7 +21,7 @@ import { JOBS } from '../data/rules';
 import { rysJm, prace, praniJak, veta } from '../game/lide';
 import { naCo, platny, PRACED, jobsCs, zakazniku } from '../game/domov';
 import { vem, kdePryc, kolikParty, naUroven, lezi, stavZdravi, osetreni, osetri } from '../game/parta';
-import { slib, ukolOd } from '../game/ukoly';
+import { slib, slibNe, ukolOd } from '../game/ukoly';
 import { VYPRAVY, TypV, vypravy, clenove, kolikVyprav, nebezpeci, slibena, vysli } from '../game/vyprava';
 import { zbyvaMist } from '../game/cestuj';
 import { dni } from './kit';
@@ -365,12 +365,19 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         // dluh se zaplatí a hrob vykope i bez něj, čaj ani slib ne
         pryc = p === 'dluh' || p === 'hrob' ? '' : daleko(q),
         ma = vec ? mam > 0 : dluh ? S.rub >= +k.pn! : !kopNe,
-        jm = dluh ? `Zaplatit ${k.pn} ₽` : p === 'hrob' ? 'Vykopat hrob' : 'Slíbit';
+        jm = dluh ? `Zaplatit ${k.pn} ₽` : p === 'hrob' ? 'Vykopat hrob' : 'Slíbit',
+        // přání, na které je potřeba město, počká, až v něm hráč bude
+        kdy = slibNe(k);
       const chce = p === 'spolecnost' ? 'Posadit se spolu u čaje. ' : `Chce: ${it(vec || 'caj').cs.toLowerCase()}. `;
       if (pryc)
         return radek(
           vec ? chce : praniJak(k),
           `<button class="bt" disabled ${T(vec ? 'Dát' : jm, '', [], pryc + (q.vyp ? '. Počká to, až se vrátí.' : '. Vyřídíš to tam.'))}>${ic(q.vyp ? 'kompas' : 'home')}${q.vyp ? 'Až se vrátí' : 'Až doma'}</button>`
+        );
+      if (kdy)
+        return radek(
+          praniJak(k),
+          `<button class="bt" disabled ${T(jm, 'Přání počká. Splnit se dá jen ve městě.')}>${ic('kompas')}${kdy[0].toUpperCase() + kdy.slice(1)}</button>`
         );
       if (vec && !ma)
         return radek(

@@ -250,6 +250,8 @@ export interface City {
   /** koho hráč uspal a do kdy: přežije schody i uložení */ spi?: Record<string, number>;
   /** se kterými sousedy se dnes už pozdravil: číslo dne */ zdrav?: Record<string, number>;
   seen: string;
+  /** hráč sem poprvé nedošel, donesli ho: první návštěva se počítá, až přijde po svých */ donesen?: 1;
+  /** vojenská mapa rozložená ve vlaku u nástupiště: město se odkryje, až do něj hráč vystoupí */ mapa?: 1;
   stations: Record<string, number>;
   /** ve kterém bytě která stanice stojí */ stan?: Record<string, string>;
   /** do kdy hoří kamna a na kolik dní má generátor benzín */ topi?: number;
@@ -825,6 +827,7 @@ export interface Save {
   /** sliby lidem a jiné závazky */ ukoly?: Ukol[];
   /** co má přijít později: příhoda, den, s kým */ navaz?: { id: string; den: number; kdo?: string }[];
   /** co si hráč při výjezdu odložil na cestu: odkud to vzal a co to je. Kdo nedojel, tomu se to vrátí */ nacestu?: {
+    /** co s tělem udělaly příhody cestou: přičte se při příjezdu */ telo?: Partial<Record<'food' | 'water' | 'warm' | 'nrg', number>>;
     L: [string, St][];
     rub?: number;
     nad?: [string, number | undefined];

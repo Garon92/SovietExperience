@@ -557,7 +557,8 @@ export const SLIDY: Slida[] = [
         t: 'Saně s kožešinami. Pastýř kouří a sobi se dívají na výtahovou šachtu.',
         o: [
           V('Vyměnit čaj za kožešiny', 'cup', 100, { t: 'Podal ti ještě sušené maso. Na cestu.', loot: 'kozesiny', n: 4, xp: 20 }, undefined, {
-            da: [['caj', 1]]
+            da: [['caj', 1]],
+            dar: 1
           }),
           V('Zeptat se na cestu', 'talk', 100, { t: 'Zná jména, která na mapě nejsou.', tip: true, xp: 20 }),
           V('Pohladit soba', 'hand', 80, { t: 'Je teplý jako kamna.', warm: 20, nrg: 12 }, { t: 'Neměl náladu.', hp: -6 })

@@ -1,7 +1,7 @@
 // Drobnosti, které něco otevřou: noviny, dopisy, kazety, mapy, fotky, ryby. Každá vede k něčemu dalšímu.
 import { vyfoceno } from './moc';
 import { uPohledu } from './pohlednice';
-import { obecM } from '../data/mista';
+import { jeVlak, obecM, odVlaku } from '../data/mista';
 import type { Hra } from './base';
 import { S, St, Job, add, mk, it, stat, dnes, pouzij, um, clamp, krajS, hour, obdobi, mod, dayN, temp } from '../core/state';
 import { popisJob } from './adresa';
@@ -66,8 +66,13 @@ export function dopis(G: Hra, k = G.volnyByt()): boolean {
 export function mapaKraje(G: Hra) {
   const k = krajS().id,
     M = (S.mapy ||= []);
-  G.view.reveal(G.me.x, G.me.z, 400);
-  G.packSeen();
+  // ve vlaku mapa ukazuje město u nástupiště: odkryje se, až do něj hráč vystoupí
+  const venku = jeVlak(S.city) && S.cities[odVlaku(S.city)];
+  if (venku) venku.mapa = 1;
+  else {
+    G.view.reveal(G.me.x, G.me.z, 400);
+    G.packSeen();
+  }
   if (!M.includes(k)) {
     M.push(k);
     G.xp(30);

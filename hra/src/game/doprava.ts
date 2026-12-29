@@ -1177,6 +1177,9 @@ export function vratZCesty() {
 /** Zaplatí cestu a odečte opotřebení. Volá se při příjezdu; zásoby na ni už mohly jít stranou při výjezdu. */
 export function zaplatCestu(G: Hra, c: Cesta) {
   if (!S.nacestu) odlozNaCestu(c);
+  const telo = S.nacestu?.telo || {},
+    /** Co se cestou stalo, se nepřepíše tím, jak se dojelo. Kde se počítá z toho, co hráč má, tam už to je. */
+    pridej = (k: 'food' | 'water' | 'warm' | 'nrg', kolik: number, od: number) => (S[k] = clamp(S[k] + (telo[k] || 0) * kolik, od, 100));
   delete S.nacestu;
   const t = dopad(c);
   S.hp = clamp(S.hp - t.hp, 1, maxHp());
@@ -1187,6 +1190,9 @@ export function zaplatCestu(G: Hra, c: Cesta) {
   S.water = clamp((S.water - c.den * 70) * (1 - pil) + 62 * pil, 8, 100);
   S.warm = c.den < 0.4 ? clamp(S.warm - c.zima * 1.2, 4, 100) : t.warm;
   S.nrg = c.den < 0.4 ? clamp(S.nrg - c.den * (c.auto ? 25 : 70), 5, 100) : t.nrg;
+  if (c.jidlo || c.den >= 0.5) pridej('food', 1, 0);
+  pridej('water', pil, 8);
+  if (c.den >= 0.4) (pridej('warm', 1, 4), pridej('nrg', 1, 5));
   if (c.zima > 8 && R.ch(Math.min(0.75, (c.zima / 40) * nemocV()))) dejUc('nachlaz', 2880);
   if (c.auto && !jeSpoj(c.auto)) odjezdi(c, S.city, (c.auto.dal?.kam === c.kam && c.auto.dal.km) || 0);
   if (c.auto?.vag?.length) {

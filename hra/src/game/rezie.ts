@@ -21,6 +21,9 @@ import {
   um,
   clamp,
   maxHp,
+  maxKg,
+  kg,
+  vahaKs,
   dayN,
   stat,
   stranka,
@@ -58,6 +61,8 @@ import { AUT, naSkluz, veVete } from '../data/auta';
 import { maDomov, domov, jeOsada, skladDoma } from './svet';
 import { Auto, autaTu, cz, vejde } from './obchod';
 import { novaIdA } from './doprava';
+import { jeSpoj } from './koleje';
+import { naVlaku } from './souprava';
 import { objev, objevU, zna } from './cestuj';
 import { jmenovana, pojmenovana, ziskana } from './nalezy';
 import { hl, uzavri, vel } from './hlasy';
@@ -502,6 +507,18 @@ function odvez(i: string, n: number, kam: { /** druh vozidla, do kterého se nal
   kam.dny ||= R.int(2, 4);
   (S.dodavky ||= []).push({ i, n, do: dayN() + kam.dny, kam: d });
 }
+/** Náklad nalezený cestou jde do toho, čím se jede, a zbytek na záda. Vrátí, kolik se vešlo; ostatní zůstane u cesty. */
+function nalozCestou(i: string, n: number): number {
+  const a = CESTA?.auto && !jeSpoj(CESTA.auto) ? CESTA.auto : null,
+    // kdo jede uvnitř vlaku, tomu je skladem jeho náklad
+    veVoze = Math.min(n, a ? vejde(a.id, i) : naVlaku() ? vejde('sklad', i) : 0),
+    // na zádech jen tolik, aby se hráč nepřetížil
+    ks = vahaKs(i),
+    zada = Math.min(n - veVoze, ks ? Math.max(0, Math.floor((maxKg() - kg()) / ks + 1e-6)) : 9999);
+  if (veVoze > 0) pribude(a ? a.nak : S.store, i, veVoze);
+  if (zada > 0) pribude(S.inv, i, zada);
+  return veVoze + zada;
+}
 /** Hodiny strávené příhodou stojí totéž co čekání jinde: jí se, pije, doma se topí a dvůr pracuje. Ublížit samy neumí. */
 function hodiny(G: Hra, min: number, kde?: Kde) {
   if (kde !== 'cesta' && kde !== 'hlas') {
@@ -562,6 +579,12 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   for (const [i, n] of f.vez || []) spend(dosah(kde, G), i, n);
   const kam = { auto: '', dny: 0 };
   for (const [i, n] of f.skl || []) {
+    if (kde === 'cesta' && !f.domu) {
+      const m = nalozCestou(i, n);
+      if (m) got.push({ i, n: zKrabic(i, m) });
+      if (m < n) pozn.push(m ? 'Víc se nevešlo, zbytek zůstal u cesty' : `${it(i).cs}: není kam naložit`);
+      continue;
+    }
     got.push({ i, n: uHlasu ? n : zKrabic(i, n) });
     if (uHlasu) odvez(i, n, kam);
     else pribude(f.domu ? skladDoma() : S.store, i, n);
@@ -636,6 +659,8 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   const zmen = (k: 'warm' | 'food' | 'water' | 'rad' | 'nrg', n: number) => {
     const pred = S[k];
     S[k] = clamp(pred + n, 0, 100);
+    // co příhoda udělá s tělem cestou, to platí i po příjezdu: na konci se to přičte k tomu, co udělala cesta sama
+    if (kde === 'cesta' && S.nacestu && k !== 'rad') (S.nacestu.telo ||= {})[k] = (S.nacestu.telo[k] || 0) + S[k] - pred;
     f = { ...f, [k]: Math.round((S[k] - pred) * 10) / 10 };
   };
   if (f.warm) zmen('warm', f.warm);

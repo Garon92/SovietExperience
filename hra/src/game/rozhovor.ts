@@ -71,7 +71,7 @@ import {
   kamDomu,
   vylec
 } from './lide';
-import { BEZ_TERMINU, SLIB, slib, slibChce, splnPrani, ukolOd } from './ukoly';
+import { BEZ_TERMINU, SLIB, slib, slibChce, slibNe, splnPrani, ukolOd } from './ukoly';
 import { povest, zTabulky } from './rezie';
 import { cvic } from './vyvoj';
 import { obdarovan } from './moc';
@@ -380,6 +380,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         cs: SLIB[p]?.replace('{co}', MESTO[c.pn!]?.cs || '?') || 'Slíbit pomoc',
         ic: 'quest',
         pod: slibChce(c),
+        off: slibNe(c) || undefined,
         t: praniJak(c) + ' ' + BEZ_TERMINU
       });
   } else if (uk) o.push({ id: 'nic', cs: ukolCs(uk), ic: uk.ic, off: 'ještě to není' });

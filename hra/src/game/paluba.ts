@@ -8,6 +8,7 @@ import { stupen } from '../data/tuning';
 import { vejde, type Auto } from './obchod';
 import { SYROVE } from '../data/items';
 import { kolikDa, snezTise, snimSam } from './pouziti';
+import { jidloZ, sytost } from './hrnec';
 import { jdeTopit, zatop } from './stanice';
 import { naVlaku, vlakJa } from './souprava';
 import { druzinaPryc, druzinaSem } from './parta';
@@ -117,7 +118,11 @@ export const proudTu = () => naVlaku() && nejV(vlakJa()?.vag, 'proud') > 0 && sv
 /** Odhad na `min` minut dopředu: co si hráč za tu dobu vezme, po celých kusech a ve stejném pořadí jako doopravdy. Mění `v` = jídlo, voda, teplo a odpočinek. */
 export function palubaOdhad(G: Hra, topivo: [string, number][]): (v: number[]) => void {
   if (!naVlaku()) return () => {};
-  const K = kJidlu(G).map(([, s]) => ({ n: s.n, f: kolikDa(G, s, 'food'), d: it(s), syr: SYROVE.has(s.i) }));
+  // ešus sytí podle toho, co se do něj navařilo, stejně jako když se doopravdy sní
+  const K = kJidlu(G).map(([, s]) => {
+    const j = s.i === 'esus' ? jidloZ(s) : null;
+    return { n: s.n, f: j ? sytost(s) : kolikDa(G, s, 'food'), d: j ? { water: j.water, warm: j.warm || 8, nrg: 0 } : it(s), syr: SYROVE.has(s.i) };
+  });
   return v => {
     if (v[1] < PIT) v[1] = PIT + 25;
     for (let i = 0; i < NARAZ && v[0] < JIST; i++) {

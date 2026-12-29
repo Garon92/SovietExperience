@@ -157,7 +157,7 @@ function boj() {
     zapis: string[] = [];
   Object.assign(S, { t: 720, hold: 'zbran', stats: {}, hp: 100 });
   Object.assign(G, { floor: null, sees: () => true, night: () => 0, calm: bez, hurt: (Game.prototype as any).hurt, skryte: [], mode: 'boj' });
-  Object.assign(G, { drop: bez, music: bez, killed: bez, opened: () => true });
+  Object.assign(G, { drop: bez, music: bez, killed: bez, zahnan: bez, opened: () => true });
   G.ui.dead = G.ui.flash = G.ui.combat = G.ui.odsun = bez;
   G.ui.float = (_: any, t: string) => zapis.push(t);
   G.ui.banner = (t: string) => zapis.push(t);

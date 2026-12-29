@@ -117,8 +117,16 @@ export function priprava(): Rada[] {
     topi = Math.ceil(uhliDen(c) * topiNavic(c) - 1e-6),
     kamna = c.stations.kamna ? (1440 / HORI.uhli) * topiNavic(c) : 0,
     /** Musí to stačit všem dohromady a sousedům navíc ve skladu, na ten jediný dosáhnou. V batohu to má hráč jen pro sebe a pro kamna. */
-    rada = (k: Rada['k'], vBatohu: number, naNoc: number, prubezne: number, lidem: number, zeSkladu: number): Rada => {
-      const treba = pulnoci * naNoc + Math.ceil(prubezne * d - 1e-6),
+    rada = (
+      k: Rada['k'],
+      vBatohu: number,
+      naNoc: number,
+      prubezne: number,
+      lidem: number,
+      zeSkladu: number,
+      /** co už lidé mají zaplacené */ uz = 0
+    ): Rada => {
+      const treba = Math.ceil(pulnoci * naNoc - uz - 1e-6) + Math.ceil(prubezne * d - 1e-6),
         celkem = treba ? vse[k] / treba : 99,
         sousedi = zeSkladu > 0 ? lidem / zeSkladu : 99,
         naDen = naNoc + prubezne;
@@ -127,13 +135,16 @@ export function priprava(): Rada[] {
         vse: vse[k],
         ma: Math.min(vse[k], Math.floor(Math.min(celkem, sousedi) * treba + 1e-6)),
         treba,
-        dni: naDen ? Math.min(vse[k] / naDen, zeSkladu > 0 ? sousedi * pulnoci : 99) : 99,
+        dni: naDen && treba ? Math.min(vse[k] / naDen, zeSkladu > 0 ? sousedi * pulnoci : 99) : 99,
         batoh: vBatohu > 0 && sousedi < 1 && sousedi < celkem
       };
     },
     o: Rada[] = [rada('jidlo', porci(B), lide + parta, hrac, lide ? jidloLidi(L) : porci(L), pulnoci * (lide + parta))];
   // kamna uberou ze stejné hromady, než přijde poslední půlnoc
-  if (!topiMesto(c)) o.push(rada('teplo', topiva(c, B), topi, kamna, topivoLidi(L), topi && pulnoci * topi + Math.ceil(kamna * doPosledni)));
+  // a co lidem od včerejška ještě žhne v kamnech, to už ze skladu nikdo nevezme
+  const zar = Math.min(pulnoci * topi, c.zle?.zar || 0),
+    donest = Math.ceil(pulnoci * topi - zar - 1e-6);
+  if (!topiMesto(c)) o.push(rada('teplo', topiva(c, B), topi, kamna, topivoLidi(L), donest && donest + Math.ceil(kamna * doPosledni), zar));
   return o;
 }
 /** Kolikrát víc se ve vánici spálí. Utěsněná okna to skoro srovnají. */

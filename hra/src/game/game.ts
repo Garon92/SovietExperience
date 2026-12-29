@@ -59,6 +59,7 @@ import {
   mod,
   has,
   take,
+  jeZam,
   spend,
   cityS,
   hour,
@@ -169,6 +170,7 @@ import { jedeVlak, naVlaku, vlakJa } from './souprava';
 import { teploVoze } from './sila-vlaku';
 import { naladaVlaku, postavObraz, zrusObraz } from './vlak-obraz';
 import { odpV, palubaKus, palubaOdhad, proudTu } from './paluba';
+import { snezTise } from './pouziti';
 /** Kde může ležet cihla nebo hrst součástek. */
 /** Kde je na první pohled vidět, že je plno. */
 const PLNE = ['uhlak', 'obili', 'bavlna', 'kozesiny', 'vojsko', 'hrob', 'kompoty', 'brambory', 'zila', 'truhlarna', 'sarkofag'];
@@ -439,6 +441,11 @@ export class Game {
     this.e.scene.add(this.me.a.root);
     this.lvl = this.city.lvl;
     this.unpack(c.seen);
+    if (c.mapa) {
+      delete c.mapa;
+      this.view.reveal(this.city.w / 2, this.city.h / 2, Math.max(400, Math.hypot(this.city.w, this.city.h)));
+      this.packSeen();
+    }
     this.bags();
     const hb = this.city.blds[c.base.b];
     if (hb) this.view.reveal(hb.x + (hb.dir ? hb.D : hb.L) / 2, hb.z + (hb.dir ? hb.L : hb.D) / 2, 40);
@@ -2367,11 +2374,11 @@ export class Game {
     }
     // láhev v batohu večer nevydrží
     if (stranka('pije') && hour() >= 19 && this.mode === 'volno' && !this.spi() && !dnes('pil')) {
-      const l = S.inv.find(s => s.i === 'vodka' || s.i === 'vino');
+      // zamčená láhev vydrží. Udělá totéž, jako když si ji hráč dá sám
+      const l = S.inv.find(s => (s.i === 'vodka' || s.i === 'vino') && !jeZam(s) && !s.jm);
       if (l) {
         pouzij('pil');
-        take(S.inv, l);
-        dejUc('opily', 180);
+        snezTise(this as any, S.inv, l);
         this.ui.toast('Jen jednu. Na zahřátí', 'vodka', -1);
       }
     }
@@ -2667,6 +2674,9 @@ export class Game {
     void vyhra;
   }
   killed(id: string) {
+    void id;
+  }
+  zahnan(id: string) {
     void id;
   }
   searched(k: string, L: St[] = []) {

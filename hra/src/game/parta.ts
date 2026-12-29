@@ -70,9 +70,13 @@ export function denZdravi(G: Game, c: City): Crew[] {
     const l = q.vyp ? 0 : c.stations.lekar || 0;
     if (q.hp) pridejZdravi(G, q, zivoty(q) * (0.4 + l * 0.3));
     if (!q.zran) continue;
-    if (l) q.zran -= l > 2 ? 1e6 : l * 480;
-    if (lezi(q)) continue;
-    q.zran = q.hp = undefined;
+    if (lezi(q)) {
+      if (l) q.zran -= l > 2 ? 1e6 : l * 480;
+      if (lezi(q)) continue;
+      q.hp = undefined;
+    }
+    // kdo vstal už dřív, ten si nechá, co se mu od té doby stalo: hojí se to jako každá jiná rána
+    q.zran = undefined;
     V.push(q);
   }
   return V;

@@ -344,7 +344,9 @@ export function vBytech(c: City, k: string): number {
   );
 }
 /** Kdo z hlídky za oknem ještě žije. Přesně ti, které hráč uvnitř potká. */
-export function hlidky(G: Game, b: number, sec: number, f: number, n: number): string[] {
+export const hlidky = (G: Game, b: number, sec: number, f: number, n: number): string[] => hlidkyKdo(G, b, sec, f, n).map(q => q[0]);
+/** Totéž i s tím, kdo to je: stejný člověk, jakého by hráč potkal uvnitř. */
+export function hlidkyKdo(G: Game, b: number, sec: number, f: number, n: number): [string, string][] {
   const c = G.c,
     B = G.city.blds[b],
     k = [b, sec, f, n].join('/'),
@@ -352,13 +354,18 @@ export function hlidky(G: Game, b: number, sec: number, f: number, n: number): s
   if (o !== 'marod' && o !== 'lupici') return [];
   const P = partaV(c, k),
     L = P
-      ? [...Array(P.n).keys()].map(i => k + ':p' + i)
+      ? [...Array(P.n).keys()].map((i): [string, string] => [k + ':p' + i, G.koho(P.i as 'maroder', P.key! + 'p' + i, P.sil)])
       : B.styl && !(jeByty(B) || jeDum(B))
         ? skupiny(c, B, sec, f)
             .filter(s => s.g !== 'd')
-            .flatMap(s => [...Array(kolikVe(c, k + ':' + s.g, s)).keys()].map(i => k + ':' + s.g + '.' + i))
-        : [...Array(vBytech(c, k)).keys()].map(i => k + ':' + i);
-  return L.filter(id => !c.dead[id]);
+            .flatMap(s =>
+              [...Array(kolikVe(c, k + ':' + s.g, s)).keys()].map((i): [string, string] => [
+                k + ':' + s.g + '.' + i,
+                ZLI.includes(s.kdo) ? G.koho(s.kdo as any, k + ':' + s.g + i) : s.kdo
+              ])
+            )
+        : [...Array(vBytech(c, k)).keys()].map((i): [string, string] => [k + ':' + i, G.koho(o === 'lupici' ? 'lupic' : 'maroder', k + i)]);
+  return L.filter(q => !c.dead[q[0]]);
 }
 /** Hlavní obyvatel patra, podle něj svítí okna. */
 export function oknoOcc(c: City, b: Bld, sec: number, f: number): Occ {

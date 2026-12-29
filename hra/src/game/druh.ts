@@ -15,7 +15,7 @@ import { naVlaku } from './souprava';
 import { MOD } from '../data/rules';
 import { QN } from '../data/items';
 import type { Hra } from './base';
-import { chceJit, jedlici, nezbyde, pijeTen, probuzeni, smir, snidane, zabava } from './domov';
+import { chceJit, dozrajeDoRana, jedlici, nezbyde, pijeTen, probuzeni, smir, snidane, zabava } from './domov';
 import { spoluhraci } from './karty';
 import { obdarovan } from './moc';
 import { nocRec, pamatuj, poznej, praceRec, praniJak, praniRec, maRys, tajRec, veta, vylec } from './lide';
@@ -27,7 +27,7 @@ import { srovnejVypravy } from './vyprava';
 import { cerstva, chut, DARKY, JIDLO_DAR, jdeDat, klicKusu, type Moz, type Odp } from './rozhovor';
 import { domov, maDomov } from './svet';
 import { dejUc, zrusUc } from './ucinky';
-import { hotovyUkol, slib, SLIB, slibChce, ukolOd, BEZ_TERMINU } from './ukoly';
+import { hotovyUkol, slib, SLIB, slibChce, slibNe, ukolOd, BEZ_TERMINU } from './ukoly';
 import { ukolCs } from './adresa';
 import { vedle } from './veci';
 import { cvic } from './vyvoj';
@@ -98,7 +98,7 @@ const sKym = (G: Hra, q: Crew) => ranoU(G, q).naj;
 /** Na jak velkou část z nich ráno nezbyde jídlo: 0 nikdo, 1 všichni. */
 function hladRano(G: Hra, q: Crew): number {
   const { c, naj, zas, vlak } = ranoU(G, q);
-  return naj.length ? nezbyde(c, naj, zas, vlak) / naj.length : 0;
+  return naj.length ? nezbyde(c, naj, zas, vlak, dozrajeDoRana(G, c)) / naj.length : 0;
 }
 /** Jedno možné ráno: jestli se najedl, co udělá věrnost a jestli odejde. */
 type Rano = { hlad: boolean; mood: number; ver: number; v: number; jde: boolean };
@@ -121,12 +121,12 @@ function rana(G: Hra, q: Crew): { hlad: number; L: Rano[] } {
     pije = (x: Crew) => pijeTen(x, den),
     jinych = r.naj.filter(x => x !== q && x !== s && pije(x)).length,
     L = new Map<string, Rano>();
-  for (const { hlad, tepla } of snidane(r.c, r.naj, r.zas, r.vlak)) {
+  for (const { hlad, tepla } of snidane(r.c, r.naj, r.zas, r.vlak, dozrajeDoRana(G, r.c))) {
     // stačí okraje: první dva a poslední dva hladoví, najedení teplým a najedení studeným
     const mista = [...new Set([0, hlad, hlad + tepla, N].flatMap(x => [x - 2, x - 1, x, x + 1]))].filter(i => i >= 0 && i < N),
       jak = (x: Crew, i: number, lahev: boolean) => {
         const p = probuzeni(x, R0, { hlad: i < hlad, tepla: vari || i - hlad < tepla, lahev });
-        return { hlad: i < hlad, ...p, jde: chceJit(x, p.ver, p.mood, hlad > 0) };
+        return { hlad: i < hlad, ...p, jde: chceJit(x, p.ver, p.mood, i < hlad) };
       },
       pridej = (a: Rano, b?: Rano) => {
         const jde = a.jde && (!m || !!b?.jde),
@@ -436,6 +436,7 @@ function prani(G: Hra, q: Crew, k: Clovek, Z: St[][]): Moz[] {
       cs: SLIB[p]?.replace('{co}', MESTO[k.pn!]?.cs || '?') || 'Slíbit pomoc',
       ic: 'quest',
       pod: slibChce(k),
+      off: slibNe(k) || undefined,
       t: `${praniJak(k)} ${BEZ_TERMINU}`
     }
   ];
@@ -512,7 +513,10 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
       ? { t: 'A kde to máš?', pozn: [z], ok: false }
       : { t: rec(vec ? DAREK.dar : ['To ti nezapomenu.', 'Děkuju. Vážně.']), pozn: ['věrnost +25'], ok: true };
   }
-  if (id === 'slib') return { t: slib(G, k), ok: true };
+  if (id === 'slib') {
+    const ne = slibNe(k);
+    return { t: slib(G, k), pozn: ne ? [ne] : undefined, ok: !ne };
+  }
   if (id === 'osetrit') {
     const z = osetri(G, q);
     G.oblecParty?.();

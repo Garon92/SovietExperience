@@ -150,6 +150,7 @@ export function prepadeni(G: Hra, c: Cesta): { s: any; k: any } {
       ic: 'meat',
       p: 88,
       da: [['maso', 1]],
+      dar: 1,
       ok: F(mt('Mají dost. Ty taky.')),
       no: F(mt('Chtějí víc než maso.'), { boj })
     } as Vol);
@@ -248,6 +249,7 @@ export function porucha(G: Hra, c: Cesta): { s: any; k: any } {
       ic: 'vodka',
       p: 90,
       da: [['vodka', 1]],
+      dar: 1,
       ok: F('Za hodinu hotovo. Za láhev.', { h: 1 }),
       no: F('Vypil ji a odjel.', { h: 3 })
     } as Vol);

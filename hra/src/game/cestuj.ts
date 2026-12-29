@@ -484,7 +484,11 @@ export async function doCasti(G: Hra, id: string, jak: JakCast, /** z metra naho
       en = b && G.city.entries.find(e => e.b === b.id);
     if (en) G.naUlici([en.out[0], en.out[1] + 1], 0);
   }
-  if (nov) {
+  // kdo cestou padl, toho tam donesli: poprvé tu bude, až sem dojde po svých
+  const padl = G.poSmrti();
+  if (nov && padl) G.c.donesen = 1;
+  else if (!padl && (nov || G.c.donesen)) {
+    delete G.c.donesen;
     stat('casti');
     G.xp(45);
     zapis('train', `Poprvé: ${misto(id)!.cs}`);
@@ -495,7 +499,7 @@ export async function doCasti(G: Hra, id: string, jak: JakCast, /** z metra naho
   G.save();
   G.checkGoals();
   if (N.length) n.news = N;
-  if (jak === 'pesky' && R.ch(0.4)) {
+  if (jak === 'pesky' && !padl && R.ch(0.4)) {
     const v = vyber(G, 'cesta');
     if (v) G.spust(v, 'cesta', 1200);
   }

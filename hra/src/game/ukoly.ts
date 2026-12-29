@@ -9,14 +9,15 @@ import { ITEMS } from '../data/items';
 import { MESTO } from '../data/cities';
 import { PRN, RYS, CO_CHCE } from '../data/lide';
 import { DOVCS, Dov } from '../data/postava';
-import { pamatuj, uloz, veta, vylec, uHrace, praniJak, sklon, maRys, nesplnitelne, praniRec } from './lide';
+import { pamatuj, uloz, veta, vylec, uHrace, praniJak, sklon, maRys, mestoMa, nesplnitelne, praniRec } from './lide';
 import { povest } from './rezie';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
 import { audio } from '../audio/audio';
 import { kmM, jeSpoj } from './doprava';
 import { AUT } from '../data/auta';
-import { kMestu, odVlaku } from '../data/mista';
+import { jeMale, jeVlak, kMestu, odVlaku } from '../data/mista';
+import { maDomov } from './svet';
 import type { Auto } from './obchod';
 import { mn } from '../core/rod';
 const L = () => (S.ukoly ||= []);
@@ -38,14 +39,31 @@ export const SLIB: Record<string, string> = {
   svetlo: 'Slíbit světla',
   klid: 'Slíbit klidný vchod'
 };
+/**
+ * Proč se to tady a teď slíbit nedá. '' = dá.
+ * Přání toho, kdo s hráčem žije, se tím nemění: ve vlaku, v osadě i v cizím městě prostě počká, až bude kde ho splnit.
+ */
+export function slibNe(c: Clovek): string {
+  const p = c.prani || '';
+  if (!['vzkaz', 'najit', 'svetlo', 'klid'].includes(p) || !uHrace(c.id)) return '';
+  if (!jeVlak(S.city)) return !nesplnitelne(p) ? '' : p === 'svetlo' && mestoMa.byty ? 'až ve městě, kde bydlíš' : 'až ve městě';
+  const m = odVlaku(S.city),
+    c0 = S.cities[m];
+  if (S.vlak?.j) return 'až vlak zastaví';
+  if (jeMale(m) || !c0) return 'až ve městě';
+  // byt se ve městě hledá, až když v něm hráč je; světla a klid se počítají i odsud
+  if (p === 'vzkaz' || p === 'najit') return 'až vystoupíš';
+  return p === 'svetlo' && !maDomov(c0) ? 'až ve městě, kde bydlíš' : '';
+}
 export const BEZ_TERMINU = 'Nespěchá to, a když to nevyjde, nic se nestane.';
 /** Co přesně slib obnáší a jak na tom hráč je. Vidět to musí být dřív, než kývne. */
 export function slibChce(c: Clovek): string {
-  const m = cityS();
+  // z vlaku se slibuje městu, u kterého stojí
+  const m = S.cities[odVlaku(S.city)] || cityS();
   if (c.prani === 'domu') return `${Math.round(kmM(S.city, c.pn!) / 10) * 10} km odsud, pojede s tebou`;
-  if (c.prani === 'pomsta') return `zabít ${mn(+(c.pn || 2), 'lupiče nebo marodéra', 'lupiče nebo marodéry', 'lupičů nebo marodérů')}`;
+  if (c.prani === 'pomsta') return `vyřídit ${mn(+(c.pn || 2), 'lupiče nebo marodéra', 'lupiče nebo marodéry', 'lupičů nebo marodérů')}`;
   if (c.prani === 'vzkaz') return 'donést ho do bytu tady ve městě';
-  if (c.prani === 'najit') return 'prohledat jeden byt tady ve městě';
+  if (c.prani === 'najit') return 'podívat se do jednoho bytu tady ve městě';
   if (c.prani === 'svetlo') return `rozsvítit ${mn(+(c.pn || 5), 'okno', 'okna', 'oken')}, teď svítí ${oken(m)}`;
   if (c.prani === 'klid') {
     const k = Math.max(-1, ...Object.values(m.houses).map(h => (h.mine ? h.klid : -1)));
@@ -55,9 +73,10 @@ export function slibChce(c: Clovek): string {
 }
 /** Hráč něco slíbí. Vrátí větu, kterou člověk odpoví. */
 export function slib(G: Hra, c: Clovek): string {
+  if (slibNe(c)) return 'Teď ne. Až na to bude místo.';
   uloz(c);
-  // starší přání, které tady nejde splnit: řekne si o věc
-  if (nesplnitelne(c.prani)) {
+  // starší přání cizího člověka, které tady nejde splnit: řekne si o věc
+  if (!uHrace(c.id) && nesplnitelne(c.prani)) {
     c.prani = 'vec';
     c.pn = CO_CHCE[hash(c.id) % CO_CHCE.length];
     return praniRec(c);
