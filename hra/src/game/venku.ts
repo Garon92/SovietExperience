@@ -2,7 +2,29 @@
 import type { Hra } from './base';
 import type { P2 } from '../world/level';
 import type { Prop, Prop as Put } from '../world/estate';
-import { S, add, mk, has, spend, take, it, clamp, dayN, stat, stranka, temp, obdobi, um, maxHp, mod, cityS, sviti } from '../core/state';
+import {
+  S,
+  add,
+  mk,
+  has,
+  spend,
+  take,
+  it,
+  clamp,
+  dayN,
+  stat,
+  stranka,
+  temp,
+  obdobi,
+  um,
+  maxHp,
+  mod,
+  cityS,
+  sviti,
+  proNedam,
+  zRuky,
+  zaplat
+} from '../core/state';
 import { KOPANI, NA_HALDE, Lozisko } from '../data/vyroba';
 import { PROPS } from '../world/props';
 import { R } from '../core/rng';
@@ -84,9 +106,10 @@ const ROZDELAT: VecV = {
   min: 20,
   dny: 0.02,
   dela: 'Rozdělávám oheň',
+  // co si hráč zamkl, to se nespálí, když je po ruce i něco jiného
   ne: () => (has(S.inv, 'drevo') + has(S.inv, 'uhli') ? '' : 'Chce to dřevo nebo uhlí'),
   f: (G, p) => {
-    spend([S.inv], has(S.inv, 'drevo') ? 'drevo' : 'uhli', 1);
+    spend([S.inv], ['drevo', 'uhli'].find(i => zRuky([S.inv], i)) || (has(S.inv, 'drevo') ? 'drevo' : 'uhli'), 1);
     audio.sfx('zapalka');
     setTimeout(() => audio.sfx('ohen', { vol: 0.7 }), 500);
     G.rozdelejOhen(p);
@@ -686,9 +709,14 @@ export const VENKU_D: Record<string, VecV> = {
     t: 'Za kus masa se z hlídače stane kamarád.',
     min: 6,
     dny: 1,
-    ne: () => (S.zver?.includes('pes') ? 'Psa už máš' : has(S.inv, 'maso') || has(S.inv, 'tusonka') ? '' : 'Chce to maso'),
+    // co si hráč zamkl, to pes nedostane
+    ne: () => {
+      const z = proNedam([S.inv], 'maso') || proNedam([S.inv], 'tusonka');
+      return S.zver?.includes('pes') ? 'Psa už máš' : zRuky([S.inv], 'maso') || zRuky([S.inv], 'tusonka') ? '' : z ? 'Maso ' + z : 'Chce to maso';
+    },
     f: () => {
-      take(S.inv, S.inv.find(s => s.i === 'maso') || S.inv.find(s => s.i === 'tusonka')!, 1);
+      const co = ['maso', 'tusonka'].find(i => zRuky([S.inv], i));
+      if (!co || !zaplat([S.inv], [[co, 1]])) return { t: 'Nemáš mu co dát', q: 0 };
       audio.sfx('bark');
       if (!hod(0.3 + S.a.vyr * 0.045 + (stranka('psi') ? 0.3 : 0), 'pes')) return { t: 'Vzal si maso a zavrčel', q: -1 };
       (S.zver ||= []).push('pes');

@@ -416,10 +416,11 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       kusy = zaTo = 0;
       co = v.s;
       return n => {
-        const m = O.nakladK(v.k).includes(v.s) ? Math.min(n, v.s.n) : 0,
-          c = m && prodej(v, m, true);
+        const c = O.nakladK(v.k).includes(v.s) && prodej(v, Math.min(n, v.s.n), true);
         if (!c) return 0;
+        // prodat se mohlo i míň: co si hráč nechává doma, to na pult nešlo
         const b = zpet[zpet.length - 1],
+          m = b.s.n,
           a = kusy ? zpet[zpet.length - 2] : null;
         if (a) {
           zpet.pop();

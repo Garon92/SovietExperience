@@ -2,7 +2,7 @@
 import type { Fight } from './combat';
 import type { Unit } from './units';
 import { SPD, wait } from './units';
-import { S, it, maxHp, has } from '../core/state';
+import { S, it, maxHp } from '../core/state';
 import { ITEMS } from '../data/items';
 import { DOSAH_HODU } from '../data/boj';
 
@@ -62,7 +62,7 @@ async function krok(F: Fight) {
   const w = S.eq[S.hold],
     jina = S.hold === 'zbran' ? 'zbran2' : 'zbran',
     w2 = S.eq[jina],
-    ma = (s?: typeof w) => !!s && (!it(s).ammo || F.nabito(s) >= (it(s).use || 1) || has(S.inv, it(s).ammo!) > 0);
+    ma = (s?: typeof w) => !!s && (!it(s).ammo || F.maNaRanu(s));
   if (!ma(w) && ma(w2)) {
     S.hold = jina;
     G.dress();

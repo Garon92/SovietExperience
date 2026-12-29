@@ -148,6 +148,24 @@ export const volno = (Y: any, k: string): [number, number] | undefined => {
   for (let z = 2; z < Y.E.h - 3; z++) for (let x = 2; x < Y.E.w - 3; x++) if (!Y.why(k, x, z, 0)) return [x, z];
 };
 
+/** Postaví víc strojů pohromadě, ať na sebe dosáhnou dráty: [druh, o kolik dál x, z, co v něm je]. */
+export const sestava = (Y: any, L: [string, number, number, any?, number?][]): any[] => {
+  for (let z = 2; z < Y.E.h - 12; z++)
+    for (let x = 2; x < Y.E.w - 12; x++) {
+      const M = new Set<string>();
+      if (
+        L.every(
+          ([k, a, b, , r = 0]) =>
+            !Y.why(k, x + a, z + b, r) && Y.cells({ k, x: x + a, z: z + b, r }).every((p: number[]) => !M.has(p.join()) && !!M.add(p.join()))
+        )
+      ) {
+        const o = L.map(([k, a, b, x0, r = 0]) => Y.put(k, x + a, z + b, r, x0 || {}));
+        Y.index();
+        return o;
+      }
+    }
+  throw Error('Není místo pro sestavu');
+};
 export const osoba = (G: any, n: number, x: any = {}) => Object.assign(G.novyCrew(novyClovek('vorkuta/c' + n, rng(n), 'sever')), x);
 export const pocet = (L: St[] | undefined, i: string) => (L || []).reduce((a, s) => a + (s.i === i ? s.n : 0), 0),
   /** další město s bytem a skladem */ druhe = (id: string) => {
@@ -187,9 +205,6 @@ export function boj() {
     ...{ blood: bez, hluk: bez }
   });
   G.F = f;
-  f.occ = (x: number, z: number) => G.units.some((u: any) => u.st !== 'mrtvy' && u.x === x && u.z === z);
-  f.partak = (x: number, z: number) => f.mates.find((u: any) => u.st !== 'mrtvy' && u.x === x && u.z === z);
-  f.plno = (x: number, z: number) => f.occ(x, z) && !f.partak(x, z);
   const postav1 = (id: string, x: number, z = 3): any => {
       const d = FOES[id],
         u: any = { ...telo, x, z, px: x, pz: z, side: 'zly', st: 'zly', fx: {}, path: [], k: 1, mor: 75, hp: d.hp, max: d.hp, foe: d, D: 1 };

@@ -238,7 +238,10 @@ export function zaMnou(G: Game, u: Unit) {
   );
   if (!p || p.length < 2) return;
   const e = G.floor && G.lvl.doorAt(u.x, u.z, Math.sign(p[0][0] - u.x), Math.sign(p[0][1] - u.z));
-  if (e && !e.open && !e.brick) G.floor!.setDoor(e, true);
+  if (e && !e.open && !e.brick) {
+    G.floor!.setDoor(e, true);
+    G.c.doors[e.id] = 1;
+  }
   u.goto(p.slice(0, -1).slice(0, 7));
 }
 /** Který z lidí hráče to je: jde s ním, pracuje kolem domu, sedí doma, nebo stojí na hlídce. Voják, cizí a odvlečený ne. */

@@ -1,5 +1,6 @@
 // Malá okénka u věcí ve skutečné hře: bedna, dveře, domovník, vchod, poklop a všechny stroje. Každé se musí vejít na obrazovku,
-// nic z něj nesmí čouhat a na všechno se musí dát dojet. V plné bedně se posouvá kolečkem, i když se otevře znovu.
+// nic z něj nesmí čouhat a na všechno se musí dát dojet. V plné bedně se posouvá kolečkem, i když se otevře znovu, a výkup při držení
+// tlačítka hlásí, co se opravdu prodalo.
 // Pouští se: node tools/build.mjs --robot && node tools/test/okenka.mjs
 import { open } from '../drive.mjs';
 import fs from 'node:fs';
@@ -45,6 +46,56 @@ function zmer(co) {
     if (nad < -2 || pod > (s ? s.scrollHeight : e.offsetHeight) + 2) o.add('nedá se na to dojet: ' + jm(x));
   }
   return [...o].slice(0, 3).map(t => `${co}: ${t}`);
+}
+/** Běží ve hře: podrží pravé tlačítko na věci ve výkupu. Co hra ohlásí, to se muselo opravdu prodat, i když si hráč část nechává doma. */
+function drzVykup() {
+  const { G, ui, S } = se,
+    vady = [],
+    puvodni = [S.store, S.inv, S.rub, G.c.min],
+    toast = ui.toast,
+    cekej = window.setTimeout;
+  for (const [ma, necha] of [
+    [18, 0],
+    [18, 5],
+    [40, 7],
+    [3, 3]
+  ]) {
+    ui.cur && ui.close(true);
+    G.mode = 'volno';
+    G.lock = false;
+    S.inv = [];
+    S.store = [{ i: 'srot', n: ma }];
+    S.rub = 1000;
+    G.c.min = necha ? { srot: necha } : {};
+    const hlasi = [],
+      fronta = [],
+      kolik = () => S.store.reduce((a, s) => a + (s.i === 'srot' ? s.n : 0), 0),
+      kdo = `výkup ${ma}, nechává ${necha}`;
+    ui.trh('vykup');
+    ui.toast = t => hlasi.push(t);
+    // časovače držení se přehrají hned
+    window.setTimeout = (f, t, ...v) => (t >= 40 && t <= 400 && typeof f === 'function' ? (fronta.push(f), -2) : cekej(f, t, ...v));
+    try {
+      const el = document.querySelector('.vyk .it[data-k]');
+      el?.dispatchEvent(new PointerEvent('pointerdown', { button: 2, buttons: 2, bubbles: true }));
+      for (let i = 0; i < 80 && fronta.length; i++) fronta.shift()();
+      window.dispatchEvent(new PointerEvent('pointerup', { button: 2, bubbles: true }));
+    } finally {
+      window.setTimeout = cekej;
+      ui.toast = toast;
+    }
+    const ubylo = ma - kolik(),
+      rika = +(hlasi.map(t => /×(\d+)/.exec(t)?.[1] || (/: \+/.test(t) ? 1 : 0)).at(-1) || 0);
+    if (rika !== ubylo) vady.push(`${kdo}: ohlášeno ${rika}, prodalo se ${ubylo}, ${hlasi}`);
+    if (kolik() < necha || (ma > necha && !ubylo)) vady.push(`${kdo}: ve skladu zbylo ${kolik()}`);
+    const zpet = document.querySelector('.trh [data-zpet]');
+    if (ubylo && !zpet) vady.push(`${kdo}: prodej nejde vzít zpátky`);
+    zpet?.click();
+    if (kolik() !== ma || Math.abs(S.rub - 1000) > 0.01) vady.push(`${kdo}: po vrácení ${kolik()} kusů a ${S.rub} rublů`);
+  }
+  ui.close(true);
+  [S.store, S.inv, S.rub, G.c.min] = puvodni;
+  return vady;
 }
 /** Běží ve hře: otevře jedno okénko po druhém. */
 async function projdi(STROJE) {
@@ -185,6 +236,7 @@ await Promise.all(
         }
         const o = await p.eval(`await (async () => { ${zmer}; return await (${projdi})(${JSON.stringify(STROJE)}); })()`);
         for (const t of [...new Set(o.vady)]) vada(kde + t);
+        for (const t of await p.eval(`(${drzVykup})()`)) vada(kde + t);
         if (o.bez.length > 6) vada(`${kde}bez okénka: ${o.bez}`);
         // dvě velikosti běží naráz: napřed přečíst, pak teprve přičíst
         const kolik = await p.eval('window.OKEN');

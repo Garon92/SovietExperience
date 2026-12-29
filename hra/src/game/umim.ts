@@ -77,21 +77,27 @@ export const skryty = (G: Game) => vTme(G) || (S.stats.kourdo || 0) > S.t;
 /** Koho hráč uspal, ten nic nevidí, neslyší a nepozdraví. */
 export const uspany = (u: { spi?: number }) => (u.spi || 0) > S.t;
 /** Kdo je za dveřmi, když máš dobré uši. */
-const KDO: Record<string, string> = {
-  nic: 'nikdo',
-  najemnik: 'nájemník',
-  najemnice: 'nájemnice',
-  dva: 'dva nájemníci',
-  lide: 'živí lidé',
-  lupici: 'zloději',
-  krysy: 'krysy',
-  psi: 'smečka psů',
-  marod: 'ozbrojení',
-  domovnik: 'domovník'
+const KDO: Record<string, [jeden: string, vic: string]> = {
+  najemnik: ['nájemník', 'nájemníci'],
+  najemnice: ['nájemnice', 'nájemnice'],
+  dva: ['nájemník', 'dva nájemníci'],
+  lide: ['živý člověk', 'živí lidé'],
+  lupici: ['zloděj', 'zloději'],
+  krysy: ['krysa', 'krysy'],
+  psi: ['pes', 'smečka psů'],
+  marod: ['jeden ozbrojený', 'ozbrojení'],
+  domovnik: ['domovník', 'domovník a jeho lidé']
 };
+/** Kdo je v bytě za dveřmi doopravdy: živí, bez hráčových lidí. */
+export const zaDvermi = (G: Game, d: Door): Unit[] =>
+  G.units.filter(u => u.st !== 'mrtvy' && !u.crew && u.side !== 'druh' && G.floor!.room(u.x, u.z)?.flat === d.flat);
 export const kdoTam = (G: Game, d: Door) => {
-  const F = G.floor!;
-  return KDO[G.occ(F.b.id, F.sec, F.f, d.flat)] || 'nikdo';
+  const F = G.floor!,
+    L = zaDvermi(G, d),
+    o = G.occ(F.b.id, F.sec, F.f, d.flat),
+    // ze dvou nájemníků může zbýt jen jeden z nich
+    [jeden, vic] = KDO[o === 'dva' && L.length === 1 && L[0].id.endsWith(':1') ? 'najemnice' : o] || ['někdo', 'někdo'];
+  return !L.length ? 'nikdo' : (L.length > 1 ? vic : jeden) + (L.every(uspany) ? ', spí' : '');
 };
 // ——— dveře ———
 export function dvere(G: Game, d: Door): Volba[] {

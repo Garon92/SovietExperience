@@ -562,7 +562,7 @@ const sance = (u: Unit, t: Tip): T => {
       if (rana) r.push(['rána uprostřed', `${rana[0]}–${rana[1]}`]);
       r.push(['zasáhne do', cs(R) + ' m']);
       // vlastní kyselina hráče neleptá a kouř ani světlice nezraňují; výbuch si nevybírá
-      if ((h.hod === 'ohen' || h.hod === 'vybuch') && u.dist(t.G.me) <= R) r.push(['dosáhne i na tebe', '', -1]);
+      if ((h.hod === 'ohen' || h.hod === 'vybuch') && F.dopadneNa(u.x, u.z, t.G.me, R)) r.push(['dosáhne i na tebe', '', -1]);
     }
   } else if (F.my && !F.mimo(u)) {
     const c = F.chance(u);

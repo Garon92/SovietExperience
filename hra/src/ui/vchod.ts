@@ -59,7 +59,16 @@ export function dverePop(U: Ui, d: Door, f: Flat) {
       if (U.cur === 'door') U.close();
       return;
     }
-    msg = ({ nikdo: 'Nikdo se neozval.', sum: 'Šššš… Někdo tam je, ale neotevře.', nekdo: 'Něco se tam pohnulo.', nic: '' } as any)[r || ''] || '';
+    msg =
+      (
+        {
+          nikdo: 'Nikdo se neozval.',
+          sum: 'Šššš… Někdo tam je, ale neotevře.',
+          nekdo: 'Něco se tam pohnulo.',
+          spi: 'Uvnitř někdo tvrdě spí.',
+          nic: ''
+        } as any
+      )[r || ''] || '';
     if (e.isConnected) draw();
   });
 }

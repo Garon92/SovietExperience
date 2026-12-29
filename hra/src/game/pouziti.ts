@@ -2,7 +2,7 @@
 import { jdeTopit, zatop } from './stanice';
 import { sytiV } from './souprava';
 import { jidloZ, ucinkyEsusu, zlePoBrecce } from './hrnec';
-import { vMetru } from './podzemi';
+import { podMestem, vMetru } from './podzemi';
 import { OPIJE, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import type { Hra } from './base';
 import { nemocV } from './vliv';
@@ -71,14 +71,16 @@ const uspi = (G: Hra, u: Unit, min: number) => {
   L[u.id] = u.spi = Math.max(L[u.id] || 0, S.t + min);
   u.path = [];
 };
-const kdeHraje = (G: Hra) => 'hudba' + G.c.id + ':' + (G.floor ? G.floor.b.id + '/' + G.floor.sec : 'ulice');
+/** V tunelech a štolách pod městem: s domem nahoře to nemá nic společného. */
+const podZemi = (G: Hra) => podMestem(G.floor) || vMetru(G.floor);
+const kdeHraje = (G: Hra) => 'hudba' + G.c.id + ':' + (podZemi(G) ? 'pod' : G.floor ? G.floor.b.id + '/' + G.floor.sec : 'ulice');
 /** V tomhle vchodě už dnes někdo hrál a podruhé to nezabere. */
-const uzZnaji = (G: Hra) => !!G.floor && !G.isHome() && !!dnes(kdeHraje(G)) && !povol('hudebnik');
+const uzZnaji = (G: Hra) => !!G.floor && !podZemi(G) && !G.isHome() && !!dnes(kdeHraje(G)) && !povol('hudebnik');
 /** Hraní pro lidi kolem: uklidní dům, zahřeje náladu. */
 const hudba = (G: Hra, sila: number, cs: string) => {
   const F = G.floor,
     k = kdeHraje(G);
-  if (F && !G.isHome()) {
+  if (F && !podZemi(G) && !G.isHome()) {
     if (uzZnaji(G)) return chyba(G, 'Tuhle už znají', 'music');
     G.calm(povol('hudebnik') ? sila * 1.8 : sila, cs, 'music');
   } else {

@@ -95,7 +95,7 @@ export function dosahy(Y: Y, k: string, x: number, z: number, ja?: Mach): Dosah 
               : k === 'kombajn'
                 ? q.k === 'pole' && d(q) <= r
                 : k === 'reflektor'
-                  ? q.k === 'kulomet' && d(q) <= r
+                  ? q.k === 'kulomet' && d(q) <= r + 1e-6
                   : false
       ),
       n = M.length;

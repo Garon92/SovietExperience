@@ -374,7 +374,8 @@ export function vejde(k: Kam, i: string): number {
 export function koupit(G: Hra, i: string, n: number, kam: Kam): number {
   n = Math.min(n, vejde(kam, i), naSklade(i));
   if (n < 1) return 0;
-  const c = cenaKoupe(i, n);
+  // do útraty patří, co se opravdu zaplatilo
+  const c = naCenu(cenaKoupe(i, n));
   if (!plat(c)) return 0;
   const d = ITEMS[i];
   if (d.zb) {
@@ -392,11 +393,11 @@ export function koupit(G: Hra, i: string, n: number, kam: Kam): number {
 /** Za kolik se obchodovalo: počítá se na desetník přesně, ať se prodává po kuse, nebo najednou. */
 export const obrat = (k: 'koupeno' | 'prodano', c: number) => void (S.stats[k] = Math.max(0, desetnik((S.stats[k] || 0) + c)));
 /** Co se dnes u tohohle pultu přetočilo tam a zpátky: [kolik kusů má hráč navíc, nejvíc, nejmíň]. */
-let TOC: { kde: string; m: Record<string, [number, number, number]> } = { kde: '', m: {} };
 const toceni = (i: string) => {
-  const kde = S.seed + '|' + S.city + '|' + dayN();
-  if (TOC.kde !== kde) TOC = { kde, m: {} };
-  return (TOC.m[i] ||= [0, 0, 0]);
+  const c = cityS();
+  // pamatuje si to město i po načtení, ale jen do půlnoci
+  if (c.toc?.d !== dayN()) c.toc = { d: dayN(), m: {} };
+  return (c.toc.m[i] ||= [0, 0, 0]);
 };
 /** Kolik z těch kusů je opravdový obchod. Koupit a hned vrátit tentýž kus nikoho nic nenaučí. */
 function otoc(i: string, n: number): number {

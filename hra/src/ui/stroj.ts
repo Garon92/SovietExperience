@@ -331,11 +331,15 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
         V = r.vz || [],
         jede = V.filter(v => v.st).length;
       return (
-        `<div class="flw pp"><span class="c1" ${T('Vozíky', 'Dovezou ze zásob i od stroje ke stroji, co nikdo jiný nevozí.', [
-          ['v pohybu', String(jede)],
-          ['uveze naráz', String(Y.uveze(m))],
-          ['obslouží strojů', String(r.kol?.length || 0)]
-        ])}>${ic('vozik')}${jede}/${m.voz || VOZY.zaklad}</span></div>` +
+        `<div class="flw pp"><span class="c1" ${T(
+          'Vozíky',
+          'Dovezou ze zásob i od stroje ke stroji, co nikdo jiný nevozí. Na pár kusů chvíli počkají, jestli nepřibude.',
+          [
+            ['v pohybu', String(jede)],
+            ['uveze naráz', String(Y.uveze(m))],
+            ['obslouží strojů', String(r.kol?.length || 0)]
+          ]
+        )}>${ic('vozik')}${jede}/${m.voz || VOZY.zaklad}</span></div>` +
         ((m.voz || VOZY.zaklad) < VOZY.max
           ? `<div class="ac3 lep"><button class="bt" data-m="voz" ${G.can(VOZY.cena) ? '' : 'disabled'}>${ic('plus')}Další vozík</button><div class="cst">${ui.cost(VOZY.cena)}</div></div>`
           : '')

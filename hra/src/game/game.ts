@@ -4,6 +4,7 @@ import { kramTick } from './pult';
 import { dorovnejPalandy, vratNaMisto } from './zarid';
 import { dorovnejTrofeje, vratSkryte, zabydli } from './pamet';
 import { dorovnejMapu, dovezl, prinesl } from './dalsikraj';
+import { denPultu } from './jentady';
 import { zapis } from './denik';
 import { ozveSe } from './obchod';
 import { KRAJ } from '../data/kraje';
@@ -437,6 +438,8 @@ export class Game {
     this.street = [];
     const c = this.c;
     this.mesto(first);
+    // co na pultu leží dnes, to se nezmění tím, že se město večer rozsvítí
+    denPultu();
     this.me = new Unit('ja', this.look(postavicka(POV[S.cls].look, S.tvar)), 0, 0, 0, 'ja', false);
     this.pastiM = [];
     this.e.scene.add(this.me.a.root);
@@ -3496,7 +3499,7 @@ export class Game {
   /** Kdo otevřel, ten přijde ke dveřím a stoupne si tak, aby ho hráč viděl. `kdo` = koho volá nejdřív, `pak` = co se stane, až dojde. */
   private kDverim(d: Door, kdo?: string, pak: () => void = () => {}) {
     const F = this.floor!,
-      L = this.units.filter(u => u.st !== 'mrtvy' && !u.crew && F.room(u.x, u.z)?.flat === d.flat),
+      L = umim.zaDvermi(this, d).filter(u => !umim.uspany(u)),
       u = L.find(u => kdo && u.npc?.id === kdo) || L[0];
     if (!u) return pak();
     if (u.st === 'sedi') {
@@ -3541,7 +3544,9 @@ export class Game {
       h = this.house(F.b.id, F.sec),
       k = fk(F.b.id, F.sec, F.f, d.flat),
       who = this.occ(F.b.id, F.sec, F.f, d.flat),
-      alive = this.units.some(u => u.st !== 'mrtvy' && F.room(u.x, u.z)?.flat === d.flat);
+      uvnitr = umim.zaDvermi(this, d),
+      // koho hráč uspal, ten klepání neslyší a otevřít nepřijde
+      alive = uvnitr.some(u => !umim.uspany(u));
     if (how === 'zvonit') {
       (h.rung ||= {})[d.id] = Math.max(1, S.t);
       this.me.play('search');
@@ -3572,6 +3577,10 @@ export class Game {
       if (alive) {
         this.ui.float([d.x + 0.5, F.y + 1.6, d.z + 0.5], R.pick(['Šramot…', 'Ticho!']), '#ffb09a');
         return 'nekdo';
+      }
+      if (uvnitr.length) {
+        this.ui.float([d.x + 0.5, F.y + 1.6, d.z + 0.5], 'Chrr…', '#a9d2ff');
+        return 'spi';
       }
       return 'nikdo';
     }
@@ -3825,7 +3834,7 @@ export class Game {
     const F = this.floor!,
       p: P2 = [this.me.x, this.me.z];
     for (const u of this.units)
-      if (u.foe && u.a.look.kind === 'najemnik' && u.st !== 'mrtvy') {
+      if (u.foe && u.a.look.kind === 'najemnik' && u.st !== 'mrtvy' && !umim.uspany(u)) {
         u.lure = p;
         u.st = 'bloudi';
         u.t = 0;
@@ -4193,7 +4202,12 @@ export class Game {
     if (u.honi > 0 && (u.side !== 'zly' || !u.foe)) u.honi = 0;
     if (u.honi > 0 && this.zaHracem(u, dt, u.dist(this.me))) return;
     // kdo spí, nic nerozhoduje a nikam nejde
-    if ((u.spi || 0) > S.t) return void (u.path = []);
+    if (umim.uspany(u)) {
+      u.path = [];
+      // ani si nezapamatuje, co kde zaslechl
+      u.lure = undefined;
+      return;
+    }
     if (u.cin) return zij(this, u);
     const h = this.floor && this.house(this.floor.b.id, this.floor.sec),
       ten = u.a.look.kind === 'najemnik',

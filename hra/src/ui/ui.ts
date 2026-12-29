@@ -2131,11 +2131,13 @@ export class Ui extends Panels implements UI {
     const F = this.G.floor!,
       o = this.G.occ(F.b.id, F.sec, F.f, d.flat),
       r = rng(hash(d.id + 'ucho')),
-      al = this.G.units.some(u => u.st !== 'mrtvy' && F.room(u.x, u.z)?.flat === d.flat),
+      L = umim.zaDvermi(this.G, d),
+      al = L.length > 0,
       // po zaklepání se ozve každý, kdo uvnitř je
       ok = r() * 10 < 3.2 + S.a.roz * 0.9 || !!this.G.house(F.b.id, F.sec).rung?.[d.id];
     if (!ok) return ['search', 'nic neslyšíš'];
     if (!al) return ['quiet', 'ticho'];
+    if (L.every(umim.uspany)) return ['sleep', 'někdo chrápe'];
     // bez proudu televize nehraje, slyšet je jen člověk
     const tv = this.G.maProud(F.b.id);
     return (

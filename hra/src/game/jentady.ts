@@ -5,7 +5,7 @@ import { S, add, cityS, clamp, dayN, kusy, stat, sviti } from '../core/state';
 import { KRAJOVA } from '../data/krajove';
 import { MESTO } from '../data/cities';
 import { jeMale, obecM } from '../data/mista';
-import { cenaKoupe, nakladK, obrat, plat, vejde, type Kam } from './obchod';
+import { cenaKoupe, naCenu, nakladK, obrat, plat, vejde, type Kam } from './obchod';
 import { cvic } from './vyvoj';
 /** Kolik kusů za den přibude ve středním rozsvíceném městě. Co se spaluje a taví, toho je hodně, stroje jsou po kuse. */
 const DENNE: Record<string, number> = {
@@ -38,36 +38,46 @@ export function denneJen(c: City): number {
   return DENNE[i] * VEL[clamp(v, 0, 5)] * (sviti(c.id) ? 1 : 0.4);
 }
 export const stropJen = (c: City) => Math.max(1, Math.floor(denneJen(c) * DNI));
-/** Kolik kusů tu dnes leží. Na úplně prvním pultu je aspoň jeden: nikdo nejede přes půl Svazu nadarmo. */
+type Pult = NonNullable<City['jen']>;
+/** Úplně první pult: zásoba na tři dny, a aspoň jeden kus. Nikdo nejede přes půl Svazu nadarmo. */
+const novyPult = (za: number): Pult => ({ d: dayN(), n: Math.max(1, za * 3), r: za });
+/** Jak to na pultu vypadá právě teď. Co na něm leží, to z něj nezmizí, ani když město zhasne; jen už nepřibývá. */
+function pult(c: City): Pult {
+  const j = c.jen,
+    za = denneJen(c);
+  if (!j) return novyPult(za);
+  // dokud z něj nikdo nebral a ve městě se nic nezměnilo, leží tam pořád to samé
+  if (j.r === za) return { ...j, d: dayN() };
+  return { d: dayN(), n: Math.max(j.n, Math.min(stropJen(c), j.n + za * Math.max(0, dayN() - j.d))) };
+}
+/** Každé ráno se na pulty dá, co za noc přibylo: podle toho, jestli se v tom městě zrovna svítí. */
+export function denPultu() {
+  for (const c of Object.values(S.cities)) if (jenTu(c)) c.jen = pult(c);
+}
+/** Kolik kusů tu dnes leží. */
 export function zasobaJen(id = S.city): number {
   const c = S.cities[id];
-  if (!c || !jenTu(c)) return 0;
-  const j = c.jen;
-  if (!j) return Math.max(1, Math.floor(denneJen(c) * 3));
-  return Math.floor(Math.min(stropJen(c), j.n + denneJen(c) * Math.max(0, dayN() - j.d)) + 1e-6);
+  return c && jenTu(c) ? Math.floor(pult(c).n + 1e-6) : 0;
 }
 /** Za kolik dní tu bude další celý kus: počítá se i to, co už se nastřádalo. */
 export function dalsiJen(id = S.city): number {
   const c = S.cities[id],
     za = c ? denneJen(c) : 0;
   if (!za || !c.jen) return 1;
-  const ma = Math.min(stropJen(c), c.jen.n + za * Math.max(0, dayN() - c.jen.d));
+  const ma = pult(c).n;
   return Math.max(1, Math.ceil((Math.floor(ma + 1e-6) + 1 - ma) / za - 1e-6));
 }
 /** Odebere z pultu a zapíše, odkdy se zase plní. */
 export function odeberJen(id: string, n: number) {
   const c = S.cities[id];
-  if (!c) return;
-  const j = c.jen,
-    ma = j ? Math.min(stropJen(c), j.n + denneJen(c) * Math.max(0, dayN() - j.d)) : zasobaJen(id);
-  c.jen = { d: dayN(), n: Math.max(0, ma - n) };
+  if (c && jenTu(c)) c.jen = { d: dayN(), n: Math.max(0, pult(c).n - n) };
 }
 export function koupitJen(G: Hra, n: number, kam: Kam): number {
   const i = jenTu();
   if (!i) return 0;
   n = Math.min(n, vejde(kam, i), zasobaJen());
   if (n < 1) return 0;
-  const c = cenaKoupe(i, n);
+  const c = naCenu(cenaKoupe(i, n));
   if (!plat(c)) return 0;
   odeberJen(S.city, n);
   add(nakladK(kam), kusy(i, n));

@@ -3,6 +3,7 @@
 import { darPodz } from './podzemi';
 import { dilKraje } from './zastavky';
 import { S, City, Crew, Mach, St, clamp, dayN, has, it, mod, prizen, spend, take, um } from '../core/state';
+import { nocniDvur } from './dvory';
 import { najezdSila } from './vliv';
 import { KOUR_NAJEZD, KULOMET, STAVBY, STUPNE, Stavba, zbranV } from '../data/vyroba';
 import { silaN } from './vyzkum';
@@ -15,7 +16,8 @@ import { obecM } from '../data/mista';
 import { R } from '../core/rng';
 
 export const STAVBY_OBRANA = new Set(['kulomet', 'delo', 'vez', 'reflektor', 'sirena']);
-export const ZDROJE = ['kotel', 'agregat', 'vetrnik', 'vodni', 'akumulator', 'rozvadec'];
+/** Všechno, co dává proud: podle ceníku staveb, ať se nezapomene na nové. */
+export const jeZdroj = (k: string) => (STAVBY[k as Stavba]?.kw || 0) < 0;
 /** Dvůr očima nájezdu. Co se z dálky neví jistě, to se odhadne střízlivě. */
 export interface Dvorek {
   c: City;
@@ -34,14 +36,8 @@ export const prodC = (c: City) => stroje(c).filter(m => m.hp > 0 && (STAVBY[m.k 
 export const jeMaly = (c: City) => prodC(c) < 3;
 /** Obrana domova, když u ní hráč není: co ví a co má na sobě on, to doma chybí. */
 export const dumC = (c: City) => Math.max(8, obranaM(c) - Math.round((mod('def') + S.lvl * 1.5) * proud(c)));
-/** Dvůr, u kterého hráč není: běží, co má podle posledního měření proud. */
-export const dvorekZdalky = (c: City): Dvorek => ({
-  c,
-  sklad: (c.sklad ||= []),
-  dum: dumC(c),
-  kour: stroje(c).reduce((a, m) => a + (m.hp > 0 ? STAVBY[m.k as Stavba]?.kour || 0 : 0), 0) * 0.7,
-  bezi: k => (STAVBY[k as Stavba]?.kw && !ZDROJE.some(z => stoji(c, z)) ? 0 : stoji(c, k))
-});
+/** Dvůr, u kterého hráč není: běží a kouří z něj, co by běželo a kouřilo, kdyby u něj v noci stál. */
+export const dvorekZdalky = (c: City): Dvorek => ({ c, sklad: (c.sklad ||= []), dum: dumC(c), ...nocniDvur(c) });
 /** Co je doma a dá se odnést, v rublech. */
 export const bohatstvi = (L: St[]) => L.reduce((a, s) => a + it(s).val * s.n, 0);
 /** Kolik by si kdo řekl za klid. Podle toho, co je doma a kolik se toho svítí. */
@@ -89,7 +85,10 @@ export function odhad(d: Dvorek, t: Tah, n = kolik(d, t), navic = 0): Odhad {
     lit = d.bezi('reflektor') > 0,
     H = hlidkuji(c),
     dum = naHlidce(c),
-    V = Math.min(H.length + dum, stoji(c, 'vez')),
+    // na věž někdo musí: obsadí se první, stejně jako když se hlídka rozbíhá
+    V = stroje(c)
+      .filter(m => m.k === 'vez' && m.hp > 0)
+      .slice(0, H.length + dum),
     zespod = t === 'zespoda',
     atk = Math.round(n * (9 + Math.min(40, dayN()) * 0.3 + silaNajezdu(c) * 2.4) * (VAHA[Q.jak] || 1));
   // malý domov nemá dvůr, zato dveře a zámek
@@ -110,7 +109,7 @@ export function odhad(d: Dvorek, t: Tah, n = kolik(d, t), navic = 0): Odhad {
   o += (H.reduce((a, q) => a + 10 * platny(q), 0) + 8 * dum) * (t === 'tisi' ? 1.6 : 1);
   if (prizen('armada') >= 4) o += 26;
   o +=
-    V * 14 * Q.kul * (1 + silaN('n_palba')) +
+    V.reduce((a, m) => a + zbranV(m).dmg * zbranV(m).dost ** 0.5, 0) * 14 * Q.kul * (1 + silaN('n_palba')) +
     Math.min(3, d.bezi('delo')) * (1 + silaN('n_palba')) * (t === 'zhari' ? 26 : 11) * (has(d.sklad, 'voda') > 3 ? 1 : 0.2);
   // houkání do mlhy i do ticha: kdo se spoléhá na to, že o něm nikdo neví, ten uteče
   if (d.bezi('sirena')) o *= t === 'tisi' || t === 'mlha' ? 1.6 : 1.12;
@@ -149,10 +148,10 @@ export const pohromade = (L: string[], max: number) => {
     .map(([x, n]) => (n > 1 ? `${n}× ${x}` : x))
     .join(', ');
 };
-/** Který stroj by si odvezli: ten nejcennější, ale nikdy poslední zdroj proudu. */
+/** Který stroj by si odvezli: ten nejcennější, ale nikdy zdroj proudu. */
 export function kteryStroj(c: City): Mach | null {
   const cena = (m: Mach) => (STAVBY[m.k as Stavba]?.cost || []).reduce((a, [i, n]) => a + it(i).val * n, 0) * (1 + (m.lv || 0) * 0.5),
-    L = stroje(c).filter(m => m.hp > 0 && STAVBY[m.k as Stavba]?.recs && !ZDROJE.includes(m.k));
+    L = stroje(c).filter(m => m.hp > 0 && STAVBY[m.k as Stavba]?.recs && !jeZdroj(m.k));
   return L.length > 3 ? L.sort((a, b) => cena(b) - cena(a))[Math.min(L.length - 1, 1 + (L.length % 3))] : null;
 }
 /** Koho by si odvedli: ne posledního, ne raněného a ne toho, kdo je pryč. */
@@ -218,7 +217,7 @@ export function skoda(d: Dvorek, t: Tah, zle: number, zavora = false): Skoda {
     );
   } else if (J === 'proud')
     rozbij(
-      M.filter(m => m.k === 'sloup' || ZDROJE.includes(m.k)),
+      M.filter(m => m.k === 'sloup' || jeZdroj(m.k)),
       b
     );
   else if (J === 'zbrane') rozbij(M.filter(m => STAVBY_OBRANA.has(m.k)).concat(M.filter(m => !STAVBY_OBRANA.has(m.k)).slice(0, 2)), b + 1);

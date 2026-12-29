@@ -418,8 +418,16 @@ for (const sv of ['', 'doma', 'batoh'])
       Y: Yard = G.yard,
       c = G.c;
     for (let i = 0; i < 3; i++) Y.put('sklad', ...volno(Y, 'sklad'), 0);
-    if (delo) Y.put('delo', ...volno(Y, 'delo'), 0);
-    if (zdroj) Y.put('agregat', ...volno(Y, 'agregat'), 0);
+    // dělo potřebuje drát ke zdroji a zdroj palivo v nádrži, stejně jako když je u dvora hráč
+    const [x, z] = volno(Y, 'agregat');
+    if (zdroj) Y.put('agregat', x, z, 0, { in: { ropa: 5 } } as any);
+    if (delo) {
+      const L: [number, number][] = [];
+      for (let a = -7; a < 8; a++) for (let b = -7; b < 8; b++) if (!Y.why('delo', x + a, z + b, 0)) L.push([a, b]);
+      const [a, b] = L.sort((p, q) => Math.hypot(...p) - Math.hypot(...q))[0];
+      Y.put('delo', x + a, z + b, 0);
+    }
+    Y.index();
     S.store = [kusy('voda', 15), kusy('ropa', 20)];
     presun(G, 'inta');
     const d = dvorekZdalky(c),

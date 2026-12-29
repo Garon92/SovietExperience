@@ -319,7 +319,15 @@ export interface City {
   zakD?: number;
   /** pult pod pultem a jestli o něm hráč ví */ pult?: any;
   /** regál armády a kooperativy */ regal?: any;
-  /** pult s krajovou věcí: kolik jí zbylo a kdy se to počítalo */ jen?: { d: number; n: number };
+  /** pult s krajovou věcí: kolik jí zbylo a kdy se to počítalo; r = nikdo z něj ještě nebral a tolik tehdy přibývalo za den */ jen?: {
+    d: number;
+    n: number;
+    r?: number;
+  };
+  /** co se dnes na trhu přetočilo tam a zpátky: věc → [kolik kusů má hráč navíc, nejvíc, nejmíň] */ toc?: {
+    d: number;
+    m: Record<string, [number, number, number]>;
+  };
   /** zajatci na práci: do kterého dne */ zaj?: number[];
   pultik?: 1;
   /** vraky už jsou rozmístěné */ vraky?: 1;
@@ -592,7 +600,7 @@ export interface YardS {
   byl?: string;
   /** nejvíc kusů, kolik kdy stálo: zkušenost se dává jen za nové */ nej?: Record<string, number>;
   /** potrubí: dlaždice z×1000+x */ tr?: number[];
-  /** co mají vozíky zrovna naložené, ať se to při zavření hry neztratí */ nv?: [string, number][];
+  /** co mají vozíky zrovna naložené, ať se to při zavření hry neztratí */ nv?: [string, number, 1?][];
   /** co teče v potrubí: [jedna z jeho dlaždic, co, kolik] */ tq?: [number, string, number][];
   /** plán závodu: co, kolik, kolik už bylo na začátku */ norma?: Norma;
   /** kolik plánů po sobě je splněných */ serie?: number;
@@ -1537,8 +1545,10 @@ export const take = (L: St[], s: St, n = 1) => {
   if (s.n <= 0) L.splice(k, 1);
   return { ...s, n: m };
 };
-/** Pojmenovaná, upravená ani zamčená výbava se nikdy nespotřebuje jako obyčejná surovina. */
-export const svoje = (s: St) => !!s.jm || !!s.up?.length || !!s.mt?.length || (!!s.zam && !!ITEMS[s.i].slot);
+/** Kazeta, na které je určitá nahrávka. S obyčejnou si ji nikdo splést nesmí. */
+export const nahravka = (s: St) => s.i === 'kazeta' && !!s.u?.length;
+/** Pojmenovaná, upravená ani zamčená výbava se nikdy nespotřebuje jako obyčejná surovina. Ani vzácná nahrávka. */
+export const svoje = (s: St) => !!s.jm || !!s.up?.length || !!s.mt?.length || (!!s.zam && !!ITEMS[s.i].slot) || nahravka(s);
 /** Kolik kusů jde dát, prodat nebo zpracovat; bez pojmenovaných a upravených. */
 export const volne = (L: St[], i: string) => L.reduce((a, s) => a + (s.i === i && !svoje(s) ? s.n : 0), 0);
 const vzacna = (s: St) => !!s.jm && !ITEMS[s.i].slot && ITEMS[s.i].cat !== 'nastroj';
@@ -1622,7 +1632,7 @@ export const proNedam = (Ls: St[][], i: string): string =>
 export const proDrzi = (Ls: St[][], i: string): string => {
   if (Ls.some(L => volne(L, i) > 0)) return '';
   const s = Ls.flat().find(s => s.i === i && svoje(s));
-  return !s ? '' : s.zam ? 'máš jen zamčené' : s.jm ? 'máš jen pojmenované' : 'máš jen vylepšené';
+  return !s ? '' : s.zam ? 'máš jen zamčené' : s.jm ? 'máš jen pojmenované' : nahravka(s) ? 'máš jen vzácnou nahrávku' : 'máš jen vylepšené';
 };
 export const kgOf = (L: St[]) => L.reduce((a, s) => a + it(s).kg * s.n, 0);
 /** Cena věci: kvalita ji zvedá, opotřebení sráží až o půlku. */

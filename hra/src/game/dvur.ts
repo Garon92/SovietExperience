@@ -38,7 +38,7 @@ import {
   Dvorek,
   Odhad,
   STAVBY_OBRANA,
-  ZDROJE,
+  jeZdroj,
   bohatstvi,
   koho,
   kolik,
@@ -294,13 +294,7 @@ export class Dvur extends Game {
   /** Dvůr, jak ho uvidí nájezd: co opravdu běží, to se počítá. */
   dvorek(): Dvorek {
     const Y = this.yard;
-    return {
-      c: this.c,
-      sklad: S.store,
-      dum: this.defense(),
-      kour: Y.kour(),
-      bezi: k => Y.y.m.filter(m => m.k === k && Y.rt.get(m)?.st === 'jede').length
-    };
+    return { c: this.c, sklad: S.store, dum: this.defense(), kour: Y.kour(), bezi: k => Y.y.m.filter(m => m.k === k && Y.vNajezdu(m)).length };
   }
   /** O kolik lidí víc přijde za kouřem z pecí a kotlů. */
   kourem() {
@@ -1025,7 +1019,7 @@ export class Dvur extends Game {
           : f === 'proud'
             ? m.k === 'sloup'
               ? -16
-              : ZDROJE.includes(m.k)
+              : jeZdroj(m.k)
                 ? -12
                 : o
                   ? -3
@@ -1216,7 +1210,7 @@ export class Dvur extends Game {
   aimAt(m: Mach, F: Unit[]): [Unit, number] | null {
     const Y = this.yard,
       [x, z] = Y.mid(m),
-      lit = Y.y.m.some(q => q.k === 'reflektor' && Y.rt.get(q)?.st === 'jede' && Math.hypot(q.x - m.x, q.z - m.z) < REFLEKTOR.r),
+      lit = Y.y.m.some(q => q.k === 'reflektor' && Y.rt.get(q)?.st === 'jede' && Y.dosviti(q, m)),
       D = KULOMET.dost * zbranV(m).dost + (lit ? 3 : 0);
     let b: Unit | null = null,
       bd = D;

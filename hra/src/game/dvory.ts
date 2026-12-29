@@ -11,7 +11,7 @@ import { ITEMS } from '../data/items';
 import { cil, davek, dohotov, hotovoD, pridejDavky } from './vyzkum';
 import { maDomov, domov, postav } from './svet';
 import { cisloObd } from './obdobi';
-import { HNOJIVA, HORI, Yard, kybl, maNaDavku, podleKlice, skl, znamRecept } from './yard';
+import { HNOJIVA, HORI, Yard, ZABRANY, kybl, maNaDavku, podleKlice, skl, znamRecept } from './yard';
 import { meze, rekne } from './rizeni';
 import { tma } from './nebe';
 import { zapisDruhy } from './vynosy';
@@ -22,6 +22,7 @@ import { tempoLidi } from './obyvatele';
 import { normaPryc, prapor } from './norma';
 import { zajK } from './umeni';
 import { obecM } from '../data/mista';
+import { denPultu } from './jentady';
 /** Kolik minut práce dvora se vejde do dne, kdy na něj nikdo nedohlíží. Lidé u strojů jsou už v rychlosti dvora (`yspeed`). */
 export const MIN_DEN = 14.4;
 const kus = (i: string) => it(i).stack || 1;
@@ -118,6 +119,38 @@ export function zapisTok(G: Hra) {
   // chvilka na dvoře nic neříká, platí starší údaj
   if (q.t < 40 && c.tok) return;
   zapis(c, q);
+}
+/**
+ * Jak to na dvoře vypadá v noci, když u něj hráč není: kolik se z něj kouří a co má proud. Nechá se chvíli běžet na kopii hry,
+ * takže platí totéž, co kdyby u něj stál: filtry, palivo, sloupy, čidla i vypnuté stroje.
+ */
+export function nocniDvur(c: City): { kour: number; bezi(k: string): number } {
+  if (!c.yard?.m.some(m => m.hp > 0 && !ZABRANY.has(m.k))) return { kour: 0, bezi: () => 0 };
+  return naKopii(s => {
+    const id = c.id,
+      k = s.cities[id];
+    if (id !== s.city) {
+      s.store = k.sklad || [];
+      s.city = id;
+    }
+    const E = postav(k),
+      Y = new Yard(k, E),
+      B = new Map<string, number>(),
+      v = tempoLidu({ c: k, yard: { y: k.yard! } }) * tempoDvora(k);
+    let kour = 0;
+    Y.night = true;
+    // tuhle noc fouká, jak fouká, ne jako v průměru za den
+    Y.env = { ...okoliV(k, E), vitr: vitr() };
+    // napřed z toho, co mají stroje v sobě, a pak ještě jednou, až jim vozíky a pásy něco přivezou
+    for (const sec of [2, 18]) {
+      Y.run(sec, v);
+      const N: Record<string, number> = {};
+      for (const m of k.yard!.m) if (Y.vNajezdu(m)) N[m.k] = (N[m.k] || 0) + 1;
+      for (const q in N) B.set(q, Math.max(B.get(q) || 0, N[q]));
+      kour = Math.max(kour, Y.kour());
+    }
+    return { kour, bezi: q => B.get(q) || 0 };
+  });
 }
 /** V jakém počasí a období dvůr bez hráče jede: vítr v průměru za celý den. */
 function okoliV(c: City, E: Estate): Yard['env'] {
@@ -630,6 +663,7 @@ export function denDvoru(G: Hra, N: string[], cesta = false) {
   const sum = new Map<string, number>();
   let n = 0;
   mereno = 0;
+  denPultu();
   for (const [id, c] of Object.entries(S.cities)) {
     if (id === S.city && !cesta) continue;
     if (c.tok && dvurZije(c)) {

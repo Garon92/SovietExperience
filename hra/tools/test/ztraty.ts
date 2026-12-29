@@ -429,10 +429,11 @@ async function bajonety() {
           over(!hluk && !klid && nab() === pred, `${kde}: hluk ${hluk}, klid ${klid}, nábojů ${nab()} z ${pred}`);
           over(rada === 'Klik: bodneš.' && san === 100, `${kde}: vysvětlivka „${rada}“, šance ${san}`);
         } else if (chce === 'strili') over(rana?.ammo && hluk >= 6 && rada === 'Klik: vystřelíš.', `${kde}: „${rada}“ a útočí ${rana?.id}`);
-        else if (chce === 'nabije' || (!nuz && rezerva))
+        // nabíjí se, jen když z toho bude rána: na dávku jeden náboj nestačí a místo přebíjení se udeří
+        else if (chce === 'nabije' || (!nuz && rezerva >= (it(s).use || 1)))
           over(!rana && s.z! > 0 && nab() === pred && rada === 'Klik: nabiješ.', `${kde}: „${rada}“, v zásobníku ${s.z}`);
         else if (chce === 'daleko') over(!rana, `${kde}: útočí na dálku ${rana?.id}`);
-        else over(rana?.id === 'pest', `${kde}: útočí ${rana?.id}`);
+        else over(rana?.id === 'pest' && !s.z && nab() === pred && rada === 'Klik: udeříš.', `${kde}: „${rada}“ a útočí ${rana?.id}`);
       }
 }
 
