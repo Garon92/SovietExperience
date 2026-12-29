@@ -35,7 +35,7 @@ export function konecStretu() {
   bezi = undefined;
 }
 /** Po načtení: počká, až hráč zavře okna, a začne to, co před zavřením hry nezačalo nebo neskončilo. */
-export function dohrajStret(G: Hra) {
+export function dohrajStret(G: Hra, hlas = 'Tohle ještě neskončilo') {
   const s = S.stret,
     hra = S;
   if (!s) return;
@@ -44,7 +44,7 @@ export function dohrajStret(G: Hra) {
     if (S.city !== s.m) return void delete S.stret;
     if (G.mode === 'konec') return;
     if (G.mode !== 'volno' || G.lock || G.ui.cur || G.ui.st.on || G.ui.zar?.on) return void setTimeout(pust, 400);
-    G.ui.toast('Tohle ještě neskončilo', 'swords', -1);
+    if (hlas) G.ui.toast(hlas, 'swords', -1);
     zacniStret(
       G,
       G.units.find(q => q.id === s.u && q.npc && q.st !== 'mrtvy')

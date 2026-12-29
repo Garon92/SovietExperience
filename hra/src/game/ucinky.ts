@@ -19,6 +19,11 @@ export const zrusUc = (id: string) => {
   S.uc = S.uc.filter(u => u.id !== id);
   return S.uc.length < k;
 };
+/** Zapne nebo zhasne světlo v ruce. Kdo si opravdu posvítí, toho strach pustí hned, jako u svíčky. */
+export const rozsvit = (on: boolean) => {
+  S.torch = on;
+  if (on) zrusUc('tma');
+};
 /** Co všechno věc vyléčí. Vrátí jména toho, co zmizelo. */
 export function vylec(s: St): string[] {
   const o: string[] = [];

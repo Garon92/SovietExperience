@@ -805,10 +805,12 @@ export function doslapl(G: Game, u: Unit) {
     i = L.findIndex(p => p.k === id && p.x === u.x && p.z === u.z);
   if (i < 0) return;
   const [p] = L.splice(i, 1);
-  sklapla(G, p.t, p.x, p.z, u);
-  stat('pasti');
-  cvic('mec', 40, 'sklapla');
-  kresliPasti(G);
+  G.naraz(() => {
+    sklapla(G, p.t, p.x, p.z, u);
+    stat('pasti');
+    cvic('mec', 40, 'sklapla');
+    kresliPasti(G);
+  });
 }
 export const mojePast = (G: Game) => (G.c.pasti || []).filter(p => p.k === kdeId(G));
 export function seberPast(G: Game, p: Past) {

@@ -88,6 +88,8 @@ export const naCeste = (c: typeof CESTA, zkrat?: (min: number) => number, stoji?
   ZKRAT = (c && zkrat) || null;
   STOJI = (c && stoji) || null;
 };
+/** Čím se zrovna jede: null = pěšky nebo osobním vlakem, undefined = hráč na cestě není. */
+export const vuzCesty = (): Auto | null | undefined => (CESTA ? CESTA.auto : undefined);
 export const cim = () =>
   !CESTA ? 'pesky' : CESTA.auto ? AUT[CESTA.auto.t].kudy : /vlak/i.test(CESTA.cs) || CESTA.ic === 'train' ? 'koleje' : 'pesky';
 const motor = () => !!CESTA?.auto && !['kolo', 'sane', 'sobi', 'drezina'].includes(CESTA.auto.t);
@@ -219,6 +221,7 @@ export interface Vybrana {
   k: Kdo;
   probehla?: () => void;
 }
+const muzeBoj = (s: Sit) => s.o.some(x => x.ok.boj || x.no?.boj);
 /** Vybere situaci pro dané místo. Nic, co hráč viděl za posledních třicet dní. */
 export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): Vybrana | null {
   if (S.prolog) return null;
@@ -233,6 +236,7 @@ export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): Vybrana | 
       q = [...S.parta, ...G.c.crew].find(x => x.id === n.kdo),
       kdo = n.kdo ? (q ? { q } : S.lide[n.kdo] ? { c: S.lide[n.kdo] } : null) : obsad(k, s, kde);
     if (!kdo || (kdo.q && !muzeS(kdo.q, s))) continue;
+    if (o.mirne && muzeBoj(s)) continue;
     return {
       s,
       k: kdo,
@@ -253,7 +257,7 @@ export function vyber(G: Hra, kde: Kde, o: { mirne?: boolean } = {}): Vybrana | 
       if (kde === 'ulice' && !sediSem(s)) continue;
       const v = S.vid[s.id];
       if (v != null && (s.jednou || den - v < cekej)) continue;
-      if (o.mirne && s.o.some(x => x.ok.boj || x.no?.boj)) continue;
+      if (o.mirne && muzeBoj(s)) continue;
       const kdo = obsad(k, s, kde);
       if (!kdo) continue;
       let w = (s.w || 1) * (v == null ? 2 : 1) * (s.kraj ? 2.4 : 1) * (s.pro && N.has(s.pro) ? 1.9 : 1) * (s.kdo === 'parta' ? 1.2 : 1);

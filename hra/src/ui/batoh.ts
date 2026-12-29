@@ -24,6 +24,7 @@ import {
   val,
   temp,
   jeZam,
+  radsiNe,
   zamkni,
   nosit,
   nastavNosit
@@ -492,7 +493,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       .join(
         ''
       )}${d.slot && s.o ? `<span style="color:${s.o > 60 ? 'var(--zle)' : 'var(--t2)'}">opotřebení ${Math.round(s.o)} %</span>` : ''}</div>${U.length ? `<div class="na">${U.join(' · ')}</div>` : ''}</div>${
-      slotOf(s) || s.jm
+      slotOf(s) || s.jm || radsiNe(s)
         ? ''
         : `<div class="kns" data-tip="Nosit u sebe|Kolik jich chceš mít v batohu. Doma to srovná jedno tlačítko.|v batohu=${kusu(s.i)}|Klik na číslo: tolik, kolik máš teď"><small>nosit u sebe</small><span><button data-nos="-1">−</button><b data-nos="0">${n || '–'}</b><button data-nos="1">+</button></span></div>`
     }<div class="ac">${co(s)
@@ -628,6 +629,12 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
   /** Věc leží doma a hráč je pryč: jen se na ni dívá. */
   const daleko = (k: Kde) => k === 'store' && kam === DOMA,
     nedosahne = () => ui.toast('To je doma. Odsud se dá jen podívat', 'home', -1);
+  /** Vezme to teď druhá strana? Když ne, rovnou řekne proč. */
+  const jdeOdlozit = (s: St) => {
+    if (kam === DOMA) return (nedosahne(), false);
+    if (!kam || drziZamek(s)) return false;
+    return kam === TADY || vejde(kam, s.i) >= 1 || (plno(), false);
+  };
   /** Nejrozumnější věc, co se dá s předmětem hned udělat. */
   const rychle = (s: St, k: Kde) => {
     const d = it(s),
@@ -699,6 +706,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     } else if (k === 'inv' && t.k === 'store') return udelej('take', t.s, t.k);
     else if (k === 'store' && t.k === 'inv') return udelej('put', t.s, t.k);
     else if ((k === 'inv' || k === 'store') && t.k === 'eq') {
+      // co nemá kam jít, zůstane na těle: odmítnuté přetažení nikoho neodzbrojí
+      if (k === 'store' && !jdeOdlozit(t.s)) return kresli();
       udelej('off', t.s, 'eq');
       const x = S.inv[S.inv.length - 1];
       if (k === 'store' && x?.i === t.s.i) udelej('put', x, 'inv');
@@ -876,6 +885,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     hled = (ev.target as HTMLInputElement).value;
     sel = null;
     mriz();
+    // s vybranou věcí zmizí i to, co by u postavy změnila
+    telo();
     detail();
   });
   // psaní do hledání nesmí ovládat hru

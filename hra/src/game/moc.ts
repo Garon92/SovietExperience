@@ -58,7 +58,7 @@ import { cvic } from './vyvoj';
 import { zapis } from './denik';
 import { povest, sanceV } from './rezie';
 import { hod } from '../core/stesti';
-import { objev, zna } from './cestuj';
+import { bylVeMeste, objev, zna } from './cestuj';
 import { audio } from '../audio/audio';
 import { maDomov, domov, trafVeCtvrti, skladDoma } from './svet';
 import { prijdou, zije, oken } from './obyvatele';
@@ -885,8 +885,9 @@ function kamTrat(m: string): string | undefined {
     .map(k => HLAVNI[k])
     .find(
       h =>
-        poKolejich(m, h, false) &&
-        !poKolejich(m, h) &&
+        // závěj ani zátaras trať nezruší, jen na ní překážejí
+        poKolejich(m, h, false, 1.6, true) &&
+        !poKolejich(m, h, true, 1.6, true) &&
         !mocS().st.some(q => q.id === 'trat' && ((q.kam === h && q.m === m) || (q.kam === m && q.m === h)))
     );
 }
@@ -940,6 +941,15 @@ export function navez(G: Hra, x: StavS): number {
 /** Záznam čtvrti se staveništěm. Stavby založené dřív, než se to psalo, se najdou podle něj. */
 const kdeStavi = (x: StavS): string | undefined =>
   x.kde && S.cities[x.kde] ? x.kde : zaznamy(x.m).find(c => c.nove?.some(q => q[0] === 'staveniste'))?.id;
+/** Dálková trať leží celá, i když na ní zrovna něco překáží. Vrátí, kolik úseků přibylo. */
+function polozTrat(x: StavS): number {
+  if (x.id !== 'trat' || !x.kam || x.kol) return 0;
+  const L = poKolejich(x.m, x.kam, false, 1.6, true)?.L || [];
+  let n = 0;
+  for (let i = 1; i < L.length; i++) if (!opraveno(L[i - 1], L[i])) (hotovyUsek(klicTrati(L[i - 1], L[i])), n++);
+  if (L.length) x.kol = 1;
+  return n;
+}
 function hotovaStavba(G: Hra, x: StavS, N: string[]) {
   const s = ST5[x.id],
     m = misto(x.m)!;
@@ -959,10 +969,7 @@ function hotovaStavba(G: Hra, x: StavS, N: string[]) {
     'staveniste',
     kde ? mocS().st.filter(q => q !== x && !q.hotovo && kdeStavi(q) === kde && mocS().st.indexOf(q) < mocS().st.indexOf(x)).length : 0
   );
-  if (x.id === 'trat' && x.kam) {
-    const L = poKolejich(x.m, x.kam, false)?.L || [];
-    for (let i = 1; i < L.length; i++) if (!opraveno(L[i - 1], L[i])) hotovyUsek(klicTrati(L[i - 1], L[i]));
-  }
+  polozTrat(x);
   if (x.id === 'kosmodrom') for (const c of CITIES) if (!S.cenik?.[c.id]) zapisCeny(c.id);
   G.poStavbe = x;
 }
@@ -988,14 +995,18 @@ export const petiletkaJde = () => krajuCelych() >= PET_KRAJU || mocS().hot.lengt
 /** Tři plány na výběr; drží se, dokud si hráč nevybere. */
 export function nabidka(): string[] {
   const m = mocS();
-  if (m.nab?.length && m.nab.every(dosazitelny)) return m.nab;
+  // co v nabídce ještě dává smysl, to v ní zůstane; vymění se jen plán, který mezitím nejde splnit nebo mu zmizel háček
+  const drzi = (m.nab || []).filter(id => dosazitelny(id) && platne([P5[id].hacek[0]]).length);
+  if (m.nab?.length && drzi.length === m.nab.length) return m.nab;
   const hot = new Set(m.hot.map(h => h.id)),
     // háček, který dar kraje ruší, by nebyl háček
-    L = PLANY5.filter(p => !hot.has(p.id) && dosazitelny(p.id) && !(p.hacek[0] === 'myto' && dar('k:jih'))),
+    L = PLANY5.filter(p => !hot.has(p.id) && !drzi.includes(p.id) && dosazitelny(p.id) && !(p.hacek[0] === 'myto' && dar('k:jih'))),
     r = rng(hash(S.seed + '/pet/' + m.hot.length));
   // když nových nezbývá dost, doplní se hotovými; plán s háčkem bez účinku až nakonec
-  const zbyva = PLANY5.filter(p => !L.includes(p) && dosazitelny(p.id)).sort((a, b) => +!platne([a.hacek[0]]).length - +!platne([b.hacek[0]]).length);
-  return (m.nab = [...r.shuf(L), ...zbyva].slice(0, 3).map(p => p.id));
+  const zbyva = PLANY5.filter(p => !L.includes(p) && !drzi.includes(p.id) && dosazitelny(p.id)).sort(
+    (a, b) => +!platne([a.hacek[0]]).length - +!platne([b.hacek[0]]).length
+  );
+  return (m.nab = [...drzi, ...[...r.shuf(L), ...zbyva].map(p => p.id)].slice(0, 3));
 }
 /** Cíl plánu: každá další pětiletka chce o něco víc. */
 export const cilPlanu = (id: string) => {
@@ -1008,7 +1019,8 @@ const ZBYVA: Record<string, () => number> = {
   pani: () => KRAJE_SVAZU.filter(k => !pan(k.id)).length,
   svetlo: () => MEST_SVAZU - svitiSvaz(),
   trat: () => useky().length - trate().length,
-  cesty: () => CITIES.reduce((a, c) => a + (c.kraj === 'moskva' ? 0 : casti(c.id).filter(k => !S.cities[k]).length), 0)
+  // celá města, ne čtvrti: stejně, jak se počítá první návštěva
+  cesty: () => CITIES.filter(c => c.kraj !== 'moskva' && !bylVeMeste(c.id)).length
 };
 /** Dá se plán ještě splnit? */
 function dosazitelny(id: string): boolean {
@@ -1024,6 +1036,7 @@ export function vzdejPlan(G: Hra) {
   m.p5 = undefined;
   m.hacky = [];
   m.nab = undefined;
+  G.srovnejHacky();
   G.save();
 }
 export const postupPlanu = () => {
@@ -1049,6 +1062,7 @@ export function zacniPlan(G: Hra, id: string) {
   m.p5 = { id, od: dayN(), z: P5[id].stav ? 0 : mer(P5[id].mer) };
   m.hacky = [P5[id].hacek[0], ...hackyNavic(id)];
   m.nab = undefined;
+  G.srovnejHacky();
   zapis('petiletka', `Pětiletka ${m.hot.length + 1}: ${P5[id].cs}`);
   audio.sfx('level_up');
   G.save();
@@ -1062,6 +1076,7 @@ export function zkusPlan(G: Hra): { P: (typeof PLANY5)[0]; predem: boolean } | n
   if (!m.dary.includes(p.P.dar[0])) m.dary.push(p.P.dar[0]);
   m.hacky = [];
   m.p5 = undefined;
+  G.srovnejHacky();
   stat('petiletek');
   if (predem) S.pts = (S.pts || 0) + 1;
   G.xp(1500);
@@ -1151,6 +1166,8 @@ function denProblemu(G: Hra, N: string[]) {
 function denStaveb(G: Hra, N: string[]) {
   rozbehniStavby();
   for (const x of mocS().st) {
+    // trať, které dřív závěj spolkla koleje, se položí dodatečně
+    if (x.hotovo && polozTrat(x)) N.push(`${ST5[x.id].cs}, ${M(x.m).cs}: koleje leží až do cíle`);
     if (x.hotovo || !x.do || x.do > dayN()) continue;
     const s = ST5[x.id];
     x.f++;

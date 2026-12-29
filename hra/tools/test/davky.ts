@@ -555,6 +555,9 @@ for (const [volne, zamcene, jde, vezme] of [
     for (const vyhra of [false, true]) {
       sem('rostov-na-donu', 2);
       delete S.stats.myto;
+      // z minulého pokusu tu mohlo zůstat nedokončené smlouvání
+      delete G.c.draz;
+      delete G.c.uv;
       S.rub = rub;
       const dalsi: any[] = [];
       G.spust = (v: any) => dalsi.push(v);

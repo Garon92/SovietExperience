@@ -12,6 +12,7 @@ import { dorazil, nocNaCeste } from './cestuj';
 import { prisli, vyklid, vystupTady } from './nadrazi';
 import { mn } from '../core/rod';
 import { nasedli } from './ukoly';
+import { stehujKram } from './kram';
 
 /** Naloží, odjede, dojede a vyloží. Vrátí, jestli se jelo. */
 export async function stehujSe(G: Hra, P: StehPlan): Promise<boolean> {
@@ -72,6 +73,8 @@ function hotovo(G: Hra, P: StehPlan, v: Vylozeno): string[] {
   G.xp(v.nov ? 200 : 60);
   // maringotky a nový dvůr jsou vidět, až když se město postaví znovu
   G.prekresli();
+  // krám se postaví hned: na staré adrese se už neprodává
+  stehujKram(G);
   G.checkGoals();
   G.save();
   return N;

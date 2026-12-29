@@ -145,7 +145,7 @@ import { semeno, misto } from './data/mista';
 import { velikost, zapomen } from './game/mesto';
 import { ulozSvaz } from './game/obchod';
 import { dojdi } from './game/misto';
-import { prestup, dorazil, dovitej, nove, objev } from './game/cestuj';
+import { prestup, dorazil, dovitej, dojed, nove, objev } from './game/cestuj';
 import { dohrajStret } from './game/stret';
 import * as PRAV from './game/pravidla';
 import { okolo, pouzijVenku } from './game/venku';
@@ -790,10 +790,12 @@ async function start(t: HTMLElement, neu: boolean) {
     G.load(neu);
     // zavřelo se to uprostřed stěhování: co bylo na cestě, se vyloží teď
     steh.dolozSteh(G);
+    KRM.stehujKram(G);
     // a uprostřed slavnosti: co se rozsvítilo, to se i vyplatí
     vyplatVystavu(G);
     // u brány města ještě někdo čeká, až se s ním hráč domluví
-    if (!neu) (dovitej(G), dohrajStret(G));
+    // a kdo hru zavřel na cestě, ten teď dojede
+    if (!neu) (dojed(G) || dovitej(G), dohrajStret(G));
     // co po sobě nechaly chyby starších verzí
     MOC.srovnejPany(G);
     VYPR.srovnejVypravy();

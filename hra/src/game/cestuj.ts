@@ -8,11 +8,25 @@ import { S, City, dayN, stat, clamp, add, mk, it, um, has, kusy, zKrabic } from 
 import { R } from '../core/rng';
 import { misto, jeMale, kMestu, okoli, casti, jmenoCasti, Male, hlasMista } from '../data/mista';
 import { KRAJ } from '../data/kraje';
-import { Cesta, prijelK, zaplatCestu, vratZCesty, presunAuto, dopad, minutCesty, kmM, naLane, pocastiNe, vrakyTu, zaCestujici } from './doprava';
+import {
+  Cesta,
+  prijelK,
+  zaplatCestu,
+  vratZCesty,
+  rozjeta,
+  presunAuto,
+  dopad,
+  minutCesty,
+  kmM,
+  naLane,
+  pocastiNe,
+  vrakyTu,
+  zaCestujici
+} from './doprava';
 import { hotovyUsek, jeSpoj, rekniDepo, klicTrati } from './koleje';
 import { zacniStat } from './stojan';
-import { poKoleji } from '../data/auta';
-import { Auto, denSvazu, zapisCeny, svaz, smena } from './obchod';
+import { AUT, poKoleji } from '../data/auta';
+import { Auto, autoJm, denSvazu, zapisCeny, svaz, smena } from './obchod';
 import { denTras } from './trasy';
 import { denVztahu } from './vztahy';
 import { denDluhu } from './vymahaci';
@@ -69,6 +83,7 @@ export function nove(id: string): City {
   return zapomen.nove(id, seminko(id), silaM(id), misto(id)!);
 }
 /** Přepne na jiné město: sklad zůstává, kde je. */
+export const bylVeMeste = (id: string, krome?: string) => casti(id).some(k => k !== krome && !!S.cities[k]);
 export function prestup(G: Hra, id: string, od: number) {
   const c = G.c;
   // na vlastní krám už hráč nevidí
@@ -193,7 +208,11 @@ function doma(G: Hra, dni: number, N: string[]) {
 }
 /** Vyjede a dorazí. Vrátí 'ok', nebo proč to nejde. Kdo má pro příjezd vlastní chvíli, dostane, co se má stát po ní. */
 export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => void) => void): string {
-  const nejde = c.ne || (c.pal && c.pal[2] < c.pal[1] ? 'Málo paliva' : dopad(c).hp >= S.hp ? (S.zena ? 'To bys nepřežila' : 'To bys nepřežil') : '');
+  // na rozjeté cestě se už nerozhoduje, jestli vyjet
+  const jede = S.nacestu?.jede,
+    nejde = jede
+      ? ''
+      : c.ne || (c.pal && c.pal[2] < c.pal[1] ? 'Málo paliva' : dopad(c).hp >= S.hp ? (S.zena ? 'To bys nepřežila' : 'To bys nepřežil') : '');
   // nikam se nejede: co se na cestu odložilo, jde zpátky
   if (nejde) return (vratZCesty(), nejde);
   const od = S.t,
@@ -212,6 +231,8 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
   const cest = zaCestujici(c),
     vrak = presunAuto(c),
     nov = prestup(G, c.kam, od);
+  // kdo si to s hráčem cestou začal, ten na něj čeká tady, i kdyby se hra teď zavřela
+  if (jede?.boj) S.stret = { kdo: jede.boj[0], n: jede.boj[1], m: S.city };
   if (vrak) G.vzkazy.push(vrak);
   // kdo čekal ve vlaku na jiný cíl, ten vystoupil: tahle cesta je nová
   if (!jeSpoj(c.auto)) delete S.zs;
@@ -229,6 +250,13 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
     dal = () => poPrijezdu(G, c, nov, N);
   prijezd ? prijezd(nov, dal) : dal();
   return 'ok';
+}
+/** Hra zavřená na cestě, kde se už něco stalo: dojede se. Vrátí true, když se jelo. */
+export function dojed(G: Hra): boolean {
+  const c = S.hp > 0 ? rozjeta() : null;
+  // u cíle o tom hráč ví hned: zavřel hru na silnici a stojí ve městě
+  if (c) G.vzkazy.push(`Cesta skončila: ${misto(c.kam)!.cs}`);
+  return !!c && cestuj(G, c) === 'ok';
 }
 /**
  * Stěhování: co se v cíli dělo do odjezdu, prožili jen ti, kdo tam byli, a s tím, co tam stálo.
@@ -283,7 +311,8 @@ export function dorazil(
   // poprvé někde být posouvá i silného hráče, podruhé už skoro ne
   G.xp(Math.round((nov ? 70 * (1 + S.lvl * 0.2) : 12) + c.km / 25));
   if (nov) {
-    stat(jeMale(S.city) ? 'malych' : 'mest');
+    // i do další čtvrti známého města se dá přijet zdaleka: nové město to není
+    stat(jeMale(S.city) ? 'malych' : bylVeMeste(kde, S.city) ? 'casti' : 'mest');
     zapis(KRAJ[m.kraj]?.ic || 'map', `Poprvé: ${m.cs}`);
     if (KRAJ[m.kraj] && !Object.values(S.cities).some(x => x !== n && MK(x.id) === m.kraj)) {
       stat('kraju');
@@ -381,8 +410,11 @@ export interface CestaCast {
 /** Vůz, kterým se jede přes město: první, který jede, a když nejede žádný, první, který tu stojí. */
 function voz(kam: string): Auto | undefined {
   const A = ((S.auta || []) as Auto[]).filter(a => a.kde === S.city && !a.trasa && !a.vrak && !poKoleji(a.t) && !['lod', 'an2'].includes(a.t));
-  return A.find(a => !pocastiNe(a, S.city, kam || S.city)) || A[0];
+  // napřed ten, do kterého se vejde celá parta
+  const V = A.filter(vejdeSe);
+  return V.find(a => !pocastiNe(a, S.city, kam || S.city)) || V[0] || A[0];
 }
+const vejdeSe = (a: Auto) => AUT[a.t].mist > S.parta.length;
 /** Čím se dá dostat do jiné čtvrti a co to stojí. */
 export function doCastiJak(G: Hra, kam = ''): CestaCast[] {
   const o: CestaCast[] = [],
@@ -401,7 +433,16 @@ export function doCastiJak(G: Hra, kam = ''): CestaCast[] {
       ne: S.rub < cena ? `chybí ${Math.ceil(cena - S.rub)} ₽` : '',
       t: moje ? 'Stanice je tvoje.' : 'Metraři chtějí mýto.'
     });
-  if (a) o.push({ id: 'auto', cs: 'Autem', ic: 'truck', min: 14, cena: 0, ne: pocastiNe(a, S.city, kam || S.city), t: 'Auto pojede s tebou.' });
+  if (a)
+    o.push({
+      id: 'auto',
+      cs: autoJm(a),
+      ic: AUT[a.t].ic,
+      min: 14,
+      cena: 0,
+      ne: vejdeSe(a) ? pocastiNe(a, S.city, kam || S.city) : `Místo je pro ${AUT[a.t].mist}, je vás ${1 + S.parta.length}`,
+      t: 'Zůstane pak s tebou tam.'
+    });
   o.push({ id: 'pesky', cs: 'Pěšky', ic: 'boots', min: 48, cena: 0, t: 'Cestou se může něco stát.' });
   return o;
 }

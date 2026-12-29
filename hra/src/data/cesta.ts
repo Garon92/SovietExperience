@@ -332,8 +332,8 @@ export const NA_CESTE: Sit[] = [
     'Maják bliká. Krátká, dlouhá, krátká. Pořád dokola.',
     [
       V(
-        'Odpovědět baterkou',
-        'torch',
+        'Odpovědět lodním světlem',
+        'bulb',
         62,
         { t: '„Kdo tam?“ „Já.“ Řekl, co slyší ze své věže.', dosah: 40, xp: 30 },
         { t: 'Zmátlo ho to. Zhasl.', nrg: -6 }

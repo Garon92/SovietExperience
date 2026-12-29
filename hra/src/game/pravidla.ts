@@ -34,7 +34,7 @@ import { misto, jeMale, kMestu } from '../data/mista';
 import { AUT } from '../data/auta';
 import type { Vol, Fx } from '../data/events';
 import { pristav, naOcich } from './doprava';
-import { povest } from './rezie';
+import { povest, vuzCesty } from './rezie';
 import { dejUc } from './ucinky';
 import { tma } from './nebe';
 import { zapis } from './denik';
@@ -176,7 +176,9 @@ function myto(a: Auto | null, znova = 0): Sit | null {
                 ? F(`Cena právě stoupla. ${draz} ₽.`, { rub: -draz, fce: zapl })
                 : F(`Cena právě stoupla. ${draz} ₽. Tolik nemáš a oni to vidí.`, {
                     fce: () => {
-                      const m = myto(a, draz);
+                      // u závory se stojí dál, i kdyby se hra teď zavřela
+                      const m = myto(a, (cityS().draz = draz));
+                      cityS().uv = a?.id || '';
                       if (m) hra?.spust(m, 'cesta', 300, true);
                     }
                   }),
@@ -195,7 +197,9 @@ function myto(a: Auto | null, znova = 0): Sit | null {
             m: 'quiet'
           }),
       V('Neplatím', 'fist', 100, F('Tak si o to řekl{|a}.'.replace('{|a}', S.zena ? 'a' : ''), { boj: ['gopnik', n], fce: zapl }))
-    ]
+    ],
+    {},
+    znova ? () => (delete cityS().draz, delete cityS().uv) : undefined
   );
 }
 function hostina(): Sit | null {
@@ -379,7 +383,7 @@ export function prijezd(G: Hra, a: Auto | null, nov: boolean): Sit | null {
   if (zavrene(S.city)) return vratnice(a);
   if (jeMale(S.city)) return null;
   if (mytoV() >= 0 && (k === 'jih' || mytoV() > 0) && (!a || AUT[a.t].kudy === 'silnice')) {
-    const m = myto(a);
+    const m = myto(a, cityS().draz);
     if (m) return m;
   }
   if (k === 'kavkaz') return hostina();
@@ -401,7 +405,8 @@ export function rano(G: Hra, N: string[], get: (i: string, n?: number) => void) 
     const l = lod();
     if (l) G.spust(l, 'mesto', 2500);
   }
-  zamrzne(N);
+  // půlnoc při zdržení na cestě: vůz, kterým se jede, nikde nestojí
+  zamrzne(N, vuzCesty());
 }
 /** Mínus padesát: auto na dvoře musí běžet, nebo do rána zamrzne. `jede` = hráč je na cestě a čím: to auto běží a z batohu na jiná nedolije. */
 export function zamrzne(N: string[], jede?: Auto | null) {

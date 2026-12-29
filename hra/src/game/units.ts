@@ -36,11 +36,21 @@ export class Unit {
   moving = false;
   /** kolik sekund ještě svítí obrysem: právě o sobě dal vědět */ zjev = 0;
   angry = false;
-  /** nezaútočí první: frakce, ke které patří, má hráče ráda */ pritel = false;
+  /** drží s hráčem jeho frakce? Ptá se pokaždé znovu, přízeň se mění i za chůze */ mily: (() => boolean) | null = null;
+  private pri = false;
+  /** nezaútočí první: uhne hráči z cesty, nebo ho má ráda frakce, ke které patří */ get pritel(): boolean {
+    return this.pri || !!this.mily?.();
+  }
+  /** Kdo přestal být přítel, toho už žádná přízeň neudrží. */
+  set pritel(v: boolean) {
+    this.pri = v;
+    if (!v) this.mily = null;
+  }
   /** pán kraje a jeho lidé: až hráče uvidí, nejdřív promluví */ rec = false;
   lure?: P2;
   hurt = 0;
   k = 1;
+  /** kolikrát ho zesílila pětiletka, když přišel */ sv = 1;
   /** síla místa, ze kterého přišel: podle ní bije, mine a stojí za zkušenosti */ D?: number;
   elite = 0;
   name = '';

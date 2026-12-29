@@ -1138,6 +1138,21 @@ export function odlozNaCestu(c: Cesta) {
     prib: P.length ? P.map(([z, L, s]) => [klic(z), klic(L), s] as [string, string, St]) : undefined
   };
 }
+/**
+ * Na cestě se něco rozhodlo: kořist, rána i nový parťák platí, tak platí i cesta sama.
+ * Kdo hru zavře až po tom, ten po načtení dojede; komu se ještě nic nestalo, ten nevyjel.
+ */
+export function rozjeto(c: Cesta, boj?: [string, number]) {
+  if (!S.nacestu) return;
+  const { auto, vlek, ...z } = c;
+  S.nacestu.jede = { c: { ...structuredClone(z), auto: auto?.id, vlek: vlek?.id }, boj: boj || S.nacestu.jede?.boj };
+}
+/** Rozjetá cesta z uložené hry. */
+export function rozjeta(): Cesta | null {
+  const c = S.nacestu?.jede?.c,
+    A = (S.auta || []) as Auto[];
+  return c ? { ...c, auto: c.auto === 'spoj' ? SPOJ() : A.find(a => a.id === c.auto) || null, vlek: A.find(a => a.id === c.vlek) } : null;
+}
 /** Cesta se nekonala: všechno odložené zpátky tam, odkud to je. */
 export function vratZCesty() {
   const q = S.nacestu;

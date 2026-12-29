@@ -68,7 +68,7 @@ import { rozkaz } from './rozkazy';
 import { druhVeci } from '../data/dilna';
 import { vzdal, say } from './people';
 import { cvic } from './vyvoj';
-import { dejUc, zrusUc } from './ucinky';
+import { dejUc, rozsvit, zrusUc } from './ucinky';
 import { Efekty } from './efekty';
 import { castice, podNohama, zasahni } from './zivot';
 import { SEFOVE } from '../data/nepratele';
@@ -951,6 +951,8 @@ export class Fight {
       if (q.length) {
         await this.dojdi(q, c);
         if (this.over || S.hp <= 0) return;
+        // rozběhnout se na někoho klouže stejně jako běh na volné místo
+        this.uklouz(q.length);
       }
       ch = this.chance(u);
       if (!ch || this.ap < ap) return this.after();
@@ -1325,15 +1327,10 @@ export class Fight {
     G.c.dead[u.id] = 1;
     zNajezdu(G, u);
     if (G.floor) {
-      this.skupinaPryc(u);
+      G.tlupaPryc(u);
       this.dobyto(u, G.floor);
     }
     this.check();
-  }
-  /** Z tlupy na patře nikdo nezbyl: už se neobnoví. */
-  private skupinaPryc(u: Unit) {
-    const k = skupina(u);
-    if (!this.G.units.some(q => q.side === 'zly' && q.st !== 'mrtvy' && q.id.startsWith(k + ':'))) this.G.c.dead[k] = 1;
   }
   drop(u: Unit): St[] {
     return korist(this.G, u);
@@ -1382,7 +1379,7 @@ export class Fight {
     if (um('tezZnovu') && this.my && !this.used.has('znovu' + this.round) && this.foes.length && this.pridejAp(4, maxAp()))
       this.used.add('znovu' + this.round);
     if (G.floor) {
-      this.skupinaPryc(u);
+      G.tlupaPryc(u);
       this.dobyto(u, G.floor);
     }
     this.check();
@@ -1919,7 +1916,7 @@ export class Fight {
       const ok = R() * 100 < this.sanceDost();
       G.ui.float(G.me.head, 'DOST!', '#ffe2b0', true);
       cvic('rec', 60, 'dost');
-      await wait(500);
+      if (!(await this.chvili(500))) return;
       if (ok) for (const u of this.foes.filter(poslechne)) this.odejde(u, 0.6);
       else G.ui.toast('Neposlouchají tě', 'hand', -1);
     } else if (id === 'slovo' && cil) {
@@ -1933,7 +1930,7 @@ export class Fight {
       );
       cil.mor -= 14 + S.a.vyr * 1.5 + Math.max(0, mod('talk')) * 0.15;
       cvic('rec', 36, 'slovo');
-      await wait(500);
+      if (!(await this.chvili(500))) return;
       G.ui.float(cil.head, cil.mor < 40 ? R.pick(['…možná máš pravdu.', 'Já nevím…']) : R.pick(['Ticho!', 'Nech toho.']), '#ffd9a0', true);
     } else if (id === 'primeri') {
       this.klid = 1;
@@ -1972,9 +1969,16 @@ export class Fight {
     } else if (id === 'boty') {
       S.boots = !S.boots;
       G.dress();
-    } else if (id === 'baterka') S.torch = !(S.torch && nabiti() > 0) && !!S.eq.svetlo && (nabiti() > 0 || dobijSvetlo());
+    } else if (id === 'baterka') rozsvit(!(S.torch && nabiti() > 0) && !!S.eq.svetlo && (nabiti() > 0 || dobijSvetlo()));
     this.check();
     if (!this.over) this.after();
+  }
+  /** Řeč v boji chvíli trvá a do té doby se nedá dělat nic dalšího. Vrátí, jestli je pořád s kým mluvit. */
+  private async chvili(ms: number): Promise<boolean> {
+    this.busy = true;
+    await wait(ms);
+    this.busy = false;
+    return !this.over && S.hp > 0;
   }
   private zhasni() {
     const G = this.G;
@@ -2057,7 +2061,10 @@ export class Fight {
     if (l) add(S.store, l);
     zNajezdu(G, u);
     G.xp(Math.round(u.foe!.xp * xp));
-    if (G.floor) this.dobyto(u, G.floor);
+    if (G.floor) {
+      G.tlupaPryc(u);
+      this.dobyto(u, G.floor);
+    }
     G.zmizi(u);
     this.check();
   }
@@ -2972,6 +2979,8 @@ export class Fight {
       if (!b) break;
       ap -= 1;
       await this.krok(u, b);
+      // na útěku mohl šlápnout do pasti: komu to zlomilo vaz, ten už nikam neodejde
+      if ((u.st as string) === 'mrtvy' || this.over) return;
     }
     // třetí kolo na útěku a je pryč, ať se nikdo nehoní donekonečna
     if (u.dist(G.me) > 9 || !G.sees(u) || G.floor || ++u.behu >= 3) this.odejde(u, 0.5);
@@ -2996,6 +3005,14 @@ export class Fight {
     if (h === 'ven') G.exit();
     else if (h === 'nahoru') G.stairs(true);
     else if (h === 'dolu') G.stairs(false);
+  }
+  /** Co zasáhne víc lidí najednou, to se vyhodnotí, až to dostanou všichni. */
+  naraz(f: () => void) {
+    const d = this.dozniva;
+    this.dozniva = true;
+    f();
+    this.dozniva = d;
+    if (!d) this.check();
   }
   /** Rána nebo výbuch ještě doznívá: vítězství počká, až dostanou všichni a okolí se ozve. */ private dozniva = false;
   check() {

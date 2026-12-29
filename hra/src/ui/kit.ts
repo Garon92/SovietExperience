@@ -4,7 +4,7 @@ import { IC } from './icons.gen';
 import { ITEMS, ORDER, QN, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import { MOD, Mod } from '../data/rules';
 import { sytiV } from '../game/souprava';
-import { S, St, it, jeZam, maxAp, mod, temp } from '../core/state';
+import { S, St, it, jeZam, maxAp, mistoZbrani, mod, temp } from '../core/state';
 import { POV } from '../data/postava';
 import { hlavniSur } from '../data/kuchyne';
 import { LIDI, LW } from '../render/portret/lide';
@@ -174,11 +174,27 @@ export const setBetter = (f: (s: St) => boolean) => {
 };
 const better = (s: St) => cmp(s);
 export const sg = (v: number) => (v > 0 ? '+' : '−') + String(Math.abs(Math.round(v * 10) / 10)).replace('.', ',');
+/** Kolik akcí bude hráč mít, až si zbraň vezme do ruky: sama může nějakou přidat a ta odložená ji vzít s sebou. */
+const akciS = (s: St): number => {
+  if (it(s).slot !== 'zbran' || Object.values(S.eq).includes(s)) return maxAp();
+  const k = mistoZbrani(),
+    drzi = S.hold,
+    o = S.eq[k];
+  S.eq[k] = s;
+  S.hold = k;
+  try {
+    return maxAp();
+  } finally {
+    S.hold = drzi;
+    if (o) S.eq[k] = o;
+    else delete S.eq[k];
+  }
+};
 /** Kolikrát se s ní dá zaútočit za jeden tah s tolika akcemi, kolik hráč má. */
 export const zaTah = (s: St): number => {
   const d = it(s),
     a = d.ap || 1;
-  return Math.floor(maxAp() / Math.max(1, a - (S.a.sil >= 6 && a >= 6 && !d.ammo ? 1 : 0)));
+  return Math.floor(akciS(s) / Math.max(1, a - (S.a.sil >= 6 && a >= 6 && !d.ammo ? 1 : 0)));
 };
 /** Co s hráčem udělá jídlo, pití a lék: ikona z ukazatelů nahoře, co, a o kolik. Čísla rovnou s tím, co hráč umí: kolik je napsáno, tolik to dá. */
 export const coUdela = (s: St): [string, string, number][] => {

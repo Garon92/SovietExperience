@@ -47,6 +47,7 @@ import { makeNpc } from './people';
 import { UCINKY } from '../data/ucinky';
 import { svickaZBatohu } from './uvod';
 import { uPohledu } from './pohlednice';
+import { dohrajStret, ohlasStret } from './stret';
 type Fn = (G: Hra, s: St) => boolean | void;
 const chyba = (G: Hra, t: string, i: string) => {
   G.ui.toast(t, i, -1);
@@ -288,7 +289,9 @@ const POUZIJ: Record<string, Fn> = {
     if (k === 'nikdo' || !p) return void G.ui.toast('Nikdo nepřišel', 'flare');
     if (k === 'lupic') {
       G.ui.toast('Přilákal' + (S.zena ? 'a' : '') + ' jsi někoho jiného', 'skull', -1);
-      setTimeout(() => G.mode === 'volno' && G.jump(G.vyberNepritele(2), R.int(1, 2)), 900);
+      // dojdou sem, i když má hráč zrovna otevřený batoh nebo hru mezitím zavře
+      ohlasStret([G.vyberNepritele(2), R.int(1, 2)]);
+      dohrajStret(G, '');
       return;
     }
     const id = 'sv' + Math.floor(S.t);

@@ -18,7 +18,7 @@ import { maDomov, domov } from './svet';
 import { domuPrijde } from './osady';
 import { clovekTady } from './people';
 import { castice } from './zivot';
-import { dejUc, zrusUc } from './ucinky';
+import { dejUc, rozsvit, zrusUc } from './ucinky';
 import { slunce, tma } from './nebe';
 import { SPD } from './units';
 
@@ -433,7 +433,7 @@ export function sejdi(G: Hra, i: number) {
     G.lock = false;
     G.packSeen();
     if (S.eq.svetlo && nabiti() > 3 && !S.torch) {
-      S.torch = true;
+      rozsvit(true);
       audio.sfx('light_on', { vol: 0.4 });
     }
     G.enterFloor(pz.b, pz.sec, -2, 'sachta', { x: i, z: 0, r: 0.4 });

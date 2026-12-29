@@ -87,7 +87,9 @@ export const vynika = (s: St, od: St, /** má stejný ještě jednou */ dalsi = 
   Object.keys(it(s).ef || {}).some(k => !(it(od).ef as any)?.[k]) ||
   (!dalsi && UMI.has(s.i) && s.i !== od.i);
 /** Vyměnit bez rozmýšlení: nový je lepší a o nic důležitého se nepřijde. */
-export const jasneLepsi = (novy: St, ma: St | undefined) => !ma || (score(novy) > score(ma) + 0.4 && !vynika(ma, novy));
+export const jasneLepsi = (novy: St, ma: St | undefined) =>
+  // pojmenovaná věc mění pravidlo, a to v číslech není: tu si hráč vymění sám
+  !ma || ((!ma.jm || ma.jm === novy.jm) && score(novy) > score(ma) + 0.4 && !vynika(ma, novy));
 /**
  * Prodat nebo rozebrat bez rozmýšlení: to, co má na sobě, je aspoň tak dobré a kus sám ničím nevyniká. Zbraň se měří se stejným druhem.
  * Nástroj, který umí něco navíc, jde pryč, jen když z `vse` zbude jiný stejný.

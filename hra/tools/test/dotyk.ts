@@ -394,7 +394,7 @@ for (const kde of ['sklad', 'batoh', 'regál'])
     if (zam) zamkni(mk('srot', 1));
     const jde = !zam || kde === 'regál',
       rub = S.rub;
-    over(K.maNaObj(G, o) === jde, `objednávka, ${kde}, ${zam ? 'zamčeno' : 'volné'}: ${K.maNaObj(G, o)}`);
+    over(K.maNaObj(o) === jde, `objednávka, ${kde}, ${zam ? 'zamčeno' : 'volné'}: ${K.maNaObj(o)}`);
     over(jde || K.proObj(o) === 'máš jen zamčené', `objednávka, ${kde}: důvod „${K.proObj(o)}“`);
     over(K.predejObj(G, o) === jde && S.rub - rub === (jde ? 30 : 0), `objednávka, ${kde}, ${zam ? 'zamčeno' : 'volné'}: předání`);
   }

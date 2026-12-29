@@ -91,6 +91,7 @@ const SVET: Record<keyof Save, 0 | 1> = {
   van: 1,
   povan: 1,
   sl: 1,
+  slk: 1,
   tma: 1,
   neklid: 1,
   mapy: 1,
@@ -247,6 +248,8 @@ export function predej(p: Pas, old: Save): Save {
   n.ukoly = (old.ukoly || []).filter(u => u.hl);
   n.stats = { ...old.stats, stafeta: (old.stats.stafeta || 0) + 1 };
   for (const k of MOJE) delete n.stats[k];
+  // stárne se od prvního vlastního dne
+  n.stats.prisel = dayN(old.t);
   // nový člověk přichází do domu, kde už se svítí
   n.uvod = undefined;
   for (const [k, v] of Object.entries({ prohledano: 2, mluvil: 1, byty: 1, prihody: 1, spal: 1 })) n.stats[k] = Math.max(n.stats[k] || 0, v);

@@ -10,11 +10,12 @@ import { zahoukej } from '../game/houkani';
 import { KRAJ } from '../data/kraje';
 import { misto, jeMale, kMestu, hlasMista } from '../data/mista';
 import { audio } from '../audio/audio';
-import { odlozNaCestu, type Cesta } from '../game/doprava';
+import { odlozNaCestu, rozjeto, type Cesta } from '../game/doprava';
 import { jeSpoj } from '../game/koleje';
 import { prepadeni, porucha, ledPraskl } from '../game/prepad';
 import { vyber, naCeste } from '../game/rezie';
 import { cestuj, nocNaCeste } from '../game/cestuj';
+import { dohrajStret, zacniStret } from '../game/stret';
 import { domov } from '../game/svet';
 import { uOdstavne, vyklid, vystupTady } from '../game/nadrazi';
 import { zOci, smiOci } from '../world/oci';
@@ -52,16 +53,30 @@ export function kolik(c: Cesta): [number, number] {
   if (c.km < 320) return [2, R.ch(0.4) ? 2 : 1];
   return [3, c.km > 900 && R.ch(0.45) ? 3 : 2];
 }
+/** Šance na led a na poruchu, jak je hráč opravdu potká: na cestu se vejde jen pár nepříjemností a lupiči mají přednost. */
+export function rizika(c: Cesta): { led: number; por: number; strop: number } {
+  const strop = mezi(c.kam) ? 1 : c.km < 320 ? 2 : 3,
+    n = c.neb / 100,
+    l = (c.led || 0) / 100,
+    p = (c.por || 0) / 100;
+  return {
+    strop,
+    led: Math.round(100 * l * (strop < 2 ? 1 - n : 1)),
+    por: Math.round(100 * p * (strop < 2 ? (1 - n) * (1 - l) : strop < 3 ? 1 - n * l : 1))
+  };
+}
 /** Co se cestou stane a kdy; ví se to předem jen ve hře. */
-function prekvapeni(G: Hra, c: Cesta, sit: (v: { s: any; k: any } | null) => Promise<void>): Zastavka[] {
+export function prekvapeni(G: Hra, c: Cesta, sit: (v: { s: any; k: any } | null) => Promise<void>, bude: () => boolean): Zastavka[] {
   const [max, n] = kolik(c),
     F: (() => Promise<void>)[] = [],
-    lupici = () => sit(prepadeni(G, c));
+    // u cíle se bojuje jednou: komu už někdo jde po stopě, toho nepotká nikdo další, kdo by se chtěl prát
+    jina = () => sit(vyber(G, 'cesta', { mirne: bude() })),
+    lupici = () => (bude() ? jina() : sit(prepadeni(G, c)));
   if (R.ch(c.neb / 100)) F.push(lupici);
   if (c.led && R.ch(c.led / 100)) F.push(() => sit(ledPraskl(G, c)));
   if (c.por && R.ch(c.por / 100)) F.push(() => sit(porucha(G, c)));
   F.length = Math.min(F.length, max);
-  while (F.length < n) F.push(() => sit(vyber(G, 'cesta')));
+  while (F.length < n) F.push(jina);
   // rozloží se po celé cestě, ne na jednu hromadu
   R.shuf(F);
   return F.map((f, i) => ({ k: c.noc && f === lupici ? nocNaCeste(c.den) : clamp((i + R.f(0.25, 0.85)) / F.length, 0.12, 0.9), f }));
@@ -103,6 +118,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
     const T = c.den * 1440,
       m = Math.max(0, Math.min(min, (T - (c.zk || 0)) * (1 - k) - 10));
     c.zk = (c.zk || 0) + m;
+    if (S.nacestu?.jede) S.nacestu.jede.c.zk = c.zk;
     return m;
   });
   // co se na cestu spotřebuje, jde stranou hned: po cestě už se to nedá rozdat ani ztratit podruhé
@@ -151,19 +167,21 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
     }
     wm.resize();
   }
-  const sit = async (v: { s: any; k: any } | null) => {
+  const sit = async (v: { s: any; k: any; probehla?: () => void } | null) => {
       if (!v || !zije()) return;
       if (J) J.kde.stoji = true;
       if (kudy === 'koleje') zahoukej(c.auto && { ...c.auto, up: upV(c.auto) }, 0.3);
       else audio.sfx(kudy === 'silnice' ? 'brzdy' : 'horn', { vol: 0.3 });
       // napřed je vidět, že se zastavilo, a pak proč
       await cekej(J ? 620 : 120);
-      const r = zije() ? await prihoda(ui as any, e, v, 'cesta') : {};
+      // co se rozhodne, to platí: od té chvíle se cesta dojede, i kdyby se hra zavřela
+      const vv = { ...v, probehla: () => (v.probehla?.(), rozjeto(c)) },
+        r = zije() ? await prihoda(ui as any, e, vv, 'cesta', b => rozjeto(c, b)) : {};
       if (r.boj) boje.push(r.boj);
       if (J) J.kde.stoji = false;
       ui.hud();
     },
-    L = prekvapeni(G, c, sit),
+    L = prekvapeni(G, c, sit, () => boje.length > 0),
     noc = nocNaCeste(c.den);
   // dlouhá cesta poprvé: na chvíli je hráč doopravdy za volantem. Osobní vlak, loď ani letadlo neřídí
   if (
@@ -264,9 +282,10 @@ async function prijezd(G: Hra, c: Cesta, od: string, nov: boolean, dal: () => vo
     void G.dim(0, 700);
     G.ui.banner(kd.cs, podtitul);
     await cekej(1500);
-    if (G.mode !== 'volno') return;
+    // když zrovna něco začalo, počká se, až to skončí
+    if (G.mode !== 'volno') return dohrajStret(G);
     G.ui.toast(boje[0][1] > 1 ? 'Šli za tebou až k městu' : 'Šlo to za tebou až k městu', 'swords', -1);
-    return G.jump(boje[0][0], boje[0][1]);
+    return zacniStret(G);
   }
   // k hlasu a domů má příjezd svoji vlastní chvíli
   if ((nov && hlasMista(S.city)) || S.city === domov()) {

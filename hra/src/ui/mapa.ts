@@ -42,7 +42,7 @@ import { cilH, dnyH, hl, kruh, sig, slovoH, slovoTam, souperZa, vel } from '../g
 import { chteji, coMam, jdeVzit, prijimac, vezmiSebou } from '../game/radio';
 import { vlnaD } from '../game/uhlasu';
 import { hodiny, slunce } from '../game/nebe';
-import { vyjed } from './cesta';
+import { rizika, vyjed } from './cesta';
 import { trasaOkno } from './trasa';
 import { cz } from '../game/obchod';
 import { HORI } from '../game/stanice';
@@ -738,6 +738,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       }),
       c = P[Math.max(0, V.indexOf(vybral && V.includes(auto) ? auto : tam(id).auto))],
       dop = D.dopad(c),
+      riz = rizika(c),
       sv = svezou(id, c.auto),
       st = D.STAVC[D.stavCest(zde, id)],
       malo = c.pal ? c.pal[2] < c.pal[1] : false,
@@ -906,10 +907,14 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         <div class="${c.neb > 45 ? 'z' : ''}" ${T('Přepadení', 'Šance, že tě po cestě někdo zastaví.', c.zneb as any)}>${ic('bandita')}<span>přepadení</span><b>${c.neb} %</b></div>
         ${
           c.por
-            ? `<div class="${c.por > 30 ? 'z' : ''}" ${T('Porucha', `Čím horší stav ${veVete(c.auto?.t, 'ceho')}, tím častější.`, [
-                ['stav ' + veVete(c.auto?.t, 'ceho'), Math.round(c.auto!.st) + ' %'],
-                ['řízení', Math.floor(S.dov.riz)]
-              ])}>${ic('oprava')}<span>porucha</span><b>${c.por} %</b></div>`
+            ? `<div class="${riz.por > 30 ? 'z' : ''}" ${T(
+                'Porucha',
+                `Čím horší stav ${veVete(c.auto?.t, 'ceho')}, tím častější.${riz.por < c.por ? ' Mezi svoje cestu zdrží nejvýš jedna nepříjemnost a lupiči mají přednost.' : ''}`,
+                [
+                  ['stav ' + veVete(c.auto?.t, 'ceho'), Math.round(c.auto!.st) + ' %'],
+                  ['řízení', Math.floor(S.dov.riz)]
+                ]
+              )}>${ic('oprava')}<span>porucha</span><b>${riz.por} %</b></div>`
             : ''
         }
         ${c.vlek ? `<div ${T('Vrak na laně', 'Zpomalí tě a víc se spálí. Odpojí se, až budeš v městě, kde bydlíš.')}>${ic('rope')}<span>na laně</span><b>${AUT[c.vlek.t].cs}</b></div>` : ''}
@@ -927,7 +932,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
             : ''
         }
         ${dop.rany ? `<div class="z" ${T('Rány a nemoci', 'Cestou je nikdo neošetří. Nejdřív se uzdrav, nic to stát nebude.')}>${ic('krvaci')}<span>bez ošetření</span><b>−${dop.rany} ♥</b></div>` : ''}
-        ${c.led ? `<div class="z" ${T('Tenký led', 'Jede se po řece. Čím těžší auto, tím větší sázka.', [['praskne', c.led + ' %']], 'Rodák z Povolží ví, kudy.')}>${ic('led')}<span>led praskne</span><b>${c.led} %</b></div>` : ''}
+        ${c.led ? `<div class="z" ${T('Tenký led', 'Jede se po řece. Čím těžší auto, tím větší sázka.', [['praskne', riz.led + ' %']], 'Rodák z Povolží ví, kudy.')}>${ic('led')}<span>led praskne</span><b>${riz.led} %</b></div>` : ''}
       </div>
       ${cenyTam(id)}${zak.length ? `<div class="kol">${zak.map(z => `<span ${T('Zakázka', O.zakJm(z), [['do dne', z.do]])}>${ic('papir')}${im(z.i)}${z.n}×</span>`).join('')}</div>` : ''}
       ${dok ? `<button class="bt dok" data-dok ${T('Dokoupit palivo', `Koupí se na zdejším trhu a naloží rovnou ${veVete(c.auto?.t, 'do')}.`, [[it(dok.i).cs.toLowerCase(), dok.n + '×']])}>${ic('fuel')}Dokoupit ${dok.n}× ${it(dok.i).cs.toLowerCase()} za ${cz(dok.cena)}${O.smena() ? '' : ' ₽'}</button>` : ''}

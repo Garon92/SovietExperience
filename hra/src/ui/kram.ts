@@ -135,8 +135,8 @@ export function kramOkno(ui: Ui, t0?: Tab) {
       <section class="pp"><h4>${ic('papir')}Objednávky</h4>${
         k.ob
           .map((o, i) => {
-            const ma = K.maNaObj(G, o);
-            return `<div class="kxz">${por(o.por, true)}<b>${o.kdo}<small>${doDni(o.do - dayN())}</small></b><span ${T(ITEMS[o.i].cs, it(o).slot ? 'Dáš nejobyčejnější kus, co máš na regálu, ve skladu nebo v batohu.' : 'Bere se z regálu, ze skladu i z batohu. Zamčené jen z regálu.')}>${im(o.i)}${o.n}×</span><button class="bt sm ${ma ? 'g' : ''}" data-o="${i}" ${ma ? '' : 'disabled'} ${T('Předat', ma ? '' : K.proObj(o) ? 'Do objednávky ho nedáš: ' + K.proObj(o) + '.' : 'Ještě to nemáš.')}>+${rub(o.c)}</button></div>`;
+            const ma = K.maNaObj(o);
+            return `<div class="kxz">${por(o.por, true)}<b>${o.kdo}<small>${doDni(o.do - dayN())}</small></b><span ${T(ITEMS[o.i].cs, it(o).slot ? 'Dáš nejobyčejnější kus, co máš na regálu, ve skladu nebo v batohu.' : 'Bere se z regálu, z batohu a ze skladu. Zamčené a co si necháváš doma jen z regálu.')}>${im(o.i)}${o.n}×</span><button class="bt sm ${ma ? 'g' : ''}" data-o="${i}" ${ma ? '' : 'disabled'} ${T('Předat', ma ? '' : K.proObj(o) ? 'Do objednávky ho nedáš: ' + K.proObj(o) + '.' : 'Ještě to nemáš.')}>+${rub(o.c)}</button></div>`;
           })
           .join('') || '<p class="kxp">Lidé se ptají na věci, které nemáš. Když stojíš za pultem, můžeš jim je slíbit.</p>'
       }<h4>${ic('banka')}Na dluh</h4>${k.dl.map(d => `<div class="kxz"><b>${d.kdo}<small>${doDni(d.den - dayN())}</small></b><span>${rub(d.c)}</span></div>`).join('') || '<p class="kxp">Nikdo ti nic nedluží.</p>'}</section></div>`;

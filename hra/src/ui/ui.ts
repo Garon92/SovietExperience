@@ -108,6 +108,7 @@ import { vchodHaly } from '../game/tovarna';
 import type { Hala } from '../core/state';
 import * as umim from '../game/umim';
 import { UCINKY } from '../data/ucinky';
+import { rozsvit } from '../game/ucinky';
 import { okolo, dlazdice, pouzijVenku, VENKU_D } from '../game/venku';
 import { kdoTo, mluviHlas, otevriHlas, znacka } from '../game/uhlasu';
 import { znackyNadrazi } from '../game/nadrazi';
@@ -330,13 +331,15 @@ export class Ui extends Panels implements UI {
       if (nabiti() <= 0) {
         if (!dobijSvetlo()) return this.toast(svetloZ().i === 'kanystr' ? 'Chybí benzín do lampy' : 'Chybí baterie', 'torch', -1);
       }
-      S.torch = !S.torch;
+      rozsvit(!S.torch);
       audio.sfx('click');
       G.look2();
       G.sense();
       this.hud();
     } else if (a === 'pliz') prepniPlizeni(G);
     else if (a === 'boots') {
+      // zouvá se jen u cizích, jinde klávesa nesmí víc než tlačítko
+      if (!G.floor || G.isHome()) return this.toast(G.floor ? 'Doma chodíš potichu i tak' : 'Zouvá se jen u cizích v domě', 'boots');
       S.boots = !S.boots;
       audio.sfx('step_floor');
       this.toast(S.boots ? 'Obuto' : 'V ponožkách', S.boots ? 'boots' : 'slip');

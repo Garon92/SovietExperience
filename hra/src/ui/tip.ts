@@ -16,6 +16,7 @@ import { odkudKratce } from '../data/odkud';
 import { radkyVyroby } from './vyrabi';
 import { ohni, mn } from '../core/rod';
 import type { Ui } from './ui';
+import { plnovous } from '../game/tvar';
 import { cityS, jeZam, prizen, radsiNe, boureCeka, propusti, prehrati, svetloZ, nabiti } from '../core/state';
 import { S, St, it, has, kg, maxKg, brzda, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
 import { Slot, Cat } from '../data/items';
@@ -366,7 +367,17 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   if (!d.slot && !e.closest('.btv,.trd') && own) r.push(['doma i u sebe', own]);
   if (s.o && s.o > 4) r.push(['opotřebení', Math.round(s.o) + ' %', s.o > 45 ? -1 : 0]);
   for (const u of s.up || []) r.push([UPR[u].cs.toLowerCase(), UPR[u].t, 1]);
-  if (d.ochr) r.push(['proti záření', d.ochr + ' %', 1]);
+  // masky chrání podle toho, jak jsou na tom teď: filtr dochází a plnovous pod gumou netěsní
+  if (d.slot === 'oblicej') {
+    const gp = s.i === 'gp5',
+      zb = Math.round(S.filt || 0),
+      nove = has(S.inv, 'filtr'),
+      jde = zb > 0 || nove > 0,
+      pusti = gp ? (jde ? 0.08 + (plnovous() ? 0.2 : 0) : 0.5) : 0.8 * (1 - (d.ochr || 0) / 100);
+    r.push(['proti záření', Math.round((1 - pusti) * 100) + ' %', 1]);
+    if (gp && plnovous() && jde) r.push(['plnovous netěsní', '−20 %', -1]);
+    if (gp) r.push(['filtr', zb > 0 ? `na ${mn(zb, 'minutu', 'minuty', 'minut')}` : nove ? 'vezme se nový' : 'prázdný', jde ? 0 : -1]);
+  } else if (d.ochr) r.push(['proti záření', d.ochr + ' %', 1]);
   const jidlo = s.i === 'esus' && s.u ? jidloZ(s) : null;
   if (jidlo) for (const [a, b] of ucinkyJidla(jidlo)) r.push([a.toLowerCase(), b, 1]);
   if (radsiNe(s) && zlePoBrecce()) r.push(['může ti být zle', Math.round(zlePoBrecce() * 100) + ' %', -1]);

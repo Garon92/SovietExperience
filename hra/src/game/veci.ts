@@ -1,7 +1,7 @@
 // Věci u sebe, ve skladu a v autech: kam se dají přendat a jak se batoh srovná jedním tlačítkem.
 import type { Hra } from './base';
 import type { St } from '../core/state';
-import { S, it, add, take, nosit, val } from '../core/state';
+import { S, it, add, take, nosit, val, radsiNe } from '../core/state';
 import { JM } from '../data/pojmenovane';
 import { autaTu, nakladK, vejde, type Kam } from './obchod';
 
@@ -33,7 +33,7 @@ const uklidit = (s: St) => !!it(s).slot || ['material', 'cennost'].includes(it(s
 /** Pojmenovaná věc, která působí, jen když ji má hráč u sebe. Samovar hřeje i ze skladu. */
 const uSebe = (s: St) => !!s.jm && !!JM[s.jm]?.kapsa && s.jm !== 'carsky';
 /** Kolik jich hráč nese. Pojmenovaný kus je památka, ne zásoba: nepočítá se a nikam se neuklízí. */
-export const kusu = (i: string) => S.inv.reduce((a, s) => a + (s.i === i && !s.jm ? s.n : 0), 0);
+export const kusu = (i: string) => S.inv.reduce((a, s) => a + (s.i === i && !s.jm && !radsiNe(s) ? s.n : 0), 0);
 /** Srovná batoh se skladem: co má nosit, doplní; co přebývá, uklidí. Co se do plného vlaku nevejde, zůstane v batohu. */
 export function srovnej(): { dal: number; vzal: number; plno: number; chybi: [string, number][] } {
   let dal = 0,
@@ -55,14 +55,15 @@ export function srovnej(): { dal: number; vzal: number; plno: number; chybi: [st
     plno = 0;
     for (const s of [...S.inv].sort((a, b) => val(a) / a.n - val(b) / b.n)) {
       const n = nosit(s.i);
-      if (uSebe(s) || (n && s.jm)) continue;
+      // po čem bývá zle, to se do nošených porcí nepočítá a samo se nestěhuje
+      if (uSebe(s) || (n && (s.jm || radsiNe(s)))) continue;
       if (n) dal += dej(S.inv, S.store, s, Math.min(s.n, kusu(s.i) - n));
       else if (uklidit(s)) dal += dej(S.inv, S.store, s, s.n);
     }
   };
   uklid();
   for (const [i, n] of Object.entries(S.nosit || {})) {
-    for (const s of S.store.filter(s => s.i === i && !s.jm).sort((a, b) => val(b) / b.n - val(a) / a.n))
+    for (const s of S.store.filter(s => s.i === i && !s.jm && !radsiNe(s)).sort((a, b) => val(b) / b.n - val(a) / a.n))
       vzal += dej(S.store, S.inv, s, Math.min(s.n, n - kusu(i)));
     if (kusu(i) < n) chybi.push([i, n - kusu(i)]);
   }
@@ -84,6 +85,12 @@ export function vyloz(kam: Kam, L: St[] = S.inv): { dal: number; plno: number } 
     plno += n - (x ? x.n : 0);
   }
   return { dal, plno };
+}
+/** Kus, kterého je nula, nikde neleží: prázdné kopie po starších verzích zmizí, než je někdo vezme do ruky. */
+export function bezNul() {
+  const Z: St[][] = [S.inv, S.store, ...((S.auta || []) as { nak: St[] }[]).map(a => a.nak), S.kram?.Z || []];
+  for (const c of Object.values(S.cities)) Z.push(c.sklad || [], ...Object.values(c.boxes || {}));
+  for (const L of Z) for (let i = L.length - 1; i >= 0; i--) if (!(L[i].n > 0)) L.splice(i, 1);
 }
 /** Zapamatuje si, co už hráč držel v ruce. */
 export function poznej() {

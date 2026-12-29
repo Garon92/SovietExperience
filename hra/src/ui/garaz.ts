@@ -48,7 +48,7 @@ const MOJE: Record<string, string> = {
   an2: 'MOJE LETADLO'
 };
 type Co = { d: 'moje' | 'vrak'; a: O.Auto } | { d: 'prodej'; n: D.NabA } | { d: 'stavba'; s: Dilo } | { d: 'postav'; t: string };
-export function garaz(ui: Ui, kdo?: string) {
+export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hráč do okna vrací */ znovu?: string) {
   const G = ui.G,
     w = ui.win('gar', '<div class="gar"></div>', {}),
     e = w.querySelector('.gar') as HTMLElement;
@@ -57,7 +57,7 @@ export function garaz(ui: Ui, kdo?: string) {
     sam = !!kdo && !stavba,
     /** na autoplac patří jen to, co nejezdí po kolejích */ sem = (x: { t: string }) => !poKoleji(x.t);
   if (!kdo) audio.scene('trade');
-  let vyb: string | null = kdo || null,
+  let vyb: string | null = znovu || kdo || null,
     vyl = false,
     /** zrovna se přepisuje jméno auta */ jmeno = false;
   const najdi = (): Co | null => {
@@ -171,7 +171,7 @@ export function garaz(ui: Ui, kdo?: string) {
       <div class="bts"><button class="bt" data-vrak ${staciV(L) ? '' : 'disabled'} ${T('Opravit vrak', staciV(L) ? (a.dil ? 'Zabere šest hodin. Z nových dílů bude jako nový.' : 'Zabere šest hodin. Lepší mechanik ho spraví líp.') : 'Chybí díly. Které, je vidět nahoře.', [['bude mít', D.stavPoVraku(a) + ' %']])}>${ic('wrench')}Opravit</button>${
         A.kudy !== 'silnice'
           ? ''
-          : `<button class="bt" data-vlek ${um('rizVlek') && muze.length ? '' : 'disabled'} ${T(
+          : `<button class="bt" data-vlek ${tahne || (um('rizVlek') && muze.length) ? '' : 'disabled'} ${T(
               tahne ? 'Odvázat' : 'Vzít na lano',
               tahne
                 ? `Teď visí za autem ${O.autoJm(tahne)}. Odvázaný zůstane stát tady.`
@@ -179,15 +179,18 @@ export function garaz(ui: Ui, kdo?: string) {
                   ? `Pojede za autem ${O.autoJm(muze[0])}, až odjedeš. Ve městě, kde bydlíš, ho spravíš za míň dílů.${misto1 ? ` Odváže se kvůli tomu ${O.autoJm(misto1)}, zůstane stát tady.` : ''}`
                   : 'Vrak odtáhneš do jiného města.',
               [],
-              !um('rizVlek')
-                ? `Naučíš se to u ${DOV.riz.cs} 25: schopnost Na laně.`
-                : muze.length
-                  ? undefined
-                  : 'Nemáš tu auto, které by jelo a utáhlo ho.'
+              tahne
+                ? undefined
+                : !um('rizVlek')
+                  ? `Naučíš se to u ${DOV.riz.cs} 25: schopnost Na laně.`
+                  : muze.length
+                    ? undefined
+                    : 'Nemáš tu auto, které by jelo a utáhlo ho.'
             )}>${ic('rope')}${tahne ? 'Odvázat' : 'Na lano'}</button>`
       }</div>`;
     }
-    const n = D.cenaOpravy(a),
+    const lze = D.cenaOprav(a),
+      n = lze || D.cenaOpravy(a),
       m = O.poRuce('soucastky'),
       sl = a.up.map(u => `<span class="m" ${T(vylT(VYL[u], a.t).cs, vylT(VYL[u], a.t).t)}>${ic(VYL[u].ic)}</span>`);
     // na autě je místo pro tři úpravy
@@ -246,7 +249,7 @@ export function garaz(ui: Ui, kdo?: string) {
             .join('')}</div>`
         : ''
     }
-    <div class="bts"><button class="bt" data-nak ${T('Náklad', 'Co má jet s tebou a co zůstane tady.')}>${ic('crate')}Nakládat</button><button class="bt" data-vyklad ${a.nak.length && maDomov(G.c) ? '' : 'disabled'} ${T('Vyložit', maDomov(G.c) ? 'Všechen náklad do skladu.' : 'Tady sklad nemáš. Vyložíš doma, nebo to prodej na trhu.')}>${ic('sklad')}Vyložit</button><button class="bt" data-opr ${a.st > 97 || !m ? 'disabled' : ''} ${T('Oprava', a.st > 97 ? 'Jede jako nové.' : 'Čím lepší mechanik, tím líp se povede.', [['součástek', `${Math.min(m, n)}/${n}`], ...(a.st > 97 || !m ? [] : [['bude mít', Math.round(D.poOprave(a, m)) + ' %'] as [string, string]])])}>${ic('wrench')}Opravit</button>${sam ? '' : `<button class="bt" data-pro ${a.nak.length ? 'disabled' : ''} ${T('Prodat', a.nak.length ? 'Nejdřív vylož náklad.' : a.bp ? 'Nemá papíry, vykoupí ho jen na šrot.' : 'Dostaneš hned na ruku.')}>${ic('coin')}Prodat ${cz(D.vykupAuta(a))} ₽</button>`}</div>`;
+    <div class="bts"><button class="bt" data-nak ${T('Náklad', 'Co má jet s tebou a co zůstane tady.')}>${ic('crate')}Nakládat</button><button class="bt" data-vyklad ${a.nak.length && maDomov(G.c) ? '' : 'disabled'} ${T('Vyložit', maDomov(G.c) ? 'Všechen náklad do skladu.' : 'Tady sklad nemáš. Vyložíš doma, nebo to prodej na trhu.')}>${ic('sklad')}Vyložit</button><button class="bt" data-opr ${!lze || !m ? 'disabled' : ''} ${T('Oprava', a.st > 97 ? 'Jede jako nové.' : lze ? 'Čím lepší mechanik, tím líp se povede.' : 'Líp to zatím neumíš. Chce to lepší mechaniku.', [...(lze ? [['součástek', `${Math.min(m, n)}/${n}`] as [string, string]] : []), ...(!lze || !m ? [] : [['bude mít', Math.round(D.poOprave(a, m)) + ' %'] as [string, string]])])}>${ic('wrench')}Opravit</button>${sam || stavba ? '' : `<button class="bt" data-pro ${a.nak.length ? 'disabled' : ''} ${T('Prodat', a.nak.length ? 'Nejdřív vylož náklad.' : a.bp ? 'Nemá papíry, vykoupí ho jen na šrot.' : 'Dostaneš hned na ruku.')}>${ic('coin')}Prodat ${cz(D.vykupAuta(a))} ₽</button>`}</div>`;
   };
   const kresli = () => {
     G.vozySem();
@@ -382,7 +385,7 @@ export function garaz(ui: Ui, kdo?: string) {
     }
     if (q.nak !== undefined) {
       ui.naklad(c.a.id);
-      return ui.zpatky(sam ? 'Zpátky' : 'Autoplac', () => garaz(ui, sam ? c.a.id : undefined));
+      return ui.zpatky(sam || stavba ? 'Zpátky' : 'Autoplac', () => garaz(ui, sam ? c.a.id : kdo, c.a.id));
     }
     if (q.vyklad !== undefined) {
       for (const s of [...c.a.nak]) O.presunVec(c.a.id, 'sklad', s, s.n);
@@ -400,6 +403,8 @@ export function garaz(ui: Ui, kdo?: string) {
       return hotovo(D.vylepsiAuto(G, c.a, v), vylT(v, c.a.t).cs, v.ic);
     }
     if (q.pro !== undefined) {
+      // prodává se jen na autoplacu, ne nad plány na dvoře
+      if (sam || stavba) return;
       if (!q.jo) {
         q.jo = '1';
         b.innerHTML = 'Opravdu?';

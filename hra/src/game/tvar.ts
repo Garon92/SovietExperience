@@ -1,8 +1,10 @@
 // Tvář žije: vousy rostou, vlasy šednou. Plnovous hřeje, ale plynovka s ním netěsní.
 import type { Hra } from './base';
 import type { Podoba } from '../render/portret/slozit';
-import { S, dayN, it, spend } from '../core/state';
+import { S, dayN, it, spend, volne } from '../core/state';
+import { nakladK } from './obchod';
 import { dejUc } from './ucinky';
+import { vedle } from './veci';
 const RUST = ['ne', 'strniste', 'kratke', 'plne', 'dlouhe'] as const,
   DNI = [0, 4, 14, 28, 60],
   stupen = () => {
@@ -42,10 +44,17 @@ export function denTvare(G: Hra, N: string[]) {
       if (k === 3) N.push('Plnovous hřeje, ale plynovka netěsní');
     }
   }
-  const sed = d >= 120 ? 6 : d >= 50 ? 5 : 0;
+  // roky přidává to, co člověk sám zažil: kdo svět převzal, začíná od svého prvního dne a na barvě vlasů nezáleží
+  if (S.stats.stafeta) S.stats.prisel ??= d;
+  const tu = d - (S.stats.prisel || 1) + 1,
+    sed = tu >= 120 ? 6 : tu >= 50 ? 5 : 0,
+    vek = tu >= 120 ? 3 : tu >= 50 ? 2 : 0;
+  if (vek > (t.vek ?? 1)) {
+    t.vek = vek as 2;
+    nova = true;
+  }
   if (sed > (t.barva ?? 1)) {
     t.barva = sed as 5;
-    t.vek = Math.max(t.vek ?? 1, sed === 6 ? 3 : 2) as 2;
     nova = true;
     N.push(sed === 6 ? 'Hlava bílá jako tundra' : 'První šediny. Kdo by se divil');
   }
@@ -55,7 +64,9 @@ export const muzeOholit = () => !S.zena && stupen() > 0;
 /** Stačí doušek vody a chvilka. */
 export function oholit(G: Hra) {
   if (!muzeOholit()) return;
-  if (!spend([S.inv, S.store], 'voda', 1)) return void G.ui.toast('Chce to trochu vody', 'water', -1);
+  // jen voda, na kterou se odsud dosáhne: batoh, doma sklad, venku auto u nohou
+  if (!spend([S.inv, ...vedle(G).map(nakladK)], 'voda', 1))
+    return void G.ui.toast(volne(S.store, 'voda') ? 'Voda je doma, u sebe žádnou nemáš' : 'Chce to trochu vody', 'water', -1);
   S.tvar.vousy = 'ne';
   S.stats.holeni = dayN();
   dejUc('vyspany', 120);

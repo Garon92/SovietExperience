@@ -164,6 +164,10 @@ export class Hra extends Dvur {
     if (!this.F.foes.length) this.F.end('');
   }
   /** Kdo padl do pasti nebo ve spánku: vchod po domovníkovi, kraj po pánovi, místo v nájezdu. */
+  naraz(f: () => void) {
+    if (this.F) this.F.naraz(f);
+    else f();
+  }
   padl(u: Unit) {
     const id = u.foe!.id,
       f = this.floor,

@@ -64,7 +64,8 @@ function cteni(ui: Ui) {
 async function seber(ui: Ui) {
   const G = ui.G as unknown as Hra,
     q = Sl.slida();
-  if (!q?.cestou || !S.sl) return;
+  // značka mizí až s dalším překreslením: podruhé už tu nic neleží
+  if (!q?.cestou || !S.sl || S.sl.vz) return;
   S.sl.vz = 1;
   G.me.play('search');
   audio.sfx('loot', { vol: 0.6 });

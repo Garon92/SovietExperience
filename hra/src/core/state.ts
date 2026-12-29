@@ -147,6 +147,7 @@ export interface Crew {
 export interface House {
   klid: number;
   rules: string[];
+  /** pravidlo, které přidala pětiletka: s ní zase zmizí */ nav?: string;
   known?: boolean;
   mine?: boolean;
   /** co je to za budovu: výnos se počítá, i když je hráč v jiném městě */ druh?: string;
@@ -309,6 +310,7 @@ export interface City {
   /** vybrané věci, které hráč rozebral: druh a do kdy by se na nich nic neurodilo */ vybr?: [string, number][];
   /** do kdy je tu hráč hostem, kterého nikdo nenapadne */ host?: number;
   /** u města na hráče ještě někdo čeká; čím přijel, prázdné = pěšky */ uv?: string;
+  /** kolik chtějí u závory po nepovedeném smlouvání */ draz?: number;
   /** nabídka zakázek a den, kdy vznikla */ zak?: any[];
   zakD?: number;
   /** pult pod pultem a jestli o něm hráč ví */ pult?: any;
@@ -387,6 +389,7 @@ export interface StavS {
   dano: Record<string, number>;
   /** do kdy se staví rozdělaná fáze */ do?: number;
   /** cíl dálkové trati */ kam?: string;
+  /** její koleje už leží */ kol?: 1;
   /** záznam čtvrti, ve které stojí staveniště */ kde?: string;
   hotovo?: number;
 }
@@ -823,6 +826,10 @@ export interface Save {
     rub?: number;
     nad?: [string, number | undefined];
     /** výstroj přibalená při odjezdu: odkud, kam a co */ prib?: [string, string, St][];
+    /** cestou se už něco stalo: kam a čím se jelo a kdo si na hráče u cíle počká; taková cesta se po načtení dojede */ jede?: {
+      c: any;
+      boj?: [string, number];
+    };
   };
   /** pes, kočka */ zver?: string[];
   /** kolik čísel k trezorům zná */ kody?: number;
@@ -886,6 +893,7 @@ export interface Save {
     kdo: string;
   };
   /** stopa ve sněhu, kterou hráč našel */ sl?: SlidaS;
+  /** co ho čeká na konci stopy, kterou už došel, a kde to je */ slk?: { id: string; kn: number; c: string };
   /** po velké vánici: kdy skončila, odkdy byla a kde */ povan?: { d: number; od: number; kr: string };
   /** vlak stojí mezi městy: kde, odkdy, kdy k němu někdo přijde a jestli už to hráč ví */ vst?: {
     id: string;
@@ -1491,6 +1499,7 @@ export const JEN_RUKOU = new Set(['esus', 'kazeta']);
 export const same = (a: St, b: St) => a.i === b.i && !ITEMS[a.i].slot && !ITEMS[b.i].slot && !a.jm && !b.jm && coJeTo(a) === coJeTo(b);
 /** Přidá věc a vrátí kus, který v seznamu opravdu leží: u výbavy je to právě ten přidaný. */
 export const add = (L: St[], s: St): St => {
+  if (!(s.n > 0)) return s;
   const e = L.find(x => same(x, s));
   if (!e) return L[L.push({ ...s }) - 1];
   // stejné jídlo se slije dohromady, takže zasytí průměrně
@@ -1506,7 +1515,8 @@ export function pribude(L: St[], i: string, n = 1, luck = 0) {
 }
 export const take = (L: St[], s: St, n = 1) => {
   const k = L.indexOf(s);
-  if (k < 0) return null;
+  // nic se nebere: z ničeho nesmí vzniknout ani prázdná kopie, ta by se v ruce zase naplnila
+  if (k < 0 || !(n > 0)) return null;
   const m = Math.min(n, s.n);
   s.n -= m;
   if (s.n <= 0) L.splice(k, 1);
@@ -1520,14 +1530,14 @@ const vzacna = (s: St) => !!s.jm && !ITEMS[s.i].slot && ITEMS[s.i].cat !== 'nast
 export const has = (L: St[], i: string) => L.reduce((a, s) => a + (s.i === i && !vzacna(s) ? s.n : 0), 0);
 /** Který kus výbavy oželet dřív: horší, obnošenější a ze stejných ten prázdný. */
 export const horsi = (a: St, b: St) => (a.q || 0) - (b.q || 0) || (b.o || 0) - (a.o || 0) || (a.z || 0) - (b.z || 0);
-export const spend = (Ls: St[][], i: string, n: number) => {
+export const spend = (Ls: St[][], i: string, n: number, /** kam přijde, co bylo v zásobníku */ naboje = (L: St[]) => L) => {
   if (ITEMS[i]?.slot) {
     // z výbavy padne ten nejhorší kus, ať leží kdekoliv, a co v něm bylo nabito, zůstane ležet na jeho místě
     const K = Ls.flatMap(L => L.filter(s => s.i === i && !svoje(s)).map(s => [L, s] as const));
     for (const [L, s] of K.sort((a, b) => horsi(a[1], b[1])).slice(0, n))
       if (take(L, s)) {
         n--;
-        if (s.z! > 0 && ITEMS[i].ammo) add(L, { i: ITEMS[i].ammo!, n: s.z! });
+        if (s.z! > 0 && ITEMS[i].ammo) add(naboje(L), { i: ITEMS[i].ammo!, n: s.z! });
       }
     return n <= 0;
   }

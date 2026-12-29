@@ -31,7 +31,7 @@ import { hlasDvora, hlasSignal, kabatyV, objevy, zacatekKraje, zapisKr } from '.
 import { adresatN, mujPytel, odstehovany } from './adresa';
 import { mestoMa } from './lide';
 import { hlasSrovnani } from '../ui/batoh';
-import { srovnej, poznej } from './veci';
+import { bezNul, poznej, srovnej } from './veci';
 import * as THREE from 'three';
 import { Engine, Lamp, Mood } from '../render/engine';
 import { WU, wmat } from '../render/materials';
@@ -114,7 +114,7 @@ import { druhSem, pustDruha, ztrata, zmizi, druzinaPryc, druzinaSem, zaMnou, hoj
 import { cvic, doplnVolby } from './vyvoj';
 import { behDvora, prapor, hlidejNormu } from './norma';
 import { platny } from './domov';
-import { dejUc, ucTik, zrusUc } from './ucinky';
+import { dejUc, rozsvit, ucTik, zrusUc } from './ucinky';
 import { hod, STROP } from '../core/stesti';
 import { RADY } from '../data/boj';
 import { KRAJANE, DRUH, POVAHY } from '../data/nepratele';
@@ -410,11 +410,12 @@ export class Game {
     this.nacita = true;
     // hra zavřená, když hráč první noc omdlel: najdou ho i tak
     probral();
-    // hra zavřená uprostřed cesty: nikam se nedojelo, zásoby na cestu jsou zpátky
-    vratZCesty();
+    // hra zavřená uprostřed cesty: nikam se nedojelo, zásoby na cestu jsou zpátky. Když se cestou už něco stalo, dojede se
+    if (!S.nacestu?.jede) vratZCesty();
     // ani od karet se neodchází s prázdnou: vklady z rozehrané partie jdou zpátky
     vratVklady();
     vratSkryte();
+    bezNul();
     doplnVolby();
     dluznik.uklid();
     oznacPosledni();
@@ -935,12 +936,42 @@ export class Game {
                 : B.styl
                   ? DOMY[B.kind].rad?.slice() || []
                   : []
-              : this.radDomu(r.shuf(RAD_BYT), n + 1 + vliv.pravidelNavic()),
+              : this.radDomu(r.shuf(RAD_BYT), n + 1),
         left: 1,
         rung: {}
       };
     }
+    // pravidlo navíc platí, dokud běží plán, který ho přinesl: i v domech, které hráč už zná
+    if (vliv.pravidelNavic() > 0 !== (h.nav !== undefined)) this.srovnejRad(h, b, sec);
     return h;
+  }
+  /** Přidá do vchodu pravidlo od pětiletky, nebo ho s ní zase zruší. Prázdné `nav` = tady není co přidat. */
+  private srovnejRad(h: House, b: number, sec: number) {
+    if (!vliv.pravidelNavic()) {
+      const nav = h.nav;
+      delete h.nav;
+      if (nav && !h.mine) h.rules = h.rules.filter(x => x !== nav);
+      return;
+    }
+    h.nav = '';
+    if (h.mine || !obytny(this.city.blds[b]) || jeSidlo(this.c, this.city.blds[b], sec)) return;
+    if (prvni(this.c) && b === this.c.base.b && sec === this.c.base.sec) return;
+    const nav = rng(hash(this.c.seed + '/nav/' + hk(b, sec)))
+      .shuf(RAD_BYT)
+      .find(x => !h.rules.includes(x));
+    if (nav) ((h.nav = nav), (h.rules = [...h.rules, nav]));
+  }
+  /** Pětiletka začala nebo skončila: kdo už tu stojí, zesílí nebo zeslábne s ní. */
+  srovnejHacky() {
+    const v = vliv.soupeV();
+    for (const u of new Set([...this.units, ...this.street])) {
+      const k = v / u.sv;
+      if (!u.foe || k === 1) continue;
+      u.k *= k;
+      u.hp *= k;
+      u.max *= k;
+      u.sv = v;
+    }
   }
   /** Pravidla obytného vchodu: v novém městě má kraj to svoje skoro vždycky. */
   private radDomu(L: string[], n: number) {
@@ -1219,6 +1250,7 @@ export class Game {
     u.foe = f;
     u.D = D;
     u.k = k * (1 + 0.42 * tvrde) * (el ? el[2] : 1);
+    u.sv = vliv.soupeV();
     u.elite = el ? 1 + el[3] : 0;
     u.name = el ? jmenoElity(el[0], hash(uid + this.c.seed), /^(vojak|maroder)$/.test(id) && !/Mitěk/.test(el[0])) : f.cs;
     u.hp = u.max = Math.round(f.hp * k * (1 + 0.12 * tvrde) * (el ? el[1] : 1) * R.f(0.88, 1.12));
@@ -1230,11 +1262,11 @@ export class Game {
     if (id === 'omrzlik') u.angry = true;
     // slabší jdou z cesty tomu, kdo je dost velký strašák nebo koho tu znají
     u.pritel =
-      ((um('tezStrach')
+      (um('tezStrach')
         ? u.max < maxHp() * 0.5
         : u.a.look.kind === 'clovek' && !this.napor && (uhneDojmu(u.max, maxHp()) || znajiTe(this.c, uid, u.max, maxHp()))) &&
-        !/^(sef|spr)_/.test(id)) ||
-      vliv.pratelsky((f as any).fr, DRUH[id] || (id === 'lupic' ? 'lupic' : undefined), hash(uid + 'pratele'));
+      !/^(sef|spr)_/.test(id);
+    u.mily = () => vliv.pratelsky((f as any).fr, DRUH[id] || (id === 'lupic' ? 'lupic' : undefined), hash(uid + 'pratele'));
     u.t = R.f(0, 4);
     u.ry = u.tr = R.f(-3, 3);
     if (st === 'sedi') u.play('sit');
@@ -1450,7 +1482,7 @@ export class Game {
       this.ui.toast('Ošetřili tě. Nic za to nechtějí', 'svicka', 2);
     }
     if (via === 'vchod' && S.eq.svetlo && nabiti() > 3 && !S.torch && (h.mine || !h.rules.includes('zhasni'))) {
-      S.torch = true;
+      rozsvit(true);
       audio.sfx('light_on', { vol: 0.4 });
     }
     // první večer žádná okna s výkladem: řád visí nahoře v rohu, vysvětlí se, až se rozkouká
@@ -2273,6 +2305,8 @@ export class Game {
         this.ui.toast(lampa ? 'Petrolejka dohořela' : 'Baterka zhasla', 'torch');
       } else if (novych) this.ui.toast((lampa ? 'Dolito z kanystru' : 'Nová baterie') + (novych > 1 ? ` ${novych}×` : ''), 'torch');
     }
+    // strach se ptá, jestli se svítí teď, ne jestli se svítilo na začátku: na tom, po kolika minutách čas běžel, nezáleží
+    if (stranka('tma') && !S.torch && !this.isHome() && (this.floor ? umim.vTme(this) : this.night() > 0.7)) dejUc('tma', 12);
     if (k) {
       audio.sfx('geiger', { vol: Math.min(1, k * 1.4) });
       if (!this.radT) {
@@ -2331,7 +2365,6 @@ export class Game {
         this.ui.toast('Jen jednu. Na zahřátí', 'vodka', -1);
       }
     }
-    if (posl && stranka('tma') && !S.torch && !this.isHome() && (this.floor ? umim.vTme(this) : this.night() > 0.7)) dejUc('tma', 12);
     if (ucin('nakaza') && !um('lecNakaza') && R.ch(min / 900)) for (const q of S.parta) if (!lezi(q) && R.ch(0.4)) pridejZdravi(this, q, -12);
     // mráz, který trvá: z prochladnutí je nachlazení
     if (S.warm < 14 && !stranka('otuzilec') && R.ch((min / 160) * vliv.nemocV()) && dejUc('nachlaz', 1440))
@@ -3716,12 +3749,22 @@ export class Game {
     this.killed(u.foe!.id);
     stat('potichu');
     this.xp(Math.round(u.foe!.xp * 0.8));
+    this.tlupaPryc(u);
     this.lit();
     this.kapsy(u);
     this.padl(u);
   }
   kapsy(u: Unit) {
     void u;
+  }
+  /** Z tlupy na patře nikdo nezbyl: už se neobnoví a její okno zhasne. */
+  tlupaPryc(u: Unit) {
+    const k = u.id.replace(/:[^:]*$/, '');
+    if (this.floor && !this.units.some(q => q.side === 'zly' && q.st !== 'mrtvy' && q.id.startsWith(k + ':'))) this.c.dead[k] = 1;
+  }
+  /** Zasáhne to víc lidí najednou: kdo vyhrál, to se pozná, až to dostanou všichni i s hráčem. */
+  naraz(f: () => void) {
+    f();
   }
   /** Někdo padl mimo tahový boj; co z toho plyne, ví až vyšší vrstva. */
   padl(u: Unit) {

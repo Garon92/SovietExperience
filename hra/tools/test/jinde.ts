@@ -85,7 +85,8 @@ for (const i of ['dvojhlaven', 'sekera', 'pistole', 'samopal'].filter(q => ITEMS
       over(volne(S.inv, i) === (jina ? 1 : 2), `${i}: volných ${volne(S.inv, i)}`);
       spend([S.inv], i, 1);
       over(!jina || (S.inv.includes(b) && !S.inv.includes(a)), `${i}: výroba vzala upravený kus`);
-      // u stolu leží přesně ten, na který hráč ukázal
+      // u stolu leží přesně ten, na který hráč ukázal; výroba jeden z nich spotřebovala, tak zase po jednom
+      a.n = b.n = 1;
       for (const moje of [a, b]) {
         S.inv = poradi ? [a, b].map(q => ({ ...q })) : [b, a].map(q => ({ ...q }));
         const z: any = { id: 'vec', moje: { ...moje }, jeho: mk('chleb', 1) },

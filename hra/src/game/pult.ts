@@ -190,8 +190,11 @@ const PRIBEHY: Record<string, Pribeh> = {
               ic: 'heart',
               da: [[s, v.n]],
               v: rub(naCenu(cena * 0.85)),
-              t: 'Pověst krámu stoupne a příště přijdou i se sousedkou.',
-              f: () => (K.povest(c.k, 1.4), prodej(c, s, v.n, naCenu(cena * 0.85)))
+              t:
+                K.slevaPov(c.k, s, v.n, naCenu(cena * 0.85)) > 0
+                  ? 'Pověst krámu stoupne a příště přijdou i se sousedkou.'
+                  : 'I tak je to draho. Pověst krámu klesne, jen o něco míň.',
+              f: () => (K.povest(c.k, K.SLEVA), prodej(c, s, v.n, naCenu(cena * 0.85)))
             }
           ],
           { s, ks: v.n }
@@ -989,7 +992,7 @@ export const jdeObsluhovat = (): string => {
   if (!k.Z.length) return 'Regály jsou prázdné';
   if (zuri(S.cities[k.m]?.kraj)) return 'Ve vánici nikdo nepřijde';
   if (hour() < K.OD || hour() >= K.DO) return `Lidé chodí od ${K.OD} do ${K.DO}`;
-  if (storm() > 0.75) return 'V tomhle počasí nikdo nepřijde';
+  if (storm() > 0.75) return 'V téhle bouři se za pultem nevydrží. Krám prodává dál i bez tebe';
   return '';
 };
 /** Kolik minut uteče, než přijde další: podle toho, jak je krám navštěvovaný. */

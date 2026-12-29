@@ -157,7 +157,7 @@ for (const [jak, f] of PODOBY) {
   // jeden na regálu, druhý jen můj: chybí jeden, nesmí zmizet ani ten z regálu
   k.Z = [kus('usanka')];
   over(
-    !K.maNaObj(G, o) && !K.predejObj(G, o) && k.Z.length === 1 && S.inv[0] === moje && S.rub === 0 + S.rub && k.ob.length === 1,
+    !K.maNaObj(o) && !K.predejObj(G, o) && k.Z.length === 1 && S.inv[0] === moje && S.rub === 0 + S.rub && k.ob.length === 1,
     `objednávka ${jak}: částečné předání`
   );
   const r = S.rub;

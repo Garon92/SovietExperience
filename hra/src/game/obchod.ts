@@ -821,19 +821,27 @@ export const zakJm = (z: Zak) => `${z.n}× ${ITEMS[z.i].cs.toLowerCase()} → ${
 /** Kolik kusů je po ruce tady: batoh, sklad, auta. */
 export const poRuce = (i: string) => kamy().reduce((a, k) => a + volne(nakladK(k), i), 0);
 /** Kolik z toho jde odevzdat: co má hráč zamčené, to z ruky nedá. */
-export const naZak = (i: string) => zRuky(kamy().map(nakladK), i);
+export const naZak = (i: string) => kamy().reduce((a, k) => a + zKam(k, i), 0);
+/** Kolik jde z jednoho místa: ze skladu jen to, co přebývá nad „nechat si“, stejně jako při prodeji. */
+const zKam = (k: Kam, i: string) => {
+  const n = zRuky([nakladK(k)], i);
+  return k === 'sklad' ? Math.min(n, naProdej(k, i)) : n;
+};
 /** Kolik z toho leží po ruce zamčené: do hotového se to nepočítá, ale má to být vidět. */
 export const zamcZak = (i: string) => kamy().reduce((a, k) => a + nakladK(k).reduce((q, s) => q + (s.i === i && jeZam(s) ? s.n : 0), 0), 0);
 export function predejZak(G: Hra, z: Zak): boolean {
   if (z.kam !== obecM(S.city) || naZak(z.i) < z.n || cekaZak(z)) return false;
   let n = z.n;
-  for (const k of kamy().reverse())
+  for (const k of kamy().reverse()) {
+    let smi = Math.min(n, zKam(k, z.i));
     for (const s of [...nakladK(k)])
-      if (s.i === z.i && !svoje(s) && !jeZam(s) && n > 0) {
-        const m = Math.min(n, s.n);
+      if (s.i === z.i && !svoje(s) && !jeZam(s) && smi > 0) {
+        const m = Math.min(smi, s.n);
         take(nakladK(k), s, m);
+        smi -= m;
         n -= m;
       }
+  }
   const zb = ITEMS[z.i].zb;
   if (zb) svaz().zmena(ix(S.city), ZBI[zb], ekv(ITEMS[z.i], z.n));
   S.rub += z.cena;

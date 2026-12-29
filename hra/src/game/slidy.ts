@@ -183,6 +183,7 @@ export function tikSlidy(G: Hra, dt: number) {
   ceka = 0.5;
   tikStinu(G);
   if (G.floor || G.mode === 'konec') return;
+  if (S.slk) naKonci(G);
   const s = S.sl;
   if (s) {
     if (S.t > s.do || (s.c !== S.city && S.t > s.do - 240) || zuri() || !snih()) {
@@ -221,10 +222,25 @@ export async function nakonec(G: Hra) {
   (S.vid ||= {})['sl:' + q.id] = dayN();
   S.vid[`sl:${q.id}:${s.kn}`] = dayN();
   delete S.sl;
+  // co tu na hráče čeká, to patří ke hře: počká, i kdyby si teď otevřel batoh a hru zavřel
+  S.slk = { id: q.id, kn: s.kn, c: S.city };
   stat('slidy2');
   G.xp(Math.round(18 * (1 + S.lvl * 0.1)));
   G.ui.hud();
-  G.spust({ s: { id: 'sl_' + q.id + s.kn, kde: ['ulice'], ic: k.ic, t: k.t, o: k.o }, k: {} }, 'ulice', 60, true);
+  naKonci(G, 60);
+}
+/** Volba na konci stopy. Přijde jednou, až na ni má hráč klid; kdo odejel, toho už se netýká. */
+function naKonci(G: Hra, za = 480) {
+  const o = S.slk,
+    k = o && SLIDY.find(q => q.id === o.id)?.kon[o.kn];
+  if (!o) return;
+  if (!k || o.c !== S.city) return void delete S.slk;
+  G.spust(
+    { s: { id: 'sl_' + o.id + o.kn, kde: ['ulice'], ic: k.ic, t: k.t, o: k.o, plati: () => S.slk === o }, k: {}, probehla: () => void delete S.slk },
+    'ulice',
+    za,
+    true
+  );
 }
 export const nech = (G: Hra) => (delete S.sl, G.ui.hud());
 
@@ -233,7 +249,8 @@ export const nech = (G: Hra) => (delete S.sl, G.ui.hud());
 let KUDY: P2[] = [],
   kde: object | null = null,
   ST: { q: Stin; L: Unit[]; t0: number; i: number; blizko: boolean } | null = null,
-  /** kdo čekal u vchodu, když se hráč schoval */ POTOM: { q: Stin; mesto: string } | null = null;
+  /** kdo čekal u vchodu, když se hráč schoval */ POTOM: { q: Stin; mesto: string } | null = null,
+  /** ke které hře to všechno patří */ hra: object | null = null;
 export const stin = () => ST;
 const pryc = (G: Hra, u: Unit) => {
   if (u.st === 'mrtvy') return;
@@ -270,6 +287,8 @@ export function zacniStin(G: Hra, id?: string): boolean {
   return true;
 }
 function tikStinu(G: Hra) {
+  // jiná rozehraná hra o cizinci v patách neví
+  if (hra !== S) ((hra = S), (KUDY = []), (ST = null), (POTOM = null));
   if (kde !== G.view) ((kde = G.view), (KUDY = []), (ST = null));
   if (G.floor) {
     // schoval se do domu: kdo ho sledoval, postál u dveří a šel
@@ -303,12 +322,14 @@ function tikStinu(G: Hra) {
     }
   }
   const l = p ? Math.hypot(p[0] - x, p[1] - z) : 1;
-  if (l > 9) KUDY = [[x, z]];
-  else if (l >= 1) {
+  if (l > 9) {
+    KUDY = [[x, z]];
+    if (ST) ST.i = 0;
+  } else if (l >= 1) {
     // mezi dvěma pohledy ušel i několik metrů: doplní se dlaždice po cestě
     for (let i = 1, n = Math.round(l); i <= n; i++)
       KUDY.push(p ? [Math.round(p[0] + ((x - p[0]) * i) / n), Math.round(p[1] + ((z - p[1]) * i) / n)] : [x, z]);
-    while (KUDY.length > 110) (KUDY.shift(), ST && ST.i--);
+    while (KUDY.length > 110) (KUDY.shift(), ST && ST.i > 0 && ST.i--);
   }
   if (ST) {
     const s = ST;

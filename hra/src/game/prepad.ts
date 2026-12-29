@@ -198,6 +198,8 @@ export function prepadeni(G: Hra, c: Cesta): { s: any; k: any } {
 /** Porucha: opravit díly, umem, nebo časem. */
 export function porucha(G: Hra, c: Cesta): { s: any; k: any } {
   const a = c.auto!,
+    // na silnici pomůže jen to, co jede s ním: batoh a tenhle vůz, ne sklad doma
+    veze = (i: string) => has(S.inv, i) + has(a.nak, i),
     n = clamp(Math.round(AUT[a.t].bedny / 9) + 1, 1, 6),
     vety: Record<string, string[]> = {
       ropa: ['Motor zakašlal a je ticho.', 'Něco pod kapotou zpívá. Falešně.', 'Kouř. Bílý. To je špatná barva.'],
@@ -218,9 +220,9 @@ export function porucha(G: Hra, c: Cesta): { s: any; k: any } {
         ok: F('Šroub navíc? Bude se hodit.', { h: 1, fce: () => void (a.st = clamp(a.st + 6, 0, 100)) })
       } as Vol,
       {
-        cs: poRuce('naradi') ? 'Kufřík a kletba' : 'Drát a kletba',
+        cs: veze('naradi') ? 'Kufřík a kletba' : 'Drát a kletba',
         ic: 'wire',
-        p: Math.min(96, Math.round(30 + S.dov.mec * 0.6 + (poRuce('naradi') ? 28 : 0))),
+        p: Math.min(96, Math.round(30 + S.dov.mec * 0.6 + (veze('naradi') ? 28 : 0))),
         ok: F('Drží to. Nikdo neví proč.', { h: 2, xp: 30, dov: ['mec', 1] as any }),
         no: F('Drát praskl. Kletba ne.', { h: 5, warm: -18, fce: ub(12) })
       } as Vol,
@@ -240,13 +242,13 @@ export function porucha(G: Hra, c: Cesta): { s: any; k: any } {
         no: F('Nikdo se neukázal. Celou noc.', { h: 14, warm: -30, food: -14 })
       } as Vol
     ];
-  if (AUT[a.t].kudy === 'silnice' && (poRuce('vodka') || has(S.inv, 'vodka')))
+  if (AUT[a.t].kudy === 'silnice' && veze('vodka'))
     o.splice(2, 0, {
       cs: 'Vodka řidiči kamionu',
       ic: 'vodka',
       p: 90,
       da: [['vodka', 1]],
-      ok: F('Za půl hodiny hotovo. Za láhev.', { h: 1 }),
+      ok: F('Za hodinu hotovo. Za láhev.', { h: 1 }),
       no: F('Vypil ji a odjel.', { h: 3 })
     } as Vol);
   void G;
