@@ -11,6 +11,7 @@ import { prestehuj, StehPlan, Vylozeno } from './stehovani';
 import { dorazil, nocNaCeste } from './cestuj';
 import { prisli, vyklid, vystupTady } from './nadrazi';
 import { mn } from '../core/rod';
+import { odkudVlak, poKolejich } from './koleje';
 import { nasedli } from './ukoly';
 import { stehujKram } from './kram';
 
@@ -87,7 +88,7 @@ async function prijezd(G: Hra, P: StehPlan, v: Vylozeno, od: string) {
     return void G.dim(0, 600);
   }
   const dvere = en.out as P2,
-    st = P.vlak ? vystupTady(G, od) : null,
+    st = P.vlak ? vystupTady(G, odkudVlak(poKolejich(od, S.city, false)?.L) || od) : null,
     // kolona zastaví kousek od domu
     p = st?.p || kousek(G, dvere, 13) || dvere;
   G.naUlici(p, st?.ry ?? 0);

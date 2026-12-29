@@ -37,12 +37,13 @@ export const nadZasobu = (m: string, i: string) => has(skladV(m) || [], i) - nec
 export const proRidice = (m: string, i: string) => Math.min(volne(skladV(m) || [], i), nadZasobu(m, i));
 /** Kolik věci jde ze skladu ve městě pryč. */
 export const kPrevozu = (m: string, i: string) => Math.max(0, proRidice(m, i));
-/** Kolik se ještě vejde do skladu v jiném městě. */
-export const volnoV = (m: string, i: string) => {
+/** Kolik se ještě vejde do skladu v jiném městě. Pod nulou = je tam o tolik víc, než se vejde. */
+export const mistoV = (m: string, i: string) => {
   const c = S.cities[m],
     L = skladV(m);
-  return c && L ? Math.max(0, Math.floor((Math.min(kapDvora(c), c.lim?.[i] ?? Infinity) + 60) * kus(i) - has(L, i))) : 0;
+  return c && L ? Math.floor((Math.min(kapDvora(c), c.lim?.[i] ?? Infinity) + 60) * kus(i) - has(L, i)) : 0;
 };
+export const volnoV = (m: string, i: string) => Math.max(0, mistoV(m, i));
 /** Kolik krabiček si hráč nejvýš nechá ve skladu; bez stropu undefined. */
 const limV = (c: City, i: string) => (c.lim?.[i] == null ? undefined : Math.min(kapDvora(c), c.lim[i]));
 /** Co dvůr udělá za minutu, dokud má z čeho brát a kam dávat: pohyb skladu, hrubá výroba a výzkum. */

@@ -532,8 +532,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
     ev.stopPropagation();
     const b = (ev.target as HTMLElement).closest('[data-m]') as HTMLButtonElement;
     if (!b || b.disabled) return;
-    const a = b.dataset.m!,
-      pred = () => st.dotkni(m.x, m.z);
+    const a = b.dataset.m!;
     audio.sfx('click', { vol: 0.5 });
     if (a.startsWith('odj:')) return odjinudOkno(ui, ZB[a.slice(4)]);
     if (a.startsWith('rec:')) {
@@ -541,10 +540,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
         novy = Y.recs(m)[+a.slice(4)];
       if (tov.tyzVyrobek(ted, novy)) return;
       let jde = true;
-      st.jakoKrok(() => {
-        pred();
-        jde = tov.zmenVyrobek(G, m, +a.slice(4));
-      });
+      st.nastav(m, () => (jde = tov.zmenVyrobek(G, m, +a.slice(4))));
       if (!jde) ui.toast('Chybí ' + it(tov.kDosazeni(ted, novy)[0][0]).cs.toLowerCase(), 'sazenice', -1);
       st.pamatuj(m);
     } else if (a.startsWith('fi:')) vyb.klik(a.slice(3));

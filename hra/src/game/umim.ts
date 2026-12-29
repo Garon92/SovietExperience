@@ -743,16 +743,18 @@ export function sklapla(G: Game, t: Past['t'], x: number, z: number, u: Unit | n
   const y = G.lvl.y,
     P: [number, number, number] = [x + 0.5, y + 1.2, z + 0.5];
   if (t === 'mina') {
+    // výbuch jde do okolí, ale ne skrz zeď; stejně jako u granátu
+    const zasah = (w: Unit) => Math.max(Math.abs(w.x - x), Math.abs(w.z - z)) <= 1 && G.lvl.los([x, z], [w.x, w.z]);
     audio.sfx('explosion');
     G.e.shake = 1.6;
     G.e.flash = 0.7;
     if (G.floor) G.calm(-35, 'Výbuch', 'burst');
     for (const w of [...G.units]) {
       // hlídka z domu a vojáci jsou jen zastoupení: jejich rány by se nikam nezapsaly
-      if (w.st === 'mrtvy' || Math.max(Math.abs(w.x - x), Math.abs(w.z - z)) > 1 || w.side === 'npc' || (w.side === 'druh' && !w.crew)) continue;
+      if (w.st === 'mrtvy' || !zasah(w) || w.side === 'npc' || (w.side === 'druh' && !w.crew)) continue;
       G.zranU(w, R.int(26, 44) * (w === u ? 1.2 : 0.7));
     }
-    if (Math.max(Math.abs(G.me.x - x), Math.abs(G.me.z - z)) <= 1) {
+    if (zasah(G.me)) {
       G.hurt(R.int(18, 30) * (u ? 0.6 : 1));
       dejUc('krvaci', 600);
     }

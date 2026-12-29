@@ -71,6 +71,17 @@ export interface Tok {
   k: number;
   n: number;
 }
+/** Násobek základní ceny při denní spotřebě u a zásobě s. */
+export const nasobek = (u: number, s: number) => clamp(Math.pow((u * 20) / Math.max(s, 1e-6), 0.55), 0.3, 5);
+/** Kolik stojí dohromady všechny kusy od prázdného skladu až po zásobu s (v násobcích základní ceny). Stejně pro trh, rádio i řidiče. */
+export function cenaZasoby(u: number, s: number): number {
+  const a = 1 - 0.55,
+    // pod nejmenší a nad největší zásobou se cena nehýbe, stejně jako tam, kde naráží na strop nebo na dno
+    z = Math.max(u * LO, (u * 20) / 5 ** (1 / 0.55)),
+    d = Math.min(u * HI, (u * 20) / 0.3 ** (1 / 0.55)),
+    x = clamp(s, z, d);
+  return nasobek(u, z) * Math.min(s, z) + ((u * 20) ** 0.55 * (x ** a - z ** a)) / a + nasobek(u, d) * Math.max(0, s - d);
+}
 export class Svaz {
   s = new Float32Array(N * M);
   u = new Float32Array(N * M);
@@ -136,7 +147,7 @@ export class Svaz {
   }
   /** Násobek základní ceny. Zásoba na 20 dní = 1, prázdný sklad = až 5. */
   mul(q: number, st = this.s[q]) {
-    return clamp(Math.pow((this.u[q] * 20) / Math.max(st, 1e-6), 0.55), 0.3, 5);
+    return nasobek(this.u[q], st);
   }
   private vse() {
     for (let q = 0; q < N * M; q++) this.m[q] = this.mul(q);
@@ -258,16 +269,7 @@ export class Svaz {
     // sečte se cena každého kusu zvlášť: ať se obchod rozdělí jakkoli, vyjde stejně
     return BASE[k] * (Math.abs(n) < 1e-6 ? this.mul(q) : (this.soucet(q, Math.max(s, s - n)) - this.soucet(q, Math.min(s, s - n))) / Math.abs(n));
   }
-  /** Kolik stojí dohromady všechny kusy od prázdného skladu až po zásobu s (v násobcích základní ceny). */
-  private soucet(q: number, s: number) {
-    const u = this.u[q],
-      a = 1 - 0.55,
-      // pod nejmenší a nad největší zásobou se cena nehýbe, stejně jako tam, kde naráží na strop nebo na dno
-      z = Math.max(u * LO, (u * 20) / 5 ** (1 / 0.55)),
-      d = Math.min(u * HI, (u * 20) / 0.3 ** (1 / 0.55)),
-      x = clamp(s, z, d);
-    return this.mul(q, z) * Math.min(s, z) + ((u * 20) ** 0.55 * (x ** a - z ** a)) / a + this.mul(q, d) * Math.max(0, s - d);
-  }
+  private soucet = (q: number, s: number) => cenaZasoby(this.u[q], s);
   nas = (city: string, zb: string) => this.m[(IX[mestoZ(city)] ?? 0) * M + ZBI[zb]];
   zasobaDni = (city: string, zb: string) => {
     const q = (IX[mestoZ(city)] ?? 0) * M + ZBI[zb];

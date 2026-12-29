@@ -1500,7 +1500,8 @@ export function mk(i: string, n = 1, luck = 0, minQ = 0, f = 1): St {
     }
     m.push(hodBonus(x, q));
   }
-  const kr = q > 1 ? S?.cities?.[S.city]?.kraj : undefined;
+  // kde to kdo ušil, se pamatuje u každého kusu: i obyčejný kabát může hráč jednou vylepšit a střih mu zůstane
+  const kr = S?.cities?.[S.city]?.kraj;
   return { i, n: 1, q, m, ...(kr ? { kr } : {}) };
 }
 /** Uvařené jídlo je jedno a totéž, i když vyšlo jednou řidší a jednou hustší. */
@@ -1573,6 +1574,24 @@ export const vyndej = (L: St[], i: string, n: number): St[] => {
     if (n <= 0) break;
     const x = take(L, s, Math.min(n, s.n));
     if (x) ((n -= x.n), o.push(x));
+  }
+  return o;
+};
+/** Vezme přesně to, co by z těchhle zásob spotřebovala `spend`, ale vrátí to tak, jaké to je: s jakostí, bonusy i zásobníkem. */
+export const vyndejZe = (Ls: St[][], i: string, n: number): St[] => {
+  const o: St[] = [];
+  if (!ITEMS[i]?.slot) {
+    for (const L of Ls)
+      for (const x of vyndej(L, i, n)) {
+        n -= x.n;
+        o.push(x);
+      }
+    return o;
+  }
+  const K = Ls.flatMap(L => L.filter(s => s.i === i && !svoje(s)).map(s => [L, s] as const));
+  for (const [L, s] of K.sort((a, b) => horsi(a[1], b[1])).slice(0, Math.max(0, n))) {
+    const x = take(L, s);
+    if (x) o.push(x);
   }
   return o;
 };
@@ -1747,8 +1766,8 @@ export function mod(m: Mod, /** rána pěstí nebo hodem: co má na sobě zbraň
   for (const u of S.uc) if (u.do > S.t) v += (UCINKY[u.id]?.m?.[m] || 0) * (u.n || 1);
   for (const p of PERKS) if (S.perks[p.id]) v += (p.m[m] || 0) * S.perks[p.id];
   for (const [sl, s] of Object.entries(S.eq)) {
-    // v ponožkách nehřejí boty ani to, co mají navíc
-    if (sl === 'nohy' && !S.boots && m === 'heat') continue;
+    // v ponožkách nejsou boty na nohou: nehřejí, nekryjí, nešustí a neuhýbá se v nich. Unést je hráč musí tak jako tak
+    if (sl === 'nohy' && !S.boots && m !== 'kg') continue;
     // co patří k ráně, má jen zbraň v ruce; ostatní (třeba akce) platí i od té druhé
     if (!s || (sl.startsWith('zbran') && (naprazdno || S.hold !== sl) && RANA.has(m))) continue;
     for (const [k, x] of s.m || []) if (k === m) v += x;
@@ -1975,8 +1994,8 @@ export const prehrati = (uvnitr = false) => {
   if (T <= 18) return 0;
   let v = (T - 18) * 0.35 - 4;
   for (const [sl, s] of Object.entries(S.eq))
-    if (s && !['zbran', 'zbran2', 'svetlo', 'zada'].includes(sl))
-      v += (sl === 'nohy' && !S.boots ? 0 : (it(s).heat || 0) * 0.6) - (it(s).chlad || 0) * 1.2;
+    if (s && !['zbran', 'zbran2', 'svetlo', 'zada'].includes(sl) && (sl !== 'nohy' || S.boots))
+      v += (it(s).heat || 0) * 0.6 - (it(s).chlad || 0) * 1.2;
   return clamp(v * (uvnitr ? 0.3 : 1), 0, 14);
 };
 /** Kolik tepla za minutu přibude nebo ubude tam, kde je `room` stupňů. Komu mráz skoro nic nedělá, ten se ohřívá. */

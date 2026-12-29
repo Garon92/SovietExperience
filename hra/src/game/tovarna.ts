@@ -438,6 +438,24 @@ export function nastavPodle(G: Game, m: Mach, s: MSab, moduly = true): boolean {
   Y.index();
   return true;
 }
+/** Vrátí stroji přesně tohle nastavení, i s moduly a přestavbami, které navíc dostal. Stroj přitom stojí a jede dál. Vrátí, jestli na to všechno bylo. */
+export function naNastaveni(G: Game, m: Mach, s: MSab): boolean {
+  if (m.k !== s.k || !naStav(G, m, { lv: m.lv, pr: s.pr })) return false;
+  const chce = [...(s.mo || [])],
+    mo: string[] = [];
+  for (const i of m.mo || []) {
+    const j = chce.indexOf(i);
+    if (j < 0) add(S.store, mk(i, 1));
+    else mo.push(...chce.splice(j, 1));
+  }
+  while (chce.length && mo.length < mistaM(m) && (G as Dv).count(chce[0]) > 0) {
+    (G as Dv).pay([[chce[0], 1]]);
+    mo.push(chce.shift()!);
+  }
+  m.mo = mo.length ? mo : undefined;
+  nastavPodle(G, m, s, false);
+  return !chce.length && opis(G, m).co === s.co;
+}
 /** Přestavby podle vzoru, na které jsou v zásobách věci. */
 const vezmiPr = (G: Game, m: Mach, vzor: NonNullable<Mach['pr']>): Mach['pr'] => {
   const o: Mach['pr'] = {};
@@ -495,7 +513,8 @@ export function povysPlochu(
   z0: number,
   x1: number,
   z1: number,
-  pred: (x: number, z: number) => void
+  /** díl pásu, který se za chvíli změní */ pred: (x: number, z: number) => void,
+  /** stroj, který dostal stupeň, a co měl předtím: stojí dál, jen je lepší */ povysen: (m: Mach, byl: Pick<Mach, 'lv' | 'pr'>) => void = () => {}
 ): [number, number, N | null] {
   const Y = G.yard,
     l = maVyz('pasy3') ? 2 : maVyz('pasy2') ? 1 : 0;
@@ -526,9 +545,10 @@ export function povysPlochu(
       chybi ||= d.cena;
       continue;
     }
-    pred(m.x, m.z);
+    const byl = { lv: m.lv, pr: m.pr && { ...m.pr } };
     (G as Dv).pay(d.cena);
     m.lv = (m.lv || 0) + 1;
+    povysen(m, byl);
     stat('vylepseno');
     if (Y.rekord('lv' + m.lv + m.k, Y.y.m.filter(q => q.k === m.k && (q.lv || 0) >= m.lv!).length)) G.xp(14);
     s++;
@@ -639,16 +659,22 @@ export function ucetSablony(
 /** Co ze šablony na tomhle místě opravdu přibude: trubka, která tu už leží, ani rypadlo bez haldy se neplatí. */
 export function naMiste(G: Game, s: Sablona, x: number, z: number, pryc?: (x: number, z: number) => boolean): Sablona {
   const Y = G.yard,
-    byla = new Set<number>();
+    m = s.m.filter(m => !Y.why(m.k as Stavba, x + m.x, z + m.z, m.r, volno(G), pryc)),
+    // pod strojem trubka nevede, stejně jako když se staví rukou
+    byla = new Set(m.flatMap(m => Y.cells({ ...m, x: x + m.x, z: z + m.z }).map(([a, b]) => b * 1000 + a)));
   return {
     ...s,
-    m: s.m.filter(m => !Y.why(m.k as Stavba, x + m.x, z + m.z, m.r, undefined, pryc)),
+    m,
     t: (s.t || []).filter(([a, b]) => {
       const k = (z + b) * 1000 + x + a;
       return !Y.y.tr?.includes(k) && !byla.has(k) && !!byla.add(k);
     })
   };
 }
+/** Stojí na políčku někdo živý? Tam se stroj postavit nedá, zůstal by uvnitř. */
+export const nekdoTu = (G: Game, x: number, z: number): boolean =>
+  !!G.units?.some(u => u.st !== 'mrtvy' && u.x === x && u.z === z) || (G.me?.x === x && G.me?.z === z);
+const volno = (G: Game) => (x: number, z: number) => !nekdoTu(G, x, z);
 const prazdna = (s: Sablona) => !s.m.length && !s.b.length && !s.t?.length;
 /** Co šabloně na tomhle místě vadí; '' = nic. Rypadlo bez haldy se prostě vynechá. */
 export function sablonaJde(
@@ -663,7 +689,7 @@ export function sablonaJde(
     bez = 0;
   for (const m of s.m) {
     if (!umiStavet(m.k)) return { vadi: 'Chybí výzkum: ' + STAVBY[m.k as Stavba]!.cs, bez };
-    const w = Y.why(m.k as Stavba, x + m.x, z + m.z, m.r, undefined, pryc);
+    const w = Y.why(m.k as Stavba, x + m.x, z + m.z, m.r, volno(G), pryc);
     if (w.startsWith('Musí stát') || w.startsWith('Tady není') || w.startsWith('Tady sníh')) bez++;
     else if (w || Y.cells({ ...m, x: x + m.x, z: z + m.z }).some(([a, b]) => Y.at.has(b * 1000 + a))) vadi ||= w || 'Tady už něco stojí';
   }
@@ -678,8 +704,9 @@ export function sablonaJde(
     if (w) vadi ||= w;
   }
   // jednotlivě by průchod nechaly, dohromady ho zavřou
-  if (!vadi && !prazdna(s) && prazdna(naMiste(G, s, x, z, pryc))) vadi = bez ? 'Tady z toho nejde postavit nic' : 'Tohle už tu stojí';
-  vadi ||= Y.zavre(s.m.filter(m => STAVBY[m.k as Stavba]!.solid && !ZABRANY.has(m.k)).flatMap(m => Y.cells({ ...m, x: x + m.x, z: z + m.z })));
+  const bude = naMiste(G, s, x, z, pryc);
+  if (!vadi && !prazdna(s) && prazdna(bude)) vadi = bez ? 'Tady z toho nejde postavit nic' : 'Tohle už tu stojí';
+  vadi ||= Y.zavre(bude.m.filter(m => STAVBY[m.k as Stavba]!.solid && !ZABRANY.has(m.k)).flatMap(m => Y.cells({ ...m, x: x + m.x, z: z + m.z })));
   return { vadi, bez };
 }
 /** Stejný výrobek v tomhle kraji; když tu nejde, první recept, který jde. */
@@ -703,6 +730,8 @@ export function postavSablonu(G: Game, s: Sablona, x: number, z: number, tise = 
     const l = pasTed(b.l);
     Y.y.b.push({ x: x + b.x, z: z + b.z, d: b.d, its: [], ...(b.x2 && { x2: 1 as const }), ...(l && { l }), ...(b.u && { u: b.u }) });
   }
+  // co leželo pod novým strojem, jde do skladu, stejně jako při ruční stavbě
+  for (const m of M) for (const [a, b] of Y.cells({ ...m, x: x + m.x, z: z + m.z })) Y.trubkaPryc(a, b);
   for (const [a, b] of nove.t || []) (Y.y.tr ||= []).push((z + b) * 1000 + x + a);
   for (const m of M) {
     const V = vysadba(G, m, x, z),

@@ -704,7 +704,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
     setTimeout(() => audio.sfx(v ? 'mince' : 'locked', { vol: 0.7 }), 650);
     if (v && stranka('kostky') && R.ch(0.12)) {
       povest('m', -4);
-      c.vz -= 20;
+      c.vz = clamp(c.vz - 20, -100, 100);
       const pere = sklon(c.rysy, 'vzt') > 5;
       if (pere) G.naNoze(u);
       return { t: 'Ukaž tu kostku. …Ty podvádíš!', pozn: [`+${st} ₽`], ev: pere ? 'boj' : undefined };
@@ -939,7 +939,7 @@ function dar(G: Hra, n: Npc, s: St, pryc: () => void, zjisti: (s?: number) => st
     i = s.i;
   const jidlo = JIDLO_DARY.includes(i);
   if (jidlo && maRys(c, 'hrdy') && c.vz < 20) {
-    c.vz -= 6;
+    c.vz = clamp(c.vz - 6, -100, 100);
     c.zn.includes('hrdy') || c.zn.push('hrdy');
     n.known = true;
     return { t: rekni('urazil', f), rys: 'hrdy' };

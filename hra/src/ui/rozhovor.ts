@@ -1,6 +1,6 @@
 // Okno rozhovoru: fotka, co o člověku vím, jeho věta a co s ním jde dělat.
 import { sedne } from '../render/actors';
-import { POMUZE } from '../game/civil';
+import { POMUZE, vNouzi } from '../game/civil';
 import { jmeno, novyDen, znaJmeno } from '../game/people';
 import { misto } from '../data/mista';
 import type { Ui } from './ui';
@@ -132,7 +132,7 @@ export function karta(n: Npc, novy = ''): string {
     'Mění ho každý čin. Pamatuje si posledních pět.',
     [
       ['teď', zn(vz)],
-      ['v nouzi', vz >= POMUZE ? 'postaví se za tebe' : `pomůže od ${zn(POMUZE)}`]
+      ['v nouzi', { ano: 'postaví se za tebe', asi: 'nejspíš se postaví za tebe', ne: 'schová se', od: `pomůže od ${zn(POMUZE)}` }[vNouzi(c)]]
     ]
   )}><i style="left:${50 + clamp(vz, -100, 100) / 2}%"></i></div></div><div class="pam">${c.pam
     .slice(-5)
@@ -241,6 +241,8 @@ export function rozhovor(ui: Ui, u: Unit) {
       n.gone = true;
     }
     if (n.gone) konec = true;
+    // řeč se protáhla přes půlnoc: má nové věci a nové starosti, stejně jako kdyby se s ním hráč dal do řeči ráno
+    else novyDen(n);
     // dokud je na co se ptát nebo co dát, nabídka zůstává otevřená
     if (konec || sub === 'tlak' || !moznosti(G, u, sub).some(x => !x.off)) sub = '';
     draw();

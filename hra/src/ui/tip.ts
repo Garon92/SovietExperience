@@ -1238,7 +1238,7 @@ const RULE: [string, Say][] = [
     () => ({
       ic: ic(S.boots ? 'boots' : 'slip'),
       h: S.boots ? 'Obuto' : 'V ponožkách',
-      p: S.boots ? 'V domech, kde se zouvají, tím kazíš klid.' : 'O 35 % tišší, ale nehřejí ti boty.',
+      p: S.boots ? 'V domech, kde se zouvají, tím kazíš klid.' : 'O 35 % tišší. Boty teď ale nehřejí, nekryjí a neplatí nic, co mají navíc.',
       d: `${key('X')}: ${S.boots ? 'zout se' : 'obout se'}.`
     })
   ],

@@ -93,6 +93,7 @@ interface Krok {
     string,
     Pick<Mach, 'lv' | 'pr'>
   ][];
+  /** stroje, které na místě změnily nastavení: kde stojí, který to je a co na nich bylo */ na: [number, number, string, Sablona['m'][number]][];
 }
 /** Co ke stroji patří, ale do šablony ne: porucha, kdy se spraví, dnešní start rampy, náboj akumulátoru, hnojivo, rozdělaný kus navíc a mazlíček. */
 const stavS = (m: Mach): Partial<Mach> => ({
@@ -106,7 +107,7 @@ const stavS = (m: Mach): Partial<Mach> => ({
   vb: m.vb,
   vbp: m.vbp && { ...m.vbp }
 });
-const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b: [], t: [] }, u: [], z: [], st: [], ot: [], uv: [] });
+const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b: [], t: [] }, u: [], z: [], st: [], ot: [], uv: [], na: [] });
 /** Co z věci na dvoře zbude, když se uklidí. Co patří na stavbu domu, to se nerozebírá. */
 const uklidit = (p: { k: string; sta?: boolean; ul?: any }) => (p.sta ? undefined : zbudeP(p));
 const minuty = (m: number) => (m < 60 ? m + ' min' : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
@@ -385,7 +386,7 @@ export class Stavby {
   private konecKroku() {
     const q = this.krok;
     this.krok = null;
-    if (!q || (!q.c.size && !q.u.length && !q.ot.length && !q.uv.length)) return;
+    if (!q || (!q.c.size && !q.u.length && !q.ot.length && !q.uv.length && !q.na.length)) return;
     this.zpetL.push(q);
     if (this.zpetL.length > 60) this.zpetL.shift();
     this.vpredL = [];
@@ -403,6 +404,18 @@ export class Stavby {
       const byl = { lv: m.lv, pr: m.pr && { ...m.pr } };
       if (f()) this.krok?.uv.push([m.x, m.z, m.k, byl]);
     });
+  }
+  /** Změní nastavení stroje na místě. Krok zpět vrátí jen to, co se změnilo: palivo, náklad ani rozdělaná práce se nehnou. */
+  nastav(m: Mach, f: () => void) {
+    this.jakoKrok(() => {
+      const byl = tov.opis(this.G, m);
+      f();
+      if (JSON.stringify(byl) !== JSON.stringify(tov.opis(this.G, m))) this.krok?.na.push([m.x, m.z, m.k, byl]);
+    });
+  }
+  /** Stojí zrovna někdo tam, kam se má při kroku zpět nebo vpřed vrátit stroj? */
+  private nekdoStoji(q: Krok): boolean {
+    return q.s.m.some(m => this.Y.cells(m).some(([x, z]) => !this.Y.mach(x, z) && tov.nekdoTu(this.G, x, z)));
   }
   private vrat(q: Krok): Krok {
     const G = this.G,
@@ -464,7 +477,14 @@ export class Stavby {
       if (tov.naStav(G, m, v)) o.uv.push([x, z, k, byl]);
       else this.ui.toast(m.hp > 0 ? 'Na všechno není materiál' : 'Napřed je potřeba ho opravit', 'x', -1);
     }
-    if (q.uv.length) Y.index();
+    for (const [x, z, k, s] of [...q.na].reverse()) {
+      const m = Y.mach(x, z);
+      if (m?.k !== k) continue;
+      const byl = tov.opis(G, m);
+      if (!tov.naNastaveni(G, m, s)) this.ui.toast(m.hp > 0 ? 'Na všechno není materiál' : 'Napřed je potřeba ho opravit', 'x', -1);
+      o.na.push([x, z, k, byl]);
+    }
+    if (q.uv.length || q.na.length) Y.index();
     G.solids();
     G.save();
     this.draw();
@@ -473,6 +493,7 @@ export class Stavby {
   zpet() {
     const q = this.zpetL.pop();
     if (!q) return void this.ui.toast('Není co vracet', 'x', -1);
+    if (this.nekdoStoji(q)) return void (this.zpetL.push(q), this.ui.toast('Někdo tam stojí, počkej, až odejde', 'x', -1));
     this.vpredL.push(this.vrat(q));
     this.sfx('unplace', 0.7);
     this.draw();
@@ -480,6 +501,7 @@ export class Stavby {
   vpred() {
     const q = this.vpredL.pop();
     if (!q) return;
+    if (this.nekdoStoji(q)) return void (this.vpredL.push(q), this.ui.toast('Někdo tam stojí, počkej, až odejde', 'x', -1));
     this.zpetL.push(this.vrat(q));
     this.sfx('place', 0.6);
     this.draw();
@@ -520,7 +542,7 @@ export class Stavby {
       sc.innerHTML =
         `<button class="sk ${t === 'vzor' ? 'on' : ''}" data-s="vzor" ${T('Nová šablona', 'Táhni myší přes stroje a pásy, které chceš uložit.')}><i class="ik">${ic('plus')}</i><b>Nová šablona</b></button>` +
         `<button class="sk ${t === 'kopie' ? 'on' : ''}" data-s="kopie" ${T('Kopírovat', 'Táhni přes kus dvora a postav ho hned vedle.', [], 'Ctrl C, Ctrl V')}><i class="ik">${ic('kopie')}</i><b>Kopírovat</b></button>` +
-        `<button class="sk ${t === 'vystrih' ? 'on' : ''}" data-s="vystrih" ${T('Přestěhovat', 'Táhni přes kus dvora. Zbourá se a postavíš ho jinde.', [], 'Ctrl X')}><i class="ik">${ic('strih')}</i><b>Přestěhovat</b></button>` +
+        `<button class="sk ${t === 'vystrih' ? 'on' : ''}" data-s="vystrih" ${T('Přestěhovat', 'Táhni přes kus dvora. Zbourá se a jinde ho postavíš jako nový, i když byl poškozený.', [], 'Ctrl X')}><i class="ik">${ic('strih')}</i><b>Přestěhovat</b></button>` +
         (S.sablony || [])
           .map((s, i) => {
             const u = tov.ucetSablony(G, s),
@@ -1034,9 +1056,11 @@ export class Stavby {
       x = Math.round(px - s.w / 2),
       z = Math.round(pz - s.d / 2),
       j = tov.sablonaJde(this.G, s, x, z, this.uklidim),
-      uklid = this.vCeste(this.polickaSablony(s, x, z)),
+      // rypadlo bez haldy se vynechá i s tím, co by se kvůli němu uklízelo
+      bude = tov.naMiste(this.G, s, x, z, this.uklidim),
+      uklid = this.vCeste(this.polickaSablony(bude, x, z)),
       vadi = j.vadi || this.G.uklidCena(uklid).ne,
-      ucet = tov.ucetSablony(this.G, tov.naMiste(this.G, s, x, z, this.uklidim)),
+      ucet = tov.ucetSablony(this.G, bude),
       cena = ucet.c,
       poor = !this.G.can(cena);
     this.gx = px;
@@ -1054,19 +1078,12 @@ export class Stavby {
           .filter(Boolean)
           .join(' · ')
     );
-    return { x, z, uklid, ok: !vadi && !poor };
+    return { x, z, uklid, bude, ok: !vadi && !poor };
   }
   private uklidim = (a: number, b: number) => this.prop(a, b) >= 0;
   private why(k: K, x: number, z: number): string {
     const C = this.Y.cells({ k, x, z, r: this.r }),
-      w = this.Y.why(
-        k,
-        x,
-        z,
-        this.r,
-        (a, b) => !this.G.units.some(u => u.st !== 'mrtvy' && u.x === a && u.z === b) && !(this.G.me.x === a && this.G.me.z === b),
-        this.uklidim
-      );
+      w = this.Y.why(k, x, z, this.r, (a, b) => !tov.nekdoTu(this.G, a, b), this.uklidim);
     return w === 'Překáží' ? this.coPrekazi(C) : w || this.G.uklidCena(this.vCeste(C)).ne;
   }
   /** Která věc nebo dům stavbě stojí v cestě a proč nejde pryč. */
@@ -1138,8 +1155,7 @@ export class Stavby {
   private vloz(m: Mach) {
     if (!this.vzorM || m.k !== this.vzorM.k || (this.last && this.last.x === m.id)) return;
     this.last = { x: m.id, z: 0 };
-    this.dotkni(m.x, m.z);
-    tov.nastavPodle(this.G, m, this.vzorM);
+    this.nastav(m, () => tov.nastavPodle(this.G, m, this.vzorM!));
     const [x, z] = this.Y.mid(m);
     this.ui.float([x, 1.8, z], 'Nastaveno', '#cfe08a');
     audio.sfx('click', { vol: 0.6 });
@@ -1432,7 +1448,15 @@ export class Stavby {
     }
     if (t === 'povys') {
       this.zacniKrok();
-      const [b, s, chybi] = tov.povysPlochu(G, x0, z0, x1, z1, (x, z) => this.dotkni(x, z));
+      const [b, s, chybi] = tov.povysPlochu(
+        G,
+        x0,
+        z0,
+        x1,
+        z1,
+        (x, z) => this.dotkni(x, z),
+        (m, byl) => this.krok!.uv.push([m.x, m.z, m.k, byl])
+      );
       this.konecKroku();
       const co = [b ? mn(b, 'díl', 'díly', 'dílů') + ' pásu' : '', s ? mn(s, 'stroj', 'stroje', 'strojů') : ''].filter(Boolean).join(' a ');
       this.ui.toast(
@@ -1642,17 +1666,20 @@ export class Stavby {
   private nahledPodchodu(x: number, z: number) {
     const k = this.kotva!,
       q = this.konecPodchodu(k, x, z),
-      w = q.n < 2 ? '' : this.why('podchod', q.x, q.z);
+      I = this.vCeste([k, [q.x, q.z]]),
+      w = q.n < 2 ? '' : this.why('podchod', q.x, q.z) || this.G.uklidCena(I).ne;
     this.G.yv.showGhost('podchod', q.x, q.z, q.n ? q.d : this.r, !w && q.n > 1);
     this.G.yv.showRect([Math.min(k[0], q.x), Math.min(k[1], q.z), Math.max(k[0], q.x), Math.max(k[1], q.z)]);
-    this.hint(w);
+    this.hint(w, q.n < 2 ? '' : this.uklidi(I));
   }
   /** Postaví vjezd a výjezd. Rychlost má podle pásu, který do něj vede. */
   private podchod(k: P2, x: number, z: number) {
     const Y = this.Y,
       q = this.konecPodchodu(k, x, z);
     if (q.n < 2) return this.hint('Táhni aspoň o dvě dlaždice.');
-    const w = this.why('podchod', ...k) || this.why('podchod', q.x, q.z);
+    const C: P2[] = [k, [q.x, q.z]],
+      // každý konec zvlášť by úklid zvládl, oba dohromady nemusí
+      w = this.why('podchod', ...k) || this.why('podchod', q.x, q.z) || this.G.uklidCena(this.vCeste(C)).ne;
     if (w) {
       this.hint(w);
       audio.sfx('miss', { vol: 0.5 });
@@ -1663,9 +1690,9 @@ export class Stavby {
       c = new Map<string, number>();
     for (const u of [1, 2] as const) for (const [i, n] of Y.cenaPasu({ l: l || undefined, u })) c.set(i, (c.get(i) || 0) + n);
     if (!this.pay('podchod', [...c])) return;
-    this.uvolni([k, [q.x, q.z]]);
     this.zacniKrok();
-    for (const [a, b] of [k, [q.x, q.z] as P2]) {
+    this.uvolni(C);
+    for (const [a, b] of C) {
       this.dotkni(a, b);
       if (Y.belt(a, b)) Y.take(a, b);
     }
@@ -1737,18 +1764,24 @@ export class Stavby {
     const k = this.tool;
     if (k === 'sablona' && this.sab) {
       const p = this.plan(px, pz),
-        s = this.sab;
+        s = this.sab,
+        // jen to, co se opravdu postaví: kvůli vynechanému stroji se nic nekácí ani nevrací
+        n = p.bude;
       if (p.ok) {
-        if (p.uklid.length) this.uvolni(this.polickaSablony(s, p.x, p.z));
         this.zacniKrok();
-        for (const m of s.m) for (const [a, b] of this.Y.cells({ ...m, x: p.x + m.x, z: p.z + m.z })) this.dotkni(a, b);
-        for (const b of s.b) this.dotkni(p.x + b.x, p.z + b.z);
-        for (const [a, b] of s.t || []) this.dotkni(p.x + a, p.z + b);
+        if (p.uklid.length) this.uvolni(this.polickaSablony(n, p.x, p.z));
+        for (const m of n.m) for (const [a, b] of this.Y.cells({ ...m, x: p.x + m.x, z: p.z + m.z })) this.dotkni(a, b);
+        for (const b of n.b) this.dotkni(p.x + b.x, p.z + b.z);
+        for (const [a, b] of n.t || []) this.dotkni(p.x + a, p.z + b);
         if (tov.postavSablonu(this.G, s, p.x, p.z)) {
           this.konecKroku();
           this.G.yv.showPlan(null);
           this.ui.toast('Postaveno: ' + s.cs, 'sablona', 2);
-        } else this.krok = null;
+        } else {
+          // co se uklidilo, jde vrátit i tak
+          this.krok = { ...novyKrok(), u: this.krok!.u };
+          this.konecKroku();
+        }
       } else audio.sfx('miss', { vol: 0.5 });
       this.draw();
       this.G.checkGoals();

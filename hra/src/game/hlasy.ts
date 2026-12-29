@@ -23,6 +23,7 @@ import { objev } from './cestuj';
 import { zapis } from './denik';
 import { tma } from './nebe';
 import { zDaru } from './dary';
+import { nutne } from './dilna';
 import { mn } from '../core/rod';
 
 /** Kdy se stmívá na poslech: tehdy se na stupnici objevují nové hlasy. */
@@ -285,7 +286,13 @@ function kandidati(H: HlasyS, kd: typeof dnyTam): Kand[] {
 function shani(): (vez: string[]) => number {
   const r = S.pin && RECM[S.pin],
     mam = (i: string) => [...S.inv, ...S.store].reduce((a, s) => a + (s.i === i ? s.n : 0), 0),
-    chce = new Set(r ? r.need.filter(q => mam(q[0]) < q[1]).map(q => q[0]) : []);
+    chce = new Set(
+      r
+        ? nutne(r)
+            .filter(q => mam(q[0]) < q[1])
+            .map(q => q[0])
+        : []
+    );
   return vez => (vez.some(i => chce.has(i)) ? 2.4 : 1);
 }
 /** Malý hlas z některého města kolem: na skok, většinou tam, kde hráč ještě nebyl. */

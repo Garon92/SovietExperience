@@ -6,6 +6,7 @@ import { cim, jeSpoj, planCesty } from './doprava';
 import { jizdne, stojici, trate } from './koleje';
 import { volniTu } from './parta';
 import { cestaV } from './vliv';
+import { strojuNavic } from './sila-vlaku';
 
 export interface Kudy {
   den: number;
@@ -52,7 +53,7 @@ export const klicCest = () =>
     S.vlak ? 1 : 0,
     ...autaTu().map(
       a =>
-        `${a.id}${a.t}${a.st < 8 ? 'x' : a.st < 40 ? 'p' : 'j'}${a.up.join()}${prelozeno(a) ? 'n' : ''}${naplneno(a.nak) > 4 ? 4 : ''}${a.trasa ? 't' : ''}${a.vag?.length || 0}${a.lok?.length || 0}${a.nad ? Math.round(a.nad * 10) : ''}`
+        `${a.id}${a.t}${a.st < 8 ? 'x' : a.st < 40 ? 'p' : 'j'}${a.up.join()}${prelozeno(a) ? 'n' : ''}${naplneno(a.nak) > 4 ? 4 : ''}${a.trasa ? 't' : ''}${a.vag?.length || 0}${a.lok?.length || 0}.${strojuNavic(a)}${a.nad ? Math.round(a.nad * 10) : ''}`
     )
   ].join('/');
 /** Zapomene spočítané cesty; jen pro měření rychlosti. */

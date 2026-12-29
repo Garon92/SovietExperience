@@ -126,6 +126,7 @@ import { naladaMetra, teploDole, tikMetro, vstupMetro } from './moskva-metro';
 import { srovnejVenku, zapis as odlozil } from './odlozene';
 import { mistoU, naladaPodz, obsadPodz, opustPodz, teploPodz, tikPodz, vstupPodz } from './podzemi';
 import * as umim from './umim';
+import { svitBaterky } from './strach';
 import { podoba, podobaVenku, naTelo } from './podoba';
 import { stupne, stupZbrane, uhneDojmu, vystrojSoupere } from './dojem';
 import { audio } from '../audio/audio';
@@ -2344,7 +2345,7 @@ export class Game {
   }
   /** Co do těla pustí maska a oblečení za `min` minut v záření síly `k`. */
   private ozareni(min: number, k: number) {
-    const oc = (sl: keyof typeof S.eq, uz = 0) => 1 - clamp(((S.eq[sl] && it(S.eq[sl]!).ochr) || 0) - uz, 0, 100) / 100,
+    const oc = (sl: keyof typeof S.eq, uz = 0) => 1 - clamp(((S.eq[sl] && (sl !== 'nohy' || S.boots) && it(S.eq[sl]!).ochr) || 0) - uz, 0, 100) / 100,
       // plynovka chrání filtrem, z jejích čísel se tu bere jen to, co má navíc
       navic = oc('oblicej', S.eq.oblicej?.i === 'gp5' ? ITEMS.gp5.ochr : 0),
       g = maJm('jurij')
@@ -3933,7 +3934,7 @@ export class Game {
       fz = Math.cos(me.ry),
       y = me.y,
       tl = e.torch;
-    tl.intensity = lerp(tl.intensity, T ? (this.floor ? 26 : 24) * (nabiti() < 12 ? 0.5 + Math.random() * 0.4 : 1) : 0, 0.2);
+    tl.intensity = lerp(tl.intensity, T ? svitBaterky() * (this.floor ? 26 : 24) * (nabiti() < 12 ? 0.5 + Math.random() * 0.4 : 1) : 0, 0.2);
     // kužel končí u první zdi: baterka nesvítí skrz dům ven ani za zavřené dveře
     let ruka = 0.6;
     if (this.floor && T) {

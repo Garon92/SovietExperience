@@ -2,7 +2,7 @@
 import type { Game } from './game';
 import type { Unit } from './units';
 import type { P2 } from '../world/level';
-import { S, mk, clamp, type Crew } from '../core/state';
+import { S, mk, clamp, type Clovek, type Crew } from '../core/state';
 import { R, hash } from '../core/rng';
 import { maRys } from './lide';
 
@@ -11,6 +11,18 @@ const KRIK = ['Do domu!', 'Utíkejte!', 'Já nic neviděl!', 'Rychle pryč!', 'S
   POMOC = ['Jsem s tebou!', 'Vydrž!', 'Na našeho nesahejte!'],
   ZBRANE = ['pacidlo', 'sekera', 'pistole', 'brokovnice'];
 /** Od tohohle vztahu se člověk v okolí přidá na tvou stranu. */ export const POMUZE = 45;
+/** Postaví se tenhle člověk v nouzi za hráče? Děti a zbabělí ne, ať ho mají rádi sebevíc. */
+export const pomuze = (c: Clovek) => Math.round(c.vz) >= POMUZE && !schovaSe(c);
+const schovaSe = (c: Clovek) => c.vek < 16 || maRys(c, 'zbabely');
+/** Co o tom hráč může vědět: dokud nezná celou povahu, je to jen odhad. */
+export const vNouzi = (c: Clovek): 'ano' | 'asi' | 'ne' | 'od' =>
+  c.vek < 16 || (c.zn.includes('zbabely') && maRys(c, 'zbabely'))
+    ? 'ne'
+    : Math.round(c.vz) < POMUZE
+      ? 'od'
+      : c.rysy.some(r => !c.zn.includes(r))
+        ? 'asi'
+        : 'ano';
 export interface Schovany {
   u: Unit;
   /** kam se vrátí */ x: number;
@@ -28,7 +40,7 @@ export function rozprchni(G: Game, x: number, z: number, r: number): Unit[] {
     const d = Math.hypot(u.x - x, u.z - z);
     if (!venkuNa(u) || d > r) continue;
     const c = u.npc!.c;
-    if (c && c.vz >= POMUZE && c.vek >= 16 && !maRys(c, 'zbabely')) {
+    if (c && pomuze(c)) {
       P.push(u);
       continue;
     }

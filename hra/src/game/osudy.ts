@@ -1,6 +1,7 @@
 // POZOR, PROZRAZUJE: známí lidé žijí, i když u toho hráč není. Stěhují se, stůnou, pomstí se i poděkují. Texty jsou v data/osudy.ts.
 import type { Hra } from './base';
 import type { Unit } from './units';
+import type { Level } from '../world/level';
 import type { Npc } from './people';
 import { zClovek } from './people';
 import { S, Clovek, mk, add, take, it, clamp, dayN, obdobi, stat, sviti } from '../core/state';
@@ -12,7 +13,7 @@ import { misto, obecM } from '../data/mista';
 import { maRys, pamatuj, uHrace, veta } from './lide';
 import { poSmrti, ukolOd } from './ukoly';
 import { naProblem } from './moc';
-
+import { vuzCesty } from './rezie';
 import { domov } from './svet';
 import { skladV } from './dvory';
 import { zapis } from './denik';
@@ -160,9 +161,9 @@ const CO: Record<string, (c: Clovek, N: string[], svit: string[]) => void> = {
 };
 /** Co kdo nechá na prahu nebo z něj vezme, to leží doma, ať je hráč kde chce. Bez domova mu to předají do ruky. */
 const uDveri = () => skladV(domov()) || S.inv;
-/** Kdo v noci umřel, ten ráno na ulici ani za dveřmi nestojí. */
-function uklidMrtve(G: any) {
-  const pryc = (u: Unit) => !!u.npc?.c?.mrtvy && u.st !== 'mrtvy' && !u.crew;
+/** Kdo v noci umřel nebo odjel do jiného města, ten ráno na ulici ani za dveřmi nestojí. */
+function uklidPryc(G: any, odjel: Set<Clovek>) {
+  const pryc = (u: Unit) => !!u.npc?.c && (!!u.npc.c.mrtvy || odjel.has(u.npc.c)) && u.st !== 'mrtvy' && !u.crew;
   for (const u of [...new Set<Unit>([...(G.units || []), ...(G.street || [])])].filter(pryc)) {
     G.units = G.units.filter((x: Unit) => x !== u);
     if (G.street) G.street = G.street.filter((x: Unit) => x !== u);
@@ -183,9 +184,9 @@ function zemrel(c: Clovek, vinik = false) {
   }
 }
 /** Nemoc: hráč má týden na to, aby se o ní dozvěděl a něco přinesl. Pak rozhodne, jestli se tam svítí a topí. */
-function stonani(N: string[], tady?: Clovek) {
+function stonani(N: string[], tady: Set<Clovek>) {
   for (const c of Object.values(S.lide)) {
-    if (!c.nem || c.mrtvy || c === tady) continue;
+    if (!c.nem || c.mrtvy || tady.has(c)) continue;
     // u hráče se o něj postará domácnost: sám ve tmě už neleží a lék si řekne dál
     if (uHrace(c.id)) {
       c.nem = undefined;
@@ -214,15 +215,24 @@ export function denTela() {
 }
 /** Jeden den v životě známých: nejvýš jedna příhoda, a to spíš tomu, na kom hráči záleží. */
 export function denLidi(G: Hra, N: string[]) {
+  const bydlel = new Map(Object.values(S.lide).map(c => [c, obecM(c.mesto)] as const));
   osudDne(G, N);
-  uklidMrtve(G);
+  uklidPryc(G, new Set([...bydlel].filter(([c, m]) => m === obecM(S.city) && obecM(c.mesto) !== m).map(q => q[0])));
+}
+/** Koho má hráč před očima nebo s kým zrovna sedí, tomu se dnes nic nestane: nikdo nezmizí uprostřed řeči ani uprostřed ulice. */
+function naOcich(G: Hra): Set<Clovek> {
+  const o = new Set<Clovek>(),
+    kdo = (G as any).ui?.kdo?.c;
+  if (kdo) o.add(kdo);
+  // na cestě za sebou hráč nechal ulici i s lidmi
+  if (vuzCesty() === undefined) for (const u of ((G as any).units || []) as Unit[]) if (u.vis && u.npc?.c) o.add(u.npc.c);
+  return o;
 }
 function osudDne(G: Hra, N: string[]) {
-  // s kým hráč zrovna sedí, tomu se nic nestane, dokud nedomluví
-  const tady = (G as any).ui?.kdo?.c;
+  const tady = naOcich(G);
   stonani(N, tady);
   const L = volni()
-    .filter(c => c !== tady)
+    .filter(c => !tady.has(c))
     .filter(c => !c.nem && (!c.os || dayN() - c.os[1] > 4) && S.t - (c.pam.at(-1)?.[1] || 0) > 1200);
   if (!L.length || !R.ch(0.6)) return;
   const k = { doma: domov(), svit: Object.keys(S.svit || {}).filter(m => sviti(m) && MESTO[m]) };
@@ -241,12 +251,14 @@ const vaz = <X>(L: X[], f: (x: X) => number): X => {
   return L[L.length - 1];
 };
 /** Kdo byl u toho, ten si to pamatuje: krádež, chleba i rvačku. Nejvýš tři. */
-export function svedci(G: { units: Unit[]; me: Unit; schovani?: { u: Unit }[] }, co: string, r: number, krome?: Unit) {
+export function svedci(G: { units: Unit[]; me: Unit; lvl: Pick<Level, 'los'>; schovani?: { u: Unit }[] }, co: string, r: number, krome?: Unit) {
   let n = 0;
   for (const u of [...G.units, ...(G.schovani || []).map(q => q.u)]) {
     const c = u.npc?.c;
     if (!c || u === krome || u.st === 'mrtvy' || u.crew || u.npc!.beaten || u.cin === 'spi' || n > 2) continue;
     if (Math.hypot(u.x - G.me.x, u.z - G.me.z) > r || c.pam.at(-1)?.[0] === co) continue;
+    // přes zeď a zavřené dveře nikdo nic neviděl
+    if (!G.lvl.los([u.x, u.z], [G.me.x, G.me.z])) continue;
     pamatuj(c, co, false);
     u.npc!.known = true;
     n++;

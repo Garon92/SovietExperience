@@ -232,7 +232,7 @@ export const facts = (s: St): string[] => {
   const d = it(s),
     o: string[] = [];
   if (d.dmg) o.push(`rána ${d.dmg[0]}–${d.dmg[1]}`, `${d.ap} akce`, `${zaTah(s)}× za tah`);
-  if (d.rng && d.rng > 1) o.push(`dostřel ${d.rng} m`);
+  if (d.rng && d.rng > 2) o.push(`dostřel ${d.rng} m`);
   if (d.arm) o.push('ochrana ' + d.arm);
   if (d.heat) o.push('teplo ' + sg(d.heat));
   if (d.chlad) o.push('v horku ' + sg(d.chlad));

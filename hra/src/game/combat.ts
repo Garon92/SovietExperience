@@ -252,6 +252,10 @@ const KRIT = 1.8,
   /** rána z přikrčení, než se soupeři vzpamatují */ ZE_TMY = 1.5;
 /** Holá pěst: rána odrůstá se silou, v boji i v popisku. */
 export const ranaPesti = (): [number, number] => [2 + Math.floor(S.a.sil / 3), 5 + Math.floor(S.a.sil / 2)];
+/** Střílí se s tím? Kosa dosáhne o pole dál, ale pořád se s ní seká. */
+export const strili = (d: Pick<Item, 'rng'>) => (d.rng || 0) > 2;
+/** Kam až zbraň dosáhne. Stejně pro hráče i pro partu. */
+export const dosahZ = (d: Pick<Item, 'rng' | 'ammo'>) => ((d.rng || 0) > 1 ? d.rng! + (d.ammo ? 1 : 0.6) : 1.5);
 export class Fight {
   foes: Unit[] = [];
   /** parťáci v boji a ti, co už leží */ mates: Unit[] = [];
@@ -702,7 +706,7 @@ export class Fight {
       d = b || this.d(),
       r = Math.hypot(u.x - G.me.x, u.z - G.me.z),
       o: [string, number][] = [];
-    if (this.hazi || r > (d.rng! > 1 ? d.rng! + (d.ammo ? 1 : 0.6) : 1.5) || !G.lvl.los([G.me.x, G.me.z], [u.x, u.z])) return o;
+    if (this.hazi || r > dosahZ(d) || !G.lvl.los([G.me.x, G.me.z], [u.x, u.z])) return o;
     if (b) return [['bajonet', 100]];
     const P = (a: string, v: number) => {
       if (Math.abs(v) >= 0.5) o.push([a, v]);
@@ -711,7 +715,7 @@ export class Fight {
     P('tvoje muška', this.bonus('hit'));
     P('uhýbá', -(u.fx.omracen || u.fx.spi || u.kouka ? 0 : u.foe!.dodge));
     P('míříš na ' + { hlava: 'hlavu', telo: 'tělo', ruce: 'ruce', nohy: 'nohy' }[p], KAM[p][0]);
-    if (d.rng! > 2) {
+    if (strili(d)) {
       const oko = this.jmZbrane(d) === 'oko';
       if (!oko) P('dálka', -Math.max(0, r - d.rng! * 0.45) * (60 / d.rng!));
       if (d.rng! > 12 && r < 2.5) P('moc blízko', -14);
@@ -720,7 +724,7 @@ export class Fight {
       if (S.a.mrs < 6 && this.d().kg > 4) P('těžká zbraň', -6);
     } else P('zblízka', 10);
     const tma = (G.night() > 0.6 && !S.torch && !G.floor) || this.dark;
-    if (tma && d.rng! > 1 && !povol('hornik') && !stranka('nocni') && !d.ef?.svetlo) P('tma', this.dark ? -10 : -16);
+    if (tma && strili(d) && !povol('hornik') && !stranka('nocni') && !d.ef?.svetlo) P('tma', this.dark ? -10 : -16);
     if (this.sure) P('jistá ruka', 60);
     if (u.hurt) P('je zraněný', 4);
     if (u.fx.omracen || u.fx.spi || u.kouka) P('nehýbe se', 25);
@@ -893,7 +897,7 @@ export class Fight {
   }
   /** Zasáhne zbraň v ruce u toho, kdo stojí na (x, z)? Dlouhá zbraň o pole dál, přes zeď žádná. */
   private dostane(x: number, z: number, u: Unit, d = this.d()): boolean {
-    return Math.hypot(u.x - x, u.z - z) <= (d.rng! > 1 ? d.rng! + (d.ammo ? 1 : 0.6) : 1.5) && this.G.lvl.los([x, z], [u.x, u.z]);
+    return Math.hypot(u.x - x, u.z - z) <= dosahZ(d) && this.G.lvl.los([x, z], [u.x, u.z]);
   }
   /** Dojde k němu a ještě mu dá ránu, nebo na ni akce nezbudou? */
   stihne(u: Unit): boolean {
@@ -953,7 +957,7 @@ export class Fight {
       return has(S.inv, d.ammo!) ? (this.ap >= this.prebitAp() ? 'Klik: nabiješ.' : 'Na nabití nemáš akce.') : 'Prázdný zásobník.';
     if (this.ap < ap) return 'Na ránu nemáš akce.';
     if (this.chance(u)) return strela && !bodak ? 'Klik: vystřelíš.' : `Klik: ${rana}.`;
-    if (d.rng! > 2) return G.lvl.los([me.x, me.z], [u.x, u.z]) ? 'Je moc daleko.' : 'Nevidíš na něj.';
+    if (strili(d)) return G.lvl.los([me.x, me.z], [u.x, u.z]) ? 'Je moc daleko.' : 'Nevidíš na něj.';
     const [q, c] = this.kNemu(u);
     if (!q) return 'Nedostaneš se k němu.';
     const [x, z] = q[q.length - 1] || [me.x, me.z],
@@ -2165,8 +2169,8 @@ export class Fight {
       q = u.crew!,
       s = q.eq?.zbran,
       d = s ? it(s) : ITEMS[(u as any).kulomet ? 'samopal' : 'pacidlo'],
-      dal = d.rng! > 1,
-      dosah = dal ? Math.min(14, d.rng! + 1) : 1.5,
+      dal = strili(d),
+      dosah = Math.min(14, dosahZ(d)),
       rz = rozkaz();
     let ap = 7 + Math.floor(q.lvl / 2) + (um('velCeta') ? 1 : 0);
     // pálí ho to jako hráče, i když se nemůže hnout; v ohni nezůstane stát
@@ -2303,7 +2307,8 @@ export class Fight {
     const me = this.G.me,
       L = this.foes.filter(x => x.st !== 'mrtvy'),
       kde = (o: Unit) => L.sort((a, b) => o.dist(a) - o.dist(b)),
-      trefi = (f: Unit) => u.dist(f) <= dosah && this.G.lvl.los([u.x, u.z], [f.x, f.z]);
+      // na šikmo je to dál: měří se stejně jako při samotné ráně
+      trefi = (f: Unit) => Math.hypot(f.x - u.x, f.z - u.z) <= dosah && this.G.lvl.los([u.x, u.z], [f.x, f.z]);
     // kulomet neposlouchá a nikam nejde: střílí po tom, na koho vidí. Kdo je na mušce, má přednost
     if ((u as any).kulomet) {
       const t = this.terc();
@@ -2851,8 +2856,12 @@ export class Fight {
     u.spd = 11;
     u.goto([kam]);
     for (let q = 0; u.path.length && q < 60; q++) await wait(16);
-    if (u.path.length) u.at(...kam);
     u.spd = o;
+    // mohl dopadnout na past, a kdo to nepřežil, ten už nekousne
+    if ((u.st as string) === 'mrtvy' || !this.foes.includes(u) || this.over || S.hp <= 0) return false;
+    if (u.path.length) u.at(...kam);
+    // výbuch mohl vzít i toho, po kom skočil
+    if (c && c !== G.me && !this.mates.includes(c)) return true;
     if (c && u.dist(c) <= 1.5) {
       if (dosahne([u.x, u.z])) {
         await this.udri(u, c, 25, 1.35);

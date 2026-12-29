@@ -562,7 +562,8 @@ for (const boty of [true, false])
         if (boty && r) {
           S.boots = false;
           const bos = dalekKrok(G);
-          if (mek) over(blizko(r, bos, 1e-6), `${kdo}: v botách ${r}, v ponožkách ${bos}`);
+          // tiché boty jsou s měkkou podrážkou tišší než ponožky, protože v ponožkách žádné na nohou nejsou
+          if (mek) over(r <= bos + 1e-6, `${kdo}: v botách ${r}, v ponožkách ${bos}`);
           else over(r > bos, `${kdo}: v ponožkách to není tišší`);
         }
         if (!r) {

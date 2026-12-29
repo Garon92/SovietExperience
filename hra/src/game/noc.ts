@@ -3,10 +3,14 @@ import type { Hra } from './base';
 import { S, type City } from '../core/state';
 import { R } from '../core/rng';
 import { denTmy, nocT } from './tma';
-import { bezHrace, denPanu, denVraceni, kdyPrijde, tahNoci } from './pani';
+import { bezHrace, denPanu, denVraceni, kdyPrijde, STIHNE, tahNoci } from './pani';
 import { dvorekZdalky, odhad, ubrani } from './obrana';
 import { domov } from './svet';
 
+/** Na kterou noc se hráč zrovna vrací domů a ve které hře. */
+let BEZI: { s: unknown; n: number } | null = null;
+/** Hráč slyšel, že doma jdou, a běží tam: dokud to může stihnout, nerozhodne se to bez něj. */
+export const bezimDomu = (n: number) => void (BEZI = { s: S, n });
 /** Každý nový den, i na cestě: co se stalo doma, co je s okrajem světla, kdo se vrátil a kdy pán přijde příště. */
 export function denNoci(G: Hra, N: string[], cestou = false) {
   const jinde = cestou || S.city !== domov();
@@ -25,6 +29,8 @@ export function zaNoci(N: string[], jenMinula = false): void {
     n = nocT(),
     ted = S.t;
   if (!c?.yard) return;
+  // kdo k nájezdu běží domů, toho dvůr ještě chvíli počká, i kdyby to bylo přes půlnoc
+  if (BEZI?.s === S && BEZI.n === n && ted - kdyPrijde(c, n) <= STIHNE) jenMinula = true;
   // co bylo dřív, než hráč odešel, u toho byl
   const at = kdyPrijde(c, n - 1);
   if (at && at <= ted && at > (c.left ?? -1)) {

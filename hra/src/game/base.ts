@@ -66,6 +66,7 @@ import { splnenoMoc, srovnejSliby } from './hlas-moc';
 import { maDomov, domov, domovMesto, jineObdobi, jeDomov } from './svet';
 import { predzvest } from './obdobi';
 import { denLidi, denTela } from './osudy';
+import { krajVeci } from './dojem';
 import { cenaBytu, noveMisto, osady } from './osady';
 import { cenaDalsi, denDomova, zTruhliku } from './domov';
 import { obranaM, oken, prepocti } from './obyvatele';
@@ -173,6 +174,11 @@ export class Hra extends Dvur {
   naraz(f: () => void) {
     if (this.F) this.F.naraz(f);
     else f();
+  }
+  /** V boji dostane parťák ránu podle pravidel boje: kdo padne, je z něj venku a ještě jednou nevystřelí. */
+  zranU(u: Unit, n: number) {
+    if (this.F?.mates.includes(u)) return this.F.mateZasah(u, 0, Math.max(1, Math.round(n)));
+    super.zranU(u, n);
   }
   padl(u: Unit) {
     const id = u.foe!.id,
@@ -1432,6 +1438,8 @@ export class Hra extends Dvur {
     if (q >= Math.min(4, L * 2 - 2) || !this.can(this.upCost(s))) return false;
     this.pay(this.upCost(s));
     this.pass(60);
+    // starší kusy se ke svému kraji znají podle bonusů: než se změní, zapíše se, odkud jsou
+    if (!s.kr && !s.jm) s.kr = krajVeci(s);
     s.q = q + 1;
     s.m = (s.m || []).map(e => [e[0], Math.round(e[1] * 1.25)] as any);
     pridejBonus(s);

@@ -546,6 +546,14 @@ export interface Prijezd {
   /** přijede za tolik minut; 0 = už je tu */ za: number;
 }
 /** Jízdní řád nádraží: co stojí u nástupiště a co kdy přijede, od nejbližšího. */
+/** Ze kterého konce posledního úseku se po cestě L přijelo: tam se ten vlak zase vrátí. */
+export function odkudVlak(L?: string[]): string {
+  if (!L || L.length < 2) return '';
+  const [x, y] = L.slice(-2),
+    k = klic(x, y),
+    [a, b] = k.split('|');
+  return podilU(x, k) < podilU(y, k) ? a : b;
+}
 /** Kam míří osobní vlak, který teď stojí u nástupiště; prázdné = nestojí. Ví to nádraží, a to se sem hlásí samo. */
 export function stojici(): string {
   return (stojici as { zeptej?: () => string }).zeptej?.() || '';

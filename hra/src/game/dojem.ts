@@ -17,13 +17,15 @@ const stupen = (s: St): number => clamp((s.q || 0) + (s.up?.length ? 1 : 0) - ((
 /** Stupně všech kusů na těle pro postavu ve světě i v okně batohu. */
 export function stupne(e: Eq): Stup | undefined {
   const o: Stup = {};
-  let nej: St | null = null;
+  let nej: St | null = null,
+    /** pořádný kabát je na postavě vidět nejvíc, ten rozhodne vždycky */ kabat = false;
   for (const k of ['telo', 'hlava', 'vesta', 'zada', 'nohy', 'ruce'] as const) {
     const s = e[k];
     if (!s) continue;
     o[k] = stupen(s);
     // kabát rozhoduje, čí střih postava má; bez dobrého kabátu ten nejlepší kus
-    if (!nej || (k !== 'telo' && stupen(s) > stupen(nej) && stupen(nej) < 2)) nej = s;
+    if (!nej || (!kabat && stupen(s) > stupen(nej))) nej = s;
+    if (k === 'telo') kabat = stupen(s) > 1;
     if (s.jm) (o.jm ||= []).push(s.jm);
   }
   if (!nej) return;

@@ -106,7 +106,16 @@ export class Efekty {
         dz = bz - az,
         l = dx * dx + dz * dz || 1,
         t = Math.max(0, Math.min(1, ((o.x - ax) * dx + (o.z - az) * dz) / l));
-      return Math.hypot(ax + dx * t - o.x, az + dz * t - o.z) < o.r * 0.9;
+      if (Math.hypot(ax + dx * t - o.x, az + dz * t - o.z) >= o.r * 0.9) return false;
+      // kouř neprojde zdí: na dráze střely musí být místo, kam se k ní opravdu dostal
+      const n = Math.ceil(Math.sqrt(l) * 2) || 1;
+      for (let i = -1; i <= n; i++) {
+        const k = i < 0 ? t : i / n,
+          x = ax + dx * k,
+          z = az + dz * k;
+        if (Math.hypot(x - o.x, z - o.z) < o.r * 0.9 && this.G.lvl.los([o.x, o.z], [Math.round(x), Math.round(z)])) return true;
+      }
+      return false;
     });
   }
   /** Červený kruh pod místem, kam dopadne chystaná rána, nebo čára od odstřelovače. */

@@ -14,6 +14,14 @@ const noc = () => Math.floor((S.t - 720) / 1440);
 export const smiLek = () => S.lek !== noc();
 export const bylLek = () => void (S.lek = noc());
 
+let BLIK = -Infinity;
+/** Baterka v ruce párkrát pohasne. Mění se jen to, jak svítí: zapnutá zůstane, a kdo ji mezitím zhasne nebo sundá, tomu se sama nerozsvítí. */
+export const blikni = () => void (BLIK = performance.now());
+/** Kolik světla baterka právě dává: 0 = zrovna pohasla. */
+export const svitBaterky = () => {
+  const t = performance.now() - BLIK;
+  return t >= 1200 || (t >= 160 && t < 260) || (t >= 700 && t < 790) ? 1 : 0;
+};
 const PUV = new WeakMap<Lamp, number>();
 /** Plynule změní sílu lampy na násobek té původní; s cukáním jako před prasknutím žárovky. */
 function sila(l: Lamp, k: number, ms: number, cuka = false) {

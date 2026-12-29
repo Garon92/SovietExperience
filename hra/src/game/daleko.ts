@@ -1,10 +1,10 @@
 // POZOR, PROZRAZUJE: nájezd na domov, u kterého hráč není. Nad domem je záře, v rádiu křik a chvíle na rozmyšlenou: doběhnout, věřit dvoru, zaplatit.
 // Kdo na to nereaguje, tomu se noc dopočítá stejnou šancí, jakou by viděl. Nikdy se neztratí nic, co by nešlo získat zpátky.
 import { kresliPasti } from './umim';
-import { S, City } from '../core/state';
+import { S, City, has } from '../core/state';
 import { R } from '../core/rng';
-import { zaNoci } from './noc';
-import { kMestu, misto } from '../data/mista';
+import { bezimDomu, zaNoci } from './noc';
+import { misto, obecM } from '../data/mista';
 import { TAHY, Tah } from '../data/najezdy';
 import type { Vol } from '../data/events';
 import { audio } from '../audio/audio';
@@ -73,7 +73,8 @@ export async function doma(G: Hra, k: string, t: Tah): Promise<void> {
 /** Je to domů blízko? Vrátí, čím se to dá stihnout, a za kolik minut. */
 function domuJde(): { min: number; jed(G: Hra): Promise<void> | void } | null {
   const d = domov();
-  if (kMestu(d) === kMestu(S.city) && d !== S.city)
+  // po městě se dá doběhnout jen mezi čtvrtěmi; na osadu za městem je to cesta jako každá jiná
+  if (obecM(d) === obecM(S.city) && d !== S.city)
     return {
       min: 0,
       jed: async G => {
@@ -139,6 +140,7 @@ export function zDalky(G: Hra): void {
       ? () => {
           // dvůr na hráče počká: rozhodne se, až dorazí
           c.yard!.arm = n;
+          bezimDomu(n);
           if (J) void J.jed(G);
           else if (j) void cestuj(G, j);
         }
@@ -159,6 +161,8 @@ async function rozhodni(G: Hra, c: City, k: string, t: Tah, ven: (() => void) | 
     p: ubrani(o),
     houka: d.bezi('sirena') > 0,
     cena: cenaKlidu(d.sklad, okna),
+    // tady dosáhne hráč jen do batohu, tak se i palivo vybírá z něj
+    ma: i => has(S.inv, i),
     konec: jak => {
       hotovo = true;
       G.konecU(c, k, t, jak);

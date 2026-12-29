@@ -28,7 +28,7 @@ import { daleko, drobnost, nocniHud } from './nochud';
 import { POR } from '../data/poruchy';
 import { ZABRANY } from '../game/yard';
 import { fk, hk } from '../game/game';
-import { hledany, kolik, nutne, shanim } from '../game/dilna';
+import { hledany, kolik, nutne, shanim, stavHledaneho } from '../game/dilna';
 import { ITEMS } from '../data/items';
 import type { Unit } from '../game/units';
 import type { Box, Door } from '../world/level';
@@ -704,11 +704,14 @@ export class Ui extends Panels implements UI {
   private pinLst() {
     const r = hledany();
     if (!r) return '';
-    const C = nutne(r).filter(([i, n]) => kolik(this.G, i) < n);
-    return `<div class="gl gm zl pn" data-a="pin" data-tip="Sháníš: ${ITEMS[r.out].cs}|${C.length ? 'Věci, které chybí, mají v kořisti lísteček.' : 'Máš všechno.'}||Klik: otevře recept">${im(r.out)}<span>${ITEMS[r.out].cs}<small>${
+    const { C, ne } = stavHledaneho(this.G, r),
+      ma = new Map(nutne(r));
+    return `<div class="gl gm zl pn" data-a="pin" data-tip="Sháníš: ${ITEMS[r.out].cs}|${C.length ? 'Věci, které chybí, mají v kořisti lísteček.' : ne ? 'Suroviny máš, ale ' + ne + '.' : 'Máš všechno.'}||Klik: otevře recept">${im(r.out)}<span>${ITEMS[r.out].cs}<small>${
       C.slice(0, 3)
-        .map(([i, n]) => `${ITEMS[i].cs.toLowerCase()} ${kolik(this.G, i)}/${n}`)
-        .join('<br>') || 'jde vyrobit'
+        .map(([i]) => `${ITEMS[i].cs.toLowerCase()} ${kolik(this.G, i)}/${ma.get(i)}`)
+        .join('<br>') ||
+      ne ||
+      'jde vyrobit'
     }</small></span></div>`;
   }
   /** Dva lístky z okna Moc: co hoří ve městě a jak jde pětiletka. */
@@ -893,16 +896,18 @@ export class Ui extends Panels implements UI {
         continue;
       }
       const body = b.id.startsWith('u:') || b.id.startsWith('pytel'),
-        hrob = (b.kind as string) === 'hrob' && !G.opened(b);
+        jeHrob = (b.kind as string) === 'hrob',
+        // vykopaný hrob, ve kterém něco zůstalo, je dál k prohledání
+        hrob = jeHrob && !G.opened(b);
       // hřbitov není skladiště: nabídne se jen hrob, u kterého hráč stojí
-      if (hrob && d > 3.2) continue;
+      if (jeHrob && d > 3.2) continue;
       // z hromady venku se nabírá znovu a znovu, druhou značku nepotřebuje
-      if (!G.floor && VENKU_D[b.kind as string] && !hrob && (b.kind as string) !== 'hlidkova_vez') continue;
+      if (!G.floor && VENKU_D[b.kind as string] && !jeHrob && (b.kind as string) !== 'hlidkova_vez') continue;
       o.push({
         k: 'b' + b.id,
         p: mid(b),
         ic: body ? 'bag' : hrob ? 'hrob' : G.opened(b) ? 'crate' : b.tbl === 'trezor' ? 'safe' : 'search',
-        c: body ? 'p' : hrob ? 'e s l' : '',
+        c: body ? 'p' : hrob ? 'e s l' : jeHrob ? 's' : '',
         l: b.cs,
         f: r => G.search(b, r)
       });

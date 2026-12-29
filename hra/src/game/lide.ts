@@ -253,6 +253,11 @@ const PAM: Record<string, number> = {
   pan: 12,
   zabil: -70
 };
+/** Z vazby `druh:id` udělá druh a člověka. */
+export const pribuzny = (q: string): [string, Clovek | undefined] => {
+  const n = q.indexOf(':');
+  return [q.slice(0, n), S.lide[q.slice(n + 1)]];
+};
 /** Zapíše, co hráč člověku udělal; příbuzní a známí se to dozvědí. */
 export function pamatuj(c: Clovek, co: string, sit = true) {
   c.pam.push([co, Math.round(S.t)]);
@@ -261,8 +266,8 @@ export function pamatuj(c: Clovek, co: string, sit = true) {
   if (!S.lide[c.id]) uloz(c);
   if (!sit || !c.rod) return;
   for (const q of c.rod) {
-    const [druh, id] = q.split(':'),
-      k = S.lide[id];
+    // samo id má dvojtečku taky (třeba kdo stává na ulici), dělí se jen podle té první
+    const [druh, k] = pribuzny(q);
     if (!k || k.mrtvy) continue;
     // komu je zadlužený nebo s kým je ve při, ten se raduje z opaku
     const zn = (PAM[co] || 0) * (druh === 'zast' ? -1 : 1);

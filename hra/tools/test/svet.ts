@@ -220,7 +220,9 @@ export function boj() {
         hp: 80,
         max: 80,
         crew: { id: 'p', name: 'Jan', lvl: 3, eq: {} },
-        a: { look: {} }
+        a: { look: {} },
+        spd: 3,
+        goto: ([p]: any) => ([u.x, u.z] = p)
       };
       f.mates.push(u);
       return u;

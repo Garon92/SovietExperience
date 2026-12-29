@@ -648,7 +648,8 @@ for (const kdo of ['koop', 'vor', 'lichvar', 'trh'])
       ...{ vek: 78, vz: 95, mesto: 'vorkuta', nem: dayN() - 9, taj: undefined, prani: 'lek', pn: 'obvaz', os: ['nemoc', dayN() - 9] }
     }) as any;
     S.lide[c.id] = c;
-    const u: any = { npc: zClovek('s1', c, 1), st: 'idle', side: 'npc', vis: true, x: 1, z: 0, dispose: bez };
+    // kdo je hráči na očích, tomu se nic nestane; tenhle je za rohem
+    const u: any = { npc: zClovek('s1', c, 1), st: 'idle', side: 'npc', vis: false, x: 1, z: 0, dispose: bez };
     G.units = [u];
     G.street = [u];
     for (let d = 0; d < 6 && !c.mrtvy; d++) ((S.t += 1440), denLidi(G, []));

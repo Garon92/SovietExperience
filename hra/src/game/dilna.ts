@@ -2,7 +2,7 @@
 import { kdeCs, tady } from './stanice';
 import { jeSnih } from './hrnec';
 import type { Hra } from './base';
-import { S, St, cityS, it, add, mk, take, has, spend, svoje, um, mod, stat, clamp, volne, kusy, dnes, pouzij } from '../core/state';
+import { S, St, cityS, it, add, mk, take, has, spend, svoje, um, mod, stat, clamp, volne, vyndejZe, kusy, dnes, pouzij } from '../core/state';
 import { ITEMS } from '../data/items';
 import { MISTA, Misto, PLANY, Recept, RECEPTY, RECM, ROZ, VENKU_BERE, zbude } from '../data/kraft';
 import { dilyVeci, druhVeci, hodiSe, MISTDALSICH, opravaZa, puvodni, slozeny, UPR, vadi } from '../data/dilna';
@@ -179,10 +179,9 @@ export function vyrobVse(G: Hra, r: Recept, k = 1): boolean {
   }
   const L = Object.entries(ber);
   if (G.poSmrti() || !mamSur(G, L)) return false;
-  zaplatSur(G, L);
-  for (const [i, n] of L)
-    if (ITEMS[i].slot) for (let j = 0; j < n; j++) add(V, kusy(i, 1, -100));
-    else add(V, kusy(i, n));
+  // odloží se ty samé kusy, které by padly: když se práce přeruší, vrátí se maska taková, jaká byla
+  const Ls = G.isHome() ? [S.store, S.inv] : [S.inv];
+  for (const [i, n] of L) for (const s of vyndejZe(Ls, i, n)) add(V, s);
   const ok = Z.kroky.every(([q, n], j) => vyrob(G, q, n, V, j < Z.kroky.length - 1));
   // co zbylo, nebo na co už nedošlo, se vrátí
   for (const s of V) uloz(G, s);
@@ -195,8 +194,20 @@ export const hledany = (): Recept | null => (S.pin && RECM[S.pin]) || null;
 export const shanim = (G: Hra, i: string): number => {
   const r = hledany(),
     n = r && nutne(r).find(x => x[0] === i);
-  return n ? Math.max(0, n[1] - kolik(G, i)) : 0;
+  if (!n || kolik(G, i) >= n[1]) return 0;
+  // co jde cestou udělat z toho, co hráč má, to neshání
+  return rozpis(G, r).chybi.find(x => x[0] === i)?.[1] || 0;
 };
+/** Jak je na tom hledaný recept: co opravdu chybí, a když nic, tak co ho ještě brání. */
+export function stavHledaneho(G: Hra, r: Recept): { C: [string, number][]; ne: string } {
+  const C = rozpis(G, r).chybi,
+    b = C.length ? '' : brani(G, r);
+  return {
+    C,
+    ne:
+      !b || b === 'chybí suroviny' ? '' : b.startsWith('stojí: ') ? `${MISTA[r.st][0].toLowerCase()} ${b}` : /^chybí|^není/.test(b) ? b : 'chybí ' + b
+  };
+}
 const DOVM: Record<Misto, Dov> = { ruce: 'mec', ponk: 'mec', sici: 'mec', lekar: 'lec', zbrojnice: 'mec', kamna: 'var' };
 let plnoT = -1e4;
 /** Co z práce vzniklo: doma do skladu, jinde do batohu. Do plného vlaku se nic nenacpe, zbytek zůstane u hráče. */

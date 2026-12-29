@@ -11,7 +11,7 @@ import { mn } from '../core/rod';
 import { pripravTvar, tvarPana } from '../ui/panfoto';
 import { panHlas } from '../ui/panhlas';
 import type { Hra } from './base';
-import { bezHrace, drzi, klidPana, Konec, pamet, tahNoci, veta, vrat, vyberTah } from './pani';
+import { bezHrace, drzi, kdyPrijde, klidPana, Konec, pamet, tahNoci, veta, vrat, vyberTah } from './pani';
 import { domov } from './svet';
 import { bohatstvi, cenaKlidu, jeMaly } from './obrana';
 import { kresliPasti } from './umim';
@@ -41,6 +41,7 @@ export interface Kontext {
   /** na kolik procent se dvůr ubrání sám */ p: number;
   /** siréna má proud a dá se pustit; odpojená nepomůže */ houka: boolean;
   cena: number;
+  /** kolik čeho je po ruce tam, kde se zrovna rozhoduje */ ma(i: string): number;
   /** rozhodnuto: zapíše se to do dvora i do paměti pána */ konec(jak: Konec): void;
   /** nechat to na dvoře; padlo-li, tak s následky */ dvur(drzi: boolean): string;
 }
@@ -197,7 +198,7 @@ const otazka: Partial<Record<Tah, (q: Kontext) => Vol[]>> = {
   },
   dav: q => {
     const n = clamp(4 + Math.round(oken(q.G.c) / 2), 4, 12),
-      d = has(S.store, 'uhli') + has(S.inv, 'uhli') >= 6 ? 'uhli' : 'drevo';
+      d = q.ma('uhli') >= 6 ? 'uhli' : 'drevo';
     return [
       V(
         'Nakrmit je',
@@ -247,7 +248,7 @@ const otazka: Partial<Record<Tah, (q: Kontext) => Vol[]>> = {
     ];
   },
   mraz: q => {
-    const u = has(S.store, 'uhli') + has(S.inv, 'uhli') >= 8;
+    const u = q.ma('uhli') >= 8;
     return [
       V(
         'Přikládat celou noc',
@@ -360,6 +361,7 @@ export function kontext(G: Hra, k: string, t: Tah): Kontext {
     p: G.ubrani(o),
     houka: G.dvorek().bezi('sirena') > 0,
     cena: cenaKlidu(S.store, oken(G.c)),
+    ma: i => has(S.store, i) + has(S.inv, i),
     konec: jak => G.konec(k, t, jak),
     dvur: drzi => {
       const N = bezHrace(G.dvorek(), k, t, o.n, drzi);
@@ -439,10 +441,14 @@ export function predNoci(G: Hra, t: Tah) {
   else if (Q.jak !== 'nic') G.ui.toast('V noci někdo přijde', 'sirena', -1);
   if (Q.jak === 'nic' || jeMaly(G.c) || !(cesta('stin') || cesta('kupec'))) return;
   const zver = t === 'smecka',
+    c = G.c,
+    n = G.nid(),
+    at = kdyPrijde(c, n),
     klid = (noci: number) => () => {
       G.konec(k, t, 'otocen');
+      // za cizí partu nikdo další neručí: platí to jen na dnešek
       if (k) klidPana(k, noci);
-      return noci > 1 ? `Klid na ${mn(noci, 'noc', 'noci', 'nocí')}` : 'Dnes v noci klid';
+      return k && noci > 1 ? `Klid na ${mn(noci, 'noc', 'noci', 'nocí')}` : 'Dnes v noci klid';
     },
     o: Vol[] = [];
   if (cesta('stin'))
@@ -470,6 +476,8 @@ export function predNoci(G: Hra, t: Tah) {
       s: {
         id: 'predem',
         kde: ['dvur'],
+        // než se okno otevře, mohli už přijít a odejít: pak není komu platit
+        plati: () => G.nid() === n && S.t < at && kdyPrijde(c, n) === at && tahNoci(c, n).t === t,
         ic: Q.ic,
         t: zver ? 'Víš, kde se smečka schází. Je to kousek.' : 'Víš, kde dnes táboří. Je to hodina cesty.',
         o

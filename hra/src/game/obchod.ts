@@ -350,6 +350,16 @@ export function stranouVCisterne(L = drziStranou()): number {
       )
     : 0;
 }
+/** Kolik z celé dávky se vejde do batohu najednou: co zabere jedna věc, to už nezbyde na další. */
+export function vejdeSe(L: [string, number][]): [string, number][] {
+  let zb = maxKg() * 1.25 - kg();
+  return L.map(([i, n]) => {
+    const v = vahaKs(i),
+      m = v ? Math.min(n, Math.max(0, Math.floor(zb / v + 1e-9))) : n;
+    zb -= m * v;
+    return [i, m];
+  });
+}
 /** Kolik kusů se tam ještě vejde. Do batohu se dá přetížit o čtvrtinu. */
 export function vejde(k: Kam, i: string): number {
   // ve vlaku je skladem jeho náklad, a ten má strop. Uhlí, které za jízdy ještě neshořelo, si svoje místo drží
@@ -547,6 +557,12 @@ const radek = (mesto: string) => {
 export function zapisCeny(mesto = obecM(S.city)) {
   (S.cenik ||= {})[mesto] = [dayN(), radek(mesto)];
 }
+/** Obchod na dálku pohnul cenou: hráč ji zná hned, ostatní ceny města zůstávají, jak staré byly. */
+const prepisCenu = (mesto: string, zb: string) => {
+  const z = S.cenik?.[obecM(mesto)],
+    k = ZBI[zb];
+  if (z) z[1] = z[1].slice(0, k) + kod(svaz().nas(mesto, zb)) + z[1].slice(k + 1);
+};
 /** Poslední známá cena kusu a jak je stará. */
 export const znama = (mesto: string, zb: string): { c: number; stari: number } | null => {
   const z = S.cenik?.[mesto];
@@ -1211,6 +1227,7 @@ export function radiem(G: Hra, mesto: string, i: string, kolik: number, koupe: b
     svaz().zmena(ix(mesto), ZBI[d.zb!], ekv(d, n));
     (S.dodavky ||= []).push({ i: 'rub', n: c, do: za, kam: S.city });
   }
+  prepisCenu(mesto, d.zb!);
   cvic('obc', 40, 'radio');
   stat('radiem');
   G.ui.hud();

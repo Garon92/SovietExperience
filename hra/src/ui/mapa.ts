@@ -648,7 +648,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         const a = TR.autoT(t),
           v = t.vyd.slice(-7),
           d = v.length ? Math.round(v.reduce((q, w) => q + w, 0) / v.length) : 0,
-          st = (t.stoji || 0) > dayN() || !!t.ne,
+          st = (t.stoji || 0) > dayN() || !!t.ne || !!t.bezM,
           km = TR.trasaKm(t),
           p = TR.kdeJe(t);
         return `<div class="ta ${otev === t.id ? 'on' : ''}" data-t="${t.id}">${ic(a ? AUT[a.t].ic : 'truck')}<b>${misto(t.b)!.cs}</b>${st ? '<u class="z">stojí</u>' : v.length ? `<u class="${d < 0 ? 'z' : 'd'}">${d < 0 ? '−' : '+'}${cz(Math.abs(d * 7))} ₽</u>` : '<u class="d">vyjíždí</u>'}<small>${t.ceka && t.ceka > 1 && !st && otev !== t.id ? TR.coDela(t) : TR.popisT(t)}</small>${

@@ -2,7 +2,7 @@
 import { darPodz } from './podzemi';
 import { naHlidce, hlidaci, lakadlo } from './obyvatele';
 import { zuri } from './vanice';
-import { vejde } from './obchod';
+import { vejdeSe } from './obchod';
 import { rozprchni, najezdPomoc, najezdKonec } from './civil';
 import { jeDomov } from './svet';
 import { Game, Kudy } from './game';
@@ -33,7 +33,7 @@ import { sMlhou } from './nebe';
 import { nocT } from './tma';
 import { zbudeP } from './mojeulice';
 import { smiNoc } from './neklid';
-import { Konec, bezHrace, konecNoci, posledniKonec, kdyPrijde, panD, sestava, stopaT, tahNoci, vzalCloveka, vzalStroj } from './pani';
+import { Konec, STIHNE, bezHrace, konecNoci, posledniKonec, kdyPrijde, panD, sestava, stopaT, tahNoci, vzalCloveka, vzalStroj } from './pani';
 import {
   Dvorek,
   Odhad,
@@ -242,7 +242,7 @@ export class Dvur extends Game {
       }
       // na vlastním dvoře to jde rovnou do skladu, jinde se to musí odnést
       const doma = this.yard.inZone(h.x + 1, h.z + 1),
-        L = R.pick(KOPANI[h.k]).map(([i, n]) => [i, doma ? n : Math.min(n, vejde('batoh', i))] as [string, number]);
+        L = doma ? R.pick(KOPANI[h.k]) : vejdeSe(R.pick(KOPANI[h.k]));
       if (!L.some(q => q[1] > 0)) return void this.ui.toast('Batoh je plný, víc neuneseš', 'weight', -1);
       this.me.face(h.x + 1, h.z + 1);
       this.lock = true;
@@ -397,7 +397,7 @@ export class Dvur extends Game {
     // dvůr stojí až od téhle chvíle, dnes ještě nikdo nejde
     if (y.arm !== n) return void (y.raid = n);
     this.prislo = n;
-    this.prijeli(left < -200);
+    this.prijeli(left < -STIHNE);
   }
   /** Večer před nájezdem: pán se ozve. Vlastní práci má game/tahy. */
   predNoci(t: Tah): void {
@@ -1065,6 +1065,12 @@ export class Dvur extends Game {
       return;
     }
     if (!zabrana && r.f === 'jidlo') {
+      // na zavřený sklad si zuby nebrousí
+      if (um('zamZavora')) {
+        if (u.vis) this.ui.float(u.head, 'Závora drží', '#cfe89a');
+        u.raid!.flee = true;
+        return;
+      }
       // žerou zásoby, stroj nechají být
       const L = S.store.filter(s => it(s).food);
       const s = L.length ? R.pick(L) : null,

@@ -20,7 +20,7 @@ import { uziti } from '../data/uziti';
 import { RECM } from '../data/kraft';
 import { mojeZak, zakJm, poRuce, naZak, zamcZak, cekaZak, VERITEL } from '../game/obchod';
 import { zijeProblem, postupPlanu, kolikSviti } from '../game/moc';
-import { hledany, kolik, nutne, znaPlan } from '../game/dilna';
+import { hledany, kolik, stavHledaneho, znaPlan } from '../game/dilna';
 import { SMERY, smerCile } from '../data/smery';
 import type { SmerId } from '../data/smery';
 import { hodnost, jdiSmerem, jmenoSmeru, nazev, vyhoda } from '../game/smery';
@@ -159,7 +159,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       r = hledany(),
       kde = (m: string) => (m === S.city ? 'tady' : MESTO[m]?.cs || '');
     if (r) {
-      const C = nutne(r).filter(([i, n]) => kolik(G, i) < n);
+      const { C, ne } = stavHledaneho(G, r);
       B.push([
         'note',
         'Sháním',
@@ -167,8 +167,8 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
         radek({
           ic: im(r.out),
           b: ITEMS[r.out].cs,
-          t: chybi(C.map(([i, n]) => [i, n - kolik(G, i)])) || 'máš všechno',
-          hot: !C.length,
+          t: chybi(C) || (ne ? 'suroviny máš, ' + ne : 'máš všechno'),
+          hot: !C.length && !ne,
           bt: ['data-rec="' + r.id + '"', 'hammer', 'Recept']
         })
       ]);

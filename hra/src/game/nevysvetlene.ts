@@ -8,7 +8,7 @@ import { audio, type Sfx } from '../audio/audio';
 import { obecM } from '../data/mista';
 import { SPD } from './units';
 import { nocT } from './tma';
-import { bylLek, smiLek, stin, uDivu, zachvej } from './strach';
+import { blikni, bylLek, smiLek, stin, uDivu, zachvej } from './strach';
 import { castice } from './zivot';
 import { svetylka } from '../world/svetylka';
 import { maVytah } from './umim';
@@ -97,11 +97,13 @@ export const JEVY: Jev[] = [
     w: 3,
     dni: 14,
     dej: G => {
+      // nejdřív jestli je tu hráč sám, až potom zvuk: jinak by kroky zazněly a stalo by se něco jiného
+      if (!samV(G) && !G.isHome()) return false;
       const p = R.f(-0.7, 0.7),
         n = R.int(4, 7);
       // přejdou místnost nad tebou a zastaví se přímo nad hlavou
       poRade(n, 620, i => zvuk('step_floor', 0.5 + i * 0.06, p * (1 - i / (n - 1)), 0.62));
-      return samV(G) || G.isHome();
+      return true;
     }
   },
   {
@@ -162,8 +164,7 @@ export const JEVY: Jev[] = [
     kdy: () => S.torch,
     dej: G => {
       zachvej(G, G.me.px, G.me.pz, 9, 1300);
-      const T = [0, 160, 260, 700, 790, 1200];
-      T.forEach((t, i) => setTimeout(() => (S.torch = i % 2 === 1), t));
+      blikni();
       zvuk('pojistky', 0.16, 0, 1.6);
       return true;
     }

@@ -260,9 +260,10 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
   const odjezdy = (): string => {
     const st = uNastupiste(),
       vid = new Set<string>(),
-      L = K.jizdniRad(m)
-        .filter(q => (q.stoji || q.za) && !vid.has(q.z + q.nakl) && vid.add(q.z + q.nakl))
-        .slice(0, 5);
+      R = K.jizdniRad(m).filter(q => (q.stoji || q.za) && !vid.has(q.z + q.nakl) && vid.add(q.z + q.nakl)),
+      // co stojí před hráčem, to v tabuli nesmí chybět, i když podle řádu jede pět jiných dřív
+      stoji = st && (R.find(q => !q.nakl && q.z === st.z) || { k: '', z: st.z, nakl: false, stoji: Math.max(1, st.odj - S.t), za: 0 }),
+      L = (stoji ? [stoji, ...R.filter(q => q !== stoji)] : R).slice(0, 5);
     if (!L.length) return `<div class="odz"><h4>${ic('clock')}ODJEZDY</h4><p>Nic nejede. Trať je ze všech stran rozbitá.</p></div>`;
     return `<div class="odz"><h4>${ic('clock')}ODJEZDY</h4>${L.map(q => {
       const ted = !q.nakl && st?.z === q.z,

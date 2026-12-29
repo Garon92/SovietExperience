@@ -39,6 +39,8 @@ export function pauzaPana(k: string, c: City, r: () => number): number {
   const z = [6, 4, 3][S.dif ?? 1] + r() * 2.4 + (hnev(k) < -0.4 ? 1 : 0) - (hnev(k) > 0.6 ? 0.7 : 0) + (jeMaly(c) ? 1.5 : 0);
   return clamp(Math.round(z / clamp(najezdV(c.id), 0.2, 1.6)), 3, 16);
 }
+/** Kolik minut po hodině útoku ještě dvůr na hráče počká. Kdo přijde později, najde jen to, co z toho zbylo. */
+export const STIHNE = 200;
 const hodina = (c: City, n: number) => n * 1440 + 720 + Math.round((9.2 + rng(hash(c.seed + '/najezd/' + n))() * 4.4) * 60);
 /** Minuta, kdy tu noc někdo přijde na domov; 0 = nikdo. Pro danou noc vždycky stejná. */
 export function kdyPrijde(c: City, n = nocT()): number {
@@ -139,9 +141,11 @@ let KONEC: Konec = 'nic';
 /** Jak dopadla noc, která se zrovna uzavřela. */
 export const posledniKonec = () => KONEC;
 export function konecNoci(c: City, k: string, t: Tah, jak: Konec) {
-  KONEC = jak;
   const y = c.yard!,
     n = nocT();
+  // jedna noc dopadne jen jednou
+  if (y.raid === n) return;
+  KONEC = jak;
   y.raid = n;
   if (!jeMaly(c) || y.wave) if (TAHY[t].jak !== 'nic') y.wave++;
   (y.byli ||= {})[t] = (y.byli![t] || 0) + 1;
