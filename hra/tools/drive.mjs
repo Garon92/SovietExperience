@@ -85,7 +85,7 @@ const zavriVse = () => {
 };
 // ani po pádu zkoušky nebo přerušení zvenku nesmí zůstat viset
 process.on('exit', zavriVse);
-for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130));
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', ...(process.platform === 'win32' ? [] : ['SIGALRM'])]) process.on(s, () => process.exit(130));
 export async function open(url, { w = 1440, h = 900, dpr = 1, touch = false, args = [], limit = 100000, init = '', jenTohle = false } = {}) {
   const drzene = await misto(),
     dir = profil();

@@ -31,7 +31,7 @@ const stav = `(()=>{const S=se.S,z=S.prolog;return {k:z?z.k:-1,z:z?z.z:{},m:S.ci
 async function projdi([id, volba, odKud]) {
   // „zamek": hra rozehraná u zámku; „nacti": po každém kroku se hra zavře a otevře znovu
   const jm = `${id}/${volba}${odKud ? ' ' + odKud : ''}`,
-    p = await open(`${URL}?auto=hornik&seed=4242&kraj=${KRAJ[id]}&zac=${id}&q=1`, { w: 1280, h: 760, dpr: 1, limit: 170000, jenTohle: true });
+    p = await open(`${URL}?auto=hornik&seed=4242&kraj=${KRAJ[id]}&zac=${id}&q=1`, { w: 1280, h: 760, dpr: 1, limit: 300000, jenTohle: true });
   try {
     await p.until('!!(window.se && se.G && se.G.me && se.S && se.S.prolog)', 40000);
     await p.eval('window.bezOken=1;se.SPD.k=4;1');
@@ -98,14 +98,17 @@ async function projdi([id, volba, odKud]) {
     // z ulice domů a první večer: svíčka, kamna, okno. Byt musí být zařízený, i když se do něj přišlo po schodech
     const doma = `(()=>{const S=se.S,G=se.G,k=G.c.own[0],P=(G.c.puts[k]||[]).map(p=>p.k);return {u:S.uvod?.k,sv:S.uvod?.sv||0,doma:!!G.floor&&G.isHome(),P:P.join(','),ma:['svicka','kamna','prijimac','postel'].every(q=>P.includes(q)),n:S.inv.reduce((a,s)=>a+(s.i==='svicka'?s.n:0),0),cur:se.ui.cur,lock:!!G.lock,t:S.t%1440|0,znacky:[...(se.ui.marks?.keys()||[])].join(',')}})()`,
       dal = async (hotovo, n = 90) => {
-        for (let i = 0; i < n; i++) {
+        // dokud postava jde nebo běží scéna, jen se čeká: na vytíženém počítači to trvá i několikrát déle
+        for (let i = 0, c = 0; i < n && c < 420;) {
           const q = await p.eval(doma);
           if (hotovo(q)) return q;
-          await p.eval(`(()=>{const G=se.G;if(G.lock||G.scena||G.me.path?.length)return;
+          const jede = await p.eval(`(()=>{const G=se.G;if(G.lock||G.scena||G.me.path?.length)return 1;
             if(G.mode==='boj'){G.F?.end?.('');for(const u of [...G.units,...G.street])if(u.side==='zly')u.dispose();return}
             const D=document,e=[...D.querySelectorAll('.pri [data-e],.pri [data-v]')].find(b=>!b.dataset.off&&b.offsetParent);if(e)return e.click();
             if(se.ui.cur)return se.ui.close();if(G.mode!=='volno')return;
             const M=[...(se.ui.marks?.values()||[])],m=M.find(m=>/uvz/.test(m.e.className))||se.ui.marks?.get('domu');if(m)m.e.click()})()`);
+          if (jede === 1) c++;
+          else i++;
           await p.wait(350);
         }
         return p.eval(doma);
