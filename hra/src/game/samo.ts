@@ -72,13 +72,17 @@ async function krok(F: Fight) {
   const d = F.d(),
     cena = F.cost(),
     zdalky = !!d.ammo && (d.rng || 1) > 2;
+  // k tomu, u koho za chvíli něco vybuchne, se nechodí: udeří se z bezpečného místa, a když žádné není, počká se venku
+  const venku = H.length > 0 && !hori(me.x, me.z),
+    bezpecne = (u: Unit): [number, number] | null | undefined =>
+      venku && hori(...F.konecK(u)) ? kam(F, F.ap - F.cost(), (x, z, c) => (!hori(x, z) && F.dosahneZ(x, z, u) ? c : null)) : undefined;
   let n: Tah | null = null;
   for (const u of cile) {
     let ch = F.chance(u),
       k = 1;
     if (!ch && !zdalky) {
       const p = F.cesta([u.x, u.z], true);
-      if (!p) continue;
+      if (!p || bezpecne(u) === null) continue;
       k = F.stihne(u) ? 0.7 : 0.3 / (1 + p.length / 12);
       ch = 70;
     }
@@ -89,7 +93,10 @@ async function krok(F: Fight) {
     if (!n || v > n.v) n = { u, v };
   }
   const nabit = zdalky && !!w && F.nabito(w) < (d.use || 1);
-  if (n && (nabit ? F.ap >= F.prebitAp() : F.ap >= cena || (!zdalky && n.u.dist(me) > 1.5))) return F.attack(n.u);
+  if (n && (nabit ? F.ap >= F.prebitAp() : F.ap >= cena || (!zdalky && n.u.dist(me) > 1.5))) {
+    const q = !zdalky && !F.chance(n.u) ? bezpecne(n.u) : undefined;
+    return q ? F.click(...q) : F.attack(n.u);
+  }
   // střelec nevidí na nikoho: najde místo, odkud uvidí, a když žádné není, jde blíž
   if (!n && zdalky) {
     const u = cile.sort((a, b) => a.dist(me) - b.dist(me))[0],

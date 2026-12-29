@@ -160,6 +160,11 @@ export function nejvic(G: Hra, r: Recept, strop = 50): number {
   }
   return a;
 }
+/** Dá se to udělat hned, třeba i s tím, že si dílna chybějící kus napřed vyrobí? */
+export const jdeHned = (G: Hra, r: Recept): boolean => {
+  const b = brani(G, r);
+  return !b || (b === 'chybí suroviny' && nejvic(G, r, 1) > 0);
+};
 /** Vyrobí i polotovary. */
 export function vyrobVse(G: Hra, r: Recept, k = 1): boolean {
   const Z = rozpis(G, r, k);
@@ -419,6 +424,19 @@ export function oprav(G: Hra, s: St): boolean {
   audio.sfx('build');
   G.dress();
   return true;
+}
+/** Kolik z nich se opraví, když se půjde jeden po druhém: co spotřebuje první, to na další už není. */
+export function kolikOprav(G: Hra, V: St[]): number {
+  const vzato: Record<string, number> = {};
+  let n = 0;
+  for (const s of V) {
+    if (braniOprave(G, s)) continue;
+    const c = cenaOpravy(s);
+    if (c.some(([i, k]) => kolik(G, i) - (vzato[i] || 0) < k)) continue;
+    for (const [i, k] of c) vzato[i] = (vzato[i] || 0) + k;
+    n++;
+  }
+  return n;
 }
 /** Co z věci zbude. */
 export function zbytky(s: St): [string, number][] {

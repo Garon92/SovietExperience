@@ -282,8 +282,9 @@ export class Panels {
     this.G.look2();
   }
   // ——— domov ———
-  dilna(zal: 'vyrob' | 'vybava' = 'vyrob', s?: St, kde?: string, co?: string) {
-    oknoDilna(this as any, zal, s, kde as any, co);
+  /** @param poRozebrani co se stane, když se tu věc rozebere: třeba že tím někdo vybral cizí skříň do dna */
+  dilna(zal: 'vyrob' | 'vybava' = 'vyrob', s?: St, kde?: string, co?: string, poRozebrani?: () => void) {
+    oknoDilna(this as any, zal, s, kde as any, co, poRozebrani);
   }
   /** @param kdo koho v záložce Lidé rovnou ukázat */
   base(tab = 'lide', kdo?: string) {

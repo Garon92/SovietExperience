@@ -1,5 +1,6 @@
 // Stěhování domova. Co se vejde do vagonů nebo na náklaďáky, jede s hráčem; zbytek zůstane v osadě, kterou převezme správce.
 // Nic se cestou neztratí: co je zrovna naložené, leží v S.steh, a kdyby se hra uprostřed zavřela, vyloží se to při dalším spuštění.
+import { prestehujPozvane } from './osudy';
 import { dorovnejMapu } from './dalsikraj';
 import { dorovnejPalandy } from './zarid';
 import type { Hra } from './base';
@@ -524,6 +525,7 @@ export function vyloz(G: Hra): { lidi: number; stroju: number; rozebrano: number
   if (H.lim && !n.lim) n.lim = { ...H.lim };
   if (H.min && !n.min) n.min = { ...H.min };
   n.lidi = (n.lidi || 0) + H.lidi;
+  if (H.lidi) prestehujPozvane(H.od, n.id);
   // kdo se stěhuje, ten se o sebe umí postarat stejně jako doma
   if (H.odk != null) n.lidiOd = Math.min(n.lidiOd ?? H.odk, H.odk);
   n.lidiMax = Math.max(n.lidiMax || 0, n.lidi);

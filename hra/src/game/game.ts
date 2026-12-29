@@ -149,7 +149,7 @@ import { plnovous } from './tvar';
 import { DOMY, bytyPatra, hloubka, jeByty, jeDum, obytny } from '../world/domy';
 import { tikObdobi } from './obdobi';
 import { tikSlidy } from './slidy';
-import { tikLidi } from './osudy';
+import { tikLidi, vratPozvane } from './osudy';
 import { postav, maDomov, prvni, jineObdobi, domov, jeDomov } from './svet';
 import { rozestav, smena } from './ulice';
 import { darPryc } from './kulisy';
@@ -420,6 +420,9 @@ export class Game {
     vratVklady();
     vratSkryte();
     bezNul();
+    vratPozvane();
+    // co drží do konce boje, to zavřenou hru nepřežije
+    zrusUc('improvizace');
     doplnVolby();
     dluznik.uklid();
     oznacPosledni();

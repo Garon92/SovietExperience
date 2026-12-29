@@ -1,5 +1,5 @@
 // Parťáci v terénu: jdou za hráčem přes dveře, schody i do boje. Kdo padne, stůně doma, nebo už nevstane.
-import { maRys } from './lide';
+import { maRys, uHrace } from './lide';
 import * as THREE from 'three';
 import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
@@ -44,6 +44,19 @@ export function stavZdravi(G: Game, q: Crew): [number, number] {
     m = Math.max(1, Math.round(strop(q, u)));
   return [lezi(q) ? 0 : clamp(Math.ceil(u ? u.hp : q.hp || m), 1, m), m];
 }
+/** Den bez ošetření vrátí tolik z plného zdraví. */
+const DEN_HOJENI = 0.4;
+/** Kdo odchází potlučený, ten si ránu nese s sebou: na kartě člověka zůstane, jak na tom byl a kdy. */
+export function odnesRanu(q: Crew) {
+  const k = S.lide?.[q.id];
+  if (k) k.rana = q.hp && !lezi(q) && q.hp < zivoty(q) ? [q.hp / zivoty(q), S.t] : undefined;
+}
+/** S jakým zdravím se vrátí: co se mezitím nezahojilo, to má pořád. Prázdné = je celý. */
+export function zbylaRana(q: Crew): number | undefined {
+  const r = S.lide?.[q.id]?.rana,
+    k = r ? r[0] + ((S.t - r[1]) / 1440) * DEN_HOJENI : 1;
+  return k < 1 ? Math.max(1, Math.round(zivoty(q) * k)) : undefined;
+}
 /** Kolik životů může mít právě teď: povýšení i lepší velení platí hned, ne až s dalším patrem. */
 const strop = (q: Crew, u?: Unit) => (u?.docasny ? u.max : zivoty(q));
 /** Přidá životy; kdo je celý, nemá na kartě nic. */
@@ -68,7 +81,7 @@ export function denZdravi(G: Game, c: City): Crew[] {
   for (const q of c.crew) {
     // ošetřovna pomůže jen tomu, kdo v ní je; jinde se rány hojí samy
     const l = q.vyp ? 0 : c.stations.lekar || 0;
-    if (q.hp) pridejZdravi(G, q, zivoty(q) * (0.4 + l * 0.3));
+    if (q.hp) pridejZdravi(G, q, zivoty(q) * (DEN_HOJENI + l * 0.3));
     if (!q.zran) continue;
     if (lezi(q)) {
       if (l) q.zran -= l > 2 ? 1e6 : l * 480;
@@ -169,6 +182,8 @@ export function druhSem(G: Game, q: Crew, p: P2, kulomet = false): Unit {
 }
 export function pustDruha(G: Game, u: Unit) {
   if (u.crew) u.crew.hp = Math.max(1, Math.round(u.hp));
+  // kdo už k hráči nepatří, ten odchází s tím, co má doopravdy
+  if (u.crew && !u.docasny && !uHrace(u.crew.id)) odnesRanu(u.crew);
   G.druzi = G.druzi.filter(x => x !== u);
   G.units = G.units.filter(x => x !== u);
   G.street = G.floor ? G.street.filter(x => x !== u) : G.units;

@@ -13,7 +13,7 @@ import type { Estate } from '../world/estate';
 import { najdiMisto, pridej } from '../world/pridane';
 import { maRys, sklon, veta, vekSk } from './lide';
 import { naladaV } from './vliv';
-import { domu, lezi, srovnejDruzinu } from './parta';
+import { domu, lezi, odnesRanu, srovnejDruzinu } from './parta';
 import { smir } from './domov';
 import { odejdeOd } from './druh';
 import { domov } from './svet';
@@ -208,6 +208,7 @@ export function naucene(q: Crew) {
   k.dov = { ...k.dov, ...q.dov };
   // rána se rozloučením nezahojí
   k.zran = lezi(q) ? q.zran : undefined;
+  odnesRanu(q);
 }
 /** Má někoho venku: živého a jiného než `krome`. */
 const maVenku = (id: string, krome?: string) =>

@@ -476,7 +476,9 @@ export class Ui extends Panels implements UI {
                 `${MOD[m as Mod]?.[0] || m}=${v! > 0 ? '+' : '−'}${Math.abs(v! * (u.n || 1))}${MOD[m as Mod]?.[1] ? ' ' + MOD[m as Mod][1] : ''}`
             )
             .concat(d.hp ? [`zdraví za hodinu=${String(d.hp).replace('-', '−')}`] : [])
-            .join(';')}|${d.lek ? 'Pomůže: ' + d.lek.map(l => it(l).cs.toLowerCase()).join(', ') : ''}">${ic(d.ic)}${cas(u.do - S.t)}</i>`;
+            .join(
+              ';'
+            )}|${d.lek ? 'Pomůže: ' + d.lek.map(l => it(l).cs.toLowerCase()).join(', ') : ''}">${ic(d.ic)}${d.boj ? '' : cas(u.do - S.t)}</i>`;
         })
         .join('')
     );

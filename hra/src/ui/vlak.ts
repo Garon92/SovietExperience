@@ -26,6 +26,7 @@ import {
   presun,
   pripoj,
   pripojLok,
+  nejdePripojit,
   vagTah,
   volneLok,
   volnoVag
@@ -172,7 +173,11 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
         c = zk.d === 'lok' ? cenaLok(t) : 0,
         pl = zapl(c),
         kde = zk.d === 'lok' && !tu && !maDepo(t) ? kdeMaji(t) : undefined,
-        ne = nejdeLok(a) || tu || (zk.d === 'lok' && !maDepo(t) ? `Tady ji nemají${kde ? `, prodávají ji v místě ${misto(kde)!.cs}` : ''}` : '');
+        ne =
+          nejdeLok(a) ||
+          tu ||
+          (x && nejdePripojit(a, x)) ||
+          (zk.d === 'lok' && !maDepo(t) ? `Tady ji nemají${kde ? `, prodávají ji v místě ${misto(kde)!.cs}` : ''}` : '');
       return `<div class="vkd zk"><h3>${x?.jm || AUT[t].cs}<small>${x ? 'tvoje, stojí v depu' : 'další do soupravy'}</small></h3><p>${x && x.st < NEJEDE ? 'Rozbitá: jen se poveze, netáhne. Ve vlaku ji ale jde opravit.' : navic(t)}</p>
       ${fakta([['wrench', 'stav', Math.round(x ? x.st : ST_DEPA) + ' %', 'V jakém stavu ji připojíš.']])}
       ${x ? '' : `<div class="cna ${pl.jde ? '' : 'z'}">${castka(c)}</div>`}${ne ? `<p class="z">${ne.replace(/\.?$/, '.')}</p>` : c && pl.t ? `<p>${pl.t}</p>` : ''}
@@ -483,8 +488,8 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
       } else {
         const id = zk.id,
           x = volneLok(a).find(q => q.id === id);
-        if (!x) return;
-        pripojLok(a, x);
+        if (!x || nejdePripojit(a, x)) return;
+        if (pripojLok(a, x)) ui.toast('Co vezla, je v nákladu vlaku', 'crate', 1);
       }
       vyb = { l: a.lok!.length - 1 };
       audio.sfx('clank');
@@ -587,7 +592,10 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
       if (O.prelozeno(bez)) return (ui.toast('Náklad by se do zbytku nevešel', 'crate', -1), true);
       if (naVlaku() && V.length === 1) return (ui.toast('Napřed vystup', 'train', -1), true);
       O.vyplat(vykupVagonu(V[i]));
+      const kusu = () => a.nak.reduce((n, s) => n + s.n, 0),
+        vezl = kusu();
       posunNavrh(Q, odpoj(a, i));
+      if (kusu() > vezl) ui.toast('Tvoje věci z vagonu jsou v nákladu', 'crate', 1);
       ptam = '';
       vyb = 'hlavni';
       audio.sfx('trade');

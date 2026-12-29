@@ -113,7 +113,14 @@ function stitky(a: any, b: any): string {
         .join('')
     : '<em class="nc">nic se nezmění</em>';
 }
-export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, kde?: Misto, /** recept, na kterém otevřít */ co?: string) {
+export function oknoDilna(
+  ui: Ui,
+  zal: 'vyrob' | 'vybava' = 'vyrob',
+  vec?: St,
+  kde?: Misto,
+  /** recept, na kterém otevřít */ co?: string,
+  poRozebrani?: () => void
+) {
   const G = ui.G,
     ho = ui.win('dilna', '<div class="dw"></div>').firstElementChild as HTMLElement;
   let mi: Misto = kde || (tady(G, 'ponk') ? 'ponk' : 'ruce'),
@@ -151,7 +158,8 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
       `<div class="sl1">${(Object.keys(MISTA) as Misto[])
         .map(k => {
           const u = D.uroven(G, k),
-            c = RECEPTY.filter(r => r.st === k && !D.brani(G, r)).length;
+            // počítá se i to, k čemu si dílna chybějící kus sama vyrobí
+            c = RECEPTY.filter(r => r.st === k && D.jdeHned(G, r)).length;
           return `<button class="mi ${k === mi && !hled ? 'on' : ''}" data-mi="${k}" ${T(MISTA[k][0], MISTA[k][2], !u && G.c.stations[k] ? [['stojí', kdeCs(G, k)]] : [])}>${ic(MISTA[k][1])}<span>${MISTA[k][0]}<small>${k === 'ruce' ? 'kdekoliv' : u ? '★'.repeat(Math.min(3, u)) : G.c.stations[k] ? 'stojí jinde' : 'nemáš'}</small></span>${c ? `<u>${c}</u>` : ''}</button>`;
         })
         .join(
@@ -326,10 +334,11 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
         )}>${ic('star')}Zdokonalit</button>`;
       }
       const opr = V.filter(x => !D.braniOprave(G, x)),
+        zvl = D.kolikOprav(G, V),
         pod = podradne();
       return `<div class="sl1">${
         opr.length
-          ? `<button class="bt hrm" data-hrom="oprav" ${T('Opravit všechno', 'Co jde, z věcí na sobě, v batohu i ve skladu.', [['čeká', opr.length]])}>${ic('wrench')}Opravit vše <small>${opr.length}</small></button>`
+          ? `<button class="bt hrm" data-hrom="oprav" ${T('Opravit všechno', `Co jde, z věcí na sobě, v batohu i ve skladu.${zvl < opr.length ? ' Na všechno materiál nestačí.' : ''}`, [['čeká', opr.length], ...(zvl < opr.length ? [['materiál stačí na', zvl] as [string, number]] : [])])}>${ic('wrench')}Opravit ${zvl < opr.length ? 'co jde' : 'vše'} <small>${zvl}</small></button>`
           : ''
       }${
         pod.length > 1
@@ -476,6 +485,7 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
         jist = '';
         const z = D.rozeber(G, s);
         if (z) ui.toast(z.map(([i, n]) => `+${n} ${ITEMS[i].cs}`).join(', '), 'recycle', 1);
+        if (z) poRozebrani?.();
         s = null;
       }
       ui.hud();

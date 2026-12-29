@@ -39,7 +39,7 @@ import { RYS } from '../data/lide';
 import { DOVCS, Dov } from '../data/postava';
 import { JOBS } from '../data/rules';
 import { odVlaku } from '../data/mista';
-import { denZdravi, lezi, roste, srovnejDruzinu, ulehl } from './parta';
+import { denZdravi, lezi, roste, srovnejDruzinu, ulehl, zbylaRana } from './parta';
 import { maDomov, domov, jeDomov } from './svet';
 import { cenaOpravy, denLidi, oken, Oprava } from './obyvatele';
 import { naVlaku, sytiV, vlakJa } from './souprava';
@@ -87,7 +87,7 @@ export function jinaPrace(q: Crew): boolean {
 export const hlidkuji = (c: { crew: Crew[] }) => c.crew.filter(q => q.job === 'hlida' && platny(q) > 0);
 /** Z člověka parťák. Paměť, povaha i přání jdou s ním. */
 export function novyCrew(c: Clovek, lvl = c.lvl): Crew {
-  return {
+  const q: Crew = {
     id: c.id,
     name: c.name,
     por: c.por,
@@ -109,6 +109,9 @@ export function novyCrew(c: Clovek, lvl = c.lvl): Crew {
     vek: c.vek,
     ...((c.zran || 0) > S.t ? { zran: c.zran } : {})
   };
+  // rána se nezahojí tím, že se s hráčem rozloučil a zase se přidal
+  if (!q.zran) q.hp = zbylaRana(q);
+  return q;
 }
 /** Jak moc je v dané práci platný: 1 = obyčejný člověk. */
 export function platny(q: Crew, job = q.job): number {

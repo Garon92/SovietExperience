@@ -52,10 +52,13 @@ export const zasoby = (G: Hra): { i: string; n: number }[] => {
     .map(([i, n]) => ({ i, n }))
     .sort((a, b) => P.indexOf(ITEMS[a.i].druh || 'z') - P.indexOf(ITEMS[b.i].druh || 'z') || a.i.localeCompare(b.i));
 };
-/** Z čeho doma jde uvařit právě tohle jídlo. Kaviár je taky ryba, ale s moukou by z něj byly bliny: hledá se, co opravdu vyjde. Zamčené až nakonec. */
+/** Z čeho doma jde uvařit právě tohle jídlo. Kaviár je taky ryba, ale s moukou by z něj byly bliny: hledá se, co opravdu vyjde. Na zamčené se sáhne, jen když to celé z ničeho jiného nevyjde. */
 export function slozky(j: Jidlo, Z: { i: string; n: number }[]): string[] | null {
-  const T = j.z.filter(t => t !== '*'),
-    P = [...Z].sort((a, b) => +!!S.zamky?.includes(a.i) - +!!S.zamky?.includes(b.i));
+  const volne = Z.filter(z => !S.zamky?.includes(z.i));
+  return zCeho(j, volne) || (volne.length < Z.length ? zCeho(j, [...volne, ...Z.filter(z => !volne.includes(z))]) : null);
+}
+function zCeho(j: Jidlo, P: { i: string; n: number }[]): string[] | null {
+  const T = j.z.filter(t => t !== '*');
   const dal = (V: string[]): string[] | null => {
     if (V.length === T.length) return coZToho(V)?.id === j.id ? V : null;
     for (const z of P)

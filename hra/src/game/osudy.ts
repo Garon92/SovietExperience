@@ -17,6 +17,7 @@ import { vuzCesty } from './rezie';
 import { domov } from './svet';
 import { skladV } from './dvory';
 import { zapis } from './denik';
+import { skryty } from './umim';
 /** Kdo má kam jít: tulák z ulice nebo obyvatel bytu. Adresáti, prodavači a lidé z hlasů mají svůj příběh jinde. */
 const svuj = (c: Clovek) => /^[szfxc]?\d/.test(c.id.slice(c.id.indexOf('/') + 1));
 const jm1 = (c: Clovek) => c.name;
@@ -45,7 +46,22 @@ export function pozornost(c: Clovek) {
   const L = JIDLO_DARY.filter(i => it(i) && it(i).val < 16 + c.vz * 0.5);
   return mk(maRys(c, 'kuchar') ? 'esus' : R.pick(L.length ? L : ['chleb']), c.vz > 60 ? 2 : 1, 10);
 }
-type Vaha = (c: Clovek, k: { doma: string; svit: string[] }) => number;
+/** `tady` = lidé, které má hráč před očima: těm se nic nestane, ani jako tomu druhému. */
+type Vaha = (c: Clovek, k: { doma: string; svit: string[]; tady: Set<Clovek> }) => number;
+/** Koho hráč pozval a kdo u něj opravdu bydlí: počítá se mezi obyvatele, takže se sám nikam nestěhuje. */
+export const bydliDoma = (c: Clovek) => !!c.prist && !c.mrtvy && !!domov() && obecM(c.mesto) === domov();
+/** Pozvaní se stěhují s hráčem: kdo mezi jeho lidmi bydlel, ten bydlí v novém domově. */
+export function prestehujPozvane(z: string, na: string) {
+  for (const c of Object.values(S.lide)) if (c.prist && !c.mrtvy && obecM(c.mesto) === z) c.mesto = na;
+}
+/** Ve starší hře mohl pozvaný odejít za světlem nebo za jídlem a mezi obyvateli se počítal dál: vrátí se tam, kde ho hra vede. */
+export function vratPozvane() {
+  const d = domov();
+  if (!d) return;
+  for (const c of Object.values(S.lide))
+    if (c.prist && !c.mrtvy && c.mesto && !uHrace(c.id) && ['hlad', 'svetlo'].includes(c.os?.[0] || '') && !S.cities[obecM(c.mesto)]?.lidi)
+      c.mesto = d;
+}
 const jinam = (c: Clovek) => {
   const tu = obecM(c.mesto),
     kr = MESTO[tu]?.kraj || c.kraj,
@@ -56,15 +72,15 @@ const DRSNI = ['drsny', 'dlouhoprsty', 'zoufaly', 'pomstychtivy', 'vypocitavy'],
   KRAMARI = ['vypocitavy', 'lakomy', 'upovidany', 'sberatel', 'pracovity'];
 /** Jak je co pravděpodobné. Nula = nehodí se. */
 const VAHA: Record<string, Vaha> = {
-  svetlo: (c, k) => (!sviti(obecM(c.mesto)) && k.svit.some(m => m !== obecM(c.mesto)) ? 9 + Math.max(0, c.vz) * 0.12 : 0),
-  hlad: c => (sviti(obecM(c.mesto)) ? 0 : 6),
+  svetlo: (c, k) => (!bydliDoma(c) && !sviti(obecM(c.mesto)) && k.svit.some(m => m !== obecM(c.mesto)) ? 9 + Math.max(0, c.vz) * 0.12 : 0),
+  hlad: c => (bydliDoma(c) || sviti(obecM(c.mesto)) ? 0 : 6),
   prace: c => (c.prani === 'prace' ? 12 : 0),
   nemoc: c => (c.nem || c.prani === 'lek' || c.kram ? 0 : (obdobi() === 0 ? 5 : 2.4) * (c.vek > 55 ? 1.6 : 1)),
   darek: (c, k) => (c.vz >= 30 && k.doma ? 14 : 0),
   msta: (c, k) => (c.vz <= -30 && k.doma && (skladV(k.doma) || []).some(berou) ? (maRys(c, 'pomstychtivy') ? 34 : 16) : 0),
-  dvojice: c => (c.vek > 19 && c.vek < 66 && !partner(c) && protejsek(c) ? 8 : 0),
+  dvojice: (c, k) => (c.vek > 19 && c.vek < 66 && !partner(c) && protejsek(c, k.tady) ? 8 : 0),
   dite: c => (c.f && c.vek < 43 && !c.dite && c.vz >= 20 && c.os?.[0] === 'dvojice' && dayN() - c.os[1] > 13 ? 40 : 0),
-  gang: c => (!c.gang && !c.kram && c.vz < 25 && c.vek > 15 && c.vek < 58 && c.rysy.some(r => DRSNI.includes(r)) && !c.nem ? 7 : 0),
+  gang: c => (!bydliDoma(c) && !c.gang && !c.kram && c.vz < 25 && c.vek > 15 && c.vek < 58 && c.rysy.some(r => DRSNI.includes(r)) && !c.nem ? 7 : 0),
   kram: c => (!c.kram && !c.gang && c.vek > 19 && c.rysy.some(r => KRAMARI.includes(r)) && !c.nem ? 6 : 0),
   dopis: c => (c.vz >= 15 && obecM(c.mesto) !== obecM(S.city) ? 15 : 0),
   hleda: c => (c.vz >= 15 && S.t / 1440 - (c.pam.at(-1)?.[1] || 0) / 1440 > 7 ? 5 : 0),
@@ -72,10 +88,11 @@ const VAHA: Record<string, Vaha> = {
 };
 /** Co se dá odnést v kapse: nic pojmenovaného a nic drahého. */
 const berou = (s: { i: string; jm?: string }) => !s.jm && it(s.i).val > 2 && it(s.i).val < 45 && !it(s.i).slot;
-const protejsek = (c: Clovek) =>
+const protejsek = (c: Clovek, tady: Set<Clovek>) =>
   volni().find(
     q =>
       q !== c &&
+      !tady.has(q) &&
       q.f !== c.f &&
       q.vek > 19 &&
       Math.abs(q.vek - c.vek) < 13 &&
@@ -85,7 +102,7 @@ const protejsek = (c: Clovek) =>
       !q.nem &&
       !(c.rod || []).includes('rodina:' + q.id)
   );
-const CO: Record<string, (c: Clovek, N: string[], svit: string[]) => void> = {
+const CO: Record<string, (c: Clovek, N: string[], svit: string[], tady: Set<Clovek>) => void> = {
   svetlo(c, N, svit) {
     const L = svit.filter(m => m !== obecM(c.mesto)),
       blizko = L.filter(m => MESTO[m]?.kraj === (MESTO[obecM(c.mesto)]?.kraj || c.kraj));
@@ -120,8 +137,8 @@ const CO: Record<string, (c: Clovek, N: string[], svit: string[]) => void> = {
     c.vz = clamp(c.vz + 22, -100, 100);
     stalo(c, 'msta', N, true, { co: `${n}× ${it(s).cs}` });
   },
-  dvojice(c, N) {
-    const q = protejsek(c)!;
+  dvojice(c, N, _svit, tady) {
+    const q = protejsek(c, tady)!;
     (c.rod ||= []).push('par:' + q.id);
     (q.rod ||= []).push('par:' + c.id);
     if (c.prani === 'spolecnost') c.prani = undefined;
@@ -173,6 +190,8 @@ function uklidPryc(G: any, odjel: Set<Clovek>) {
 }
 /** Už nežije. Kdo ho měl rád, to ví. */
 function zemrel(c: Clovek, vinik = false) {
+  // kdo bydlel u hráče, ten tam teď chybí
+  if (bydliDoma(c)) S.cities[domov()].lidi = Math.max(0, (S.cities[domov()].lidi || 0) - 1);
   c.mrtvy = 1;
   c.nem = undefined;
   poSmrti(c.id);
@@ -235,14 +254,14 @@ function osudDne(G: Hra, N: string[]) {
     .filter(c => !tady.has(c))
     .filter(c => !c.nem && (!c.os || dayN() - c.os[1] > 4) && S.t - (c.pam.at(-1)?.[1] || 0) > 1200);
   if (!L.length || !R.ch(0.6)) return;
-  const k = { doma: domov(), svit: Object.keys(S.svit || {}).filter(m => sviti(m) && MESTO[m]) };
+  const k = { doma: domov(), tady, svit: Object.keys(S.svit || {}).filter(m => sviti(m) && MESTO[m]) };
   for (let i = 0; i < 4; i++) {
     const c = vaz(L, q => 8 + Math.abs(q.vz)),
       W = Object.fromEntries(Object.entries(VAHA).map(([o, f]) => [o, Math.max(0, f(c, k))]));
     // koho to neminulo, tomu se nestane totéž podruhé za sebou
     if (c.os) W[c.os[0]] = 0;
     if (!Object.values(W).some(v => v > 0)) continue;
-    return void CO[R.w(W)](c, N, k.svit);
+    return void CO[R.w(W)](c, N, k.svit, tady);
   }
 }
 const vaz = <X>(L: X[], f: (x: X) => number): X => {
@@ -253,6 +272,8 @@ const vaz = <X>(L: X[], f: (x: X) => number): X => {
 /** Kdo byl u toho, ten si to pamatuje: krádež, chleba i rvačku. Nejvýš tři. */
 export function svedci(G: { units: Unit[]; me: Unit; lvl: Pick<Level, 'los'>; schovani?: { u: Unit }[] }, co: string, r: number, krome?: Unit) {
   let n = 0;
+  // v kouři a ve tmě po pojistkách hráče nikdo nepoznal
+  if (skryty(G as any)) return n;
   for (const u of [...G.units, ...(G.schovani || []).map(q => q.u)]) {
     const c = u.npc?.c;
     if (!c || u === krome || u.st === 'mrtvy' || u.crew || u.npc!.beaten || u.cin === 'spi' || n > 2) continue;
@@ -275,6 +296,8 @@ export function tikLidi(G: any, dt: number) {
   if ((dalsi -= dt) > 0) return;
   dalsi = 0.5;
   if (G.mode !== 'volno' || G.lock || G.rd || G.scena || G.ui.cur || !G.me) return;
+  // koho nevidí, toho nepozdraví ani mu neuhne: ozvou se, až ho uvidí
+  if (skryty(G)) return;
   for (const u of G.units as Unit[]) {
     const n = u.npc,
       c = n?.c;
@@ -340,7 +363,9 @@ const LUPICI = ['lupic', 'maroder', 'gopnik', 'paserak'];
 export function znamyVBoji(G: Hra, foes: Unit[]): Unit | null {
   const L = Object.values(S.lide).filter(c => c.gang && !c.mrtvy && obecM(c.mesto) === obecM(S.city) && !(c.os?.[0] === 'odgangu'));
   if (!L.length || !R.ch(0.55)) return null;
-  const c = R.pick(L.filter(c => !foes.some(q => q.znamy === c.id)));
+  // kdo zrovna stojí na ulici nebo se před bojem schoval, ten mezi lupiči není
+  const venku = new Set([...G.units, ...G.schovani.map(q => q.u)].filter(q => !foes.includes(q)).map(q => q.npc?.c?.id));
+  const c = R.pick(L.filter(c => !venku.has(c.id) && !foes.some(q => q.znamy === c.id)));
   if (!c) return null;
   const // kdo už se jednou představil, ten je to pořád: podruhé se nevybírá a nezesílí
     u = foes.find(q => !q.znamy && q.foe && LUPICI.includes(q.foe.id) && !q.elite && !q.raid && !q.hlas && !!q.a.look.female === c.f);

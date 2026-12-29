@@ -5,6 +5,7 @@ export interface UcD {
   ic: string;
   t: string;
   /** dobrý účinek */ dob?: 1;
+  /** drží do konce boje, hodiny se u něj neukazují */ boj?: 1;
   m?: Partial<Record<Mod, number>>;
   /** zdraví za hodinu */ hp?: number;
   /** co ho zruší */ lek?: string[];
@@ -42,7 +43,7 @@ export const UCINKY: Record<string, UcD> = {
   hudba: { cs: 'Písnička v hlavě', ic: 'music', t: 'Lidem se s tebou líp mluví.', dob: 1, m: { talk: 8 } },
   hostina: { cs: 'Po hostině', ic: 'syty', t: 'Všem je na chvíli dobře.', dob: 1, m: { talk: 6, xp: 8, hp: 8 } },
   odvaha: { cs: 'Odvaha', ic: 'heart', t: 'Teď tě nic nezastaví.', dob: 1, m: { crit: 6, melee: 6, gun: 6 } },
-  improvizace: { cs: 'Pancíř z ničeho', ic: 'shield', t: 'Ochrana do konce boje.', dob: 1, m: { arm: 8 } },
+  improvizace: { cs: 'Pancíř z ničeho', ic: 'shield', t: 'Ochrana do konce boje.', dob: 1, boj: 1, m: { arm: 8 } },
   cisty: { cs: 'Umyto', ic: 'water', t: 'Lidé si k tobě stoupnou blíž.', dob: 1, m: { talk: 6, trade: 4 } },
   maska: { cs: 'Cizí průkaz', ic: 'badge', t: 'Berou tě za jednoho z nich.', dob: 1 },
   stopa: { cs: 'Někdo tě sleduje', ic: 'spy', t: 'Čekej návštěvu.' }

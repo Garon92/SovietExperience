@@ -65,7 +65,7 @@ import { vynosDomu, coDa } from './vynosy';
 import { splnenoMoc, srovnejSliby } from './hlas-moc';
 import { maDomov, domov, domovMesto, jineObdobi, jeDomov } from './svet';
 import { predzvest } from './obdobi';
-import { denLidi, denTela } from './osudy';
+import { bydliDoma, denLidi, denTela } from './osudy';
 import { krajVeci } from './dojem';
 import { cenaBytu, noveMisto, osady } from './osady';
 import { cenaDalsi, denDomova, zTruhliku } from './domov';
@@ -585,7 +585,7 @@ export class Hra extends Dvur {
    */
   private jinam(u: Ukol): boolean {
     const c = adresatN(this, u.key!)?.c;
-    if (c && !c.mrtvy && (uHrace(c.id) || c.prist)) {
+    if (c && !c.mrtvy && (uHrace(c.id) || bydliDoma(c))) {
       vUkolech.doruceno(this, u);
       return false;
     }

@@ -10,7 +10,7 @@ import { presunNater } from '../data/nater';
 import { PROPS } from '../world/props';
 import { VLAK_X, VLAK_Z } from '../world/souprava';
 import { hash } from '../core/rng';
-import type { Auto } from './obchod';
+import { prelozeno, type Auto } from './obchod';
 import type { P2 } from '../world/level';
 
 /** Klíč jediného „bytu“ ve vlaku. */
@@ -181,6 +181,15 @@ function posunVeci(a: Auto, kam: number[]) {
   }
   vratZaKoncem(a);
 }
+/** Bez vagonu není kam vlézt: co v něm hráč nechal, jde do nákladu, ať to nezůstane tam, kam nikdo nemůže. */
+function vysypVagony(a: Auto) {
+  const V = veStroji({ ...a, nak: [] });
+  if (a.ves) {
+    a.ves.boxes = {};
+    a.ves.pasti = undefined;
+  }
+  for (const s of V) add(a.nak, s);
+}
 /** Co leželo na můstku za posledním vagonem, nebo ve starších hrách zůstalo za koncem kratšího vlaku, to se vrátí na dosah. */
 function vratZaKoncem(a: Auto) {
   const c = a.ves!,
@@ -229,13 +238,21 @@ export const nejdeLok = (a: Auto): string =>
   !TAH[a.t] ? 'Tenhle stroj další neutáhne' : (a.lok?.length || 0) >= MAX_LOK - 1 ? `Víc než ${MAX_LOK} lokomotivy do soupravy nejdou` : '';
 /** Vlastní stroje, co stojí na stejném nádraží a dají se připojit. */
 export const volneLok = (a: Auto): Auto[] =>
-  ((S.auta || []) as Auto[]).filter(
-    x => x !== a && x.kde === a.kde && TAH_NAVIC[x.t] && !x.trasa && !x.vrak && !x.vag?.length && !x.lok?.length && !x.nak.length
-  );
-/** Připojí stroj, který hráč má: z jeho seznamu zmizí a jede s vlakem. */
-export function pripojLok(a: Auto, x: Auto) {
+  ((S.auta || []) as Auto[]).filter(x => x !== a && x.kde === a.kde && TAH_NAVIC[x.t] && !x.trasa && !x.vrak && !x.vag?.length && !x.lok?.length);
+/** Co stroj veze a co zbylo tam, kde se v něm bydlelo. */
+const veStroji = (x: Auto): St[] => [...x.nak, ...Object.values(x.ves?.boxes || {}).flat(), ...(x.ves?.pasti || []).map(p => mk(p.t, 1))];
+/** Proč se zrovna tenhle stroj připojit nedá, i když na další místo je; prázdné = dá. Co veze, to se přeloží do vlaku. */
+export const nejdePripojit = (a: Auto, x: Auto): string => {
+  const V = veStroji(x);
+  return V.length && prelozeno({ ...a, nak: [...a.nak, ...V] }) ? 'Co veze, to se do vlaku nevejde. Napřed ji vylož' : '';
+};
+/** Připojí stroj, který hráč má: z jeho seznamu zmizí a jede s vlakem. Co vezl, je v nákladu vlaku; vrátí, kolik kusů. */
+export function pripojLok(a: Auto, x: Auto): number {
+  const V = veStroji(x);
+  for (const s of V) add(a.nak, s);
   (a.lok ||= []).push({ t: x.t, st: x.st, up: x.up, jm: x.jm, bp: x.bp, ...(x.nad ? { nad: x.nad } : {}), ...(x.vl ? { vl: x.vl } : {}) });
   S.auta = (S.auta as Auto[]).filter(q => q !== x) as typeof S.auta;
+  return V.reduce((n, s) => n + s.n, 0);
 }
 /** Odpojí stroj: zase stojí v depu sám. Prázdné = povedlo se. */
 export function odpojLok(a: Auto, i: number, id: string): string {
@@ -310,6 +327,7 @@ export function odpoj(a: Auto, i: number): number[] {
   posunVeci(a, kam);
   a.ves.doors = {};
   zarid(a);
+  if (!a.vag!.length) vysypVagony(a);
   return kam;
 }
 export const jmenoVlaku = (a: Auto) => a.jm || AUT[a.t].cs;

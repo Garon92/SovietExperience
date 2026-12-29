@@ -81,7 +81,8 @@ const mesto = (id: string) => CITIES.find(c => c.id === id)?.cs || '';
 /** Poštovní razítko s městem, odkud zásilka jde. */
 const razitko = (s: Save) =>
   `<svg class="raz" viewBox="0 0 100 100" fill="none" stroke="#2b3350" stroke-width="2.4"><circle cx="50" cy="50" r="46"/><circle cx="50" cy="50" r="31" stroke-width="1.6"/><path id="rzo" d="M50 88a38 38 0 1 1 .1 0" stroke="none"/><text font-family="Russo One" font-size="11" fill="#2b3350" stroke="none" letter-spacing="1.4"><textPath href="#rzo" startOffset="50%" text-anchor="middle">${azbuka(mesto(s.city) || 'Почта').toUpperCase()}</textPath></text><text x="50" y="48" font-family="Russo One" font-size="12" fill="#2b3350" stroke="none" text-anchor="middle">ДЕНЬ</text><text x="50" y="65" font-family="Russo One" font-size="17" fill="#2b3350" stroke="none" text-anchor="middle">${dayN(s.t)}</text></svg>`;
-const celo = `<div class="cel"><span>АВИА</span>${ic('letadlo')}<span>ПОСЫЛКА</span></div>`;
+/** Až když se obálka kreslí: při načítání modulů ještě nemusí být obrázky po ruce. */
+const celo = () => `<div class="cel"><span>АВИА</span>${ic('letadlo')}<span>ПОСЫЛКА</span></div>`;
 const jmSoub = () => `SovietExperience-den-${dayN()}`;
 /** Ať telefon během přenosu nezhasne. */
 const nezhasni = (zije: () => boolean) => {
@@ -134,7 +135,7 @@ function poslat(ui: Ui, h: HTMLElement) {
       }
     })();
   if (hust < 0) hust = mobil ? 2 : 0;
-  h.innerHTML = `<div class="ps"><div class="pst">${celo}<canvas></canvas><div class="kdo">${S.name || 'Bez jména'}, den ${dayN()}</div>${razitko(S)}</div>
+  h.innerHTML = `<div class="ps"><div class="pst">${celo()}<canvas></canvas><div class="kdo">${S.name || 'Bez jména'}, den ${dayN()}</div>${razitko(S)}</div>
   <div><ol>${
     mobil
       ? `<li><b>1</b><span>Na druhém zařízení otevři hru a dej <b>Přinést hru odjinud</b>.</span></li><li><b>2</b><span>Ukaž tenhle kód jeho kameře, asi na délku dlaně.</span></li>`
@@ -356,7 +357,7 @@ function dorazila(h: HTMLElement, s: Save, hotovo: Prevzeti) {
     dal = stejna && !tataz && (tu!.t > s.t || (tu!.t === s.t && (tu!.last || 0) > (s.last || 0))),
     kdy = (q: Save) => `den ${dayN(q.t)}${dayN(q.t) === dayN(s.t) && dayN(tu!.t) === dayN(s.t) ? ', ' + hodCs(q.t) : ''}`;
   audio.sfx('razitko');
-  h.innerHTML = `<div class="ps"><div class="dor"><div class="pst">${celo}<div class="kdo">${s.name || 'Bez jména'}</div><div class="kde">den ${dayN(s.t)} · úroveň ${s.lvl}${mesto(s.city) ? '<br>' + mesto(s.city) : ''}</div>${razitko(s)}</div></div>
+  h.innerHTML = `<div class="ps"><div class="dor"><div class="pst">${celo()}<div class="kdo">${s.name || 'Bez jména'}</div><div class="kde">den ${dayN(s.t)} · úroveň ${s.lvl}${mesto(s.city) ? '<br>' + mesto(s.city) : ''}</div>${razitko(s)}</div></div>
   <div class="dor">${
     dal
       ? `<p class="zl">Tady jsi v téhle hře dál, je tu ${kdy(tu!)}. Zásilka tě vrátí zpátky. Co máš teď, najdeš v nastavení pod Vrátit se o den.</p>`

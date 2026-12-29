@@ -7,7 +7,7 @@ import { ukolCs } from './adresa';
 import { mn } from '../core/rod';
 import { QN } from '../data/items';
 import { dluznik } from './dluznik';
-import { svedci } from './osudy';
+import { bydliDoma, svedci } from './osudy';
 import { obecM } from '../data/mista';
 import type { Hra } from './base';
 import type { Unit } from './units';
@@ -452,7 +452,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         ic: 'home',
         p: clamp(a.p + 25, 10, STROP),
         z: [...a.z, ['svítí se tam', 25]],
-        off: c.prist ? 'už u tebe bydlí' : !volnoDoma() ? 'doma není volný byt' : n.hot.zvan ? 'dnes už ne' : undefined,
+        off: bydliDoma(c) ? 'už u tebe bydlí' : !volnoDoma() ? 'doma není volný byt' : n.hot.zvan ? 'dnes už ne' : undefined,
         t: 'Bude u tebe bydlet a doma pomůže, s čím bude třeba.',
         rada: volnoDoma() ? undefined : 'Byty přibudou, když doma v dalším vchodě opravíš proud a topení.'
       });
@@ -868,7 +868,8 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
   if (id === 'pozvat') {
     n.hot.zvan = 1;
     cvic('vel', 14, 'pozvat');
-    const kolik = hod(m?.p ?? 60, 'nabor').ok ? domuLide(1 + (hash(c.id) % 3)) : 0;
+    // čí rodina už u hráče bydlí, ten se jen vrací: podruhé se nepočítá
+    const kolik = !hod(m?.p ?? 60, 'nabor').ok ? 0 : c.prist ? 1 : domuLide(1 + (hash(c.id) % 3));
     if (!kolik) return { t: rekni('ne', f), rys: zjisti() };
     uloz(c);
     c.mesto = domov();

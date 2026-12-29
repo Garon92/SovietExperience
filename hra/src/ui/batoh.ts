@@ -617,7 +617,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     } else if (a === 'roz') {
       const z = rozeber(G, s);
       if (z) ui.toast(z.map(([i, k]) => `+${k} ${ITEMS[i].cs}`).join(', '), 'recycle', 1);
-    } else if (a === 'upr' || a === 'opr') return void ui.dilna('vybava', s);
+      doDna();
+    } else if (a === 'upr' || a === 'opr') return void ui.dilna('vybava', s, undefined, undefined, doDna);
     if (ui.cur !== 'bag') return;
     if (sel && !jeste(sel)) sel = null;
     audio.sfx(a === 'on' || a === 'off' ? 'clank' : 'click', { vol: 0.6 });

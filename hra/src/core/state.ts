@@ -86,6 +86,7 @@ export interface Clovek {
   /** kus další úrovně, který si odnesl od hráče */ xp?: number;
   dov: Partial<Record<Dov, number>>;
   /** odešel zraněný: do kdy se léčí, ať je kdekoliv */ zran?: number;
+  /** odešel po svých, ale potlučený: kolik mu zbývalo z plného zdraví a kdy to bylo */ rana?: [number, number];
   /** recept už prozradil */ rec?: 1;
   /** co se přihodilo, když u toho hráč nebyl: [co, den, už to od něj slyšel, s kým] */ os?: [string, number, 0 | 1, string];
   /** den, kdy ulehl s horečkou */ nem?: number;
@@ -1736,7 +1737,9 @@ export const hacek = (k: string) => !!S?.moc?.hacky.includes(k);
 export const druz = (k: string) => S?.moc?.rak?.dru[k] || 0;
 /** Sever: mráz bere o třetinu míň. Háček: hlad a žízeň o třetinu rychlejší. Asie: žízeň o polovinu pomalejší. */
 export const mrazV = () => (dar('k:sever') ? 0.67 : 1);
-export const hladV = () => (hacek('hlad') ? 1.33 : 1) * (maJm('skafandr') ? 0.5 : 1);
+/** Rampův skafandr šetří jídlo i vodu tomu, kdo ho má na sobě: ve městě i na cestě. */
+export const skafV = () => (maJm('skafandr') ? 0.5 : 1);
+export const hladV = () => (hacek('hlad') ? 1.33 : 1) * skafV();
 export const zizenV = () => hladV() * (dar('k:asie') ? 0.5 : 1);
 /** Stupeň přízně frakce, 0 až 4. */
 /** Přízeň frakce v celých bodech: totéž číslo se ukazuje i porovnává se stupni. */

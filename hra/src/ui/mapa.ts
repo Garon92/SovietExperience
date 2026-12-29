@@ -730,10 +730,10 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       P = V.map(a => {
         const p = D.planCesty(G, id, a, zde, opravit);
         if (!uvnitr(p) && !naVlaku()) return p;
-        if (p.ne || (p.pal && p.pal[2] < p.pal[1]) || (naVlaku() && !O.skladMesta())) return { ...p, navic: D.porciNavic(a!) };
+        if (p.ne || (p.pal && p.pal[2] < p.pal[1]) || (naVlaku() && !O.skladMesta())) return { ...p, navic: D.porciNavic(a!, p) };
         // jede se uvnitř: co leží jen na nádraží nebo doma, se musí napřed naložit, a cestou se jí jen to, co se vešlo
         const nal = D.nalozit(a!, p),
-          q = { ...p, mam: D.porciVeVlaku(a!, nal.L), navic: D.porciNavic(a!) };
+          q = { ...p, mam: D.porciVeVlaku(a!, nal.L, p), navic: D.porciNavic(a!, p, nal.L) };
         N.set(q, nal);
         return q;
       }),
@@ -789,11 +789,17 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           ? `<button class="tb ${S.uvnitr === 0 ? '' : 'on'}" data-uvn ${T('Jet uvnitř', 'Cestu strávíš ve svých vagonech. Vypnuté: pojede se rychle po mapě.')}>${ic('train')}Jet uvnitř</button>`
           : ''
       }</div>
-      ${c.ne ? `<div class="neb">${ic('x')}<span>${c.ne}</span>${c.zed && c.zed !== id && c.zed !== zde ? `<button class="tb" data-zed>${ic('train')}Dojet tam</button>` : ''}</div>` : smrt ? `<div class="neb" ${T('Tahle cesta tě zabije', dop.rany ? 'Nejdřív se ošetři.' : 'Pomůže teplejší oblečení, víc jídla v batohu, nebo auto.')}>${ic('skull')}Tohle bys nepřežil${S.zena ? 'a' : ''}</div>` : ''}
+      ${c.ne ? `<div class="neb">${ic('x')}<span>${c.ne}</span>${c.zed && c.zed !== id && c.zed !== zde ? `<button class="tb" data-zed>${ic('train')}Dojet tam</button>` : ''}</div>` : smrt ? `<div class="neb" ${T('Tahle cesta tě zabije', dop.rany ? 'Nejdřív se ošetři.' : c.necha.length ? 'Teplé věci se už do batohu nevejdou. Něco z něj vylož.' : 'Pomůže teplejší oblečení, víc jídla v batohu, nebo auto.')}>${ic('skull')}Tohle bys nepřežil${S.zena ? 'a' : ''}</div>` : ''}
       ${oKolejich(c, id)}${
         prib.length
           ? `<div class="kol"><b ${T('Vezmeš s sebou', `Leží to doma nebo ${veVete(c.auto?.t, 'v')}. Při odjezdu se to samo přibalí.`)}>${ic('bag')}Vezmeš s sebou</b>${prib
               .map(i => `<span ${T(it(i).cs, it(i).hint || '')}>${im(i)}</span>`)
+              .join('')}</div>`
+          : ''
+      }${
+        !c.ne && c.necha.length
+          ? `<div class="kol"><b ${T('Do batohu se nevejde', 'Cestou by se to hodilo, ale víc neuneseš. Zůstane to, kde to je, dokud něco nevyložíš.')}>${ic('bag')}Nevejde se</b>${c.necha
+              .map(i => `<span style="opacity:.45" ${T(it(i).cs, it(i).hint || '')}>${im(i)}</span>`)
               .join('')}</div>`
           : ''
       }
