@@ -920,8 +920,8 @@ export async function pouzijVenku(G: Hra, i: number) {
   G.me.face(Math.floor(p.x), Math.floor(p.z));
   G.me.play('search');
   if (ZVUKY[p.k]) audio.sfx(...ZVUKY[p.k]);
-  const trva = trvaV(d),
-    ok = await G.ui.busy(Math.min(2200, 500 + trva * 60), d.dela || d.cs);
+  const trva = trvaV(d);
+  const ok = await G.ui.busy(Math.min(2200, 500 + trva * 60), d.dela || d.cs);
   G.lock = false;
   G.me.play('idle');
   // přerušená práce nic nestojí a věc zůstane, jak byla
