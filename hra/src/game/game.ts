@@ -24,7 +24,7 @@ import { hk, fk } from './klice';
 import { oznacPosledni, pohVKrabici } from './pohlednice';
 import { zij, vzbud, vstan, partakVeVlaku, usadVenku, usadUCaje, usadDoma } from './cinnost';
 import { civilTick, rozpustSchovane, type Schovany } from './civil';
-import { hori, hreje, jeStanice, jeTreba, paliva, proud, tady, topeni } from './stanice';
+import { bezZasuvek, hori, hreje, jeStanice, jeTreba, paliva, prazdnaStanice, proud, srovnejVybavu, tady, topeni } from './stanice';
 import { snihNaOknech, zimaNavic } from './vanice';
 import { hlasDvora, hlasSignal, kabatyV, objevy, zacatekKraje, zapisKr } from './krajove';
 import { adresatN, mujPytel, odstehovany } from './adresa';
@@ -1276,6 +1276,7 @@ export class Game {
     if (this.floor) this.units.forEach(u => u.dispose());
     // hra se zavřela s nábytkem v ruce: stojí zase tam, kde stál
     if (c.vruce) vratNaMisto(c, c.vruce);
+    srovnejVybavu(c);
     const own = new Set<number>(),
       fixed: any = {};
     for (const n of [1, 2]) {
@@ -1313,6 +1314,11 @@ export class Game {
       F.setDoor(d, s === 1);
     }
     this.bags();
+    if ([1, 2].some(n => c.puts[fk(b, sec, f, n)])) {
+      const L = bezZasuvek(c, F.lvl.id, F.lvl.boxes);
+      for (const s of L) add(S.store, s);
+      if (L.length) this.ui.toast('Co zbylo v zásuvkách po výbavě, je ve skladu', 'crate', 1);
+    }
     this.people(F, b, sec, f);
     usadDoma(this, F);
     this.svitiSi(F);
@@ -2727,8 +2733,8 @@ export class Game {
     this.aside(p);
     this.goalAct = f;
     this.goalKam = p[p.length - 1] || null;
-    this.me.run = run && tihne(true) > tihne() * 1.1;
-    this.me.spd = this.speed(run);
+    this.zbytek = null;
+    this.rozbehni(run);
     this.me.goto(p);
     if (!p.length) {
       this.goalAct = null;
@@ -2775,6 +2781,13 @@ export class Game {
   mine(d: Door) {
     const F = this.floor;
     return !!F && d.kind === 'byt' && this.c.own.includes(fk(F.b.id, F.sec, F.f, d.flat));
+  }
+  /** Chce hráč běžet? S velkým nákladem mu běh nepřidá, tak jde krokem, ať klikl, nebo drží klávesu. */
+  private chceBeh = false;
+  rozbehni(chce: boolean) {
+    this.chceBeh = chce;
+    this.me.run = chce && tihne(true) > tihne() * 1.1;
+    this.me.spd = this.speed(this.me.run);
   }
   speed(run: boolean) {
     return (this.floor ? 3.1 : 3.6) * (this.plizi && !run ? 0.55 : 1) * tihne(run && S.nrg > 3) * (S.boots || !this.floor ? 1 : 0.85);
@@ -2876,7 +2889,11 @@ export class Game {
     // zařízení vagonů je koupené z depa, ne cizí byt: slouží jako sklad
     if (naVlaku() && this.isStore(b)) return true;
     // vlastní ponk nebo ošetřovna nic neschovává, i když do ní hráč ještě nesáhl
-    return L ? !L.length : this.isStore(b) && !!jeStanice(this.c, this.klicBytu(b), b);
+    return L ? !L.length : this.isStore(b) && prazdnaStanice(this.c, this.klicBytu(b), b);
+  }
+  /** Skříň, ve které může něco být a hráč se do ní ještě nepodíval. Sem posílají úkoly i rady, kde co hledat. */
+  neprohledana(b: Box) {
+    return !this.opened(b) && !this.empty(b);
   }
   /** Ve kterém bytě ta věc stojí. */
   klicBytu(b: Box) {
@@ -3618,25 +3635,30 @@ export class Game {
     this.pass(1);
     void F;
   }
-  /** cesta přerušená otevřeným oknem a kde to bylo */ private zbytek: P2[] | null = null;
-  private zbytekL: Level | null = null;
+  /** Cesta přerušená otevřeným oknem: co z ní zbývá, kde to bylo, který krok se ještě dodělává a co mělo být na konci. */
+  private zbytek: { p: P2[]; L: Level; krok: P2[]; f: (() => void) | null } | null = null;
   /** Dokud je otevřené okno, postava dokročí a stojí. Cíl cesty tak nikdy nepřebije to, na co se hráč dívá. Pak dojde, kam měla namířeno, a teprve tam něco otevře. */
   private pocka(cte: boolean) {
     const me = this.me;
     if (cte) {
-      if (me.path.length > 1) ((this.zbytek = me.path.splice(1)), (this.zbytekL = this.lvl));
+      if (me.path.length > 1) this.zbytek = { p: me.path.splice(1), L: this.lvl, krok: me.path, f: this.goalAct };
       return;
     }
     const z = this.zbytek;
     if (!z) return;
     this.zbytek = null;
+    if (this.mode !== 'volno') return;
     const [x, y] = me.path[0] || [me.x, me.z];
-    if (this.mode === 'volno' && !this.lock && this.zbytekL === this.lvl && Math.max(Math.abs(z[0][0] - x), Math.abs(z[0][1] - y)) === 1)
-      me.path.push(...z);
-    else if (this.mode === 'volno') this.goalAct = null;
+    // naváže se jen na tutéž cestu: kdo mezitím dostal nový cíl nebo stojí jinde, ten starou nedochází
+    if (!this.lock && z.krok === me.path && z.L === this.lvl && Math.max(Math.abs(z.p[0][0] - x), Math.abs(z.p[0][1] - y)) === 1) {
+      me.path.push(...z.p);
+      // v okně mohl odložit krosnu nebo přibrat náklad
+      this.rozbehni(this.chceBeh);
+    } else if (this.goalAct === z.f) this.goalAct = null;
   }
   // ——— snímek ———
   private cilT = 0;
+  private stojiT = 0;
   update(dt: number) {
     const me = this.me;
     if (!me) return;
@@ -3645,6 +3667,9 @@ export class Game {
     const cte = this.mode === 'okno' && !!this.ui.cur && this.ui.cur !== 'pohled';
     this.pocka(cte);
     me.tick(dt, this.mode === 'boj' ? this.fstep : this.step);
+    // kdo doběhl, ten stojí; mezi dvěma kroky s drženou klávesou se to ještě nepočítá
+    if (me.path.length) this.stojiT = 0;
+    else if (me.run && (this.stojiT += dt) > 0.12) me.run = false;
     // co je splněné, to se odškrtne hned, i když hráč zrovna nikde nic nestaví
     if (this.mode === 'volno' && !this.lock && (this.cilT += dt) > 3) {
       this.cilT = 0;

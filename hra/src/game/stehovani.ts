@@ -26,7 +26,9 @@ import { poKolejich, naTrati } from './koleje';
 import { umiStavet } from './yard';
 import { cenaStroje } from './vliv';
 import { kusDvora, sablonaJde, postavSablonu } from './tovarna';
-import { NADRZ, kdeStoji } from './stanice';
+import { NADRZ, kdeStoji, klicZasuvek, vemKus } from './stanice';
+import { PROPS } from '../world/props';
+import type { Put } from '../world/interior';
 import { domov, maDomov, postav } from './svet';
 import { staneSeDomovem } from './osady';
 import { prepocti, mista, V_MARINGOTCE } from './obyvatele';
@@ -85,6 +87,31 @@ export const jdeVzit = (c: City) => ({
   B: (c.yard?.b || []).filter(b => !b.u || umiStavet('podchod')),
   P: umiStavet('potrubi') ? c.yard?.tr || [] : []
 });
+/**
+ * Nábytek, který jede s výbavou: od každé stanice její kus. Palandy podle stupně, i s těmi v komoře;
+ * co v bytě stálo navíc, není výbava a zůstane, kde je.
+ */
+function kusyVybavy(c: City): { byt: string; p: Put; id: string }[] {
+  const V: { byt: string; p: Put; id: string }[] = [];
+  for (const [id, l] of Object.entries(c.stations)) {
+    const byt = l && kdeStoji(c, id),
+      k = STATIONS.find(s => s.id === id)?.prop,
+      hl = byt && c.puts[byt]?.findLast(q => q.k === k);
+    if (!byt) continue;
+    if (hl) V.push({ byt, p: hl, id });
+    if (id !== 'palanda') continue;
+    const vKomore = (c.komora || []).filter(q => q.k === 'palanda').length,
+      // napřed ty, které přibyly se stupni, a z bytu, kde stojí ta hlavní
+      moje = (p: Put) => +(p.seed >= 100 && p.seed < 110),
+      dalsi = c.own
+        .flatMap(b => (c.puts[b] || []).filter(p => p.k === 'palanda' && p !== hl).map(p => ({ byt: b, p, id: '' })))
+        .sort((a, b) => moje(b.p) - moje(a.p) || +(b.byt === byt) - +(a.byt === byt));
+    V.push(...dalsi.slice(0, Math.max(0, l - 1 - vKomore)));
+  }
+  return V;
+}
+/** Co je v zásuvkách výbavy: jede to se skladem. */
+const vZasuvkach = (c: City): St[] => kusyVybavy(c).flatMap(v => c.boxes[klicZasuvek(v.byt, v.p)] || []);
 const plocha = (k: string) => {
   const d = STROJE[k as StrojKind];
   return d ? d.w * d.d : 1;
@@ -154,8 +181,7 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
     };
   if (!c) return { ...P, ne: 'Nejdřív musíš někde bydlet' };
   if (kam === od) return { ...P, ne: 'Tady už bydlíš' };
-  const L = skladM(c),
-    D = jdeVzit(c),
+  const D = jdeVzit(c),
     jmen = S.parta.length + c.crew.length,
     vyb = Object.values(c.stations).reduce((a, n) => a + n * 2, 0),
     str = Math.ceil(D.M.reduce((a, m) => a + plocha(m.k) * 0.9, 0) + D.B.length * 0.12 + D.P.length * 0.08),
@@ -196,12 +222,15 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
     kus('sklad', 'Sklad', 'crate', 0, 0, 'Napřed jídlo a topení, pak to nejcennější. Co se nevejde, zůstane v osadě a jde poslat trasou.')
   ];
   // ——— čím se jede ———
-  const chce = P.K.filter(k => k.id === 'jmena' || !bez.includes(k.id)).reduce((a, k) => a + k.chce, 0),
+  let zas = bez.includes('vybava') ? [] : vZasuvkach(c);
+  /** Co by se vezlo ze skladu, až se z něj vezme palivo; s věcmi, které jsou v zásuvkách výbavy. */
+  const naklad = (pal: [string, number, number?]) => [...poPalivu(skladM(c), pal, c), ...zas],
+    chce = P.K.filter(k => k.id === 'jmena' || !bez.includes(k.id)).reduce((a, k) => a + k.chce, 0),
     N = Au.filter(jedeSam),
     /** Kolik vozů stačí. Palivo na cestu se spálí ze skladu, tak pro něj nikdo další vagon nepřipojí. */
     staci = (nej: number, uveze: (n: number) => number, pal: (n: number) => [string, number]) => {
       let n = nej;
-      while (n < 400 && chce + (bez.includes('sklad') ? 0 : naplneno(poPalivu(L, pal(n), c))) > uveze(n) + 1e-6) n++;
+      while (n < 400 && chce + (bez.includes('sklad') ? 0 : naplneno(naklad(pal(n)))) > uveze(n) + 1e-6) n++;
       return n;
     };
   if (vlak) {
@@ -235,7 +264,9 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
     P.pal = [...pal(P.vozu), 0];
   }
   P.pal[2] = maPaliva(P.pal[0], c);
-  const L2 = poPalivu(L, P.pal, c),
+  // výbava, která se nevejde, zůstane i s tím, co je v ní
+  if (P.K[0].chce + P.K[1].chce > P.kap + 1e-6) zas = [];
+  const L2 = naklad(P.pal),
     sklad = P.K.find(k => k.id === 'sklad')!;
   sklad.chce = naplneno(L2);
   sklad.je = L2.reduce((a, s) => a + s.n, 0);
@@ -369,11 +400,21 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
     jede = (id: Kus['id']) => !!k(id)?.ks,
     byt = bytV(G, P.kam)!;
   zaplatPalivo(P.pal);
-  const sklad = S.store;
+  const sklad = S.store,
+    vyb = jede('vybava') ? kusyVybavy(o) : [];
+  for (const { byt: b, p } of vyb) {
+    const q = vemKus(o, b, o.puts[b].indexOf(p));
+    // do čeho se nikdo nepodíval, to se vysype až teď
+    const d = PROPS[p.k] as { box?: string; cs: string };
+    if (q.plny && d.box) q.obsah = G.roll({ id: '', kind: p.k, cs: d.cs, x: 0, z: 0, w: 1, d: 1, tbl: d.box, seed: p.seed });
+    for (const s of q.obsah || []) add(sklad, s);
+  }
   S.store = [];
   const dvur = jede('stroje') ? seberDvur(G, o) : null,
     mat = S.store,
-    [bere, zbyde] = jede('sklad') ? nalozit(sklad, k('sklad')!.jede) : [[], sklad];
+    // co se našlo v zásuvkách až při nakládání, tomu patří místo, které ještě zbývá
+    volno = P.kap - P.K.reduce((a, q) => a + (q.id === 'sklad' ? 0 : q.jede), 0),
+    [bere, zbyde] = jede('sklad') || !k('sklad')!.chce ? nalozit(sklad, Math.max(k('sklad')!.jede, volno)) : [[], sklad];
   S.store = zbyde;
   const H = (S.steh = {
     kam: P.kam,
@@ -387,24 +428,14 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
     lim: o.lim,
     min: o.min,
     komora: undefined as typeof o.komora,
+    pal: undefined as number | undefined,
     benz: undefined as number | undefined
   });
   hosteJedou(o.id, P.kam, H.lidi, o.lidi || 0);
   o.lidi = Math.max(0, (o.lidi || 0) - H.lidi);
   if (jede('vybava')) {
-    for (const [id, l] of Object.entries(o.stations)) {
-      if (!l) continue;
-      const kde = kdeStoji(o, id),
-        N = (kde && o.puts[kde]) || [],
-        i = N.findLastIndex(q => q.k === STATIONS.find(s => s.id === id)?.prop);
-      if (i >= 0) N.splice(i, 1);
-      // s palandami jedou všechny kusy, na novém místě se zase postaví samy
-      if (id === 'palanda') {
-        for (const q of o.own) if (o.puts[q]) o.puts[q] = o.puts[q].filter(p => p.k !== 'palanda');
-        o.komora = o.komora?.filter(q => q.k !== 'palanda');
-      }
-      H.stan[id] = l;
-    }
+    for (const [id, l] of Object.entries(o.stations)) if (l) H.stan[id] = l;
+    H.pal = vyb.filter(v => !v.id).length;
     // co je v nádrži, jede s agregátem
     if (H.stan.generator) {
       H.benz = o.benz;
@@ -488,10 +519,12 @@ export function vyloz(G: Hra): { lidi: number; stroju: number; rozebrano: number
   n.klidDo = Math.max(n.klidDo || 0, dayN() + 4);
   G.yard.setZone();
   G.enterFloor(n.base.b, n.base.sec, n.base.floor, 'domu');
+  // kolik paland se tu musí objevit navíc: co přijelo vedle té hlavní, a když ji zastane kus, který tu už stál, tak i ona sama
+  const pal = H.pal != null && H.stan.palanda && !n.stations.palanda ? H.pal + (G.zaklad('palanda') ? 1 : 0) : 0;
   for (const [id, l] of Object.entries(H.stan)) vybavBy(G, id, l);
   prelejNadrz(n, H.benz);
   if (H.komora?.length) n.komora = [...H.komora, ...(n.komora || [])];
-  dorovnejPalandy(G);
+  dorovnejPalandy(G, n.stations.palanda ? pal : 0);
   G.rebuild();
   prepocti(G);
   n.vag = Math.max(0, Math.ceil((n.lidi - mista({ ...n, vag: 0 })) / V_MARINGOTCE)) || undefined;

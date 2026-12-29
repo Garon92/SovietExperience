@@ -42,7 +42,7 @@ export function chuzeMin(G: Game, k: string): number {
     ven = (b: number, s: number) => G.city.entries.find(e => e.b === b && e.sec === s)?.out,
     od: [number, number] | undefined = G.floor ? ven(G.floor.b.id, G.floor.sec) : [G.me.x, G.me.z],
     kam = ven(b, s);
-  return od && kam ? Math.round((G.city.lvl.path(od, kam, { near: false })?.length || 0) * (MIN_KROK / poklus())) : 0;
+  return od && kam ? Math.round((G.city.lvl.mine(() => G.city.lvl.path(od, kam, { near: false }))?.length || 0) * (MIN_KROK / poklus())) : 0;
 }
 /** Jméno, které už na dopise do tohohle bytu stojí. */
 const naObalce = (G: Game, k: string) =>

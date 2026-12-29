@@ -11,7 +11,8 @@ import { usadDoma, vstan, vzbud } from './cinnost';
 import { Lozisko } from '../data/vyroba';
 import { novyListek, zkusenost } from './nastenka';
 import { denPrespolnich, kolikPadlo, parta, vyhralTu } from './prespolni';
-import { dolej, jdeTopit, jeTreba, kdeStoji, NADRZ, proud, tady, zatop } from './stanice';
+import { dolej, jdeTopit, jeTreba, kdeStoji, klicZasuvek, NADRZ, paliva, proud, tady, vemKus, zatop } from './stanice';
+import { PROPS } from '../world/props';
 import { svolaniObchodnici } from './ulice';
 import { dluznik } from './dluznik';
 import { UI } from './game';
@@ -903,9 +904,9 @@ export class Hra extends Dvur {
           cs: 'Zatop v kamnech',
           ic: 'fire',
           n: 1,
-          have: () => nej(x => (x.stations.kamna ? 1 : 0)),
+          have: () => nej(x => (x.stations.kamna && (x.topi || 0) > S.t ? 1 : 0)),
           xp: 40,
-          h: 'stojí v obýváku a chtějí spravit'
+          h: S.cities[domov()]?.stations.kamna ? 'stojí doma, chtějí jen přiložit' : 'stojí v obýváku a chtějí spravit'
         },
         { id: 'okno', cs: 'Oprav v domě proud', ic: 'bolt', n: 1, have: () => opraveno('el'), xp: 60, h: 'pojistky jsou dole u dveří vchodu' },
         {
@@ -1226,11 +1227,19 @@ export class Hra extends Dvur {
     }
     return null;
   }
+  /** Stačí doma kus, který tam už stojí, jen spravit? Zvenku se kouká do bytu, kam hráč dojde. */
+  maZaklad(id: string): boolean {
+    if (this.isHome()) return !!this.zaklad(id);
+    const c = S.cities[domov()] || this.c,
+      prop = STATIONS.find(s => s.id === id)!.prop,
+      patro = [c.base.b, c.base.sec, c.base.floor, ''].join('/');
+    return maDomov(c) && !c.stations[id] && c.own.some(k => k.startsWith(patro) && c.puts[k]?.some(p => p.k === prop));
+  }
   /** Co stojí další stupeň stanice. Co už v bytě stojí, stačí spravit za polovic. */
-  cenaStanice(id: string): [string, number][] | undefined {
-    const l = this.c.stations[id] || 0,
-      c = STATIONS.find(s => s.id === id)!.cost[l] as [string, number][] | undefined;
-    return c && !l && this.zaklad(id) ? c.map(([i, n]) => [i, Math.ceil(n / 2)] as [string, number]) : c;
+  cenaStanice(id: string, c = this.c): [string, number][] | undefined {
+    const l = c.stations[id] || 0,
+      q = STATIONS.find(s => s.id === id)!.cost[l] as [string, number][] | undefined;
+    return q && !l && this.maZaklad(id) ? q.map(([i, n]) => [i, Math.ceil(n / 2)] as [string, number]) : q;
   }
   async build(id: string) {
     const st = STATIONS.find(s => s.id === id)!,
@@ -1293,9 +1302,14 @@ export class Hra extends Dvur {
     if (z)
       return () => {
         const L = (this.c.puts[z.k] ||= F.puts.filter(q => F.rooms[q.room].flat === F.rooms[z.p.room].flat).map(q => ({ ...q }))),
-          i = L.findIndex(q => q.k === z.p.k && Math.abs(q.x - z.p.x) < 0.1 && Math.abs(q.z - z.p.z) < 0.1);
-        // stanice je v seznamu nábytku vždycky ta poslední svého druhu
-        if (i >= 0) L.push(...L.splice(i, 1));
+          i = L.findIndex(q => q.k === z.p.k && Math.abs(q.x - z.p.x) < 0.1 && Math.abs(q.z - z.p.z) < 0.1),
+          p = i >= 0 && L.splice(i, 1)[0];
+        // stanice je v seznamu nábytku vždycky ta poslední svého druhu; opravená už není rozbitá a co bylo v zásuvkách, tam zůstalo
+        if (p) {
+          delete p.broken;
+          if ((PROPS[p.k] as { box?: string }).box && !this.c.boxes[klicZasuvek(z.k, p)]) p.plny = 1;
+          L.push(p);
+        }
         (this.c.stan ||= {})[id] = z.k;
       };
     const rs = F.rooms
@@ -1308,6 +1322,8 @@ export class Hra extends Dvur {
           const k = fk(F.b.id, F.sec, F.f, r.flat);
           (this.c.puts[k] ||= F.puts.filter(q => F.rooms[q.room].flat === r.flat && q !== p).map(q => ({ ...q }))).push({ ...p });
           (this.c.stan ||= {})[id] = k;
+          // nová stanice má zásuvky prázdné, i kdyby na jejím místě dřív stála cizí skříň
+          if ((PROPS[p.k] as { box?: string }).box) this.c.boxes[klicZasuvek(k, p)] = [];
         };
     }
     return null;
@@ -1334,10 +1350,17 @@ export class Hra extends Dvur {
       if (this.floor === F) this.rebuild();
       return false;
     }
-    const L = c.puts[od] || [],
-      i = L.findLastIndex(q => q.k === st.prop);
-    if (i >= 0) L.splice(i, 1);
+    const i = (c.puts[od] || []).findLastIndex(q => q.k === st.prop),
+      stara = i >= 0 ? vemKus(c, od, i) : null;
     misto();
+    // co v ní bylo, stěhuje se s ní
+    const k = kdeStoji(c, id)!,
+      p = c.puts[k].findLast(q => q.k === st.prop)!;
+    if (stara && (PROPS[p.k] as { box?: string }).box) {
+      const sem = klicZasuvek(k, p);
+      if (stara.obsah?.length) for (const s of stara.obsah) add((c.boxes[sem] ||= []), s);
+      else if (stara.plny && !c.boxes[sem]?.length) (delete c.boxes[sem], (p.plny = 1));
+    }
     this.pass(60);
     S.nrg = clamp(S.nrg - 8, 0, 100);
     this.rebuild();
@@ -1376,7 +1399,12 @@ export class Hra extends Dvur {
     const doma = ({ kamna: 'kamna', dilna: 'ponk', radio: 'vysilacka' } as Record<string, string>)[id];
     if (id === 'okno') return cenaDalsi(this, 'el');
     if (id === 'topeni') return cenaDalsi(this, 'top');
-    if (doma) return STATIONS.find(s => s.id === doma)?.cost[0] || [];
+    if (doma) {
+      const c = S.cities[domov()] || this.c;
+      // kamna už stojí: teď chtějí jen přiložit
+      if (c.stations[doma]) return id === 'kamna' && !paliva().some(q => q[1] > 0) ? [['drevo', 1]] : [];
+      return this.cenaStanice(doma, c) || [];
+    }
     if (id === 'vrak') {
       const m = this.yard?.y.m.find(m => m.kv && m.hp <= 0);
       return m ? this.yard!.fixCost(m) : [];

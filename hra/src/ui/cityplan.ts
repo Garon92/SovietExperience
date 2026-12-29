@@ -570,7 +570,8 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
       B = C.blds[en.b],
       h = G.c.houses[hk(en.b, en.sec)],
       own = G.c.own.filter(o => o.startsWith(en.b + '/' + en.sec + '/')).length,
-      p = C.lvl.path([Math.floor(me[0]), Math.floor(me[1])], en.out, { near: false }),
+      // vlastními zábranami hráč projde
+      p = C.lvl.mine(() => C.lvl.path([Math.floor(me[0]), Math.floor(me[1])], en.out, { near: false })),
       t = (p?.length || 0) * MIN_KROK * 2,
       [m, why] = venkuVydrzi(),
       fl = B.top?.[en.sec] ?? B.floors,

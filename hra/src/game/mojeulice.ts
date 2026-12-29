@@ -135,7 +135,7 @@ export function smiU(G: G, k: PropKind, x: number, z: number, ry: number): strin
   if (lezi) return dl ? 'Dlažba tu už je' : 'Tady už něco stojí';
   return '';
 }
-/** Zahradil by si cestu od dveří do města? Hledá cestu, proto až při kliknutí. */
+/** Zahradil by si cestu od dveří do města, nebo sám sebe? Hledá cestu, proto až při kliknutí. */
 export function zahradi(G: G, k: PropKind, x: number, z: number, ry: number): string {
   if (!PROPS[k].solid) return '';
   const E = G.city,
@@ -148,6 +148,9 @@ export function zahradi(G: G, k: PropKind, x: number, z: number, ry: number): st
     // jak daleko od cíle se dá dojít
     kon = () => C.map(s => (([x, z]) => Math.hypot(x - s[0], z - s[1]))((L.path(o as P2, s, { near: true, max: 40000 }) || []).at(-1) || o)),
     a = kon(),
+    // sám hráč projde i zábranami a škvírou u stroje; kdo už teď domů netrefí, tomu věc nic nezavře
+    domu = () => !!G.floor || !G.me || !!L.mine(() => L.path([G.me.x, G.me.z], o as P2, { max: 40000 })),
+    doma = domu(),
     D = L.dosah(o[0], o[1]),
     // vchody, ke kterým se teď dojde: k žádnému se cesta nesmí zavřít
     V = E.entries.filter(e => L.in(e.out[0], e.out[1]) && D[L.i(e.out[0], e.out[1])]);
@@ -155,12 +158,18 @@ export function zahradi(G: G, k: PropKind, x: number, z: number, ry: number): st
     for (let i = X; i < X + w; i++)
       if (!L.solid[L.i(i, j)]) {
         L.solid[L.i(i, j)] = 1;
+        if (L.stroje) L.stroje[L.i(i, j)] = 2;
         zmena.push(L.i(i, j));
       }
-  const b = kon(),
+  const zavren = doma && !domu(),
+    b = kon(),
     D1 = L.dosah(o[0], o[1]),
     e = V.find(e => !D1[L.i(e.out[0], e.out[1])]);
-  for (const i of zmena) L.solid[i] = 0;
+  for (const i of zmena) {
+    L.solid[i] = 0;
+    if (L.stroje) L.stroje[i] = 0;
+  }
+  if (zavren) return 'Zavřelo by tě to tady';
   return b.some((q, i) => q > a[i] + 3) ? 'Tudy vede jediná cesta od domu' : e ? `Zavřelo by to vchod: ${jmenoDomu(E.blds[e.b], e.sec)}` : '';
 }
 /** Kam se z domu musí dát dojít: k silnici, na trh a k místu, kudy se přichází. */

@@ -39,6 +39,7 @@ export function dalekKrok(G: Game, run = G.me.run, pliz = G.me.pliz): number {
 export function prepniPlizeni(G: Game, na = !G.plizi) {
   if (G.mode !== 'volno' || G.scena || !G.me || na === G.plizi) return;
   G.plizi = na;
+  if (!G.me.path.length) G.me.run = false;
   G.me.pliz = na && !G.me.run;
   if (G.me.path.length) G.me.spd = G.speed(G.me.run);
   audio.sfx('satek', { vol: 0.3 });

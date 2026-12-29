@@ -41,6 +41,10 @@ import { DRZCSS } from './ui/drz';
 import { BYTCSS } from './ui/zarid';
 import { ULICECSS } from './ui/ulice';
 import * as MOJEU from './game/mojeulice';
+import * as STAN from './game/stanice';
+import * as ZARID from './game/zarid';
+import { kamUkol } from './ui/kam';
+import { chuzeMin } from './game/adresa';
 import { UCHOCSS } from './ui/ucho';
 import { PLIZCSS } from './ui/pliz';
 import { hodKamen, zeTmy } from './game/plizeni';
@@ -137,7 +141,7 @@ import { semeno, misto } from './data/mista';
 import { velikost, zapomen } from './game/mesto';
 import { ulozSvaz } from './game/obchod';
 import { dojdi } from './game/misto';
-import { prestup, dorazil, dovitej, nove } from './game/cestuj';
+import { prestup, dorazil, dovitej, nove, objev } from './game/cestuj';
 import * as PRAV from './game/pravidla';
 import { okolo, pouzijVenku } from './game/venku';
 import { kmM, srovnejSane, srovnejVlek } from './game/doprava';
@@ -352,6 +356,10 @@ ui.G = G;
     VZTAHY,
     PROPS,
     MOJEU,
+    STAN,
+    ZARID,
+    kamUkol,
+    chuzeMin,
     slavnost,
     novyCrewT: novyCrew,
     rngT: rngX,
@@ -375,11 +383,15 @@ ui.G = G;
       G.view.root.add(m);
     },
     /** uložená hra tam a zpátky, jako po obnovení stránky */ znovu() {
-      setS(srovnej(JSON.parse(JSON.stringify(S)))!);
-      S.kde = undefined;
-      G.load();
+      this.nacti(JSON.stringify(S));
       ui.hud();
     },
+    /** otevře hru z tohohle zápisu */ nacti(t: string) {
+      setS(srovnej(JSON.parse(t))!);
+      S.kde = undefined;
+      G.load();
+    },
+    objev,
     vagony,
     karty,
     fotorezim,
@@ -1071,8 +1083,7 @@ function wasd() {
     if ((a || b) && G.lvl.mine(() => G.lvl.step(G.me.x, G.me.z, a, b, !a || !b)) && !G.occu(G.me.x + a, G.me.z + b)) {
       ui.close();
       G.goalAct = null;
-      G.me.run = run;
-      G.me.spd = G.speed(run);
+      G.rozbehni(run);
       G.me.goto([[G.me.x + a, G.me.z + b]]);
       return;
     }

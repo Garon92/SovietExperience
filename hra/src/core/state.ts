@@ -878,6 +878,7 @@ export interface Save {
     lim?: Record<string, number>;
     min?: Record<string, number>;
     komora?: Kus[];
+    /** kolik palandových kusů jede kromě té hlavní a kromě komory */ pal?: number;
     /** na kolik dní je v agregátu, který jede s sebou */ benz?: number;
   };
   /** kde už hráči nabídli, ať se přistěhuje, a kdy naposled */ nabK?: string[];

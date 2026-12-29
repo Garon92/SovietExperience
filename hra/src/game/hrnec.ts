@@ -59,6 +59,16 @@ export function slozky(j: Jidlo, Z: { i: string; n: number }[]): string[] | null
   return dal([]);
 }
 export const porci = (n: number) => (um('varTri') ? 3 : S.dov.var >= 30 ? 2 : 1) + (n > 2 ? 1 : 0) + (maJm('nevadi') ? 1 : 0);
+/** Kolik zasytí jedna porce: podle toho, co do hrnce přišlo a na kolik porcí se to rozdělí. */
+const vPorci = (j: Jidlo, X: string[], p = porci(X.length)) =>
+  Math.round(((X.reduce((a, i) => a + (ITEMS[i].food || 0), 0) * 1.25) / Math.max(1, p * 0.75) + j.food) * (maVagon('jidelni') ? 1.25 : 1));
+/** Z čeho se to vaří nejspíš, když suroviny zrovna nejsou po ruce. */
+const obvykle = (j: Jidlo) =>
+  j.z
+    .filter(t => t !== '*')
+    .map(t => (t[0] === '=' ? t.slice(1).split('/')[0] : Object.keys(ITEMS).find(i => t.split('/').includes(ITEMS[i].druh || '')) || 'voda'));
+/** Jedna porce, jaká z receptu vyjde: podle ní je vidět, co jídlo udělá, ještě než se uvaří. */
+export const porceZ = (j: Jidlo, X?: string[] | null): St => ({ i: 'esus', n: 1, u: [j.id, String(vPorci(j, X?.length ? X : obvykle(j)))] });
 export function uvar(G: Hra, L: string[]): Jidlo | null {
   // koho to mezitím složilo, ten už nevaří
   if (G.poSmrti()) return null;
@@ -70,13 +80,8 @@ export function uvar(G: Hra, L: string[]): Jidlo | null {
   const Q = G.isHome() ? [S.inv, S.store] : [S.inv];
   for (const i of new Set(X)) if (Q.reduce((a, l) => a + has(l, i), 0) < X.filter(x => x === i).length) return null;
   for (const i of X) if (i !== 'sekera') spend(Q, i, 1);
-  const p = j === BRECKA ? 1 : porci(X.length),
-    zaklad = X.reduce((a, i) => a + (ITEMS[i].food || 0), 0);
-  add(S.inv, {
-    i: 'esus',
-    n: p,
-    u: [j.id, String(Math.round(((zaklad * 1.25) / Math.max(1, p * 0.75) + j.food) * (maVagon('jidelni') ? 1.25 : 1)))]
-  });
+  const p = j === BRECKA ? 1 : porci(X.length);
+  add(S.inv, { i: 'esus', n: p, u: [j.id, String(vPorci(j, X, p))] });
   if (j !== BRECKA && !S.hrnec.includes(j.id)) {
     S.hrnec.push(j.id);
     G.xp(j.id.startsWith('z_') ? 4 : 16);

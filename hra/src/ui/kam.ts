@@ -13,12 +13,13 @@ import { fk, hk } from '../game/game';
 import type { Box, Door } from '../world/level';
 import { umiStavet } from '../game/yard';
 import { az, dojdi, dojdiK, domuPak, keDverim, napadni, zvenku } from '../game/misto';
-import { domovMesto, maDomov, jeDomov } from '../game/svet';
+import { domov, domovMesto, maDomov, jeDomov } from '../game/svet';
 import { bytyPatra, obytny } from '../world/domy';
 import { nejblizVenku } from '../game/venku';
 import { RECEPTY } from '../data/kraft';
 import { brani, nutne, znaPlan } from '../game/dilna';
-import { kdeStoji } from '../game/stanice';
+import { kdeCs, kdeStoji, tady, zatop } from '../game/stanice';
+import { dlazdiceVeci } from '../world/interior';
 import { mocOkno } from './moc';
 import { vchodPop } from './vchod';
 import { kdeSidli } from '../game/obsazeni';
@@ -132,7 +133,7 @@ const uVchodu = (G: Ui['G'], en: { out: [number, number] }) => !G.floor && Math.
 const PROSLE = new Map<string, number>(),
   prosly = (b: number, s: number) => PROSLE.get(S.city + ':' + hk(b, s)) === Math.floor(S.t / 1440);
 /** Dostane se k té věci hráč, aniž by musel vyrážet dveře? */
-const dosahne = (G: Ui['G'], b: Box) => !!G.lvl.path([G.me.x, G.me.z], G.boxTiles(b), { near: true, shut: true });
+const dosahne = (G: Ui['G'], b: Box) => !!G.lvl.mine(() => G.lvl.path([G.me.x, G.me.z], G.boxTiles(b), { near: true, shut: true }));
 /** Co si doma nikdo sám nerozebere: na čem se spí a čím se svítí. */
 const DOMA_NECHAT = new Set(['postel', 'pohovka', 'lampa']);
 /** Do té schránky už se koukal a něco v ní nechal: sebere to a rovnou ji rozebere. */
@@ -198,7 +199,7 @@ function kSkrini(ui: Ui, i: string): Kam | null {
     F = G.floor,
     L = lezi(i),
     kde = new Map(L.filter(x => !SCHVALNE.has(x[0]) && x[1] > L[0][1] * 0.25)),
-    ma = (b: Box) => kde.has(b.tbl) && !G.opened(b),
+    ma = (b: Box) => kde.has(b.tbl) && G.neprohledana(b),
     dal = (b: Box, x: number, z: number) => Math.hypot(b.x + b.w / 2 - x, b.z + b.d / 2 - z);
   if (F) {
     const otevrene = new Set(G.lvl.doors.filter(d => d.kind === 'byt' && d.open).map(d => d.flat)),
@@ -341,6 +342,21 @@ export function kProVec(ui: Ui, L: string[], nech: string[] = []): Kam | null {
     }
   return null;
 }
+/** Dojde ke kamnům, která už doma stojí, a přiloží. */
+function keKamnum(ui: Ui) {
+  const G = ui.G,
+    p = tady(G as any, 'kamna') && G.floor?.puts.findLast(p => p.k === 'kamna');
+  if (!p) return ui.toast('Kamna stojí: ' + kdeCs(G as any, 'kamna'), 'fire');
+  G.act(dlazdiceVeci(p), true, () => {
+    audio.sfx('zapalka');
+    if (!zatop(G as any)) return ui.toast('Není čím topit. Chce to dřevo nebo uhlí', 'fire', -1);
+    audio.sfx('ohen');
+    G.rebuild();
+    G.checkGoals();
+    G.save();
+    ui.hud();
+  });
+}
 /** Kam vede úkol; null = není kam kliknout, plní se tím, že hráč hraje. */
 export function kamUkol(ui: Ui, id: string): Kam | null {
   const G = ui.G;
@@ -424,8 +440,9 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
     if (!jeDomov(G.c)) return domu;
     if (!G.isHome()) return pesky('home', 'Dojdeš až k sobě domů.', () => domuPak(G, () => {}));
     const dal = (b: Box) => Math.hypot(b.x - G.me.x, b.z - G.me.z),
-      b = G.lvl.boxes.filter(b => G.isStore(b) && !G.c.boxes[b.id]).sort((a, b) => dal(a) - dal(b))[0];
-    return b ? pesky('search', 'Dojdeš k nejbližší skříni a podíváš se dovnitř.', () => void G.search(b)) : null;
+      b = G.lvl.boxes.filter(b => G.isStore(b) && G.neprohledana(b)).sort((a, b) => dal(a) - dal(b))[0];
+    // doma už je prohledané všechno: další skříně jsou v cizích bytech
+    return b ? pesky('search', 'Dojdeš k nejbližší skříni a podíváš se dovnitř.', () => void G.search(b)) : kamUkol(ui, 'vchod');
   }
   if (id === 'okno' || id === 'topeni')
     return jeDomov(G.c) ? sehnat || okno('hammer', 'Opravit', 'Domy, které jsou tvoje, a co chtějí.', () => ui.base('domy')) : domu;
@@ -436,6 +453,8 @@ export function kamUkol(ui: Ui, id: string): Kam | null {
   if (BYT[id]) {
     if (!jeDomov(G.c)) return domu;
     if (sehnat) return sehnat;
+    if (id === 'kamna' && S.cities[domov()]?.stations.kamna)
+      return pesky('fire', 'Dojdeš ke kamnům a zatopíš.', () => domuPak(G, () => keKamnum(ui)));
     // stavět jde jen doma: kdo má všechno u sebe, toho tam tlačítko rovnou dovede
     const k = G.cenaStanice(BYT[id]);
     if (!G.isHome() && k && G.can(k)) return pesky('home', 'Všechno máš. Dojdeš domů a otevře se stavba.', () => domuPak(G, () => ui.base()));

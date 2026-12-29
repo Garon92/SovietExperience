@@ -3,7 +3,7 @@ import type { Hra } from './base';
 import type { St } from '../core/state';
 import { S, it, add, take, nosit, val } from '../core/state';
 import { JM } from '../data/pojmenovane';
-import { autaTu, vejde, type Kam } from './obchod';
+import { autaTu, nakladK, vejde, type Kam } from './obchod';
 
 /** Hráč stojí na dvoře u skladu: je to tentýž sklad jako doma, takže se z něj dá brát i do něj dávat. */
 export function uSkladu(G: Hra): boolean {
@@ -69,6 +69,21 @@ export function srovnej(): { dal: number; vzal: number; plno: number; chybi: [st
   // co si hráč vzal, udělalo ve vlaku místo: co se napřed nevešlo, může jít teď
   if (plno) uklid();
   return { dal, vzal, plno, chybi };
+}
+/** Co z batohu odejde, když ho hráč vyprázdní celý: všechno kromě památek, které působí jen z kapsy. */
+export const kVylozeni = (L: St[] = S.inv) => L.filter(s => !uSebe(s));
+/** Vyprázdní batoh do skladu nebo do auta. Co se nevejde, zůstane hráči. */
+export function vyloz(kam: Kam, L: St[] = S.inv): { dal: number; plno: number } {
+  let dal = 0,
+    plno = 0;
+  for (const s of kVylozeni([...L])) {
+    const n = s.n,
+      x = take(S.inv, s, Math.min(n, vejde(kam, s.i)));
+    if (x) add(nakladK(kam), x);
+    dal += x ? x.n : 0;
+    plno += n - (x ? x.n : 0);
+  }
+  return { dal, plno };
 }
 /** Zapamatuje si, co už hráč držel v ruce. */
 export function poznej() {

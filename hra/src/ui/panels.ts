@@ -83,6 +83,8 @@ import { garaz } from './garaz';
 import { misto, obecM } from '../data/mista';
 import type { Tip } from './tip';
 import { cityPlan } from './cityplan';
+import { planPodz } from './podzemi';
+import { dole } from '../game/podzemi';
 import { HLAVNI } from '../data/moc';
 import type { Save } from '../core/state';
 import { FOES } from '../data/rules';
@@ -302,7 +304,7 @@ export class Panels {
           b = `${byt}<div class="gd scr">${STATIONS.map(s => {
             const l = c.stations[s.id] || 0,
               k = G.cenaStanice(s.id),
-              po = !l && !!G.zaklad(s.id),
+              po = !l && G.maZaklad(s.id),
               tu = l && tady(G, s.id),
               kde = l ? kdeCs(G, s.id) : '',
               sem = home && l && !tu,
@@ -804,7 +806,7 @@ export class Panels {
     this.wn.onclick = null;
     const zal = (k: string, i: string, t: string) => `<button class="tb ${tab === k ? 'on' : ''}" data-m="${k}">${ic(i)}${t}</button>`,
       e = el(
-        `<div class="mp"><div class="hst"></div><h2 class="ttl"></h2><div class="tabs mpt">${zal('zeme', 'map', 'Svaz')}${vlak ? '' : zal('mesto', 'tower', 'Město')}${
+        `<div class="mp"><div class="hst"></div><h2 class="ttl"></h2><div class="tabs mpt">${zal('zeme', 'map', 'Svaz')}${vlak ? '' : zal('mesto', 'tower', 'Město')}${dole() ? zal('podz', 'podzemi', 'Podzemí') : ''}${
           tab === 'zeme'
             ? `<button class="tb" data-w ${TT('Celý Svaz', 'Dalším klikem se vrátíš tam, kde jsi.')}>${ic('rozhled')}</button>`
             : `<button class="tb ${volby.zive ? 'on' : ''}" data-zive ${TT('Naživo', 'Skutečné město shora, jak zrovna vypadá. Dalším klikem se vrátí kresba.', [], 'V')}>${ic('foto')}Naživo</button>`
@@ -829,6 +831,7 @@ export class Panels {
       }
       if (t.closest('[data-zive]')) return this.prepniZive();
       const m = t.closest('[data-m]') as HTMLElement;
+      if (m?.dataset.m === 'podz') return void planPodz(this as any);
       if (m && m.dataset.m !== tab) {
         audio.sfx('paper');
         this.map((this.pul = m.dataset.m as any));

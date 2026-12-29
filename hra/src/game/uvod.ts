@@ -113,7 +113,7 @@ export function uSvicky(G: Game): { p: P2; r: number } | null {
 /** Nejbližší skříň doma, do které se hráč ještě nepodíval. */
 const skrin = (G: Game) =>
   G.lvl.boxes
-    .filter(b => (G as any).isStore(b) && !G.c.boxes[b.id])
+    .filter(b => G.isStore(b) && G.neprohledana(b))
     .sort((a, b) => Math.hypot(a.x - G.me.x, a.z - G.me.z) - Math.hypot(b.x - G.me.x, b.z - G.me.z))[0];
 // ——— kroky ———
 export interface Napoveda {
@@ -343,6 +343,7 @@ async function rozchodKamna(G: Game) {
   audio.sfx('zapalka');
   if (!zatop(G)) return void G.ui.toast('Není čím topit. Rozeber kus nábytku', 'fire', -1);
   G.rebuild();
+  g.checkGoals();
   audio.sfx('ohen');
   audio.ztis(1);
   S.warm = Math.min(100, S.warm + 12);

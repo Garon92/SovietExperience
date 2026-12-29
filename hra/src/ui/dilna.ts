@@ -6,7 +6,7 @@ import { odkudJe } from '../data/odkud';
 import type { Ui } from './ui';
 import { S, St, it, clamp, jeZam, has, volneBonusy } from '../core/state';
 import { ITEMS, QN } from '../data/items';
-import { ic, im, imK, itm } from './kit';
+import { ic, im, imK, itm, coUdela, stitky as udela } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
 import { MISTA, Misto, RECEPTY, Recept, RECM, VENKU_BERE } from '../data/kraft';
@@ -211,7 +211,7 @@ export function oknoDilna(ui: Ui, zal: 'vyrob' | 'vybava' = 'vyrob', vec?: St, k
         return `<button class="vr ${b && !pul ? 'ne' : ''} ${z ? '' : 'ta'} ${r === rec ? 'on' : ''}" data-r="${i}">${im(r.out)}${r.n > 1 && z ? `<span class="ks">${r.n}×</span>` : ''}${z ? (S.pin === r.id ? `<span class="zm">${ic('note')}</span>` : '') : `<span class="zm">${ic('zamek')}</span>`}<b>${z ? ITEMS[r.out].cs : q ? `${q[0]}/${q[1]}` : '?'}</b>${hled ? `<small>${MISTA[r.st][0].toLowerCase()}</small>` : ''}</button>`;
       }).join(
         ''
-      )}</div><div class="de"><div class="nz"><div class="it q${Math.min(3, d.q)} ${zn ? '' : 'ta'}">${im(r.out)}</div><div><b>${zn ? d.cs : 'Neznámý plán'}</b><small>${zn ? (r.n > 1 ? ks(r.n) + ' · ' : '') + Math.round(D.minut(Z)) + ' min' : D.kdePlan(r.out)}</small></div></div>${
+      )}</div><div class="de"><div class="nz"><div class="it q${Math.min(3, d.q)} ${zn ? '' : 'ta'}">${im(r.out)}</div><div><b>${zn ? d.cs : 'Neznámý plán'}</b><small>${zn ? (r.n > 1 ? ks(r.n) + ' · ' : '') + Math.round(D.minut(Z)) + ' min' : D.kdePlan(r.out)}</small></div></div>${zn && !d.slot && coUdela({ i: r.out, n: 1 }).length ? `<div class="udl">${udela({ i: r.out, n: 1 })}</div>` : ''}${
         zn
           ? D.nutne(r)
               .map(([i, n]) => {

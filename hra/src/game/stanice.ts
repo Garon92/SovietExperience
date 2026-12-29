@@ -1,6 +1,7 @@
 // Stanice stojí na jednom místě: kamna hřejí a ponk slouží jen na patře, kde opravdu jsou. Jinam se dají přestěhovat.
 import type { Game } from './game';
-import type { City } from '../core/state';
+import type { City, St } from '../core/state';
+import { obrys, type Put } from '../world/interior';
 import { S, has, spend, temp } from '../core/state';
 import { STATIONS } from '../data/rules';
 import { maRys } from './lide';
@@ -40,6 +41,42 @@ export function jeStanice(c: City, k: string, b: { kind: any; x: number; z: numb
     if (p && Math.abs(p.x - b.x - b.w / 2) < 0.1 && Math.abs(p.z - b.z - b.d / 2) < 0.1) return s.id;
   }
   return '';
+}
+/** Je to stanice s prázdnými zásuvkami? Opravený kus po někom cizím má svoje zásuvky dál, dokud se do nich hráč nepodívá. */
+export const prazdnaStanice = (c: City, k: string, b: { kind: any; x: number; z: number; w: number; d: number }): boolean =>
+  !!jeStanice(c, k, b) && !c.puts[k]?.findLast(q => q.k === b.kind)?.plny;
+/** Pod jakým klíčem jsou zásuvky kusu, který stojí v tomhle bytě. */
+export const klicZasuvek = (byt: string, p: Put) => {
+  const o = obrys(p);
+  return `${byt.split('/').slice(0, 3).join('/')}:${p.k}${o.x},${o.z}`;
+};
+/** Vezme kus z bytu i s tím, co má v zásuvkách. `plny` = ještě se do nich nikdo nepodíval. */
+export function vemKus(c: City, byt: string, i: number): { p: Put; obsah?: St[]; plny?: 1 } {
+  const p = c.puts[byt].splice(i, 1)[0],
+    id = klicZasuvek(byt, p),
+    obsah = c.boxes[id];
+  delete c.boxes[id];
+  return obsah ? { p, obsah } : { p, plny: p.plny };
+}
+/** Starší hry: stanice opravená z rozbitého kusu zůstala zapsaná jako rozbitá. */
+export function srovnejVybavu(c: City) {
+  for (const s of STATIONS) {
+    const k = kdeStoji(c, s.id),
+      p = k && c.puts[k]?.findLast(q => q.k === s.prop);
+    if (p) delete p.broken;
+  }
+}
+/** Starší hry: stanice se odstěhovala a co měla v zásuvkách, zůstalo na patře viset bez ní. Vrátí, co se našlo. */
+export function bezZasuvek(c: City, patro: string, boxy: { id: string }[]): St[] {
+  const o: St[] = [];
+  for (const k of Object.keys(c.boxes)) {
+    if (!k.startsWith(patro + ':') || !c.boxes[k].length || boxy.some(b => b.id === k)) continue;
+    const kind = /:([a-z_]+)\d/.exec(k)?.[1];
+    if (!STATIONS.some(s => s.prop === kind)) continue;
+    o.push(...c.boxes[k]);
+    delete c.boxes[k];
+  }
+  return o;
 }
 // ——— kamna ———
 /** Kolik minut vydrží jeden kus v kamnech. */

@@ -435,6 +435,7 @@ for (const uhne of [0, 1, 3, 99])
     G.ui.toast = (t: string) => (hlaska = t);
     G.lvl = {
       los: () => true,
+      mine: (f: any) => f(),
       path: (a: number[], b: any) => {
         const t = b[0];
         return Math.max(Math.abs(a[0] - t[0]), Math.abs(a[1] - t[1])) <= 1 ? [] : [t];
@@ -521,7 +522,7 @@ for (const uhne of [0, 1, 3, 99])
     calm: () => boju++,
     druzi: []
   });
-  G.lvl = { los: () => true, path: () => [] };
+  G.lvl = { los: () => true, mine: (f: any) => f(), path: () => [] };
   u.greet = 1.9;
   u.angry = true;
   u.t = 0;
@@ -553,7 +554,7 @@ for (const kour of [false, true]) {
     goto: (p: any) => (u.path = p)
   };
   Object.assign(G, { sees: () => true, naDosah: () => !kour, alarm: () => boj0++, occu: () => false });
-  G.lvl = { los: () => true, path: () => [[3, 1]] };
+  G.lvl = { los: () => true, mine: (f: any) => f(), path: () => [[3, 1]] };
   S.stats.kourdo = kour ? S.t + 9 : 0;
   for (let i = 0; i < 5; i++) if (u.honi > 0) (Game.prototype as any).zaHracem.call(G, u, 0.2, 3);
   over(kour ? !boj0 && !u.honi : boj0 === 1, `kouř ${kour}: bojů ${boj0}, honí ${u.honi}`);

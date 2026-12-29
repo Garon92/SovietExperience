@@ -843,7 +843,7 @@ export const sanceOmracit = (G: Game, u: Unit) =>
 function kNemu(G: Game, u: Unit, smi: (G: Game, u: Unit) => boolean, f: () => void, krat = 4) {
   G.act([[u.x, u.z]], true, () => {
     if (!G.units.includes(u) || u.st === 'mrtvy') return;
-    const p = G.lvl.path([G.me.x, G.me.z], [[u.x, u.z]], { near: true, shut: true });
+    const p = G.lvl.mine(() => G.lvl.path([G.me.x, G.me.z], [[u.x, u.z]], { near: true, shut: true }));
     if (smi(G, u) && p && !p.length) return f();
     if (krat > 0 && smi(G, u) && p) return kNemu(G, u, smi, f, krat - 1);
     G.ui.toast('Už je pryč', 'walk', -1);

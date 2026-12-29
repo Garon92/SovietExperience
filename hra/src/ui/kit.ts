@@ -179,6 +179,29 @@ export const zaTah = (s: St): number => {
     a = d.ap || 1;
   return Math.floor(maxAp() / Math.max(1, a - (S.a.sil >= 6 && a >= 6 && !d.ammo ? 1 : 0)));
 };
+/** Co s hráčem udělá jídlo, pití a lék: ikona z ukazatelů nahoře, co, a o kolik. Čísla rovnou s tím, co hráč umí: kolik je napsáno, tolik to dá. */
+export const coUdela = (s: St): [string, string, number][] => {
+  const d = it(s),
+    J = 1 + mod('jidlo') / 100,
+    H = 1 + mod('heal') / 100,
+    syr = SYROVE.has(s.i);
+  return (
+    [
+      ['food', 'jídlo', Math.round((d.food || 0) * J * (syr ? sytiSyrove : 1))],
+      ['pot', 'uvařené', syr ? Math.round((d.food || 0) * J * sytiVarene) : 0],
+      ['water', 'voda', d.water || 0],
+      ['warm', 'teplo', d.warm || 0],
+      ['nrg', 'odpočinek', d.nrg || 0],
+      ['heart', 'zdraví', Math.round((d.hp || 0) * H)],
+      ['rad', 'záření', Math.round((d.rad || 0) * (d.cat === 'leky' ? H : 1))]
+    ] as [string, string, number][]
+  ).filter(q => q[2]);
+};
+/** Totéž na štítcích, ať je to vidět hned a ne až pod myší. Bez popisku jen ikona a číslo. */
+export const stitky = (s: St, popis = true) =>
+  coUdela(s)
+    .map(([i, t, v]) => `<span class="${v < 0 !== (i === 'rad') ? 'hor' : ''}">${ic(i)}${popis ? t + ' ' : ''}${sg(v)}</span>`)
+    .join('');
 /** Krátký popis věci: jen čísla. */
 export const facts = (s: St): string[] => {
   const d = it(s),
@@ -189,15 +212,7 @@ export const facts = (s: St): string[] => {
   if (d.heat) o.push('teplo ' + sg(d.heat));
   if (d.chlad) o.push('v horku ' + sg(d.chlad));
   if (d.cap) o.push(`nosnost ${sg(d.cap)} kg`);
-  // čísla rovnou s tím, co hráč umí: kolik je napsáno, tolik to dá
-  const J = 1 + mod('jidlo') / 100;
-  if (d.food) o.push('jídlo ' + sg(Math.round(d.food * J * (SYROVE.has(s.i) ? sytiSyrove : 1))));
-  if (d.food && SYROVE.has(s.i)) o.push('uvařené ' + sg(Math.round(d.food * J * sytiVarene)));
-  if (d.water) o.push('voda ' + sg(d.water));
-  if (d.warm) o.push('teplo ' + sg(d.warm));
-  if (d.nrg) o.push('odpočinek ' + sg(d.nrg));
-  if (d.hp) o.push('zdraví ' + sg(Math.round(d.hp * (1 + mod('heal') / 100))));
-  if (d.rad) o.push('záření ' + sg(Math.round(d.rad * (d.cat === 'leky' ? 1 + mod('heal') / 100 : 1))));
+  for (const [, t, v] of coUdela(s)) o.push(`${t} ${sg(v)}`);
   for (const [m, v] of [...((d.mm || []) as [Mod, number][]), ...(s.m || [])])
     o.push(`${MOD[m][0]} ${sg(v)}${MOD[m][1] === '%' ? ' %' : MOD[m][1] ? ' ' + MOD[m][1] : ''}`);
   if (d.hint) o.push(d.hint);

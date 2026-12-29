@@ -64,6 +64,7 @@ export interface Put extends Pamet {
   broken?: boolean;
   room: number;
   box?: string;
+  /** opravená stanice po někom cizím: do zásuvek se ještě nikdo nepodíval */ plny?: 1;
 }
 /** Dlaždice, na kterých věc stojí: levý horní roh a rozměry po otočení. */
 export function obrys(p: Put) {

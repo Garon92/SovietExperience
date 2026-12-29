@@ -181,7 +181,7 @@ for (const npc of [false, true])
     G.act = (_p: any, _b: any, f: any) => f();
     const u = nova1();
     G.units = [u];
-    G.lvl = { path: () => [], los: () => true };
+    G.lvl = { path: () => [], los: () => true, mine: (f: any) => f() };
     if (!smiOkrast(G, u)) {
       over(npc, 'domovníka nejde okrást ani napoprvé');
       continue;

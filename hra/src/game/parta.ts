@@ -170,7 +170,7 @@ const volno = (G: Game, x: number, z: number): P2 | null => {
         const X = x + a,
           Z = z + b;
         if (!G.lvl.free(X, Z) || G.occu(X, Z)) continue;
-        const p = G.lvl.path([x, z], [X, Z], { shut: true, max: 200 });
+        const p = G.lvl.mine(() => G.lvl.path([x, z], [X, Z], { shut: true, max: 200 }));
         if (p && p.length <= r + 2) return [X, Z];
       }
   return null;
@@ -195,10 +195,11 @@ export function zaMnou(G: Game, u: Unit) {
   const m = G.me,
     d = u.dist(m);
   if ((u as any).kulomet) return;
-  u.run = m.run;
+  // kdo zaostal, doběhne, i když hráč už stojí
+  u.run = m.run || (!m.pliz && d > 5);
   u.pliz = m.pliz;
   // raněný nestačí
-  u.spd = u.crew && lezi(u.crew) ? 2.4 : m.run ? 6 : m.pliz ? 2.3 : 3.9;
+  u.spd = u.crew && lezi(u.crew) ? 2.4 : u.run ? 6 : m.pliz ? 2.3 : 3.9;
   const cil = m.path.length ? m.path[Math.min(2, m.path.length - 1)] : ([m.x, m.z] as P2);
   if (d > 16 && !u.vis) {
     const p = volno(G, m.x, m.z);
@@ -206,12 +207,15 @@ export function zaMnou(G: Game, u: Unit) {
     return;
   }
   if (d <= 2 + G.druzi.indexOf(u) * 0.6) return;
-  const p = G.lvl.path([u.x, u.z], cil, {
-    near: true,
-    shut: true,
-    max: 2600,
-    busy: (x, z) => G.units.some(o => o !== u && o.st !== 'mrtvy' && !o.path.length && o.x === x && o.z === z)
-  });
+  // vlastními zábranami projde i ten, kdo jde s hráčem
+  const p = G.lvl.mine(() =>
+    G.lvl.path([u.x, u.z], cil, {
+      near: true,
+      shut: true,
+      max: 2600,
+      busy: (x, z) => G.units.some(o => o !== u && o.st !== 'mrtvy' && !o.path.length && o.x === x && o.z === z)
+    })
+  );
   if (!p || p.length < 2) return;
   const e = G.floor && G.lvl.doorAt(u.x, u.z, Math.sign(p[0][0] - u.x), Math.sign(p[0][1] - u.z));
   if (e && !e.open && !e.brick) G.floor!.setDoor(e, true);

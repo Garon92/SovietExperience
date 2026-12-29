@@ -108,7 +108,8 @@ export function zvedni(G: G, p: Put): VRuce | null {
     v: VRuce = { k: p.k, seed: p.seed, on: L[i].on, broken: p.broken, stan, odkud: { byt: k, p: { ...L[i] }, i, id }, ...pametKusu(L[i]) };
   if ((PROPS[p.k] as { box?: string }).box) {
     v.obsah = c.boxes[id];
-    v.plny = !c.boxes[id];
+    // vlastní stanice je prázdná i bez zápisu, jen opravená po někom cizím má zásuvky pořád plné
+    v.plny = !c.boxes[id] && (!stan || !!v.odkud!.p.plny);
     delete c.boxes[id];
   }
   L.splice(i, 1);
@@ -126,8 +127,10 @@ function zapisMisto(c: City, v: VRuce, k: string, p: Put, id: string, i = 0) {
   if (c.gone) delete c.gone[id];
   if ((PROPS[p.k] as { box?: string }).box) {
     if (v.obsah) c.boxes[id] = v.obsah;
-    else if (v.plny) delete c.boxes[id];
-    else c.boxes[id] = [];
+    else if (v.plny) {
+      delete c.boxes[id];
+      if (v.stan) p.plny = 1;
+    } else c.boxes[id] = [];
   }
   delete c.vruce;
 }
@@ -238,22 +241,23 @@ export function odnes(G: G, b: Box) {
   });
 }
 // ——— palandy ———
-/** Každý stupeň je jedna opravdová palanda. Co se nevejde, počká v komoře. Vrátí, jestli se v bytě něco změnilo. */
-export function dorovnejPalandy(G: G): boolean {
+/** Každý stupeň je jedna opravdová palanda, `navic` se přidají k nim. Co se nevejde, počká v komoře. Vrátí, jestli se v bytě něco změnilo. */
+export function dorovnejPalandy(G: G, navic = 0): boolean {
   const c = G.c,
     F = G.floor,
     n = c.stations.palanda || 0;
-  if (!F || n < 2) return false;
+  if (!F || (n < 2 && !navic)) return false;
   const k = kdeStoji(c, 'palanda')!;
   let je =
       c.own.reduce((a, q) => a + (c.puts[q] || []).filter(p => p.k === 'palanda').length, 0) + (c.komora || []).filter(q => q.k === 'palanda').length,
     zmena = false;
-  if (je >= n || !k.startsWith(`${F.b.id}/${F.sec}/${F.f}/`) || !c.puts[k]) return false;
+  const cil = Math.max(n, je + navic);
+  if (je >= cil || !k.startsWith(`${F.b.id}/${F.sec}/${F.f}/`) || !c.puts[k]) return false;
   const R = F.rooms
     .filter(r => KLIC(F.b.id, F.sec, F.f, r.flat) === k && !['koupelna', 'schody', 'kuchyn', 'predsin'].includes(r.type))
     .sort((a, b) => +(b.type === 'loznice') - +(a.type === 'loznice') || b.cells.length - a.cells.length);
-  for (; je < n; je++) {
-    const seed = 100 + je;
+  for (; je < cil; je++) {
+    const seed = 100 + (je % 10);
     let p: Put | null = null;
     for (const r of R) if ((p = F.place(r, 'palanda', { walls: 'NW', seed }) || F.place(r, 'palanda', { seed }))) break;
     if (p) {

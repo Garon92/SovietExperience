@@ -37,7 +37,7 @@ import { POV, rodem, postavicka } from '../data/postava';
 import { jdePouzit, kolemVoda, kolikDa } from '../game/pouziti';
 import { AUT } from '../data/auta';
 import { autaTu, autoJm, kapacita, naplneno, nakladK, nespaleno, vejde, lehkeLetadlo, type Kam, hotove } from '../game/obchod';
-import { kusu, vedle, srovnej } from '../game/veci';
+import { kusu, kVylozeni, vedle, srovnej, vyloz } from '../game/veci';
 import type { Box } from '../world/level';
 import { HROMADKA, uNohou, zapis } from '../game/odlozene';
 import { volby, pis } from './menu';
@@ -55,7 +55,7 @@ export const BATCSS = `
 .vyhl{grid-column:1/3;display:flex;align-items:center;gap:6px;padding-right:38px}.vyhl .tb{min-height:38px}.vyhl .tb[data-c] svg{font-size:20px}.vyhl .tb small{font:12px 'PT Mono';opacity:.75;margin-left:2px}.urv{display:flex;gap:3px;margin-left:auto;padding:4px;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2)}.urv button{width:20px;height:30px;border-radius:2px;opacity:.62;transition:opacity .1s;background:#8d8260;box-shadow:inset 0 0 0 1px #0006,inset 0 9px 10px -8px #fff6}.urv [data-u="1"]{background:var(--q1)}.urv [data-u="2"]{background:var(--q2)}.urv [data-u="3"]{background:var(--q3)}.urv [data-u="4"]{background:var(--q4)}.urv button:hover{opacity:.9}.urv .on{opacity:1;box-shadow:0 0 0 2px var(--t0)}.urv button:disabled{opacity:.14}.vyhl .raz{color:var(--t2);background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2)}.vyhl input{flex:0 1 150px;min-width:92px;width:0;height:38px;border-radius:3px;border:0;background:var(--p0);color:var(--t1);font:16px 'PT Mono';padding:0 12px;box-shadow:inset 0 0 0 1px var(--l2);user-select:text}.vyhl input::placeholder{color:var(--t3)}
 .btl{display:grid;grid-template-columns:1fr;gap:12px;min-height:0}.btl.dva{grid-template-columns:1fr 1fr}
 .vyp{display:flex;flex-direction:column;border-radius:3px;padding:10px 12px;min-height:0;min-width:0;transition:box-shadow .12s}.vyp.cil{box-shadow:inset 0 0 0 3px #7d9a3a,inset 0 0 40px #4a41289c}
-.vyp h3{display:flex;align-items:center;gap:8px;font-size:18px;color:var(--t2);margin-bottom:8px}.vyp h3 svg{font-size:22px;color:var(--zar)}.vyp h3 .bt{min-height:32px;padding:3px 11px;font-size:13px}.vyp h3 .bt svg{font-size:18px;color:inherit}.vyp h3 .srv{margin-left:auto;display:flex;gap:5px;align-items:center}.vyp h3 .tb{min-height:32px;padding:4px 9px;font-size:13px;display:flex;gap:6px;align-items:center}.vyp h3 .tb svg{font-size:17px;color:inherit}
+.vyp h3{display:flex;align-items:center;gap:8px;font-size:18px;color:var(--t2);margin-bottom:8px}.vyp h3 svg{font-size:22px;color:var(--zar)}.vyp h3 .bt{min-height:32px;padding:3px 11px;font-size:13px}.vyp h3 .bt svg{font-size:18px;color:inherit}.vyp h3 .srv{margin-left:auto;display:flex;gap:5px;align-items:center}.vyp h3 .srv .bt{padding:3px 8px;gap:5px;white-space:nowrap}.vyp h3 .tb{min-height:32px;padding:4px 9px;font-size:13px;display:flex;gap:6px;align-items:center}.vyp h3 .tb svg{font-size:17px;color:inherit}
 .vyp h3.mnoho{flex-wrap:wrap;gap:4px}.vyp h3.mnoho .tb{padding:4px 6px}
 .vym .nos{position:absolute;left:3px;top:2px;display:flex;align-items:center;gap:1px;font:12px 'Russo One';color:var(--dobre);text-shadow:0 0 3px #000,0 0 3px #000}.vym .nos.m{color:var(--zle)}.vym .nos svg{font-size:11px}
 .vym{flex:1;overflow:auto;scrollbar-gutter:stable;display:grid;grid-template-columns:repeat(auto-fill,66px);gap:6px;align-content:start;justify-content:start;padding:3px;scrollbar-width:thin;scrollbar-color:#8a764a transparent}.vym .it{width:66px;height:66px;cursor:grab}.vym .it.tah{opacity:.35}.vym .it.nic{opacity:.22;pointer-events:none}
@@ -242,6 +242,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
         (!hled || bez(d.cs).includes(bez(hled)) || uziti(s.i).some(u => bez(u).includes(bez(hled))))
       );
     },
+    /** nahoře je vybraný druh, úroveň nebo hledání */ jenNeco = () => !!tab || jenQ >= 0 || !!hled,
     bez = (t: string) =>
       t
         .toLowerCase()
@@ -318,15 +319,25 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     };
     const kus = (k: 'inv' | 'store') => {
       const l = (L[k] = sada(k)
-        .filter(sedi)
-        .sort(RAZENI[volby.raz % RAZENI.length][1]));
+          .filter(sedi)
+          .sort(RAZENI[volby.raz % RAZENI.length][1])),
+        // celý batoh jde vyprázdnit tam, kde se dá i brát: do skladu, nebo do auta
+        sVse = k === 'inv' && !!kam && kam !== TADY && kam !== DOMA;
       return `<div class="vyp pp" data-kam="${k}"><h3 ${k !== 'inv' && M.length > 7 ? 'class="mnoho"' : ''}>${
         k === 'inv'
           ? `${ic('bag')}Batoh${
-              home
-                ? `<span class="srv"><button class="bt" data-srov="1" data-tip="Srovnat batoh|Materiál, cennosti a náhradní výbava do skladu. Co máš nosit u sebe, to se doplní.">${ic('sklad')}Srovnat</button><button class="tb ${S.samo ? 'on' : ''}" data-samo="1" data-tip="Srovnat vždy|Udělá se to samo, kdykoli přijdeš domů.|teď=${S.samo ? 'zapnuto' : 'vypnuto'}">vždy</button></span>`
+              home || sVse
+                ? `<span class="srv">${
+                    sVse
+                      ? `<button class="bt" data-vse="1" ${kVylozeni(l).length ? '' : 'disabled'} data-tip="${jenNeco() ? 'Přendat, co je vidět' : 'Přendat celý batoh'}|${kam === 'sklad' ? 'Najednou do skladu' : 'Najednou do auta'}. Co máš na sobě, zůstane.${kVylozeni(l).length < l.length ? ' Památka, která působí z kapsy, taky.' : ''}|${jenNeco() ? 'Podle toho, co máš nahoře vybrané.' : 'Nahoře jde vybrat jen jídlo, léky a další.'}">${ic(icK(kam as Kam))}${jenNeco() ? 'Tyhle' : 'Vše'} ${kam === 'sklad' ? 'do skladu' : 'naložit'}</button>`
+                      : ''
+                  }`
                 : ''
-            }`
+            }${
+              home
+                ? `<button class="bt" data-srov="1" data-tip="Srovnat batoh|Materiál, cennosti a náhradní výbava do skladu. Co máš nosit u sebe, to se doplní.">${ic('sklad')}Srovnat</button><button class="tb ${S.samo ? 'on' : ''}" data-samo="1" data-tip="Srovnat vždy|Udělá se to samo, kdykoli přijdeš domů.|teď=${S.samo ? 'zapnuto' : 'vypnuto'}">vždy</button>`
+                : ''
+            }${home || sVse ? '</span>' : ''}`
           : M.length > 1
             ? // víc aut se jmény se na řádek nevejde: jméno má jen to otevřené, ostatní pod myší
               M.map(
@@ -803,6 +814,21 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       tab = tab === x.dataset.c ? '' : (x.dataset.c as DruhV);
       sel = null;
       audio.sfx('paper', { vol: 0.4 });
+      return kresli();
+    }
+    if (t.closest('[data-vse]') && kam) {
+      if (odjelo()) return kresli();
+      const r = vyloz(kam, S.inv.filter(sedi));
+      if (sel && !jeste(sel)) sel = null;
+      audio.sfx(r.dal ? 'loot' : 'locked', { vol: 0.6 });
+      if (r.plno)
+        ui.toast(
+          `${kam === 'sklad' ? 'Vlak' : 'Auto'} je pln${kam === 'sklad' ? 'ý' : 'é'}, u tebe zůstalo ${mn(r.plno, 'kus', 'kusy', 'kusů')}`,
+          icK(kam),
+          -1
+        );
+      G.save();
+      ui.hud();
       return kresli();
     }
     if (t.closest('[data-srov]')) {
