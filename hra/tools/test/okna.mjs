@@ -5,8 +5,13 @@ import path from 'node:path';
 const K = path.join(import.meta.dirname, '../..'),
   chci = process.argv.slice(2),
   stavba = 'if (!se.ui.st.on) se.ui.yard();',
+  // spousta věcí na jednom místě: seznam se musí posouvat uvnitř okna
+  hodne = n => `Object.keys(se.T.ITEMS).slice(0, ${n}).map((i, k) => ({ i, n: 1 + (k % 5) * 7, q: k % 4, d: 80 }))`,
   OKNA = {
     batoh: `se.ui.cmd('bag')`,
+    batohplny: `se.S.inv = ${hodne(150)}; se.ui.cmd('bag')`,
+    skladplny: `se.S.store = ${hodne(190)}; se.ui.bag('sklad')`,
+    truhla: `(() => { const b = se.G.lvl.boxes.find(b => !se.G.isStore(b)); se.G.c.boxes[b.id] = ${hodne(110)}; se.ui.bag(undefined, { id: b.id, cs: b.cs, zem: false, b }); })()`,
     dilna: 'se.ui.dilna()',
     vybava: `se.ui.dilna('vybava')`,
     domov: 'se.ui.base()',
@@ -39,6 +44,8 @@ const K = path.join(import.meta.dirname, '../..'),
     // výměna s člověkem: čtyři věci v řadě se nesmí přeskládat, když hráč na některou najede
     vymena: `(() => { const V = ['chleb', 'cukr', 'drat', 'hra', 'pistole', 'lekarnicka', 'tusonka', 'elektronka'].map(i => ({ i, n: 2, q: 1, d: 80 })),
       u = se.G.npc({ id: 'zk', por: 'babka', name: 'Zina', f: true, trait: 'hodny', known: false, mood: 0, goods: structuredClone(V), trader: false, line: '' }, [se.G.me.x + 1, se.G.me.z], [], 0);
+      se.ui.trade(u); })()`,
+    vymenahodne: `(() => { const u = se.G.npc({ id: 'zk2', por: 'babka', name: 'Zina', f: true, trait: 'hodny', known: false, mood: 0, goods: ${hodne(90)}, trader: false, line: '' }, [se.G.me.x + 1, se.G.me.z], [], 0);
       se.ui.trade(u); })()`,
     nastenka: 'se.ui.board()',
     zpravy: `se.ui.news([...'abcdefgh'].map(x => x.repeat(30)), 'DEN 5')`,

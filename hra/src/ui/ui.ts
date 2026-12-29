@@ -74,7 +74,7 @@ import { RULES, FOES, PNAMES, PORTRAITS, SPOTREBICE } from '../data/rules';
 import { boj, bojCmd } from './boj';
 import { drz } from './drz';
 import { jasneLepsi } from './porovnej';
-import { el, ic, im, imK, itm, score, por, porCss, small, setBetter, asset, U, vw, vh, obr } from './kit';
+import { el, ic, im, imK, itm, prekresli, score, por, porCss, small, setBetter, asset, U, vw, vh, obr } from './kit';
 import { karty } from './karty';
 import { STOLKY, spoluhraci } from '../game/karty';
 import { hrnec } from './hrnec';
@@ -1902,13 +1902,17 @@ export class Ui extends Panels implements UI {
     (e as any)._s = s;
     // u pravého okraje by se okénko smrsklo podle toho, kde zrovna stojí: měří se od levého kraje
     e.style.left = '0px';
-    const r = obr(e),
-      W = vw(),
+    const W = vw(),
       H = vh(),
       // při stavění končí obrazovka nad řádkem s nápovědou
       stav = this.st.on || this.zar.on ? obr(document.querySelector('.sth') || document.querySelector('.stb')!).top : 0,
-      bot = stav > 0 ? H - stav + 8 : small() ? 130 : 96;
-    const Y = (y: number) => clamp(y, small() ? 92 : 60, Math.max(8, H - r.height - bot)),
+      bot = stav > 0 ? H - stav + 8 : small() ? 130 : 96,
+      nad = small() ? 92 : 60;
+    // vyšší než místo mezi ukazateli a lištou být nemůže, na malém displeji je smí zakrýt; co se nevejde, to se posouvá uvnitř
+    e.style.maxHeight = Math.min(H - 16, Math.max(H - bot - nad, 440)) + 'px';
+    const r = obr(e),
+      dole = Math.max(8, H - r.height - bot),
+      Y = (y: number) => clamp(y, Math.min(nad, dole), dole),
       me = this.G.me,
       vlevo = s.x - r.width - 40,
       // okénko nemá zakrýt postavu: když by na ni vpravo sedlo a vlevo ne, otevře se vlevo
@@ -1938,17 +1942,20 @@ export class Ui extends Panels implements UI {
     if (own && !L.length && !first) return this.bag('sklad');
     const e = this.pop([b.x + b.w / 2, G.lvl.y + 1, b.z + b.d / 2], '', 'loot'),
       // místo pro věci, které se teprve objeví, je vidět od začátku: okénko se po otevření už nehne ani nezmění šířku
-      draw = (n: number) => {
-        e.innerHTML = `<h3>${ic(b.id.startsWith('u:') ? 'bag' : 'crate')}${b.cs}<small>${Math.round(kg())}/${maxKg()} kg</small></h3><div class="gr">${
-          L.map((s, i) =>
-            itm(s, i, i >= n ? 'ceka' : i === n - 1 && first ? 'pop' : '', shanim(G, s.i) ? `<span class="zk sh">${ic('note')}</span>` : '')
-          ).join('') || `<div style="padding:12px 8px;font:16px 'PT Mono';color:var(--t3)">Prázdno.</div>`
-        }</div>${
-          L.length
-            ? `<button class="bt g ${n < L.length ? 'ceka' : ''}" data-l="all" style="width:100%;margin-top:9px">${ic('hand')}Vzít vše<kbd>mezera</kbd></button>${L.some(s => s.n > 1) ? `<div class="kpr ${n < L.length ? 'ceka' : ''}">pravé tlačítko: jeden kus, drž a jedou další</div>` : ''}`
-            : ''
-        }${sem ? `<button class="tb" data-l="sem" style="width:100%;margin-top:6px;justify-content:center" data-tip="Dát sem svoje věci|Počkají tu na tebe. Místo najdeš na plánu města.">${ic('bag')}Dát sem něco</button>` : ''}`;
-      };
+      draw = (n: number) =>
+        // seznam zůstane odrolovaný tam, kde byl
+        prekresli(
+          e,
+          `<h3>${ic(b.id.startsWith('u:') ? 'bag' : 'crate')}${b.cs}<small>${Math.round(kg())}/${maxKg()} kg</small></h3><div class="gr scr">${
+            L.map((s, i) =>
+              itm(s, i, i >= n ? 'ceka' : i === n - 1 && first ? 'pop' : '', shanim(G, s.i) ? `<span class="zk sh">${ic('note')}</span>` : '')
+            ).join('') || `<div style="padding:12px 8px;font:16px 'PT Mono';color:var(--t3)">Prázdno.</div>`
+          }</div>${
+            L.length
+              ? `<button class="bt g ${n < L.length ? 'ceka' : ''}" data-l="all" style="width:100%;margin-top:9px">${ic('hand')}Vzít vše<kbd>mezera</kbd></button>${L.some(s => s.n > 1) ? `<div class="kpr ${n < L.length ? 'ceka' : ''}">pravé tlačítko: jeden kus, drž a jedou další</div>` : ''}`
+              : ''
+          }${sem ? `<button class="tb" data-l="sem" style="width:100%;margin-top:6px;justify-content:center" data-tip="Dát sem svoje věci|Počkají tu na tebe. Místo najdeš na plánu města.">${ic('bag')}Dát sem něco</button>` : ''}`
+        );
     e.classList.add('nal');
     const grab = (s: St, n = s.n) => {
       const lehky = kg() <= maxKg(),
@@ -2017,7 +2024,16 @@ export class Ui extends Panels implements UI {
     );
     e.addEventListener('contextmenu', ev => ev.preventDefault());
     draw(first ? 0 : L.length);
+    // teprve teď je jasné, jak je okénko velké a jestli by zakrylo postavu
+    delete (e as any)._l;
     this.fit(e);
+    const g = e.querySelector('.gr')!;
+    // plná bedna je širší, ať se v ní míň roluje; šířka pak zůstane, i když věcí ubude
+    if (g.scrollHeight > g.clientHeight + 1) {
+      e.classList.add('vel');
+      delete (e as any)._l;
+      this.fit(e);
+    }
     if (!first) return;
     for (let i = 1; i <= L.length; i++) {
       await wait(i === 1 ? 120 : 330);
