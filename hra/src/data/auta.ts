@@ -375,6 +375,32 @@ export const SPOJ: AutoD = A({
 export const AUT: Record<string, AutoD> = Object.fromEntries([...AUTA, SPOJ].map(a => [a.id, a]));
 /** Po kolejích jezdí jen tohle. */
 export const poKoleji = (t: string) => AUT[t]?.kudy === 'koleje';
+/** Jak se o vozidle mluví ve větě. Hra neříká „auto“ vlaku ani saním. */
+const VETY = {
+  auto: { z: 'z auta', v: 'v autě', do: 'do auta', ceho: 'auta', plne: 'Auto je plné' },
+  vlak: { z: 'z vlaku', v: 've vlaku', do: 'do vlaku', ceho: 'vlaku', plne: 'Vlak je plný' },
+  drezina: { z: 'z drezíny', v: 'na drezíně', do: 'na drezínu', ceho: 'drezíny', plne: 'Drezína je plná' },
+  sane: { z: 'ze saní', v: 'na saních', do: 'na sáně', ceho: 'saní', plne: 'Sáně jsou plné' },
+  kolo: { z: 'z kola', v: 'na kole', do: 'na kolo', ceho: 'kola', plne: 'Na kolo se víc nevejde' },
+  lod: { z: 'z lodi', v: 'na lodi', do: 'na loď', ceho: 'lodi', plne: 'Loď je plná' },
+  letadlo: { z: 'z letadla', v: 'v letadle', do: 'do letadla', ceho: 'letadla', plne: 'Letadlo je plné' }
+};
+const DRUH_V: Record<string, keyof typeof VETY> = {
+  drezina: 'drezina',
+  motorova: 'drezina',
+  parni: 'vlak',
+  vlak: 'vlak',
+  obrneny: 'vlak',
+  kolos: 'vlak',
+  spoj: 'vlak',
+  sane: 'sane',
+  sobi: 'sane',
+  kolo: 'kolo',
+  lod: 'lod',
+  an2: 'letadlo'
+};
+/** „z vlaku“, „v autě“, „do letadla“… Kdo nemá vozidlo, toho se to týká jako auta. */
+export const veVete = (t: string | undefined, pad: keyof (typeof VETY)['auto']): string => VETY[(t && DRUH_V[t]) || 'auto'][pad];
 /** Pod kolik procent už vůz sám nejede. */
 export const NEJEDE = 8;
 export interface VylD {

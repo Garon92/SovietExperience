@@ -10,7 +10,7 @@ import { Svaz, IX, N, M, kmI, zprava, silnice } from './svaz';
 import { CITIES, MESTO } from '../data/cities';
 import { ITEMS, Item } from '../data/items';
 import { ZBOZI, ZB, ZBI, koho, OTRESY, objem } from '../data/zbozi';
-import { AUT } from '../data/auta';
+import { AUT, veVete } from '../data/auta';
 import { soucetV, type LokN, type StrojSvuj } from '../data/vagony';
 import { korbaU } from '../data/tuning';
 import type { City } from '../core/state';
@@ -773,7 +773,7 @@ export const procNevejde = (i: string, n: number, kam: Kam): string =>
     ? ''
     : kam === 'batoh'
       ? `Do batohu se toho vejde jen ${vejde(kam, i)}. Vezmi to autem.`
-      : `Do auta se toho vejde jen ${vejde(kam, i)}.`;
+      : `Vejde se toho ${veVete(kam === 'sklad' ? vlakSklad()?.t : ((S.auta || []) as Auto[]).find(a => a.id === kam)?.t, 'do')} jen ${vejde(kam, i)}.`;
 /** Proč zakázku teď vzít nejde. */
 export const procZak = (z: Zak, kam: Kam): string =>
   mojeZak().length >= 6 ? 'Šest zakázek naráz stačí.' : veze(z) ? procNevejde(z.i, z.n, kam) : '';

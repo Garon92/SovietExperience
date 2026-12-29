@@ -25,7 +25,7 @@ import * as Z from '../game/zastavky';
 import { cenaZast } from '../data/zastavky';
 import type { Zast } from '../data/zastavky';
 import { misto, okoli, jeMale, DRUH, Male, kMestu, obecM, odVlaku } from '../data/mista';
-import { AUT } from '../data/auta';
+import { AUT, veVete } from '../data/auta';
 import { ZBOZI, ZB } from '../data/zbozi';
 import { DRUHY_P, podzemiM } from '../data/podzemi';
 import { ic, el, im, dni, por, small } from './kit';
@@ -790,7 +790,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       ${c.ne ? `<div class="neb">${ic('x')}<span>${c.ne}</span>${c.zed && c.zed !== id && c.zed !== zde ? `<button class="tb" data-zed>${ic('train')}Dojet tam</button>` : ''}</div>` : smrt ? `<div class="neb" ${T('Tahle cesta tě zabije', dop.rany ? 'Nejdřív se ošetři.' : 'Pomůže teplejší oblečení, víc jídla v batohu, nebo auto.')}>${ic('skull')}Tohle bys nepřežil${S.zena ? 'a' : ''}</div>` : ''}
       ${oKolejich(c, id)}${
         prib.length
-          ? `<div class="kol"><b ${T('Vezmeš s sebou', 'Leží to doma nebo v autě. Při odjezdu se to samo přibalí.')}>${ic('bag')}Vezmeš s sebou</b>${prib
+          ? `<div class="kol"><b ${T('Vezmeš s sebou', `Leží to doma nebo ${veVete(c.auto?.t, 'v')}. Při odjezdu se to samo přibalí.`)}>${ic('bag')}Vezmeš s sebou</b>${prib
               .map(i => `<span ${T(it(i).cs, it(i).hint || '')}>${im(i)}</span>`)
               .join('')}</div>`
           : ''
@@ -822,7 +822,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                 sv.jinde.length
                   ? 'Kdo čeká jinde, pro toho napřed zajeď.'
                   : sv.ceka.length
-                    ? 'Všichni se nevejdou. Kdo zbude, počká na větší auto.'
+                    ? 'Všichni se nevejdou. Kdo zbude, počká, až bude víc místa.'
                     : 'Koho slíbíš dovézt, ten jede s tebou. Jídlo má svoje.',
                 [
                   ...sv.jede.map(q => [S.lide[q]?.name || '', 'jede'] as [string, string]),
@@ -847,8 +847,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                 c.sucho
                   ? 'Na celou cestu nestačí. Vlak nezůstane stát: na zbytek se topí tím, co se u trati nasbírá, a to se vleče.'
                   : c.pal[0] === 'kanystr'
-                    ? 'Kanystry z auta, skladu i batohu. Co nedohoří, zůstane v nádrži.'
-                    : 'Bere se z auta, skladu i batohu.',
+                    ? `Kanystry ${veVete(c.auto?.t, 'z')}, ze skladu i z batohu. Co nedohoří, zůstane v nádrži.`
+                    : `Bere se ${veVete(c.auto?.t, 'z')}, ze skladu i z batohu.`,
                 [
                   [c.pal[0] === 'kanystr' ? 'spálí kanystrů' : c.sucho ? 'bylo by třeba' : 'spálí', kusu(c.sucho?.n ?? c.pal[1])],
                   ...(c.sucho ? [['zdrží to', jak(c.sucho.dni)] as [string, string]] : []),
@@ -905,8 +905,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         <div class="${c.neb > 45 ? 'z' : ''}" ${T('Přepadení', 'Šance, že tě po cestě někdo zastaví.', c.zneb as any)}>${ic('bandita')}<span>přepadení</span><b>${c.neb} %</b></div>
         ${
           c.por
-            ? `<div class="${c.por > 30 ? 'z' : ''}" ${T('Porucha', 'Čím horší stav auta, tím častější.', [
-                ['stav auta', Math.round(c.auto!.st) + ' %'],
+            ? `<div class="${c.por > 30 ? 'z' : ''}" ${T('Porucha', `Čím horší stav ${veVete(c.auto?.t, 'ceho')}, tím častější.`, [
+                ['stav ' + veVete(c.auto?.t, 'ceho'), Math.round(c.auto!.st) + ' %'],
                 ['řízení', Math.floor(S.dov.riz)]
               ])}>${ic('oprava')}<span>porucha</span><b>${c.por} %</b></div>`
             : ''
@@ -929,12 +929,12 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ${c.led ? `<div class="z" ${T('Tenký led', 'Jede se po řece. Čím těžší auto, tím větší sázka.', [['praskne', c.led + ' %']], 'Rodák z Povolží ví, kudy.')}>${ic('led')}<span>led praskne</span><b>${c.led} %</b></div>` : ''}
       </div>
       ${cenyTam(id)}${zak.length ? `<div class="kol">${zak.map(z => `<span ${T('Zakázka', O.zakJm(z), [['do dne', z.do]])}>${ic('papir')}${im(z.i)}${z.n}×</span>`).join('')}</div>` : ''}
-      ${dok ? `<button class="bt dok" data-dok ${T('Dokoupit palivo', 'Koupí se na zdejším trhu a naloží rovnou do auta.', [[it(dok.i).cs.toLowerCase(), dok.n + '×']])}>${ic('fuel')}Dokoupit ${dok.n}× ${it(dok.i).cs.toLowerCase()} za ${cz(dok.cena)}${O.smena() ? '' : ' ₽'}</button>` : ''}
+      ${dok ? `<button class="bt dok" data-dok ${T('Dokoupit palivo', `Koupí se na zdejším trhu a naloží rovnou ${veVete(c.auto?.t, 'do')}.`, [[it(dok.i).cs.toLowerCase(), dok.n + '×']])}>${ic('fuel')}Dokoupit ${dok.n}× ${it(dok.i).cs.toLowerCase()} za ${cz(dok.cena)}${O.smena() ? '' : ' ₽'}</button>` : ''}
       ${
         ch.length
           ? `<div class="kol cht"><em>chtějí</em>${chtejiHtml(ch)}${
               jdeVzit(ch)
-                ? `<button class="tb" data-vzit ${T('Vzít s sebou', 'Co chybí, vezme se ze skladu do auta nebo do batohu.')}>${ic('sklad')}Vzít ze skladu</button>`
+                ? `<button class="tb" data-vzit ${T('Vzít s sebou', `Co chybí, vezme se ze skladu ${veVete(c.auto?.t, 'do')} nebo do batohu.`)}>${ic('sklad')}Vzít ze skladu</button>`
                 : ''
             }</div>`
           : ''
@@ -944,7 +944,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           ({ a, L }, i) =>
             `<div class="kol cht"><em style="display:flex;align-items:center;gap:6px;width:100%" ${T(AUT[a.t].cs, 'Stojí tam na opravu. Tohle je potřeba, vezmi to s sebou. Opravuje se na místě.')}>${ic(AUT[a.t].kudy === 'koleje' ? 'train' : 'wrench')} Na opravu tam stojí ${AUT[a.t].cs.toLowerCase()}</em>${chtejiHtml(L, false, 'Na opravu')}${
               jdeVzit(L)
-                ? `<button class="tb" data-dily="${i}" ${T('Vzít s sebou', 'Co chybí, vezme se ze skladu do auta nebo do batohu.')}>${ic('sklad')}Vzít ze skladu</button>`
+                ? `<button class="tb" data-dily="${i}" ${T('Vzít s sebou', `Co chybí, vezme se ze skladu ${veVete(c.auto?.t, 'do')} nebo do batohu.`)}>${ic('sklad')}Vzít ze skladu</button>`
                 : ''
             }</div>`
         )
@@ -958,9 +958,9 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           : ''
       }${
         c.auto && !naVlaku() && !D.jeSpoj(c.auto) && !jeMale(id) && !jeMale(zde) && !c.ne
-          ? `<button class="bt" data-tr ${T('Stálá trasa', 'Auto bude jezdit samo tam a zpátky a obchodovat.')}>${ic('karavana')}Trasa</button>`
+          ? `<button class="bt" data-tr ${T('Stálá trasa', 'Bude jezdit bez tebe tam a zpátky a obchodovat.')}>${ic('karavana')}Trasa</button>`
           : !c.auto && !naVlaku() && !jeMale(id) && !jeMale(zde)
-            ? `<button class="bt" disabled ${T('Stálá trasa', 'Auto by jezdilo samo tam a zpátky a vozilo zboží, třeba rovnou do skladu ke strojům.', undefined, S.auta?.some(a => a.kde === S.city && a.st > 0) ? 'Nahoře vyber auto.' : 'Napřed sežeň auto: prodávají je na autoplacu, nebo sprav vrak.')}>${ic('karavana')}Trasa</button>`
+            ? `<button class="bt" disabled ${T('Stálá trasa', 'Auto by jezdilo samo tam a zpátky a vozilo zboží, třeba rovnou do skladu ke strojům.', undefined, S.auta?.some(a => a.kde === S.city && a.st > 0) ? 'Nahoře vyber, čím se má jezdit.' : 'Napřed sežeň auto: prodávají je na autoplacu, nebo sprav vrak.')}>${ic('karavana')}Trasa</button>`
             : ''
       }</div></div>`
     );

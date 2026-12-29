@@ -1,25 +1,11 @@
 // Z čeho se to vezme: věci s tím, kolik jich je a kolik chybí, a pod nimi, odkud se opravdu vezmou. Stejně v depu, ve výbavě, na trati i na mapě.
 import { S, it } from '../core/state';
+import { veVete } from '../data/auta';
 import * as K from '../game/koleje';
 import { poRuce, nakladK, vlakSklad, type Auto, type Kam } from '../game/obchod';
 import { im } from './kit';
 import { T } from './rozhovor';
 
-/** Druh vozidla ve větě „vezme se …“. */
-const zVozu = (t: string) =>
-  ({
-    drezina: 'z drezíny',
-    motorova: 'z drezíny',
-    kolo: 'z kola',
-    sane: 'ze saní',
-    sobi: 'ze saní',
-    lod: 'z lodi',
-    an2: 'z letadla',
-    parni: 'z vlaku',
-    vlak: 'z vlaku',
-    obrneny: 'z vlaku',
-    kolos: 'z vlaku'
-  })[t] || 'z auta';
 /** „ze skladu“, „z batohu“, „z vlaku Santa“ */
 export function odkudCs(k: Kam): string {
   if (k === 'batoh') return 'z batohu';
@@ -27,7 +13,7 @@ export function odkudCs(k: Kam): string {
   const a = k === 'sklad' ? vlakSklad() : ((S.auta || []) as Auto[]).find(x => x.id === k);
   if (!a) return 'ze skladu';
   // víc stejných vozů v řadě se pozná jen podle jména
-  return zVozu(a.t) + (a.jm ? ' ' + a.jm : '');
+  return veVete(a.t, 'z') + (a.jm ? ' ' + a.jm : '');
 }
 /** Kolik jich je a kde: i to, co se nevezme, protože je dřív po ruce jinde. */
 const kdeJsou = (i: string): [string, number][] =>

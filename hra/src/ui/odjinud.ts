@@ -31,7 +31,7 @@ export function odjinudOkno(ui: Ui, z: Zbozi) {
       }<div class="cty pp">${ic('karavana')}<b>${jezdi ? 'Stálá trasa' : 'Cesta'}</b><p>${
         !m
           ? 'Teď nikde poblíž nemají dost. Zkus to za pár dní.'
-          : (jezdi ? 'Auto to vozí samo a vykládá ti to rovnou do skladu ke strojům. ' : 'Dojeď pro to a přivez plné auto. ') +
+          : (jezdi ? 'Vozí se to samo a rovnou do skladu ke strojům. ' : 'Dojeď pro to a přivez plné auto. ') +
             `Nejblíž toho mají dost: ${misto(m.id)!.cs}, ${mn(Math.round(m.km), 'kilometr', 'kilometry', 'kilometrů')}.` +
             (auto ? '' : ' Chce to auto: koupíš ho na autoplacu, nebo spravíš vrak.')
       }</p>${m ? `<button class="bt g" data-map>${ic('map')}Na mapě</button>` : ''}</div>`,

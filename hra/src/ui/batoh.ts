@@ -35,7 +35,7 @@ import { uziti } from '../data/uziti';
 import { PERKS, MOD, Mod } from '../data/rules';
 import { POV, rodem, postavicka } from '../data/postava';
 import { jdePouzit, kolemVoda, kolikDa } from '../game/pouziti';
-import { AUT } from '../data/auta';
+import { AUT, veVete } from '../data/auta';
 import { autaTu, autoJm, kapacita, nakladK, nespaleno, vCisterne, vejde, lehkeLetadlo, zabira, type Kam, hotove } from '../game/obchod';
 import { kusu, kVylozeni, vedle, srovnej, vyloz } from '../game/veci';
 import type { Box } from '../world/level';
@@ -233,6 +233,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     sada = (k: Kde) => (k === 'store' && kam ? (kam === TADY ? tady() : kam === DOMA ? skladDoma() : nakladK(kam)) : S.inv),
     jmK = (k: Kam) =>
       k === TADY ? skrin?.cs || 'Odložit tady' : k === DOMA ? 'Doma' : k === 'sklad' ? 'Sklad' : autoJm(autaTu().find(a => a.id === k)!),
+    /** druh vozidla, které je zrovna druhou stranou */ druhV = (k: Kam) => autaTu().find(a => a.id === k)?.t,
     icK = (k: Kam) => (k === DOMA ? 'home' : k === TADY || k === 'sklad' ? 'crate' : AUT[autaTu().find(a => a.id === k)!.t].ic),
     sedi = (s: St) => {
       const d = it(s);
@@ -315,7 +316,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       return pruh(
         `${cs(n)} / ${cs(m)} beden · ${cena} ₽`,
         n / m,
-        `Náklad|Pojede s tebou, kam pojede auto.|naloženo=${cs(n)} beden;uveze=${cs(m)} beden${C.max ? `;v cisternách=${cs(C.je)} z ${cs(C.max)}` : ''}`,
+        `Náklad|Pojede všude s tebou.|naloženo=${cs(n)} beden;uveze=${cs(m)} beden${C.max ? `;v cisternách=${cs(C.je)} z ${cs(C.max)}` : ''}`,
         n > m + 0.01
       );
     };
@@ -331,7 +332,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
               home || sVse
                 ? `<span class="srv">${
                     sVse
-                      ? `<button class="bt" data-vse="1" ${kVylozeni(l).length ? '' : 'disabled'} data-tip="${jenNeco() ? 'Přendat, co je vidět' : 'Přendat celý batoh'}|${kam === 'sklad' ? 'Najednou do skladu' : 'Najednou do auta'}. Co máš na sobě, zůstane.${kVylozeni(l).length < l.length ? ' Památka, která působí z kapsy, taky.' : ''}|${jenNeco() ? 'Podle toho, co máš nahoře vybrané.' : 'Nahoře jde vybrat jen jídlo, léky a další.'}">${ic(icK(kam as Kam))}${jenNeco() ? 'Tyhle' : 'Vše'} ${kam === 'sklad' ? 'do skladu' : 'naložit'}</button>`
+                      ? `<button class="bt" data-vse="1" ${kVylozeni(l).length ? '' : 'disabled'} data-tip="${jenNeco() ? 'Přendat, co je vidět' : 'Přendat celý batoh'}|Najednou ${kam === 'sklad' ? 'do skladu' : veVete(druhV(kam!), 'do')}. Co máš na sobě, zůstane.${kVylozeni(l).length < l.length ? ' Památka, která působí z kapsy, taky.' : ''}|${jenNeco() ? 'Podle toho, co máš nahoře vybrané.' : 'Nahoře jde vybrat jen jídlo, léky a další.'}">${ic(icK(kam as Kam))}${jenNeco() ? 'Tyhle' : 'Vše'} ${kam === 'sklad' ? 'do skladu' : 'naložit'}</button>`
                       : ''
                   }`
                 : ''
@@ -546,7 +547,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     zapis(G.c, zem);
   };
   /** Skladem je i náklad vlaku, ve kterém hráč jede, a ten má svůj strop. */
-  const plno = () => ui.toast(kam === 'sklad' ? 'Vlak je plný' : lehkeLetadlo(autaTu().find(a => a.id === kam)) || 'Auto je plné', icK(kam!), -1);
+  const plno = () =>
+    ui.toast(kam === 'sklad' ? 'Vlak je plný' : lehkeLetadlo(autaTu().find(a => a.id === kam)) || veVete(druhV(kam!), 'plne'), icK(kam!), -1);
   /** Zamčenou věc nejde nechat ležet venku, ať se to zkusí kterýmkoli způsobem. Do skříně, skladu a auta ano. */
   const drziZamek = (s: St) => kam === TADY && (!skrin || skrin.zem) && jeZam(s) && (ui.toast('Je to zamčené', 'zamek', -1), true);
   const udelej = (a: string, s: St, odkud: Kde, n = s.n, misto?: Slot) => {
@@ -744,7 +746,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
   /** Shift: přendá n kusů na druhou stranu. */
   const prendej = (f: [St, Kde], n = f[0].n) => {
     if (f[1] === 'eq') return udelej('off', f[0], 'eq');
-    if (!kam) return ui.toast('Není kam. Sklad je doma, auto stojí u domu', 'crate', -1);
+    if (!kam) return ui.toast('Není kam. Sklad je doma a vozidla stojí venku', 'crate', -1);
     udelej(f[1] === 'store' ? 'take' : 'put', f[0], f[1], n);
   };
   let last = 0,
@@ -825,7 +827,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       audio.sfx(r.dal ? 'loot' : 'locked', { vol: 0.6 });
       if (r.plno)
         ui.toast(
-          `${kam === 'sklad' ? 'Vlak' : 'Auto'} je pln${kam === 'sklad' ? 'ý' : 'é'}, u tebe zůstalo ${mn(r.plno, 'kus', 'kusy', 'kusů')}`,
+          `${kam === 'sklad' ? 'Vlak je plný' : veVete(druhV(kam), 'plne')}, u tebe zůstalo ${mn(r.plno, 'kus', 'kusy', 'kusů')}`,
           icK(kam),
           -1
         );

@@ -53,7 +53,7 @@ import { cvic } from './vyvoj';
 import { mn } from '../core/rod';
 import { kamNovy, kolikParty, ulehl } from './parta';
 import { zapis } from './denik';
-import { AUT, naSkluz } from '../data/auta';
+import { AUT, naSkluz, veVete } from '../data/auta';
 import { maDomov, domov, jeOsada, skladDoma } from './svet';
 import { Auto, autaTu, cz, vejde } from './obchod';
 import { novaIdA } from './doprava';
@@ -478,13 +478,13 @@ export const FRAKCE_CS: Record<string, string> = {
 export const povCs = (k: string) =>
   k === 'm' ? (CESTA ? 'pověst, ' + misto(CESTA.kam)!.cs : 'pověst tady') : k[0] === 'k' ? 'pověst v kraji' : FRAKCE_CS[k.slice(2)] || k;
 /** Větší náklad od hlasu: nejdřív do auta, zbytek dovezou domů. Kdo nemá auto ani domov, ten si odnese, co unese. */
-function odvez(i: string, n: number, kam: { auto: boolean; dny: number }) {
+function odvez(i: string, n: number, kam: { /** druh vozidla, do kterého se naložilo */ auto: string; dny: number }) {
   for (const a of autaTu()) {
     const v = Math.min(n, vejde(a.id, i));
     if (v < 1) continue;
     add(a.nak, kusy(i, v));
     n -= v;
-    kam.auto = true;
+    kam.auto = a.t;
   }
   if (n < 1) return;
   const d = domov();
@@ -550,14 +550,14 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
       take(S.inv, s, n);
     }
   for (const [i, n] of f.vez || []) spend(dosah(kde, G), i, n);
-  const kam = { auto: false, dny: 0 };
+  const kam = { auto: '', dny: 0 };
   for (const [i, n] of f.skl || []) {
     got.push({ i, n: uHlasu ? n : zKrabic(i, n) });
     if (uHlasu) odvez(i, n, kam);
     else pribude(f.domu ? skladDoma() : S.store, i, n);
   }
-  if (kam.dny) pozn.push(`${kam.auto ? 'Auto je plné, zbytek' : 'Náklad'} dovezou domů za ${mn(kam.dny, 'den', 'dny', 'dní')}`);
-  else if (kam.auto) pozn.push('Naloženo do auta');
+  if (kam.dny) pozn.push(`${kam.auto ? veVete(kam.auto, 'plne') + ', zbytek' : 'Náklad'} dovezou domů za ${mn(kam.dny, 'den', 'dny', 'dní')}`);
+  else if (kam.auto) pozn.push('Naloženo ' + veVete(kam.auto, 'do'));
   if (f.jm) {
     const s = f.jm !== '?' && !S.stats['jm:' + f.jm] ? jmenovana(f.jm) : pojmenovana(c.kraj || 'stred', 1);
     if (s) {

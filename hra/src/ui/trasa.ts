@@ -279,7 +279,7 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
           : o.ne || `Podle cen, které znáš${o.stare ? ` (${dni(o.stare)} staré)` : ''}, i s mzdou, palivem a opravami.`,
       o.proc,
       o.uz
-        ? `Už tu ${o.uz === 1 ? 'jezdí jedno tvoje auto' : o.uz < 5 ? `jezdí ${o.uz} tvoje auta` : `jezdí ${o.uz} tvých aut`}, ceny si srážejí navzájem.`
+        ? `Už sem ${o.uz === 1 ? 'vede jedna tvoje trasa' : o.uz < 5 ? `vedou ${o.uz} tvoje trasy` : `vede ${o.uz} tvých tras`}, ceny si srážejí navzájem.`
         : ''
     )}>${
       o.ne

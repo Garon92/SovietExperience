@@ -5,7 +5,7 @@ import { POV } from '../../src/data/postava';
 import { semeno } from '../../src/data/mista';
 import { MESTO } from '../../src/data/cities';
 import { KRAJ } from '../../src/data/kraje';
-import { AUTA } from '../../src/data/auta';
+import { AUTA, naSkluz, veVete } from '../../src/data/auta';
 import { velikost, zapomen } from '../../src/game/mesto';
 import { S, setS, newSave, cityS, mk, has } from '../../src/core/state';
 import { postav } from '../../src/game/svet';
@@ -179,6 +179,11 @@ for (const t of ['parni', 'vlak']) {
     has(S.store, 'uhli') === 0 && has(S.store, 'drevo') === 40 - 5 * POLEN,
     `po patnácti uhlí zbylo ${has(S.store, 'uhli')} uhlí a ${has(S.store, 'drevo')} polen`
   );
+}
+// ——— „auto“ se říká jen autu: vlak, sáně, loď i letadlo mají ve větách svoje jméno ———
+for (const d of AUTA) {
+  const auto = d.kudy === 'silnice' && !naSkluz(d.id) && d.id !== 'kolo';
+  for (const p of ['z', 'v', 'do', 'ceho', 'plne'] as const) over(/aut[aeoě]/i.test(veVete(d.id, p)) === auto, `${d.cs}: „${veVete(d.id, p)}“`);
 }
 void cenaUseku;
 console.log(zle ? `${zle} chyb z ${n}` : `vlak nikde neuvázne: ${n} situací`);

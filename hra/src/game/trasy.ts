@@ -608,7 +608,7 @@ export function zalozTrasu(G: Hra, a: Auto, x: string, y: string, tam: string, z
   const j = jizda(G, a, x, y);
   if (j.ne) return j.ne;
   if (a.nak.length) return 'Nejdřív vylož náklad';
-  if (a.st < 20) return 'Auto by nedojelo';
+  if (a.st < 20) return 'Takhle by to nedojelo, napřed oprava';
   const t: Trasa = {
     id: 't' + S.t.toString(36) + a.id.slice(-3),
     auto: a.id,
@@ -786,7 +786,7 @@ export function denTras(G: Hra, N: string[]) {
     cvic('vel', 20, 'trasy' + dayN());
   }
   if (ceka) N.push('Řidiči stojí. Není na výplaty');
-  if (such) N.push(such > 1 ? 'Auta na trasách stojí. Není na palivo' : 'Auto na trase stojí. Není na palivo');
+  if (such) N.push(such > 1 ? 'Na trasách se stojí. Není na palivo' : 'Na trase se stojí. Není na palivo');
   if (Math.abs(celkem) >= 1) N.push(`Trasy: ${celkem > 0 ? '+' : '−'}${cz(Math.abs(Math.round(celkem)))} ₽`);
 }
 /** Závěje, které má vlak s frézou na své trase před sebou, a kde na ní leží: 0 v A, 1 v B. */
@@ -866,7 +866,7 @@ function prepadena(t: Trasa, a: Auto, N: string[]) {
     );
     for (const n of t.nak) t.dnes -= n[2];
     t.nak = undefined;
-  } else N.push(`${u}: auto dostalo zásah`);
+  } else N.push(`${u}: vůz dostal zásah`);
   t.stoji = dayN() + 1;
   zapis('skull', `Přepadená trasa ${u}`);
 }
