@@ -111,7 +111,7 @@ import { ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity
 import type { Crew } from '../core/state';
 import { rng, R, hash, clamp, lerp, type Rng } from '../core/rng';
 import { Unit, wait, SPD } from './units';
-import { clovekTady, odesel, say, zapomenLidi, objednany, ulozRance } from './people';
+import { clovekTady, makeNpc, odesel, say, zapomenLidi, zClovek, objednany, ulozRance } from './people';
 import { druhSem, pustDruha, ztrata, zmizi, druzinaPryc, druzinaSem, zaMnou, hojeni, lezi, pridejZdravi, ulehl } from './parta';
 import { cekaUroven, cvic, doplnVolby } from './vyvoj';
 import { behDvora, hlidejNormu } from './norma';
@@ -1199,8 +1199,30 @@ export class Game {
     usadVenku(this, this.street);
     usadUCaje(this, this.street);
     partaNaDvore(this, this.street);
+    this.poSvetlici();
+    this.jednou();
     if (!this.floor) this.units = this.street;
     zivyDvur(this);
+  }
+  /** Kdo je zrovna u hráče uvnitř, ten nestojí zároveň venku. */
+  jednou() {
+    if (!this.floor || this.units === this.street) return;
+    const tu = new Set(this.units.flatMap(u => (u.st !== 'mrtvy' && u.npc?.c ? [u.npc.c.id] : [])));
+    for (const u of this.street.filter(u => u.npc?.c && tu.has(u.npc.c.id))) {
+      u.dispose();
+      this.street.splice(this.street.indexOf(u), 1);
+    }
+  }
+  /** Koho přivolala světlice, ten počká stejně dlouho jako ostatní na ulici: do soumraku nebo do svítání. */
+  private poSvetlici() {
+    const c = this.c,
+      q = c.svet;
+    if (!q) return;
+    if (q.k !== this.ulSm || c.met[q.id] || c.dead[q.id]) return void delete c.svet;
+    if (this.street.some(u => u.id === q.id)) return;
+    const znamy = q.c && S.lide[q.c];
+    if (znamy && (znamy.mrtvy || this.street.some(u => u.npc?.c === znamy))) return;
+    this.npc(znamy ? zClovek(q.id, znamy, q.s, q.o) : makeNpc(q.id, q.s, q.o, c.kraj), q.p, this.street, 0);
   }
   /** kdo se před rvačkou schoval do vchodu */ schovani: Schovany[] = [];
   /** Se soumrakem a s úsvitem se ulice vymění. */

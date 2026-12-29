@@ -45,7 +45,6 @@ export function kazeta(G: Hra, s: St): boolean {
   dejUc('hudba', 600);
   audio.sfx('radio');
   cvic('rec', 20, 'kazeta');
-  G.pass(15);
   G.hrajKazetu(k);
   return true;
 }
@@ -104,6 +103,8 @@ export function vyfot(G: Hra): boolean {
   G.e.flash = 0.9;
   audio.sfx('foto');
   G.pass(5);
+  // koho to s foťákem v ruce složilo, ten nic neposlal: film i místo v redakci mu zůstanou
+  if (G.poSmrti()) return false;
   if (!B || A.includes(k)) {
     G.ui.toast(B ? 'Tohle už redakce má' : 'Není co fotit', 'foto');
     return false;

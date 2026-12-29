@@ -250,6 +250,8 @@ export interface City {
   dead: Record<string, 1>;
   /** koho hráč uspal a do kdy: přežije schody i uložení */ spi?: Record<string, number>;
   /** se kterými sousedy se dnes už pozdravil: číslo dne */ zdrav?: Record<string, number>;
+  /** kdo přišel na světlici: kde stojí, do které směny počká a jestli je to známý */
+  svet?: { id: string; s: number; o: boolean; p: [number, number]; k: string; c?: string };
   seen: string;
   /** hráč sem poprvé nedošel, donesli ho: první návštěva se počítá, až přijde po svých */ donesen?: 1;
   /** vojenská mapa rozložená ve vlaku u nástupiště: město se odkryje, až do něj hráč vystoupí */ mapa?: 1;

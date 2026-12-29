@@ -28,7 +28,7 @@ import { castka, sDluhem, zapl } from './platba';
 import { T } from './rozhovor';
 import { celaHtml, posliCety } from './trat';
 import { delkaStroje, fotoStroj, fotoVylep, VYSKA } from './vagon3d';
-import { vagony } from './vlak';
+import { stavFakt, vagony } from './vlak';
 import { staciV, veciHtml, zdrojeHtml } from './zdroje';
 import { upV } from '../data/tuning';
 
@@ -122,7 +122,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
           ? '<p>Stroj je na odpis. Pojede, ale jen krokem. Napřed ho radši oprav.</p>'
           : '<p>Jedna lokomotiva je rozbitá a jen se veze.</p>'
     }</div>${fakta([
-      ['wrench', 'stav', st + ' %', 'Čím horší, tím častěji se cestou něco pokazí.', st < 35],
+      stavFakt(a) as F,
       ['map', 'za den', O.cz(D.denKm(a)) + ' km', 'Po opravené trati. ' + D.procPomalu(a), !!D.procPomalu(a)],
       ...(AUT[a.t].pali
         ? [

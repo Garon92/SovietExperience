@@ -54,6 +54,7 @@ import { MESTO } from '../data/cities';
 import {
   ochota,
   pamatuj,
+  odhal,
   poznej,
   praniRec,
   praniJak,
@@ -490,8 +491,18 @@ const tajOff = (id: string, c: Clovek): string | undefined =>
           id === 'slibit' && c.nem
           ? 'napřed ho postav na nohy'.replace('ho', c.f ? 'ji' : 'ho')
           : undefined;
-/** Co se stane po volbě. */
+/** Hráče to složilo uprostřed řeči: nikdo už nic neřekne a nikdo nic nedostane. */
+const PADL: Odp = { t: '…' };
+/** Co se stane po volbě. Co se přitom o povaze ukáže, to si hráč pamatuje, ať na to přišel jakkoliv. */
 export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
+  const o = odpoved(G, u, id, kus);
+  if (o.rys) {
+    odhal(u.npc!.c!, o.rys);
+    u.npc!.known = true;
+  }
+  return o;
+}
+function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
   const n = u.npc!,
     c = n.c!,
     f = c.f,
@@ -512,7 +523,10 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
       if (x) n.known = true;
       return x || undefined;
     },
-    hrej = (min: number) => G.pass(min);
+    /** Uběhne čas, který spolu strávili. Koho to mezitím složilo, ten nic nedostal, nic se nedozvěděl a nic nezvládl. */ hrej = (min: number) => {
+      G.pass(min);
+      return !G.poSmrti();
+    };
   uloz(c);
   if (id === 'obchod') return { t: '', ev: 'obchod' };
   if (n.dluzi && ['vymahat', 'splatky', 'odpustit'].includes(id)) {
@@ -561,8 +575,8 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
     return { ...r, ev: 'dar', ok: true };
   }
   if (id === 'pohled') {
+    if (!hrej(4)) return PADL;
     const p = pohOd(n);
-    hrej(4);
     c.vz = clamp(c.vz + 4, -100, 100);
     return { t: veta(R.pick(n.id === 'div' ? POH_STRAZCE : POH_CLOVEK), f), ev: 'dar', ok: true, pozn: p ? ['Pohlednice: ' + p.cs] : [] };
   }
@@ -573,7 +587,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
       S.rub -= +c.pn!;
     }
     if (c.prani === 'hrob') {
-      hrej(90);
+      if (!hrej(90)) return PADL;
       if (temp() < 8) S.warm = clamp(S.warm - 16, 0, 100);
       else S.water = clamp(S.water - 10, 0, 100);
       S.nrg = clamp(S.nrg - 14, 0, 100);
@@ -627,7 +641,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
   }
   if (id === 'novina') {
     n.hot.novina = 1;
-    hrej(8);
+    if (!hrej(8)) return PADL;
     cvic('rec', 14, 'novina' + c.id);
     const z = maRys(c, 'zvedavy');
     c.vz = clamp(c.vz + (z ? 26 : 5), -100, 100);
@@ -645,9 +659,9 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
     };
   }
   if (id === 'recept') {
+    if (!hrej(10)) return PADL;
     const j = naucJidlo();
     c.rec = 1;
-    hrej(10);
     if (!j) return { t: rekni('nic', f) };
     cvic('var', 20, 'recept' + c.id);
     audio.sfx('paper');
@@ -665,7 +679,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
   if (id === 'tip' || id === 'zpravy' || id === 'osobe' || id === 'lidi') {
     n.hot[id] = (n.hot[id] || 0) + 1;
     n.asked = 1;
-    hrej(4);
+    if (!hrej(4)) return PADL;
     cvic('rec', 8, 'ptat' + c.id);
     if (id !== 'osobe' && ((maRys(c, 'mlcenlivy') && R.ch(0.7)) || (maRys(c, 'podezrivy') && c.vz < 10 && R.ch(0.5))))
       return { t: rekni('nic', f), rys: zjisti() };
@@ -693,7 +707,12 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
     // oba vklady leží na stole dřív, než se začne házet: o půlnoci je nikdo nevybere podruhé
     S.rub -= st;
     n.rub -= st;
-    hrej(15);
+    if (!hrej(15)) {
+      // nedohrálo se: každý si bere svoje
+      S.rub += st;
+      n.rub += st;
+      return PADL;
+    }
     const v = hod(m!.p!).ok;
     if (v) S.rub += st * 2;
     else n.rub += st * 2;
@@ -730,7 +749,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
       return { t: 'Díky, nepiju. Ale ty si dej.', rys: 'stridmy' };
     }
     if (id === 'vodka' || id === 'caj') zaplat([S.inv], [[id, 1]]);
-    hrej(id === 'sachy' ? 60 : id === 'vodka' ? 40 : 20);
+    if (!hrej(id === 'sachy' ? 60 : id === 'vodka' ? 40 : 20)) return PADL;
     n.mood += id === 'vodka' ? 2.5 : id === 'hudba' ? 1.5 : 1.3;
     pamatuj(c, id === 'vodka' ? 'pil' : 'zahral', false);
     c.vz = clamp(c.vz + (id === 'sachy' ? 14 : 9) + (id === 'vodka' && maRys(c, 'opilec') ? 16 : 0), -100, 100);
@@ -765,7 +784,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
     const [d, v] = nej(c);
     S.rub -= cenaUceni(c, v);
     n.hot.uc = 1;
-    hrej(60);
+    if (!hrej(60)) return PADL;
     S.nrg = clamp(S.nrg - 6, 0, 100);
     cvic(d, 46 + (v - S.dov[d]) * 0.8);
     audio.sfx('level_up', { vol: 0.5 });
@@ -806,7 +825,7 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
     return { t: 'Ten odznak je z mléčných výrobků.', rys: zjisti() };
   }
   if (id === 'okrast') {
-    hrej(1);
+    if (!hrej(1)) return PADL;
     cvic('tic', 40, 'kapsa');
     const ok = hod(m!.p!, 'kapsa').ok;
     kapsaPryc(G as any, u);

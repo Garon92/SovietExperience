@@ -80,11 +80,25 @@ export const fakta = (F: Fakt[]) =>
     : '';
 const na100 = (n: number, i: string) =>
   `${n < 10 ? n.toFixed(1).replace('.', ',') : Math.round(n)} ${{ ropa: 'nafty', uhli: 'uhlí', kanystr: 'kan.' }[i] || i}`;
+/** V jakém stavu je vlak: porouchat ho může jen stroj v čele, další stroje buď pomáhají táhnout, nebo se jen vezou. */
+export function stavFakt(a: Auto): Fakt {
+  const st = Math.round(a.st),
+    L = (a.lok || []).map(l => Math.round(l.st)),
+    dalsi = Math.min(...L);
+  return L.length
+    ? [
+        'wrench',
+        'stav',
+        `${st} a ${dalsi} %`,
+        `Napřed stroj v čele: čím horší, tím častěji se cestou něco pokazí. Potom ${L.length > 1 ? 'nejhorší z dalších strojů' : 'druhý stroj'}: když je rozbitý, netáhne a jen se veze.`,
+        Math.min(st, dalsi) < 35
+      ]
+    : ['wrench', 'stav', st + ' %', 'Čím horší, tím častěji se cestou něco pokazí.', st < 35];
+}
 /** Co stroj umí. Když už je to vlak, počítá se s vagony, výbavou i dalšími stroji. */
 export function faktaStroje(a: Auto): Fakt[] {
   const A = AUT[a.t],
     ruce = D.chybiRuce(a.t, a.vag),
-    st = Math.round(D.nejhorsiSt(a)),
     V = a.vag?.length || 0;
   return [
     ['vlak', 'utáhne', vagTah(a) ? (V ? `${V} z ${vagTah(a)}` : mn(vagTah(a), 'vagon', 'vagony', 'vagonů')) : '–', 'Víc utáhne s lepšími koly a spřáhly, nebo s další lokomotivou.'],
@@ -92,7 +106,7 @@ export function faktaStroje(a: Auto): Fakt[] {
     A.pali ? ['fuel', 'na 100 km', na100(D.spalNaKm(a) * 100, A.pali[0]), 'Vagony spotřebu trochu zvednou, další lokomotiva hodně.'] : ['hand', 'palivo', 'žádné', 'Šlapeš sám.'],
     ['crate', 'uveze', O.beden(O.kapacita(a)), 'Bedna je patnáct uhlí, deset ryb nebo pět lékárniček. Víc uveze s nákladními vagony.'],
     ['people', 'posádka', ruce ? `−${Math.round((1 - D.RUCE[ruce]) * 100)} %` : A.lidi && A.lidi > 1 ? 'stačí' : 'sám', ruce ? 'Je vás na něj málo, tak pojede pomaleji. Vezmi někoho do party, nebo se vyuč strojvůdcem.' : 'Víc lidí nepotřebuje.', !!ruce],
-    ['wrench', 'stav', st + ' %', 'Čím horší, tím častěji se cestou něco pokazí.', st < 35]
+    stavFakt(a)
   ]; // prettier-ignore
 }
 /** Proč se tady vagony a lokomotivy připojit nedají. Prázdné = dají. */
@@ -423,7 +437,6 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
     } else if (q.nat !== undefined) {
       if (Q.kam === '') Q.nat = {};
       Q.nat[String(Q.kam)] = q.nat;
-      Q.celo = undefined;
       klik();
       kresli();
     } else if (q.ladi !== undefined) {

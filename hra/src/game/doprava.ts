@@ -1411,12 +1411,15 @@ export function kupAuto(n: NabA): string {
 const dilVykupu = (bp?: 1) => (bp ? 0.09 : 0.72 - prirazka() / 2);
 /** Lokomotiva navíc ve vlaku nevynese víc než sama v depu. */
 const dilVlaku = (bp?: 1) => Math.min(0.6, dilVykupu(bp));
+/** Výbava, kterou si stroj nese schovanou z doby, kdy táhl jiný vlak: každá taková sada se počítá, a každá jednou. */
+const schovane = (t: string, st: number, vl: Auto['vl']): number =>
+  vl ? cenaAuta(t, st, vl.up) - cenaAuta(t, st) + schovane(t, st, (vl as Auto).vl) : 0;
 export const vykupAuta = (a: Auto) =>
   Math.round(
     (cenaAuta(a.t, a.st, a.up) * dilVykupu(a.bp) +
       (a.vag || []).reduce((x, v) => x + vykupVagonu(v), 0) +
-      (a.lok || []).reduce((x, l) => x + cenaAuta(l.t, l.st, l.up) * dilVlaku(l.bp), 0) +
-      (cenaAuta(a.t, a.st, a.vl?.up) - cenaAuta(a.t, a.st)) * dilVlaku(a.bp)) /
+      (a.lok || []).reduce((x, l) => x + (cenaAuta(l.t, l.st, l.up) + schovane(l.t, l.st, l.vl)) * dilVlaku(l.bp), 0) +
+      schovane(a.t, a.st, a.vl) * dilVlaku(a.bp)) /
       5
   ) * 5;
 export function prodejAuto(a: Auto): boolean {

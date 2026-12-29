@@ -80,11 +80,18 @@ export const SLOTY: SlotD[] = [
     ic: 'lucerna',
     kde: 'lok',
     L: [
-      { id: 'svetla', cs: 'Silný reflektor', t: 'V noci vlak přepadnou o pětinu míň.', rub: 700, c: c('zarovka:4 aku:1 kabel:3'), h: 2 },
+      {
+        id: 'svetla',
+        cs: 'Silný reflektor',
+        t: 'Po opravené trati vlak v noci přepadnou o pětinu míň.',
+        rub: 700,
+        c: c('zarovka:4 aku:1 kabel:3'),
+        h: 2
+      },
       {
         id: 'svetla2',
         cs: 'Řada reflektorů',
-        t: 'V noci vlak přepadnou o třetinu míň.',
+        t: 'Po opravené trati vlak v noci přepadnou o třetinu míň.',
         rub: 4200,
         c: c('zarovka:10 hlinik:8 kabel:8 civka:4'),
         h: 5
@@ -92,7 +99,7 @@ export const SLOTY: SlotD[] = [
       {
         id: 'svetla3',
         cs: 'Světlomet na střeše',
-        t: 'Přepadnou ho o polovinu míň a oslepené zaskočíš.',
+        t: 'Po opravené trati ho v noci přepadnou o polovinu míň a oslepené zaskočíš.',
         rub: 13500,
         c: c('elektronka:8 trafo:1 hlinik:14 aku:4'),
         h: 9
@@ -111,7 +118,7 @@ export const SLOTY: SlotD[] = [
       {
         id: 'pancir3',
         cs: 'Pevnost na kolech',
-        t: 'Skoro nic ho nepoškodí a troufne si jich míň.',
+        t: 'Skoro nic ho nepoškodí. Po opravené trati si na něj v noci troufne o pětinu míň lupičů.',
         rub: 28000,
         c: c('titan:10 ocel:140 svarecka:3'),
         h: 16
@@ -125,9 +132,30 @@ export const SLOTY: SlotD[] = [
     kde: 'lok',
     ne: ['obrneny', 'kolos'],
     L: [
-      { id: 'kulomet', cs: 'Kulomet na střeše', t: 'Lupiči si to rozmyslí.', rub: 1500, c: c('kulomet:1 ocel:4 lozisko:1'), h: 3 },
-      { id: 'kulomet2', cs: 'Dvojče ve věži', t: 'Kdo do vlaku vleze, je už zraněný.', rub: 9500, c: c('kulomet:2 ocel:40 lozisko:8'), h: 8 },
-      { id: 'kulomet3', cs: 'Dělová věž', t: 'Kdo do vlaku vleze, sotva stojí.', rub: 36000, c: c('hlaven:1 motor:1 ocel:90 lozisko:16'), h: 16 }
+      {
+        id: 'kulomet',
+        cs: 'Kulomet na střeše',
+        t: 'Na rozbité trati vlak přepadnou o dvě pětiny míň.',
+        rub: 1500,
+        c: c('kulomet:1 ocel:4 lozisko:1'),
+        h: 3
+      },
+      {
+        id: 'kulomet2',
+        cs: 'Dvojče ve věži',
+        t: 'Na rozbité trati ho přepadnou o polovinu míň. Kdo přesto vleze dovnitř, je už zraněný.',
+        rub: 9500,
+        c: c('kulomet:2 ocel:40 lozisko:8'),
+        h: 8
+      },
+      {
+        id: 'kulomet3',
+        cs: 'Dělová věž',
+        t: 'Na rozbité trati ho přepadnou o tři pětiny míň. Kdo přesto vleze dovnitř, sotva stojí.',
+        rub: 36000,
+        c: c('hlaven:1 motor:1 ocel:90 lozisko:16'),
+        h: 16
+      }
     ]
   },
   {
@@ -218,12 +246,19 @@ export const SLOTY: SlotD[] = [
     ic: 'shield',
     kde: 'vuz',
     L: [
-      { id: 'opan', cs: 'Mříže a okenice', t: 'Noční přepadení ubude o osminu.', rub: 1300, c: c('ocel:24 srot:16'), h: 4 },
-      { id: 'opan2', cs: 'Nýtované pláty', t: 'O čtvrtinu míň přepadení a menší škody.', rub: 9800, c: c('ocel:120 svarecka:2'), h: 10 },
+      { id: 'opan', cs: 'Mříže a okenice', t: 'Po opravené trati ubude nočních přepadení o osminu.', rub: 1300, c: c('ocel:24 srot:16'), h: 4 },
+      {
+        id: 'opan2',
+        cs: 'Nýtované pláty',
+        t: 'Po opravené trati o čtvrtinu míň nočních přepadení. Všude menší škody.',
+        rub: 9800,
+        c: c('ocel:120 svarecka:2'),
+        h: 10
+      },
       {
         id: 'opan3',
         cs: 'Zkosený pancíř',
-        t: 'O 40 % míň přepadení. Z vagonů jsou pevnosti.',
+        t: 'Po opravené trati o 40 % míň nočních přepadení. Všude mnohem menší škody.',
         rub: 42000,
         c: c('titan:12 ocel:220 svarecka:4'),
         h: 18

@@ -131,13 +131,22 @@ export class Efekty {
       o = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.2, 40).rotateX(-Math.PI / 2), m);
       o.position.set(p.x + 0.5, y, p.z + 0.5);
     } else {
-      const l = Math.hypot(p.x + 0.5 - u.px, p.z + 0.5 - u.pz);
-      o = new THREE.Mesh(new THREE.PlaneGeometry(0.07, l).rotateX(-Math.PI / 2), m);
-      o.position.set((u.px + p.x + 0.5) / 2, y + 0.9, (u.pz + p.z + 0.5) / 2);
-      o.rotation.y = Math.atan2(p.x + 0.5 - u.px, p.z + 0.5 - u.pz);
+      o = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 1).rotateX(-Math.PI / 2), m);
+      this.cara(u, o);
     }
     this.G.e.scene.add(o);
     this.plany.set(u, o);
+  }
+  /** Čára vede vždycky na toho, koho má odstřelovač na mušce, i když se hne. Kdo se mu schová, na toho přestane ukazovat. */
+  private cara(u: Unit, o: THREE.Object3D) {
+    const p = u.plan!,
+      c = p.na;
+    if (c) [p.x, p.z] = [c.x, c.z];
+    const [x, z] = c ? [c.px, c.pz] : [p.x + 0.5, p.z + 0.5];
+    o.position.set((u.px + x) / 2, this.G.lvl.y + 0.97, (u.pz + z) / 2);
+    o.rotation.y = Math.atan2(x - u.px, z - u.pz);
+    o.scale.z = Math.max(0.01, Math.hypot(x - u.px, z - u.pz));
+    o.visible = !c || (c.st !== 'mrtvy' && this.G.lvl.los([u.x, u.z], [c.x, c.z]));
   }
   zrusPlan(u: Unit) {
     zahod(this.plany.get(u));
@@ -164,6 +173,7 @@ export class Efekty {
         s.material.rotation = Math.sin(t * s.userData.v + s.userData.a) * 0.6;
         s.position.y += Math.sin(t * 0.8 + s.userData.a) * 0.0012;
       }
+    for (const [u, o] of this.plany) if (u.plan?.t === 'mir') this.cara(u, o);
     for (const o of this.plany.values()) ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.25 * Math.sin(t * 6);
   }
   konec() {

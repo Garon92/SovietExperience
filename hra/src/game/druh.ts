@@ -488,6 +488,7 @@ export function splnDruhovi(G: Hra, q: Crew, Z: St[][], kus?: St): string {
     const z = bezNacini(G);
     if (z) return z[0].toUpperCase() + z.slice(1) + '.';
     G.pass(90);
+    if (G.poSmrti()) return '…';
     S.nrg = clamp(S.nrg - 14, 0, 100);
     // hrob je hotový, ale kdo se mezitím sbalil, ten už to neocení
     if (!jeMuj(q)) {
@@ -506,6 +507,8 @@ export function splnDruhovi(G: Hra, q: Crew, Z: St[][], kus?: St): string {
 }
 
 // ——— co odpoví ———
+/** Hráče to složilo uprostřed řeči: nikdo už nic neřekne a nikdo nic nedostane. */
+const PADL: Odp = { t: '…', ok: false };
 export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
   const k = kdoTo(q),
     f = q.f,
@@ -522,6 +525,7 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
   if (id === 'prani') {
     const vec = k.pn && (k.prani === 'vec' || k.prani === 'lek'),
       z = splnDruhovi(G, q, Z);
+    if (G.poSmrti()) return PADL;
     return z
       ? { t: 'A kde to máš?', pozn: [z], ok: false }
       : { t: rec(vec ? DAREK.dar : ['To ti nezapomenu.', 'Děkuju. Vážně.']), pozn: ['věrnost +25'], ok: true };
@@ -550,6 +554,7 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
   d.rec = 1;
   d[id] = (d[id] || 0) + 1;
   G.pass(id === 'jak' ? 2 : 4);
+  if (G.poSmrti()) return PADL;
   cvic('rec', 4, 'ptat' + q.id);
   if (id === 'jak') {
     const { k: jak, co } = jakMu(G, q),
@@ -598,10 +603,11 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
     return { t: d.osobe === 1 ? veta(praceRec(k), f) : d.osobe === 2 ? veta(nocRec(k), f) : rec(DALSI.vic), rys: x, pozn: zajem, ok: true };
   }
   if (id === 'recept') {
+    G.pass(6);
+    if (G.poSmrti()) return PADL;
     const j = naucJidlo();
     // koho karta nezná, u toho se to pamatuje přímo
     k.rec = q.rec = 1;
-    G.pass(6);
     if (!j) return { t: rec(DALSI.vic) };
     cvic('var', 20, 'recept' + q.id);
     audio.sfx('paper');
@@ -643,6 +649,7 @@ function dar(G: Hra, q: Crew, klic: string, Z: St[][], bylo: string): Odp {
   take(L, s, 1);
   d.dar = kolik + 1;
   G.pass(3);
+  if (G.poSmrti()) return PADL;
   const nepije = maRys(q, 'stridmy') && ['vodka', 'vino'].includes(i),
     hlad = jidlo && jakMu(G, q).k === 'hlad',
     v = nepije ? 0.5 : Math.min(9, (2 + Math.sqrt(it(i).val) * 0.9) * chut(q, i) * (hlad ? 1.5 : 1)) * [1, 0.5, 0.25][kolik];
@@ -667,6 +674,7 @@ function posedet(G: Hra, q: Crew, id: string, Z: St[][], bylo: string): Odp {
   if (id === 'vodka' && maRys(q, 'stridmy')) return { t: 'Díky, nepiju. Ale ty si dej.', rys: zjisti(q, 1, 'stridmy') };
   if (id === 'caj' || id === 'vodka') spend(Z, id, 1);
   G.pass({ caj: 20, vodka: 40, sachy: 60, hudba: 20 }[id]!);
+  if (G.poSmrti()) return PADL;
   // než se dopilo, stihl se sbalit
   if (!jeMuj(q)) return { t: '', ok: false };
   if (id === 'vodka') dejUc('opily', 420);

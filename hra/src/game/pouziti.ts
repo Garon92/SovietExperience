@@ -45,6 +45,7 @@ import { podNohama } from './zivot';
 import { prehravac } from './radio';
 import { uSkladu } from './veci';
 import { makeNpc } from './people';
+import { smena } from './ulice';
 import { UCINKY } from '../data/ucinky';
 import { svickaZBatohu } from './uvod';
 import { uPohledu } from './pohlednice';
@@ -77,14 +78,16 @@ const kdeHraje = (G: Hra) => 'hudba' + G.c.id + ':' + (podZemi(G) ? 'pod' : G.fl
 /** V tomhle vchodě už dnes někdo hrál a podruhé to nezabere. */
 const uzZnaji = (G: Hra) => !!G.floor && !podZemi(G) && !G.isHome() && !!dnes(kdeHraje(G)) && !povol('hudebnik');
 /** Hraní pro lidi kolem: uklidní dům, zahřeje náladu. */
-const hudba = (G: Hra, sila: number, cs: string) => {
+const hudba = (G: Hra, sila: number, cs: string, s?: St) => {
   const F = G.floor,
     k = kdeHraje(G);
   if (F && !podZemi(G) && !G.isHome()) {
     if (uzZnaji(G)) return chyba(G, 'Tuhle už znají', 'music');
+    if (!dozil(G, 20, s)) return true;
     G.calm(povol('hudebnik') ? sila * 1.8 : sila, cs, 'music');
   } else {
-    dejUc('hudba', povol('hudebnik') ? 900 : 480);
+    if (!dozil(G, 20, s)) return true;
+    dejUc('hudba', povol('hudebnik') ? 880 : 460);
     if (G.isHome() && !dnes('hudbadoma')) {
       pouzij('hudbadoma');
       for (const q of jedlici(G.c)) {
@@ -97,8 +100,14 @@ const hudba = (G: Hra, sila: number, cs: string) => {
   cvic('rec', 34, 'hudba');
   G.me.play('talk');
   setTimeout(() => G.mode !== 'konec' && G.me.play('idle'), 1600);
-  G.pass(20);
   return true;
+};
+/** Uběhne čas, který to trvá. Koho to mezitím složilo, ten nic nedokončil a věc `s` mu zůstane. */
+const dozil = (G: Hra, min: number, s?: St): boolean => {
+  G.pass(min);
+  if (!G.poSmrti()) return true;
+  if (s) add(S.inv, s);
+  return false;
 };
 const POUZIJ: Record<string, Fn> = {
   baterie: (G, s) => {
@@ -116,8 +125,8 @@ const POUZIJ: Record<string, Fn> = {
     audio.sfx('click');
   },
   kniha: (G, s) => {
-    take(S.inv, s);
-    G.pass(45);
+    const k = take(S.inv, s);
+    if (!dozil(G, 45, k)) return;
     G.xp(14 + S.a.roz * 2);
     const d = R.pick(DOVN);
     uc(d, 0.8 + S.a.roz * 0.12);
@@ -125,8 +134,8 @@ const POUZIJ: Record<string, Fn> = {
     audio.sfx('paper');
   },
   noviny: (G, s) => {
-    take(S.inv, s);
-    G.pass(15);
+    const k = take(S.inv, s);
+    if (!dozil(G, 15, k)) return;
     G.xp(4);
     audio.sfx('paper');
     G.noviny();
@@ -178,13 +187,12 @@ const POUZIJ: Record<string, Fn> = {
   deska: (G, s) => {
     if (!has(S.inv, 'magnetofon') && !G.isHome()) return chyba(G, 'Není na čem pustit', 'music');
     if (uzZnaji(G)) return chyba(G, 'Tuhle už znají', 'music');
-    take(S.inv, s);
-    return hudba(G, 40, 'Jazz na rentgenu');
+    return hudba(G, 40, 'Jazz na rentgenu', take(S.inv, s));
   },
   kazeta: (G, s) => {
     if (!prehravac(G)) return chyba(G, 'Chce to magneťák', 'music');
-    take(S.inv, s);
-    return G.kazeta(s);
+    const k = take(S.inv, s);
+    return dozil(G, 15, k) && G.kazeta(s);
   },
   televizor: (G, s) => {
     const F = G.floor;
@@ -229,8 +237,8 @@ const POUZIJ: Record<string, Fn> = {
   },
   dalekohled: G => {
     if (G.floor) return chyba(G, 'Venku uvidíš víc', 'eye');
+    if (!dozil(G, 10)) return;
     G.view.reveal(G.me.x, G.me.z, 46);
-    G.pass(10);
     G.packSeen();
     G.ui.toast('Rozhlédl' + (S.zena ? 'a' : '') + ' ses', 'eye', 1);
     G.rozhled = S.t + 60;
@@ -287,7 +295,7 @@ const POUZIJ: Record<string, Fn> = {
     take(S.inv, s);
     G.e.flash = 1;
     audio.sfx('svetlice');
-    G.pass(8);
+    if (!dozil(G, 8)) return;
     const noc = G.night() > 0.5,
       k = R.w({ nikdo: noc ? 24 : 55, obchod: 26, clovek: 22, lupic: 28 }),
       p = vedle(G, 7);
@@ -299,8 +307,12 @@ const POUZIJ: Record<string, Fn> = {
       dohrajStret(G, '');
       return;
     }
-    const id = 'sv' + Math.floor(S.t);
-    G.npc(makeNpc(id, Math.floor(R() * 1e9), k === 'obchod', G.c.kraj), p, G.units, 0);
+    const id = 'sv' + Math.floor(S.t),
+      seed = Math.floor(R() * 1e9),
+      n = makeNpc(id, seed, k === 'obchod', G.c.kraj);
+    G.npc(n, p, G.units, 0);
+    // nezmizí, ani když hráč hru zavře: počká jako ostatní na ulici
+    G.c.svet = { id, s: seed, o: k === 'obchod', p, k: smena(G).k, ...(S.lide[n.c!.id] ? { c: n.c!.id } : {}) };
     G.look2();
     G.ui.toast('Někdo přišel na světlici', 'people', 1);
   },
@@ -478,11 +490,12 @@ export function pouzijVec(G: Hra, s: St): boolean {
   const pryc = vylec(s);
   if (d.hp) S.hp = clamp(S.hp + d.hp * H, 0, maxHp());
   if (pryc.length) G.ui.toast('Pryč: ' + pryc.join(', ').toLowerCase(), 'plus', 1);
-  if (lek) cvic('lec', d.hp && d.hp > 30 ? 45 : 26, 'osetreni');
   PO_JIDLE[s.i]?.(G);
   if (zle && !varit && R.ch(zle) && dejUc('otrava', 420)) G.ui.toast('Tohle nebylo dobré', 'otrava', -1);
   audio.sfx(d.hp ? 'heal' : (d.water && !d.food) || s.i === 'vodka' ? 'drink' : 'eat');
   G.pass(d.hp ? (um('lecObvaz') ? 1 : 3) : 5);
+  if (G.poSmrti()) return true;
+  if (lek) cvic('lec', d.hp && d.hp > 30 ? 45 : 26, 'osetreni');
   if (varit) cvic('var', 22, 'plotna');
   G.ui.float(
     G.me.head,

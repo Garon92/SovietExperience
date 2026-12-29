@@ -33,7 +33,7 @@ import { R, rng, hash } from '../core/rng';
 import { audio } from '../audio/audio';
 import { wait, Unit } from './units';
 import { oddech } from './oddech';
-import { Npc, makeNpc } from './people';
+import { Npc, zClovek } from './people';
 import { novyClovek, uHrace, uloz, rysJm, veta, pamatuj } from './lide';
 import { novyCrew as zKoho, denDoma, platny } from './domov';
 import { denSvazu, zpravaTrhu, zasobaMesta, visi } from './obchod';
@@ -1921,22 +1921,19 @@ export class Hra extends Dvur {
   }
   /** Ráno: někdo přijde poděkovat, nebo doma něco řeší. */
   private rano() {
-    const d = diky();
     // kdo přišel už včera a pořád tu stojí, ten neklepe podruhé
-    if (d && this.isHome() && !this.units.some(u => u.st !== 'mrtvy' && u.npc?.c?.id === d.c.id)) {
-      const n = makeNpc('dik' + Math.floor(S.t), d.c.id.length * 7 + dayN());
-      n.c = d.c;
+    const d = this.isHome() && diky(this.units.flatMap(u => (u.st !== 'mrtvy' && u.npc?.c ? [u.npc.c.id] : [])));
+    if (d) {
+      // je to pořád on: má svoji povahu, svůj ranec, a co s ním hráč dnes už dělal, to platí i tady
+      const n = zClovek('dik' + Math.floor(S.t), d.c, hash(d.c.id));
       Object.assign(n, {
-        name: d.c.name,
-        f: d.c.f,
-        por: d.c.por,
         known: true,
-        goods: [],
         line: d.u.zle ? 'Tak co? Našla se nějaká stopa?' : veta('Doufám, že nebudím. Je to hotové, slyšel{|a} jsem.', d.c.f)
       });
       const p = this.uDveri();
       if (p) {
         this.npc(n, p, this.units, this.me.y);
+        this.jednou();
         this.look2();
         this.ui.toast(`${d.c.name.split(' ')[0]} klepe. Pouštíš ${d.c.f ? 'ji' : 'ho'} dál`, 'door', 1);
         return;

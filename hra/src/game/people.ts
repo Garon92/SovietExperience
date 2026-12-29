@@ -90,7 +90,8 @@ const DNESNI = new Map<string, { d: number; n: Npc }>();
 export function clovekTady(id: string, seed: number, trader = false, tvar = seed): Npc {
   const k = S.city + '/' + id,
     x = DNESNI.get(k);
-  if (x && x.d === dayN()) return x.n;
+  // potkal-li ho hráč mezitím jinde, má už u sebe něco jiného
+  if (x && x.d === dayN() && ZIVI.has(x.n)) return x.n;
   const n = makeNpc(id, seed, trader, '', tvar);
   DNESNI.set(k, { d: dayN(), n });
   return n;
@@ -125,7 +126,7 @@ export const zapomenLidi = () => {
   DNESNI.clear();
   ZIVI.clear();
 };
-/** S kým se hráč dneska mohl potkat. */
+/** S kým se hráč dneska mohl potkat. Každý jen jednou: tam, kde ho hráč viděl nebo oslovil naposled. */
 const ZIVI = new Set<Npc>();
 /** Pro který den má člověk věci a chuť přichystané. */
 const DEN = new WeakMap<Npc, { d: number; seed: number }>();
@@ -134,10 +135,25 @@ function denni(c: Clovek, seed: number, trader: boolean) {
   const r = rng(hash(seed + 'ranec' + dayN()));
   return { goods: ranec(c, r, trader), rub: trader ? r.int(60, 260) : maRys(c, 'zoufaly') ? r.int(0, 6) : r.int(2, 46) };
 }
+/** Potkal ho dnes hráč i jinde? Je to pořád on: má tentýž ranec, tutéž náladu a totéž „dnes už ne“. Zapisuje se odteď jen `n`. */
+function prevezmi(n: Pick<Npc, 'c'>): Partial<Npc> | null {
+  const z = [...ZIVI].find(q => q !== n && q.c === n.c);
+  if (!z) return null;
+  ZIVI.delete(z);
+  if (DEN.get(z)?.d !== dayN()) return null;
+  return { goods: z.goods, rub: z.rub, mood: z.mood, gave: z.gave, thr: z.thr, ucet: z.ucet, hot: z.hot };
+}
 /** Stojí tu od včerejška? S novým dnem má nové věci a „dnes už ne“ ze včerejška neplatí. */
 export function novyDen(n: Npc) {
   const x = DEN.get(n);
-  if (!x || x.d === dayN() || !n.c || n.byl) return;
+  if (!x || !n.c || n.byl) return;
+  const jinde = prevezmi(n);
+  ZIVI.add(n);
+  if (jinde) {
+    Object.assign(n, jinde);
+    x.d = dayN();
+  }
+  if (x.d === dayN()) return;
   Object.assign(n, denni(n.c, x.seed, n.trader), { mood: 0, gave: 0, thr: 0, ucet: undefined, hot: n.hot.nese ? { nese: n.hot.nese } : {} });
   x.d = dayN();
   DNESNI.set(S.city + '/' + n.id, { d: x.d, n });
@@ -157,7 +173,8 @@ export function ulozRance() {
 export function zClovek(id: string, c: Clovek, seed: number, trader = false): Npc {
   // kdo si otevřel stánek, ten prodává, i když ho hráč zná z ulice
   trader ||= !!c.kram;
-  const z = c.dnes?.[0] === dayN() ? c.dnes : null,
+  const jinde = prevezmi({ c }),
+    z = c.dnes?.[0] === dayN() ? c.dnes : null,
     ma = z ? { goods: z[1].map(s => ({ ...s })), rub: z[2] } : denni(c, seed, trader),
     n: Npc = {
       id,
@@ -178,7 +195,8 @@ export function zClovek(id: string, c: Clovek, seed: number, trader = false): Np
       // co se usmlouvalo, platí stejně dlouho jako to, kolikrát se dnes smlouvalo
       thr: z?.[6] || 0,
       ucet: z?.[7],
-      hot: z ? { ...z[4] } : {}
+      hot: z ? { ...z[4] } : {},
+      ...jinde
     };
   DEN.set(n, { d: dayN(), seed });
   ZIVI.add(n);

@@ -414,6 +414,7 @@ export class Fight {
     u.spi = 0;
     delete this.G.c.spi?.[u.id];
     u.uteka = false;
+    u.prib = false;
     u.behu = 0;
     u.zn ||= S.a.roz >= 6;
     this.foes.push(u);
@@ -531,6 +532,10 @@ export class Fight {
   }
   occ(x: number, z: number) {
     return this.G.units.some(u => u.st !== 'mrtvy' && u.x === x && u.z === z);
+  }
+  /** Stojí na tom políčku někdo, ať je to kdokoliv: hráč se mezi ostatní nepočítá. */
+  private stojiTu(x: number, z: number) {
+    return this.occ(x, z) || (this.G.me.x === x && this.G.me.z === z);
   }
   /** Parťák, se kterým se dá prohodit místo. Kdo leží u kulometu, ten se nehne. */
   partak(x: number, z: number) {
@@ -2136,7 +2141,7 @@ export class Fight {
           if (
             Math.max(Math.abs(a), Math.abs(b)) === k &&
             this.G.lvl.free(x + a, z + b) &&
-            !this.occ(x + a, z + b) &&
+            !this.stojiTu(x + a, z + b) &&
             this.G.lvl.los([x, z], [x + a, z + b])
           )
             if (o.push([x + a, z + b]) >= n) return o;
@@ -2148,7 +2153,7 @@ export class Fight {
   }
   /** Kde se postaví, kdo leží: na svém, a když tam zrovna někdo stojí, hned vedle. */
   private kdeVstane(u: Unit): P2 | undefined {
-    return this.occ(u.x, u.z) ? this.volna(u.x, u.z, -1, 1)[0] : [u.x, u.z];
+    return this.stojiTu(u.x, u.z) ? this.volna(u.x, u.z, -1, 1)[0] : [u.x, u.z];
   }
   /** Nejbližší ležící parťák na dosah; `vstane` = jen ten, kdo se má kde postavit. */
   private lezici(r: number, vstane = false): Unit | undefined {
@@ -2502,7 +2507,9 @@ export class Fight {
     const G = this.G,
       L = G.lvl,
       boj = [G.me, ...this.mates, ...this.foes],
-      stoji = G.units.filter(o => o.st !== 'mrtvy' && !boj.includes(o));
+      // koho uspal plyn nebo je omráčený, ten se sám nehne ani neotevře dveře
+      hneSe = (o: Unit) => !podPlynem(o) && !o.fx.spi && !o.fx.omracen,
+      stoji = G.units.filter(o => o.st !== 'mrtvy' && !boj.includes(o) && hneSe(o));
     if (!stoji.length) return;
     const o = { boj: true, shut: true, max: 5000 };
     // cesta soupeře ke mně i moje k němu
@@ -2535,11 +2542,17 @@ export class Fight {
             if (p?.length && (!kam || p.length < kam.length)) kam = p;
           }
         if (kam) for (const s of kam) await this.krok(n, s);
-        else if (u !== G.me) {
-          // není kam ustoupit: protáhnou se kolem sebe
-          const [x, z] = [n.x, n.z];
-          n.at(u.x, u.z);
-          u.at(x, z);
+        else if (u !== G.me && hneSe(u)) {
+          // není kam ustoupit: protáhnou se kolem sebe, ale jen když stojí těsně u sebe. Stojí ho to krok a zavřené dveře k tomu
+          const [dx, dz] = [n.x - u.x, n.z - u.z];
+          if (Math.max(Math.abs(dx), Math.abs(dz)) > 1 || !L.step(u.x, u.z, dx, dz, true)) continue;
+          const e = L.doorAt(u.x, u.z, Math.sign(dx), Math.sign(dz)),
+            odkud: P2 = [u.x, u.z];
+          u.uhnul += e && !e.open ? 3 : 1;
+          await Promise.all([this.krok(u, [n.x, n.z]), this.pustMe(n, odkud)]);
+          n.play('idle');
+          if (this.over) return;
+          break;
         }
         n.play('idle');
       }
@@ -2680,13 +2693,15 @@ export class Fight {
         ap -= 5;
         if (!(await this.skoc(u, p, slepy)) || this.over || S.hp <= 0) return;
       } else if (!u.bez) {
-        const c = this.koho(u);
-        if (G.lvl.los([u.x, u.z], [c.x, c.z])) {
+        // střílí jen po tom, koho má na mušce: kdo mu zmizel z dohledu, toho ztratil, a nikdo jiný ránu nečeká
+        const c = p.na || G.me,
+          jeTu = c === G.me || (this.mates.includes(c) && c.st !== 'mrtvy');
+        if (jeTu && G.lvl.los([u.x, u.z], [c.x, c.z])) {
           ap -= 5;
           // oslepený míří naslepo, i když si ranou připravoval
           await this.strel(u, c, slepy ? 26 - 45 : 26, 1.9);
           if (S.hp <= 0) return;
-        } else G.ui.float(u.head, 'Ztratil tě', '#b9b29c');
+        } else G.ui.float(u.head, c === G.me ? 'Ztratil tě' : 'Ztratil cíl', '#b9b29c');
       }
     }
     let g = 0;
@@ -2704,9 +2719,9 @@ export class Fight {
         ap -= 2;
       }
       if (f.ai === 'odstrel' && gun && see && d > 3 && !u.plan && ap >= 4) {
-        u.plan = { t: 'mir', x: c.x, z: c.z };
+        u.plan = { t: 'mir', x: c.x, z: c.z, na: c };
         this.ef.plan(u);
-        G.ui.float(u.head, 'Míří na tebe', '#ff6a4a', true);
+        G.ui.float(u.head, c === G.me ? 'Míří na tebe' : 'Míří na: ' + c.name.split(' ')[0], '#ff6a4a', true);
         return;
       }
       if (TRIK[f.id] === 'buseni' && !u.plan && !this.used.has('t' + u.id) && ap >= 3) {
@@ -3103,6 +3118,7 @@ export class Fight {
   /** Utíká z boje; když zmizí z dohledu, je pryč. */
   private async prchni(u: Unit, ap: number) {
     const G = this.G;
+    let kroku = 0;
     for (let i = 0; i < 7 && ap > 0; i++) {
       let b: P2 | null = null,
         bd = -1;
@@ -3117,12 +3133,13 @@ export class Fight {
         }
       if (!b) break;
       ap -= 1;
+      kroku++;
       await this.krok(u, b);
       // na útěku mohl šlápnout do pasti: komu to zlomilo vaz, ten už nikam neodejde
       if ((u.st as string) === 'mrtvy' || this.over) return;
     }
-    // třetí kolo na útěku a je pryč, ať se nikdo nehoní donekonečna
-    if (u.dist(G.me) > 9 || !G.sees(u) || G.floor || ++u.behu >= 3) this.odejde(u, 0.5);
+    // třetí kolo na útěku a je pryč, ať se nikdo nehoní donekonečna. V domě stačí pár kroků, ale koho hráč zahnal do kouta, ten nezmizí hned
+    if (u.dist(G.me) > 9 || !G.sees(u) || (G.floor && kroku) || ++u.behu >= 3) this.odejde(u, 0.5);
   }
   private busyFor(u: Unit) {
     return (x: number, z: number) =>
@@ -3179,6 +3196,11 @@ export class Fight {
       const n = Math.floor(this.sipky / 2);
       add(S.inv, kusy('sipky', n));
       G.ui.toast('Šipky zpátky: ' + n, 'sipka', 1);
+    }
+    // co drží do konce boje, to s ním končí
+    for (const u of [G.me, ...this.mates, ...this.foes]) {
+      u.prib = false;
+      u.slow = 0;
     }
     for (const u of this.foes)
       if (u.st !== 'mrtvy') {

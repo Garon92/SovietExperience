@@ -255,9 +255,9 @@ export const vUkolech = {
   }
 };
 /** Kdo má za co děkovat, přijde ke dveřím. */
-export const diky = (): { u: Ukol; c: Clovek } | null => {
-  // kdo už bydlí u hráče, nebo nežije, ten klepat nepřijde
-  const doma = new Set([...S.parta, ...Object.values(S.cities).flatMap(m => m.crew || [])].map(q => q.id)),
+export const diky = (tu: string[] = []): { u: Ukol; c: Clovek } | null => {
+  // kdo už bydlí u hráče, stojí uvnitř nebo nežije, ten klepat nepřijde a nezdrží toho, kdo je na řadě po něm
+  const doma = new Set([...S.parta, ...Object.values(S.cities).flatMap(m => m.crew || [])].map(q => q.id).concat(tu)),
     u = L().find(x => x.hot && x.kdo && S.lide[x.kdo] && !S.lide[x.kdo].mrtvy && !doma.has(x.kdo) && (x.k === 'domu' || x.mesto === S.city));
   return u ? { u, c: S.lide[u.kdo!] } : null;
 };

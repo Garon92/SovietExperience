@@ -232,6 +232,52 @@ try {
       r
     );
   }
+  // ————— přerušené tažení: věc zůstane, kde byla, a nic po ní nezbude viset —————
+  for (const jak of ['pointercancel', 'blur', 'mimo okno', 'zavreni', 'druhy prst', 'puštění']) {
+    const r = await dej(jak => {
+      const { ui } = se,
+        S = se.S;
+      ven();
+      const a = { id: 'a1', t: 'uaz', kde: S.city, st: 100, up: [], nak: [] };
+      S.auta = [a];
+      S.inv = [{ i: 'chleb', n: 2 }];
+      S.eq = {};
+      ui.bag('a1');
+      const z = document.querySelector('.btv .it[data-k="inv:0"]'),
+        c = document.querySelector('.btv [data-kam=store] .vym');
+      if (!z || !c) return { ne: [!!z, !!c] };
+      const m = (e, t, co, b, id = 1) => {
+        const r = t.getBoundingClientRect();
+        e.dispatchEvent(
+          new PointerEvent(co, {
+            ...{ clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true },
+            ...{ button: 0, buttons: b, pointerType: 'mouse', pointerId: id }
+          })
+        );
+      };
+      m(z, z, 'pointerdown', 1);
+      m(window, c, 'pointermove', 1);
+      const visi = document.querySelectorAll('.vyt').length;
+      if (jak === 'pointercancel') m(window, c, 'pointercancel', 0);
+      else if (jak === 'blur') window.dispatchEvent(new Event('blur'));
+      else if (jak === 'mimo okno') m(window, c, 'pointermove', 0);
+      else if (jak === 'zavreni') ui.close();
+      else if (jak === 'druhy prst') m(window, c, 'pointerup', 0, 7);
+      const zbylo = document.querySelectorAll('.vyt').length,
+        cile = document.querySelectorAll('.btv .cil,.btv .tah').length;
+      m(window, c, 'pointerup', 0);
+      const o = { visi, zbylo, cile, konec: document.querySelectorAll('.vyt').length, auto: a.nak.length, inv: S.inv.length };
+      volno();
+      return o;
+    }, jak);
+    // cizí prst tažení neukončí; skutečné puštění věc přeloží
+    const jede = jak === 'puštění' || jak === 'druhy prst';
+    ok(
+      `tažení v batohu, ${jak}: ${jede ? 'věc se přeložila' : 'věc zůstala a nic nevisí'}`,
+      r.visi === 1 && !r.konec && (jede ? r.auto === 1 && !r.inv && r.zbylo === 1 : !r.auto && r.inv === 1 && !r.zbylo && !r.cile),
+      r
+    );
+  }
   // ————— pětiletka a přízeň platí hned, ne až po načtení —————
   const plan = await dej(() => {
     const { G } = se,

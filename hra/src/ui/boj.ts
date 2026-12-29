@@ -56,8 +56,11 @@ const stitky = (ui: Ui, u: Unit) => {
   const F = ui.G.F!,
     o: string[] = [];
   if (u.plan) {
-    const [i, h, p] = CHYSTA[u.plan.t];
-    o.push(`<span class="pl2" ${T(h, p)}>${ic(i)}</span>`);
+    const [i, h, p] = CHYSTA[u.plan.t],
+      na = u.plan.na && u.plan.na !== ui.G.me ? u.plan.na.name.split(' ')[0] : '';
+    o.push(
+      `<span class="pl2" ${na ? T('Míří na: ' + na, 'Dokud na něj vidí, zasáhne právě toho, na koho vede červená čára.') : T(h, p)}>${ic(i)}</span>`
+    );
   }
   const tr = TRIK[u.foe!.id];
   if (tr && !(tr === 'nabiji' && u.bez))

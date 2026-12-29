@@ -1,7 +1,7 @@
 // Věci u sebe, ve skladu a v autech: kam se dají přendat a jak se batoh srovná jedním tlačítkem.
 import type { Hra } from './base';
 import type { St } from '../core/state';
-import { S, it, add, take, nosit, val, radsiNe } from '../core/state';
+import { S, it, add, take, nahravka, nosit, val, radsiNe } from '../core/state';
 import { JM } from '../data/pojmenovane';
 import { autaTu, nakladK, vejde, type Kam } from './obchod';
 
@@ -32,8 +32,10 @@ export function vedle(G: Hra, auto?: string): Kam[] {
 const uklidit = (s: St) => !!it(s).slot || ['material', 'cennost'].includes(it(s).cat);
 /** Pojmenovaná věc, která působí, jen když ji má hráč u sebe. Samovar hřeje i ze skladu. */
 const uSebe = (s: St) => !!s.jm && !!JM[s.jm]?.kapsa && s.jm !== 'carsky';
-/** Kolik jich hráč nese. Pojmenovaný kus je památka, ne zásoba: nepočítá se a nikam se neuklízí. */
-export const kusu = (i: string) => S.inv.reduce((a, s) => a + (s.i === i && !s.jm && !radsiNe(s) ? s.n : 0), 0);
+/** Běžná zásoba, u které se dá říct, kolik jí nosit. Pojmenovaný kus a vzácná nahrávka jsou památky a po čem bývá zle, to nikdo nosit nechce. */
+export const jeZasoba = (s: St) => !s.jm && !radsiNe(s) && !nahravka(s);
+/** Kolik jich hráč nese. Památka není zásoba: nepočítá se a nikam se neuklízí. */
+export const kusu = (i: string) => S.inv.reduce((a, s) => a + (s.i === i && jeZasoba(s) ? s.n : 0), 0);
 /** Srovná batoh se skladem: co má nosit, doplní; co přebývá, uklidí. Co se do plného vlaku nevejde, zůstane v batohu. */
 export function srovnej(): { dal: number; vzal: number; plno: number; chybi: [string, number][] } {
   let dal = 0,
@@ -56,14 +58,14 @@ export function srovnej(): { dal: number; vzal: number; plno: number; chybi: [st
     for (const s of [...S.inv].sort((a, b) => val(a) / a.n - val(b) / b.n)) {
       const n = nosit(s.i);
       // po čem bývá zle, to se do nošených porcí nepočítá a samo se nestěhuje
-      if (uSebe(s) || (n && (s.jm || radsiNe(s)))) continue;
+      if (uSebe(s) || nahravka(s) || (n && !jeZasoba(s))) continue;
       if (n) dal += dej(S.inv, S.store, s, Math.min(s.n, kusu(s.i) - n));
       else if (uklidit(s)) dal += dej(S.inv, S.store, s, s.n);
     }
   };
   uklid();
   for (const [i, n] of Object.entries(S.nosit || {})) {
-    for (const s of S.store.filter(s => s.i === i && !s.jm && !radsiNe(s)).sort((a, b) => val(b) / b.n - val(a) / a.n))
+    for (const s of S.store.filter(s => s.i === i && jeZasoba(s)).sort((a, b) => val(b) / b.n - val(a) / a.n))
       vzal += dej(S.store, S.inv, s, Math.min(s.n, n - kusu(i)));
     if (kusu(i) < n) chybi.push([i, n - kusu(i)]);
   }

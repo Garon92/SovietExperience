@@ -196,7 +196,9 @@ function vratZaKoncem(a: Auto) {
     konec = VLAK_X + zacatek(a.vag?.length || 0) - MUSTEK,
     patro = BYT_V.split('/').slice(0, 3).join('/');
   if ((c.pasti || []).some(p => p.k === patro && p.x >= konec)) {
-    for (const p of c.pasti!) if (p.k === patro && p.x >= konec) add(a.nak, mk(p.t, 1));
+    // do nákladu nesmí: plný vlak by kvůli jedné pasti nevyjel
+    const h = ['pytel', patro, '?1', 'Tvoje věci'].join('|');
+    for (const p of c.pasti!) if (p.k === patro && p.x >= konec) add((c.boxes[h] ||= []), mk(p.t, 1));
     c.pasti = c.pasti!.filter(p => p.k !== patro || p.x < konec);
   }
   for (const k of Object.keys(c.boxes)) {

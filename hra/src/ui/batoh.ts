@@ -27,7 +27,8 @@ import {
   radsiNe,
   zamkni,
   nosit,
-  nastavNosit
+  nastavNosit,
+  nahravka
 } from '../core/state';
 import { mn } from '../core/rod';
 import { ITEMS, QN, type Slot } from '../data/items';
@@ -38,7 +39,8 @@ import { POV, rodem, postavicka } from '../data/postava';
 import { hroziZle, jdePouzit, kolemVoda, kolikDa } from '../game/pouziti';
 import { AUT, veVete } from '../data/auta';
 import { autaTu, autoJm, kapacita, nakladK, nespaleno, vCisterne, vejde, lehkeLetadlo, zabira, type Kam, hotove } from '../game/obchod';
-import { kusu, kVylozeni, vedle, srovnej, vyloz } from '../game/veci';
+import { jeZasoba, kusu, kVylozeni, vedle, srovnej, vyloz } from '../game/veci';
+import { KRAJ } from '../data/kraje';
 import type { Box } from '../world/level';
 import { HROMADKA, uNohou, zapis } from '../game/odlozene';
 import { volby, pis } from './menu';
@@ -364,7 +366,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       }</h3><div class="vym">${
         l
           .map((s, i) => {
-            const n = k === 'inv' && !s.jm ? nosit(s.i) : 0;
+            const n = k === 'inv' && jeZasoba(s) ? nosit(s.i) : 0;
             return itm(
               s,
               k + ':' + i,
@@ -482,7 +484,11 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     }
     const s = sel,
       d = it(s),
-      U = s.i === 'esus' && s.u ? ucinkyJidla(jidloZ(s)).map(([a, b]) => a.toLowerCase() + ' ' + b) : uziti(s.i).slice(0, 5),
+      U = nahravka(s)
+        ? ['nahrávka: ' + s.u!.map(k => KRAJ[k]?.cs || k).join(', '), 'vzácná, sama se nikam neuklidí']
+        : s.i === 'esus' && s.u
+          ? ucinkyJidla(jidloZ(s)).map(([a, b]) => a.toLowerCase() + ' ' + b)
+          : uziti(s.i).slice(0, 5),
       n = nosit(s.i),
       z = jeZam(s),
       P = presuny(s);
@@ -493,7 +499,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       .join(
         ''
       )}${d.slot && s.o ? `<span style="color:${s.o > 60 ? 'var(--zle)' : 'var(--t2)'}">opotřebení ${Math.round(s.o)} %</span>` : ''}</div>${U.length ? `<div class="na">${U.join(' · ')}</div>` : ''}</div>${
-      slotOf(s) || s.jm || radsiNe(s)
+      slotOf(s) || !jeZasoba(s)
         ? ''
         : `<div class="kns" data-tip="Nosit u sebe|Kolik jich chceš mít v batohu. Doma to srovná jedno tlačítko.|v batohu=${kusu(s.i)}|Klik na číslo: tolik, kolik máš teď"><small>nosit u sebe</small><span><button data-nos="-1">−</button><b data-nos="0">${n || '–'}</b><button data-nos="1">+</button></span></div>`
     }<div class="ac">${co(s)
@@ -658,7 +664,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     return s ? [s, 'eq'] : null;
   };
   // ——— tažení ———
-  let tah: { s: St; k: Kde; x: number; y: number; g: HTMLElement | null; od: HTMLElement } | null = null,
+  let tah: { s: St; k: Kde; x: number; y: number; g: HTMLElement | null; od: HTMLElement; id: number } | null = null,
     nedavno = 0;
   const cil = (x: number, y: number): [HTMLElement | null, string] => {
     const t = document.elementFromPoint(x, y) as HTMLElement | null;
@@ -670,11 +676,30 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     if (ev.button || ev.pointerType !== 'mouse') return;
     const f = najdi(ev.target as HTMLElement);
     if (!f) return;
-    tah = { s: f[0], k: f[1], x: ev.clientX, y: ev.clientY, g: null, od: (ev.target as HTMLElement).closest('.it,.sl') as HTMLElement };
+    zrus();
+    tah = {
+      s: f[0],
+      k: f[1],
+      x: ev.clientX,
+      y: ev.clientY,
+      g: null,
+      od: (ev.target as HTMLElement).closest('.it,.sl') as HTMLElement,
+      id: ev.pointerId
+    };
   });
+  /** Tažení skončilo, aniž by hráč věc pustil: všechno zůstane, kde bylo, a po tažení nic nezbude. */
+  const zrus = () => {
+    if (!tah) return;
+    tah.g?.remove();
+    tah.od.classList.remove('tah');
+    tah = null;
+    e.querySelectorAll('.cil').forEach(x => x.classList.remove('cil'));
+  };
   const pohyb = (ev: PointerEvent) => {
     if (!e.isConnected) return pryc();
-    if (!tah) return;
+    if (!tah || ev.pointerId !== tah.id) return;
+    // tlačítko pustil mimo okno prohlížeče: o tom se nikdo nedozví, dokud se myš nevrátí
+    if (!ev.buttons) return zrus();
     if (!tah.g) {
       if (Math.hypot(ev.clientX - tah.x, ev.clientY - tah.y) < 7) return;
       tah.g = document.createElement('div');
@@ -692,9 +717,11 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     e.querySelectorAll('.vyp').forEach(x => x.classList.toggle('cil', x === c && k !== tah!.k));
   };
   const pust = (ev: PointerEvent) => {
+    if (!e.isConnected) return pryc();
     const t = tah;
+    if (!t || ev.pointerId !== t.id) return;
     tah = null;
-    if (!t?.g) return;
+    if (!t.g) return;
     t.g.remove();
     nedavno = performance.now();
     const [, k] = cil(ev.clientX, ev.clientY),
@@ -718,12 +745,20 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     kresli();
   };
   const pryc = () => {
+    zrus();
     removeEventListener('pointermove', pohyb);
     removeEventListener('pointerup', pust);
+    removeEventListener('pointercancel', prerus);
+    removeEventListener('blur', zrus);
     fig.konec();
   };
+  const prerus = (ev: PointerEvent) => void (ev.pointerId === tah?.id && zrus());
   addEventListener('pointermove', pohyb);
   addEventListener('pointerup', pust);
+  addEventListener('pointercancel', prerus);
+  addEventListener('blur', zrus);
+  // ať okno zavře cokoli, tažená věc nezůstane viset nad hrou
+  ui.po = pryc;
   drz(
     e,
     ev => {

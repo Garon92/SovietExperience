@@ -134,12 +134,21 @@ export function upNatru(a: Auto, q: TunSt): string[] {
   for (const [k, id] of navrhy(a, q)) if (k) up = sNaterem(up, k === 'L' ? 'L' : +k, id);
   return q.celo === undefined ? up : sCelem(up, q.celo);
 }
-/** Kolik stojí všechno, co je rozvybírané. Vagon, který se natře s celým vlakem, se podruhé neplatí. */
-export const cenaZmen = (a: Auto, q: TunSt) =>
-  navrhy(a, q).reduce(
-    (s, [k, id]) => s + cenaNatru(k && '' in q.nat ? { ...a, up: sNaterem(a.up, '', q.nat['']) } : a, k === '' || k === 'L' ? k : +k, id),
-    0
-  ) + (q.celo === undefined ? 0 : cenaCela(a, q.celo));
+/**
+ * Kolik stojí všechno, co je rozvybírané. Porovná se, co je na vlaku teď a co na něm bude: na pořadí klikání nezáleží,
+ * co se natře s celým vlakem, se podruhé neplatí, a co zůstane, jak je, taky ne.
+ */
+export function cenaZmen(a: Auto, q: TunSt): number {
+  const up = upNatru(a, q),
+    cely = naterV(up, ''),
+    znova = cely !== naterV(a.up, '');
+  let s = (znova ? cenaNatru(a, '', cely) : 0) + (q.celo === undefined ? 0 : cenaCela(a, q.celo));
+  for (const k of ['L' as Kam, ...(a.vag || []).map((_, i) => i)]) {
+    const n = naterV(up, k);
+    if (n !== naterV(a.up, k) && !(znova && n === cely)) s += cenaNatru(a, k, n);
+  }
+  return s;
+}
 export const jsouZmeny = (a: Auto, q: TunSt) => upNatru(a, q).slice().sort().join() !== a.up.slice().sort().join();
 /** Ukázka barvy na tlačítku: dva pruhy a vzor. */
 const vzorek = (id: string) => {

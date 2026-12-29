@@ -66,7 +66,8 @@ export class Unit {
   /** kdo to doopravdy je: člověk, se kterým hráč ještě před chvílí mluvil */ clo?: Clovek;
   /** domovní řád silného soupeře; zn = hráč ho už zná */ rad?: string;
   zn = false;
-  /** co chystá na příští tah (hráč to vidí a může uhnout) */ plan?: { t: 'hod' | 'mir' | 'skok' | 'zare' | 'buseni'; x: number; z: number };
+  /** co chystá na příští tah (hráč to vidí a může uhnout); na = koho má odstřelovač na mušce */
+  plan?: { t: 'hod' | 'mir' | 'skok' | 'zare' | 'buseni'; x: number; z: number; na?: Unit };
   /** náměsíčného už někdo probudil */ vzhuru?: boolean;
   /** kolik ran mu ještě zbývá, než bude přebíjet */ ran?: number;
   /** co hráči sebral z batohu */ lup?: St;

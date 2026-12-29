@@ -35,6 +35,8 @@ export function pokus(_: Dov, v: number, obt: number, krat = 0): number {
 const na3 = (x: number) => Math.round(x * 1000) / 1000;
 /** Přidá body rovnou: kniha, trenér, dar. */
 export function uc(d: Dov, body: number) {
+  // kdo u toho padl, ten se nic nedoučil
+  if (S.hp <= 0) return;
   const v = S.dov[d] || 0,
     n = na3(Math.min(100, v + body));
   S.dov[d] = n;
