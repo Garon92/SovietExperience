@@ -394,6 +394,11 @@ export class Yard {
   get kwNeed() {
     return this.nets.reduce((a, n) => a + n.need, 0);
   }
+  /** Kolik proudu zbude pro město. Každá síť zvlášť: co chybí na druhém konci dvora, to sem bez drátu nikdo nevezme. */
+  get prebytek() {
+    return this.nets.reduce((a, n) => a + Math.max(0, n.have - n.need), 0);
+  }
+  /** Už se od posledního přepojení drátů změřilo, kolik kde teče? */ mereno = false;
   def(k: string): Def {
     return STAVBY[k as Stavba]!;
   }
@@ -1270,6 +1275,7 @@ export class Yard {
       }
     const id = new Map<number, number>();
     this.nets = [];
+    this.mereno = false;
     N.forEach((_, i) => {
       const r = f(i);
       if (!id.has(r)) {
@@ -1845,6 +1851,7 @@ export class Yard {
       kw += n.have;
       kn += n.need;
     }
+    this.mereno = true;
     if (this.trub.length) this.tece();
     for (const m of y.m) {
       const r = this.rt.get(m)!;

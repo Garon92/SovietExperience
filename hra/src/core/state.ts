@@ -430,6 +430,12 @@ export interface MosS {
   /** co se stalo jednou provždy */ byl: Record<string, number>;
   /** pavilony výstaviště: kraj → den */ pav: Record<string, number>;
   /** co už je rozsvícené a ještě za to není odměna: scéna nedoběhla do konce */ dluzi?: string[];
+  /** hráč padá o patro níž: čtvrť, patro, co se řekne, kolik to bolí. Platí, i když se hra zavře dřív, než dopadne */ pad?: [
+    number,
+    number,
+    string,
+    number
+  ];
 }
 export interface MocS {
   /** kraj → kdy padl jeho pán (kladné), nebo kdy se s ním hráč dohodl (záporné) */ sef: Record<string, number>;

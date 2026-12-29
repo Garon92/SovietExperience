@@ -59,6 +59,7 @@ import { zapis } from './denik';
 import { povest, sanceV } from './rezie';
 import { hod } from '../core/stesti';
 import { bylVeMeste, objev, zna } from './cestuj';
+import { proudDomu } from './vynosy';
 import { audio } from '../audio/audio';
 import { maDomov, domov, trafVeCtvrti, skladDoma } from './svet';
 import { prijdou, zije, oken } from './obyvatele';
@@ -87,11 +88,12 @@ export const svitiSvaz = () => kdeSviti().filter(m => m !== 'moskva').length;
 // ——— proud ———
 /** Kolik kW město potřebuje podle velikosti. */
 export const POTREBA = [0, 20, 40, 70, 110, 170];
-const BUDOVY_KW: Record<string, number> = { elektrarna: 120, kotelna: 20 };
 /** Změří, kolik proudu může tohle místo dát městu. Volá se, když je v něm hráč. */
 export function zmer(G: Hra) {
   const c = G.c;
   if (!c || jeMale(c.id)) return;
+  // hned po příjezdu a po přestavbě drátů ještě nic neteče: do té doby platí, co dvůr dával naposled
+  const dvur = !G.yard ? 0 : G.yard.mereno || !G.yard.y.m.length ? Math.round(G.yard.prebytek) : Math.max(0, (c.kwp || 0) - proudDomu(c.druhy));
   c.druhy = [
     ...new Set(
       Object.entries(c.houses)
@@ -100,7 +102,7 @@ export function zmer(G: Hra) {
         .filter(Boolean) as string[]
     )
   ];
-  c.kwp = Math.max(0, Math.round((G.yard?.kw || 0) - (G.yard?.kwNeed || 0))) + c.druhy.reduce((a, k) => a + (BUDOVY_KW[k] || 0), 0);
+  c.kwp = dvur + proudDomu(c.druhy);
 }
 export const potreba = (id: string) => POTREBA[M(id)?.pop || 1];
 export const kwMesta = (id: string) => zaznamy(id).reduce((a, c) => a + (c.kwp || 0), 0);
@@ -289,6 +291,11 @@ export function opravTrafo(G: Hra, k: number): string {
   zapis('bolt', `Trafostanice ${t.ma} z ${t.chce}, ${M(S.city).cs}`);
   return '';
 }
+/** Jak se městu změní čísla, když se rozsvítí. */
+const poRozsviceni = (c: City): NonNullable<City['cis']> => {
+  const x = cisla(c);
+  return { ...x, proud: 70, lide: clamp(x.lide + 14, 0, 100), strach: clamp(x.strach - 12, 0, 100) };
+};
 /** Zapíše světlo a rozdá, co s ním přijde. Obraz dělá okno. */
 export function rozsvit(G: Hra, id: string): { kraj?: string; got: string[] } {
   const m = M(id),
@@ -299,9 +306,7 @@ export function rozsvit(G: Hra, id: string): { kraj?: string; got: string[] } {
   (S.svit ||= {})[obecM(id)] = dayN();
   stat('svit');
   const c = hlavniZ(id)!;
-  c.cis = { ...cisla(c), proud: 70 };
-  c.cis.lide = clamp(c.cis.lide + 14, 0, 100);
-  c.cis.strach = clamp(c.cis.strach - 12, 0, 100);
+  c.cis = poRozsviceni(c);
   G.xp(120 + m.pop * 60);
   povest('m:' + obecM(id), 15);
   povest('k:' + m.kraj, 5);
@@ -560,10 +565,15 @@ export function rady(G: Hra, id: string): Rada[] {
     .slice(0, 7);
 }
 /** Kolik město zaplatí za den. */
-export function dan(c: City, vyhl = c.vyhl): number {
-  if (!sviti(c.id) || vyhl === 'tma') return 0;
-  const m = M(c.id),
-    x = cisla(c);
+export const dan = (c: City, vyhl = c.vyhl): number => (sviti(c.id) ? vybere(c, cisla(c), vyhl) : 0);
+/** Kolik bude město platit hned po rozsvícení. */
+export const danPo = (id: string): number => {
+  const c = hlavniZ(id);
+  return c ? vybere(c, poRozsviceni(c), c.vyhl) : 0;
+};
+function vybere(c: City, x: NonNullable<City['cis']>, vyhl?: string): number {
+  if (vyhl === 'tma') return 0;
+  const m = M(c.id);
   return Math.round(m.pop * m.pop * 4 * (x.lide / 50) * (1 - x.strach / 170) * (vyhl === 'talony' ? 2 : vyhl === 'vychazeni' ? 0.7 : 1) + m.pop * 3);
 }
 export function vyhlas(G: Hra, id: string, v: string) {

@@ -163,7 +163,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
         'Hlavní vypínač',
         r.jde ? 'Stačí ho zvednout.' : 'Nejdřív všechno nad ním.',
         [
-          ['město bude platit', `${(C.pop * C.pop * 4 * 0.9) | 0} ₽ denně`, 1],
+          ['město bude platit', `${M.danPo(m)} ₽ denně`, 1],
           ['přijdou', 'lidé a obchod', 1],
           ['a taky', 'nájezdníci', -1]
         ] as any

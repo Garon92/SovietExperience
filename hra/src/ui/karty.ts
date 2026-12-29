@@ -22,7 +22,7 @@ import {
   type Sazka,
   type Spoluhrac
 } from '../game/karty';
-import { veta } from '../game/lide';
+import { odhal, veta } from '../game/lide';
 import { novyDen } from '../game/people';
 import type { Unit } from '../game/units';
 import { promluv } from './hlas';
@@ -512,7 +512,7 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
     d = { ...d, st: o.st.map(x => ({ ...x })), r: o.r.map(x => x.slice()) };
     audio.sfx('objev', { vol: 0.7 });
     rec(ob, 'chycen');
-    if (c.zn && !c.zn.includes('lhar') && c.rysy?.includes('lhar')) c.zn.push('lhar');
+    if (c.rysy?.includes('lhar')) odhal(c, 'lhar');
     ui.toast('Chytil' + (S.zena ? 'a' : '') + ' jsi podvod', 'eye', 1);
     krok = za(800, () => (chycen(d!), kolo('vzal', ob)));
   }
@@ -622,11 +622,12 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
   const vzdat = () => {
     if (d && d.konec === undefined && z.id !== 'nic' && performance.now() - jistota > 3500) {
       jistota = performance.now();
-      return ui.toast('Sázka propadne. Klikni znovu a vstaneš', 'x', -1);
+      return ui.toast(`${z.id === 'sluzba' ? 'Nádobí umyješ ty' : 'Sázka propadne'}. Klikni znovu a vstaneš`, 'x', -1);
     }
     if (d && d.konec === undefined) {
       casy.forEach(clearTimeout);
-      dohraj(G, P, z, 0, true);
+      const V = dohraj(G, P, z, 0, true);
+      if (z.id === 'sluzba') ui.toast(V.L[0], 'cup');
       d = null;
       ui.hud();
     }

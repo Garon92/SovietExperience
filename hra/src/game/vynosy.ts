@@ -22,6 +22,10 @@ interface Vynos {
 }
 /** Film, lázeň i hudbu si užije jen ten, kdo je doma: ne ten na výpravě ani v zajetí. */
 const nalada = (c: City, n: number) => c.crew.forEach(q => q.vyp || (q.mood = Math.min(3, (q.mood || 0) + n)));
+/** Kolik kW dá budova městu; dvůr si vyrábí svoje. */
+export const PROUD_DOMU: Record<string, number> = { elektrarna: 120, kotelna: 20 };
+/** Kolik dají městu všechny budovy těchhle druhů. */
+export const proudDomu = (druhy: string[] = []) => druhy.reduce((a, k) => a + (PROUD_DOMU[k] || 0), 0);
 export const VYNOS: Partial<Record<BK, Vynos>> = {
   gastronom: {
     t: 'každý den chleba a konzerva',
@@ -33,7 +37,7 @@ export const VYNOS: Partial<Record<BK, Vynos>> = {
   trznice: { t: 'nájem ze stánků', f: (_, c, N) => prachy(16 + c.danger * 4, 'Tržnice', N) },
   skola: { t: 'zkušenosti každé ráno', f: G => G.xp(20) },
   poliklinika: { t: 'obvazy a prášky', L: [['obvaz', 1]], ob: [2, 'prasky', 1] },
-  kotelna: { t: 'dřevo a teplejší noci', L: [['drevo', 2]] },
+  kotelna: { t: `dřevo, teplejší noci a ${PROUD_DOMU.kotelna} kW pro město`, L: [['drevo', 2]] },
   kino: { t: 'lidem doma se zvedne nálada', f: (_, c, N) => (nalada(c, 0.12), prachy(7, 'Kino', N)) },
   nemocnice: {
     t: 'léky a rychlejší hojení',
@@ -86,7 +90,7 @@ export const VYNOS: Partial<Record<BK, Vynos>> = {
   },
   dul: { t: 'uhlí každý den', L: [['uhli', 5]] },
   lod: { t: 'čerstvé ryby', L: [['ryba', 2]] },
-  elektrarna: { t: 'proud pro celý dvůr' },
+  elektrarna: { t: `proud pro město, ${PROUD_DOMU.elektrarna} kW` },
   laborator: { t: 'elektronky a čipy', ob: [2, 'elektronka', 1], ob2: [5, 'cip', 1], f: G => G.xp(10) },
   veznice: { t: 'dráty a klid v okolí', L: [['drat', 1]] },
   benzinka: { t: 'nafta každý den a občas kanystr benzínu', L: [['ropa', 2]], ob: [2, 'kanystr', 1] }

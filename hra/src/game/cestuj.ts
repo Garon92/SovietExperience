@@ -43,7 +43,7 @@ import { silaM } from './sila';
 import { vynosDomu } from './vynosy';
 import { prijezd, prozrad, zamrzne, znaMesto } from './pravidla';
 import { vyber } from './rezie';
-import { denMoci } from './moc';
+import { denMoci, zmer } from './moc';
 import { denNoci, zaNoci } from './noc';
 import { denVyprav } from './vyprava';
 import { denTvare } from './tvar';
@@ -89,6 +89,8 @@ export function prestup(G: Hra, id: string, od: number) {
   // na vlastní krám už hráč nevidí
   jsemU(false);
   zapisTok(G);
+  // i kolik proudu odtud může do města: nesmí záležet na tom, kdy se hráč naposled díval do přehledu
+  zmer(G);
   c.left = od;
   c.sklad = S.store;
   const nov = !S.cities[id],

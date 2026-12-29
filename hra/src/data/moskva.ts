@@ -580,7 +580,7 @@ export const OSOBY: Record<string, Osoba> = {
         cs: 'Dát jí něco sladkého',
         ic: 'gift',
         da: [['cokolada', 1]],
-        t: '„Ta váha {vaha} lže,“ zašeptala s plnou pusou. „O půl kila.“',
+        t: '„Ta váha {vaha} lže,“ zašeptala s plnou pusou. „Když na ni dáš všechno, přidá půl kila.“',
         vi: 'vahy2',
         xp: 30
       },

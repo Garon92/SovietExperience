@@ -11,7 +11,7 @@ import { SCENY, STAV_V, VYKRIK, type Scena, type StavV, type Zmena } from '../da
 import { RYS } from '../data/lide';
 import type { Estate } from '../world/estate';
 import { najdiMisto, pridej } from '../world/pridane';
-import { maRys, sklon, veta, vekSk } from './lide';
+import { maRys, odhal, sklon, veta, vekSk } from './lide';
 import { naladaV } from './vliv';
 import { domu, lezi, odnesRanu, srovnejDruzinu } from './parta';
 import { smir } from './domov';
@@ -206,6 +206,8 @@ export function naucene(q: Crew) {
   k.lvl = q.lvl;
   k.xp = q.xp;
   k.dov = { ...k.dov, ...q.dov };
+  // co o něm hráč ví, to se rozloučením nezapomene
+  for (const x of q.zn || []) odhal(k, x);
   // rána se rozloučením nezahojí
   k.zran = lezi(q) ? q.zran : undefined;
   odnesRanu(q);

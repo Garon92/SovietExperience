@@ -18,7 +18,7 @@ import type { Hra } from './base';
 import { chceJit, dozrajeDoRana, jedlici, nezbyde, pijeTen, probuzeni, smir, snidane, zabava } from './domov';
 import { spoluhraci } from './karty';
 import { obdarovan } from './moc';
-import { nocRec, pamatuj, poznej, praceRec, praniJak, praniRec, maRys, tajRec, veta, vylec } from './lide';
+import { nocRec, pamatuj, poznej, praceRec, praniJak, praniRec, maRys, odhal, tajRec, veta, vylec } from './lide';
 import { neumiJidla, naucJidlo } from './hrnec';
 import { domu, jeMuj, kdePryc, kolikParty, lezi, osetreni, osetri, vem } from './parta';
 import { volnoJmen } from './obyvatele';
@@ -63,8 +63,7 @@ const kdoTo = (q: Crew): Clovek =>
 /** Pozná kus jeho povahy a zapíše ho na kartu. */
 function zjisti(q: Crew, sila: number, x: string | null = poznej(kdoTo(q), sila)): string | undefined {
   if (!x) return undefined;
-  const k = kdoTo(q);
-  for (const L of [k.zn, (q.zn ||= [])]) if (!L.includes(x)) L.push(x);
+  odhal(q, x);
   return x;
 }
 /** Přidá věrnost a náladu, a řekne kolik. Kdo by za hráče dýchal, tomu se přidává pomaleji, stejně jako ráno. */

@@ -37,7 +37,7 @@ import { stojiVTme } from '../../src/game/vliv';
 import { trafVeCtvrti } from '../../src/game/svet';
 import { korist } from '../../src/game/combat';
 import { koupRegal, regal } from '../../src/game/obchod';
-import { doUctu, novyDen, tvrdost, ulozRance, worth, zClovek } from '../../src/game/people';
+import { cenaMisky, doUctu, novyDen, ulozRance, zClovek } from '../../src/game/people';
 import { novyClovek } from '../../src/game/lide';
 import { novyCrew } from '../../src/game/domov';
 import { rng } from '../../src/core/rng';
@@ -220,6 +220,8 @@ function boj() {
 const umi = (id: string) => (uc(SCH[id].d as any, SCH[id].at - S.dov[SCH[id].d]), vezmi(id));
 
 const cekej = () => new Promise(r => pravy(r, 0));
+/** Za kolik rublů jde jedna hromádka sama. */
+const cena1 = (n: any, s: any, moje: boolean) => cenaMisky(n, [[s, s.n]], moje);
 
 // ═════════ obchod mezi lidmi: tam a zpátky se nevydělá, vlastní zboží z cesty se vyplatí dál ═════════
 {
@@ -242,9 +244,9 @@ const cekej = () => new Promise(r => pravy(r, 0));
           // od něj, zpátky k němu a zase dokola, i po víc kusech
           for (const ks of [1, 3, 2]) {
             const s = ks1(i, ks);
-            zisk -= worth(n, s, false) * tvrdost(n);
+            zisk -= cena1(n, s, false);
             doUctu(n, s, false);
-            zisk += worth(n, s, true) / tvrdost(n);
+            zisk += cena1(n, s, true);
             doUctu(n, s, true);
           }
           over(zisk < 0.01, j + `koupit a vrátit vynese ${zisk.toFixed(1)}`);
@@ -253,19 +255,19 @@ const cekej = () => new Promise(r => pravy(r, 0));
             s = ks1(i, 2),
             cisty = clovek(trait, rysy);
           m.thr = cisty.thr = thr;
-          over(Math.abs(worth(m, s, true) - worth(cisty, s, true)) < 1e-6, j + 'vlastní zboží ztratilo cenu');
-          zisk = worth(m, s, true) / tvrdost(m);
+          over(Math.abs(cena1(m, s, true) - cena1(cisty, s, true)) < 1e-6, j + 'vlastní zboží ztratilo cenu');
+          zisk = cena1(m, s, true);
           doUctu(m, s, true);
-          zisk -= worth(m, s, false) * tvrdost(m);
+          zisk -= cena1(m, s, false);
           over(zisk < 0.01, j + `prodat a vykoupit vynese ${zisk.toFixed(1)}`);
           // kus navíc, který od něj není, se platí normálně
           const k = clovek(trait, rysy);
           k.thr = thr;
           doUctu(k, ks1(i, 1), false);
-          const dva = worth(k, ks1(i, 2), true),
-            jeden = worth(cisty, ks1(i, 1), true);
+          const dva = cena1(k, ks1(i, 2), true),
+            jeden = cena1(cisty, ks1(i, 1), true);
           over(dva >= jeden - 1e-6 && dva <= 2 * jeden + 1e-6, j + `dva kusy za ${dva}, jeden vlastní za ${jeden}`);
-          if (worth(cisty, ks1(i, 1), true) / tvrdost(cisty) > worth(cisty, ks1(i, 1), false) * tvrdost(cisty)) drazsi++;
+          if (cena1(cisty, ks1(i, 1), true) > cena1(cisty, ks1(i, 1), false)) drazsi++;
         }
   over(drazsi > 5, 'nikdo nekupuje dráž, než prodává: zkouška nic nehlídá');
 }
@@ -279,13 +281,13 @@ for (const thr of [-0.1, 0.08]) {
   n.hot.sml = 1;
   n.goods = [kusy('zlato', 1)];
   doUctu(n, kusy('zlato', 1), true);
-  const cena = worth(n, kusy('zlato', 1), false) * tvrdost(n);
+  const cena = cena1(n, kusy('zlato', 1), false);
   ulozRance();
   const c2 = JSON.parse(JSON.stringify(c));
   S.lide = { zz: c2 } as any;
   const m = zClovek('u1', c2, 77);
   over(m.thr === thr && m.hot.sml === 1, `po načtení sleva ${m.thr} místo ${thr}, pokusů ${m.hot.sml}`);
-  over(Math.abs(worth(m, kusy('zlato', 1), false) * tvrdost(m) - cena) < 0.01, 'po načtení je jiná cena');
+  over(Math.abs(cena1(m, kusy('zlato', 1), false) - cena) < 0.01, 'po načtení je jiná cena');
   S.t += 1440;
   novyDen(m);
   over(!m.thr && !m.hot.sml && !m.ucet, `druhý den zůstalo ${m.thr}, ${m.hot.sml}`);

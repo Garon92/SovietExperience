@@ -64,14 +64,33 @@ export const jdeVylepsit = (G: Game): { m: Mach; ok: boolean }[] =>
     const s = m.hp > 0 ? dalsiStupen(m) : undefined;
     return s && maVyz(s.v) ? [{ m, ok: (G as Dv).can(s.cena) }] : [];
   });
+/**
+ * Zapíše vyšší stupeň stroje a řekne, jestli je to na tomhle dvoře něco nového. Vrátit ho a dát znovu umí každý:
+ * za to nejsou zkušenosti, cvik ani splněný cíl.
+ */
+function novyStupen(Y: Game['yard'], m: Mach): boolean {
+  Y.rekord('lep', Y.y.m.filter(q => q.lv).length);
+  return Y.rekord('lv' + m.lv + m.k, Y.y.m.filter(q => q.k === m.k && (q.lv || 0) >= m.lv!).length);
+}
+/** Kolik různých strojů už hráč na svých dvorech vylepšil. */
+export const vylepsenych = (): number =>
+  Object.values(S.cities).reduce((a, c) => a + (c.yard ? Math.max(c.yard.nej?.lep || 0, c.yard.m.filter(m => m.lv).length) : 0), 0);
+/** Změní, kolik stroj vydrží, a nechá ho stejně potlučený: celý zůstane celý a oprava stojí pořád stejně. */
+function stejneBity(Y: Game['yard'], m: Mach, f: () => void) {
+  const dil = m.hp / Y.hpMax(m);
+  f();
+  m.hp = Y.hpMax(m) * (dil > 1 - 1e-9 ? 1 : dil);
+}
 export function vylepsi(G: Game, m: Mach): boolean {
   const s = dalsiStupen(m);
   if (!s || !maVyz(s.v) || !(G as Dv).can(s.cena)) return false;
   (G as Dv).pay(s.cena);
   m.lv = (m.lv || 0) + 1;
-  stat('vylepseno');
-  cvic('mec', 30, 'stupen');
-  if (G.yard.rekord('lv' + m.lv + m.k, G.yard.y.m.filter(q => q.k === m.k && (q.lv || 0) >= m.lv!).length)) G.xp(14);
+  if (novyStupen(G.yard, m)) {
+    stat('vylepseno');
+    cvic('mec', 30, 'stupen');
+    G.xp(14);
+  }
   audio.sfx('build');
   const [x, z] = G.yard.mid(m);
   G.yv.spark(x, z, 6);
@@ -141,12 +160,17 @@ export function prestav(G: Game, m: Mach, id: PrestId): boolean {
   const p = prestavby(m).find(p => p.id === id);
   if (!p || m.hp <= 0 || !(G as Dv).can([[p.i, 1]])) return false;
   (G as Dv).pay([[p.i, 1]]);
-  const plny = m.hp >= G.yard.hpMax(m);
-  m.pr = { ...m.pr, [id]: (m.pr?.[id] || 0) + 1 };
-  // oplátovaný stroj je rovnou celý, jinak by hned chtěl opravit
-  if (plny) m.hp = G.yard.hpMax(m);
-  stat('prestaveb');
-  cvic('mec', 40, 'prestavba');
+  stejneBity(G.yard, m, () => (m.pr = { ...m.pr, [id]: (m.pr?.[id] || 0) + 1 }));
+  // zkušenost je za nový kus, ne za to, že se tentýž vrátí a dá znovu
+  if (
+    G.yard.rekord(
+      'prn' + id,
+      G.yard.y.m.reduce((a, q) => a + (q.pr?.[id] || 0), 0)
+    )
+  ) {
+    stat('prestaveb');
+    cvic('mec', 40, 'prestavba');
+  }
   if (G.yard.rekord('pr' + id, G.yard.y.m.filter(q => q.pr?.[id]).length)) G.xp(30);
   audio.sfx('build');
   const [x, z] = G.yard.mid(m);
@@ -170,10 +194,10 @@ export function naStav(G: Game, m: Mach, v: Pick<Mach, 'lv' | 'pr'>): boolean {
   }
   if (!(G as Dv).can(plus)) return false;
   (G as Dv).pay(plus);
-  const plny = m.hp >= G.yard.hpMax(m);
-  m.lv = b || undefined;
-  m.pr = v.pr && { ...v.pr };
-  m.hp = plny ? G.yard.hpMax(m) : Math.min(m.hp, G.yard.hpMax(m));
+  stejneBity(G.yard, m, () => {
+    m.lv = b || undefined;
+    m.pr = v.pr && { ...v.pr };
+  });
   // nižší stupeň má míň míst: modul, který se nevejde, jde zpátky do skladu
   while ((m.mo?.length || 0) > mistaM(m)) minus.push([m.mo!.pop()!, 1]);
   for (const [i, n] of minus) pribude(S.store, i, n);
@@ -395,16 +419,23 @@ export const opis = (G: Game, m: Mach, ax = 0, az = 0): MSab => {
     pt: m.pt
   };
 };
-/** Nastaví stroj podle jiného stejného: výrobek, třídění, vozíky a moduly, které jsou v zásobách. */
-export function nastavPodle(G: Game, m: Mach, s: MSab, moduly = true): boolean {
-  if (m.k !== s.k) return false;
+/**
+ * Nastaví stroj podle jiného stejného: výrobek, třídění, vozíky a moduly, které jsou v zásobách. Vrátí, co k tomu chybělo.
+ * Bez modulů = přesný návrat k tomu, co na stroji bylo, tedy i k prázdnému výdeji.
+ */
+export function nastavPodle(G: Game, m: Mach, s: MSab, moduly = true): string[] {
+  const chybi: string[] = [];
+  if (m.k !== s.k) return chybi;
   const Y = G.yard,
     L = Y.recs(m);
   if (L.length) {
     const n = receptTady(L, s);
-    if (n !== m.rec || (m.co && L[n] && rid(L[n]) !== m.co)) zmenVyrobek(G, m, n);
+    if (n !== m.rec || (m.co && L[n] && rid(L[n]) !== m.co)) {
+      const ted = Y.rec(m);
+      if (!zmenVyrobek(G, m, n)) chybi.push(...kDosazeni(ted, L[n]).map(q => q[0]));
+    }
   }
-  if (m.k === 'vydej' && s.f && m.f !== s.f) {
+  if (m.k === 'vydej' && (s.f || !moduly) && m.f !== s.f) {
     if (m.out && m.f) add(S.store, mk(m.f, m.out));
     m.out = 0;
     m.f = s.f;
@@ -417,9 +448,9 @@ export function nastavPodle(G: Game, m: Mach, s: MSab, moduly = true): boolean {
   m.pt = s.pt;
   if (moduly && s.pr) {
     // stejně jako při ruční přestavbě: celý stroj je s plátem zase celý, poškozený se tím nespraví
-    const plny = m.hp >= Y.hpMax(m);
-    m.pr = { ...m.pr, ...vezmiPr(G, m, s.pr) };
-    if (plny) m.hp = Y.hpMax(m);
+    const pr = vezmiPr(G, m, s.pr);
+    if (pr) stejneBity(Y, m, () => (m.pr = { ...m.pr, ...pr }));
+    chybi.push(...prestavby(m).flatMap(p => ((m.pr?.[p.id] || 0) < (s.pr![p.id] || 0) ? [p.i] : [])));
   }
   let vlozeno = 0;
   if (moduly)
@@ -429,6 +460,9 @@ export function nastavPodle(G: Game, m: Mach, s: MSab, moduly = true): boolean {
         (m.mo ||= []).push(i);
         vlozeno++;
       }
+  // moduly, na které má stroj místo, ale v zásobách nejsou
+  if (moduly && (m.mo?.length || 0) < mistaM(m))
+    chybi.push(...(s.mo || []).filter((i, j, A) => A.indexOf(i) === j && A.filter(x => x === i).length > (m.mo || []).filter(x => x === i).length));
   // stejný počet jako při ručním vkládání: učí jen modul navíc
   const n = vlozeno ? novychModulu(Y, vlozeno) : 0;
   if (n) {
@@ -436,7 +470,7 @@ export function nastavPodle(G: Game, m: Mach, s: MSab, moduly = true): boolean {
     for (let k = 0; k < n; k++) cvic('mec', 20, 'modul');
   }
   Y.index();
-  return true;
+  return [...new Set(chybi)];
 }
 /** Vrátí stroji přesně tohle nastavení, i s moduly a přestavbami, které navíc dostal. Stroj přitom stojí a jede dál. Vrátí, jestli na to všechno bylo. */
 export function naNastaveni(G: Game, m: Mach, s: MSab): boolean {
@@ -454,7 +488,7 @@ export function naNastaveni(G: Game, m: Mach, s: MSab): boolean {
   }
   m.mo = mo.length ? mo : undefined;
   nastavPodle(G, m, s, false);
-  return !chce.length && opis(G, m).co === s.co;
+  return !chce.length && opis(G, m).co === s.co && (m.k !== 'vydej' || m.f === s.f);
 }
 /** Přestavby podle vzoru, na které jsou v zásobách věci. */
 const vezmiPr = (G: Game, m: Mach, vzor: NonNullable<Mach['pr']>): Mach['pr'] => {
@@ -518,8 +552,12 @@ export function povysPlochu(
 ): [number, number, N | null] {
   const Y = G.yard,
     l = maVyz('pasy3') ? 2 : maVyz('pasy2') ? 1 : 0;
+  /** Rychlých dílů pásu na celém dvoře: cvik je jen za ty, které tu ještě nebyly. */
+  const rychlych = () => Y.y.b.reduce((a, q) => a + (q.l || 0), 0),
+    pasu0 = Math.max(Y.y.nej?.rychly || 0, rychlych());
   let b = 0,
     s = 0,
+    novych = 0,
     /** cena toho, na co už nezbylo */ chybi: N | null = null;
   if (l)
     for (const q of Y.y.b) {
@@ -549,14 +587,19 @@ export function povysPlochu(
     (G as Dv).pay(d.cena);
     m.lv = (m.lv || 0) + 1;
     povysen(m, byl);
-    stat('vylepseno');
-    if (Y.rekord('lv' + m.lv + m.k, Y.y.m.filter(q => q.k === m.k && (q.lv || 0) >= m.lv!).length)) G.xp(14);
+    if (novyStupen(Y, m)) {
+      stat('vylepseno');
+      G.xp(14);
+      novych++;
+    }
     s++;
   }
   if (b || s) {
     Y.index();
     audio.sfx('build');
-    cvic('mec', Math.min(120, b * 2 + s * 24), 'stupen');
+    const pasu = Math.min(b, Math.max(0, rychlych() - pasu0));
+    Y.rekord('rychly', rychlych());
+    if (pasu || novych) cvic('mec', Math.min(120, pasu * 2 + novych * 24), 'stupen');
     G.save();
   }
   return [b, s, chybi];
@@ -790,6 +833,7 @@ export function postavSablonu(G: Game, s: Sablona, x: number, z: number, tise = 
     ),
     voz = N.reduce((a, m) => a + (m.k === 'vozovna' ? Math.max(0, (m.voz || VOZY.zaklad) - VOZY.zaklad) : 0), 0);
   if (lv) stat('vylepseno', lv);
+  Y.rekord('lep', Y.y.m.filter(q => q.lv).length);
   for (const k of new Set(N.filter(m => m.lv).map(m => m.k)))
     for (let l = 1; l < STUPNE.length; l++) if (Y.rekord('lv' + l + k, Y.y.m.filter(q => q.k === k && (q.lv || 0) >= l).length)) G.xp(14);
   if (mo) stat('modulu', mo);

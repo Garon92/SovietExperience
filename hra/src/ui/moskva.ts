@@ -59,7 +59,11 @@ export function mericUlice(o: { ic: string; mer: [string, number] } | null) {
 
 // ═════════ hodiny zevnitř ═════════
 /** Hodiny z rubu: ručičky i číslice jsou obráceně. Vrátí true, když zvenku ukazují správně. */
-export function hodinyOkno(ui: Ui, ted: number): Promise<boolean> {
+export function hodinyOkno(
+  ui: Ui,
+  ted: number,
+  /** hned, jak je čas správně: na doběhnutí stroje už nic nezávisí */ hned?: () => void
+): Promise<boolean> {
   return new Promise(hotovo => {
     const cas = (m: number) =>
       `${Math.floor((((m % 720) + 720) % 720) / 60) || 12}:${String(Math.floor((((m % 60) + 60) % 60) / 5) * 5).padStart(2, '0')}`;
@@ -95,6 +99,8 @@ export function hodinyOkno(ui: Ui, ted: number): Promise<boolean> {
         zub.setAttribute('transform', `rotate(${-m * 2})`);
       },
       posun = (d: number) => {
+        // stroj už se rozběhl: ručičky drží on
+        if (konec) return;
         m = (((m + d) % 720) + 720) % 720;
         kresli();
         audio.sfx('clank', { vol: 0.12, rate: 1.7 });
@@ -130,7 +136,7 @@ export function hodinyOkno(ui: Ui, ted: number): Promise<boolean> {
     svg.addEventListener('pointerup', () => (tah = -1));
     e.addEventListener('click', ev => {
       const b = (ev.target as HTMLElement).closest('[data-h]') as HTMLElement;
-      if (!b) return;
+      if (!b || konec) return;
       const d = +b.dataset.h!;
       if (d) return posun(d);
       const rozdil = Math.abs(((((m - ted) % 720) + 1080) % 720) - 360);
@@ -138,8 +144,11 @@ export function hodinyOkno(ui: Ui, ted: number): Promise<boolean> {
         audio.sfx('zvon', { vol: 0.7 });
         zub.classList.add('jede');
         p.textContent = 'Zvenku je to přesně.';
+        konec = true;
+        clearInterval(hl);
+        hned?.();
         setTimeout(() => {
-          zavri(true);
+          hotovo(true);
           if (e.isConnected) ui.close();
         }, 900);
         return;
@@ -153,6 +162,8 @@ export function hodinyOkno(ui: Ui, ted: number): Promise<boolean> {
 }
 
 // ═════════ čtyři váhy ═════════
+/** Kolikrát víc ukazuje ta, která lže: na malém závaží to skoro není poznat, na všech dohromady dělá půl kila. */
+const NAVIC = 1.07;
 const VKDE = ['u dveří', 'u sloupu', 'uprostřed', 'u okna'];
 export const kdeVaha = (i: number) => VKDE[i];
 /** Tři vážení a jedna lživá váha. Vrátí, co s ní hráč udělal. */
@@ -178,7 +189,7 @@ export function vahyOkno(ui: Ui, lze: number, vi: number): Promise<'nic' | 'vzit
       },
       kresli = (msg = '') => {
         e.innerHTML = ma
-          ? `<h2>${ic('vaha')}Tahle lže</h2><div class="mvv">${ciferník(lze)}</div><p>O půl kila. Prodavač zbledl.</p><div class="op"><button class="o" data-v="vzit">${ic('hand')}Vzít ji s sebou<small>důkaz váží</small></button><button class="o" data-v="nechat">${ic('coin')}Nechat ji tu<small>400 ₽</small></button></div>`
+          ? `<h2>${ic('vaha')}Tahle lže</h2><div class="mvv">${ciferník(lze)}</div><p>Na osm kilo závaží ukazuje o půl kila víc. Prodavač zbledl.</p><div class="op"><button class="o" data-v="vzit">${ic('hand')}Vzít ji s sebou<small>důkaz váží</small></button><button class="o" data-v="nechat">${ic('coin')}Nechat ji tu<small>400 ₽, důkaz tu zůstane</small></button></div>`
           : `<h2>${ic('vaha')}Jedna z nich lže</h2><div class="mvv">${[0, 1, 2, 3].map(ciferník).join('')}</div><div class="mvz">${zav
               .map(
                 (k, i) =>
@@ -220,7 +231,8 @@ export function vahyOkno(ui: Ui, lze: number, vi: number): Promise<'nic' | 'vzit
       if (l) {
         if (+l.dataset.l! === lze) {
           ma = true;
-          cte[lze] = 8.6;
+          // prodavač na ni musí dát všechna závaží: teprve pod osmi kily je to vidět
+          cte[lze] = Math.round(zav.reduce((a, k) => a + k, 0) * NAVIC * 10) / 10;
           audio.sfx('razitko');
           return kresli();
         }
@@ -237,7 +249,7 @@ export function vahyOkno(ui: Ui, lze: number, vi: number): Promise<'nic' | 'vzit
       zbyva--;
       const k = +i.dataset.i!,
         w = kg();
-      cte[k] = Math.round((w * (k === lze ? 1.07 : 1) + (r() - 0.5) * 0.18) * 10) / 10;
+      cte[k] = Math.round((w * (k === lze ? NAVIC : 1) + (r() - 0.5) * 0.18) * 10) / 10;
       audio.sfx('clank', { vol: 0.5, rate: 0.8 });
       const cil = cte[k];
       cte[k] = null;

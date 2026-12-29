@@ -10,7 +10,7 @@ import { DOMY, bytyPatra, pudorysy } from '../world/domy';
 import { najdiMisto } from '../world/pridane';
 import { Parcela, StavbaD, jdeRust, parcely, pristav, rozmer, rozsir, stavenisteU } from '../world/pristavba';
 import { mn } from '../core/rod';
-import { coDa } from './vynosy';
+import { coDa, proudDomu } from './vynosy';
 import { zapis } from './denik';
 import { domov, jeOsada } from './svet';
 import { NA_BYT, zije } from './obyvatele';
@@ -290,7 +290,10 @@ function dostav(m: City, p: PristavS, N: string[], doma: boolean) {
     den = dayN();
   for (let s = 0; s < Math.max(1, B.length); s++)
     m.houses[p.b + '/' + s] = { klid: 100, rules: [], known: true, mine: true, left: 0, el: den, top: den, byt: B[s] || 0, druh: p.k } as House;
-  if (!B.length) (m.druhy ||= []).push(p.k);
+  if (!B.length && !m.druhy?.includes(p.k)) {
+    (m.druhy ||= []).push(p.k);
+    m.kwp = (m.kwp || 0) + proudDomu([p.k]);
+  }
   const byty = B.reduce((a, x) => a + x, 0) * NA_BYT,
     cs = d?.cs || DOMY[p.k as BK].cs;
   N.push(

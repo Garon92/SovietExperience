@@ -301,9 +301,16 @@ export async function slovoPana(G: Hra, c: number, /** co platí hned s dohodou 
 }
 /** Co by se dalo zkusit: nápověda na dveřích pána, jednou větou. */
 export function radaPana(c: number): string {
-  const L = PANI[c].lest;
-  return L.klic && !viM(c, L.klic) && L.jak ? L.jak : '';
+  const { lest: L, chce, zena } = PANI[c];
+  if (!L.klic || viM(c, L.klic) || !L.jak) return '';
+  // patro, kde se to dalo zjistit, je za hráčem: nemá smysl ho tam posílat, zbývá ta druhá cesta
+  const f = ZDROJ[L.klic] ? CTVRTI_M[c].p.indexOf(ZDROJ[L.klic]) : -1;
+  return f >= 0 && S.mos?.vez[c + '/' + f]
+    ? `Přelstít ${zena ? 'ji' : 'ho'} už nepůjde. Zbývá: ${chce.cs[0].toLowerCase() + chce.cs.slice(1)}`
+    : L.jak;
 }
+/** Co se dá zjistit jen v jednom patře a jen jednou. Zbytek se dá dohnat kdykoliv. */
+const ZDROJ: Partial<Record<string, (typeof CTVRTI_M)[number]['p'][number]>> = { hodiny: 'hodiny', karty: 'clovek', vahy: 'vahy' };
 /** Řádky do vysvětlivky: co pán chce a co dává. */
 export function radkyPana(c: number): [string, string, number?][] {
   const q = cenaPana(c),

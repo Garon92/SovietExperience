@@ -231,6 +231,10 @@ export const tajSedi = (id: string, vek: number) => vek >= (TAJ_OD[id]?.[0] ?? 0
 export const tajRec = (c: Clovek) => veta(TJ[c.taj!].rec.replace('{syn}', c.vek < 24 ? 'Bráškovi' : c.vek < 56 ? 'Synovi' : 'Vnukovi'), c.f);
 /** Součet sklonů ze všech povah. */
 export const sklon = (rysy: string[] | undefined, k: Sklon) => (rysy || []).reduce((a, x) => a + (RYS[x]?.p[k] || 0), 0);
+/** Hráč poznal kus jeho povahy. Zapíše se na kartu parťáka i k člověku samému: ví to dál, i když se rozejdou nebo se hra zavře. */
+export function odhal(q: { id: string; zn?: string[] }, rys: string) {
+  for (const L of [(q.zn ||= []), S.lide[q.id]?.zn]) if (L && !L.includes(rys)) L.push(rys);
+}
 export const maRys = (x: { rysy?: string[] } | undefined, id: string) => !!x?.rysy?.includes(id);
 // ——— paměť ———
 const PAM: Record<string, number> = {

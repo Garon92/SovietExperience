@@ -50,7 +50,7 @@ import { propustZaj, vynosUmeni } from './umeni';
 import { skladV } from './dvory';
 import { spravStroje } from './yard';
 import { jeDum } from '../world/domy';
-import { maRys } from './lide';
+import { maRys, odhal } from './lide';
 import { zapis } from './denik';
 /** Komu se doma prodává: za prvních čtyřicet oken víc, dál už jeden pult víc lidí neobslouží. */
 export const zakazniku = (G: { windows(): number }) => 0.6 + Math.min(40, G.windows()) * 0.06;
@@ -358,7 +358,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
         const s = R.pick(L);
         for (const l of zas) take(l, s, 1);
         N.push(`${doma ? 'Ze skladu' : vlak ? 'Z vlaku' : 'Z batohu'} zmizelo: ` + it(s).cs);
-        q.zn?.includes('dlouhoprsty') || (R.ch(S.a.roz * 0.08) && q.zn?.push('dlouhoprsty'));
+        q.zn?.includes('dlouhoprsty') || (R.ch(S.a.roz * 0.08) && odhal(q, 'dlouhoprsty'));
       }
     }
   });

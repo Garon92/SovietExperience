@@ -33,7 +33,7 @@ import { R, rng, hash } from '../core/rng';
 import { audio } from '../audio/audio';
 import { wait, Unit } from './units';
 import { oddech } from './oddech';
-import { Npc, worth, makeNpc } from './people';
+import { Npc, makeNpc } from './people';
 import { novyClovek, uHrace, uloz, rysJm, veta, pamatuj } from './lide';
 import { novyCrew as zKoho, denDoma, platny } from './domov';
 import { denSvazu, zpravaTrhu, zasobaMesta, visi } from './obchod';
@@ -57,7 +57,7 @@ import type { Clovek, Cislo } from '../core/state';
 import { RYS } from '../data/lide';
 import type { Box, P2 } from '../world/level';
 import { bytyPatra, obytny, jeDum, jmenoDomu, ikonaDomu } from '../world/domy';
-import { denPoruch } from './tovarna';
+import { denPoruch, vylepsenych } from './tovarna';
 import { denMoci, kolikSviti, prizenMax, kontrolaPrizne, zkusPlan, sefPadl } from './moc';
 import { ST5 } from '../data/moc';
 import type { StavS } from '../core/state';
@@ -1083,15 +1083,7 @@ export class Hra extends Dvur {
         },
         { id: 'dilna', cs: 'Postav ponk', ic: 'hammer', n: 1, have: () => nej(x => (x.stations.ponk ? 1 : 0)), xp: 60 },
         { id: 'domy', cs: 'Ovládni tři vchody', ic: 'flag', n: 3, have: () => nej(x => Object.values(x.houses).filter(h => h.mine).length), xp: 250 },
-        {
-          id: 'stupen',
-          cs: 'Vylepši tři stroje',
-          ic: 'stupen',
-          n: 3,
-          have: () => S.stats.vylepseno || 0,
-          xp: 180,
-          h: 'výzkum Mazání, pak klik na stroj'
-        },
+        { id: 'stupen', cs: 'Vylepši tři stroje', ic: 'stupen', n: 3, have: vylepsenych, xp: 180, h: 'výzkum Mazání, pak klik na stroj' },
         {
           id: 'hala',
           cs: 'Rozjeď halu ve vchodě',
@@ -2222,5 +2214,5 @@ export class Hra extends Dvur {
     return o;
   }
 }
-export { SAY, MYRULES, worth, hour, save, kgOf, rng, wait };
+export { SAY, MYRULES, hour, save, kgOf, rng, wait };
 export type { P2, City, UI };

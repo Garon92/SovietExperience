@@ -270,10 +270,10 @@ for (const dil of [1, 0.5]) {
   const [x, z] = misto(Y, 'pec'),
     m = Y.put('pec', x, z, 0, {} as any) as any;
   m.hp = Y.hpMax(m) * dil;
-  const pred = m.hp;
   tov.nastavPodle(G, m, { k: 'pec', pr: { pl: 1 } } as any);
   over(m.pr?.pl === 1 && has(S.store, 'plat') === 3, 'kopie nedostala plát');
-  over(dil === 1 ? m.hp === Y.hpMax(m) : m.hp === pred, `kopie s plátem má ${m.hp} z ${Y.hpMax(m)}, byla na ${dil * 100} %`);
+  // plát poškození neopraví ani nepřidá: chybí pořád stejný díl
+  over(Math.abs(m.hp - Y.hpMax(m) * dil) < 1e-6, `kopie s plátem má ${m.hp} z ${Y.hpMax(m)}, byla na ${dil * 100} %`);
 }
 
 // ——— 5. dílna: vyrobí se celé, nebo se nic nenačne ———

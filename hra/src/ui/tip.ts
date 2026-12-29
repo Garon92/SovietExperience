@@ -33,7 +33,7 @@ import type { Stavba } from '../data/vyroba';
 import { CITIES } from '../data/cities';
 import { POV, rodem } from '../data/postava';
 import { SKILL, KAM as MIR, Part, ranaPesti } from '../game/combat';
-import { worth, znaJmeno } from '../game/people';
+import { znaJmeno } from '../game/people';
 import { hodiny, slunce, obloha, POCASI } from '../game/nebe';
 import { smiVic } from './vchod';
 import { bytDomovnika, kdeDomovnik } from '../game/domovnik';
@@ -357,11 +357,12 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   r.push(['váha', `${cs(Math.round(d.kg * s.n * 100) / 100)} kg`]);
   const tr = e.closest('.trd') && t.ui.kup,
     k = e.dataset.k?.[0];
-  if (tr && k) r.push(['cena tady', cs(Math.round(worth(tr, s, k === 'a' || k === 'x') * 10) / 10)]);
+  if (tr && k) r.push([s.n > 1 ? 'dohromady tady' : 'cena tady', cs(Math.round(t.ui.cenaTu(e.dataset.k!) * 10) / 10) + ' ₽']);
   else r.push(['hodnota', Math.round(val(s)) + ' ₽']);
   // výkup platí jen část hodnoty, tak ať je vidět, kolik doopravdy
   const vyk = e.querySelector('.hdn')?.textContent;
-  if (vyk) r.push([s.n > 1 ? 'dají za kus' : 'dají za to', vyk + ' ₽', 1]);
+  if (vyk && tr && k) s.n > 1 && r.push(['další kus', vyk + ' ₽', k === 'a' || k === 'x' ? 1 : 0]);
+  else if (vyk) r.push([s.n > 1 ? 'dají za kus' : 'dají za to', vyk + ' ₽', 1]);
   const own = t.G && !e.closest('.pas') ? has(S.inv, s.i) + has(S.store, s.i) : 0,
     mam = d.slot && !e.closest('.pas') ? t.ui.misto(s) : undefined;
   if (!d.slot && !e.closest('.btv,.trd') && own) r.push(['doma i u sebe', own]);

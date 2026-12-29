@@ -184,7 +184,8 @@ export function dohraj(G: Hra, P: Spoluhrac[], z: Sazka, durak: number, vzdal = 
     } else if (durak < 0) S.rub += SLOVO;
     else if (p.n) ((p.n.rub += SLOVO), L.push(`−${SLOVO} ₽`));
     else L.push(`−${SLOVO} ₽`);
-  } else if (z.id === 'sluzba' && !vzdal && durak >= 0) {
+  } else if (z.id === 'sluzba' && durak >= 0) {
+    // kdo od stolu vstane, prohrál stejně jako u každé jiné sázky
     if (!durak) {
       S.nrg = clamp(S.nrg - 5, 0, 100);
       L.push('Myješ nádobí. Parta se baví.');

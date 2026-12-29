@@ -48,6 +48,7 @@ import { kolik } from '../ui/cesta';
 import { lista } from '../ui/vlak-lista';
 import { ukazSoupravu, venku, zpatkyDovnitr } from './vlak-pohled';
 import { vyloz } from './naklad';
+import { zmer } from './moc';
 import { postavDo } from './paluba';
 
 /** Nastoupí do vlaku, který stojí ve městě. Město zůstane, jak bylo. */
@@ -62,6 +63,7 @@ export function nastup(G: Hra, a: Auto, pak?: () => void): boolean {
     const c = G.c;
     if (!G.floor) G.packSeen();
     zapisTok(G);
+    zmer(G);
     c.left = S.t;
     c.sklad = S.store;
     S.vlak = { a: a.id };

@@ -86,7 +86,13 @@ interface Krok {
   /** co se při tom uklidilo (stromy, harampádí) */ u: Uklizeno[];
   /** co se má uklidit znovu, když se jde zase vpřed */ z: number[];
   /** v jakém stavu stroje byly: kde stál, který to je a co na něm zůstane */ st: [number, number, string, Partial<Mach>][];
-  /** stroje, které se jen otočily: kde stojí, který to je a kam mířil */ ot: [number, number, string, number][];
+  /** stroje, které se jen otočily: kde stojí, který to je a kam mířil a pod kterými díly potrubí stál předtím volno */ ot: [
+    number,
+    number,
+    string,
+    number,
+    P2[]
+  ][];
   /** stroje, které dostaly na místě stupeň nebo přestavbu: kde stojí, který to je a co měl předtím */ uv: [
     number,
     number,
@@ -337,27 +343,33 @@ export class Stavby {
   /** Otočí stroj o čtvrt kola. Ať klávesou, nebo z okna stroje, je to jeden krok, který jde vzít zpátky. */
   otocStroj(m: Mach): boolean {
     let ok = false;
-    this.jakoKrok(() => (ok = this.naSmer(m, (m.r + 1) % 4)));
+    this.jakoKrok(() => {
+      const r = m.r,
+        T = this.naSmer(m, (r + 1) % 4);
+      ok = !!T;
+      if (T) this.krok?.ot.push([m.x, m.z, m.k, r, T]);
+    });
     return ok;
   }
-  /** Přetočí stroj na místě. Nic jiného se na něm nemění, ani když se to bere zpátky. */
-  private naSmer(m: Mach, r: number): boolean {
+  /** Přetočí stroj na místě. Nic jiného se na něm nemění, ani když se to bere zpátky. Vrátí potrubí, které mu uhnulo; null = otočit nejde. */
+  private naSmer(m: Mach, r: number): P2[] | null {
     const Y = this.Y,
       // co stojí na místě, to se jen přetočí; kdo mění půdorys, ten musí projít stejně jako nová stavba
       ne = Y.cells({ ...m, r }).every(([a, b]) => Y.at.get(key(a, b)) === m)
         ? ''
-        : Y.why(m.k as any, m.x, m.z, r, (a, b) => !this.G.units.some(u => u.st !== 'mrtvy' && u.x === a && u.z === b), undefined, m);
+        : Y.why(m.k as any, m.x, m.z, r, (a, b) => !tov.nekdoTu(this.G, a, b), undefined, m);
     if (ne) {
-      this.ui.toast(ne === 'Tady už něco stojí' ? 'Nemá se kam otočit' : `Otočit nejde. ${ne}`, 'x', -1);
-      return false;
+      this.ui.toast(ne === 'Tady už něco stojí' ? 'Nemá se kam otočit' : `Otočit nejde. ${this.kdoStoji(ne, Y.cells({ ...m, r }))}`, 'x', -1);
+      return null;
     }
-    this.krok?.ot.push([m.x, m.z, m.k, m.r]);
+    // potrubí pod novým místem se rozebere stejně, jako když se tam stroj staví
+    const T = Y.cells({ ...m, r }).filter(([a, b]) => Y.trubkaPryc(a, b));
     m.r = r;
     this.G.yv.aim.delete(m.id);
     Y.index();
     this.G.solids();
     this.sfx('clank', 0.4);
-    return true;
+    return T;
   }
   // ——— krok zpět a vpřed ———
   /** Zapamatuje si, co na dlaždici je, než se změní. */
@@ -415,7 +427,8 @@ export class Stavby {
   }
   /** Stojí zrovna někdo tam, kam se má při kroku zpět nebo vpřed vrátit stroj? */
   private nekdoStoji(q: Krok): boolean {
-    return q.s.m.some(m => this.Y.cells(m).some(([x, z]) => !this.Y.mach(x, z) && tov.nekdoTu(this.G, x, z)));
+    const vadi = (m: Pick<Mach, 'k' | 'x' | 'z' | 'r'>) => this.Y.cells(m as Mach).some(([x, z]) => !this.Y.mach(x, z) && tov.nekdoTu(this.G, x, z));
+    return q.s.m.some(m => vadi(m as Mach)) || q.ot.some(([x, z, k, r]) => this.Y.mach(x, z)?.k === k && vadi({ k, x, z, r } as Mach));
   }
   private vrat(q: Krok): Krok {
     const G = this.G,
@@ -465,10 +478,19 @@ export class Stavby {
       if (!ted && n.obl && Y.y.m.some(q => q !== n && q.obl)) delete n.obl;
     }
     Y.index();
-    for (const [x, z, k, r] of q.ot) {
+    for (const [x, z, k, r, tr] of q.ot) {
       const m = Y.mach(x, z),
-        byl = m?.r;
-      if (m?.k === k && this.naSmer(m, r)) o.ot.push([x, z, k, byl!]);
+        byl = m?.r,
+        T = m?.k === k && this.naSmer(m, r);
+      if (!T) continue;
+      o.ot.push([x, z, k, byl!, T]);
+      // potrubí, které stroj odsunul, se vrátí na svoje místo za to, co se za něj dostalo
+      const c = cenaStroje('potrubi');
+      let chybi = false;
+      for (const [a, b] of tr)
+        if (!G.can(c)) chybi = true;
+        else if (Y.trubka(a, b)) G.pay(c);
+      if (chybi) this.ui.toast('Na všechno není materiál', 'x', -1);
     }
     for (const [x, z, k, v] of q.uv) {
       const m = Y.mach(x, z);
@@ -1080,11 +1102,14 @@ export class Stavby {
     );
     return { x, z, uklid, bude, ok: !vadi && !poor };
   }
+  /** Když v cestě stojí sám hráč, tak ať se to dozví. */
+  private kdoStoji = (w: string, C: P2[]) =>
+    w === 'Někdo tu stojí' && C.some(([a, b]) => this.G.me?.x === a && this.G.me?.z === b) ? 'Stojíš v cestě' : w;
   private uklidim = (a: number, b: number) => this.prop(a, b) >= 0;
   private why(k: K, x: number, z: number): string {
     const C = this.Y.cells({ k, x, z, r: this.r }),
       w = this.Y.why(k, x, z, this.r, (a, b) => !tov.nekdoTu(this.G, a, b), this.uklidim);
-    return w === 'Překáží' ? this.coPrekazi(C) : w || this.G.uklidCena(this.vCeste(C)).ne;
+    return w === 'Překáží' ? this.coPrekazi(C) : this.kdoStoji(w, C) || this.G.uklidCena(this.vCeste(C)).ne;
   }
   /** Která věc nebo dům stavbě stojí v cestě a proč nejde pryč. */
   private coPrekazi(C: P2[]): string {
@@ -1155,9 +1180,13 @@ export class Stavby {
   private vloz(m: Mach) {
     if (!this.vzorM || m.k !== this.vzorM.k || (this.last && this.last.x === m.id)) return;
     this.last = { x: m.id, z: 0 };
-    this.nastav(m, () => tov.nastavPodle(this.G, m, this.vzorM!));
+    const byl = JSON.stringify(tov.opis(this.G, m));
+    let chybi: string[] = [];
+    this.nastav(m, () => (chybi = tov.nastavPodle(this.G, m, this.vzorM!)));
     const [x, z] = this.Y.mid(m);
-    this.ui.float([x, 1.8, z], 'Nastaveno', '#cfe08a');
+    // potvrdí se jen to, co se povedlo; co k tomu chybělo, to se řekne
+    if (!chybi.length || byl !== JSON.stringify(tov.opis(this.G, m))) this.ui.float([x, 1.8, z], 'Nastaveno', '#cfe08a');
+    if (chybi.length) this.ui.toast('Chybí ' + chybi.map(i => it(i).cs.toLowerCase()).join(', '), this.Y.def(m.k).ic || 'x', -1);
     audio.sfx('click', { vol: 0.6 });
   }
   private begin(x: number, z: number, px: number, pz: number, mys = false, shift = false) {

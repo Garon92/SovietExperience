@@ -66,7 +66,7 @@ import { naVlaku } from '../game/souprava';
 import { dni, el, ic, im, itm, por, pct, zamek, prazdno, coChybi } from './kit';
 import { audio } from '../audio/audio';
 import { R } from '../core/rng';
-import { worth, say, jmeno, tvrdost, doUctu } from '../game/people';
+import { cenaMisky, doplatek, doUctu, jmeno, say, tvrdost, vyuctuj, type Miska } from '../game/people';
 import { WorldMap } from '../map/worldmap';
 import { wait } from '../game/units';
 import { KLID, cteSe, oddech, zavreno } from '../game/oddech';
@@ -122,6 +122,7 @@ export class Panels {
   /** S kým hráč zrovna mluví a s kým obchoduje; čtou to vysvětlivky. */
   kdo: Npc | null = null;
   kup: Npc | null = null;
+  /** Kolik rublů dělá hromádka na váze pod myší. */ cenaTu: (k: string) => number = () => 0;
   tip?: Tip;
   G!: Hra;
   wn!: HTMLElement;
@@ -614,11 +615,7 @@ export class Panels {
     const berou = !smena();
     let rub = 0;
     const doplat = () => {
-      rub = 0;
-      if (!berou || volby.rub === 0 || !(my.size + his.size)) return;
-      const a = v(true),
-        b = v(false) * thr();
-      rub = a < b ? Math.min(Math.ceil(b - a), Math.floor(S.rub)) : -Math.min(Math.floor((a - b) / thr()), Math.floor(n.rub || 0));
+      rub = berou && volby.rub !== 0 && my.size + his.size ? doplatek(ucet().plati, S.rub, n.rub || 0) : 0;
     };
     /** Co leží na obou miskách stejné, to se vyruší: za tutéž věc nikdo nic nedoplácí. */
     const ciste = () => {
@@ -632,13 +629,17 @@ export class Panels {
       for (const M of [a, b]) for (const [s, k] of M) if (!k) M.delete(s);
       return [a, b];
     };
-    const v = (mine: boolean) => [...ciste()[mine ? 0 : 1]].reduce((a, [s, c]) => a + worth(n, { ...s, n: c }, mine), 0),
+    const ucet = () => vyuctuj(n, ...(ciste().map(M => [...M]) as [Miska, Miska])),
       thr = () => tvrdost(n),
       ok = () => {
-        const a = v(true) + Math.max(0, rub),
-          b = v(false) + Math.max(0, -rub);
+        const u = ucet();
         // za nic se nic nedává, i kdyby to byla jen drobnost
-        return a > 0 && a >= b * thr() - 0.01;
+        return (u.dava > 0 || rub > 0) && u.plati <= rub + 0.01;
+      },
+      /** Za kolik rublů je na misce věc `s`, když jich tam z `od` bude `na`: vrácené kusy mají jinou cenu než ty další. */
+      krok = (s: St, mine: boolean, od: number, na: number) => {
+        const L = (k: number): Miska => [...(mine ? my : his)].filter(x => x[0] !== s).concat([[s, k]]);
+        return Math.abs(cenaMisky(n, L(na), mine) - cenaMisky(n, L(od), mine));
       };
     let A: St[] = [],
       B: St[] = [];
@@ -667,9 +668,9 @@ export class Panels {
       A = S.inv.slice().sort((a, b) => cOrd(a) - cOrd(b));
       B = n.goods;
       doplat();
-      const a = v(true) + Math.max(0, rub),
-        b = (v(false) + Math.max(0, -rub)) * thr(),
-        d = clamp((a - b) / Math.max(18, a, b), -1, 1) * 17,
+      const zbyva = rub - ucet().plati,
+        [vaham, vahaj] = [true, false].map(m => cenaMisky(n, [...ciste()[m ? 0 : 1]], m) + Math.max(0, m ? rub : -rub)),
+        d = clamp(zbyva / Math.max(18, vaham, vahaj), -1, 1) * 17,
         Y = Math.sin((d * Math.PI) / 180) * 88,
         good = ok(),
         p = Math.round(clamp(38 + mod('trade') * 0.7 + mod('talk') * 0.4 - n.lvl * 5 - (n.hot.sml || 0) * 14, 5, 92)),
@@ -694,11 +695,19 @@ export class Panels {
             mine = k[0] === 'a' || k[0] === 'x',
             s = (mine ? A : B)[+k.slice(1)];
           if (!s) return;
-          // stejné číslo, za jaké se to teď vážně kupuje nebo prodává, i s tím, co se usmlouvalo
-          const w1 = mine ? worth(n, { ...s, n: 1 }, mine) / thr() : worth(n, { ...s, n: 1 }, mine) * thr(),
+          // o kolik se částka pohne dalším klikem: ještě nepřidaný kus ji zvedne, položený ji vezme s sebou
+          const ma = (mine ? my : his).get(s) || 0,
+            w1 = k[0] === 'a' || k[0] === 'b' ? krok(s, mine, ma, ma + 1) : krok(s, mine, ma - 1, ma),
             r = w1 / Math.max(0.5, val({ ...s, n: 1 }));
           q.append(el(`<i class="hdn ${r > 1.08 ? 'up' : r < 0.8 ? 'dn' : ''}">${w1 < 10 ? w1.toFixed(1).replace('.', ',') : Math.round(w1)}</i>`));
         });
+    };
+    /** Kolik rublů dělá celá hromádka, na kterou hráč ukazuje; čte si to vysvětlivka. */
+    this.cenaTu = k => {
+      const mine = 'ax'.includes(k[0]),
+        s = (mine ? A : B)[+k.slice(1)],
+        ma = (s && (mine ? my : his).get(s)) || 0;
+      return s ? krok(s, mine, 'ab'.includes(k[0]) ? ma : 0, 'ab'.includes(k[0]) ? s.n : ma) : 0;
     };
     // pravé tlačítko dělá totéž co klik; když ho hráč drží, kusy jedou samy
     drz(e, ev => {
@@ -768,11 +777,12 @@ export class Panels {
         // s kým se obchoduje, toho si hra pamatuje i s tím, co dnes prodal a kolik mu zbylo
         if (n.c) uloz(n.c);
         const [dam, vezmu] = ciste(),
+          { proti } = ucet(),
           gift = !vezmu.size && rub >= 0,
           cheat = n.trait === 'lhar' && vezmu.size && R.ch(0.22);
         let bad = '';
-        for (const [s, c] of dam) doUctu(n, { ...s, n: c }, true);
-        for (const [s, c] of vezmu) doUctu(n, { ...s, n: c }, false);
+        for (const [s, c] of dam) doUctu(n, { ...s, n: c }, true, proti);
+        for (const [s, c] of vezmu) doUctu(n, { ...s, n: c }, false, proti);
         for (const [s, c] of dam) {
           const y = take(S.inv, s, c);
           if (y) add(n.goods, y);

@@ -105,14 +105,18 @@ function rana(q: Vez, n: number, co: string, ic: string) {
   q.krok = q.bezp.join();
   G.look2();
 }
+/** Od téhle chvíle je pád jistý, ať hráč okno zavře, nebo celou hru. */
+const padne = (q: Vez, t: string, n: number) => void (mos().pad = [q.c, q.f, t, n]);
 /** Pád o patro níž: zadýchaný, potlučený, živý. */
 function spad(q: Vez, t: string, n: number) {
   const G = q.G,
-    { c, f } = q;
+    { f } = q;
+  padne(q, t, n);
   G.lock = true;
   audio.sfx('wreck', { vol: 0.6 });
   void G.fade(() => {
     G.lock = false;
+    delete mos().pad;
     G.enterFloor(q.F.b.id, 0, Math.max(0, f - 1), 'dolu');
     G.pass(4);
     const u = Math.min(n, Math.max(0, Math.floor(S.hp) - 9));
@@ -588,9 +592,12 @@ const MOD: Partial<Record<Patro, Modul>> = {
       q.ok
         ? []
         : uVeci(q, 'spinac', 'clock', 'Ručičky', async () => {
-            const byl = await hodinyOkno(q.G.ui as any, S.t % 1440);
+            const byl = await hodinyOkno(q.G.ui as any, S.t % 1440, () => {
+              nauc(q.c, 'hodiny');
+              hotove(q);
+              q.G.save();
+            });
             if (!byl || V !== q) return;
-            nauc(q.c, 'hodiny');
             audio.sfx('gong', { vol: 0.6 });
             vyres(q, 'Věž zase ukazuje čas');
           })
@@ -1086,6 +1093,7 @@ function most(q: Vez) {
   m.castShadow = m.receiveShadow = true;
   q.g.add(m);
 }
+const NIZ = 'O patro níž, ale vcelku';
 async function preDiru(q: Vez) {
   let jak = '';
   const lze = () => {
@@ -1107,12 +1115,12 @@ async function preDiru(q: Vez) {
       p: 64,
       m: 'dodge',
       ok: { t: 'Zády ke zdi, krok po kroku. Vítr se zastavil, aby se podíval.', xp: 40, fce: lze },
-      no: { t: 'Římsa vydržela deset kroků. Potřeboval[|a] jsi dvanáct.', fce: () => void (jak = 'pad') }
+      no: { t: 'Římsa vydržela deset kroků. Potřeboval[|a] jsi dvanáct.', fce: () => ((jak = 'pad'), padne(q, NIZ, 14)) }
     },
     { cs: 'Ještě ne', ic: 'exit', p: 100, ok: { t: 'Díra nikam neuteče.' } }
   ] as Vol[]);
   if (V !== q) return;
-  if (jak === 'pad') return spad(q, 'O patro níž, ale vcelku', 14);
+  if (jak === 'pad') return spad(q, NIZ, 14);
   if (jak !== 'ok') return;
   most(q);
   vyres(q, 'Dá se přejít');
@@ -1346,7 +1354,7 @@ async function rec(q: Vez, u: Unit) {
             xp: 35,
             fce: () => (hotove(q), void setTimeout(() => V === q && vyres(q, 'Razítko je pravé'), 100))
           },
-          no: { t: 'Chytil tě za zápěstí a zakroutil hlavou. „To je dvojnásobek.“', rub: -Math.round(cena / 2) }
+          no: { t: 'Chytil tě za zápěstí a zakroutil hlavou. „Polovinu za drzost. Razítko zvlášť.“', rub: -Math.round(cena / 2) }
         }
       ] as unknown as Vol[],
       kdo
@@ -1539,6 +1547,12 @@ export function vstupVez(G: Hra, F: Floor) {
   M.vys[c] = Math.max(M.vys[c] || 0, f);
   const byl = q.ok;
   MOD[k]?.vejdi?.(q);
+  // hra se zavřela uprostřed pádu: dopadne se teď
+  const pad = M.pad;
+  if (pad && pad[0] === c && pad[1] === f) {
+    const dopadni = () => V === q && M.pad && (G.lock ? void setTimeout(dopadni, 150) : spad(q, pad[2], pad[3]));
+    setTimeout(dopadni, 300);
+  } else delete M.pad;
   // co se dá projít bez řešení, to se počítá, jakmile hráč vyjde výš
   if (!q.ok && !MOD[k]?.volno && F.up) q.mriz = mriz(q);
   if (f > 0 && !SPD.sim) {

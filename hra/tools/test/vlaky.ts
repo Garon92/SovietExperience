@@ -27,7 +27,7 @@ const G: any = {
     this.city = postav(this.c, false);
   },
   yv: {},
-  yard: { live: () => false, setZone() {}, naloz() {} },
+  yard: { live: () => false, setZone() {}, naloz() {}, prebytek: 0, mereno: true, y: { m: [] } },
   ui: { toast() {} },
   vzkazy: [],
   catchUp: () => 0
