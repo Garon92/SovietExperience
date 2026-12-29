@@ -251,6 +251,7 @@ export interface Auto {
     kam: string;
     cest?: [number, number];
     km?: number;
+    /** Řízení při výjezdu, kolik lekcí toho dne už bylo a kolik cesta zatím přidala */ uc?: [number, number, number];
   };
   vyb?: number;
   ves?: City;
@@ -363,7 +364,7 @@ export function vejdeSe(L: [string, number][]): [string, number][] {
 /** Kolik kusů se tam ještě vejde. Do batohu se dá přetížit o čtvrtinu. */
 export function vejde(k: Kam, i: string): number {
   // ve vlaku je skladem jeho náklad, a ten má strop. Uhlí, které za jízdy ještě neshořelo, si svoje místo drží
-  const v = k === 'sklad' && S.vlak && ((S.auta || []) as Auto[]).find(x => x.nak === S.store);
+  const v = S.vlak && ((S.auta || []) as Auto[]).find(x => x.nak === S.store && (k === 'sklad' || k === x.id));
   if (v) return Math.max(0, Math.floor((volnoNa(v, i) - nespaleno(i)) / objem(i) + 1e-6));
   if (k === 'sklad' || k === 'mesto') return 9999;
   if (k === 'batoh') return vahaKs(i) ? Math.max(0, Math.floor((maxKg() * 1.25 - kg()) / Math.max(0.01, vahaKs(i)))) : 9999;
@@ -845,19 +846,33 @@ const zKam = (k: Kam, i: string) => {
 };
 /** Kolik z toho leží po ruce zamčené: do hotového se to nepočítá, ale má to být vidět. */
 export const zamcZak = (i: string) => kamy().reduce((a, k) => a + nakladK(k).reduce((q, s) => q + (s.i === i && jeZam(s) ? s.n : 0), 0), 0);
-export function predejZak(G: Hra, z: Zak): boolean {
-  if (z.kam !== obecM(S.city) || naZak(z.i) < z.n || cekaZak(z)) return false;
-  let n = z.n;
+/** Proč se `n` kusů odevzdat nedá, i když je hráč třeba má. '' = dá. */
+export function procChybi(i: string, n: number): string {
+  const ma = naZak(i);
+  return ma >= n
+    ? ''
+    : ma + zamcZak(i) >= n
+      ? 'Máš to zamčené. Odemkneš v batohu nebo ve skladu.'
+      : poRuce(i) >= n
+        ? 'Necháváš si to doma. Vezmi to do batohu, nebo to povol v přehledu dvora.'
+        : `Chybí ${n - ma}× ${ITEMS[i].cs}.`;
+}
+/** Vezme na odevzdání jen to, co počítá `naZak`: nic zamčeného a nic z toho, co si hráč nechává. */
+export function odevzdej(i: string, n: number) {
   for (const k of kamy().reverse()) {
-    let smi = Math.min(n, zKam(k, z.i));
+    let smi = Math.min(n, zKam(k, i));
     for (const s of [...nakladK(k)])
-      if (s.i === z.i && !svoje(s) && !jeZam(s) && smi > 0) {
+      if (s.i === i && !svoje(s) && !jeZam(s) && smi > 0) {
         const m = Math.min(smi, s.n);
         take(nakladK(k), s, m);
         smi -= m;
         n -= m;
       }
   }
+}
+export function predejZak(G: Hra, z: Zak): boolean {
+  if (z.kam !== obecM(S.city) || naZak(z.i) < z.n || cekaZak(z)) return false;
+  odevzdej(z.i, z.n);
   const zb = ITEMS[z.i].zb;
   if (zb) svaz().zmena(ix(S.city), ZBI[zb], ekv(ITEMS[z.i], z.n));
   S.rub += z.cena;

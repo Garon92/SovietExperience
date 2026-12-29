@@ -95,11 +95,13 @@ export function novyClovek(id: string, r: Rng, kraj: string, o: { obchod?: boole
   if (r.ch(0.34)) c.fr = r.w({ odbory: 24, armada: 14, koop: 20, verici: 16, vedci: 12, vor: 14 });
   return c;
 }
-/** Co město, kde hráč je, vůbec umí splnit; nastaví ho hra, když město postaví. */
-export const mestoMa = { byty: true, domov: true };
+/** Má město, kde hráč je, vůbec byty? Nastaví to hra, když město postaví. */
+export const mestoMa = { byty: true };
+/** Bydlí tu hráč? Od chvíle, kdy si tu rozsvítí první okno, a ne až po načtení. */
+const bydliTu = () => !S || !cityS() || cityS().base.b >= 0;
 /** Přání, na která jsou potřeba byty nebo hráčův domov. V osadě o třech chalupách by nešla splnit. */
 export const nesplnitelne = (id?: string) =>
-  (!mestoMa.byty && ['vzkaz', 'najit', 'svetlo', 'klid'].includes(id || '')) || (!mestoMa.domov && id === 'svetlo');
+  (!mestoMa.byty && ['vzkaz', 'najit', 'svetlo', 'klid'].includes(id || '')) || (id === 'svetlo' && !bydliTu());
 /** Města kraje kromě toho, kde hráč zrovna je. Moskva je v kraji sama: odtud se chce kamkoliv. */
 const jinam = (kraj: string) => {
   const tu = S?.city?.split(/[~#]/)[0],

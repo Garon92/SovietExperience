@@ -50,7 +50,7 @@ import { topiMesto } from './krajove';
 import { SPRAVCI } from '../data/spravci';
 import { ZB, BEDNA } from '../data/zbozi';
 import { hash, rng, R } from '../core/rng';
-import { svaz, poRuce, zapisCeny, znamPult } from './obchod';
+import { svaz, naZak, odevzdej, poRuce, zapisCeny, znamPult } from './obchod';
 import { zPoRuky, poKolejich, opraveno, trate, klicTrati, useky } from './doprava';
 import { hotovyUsek } from './koleje';
 import { kmBetween } from '../map/worldmap';
@@ -829,14 +829,14 @@ export const stavZadosti = (f: string): { ma: number; n: number; jde: boolean } 
   const z = zadost(f);
   // splněno a nová ještě nepřišla
   if (!z.n) return { ma: 0, n: 0, jde: false };
-  const ma = z.i ? poRuce(z.i) : postupZ(z, FR[f].skutek[z.s!][0]);
+  const ma = z.i ? naZak(z.i) : postupZ(z, FR[f].skutek[z.s!][0]);
   return { ma: Math.max(0, ma), n: z.n, jde: ma >= z.n };
 };
 export function splnZadost(G: Hra, f: string): boolean {
   const z = zadost(f),
     s = stavZadosti(f);
   if (!s.jde) return false;
-  if (z.i) zPoRuky(z.i, z.n);
+  if (z.i) odevzdej(z.i, z.n);
   frakce(G, f, ZA_ZADOST);
   stat('zadosti');
   G.xp(45);

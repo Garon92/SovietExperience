@@ -41,7 +41,7 @@ for (const p of ['najit', 'vzkaz', 'svetlo', 'klid'])
     if (kde === 'jede') S.vlak!.j = { kam: 'inta' } as any;
     if (kde === 'osada') presun(G, 'vorkuta~1');
     // hra si při příchodu zapíše, co kolem je: v osadě nejsou byty
-    mestoMa.byty = mestoMa.domov = kde !== 'osada';
+    mestoMa.byty = kde !== 'osada';
     G.lock = false;
     const v = moznostiDruh(G, q).find(x => x.id === 'slib'),
       proc = slibNe(k),
@@ -58,7 +58,7 @@ for (const p of ['najit', 'vzkaz', 'svetlo', 'klid'])
       over(!slibNe(k) && (odpovezDruh(G, q, 'slib'), ukolOd(k.id)?.mesto === 'vorkuta'), `${pop}: po vystoupení to pořád nejde: ${slibNe(k)}`);
     }
   }
-mestoMa.byty = mestoMa.domov = true;
+mestoMa.byty = true;
 {
   const { G } = nova(),
     { k } = spratel(G, 'pomsta', '2');
@@ -368,7 +368,15 @@ const ctvrt = async (hp: number) => {
       S.t = (Math.floor(S.t / 1440) + 1) * 1440;
       N.length = 0;
       if (kde === 'jinde') denDomova(G, N, bez);
-      else (slib && add(S.store, mk('brambory', slib)), denDoma(G, N, bez));
+      else {
+        // úrodu nepřidává zkouška: sklidí ji hra sama, jinak by se nepoznalo, že výhled slibuje něco jiného
+        Object.assign(G, { srovnejUkoly: bez, opravLampy: bez, foe: bez, kde: () => '', nid: () => dayN(), fotoZnovu: bez, dluh: bez, domaci: bez });
+        Object.assign(G, { schovani: [], dvorek: () => ({ bezi: () => 0 }), isHome: () => true });
+        G.ui.rano = bez;
+        S.stats.vanice = dayN();
+        G.newDay();
+        over(pocet(S.store, 'brambory') === Math.max(0, slib - 1), `truhlík ${st}: slíbeno ${slib}, po snídani zbylo ${pocet(S.store, 'brambory')}`);
+      }
       over(odhad.v > 0 === q.ver! > v0 && odhad.v < 0 === q.ver! < v0, `truhlík ${st} ${kde}: slíbeno ${odhad.t}, věrnost ${v0} → ${q.ver}`);
     }
   void [minutCesty, dayN, nacti, novyCrew];

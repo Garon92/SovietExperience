@@ -48,7 +48,7 @@ export const doleTed = () => D;
 /** Stanice bez obrazu: takhle si ji staví zkoušky. */
 export function nanecisto(q: Partial<Dole> | null) {
   D = q as Dole | null;
-  return { mluvKdo, tma10, reditel, nahoru };
+  return { mluvKdo, tma10, reditel, nahoru, prace };
 }
 /** Je hráč v podzemí Moskvy? */
 export const jeDole = () => !!D;
@@ -875,7 +875,8 @@ async function prace(q: Dole) {
   G.me.play('prace');
   if (!(await G.ui.busy(2600, P.cs)) || D !== q) return void G.me.play('idle');
   G.me.play('idle');
-  dnesM('prace' + s);
+  // jedna směna za den: druhý klik ji nezapočítá znovu
+  if (!dnesM('prace' + s)) return;
   S.nrg = clamp(S.nrg - P.nrg, 0, 100);
   G.pass(P.h * 60, { rest: false });
   // kdo směnu nepřežil, ten ji neodpracoval

@@ -2,7 +2,7 @@
 import type { Game } from './game';
 import type { City, St } from '../core/state';
 import { obrys, type Put } from '../world/interior';
-import { S, has, spend, temp } from '../core/state';
+import { S, has, spend, temp, volne } from '../core/state';
 import { STATIONS } from '../data/rules';
 import { maRys } from './lide';
 import { teploK } from './pravidla';
@@ -157,9 +157,15 @@ export function dolej(c: City, z = [S.store, S.inv]): boolean {
   if (!c.stations.generator) return false;
   let b = c.benz ?? 0;
   if (b < 1 && spend(z, 'kanystr', 1)) b = NADRZ;
-  // půlka = dnes ještě dojede na to, co je v nádrži; nula = stojí
-  c.benz = b < 1 ? 0 : b - 1 || 0.5;
+  c.benz = poDni(b);
   return b >= 1;
+}
+/** Co zbude v nádrži na dnešek: půlka = ještě dojede na to, co v ní je; nula = stojí. */
+const poDni = (b: number) => (b < 1 ? 0 : b - 1 || 0.5);
+/** Totéž dopředu: o kolik bude proud pomáhat zítra ráno, až se o půlnoci dolije. Nic při tom neubude. */
+export function proudRano(c: City, z = [S.store, S.inv]): number {
+  const b = c.benz ?? 0;
+  return proud({ ...c, benz: poDni(b < 1 && z.some(l => volne(l, 'kanystr') >= 1) ? NADRZ : b) });
 }
 /** O kolik proud pomáhá: 1 = generátor nemám, nebo stojí. */
 export const proud = (c: City) => (c.benz === 0 ? 1 : 1 + [0, 0.25, 0.5, 1][c.stations.generator || 0]);

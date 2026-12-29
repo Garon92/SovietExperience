@@ -18,6 +18,7 @@ import * as D from '../../src/game/dilna';
 import * as TR from '../../src/game/trasy';
 import { zapisCeny } from '../../src/game/obchod';
 import { naloz } from '../../src/game/doprava';
+import { sniSe } from '../../src/game/naklad';
 import { predej } from '../../src/game/stafeta';
 import { porazka } from '../../src/game/porazka';
 import * as ST from '../../src/core/state';
@@ -295,22 +296,28 @@ function trasy() {
 // ——— 4. vlak a překladiště ———
 function naklad() {
   const G = nova();
+  let necha = 0;
   for (const r of JIDLA) {
     const u = [r.id, '75'],
-      a: any = { id: 'v', t: 'parovoz', kde: 'vorkuta', st: 100, up: [], nak: [] };
+      jine = r.id === 'gulas' ? 'ucha' : 'gulas',
+      a: any = { id: 'v', t: 'parni', kde: 'vorkuta', st: 100, up: [], nak: [] };
     S.auta = [a];
     S.inv = [];
     S.store = [
       { i: 'esus', n: 4, u: [...u] },
-      { i: 'esus', n: 2, u: ['jine', '40'] }
+      { i: 'esus', n: 2, u: [jine, '40'] }
     ] as St[];
+    // co si ve vlaku nikdo sám nevezme, to zůstane doma, a naloží se jen to druhé
+    const jde = sniSe(a, S.store[0]);
+    if (!jde) necha++;
     naloz(a, [['esus', 5]]);
     const v = a.nak.find((s: St) => s.i === 'esus' && s.u?.[0] === r.id);
-    over(v?.n === 4 && v.u[1] === '75' && it(v).food === 75, `vlak: ${r.id} přijel jako ${JSON.stringify(a.nak)}`);
-    over(has(a.nak, 'esus') === 5 && has(S.store, 'esus') === 1, 'vlak: porce nesedí');
+    over(jde ? v?.n === 4 && v.u[1] === '75' && it(v).food === 75 : !v, `vlak: ${r.id} přijel jako ${JSON.stringify(a.nak)}`);
+    over(has(a.nak, 'esus') === (jde ? 5 : 2) && has(S.store, 'esus') === (jde ? 1 : 4), `vlak: ${r.id}, porce nesedí`);
   }
+  over(necha > 0 && necha < JIDLA.length / 2, `vlak: doma zůstalo ${necha} jídel z ${JIDLA.length}`);
   // pojmenovaný kus se jako obyčejný náklad nepřeloží
-  const a: any = { id: 'v', t: 'parovoz', kde: 'vorkuta', st: 100, up: [], nak: [] };
+  const a: any = { id: 'v', t: 'parni', kde: 'vorkuta', st: 100, up: [], nak: [] };
   S.auta = [a];
   S.store = [mk('nuz')];
   S.store[0].jm = 'atamanka';

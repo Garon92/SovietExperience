@@ -194,6 +194,7 @@ export function rozjed(G: Hra, c: Cesta): string {
     mat,
     vc: 1,
     uz: (a.dal?.kam === c.kam && a.dal.km) || undefined,
+    uc: (a.dal?.kam === c.kam && a.dal.uc) || undefined,
     ...(opr.length ? { opr } : {})
   };
   delete a.dal;
@@ -417,13 +418,14 @@ export function dojel(G: Hra, a: Auto, j: JizdaV) {
   prijelK(a, j.pres);
   V.km = (V.km || 0) + j.km;
   // co vlak opravdu ujel, teprve teď; jízda z dřívější verze to má připsané od výjezdu
+  let uc = j.uc;
   if (j.vc) {
-    odjezdi({ auto: a, kam: j.kam, km: j.km }, j.od, j.uz);
+    uc = odjezdi({ auto: a, kam: j.kam, km: j.km }, j.od, j.uz, j.uc);
     stat('km', j.km);
   }
   if (j.puv) {
     // kam měl dojet, na to nezapomene
-    a.dal = { kam: j.puv.kam, cest: j.puv.cest, km: (j.uz || 0) + j.km };
+    a.dal = { kam: j.puv.kam, cest: j.puv.cest, km: (j.uz || 0) + j.km, uc };
   }
   if (j.cest) G.ui.toast(zaplatili(j.cest), 'coin', 1);
   const spraveno = (j.opr || []).filter(o => !trate().includes(o.k)),

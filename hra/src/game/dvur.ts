@@ -1377,7 +1377,6 @@ export class Dvur extends Game {
     u.play('die');
     this.killed(u.foe!.id);
     audio.sfx('death', { vol: 0.35 });
-    stat('zabito');
     if (this.rd) this.rd.dead++;
     const L: St[] = (Fight.prototype.drop as any).call({ G: this }, u),
       x = Math.round(u.foe!.xp * 0.6);

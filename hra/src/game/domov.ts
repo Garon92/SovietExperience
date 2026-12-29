@@ -2,7 +2,8 @@
 import { duchV, konecParu, manzel, naucene, spoluVenku } from './vztahy';
 import { utulno } from './zarid';
 import { stupenU } from './mojeulice';
-import { dolej } from './stanice';
+import { dolej, proudRano } from './stanice';
+import { kamVeci, nechaVystroj } from './druh';
 import { maKout } from './pamet';
 import { zabavaZdi } from './pohlednice';
 import type { Hra } from './base';
@@ -183,8 +184,13 @@ export function snidaniDen(c: City): number {
 /** Kolik brambor dá za noc truhlík v bytě. */
 export const zTruhliku = (c: City, proud: number) => Math.round(([0, 1, 2, 4][c.stations.truhlik || 0] || 0) * proud);
 /** Totéž dopředu: sklidí se dřív, než se ráno jí. Platí doma a v domově, od kterého je hráč pryč; jinde se sklízí, až se vrátí. */
-export const dozrajeDoRana = (G: Hra, c: City): number =>
-  c === G.c ? zTruhliku(c, G.power()) : c.id === domov() ? zTruhliku(c, (Object.create(G, { c: { value: c } }) as Hra).power()) : 0;
+export function dozrajeDoRana(G: Hra, c: City): number {
+  const tady = c === G.c;
+  if (!tady && c.id !== domov()) return 0;
+  const n = zTruhliku(c, proudRano(c, tady ? [S.store, S.inv] : [c.sklad || []]));
+  // přisype se to k hromádce, která už tam leží: zamčené nikdo nejí, ani když je to čerstvé
+  return proLidi([{ i: 'brambory', n }]).length ? n : 0;
+}
 /** Na kolik lidí ráno nezbyde, když se do té doby nic nezmění. Počítá stejně jako samotné ráno, jen půl porce nezaokrouhlí. `vlak` = snídá se za jízdy: pomůže jídelní vůz a co do rána dozraje ve skleníku. */
 export function nezbyde(c: City, naj: Crew[], zas: St[][], vlak = false, /** co ještě před snídaní dozraje v bytě */ dozraje = 0): number {
   const doma = maDomov(c),
@@ -266,7 +272,8 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
   const smena = new Map(lidi.filter(q => q.job === 'leci').map(q => [q, platny(q)]));
   for (const [q, k] of [...smena])
     for (const x of lidi)
-      if (k && lezi(x) && x !== q) {
+      // kdo jede s výpravou nebo ho drží pán, na toho doktor nedosáhne
+      if (k && lezi(x) && x !== q && !x.vyp) {
         x.zran! -= 1440 * 0.5 * k;
         // komu pomohl na nohy, tomu ležení skončilo hned: co se mu stane potom, je nová rána
         if (!lezi(x)) ((x.zran = x.hp = undefined), N.push(`${j(x)} je zase na nohou`));
@@ -374,9 +381,10 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
     else if (!zpary.has(q)) konecParu(q.id);
     if (m) zpary.add(m);
     naucene(q);
+    const nechal = nechaVystroj(q, kamVeci(G, q));
     c.crew = c.crew.filter(x => x !== q);
     S.parta = S.parta.filter(x => x !== q);
-    N.push(j(q) + (q.f ? ' odešla' : ' odešel') + ' v noci');
+    N.push(j(q) + (q.f ? ' odešla' : ' odešel') + ' v noci' + (nechal ? `. Zbylo po ${q.f ? 'ní' : 'něm'}: ${nechal}` : ''));
     zapis('exit', q.name + (q.f ? ' odešla' : ' odešel'));
     const k = S.lide[q.id];
     if (k) ((k.vz = clamp(k.vz - 40, -100, 100)), (k.mesto = odVlaku(S.city)));

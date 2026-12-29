@@ -1,7 +1,7 @@
 // POZOR, PROZRAZUJE: co se stane, když v noci přijdou, a čím se to dá otočit. Každý tah má vlastní větu, vlastní protitah a vlastní konec.
 // Na každý nájezd jsou nejvýš čtyři odpovědi: protitah, jít ven, spolehnout se na dvůr, zaplatit. Přesná šance je vždycky vidět předem.
 import { hlidkuji } from './domov';
-import { S, City, clamp, cesta, has, it, mk, add, obdobi, spend } from '../core/state';
+import { S, City, clamp, cesta, has, it, mk, add, obdobi, spend, zRuky } from '../core/state';
 import { R } from '../core/rng';
 import type { Fx, Vol } from '../data/events';
 import { TAHY, Tah } from '../data/najezdy';
@@ -18,6 +18,7 @@ import { kresliPasti } from './umim';
 import { doma } from './daleko';
 import { nocT } from './tma';
 import { naHlidce, oken } from './obyvatele';
+import { proud } from './stanice';
 
 // ——— jak to dopadlo, když to hráč nechal na dvoře ———
 const DVUR: Partial<Record<Tah, [string, string]>> = {
@@ -46,10 +47,13 @@ export interface Kontext {
   /** nechat to na dvoře; padlo-li, tak s následky */ dvur(drzi: boolean): string;
 }
 const V = (cs: string, icona: string, p: number, ok: Fx, no?: Fx, x: Partial<Vol> = {}): Vol => ({ cs, ic: icona, p, ok, no, ...x });
+/** Je doma čím rozsvítit: síť města, generátor, opravené pojistky ve vlastním vchodě, nebo reflektor na dvoře? */
+const maSvetlo = (G: Hra) =>
+  !!G.city.sviti || proud(G.c) > 1 || Object.values(G.c.houses).some(h => h.mine && h.el) || G.dvorek().bezi('reflektor') > 0;
 /** Protitah: to jediné, co platí právě na ně. */
 const PROTITAH: Partial<Record<Tah, (q: Kontext) => Vol>> = {
   zvedove: q =>
-    q.G.city.sviti || q.G.power() > 0
+    maSvetlo(q.G)
       ? V('Rozsvítit úplně všechno', 'bulb', 100, { t: 'Na okamžik stojí jako zajíci. Pak už tam nejsou.', xp: 15, fce: () => q.konec('otocen') })
       : V('Zapálit před domem oheň', 'fire', 100, { t: 'Světlo jim nejde pod nos. Odcházejí.', xp: 15, fce: () => q.konec('otocen') }, undefined, {
           da: [['drevo', 3]]
@@ -71,14 +75,15 @@ const PROTITAH: Partial<Record<Tah, (q: Kontext) => Vol>> = {
       { t: 'Rámus byl. Sklad už byl taky.', fce: () => q.dvur(false) }
     ),
   smecka: q => {
-    const maso = has(S.store, 'maso') + has(S.inv, 'maso') >= 3;
+    // zamčené maso si hráč nechává, i když ho má dost
+    const maso = zRuky([S.store, S.inv], 'maso') >= 3;
     return V(
       maso ? 'Hodit maso daleko za plot' : 'Hodit jídlo daleko za plot',
       'meat',
       100,
       { t: 'Oči se otočily za vůní. A pak už tam žádné nejsou.', xp: 20, fce: () => q.konec('otocen') },
       undefined,
-      maso ? { da: [['maso', 3]] } : { jid: 4 }
+      maso ? { da: [['maso', 3]], dar: 1 } : { jid: 4 }
     );
   },
   zhari: q => {

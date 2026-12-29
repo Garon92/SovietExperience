@@ -15,6 +15,7 @@ import { maRys, sklon, veta, vekSk } from './lide';
 import { naladaV } from './vliv';
 import { domu, lezi, srovnejDruzinu } from './parta';
 import { smir } from './domov';
+import { odejdeOd } from './druh';
 import { domov } from './svet';
 import { odVlaku } from '../data/mista';
 import { zapis } from './denik';
@@ -389,10 +390,13 @@ function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
   }
   if (f.pryc) {
     const x = f.pryc === 1 ? a : b;
-    const L = odejde(x);
+    const { L, nechali } = odejdeOd(G, x);
     srovnejDruzinu(G);
     G.domaci();
-    return L.length > 1 ? `${L.map(jm).join(' a ')} odešli spolu` : `${x.name} ${x.f ? 'odešla' : 'odešel'}`;
+    return (
+      (L.length > 1 ? `${L.map(jm).join(' a ')} odešli spolu` : `${x.name} ${x.f ? 'odešla' : 'odešel'}`) +
+      (nechali ? `. Zůstalo ti: ${nechali}` : '')
+    );
   }
   if (f.domu) domu(G as any, a);
   if (f.dite) {

@@ -80,7 +80,8 @@ import {
 import { IX, M as MZ } from './svaz';
 import { nejedeSe } from './vanice';
 import { ZBI, objem } from '../data/zbozi';
-import { cvic } from './vyvoj';
+import { cvic, opakovani, pokus, uc as zvys } from './vyvoj';
+import { sniSe } from './naklad';
 import {
   naTrati,
   poKolejich,
@@ -309,6 +310,7 @@ export interface Cesta {
   mam: number;
   /** porce, které má hráč zamčené: na cestu se neberou */ zamc?: number;
   /** porce, po kterých bývá zle: nepočítají se */ brec?: number;
+  /** porce, které si ve vlaku nikdo nevezme bez ptaní */ navic?: number;
   /** kolik lidí cestou jí */ lidi: number;
   mraz: number;
   /** kolik stupňů chybí do tepla */ zima: number;
@@ -759,7 +761,8 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     jidlo = !jeSpoj(auto) && udice && jidla(0.8) < jidla(1) && beru('udice') ? jidla(0.8) : jidla(1),
     porce = [...S.inv, ...S.store, ...(skladMesta() || []), ...(auto && auto.nak !== S.store ? auto.nak : [])].filter(s => it(s).food),
     // co si hráč zamkl, na to cesta nesáhne; co sežere spřežení, to už nikdo nesní
-    mam = kusu(porce.filter(naJidlo)) - krmeni(pal, porce),
+    // uvnitř vlaku se jí jen to, co si hráč vezme sám od sebe
+    mam = kusu(porce.filter(naVlaku() && auto ? s => sniSe(auto, s) : naJidlo)) - krmeni(pal, porce),
     zamc = kusu(porce.filter(jeZam)),
     brec = kusu(porce.filter(s => !jeZam(s) && radsiNe(s)));
   const mraz = mrazNa(den > 0.6),
@@ -958,8 +961,8 @@ export function nalozit(a: Auto, c: Cesta): { L: [string, number][]; ne: string 
     if (zb > 0) dej(i, zb);
   }
   // jídlo od nejlevnějšího, kolik se vejde. Bez něj se jet dá, jen o hladu
-  let chybi = c.jidlo - kusu([...S.inv, ...a.nak].filter(naJidlo));
-  const sni = naNadrazi(a).flatMap(l => l.filter(naJidlo));
+  let chybi = c.jidlo - porciVeVlaku(a, []);
+  const sni = naNadrazi(a).flatMap(l => l.filter(s => sniSe(a, s)));
   for (const i of [...new Set(sni.map(s => s.i))].sort((x, y) => it(x).val - it(y).val)) {
     if (chybi <= 0) break;
     chybi -= dej(i, Math.min(chybi, kusu(sni.filter(s => s.i === i)), Math.floor(Math.max(0, misto) / objem(i) + 1e-6)));
@@ -974,7 +977,8 @@ export function naloz(a: Auto, L: [string, number][]) {
       // po hromádkách, ať si vařené jídlo nechá svůj recept a sytost
       for (const s of [...l]) {
         if (zb <= 0) break;
-        if (s.i !== i || svoje(s) || radsiNe(s)) continue;
+        // z ešusů jen ty, ze kterých se cestou opravdu bude jíst
+        if (s.i !== i || svoje(s) || (i === 'esus' && !sniSe(a, s))) continue;
         const x = take(l, s, zb);
         if (!x) continue;
         add(a.nak, x);
@@ -1118,7 +1122,9 @@ const cenaVyst = (V: string[], a: Auto | null) =>
   }, 0);
 /** Kolik porcí bude ve vlaku, až se do něj přeloží `L`: jen z toho se uvnitř jí. */
 export const porciVeVlaku = (a: Auto, L: [string, number][]) =>
-  kusu([...S.inv, ...a.nak].filter(naJidlo)) + L.filter(([i]) => it(i).food).reduce((n, q) => n + q[1], 0);
+  kusu([...S.inv, ...a.nak].filter(s => sniSe(a, s))) + L.filter(([i, n]) => sniSe(a, { i, n })).reduce((n, q) => n + q[1], 0);
+/** Kolik porcí ve vlaku zůstane ležet, i když nejsou zamčené: po svařáku se motá hlava a na syrové nejsou kamna. */
+export const porciNavic = (a: Auto) => kusu([...S.inv, ...a.nak].filter(s => naJidlo(s) && !s.jm && !sniSe(a, s)));
 /** Odkud se na cestu bere: jméno místa a co v něm je. */
 const zdrojeCesty = (): [string, St[]][] => [
   ['inv', S.inv],
@@ -1210,7 +1216,7 @@ export function zaplatCestu(G: Hra, c: Cesta) {
   pridej('water', pil, 8);
   if (c.den >= 0.4) (pridej('warm', 1, 4), pridej('nrg', 1, 5));
   if (c.zima > 8 && R.ch(Math.min(0.75, (c.zima / 40) * nemocV()))) dejUc('nachlaz', 2880);
-  if (c.auto && !jeSpoj(c.auto)) odjezdi(c, S.city, (c.auto.dal?.kam === c.kam && c.auto.dal.km) || 0);
+  if (c.auto && !jeSpoj(c.auto)) odjezdi(c, S.city, (c.auto.dal?.kam === c.kam && c.auto.dal.km) || 0, c.auto.dal?.uc);
   if (c.auto?.vag?.length) {
     // ve vlastním vlaku se rány hojí a vagony pracují stejně, ať hráč cestu prožije uvnitř, nebo ji přeskočí
     if (!t.hlad) {
@@ -1238,8 +1244,24 @@ function jidloNaCestu(c: Cesta) {
     n -= m;
   }
 }
-/** Opotřebení a co se řidič naučil. `uz` = kolik kilometrů k témuž cíli už má za sebou: zastávka po cestě nic nepřidá ani neubere. */
-export function odjezdi(c: Pick<Cesta, 'auto' | 'kam' | 'km'>, od: string, uz = 0) {
+/** Kolik lekcí je v tak dlouhé cestě: učí i dlouhá, ale jednou jízdou se mistrem nikdo nestane. */
+const lekci = (km: number) => (km > 0 ? Math.ceil(Math.min(6, 1 + km / 250)) : 0);
+/** O kolik celá cesta zvedne Řízení tomu, kdo vyjel s `v` body a dnes už `n` lekcí měl. */
+export function naucila(v: number, n: number, km: number): number {
+  let x = v;
+  for (let k = 0; k < lekci(km); k++) x = pokus('riz', x, 25 + Math.min(60, km / 25), n + k);
+  return x - v;
+}
+/**
+ * Opotřebení a co se řidič naučil. `uz` = kolik kilometrů k témuž cíli už má za sebou, `uc` = s čím tehdy vyjel a co mu to zatím dalo.
+ * Je to pořád táž cesta: ať na ní zastaví kolikrát chce, naučí ho nakonec totéž co jízda vcelku. Vrací `uc` pro další úsek.
+ */
+export function odjezdi(
+  c: Pick<Cesta, 'auto' | 'kam' | 'km'>,
+  od: string,
+  uz = 0,
+  uc?: [number, number, number]
+): [number, number, number] | undefined {
   if (c.auto) {
     const w =
       (c.km / 100) *
@@ -1247,12 +1269,14 @@ export function odjezdi(c: Pick<Cesta, 'auto' | 'kam' | 'km'>, od: string, uz = 
       (1 - S.dov.riz / 260) *
       (c.auto.t === 'kolo' ? 1.4 : AUT[c.auto.t].kudy === 'koleje' ? 0.6 : 1);
     c.auto.st = clamp(c.auto.st - w, 2, 100);
-    // učí i dlouhá cesta, ale jednou jízdou se mistrem nestaneš
-    const lekci = (km: number) => (km > 0 ? Math.ceil(Math.min(6, 1 + km / 250)) : 0);
-    // po zastávce se učení navazuje: je to pořád táž cesta, ne nová
-    if (uz) S.cv['cesta' + dayN()] = [S.t, lekci(uz)];
-    for (let k = lekci(uz); k < lekci(uz + c.km); k++) cvic('riz', 25 + Math.min(60, (uz + c.km) / 25), 'cesta' + dayN());
+    const klic = 'cesta' + dayN(),
+      v = S.dov.riz || 0,
+      [v0, n0, dalo] = (uz && uc) || [v, uz ? 0 : opakovani(klic), uz ? naucila(v, 0, uz) : 0],
+      celkem = Math.max(dalo, naucila(v0, n0, uz + c.km));
+    zvys('riz', celkem - dalo);
+    S.cv[klic] = [uz || !opakovani(klic) ? S.t : S.cv[klic][0], n0 + lekci(uz + c.km)];
     stat('kmAuto', c.km);
+    return [v0, n0, celkem];
   }
 }
 

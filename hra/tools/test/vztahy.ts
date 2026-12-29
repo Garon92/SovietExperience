@@ -14,7 +14,7 @@ import { rozves } from '../../src/ui/vztahy';
 let zle = 0;
 const chyba = (t: string) => (zle++, console.log('CHYBA ' + t)),
   vypis = process.argv.includes('vypis');
-const G: any = { ui: { hud() {}, toast() {} }, xp() {}, pass() {}, save() {}, domaci() {}, c: null, floor: null };
+const G: any = { ui: { hud() {}, toast() {} }, xp() {}, pass() {}, save() {}, domaci() {}, isHome: () => true, c: null, floor: null };
 let posledni: any = null;
 G.spust = (v: any) => (posledni = v);
 function svet(seed: number, n: number, doma: number) {

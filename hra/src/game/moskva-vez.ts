@@ -53,13 +53,15 @@ export const vezTed = () => V;
 /** Patro bez obrazu: takhle si ho staví zkoušky. */
 export function nanecisto(q: Partial<Vez> | null) {
   V = q as Vez | null;
-  return { rec, preDiru, ukazal };
+  return { rec, preDiru, ukazal, MOD };
 }
 
 // ═════════ společné ═════════
 const klic = (c: number, f: number) => c + '/' + f;
 /** Je patro hotové? Kde maják hoří, tam už je volno všude. */
 export const patroHotove = (c: number, f: number) => majM(c) || !!S.mos?.vez[klic(c, f)] || (CTVRTI_M[c].p[f] === 'pan' && (drziM(c) || padlM(c)));
+/** Jede ve věži výtah? Spravený motor, nebo proud z majáku: víc nepotřebuje. */
+const vytahJede = (c: number) => majM(c) || !!S.mos?.vez[c + '/v'];
 const uid = (q: Vez, i: string | number) => `m:${q.c}/${q.f}:${i}`;
 const nepratele = (q: Vez) => q.G.units.filter(u => u.side === 'zly' && u.st !== 'mrtvy');
 const volnoU = (q: Vez, x: number, z: number, R0 = 4): P2 => {
@@ -319,7 +321,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
       const G = q.G,
         o: Mk[] = [],
         vys = mos().vys[q.c] || 0,
-        jede = majM(q.c) || !!S.mos?.vez[q.c + '/v'],
+        jede = vytahJede(q.c),
         motor = CTVRTI_M[q.c].p.indexOf('vytah'),
         t = q.F.up?.tiles[0];
       o.push(
@@ -765,11 +767,10 @@ const MOD: Partial<Record<Patro, Modul>> = {
   },
   vytah: {
     vejdi(q) {
-      if (S.mos?.vez[q.c + '/v']) q.ok = true;
+      if (vytahJede(q.c)) q.ok = true;
     },
     zn(q) {
-      const jede = !!S.mos?.vez[q.c + '/v'];
-      if (jede) return [];
+      if (vytahJede(q.c)) return [];
       return uVeci(
         q,
         'spinac',
@@ -986,6 +987,8 @@ const MOD: Partial<Record<Patro, Modul>> = {
         souper(q, 'pan_' + q.c, 'pan', p, 'klid', 1),
         ...PANI[q.c].s.map((id, i) => souper(q, id, 'g' + i, kde(q, 's' + i) || p, 'klid', 4))
       ].filter(Boolean) as Unit[];
+      // patro mohlo být hotové z doby, kdy pán držel s hráčem: o tom, jestli padl, rozhodnou lidé v sále, ne schody
+      q.d.sal = 1;
       for (const u of L) {
         u.rec = true;
         const s = q.F.down!.at;
@@ -999,7 +1002,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
       }
     },
     tik(q) {
-      if (q.ok || q.G.mode !== 'volno') return;
+      if (!q.d.sal || drziM(q.c) || padlM(q.c) || q.G.mode !== 'volno') return;
       // rozhovor překrylo jiné okno a už se nevrátí: pán začne znovu
       if (q.d.mluvi === 2 && (q.d.ticho = (q.d.ticho || 0) + 1) > 40) {
         q.d.ticho = q.d.mluvi = 0;
@@ -1430,7 +1433,7 @@ async function rozsvitMajak(q: Vez) {
     c = q.c;
   if (G.lock || majM(c)) return;
   G.me.play('search');
-  if (!(await G.ui.busy(2200, 'Otáčíš zrcadlem')) || V !== q) return void G.me.play('idle');
+  if (!(await G.ui.busy(2200, 'Otáčíš zrcadlem')) || V !== q || majM(c)) return void G.me.play('idle');
   G.me.play('idle');
   await sviceniMajaku(G, q);
 }
@@ -1439,6 +1442,8 @@ export async function sviceniMajaku(G: Hra, q: Vez) {
   const c = q.c,
     M = mos(),
     F = q.F;
+  // jeden maják se rozsvítí jednou, i kdyby se za páku vzalo dvakrát
+  if (majM(c)) return;
   M.maj[c] = dayN();
   stat('majaku');
   if (kolikMaj() === 7) (S.svit ||= {} as any).moskva = S.svit?.moskva || dayN();
@@ -1659,7 +1664,7 @@ export function znackyVez(G: Hra, L: Mk[]): Mk[] {
           'exit',
           'l',
           'Až dolů',
-          r => void G.act(q.F.down!.at, false, () => skoc(q, 0, majM(q.c) || !!S.mos?.vez[q.c + '/v']), r)
+          r => void G.act(q.F.down!.at, false, () => skoc(q, 0, vytahJede(q.c)), r)
         )
       );
     }

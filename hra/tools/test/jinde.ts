@@ -184,7 +184,8 @@ for (const kolik of [0, 1, 2, 4])
       over(a.kde === 'pecora', `vlak, ${kdo}: skončil v ${a.kde}`);
       over(Math.abs(m[0] - primo[0]) <= kolik + 1 && m[0] === m[1] && m[0] === m[2], `vlak, ${kdo}: km ${m.slice(0, 3)} místo ${primo[0]}`);
       over(Math.abs(m[3] - primo[3]) < 0.05, `vlak, ${kdo}: stav ${m[3]} místo ${primo[3]}`);
-      over(m[4] <= primo[4] + 0.01, `vlak, ${kdo}: řízení ${m[4]} místo ${primo[4]}`);
+      // ani víc, ani míň: zastávka nesmí ubrat bod, na kterém čeká nová schopnost
+      over(Math.abs(m[4] - primo[4]) <= 0.02, `vlak, ${kdo}: řízení ${m[4]} místo ${primo[4]}`);
     }
 {
   // jízda rozjetá ve starší verzi má kilometry připsané od výjezdu

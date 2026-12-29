@@ -14,7 +14,7 @@ import { SEFOVE } from '../data/nepratele';
 import { DOV } from '../data/postava';
 import * as M from '../game/moc';
 import * as O from '../game/osady';
-import { poRuce } from '../game/obchod';
+import { poRuce, procChybi } from '../game/obchod';
 import { rozsvitScena, podleVyhlasky, vratScena } from '../game/svetlo';
 import { cenaOpravy, coSTmou, kdyTma, ohrozene, slovoT, zhaslo } from '../game/tma';
 import { dojdi, keDverim, zvenku } from '../game/misto';
@@ -434,7 +434,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       <div class="ba"><i style="${n >= 0 ? `left:50%;width:${n / 2}%` : `right:50%;width:${-n / 2}%`}"></i><u></u>${F.da.map(([i, t], j) => `<span class="${j < k ? 'on' : ''}" style="left:${50 + STUPNE_F[j] / 2}%" ${T(t[0].toUpperCase() + t.slice(1), j < k ? 'Už platí.' : `Od přízně ${STUPNE_F[j]}.`)}>${ic(i)}</span>`).join('')}</div>
       ${
         z
-          ? `<div class="za">${z.i ? im(z.i) : ic(F.ic)}<div><b>${z.i ? `${it(z.i).cs} ${z.n}×` : F.skutek[z.s!][2](z.n)}</b><small>${st!.ma} z ${z.n}, ${doDni(zb)}</small></div><button class="bt ${st!.jde ? 'g' : ''}" data-f="${F.id}" ${st!.jde ? '' : 'disabled'} ${T(z.i ? 'Dát' : 'Nahlásit splnění', (st!.jde ? '' : z.i ? `Po ruce máš ${st!.ma} z ${z.n}. ` : `Zatím ${st!.ma} z ${z.n}. `) + M.zaZadost(F.id))}>${z.i ? 'Dát' : 'Nahlásit'}</button></div>`
+          ? `<div class="za">${z.i ? im(z.i) : ic(F.ic)}<div><b>${z.i ? `${it(z.i).cs} ${z.n}×` : F.skutek[z.s!][2](z.n)}</b><small>${st!.ma} z ${z.n}, ${doDni(zb)}</small></div><button class="bt ${st!.jde ? 'g' : ''}" data-f="${F.id}" ${st!.jde ? '' : 'disabled'} ${T(z.i ? 'Dát' : 'Nahlásit splnění', (st!.jde ? '' : z.i ? procChybi(z.i, z.n) + ' ' : `Zatím ${st!.ma} z ${z.n}. `) + M.zaZadost(F.id))}>${z.i ? 'Dát' : 'Nahlásit'}</button></div>`
           : `<div class="za" style="opacity:.7">${ic('check')}<div><b>Jsou spokojení</b><small>další prosba za ${dni(kl)}</small></div></div>`
       }</div>`;
     }).join('')}</div>`;

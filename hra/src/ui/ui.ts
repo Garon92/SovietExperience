@@ -831,24 +831,40 @@ export class Ui extends Panels implements UI {
     });
   }
   /** od kdy postava pracuje: druhý klik dvojkliku práci neruší */ busyOd = 0;
+  /** práce, která zrovna běží, a jak ji ukončit */ private prace: { cs: string; konec: (cele: boolean) => void } | null = null;
   busy(ms: number, cs: string) {
     if (SPD.sim) return Promise.resolve(true);
+    if (this.prace) {
+      // druhý klik na totéž nic nezačne podruhé; kdo se chopí něčeho jiného, ten rozdělané nechá být
+      if (this.prace.cs === cs) return new Promise<boolean>(() => {});
+      this.prace.konec(false);
+    }
     const c = this.rg.querySelectorAll('circle')[1] as any;
     this.rg.style.display = 'block';
     this.rg.querySelector('b')!.textContent = cs;
     this.cancel = false;
     const t0 = (this.busyOd = performance.now());
     return new Promise<boolean>(r => {
+      const p = {
+        cs,
+        konec: (cele: boolean) => {
+          if (this.prace !== p) return;
+          this.prace = null;
+          this.rg.style.display = 'none';
+          r(cele);
+        }
+      };
+      this.prace = p;
       const f = () => {
+        if (this.prace !== p) return;
         const k = Math.min(1, ((performance.now() - t0) * tempo()) / ms);
         c.style.strokeDashoffset = 151 * (1 - k);
         const s = this.kde(this.G.me.px, this.G.me.y + 2.5, this.G.me.pz);
         this.rg.style.left = s.x + 'px';
         this.rg.style.top = s.y + 'px';
         if (k >= 1 || this.cancel) {
-          this.rg.style.display = 'none';
           if (this.cancel && this.G.mode === 'volno') this.toast('Nedokončeno', 'x', -1);
-          r(!this.cancel);
+          p.konec(!this.cancel);
         } else requestAnimationFrame(f);
       };
       f();

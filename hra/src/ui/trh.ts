@@ -260,7 +260,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         ? tu
           ? O.cekaZak(z)
             ? `<span class="od" style="grid-column:3;grid-row:1/3">za ${dni(O.cekaZak(z))}</span>`
-            : `<button class="bt g" data-hot="${i}" ${ma >= z.n ? '' : 'disabled '}${T('Odevzdat', ma >= z.n ? 'Dostaneš zaplaceno hned.' : ma + O.zamcZak(z.i) >= z.n ? 'Máš to zamčené. Odemkneš v batohu nebo ve skladu.' : vse >= z.n ? 'Necháváš si to doma. Vezmi to do batohu, nebo to povol v přehledu dvora.' : `Chybí ${z.n - ma}× ${ITEMS[z.i].cs}.`, [['máš', `${ma} z ${z.n}`]])}>${ic('check')}${cz(z.cena)} ₽</button>`
+            : `<button class="bt g" data-hot="${i}" ${ma >= z.n ? '' : 'disabled '}${T('Odevzdat', O.procChybi(z.i, z.n) || 'Dostaneš zaplaceno hned.', [['máš', `${ma} z ${z.n}`]])}>${ic('check')}${cz(z.cena)} ₽</button>`
           : `<button class="bt" data-dovoz="${z.kam}" ${T('Na mapě', 'Ukáže cestu tam, kde ti zaplatí.')}>${ic('map')}<span class="nam">Na mapě · </span>${cz(z.cena)} ₽</button>`
         : `<button class="bt" data-vem="${i}" ${ne ? `disabled ${T('Teď ne', ne)}` : ''}>${ic('hand')}Vzít · +${cz(z.cena)} ₽</button>`
     }</div>`;

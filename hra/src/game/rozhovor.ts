@@ -380,7 +380,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         cs: SLIB[p]?.replace('{co}', MESTO[c.pn!]?.cs || '?') || 'Slíbit pomoc',
         ic: 'quest',
         pod: slibChce(c),
-        off: slibNe(c) || undefined,
+        off: slibNe(c, G) || undefined,
         t: praniJak(c) + ' ' + BEZ_TERMINU
       });
   } else if (uk) o.push({ id: 'nic', cs: ukolCs(uk), ic: uk.ic, off: 'ještě to není' });

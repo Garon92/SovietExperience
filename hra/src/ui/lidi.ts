@@ -367,7 +367,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         ma = vec ? mam > 0 : dluh ? S.rub >= +k.pn! : !kopNe,
         jm = dluh ? `Zaplatit ${k.pn} ₽` : p === 'hrob' ? 'Vykopat hrob' : 'Slíbit',
         // přání, na které je potřeba město, počká, až v něm hráč bude
-        kdy = slibNe(k);
+        kdy = slibNe(k, G);
       const chce = p === 'spolecnost' ? 'Posadit se spolu u čaje. ' : `Chce: ${it(vec || 'caj').cs.toLowerCase()}. `;
       if (pryc)
         return radek(
@@ -538,7 +538,9 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
             ui.hud();
             return draw();
           } else if (!['vec', 'lek'].includes(k.prani!)) {
+            const ne = slibNe(k, G);
             slib(G, k);
+            if (ne) ui.toast(ne[0].toUpperCase() + ne.slice(1), 'quest', -1);
             return draw();
           }
         }

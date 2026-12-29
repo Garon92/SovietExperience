@@ -305,13 +305,22 @@ export class Hra extends Dvur {
       // na patře, kde hráč zrovna stojí, už jsou lidé rozestavění
       if (this.floor && k.startsWith([this.floor.b.id, this.floor.sec, this.floor.f, ''].join('/'))) continue;
       if (!k || ma.has(k) || c.houses[k.split('/').slice(0, 2).join('/')]?.mine || !maVchod(this, k) || odstehovany(this, k)) continue;
-      if (!c.met['ev:' + k] && !c.met['v:' + k] && !c.dead[k + ':0']) return k;
-      z ||= c.adr?.[k] || c.dead[k + ':0'] ? '' : k;
+      if (c.adr?.[k] || c.dead[k + ':0']) continue;
+      if (!c.met['ev:' + k] && !c.met['v:' + k]) return k;
+      z ||= k;
     }
     return z || this.kterykoliByt(ma);
   }
+  /** Najde se tu vůbec byt, kam jde hráče poslat? Nic nelosuje, takže se dá ptát předem. */
+  jeVolnyByt() {
+    return this.volneByty(new Set(cile(this).map(q => q.k)), true).length > 0;
+  }
   /** Náhoda se netrefila, i když někde ještě někdo cizí bydlí: projde se dům po domu. */
   private kterykoliByt(ma: Set<string | undefined>) {
+    const L = this.volneByty(ma);
+    return L.length ? R.pick(L) : '';
+  }
+  private volneByty(ma: Set<string | undefined>, /** stačí vědět, že nějaký je */ prvni = false): string[] {
     const c = this.c,
       L: string[] = [];
     for (const b of this.city.blds.filter(obytny))
@@ -322,11 +331,13 @@ export class Hra extends Dvur {
           if (this.floor && this.floor.b.id === b.id && this.floor.sec === s && this.floor.f === f) continue;
           for (const n of bytyPatra(b, s, f)) {
             const k = fk(b.id, s, f, n);
-            if (!c.own.includes(k) && !ma.has(k) && !c.adr?.[k] && !c.dead[k + ':0']) L.push(k);
+            if (c.own.includes(k) || ma.has(k) || c.adr?.[k] || c.dead[k + ':0']) continue;
+            L.push(k);
+            if (prvni) return L;
           }
         }
       }
-    return L.length ? R.pick(L) : '';
+    return L;
   }
   vyberNepritele(n: number) {
     return this.koho(n > 1 || R.ch(0.3) ? 'maroder' : 'lupic', 'sv' + Math.floor(S.t));
@@ -772,6 +783,9 @@ export class Hra extends Dvur {
   }
   /** Někoho hráč vyřídil: v boji, potichu, nebo oknem z ulice. */
   killed(id: string) {
+    // tudy projde každý, ať padl jakkoliv: počítá se tady a nikde jinde
+    stat('zabito');
+    stat('z:' + id);
     vUkolech.zabit(this, id, druhM(id));
     // frakce si všímají, koho máš na svědomí
     if (FOES[id]?.fr) povest('f:' + FOES[id].fr, -3);

@@ -40,6 +40,7 @@ import {
   kusy,
   zKrabic,
   pribude,
+  radsiNe,
   dar
 } from '../core/state';
 import { R, hash } from '../core/rng';
@@ -70,7 +71,9 @@ import { hk } from './klice';
 import { radkyDaru } from './dary';
 import { sezona } from '../world/sezona';
 import { proud } from './stanice';
-import { manzel, odejde } from './vztahy';
+import { palubaKus } from './paluba';
+import { manzel } from './vztahy';
+import { odejdeOd } from './druh';
 import { behDvora } from './norma';
 export interface Kdo {
   c?: Clovek;
@@ -333,11 +336,16 @@ export interface Smi {
   n?: number;
   /** čím se otevřela */ dik?: string;
 }
-/** Jídlo po ruce, nejlevnější napřed. */
+/** Jídlo po ruce, nejlevnější napřed. Po Břečce bývá zle: jako jídlo se nikomu nenabízí, stejně jako se s ní nepočítá na cestu. */
 const jidlo = (L: St[][]) =>
   L.flat()
-    .filter(s => it(s).food && !svoje(s) && !jeZam(s))
+    .filter(s => it(s).food && !svoje(s) && !jeZam(s) && !radsiNe(s))
     .sort((a, b) => it(a).val - it(b).val);
+/** Proč jídlo chybí, i když nějaké je vidět. */
+const procHlad = (L: St[][], chybi: string) => {
+  const J = L.flat().filter(s => it(s).food && !svoje(s));
+  return J.some(jeZam) ? 'máš jen zamčené' : J.some(radsiNe) ? 'Břečka se nepočítá, chybí' : chybi;
+};
 /** Kolik jídla ze skladu stojí volba, která si bere podíl. Zamčené se nepočítá. */
 export const dilJidla = (v: Vol) => (v.jidD ? Math.max(v.jidD[1], Math.ceil(jidlo([S.store]).reduce((a, s) => a + s.n, 0) * v.jidD[0])) : 0);
 /** Zbraň, ze které jde vystřelit aspoň `n` ran: počítá se zásobník i náboje k ní. */
@@ -396,11 +404,7 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
     // co se dává jmenovitě, to se nepočítá podruhé jako jídlo
     const J = jidlo(L),
       ks = J.reduce((a, s) => a + s.n, 0) - (v.da || []).reduce((a, [i, n]) => a + (J.some(s => s.i === i) ? n : 0), 0);
-    if (ks < v.jid)
-      chybi(
-        (!ks && L.some(l => l.some(s => it(s).food && jeZam(s))) ? 'máš jen zamčené' : 'chybí') + ': jídlo' + (v.jid > 1 ? ` ${v.jid}×` : ''),
-        'chleb'
-      );
+    if (ks < v.jid) chybi((ks ? 'chybí' : procHlad(L, 'chybí')) + ': jídlo' + (v.jid > 1 ? ` ${v.jid}×` : ''), 'chleb');
     else da(J[0].i, v.jid);
   }
   if (v.jidD) {
@@ -530,9 +534,11 @@ function hodiny(G: Hra, min: number, kde?: Kde) {
   G.useky(
     min,
     { rest: true },
-    (_, u) => {
+    (d, u) => {
       S.food = clamp(S.food - u[0], 0, 100);
       S.water = clamp(S.water - u[1], 0, 100);
+      // ve vlaku se mezitím jí, pije a spravuje dál, ať vlak čeká kvůli komukoliv
+      if (naVlaku()) palubaKus(G, d);
       // venku a u cizích kamen řekne o teple příhoda sama
       if (kde !== 'cesta' && G.isHome()) S.warm = clamp(S.warm - u[2], 0, 100);
     },
@@ -722,7 +728,8 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
       pozn.push(venku ? t : `${q.name.split(' ')[0]} vynechá ${mn(f.zran, 'den', 'dny', 'dní')}`);
     }
     if (f.odejde) {
-      const L = odejde(q, 0);
+      const { L, nechali } = odejdeOd(G, q, 0);
+      if (nechali) pozn.push('Zůstalo ti: ' + nechali);
       G.druzi.filter(u => L.includes(u.crew!)).forEach(u => G.pustDruha(u));
       for (const m of L.slice(1)) pozn.push(`${m.name.split(' ')[0]} ${m.f ? 'odešla' : 'odešel'} taky`);
     }
@@ -830,8 +837,10 @@ export function zaplat(v: Vol, kde?: Kde, G?: Hra, k?: Kdo) {
   if (v.pet && S.mos) S.mos.pet = Math.max(0, S.mos.pet - v.pet);
   const L = dosah(kde, G);
   for (let n = v.jid || 0; n > 0; n--) {
-    const s = jidlo(L)[0];
-    if (s) spend(L, s.i, 1);
+    // právě ten kus: v druhém ešusu může být Břečka
+    const s = jidlo(L)[0],
+      l = s && L.find(l => l.includes(s));
+    if (l) take(l, s, 1);
   }
   for (let n = dilJidla(v); n > 0;) {
     const s = jidlo([S.store])[0];

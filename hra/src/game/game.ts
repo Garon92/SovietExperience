@@ -513,7 +513,6 @@ export class Game {
     this.adresy();
     oblecDomy(this);
     mestoMa.byty = this.city.blds.some(obytny);
-    mestoMa.domov = maDomov(c);
     this.yv?.dispose();
     this.vozy?.dispose();
     this.vozy = null;
@@ -2880,7 +2879,9 @@ export class Game {
     this.zbytek = null;
     this.rozbehni(run);
     this.me.goto(p);
-    if (!p.length) {
+    // kdo od rozdělané práce odejde, ten ji na dálku nedodělá
+    if (p.length) this.ui.cancel = true;
+    else {
       this.goalAct = null;
       f();
     }

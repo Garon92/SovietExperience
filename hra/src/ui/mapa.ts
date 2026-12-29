@@ -729,10 +729,11 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       N = new Map<D.Cesta, ReturnType<typeof D.nalozit>>(),
       P = V.map(a => {
         const p = D.planCesty(G, id, a, zde, opravit);
-        if (!(uvnitr(p) || (naVlaku() && O.skladMesta())) || p.ne || (p.pal && p.pal[2] < p.pal[1])) return p;
+        if (!uvnitr(p) && !naVlaku()) return p;
+        if (p.ne || (p.pal && p.pal[2] < p.pal[1]) || (naVlaku() && !O.skladMesta())) return { ...p, navic: D.porciNavic(a!) };
         // jede se uvnitř: co leží jen na nádraží nebo doma, se musí napřed naložit, a cestou se jí jen to, co se vešlo
         const nal = D.nalozit(a!, p),
-          q = { ...p, mam: D.porciVeVlaku(a!, nal.L) };
+          q = { ...p, mam: D.porciVeVlaku(a!, nal.L), navic: D.porciNavic(a!) };
         N.set(q, nal);
         return q;
       }),
@@ -815,6 +816,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           ...(nalJ ? [['při odjezdu se naloží', nalJ] as [string, number]] : []),
           ...(c.zamc ? [['zamčené zůstane', c.zamc] as [string, number]] : []),
           ...(c.brec ? [['Břečka se nepočítá', c.brec] as [string, number]] : []),
+          ...(c.navic ? [['svařák a syrové si sám od sebe nikdo nevezme', c.navic] as [string, number]] : []),
           ...(dop.hlad ? [['hlad tě stojí', dop.hlad + ' zdraví'] as [string, string]] : [])
         ])}>${ic('food')}<span>jídlo</span><b>${c.mam}/${c.jidlo}</b></div>
         ${

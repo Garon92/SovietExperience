@@ -1024,6 +1024,7 @@ export interface JizdaV {
   /** čím se zaplatily koleje spravované cestou, a kolik volné oceli po tom ve vlaku zbylo */ mat?: { co: [string, number][]; ocel: number };
   /** kilometry a opotřebení se připíšou až v cíli, podle toho, kam vlak opravdu dojel */ vc?: 1;
   /** kolik kilometrů k témuž cíli ujel před zastávkou */ uz?: number;
+  /** Řízení při výjezdu, kolik lekcí toho dne už bylo a kolik cesta zatím přidala */ uc?: [number, number, number];
   /** úseky, které se cestou spravují: co stojí a kolik minut zaberou. Hotové jsou, až vlak dojede */ opr?: {
     k: string;
     co: [string, number][];

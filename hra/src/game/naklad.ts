@@ -2,12 +2,13 @@
 import { S, cityS, has, it, jeZam, mod, radsiNe, svoje, um, volne, type St } from '../core/state';
 import { AUT } from '../data/auta';
 import { nejV, VAG } from '../data/vagony';
-import { OPIJE, SYROVE } from '../data/items';
+import { SYROVE } from '../data/items';
 import { odVlaku } from '../data/mista';
 import { lahvi, POLEN, spalNaKm } from './doprava';
 import { kamy, nakladK, presunVec, skladMesta, type Auto, type Kam } from './obchod';
 import { maDomov } from './svet';
 import { HORI } from './stanice';
+import { vezmeSi } from './pouziti';
 
 /** Pod jakým jménem místa má vlak nebo auto svůj náklad: když je hráč uvnitř, je to jeho sklad. */
 export const nakK = (a: Auto): Kam => (S.vlak && a.nak === S.store ? 'sklad' : a.id);
@@ -55,13 +56,10 @@ export const NA_TRAT: [string, number][] = [
 export const porciZaDen = (a?: Auto) =>
   (2 * (1 + S.parta.length) * (1 + mod('eat') / 100) * (um('varCesta') ? 0.5 : 1)) / (1 + nejV(a?.vag, 'syti') / 100);
 /** Dá se ve vlaku vařit? Chce to vagon s kamny a něco do nich. */
-export const variVlak = (a: Auto) => (a.vag || []).some(v => VAG[v]?.st?.kamna) && Object.keys(HORI).some(i => has(a.nak, i) > 0);
+export const variVlak = (a: Auto) =>
+  (a.vag || []).some(v => VAG[v]?.st?.kamna) && Object.keys(HORI).some(i => has(a.nak, i) + (jeTu(a) ? has(S.inv, i) : 0) > 0);
 /** Sní se tohle cestou samo? Ve vlaku nic syrového, když není čím zatopit: to by leželo v nákladu a lidé hladověli. */
-export const sniSe = (a: Auto, s: St) =>
-  !!it(s).food &&
-  !jeZam(s) &&
-  !radsiNe(s) &&
-  (AUT[a.t].kudy !== 'koleje' || (it(s).cat !== 'leky' && !OPIJE.has(s.i) && (!SYROVE.has(s.i) || variVlak(a))));
+export const sniSe = (a: Auto, s: St) => (AUT[a.t].kudy === 'koleje' ? vezmeSi(s, variVlak(a)) : !!it(s).food && !jeZam(s) && !radsiNe(s));
 /** Kolik kusů jídla veze vlak jen syrových: samo se nesní, uvařit nebo sníst ručně jde. */
 export const syroveV = (a: Auto) => a.nak.reduce((n, s) => n + (SYROVE.has(s.i) && !jeZam(s) && !sniSe(a, s) ? s.n : 0), 0);
 /** Na jak dlouho stačí, co vlak veze: palivo a trať v kilometrech, jídlo ve dnech. */

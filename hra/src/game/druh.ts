@@ -216,13 +216,27 @@ export function kamVeci(G: Hra, q: Crew): St[] {
   if (m && m.id !== S.city) return (m.sklad ||= []);
   return (S.parta.includes(q) ? nadosah(G) : maDomov(G.c)) ? S.store : S.inv;
 }
+/** Co má od hráče na sobě, to nechá na místě: přesně ty kusy, i s náboji a vylepšením. Vrátí, co to bylo. */
+export function nechaVystroj(q: Crew, kam: St[]): string {
+  const L = Object.values(q.eq || {}).filter(Boolean) as St[];
+  for (const s of L) add(kam === S.store && vejde('sklad', s.i) < 1 ? S.inv : kam, s);
+  delete q.eq;
+  return L.map(s => it(s).cs.toLowerCase()).join(', ');
+}
+/** Odejde od hráče i s tím, s kým je svůj, ať z jakéhokoliv důvodu. Jejich výstroj zůstane tam, kde bydleli. */
+export function odejdeOd(G: Hra, q: Crew, vz?: number): { L: Crew[]; nechali: string } {
+  const kde = new Map([q, manzel(q)].filter(Boolean).map(y => [y!, kamVeci(G, y!)])),
+    L = odejde(q, vz);
+  return {
+    L,
+    nechali: L.map(y => nechaVystroj(y, kde.get(y)!))
+      .filter(Boolean)
+      .join(', ')
+  };
+}
 /** Rozloučí se s ním nadobro. Odejde i s tím, s kým je svůj, a co mají od hráče na sobě, to mu nechají. */
 export function rozluc(G: Hra, q: Crew) {
-  const kde = new Map([q, manzel(q)].filter(Boolean).map(y => [y!, kamVeci(G, y!)]));
-  for (const y of odejde(q, 0)) {
-    if (S.lide[y.id]) pamatuj(S.lide[y.id], 'nechal');
-    for (const s of Object.values(y.eq || {})) if (s) add(kde.get(y) === S.store && vejde('sklad', s.i) < 1 ? S.inv : kde.get(y)!, s);
-  }
+  for (const y of odejdeOd(G, q, 0).L) if (S.lide[y.id]) pamatuj(S.lide[y.id], 'nechal');
   srovnejVypravy();
   (G as any).oblecParty?.();
 }
@@ -436,7 +450,7 @@ function prani(G: Hra, q: Crew, k: Clovek, Z: St[][]): Moz[] {
       cs: SLIB[p]?.replace('{co}', MESTO[k.pn!]?.cs || '?') || 'Slíbit pomoc',
       ic: 'quest',
       pod: slibChce(k),
-      off: slibNe(k) || undefined,
+      off: slibNe(k, G) || undefined,
       t: `${praniJak(k)} ${BEZ_TERMINU}`
     }
   ];
@@ -514,7 +528,7 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
       : { t: rec(vec ? DAREK.dar : ['To ti nezapomenu.', 'Děkuju. Vážně.']), pozn: ['věrnost +25'], ok: true };
   }
   if (id === 'slib') {
-    const ne = slibNe(k);
+    const ne = slibNe(k, G);
     return { t: slib(G, k), pozn: ne ? [ne] : undefined, ok: !ne };
   }
   if (id === 'osetrit') {

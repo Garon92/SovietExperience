@@ -10,26 +10,33 @@ const ZISK = 0.42;
 export function cvic(d: Dov, obt: number, klic = ''): number {
   const v = S.dov[d] || 0;
   if (v >= 100) return 0;
-  let k = 1;
+  let krat = 0;
   if (klic) {
-    const c = S.cv[klic],
-      n = c && S.t - c[0] < 60 ? c[1] : 0;
-    k = Math.max(0.1, 1 / (1 + n * 0.8));
-    S.cv[klic] = [n ? c![0] : S.t, n + 1];
+    krat = opakovani(klic);
+    S.cv[klic] = [krat ? S.cv[klic][0] : S.t, krat + 1];
     if (Object.keys(S.cv).length > 60) for (const x of Object.keys(S.cv)) if (S.t - S.cv[x][0] > 120) delete S.cv[x];
   }
-  // co je dávno pod mou úroveň, mě nenaučí skoro nic
-  const lehke = obt < v - 15 ? 0.35 : 1,
-    // hranice se poznává podle toho, co se opravdu uloží: jinak by ji zaokrouhlení přeskočilo
-    n = Math.round(Math.min(100, v + ZISK * (0.4 + obt / 80) * (1 - v / 110) * k * lehke * (S.cls === 'ucitel' ? 1.1 : 1)) * 1000) / 1000;
+  const n = pokus(d, v, obt, krat);
   S.dov[d] = n;
   prahy(d, v, n);
   return Math.floor(n) - Math.floor(v);
 }
+/** Pokolikáté se totéž dělá za poslední hodinu. */
+export const opakovani = (klic: string) => (S.cv[klic] && S.t - S.cv[klic][0] < 60 ? S.cv[klic][1] : 0);
+/** Kam se jedním pokusem dostane ten, kdo má `v` bodů. Jen počítá, nic nezapisuje. */
+export function pokus(_: Dov, v: number, obt: number, krat = 0): number {
+  if (v >= 100) return v;
+  // co je dávno pod mou úroveň, mě nenaučí skoro nic
+  const lehke = obt < v - 15 ? 0.35 : 1,
+    k = Math.max(0.1, 1 / (1 + krat * 0.8));
+  return na3(Math.min(100, v + ZISK * (0.4 + obt / 80) * (1 - v / 110) * k * lehke * (S.cls === 'ucitel' ? 1.1 : 1)));
+}
+/** Hranice se poznává podle toho, co se opravdu uloží: jinak by ji zaokrouhlení přeskočilo. */
+const na3 = (x: number) => Math.round(x * 1000) / 1000;
 /** Přidá body rovnou: kniha, trenér, dar. */
 export function uc(d: Dov, body: number) {
   const v = S.dov[d] || 0,
-    n = Math.min(100, v + body);
+    n = na3(Math.min(100, v + body));
   S.dov[d] = n;
   prahy(d, v, n);
 }

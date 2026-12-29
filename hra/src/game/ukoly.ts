@@ -43,9 +43,13 @@ export const SLIB: Record<string, string> = {
  * Proč se to tady a teď slíbit nedá. '' = dá.
  * Přání toho, kdo s hráčem žije, se tím nemění: ve vlaku, v osadě i v cizím městě prostě počká, až bude kde ho splnit.
  */
-export function slibNe(c: Clovek): string {
+export function slibNe(c: Clovek, G?: Hra): string {
   const p = c.prani || '';
-  if (!['vzkaz', 'najit', 'svetlo', 'klid'].includes(p) || !uHrace(c.id)) return '';
+  if (!['vzkaz', 'najit', 'svetlo', 'klid'].includes(p)) return '';
+  // kde už žádný cizí byt nezbyl, tam není koho hledat ani komu psát
+  if (G && (p === 'vzkaz' || p === 'najit') && !jeVlak(S.city) && mestoMa.byty && !G.jeVolnyByt())
+    return uHrace(c.id) ? 'až v jiném městě' : 'cizí byt tu už žádný není';
+  if (!uHrace(c.id)) return '';
   if (!jeVlak(S.city)) return !nesplnitelne(p) ? '' : p === 'svetlo' && mestoMa.byty ? 'až ve městě, kde bydlíš' : 'až ve městě';
   const m = odVlaku(S.city),
     c0 = S.cities[m];
@@ -73,7 +77,7 @@ export function slibChce(c: Clovek): string {
 }
 /** Hráč něco slíbí. Vrátí větu, kterou člověk odpoví. */
 export function slib(G: Hra, c: Clovek): string {
-  if (slibNe(c)) return 'Teď ne. Až na to bude místo.';
+  if (slibNe(c, G)) return uHrace(c.id) ? 'Teď ne. Až na to bude místo.' : 'Nech to být. Už tu nikdo z nich není.';
   uloz(c);
   // starší přání cizího člověka, které tady nejde splnit: řekne si o věc
   if (!uHrace(c.id) && nesplnitelne(c.prani)) {

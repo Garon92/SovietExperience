@@ -1364,9 +1364,10 @@ export class Fight {
       zajmi(G.c);
       G.ui.toast('Zajatec si to odpracuje na dvoře', 'hammer', 1);
     }
-    // kdo se vzdal, ten tu příště nebude stát znovu
+    // kdo se vzdal, ten tu příště nebude stát znovu: na lístku „Zažeň“ se to počítá, mezi padlé ne
     G.c.dead[u.id] = 1;
     zNajezdu(G, u);
+    G.zahnan(u.foe!.id);
     if (G.floor) {
       G.tlupaPryc(u);
       this.dobyto(u, G.floor);
@@ -1403,8 +1404,6 @@ export class Fight {
     G.killed(u.foe!.id);
     znamyPadl(u);
     audio.sfx('death', { vol: 0.5 });
-    S.stats.zabito = (S.stats.zabito || 0) + 1;
-    S.stats['z:' + u.foe!.id] = (S.stats['z:' + u.foe!.id] || 0) + 1;
     const x = Math.round(u.foe!.xp * (1 + ((u.D ?? neb(G.c)) - 1) * 0.15) * (u.elite ? 2.2 : 1));
     setTimeout(() => G.ui.float(u.head, '+' + x + ' zk.', '#d8c56a'), 400);
     const L = this.drop(u);

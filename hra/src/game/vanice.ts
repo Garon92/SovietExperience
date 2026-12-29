@@ -112,6 +112,8 @@ export function priprava(): Rada[] {
     doPosledni = pulnoci ? (prvni - od) / 1440 + pulnoci - 1 : 0,
     // hráč sní za den zhruba tři jídla
     hrac = c.id === obecM(S.city) ? 3 : 0,
+    // co už v kamnech je, to do vánice dohoří samo: přikládat se začne, teprve až vyhasnou
+    zhave = clamp(((c.topi || 0) - od) / 1440, 0, d),
     lide = Math.ceil(snedi(c) - 1e-6),
     parta = Math.ceil(snidaniDen(c) - 1e-6),
     topi = Math.ceil(uhliDen(c) * topiNavic(c) - 1e-6),
@@ -124,9 +126,10 @@ export function priprava(): Rada[] {
       prubezne: number,
       lidem: number,
       zeSkladu: number,
-      /** co už lidé mají zaplacené */ uz = 0
+      /** co už lidé mají zaplacené */ uz = 0,
+      /** kolik dní se obejde bez průběžné spotřeby */ kryto = 0
     ): Rada => {
-      const treba = Math.ceil(pulnoci * naNoc - uz - 1e-6) + Math.ceil(prubezne * d - 1e-6),
+      const treba = Math.ceil(pulnoci * naNoc - uz - 1e-6) + Math.ceil(prubezne * (d - kryto) - 1e-6),
         celkem = treba ? vse[k] / treba : 99,
         sousedi = zeSkladu > 0 ? lidem / zeSkladu : 99,
         naDen = naNoc + prubezne;
@@ -135,7 +138,7 @@ export function priprava(): Rada[] {
         vse: vse[k],
         ma: Math.min(vse[k], Math.floor(Math.min(celkem, sousedi) * treba + 1e-6)),
         treba,
-        dni: naDen && treba ? Math.min(vse[k] / naDen, zeSkladu > 0 ? sousedi * pulnoci : 99) : 99,
+        dni: naDen && treba ? Math.min(vse[k] / naDen + (naNoc ? 0 : kryto), zeSkladu > 0 ? sousedi * pulnoci : 99) : 99,
         batoh: vBatohu > 0 && sousedi < 1 && sousedi < celkem
       };
     },
@@ -144,7 +147,19 @@ export function priprava(): Rada[] {
   // a co lidem od včerejška ještě žhne v kamnech, to už ze skladu nikdo nevezme
   const zar = Math.min(pulnoci * topi, c.zle?.zar || 0),
     donest = Math.ceil(pulnoci * topi - zar - 1e-6);
-  if (!topiMesto(c)) o.push(rada('teplo', topiva(c, B), topi, kamna, topivoLidi(L), donest && donest + Math.ceil(kamna * doPosledni), zar));
+  if (!topiMesto(c))
+    o.push(
+      rada(
+        'teplo',
+        topiva(c, B),
+        topi,
+        kamna,
+        topivoLidi(L),
+        donest && donest + Math.ceil(kamna * Math.max(0, doPosledni - zhave) - 1e-6),
+        zar,
+        zhave
+      )
+    );
   return o;
 }
 /** Kolikrát víc se ve vánici spálí. Utěsněná okna to skoro srovnají. */

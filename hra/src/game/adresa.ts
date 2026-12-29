@@ -108,7 +108,7 @@ export function tipJob(G: Hra, j: Job): string {
                 ? 'Jede. Řekni to u nástěnky.'
                 : `Dole ve vchodě u schránek.${povol('elektrikar') ? '' : ' Chce to dvě součástky.'}`
               : j.k === 'zabij'
-                ? `Nejspíš ${kdeZije(G, j.i)}. Počítají se i jim podobní, a kdo uteče, taky.`
+                ? `Nejspíš ${kdeZije(G, j.i)}. Počítají se i jim podobní, a kdo uteče nebo se vzdá, taky.`
                 : `Odevzdáš u nástěnky. Bere se i ze skladu${zamceno(j) ? ', zamčené ne' : ''}.`;
   const kv = [
     kde,
