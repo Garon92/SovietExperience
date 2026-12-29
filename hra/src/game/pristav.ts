@@ -14,7 +14,7 @@ import { coDa } from './vynosy';
 import { zapis } from './denik';
 import { domov, jeOsada } from './svet';
 import { NA_BYT, zije } from './obyvatele';
-import { zbudeP } from './mojeulice';
+import { pamatujVybrane, zbudeP } from './mojeulice';
 type Cena = [string, number][];
 const c = (s: string): Cena => s.split(' ').map(q => [q.split(':')[0], +q.split(':')[1]]);
 export interface DruhS {
@@ -221,6 +221,7 @@ function rozeberPod(m: City, E: Estate) {
   for (const p of E.props) {
     if (!p.ul || !p.off || !m.ulice?.includes(p.ul)) continue;
     m.ulice = m.ulice.filter(v => v !== p.ul);
+    pamatujVybrane(m, p.k, m.venku?.['u:' + p.ul[6]]);
     for (const [i, n] of zbudeP(p) || []) add(m.id === S.city ? S.store : (m.sklad ||= []), mk(i, n));
   }
 }

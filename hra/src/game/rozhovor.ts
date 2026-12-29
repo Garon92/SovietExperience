@@ -383,6 +383,8 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         t: praniJak(c) + ' ' + BEZ_TERMINU
       });
   } else if (uk) o.push({ id: 'nic', cs: ukolCs(uk), ic: uk.ic, off: 'ještě to není' });
+  // co ukradl, to už prodal nebo prohrál: není co vracet ani brát
+  if (c.taj === 'zlodej' && !n.goods.some(s => s.i === 'hodinky')) c.taj = c.tajz = undefined;
   if (c.taj && c.tajz)
     for (const [id, cs, ic] of TJ[c.taj].o) {
       // o tentýž lék už prosí: dvakrát se nedává
@@ -868,13 +870,14 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
     if (m?.off) return { t: rekni('ne', f) };
     n.hot.nabor = 1;
     cvic('vel', 24, 'nabor');
-    if (plat) S.rub -= n.hot.plat;
     const ok = plat || c.prani === 'prace' || hod(m?.p ?? 50, 'nabor').ok;
     if (ok) {
-      // místo se uvolní, až když nový kývne
-      if (zaK) uvolniMisto(G, zaK);
-      const q = G.recruit(n);
+      // místo se uvolní a zaplatí se, až když nový kývne a má kam
+      const kamJde = kamNovy(zaK);
+      if (kamJde && zaK) uvolniMisto(G, zaK);
+      const q = kamJde ? G.recruit(n, kamJde) : null;
       if (q) {
+        if (plat) S.rub -= n.hot.plat;
         pryc();
         n.hired = true;
         G.xp(35);
@@ -947,7 +950,7 @@ function dar(G: Hra, n: Npc, s: St, pryc: () => void, zjisti: (s?: number) => st
       G.units.find(u => u.npc === n)
     );
   if (jidlo && n.gave < 3) povest('m', 1);
-  obdarovan(n.id);
+  obdarovan(c.id);
   stat('dary');
   zrusUc('svedomi');
   n.gave++;
@@ -971,6 +974,11 @@ function dar(G: Hra, n: Npc, s: St, pryc: () => void, zjisti: (s?: number) => st
   }
   return { t: rekni(kolik > 1 ? 'dost' : jidlo && R.ch(0.6) ? 'najedl' : 'dik', f), rys: zjisti(1.5), ok: true };
 }
+/** Jedny hodinky, které nejsou jeho, od něj zmizí: vrátí se majiteli, nebo si je vezme hráč. */
+const ukradene = (n: Npc) => {
+  const s = n.goods.find(s => s.i === 'hodinky' && !s.jm);
+  return s && take(n.goods, s, 1);
+};
 function tajemstvi(G: Hra, n: Npc, id: string, pryc: () => void): Odp {
   const c = n.c!,
     f = c.f,
@@ -1047,6 +1055,7 @@ function tajemstvi(G: Hra, n: Npc, id: string, pryc: () => void): Odp {
     }
     case 'vratit':
       hotovo();
+      ukradene(n);
       vz(-8);
       povest('m', 10);
       G.xp(30);
@@ -1054,7 +1063,7 @@ function tajemstvi(G: Hra, n: Npc, id: string, pryc: () => void): Odp {
     case 'vzit': {
       hotovo();
       vz(-26);
-      const s = mk('hodinky', 1);
+      const s = ukradene(n) || mk('hodinky', 1);
       add(S.inv, s);
       return { t: 'Zloděj okradl zloděje. Co na to říct.', got: [s] };
     }

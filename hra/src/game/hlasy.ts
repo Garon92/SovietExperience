@@ -1,6 +1,6 @@
 // POZOR, PROZRAZUJE: hlasy za tmy. Kdo se kdy ozve, jak daleko hráč slyší, jak kdo dopadl a co po něm zůstane stát doma.
 import type { Hra } from './base';
-import { S, HlasS, HlasyS, clamp, dayN, obdobi, stat, storm, kdeSviti } from '../core/state';
+import { S, HlasS, HlasyS, clamp, dayN, obdobi, pan, stat, storm, sviti, kdeSviti } from '../core/state';
 import { hash, rng } from '../core/rng';
 import type { Rng } from '../core/rng';
 import { CITIES, City, MESTO } from '../data/cities';
@@ -224,6 +224,13 @@ export const dnyH = (h: HlasS, kd = dnyTam): number => {
 };
 /** Kdy tam bude soupeř: záporné = už tam je tolik dní. */
 export const souperZa = (h: HlasS) => (h.r == null ? null : (h.r - S.t) / 1440);
+/** Jak to se závodem vypadá, když hráč vyrazí hned: rozhoduje, kdo tam doopravdy dojede dřív. */
+export function kdoDriv(h: HlasS): 'ja' | 'tesne' | 'oni' | null {
+  const r = souperZa(h);
+  if (r == null) return null;
+  const n = r - (jeTu(h) ? 0 : dnyH(h));
+  return n <= 0 ? 'oni' : n < 0.25 ? 'tesne' : 'ja';
+}
 
 // ——— kdo se ozve ———
 /** Nabídka a past zní stejně, tak se počítají za jeden druh. */
@@ -262,7 +269,8 @@ function kandidati(H: HlasyS, kd: typeof dnyTam): Kand[] {
     Z = zdroje(1, 0),
     o: Kand[] = [];
   for (const v of VSECHNY) {
-    if (H.h[v.id] || H.L.some(h => h.id === v.id) || druhy.has(SKUP[v.d])) continue;
+    // závod, který už jednou běžel, se podruhé nejede
+    if (H.h[v.id] || H.zav?.[v.id] != null || H.L.some(h => h.id === v.id) || druhy.has(SKUP[v.d])) continue;
     if (v.obd && !v.obd.includes(obdobi())) continue;
     // umlknout může jen stanice, kterou hráč zná
     if (v.d === 'ticho' && (!S.stanice?.includes(v.kraj) || H.pre.includes(v.kraj))) continue;
@@ -440,6 +448,7 @@ export function pridejHlas(sl: 0 | 1 | 2, id = vyberHlas(sl)): HlasS | null {
 }
 /** Doplní prázdná místa na stupnici, když už je jejich čas. Vrátí, co je nového. */
 export function vecerHlasu(): HlasS[] {
+  dockaliSe();
   const H = hl(),
     o: HlasS[] = [];
   for (const sl of [0, 1, 2] as const) {
@@ -449,18 +458,41 @@ export function vecerHlasu(): HlasS[] {
   }
   return o;
 }
+/** Závod o velké místo běží dál, i když už o něm nikdo nemluví. Jen ten, o kterém hráč ví. */
+export function bezi(h: HlasS) {
+  if (h.r != null && !vel(h.id)?.maly) (hl().zav ||= {})[h.id] = h.r;
+}
+/** Kdy na místo dorazí soupeř. Ať se o něm ještě mluví, nebo ne. */
+export const zavod = (id: string, h?: HlasS): number | undefined => h?.r ?? S.hl?.zav?.[id];
+/** Volá kvůli něčemu, co už je hotové: město svítí, kraj je bez pána. */
+export function uzHotovo(v?: (Velky & { maly?: Maly }) | null): boolean {
+  const k = v?.maly?.moc;
+  return k === 'svetlo' ? sviti(v!.u) : k === 'pan' ? !!pan(MESTO[v!.u]?.kraj) : false;
+}
+/** Kdo se dočkal, volat přestane. Ke komu hráč zrovna přišel, ten mu to řekne sám. */
+function dockaliSe() {
+  for (const h of [...(S.hl?.L || [])]) {
+    const v = vel(h.id);
+    if (!uzHotovo(v) || jeTu(h)) continue;
+    zmlkne(h);
+    if (h.st) zapis('radio', `${misto(v!.u)!.cs}: „${v!.maly!.moc === 'svetlo' ? 'Už svítíme.' : 'Už je klid.'} Děkujeme.“`);
+  }
+}
 /** Hlas zmlkl. Místo, odkud volal, na mapě zůstane. */
 function zmlkne(h: HlasS) {
   const H = hl();
+  if (h.st) bezi(h);
   H.L = H.L.filter(x => x !== h);
   H.dal[h.sl] = pristiVecer();
 }
 /** Než hráč dojel, lhůta uběhla: na místě už nikdo nečeká. Volá se ještě před příjezdem, dokud na něj nikdo nekouká. */
 export function zmlkliCestou() {
+  dockaliSe();
   for (const h of [...(S.hl?.L || [])]) if (h.do < dayN()) zmlkne(h);
 }
 /** Nový den: kdo dlouho volal, zmlkne, a kdo závodil, možná už dorazil. */
 export function denHlasu(N: string[]) {
+  dockaliSe();
   const H = hl(),
     d = dayN();
   for (const h of [...H.L]) {
@@ -618,6 +650,7 @@ export function uzavri(G: Hra, id: string, jak: 1 | 2) {
     h = H.L.find(x => x.id === id);
   if (!v || H.h[id] || H.po?.id === id) return;
   if (!v.maly) H.h[id] = jak;
+  if (H.zav) delete H.zav[id];
   // potíž města jde vyřešit i na dálku; pak tu po nikom nic nezůstane
   if (v.trasa || (v.maly && (!v.maly.moc || v.u === S.city))) H.po = { id, m: S.city };
   if (h) {

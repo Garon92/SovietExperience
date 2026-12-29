@@ -188,8 +188,18 @@ export const zKomory = (G: G, i: number): VRuce | null => {
 // ——— útulno ———
 /** Body útulna domova: každý druh nábytku se počítá jednou, ať je pestro, a ne plno. */
 export function bodyUtulna(c: City): number {
-  const P = c.own.flatMap(k => (c.puts[k] || []).filter(p => !p.broken).map(p => p.k as string)),
-    dalsi = (k: string) => Math.max(0, P.filter(q => q === k).length - 1);
+  return bodyZ(doma(c));
+}
+const doma = (c: City) => c.own.flatMap(k => (c.puts[k] || []).filter(p => !p.broken).map(p => p.k as string));
+/** Co by domovu přidal další takový kus. Kus, který už stojí, se počítá s tím, že by zmizel. */
+export function pridaUtulna(c: City, k: string, stoji = false): number {
+  const P = doma(c),
+    i = stoji ? P.indexOf(k) : -1,
+    bez = i < 0 ? P : P.filter((_, j) => j !== i);
+  return bodyZ([...bez, k]) - bodyZ(bez);
+}
+function bodyZ(P: string[]): number {
+  const dalsi = (k: string) => Math.max(0, P.filter(q => q === k).length - 1);
   // každá další trofej a každý další kout jsou jiné, ty se počítají i navíc
   return [...new Set(P)].reduce((a, k) => a + (UTULNE[k] || 0), 0) + Math.min(8, dalsi('trofej')) + Math.min(5, dalsi('koutek'));
 }

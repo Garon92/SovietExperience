@@ -1,11 +1,11 @@
 // Život na palubě: ve vlaku se jí a pije samo a vagony dělají, co mají napsané. Stejně platí, když se jede po mapě.
 import type { Hra } from './base';
-import { S, clamp, dnes, it, pouzij, svetloZ, type St } from '../core/state';
+import { S, clamp, dayN, dnes, has, it, pouzij, svetloZ, type St } from '../core/state';
 import { audio } from '../audio/audio';
 import { MUSTEK, nejV, soucetV, VAG, VAG_D, VAG_L, zacatek } from '../data/vagony';
 import { VLAK_X, VLAK_Z } from '../world/souprava';
 import { stupen } from '../data/tuning';
-import type { Auto } from './obchod';
+import { vejde, type Auto } from './obchod';
 import { kolikDa, snezTise, snimSam } from './pouziti';
 import { naVlaku, vlakJa } from './souprava';
 import { druzinaPryc, druzinaSem } from './parta';
@@ -14,28 +14,36 @@ import { zrusUc } from './ucinky';
 /** Pod kolik jídla a vody si hráč ve vlaku něco vezme, a kam až voda ze samovaru doplní. */
 export const JIST = 45,
   PIT = 60;
+/** Co je odložené do hrnce na další várku: dokud se vaří, nikdo to nesní. */
+export const naVareni = new Map<string, number>();
+const zbudeNaVareni = (i: string) => !naVareni.get(i) || has(S.store, i) + has(S.inv, i) > naVareni.get(i)!;
 /** Co je v nákladu k snědku: od nejlevnějšího, a teprve když tam nic není, tak z batohu. Zamčené, vzácné a syrové zůstane. */
 export const kJidlu = (G: Hra): [St[], St][] =>
   [S.store, S.inv].flatMap(L =>
-    L.filter(s => snimSam(G, s))
+    L.filter(s => snimSam(G, s) && zbudeNaVareni(s.i))
       .sort((a, b) => it(a).val / kolikDa(G, a, 'food') - it(b).val / kolikDa(G, b, 'food'))
       .map(s => [L, s] as [St[], St])
   );
-/** Kolik jídla je ve vlaku po ruce, v bodech sytosti. */
-const sytostiTu = (G: Hra) => kJidlu(G).reduce((a, [, s]) => a + kolikDa(G, s, 'food') * s.n, 0);
 /** Uběhlo `d` minut ve vlaku. */
-export function palubaKus(G: Hra, d: number, spi: boolean) {
+export function palubaKus(G: Hra, d: number) {
   const a = vlakJa();
   if (!a) return;
   if (S.water < PIT) S.water = Math.min(100, PIT + 25);
-  for (let i = 0; i < 12 && S.food < JIST; i++) {
+  for (let i = 0; i < NARAZ && S.food < JIST; i++) {
     const q = kJidlu(G)[0];
     if (!q) break;
     snezTise(G, q[0], q[1]);
   }
-  if (!spi) S.nrg = clamp(S.nrg + (nejV(a.vag, 'odp') * d) / 60, 0, 100);
-  if (nejV(a.vag, 'proud') && svetloZ().i === 'baterie') S.light = Math.min(100, S.light + d / 2);
-  spravVlak(a, d);
+  prace(a, d);
+}
+/** Kolik kusů si vezme na jedno posezení. */
+const NARAZ = 12;
+/** Kolik odpočinku za minutu vrací spací vůz tomu, kdo je vzhůru. */
+export const odpV = () => nejV(vlakJa()?.vag, 'odp') / 60;
+/** Co vagony dělají minutu po minutě: dílna spravuje lokomotivy a elektrárna dobíjí baterku. Stejně uvnitř i na cestě po mapě. */
+function prace(a: Auto, min: number) {
+  if (nejV(a.vag, 'proud') && svetloZ().i === 'baterie') S.light = Math.min(100, S.light + min / 2);
+  spravVlak(a, min);
 }
 /** Dílna za jízdy i ve stanici: lokomotivy se pomalu spravují samy. */
 function spravVlak(a: Auto, min: number) {
@@ -102,18 +110,20 @@ export function postavDo(G: Hra, i: number) {
   G.look2();
   G.e.snap(G.me.px, 0.6, G.me.pz);
 }
-/** Svítilna si bere proud z vlaku, baterku nevybíjí. */
-export const proudTu = () => naVlaku() && nejV(vlakJa()?.vag, 'proud') > 0;
-/** Odhad na `min` minut dopředu: co si hráč za tu dobu vezme. Mění `v` = jídlo, voda, teplo. */
+/** Svítilna si bere proud z vlaku, baterku nevybíjí. Petrolejka hoří dál ze svého. */
+export const proudTu = () => naVlaku() && nejV(vlakJa()?.vag, 'proud') > 0 && svetloZ().i === 'baterie';
+/** Odhad na `min` minut dopředu: co si hráč za tu dobu vezme, po celých kusech a ve stejném pořadí jako doopravdy. Mění `v` = jídlo, voda, teplo a odpočinek. */
 export function palubaOdhad(G: Hra): (v: number[]) => void {
   if (!naVlaku()) return () => {};
-  let zas = sytostiTu(G);
+  const K = kJidlu(G).map(([, s]) => ({ n: s.n, f: kolikDa(G, s, 'food'), d: it(s) }));
   return v => {
     if (v[1] < PIT) v[1] = PIT + 25;
-    if (v[0] >= JIST || zas <= 0) return;
-    const k = Math.min(zas, JIST + 5 - v[0]);
-    v[0] += k;
-    zas -= k;
+    for (let i = 0; i < NARAZ && v[0] < JIST; i++) {
+      const q = K.find(x => x.n > 0);
+      if (!q) break;
+      q.n--;
+      [q.f, q.d.water || 0, q.d.warm || 0, q.d.nrg || 0].forEach((x, k) => (v[k] = clamp((v[k] || 0) + x, 0, 100)));
+    }
   };
 }
 /** Nálada party za jeden den ve vlaku. */
@@ -122,26 +132,32 @@ const potes = (a: Auto) => {
   const n = naladaVl(a);
   if (n) for (const q of S.parta) q.mood = Math.min(3, q.mood + n);
 };
-/** Ráno ve vlaku: co ve skleníku dozrálo a jak se parta vyspala. */
-export function ranoVeVlaku(get: (i: string, n?: number) => void) {
-  const a = vlakJa();
-  if (!a) return;
-  const z = soucetV(a.vag, 'zel');
-  if (z) {
-    get('okurky', Math.ceil(z / 2));
-    get('brambory', Math.floor(z / 2));
+/** Co ve skleníku do rána dozraje. */
+export const uroda = (a?: Auto): [string, number][] => {
+  const z = soucetV(a?.vag, 'zel');
+  return ([['okurky', Math.ceil(z / 2)], ['brambory', Math.floor(z / 2)]] as [string, number][]).filter(q => q[1] > 0); // prettier-ignore
+};
+/** Ráno ve vlaku před snídaní: co ve skleníku dozrálo, to se sní nebo naloží. Do plného vlaku se nevejde nic navíc. */
+export function sklizenVeVlaku(N: string[], get: (i: string, n?: number) => void) {
+  let zbylo = 0;
+  for (const [i, n] of uroda(vlakJa())) {
+    const v = Math.min(n, vejde('sklad', i));
+    if (v) get(i, v);
+    zbylo += n - v;
   }
-  potes(a);
+  if (zbylo) N.push('Vlak je plný, úroda ze skleníku se nevešla');
 }
-/** Dny, které vlak ujel po mapě: vagony za tu dobu udělaly totéž, co by udělaly s hráčem uvnitř. */
-export function dnyVeVlaku(a: Auto, den: number, dej: (i: string, n: number) => void) {
+/** Ráno ve vlaku: jak se parta vyspala. */
+export function ranoVeVlaku() {
+  const a = vlakJa();
+  if (a) potes(a);
+}
+/** Vlak jel `min` minut po mapě a vyjel právě teď: vagony za tu dobu udělaly totéž, co by udělaly s hráčem uvnitř. Ráno je po každé půlnoci, ne po každých čtyřiadvaceti hodinách. */
+export function dnyVeVlaku(a: Auto, min: number, dej: (i: string, n: number) => void) {
   if (!a.vag?.length) return;
-  spravVlak(a, den * 1440);
-  const n = Math.floor(den),
-    z = soucetV(a.vag, 'zel') * n;
-  if (z) {
-    dej('okurky', Math.ceil(z / 2));
-    dej('brambory', Math.floor(z / 2));
+  prace(a, min);
+  for (let n = dayN(S.t + min) - dayN(S.t); n > 0; n--) {
+    for (const [i, k] of uroda(a)) dej(i, k);
+    potes(a);
   }
-  for (let i = 0; i < n; i++) potes(a);
 }

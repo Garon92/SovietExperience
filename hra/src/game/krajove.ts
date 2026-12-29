@@ -4,7 +4,7 @@ import { zije } from './obyvatele';
 import type { Goal, Hra } from './base';
 import type { City, Mach } from '../core/state';
 import type { Rec, Stavba } from '../data/vyroba';
-import { S, add, boureCeka, cityS, clamp, dayN, has, mk, obdobi, spend, stat, teplota, volne } from '../core/state';
+import { S, add, boureCeka, cityS, clamp, dayN, has, mk, obdobi, spend, stat, teplota, volne, vyjasni } from '../core/state';
 import { DILA, DILO, KRAJOVE, KRAJOVA, JEN_Z, type Dilo } from '../data/krajove';
 import { KRAJ } from '../data/kraje';
 import { STAVBY } from '../data/vyroba';
@@ -213,7 +213,7 @@ export function denKrajove(_G: Hra, N: string[]) {
 // ——— rampa a elektrolýza ———
 /** Sonda vyletěla: den se vyjasní a na tři dny dopředu je vidět, co přijde. */
 function startSondy(G: Hra, m: Mach) {
-  S.jasno = Math.max(S.jasno || 0, S.t + 1440);
+  vyjasni(1440);
   S.sonda = dayN() + 3;
   stat('sond');
   G.xp(20);

@@ -5,7 +5,7 @@ import type { Hra } from './base';
 import type { Mk } from '../ui/ui';
 import type { Estate, Prop } from '../world/estate';
 import type { P2 } from '../world/level';
-import { S, dayN, stat } from '../core/state';
+import { S, dayN, stat, vyjasni } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { KRAJ, KRAJE } from '../data/kraje';
 import { KRAJOVA, DILO } from '../data/krajove';
@@ -346,7 +346,7 @@ export async function pustVodu(G: Hra) {
     if (h > 5 && h < 19) G.pass((20 - h) * 60 - (S.t % 60), { rest: true, fire: true });
     // kdo se večera nedožil, toho oslava nevzkřísí: voda počká
     if (G.poSmrti()) return void (await G.dim(0, 300));
-    S.jasno = S.t + 240;
+    vyjasni(240);
     const lide = [...Array(12).keys()]
       .map(i => {
         const a = (i / 12) * TAU + 0.2;

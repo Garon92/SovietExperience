@@ -156,6 +156,29 @@ export function prestav(G: Game, m: Mach, id: PrestId): boolean {
   G.save();
   return true;
 }
+/** Vrátí stroji dřívější stupeň a přestavby, nebo je znovu přidá. Jede přitom dál: palivo, náklad ani rozdělaná práce se nehnou. */
+export function naStav(G: Game, m: Mach, v: Pick<Mach, 'lv' | 'pr'>): boolean {
+  if (m.hp <= 0) return false;
+  const plus: N = [],
+    minus: N = [],
+    a = m.lv || 0,
+    b = v.lv || 0;
+  for (let l = Math.min(a, b) + 1; l <= Math.max(a, b); l++) (b > a ? plus : minus).push(...(STUPNE[l].cena as N));
+  for (const p of PRESTAVBY) {
+    const n = (v.pr?.[p.id] || 0) - (m.pr?.[p.id] || 0);
+    if (n) (n > 0 ? plus : minus).push([p.i, Math.abs(n)]);
+  }
+  if (!(G as Dv).can(plus)) return false;
+  (G as Dv).pay(plus);
+  const plny = m.hp >= G.yard.hpMax(m);
+  m.lv = b || undefined;
+  m.pr = v.pr && { ...v.pr };
+  m.hp = plny ? G.yard.hpMax(m) : Math.min(m.hp, G.yard.hpMax(m));
+  // nižší stupeň má míň míst: modul, který se nevejde, jde zpátky do skladu
+  while ((m.mo?.length || 0) > mistaM(m)) minus.push([m.mo!.pop()!, 1]);
+  for (const [i, n] of minus) pribude(S.store, i, n);
+  return true;
+}
 /** Naplno: rychleji, ale s kouřem a poruchami. Přepíná se za chodu. */
 export function naplno(G: Game, m: Mach): boolean {
   if (!jdeNaplno(m.k)) return false;

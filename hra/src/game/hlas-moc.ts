@@ -177,7 +177,8 @@ export function splnenoMoc(G: Hra, moc: 'svetlo' | 'dum' | 'pan', co: string) {
       N: string[] = [];
     stat('slibyHlasu');
     G.xp(moc === 'pan' ? 220 : 110);
-    povest('k', moc === 'pan' ? 10 : 6);
+    // děkuje kraj, kde to bylo, ne ten, kde hráč zrovna stojí
+    povest('k:' + (misto(u.mesto)?.kraj || 'stred'), moc === 'pan' ? 10 : 6);
     if (v?.dar[0]) hl().dary.push({ id: v.id });
     if (moc === 'svetlo') domuLide(2, N, `${misto(u.mesto)!.cs}: `);
     if (moc === 'dum') {

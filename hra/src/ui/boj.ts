@@ -87,6 +87,15 @@ export const rychle = () =>
     const d = it(s);
     return d.hod || ['obvaz', 'lekarnicka', 'zelenka', 'vodka', 'adrenalin', 'morfium', 'dlaha', 'prasky'].includes(s.i);
   });
+/** Co hozená věc udělá soupeři, na kterého dopadne: jak velká rána, nebo značka účinku. Na koho nepůsobí, tomu pomlčka. */
+const hodUdela = (F: NonNullable<Ui['G']['F']>, u: Unit): string => {
+  const r = F.ranaHodu(u),
+    h = it(F.hazi!).hod;
+  if (r) return `${r[0]}–${r[1]}`;
+  if (h === 'kour') return ic('smoke');
+  if (u.foe!.stroj || (h === 'plyn' && u.a.look.face === 'gp5')) return '–';
+  return ic(FX[h === 'plyn' ? 'spi' : 'oslepen'].ic);
+};
 /** Všechno rychlé, nebo jen to, co se vejde do řádku. */
 let vic = false;
 export function boj(ui: Ui, on: boolean) {
@@ -114,7 +123,7 @@ export function boj(ui: Ui, on: boolean) {
     can = F.my && !F.busy,
     flNe = !F.canFlee() ? (G.floor ? 'nejsi u dveří ani u schodů' : 'jsou moc blízko') : F.my && F.ap < 2 ? 'chybí akce' : '',
     umi = F.my ? F.umi() : [],
-    cil = F.cil && F.foes.includes(F.cil) ? F.cil : [...F.foes].sort((a, b) => a.dist(G.me) - b.dist(G.me))[0],
+    cil = F.terc(),
     slab = cil && F.zeSlabina(cil) ? F.slabina(cil) : null;
   const zbran = (s: 'zbran' | 'zbran2', i: number) => {
     const w = S.eq[s],
@@ -126,19 +135,27 @@ export function boj(ui: Ui, on: boolean) {
       [stoji, pest] = F.cena(w);
     return `<div class="sl q${w?.q || 0} ${S.hold === s ? 'on' : ''}" data-a="w${i + 1}">${w ? imK(w) : `<div class="g">${ic('fist')}</div>`}<span class="k">${w && pest ? ic('fist') : ''}${stoji}</span>${d?.ammo ? `<span class="n ${(d.mag ? F.nabito(w!) : zas) ? '' : 'red'}">${n || zas}</span>` : ''}${w?.o ? `<span class="ot"><i class="${w.o > 55 ? 'zl' : ''}" style="width:${100 - w.o}%"></i></span>` : ''}</div>`;
   };
-  const karta = (u: Unit, i: number) => {
-    const c = F.my ? F.chance(u) : 0,
+  // s granátem v ruce se neměří šance ani kam se míří: rovnou je vidět, co udělá tomu, na koho dopadne
+  const zas = (u: Unit): [text: string, pod: string, trida: string] => {
+    if (!F.my) return ['', '', ''];
+    if (F.hazi) return F.dohodi(u.x, u.z) ? [hodUdela(F, u), metru(u), 'hi'] : ['–', metru(u), 'lo'];
+    const c = F.chance(u),
       [a, b] = c ? F.odhad(u) : [0, 0];
-    return `<button class="fc ${F.tgt === u ? 'act' : ''} ${u.vis ? '' : 'nevid'} ${cil === u ? 'cil' : ''} ${u.foe!.boss ? 'sef' : u.elite ? 'elt' : ''}" data-a="f:${i}">${por(porFoe(u.foe!, u.a.look), true)}<div class="fi"><div class="fn">${u.name || u.foe!.cs}</div><div class="hp"><i style="width:${(u.hp / u.max) * 100}%"></i><span>${Math.max(0, Math.ceil(u.hp))}</span></div>${u.foe!.boss || u.foe!.stroj ? '' : `<div class="mor" ${T('Morálka', 'Když spadne, uteče nebo se vzdá.', 'teď=' + Math.max(0, Math.round(u.mor)))}><i style="width:${Math.max(0, u.mor)}%"></i></div>`}<div class="fxr">${stitky(ui, u)}</div></div><div class="pc ${c >= 75 ? 'hi' : c < 40 ? 'lo' : ''}">${!u.vis ? ic('ear') : F.my ? (c ? c + ' %' : '–') : ''}${c ? `<small>${a}–${b}</small>` : !u.vis || F.my ? `<small>${Math.round(u.dist(G.me))} m</small>` : ''}</div></button>`;
+    return [c ? c + ' %' : '–', c ? `${a}–${b}` : metru(u), c >= 75 ? 'hi' : c < 40 ? 'lo' : ''];
+  };
+  const metru = (u: Unit) => Math.round(u.dist(G.me)) + ' m';
+  const karta = (u: Unit, i: number) => {
+    const [c, pod, tr] = zas(u);
+    return `<button class="fc ${F.tgt === u ? 'act' : ''} ${u.vis ? '' : 'nevid'} ${cil === u ? 'cil' : ''} ${u.foe!.boss ? 'sef' : u.elite ? 'elt' : ''}" data-a="f:${i}">${por(porFoe(u.foe!, u.a.look), true)}<div class="fi"><div class="fn">${u.name || u.foe!.cs}</div><div class="hp"><i style="width:${(u.hp / u.max) * 100}%"></i><span>${Math.max(0, Math.ceil(u.hp))}</span></div>${u.foe!.boss || u.foe!.stroj ? '' : `<div class="mor" ${T('Morálka', 'Když spadne, uteče nebo se vzdá.', 'teď=' + Math.max(0, Math.round(u.mor)))}><i style="width:${Math.max(0, u.mor)}%"></i></div>`}<div class="fxr">${stitky(ui, u)}</div></div><div class="pc ${tr}">${!u.vis ? ic('ear') : c}${!u.vis ? `<small>${metru(u)}</small>` : pod ? `<small>${pod}</small>` : ''}</div></button>`;
   };
   ui.setHtml(
     ui.cb,
     `<div class="trn ${F.my ? 'pp' : 'dk'}" style="${F.my ? '' : 'color:var(--zle)'}">${F.my ? 'TVŮJ TAH' : 'NEPŘÍTEL'}<small>${F.round}. kolo</small></div>
     <div class="mt2">${[...F.mates, ...F.down].map(u => `<div class="${F.down.includes(u) ? 'dn2' : ''}">${por(u.crew!.por, true)}<div><b>${u.name.split(' ')[0]}</b><div class="hp"><i style="width:${Math.max(0, (u.hp / u.max) * 100)}%"></i></div></div></div>`).join('')}${F.mates.some(muzeRozkaz) ? prepinacRozkazu() : ''}</div>
-    <div class="fo">${F.foes.map(karta).join('')}</div><div class="haz">Kam to hodíš?</div>
+    <div class="fo">${F.foes.map(karta).join('')}</div><div class="haz">${F.hazi ? `Kam to hodíš? Zasáhne do ${String(F.dosahHodu(it(F.hazi))).replace('.', ',')} m` : ''}</div>
     <div class="cbb"><div class="cbx pl"><div class="wp">${zbran('zbran', 0)}${zbran('zbran2', 1)}</div><div class="prt">${CASTI.map(
       ([p, i]) =>
-        `<button class="ib ${F.part === p ? 'on' : ''} ${slab === p ? 'sl3' : ''}" data-a="p:${p}">${ic(i)}<small>${cil && F.my ? (F.chance(cil, p) || '–') + (F.chance(cil, p) ? '%' : '') : ''}</small></button>`
+        `<button class="ib ${F.part === p ? 'on' : ''} ${slab === p ? 'sl3' : ''}" data-a="p:${p}">${ic(i)}<small>${cil && F.my && !F.hazi ? (F.chance(cil, p) || '–') + (F.chance(cil, p) ? '%' : '') : ''}</small></button>`
     ).join('')}</div></div>
     <div class="cbx pl"><div class="apx"><b>${Math.floor(ap * 10) / 10}</b><div>${Array.from({ length: M }, (_, i) => `<i class="${ap >= i + 1 ? 'f' : ap >= i + 0.5 ? 'h' : ''}"></i>`).join('')}</div></div><div class="ubs"><button class="ub cls ${F.cd || ap < sk.ap ? 'off' : ''}" data-a="skill">${ic(sk.ic)}<em>${sk.cs}</em><b>${F.cd ? '⏳' + F.cd : sk.ap}</b><i>3</i></button>${umi
       .map(
@@ -190,8 +207,7 @@ export function boj(ui: Ui, on: boolean) {
       ui.mk.append(e);
       ui.fms.set(u, e);
     }
-    const c = F.my ? F.chance(u) : 0;
-    ui.setHtml(e.children[0] as HTMLElement, F.my ? (c ? c + ' %' : '–') : '');
+    ui.setHtml(e.children[0] as HTMLElement, zas(u)[0]);
     (e.querySelector('s') as HTMLElement).style.width = (u.hp / u.max) * 100 + '%';
     ui.setHtml(
       e.children[2] as HTMLElement,
@@ -269,10 +285,10 @@ export function bojKlavesa(ui: Ui, k: string): boolean {
   } else if (k === 'r') void F.prebij();
   else if (k === 'q') bojCmd(ui, 'p:' + CASTI[(CASTI.findIndex(c => c[0] === F.part) + 1) % 4][0]);
   else if (k === 'tab') {
-    if (F.foes.length) F.cil = F.foes[(F.foes.indexOf(F.cil!) + 1) % F.foes.length];
+    if (F.foes.length) F.cil = F.foes[(F.foes.indexOf(F.terc()!) + 1) % F.foes.length];
     ui.combat(true);
   } else if (k === 'enter') {
-    const u = F.cil && F.foes.includes(F.cil) ? F.cil : [...F.foes].sort((a, b) => a.dist(ui.G.me) - b.dist(ui.G.me))[0];
+    const u = F.terc();
     if (u) void F.attack(u);
   } else if (k === ' ') bojCmd(ui, 'end');
   else if (k === 'u') F.sam ? prepniSam(F, false) : F.flee();

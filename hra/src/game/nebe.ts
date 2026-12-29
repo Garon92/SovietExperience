@@ -93,8 +93,8 @@ export const dohled = () => {
 };
 export const POCASI: Record<string, [string, string, string]> = {
   snih: ['Sněží', 'snow', 'Stopy rychle mizí.'],
-  dest: ['Prší', 'dest', 'Mokré šaty studí. Hůř tě vidí i slyší.'],
-  prach: ['Prach', 'step', 'Nevidíš daleko. Ani oni. Víc se pije.'],
+  dest: ['Prší', 'dest', 'Hůř tě vidí, ale čvachtání v kaluži je slyšet dál.'],
+  prach: ['Prach', 'step', 'Nevidíš daleko. Ani oni.'],
   mlha: ['Mlha', 'mlha', 'Vidíš jen pár kroků. Ostatní taky.'],
   vanice: ['Vánice', 'snow', 'Zalez domů. Nic není vidět a mrzne.']
 };

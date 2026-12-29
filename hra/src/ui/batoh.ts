@@ -34,7 +34,7 @@ import { DRUHY_V, jeDruh, poradiD, type DruhV } from '../data/druhy';
 import { uziti } from '../data/uziti';
 import { PERKS, MOD, Mod } from '../data/rules';
 import { POV, rodem, postavicka } from '../data/postava';
-import { jdePouzit, kolemVoda, kolikDa } from '../game/pouziti';
+import { hroziZle, jdePouzit, kolemVoda, kolikDa } from '../game/pouziti';
 import { AUT, veVete } from '../data/auta';
 import { autaTu, autoJm, kapacita, nakladK, nespaleno, vCisterne, vejde, lehkeLetadlo, zabira, type Kam, hotove } from '../game/obchod';
 import { kusu, kVylozeni, vedle, srovnej, vyloz } from '../game/veci';
@@ -125,13 +125,19 @@ export function doplnOkno(ui: Ui, k: string) {
   ui.wn.append(e);
   const kresli = () => {
     const kol = k === 'water' ? kolemVoda(G) : null;
-    const L = [...S.inv, ...(G.isHome() ? S.store : [])].filter(s => kolik(s) > 0).sort((a, b) => kolik(b) - kolik(a));
+    const zle = (s: St) => hroziZle(G, s),
+      // napřed to, po čem nic nehrozí; na riskantní dojde v nouzi, ale ať je vidět, co stojí
+      L = [...S.inv, ...(G.isHome() ? S.store : [])].filter(s => kolik(s) > 0).sort((a, b) => zle(a) - zle(b) || kolik(b) - kolik(a));
     e.innerHTML = `<h3>${ic(N[0])}${N[1]}</h3>${
       L.length
         ? `<div style="display:flex;flex-wrap:wrap;gap:6px;max-width:338px">${L.slice(0, 8)
             .map(
               (s, i) =>
-                `<div style="text-align:center">${itm(s, i)}<b style="font:13px 'Russo One';color:var(--dobre)">+${Math.round(kolik(s))}</b></div>`
+                `<div style="text-align:center">${itm(s, i)}<b style="font:13px 'Russo One';color:var(--dobre)">+${Math.round(kolik(s))}</b>${
+                  zle(s)
+                    ? `<b style="display:flex;gap:3px;justify-content:center;align-items:center;font:13px 'Russo One';color:var(--zle)" data-tip="Může ti být zle|Otrava jídlem s touhle šancí.">${ic('otrava')}${Math.round(zle(s) * 100)} %</b>`
+                    : ''
+                }</div>`
             )
             .join('')}</div>`
         : `<div class="mono" style="font-size:15px;color:var(--t2);max-width:250px">${N[2]}</div>`
@@ -572,7 +578,11 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       const slo = G.use(s);
       // co po použití zbylo, se srovná k ostatním; když to nešlo, vrátí se to, odkud to bylo
       const x = zAuta && take(S.inv, s, s.n);
-      if (x) add(slo ? S.inv : z, x);
+      if (x) {
+        add(slo ? S.inv : z, x);
+        // použití se uložilo, dokud věc byla v ruce: ať v uložené hře leží tam, kde doopravdy je
+        G.save();
+      }
       if (!slo) return kresli();
       doDna();
     } else if (a === 'on') {

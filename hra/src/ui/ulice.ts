@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Ui } from './ui';
 import type { Hra } from '../game/base';
 import { audio } from '../audio/audio';
-import { clamp, it } from '../core/state';
+import { S, clamp, it } from '../core/state';
 import { GB } from '../render/geo';
 import { PROPS, addProp, type PropKind } from '../world/props';
 import type { Prop } from '../world/estate';
@@ -12,6 +12,7 @@ import { fotak } from '../world/yardview';
 import { DLAZBY, SKUPINY_U, STUPNE_U, ULICE, cenaU, type SkupU } from '../data/ulice';
 import {
   DOSAH,
+  cekaNaUrodu,
   dvereU,
   jdeUlice,
   krasa,
@@ -32,7 +33,7 @@ import {
   type VRuceU
 } from '../game/mojeulice';
 import { T } from './rozhovor';
-import { coChybi, el, ic, im } from './kit';
+import { coChybi, dni, el, ic, im } from './kit';
 const PIC: Record<string, string> = {};
 const STRANY = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 const V = new THREE.Vector3();
@@ -314,6 +315,7 @@ export class UliceE {
           C = cenaU(k),
           smi = smiPostavit(c, k),
           b = pridaU(c, k),
+          ceka = cekaNaUrodu(c, k),
           mam = (c.ulice || []).filter(v => v[0] === k).length;
         if (!smi)
           return `<button class="sk zam" data-s="od:${d.od}" ${T(jm(k), `S tím pomůžou sousedé, až bude ulice „${STUPNE_U[d.od!][1]}“.`)}><i style="background-image:url(${
@@ -326,7 +328,8 @@ export class UliceE {
             .join(' '),
           [
             ...C.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string]),
-            ['krása', b >= 1 ? '+' + Math.round(b * 10) / 10 : b > 0 ? 'trochu' : 'už nic nepřidá'] as [string, string]
+            ['krása', b >= 1 ? '+' + Math.round(b * 10) / 10 : b > 0 ? 'trochu' : 'už nic nepřidá'] as [string, string],
+            ...(ceka > S.t && ceka < 1e8 ? [['úroda po té rozebrané', 'za ' + dni(Math.ceil((ceka - S.t) / 1440))] as [string, string]] : [])
           ],
           mam ? `Na ulici už stojí ${mam}.` : ''
         )}><i style="background-image:url(${PIC[k]})"></i><b>${jm(k)}</b><span>${C.map(

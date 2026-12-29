@@ -610,7 +610,7 @@ for (const vCili of [0, 1])
     if (!vCili && b) continue;
     const { G } = vorkuta();
     S.trate = [klicTrati('vorkuta', 'inta')];
-    S.auta = [{ id: 'v', t: 'para', kde: 'vorkuta', st: 100, up: [], nak: [], vag: [{ t: 'zavazadlovy', id: 'z' }] }] as any;
+    S.auta = [{ id: 'v', t: 'parni', kde: 'vorkuta', st: 100, up: [], nak: [], vag: [{ t: 'zavazadlovy', id: 'z' }] }] as any;
     S.parta = [{ id: 'c', name: 'Jana', lvl: 2, job: 'hlida', mood: 1, eq: {}, dov: {} }] as any;
     S.store = [kusy('uhli', 200), kusy('chleb', 80)] as any;
     presun(G, 'inta');
@@ -633,8 +633,12 @@ for (const vCili of [0, 1])
     if (!v) continue;
     const c = S.cities.inta,
       dni = (c.benz || 0) + (kan() - pred) * NADRZ;
-    // kde už jeden stál, z toho slabšího zbude materiál i s jedním kanystrem
-    over(c.stations.generator === 2 && Math.abs(dni - a - b - vCili * NADRZ) < 1e-6, `agregát ${a} + ${b} dne: v cíli ${dni}`);
+    // benzínu je v cíli přesně tolik, kolik ho bylo v obou nádržích; půlka dne je jen značka, že dnešek ještě doběhne
+    const cel = (x: number) => (x < 1 ? 0 : x);
+    over(
+      c.stations.generator === 2 && Math.abs(cel(c.benz || 0) + (kan() - pred) * NADRZ - cel(a) - cel(b)) < 1e-6,
+      `agregát ${a} + ${b} dne: v cíli ${dni}`
+    );
     over((c.benz || 0) <= NADRZ && !S.cities.vorkuta.benz, `agregát ${a} + ${b}: v nádrži ${c.benz}, ve starém domově ${S.cities.vorkuta.benz}`);
     over(proud(c) > 1 === a + b > 0, `agregát ${a} + ${b}: ${proud(c) > 1 ? 'běží' : 'stojí'}`);
     if (a + b >= 1) over(dolej(c), `agregát ${a} + ${b}: druhý den stojí`);

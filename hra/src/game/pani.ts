@@ -135,7 +135,11 @@ export type Konec =
   | 'plat' /* hráč zaplatil */
   | 'nic'; /* nešlo o nic */
 /** Noc skončila: zapíše se do dvora i do paměti pána a domluví se, kdy přijde zas. */
+let KONEC: Konec = 'nic';
+/** Jak dopadla noc, která se zrovna uzavřela. */
+export const posledniKonec = () => KONEC;
 export function konecNoci(c: City, k: string, t: Tah, jak: Konec) {
+  KONEC = jak;
   const y = c.yard!,
     n = nocT();
   y.raid = n;

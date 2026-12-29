@@ -12,7 +12,7 @@ import type { P2 } from '../world/level';
 import { audio, VlnaD } from '../audio/audio';
 import { hlasMer } from '../ui/mer';
 import { zamekOkno } from '../ui/zamek';
-import { hlasTady, klicHlasu, kodHlasu, vecerHlasu, vel, Velky, Maly } from './hlasy';
+import { bezi, hlasTady, klicHlasu, kodHlasu, uzHotovo, vecerHlasu, vel, zavod, Velky, Maly } from './hlasy';
 import { prijimac } from './radio';
 import { objednany, Npc } from './people';
 import { podoba } from './podoba';
@@ -43,8 +43,9 @@ function stav(G: Hra, v: V, h?: HlasS): Stav {
   if (v.d === 'ticho') return zbyva ? 'hlidano' : 'volno';
   if (v.d === 'cisla') return c.met[zn(v.id, 'kod')] ? 'volno' : 'zamek';
   if (v.d === 'souper') {
-    if (!h || h.r == null || c.met[zn(v.id, 'pryc')] || !zbyva || S.t < h.r) return 'volno';
-    return S.t < h.r + NAKLADAJI ? 'souper' : 'pozde';
+    const r = zavod(v.id, h);
+    if (r == null || c.met[zn(v.id, 'pryc')] || !zbyva || S.t < r) return 'volno';
+    return S.t < r + NAKLADAJI ? 'souper' : 'pozde';
   }
   return 'volno';
 }
@@ -238,7 +239,10 @@ export function hlidejHlas(G: Hra, dt: number) {
   }
   hlasMer(G.ui as any, G.mode === 'volno' ? blizko : null, { ic: v.ic, t: v.cs });
   if (G.mode !== 'volno' || G.lock || G.floor || G.scena) return;
+  // co hráč viděl na vlastní oči, to platí, i když o tom rádio nemluvilo
+  if (h && (st === 'souper' || st === 'pozde')) bezi(h);
   if (st === 'souper' && !G.street.some(u => u.hlas === v.id && u.st !== 'mrtvy')) return void dojeli(G, v, sp);
+  if (st === 'pozde') odvezli(G, v);
   if (v.d === 'souper' && st === 'volno' && !U.prvni && h?.r && !G.c.met[zn(v.id, 'pryc')]) {
     U.prvni = true;
     if (S.t < h.r) G.ui.toast('Zatím tu nikdo jiný není', 'hodiny', 1);
@@ -513,6 +517,19 @@ function odejdou(G: Hra, v: V) {
     G.zmizi(u);
   }
 }
+/** Naložili a jedou: na ulici po nich zbudou jen koleje, stejně jako po načtení. Kdo se s hráčem zrovna pere, ten zůstane. */
+const jedou = new WeakSet<Unit>();
+function odvezli(G: Hra, v: V) {
+  const L = G.street.filter(u => u.hlas === v.id && u.id !== uid(v.id) && u.st !== 'mrtvy' && !jedou.has(u));
+  if (!L.length || L.some(u => u.side === 'zly' && u.honi > 0)) return;
+  audio.sfx('motor', { vol: 0.7, pan: 0.3 });
+  G.ui.toast(`${v.rival || 'Někdo'}: naložili a jsou pryč`, 'hodiny', -1);
+  for (const u of L) {
+    jedou.add(u);
+    if (u.npc) u.npc.gone = u.npc.left = true;
+    G.zmizi(u);
+  }
+}
 /** Domluva skončila: z těch samých lidí se stanou protivníci. */
 function rvacka(G: Hra, v: V) {
   const Z = zlych(v),
@@ -699,7 +716,8 @@ export async function otevriHlas(G: Hra) {
     u.face(G.me.x, G.me.z);
     if (u.npc) u.npc.known = true;
   }
-  await G.ui.situace({ s: { id: uid(v.id), kde: ['hlas'], t: zbran ? 'Dívají se ti na zbraň. ' + v.s : v.s, ic: v.ic, o }, k }, 'hlas');
+  const s = uzHotovo(v) ? (v.maly!.moc === 'svetlo' ? 'Okna svítí. Koukají na ně zvenku.' : 'Dveře dokořán. Nikdo už nemluví potichu.') : v.s;
+  await G.ui.situace({ s: { id: uid(v.id), kde: ['hlas'], t: zbran ? 'Dívají se ti na zbraň. ' + s : s, ic: v.ic, o }, k }, 'hlas');
 }
 /** Značka na místě, odkud hlas vychází. Kde stojí člověk, tam má značku on. */
 export function znacka(G: Hra): { ic: string; l: string; c: string } | null {

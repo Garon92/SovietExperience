@@ -29,6 +29,8 @@ import {
   um,
   povol,
   maJm,
+  zaplat,
+  radsiNe,
   pribude
 } from '../core/state';
 import { R } from '../core/rng';
@@ -38,7 +40,9 @@ import { JOBS } from '../data/rules';
 import { denZdravi, lezi, roste, srovnejDruzinu, ulehl } from './parta';
 import { maDomov, domov, jeDomov } from './svet';
 import { cenaOpravy, denLidi, oken, Oprava } from './obyvatele';
-import { naVlaku } from './souprava';
+import { naVlaku, sytiV, vlakJa } from './souprava';
+import { uroda } from './paluba';
+import { vejde } from './obchod';
 import { vynosDomu } from './vynosy';
 import { propustZaj, vynosUmeni } from './umeni';
 import { skladV } from './dvory';
@@ -48,8 +52,8 @@ import { maRys } from './lide';
 import { zapis } from './denik';
 /** Komu se doma prodává: za prvních čtyřicet oken víc, dál už jeden pult víc lidí neobslouží. */
 export const zakazniku = (G: { windows(): number }) => 0.6 + Math.min(40, G.windows()) * 0.06;
-/** Co lidi doma jedí: jídlo ve skladu, i uvařené. Zamčené nechají být. */
-export const proLidi = (z: St[] = S.store): St[] => z.filter(s => (it(s).food || 0) > 4 && !jeZam(s));
+/** Co lidi doma jedí: jídlo ve skladu, i uvařené. Zamčené nechají být a Břečku taky. */
+export const proLidi = (z: St[] = S.store): St[] => z.filter(s => (it(s).food || 0) > 4 && !jeZam(s) && !radsiNe(s));
 /** Kdo si ráno vezme jídlo ze skladu: lidé doma i ti, co jdou s hráčem a doma spí. Kdo je na výpravě, má svoje. */
 export const jedlici = (c = cityS()): Crew[] => [...c.crew.filter(q => !q.vyp), ...(maDomov(c) ? S.parta : [])];
 /** Která dovednost se k jaké práci hodí. */
@@ -139,25 +143,89 @@ const zHledani = () => {
 };
 /** Pes jí jednou denně: s hráčem, když má ve městě byt, jinak u lidí doma. Tady je napsané, že už dnes jedl jinde. */
 let pesJinde = false;
-/** Kolik porcí ráno padne: kuchař ušetří třetinu, střídmý jí za půl a pes si vezme svoje. */
-const porceRano = (naj: Crew[], vari: number, doma: boolean): number =>
-  naj.reduce((a, q) => a + (maRys(q, 'stridmy') ? 0.5 : 1), 0) *
-    (naj.some(q => maRys(q, 'kuchar')) ? 0.68 : 1) *
-    (vari ? Math.max(0.5, 1 - vari * 0.22) : 1) +
-  (doma && !pesJinde && S.zver?.includes('pes') ? 0.4 : 0);
-/** Na kolik lidí ráno nezbyde, když se do té doby nic nezmění. Počítá stejně jako samotné ráno, jen půl porce nezaokrouhlí. */
-export function nezbyde(c: City, naj: Crew[], zas: St[][]): number {
+/** Kolik porcí ráno padne: kuchař ušetří třetinu, střídmý jí za půl a pes si vezme svoje. Z jídelního vozu (`syti`) vydrží každá porce déle. */
+const porceRano = (naj: Crew[], vari: number, doma: boolean, syti = 1): number =>
+  Math.round(
+    ((naj.reduce((a, q) => a + (maRys(q, 'stridmy') ? 0.5 : 1), 0) *
+      (naj.some(q => maRys(q, 'kuchar')) ? 0.68 : 1) *
+      (vari ? Math.max(0.5, 1 - vari * 0.22) : 1)) /
+      syti +
+      (doma && !pesJinde && S.zver?.includes('pes') ? 0.4 : 0)) *
+      1e6
+  ) / 1e6;
+/** Kolik porcí ráno padne doma, i se psem a s tím, co ušetří kuchař. */
+export const snidaniDen = (c: City) =>
+  porceRano(
+    jedlici(c),
+    c.crew.filter(q => q.job === 'vari').reduce((a, q) => a + platny(q), 0),
+    maDomov(c)
+  );
+/** Na kolik lidí ráno nezbyde, když se do té doby nic nezmění. Počítá stejně jako samotné ráno, jen půl porce nezaokrouhlí. `vlak` = snídá se za jízdy: pomůže jídelní vůz a co do rána dozraje ve skleníku. */
+export function nezbyde(c: City, naj: Crew[], zas: St[][], vlak = false): number {
   const doma = maDomov(c),
     vari = c.crew.filter(q => q.job === 'vari').reduce((a, q) => a + platny(q), 0),
-    jidla = zas.flatMap(proLidi).reduce((a, s) => a + s.n, 0);
-  return Math.min(naj.length, Math.max(0, porceRano(naj, vari, doma) - jidla));
+    sklenik = vlak ? uroda(vlakJa()).reduce((a, [i, n]) => a + (proLidi([mk(i, n)]).length ? Math.min(n, vejde('sklad', i)) : 0), 0) : 0,
+    jidla = zas.flatMap(proLidi).reduce((a, s) => a + s.n, sklenik);
+  return Math.min(naj.length, Math.max(0, porceRano(naj, vari, doma, vlak ? sytiV() : 1) - jidla));
 }
-/** O kolik se ráno pohne věrnost. Komu ten druhý leze na nervy, tomu klesá. Stejný počet hráči řekne, když se ho zeptá. */
-export function vernostRano(q: Crew, naj: Crew[], hlad: boolean, zab: number, vodka = 0): number {
-  let v = (hlad ? -7 : 1.2 + zab * 0.12) + vodka - 0.9 * naj.filter(x => x !== q && smir(q, x)).length - (q.mood < -1 ? 2 : 0);
+/** Jak může snídaně dopadnout: na kolik lidí nezbyde a kolik porcí bude teplých i bez kuchaře. Půlka porce navíc dá dvě možnosti. */
+export function snidane(c: City, naj: Crew[], zas: St[][], vlak = false): { hlad: number; tepla: number }[] {
+  const n = nezbyde(c, naj, zas, vlak),
+    vari = c.crew.filter(q => q.job === 'vari').reduce((a, q) => a + platny(q), 0),
+    P = porceRano(naj, vari, maDomov(c), vlak ? sytiV() : 1),
+    // jí se od nejlevnějšího, stejně jako ráno
+    L = zas.flatMap(proLidi).sort((a, b) => it(a).val - it(b).val);
+  return [...new Set([Math.floor(P), Math.ceil(P)])].map((porci, i) => {
+    let z = porci,
+      tepla = 0;
+    for (const s of L) {
+      const k = Math.min(z, s.n);
+      if (s.i === 'esus') tepla += k;
+      z -= k;
+    }
+    return { hlad: i ? Math.ceil(n) : Math.floor(n), tepla };
+  });
+}
+/** O kolik se ráno pohne věrnost. Komu ten druhý leze na nervy, tomu klesá. `mood` = s jakou náladou vstal. */
+export function vernostRano(q: Crew, naj: Crew[], hlad: boolean, zab: number, vodka = 0, mood = q.mood): number {
+  let v = (hlad ? -7 : 1.2 + zab * 0.12) + vodka - 0.9 * naj.filter(x => x !== q && smir(q, x)).length - (mood < -1 ? 2 : 0);
   if (maRys(q, 'verny')) v = Math.max(v, hlad ? -3 : 0.6);
   return v * ((q.ver ?? 50) > 80 && v > 0 ? 0.4 : 1);
 }
+/** Přijde na něj ten den chuť? Každý čtvrtý. */
+export const pijeTen = (q: Crew, den: number) => maRys(q, 'opilec') && den % 4 === 0;
+/** Jak se ráno probudí: nálada a věrnost po snídani. Počítá tudy samotné ráno i to, co hráč o něm vidí předem. */
+export function probuzeni(
+  q: Crew,
+  r: { naj: Crew[]; c: City; doma: boolean; zab: number; den: number },
+  o: { hlad: boolean; tepla: boolean; lahev: boolean }
+): { mood: number; ver: number; v: number } {
+  const ma = (k: string) => r.naj.some(x => maRys(x, k));
+  let m = q.mood,
+    vodka = 0;
+  if (o.hlad && !maJm('carsky')) m -= naladaV() * (maRys(q, 'cynik') ? 0.35 : 1);
+  else
+    m = Math.min(
+      3,
+      m +
+        0.15 +
+        // teplá snídaně potěší jen toho, kdo ji dostal
+        (o.tepla && !o.hlad ? 0.15 : 0) +
+        (ma('hudebnik') ? 0.1 : 0) +
+        (r.doma ? stupenU(r.c) * 0.03 : 0) +
+        (r.doma ? utulno(r.c) * 0.04 + (maKout(r.c, q) ? 0.08 : 0) : 0) +
+        (ma('vtipalek') ? 0.08 : 0) -
+        (ma('cernovidec') ? 0.06 : 0) +
+        (S.zver?.length ? 0.05 : 0) +
+        r.zab * 0.03
+    );
+  if (pijeTen(q, r.den)) o.lahev ? ((vodka = 4), (m += 0.4)) : ((vodka = -3), (m -= 0.4 * naladaV()));
+  const v = vernostRano(q, r.naj, o.hlad, r.zab, vodka, m);
+  return { mood: clamp(m * 0.97, -3, 3), ver: clamp((q.ver ?? 50) + v, 0, 100), v };
+}
+/** Má toho dost? Kdo je na cestě nebo ho drží pán, ten se sbalit nemůže. Línému se balit nechce, odejde jen po hladu. */
+export const chceJit = (q: Crew, ver: number, mood: number, hlad: boolean) =>
+  !q.vyp && ver <= 4 && (mood <= -2.4 || ver <= 0) && !(maRys(q, 'liny') && !hlad);
 /** Jeden den. get = přidá věc do skladu a ohlásí ji. bezTebe = hráč byl ten den jinde. */
 export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => void, bezTebe = false) {
   const c = G.c,
@@ -166,7 +234,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
     lidi = c.crew.slice(),
     // kdo jde s hráčem, spí a jí s ním: doma ze skladu, ve vlaku i z toho, co veze, jinde z batohu
     doma = maDomov(c),
-    vlak = !doma && naVlaku(),
+    vlak = !bezTebe && !doma && naVlaku(),
     zas = doma ? [S.store] : vlak ? [S.store, S.inv] : [S.inv];
   for (const q of denZdravi(G, c)) N.push(`${j(q)} je zase na nohou`);
   // doktor napřed: koho postaví na nohy, ten dneska ještě pracuje, ať je v seznamu před ním, nebo za ním
@@ -218,7 +286,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
   // jídlo: kuchař ušetří třetinu, střídmý jí za půl
   const naj = bezTebe ? lidi.filter(q => !q.vyp) : doma ? jedlici(c) : [...S.parta],
     sneh: string[] = [];
-  let porci = porceRano(naj, vari, doma);
+  let porci = porceRano(naj, vari, doma, vlak ? sytiV() : 1);
   porci = Math.floor(porci) + (R.ch(porci % 1) ? 1 : 0);
   let hlad = 0,
     tepla = 0;
@@ -230,32 +298,17 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
       if (!doma) sneh.push(it(f).cs.toLowerCase());
     }
   }
-  const zab = zabava(),
-    hudba = naj.some(q => maRys(q, 'hudebnik')),
-    vtip = naj.some(q => maRys(q, 'vtipalek')),
-    chmury = naj.some(q => maRys(q, 'cernovidec')),
+  const rano = { naj, c, doma, zab: zabava(), den: dayN() },
     nemocni = Math.min(naj.length, hlad);
   R.shuf(naj.slice()).forEach((q, i) => {
-    const h = i < nemocni;
-    let vodka = 0;
-    if (h && !maJm('carsky')) q.mood -= naladaV() * (maRys(q, 'cynik') ? 0.35 : 1);
-    else
-      q.mood = Math.min(
-        3,
-        q.mood +
-          0.15 +
-          (vari || i - nemocni < tepla ? 0.15 : 0) +
-          (hudba ? 0.1 : 0) +
-          (doma ? stupenU(c) * 0.03 : 0) +
-          (doma ? utulno(c) * 0.04 + (maKout(c, q) ? 0.08 : 0) : 0) +
-          (vtip ? 0.08 : 0) -
-          (chmury ? 0.06 : 0) +
-          (S.zver?.length ? 0.05 : 0) +
-          zab * 0.03
-      );
-    if (maRys(q, 'opilec') && dayN() % 4 === 0) spend(zas, 'vodka', 1) ? ((vodka = 4), (q.mood += 0.4)) : ((vodka = -3), (q.mood -= 0.4 * naladaV()));
-    q.ver = clamp((q.ver ?? 50) + vernostRano(q, naj, h, zab, vodka), 0, 100);
-    q.mood = clamp(q.mood * 0.97, -3, 3);
+    const { mood, ver } = probuzeni(q, rano, {
+      hlad: i < nemocni,
+      tepla: !!vari || i - nemocni < tepla,
+      // zamčenou láhev nechá být, stejně jako zamčené jídlo
+      lahev: pijeTen(q, rano.den) && zaplat(zas, [['vodka', 1]])
+    });
+    q.mood = mood;
+    q.ver = ver;
     if (maRys(q, 'dlouhoprsty') && q.ver < 55 && R.ch(0.16)) {
       const L = zas.flat().filter(s => !s.jm && (it(s).cat === 'cennost' || it(s).val > 8));
       if (L.length) {
@@ -270,8 +323,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
   if (hlad) N.push((doma ? 'Chybí jídlo: ' : 'Parta nemá co jíst: ') + hlad + '×');
   // kdo má dost, odejde; zrádce přitom něco vezme
   const tady = bezTebe ? lidi : lidi.concat(S.parta),
-    /** Kdo je na cestě nebo ho drží pán, ten se doma sbalit nemůže. Línému se balit nechce, odejde jen po hladu. */
-    maDost = (q: Crew) => !q.vyp && (q.ver ?? 50) <= 4 && (q.mood <= -2.4 || (q.ver ?? 50) <= 0) && !(maRys(q, 'liny') && !hlad),
+    maDost = (q: Crew) => chceJit(q, q.ver ?? 50, q.mood, hlad > 0),
     zustal = new Set<Crew>();
   for (const q of tady) {
     const m = manzel(q);

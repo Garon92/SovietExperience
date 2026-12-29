@@ -561,7 +561,7 @@ export const OSOBY: Record<string, Osoba> = {
         ic: 'home',
         p: 80,
         m: 'talk',
-        t: '„A jde to?“ Pušku ti nechal opřenou o dveře.',
+        t: '„A jde to?“ Co mu vydali, nechal ležet u dveří.',
         loot: 'zbrane',
         n: 1,
         ne: '„Domů kam,“ řekl a neuhnul. Musel[|a] jsi ho odstrčit.',

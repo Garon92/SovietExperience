@@ -607,7 +607,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
       ptam = '';
       if (!domu(G as any, x)) return true;
       audio.sfx('door', { vol: 0.5 });
-      ui.toast(`${x.name} jde domů`, 'home');
+      ui.toast(x.vyp === 'cesta' ? `${x.name} místo uvolní a vystoupí ve svém městě` : `${x.name} jde domů`, 'home');
       zmena(false, false);
     } else if (q.vzit) {
       const x = S.cities[domov()]?.crew.find(p => p.id === q.vzit);

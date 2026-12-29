@@ -41,7 +41,8 @@ export function krasa(c: City): number {
       d = ULICE[k];
     if (d) b += DLAZBY.has(k) ? (q <= 24 ? d.b : 0) : q > 3 ? 0 : d.b / 2 ** (q - 1);
   }
-  return Math.floor(b);
+  // pětiny a čtvrtiny se sčítají v tom pořadí, v jakém věci stojí: haléř ze zaokrouhlení nesmí sebrat ani dát celý bod
+  return Math.floor(b + 1e-6);
 }
 /** Kolik krásy by přidal další takový kus. */
 export function pridaU(c: City, k: string): number {
@@ -87,6 +88,18 @@ export function vratZRuky(c: City) {
   if (q?.v && !c.ulice?.some(v => v[6] === q.v![6])) (c.ulice ||= []).push(q.v);
   if (q?.g && c.gone) delete c.gone[q.g];
 }
+/**
+ * Vybraná věc se rozebrala: kdo si ji ze stejného materiálu postaví znovu, ten na další úrodu čeká, kolik mu zbývalo.
+ * Vrátí krok zpět.
+ */
+export function pamatujVybrane(c: City, k: string, od?: number): () => void {
+  if (!ULICE[k] || !od || od <= S.t) return () => {};
+  const z: [string, number] = [k, od];
+  c.vybr = [...(c.vybr || []).filter(q => q[1] > S.t), z];
+  return () => void (c.vybr = c.vybr?.filter(q => q !== z));
+}
+/** Do kdy bude čekat na úrodu kus, který hráč postaví teď. */
+export const cekaNaUrodu = (c: City, k: string): number => Math.max(0, ...(c.vybr || []).filter(q => q[0] === k && q[1] > S.t).map(q => q[1]));
 /** Večer se ulice rozsvítí a ráno zhasne, lampa po lampě od domu dál. */
 let dalsiS = 0;
 export function svitUlice(G: G, dt: number) {
@@ -295,6 +308,14 @@ export function polozU(G: G, v: VRuceU, x: number, z: number, ry: number): boole
     delete c.vruceU;
     (c.ulice ||= []).push(q);
     if (v.vybrana) (c.venku ||= {})['u:' + q[6]] = v.vybrana;
+    const ceka = v.novy ? cekaNaUrodu(c, v.k) : 0;
+    if (ceka) {
+      (c.venku ||= {})['u:' + q[6]] = ceka;
+      c.vybr!.splice(
+        c.vybr!.findIndex(z => z[0] === v.k && z[1] === ceka),
+        1
+      );
+    }
     // na stejném místě mohla kdysi stát uklizená věc stejného druhu
     if (c.gone) delete c.gone[`v|${v.k}|${x.toFixed(1)}|${z.toFixed(1)}`];
     G.bezDvora(() => (p = vloz(c, E, q)));
@@ -332,6 +353,7 @@ export function rozeberU(G: G, v: VRuceU): [string, number][] {
   const L = zbudeU(v);
   if (v.odkud?.klic) (G.c.okoli ||= {})[v.odkud.klic] = 0;
   delete G.c.vruceU;
+  pamatujVybrane(G.c, v.k, v.id ? G.c.venku?.['u:' + v.id] : v.vybrana);
   if (v.id && G.c.venku) delete G.c.venku['u:' + v.id];
   for (const [i, n] of L) add(S.store, mk(i, n));
   return L;

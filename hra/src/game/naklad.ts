@@ -1,11 +1,13 @@
 // Náklad: odkud se dá do vlaku nebo auta nakládat, na jak dlouho mu stačí zásoby a co se doma vyloží jedním klikem.
-import { S, cityS, it, jeZam, mod, svoje, um, volne, type St } from '../core/state';
+import { S, cityS, has, it, jeZam, mod, radsiNe, svoje, um, volne, type St } from '../core/state';
 import { AUT } from '../data/auta';
-import { nejV } from '../data/vagony';
+import { nejV, VAG } from '../data/vagony';
+import { OPIJE, SYROVE } from '../data/items';
 import { odVlaku } from '../data/mista';
-import { spalNaKm } from './doprava';
+import { lahvi, POLEN, spalNaKm } from './doprava';
 import { kamy, nakladK, presunVec, skladMesta, type Auto, type Kam } from './obchod';
 import { maDomov } from './svet';
+import { HORI } from './stanice';
 
 /** Pod jakým jménem místa má vlak nebo auto svůj náklad: když je hráč uvnitř, je to jeho sklad. */
 export const nakK = (a: Auto): Kam => (S.vlak && a.nak === S.store ? 'sklad' : a.id);
@@ -19,13 +21,17 @@ export function vedleN(a: Auto): Kam[] {
 /** Sklad, do kterého se tu dá vyložit; prázdné = hráč tu nebydlí. */
 export const skladTu = (a: Auto): Kam | '' =>
   a.nak === S.store ? (skladMesta() ? 'mesto' : '') : maDomov(cityS()) && a.kde === S.city ? 'sklad' : '';
-/** Čím se topí nebo jezdí, i s tím, co palivo zastoupí. */
-const palivaV = (a: Auto): string[] => {
+/** Čím se topí nebo jezdí, i s tím, co palivo zastoupí: kolik kusů je jedna jednotka. Stejně to počítá plán cesty. */
+const palivaV = (a: Auto): [string, number][] => {
   const i = AUT[a.t].pali?.[0];
-  return i === 'uhli' ? ['uhli', 'drevo'] : i ? [i] : [];
+  if (!i) return [];
+  return [[i, 1], ...((i === 'uhli' ? [['drevo', POLEN]] : i === 'kanystr' && um('varPalenka') ? [['vodka', 5]] : []) as [string, number][])];
 };
+/** Dá se tohle vzít na cestu? Zamčené jídlo ne, ani když ho žerou psi. */
+const jdeVzit = (s: St) => !svoje(s) && !(it(s).food && jeZam(s));
+const kolik = (L: St[], i: string) => L.reduce((n, s) => n + (s.i === i && jdeVzit(s) ? s.n : 0), 0);
 /** Co je na cestu a doma se nevykládá: palivo do stroje, jídlo a co má hráč zamčené. */
-export const naCestuV = (a: Auto, s: St) => !!it(s).food || palivaV(a).includes(s.i) || jeZam(s) || svoje(s);
+export const naCestuV = (a: Auto, s: St) => !!it(s).food || palivaV(a).some(q => q[0] === s.i) || jeZam(s) || svoje(s);
 /** Vyloží do skladu všechno, nebo jen to, co není na cestu. Vrátí, kolik kusů. */
 export function vyloz(a: Auto, vse = false): number {
   const kam = skladTu(a);
@@ -48,18 +54,31 @@ export const NA_TRAT: [string, number][] = [
 /** Kolik porcí za den sní hráč s partou. */
 export const porciZaDen = (a?: Auto) =>
   (2 * (1 + S.parta.length) * (1 + mod('eat') / 100) * (um('varCesta') ? 0.5 : 1)) / (1 + nejV(a?.vag, 'syti') / 100);
+/** Dá se ve vlaku vařit? Chce to vagon s kamny a něco do nich. */
+export const variVlak = (a: Auto) => (a.vag || []).some(v => VAG[v]?.st?.kamna) && Object.keys(HORI).some(i => has(a.nak, i) > 0);
+/** Sní se tohle cestou samo? Ve vlaku nic syrového, když není čím zatopit: to by leželo v nákladu a lidé hladověli. */
+export const sniSe = (a: Auto, s: St) =>
+  !!it(s).food &&
+  !jeZam(s) &&
+  !radsiNe(s) &&
+  (AUT[a.t].kudy !== 'koleje' || (it(s).cat !== 'leky' && !OPIJE.has(s.i) && (!SYROVE.has(s.i) || variVlak(a))));
+/** Kolik kusů jídla veze vlak jen syrových: samo se nesní, uvařit nebo sníst ručně jde. */
+export const syroveV = (a: Auto) => a.nak.reduce((n, s) => n + (SYROVE.has(s.i) && !jeZam(s) && !sniSe(a, s) ? s.n : 0), 0);
 /** Na jak dlouho stačí, co vlak veze: palivo a trať v kilometrech, jídlo ve dnech. */
 export function vydrzi(a: Auto, z: Zasoba): number {
   if (z === 'pal') {
-    const p = AUT[a.t].pali;
-    if (!p) return Infinity;
-    const n = volne(a.nak, p[0]) + (p[0] === 'kanystr' ? a.nad || 0 : 0) + (p[0] === 'uhli' ? volne(a.nak, 'drevo') / 3 : 0);
+    const P = palivaV(a);
+    if (!P.length) return Infinity;
+    const n = P.reduce((x, [i, k]) => x + kolik(a.nak, i) / k, P[0][0] === 'kanystr' ? a.nad || 0 : 0);
     return n / Math.max(1e-6, spalNaKm(a));
   }
-  if (z === 'jidlo') return a.nak.reduce((n, s) => n + (it(s).food && !jeZam(s) ? s.n : 0), 0) / porciZaDen(a);
-  // kolejnice vydá za pět ocelí
-  return Math.min(...NA_TRAT.map(([i, n]) => (volne(a.nak, i) + (i === 'ocel' ? volne(a.nak, 'kolej') * 5 : 0)) / n)) * 100;
+  if (z === 'jidlo') return a.nak.reduce((n, s) => n + (sniSe(a, s) ? s.n : 0), 0) / porciZaDen(a);
+  return Math.min(...NA_TRAT.map(([i, n]) => naTrat(a, i) / n)) * 100;
 }
+/** Kolejnice vydá za tolik ocelí. */
+const KOLEJ = 5;
+/** Kolik toho na opravu trati ve vlaku je. */
+const naTrat = (a: Auto, i: string) => volne(a.nak, i) + (i === 'ocel' ? volne(a.nak, 'kolej') * KOLEJ : 0);
 /** Odkud se doplňuje: ze skladu a z ostatních vozidel. Do batohu se sahá, jen když nic jiného není. */
 const zdrojeD = (a: Auto): Kam[] => {
   const K = vedleN(a),
@@ -68,16 +87,33 @@ const zdrojeD = (a: Auto): Kam[] => {
 };
 /** Co se jedním doplněním přidá a kolik toho je mimo vlak po ruce. */
 export function davkaZ(a: Auto, z: Zasoba): [i: string, chce: number, je: number][] {
-  const mimo = (i: string) => zdrojeD(a).reduce((n, k) => n + volne(nakladK(k), i), 0);
+  const mimo = (i: string) => zdrojeD(a).reduce((n, k) => n + kolik(nakladK(k), i), 0);
   if (z === 'pal') {
-    const p = AUT[a.t].pali;
+    const [p, nahr] = palivaV(a);
     if (!p) return [];
-    const n = Math.max(1, Math.ceil(500 * spalNaKm(a)));
-    return [[p[0], n, mimo(p[0])]];
+    const n = Math.max(1, Math.ceil(500 * spalNaKm(a))),
+      je = mimo(p[0]),
+      jine = nahr ? mimo(nahr[0]) : 0;
+    // na co pravé palivo nestačí, to doplní, co ho zastoupí
+    return [
+      [p[0], n, je],
+      ...(je < n && jine ? [[nahr[0], nahr[0] === 'vodka' ? lahvi(n - je) : (n - je) * nahr[1], jine] as [string, number, number]] : [])
+    ];
   }
-  if (z === 'trat') return NA_TRAT.map(([i, n]) => [i, Math.ceil(n), mimo(i)]);
+  if (z === 'trat') {
+    // co už ve vlaku přebývá, to se znovu nenakládá: přidá se jen to, co na dalších sto kilometrů chybí
+    const cil = vydrzi(a, 'trat') + 100;
+    return NA_TRAT.flatMap(([i, n]): [string, number, number][] => {
+      const chce = Math.ceil((n * cil) / 100 - naTrat(a, i) - 1e-6);
+      if (chce <= 0) return [];
+      const kol = i === 'ocel' ? mimo('kolej') : 0,
+        dvou = Math.ceil(chce / KOLEJ),
+        zb = chce - Math.min(kol, dvou) * KOLEJ;
+      return [...(kol ? [['kolej', dvou, kol] as [string, number, number]] : []), ...(zb > 0 ? [[i, zb, mimo(i)] as [string, number, number]] : [])];
+    });
+  }
   const n = Math.ceil(3 * porciZaDen(a));
-  return [['', n, zdrojeD(a).reduce((q, k) => q + nakladK(k).reduce((x, s) => x + (it(s).food && !jeZam(s) ? s.n : 0), 0), 0)]];
+  return [['', n, zdrojeD(a).reduce((q, k) => q + nakladK(k).reduce((x, s) => x + (sniSe(a, s) ? s.n : 0), 0), 0)]];
 }
 /** Doplní do vlaku jednu dávku ze skladu a z ostatních míst. Vrátí, kolik kusů přibylo. */
 export function dopln(a: Auto, z: Zasoba): number {
@@ -89,7 +125,7 @@ export function dopln(a: Auto, z: Zasoba): number {
     for (const k of K) {
       // jídlo od nejlevnějšího, ať dobré věci zůstanou doma
       const L = nakladK(k)
-        .filter(s => (i ? s.i === i && !svoje(s) : !!it(s).food && !jeZam(s)))
+        .filter(s => (i ? s.i === i && jdeVzit(s) : sniSe(a, s)))
         .sort((x, y) => it(x).val - it(y).val);
       for (const s of L) if (zb > 0) zb -= presunVec(k, kam, s, zb);
     }

@@ -56,7 +56,8 @@ import { hotovyUsek } from './koleje';
 import { kmBetween } from '../map/worldmap';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
-import { povest } from './rezie';
+import { povest, sanceV } from './rezie';
+import { hod } from '../core/stesti';
 import { objev, zna } from './cestuj';
 import { audio } from '../audio/audio';
 import { maDomov, domov, trafVeCtvrti, skladDoma } from './svet';
@@ -618,7 +619,9 @@ export function reseni(p: ProbS) {
     // poradí ten, kdo to umí nejlíp; kdo leží, ten ne
     nej = S.parta.filter(q => zdravy(q)).reduce<[number, string]>((a, q) => ((q.dov?.[d] || 0) > a[0] ? [q.dov![d]!, q.name] : a), [S.dov[d], '']),
     um_ = nej[0],
-    sance = Math.round(clamp(62 + (um_ - D.tech[3]) * 2.4 + S.a.roz * 1.5, 12, 97));
+    zaklad = Math.round(clamp(62 + (um_ - D.tech[3]) * 2.4 + S.a.roz * 1.5, 12, 97)),
+    // stejná oprava, stejná šance: ať se k ní hráč dostane z okna, nebo přes toho, kdo volal
+    sance = sanceV({ cs: '', ic: '', p: zaklad, ok: { t: '' } }).p;
   return {
     sila: { cs: D.sila[0], foe: D.sila[1], n: Math.max(1, Math.round(D.sila[2] * (0.75 + p.k * 0.25))), ne: neni },
     obchod: {
@@ -636,7 +639,7 @@ export function reseni(p: ProbS) {
           ? `chybí ${Math.ceil(dal - S.rub)} ₽`
           : ''
     },
-    tech: { cs: D.tech[0], zbo: tz, dov: d, um: um_, kdo: nej[1], min: D.tech[3], sance, ne: neni || (mamNa(tz) ? '' : 'chybí materiál') }
+    tech: { cs: D.tech[0], zbo: tz, dov: d, um: um_, kdo: nej[1], min: D.tech[3], zaklad, sance, ne: neni || (mamNa(tz) ? '' : 'chybí materiál') }
   };
 }
 /** Povedlo se: číslo se zvedne, pověst taky a ve městě po tom něco zůstane. */
@@ -695,7 +698,7 @@ function propadl(p: ProbS): string {
 export function opravProblem(G: Hra, p: ProbS): boolean | null {
   const r = reseni(p).tech;
   if (r.ne) return null;
-  const ok = R.ch(r.sance / 100);
+  const { ok } = hod(r.sance, 'prihoda');
   vezmi(ok ? r.zbo : krat(r.zbo, 0.5));
   cvic(r.dov, ok ? 80 : 40, 'problem');
   // kdo začal včas, tomu půlnoc práci nevezme: o výsledku rozhodne až konec opravy
@@ -766,6 +769,7 @@ export function zadost(f: string): ZadF {
   if (z && z.do >= dayN()) {
     // rozdělaná ze starší verze: co už bylo postaveno, zůstane, dál se počítají stroje, které stojí
     if (z.s != null && z.sn == null && F.skutek[z.s][0] === 'strojeP') z.sn = S.stats.stroje || 0;
+    if (z.s != null && z.n) zapisZ(z, F.skutek[z.s][0]);
     return z;
   }
   const r = rng(hash([S.seed, 'zad', f, dayN()].join('/'))),
@@ -789,7 +793,7 @@ export function zadost(f: string): ZadF {
     sn: S.stats.stroje || 0,
     do: dayN() + 8,
     ...(p === 'okna' && { okna: 1 as const }),
-    ...(p === 'dary' && { kdo: [] })
+    ...(PO_JEDNOM.includes(p) && { kdo: [] })
   });
 }
 /** Čeho je na světě jen tolik a dost: když zbývá míň, než frakce chce, nemá smysl o to žádat. */
@@ -798,15 +802,23 @@ const KONECNE: Record<string, () => number> = {
   mist: () => CITIES.reduce((a, c) => (a > 20 ? a : a + okoli(c.id).filter(m => !zna(m.id)).length), 0)
 };
 const nejde = (co: string, chce: number) => chce > 0 && !!KONECNE[co] && KONECNE[co]() < chce;
-/** Dárek se počítá za člověka, ne za kus. */
-export function obdarovan(id: string) {
+/** Co se počítá po jednom: obdarovaný člověk, odemčený zámek, vyfocený dům. Podruhé totéž nic nepřidá. */
+const PO_JEDNOM = ['dary', 'dvere', 'fotky'];
+/** Co bylo hotové, než se to začalo počítat po jednom, platí. */
+const zapisZ = (z: ZadF, p: string) => PO_JEDNOM.includes(p) && (z.kdo ||= Array(Math.max(0, mer(p) - (z.od || 0))).fill(''));
+function jednou(p: string, id: string) {
   for (const [f, z] of Object.entries(mocS().zad)) {
-    if (z.s == null || !z.n || FR[f]?.skutek[z.s][0] !== 'dary') continue;
-    // co bylo darováno před tímhle zápisem, platí
-    z.kdo ||= Array(Math.max(0, mer('dary') - (z.od || 0))).fill('');
-    if (!z.kdo.includes(id)) z.kdo.push(id);
+    if (z.s == null || !z.n || FR[f]?.skutek[z.s][0] !== p) continue;
+    zapisZ(z, p);
+    if (!z.kdo!.includes(id)) z.kdo!.push(id);
   }
 }
+/** Dárek se počítá za člověka, ne za kus. */
+export const obdarovan = (id: string) => jednou('dary', id);
+/** Zámek, který hráč opravdu překonal. */
+export const odemceno = (id: string) => jednou('dvere', S.city + '/' + id);
+/** Dům nebo místo na fotce. */
+export const vyfoceno = (id: string) => jednou('fotky', id);
 /** Kolik strojů postavených po tom daném pořád stojí. Rozebraný ani vzatý zpátky se nepočítá; plot, zeď a sloup nejsou stroj. */
 const stojiOd = (n: number) =>
   Object.values(S.cities).reduce((a, c) => a + (c.yard?.m || []).filter(m => (m.nv || 0) > n && !['plot', 'sloup', 'zed'].includes(m.k)).length, 0);

@@ -1,6 +1,6 @@
 // Svatba na dvoře: soumrak, prostřený stůl, girlandy a harmonika. Kamera si obejde hosty a hra počká, až se dotančí.
 import type { Hra } from './base';
-import { S, cityS, hour, type Crew } from '../core/state';
+import { S, cityS, type Crew } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { audio } from '../audio/audio';
 import { SPD, Unit } from './units';
@@ -8,9 +8,7 @@ import { podobaParty, podobaVenku } from './podoba';
 import { objednany } from './people';
 import { naMisto } from './pult';
 import { zdravy } from './parta';
-import { jakSlavi, vsichni } from './vztahy';
-/** Kolik minut se tančí. */
-const TANCI = 210;
+import { TANCI, doSoumraku, dotanceno, jakSlavi, vsichni } from './vztahy';
 const jm = (q: Crew) => q.name.split(' ')[0];
 export function pripravSvatbu(G: Hra) {
   jakSlavi((a, b) => void slavnost(G, a, b));
@@ -19,9 +17,13 @@ export async function slavnost(G: Hra, a: Crew, b: Crew) {
   const c = cityS();
   if (G.lock || G.rd || !c.base) return;
   // čeká se do soumraku a pak se tančí. Ten čas uběhne celému domu i dvoru, ať se na obřad někdo dívá, nebo ne
-  const doTmy = hour() < 17.5 ? (17.5 - hour()) * 60 : 0,
-    cekani = () => doTmy > 0 && G.pass(doTmy);
-  if (SPD.sim) return (cekani(), void G.pass(TANCI));
+  const slavi = (S.slavi ||= { a: a.id, b: b.id, m: S.city, do: S.t + doSoumraku() + TANCI }),
+    // kdo hru zavřel uprostřed, tomu večer pokračuje tam, kde byl
+    doTmy = Math.min(doSoumraku(), slavi.do - S.t),
+    cekani = () => doTmy > 0 && S.slavi === slavi && G.pass(doTmy),
+    // čas se počítá jen té hře, která svatbu slaví
+    konec = () => S.slavi === slavi && dotanceno(G);
+  if (SPD.sim) return (cekani(), void konec());
   G.lock = true;
   await G.dim(1, 500);
   document.body.classList.add('scena');
@@ -133,7 +135,7 @@ export async function slavnost(G: Hra, a: Crew, b: Crew) {
     G.lock = false;
     document.body.classList.remove('scena');
     G.me.klidne();
-    G.pass(TANCI);
+    konec();
     void G.dim(0, 900);
     G.music();
     G.save();

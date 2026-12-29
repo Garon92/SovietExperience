@@ -197,23 +197,27 @@ const MERI: Record<keyof Dava, (v: string[]) => number> = {
   },
   parta: v => ((S.auta = [stroj('parni', v)] as any), mistVeVlaku()),
   ruce: v => D.chybiRuce('kolos', []) - D.chybiRuce('kolos', v),
-  odp: v => (uvnitr(v), (S.nrg = 20), P.palubaKus(G0, 60, false), S.nrg - 20),
+  odp: v => {
+    // stejná minuta ve vlaku s vozem a bez něj
+    const ub = (L: string[]) => (uvnitr(L), Game.prototype.tok.call(Object.assign(G0, { warmFlow: () => 0 }), {})[3]);
+    return Math.round((ub(['sluzba']) - ub(v)) * 60 * 100) / 100;
+  },
   koupel: v => (uvnitr(v), (S.nrg = 20), delete (S as any).den, P.koupel(G0), S.nrg - 20),
   syti: v => (uvnitr(v), Math.round((sytiV() - 1) * 100)),
   nalada: v => {
     const a = uvnitr(v);
     S.parta = [clovek('p', { mood: 0 })];
-    P.dnyVeVlaku(a, 1, bez);
+    P.dnyVeVlaku(a, 1440, bez);
     return Math.round(S.parta[0].mood * 100) / 100;
   },
   zel: v => {
     let k = 0;
-    P.dnyVeVlaku(uvnitr(v), 1, (_, m) => (k += m));
+    P.dnyVeVlaku(uvnitr(v), 1440, (_, m) => (k += m));
     return k;
   },
   oprava: v => {
     const a = uvnitr(v, 'parni', { st: 40 });
-    P.dnyVeVlaku(a, 1, bez);
+    P.dnyVeVlaku(a, 1440, bez);
     return Math.round((a.st - 40) * 100) / 100;
   },
   teplo: v => SV.teploV(stroj('parni', v)) - SV.teploV(stroj('parni')),
@@ -459,7 +463,7 @@ for (const [jak, inv, vlak, sni] of [
   if (jak === 'jen zamčené') S.zamky = ['tusonka'];
   S.food = 5;
   S.water = 5;
-  P.palubaKus(G, 30, false);
+  P.palubaKus(G, 30);
   over(S.water >= P.PIT, `${jak}: žízeň ${S.water}, i když je ve vlaku samovar`);
   over(sni ? S.food >= P.JIST : S.food === 5, `${jak}: sytost ${S.food}`);
   over(
@@ -478,12 +482,12 @@ for (const [jak, inv, vlak, sni] of [
   a.nak = S.store = [kusy('tusonka', 6)];
   S.food = 80;
   S.water = 90;
-  P.palubaKus(G, 30, false);
+  P.palubaKus(G, 30);
   over(has(a.nak, 'tusonka') === 6 && S.food === 80 && S.water === 90, 'najedený hráč jí dál');
   S.vlak = undefined;
   S.city = 'jakutsk';
   S.food = 5;
-  P.palubaKus(G, 30, false);
+  P.palubaKus(G, 30);
   over(S.food === 5, 'mimo vlak se jí samo');
 }
 {

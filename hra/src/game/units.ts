@@ -1,7 +1,7 @@
 // Jednotka = kdokoli, kdo stojí ve světě: hráč, nepřítel, člověk k řeči.
 import { makeActor, sedne, Actor, Look, Anim } from '../render/actors';
 import type { P2 } from '../world/level';
-import type { Mach, St, Crew } from '../core/state';
+import type { Clovek, Mach, St, Crew } from '../core/state';
 import type { Fx } from '../data/boj';
 import type { Foe } from '../data/rules';
 import type { Npc } from './people';
@@ -53,6 +53,7 @@ export class Unit {
   /** přibila ho kotva: neuteče */ prib = false;
   /** dluží hráči podle směnky; zaplatí, až prohraje */ dluh = 0;
   /** která směnka to je (`dluznik.klic`) */ smenka = '';
+  /** kdo to doopravdy je: člověk, se kterým hráč ještě před chvílí mluvil */ clo?: Clovek;
   /** domovní řád silného soupeře; zn = hráč ho už zná */ rad?: string;
   zn = false;
   /** co chystá na příští tah (hráč to vidí a může uhnout) */ plan?: { t: 'hod' | 'mir' | 'skok' | 'zare' | 'buseni'; x: number; z: number };

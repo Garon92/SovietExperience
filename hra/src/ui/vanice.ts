@@ -69,19 +69,19 @@ export function vanOkno(ui: Ui) {
         dni = (v.do - Math.max(S.t, v.od)) / 1440;
       e.innerHTML = `${obraz()}<div class="vnh"><h2>${zuri ? 'VELKÁ VÁNICE' : 'BLÍŽÍ SE VÁNICE'}</h2><span>${zuri ? 'potrvá ještě' : 'začne za'} <b>${doba(h)}</b></span></div>
 <div class="vnz">${R.map(q => {
-        const p = Math.min(1, q.ma / Math.max(1, q.treba)),
+        const p = q.treba ? Math.min(1, q.ma / q.treba) : 1,
           st = p >= 1 ? 'ok' : p > 0.6 ? 'st' : 'zl',
           cs = q.k === 'jidlo' ? 'Jídlo' : 'Topivo';
         return `<div class="${st}" ${T(
           cs,
           q.k === 'jidlo'
-            ? 'Kolik jídel je doma a kolik jich všichni snědí, než to přejde. Sousedé berou jen ze skladu a poslední porce nechají tobě.'
-            : 'Uhlí a dřevo přepočtené na uhlí. Ve vánici se topí víc. Sousedé berou jen ze skladu.',
+            ? 'Kolik jídel je doma a kolik jich všichni za vánici snědí. Lidé berou o půlnoci na celý den, jen ze skladu, a poslední porce nechají tobě.'
+            : 'Uhlí a dřevo přepočtené na uhlí. Ve vánici se topí víc. Lidé berou o půlnoci na celý den a jen ze skladu.',
           [
             ['vystačí', q.ma],
             ['na celou dobu', q.treba, p >= 1 ? 1 : -1]
           ] as any
-        )}>${ic(q.k === 'jidlo' ? 'food' : 'fire')}<div><b>${cs}</b><em>${q.dni > 30 ? 'dost' : 'na ' + V.dny(q.dni)}</em><u><i style="width:${(p * 100).toFixed(0)}%"></i></u><small>${p >= 1 ? 'Vystačí' : q.batoh ? 'Dej to z batohu do skladu' : `Chybí ${q.treba - q.ma}× ${q.k === 'jidlo' ? 'jídlo' : 'uhlí'}, na ${V.dny(dni)}`}</small></div></div>`;
+        )}>${ic(q.k === 'jidlo' ? 'food' : 'fire')}<div><b>${cs}</b><em>${q.dni > 30 ? 'dost' : q.dni < 0.25 ? 'došlo' : 'na ' + V.dny(q.dni)}</em><u><i style="width:${(p * 100).toFixed(0)}%"></i></u><small>${p >= 1 ? 'Vystačí' : q.batoh ? 'Dej to z batohu do skladu' : `Chybí ${q.treba - q.ma}× ${q.k === 'jidlo' ? 'jídlo' : 'uhlí'}${dni < 0.25 ? '' : ', na ' + V.dny(dni)}`}</small></div></div>`;
       }).join('')}</div>
 <div class="vnu">${(Object.keys(V.UKONY) as V.Ukon[])
         .map(k => {
@@ -121,7 +121,7 @@ export async function preckej(ui: Ui) {
   const G = ui.G as unknown as Hra;
   if (G.mode !== 'volno' || G.lock || !G.isHome() || !V.zuri()) return;
   const t0 = S.t,
-    p0 = V.priprava();
+    p0 = V.zasobyDomu();
   G.lock = true;
   audio.sfx('wind', { vol: 0.9 });
   await G.dim(1, 700);
@@ -129,9 +129,10 @@ export async function preckej(ui: Ui) {
   const proc = V.precka(G);
   G.save();
   await G.dim(0, 700);
-  const p1 = V.priprava(),
+  // zásoby se počítají, i když vánice mezitím přešla
+  const p1 = V.zasobyDomu(),
     d = (S.t - t0) / 60,
-    ub = p0.map((q, i) => [q.k, q.vse - (p1[i]?.vse ?? q.vse)] as const).filter(x => x[1] > 0);
+    ub = (['jidlo', 'teplo'] as const).map(k => [k, p0[k] - p1[k]] as const).filter(x => x[1] > 0);
   if (d > 0.2)
     ui.toast(
       `Uběhlo ${trva(Math.round(d * 2) / 2 || 0.5)}${ub.length ? ': −' + ub.map(([k, n]) => `${n} ${k === 'jidlo' ? 'jídlo' : 'uhlí'}`).join(', −') : ''}${proc ? '. ' + proc[0].toUpperCase() + proc.slice(1) : ''}`,

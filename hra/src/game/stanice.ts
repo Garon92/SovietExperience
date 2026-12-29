@@ -68,13 +68,14 @@ export function srovnejVybavu(c: City) {
     if (p) delete p.broken;
   }
 }
-/** Starší hry: stanice se odstěhovala a co měla v zásuvkách, zůstalo na patře viset bez ní. Vrátí, co se našlo. */
+/**
+ * Co leželo v zásuvkách, které už na patře nejsou: byt se při stěhování zařídil znovu, nebo se odvezla stanice.
+ * Jinak by to zůstalo ve hře, ale nedalo se k tomu dostat. Vrátí, co se našlo.
+ */
 export function bezZasuvek(c: City, patro: string, boxy: { id: string }[]): St[] {
   const o: St[] = [];
   for (const k of Object.keys(c.boxes)) {
     if (!k.startsWith(patro + ':') || !c.boxes[k].length || boxy.some(b => b.id === k)) continue;
-    const kind = /:([a-z_]+)\d/.exec(k)?.[1];
-    if (!STATIONS.some(s => s.prop === kind)) continue;
     o.push(...c.boxes[k]);
     delete c.boxes[k];
   }

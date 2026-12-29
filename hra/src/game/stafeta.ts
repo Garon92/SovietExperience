@@ -4,6 +4,7 @@ import { odVlaku } from '../data/mista';
 import { srovnejVyzkum } from './vyzkum';
 import { NOSI_PARTA } from './parta';
 import { odjelH, prijelH } from './hlasy';
+import { drziStranou } from './obchod';
 
 /**
  * Co je světa a zůstane (1), co patřilo jen té postavě (0). Je tu každý klíč uložené hry:
@@ -102,6 +103,7 @@ const SVET: Record<keyof Save, 0 | 1> = {
   pani: 1,
   vzt: 1,
   vztT: 1,
+  slavi: 1,
   vztB: 1,
   kout: 1,
   nabK: 1,
@@ -179,10 +181,9 @@ function domu(old: Save) {
   const C = old.cities;
   if (old.vlak) {
     // vlak zůstane stát, kde je; město pod ním si vezme svůj sklad zpátky
-    const m = odVlaku(old.city),
-      j = old.vlak.j;
-    // materiál na koleje, který ještě nebyl pod vlakem, zůstane v jeho nákladu
-    for (const o of j?.puv?.opr || j?.opr || []) for (const [i, n] of o.co) old.store.push(mk(i, n));
+    const m = odVlaku(old.city);
+    // palivo, které ještě neshořelo, a kolejnice, které nebyly pod vlakem, zůstanou v jeho nákladu
+    for (const [i, n] of drziStranou(old.vlak.j)) old.store.push(mk(i, n));
     delete C[old.city];
     delete old.vlak;
     old.city = C[m] ? m : C[old.dom!] ? old.dom! : Object.keys(C)[0];

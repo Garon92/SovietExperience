@@ -29,9 +29,11 @@ const vule = (c: Cidlo) => (c.k === 'z' ? Math.max(1, Math.round((c.n || 0) * 0.
 /** Obě hranice čidla: kde sepne a kde zase pustí. */
 export function meze(c: Cidlo): [number, number] {
   const n = c.n || 0,
-    pod = (c.o || -1) < 0;
+    pod = (c.o || -1) < 0,
+    // zásob ani kouře není míň než nic a akumulátor se nenabije nad sto: na hranici za krajem by čidlo čekalo navždy
+    kraj = (m: number) => (c.k === 't' ? m : Math.max(0, c.k === 'a' ? Math.min(100, m) : m));
   // druhá hranice platí, jen když dává smysl
-  return [n, c.m != null && (pod ? c.m > n : c.m < n) ? c.m : pod ? n + vule(c) : n - vule(c)];
+  return [n, kraj(c.m != null && (pod ? c.m > n : c.m < n) ? c.m : pod ? n + vule(c) : n - vule(c))];
 }
 /** Řekne čidlo ano? Pamatuje si, že už jednou řeklo, a pustí až na druhé hranici. */
 export function rekne(c: Cidlo, H: Hodnoty): boolean {

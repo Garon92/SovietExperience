@@ -6,7 +6,7 @@ import type { Unit } from './units';
 import { autaTu } from './obchod';
 import { uCekarny, zajizdi } from './nadrazi';
 import { otevriHlas } from './uhlasu';
-import { pohNaPlanu } from './pohlednice';
+import { kdeStat, pohNaPlanu, uPohledu } from './pohlednice';
 import { kolikJe, odlozeno } from './odlozene';
 import { jmenoDomu, jmenoPatra } from '../world/domy';
 import { naVlaku } from './souprava';
@@ -90,6 +90,16 @@ export function dojdi(G: Hra, id: string) {
   if (naVlaku()) return zVlakuPak(G, () => dojdi(G, id));
   const m = mista(G).find(x => x.id === id);
   if (!m) return;
+  // pohlednice se nefotí ze středu budovy, ale odkudkoliv, odkud to sedí
+  if (id.startsWith('poh')) {
+    const p = id.slice(3),
+      tady = () => {
+        const q = uPohledu(G);
+        return !!q?.tady && q.p.id === p;
+      },
+      hotovo = () => tady() && otevri(G, id);
+    return zvenku(G, () => (tady() ? hotovo() : G.act(kdeStat(G, p), false, hotovo, true)));
+  }
   zvenku(G, () =>
     G.act(
       [

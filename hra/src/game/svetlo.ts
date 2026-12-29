@@ -2,7 +2,7 @@
 import { panOSvetle } from './panrec';
 import { tma } from './nebe';
 import type { Hra } from './base';
-import { S, clamp, dayN, sviti as jeSvetlo } from '../core/state';
+import { S, clamp, dayN, sviti as jeSvetlo, vyjasni } from '../core/state';
 import { R, rng, hash } from '../core/rng';
 import { makeNpc } from './people';
 import { veta } from './lide';
@@ -175,7 +175,7 @@ export async function rozsvitScena(G: Hra): Promise<boolean> {
     S.water = Math.max(S.water, 78);
     S.warm = Math.max(S.warm, 82);
   }
-  S.jasno = S.t + 300;
+  vyjasni(300);
   const lide = dav(G, 7 + (MESTO[id]?.pop || 1));
   G.look2();
   G.moodNow(0.01);

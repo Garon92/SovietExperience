@@ -201,7 +201,7 @@ export const FRAKCE: Frakce[] = [
     ],
     skutek: [
       ['vyzkumu', 1, () => 'Dokonči výzkum'],
-      ['fotky', 2, n => `Vyfoť ${mn(n, 'dům', 'domy', 'domů')}`],
+      ['fotky', 2, n => `Vyfoť ${mn(n, 'místo', 'různá místa', 'různých míst')}`],
       ['mist', 2, n => `Objev ${mn(n, 'malé místo', 'malá místa', 'malých míst')}`]
     ]
   },

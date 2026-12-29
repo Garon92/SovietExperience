@@ -1,10 +1,11 @@
 // Koleje: síť úseků, co stojí oprava a kdo s ní pomůže, osobní vlaky po hotové trati a kde který vlak právě je.
 // Opravený úsek zůstane opravený navždy: nikdo na něm nepřepadá, vlaky po něm jezdí samy a sveze se po něm i hráč.
-import { volniTu } from './parta';
-import { S, dayN, stat, volne, it, cityS, prizen, um, clamp, spend, St } from '../core/state';
+import { volniTu, zdravy } from './parta';
+import { S, dayN, stat, volne, it, cityS, prizen, um, clamp, spend, svoje, horsi, St } from '../core/state';
+import { ITEMS } from '../data/items';
 import { mn } from '../core/rod';
 import { hash } from '../core/rng';
-import { misto, kMestu } from '../data/mista';
+import { misto, kMestu, odVlaku } from '../data/mista';
 import { CITIES, MESTO } from '../data/cities';
 import { KRAJ } from '../data/kraje';
 import { AUT } from '../data/auta';
@@ -171,8 +172,9 @@ export interface Pomoc {
 /** Kdo na úseku přiloží ruku k dílu. */
 export function pomocnici(a: string, b: string): Pomoc[] {
   const L: Pomoc[] = [],
-    p = S.parta.length;
-  if (p) L.push({ ic: 'people', cs: mn(p, 'parťák', 'parťáci', 'parťáků'), t: 'Parta, která jede s tebou.', mat: 0, lidi: p });
+    // kdo sotva stojí, ten s kolejnicí nehne
+    p = S.parta.filter(zdravy).length;
+  if (p) L.push({ ic: 'people', cs: mn(p, 'parťák', 'parťáci', 'parťáků'), t: 'Kdo z party je na nohou.', mat: 0, lidi: p });
   for (const m of [a, b])
     if (S.svit?.[m]) L.push({ ic: 'bulb', cs: misto(m)!.cs, t: 'Město svítí. Lidé přijdou sami a pražce přinesou.', mat: 0.2, lidi: 3 });
   if (prizen('odbory') >= 1) L.push({ ic: 'odbory', cs: 'Odbory', t: 'Pošlou četu i materiál.', mat: 0.33, lidi: 2 });
@@ -213,9 +215,23 @@ export const mistaM = (): [Kam, St[]][] => {
     : [['sklad', S.store], ['batoh', S.inv], ...autaTu().map(a => [a.id, a.nak] as [Kam, St[]])]; // prettier-ignore
 };
 export const zKterych = (): St[][] => mistaM().map(q => q[1]);
+/** Která výbava padne na práci: nejhorší kusy ze všeho po ruce, ať leží kdekoliv. */
+export const kteraVystroj = (i: string, n: number): [Kam, St[], St][] =>
+  mistaM()
+    .flatMap(([k, l]) => l.filter(s => s.i === i && !svoje(s)).map(s => [k, l, s] as [Kam, St[], St]))
+    .sort((a, b) => horsi(a[2], b[2]))
+    .slice(0, n);
 /** Odkud se těch `n` kusů opravdu vezme: místo a kolik z něj. */
 export function odkud(i: string, n: number): [Kam, number][] {
   const o: [Kam, number][] = [];
+  if (ITEMS[i]?.slot) {
+    for (const [k] of kteraVystroj(i, n)) {
+      const q = o.find(x => x[0] === k);
+      if (q) q[1]++;
+      else o.push([k, 1]);
+    }
+    return o;
+  }
   for (const [k, l] of mistaM()) {
     const m = Math.min(n, volne(l, i));
     if (m > 0) (o.push([k, m]), (n -= m));
@@ -224,6 +240,8 @@ export function odkud(i: string, n: number): [Kam, number][] {
 }
 /** Z ruky do ruky, ve stejném pořadí. */
 export function zMist(i: string, n: number) {
+  // výbava není zboží na kila: vybírá se kus po kuse ze všech míst najednou
+  if (ITEMS[i]?.slot) return void spend(zKterych(), i, n);
   for (const l of zKterych()) {
     if (n <= 0) return;
     const m = Math.min(n, volne(l, i));
@@ -233,35 +251,43 @@ export function zMist(i: string, n: number) {
     }
   }
 }
-/** Zaplatí materiál na úsek. Nejdřív kolejnice, zbytek ocelí. */
-export const zaplatUsek = (a: string, b: string) => zaplatUseky([[a, b]]);
-/** Zaplatí víc úseků najednou: co z kolejnice zbude na jednom, to se položí na dalším. Stojí to přesně tolik, kolik říká plán. */
-export function zaplatUseky(U: [string, string][]) {
+/** Rozpisy víc úseků sečtené do jednoho. */
+export function sectiRozpis(R: [string, number][][]): [string, number][] {
   const co = new Map<string, number>();
-  for (const [a, b] of U) for (const [i, n] of cenaUseku(a, b).co) co.set(i, (co.get(i) || 0) + n);
-  zaplatRozpis([...co]);
+  for (const r of R) for (const [i, n] of r) co.set(i, (co.get(i) || 0) + n);
+  return [...co];
 }
+/** Zaplatí víc úseků najednou: co z kolejnice zbude na jednom, to se položí na dalším. Stojí to přesně tolik, kolik říká plán. Vrátí, co se vzalo. */
+export const zaplatUseky = (U: [string, string][]) => zaplatRozpis(sectiRozpis(U.map(([a, b]) => cenaUseku(a, b).co)));
 /** Kolejnice, které rozpis chce samy za sebe, už nenahradí ocel. */
-const kolejiNaOcel = (co: [string, number][]) => Math.max(0, poRuce('kolej') - (co.find(q => q[0] === 'kolej')?.[1] || 0));
+const kolejiNaOcel = (co: [string, number][], ma = poRuce) => Math.max(0, ma('kolej') - (co.find(q => q[0] === 'kolej')?.[1] || 0));
 /** Rozpis stavby u trati: věc, kolik jí chce a kolik jí na to je po ruce. */
 export const rozpis = (co: [string, number][]): [string, number, number][] =>
   co.map(([i, n]) => [i, n, poRuce(i) + (i === 'ocel' ? kolejiNaOcel(co) * 5 : 0)]);
-/** Vezme materiál podle rozpisu: ocel napřed kolejnicemi, které zbývají, pak kusy. */
-export function zaplatRozpis(co: [string, number][]) {
+/** Čím se rozpis zaplatí, když je po ruce `ma`: ocel napřed kolejnicemi, které zbývají, pak kusy. */
+export function cimZaplatit(co: [string, number][], ma: (i: string) => number): [string, number][] {
+  const o: [string, number][] = [];
   for (const [i, n] of co) {
     let zb = n;
     if (i === 'ocel') {
-      const vol = kolejiNaOcel(co),
-        k = Math.min(vol, Math.floor(zb / 5));
-      zMist('kolej', k);
+      const vol = kolejiNaOcel(co, ma);
+      let k = Math.min(vol, Math.floor(zb / 5));
       zb -= k * 5;
-      if (zb > poRuce('ocel') && vol > k) {
-        zMist('kolej', 1);
-        zb = Math.max(0, zb - 5);
+      if (zb > ma('ocel') && vol > k) {
+        k++;
+        zb = 0;
       }
+      if (k) o.push(['kolej', k]);
     }
-    zMist(i, zb);
+    if (zb) o.push([i, zb]);
   }
+  return sectiRozpis([o]);
+}
+/** Vezme materiál podle rozpisu. Vrátí, čím se doopravdy platilo. */
+export function zaplatRozpis(co: [string, number][]): [string, number][] {
+  const L = cimZaplatit(co, poRuce);
+  for (const [i, n] of L) zMist(i, n);
+  return L;
 }
 /** Který materiál na úsek chybí; prázdné = je všechno. */
 export const chybiNa = (a: string, b: string): [string, number][] =>
@@ -281,21 +307,14 @@ export function nejdeCeta(a: string, b: string): string {
 }
 /** Kolik dní zbývá četě na úseku: hotovo je vždycky o půlnoci. */
 export const cetaZa = (p: { do: number }) => Math.max(0, p.do - 1 - S.t / 1440);
-/** Kolik lidí jde na trať poslat z místa, kde hráč stojí: parta, lidé doma nebo ze svítícího města na konci úseku. */
-export const cetaLidi = (a: string, b: string) => volniTu(cityS()) + pomocnici(a, b).reduce((q, p) => q + p.lidi, 0);
+/** Kolik lidí jde na trať poslat z místa, kde hráč stojí: parta, lidé doma nebo ze svítícího města na konci úseku. Kdo sedí ve vlaku, tomu lidi z města pod ním nezmizí. */
+export const cetaLidi = (a: string, b: string) =>
+  (S.vlak?.j ? 0 : volniTu(S.cities[odVlaku(S.city)] || cityS())) + pomocnici(a, b).reduce((q, p) => q + p.lidi, 0);
 /** Na úseku už dělá četa: materiál má zaplacený, podruhé ho nikdo dávat nebude. */
 export const naPraci = (a: string, b: string) => (S.prace || []).find(p => p.typ === 'trat' && p.k === klic(a, b));
 /** Pošle na úsek četu. Jde to jen tam, kde je koho poslat; jinak si ho hráč spraví cestou. */
 export function opravUsek(a: string, b: string): string {
-  const k = klic(a, b);
-  const ne = nejdeCeta(a, b);
-  if (ne) return ne;
-  const c = cenaUseku(a, b);
-  plat(mzda(a, b));
-  zaplatUsek(a, b);
-  (S.prace ||= []).push({ typ: 'trat', k, do: dayN() + c.dni, od: dayN() });
-  cvic('mec', 60, 'trat');
-  return 'ok';
+  return nejdeCeta(a, b) || opravUseky([[a, b]]);
 }
 /** Kudy se odsud dá po trati: z každé strany celá linka až k nejbližší výhybce nebo na konec kolejí. */
 export function smery(m: string): string[][] {
@@ -364,14 +383,17 @@ function naKolikUseku(U: [string, string][]): number {
   }
   return 0;
 }
-/** Pošle čety na víc úseků najednou. Vrátí 'ok', nebo proč to nejde. */
+/** Pošle čety na víc úseků najednou. Vrátí 'ok', nebo proč to nejde: buď vyrazí všechny za cenu z karty, nebo se nestane nic. */
 export function opravUseky(U: [string, string][]): string {
+  U = U.filter(([a, b], i) => !opraveno(a, b) && !naPraci(a, b) && U.findIndex(q => klic(...q) === klic(a, b)) === i);
   if (!U.length) return 'Už jezdí';
   if (naKolikUseku(U) < U.length) return U.map(u => nejdeCeta(...u)).find(Boolean) || 'Na všechny úseky to nestačí';
-  for (const [a, b] of U) {
-    const r = opravUsek(a, b);
-    if (r !== 'ok') return r;
-  }
+  const { mzda: m, co } = cenaVice(U),
+    P = U.map(([a, b]) => ({ typ: 'trat' as const, k: klic(a, b), do: dayN() + cenaUseku(a, b).dni, od: dayN() }));
+  if (!plat(m)) return 'Nemáš na mzdu';
+  zaplatRozpis(co);
+  (S.prace ||= []).push(...P);
+  for (const _ of U) cvic('mec', 60, 'trat');
   return 'ok';
 }
 /** Úsek je hotový, jednou provždy. Vrátí zprávu. */
@@ -399,7 +421,8 @@ function jednou(t: string, kraj: string, f: (k: string) => string | undefined): 
 function depoZ(kraj: string): string | undefined {
   const z = KRAJ[kraj]?.start,
     L = CITIES.filter(c => c.kraj === kraj && naTrati(c.id) && c.id !== z)
-      .map(c => [c.id, z ? (poKolejich(z, c.id, false, 1)?.km ?? 1e5) : 0] as const)
+      // zátaras ani závěj depo nepřestěhuje: měří se trať, ne to, co na ní zrovna leží
+      .map(c => [c.id, z ? (poKolejich(z, c.id, false, 1, true)?.km ?? 1e5) : 0] as const)
       .sort((a, b) => a[1] - b[1] || IX[a[0]] - IX[b[0]]);
   return L.length ? L[hash('depo' + S.seed + kraj) % Math.min(3, L.length)][0] : undefined;
 }

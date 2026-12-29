@@ -87,6 +87,12 @@ interface Krok {
   /** co se má uklidit znovu, když se jde zase vpřed */ z: number[];
   /** v jakém stavu stroje byly: kde stál, který to je a co na něm zůstane */ st: [number, number, string, Partial<Mach>][];
   /** stroje, které se jen otočily: kde stojí, který to je a kam mířil */ ot: [number, number, string, number][];
+  /** stroje, které dostaly na místě stupeň nebo přestavbu: kde stojí, který to je a co měl předtím */ uv: [
+    number,
+    number,
+    string,
+    Pick<Mach, 'lv' | 'pr'>
+  ][];
 }
 /** Co ke stroji patří, ale do šablony ne: porucha, kdy se spraví, dnešní start rampy, náboj akumulátoru, hnojivo, rozdělaný kus navíc a mazlíček. */
 const stavS = (m: Mach): Partial<Mach> => ({
@@ -100,7 +106,7 @@ const stavS = (m: Mach): Partial<Mach> => ({
   vb: m.vb,
   vbp: m.vbp && { ...m.vbp }
 });
-const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b: [], t: [] }, u: [], z: [], st: [], ot: [] });
+const novyKrok = (): Krok => ({ c: new Set(), s: { cs: '', w: 0, d: 0, m: [], b: [], t: [] }, u: [], z: [], st: [], ot: [], uv: [] });
 /** Co z věci na dvoře zbude, když se uklidí. Co patří na stavbu domu, to se nerozebírá. */
 const uklidit = (p: { k: string; sta?: boolean; ul?: any }) => (p.sta ? undefined : zbudeP(p));
 const minuty = (m: number) => (m < 60 ? m + ' min' : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
@@ -379,7 +385,7 @@ export class Stavby {
   private konecKroku() {
     const q = this.krok;
     this.krok = null;
-    if (!q || (!q.c.size && !q.u.length && !q.ot.length)) return;
+    if (!q || (!q.c.size && !q.u.length && !q.ot.length && !q.uv.length)) return;
     this.zpetL.push(q);
     if (this.zpetL.length > 60) this.zpetL.shift();
     this.vpredL = [];
@@ -390,6 +396,13 @@ export class Stavby {
     this.zacniKrok();
     f();
     this.konecKroku();
+  }
+  /** Vylepší stroj na místě. Krok zpět mu pak sundá jen to, co dostal, a stroj přitom jede dál. */
+  naMiste(m: Mach, f: () => boolean) {
+    this.jakoKrok(() => {
+      const byl = { lv: m.lv, pr: m.pr && { ...m.pr } };
+      if (f()) this.krok?.uv.push([m.x, m.z, m.k, byl]);
+    });
   }
   private vrat(q: Krok): Krok {
     const G = this.G,
@@ -444,6 +457,14 @@ export class Stavby {
         byl = m?.r;
       if (m?.k === k && this.naSmer(m, r)) o.ot.push([x, z, k, byl!]);
     }
+    for (const [x, z, k, v] of q.uv) {
+      const m = Y.mach(x, z);
+      if (m?.k !== k) continue;
+      const byl = { lv: m.lv, pr: m.pr && { ...m.pr } };
+      if (tov.naStav(G, m, v)) o.uv.push([x, z, k, byl]);
+      else this.ui.toast(m.hp > 0 ? 'Na všechno není materiál' : 'Napřed je potřeba ho opravit', 'x', -1);
+    }
+    if (q.uv.length) Y.index();
     G.solids();
     G.save();
     this.draw();

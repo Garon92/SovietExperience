@@ -31,6 +31,7 @@ export interface St {
   /** kraj, jehož střihem je lepší kus ušitý: podle něj vypadá */ kr?: string;
   /** co je v ešusu, nahrávka na kazetě… */ u?: string[];
   /** zamčená: neprodat, nerozebrat, nezahodit */ zam?: 1;
+  /** výbava vyrobená jiným než základním postupem: podle něj z ní i něco zbude */ rc?: string;
 }
 /** Podoba: z těchhle voleb skládačka obličejů vyrobí fotku do pasu. */
 export interface Tvar {
@@ -136,7 +137,8 @@ export interface Crew {
   kraj?: string;
   fr?: string;
   vek?: number;
-  /** pryč na výpravě, id výpravy */ vyp?: string;
+  /** není po ruce: id výpravy, 'pan' = drží ho pán kraje, 'cesta' = veze se s hráčem, 'trasa' = řídí vůz */ vyp?: string;
+  /** recept, který uměl, už řekl */ rec?: 1;
   zaj?: 1;
   /** na která místa už od hráče dostal výbavu */ obl?: string[];
   /** co se s ním dneska dělo: [den, kolikrát co] */ dnes?: [number, Record<string, number>];
@@ -290,6 +292,10 @@ export interface City {
   /** na co při tom něco čekalo a ve skladu to nebylo: jakmile to přibude, přeměří se */ tokC?: string[];
   /** průměr za celý den, když se přes den střídá, co jede */ tokD?: Record<string, number>;
   /** kolik dávek za minutu která hala stihne, a jestli zrovna má z čeho; v `tok` už jsou započítané */ tokH?: Record<string, [number, 0 | 1]>;
+  /** z čeho ve strojích dvůr žije, a nikdo to nedoplňuje: 'stroj:věc' → kolik za minutu ubude; '' = dojíždí poslední várka */ tokR?: Record<
+    string,
+    number
+  >;
   /** kousky, které na dálku ještě nedaly celou věc: počkají na příště */ zlom?: Record<string, number>;
   /** převzaté vchody, kde ještě hráč neřekl, co tam bude platit: klíč a co u toho kdo řekl */ prav?: [string, string][];
   /** čísla města 0 až 100 */ cis?: Record<Cislo, number>;
@@ -298,6 +304,7 @@ export interface City {
   /** kolik lidí tu dostalo teplý kabát */ kab?: number;
   /** účet v místě, kde neplatí peníze */ ucet?: number;
   /** do kdy je věc na ulici vybraná: klicVenku() → čas */ venku?: Record<string, number>;
+  /** vybrané věci, které hráč rozebral: druh a do kdy by se na nich nic neurodilo */ vybr?: [string, number][];
   /** do kdy je tu hráč hostem, kterého nikdo nenapadne */ host?: number;
   /** u města na hráče ještě někdo čeká; čím přijel, prázdné = pěšky */ uv?: string;
   /** nabídka zakázek a den, kdy vznikla */ zak?: any[];
@@ -652,6 +659,7 @@ export interface HlasyS {
   mosS?: string;
   /** co se stalo doma, zatímco byl hráč u hlasu; řekne se to v příštím městě */ vzk?: string[];
   /** darované sáně už stojí, kde mají: starší hra se srovnává jen jednou */ sane?: 1;
+  /** závody, o kterých hráč ví: kdy tam soupeř dorazí. Platí, i když volání mezitím utichlo */ zav?: Record<string, number>;
 }
 /** Tma, která si bere zpátky: co zhaslo, komu to hrozí a kde hráč světlo podržel. */
 export interface TmaS {
@@ -836,6 +844,8 @@ export interface Save {
   /** kdo je z domova na výpravě a kdy se vrátí */ vypravy?: import('../game/vyprava').Vyprava[];
   /** kdo s kým z party a z domova vychází (game/vztahy.ts); klíč jsou dvě id s čárou */ vzt?: Record<string, import('../game/vztahy').Vztah>;
   /** kdy se mezi nimi smí zase něco stát */ vztT?: number;
+  /** svatba, která se právě slaví: kdo, kde a do kdy se tančí. Kdo hru zavřel uprostřed, tomu zbytek večera uběhne po načtení */
+  slavi?: { a: string; b: string; m: string; do: number };
   /** která chvíle mezi lidmi byla naposledy kdy */ vztB?: Record<string, number>;
   /** vlastní krám (game/kram.ts) */ kram?: import('../game/kram').Kram;
   /** opravené úseky kolejí a rozdělané práce v kraji */ trate?: string[];
@@ -982,17 +992,20 @@ export interface JizdaV {
   t1: number;
   km: number;
   /** města, kolem kterých jede */ pres: string[];
-  /** co se cestou stane: podíl cesty a druh */ ud: [number, string][];
+  /** průběh: po kolika minutách je vlak na kterém podílu kilometrů */ prub?: [number, number][];
+  /** co se cestou stane: podíl času jízdy a druh */ ud: [number, string][];
   /** cestující: kolik jich je a kolik v cíli zaplatí */ cest?: [number, number];
-  /** kolik paliva cesta spálila: [čím, kolik] */ pal?: [string, number];
+  /** kolik paliva cesta spálí: [čím, kolik] */ pal?: [string, number];
+  /** z čeho se palivo při odjezdu vzalo, i náhražky, a co v nádrži bylo předtím a potom */ vz?: { co: [string, number][]; nad: [number, number] };
+  /** čím se zaplatily koleje spravované cestou, a kolik volné oceli po tom ve vlaku zbylo */ mat?: { co: [string, number][]; ocel: number };
   /** kilometry a opotřebení se připíšou až v cíli, podle toho, kam vlak opravdu dojel */ vc?: 1;
   /** kolik kilometrů k témuž cíli ujel před zastávkou */ uz?: number;
-  /** úseky, které se cestou spravují: co je na ně naložené a kolik minut zaberou. Hotové jsou, až vlak dojede */ opr?: {
+  /** úseky, které se cestou spravují: co stojí a kolik minut zaberou. Hotové jsou, až vlak dojede */ opr?: {
     k: string;
     co: [string, number][];
     min: number;
   }[];
-  /** původní cesta, když hráč nechal zastavit u zastávky */ puv?: Omit<JizdaV, 'puv' | 'od' | 't0'> & {
+  /** původní cesta, když hráč nechal zastavit u zastávky */ puv?: Omit<JizdaV, 'puv' | 'od'> & {
     /** podíl cesty, na kterém ta zastávka leží */ kz?: number;
   };
 }
@@ -1408,6 +1421,10 @@ export function mk(i: string, n = 1, luck = 0, minQ = 0, f = 1): St {
 }
 /** Uvařené jídlo je jedno a totéž, i když vyšlo jednou řidší a jednou hustší. */
 export const coJeTo = (s: St) => (s.i === 'esus' ? s.u?.[0] || '' : String(s.u || ''));
+/** Po čem bývá zle: sníst se to dá schválně, ale nikdo to nevezme sám od sebe a do zásob se to nepočítá. */
+export const radsiNe = (s: St) => s.i === 'esus' && coJeTo(s) === 'brecka';
+/** Co má v každém kusu něco jiného: ešus jídlo, kazeta nahrávku. Na pás to nepatří, tam by zbyl jen druh a počet. */
+export const JEN_RUKOU = new Set(['esus', 'kazeta']);
 export const same = (a: St, b: St) => a.i === b.i && !ITEMS[a.i].slot && !ITEMS[b.i].slot && !a.jm && !b.jm && coJeTo(a) === coJeTo(b);
 /** Přidá věc a vrátí kus, který v seznamu opravdu leží: u výbavy je to právě ten přidaný. */
 export const add = (L: St[], s: St): St => {
@@ -1438,11 +1455,17 @@ export const svoje = (s: St) => !!s.jm || !!s.up?.length || !!s.mt?.length || (!
 export const volne = (L: St[], i: string) => L.reduce((a, s) => a + (s.i === i && !svoje(s) ? s.n : 0), 0);
 const vzacna = (s: St) => !!s.jm && !ITEMS[s.i].slot && ITEMS[s.i].cat !== 'nastroj';
 export const has = (L: St[], i: string) => L.reduce((a, s) => a + (s.i === i && !vzacna(s) ? s.n : 0), 0);
+/** Který kus výbavy oželet dřív: horší, obnošenější a ze stejných ten prázdný. */
+export const horsi = (a: St, b: St) => (a.q || 0) - (b.q || 0) || (b.o || 0) - (a.o || 0) || (a.z || 0) - (b.z || 0);
 export const spend = (Ls: St[][], i: string, n: number) => {
   if (ITEMS[i]?.slot) {
-    // z výbavy padne ten nejhorší kus, ať leží kdekoliv
+    // z výbavy padne ten nejhorší kus, ať leží kdekoliv, a co v něm bylo nabito, zůstane ležet na jeho místě
     const K = Ls.flatMap(L => L.filter(s => s.i === i && !svoje(s)).map(s => [L, s] as const));
-    for (const [L, s] of K.sort((a, b) => (a[1].q || 0) - (b[1].q || 0) || (b[1].o || 0) - (a[1].o || 0)).slice(0, n)) if (take(L, s)) n--;
+    for (const [L, s] of K.sort((a, b) => horsi(a[1], b[1])).slice(0, n))
+      if (take(L, s)) {
+        n--;
+        if (s.z! > 0 && ITEMS[i].ammo) add(L, { i: ITEMS[i].ammo!, n: s.z! });
+      }
     return n <= 0;
   }
   for (const L of Ls)
@@ -1458,7 +1481,8 @@ export const spend = (Ls: St[][], i: string, n: number) => {
 export const vyndej = (L: St[], i: string, n: number): St[] => {
   const K = L.filter(s => s.i === i && !svoje(s)),
     o: St[] = [];
-  if (ITEMS[i]?.slot) K.sort((a, b) => (a.q || 0) - (b.q || 0) || (b.o || 0) - (a.o || 0));
+  if (ITEMS[i]?.slot) K.sort(horsi);
+  else if (i === 'esus') K.sort((a, b) => +radsiNe(a) - +radsiNe(b));
   for (const s of K) {
     if (n <= 0) break;
     const x = take(L, s, Math.min(n, s.n));
@@ -1512,6 +1536,7 @@ export const stejnyKus = (a: St, b: St) =>
       JSON.stringify(a.dil || 0) === JSON.stringify(b.dil || 0) &&
       // díly z jiného materiálu vyměnil hráč v dílně: taková zbraň je jen jedna
       String(a.mt || '') === String(b.mt || '') &&
+      a.rc === b.rc &&
       String(a.m || '') === String(b.m || '')));
 // ——— zámek a „nosit u sebe“ ———
 /** Výbava a pojmenované věci se zamykají po kusech, ostatní po druzích. */
@@ -1865,14 +1890,19 @@ export const prehrati = (uvnitr = false) => {
       v += (sl === 'nohy' && !S.boots ? 0 : (it(s).heat || 0) * 0.6) - (it(s).chlad || 0) * 1.2;
   return clamp(v * (uvnitr ? 0.3 : 1), 0, 14);
 };
+/** Kolik tepla za minutu přibude nebo ubude tam, kde je `room` stupňů. Komu mráz skoro nic nedělá, ten se ohřívá. */
+export function tokTepla(room: number, pytel = false, uOhne = false): number {
+  const zima = maJm('srdceledu') ? 0 : clamp(16 - room, 0, 60) * mrazV() * (pytel ? 0.25 : 1);
+  return clamp((mod('heat') - zima) * 0.011 + (zima < 2 ? 0.5 : 0), -0.34, uOhne ? 1.6 : 0.6);
+}
+/** Vyjasní se aspoň na tolik minut. Co mělo trvat déle, to se nezkrátí. */
+export const vyjasni = (min: number) => void (S.jasno = Math.max(S.jasno || 0, S.t + min));
 /** Kolik minut vydrží hráč venku, než mu něco dojde. */
 export const lasts = (/** o kolik stupňů je mu líp, než ukazuje teploměr */ lip = 0, /** kolikrát větší žízeň */ zizen = 1): [number, string] => {
-  const T = temp() + lip,
-    df = mod('heat') - (maJm('srdceledu') ? 0 : clamp(16 - T, 0, 60) * mrazV()),
-    w = df * 0.011,
+  const w = tokTepla(temp() + lip),
     eat = 1 + mod('eat') / 100,
     L: [number, string][] = [
-      [w < 0 ? S.warm / Math.min(0.34, -w) : 1e9, 'zima'],
+      [w < 0 ? S.warm / -w : 1e9, 'zima'],
       [S.food / (0.047 * eat * hladV()), 'hlad'],
       [S.water / (0.066 * eat * zizen * zizenV() * (1 + prehrati() * 0.06)), 'žízeň'],
       [S.nrg / (0.055 * (1 + prehrati() * 0.05)), 'únava']

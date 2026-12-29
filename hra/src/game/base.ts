@@ -1,7 +1,7 @@
 // Základna, dny, ovládnutí domů, cesta do jiného města. Rozšiřuje jádro hry.
 import { denVztahu, sparuj } from './vztahy';
 import { darPodz } from './podzemi';
-import { dejUc } from './ucinky';
+import { dejUc, prosle } from './ucinky';
 import { dorovnejPalandy, zUtulna } from './zarid';
 import { sedne } from '../render/actors';
 import { dalsiPlan, jmenoPlanu } from './dilna';
@@ -99,6 +99,7 @@ import { korist } from './combat';
 import { vyfot } from '../render/portret/foto';
 import { stranka, cesta } from '../core/state';
 import { zapis } from './denik';
+import { volnoU, zapis as odlozil } from './odlozene';
 import { pockej } from './pockej';
 import { denTvare, podoba } from './tvar';
 import { rano, zrada, msta } from './pravidla';
@@ -125,7 +126,7 @@ import { denVanice, krokVanice } from './vanice';
 import { jedeVlak, maVagon, naVlaku, vlakJa } from './souprava';
 import { stupen } from '../data/tuning';
 import { oslni, vcas, zivotV } from './sila-vlaku';
-import { ranoVeVlaku } from './paluba';
+import { ranoVeVlaku, sklizenVeVlaku } from './paluba';
 export interface Goal {
   id: string;
   cs: string;
@@ -186,6 +187,8 @@ export class Hra extends Dvur {
       this.newDay();
     }
     S.t = Math.max(t1, S.t);
+    // co mělo cestou přestat, přestalo: na vodku před zajetím navázala kocovina a tu už okurky vyženou
+    prosle(this.ui);
     this.smenaUlice();
     this.catchUp(t1 - t0);
   }
@@ -371,16 +374,29 @@ export class Hra extends Dvur {
       zapis(ik, `${ik === 'boot' ? 'Boty zůstaly' : 'Batoh zůstal'} v domě ${this.city.blds[F.b.id].no}`);
     } else zapis(ik, `${ik === 'boot' ? 'Boty zůstaly' : 'Batoh zůstal'} na ulici, kde mě dostali`);
   }
-  /** Gang si věci odnesl do bytu ve městě; na mapě zůstane značka. */
+  /** Gang si věci odnesl do bytu ve městě; na mapě zůstane značka. Kde pro ně byt není, tam je pohodili venku. Vrátí, kde teď jsou. */
   skrysGangu(L: St[]): string {
+    if (naVlaku()) {
+      this.drop(this.me.x, this.me.z, L, 'Tvoje věci');
+      return 'nechali to ležet';
+    }
     const k = this.volnyByt();
-    if (!k) return '';
+    if (!k) {
+      const E = this.city,
+        od = E.start || E.entries[0]?.out || ([0, 0] as P2),
+        V = E.entries.map(e => e.out).filter(Boolean),
+        id = ['pytel', 'ulice', volnoU(E.lvl, V.length ? R.pick(V) : od, od).join(','), 'Tvoje věci'].join('|');
+      for (const s of L) add((this.c.boxes[id] ||= []), s);
+      odlozil(this.c, id);
+      zapis('poklad', 'Gang nechal moje věci na ulici');
+      return 'nechali to na ulici';
+    }
     const [b, s, f, n] = k.split('/').map(Number),
       id = [b, s, f].join('/');
     (this.c.boxes[['pytel', id, '?' + n, 'Tvoje věci'].join('|')] ||= []).push(...L);
     this.c.tips.push({ key: k, ic: 'poklad' });
     zapis('poklad', 'Gang odnesl moje věci do domu ' + this.city.blds[b].no);
-    return k;
+    return 'víš, kam to odnesli';
   }
   /** Z mluvícího člověka se stane soupeř. */
   naNoze(u: Unit) {
@@ -395,6 +411,9 @@ export class Hra extends Dvur {
     const i = this.units.indexOf(u);
     if (i >= 0) this.units.splice(i, 1);
     if (u.npc) {
+      // pořád je to týž člověk: pod svým jménem padne, vzdá se i odejde
+      f.clo = u.npc.c;
+      f.znamy = u.npc.c?.id;
       const sm = dluznik.podle(u.npc.dluzi);
       if (sm) {
         // směnka platí, dokud není po všem: když se boj přeruší nebo hráč uteče, dlužník bydlí dál tam, kde bydlel
@@ -1766,6 +1785,7 @@ export class Hra extends Dvur {
     denPraci(this, N);
     denDvoru(this, N);
     denDluhu(this, N);
+    sklizenVeVlaku(N, get);
     denDoma(this, N, get);
     denDomova(this, N, get);
     // krám si bere ze skladu, až se doma najedli
@@ -1786,7 +1806,7 @@ export class Hra extends Dvur {
     denVanice(N);
     denVysilani(this, N);
     denVztahu(this);
-    ranoVeVlaku(get);
+    ranoVeVlaku();
     // co se přes noc změnilo, je ráno z okna vidět
     if (jineObdobi(this.city) && this.floor) this.prekresli();
     if (svolaniObchodnici(c) && !S.stats.svolani) {
@@ -1947,12 +1967,11 @@ export class Hra extends Dvur {
     return q;
   }
   /** Parťák, kterého si hráč vybral. Kdo přijde sám, ten jde mezi obyvatele a jméno neříká. */
-  recruit(n: Npc): Crew | null {
+  recruit(n: Npc, kam = kamNovy()): Crew | null {
     // tentýž člověk se nepřidá podruhé, i kdyby u dveří stál dvakrát
     const uz = n.c && uHrace(n.c.id);
     if (uz) return uz;
     if (n.c?.mrtvy) return null;
-    const kam = kamNovy();
     if (!kam) return null;
     const q = this.novyCrew(n.c || null);
     if (kam === 'doma') S.cities[domov()].crew.push(q);

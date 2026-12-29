@@ -1,11 +1,11 @@
 // Co se stane, když hráč věc použije mimo boj. Každá věc, která jde použít, je tady; k čemu ještě je, říká data/uziti.ts.
 import { jdeTopit, zatop } from './stanice';
 import { sytiV } from './souprava';
-import { jidloZ, ucinkyEsusu } from './hrnec';
-import { BRECKA } from '../data/kuchyne';
-import { SYROVE, sytiSyrove, sytiVarene } from '../data/items';
+import { ucinkyEsusu, zlePoBrecce } from './hrnec';
+import { OPIJE, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import type { Hra } from './base';
 import { nemocV } from './vliv';
+import { nechyta } from './drobnosti';
 import type { P2 } from '../world/level';
 import type { Unit } from './units';
 import {
@@ -31,7 +31,8 @@ import {
   svetloZ,
   nabiti,
   temp,
-  jeZam
+  jeZam,
+  radsiNe
 } from '../core/state';
 import { R } from '../core/rng';
 import { DOVN, DOV } from '../data/postava';
@@ -45,6 +46,7 @@ import { uSkladu } from './veci';
 import { makeNpc } from './people';
 import { UCINKY } from '../data/ucinky';
 import { svickaZBatohu } from './uvod';
+import { uPohledu } from './pohlednice';
 type Fn = (G: Hra, s: St) => boolean | void;
 const chyba = (G: Hra, t: string, i: string) => {
   G.ui.toast(t, i, -1);
@@ -229,6 +231,11 @@ const POUZIJ: Record<string, Fn> = {
     G.look2();
   },
   fotak: G => {
+    // na místě z pohlednice cvakne ta pravá fotka a film na ni nepadne
+    if (uPohledu(G)?.tady) {
+      G.vyfot();
+      return false;
+    }
     const L = [S.inv, ...(G.isHome() || uSkladu(G) ? [S.store] : [])];
     if (!L.some(l => has(l, 'film'))) return chyba(G, has(S.store, 'film') ? 'Film zůstal ve skladu' : 'Došel film', 'foto');
     // film padne, až když fotka za něco stojí
@@ -236,6 +243,8 @@ const POUZIJ: Record<string, Fn> = {
     spend(L, 'film', 1);
   },
   udice: G => {
+    const ne = nechyta(G);
+    if (ne) return chyba(G, ne, 'ryby');
     void G.ryby();
   },
   varic: G => {
@@ -360,14 +369,20 @@ export function kolikDa(G: Hra, s: St, k: 'food' | 'water' | 'warm' | 'nrg' | 'h
   if (k === 'food') return v * (SYROVE.has(s.i) ? (jdeTopit(G) ? sytiVarene : sytiSyrove) : 1) * (1 + mod('jidlo') / 100) * sytiV();
   return k === 'hp' || (k === 'rad' && d.cat === 'leky') ? v * (1 + mod('heal') / 100) : v;
 }
-/** Vzal by si to ve vlaku k jídlu sám od sebe? Nic zamčeného, nic, po čem může být zle, a léky taky ne. */
+/** Jaká je šance, že bude z téhle porce zle. Totéž číslo vidí hráč předem i při jídle. */
+export function hroziZle(G: Hra, s: St): number {
+  if (s.jm) return 0;
+  if (s.i === 'esus') return radsiNe(s) ? zlePoBrecce() : 0;
+  return !RISK[s.i] || stranka('zaludek') || (SYROVE.has(s.i) && jdeTopit(G)) ? 0 : Math.min(0.9, RISK[s.i] * nemocV());
+}
+/** Vzal by si to ve vlaku k jídlu sám od sebe? Nic zamčeného, nic, po čem může být zle nebo se motá hlava, a léky taky ne. */
 export function snimSam(G: Hra, s: St): boolean {
   const d = it(s);
   if (jeZam(s) || s.jm) return false;
-  if (s.i === 'esus') return jidloZ(s) !== BRECKA;
-  return !!d.food && d.cat !== 'leky' && (!SYROVE.has(s.i) || jdeTopit(G));
+  if (s.i === 'esus') return !radsiNe(s);
+  return !!d.food && d.cat !== 'leky' && !OPIJE.has(s.i) && (!SYROVE.has(s.i) || jdeTopit(G));
 }
-/** Sní jeden kus potichu, bez řečí a bez ztráty času: tak se jí ve vlaku. Zasytí stejně, jako když si hráč vezme sám. */
+/** Sní jeden kus potichu, bez řečí a bez ztráty času: tak se jí ve vlaku. S tělem udělá totéž, jako když si hráč vezme sám. */
 export function snezTise(G: Hra, L: St[], s: St) {
   if (s.i === 'esus') return void ucinkyEsusu(s, L);
   const d = it(s),
@@ -376,6 +391,8 @@ export function snezTise(G: Hra, L: St[], s: St) {
   take(L, s);
   S.food = clamp(S.food + f, 0, 100);
   for (const k of ['water', 'warm', 'nrg'] as const) if (d[k]) S[k] = clamp(S[k] + d[k]!, 0, 100);
+  vylec(s);
+  PO_JIDLE[s.i]?.(G);
   stat('snezeno');
 }
 /** Jde věc použít z batohu? Vrátí popisek tlačítka. */
@@ -435,6 +452,7 @@ export function pouzijVec(G: Hra, s: St): boolean {
   const lek = d.cat === 'leky',
     H = (1 + mod('heal') / 100) * (lek ? 1 : 1),
     syrove = SYROVE.has(s.i),
+    zle = hroziZle(G, s),
     varit = syrove && jdeTopit(G) && zatop(G),
     J = (1 + mod('jidlo') / 100) * sytiV();
   // lék se neplýtvá: musí umět aspoň jednu věc, která hráči opravdu schází
@@ -451,8 +469,7 @@ export function pouzijVec(G: Hra, s: St): boolean {
   if (pryc.length) G.ui.toast('Pryč: ' + pryc.join(', ').toLowerCase(), 'plus', 1);
   if (lek) cvic('lec', d.hp && d.hp > 30 ? 45 : 26, 'osetreni');
   PO_JIDLE[s.i]?.(G);
-  if (RISK[s.i] && !varit && !stranka('zaludek') && R.ch(Math.min(0.9, RISK[s.i] * nemocV())) && dejUc('otrava', 420))
-    G.ui.toast('Tohle nebylo dobré', 'otrava', -1);
+  if (zle && !varit && R.ch(zle) && dejUc('otrava', 420)) G.ui.toast('Tohle nebylo dobré', 'otrava', -1);
   audio.sfx(d.hp ? 'heal' : (d.water && !d.food) || s.i === 'vodka' ? 'drink' : 'eat');
   G.pass(d.hp ? (um('lecObvaz') ? 1 : 3) : 5);
   if (varit) cvic('var', 22, 'plotna');

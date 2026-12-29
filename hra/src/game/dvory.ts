@@ -3,6 +3,7 @@ import type { Hra } from './base';
 import type { Cidlo, City, Hala } from '../core/state';
 import { S, add, clamp, kusy, has, it, naKopii, obdobi, spend, stat, svoje, temp, vitr, volne, pribude } from '../core/state';
 import { hash } from '../core/rng';
+import type { Estate } from '../world/estate';
 import type { Rec, Stavba } from '../data/vyroba';
 import { KONTEJNER, STAVBY } from '../data/vyroba';
 import { sezona } from '../world/sezona';
@@ -10,7 +11,7 @@ import { ITEMS } from '../data/items';
 import { cil, davek, dohotov, hotovoD, pridejDavky } from './vyzkum';
 import { maDomov, domov, postav } from './svet';
 import { cisloObd } from './obdobi';
-import { HNOJIVA, Yard, kybl, maNaDavku, podleKlice, skl, znamRecept } from './yard';
+import { HNOJIVA, HORI, Yard, kybl, maNaDavku, podleKlice, skl, znamRecept } from './yard';
 import { meze, rekne } from './rizeni';
 import { tma } from './nebe';
 import { zapisDruhy } from './vynosy';
@@ -51,6 +52,7 @@ interface Tok {
     string,
     number
   >;
+  /** co ubývá ve strojích a nikdo to nedoplňuje, za minutu; viz `naZasobe` ve dvoře */ r?: Record<string, number>;
 }
 /** Pohyb pod tuhle mez je jen šum měření. Hnojiva ubývá pomalu, i to se ale musí spočítat. */
 const MALO = 0.004;
@@ -82,6 +84,8 @@ const zapis = (c: City, q: Tok, stoji?: Set<string>) => {
   c.tokV = Math.round(q.v * 100) / 100 || undefined;
   if (q.ch?.length) c.tokC = q.ch;
   else delete c.tokC;
+  if (q.r && Object.keys(q.r).length) c.tokR = q.r;
+  else delete c.tokR;
 };
 /** Běží v tom městě něco, i když u toho hráč není? Stačí i samotná hala ve vchodě. */
 export const dvurZije = (c: City) => !!c.yard?.m.length || Object.keys(c.haly || {}).length > 0;
@@ -99,6 +103,7 @@ export function zapisTok(G: Hra) {
   delete c.tokC;
   delete c.tokD;
   delete c.tokH;
+  delete c.tokR;
   if (!Y?.live()) {
     delete c.tok;
     delete c.tokM;
@@ -110,6 +115,16 @@ export function zapisTok(G: Hra) {
   if (q.t < 40 && c.tok) return;
   zapis(c, q);
 }
+/** V jakém počasí a období dvůr bez hráče jede: vítr v průměru za celý den. */
+function okoliV(c: City, E: Estate): Yard['env'] {
+  const o = obdobi(),
+    z = sezona(c.kraj || 'sever', o);
+  let v = 0;
+  for (let h = 0; h < 24; h++) v += vitr(S.t + h * 60) / 24;
+  return { vitr: v, T: temp(), led: !!E.led, snih: z.snih > 0.04, obd: o, spi: !z.rost };
+}
+/** Jak rychle dvůr jede, když jet smí. Hodiny, kdy se při zatemnění stojí, má na starosti rozdělení dne. */
+const rychlost = (G: Hra, c: City, Y: Yard): number => kdyzSmi(() => Object.create(G, { c: { value: c }, yard: { value: Y } }).yspeed?.() ?? 1);
 /** Spočítané běhy dvora podle okolností; platí, dokud u něj hráč zase nebyl. */
 const PAM = new WeakMap<City, Map<string, Tok>>();
 /**
@@ -147,12 +162,8 @@ function zkusDvur(G: Hra, id: string, doslo: Set<string>, plno: Set<string>, noc
     }
     for (const b of c.yard!.b) b.its = b.its.filter(q => !doslo.has(q[0]));
     const E = postav(c),
-      Y = new Yard(c, E),
-      o = obdobi(),
-      z = sezona(c.kraj || 'sever', o);
-    let v = 0;
-    for (let h = 0; h < 24; h++) v += vitr(s.t + h * 60) / 24;
-    Y.env = { vitr: v, T: temp(), led: !!E.led, snih: z.snih > 0.04, obd: o, spi: !z.rost };
+      Y = new Yard(c, E);
+    Y.env = okoliV(c, E);
     Y.night = noc;
     Y.oko = { r: {}, stoji };
     // čidla se dívají na to, co je doma doopravdy. Zásoby v kopii jsou jen na oko, podle nich by stroje stály, nebo jely pořád
@@ -161,8 +172,7 @@ function zkusDvur(G: Hra, id: string, doslo: Set<string>, plno: Set<string>, noc
     const ch = new Set<string>(),
       /** kdo na co čeká, a není to: až to někdo doveze, pojede dvůr jinak */ ceka = (i: string) =>
         void (ITEMS[i] && !doslo.has(i) && ma(i) < 1 && ch.add(i));
-    // hodiny, kdy se při zatemnění stojí, má na starosti rozdělení dne. Tady se měří, jak dvůr jede, když jet smí
-    const rych = kdyzSmi(() => Object.create(G, { c: { value: c }, yard: { value: Y } }).yspeed?.() ?? 1),
+    const rych = rychlost(G, c, Y),
       bez = (sec: number) => {
         for (let t = 0; t < sec; t += 10) {
           srovnej();
@@ -170,17 +180,21 @@ function zkusDvur(G: Hra, id: string, doslo: Set<string>, plno: Set<string>, noc
           for (const m of c.yard!.m) if (m.hp > 0 && Y.rt.get(m)?.st === 'ceka') ceka(Y.rt.get(m)!.miss);
         }
       };
+    const ubylo = Y.naZasobe(),
+      ROZBEH = 80,
+      mer = clamp(60000 / (c.yard!.m.length + c.yard!.b.length), 130, 600);
     // napřed se rozběhne, pak se měří. Malý dvůr déle, ať se trefí i pomalé stroje
-    bez(80);
+    bez(ROZBEH);
     Y.kyb.length = 0;
     Y.kyb.push(kybl());
     Y.oko.r = {};
-    bez(clamp(60000 / (c.yard!.m.length + c.yard!.b.length), 130, 600));
+    bez(mer);
     // bez hnojiva se nečeká, jen je z toho méně
     if (c.yard!.m.some(m => (m.k === 'pole' || m.k === 'sklenik') && m.hp > 0) && !HNOJIVA.some(i => ma(i) >= 1)) HNOJIVA.forEach(ceka);
     const { s: pohyb, m, v: vyz, t } = Y.zaMin(900),
-      h = Object.fromEntries(Object.entries(Y.oko.r).map(([d, n]) => [d, (n * 60) / t]));
-    return { s: jen(pohyb), m: jen(m), v: vyz, ch: [...ch].sort(), h };
+      h = Object.fromEntries(Object.entries(Y.oko.r).map(([d, n]) => [d, (n * 60) / t])),
+      r = Object.fromEntries(Object.entries(ubylo()).map(([k, n]) => [k, (n * 60) / (ROZBEH + mer)]));
+    return { s: jen(pohyb), m: jen(m), v: vyz, ch: [...ch].sort(), h, r };
   });
 }
 /** Všechna čidla ve dvoře: na strojích, v halách i u signálů. */
@@ -247,7 +261,7 @@ function jakJede(G: Hra, id: string, doslo: Set<string>, plno: Set<string>, noc:
   if (q && !plati(q.ch)) q = undefined;
   if (!q && c.tokK === k && plati(c.tokC)) {
     const o = sHalami(c, { s: c.tok || {}, m: c.tokM || {} }, c.tokH, -1);
-    P.set(k, (q = { ...o, v: c.tokV || 0, ch: c.tokC, h: Object.fromEntries(Object.entries(c.tokH || {}).map(([d, x]) => [d, x[0]])) }));
+    P.set(k, (q = { ...o, v: c.tokV || 0, ch: c.tokC, r: c.tokR, h: Object.fromEntries(Object.entries(c.tokH || {}).map(([d, x]) => [d, x[0]])) }));
   }
   if (!q) {
     if (mereno > NEJDEL) return null;
@@ -297,7 +311,7 @@ function smichej(a: Tok, b: Tok, w: number): Tok {
     for (const i of new Set([...Object.keys(p), ...Object.keys(r)])) o[i] = (p[i] || 0) * w + (r[i] || 0) * (1 - w);
     return o;
   };
-  return { s: f(a.s, b.s), m: f(a.m, b.m), v: a.v * w + b.v * (1 - w), h: f(a.h || {}, b.h || {}) };
+  return { s: f(a.s, b.s), m: f(a.m, b.m), v: a.v * w + b.v * (1 - w), h: f(a.h || {}, b.h || {}), r: f(a.r || {}, b.r || {}) };
 }
 /** Co se ve které hale dělá. */
 function receptHaly(c: City, d: string): Rec | undefined {
@@ -313,6 +327,81 @@ const vejdeH = (c: City, d: string, R: Rec, ma: number) => {
   for (const [q, h] of Object.entries(c.haly!)) if (q !== d && h.p > 0 && receptHaly(c, q)?.out === R.out) n += receptHaly(c, q)!.n;
   return l - ma - n >= Math.min(R.n, l);
 };
+/** Kolik z věci ve stroji zbývá i s tím, co zrovna hoří. */
+const veStroji = (c: City, k: string): number => {
+  const [id, i] = k.split(':'),
+    m = c.yard?.m.find(m => String(m.id) === id);
+  return m ? (m.in[i] || 0) + (m.bed?.[i] || 0) + (HORI.has(m.k) ? Math.max(0, m.p) : 0) : 0;
+};
+/** Vezme ze stroje, co za tu dobu spotřeboval a nikdo mu to nedoplnil. */
+function uberZeStroje(c: City, k: string, x: number, cele: (k: string, x: number) => number) {
+  const [id, i] = k.split(':'),
+    m = c.yard?.m.find(m => String(m.id) === id);
+  if (!m) return;
+  if (HORI.has(m.k)) {
+    const zb = Math.max(0, (m.in[i] || 0) + Math.max(0, m.p) - x);
+    m.in[i] = Math.floor(zb);
+    m.p = zb - m.in[i];
+    return;
+  }
+  let n = cele('r:' + k, x);
+  const zBedny = Math.min(n, m.bed?.[i] || 0);
+  if (zBedny > 0) {
+    m.bed![i] -= zBedny;
+    n -= zBedny;
+  }
+  if (n > 0) m.in[i] = Math.max(0, (m.in[i] || 0) - n);
+}
+/** Dojde během dne něco, co hráč do strojů nasypal ručně, nebo dojíždí poslední várka? Pak se nedá počítat, že dvůr pojede pořád stejně. */
+const dojede = (c: City, q: Tok): boolean => Object.entries(q.r || {}).some(([k, v]) => !k || veStroji(c, k) < v * MIN_DEN);
+/**
+ * Den, který dvůr bez hráče odpracuje doopravdy, krok za krokem jako u něj: ručně naložené stroje dodělají, co v nich je, a zastaví se.
+ * Dělá se jen tehdy, když by odhad počítal s něčím, co do večera dojde.
+ */
+function denDoopravdy(G: Hra, id: string, casti: [boolean, number, boolean][], dal: (i: string, n: number) => void) {
+  const c = S.cities[id],
+    mesto = S.city,
+    doma = S.store,
+    jinde = id !== mesto,
+    zac = performance.now();
+  if (jinde) {
+    S.store = c.sklad ||= [];
+    S.city = id;
+  }
+  try {
+    const E = jinde || G.yard?.c !== c ? postav(c) : G.yard.E,
+      Y = jinde || G.yard?.c !== c ? new Yard(c, E) : G.yard,
+      pred = { ...c.yard!.made },
+      { env, night } = Y;
+    Y.env = okoliV(c, E);
+    // co se nevejde, prodá se, jako každý jiný den bez hráče
+    Y.vyvoz = (i, n) => {
+      const m = Math.max(0, Math.min(n, Math.floor(volnoV(id, i) / kus(i))));
+      if (n > m) prodejPrebytek(i, (n - m) * kus(i));
+      return m;
+    };
+    const rych = rychlost(G, c, Y);
+    for (const [noc, cast, stoji] of casti) {
+      if (stoji) continue;
+      Y.night = noc;
+      Y.run(MIN_DEN * 60 * cast, rych);
+    }
+    Y.vyvoz = undefined;
+    Object.assign(Y, { env, night });
+    if (Y !== G.yard) Y.naloz();
+    for (const [k, n] of Object.entries(c.yard!.made)) if (k[0] === '>' && n > (pred[k] || 0)) dal(k.slice(1), n - (pred[k] || 0));
+  } finally {
+    if (jinde) {
+      c.sklad = S.store;
+      S.store = doma;
+      S.city = mesto;
+    }
+  }
+  PAM.delete(c);
+  delete c.tokK;
+  delete c.tokD;
+  mereno += performance.now() - zac;
+}
 /** Kolikrát za den smí čidlo přepnout doopravdy; potom už se počítá, že stroj drží zásobu na hranici. */
 const PREPNUTI = 4;
 /** Jeden den jednoho dvora: jede, dokud něco nedojde, není po strop nebo nepřepne čidlo, a pak jede dál to, čemu to nevadí. `dal` = přibylo do skladu. */
@@ -386,6 +475,10 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void) {
           .map(q => q[0])
       ),
     casti = castiDne(c),
+    dojedeDnes = (noc: boolean) => {
+      const q = jakJede(G, id, new Set(doslo), plnoJe(), noc, stojiH());
+      return !!q && dojede(c, q);
+    },
     /** kolikrát které čidlo dnes přepnulo a jak dvůr jel předtím */ krat = new Map<string, number>(),
     den: Record<string, number> = {};
   let vyz = 0,
@@ -393,6 +486,13 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void) {
     michano = false,
     posl: { i: string; q: Tok } | null = null;
   dohotov();
+  if (mereno <= NEJDEL && casti.some(([noc, , stoji]) => !stoji && dojedeDnes(noc))) {
+    denDoopravdy(G, id, casti, dal);
+    // jak pojede dál, až bude, co bylo ve strojích, pryč
+    const [noc] = casti.find(q => !q[2])!;
+    jakJede(G, id, new Set(), plnoJe(), noc, stojiH());
+    return;
+  }
   for (const [noc, cast, stoji] of casti) {
     if (stoji) continue;
     let zb = MIN_DEN * cast;
@@ -439,6 +539,7 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void) {
         prep++;
       }
       if (q.h) haly(q.h, t);
+      for (const [k, v] of Object.entries(q.r || {})) if (k) uberZeStroje(c, k, v * t, cele);
       for (const [i, v] of Object.entries(q.s)) {
         const halou = Math.abs((tok[i] || 0) - v) > MALO,
           x = posl?.i === i && !halou ? presne * Math.sign(v) : i === kdo && v < 0 ? -Math.floor(ma(i)) : cele('s:' + i, v * t);

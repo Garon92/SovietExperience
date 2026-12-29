@@ -33,7 +33,7 @@ import { sMlhou } from './nebe';
 import { nocT } from './tma';
 import { zbudeP } from './mojeulice';
 import { smiNoc } from './neklid';
-import { Konec, bezHrace, konecNoci, kdyPrijde, panD, sestava, stopaT, tahNoci, vzalCloveka, vzalStroj } from './pani';
+import { Konec, bezHrace, konecNoci, posledniKonec, kdyPrijde, panD, sestava, stopaT, tahNoci, vzalCloveka, vzalStroj } from './pani';
 import {
   Dvorek,
   Odhad,
@@ -571,8 +571,8 @@ export class Dvur extends Game {
       u.t = R();
       this.guards.push(u);
     }
-    // armáda si svých lidí váží: k velkému nájezdu pošle dva vojáky
-    if (prizen('armada') >= 4 && this.prod() >= 3)
+    // armáda si svých lidí váží: k nájezdu pošle dva vojáky, ať je dvůr velký, nebo malý
+    if (prizen('armada') >= 4)
       for (let i = 0; i < 2; i++) {
         let p: P2 | null = null;
         for (let r = 1; r < 7 && !p; r++)
@@ -1463,7 +1463,8 @@ export class Dvur extends Game {
       { k, t } = r ? { k: r.pan, t: r.tah } : tahNoci(this.c, this.nid()),
       m = n ?? this.size(t),
       d = this.dvorek(),
-      drzi = R.ch(this.ubrani(this.odds(m, t)) / 100);
+      bitka = TAHY[t].jak !== 'nic',
+      drzi = bitka && R.ch(this.ubrani(this.odds(m, t)) / 100);
     if (r) {
       // co mají v rukou, to položí: o celé noci rozhodne teď ta šance
       for (const u of r.foes) if (u.raid?.loot) add(S.store, u.raid.loot);
@@ -1476,15 +1477,18 @@ export class Dvur extends Game {
     }
     const N = bezHrace(d, k, t, m, drzi);
     this.navic = [0, -1];
-    if (drzi) this.xp(20 + m * 5);
+    // kdo se nepral, ten nic neubránil: tam platí, jak noc doopravdy dopadla
+    const jak = posledniKonec(),
+      dobre = bitka ? drzi : jak !== 'uspel';
+    if (bitka ? drzi : jak === 'odrazen') this.xp(20 + m * 5);
     this.yard.index();
     this.solids();
     kresliPasti(this);
     if (this.sleeping) this.morning.push(...N);
-    else for (const t of N.slice(0, 3)) this.ui.toast(t, 'sirena', drzi ? 1 : -1);
+    else for (const t of N.slice(0, 3)) this.ui.toast(t, 'sirena', dobre ? 1 : -1);
     this.checkGoals();
     this.save();
-    return drzi;
+    return dobre;
   }
   sleeping = false;
   /** Zrovna spí, i když ho za chvíli něco probudí. */

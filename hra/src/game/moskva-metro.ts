@@ -78,6 +78,7 @@ export function povestDole(G: Hra, n: number) {
     G.ui.toast(`Dole ti říkají ${jmenoDole()}`, 'people', 2);
     audio.sfx('potlesk', { vol: 0.4 });
   }
+  zkusStehovani(G);
   meric();
 }
 /** Sousedé neplatí za postel ani za páru. */
@@ -142,7 +143,7 @@ export async function jizda(G: Hra, kam: number) {
   if (!L.length) return;
   if (pet() < c) return void G.ui.toast(`Jízda stojí ${petCs(c)}`, 'coin', -1);
   // platí se až při přesunu: kdo hru zavře ve tmě mezi stanicemi, ten nejel ani neplatil
-  presun(G, kam, 1, 3 + L.length * 3, 'motor', () => {
+  presun(G, kam, 'jizda', 3 + L.length * 3, 'motor', () => {
     if (c) dejPet(G, -c, true);
     stat('jizdMetrem');
   });
@@ -501,7 +502,7 @@ async function mluvKdo(q: Dole) {
           t: 'Zeměpis Svazu zpaměti. Byla v tom i zkratka, kterou jsi neznal[|a].',
           h: 1,
           xp: 90 + S.lvl * 12,
-          fce: () => void dnesM('lekce')
+          pred: () => void dnesM('lekce')
         })
       );
     o.push(...dar(G, 'knihy', 'Dát jim knihy', 'book', [['kniha', 2]], 6, 'Čtou ji od prostředka. Začátek prý vydrží do zítřka.'));
@@ -611,8 +612,8 @@ const divadlo = (q: Dole): Vol[] => {
       nrg: 15,
       xp: 60 + S.lvl * 8,
       uc: ['bystry', 1],
+      pred: () => void dnesM('divadlo'),
       fce: () => {
-        dnesM('divadlo');
         povestDole(q.G, 2);
         audio.sfx('potlesk', { vol: 0.7 });
       }
@@ -842,14 +843,16 @@ function povoleno(G: Hra, dobrym: boolean) {
   if (bylM('povoleno')) return;
   stalo('povoleno');
   povestDole(G, 12);
-  // kdo se rozhodl jít nahoru, ten jde hned; dozvíme se to, až ztichne sláva
-  if (duvera() >= 50 && kolikMaj()) stehuji(G);
+  zkusStehovani(G);
   zapis('crown', dobrym ? 'Nahoru se smí. Je na to razítko' : 'Ředitel metra už nerozhoduje');
 }
-/** Když je kam a dole hráči věří, vydají se lidé nahoru k němu domů. */
-function stehuji(G: Hra) {
+/**
+ * Když se smí nahoru, je kam a dole hráči věří, vydají se lidé k němu domů. Na pořadí nezáleží: kdo důvěru nebo maják
+ * získá až po povolení, k tomu přijdou potom.
+ */
+function zkusStehovani(G: Hra) {
   const dom = S.cities[domov()];
-  if (!dom || bylM('stehuji')) return;
+  if (!dom || !bylM('povoleno') || bylM('stehuji') || duvera() < 50 || !kolikMaj()) return;
   const n = prijdou(dom, 6 + stupenDole() * 3);
   if (!n) return;
   stalo('stehuji');
@@ -865,9 +868,11 @@ async function prace(q: Dole) {
   if (!(await G.ui.busy(2600, P.cs)) || D !== q) return void G.me.play('idle');
   G.me.play('idle');
   dnesM('prace' + s);
-  stat('praceMetro');
   S.nrg = clamp(S.nrg - P.nrg, 0, 100);
   G.pass(P.h * 60, { rest: false });
+  // kdo směnu nepřežil, ten ji neodpracoval
+  if (G.poSmrti()) return;
+  stat('praceMetro');
   povestDole(G, 2);
   dejPet(G, P.pet);
   G.xp(30 + S.lvl * 3);
@@ -903,6 +908,7 @@ export function vstupMetro(G: Hra, F: Floor) {
     M = mos(),
     q: Dole = { G, F, s, t, g, cast: new Castice(g), ted: 0, lidi: [], d: {} };
   D = q;
+  zkusStehovani(G);
   G.e.scene.add(g);
   // co na stanici stojí, to někomu patří
   F.lvl.boxes.length = 0;

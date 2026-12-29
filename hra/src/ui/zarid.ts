@@ -19,6 +19,7 @@ import {
   mojeByty,
   podMysi,
   poloz,
+  pridaUtulna,
   priprav,
   stanicePutu,
   utulno,
@@ -263,7 +264,7 @@ export class Zarid {
       this.ukaz(p, p.x - (sw ? d.d : d.w) / 2, p.z - (sw ? d.w : d.d) / 2, p.ry, 2);
       const st = stanicePutu(G, p);
       return this.hint(
-        `<b>${jm(p)}</b>${vetaPameti(p.k, p) ? ' · ' + vetaPameti(p.k, p) : ''} · klik zvedne${st ? '' : UTULNE[p.k] ? ` · útulno +${UTULNE[p.k]}` : ''}`
+        `<b>${jm(p)}</b>${vetaPameti(p.k, p) ? ' · ' + vetaPameti(p.k, p) : ''} · klik zvedne${st || !UTULNE[p.k] || (p as any).broken ? '' : ' · ' + this.vic(p.k, true)}`
       );
     }
     const k = this.v.k,
@@ -315,7 +316,7 @@ export class Zarid {
     )}>${ic('crate')}</button><button class="bt g" data-s="x" ${T('Hotovo', '', [], 'Z')}>${ic('check')}Hotovo</button>`;
     const s = q('.sts'),
       x = s.scrollLeft,
-      vic = (k: string) => (UTULNE[k] ? `útulno +${UTULNE[k]}` : '');
+      vic = (k: string) => (UTULNE[k] ? this.vic(k) : '');
     const zbrane = zbraneNaZed(),
       nahled = `<i style="background-image:url(${PIC[pk({ k: 'zbran_zed', txt: 'puska|2' })]})"></i>`;
     if (!zbrane.length) this.zb = false;
@@ -335,7 +336,7 @@ export class Zarid {
       (c.komora || [])
         .map(
           (p, i) =>
-            `<button class="sk kom ${this.v?.komora === i ? 'on' : ''}" data-s="z:${i}" ${T(jm(p), `${vetaPameti(p.k, p)} Čeká v komoře. ${vic(p.k)}`.trim())}><i style="background-image:url(${PIC[pk(p)]})"></i><b>${jm(p)}</b><span>${ic('crate')}v komoře</span></button>`
+            `<button class="sk kom ${this.v?.komora === i ? 'on' : ''}" data-s="z:${i}" ${T(jm(p), `${vetaPameti(p.k, p)} Čeká v komoře. ${p.broken ? '' : vic(p.k)}`.trim())}><i style="background-image:url(${PIC[pk(p)]})"></i><b>${jm(p)}</b><span>${ic('crate')}v komoře</span></button>`
         )
         .join('') +
       VYROBIT.map(k => {
@@ -355,6 +356,11 @@ export class Zarid {
     this.hni();
   }
   /** Co drží, vrátí tam, odkud to vzal. */
+  /** Kolik útulna kus přidá doma teď: druhý stejný už nic, další trofej a další koutek ano. */
+  private vic(k: string, stoji = false) {
+    const n = pridaUtulna(this.G.c, k, stoji);
+    return n ? `útulno +${n}` : 'útulno už se počítá za jiný takový kus';
+  }
   private vrat() {
     const v = this.v;
     this.v = null;

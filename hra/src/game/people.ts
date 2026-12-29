@@ -2,8 +2,9 @@
 import { obecM } from '../data/mista';
 import { jeZena } from '../data/jmena';
 import { rng, R, hash } from '../core/rng';
-import { S, St, Clovek, add, mk, val, mod, has, cityS, spend, take, it, krajS, dayN, hour } from '../core/state';
+import { S, coJeTo, St, Clovek, add, mk, val, mod, has, cityS, spend, take, it, krajS, dayN, hour } from '../core/state';
 import { Trait, SAY } from '../data/rules';
+import { ITEMS } from '../data/items';
 import { nasobek } from './obchod';
 import { novyClovek, pozdrav, ranec, znami, maRys, sklon, veta, vekSk } from './lide';
 /** Zná hráč jeho jméno? Obchodníka zná každý, ostatní až od chvíle, kdy se s ním dal do řeči. */
@@ -178,14 +179,29 @@ export function zClovek(id: string, c: Clovek, seed: number, trader = false): Np
 }
 /** Co si dva lidé dnes prodali: kolik kusů má kdo od koho a co za kus dal. */
 export type Ucet = Record<string, { od: [number, number]; ode: [number, number] }>;
-const klicU = (s: St) => s.i + '|' + (s.q || 0) + '|' + (s.jm || '');
+/** Výbava jde kus po kusu: dvě různě ošoupané kytary jsou dvě věci a každá má svou cenu. Opotřebení je až na konci. */
+const druhU = (s: St) =>
+  [s.i, s.q || 0, s.jm || '', ITEMS[s.i].slot ? hash(JSON.stringify([s.up || 0, s.dil || 0, s.mt || 0, s.m || 0, s.rc || 0])) : coJeTo(s)].join('|') +
+  '|';
+const klicU = (s: St) => druhU(s) + (ITEMS[s.i].slot ? s.o || 0 : 0);
+/** Řádek účtu, ke kterému kus patří. Co hráč koupil a mezitím ošoupal, to je pořád ta koupená věc. */
+const radekU = (n: Npc, s: St, mine: boolean): string => {
+  const k = klicU(s);
+  if (!mine || !ITEMS[s.i].slot || n.ucet?.[k]) return k;
+  const d = druhU(s);
+  return (
+    Object.keys(n.ucet || {}).find(
+      q => q.startsWith(d) && n.ucet![q].od[0] > 0 && +q.slice(d.length) < (s.o || 0) && !S.inv.some(x => x !== s && klicU(x) === q)
+    ) || k
+  );
+};
 /** Jak tvrdě smlouvá: násobí se tím všechno, co chce za svoje. Níž než na polovinu nikdo nejde. */
 export const tvrdost = (n: Npc) =>
   Math.max(0.5, ({ lakomy: 1.12, poctivy: 1, zoufaly: 0.82, lhar: 1, blazen: 0.95, drsny: 1.06, hodny: 0.9 } as any)[n.trait] + n.thr);
 /** Zapíše obchod: `mine` = dal to hráč. Volá se dřív, než věc změní majitele. */
 export function doUctu(n: Npc, s: St, mine: boolean) {
   const cena = worth(n, s, mine),
-    u = ((n.ucet ||= {})[klicU(s)] ||= { od: [0, 0], ode: [0, 0] }),
+    u = ((n.ucet ||= {})[radekU(n, s, mine)] ||= { od: [0, 0], ode: [0, 0] }),
     // co se vrací, to se z účtu škrtne; zbytek přibude na druhé straně
     [z, na] = mine ? [u.od, u.ode] : [u.ode, u.od],
     zpet = Math.min(z[0], s.n),
@@ -196,7 +212,7 @@ export function doUctu(n: Npc, s: St, mine: boolean) {
 }
 /** Kolik si člověk cení věci. Co si dnes navzájem prodali, to jde zpátky nejlíp za tolik, kolik to stálo: na tom se nevydělá. */
 export const worth = (n: Npc, s: St, mine: boolean): number => {
-  const u = n.ucet?.[klicU(s)],
+  const u = n.ucet?.[radekU(n, s, mine)],
     [m, za] = u ? (mine ? u.od : u.ode) : [0, 0],
     k = Math.min(m, s.n),
     v = cenaU(n, s, mine);

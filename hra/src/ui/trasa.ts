@@ -133,6 +133,9 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
         const O0 = TR.odhad(G as any, q, x, y, tam, zpet, 0, K, rid);
         // kde nikdo nepřepadá, tam není před kým hlídat
         L = O0.klid ? [O0] : [O0, ...[1, 2, 3].map(n => TR.odhad(G as any, q, x, y, tam, zpet, n, K, rid))];
+        // naložené nebo rozbité auto samo jezdit nezačne: ať je to vidět dřív než po kliknutí
+        const ne = TR.nachystej(q);
+        if (ne) L = L.map(o => ({ ...o, ne: o.ne || ne }));
         pamet.set(k, L);
       }
       return L;
@@ -234,7 +237,7 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
             .map(q => {
               const M = odhady(q),
                 t = M[nej(M)];
-              return `<button class="voz ${q === a ? 'on' : ''}" data-voz="${q.id}" ${T(O.autoJm(q), '', [
+              return `<button class="voz ${q === a ? 'on' : ''}" data-voz="${q.id}" ${T(O.autoJm(q), t.ne || '', [
                 ['uveze', Math.round(O.kapacita(q)) + ' beden'],
                 ['stav', Math.round(q.st) + ' %']
               ])}>${mojeIm(q, G.view.pm)}<b>${O.autoJm(q)}</b><small class="${t.ne || t.stare === undefined ? '' : t.den < 0 ? 'z' : 'd'}">${t.ne ? 'nejede' : t.stare === undefined ? Math.round(O.kapacita(q)) + ' beden' : rub(t.den * 7)}</small></button>`;

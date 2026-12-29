@@ -12,6 +12,7 @@ import { RYS } from '../data/lide';
 import type { Estate } from '../world/estate';
 import { najdiMisto, pridej } from '../world/pridane';
 import { maRys, sklon, veta, vekSk } from './lide';
+import { naladaV } from './vliv';
 import { domu, lezi, srovnejDruzinu } from './parta';
 import { smir } from './domov';
 import { domov } from './svet';
@@ -67,8 +68,7 @@ export function mohliBy(a: Crew, b: Crew): boolean {
 /** Patří do jedné rodiny? */
 const pribuzni = (a: Crew, b: Crew) => !!S.lide?.[a.id]?.rod?.includes('rodina:' + b.id) || !!S.lide?.[b.id]?.rod?.includes('rodina:' + a.id);
 /** Nikoho nemá: u hráče ani mezi lidmi venku. */
-const volny = (a: Crew, b: Crew) =>
-  !protejsek(a) && !S.lide?.[a.id]?.rod?.some(r => r.startsWith('par:') && r !== 'par:' + b.id && S.lide[r.slice(4)] && !S.lide[r.slice(4)].mrtvy);
+const volny = (a: Crew, b: Crew) => !protejsek(a) && !maVenku(a.id, b.id);
 /** Všichni, kdo k hráči patří: parta i lidé doma. */
 export const vsichni = (): Crew[] => [...S.parta, ...(S.cities[domov()]?.crew || []).filter(q => !S.parta.includes(q))];
 export function protejsek(a: Crew): Crew | undefined {
@@ -149,7 +149,8 @@ export function denVztahu(G: Hra) {
       q.v = clamp(q.v + (cil - q.v) * (i ? 0.022 : 0.04) + R.f(-2, 2.2), -100, 100);
       const st = stavV(a, b),
         n = ({ nepratele: -0.16, spor: -0.07, znami: 0, pratele: 0.05, par: 0.12, manzele: 0.14 } as const)[st];
-      if (n) for (const x of [a, b]) x.mood = clamp(x.mood + n, -3, 3);
+      // co drží náladu při hladu a na cestě, to ji drží i při hádkách
+      if (n) for (const x of [a, b]) x.mood = clamp(x.mood + (n < 0 ? n * naladaV() : n), -3, 3);
       if (st === 'manzele') for (const x of [a, b]) x.ver = clamp((x.ver ?? 50) + 0.5, 0, 100);
       if (q.t === 'par' && q.v < 5) rozchod(a, b);
     }
@@ -157,18 +158,31 @@ export function denVztahu(G: Hra) {
   // koho hráč odvedl od jeho protějšku, tomu je smutno
   for (const a of S.parta) {
     const b = protejsek(a);
-    if (b && !S.parta.includes(b)) a.mood = clamp(a.mood - 0.12, -3, 3);
+    if (b && !S.parta.includes(b)) a.mood = clamp(a.mood - 0.12 * naladaV(), -3, 3);
   }
   // na lidi, kteří odešli, se časem zapomene
   if (dayN() % 9 === 0) {
     const L = new Set([...Object.values(S.cities).flatMap(c => c.crew), ...S.parta].map(q => q.id));
-    for (const k in S.vzt) if (!k.split('|').every(i => L.has(i))) delete S.vzt[k];
+    for (const k in S.vzt) {
+      const I = k.split('|');
+      // manželé, kteří odešli spolu, se spolu i vrátí
+      if (!I.every(i => L.has(i)) && !(S.vzt[k].t && ziji(I[0], I[1]))) delete S.vzt[k];
+    }
   }
   void G;
 }
 /** Kdo se dal dohromady ještě venku, zůstane dvojicí i u hráče, ať přišli v jakémkoli pořadí. */
 export function sparuj() {
   const L = vsichni();
+  // kdo si mezitím venku našel někoho jiného, ten už s tím původním není
+  for (const [k, q] of Object.entries(S.vzt || {})) {
+    if (!q.t) continue;
+    const [a, b] = k.split('|');
+    if (!ziji(a, b) && L.some(c => c.id === a || c.id === b) && (maVenku(a, b) || maVenku(b, a))) {
+      delete q.t;
+      delete q.sv;
+    }
+  }
   for (const a of L)
     for (const r of S.lide?.[a.id]?.rod || []) {
       const b = r.startsWith('par:') && L.find(q => q.id === r.slice(4));
@@ -179,6 +193,14 @@ export function sparuj() {
       q.v = Math.max(q.v, 62);
     }
 }
+/** Pár, který od hráče odchází: jeden o druhém ví i jako známí venku. */
+function spoluVenku(a: Crew, b: Crew) {
+  const c = S.lide[a.id];
+  if (c && !c.rod?.includes('par:' + b.id)) (c.rod ||= []).push('par:' + b.id);
+}
+/** Má někoho venku: živého a jiného než `krome`. */
+const maVenku = (id: string, krome?: string) =>
+  !!S.lide?.[id]?.rod?.some(r => r.startsWith('par:') && r.slice(4) !== krome && S.lide[r.slice(4)] && !S.lide[r.slice(4)].mrtvy);
 function rozchod(a: Crew, b: Crew) {
   // rozešli se doopravdy: ani to, co mezi nimi bylo dřív, už neplatí
   for (const [x, y] of [
@@ -219,8 +241,13 @@ export function vyberScenu(G: Hra, jen?: Scena['kdy']): { s: Scena; a: Crew; b: 
         if (s.snih && !snih) continue;
         // co se stalo jednou, to se hned tak nestane jiným
         const g0 = S.vztB?.[s.id];
-        // svatba má slíbený den a na cizí se nečeká
-        if (g0 != null && s.kdy !== 'svatba' && (s.id === 'fotka' || s.id === 'dopis2' || dayN() - g0 < (s.laska || s.dal ? 4 : 24))) continue;
+        // svatba má slíbený den a na cizí se nečeká; každá rodina se rozrůstá po svém, jen ne dvě v jednom týdnu
+        if (
+          g0 != null &&
+          s.kdy !== 'svatba' &&
+          (s.id === 'fotka' || s.id === 'dopis2' || dayN() - g0 < (s.laska || s.dal || s.kdy === 'dite' ? 4 : 24))
+        )
+          continue;
         const prv = s.rys ? [a, b].find(q => maRys(q, s.rys!)) : null;
         if (s.rys && !prv) continue;
         if (s.kdy === 'svatba' && !(q.sv && dayN() >= q.sv && hour() >= 14 && hour() < 21 && !G.floor?.b.vez)) continue;
@@ -292,6 +319,12 @@ export function konecParu(id: string) {
       delete q.sv;
     }
 }
+/** Vědí o sobě i venku a oba žijí. */
+const ziji = (a: string, b: string) =>
+  [
+    [a, b],
+    [b, a]
+  ].every(([x, y]) => S.lide?.[x] && !S.lide[x].mrtvy && S.lide[x].rod?.includes('par:' + y));
 /** Dvě lásky najednou a páry s někým, kdo už tu není, po sobě nechaly starší verze. Zůstane ta nejsilnější. */
 export function srovnejPary() {
   const u = new Set([...S.parta, ...Object.values(S.cities).flatMap(c => c.crew || [])].map(q => q.id)),
@@ -303,6 +336,11 @@ export function srovnejPary() {
       n = +u.has(a) + +u.has(b);
     // oba jsou pryč: to už je jejich věc
     if (!n) continue;
+    // jeden je zpátky a druhý ještě venku, ale pořád jsou spolu: přijde taky a vztah na něj čeká
+    if (n < 2 && ziji(a, b) && !ma.has(a) && !ma.has(b)) {
+      ma.add(a).add(b);
+      continue;
+    }
     if (n < 2 || ma.has(a) || ma.has(b)) {
       delete q.t;
       delete q.sv;
@@ -366,7 +404,7 @@ function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
     zapis('prsten', `${jm(a)} a ${jm(b)} mají svatbu`);
     stat('svatby');
     G.xp(150);
-    svatba(G, a, b);
+    svatba(a, b);
     return;
   }
   const po = stavV(a, b);
@@ -380,6 +418,9 @@ function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
 export function odejde(x: Crew, vz = -20): Crew[] {
   const m = manzel(x),
     L = m && !m.vyp ? [x, m] : [x];
+  // kdo odejde sám, ten tu nikoho nemá; kdo odejdou spolu, ti spolu zůstanou i venku a nikoho dalšího si nehledají
+  if (L.length < 2) konecParu(x.id);
+  else for (const [q, p] of [L, [m!, x]]) spoluVenku(q, p);
   S.parta = S.parta.filter(q => !L.includes(q));
   for (const c of Object.values(S.cities)) c.crew = c.crew.filter(q => !L.includes(q));
   for (const q of L) {
@@ -397,7 +438,9 @@ const mluvi = (G: Hra) => S.parta.length + G.c.crew.length > 1 || S.parta.some(a
 export function vztahTik(G: Hra, dt: number) {
   if ((kdy -= dt) > 0) return;
   kdy = 4;
-  if (G.mode !== 'volno' || G.lock || G.ui.cur || G.rd || (G as any).hrozi?.() || !mluvi(G)) return;
+  if (G.mode !== 'volno' || G.lock || G.ui.cur || G.rd || (G as any).hrozi?.()) return;
+  if (S.slavi) return obrad(G);
+  if (!mluvi(G)) return;
   const sv = Object.values(S.vzt || {}).some(q => q.sv || (q.t === 'man' && !q.dite));
   if (sv && G.c.id === domov())
     for (const k of ['svatba', 'dite'] as const) {
@@ -445,10 +488,39 @@ export function svatebniDvur(c: City, E: Estate) {
 let svFilm: ((a: Crew, b: Crew) => void) | null = null;
 /** Slavnost umí předvést až obrazovka hry (game/svatba.ts), pravidla ji jen zavolají. */
 export const jakSlavi = (f: (a: Crew, b: Crew) => void) => (svFilm = f);
-function svatba(G: Hra, a: Crew, b: Crew) {
+/** Kolik minut se na svatbě tančí. */
+export const TANCI = 210;
+/** Začíná se za soumraku: kolik minut do něj zbývá. */
+export const doSoumraku = () => Math.max(0, Math.round((17.5 - hour()) * 60));
+function svatba(a: Crew, b: Crew) {
   audio.sfx('zvon', { vol: 0.5 });
-  if (svFilm) setTimeout(() => svFilm!(a, b), 900);
-  void G;
+  // večer patří k téhle hře, ne k oknu prohlížeče: kdo ji zavře nebo načte jinou, o nic nepřijde a nikomu jinému se čas nepohne
+  S.slavi = { a: a.id, b: b.id, m: S.city, do: S.t + doSoumraku() + TANCI };
+  kdy = 0.9;
+}
+/** Svatba, která čeká, až se zavřou okna: začne, nebo se dotančí ten kus, který po načtení chybí. */
+function obrad(G: Hra) {
+  const o = S.slavi!,
+    [a, b] = [o.a, o.b].map(id => vsichni().find(q => q.id === id));
+  if (svFilm && a && b && S.city === o.m && S.t < o.do) svFilm(a, b);
+  else dotanceno(G);
+}
+/** Zbytek večera uběhne celému domu, a právě jednou. */
+export function dotanceno(G: Hra) {
+  const z = S.slavi ? S.slavi.do - S.t : 0;
+  if (z > 0) G.pass(z);
+  delete S.slavi;
+}
+/** Kdy svatba bude, nebo na co se čeká. */
+export function kdySvatba(q: Vztah, a: Crew, b: Crew): string {
+  if (!q.sv) return '';
+  if (q.sv > dayN()) return `za ${mn(q.sv - dayN(), 'den', 'dny', 'dní')} odpoledne`;
+  const x = [a, b].find(c => c.vyp),
+    y = [a, b].find(c => lezi(c));
+  if (x) return `počká, až se ${jm(x)} vrátí`;
+  if (y) return `počká, až se ${jm(y)} uzdraví`;
+  if (S.city !== domov()) return 'počká, až budeš doma';
+  return hour() >= 21 ? 'zítra odpoledne' : 'dnes odpoledne';
 }
 /** Kolik je komu let, slovy pro nástěnku. */
 export const vekV = (q: Crew) => (q.vek ? ['mladí', 'dospělí', 'zralí', 'staří'][vekSk(q.vek)] : '');

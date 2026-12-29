@@ -6,7 +6,7 @@ import { kabatu, nalevaSe, topiMesto } from './krajove';
 import { topiVanice, trpeli, zuri } from './vanice';
 import type { Hra } from './base';
 import { spravStroje } from './yard';
-import { S, City, House, Crew, St, clamp, dayN, has, it, jeZam, mod, spend, stat, take, tempV, volne } from '../core/state';
+import { S, City, House, Crew, St, clamp, dayN, has, it, jeZam, mod, radsiNe, spend, stat, take, tempV, volne } from '../core/state';
 import { R, hash } from '../core/rng';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
@@ -206,7 +206,7 @@ export interface StropS {
 /** Kolik jídla ze skladu padne za den na lidi, kteří tu bydlí. */
 export const snedi = (c: City) => Math.max(0, Math.max(0, (c.lidi || 0) - sami(c)) * JI - zahrady(c));
 /** Co se dá jíst, se pozná až u konkrétního kusu: ešus sám nezasytí, guláš v něm ano. */
-const kJidlu = (s: St) => (it(s).food || 0) > 4 && !jeZam(s);
+const kJidlu = (s: St) => (it(s).food || 0) > 4 && !jeZam(s) && !radsiNe(s);
 const jidla = (L: St[]) => L.reduce((a, s) => a + (kJidlu(s) ? s.n : 0), 0);
 /**
  * Kolik dní jídlo doma vydrží, než bude někdo hladový. Parta sní cokoliv, sousedé nechají posledních pár porcí hráči.

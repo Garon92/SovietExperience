@@ -1,4 +1,5 @@
 // Drobnosti, které něco otevřou: noviny, dopisy, kazety, mapy, fotky, ryby. Každá vede k něčemu dalšímu.
+import { vyfoceno } from './moc';
 import { uPohledu } from './pohlednice';
 import { obecM } from '../data/mista';
 import type { Hra } from './base';
@@ -106,6 +107,7 @@ export function vyfot(G: Hra): boolean {
   const c = Math.round((zvl ? 14 : 5) * (1 + mod('trade') / 200) + G.c.danger * 2);
   S.rub += c;
   G.xp(zvl ? 30 : 12);
+  vyfoceno(k);
   stat('fotky');
   G.ui.toast(((zvl && jmenoDomu(B.b)) || MESTO[S.city.split(/[~#]/)[0]]?.cs || 'Sídliště') + ': fotku vzala redakce, +' + c + ' ₽', 'foto', 1);
   return true;
@@ -113,17 +115,17 @@ export function vyfot(G: Hra): boolean {
 /** Jak daleko je nejbližší voda (řeka, přístav, moře). */
 export const kVode = (G: Hra) =>
   Math.min(1e9, ...(G.city.voda || []).map(([a, b, c, d]) => Math.hypot(Math.max(a - G.me.x, 0, G.me.x - c), Math.max(b - G.me.z, 0, G.me.z - d))));
+/** Proč se tu teď chytat nedá; '' = dá. Ptá se napřed, ať udice kvůli odmítnutí nikam neputuje. */
+export function nechyta(G: Hra): string {
+  if (G.floor) return 'Tady nic neplave';
+  const k = kVode(G);
+  if (k > 5) return k < 1e3 ? 'Tady nic neplave. K vodě je to asi ' + Math.ceil((k * 0.42) / 5) * 5 + ' min' : 'V tomhle městě není řeka ani moře';
+  return dnes('ryby') > 3 ? 'Dnes už neberou' : '';
+}
 /** Chytání: hodina na mrazu, výsledek nejistý. V zimě v díře v ledu, kde je voda blízko, berou víc. */
 export async function ryby(G: Hra) {
-  if (G.floor) return void G.ui.toast('Tady nic neplave', 'ryby', -1);
-  const k = kVode(G);
-  if (k > 5)
-    return void G.ui.toast(
-      k < 1e3 ? 'Tady nic neplave. K vodě je to asi ' + Math.ceil((k * 0.42) / 5) * 5 + ' min' : 'V tomhle městě není řeka ani moře',
-      'ryby',
-      -1
-    );
-  if (dnes('ryby') > 3) return void G.ui.toast('Dnes už neberou', 'ryby', -1);
+  const ne = nechyta(G);
+  if (ne) return void G.ui.toast(ne, 'ryby', -1);
   G.lock = true;
   G.me.play('sit');
   audio.sfx('splouch');
@@ -132,6 +134,8 @@ export async function ryby(G: Hra) {
   G.me.play('idle');
   if (!ok || G.mode !== 'volno') return;
   G.pass(60, { rest: true });
+  // koho to u vody složilo, ten už nic nevytáhne
+  if (G.poSmrti()) return;
   pouzij('ryby');
   const v = ['dalny', 'povolzi', 'pobalti', 'jih', 'vsibir', 'jakut'].includes(krajS().id) ? 20 : 0,
     rano = hour() < 9 || hour() > 18 ? 12 : 0,

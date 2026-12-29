@@ -33,6 +33,9 @@ export const naUroven = (l: number) => 50 + l * l * 35;
 /** Stojí na nohou a není pryč. `zran` je čas, do kdy leží, ne ano a ne. */
 export const lezi = (q: Crew) => (q.zran || 0) > S.t;
 export const zdravy = (q: Crew) => !lezi(q) && !q.vyp;
+/** Kde je ten, kdo doma zrovna není. Prázdné = nikde takhle není. */
+export const kdePryc = (q: Crew): string =>
+  !q.vyp ? '' : ({ pan: 'je v zajetí', cesta: 'se veze s tebou', trasa: 'řídí vůz na trase' }[q.vyp] ?? 'je na výpravě');
 /** Kolik parťáků je ve městě doopravdy k ruce: kdo je na výpravě, v zajetí nebo leží, ten vlaku ani trati nepomůže. */
 export const volniTu = (c?: { crew: Crew[] }) => (c?.crew || []).filter(zdravy).length;
 /** Kolik má životů a kolik jich může mít. Kdo stojí ve světě, toho zná svět, ostatní jejich karta. */
@@ -115,7 +118,12 @@ export function domu(G: Game, q: Crew): boolean {
   for (const u of G.druzi.filter(u => u.crew === q)) pustDruha(G, u);
   S.parta = S.parta.filter(x => x !== q);
   c.crew.push(q);
+  cestujeDal(q);
   return true;
+}
+/** Kdo z party zrovna jede do svého města, ten místo uvolní, ale vystoupí až tam: doma zatím nepracuje ani nejí. */
+function cestujeDal(q: Crew) {
+  if ((S.vezu || []).some(v => v.id === q.id && v.jede)) q.vyp = 'cesta';
 }
 /** Kdo padl, jde se domů vyležet. Kdo domov nemá, belhá se dál s hráčem a nebojuje. Vrátí, jak to s ním bude. */
 export function ulehl(G: Game, q: Crew, min: number): string {
@@ -232,6 +240,8 @@ export function zaMnou(G: Game, u: Unit) {
 /** Který z lidí hráče to je: jde s ním, pracuje kolem domu, sedí doma, nebo stojí na hlídce. Voják, cizí a odvlečený ne. */
 export const mujClovek = (u?: Unit | null): Crew | undefined =>
   !u || u.docasny ? undefined : u.crew || (u.npc?.hired ? [...S.parta, ...cityS().crew].find(q => q.id === u.id || 'h' + q.id === u.id) : undefined);
+/** Patří pořád ke hráči: jde s ním, nebo u něj bydlí. */
+export const jeMuj = (q: Crew) => S.parta.includes(q) || Object.values(S.cities).some(c => c.crew?.includes(q));
 /** Vezme někoho ze základny ven, nebo ho pošle domů. */
 export function vem(q: Crew): boolean {
   if (S.parta.includes(q)) {
@@ -239,9 +249,11 @@ export function vem(q: Crew): boolean {
     if (!d) return false;
     S.parta = S.parta.filter(x => x !== q);
     if (!d.crew.includes(q)) d.crew.push(q);
+    cestujeDal(q);
     return true;
   }
-  if (S.parta.length >= kolikParty() || !zdravy(q)) return false;
+  // kdo mezitím odešel, toho už zpátky nikdo nezavolá
+  if (S.parta.length >= kolikParty() || !zdravy(q) || !jeMuj(q)) return false;
   // z vlaku, který stojí doma, se volá na lidi z domu, ne z vagonu
   for (const c of Object.values(S.cities)) if (c.crew?.includes(q)) c.crew = c.crew.filter(x => x !== q);
   S.parta.push(q);
@@ -277,8 +289,12 @@ export function roste(G: Game, L: Crew[], n: number) {
     }
   }
 }
-/** Kam s novým parťákem: jde rovnou s hráčem, nebo počká doma. Prázdné = parta je plná a další už jen mezi obyvatele. */
-export const kamNovy = (): 'doma' | 'parta' | '' => (volnoJmen() < 1 ? '' : S.parta.length < kolikParty() ? 'parta' : domov() ? 'doma' : '');
+/** Kam s novým parťákem: jde rovnou s hráčem, nebo počká doma. Prázdné = parta je plná a další už jen mezi obyvatele.
+ * `za` = kdo mu uvolní místo: kus za kus se vymění vždycky, i když je lidí víc, než kolik jich hráč uživí. */
+export function kamNovy(za?: { q: Crew; jak: 'domu' | 'pryc' }): 'doma' | 'parta' | '' {
+  if (volnoJmen() < 1 && za?.jak !== 'pryc') return '';
+  return S.parta.length < kolikParty() || (za && S.parta.includes(za.q)) ? 'parta' : domov() ? 'doma' : '';
+}
 /** Odejde z místa po svých a zmizí. Kdo se právě přidal k partě, ten zůstane stát jako parťák. */
 export function zmizi(G: Game, u: Unit) {
   const q = u.npc && S.parta.find(x => x.id === u.npc!.c?.id);

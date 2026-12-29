@@ -8,7 +8,7 @@ import type { Mk } from '../ui/ui';
 import type { Vol } from '../data/events';
 import { Unit, SPD } from './units';
 import type { Mood } from '../render/engine';
-import { S, clamp, dayN, mod, propusti, stat, uber } from '../core/state';
+import { S, clamp, dayN, mod, propusti, stat, uber, vyjasni } from '../core/state';
 import { R, hash, rng, lerp } from '../core/rng';
 import { wmat, WU } from '../render/materials';
 import { GB } from '../render/geo';
@@ -1241,7 +1241,7 @@ async function rec(q: Vez, u: Unit) {
                 nrg: 70,
                 food: 25,
                 water: 25,
-                fce: () => void dnesM('byt' + q.c)
+                pred: () => void dnesM('byt' + q.c)
               }
             },
         { cs: 'Přispět na uhlí', ic: 'coin', p: 100, rub: 150, ok: { t: '„To není potřeba,“ a peníze zmizely pod ubrusem.', xp: 15 } },
@@ -1276,7 +1276,13 @@ async function rec(q: Vez, u: Unit) {
               n: o.n,
               fce: () => ((hotovo = true), hotove(q), o.vi ? nauc(o.vi === 'vahy2' ? 4 : q.c, o.vi) : undefined)
             },
-            no: o.ne ? { t: o.ne, hp: -8, fce: () => void (hotovo = true) } : undefined
+            no: o.ne
+              ? {
+                  t: o.ne,
+                  hp: -8, // i s modřinou je to patro za ním: platí to hned, ne až po zavření okna
+                  fce: () => ((hotovo = true), hotove(q))
+                }
+              : undefined
           }) as unknown as Vol
       ),
       kdo
@@ -1437,7 +1443,7 @@ export async function sviceniMajaku(G: Hra, q: Vez) {
   stat('majaku');
   if (kolikMaj() === 7) (S.svit ||= {} as any).moskva = S.svit?.moskva || dayN();
   G.city.sviti = true;
-  S.jasno = S.t + 300;
+  vyjasni(300);
   G.xp(500 + kolikMaj() * 120);
   G.save();
   if (SPD.sim) return;

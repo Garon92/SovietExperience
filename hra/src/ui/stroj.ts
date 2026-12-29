@@ -4,7 +4,7 @@ import { naHlidce } from '../game/obyvatele';
 import type { Ui } from './ui';
 import type { Mach } from '../core/state';
 import type { Stavba } from '../data/vyroba';
-import { S, cityS, has, spend, it, save, um } from '../core/state';
+import { S, JEN_RUKOU, cityS, has, spend, it, save, um } from '../core/state';
 import {
   KULOMET,
   STAVBY,
@@ -227,7 +227,7 @@ export function takt(
   if (r.b) z.push(['rozhlas', '+' + Math.round(r.b * 100) + ' %']);
   if (Math.abs(lid - 1) > 0.01) z.push(['lidé na dvoře', '×' + cz(lid, 2)]);
   if (Y.def(m.k).kw) z.push(['proud', Math.round(sat * 100) + ' %']);
-  if (r.kom) z.push(['kombajn', Y.rt.get(r.kom)?.us === 'jede' ? 'pomáhá' : 'stojí']);
+  if (r.kom) z.push(['kombajn', Y.pomaha(r) ? 'pomáhá' : 'stojí']);
   z.push(['naplno', cz(n, n < 10 ? 1 : 0) + ' za min']);
   // když stojí doopravdy, nedělá nic, i když průměr ještě dobíhá
   return { n, ted: r.us !== 'jede' && !r.uv ? 0 : n * r.use, z };
@@ -269,7 +269,9 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
   };
   /** Co jde vydávat: napřed co ve skladu je, za tím co dvorem prochází a zrovna došlo. */
   const naVydej = () => {
-    const L = ORDER.filter(i => i === m.f || (!ITEMS[i].slot && (skl(i) > 0 || ((Y.y.made[i] || 0) > 0 && !TEKUTE.includes(i)))));
+    const L = ORDER.filter(
+      i => !JEN_RUKOU.has(i) && (i === m.f || (!ITEMS[i].slot && (skl(i) > 0 || ((Y.y.made[i] || 0) > 0 && !TEKUTE.includes(i)))))
+    );
     return [...L.filter(i => skl(i) > 0), ...L.filter(i => skl(i) <= 0)];
   };
   const vyhybka = () => {
@@ -494,7 +496,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       (m.hp > 0 ? moduly() : '') +
       prestavby() +
       (kw > 0 && m.hp > 0 && m.k !== 'reflektor'
-        ? `<div class="mono sm">${r.net >= 0 && Y.nets[r.net]?.have ? `proud ${Math.round(Y.satM(m) * 100)} %, bere ${Math.round(kw)} kW` : m.k === 'elektrolyza' ? `chce aspoň ${LAZEN.sat * 100} % proudu, jinak lázeň ztuhne` : d.recs ? `bez proudu jede na ${RUCNE * 100} %` : 'chybí proud'}</div>`
+        ? `<div class="mono sm">${r.net >= 0 && Y.nets[r.net]?.have ? (m.k === 'elektrolyza' && Y.satKdyby(m) < LAZEN.sat ? `proud ${Math.floor(Y.satKdyby(m) * 100)} %, lázeň chce aspoň ${LAZEN.sat * 100} %` : `proud ${Math.round((d.recs ? Y.satKdyby(m) : Y.satM(m)) * 100)} %, bere ${Math.round(kw)} kW`) : m.k === 'elektrolyza' ? `chce aspoň ${LAZEN.sat * 100} % proudu, jinak lázeň ztuhne` : d.recs ? `bez proudu jede na ${RUCNE * 100} %` : 'chybí proud'}</div>`
         : '') +
       (m.hp > 0 && jdeRidit(m.k)
         ? htmlKdy(Y, m, roz, 'm', blizke(), { slovo: (d.kw || 0) < 0 ? 'Dává proud, jen když' : undefined, proud: (d.kw || 0) > 0 })
@@ -579,10 +581,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
         ui.toast((m.mo?.length || 0) >= tov.mistaM(m) ? 'Další modul se nevejde' : 'Modul vyrobí montáž', 'modul', -1);
     } else if (a === 'dor') tov.naplno(G, m);
     else if (a.startsWith('pr:')) {
-      st.jakoKrok(() => {
-        pred();
-        tov.prestav(G, m, a.slice(3) as any);
-      });
+      st.naMiste(m, () => tov.prestav(G, m, a.slice(3) as any));
       kruh();
     } else if (a === 'voz') tov.pridejVozik(G, m);
     else if (a === 'vsk') st.skladK(m);
@@ -606,11 +605,7 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
       for (const q of Y.y.m) delete q.obl;
       if (!byl) m.obl = 1;
       G.save();
-    } else if (a === 'up')
-      st.jakoKrok(() => {
-        pred();
-        tov.vylepsi(G, m);
-      });
+    } else if (a === 'up') st.naMiste(m, () => tov.vylepsi(G, m));
     else if (a === 'fix') G.fix(m);
     else if (a === 'ammo') {
       const n = nabojiDo(ui, m);

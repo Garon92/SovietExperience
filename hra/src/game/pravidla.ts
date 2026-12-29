@@ -119,13 +119,19 @@ export const ponkVsude = () => tady() === 'stred';
 /** Město, které na mapě není. */
 export const zavrene = (id: string) => ZAVR.has(id);
 export const znaMesto = (id: string) => !ZAVR.has(id) || !!S.zna?.includes(id) || !!S.cities[id];
+/** Město, které na mapě nebylo, na ní teď je. Vrátí true, když je to novinka. */
+export function odhalMesto(id: string): boolean {
+  if (znaMesto(id)) return false;
+  (S.zna ||= []).push(id);
+  zapis('secret', 'Není na mapě: ' + MESTO[id].cs);
+  return true;
+}
 /** Někdo se prořekl: na mapě přibude nejbližší město, které neexistuje. */
 export function prozrad(od: string, km: (a: string, b: string) => number, do_ = 900): string | null {
   const L = [...ZAVR].filter(z => !znaMesto(z)).map(z => [z, km(od, z)] as const);
   L.sort((a, b) => a[1] - b[1]);
   if (!L.length || L[0][1] > do_) return null;
-  (S.zna ||= []).push(L[0][0]);
-  zapis('secret', 'Není na mapě: ' + MESTO[L[0][0]].cs);
+  odhalMesto(L[0][0]);
   return L[0][0];
 }
 

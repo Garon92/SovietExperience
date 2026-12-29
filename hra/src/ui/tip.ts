@@ -1,8 +1,7 @@
 // Vysvětlivky: jedna plovoucí cedulka pro celé rozhraní. Najede se myší (prstem podržet) a řekne, co to je, kolik to dělá a co s tím.
 // Pravidla jsou dole v RULE: [výběr prvku, co o něm říct]. Bere se nejbližší prvek směrem ven, který něco umí říct.
 import { vymena, vynika } from './porovnej';
-import { kOdneseni, minutOdnest } from '../game/zarid';
-import { UTULNE } from '../data/nabytek';
+import { kOdneseni, minutOdnest, pridaUtulna } from '../game/zarid';
 import { oken, naHlidce } from '../game/obyvatele';
 import { maDomov, domov } from '../game/svet';
 import { vazne, zatimNe } from '../game/odjinud';
@@ -17,13 +16,13 @@ import { odkudKratce } from '../data/odkud';
 import { radkyVyroby } from './vyrabi';
 import { ohni, mn } from '../core/rod';
 import type { Ui } from './ui';
-import { cityS, jeZam, prizen, boureCeka, propusti, prehrati, svetloZ, nabiti } from '../core/state';
+import { cityS, jeZam, prizen, radsiNe, boureCeka, propusti, prehrati, svetloZ, nabiti } from '../core/state';
 import { S, St, it, has, kg, maxKg, brzda, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
 import { Slot, Cat } from '../data/items';
 import { UPR } from '../data/dilna';
 import { JM } from '../data/pojmenovane';
 import { uziti } from '../data/uziti';
-import { jidloZ, ucinkyJidla } from '../game/hrnec';
+import { jidloZ, ucinkyJidla, zlePoBrecce } from '../game/hrnec';
 import { ATTR, Attr, FOES, MOD, MYRULES, PERKS, RULES, STATIONS, TRAIT, Trait, rank, RANKS } from '../data/rules';
 import { TAHY } from '../data/najezdy';
 import { jmenoPana, panDomova } from '../game/pani';
@@ -370,6 +369,7 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   if (d.ochr) r.push(['proti záření', d.ochr + ' %', 1]);
   const jidlo = s.i === 'esus' && s.u ? jidloZ(s) : null;
   if (jidlo) for (const [a, b] of ucinkyJidla(jidlo)) r.push([a.toLowerCase(), b, 1]);
+  if (radsiNe(s) && zlePoBrecce()) r.push(['může ti být zle', Math.round(zlePoBrecce() * 100) + ' %', -1]);
   const U = uziti(s.i),
     kde = odkudKratce(s.i, true),
     z = s.jm || d.slot || jidlo || !maDomov(cityS()) ? undefined : vazne(s.i);
@@ -429,7 +429,7 @@ const potreba: Say = (e, t) => {
   if (k === 'warm') {
     r.push(['tady', hrejeCo(t.G, f), f > 0.02 ? 1 : f < -0.02 ? -1 : 0]);
     if (f < 0) r.push(['vydrží', cas(v / -f), v / -f < 90 ? -1 : 0]);
-  } else r.push(['vydrží', cas(v / -f), v / -f < 120 ? -1 : 0]);
+  } else r.push(f < 0 ? ['vydrží', cas(v / -f), v / -f < 120 ? -1 : 0] : ['tady', 'neubývá', 1]);
   if (ved >= 1 && (k === 'warm' || k === 'water' || k === 'nrg'))
     r.push(k === 'warm' ? ['vedro', 'svlékni se'] : ['vedro ubírá', `o ${Math.round(ved * (k === 'water' ? 6 : 5))} % víc`, -1]);
   r.push(['na nule', 'ubývá zdraví', v <= 0 ? -1 : 0]);
@@ -542,7 +542,18 @@ const sance = (u: Unit, t: Tip): T => {
       ['soupeřova rána', `${Math.round(f.dmg[0] * u.k)}–${Math.round(f.dmg[1] * u.k)}`],
       ['pancíř', f.arm]
     ];
-  if (F.my) {
+  if (F.my && F.hazi) {
+    const h = it(F.hazi),
+      rana = F.ranaHodu(u),
+      R = F.dosahHodu(h);
+    if (!F.dohodi(u.x, u.z)) r.push(['hod', 'nedohodíš', -1]);
+    else {
+      if (rana) r.push(['rána uprostřed', `${rana[0]}–${rana[1]}`]);
+      r.push(['zasáhne do', cs(R) + ' m']);
+      // vlastní kyselina hráče neleptá a kouř ani světlice nezraňují; výbuch si nevybírá
+      if ((h.hod === 'ohen' || h.hod === 'vybuch') && u.dist(t.G.me) <= R) r.push(['dosáhne i na tebe', '', -1]);
+    }
+  } else if (F.my) {
     const c = F.chance(u);
     if (!c) r.push(['zásah', 'nedosáhneš', -1]);
     else {
@@ -774,7 +785,7 @@ const znacka: Say = (e, t) => {
     return {
       h: m.l || '',
       p: 'Uložíš si ho doma do komory a klávesou Z ho postavíš.',
-      r: [...(b ? [['trvá', minutOdnest(b) + ' min'] as Row, ['útulno', '+' + (UTULNE[b.kind as string] || 0)] as Row] : [])],
+      r: [...(b ? [['trvá', minutOdnest(b) + ' min'] as Row, ['útulno', '+' + pridaUtulna(S.cities[domov()] || G.c, b.kind as string)] as Row] : [])],
       d: klik('dojít tam a odnést to', false)
     };
   }

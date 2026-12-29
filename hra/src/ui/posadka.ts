@@ -9,7 +9,7 @@ import { JOBS } from '../data/rules';
 import type { Auto } from '../game/obchod';
 import { RUCE, chybiRuce } from '../game/doprava';
 import { procNejde } from '../game/druh';
-import { kolikParty, lezi, mistVeVlaku, stavZdravi, zdravy } from '../game/parta';
+import { kdePryc, kolikParty, lezi, mistVeVlaku, stavZdravi, zdravy } from '../game/parta';
 import { domov } from '../game/svet';
 import { ic, por } from './kit';
 import { T } from './rozhovor';
@@ -49,6 +49,9 @@ export function posadkaVeta(a: Auto): { t: string; zle: boolean } {
     zle: true
   };
 }
+/** „1 další je na výpravě“, „2 další jsou v zajetí“. */
+const kolikPryc = (k: string, n: number) =>
+  `${mn(n, 'další', 'další', 'dalších')} ${n > 1 && n < 5 ? k.replace(/^je /, 'jsou ').replace('veze', 'vezou').replace('řídí vůz', 'řídí vozy') : k}.`;
 /**
  * @param ptam koho se hráč chystá poslat domů: tlačítko se napřed zeptá
  */
@@ -59,7 +62,9 @@ export function htmlPosadka(G: Hra, a: Auto, ptam: string): string {
     kas = mistVeVlaku(),
     d = S.cities[domov()],
     doma = (d?.crew || []).filter(q => !q.vyp),
-    pryc = (d?.crew || []).length - doma.length,
+    /** Kdo doma není a proč, po skupinách: na výpravě, v zajetí, na trase, nebo se veze s hráčem. */ pryc = Object.entries(
+      (d?.crew || []).reduce<Record<string, number>>((o, q) => (q.vyp && (o[kdePryc(q)] = (o[kdePryc(q)] || 0) + 1), o), {})
+    ),
     lezici = (q: Crew) =>
       `<span class="z">${ic('bandage')}leží, ještě ${mn(Math.max(1, Math.ceil((q.zran! - S.t) / 60)), 'hodinu', 'hodiny', 'hodin')}</span>`,
     zdr = (q: Crew) => {
@@ -95,14 +100,14 @@ export function htmlPosadka(G: Hra, a: Auto, ptam: string): string {
     !d
       ? '<p>Domov zatím nemáš. Kdo se přidá, jede s tebou.</p>'
       : !doma.length
-        ? '<p>Nikdo se jménem tam není, všichni jsou s tebou.</p>'
+        ? `<p>Nikdo se jménem tam ${pryc.length ? 'zrovna není' : S.parta.length ? 'není, všichni jsou s tebou' : 'není'}.</p>`
         : doma
             .map(q => {
               const n = procNejde(G, q);
               return `<div class="psr">${por(q.por)}<b>${q.name}</b><p>${lezi(q) ? lezici(q) : `<span>${ic(JOBS[q.job]?.[1] || 'hand')}${nej(q)}</span>`}</p><button class="bt" data-vzit="${q.id}" ${n ? 'disabled' : ''} ${T('Vzít s sebou', n || 'Pojede s tebou a bude bojovat po tvém boku.')}>${ic('walk')}Vzít</button></div>`;
             })
             .join('')
-  }${pryc ? `<p>${mn(pryc, 'další je', 'další jsou', 'dalších je')} na výpravě.</p>` : ''}</div></div>`;
+  }${pryc.map(([k, n]) => `<p>${kolikPryc(k, n)}</p>`).join('')}</div></div>`;
 }
 /** Tváře těch, co jedou s hráčem, do pruhu nahoře. Klik otevře posádku. */
 export const tvare = (co: string): string => {

@@ -1,4 +1,5 @@
 // POZOR, PROZRAZUJE: pohlednice: kde se najdou, jak se pozná jejich místo, vlastní fotka odtamtud a co udělá dvojice doma na zdi.
+import { vyfoceno } from './moc';
 import { plat } from './obchod';
 import type { Hra } from './base';
 import type { Npc } from './people';
@@ -10,6 +11,8 @@ import { jeMale, kMestu } from '../data/mista';
 import { zaber, type Zaber } from '../world/pohmista';
 import { fotoTehdy, fotoTed, fotoZnovu } from '../world/pohlednice';
 import { domov, postav, zaMlada } from './svet';
+import { odhalMesto } from './pravidla';
+import { MESTO } from '../data/cities';
 import { domuLide } from './obyvatele';
 import { kmM } from './doprava';
 import { zapis } from './denik';
@@ -120,6 +123,32 @@ export function zaberPoh(id: string): Zaber | null {
     for (const p of POHLEDY) if (p.m === m) ZAB.set(k(p.id), zaber(E, p));
   }
   return ZAB.get(k(id)) || null;
+}
+/** Kam se dá stoupnout, aby to sedělo: okraj místa, na kterém hra řekne „tady to bylo“. Dovnitř se odjinud než přes okraj nedá. */
+export function kdeStat(G: Hra, id: string): [number, number][] {
+  const Z = zaberPoh(id),
+    l = G.city.lvl;
+  if (!Z) return [];
+  const r = dosahPoh(Z),
+    jine = zdejsi()
+      .filter(p => p.id !== id)
+      .map(p => zaberPoh(p.id))
+      .filter(Boolean) as Zaber[],
+    sedi = (x: number, z: number) => {
+      const d = Math.hypot(x + 0.5 - Z.x, z + 0.5 - Z.z);
+      return d <= r && jine.every(q => Math.hypot(x + 0.5 - q.x, z + 0.5 - q.z) > d);
+    },
+    o: [number, number][] = [],
+    R0 = Math.ceil(r) + 1;
+  for (let x = Math.floor(Z.x) - R0; x <= Z.x + R0; x++)
+    for (let z = Math.floor(Z.z) - R0; z <= Z.z + R0; z++)
+      if (sedi(x, z) && l.free(x, z) && !(sedi(x - 1, z) && sedi(x + 1, z) && sedi(x, z - 1) && sedi(x, z + 1))) o.push([x, z]);
+  return o;
+}
+/** Město z pohlednice, které na mapě nebylo: kdo ji drží v ruce, ten ví, že existuje. Vrátí jeho jméno, když je to novinka. */
+export function odhal(id: string): string {
+  const m = kMestu(POHLED[id].m.split('#')[0]);
+  return odhalMesto(m) ? MESTO[m].cs : '';
 }
 /** Jak blízko se musí dojít, aby to sedělo. */
 export const dosahPoh = (Z: Zaber) => clamp(Z.w * 0.33, 8, 15);
@@ -251,6 +280,7 @@ export function cvakni(G: Hra, id: string): string {
   void ulozObrazek('n' + id, u);
   q.t = dayN();
   if (sviti(p.m)) q.s = 1;
+  vyfoceno(id);
   stat('fotky');
   if (!znovu) {
     stat('dvojice');

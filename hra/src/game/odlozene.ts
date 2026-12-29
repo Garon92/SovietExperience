@@ -71,7 +71,7 @@ export function srovnejVenku(G: Game) {
   }
 }
 /** Nejbližší volné místo, na které se dá dojít. */
-function volnoU(L: Game['lvl'], [x, z]: P2, od: P2): P2 {
+export function volnoU(L: Game['lvl'], [x, z]: P2, od: P2): P2 {
   const K: [number, P2][] = [];
   for (let b = -9; b <= 9; b++)
     for (let a = -9; a <= 9; a++) if (L.in(x + a, z + b) && L.free(x + a, z + b)) K.push([Math.hypot(a, b), [x + a, z + b]]);

@@ -5,7 +5,7 @@ import { S, clamp, dayN, type Crew } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { mn } from '../core/rod';
 import { STAV_V } from '../data/vztahy';
-import { chemie, dvojice, stavV, vsichni, vztah, protejsek } from '../game/vztahy';
+import { chemie, dvojice, kdySvatba, stavV, vsichni, vztah, protejsek } from '../game/vztahy';
 import { ic, por } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
@@ -132,7 +132,7 @@ export function vztahyTab(ui: Ui, host: HTMLElement, zpet: (id?: string) => void
         `${jm(a)} a ${jm(b)}: ${s.cs}`,
         s.t,
         ch.z.slice(0, 5).map(([t, v]) => [t, (v > 0 ? '+' : '−') + Math.abs(v), v > 0 ? 1 : -1] as [string, string, number])
-      )}>${por(b.por, true)}<div><b>${jm(b)}<span style="color:${s.b}">${ic(s.ic)}${s.cs}</span></b><u><i style="${q.v >= 0 ? `left:50%;width:${q.v / 2}%` : `right:50%;width:${-q.v / 2}%`};background:${s.b}"></i></u>${q.h?.length ? `<small>${q.h[0][0]} · ${kdyCs(q.h[0][1])}</small>` : ''}${q.dite ? `<small>${ic('baby')}${q.dite}</small>` : ''}${q.sv ? `<small>${ic('prsten')}svatba ${q.sv <= dayN() ? 'dnes odpoledne' : `za ${mn(q.sv - dayN(), 'den', 'dny', 'dní')}`}</small>` : ''}</div></div>`;
+      )}>${por(b.por, true)}<div><b>${jm(b)}<span style="color:${s.b}">${ic(s.ic)}${s.cs}</span></b><u><i style="${q.v >= 0 ? `left:50%;width:${q.v / 2}%` : `right:50%;width:${-q.v / 2}%`};background:${s.b}"></i></u>${q.h?.length ? `<small>${q.h[0][0]} · ${kdyCs(q.h[0][1])}</small>` : ''}${q.dite ? `<small>${ic('baby')}${q.dite}</small>` : ''}${q.sv ? `<small>${ic('prsten')}svatba ${kdySvatba(q, a, b)}</small>` : ''}</div></div>`;
     },
     karta = () => {
       const q = L.find(x => x.id === vybrany);

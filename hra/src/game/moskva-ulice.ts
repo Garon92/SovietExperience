@@ -572,7 +572,8 @@ const kapsari: Modul = {
       return;
     }
     if (d.faze === 'saha') {
-      if (k.dist(me) > 3.4) d.faze = 'jde';
+      // na koho nedosáhne, tomu nic nevezme, ani když mu zrovna dobíhal čas
+      if (k.dist(me) > 3.4) return void (d.faze = 'jde');
       if (d.ct > 0) return;
       // víc než tam je, z kapsy nevytáhne; z prázdné jde s prázdnou
       const n = Math.min(Math.floor(S.rub), Math.round(clamp(S.rub * 0.05, 30, 400) / 10) * 10);

@@ -6,6 +6,7 @@ import { DRUZICE, MAX_DRUZ, START, MAPY, rampaTxt } from '../data/raketa';
 import type { DruzId } from '../data/raketa';
 import { poRuce } from './obchod';
 import { zPoRuky } from './doprava';
+import { dohotov } from './vyzkum';
 import { skladDoma } from './svet';
 import { frakce } from './moc';
 import { zapis } from './denik';
@@ -63,6 +64,8 @@ export function odpal(G: Hra, id: DruzId): { n: number; stupen: number } | null 
   G.xp(q.n === 1 ? 2500 : 700);
   povest('k', q.n === 1 ? 15 : 4);
   frakce(G, 'vedci', q.n === 1 ? 20 : 8);
+  // vědecká družice zlevní i to, co se právě zkoumá: co už je hotové, je hotové hned
+  dohotov();
   zapis('raketa', `Start ${q.n}: ${d.cs.toLowerCase()} družice`);
   G.checkGoals();
   G.save();

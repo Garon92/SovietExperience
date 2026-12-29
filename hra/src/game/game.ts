@@ -8,7 +8,8 @@ import { zapis } from './denik';
 import { ozveSe } from './obchod';
 import { KRAJ } from '../data/kraje';
 import { vratTelefon } from './venku';
-import { vratZRuky } from './mojeulice';
+import { pamatujVybrane, vratZRuky, type VecU } from './mojeulice';
+import { VYROBIT, cenaKusu } from '../data/nabytek';
 import { partaNaDvore } from './sousede';
 import { lampyVchodu, oblecDomy } from './dum';
 import { odkryto } from './pristav';
@@ -95,7 +96,8 @@ import {
   prehrati,
   svetloZ,
   nabiti,
-  svit
+  svit,
+  tokTepla
 } from '../core/state';
 import { ITEMS, LOOT, THEME } from '../data/items';
 import { planZVraku } from './dilna';
@@ -119,7 +121,7 @@ import { panUvod, ppmVeze, naladaVeze, tikVez, vezTed, vstupVez } from './moskva
 import { tikUlice } from './moskva-ulice';
 import { tikVystava, usadVystavu } from './moskva-vystava';
 import { naladaMetra, teploDole, tikMetro, vstupMetro } from './moskva-metro';
-import { srovnejVenku } from './odlozene';
+import { srovnejVenku, zapis as odlozil } from './odlozene';
 import { mistoU, naladaPodz, obsadPodz, opustPodz, teploPodz, tikPodz, vstupPodz } from './podzemi';
 import * as umim from './umim';
 import { podoba, podobaVenku, naTelo } from './podoba';
@@ -138,7 +140,7 @@ import { mistoPro, ohne, opravRampu, pridej, rozdelej, zapal } from '../world/pr
 import { obecM, jeCast, jeVlak } from '../data/mista';
 import { SEFOVE } from '../data/nepratele';
 import { jeSidlo, sefCeka, sefUvod } from './sefove';
-import { hlavniZ } from './moc';
+import { hlavniZ, odemceno } from './moc';
 import { plnovous } from './tvar';
 import { DOMY, bytyPatra, hloubka, jeByty, jeDum, obytny } from '../world/domy';
 import { tikObdobi } from './obdobi';
@@ -162,10 +164,10 @@ import { zajK } from './umeni';
 import { vidiK, dohledK, zizenK, teploK, smir, zareniK, blato } from './pravidla';
 import { hlidky, obsad, oknoOcc, straze, vBytech, vDomku } from './obsazeni';
 import { RAD_KDO } from '../data/spravci';
-import { naVlaku, vlakJa } from './souprava';
+import { jedeVlak, naVlaku, vlakJa } from './souprava';
 import { teploVoze } from './sila-vlaku';
 import { naladaVlaku, postavObraz, zrusObraz } from './vlak-obraz';
-import { palubaKus, palubaOdhad, proudTu } from './paluba';
+import { odpV, palubaKus, palubaOdhad, proudTu } from './paluba';
 /** Kde může ležet cihla nebo hrst součástek. */
 /** Kde je na první pohled vidět, že je plno. */
 const PLNE = ['uhlak', 'obili', 'bavlna', 'kozesiny', 'vojsko', 'hrob', 'kompoty', 'brambory', 'zila', 'truhlarna', 'sarkofag'];
@@ -618,6 +620,8 @@ export class Game {
   }
   /** Postaví hráče ven na dané místo a přepne svět na ulici. */
   naUlici(p: P2, ry: number) {
+    // v ponožkách se na sníh nechodí
+    S.boots = true;
     druzinaPryc(this);
     this.goalAct = null;
     if (this.floor) {
@@ -823,9 +827,15 @@ export class Game {
     // co sem přišlo s hlasem nebo jako dárek, to příště stojí jinde nebo vůbec: pamatovat si číslo věci nemá smysl
     const ul = p.ul,
       okl = p.okl && this.c.okoli?.[p.okl];
+    let znovu = () => {};
     if (p.dar) darPryc(p.dar);
-    else if (ul) this.c.ulice = this.c.ulice!.filter(q => q !== ul);
-    else if (p.okl) (this.c.okoli ||= {})[p.okl] = 0;
+    else if (ul) {
+      // z vlastního stromu zbude vlastní pařez: stojí tu dál, i když hráč hru zavře nebo ho zrovna drží v ruce
+      const n: VecU | undefined = parez ? ['parez', ul[1], ul[2], ul[3], ul[4], 1, ul[6]] : undefined;
+      this.c.ulice = this.c.ulice!.flatMap(q => (q !== ul ? [q] : n ? [n] : []));
+      if (n) p.ul = n;
+      else znovu = pamatujVybrane(this.c, druh, this.c.venku?.['u:' + ul[6]]);
+    } else if (p.okl) (this.c.okoli ||= {})[p.okl] = 0;
     else if (!p.hl && !p.sta && !p.sez) (this.c.gone ||= {})[klicVeci(this.city, i)] = parez ? 2 : 1;
     if (this.base0) {
       const L = this.city.lvl;
@@ -841,7 +851,11 @@ export class Game {
       p.off = false;
       p.k = druh;
       if (this.c.gone) delete this.c.gone[klic];
-      if (ul) (this.c.ulice ||= []).push(ul);
+      if (ul) {
+        this.c.ulice = [...(this.c.ulice || []).filter(q => q !== p.ul), ul];
+        p.ul = ul;
+      }
+      znovu();
       if (p.okl && okl) this.c.okoli![p.okl] = okl;
       this.bezDvora(() => {
         for (const [q, s, l] of bunky) {
@@ -1325,7 +1339,7 @@ export class Game {
     if ([1, 2].some(n => c.puts[fk(b, sec, f, n)])) {
       const L = bezZasuvek(c, F.lvl.id, F.lvl.boxes);
       for (const s of L) add(S.store, s);
-      if (L.length) this.ui.toast('Co zbylo v zásuvkách po výbavě, je ve skladu', 'crate', 1);
+      if (L.length) this.ui.toast('Co leželo ve starých zásuvkách, je ve skladu', 'crate', 1);
     }
     this.people(F, b, sec, f);
     usadDoma(this, F);
@@ -2089,19 +2103,20 @@ export class Game {
                 ? vuz
                 : this.floor
                   ? T * 0.35 + 2 + (o.rest ? (home ? 12 : 5) : home ? 3 : 0)
-                  : T,
-      needH = maJm('srdceledu') ? 0 : clamp(16 - room, 0, 60) * mrazV() * (o.pytel ? 0.25 : 1);
-    return clamp((mod('heat') - needH) * 0.011 + (needH < 2 ? 0.5 : 0), -0.34, o.fire ? 1.6 : 0.6);
+                  : T;
+    return tokTepla(room, o.pytel, o.fire);
   }
   /** Kolik čeho ubyde za minutu: jídlo, voda, teplo, odpočinek. */
   tok(o: { rest?: boolean; fire?: boolean; pytel?: boolean } = {}): [number, number, number, number] {
-    const eat = (1 + mod('eat') / 100) * (o.rest ? 0.5 : 1),
+    // svačina na cestu platí za jízdy stejně, ať se jede po mapě, nebo uvnitř
+    const eat = (1 + mod('eat') / 100) * (o.rest ? 0.5 : 1) * (jedeVlak() && um('varCesta') ? 0.5 : 1),
       h = prehrati(!!this.floor);
     return [
       0.047 * eat * hladV(),
       0.066 * eat * zizenK(!!this.floor) * zizenV() * (1 + h * 0.06),
       -this.warmFlow(o),
-      o.rest ? 0 : 0.055 * (1 + h * 0.05)
+      // spací vůz odpočinek vrací: počítá se dohromady, ať o únavě nerozhodne, po jak dlouhých kouscích čas běží
+      o.rest ? 0 : 0.055 * (1 + h * 0.05) - (naVlaku() ? odpV() : 0)
     ];
   }
   /** Projde čas, který právě uplynul, po kouscích: topí se jen, dokud je čím, a účinek platí jen, dokud trvá. Jeden dlouhý spánek
@@ -2137,12 +2152,12 @@ export class Game {
     } while (S.t < konec);
     S.t = konec;
   }
-  /** Jak na tom hráč bude za `min` minut na tomhle místě: jídlo, voda a teplo. Nic se nespálí ani nesní. */
-  odhad(min: number, o: { rest?: boolean; fire?: boolean; pytel?: boolean }): [number, number, number] {
+  /** Jak na tom hráč bude za `min` minut na tomhle místě: jídlo, voda a teplo, a kolik odpočinku mu přidá, co ve vlaku sní. Nic se nespálí ani nesní. */
+  odhad(min: number, o: { rest?: boolean; fire?: boolean; pytel?: boolean }): [number, number, number, number] {
     const t = S.t,
       c = this.c,
       topi = c.topi,
-      v = [S.food, S.water, S.warm],
+      v = [S.food, S.water, S.warm, 0],
       vezmeSi = palubaOdhad(this as any);
     S.t += min;
     try {
@@ -2150,7 +2165,7 @@ export class Game {
         min,
         o,
         (_, ub) => {
-          v.forEach((x, i) => (v[i] = clamp(x - ub[i], 0, 100)));
+          for (let i = 0; i < 3; i++) v[i] = clamp(v[i] - ub[i], 0, 100);
           vezmeSi(v);
         },
         paliva()
@@ -2160,7 +2175,7 @@ export class Game {
       if (topi === undefined) delete c.topi;
       else c.topi = topi;
     }
-    return v as [number, number, number];
+    return v as [number, number, number, number];
   }
   pass(min: number, o: { rest?: boolean; fire?: boolean; flow?: boolean; pytel?: boolean } = {}) {
     const d0 = dayN(),
@@ -2182,7 +2197,7 @@ export class Game {
       S.water = clamp(S.water - ub[1], 0, 100);
       S.nrg = clamp(S.nrg - ub[3], 0, 100);
       S.warm = clamp(S.warm - ub[2], 0, 100);
-      if (palu) palubaKus(this as any, d, !!o.rest);
+      if (palu) palubaKus(this as any, d);
       // zóna dýchá: záření se bere podle toho, kolik je zrovna hodin, ne kolik bylo na začátku
       S.t -= d / 2;
       const zar0 = this.rad();
@@ -2846,8 +2861,11 @@ export class Game {
   }
   /** Věci položené na zem (batoh po smrti, kořist z těla). Zůstanou i po návratu. */
   drop(x: number, z: number, L: St[], cs: string, show = true) {
-    const n = this.floor?.rooms[this.floor.map[this.lvl.i(x, z)]]?.flat,
-      k = ['pytel', this.floor ? this.floor.lvl.id : 'ulice', x + ',' + z, cs, ...(n ? [n] : [])].join('|');
+    // schody a chodba jsou byt 0: i to se zapíše, jinak by si pytel vypůjčil adresu z bytu vedle
+    const F = this.floor,
+      k = ['pytel', F ? F.lvl.id : 'ulice', x + ',' + z, cs, ...(F ? [F.rooms[F.map[this.lvl.i(x, z)]]?.flat ?? 0] : [])].join('|');
+    // co leží venku, ukáže plán města
+    if (!F && mujPytel(k)) odlozil(this.c, k);
     if (this.c.boxes[k]) for (const s of L) add(this.c.boxes[k], s);
     else this.c.boxes[k] = L;
     this.bags(show);
@@ -3078,16 +3096,26 @@ export class Game {
   zRozebrani(b: Box) {
     const naradi = this.crowKind() !== 'noha' || has(S.inv, 'hasak') > 0 || [S.eq.zbran, S.eq.zbran2].some(s => s?.i === 'hasak'),
       cele = naradi || this.isStore(b),
-      umi = 1 + mod('oprava') / 160;
+      umi = 1 + mod('oprava') / 160,
+      // co si hráč stloukl sám, z toho nedostane víc, než do toho dal: vždycky o kousek míň
+      strop = this.vlastniVyrobek(b) ? Object.fromEntries(cenaKusu(b.kind as string).map(([i, n]) => [i, Math.max(1, n - 1)])) : {};
     return {
       naradi,
       cele,
       min: naradi ? 12 : 25,
       co: (SCRAP[b.kind as string] || []).map(([i, n]) => {
-        const x = (cele ? n : n / 2) * umi * (i === 'prkna' && has(S.inv, 'pila') ? 1.5 : 1);
+        const x = Math.min((cele ? n : n / 2) * umi * (i === 'prkna' && has(S.inv, 'pila') ? 1.5 : 1), strop[i] ?? 1e9);
         return { i, x, od: Math.max(1, Math.floor(x)), do: Math.max(1, Math.ceil(x)) };
       })
     };
+  }
+  /** Nábytek, který si hráč postavil doma a umí ho sám vyrobit. */
+  vlastniVyrobek(b: Box): boolean {
+    return (
+      VYROBIT.includes(b.kind as string) &&
+      this.isStore(b) &&
+      !!this.c.puts[this.klicBytu(b)]?.some(p => p.k === b.kind && Math.abs(p.x - b.x - b.w / 2) < 0.1 && Math.abs(p.z - b.z - b.d / 2) < 0.1)
+    );
   }
   /** Prázdný nábytek na dosah, od nejbližšího. */
   kRozebrani(): Box[] {
@@ -3103,6 +3131,7 @@ export class Game {
     this.act(this.boxTiles(b), true, async () => {
       const moje = this.isStore(b),
         sut = (b.kind as string) === 'sut',
+        vlastni = this.vlastniVyrobek(b),
         z = this.zRozebrani(b);
       this.me.face(b.x + (b.w - 1) / 2, b.z + (b.d - 1) / 2);
       this.lock = true;
@@ -3125,7 +3154,8 @@ export class Game {
         add(got, mk(i, m));
       }
       cvic('mec', 24, 'rozebrat');
-      this.zRozebraneho(b.kind as string);
+      // na tom, co si hráč stloukl sám, se nic nového nenaučí
+      if (!vlastni) this.zRozebraneho(b.kind as string);
       if (moje) {
         const k = this.klicBytu(b),
           i = (this.c.puts[k] || []).findIndex(p => p.k === b.kind && Math.abs(p.x - b.x - b.w / 2) < 0.1 && Math.abs(p.z - b.z - b.d / 2) < 0.1);
@@ -3272,6 +3302,15 @@ export class Game {
     );
     if (p) this.act(p[p.length - 1] || [this.me.x, this.me.z], false, () => {});
   }
+  /** Zámek je překonaný. Počítá se jen cizí, který opravdu držel, a každý jednou. */
+  private odemkl(d: Door) {
+    const F = this.floor!;
+    if (d.lock > 0 && !this.c.own.includes(fk(F.b.id, F.sec, F.f, d.flat))) {
+      odemceno(d.id);
+      stat('dvere');
+    }
+    d.lock = 0;
+  }
   setDoor(d: Door, open: boolean, how = '') {
     const F = this.floor!;
     F.setDoor(d, open);
@@ -3281,7 +3320,6 @@ export class Game {
       const h = this.house(F.b.id, F.sec),
         mine = this.c.own.includes(fk(F.b.id, F.sec, F.f, d.flat));
       if (!mine && how !== 'balkon' && this.rule('zvon') && !h.rung?.[d.id]) this.calm(-24, 'Bez klepání', 'klepat');
-      stat('dvere');
     }
     if (!open && this.left === d) {
       this.left = null;
@@ -3456,7 +3494,7 @@ export class Game {
         }
         if (um('zamVchod')) h.klic = 1;
       }
-      d.lock = 0;
+      this.odemkl(d);
       this.setDoor(d, true);
       this.xp(5);
       cvic('zam', 12, 'klic');
@@ -3494,7 +3532,7 @@ export class Game {
     }
     if (v.ok) {
       this.xp(6 + d.lock * 3);
-      d.lock = 0;
+      this.odemkl(d);
       this.setDoor(d, true, how);
       return 'otevreno';
     }
@@ -3556,7 +3594,8 @@ export class Game {
       this.save();
       return 'otevreno';
     }
-    d.lock = 0;
+    if (how === 'balkon') d.lock = 0;
+    else this.odemkl(d);
     this.setDoor(d, true, how);
     void h;
     return 'otevreno';

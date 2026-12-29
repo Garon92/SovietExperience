@@ -17,7 +17,25 @@ import { misto } from '../data/mista';
 import { MOSKVA_X, NA_STUPNICI, STANICE, khz } from '../data/radio';
 import { DRUHYH } from '../data/hlasy';
 import { SLOVA } from '../game/sila';
-import { cilH, dnyH, hl, jeTu, kruh, potkani, rad, sigH, slova, slovoH, slys, slysMoskvu, souperZa, vecerHlasu, vel, oMoskve } from '../game/hlasy';
+import {
+  cilH,
+  dnyH,
+  hl,
+  jeTu,
+  kdoDriv,
+  kruh,
+  potkani,
+  rad,
+  sigH,
+  slova,
+  slovoH,
+  slys,
+  slysMoskvu,
+  souperZa,
+  vecerHlasu,
+  vel,
+  oMoskve
+} from '../game/hlasy';
 import { kmM } from '../game/doprava';
 import { cz } from '../game/obchod';
 import { mamQ } from '../game/rezie';
@@ -232,7 +250,7 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
       )}>${SLOVA[s].cs}</em><span>${cas}</span>${
         rz == null
           ? ''
-          : `<span class="${rz < dnyH(h) + 0.6 ? 'z' : 'nj'}" ${T(w.rival || 'Někdo jiný', rz < dnyH(h) + 0.6 ? 'Budou tam dřív. Kdo přijde první, bere všechno.' : 'Když vyrazíš, budeš tam první.')}>${ic('stopy2')}${rz <= 0 ? 'už tam jsou' : 'jdou tam taky · ' + jak(rz)}</span>`
+          : `<span class="${kdoDriv(h) === 'ja' ? 'nj' : 'z'}" ${T(w.rival || 'Někdo jiný', { oni: 'Budou tam dřív. Kdo přijde první, bere všechno.', tesne: 'Bude to těsné. Kdo přijde první, bere všechno.', ja: 'Když vyrazíš, budeš tam dřív.' }[kdoDriv(h)!])}>${ic('stopy2')}${rz <= 0 ? 'už tam jsou' : 'jdou tam taky · ' + jak(rz)}</span>`
       }${pozde ? `<span class="z" ${T('Nestihneš to', 'Než dojedeš, přestane volat a nikdo tam nebude. Chce to rychlejší vůz.')}>${ic('clock')}nestihneš</span>` : ''}${h.ver === 0 && !na ? `<span class="nj" ${T('Nevěříš mu', 'Přijdeš se zbraní v ruce.')}>${ic('gun')}</span>` : ''}${h.vi ? `<span class="nci" ${T('Číslo', 'Bude se hodit u dveří. Co chybí, uslyšíš blíž nebo v noci.')}>${h.vi}</span>` : ''}</div></div>${
         na
           ? `<div class="ndl"><p>${k && w.d !== 'pisnicka' ? 'Odkud přesně, to půjde poznat blíž, nebo v noci.' : w.t}</p>${
@@ -247,9 +265,11 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
                 : ''
             }<div class="nbt">${
               k || tady ? '' : `<button class="bt s g ${poprve()}" data-jet="${m}">${ic('map')}Cesta tam</button>`
-            }<button class="tb ${h.ver === 0 ? 'on' : ''}" data-ver="${h.id}" ${T(
+            }<button class="tb ${h.ver === 0 ? 'on' : ''}" data-ver="${h.id}" ${tady ? 'aria-disabled="true" style="opacity:.45"' : ''} ${T(
               'Nevěřím tomu',
-              'Přijdeš se zbraní v ruce. Past tě nezaskočí, ale kdo volal doopravdy, toho vyděsíš.'
+              tady
+                ? `Tohle se rozhoduje před cestou. ${h.ver === 0 ? 'Máš zbraň v ruce.' : 'Teď už o tobě vědí.'}`
+                : 'Přijdeš se zbraní v ruce. Past tě nezaskočí, ale kdo volal doopravdy, toho vyděsíš.'
             )}>${ic('gun')}Nevěřím</button></div></div>`
           : ''
       }</div>`;
@@ -734,6 +754,8 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
     if ((b = f('[data-ver]'))) {
       const h = hl().L.find(z => z.id === b!.dataset.ver);
       if (!h) return;
+      // na místě už je rozhodnuto: jinak by po načtení stálo venku něco jiného
+      if (jeTu(h)) return void audio.sfx('locked', { vol: 0.35 });
       if (h.ver === 0) delete h.ver;
       else h.ver = 0;
       audio.sfx(h.ver === 0 ? 'reload' : 'click', { vol: 0.5 });

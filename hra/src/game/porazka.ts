@@ -1,6 +1,8 @@
 // POZOR, PROZRAZUJE: prohra pokračuje: kdo tě porazil, rozhodne, kde se probudíš a o co přijdeš. Konec hry jen v tvrdém režimu.
 import type { Hra } from './base';
 import { S, St, add, it, take, mod, maxHp, clamp, stat, um, stranka, val, krajS, maEf, prizen } from '../core/state';
+import { maDomov } from './svet';
+import { naVlaku } from './souprava';
 import { R } from '../core/rng';
 import { dejUc, zrusUc, ucin } from './ucinky';
 import { zapis } from './denik';
@@ -22,12 +24,14 @@ function vezmou(podil: number, zbrane: boolean): St[] {
     cil = L.reduce((a, s) => a + val(s), 0) * podil,
     o: St[] = [];
   let v = 0;
-  // matrjoška je skrýš: nejcennější drobnost v ní nikdo nenajde
-  const skrys = L.some(s => s.i === 'matrjoska') ? L.find(s => it(s).kg < 0.4 && s.i !== 'matrjoska') : null;
+  // matrjoška je skrýš: jeden kus nejcennější drobnosti v ní nikdo nenajde a ji samotnou nikdo nechce
+  const panenka = L.find(s => s.i === 'matrjoska'),
+    skrys = panenka ? L.filter(s => it(s).kg < 0.4 && s.i !== 'matrjoska').sort((a, b) => val(b) / b.n - val(a) / a.n)[0] : null;
   for (const s of L) {
     if (v >= cil) break;
-    if (s === skrys || (!zbrane && it(s).slot)) continue;
-    const n = s.n > 1 ? Math.max(1, Math.ceil(s.n * 0.7)) : 1;
+    const jde = s.n - (skrys && (s === skrys || s === panenka) ? 1 : 0);
+    if (jde <= 0 || (!zbrane && it(s).slot)) continue;
+    const n = jde > 1 ? Math.max(1, Math.ceil(jde * 0.7)) : 1;
     v += (val(s) / s.n) * n;
     const x = take(S.inv, s, n);
     if (x) add(o, x);
@@ -35,6 +39,13 @@ function vezmou(podil: number, zbrane: boolean): St[] {
   return o;
 }
 export function porazka(G: Hra): Porazka {
+  const p = coBylo(G);
+  // probuzení je jinde než poslední rána: ať je jasné, kde hráč je a kam se pro věci vrací
+  if (!['dvur', 'zajeti'].includes(p.id))
+    p.L.push(naVlaku() || maDomov(G.c) ? ['home', 'Nakonec jsi doma'] : ['boots', 'Nakonec jsi na kraji města']);
+  return p;
+}
+function coBylo(G: Hra): Porazka {
   const z = G.zabil,
     L: [string, string][] = [],
     zver = !!z && ['pes', 'vlk', 'krysa', 'medved'].includes(z.k),
@@ -111,7 +122,7 @@ export function porazka(G: Hra): Porazka {
     if (b) {
       delete S.eq.nohy;
       G.drop(G.me.x, G.me.z, [b], 'Tvoje boty', true);
-      L.push(['boot', F ? 'Boty zůstaly nahoře' : 'Boty zůstaly ležet na místě']);
+      L.push(['boot', F && !naVlaku() ? 'Boty zůstaly v domě ' + F.b.no : 'Boty zůstaly ležet na místě']);
       G.tipSem('boot');
     }
     S.boots = true;
@@ -162,7 +173,7 @@ export function porazka(G: Hra): Porazka {
   if (rub) L.push(['coin', rub + ' ₽ je pryč']);
   if (x.length) {
     const k = G.skrysGangu(x);
-    L.push(['bag', x.length + '× z batohu' + (k ? ': víš, kam to odnesli' : '')]);
+    L.push(['bag', x.length + '× z batohu' + (k ? ': ' + k : '')]);
   }
   if (klid) return { id: 'okraden', cs: 'Našli tě včas', t: 'Dvě babky, sáňky a deka. Nic nechybí.', ic: 'svicka', L, o: [] };
   return { id: 'okraden', cs: 'Okradli tě', t: 'Probouzíš se v ' + (F ? 'cizí předsíni' : 'závěji') + '. Kapsy naruby.', ic: 'mask', L, o: [] };

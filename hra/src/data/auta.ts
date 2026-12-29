@@ -477,7 +477,7 @@ export const VYLEPSENI: VylD[] = [
     id: 'kamna',
     cs: 'Kamínka',
     ic: 'fire',
-    t: 'na cestě neprochladneš',
+    t: 'uvnitř je o 14 stupňů tepleji',
     c: [
       ['ocel', 4],
       ['trubka', 2],

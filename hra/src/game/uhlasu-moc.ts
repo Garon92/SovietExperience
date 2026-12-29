@@ -17,6 +17,7 @@ import { cenaTrafa, dokonciOpravu, pustilSe, reseni, vyreseno } from './moc';
 import { VYNOS } from './vynosy';
 import { cilPatro, kdeSidli } from './obsazeni';
 import { cvic } from './vyvoj';
+import { uzHotovo } from './hlasy';
 import type { Velky } from './hlasy';
 import { potizHlasu, slib } from './hlas-moc';
 import { maVchod } from './adresa';
@@ -42,6 +43,15 @@ const volba = (cs: string, ic: string, ok: Vol['ok'], x: Partial<Vol> = {}): Vol
 /** Co se dá u takového hlasu dělat. */
 export function volbyMoci(G: Hra, v: V): Vol[] {
   const pryc = volba('Zatím to nechat', 'zpet', { t: 'Zůstali stát pod lampou.' }, { hned: 1 });
+  // co už je hotové, to se neslibuje a záloha se na to nebere: jen poděkují
+  if (uzHotovo(v))
+    return [
+      volba('Zastavit se u nich', 'people', {
+        t: v.maly!.moc === 'svetlo' ? '„Už svítíme. Vážně.“' : '„Už je pryč. Slyšíš to ticho?“',
+        hl: 2,
+        xp: 30
+      })
+    ];
   switch (v.maly!.moc) {
     case 'potiz': {
       const p = potizHlasu(v.id);
@@ -77,7 +87,7 @@ export function volbyMoci(G: Hra, v: V): Vol[] {
             },
             { da: r.tech.zbo }
           ),
-          p: r.tech.sance,
+          p: r.tech.zaklad,
           no: {
             t: 'Nepovedlo se. Půlka materiálu je pryč.',
             pred: () => pustilSe(p, 90),

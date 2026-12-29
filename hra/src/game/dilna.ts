@@ -22,14 +22,10 @@ export function uroven(G: Hra, st: Misto): number {
 }
 /** Doma se bere i ze skladu, venku jen z batohu. */
 export const kolik = (G: Hra, i: string) => volne(S.inv, i) + (G.isHome() ? volne(S.store, i) : 0);
-/** Zaplatí suroviny. Z předělané zbraně se nejdřív vyndají náboje, stejně jako při rozebrání. */
+/** Zaplatí suroviny. Náboje z předělané zbraně zůstanou, stejně jako při rozebrání. */
 export const zaplatSur = (G: Hra, c: [string, number][]) => {
   const Ls = G.isHome() ? [S.store, S.inv] : [S.inv];
-  for (const [i, n] of c) {
-    const nabite = ITEMS[i].ammo ? Ls.flatMap(L => L.filter(s => s.i === i && s.z! > 0)) : [];
-    spend(Ls, i, n);
-    for (const s of nabite) if (!Ls.some(L => L.includes(s))) add(S.inv, { i: ITEMS[i].ammo!, n: s.z! });
-  }
+  for (const [i, n] of c) spend(Ls, i, n);
 };
 export const mamSur = (G: Hra, c: [string, number][]) => c.every(([i, n]) => kolik(G, i) >= n);
 export const znaPlan = (r: { id: string; plan?: 1 }) => !r.plan || S.plany.includes(r.id);
@@ -86,16 +82,8 @@ export function rozpis(G: Hra, r: Recept, k = 1): Rozpis {
             dost = (x: Recept) => nutne(x).every(([j, m]) => kol(j) >= m * Math.ceil(ch / x.n)),
             // napřed z hotového, a když musí vzniknout i něco cestou, zkusí se každý postup
             H = Q.find(dost);
-          for (const q of H ? [H, ...Q.filter(x => x !== H)] : Q) {
-            const kk = Math.ceil(ch / q.n),
-              bylo = [{ ...mam }, { ...pol }, [...kroky]] as const;
-            if (jdi(q, kk, [...cesta, i])) {
-              mam[i] = kol(i) + kk * q.n;
-              pol[i] = (pol[i] || 0) + kk * q.n;
-              break;
-            }
-            [mam, pol, kroky] = [{ ...bylo[0] }, { ...bylo[1] }, [...bylo[2]]];
-          }
+          // jedním postupem, a když to nevyjde, celými várkami z několika
+          if (!jeden(H ? [H, ...Q.filter(x => x !== H)] : Q, i, ch, cesta)) smes(Q, i, ch, cesta);
         }
         const zb = kol(i) - n;
         if (zb < 0) {
@@ -109,6 +97,54 @@ export function rozpis(G: Hra, r: Recept, k = 1): Rozpis {
       kroky.push([r, k]);
       return ok;
     };
+  /** Pokryje `ch` kusů věci celými várkami různých postupů. Když to nejde, nechá všechno, jak bylo. */
+  const smes = (Q: Recept[], i: string, ch: number, cesta: string[]): boolean => {
+    if (Q.length < 2) return false;
+    const bylo = [{ ...mam }, { ...pol }, [...kroky]] as const,
+      zpet = () => void ([mam, pol, kroky] = [{ ...bylo[0] }, { ...bylo[1] }, [...bylo[2]]]),
+      zkus = (q: Recept, kk: number) => (zpet(), !kk || jdi(q, kk, [...cesta, i])),
+      /** nejvíc várek jednoho postupu z toho, co je */
+      strop = (q: Recept) => {
+        let a = 0,
+          b = Math.ceil(ch / q.n) + 1;
+        while (b - a > 1) {
+          const m = (a + b) >> 1;
+          if (zkus(q, m)) a = m;
+          else b = m;
+        }
+        return a;
+      },
+      N = Q.map(q => [q, strop(q)] as const).filter(x => x[1]);
+    // ani kdyby si postupy nebraly navzájem suroviny
+    if (N.length > 1 && N.reduce((a, [q, m]) => a + q.n * m, 0) >= ch)
+      for (let kk = N[0][1]; kk >= 0; kk--) {
+        const [q] = N[0];
+        if (!zkus(q, kk)) continue;
+        if (kk) {
+          mam[i] = kol(i) + kk * q.n;
+          pol[i] = (pol[i] || 0) + kk * q.n;
+        }
+        const zb = ch - kk * q.n,
+          dal = N.slice(1).map(x => x[0]);
+        if (zb <= 0 || jeden(dal, i, zb, cesta) || smes(dal, i, zb, cesta)) return true;
+      }
+    zpet();
+    return false;
+  };
+  /** Zbytek jedním z postupů. */
+  const jeden = (Q: Recept[], i: string, ch: number, cesta: string[]): boolean => {
+    for (const q of Q) {
+      const kk = Math.ceil(ch / q.n),
+        bylo = [{ ...mam }, { ...pol }, [...kroky]] as const;
+      if (jdi(q, kk, [...cesta, i])) {
+        mam[i] = kol(i) + kk * q.n;
+        pol[i] = (pol[i] || 0) + kk * q.n;
+        return true;
+      }
+      [mam, pol, kroky] = [{ ...bylo[0] }, { ...bylo[1] }, [...bylo[2]]];
+    }
+    return false;
+  };
   jdi(r, k, [r.out]);
   return { kroky, chybi: Object.entries(chybi), pol: Object.entries(pol) };
 }
@@ -185,6 +221,7 @@ export function vyrob(G: Hra, r: Recept, k = 1, V?: St[], pol = false): boolean 
     kus = d.slot ? r.n * k : 1;
   for (let i = 0; i < kus; i++) {
     const s = kusy(r.out, r.n * k, um0 * 1.4 + l * 12 + mod('oprava') * 0.4, Math.min(3, l - 1 + (um0 >= 60 ? 1 : 0)));
+    if (d.slot && r.id !== r.out) s.rc = r.id;
     if (pol) add(V!, s);
     else uloz(G, s);
   }
@@ -232,8 +269,8 @@ export function vymen(G: Hra, s: St, i: number, m: string): boolean {
   return true;
 }
 /** Kolik materiálu ve věci opravdu je: podle receptu, u nalezené podle toho, co z ní zbude. Nic = neví se, hráč ji nevyrobí. */
-function obsah(i: string): Record<string, number> | null {
-  const r = RECM[i];
+function obsah({ i, rc }: St): Record<string, number> | null {
+  const r = RECM[rc || i] || RECM[i];
   return r
     ? Object.fromEntries(r.need.map(([x, n]) => [x, n / Math.max(1, r.n)]))
     : ROZ[i]
@@ -244,7 +281,7 @@ function obsah(i: string): Record<string, number> | null {
 function vraceno(s: St, bez = -1): Record<string, number> {
   const d = ITEMS[s.i],
     P = puvodni(d),
-    O = obsah(s.i),
+    O = obsah(s),
     V: Record<string, number> = {};
   if (s.mt)
     dilyVeci(d).forEach((x, j) => {
@@ -258,7 +295,7 @@ function vraceno(s: St, bez = -1): Record<string, number> {
 function zDilu(s: St, i: number): number {
   const d = ITEMS[s.i],
     n = Math.floor(dilyVeci(d)[i].n / 2),
-    O = obsah(s.i),
+    O = obsah(s),
     m = dily(s)[i];
   return m !== puvodni(d)[i] || !O ? n : Math.max(0, Math.min(n, Math.floor((O[m] || 0) - (vraceno(s, i)[m] || 0))));
 }
@@ -377,11 +414,11 @@ export function zbytky(s: St): [string, number][] {
   const d = ITEMS[s.i],
     L: Record<string, number> = {},
     u = um('mecBourat') ? 0.75 : 0.5;
-  if (ROZ[s.i] || RECM[s.i]) for (const [i, n] of zbude(s.i, u)) L[i] = n;
+  if (ROZ[s.i] || RECM[s.i]) for (const [i, n] of zbude(s.i, u, s.rc)) L[i] = n;
   else if (d.slot) puvodni(d).forEach((m, j) => ITEMS[m] && dily(s)[j] === m && (L[m] = (L[m] || 0) + 1));
   if (s.mt) {
     const P = puvodni(d),
-      O = obsah(s.i),
+      O = obsah(s),
       V = vraceno(s);
     // co se vrátilo při výměně, to ve věci už není
     if (O)

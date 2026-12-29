@@ -90,6 +90,8 @@ export function nalezOkno(ui: Ui, id: string) {
   let od = performance.now(),
     mapa = false;
   P.drzel(id);
+  const nove = P.odhal(id);
+  if (nove) ui.toast('Nové na mapě: ' + nove, 'map', 1);
   audio.sfx('paper', { vol: 0.7 });
   const sam = setTimeout(() => k.isConnected && !videl() && otoc(), 2600),
     dal = () => {
@@ -225,6 +227,7 @@ export function pohDetail(ui: Ui, id: string) {
   ho.addEventListener('click', ev => {
     if (!(ev.target as HTMLElement).closest('[data-a=mapa]')) return;
     ev.stopPropagation();
+    P.odhal(p.id);
     ui.map('zeme', p.m.split('#')[0]);
   });
 }

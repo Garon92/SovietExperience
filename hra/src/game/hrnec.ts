@@ -2,6 +2,7 @@
 import { sytiV } from './souprava';
 import { jdeTopit, kolikVareni, zatop } from './stanice';
 import { jedlici } from './domov';
+import { naVareni } from './paluba';
 import type { Hra } from './base';
 import { nemocV } from './vliv';
 import { S, St, it, add, has, spend, um, povol, clamp, stat, maJm, mod, dayN, dnes, pouzij, stranka, mk, cityS, obdobi } from '../core/state';
@@ -77,6 +78,24 @@ const obvykle = (j: Jidlo) =>
     .map(t => (t[0] === '=' ? t.slice(1).split('/')[0] : Object.keys(ITEMS).find(i => t.split('/').includes(ITEMS[i].druh || '')) || 'voda'));
 /** Jedna porce, jaká z receptu vyjde: podle ní je vidět, co jídlo udělá, ještě než se uvaří. */
 export const porceZ = (j: Jidlo, X?: string[] | null): St => ({ i: 'esus', n: 1, u: [j.id, String(vPorci(j, X?.length ? X : obvykle(j)))] });
+/** Uvaří totéž `k`× po sobě. Suroviny na další várky zatím nikdo nesní. Vrátí jídlo, kolik porcí opravdu vzniklo a jaká je ta poslední. */
+export function uvarVic(G: Hra, L: string[], k: number): { j: Jidlo; porci: number; porce: St } | null {
+  const pred = S.stats.uvareno || 0;
+  let o: { j: Jidlo; porci: number; porce: St } | null = null;
+  try {
+    for (let q = 0; q < k; q++) {
+      naVareni.clear();
+      for (const i of L) if (i && i !== 'sekera') naVareni.set(i, (naVareni.get(i) || 0) + k - q - 1);
+      const u = [String(vPorci(coZToho(L.filter(Boolean)) || BRECKA, L.filter(Boolean)))],
+        j = uvar(G, L);
+      if (!j) break;
+      o = { j, porci: (S.stats.uvareno || 0) - pred, porce: { i: 'esus', n: 1, u: [j.id, ...u] } };
+    }
+  } finally {
+    naVareni.clear();
+  }
+  return o;
+}
 export function uvar(G: Hra, L: string[]): Jidlo | null {
   // koho to mezitím složilo, ten už nevaří
   if (G.poSmrti()) return null;
@@ -115,6 +134,8 @@ export const jidloZ = (s: St): Jidlo => receptZ(s.u?.[0]);
 /** Kolik jídla je v jednom ešusu. */
 export const sytost = (s: St) => Math.round(+(s.u?.[1] || 38) * (1 + mod('jidlo') / 100) * sytiV());
 export const jakDlouho = (m: number) => Math.round(m * (1 + S.dov.var / 140) * (povol('kuchar') ? 1.6 : 1));
+/** Jaká je šance, že bude po Břečce zle. */
+export const zlePoBrecce = () => (stranka('zaludek') ? 0 : Math.min(0.9, 0.5 * nemocV()));
 /** Sní jeden ešus: co udělá s tělem a jak dlouho to vydrží. */
 export function ucinkyEsusu(s: St, L: St[]) {
   const j = jidloZ(s);
@@ -123,7 +144,8 @@ export function ucinkyEsusu(s: St, L: St[]) {
   S.warm = clamp(S.warm + (j.warm || 8), 0, 100);
   if (j.lek) zrusUc(j.lek);
   if (j === BRECKA) {
-    if (!stranka('zaludek') && R.ch(Math.min(0.9, 0.5 * nemocV()))) dejUc('otrava', 300);
+    const zle = zlePoBrecce();
+    if (zle && R.ch(zle)) dejUc('otrava', 300);
   } else {
     for (const u of Z_JIDLA) if (!j.e.some(x => x[0] === u)) zrusUc(u);
     for (const [u, m] of j.e) dejUc(u, jakDlouho(m));

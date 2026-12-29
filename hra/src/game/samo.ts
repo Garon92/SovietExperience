@@ -4,6 +4,7 @@ import type { Unit } from './units';
 import { SPD, wait } from './units';
 import { S, it, maxHp, has } from '../core/state';
 import { ITEMS } from '../data/items';
+import { DOSAH_HODU } from '../data/boj';
 
 type Tah = { u: Unit; v: number };
 /** Proč to samo nejde. Prázdné znamená, že jde. */
@@ -47,9 +48,12 @@ async function krok(F: Fight) {
     bezi = L.filter(u => !u.uteka),
     cile = bezi.length ? bezi : L;
   if (!cile.length) return F.done();
-  // letí sem granát: pryč z kruhu
-  const H = L.filter(u => u.plan?.t === 'hod').map(u => u.plan!),
-    hori = (x: number, z: number) => H.some(p => vzd(p, x, z) < 2.6);
+  // letí sem granát: pryč z kruhu, nebo za roh. Každý sahá jinak daleko a před čím hráče chrání výstroj, tomu neuhýbá
+  const chrani: Record<string, boolean> = { kour: true, zar: S.eq.oblicej?.i === 'svarbryle', plyn: S.eq.oblicej?.i === 'gp5' },
+    H = L.filter(u => u.plan?.t === 'hod')
+      .map(u => ({ ...u.plan!, h: ITEMS[u.foe!.hod || 'molotov'].hod! }))
+      .filter(p => !chrani[p.h]),
+    hori = (x: number, z: number) => H.some(p => vzd(p, x, z) <= DOSAH_HODU[p.h] && G.lvl.los([p.x, p.z], [x, z]));
   if (hori(me.x, me.z)) {
     const q = kam(F, F.ap, (x, z, c) => (hori(x, z) ? null : c));
     if (q) return F.click(...q);

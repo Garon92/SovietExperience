@@ -76,10 +76,19 @@ export function vyzkumOkno(ui: Ui, kam = '') {
     const n = davek(u),
       h = hotovoD(u),
       v = Y ? Y.zaMin(300).v : 0,
+      R = Y ? Y.y.m.filter(m => m.k === 'ustav').map(m => Y.rt.get(m)) : [],
+      pracuje = R.some(r => r && (r.us === 'jede' || r.uv)),
+      chybi = R.find(r => r?.us === 'ceka' && r.um)?.um,
       F = S.vyzF || [];
-    return `<div class="ted">${ikona(u)}<div><b>${u.cs}${u.nek ? ' ' + (stupenN(u.id) + 1) : ''}</b><p>${velke(u.h)}.</p><div class="vbar"><i style="width:${Math.min(100, (h / n) * 100)}%"></i></div></div><div class="cis"><span ${T('Hotovo', 'Dávka je po jednom výkresu od každé barvy.')}>${Math.floor(h)} z ${n}</span><span class="${v ? '' : 'no'}" ${T('Tempo', 'Víc ústavů, moduly a rozhlas výzkum zrychlí. Minuty jsou skutečné, ne herní.', [['ústavů tady', String(ust)]])}>${v ? `${v.toFixed(1).replace('.', ',')} za min · ${zbyva((n - h) / v)}` : ust ? 'stojí, chybí výkresy' : 'chybí Ústav'}</span></div><div class="bar">${barvy(
-      u
-    )
+    return `<div class="ted">${ikona(u)}<div><b>${u.cs}${u.nek ? ' ' + (stupenN(u.id) + 1) : ''}</b><p>${velke(u.h)}.</p><div class="vbar"><i style="width:${Math.min(100, (h / n) * 100)}%"></i></div></div><div class="cis"><span ${T('Hotovo', 'Dávka je po jednom výkresu od každé barvy.')}>${Math.floor(h)} z ${n}</span><span class="${pracuje ? '' : 'no'}" ${T('Tempo', 'Víc ústavů, moduly a rozhlas výzkum zrychlí. Minuty jsou skutečné, ne herní.', [['ústavů tady', String(ust)]])}>${
+      !ust
+        ? 'chybí Ústav'
+        : !pracuje
+          ? 'stojí' + (chybi ? ', chybí ' + it(chybi).cs.toLowerCase() : '')
+          : v
+            ? `${v.toFixed(1).replace('.', ',')} za min · ${zbyva((n - h) / v)}`
+            : 'pracuje na první dávce'
+    }</span></div><div class="bar">${barvy(u)
       .map(i => `<span class="c1 ${skl(i) ? '' : 'no'}" ${T(it(i).cs, odkud(i), [['v zásobách', String(skl(i))]])}>${im(i)}${skl(i)}</span>`)
       .join(
         ''

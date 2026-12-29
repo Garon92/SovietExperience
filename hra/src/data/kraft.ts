@@ -242,12 +242,24 @@ export const ROZ: Record<string, [string, number][]> = Object.fromEntries(
 );
 const SLOZENE = new Set(['nastroj', 'cennost', 'zbran', 'odev']);
 /** Co z věci zbude: vlastní seznam, nebo část receptu. Suroviny, jídlo, léky a střelivo se nerozebírají. u = jak velký díl se zachrání. */
-export function zbude(i: string, u = 0.5): [string, number][] {
+export function zbude(i: string, u = 0.5, rc?: string): [string, number][] {
   const d = ITEMS[i],
-    r = RECM[i];
-  let L: [string, number][] = (ROZ[i] || (r && SLOZENE.has(d?.cat) ? r.need.map(([x, n]) => [x, n / 2 / Math.max(1, r.n)]) : [])).map(
-    ([x, n]) => [x, Math.floor(n * u * 2)] as [string, number]
-  );
+    r = RECM[i],
+    v = rc && rc !== i ? RECM[rc] : undefined;
+  let L: [string, number][];
+  if (v) {
+    // vyrobeno jinak: zbude z toho, co do věci opravdu přišlo, a aspoň jeden kus
+    const z = v.need.map(([x, n]) => [x, n / v.n] as [string, number]);
+    L = z.map(([x, n]) => [x, Math.floor(n * u)]);
+    if (!L.some(x => x[1]))
+      L = z
+        .filter(x => x[1] >= 1)
+        .slice(-1)
+        .map(([x]) => [x, 1]);
+  } else
+    L = (ROZ[i] || (r && SLOZENE.has(d?.cat) ? r.need.map(([x, n]) => [x, n / 2 / Math.max(1, r.n)]) : [])).map(
+      ([x, n]) => [x, Math.floor(n * u * 2)] as [string, number]
+    );
   L = L.filter(x => x[1] > 0);
   const vaha = () => L.reduce((a, [x, n]) => a + ITEMS[x].kg * n, 0),
     kusu = () => L.reduce((a, x) => a + x[1], 0);

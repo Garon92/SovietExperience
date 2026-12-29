@@ -821,9 +821,9 @@ export function seberPast(G: Game, p: Past) {
   });
 }
 // ——— zezadu ———
-/** Stojí hráč soupeři za zády? */
-export const zezadu = (G: Game, u: Unit) => {
-  const a = Math.atan2(G.me.px - u.px, G.me.pz - u.pz);
+/** Stojí hráč (nebo ten, kdo zrovna útočí) soupeři za zády? */
+export const zezadu = (G: Game, u: Unit, kdo: Unit = G.me) => {
+  const a = Math.atan2(kdo.px - u.px, kdo.pz - u.pz);
   let d = Math.abs(a - u.ry) % 6.283;
   if (d > 3.1416) d = 6.283 - d;
   return d > 1.75;

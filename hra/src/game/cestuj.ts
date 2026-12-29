@@ -110,7 +110,7 @@ export function dnyPryc(G: Hra, d0: number, /** čím hráč jede: to v mrazu ne
   // každý den se všemi příjmy, daněmi a lhůtami, ať je cesta jakkoliv dlouhá
   for (let i = 1; i <= n; i++) {
     S.t = i === n ? ted : (d0 + i - 1) * 1440 + 360;
-    denSvazu(G, V);
+    denSvazu(G, V, jede);
     denTras(G, V);
     denDvoru(G, V, true);
     denKrajove(G, V);
@@ -224,6 +224,29 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
     dal = () => poPrijezdu(G, c, nov, N);
   prijezd ? prijezd(nov, dal) : dal();
   return 'ok';
+}
+/**
+ * Stěhování: co se v cíli dělo do odjezdu, prožili jen ti, kdo tam byli, a s tím, co tam stálo.
+ * Musí se to dopočítat dřív, než se vyloží nová posádka a výbava; ty si pak odžijí jen cestu.
+ */
+export function dozenDoOdjezdu(G: Hra, od: number) {
+  const n = G.c,
+    ted = S.t,
+    pryc = n.left ? od - n.left : 0,
+    N: string[] = [];
+  if (pryc <= 60) return;
+  S.t = od;
+  try {
+    // dvůr, který se počítá po dnech, má tohle za sebou
+    const g = n.tok ? '' : G.catchUp(pryc);
+    if (g) N.push(g);
+    doma(G, Math.floor(pryc / 1440), N);
+  } finally {
+    S.t = ted;
+  }
+  n.left = od;
+  // aby se to nepletlo s tím, co přibude po nastěhování
+  G.vzkazy.push(...N.map(x => x.replace(/^Doma přibylo/, `${misto(n.id)!.cs}, než jste přijeli`)));
 }
 /** Dožene, co se tu dělo, když tu hráč nebyl. */
 export function dozen(G: Hra): string[] {

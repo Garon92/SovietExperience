@@ -209,8 +209,8 @@ for (const [prani, pn] of [
 }
 
 // ——— co řekne o ránu, to ráno opravdu přijde ———
-for (const rysy of [[], ['verny'], ['stridmy']])
-  for (const mood of [-2, 0, 2])
+for (const rysy of [[], ['verny'], ['stridmy'], ['opilec'], ['cynik']])
+  for (const mood of [-2, -0.5, 0, 2])
     for (const ver of [15, 50, 90])
       for (const jidlo of [true, false]) {
         const { G, q } = scena('doma', false, { ver, mood }, rysy);
@@ -220,6 +220,7 @@ for (const rysy of [[], ['verny'], ['stridmy']])
         for (const x of [...S.parta, ...G.c.crew]) x.job = nikdoNevari ? 'hlida' : 'vari';
         const { v, h, hlad } = D.vernostZitra(G, q),
           pred = q.ver!;
+        S.t += 1440;
         denDoma(G, [], bez);
         const ted = najdi(q.id)?.ver ?? 0;
         const sedi = (x: number) => Math.abs(ted - Math.max(0, Math.min(100, pred + x))) < 0.6;

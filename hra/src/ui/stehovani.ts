@@ -1,16 +1,16 @@
 // Stěhování domova: vlak nebo kolona nakreslená tak, jak pojede, a v každém voze je vidět, co veze. Nic víc se nevybírá.
 import type { Ui } from './ui';
-import { S, it, sviti, clamp } from '../core/state';
+import { S, it, sviti, clamp, dayN } from '../core/state';
 import { mn } from '../core/rod';
 import { misto, jeMale } from '../data/mista';
 import { MESTO } from '../data/cities';
 import { domov } from '../game/svet';
-import { Co, Kus, StehPlan, NAKLADAK, VUZ, kamJde, planSteh, vzdycky } from '../game/stehovani';
+import { Co, Kus, StehPlan, NAKLADAK, VUZ, kamJde, planSteh, prijezdSteh, vzdycky } from '../game/stehovani';
 import { stehujSe } from '../game/stehfilm';
 import { poKolejich } from '../game/koleje';
 import { kmM } from '../game/doprava';
 import { audio } from '../audio/audio';
-import { ic, im, dni } from './kit';
+import { ic, im } from './kit';
 import { T } from './rozhovor';
 
 export const STEHCSS = `
@@ -111,6 +111,8 @@ export function stehovaniOkno(ui: Ui, kam?: string) {
     }${P ? telo(P, v) : ''}`;
   };
   const telo = (P: StehPlan, v: string) => {
+    const den = Math.floor(prijezdSteh(P) / 1440) + 1,
+      noci = den - dayN();
     const veze = P.K.reduce((a, k) => a + k.jede, 0),
       vuz: [string, string, string] = P.vlak ? ['vagon', 'vagony', 'vagonů'] : ['půjčený náklaďák', 'půjčené náklaďáky', 'půjčených náklaďáků'],
       radky = P.K.filter(k => k.je > 0)
@@ -124,9 +126,10 @@ export function stehovaniOkno(ui: Ui, kam?: string) {
         .join('');
     return `<div class="vlk">${vlak(P)}<div class="kp ${veze > P.kap + 0.5 ? 'm' : ''}"><b>${Math.round(veze)}</b> / ${Math.round(P.kap)} beden</div><div class="vic"><button data-v="-1" ${P.vozu <= (P.vlak || !P.svoje ? 1 : 0) ? 'disabled' : ''}>−</button>${mn(P.vozu, ...vuz)}<button data-v="1" ${P.vozu >= P.max ? 'disabled' : ''}>+</button></div></div>
     <div class="dl"><div class="rd">${radky}</div><div class="bk dk">
-      <div class="r">${ic(P.vlak ? 'train' : 'truck')}${Math.round(P.km)} km, ${P.den < 1.2 ? 'přes noc' : dni(Math.round(P.den))}</div>
+      <div class="r" ${T('Cesta', 'Na nové místo se přijíždí vždycky až za svítání. Za každou noc se nají všichni, co jedou.', [['příjezd', den + '. den ráno']])}>${ic(P.vlak ? 'train' : 'truck')}${Math.round(P.km)} km, ${noci < 2 ? 'přes noc' : mn(noci, 'noc', 'noci', 'nocí')}</div>
       <div class="r ${P.pal[2] < P.pal[1] ? 'z' : ''}" ${T(it(P.pal[0]).cs, P.pal[0] === 'uhli' ? 'Když dojde uhlí, topí se dřevem, tři polena za jedno uhlí. Méně vagonů, méně uhlí.' : 'Místo benzínu poslouží i nafta. Méně vozů, méně paliva.')}>${im(P.pal[0])}${Math.min(P.pal[2], 9999)} / ${P.pal[1]}</div>
       ${P.stoji.length ? `<div class="r z" ${T('Nejede', 'Oprav ho, nebo pro něj přijeď později. Co má na korbě, na něm zůstane.')}>${ic('truck')}zůstane tu: ${P.stoji.join(', ')}</div>` : ''}
+      ${P.veze.length ? `<div class="r" ${T('Veze se', 'Kolona jede po silnici na benzín. Psi a co potřebuje sníh se jen vezou a samy nic neuvezou.')}>${ic('truck')}na korbě: ${P.veze.join(', ')}</div>` : ''}
       <p>Domy zůstanou stát. ${misto(d)!.cs} bude osada a povede ji správce.${v ? ` S tebou jede vždycky i ${v}.` : ''}</p>
       <button class="bt ${P.ne ? '' : 'g'}" data-jed ${P.ne ? 'disabled' : ''} ${T('Vyrazit', P.ne || 'Lidé naloží, co je vybrané, a ráno se probudíš v novém domově. Zpátky se dá stěhovat stejně.')}>${P.ne || 'Vyrazit'}</button>${
         S.city !== d ? `<button class="bt" data-domu>${ic('map')}Cesta domů</button>` : ''

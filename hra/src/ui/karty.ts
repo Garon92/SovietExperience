@@ -221,7 +221,6 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
     const w =
       el(`<div class="prd"><div><h2>Durak</h2><p>Kdo zůstane poslední s kartami, je durak. Přebíjíš vyšší kartou stejné barvy, nebo trumfem.${K1?.n ? ` Máš za sebou ${K1.v} výher a ${K1.p} proher.` : ''}</p>
     <div class="lid">${vsichni
-      .slice(0, 7)
       .map(
         q => `<${sam ? 'span' : `button data-kdo="${q.id}"`} class="${on(kdo.has(q.id))}">${por(q.por)}<b>${q.jm}</b></${sam ? 'span' : 'button'}>`
       )
@@ -612,7 +611,13 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
     else rozloz();
   };
   vrs.addEventListener('pointerup', pust);
-  vrs.addEventListener('pointercancel', pust);
+  // dotyk přerušil telefon, ne hráč: karta se vrátí do ruky a nic se nezahrálo
+  vrs.addEventListener('pointercancel', () => {
+    if (!tazena) return;
+    tazena.q.classList.remove('tahne');
+    tazena = null;
+    rozloz();
+  });
   let jistota = 0;
   const vzdat = () => {
     if (d && d.konec === undefined && z.id !== 'nic' && performance.now() - jistota > 3500) {

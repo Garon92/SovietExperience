@@ -90,6 +90,20 @@ for (let i = 0; i < SVETU; i++) {
           if (Math.hypot(x, z) <= r - 1 && zima.lvl.free(Math.floor(Z[j]!.x + x), Math.floor(Z[j]!.z + z))) dojde = true;
       T(`svět ${seed}, ${p.id}: dá se k němu dojít`, dojde);
     });
+    // klik na plán města: dovede tam, kde hra řekne „tady to bylo“, i když je to místo uvnitř budovy
+    S.cities[m] = c;
+    S.city = m;
+    S.poh = Object.fromEntries(L.map(p => [p.id, { d: 1 }])) as any;
+    for (const p of L) {
+      const s = zima.start,
+        H: any = { ...G, city: zima, c, floor: null, me: { x: s[0], z: s[1], px: s[0] + 0.5, pz: s[1] + 0.5 } },
+        K = P.kdeStat(H, p.id),
+        cesta = K.length ? zima.lvl.path(s, K) : null,
+        [x, z] = cesta?.at(-1) || s;
+      Object.assign(H.me, { x, z, px: x + 0.5, pz: z + 0.5 });
+      const q = P.uPohledu(H);
+      T(`svět ${seed}, ${p.id}: plán města tam dovede`, !!cesta && !!q?.tady && q.p.id === p.id, [K.length, cesta?.length, q?.p.id, q?.tady]);
+    }
   }
 }
 T('schovaných za domy je nejvýš pár', schovane <= zmereno * 0.05, `${schovane}/${zmereno}`);

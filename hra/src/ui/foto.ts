@@ -727,6 +727,8 @@ export function fotorezim(ui: Ui) {
     pryc = true;
     audio.sfx('foto');
     await new Promise(r => setTimeout(r, 60));
+    // mezitím odešel: nic se nevyfotilo
+    if (hotovo) return;
     const k = snimek(2560),
       bl = el('<div class="ftb"></div>');
     document.body.append(bl);
@@ -745,6 +747,8 @@ export function fotorezim(ui: Ui) {
       maly = m.toDataURL(png ? 'image/webp' : 'image/jpeg', 0.86);
     void ulozObrazek(id, maly).then(() => uklidAlbum());
     pryc = false;
+    // kdo foťák mezitím schoval, tomu se už nic přes obrazovku neotevře
+    if (hotovo) return ui.toast('Fotka je v albu', 'obraz', 1);
     if (velky) ukaz(ui, velky, `${kde}-${dayN()}`, () => {}, id);
   }
   function konec() {
@@ -853,9 +857,16 @@ function ukaz(ui: Ui, b: Blob, jm: string, zpet: () => void, id: string, hned = 
       `<div class="ftk1 ${hned ? 'hned' : ''}"><img src="${url}" alt="Fotka: ${jm}"><div class="rd"><button class="bt g" data-ul>${ic('disketa')}Uložit obrázek</button>${jde ? `<button class="bt" data-po>${ic('mobil')}Poslat</button>` : ''}<button class="bt" data-sm>${ic('x')}Zahodit</button><button class="bt" data-zp>${ic('fotak')}${hned ? 'Zpátky do alba' : 'Fotit dál'}</button></div></div>`
     ),
     pryc = () => {
+      removeEventListener('keydown', klav, true);
       o.remove();
       URL.revokeObjectURL(url);
       zpet();
+    },
+    /** Dokud je fotka přes obrazovku, klávesy patří jí: Escape zavře ji, ne album pod ní. */
+    klav = (ev: KeyboardEvent) => {
+      if (!o.isConnected) return (removeEventListener('keydown', klav, true), URL.revokeObjectURL(url));
+      ev.stopImmediatePropagation();
+      if (ev.key === 'Escape' && !ev.repeat) pryc();
     };
   o.addEventListener('click', ev => {
     ev.stopPropagation();
@@ -872,6 +883,7 @@ function ukaz(ui: Ui, b: Blob, jm: string, zpet: () => void, id: string, hned = 
     } else pryc();
   });
   document.body.append(o);
+  addEventListener('keydown', klav, true);
 }
 /** Album vlastních fotek. */
 export async function fotky(ui: Ui) {

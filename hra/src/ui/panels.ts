@@ -1,4 +1,5 @@
 // Velká okna: batoh a postava, domov, rozhovor, obchod na vahách, mapa, nová úroveň, ranní zprávy.
+import { uloz } from '../game/lide';
 import { poKoleji } from '../data/auta';
 import { kramOkno } from './kram';
 import { bodyUtulna, jdeZaridit, utulno } from '../game/zarid';
@@ -744,6 +745,8 @@ export class Panels {
           n.mood -= 0.3;
           return draw();
         }
+        // s kým se obchoduje, toho si hra pamatuje i s tím, co dnes prodal a kolik mu zbylo
+        if (n.c) uloz(n.c);
         const [dam, vezmu] = ciste(),
           gift = !vezmu.size && rub >= 0,
           cheat = n.trait === 'lhar' && vezmu.size && R.ch(0.22);
@@ -782,6 +785,7 @@ export class Panels {
         return draw();
       }
       const win = R() * 100 < (e as any)._p;
+      if (n.c) uloz(n.c);
       // kolikrát se dnes smlouvalo, si pamatuje člověk, ne okno
       n.hot.sml = (n.hot.sml || 0) + 1;
       if (win) {

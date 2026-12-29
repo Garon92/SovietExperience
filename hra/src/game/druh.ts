@@ -1,6 +1,6 @@
 // POZOR, PROZRAZUJE: řeč s vlastními lidmi. Co jim je, co si myslí o ostatních, co jim jde dát a jak s nimi posedět.
 import { S, add, clamp, dayN, has, it, proNedam, spend, stat, take, val, volne, zRuky, zaplat } from '../core/state';
-import type { Clovek, Crew, St } from '../core/state';
+import type { City, Clovek, Crew, St } from '../core/state';
 import { R } from '../core/rng';
 import { mn } from '../core/rod';
 import { audio } from '../audio/audio';
@@ -12,12 +12,15 @@ import { STAV_V } from '../data/vztahy';
 import { PRN, TJ } from '../data/lide';
 import { obytny } from '../world/domy';
 import { naVlaku } from './souprava';
+import { MOD } from '../data/rules';
+import { QN } from '../data/items';
 import type { Hra } from './base';
-import { jedlici, nezbyde, smir, vernostRano, zabava } from './domov';
+import { chceJit, jedlici, nezbyde, pijeTen, probuzeni, smir, snidane, zabava } from './domov';
 import { spoluhraci } from './karty';
+import { obdarovan } from './moc';
 import { nocRec, pamatuj, poznej, praceRec, praniJak, praniRec, maRys, tajRec, veta, vylec } from './lide';
 import { neumiJidla, naucJidlo } from './hrnec';
-import { domu, kolikParty, lezi, osetreni, osetri, vem } from './parta';
+import { domu, jeMuj, kdePryc, kolikParty, lezi, osetreni, osetri, vem } from './parta';
 import { volnoJmen } from './obyvatele';
 import { vejde } from './obchod';
 import { srovnejVypravy } from './vyprava';
@@ -82,27 +85,90 @@ export const naladaCs = (q: Crew): [string, string] =>
       : [q.mood > 1.5 ? 'jako doma' : 'v pohodě', 'heart'];
 
 // ——— jak mu je ———
-/** Kdo s ním spí a jí: doma všichni, na cestě ti, co jdou s hráčem. */
-function sKym(G: Hra, q: Crew): Crew[] {
-  if (maDomov(G.c)) return jedlici(G.c);
-  return S.parta.includes(q) ? S.parta : (S.cities[domov()]?.crew || []).filter(x => !x.vyp);
+/** Město, kde bydlí ten, kdo s hráčem nejde. */
+const bydliV = (q: Crew) => (S.parta.includes(q) ? undefined : Object.values(S.cities).find(x => x.crew?.includes(q)));
+/** Ráno u něj: s kým spí a jí, z čeho a ve kterém městě. Kdo jde s hráčem, jí s ním, ostatní doma ze svého. */
+function ranoU(G: Hra, q: Crew): { c: City; naj: Crew[]; zas: St[][]; doma: boolean; vlak: boolean } {
+  const m = bydliV(q);
+  if (maDomov(G.c) && (!m || m === G.c)) return { c: G.c, naj: jedlici(G.c), zas: [S.store], doma: true, vlak: false };
+  if (m && m !== G.c) return { c: m, naj: m.crew.filter(x => !x.vyp), zas: [m.sklad || []], doma: maDomov(m), vlak: false };
+  return { c: G.c, naj: S.parta, zas: naVlaku() ? [S.store, S.inv] : [S.inv], doma: false, vlak: naVlaku() };
 }
+const sKym = (G: Hra, q: Crew) => ranoU(G, q).naj;
 /** Na jak velkou část z nich ráno nezbyde jídlo: 0 nikdo, 1 všichni. */
 function hladRano(G: Hra, q: Crew): number {
-  const L = sKym(G, q);
-  return L.length ? nezbyde(G.c, L, maDomov(G.c) ? [S.store] : naVlaku() ? [S.store, S.inv] : [S.inv]) / L.length : 0;
+  const { c, naj, zas, vlak } = ranoU(G, q);
+  return naj.length ? nezbyde(c, naj, zas, vlak) / naj.length : 0;
+}
+/** Jedno možné ráno: jestli se najedl, co udělá věrnost a jestli odejde. */
+type Rano = { hlad: boolean; mood: number; ver: number; v: number; jde: boolean };
+/**
+ * Jak může ráno dopadnout, když se do té doby nic nezmění. Na koho nezbyde, kdo dostane teplé a kdo láhev, to rozhoduje pořadí u stolu,
+ * a manželé u něj sedí spolu: počítají se jen rána, která se společnou zásobou opravdu můžou přijít.
+ */
+function rana(G: Hra, q: Crew): { hlad: number; L: Rano[] } {
+  const r = ranoU(G, q),
+    N = r.naj.length,
+    den = dayN() + 1,
+    m = manzel(q),
+    // manželé odejdou spolu, nebo vůbec; kdo u toho není, ten nikam nejde a druhému to rozmluví
+    s = m && r.naj.includes(m) ? m : undefined;
+  // kdo s nimi nejí, toho se ráno netýká
+  if (!r.naj.includes(q)) return { hlad: 0, L: [{ hlad: false, mood: q.mood, ver: q.ver ?? 50, v: 0, jde: false }] };
+  const lahvi = zRuky(r.zas, 'vodka'),
+    R0 = { ...r, zab: zabava(), den },
+    vari = r.c.crew.some(x => x.job === 'vari' && !lezi(x) && !x.vyp),
+    pije = (x: Crew) => pijeTen(x, den),
+    jinych = r.naj.filter(x => x !== q && x !== s && pije(x)).length,
+    L = new Map<string, Rano>();
+  for (const { hlad, tepla } of snidane(r.c, r.naj, r.zas, r.vlak)) {
+    // stačí okraje: první dva a poslední dva hladoví, najedení teplým a najedení studeným
+    const mista = [...new Set([0, hlad, hlad + tepla, N].flatMap(x => [x - 2, x - 1, x, x + 1]))].filter(i => i >= 0 && i < N),
+      jak = (x: Crew, i: number, lahev: boolean) => {
+        const p = probuzeni(x, R0, { hlad: i < hlad, tepla: vari || i - hlad < tepla, lahev });
+        return { hlad: i < hlad, ...p, jde: chceJit(x, p.ver, p.mood, hlad > 0) };
+      },
+      pridej = (a: Rano, b?: Rano) => {
+        const jde = a.jde && (!m || !!b?.jde),
+          o = { ...a, jde, ver: a.jde && !jde ? Math.max(a.ver, 12) : a.ver };
+        L.set([o.hlad, o.mood, o.ver, o.jde].join(), o);
+      };
+    for (const i of mista)
+      for (const j of s ? mista : [-1]) {
+        if (i === j) continue;
+        // kolik jiných pijáků si vezme láhev před prvním z nich a kolik mezi nimi
+        const [a, b] = s ? [Math.min(i, j), Math.max(i, j)] : [i, N],
+          za = Math.max(0, N - 1 - b),
+          mezi = b - a - 1;
+        for (let x = Math.max(0, jinych - mezi - za); x <= Math.min(a, jinych); x++)
+          for (let y = Math.max(0, jinych - x - za); y <= Math.min(mezi, jinych - x); y++) {
+            const prvni = lahvi > x,
+              druhy = lahvi > x + y + +pije(!s || i < j ? q : s);
+            if (!s) pridej(jak(q, i, prvni));
+            else pridej(jak(q, i, i < j ? prvni : druhy), jak(s, j, i < j ? druhy : prvni));
+          }
+      }
+  }
+  return { hlad: hladRano(G, q), L: [...L.values()] };
 }
 /** O kolik se do rána pohne jeho věrnost, když se nic nezmění: `v` když se nají, `h` když na něj nezbyde, `hlad` jak je to jisté. */
 export function vernostZitra(G: Hra, q: Crew) {
-  const L = sKym(G, q),
-    z = zabava();
-  return { v: vernostRano(q, L, false, z), h: vernostRano(q, L, true, z), hlad: hladRano(G, q) };
+  const { hlad, L } = rana(G, q),
+    nej = (h: boolean) => Math.min(...(L.some(x => x.hlad === h) ? L.filter(x => x.hlad === h) : L).map(x => x.v));
+  return { v: nej(false), h: nej(true), hlad };
 }
-/** Totéž slovy. */
+/** Totéž slovy, i s tím, jestli ráno neodejde. */
 export function doRana(G: Hra, q: Crew): { t: string; v: number } {
-  const { v, h, hlad } = vernostZitra(G, q),
-    n = Math.round(hlad ? h : v);
-  return { t: n ? zn(n) + (hlad && hlad < 1 ? `, když na ${q.f ? 'ni' : 'něj'} nezbyde jídlo` : '') : 'beze změny', v: n };
+  const { L } = rana(G, q),
+    o = (x: Rano) => Math.round(x.ver - (q.ver ?? 50)),
+    vse = L.every(x => x.jde),
+    muze = L.some(x => x.jde),
+    [a, b] = [Math.min(...L.map(o)), Math.max(...L.map(o))],
+    // jen jídlo není jisté: řekne se to horší a proč
+    H = [...new Set(L.filter(x => x.hlad).map(o))],
+    jenHlad = a !== b && H.length === 1 && H[0] === a && new Set(L.filter(x => !x.hlad).map(o)).size === 1,
+    t = jenHlad ? `${zn(a)}, když na ${q.f ? 'ni' : 'něj'} nezbyde jídlo` : a === b ? (a ? zn(a) : 'beze změny') : `${zn(a)} až ${zn(b)}`;
+  return { t: t + (muze ? `${jenHlad ? ',' : ''} a ${vse ? '' : 'možná '}odejde` : ''), v: muze ? Math.min(-1, a) : a };
 }
 /** Co ho zrovna nejvíc tíží. */
 export function jakMu(G: Hra, q: Crew): { k: JakMu; co?: Crew } {
@@ -114,7 +180,7 @@ export function jakMu(G: Hra, q: Crew): { k: JakMu; co?: Crew } {
   if (x) return { k: 'nesnese', co: x };
   if (p && S.parta.includes(q) !== S.parta.includes(p)) return { k: 'stesk', co: p };
   if (q.mood < -1) return { k: 'spatne' };
-  if (maRys(q, 'opilec') && !volne(maDomov(G.c) || naVlaku() ? S.store : S.inv, 'vodka')) return { k: 'zizen' };
+  if (maRys(q, 'opilec') && !ranoU(G, q).zas.some(L => volne(L, 'vodka'))) return { k: 'zizen' };
   return { k: q.mood > 1.4 || (q.ver ?? 50) >= 80 ? 'dobre' : 'ujde' };
 }
 /** První věta, když ho hráč osloví. */
@@ -129,9 +195,11 @@ export function osloven(G: Hra, q: Crew): string {
 /** Proč s hráčem zrovna nemůže jít, nebo zůstat doma. Prázdné = může. Stejně na kartě i v rozhovoru. */
 export function procNejde(G: Hra, q: Crew): string {
   if (S.parta.includes(q)) return domov() ? '' : 'Zatím nemáš domov, nemá kde zůstat.';
-  if (q.vyp) return 'Teď je na výpravě.';
-  // ve vlaku je hráč doma všude, ale lidi z města si zavolá, jen když vlak stojí u nich
-  if (naVlaku() ? !uVlakuDoma(G) : !G.isHome() && !G.naDvore() && !uVlakuDoma(G)) return `Musíš se pro ${q.f ? 'ni' : 'něj'} zastavit doma.`;
+  if (q.vyp) return `Teď ${kdePryc(q)}.`;
+  // ve vlaku i v každém vlastním bytě je hráč doma, ale na člověka zavolá, jen když je ve městě, kde ten člověk bydlí
+  const uNej = (bydliV(q)?.id || domov()) === S.city;
+  if (naVlaku() ? !uVlakuDoma(G) : !(uNej && (G.isHome() || G.naDvore())) && !uVlakuDoma(G))
+    return `Musíš se pro ${q.f ? 'ni' : 'něj'} zastavit doma.`;
   if (lezi(q)) return 'Nejdřív se musí vyležet.';
   return S.parta.length >= kolikParty() ? 'Víc lidí s tebou nepůjde. Místo přidá Velení nebo kasárenský vůz.' : '';
 }
@@ -171,12 +239,38 @@ export const uvolniMisto = (G: Hra, z: { q: Crew; jak: 'domu' | 'pryc' }) => (z.
 /** Totéž malým písmem pod volbou. */
 const male = (t: string) => t && t[0].toLowerCase() + t.slice(1).replace(/\.$/, '');
 const NACINI = ['krumpac', 'lopatka'];
-const maNacini = () => NACINI.some(i => [...S.inv, ...S.store, ...Object.values(S.eq)].some(s => s?.i === i));
+/** Proč teď není čím kopat; '' = je. Lopata zavřená doma na druhém konci města nepomůže. */
+export const bezNacini = (G: Hra): string => {
+  const ma = (L: (St | null | undefined)[]) => L.some(s => !!s && NACINI.includes(s.i));
+  return ma([...zCeho(G).flat(), ...Object.values(S.eq)]) ? '' : ma(S.store) ? 'náčiní leží ve skladu' : 'chybí lopatka nebo krumpáč';
+};
+/** Proč na něj hráč zrovna nedosáhne: je v zajetí, na výpravě, nebo doma a hráč ne. '' = stojí u něj. */
+export const daleko = (G: Hra, q: Crew): string =>
+  q.vyp ? kdePryc(q) : S.parta.includes(q) || (bydliV(q)?.id === S.city && (G.isHome() || G.naDvore())) ? '' : 'je doma';
+/** Co s ním jde vyřídit i na dálku: zaplatit za něj, vykopat hrob, odevzdat hotový slib. Všechno ostatní chce, aby tu byl. */
+const naDalku = (k: Clovek, id: string) =>
+  ['nic', 'karta', 'ven'].includes(id) || (id === 'prani' && (!!ukolOd(k.id)?.hot || ['dluh', 'hrob'].includes(k.prani!)));
+/** Jaký kus výbavy to je: jakost, opotřebení a co má navíc. */
+const jakyKus = (s: St) =>
+  it(s).slot
+    ? [
+        QN[s.q || 0],
+        (s.o || 0) > 4 ? `opotřebení ${Math.round(s.o!)} %` : '',
+        ...(s.m || []).map(([m, v]) => `${MOD[m][0]} ${zn(Math.round(v * 10) / 10).replace('.', ',')}${MOD[m][1] === '%' ? ' %' : ''}`)
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : undefined;
 /** Oheň, plotna nebo samovar na dosah. */
 const uOhne = (G: Hra) => (!!G.floor && obytny(G.floor.b)) || naVlaku() || G.fireNear();
 /** Kolik si toho za den vezme. */
 const DARU = 3;
 export function moznostiDruh(G: Hra, q: Crew, sub = ''): Moz[] {
+  const pryc = daleko(G, q),
+    L = nabidka(G, q, sub);
+  return pryc ? L.map(m => (m.off || naDalku(kdoTo(q), m.id) ? m : { ...m, off: pryc })) : L;
+}
+function nabidka(G: Hra, q: Crew, sub: string): Moz[] {
   const k = kdoTo(q),
     d = dnes(q),
     Z = zCeho(G),
@@ -193,6 +287,8 @@ export function moznostiDruh(G: Hra, q: Crew, sub = ''): Moz[] {
       o.push({
         id: 'dej:' + id,
         cs: it(s).cs,
+        // dvě ušanky nejsou totéž: ať je vidět, kterou dává
+        pod: jakyKus(s),
         ic: 'gift',
         im: s.i,
         n: Z.reduce((a, L) => a + L.reduce((b, x) => b + (jdeDat(x) && klicKusu(x) === id ? x.n : 0), 0), 0),
@@ -283,7 +379,7 @@ export function moznostiDruh(G: Hra, q: Crew, sub = ''): Moz[] {
     if (h) o.push({ id: 'hudba', cs: 'Zahrát', ic: 'music', im: h, t: 'Zlepší náladu všem tvým kolem.', off: d.hudba ? 'dnes už ne' : undefined });
     return o;
   }
-  o.push(...prani(q, k, Z));
+  o.push(...prani(G, q, k, Z));
   const os = osetreni(G, q),
     ven = S.parta.includes(q),
     ne = male(procNejde(G, q));
@@ -318,7 +414,7 @@ export function moznostiDruh(G: Hra, q: Crew, sub = ''): Moz[] {
   return o;
 }
 /** Co by chtěl a jestli to jde splnit hned. */
-function prani(q: Crew, k: Clovek, Z: St[][]): Moz[] {
+function prani(G: Hra, q: Crew, k: Clovek, Z: St[][]): Moz[] {
   if (!S.lide[q.id]) return [];
   const u = ukolOd(k.id),
     p = k.prani,
@@ -332,16 +428,7 @@ function prani(q: Crew, k: Clovek, Z: St[][]): Moz[] {
     ];
   if (p === 'dluh')
     return [{ id: 'prani', cs: `Zaplatit ${k.pn} ₽`, ic: 'coin', off: S.rub >= +k.pn! ? undefined : `máš jen ${Math.floor(S.rub)} ₽`, t }];
-  if (p === 'hrob')
-    return [
-      {
-        id: 'prani',
-        cs: 'Vykopat hrob',
-        ic: 'hrob',
-        off: maNacini() ? undefined : 'chybí lopatka nebo krumpáč',
-        t: 'Hodina a půl práce. Věrnost +25.'
-      }
-    ];
+  if (p === 'hrob') return [{ id: 'prani', cs: 'Vykopat hrob', ic: 'hrob', off: bezNacini(G) || undefined, t: 'Hodina a půl práce. Věrnost +25.' }];
   if (p === 'spolecnost') return [{ id: '>spolu', cs: 'Posedět spolu', ic: 'cup', sub: 'spolu', t }];
   return [
     {
@@ -384,9 +471,15 @@ export function splnDruhovi(G: Hra, q: Crew, Z: St[][], kus?: St): string {
     if (S.rub < +k.pn!) return `Nemáš ${k.pn} ₽.`;
     S.rub -= +k.pn!;
   } else if (k.prani === 'hrob') {
-    if (!maNacini()) return 'Chybí lopatka nebo krumpáč.';
+    const z = bezNacini(G);
+    if (z) return z[0].toUpperCase() + z.slice(1) + '.';
     G.pass(90);
     S.nrg = clamp(S.nrg - 14, 0, 100);
+    // hrob je hotový, ale kdo se mezitím sbalil, ten už to neocení
+    if (!jeMuj(q)) {
+      k.prani = k.pn = undefined;
+      return `${krestni(q)} mezitím ${q.f ? 'odešla' : 'odešel'}.`;
+    }
   } else if (k.prani !== 'spolecnost') return 'Napřed to musíš slíbit.';
   k.prani = k.pn = undefined;
   q.prani = q.pn = undefined;
@@ -408,6 +501,9 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
       .concat(moznostiDruh(G, q, 'ptat'), moznostiDruh(G, q, 'spolu'))
       .find(x => x.id === id),
     rec = (L: string[], co = '') => veta(jinak(L, bylo), f, co);
+  // kdo tu není, ten neodpoví ani tím, že má dost
+  const pryc = daleko(G, q);
+  if (pryc && !naDalku(k, id)) return { t: '', pozn: [`${krestni(q)} ${pryc}.`], ok: false };
   if (m?.off) return { t: rec(DALSI.vic), ok: false };
   if (id === 'prani') {
     const vec = k.pn && (k.prani === 'vec' || k.prani === 'lek'),
@@ -486,7 +582,8 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
   }
   if (id === 'recept') {
     const j = naucJidlo();
-    k.rec = 1;
+    // koho karta nezná, u toho se to pamatuje přímo
+    k.rec = q.rec = 1;
     G.pass(6);
     if (!j) return { t: rec(DALSI.vic) };
     cvic('var', 20, 'recept' + q.id);
@@ -517,10 +614,11 @@ function dar(G: Hra, q: Crew, klic: string, Z: St[][], bylo: string): Odp {
     s = L?.find(s => jdeDat(s) && klicKusu(s) === klic);
   if (!L || !s) return { t: 'Nemáš to.', ok: false };
   // dal zrovna to, co si přál: to je splněné přání, ne dárek
-  if (S.lide[q.id] && s.i === k.pn && (k.prani === 'vec' || k.prani === 'lek') && !ukolOd(k.id))
-    return splnDruhovi(G, q, Z, s)
-      ? { t: 'Nemáš to.', ok: false }
-      : { t: veta(jinak(DAREK.dar, bylo), q.f), pozn: ['Přesně to chtěl' + (q.f ? 'a' : '') + ': věrnost +25'], ok: true };
+  if (S.lide[q.id] && s.i === k.pn && (k.prani === 'vec' || k.prani === 'lek') && !ukolOd(k.id)) {
+    if (splnDruhovi(G, q, Z, s)) return { t: 'Nemáš to.', ok: false };
+    obdarovan(q.id);
+    return { t: veta(jinak(DAREK.dar, bylo), q.f), pozn: ['Přesně to chtěl' + (q.f ? 'a' : '') + ': věrnost +25'], ok: true };
+  }
   const kolik = d.dar || 0;
   if (kolik >= DARU) return { t: veta(jinak(DAREK.dost, bylo), q.f), ok: false };
   const i = s.i,
@@ -532,6 +630,7 @@ function dar(G: Hra, q: Crew, klic: string, Z: St[][], bylo: string): Odp {
     hlad = jidlo && jakMu(G, q).k === 'hlad',
     v = nepije ? 0.5 : Math.min(9, (2 + Math.sqrt(it(i).val) * 0.9) * chut(q, i) * (hlad ? 1.5 : 1)) * [1, 0.5, 0.25][kolik];
   if (S.lide[q.id]) pamatuj(k, jidlo ? 'dal' : 'dar', false);
+  obdarovan(q.id);
   stat('dary');
   zrusUc('svedomi');
   audio.sfx(jidlo ? 'eat' : 'loot');
@@ -551,6 +650,8 @@ function posedet(G: Hra, q: Crew, id: string, Z: St[][], bylo: string): Odp {
   if (id === 'vodka' && maRys(q, 'stridmy')) return { t: 'Díky, nepiju. Ale ty si dej.', rys: zjisti(q, 1, 'stridmy') };
   if (id === 'caj' || id === 'vodka') spend(Z, id, 1);
   G.pass({ caj: 20, vodka: 40, sachy: 60, hudba: 20 }[id]!);
+  // než se dopilo, stihl se sbalit
+  if (!jeMuj(q)) return { t: '', ok: false };
   if (id === 'vodka') dejUc('opily', 420);
   if (id === 'caj') {
     dejUc('zahrati', 600);

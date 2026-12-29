@@ -6,7 +6,7 @@ import { RYS } from '../data/lide';
 import { coChce, doRana, moznostiDruh, naladaCs, odpovezDruh, osloven } from '../game/druh';
 import { smir } from '../game/domov';
 import { prace, rysJm, veta } from '../game/lide';
-import { lezi, mujClovek, stavZdravi } from '../game/parta';
+import { jeMuj, lezi, mujClovek, stavZdravi } from '../game/parta';
 import type { Unit } from '../game/units';
 import { sedne } from '../render/actors';
 import { promluv } from './hlas';
@@ -59,6 +59,14 @@ export function druhOkno(ui: Ui, q: Crew, u0?: Unit, kam?: () => void) {
     novy = '',
     konec = false;
   setTimeout(() => e.isConnected && promluv({ id: q.id, f: q.f, vek: q.vek }, line, q.mood / 3), 260);
+  /** Mezi dvěma větami uběhl čas a on se sbalil: rozhovor tím končí. */
+  const odesel = () => {
+    if (konec || jeMuj(q)) return false;
+    line = '';
+    pozn = [`${q.name.split(' ')[0]} ${q.f ? 'odešla' : 'odešel'}. Už se nevrátí.`];
+    sub = '';
+    return (konec = true);
+  };
   const draw = () => {
     const o = konec ? [] : moznostiDruh(G, q, sub),
       chce = sub || konec || !o[0] || !['prani', 'slib', '>spolu'].includes(o[0].id) ? null : coChce(q),
@@ -86,6 +94,7 @@ export function druhOkno(ui: Ui, q: Crew, u0?: Unit, kam?: () => void) {
     const id = t.dataset.o!;
     audio.sfx('click');
     if (id === 'jit') return ui.close();
+    if (odesel()) return draw();
     if (id === 'zpet' || id[0] === '>') {
       sub = id === 'zpet' ? '' : id.slice(1);
       return draw();
@@ -101,6 +110,11 @@ export function druhOkno(ui: Ui, q: Crew, u0?: Unit, kam?: () => void) {
     novy = r.rys || '';
     // kdo šel z cizího města domů, ten už tu nestojí
     if (r.ev === 'pryc') konec = true;
+    if (odesel()) {
+      draw();
+      ui.hud();
+      return G.save();
+    }
     const u = telo();
     if (u && !u.stune && u.cin !== 'sit' && !sedne(u.cin)) {
       u.play('talk');

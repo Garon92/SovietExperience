@@ -235,6 +235,8 @@ for (const i of L) Object.assign(i, DOPLN[i.id]);
 export const ITEMS: Record<string, Item> = Object.fromEntries([...L, ...VECI].map(i => [i.id, i]));
 /** Syrové skoro nezasytí, chce to uvařit. */
 export const SYROVE = new Set(['pohanka', 'brambory', 'maso', 'ryba', 'ryze', 'houby']);
+/** Po čem se točí hlava: to si nikdo k jídlu nevezme, když si o to hráč neřekne. */
+export const OPIJE = new Set(['vodka', 'vino', 'kumys']);
 export const sytiSyrove = 0.4,
   sytiVarene = 1.7;
 export const ORDER = [...L, ...VECI].map(i => i.id);

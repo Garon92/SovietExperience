@@ -3,6 +3,7 @@ import { AUT, AUTA } from '../data/auta';
 import { IC } from './icons.gen';
 import { ITEMS, ORDER, QN, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import { MOD, Mod } from '../data/rules';
+import { sytiV } from '../game/souprava';
 import { S, St, it, jeZam, maxAp, mod, temp } from '../core/state';
 import { POV } from '../data/postava';
 import { hlavniSur } from '../data/kuchyne';
@@ -182,7 +183,7 @@ export const zaTah = (s: St): number => {
 /** Co s hráčem udělá jídlo, pití a lék: ikona z ukazatelů nahoře, co, a o kolik. Čísla rovnou s tím, co hráč umí: kolik je napsáno, tolik to dá. */
 export const coUdela = (s: St): [string, string, number][] => {
   const d = it(s),
-    J = 1 + mod('jidlo') / 100,
+    J = (1 + mod('jidlo') / 100) * sytiV(),
     H = 1 + mod('heal') / 100,
     syr = SYROVE.has(s.i);
   return (

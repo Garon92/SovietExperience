@@ -57,10 +57,10 @@ export function casOkno(ui: Ui) {
     e = w.querySelector('.cas') as HTMLElement;
   /** Jak na tom hráč bude: jídlo, voda, teplo a odpočinek po čekání nebo po spánku. */
   const potom = (spat: boolean) => {
-    return [
-      ...G.odhad(h * 60, { rest: true, fire: spat && safe && !doma, pytel: spat && pytel }),
-      S.nrg + h * (spat ? (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1) : stranka('spi') ? 14 : 7)
-    ].map(v => clamp(v, 0, 100));
+    const [j, v, t, nrg] = G.odhad(h * 60, { rest: true, fire: spat && safe && !doma, pytel: spat && pytel });
+    return [j, v, t, S.nrg + nrg + h * (spat ? (safe ? 13 : pytel ? 11 : 9) * (stranka('spi') ? 2 : 1) : stranka('spi') ? 14 : 7)].map(v =>
+      clamp(v, 0, 100)
+    );
   };
   const cisla = () => {
     const a = potom(false),

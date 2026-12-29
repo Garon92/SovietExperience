@@ -27,7 +27,8 @@ export function volni(): Clovek[] {
   const u = new Set([...S.parta, ...Object.values(S.cities).flatMap(m => m.crew || [])].map(q => q.id));
   return Object.values(S.lide).filter(c => !c.mrtvy && c.pam.length && !u.has(c.id) && svuj(c) && !ukolOd(c.id));
 }
-const vazba = (c: Clovek, druh: string) => (c.rod || []).find(q => q.startsWith(druh + ':'))?.slice(druh.length + 1);
+/** S kým je: po tom, kdo zemřel, zbyla vzpomínka, ne vztah. */
+const partner = (c: Clovek) => (c.rod || []).find(q => q.startsWith('par:') && S.lide[q.slice(4)] && !S.lide[q.slice(4)].mrtvy);
 /** Zapíše osud. s = co do textu: {co} a {jm2}. Vrátí ranní zprávu, když se má říct. */
 function stalo(c: Clovek, co: string, N: string[], rict: boolean, s: { co?: string; jm2?: string } = {}) {
   c.os = [co, dayN(), 0, s.jm2 || ''];
@@ -60,7 +61,7 @@ const VAHA: Record<string, Vaha> = {
   nemoc: c => (c.nem || c.prani === 'lek' || c.kram ? 0 : (obdobi() === 0 ? 5 : 2.4) * (c.vek > 55 ? 1.6 : 1)),
   darek: (c, k) => (c.vz >= 30 && k.doma ? 14 : 0),
   msta: (c, k) => (c.vz <= -30 && k.doma && (skladV(k.doma) || []).some(berou) ? (maRys(c, 'pomstychtivy') ? 34 : 16) : 0),
-  dvojice: c => (c.vek > 19 && c.vek < 66 && !vazba(c, 'par') && protejsek(c) ? 8 : 0),
+  dvojice: c => (c.vek > 19 && c.vek < 66 && !partner(c) && protejsek(c) ? 8 : 0),
   dite: c => (c.f && c.vek < 43 && !c.dite && c.vz >= 20 && c.os?.[0] === 'dvojice' && dayN() - c.os[1] > 13 ? 40 : 0),
   gang: c => (!c.gang && !c.kram && c.vz < 25 && c.vek > 15 && c.vek < 58 && c.rysy.some(r => DRSNI.includes(r)) && !c.nem ? 7 : 0),
   kram: c => (!c.kram && !c.gang && c.vek > 19 && c.rysy.some(r => KRAMARI.includes(r)) && !c.nem ? 6 : 0),
@@ -78,7 +79,9 @@ const protejsek = (c: Clovek) =>
       q.vek > 19 &&
       Math.abs(q.vek - c.vek) < 13 &&
       obecM(q.mesto) === obecM(c.mesto) &&
-      !vazba(q, 'par') &&
+      !partner(q) &&
+      // kdo leží v horečkách, ten na lásku nemyslí
+      !q.nem &&
       !(c.rod || []).includes('rodina:' + q.id)
   );
 const CO: Record<string, (c: Clovek, N: string[], svit: string[]) => void> = {
@@ -194,8 +197,8 @@ function stonani(N: string[], tady?: Clovek) {
       continue;
     }
     if (dayN() - c.nem < 8 || ukolOd(c.id)) continue;
-    // o kom hráč nic neslyšel, ten se z toho dostane sám
-    if (c.os?.[0] === 'nemoc' && c.vz >= 8 && R.ch(sviti(obecM(c.mesto)) ? 0.05 : 0.13)) {
+    // o kom hráč nic neslyšel, ten se z toho dostane sám; co se mu mezitím stalo jiného, na nemoci nic nemění
+    if (c.vz >= 8 && R.ch(sviti(obecM(c.mesto)) ? 0.05 : 0.13)) {
       stalo(c, 'umrel', N, true);
       zemrel(c);
     } else if (R.ch(0.2)) {
@@ -321,8 +324,9 @@ const LUPICI = ['lupic', 'maroder', 'gopnik', 'paserak'];
 export function znamyVBoji(G: Hra, foes: Unit[]): Unit | null {
   const L = Object.values(S.lide).filter(c => c.gang && !c.mrtvy && obecM(c.mesto) === obecM(S.city) && !(c.os?.[0] === 'odgangu'));
   if (!L.length || !R.ch(0.55)) return null;
-  const c = R.pick(L),
-    // kdo už se jednou představil, ten je to pořád: podruhé se nevybírá a nezesílí
+  const c = R.pick(L.filter(c => !foes.some(q => q.znamy === c.id)));
+  if (!c) return null;
+  const // kdo už se jednou představil, ten je to pořád: podruhé se nevybírá a nezesílí
     u = foes.find(q => !q.znamy && q.foe && LUPICI.includes(q.foe.id) && !q.elite && !q.raid && !q.hlas && !!q.a.look.female === c.f);
   if (!u) return null;
   u.name = c.name;
@@ -336,19 +340,23 @@ export function znamyVBoji(G: Hra, foes: Unit[]): Unit | null {
   c.vz = clamp(c.vz + 6, -100, 100);
   return u;
 }
+/** Který člověk se za soupeřem skrývá. */
+const kdoTo = (u: Unit): Clovek | undefined => (u.znamy && S.lide[u.znamy]) || u.clo;
 /** Známý padl hráčovou rukou. */
 export function znamyPadl(u: Unit) {
-  const c = u.znamy && S.lide[u.znamy];
+  const c = kdoTo(u);
   if (!c) return;
+  // koho hráč nikdy neoslovil, o tom si nic nezapíše
+  if (!S.lide[c.id]) return void (c.mrtvy = 1);
   c.os = ['umrel', dayN(), 1, ''];
   zemrel(c, true);
 }
 /** Známý se vzdal: je to pořád on, ne někdo nový. */
 export function znamySeVzdal(u: Unit, id: string, seed: number): Npc | null {
-  const c = u.znamy && S.lide[u.znamy];
+  const c = kdoTo(u);
   if (!c) return null;
+  if (c.gang) c.os = ['odgangu', dayN(), 1, ''];
   c.gang = undefined;
-  c.os = ['odgangu', dayN(), 1, ''];
   pamatuj(c, 'zil', false);
   c.vz = clamp(c.vz + 14, -100, 100);
   return zClovek(id, c, seed);

@@ -6,7 +6,8 @@ import { mn } from '../core/rod';
 import { audio } from '../audio/audio';
 import { AUT } from '../data/auta';
 import { DRUHY_V, jeDruh, poradiD, type DruhV } from '../data/druhy';
-import { davkaZ, dopln, jeTu, kVylozeniN, nakK, skladTu, vedleN, vydrzi, vyloz, type Zasoba } from '../game/naklad';
+import { SYROVE } from '../data/items';
+import { davkaZ, dopln, jeTu, kVylozeniN, nakK, skladTu, syroveV, variVlak, vedleN, vydrzi, vyloz, type Zasoba } from '../game/naklad';
 import * as O from '../game/obchod';
 import type { Auto, Kam } from '../game/obchod';
 import { drz } from './drz';
@@ -32,6 +33,8 @@ const plno = (a: Auto): [number, number] => [O.zabira(a) + (a.nak === S.store ? 
 /** Ukazatel cisteren: benzín a voda jdou napřed do nich. */
 function cist(a: Auto): string {
   const c = O.vCisterne(a);
+  // za jízdy v nich drží místo i to, co na cestu ještě neshořelo
+  if (a.nak === S.store) c.je += O.stranouVCisterne();
   return c.max
     ? `<div class="nkv c" ${T('Cisterna', 'Benzín, nafta a voda se lijí napřed sem a mezi bednami místo neberou.')}><i style="width:${((c.je / c.max) * 100).toFixed(1)}%"></i><span>cisterna ${O.beden(c.je).replace(/ .*/, '')} z ${c.max}</span></div>`
     : '';
@@ -55,23 +58,33 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
   const zasoba = (z: Zasoba): string => {
     const D = davkaZ(a, z),
       m = vydrzi(a, z),
-      nic = !jeTu(a) || D.every(q => !q[2]) || (z === 'trat' && D.some(q => !q[2] && !(q[0] === 'ocel'))),
+      nic = !jeTu(a) || D.every(q => !q[2]) || (z === 'trat' && D.some(q => !q[2] && !(q[0] === 'ocel' && D.some(x => x[0] === 'kolej')))),
+      syr =
+        z === 'jidlo' && kolej && !variVlak(a) && (syroveV(a) || mista().some(k => O.nakladK(k).some(s => SYROVE.has(s.i))))
+          ? ' Syrové se samo nesní, k tomu musí být ve voze uhlí nebo dřevo do kamen.'
+          : '',
       malo = m < (z === 'jidlo' ? 1 : 100),
       [ob, cis, pod, kol, tip] =
         z === 'pal'
-          ? [im(D[0][0]), km(m), `${it(D[0][0]).cs.toLowerCase()}, na kolik to ujede`, '500 km', 'Naloží palivo na dalších pět set kilometrů.']
+          ? [
+              im(D[0][0]),
+              km(m),
+              `${it(D[0][0]).cs.toLowerCase()}, na kolik to ujede`,
+              '500 km',
+              `Naloží palivo na dalších pět set kilometrů${D[1] ? `. Co chybí, doplní ${it(D[1][0]).cs.toLowerCase()}` : '.'}`
+            ]
           : z === 'jidlo'
             ? [
                 ic('food'),
                 m < 0.05 ? 'nic' : dni(Math.floor(m)).replace(/^0 dní$/, 'necelý den'),
                 S.parta.length ? `jídlo pro tebe a ${mn(S.parta.length, 'parťáka', 'parťáky', 'parťáků')}` : 'jídlo pro tebe',
                 '3 dny',
-                'Naloží jídlo na další tři dny, nejdřív to levné.'
+                'Naloží jídlo na další tři dny, nejdřív to levné.' + syr
               ]
-            : [ic('kolej'), km(m), 'tolik rozbité trati spravíš', '100 km', 'Naloží ocel, prkna a hřebíky na dalších sto kilometrů trati.'];
+            : [ic('kolej'), km(m), 'tolik rozbité trati spravíš', '100 km', 'Naloží, co na dalších sto kilometrů trati ještě chybí.'];
     return `<div class="zs">${ob}<b class="${malo && z !== 'trat' ? 'z' : ''}">${cis}</b><small>${pod}</small><button class="bt" data-nd="${z}" ${nic ? 'disabled' : ''} ${T(
       '+ ' + kol,
-      nic ? 'Není z čeho: ve skladu ani v ostatních vozech nic takového není.' : tip,
+      nic ? 'Není z čeho: ve skladu ani v ostatních vozech nic takového není.' + (z === 'jidlo' ? syr : '') : tip,
       D.filter(q => q[0]).map(([i, n, je]) => [it(i).cs.toLowerCase(), `${n} z ${je}`, je < n ? -1 : 0] as [string, string, number])
     )}>+ ${kol}</button></div>`;
   };
