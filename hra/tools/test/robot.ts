@@ -414,7 +414,9 @@ export async function boj() {
                   ' ' +
                   F.chance(u) +
                   ' ' +
-                  JSON.stringify(L.path([u.x, u.z], [G.me.x, G.me.z], { near: true, shut: true, busy: F.occ })?.length)
+                  JSON.stringify(
+                    L.path([u.x, u.z], [G.me.x, G.me.z], { near: true, shut: true, busy: (x: number, z: number) => F.occ(x, z) })?.length
+                  )
               )
               .join(', ') +
             '\n' +
@@ -502,7 +504,7 @@ async function tah(F: NonNullable<Hra['F']>) {
       let ch = F.chance(u),
         k = 1;
       if (!ch && (d.rng || 1) <= 2) {
-        const p = G.lvl.path([G.me.x, G.me.z], [u.x, u.z], { boj: true, busy: F.occ, shut: true });
+        const p = G.lvl.path([G.me.x, G.me.z], [u.x, u.z], { boj: true, busy: (x: number, z: number) => F.occ(x, z), shut: true });
         if (!p) continue;
         k = p.length + F.cost() <= F.ap ? 0.7 : 0.32 / (1 + p.length / 12);
         ch = 72;

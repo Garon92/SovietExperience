@@ -22,7 +22,7 @@ import { eskalatoryDolu, jeVestibul, kresliVestibul } from './metro-vestibul';
 import { kresliP, skalaP, zaridP } from './podzemi';
 import type { DruhP } from '../data/podzemi';
 import { DOPLNKY, PO, ZARIZENI, type Zar } from './zarizeni';
-import { bytVeze, doplnVerejnou, kroky, maPodoby, zaridBytVeze, zaridVerejnou } from './zarizeni-verejne';
+import { bytVeze, doplnVerejnou, kroky, maPodoby, vysilani, zaridBytVeze, zaridVerejnou } from './zarizeni-verejne';
 import { hlavniVec, vyjevyPatra, type Vyjev } from './vyjevy';
 import { doplnDum, najemnik, najemnikDomu, NASTENNE, stopyStavu, stylNajemnika, zaridPokoj } from './najemnici';
 import { podlahaBytu, proMistnost, Stav, StylBytu, stylBytu, SVETLE, tapeta, zaves } from './stylbytu';
@@ -937,6 +937,10 @@ export class Floor {
         while (k > 0 && this.place(R, 'palanda', { walls: 'NWE', r })) k--;
     }
   }
+  /** Pracoviště hlasatele v domku u stožáru. */
+  private vysilani(R: Room) {
+    this.navic(R, () => vysilani(this, R, this.r, !!this.b.sv));
+  }
   /** Zařízení místnosti v nových budovách. */
   private zarid(R: Room): boolean {
     const podz = R.type.startsWith('p_');
@@ -1378,6 +1382,7 @@ export class Floor {
         this.navic(R, () => this.zarid(R));
         continue;
       }
+      if (this.b.name === 'РАДИО' && R.type === 'obyvak' && !this.puts.some(p => (p.k as string) === 'pult')) this.vysilani(R);
       if (this.nova && this.zarid(R)) {
         if (F && !this.byty && jeDum(this.b) && ['svetnice', 'jurta', 'obyvak'].includes(R.type))
           doplnDum(this, R, F, rng(hash(this.lvl.id + R.id)), on);

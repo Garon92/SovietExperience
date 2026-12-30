@@ -312,6 +312,11 @@ export const NAPISY: Record<string, Partial<Record<RT, Podoba>>> = {
     chodba: ['otisky_zed @NW']
   }
 };
+/** Odkud se vysílalo: pult s mikrofonem a deska, která tam zůstala. Zbytek pokoje patří tomu, kdo tu bydlí. */
+export function vysilani(F: Zar['F'], R: Zar['R'], r: Zar['r'], on: boolean) {
+  const Z = new Zarizovac(F, R, r, on);
+  for (const s of ['pult @NW | pult', 'gramofon', 'mapa_stena @NW', 'zidle']) Z.krok(s);
+}
 /** Místnost, do které se vchází z ulice: na opravdové poště se za přepážkou třídí, na radnici visí plán. */
 export const HLAVNI_MISTNOST: Record<string, Podoba[]> = {
   'ПОЧТА posta': [

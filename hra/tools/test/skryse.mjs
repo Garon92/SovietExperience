@@ -47,11 +47,21 @@ try {
       const { G, S } = se,
         { h, u } = patro(['pozdrav'], 90);
       for (const d of G.lvl.doors) ((d.lock = 0), G.floor.setDoor(d, true));
-      G.me.at(39, 11);
+      // nejbližší skříňka v cizím bytě: kde přesně stojí, záleží na zařízení
+      const vedle = b =>
+          G.floor.rooms[b.room]?.cells.find(q => G.lvl.free(...q) && G.boxTiles(b).some(t => Math.abs(t[0] - q[0]) + Math.abs(t[1] - q[1]) === 1)),
+        b = G.lvl.boxes
+          .filter(b => /umyvadlo|skrin|linka|nocni/.test(b.kind) && vedle(b))
+          .sort((p, q) => Math.hypot(p.x - 39, p.z - 10) - Math.hypot(q.x - 39, q.z - 10))[0],
+        [x, z] = vedle(b);
+      G.me.at(x, z);
+      // soused stojí kousek od hráče a kouká na něj
+      const c = G.floor.rooms[b.room].cells.find(q => (q[0] !== x || q[1] !== z) && G.lvl.free(...q) && G.lvl.los(q, [x, z]));
+      u.at(...c, G.floor.y);
       skryj(jak, h);
       G.look2();
       const pred = h.klid;
-      await G.search(G.lvl.boxes.find(b => b.id.endsWith('umyvadlo39,10')));
+      await G.search(b);
       // co hledání spustí, doběhne až po něm
       for (let i = 0; i < 20; i++) await Promise.resolve();
       volno();

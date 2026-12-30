@@ -420,11 +420,12 @@ export const SEVERNI: Record<string, DefH> = {
     const z = cesta(m);
     m.kolej(0, 34, m.w, 34);
     m.kolej(0, 42, m.w, 42);
-    m.vec('vlak', 40, 34, 0, { on: true, free: true });
     na(
       m,
       'vagon_osobni',
       [
+        [26, 34],
+        [43, 34],
         [60, 34],
         [77, 34],
         [94, 34]
@@ -709,13 +710,13 @@ export const SEVERNI: Record<string, DefH> = {
   povolzi5: D(120, 90, (m, K, po, h) => {
     const z = cesta(m, false);
     m.sp.rect(16, 12, 94, 66, 0, 235, 0.6);
-    // sto stejných aut, jedno bliká
+    // čtyřicet stejných aut, jedno bliká
     for (let j = 0; j < 5; j++)
       for (let i = 0; i < 8; i++) {
         const X = 22 + i * 8.6,
           Z = 18 + j * 9;
         if (i === 3 && j === 2) continue;
-        if (m.r.ch(0.93)) m.vec('ziguli', X, Z, 0, { on: false });
+        m.vec('ziguli', X, Z, 0, { on: false });
       }
     m.vec('ziguli', 22 + 3 * 8.6, 36, 0, { on: true });
     klic(m, 22 + 3 * 8.6, 40);

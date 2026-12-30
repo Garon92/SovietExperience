@@ -523,7 +523,7 @@ export const CTVRTE: Record<string, CtvrtDef> = {
       m.dlazba(X + 4, cz + 2, X + W - 4, cz + 4.6);
       for (let i = 0; i < 6; i++) m.vec('lavicka', X + 8 + i * ((W - 14) / 5), cz + 0.5);
       for (let i = 0; i < 4; i++) m.lampa(X + 12 + i * ((W - 20) / 3), cz + 6, 0, r.ch(0.3));
-      m.vec('stanek_melouny', cx + 6, cz + 12, 0, m.E.obd === 0 ? { txt: 'zima' } : { on: true });
+      m.vec('stanek_melouny', cx + 6, cz + 12, 0, { on: true });
       m.misto(cx, cz + 9, 'park');
       m.misto(X + 12, cz + 13, 'park');
       spoj(m, [k], q);
@@ -1138,7 +1138,7 @@ export const CTVRTE: Record<string, CtvrtDef> = {
       m.pas(K.strom[0][0], cx - 8, Z + 24, cx - 8, Z + H - 4, 6);
       m.pas(K.strom[0][0], cx + 8, Z + 24, cx + 8, Z + H - 4, 6);
       for (let i = 0; i < 4; i++) m.vec('lavicka', cx - 12 + i * 8, cz + 7);
-      m.vec('stanek_melouny', cx + 14, cz + 10, 0, m.E.obd === 0 ? { txt: 'zima' } : { on: true });
+      m.vec('stanek_melouny', cx + 14, cz + 10, 0, { on: true });
       m.misto(cx + 4, cz + 9, 'park');
       m.misto(X + 10, cz + 9, 'park');
       m.lampa(cx - 5, Z + 24, 0, true);

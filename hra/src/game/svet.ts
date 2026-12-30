@@ -102,6 +102,7 @@ export function postav(c: City, first = prvni(c)): Estate {
   if (S?.sl?.c === c.id) polozKonec(E, true);
   // na rampě je tolik rakety, kolik se tam přivezlo dílů
   for (const p of E.props) if ((p.k as string) === 'rampa' && !STAVI.test(p.txt || '')) p.txt = rampaTxt(p.on ? S?.moc?.rak?.dano.dil_rak || 0 : 0);
+  if ((E.obd ?? obdobi()) === 0) zavriLetni(E);
   // z rodiny sněhuláků zbydou v teple klobouky na zemi: přes ty se dá projít
   if (!lezi(sezona(c.kraj || 'stred', E.obd ?? obdobi()).snih))
     for (const p of E.props)
@@ -111,6 +112,12 @@ export function postav(c: City, first = prvni(c)): Estate {
           for (let i = Math.floor(x); i < x + w; i++) if (E.lvl.in(i, j)) E.lvl.solid[E.lvl.i(i, j)] = E.lvl.low[E.lvl.i(i, j)] = 0;
       }
   return E;
+}
+/** Co se prodává jen v létě, má přes zimu staženou okenici a nesvítí, ať to do města přišlo odkudkoliv. */
+function zavriLetni(E: Estate) {
+  const L = new Set(E.props.filter(p => p.k === 'stanek_melouny' && !p.off));
+  for (const p of L) ((p.txt = 'zima'), (p.on = false));
+  if (L.size) E.lamps = E.lamps.filter(l => !L.has(l.od as (typeof E.props)[0]));
 }
 /** Platí ve městě vyhláška o zatemnění? */
 export const zatemneno = (id: string) => !jeMale(id) && !!S && hlavniZ(id)?.vyhl === 'tma';

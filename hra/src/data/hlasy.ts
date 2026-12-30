@@ -693,21 +693,21 @@ export const VELKE: Velky[] = [
     3,
     'Nová auta zdarma. Klíčky jsou uvnitř.',
     ['@auto:nové auto', 'kanystr', 'cigarety'],
-    'Sto stejných aut a jedno z nich bliká.',
+    'Čtyřicet stejných aut a jedno z nich bliká.',
     {
       zli: [
         ['gopnik', 3],
         ['rvac', 1]
       ],
-      s: 'Klíčky opravdu jsou uvnitř. V jednom ze sta.',
+      s: 'Klíčky opravdu jsou uvnitř. V jednom ze čtyřiceti.',
       o: [
         V(
           'Zkoušet jedno po druhém',
           'key',
           78,
-          { t: 'Sedmdesáté třetí. Voní novotou.', hl: 1, auto: 'ziguli', xp: 120, h: 3 },
+          { t: 'Třicáté třetí. Voní novotou.', hl: 1, auto: 'ziguli', xp: 120, h: 3 },
           {
-            t: 'Devadesát devět. To poslední nemá motor.',
+            t: 'Třicet devět. To poslední nemá motor.',
             hl: 1,
             skl: [
               ['soucastky', 14],

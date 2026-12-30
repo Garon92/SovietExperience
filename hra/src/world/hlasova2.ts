@@ -341,7 +341,8 @@ export const JIZNI: Record<string, DefH> = {
     m.pas('skala', 20, 38, 40, 38, 5, 0, { sance: 0.95 });
     m.pas('skala', 60, 38, 84, 38, 5, 0, { sance: 0.95 });
     m.vec('kamaz', 46, 28, 0.35, { on: !po, broken: true });
-    m.vec('briza', 56, 27);
+    // auto drží jen o ten jeden kmen před kabinou
+    m.vec('briza', 52, 28);
     klic(m, 50, 35);
     na(m, 'krabice', [
       [42, 33],
@@ -355,8 +356,8 @@ export const JIZNI: Record<string, DefH> = {
       bok(m, () => {
         m.vec('svicky', 54, 36, 0, { on: true });
         // bříza to dlouho nevydržela
-        pryc(m, 'briza', 56, 27, 1, false);
-        m.vec('parez', 56, 27);
+        pryc(m, 'briza', 52, 28, 1, false);
+        m.vec('parez', 52, 28);
         if (!h.dar) m.vec('klady', 60, 31, 0.6);
       });
     m.poli('smrk', q(2, 2, m.w - 2, 14), 26);
@@ -766,6 +767,7 @@ export const JIZNI: Record<string, DefH> = {
     m.vec('kamaz', 56, 33, 0.12, { broken: true });
     m.vec('zil', 70, 36, 0, { on: true });
     na(m, 'kamaz', [[86, 34, 0.2]], false, true);
+    m.vec('zil', 99, 37, -0.1, { broken: true });
     klic(m, 70, 41);
     na(m, 'pytle', [
       [48, 42],
@@ -1146,7 +1148,7 @@ export const JIZNI: Record<string, DefH> = {
       b = dum(m, 'laborator', 50, 14, po ? 0 : MRAZ, { ruin: 0.4 }),
       k = kDomu(m, b, 1, 4);
     // klece v řadách, všechny otevřené
-    mrizka(m, 'klec_ven', 24, 22, 3, 5, 6, 6, 0, { sance: 0.95 });
+    mrizka(m, 'klec_ven', 24, 22, 3, 5, 6, 6, 0, { sance: 0.95, broken: true });
     na(m, 'palma_venku', [
       [44, 20],
       [20, 14],
@@ -1448,7 +1450,9 @@ export const JIZNI: Record<string, DefH> = {
       [88, 60],
       [96, 56]
     ]);
-    if (po) bok(m, () => m.vec('zidle', 45, 36));
+    // jedno místo u stolu je volné; kdo si sedl, ten po sobě židli nezasunul
+    if (po) bok(m, () => m.vec('zidle', 51, 40, 2.6));
+    else m.vec('zidle', 50, 38, PI);
     m.pesina([m.w - 16, z], [84, 62], [60, 48], [52, 43]);
     void K;
   }),
@@ -1623,7 +1627,7 @@ export const JIZNI: Record<string, DefH> = {
     const z = cesta(m);
     m.sp.rect(4, 4, 110, 70, 1, 180, 5);
     // kruh stanů, uprostřed velký
-    kruh(m, 'bazar', 46, 34, 14, 9, { ry: 'k', on: true, R2: 12 });
+    kruh(m, 'bazar', 46, 34, 15, 11, { ry: 'k', on: true, R2: 13, od: 0.5 });
     m.vec('stan_voj', 46, 30, 0, { on: true });
     klic(m, 47, 36);
     na(m, 'koberce', [

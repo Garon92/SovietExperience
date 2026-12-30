@@ -1,13 +1,16 @@
 // Pustí všechny zkoušky pravidel, které nepotřebují prohlížeč, několik naráz: node tools/test/vse.mjs [kolik]
+// DIL=2/4 pustí jen druhou čtvrtinu; na webu se tak o ně dělí víc strojů.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 const K = path.join(import.meta.dirname, '../..'),
   S = JSON.parse(fs.readFileSync(path.join(K, 'package.json'), 'utf8')).scripts,
-  Q = ['check', ...Object.keys(S).filter(k => k.startsWith('test:'))],
+  [dil, dilu] = (process.env.DIL || '1/1').split('/').map(Number),
+  Q = ['check', ...Object.keys(S).filter(k => k.startsWith('test:'))].filter((_, i) => i % dilu === dil - 1),
   n = +process.argv[2] || Math.max(1, Math.min(6, os.availableParallelism() - 1)),
   zle = [];
+if (!(dil >= 1 && dil <= dilu) || !Q.length) throw new Error('DIL má být třeba 2/4, je ' + process.env.DIL);
 await Promise.all(
   Array.from({ length: n }, async () => {
     for (let k; (k = Q.shift());) {
