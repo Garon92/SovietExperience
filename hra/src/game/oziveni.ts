@@ -6,7 +6,7 @@ import type { Hra } from './base';
 import { dayN, type City, type Job } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { makeNpc } from './people';
-import { obytny } from '../world/domy';
+import { bytyPatra, obytny } from '../world/domy';
 import { adresa } from './adresa';
 import type { Estate } from '../world/estate';
 import type { P2 } from '../world/level';
@@ -33,22 +33,27 @@ const e2 = (b: string) => b.split('/').slice(0, 2).join('/');
 export const svitiZaDobro = (c: City, k: string) => !!c.dobro?.some(q => q[0] === k);
 /** Jak moc hráče město zná: 0 až 1. */
 export const znamyVe = (c: City) => Math.min(1, (c.dobro?.length || 0) / 10);
-/** Prázdný byt kousek od místa, kde se úkol odevzdal: do něj se někdo vrátí. */
-function kamSeVrati(G: Game, id: string): string | null {
+/** Prázdný byt kousek od místa, kde se úkol odevzdal: do něj se někdo vrátí. `vchod` = jen do tohohle, tam se teď dá zase bydlet. */
+function kamSeVrati(G: Game, id: string, vchod = ''): string | null {
   const c = G.c,
+    // světlo má být vidět z ulice: byt musí mít na fasádě okno
+    okna = G.view?.okna?.(),
     r = rng(hash(c.seed + '/dobro/' + id)),
     // nejbližší vchody napřed, ale ne vždycky ten úplně první: ať se světla rozlezou do ulic
     V = G.city.entries
-      .filter(e => obytny(G.city.blds[e.b]) && !c.dobro?.some(q => e2(q[0]) === e.b + '/' + e.sec))
+      .filter(e => obytny(G.city.blds[e.b]) && (!vchod || vchod === e.b + '/' + e.sec) && !c.dobro?.some(q => e2(q[0]) === e.b + '/' + e.sec))
       .map(e => ({ e, d: Math.hypot(e.out[0] - G.me.x, e.out[1] - G.me.z) + r.f(0, 45) }))
       .sort((a, b) => a.d - b.d);
   for (const { e } of V.slice(0, 40)) {
-    const P = Math.min(3, G.city.blds[e.b].floors),
-      od = r.int(0, P - 1);
-    for (let i = 0; i < P * 2; i++) {
-      const f = (od + (i >> 1)) % P,
-        n = 1 + (i % 2),
-        k = [e.b, e.sec, f, n].join('/');
+    const B = G.city.blds[e.b],
+      top = B.top?.[e.sec] ?? B.floors,
+      P = Math.min(3, top),
+      od = r.int(0, Math.max(0, P - 1)),
+      // napřed nízko, kde je světlo nejlíp vidět, u opraveného výtahu klidně až nahoře
+      F = Array.from({ length: P }, (_, i) => (od + i) % P).concat(vchod ? Array.from({ length: Math.max(0, top - P) }, (_, i) => P + i) : []);
+    for (const [f, n] of F.flatMap(f => bytyPatra(B, e.sec, f).map(n => [f, n]))) {
+      const k = [e.b, e.sec, f, n].join('/');
+      if (okna && !okna.has(k)) continue;
       // kam už se hráč díval, tam bylo prázdno: nikdo se tam za jeho zády nezjeví
       if (!c.own.includes(k) && !c.dead[k] && !c.doors[k] && G.occZaklad(e.b, e.sec, f, n) === 'nic') return k;
     }
@@ -61,7 +66,7 @@ export function zapisDobro(H: Hra, j: Job) {
     c = G.c;
   if (G.city.vlastni) return;
   const druh = j.i === 'dopis' ? 'dopis' : j.k,
-    k = druh === 'dopis' || druh === 'oprav' ? j.key || kamSeVrati(G, j.id) : kamSeVrati(G, j.id);
+    k = (druh === 'dopis' && j.key) || (druh === 'oprav' && j.key && kamSeVrati(G, j.id, j.key)) || kamSeVrati(G, j.id);
   if (!k || svitiZaDobro(c, k) || !G.city.blds[+k.split('/')[0]]) return;
   (c.dobro ||= []).push([k, druh, dayN()]);
   if (c.dobro.length > NEJVIC) c.dobro.shift();

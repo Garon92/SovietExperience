@@ -15,7 +15,8 @@ import { domov, maDomov } from './svet';
 import { klicPristavu } from './pristav';
 import { vKabatu } from './podoba';
 import { svitUlice, stupenU, maVec } from './mojeulice';
-import { nalevaVecer, prisedni, volnoUCaje } from './cinnost';
+import { nalevaVecer, prisedni, volnoUCaje, zacni } from './cinnost';
+import { predDomy } from './provoz';
 import { CAJ_Y } from '../world/stroje';
 import { audio } from '../audio/audio';
 /** Od kolika lidí začíná který stupeň: svíčka, kouř, okna a prádlo, dvůr s dětmi, sídliště, malé město. */
@@ -290,8 +291,9 @@ export function stopaOpravy(G: Game, b: number, s: number, co: 'el' | 'top') {
 // ——— lidé, kteří na dvoře jen jsou ———
 interface Fig {
   u: Unit;
-  /** co dělá: nese kufr domů, hraje si, nebo sedí u čaje */ co: 'kufr' | 'dite' | 'soused' | 'host';
+  /** co dělá: nese kufr domů, hraje si, nebo sedí u čaje */ co: 'kufr' | 'dite' | 'soused' | 'host' | 'ceka';
   t: number;
+  /** u kterých dveří čeká, kam se kouká a místo, na které teprve jde */ kde?: { id: string; p: P2; ry: number; dv: P2 };
 }
 let FIG: Fig[] = [];
 /** Ulice se vyměnila nebo se začalo střílet: všichni jsou doma. */
@@ -347,6 +349,7 @@ export function zivyDvur(G: Game) {
     const p = pole(14);
     if (p) uzPracuje(G, postav(G, `d${dayN()}:${i}`, p, true, 'dite'), true, [...FIG.map(f => f.u), ...G.street], r);
   }
+  cekajici(G, true);
   // večer je u samovaru plno
   volnoUCaje(G)
     .slice(0, Math.ceil(c.lidi / 2))
@@ -366,6 +369,26 @@ export function zivyDvur(G: Game) {
         setTimeout(() => FIG.some(f => f.u === u) && u.goto(p.slice()), 300 + i * 900);
       }
     }
+  }
+}
+let cekaT = 0;
+/** Fronta na chleba, děti před školou a lidé před kinem: kdo má čekat, přijde, a když se otevře, vejde dovnitř. */
+function cekajici(G: Game, hned = false) {
+  const N = predDomy(G),
+    en = vchodDomu(G.c, G.city);
+  for (const f of FIG)
+    if (f.co === 'ceka' && f.kde && !N.some(q => q.id === f.kde!.id)) {
+      f.co = 'kufr';
+      f.t = R.f(0, 5);
+    }
+  for (const q of N) {
+    if (FIG.some(f => f.kde?.id === q.id) || FIG.length > 34) continue;
+    const zblizka = !hned && en && Math.hypot(q.p[0] - G.me.x, q.p[1] - G.me.z) < 26,
+      c = zblizka ? G.city.lvl.path(en!.out, q.p, { near: true, max: 20000 }) : null,
+      u = postav(G, q.id, c?.length ? en!.out : q.p, q.dite, 'ceka');
+    FIG[FIG.length - 1].kde = q;
+    if (c?.length) u.goto(c);
+    else zacni(u, 'idle', q.ry);
   }
 }
 /** Kde se hráč objeví, když se vrátí z cesty: kus od svých dveří, čelem k nim. */
@@ -441,6 +464,10 @@ export function okoliTick(G: Game, dt: number) {
     const en = vchodDomu(G.c, G.city);
     if (en && Math.hypot(en.out[0] - G.me.x, en.out[1] - G.me.z) > 60) zivyDvur(G);
   }
+  if (FIG.length && (cekaT -= dt) < 0) {
+    cekaT = 4;
+    if (jeZivo(G.c) && G.c.pristav?.length) cekajici(G);
+  }
   const jini = FIG.length ? [...FIG.map(f => f.u), ...G.units] : [];
   for (const f of [...FIG]) {
     const u = f.u;
@@ -463,14 +490,28 @@ export function okoliTick(G: Game, dt: number) {
       }
       continue;
     }
+    if (f.co === 'ceka') {
+      if (!u.path.length && !u.cin) zacni(u, 'idle', f.kde!.ry);
+      continue;
+    }
     if (f.co !== 'kufr') {
       // sousedi a děti si žijí po svém
       zije(G, u, f.co === 'dite', jini, dt);
       continue;
     }
     if (u.path.length || (f.t -= dt) > 0) continue;
-    const en = vchodDomu(G.c, G.city);
-    if (en && Math.hypot(u.x - en.out[0], u.z - en.out[1]) < 2.5) {
+    const domu = vchodDomu(G.c, G.city)?.out,
+      cil = f.kde?.dv || domu;
+    // kdo čekal, ten teď vejde
+    if (f.kde && cil && !u.moving && Math.hypot(u.x - cil[0], u.z - cil[1]) >= 2.5) {
+      const p = G.city.lvl.path([u.x, u.z], cil, { near: true, max: 20000 });
+      u.cin = undefined;
+      f.t = 1;
+      if (p?.length) u.goto(p);
+      else f.kde.dv = [u.x, u.z];
+      continue;
+    }
+    if (cil && Math.hypot(u.x - cil[0], u.z - cil[1]) < 2.5) {
       audio.sfx('door', { vol: 0.3 });
       u.dispose();
       FIG = FIG.filter(x => x !== f);

@@ -69,7 +69,7 @@ export const MAPCSS = `
 .cesp .dok{width:100%;margin:0 0 8px;color:var(--t1)}
 .cesp .zb{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 9px}.cesp .zb span{display:inline-flex;align-items:center;gap:4px;padding:2px 7px 2px 3px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l2);border-radius:3px;font:15px 'PT Mono';color:var(--t1);cursor:help}.cesp .zb .im{width:26px;height:26px}.cesp .zb .d{color:var(--dobre)}.cesp .zb .z{color:var(--zle)}.cesp .bts{display:flex;gap:8px}.cesp .bts .bt{flex:1}
 .cesp .neb{background:#5c1d10;color:var(--t0);border-radius:3px;padding:8px 10px;font:16px 'PT Sans Narrow';margin-bottom:9px;display:flex;gap:8px;align-items:center}.cesp .kol{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px;font:15px 'PT Mono';color:var(--t1)}.cesp .kol span{display:inline-flex;align-items:center;gap:4px}.cesp .kol .im{width:28px;height:28px}.cesp .kol .z{color:var(--zle)}.cesp .cht .chc{gap:6px;padding:2px 9px 2px 3px;border-radius:3px;background:#0b0a08cc;font:400 16px 'PT Sans Narrow'}.cesp .cht .chc b{flex:none;display:inline}.cesp .cht .tb{color:var(--zar2);box-shadow:inset 0 0 0 1px #8c6a34}.cesp .kol{align-items:center}.cesp .kol b{flex:1 0 100%;font:400 15px 'Russo One';display:flex;gap:7px;align-items:center}.cesp .kol b svg{font-size:19px;color:var(--zar)}.cesp .kol .pm{font-size:19px;color:var(--dobre)}.cesp .kol .tb{margin-left:auto;min-height:32px;padding:3px 10px}
-.hlm{position:relative;display:flex;align-items:center;order:-1}.hlm>.i{position:absolute;left:10px;font-size:16px;color:var(--t3);pointer-events:none}.hlm input{width:142px;height:100%;min-height:38px;padding:0 8px 0 32px;border:0;border-radius:2px;background:#0f0e0be0;box-shadow:inset 0 0 0 1px #3a3422;color:var(--t1);font:14px 'PT Mono';outline:0}.hlm input::placeholder{color:var(--t3)}.hlm input:focus{box-shadow:inset 0 0 0 1px var(--zar)}.hlv{position:absolute;right:0;top:calc(100% + 5px);width:330px;border-radius:4px;overflow:hidden;box-shadow:0 6px 20px #000b;z-index:3}.hlv button{display:grid;grid-template-columns:22px auto minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;padding:7px 10px;background:#1d1b14f6;border-top:1px solid var(--l2);color:var(--t1);font:16px 'PT Sans Narrow';text-align:left}.hlv button:hover,.hlv button.on{background:var(--p4)}.hlv small{color:var(--t3);font:14px 'PT Mono';white-space:nowrap}.hlv .i{color:var(--t2)}.hlv p{padding:8px 10px;margin:0;background:#1d1b14f6;color:var(--t2)}
+.hlm{position:relative;display:flex;align-items:center;order:-1}.hlm>.i{position:absolute;left:10px;font-size:16px;color:var(--t3);pointer-events:none}.hlm input{width:142px;height:100%;min-height:38px;padding:0 8px 0 32px;border:0;border-radius:2px;background:#0f0e0be0;box-shadow:inset 0 0 0 1px #3a3422;color:var(--t1);font:14px 'PT Mono';outline:0}.hlm input::placeholder{color:var(--t3)}.hlm input:focus{box-shadow:inset 0 0 0 1px var(--zar)}.hlv{position:absolute;right:0;top:calc(100% + 5px);width:360px;max-height:min(420px,56vh);overflow:hidden auto;overscroll-behavior:contain;border-radius:4px;box-shadow:0 6px 20px #000b;z-index:3}.hlv button{display:grid;grid-template-columns:22px auto minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;padding:7px 10px;background:#1d1b14f6;border-top:1px solid var(--l2);color:var(--t1);font:16px 'PT Sans Narrow';text-align:left}.hlv button:hover,.hlv button.on{background:var(--p4)}.hlv small{color:var(--t3);font:14px 'PT Mono';white-space:nowrap}.hlv .i{color:var(--t2)}.hlv p{padding:8px 10px;margin:0;background:#1d1b14f6;color:var(--t2)}
 @media(max-width:760px){.mp .mpt{left:14px;right:auto;top:calc(66px + var(--st));flex-wrap:wrap}.cesp{left:10px;right:10px;width:auto}.mzb.on{flex-wrap:wrap}.mp.rd{--lev:0px}}
 `;
 type P2 = [number, number];
@@ -509,23 +509,29 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         .toLowerCase()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, ''),
+    /** město, u kterého malé místo leží: jméno samo ho nerozliší */
+    uCeho = (m: { id: string }) => (jeMale(m.id) ? misto((m as Male).u)?.cs || '' : ''),
     nalez = () => {
       const q = holy(hli.value.trim());
       if (!q) return [];
+      // „sovchoz kalinin“ najde sovchoz u Kalininu: stejných jmen je po Svazu víc
+      const slova = q.split(/\s+/),
+        vse = (m: { id: string; cs: string; kraj?: string }) => holy([m.cs, uCeho(m), KRAJ[m.kraj!]?.cs].join(' '));
       return [...CITIES, ...mala]
-        .filter(m => zna(m.id) && m.id !== tu && holy(m.cs).includes(q))
-        .sort((a, b) => +holy(b.cs).startsWith(q) - +holy(a.cs).startsWith(q) || D.kmM(zde, a.id) - D.kmM(zde, b.id))
-        .slice(0, 6);
+        .filter(m => zna(m.id) && m.id !== tu && slova.every(s => vse(m).includes(s)))
+        .sort((a, b) => +holy(b.cs).startsWith(q) - +holy(a.cs).startsWith(q) || D.kmM(zde, a.id) - D.kmM(zde, b.id));
     },
     vypis = () => {
       const L = nalez();
       hlv.innerHTML = L.length
-        ? L.map(
-            (m, i) =>
-              `<button data-hl="${m.id}" class="${i ? '' : 'on'}">${ic(jeMale(m.id) ? DRUH[(m as Male).typ].ic : KRAJ[m.kraj]?.ic || 'map')}<span>${m.cs}</span><small>${KRAJ[m.kraj]?.cs || ''}</small><small>${cz(D.kmM(zde, m.id))} km</small></button>`
-          ).join('')
+        ? L.slice(0, 40)
+            .map(
+              (m, i) =>
+                `<button data-hl="${m.id}" class="${i ? '' : 'on'}">${ic(jeMale(m.id) ? DRUH[(m as Male).typ].ic : KRAJ[m.kraj]?.ic || 'map')}<span>${m.cs}</span><small>${uCeho(m) || KRAJ[m.kraj]?.cs || ''}</small><small>${cz(D.kmM(zde, m.id))} km</small></button>`
+            )
+            .join('') + (L.length > 40 ? `<p>A ještě ${L.length - 40}. Připiš město nebo kraj</p>` : '')
         : hli.value.trim()
-          ? '<p>Takové město na mapě není.</p>'
+          ? '<p>Takové místo na mapě zatím nemáš.</p>'
           : '';
     },
     zavriH = () => {

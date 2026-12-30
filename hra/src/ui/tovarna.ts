@@ -6,7 +6,25 @@ import type { Ui } from './ui';
 import { S, has, it, add, mk, type Hala } from '../core/state';
 import { htmlKdy, klikRizeni, slovyR, type Rozklik } from './rizeni';
 import { VYZKUM, UZEL, VETVE, STAVBY, HALA, VYKRESY, Uzel } from '../data/vyroba';
-import { barvy, cil, davek, hotovoD, maVyz, otevreny, stupenN, vyndej, zacni, zarad, cekaVec } from '../game/vyzkum';
+import {
+  barvy,
+  cesta,
+  cil,
+  davek,
+  hotovoD,
+  maVyz,
+  otevreny,
+  predrad,
+  slepeBarvy,
+  sNim,
+  stupenN,
+  vratFrontu,
+  vyndej,
+  zacni,
+  zarad,
+  cekaVec
+} from '../game/vyzkum';
+import { trva } from './cas';
 import { skl } from '../game/yard';
 import { ic, im, por, obr, coChybi, prekresli } from './kit';
 import { mn } from '../core/rod';
@@ -16,7 +34,7 @@ import { thumbs } from '../world/yardview';
 import * as tov from '../game/tovarna';
 export const TOVCSS = `
 .vz{width:min(1340px,calc(100vw - 50px));display:flex;flex-direction:column;gap:9px}.vz .hl{display:flex;gap:14px;align-items:center}.vz .hl small{font:15px 'PT Mono';color:var(--t2);margin:0 54px 0 auto}.vz .zas{display:flex;gap:4px;margin-left:10px}.vz .zas span{display:flex;align-items:center;gap:3px;font:15px 'PT Sans Narrow';font-weight:700;color:var(--t1);padding:0 9px 0 3px;height:30px;border-radius:3px;background:var(--p2);box-shadow:inset 0 0 0 1px var(--l2)}.vz .zas .im{width:28px;height:28px}.vz .zas .no{color:var(--t3)}.vz .zas .no .im{opacity:.5}
-.vz .ted{display:flex;align-items:center;gap:14px;padding:9px 14px;border-radius:4px;background:var(--kar);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);min-height:74px}.vz .ted>i{width:62px;height:56px;flex:none;background:center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:40px;color:var(--t2)}.vz .ted>div:nth-child(2){flex:1;min-width:150px}.vz .ted b{font:19px 'Russo One';font-weight:400}.vz .ted p{margin:1px 0 5px;font:15px 'PT Sans Narrow';color:var(--t2)}.vz .vbar{height:10px;border-radius:5px;background:var(--p1);box-shadow:inset 0 0 0 1px var(--l2);overflow:hidden}.vz .vbar i{display:block;height:100%;background:linear-gradient(90deg,#9a7a28,#ffd062)}.vz .cis{display:flex;flex-direction:column;gap:3px;font:15px 'PT Mono';white-space:nowrap}.vz .cis .no{color:var(--zle)}.vz .ted .bar{display:flex;gap:7px;background:none;box-shadow:none}.vz .ted .c1{color:var(--t1);display:flex;align-items:center;font:16px 'Russo One'}.vz .ted .c1.no{color:var(--zle)}.vz .ted .c1 .im{width:36px;height:36px}.vz .ted .bt .im{width:28px;height:28px;margin:-6px 0}.vz .vfr{display:grid;justify-items:center;gap:3px;font:14px 'PT Sans Narrow';color:var(--t2);white-space:nowrap;cursor:help}.vz .vfr b{min-width:30px;height:30px;border-radius:15px;background:#6b4a1c;box-shadow:inset 0 0 0 1px #e0b64c;color:var(--t1);font:16px/30px 'Russo One';font-weight:400;text-align:center}
+.vz .ted{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:9px 14px;border-radius:4px;background:var(--kar);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);min-height:74px}.vz .ted>i{width:62px;height:56px;flex:none;background:center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:40px;color:var(--t2)}.vz .ted>div:nth-child(2){flex:1;min-width:150px}.vz .ted b{font:19px 'Russo One';font-weight:400}.vz .ted p{margin:1px 0 5px;font:15px 'PT Sans Narrow';color:var(--t2)}.vz .vbar{height:10px;border-radius:5px;background:var(--p1);box-shadow:inset 0 0 0 1px var(--l2);overflow:hidden}.vz .vbar i{display:block;height:100%;background:linear-gradient(90deg,#9a7a28,#ffd062)}.vz .cis{display:flex;flex-direction:column;gap:3px;font:15px 'PT Mono';white-space:nowrap}.vz .cis .no{color:var(--zle)}.vz .ted .bar{display:flex;gap:7px;background:none;box-shadow:none}.vz .ted .c1{color:var(--t1);display:flex;align-items:center;font:16px 'Russo One'}.vz .ted .c1.no{color:var(--zle)}.vz .ted .c1 .im{width:36px;height:36px}.vz .ted .bt .im{width:28px;height:28px;margin:-6px 0}.vz .vfr{display:grid;justify-items:center;gap:3px;font:14px 'PT Sans Narrow';color:var(--t2);white-space:nowrap;cursor:help}.vz .vfr b{min-width:30px;height:30px;border-radius:15px;background:#6b4a1c;box-shadow:inset 0 0 0 1px #e0b64c;color:var(--t1);font:16px/30px 'Russo One';font-weight:400;text-align:center}
 .vz .vs{position:relative;display:grid;grid-template-columns:96px repeat(8,1fr);gap:9px 15px;padding:12px;border-radius:4px;background:radial-gradient(circle at 60% 20%,var(--p4),var(--p2) 80%);box-shadow:inset 0 0 0 1px var(--l2);max-height:calc(100vh - 262px);overflow:auto}
 .vz .vs svg.spj{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}.vz .rd{display:flex;align-items:center;gap:6px;font:15px 'Russo One';color:var(--t2)}.vz .rd svg{font-size:23px;flex:none}
 .vz .uz{position:relative;z-index:1;height:74px;border-radius:4px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);cursor:pointer;padding:5px 6px 4px;overflow:hidden;min-width:0}.vz .uz b{display:block;font:13px 'Russo One';font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}.vz .uz .dl{display:flex;align-items:center;gap:4px;height:48px;margin-top:1px}.vz .uz .dl>i{width:50px;height:50px;flex:none;background:center/contain no-repeat;display:flex;align-items:center;justify-content:center;color:var(--t2);font-size:31px}
@@ -48,7 +66,8 @@ export function vyzkumOkno(ui: Ui, kam = '') {
       `<u>${davek(u)}×</u><span>${barvy(u)
         .map(i => `<i style="background:${BARVA[i]}"></i>`)
         .join('')}</span>`;
-  let nove = '';
+  let nove = '',
+    /** fronta, než z ní hráč něco vyndal */ zpet: { T?: string; F: string[]; cs: string; n: number } | null = null;
   /** Větev, ke které chybí věc z cizího kraje: vidět je jen obrys a odkud ho přivézt. */
   const neznamyUzel = (u: Uzel, r: number) => {
     const k = KRAJOVA[u.id.slice(2)],
@@ -60,17 +79,37 @@ export function vyzkumOkno(ui: Ui, kam = '') {
       velke(k.kde)
     )}><b>${cs}</b><div class="dl">${im(k.vec)}<span class="ce">?</span></div></div>`;
   };
+  /** Co by odešlo s ním, dřív než na to hráč klikne. */
+  const sebou = (id: string) => {
+    const L = sNim(id).map(x => UZEL[x].cs);
+    return L.length ? ` Odejde i ${L.slice(0, 4).join(', ')}${L.length > 4 ? ` a ${mn(L.length - 4, 'další', 'další', 'dalších')}` : ''}.` : '';
+  };
   /** Karta nahoře: co se zkoumá, jak rychle a co k tomu chybí. */
   const nahore = () => {
     const u = cil(),
       Y = G.yard,
       ust = tov.ustavu(G),
       kresl = Y?.tally('kreslirna') || 0,
+      vic = tov.najednou(G),
+      vrat = zpet
+        ? `<button class="bt" data-vrat="1" ${T('Vrátit frontu', `Vrátí ${zpet.n > 1 ? mn(zpet.n, 'výzkum', 'výzkumy', 'výzkumů') : zpet.cs}, kde ${zpet.n > 1 ? 'byly' : 'byl'}.`)}>${ic('undo')}Vrátit</button>`
+        : '',
+      dokresli =
+        vic > 1
+          ? `<button class="bt" data-kr="${vic}" ${T(
+              tov.chybiCervene(G) > vic ? `Nakreslit ${vic} najednou` : 'Dokreslit chybějící',
+              tov.chybiCervene(G) > vic ? `Chybí jich ${tov.chybiCervene(G)}. Tolik jich teď půjde.` : 'Přesně tolik, kolik k výzkumu chybí.',
+              [
+                ...tov.RUKA.z.map(([i, n]) => [it(i).cs, `${n * vic} (máš ${G.count(i)})`] as [string, string]),
+                ['zabere', trva((tov.RUKA.min * vic) / 60)]
+              ]
+            )}>${im('v_cerv')}Nakreslit ${vic}</button>`
+          : '',
       rucne = `<button class="bt" data-kr="1" ${G.can(tov.RUKA.z) ? '' : 'disabled'} ${T(
         'Nakreslit ručně',
         `Jeden červený výkres za ${tov.RUKA.min} minut.`,
         tov.RUKA.z.map(([i, n]) => [it(i).cs, `${n} (máš ${G.count(i)})`] as [string, string])
-      )}>${im('v_cerv')}Nakreslit ručně</button>`;
+      )}>${im('v_cerv')}${dokresli ? 'Nakreslit 1' : 'Nakreslit ručně'}</button>${dokresli}`;
     if (!u)
       return `<div class="ted"><i>${ic('vyzkum')}</i><div><b>${ust ? 'Ústav čeká na úkol' : 'Výzkum běží v ústavu'}</b><p>${ust ? 'Klikni na uzel. Co mu chybí, zařadí se samo.' : `Výkresy dělá Kreslírna, ústav z nich udělá výzkum. ${kresl ? 'Kreslírnu už máš.' : 'Obě najdeš v záložce Věda.'}`}</p></div>${ust || kresl ? rucne : ''}</div>`;
     const n = davek(u),
@@ -78,21 +117,29 @@ export function vyzkumOkno(ui: Ui, kam = '') {
       v = Y ? Y.zaMin(300).v : 0,
       R = Y ? Y.y.m.filter(m => m.k === 'ustav').map(m => Y.rt.get(m)) : [],
       pracuje = R.some(r => r && (r.us === 'jede' || r.uv)),
-      chybi = R.find(r => r?.us === 'ceka' && r.um)?.um,
+      ceka = R.some(r => r?.us === 'ceka'),
+      // výkres, který už v ústavu leží, nechybí: jen se na něm ještě nezačalo
+      chybi = ceka && barvy(u).find(i => !Y.y.m.some(m => m.k === 'ustav' && (m.in[i] || 0) >= 1)),
+      lezi = !!chybi && !!skl(chybi),
+      slepe = slepeBarvy(u).filter(([i]) => i === chybi || !skl(i)),
       F = S.vyzF || [];
     return `<div class="ted">${ikona(u)}<div><b>${u.cs}${u.nek ? ' ' + (stupenN(u.id) + 1) : ''}</b><p>${velke(u.h)}.</p><div class="vbar"><i style="width:${Math.min(100, (h / n) * 100)}%"></i></div></div><div class="cis"><span ${T('Hotovo', 'Dávka je po jednom výkresu od každé barvy.')}>${Math.floor(h)} z ${n}</span><span class="${pracuje ? '' : 'no'}" ${T('Tempo', 'Víc ústavů, moduly a rozhlas výzkum zrychlí. Minuty jsou skutečné, ne herní.', [['ústavů tady', String(ust)]])}>${
       !ust
         ? 'chybí Ústav'
-        : !pracuje
-          ? 'stojí' + (chybi ? ', chybí ' + it(chybi).cs.toLowerCase() : '')
+        : !pracuje && !(ceka && !chybi)
+          ? 'stojí' + (lezi ? ', výkresy leží v zásobách' : chybi ? ', chybí ' + it(chybi).cs.toLowerCase() : '')
           : v
             ? `${v.toFixed(1).replace('.', ',')} za min · ${zbyva((n - h) / v)}`
-            : 'pracuje na první dávce'
+            : h
+              ? 'pracuje na další dávce'
+              : 'pracuje na první dávce'
     }</span></div><div class="bar">${barvy(u)
       .map(i => `<span class="c1 ${skl(i) ? '' : 'no'}" ${T(it(i).cs, odkud(i), [['v zásobách', String(skl(i))]])}>${im(i)}${skl(i)}</span>`)
-      .join(
-        ''
-      )}</div>${barvy(u).includes('v_cerv') ? rucne : ''}${F.length ? `<div class="vfr" ${T('Fronta', 'Zkoumá se samo, jedno po druhém: ' + F.map(x => UZEL[x].cs).join(', ') + '.', [], 'Klik na kartu s číslem ji vyndá.')}>ve frontě<b>${F.length}</b></div>` : ''}</div>`;
+      .join('')}</div>${barvy(u).includes('v_cerv') ? rucne : ''}${
+      slepe.length && !F.includes(slepe[0][1])
+        ? `<button class="bt" data-pred="${slepe[0][1]}" ${T(`Nejdřív ${UZEL[slepe[0][1]].cs}`, `${it(slepe[0][0]).cs} Kreslírna zatím neumí. Začne se tímhle a ${u.cs} počká hned za tím.`)}>${im(slepe[0][0])}Nejdřív ${UZEL[slepe[0][1]].cs}</button>`
+        : ''
+    }${lezi ? `<button class="bt" data-napl="1" ${T('Naplnit ústav', 'Odnese výkresy ze zásob do ústavu.')}>${im(chybi)}Naplnit</button>` : ''}${vrat}${F.length ? `<div class="vfr" ${T('Fronta', 'Zkoumá se samo, jedno po druhém: ' + F.map(x => UZEL[x].cs).join(', ') + '.', [], 'Klik na kartu s číslem ji vyndá.')}>ve frontě<b>${F.length}</b></div>` : ''}</div>`;
   };
   const kresli = () => {
     const L = VYZKUM.filter(u => !u.nek),
@@ -124,9 +171,9 @@ export function vyzkumOkno(ui: Ui, kam = '') {
               ma
                 ? 'Hotovo.'
                 : c === u
-                  ? 'Právě se zkoumá. Klik: zrušit.'
+                  ? 'Právě se zkoumá. Klik: zrušit.' + sebou(u.id)
                   : f >= 0
-                    ? `Ve frontě ${f + 1}. Klik: vyndat.`
+                    ? `Ve frontě ${f + 1}. Klik: vyndat.${sebou(u.id)}`
                     : ot
                       ? c
                         ? 'Klik: do fronty. Shift: začít hned.'
@@ -195,14 +242,40 @@ export function vyzkumOkno(ui: Ui, kam = '') {
       kr = t.closest('[data-kr]') as HTMLButtonElement;
     if (kr) {
       if (kr.disabled) return;
-      if (tov.nakresli(G)) {
+      const n = +kr.dataset.kr!;
+      if (tov.nakresli(G, n)) {
         // v ústavu se hodí hned
         for (const m of G.yard?.y.m || []) if (m.k === 'ustav') G.yard.naplnit(m);
-        ui.toast('Výkres hotový', 'rys', 1);
+        ui.toast(n > 1 ? `Hotovo ${mn(n, 'výkres', 'výkresy', 'výkresů')}` : 'Výkres hotový', 'rys', 1);
         ui.hud();
         G.checkGoals();
       }
       return kresli();
+    }
+    const pred = (t.closest('[data-pred]') as HTMLElement)?.dataset.pred,
+      hotovo = () => {
+        audio.sfx('click');
+        if (G.yard) G.yard.znovu = true;
+        G.save();
+        kresli();
+        ui.hud();
+        G.checkGoals();
+      };
+    if (t.closest('[data-napl]')) {
+      for (const m of G.yard?.y.m || []) if (m.k === 'ustav') G.yard.naplnit(m);
+      return hotovo();
+    }
+    if (pred) {
+      const cs = cil()?.cs;
+      if (predrad(pred)) ui.toast(`Zkoumá se: ${cil()?.cs}${cs ? `. ${cs} počká` : ''}`, 'vyzkum', 1);
+      zpet = null;
+      return hotovo();
+    }
+    if (zpet && t.closest('[data-vrat]')) {
+      vratFrontu(zpet);
+      ui.toast('Fronta je, jak byla', 'undo', 1);
+      zpet = null;
+      return hotovo();
     }
     const id = (t.closest('[data-u]') as HTMLElement)?.dataset.u,
       u = id && UZEL[id];
@@ -213,14 +286,22 @@ export function vyzkumOkno(ui: Ui, kam = '') {
     }
     nove = id;
     if (cil() === u || S.vyzF?.includes(id)) {
-      const byl = S.vyzF?.includes(id);
-      vyndej(id);
-      ui.toast(`${byl ? 'Z fronty pryč' : 'Už se nezkoumá'}: ${u.cs}`, 'vyzkum', 0);
+      const byl = S.vyzF?.includes(id),
+        pred = { T: S.vyzT, F: [...(S.vyzF || [])] },
+        s = vyndej(id);
+      zpet = { ...pred, cs: u.cs, n: s.length + 1 };
+      ui.toast(
+        `${byl ? 'Z fronty pryč' : 'Už se nezkoumá'}: ${u.cs}${s.length ? ` a ještě ${mn(s.length, 'další', 'další', 'dalších')}` : ''}`,
+        'vyzkum',
+        0
+      );
       nove = '';
     } else if (ev.shiftKey && otevreny(u)) {
+      zpet = null;
       zacni(id);
       ui.toast(`Zkoumá se: ${u.cs}`, 'vyzkum', 1);
     } else {
+      zpet = null;
       const n = zarad(id);
       const f = (S.vyzF || []).indexOf(id) + 1;
       if (n)
@@ -232,12 +313,7 @@ export function vyzkumOkno(ui: Ui, kam = '') {
           1
         );
     }
-    audio.sfx('click');
-    if (G.yard) G.yard.znovu = true;
-    G.save();
-    kresli();
-    ui.hud();
-    G.checkGoals();
+    hotovo();
   });
 }
 /** Minuty do konce, stejné jako v „za min“ vedle: skutečné, když hráč stojí na dvoře. */
@@ -245,6 +321,7 @@ const zbyva = (m: number) => (m < 1 ? 'do minuty' : m < 90 ? `asi ${Math.round(m
 /** Kdo který výkres kreslí. */
 const odkud = (i: string) => {
   const r = STAVBY.kreslirna!.recs!.find(q => q.out === i);
+  if (r?.v && !maVyz(r.v)) return `Kreslírna je začne umět, až vyzkoumáš: ${UZEL[r.v].cs}.`;
   return r
     ? 'Kreslírna: ' + r.in.map(([a, n]) => (n > 1 ? n + '× ' : '') + it(a).cs.toLowerCase()).join(', ') + '.'
     : 'Hvězdný výkres pošle jen družice.';

@@ -72,6 +72,8 @@ export interface Estate {
   /** voda zamrzla a unese člověka */ led?: boolean;
   /** přístav: molo a místa, kde u něj kotví lodě */ kot?: import('./kotviste').Kotviste | null;
   /** zatopené ulice: voda po kotníky, dá se jí brodit */ melko?: [number, number, number, number][];
+  /** přehrada postavená kvůli pohlednici: roh plochy s nádrží, hrází a odtokem */ nadrz?: P2;
+  /** solná kůra na břehu jezera, chodí se po ní celý rok */ sul?: [number, number, number, number][];
   /** prkna přes vodu a led */ lavky?: [number, number, number, number][];
   /** roční období, ve kterém se město postavilo */ obd?: number;
   /** Moskva: číslo čtvrti, náměstí před věží, ulice a místa, kde platí zvláštní pravidlo čtvrti */ mosk?: {

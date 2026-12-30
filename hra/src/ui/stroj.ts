@@ -210,9 +210,11 @@ export function takt(
   if (!q?.out) return { n: 0, ted: 0, z: [] };
   const lid = G.yspeed(),
     sat = Y.def(m.k).kw ? r.sat : 1,
-    zakl = (60 / q.t) * q.n,
+    // náboje se dělají po krabičkách, všude vedle se ale počítají po kusech
+    kr = vKrabici(q.out),
+    zakl = (60 / q.t) * q.n * kr,
     z: [string, string][] = [['nový stroj', cz(zakl) + ' za min']],
-    n = Y.naplno(m, lid);
+    n = Y.naplno(m, lid) * kr;
   if (m.lv) z.push(['vylepšení', '×' + cz(STUPNE[m.lv].k)]);
   if (m.dor) z.push(['naplno', '+' + Math.round((NAPLNO.t - 1) * 100) + ' %']);
   const mo = (m.mo || []).reduce((a, i) => a + MODULY[i].t, 0),

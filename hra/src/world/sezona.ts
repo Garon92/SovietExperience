@@ -39,4 +39,7 @@ export function sezona(kraj: string, obd: number): Sezona {
     mrzne: t < -1
   };
 }
+/** Leží venku sníh? Podle toho se kreslí a chová, co je ze sněhu. */
+export const lezi = (snih: number) => snih > 0.45;
+export const jeSnih = () => lezi(SEZ.snih);
 export const nastavSezonu = (s: Sezona) => Object.assign(SEZ, s);

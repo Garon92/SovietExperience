@@ -866,12 +866,16 @@ function style(l: Required<Look>) {
     vest: l.vest,
     fem: l.female,
     fat: round(l.fat * 5) / 5,
-    cb: stupBarva(l.col.body ?? cb, l.stup?.telo),
+    cb: nabilo(stupBarva(l.col.body ?? cb, l.stup?.telo), l, 'telo'),
     ch:
       head === 'nic'
         ? (l.col.head ?? hair)
-        : stupBarva(l.col.head ?? (head === 'kapuce' ? (l.col.body ?? cb) : ch || hair), head === 'kapuce' ? l.stup?.telo : l.stup?.hlava),
-    cl: l.col.legs ?? (l.body === 'oblek' || l.body === 'monterky' || l.body === 'maskac' ? (l.col.body ?? cb) : lg),
+        : nabilo(
+            stupBarva(l.col.head ?? (head === 'kapuce' ? (l.col.body ?? cb) : ch || hair), head === 'kapuce' ? l.stup?.telo : l.stup?.hlava),
+            l,
+            head === 'kapuce' ? 'telo' : 'hlava'
+          ),
+    cl: l.col.legs ?? (l.body === 'oblek' || l.body === 'monterky' || l.body === 'maskac' ? nabilo(l.col.body ?? cb, l, 'telo') : lg),
     sk: l.col.skin ?? ['#bd8f70', '#b28466', '#c39b7e', '#a57a5e'][floor(a * 4)],
     hair: l.col.vlasy ?? hair,
     hs: st ? st[0] : floor(b * 4) /* 0 vyholený 1 krátký 2 rozcuchaný 3 kouty / drdol */,
@@ -1177,6 +1181,9 @@ const STUPNICE: ([string, number, number] | undefined)[] = [
   hsl = { h: 0, s: 0, l: 0 },
   tcs = new THREE.Color();
 /** Barva látky, kůže či kovu podle toho, jak dobrý kus to je; bez stupně zůstane, jaká je. */
+/** Bílé maskování: látka natřená a potažená plátnem, původní barva sotva prosvítá. */
+const nabilo = (h: string, l: { stup?: Stup }, k: string) =>
+  l.stup?.bile?.includes(k) ? '#' + tc.set(h).lerp(tcs.set('#e4e8e6'), 0.84).getHexString() : h;
 const stupBarva = (h: string, q?: number) => {
   const d = q == null ? undefined : STUPNICE[q];
   if (!d) return h;
@@ -2789,7 +2796,7 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
   }
 }
 function buildPack(g: SB, S: Sty, D: (n: number) => number, H: ReturnType<typeof hull>) {
-  const c = stupBarva(['#75714f', '#626c4d', '#80704f'][S.v], S.stup?.zada),
+  const c = nabilo(stupBarva(['#75714f', '#626c4d', '#80704f'][S.v], S.stup?.zada), S, 'zada'),
     back = H.row(1.22),
     z0 = -(back[2] - back[3]) - 0.012,
     bag = (cx: number, cy: number, cz: number, a: number, h: number, b: number, col: string, nu: number, nv: number, e = 0.42) =>
@@ -5487,7 +5494,7 @@ export const LOOKS: Record<string, Look> = {
 };
 
 // společná stavebnice pro actors2.ts
-export { stupBarva, SB, V3, ss, gs, n3, f3, lin, mixc, mul, tone, dark, curve, tab, trim, gun };
+export { nabilo, stupBarva, SB, V3, ss, gs, n3, f3, lin, mixc, mul, tone, dark, curve, tab, trim, gun };
 export { wT, wC, wN, wA, wL, HC, HR, PEL, SPI, CHE, HEA, URA, ULA, THR, THL, SKI, SKJ, HIPX, shP, arD, AA, CUT };
 export { RX, RY, RZ, RP, RW, RR, RS, HX, HY, HZ, HP, HW, HRo, SP, SW, SR, CP, CW, CR, NP, NW, NR, NS, AR, AL, LR, LL, LG, JW, TW, TU, ANY };
 export { kf, n1, set, stand, hold, gait, paw, HUMAN, TOOL };

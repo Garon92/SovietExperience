@@ -38,7 +38,8 @@ const LETO: Mood = {
 const PANI: Body[] = ['zupan', 'svetr', 'zupan'],
   PAN: Body[] = ['natelnik', 'monterky', 'svetr', 'bunda'],
   BARVY = ['#c8452e', '#e0a23a', '#3f7fa8', '#5c9a4a', '#d9d2bd', '#b9567c', '#7a5aa0', '#e6d27a'],
-  /** co na pohlednici nepatří */ PRYC = /vrak|sut|panel_lezi|jezek|bmp|drat_ostnaty|prekazky|barel|ruina|cedule_zareni|krater|hnizdo|pytle$|mina/;
+  /** co na pohlednici nepatří */ PRYC =
+    /vrak|sut|panel_lezi|jezek|bmp|drat_ostnaty|prekazky|barel|ruina|cedule_zareni|krater|hnizdo|pytle$|(^|_)mina(_|$)/;
 /** Letní postava: světlé barvy, holé ruce, na hlavě nejvýš šátek. */
 const letni = (r: Rng): Look => {
   const f = r.ch(0.5);
@@ -247,7 +248,7 @@ export async function fotoTehdy(e: Engine, E: Estate, Z: Zaber, p: Pohled, W: nu
     b.ruin = 0;
     b.top = undefined;
   }
-  for (const q of E.props) if (/^(chladici_vez|dum_stary)$/.test(q.k)) q.txt = 'cele';
+  for (const q of E.props) if (/^(chladici_vez|dum_stary|tramvaj|hraz)$/.test(q.k)) q.txt = 'cele';
   return zeleza(await stranou(e, E, Z, W, H, LETO, [], slavnost(E, Z, rng(hash('pohled' + p.id)), lidi)), p);
 }
 /** Totéž místo dnes, když tam hráč zrovna není: večer, a kde se svítí, tam i s lampami. */

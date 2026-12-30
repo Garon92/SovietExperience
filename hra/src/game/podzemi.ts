@@ -10,7 +10,7 @@ import { S, add, clamp, cityS, dayN, has, it, mk, stat, dnes, pouzij, maxHp, nab
 import { DRUHY_P, podzemiM, type DruhP } from '../data/podzemi';
 import { hash, R, rng } from '../core/rng';
 import { audio } from '../audio/audio';
-import { obytny, hloubka, jeDum, sklepPod } from '../world/domy';
+import { obytny, hloubka, jeDum, sklepPod, dejSklepy } from '../world/domy';
 import { najdiMisto, pridej, svetlo } from '../world/pridane';
 import { pudorysP, sloupSvetla, vodaMesh, vodyP } from '../world/podzemi';
 import { jeMale, obecM } from '../data/mista';
@@ -65,7 +65,7 @@ export function postavPodzemi(c: City, E: Estate) {
   // v dřevěných městech sklepy nejsou: jeden dům ho dostane, jinak by se dolů nedalo dostat
   if (pz ? !maSklep(pz.b) : !E.blds.some(b => maSklep(b.id))) {
     const b = pz ? E.blds[pz.b] : E.blds.filter(q => obytny(q) && !jeDum(q) && !hloubka(q)).sort((a, q) => a.x + a.z - q.x - q.z)[0];
-    if (b && obytny(b)) b.pod = [sklepPod(b.kind)];
+    if (b && obytny(b)) ((b.pod = [sklepPod(b.kind)]), dejSklepy(b));
   }
   if (!pz) {
     const vlastni = maDomov(c) && maSklep(c.base.b),

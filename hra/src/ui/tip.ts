@@ -395,6 +395,8 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
     s: s.jm ? 'má jméno' : qn(s) || (d.slot ? KAM[d.slot] : ''),
     p: s.jm ? cap(JM[s.jm].t) + '.' : d.hint ? cap(d.hint) + '.' : '',
     r: [
+      // ve vlastním krámu leží vedle sebe zásoby domácí i ty na cestu
+      ...(e.closest('.kxi') && maDomov(cityS()) ? [['vystavíš', k === 's' ? 'ze skladu' : 'z batohu'] as Row] : []),
       ...r,
       ...(U.length && !jidlo ? [['hodí se', U.slice(0, 3).join(', ')] as [string, string]] : []),
       ...(s.jm || jidlo ? [] : radkyVyroby(s.i)),

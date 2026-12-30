@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Mk, Ui } from './ui';
 import type { Hra } from '../game/base';
-import { S, clamp, dayN, hour, it, val, type St } from '../core/state';
+import { S, clamp, dayN, has, hour, it, val, type St } from '../core/state';
 import { doDni, mn } from '../core/rod';
 import { audio } from '../audio/audio';
 import { BARVY_K } from '../world/props-kram';
@@ -17,6 +17,7 @@ import { filtrHtml } from './vyber';
 import * as P from '../game/pult';
 import { cz } from '../game/obchod';
 import { naCo, platny } from '../game/domov';
+import { nadZasobu } from '../game/dvory';
 import { maDomov } from '../game/svet';
 import { drz } from './drz';
 import { el, ic, im, itm, por, prazdno, qn } from './kit';
@@ -101,6 +102,17 @@ export function kramOkno(ui: Ui, t0?: Tab) {
       ${it(s).slot ? '<span></span>' : `<button class="ib ${d ? 'on' : ''}" data-d="${i}" ${T('Doplňovat ze skladu', d ? `Každé ráno se doplní do ${d} ks. Co si necháváš doma, zůstane. Klik to zruší.` : `Každé ráno se samo doplní na dnešních ${s.n} ks. Co si necháváš doma, zůstane.`)}>${ic('swap')}</button>`}
       <button class="ib" data-z="${i}" ${T('Vrátit do skladu', 'Celou hromádku. Pravé tlačítko po kusech.')}>${ic('zpet')}</button></div>`;
   };
+  /** Vyprodané zboží, které se ráno doplní: místo nezabírá, ale vypnout jde pořád. */
+  const vyprodane = (k: K.Kram) => {
+    const L = Object.keys(k.d).filter(i => k.d[i] && ITEMS[i] && !k.Z.some(s => s.i === i));
+    return L.length
+      ? `<div class="kxg"><h4>${ic('swap')}Doplní se ráno</h4>${L.map(i => {
+          const ma = doma() ? clamp(nadZasobu(S.city, i), 0, has(S.store, i)) : 0;
+          return `<div class="kxr vy" data-vypr="${i}">${im(i)}<b>${ITEMS[i].cs}<small class="${ma ? '' : 'z'}">0/${k.d[i]} · ${ma ? 'doplní se ráno' : 've skladu není z čeho'}</small></b><span></span>
+          <button class="ib on" data-dv="${i}" ${T('Doplňovat ze skladu', `Každé ráno se doplní do ${k.d[i]} ks. Co si necháváš doma, zůstane. Klik to zruší.`)}>${ic('swap')}</button><span></span></div>`;
+        }).join('')}</div>`
+      : '';
+  };
   const regaly = (k: K.Kram) => {
     const kat = DRUHY_V.filter(([c]) => k.Z.some(s => druhyV(s.i)[0] === c)),
       cast = kat
@@ -111,14 +123,14 @@ export function kramOkno(ui: Ui, t0?: Tab) {
         .join('');
     const L = zdroje().flatMap(([Z, kde]) => Z.filter(s => K.jdeProdat(s)).map(s => ({ s, kde }))),
       V = L.filter(q => jeDruh(q.s.i, filtr)).sort((a, b) => poradiD(a.s.i) - poradiD(b.s.i) || it(b.s).val - it(a.s).val);
-    return `<div class="kxt"><section class="pp kxl">${cast || prazdno('crate', 'Regály jsou prázdné', 'Vpravo klikni na to, co chceš prodávat.')}</section>
+    return `<div class="kxt"><section class="pp kxl">${cast + vyprodane(k) || prazdno('crate', 'Regály jsou prázdné', 'Vpravo klikni na to, co chceš prodávat.')}</section>
       <section class="pp kxs"><h4>${ic('chest')}Vystavit na regál<span class="kxm" ${T('Volná místa', 'Každý druh zboží zabere jedno.', [['na jeden druh', KRAMY[k.l - 1].kus + ' ks']])}>${k.Z.length}/${K.DK(k).mist}</span></h4>
       ${filtrHtml(
         L.map(q => q.s.i),
         filtr,
         'data-f="'
       )}
-      <div class="kxi">${V.map(q => itm(q.s, (q.kde === 'sklad' ? 's' : 'b') + (q.kde === 'sklad' ? S.store : S.inv).indexOf(q.s), K.vejdeK(k, q.s) ? '' : 'no')).join('') || '<p>Ve skladu není nic na prodej.</p>'}</div><p class="kxp">Klik vystaví všechno, pravé tlačítko po kusech.</p></section></div>`;
+      <div class="kxi">${V.map(q => itm(q.s, (q.kde === 'sklad' ? 's' : 'b') + (q.kde === 'sklad' ? S.store : S.inv).indexOf(q.s), K.vejdeK(k, q.s) ? '' : 'no', doma() ? `<span class="kde">${ic(q.kde === 'sklad' ? 'sklad' : 'bag')}</span>` : '')).join('') || '<p>Ve skladu není nic na prodej.</p>'}</div><p class="kxp">Klik vystaví všechno, pravé tlačítko po kusech.</p></section></div>`;
   };
 
   // ——— kniha ———
@@ -258,6 +270,11 @@ export function kramOkno(ui: Ui, t0?: Tab) {
       const s = k.Z[+x.dataset.d!];
       if (k.d[s.i]) delete k.d[s.i];
       else k.d[s.i] = s.n;
+      audio.sfx('click', { vol: 0.5 });
+      return draw();
+    }
+    if ((x = q('[data-dv]'))) {
+      delete k.d[x.dataset.dv!];
       audio.sfx('click', { vol: 0.5 });
       return draw();
     }
@@ -494,10 +511,10 @@ export const KRAMCSS = `
 .kxt{display:grid;grid-template-columns:1fr 396px;gap:10px;min-height:0}.kxt>section{min-height:0;border-radius:4px;padding:10px 12px}.kxl{overflow:auto;scrollbar-gutter:stable}.kxs{display:grid;grid-template-rows:auto auto 1fr auto;gap:7px}
 .kxo h4{margin:0 0 4px;font:400 16px 'Russo One';color:var(--t1);display:flex;gap:7px;align-items:center}.kxo h4 .i{font-size:20px}.kxm{margin-left:auto;font:15px 'PT Mono';opacity:.8}
 .kxg{margin-bottom:12px}.kxg h4{position:sticky;top:-10px;background:#1a1811f5;padding:6px 6px 5px;z-index:2;border-bottom:1px solid var(--l2)}
-.kxr{display:grid;grid-template-columns:46px minmax(90px,1fr) 208px 38px 38px;gap:9px;align-items:center;padding:4px;border-bottom:1px solid #7a653640}.kxr .it{width:44px;height:44px}.kxr b{font:400 16px 'PT Sans Narrow';color:var(--t1);line-height:1.1}.kxr b small{display:block;font:13px 'PT Mono';color:var(--t2)}.kxr .ib{width:36px;height:36px;font-size:19px}.kxr .ib.on{box-shadow:0 0 0 2px var(--zar)}
+.kxr{display:grid;grid-template-columns:46px minmax(90px,1fr) 208px 38px 38px;gap:9px;align-items:center;padding:4px;border-bottom:1px solid #7a653640}.kxr .it{width:44px;height:44px}.kxr b{font:400 16px 'PT Sans Narrow';color:var(--t1);line-height:1.1}.kxr.vy .im{width:44px;height:44px;opacity:.55}.kxr small.z{color:var(--cer)}.kxr b small{display:block;font:13px 'PT Mono';color:var(--t2)}.kxr .ib{width:36px;height:36px;font-size:19px}.kxr .ib.on{box-shadow:0 0 0 2px var(--zar)}
 .kxc{display:grid;grid-template-columns:38px 1fr 38px;gap:4px;align-items:center;margin-left:auto;width:100%}.kxc button{height:38px;border-radius:3px;background:#1d1a12e8;color:#f0dfb4;font:400 23px/1 'Russo One';cursor:pointer}.kxc button:hover{background:#3a3120}.kxc em{font:400 18px/1.05 'Russo One';text-align:center;color:var(--t1);font-style:normal;cursor:help}.kxc em small{display:block;font:12px 'PT Mono';opacity:.85}.kxc em.d{color:var(--dobre)}.kxc em.v{color:var(--zar)}.kxc em.z{color:var(--zle)}.kxc.m{width:150px}.kxc.m button{height:28px;font-size:18px}.kxc.m em{font-size:15px}
 
-.kxi{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px;align-content:start;scrollbar-gutter:stable}.kxi .it{cursor:pointer;width:100%}.kxi .it.no{opacity:.4}.kxi p,.kxp{font:15px 'PT Sans Narrow';color:var(--t2);margin:2px 0}.kxi p{grid-column:1/-1}
+.kxi{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px;align-content:start;scrollbar-gutter:stable}.kxi .it{cursor:pointer;width:100%}.kxi .it.no{opacity:.4}.kxi .kde{position:absolute;left:2px;top:2px;width:19px;height:19px;padding:2px;border-radius:3px;background:#0d0b08cc;color:var(--t2);pointer-events:none}.kxi .kde svg{display:block;width:100%;height:100%}.kxi p,.kxp{font:15px 'PT Sans Narrow';color:var(--t2);margin:2px 0}.kxi p{grid-column:1/-1}
 .kxk{display:grid;grid-template-columns:1.1fr 1fr;gap:10px;min-height:0}.kxk>section{overflow:auto;border-radius:4px;padding:12px 14px}
 .kxb{height:170px;display:flex;gap:5px;align-items:end;border-bottom:1px solid var(--l2);margin:6px 0 16px}.kxb span{flex:1;height:100%;display:flex;align-items:end;cursor:help}.kxb i{width:100%;background:#8a5a24;border-radius:3px 3px 0 0;min-height:2px}.kxb i.d{background:#c9822a}.kxb span:hover i{filter:brightness(1.25)}
 .kxn2{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.kxn2 span{display:flex;gap:4px;align-items:center;padding:4px 9px 4px 5px;border-radius:3px;background:#ffffff0c;font:15px 'PT Mono';color:var(--t1)}.kxn2 .im{width:30px;height:30px}.kxn2 .i{font-size:21px}

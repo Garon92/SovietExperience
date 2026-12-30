@@ -1,4 +1,5 @@
 // Co dává obsazená budova: každá jiná pomoc, aby měl smysl každý dům na mapě.
+import { ucelDomu } from '../world/domy';
 import { vynosMoskvy } from './moskva';
 import type { Hra } from './base';
 import { S, City, clamp, stat, kapsa } from '../core/state';
@@ -27,7 +28,7 @@ const nalada = (c: City, n: number) => c.crew.forEach(q => q.vyp || (q.mood = Ma
 export const PROUD_DOMU: Record<string, number> = { elektrarna: 120, kotelna: 20 };
 /** Kolik dají městu všechny budovy těchhle druhů. */
 export const proudDomu = (druhy: string[] = []) => druhy.reduce((a, k) => a + (PROUD_DOMU[k] || 0), 0);
-export const VYNOS: Partial<Record<BK, Vynos>> = {
+export const VYNOS: Partial<Record<BK | 'letiste', Vynos>> = {
   gastronom: {
     t: 'každý den chleba a konzerva',
     L: [
@@ -80,6 +81,7 @@ export const VYNOS: Partial<Record<BK, Vynos>> = {
     ]
   },
   hangar: { t: 'díly z letadel', L: [['soucastky', 1]], ob: [2, 'hlinik', 1] },
+  letiste: { t: 'petrolej z cisteren a hliník z křídel', L: [['ropa', 1]], ob: [2, 'hlinik', 1] },
   nadrazi: { t: 'měď a zprávy z trati', ob: [2, 'cu', 2], f: (_, c, N) => (prachy(9, 'Nádraží', N), void slysel(2, c.id)) },
   kasarna: { t: 'náboje', L: [['naboje9', 6]], ob: [2, 'naboje762', 8] },
   kostel: { t: 'svíčky, a když jsi ve městě, čisté svědomí', ob: [2, 'svicka', 1], ja: () => void zrusUc('svedomi') },
@@ -154,10 +156,16 @@ export function jisteRano(G: Hra, c: City, den: number): [string, number][] {
   return L;
 }
 /** Co je to za dům. Z dálky vidět není, platí, co se zapsalo při odchodu. */
-const druhDomu = (G: Hra, c: City, k: string) => (c.id === S.city && !c.bez && G.city.blds[+k.split('/')[0]]?.kind) || c.houses[k].druh;
+const druhDomu = (G: Hra, c: City, k: string) => {
+  const b = c.id === S.city && !c.bez && G.city.blds[+k.split('/')[0]];
+  return b ? ucelDomu(b) : c.houses[k].druh;
+};
 /** Než hráč odejde: které budovy tu drží, ať se jejich výnos dá počítat i bez něj. */
 export function zapisDruhy(G: Hra) {
-  for (const [k, h] of Object.entries(G.c.houses)) if (h.mine) h.druh = G.city?.blds[+k.split('/')[0]]?.kind;
+  for (const [k, h] of Object.entries(G.c.houses)) {
+    const b = h.mine && G.city?.blds[+k.split('/')[0]];
+    if (b) h.druh = ucelDomu(b);
+  }
 }
 export const coDa = (kind: string) => VYNOS[kind as BK]?.t || '';
 /** Kolik budov daného druhu tu hráč drží. */

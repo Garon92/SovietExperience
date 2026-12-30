@@ -14,7 +14,7 @@ import { Box, Level, P2, Door, E_WALL, E_SHUT, E_OPEN, E_WIN, E_LOCK } from './l
 import type { Pamet } from '../game/pamet';
 import { addProp, PROPS, PropKind, LIGHTS } from './props';
 import { entU } from './estate';
-import { hloubkaV, jeByty, jeDum, patro } from './domy';
+import { hloubkaV, jeByty, jeDum, patro, podVchodem } from './domy';
 import { kusSkaly, podlaha, povrchDomu, stena, TAPETY } from './povrchy';
 import { zaridVez } from './moskva-vez';
 import { zaridMetro } from './moskva-metro';
@@ -23,7 +23,7 @@ import { kresliP, skalaP, zaridP } from './podzemi';
 import type { DruhP } from '../data/podzemi';
 import { DOPLNKY, PO, ZARIZENI, type Zar } from './zarizeni';
 import { doplnVerejnou, kroky, maPodoby, zaridVerejnou } from './zarizeni-verejne';
-import { vyjevPatra, type Vyjev } from './vyjevy';
+import { hlavniVec, vyjevyPatra, type Vyjev } from './vyjevy';
 import { doplnDum, najemnik, najemnikDomu, NASTENNE, stopyStavu, stylNajemnika, zaridPokoj } from './najemnici';
 import { podlahaBytu, proMistnost, Stav, StylBytu, stylBytu, SVETLE, tapeta, zaves } from './stylbytu';
 import { BYDLELI } from '../data/najemnici';
@@ -34,6 +34,8 @@ import { plastVlaku } from './vlak-plast';
 import { stupen } from '../data/tuning';
 import { bezPricek, dilyHaly, HalaO, kresliHalu, tocHalu, Vnitrek, zaridHalu } from './hala';
 /** Místnosti s jednou hlavní věcí: kotelna bez kotle a bar bez pultu by nebyly k poznání. */
+/** Co do domu, který si lidé zrovna postavili, nepatří. */
+const ZPUSTLE = new Set<string>(['sut', 'sut_velka', 'ohorely']);
 const PODLE_CEHO = new Set(['kotle', 'prepazky', 'turbiny', 'bazen', 'lazen', 'recepce', 'herna', 'bar']);
 export interface Room {
   id: number;
@@ -94,6 +96,8 @@ export interface Seat {
   room: number;
   tv: boolean;
   /** dlaždice, které sedačka zabírá */ m: [x: number, z: number, w: number, h: number];
+  /** kde přesně na ní člověk sedí, když to není střed dlaždice */ px?: number;
+  pz?: number;
 }
 const PAPER: [string, string, string][] = [
   ['#8f7a54', '#84704b', '#6d5434'],
@@ -210,6 +214,7 @@ export class Floor {
   /** někdo probořil zeď k sousedům */ private dira?: { x: number; z: number; s: 'N' | 'W' };
   private zpet = false;
   /** co se tu naposledy dělo: jedna místnost a jedna věta */ vyjev?: { v: Vyjev; room: number };
+  /** co by se sem hodilo, kdyby se první volba nevešla */ private nahradni: { v: Vyjev; room: number }[] = [];
   /** stroje v patře přestavěném na halu */ hala?: Vnitrek;
   okna: Okno[] = [];
   private pr: ReturnType<typeof paprsky>[] = [];
@@ -231,6 +236,9 @@ export class Floor {
       /** čím svítí okno bytu: teplá = lidé, MODRA = televize, nic = tma */ svetlo?: (flat: number) => number | undefined;
       /** hoří hráčova kamna? */ topi?: boolean;
       /** dům, který hráč postavil: ve kterém bytě ještě nikdo nebydlí */ novy?: (flat: number) => boolean;
+      /** veřejný dům, který postavili hráčovi lidé: je zařízený a uklizený, nic se v něm nerozpadá a není v něm co hledat */ zije?: boolean;
+      /** hráč dal vchodu televizor */ tv?: boolean;
+      /** v domě je výtah: jede, nebo stojí */ vytah?: boolean;
       /** stupeň paland a ve kterém bytě bydlí hráčovi lidé */ palandy?: number;
       bydli?: (flat: number) => boolean;
       /** patro přestavěné na halu */ hala?: HalaO;
@@ -240,9 +248,11 @@ export class Floor {
       t0 = b.styl ? patro(b, sec, f) : b.tpl[sec],
       t = (this.t = o.hala ? bezPricek(t0) : t0),
       tw = t.rows[0].length,
-      D = f < 0 ? t.rows.length : b.D,
-      U = (this.U = f < 0 ? 0 : b.tpl.slice(0, sec).reduce((a, q) => a + q.rows[0].length, 0)),
-      dir = (this.side = f < 0 ? 0 : b.dir);
+      // sklep pod svým vchodem leží přesně pod ním, ostatní podzemí má vlastní místo
+      hlub = f < 0 && !podVchodem(b, f),
+      D = hlub ? t.rows.length : b.D,
+      U = (this.U = hlub ? 0 : b.tpl.slice(0, sec).reduce((a, q) => a + q.rows[0].length, 0)),
+      dir = (this.side = hlub ? 0 : b.dir);
     this.nova = !!b.styl;
     for (const v of t.volne || []) this.volne.add(v).add(v[1] + v[0]);
     const flats = (this.byty = !o.hala && (b.styl ? jeByty(b) && f >= 0 : !b.name && b.kind !== 'kotelna'));
@@ -407,7 +417,7 @@ export class Floor {
           name: zvonek(o.kraj || '', r()),
           brick,
           ceka,
-          lock: own || o.novy?.(n) ? 0 : (r.w({ 0: 34, 1: 34, 2: 22, 3: 10 }) as any) * 1
+          lock: own || o.zije || o.novy?.(n) ? 0 : (r.w({ 0: 34, 1: 34, 2: 22, 3: 10 }) as any) * 1
         });
       }
     for (const d of L.doors) {
@@ -437,7 +447,9 @@ export class Floor {
         if (w >= 4) put(Math.floor(c + 0.5));
       }
     };
-    if (f >= 0)
+    // do jurty jde světlo shora kouřovým otvorem, v plsti žádná okna nejsou
+    const jurta = b.kind === 'jurta';
+    if (f >= 0 && !jurta)
       // okna zůstala po bytech: zvenku je dům pořád stejný
       for (const q of runs(t0, 'B'))
         mark(q, i => {
@@ -445,19 +457,21 @@ export class Floor {
           L.setEdge(x, z, dir ? 'W' : 'N', E_WIN);
         });
     if (b.kind === 'souprava') for (const R of this.rooms) for (const q of oknaVagonu(R.type)) L.setEdge(R.x0 + q, L.oz, 'N', E_WIN);
-    if (f >= 0 && dir === 0 && sec === 0) for (const q of runs(t0, 'L')) mark(q, i => L.setEdge(L.ox, L.oz + i, 'W', E_WIN));
-    if (f >= 0 && dir === 1 && sec === b.tpl.length - 1) for (const q of runs(t0, 'R')) mark(q, i => L.setEdge(L.ox + i, L.oz, 'N', E_WIN));
+    if (f >= 0 && !jurta && dir === 0 && sec === 0) for (const q of runs(t0, 'L')) mark(q, i => L.setEdge(L.ox, L.oz + i, 'W', E_WIN));
+    if (f >= 0 && !jurta && dir === 1 && sec === b.tpl.length - 1) for (const q of runs(t0, 'R')) mark(q, i => L.setEdge(L.ox + i, L.oz, 'N', E_WIN));
     this.rooms.forEach(() => this.geo.push({ g: new GB(r.int(1, 1e9)), w: new GB(r.int(1, 1e9)) }));
     this.stairs();
     if (o.hala) this.hala = zaridHalu(this, o.hala);
     else this.furnish();
     this.palandyLidem();
     // v novém domě není co hledat: je tu jen to, co si lidé přinesli
-    if (o.novy || o.hala) L.boxes = [];
+    if (o.novy || o.zije || o.hala) L.boxes = [];
     // za modrým oknem bývala televize: postaví se dřív, než se odečte, co si hráč odnesl, jinak by tam pořád dorůstala nová
     const okna = f >= 0 && o.svetlo ? [1, 2].filter(n => !o.own?.has(n)).map(n => [n, o.svetlo!(n)] as const) : [];
     for (const [n, w] of okna) if (w === MODRA) this.telka(n);
     if (o.gone) this.strip(o.gone);
+    if (o.vytah !== undefined && f >= 0) this.naPodestu('vytah', 'v', !!o.vytah);
+    if (o.tv) this.naPodestu('tv_vchod', 'tv', true);
     if (o.karton) for (const p of this.puts.filter(p => p.k === 'pokladna').slice(0, 1)) ((p.txt = o.karton), (p.on = false));
     for (const [n, w] of okna) if (w !== undefined) this.rozsvit(n, w === MODRA ? 0x8fc7ff : undefined);
     this.zavriKouty();
@@ -490,7 +504,7 @@ export class Floor {
       k = 0.5 + this.b.ruin,
       zima = this.zima(r);
     // v domě, který hráč postavil, se ještě nic zlého nestalo
-    if (this.o.novy || this.o.svetlo?.(n) !== undefined || th === 'zustali' || th === 'komunalka' || th === 'kolej') return 'ok';
+    if (this.o.novy || this.o.zije || this.o.svetlo?.(n) !== undefined || th === 'zustali' || th === 'komunalka' || th === 'kolej') return 'ok';
     // co je vidět zvenku, je znát i uvnitř
     const ven = this.f >= 0 ? bytyOsudu(this.b, this.sec, this.f).get(n) : undefined;
     if (ven && (this.b.stav?.k[this.sec] ?? 0) >= 2) return 'prestavba';
@@ -598,7 +612,7 @@ export class Floor {
   ): Put | null {
     const L = this.lvl,
       d = PROPS[k];
-    if (!d) return null;
+    if (!d || (this.o.zije && ZPUSTLE.has(k))) return null;
     const r = o.r || this.r,
       map = this.map,
       id = R.id,
@@ -755,7 +769,7 @@ export class Floor {
   /** V bytech, kde bydlí lidé od hráče, stojí i palandy, které jim nechal postavit. */
   private palandyLidem() {
     const n = this.o.palandy || 0;
-    if (!n || !this.o.bydli) return;
+    if (!n || !this.o.bydli || this.o.zije) return;
     for (const f of this.flats) {
       if (f.brick || this.o.own?.has(f.n) || !this.o.bydli(f.n)) continue;
       const r = rng(hash(this.lvl.id + 'palandy' + f.n));
@@ -775,7 +789,7 @@ export class Floor {
       (jeByty(this.b) || jeDum(this.b) ? undefined : DOPLNKY[R.type]);
     if (!f) return false;
     const r = this.r,
-      sv = r.ch(this.f < 0 ? 0.7 : 0.45),
+      sv = r.ch(this.f < 0 ? 0.7 : 0.45) || !!this.o.zije,
       P = (k: string, o: PO = {}) => this.place(R, k as PropKind, o as any),
       N = (k: string, n: number, o: PO = {}) => {
         let c = 0;
@@ -808,10 +822,24 @@ export class Floor {
       }
     };
     // výjev má přednost: obvyklé zařízení se vejde, až kam zbude. Jen to, podle čeho se místnost pozná, musí stát i tak
-    const V = this.vyjev?.room === R.id ? this.vyjev.v : undefined,
-      napred = PODLE_CEHO.has(R.type);
+    const napred = PODLE_CEHO.has(R.type);
     if (napred) f(Z);
-    if (V) this.navic(R, () => kroky({ ...Z, r: this.r }, V.s, true));
+    let V: Vyjev | undefined;
+    while (this.vyjev?.room === R.id && !V) {
+      const v = this.vyjev.v,
+        n0 = this.puts.length;
+      this.navic(R, () => kroky({ ...Z, r: this.r }, v.s, true));
+      const nove = this.puts.slice(n0);
+      if (hlavniVec(v).every(k => nove.some(p => p.k === k))) {
+        V = v;
+        if (v.i === 'izolace') for (const p of nove) if (p.k === 'carky') p.txt = '40';
+      } else {
+        // o čem se mluví, se sem nevešlo: uklidí se to a zkusí se jiná vzpomínka, tady nebo dál na patře
+        for (const p of nove.reverse()) this.zrus(p);
+        const i = this.nahradni.findIndex(q => q.room >= R.id);
+        [this.vyjev] = i < 0 ? [] : this.nahradni.splice(i, 1);
+      }
+    }
     if (!napred && !V?.jen) f(Z);
     if (V) return true;
     if (this.f < 0 || !(jeByty(this.b) || jeDum(this.b))) this.navic(R, () => doplnVerejnou({ ...Z, r: this.r }));
@@ -872,6 +900,15 @@ export class Floor {
     if (d.solid) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) L.solid[L.i(x + i, z + j)] = L.low[L.i(x + i, z + j)] = 0;
     this.puts = this.puts.filter(q => q !== p);
     L.boxes = L.boxes.filter(b => b.id !== `${L.id}:${p.k}${x},${z}`);
+    this.seats = this.seats.filter(s => s.m[0] !== x || s.m[1] !== z || s.m[2] !== w || s.m[3] !== h);
+    if (NASTENNE.has(p.k)) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.visi.delete(L.i(x + i, z + j));
+    const l = LIGHTS[p.k];
+    if (l && p.on) {
+      const lx = p.x + Math.sin(p.ry) * (l.z || 0) + Math.cos(p.ry) * (l.x || 0),
+        lz = p.z + Math.cos(p.ry) * (l.z || 0) - Math.sin(p.ry) * (l.x || 0),
+        i = this.lamps.findIndex(q => q.room === p.room && q.x === lx && q.z === lz);
+      if (i >= 0) this.lamps.splice(i, 1);
+    }
   }
   /** Koberec na zdi a skříň před ním na jedno místo nepatří. */
   private prekazi(k: string, i: number) {
@@ -917,6 +954,25 @@ export class Floor {
   /** Kam se sedne: na tu část sedačky, od které se dá odejít. Kde to nejde, protože je zastavěná, nesedí nikdo. */
   private usad() {
     const L = this.lvl;
+    // v řadě sklápěcích sedadel je na každé dlaždici jedno místo
+    for (const p of this.puts)
+      if (p.k === 'sedadla' && !p.broken) {
+        const q = obrys(p);
+        for (let j = 0; j < q.d; j++)
+          for (let i = 0; i < q.w; i++) {
+            const [x, z] = [q.x + i, q.z + j];
+            this.seats.push({
+              x,
+              z,
+              ry: p.ry,
+              room: p.room,
+              tv: false,
+              m: [x, z, 1, 1],
+              px: p.x + (x + 0.5 - p.x) * 1.12,
+              pz: p.z + (z + 0.5 - p.z) * 1.12
+            });
+          }
+      }
     this.seats = this.seats.filter(s => {
       const [x0, z0, w, h] = s.m,
         T: P2[] = [];
@@ -1017,6 +1073,21 @@ export class Floor {
     this.lamps.push({ x: (R.x0 + R.x1) / 2, y: this.y + 2.3, z: (R.z0 + R.z1) / 2, color, int: 12, dist: 8, flicker: 0.12, room: R.id });
   }
   /** Okno svítí, tak za ním musí být čím: v modrém bytě bývala televize. O světlo se pak stará `rozsvit`. */
+  /** Věc na zeď podesty, kterou má celý vchod: výtah, nebo televizor na polici. Na místo přes schody až z nouze. */
+  private naPodestu(k: 'vytah' | 'tv_vchod', sul: string, on: boolean) {
+    const r = this.r,
+      schody = new Set([this.up, this.down, this.jine].flatMap(q => (q ? q.tiles.map(p => this.lvl.i(...p)) : []))),
+      R =
+        ['schody', 'chodba', 'vestibul', 'hala_vstup'].map(t => this.rooms.find(q => q.type === t)).find(Boolean) ||
+        this.rooms.slice().sort((a, b) => b.cells.length - a.cells.length)[0];
+    if (!R) return;
+    // výtah je na všech patrech nad sebou, pokud to půdorys dovolí
+    this.r = rng(hash((k === 'vytah' ? this.b.id + '/' + this.sec : this.lvl.id) + sul));
+    // nad schody by na ni nebylo vidět, ale lepší tam než nikde
+    const jinde = { ...R, cells: R.cells.filter(p => !schody.has(this.lvl.i(...p))) };
+    for (const q of [jinde, R]) if (['N', 'W', 'E', 'S'].some(walls => this.place(q, k, { walls, on, broken: !on }))) break;
+    this.r = r;
+  }
   private telka(flat: number) {
     const byt = this.flat(flat);
     if (byt && !byt.brick && !this.puts.some(p => p.k === 'televize' && this.rooms[p.room].flat === flat)) {
@@ -1033,7 +1104,7 @@ export class Floor {
   /** Nábytek, který nic neschovává: stůl, televize, suť. Má číslo jako skříň, takže jde rozebrat stejně. */
   nabytek(): Box[] {
     return this.puts
-      .filter(p => !(PROPS[p.k] as any).box)
+      .filter(p => !(PROPS[p.k] as any).box && p.k !== 'tv_vchod' && p.k !== 'vytah')
       .map(p => {
         const d = PROPS[p.k],
           sw = Math.abs(Math.round(Math.sin(p.ry))) === 1,
@@ -1098,7 +1169,7 @@ export class Floor {
       },
       ruin = this.b.ruin;
     if (this.nova && !jeByty(this.b) && !jeDum(this.b) && this.b.vez == null && this.b.stanic == null)
-      this.vyjev = vyjevPatra(this.b, this.f, this.rooms);
+      [this.vyjev, ...this.nahradni] = this.o.zije ? [] : vyjevyPatra(this.b, this.f, this.rooms);
     for (const R of this.rooms) {
       const fx = this.o.fixed?.[R.flat];
       if (fx) {
@@ -1648,6 +1719,22 @@ export class Floor {
         if (n) wall(g0(R.id).w, R, x, z, 'N', n, z === L.oz);
         if (w) wall(g0(R.id).w, R, x, z, 'W', w, x === L.ox);
       }
+    // jurta nemá rohy: plsť se v nich ohýbá po mříži dokola
+    for (const R of this.rooms) {
+      if (R.type !== 'jurta') continue;
+      const k = 0.62,
+        s = k * Math.SQRT2;
+      for (const [x, z, ry] of [
+        [R.x0, R.z0 + k, Math.PI / 4],
+        [R.x1 - k, R.z0, -Math.PI / 4],
+        [R.x0 + k, R.z1, (3 * Math.PI) / 4]
+      ]) {
+        const g = g0(R.id).w;
+        g.push().t(x, y, z).ry(ry);
+        stena(Q, g, 'plst', undefined, 0, s, 0, 2.62, 0.02, r);
+        g.pop();
+      }
+    }
     if (this.dira) {
       // z probořené zdi zbyly zubaté okraje a hromádka cihel
       const { x, z, s } = this.dira,
@@ -1812,7 +1899,11 @@ export class Floor {
     if (vlak) add(plast, wmat({ grunge: 0.8, double: true }));
     for (const R of this.rooms) {
       const O = this.okna.filter(o => o.id === R.id),
-        p = O.length ? paprsky(O, y, (a, b) => this.room(Math.floor(a), Math.floor(b)) === R) : ([null, null] as ReturnType<typeof paprsky>);
+        otvor: [number, number] | undefined = R.type === 'jurta' ? [(R.x0 + R.x1) / 2, (R.z0 + R.z1) / 2] : undefined,
+        p =
+          O.length || otvor
+            ? paprsky(O, y, (a, b) => this.room(Math.floor(a), Math.floor(b)) === R, otvor)
+            : ([null, null] as ReturnType<typeof paprsky>);
       this.pr.push(p);
       for (const m of p) if (m) this.root.add(m);
     }

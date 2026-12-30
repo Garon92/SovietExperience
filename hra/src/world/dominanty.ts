@@ -2954,7 +2954,9 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
     };
     // krajní bloky a tři přelivy mezi čtyřmi pilíři
     blok(-9, -5.9, VR, BE);
-    {
+    // na staré pohlednici je hráz ještě celá
+    if (o.txt === 'cele') blok(5.9, 9, VR, BE);
+    else {
       const Y = deli(0, VR, 0.95),
         q = deli(0, 1, 0.34),
         LOM = (p: V3): C3 => dk(mx('#8a8272', '#4a4339', nz2(p[2] * 1.7 + s, p[1] * 1.7)), lp(0.6, 1.1, nz(p[1] * 3.1, p[2] * 3.1 + s)));

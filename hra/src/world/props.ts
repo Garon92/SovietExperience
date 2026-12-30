@@ -2,7 +2,7 @@
 // záda k −Z, čelo k +Z. Jen barvy vrcholů a svit, žádné textury, takže se celá místnost spojí do jednoho kusu.
 import type { GB } from '../render/geo';
 import { hash, rng } from '../core/rng';
-import { STREET } from './props-street';
+import { mx, nz2, STREET } from './props-street';
 import { FURN } from './props-furniture';
 import { DEF_DOMINANTY, DOMINANTY, SVETLA_DOMINANTY } from './dominanty';
 import { DEF_KRAJOVE, KRAJOVE, SVETLA_KRAJOVE } from './props-kraje';
@@ -201,10 +201,27 @@ export const propBox = (p: { k: PropKind; x: number; z: number; ry: number }) =>
 };
 rozmeryVeci(k => [PROPS[k as PropKind].w, PROPS[k as PropKind].d]);
 type Kresli = (g: GB, r: ReturnType<typeof rng>, o: PropOpt) => void;
+/** Vyhořelý vrak: černý plech, rez, popel nahoře a rám sedí na nápravách. Na dálku ho nejde splést s tím, který se dá spravit. */
+function ohor(g: GB, od: number) {
+  const P = g.pos,
+    C = g.col;
+  for (let i = od; i < P.length; i += 3) {
+    const jas = (C[i] + C[i + 1] + C[i + 2]) / 3,
+      rez = nz2(P[i] * 1.7, P[i + 1] * 2.3, P[i + 2] * 1.7),
+      c = mx(mx('#171412', '#5a2f1c', Math.min(1, Math.max(0, (rez - 0.5) * 4))), '#8c857a', g.nor[i + 1] > 0.8 && rez < 0.42 ? 0.45 : 0);
+    for (let k = 0; k < 3; k++) C[i + k] = c[k] * (0.7 + Math.min(0.6, jas));
+    P[i + 1] = Math.max(0.01, P[i + 1] * 0.93 - 0.24);
+    if (g.emi.length > i / 3) g.emi[i / 3] = Math.min(0, g.emi[i / 3]);
+  }
+}
 const VOZY = Object.fromEntries(
   Object.keys(AUTA3D).map(k => [
     k,
-    ((g, r, o) => AUTA3D[k](g, r as any, { on: o.on, vrak: o.broken, st: o.broken ? 8 : 74, nak: o.broken ? 0 : 0.5 })) as Kresli
+    ((g, r, o) => {
+      const od = g.pos.length;
+      AUTA3D[k](g, r as any, { on: o.on, vrak: o.broken, st: o.broken ? 8 : 74, nak: o.broken ? 0 : 0.5 });
+      if (o.txt === 'shorely') ohor(g, od);
+    }) as Kresli
   ])
 );
 const KRESLI = {

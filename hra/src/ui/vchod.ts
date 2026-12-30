@@ -20,7 +20,7 @@ import { audio } from '../audio/audio';
 import { el, ic, pct, dni } from './kit';
 import type { Volba } from '../game/umim';
 import { opravitJde } from '../game/obyvatele';
-import { jeOsada } from '../game/svet';
+import { jeOsada, maDomov } from '../game/svet';
 import { oprava } from './obyvatele';
 /** Jedna možnost jako tlačítko; vysvětlivka rozepíše, z čeho je šance. */
 export const volba = (v: Volba) =>
@@ -128,6 +128,34 @@ export function oknoPop(U: Ui, en: Entry, k: string) {
     else G.enter(en);
   });
 }
+/** Kam výtah jede: všechna patra kromě toho, kde se zrovna stojí. Domů je poznat podle domečku. */
+function patraVytahu(G: Ui['G']) {
+  const F = G.floor!,
+    top = F.b.top?.[F.sec] ?? F.b.floors,
+    d = maDomov(G.c) && G.c.base.b === F.b.id && G.c.base.sec === F.sec ? G.c.base.floor : -1;
+  return `<h3>${ic('up')}Do kterého patra?</h3><div class="gr" style="max-width:260px">${Array.from({ length: top }, (_, i) => i)
+    .filter(i => i !== F.f)
+    .map(
+      i =>
+        `<button class="bt" style="${i ? 'min-width:56px' : 'flex:1 0 100%'}" data-f="${i}">${i === d ? ic('home') : ''}${i ? i + '.' : 'Přízemí'}</button>`
+    )
+    .join('')}</div>`;
+}
+/** Výtah přivolaný z kteréhokoliv patra. */
+export function vytahPop(U: Ui) {
+  const G = U.G,
+    p = G.floor?.puts.find(p => p.k === 'vytah');
+  if (!p) return;
+  const e = U.popAt([p.x, G.lvl.y + 1.8, p.z], patraVytahu(G), 'vytah');
+  audio.sfx('click');
+  e.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const f = (ev.target as HTMLElement).closest('[data-f]') as HTMLElement;
+    if (!f || G.lock || G.mode !== 'volno') return;
+    U.close();
+    void umim.udelejVchod(G, 'vytah', +f.dataset.f!);
+  });
+}
 export function vchodPop(U: Ui) {
   if (!U.G.floor) return;
   const G = U.G,
@@ -143,10 +171,7 @@ export function vchodPop(U: Ui) {
   let patra = false;
   uvodVchod();
   const draw = () => {
-    const top = (F.b.top?.[F.sec] ?? F.b.floors) - 1;
-    e.innerHTML = patra
-      ? `<h3>${ic('up')}Do kterého patra?</h3><div class="gr" style="max-width:260px">${Array.from({ length: top }, (_, i) => `<button class="bt" style="min-width:56px" data-f="${i + 1}">${i + 1}.</button>`).join('')}</div>`
-      : `<h3>${ic('keys')}Vchod</h3>${opravy()}<div class="op">${umim.vchod(G).map(volba).join('')}</div>`;
+    e.innerHTML = patra ? patraVytahu(G) : `<h3>${ic('keys')}Vchod</h3>${opravy()}<div class="op">${umim.vchod(G).map(volba).join('')}</div>`;
     U.refit(e);
   };
   draw();

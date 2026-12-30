@@ -9,6 +9,8 @@ import { CTVRTI_M } from '../data/moskva';
 import { obrys, type Put } from '../world/interior';
 import type { Kus } from './zarid';
 import { stupZbrane } from './dojem';
+import { UPR } from '../data/dilna';
+import { QN } from '../data/items';
 /** Paměť kusu. */
 export interface Pamet {
   /** která trofej, jaká zbraň, čí věci */ txt?: string;
@@ -130,6 +132,17 @@ export const zbraneNaZed = (): St[] =>
 export const txtZbrane = (s: St) => {
   const z = stupZbrane(s)!;
   return [it(s).look, z.q, z.kr || '', z.jm || '', ...(z.up ? [z.up.join('+')] : [])].join('|');
+};
+/** Podle čeho se dvě stejné zbraně rozeznají: jakost, stav, náboje v zásobníku a úpravy. */
+export const popisZbrane = (s: St): [string, string, (1 | -1)?][] => {
+  const d = it(s),
+    o: [string, string, (1 | -1)?][] = [
+      ['jakost', QN[s.q || 0]],
+      ['stav', `${100 - Math.round(s.o || 0)} %`]
+    ];
+  if (d.mag) o.push(['nábojů', `${s.z || 0} z ${d.mag}`]);
+  if (s.up?.length) o.push(['úpravy', s.up.map(u => UPR[u].cs.toLowerCase()).join(', '), 1]);
+  return o;
 };
 /** Vezme zbraň z batohu nebo skladu, aby mohla na zeď. */
 export function sundejZeSkladu(s: St): St | null {

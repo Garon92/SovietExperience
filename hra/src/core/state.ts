@@ -158,7 +158,7 @@ export interface House {
   boss?: boolean;
   gift?: boolean;
   rung?: Record<string, number>;
-  /** televize na chodbě: nájemníci mají klid */ tv?: number;
+  /** televize na chodbě: nájemníci mají klid. Patro, kde stojí, plus jedna */ tv?: number;
   /** do kdy je ve vchodě vypnutý proud */ tma?: number;
   vytah?: number;
   sklep?: number;
@@ -241,6 +241,7 @@ export interface City {
   /** svatební stůl na dvoře stojí do tohoto dne a kde (game/vztahy.ts) */ svatba?: number;
   svm?: [number, number];
   /** co se na místě jiného začátku změnilo (game/zacatky.ts) */ prolog?: Record<string, number>;
+  /** kdy tu hráč byl naposledy v kině, ve škole nebo u lékařky (game/provoz.ts) */ dnesSl?: Record<string, number>;
   /** komu tu hráč pomohl a kde se od té doby svítí (game/oziveni.ts) */ dobro?: import('../game/oziveni').Dobro[];
   /** výjevy v domech, které už hráč viděl (game/vyjevy.ts) */ vyj?: string[];
   /** podzemí pod velkým městem (game/podzemi.ts) */ pz?: import('../game/podzemi').Pz;
@@ -982,6 +983,7 @@ export interface Save {
   /** uložené kusy dvora */ sablony?: Sablona[];
   /** kolik čeho chce hráč nosit u sebe */ nosit?: Record<string, number>;
   /** recept, na který hráč shání věci */ pin?: string;
+  /** město s dílnou, pro kterou je shání */ pinM?: string;
   /** druhy věcí, které už měl v ruce */ znam?: string[];
   /** krajové věci, které už držel: kraj → den */ krj?: Record<string, number>;
   /** světelná mapa doma: kraj → den, kdy z něj hráč něco přinesl domů; `ma` = mapu už dostal */ mapaD?: Record<string, number>;

@@ -7,6 +7,7 @@ import { hash, lerp, rng, Rng } from '../core/rng';
 import type { Tpl } from './plan';
 import type { Zar } from './zarizeni';
 import { lano, napis } from './dominanty';
+import { addProp } from './props';
 import { mozaika } from './moskva-mozaiky';
 import { NSTANIC, STANICE_M, Tunel, TUNELY } from '../data/moskva-metro';
 
@@ -344,14 +345,14 @@ const ZARIZENO: Zarizeni[] = [
       ['tabule', 26, 6],
       ['globus', 30, 6],
       ['psaci_stul', 32, 6],
-      ['lavice_skolni', 25, 9, 2],
-      ['lavice_skolni', 27, 9, 2],
-      ['lavice_skolni', 30, 9, 2],
-      ['lavice_skolni', 32, 9, 2],
-      ['lavice_skolni', 25, 11, 2],
-      ['lavice_skolni', 27, 11, 2],
-      ['lavice_skolni', 30, 11, 2],
-      ['lavice_skolni', 32, 11, 2],
+      ['lavice_skolni', 25, 9],
+      ['lavice_skolni', 27, 9],
+      ['lavice_skolni', 30, 9],
+      ['lavice_skolni', 32, 9],
+      ['lavice_skolni', 25, 11],
+      ['lavice_skolni', 27, 11],
+      ['lavice_skolni', 30, 11],
+      ['lavice_skolni', 32, 11],
       ['akvarium', 36, 6, 0, 1],
       ['knihovna', 40, 6],
       ['hracky', 41, 10],
@@ -728,6 +729,7 @@ export function zaridMetro({ F, R }: Zar) {
   body.esk = [L.ox + 1.5, L.oz + 9, 0];
   body.plan = [L.ox + 1.5, L.oz + 13.4, 0];
   body.jizda = [L.ox + 29.5, L.oz + 3.5, 0];
+  body.drezina = [L.ox + 26.5, L.oz + 11, 0];
   USTI.forEach(([x, z], i) => (body['x' + i] = [L.ox + x + 0.5, L.oz + z + 0.5, 0]));
   for (const k of ['kdo', 'prace', 'sluzba'] as const) {
     const p = Z[k];
@@ -1348,14 +1350,26 @@ export function teloStanice(s: number, o: StavStanice): THREE.Group {
   // vagony
   if (s === 8) for (let i = 0; i < 3; i++) vagon(g, r, 4 + i * 16.4, S.vag[0], { tma: !o.vlaky, L: 15.6, zije: false });
   else S.vag.slice(0, 2).forEach((c, i) => vagon(g, r, i ? 40.5 : 3.5, c, { tma: !o.on }));
-  // návěstidla na konci nástupiště
-  for (const z of [2.8, 15.2])
+  // co odtud jezdí, to na zadní koleji taky stojí: drezína, a až se rozjedou vlaky, poslední metro
+  if (s !== 8 && s !== 10)
+    if (o.vlaky) vagon(g, rng(hash('posledni' + s)), 22.2, STANICE_M[8].vag[0], { tma: !o.on, L: 15.4, zije: false });
+    else {
+      g.at(29.5, -0.86, 1.5, g => addProp(g, 'drezina' as any, 7 + s, { on: o.on }));
+      // prkno z nástupiště
+      kv(g, 29, -0.06, 2.35, 30, 0.02, 3.3, '#7a5a38', { j: 0.08 });
+    }
+  // návěstidla na konci nástupiště: na zadní koleji svítí jedna barva, zastavěnou přední nikdo neřídí
+  for (const z of [2.8, 15.2]) {
+    const zad = z < 9,
+      volno = zad && o.vlaky && s !== 10,
+      stuj = zad && !volno;
     g.at(57.4, 0, z, g => {
       g.cyl(0.04, 0.05, 1.9, '#4a4640', { seg: 6 });
       g.at(0, 1.6, 0, g => g.box(0.24, 0.6, 0.2, '#22201d'));
-      g.at(0, 1.98, 0.12, g => g.sph(0.07, '#ff4a34', { e: o.on ? 1 : 0.3, seg: 7 }));
-      g.at(0, 1.76, 0.12, g => g.sph(0.07, o.vlaky ? '#5aff8a' : '#24402e', { e: o.vlaky ? 1 : 0, seg: 7 }));
+      g.at(0, 1.98, 0.12, g => g.sph(0.07, stuj ? '#ff4a34' : '#3a1a16', { e: stuj ? (o.on ? 1 : 0.3) : 0, seg: 7 }));
+      g.at(0, 1.76, 0.12, g => g.sph(0.07, volno ? '#5aff8a' : '#24402e', { e: volno ? 1 : 0, seg: 7 }));
     });
+  }
   for (const x of LUSTRY) g.at(x, 0, 9, g => lustr(g, r, m[2], sv, o.on, sloh));
   const T = new THREE.Mesh(g.build(), wmat({ grunge: 0.55, snow: 0, double: true, key: 'mstan' }));
   T.receiveShadow = T.castShadow = true;

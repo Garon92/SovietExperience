@@ -1,6 +1,6 @@
 // Výzkum: ústavy polykají výkresy. Tady se počítá, na čem se dělá, kolik zbývá a co je ve frontě. Bez oken a bez hry.
-import { S, kopie, um, type Save } from '../core/state';
-import { BARVY, UZEL, Uzel } from '../data/vyroba';
+import { S, has, kopie, um, type Save } from '../core/state';
+import { BARVY, STAVBY, TEZKE, UZEL, VYZKUM, Uzel, type Rec } from '../data/vyroba';
 import { vyzkumV } from './vliv';
 export const maVyz = (id: string) => S.vyz.includes(id);
 /** Kolikátý stupeň má výzkum bez konce. */
@@ -23,12 +23,61 @@ export const cekaVec = (id: string) => id.startsWith('k_') && !maVyz(id) && S.kr
 export const otevreny = (u: Uzel) => (!!u.nek || !maVyz(u.id)) && u.po.every(maVyz) && !cekaVec(u.id);
 export const cil = (): Uzel | undefined => (S.vyzT ? UZEL[S.vyzT] : undefined);
 /** Co všechno se musí vyzkoumat dřív, od prvního. */
-export function cesta(id: string, o: string[] = []): string[] {
-  const u = UZEL[id];
-  if (!u || o.includes(id) || (maVyz(id) && !u.nek)) return o;
-  for (const p of u.po) if (!maVyz(p)) cesta(p, o);
-  o.push(id);
+export function cesta(id: string): string[] {
+  const o: string[] = [],
+    kde = new Set<string>(),
+    // kolik výkresů které barvy si už řekly výzkumy, které přijdou na řadu dřív
+    chce: Record<string, number> = {},
+    ber = (u: Uzel) => {
+      for (const i of barvy(u)) chce[i] = (chce[i] || 0) + Math.max(0, davek(u) - hotovoD(u));
+    },
+    ceka = [S.vyzT, ...(S.vyzF || [])].filter(x => x && x !== id) as string[];
+  for (const x of ceka) if (UZEL[x]) ber(UZEL[x]);
+  const jdi = (id: string) => {
+    const u = UZEL[id];
+    if (!u || kde.has(id) || (maVyz(id) && !u.nek)) return;
+    kde.add(id);
+    for (const p of u.po) if (!maVyz(p)) jdi(p);
+    if (!ceka.includes(id)) ber(u);
+    // barva, kterou Kreslírna ještě neumí a v zásobách jí není dost
+    for (const i of barvy(u)) if (chce[i] > has(S.store, i)) for (const p of proBarvu(i)) jdi(p);
+    o.push(id);
+  };
+  jdi(id);
   return o;
+}
+const DELA = new Map<string, [string, Rec][]>();
+/** Čím vším se dá věc doma vyrobit: stroj a jeho recept. */
+function dela(i: string) {
+  if (!DELA.size)
+    for (const [k, d] of Object.entries(STAVBY))
+      for (const r of d!.recs || []) DELA.set(r.out, [...(DELA.get(r.out) || []), [k, r] as [string, Rec]]);
+  return DELA.get(i) || [];
+}
+/** Co je potřeba vyzkoumat, aby věc šla vyrobit: u nejkratší cesty. Prázdné = už to jde, nebo to doma nevzniká. */
+function proVec(i: string): string[] {
+  let naj: string[] | undefined;
+  for (const [k, r] of dela(i)) {
+    const stroj = VYZKUM.find(u => u.d.includes(k as never))?.id,
+      L = [stroj, r.v, TEZKE.includes(i) ? 'tezke' : ''].filter(x => x && !maVyz(x)) as string[];
+    // kus z cizího kraje se naplánovat nedá
+    if (r.kr || L.some(x => x.startsWith('k_'))) continue;
+    if (!naj || L.length < naj.length) naj = L;
+  }
+  return naj || [];
+}
+/** Které výzkumy chybí, aby Kreslírna uměla tuhle barvu: její recept a to, z čeho kreslí. */
+export function proBarvu(i: string): string[] {
+  const r = dela(i).find(([k]) => k === 'kreslirna')?.[1];
+  return r ? [...new Set([...proVec(i), ...r.in.flatMap(([a]) => proVec(a))])] : [];
+}
+/** Barvy, které chce výzkum na řadě, Kreslírna je neumí a v zásobách ani v ústavech nejsou: [barva, co vyzkoumat]. */
+export function slepeBarvy(u = cil()): [string, string][] {
+  if (!u) return [];
+  return barvy(u).flatMap(i => {
+    const L = proBarvu(i).filter(x => x !== u.id);
+    return L.length ? [[i, L[0]] as [string, string]] : [];
+  });
 }
 /** Na čem se už pracovat nemá: hotové jednorázové uzly zmizí z cíle, z fronty i z rozdělaných. Nic se za ně nepřipíše. */
 export function srovnejVyzkum(s: Save = S) {
@@ -62,10 +111,19 @@ export function zacni(id: string): boolean {
   udalost.zmena();
   return true;
 }
-/** Vyndá z fronty i to, co by bez něj nešlo. */
-export function vyndej(id: string) {
+/** Předřadí výzkum i s tím, co mu chybí, před všechno ostatní. Na čem se dělalo, počká hned za ním. */
+export function predrad(id: string): number {
+  const L = cesta(id);
+  if (!L.length || L.some(cekaVec)) return 0;
+  S.vyzF = [...L, ...(S.vyzT ? [S.vyzT] : []), ...(S.vyzF || [])].filter((x, i, A) => A.indexOf(x) === i);
+  S.vyzT = undefined;
+  dalsi();
+  udalost.zmena();
+  return L.length;
+}
+/** Co z fronty by bez tohohle výzkumu nešlo: odejde z ní s ním. */
+export function sNim(id: string): string[] {
   const pryc = new Set([id]);
-  if (S.vyzT === id) S.vyzT = undefined;
   for (let n = 1; n;) {
     n = 0;
     for (const x of S.vyzF || [])
@@ -74,7 +132,23 @@ export function vyndej(id: string) {
         n++;
       }
   }
-  S.vyzF = (S.vyzF || []).filter(x => !pryc.has(x));
+  pryc.delete(id);
+  return [...pryc];
+}
+/** Vyndá z fronty i to, co by bez něj nešlo. Vrátí, co odešlo s ním. */
+export function vyndej(id: string): string[] {
+  const L = sNim(id);
+  if (S.vyzT === id) S.vyzT = undefined;
+  S.vyzF = (S.vyzF || []).filter(x => x !== id && !L.includes(x));
+  if (!S.vyzT) dalsi();
+  udalost.zmena();
+  return L;
+}
+/** Vrátí frontu, jak byla, než z ní hráč něco vyndal. Co se mezitím dokončilo, v ní už není. */
+export function vratFrontu(z: { T?: string; F: string[] }) {
+  S.vyzT = z.T;
+  S.vyzF = [...z.F];
+  srovnejVyzkum();
   if (!S.vyzT) dalsi();
   udalost.zmena();
 }

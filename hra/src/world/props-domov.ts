@@ -1,8 +1,10 @@
 // Věci, podle kterých se zdálky pozná, že se někde bydlí: lampa u dveří, prádlo, sněhulák, kočárek, uhlí na zimu.
 // A lešení: dům, který teprve roste. Počátek = střed půdorysu na zemi, čelo k +Z.
-import { PI, dk, lp, mx, nz, blob, mound, patch, pipe, V3 } from './props-street';
+import { PI, dk, disc, lp, mx, nz, blob, mound, patch, pipe, V3 } from './props-street';
 import { Kresli, Svetlo, slovnik, zatek, kv, valec, svitidlo, lano, nos, napis, zebrik, zar, rot } from './dominanty';
 import type { GB } from '../render/geo';
+import type { Rng } from '../core/rng';
+import { jeSnih } from './sezona';
 const TAU = PI * 2,
   KOV = '#6d7470',
   DR = '#7f6343';
@@ -21,6 +23,41 @@ const plamen = (g: GB, x: number, y: number, z: number) => {
     k,
     { seg: 7, e, j: 0 }
   );
+  g.pop();
+};
+/** Sněhulák po oblevě: kaluž, hrnec, mrkev, uhlíky, větve místo rukou a krabička, kterou schovával. */
+const roztaty = (g: GB, r: Rng) => {
+  g.push()
+    .t(0, 0.02, 0)
+    .rx(-PI / 2);
+  disc(g, 0.62, '#3f4a50', { seg: 16, e: -0.9, ry: 0.5 });
+  g.pop();
+  mound(g, 0.34, 0.28, 0.07, '#c3ced6', { s: 3 });
+  g.push().t(-0.2, 0.1, 0.05).rz(1.9).rx(0.2);
+  valec(g, [0, 0, 0], [0.02, 0.21, 0], 0.17, zatek('#58708a', { s: 4, f: 4 }), 11, { R2: 0.15 });
+  g.pop();
+  valec(g, [0.18, 0.05, 0.24], [0.38, 0.045, 0.32], 0.032, '#c56a26', 7, { R2: 0.006 });
+  for (let i = 0; i < 5; i++) {
+    g.push().t(r.f(-0.3, 0.35), 0.04, r.f(0.05, 0.4));
+    blob(g, 0.028, 0.026, 0.024, '#17150f', { seg: 5, n: 3 });
+    g.pop();
+  }
+  for (const [x, z, a] of [
+    [0.3, -0.25, 0.5],
+    [-0.4, -0.2, 2.2]
+  ])
+    pipe(
+      g,
+      [
+        [x, 0.04, z],
+        [x + Math.cos(a) * 0.25, 0.06, z + Math.sin(a) * 0.25],
+        [x + Math.cos(a + 0.3) * 0.5, 0.04, z + Math.sin(a + 0.3) * 0.5]
+      ],
+      [0.018, 0.013, 0.008],
+      '#4a3826',
+      { seg: 5 }
+    );
+  kv(g.push().t(0.12, 0.06, -0.02).ry(0.4), 0, 0, 0, 0.22, 0.13, 0.16, '#7a3f34', { b: 0.012 });
   g.pop();
 };
 export const DEF_DOMOV = slovnik({
@@ -282,7 +319,8 @@ export const DOMOVNI: Record<K, Kresli> = {
     // kýbl s kolíčky
     if (r.ch(0.7)) valec(g, [1.5, 0, 0.1], [1.5, 0.27, 0.1], 0.13, '#8d9a9c', 10, { R2: 0.17 });
   },
-  snehulak(g, r) {
+  snehulak(g, r, o) {
+    if (o?.txt === 'roztaty' || !jeSnih()) return roztaty(g, r);
     const S = (p: V3) => mx('#dfe6ea', '#a9bccb', 0.45 * nz(p[0] * 4 + 3, p[1] * 4) + (p[1] < 0.2 ? 0.2 : 0)),
       k = (y: number, R: number, dx = 0) => {
         g.push().t(dx, y, 0);

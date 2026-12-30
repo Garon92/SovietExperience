@@ -193,7 +193,7 @@ export function pristav(E: Estate, L: StavbaD[]) {
       E.blds.push({ ...E.blds[0], id, x: s.x, z: s.z, floors: 0, tpl: [], top: [] });
       continue;
     }
-    b.pod = undefined;
+    b.pod = b.podV = undefined;
     if (s.ted < s.p) {
       b.floors = s.ted;
       E.entries = E.entries.filter(e => e.b !== id);

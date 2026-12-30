@@ -13,7 +13,7 @@ export interface GO {
   open?: boolean;
   bottom?: boolean;
 }
-type V3 = [number, number, number];
+export type V3 = [number, number, number];
 const cc = new THREE.Color(),
   tm = new THREE.Matrix4(),
   v = new THREE.Vector3(),

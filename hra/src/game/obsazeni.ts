@@ -6,7 +6,7 @@ import type { Bld, BK } from '../world/panelak';
 import type { Floor, Room } from '../world/interior';
 import type { RT } from '../world/plan';
 import type { P2 } from '../world/level';
-import { hloubka, jeByty, jeDum, patro } from '../world/domy';
+import { hloubka, jeByty, jeDum, patro, ucelDomu } from '../world/domy';
 import { rng, hash, Rng } from '../core/rng';
 import { FOES } from '../data/rules';
 import { SPRAVCI } from '../data/spravci';
@@ -288,7 +288,7 @@ export function skupiny(c: City, b: Bld, sec: number, f: number): Skup[] {
     o.push({ kdo: q[0], n: r.int(q[3], q[4]), kde: q[5], st: q[6], g: 'g' + i });
   }
   if (sef || (SPRAVCI[b.kind] && f === cilPatro(b, sec))) {
-    o.unshift({ kdo: sef ? 'sef_' + c.kraj : 'spr_' + b.kind, n: 1, g: 'd' });
+    o.unshift({ kdo: sef ? 'sef_' + c.kraj : 'spr_' + ucelDomu(b), n: 1, g: 'd' });
     // pán kraje má vlastní lidi, stojí kolem něj
     if (sef) straze(c.kraj!).forEach((k, i) => o.splice(1 + i, 0, { kdo: k, n: 1, g: 's' + i, u: 1 }));
   }
@@ -421,13 +421,16 @@ export function obsad(G: Game, F: Floor, k: string) {
     for (let i = 0; i < n; i++) {
       const uid = s.g === 'd' ? k + ':d' : id + '.' + i;
       if (c.dead[uid]) continue;
-      const sd = s.st === 'sedi' ? F.seats.filter(q => q.room === R.id && !G.units.some(u => u.x === q.x && u.z === q.z))[i] : null,
+      // obsazená místa už ve výběru nejsou, tak se bere kterékoliv ze zbylých
+      const volna = s.st === 'sedi' ? F.seats.filter(q => q.room === R.id && !G.units.some(u => u.x === q.x && u.z === q.z)) : [],
+        sd = volna[hash(uid + 'misto') % Math.max(1, volna.length)],
         at: P2 = sd ? [sd.x, sd.z] : kolem[i * 2] || kolem[i] || stred,
         fid = zd ? G.koho(s.kdo as any, id + i) : s.kdo;
       if (!FOES[fid]) continue;
       const u = G.foe(fid, uid, at, G.units, F.y, sd ? 'sedi' : s.st === 'klid' ? 'klid' : 'bloudi', n);
       if (sd) {
-        u.px = sd.x + 0.5;
+        u.px = sd.px ?? sd.x + 0.5;
+        u.pz = sd.pz ?? sd.z + 0.5;
         u.ry = u.tr = sd.ry;
         u.place();
       }

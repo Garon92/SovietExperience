@@ -5,6 +5,7 @@ import { makeMesto } from '../../src/world/mesto2';
 import { DEF_DVORY } from '../../src/world/props-dvory';
 import { DVORY, STOPY } from '../../src/world/dvorky';
 import { hash } from '../../src/core/rng';
+import { NALEZY } from '../../src/data/obdobi';
 
 const chyby: string[] = [],
   t0 = Date.now(),
@@ -42,7 +43,9 @@ CITIES.forEach((c, j) => {
     }
   });
 });
-for (const k in DEF_DVORY) if (!pocty[k]) chyby.push('nikde nestojí ' + k);
+// co přináší až roční období, hlídá zkouška smysl
+const sezonni = new Set(Object.values(NALEZY).flatMap(L => L.map(n => n.k as string)));
+for (const k in DEF_DVORY) if (!pocty[k] && !sezonni.has(k)) chyby.push('nikde nestojí ' + k);
 if (zavrenych / schranek > 0.01) chyby.push(`ke ${zavrenych} z ${schranek} schránek se nedá dojít`);
 if (chyby.length) {
   console.log(chyby.slice(0, 30).join('\n'));

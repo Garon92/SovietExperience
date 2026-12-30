@@ -11,6 +11,11 @@ export interface Nalez {
   /** jedna z těchhle navíc, jen občas */ vz?: string[];
   po: string;
   /** jen v těchhle krajích */ kr?: string[];
+  /** kde to dává smysl: opřené o dům, kousek od domu, nebo na břehu řeky či jezera; kde nic takového není, najde se něco jiného */ u?:
+    'dum' | 'obydli' | 'voda';
+  /** hoří to */ on?: boolean;
+  /** podoba věci jen pro tenhle nález */ txt?: string;
+  /** rozebralo se to nebo odneslo; všechno ostatní zůstane stát */ pryc?: boolean;
   food?: number;
   water?: number;
   warm?: number;
@@ -90,7 +95,7 @@ export const NALEZY: Record<Obd, Nalez[]> = {
       { min: 8 }
     ),
     N(
-      'jama_ohen',
+      'ohniste',
       'Prohrabat popel',
       'fire',
       'Kolem jsou stopy čtyř lidí. Odešli tři.',
@@ -150,7 +155,7 @@ export const NALEZY: Record<Obd, Nalez[]> = {
         ['srot', 1, 3]
       ],
       'Zvonek ještě zvoní.',
-      { vz: ['spoj'] }
+      { vz: ['spoj'], pryc: true }
     ),
     N(
       'snehulak',
@@ -162,7 +167,7 @@ export const NALEZY: Record<Obd, Nalez[]> = {
         ['uhli', 1, 3]
       ],
       'Pod ním je krabička. Čekala, až roztaje.',
-      { min: 4, vz: ['zlato', 'medaile', 'hodinky'] }
+      { min: 4, vz: ['zlato', 'medaile', 'hodinky'], txt: 'roztaty' }
     ),
     N(
       'bedna_munice',
@@ -186,7 +191,7 @@ export const NALEZY: Record<Obd, Nalez[]> = {
         ['ryba', 2, 4]
       ],
       'Vesla jsou na místě. Rybář ne.',
-      { vz: ['udice', 'kompas'] }
+      { vz: ['udice', 'kompas'], u: 'voda' }
     )
   ],
   2: [
@@ -197,7 +202,7 @@ export const NALEZY: Record<Obd, Nalez[]> = {
       kr: JIH
     }),
     N('stoh', 'Lehnout si do sena', 'moon', 'Voní jako prázdniny.', [], 'Na chvíli bylo úplně ticho.', { min: 45, nrg: 30 }),
-    N('barka', 'Vytáhnout síť', 'lod', 'Je těžká.', [['ryba', 4, 8]], 'Ryby. A jedna bota.', { min: 25, vz: ['kompas', 'kaviar'] }),
+    N('barka', 'Vytáhnout síť', 'lod', 'Je těžká.', [['ryba', 4, 8]], 'Ryby. A jedna bota.', { min: 25, vz: ['kompas', 'kaviar'], u: 'voda' }),
     N(
       'stul_hostina',
       'Posadit se ke stolu',
@@ -212,18 +217,21 @@ export const NALEZY: Record<Obd, Nalez[]> = {
     ),
     N(
       'kolo',
-      'Opravit kolo',
+      'Projet se kolem bloku',
       'gears',
-      'Stačí nafouknout.',
+      'Stačí dofouknout. Pak ho zase opřeš, kde bylo.',
       [
         ['guma', 1, 1],
         ['soucastky', 1, 2]
       ],
-      'Objel jsi blok. Jen tak.',
+      'Jedno kolečko, jen tak. V brašně zbylo nářadí.',
       { min: 15, nrg: 8 }
     ),
-    N('drevnik', 'Nabrat suché dřevo', 'wood', 'Vyschlo na troud.', [['drevo', 8, 14]], 'Tolik suchého dřeva v zimě nenajdeš.', { min: 14 }),
-    N('hnizdo', 'Podívat se do hnízda', 'eye', 'Něco se tam blýská.', [['klice', 1, 1]], 'Vrána sbírá totéž co ty.', {
+    N('drevnik', 'Nabrat suché dřevo', 'wood', 'Vyschlo na troud.', [['drevo', 8, 14]], 'Tolik suchého dřeva v zimě nenajdeš.', {
+      min: 14,
+      u: 'obydli'
+    }),
+    N('vrani_hnizdo', 'Podívat se do hnízda', 'eye', 'Něco se tam blýská.', [['klice', 1, 1]], 'Vrána sbírá totéž co ty.', {
       min: 6,
       vz: ['zlato', 'hodinky', 'odznak']
     })
@@ -231,7 +239,8 @@ export const NALEZY: Record<Obd, Nalez[]> = {
   3: [
     N('hromada_brambor', 'Nabrat brambory', 'food', 'Vykopali je. Odvézt už nestihli.', [['brambory', 6, 12]], 'Na zimu se hodí každá.', {
       min: 14,
-      vz: ['repa']
+      vz: ['repa'],
+      pryc: true
     }),
     N(
       'pytle_obili',
@@ -246,10 +255,11 @@ export const NALEZY: Record<Obd, Nalez[]> = {
       { min: 14 }
     ),
     N('parez', 'Nasbírat houby', 'food', 'Kolem pařezu jich je plno.', [['houby', 3, 7]], 'Jednu jsi radši nechal být.', { min: 16 }),
-    N('jama_ohen', 'Vybrat brambory z popela', 'fire', 'Pečou se. Kdo je tam dal?', [['brambory', 1, 3]], 'Pálily do prstů. Byly výborné.', {
+    N('ohniste', 'Vybrat brambory z popela', 'fire', 'Pečou se. Kdo je tam dal?', [['brambory', 1, 3]], 'Pálily do prstů. Byly výborné.', {
       min: 12,
       food: 22,
-      warm: 20
+      warm: 20,
+      on: true
     }),
     N(
       'police_kompoty',
@@ -261,11 +271,12 @@ export const NALEZY: Record<Obd, Nalez[]> = {
         ['okurky', 1, 2]
       ],
       'Na víčku je napsáno: „Pro toho, kdo bude mít hlad.“',
-      { min: 5 }
+      { min: 5, u: 'dum' }
     ),
     N('drevnik', 'Naložit dřevo', 'wood', 'Naštípané na celou zimu. Na čí?', [['drevo', 8, 14]], 'Sekera je zaseknutá v posledním poleni.', {
       min: 14,
-      vz: ['sekera']
+      vz: ['sekera'],
+      u: 'obydli'
     }),
     N(
       'stoh',

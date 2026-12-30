@@ -12,7 +12,7 @@ import { fk, hk } from './klice';
 import type { Unit } from './units';
 import type { Box, Door } from '../world/level';
 import { E_WALL } from '../world/level';
-import { obytny, jeByty } from '../world/domy';
+import { obytny, jeByty, maVytah } from '../world/domy';
 import {
   S,
   St,
@@ -319,7 +319,7 @@ export const sanceKlice = (d: Door) => Math.round([95, 34, 20, 8][d.lock] * [0, 
 /** Vchody hned vedle. */
 export const vedlejsi = (b: Bld, sec: number) => [sec - 1, sec + 1].filter(s => s >= 0 && s < b.tpl.length);
 /** Výtah mají jen vysoké domy. */
-export const maVytah = (b: Bld) => obytny(b) && b.floors > 5;
+export { maVytah };
 export function vchod(G: Game): Volba[] {
   const F = G.floor!,
     h = G.house(F.b.id, F.sec),
@@ -532,7 +532,7 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
       audio.sfx('vytah');
       (G as unknown as { bezDarku?(kam: number): void }).bezDarku?.(kam);
       void G.fade(() => {
-        G.enterFloor(F.b.id, F.sec, kam, kam > F.f ? 'nahoru' : 'dolu');
+        G.enterFloor(F.b.id, F.sec, kam, 'vytah');
         G.pass(1);
         (G as unknown as { jelVytahem?(): void }).jelVytahem?.();
       });

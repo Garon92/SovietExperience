@@ -9,7 +9,7 @@ import { S, cityS, dayN, mrazS, obdobi, tuzsi } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { NALEZY, Nalez, Obd, PREDZVEST, PRELOM } from '../data/obdobi';
 import { PROPS } from '../world/props';
-import { najdiMisto, pridej } from '../world/pridane';
+import { hlubina, najdiMisto, pridej } from '../world/pridane';
 import { vezmi } from './kulisy';
 import { podneb, sezona } from '../world/sezona';
 import { jeMale } from '../data/mista';
@@ -27,7 +27,7 @@ podneb.f = (kraj, o) => (S && cityS()?.kraj === kraj ? mrazS()[o] : undefined);
 /** Kolikáté období od začátku světa. */
 export const cisloObd = (t = S.t) => Math.floor((dayN(t) - 1) / 7);
 const snezi = (c: City, o: Obd) => sezona(c.kraj || 'stred', o).snih > 0.3;
-/** Co se v tomhle městě dá letos v tomhle období najít. */
+/** Co by se v tomhle městě dalo letos v tomhle období najít, v pořadí, jak se to zkouší. */
 function nalezy(c: City, o: Obd): Nalez[] {
   const r = rng(hash(`${c.seed}/obd/${cisloObd()}`)),
     // kde celou zimu nic neleželo pod sněhem, tam na jaře nic neroztaje
@@ -35,7 +35,7 @@ function nalezy(c: City, o: Obd): Nalez[] {
     L = (NALEZY[o] || []).filter(
       n => (!n.kr || n.kr.includes(c.kraj || '')) && (zima || (o !== 1 && (o !== 0 || !['snehulak', 'sanky'].includes(n.k))))
     );
-  return r.shuf(L.slice()).slice(0, jeMale(c.id) ? 1 : 3);
+  return r.shuf(L.slice());
 }
 const N = new WeakMap<Prop, Nalez>();
 export const nalezU = (p: Prop) => N.get(p);
@@ -51,7 +51,6 @@ const zaDomem = (E: Estate, x: number, z: number) =>
 export function oblecObdobi(c: City, E: Estate) {
   if (!S || !c.kraj || c.kraj === 'moskva' || E.typ === 'objekt' || !E.entries.length) return;
   const o = (E.obd ?? obdobi()) as Obd,
-    r = rng(hash(`${c.seed}/kde/${cisloObd()}`)),
     he = E.entries.find(e => e.b === c.base?.b && e.sec === c.base?.sec)?.out,
     od: P2 = E.start || E.entries[0].out,
     vyhni = (x: number, z: number) => !!he && Math.hypot(x - he[0], z - he[1]) < 24;
@@ -63,38 +62,71 @@ export function oblecObdobi(c: City, E: Estate) {
       .sort((a, b) => Math.abs(a[0] - 34) - Math.abs(b[0] - 34))
       .map(q => q[1]);
   if (!blizko.length) blizko.push(od);
-  // místa se losují pro všechno, i pro to, co už hráč vybral: jinak by se zbytek po načtení přestěhoval
-  const vybrane: number[] = [];
-  nalezy(c, o).forEach((n, i) => {
-    const id = cisloObd() + ':' + i;
-    if (!(n.k in PROPS)) return;
-    for (let t = 0; t < 10; t++) {
+  // samota: ke dveřím se jde i dál
+  const dvere = E.entries
+    .map(e => e.out)
+    .sort((a, b) => Math.hypot(a[0] - bx, a[1] - bz) - Math.hypot(b[0] - bx, b[1] - bz))
+    .slice(0, 6);
+  const vybrane: number[] = [],
+    voda = E.led ? [] : hlubina(E),
+    pocet = jeMale(c.id) ? 1 : 3;
+  let stoji = 0;
+  for (const n of nalezy(c, o)) {
+    if (stoji >= pocet) break;
+    if (!(n.k in PROPS) || (n.u === 'voda' && !voda.length)) continue;
+    // každý nález losuje sám za sebe: kde se jeden nevejde, ostatní se kvůli tomu nepřestěhují
+    const r = rng(hash(`${c.seed}/kde/${cisloObd()}/${n.k}`)),
+      id = cisloObd() + ':' + n.k,
+      uz = !!c.venku?.['s:' + id];
+    let j = -1;
+    for (let t = 0; t < 14 && j < 0; t++) {
       // první je vždycky blízko: od domu, nebo od vjezdu do města
-      const e = i ? E.entries[r.int(0, E.entries.length - 1)].out : blizko[t % blizko.length],
-        a = r.f(0, 6.28),
-        q = r.f(4, 11),
+      let e: P2 = stoji
+          ? E.entries[r.int(0, E.entries.length - 1)].out
+          : n.u && blizko[0] === od
+            ? dvere[t % dvere.length]
+            : blizko[t % blizko.length],
         // natočení napřed: dlouhá bárka potřebuje jiné místo podél a jiné napříč
-        ry = Math.floor(r() * 4) * (Math.PI / 2),
-        m = najdiMisto(E, n.k, e[0] + Math.cos(a) * q, e[1] + Math.sin(a) * q, { max: 14, vyhni, ry });
+        ry = Math.floor(r() * 4) * (Math.PI / 2);
+      if (n.u === 'voda') {
+        // bod na břehu a loď podél něj
+        const [x0, z0, x1, z1] = r.pick(voda),
+          podel = r() < (x1 - x0) / (x1 - x0 + z1 - z0);
+        e = podel ? [r.f(x0, x1), r.ch(0.5) ? z0 - 2 : z1 + 2] : [r.ch(0.5) ? x0 - 2 : x1 + 2, r.f(z0, z1)];
+        ry = podel ? 0 : Math.PI / 2;
+        if (!stoji && t < 5 && Math.hypot(e[0] - bx, e[1] - bz) > 80) continue;
+      }
+      // ke stěně, na kterou je vidět
+      else if (n.u === 'dum') ry = r.ch(0.5) ? 0 : Math.PI / 2;
+      const a = r.f(0, 6.28),
+        q = n.u === 'voda' ? 0 : r.f(4, n.u === 'dum' ? 7 : 11),
+        m = najdiMisto(E, n.k, e[0] + Math.cos(a) * q, e[1] + Math.sin(a) * q, {
+          max: n.u === 'dum' ? 7 : n.u === 'obydli' ? 5 : 14,
+          vyhni,
+          ry,
+          opri: n.u === 'voda' || n.u === 'dum' ? n.u : undefined
+        });
       if (!m) continue;
       // za domem by ho hráč neviděl; až po pár pokusech stačí i takové místo
-      if (t < 6 && zaDomem(E, m[0], m[1])) continue;
-      const boxu = E.lvl.boxes.length,
-        j = pridej(E, n.k as PropKind, m[0], m[1], ry, n.k === 'jama_ohen' ? { on: true } : {}),
-        p = E.props[j];
+      if (t < 12 && zaDomem(E, m[0], m[1])) continue;
+      const boxu = E.lvl.boxes.length;
+      j = pridej(E, n.k as PropKind, m[0], m[1], ry, { on: n.on ?? (n.k === 'ohniste' ? false : undefined), txt: n.txt });
       // jeden nález, jedna akce: k tomu žádná bedna na prohledání
       E.lvl.boxes.length = boxu;
       // stačí dojít k libovolnému kraji: vedle středu velké věci je pořád ona sama
-      if (!E.lvl.path(od, dlazdiceVeci(p), { near: true, max: 60000 })) {
+      if (!E.lvl.path(od, dlazdiceVeci(E.props[j]), { near: true, max: 60000 })) {
         vezmi(E, j);
-        continue;
+        j = -1;
       }
-      p.sez = id;
-      N.set(p, n);
-      if (c.venku?.['s:' + id]) vybrane.push(j);
-      break;
     }
-  });
+    // co už hráč letos vybral, to se počítá, i když pro to dnes není místo: jinak by přibylo něco navíc
+    if (j >= 0 || uz) stoji++;
+    if (j < 0) continue;
+    E.props[j].sez = id;
+    N.set(E.props[j], n);
+    // rozebrané a odnesené věci zmizely, ostatní stojí dál, jen v nich už nic není
+    if (uz && n.pryc) vybrane.push(j);
+  }
   for (const j of vybrane) dropProp(E, j);
 }
 /** Ranní zpráva dva dny před přelomem. */

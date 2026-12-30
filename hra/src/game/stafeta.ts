@@ -176,7 +176,8 @@ const SVET: Record<keyof Save, 0 | 1> = {
   rozkaz: 1,
   nosit: 1,
   zamky: 1,
-  pin: 1
+  pin: 1,
+  pinM: 1
 };
 /** Co si z počítadel svět nepamatuje: vousy, cigarety, léky. */
 const MOJE = ['holeni', 'kour', 'kourdo', 'morfium'];

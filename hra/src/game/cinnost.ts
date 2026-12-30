@@ -43,7 +43,7 @@ export const SEDADLA: Record<string, number[]> = {
   mozaika_zast: [-1.2, 0, 1.2]
 };
 /** Sedák, který není uprostřed věci. */
-const SEDAK_Z: Record<string, number> = { pergola: -0.32, mozaika_zast: -0.28 };
+export const SEDAK_Z: Record<string, number> = { pergola: -0.32, mozaika_zast: -0.28 };
 /** Kde se dá ležet: osa, na které straně je hlava, a jak vysoko je matrace. */
 export const LUZKA: Record<string, { x?: 1 | -1; z?: 1 | -1; y: number }> = {
   postel: { x: -1, y: 0.4 },
@@ -54,13 +54,25 @@ export const LUZKA: Record<string, { x?: 1 | -1; z?: 1 | -1; y: number }> = {
   palanda_voj: { z: -1, y: 0.53 },
   pricna: { z: -1, y: 0.4 }
 };
+/** Na čem se dá vyspat: podle toho se nabízí spánek i pozná, jestli v novém domově není potřeba přidat postel. */
+export const jeLuzko = (k: string) => k in LUZKA || k === 'kajuta_postel';
 const STOLY = ['kuch_stul', 'stul', 'ponk', 'psaci_stul'];
 type Vec = { k: string; x: number; z: number; ry: number };
 /** Bod v souřadnicích věci převedený do světa. */
-const bod = (p: Vec, x: number, z: number): P2 => {
+export const bod = (p: Vec, x: number, z: number): P2 => {
   const s = Math.sin(p.ry),
     c = Math.cos(p.ry);
   return [p.x + c * x + s * z, p.z - s * x + c * z];
+};
+/** Sklápěcí řada a školní lavice: sedák mají jinde než uprostřed a do lavice se sedá čelem k desce. */
+const SEDADLA_V: Record<string, { x: number[]; z: number; ry?: number }> = {
+  sedadla: { x: [-1.12, -0.56, 0, 0.56, 1.12], z: 0.1 },
+  lavice_skolni: { x: [0], z: 0.2, ry: Math.PI }
+};
+/** Všechna místa k sezení na věci: kde člověk sedí a kam kouká. */
+export const mistaKSezeni = (p: Vec): [number, number, number][] => {
+  const v = SEDADLA_V[p.k];
+  return (v?.x || SEDADLA[p.k] || []).map(o => [...bod(p, o, v?.z ?? SEDAK_Z[p.k] ?? 0.05), p.ry + (v?.ry || 0)] as [number, number, number]);
 };
 const obsazeno = (G: Game, L: Unit[], x: number, z: number, u: Unit) =>
   !(G.floor ? G.floor.lvl : G.city.lvl).free(x, z) || L.some(q => q !== u && q.x === x && q.z === z) || (!!G.me && G.me.x === x && G.me.z === z);

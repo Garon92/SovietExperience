@@ -2,9 +2,10 @@
 // Počátek = střed půdorysu na podlaze, záda k −Z (zeď), čelo k +Z.
 import type { GB } from '../render/geo';
 import { PI, TAU, dk, disc, lp, nz, patch, q4, type V3 } from './props-street';
-import { rot, slovnik, zar, type Kresli, type Svetlo } from './dominanty';
+import { napis, rot, slovnik, zar, zatek, type Kresli, type Svetlo } from './dominanty';
 import { B2, KOV, dil, lat, tyc } from './auta-dily';
 import { fosna, kontr, lahev, ob } from './props-vnitrek';
+import { FURN } from './props-furniture';
 export const DEF_VEREJNE = slovnik({
   zebriny: { w: 3, d: 1, h: 2.5, solid: false, cs: 'Žebřiny' },
   kos_basket: { w: 2, d: 1, h: 2.7, solid: false, cs: 'Koš' },
@@ -13,12 +14,19 @@ export const DEF_VEREJNE = slovnik({
   zrcadlo_herec: { w: 2, d: 1, h: 1.7, solid: true, cs: 'Maskérský stolek' },
   spojovatelka: { w: 3, d: 1, h: 1.9, solid: true, cs: 'Telefonní ústředna' },
   lis_tisk: { w: 2, d: 1, h: 1.6, solid: true, cs: 'Tiskařský lis' },
-  klice_vratny: { w: 2, d: 1, h: 2, solid: false, cs: 'Tabule s klíči' }
+  klice_vratny: { w: 2, d: 1, h: 2, solid: false, cs: 'Tabule s klíči' },
+  platno: { w: 6, d: 1, h: 2.7, solid: false, cs: 'Plátno' },
+  tv_vchod: { w: 1, d: 1, h: 2.1, solid: false, cs: 'Televize pro vchod' },
+  vytah: { w: 1, d: 1, h: 2.3, solid: false, cs: 'Výtah' }
 });
+/** Kde na plátně končí rám a začíná obraz. */
+export const PLATNO = { w: 5.3, h: 2.02, y: 0.6 };
 type K = keyof typeof DEF_VEREJNE;
 /** Visí na zdi: skříň ani jiná vysoká věc před ně nesmí. */
-export const NA_ZDI_VEREJNE: K[] = ['zebriny', 'kos_basket', 'klice_vratny'];
+export const NA_ZDI_VEREJNE: K[] = ['zebriny', 'kos_basket', 'klice_vratny', 'platno', 'tv_vchod', 'vytah'];
 export const SVETLA_VEREJNE: Partial<Record<K, Svetlo>> = {
+  vytah: { color: 0xffc070, int: 0.8, dist: 3, y: 1.7, z: 0.5 },
+  tv_vchod: { color: 0x8fc7ff, int: 3.4, dist: 6.5, y: 1.65, z: 0.55, flicker: 0.6 },
   vitrina: { color: 0xffdca0, int: 1.3, dist: 3.2, y: 1.4, z: 0.5 },
   rysovaci_prkno: { color: 0xffe0a8, int: 1.8, dist: 4, y: 1.7, z: 0.4 },
   zrcadlo_herec: { color: 0xffc880, int: 2.4, dist: 4.5, y: 1.3, z: 0.5 },
@@ -28,6 +36,56 @@ const D1 = '#8a5c34',
   D2 = '#6a4326',
   MOS = '#b08a3c';
 export const VEREJNE: Record<K, Kresli> = {
+  vytah(g, r, o) {
+    const jede = !!o.on,
+      s = r.f(0, 40),
+      Z = -0.47,
+      RAM = '#4c4a44',
+      KR = zatek('#7d4a34', { s, k: 0.5, f: 0.8 });
+    // ocelový rám, dvě plechová křídla a v každém úzké okénko
+    for (const x of [-0.47, 0.47]) dil(g, x, 0, Z, 0.07, 2.12, 0.12, RAM, { rovny: true, e: KOV });
+    dil(g, 0, 2.08, Z, 1.01, 0.09, 0.12, RAM, { rovny: true, e: KOV });
+    for (const x of [-1, 1]) {
+      const sp = !jede && x > 0 ? 0.05 : 0;
+      dil(g, x * 0.218 + sp, 0.02, Z + 0.005, 0.425, 2.05, 0.05, KR, { b: 0.008, e: KOV });
+      ob(g, x * 0.218 + sp - 0.055, 1.18, x * 0.218 + sp + 0.055, 1.78, Z + 0.034, jede ? '#ffd48a' : '#14130f', jede ? 1.5 : 0);
+      for (const y of [1.33, 1.48, 1.63]) tyc(g, [x * 0.218 + sp - 0.06, y, Z + 0.04, x * 0.218 + sp + 0.06, y, Z + 0.04], 0.006, RAM, { seg: 4 });
+      // nakopnutý spodek
+      ob(g, x * 0.218 + sp - 0.19, 0.05, x * 0.218 + sp + 0.19, 0.3, Z + 0.033, '#5a5852');
+    }
+    // spára, madlo a nad dveřmi číslo patra
+    ob(g, -0.008, 0.03, jede ? 0.008 : 0.06, 2.06, Z + 0.036, '#0d0c0a');
+    tyc(g, [-0.05, 0.95, Z + 0.06, -0.05, 1.12, Z + 0.06], 0.012, '#a89a70', { seg: 5, e: KOV });
+    dil(g, 0, 2.18, Z + 0.02, 0.34, 0.13, 0.05, '#1b1a17', { rovny: true });
+    if (jede) for (const x of [-0.08, 0, 0.08]) ob(g, x - 0.02, 2.215, x + 0.02, 2.275, Z + 0.05, x ? '#5a3a18' : '#ff9a3a', x ? 0 : 2.2);
+    if (!jede) {
+      // cedule na provázku, kterou tu někdo pověsil dávno před válkou
+      g.push()
+        .t(0.02, 1.02, Z + 0.075)
+        .rz(r.f(-0.16, 0.16));
+      ob(g, -0.2, -0.11, 0.2, 0.11, 0, '#cfc6a8');
+      g.t(0, -0.02, 0.006);
+      g.at(0, 0.035, 0, g => napis(g, 'НЕ', 0.055, '#7a2018', { t: 0.011, gap: 1.35 }));
+      g.at(0, -0.045, 0, g => napis(g, 'РАБОТАЕТ', 0.045, '#7a2018', { t: 0.009, gap: 1.25 }));
+      g.pop();
+    }
+  },
+  tv_vchod(g, r, o) {
+    const s = r.f(0, 40),
+      F = fosna(D1, s, 0, 0.3);
+    // police na dvou konzolách, dečka, na ní přijímač a drát do zásuvky
+    dil(g, 0, 1.2, -0.22, 0.96, 0.05, 0.52, F, { b: 0.012 });
+    for (const x of [-0.36, 0.36]) {
+      dil(g, x, 0.92, -0.46, 0.05, 0.28, 0.04, D2, { rovny: true });
+      tyc(g, [x, 0.95, -0.44, x, 1.19, -0.04], 0.016, KOV, { seg: 5 });
+    }
+    ob(g, -0.34, 1.12, 0.34, 1.2, 0.045, '#d8cfb8');
+    g.push().t(0, 0.8, -0.06).s(0.9);
+    FURN.televize(g, r, { ...o, broken: false });
+    g.pop();
+    tyc(g, [0.3, 1.25, -0.44, 0.42, 0.35, -0.47], 0.008, '#1a1613', { seg: 4 });
+    dil(g, 0.42, 0.28, -0.47, 0.1, 0.1, 0.03, '#d8d2c0', { rovny: true });
+  },
   zebriny(g, r, o) {
     const s = r.f(0, 40),
       F = fosna('#a8794a', s, 1, 0.3),
@@ -42,6 +100,34 @@ export const VEREJNE: Record<K, Kresli> = {
           sk = r.ch(0.05) ? 0.12 : 0;
         tyc(g, [x - 0.45, y, -0.33, x + 0.45, y - sk, -0.33 + sk], 0.018, P, { seg: 5 });
       }
+  },
+  platno(g, r, o) {
+    const s = r.f(0, 40),
+      D = fosna('#3a2a20', s, 0, 0.3),
+      cip = o.broken || r.ch(0.4);
+    // rám, plátno napnuté na skobách a po stranách sametové závěsy
+    for (const y of [PLATNO.y - 0.06, PLATNO.y + PLATNO.h + 0.06]) dil(g, 0, y - 0.04, -0.4, PLATNO.w + 0.2, 0.08, 0.07, D, { b: 0.012 });
+    for (const x of [-PLATNO.w / 2 - 0.06, PLATNO.w / 2 + 0.06]) dil(g, x, PLATNO.y - 0.08, -0.4, 0.08, PLATNO.h + 0.16, 0.07, D, { b: 0.012 });
+    patch(
+      g,
+      24,
+      10,
+      (u, v) => {
+        // utržený cíp se překlápí dolů
+        const k = cip ? Math.max(0, u + v - 1.82) * 2.6 : 0;
+        return [(u - 0.5) * PLATNO.w, PLATNO.y + v * PLATNO.h - k * 0.5, -0.36 + k * 0.22 + 0.006 * Math.sin(u * 40 + s) * Math.sin(v * PI)];
+      },
+      (p, u, v) => dk('#cfc8b4', 0.86 + 0.16 * nz(p[0] * 1.4 + s, p[1] * 1.8) - (v < 0.06 || u < 0.02 || u > 0.98 ? 0.16 : 0))
+    );
+    for (const S of [-1, 1])
+      patch(
+        g,
+        12,
+        4,
+        (u, v) => [S * (PLATNO.w / 2 + 0.02 + u * 0.24), 0.28 + v * 2.42, -0.33 + (Math.round(u * 12) % 2 ? 0.035 : -0.02) * (1.2 - v * 0.6)],
+        (p, u, v) => dk('#7c1f24', (Math.round(u * 12) % 2 ? 1.15 : 0.62) * lp(0.8, 1.05, v)),
+        { flat: true }
+      );
   },
   kos_basket(g, r, o) {
     // deska na dvou vzpěrách, obroučka a zbytek síťky

@@ -3,7 +3,7 @@ import { rng, Rng } from '../core/rng';
 import { Level, P2 } from './level';
 import { Splat, Biome } from './ground';
 import type { BK, Bld } from './panelak';
-import { DOMY, patro, pudorysy } from './domy';
+import { dejSklepy, DOMY, patro, pudorysy } from './domy';
 import { PROPS as PR, PropDef, PropKind, LIGHTS as LI } from './props';
 import { entU, Estate, HaldaDruh, Prop } from './estate';
 import { KRATER_VAL } from './kratery';
@@ -203,6 +203,7 @@ export class Stavitel {
       };
     this.cislo += 2;
     this.kvota--;
+    dejSklepy(b);
     this.E.blds.push(b);
     this.zaber(x, z, x + w, z + h);
     let U = 0;
@@ -689,6 +690,12 @@ export class Stavitel {
         }
     this.drzi(x0 - 1, z0 - 1, x1 + 1, z1 + 1);
     this.sp.rect(x0 - 1.5, z0 - 1.5, x1 + 1.5, z1 + 1.5, 1, 170, 1.4);
+  }
+  /** Solná kůra: pevná bílá zem u vody, nic na ní neroste. */
+  solna(x0: number, z0: number, x1: number, z1: number) {
+    (this.E.sul ||= []).push([x0, z0, x1, z1]);
+    this.drzi(x0, z0, x1, z1);
+    this.sp.rect(x0, z0 + 1, x1 - 1.5, z1 - 1, 1, 235, 2.2);
   }
   /** Prkna přes vodu: po nich se jde suchou nohou. */
   lavka(x: number, z: number) {

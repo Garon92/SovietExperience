@@ -348,7 +348,8 @@ export const LAYOUT: Record<string, Def> = {
       const h = m.dum('hangar', 8, 6, 0),
         k = m.dum('nadrazi', m.w - 40, 7, 0, { name: 'АЭРОПОРТ' }),
         s = m.dum('sklad', 38, 8, 0);
-      m.vec('an2', 48, rz + 5, 0, { free: false });
+      // havarované letadlo odtáhli z dráhy na kraj, ať je kde přistát
+      for (const x of [48, 60, 72, 30]) if (m.vec('an2', x, rz - 8, 0, { broken: true })) break;
       m.vec('vrtulnik', m.w - 34, rz + 5, 0, { broken: true });
       m.vec('stupen_rakety', 24, rz - 6);
       m.vec('cisterna', m.w - 10, rz - 8);
@@ -427,7 +428,8 @@ export const LAYOUT: Record<string, Def> = {
       const n = 6;
       for (let i = 0; i < n; i++) {
         const x = 12 + i * ((m.w - 44) / n);
-        m.vec(r.pick(['kamaz', 'zil', 'kamaz', 'bmp']), x, z + r.f(1.5, 4.5), 0, { broken: true, on: r.ch(0.25) });
+        // co tu shořelo, z toho už nic nebude: je to poznat i zdálky
+        m.vec(r.pick(['kamaz', 'zil', 'kamaz', 'bmp']), x, z + r.f(1.5, 4.5), 0, { broken: true, on: r.ch(0.25), txt: 'shorely' });
         m.kolem(
           [
             ['bedna', 5],
@@ -720,7 +722,9 @@ export const LAYOUT: Record<string, Def> = {
       const r = m.r,
         z = m.h - 12;
       prijezd(m, z, { hlina: true });
-      m.voda(0, 22, 40, z - 6, s.led);
+      // hladina až vzadu, blíž je jen pevná solná kůra
+      m.voda(0, 22, 14, z - 6, s.led);
+      m.solna(13, 21, 41, z - 5);
       const d = m.dum('sklad', 48, 6, 0),
         t = m.dum('tovarna', 6, 5, 0) || m.dum('stodola', 6, 5, 0),
         c = domky(
@@ -739,7 +743,15 @@ export const LAYOUT: Record<string, Def> = {
       m.vec('uhelny_vozik', 52, z - 6);
       m.vec('uhelny_vozik', 58, z - 6);
       m.vec('kamaz', 78, 30, PI / 2, { broken: true });
-      for (let i = 0; i < 5; i++) m.vec('chodnik_prkna', 38, 28 + i * 5);
+      // prkna od dvora přes kůru až k vodě a u nich to, co se nestihlo odvézt
+      for (let x = 42; x > 14; x -= 4) m.lavka(x, 40);
+      for (const [x, y] of [
+        [33, 34],
+        [25, 46],
+        [20, 33]
+      ])
+        m.vec('sul_hromada', x + r.f(-1, 1), y + r.f(-1, 1), 0, { free: true });
+      m.vec('uhelny_vozik', 29, 37, 0, { free: true });
       ohen(m, 74, 42, 'tovarna');
       m.misto(m.w - 24, 42, 'ves');
       kPrichodu(m, d, [70, z - 8]);

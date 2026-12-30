@@ -28,7 +28,7 @@ import {
   zvedni,
   type VRuce
 } from '../game/zarid';
-import { jmenoPameti, txtZbrane, vetaPameti, zbraneNaZed, type Pamet } from '../game/pamet';
+import { jmenoPameti, popisZbrane, txtZbrane, vetaPameti, zbraneNaZed, type Pamet } from '../game/pamet';
 import { T } from './rozhovor';
 import { coChybi, el, ic, im, imK } from './kit';
 const PIC: Record<string, string> = {};
@@ -37,6 +37,8 @@ const ZBLIZKA: Record<string, [number, number]> = { trofej: [0.62, 1.62], zbran_
 const pk = (p: { k: string; txt?: string }) => p.k + (p.txt ?? '');
 const jm = (p: { k: string } & Pamet) => jmenoPameti(p.k, p) || PROPS[p.k as PropKind].cs;
 const STRANY = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+/** Visí to na zdi, ke které se hráč dívá zepředu (severní nebo západní)? */
+export const licem = (ry: number) => Math.cos(ry) > 0.5 || Math.sin(ry) > 0.5;
 const V = new THREE.Vector3();
 export class Zarid {
   on = false;
@@ -227,7 +229,7 @@ export class Zarid {
     const F = this.G.floor!,
       d = PROPS[k];
     let naj: [number, number, number] | null = null,
-      nej = 2.4;
+      nej = 9;
     for (const ry of this.sam ? [this.r] : STRANY) {
       const sw = Math.abs(Math.round(Math.sin(ry))) === 1,
         [w, h] = sw ? [d.d, d.w] : [d.w, d.d];
@@ -237,7 +239,9 @@ export class Zarid {
             Z = Math.round(z - h / 2) + j,
             // vzdálenost ke zdi samotné, ne ke středu dlaždice
             s = Math.hypot(X + w / 2 - Math.sin(ry) * 0.5 - x, Z + h / 2 - Math.cos(ry) * 0.5 - z);
-          if (s < nej && !F.smi(k, X, Z, ry)) [nej, naj] = [s, [ry, X + w / 2, Z + h / 2]];
+          // jižní a východní zeď je vidět zezadu: sama se nabídne, jen když jiná poblízku není
+          const v = s + (licem(ry) ? 0 : 1.4);
+          if (s < 2.4 && v < nej && !F.smi(k, X, Z, ry)) [nej, naj] = [v, [ry, X + w / 2, Z + h / 2]];
         }
     }
     return naj;
@@ -285,7 +289,11 @@ export class Zarid {
         G.floor.smi(k, x, z, this.r, [G.me.x, G.me.z]) || (kdo ? 'Někdo tu stojí' : '') || (this.v.novy ? coChybi(i => G.count(i), cenaKusu(k)) : '');
     this.misto = { x, z, ok: !vadi };
     this.ukaz(this.v, x, z, this.r, vadi ? 0 : 1);
-    this.hint(vadi || `<b>${jm(this.v)}</b> · klik postaví · R otočí · pravé tlačítko vrátí`, !!vadi);
+    const zady = !vadi && NASTENNE.has(k) && !licem(this.r);
+    this.hint(
+      vadi || `<b>${jm(this.v)}</b> · ${zady ? 'tady uvidíš jen záda, R otočí jinam' : 'R otočí'} · klik postaví · pravé tlačítko vrátí`,
+      !!vadi || zady
+    );
   }
   private hint(s = '', bad = false) {
     const h = this.e.querySelector('.sth') as HTMLElement & { _h?: string };
@@ -327,7 +335,7 @@ export class Zarid {
         zbrane
           .map(
             (w, i) =>
-              `<button class="sk zbn ${this.v?.zbr === w ? 'on' : ''}" data-s="g:${i}" ${T(it(w).cs, S.store.includes(w) ? 'Ze skladu.' : 'Z batohu.')}>${imK(w)}<b>${it(w).cs}</b><span><u class="${G.count('prkna') ? '' : 'no'}">${im('prkna')}1</u></span></button>`
+              `<button class="sk zbn ${this.v?.zbr === w ? 'on' : ''}" data-s="g:${i}" ${T(it(w).cs, S.store.includes(w) ? 'Ze skladu.' : 'Z batohu.', popisZbrane(w))}>${imK(w)}<b>${it(w).cs}</b><span><u class="${G.count('prkna') ? '' : 'no'}">${im('prkna')}1</u></span></button>`
           )
           .join('');
       s.scrollLeft = x;

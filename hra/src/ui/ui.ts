@@ -5,6 +5,7 @@ import { krokVeTme, uchoFrame } from './ucho';
 import { plizObraz } from './pliz';
 import { prepniPlizeni } from '../game/plizeni';
 import { kOdneseni, odnes } from '../game/zarid';
+import { jeLuzko } from '../game/cinnost';
 import { uvodZnacky, uvodRadio, uvodTicho, zapalSvicku, krokU } from '../game/uvod';
 import { znackyVez } from '../game/moskva-vez';
 import { znackyUlice } from '../game/moskva-ulice';
@@ -28,7 +29,7 @@ import { daleko, drobnost, nocniHud } from './nochud';
 import { POR } from '../data/poruchy';
 import { ZABRANY } from '../game/yard';
 import { fk, hk } from '../game/game';
-import { hledany, kolik, nutne, shanim, stavHledaneho } from '../game/dilna';
+import { hledany, nutne, proPin, shanim, stavHledaneho } from '../game/dilna';
 import { ITEMS } from '../data/items';
 import type { Unit } from '../game/units';
 import type { Box, Door } from '../world/level';
@@ -37,6 +38,8 @@ import { dlazdiceVeci, type Flat } from '../world/interior';
 import { jmenoDomu, jmenoPatra, obytny, schodyKam } from '../world/domy';
 import { jedeVlak, naVlaku, vlakJa } from '../game/souprava';
 import { cizi } from '../game/spolucestujici';
+import { lideKolem, oslov, sluzba } from '../game/provoz';
+import { SLUZBY } from '../data/provoz';
 import { koupel } from '../game/paluba';
 import { miniTrat } from './mini-trat';
 import { vagony } from './vlak';
@@ -102,7 +105,7 @@ import { lezi, stavZdravi } from '../game/parta';
 import { doplnOkno } from './batoh';
 import { STAVBY, Stavba, Uzel, NA_HALDE, Lozisko, LOZ_CS, KOPANI } from '../data/vyroba';
 import { cil } from '../game/vyzkum';
-import { dverePop, vchodPop, nadPop, oknoPop, smiVic, soused, trezorPop } from './vchod';
+import { dverePop, vchodPop, vytahPop, nadPop, oknoPop, smiVic, soused, trezorPop } from './vchod';
 import { bytDomovnika, jeDomovnik, kdeDomovnik } from '../game/domovnik';
 import { halaOkno } from './tovarna';
 import { vchodHaly } from '../game/tovarna';
@@ -711,9 +714,10 @@ export class Ui extends Panels implements UI {
     if (!r) return '';
     const { C, ne } = stavHledaneho(this.G, r),
       ma = new Map(nutne(r));
-    return `<div class="gl gm zl pn" data-a="pin" data-tip="Sháníš: ${ITEMS[r.out].cs}|${C.length ? 'Věci, které chybí, mají v kořisti lísteček.' : ne ? 'Suroviny máš, ale ' + ne + '.' : 'Máš všechno.'}||Klik: otevře recept">${im(r.out)}<span>${ITEMS[r.out].cs}<small>${
+    return `<div class="gl gm zl pn" data-a="pin" data-tip="Sháníš: ${ITEMS[r.out].cs}|${C.length ? 'Věci, které chybí, mají v kořisti lísteček.' : ne ? 'Suroviny máš, ' + ne + '.' : 'Máš všechno.'}||Klik: otevře recept">${im(r.out)}<span>${ITEMS[r.out].cs}<small>${
       C.slice(0, 3)
-        .map(([i]) => `${ITEMS[i].cs.toLowerCase()} ${kolik(this.G, i)}/${ma.get(i)}`)
+        .map(([i]) => `${ITEMS[i].cs.toLowerCase()} ${proPin(this.G, i)}/${ma.get(i)}`)
+        .concat(C.length > 3 ? [`a ještě ${mn(C.length - 3, 'věc', 'věci', 'věcí')}`] : [])
         .join('<br>') ||
       ne ||
       'jde vyrobit'
@@ -1009,6 +1013,18 @@ export class Ui extends Panels implements UI {
           f: () => (smiVic(this, u) ? nadPop(this, u) : napadni(G as any, u))
         });
     }
+    for (const q of G.floor ? lideKolem(G as any, 9) : []) {
+      const D0 = q.sl && SLUZBY[q.sl],
+        jde = D0 && !q.hotovo;
+      o.push({
+        k: 'pv' + q.id,
+        p: [q.x, q.y, q.z],
+        ic: jde ? D0.ic : 'talk',
+        c: jde ? 'l' : q.mluvil ? 'e s' : 's',
+        l: jde ? D0.cs : q.cs,
+        f: () => (jde ? void sluzba(G as any, q.sl!, q.id) : oslov(G as any, q.id))
+      });
+    }
     for (const q of G.skryte)
       if (q.vidi && D(q.x, q.z) < 9)
         o.push({
@@ -1107,6 +1123,19 @@ export class Ui extends Panels implements UI {
             f: () => halaOkno(this as any, F.b.id + '/' + F.sec)
           });
       }
+      // opravený výtah jde přivolat odkudkoliv; rozbitý se spravuje dole u vchodu
+      if (F.o.vytah) {
+        const v = F.puts.find(p => p.k === 'vytah');
+        if (v)
+          o.push({
+            k: 'vytah',
+            p: [v.x, y + 2.2, v.z],
+            ic: 'up',
+            c: 'p l',
+            l: 'Výtah',
+            f: r => G.act([Math.floor(v.x), Math.floor(v.z)], false, () => vytahPop(this), r)
+          });
+      }
       // k sobě domů jedním klikem z kteréhokoliv patra
       const zb = G.c.base,
         sch = F.f < zb.floor ? F.up : F.down;
@@ -1192,7 +1221,7 @@ export class Ui extends Panels implements UI {
           // kuchyň v jídelním voze: vaří se na ní stejně jako na kamnech
           else if (k === 'linka' && naVlaku())
             o.push({ k: 'hrnec' + p.x, p: P, ic: 'kotlik', c: '', l: 'Vařit', f: () => G.act(dlazdiceVeci(p), true, () => this.hrnec()) });
-          else if (['postel', 'palanda', 'palanda_voj', 'pohovka'].includes(k)) {
+          else if (jeLuzko(k)) {
             // na lůžku, kde leží cizí cestující, se nabízet nebude
             if (cizi(p)) continue;
             if ((kl = jednou('bed', p)))

@@ -203,7 +203,8 @@ const POUZIJ: Record<string, Fn> = {
     if (h.tv && h.klid >= 100) return chyba(G, 'Televize tu už hraje', 'tv');
     take(S.inv, s);
     h.klid = 100;
-    h.tv = 1;
+    // zůstane viset na patře, kam ji hráč donesl. Do sklepa se nikdo koukat nechodí
+    h.tv ||= Math.max(0, F.f) + 1;
     G.ui.banner('Vchod kouká na televizi', 'Tady už tě nikdo neřeší');
     audio.sfx('static');
   },
@@ -572,11 +573,13 @@ export function kolemVoda(G: Hra): { cs: string; ic: string; t: string; f: () =>
         S.warm = clamp(S.warm - 9, 0, 100);
       }
     };
-  // řeka přes město; široká voda až k okraji mapy je moře a pít se nedá
+  // řeka přes město; široká voda až k okraji mapy je moře a pít se nedá, slané jezero taky ne
   const E = G.city,
     m = G.me,
     reka =
-      !E.led && (E.voda || []).some(q => !(q[0] <= 0 && q[3] >= E.h - 1) && m.px > q[0] - 4 && m.px < q[2] + 4 && m.pz > q[1] - 4 && m.pz < q[3] + 4);
+      !E.led &&
+      !E.sul &&
+      (E.voda || []).some(q => !(q[0] <= 0 && q[3] >= E.h - 1) && m.px > q[0] - 4 && m.px < q[2] + 4 && m.pz > q[1] - 4 && m.pz < q[3] + 4);
   if (k === 'voda' || reka)
     return {
       cs: reka ? 'Pít z řeky' : 'Pít z kaluže',

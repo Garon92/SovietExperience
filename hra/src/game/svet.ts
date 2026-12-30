@@ -9,7 +9,8 @@ import { S, obdobi, sviti } from '../core/state';
 import { makeEstate, Estate } from '../world/estate';
 import { makeMesto } from '../world/mesto2';
 import { zeme } from '../world/stavebnice';
-import { sezona } from '../world/sezona';
+import { lezi, sezona } from '../world/sezona';
+import { propBox } from '../world/props';
 import { VYSTAVISTE } from '../data/moskva';
 import { vystO } from './vystava-stav';
 import { postavVlak } from '../world/souprava';
@@ -97,6 +98,14 @@ export function postav(c: City, first = prvni(c)): Estate {
   if (S?.sl?.c === c.id) polozKonec(E, true);
   // na rampě je tolik rakety, kolik se tam přivezlo dílů
   for (const p of E.props) if ((p.k as string) === 'rampa') p.txt = rampaTxt(p.on ? S?.moc?.rak?.dano.dil_rak || 0 : 0);
+  // z rodiny sněhuláků zbydou v teple klobouky na zemi: přes ty se dá projít
+  if (!lezi(sezona(c.kraj || 'stred', E.obd ?? obdobi()).snih))
+    for (const p of E.props)
+      if (p.k === 'snehulaci' && !p.off) {
+        const { x, z, w, h } = propBox(p);
+        for (let j = Math.floor(z); j < z + h; j++)
+          for (let i = Math.floor(x); i < x + w; i++) if (E.lvl.in(i, j)) E.lvl.solid[E.lvl.i(i, j)] = E.lvl.low[E.lvl.i(i, j)] = 0;
+      }
   return E;
 }
 /** Platí ve městě vyhláška o zatemnění? */

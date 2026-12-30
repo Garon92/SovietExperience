@@ -59,7 +59,7 @@ export function mista(G: Hra): Misto[] {
         cs: S.auta?.find(a => a.id === v.id)?.jm || AUT[v.t].cs,
         ic: AUT[v.t].ic,
         p: [Math.round(v.x - 0.5), Math.round(v.z - 0.5)],
-        t: v.t === 'lod' ? 'Kotví tu tvoje loď.' : 'Stojí tu tvoje auto.'
+        t: v.t === 'lod' ? 'Kotví tu.' : 'Tady stojí.'
       });
   for (const s of C.spots)
     if ((s as any).cs)

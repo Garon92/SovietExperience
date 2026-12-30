@@ -3,7 +3,7 @@
 // Na nejvyšší úrovni jsou schválně jenom funkce a typy: oba soubory se odkazují navzájem a hodnoty se smí číst až za běhu.
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../core/rng';
-import { stupBarva, SB, V3, ss, gs, n3, f3, lin, mixc, mul, tone, dark, curve, tab, gun, LATKY } from './actors';
+import { nabilo, stupBarva, SB, V3, ss, gs, n3, f3, lin, mixc, mul, tone, dark, curve, tab, gun, LATKY } from './actors';
 import { RX, RY, RZ, RP, RR, HX, HY, HZ, HP, HW, HRo, SP, SW, SR, CP, CW, CR, NP, NW, NR, NS, AR, AL, LR, LL, LG, JW, TW, TU, ANY } from './actors';
 import { kf, n1, set, stand, paw, HUMAN, Pose, Ctx, Sty, Dim, Anim, Look } from './actors';
 import { wT, wC, wN, wA, wL, HC, PEL, SPI, CHE, HEA, URA, ULA, THR, THL, HIPX, shP, arD, AA, CUT } from './actors';
@@ -1767,7 +1767,7 @@ export function plat(g: SB, S: Sty, D: (n: number) => number, H: any, uvC: any) 
 /** Krosna: velký batoh na trubkovém rámu, pod ním srolovaná karimatka. */
 export function krosna(g: SB, S: Sty, D: (n: number) => number, H: any) {
   const { WO, LE, ME, PL, FU } = LATKY,
-    c = stupBarva(['#a5532f', '#5d7048', '#41648c'][S.v], S.stup?.zada),
+    c = nabilo(stupBarva(['#a5532f', '#5d7048', '#41648c'][S.v], S.stup?.zada), S, 'zada'),
     km = ['#4f9090', '#c09437', '#b04a2a'][S.v],
     al = '#c2c7c2',
     back = H.row(1.22),

@@ -1,5 +1,6 @@
 // Věci přidané do hotového města: trafostanice, co zůstalo po vyřešených problémech, velké stavby a rozsvícené lampy.
 // Rozvržení města se tím nemění: hledá se volné místo a nové věci jdou vždycky až na konec seznamu.
+import { KRATER_VAL } from './kratery';
 import { vTrati } from './trat-mesta';
 import { zaber, type Estate, type Prop } from './estate';
 import { PROPS, LIGHTS, propBox } from './props';
@@ -15,34 +16,75 @@ const LAMPY = new Set(
     'antena_talir nadrazi metro silo hraz tezni_vez pumpa chladici_vez rampa vysoka_pec panev ingoty'
   ).split(' ')
 );
+/** Půdorysy domů. */
+export const obrysyDomu = (E: Estate): Q4[] => E.blds.map(b => [b.x, b.z, b.x + (b.dir ? b.D : b.L), b.z + (b.dir ? b.L : b.D)]);
+/** Voda, na které se dá plout: řeka nebo jezero, ne zatopená ulice ani kaluž. */
+export const hlubina = (E: Estate): Q4[] =>
+  (E.voda || []).filter(q => Math.min(q[2] - q[0], q[3] - q[1]) >= 5 && !E.melko?.some(m => m.every((v, i) => v === q[i]))) as Q4[];
 /** Volný obdélník co nejblíž bodu. Kolem zůstane metr na průchod, nepřekáží na silnici ani u dveří. */
 export function najdiMisto(
   E: Estate,
   k: string,
   x0: number,
   z0: number,
-  o: { max?: number; vyhni?: (x: number, z: number) => boolean; ry?: number } = {}
+  o: {
+    max?: number;
+    vyhni?: (x: number, z: number) => boolean;
+    ry?: number;
+    /** víc místa, než zabere věc sama */ rozmer?: P2;
+    /** co smí ustoupit: stromy a drobnosti */ ustoupi?: RegExp;
+    /** zády těsně ke stěně domu, nebo bokem těsně u hluboké vody */ opri?: 'dum' | 'voda';
+  } = {}
 ): P2 | null {
-  const d = PROPS[k as PropKind];
+  const d = o.rozmer ? { w: o.rozmer[0], d: o.rozmer[1] } : PROPS[k as PropKind];
   if (!d) return null;
   const sw = Math.abs(Math.round(Math.sin(o.ry || 0))) === 1,
     w = sw ? d.d : d.w,
     h = sw ? d.w : d.d,
     L = E.lvl,
+    // dlaždice, které drží jen strom nebo lavička
+    lehke = new Set<number>(),
     kryje = (R: Q4[] | undefined, a: number, b: number, c: number, e: number) => (R || []).some(q => a < q[2] && c > q[0] && b < q[3] && e > q[1]),
+    opora = o.opri === 'dum' ? obrysyDomu(E) : o.opri ? hlubina(E) : [],
+    vOpore = (x: number, z: number) => kryje(opora, x, z, x + 1, z + 1),
+    zx = -Math.round(Math.sin(o.ry || 0)),
+    zz = -Math.round(Math.cos(o.ry || 0)),
+    // dlaždice těsně za věcí: u domu celá záda, u vody skoro celý jeden bok
+    opreno = (X: number, Z: number) =>
+      (o.opri === 'dum' ? [1] : [1, -1]).some(s => {
+        const [a, b] = [zx * s, zz * s],
+          n = a ? h : w;
+        let m = 0;
+        for (let i = 0; i < n; i++) if (a ? vOpore(a > 0 ? X + w : X - 1, Z + i) : vOpore(X + i, b > 0 ? Z + h : Z - 1)) m++;
+        return m >= n * (o.opri === 'dum' ? 1 : 0.8);
+      }),
     jde = (X: number, Z: number) => {
       const a = X - 1,
         b = Z - 1,
         c = X + w + 1,
         e = Z + h + 1;
       if (a < 2 || b < 2 || c > E.w - 2 || e > E.h - 2 || o.vyhni?.(X + w / 2, Z + h / 2)) return false;
-      if (kryje(E.roads, a, b, c, e) || kryje(E.voda, a, b, c, e) || kryje(E.koleje, a - 1, b - 1, c + 1, e + 1) || vTrati(E, a, b, c, e))
-        return false;
-      for (let z = b; z < e; z++) for (let x = a; x < c; x++) if (L.solid[L.i(x, z)]) return false;
+      if (o.opri && !opreno(X, Z)) return false;
+      if (kryje(E.roads, a, b, c, e) || kryje(E.koleje, a - 1, b - 1, c + 1, e + 1) || vTrati(E, a, b, c, e)) return false;
+      if (o.opri === 'voda' ? kryje(E.voda, X, Z, X + w, Z + h) : kryje(E.voda, a, b, c, e)) return false;
+      for (let z = b; z < e; z++)
+        for (let x = a; x < c; x++) {
+          if (!L.solid[L.i(x, z)] || lehke.has(L.i(x, z))) continue;
+          // o co se to opírá, to nepřekáží; pod věcí samotnou musí být volno vždycky
+          if (!vOpore(x, z) || (x >= X && x < X + w && z >= Z && z < Z + h)) return false;
+        }
       if (E.entries.some(q => Math.abs(q.out[0] - X - w / 2) < w / 2 + 4 && Math.abs(q.out[1] - Z - h / 2) < h / 2 + 4)) return false;
       if (E.heaps.some(q => X < q.x + 5 && X + w > q.x - 2 && Z < q.z + 5 && Z + h > q.z - 2)) return false;
       return !E.spots.some(q => q.x > a - 1 && q.x < c + 1 && q.z > b - 1 && q.z < e + 1);
     };
+  if (o.ustoupi) {
+    for (const p of E.props) {
+      if (p.off || !o.ustoupi.test(p.k)) continue;
+      const b = propBox(p);
+      for (let j = Math.floor(b.z); j < b.z + b.h; j++) for (let i = Math.floor(b.x); i < b.x + b.w; i++) if (L.in(i, j)) lehke.add(L.i(i, j));
+    }
+    for (const q of E.kratery || []) for (const i of dlazdiceKrateru(E, q)) lehke.add(i);
+  }
   for (let r = 0; r < (o.max || 70); r++)
     for (let i = -r; i <= r; i++)
       for (const [a, b] of r
@@ -60,9 +102,18 @@ export function najdiMisto(
   return null;
 }
 /** Přidá věc: zabere místo, zapne lampu, dá se prohledat. Vrací její pořadí. */
-export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { on?: boolean; sta?: boolean } = {}): number {
+export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { on?: boolean; sta?: boolean; txt?: string } = {}): number {
   const d = PROPS[k as PropKind] as PropDef,
-    p: Prop = { k: k as PropKind, x, z, ry, seed: (hash(k + x + '/' + z) % 1e9) + 1, on: o.on, ...(o.sta ? { sta: true } : {}) } as Prop,
+    p: Prop = {
+      k: k as PropKind,
+      x,
+      z,
+      ry,
+      seed: (hash(k + x + '/' + z) % 1e9) + 1,
+      on: o.on,
+      ...(o.sta ? { sta: true } : {}),
+      ...(o.txt ? { txt: o.txt } : {})
+    } as Prop,
     { x: a, z: b, w, h } = propBox(p),
     L = E.lvl;
   zaber(E, p);
@@ -85,6 +136,22 @@ export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { 
       h: d.h
     });
   return E.props.length - 1;
+}
+/** Které dlaždice drží díra po bombě. */
+export function dlazdiceKrateru(E: Estate, [x, z, d]: [number, number, number]): number[] {
+  const k = d * KRATER_VAL + 0.2,
+    o: number[] = [];
+  for (let j = Math.floor(z - k); j <= z + k; j++)
+    for (let i = Math.floor(x - k); i <= x + k; i++) if (E.lvl.in(i, j) && Math.hypot(i + 0.5 - x, j + 0.5 - z) < k) o.push(E.lvl.i(i, j));
+  return o;
+}
+/** Věc, která tu stála špatně: zmizí a místo po ní je volné. */
+export function uvolni(E: Estate, p: Prop) {
+  const { x, z, w, h } = propBox(p),
+    L = E.lvl;
+  p.off = true;
+  if (!PROPS[p.k]?.solid) return;
+  for (let j = Math.floor(z); j < z + h; j++) for (let i = Math.floor(x); i < x + w; i++) if (L.in(i, j)) L.solid[L.i(i, j)] = L.low[L.i(i, j)] = 0;
 }
 /** K rampě se chodí nakládat a startovat. */
 function uRampy(E: Estate, p: Prop) {

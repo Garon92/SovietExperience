@@ -13,7 +13,7 @@ import type { Tip } from './tip';
 import { mista, dojdi, keDverim, znamDum, Misto } from '../game/misto';
 import { naUliciBy } from '../game/podzemi';
 import { IC } from './icons.gen';
-import { jmenoDomu, ikonaDomu, obytny, jeDum, hloubkaV } from '../world/domy';
+import { jmenoDomu, ikonaDomu, obytny, jeDum, hloubkaV, ucelDomu } from '../world/domy';
 import { bytDomovnika, kdeDomovnik } from '../game/domovnik';
 import { bytCs, cilePodleVchodu, MIN_KROK, napis, radkyCilu } from '../game/adresa';
 import { coDa } from '../game/vynosy';
@@ -24,6 +24,7 @@ import { petCs } from '../game/moskva-metro';
 import { maDomov } from '../game/svet';
 import { T } from './rozhovor';
 import { halaJde } from '../game/tovarna';
+import { nejblizsi, rozloz } from './rozloz';
 import { shora, SKLON, VYSKA, type Shora } from './mesto-shora';
 export interface Plan {
   /** kresba, nebo skutečné město shora */ zive(on: boolean): void;
@@ -80,15 +81,16 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
   const MI = vyber ? [] : mista(G),
     CE: Record<string, Path2D[]> = {},
     cesty = (k: string) => (CE[k] ||= [...(IC[k] || '').matchAll(/ d="([^"]+)"/g)].map(q => new Path2D(q[1]))),
-    naMiste = (px: number, py: number) => MI.find(m => (([a, b]) => Math.hypot(a - px, b - py) < 22)(kde(m)));
-  /** Kde na plánu je špendlík místa. Dva vedle sebe (tržiště a nástěnka) uhnou každý na svou stranu. */
+    naMiste = (px: number, py: number) => MI[nejblizsi(MI.map(kde), px, py)];
+  /** Kde na plánu je špendlík místa. Co by se překrývalo, rozestoupí se vedle sebe. */
+  let kdeJe: { k: string; m: Map<Misto, [number, number]> } | undefined;
   const kde = (m: Misto): [number, number] => {
-    const na = (q: Misto): [number, number] => [sx(q.p[0] + 0.5, q.p[1] + 0.5), sy(q.p[0] + 0.5, q.p[1] + 0.5) - 26],
-      [X, Y] = na(m),
-      L = MI.filter(q => q === m || (([a, b]) => Math.abs(a - X) < 36 && Math.abs(b - Y) < 36)(na(q))).sort((a, b) => na(a)[0] - na(b)[0]);
-    if (L.length < 2) return [X, Y];
-    const c = L.reduce((s, q) => s + na(q)[0], 0) / L.length;
-    return [c + (L.indexOf(m) - (L.length - 1) / 2) * 38, Y];
+    const klic = [W, H, k, ox, oy].join();
+    if (kdeJe?.k !== klic) {
+      const B = rozloz(MI.map(q => [sx(q.p[0] + 0.5, q.p[1] + 0.5), sy(q.p[0] + 0.5, q.p[1] + 0.5) - 26]));
+      kdeJe = { k: klic, m: new Map(MI.map((q, i) => [q, B[i]])) };
+    }
+    return kdeJe.m.get(m)!;
   };
   let hov: Misto | undefined;
   /** Proč kam jít: odznaky u vchodů, a kde na obrazovce zrovna jsou. */
@@ -588,7 +590,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
     card = el(
       !K.get(en.b)
         ? `<div class="crd pp" style="pointer-events:auto"><h3 style="font-size:20px">Neznámý dům</h3><div class="mono" style="font-size:14px;margin:8px 0;line-height:1.45">${t ? `Tam a zpět ${hhmm(t)}` : 'Stojíš u něj.'}</div>${proc}${venku}${tam}</div>`
-        : `<div class="crd pp" style="pointer-events:auto"><h3 style="font-size:20px;display:flex;gap:8px;align-items:center">${ic(ikonaDomu(B))}${title}</h3><div class="mono" style="font-size:14px;margin:8px 0;line-height:1.45">${h?.mine ? 'Vchod je tvůj.' : h?.known ? `Klid ${Math.round(h.klid)} %` + (bytDomovnika(G, en.b, en.sec) ? `<br>Domovník: ${kdeDomovnik(G, bytDomovnika(G, en.b, en.sec))}` : '') : ohni('Tady jsi ještě nebyl.')}${own ? `<br>Tvoje okna: ${own}` : ''}${B.stanic != null ? '<br>Schody dolů do metra' : `<br>${fl} podlaží${hloubkaV(B, en.sec) ? `, ${hloubkaV(B, en.sec)} pod zemí` : ''}`}${t ? `<br>Tam a zpět ${hhmm(t)}` : ''}${coDa(B.kind) ? `<br><b>${h?.mine ? 'Dává' : 'Když ho získáš'}:</b> ${coDa(B.kind)}` : ''}</div>${proc}${h?.known && !h.mine && h.rules.length ? `<div class="sg" style="margin-bottom:8px;flex-wrap:wrap">${h.rules.map(r => `<div class="en">${ic(RULES[r].ic)}${RULES[r].cs}</div>`).join('')}</div>` : ''}${venku}${tam}${h?.mine && naHalu && (G.c.haly?.[hk(en.b, en.sec)] || !halaJde(G as any, hk(en.b, en.sec))) ? `<button class="bt g" data-hala="1" style="margin-top:9px;width:100%">${ic('hala')}Hala</button>` : ''}</div>`
+        : `<div class="crd pp" style="pointer-events:auto"><h3 style="font-size:20px;display:flex;gap:8px;align-items:center">${ic(ikonaDomu(B))}${title}</h3><div class="mono" style="font-size:14px;margin:8px 0;line-height:1.45">${h?.mine ? 'Vchod je tvůj.' : h?.known ? `Klid ${Math.round(h.klid)} %` + (bytDomovnika(G, en.b, en.sec) ? `<br>Domovník: ${kdeDomovnik(G, bytDomovnika(G, en.b, en.sec))}` : '') : ohni('Tady jsi ještě nebyl.')}${own ? `<br>Tvoje okna: ${own}` : ''}${B.stanic != null ? '<br>Schody dolů do metra' : `<br>${fl} podlaží${hloubkaV(B, en.sec) ? `, ${hloubkaV(B, en.sec)} pod zemí` : ''}`}${t ? `<br>Tam a zpět ${hhmm(t)}` : ''}${coDa(ucelDomu(B)) ? `<br><b>${h?.mine ? 'Dává' : 'Když ho získáš'}:</b> ${coDa(ucelDomu(B))}` : ''}</div>${proc}${h?.known && !h.mine && h.rules.length ? `<div class="sg" style="margin-bottom:8px;flex-wrap:wrap">${h.rules.map(r => `<div class="en">${ic(RULES[r].ic)}${RULES[r].cs}</div>`).join('')}</div>` : ''}${venku}${tam}${h?.mine && naHalu && (G.c.haly?.[hk(en.b, en.sec)] || !halaJde(G as any, hk(en.b, en.sec))) ? `<button class="bt g" data-hala="1" style="margin-top:9px;width:100%">${ic('hala')}Hala</button>` : ''}</div>`
     );
     host.parentElement!.append(card);
     card.addEventListener('click', ev => {

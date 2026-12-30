@@ -11,6 +11,7 @@ export interface Vyjev {
   /** co tam stojí (zápis z najemnici.ts) */ s: string[];
   /** jediná věta */ t: string;
   /** obvyklé zařízení se už nepřidává */ jen?: boolean;
+  /** o čem věta mluví: bez toho se výjev nekoná; výchozí je první věc ze seznamu */ m?: string[];
 }
 const TRIDY: RT[] = ['trida', 'druzina', 'knihovna', 'hudebna'],
   KANC: RT[] = ['kancelar', 'archiv', 'redakce', 'rysovna', 'reditel', 'sborovna', 'zasedacka'],
@@ -23,6 +24,7 @@ export const VYJEVY: Vyjev[] = [
     i: 'hodina',
     r: TRIDY,
     s: ['kamna_plech', 'matrace', 'matrace', 'matrace', 'kresby @NW', 'kresby @NW', 'hracky'],
+    m: ['matrace'],
     t: 'Učilo se tu dál. Jen už se odsud nechodilo domů.',
     jen: true
   },
@@ -30,6 +32,7 @@ export const VYJEVY: Vyjev[] = [
     i: 'svaty',
     r: ['trida', 'druzina', 'detska_h', 'spol'],
     s: ['stromek°| stromek', 'darky', 'darky', 'zidle', 'zidle', 'kresby @NW'],
+    m: ['darky'],
     t: 'Dárky zůstaly zabalené.'
   },
   {
@@ -75,12 +78,14 @@ export const VYJEVY: Vyjev[] = [
     i: 'izolace',
     r: ['luzka', 'ordinace', 'rehabilitace', 'hpokoj'],
     s: ['barikada', 'luzko', 'lahve', 'carky @NW', 'kybliky'],
+    m: ['barikada', 'carky'],
     t: 'Zavřeli se zevnitř. Čárek na zdi je čtyřicet.'
   },
   {
     i: 'leky',
     r: ['lekarna', 'sesterna', 'ordinace'],
     s: ['skrin_leky @NW', 'skrin_leky @NW', 'knihy_hromada', 'vaha', 'svicky*'],
+    m: ['vaha'],
     t: 'Seznam jmen a gramů. Poslední řádek patří tomu, kdo ho psal.'
   },
   // ——— úřady a práce ———
@@ -119,6 +124,7 @@ export const VYJEVY: Vyjev[] = [
     i: 'odbory',
     r: ['satna_p', 'dilna', 'montaz', 'jidelna_v', 'rozvodna'],
     s: ['zidle 0 0; zidle 1 0; zidle 2 0?', 'kamna_plech', 'nastenka @NW', 'lahve', 'sachy_stolek'],
+    m: ['nastenka'],
     t: 'Rozpis směn pokračuje ještě rok po poslední výplatě.'
   },
   // ——— kultura a hotely ———
@@ -157,6 +163,7 @@ export const VYJEVY: Vyjev[] = [
     i: 'zahradnik',
     r: ['zahrada_z', 'chodba_h', 'spol', 'rehabilitace'],
     s: ['vana_zahradka', 'truhlik_rajce', 'truhlik_rajce', 'kresby @NW', 'kybliky'],
+    m: ['truhlik_rajce'],
     t: 'Cedulky u rostlin nesou jména lidí.'
   },
   {
@@ -182,6 +189,7 @@ export const VYJEVY: Vyjev[] = [
     i: 'postele',
     r: ['noclehy', 'satna_p'],
     s: ['# palanda_voj 3 3 0 5', 'fotky @NW', 'fotky @NW', 'svicky*'],
+    m: ['palanda_voj', 'fotky'],
     t: 'U každé postele fotografie. Obrácené ke zdi.',
     jen: true
   },
@@ -196,16 +204,19 @@ export const VYJEVY: Vyjev[] = [
     i: 'krejci',
     r: ['pradelna', 'dilna', 'satna', 'kocarkarna'],
     s: ['latky', 'latky', 'panna', 'zehlici', 'svicky*'],
+    m: ['panna'],
     t: 'Ze stanů se tu šily dětské kabáty.'
   }
 ];
 const MA = new Map<string, Vyjev[]>();
-/** Který výjev je na patře a ve které místnosti. Vybere se z domu, takže se v něm nic neopakuje. */
-export function vyjevPatra(b: Bld, f: number, rooms: Room[]): { v: Vyjev; room: number } | undefined {
-  if (f < 0) return;
+/** Podle čeho se výjev pozná. */
+export const hlavniVec = (v: Vyjev): string[] => v.m || [v.s[0].match(/[a-z_]+/)![0]];
+/** Které výjevy se na patro hodí a do které místnosti, od nejlepšího. Vyberou se z domu, takže se v něm nic neopakuje. */
+export function vyjevyPatra(b: Bld, f: number, rooms: Room[]): { v: Vyjev; room: number }[] {
+  if (f < 0) return [];
   const k = b.seed + '/' + b.id,
     r = rng(hash(k + '/vyjev/' + f));
-  if (!r.ch(0.7)) return;
+  if (!r.ch(0.7)) return [];
   let L = MA.get(k);
   if (!L) {
     if (MA.size > 60) MA.clear();
@@ -213,8 +224,5 @@ export function vyjevPatra(b: Bld, f: number, rooms: Room[]): { v: Vyjev; room: 
   }
   // každé patro má z pořadí vlastní díl: dvě patra tak nikdy nesáhnou po stejném
   const n = Math.max(1, Math.floor(L.length / Math.max(3, b.floors)));
-  for (const v of L.slice(f * n, f * n + n)) {
-    const R = rooms.filter(q => v.r.includes(q.type) && q.cells.length > 13);
-    if (R.length) return { v, room: r.pick(R).id };
-  }
+  return L.slice(f * n, f * n + n).flatMap(v => r.shuf(rooms.filter(q => v.r.includes(q.type) && q.cells.length > 13)).map(q => ({ v, room: q.id })));
 }

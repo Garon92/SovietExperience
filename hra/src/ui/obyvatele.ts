@@ -7,7 +7,7 @@ import { zuri } from '../game/vanice';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
 import { MYRULES, MOD } from '../data/rules';
-import { jeDum, jmenoDomu, ikonaDomu, obytny } from '../world/domy';
+import { jeDum, jmenoDomu, ikonaDomu, obytny, ucelDomu } from '../world/domy';
 import type { Bld } from '../world/panelak';
 import { coDa } from '../game/vynosy';
 import { halaJde } from '../game/tovarna';
@@ -254,7 +254,7 @@ function karta(ui: Ui, G: Hra, k: string, doma: boolean): string {
             ? 'volný byt tu není'
             : 'byty tu drží domovník nahoře'
         : 'ještě se tu bydlet nedá'
-      : 'dává: ' + (coDa(B.kind) || 'nic')
+      : 'dává: ' + (coDa(ucelDomu(B)) || 'nic')
   }${
     r
       ? `<br><small>${r.cs}: ${Object.entries(r.m)

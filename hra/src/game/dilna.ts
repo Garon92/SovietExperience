@@ -9,20 +9,27 @@ import { dilyVeci, druhVeci, hodiSe, MISTDALSICH, opravaZa, puvodni, slozeny, UP
 import { DOVCS, Dov } from '../data/postava';
 import { audio } from '../audio/audio';
 import { cvic } from './vyvoj';
+import { domov, maDomov } from './svet';
+import { skladV } from './dvory';
+import { MESTO } from '../data/cities';
+import { kMestu, misto as naMape } from '../data/mista';
 import { NIC, dohromady, naStole, odpracuj, stranou } from './prace';
 import { R } from '../core/rng';
 import { ponkVsude, rodak } from './pravidla';
 import { jakoNove } from './vliv';
 import { autaTu, vejde } from './obchod';
+/** Pro kterou dílnu se zrovna počítá, když v ní hráč nestojí: co leží v jejím skladu a co v ní stojí, to se nemusí shánět. */
+let naDalku: string | null = null;
 /** Jak dobré místo má teď po ruce. Kufřík s nářadím je malý ponk na cesty. */
 export function uroven(G: Hra, st: Misto): number {
   if (st === 'ruce') return 9;
+  if (naDalku) return S.cities[naDalku]?.stations[st] || (st === 'ponk' && has(S.inv, 'naradi') ? 1 : 0);
   const l = tady(G, st);
   if (um('mecDilna')) return Math.max(1, l, G.c.stations[st] || 0);
   return l || (st === 'ponk' && has(S.inv, 'naradi') ? 1 : 0);
 }
 /** Doma se bere i ze skladu, venku jen z batohu. */
-export const kolik = (G: Hra, i: string) => volne(S.inv, i) + (G.isHome() ? volne(S.store, i) : 0);
+export const kolik = (G: Hra, i: string) => volne(S.inv, i) + (naDalku ? volne(skladV(naDalku) || [], i) : G.isHome() ? volne(S.store, i) : 0);
 /** Z čeho se při práci bere. Náboje z předělané zbraně zůstanou, stejně jako při rozebrání. */
 const zasobyPrace = (G: Hra): St[][] => (G.isHome() ? [S.store, S.inv] : [S.inv]);
 export const mamSur = (G: Hra, c: [string, number][]) => c.every(([i, n]) => kolik(G, i) >= n);
@@ -38,7 +45,9 @@ export function brani(G: Hra, r: Recept, k = 1, mamSe = false): string {
   if (r.dov && S.dov[r.dov[0]] < r.dov[1]) return `${DOVCS[r.dov[0]].toLowerCase()} ${r.dov[1]}`;
   const l = uroven(G, r.st);
   if (l < r.lvl)
-    return G.c.stations[r.st] >= r.lvl ? 'stojí: ' + kdeCs(G, r.st) : `${MISTA[r.st][0].toLowerCase()}${r.lvl > 1 ? ' ' + r.lvl + '. stupeň' : ''}`;
+    return !naDalku && G.c.stations[r.st] >= r.lvl
+      ? 'stojí: ' + kdeCs(G, r.st)
+      : `${MISTA[r.st][0].toLowerCase()}${r.lvl > 1 ? ' ' + r.lvl + '. stupeň' : ''}`;
   // co je potřeba venku, to se pozná dřív než suroviny: jinak by se začalo vyrábět něco, co nejde dodělat
   if (VENKU_BERE[r.id] && !jeSnih()) return VENKU_BERE[r.id][1];
   if (
@@ -206,18 +215,45 @@ export function vyrobVse(G: Hra, r: Recept, k = 1): boolean {
 export const minut = (Z: Rozpis) => Z.kroky.reduce((a, [r, k]) => a + r.min * Math.sqrt(k), 0);
 // ——— hledaný recept: visí na obrazovce a věci na něj svítí v kořisti ———
 export const hledany = (): Recept | null => (S.pin && RECM[S.pin]) || null;
-/** Kolik kusů ještě chybí do hledaného receptu. */
-export const shanim = (G: Hra, i: string): number => {
-  const r = hledany(),
-    n = r && nutne(r).find(x => x[0] === i);
-  if (!n || kolik(G, i) >= n[1]) return 0;
-  // co jde cestou udělat z toho, co hráč má, to neshání
-  return rozpis(G, r).chybi.find(x => x[0] === i)?.[1] || 0;
+/** Kde se připnutý recept bude vyrábět: v té dílně, kde si ho hráč připnul, jinak doma. */
+export const pinKde = (): string => (S.pinM && S.cities[S.pinM] && maDomov(S.cities[S.pinM]) ? S.pinM : domov());
+/** Připne recept, nebo ho sundá. */
+export function pripni(G: Hra, r: Recept) {
+  S.pin = S.pin === r.id ? undefined : r.id;
+  S.pinM = S.pin && maDomov(G.c) ? G.c.id : undefined;
+}
+/** Spočítá něco tak, jako by hráč s tím, co nese, došel do dílny, pro kterou shání. */
+const vDilne = <X>(G: Hra, f: () => X): X => {
+  const m = pinKde();
+  if (G.isHome() || !m || !S.cities[m]) return f();
+  naDalku = m;
+  try {
+    return f();
+  } finally {
+    naDalku = null;
+  }
 };
+/** Kolik kusů má hráč do připnutého receptu: u sebe a v dílně, pro kterou shání. */
+export const proPin = (G: Hra, i: string): number => vDilne(G, () => kolik(G, i));
+/** Kolik kusů ještě chybí do hledaného receptu. */
+export const shanim = (G: Hra, i: string): number =>
+  vDilne(G, () => {
+    const r = hledany(),
+      n = r && nutne(r).find(x => x[0] === i);
+    if (!n || kolik(G, i) >= n[1]) return 0;
+    // co jde cestou udělat z toho, co hráč má, to neshání
+    return rozpis(G, r).chybi.find(x => x[0] === i)?.[1] || 0;
+  });
 /** Jak je na tom hledaný recept: co opravdu chybí, a když nic, tak co ho ještě brání. */
 export function stavHledaneho(G: Hra, r: Recept): { C: [string, number][]; ne: string } {
-  const C = rozpis(G, r).chybi,
-    b = C.length ? '' : brani(G, r);
+  // co jde vyrobit na místě, to není proč nosit domů
+  if (!G.isHome() && jdeHned(G, r)) return { C: [], ne: '' };
+  const [C, b] = vDilne(G, () => {
+    const C = rozpis(G, r).chybi;
+    return [C, C.length ? '' : brani(G, r)] as const;
+  });
+  if (!C.length && !b && !G.isHome())
+    return { C, ne: pinKde() === G.c.id ? 'vyrobíš to doma' : `vyrobíš to doma (${MESTO[kMestu(pinKde())]?.cs || naMape(pinKde())?.cs || ''})` };
   return {
     C,
     ne:
@@ -405,18 +441,27 @@ export function uprav(G: Hra, s: St, id: string): boolean {
   G.dress();
   return true;
 }
+/** Co po sundání úpravy zbyde a co se při tom zničí. */
+export function zbydeZUpravy(s: St, id: string): { zpet: St[]; pryc: [string, number][] } {
+  const kus = s.dil?.[id],
+    zpet: St[] = [],
+    pryc: [string, number][] = [];
+  for (const [i, n] of UPR[id].need) {
+    const z = kus?.i === i ? { ...kus } : ITEMS[i].slot && ITEMS[i].cat === 'nastroj' ? { i, n: 1 } : null,
+      m = z ? 1 : ITEMS[i].cat === 'nastroj' ? Math.max(1, Math.floor(n / 2)) : Math.floor(n / 2);
+    // z dřívější hry se neví, který to byl: vrátí se obyčejný
+    if (m) zpet.push(z || mk(i, m));
+    if (m < n) pryc.push([i, n - m]);
+  }
+  return { zpet, pryc };
+}
 export function sundej(G: Hra, s: St, id: string) {
   if (G.poSmrti() || !maHo(s) || !s.up?.includes(id) || !odpracuj(G, 10, naStole(misto(s), s))) return;
   s.up = (s.up || []).filter(x => x !== id);
   if (!s.up.length) delete s.up;
   prebytek(s);
-  const kus = s.dil?.[id];
-  for (const [i, n] of UPR[id].need)
-    if (kus?.i === i) uloz(G, { ...kus });
-    // z dřívější hry se neví, který to byl: vrátí se obyčejný
-    else if (ITEMS[i].slot && ITEMS[i].cat === 'nastroj') uloz(G, { i, n: 1 });
-    else if (Math.floor(n / 2) || ITEMS[i].cat === 'nastroj') uloz(G, mk(i, Math.max(1, Math.floor(n / 2))));
-  if (kus) delete s.dil![id];
+  for (const z of zbydeZUpravy(s, id).zpet) uloz(G, z);
+  if (s.dil) delete s.dil[id];
   if (s.dil && !Object.keys(s.dil).length) delete s.dil;
   audio.sfx('clank');
   G.dress();

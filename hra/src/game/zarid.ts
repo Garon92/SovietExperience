@@ -210,7 +210,7 @@ export const zUtulna = (G: G) => (G.isHome() ? utulno(G.c) : 0);
 /** Kusy na dosah, které stojí za to odnést domů. Skříň musí být napřed prázdná. */
 export function kOdneseni(G: G): Box[] {
   const F = G.floor;
-  if (!F || G.me.moving || G.isHome() || !maDomov(G.c)) return [];
+  if (!F || F.o?.zije || G.me.moving || G.isHome() || !maDomov(G.c)) return [];
   const d = (b: Box) => Math.hypot(b.x + b.w / 2 - G.me.px, b.z + b.d / 2 - G.me.pz) - (b.w + b.d - 2) * 0.25,
     moje = mojeByty(G);
   return (

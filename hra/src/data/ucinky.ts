@@ -40,6 +40,7 @@ export const UCINKY: Record<string, UcD> = {
   zahrati: { cs: 'Zahřátí', ic: 'cup', t: 'Mráz tolik nebolí.', dob: 1, m: { heat: 7 } },
   borsc: { cs: 'Boršč', ic: 'pot', t: 'Akce navíc až do zítřka.', dob: 1, m: { ap: 1 } },
   bystry: { cs: 'Bystrá hlava', ic: 'brain', t: 'Vidíš víc.', dob: 1, m: { light: 3, crit: 3 } },
+  kino: { cs: 'Po filmu', ic: 'eye', t: 'Na chvíli bylo všechno jako dřív.', dob: 1, m: { talk: 8, xp: 6 } },
   hudba: { cs: 'Písnička v hlavě', ic: 'music', t: 'Lidem se s tebou líp mluví.', dob: 1, m: { talk: 8 } },
   hostina: { cs: 'Po hostině', ic: 'syty', t: 'Všem je na chvíli dobře.', dob: 1, m: { talk: 6, xp: 8, hp: 8 } },
   odvaha: { cs: 'Odvaha', ic: 'heart', t: 'Teď tě nic nezastaví.', dob: 1, m: { crit: 6, melee: 6, gun: 6 } },

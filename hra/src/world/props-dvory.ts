@@ -6,9 +6,11 @@ import { Cl, CF, PI, TAU, V2, V3, mx, dk, lp, nz, q4, t3, patch, pipe, disc, blo
 import { Kresli, Svetlo, kv, lano, nos, rot, slovnik, zar } from './dominanty';
 import { fosna, kr, lahev, latka, nadoba, nater, svicka, vod } from './props-vnitrek';
 import { addProp } from './props';
-import { SEZ } from './sezona';
+import { jeSnih, SEZ } from './sezona';
 
-const snezi = () => SEZ.snih > 0.45;
+const snezi = jeSnih;
+/** Je na kluzišti led, nebo jen prach? Podle toho se kreslí i bruslí. */
+export const jeLed = () => SEZ.led || snezi();
 /** Čím je tu zaváté: sníh, v teple prach. */
 const navat = (): Cl => (snezi() ? '#b8c4ce' : '#8d7a58');
 /** Jiná věc z rejstříku postavená dovnitř téhle. */
@@ -172,7 +174,8 @@ export const DEF_DVORY = slovnik({
   autobus_dum: { w: 10, d: 4, h: 3.6, solid: true, box: 'autobus', cs: 'Obydlený autobus' },
   polni_kuchyne: { w: 3, d: 2, h: 2.3, solid: true, box: 'kuchyn', cs: 'Polní kuchyně' },
   budka_ptaci: { w: 1, d: 1, h: 2.6, solid: true, cs: 'Krmítko' },
-  sachovnice: { w: 5, d: 5, h: 1.2, solid: true, cs: 'Velké šachy' }
+  sachovnice: { w: 5, d: 5, h: 1.2, solid: true, cs: 'Velké šachy' },
+  vrani_hnizdo: { w: 1, d: 1, h: 2.3, solid: true, cs: 'Vraní hnízdo' }
 });
 type VecDvora = keyof typeof DEF_DVORY;
 export const SVETLA_DVORY: Partial<Record<VecDvora, Svetlo>> = {
@@ -185,6 +188,118 @@ export const SVETLA_DVORY: Partial<Record<VecDvora, Svetlo>> = {
   polni_kuchyne: { color: 0xff8a40, int: 5, dist: 8, y: 0.8, flicker: 0.4 }
 };
 export const DVORNI: Record<VecDvora, Kresli> = {
+  /** Zlomený kmen a v rozsoše hnízdo z větví. Něco se v něm blýská. */
+  vrani_hnizdo(g, r) {
+    const s = r.f(0, 40),
+      K = (p: V3) => mx('#4a4036', '#857a68', nz(p[0] * 5 + s, p[1] * 2.2, p[2] * 5)),
+      y = 1.46;
+    pipe(
+      g,
+      [
+        [0, -0.05, 0],
+        [0.05, 0.5, 0.02],
+        [-0.02, 1.05, 0],
+        [0.02, y - 0.12, 0]
+      ],
+      [0.2, 0.15, 0.13, 0.12],
+      K,
+      { seg: 9 }
+    );
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.62 + r.f(-0.2, 0.2),
+        L = i === 1 ? 0.95 : r.f(0.5, 0.75);
+      pipe(
+        g,
+        [
+          [0.02, y - 0.22, 0],
+          [Math.cos(a) * 0.26, y + 0.02, Math.sin(a) * 0.26],
+          [Math.cos(a) * 0.4, y + L * 0.62, Math.sin(a) * 0.4],
+          [Math.cos(a) * 0.52, y + L, Math.sin(a) * 0.5]
+        ],
+        [0.085, 0.055, 0.03, 0.012],
+        K,
+        { seg: 6 }
+      );
+    }
+    // kořeny a pár černých per
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.57 + 0.5;
+      pipe(
+        g,
+        [
+          [Math.cos(a) * 0.1, 0.14, Math.sin(a) * 0.1],
+          [Math.cos(a) * 0.3, 0.03, Math.sin(a) * 0.3],
+          [Math.cos(a) * 0.45, -0.02, Math.sin(a) * 0.45]
+        ],
+        [0.07, 0.04, 0.015],
+        K,
+        { seg: 5 }
+      );
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = r.f(0, TAU),
+        d = r.f(0.28, 0.55),
+        x = Math.cos(a) * d,
+        z = Math.sin(a) * d,
+        u = r.f(0, TAU);
+      t3(
+        g,
+        [x, 0.02, z],
+        [x + Math.cos(u) * 0.16, 0.03, z + Math.sin(u) * 0.16],
+        [x + Math.cos(u + 0.35) * 0.1, 0.025, z + Math.sin(u + 0.35) * 0.1],
+        '#15161a'
+      );
+    }
+    // hnízdo: věnec z větviček přes sebe, uvnitř vystlané
+    g.push().t(0, y + 0.1, 0);
+    mound(g, 0.36, 0.36, 0.1, '#3a3026', { s, seg: 12 });
+    for (let i = 0; i < 64; i++) {
+      const a = r.f(0, TAU),
+        v = r(),
+        R = 0.3 + 0.1 * v,
+        k = r.f(0.35, 0.75) * (r.ch(0.5) ? 1 : -1),
+        h = 0.02 + v * 0.2;
+      nos(
+        g,
+        [Math.cos(a) * R, h, Math.sin(a) * R],
+        [Math.cos(a + k) * (R + r.f(-0.04, 0.09)), h + r.f(-0.05, 0.09), Math.sin(a + k) * (R + r.f(-0.04, 0.09))],
+        0.018,
+        0.018,
+        dk(r.pick(['#5c4a34', '#7a664a', '#463a2c', '#8c7c62']), r.f(0.8, 1.15))
+      );
+    }
+    disc(
+      g
+        .push()
+        .t(0, 0.1, 0)
+        .rx(-PI / 2),
+      0.26,
+      '#6a5a40',
+      { seg: 12 }
+    );
+    g.pop();
+    for (const [x, z, c] of [
+      [0.06, 0.08, '#ffe9a0'],
+      [-0.1, 0.02, '#dfe8f0'],
+      [0.02, -0.1, '#ffd070']
+    ] as [number, number, Cl][])
+      (kv(
+        g
+          .push()
+          .t(x, 0.11, z)
+          .ry(x * 30),
+        0,
+        0,
+        0,
+        0.07,
+        0.022,
+        0.045,
+        c,
+        { b: 0.008, e: 0.35 }
+      ),
+        g.pop());
+    g.pop();
+  },
   /** Kufry, které už nikdo nenaložil. */
   zavazadla(g, r) {
     const K: Cl[] = ['#7a4a2c', '#5a3a28', '#4a5a4a', '#8a6a3c', '#6a3230', '#3f4a5a'];
@@ -466,7 +581,7 @@ export const DVORNI: Record<VecDvora, Kresli> = {
   },
   /** Mantinely z dveří, branky z trubek. */
   kluziste(g, r) {
-    const led = SEZ.led || snezi(),
+    const led = jeLed(),
       W = 7.6,
       D = 5.6;
     q4(

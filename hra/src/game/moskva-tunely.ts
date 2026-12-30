@@ -18,7 +18,7 @@ import { kolo } from './moskva-fx';
 import { bylLek, smiLek } from './strach';
 import { Vyhled } from '../world/moskva-vyhled';
 import { mericUlice } from '../ui/moskva';
-import { type Dole, cinkni, dejPet, doleTed, odkudTunelem, povestDole, postava, proslyT, volnoD, znackaD, zTunelu } from './moskva-metro';
+import { type Dole, cinkni, dejPet, doleTed, naZemi, odkudTunelem, povestDole, postava, proslyT, volnoD, znackaD, zTunelu } from './moskva-metro';
 
 /** Tunel, jak jím hráč jde: osa od vchodu k východu, kde na ní je a jak rychle. */
 export interface TunelTed {
@@ -354,7 +354,7 @@ const voda: Udalost = {
       .map((l: any, i: number) => {
         const [x, z] = bod(T, l.m),
           [a, b] = kolmo(T, l.m);
-        return znackaD(q, 'luc' + i, [x + a * 2, 0, z + b * 2], 'fire', 'Rozsvítit lucernu', () => void zapal(q, l), { y: 1.9 });
+        return znackaD(q, 'luc' + i, [x + a * 2, z + b * 2], 'fire', 'Rozsvítit lucernu', () => void zapal(q, l), { y: 1.9 });
       });
   },
   konec: () => audio.napeti(0)
@@ -476,7 +476,7 @@ const krysy: Udalost = {
       if (d.sv[i]) return;
       const [x, z] = stredV(q, i);
       if (Math.hypot(x - G.me.px, z - G.me.pz) < 9)
-        o.push(znackaD(q, 'sv' + i, [x, 0, z], 'svicka', 'Rozsvítit', () => void svicka(q, i), { y: 1.6, c: 'l' }));
+        o.push(znackaD(q, 'sv' + i, [x, z], 'svicka', 'Rozsvítit', () => void svicka(q, i), { y: 1.6, c: 'l' }));
     });
     return o;
   },
@@ -590,7 +590,7 @@ const zaval: Udalost = {
       znackaD(
         q,
         'suť',
-        [x + a * 2, 0, z + b * 2],
+        [x + a * 2, z + b * 2],
         d.muz ? 'talk' : 'ear',
         d.muz ? 'Kdo jsi?' : d.hazi ? 'Odházet kamení' : 'Někdo tam klepe',
         () => void odhaz(q),
@@ -770,7 +770,7 @@ const vlak: Udalost = {
       .map((v, i) => ({ v, i, p: stredV(q, i) }))
       .filter(o => Math.hypot(o.p[0] - G.me.px, o.p[1] - G.me.pz) < (d.zpiva ? 13 : 7))
       .map(o => ({
-        ...znackaD(q, 'vy' + o.i, [o.p[0], 0, o.p[1]], 'steps', 'Do výklenku', () => {}, { y: 1.4, c: d.zpiva ? 'p l' : 'l' }),
+        ...znackaD(q, 'vy' + o.i, [o.p[0], o.p[1]], 'steps', 'Do výklenku', () => {}, { y: 1.4, c: d.zpiva ? 'p l' : 'l' }),
         f: () => void G.act([[q.F.lvl.ox + o.v.x, q.F.lvl.oz + o.v.z]], false, () => {}, true)
       }));
   },
@@ -873,7 +873,7 @@ const hlidka: Udalost = {
       .map((v, i) => ({ v, i, p: stredV(q, i) }))
       .filter(o => Math.hypot(o.p[0] - G.me.px, o.p[1] - G.me.pz) < 8)
       .map(o => ({
-        ...znackaD(q, 'vy' + o.i, [o.p[0], 0, o.p[1]], 'steps', 'Do výklenku', () => {}, { y: 1.4, c: 'l' }),
+        ...znackaD(q, 'vy' + o.i, [o.p[0], o.p[1]], 'steps', 'Do výklenku', () => {}, { y: 1.4, c: 'l' }),
         f: () => void G.act([[q.F.lvl.ox + o.v.x, q.F.lvl.oz + o.v.z]], false, () => {}, true)
       }));
   },
@@ -1034,7 +1034,7 @@ const dite: Udalost = {
     const { d, G } = q,
       u = d.u as Unit | undefined;
     if (!u || d.ruka || Math.hypot(u.px - G.me.px, u.pz - G.me.pz) > 14) return [];
-    return [znackaD(q, 'dite', [u.px, 0, u.pz], 'heart2', 'Podat ruku', () => void ruka(q), { y: 1.8 })];
+    return [znackaD(q, 'dite', [u.px, u.pz], 'heart2', 'Podat ruku', () => void ruka(q), { y: 1.8 })];
   },
   konec: () => audio.ztis(1)
 };
@@ -1455,7 +1455,7 @@ export function znackyTunelu(q: Dole): Mk[] {
       znackaD(
         q,
         k,
-        b,
+        naZemi(b),
         dal ? 'steps' : 'exit',
         S.mos?.st[s] ? STANICE_M[s].cs : dal ? 'Světlo na konci' : 'Zpátky',
         () => {

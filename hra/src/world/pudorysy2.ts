@@ -637,6 +637,17 @@ export function verejna(kind: BK, r: Rng, floors: number): Tpl[] | undefined {
     return m(patroChodby(r, d, d.vrch && f === floors - 1 && f > 1 ? r.pick(d.vrch) : dalsi!(), s));
   });
 }
+/** Sklep přímo pod jedním vchodem bytového domu: stejně široký a se schody pod schody. */
+export function sklepVchodu(t: Tpl, r: Rng): Tpl | undefined {
+  const w = t.rows[0].length,
+    s = Math.min(...t.rows.map(q => q.indexOf('0')).filter(i => i >= 0)),
+    z0 = t.rows.findIndex(q => q.includes('0')),
+    n = t.rows.filter(q => q.includes('0')).length,
+    H = t.rows.length;
+  // schody v průčelí přes čtyři dlaždice, jinak se drží společný plán
+  if (z0 + n !== H || n < 4 || z0 < 5 || !t.rows.slice(z0).every(q => q.slice(s, s + 4) === '0000' && !q.slice(s + 4).includes('0'))) return;
+  return patroChodby(r, { ...SKLEP, w, h: [z0 - 2, 2, n], vpredu: true }, r.pick(SKLEP.patra), s);
+}
 /** Sklep pod domem, nemocnicí a ústavem. */
 export function sklepni(kind: BK, r: Rng): Tpl | undefined {
   const d = kind === 'nemocnice' ? POD_NEM : kind === 'laborator' ? POD_LAB : ['p5', 'p9', 'vez', 'stalinka'].includes(kind) ? SKLEP : undefined;

@@ -7,6 +7,7 @@ import { makeEstate, Estate, Prop } from './estate';
 import { Bld, Win } from './panelak';
 import { skorapka } from './domy3d';
 import { obzor, vodniPlochy } from './obzor';
+import { solnaKura } from './solna';
 import { nastavSezonu, sezona, SEZ } from './sezona';
 import { addProp, PROPS } from './props';
 import { makeGround } from './ground';
@@ -139,6 +140,12 @@ export class CityView {
     this.root.add(this.kour.mesh);
     this.ground = makeGround(s.splat, s.biome, s.gen === 2 ? vodniPlochy(s) : [], s.led, s.kratery, povrch);
     this.root.add(this.ground, this.litRoot);
+    const sul = solnaKura(s);
+    if (sul) {
+      const m = new THREE.Mesh(sul.build(), wmat({ mask: true, snow: SEZ.snih * 0.5, grunge: 0.5, double: true, key: 'sul' }));
+      m.receiveShadow = true;
+      this.root.add(m);
+    }
     const kr = kratery(s);
     if (kr) {
       const m = new THREE.Mesh(kr.build(), pm);
@@ -413,6 +420,11 @@ export class CityView {
       }
     }
     this.pady = this.pady.filter(q => q.t <= 3.4);
+  }
+  private maOkno?: Set<string>;
+  /** Byty, které mají na fasádě okno: jen v těch se dá z ulice rozsvítit. */
+  okna(): Set<string> {
+    return (this.maOkno ||= new Set(this.shells.flatMap(q => q.wins.map(w => [w.b, w.sec, w.floor, w.flat].join('/')))));
   }
   /** Rozsvítí okna; klíč = b/sec/floor/flat/ch, hodnota = barva. */
   setLit(l: Map<string, number>) {

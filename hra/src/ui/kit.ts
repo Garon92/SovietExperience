@@ -164,7 +164,7 @@ export const porFoe = (f: { por: string; look?: any[] }, look: any = f.look?.[0]
 export const por = (id: string, round = false, cls = '') => `<div class="por ${cls}" style="${porCss(id, round)}"></div>`;
 /** Věc jako obrázek; `pri` = co ještě přikreslit přes něj (cenovka, zámek). */
 export const itm = (s: St, k: string | number, cls = '', pri = '') =>
-  `<div class="it q${it(s).slot ? s.q || 0 : Math.min(it(s).q, 3)} ${cls}" data-k="${k}" data-i="${s.i}" data-n="${s.n}" data-q="${s.q || 0}"${s.m?.length ? ` data-mody='${JSON.stringify(s.m)}'` : ''}${s.mt || s.up || s.jm || s.o || s.u ? ` data-dal='${JSON.stringify({ mt: s.mt, up: s.up, jm: s.jm, o: s.o && Math.round(s.o), u: s.u })}'` : ''}>${imK(s)}${s.jm ? '<span class="jm">★</span>' : ''}${s.n > 1 ? `<span class="n">${s.n}</span>` : ''}${it(s).slot && better(s) ? '<span class="up">▲</span>' : ''}${pri}</div>`;
+  `<div class="it q${it(s).slot ? s.q || 0 : Math.min(it(s).q, 3)} ${cls}" data-k="${k}" data-i="${s.i}" data-n="${s.n}" data-q="${s.q || 0}"${s.m?.length ? ` data-mody='${JSON.stringify(s.m)}'` : ''}${s.mt || s.up || s.jm || s.o || s.u || s.z ? ` data-dal='${JSON.stringify({ mt: s.mt, up: s.up, jm: s.jm, o: s.o && Math.round(s.o), u: s.u, z: s.z || undefined })}'` : ''}>${imK(s)}${s.jm ? '<span class="jm">★</span>' : ''}${s.n > 1 ? `<span class="n">${s.n}</span>` : ''}${it(s).slot && better(s) ? '<span class="up">▲</span>' : ''}${pri}</div>`;
 export const zamek = (s: St) => (jeZam(s) ? `<span class="zk">${ic('zamek')}</span>` : '');
 /** Lepší kus na parťáka, než má teď. Platí na něm hlavně pancíř; teprve při stejném rozhodne, který je celkově lepší. */
 export function lepsiNaDruha(sl: string, L: St[], o?: St): St | undefined {

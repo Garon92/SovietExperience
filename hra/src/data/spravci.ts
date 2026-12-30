@@ -20,6 +20,7 @@ export const SPRAVCI: Record<string, Spr> = {
   sklad: ['Skladník', 'rvac', 1.8, ['papir', 'poradek']],
   stodola: ['Předseda kolchozu', 'rvac', 1.5, ['pozdrav', 'dvere']],
   hangar: ['Hlavní mechanik', 'rvac', 2, ['poradek', 'zhasni']],
+  letiste: ['Řídící letového provozu', 'strazny', 2.5, ['ticho', 'zpravy']],
   nadrazi: ['Výpravčí', 'strazny', 2.5, ['fronta', 'zpravy']],
   kasarna: ['Major', 'velitel', 1.6, ['poradek', 'pozdrav']],
   kostel: ['Zvoník', 'najemnik', 2.4, ['ticho', 'zhasni'], { body: 'plast', head: 'kapuce', tall: 1.1 }],

@@ -64,7 +64,7 @@ export const POHLEDY: Pohled[] = [
   ),
   ...K(
     'dalny',
-    ['vladivostok', 'ponorka', 42, 1975, 'Vladivostok, ponorka na nábřeží', 'Uvnitř je to menší než naše kuchyň. A vařili tam pro čtyřicet lidí.'],
+    ['vladivostok', 'ponorka', 42, 1975, 'Vladivostok, ponorka', 'Uvnitř je to menší než naše kuchyň. A vařili tam pro čtyřicet lidí.'],
     ['juzno-sachalinsk', 'ruske_kolo', 34, 1984, 'Južno-Sachalinsk, park', 'Shora je vidět, kde končí země.'],
     ['nachodka', 'lodka', 18, 1973, 'Nachodka, rybářské lodě', 'Táta chytil kraba většího, než jsem já.']
   ),

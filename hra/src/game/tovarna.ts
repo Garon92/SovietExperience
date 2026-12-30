@@ -5,7 +5,7 @@ import { coNaPatrech, mista, NA_BYT, NaPatre, patraHaly, prace, prepocti, rukyPa
 import { cile } from './adresa';
 import { bytyPatra, obytny } from '../world/domy';
 import type { Game } from './game';
-import { S, Mach, Belt, Hala, Sablona, Crew, stat, dayN, clamp, add, mk, it, pribude } from '../core/state';
+import { S, Mach, Belt, Hala, Sablona, Crew, stat, dayN, clamp, add, mk, it, pribude, has } from '../core/state';
 import type { Rec } from '../data/vyroba';
 import {
   STAVBY,
@@ -31,7 +31,7 @@ import { PORUCHY_SAMY, umiStavet, ZABRANY, key, podleKlice, rid } from './yard';
 import { opisR } from './rizeni';
 import { R } from '../core/rng';
 import { poruchyV, cenaStroje, slevaStroju } from './vliv';
-import { maVyz, stupenN } from './vyzkum';
+import { barvy, cil, davek, hotovoD, maVyz, stupenN } from './vyzkum';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
 import { audio } from '../audio/audio';
@@ -214,6 +214,17 @@ export function naplno(G: Game, m: Mach): boolean {
   G.save();
   return true;
 }
+/** Kolik červených výkresů ještě chybí k výzkumu na řadě: mimo ty v zásobách, v ústavech i ten, na kterém se zrovna dělá. */
+export function chybiCervene(G: Game): number {
+  const u = cil();
+  if (!u || !barvy(u).includes('v_cerv')) return 0;
+  const vUstavu = (G.yard?.y.m || [])
+    .filter(m => m.k === 'ustav' && m.hp > 0)
+    .reduce((a, m) => a + (m.in.v_cerv || 0) + (m.p > 0 && m.vy === u.id ? 1 : 0), 0);
+  return Math.max(0, Math.ceil(davek(u) - hotovoD(u) - 1e-6) - has(S.store, 'v_cerv') - vUstavu);
+}
+/** Kolik jich jde nakreslit najednou: na co je materiál, nejvýš půl směny v kuse. */
+export const najednou = (G: Game) => Math.min(20, chybiCervene(G), ...RUKA.z.map(([i, n]) => Math.floor((G as Dv).count(i) / n)));
 /** Nakreslí červený výkres od ruky; chvíle času a pár součástek. */
 export function nakresli(G: Game, n = 1): boolean {
   const c = RUKA.z.map(([i, k]) => [i, k * n]) as N;

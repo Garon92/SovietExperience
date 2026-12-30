@@ -23,7 +23,8 @@ import { objev } from './cestuj';
 import { zapis } from './denik';
 import { tma } from './nebe';
 import { zDaru } from './dary';
-import { nutne } from './dilna';
+import { nutne, pinKde } from './dilna';
+import { skladV } from './dvory';
 import { mn } from '../core/rod';
 
 /** Kdy se stmívá na poslech: tehdy se na stupnici objevují nové hlasy. */
@@ -287,7 +288,8 @@ function kandidati(H: HlasyS, kd: typeof dnyTam): Kand[] {
 /** Kolikrát radši se ozve ten, kdo dává věc, která hráči chybí do připnutého receptu. */
 function shani(): (vez: string[]) => number {
   const r = S.pin && RECM[S.pin],
-    mam = (i: string) => [...S.inv, ...S.store].reduce((a, s) => a + (s.i === i ? s.n : 0), 0),
+    // doma i u sebe: co leží v dílně, pro kterou shání, to mu nechybí
+    mam = (i: string) => [...S.inv, ...(skladV(pinKde()) || S.store)].reduce((a, s) => a + (s.i === i ? s.n : 0), 0),
     chce = new Set(
       r
         ? nutne(r)

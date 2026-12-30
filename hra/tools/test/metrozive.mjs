@@ -178,9 +178,13 @@ function vStrance() {
       kde = 0,
       stoji = 0;
     const jdi = (m, bok = 0, run = false) => {
-      const o = T.osa[Math.max(0, Math.min(T.osa.length - 1, Math.round(m * 2)))],
-        c = M.volnoD(q, Math.floor(o[0]), Math.floor(o[1]), 3);
-      if (c && !G.goalAct && G.mode === 'volno' && !G.lock) G.act([c], true, () => {}, run);
+      if (G.goalAct || G.mode !== 'volno' || G.lock) return;
+      // co nejdál dopředu, kam se dá dojít: za mezeru v chodbě se kliknout nedá
+      for (let k = m; k > T.m + 0.6 || k === m; k -= 1) {
+        const o = T.osa[Math.max(0, Math.min(T.osa.length - 1, Math.round(k * 2)))],
+          c = M.volnoD(q, Math.floor(o[0]), Math.floor(o[1]), 3);
+        if (c && G.lvl.path([G.me.x, G.me.z], c, { max: 20000 })) return void G.act([c], true, () => {}, run);
+      }
     };
     while (M.doleTed() === q) {
       await cekej(50);
@@ -215,6 +219,14 @@ function vStrance() {
         if (Math.abs(G.me.px + G.me.pz - g0) > 3) throw new Error(`tunel ${t}: po načtení o ${Math.abs(G.me.px + G.me.pz - g0).toFixed(1)} m vedle`);
         return window.tunelDal(n, kdo, t0, ran);
       }
+      // značka musí být u hráče a dá se k ní dojít: jinak se na ni nedá kliknout
+      for (const m of znacky())
+        if (M.doleTed() === q && !zapsano.has(m.k)) {
+          zapsano.add(m.k);
+          const d = Math.hypot(m.p[0] - G.me.px, m.p[2] - G.me.pz);
+          if (d > 40 || !M.kolemD(q, Math.floor(m.p[0]), Math.floor(m.p[2])).some(c => G.lvl.path([G.me.x, G.me.z], c, { near: true, max: 20000 })))
+            throw new Error(`značka ${m.k} „${m.l}“ v tunelu ${t} leží ${d | 0} dlaždic od hráče a nejde k ní dojít`);
+        }
       const L = znacky(),
         cil = L.find(m => m.k === (odA ? 'mmx1' : 'mmx0'));
       if (kdo === 'vi') {

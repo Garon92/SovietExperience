@@ -67,6 +67,7 @@ export interface Bld {
   /** o kolik je dům nad zemí (kůly na věčně zmrzlé půdě) */ y0?: number;
   /** vlastní půdorysy pater: [sekce][patro] */ patra?: Tpl[][];
   /** patra pod zemí, shora dolů */ pod?: Tpl[];
+  /** sklep pod každým vchodem zvlášť, schody má tam, kde jsou nad ním */ podV?: Tpl[];
   /** barva světla ve všech oknech, i když sem proud nejde */ sv?: number;
   /** moskevská věž: které čtvrti patří */ vez?: number;
   /** vchod do moskevského metra: pod kterou čtvrtí je */ stanic?: number;

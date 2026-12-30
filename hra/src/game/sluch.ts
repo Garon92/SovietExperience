@@ -1,5 +1,6 @@
 // Co hráč slyší kolem sebe: věci, které samy zní, kroky podle toho, po čem se jde, dveře podle toho, z čeho jsou, a zvuky zdálky, které patří k hodině, roční době a kraji.
 // Tma je tišší než světlo: bez proudu nehučí trafo, lampy ani ledničky, a tak je slyšet to ostatní.
+import { naSoli } from '../world/solna';
 import type { Game } from './game';
 import type { Unit } from './units';
 import type { PropKind } from '../world/props';
@@ -211,6 +212,8 @@ export function povrch(G: Game, x: number, z: number): Povrch {
     pesina = s.d[i + 1] > 150,
     m = mokro(),
     T = temp();
+  if (c.lavky?.some(([a, b, e, f]) => x >= a && z >= b && x < e && z < f)) return 'drevo';
+  if (naSoli(c, x, z)) return 'sterk';
   if (c.led && c.voda?.some(([a, b, e, f]) => x >= a && z >= b && x < e && z < f)) return 'led';
   if (c.koleje?.some(([a, b, e, f]) => Math.abs(b - f) < Math.abs(a - e) ? Math.abs(z - b) < 2 && x >= Math.min(a, e) && x <= Math.max(a, e) : Math.abs(x - a) < 2 && z >= Math.min(b, f) && z <= Math.max(b, f))) return 'sterk'; // prettier-ignore
   if (c.biome.snow > 0.3) return tvrde || pesina ? 'snih' : 'zaves';

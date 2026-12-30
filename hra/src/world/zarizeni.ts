@@ -228,8 +228,13 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
     P('globus');
     P('zidle');
   },
-  promitac({ P, N, sv }) {
-    P('promitacka', { mid: true, on: sv }) || P('promitacka', { on: sv });
+  promitac({ F, R, P, N, sv }) {
+    // míří do sálu, ať je kterýmkoliv směrem
+    const S = F.rooms.find(q => q.type === 'sal'),
+      dx = S ? S.x0 + S.x1 - R.x0 - R.x1 : 0,
+      dz = S ? S.z0 + S.z1 - R.z0 - R.z1 : -1,
+      walls = Math.abs(dz) >= Math.abs(dx) ? (dz < 0 ? 'S' : 'N') : dx < 0 ? 'E' : 'W';
+    P('promitacka', { walls, on: sv }) || P('promitacka', { mid: true, on: sv }) || P('promitacka', { on: sv });
     P('regal', { walls: 'NW' });
     N('krabice', 2);
     P('zidle');
@@ -672,12 +677,14 @@ export const DOPLNKY: Partial<Record<RT, Fn>> = {
     m(0.3, () => P('busta'));
   },
   sal({ F, R, M, P, N, sv }) {
+    P('platno', { walls: 'N' });
     const J = P('podium', { walls: 'N' });
     // křeslo v základní poloze kouká od zdi do sálu: diváci sedí obráceně, čelem k pódiu
     M('sedadla', 4, 2, { okraj: 1, n: 14, sance: 0.9, ry: Math.PI });
     P('piano');
     N('sut', 1, { mid: true });
-    P('promitacka', { on: sv });
+    // stojí vzadu za diváky a míří přes ně na plátno
+    P('promitacka', { walls: 'S', on: sv }) || P('promitacka', { walls: 'S', mid: true, on: sv });
     // vedle pódia by se koukalo do zdi
     if (J) F.uber(p => p.room === R.id && p.k === 'sedadla' && p.z < J.z + 1);
   },

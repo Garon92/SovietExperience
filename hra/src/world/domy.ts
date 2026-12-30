@@ -1,12 +1,12 @@
 // Rejstřík budov druhé generace: jak se jmenují, jak jsou velké a jaká mají patra. Půdorysy jsou písmenkové mapy jako v plan.ts,
 // navíc smí mít každé patro vlastní a budova může pokračovat pod zem (patra −1, −2…).
-import { rng, Rng } from '../core/rng';
+import { hash, rng, Rng } from '../core/rng';
 import { mirror, RT, SPECIAL, Tpl } from './plan';
 import { patraBytu } from './byty';
 import type { BK, Bld } from './panelak';
 import { patraVeze, VEZ_D, VEZ_L, VEZ_P } from './moskva-vez';
 import { pudorysVlaku, VAG_D, vlakTed } from '../data/vagony';
-import { sklepni, verejna } from './pudorysy2';
+import { sklepni, sklepVchodu, verejna } from './pudorysy2';
 const rep = (r: [string, number][]) => r.flatMap(([s, n]) => Array(n).fill(s) as string[]);
 /** r = [řádek, kolikrát], map = písmeno → místnost, doors = dvojice s dveřmi ('X!' = vchod), volne = dvojice bez zdi. */
 const T = (r: [string, number][], map: Record<string, RT>, doors: string, volne = ''): Tpl => ({
@@ -496,6 +496,15 @@ const SKL_D = T(
 );
 /** Sklep, který dostane dům bez sklepa, když pod ním má být vchod do podzemí města. */
 export const sklepPod = (kind: BK) => (kind === 'drevak' ? SKL_D : SKL_P);
+/** Každý vchod bytového domu má svůj sklep, a to přímo pod sebou. */
+export function dejSklepy(b: Bld) {
+  b.podV = undefined;
+  if (!b.pod?.length || !obytny(b)) return;
+  const L = b.tpl.map((t, i) => sklepVchodu(t, rng(hash([b.seed, b.id, i, 'sklep'].join('/')))));
+  if (L.every(q => q)) b.podV = L as Tpl[];
+}
+/** Je patro pod zemí přímo pod svým vchodem? */
+export const podVchodem = (b: Bld, f: number) => f === -1 && !!b.podV;
 /** Štola: vylámané chodby ve skále, na koncích sloje. Pokaždé jiná. hl = hloubka od 1. */
 export function stola(r: Rng, hl: number, dna: boolean): Tpl {
   const W = 34,
@@ -626,14 +635,20 @@ export const DOMY: Record<BK, DruhB> = {
 export const jeByty = (b: { kind: BK }) => !!DOMY[b.kind].byty;
 /** Dům s byty v obou generacích: ty staré se poznají podle toho, že nemají jméno. */
 export const obytny = (b: Bld) => (b.styl ? jeByty(b) : !b.name && b.kind !== 'kotelna');
+/** Odbavovací hala letiště: stojí ve stejném domě jako nádraží, jen s řídicí věží, a žádný vlak k ní nejezdí. */
+export const naLetisti = (b: Pick<Bld, 'kind' | 'name'>) => b.kind === 'nadrazi' && b.name === 'АЭРОПОРТ';
+/** Čím dům je pro toho, kdo ho drží: podle toho dává a podle toho v něm někdo velí. */
+export const ucelDomu = (b: Pick<Bld, 'kind' | 'name'>): string => (naLetisti(b) ? 'letiste' : b.kind);
 /** Jak se domu říká a jakou má ikonu. */
 export const jmenoDomu = (b: Bld, sec?: number) =>
   obytny(b)
     ? `Dům ${b.no}` + (sec != null && b.tpl.length > 1 ? `, vchod ${sec + 1}` : '')
     : jeDum(b)
       ? DOMY[b.kind].cs + ' ' + b.no
-      : DOMY[b.kind].cs;
-export const ikonaDomu = (b: Bld) => DOMY[b.kind].ic;
+      : naLetisti(b)
+        ? 'Letištní hala'
+        : DOMY[b.kind].cs;
+export const ikonaDomu = (b: Bld) => (naLetisti(b) ? 'plane' : DOMY[b.kind].ic);
 export const jmenoPatra = (f: number) => (f > 0 ? f + '. patro' : f ? `${-f}. patro pod zemí` : 'přízemí');
 /** Nápis u schodů: je z něj poznat směr i to, kam vedou. */
 export const schodyKam = (f: number, z: number) =>
@@ -642,7 +657,7 @@ export const schodyKam = (f: number, z: number) =>
 export const jeDum = (b: { kind: BK }) => !!DOMY[b.kind].dum;
 /** Půdorys patra; f pod nulou je podzemí. */
 export function patro(b: Bld, sec: number, f: number): Tpl {
-  if (f < 0) return b.pod![-f - 1];
+  if (f < 0) return (f === -1 && b.podV?.[sec]) || b.pod![-f - 1];
   const P = b.patra?.[sec];
   return P ? P[Math.min(f, P.length - 1)] : b.tpl[sec];
 }
@@ -653,6 +668,8 @@ export function bytyPatra(b: Bld, sec: number, f: number): number[] {
   for (const r of t?.rows || []) for (const ch of r) if (ch !== '0' && t.map[ch]) L.add(ch === ch.toUpperCase() ? 1 : 2);
   return [...L].sort();
 }
+/** Je v domě výtah? Jen ve vysokých s byty. */
+export const maVytah = (b: Bld) => obytny(b) && b.floors > 5;
 /** Kolik pater vede pod zem. */
 export const hloubka = (b: Bld) => b.pod?.length ?? 0;
 /** Do podzemí pod městem vedou schody jen z jednoho vchodu. */

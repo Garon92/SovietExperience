@@ -81,10 +81,54 @@ class Sit {
     return m;
   }
 }
-/** Světlo všech oken jedné místnosti: [slunce, obloha]. uvnitr = leží bod v téhle místnosti? */
-export function paprsky(okna: Okno[], y: number, uvnitr: (x: number, z: number) => boolean): [THREE.Mesh | null, THREE.Mesh | null] {
+/** Světlo kouřového otvoru ve stropě: slunce kreslí na zemi kruh s loukotěmi, obloha jen měkkou skvrnu pod ním. */
+function otvorem(S: Sit, N: Sit, x: number, z: number, y: number, uvnitr: (x: number, z: number) => boolean) {
+  const H = 3.1,
+    R = 0.62,
+    [a, b] = [0.42, -0.36],
+    M = 24,
+    /** f = 0 střed až 1 okraj, h = výška nad zemí */ bod = (i: number, f: number, h: number, sikmo = 1): V3 => {
+      const u = (i / M) * Math.PI * 2,
+        k = sikmo * (1 - h / H);
+      return [x + Math.cos(u) * f + a * k * 1.6, y + h, z + Math.sin(u) * f + b * k * 1.6];
+    };
+  for (let i = 0; i < M; i++) {
+    // čtyři loukotě kruhu vrhají stín
+    const stin = i % 6 === 0 ? 0.25 : 1,
+      p = bod(i + 0.5, R * 0.6, 0.014);
+    if (uvnitr(p[0], p[2]))
+      S.q(bod(i, 0, 0.014), bod(i, R, 0.014), bod(i + 1, R, 0.014), bod(i + 1, 0, 0.014), [0.34 * stin, 0.26 * stin, 0.26 * stin, 0.34 * stin]);
+    N.q(bod(i, 0, 0.013, 0), bod(i, 1.7, 0.013, 0), bod(i + 1, 1.7, 0.013, 0), bod(i + 1, 0, 0.013, 0), [0.3, 0, 0, 0.3]);
+  }
+  // sloup prachu a kouře od otvoru k zemi
+  for (let k = 0; k < 6; k++) {
+    const h0 = 0.02 + (k / 6) * 2.4,
+      h1 = 0.02 + ((k + 1) / 6) * 2.4,
+      w = (h: number) => 0.02 + 0.045 * (h / 2.4);
+    for (const i of [0, 3, 6, 9]) {
+      const A = bod(i, R, h0),
+        B = bod(i + 12, R, h0),
+        C = bod(i + 12, R, h1),
+        D = bod(i, R, h1),
+        s = (p: V3, q: V3): V3 => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
+      for (const G of [S, N]) {
+        const m = G === S ? 1 : 0.4;
+        G.q(A, s(A, B), s(D, C), D, [0, w(h0) * m, w(h1) * m, 0]);
+        G.q(s(A, B), B, C, s(D, C), [w(h0) * m, 0, 0, w(h1) * m]);
+      }
+    }
+  }
+}
+/** Světlo všech oken jedné místnosti: [slunce, obloha]. uvnitr = leží bod v téhle místnosti? otvor = střed kouřového otvoru jurty. */
+export function paprsky(
+  okna: Okno[],
+  y: number,
+  uvnitr: (x: number, z: number) => boolean,
+  otvor?: [number, number]
+): [THREE.Mesh | null, THREE.Mesh | null] {
   const S = new Sit(),
     N = new Sit();
+  if (otvor) otvorem(S, N, otvor[0], otvor[1], y, uvnitr);
   for (const o of okna) {
     const W = o.s === 'W',
       [a, b] = SMER[o.s],

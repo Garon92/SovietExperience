@@ -302,7 +302,9 @@ export function kroky(z: Zar, P: string[], on = z.sv) {
 /** Postaví jednu z podob; false = tuhle místnost podoby nemá. */
 function podoba(z: Zar, L: Podoba[] | undefined): boolean {
   if (!L) return false;
-  const P = z.r.pick(L);
+  // v domě, který si lidé zrovna postavili, nikdo v kanceláři ani ve třídě nenocuje
+  const C = z.F.o.zije ? L.filter(P => !P.some(s => /kufry_doma|kamna_plech|palanda_voj|pytle/.test(s))) : L,
+    P = z.r.pick(C.length ? C : L);
   kroky(z, P);
   // velká místnost dostane druhou várku, jinak by v ní zbyla prázdná podlaha
   if (z.R.cells.length > 40)

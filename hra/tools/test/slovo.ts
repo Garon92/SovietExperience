@@ -138,14 +138,18 @@ for (let i = 0; i < 40; i++) {
         S.t = DEN * (den - 1) + 700;
         const nal = () => {
             const E = postav(S.cities[id], true);
-            return E.props.filter(p => p.sez && !p.off).map(p => J([p.sez, p.k, p.x, p.z, !!nalezU(p)]));
+            return E.props.filter(p => p.sez && !p.off).map(p => J([p.sez, p.k, p.x, p.z, !!nalezU(p)?.pryc]));
           },
           vse = nal();
         mist += vse.length;
         for (let i = 0; i < 1 << vse.length; i++) {
           const V = vse.filter((_, j) => i & (1 << j)).map(q => JSON.parse(q)[0]);
           G.c.venku = Object.fromEntries(V.map(s => ['s:' + s, S.t + 9999]));
-          over(J(nal()) === J(vse.filter(q => !V.includes(JSON.parse(q)[0]))), `${id}/${seed}, den ${den}: po vybrání ${V} se zbytek přestěhoval`);
+          // co se odnese, zmizí; co se jen prohledá, stojí dál na svém místě
+          over(
+            J(nal()) === J(vse.filter(q => !V.includes(JSON.parse(q)[0]) || !JSON.parse(q)[4])),
+            `${id}/${seed}, den ${den}: po vybrání ${V} se zbytek přestěhoval`
+          );
         }
       }
   over(mist > 40, `nálezů bylo jen ${mist}`);

@@ -11,6 +11,7 @@ import { Unit, SPD } from './units';
 import { podoba } from './podoba';
 import { S, clamp, dayN, maxHp, stat } from '../core/state';
 import { R, hash, rng, Rng } from '../core/rng';
+import { mistaKSezeni, zacni } from './cinnost';
 import { coJeDole, fStanice, fTunelu, kominy, SLOUPY, teloStanice, tvarTunelu, USTI, zabydliVolok, zarizeniStanice } from '../world/moskva-metro';
 import { DIVADLO, NSTANIC, POVEST, STANICE_M, TUNELY } from '../data/moskva-metro';
 import { CTVRTI_M, VYSTAVISTE } from '../data/moskva';
@@ -134,7 +135,7 @@ export function metrem(kam: string): CestaCast {
   };
 }
 /** Propustka nahoru: zadarmo jen tudy, kudy hráč sešel dolů, dokud úřaduje ředitel. Z výstaviště je to výstaviště, ne čtvrť nad vestibulem. */
-const mytoM = (kam: string, odkud = S.mos?.vstup || S.city) => (volnoNahoru() || kam === odkud ? 0 : 2);
+export const mytoM = (kam: string, odkud = S.mos?.vstup || S.city) => (volnoNahoru() || kam === odkud ? 0 : 2);
 export const cenaJizdy = () => (bylM('vlaky') || stupenDole() >= 3 ? 0 : 2);
 /** Drezínou nebo posledním metrem do jiné stanice. */
 export async function jizda(G: Hra, kam: number) {
@@ -228,7 +229,7 @@ function prosel(G: Hra, t: number) {
   setTimeout(() => cinkni(G, n), 700);
 }
 /** Kam se z téhle stanice vyjde: do své čtvrti, na výstaviště, nebo nikam. */
-const kamNahoru = (s: number): string | null => {
+export const kamNahoru = (s: number): string | null => {
   const c = STANICE_M[s].c;
   return c != null ? idCtvrti(c) : s === 9 && misto(VYSTAVISTE) ? VYSTAVISTE : null;
 };
@@ -314,15 +315,26 @@ function lide(q: Dole) {
     plno = Math.round(Z.lidi * (S.mos?.byl.vlaky ? 1.25 : 1)),
     pas = F.rooms[0].cells.filter(([x, z]) => F.lvl.free(x, z) && z - oz > 3 && z - oz < 14 && x - ox > 3 && x - ox < 54);
   if (tma || !pas.length) return;
-  const sedadla = r.shuf([...zarizeniStanice(s).sedi]);
+  // kdo sedí, ten sedí na opravdové židli nebo v lavici, ne ve vzduchu vedle ní
+  const zidle = (F.puts as any[]).filter(p => !p.broken).flatMap(p => mistaKSezeni(p)),
+    sedadla = r.shuf([...zarizeniStanice(s).sedi]).map(([x, z, o]) => {
+      const X = ox + x + 0.5,
+        Z = oz + z + 0.5,
+        d = (m: [number, number, number]) => Math.hypot(m[0] - X, m[1] - Z),
+        m = [...zidle].sort((a, b) => d(a) - d(b))[0];
+      if (!m || d(m) > 2.3) return { p: [ox + x, oz + z] as P2, ry: [0, 1.57, Math.PI, -1.57][o] };
+      zidle.splice(zidle.indexOf(m), 1);
+      return { p: [Math.floor(m[0]), Math.floor(m[1])] as P2, ry: m[2], m };
+    });
   for (let i = 0; i < plno; i++) {
     const m = sedadla[i],
-      p = m ? volnoD(q, ox + m[0], oz + m[1], 1) : r.pick(pas);
+      p = m ? volnoD(q, m.p[0], m.p[1], 2) : r.pick(pas);
     if (!p) continue;
-    const a = postava(q, 'mm:l' + i, saty(r, false), p, m ? [0, 1.57, Math.PI, -1.57][m[2]] : r.f(-3, 3));
+    const a = postava(q, 'mm:l' + i, saty(r, false), p, m ? m.ry : r.f(-3, 3));
     if (m) {
       a.st = 'klid';
-      a.play(s === 6 || s === 1 ? 'sit' : 'talk');
+      if (m.m) zacni(a, 'sit', m.ry, m.m[0], m.m[1]);
+      else a.play('talk');
     } else {
       a.st = 'bloudi';
       a.home = pas.filter(([x, z]) => Math.hypot(x - p[0], z - p[1]) < 9);
@@ -980,15 +992,10 @@ export function kolemD(q: Dole, x: number, z: number): P2[] {
       for (let b = -d; b <= d; b++) if (Math.max(Math.abs(a), Math.abs(b)) === d && q.F.lvl.free(x + a, z + b)) o.push([x + a, z + b]);
   return o.length ? o : [[x, z]];
 }
-export const znackaD = (
-  q: Dole,
-  k: string,
-  b: [number, number, number],
-  ic: string,
-  l: string,
-  f: () => void,
-  o: { y?: number; c?: string } = {}
-): Mk =>
+/** Místo na podlaze ze zápisu těla, kde třetí číslo je natočení. */
+export const naZemi = (b: [number, number, number]): P2 => [b[0], b[1]];
+/** Značka v podzemí. b = místo na podlaze [x, z], výška se dává zvlášť. */
+export const znackaD = (q: Dole, k: string, b: P2, ic: string, l: string, f: () => void, o: { y?: number; c?: string } = {}): Mk =>
   zn(
     'mm' + k,
     [b[0], q.F.y + (o.y ?? 1.7), b[1]],
@@ -1057,16 +1064,20 @@ export function znackyMetro(G: Hra, L: Mk[]): Mk[] {
     if (kam) {
       const tady = kam === S.city;
       o.push(
-        znackaD(q, 'esk', B.esk, 'up', tady ? 'Nahoru' : `Nahoru · ${jmenoCasti(kam)}`, () => void nahoru(q), {
+        znackaD(q, 'esk', naZemi(B.esk), 'up', tady ? 'Nahoru' : `Nahoru · ${jmenoCasti(kam)}`, () => void nahoru(q), {
           y: 2.6,
           c: tady || (Z.c != null && majM(Z.c)) ? 'p l' : 'l'
         })
       );
     }
-    o.push(znackaD(q, 'plan', B.plan, 'map', 'Plán metra', () => void plan(q), { y: 2.2, c: 'l' }));
+    o.push(znackaD(q, 'plan', naZemi(B.plan), 'map', 'Plán metra', () => void plan(q), { y: 2.2, c: 'l' }));
   }
-  if (blizko(B.jizda, 20) && s !== 10)
-    o.push(znackaD(q, 'jizda', B.jizda, 'train', bylM('vlaky') ? 'Poslední metro' : 'Drezína', () => void plan(q), { y: 1.2, c: 'l' }));
+  // v Depu stojí drezína na vlastních kolejích u nástupiště, jinde čeká dole na trati
+  const odjezd = s === 8 && !bylM('vlaky') ? B.drezina : B.jizda;
+  if (blizko(odjezd, 20) && s !== 10)
+    o.push(
+      znackaD(q, 'jizda', naZemi(odjezd), 'train', bylM('vlaky') ? 'Poslední metro' : 'Odjezd drezínou', () => void plan(q), { y: 1.2, c: 'l' })
+    );
   for (let i = 0; i < 4; i++) {
     const t = tunelZ(s, i),
       b = B['x' + i];
@@ -1074,18 +1085,18 @@ export function znackyMetro(G: Hra, L: Mk[]): Mk[] {
     const T = TUNELY[t],
       kam = T.a === s ? T.b : T.a;
     o.push(
-      znackaD(q, 'x' + i, b, proslyT(t) ? 'steps' : 'dark', znamSt(kam) ? STANICE_M[kam].cs : 'Do tunelu', () => doTunelu(G, t, T.a === s), {
+      znackaD(q, 'x' + i, naZemi(b), proslyT(t) ? 'steps' : 'dark', znamSt(kam) ? STANICE_M[kam].cs : 'Do tunelu', () => doTunelu(G, t, T.a === s), {
         y: 1.5,
         c: proslyT(t) ? 'l' : 'p l'
       })
     );
   }
   if (s === 10 && !bylM('volok')) {
-    if (blizko(B.sluzba, 26)) o.push(znackaD(q, 'sv', B.sluzba, 'svicka', 'Je tu tma', () => void tma10(q)));
+    if (blizko(B.sluzba, 26)) o.push(znackaD(q, 'sv', naZemi(B.sluzba), 'svicka', 'Je tu tma', () => void tma10(q)));
     return o;
   }
   if (Z.prace && blizko(B.prace, 15) && !uzDnes('prace' + s))
-    o.push(znackaD(q, 'prace', B.prace, Z.prace.ic, Z.prace.cs, () => void prace(q), { y: 1.5 }));
+    o.push(znackaD(q, 'prace', naZemi(B.prace), Z.prace.ic, Z.prace.cs, () => void prace(q), { y: 1.5 }));
   return o;
 }
 async function tma10(q: Dole) {

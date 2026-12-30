@@ -22,6 +22,8 @@ export interface Stup {
   ruce?: number;
   /** kraj, jehož střihem je nejlepší kus ušitý */ kr?: string;
   /** pojmenované věci, které má na sobě */ jm?: string[];
+  /** co má natřené a potažené nabílo, ať není na sněhu vidět */ bile?: string[];
+  /** čelovka na čepici */ cel?: 1;
 }
 interface Motiv {
   /** látka pláště a její rub */ l: string;
@@ -804,12 +806,13 @@ export function vystroj(g: SB, S: Sty, D: (n: number) => number, H: any) {
   // ——— čepice ———
   const C = Q.hlava ?? -1;
   if (C >= 1 && S.head !== 'nic' && S.head !== 'natacky' && S.head !== 'kapuce') celo(C);
+  if (Q.cel && S.head !== 'nic' && S.head !== 'natacky') celo(-1, true);
 
   // ——— pojmenované kusy, které mají vlastní znamení ———
   for (const j of Q.jm || []) JMENNE[j]?.(N_);
 
   /** Ozdoba čepice podle stupně: odznáček, výšivka, brýle, lampa. Výška čela záleží na tvaru čepice. */
-  function celo(q: number) {
+  function celo(q: number, svitilna = false) {
     const [y, rx, rz] = (
         {
           usanka: [0.077, 0.122, 0.142],
@@ -874,6 +877,12 @@ export function vystroj(g: SB, S: Sty, D: (n: number) => number, H: any) {
         g.part(LATKY.GL, HEA, g => g.at(0, 0.02, 0, g => g.cyl(0.03, 0.03, 0.003, '#1d2a30', { seg: 10, ao: 0 })), 0);
         g.pop();
       }
+    }
+    if (svitilna) {
+      // čelovka: gumový pásek kolem čepice a svítilna, vedle ozdoby, kterou čepice už má
+      const x = (Q!.hlava ?? 0) > 2 ? 0.055 : 0;
+      pas(0.02, () => lin('#1e2022'), LE, 0.01);
+      lampa(HC.x + x, Y + 0.01, HC.z + rz * (x ? 0.94 : 1) + 0.024, x * 6, -0.05, 0.027, HEA, 2.1, '#fff1cf', '#3a3e42');
     }
     if (q >= 4) lampa(HC.x, Y + 0.012, HC.z + rz + 0.026, 0, -0.05, 0.034, HEA, 2.4);
   }

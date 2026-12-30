@@ -194,6 +194,21 @@ export function oknoDilna(
           return `<div class="rs ${m >= n ? '' : 'ne'}"><span class="it s">${im(i)}</span><span>${ITEMS[i].cs}</span><i>${m}/${n}</i></div>`;
         })
         .join(''),
+    /** Sundat úpravu: napřed co se vrátí a co se při tom zničí. */
+    sundatHtml = (s: St, id: string) => {
+      const { zpet, pryc } = D.zbydeZUpravy(s, id);
+      return (
+        (zpet.length ? `<div class="du zp">Vrátí se: ${zpet.map(z => `${z.n}× ${it(z).cs.toLowerCase()}`).join(', ')}</div>` : '') +
+        (pryc.length ? `<div class="du">Zničí se: ${pryc.map(([i, n]) => `${n}× ${ITEMS[i].cs.toLowerCase()}`).join(', ')}</div>` : '') +
+        `<button class="bt ${jist === 'sundat' ? 'r' : ''}" data-a="sundat">${ic('recycle')}${jist === 'sundat' ? 'Opravdu sundat?' : zpet.length ? 'Sundat' : 'Odstranit bez náhrady'}</button>`
+      );
+    },
+    /** Co stojí oprava a kolik z toho hráč má: vidět je to vždycky, i když to zrovna nejde. */
+    zaOpravu = (s: St) =>
+      D.cenaOpravy(s).map(([i, n]) => {
+        const m = D.kolik(G, i);
+        return [ITEMS[i].cs.toLowerCase(), `${m} z ${n}`, m >= n ? 1 : -1] as [string, string, 1 | -1];
+      }),
     /** Co várka spolkne a jak dlouho potrvá. Polotovary si berou suroviny, které na kartě nejsou, a tady musí být vidět. */
     davka = (r: Recept, k: number) => {
       const Z = D.rozpis(G, r, k),
@@ -318,7 +333,7 @@ export function oknoDilna(
         const je = (s.up || []).includes(upr),
           x = D.braniUprave(G, s, upr);
         akce = je
-          ? `<button class="bt" data-a="sundat">${ic('recycle')}Sundat</button>`
+          ? sundatHtml(s, upr)
           : cena(UPR[upr].need) +
             (x && x !== 'chybí suroviny' ? `<div class="du">${x}</div>` : '') +
             `<button class="bt ${x ? '' : 'g'}" data-a="uprava" ${x ? 'disabled' : ''}>${ic(UPR[upr].ic)}Přidat</button>`;
@@ -332,12 +347,8 @@ export function oknoDilna(
             ? 'Není co opravovat, věc je jako nová.'
             : op === 'líp to neumíš'
               ? 'Líp to zatím neumíš. Pomůže mechanika nebo lepší ponk.'
-              : op && op[0].toUpperCase() + op.slice(1) + '.') ||
-            'Za: ' +
-              D.cenaOpravy(s)
-                .map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase())
-                .join(', '),
-          op === 'jako nová' || op === 'líp to neumíš' ? [] : [['opotřebení', `${Math.round(s.o || 0)} % → ${D.dnoOpravy(G)} %`]]
+              : op && op[0].toUpperCase() + op.slice(1) + '.') || 'Máš na to všechno.',
+          op === 'jako nová' || op === 'líp to neumíš' ? [] : [['opotřebení', `${Math.round(s.o || 0)} % → ${D.dnoOpravy(G)} %`], ...zaOpravu(s)]
         )}>${ic('wrench')}Opravit</button><button class="bt r" data-a="roz" ${zb ? '' : 'disabled'} ${T('Rozebrat', zb ? 'Zbude: ' + zb.map(([i, n]) => n + '× ' + ITEMS[i].cs.toLowerCase()).join(', ') : jeZam(s) ? 'Je to zamčené. Odemkneš v batohu.' : 'Tohle rozebrat nejde.', kp ? [['k plánu', `${kp[0]} z ${kp[1]}`]] : [])}>${ic('recycle')}${jist === 'roz' ? 'Opravdu?' : 'Rozebrat'}</button></div><button class="bt" data-a="zdok" ${!uz && G.can(z) ? '' : 'disabled'} ${T(
           'Zdokonalit',
           (q >= 4
@@ -425,7 +436,7 @@ export function oknoDilna(
       if (inp) inp.value = '';
       audio.sfx('paper', { vol: 0.4 });
     } else if (f('[data-pin]') && rec) {
-      S.pin = S.pin === rec.id ? undefined : rec.id;
+      D.pripni(G, rec);
       audio.sfx('paper', { vol: 0.5 });
       ui.goal();
       ui.hud();
@@ -498,6 +509,12 @@ export function oknoDilna(
       if (a === 'dil' && D.vymen(G, s, dil, mat)) mat = '';
       else if (a === 'uprava' && D.uprav(G, s, upr)) upr = '';
       else if (a === 'sundat') {
+        // co je vzácné a zničilo by se, na to se zeptá
+        if (bylo !== 'sundat' && D.zbydeZUpravy(s, upr).pryc.some(([i]) => ITEMS[i].q > 0 || ITEMS[i].val >= 20)) {
+          jist = 'sundat';
+          audio.sfx('click');
+          return kresli();
+        }
         D.sundej(G, s, upr);
         upr = '';
       } else if (a === 'oprav' && D.oprav(G, s)) ui.toast('Opraveno', 'wrench', 1);

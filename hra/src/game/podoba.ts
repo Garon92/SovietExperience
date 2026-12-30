@@ -166,6 +166,15 @@ const kabatuTu = () => {
 export const vKabatu = (l: Look, seed: number) => doKabatu(l, seed, kabatuTu());
 /** Kolemjdoucí na ulici: v domě s kabáty se obléklo celé okolí. */
 export const podobaVenku = (por: string, seed: number, kraj = '') => doKabatu(podoba(por, seed, kraj), seed, kabatuTu() * 0.75);
+/** Doma je oblečený stejně jako venku, jen s holýma rukama a bez batohu. Kdo hlídá, má na sobě všechno a zbraň v ruce. */
+export function podobaDoma(q: Crew): Look {
+  const l = podobaParty(q),
+    z = podoba(q.por);
+  // přidělený zimník se doma svléká, vlastní oblečení ne
+  return q.job === 'hlida'
+    ? { ...l, pack: false }
+    : { ...l, pack: false, body: q.eq?.telo ? l.body : z.body, hand: z.hand, zb: undefined, face: z.face };
+}
 /** Parťák nosí, co dostal od hráče. */
 export function podobaParty(q: Crew): Look {
   const l = doKabatu(podoba(q.por), hash(q.id), kabatuTu()),

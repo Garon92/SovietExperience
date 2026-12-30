@@ -183,6 +183,8 @@ export function postavDary(c: City, E: Estate) {
     const i = pridej(E, k, p[0], p[1], ry, { on: true }),
       Q = propBox(E.props[i]);
     E.props[i].dar = d.id;
+    // led od Bajkalu netaje ani v létě
+    if (E.props[i].k === 'ledove_bloky') E.props[i].txt = 'netaje';
     // je to památka, ne skříň plná věcí
     E.lvl.boxes = E.lvl.boxes.filter(b => !(b.kind === k && b.x === Q.x && b.z === Q.z));
   }

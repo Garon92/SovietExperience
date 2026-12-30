@@ -9,7 +9,7 @@ import { sedne } from '../render/actors';
 import { dalsiPlan, jmenoPlanu, maHo, misto as kdeLezi } from './dilna';
 import { uvodTicho } from './uvod';
 import { mluvZac } from './zacatky';
-import { usadDoma, vstan, vzbud } from './cinnost';
+import { jeLuzko, usadDoma, vstan, vzbud } from './cinnost';
 import { cenaStroje } from './vliv';
 import { Lozisko, type Stavba } from '../data/vyroba';
 import { najemniku, novyListek, zkusenost } from './nastenka';
@@ -58,7 +58,7 @@ import { NEMA_CAS } from '../data/druh';
 import type { Clovek, Cislo } from '../core/state';
 import { RYS } from '../data/lide';
 import type { Box, P2 } from '../world/level';
-import { bytyPatra, obytny, jeDum, jmenoDomu, ikonaDomu } from '../world/domy';
+import { bytyPatra, obytny, jeDum, jmenoDomu, ikonaDomu, ucelDomu } from '../world/domy';
 import { denPoruch, vylepsenych } from './tovarna';
 import { cisla, denMoci, kolikSviti, prizenMax, kontrolaPrizne, zkusPlan, sefPadl } from './moc';
 import { ST5 } from '../data/moc';
@@ -1575,7 +1575,7 @@ export class Hra extends Dvur {
     if (l) this.c.puts[k].push({ ...l });
     this.c.dead[k] = 1;
     // v novém domově nesmí chybět kde spát
-    if (r && !this.c.puts[k].some(p => ['postel', 'palanda', 'pohovka', 'luzko', 'lehatko_jurta', 'kajuta_postel'].includes(p.k))) {
+    if (r && !this.c.puts[k].some(p => jeLuzko(p.k))) {
       const q = F.place(r, 'postel');
       if (q) this.c.puts[k].push({ ...q });
     }
@@ -1616,7 +1616,7 @@ export class Hra extends Dvur {
     const B = this.city.blds[b];
     (this.c.prav ||= []).push([hk(b, sec), rec]);
     this.nabidniPravidla(za);
-    if (coDa(B.kind)) this.ui.toast(`${jmenoDomu(B)}: ${coDa(B.kind)}`, ikonaDomu(B), 1);
+    if (coDa(ucelDomu(B))) this.ui.toast(`${jmenoDomu(B)}: ${coDa(ucelDomu(B))}`, ikonaDomu(B), 1);
     this.checkGoals();
     this.save();
   }

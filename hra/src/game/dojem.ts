@@ -27,6 +27,9 @@ export function stupne(e: Eq): Stup | undefined {
     if (!nej || (!kabat && stupen(s) > stupen(nej))) nej = s;
     if (k === 'telo') kabat = stupen(s) > 1;
     if (s.jm) (o.jm ||= []).push(s.jm);
+    // co dílna přidala a je to na dálku vidět
+    if (s.up?.includes('maskovani')) (o.bile ||= []).push(k);
+    if (s.up?.includes('celovka')) o.cel = 1;
   }
   if (!nej) return;
   if (stupen(nej) > 1 || o.jm) o.kr = krajVeci(nej);

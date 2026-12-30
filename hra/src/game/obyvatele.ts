@@ -140,7 +140,8 @@ export function obyvane(G: Hra): Set<string> {
     for (const [d] of zabydlene(c)) {
       const [b, s] = d.split('/').map(Number),
         B = G.city.blds[b];
-      if (!B) continue;
+      // v kině ani v kotelně nikdo nebydlí
+      if (!B || !(jeDum(B) || obytny(B))) continue;
       const L = jeDum(B) ? bytyDomu(G, b, s) : volneByty(G, b, s);
       L.slice(0, n).forEach(x => V.add(x));
       n -= jeDum(B) ? c.houses[d].byt || L.length : L.length;

@@ -246,13 +246,15 @@ function obraz(k: string, kresli: () => Promise<HTMLCanvasElement> | null): Prom
   return CEKA.get(kl)!;
 }
 /** pod čím se ukládají staré fotky */
-const TEHDY = 'tehdy/';
+const TEHDY = 'tehdy2/';
 /** Jak to tam vypadalo. */
 export const obrazTehdy = (G: Hra, id: string) =>
   obraz(TEHDY + id, () => {
     const Z = zaberPoh(id);
     // ve verzích 2.24.27 a 2.24.28 se staré fotky uložily bez domů: nakreslí se znovu a ty vadné zmizí
     void smazObrazek('t' + id);
+    // a do 2.26.0 na nich chyběl minaret, voda u přehrady a tramvaj byla vrak už tenkrát
+    void smazObrazek('tehdy/' + id);
     if (!Z) return null;
     // město a jeho fotka jsou dva kusy práce: mezi nimi se hra stihne nadechnout
     const E = zaMlada(POHLED[id].m);

@@ -591,6 +591,24 @@ export function stena(Q: Q4, g: GB, s: Stena, c: string | undefined, a: number, 
       pas(0, 9, 0.5, (_i, u, v, p, q) => Q(g, u, p, v, q, zf, '#c9bfa6', [0.8, 0.8, 1, 1], 0.05));
       for (const h of [0.35, 1.5])
         pas(h, h + 0.2, 0.25, (i, u, v, p, q) => Q(g, u, p, v, q, zf + 0.012, i & 1 ? '#a03a2a' : '#c78a2f', undefined, 0.06));
+      // skládací dřevěná mříž, která plsť nese
+      for (let i = 0; i < Math.round((b - a) / 0.25); i++)
+        for (const s of [0, 1])
+          for (let k = 0; k < 4; k++) {
+            const u = a + i * 0.25,
+              h0 = 0.58 + k * 0.225,
+              h1 = h0 + 0.225,
+              [A, B] = (k & 1) === s ? [u, u + 0.25] : [u + 0.25, u];
+            if (h0 < y0 || h1 > y1) continue;
+            g.quad(
+              [A - 0.014, h0, zf + 0.02],
+              [A + 0.014, h0, zf + 0.02],
+              [B + 0.014, h1, zf + 0.02],
+              [B - 0.014, h1, zf + 0.02],
+              s ? '#8a4a30' : '#7a3f2a',
+              { j: 0.05 }
+            );
+          }
       break;
     case 'omitka':
       pas(0, 0.5, 0.5, (_i, u, v, p, q) => Q(g, u, p, v, q, zf, '#6f6552', [0.8, 0.8, 1, 1], 0.05));

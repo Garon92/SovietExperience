@@ -11,8 +11,8 @@ export function stupenVchodu(c: City, b: number, s: number): number {
     byty = c.own.filter(k => k.startsWith(klic + '/')).length;
   if (!byty && !H?.mine && !H?.el && !H?.top) return 0;
   const doma = c.base.b === b && c.base.sec === s,
-    // výtah, sklep, schránky, televize na chodbě
-    spravky = [H?.vytah, H?.sklep, H?.schr, H?.tv].filter(Boolean).length,
+    // jen to, co se tu opravilo nebo přibylo: vybrané schránky ani vykradený sklep dům nezvelebí
+    spravky = [H?.vytah, H?.tv].filter(Boolean).length,
     lidi = byty || (H?.el && H.top) ? c.lidi || 0 : 0,
     body =
       Math.min(3, byty) +

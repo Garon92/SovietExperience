@@ -2,7 +2,7 @@
 // a dominanty.ts. Počátek = střed půdorysu na zemi, záda k −Z, čelo k +Z. Jen barvy vrcholů a svit; sníh přidává materiál.
 import type { GB } from '../render/geo';
 import type { Rng } from '../core/rng';
-import { SEZ } from './sezona';
+import { jeSnih, SEZ } from './sezona';
 import {
   V2,
   V3,
@@ -841,17 +841,19 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
   tramvaj(g, r, o) {
     const s = r.f(0, 40),
       on = !!o.on,
-      CE = worn('#8f2a1f', 0.36, { s, f: 1.1, low: 0.85 }),
-      KR = worn('#cfc09a', 0.26, { s: s + 4, f: 1.0 }),
-      ST = worn('#8a8576', 0.34, { s: s + 8, f: 1.2 }),
+      // na staré pohlednici ještě jezdí
+      cela = o.txt === 'cele',
+      CE = worn(cela ? '#a8301f' : '#8f2a1f', cela ? 0.06 : 0.36, { s, f: 1.1, low: cela ? 0.2 : 0.85 }),
+      KR = worn(cela ? '#e2d3a8' : '#cfc09a', cela ? 0.05 : 0.26, { s: s + 4, f: 1.0 }),
+      ST = worn('#8a8576', cela ? 0.1 : 0.34, { s: s + 8, f: 1.2 }),
       // obrys: čelo +X zaoblené, okna, dvoje dveře na straně k divákovi
       Zs = 1.2,
       S: Stena[] = [[-5.55, Zs, 'd']];
-    const dr = ['o', 'o', 'x', 'd', 'o', 'o', 'o', 'x', 'd'];
+    const dr = ['o', 'o', 'x', 'd', 'o', 'o', 'o', 'x', 'd'].map(k => (cela && k === 'x' ? 'o' : k));
     let x = -4.55;
     for (const k of dr) (S.push([x, Zs, k]), (x += k == 'd' ? 1.15 : 1.09));
     S.push([x, Zs, 'p'], [5.55, 1.02, 'o'], [5.86, 0.55, 'o'], [5.86, -0.55, 'o'], [5.55, -1.02, 'p'], [x, -Zs, 'o']);
-    for (let i = 1; i < 9; i++) S.push([x - i * 1.15, -Zs, i % 4 == 3 ? 'x' : 'o']);
+    for (let i = 1; i < 9; i++) S.push([x - i * 1.15, -Zs, i % 4 == 3 && !cela ? 'x' : 'o']);
     S.push([-5.55, -Zs, 'p'], [-5.86, -0.75, 'o'], [-5.86, 0.75, 'p']);
     // podvozky
     for (const X of [-3.5, 3.5]) {
@@ -862,7 +864,8 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
             priruba(g, [X + q, 0.33, z * 1.09], [0, 0, 1], 0.12, 0.08, '#6b5a4a', 8));
     }
     // vůz vyjetý z kolejí: předek kleslý a stočený
-    g.push().t(0, 0.02, 0).ry(0.018).rz(-0.014).rx(0.014);
+    g.push();
+    if (!cela) g.t(0, 0.02, 0).ry(0.018).rz(-0.014).rx(0.014);
     karoserie(g, r, S, {
       y: [0.44, 1.18, 1.32, 2.32, 2.62],
       dole: CE,
@@ -907,7 +910,7 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
         on ? e : 0
       );
     }
-    (g.t(0, 0.09, 0.185), napis(g, '7', 0.26, '#1a1512', { t: 0.06 }));
+    (g.t(0, 0.09, 0.185), napis(g, '5', 0.26, '#1a1512', { t: 0.06 }));
     g.pop();
     // střecha: větráky, odporník, složený sběrač nakřivo
     for (const X of [-4.6, -2.6, 2.4, 4.2]) kv(g, X, 2.86, 0, 0.62, 0.14, 0.42, ST, { b: 0.04 });
@@ -919,6 +922,7 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
         nos(g, [2.0, 3.2, z * 0.8], [0.5, 3.34, z * 0.9], 0.035, 0.035, '#a5442c'));
     nos(g, [0.5, 3.36, -0.82], [0.62, 3.36, 0.82], 0.07, 0.05, '#a5442c');
     g.pop();
+    if (cela) return;
     // utržený kus drátu přes střechu na zem
     pipe(
       g,
@@ -3079,8 +3083,10 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
       for (let k = 0; k < 3; k++)
         t3(g, [x - 0.02 + k * 0.02, y, z + 0.03], [x - 0.05 + k * 0.05, y - 0.22, z + 0.05], [x + 0.02 + k * 0.02, y, z + 0.03], '#b02a1c');
   },
-  ledove_bloky(g, r) {
+  ledove_bloky(g, r, o) {
     const s = r.f(0, 40),
+      // v teple leží zbytek ledu pod pilinami a kape do vany
+      taje = o.txt !== 'netaje' && !jeSnih() && !SEZ.mrzne,
       // kvádr říčního ledu: průsvitně modrý, hrany bílé, uvnitř praskliny
       led = (w: number, h: number, d: number, k: number) => {
         const c = (p: V3): C3 =>
@@ -3117,13 +3123,67 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
               cap: false
             });
       };
-    for (const [x, y, z, a, w, h, d, k] of [
-      [-0.62, 0, -0.1, 0.05, 0.62, 0.52, 0.66, 1],
-      [0.06, 0, -0.12, -0.06, 0.6, 0.5, 0.62, 2],
-      [-0.34, 0.52, -0.12, 0.12, 0.66, 0.5, 0.56, 3],
-      [0.7, 0, -0.1, 0.16, 0.46, 0.86, 0.5, 4]
-    ])
+    for (const [x, y, z, a, w, h, d, k] of taje
+      ? [
+          [-0.5, 0.1, -0.12, 0.05, 0.56, 0.3, 0.5, 1],
+          [0.08, 0.1, -0.14, -0.1, 0.5, 0.24, 0.46, 2]
+        ]
+      : [
+          [-0.62, 0, -0.1, 0.05, 0.62, 0.52, 0.66, 1],
+          [0.06, 0, -0.12, -0.06, 0.6, 0.5, 0.62, 2],
+          [-0.34, 0.52, -0.12, 0.12, 0.66, 0.5, 0.56, 3],
+          [0.7, 0, -0.1, 0.16, 0.46, 0.86, 0.5, 4]
+        ])
       (g.push().t(x, y, z).ry(a), led(w, h, d, k), g.pop());
+    if (taje) {
+      // rošt z prken, piliny, mokrý pytel přes led a plechová vana s vodou
+      for (let i = 0; i < 3; i++) kv(g, -0.2, 0, -0.36 + i * 0.24, 1.36, 0.09, 0.12, '#7a6246', { b: 0.01 });
+      for (const [x, z, R, h] of [
+        [-0.78, -0.1, 0.24, 0.2],
+        [-0.22, -0.34, 0.34, 0.26],
+        [-0.2, 0.16, 0.26, 0.15],
+        [0.32, -0.2, 0.2, 0.17]
+      ])
+        (g.push().t(x, 0.04, z),
+          mound(g, R, R * 0.8, h, (p: V3) => mx('#c8a56a', '#a37f4c', nz(p[0] * 14 + s, p[1] * 14, p[2] * 14)), { s: s + x }),
+          g.pop());
+      g.push().t(-0.5, 0.4, -0.12).ry(0.05);
+      patch(
+        g,
+        8,
+        6,
+        (u, v) => {
+          const X = (u - 0.5) * 0.7,
+            Z = (v - 0.5) * 0.62,
+            kr = Math.max(Math.abs(X) - 0.28, Math.abs(Z) - 0.25, 0);
+          return [X, 0.014 - kr * 2.6 + 0.012 * nz(X * 9 + s, Z * 9), Z];
+        },
+        (p: V3) => mx('#7d7050', '#5a5038', nz(p[0] * 20, p[1] * 20, p[2] * 20)),
+        { flat: true }
+      );
+      g.pop();
+      g.push().t(0.66, 0, 0.02);
+      rot(
+        g,
+        [
+          [0.25, 0],
+          [0.3, 0.02],
+          [0.34, 0.26],
+          [0.36, 0.27],
+          [0.355, 0.285],
+          [0.33, 0.27]
+        ],
+        worn('#8d979a', 0.3, { s }),
+        { seg: 14, e: -0.4 }
+      );
+      g.push()
+        .t(0, 0.2, 0)
+        .rx(-PI / 2);
+      disc(g, 0.32, '#4a6470', { seg: 14, e: -0.95 });
+      g.pop();
+      g.pop();
+      return;
+    }
     // kleště na led a pěchovák opřené vpředu
     g.push().t(0.2, 0, 0.42).rx(-0.32).rz(0.1);
     nos(g, [0, 0, 0], [0, 1.02, 0], 0.04, 0.04, '#a07c50', { n: 2 });

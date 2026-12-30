@@ -3502,11 +3502,11 @@ export const BYTOVE: Record<keyof typeof DEF_BYTY, Kresli> = {
     blob(g, 0.03, 0.04, 0.03, '#a83a2c', { seg: 7, n: 5 });
     g.pop();
   },
-  carky(g, r) {
+  carky(g, r, o) {
     // vyškrábané dny po pěti; poslední pětice zůstala nedokončená
     const z = -0.4525;
     let n = 0;
-    const kolik = r.int(58, 86);
+    const kolik = +o.txt! || r.int(58, 86);
     for (let k = 0; k < 4 && n < kolik; k++) {
       let x = -0.86;
       while (x < 0.78 && n < kolik) {

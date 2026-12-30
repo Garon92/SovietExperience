@@ -158,7 +158,8 @@ export const STAVENI: DruhS[] = [
   }
 ];
 export const DRUHS: Record<string, DruhS> = Object.fromEntries(STAVENI.map(d => [d.id, d]));
-const obytne = (d: { k: string }) => !!DOMY[d.k as BK].byty || !!DOMY[d.k as BK].dum;
+/** Bydlí se v něm, nebo slouží všem? */
+export const obytne = (d: { k: string }) => !!DOMY[d.k as BK].byty || !!DOMY[d.k as BK].dum;
 export const semeno = (m: City, p: { x: number; z: number }) => (hash(m.seed + '/pristav/' + p.x + '/' + p.z) % 1e9) + 1;
 /** Kolik bytů bude v kterém vchodě. Spočítá se z plánu domu, ještě než stojí. */
 export function bytuStavby(k: BK, n: number, p: number, sem: number): number[] {
@@ -185,6 +186,8 @@ export function patraTed(p: PristavS): number {
 }
 /** Veřejné domy, které si hráč postavil: o každém z nich se povídá dál. */
 export const verejnych = (m: City) => (m.pristav || []).filter(p => p.ok && !obytne(p)).length;
+/** Veřejný dům, který postavili hráčovi lidé: má být uvnitř zařízený, uklizený a má v něm být živo. */
+export const verejnaStavba = (m: City, b: number) => m.pristav?.find(p => p.b === b && p.ok && !obytne(p));
 /** Kolik domů domov přibral a kolik má nových čtvrtí; pro mapu a kroniku. */
 export const pribylo = (m: City) => (m.pristav || []).filter(p => p.ok).length;
 export const noveCtvrti = (m: City) => (m.ctvrte || []).filter(q => q.ok).length;
