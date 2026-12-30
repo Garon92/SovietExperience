@@ -457,10 +457,21 @@ export function srdce(G: Hra) {
   G.save();
   return got;
 }
-/** Lázeň: jednou denně. */
+/** Kde se dá v podzemních lázních vykoupat: velký bazén i ty malé kolem. Horká voda teče, až ji hráč pustí. */
+export const bazeny = (F: Floor, pz: Pz) => (pz.sr && F.b.podz?.d === 'lazne' ? F.puts.filter(p => p.k === 'p_bazenek' || p.k === 'ps_lazne') : []);
+/** Lázeň: jednou denně, ať si hráč vybere kterýkoliv bazén. */
 export function koupel(G: Hra) {
-  if (!darPodz('lazne') || dnes('lazen')) return;
-  pouzij('lazen');
+  if (G.lock || !darPodz('lazne') || dnes('lazen')) return;
+  G.lock = true;
+  audio.sfx('steam', { vol: 0.6 });
+  G.fade(() => {
+    G.lock = false;
+    pouzij('lazen');
+    G.pass(30, { rest: true });
+    if (!G.poSmrti()) vykoupany(G);
+  });
+}
+function vykoupany(G: Hra) {
   S.hp = maxHp();
   S.warm = 100;
   S.nrg = Math.min(100, S.nrg + 20);
@@ -468,8 +479,9 @@ export function koupel(G: Hra) {
   dejUc('cisty', 1200);
   audio.sfx('splouch', { vol: 0.7 });
   audio.sfx('heal', { vol: 0.5 });
-  G.ui.toast('Vykoupaný. Zdraví, teplo i nálada jsou zpátky', 'bubliny', 2);
+  G.ui.toast('Zdraví, teplo i nálada jsou zpátky', 'bubliny', 2);
   G.ui.hud();
+  G.save();
 }
 
 // ——— dolů a nahoru ———

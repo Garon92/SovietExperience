@@ -426,6 +426,8 @@ export const vylT = (v: VylD, t: string): VylD =>
         : v;
 /** Kde kulomet doopravdy stojí, když střechu nemá. */
 const KDE_KULOMET: Record<string, string> = { lod: 'Kulomet na přídi', an2: 'Kulomet na hřbetě' };
+/** Topí se v něm uhlím: má kotel, komín a píšťalu. Ostatní mají motor. */
+export const naUhli = (t?: string) => !!t && AUT[t]?.pali?.[0] === 'uhli';
 /** Vylepšení auta, nejvýš tři na kus. */
 export const VYLEPSENI: VylD[] = [
   {

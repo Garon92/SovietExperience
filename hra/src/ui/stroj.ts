@@ -359,11 +359,20 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
           ? `<div class="flw pp"><span class="c1 ${P.length ? '' : 'no'}" ${T('Pole v dosahu', 'Samo je zaleje i sklidí. Rostou o polovinu rychleji.')}>${ic('klas')}${P.length}</span><span class="c1 ${m.in.voda ? '' : 'no'}" ${T('Voda', 'Teče potrubím, jede pásem, nebo ji bere ze zásob.')}>${im('voda')}${m.in.voda || 0}/${KOMBAJN.n}</span></div>`
           : '') +
         (L.length
-          ? `<div class="flw pp" style="flex-wrap:wrap">${L.slice(0, 8)
+          ? `<div class="flw pp" style="flex-wrap:wrap">${L.slice(0, L.length > 8 ? 7 : 8)
               .map(
                 ([i, n]) => `<span class="c1" ${T(it(i).cs, m.k === 'kombajn' ? 'V násypce.' : 'Na rampě, jde na pásy kolem.')}>${im(i)}${n}</span>`
               )
-              .join('')}</div>`
+              .join('')}${
+              L.length > 8
+                ? `<span class="c1" ${T(
+                    'A ještě',
+                    L.slice(7)
+                      .map(([i, n]) => `${it(i).cs} ${n}×`)
+                      .join(', ')
+                  )}>+${L.length - 7}</span>`
+                : ''
+            }</div>`
           : '')
       );
     },

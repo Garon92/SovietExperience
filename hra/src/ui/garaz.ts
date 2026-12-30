@@ -1,5 +1,6 @@
 // Autoplac: moje auta, vraky, co je na prodej a co jde postavit. Oprava, vylepšení, náklad, odtah.
 // Co jezdí po kolejích, je na nádraží; odsud se ukáže jen drezína, na kterou hráč klikl.
+import { mn } from '../core/rod';
 import { maDomov } from '../game/svet';
 import type { Ui } from './ui';
 import { S, it, um, clamp } from '../core/state';
@@ -35,7 +36,7 @@ export const GARCSS = `
 .gar .uk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;max-height:44vh;overflow:auto;scrollbar-width:thin;scrollbar-color:#8a764a transparent}.gar .uk .stk{border-radius:4px;background:var(--kar);box-shadow:inset 0 0 0 1px var(--l3);padding:9px 10px;color:var(--t1);display:flex;flex-direction:column;gap:5px;cursor:pointer}.gar .uk .stk:hover{filter:brightness(1.09)}.gar .uk .stk.on{box-shadow:inset 0 0 0 2px var(--zar)}.gar .uk .stk.ma{box-shadow:inset 3px 0 0 var(--dobre),inset 0 0 0 1px var(--l3)}.gar .uk .stk.ma.on{box-shadow:inset 3px 0 0 var(--dobre),inset 0 0 0 2px var(--zar)}
 .gar .uk h4{margin:0;padding:0;font:400 15px/1.1 'Russo One';display:flex;gap:7px;align-items:center;color:var(--t1)}.gar .uk h4 .i{color:var(--zar);font-size:20px;flex:none}.gar .uk p{margin:0;font:16px/1.1 'PT Sans Narrow';color:var(--t2)}.gar .uk .zdr{margin-top:auto;gap:4px 5px}.gar .uk .bt{width:100%;min-height:36px;padding:3px 8px;font-size:14px}.gar .uk .hot{margin-top:auto;min-height:36px;color:var(--dobre);font:400 15px 'Russo One';display:flex;gap:6px;align-items:center}
 .gar .fk.j{grid-template-columns:1fr}.gar .fk s{text-decoration:none;color:var(--t3)}.gar .fk .d b{color:var(--dobre)}.gar .bts .bt{white-space:nowrap}.gar.upra .bok>.aft{display:none}
-.gar .dl{display:flex;flex-wrap:wrap;gap:6px 9px;margin:2px 0 10px}.gar .dl span{display:inline-flex;gap:5px;align-items:center;font:15.5px 'PT Mono';color:var(--t2);cursor:help}.gar .dl .im{width:32px;height:32px}.gar .dl .z{color:var(--zle)}.gar .bts{display:flex;gap:8px;flex-wrap:wrap}.gar .bts .bt{flex:1 1 40%}.gar .jma{display:flex;align-items:center;gap:9px}.gar .jma button{font-size:18px;color:var(--t3);display:flex}.gar .jma button:hover{color:var(--t1)}.gar .jma input{width:100%;font:400 20px 'Russo One';color:var(--t1);background:var(--p0);border:0;border-radius:3px;padding:4px 9px;box-shadow:inset 0 0 0 1px var(--l3);user-select:text}
+.gar .dl{display:flex;flex-wrap:wrap;gap:6px 9px;margin:2px 0 10px}.gar .dl span{display:inline-flex;gap:5px;align-items:center;font:15.5px 'PT Mono';color:var(--t2);cursor:help}.gar .dl .im{width:32px;height:32px}.gar .dl .vic{min-height:32px;padding:3px 11px;border-radius:3px;font:15.5px 'PT Mono';color:var(--zar);background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3);cursor:pointer}.gar .dl .vic:hover{filter:brightness(1.2)}.gar .dl .z{color:var(--zle)}.gar .bts{display:flex;gap:8px;flex-wrap:wrap}.gar .bts .bt{flex:1 1 40%}.gar .jma{display:flex;align-items:center;gap:9px}.gar .jma button{font-size:18px;color:var(--t3);display:flex}.gar .jma button:hover{color:var(--t1)}.gar .jma input{width:100%;font:400 20px 'Russo One';color:var(--t1);background:var(--p0);border:0;border-radius:3px;padding:4px 9px;box-shadow:inset 0 0 0 1px var(--l3);user-select:text}
 .gar .stv{font:400 14px 'Russo One';color:var(--t3);margin:4px 0 2px}.gar .jin{display:flex;gap:8px;flex-wrap:wrap}.gar .jin span{display:inline-flex;gap:7px;align-items:center;background:var(--kar2);box-shadow:inset 0 0 0 1px #7a653688;border-radius:3px;padding:5px 9px;font:15px 'PT Mono';color:var(--t2);cursor:help}
 .gar.sam:not(.upra){width:min(1000px,95vw);height:min(78vh,620px)}.gar.sam .vel{border-radius:4px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 66%,var(--p2),var(--p3) 74%);box-shadow:inset 0 0 60px #000a}.gar.sam .vel .aim{width:100%;height:auto;aspect-ratio:1.6}.gar.sam .bok>.aft{display:none}
 @media(max-width:900px){.gar,.gar.sam:not(.upra){width:calc(100vw - 42px)}.gar .tl{grid-template-columns:1fr;overflow:auto}.gar .upr{grid-template-rows:auto 190px auto}.gar .upr .nah u{bottom:auto;top:10px}.gar.upra .tl{display:block}.gar.upra .bok{overflow:visible;margin-top:9px}.gar .fk{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}.gar .fk div{font:16.5px 'PT Sans Narrow';letter-spacing:0;gap:5px}.gar .uk{grid-template-columns:repeat(2,minmax(0,1fr));max-height:none}}
@@ -246,9 +247,19 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
     <div class="slt">${sl.join('')}</div>${
       a.nak.length
         ? `<div class="dl">${a.nak
-            .slice(0, 12)
+            .slice(0, a.nak.length > 12 ? 11 : 12)
             .map(s => `<span ${T(it(s.i).cs, 'Naloženo.')}>${im(s.i)}${s.n}</span>`)
-            .join('')}</div>`
+            .join('')}${
+            a.nak.length > 12
+              ? `<button class="vic" data-nak ${T(
+                  'Celý náklad',
+                  a.nak
+                    .slice(11)
+                    .map(s => `${it(s.i).cs} ${s.n}×`)
+                    .join(', ')
+                )}>+${mn(a.nak.length - 11, 'další', 'další', 'dalších')}</button>`
+              : ''
+          }</div>`
         : ''
     }
     <div class="bts"><button class="bt" data-nak ${T('Náklad', 'Co má jet s tebou a co zůstane tady.')}>${ic('crate')}Nakládat</button><button class="bt" data-vyklad ${a.nak.length && maDomov(G.c) ? '' : 'disabled'} ${T('Vše do skladu', maDomov(G.c) ? 'Celý náklad, i palivo a jídlo.' : 'Tady sklad nemáš. Vyložíš doma, nebo to prodej na trhu.')}>${ic('sklad')}Vše do skladu</button><button class="bt" data-opr ${!lze || !m ? 'disabled' : ''} ${T('Oprava', a.st > 97 ? 'Jede jako nové.' : lze ? 'Čím lepší mechanik, tím líp se povede.' : 'Líp to zatím neumíš. Chce to lepší mechaniku.', [...(lze ? [['součástek', `${Math.min(m, n)}/${n}`] as [string, string]] : []), ...(!lze || !m ? [] : [['bude mít', Math.round(D.poOprave(a, m)) + ' %'] as [string, string]])])}>${ic('wrench')}Opravit</button>${sam || stavba ? '' : `<button class="bt" data-pro ${a.nak.length ? 'disabled' : ''} ${T('Prodat', a.nak.length ? 'Nejdřív vylož náklad.' : a.bp ? 'Nemá papíry, vykoupí ho jen na šrot.' : 'Dostaneš hned na ruku.')}>${ic('coin')}Prodat ${cz(D.vykupAuta(a))}\u00a0₽</button>`}</div>`;

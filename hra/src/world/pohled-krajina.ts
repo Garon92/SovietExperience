@@ -8,6 +8,7 @@ import { S, temp, pocasi, sviti, obdobi } from '../core/state';
 import { clamp, hash, rng } from '../core/rng';
 import { audio } from '../audio/audio';
 import { MESTO } from '../data/cities';
+import { naUhli } from '../data/auta';
 import { tma } from '../game/nebe';
 import { SEZ, sezona, nastavSezonu } from './sezona';
 import { napis } from './dominanty';
@@ -259,7 +260,8 @@ export function vuz(G: Game, o: VolbyPohledu): Zaber | null {
     // cedule: kam to vede a jak je to daleko
     if (cil) {
       const ru = cil.ru.toUpperCase(),
-        km = String(Math.max(1, Math.round(kmM(S.city, cil.id)))),
+        // u trati se počítají kilometry po trati a jen ty, které ještě zbývají
+        km = String(Math.max(1, Math.round(o.zbyva ?? kmM(S.city, cil.id)))),
         H = Math.min(0.34, 2.6 / ru.length),
         W = Math.max(1.9, ru.length * 0.98 * H + 0.4),
         z = kolej ? 3.9 : 5.6,
@@ -389,7 +391,8 @@ export function vuz(G: Game, o: VolbyPohledu): Zaber | null {
           zni = 1;
           if (['ziguli', 'uaz', 'zil', 'kamaz', 'ural', 'motorova'].includes(o.auto ?? '')) audio.sfx('motor', { vol: 0.4 });
           if (o.auto === 'sane') audio.sfx('bark', { vol: 0.4 });
-          if (['parni', 'vlak', 'obrneny', 'kolos'].includes(o.auto ?? '')) audio.sfx('steam', { vol: 0.5 });
+          if (naUhli(o.auto)) audio.sfx('steam', { vol: 0.5 });
+          if (['vlak', 'kolos'].includes(o.auto ?? '')) audio.sfx('motor_nahoru', { vol: 0.6, rate: o.auto === 'kolos' ? 0.55 : 0.68 });
         }
         V.g.position.set(X, hazi * 0.6, Zv);
         V.g.rotation.set(Math.sin(X * 0.5) * 0.004 * V.tres, -zat * (kolej ? 0 : 0.018), Math.sin(X * 0.8) * 0.004 * V.tres);

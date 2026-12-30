@@ -30,6 +30,7 @@ export interface VolbyPohledu {
   /** průběh 0–1, volá se každý snímek a nakonec s 1 */ behem?: (p: number) => void;
   /** čím se jede (auta.ts), město, kam se jede nebo odkud se odjíždí */ auto?: string;
   mesto?: string;
+  /** kolik kilometrů do něj od místa, kde se kouká, ještě je */ zbyva?: number;
   /** jméno a řádek pod ním, když se poprvé otevřou oči */ napis?: [string, string];
   /** po pohledu zůstane tma: hned na něj navazuje další, nebo se mezitím přehodí svět */ potme?: boolean;
   /** kolik je hodin tam, kam se kouká: cestou jindy než na hodinách hry, a tma i počasí musí sedět */ cas?: number;

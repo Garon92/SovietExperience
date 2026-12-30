@@ -1671,6 +1671,43 @@ function kolo_(g: GB, r: Rng, o: AutoOpt) {
 }
 
 /** Psí sáně: březové saně s opěradlem, náklad pod plachtou v provazech, červená deka navrch. */
+/** Delší korba sobích saní: skluznice nastavené dozadu, na nich prkenná bedna a mezi nohama police na pytle. Sedá se před ní. */
+function sobiKorba(g: GB, r: Rng, o: AutoOpt) {
+  const q = stav(r, o),
+    n = drev('#ab9164', q, 0, 0.4),
+    n2 = drev('#8a6f48', q, 0, 0.5);
+  latka(g, DREVO, () => {
+    for (const s of [1, -1]) {
+      lat(g, [-1.22, 0.05, s * 0.38, -1.66, 0.06, s * 0.38], 0.07, 0.05, n);
+      lat(g, [-1.56, 0.05, s * 0.38, -1.58, 0.62, s * 0.3], 0.055, 0.055, n, { cap: false });
+      lat(g, [-1.1, 0.62, s * 0.3, -1.64, 0.62, s * 0.3], 0.055, 0.05, n);
+      // police mezi nohama
+      lat(g, [-1.02, 0.26, s * 0.3, 0.74, 0.26, s * 0.3], 0.05, 0.04, n2);
+    }
+    for (let i = 0; i < 9; i++) lat(g, [-1 + i * 0.215, 0.29, -0.31, -1 + i * 0.215, 0.29, 0.31], 0.15, 0.02, i % 2 ? n2 : n);
+    for (let i = 0; i < 4; i++) lat(g, [-1.17 - i * 0.14, 0.66, -0.33, -1.17 - i * 0.14, 0.66, 0.33], 0.12, 0.025, i % 2 ? n2 : n);
+  });
+  ohrada(g, -1.66, -1.14, 0.34, 0.67, 0.34, 3, n2, { sl: 2, tl: 0.022, sp: 0.6, ks: '#4a4138' });
+  bedna(g, -1.4, 0.68, 0.02, 0.36, 0.26, 0.46, '#7a6644', q, 0.05);
+  // pytle na polici
+  for (const [x, c] of [
+    [-0.66, '#8a7a58'],
+    [-0.08, '#6f6a4e'],
+    [0.46, '#94835e']
+  ] as [number, string][])
+    patch(
+      g,
+      9,
+      7,
+      (u, v) => {
+        const a = u * Math.PI * 2,
+          h = Math.sin(v * Math.PI);
+        return [x + Math.cos(v * Math.PI) * 0.26, 0.42 + Math.sin(a) * h ** 0.6 * 0.12, Math.cos(a) * h ** 0.6 * 0.3];
+      },
+      platno(c, q),
+      { both: true }
+    );
+}
 function sane(g: GB, r: Rng, o: AutoOpt) {
   const q = stav(r, o),
     V = q.vrak,
@@ -3177,7 +3214,11 @@ export const AUTA3D: Record<string, (g: GB, r: Rng, o: AutoOpt) => void> = {
   kolo: kolo_,
   sane,
   // lehké vysoké saně z tundry; vepředu zbývá místo pro soby
-  sobi: (g, r) => void g.at(-1.4, 0, 0, g => (KRAJOVE as any).sobi_sane(g, r)),
+  sobi: (g, r, o) =>
+    void g.at(-1.4, 0, 0, g => {
+      (KRAJOVE as any).sobi_sane(g, r);
+      if (o.up?.includes('korba')) sobiKorba(g, r, o);
+    }),
   ural,
   ziguli,
   uaz,

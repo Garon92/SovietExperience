@@ -1895,6 +1895,15 @@ export const brzda = () => Math.round((1 - tihne(true) / 1.65) * 100);
 export const need = (l: number) => Math.round(60 * l ** 1.45);
 export const weapon = (): St | null => S.eq[S.hold] || null;
 /** Kam přijde zbraň, kterou si hráč bere do ruky: na volné místo, jinak místo té, kterou právě drží. */
+/** Zbraň z jedné ruky do druhé; co bylo tam, jde na její místo. V ruce zůstane ta, kterou hráč přendal. */
+export function prohodZbrane(kam: 'zbran' | 'zbran2') {
+  const [a, b] = [S.eq.zbran, S.eq.zbran2];
+  delete S.eq.zbran;
+  delete S.eq.zbran2;
+  if (b) S.eq.zbran = b;
+  if (a) S.eq.zbran2 = a;
+  S.hold = kam;
+}
 export const mistoZbrani = (): 'zbran' | 'zbran2' => (!S.eq.zbran ? 'zbran' : !S.eq.zbran2 ? 'zbran2' : S.hold);
 export const clockS = (t = S.t) => {
     const m = Math.floor(t % 1440);

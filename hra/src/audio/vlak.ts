@@ -1,5 +1,6 @@
 // Jak zní vlastní vlak: valení kol, výfuky páry podle rychlosti, naftový motor, turbína, spřáhla a vrzání vozů. Uvnitř tlumeně, zvenku naplno.
 import { clamp } from '../core/rng';
+import { naUhli } from '../data/auta';
 import type { Engine } from './engine';
 import { FX } from './sfx';
 
@@ -28,7 +29,6 @@ interface Smy {
   v: number;
   r: number;
 }
-const PARA = new Set(['parni', 'obrneny']);
 /** Čím stroj zní, když nejede na páru: smyčka, síla, výška naprázdno, za jízdy a při zabrání. */
 const MOTOR: Record<string, [string, number, number, number, number]> = {
   motorova: ['v_motorak', 0.85, 0.7, 0.5, 0.32],
@@ -88,7 +88,7 @@ export class Vlak {
   /** Volat klidně každý snímek; `null` = vlak tu není. */
   set(o: VlakZ | null) {
     if (o && !this.o) {
-      const co = ['v_sprahla', 'v_vrz', 'v_syk', ...([o.t, ...(o.vpredu || []), ...(o.vzadu || [])].some(t => PARA.has(t)) ? ['v_buch'] : [])];
+      const co = ['v_sprahla', 'v_vrz', 'v_syk', ...([o.t, ...(o.vpredu || []), ...(o.vzadu || [])].some(t => naUhli(t)) ? ['v_buch'] : [])];
       this.e.bank.warm(co.flatMap(n => Array.from({ length: FX[n].n }, (_, i) => `fx ${n} ${i}`)));
       this.min = o.v;
     }
@@ -191,7 +191,7 @@ export class Vlak {
     if (klic !== this.klic) {
       this.klic = klic;
       this.P = stroje
-        .filter(s => PARA.has(s.t))
+        .filter(s => naUhli(s.t))
         .map((s, i) => ({
           t: s.t,
           dal: 0,
@@ -207,7 +207,7 @@ export class Vlak {
     stroje.forEach((s, i) => {
       const id = '#' + i + s.t,
         roz = [1, 0.965, 1.03, 0.94][i % 4];
-      if (PARA.has(s.t)) {
+      if (naUhli(s.t)) {
         this.P[ip++].v = s.k;
         this.smy('v_kotel' + id, (ven ? 0.7 : 0.45 - 0.2 * Math.min(1, v)) * s.k, (s.t === 'obrneny' ? 0.86 : 1) * roz, this.stroj);
         return;

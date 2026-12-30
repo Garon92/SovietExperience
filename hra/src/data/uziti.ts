@@ -139,8 +139,8 @@ const NA_CO: Record<string, string> = {
   Kocovina: 'kocovinu',
   'Chybí cigarety': 'nervy'
 };
-/** Jeden důvod na řádek, nejdůležitější první. */
-export function uziti(i: string): string[] {
+/** Jeden důvod na řádek, nejdůležitější první. Do popisku se vejde pár názvů, hledání potřebuje `vse`. */
+export function uziti(i: string, vse = false): string[] {
   const d = ITEMS[i],
     U: string[] = [...(PRIMO[i] || [])];
   if (d.slot && d.slot !== 'svetlo') U.push(d.slot === 'zbran' ? 'boj' : 'nošení');
@@ -153,10 +153,10 @@ export function uziti(i: string): string[] {
   if (L.length) U.push('pomůže na ' + L.join(' a '));
   if (d.druh || JIDLA.some(j => j.z.some(z => z[0] === '=' && z.slice(1).split('/').includes(i)))) U.push('do hrnce');
   const V = [...new Set(RECEPTY.filter(r => r.need.some(n => n[0] === i)).map(r => ITEMS[r.out].cs.toLowerCase()))];
-  if (V.length) U.push('výroba: ' + V.slice(0, 3).join(', '));
+  if (V.length) U.push('výroba: ' + V.slice(0, vse ? undefined : 3).join(', '));
   if (MAT[i] && Object.values(DILY).some(D => D.some(x => x.na.includes(i)))) U.push('díl do výbavy');
   const P = UPRAVY.filter(u => u.need.some(n => n[0] === i)).map(u => u.cs.toLowerCase());
-  if (P.length) U.push('úprava: ' + P.slice(0, 2).join(', '));
+  if (P.length) U.push('úprava: ' + P.slice(0, vse ? undefined : 2).join(', '));
   if (STATIONS.some(s => s.cost.some(c => c.some(n => n[0] === i)))) U.push('stavba doma');
   if (Object.values(STAVBY).some(s => s && ((s as any).cost?.some((n: any) => n[0] === i) || JSON.stringify(s).includes(`"${i}"`))))
     U.push('stroje na dvoře');
@@ -164,4 +164,16 @@ export function uziti(i: string): string[] {
   if (CO_CHCE.includes(i) || LEKY_CHCE.includes(i) || CO_DAR.includes(i) || JIDLO_DARY.includes(i)) U.push('dárek');
   if (zbude(i).length || (d.slot && !RECM[i])) U.push('rozebrat');
   return [...new Set(U)];
+}
+const HLEDA: Record<string, string> = {};
+/** Text bez háčků a velkých písmen, ať na nich při hledání nezáleží. */
+export const bezHacku = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+/** Najde věc podle jména, podle druhu (pojmenovaná sekera je pořád sekera) i podle toho, na co všechno je. */
+export function hledaSe(s: { i: string }, jmeno: string, co: string): boolean {
+  const q = bezHacku(co.trim());
+  return bezHacku(jmeno).includes(q) || (HLEDA[s.i] ||= bezHacku([ITEMS[s.i].cs, ...uziti(s.i, true)].join('|'))).includes(q);
 }

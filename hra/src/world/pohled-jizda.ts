@@ -103,7 +103,8 @@ const VZHLED: Record<string, Vzhled> = {
   an2: { v: 30, d: 25, y: 2.4, h: 10.5, svetla: { x: 5.6, y: 1.6, int: 60 } },
   spoj: { v: 16, d: 26, y: 3.2, h: 10, svetla: { x: 21.5, y: 2.7, int: 95 }, kour: [18.5, 4.4, 0x9b9994] }
 };
-VZHLED.sobi = VZHLED.sane;
+// na sobích saních se sedí bokem na kožešinách, nohy visí nad skluznicí
+VZHLED.sobi = { ...VZHLED.sane, lide: [[-1.62, 0.27, 0.26, 'sit']], druzi: [[-2.2, 0.27, 0.26, 'sit', 0]] };
 /** Osobní vlak: lokomotiva a dva vozy s teplými okny. */
 const SPOJ: [PropKind, number, number][] = [
   ['lokomotiva', 14, 5],
@@ -400,23 +401,20 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
         W.add(q.root);
         lide.push({ q, a, ski: lyze ? naLyzich(q) : undefined });
       };
-    for (const [x, y, z, a] of V.lide || []) jede1({ ...G.me.a.look, ...(lyze ? { hand: null } : {}), seed: 7 }, x, y, z, a);
+    /** kdo sedí na kraji, sedí na té straně, ze které se kouká */ const bokem = (a: string, druh: boolean) =>
+      a === 'sit' && (t0 === 'sobi' || (druh && t0 === 'drezina'));
+    for (const [x, y, z, a] of V.lide || [])
+      jede1({ ...G.me.a.look, ...(lyze ? { hand: null } : {}), seed: 7 }, x, y, bokem(a, false) ? -z * k : z, a, bokem(a, false) ? 1 + k : 1);
     // parta je vidět všude, kde je vidět hráč
     const parta = V.lide ? S.parta.filter(q => !q.vyp) : [];
     const psi = t0 === 'sane' || t0 === 'sobi' ? sprezeni(W, 2.5, t0 === 'sobi') : null;
     if (psi) {
       const p = new GB(4);
-      p.tube(
-        [
-          [1.4, 0.45, 0],
-          [3, 0.42, 0],
-          [5.2, 0.46, 0]
-        ],
-        0.014,
-        '#8c6a44',
-        { seg: 5 }
-      );
-      for (const x of [2.5, 4])
+      // tažné lano začíná na saních: psí mají oblouk vepředu, sobí ohnuté špičky skluznic
+      const sobi = t0 === 'sobi';
+      p.tube([sobi ? [0.02, 0.5, 0] : [1.4, 0.45, 0], [3, 0.42, 0], [sobi ? 3.4 : 5.2, 0.46, 0]], 0.014, '#8c6a44', { seg: 5 });
+      if (sobi) for (const s of [-1, 1]) p.tube([[-0.02, 0.44, s * 0.33], [0.02, 0.5, 0]], 0.012, '#8c6a44', { seg: 4 }); // prettier-ignore
+      for (const x of sobi ? [3] : [2.5, 4])
         for (const s of [-1, 1])
           p.tube(
             [
@@ -430,9 +428,8 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
       W.add(kus(p, { stin: false }));
     }
     (V.druzi || []).slice(0, parta.length).forEach(([x, y, z, a, s], i) => {
-      // kdo sedí na kraji drezíny, sedí na té straně, ze které se kouká
-      const bokem = t0 === 'drezina' && a === 'sit';
-      jede1({ ...podobaParty(parta[i]), ...(lyze ? { hand: null } : {}) }, x, y, t0 === 'pesky' ? z * k : bokem ? -z * k : z, a, bokem ? 1 + k : s);
+      const b = bokem(a, true);
+      jede1({ ...podobaParty(parta[i]), ...(lyze ? { hand: null } : {}) }, x, y, t0 === 'pesky' ? z * k : b ? -z * k : z, a, b ? 1 + k : s);
     });
     // kdo jede vzadu, ten se musí vejít do záběru: kamera kousek poodstoupí
     const pocet = Math.min(parta.length, V.druzi?.length || 0),

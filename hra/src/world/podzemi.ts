@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Tpl, RT } from './plan';
 import type { Rng } from '../core/rng';
 import type { GB } from '../render/geo';
-import type { Floor, Room } from './interior';
+import type { Floor, Put, Room } from './interior';
 import type { Zar } from './zarizeni';
 import type { P2 } from './level';
 import { rng } from '../core/rng';
@@ -297,6 +297,38 @@ function stredy(R: Room): Set<string> {
   }
   return o;
 }
+/** Oblouk ve zdi, kterým kanál odtéká do tmy, a mříž, co kdysi šla zvednout. */
+function oblouk(F: Floor, C: P2[], w: GB) {
+  const x0 = Math.min(...C.map(c => c[0])),
+    Z = C.filter(c => c[0] === x0).map(c => c[1]),
+    z0 = Math.min(...Z),
+    z1 = Math.max(...Z) + 1;
+  if (z1 - z0 < 2 || F.lvl.edge(x0, z0, -1, 0) !== 1) return;
+  const c = (z0 + z1) / 2,
+    r = Math.min(1.3, (z1 - z0) / 2 - 0.12);
+  // tma za obloukem: sloupce podle kružnice
+  for (let i = 0; i < 14; i++) {
+    const z = -r + ((i + 0.5) * 2 * r) / 14,
+      h = 0.25 + Math.sqrt(r * r - z * z);
+    w.at(x0 + 0.075, 0, c + z, g => g.box(0.03, h, (2 * r) / 14 + 0.004, '#07090a', { j: 0 }));
+  }
+  // kamenný věnec
+  for (let i = 0; i <= 10; i++) {
+    const a = (i / 10) * Math.PI;
+    w.at(x0 + 0.1, 0.25 + Math.sin(a) * (r + 0.1) - 0.13, c + Math.cos(a) * (r + 0.1), g => {
+      g.push().t(0, 0.13, 0).rx(-a);
+      g.t(0, -0.13, 0).box(0.14, 0.26, 0.4, i % 2 ? '#6e6a5e' : '#7d796c', { j: 0.12 });
+      g.pop();
+    });
+  }
+  for (const s of [-1, 1]) w.at(x0 + 0.1, 0, c + s * (r + 0.1), g => g.box(0.14, 0.26, 0.26, '#6a665a', { j: 0.12 }));
+  // mříž
+  for (let i = 1; i < 6; i++) {
+    const z = -r + (i * 2 * r) / 6,
+      h = 0.25 + Math.sqrt(r * r - z * z);
+    w.at(x0 + 0.13, 0.32, c + z, g => g.box(0.035, h - 0.3, 0.035, '#3d2f26', { j: 0.1 }));
+  }
+}
 export function kresliP(F: Floor, G: (id: number) => { g: GB; w: GB }) {
   const d = koho(F),
     L = F.lvl,
@@ -308,7 +340,9 @@ export function kresliP(F: Floor, G: (id: number) => { g: GB; w: GB }) {
       chodba = T === 'p_' + d;
     g.push().t(0, F.y, 0);
     w.push().t(0, F.y, 0);
-    const S = chodba && (d === 'stoky' || d === 'kolektor') ? stredy(R) : new Set<string>();
+    const kan = T === 'p_stoky3' ? KANAL.get(F) : undefined,
+      S = kan ? new Set(kan.map(c => c.join())) : chodba && (d === 'stoky' || d === 'kolektor') ? stredy(R) : new Set<string>();
+    if (kan) oblouk(F, kan, w);
     for (const [x, z] of R.cells) {
       const zdN = L.edge(x, z, 0, -1) === 1 || skalaZa(F, x, z - 1),
         zdW = L.edge(x, z, -1, 0) === 1 || skalaZa(F, x - 1, z);
@@ -389,8 +423,8 @@ const skalaZa = (F: Floor, x: number, z: number) => F.room(x, z)?.type === 'skal
 
 // ——— voda ———
 /** Černá voda: pomalu tece, lesknou se na ní lampy a po vlnkách běží slabé světlo. */
-const VODA = `{ vec2 q=vWp.xz; float a=texture2D(uNoise,q*vec2(.13,.19)+vec2(uTime*.021,-uTime*.013)).r, b=texture2D(uNoise,q*vec2(.41,.31)-vec2(uTime*.034,uTime*.02)).g;
- float v=smoothstep(.50,.62,a*.62+b*.38), t=smoothstep(.60,.68,a*.45+b*.55); diffuseColor.rgb=mix(diffuseColor.rgb*.55,diffuseColor.rgb*1.5,v)+vColor.rgb*t*.9; gGl=max(gGl,.75+.2*v); gMo=0.; gH+=(a*.5+b*.35)*.10; }`;
+const VODA = `{ vec2 q=vWp.xz; float a=texture2D(uNoise,q*vec2(.13,.19)+vec2(uTime*.021,-uTime*.013)).r, b=texture2D(uNoise,q*vec2(.11,.08)-vec2(uTime*.017,uTime*.01)).g;
+ float v=smoothstep(.42,.66,a*.6+b*.4), w=sin(q.x*5.3+a*7.+uTime*1.1)*.5+sin(q.y*6.7-b*8.+uTime*.8)*.35+sin((q.x+q.y)*11.+(a+b)*9.-uTime*1.7)*.15; diffuseColor.rgb*=mix(.7,1.6,v)+.9*smoothstep(.6,.95,w*.5+.5); gGl=max(gGl,.5); /* pod zemí se nemá odrážet žádná obloha, jen lampy */ gOb=.22; gMo=0.; gH+=w*.004+(a+b)*.012; }`;
 export function vodaMesh(cells: P2[], y: number, barva: string, o: { u?: { uDim: { value: number }; uCutY: { value: number } } } = {}): THREE.Mesh {
   const c = new THREE.Color(barva),
     P: number[] = [],
@@ -556,13 +590,42 @@ const KOMORA: Record<DruhP, Fn> = {
     m(0.6, () => P('truhla_malovana', { walls: 'NW' }));
     m(0.6, () => P('p_lampa', { walls: 'NW' }));
   },
-  lazne({ P, N, m }) {
-    P('p_bazenek', { mid: true });
+  lazne({ P, N, m, F }) {
+    P('p_bazenek', { mid: true, on: !!F.o.pz?.sr });
     N('dzbany', 1, { walls: 'NW' });
     P('p_lehatko_kamen', { walls: 'NW' });
     m(0.6, () => P('satnik') || P('skrin', { walls: 'NW' }));
   }
 };
+/** Kanál v podzemním přístavu: voda od lodí až pod oblouk ve zdi. */
+const KANAL = new WeakMap<Floor, P2[]>();
+function kanal(F: Floor, R: Room): Put | null {
+  const L = F.lvl,
+    mx = Math.round((R.x0 + R.x1) / 2 - 2.5);
+  for (const y of [R.z0, R.z0 + 1])
+    for (const x of [mx, mx + 1, mx - 1])
+      for (const s of ['WE', 'W', 'E']) {
+        const C = R.cells.filter(
+            ([a, b]) =>
+              b <= y + 2 &&
+              !(b >= y && a >= x && a < x + 5) &&
+              (b < y ? s === 'WE' || (s === 'W' ? a < x + 5 : a >= x) : a < x ? s.includes('W') : s.includes('E'))
+          ),
+          I = C.map(([a, b]) => L.i(a, b));
+        // voda vede ke zdi a nezatopí dveře
+        if (!C.some(([a, b]) => b === y && (a < x ? L.edge(a, b, -1, 0) : L.edge(a, b, 1, 0)) === 1)) continue;
+        if (I.some(i => L.solid[i] || F.keep.has(i))) continue;
+        for (const i of I) L.solid[i] = L.low[i] = 1;
+        const p = F.conn(R, []) && F.polozka(R, 'ps_stoky', x, y, 0, { on: !!F.o.pz?.sr });
+        if (p) {
+          for (let b = 0; b < 3; b++) for (let a = 0; a < 5; a++) C.push([x + a, y + b]);
+          KANAL.set(F, C);
+          return p;
+        }
+        for (const i of I) L.solid[i] = L.low[i] = 0;
+      }
+  return null;
+}
 /** Zařídí místnost podzemí. Vrací pravdu, když ji zná. */
 export function zaridP(z: Zar): boolean {
   const { F, R, P, N } = z,
@@ -615,7 +678,7 @@ export function zaridP(z: Zar): boolean {
   if (T === 'p_' + d + '3') {
     const x = Math.round((R.x0 + R.x1) / 2 - 2.5),
       y = R.z0 + (d === 'karez' || d === 'lazne' ? 2 : 1);
-    const p = F.polozka(R, 'ps_' + d, x, y, 0, { on: !!pz?.sr }, true) || P('ps_' + d, { mid: true });
+    const p = (d === 'stoky' && kanal(F, R)) || F.polozka(R, 'ps_' + d, x, y, 0, { on: !!pz?.sr }, true) || P('ps_' + d, { mid: true });
     if (p) B.srdce = [p.x, p.z, p.ry];
     if (d === 'klaster' || d === 'sklepeni' || d === 'karez') N('p_nika', 2, { walls: 'NW' });
     if (d === 'kryt' || d === 'kolektor') N('p_trubky', 2, { walls: 'NW' });
@@ -648,7 +711,7 @@ export function vodyP(F: Floor): { tece: { R: Room; c: P2[] }[]; stoji: { R: Roo
     else if (R.type === 'p_stoky' && d === 'stoky' && R.cells.length > 14) {
       const S = [...stredy(R)].map(q => q.split(',').map(Number) as P2);
       if (S.length) tece.push({ R, c: S });
-    }
+    } else if ((R.type as string) === 'p_stoky3' && KANAL.has(F)) tece.push({ R, c: KANAL.get(F)! });
   }
   return { tece, stoji };
 }

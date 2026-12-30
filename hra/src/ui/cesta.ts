@@ -206,7 +206,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
         E.fade.value = 1;
         e.style.visibility = 'hidden';
         ui.wn.classList.remove('dim');
-        await zOci(G as any, 'vuz', { auto: cim, mesto: c.kam, potme: true, cas: S.t + c.den * 1440 * noc });
+        await zOci(G as any, 'vuz', { auto: cim, mesto: c.kam, zbyva: c.km * (1 - noc), potme: true, cas: S.t + c.den * 1440 * noc });
         e.style.visibility = '';
         E.reziser = moje;
         E.fade.value = 0;

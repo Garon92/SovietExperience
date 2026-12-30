@@ -402,6 +402,26 @@ export function hroziZle(G: Hra, s: St): number {
   if (s.i === 'esus') return radsiNe(s) ? zlePoBrecce() : 0;
   return !RISK[s.i] || stranka('zaludek') || (SYROVE.has(s.i) && jdeTopit(G)) ? 0 : Math.min(0.9, RISK[s.i] * nemocV());
 }
+/**
+ * Co nabídnout, když hráč klikne na hlad nebo žízeň: každý druh jednou, ať dvojí chleba nevytlačí jablka.
+ * Napřed to, po čem nic nehrozí, a z batohu dřív než ze skladu. `dal` = kolik druhů se do prvního pohledu nevešlo.
+ */
+export function coDoplni(
+  batoh: St[],
+  sklad: St[],
+  kolik: (s: St) => number,
+  zle: (s: St) => number,
+  vse = false,
+  vejde = 8
+): { L: St[]; dal: number } {
+  const D = new Map<string, St>();
+  for (const s of [...batoh, ...sklad]) {
+    const k = s.i + '|' + it(s).cs;
+    if (kolik(s) > 0 && !D.has(k)) D.set(k, s);
+  }
+  const L = [...D.values()].sort((a, b) => zle(a) - zle(b) || kolik(b) - kolik(a));
+  return vse || L.length <= vejde ? { L, dal: 0 } : { L: L.slice(0, vejde), dal: L.length - vejde };
+}
 /** Vzal by si to ve vlaku k jídlu sám od sebe? Nic zamčeného, nic, po čem může být zle nebo se motá hlava, a léky taky ne. */
 export const snimSam = (G: Hra, s: St): boolean => vezmeSi(s, jdeTopit(G));
 /** Totéž dopředu, ještě z nástupiště. `varit` = ve vlaku jsou kamna a je čím zatopit. */

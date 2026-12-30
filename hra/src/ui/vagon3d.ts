@@ -243,7 +243,9 @@ export function fotoOdkud(
 
 /** Vlastní auto nebo stroj tak, jak zrovna vypadá: s barvou, jménem a vším, co je na něm přidělané. Na pozadí okna, poměr stran 1,6. */
 export function fotoMoje(a: { t: string; st: number; up: string[] }, mat: THREE.Material): string {
-  const { w, h } = DEF_AUTA[a.t],
+  // sobí saně jsou vzadu, vepředu je jen místo na soby: do obrázku patří samy
+  const [w, x0] = a.t === 'sobi' ? [3, -1.45] : [DEF_AUTA[a.t].w, 0],
+    { h } = DEF_AUTA[a.t],
     kol = poKoleji(a.t),
     d = w * (kol ? 0.74 : 0.7) + 1.9;
   return vyfot(
@@ -254,8 +256,8 @@ export function fotoMoje(a: { t: string; st: number; up: string[] }, mat: THREE.
     g => AUTA3D[a.t](g, g.r, { st: a.st, up: a.up, nak: plnost(a), on: true, bezKoleji: true } as any),
     () => {
       const c = new THREE.PerspectiveCamera(26, 1.6, 0.5, 160);
-      c.position.set(d * 0.95, d * 0.62 + h * 0.4, d * 1.12);
-      c.lookAt(kol ? w * 0.05 : w * 0.02, h * 0.4, 0);
+      c.position.set(x0 + d * 0.95, d * 0.62 + h * 0.4, d * 1.12);
+      c.lookAt(x0 + (kol ? w * 0.05 : w * 0.02), h * 0.4, 0);
       return c;
     },
     kol ? () => kolejnice(-w / 2 - 0.4, w / 2 + 0.4, 0) : undefined

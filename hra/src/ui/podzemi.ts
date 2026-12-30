@@ -7,6 +7,7 @@ import * as P from '../game/podzemi';
 import { audio } from '../audio/audio';
 import type { P2 } from '../world/level';
 import { RT_CS } from '../world/plan';
+import { dlazdiceVeci } from '../world/interior';
 import { el, ic, im } from './kit';
 import { T } from './rozhovor';
 
@@ -266,7 +267,7 @@ function cinDole(ui: Ui, k: string): { ic: string; l: string; c: string; y?: num
         };
   if (k !== 'srdce') return null;
   if (pz.vo && !pz.sr) return { ic: 'star', l: DRUHY_P[q.d].jm[2], c: 'p l', y: 2.4, f: () => nalez(ui) };
-  return pz.sr && q.d === 'lazne' && !dnes('lazen') ? { ic: 'bubliny', l: 'Vykoupat se', c: 'p l', y: 2, f: () => P.koupel(G) } : null;
+  return null;
 }
 
 // ——— okénka ———
@@ -351,6 +352,19 @@ export function znackyPodz(ui: Ui, L: Mk[]): Mk[] {
       if (m && b && kde) L.push({ k: 'pz' + k, p: [b[0], F.y + (m.y || 1.8), b[1]], ic: m.ic, c: m.c, l: m.l, f: r => G.act([kde], false, m.f, r) });
     };
   for (const k of ['z0', 'z1', 'z2', 'stroj', 'cerp', 'srdce']) dej(k);
+  if (!dnes('lazen'))
+    for (const p of P.bazeny(F, pz)) {
+      const r = F.rooms[p.room];
+      if ((G.visRooms.has(r.id) || r.seen) && Math.hypot(p.x - me.px, p.z - me.pz) < 16)
+        L.push({
+          k: 'baz' + p.x + ',' + p.z,
+          p: [p.x, F.y + (p.k === 'p_bazenek' ? 1.3 : 2), p.z],
+          ic: 'bubliny',
+          c: 'p l',
+          l: 'Vykoupat se',
+          f: r => G.act(dlazdiceVeci(p), true, () => P.koupel(G), r)
+        });
+    }
   return L;
 }
 /** Hotovým podzemím se dá projít rovnou k jinému poklopu. */

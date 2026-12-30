@@ -48,7 +48,7 @@ import { AUT } from '../data/auta';
 import { upV } from '../data/tuning';
 import { vezeCo } from './doprava';
 import { kartonKasy, lampyVlaku, nadrazi, usadVlak } from './nadrazi';
-import { Floor, Flat, Room, MODRA, OHNE } from '../world/interior';
+import { Floor, Flat, Room, MODRA, OHNE, VISI_NA } from '../world/interior';
 import { Level, P2, Box, Door, E_OPEN } from '../world/level';
 import { FH, Bld } from '../world/panelak';
 import { PROPS, propBox } from '../world/props';
@@ -181,7 +181,7 @@ import { poSoustu, snezTise, vecerni } from './pouziti';
 import { hrozil } from './domovnik';
 /** Kde může ležet cihla nebo hrst součástek. */
 /** Kde je na první pohled vidět, že je plno. */
-const PLNE = ['uhlak', 'obili', 'bavlna', 'kozesiny', 'vojsko', 'hrob', 'kompoty', 'brambory', 'zila', 'truhlarna', 'sarkofag'];
+const PLNE = ['haky', 'uhlak', 'obili', 'bavlna', 'kozesiny', 'vojsko', 'hrob', 'kompoty', 'brambory', 'zila', 'truhlarna', 'sarkofag'];
 /** Kde se dobrá věc najít má: bývá za zámkem, u vojska, nebo k ní vede jiná práce. */
 const VYJIMKY = new Set(['kufr', 'truhla', 'vojsko', 'zbrane', 'trezor', 'oltar', 'sarkofag', 'sklep']);
 const DO_KAMEN = ['krabice', 'bedna', 'dilna', 'garaz', 'sklep', 'odpad', 'kocarek'];
@@ -1087,6 +1087,7 @@ export class Game {
       pz: this.c.pz,
       topi: hori(this) && !!this.c.stations.kamna,
       snih: snihNaOknech(this.c.kraj),
+      prazdne: (id: string) => !!this.c.boxes[id] && !this.c.boxes[id].length,
       bezProudu: this.bezProudu(b, sec),
       novy: this.c.pristav?.some(p => p.b === b && obytne(p)) ? (n: number) => !bydli(this as any, fk(b, sec, f, n)) : undefined,
       zije: !!verejnaStavba(this.c, b),
@@ -1597,6 +1598,8 @@ export class Game {
   }
   /** „Pořádek musí být“: kdo vybere bednu do dna, naštve dům. */
   vybrano(b: Box) {
+    // z čeho se bere, co je na tom vidět, na tom po vybrání nic nezůstane
+    if (VISI_NA.has(b.kind as string) && this.empty(b)) this.rebuild();
     const k = 'por:' + b.id;
     if (!this.rule('poradek') || this.c.met[k] || b.id.startsWith('u:') || mujPytel(b.id) || this.isStore(b)) return;
     this.c.met[k] = 1;

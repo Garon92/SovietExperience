@@ -93,7 +93,7 @@ vec4 plamen(vec3 q,vec2 wh){
 `;
 /** Lesk: sklo, led a kov mají ve vrcholech záporné „emi“ (−1 = sklo, −0.3 = matný kov). */
 const LESK = `
-float gGl=0.,gH=0.,gCl=1.,gVo=0.,gLo=-1.,gMo=1.;
+float gGl=0.,gH=0.,gCl=1.,gVo=0.,gLo=-1.,gMo=1.,gOb=1.;
 `;
 const LAMB = THREE.ShaderChunk.lights_lambert_pars_fragment.replace(
   'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
@@ -291,7 +291,7 @@ export function wmat(o: WO = {}): WMat {
         '#include <opaque_fragment>',
         `
       if(uAur.x>.004){ float q=(vWp.x*.8+vWp.z*.55)*.034, n1=texture2D(uNoise,vec2(vWp.x-vWp.z,uAur.y*1.6)*.0046).r, w=q+n1*1.7+sin(uAur.y*.13+(vWp.x-vWp.z)*.05)*.22; float b=pow(.5+.5*sin(w*6.283),4.)*(.35+1.1*texture2D(uNoise,vec2(w*.22,uAur.y*.011)).g); vec3 ac=mix(vec3(.08,.95,.44),vec3(.46,.20,.95),smoothstep(.30,.95,.5+.5*sin(w*2.7+uAur.y*.05))); outgoingLight+=(diffuseColor.rgb*saturate(vWn.y*.7+.3)+vec3(.35*max(gGl,0.)))*ac*b*uAur.x; }
-      if(gGl>0.){ float fr=.10+.90*pow(1.-saturate(normal.z),2.6),cl=smoothstep(.36,.66,texture2D(uNoise,gVo>0.?vWp.xz*.0085+vec2(uTime*.0011,uTime*.0007)+gH*.05:vec2(vWp.x-vWp.z,vWp.y*1.4)*.031+vWp.xz*.012).r); outgoingLight+=uSky*gGl*fr*(.35+1.5*cl); }
+      if(gGl>0.){ float fr=.10+.90*pow(1.-saturate(normal.z),2.6),cl=smoothstep(.36,.66,texture2D(uNoise,gVo>0.?vWp.xz*.0085+vec2(uTime*.0011,uTime*.0007)+gH*.05:vec2(vWp.x-vWp.z,vWp.y*1.4)*.031+vWp.xz*.012).r); outgoingLight+=uSky*gGl*gOb*fr*(.35+1.5*cl); }
       ${
         o.mask
           ? `{ vec4 mk=texture2D(uMask,(vWp.xz-uMaskInfo.xy)*uMaskInfo.zw); float vis=mk.r,ex=mk.g; float gl=dot(totalEmissiveRadiance,vec3(.333)); vec3 mem=mix(vec3(dot(outgoingLight,vec3(.3,.59,.11))),outgoingLight,.55)*vec3(.50,.54,.60); float hi=clamp((vWp.y-1.)/16.,0.,1.);

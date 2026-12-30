@@ -63,6 +63,7 @@ export const TRUHLY: Record<string, string> = {
   brambory: 'hromada brambor',
   kotel: 'varný kotel',
   mrazak: 'mrazák',
+  haky: 'háky v mrazírně',
   pracka: 'pračka',
   truhla: 'malovaná truhla',
   jurta: 'jurta',

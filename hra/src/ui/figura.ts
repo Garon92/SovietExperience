@@ -45,6 +45,7 @@ export class Figura {
   private klid = 0;
   private t = 0;
   private vyska = 2;
+  /** jak dlouho ještě předvádí, co si vzala */ private predvadi = 0;
   constructor(look: Look, w: number, h: number, vyska = 1.92) {
     if (!r) zaloz();
     ziva?.konec();
@@ -77,6 +78,7 @@ export class Figura {
       if (dt < 0.015) return;
       l = n;
       this.t += dt;
+      if (this.predvadi && (this.predvadi -= dt) <= 0) this.stuj();
       this.klid += dt;
       if (this.klid > 2.5) this.cil += (0.35 + Math.sin(this.t * 0.35) * 0.45 - this.cil) * dt * 0.8;
       this.ry += (this.cil - this.ry) * (1 - Math.exp(-dt * 9));
@@ -103,9 +105,15 @@ export class Figura {
     cam.lookAt(0, v * 0.475, 0);
     cam.updateProjectionMatrix();
   }
-  /** Krátký pohyb: oblékl se, zkusil zbraň. */
+  /** Krátký pohyb: oblékl se, zkusil zbraň. Míření i hrabání v batohu běží dokola, konec si hlídá figurka sama. */
   hraj(a: Anim) {
-    this.a.play(a, { once: () => this.a.play('idle') } as any);
+    this.a.play(a, { once: () => this.stuj() } as any);
+    this.predvadi = 1.8;
+  }
+  /** Zase jen stojí: třeba když věc, kterou předváděla, už na sobě nemá. */
+  stuj() {
+    this.predvadi = 0;
+    this.a.play('idle');
   }
   konec() {
     if (ziva !== this) return;

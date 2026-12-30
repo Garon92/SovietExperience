@@ -34,9 +34,11 @@ import { plastVlaku } from './vlak-plast';
 import { OTEVRENE } from './vozy-pancir';
 import { stupen } from '../data/tuning';
 import { bezPricek, dilyHaly, HalaO, kresliHalu, tocHalu, Vnitrek, zaridHalu } from './hala';
-/** Místnosti s jednou hlavní věcí: kotelna bez kotle a bar bez pultu by nebyly k poznání. */
 /** Co do domu, který si lidé zrovna postavili, nepatří. */
 const ZPUSTLE = new Set<string>(['sut', 'sut_velka', 'ohorely']);
+/** Z čeho se bere rovnou, co je na tom vidět: po vybrání zůstanou holé háky a holé pytle. */
+export const VISI_NA = new Set(['p_maso', 'p_houby']);
+/** Místnosti s jednou hlavní věcí: kotelna bez kotle a bar bez pultu by nebyly k poznání. */
 const PODLE_CEHO = new Set(['kotle', 'prepazky', 'turbiny', 'bazen', 'lazen', 'recepce', 'herna', 'bar', 'sal']);
 export interface Room {
   id: number;
@@ -243,6 +245,7 @@ export class Floor {
       /** stupeň paland a ve kterém bytě bydlí hráčovi lidé */ palandy?: number;
       bydli?: (flat: number) => boolean;
       /** patro přestavěné na halu */ hala?: HalaO;
+      /** schránka, kterou už hráč vybral do dna */ prazdne?: (id: string) => boolean;
     } = {}
   ) {
     const r = (this.r = rng(hash([seed, b.id, sec, f].join('/')))),
@@ -919,6 +922,7 @@ export class Floor {
   }
   private add(p: Put, x: number, z: number, w: number, h: number) {
     this.podleOkna(p);
+    if (VISI_NA.has(p.k as string) && this.o.prazdne?.(this.lvl.id + ':' + p.k + x + ',' + z)) p.broken = true;
     this.puts.push(p);
     if (NASTENNE.has(p.k)) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.visi.add(this.lvl.i(x + i, z + j));
     const d = PROPS[p.k] as any;
@@ -995,7 +999,7 @@ export class Floor {
   private vid?: Int32Array;
   private vidT = 0;
   /** Místnost musí zůstat průchozí: dveřní dlaždice spojené a ke každé schránce se dá dojít. */
-  private conn(R: Room, extra: { x: number; z: number; w: number; d: number }[] = [], /** odtud se nezačíná, dokud je odkud jinud */ ja = -1) {
+  conn(R: Room, extra: { x: number; z: number; w: number; d: number }[] = [], /** odtud se nezačíná, dokud je odkud jinud */ ja = -1) {
     const L = this.lvl,
       map = this.map,
       W = L.w,
@@ -1199,6 +1203,8 @@ export class Floor {
       if (F?.brick || (R.flat && this.o.novy?.(R.flat))) continue;
       // dodatečně otevřený byt má vlastní náhodu, ať se zbytek patra nezmění
       this.r = r = F?.odzdeno || F?.ceka ? rng(hash(this.lvl.id + 'cihly' + R.id)) : r0;
+      // v podzemí má svoji náhodu každá místnost: voda, proud ani nález v jedné nepřerovnají regály v ostatních
+      if (this.b.podz && this.f === -2) this.r = r = rng(hash(this.lvl.id + 'pz' + R.id));
       if (F?.odzdeno && (R.type === 'obyvak' || R.type === 'garsonka')) P(R, 'trezor');
       if (R.type === 'skala') continue;
       if (this.nova && R.type === 'kuchyn' && !F && this.b.vez == null) {

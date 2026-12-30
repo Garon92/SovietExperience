@@ -160,8 +160,10 @@ async function hra(jmena) {
       }
     }
     // mimo políčko klávesy fungují dál
-    await p.eval('se.ui.close(); se.ui.st.on && se.ui.st.cmd("x"); 1');
+    // příhoda, která by zrovna teď přišla, by otevřela svoje okno místo batohu
+    await p.eval('se.G.ui.situace = () => Promise.resolve(); se.ui.close(); se.ui.st.on && se.ui.st.cmd("x"); 1');
     await p.wait(400);
+    await p.eval('se.ui.cur && se.ui.close(true); 1');
     await naber(p, 'i');
     await p.wait(200);
     ok('mimo políčko klávesa pořád otevře batoh', (await p.eval('se.ui.cur')) === 'bag', await p.eval('[se.ui.cur, se.G.mode]'));

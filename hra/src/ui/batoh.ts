@@ -10,6 +10,7 @@ import type { St } from '../core/state';
 import {
   S,
   mistoZbrani,
+  prohodZbrane,
   it,
   same,
   add,
@@ -34,10 +35,10 @@ import {
 import { mn } from '../core/rod';
 import { ITEMS, QN, type Slot } from '../data/items';
 import { DRUHY_V, jeDruh, poradiD, type DruhV } from '../data/druhy';
-import { uziti } from '../data/uziti';
+import { hledaSe, uziti } from '../data/uziti';
 import { PERKS, MOD, Mod } from '../data/rules';
 import { POV, rodem, postavicka } from '../data/postava';
-import { hroziZle, jdePouzit, kolemVoda, kolikDa, pouzijZ } from '../game/pouziti';
+import { coDoplni, hroziZle, jdePouzit, kolemVoda, kolikDa, pouzijZ } from '../game/pouziti';
 import { AUT, veVete } from '../data/auta';
 import { cz, autaTu, autoJm, kapacita, nakladK, nespaleno, vCisterne, vejde, lehkeLetadlo, zabira, type Kam, hotove } from '../game/obchod';
 import { jeZasoba, kusu, kVylozeni, vedle, srovnej, uneseZ, vyloz } from '../game/veci';
@@ -130,24 +131,27 @@ export function doplnOkno(ui: Ui, k: string) {
   ui.cur = 'dopl:' + k;
   ui.wn.className = 'on';
   ui.wn.append(e);
+  let vse = false;
   const kresli = () => {
     const kol = k === 'water' ? kolemVoda(G) : null;
     const zle = (s: St) => hroziZle(G, s),
-      // napřed to, po čem nic nehrozí; na riskantní dojde v nouzi, ale ať je vidět, co stojí
-      L = [...S.inv, ...(G.isHome() ? S.store : [])].filter(s => kolik(s) > 0).sort((a, b) => zle(a) - zle(b) || kolik(b) - kolik(a));
+      { L, dal } = coDoplni(S.inv, G.isHome() ? S.store : [], kolik, zle, vse),
+      zeSkladu = L.some(s => !S.inv.includes(s));
     e.innerHTML = `<h3>${ic(N[0])}${N[1]}</h3>${
       L.length
-        ? `<div style="display:flex;flex-wrap:wrap;gap:6px;max-width:338px">${L.slice(0, 8)
-            .map(
-              (s, i) =>
-                `<div style="text-align:center">${itm(s, i)}<b style="font:13px 'Russo One';color:var(--dobre)">+${Math.round(kolik(s))}</b>${
-                  zle(s)
-                    ? `<b style="display:flex;gap:3px;justify-content:center;align-items:center;font:13px 'Russo One';color:var(--zle)" data-tip="Může ti být zle|Otrava jídlem s touhle šancí.">${ic('otrava')}${Math.round(zle(s) * 100)} %</b>`
-                    : ''
-                }</div>`
-            )
-            .join('')}</div>`
+        ? `<div style="display:flex;flex-wrap:wrap;gap:6px;max-width:338px">${L.map(
+            (s, i) =>
+              `<div style="text-align:center">${itm(s, i)}<b style="display:flex;gap:3px;justify-content:center;align-items:center;font:13px 'Russo One';color:var(--dobre)">+${Math.round(kolik(s))}${S.inv.includes(s) ? '' : `<i style="display:contents;color:var(--t3)">${ic('home')}</i>`}</b>${
+                zle(s)
+                  ? `<b style="display:flex;gap:3px;justify-content:center;align-items:center;font:13px 'Russo One';color:var(--zle)" data-tip="Může ti být zle|Otrava jídlem s touhle šancí.">${ic('otrava')}${Math.round(zle(s) * 100)} %</b>`
+                  : ''
+              }</div>`
+          ).join('')}</div>`
         : `<div class="mono" style="font-size:15px;color:var(--t2);max-width:250px">${N[2]}</div>`
+    }${dal ? `<button class="o" data-dalsi="1" style="margin-top:9px;width:100%">${ic('dolu')}${mn(dal, 'další druh', 'další druhy', 'dalších druhů')}</button>` : ''}${
+      zeSkladu
+        ? `<div style="display:flex;gap:6px;align-items:center;margin-top:7px;font:14px 'PT Sans Narrow';color:var(--t3)">${ic('home')}leží doma ve skladu</div>`
+        : ''
     }${kol ? `<button class="o" data-kolem="1" style="margin-top:9px;width:100%">${ic(kol.ic)}${kol.cs}<small>${kol.t}</small></button>` : ''}`;
     e.onclick = ev => {
       ev.stopPropagation();
@@ -157,6 +161,10 @@ export function doplnOkno(ui: Ui, k: string) {
         ui.hud();
         if (ui.cur === 'dopl:' + k) kresli();
         return;
+      }
+      if ((ev.target as HTMLElement).closest('[data-dalsi]')) {
+        vse = true;
+        return kresli();
       }
       const x = (ev.target as HTMLElement).closest('.it[data-k]') as HTMLElement,
         s = x && L[+x.dataset.k!];
@@ -274,18 +282,9 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     icK = (k: Kam) => (k === DOMA ? 'home' : k === TADY || k === 'sklad' ? 'crate' : AUT[autaTu().find(a => a.id === k)!.t].ic),
     sedi = (s: St) => {
       const d = it(s);
-      return (
-        jeDruh(s.i, tab) &&
-        (jenQ < 0 || (uroven(s) === jenQ && (!!d.slot || jenQ > 0))) &&
-        (!hled || bez(d.cs).includes(bez(hled)) || uziti(s.i).some(u => bez(u).includes(bez(hled))))
-      );
+      return jeDruh(s.i, tab) && (jenQ < 0 || (uroven(s) === jenQ && (!!d.slot || jenQ > 0))) && (!hled || hledaSe(s, d.cs, hled));
     },
-    /** nahoře je vybraný druh, úroveň nebo hledání */ jenNeco = () => !!tab || jenQ >= 0 || !!hled,
-    bez = (t: string) =>
-      t
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '');
+    /** nahoře je vybraný druh, úroveň nebo hledání */ jenNeco = () => !!tab || jenQ >= 0 || !!hled;
   let L: Record<string, St[]> = {};
   const hlava = () => {
     const n = (c: DruhV | '') => [...S.inv, ...(kam ? sada('store') : [])].filter(s => jeDruh(s.i, c)).length;
@@ -627,6 +626,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       add(S.inv, s);
       if (k === 'svetlo') S.torch = false;
       G.dress();
+      fig.stuj();
     } else if (a === 'put' || a === 'take') {
       const m = a === 'put' && kam && kam !== TADY ? Math.min(n, vejde(kam, s.i)) : n;
       if (a === 'put' && !kam) return;
@@ -763,6 +763,18 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       d = it(t.s),
       // puštěná na konkrétní místo pro zbraň patří tam; na postavu si hra vybere sama
       sl = (document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-s]') as HTMLElement | null)?.dataset.s;
+    if (k === 'eq' && t.k === 'eq' && d.slot === 'zbran' && (sl === 'zbran' || sl === 'zbran2')) {
+      // z ruky do ruky: co je v té druhé, jde na uvolněné místo, nabité tak, jak je
+      if (slotOf(t.s) === sl) return kresli();
+      prohodZbrane(sl);
+      G.dress();
+      G.look2();
+      audio.sfx('clank', { vol: 0.6 });
+      fig.look(vzhled());
+      G.save();
+      ui.hud();
+      return kresli();
+    }
     if (k === 'eq' && t.k !== 'eq') {
       if (d.slot) return udelej('on', t.s, t.k, t.s.n, d.slot === 'zbran' && (sl === 'zbran' || sl === 'zbran2') ? sl : undefined);
       if (jdePouzit(t.s)) return udelej('use', t.s, t.k);
@@ -865,6 +877,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     }
     if (t.closest('[data-lep]')) {
       for (const [s, k] of lepsi()) ui.equip(s, sada(k));
+      fig.look(vzhled());
       sel = null;
       audio.sfx('loot');
       fig.hraj('search');

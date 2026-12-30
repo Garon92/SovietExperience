@@ -25,12 +25,12 @@ export const DEF_PODZ = slovnik({
   p_krystaly: { w: 1, d: 1, h: 0.9, solid: true, cs: 'Krystaly' },
   p_solsocha: { w: 1, d: 1, h: 1.9, solid: true, cs: 'Socha ze soli' },
   p_ledkus: { w: 1, d: 1, h: 1.1, solid: true, cs: 'Led' },
-  p_maso: { w: 2, d: 1, h: 2, solid: true, box: 'kuchyn', cs: 'Háky s masem' },
+  p_maso: { w: 2, d: 1, h: 2, solid: true, box: 'haky', cs: 'Háky s masem' },
   p_houby: { w: 2, d: 1, h: 1.3, solid: true, box: 'kuchyn', cs: 'Hlívy' },
   p_sudvelky: { w: 2, d: 2, h: 2.1, solid: true, box: 'vino', cs: 'Obří sud' },
   p_luzko_kamen: { w: 2, d: 1, h: 0.6, solid: true, box: 'postel', cs: 'Kamenné lože' },
   p_lehatko_kamen: { w: 2, d: 1, h: 0.6, solid: true, cs: 'Vyhřívaná lavice' },
-  p_bazenek: { w: 2, d: 2, h: 0.5, solid: true, cs: 'Horká voda' },
+  p_bazenek: { w: 2, d: 2, h: 0.5, solid: true, cs: 'Kamenný bazének' },
   ps_stoky: { w: 5, d: 3, h: 2.4, solid: true, cs: 'Podzemní přístav' },
   ps_kryt: { w: 5, d: 3, h: 2.6, solid: true, cs: 'Svítící plán města' },
   ps_kata: { w: 5, d: 3, h: 2.2, solid: true, cs: 'Tiskařský lis' },
@@ -796,7 +796,7 @@ export const PODZEMNI: Record<PodzProp, Kr> = {
     for (let i = 0; i < 5; i++)
       g.at(r.f(-0.4, 0.4), 0, r.f(-0.4, 0.4), g => g.box(r.f(0.06, 0.16), r.f(0.04, 0.1), r.f(0.06, 0.14), '#a9cfe0', { e: -0.9 }), r.f(0, 3));
   },
-  p_maso(g, r) {
+  p_maso(g, r, o) {
     for (const x of [-0.92, 0.92]) valec(g, [x, 0, -0.1], [x, 1.98, -0.1], 0.05, DR, 7);
     valec(g, [-1, 1.95, -0.1], [1, 1.95, -0.1], 0.05, DR, 7);
     for (let i = 0; i < 4; i++) {
@@ -815,7 +815,8 @@ export const PODZEMNI: Record<PodzProp, Kr> = {
         '#8a8a84',
         { seg: 4 }
       );
-      if (r.ch(0.15)) continue;
+      // co hráč sundal, to už tu nevisí
+      if (r.ch(0.15) || o.broken) continue;
       g.at(x, 1.24, -0.1, g => {
         g.push().s(1, 1.9, 0.62).ry(r.f(-0.5, 0.5));
         blob(g, 0.17, 0.28, 0.2, (p: V3) => mx(mx('#7c2f28', '#d3b6a8', sst(0.5, 0.75, nz2(p[0] * 8, p[1] * 5, p[2] * 8))), '#cfe0e8', 0.25), {
@@ -830,7 +831,7 @@ export const PODZEMNI: Record<PodzProp, Kr> = {
     // jinovatka na zemi
     hladina(g, 0.7, (p: V3) => mx('#7f9caa', '#c6dbe4', nz(p[0] * 4, p[2] * 4)), { seg: 14, e: -0.5 });
   },
-  p_houby(g, r) {
+  p_houby(g, r, o) {
     // pytle s hlívou na regálu, jemně světélkují
     for (const x of [-0.92, 0.92]) for (const z of [-0.4, 0.05]) valec(g, [x, 0, z], [x, 1.3, z], 0.03, DR, 5);
     for (const y of [0.22, 0.82]) {
@@ -840,7 +841,7 @@ export const PODZEMNI: Record<PodzProp, Kr> = {
         g.at(x, y + 0.2, -0.18, g =>
           blob(g, 0.2, 0.19, 0.2, (p: V3) => mx('#8d8674', '#5a5446', nz(p[0] * 9, p[1] * 9, p[2] * 9)), { seg: 9, n: 6, pow: 0.8, amp: 0.1, s: i })
         );
-        for (let k = 0; k < 6; k++) {
+        for (let k = 0; k < 6 && !o.broken; k++) {
           const a = r.f(0.2, PI - 0.2),
             h = r.f(-0.08, 0.14);
           g.at(x + Math.cos(a) * 0.2, y + 0.2 + h, -0.18 + Math.sin(a) * 0.2, g =>
@@ -950,29 +951,28 @@ export const PODZEMNI: Record<PodzProp, Kr> = {
       g.pop();
     });
   },
-  p_bazenek(g, r) {
+  p_bazenek(g, r, o) {
     const M: CF = (p: V3) => mx('#b9ae93', '#7d8f88', sst(0.45, 0.62, nz2(p[0] * 3, p[1] * 3, p[2] * 3)));
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * TAU + PI / 8,
         q = a + TAU / 8;
       nos(g, [Math.cos(a) * 0.86, 0.2, Math.sin(a) * 0.86], [Math.cos(q) * 0.86, 0.2, Math.sin(q) * 0.86], 0.24, 0.4, M, { e: -0.4 });
     }
-    g.at(0, 0.3, 0, g => hladina(g, 0.82, (p: V3) => mx('#1f7f7c', '#8fe6d6', sst(0.46, 0.64, nz2(p[0] * 4 + 2, p[2] * 4))), { seg: 16, e: 0.42 }));
+    g.at(0, 0.3, 0, g =>
+      hladina(g, 0.82, (p: V3) => mx(o.on ? '#1f7f7c' : '#22383a', o.on ? '#8fe6d6' : '#4a6a68', sst(0.46, 0.64, nz2(p[0] * 4 + 2, p[2] * 4))), {
+        seg: 16,
+        e: 0.42
+      })
+    );
+    // horká voda přiteče, až hráč pustí pramen
+    if (!o.on) return;
     g.kour(0, 0.4, 0, 0.35);
     for (let i = 0; i < 3; i++) g.at(r.f(-0.4, 0.4), 0.305, r.f(-0.4, 0.4), g => hladina(g, r.f(0.03, 0.07), '#c9f6ea', { seg: 8, e: 0.5 }));
   },
 
   // ═════════ síně ═════════
   ps_stoky(g, r) {
-    // molo, dvě loďky, lampy s jmény
-    patch(
-      g,
-      14,
-      8,
-      (u, v) => [lp(-2.5, 2.5, u), 0.035, lp(1.5, -1.5, v)],
-      (p: V3) => mx('#0b1512', '#2f4a40', sst(0.5, 0.68, nz2(p[0] * 2, p[2] * 3))),
-      { e: -1, flat: true }
-    );
+    // molo, loďky a lampy s jmény; voda pod nimi patří místnosti (kanál v podzemi.ts)
     for (let i = 0; i < 11; i++) kv(g, -2.2 + i * 0.44, 0.3, -1.02, 0.4, 0.06, 0.92, DR, { b: 0.01, rz: r.f(-0.015, 0.015) });
     for (const x of [-2.2, -0.7, 0.8, 2.2]) for (const z of [-1.4, -0.62]) valec(g, [x, 0, z], [x, 0.36 + (z > -1 ? 0.5 : 0), z], 0.07, DR, 7);
     const lod = (x: number, z: number, ry: number, c: string, j: number) =>

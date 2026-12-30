@@ -6,6 +6,7 @@ import { rng } from '../core/rng';
 import { makeActor } from '../render/actors';
 import { podobaParty } from '../game/podoba';
 import type { Crew } from '../core/state';
+import { naUhli } from '../data/auta';
 import type { Kuzel } from '../render/engine';
 import { nos } from './dominanty';
 import { SEZ } from './sezona';
@@ -889,6 +890,219 @@ function lokomotiva(pancir: boolean): Vuz {
     }
   };
 }
+/** Kabina dieselu: pult s budíky, kolo kontroléru, dvě okna se stěrači a před nimi kapota motoru. Kolos má pancíř a jen úzké průzory. */
+function dieselka(kolos: boolean): Vuz {
+  const G = new THREE.Group(),
+    g = new GB(27),
+    BARVA = kolos ? '#4c5444' : '#355244',
+    UVNITR = kolos ? '#454a3e' : '#7d8a74',
+    Y = 3.05,
+    Z = 0.62,
+    D = 2.62,
+    W = 2.9,
+    X = 0.92,
+    /** spodní a horní hrana oken */ O0 = kolos ? 2.86 : 2.72,
+    O1 = kolos ? 3.24 : 3.44,
+    L = kolos ? 6.4 : 5.2,
+    KAP = 2.42,
+    /** budíky: posun napříč a poloměr */ BUD: [number, number][] = [
+      [-0.24, 0.042],
+      [-0.12, 0.042],
+      [0.03, 0.064],
+      [0.18, 0.042],
+      [0.3, 0.042]
+    ],
+    ZB = Z + 0.16,
+    YB = D + 0.105;
+  // pult: šikmá deska přes celou šířku, pod ní skříň
+  g.at(X - 0.26, D - 0.95, 0, g => g.box(0.5, 0.86, W, '#2f3a34', { j: 0.03, ao: 0.1 }));
+  g.push()
+    .t(X - 0.28, D - 0.03, 0)
+    .rz(0.42);
+  g.box(0.56, 0.05, W, '#39443d', { j: 0.03, ao: 0 });
+  // páčky a kontrolky po celé délce pultu
+  for (let i = 0; i < 9; i++) {
+    const z = Z - 0.36 + i * 0.075;
+    g.at(-0.13, 0.05, z, g => g.cyl(0.007, 0.009, 0.045, KOV, { seg: 6, ao: 0 }));
+    g.at(-0.05, 0.05, z, g =>
+      g.cyl(0.009, 0.009, 0.006, ['#6ad08a', '#ffb45c', '#ff5a3a'][((i * 5) % 7) % 3], { seg: 8, ao: 0, e: i % 3 === 1 ? 1.3 : -0.2 })
+    );
+  }
+  g.pop();
+  // budíky: tlak vzduchu, rychlost, otáčky, teplota
+  g.at(X - 0.1, YB - 0.085, ZB + 0.03, g => g.box(0.12, 0.17, 0.74, '#222a26', { ao: 0, j: 0.02 }));
+  for (const [z, r] of BUD) {
+    g.push()
+      .t(X - 0.165, YB, ZB + z)
+      .ry(-Math.PI / 2);
+    budik(g, r, '#d9e0a8', -2.1, 2.1);
+    g.pop();
+  }
+  // čelní stěna: pod okny, nad okny a sloupky mezi nimi
+  g.at(X, D - 0.7, 0, g => g.box(0.09, O0 - D + 0.7, W, UVNITR, { ao: 0, j: 0.03 }));
+  g.at(X, O1, 0, g => g.box(0.09, 0.5, W, UVNITR, { ao: 0, j: 0.03 }));
+  for (const [z, w] of kolos
+    ? [
+        [-W / 2, 0.42],
+        [-0.42, 0.62],
+        [W / 2, 0.42]
+      ]
+    : [
+        [-W / 2, 0.2],
+        [-0.06, 0.16],
+        [W / 2, 0.2]
+      ])
+    g.at(X, O0, z, g => g.box(0.1, O1 - O0, w, UVNITR, { ao: 0, j: 0.03 }));
+  // rámy a parapet
+  for (const y of [O0, O1]) nos(g, [X - 0.05, y, -W / 2], [X - 0.05, y, W / 2], 0.03, 0.035, '#23211f', { cap: false });
+  g.at(X - 0.35, O1 + 0.26, 0, g => g.box(1.6, 0.05, W, '#5a6456', { bottom: true, ao: 0 }));
+  for (const s of [-1, 1]) {
+    g.at(0.1, D - 1, (s * W) / 2, g => g.box(1.8, 1.1, 0.06, UVNITR, { ao: 0, j: 0.03 }));
+    nos(g, [0.35, D, (s * W) / 2], [0.35, O1 + 0.2, (s * W) / 2], 0.07, 0.06, UVNITR, { cap: false });
+  }
+  if (kolos)
+    // pancíř nad průzory je sešroubovaný
+    for (let i = 0; i < 11; i++) for (const y of [O1 + 0.07, O0 - 0.08]) g.at(X - 0.05, y, -1.3 + i * 0.26, g => g.sph(0.016, '#6f7462', { seg: 5 }));
+  // houkačka na řetízku a rukavice na pultu
+  nos(g, [X - 0.12, O1 + 0.24, Z - 0.5], [X - 0.12, O1 - 0.02, Z - 0.5], 0.006, 0.006, KOV, { cap: false });
+  g.at(X - 0.12, O1 - 0.05, Z - 0.5, g => g.sph(0.02, '#8a2f22', { seg: 8 }));
+  // brzdič: mosazný ventil s klikou po pravé ruce
+  g.at(X - 0.42, D - 0.1, Z + 0.46, g => {
+    g.cyl(0.035, 0.045, 0.16, '#9a7a3a', { seg: 12, ao: 0 });
+    g.at(0, 0.16, 0, g => g.cyl(0.05, 0.05, 0.02, '#b08a44', { seg: 14, ao: 0 }));
+    nos(g, [0, 0.175, 0], [-0.13, 0.2, -0.03], 0.018, 0.022, '#6a4a26');
+    palcak(g, [-0.13, 0.205, -0.03], [-0.62, -0.18, 0.12], 1);
+  });
+  // ——— před okny ———
+  // kapota motoru s bočními mřížemi, lávka a zábradlí
+  g.at(X + 0.1 + L / 2, 1.5, 0, g => g.box(L, KAP - 1.5, 1.7, BARVA, { j: 0.03 }));
+  g.at(X + 0.1 + L / 2, KAP, 0, g => g.box(L, 0.07, 1.36, BARVA, { j: 0.03 }));
+  for (let i = 0; i < (kolos ? 3 : 2); i++) {
+    // větráky chladiče a výfuk na střeše kapoty
+    const x = X + 1.7 + i * 1.35;
+    g.at(x, KAP + 0.07, 0, g => {
+      g.cyl(0.42, 0.45, 0.07, '#26302a', { seg: 20 });
+      g.at(0, 0.07, 0, g => {
+        for (let k = 0; k < 4; k++)
+          nos(
+            g,
+            [Math.cos(k * 0.785) * 0.4, 0.01, Math.sin(k * 0.785) * 0.4],
+            [-Math.cos(k * 0.785) * 0.4, 0.01, -Math.sin(k * 0.785) * 0.4],
+            0.02,
+            0.025,
+            '#5c665c'
+          );
+      });
+    });
+  }
+  g.at(X + 0.75, KAP + 0.05, -0.42, g => g.cyl(0.11, 0.13, 0.34, '#1d1c1b', { seg: 12 }));
+  for (const s of [-1, 1]) {
+    g.at(X + 0.1 + L / 2, 1.42, s * 1.12, g => g.box(L, 0.05, 0.55, '#33352f', { j: 0.05 }));
+    nos(g, [X + 0.3, 2.3, s * 1.34], [X + L, 2.3, s * 1.34], 0.035, 0.035, '#c9b25a');
+    for (let i = 0; i < 5; i++)
+      nos(g, [X + 0.4 + (i * (L - 0.5)) / 4, 1.45, s * 1.34], [X + 0.4 + (i * (L - 0.5)) / 4, 2.3, s * 1.34], 0.03, 0.03, '#c9b25a');
+    if (kolos) for (let i = 0; i < 4; i++) g.at(X + 0.9 + i * 1.5, 1.45, s * 1.38, g => g.box(1.46, 0.7, 0.05, '#5a614e', { j: 0.05 }));
+  }
+  // reflektor na konci kapoty
+  g.at(X + L - 0.1, KAP + 0.07, 0, g => {
+    g.box(0.34, 0.32, 0.44, '#2b2f2a', { j: 0.03 });
+  });
+  G.add(dil(g, { snih: SEZ.snih * 0.4, grunge: 0.35 }));
+  // sklo se sněhem a se stěrači, pro každé okno zvlášť
+  const mS: THREE.MeshBasicMaterial[] = [],
+    ster: THREE.Group[] = [],
+    okna = kolos
+      ? [
+          [-0.98, 0.52],
+          [0.57, 1.36]
+        ]
+      : [
+          [-0.75, 1.2],
+          [0.7, 1.36]
+        ];
+  for (const [z, w] of okna) {
+    const h = O1 - O0,
+      R = Math.min(h * 0.95, 0.62),
+      m = new THREE.MeshBasicMaterial({ map: sklo(w, h, [[0.02, 0]], R, SEZ.snih), transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      S = new THREE.Group(),
+      pl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m),
+      q = new THREE.Group(),
+      s = new GB(2);
+    mS.push(m);
+    pl.renderOrder = 60;
+    S.position.set(X + 0.03, (O0 + O1) / 2, z);
+    S.rotation.y = -Math.PI / 2;
+    s.at(0, 0, -0.012, g => g.box(0.012, R * 0.82, 0.01, '#22211f', { ao: 0 }));
+    s.at(0, R * 0.3, -0.004, g => g.box(0.009, R * 0.68, 0.014, '#0f0f10', { ao: 0 }));
+    q.add(dil(s, { stin: false, grunge: 0 }));
+    q.position.set(0.02, -h / 2, 0);
+    S.add(pl, q);
+    ster.push(q);
+    G.add(S);
+  }
+  // kolo kontroléru: jako kormidlo, zuby po obvodu a levá ruka na něm
+  const kolo = new THREE.Group(),
+    gk = new GB(8),
+    RK = 0.17;
+  gk.tube(
+    elipsa(28, a => [Math.cos(a) * RK, 0, Math.sin(a) * RK]),
+    0.014,
+    '#2b2624',
+    { seg: 8, j: 0 }
+  );
+  for (let i = 0; i < 4; i++) nos(gk, [0, 0, 0], [Math.cos(i * 1.571) * RK, 0, Math.sin(i * 1.571) * RK], 0.022, 0.014, '#8d8a80', { cap: false });
+  for (let i = 0; i < 8; i++)
+    nos(
+      gk,
+      [Math.cos(i * 0.785) * RK, 0, Math.sin(i * 0.785) * RK],
+      [Math.cos(i * 0.785) * (RK + 0.045), 0, Math.sin(i * 0.785) * (RK + 0.045)],
+      0.018,
+      0.018,
+      '#2b2624'
+    );
+  gk.cyl(0.04, 0.05, 0.035, '#8d8a80', { seg: 14 });
+  palcak(gk, [RK * 0.45, 0.02, RK * 0.88], [-0.5, 0.12, RK + 0.2], 1);
+  kolo.add(dil(gk, { grunge: 0.1 }));
+  const drz = new THREE.Group();
+  drz.position.set(X - 0.3, D + 0.03, Z - 0.42);
+  drz.rotation.z = 0.95;
+  drz.add(kolo);
+  G.add(drz);
+  const ruc = BUD.map(([z, r]) => {
+    const m = rucicka(r);
+    m.position.set(X - 0.185, YB, ZB + z);
+    m.rotation.order = 'YZX';
+    m.rotation.y = -Math.PI / 2;
+    G.add(m);
+    return m;
+  });
+  const cx = X + L + 0.15;
+  return {
+    g: G,
+    oko: [-0.08, Y, Z],
+    dolu: 0.13,
+    v: 16,
+    cesta: 'kolej',
+    tres: 1,
+    svetla: [
+      { p: [cx, KAP + 0.25, 0], l: [cx + 34, 0.2, 0.3], barva: 0xffe2b0, int: 85, uhel: 0.28, dal: 100, mlha: 0.13 },
+      { p: [cx, 1.5, 0], l: [cx + 14, 0.1, 0.5], barva: 0xffd9a0, int: 24, uhel: 0.46, dal: 42, mlha: 0.04 }
+    ],
+    lampa: { p: [X - 0.5, D + 0.32, Z], color: 0xc8e0a0, int: 0.45, dist: 2 },
+    tik(t, dt, v) {
+      void dt;
+      // dva velké motory třesou budkou, ručičky se chvějí s nimi
+      const chv = Math.sin(t * 41) * 0.012;
+      [0.8 + Math.sin(t * 0.8) * 0.06, 1.3, 2 - (v / 20) * 3.4, -0.5 + Math.sin(t * 0.5) * 0.12, 0.2 - Math.sin(t * 0.3) * 0.05].forEach(
+        (a, i) => (ruc[i].rotation.z = a + chv)
+      );
+      kolo.rotation.y = Math.sin(t * 0.33) * 0.16;
+      const st = 0.5 - 0.5 * Math.cos((t * TAU) / 2.2);
+      ster.forEach((q, i) => (q.rotation.z = 1.25 - st * 2.5 + i * 0.06));
+      for (const m of mS) m.color.setScalar(0.14 + 0.02 * Math.sin(t * 9));
+    }
+  };
+}
 /** Pěšky: jen krok, dech a světlo v ruce. */
 function pesky(): Vuz {
   const G = new THREE.Group();
@@ -909,7 +1123,9 @@ export function vozidlo(id: string, druh?: Crew): Vuz | null {
   if (id === 'kolo' || id === 'ural') return riditka(id);
   if (id === 'sane' || id === 'sobi') return sane(id === 'sobi');
   if (id === 'drezina') return drezina(druh);
-  if (id === 'parni' || id === 'vlak' || id === 'obrneny' || id === 'kolos') return lokomotiva(id === 'obrneny' || id === 'kolos');
+  // kotel, kouř a topeniště má jen to, co topí uhlím
+  if (naUhli(id)) return lokomotiva(id === 'obrneny');
+  if (id === 'vlak' || id === 'kolos') return dieselka(id === 'kolos');
   if (id === 'pesky') return pesky();
   return null;
 }
