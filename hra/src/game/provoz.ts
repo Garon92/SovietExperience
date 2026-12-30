@@ -102,6 +102,9 @@ export function rozpis(G: { c: City }, F: Floor, h = hour()): { id: string; r: R
     plno = new Set<string>(),
     ex = [...(F.exit || []), ...(F.up ? [F.up.at] : []), ...(F.down ? [F.down.at] : [])];
   for (const p of ex) plno.add(p.join());
+  // obchodník za pultem je skutečný a stojí tu dřív než ostatní
+  const pult = vHod(OTEVRENO, h) ? mistoObchodu(G, F) : null;
+  if (pult) plno.add(pult.kde.join());
   for (const r of roleV(G, F.b, F.sec, F.f)) {
     if (!vHod(r.h, h)) continue;
     const q = rng(hash([c.seed, F.lvl.id, r.id, dayN()].join('/'))),
@@ -129,7 +132,7 @@ export function rozpis(G: { c: City }, F: Floor, h = hour()): { id: string; r: R
         for (const p of r.u.flatMap(u => V.filter(p => p.k === u))) {
           const bx = r.bok?.[0] ?? q.f(-0.8, 0.8),
             k = (r.za && volna(F, R0, ...bod(p, bx, -1), 0.8, plno)) || volna(F, R0, ...bod(p, bx, r.bok?.[1] ?? 1), 2.2, plno);
-          if (!k || mist.some(m => m.p[0] === k[0] && m.p[1] === k[1])) continue;
+          if (!k || plno.has(k.join()) || mist.some(m => m.p[0] === k[0] && m.p[1] === k[1])) continue;
           const ry = Math.atan2(p.x - k[0] - 0.5, p.z - k[1] - 0.5);
           mist.push({ p: k, x: k[0] + 0.5, z: k[1] + 0.5, ry: r.na ? ry : r.za || r.bok?.[1] === 1 ? p.ry : ry + Math.PI, sedi: false, room: R0.id });
         }
@@ -195,21 +198,68 @@ function prijd(G: Hra, F: Floor, q: { id: string; r: Role; m: Misto }, hned: boo
     u.vis = false;
   }
 }
-/** Obchodník za pultem je skutečný: dá se s ním obchodovat jako s každým jiným. */
-export function obchodVDome(G: Game, F: Floor): void {
+const OTEVRENO: [number, number] = [6, 19];
+/** Kde stojí skutečný obchodník: za pultem, a když se tam nevejde, před ním. */
+function mistoObchodu(G: { c: City }, F: Floor): { k: string; kde: P2; ry: number } | null {
   const b = F.b;
-  if (F.f !== 0 || !['gastronom', 'trznice'].includes(b.kind) || !zivyDum(G.c, b, F.sec) || !vHod([6, 19])) return;
+  if (F.f !== 0 || !['gastronom', 'trznice'].includes(b.kind) || !zivyDum(G.c, b, F.sec)) return null;
   const k = fk(b.id, F.sec, 0, 1) + ':pult',
     R0 = F.rooms.find(q => (q.type as string) === (b.kind === 'trznice' ? 'trznice' : 'obchod')),
     P = F.puts.filter(p => p.room === R0?.id && p.k === ('pult_obchod' as string)),
     p = P[P.length - 1];
-  if (!R0 || !p || G.c.dead[k] || G.units.some(u => u.id === k)) return;
+  if (!R0 || !p || G.c.dead[k]) return null;
   const kde = volna(F, R0, ...bod(p, -0.6, -1), 0.9) || volna(F, R0, ...bod(p, 0, 1), 3);
-  if (!kde) return;
-  const u = G.npc(clovekTady(k, hash(k + G.c.seed), true), kde, G.units, F.y);
-  u.ry = u.tr = p.ry;
-  u.cin = 'idle';
+  return kde && { k, kde, ry: p.ry };
 }
+const zaPult = (u: Unit, ry: number) => {
+  u.ry = u.tr = u.cinR = ry;
+  u.cin = 'idle';
+};
+/** Obchodník za pultem je skutečný: dá se s ním obchodovat jako s každým jiným. `prijde` = hráč už je uvnitř, tak přijde dveřmi. */
+export function obchodVDome(G: Game, F: Floor, prijde = false): void {
+  const m = vHod(OTEVRENO) ? mistoObchodu(G, F) : null;
+  if (!m || G.units.some(u => u.id === m.k)) return;
+  const od = prijde && (F.exit?.[1] || F.up?.at || F.down?.at),
+    cesta = od && F.lvl.path(od, m.kde, { near: true, shut: true, max: 6000 }),
+    u = G.npc(clovekTady(m.k, hash(m.k + G.c.seed), true), cesta ? od : m.kde, G.units, F.y);
+  if (cesta?.length) {
+    u.spd = 1.35;
+    u.goto(cesta);
+    jdou.set(u, { kde: m.kde, ry: m.ry });
+  } else zaPult(u, m.ry);
+}
+/** Kdo z obchodníků je na cestě: k pultu, nebo po zavření domů. */
+const jdou = new Map<Unit, { kde: P2; ry: number; pryc?: 1 }>();
+/** Otevírací dobu drží obchodník, i když hráč stojí uvnitř: ráno přijde, večer odejde. */
+function hlidejObchod(G: Game, F: Floor, dt: number) {
+  for (const [u, j] of jdou) {
+    if (!G.units.includes(u)) jdou.delete(u);
+    else if (!u.path.length) {
+      jdou.delete(u);
+      if (j.pryc) {
+        if (u.vis) dvere();
+        u.a.root.removeFromParent();
+        u.dispose();
+        G.units = G.units.filter(q => q !== u);
+      } else {
+        u.at(...j.kde, F.y);
+        zaPult(u, j.ry);
+      }
+    }
+  }
+  if ((obchodT -= dt) > 0) return;
+  obchodT = 1.5;
+  if (vHod(OTEVRENO)) return obchodVDome(G, F, true);
+  const k = fk(F.b.id, F.sec, 0, 1) + ':pult',
+    u = G.mode === 'volno' && !G.ui.cur && !G.lock && G.units.find(u => u.id === k && u.st !== 'mrtvy'),
+    od = F.exit?.[1] || F.up?.at || F.down?.at;
+  if (!u || !od || jdou.has(u)) return;
+  const p = F.lvl.path([u.x, u.z], od, { near: true, shut: true, max: 6000 });
+  u.cin = undefined;
+  if (p?.length) u.goto(p);
+  jdou.set(u, { kde: od, ry: 0, pryc: 1 });
+}
+let obchodT = 0;
 // ——— plátno ———
 let film: {
     f: Kinofilm;
@@ -274,6 +324,7 @@ export function tikProvoz(G: Hra, dt: number) {
     return;
   }
   dt = Math.min(dt, 0.1);
+  hlidejObchod(G as any, F, dt);
   const nove = F !== patro;
   if (nove) {
     // po přestavbě stejného patra lidé zůstanou, kde jsou
@@ -387,14 +438,57 @@ export interface LideTu {
   z: number;
   cs: string;
   sl?: Sluzba;
+  /** jiný název služby, když v lavicích není místo */ l?: string;
   /** už tu dnes byl */ hotovo: boolean;
   mluvil: boolean;
 }
 const uzDnes = (c: City, sl: Sluzba) => c.dnesSl?.[sl] === dayN();
+/** Volná místa k sezení v místnosti, nejbližší první: x, z, kam kouká a dlaždice, ze které se tam sedá. */
+function volnaMista(G: Hra, F: Floor, room: number, k: string): { x: number; z: number; ry: number; p: P2 }[] {
+  const R0 = F.rooms.find(q => q.id === room),
+    s = SEDI[k],
+    sedi = [...L.filter(p => p.m.sedi).map(p => [p.m.x, p.m.z]), ...G.units.filter(u => u.cin === 'sit').map(u => [u.px, u.pz])];
+  if (!R0 || !s) return [];
+  return F.puts
+    .filter(p => p.room === room && (p.k as string) === k && !p.broken)
+    .flatMap(p =>
+      s.x.flatMap(dx => {
+        const [x, z] = bod(p, dx, s.z),
+          t = volna(F, R0, ...bod(p, dx, s.ry ? -1 : 1), 2.4) || volna(F, R0, x, z, 2.4);
+        return !t || sedi.some(o => Math.hypot(o[0] - x, o[1] - z) < 0.4) ? [] : [{ x, z, ry: p.ry + (s.ry || 0), p: t }];
+      })
+    )
+    .sort((a, b) => Math.hypot(a.x - G.me.px, a.z - G.me.pz) - Math.hypot(b.x - G.me.px, b.z - G.me.pz));
+}
+const NA_CEM: Partial<Record<Sluzba, string>> = { film: 'sedadla', hodina: 'lavice_skolni' };
+/** Kam se kvůli té službě jde: do volné lavice, ke kotli, k lékařce. */
+function mistoSluzby(G: Hra, F: Floor, sl: Sluzba, p?: Clovek): { p: P2; ry: number; x?: number; z?: number } | null {
+  const room = sl === 'film' ? film?.room : p?.m.room;
+  if (room == null) return null;
+  if (NA_CEM[sl]) return volnaMista(G, F, room, NA_CEM[sl]!)[0] || null;
+  const R0 = F.rooms.find(q => q.id === room)!,
+    plno = new Set([...L, ...G.units.map(u => ({ u }))].map(q => q.u.x + ',' + q.u.z)),
+    kde = (x: number, z: number, max: number) => volna(F, R0, x, z, max, plno);
+  if (sl === 'lekar' && p) {
+    const k = kde(...bod({ x: p.u.px, z: p.u.pz, ry: p.m.ry }, 0, 1), 2.2);
+    return k && { p: k, ry: Math.atan2(p.u.px - k[0] - 0.5, p.u.pz - k[1] - 0.5) };
+  }
+  let o: { p: P2; ry: number } | null = null,
+    nej = 99;
+  for (const q of F.puts)
+    if (q.room === room && ['kotel_parni', 'kamna'].includes(q.k as string) && !q.broken)
+      for (const dx of [0, 0.9, -0.9]) {
+        const k = kde(...bod(q, dx, (q.k as string) === 'kamna' ? 1 : 1.5), 1.2),
+          d = k ? Math.hypot(k[0] - G.me.x, k[1] - G.me.z) : 99;
+        if (k && d < nej) ((nej = d), (o = { p: k, ry: q.ry + Math.PI }));
+      }
+  return o;
+}
 /** Smí se to teď? Prázdné = ano. */
 export function sluzbaNejde(G: { c: City }, sl: Sluzba): string {
   if (uzDnes(G.c, sl)) return veta(SLUZBY[sl].hotovo, false);
   if (sl === 'film' && !vHod(PROMITA)) return `Promítá se od ${PROMITA[0]} hodin`;
+  if (sl === 'film' && patro && !patro.puts.some(p => (p.k as string) === 'platno')) return 'Plátno tu nevisí';
   if (sl === 'lekar' && S.hp >= maxHp() - 1 && !S.uc.some(u => LECI.includes(u.id))) return 'Nic ti není';
   if (sl === 'kotel' && S.warm > 95) return 'Je ti teplo';
   return '';
@@ -419,6 +513,7 @@ export function lideKolem(G: Hra, d: number): LideTu[] {
       z: p.u.pz,
       cs: p.r.cs || '',
       sl: p.r.sl,
+      l: p.r.sl === 'hodina' && G.floor && !volnaMista(G, G.floor, p.m.room, 'lavice_skolni').length ? 'Poslechnout si hodinu' : undefined,
       hotovo: !p.r.sl || !!sluzbaNejde(G, p.r.sl),
       mluvil: !!p.rekl
     }));
@@ -441,19 +536,33 @@ export function oslov(G: Hra, id: string) {
   G.ui.float(p.u.head, veta(p.r.rec[i], p.zena), '#d9cfb8');
 }
 /** Jednou za den: film, hodina, lékařka. U kotle se dá ohřát kdykoliv. */
-export async function sluzba(G: Hra, sl: Sluzba, id = '') {
+export async function sluzba(G: Hra, sl: Sluzba, id = '', dosel = false) {
   if (G.mode !== 'volno' || G.lock) return;
   const D = SLUZBY[sl],
     ne = sluzbaNejde(G, sl);
   if (ne) return G.ui.toast(ne, D.ic, -1);
-  const p = L.find(q => q.id === id);
+  const p = L.find(q => q.id === id),
+    F = G.floor!,
+    m = mistoSluzby(G, F, sl, p),
+    sedi = m?.x != null;
+  // kdo klikne přes celou halu, ten nejdřív dojde na místo
+  if (m && !dosel && Math.hypot(m.p[0] - G.me.x, m.p[1] - G.me.z) > 1.2) return void G.act(m.p, false, () => void sluzba(G, sl, id, true));
   if (sl === 'film') await divejSe(G);
   else {
-    if (p) G.me.face(p.u.x, p.u.z);
+    const zpet: P2 = [G.me.x, G.me.z];
     G.lock = true;
-    G.me.play(sl === 'kotel' ? 'hreje' : sl === 'hodina' ? 'idle' : 'talk');
-    const ok = await G.ui.busy(sl === 'kotel' ? 1100 : 1800, D.cs);
+    if (sedi) zacni(G.me, 'sit', m!.ry, m!.x, m!.z);
+    else {
+      if (m && sl !== 'hodina') G.me.ry = G.me.tr = m.ry;
+      else if (p) G.me.face(p.u.x, p.u.z);
+      G.me.play(sl === 'kotel' ? 'hreje' : sl === 'hodina' ? 'idle' : 'talk');
+    }
+    const ok = await G.ui.busy(sl === 'kotel' ? 1100 : 1800, sl === 'hodina' && !sedi ? 'Poslouchám ode dveří' : D.cs);
     G.lock = false;
+    if (sedi) {
+      G.me.cin = undefined;
+      G.me.at(...zpet);
+    }
     G.me.play('idle');
     if (ok === false || G.mode !== 'volno') return;
   }
@@ -468,7 +577,7 @@ export async function sluzba(G: Hra, sl: Sluzba, id = '') {
   } else if (sl === 'hodina') {
     dejUc('bystry', 720);
     G.xp(12);
-    G.ui.toast('Ze zadní lavice je svět vidět líp', 'book', 1);
+    G.ui.toast(sedi ? 'Ze zadní lavice je svět vidět líp' : 'Volná lavice nebyla. Slyšet bylo i tak', 'book', 1);
   } else if (sl === 'lekar') {
     for (const u of LECI) zrusUc(u);
     S.hp = Math.min(maxHp(), S.hp + maxHp() * 0.4);
@@ -487,18 +596,7 @@ async function divejSe(G: Hra) {
   const F = G.floor!,
     f = film;
   if (!f || SPD.sim) return;
-  const obs = L.filter(p => p.m.sedi),
-    V = F.puts
-      .filter(p => p.room === f.room && (p.k as string) === 'sedadla')
-      .flatMap(p =>
-        SEDI.sedadla.x.map(dx => {
-          const [x, z] = bod(p, dx, SEDI.sedadla.z);
-          return { x, z, ry: p.ry };
-        })
-      )
-      .filter(m => !obs.some(o => Math.hypot(o.m.x - m.x, o.m.z - m.z) < 0.4))
-      .sort((a, b) => Math.hypot(a.x - G.me.px, a.z - G.me.pz) - Math.hypot(b.x - G.me.px, b.z - G.me.pz)),
-    m = V[0],
+  const m = volnaMista(G, F, f.room, 'sedadla')[0],
     zpet: P2 = [G.me.x, G.me.z],
     [cx, cz] = bod({ x: f.x, z: f.z, ry: f.ry }, 0, 2.2);
   G.lock = true;

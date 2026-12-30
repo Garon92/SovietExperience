@@ -12,7 +12,9 @@ export const PEVNE = new Set([
   'zavej',
   'ohorely',
   'barikada',
-  'lampa_vchod'
+  'lampa_vchod',
+  // první svíčka patří k oknu i s parapetem, na kterém stojí
+  'svicka'
 ]);
 /** O kolik přidá útulnu první kus svého druhu. Druhé stejné křeslo už nic nezmění. */
 export const UTULNE: Record<string, number> = Object.fromEntries(

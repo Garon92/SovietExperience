@@ -1022,7 +1022,7 @@ export class Ui extends Panels implements UI {
         p: [q.x, q.y, q.z],
         ic: jde ? D0.ic : 'talk',
         c: jde ? 'l' : q.mluvil ? 'e s' : 's',
-        l: jde ? D0.cs : q.cs,
+        l: jde ? q.l || D0.cs : q.cs,
         f: () => (jde ? void sluzba(G as any, q.sl!, q.id) : oslov(G as any, q.id))
       });
     }

@@ -17,6 +17,8 @@ import { Stopy } from '../render/stopy';
 import { pokojMat, pokoje, Pokoj } from '../render/okna';
 import { Kour, Komin } from '../render/kour';
 import { JDOU, Rucicky } from './hodiny';
+import { HYBE_SE, Hybe } from './hybe';
+import { HRAJE } from './props-street';
 import { rng, hash, clamp } from '../core/rng';
 export interface Shell {
   b: Bld;
@@ -367,6 +369,19 @@ export class CityView {
         this.hodiny.delete(p);
       }
   }
+  /** Houpačky a kolotoče, na které už někdo sáhl. */
+  private hraji = new Map<Prop, Hybe>();
+  rozhybej(p: Prop): Hybe | null {
+    if (!HYBE_SE.has(p.k as string) || p.off) return null;
+    let h = this.hraji.get(p);
+    if (!h) {
+      p.txt = HRAJE;
+      this.hraji.set(p, (h = new Hybe(p, this.pm)));
+      this.root.add(h.root);
+      this.rechunk(p);
+    }
+    return h;
+  }
   rechunk(p: { x: number; z: number }) {
     this.chunk(this.chk(p));
   }
@@ -526,6 +541,9 @@ export class CityView {
   }
   tick(dt: number) {
     if (this.pady.length) this.padej(dt);
+    for (const [p, h] of this.hraji)
+      if (p.off) (h.dispose(), this.hraji.delete(p));
+      else h.krok(dt);
     const lk = clamp((this.e.lampK - 0.2) / 0.8, 0.1, 1);
     if (Math.abs(lk - this.lk) > 0.02) {
       this.lk = lk;
@@ -588,6 +606,8 @@ export class CityView {
     this.maskTex.needsUpdate = true;
   }
   dispose() {
+    for (const h of this.hraji.values()) h.dispose();
+    this.hraji.clear();
     this.trail.dispose();
     if (WU.uTrail.value === this.trail.rt.texture) WU.uTrail.value = BLACK;
     this.e.trail = null;

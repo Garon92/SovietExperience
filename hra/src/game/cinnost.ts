@@ -535,6 +535,18 @@ export function partakVeVlaku(G: Game, u: Unit, dt: number) {
   u.goto(p);
   u.t = 0.3;
 }
+/** Sedí, leží nebo pracuje u nějakého kusu nábytku? */
+export const opora = (F: Floor, u: Unit): boolean =>
+  !!u.cin &&
+  F.puts.some(
+    p =>
+      !p.broken &&
+      (u.cin === 'sit'
+        ? mistaKSezeni(p as never).some(([x, z]) => Math.hypot(x - u.px, z - u.pz) < 0.3)
+        : u.cin === 'spi'
+          ? !!LUZKA[p.k as string] && Math.hypot(p.x - u.px, p.z - u.pz) < 0.3
+          : u.cin === 'prace' && STOLY.includes(p.k as string) && Math.hypot(p.x - u.px, p.z - u.pz) < 2.2)
+  );
 export function vstan(u: Unit) {
   if (!u.cin) return;
   if (u.cin === 'spi' || u.cin === 'sit' || sedne(u.cin)) {

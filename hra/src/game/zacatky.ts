@@ -1,4 +1,5 @@
 // POZOR, PROZRAZUJE: jiné začátky. Jedna noc jinde, než hráč dorazí domů: pár kroků, dvě volby a co si odnese.
+import { PES } from './zver';
 import type { Game } from './game';
 import type { City, St } from '../core/state';
 import type { Estate } from '../world/estate';
@@ -147,7 +148,7 @@ function bod(G: G, b: string): P2 | null {
 
 // ——— kdo tu je ———
 let pes: Unit | null = null;
-const PODOBA_PSA = { kind: 'pes', seed: 41, col: { body: '#8d8273' } } as any;
+const PODOBA_PSA = PES as any;
 export function zacUlice(G: G) {
   const z = S.prolog!,
     B = G.city.zac || {};

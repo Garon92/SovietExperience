@@ -174,6 +174,14 @@ const uroda = (cs: string, ic: string, co: [string, number, number][], kdy: numb
     return { dej: co.map(([i, a, b]) => [i, Math.round(R.int(a, b) * k)] as [string, number]).filter(q => q[1] > 0), xp: 6 };
   }
 });
+/** Ve skleníku v létě zrají rajčata. Domů se nedonesou, ale chuť z nich zůstane. */
+const sRajcetem = (v: VecV): VecV => ({
+  ...v,
+  f: (G, p) => {
+    const o = v.f(G, p) || {};
+    return obdobi() === 2 ? { ...o, t: 'A jedno rajče rovnou na místě. Ještě teplé od slunce', food: 4 } : o;
+  }
+});
 const rozhled = (cs: string, r: number): VecV => ({
   cs,
   ic: 'rozhled',
@@ -574,6 +582,8 @@ export const VENKU_D: Record<string, VecV> = {
   trubka_brana: trubky,
   horak: { cs: 'Ohřát se', ic: 'fire', t: 'Plyn tu hoří dnem i nocí. Nikdo ho neplatí.', min: 20, dny: 0.04, kdy: jeZima, f: () => ({ warm: 45 }) },
   lavicka: lavice('Posadit se'),
+  sedadla: lavice('Posadit se'),
+  lavice_skolni: lavice('Sednout si do lavice'),
   altan: lavice('Posadit se v altánu'),
   pergola: lavice('Posadit se pod pergolou'),
   mozaika_zast: zastavkaV,
@@ -745,15 +755,17 @@ export const VENKU_D: Record<string, VecV> = {
     [2, 3],
     'V létě a na podzim tu něco vyroste.'
   ),
-  sklenik: uroda(
-    'Sklidit skleník',
-    'obili',
-    [
-      ['cibule', 1, 3],
-      ['bylinky', 1, 2]
-    ],
-    [1, 2, 3],
-    'Pod sklem se daří i na jaře.'
+  sklenik: sRajcetem(
+    uroda(
+      'Sklidit skleník',
+      'obili',
+      [
+        ['cibule', 1, 3],
+        ['bylinky', 1, 2]
+      ],
+      [1, 2, 3],
+      'Pod sklem se daří i na jaře.'
+    )
   ),
   jablon: uroda('Otrhat jablka', 'jablko', [['jablka', 3, 6]], [2, 3], 'Do kapsy, nebo na kompot.'),
   // moruše se do večera rozmáčknou: snědí se rovnou pod stromem
@@ -910,6 +922,19 @@ export const VENKU_D: Record<string, VecV> = {
     dny: 1,
     dela: 'Přemýšlím',
     f: () => (hod(0.2 + S.a.roz * 0.06, 'sachy') ? { t: 'Mat ve čtyřech tazích', xp: 26 } : { t: 'Bílý vyhrál i bez hráče', xp: 5 })
+  },
+  kulecnik: {
+    cs: 'Zahrát si kulečník',
+    ic: 'dice',
+    t: 'Sukno je záplatované a koule nejsou všechny. Hraje se o cigáro.',
+    min: 25,
+    dny: 1,
+    dela: 'Mířím přes roh',
+    mozna: ['cigarety'],
+    f: () =>
+      hod(0.35 + S.a.roz * 0.05, 'kulecnik')
+        ? { dej: [['cigarety', 1]], t: 'Černá do rohu. Cigáro je tvoje', xp: 16 }
+        : { t: 'Koule skončila v závěji. I to se počítá', xp: 6 }
   },
   sachovnice: {
     cs: 'Partie ve stoje',

@@ -31,7 +31,7 @@ export const PRECSS = `
 .prh .st{height:30px;min-width:66px;border-radius:3px;background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);font:14px 'PT Mono';cursor:pointer}.prh .st:hover{filter:brightness(1.25)}.prh .st.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}
 .prh .pn{display:flex;flex-direction:column;gap:12px}.prh h4{font:15px 'Russo One';font-weight:400;color:var(--t2);margin:0 0 6px;display:flex;align-items:center;gap:7px}.prh h4 svg{font-size:19px}.prh h4 .im{width:32px;height:32px;margin:-6px 0;flex:none}.prh .ra svg.spk{width:104px;height:32px}.prh .dol span{display:inline-flex;align-items:center;gap:6px}.prh h4 em{margin-left:auto;font:15px 'PT Mono';font-style:normal;color:var(--t1)}
 .prh .gr{position:relative}.prh .gr svg{display:block;width:100%;height:118px;overflow:visible}.prh .gr .lb{position:absolute;right:0;font:13px 'PT Sans Narrow';font-weight:700;color:var(--t1);display:flex;align-items:center;gap:5px;transform:translateY(-50%);background:#1d1b14d0;padding:0 3px;border-radius:2px;pointer-events:none}.prh .gr .lb i{width:10px;height:3px;border-radius:2px}.prh .gr .tt{position:absolute;top:-4px;transform:translate(-50%,-100%);background:var(--p1);color:var(--t1);padding:4px 8px;border-radius:3px;font:14px 'PT Mono';white-space:nowrap;pointer-events:none;display:none;z-index:4}
-.prh .br{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:2px 9px;align-items:center;padding:5px 0;border-bottom:1px solid #ffffff10;font:15px 'PT Sans Narrow'}.prh .br:last-child{border:0}.prh .br[data-jdi]{cursor:pointer}.prh .br[data-jdi]:hover{background:#ffffff0d}.prh .br>i{width:44px;height:44px;background:center/contain no-repeat}.prh .br b{font:15px 'Russo One';font-weight:400;display:block}.prh .br small{color:var(--zle);font:15px 'PT Sans Narrow'}.prh .br em{font:15px 'PT Mono';font-style:normal}
+.prh .br{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:2px 9px;align-items:center;padding:5px 0;border-bottom:1px solid #ffffff10;font:15px 'PT Sans Narrow'}.prh .br:last-child{border:0}.prh .br[data-jdi]{cursor:pointer}.prh .br[data-jdi]:hover{background:#ffffff0d}.prh .br>i{width:44px;height:44px;background:center/contain no-repeat}.prh .br b{font:15px 'Russo One';font-weight:400;display:block}.prh .br small{color:var(--zle);font:15px 'PT Sans Narrow'}.prh .br small u{text-decoration:none;border-bottom:1px dotted currentColor}.prh .br small u:hover{color:var(--t1)}.prh .br em{font:15px 'PT Mono';font-style:normal}
 .prh .pl2{display:grid;grid-template-columns:330px minmax(0,1fr);gap:12px;align-items:start}.prh .vyb{display:flex;flex-wrap:wrap;gap:5px;overflow:auto;align-content:flex-start}.prh .kol{display:flex;align-items:center;gap:8px;margin-bottom:8px;font:18px 'Russo One'}.prh .kol .im{width:52px;height:52px}.prh .kol .ib{width:36px;height:36px}.prh .kol em{font:20px 'PT Mono';font-style:normal;min-width:64px;text-align:center}.prh .kol small{margin-left:auto;font:15px 'PT Mono';color:var(--t2);display:flex;gap:12px;align-items:center}.prh .kol small span{display:inline-flex;gap:5px;align-items:center}
 .prh .rp{display:grid;grid-template-columns:40px minmax(0,1.1fr) 92px 48px minmax(0,1.4fr) 116px;gap:4px 10px;align-items:center;padding:4px 0;border-bottom:1px solid #ffffff10;font:16px 'PT Sans Narrow'}.prh .rp .im{width:36px;height:36px}.prh .rp>i{width:46px;height:42px;background:center/contain no-repeat}.prh .rp b{font:16px 'Russo One';font-weight:400}.prh .rp em{font:15px 'PT Mono';font-style:normal;text-align:right}.prh .rp .no{color:var(--zle)}.prh .rp .ok{color:var(--dobre)}
 .prh .nor{display:grid;align-content:start;padding:6px 20px}.prh .nk{display:grid;grid-template-columns:92px minmax(0,1fr);gap:18px;align-items:center;padding:18px 0;border-bottom:1px solid #ffffff10}.prh .nk:last-child{border:0}.prh .nk .im{width:92px;height:92px}.prh .nk b{font:20px 'Russo One';font-weight:400;display:flex;align-items:baseline;gap:12px;margin-bottom:9px}.prh .nk b em{margin-left:auto;font:18px 'PT Mono';font-style:normal}.prh .nk small{font:16px 'PT Sans Narrow';display:block;margin-top:7px}.prh .nk .ok{color:var(--dobre)}.prh .nk .no{color:var(--zle)}.prh .nk .bar,.prh .vbar{height:16px;border-radius:8px;background:var(--p1);box-shadow:inset 0 0 0 1px var(--l2);position:relative}.prh .bar i,.prh .vbar i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#8a2f22,#d1492f)}.prh .bar.ok i{background:linear-gradient(90deg,#6d8a35,#a9c357)}.prh .bar u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--p3)}.prh .pn .sm{margin:0;color:var(--t2)}.prh .dol{display:flex;gap:16px;align-items:center;margin-top:12px;font:16px 'PT Mono'}.prh .dol .bt{margin-left:auto}.prh .pra{display:inline-flex;gap:3px;font-size:24px;color:var(--zle)}.prh .pra svg.nic{color:var(--t2)}
@@ -44,10 +44,19 @@ const cz = (n: number) => (n >= 100 ? Math.round(n) : Math.round(n * 10) / 10).t
 /** Barvy čar: vyrobeno a spotřebováno. Ověřené i pro barvoslepé. */
 const B = { m: '#4a9ad0', u: '#d9822b' };
 const STROPY = [undefined, 10, 25, 50, 100, 200, 0] as (number | undefined)[];
+/** Proč stroj stojí, když mu nechybí žádná věc. */
+const PROC: Record<string, string> = {
+  proud: 'nemá dost proudu',
+  rozbity: 'rozbité',
+  porucha: 'porucha',
+  vyber: 'není vybráno co',
+  konec: 'chybí druhý konec'
+};
 const NECHAT = [0, 5, 10, 20, 30, 50, 100, 200, 500];
 let tab = 'vyroba',
   okno = 300,
   vyb = '',
+  /** ukázat i to, co jen leží ve skladu */ zas = false,
   cil2 = '',
   kolik = 10,
   /** který signál se zrovna nastavuje */ sig0 = 0;
@@ -69,7 +78,8 @@ export function prehledOkno(ui: Ui, t = '') {
   let sig = '',
     brz: Brzda[] = [];
   const roz: Rozklik = {},
-    /** co už v okně jednou bylo, to v něm zůstane: řádek nesmí zmizet pod myší */ bylo = new Set<string>();
+    /** co už v okně jednou bylo, to v něm zůstane: řádek nesmí zmizet pod myší */ bylo = new Set<string>(),
+    /** co přibylo přepínačem zásob: zmizí zase s ním */ byloZ = new Set<string>();
   const Y = () => G.yard,
     lide = () => G.yspeed();
   const TAB: [string, string, string][] = [
@@ -99,22 +109,48 @@ export function prehledOkno(ui: Ui, t = '') {
     const PL = BR.filter(b => b.proc === 'plno' && b.out && Y().plny(b.out)).map(b => b.out);
     return BR.length
       ? `<div class="tm"><h4>${ic('uzka')}Co brzdí</h4>${BR.map((b, i) => {
-          const c = b.proc.startsWith('ceka:') ? b.proc.slice(5) : '',
-            v = b.proc.startsWith('vedl:') ? b.proc.slice(5) : '';
-          return `<div class="br" data-jdi="${i}" ${T('Ukázat', 'Klik najede na ten, co stojí nejvíc.')}><i style="background-image:url(${pic[b.k]})"></i><span><b>${b.n > 1 ? b.n + '× ' : ''}${STAVBY[b.k as Stavba]!.cs}${b.out ? ' · ' + it(b.out).cs : ''}</b><small>${c ? 'čeká na ' + it(c).cs.toLowerCase() : v ? it(v).cs.toLowerCase() + ' nemá kam téct' : b.proc === 'plno' ? (b.out && Y().plny(b.out) ? `sklad je plný, ${skl(b.out)} z ${Y().vejde(b.out)}` : 'nemá kam dávat') : b.proc === 'proud' ? 'nemá dost proudu' : b.proc === 'rozbity' ? 'rozbité' : b.proc === 'porucha' ? 'porucha' : b.proc === 'vyber' ? 'není vybráno co' : b.proc === 'konec' ? 'chybí druhý konec' : 'stojí'}</small></span><em ${T('Vytížení', 'Jak velkou část času stroje pracují.')}>${Math.round(b.use * 100)} %</em></div>`;
+          const proc = (d: string) => {
+              const c = d.startsWith('ceka:') ? d.slice(5) : '',
+                v = d.startsWith('vedl:') ? d.slice(5) : '';
+              return c
+                ? 'čeká na ' + it(c).cs.toLowerCase()
+                : v
+                  ? it(v).cs.toLowerCase() + ' nemá kam téct'
+                  : d === 'plno'
+                    ? b.out && Y().plny(b.out)
+                      ? `sklad je plný, ${skl(b.out)} z ${Y().vejde(b.out)}`
+                      : 'nemá kam dávat'
+                    : PROC[d] || 'stojí';
+            },
+            vic = b.duv.length > 1;
+          return `<div class="br" data-jdi="${i}.0" ${T('Ukázat', 'Klik najede na ten, co stojí nejvíc.')}><i style="background-image:url(${pic[b.k]})"></i><span><b>${b.n > 1 ? b.n + '× ' : ''}${STAVBY[b.k as Stavba]!.cs}${b.out ? ' · ' + it(b.out).cs : ''}</b><small>${b.duv
+            .map((d, j) => (vic ? `<u data-jdi="${i}.${j}">${d.n}× ${proc(d.proc)}</u>` : (d.n < b.n ? `${d.n}× ` : '') + proc(d.proc)))
+            .join(', ')}</small></span><em ${T('Vytížení', 'Jak velkou část času stroje pracují.')}>${Math.round(b.use * 100)} %</em></div>`;
         }).join(
           ''
         )}${PL.some(i => !Y().svujStrop(i)) ? '<div class="mono sm" style="margin:8px 0 0">Postav další sklad, přidá 60 kusů od všeho. Nebo zásoby prodej.</div>' : PL.length ? '<div class="mono sm" style="margin:8px 0 0">Brzdí to strop, který máš nastavený ve skladu. Zvedni ho, nebo zásoby prodej.</div>' : ''}</div>`
       : '';
   };
+  /** Dovezené a nasbírané věci: nic je tu nedělá, ale nechat si jich jde taky. */
+  const naSklade = () => {
+    for (const s of S.store) if (ITEMS[s.i] && !it(s).slot && !it(s).jen && !bylo.has(s.i)) byloZ.add(s.i);
+    return byloZ;
+  };
   const vyroba = () => {
     const y = Y(),
       Q = y.zaMin(okno),
       I = new Set<string>(
-        [...bylo, ...Object.keys(Q.m), ...Object.keys(Q.u), ...Object.keys(G.c.lim || {}), ...Object.keys(G.c.min || {})].filter(i => ITEMS[i])
+        [
+          ...bylo,
+          ...Object.keys(Q.m),
+          ...Object.keys(Q.u),
+          ...Object.keys(G.c.lim || {}),
+          ...Object.keys(G.c.min || {}),
+          ...(zas ? naSklade() : [])
+        ].filter(i => ITEMS[i])
       ),
       // pořadí je pořád stejné, ať se věc hledá na jednom místě
-      L = ORDER.filter(i => I.has(i) && bylo.add(i)),
+      L = ORDER.filter(i => I.has(i) && (byloZ.has(i) || bylo.add(i))),
       // hned po načtení není z čeho počítat: pár vteřin by ukázalo nesmysl
       malo = Q.t < 20,
       /** Kdo věc dělá a jak se mu daří: jede, jede s přestávkami, stojí. */
@@ -323,7 +359,8 @@ export function prehledOkno(ui: Ui, t = '') {
       .map(([k, cs, i]) => `<button class="tb ${tab === k ? 'on' : ''}" data-t="${k}">${ic(i)}<span>${cs}</span></button>`)
       .join('')}<u></u>${
       tab === 'vyroba'
-        ? [
+        ? `<button class="tb ${zas ? 'on' : ''}" data-zas="1" ${T('I zásoby', 'Ukáže i věci, které jen leží ve skladu. U každé nastavíš, kolik si jí necháš, a řidiči ji neodvezou.')}>${ic('crate')}<span>I zásoby</span></button>` +
+          [
             [60, 'minuta'],
             [300, '5 minut'],
             [900, '15 minut']
@@ -386,6 +423,7 @@ export function prehledOkno(ui: Ui, t = '') {
       return ui.zpatky('Přehled dvora', () => prehledOkno(ui, kde));
     }
     if (q('t')) tab = q('t')!;
+    else if (q('zas')) ((zas = !zas), byloZ.clear());
     else if (q('o')) okno = +q('o')!;
     else if (q('l')) {
       const i = q('l')!,
@@ -398,7 +436,8 @@ export function prehledOkno(ui: Ui, t = '') {
       G.save();
     } else if (q('n')) nechat(q('n')!, 1);
     else if (q('jdi')) {
-      const k = brz[+q('jdi')!]?.kde;
+      const [a, d] = q('jdi')!.split('.').map(Number),
+        k = brz[a]?.duv[d]?.kde;
       ui.close();
       if (k) ui.st.ukaz(k);
       return;

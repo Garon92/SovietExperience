@@ -2,7 +2,7 @@
 // pod ní věci samotné. Každá věc: (g, r, o) → kreslí v počátku, záda k −Z, čelo k +Z; r = náhoda ze semínka.
 import * as THREE from 'three';
 import type { GB } from '../render/geo';
-import type { Rng } from '../core/rng';
+import { rng, type Rng } from '../core/rng';
 import { SEZ } from './sezona';
 
 export type V2 = [number, number];
@@ -11,7 +11,7 @@ export type C3 = [number, number, number];
 export type Cl = string | number | C3;
 /** Barva: pevná, nebo funkce bodu (a polohy u,v na ploše). */
 export type CF = Cl | ((p: V3, u: number, v: number) => C3);
-export type Draw = (g: GB, r: Rng, o: { on?: boolean; broken?: boolean }) => void;
+export type Draw = (g: GB, r: Rng, o: { on?: boolean; broken?: boolean; txt?: string }) => void;
 export const PI = Math.PI,
   TAU = PI * 2;
 
@@ -851,6 +851,124 @@ export const plank = (g: GB, r: Rng, L: number, h: number, d: number, c: Cl, k =
   bb(g, L, h, d, p => dk(c, 0.86 + 0.3 * nz(p[0] * 5 + h * 90, p[2] * 40, 3)), { b: Math.min(h, d) * 0.16 });
   g.pop();
 };
+/** Takhle je u houpačky a kolotoče napsané, že s nimi někdo hýbe: pohyblivou část kreslí hybe.ts. */
+export const HRAJE = 'hraje';
+/** Barvy, sklon závěsů a jestli je pravé prkénko utržené. */
+export function houpackaJe(r: Rng, broken?: boolean) {
+  const s = r.f(0, 40),
+    c = r.pick([
+      ['#a23b30', '#47708a'],
+      ['#b98f35', '#4f7a52'],
+      ['#47708a', '#b98f35']
+    ]),
+    a: [number, number] = [r.f(-0.3, 0.15), r.f(-0.05, 0.05)],
+    P = ['#8a3a30', '#8a6a44', '#4f6f86'];
+  return { s, c, a, utrz: !!broken || r.ch(0.5), prk: [r.pick(P), r.pick(P)], q: r.int(1, 1e6) };
+}
+/** Jeden závěs s prkénkem; počátek je nahoře u trubky. */
+export function houpackaSedak(g: GB, J: ReturnType<typeof houpackaJe>, i: 0 | 1) {
+  const r = rng(J.q + i),
+    L = (a: V3, b: V3) =>
+      pipe(
+        g,
+        [0, 0.25, 0.5, 0.75, 1].map(t => [0, 1, 2].map(i => lp(a[i], b[i], t)) as V3),
+        0.013,
+        STEEL,
+        { seg: 4 }
+      );
+  if (i && J.utrz) {
+    L([-0.24, 0, 0], [-0.2, -1.45, 0.02]);
+    g.push().t(-0.18, -1.5, 0.02).rz(-1.2);
+    plank(g, r, 0.5, 0.035, 0.2, '#8a6a44');
+    g.pop();
+    return L([0.24, 0, 0], [0.26, -0.5, 0.02]);
+  }
+  for (const q of [-0.24, 0.24]) L([q, 0, 0], [q, -1.58, 0]);
+  g.push().t(0, -1.62, 0);
+  plank(g, r, 0.56, 0.04, 0.2, J.prk[i]);
+  g.pop();
+}
+export const KOLO_Y = 0.27;
+export const kolotocJe = (r: Rng, broken?: boolean) => ({ s: r.f(0, 40), sklon: broken ? 0.13 : r.f(0.02, 0.06) });
+/** Otočná část kolotoče; počátek je na čepu. */
+export function kolotocKolo(g: GB, { s }: { s: number }, broken?: boolean) {
+  const cs = ['#a23b30', '#c0b08a', '#47708a', '#b98f35', '#5f7f52', '#c0b08a'];
+  patch(
+    g,
+    18,
+    2,
+    (u, v) => {
+      const a = -u * TAU,
+        q = [0.92, 0.92, 0.9][Math.round(v * 2)];
+      return [Math.cos(a) * q, [0, 0.05, 0.06][Math.round(v * 2)], Math.sin(a) * q];
+    },
+    worn('#6a5a4a', 0.5, { s }),
+    { wrap: true }
+  );
+  for (let i = 0; i < 18; i++)
+    for (const [q0, q1] of [
+      [0.12, 0.5],
+      [0.5, 0.92]
+    ]) {
+      const a = (i / 18) * TAU,
+        b = ((i + 1) / 18) * TAU,
+        c = worn(cs[Math.floor(i / 3)], 0.3, { s }),
+        P = (q: number, a: number): V3 => [Math.cos(a) * q, 0.06, Math.sin(a) * q],
+        v = [P(q0, b), P(q1, b), P(q1, a), P(q0, a)];
+      q4(g, v[0], v[1], v[2], v[3], c(v[0]), c(v[1]), c(v[2]), c(v[3]));
+    }
+  const m = worn('#8a857a', 0.4, { s: s + 3 });
+  g.at(0, 0.05, 0, g => {
+    g.cyl(0.05, 0.06, 0.78, hx(STEEL), { seg: 7 });
+    pipe(
+      g,
+      Array.from({ length: 13 }, (_, i) => [Math.cos((i / 12) * TAU) * 0.24, 0.76, Math.sin((i / 12) * TAU) * 0.24] as V3),
+      0.018,
+      worn('#a23b30', 0.3),
+      { seg: 5 }
+    );
+    for (let i = 0; i < 3; i++) {
+      g.push().ry((i * PI) / 3);
+      pipe(
+        g,
+        [
+          [-0.24, 0.76, 0],
+          [0.24, 0.76, 0]
+        ],
+        0.012,
+        STEEL,
+        { seg: 4 }
+      );
+      g.pop();
+    }
+  });
+  for (let i = 0; i < 6; i++) {
+    if (broken && i == 1) continue;
+    g.push().ry((i * PI) / 3 + 0.2);
+    pipe(
+      g,
+      crv(
+        [
+          [0.84, 0.06, -0.2],
+          [0.86, 0.5, -0.19],
+          [0.84, 0.66, -0.1],
+          [0.84, 0.66, 0.1],
+          [0.86, 0.5, 0.19],
+          [0.84, 0.06, 0.2]
+        ],
+        10
+      ),
+      0.018,
+      m,
+      { seg: 5 }
+    );
+    g.at(0.62, 0.27, 0, g => {
+      g.box(0.24, 0.035, 0.36, hx(worn(cs[i], 0.15)([i, 0, 0])));
+      for (const z of [-0.15, 0.15]) g.at(0, -0.22, z, g => g.box(0.03, 0.22, 0.03, STEEL));
+    });
+    g.pop();
+  }
+}
 
 // ═════════════ auta ═════════════
 interface CarO {
@@ -2696,12 +2814,8 @@ export const STREET: Record<string, Draw> = {
     }
   },
   houpacka(g, r, o) {
-    const s = r.f(0, 40),
-      c = r.pick([
-        ['#a23b30', '#47708a'],
-        ['#b98f35', '#4f7a52'],
-        ['#47708a', '#b98f35']
-      ]),
+    const J = houpackaJe(r, o.broken),
+      { s, c } = J,
       A = worn(c[0], 0.32, { s, low: 0.6 }),
       B = worn(c[1], 0.32, { s: s + 4 }),
       L = (a: V3, b: V3, q: number, C: CF, seg = 6) =>
@@ -2723,24 +2837,14 @@ export const STREET: Record<string, Draw> = {
       A,
       { seg: 7, cap: true }
     );
-    const seat = (x: number, a: number, bad: boolean) => {
-      g.push().t(x, 2.1, 0).rx(a);
-      if (bad) {
-        L([-0.24, 0, 0], [-0.2, -1.45, 0.02], 0.013, STEEL, 4);
-        g.push().t(-0.18, -1.5, 0.02).rz(-1.2);
-        plank(g, r, 0.5, 0.035, 0.2, '#8a6a44');
+    if (o.txt !== HRAJE)
+      for (const i of [0, 1] as const) {
+        g.push()
+          .t(i ? 0.62 : -0.62, 2.1, 0)
+          .rx(J.a[i]);
+        houpackaSedak(g, J, i);
         g.pop();
-        L([0.24, 0, 0], [0.26, -0.5, 0.02], 0.013, STEEL, 4);
-      } else {
-        for (const q of [-0.24, 0.24]) L([q, 0, 0], [q, -1.58, 0], 0.013, STEEL, 4);
-        g.t(0, -1.62, 0);
-        plank(g, r, 0.56, 0.04, 0.2, r.pick(['#8a3a30', '#8a6a44', '#4f6f86']));
       }
-      g.pop();
-    };
-    const bad = o.broken || r.ch(0.5);
-    seat(-0.62, r.f(-0.3, 0.15), false);
-    seat(0.62, r.f(-0.05, 0.05), bad);
     g.at(-0.62, 0, 0.1, g => mound(g, 0.45, 0.3, -0.02, '#3a342a', { s, seg: 9 }));
   },
   piskoviste(g, r, o) {
@@ -2877,88 +2981,13 @@ export const STREET: Record<string, Draw> = {
     for (let i = 0; i < 3; i++) g.at(0.75 - i * 0.16, 0.2, 0.0 + i * 0.06, g => g.cyl(0.045, 0.06, 0.07, '#8f7a50', { seg: 7 }));
   },
   kolotoc(g, r, o) {
-    const s = r.f(0, 40),
-      cs = ['#a23b30', '#c0b08a', '#47708a', '#b98f35', '#5f7f52', '#c0b08a'];
-    g.push()
-      .t(0, 0.02, 0)
-      .rz(o.broken ? 0.13 : r.f(0.02, 0.06))
-      .rx(0.03);
+    const J = kolotocJe(r, o.broken),
+      { s } = J;
+    g.push().t(0, 0.02, 0).rz(J.sklon).rx(0.03);
     g.cyl(0.11, 0.14, 0.3, hx(STEEL), { seg: 8 });
-    g.t(0, 0.27, 0);
-    patch(
-      g,
-      18,
-      2,
-      (u, v) => {
-        const a = -u * TAU,
-          q = [0.92, 0.92, 0.9][Math.round(v * 2)];
-        return [Math.cos(a) * q, [0, 0.05, 0.06][Math.round(v * 2)], Math.sin(a) * q];
-      },
-      worn('#6a5a4a', 0.5, { s }),
-      { wrap: true }
-    );
-    for (let i = 0; i < 18; i++)
-      for (const [q0, q1] of [
-        [0.12, 0.5],
-        [0.5, 0.92]
-      ]) {
-        const a = (i / 18) * TAU,
-          b = ((i + 1) / 18) * TAU,
-          c = worn(cs[Math.floor(i / 3)], 0.3, { s }),
-          P = (q: number, a: number): V3 => [Math.cos(a) * q, 0.06, Math.sin(a) * q],
-          v = [P(q0, b), P(q1, b), P(q1, a), P(q0, a)];
-        q4(g, v[0], v[1], v[2], v[3], c(v[0]), c(v[1]), c(v[2]), c(v[3]));
-      }
-    const m = worn('#8a857a', 0.4, { s: s + 3 });
-    g.at(0, 0.05, 0, g => {
-      g.cyl(0.05, 0.06, 0.78, hx(STEEL), { seg: 7 });
-      pipe(
-        g,
-        Array.from({ length: 13 }, (_, i) => [Math.cos((i / 12) * TAU) * 0.24, 0.76, Math.sin((i / 12) * TAU) * 0.24] as V3),
-        0.018,
-        worn('#a23b30', 0.3),
-        { seg: 5 }
-      );
-      for (let i = 0; i < 3; i++) {
-        g.push().ry((i * PI) / 3);
-        pipe(
-          g,
-          [
-            [-0.24, 0.76, 0],
-            [0.24, 0.76, 0]
-          ],
-          0.012,
-          STEEL,
-          { seg: 4 }
-        );
-        g.pop();
-      }
-    });
-    for (let i = 0; i < 6; i++) {
-      if (o.broken && i == 1) continue;
-      g.push().ry((i * PI) / 3 + 0.2);
-      pipe(
-        g,
-        crv(
-          [
-            [0.84, 0.06, -0.2],
-            [0.86, 0.5, -0.19],
-            [0.84, 0.66, -0.1],
-            [0.84, 0.66, 0.1],
-            [0.86, 0.5, 0.19],
-            [0.84, 0.06, 0.2]
-          ],
-          10
-        ),
-        0.018,
-        m,
-        { seg: 5 }
-      );
-      g.at(0.62, 0.27, 0, g => {
-        g.box(0.24, 0.035, 0.36, hx(worn(cs[i], 0.15)([i, 0, 0])));
-        for (const z of [-0.15, 0.15]) g.at(0, -0.22, z, g => g.box(0.03, 0.22, 0.03, STEEL));
-      });
-      g.pop();
+    if (o.txt !== HRAJE) {
+      g.t(0, KOLO_Y, 0);
+      kolotocKolo(g, J, o.broken);
     }
     g.pop();
     g.at(0, 0, 0, g => mound(g, 1.0, 1.0, 0.06, '#3f392e', { s, seg: 13, n: 2, amp: 0.15 }));

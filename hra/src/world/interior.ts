@@ -37,7 +37,7 @@ import { bezPricek, dilyHaly, HalaO, kresliHalu, tocHalu, Vnitrek, zaridHalu } f
 /** Místnosti s jednou hlavní věcí: kotelna bez kotle a bar bez pultu by nebyly k poznání. */
 /** Co do domu, který si lidé zrovna postavili, nepatří. */
 const ZPUSTLE = new Set<string>(['sut', 'sut_velka', 'ohorely']);
-const PODLE_CEHO = new Set(['kotle', 'prepazky', 'turbiny', 'bazen', 'lazen', 'recepce', 'herna', 'bar']);
+const PODLE_CEHO = new Set(['kotle', 'prepazky', 'turbiny', 'bazen', 'lazen', 'recepce', 'herna', 'bar', 'sal']);
 export interface Room {
   id: number;
   ch: string;

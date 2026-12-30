@@ -413,7 +413,7 @@ export const DVORY: Record<string, Vyjev> = {
       // škola pod širým nebem
       m.vec('tabule', x, z - 4, 0);
       m.vec('ponk', x + s * 3, z - 4);
-      for (let j = 0; j < 3; j++) for (let i = -2; i < 3; i++) if (i || j) m.vec('lavice_skolni', x + i * 2, z - 1 + j * 2, PI);
+      for (let j = 0; j < 3; j++) for (let i = -2; i < 3; i++) if (i || j) m.vec('lavice_skolni', x + i * 2, z - 1 + j * 2, 0);
       m.vec('kresby', x - s * 5, z + 4);
       m.vec('globus', x - s * 3, z - 4);
       m.vec('barel', x + s * 6, z - 1, 0, { on: true });

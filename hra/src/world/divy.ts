@@ -537,7 +537,7 @@ export const DIVY: Record<string, Div> = {
       d('tabule', 7, 1.4);
       d('globus', 4, 1.6);
       d('lucerna', 10.5, 1.6, 0, true);
-      for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) d('lavice_skolni', 3.5 + i * 2.2, 4 + j * 2, PI);
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) d('lavice_skolni', 3.5 + i * 2.2, 4 + j * 2, 0);
       d('barel', 12.6, 5, 0, true);
       d('kresby', 3, 10);
       d('detska_kola', 11.4, 9.6);

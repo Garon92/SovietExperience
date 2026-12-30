@@ -36,7 +36,7 @@ export const LIDCSS = `
 .ld{display:grid;grid-template-columns:300px 1fr;gap:12px;height:min(66vh,580px)}.ld .ls{display:flex;flex-direction:column;gap:8px;min-height:0}.ld .lsx{flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:5px;padding-right:3px}.ld .lsx>*{flex:none}.ld .lr{display:grid;grid-template-columns:54px 1fr auto;gap:9px;align-items:center;padding:6px 9px 6px 6px;border-radius:4px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);text-align:left;color:var(--t1)}.ld .lr:hover{background:var(--p3)}.ld .lr.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.ld .lr .por{width:54px;height:54px;border-radius:50%}.ld .lr b{font:400 15px 'Russo One';display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ld .lr small{font:14px 'PT Sans Narrow';color:#b3a67f;display:flex;gap:5px;align-items:center}.ld .lr .vr{height:4px;border-radius:2px;background:#0008;margin-top:4px}.ld .lr .vr i{display:block;height:100%;border-radius:2px;background:#8fae4a}.ld .lr .st{display:flex;flex-direction:column;gap:2px;font-size:17px;color:var(--zar)}
 .ld .dt{overflow:auto;padding:14px 16px;border-radius:4px;display:grid;grid-template-columns:172px 1fr;gap:12px 18px;align-content:start}.ld .dt .fo3 .por{width:172px;height:212px;box-shadow:0 0 0 6px var(--l1),0 5px 14px #0008}.ld .dt h3{font-size:22px;color:var(--t1);display:flex;gap:10px;align-items:baseline}.ld .dt h3 small{font:15px 'PT Mono';color:var(--t2)}.ld .dvd{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin-top:8px}.ld .dvd div{display:grid;grid-template-columns:20px 108px 1fr 26px;gap:6px;align-items:center;font:15px 'PT Sans Narrow';color:var(--t2)}.ld .dvd svg{font-size:18px;color:var(--t2)}.ld .dvd u{height:7px;background:#0002;box-shadow:inset 0 0 0 1px #7a653666;display:block;text-decoration:none}.ld .dvd u i{display:block;height:100%;background:#7a5a24}.ld .dvd b{font:400 14px 'Russo One';text-align:right}
 .ld .dela{grid-column:1/-1;display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:4px;background:var(--kar2);color:var(--t2);font:16px 'PT Sans Narrow'}.ld .dela svg{font-size:24px}.ld .dela b{font:400 15px 'Russo One';color:var(--t1)}
-.ld .vyb{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ld .vyb .sl{width:62px;height:62px;cursor:pointer}.ld .vyb .sl.on{box-shadow:0 0 0 2px var(--zar),0 0 14px #ffb45455}.ld .vyb .gr{padding:6px;background:#0001;box-shadow:inset 0 0 0 1px #7a653655;flex:1;min-height:62px}.ld .cn{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.ld .vyb{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ld .vyb .sl{width:62px;height:62px;cursor:pointer}.ld .vyb .sl.on{box-shadow:0 0 0 2px var(--zar),0 0 14px #ffb45455}.ld .vyb .gr{padding:6px;background:#0001;box-shadow:inset 0 0 0 1px #7a653655;flex:1 1 100%;min-height:62px}.ld .cn{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
 .prn{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:7px 10px 7px 12px;border-radius:4px;background:#4a35120f;box-shadow:inset 0 0 0 1px #7a653648;color:var(--t2)}
 .prn>svg{font-size:26px;color:var(--zle);flex:none}
 .prn p{margin:0;flex:1;min-width:0}
@@ -119,6 +119,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       [...S.parta, ...c.crew].findIndex(q => q.id === kdo || 'h' + q.id === kdo)
     ),
     slot: Slot | '' = '',
+    /** ukázat i to, co by se do dvou řad nevešlo */ vsechny = false,
     /** koho se chystá propustit (i s tím, kdo by odešel s ním): potvrzení platí jen pro něj */ pryc = '';
   /** kdo půjde na výpravu */ const jdou = new Set<string>();
   const usklad = () => nadosah(G as any),
@@ -139,7 +140,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         zv = (S.zver || [])
           .map(
             z =>
-              `<div class="zv" ${T(z === 'pes' ? 'Pes' : 'Kočka', z === 'pes' ? 'Štěká, než někdo přijde. Sní trochu masa.' : 'Chytá krysy a zlepšuje náladu.')}>${ic(z === 'pes' ? 'dog' : 'cat')}${z === 'pes' ? 'Pes hlídá dveře' : 'Kočka spí na kamnech'}</div>`
+              `<div class="zv" ${T(z === 'pes' ? 'Pes' : 'Kočka', z === 'pes' ? 'Štěká, než někdo přijde. Sní trochu masa.' : 'Chytá krysy a zlepšuje náladu.')}>${ic(z === 'pes' ? 'dog' : 'cat')}${z === 'pes' ? 'Pes hlídá dveře' : 'Kočka se drží u kamen'}</div>`
           )
           .join('');
       if (!q) {
@@ -221,10 +222,14 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       }${
         slot
           ? `<div class="gr">${
-              vhodne(slot)
+              videt(slot)
                 .map((s, j) => itm(s, 'v' + j, 's'))
                 .join('') || '<span class="mono" style="color:var(--t2)">Nic takového nemáš.</span>'
-            }</div>`
+            }</div>${
+              videt(slot).length < vhodne(slot).length || (vsechny && vhodne(slot).length > 14)
+                ? `<button class="bt sm" data-vsech style="margin-top:6px">${vsechny ? 'Jen nejlepší' : `Ukázat dalších ${vhodne(slot).length - 12}`}</button>`
+                : ''
+            }`
           : ''
       }</div>${q.vyp === 'pan' ? '' : prani(q)}<div class="cn">${q.vyp === 'pan' && kdoDrzi(q.id) == null ? `<span class="mono" style="color:var(--t2);display:inline-flex;align-items:center;gap:6px;align-self:center;white-space:nowrap">${ic('door')}Na cestě domů</span>` : q.vyp === 'pan' ? `<button class="bt g" data-c="zpet" ${T('Dostat zpátky', 'Zaplatit, dojít si, nebo počkat.')}>${ic('door')}Dostat zpátky</button>` : ''}<button class="bt" data-c="mluv" ${daleko(q) ? 'disabled' : ''} ${T('Promluvit', !daleko(q) ? 'Zeptat se, dát dárek, zahrát karty nebo si sednout k čaji.' : q.vyp ? daleko(q) + '.' : `Musíš se za ${q.f ? 'ní' : 'ním'} zastavit doma.`)}>${ic('talk')}Promluvit</button><button class="bt ${ven ? '' : 'g'}" data-c="ven" ${nejde ? 'disabled' : ''} ${T(ven ? 'Nechat doma' : 'Vzít s sebou', nejde || (ven ? (c.id === domov() ? 'Zůstane doma a pomůže tam, kde je třeba.' : 'Vrátí se domů po svých.') : 'Bojuje po tvém boku.'), [['venku', `${S.parta.length} z ${kolikParty()}`]])}>${ic(ven ? 'home' : 'walk')}${ven ? 'Nechat doma' : 'Vzít s sebou'}</button>${pec ? `<button class="bt ${pec.s ? 'g' : ''}" data-c="osetri" ${pec.s ? '' : 'disabled'} ${T('Ošetřit', lezi(q) ? 'Vstane z postele dřív.' : 'Přidá mu zdraví hned.'.replace('mu', q.f ? 'jí' : 'mu'), pec.s ? [['ubude', it(pec.s).cs.toLowerCase()], lezi(q) ? ['poleží o', `${pec.hod} h míň`, 1] : ['zdraví', '+' + pec.hp, 1]] : [], pec.s ? undefined : 'Chybí obvaz, zelenka, penicilin nebo lékárnička.')}>${ic('bandage')}Ošetřit</button>` : ''}${
         q.vyp === 'pan'
@@ -306,8 +311,12 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         .flat()
         .filter(s => it(s).slot === sl)
         // zamčené až na konec, ať nezakryjí to, co se dát dá
-        .sort((a, b) => +jeZam(a) - +jeZam(b) || it(b).val - it(a).val)
-        .slice(0, 12),
+        .sort((a, b) => +jeZam(a) - +jeZam(b) || it(b).val - it(a).val),
+    /** Dvě řady nejlepších věcí, zbytek na kliknutí. Kvůli jednomu dvěma kusům se nic neschovává. */
+    videt = (sl: Slot) => {
+      const V = vhodne(sl);
+      return vsechny || V.length <= 14 ? V : V.slice(0, 12);
+    },
     /** Sundanou věc odloží tam, kam patří; do plného vlaku se už nevejde, tak zůstane hráči v batohu. */
     odloz = (L: St[], s: St) => {
       const plno = L === S.store && vejde('sklad', s.i) < 1;
@@ -461,6 +470,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         return draw();
       }
     }
+    if (f('[data-vsech]')) return ((vsechny = !vsechny), draw());
     if ((x = f('.gr .it[data-k]')) && slot) {
       const s = vhodne(slot)[+x.dataset.k!.slice(1)],
         z = zas().find(z => z.includes(s));

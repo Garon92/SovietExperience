@@ -167,6 +167,8 @@ function stojiProc(ui: Ui, m: Mach, r: RtS, q: ReturnType<Ui['G']['yard']['rec']
     if (r.vyh) return [`Plno: ${it(r.vyh[0]).cs.toLowerCase()} z pásu se vyhazuje`, 'no'];
     return i ? [`Plno: ${it(i).cs.toLowerCase()} ${Math.floor(has(S.store, i))} z ${Y.vejde(i)}`, 'no'] : ['Přijímá', 'ok'];
   }
+  if (m.k === 'vozovna' && r.st === 'plno')
+    return r.miss ? [`Vozíky čekají u vrat: ${it(r.miss).cs.toLowerCase()} se do skladu nevejde`, 'no'] : ['Čeká na práci', 'ok'];
   if (r.st === 'plno' && r.miss && q?.b?.[0] === r.miss)
     return [`Stojí: ${it(r.miss).cs.toLowerCase()} nemá kam ${TEKUTE.includes(r.miss) ? 'téct' : 'jít'}`, 'no'];
   if (r.st === 'plno')
@@ -190,7 +192,7 @@ function stojiProc(ui: Ui, m: Mach, r: RtS, q: ReturnType<Ui['G']['yard']['rec']
           ? 'Řeka zamrzla'
           : m.k === 'akumulator'
             ? 'Prázdný'
-            : ['sloup', 'reflektor', 'delo', 'sirena', 'rozhlas', 'stozar', 'velin'].includes(m.k)
+            : ['sloup', 'reflektor', 'delo', 'sirena', 'rozhlas', 'stozar', 'velin', 'vozovna', 'opravna'].includes(m.k)
               ? 'Bez proudu'
               : r.outs.length || r.tr.length || !q || !q.out
                 ? 'Stojí'

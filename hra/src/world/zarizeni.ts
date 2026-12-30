@@ -1,6 +1,7 @@
 // Čím jsou zařízené místnosti druhé generace: nemocnice, kasárna, metro, štoly, chrámy, lodě…
 import type { Floor, Put, Room } from './interior';
 import type { Rng } from '../core/rng';
+import { E_WALL } from './level';
 import type { RT } from './plan';
 import { jeVestibul, zaridVestibul } from './metro-vestibul';
 export interface PO {
@@ -26,6 +27,27 @@ export interface Zar {
   m: (p: number, f: () => void) => void;
 }
 const PI = Math.PI;
+/** Čelo sálu: zeď, na kterou se plátno vejde, a co nejblíž jejímu středu. Když je v ní okno nebo dveře, otočí se celý sál k boční zdi. */
+function celoSalu(F: Floor, R: Room) {
+  const L = F.lvl,
+    cely = (s: 'N' | 'W') => {
+      const N = s === 'N',
+        [u0, u1, v0, v1] = N ? [R.x0, R.x1, R.z0, R.z1] : [R.z0, R.z1, R.x0, R.x1];
+      let o: { c: number; d: number } | null = null;
+      for (let u = u0; u + 6 <= u1; u++) {
+        let ok = true;
+        for (let i = u; i < u + 6 && ok; i++)
+          ok = (N ? L.edge(i, v0, 0, -1) : L.edge(v0, i, -1, 0)) === E_WALL && (N ? F.room(i, v0) : F.room(v0, i))?.id === R.id;
+        const d = Math.abs(u + 3 - (u0 + u1) / 2);
+        if (ok && (!o || d < o.d)) o = { c: u + 3, d };
+      }
+      // zrcadlově: zeď W běží při pohledu ze sálu opačným směrem než její souřadnice
+      return o && v1 - v0 >= 6 ? { s, u0, u1, v0, v1, d: o.d, c: N ? o.c : u0 + u1 - o.c, ry: N ? 0 : PI / 2 } : null;
+    },
+    A = cely('N'),
+    B = cely('W');
+  return A && (!B || A.d <= B.d + 2) ? A : B;
+}
 type Fn = (z: Zar) => void;
 export const ZARIZENI: Partial<Record<RT, Fn>> = {
   // ——— venkov ———
@@ -676,17 +698,29 @@ export const DOPLNKY: Partial<Record<RT, Fn>> = {
     m(0.4, () => P('kvetina'));
     m(0.3, () => P('busta'));
   },
-  sal({ F, R, M, P, N, sv }) {
-    P('platno', { walls: 'N' });
-    const J = P('podium', { walls: 'N' });
-    // křeslo v základní poloze kouká od zdi do sálu: diváci sedí obráceně, čelem k pódiu
-    M('sedadla', 4, 2, { okraj: 1, n: 14, sance: 0.9, ry: Math.PI });
-    P('piano');
+  sal({ F, R, P, N, r, sv }) {
+    const C = celoSalu(F, R);
+    if (!C) return void (P('podium', { walls: 'NW' }), P('piano'), N('lavice_cekarna', 4));
+    const { s, u0, u1, v0, v1, c, ry } = C,
+      // u běží podél plátna, v od něj do sálu
+      dej = (k: string, u: number, v: number, w: number, d: number, o: PO = {}, ot = 0) =>
+        s === 'N' ? F.polozka(R, k, u, v0 + v, ry + ot, o) : F.polozka(R, k, v0 + v, u1 + u0 - u - w, ry + ot, o),
+      kus = (n: number) => Math.round(c - n / 2);
+    dej('platno', kus(6), 0, 6, 1);
+    const J = dej('podium', kus(4), 0, 4, 2);
+    // bloky po pěti sedadlech souměrně kolem osy plátna, mezi nimi uličky
+    const n = Math.max(1, Math.floor((u1 - u0 - 1) / 4)),
+      od = Math.max(u0 + 1, Math.min(u1 - n * 4, Math.round(c - (n * 4 - 1) / 2)));
+    let kolik = 0;
+    for (let v = J ? 3 : 2; v < v1 - v0 - 1 && kolik < 14; v += 2)
+      for (let i = 0; i < n && kolik < 14; i++) if (r.ch(0.92) && dej('sedadla', od + i * 4, v, 3, 1, { broken: r.ch(F.b.ruin * 0.35) }, PI)) kolik++;
+    // promítá se od zadní zdi přes hlavy, co nejblíž ose
+    const u = Math.round(c - 0.5);
+    [0, 1, -1, 2, -2, 3, -3].some(x => dej('promitacka', u + x, v1 - v0 - 1, 1, 1, { on: sv }, PI)) || P('promitacka', { mid: true, on: sv });
+    // piano patří k boční zdi: před plátnem by zakrylo kus filmu
+    const B = s === 'N' ? ['W', 'E'] : ['N', 'S'];
+    B.some(walls => P('piano', { walls }));
     N('sut', 1, { mid: true });
-    // stojí vzadu za diváky a míří přes ně na plátno
-    P('promitacka', { walls: 'S', on: sv }) || P('promitacka', { walls: 'S', mid: true, on: sv });
-    // vedle pódia by se koukalo do zdi
-    if (J) F.uber(p => p.room === R.id && p.k === 'sedadla' && p.z < J.z + 1);
   },
   /** kuchyň hotelu nebo prodejny: vaří se ve velkém, i když už dávno ne */
   kuchyn({ N, P, m, sv }) {

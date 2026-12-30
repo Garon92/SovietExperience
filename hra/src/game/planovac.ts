@@ -121,6 +121,7 @@ export interface Brzda {
   /** průměrné vytížení */ use: number;
   /** nejčastější důvod: 'ceka:věc', 'vedl:věc' (přebytek nemá kam téct), 'plno', 'stoji', 'proud', 'rozbity', 'konec' */ proc: string;
   /** kterého se to týká nejvíc: sem se dá skočit */ kde: { x: number; z: number; m?: Mach };
+  /** proč který stojí, od nejčastějšího: kolik strojů a na kterém je to nejvíc vidět */ duv: { proc: string; n: number; kde: Brzda['kde'] }[];
 }
 /** Skupiny strojů, které stojí víc, než je zdravé, od nejhorší. */
 export function brzdy(Y: Yard): Brzda[] {
@@ -160,13 +161,19 @@ export function brzdy(Y: Yard): Brzda[] {
     }
     const p = [...c].sort((a, b) => b[1] - a[1])[0];
     if (!p || (use > 0.75 && p[0] !== 'proud')) continue;
-    // ukáže se ten, na kterém je ten důvod vidět
-    const m = M.filter(m => proc(m) === p[0]).sort((a, b) => (Y.rt.get(a)?.use || 0) - (Y.rt.get(b)?.use || 0))[0];
-    o.push({ k: k as Stavba, out, n: M.length, use, proc: p[0], kde: { x: m.x, z: m.z, m } });
+    // každý důvod má svoje stroje a ukáže se ten, na kterém je nejvíc vidět
+    const duv = [...c]
+      .sort((a, b) => b[1] - a[1])
+      .map(([d]) => {
+        const S = M.filter(m => proc(m) === d).sort((a, b) => (Y.rt.get(a)?.use || 0) - (Y.rt.get(b)?.use || 0));
+        return { proc: d, n: S.length, kde: { x: S[0].x, z: S[0].z, m: S[0] } };
+      });
+    o.push({ k: k as Stavba, out, n: M.length, use, proc: p[0], kde: duv[0].kde, duv });
   }
   // podchod, kterému chybí druhý konec: nic neveze a na první pohled to není vidět
   const P = Y.y.b.filter(b => b.u && !Y.spojeny(b));
-  if (P.length) o.push({ k: 'podchod' as Stavba, out: '', n: P.length, use: 0, proc: 'konec', kde: P[0] });
+  if (P.length)
+    o.push({ k: 'podchod' as Stavba, out: '', n: P.length, use: 0, proc: 'konec', kde: P[0], duv: [{ proc: 'konec', n: P.length, kde: P[0] }] });
   return o.sort((a, b) => b.n * (1 - b.use) - a.n * (1 - a.use));
 }
 /** O kolik věci za minutu víc by stroje spolykaly: počítají se jen ty, které stojí a čekají právě na ni. */

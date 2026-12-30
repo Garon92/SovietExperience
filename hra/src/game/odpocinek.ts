@@ -2,9 +2,10 @@
 import { hour, type Crew } from '../core/state';
 import type { Anim } from '../render/actors';
 import type { Prop as Put } from '../world/estate';
-import { bod, SEDADLA, SEDAK_Z, zacni } from './cinnost';
+import { bod, mistaKSezeni, SEDADLA, zacni } from './cinnost';
 import type { Game } from './game';
 import { zdravy } from './parta';
+import { kteryZaves } from '../world/hybe';
 import { maDomov } from './svet';
 import { SPD, tempo, type Unit } from './units';
 
@@ -14,6 +15,7 @@ interface Misto {
   a: Anim;
   /** rychlost pohybu těla */ v?: number;
   kde(t: number): { x: number; z: number; ry: number; y?: number };
+  /** hráč slezl: věc dojede sama */ pust?(): void;
 }
 const stoji = (a: Anim, x: number, z: number, ry = 0, y = 0): Misto => ({ a, kde: () => ({ x, z, ry, y }) });
 /** Skluzavka: nahoře si sedne, po chobotu sjede a dole chvíli zůstane. */
@@ -31,7 +33,7 @@ const CHOBOT: [number, number][] = [
     return [CHOBOT[i][0] + (CHOBOT[i + 1][0] - CHOBOT[i][0]) * f, CHOBOT[i][1] + (CHOBOT[i + 1][1] - CHOBOT[i][1]) * f];
   };
 /** Kde a jak se u které věci odpočívá. me = kde vůči věci stojí hráč. */
-const JAK: Record<string, (me: P2) => Misto> = {
+const JAK: Record<string, (me: P2, p: Put, G: Game) => Misto> = {
   parez: ([x, z]) => stoji('sit', 0, 0, Math.atan2(x, z)),
   // lavice pod přístřeškem: na tu půlku, u které hráč stojí
   zastavka: ([x]) => stoji('sit', x < 0.45 ? 0.05 : 0.85, -0.34, 0, 0.11),
@@ -40,14 +42,36 @@ const JAK: Record<string, (me: P2) => Misto> = {
     const ry = (Math.round(Math.atan2(x, z) / (Math.PI / 2)) * Math.PI) / 2;
     return stoji('sit', Math.sin(ry) * 1.7, Math.cos(ry) * 1.7, ry, -0.09);
   },
-  houpacka: ([x]) => ({
-    a: 'sit',
-    kde: t => {
-      const u = Math.min(1, t * 0.8) * 0.5 * Math.sin(t * 2.3);
-      return { x: x < 0 ? -0.62 : 0.62, z: Math.sin(u) * 1.5, y: 0.13 + (1 - Math.cos(u)) * 1.5, ry: 0 };
-    }
-  }),
-  kolotoc: ([x, z]) => stoji('sit', Math.sin(Math.atan2(x, z)) * 0.62, Math.cos(Math.atan2(x, z)) * 0.62, Math.atan2(x, z), -0.08),
+  // sedátko a kolo se hýbou samy (hybe.ts), postava se jen drží s nimi
+  houpacka: ([x], p, G) => {
+    const i = kteryZaves(p, x),
+      h = G.view.rozhybej(p);
+    h?.roztoc(i, 0.5);
+    return {
+      a: 'sit',
+      pust: () => h?.pust(),
+      kde: () => {
+        const u = h?.uhel(i) || 0;
+        return { x: i ? 0.62 : -0.62, z: -Math.sin(u) * 1.5, y: 0.13 + (1 - Math.cos(u)) * 1.5, ry: 0 };
+      }
+    };
+  },
+  kolotoc: ([x, z], p, G) => {
+    // na nejbližší ze šesti sedátek
+    const h = G.view.rozhybej(p),
+      f0 = h?.uhel() || 0,
+      s = Math.PI / 3,
+      a0 = Math.round((Math.atan2(x, z) - f0 - Math.PI / 2 - 0.2) / s) * s + Math.PI / 2 + 0.2;
+    h?.roztoc(0, 2.4);
+    return {
+      a: 'sit',
+      pust: () => h?.pust(),
+      kde: () => {
+        const a = a0 + (h?.uhel() || 0);
+        return { x: Math.sin(a) * 0.62, z: Math.cos(a) * 0.62, ry: a, y: -0.08 };
+      }
+    };
+  },
   raketa: ([x, z]) => stoji('sit', 0, 0, Math.atan2(x, z), 0.12),
   slon: () => ({
     a: 'sit',
@@ -76,7 +100,7 @@ const JAK: Record<string, (me: P2) => Misto> = {
 /** U ohně a u trubky se stojí s rukama nad teplem. */
 const HREJE = new Set(['trubka', 'trubka_brana', 'horak', 'ohniste']);
 /** Dá se tu odpočívat tak, aby to bylo vidět? */
-export const jeVidet = (k: string) => !!(JAK[k] || SEDADLA[k] || HREJE.has(k));
+export const jeVidet = (k: string) => !!(JAK[k] || SEDADLA[k] || HREJE.has(k) || mistaKSezeni({ k, x: 0, z: 0, ry: 0 } as never).length);
 /** S kým se dá hrát: kdo stojí poblíž, jinak doma ten, kdo má zrovna čas. */
 export function souper(G: Game): { u?: Unit; q?: Crew; jm: string } | null {
   const u = G.units
@@ -103,17 +127,13 @@ export function ukaz(G: Game, p: Put, s?: ReturnType<typeof souper>): () => void
     me.play('hreje');
     return () => me.play('idle');
   }
-  let M = JAK[p.k]?.(tam);
-  if (!M && SEDADLA[p.k]) {
-    // nejbližší volné místo na lavici
-    const z = SEDAK_Z[p.k] ?? 0.05,
-      x = SEDADLA[p.k]
-        .filter(o => {
-          const [X, Z] = bod(p, o, z);
-          return !G.units.some(u => u !== me && Math.hypot(u.px - X, u.pz - Z) < 0.6);
-        })
-        .sort((a, b) => Math.abs(a - tam[0]) - Math.abs(b - tam[0]))[0];
-    if (x !== undefined) M = stoji('sit', x, z);
+  let M = JAK[p.k]?.(tam, p, G);
+  if (!M) {
+    // nejbližší volné místo na lavici, v řadě sedadel nebo ve školní lavici
+    const m = mistaKSezeni(p as never)
+      .filter(([X, Z]) => !G.units.some(u => u !== me && Math.hypot(u.px - X, u.pz - Z) < 0.5))
+      .sort((a, b) => Math.hypot(a[0] - me.px, a[1] - me.pz) - Math.hypot(b[0] - me.px, b[1] - me.pz))[0];
+    if (m) M = stoji('sit', co * (m[0] - p.x) - si * (m[1] - p.z), si * (m[0] - p.x) + co * (m[1] - p.z), m[2] - p.ry);
   }
   if (!M) {
     me.play('search');
@@ -179,6 +199,7 @@ export function ukaz(G: Game, p: Put, s?: ReturnType<typeof souper>): () => void
   krok();
   return () => {
     bezi = false;
+    M!.pust?.();
     me.cin = undefined;
     me.at(...zpet);
     me.klidne();

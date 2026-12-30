@@ -896,8 +896,17 @@ export class Stavby {
           : {
               ic: 'uzka',
               zle: true,
-              t: b.proc === 'konec' ? 'Podchod nemá druhý konec' : `${b.n > 1 ? b.n + '× ' : ''}${jm}: ${uz.charAt(0).toLowerCase()}${uz.slice(1)}`,
-              tip: 'Tady výroba vázne.',
+              t:
+                b.proc === 'konec'
+                  ? 'Podchod nemá druhý konec'
+                  : `${b.duv[0].n > 1 ? b.duv[0].n + '× ' : ''}${jm}: ${uz.charAt(0).toLowerCase()}${uz.slice(1)}`,
+              tip:
+                b.duv.length > 1
+                  ? `Tady výroba vázne. ${b.duv
+                      .slice(1, 3)
+                      .map(d => `${d.n}× ${d.kde.m ? stavStroje(this.ui, d.kde.m)[0].toLowerCase() : ''}`)
+                      .join(', ')}.`
+                  : 'Tady výroba vázne.',
               klik: 'Klik: ukáže to.',
               f: () => this.ukaz(b.kde)
             };

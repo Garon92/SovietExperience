@@ -116,7 +116,7 @@ export const muzeMazlit = (k: string) => !!STAVBY[k as Stavba]?.recs && !TOPI.ha
 /** Kdo má plnou náruč různých věcí a rozdává, co zrovna drží. */
 const NARUC = new Set(['prekladiste', 'kombajn']);
 /** Co bere proud pořád, i když zrovna nic nedělá. */
-const STALE = new Set(['delo', 'sirena', 'rozhlas', 'vozovna', 'stozar', 'velin']);
+const STALE = new Set(['delo', 'sirena', 'rozhlas', 'vozovna', 'stozar', 'velin', 'opravna']);
 /** Co nic nevyrábí a neposílá dál. */
 const TICHE = new Set([
   'sloup',
@@ -2629,7 +2629,8 @@ export class Yard {
         }
       }
     }
-    this.set(r, jede ? 'jede' : r.vyp ? 'vypnuto' : 'plno');
+    // bez zakázky vozíky jen čekají; s nákladem u vrat čekají na místo ve skladu
+    this.set(r, jede ? 'jede' : r.vyp ? 'vypnuto' : 'plno', V.find(v => v.zn > 0)?.zi || '');
   }
   /** Co vozíky zrovna vezou a co je v potrubí, ať to při uložení hry nebo odchodu z města nezmizí. */
   naloz() {
@@ -2656,7 +2657,8 @@ export class Yard {
   }
   /** Údržba: každou chvíli opraví nejbližší stroj, co to potřebuje. Bere součástky ze skladu. */
   private udrzba(m: Mach, r: Rt, dt: number) {
-    // bez proudu jen čeká
+    // bez proudu jen čeká, a je to na ní vidět
+    if (this.satM(m) < 0.02) return this.set(r, 'stoji');
     m.p += (dt / 24) * this.satM(m);
     if (m.p >= 1) {
       m.p = 1;

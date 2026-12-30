@@ -128,6 +128,8 @@ export const JEVY: Jev[] = [
     kdy: G => !!vec(G, 'houpacka', 22),
     dej: G => {
       const h = vec(G, 'houpacka', 22)!;
+      // a kdo se podívá, ten uvidí, že se opravdu houpe
+      G.view.rozhybej(h as never)?.roztoc(0, 0.34, false);
       poRade(7, 1150, i => zvuk('squeak', 0.34 * (1 - i / 9), smer(G, h.x, h.z), 0.62 + (i % 2) * 0.08));
       return true;
     }

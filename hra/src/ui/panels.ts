@@ -372,7 +372,7 @@ export class Panels {
             vlak
               ? t[0] === 'dilna' || t[0] === 'vyzkum'
               : t[0] === 'parta'
-                ? S.parta.length + c.crew.length
+                ? S.parta.length + c.crew.length + (S.zver?.length || 0)
                 : t[0] === 'domy'
                   ? dom && !osada
                   : t[0] === 'stavba'

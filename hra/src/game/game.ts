@@ -16,6 +16,7 @@ import { partaNaDvore } from './sousede';
 import { lampyVchodu, oblecDomy } from './dum';
 import { odkryto, obytne, verejnaStavba } from './pristav';
 import { obchodVDome, stojiTu, tikProvoz } from './provoz';
+import { tikZver } from './zver';
 import { hloucekStoji } from './hloucek';
 import { vratZCesty } from './doprava';
 import { vratVklady } from './karty';
@@ -27,7 +28,7 @@ import { bydli, oken, patraHaly, svetloOkna } from './obyvatele';
 import { denniSvetlo } from '../world/paprsky';
 import { hk, fk } from './klice';
 import { oznacPosledni, pohVKrabici } from './pohlednice';
-import { zij, vzbud, vstan, partakVeVlaku, usadVenku, usadUCaje, usadDoma } from './cinnost';
+import { opora, zij, vzbud, vstan, partakVeVlaku, usadVenku, usadUCaje, usadDoma } from './cinnost';
 import { civilTick, rozpustSchovane, type Schovany } from './civil';
 import { bezZasuvek, hori, hreje, jeStanice, jeTreba, paliva, prazdnaStanice, proud, srovnejVybavu, tady, topeni } from './stanice';
 import { snihNaOknech, zimaNavic } from './vanice';
@@ -1831,7 +1832,8 @@ export class Game {
       own = new Set<number>(),
       fixed: any = {},
       seen = F.rooms.map(r => r.seen),
-      /** kdo na patře sedí na nábytku */ sedi = this.units.filter(u => u.st === 'sedi' && F.seats.some(q => q.x === u.x && q.z === u.z));
+      /** kdo na patře sedí na nábytku */ sedi = this.units.filter(u => u.st === 'sedi' && F.seats.some(q => q.x === u.x && q.z === u.z)),
+      opreni = this.units.filter(u => opora(F, u));
     for (const n of [1, 2]) {
       const k = fk(st.b, st.s, st.f, n);
       if (this.c.own.includes(k)) {
@@ -1851,6 +1853,8 @@ export class Game {
         u.t = 0;
         u.klidne();
       }
+    // stejně tak ten, kdo si doma sedl nebo lehl, a teď pod sebou nic nemá
+    for (const u of opreni) if (!opora(N, u)) vstan(u);
     this.bags();
     for (const d of N.lvl.doors) {
       const s = this.c.doors[d.id];
@@ -4056,6 +4060,7 @@ export class Game {
     tikPodz(this as any, dt);
     this.tikVlak(dt);
     tikProvoz(this as any, dt);
+    tikZver(this, dt);
     tikPockej(this as any, dt);
     nadrazi(this, dt);
     if (this.me) this.vozy?.krok(dt, this.me.x, this.me.z);
