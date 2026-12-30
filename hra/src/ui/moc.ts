@@ -29,7 +29,7 @@ export const MOCCSS = `
 .mch{display:flex;align-items:center;gap:8px;padding-right:52px}.mch .tb{min-height:42px;padding:0 17px;border-radius:4px;font:18px 'Russo One';color:var(--t2);background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2);display:flex;align-items:center;gap:9px}.mch .tb svg{font-size:23px;color:#d0b25c}.mch .tb.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.mch .tb b{min-width:22px;height:22px;border-radius:11px;background:#c9482f;color:#fff;font:15px/22px 'Russo One';text-align:center;padding:0 6px}
 .mch .ho{margin-left:auto;display:flex;align-items:center;gap:9px;font:19px 'Russo One';color:var(--zar2)}.mch .ho svg{font-size:27px;color:var(--zar)}.mch .ho small{font:16px 'PT Mono';color:#b3a67f}
 .mct{flex:1;min-height:0;display:grid;gap:12px;overflow-y:auto;scrollbar-width:thin}.mct.mes{grid-template-columns:minmax(0,1.22fr) minmax(0,1fr)}.mct .dk,.mct .pp{border-radius:4px;padding:14px 16px;min-width:0}
-.mcl{display:flex;flex-direction:column;gap:12px;min-width:0}.mcn{display:flex;align-items:center;gap:12px}.mcn h2{font-size:27px;color:var(--t1)}.mcn .lm{font-size:33px;color:var(--t2)}.mcn .lm.on{color:var(--zar2);filter:drop-shadow(0 0 9px #ffb93a)}.mcn em{font:normal 16px 'PT Mono';color:#b3a67f}.mcn .ot{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-height:108px;overflow-y:auto;scrollbar-width:thin}
+.mcl{display:flex;flex-direction:column;gap:12px;min-width:0}.mcn{display:flex;align-items:center;gap:12px}.mcn h2{font-size:27px;color:var(--t1)}.mcn .lm{font-size:33px;color:var(--t2)}.mcn .lm.on{color:var(--zar2);filter:drop-shadow(0 0 9px #ffb93a)}.mcn em{font:normal 16px 'PT Mono';color:#b3a67f}.mcn .ot{margin-left:auto;flex:0 0 min(50%,460px);display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-height:108px;overflow-y:auto;scrollbar-width:thin}
 .mcm{min-height:32px;padding:0 10px;border-radius:3px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font:16px 'PT Sans Narrow';font-weight:700;display:flex;gap:6px;align-items:center}.mcm.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.mcm svg{font-size:18px;color:var(--zle)}.mcm.lit svg{color:var(--zar2)}
 .mc5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}.mc5>div{position:relative;padding:8px 9px 10px;border-radius:4px;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2)}.mc5 .h{display:flex;align-items:center;gap:5px;font:15px 'Russo One';color:var(--t2)}.mc5 .h svg{font-size:21px;color:var(--b)}.mc5 .h b{margin-left:auto;font:400 25px 'Russo One';color:var(--t0)}.mc5 .st{height:9px;margin:8px 16px 0 0;border-radius:2px;background:var(--p0);position:relative}.mc5 .st i{position:absolute;inset:0 auto 0 0;border-radius:2px;background:var(--b)}.mc5 .st u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000a}.mc5 .sm{position:absolute;right:8px;bottom:6px;line-height:1;font:13px 'Russo One'}
 .mcs{display:grid;gap:7px}.mcr{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;min-height:50px;padding:5px 12px;border-radius:4px;background:#0000002a;box-shadow:inset 0 0 0 1px #ffffff12}.mcr>svg{font-size:29px;color:var(--t2)}.mcr.ok>svg{color:var(--dobre)}.mcr b{font:400 18px 'Russo One';color:var(--t1)}.mcr small{display:block;font:15px 'PT Mono';color:#b3a67f;margin-top:1px}.mcr .bt{min-height:38px;padding:0 15px;font-size:16px}.mcr .li{height:9px;border-radius:2px;background:var(--p0);margin-top:5px;overflow:hidden}.mcr .li i{display:block;height:100%;background:#7fd0ff}
@@ -44,14 +44,14 @@ export const MOCCSS = `
 .mcd{display:grid;grid-template-columns:1.5fr 1fr;gap:12px;min-height:0}.mcp{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}.mcp>button{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:15px 12px 13px;border-radius:4px;background:var(--kar);box-shadow:0 3px 9px #0007,inset 0 0 0 1px #231e15;color:var(--t2)}.mcp>button>svg{font-size:47px;color:var(--zar)}.mcp h3{font-size:19px;color:var(--t1)}.mcp b{font:400 17px/1.15 'Russo One'}.mcp p{font:16px/1.15 'PT Sans Narrow';font-weight:700;display:flex;gap:6px;align-items:center;justify-content:center}.mcp p svg{font-size:21px;flex:none}.mcp .z{color:var(--zle)}.mcp .d{color:var(--dobre);margin-top:auto}.mcp>button:hover{filter:brightness(1.06);transform:translateY(-2px)}
 .vzdp{position:absolute;right:0;top:-3px;font-size:15px;padding:3px 10px 4px}.mcx{position:relative}
 .mdr{display:grid;grid-template-columns:repeat(14,1fr);gap:6px;margin-top:18px}.mdr span{aspect-ratio:1;display:grid;place-items:center;border-radius:4px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font-size:25px}.mdr .ma{color:var(--zar2);background:radial-gradient(#4a3a14,var(--p2));box-shadow:inset 0 0 0 1px #c59a3c,0 0 12px #e0a83c33}.mcx{display:grid;grid-template-columns:86px 1fr;gap:6px 18px;align-items:center}.mcx>svg{font-size:80px;color:var(--zar);grid-row:1/4}.mcx h2{font-size:27px;color:var(--t1)}.mcx .li{height:22px;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);position:relative;overflow:hidden}.mcx .li i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#e8a93a,#a8641a)}.mcx .li span{position:absolute;inset:0;text-align:center;font:15px/22px 'Russo One';color:var(--t0);text-shadow:0 1px 2px #000}.mcx .hk{display:flex;flex-wrap:wrap;gap:5px 16px;font:17px 'PT Sans Narrow';font-weight:700}.mcx .hk span{display:flex;gap:6px;align-items:center}.mcx .hk .z{color:var(--zle)}.mcx .hk .d{color:var(--dobre)}.mcx .hk svg{font-size:21px}
-.mco{display:flex;flex-direction:column;gap:6px;overflow-y:auto;scrollbar-width:thin}.mco .mcr{min-height:44px}.mco .mcr.no{box-shadow:inset 0 0 0 1px #d8603a;background:#5a24163a}
+.mcr.on{background:#c9a24a1f;box-shadow:inset 0 0 0 1px #c9a24a88}.mco{display:flex;flex-direction:column;gap:6px;overflow-y:auto;scrollbar-width:thin}.mco .mcr{min-height:44px}.mco .mcr.no{box-shadow:inset 0 0 0 1px #d8603a;background:#5a24163a}
 .mct.sta{grid-template-columns:repeat(5,1fr);align-content:start}.mcb{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;min-height:250px}.mcb>svg{font-size:66px;color:var(--t2)}.mcb h3{font-size:21px;color:var(--t1)}.mcb p{font:16px/1.15 'PT Sans Narrow';font-weight:700;color:var(--t2);min-height:37px}.mcb small{font:14px 'PT Mono';color:var(--t3)}.mcb .fz{display:grid;gap:5px;width:100%}.mcb .fz>div{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 9px;border-radius:3px;background:#0000002e;min-height:44px}.mcb .fz b{font:400 15px 'Russo One';color:var(--t2);text-align:left}.mcb .fz span{display:flex;gap:7px;flex:none}.mcb .fz u{text-decoration:none;display:flex;align-items:center;gap:3px;font:15px 'Russo One';color:var(--t2)}.mcb .fz .im{width:29px;height:29px}.mcb .bt{margin-top:auto;width:100%;font-size:17px}
 .mcf{display:flex;gap:4px;width:100%}.mcf i{flex:1;height:8px;border-radius:2px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);overflow:hidden}.mcf i u{display:block;height:100%;background:#e0a83c}.mcf i.ok u{background:#a9c85a}
 .mcw{grid-column:1/-1;display:grid;gap:9px}.mcw>div{display:grid;grid-template-columns:56px 1.1fr 2fr auto;gap:16px;align-items:center}.mcw>div>svg{font-size:50px;color:var(--zar)}.mcw h3{font-size:21px;color:var(--t1)}.mcw .ce{display:flex;flex-wrap:wrap;gap:6px 14px}.mcw .ce>span{display:flex;align-items:center;gap:6px;font:17px 'Russo One';color:var(--t1)}.mcw .ce .im{width:34px;height:34px}.mcw .ce .no{color:var(--zle)}
 .mct.fra{grid-template-columns:repeat(3,1fr);align-content:start}.mce{display:flex;flex-direction:column;gap:10px}.mce{min-height:318px;justify-content:space-between}.mce .to{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:15px;align-items:start}.mce .to .por{width:104px;height:130px;border-radius:3px;box-shadow:0 0 0 2px var(--b),0 3px 9px #0009;filter:saturate(.85)}.mce h3{font-size:20px;color:var(--t1);display:flex;gap:9px;align-items:center;margin:4px 0 7px}.mce h3 svg{font-size:27px;color:var(--b)}.mce .to small{display:block;font:16px/1.2 'PT Sans Narrow';font-weight:700;color:var(--t2);margin-top:5px}.mce .to small+small{color:var(--t3)}.mce .to b{font:400 26px 'Russo One';color:var(--t0)}
 .mce .ba{position:relative;height:12px;border-radius:2px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);margin:2px 0 26px}.mce .ba>i{position:absolute;top:0;bottom:0;background:var(--b);border-radius:2px}.mce .ba>u{position:absolute;top:-3px;bottom:-3px;left:50%;width:2px;background:var(--p2)}.mce .ba>span{position:absolute;top:16px;transform:translateX(-50%);font-size:23px;color:var(--t2)}.mce .ba>span.on{color:var(--zar2);filter:drop-shadow(0 0 5px #ffb93a88)}
 .mce .za{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;padding:8px 10px;border-radius:4px;background:#0000002e;min-height:64px}.mce .za .im,.mce .za>svg{width:46px;height:46px;font-size:38px;color:var(--t2)}.mce .za b{font:400 17px/1.1 'Russo One';color:var(--t1)}.mce .za small{display:block;font:15px 'PT Mono';color:#b3a67f}.mce .za .bt{min-height:40px;padding:0 15px;font-size:17px}
-@media(max-width:980px){.mct.mes,.mcd{grid-template-columns:1fr}.mct.fra{grid-template-columns:1fr}.mct.sta{grid-template-columns:repeat(2,1fr)}.mcg{grid-template-columns:repeat(4,1fr)}.mcp{grid-template-columns:1fr}.mc5{grid-template-columns:repeat(3,1fr)}.mch .ho small{display:none}}
+@media(max-width:980px){.mct.mes,.mcd{grid-template-columns:1fr}.mct.fra{grid-template-columns:1fr}.mct.sta{grid-template-columns:repeat(2,1fr)}.mcg{grid-template-columns:repeat(4,1fr)}.mcp{grid-template-columns:1fr}.mc5{grid-template-columns:repeat(3,1fr)}.mch .ho small{display:none}}@media(max-width:600px){.mcn{flex-wrap:wrap}.mcn .ot{flex-basis:100%;justify-content:flex-start}}
 `;
 const TVAR: Record<string, string> = { odbory: 'hornik', armada: 'vojak', koop: 'obchodnik', verici: 'pop', vedci: 'vedkyne', vor: 'zek' };
 const sk = (v: number) => (v > 0 ? '+' : '−') + Math.abs(Math.round(v));
@@ -254,9 +254,10 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
     <button data-r="tech" ${t.ne ? 'data-off="1"' : ''} ${T(t.cs, 'Cesta technikou, na hodinu a půl. Když se nepovede, půlka materiálu je pryč.', [[t.kdo ? `${DOV[nej].cs}, ${t.kdo.split(' ')[0]}` : DOV[nej].cs, `${Math.round(t.um)} z ${t.min}`, t.um >= t.min ? 1 : -1], ...(t.sance !== t.zaklad ? [['štěstí', `${t.sance > t.zaklad ? '+' : '−'}${Math.abs(t.sance - t.zaklad)} %`, t.sance > t.zaklad ? 1 : -1]] : []), ...t.zbo.map(([i, n]) => [ITEMS[i].cs, `${poRuce(i)} z ${n}`, poRuce(i) >= n ? 1 : -1])] as any, t.ne)}>${ic('gears')}<b>${t.cs}</b><span class="ce">${ceny(t.zbo)}</span><span class="sa">${pct(t.sance)}</span></button></div>${tu ? '' : `<small style="font:15px 'PT Mono';color:#b3a37d">Na místě by to bylo levnější.</small>`}${jeste ? `<div class="mra"><h4>Co ještě by pomohlo</h4>${jeste}</div>` : ''}</div>`;
   };
   const jine = (m0: string) => {
-    const L = M.zijeProblem().filter(p => p.m !== m0);
-    return L.length
-      ? `<div class="dk"><div class="mcs">${L.map(p => `<div class="mcr" style="cursor:pointer" data-m="${p.m}">${ic(PROBL[p.id].ic)}<div><b>${MESTO[p.m].cs}</b><small>${PROBL[p.id].cs}</small></div><small>${doDni(p.do - dayN())}</small></div>`).join('')}</div></div>`
+    // otevřené město v seznamu zůstává: kdyby zmizelo, posunulo by se pod myš jiné
+    const L = M.zijeProblem();
+    return L.some(p => p.m !== m0)
+      ? `<div class="dk"><div class="mcs">${L.map(p => `<div class="mcr ${p.m === m0 ? 'on' : ''}" style="cursor:pointer" data-m="${p.m}">${ic(PROBL[p.id].ic)}<div><b>${MESTO[p.m].cs}</b><small>${PROBL[p.id].cs}</small></div><small>${doDni(p.do - dayN())}</small></div>`).join('')}</div></div>`
       : '';
   };
   // ——— Svaz ———
@@ -440,6 +441,21 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
     }).join('')}</div>`;
   const tab = (id: Zal, i: string, cs: string, n = 0) =>
     `<button class="tb ${z === id ? 'on' : ''}" data-z="${id}">${ic(i)}${cs}${n ? `<b>${n}</b>` : ''}</button>`;
+  /** Karta nad seznamem je u každého města jinak vysoká: řádek, na který se kliklo, přesto zůstane pod myší. */
+  const drzRadek = (y: number) => {
+    const w = e.querySelector<HTMLElement>('.mct'),
+      r = w?.querySelector<HTMLElement>('.mcs .mcr.on'),
+      kus = () => Math.round(r!.getBoundingClientRect().top - y);
+    if (!w || !r) return;
+    w.scrollTop += kus();
+    const d = kus(),
+      dk = r.closest<HTMLElement>('.dk')!;
+    if (d < 0) dk.style.marginTop = -d + 'px';
+    else if (d > 0) {
+      dk.style.marginBottom = d + 'px';
+      w.scrollTop += d;
+    }
+  };
   const kresli = () => {
     // sleva mohla mezitím doplatit rozestavěnou fázi
     if (M.rozbehniStavby()) audio.sfx('build');
@@ -480,10 +496,13 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       return void ui.situace(o as any, 'mesto');
     }
     if ((x = q('[data-m]'))) {
+      const y = x.matches('.mcr') ? x.getBoundingClientRect().top : 0;
       m = x.dataset.m!;
       z = 'mesto';
       audio.sfx('click', { vol: 0.5 });
-      return kresli();
+      kresli();
+      if (y) drzRadek(y);
+      return;
     }
     if ((x = q('[data-k]'))) {
       ui.close();
