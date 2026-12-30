@@ -281,6 +281,8 @@ function vStrance(co) {
       const doma2 = () => S.cities[doma].crew;
       S.parta.length = 1;
       for (let i = 0; i < 2; i++) doma2().push(G.novyCrew(null));
+      // lišta se kreslí s dalším snímkem
+      await az(() => document.querySelector('#vjz [data-co=posadka]'), 8000, 've vlaku chybí lišta s posádkou');
       klik('#vjz [data-co=posadka]');
       ok(document.querySelectorAll('.vgn .psk[data-id], .vgn [data-domu]').length === 1, 'v posádce není vidět, kdo jede');
       const kdo = S.parta[0].id,
