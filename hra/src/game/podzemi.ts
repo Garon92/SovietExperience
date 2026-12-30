@@ -288,12 +288,18 @@ export function obsadPodz(G: Hra, F: Floor, k: string) {
     bylo = (pre: string) => Math.max(0, ...(zb?.L || []).filter(x => x.startsWith(pre)).map(x => +x.slice(pre.length) + 1 || 0)),
     // u schodů a u žebříků se nečeká: hráč má mít kam sejít
     ex = [F.up?.at, ...[0, 1, 2].map(i => F.body?.['z' + i] as number[] | undefined)].filter(Boolean) as number[][],
+    /** místa, která už někdo dostal, i ten, kdo mezitím padl: jeho prázdné místo nesmí posunout ostatní */
+    zabrane = new Set<string>(),
     volne = (t: (R: Floor['rooms'][0]) => boolean, dal = 7) =>
       F.rooms
         .filter(t)
         .flatMap(R => R.cells)
         .filter(
-          p => F.lvl.free(...p) && !ex.some(e => Math.hypot(e[0] - p[0], e[1] - p[1]) < dal) && !G.units.some(u => u.x === p[0] && u.z === p[1])
+          p =>
+            F.lvl.free(...p) &&
+            !zabrane.has(p.join()) &&
+            !ex.some(e => Math.hypot(e[0] - p[0], e[1] - p[1]) < dal) &&
+            !G.units.some(u => !u.foe && u.x === p[0] && u.z === p[1])
         );
   if (!pz) return;
   if (pz.x && !zb) {
@@ -319,8 +325,11 @@ export function obsadPodz(G: Hra, F: Floor, k: string) {
       kolem = L.filter(p => Math.hypot(p[0] - s[0], p[1] - s[1]) < 5);
     for (let j = 0; j < n; j++) {
       const uid = `${k}:p${tyden}${i}:${j}`;
-      if (neni(uid) || !kolem.length) continue;
-      const u = G.foe(kdo, uid, kolem.splice(r.int(0, kolem.length - 1), 1)[0], G.units, F.y, 'bloudi', n);
+      if (!kolem.length) continue;
+      const [kde] = kolem.splice(r.int(0, kolem.length - 1), 1);
+      zabrane.add(kde.join());
+      if (neni(uid)) continue;
+      const u = G.foe(kdo, uid, kde, G.units, F.y, 'bloudi', n);
       u.home = L.filter(p => Math.hypot(p[0] - s[0], p[1] - s[1]) < 7);
     }
   }
@@ -330,8 +339,9 @@ export function obsadPodz(G: Hra, F: Floor, k: string) {
     ns = Math.max(rs.int(...P.slepi), bylo(`${k}:s:`));
   for (let i = 0; i < ns && CH.length; i++) {
     const uid = `${k}:s:${i}`;
+    const kde = rs.pick(CH);
     if (neni(uid)) continue;
-    const u = G.foe('bledy', uid, rs.pick(CH), G.units, F.y, 'bloudi', ns);
+    const u = G.foe('bledy', uid, kde, G.units, F.y, 'bloudi', ns);
     u.home = CH;
   }
   // za vodou hlídá srdce ta nejstarší
