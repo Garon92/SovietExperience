@@ -442,6 +442,8 @@ export function odejde(x: Crew, vz = -20): Crew[] {
   // kdo odejde sám, ten tu nikoho nemá; kdo odejdou spolu, ti spolu zůstanou i venku a nikoho dalšího si nehledají
   if (L.length < 2) konecParu(x.id);
   else for (const [q, p] of [L, [m!, x]]) spoluVenku(q, p);
+  // kdo byl jinde, ten tam zůstane: hráče na ulici v jeho městě nepotká
+  const kde = new Map(L.map(q => [q, Object.values(S.cities).find(c => c.crew.includes(q))?.id || S.city]));
   S.parta = S.parta.filter(q => !L.includes(q));
   for (const c of Object.values(S.cities)) c.crew = c.crew.filter(q => !L.includes(q));
   for (const q of L) {
@@ -449,7 +451,7 @@ export function odejde(x: Crew, vz = -20): Crew[] {
     const k = S.lide[q.id];
     if (!k) continue;
     k.vz = clamp(k.vz + vz, -100, 100);
-    k.mesto = odVlaku(S.city);
+    k.mesto = odVlaku(kde.get(q)!);
     naucene(q);
   }
   return L;

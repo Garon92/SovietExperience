@@ -1,6 +1,6 @@
 // POZOR, PROZRAZUJE: prohra pokračuje: kdo tě porazil, rozhodne, kde se probudíš a o co přijdeš. Konec hry jen v tvrdém režimu.
 import type { Hra } from './base';
-import { S, St, add, it, take, mod, maxHp, clamp, stat, um, stranka, val, krajS, maEf, prizen } from '../core/state';
+import { S, St, add, it, take, mod, maxHp, clamp, stat, um, stranka, val, krajS, maEf, prizen, kapsa } from '../core/state';
 import { maDomov } from './svet';
 import { naVlaku } from './souprava';
 import { R } from '../core/rng';
@@ -183,7 +183,7 @@ export function dal(G: Hra, p: Porazka, id = ''): string {
   let zprava = '';
   if (id === 'uplatek') {
     const o = p.o.find(q => q.id === 'uplatek')!;
-    S.rub = Math.max(0, S.rub - +o.cs.replace(/\D/g, ''));
+    kapsa(-Math.min(S.rub, +o.cs.replace(/\D/g, '')));
     cvic('obc', 40, 'cela');
     S.t += 180;
   } else if (id === 'utek') {

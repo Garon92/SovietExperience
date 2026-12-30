@@ -2,11 +2,11 @@
 import { audio } from '../audio/audio';
 import { S, it } from '../core/state';
 import { mn } from '../core/rod';
-import { jeMale, misto } from '../data/mista';
+import { jeMale, misto, odVlaku } from '../data/mista';
 import type { Zbozi } from '../data/zbozi';
 import { dennePribude, kdeMaji, zatimNe } from '../game/odjinud';
-import { ks, naSklade } from '../game/obchod';
-import { domov } from '../game/svet';
+import { autaTu, ks, naSklade } from '../game/obchod';
+import { mujSklad } from '../game/dvory';
 import { naVlaku } from '../game/souprava';
 import { im, ic } from './kit';
 import type { Ui } from './ui';
@@ -15,13 +15,15 @@ export const ODJCSS = `.odkb{width:100%;margin:6px 0;justify-content:center;gap:
 /** Co má trasa vozit zpátky, když se k ní hráč dostal odsud. Platí, jen dokud je otevřená ta mapa. */
 export const vozit: { z: string; w: Element | null } = { z: '', w: null };
 export function odjinudOkno(ui: Ui, z: Zbozi) {
-  const doma = domov() || S.city,
-    m = kdeMaji(z, doma),
+  // trasa vyjíždí z města, ve kterém hráč je, a vozit do skladu jde jen tam, kde nějaký má
+  const tu = odVlaku(S.city),
+    m = kdeMaji(z, tu),
     lezi = naSklade(z.i),
     den = dennePribude(z),
     trh = !jeMale(S.city) && !naVlaku(),
-    auto = (S.auta || []).some(a => a.st > 0),
-    jezdi = !jeMale(doma) && !naVlaku(),
+    auto = autaTu().some(a => a.st > 0),
+    jinde = !auto && (S.auta || []).some(a => a.st > 0 && !a.trasa),
+    jezdi = mujSklad(tu) && !jeMale(tu) && !naVlaku(),
     e = ui.win(
       'odjinud',
       `<h2>${im(z.i)}${it(z.i).cs}</h2><p>${zatimNe(z.i) ? 'Tady to půjde taky, napřed to chce výzkum. Do té doby se to vozí.' : `Tady to nikdo nedělá. Vozí se to odjinud: ${z.kde}.`}</p>${
@@ -33,7 +35,7 @@ export function odjinudOkno(ui: Ui, z: Zbozi) {
           ? 'Teď nikde poblíž nemají dost. Zkus to za pár dní.'
           : (jezdi ? 'Vozí se to samo a rovnou do skladu ke strojům. ' : 'Dojeď pro to a přivez plné auto. ') +
             `Nejblíž toho mají dost: ${misto(m.id)!.cs}, ${mn(Math.round(m.km), 'kilometr', 'kilometry', 'kilometrů')}.` +
-            (auto ? '' : ' Chce to auto: koupíš ho na autoplacu, nebo spravíš vrak.')
+            (auto || naVlaku() ? '' : jinde ? ' Auto ale teď stojí jinde.' : ' Chce to auto: koupíš ho na autoplacu, nebo spravíš vrak.')
       }</p>${m ? `<button class="bt g" data-map>${ic('map')}Na mapě</button>` : ''}</div>`,
       { cls: 'odj' }
     );
@@ -42,10 +44,10 @@ export function odjinudOkno(ui: Ui, z: Zbozi) {
     ev.stopPropagation();
     audio.sfx('click');
     ui.map('zeme', m.id);
-    if (jezdi) {
+    if (jezdi && auto) {
       vozit.z = z.id;
       vozit.w = (ui as any).wn.firstElementChild;
-      if (auto) ui.toast('Klikni na Trasa, zboží už je vybrané', 'karavana', 1);
+      ui.toast('Klikni na Trasa, zboží už je vybrané', 'karavana', 1);
     }
   });
 }

@@ -40,7 +40,8 @@ import {
   pouzij,
   stranka,
   val,
-  temp
+  temp,
+  kapsa
 } from '../core/state';
 import { R, hash } from '../core/rng';
 import { hod, STROP } from '../core/stesti';
@@ -543,7 +544,7 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
         return { t: 'Peníze nemám. Ale nůž jo.', ev: 'boj', ok: false };
       }
       konec();
-      S.rub += sm.kolik;
+      kapsa(sm.kolik);
       povest('m', -3);
       cvic('rec', 40, 'dluh');
       audio.sfx('mince');
@@ -552,7 +553,7 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
     }
     konec();
     if (id === 'splatky') {
-      S.rub += Math.round(sm.kolik * 0.55);
+      kapsa(Math.round(sm.kolik * 0.55));
       povest('m', 2);
       cvic('obc', 30, 'dluh');
       audio.sfx('mince');
@@ -584,7 +585,7 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
   if (id === 'prani') {
     if (c.prani === 'dluh') {
       if (S.rub < +c.pn!) return { t: 'Tolik nemáš.' };
-      S.rub -= +c.pn!;
+      kapsa(-+c.pn!);
     }
     if (c.prani === 'hrob') {
       if (!hrej(90)) return PADL;
@@ -705,16 +706,16 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
     const st = +(/(\d+)/.exec(m?.cs || '')?.[1] || 5);
     n.hot.karty = (n.hot.karty || 0) + 1;
     // oba vklady leží na stole dřív, než se začne házet: o půlnoci je nikdo nevybere podruhé
-    S.rub -= st;
+    kapsa(-st);
     n.rub -= st;
     if (!hrej(15)) {
       // nedohrálo se: každý si bere svoje
-      S.rub += st;
+      kapsa(st);
       n.rub += st;
       return PADL;
     }
     const v = hod(m!.p!).ok;
-    if (v) S.rub += st * 2;
+    if (v) kapsa(st * 2);
     else n.rub += st * 2;
     pamatuj(c, 'zahral', false);
     // osamělému stačí, že s ním někdo hrál, ať to dopadlo jakkoliv
@@ -730,7 +731,7 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
     }
     if (!v && (maRys(c, 'lhar') || maRys(c, 'dlouhoprsty')) && S.a.roz >= 6 && R.ch(0.5)) {
       // jeho výhra zpátky a k tomu jeho vklad
-      S.rub += st * 2;
+      kapsa(st * 2);
       n.rub = Math.max(0, n.rub - st * 2);
       return {
         ...spolu(`Chytil${S.zena ? 'a' : ''} jsi mu ruku v rukávu. Platí dvojnásob.`.replace('mu', f ? 'jí' : 'mu')),
@@ -782,7 +783,7 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
   }
   if (id === 'uc') {
     const [d, v] = nej(c);
-    S.rub -= cenaUceni(c, v);
+    kapsa(-cenaUceni(c, v));
     n.hot.uc = 1;
     if (!hrej(60)) return PADL;
     S.nrg = clamp(S.nrg - 6, 0, 100);
@@ -856,7 +857,7 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
     if (hod(m!.p!).ok) {
       const g = n.goods.splice(0, Math.max(1, Math.ceil(n.goods.length * 0.6)));
       g.forEach(s => add(S.inv, s));
-      S.rub += Math.round(n.rub * 0.7);
+      kapsa(Math.round(n.rub * 0.7));
       const r = Math.round(n.rub * 0.7);
       n.rub -= r;
       pamatuj(c, 'hrozil');
@@ -909,7 +910,7 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
       if (kamJde && zaK) uvolniMisto(G, zaK);
       const q = kamJde ? G.recruit(n, kamJde) : null;
       if (q) {
-        if (plat) S.rub -= n.hot.plat;
+        if (plat) kapsa(-n.hot.plat);
         pryc();
         n.hired = true;
         G.xp(35);
@@ -1023,7 +1024,7 @@ function tajemstvi(G: Hra, n: Npc, id: string, pryc: () => void): Odp {
       hotovo();
       povest(taj === 'jmeno' ? 'f:odbory' : 'f:armada', 9);
       povest('m', -6);
-      S.rub += 40;
+      kapsa(40);
       vz(-90);
       pamatuj(c, 'zradil');
       if (stranka('svedomi')) dejUc('svedomi', 3 * 1440);
@@ -1044,7 +1045,7 @@ function tajemstvi(G: Hra, n: Npc, id: string, pryc: () => void): Odp {
     }
     case 'zaplatit':
       hotovo();
-      S.rub -= 40;
+      kapsa(-40);
       vz(45);
       pamatuj(c, 'splnil');
       return { t: 'Proč bys to dělal{o}? …Jsem tvůj člověk.'.replace('{o}', S.zena ? 'a' : ''), pozn: ['−40 ₽'], ok: true };

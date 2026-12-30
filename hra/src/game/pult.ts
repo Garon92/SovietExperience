@@ -1,7 +1,7 @@
 // POZOR, PROZRAZUJE: co se děje u pultu, když za ním stojí hráč, a lidé, kteří ke krámu doopravdy chodí.
 import type { Hra } from './base';
 import { Unit, SPD } from './units';
-import { S, add, clamp, dayN, hour, it, mk, mod, storm, val, zKrabic, type St } from '../core/state';
+import { S, add, clamp, dayN, hour, it, mk, mod, storm, val, zKrabic, type St, kapsa } from '../core/state';
 import { hash, R } from '../core/rng';
 import { ITEMS } from '../data/items';
 import { MESTO } from '../data/cities';
@@ -340,7 +340,7 @@ const PRIBEHY: Record<string, Pribeh> = {
         min = naCenu(chce * R.f(0.6, 0.85)),
         p = K.sanceK(c.k, 0.5),
         kup = (cena: number, t = 'Dobře. Ať ti slouží.'): Vysledek => {
-          S.rub -= cena;
+          kapsa(-cena);
           add(S.store, s);
           audio.sfx('trade');
           cvic('obc', 30, 'vykup');
@@ -480,7 +480,7 @@ const PRIBEHY: Record<string, Pribeh> = {
             v: '−' + rub(cena),
             g: 1,
             kc: cena,
-            f: () => (hotovo(), (S.rub -= cena), K.povest(c.k, 2.4), { t: 'Čestný krám. To se rozkřikne.', q: 1, rub: -cena })
+            f: () => (hotovo(), kapsa(-cena), K.povest(c.k, 2.4), { t: 'Čestný krám. To se rozkřikne.', q: 1, rub: -cena })
           },
           {
             cs: 'Spravit na místě',
@@ -534,7 +534,7 @@ const PRIBEHY: Record<string, Pribeh> = {
             ic: 'coin',
             v: rub(pokuta),
             kc: pokuta,
-            f: () => ((S.rub -= pokuta), klid(c.k, 30), { t: 'Razítko. Měsíc máš klid.', q: 0, rub: -pokuta })
+            f: () => (kapsa(-pokuta), klid(c.k, 30), { t: 'Razítko. Měsíc máš klid.', q: 0, rub: -pokuta })
           },
           {
             cs: 'Chtít vidět průkaz',
@@ -550,7 +550,7 @@ const PRIBEHY: Record<string, Pribeh> = {
                   { t: '…Nechal jsem ho doma.'.replace('Nechal', c.n.f ? 'Nechala' : 'Nechal'), q: 1 }
                 );
               const x = Math.max(0, Math.min(S.rub, pokuta * 1.6));
-              S.rub -= x;
+              kapsa(-x);
               klid(c.k, 30);
               return { t: 'Tady je. A tady je pokuta.', q: -1, rub: -x };
             }

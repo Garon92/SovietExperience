@@ -194,6 +194,7 @@ export interface PristavS {
   do: number;
   /** číslo domu ve městě; podle něj se počítají jeho vchody a byty */ b: number;
   /** stojí a bydlí se v něm */ ok?: 1;
+  /** co na parcele leželo, je už sklizené: co tam hráč dal potom, to tam patří */ vyk?: 1;
 }
 /** Past: kde leží a kdo ji položil. */
 export interface Past {
@@ -225,6 +226,15 @@ export interface Ukol {
   /** hledaný člověk nežije */ zle?: 1;
   /** slíbeno hlasu z rádia: jeho id; splní se samo, až se to stane */ hl?: string;
 }
+/** Kdo přišel na světlici. */
+export interface Prisel {
+  id: string;
+  s: number;
+  o: boolean;
+  p: [number, number];
+  k: string;
+  c?: string;
+}
 export interface City {
   id: string;
   /** co tu hráč našel svítit, viz world/divy.ts */ div?: string;
@@ -250,8 +260,7 @@ export interface City {
   dead: Record<string, 1>;
   /** koho hráč uspal a do kdy: přežije schody i uložení */ spi?: Record<string, number>;
   /** se kterými sousedy se dnes už pozdravil: číslo dne */ zdrav?: Record<string, number>;
-  /** kdo přišel na světlici: kde stojí, do které směny počká a jestli je to známý */
-  svet?: { id: string; s: number; o: boolean; p: [number, number]; k: string; c?: string };
+  /** kdo přišel na světlice: kde stojí, do které směny počká a jestli je to známý */ svet?: Prisel[];
   seen: string;
   /** hráč sem poprvé nedošel, donesli ho: první návštěva se počítá, až přijde po svých */ donesen?: 1;
   /** vojenská mapa rozložená ve vlaku u nástupiště: město se odkryje, až do něj hráč vystoupí */ mapa?: 1;
@@ -911,6 +920,7 @@ export interface Save {
     n: number;
     m: string;
     u?: string;
+    /** hráč přijel autem a to stojí vedle něj */ vuz?: 1;
   };
   /** karty: kolikrát se hrálo, výhry, prohry a kolikrát dnes */ karty?: { n: number; v: number; p: number; den?: number; dnes?: number };
   /** rozehraná partie: co leží na stole a s kým se hraje. Kdyby se hra zavřela, vrátí se to */ stul?: {
@@ -1123,7 +1133,7 @@ export function srovnej(q: any): Save | null {
         }
   s.uc ??= [];
   s.dnes ??= {};
-  s.rub ??= p.rub;
+  s.rub = halere(s.rub ?? p.rub);
   s.parta ??= [];
   s.lide ??= {};
   // kdo odešel z vlaku, ten zůstal ve městě, kde vlak stál
@@ -1564,13 +1574,35 @@ export const svoje = (s: St) => !!s.jm || !!s.up?.length || !!s.mt?.length || (!
 export const volne = (L: St[], i: string) => L.reduce((a, s) => a + (s.i === i && !svoje(s) ? s.n : 0), 0);
 const vzacna = (s: St) => !!s.jm && !ITEMS[s.i].slot && ITEMS[s.i].cat !== 'nastroj';
 export const has = (L: St[], i: string) => L.reduce((a, s) => a + (s.i === i && !vzacna(s) ? s.n : 0), 0);
+/** Peníze se počítají na haléře: jinak by z drobných prodejů vznikl jiný součet než z jednoho velkého a koruna by chyběla jen na papíře. */
+export const halere = (v: number) => Math.round(v * 100) / 100;
+/** Do kapsy, nebo z ní. Jediná cesta, kudy hráči přibývají a ubývají peníze. */
+export const kapsa = (n: number) => void (S.rub = halere(S.rub + n));
 /** Který kus výbavy oželet dřív: horší, obnošenější a ze stejných ten prázdný. */
 export const horsi = (a: St, b: St) => (a.q || 0) - (b.q || 0) || (b.o || 0) - (a.o || 0) || (a.z || 0) - (b.z || 0);
-export const spend = (Ls: St[][], i: string, n: number, /** kam přijde, co bylo v zásobníku */ naboje = (L: St[]) => L) => {
+/** Které kusy výbavy se dají: od nejhoršího, ať leží kdekoliv. `strop` = kolik jich smí odejít z které zásoby. */
+export const ktereKusy = (Ls: St[][], i: string, n: number, strop: (L: St[]) => number = () => Infinity): (readonly [St[], St])[] => {
+  const z = new Map(Ls.map(L => [L, strop(L)]));
+  return Ls.flatMap(L => L.filter(s => s.i === i && !svoje(s)).map(s => [L, s] as const))
+    .sort((a, b) => horsi(a[1], b[1]))
+    .filter(([L]) => {
+      const m = z.get(L)!;
+      if (m < 1) return false;
+      z.set(L, m - 1);
+      return true;
+    })
+    .slice(0, Math.max(0, n));
+};
+export const spend = (
+  Ls: St[][],
+  i: string,
+  n: number,
+  /** kam přijde, co bylo v zásobníku */ naboje = (L: St[]) => L,
+  /** kolik kusů výbavy smí odejít z které zásoby */ strop?: (L: St[]) => number
+) => {
   if (ITEMS[i]?.slot) {
     // z výbavy padne ten nejhorší kus, ať leží kdekoliv, a co v něm bylo nabito, zůstane ležet na jeho místě
-    const K = Ls.flatMap(L => L.filter(s => s.i === i && !svoje(s)).map(s => [L, s] as const));
-    for (const [L, s] of K.sort((a, b) => horsi(a[1], b[1])).slice(0, n))
+    for (const [L, s] of ktereKusy(Ls, i, n, strop))
       if (take(L, s)) {
         n--;
         if (s.z! > 0 && ITEMS[i].ammo) add(naboje(L), { i: ITEMS[i].ammo!, n: s.z! });
@@ -1610,8 +1642,7 @@ export const vyndejOdkud = (Ls: St[][], i: string, n: number): [St[], St][] => {
       }
     return o;
   }
-  const K = Ls.flatMap(L => L.filter(s => s.i === i && !svoje(s)).map(s => [L, s] as const));
-  for (const [L, s] of K.sort((a, b) => horsi(a[1], b[1])).slice(0, Math.max(0, n))) {
+  for (const [L, s] of ktereKusy(Ls, i, n)) {
     const x = take(L, s);
     if (x) o.push([L, x]);
   }

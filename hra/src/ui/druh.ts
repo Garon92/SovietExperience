@@ -3,7 +3,7 @@ import { audio } from '../audio/audio';
 import { S, clamp, type Crew } from '../core/state';
 import { JOBS } from '../data/rules';
 import { RYS } from '../data/lide';
-import { coChce, doRana, moznostiDruh, naladaCs, odpovezDruh, osloven } from '../game/druh';
+import { coChce, doRana, moznostiDruh, naladaCs, odpovezDruh, osloven, sKym } from '../game/druh';
 import { smir } from '../game/domov';
 import { prace, rysJm, veta } from '../game/lide';
 import { jeMuj, lezi, mujClovek, stavZdravi } from '../game/parta';
@@ -17,13 +17,16 @@ import type { Ui } from './ui';
 
 /** Co věrnost znamená a co ji zvedá. Stejně na kartě i v rozhovoru. */
 export function vernostTip(ui: Ui, q: Crew, vedleNej: Crew[] = []): string {
-  const r = doRana(ui.G as any, q);
+  const r = doRana(ui.G as any, q),
+    uStolu = sKym(ui.G as any, q);
   return T('Věrnost ' + Math.round(q.ver ?? 50), 'Pod 20 začne balit. Nad 80 tě nikdy nezradí.', [
     ['do rána', r.t, Math.sign(r.v)],
     ['splněné přání', '+25'],
     ['dárek, posezení', 'až +9'],
     ['výbava', '+6'],
-    ...vedleNej.filter(x => x !== q && smir(q, x)).map(x => ['nesnese: ' + x.name.split(' ')[0], '−1 denně'] as [string, string])
+    ...vedleNej
+      .filter(x => x !== q && smir(q, x))
+      .map(x => ['nesnese: ' + x.name.split(' ')[0], uStolu.includes(x) ? '−1 denně' : 'teď tu není, nic neubírá'] as [string, string])
   ]);
 }
 /** Levý sloupec: kdo to je a jak na tom je. */

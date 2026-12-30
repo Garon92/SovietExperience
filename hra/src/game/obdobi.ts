@@ -18,6 +18,7 @@ import { slunce } from './nebe';
 import { jeNapeti } from './neklid';
 import { SPD } from './units';
 import { zapis } from './denik';
+import { klicPristavu } from './pristav';
 import { STROMY } from '../data/vyroba';
 
 // sníh, listí a led se řídí městem, ne průměrem celého kraje
@@ -97,17 +98,10 @@ export const predzvest = (): string | null => ((dayN() - 1) % 7 === 5 ? PREDZVES
 
 // ——— přelom před očima ———
 let ceka = 0;
-const smi = (G: Game) =>
-  !G.floor &&
-  G.mode === 'volno' &&
-  !G.lock &&
-  !G.scena &&
-  !G.ui.cur &&
-  !G.rd &&
-  !G.cam &&
-  !jeNapeti() &&
-  slunce() > 3 &&
-  !document.querySelector('.pri');
+/** Hráč stojí venku a nic se neděje. */
+const klid = (G: Game) =>
+  !G.floor && G.mode === 'volno' && !G.lock && !G.scena && !G.ui.cur && !G.rd && !G.cam && !jeNapeti() && !document.querySelector('.pri');
+const smi = (G: Game) => klid(G) && slunce() > 3;
 /** Je venku postavené město z minulého období? */
 const jinaDoba = (G: Game) => G.city.obd != null && G.city.obd !== obdobi();
 async function prelom(G: Game) {
@@ -243,6 +237,11 @@ export function tikObdobi(G: Game, dt: number) {
   if (S.stats.obdobi < cisloObd() + 1 && smi(G)) return void prelom(G);
   // scénu přerušil boj nebo cesta: město doroste do nového období hned, jak je klid
   if (S.stats.obdobi > cisloObd() && jinaDoba(G) && smi(G)) G.obnovVen();
+  // dům nebo čtvrť dostavěli, když byl hráč venku: jakmile se zastaví, stojí to tam i s vchodem
+  else if (!G.me.path.length && G.city.pristav != null && G.city.pristav !== klicPristavu(G.c) && klid(G)) {
+    G.obnovVen();
+    G.yard.setZone();
+  }
   if (o === 0 && snezi(G.c, 0)) for (const p of G.city.props) if (p.sez && !p.off && Math.hypot(p.x - G.me.px, p.z - G.me.pz) < 32) stopyK(G, p);
 }
 /** Blesk si jednou za pár dní vybere strom kousek od hráče. */

@@ -190,7 +190,17 @@ export const pribylo = (m: City) => (m.pristav || []).filter(p => p.ok).length;
 export const noveCtvrti = (m: City) => (m.ctvrte || []).filter(q => q.ok).length;
 // ——— scéna ———
 const proScenu = (m: City): StavbaD[] =>
-  (m.pristav || []).map(p => ({ k: p.k as BK, x: p.x, z: p.z, d: p.d as 0 | 1, n: p.n, p: p.p, ted: patraTed(p), seed: semeno(m, p) }));
+  (m.pristav || []).map(p => ({
+    k: p.k as BK,
+    x: p.x,
+    z: p.z,
+    d: p.d as 0 | 1,
+    n: p.n,
+    p: p.p,
+    ted: patraTed(p),
+    seed: semeno(m, p),
+    cisto: !!(p.vyk || p.ok)
+  }));
 /** Podrží místo pro hráčovy domy, dokud se po městě rozmisťuje, co se mění den ode dne. Vrátí, čím místo zase pustit. */
 export function drzMista(m: City, E: Estate): () => void {
   const D: number[] = [],
@@ -208,12 +218,14 @@ export function drzMista(m: City, E: Estate): () => void {
 }
 /** Nová čtvrť, hráčovy domy a ruch kolem těch rozestavěných. */
 export function postavPristav(m: City, E: Estate) {
+  E.pristav = klicPristavu(m);
   for (let i = 0; i < noveCtvrti(m); i++) rozsir(E, i, JMENA[i % JMENA.length]);
   if (!m.pristav?.length) return;
   const L = proScenu(m),
     prvni = E.blds.length;
   pristav(E, L);
   rozeberPod(m, E);
+  for (const p of m.pristav) p.vyk = 1;
   stavenisteU(E, L, prvni, (k, x, z, max) => najdiMisto(E, k, x, z, { max, vyhni: (a, b) => naDvore(m, a, b) }));
 }
 /** Co měl hráč na ulici a teď tam stojí dům, to se rozebralo do skladu: nezmizí to a nepočítá se to do krásy ulice. */
@@ -242,6 +254,7 @@ export function odkryto(m: City, E: Estate): [number, number, number][] {
 export function stavetNejde(G: Hra, d: DruhS): string {
   const m = G.c;
   if (jeOsada(m) || m.id !== domov()) return 'staví se jen doma';
+  if (d.jeden && rozestavene(m).some(p => p.k === d.k)) return 'už se staví';
   if (d.jeden && ((m.pristav || []).some(p => p.k === d.k) || m.druhy?.includes(d.k))) return 'ten už tu máš';
   if (rozestavene(m).length >= stavebNaraz(m)) return stavebNaraz(m) > 1 ? 'víc staveb najednou lidé nezvládnou' : 'napřed dostav ten rozestavěný';
   return G.can(d.cena) ? '' : 'chybí materiál';
@@ -346,7 +359,8 @@ export const CTVRT = { lidi: 60, dni: 6, cena: c('cement:160 ocel:60 kabel:24 tr
 export function ctvrtNejde(G: Hra): string | null {
   const m = G.c;
   if ((m.ctvrte || []).some(q => !q.ok)) return 'jedna se už zakládá';
-  if (!jdeRust(G.city)) return null;
+  // ulice venku se může překreslit až později: počítá se i s tím, co už stojí, ale vidět ještě není
+  if (!jdeRust(G.city, noveCtvrti(m) - (G.city.ctvrti || []).filter(q => q.id === 'nova').length)) return null;
   if (zije(m) < CTVRT.lidi) return `chce to aspoň ${CTVRT.lidi} lidí`;
   return G.can(CTVRT.cena) ? '' : 'chybí materiál';
 }

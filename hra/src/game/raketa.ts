@@ -34,7 +34,9 @@ export function ukazRaketu(G: Hra, n = dilu()) {
 /** Přiveze na rampu, co je po ruce. Vrátí, kolik kusů to bylo. */
 export function navezRaketu(G: Hra): number {
   if (!uRampy()) return 0;
-  const q = rak();
+  const q = rak(),
+    // zkušenost je za raketu, ne za každé kliknutí: dovézt ji najednou i po kusech dá stejně
+    prvni = !Object.values(q.dano).some(n => n > 0);
   let k = 0;
   for (const [i, n] of START) {
     const m = Math.min(chybi(i, n), poRuce(i));
@@ -44,7 +46,7 @@ export function navezRaketu(G: Hra): number {
     k += m;
   }
   if (!k) return 0;
-  cvic('mec', 30, 'raketa');
+  if (prvni) cvic('mec', 30, 'raketa');
   audio.sfx(nalozeno() ? 'build' : 'place');
   ukazRaketu(G);
   G.save();

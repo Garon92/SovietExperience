@@ -35,6 +35,7 @@ import {
   jeZam,
   radsiNe
 } from '../core/state';
+import type { Prisel } from '../core/state';
 import { R } from '../core/rng';
 import { DOVN, DOV } from '../data/postava';
 import { audio } from '../audio/audio';
@@ -310,7 +311,10 @@ const POUZIJ: Record<string, Fn> = {
       n = makeNpc(id, seed, k === 'obchod', G.c.kraj);
     G.npc(n, p, G.units, 0);
     // nezmizí, ani když hráč hru zavře: počká jako ostatní na ulici
-    G.c.svet = { id, s: seed, o: k === 'obchod', p, k: smena(G).k, ...(S.lide[n.c!.id] ? { c: n.c!.id } : {}) };
+    G.c.svet = [
+      ...([] as Prisel[]).concat(G.c.svet || []),
+      { id, s: seed, o: k === 'obchod', p, k: smena(G).k, ...(S.lide[n.c!.id] ? { c: n.c!.id } : {}) }
+    ];
     G.look2();
     G.ui.toast('Někdo přišel na světlici', 'people', 1);
   },
@@ -408,6 +412,8 @@ export function vezmeSi(s: St, varit: boolean): boolean {
   return !!d.food && d.cat !== 'leky' && !OPIJE.has(s.i) && (!SYROVE.has(s.i) || varit);
 }
 /** Sní jeden kus potichu, bez řečí a bez ztráty času: tak se jí ve vlaku. S tělem udělá totéž, jako když si hráč vezme sám. */
+/** Láhev, která v batohu večer nevydrží. Zamčená vydrží. */
+export const vecerni = (s: St) => (s.i === 'vodka' || s.i === 'vino') && !jeZam(s) && !s.jm;
 export function snezTise(G: Hra, L: St[], s: St) {
   if (s.i === 'esus') return void ucinkyEsusu(s, L);
   const d = it(s),
@@ -541,6 +547,7 @@ export function kolemVoda(G: Hra): { cs: string; ic: string; t: string; f: () =>
       f: () => {
         audio.sfx('drink');
         G.pass(6);
+        if (G.poSmrti()) return;
         S.water = clamp(S.water + 14, 0, 100);
         S.warm = clamp(S.warm - 9, 0, 100);
       }
@@ -558,6 +565,7 @@ export function kolemVoda(G: Hra): { cs: string; ic: string; t: string; f: () =>
       f: () => {
         audio.sfx('drink');
         G.pass(6);
+        if (G.poSmrti()) return;
         S.water = clamp(S.water + 16, 0, 100);
         if (!stranka('zaludek') && R.ch(0.22) && dejUc('otrava', 480)) G.ui.toast('Voda byla špatná', 'otrava', -1);
       }

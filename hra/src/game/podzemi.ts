@@ -32,6 +32,8 @@ export interface Pz {
   vo?: 1;
   sr?: 1;
   /** kdy to celé dal do pořádku */ x?: number;
+  /** šestidenní období, ve kterém se dole hráč ocitl: dokud neodejde, jsou tu titíž lidé, i kdyby mezitím minula půlnoc */ ob?: number;
+  /** místnosti, které už hráč viděl: plán si je pamatuje, i když vyleze nahoru */ vid?: number[];
   /** kdo tu v tu chvíli ještě zbyl: dokud hráč neodejde nahoru, jsou to pořád oni, i po načtení */ zb?: { t: number; L: string[] };
 }
 /** Velké podzemí pod městem: vchod nad ním je jiný dům, s jinými pojistkami a jinými lidmi. */
@@ -142,7 +144,10 @@ export function opustPodz(/** jen se překresluje, hráč tu zůstává */ prekr
   if (!q) return;
   D = null;
   // kdo dole zbyl, ten se rozejde, až když tu hráč není
-  if (!prekresli) delete q.pz.zb;
+  if (!prekresli) {
+    delete q.pz.zb;
+    delete q.pz.ob;
+  }
   // čerpadlo doběhne i bez hráče a platí se za něj stejně. Načetla se mezitím jiná hra? Té se to netýká
   if (q.cerpa > 0 && !q.pz.vo) {
     q.cerpa = 0;
@@ -168,6 +173,7 @@ export function vstupPodz(G: Hra, F: Floor) {
   if (!F.b.podz || F.f !== -2) return;
   const pz = pzTady();
   if (!pz) return;
+  for (const i of pz.vid || []) if (F.rooms[i]) F.rooms[i].seen = true;
   const d = F.b.podz.d,
     q: Dole = (D = { G, F, d, pz, g: new THREE.Group(), stoji: [], tece: [], sloupy: [], cerpa: bezi, zv: 3, hluk: 0, kap: 1 });
   G.e.scene.add(q.g);
@@ -235,13 +241,15 @@ export function naladaPodz(M: Mood): Mood {
 export const teploPodz = (): number | null => (D ? DRUHY_P[D.d].teplo : null);
 
 // ——— kdo tam je ———
+/** Po šesti dnech se dole vystřídají lidé i ti druzí. */
+const obdobiPodz = () => Math.floor(dayN() / 6);
 export function obsadPodz(G: Hra, F: Floor, k: string) {
   const c = G.c,
     pz = pzTady(),
     d = F.b.podz!.d,
     P = DRUHY_P[d],
     zb = pz?.zb,
-    tyden = zb ? zb.t : Math.floor(dayN() / 6),
+    tyden = zb ? zb.t : pz ? (pz.ob ??= obdobiPodz()) : obdobiPodz(),
     neni = (uid: string) => !!c.dead[uid] || (!!zb && !zb.L.includes(uid)),
     r = rng(hash(k + c.seed + tyden)),
     // každá tlupa má vlastní los: kdo už padl, ten nesmí po načtení změnit, kdo je tu s ním
@@ -260,11 +268,15 @@ export function obsadPodz(G: Hra, F: Floor, k: string) {
   if (!pz) return;
   if (pz.x && !zb) {
     // hotové podzemí ožije: sejdou se tu lidé
-    for (let i = 0; i < 3 + (r.ch(0.5) ? 1 : 0); i++) {
-      const id = `${k}:lid${tyden}.${i}`,
+    for (let i = 0; i < 4; i++) {
+      // los padne za každého, i za toho, kdo už tu není: odchod jednoho nesmí změnit, kdo další přišel
+      const ctvrty = r.ch(0.5),
+        kde = r.f(0, 1),
+        id = `${k}:lid${tyden}.${i}`,
         L = volne(R => /^p_.*[23]$/.test(R.type) || R.type === 'p_stroj', 2);
+      if (i === 3 && !ctvrty) break;
       if (!L.length || c.met[id] || c.dead[id]) continue;
-      G.npc(clovekTady(id, hash(id + c.seed), i === 0), r.pick(L), G.units, F.y);
+      G.npc(clovekTady(id, hash(id + c.seed), i === 0), L[Math.floor(kde * L.length)], G.units, F.y);
     }
     return;
   }
@@ -406,7 +418,7 @@ export function srdce(G: Hra) {
       G.units = G.units.filter(o => o !== u);
       u.dispose();
     }
-  q.pz.zb = { t: Math.floor(dayN() / 6), L: G.units.filter(u => u.foe && u.side === 'zly' && u.st !== 'mrtvy').map(u => u.id) };
+  q.pz.zb = { t: q.pz.ob ?? obdobiPodz(), L: G.units.filter(u => u.foe && u.side === 'zly' && u.st !== 'mrtvy').map(u => u.id) };
   G.rebuild();
   audio.sfx('objev', { vol: 0.8 });
   if (!SPD.sim) setTimeout(() => G.ui.banner(P.srdce.cs, `${P.dar.cs}: ${P.dar.tx.charAt(0).toLowerCase()}${P.dar.tx.slice(1)}`), 700);
@@ -508,6 +520,7 @@ export function tikPodz(G: Hra, dt: number) {
   const q = D;
   if (!q) return;
   if (G.floor !== q.F) return opustPodz();
+  for (const [i, m] of q.F.rooms.entries()) if (m.seen && !(q.pz.vid ||= []).includes(i)) q.pz.vid.push(i);
   const volno = G.mode === 'volno' && !G.lock;
   if (volno && q.cerpa > 0) {
     q.cerpa -= dt;

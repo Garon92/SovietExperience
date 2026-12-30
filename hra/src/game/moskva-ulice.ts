@@ -8,7 +8,7 @@ import type { P2 } from '../world/level';
 import type { Vol } from '../data/events';
 import type { Lamp } from '../render/engine';
 import { Unit, SPD } from './units';
-import { S, clamp, dayN, it, mod, propusti, uber } from '../core/state';
+import { S, clamp, dayN, it, mod, propusti, uber, kapsa } from '../core/state';
 import { R, hash, lerp } from '../core/rng';
 import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
@@ -578,7 +578,7 @@ const kapsari: Modul = {
       // víc než tam je, z kapsy nevytáhne; z prázdné jde s prázdnou
       const n = Math.min(Math.floor(S.rub), Math.round(clamp(S.rub * 0.05, 30, 400) / 10) * 10);
       if (n > 0) {
-        S.rub -= n;
+        kapsa(-n);
         audio.sfx('mince', { vol: 0.5 });
         G.ui.float(me.head, `−${n} ₽`, '#ff8a6a', true);
         G.ui.hud();

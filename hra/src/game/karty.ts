@@ -1,7 +1,7 @@
 // Karty: s kým, o co a co se stane, když se dohraje. Pravidla samotná jsou v durak.ts.
 import { audio } from '../audio/audio';
 import { hash, R } from '../core/rng';
-import { S, St, add, clamp, dayN, it, jeZam, stat, stejnyKus, take, type Clovek, type Crew } from '../core/state';
+import { S, St, add, clamp, dayN, it, jeZam, stat, stejnyKus, take, type Clovek, type Crew, kapsa } from '../core/state';
 import { STOLY, type StulD } from '../data/karty';
 import { TJ } from '../data/lide';
 import type { Hra } from './base';
@@ -103,7 +103,7 @@ export const uzHral = (p: Spoluhrac) => (p.n ? (p.n.hot.durak || 0) > 2 : false)
 export function vloz(p: Spoluhrac | undefined, z: Sazka, G?: Hra): boolean {
   if (z.id === 'rub') {
     if (S.rub < z.rub! || !p?.n || p.n.rub < z.rub!) return false;
-    S.rub -= z.rub!;
+    kapsa(-z.rub!);
     p.n.rub -= z.rub!;
   } else if (z.id === 'vec') {
     // na stůl jde přesně ten kus, který si hráč vybral: ne jiný stejně dobrý, a nikdy zamčený
@@ -114,7 +114,7 @@ export function vloz(p: Spoluhrac | undefined, z: Sazka, G?: Hra): boolean {
     z.jeho = take(p!.n!.goods, jeho, z.jeho!.n)!;
   } else if (z.id === 'slovo') {
     if (S.rub < SLOVO || !p || (G && !maSlovo(p, G))) return false;
-    S.rub -= SLOVO;
+    kapsa(-SLOVO);
   }
   if (z.id !== 'nic' && z.id !== 'sluzba') S.stul = { z: { ...z }, kdo: p?.c?.id || '' };
   return true;
@@ -127,12 +127,12 @@ export function vratVklady() {
   const { z, kdo } = q,
     d = S.lide[kdo]?.dnes;
   if (z.id === 'rub') {
-    S.rub += z.rub!;
+    kapsa(z.rub!);
     if (d) d[2] += z.rub!;
   } else if (z.id === 'vec') {
     add(S.inv, z.moje!);
     if (d) add(d[1], z.jeho!);
-  } else if (z.id === 'slovo') S.rub += SLOVO;
+  } else if (z.id === 'slovo') kapsa(SLOVO);
 }
 export interface Vysledek {
   /** co se stalo, krátké řádky */ L: string[];
@@ -161,8 +161,8 @@ export function dohraj(G: Hra, P: Spoluhrac[], z: Sazka, durak: number, vzdal = 
     cvic('rec', 10, 'durak' + p.id);
   }
   if (z.id === 'rub') {
-    if (vyhra) ((S.rub += z.rub! * 2), L.push(`+${z.rub} ₽`));
-    else if (durak < 0) ((S.rub += z.rub!), (p.n!.rub += z.rub!), L.push('Každému zpátky, co vložil.'));
+    if (vyhra) (kapsa(z.rub! * 2), L.push(`+${z.rub} ₽`));
+    else if (durak < 0) (kapsa(z.rub!), (p.n!.rub += z.rub!), L.push('Každému zpátky, co vložil.'));
     else ((p.n!.rub += z.rub! * 2), L.push(`−${z.rub} ₽`));
   } else if (z.id === 'vec') {
     if (vyhra) (add(S.inv, z.moje!), add(S.inv, z.jeho!), got.push(z.jeho!));
@@ -170,7 +170,7 @@ export function dohraj(G: Hra, P: Spoluhrac[], z: Sazka, durak: number, vzdal = 
     else (add(p.n!.goods, z.moje!), add(p.n!.goods, z.jeho!), L.push(`Přišel${S.zena ? 'a' : ''} jsi o ${it(z.moje!).cs.toLowerCase()}.`));
   } else if (z.id === 'slovo') {
     if (vyhra) {
-      S.rub += SLOVO;
+      kapsa(SLOVO);
       const t = tajZ(p);
       if (t.taj && !t.tajz) {
         t.tajz = p.c.tajz = 1;
@@ -181,7 +181,7 @@ export function dohraj(G: Hra, P: Spoluhrac[], z: Sazka, durak: number, vzdal = 
         rec = G.tip(p.n) || undefined;
       }
       audio.sfx('paper', { vol: 0.8 });
-    } else if (durak < 0) S.rub += SLOVO;
+    } else if (durak < 0) kapsa(SLOVO);
     else if (p.n) ((p.n.rub += SLOVO), L.push(`−${SLOVO} ₽`));
     else L.push(`−${SLOVO} ₽`);
   } else if (z.id === 'sluzba' && durak >= 0) {

@@ -204,6 +204,8 @@ export const MALE: Maly[] = [
     jinak: {
       v: ['Haló. Nikam nespěchám. Haló.', 'Jsem tady pořád. Kdyby někdo chtěl.'],
       s: '„Neztratil{|a} jsem se. Chtěl{|a} jsem, aby někdo přišel.“',
+      chce: undefined,
+      vez: ['@people:nový člověk'],
       o: [
         V('Posedět {s ním|s ní}', 'fire', 100, { t: 'Mlčeli jste čtyři hodiny. Bylo to dobré mlčení.', hl: 1, h: 4, nal: 0.8, nrg: 20, xp: 80 }),
         V('Vzít {ho|ji} s sebou', 'people', 100, { t: 'Kufr měl{|a} sbalený od jara.', hl: 1, crew: true, xp: 60 }),

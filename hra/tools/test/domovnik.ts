@@ -1,5 +1,5 @@
 // Klidný domovník: šance na domluvu a na hrozbu dávají smysl a odmítnutí platí do zítřka.
-import { S, setS, newSave, maxHp } from '../../src/core/state';
+import { S, setS, newSave, maxHp, dayN } from '../../src/core/state';
 import { sanceDomluva, sanceHrozba, uzNechce, jeDomovnik } from '../../src/game/domovnik';
 let zle = 0;
 const over = (co: string, ok: boolean) => (console.log((ok ? '✓ ' : '✗ ') + co), ok || zle++);
@@ -27,11 +27,11 @@ setS(
 );
 S.city = 'jakutsk';
 const dum = { klid: 80 },
-  G: any = { c, floor: { b: { id: 3 }, sec: 0 }, house: () => dum, druzi: [] },
+  G: any = { c, floor: { b: { id: 3 }, sec: 0 }, house: () => dum, druzi: [], zdravil: (q: any) => c.zdrav?.[q.id] === dayN() },
   u: any = { id: '3/0/8/1:d', foe: { id: 'domovnik' }, max: maxHp(), greet: 0 };
 over('je to domovník', jeDomovnik(u) && !jeDomovnik({ foe: { id: 'pes' } } as any));
 const d0 = sanceDomluva(G, u).p;
-u.greet = 2;
+(c as any).zdrav = { [u.id]: dayN() };
 over('pozdrav domluvě pomůže', sanceDomluva(G, u).p > d0);
 dum.klid = 35;
 over('neklidný dům domluvě škodí', sanceDomluva(G, u).p < d0);

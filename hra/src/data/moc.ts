@@ -44,7 +44,7 @@ export const DAR: Record<string, { cs: string; ic: string; t: string }> = {
   ural: { cs: 'Uralská ocel', ic: 'hut', t: 'zbraně i zbroj se opotřebí o polovinu míň' },
   zsibir: { cs: 'Ropovod', ic: 'ropa', t: 'deset ropy denně do skladu' },
   vsibir: { cs: 'Pily za Uralem', ic: 'les', t: 'dvacet dřeva denně do skladu' },
-  jakut: { cs: 'Teplé garáže', ic: 'auto', t: 'motory už nikdy nezamrznou' },
+  jakut: { cs: 'Teplé garáže', ic: 'auto', t: 'motory už nezamrznou a tvoje cesty v zimě nežerou navíc' },
   dalny: { cs: 'Zboží z ciziny', ic: 'vlna', t: 'pult pod pultem má o tři věci víc' },
   jih: { cs: 'Volné silnice', ic: 'most', t: 'mýto už nikde nevybírají' },
   ukraj: { cs: 'Měřiči z Pripjati', ic: 'rad', t: 'záření ti ublíží o třetinu míň' },

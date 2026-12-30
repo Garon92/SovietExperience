@@ -2,16 +2,17 @@
 import { tady } from './stanice';
 import { stozarKm } from './krajove';
 import type { Hra } from './base';
-import { S, cityS, clamp, dnes, has, pouzij, storm, sviti, svoje, volne, zRuky } from '../core/state';
-import type { HlasS } from '../core/state';
+import { S, cityS, clamp, dnes, has, jeZam, pouzij, storm, sviti, svoje, volne, zRuky } from '../core/state';
+import type { HlasS, St } from '../core/state';
 import { R } from '../core/rng';
 import { HLAVNI } from '../data/moc';
 import { MOSKVA_X, NA_STUPNICI, STANICE } from '../data/radio';
 import { CITIES } from '../data/cities';
 import { KRAJ, KRAJE_SVAZU } from '../data/kraje';
 import { kmM } from './doprava';
-import { autaTu, kamy, presunVec, vejde, zapisCeny, zpravaKraje } from './obchod';
-import type { Auto } from './obchod';
+import { autaTu, autoJm, kamy, nakladK, presunVec, skladMesta, vejde, vlakSklad, zapisCeny, zpravaKraje } from './obchod';
+import type { Auto, Kam } from './obchod';
+import { naVlaku } from './souprava';
 import { jeSpoj } from './koleje';
 import { hl, presne, sig, sigH, vel } from './hlasy';
 import { dejUc } from './ucinky';
@@ -37,7 +38,13 @@ export interface Chteji {
   /** kolik jich hráč poveze: v batohu a v autě */ ma: number;
   /** kolik jich leží doma ve skladu */ sklad: number;
   /** má jich dost, ale zamčené */ zam?: 1;
+  /** dává se to z ruky do ruky: zamčené se na to nebere */ dar?: 1;
+  /** ve kterém voze to leží, když to nemá hráč u sebe */ kde?: string;
 }
+/** Sklad, ze kterého se tu dá brát: doma ten pod okny, ve vlaku ten, který je za oknem. Náklad vlaku sám se sebou se nepřekládá. */
+const zdrojK = (): Kam | '' => (naVlaku() ? (skladMesta() ? 'mesto' : '') : kamy().includes('sklad') ? 'sklad' : '');
+/** Kolik kusů se z toho na tohle smí vzít. */
+const smi = (L: St[], i: string, dar?: unknown) => (dar ? zRuky([L], i) : volne(L, i));
 /** Co mu chybí a kolik toho hráč má. Dokud ho šum přehlušuje, neví se to. `auto` = čím se tam pojede; bez něj platí každé, co tu stojí. */
 export function chteji(h: HlasS, auto?: Auto | null): Chteji[] {
   const v = vel(h.id);
@@ -47,27 +54,40 @@ export function chteji(h: HlasS, auto?: Auto | null): Chteji[] {
 }
 /** Kolik z toho hráč poveze a kolik mu leží doma. */
 export function coMam(L: [string, number][], auto?: Auto | null, darem: (i: string) => boolean = () => false): Chteji[] {
-  const A = auto === undefined ? autaTu() : auto ? [auto] : [],
-    doma = S.city === S.dom || kamy().includes('sklad') ? S.store : S.cities[S.dom || '']?.sklad || [];
+  const V = vlakSklad(),
+    // pojede se jedním vozem: co leží ve dvou, to se nesčítá
+    A: (Auto | null)[] = auto === undefined ? (V ? [V] : [null, ...autaTu()]) : [auto],
+    z = zdrojK(),
+    doma = z ? nakladK(z) : S.cities[S.dom || '']?.sklad || [];
   return L.map(([i, n]) => {
-    const vse = [S.inv, ...A.map(a => a.nak)],
-      ma = vse.reduce((a, L) => a + volne(L, i), 0);
-    if (!darem(i)) return { i, n, ma, sklad: volne(doma, i) };
-    const da = zRuky(vse, i);
-    return { i, n, ma: da, sklad: zRuky([doma], i), ...(da < n && ma >= n ? { zam: 1 as const } : {}) };
+    const dar = darem(i) ? (1 as const) : undefined,
+      veze = (a: Auto | null) => (a ? [S.inv, a.nak] : [S.inv]),
+      kolik = (a: Auto | null) => veze(a).reduce((x, L) => x + smi(L, i, dar), 0),
+      a = A.reduce((p, q) => (kolik(q) > kolik(p) ? q : p), A[0]),
+      ma = kolik(a),
+      o: Chteji = { i, n, ma, sklad: smi(doma, i, dar) };
+    if (dar) o.dar = 1;
+    if (dar && ma < n && veze(a).reduce((x, L) => x + volne(L, i), 0) >= n) o.zam = 1;
+    if (auto === undefined && !V && a && smi(S.inv, i, dar) < Math.min(ma, n)) o.kde = autoJm(a);
+    return o;
   });
 }
 /** Dá se teď něco z toho vzít ze skladu? */
-export const jdeVzit = (L: Chteji[]) => kamy().includes('sklad') && L.some(q => q.ma < q.n && volne(S.store, q.i) > 0);
+export const jdeVzit = (L: Chteji[]) => {
+  const z = zdrojK();
+  return !!z && L.some(q => q.ma < q.n && smi(nakladK(z), q.i, q.dar) > 0);
+};
 /** Vezme ze skladu, co ještě chybí: nejdřív do auta, zbytek do batohu. Vrátí, kolik kusů se vešlo. */
 export function vezmiSebou(L: Chteji[], auto?: Auto | null): number {
+  const z = zdrojK();
   let n = 0;
+  if (!z) return 0;
   for (const q of L) {
     let zb = q.n - q.ma;
-    for (const s of S.store.filter(s => s.i === q.i && !svoje(s)))
-      for (const kam of auto && !jeSpoj(auto) ? [auto.id, 'batoh'] : ['batoh']) {
+    for (const s of nakladK(z).filter(s => s.i === q.i && !svoje(s) && !(q.dar && jeZam(s))))
+      for (const kam of auto && !jeSpoj(auto) ? [auto.nak === S.store ? 'sklad' : auto.id, 'batoh'] : ['batoh']) {
         if (zb < 1) break;
-        const m = presunVec('sklad', kam, s, Math.min(zb, vejde(kam, s.i)));
+        const m = presunVec(z, kam, s, Math.min(zb, vejde(kam, s.i)));
         zb -= m;
         n += m;
       }

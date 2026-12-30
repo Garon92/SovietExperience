@@ -19,10 +19,11 @@ import { svolaniObchodnici } from './ulice';
 import { dluznik } from './dluznik';
 import { UI } from './game';
 import { hk, fk } from './klice';
+import { hrozil } from './domovnik';
 import { Dvur } from './dvur';
 import { Fight } from './combat';
 import { DRUH, NAJEMNICI_FOE } from '../data/nepratele';
-import { ceka, jeZam, tuzsi, prizen, storm, zKrabic, zRuky, pribude } from '../core/state';
+import { ceka, jeZam, nahravka, svoje, tuzsi, prizen, storm, zKrabic, zRuky, pribude, kapsa } from '../core/state';
 import { denVyprav } from './vyprava';
 import { denUmeni } from './umeni';
 import { S, City, Crew, add, mk, has, pridejBonus, spend, take, mod, save, dayN, it, maxHp, clamp, stat, St, hour, kgOf, temp } from '../core/state';
@@ -167,6 +168,8 @@ export class Hra extends Dvur {
     if (this.F || this.mode === 'boj' || this.mode === 'konec') return;
     // kdo se mezitím vzdal, utekl nebo padl, ten už boj nevyvolá
     if (kdo && (!kdo.foe || kdo.side !== 'zly' || kdo.st === 'mrtvy')) kdo = undefined;
+    // komu hráč marně hrozil, ten má první ránu, jak bylo řečeno, ať se do sebe pustí jakkoliv
+    if (kdo && hrozil(this, kdo)) first = false;
     if (!kdo && !this.units.some(u => u.side === 'zly' && u.st !== 'mrtvy' && this.naDosah(u))) return;
     this.F = new Fight(this, first, kdo, vedi);
     if (!this.F.foes.length) this.F.end('');
@@ -217,8 +220,9 @@ export class Hra extends Dvur {
     this.poVyhre = null;
     return super.die();
   }
-  /** Co by hráč nechal u vchodu: nejlevnější věc z batohu. Zamčené zůstává v něm. */
-  darek = (): St | undefined => S.inv.filter(x => !it(x).slot && !x.jm && !jeZam(x)).sort((a, b) => it(a).val - it(b).val)[0];
+  /** Co by hráč nechal u vchodu: nejlevnější obyčejná věc z batohu. Zamčené ani vzácná nahrávka to nebude. */
+  darek = (): St | undefined => S.inv.filter(x => !it(x).slot && !svoje(x) && !jeZam(x)).sort((a, b) => it(a).val - it(b).val)[0];
+  neDarek = () => (S.inv.some(jeZam) ? 'zbytek je zamčený' : S.inv.some(nahravka) ? 'máš jen vzácnou nahrávku' : 'nemáš co dát');
   /** Dárek u vchodu. */
   gift() {
     const F = this.floor;
@@ -229,13 +233,14 @@ export class Hra extends Dvur {
     // seznam pravidel visí i ve sklepě, dárek se ale nechává u vchodu
     if (!F.exit) return this.ui.toast('Jen v přízemí u dveří', 'gift', -1);
     if (!s) {
-      this.ui.toast(S.inv.some(jeZam) ? 'Nemáš co dát, zbytek je zamčený' : 'Nemáš co dát', 'gift', -1);
+      const ne = this.neDarek();
+      this.ui.toast(ne === 'nemáš co dát' ? 'Nemáš co dát' : 'Nemáš co dát, ' + ne, 'gift', -1);
       return;
     }
     this.act(F.exit[1], false, () => {
       // cestou ke dveřím se mohla zamknout, sníst nebo vyhodit
       if (h.gift) return;
-      if (jeZam(s) || !take(S.inv, s)) return void this.ui.toast('Dárek už nemáš', 'gift', -1);
+      if (jeZam(s) || svoje(s) || !take(S.inv, s)) return void this.ui.toast('Dárek už nemáš', 'gift', -1);
       h.gift = true;
       audio.sfx('paper');
       this.me.play('search');
@@ -247,13 +252,16 @@ export class Hra extends Dvur {
   }
   stairs(up: boolean) {
     if (!smiSchody(this, up) || doMetra(this, up)) return;
+    this.bezDarku(this.floor!.f + (up ? 1 : -1));
+    super.stairs(up);
+  }
+  /** Od vchodu nahoru, po schodech i výtahem: kdo u dveří nic nenechal, tomu to dům jednou spočítá. */
+  bezDarku(kam: number) {
     const F = this.floor!,
       h = this.house(F.b.id, F.sec);
-    if (up && F.f === 0 && !h.gift && this.rule('darek')) {
-      h.gift = true;
-      this.calm(-25, 'Bez dárku', 'gift');
-    }
-    super.stairs(up);
+    if (F.f > 0 || kam < 1 || h.gift || !this.rule('darek')) return;
+    h.gift = true;
+    this.calm(-25, 'Bez dárku', 'gift');
   }
   /** Ve výtahu se občas něco přihodí, nanejvýš jednou za dva dny. */
   jelVytahem() {
@@ -658,7 +666,7 @@ export class Hra extends Dvur {
     c.tips = c.tips.filter(t => !muj(t.key) || !['crate', 'skull', 'quest', 'dopis', 'coin', 'crown'].includes(t.ic));
     if (za.length) this.vzkazy.push('Za doručené dopisy: ' + za.map(s => `${s.n} ${it(s).cs}`).join(', '));
     if (nikdo) {
-      S.rub += rub;
+      kapsa(rub);
       this.vzkazy.push(
         (nikdo === 1 ? 'Jeden dopis už nemá kdo převzít.' : `${mn(nikdo, 'dopis', 'dopisy', 'dopisů')} už nemá kdo převzít.`) +
           ` Bylo v ${nikdo === 1 ? 'něm' : 'nich'} ${rub} ₽`
@@ -773,7 +781,7 @@ export class Hra extends Dvur {
     if (j.k === 'parta') this.c.presp = dayN() + 5 + R.int(0, 4);
     this.c.tips = this.c.tips.filter(t => !j.key || t.key !== j.key);
     j.r.forEach(s => add(S.inv, s));
-    if (j.rub) S.rub += j.rub;
+    if (j.rub) kapsa(j.rub);
     stat('ukoly');
     this.xp(zkusenost(j));
     if (j.i !== 'dopis') povest('m', 1 + Math.min(3, (j.hod || 40) / 40));

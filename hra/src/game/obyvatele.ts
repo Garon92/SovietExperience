@@ -6,7 +6,7 @@ import { kabatu, nalevaSe, topiMesto } from './krajove';
 import { topiVanice, trpeli, zuri } from './vanice';
 import type { Hra } from './base';
 import { spravStroje } from './yard';
-import { S, City, House, Crew, St, clamp, dayN, has, it, jeZam, mod, radsiNe, spend, stat, take, tempV, volne } from '../core/state';
+import { S, City, House, Crew, St, clamp, dayN, has, it, jeZam, mod, radsiNe, spend, stat, take, tempV, volne, kapsa } from '../core/state';
 import { R, hash } from '../core/rng';
 import { mn } from '../core/rod';
 import { ITEMS } from '../data/items';
@@ -419,7 +419,7 @@ function pracuj(G: Hra, c: City, N: string[], get: (i: string, n: number) => voi
   }
   const r = Math.round((c.lidi || 0) * 0.6 * R.f(0.85, 1.15));
   if (r) {
-    S.rub += r;
+    kapsa(r);
     c.kasa = (c.kasa || 0) + r;
     N.push(`Nájem a služby: +${r} ₽`);
   }

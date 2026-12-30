@@ -39,7 +39,8 @@ import {
   type St,
   vahaKs,
   maxKg,
-  skafV
+  skafV,
+  kapsa
 } from '../core/state';
 import { palivoV, cestaV, mrazMotoru, nemocV, trhZavren } from './vliv';
 import { mrazM } from '../data/podnebi';
@@ -132,6 +133,8 @@ export function kmM(a: string, b: string): number {
 }
 /** Kdo umí jezdit mimo cesty, má to po souši blíž. Totéž číslo platí pro odhad, jízdu i cíle. */
 export const mimoCesty = (km: number) => (um('rizTeren') ? Math.round(km * 0.8) : km);
+/** Vzduchem je to rovnou, bez zatáček. */
+export const vzduchem = (km: number) => Math.round(km / 1.25);
 /** Po cestě se počasí mění: vezme se horší konec. */
 const krajM = (id: string) => KRAJ[misto(id)?.kraj || 'stred'] || KRAJ.stred;
 
@@ -695,7 +698,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     if (w) ((km = w.km), (pres = w.L));
     else ne = !pristav(od) ? 'Tady není voda' : !pristav(kam) ? 'Tam voda není' : poVode(od, kam, false) ? 'Zamrzlo to' : 'Tudy voda nevede';
   } else {
-    km = Math.round(km / 1.25);
+    km = vzduchem(km);
     if (jeMale(kam) && DRUH[(B as Male).typ]?.id !== 'letiste' && !um('rizTeren')) ne = 'Není kde přistát';
   }
   if (cestaV() !== 1) v *= krat(cestaV(), 'pětiletka');
@@ -732,7 +735,8 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   // co na trati stojí: vodárny ušetří palivo, zbořené mosty zdrží, strážní domky hlídají
   const Z = d?.kudy === 'koleje' && pres ? zastNaCeste(pres) : [],
     hlid = km && Math.min(1, Z.reduce((a, q) => a + (q.z.typ === 'z_domek' && opravenaZ(q.z.id) ? q.km : 0), 0) / km),
-    mosty = Z.filter(q => q.z.typ === 'z_most' && !opravenaZ(q.z.id)),
+    // přes most, u kterého se vyjíždí, už se jelo při příjezdu: podruhé nezdrží
+    mosty = Z.filter(q => q.z.typ === 'z_most' && !opravenaZ(q.z.id) && q.k > 1e-6),
     krokem = mosty.length;
   if (krokem) {
     den += krokem * MOST;
@@ -1201,7 +1205,7 @@ export function odlozNaCestu(c: Cesta) {
     pred = Z.map(([, L]) => L.map(s => [s, s.n] as const)),
     nad = c.auto?.nad,
     rub = S.rub;
-  if (c.jizdne) S.rub = Math.max(0, S.rub - c.jizdne);
+  if (c.jizdne) kapsa(-Math.min(S.rub, c.jizdne));
   zaplatUseky((c.oprava?.U || []).filter(([a, b]) => !opraveno(a, b) && !naPraci(a, b)));
   if (c.pal) spalPalivo(c.pal[0], c.pal[1], c.auto);
   jidloNaCestu(c);
@@ -1249,7 +1253,7 @@ export function vratZCesty() {
       ks = x && take(L, x, 1);
     if (ks) add(kam(z), ks);
   }
-  S.rub += q.rub || 0;
+  kapsa(q.rub || 0);
   const a = q.nad && A.find(x => x.id === q.nad![0]);
   if (a) a.nad = q.nad![1];
 }

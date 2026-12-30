@@ -1,6 +1,6 @@
 // Směnky: cizí dluhy se dají levně koupit a vymáhat. Dlužník bydlí v některém bytě tady ve městě.
 import { jmeno } from '../data/jmena';
-import { S, cityS, dayN } from '../core/state';
+import { S, cityS, dayN, kapsa } from '../core/state';
 import { rng, hash } from '../core/rng';
 import { misto } from '../data/mista';
 import { T } from '../ui/rozhovor';
@@ -42,7 +42,7 @@ export const dluznik = {
     if (S.rub < s.za) return 'Nemáš dost peněz';
     const key = kdeBydli.byt();
     if (!key) return 'Dlužník utekl';
-    S.rub -= s.za;
+    kapsa(-s.za);
     const c = cityS();
     c.smen = c.smen!.filter(x => x !== s);
     this.moje().push({ ...s, key });

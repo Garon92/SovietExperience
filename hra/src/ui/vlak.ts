@@ -15,6 +15,7 @@ import * as O from '../game/obchod';
 import type { Auto } from '../game/obchod';
 import { jeTu } from '../game/naklad';
 import {
+  bezVagonu,
   cenaVymeny,
   doCela,
   naVlaku,
@@ -601,8 +602,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
         return true;
       }
       // náklad se do kratšího vlaku musí vejít
-      const bez = { ...a, vag: V.filter((_, k) => k !== i) } as Auto;
-      if (O.prelozeno(bez)) return (ui.toast('Náklad by se do zbytku nevešel', 'crate', -1), true);
+      if (O.prelozeno(bezVagonu(a, i))) return (ui.toast('Náklad by se do zbytku nevešel', 'crate', -1), true);
       if (naVlaku() && V.length === 1) return (ui.toast('Napřed vystup', 'train', -1), true);
       O.vyplat(vykupVagonu(V[i]));
       const kusu = () => a.nak.reduce((n, s) => n + s.n, 0),

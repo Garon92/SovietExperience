@@ -313,10 +313,22 @@ function zDilu(s: St, i: number): number {
     m = dily(s)[i];
   return m !== puvodni(d)[i] || !O ? n : Math.max(0, Math.min(n, Math.floor((O[m] || 0) - (vraceno(s, i)[m] || 0))));
 }
-/** Pojmenovaná věc už něco umí naplno: úprava by se jen zaplatila. */
-function nicNezmeni(s: St, id: string) {
-  const co = (up: string[]) => JSON.stringify({ ...slozeny(ITEMS[s.i], { ...s, up }), val: 0 });
-  return co(s.up || []) === co([...(s.up || []), id]);
+/** U čeho je lepší míň. */
+const DOLU = ['noise', 'kg', 'jam', 'ot', 'ap'],
+  BEZNE: Record<string, number> = { ot: 1, mz: 5 };
+/** Pojmenovaná věc už něco umí naplno: úprava by se jen zaplatila, nebo by jí dokonce ubrala a nic za to nedala. */
+function nicNeprida(s: St, id: string) {
+  const a = slozeny(ITEMS[s.i], s) as unknown as Record<string, unknown>,
+    b = slozeny(ITEMS[s.i], { ...s, up: [...(s.up || []), id] }) as unknown as Record<string, unknown>;
+  return !Object.keys({ ...a, ...b }).some(k => {
+    // cena ani zvuk výstřelu nic neumí
+    if (k === 'val' || k === 'tich' || JSON.stringify(a[k]) === JSON.stringify(b[k])) return false;
+    const x = a[k] ?? BEZNE[k] ?? 0,
+      y = b[k] ?? BEZNE[k] ?? 0;
+    if (k === 'dmg' && a[k] && b[k]) return (y as number[])[0] + (y as number[])[1] > (x as number[])[0] + (x as number[])[1];
+    if (typeof x !== 'number' || typeof y !== 'number') return true;
+    return DOLU.includes(k) ? y < x : y > x;
+  });
 }
 /** Úpravy a materiály, které na věc nepatří, se ze starší hry sundají a polovina surovin se vrátí. */
 export function srovnejDily() {
@@ -345,7 +357,7 @@ export function braniUprave(G: Hra, s: St, id: string): string {
   const v = vadi(id, s.up);
   if (v) return 'vadí ' + UPR[v].cs.toLowerCase();
   if (u.plan && !S.plany.includes('up:' + id)) return 'chybí plán';
-  if (s.jm && nicNezmeni(s, id)) return 'téhle nic nepřidá';
+  if (s.jm && nicNeprida(s, id)) return 'téhle nic nepřidá';
   if (u.dov && S.dov[u.dov[0]] < u.dov[1]) return `${DOVCS[u.dov[0]].toLowerCase()} ${u.dov[1]}`;
   if (!dosah(G, s)) return 'chybí ponk';
   if (!mamSur(G, u.need)) return 'chybí suroviny';
@@ -436,7 +448,8 @@ export function zbytky(s: St): [string, number][] {
   const d = ITEMS[s.i],
     L: Record<string, number> = {},
     u = um('mecBourat') ? 0.75 : 0.5;
-  if (ROZ[s.i] || RECM[s.i]) for (const [i, n] of zbude(s.i, u, s.rc)) L[i] = n;
+  // i věc bez vlastního receptu si pamatuje, podle čeho ji hráč vyrobil
+  if (ROZ[s.i] || RECM[s.i] || (s.rc && RECM[s.rc]?.out === s.i)) for (const [i, n] of zbude(s.i, u, s.rc)) L[i] = n;
   else if (d.slot) puvodni(d).forEach((m, j) => ITEMS[m] && dily(s)[j] === m && (L[m] = (L[m] || 0) + 1));
   if (s.mt) {
     const P = puvodni(d),

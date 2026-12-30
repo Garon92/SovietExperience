@@ -3,7 +3,28 @@
 // když tam nikdo není, stojí na pultu kasička. A kdo chce, může se za pult postavit sám.
 import type { Hra } from './base';
 import type { City, Crew, St } from '../core/state';
-import { S, add, clamp, dayN, hour, it, jeZam, mod, proDrzi, spend, stat, stormV, svoje, temp, tempV, val, volne, zaplat } from '../core/state';
+import {
+  S,
+  add,
+  clamp,
+  dayN,
+  ktereKusy,
+  hour,
+  it,
+  jeZam,
+  mod,
+  proDrzi,
+  spend,
+  stat,
+  stormV,
+  svoje,
+  temp,
+  tempV,
+  val,
+  volne,
+  zaplat,
+  kapsa
+} from '../core/state';
 import { rng, hash, type Rng } from '../core/rng';
 import { ITEMS } from '../data/items';
 import { druhyV, type DruhV } from '../data/druhy';
@@ -227,7 +248,7 @@ export function stavKram(G: Hra, l: 1 | 2 | 3): string {
   }
   const d = KRAMY[l - 1];
   G.pay(d.cena);
-  S.rub -= d.rub;
+  kapsa(-d.rub);
   if (k0) {
     k0.l = l;
     k0.p = [m[0], m[1], 0];
@@ -434,7 +455,7 @@ function zapisProdej(k: Kram, i: string, n: number, c: number) {
   if (c > 0 && VRACI.includes(ITEMS[i]?.cat)) r[i] = (r[i] || 0) + n;
 }
 function trzba(k: Kram, c: number) {
-  S.rub += c;
+  kapsa(c);
   k.dn[0] += c;
   // přesně, zaokrouhluje se až na očích: jinak by drobné prodeje dělaly víc než jeden velký
   S.stats.kramRub = Math.round(((S.stats.kramRub || 0) + c) * 100) / 100;
@@ -571,6 +592,11 @@ export function denKram(N: string[]) {
 const zamDruh = (i: string) => !it(i).slot && !!S.zamky?.includes(i);
 /** Batoh celý, ze skladu jen to, co přebývá nad „nechat si“. */
 const mimoRegal = (i: string) => (zamDruh(i) ? 0 : volne(S.inv, i) + clamp(nadZasobu(S.city, i), 0, volne(S.store, i)));
+/** Kolik kusů smí na objednávku odejít ze skladu: co si hráč nechává doma, to tam zůstane, i když je lepší kus jinde. */
+const zeSkladu = (i: string) => (L: St[]) => (L === S.store ? clamp(nadZasobu(S.city, i), 0, Infinity) : Infinity);
+/** Který kus výbavy zákazník dostane. */
+export const kusyNaObj = (o: Objednavka): St[] =>
+  it(o.i).slot ? ktereKusy([S.kram?.Z || [], S.store, S.inv], o.i, o.n, zeSkladu(o.i)).map(q => q[1]) : [];
 export const maNaObj = (o: Objednavka) => mimoRegal(o.i) + volne(S.kram?.Z || [], o.i) >= o.n;
 /** Věc má, ale objednávku s ní nevyřídí: proč. */
 export const proObj = (o: Objednavka) =>
@@ -585,7 +611,7 @@ export function predejObj(G: Hra, o: Objednavka): boolean {
   // z výbavy vždycky ten nejobyčejnější kus, ať leží na regálu, doma nebo v batohu
   const kus = !!it(o.i).slot;
   // co v něm bylo nabito, je pořád hráčovo: na regál patří jen to, co na něj sám dal
-  if (kus) spend([k.Z, S.store, S.inv], o.i, o.n, L => (L === k.Z ? S.store : L));
+  if (kus) spend([k.Z, S.store, S.inv], o.i, o.n, L => (L === k.Z ? S.store : L), zeSkladu(o.i));
   // nejdřív to, co není na regálu: kdyby nešlo zaplatit, nezmizí ani kus
   const reg = kus ? 0 : Math.min(o.n, volne(k.Z, o.i));
   if (!kus && o.n > reg && !zaplat([S.inv, S.store], [[o.i, o.n - reg]])) return false;

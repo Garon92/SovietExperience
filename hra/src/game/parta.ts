@@ -16,6 +16,7 @@ import { ucniV, naladaV } from './vliv';
 import { R } from '../core/rng';
 import { podobaParty } from './podoba';
 import { domov } from './svet';
+import { nadosah } from './druh';
 import { sledujDruzinu } from './pamet';
 import { volnoJmen } from './obyvatele';
 import { zapis } from './denik';
@@ -106,8 +107,8 @@ export function lekPro(chybi: number, z: St[][]): St | undefined {
   return L.find(s => ulevi(s.i) >= chybi) || L[L.length - 1];
 }
 const LEKY = ['zelenka', 'obvaz', 'penicilin', 'lekarnicka'];
-/** Odkud se bere: u sebe, a doma i ze skladu. */
-export const kdeLeky = (G: Game) => (G.isHome() ? [S.inv, S.store] : [S.inv]);
+/** Odkud se bere: u sebe, a kde je sklad na dosah, i z něj. V boji není čas pro ně běžet přes dvůr. */
+export const kdeLeky = (G: Game) => (G.isHome() || (G.mode !== 'boj' && nadosah(G as any)) ? [S.inv, S.store] : [S.inv]);
 /** Co by ošetření udělalo: komu ležícímu ubere hodiny v posteli, komu na nohou přidá životy. Nic, když mu nic není. */
 export function osetreni(G: Game, q: Crew): { s?: St; hp: number; hod: number } | null {
   const [h, m] = stavZdravi(G, q),

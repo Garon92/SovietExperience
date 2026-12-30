@@ -123,8 +123,9 @@ export class Svaz {
       const b = atob(old.s);
       for (let q = 0; q < N * M; q++) this.s[q] = this.u[q] * LO * Math.exp(b.charCodeAt(q) / KQ);
       this.d = old.d;
-      this.otresy = old.o || [];
-      this.odriznuto = old.x || {};
+      // vlastní kopie: zkušební svaz nesmí sahat na ten opravdový
+      this.otresy = (old.o || []).map(z => [...z] as [number, number, number, number]);
+      this.odriznuto = { ...old.x };
       for (const q in old.z || {}) ((this.s[+q] = old.z![+q]), this.presne.add(+q));
     } else
       // začátek blízko rovnováhy, ať se svět nemusí dlouho rozjíždět
@@ -140,8 +141,8 @@ export class Svaz {
     return {
       d: this.d,
       s: btoa(b),
-      o: this.otresy,
-      x: Object.keys(this.odriznuto).length ? this.odriznuto : undefined,
+      o: this.otresy.map(z => [...z] as [number, number, number, number]),
+      x: Object.keys(this.odriznuto).length ? { ...this.odriznuto } : undefined,
       ...(this.presne.size ? { z: Object.fromEntries([...this.presne].map(q => [q, Math.round(this.s[q] * 1000) / 1000])) } : {})
     };
   }

@@ -305,7 +305,7 @@ export class Ukazatel {
               ? 'Spí a o ničem neví. Klik: vybereš si, co dál.'
               : f.id === 'domovnik'
                 ? 'Drží klíče od vchodu. Klik: domluvit se, pohrozit, nebo zaútočit.'
-                : u.greet === 2
+                : G.zdravil(u)
                   ? 'Klik: vybereš si, co dál.'
                   : 'Klik: pozdravit.'
             : G.naDosah(u)

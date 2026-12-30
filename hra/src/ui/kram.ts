@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Mk, Ui } from './ui';
 import type { Hra } from '../game/base';
-import { S, clamp, dayN, hour, it, type St } from '../core/state';
+import { S, clamp, dayN, hour, it, val, type St } from '../core/state';
 import { doDni, mn } from '../core/rod';
 import { audio } from '../audio/audio';
 import { BARVY_K } from '../world/props-kram';
@@ -19,7 +19,7 @@ import { cz } from '../game/obchod';
 import { naCo, platny } from '../game/domov';
 import { maDomov } from '../game/svet';
 import { drz } from './drz';
-import { el, ic, im, itm, por, prazdno } from './kit';
+import { el, ic, im, itm, por, prazdno, qn } from './kit';
 import { T } from './rozhovor';
 
 const G0 = (ui: Ui) => ui.G as unknown as Hra,
@@ -46,6 +46,14 @@ function foto(ui: Ui, l: number, txt: string): string {
 }
 const PLNY = 'jidlo,leky,odev,cennost,nastroj,material,zbran,naboje,jidlo,odev,cennost,material,cennost,leky';
 
+/** Který kus výbavy zákazník dostane: nejobyčejnější z těch, které si hráč nenechává doma. */
+const kusObj = (o: K.Objednavka, ma: boolean) => {
+  const L = ma ? K.kusyNaObj(o) : [],
+    s = L.at(-1);
+  return s
+    ? `Dostane ${L.length > 1 ? 'i ' : ''}${qn(s) ? qn(s) + ', ' : ''}${rub(val(s))}. Je to nejobyčejnější kus, který si nenecháváš doma.`
+    : 'Dáš nejobyčejnější kus, který si nenecháváš doma.';
+};
 // ——— okno ———
 export function kramOkno(ui: Ui, t0?: Tab) {
   const G = G0(ui);
@@ -136,7 +144,7 @@ export function kramOkno(ui: Ui, t0?: Tab) {
         k.ob
           .map((o, i) => {
             const ma = K.maNaObj(o);
-            return `<div class="kxz">${por(o.por, true)}<b>${o.kdo}<small>${doDni(o.do - dayN())}</small></b><span ${T(ITEMS[o.i].cs, it(o).slot ? 'Dáš nejobyčejnější kus, co máš na regálu, ve skladu nebo v batohu.' : 'Bere se z regálu, z batohu a ze skladu. Zamčené a co si necháváš doma jen z regálu.')}>${im(o.i)}${o.n}×</span><button class="bt sm ${ma ? 'g' : ''}" data-o="${i}" ${ma ? '' : 'disabled'} ${T('Předat', ma ? '' : K.proObj(o) ? 'Do objednávky ho nedáš: ' + K.proObj(o) + '.' : 'Ještě to nemáš.')}>+${rub(o.c)}</button></div>`;
+            return `<div class="kxz">${por(o.por, true)}<b>${o.kdo}<small>${doDni(o.do - dayN())}</small></b><span ${T(ITEMS[o.i].cs, it(o).slot ? kusObj(o, ma) : 'Bere se z regálu, z batohu a ze skladu. Zamčené a co si necháváš doma jen z regálu.')}>${im(o.i)}${o.n}×</span><button class="bt sm ${ma ? 'g' : ''}" data-o="${i}" ${ma ? '' : 'disabled'} ${T('Předat', ma ? '' : K.proObj(o) ? 'Do objednávky ho nedáš: ' + K.proObj(o) + '.' : 'Ještě to nemáš.')}>+${rub(o.c)}</button></div>`;
           })
           .join('') || '<p class="kxp">Lidé se ptají na věci, které nemáš. Když stojíš za pultem, můžeš jim je slíbit.</p>'
       }<h4>${ic('banka')}Na dluh</h4>${k.dl.map(d => `<div class="kxz"><b>${d.kdo}<small>${doDni(d.den - dayN())}</small></b><span>${rub(d.c)}</span></div>`).join('') || '<p class="kxp">Nikdo ti nic nedluží.</p>'}</section></div>`;

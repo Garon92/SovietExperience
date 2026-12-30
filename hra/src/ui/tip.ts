@@ -658,7 +658,7 @@ const znacka: Say = (e, t) => {
               ? 'Spí a o ničem neví. Klik: vybereš si, co dál.'
               : u.foe!.id === 'domovnik'
                 ? 'Drží klíče od vchodu. Klik: domluvit se, pohrozit, nebo zaútočit.'
-                : u.greet === 2
+                : G.zdravil(u)
                   ? 'Klik: vybereš si, co dál.'
                   : 'Klik: pozdravit.'
             : smiVic(t.ui, u)
@@ -919,12 +919,7 @@ const znacka: Say = (e, t) => {
   }
   if (k === 'gift') {
     const s = G.darek();
-    return {
-      h: X.gift[0],
-      p: X.gift[1],
-      r: [s ? ['necháš', it(s).cs] : ['teď ne', S.inv.some(jeZam) ? 'zbytek je zamčený' : 'nemáš co dát', -1]],
-      d: s ? klik('nechat to u vchodu', false) : ''
-    };
+    return { h: X.gift[0], p: X.gift[1], r: [s ? ['necháš', it(s).cs] : ['teď ne', G.neDarek(), -1]], d: s ? klik('nechat to u vchodu', false) : '' };
   }
   if (k.startsWith('kamna') && G.floor) {
     const P = paliva(),

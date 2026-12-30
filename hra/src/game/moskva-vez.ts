@@ -8,7 +8,7 @@ import type { Mk } from '../ui/ui';
 import type { Vol } from '../data/events';
 import { Unit, SPD } from './units';
 import type { Mood } from '../render/engine';
-import { S, clamp, dayN, mod, propusti, stat, uber, vyjasni } from '../core/state';
+import { S, clamp, dayN, mod, propusti, stat, uber, vyjasni, kapsa } from '../core/state';
 import { R, hash, rng, lerp } from '../core/rng';
 import { wmat, WU } from '../render/materials';
 import { GB } from '../render/geo';
@@ -855,7 +855,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
                   nauc(q.c, 'vahy');
                   q.G.ui.toast('Váha, která lže, jde s tebou', 'vaha', 2);
                 } else {
-                  S.rub += 400;
+                  kapsa(400);
                   audio.sfx('mince');
                   q.G.ui.toast('Prodavač ti dal 400 ₽, abys ji nechal' + (S.zena ? 'a' : '') + ' na místě', 'coin', 1);
                 }
@@ -1223,7 +1223,8 @@ async function rec(q: Vez, u: Unit) {
     i = u.id.split(':')[2];
   if (i === 'vratny') {
     const s = drziM(q.c) ? 2 : padlM(q.c) ? 3 : S.mos?.pan[q.c]?.s ? 1 : 0,
-      rada = radaPana(q.c);
+      // jak na pána, radí jen tomu, kdo to s ním ještě nemá vyřízené
+      rada = s < 2 ? radaPana(q.c) : '';
     G.ui.float(u.head, VRATNY[s], '#e8dcc0');
     if (rada && dnesM('vratny' + q.c)) setTimeout(() => V === q && G.ui.toast(rada, CTVRTI_M[q.c].ic, 1), 1500);
     return;
@@ -1609,6 +1610,8 @@ export function pryc() {
   });
   meric(null);
 }
+/** Vedou teď schody dál? Jen se zeptá, nic nezapíše. */
+export const pustiSchody = (G: Hra, up: boolean) => !V || G.floor !== V.F || !up || V.k === 'dveschody' || !!V.ok || !!MOD[V.k]?.volno;
 /** Smí se po schodech? Nahoru až po překážce; falešné schody vedou jinam. */
 export function smiSchody(G: Hra, up: boolean): boolean {
   const q = V;
@@ -1617,11 +1620,12 @@ export function smiSchody(G: Hra, up: boolean): boolean {
     vyres(q, '', true);
     return true;
   }
-  if (q.ok || MOD[q.k]?.volno) {
+  if (pustiSchody(G, up)) {
     // kdo stráž obešel, má patro taky za sebou
     if (!q.ok) {
+      const hlidal = nepratele(q).length > 0;
       vyres(q, '', true);
-      stat('obesel');
+      if (hlidal) stat('obesel');
     }
     return true;
   }

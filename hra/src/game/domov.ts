@@ -32,7 +32,8 @@ import {
   maJm,
   zaplat,
   radsiNe,
-  pribude
+  pribude,
+  kapsa
 } from '../core/state';
 import { R } from '../core/rng';
 import { RYS } from '../data/lide';
@@ -45,7 +46,7 @@ import { cenaOpravy, denLidi, oken, Oprava } from './obyvatele';
 import { naVlaku, sytiV, vlakJa } from './souprava';
 import { uroda } from './paluba';
 import { vejde } from './obchod';
-import { vynosDomu } from './vynosy';
+import { jisteRano, vynosDomu } from './vynosy';
 import { propustZaj, vynosUmeni } from './umeni';
 import { skladV } from './dvory';
 import { spravStroje } from './yard';
@@ -190,9 +191,9 @@ export const zTruhliku = (c: City, proud: number) => Math.round(([0, 1, 2, 4][c.
 export function dozrajeDoRana(G: Hra, c: City): number {
   const tady = c === G.c;
   if (!tady && c.id !== domov()) return 0;
-  const n = zTruhliku(c, proudRano(c, tady ? [S.store, S.inv] : [c.sklad || []]));
+  const L: [string, number][] = [['brambory', zTruhliku(c, proudRano(c, tady ? [S.store, S.inv] : [c.sklad || []]))], ...jisteRano(G, c, dayN() + 1)];
   // přisype se to k hromádce, která už tam leží: zamčené nikdo nejí, ani když je to čerstvé
-  return proLidi([{ i: 'brambory', n }]).length ? n : 0;
+  return L.reduce((a, [i, n]) => a + (n > 0 && proLidi([{ i, n }]).length ? zKrabic(i, n) : 0), 0);
 }
 /** Na kolik lidí ráno nezbyde, když se do té doby nic nezmění. Počítá stejně jako samotné ráno, jen půl porce nezaokrouhlí. `vlak` = snídá se za jízdy: pomůže jídelní vůz a co do rána dozraje ve skleníku. */
 export function nezbyde(c: City, naj: Crew[], zas: St[][], vlak = false, /** co ještě před snídaní dozraje v bytě */ dozraje = 0): number {
@@ -329,7 +330,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
       if (g) get(R.pick(['brambory', 'cibule', 'repa', 'cesnek']), Math.max(1, Math.round(g * k * P)));
     } else if (q.job === 'prodava' && S.kram?.m !== c.id) {
       const r = Math.round(R.f(4, 9) * k * zakazniku(G));
-      S.rub += r;
+      kapsa(r);
       c.kasa = (c.kasa || 0) + r;
       N.push(`${j(q)}: tržba +${r} ₽`);
     }
@@ -455,7 +456,7 @@ function denBezTebe(G: Hra, c: ReturnType<typeof cityS>, /** hráč dnes nocuje 
     if (!dolej(c, [S.store]) && bezel) B.N.push('Generátor stojí. Došel benzín');
     const b = zTruhliku(c, H.power());
     if (b) get('brambory', b);
-    vynosDomu(H, c, get, [], dayN());
+    vynosDomu(H, c, get, [], dayN(), true);
     vynosUmeni(c, get, dayN());
     propustZaj(c, B.N);
     if (c.crew.length || (stehuje && S.parta.length)) denDoma(H, N, get, true);

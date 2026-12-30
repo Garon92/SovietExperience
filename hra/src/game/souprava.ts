@@ -315,6 +315,13 @@ export function doCela(a: Auto, i: number): string {
   else delete a.nad;
   return '';
 }
+/** Jak bude vlak vypadat bez vagonu `i`, i s tím, co se z posledního vagonu vrátí do nákladu. Jen na zkoušku, nic se nemění. */
+export function bezVagonu(a: Auto, i: number): Auto {
+  const vag = (a.vag || []).filter((_, k) => k !== i),
+    nak = a.nak.map(s => ({ ...s }));
+  if (!vag.length) for (const s of veStroji({ ...a, nak: [] })) add(nak, { ...s });
+  return { ...a, vag, nak } as Auto;
+}
 /** Odpojí vagon: co stojí za ním, se posune dopředu. Vrátí, kde který teď je; −1 = je pryč. */
 export function odpoj(a: Auto, i: number): number[] {
   const x0 = VLAK_X + zacatek(i),

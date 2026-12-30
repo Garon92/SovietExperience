@@ -1,6 +1,6 @@
 // Stálé trasy: auto s řidičem jezdí tam a zpátky samo. Naloží, co se v cíli vyplatí, prodá, naloží a jede zpátky; když se nevyplatí nic, počká.
 import { mn } from '../core/rod';
-import { S, add, has, take, spend, vyndej, um, it, dayN, obdobi, stat, clamp, cityS, kusy, jeZam } from '../core/state';
+import { S, add, has, take, spend, vyndej, um, it, dayN, obdobi, stat, clamp, cityS, kusy, jeZam, kapsa } from '../core/state';
 import type { Crew, St, ZatarS } from '../core/state';
 import { palivoV } from './vliv';
 import { R } from '../core/rng';
@@ -13,7 +13,7 @@ import { Auto, autoJm, kapacita, lehkeLetadlo, naplneno, svaz, znama, prirazka, 
 import { soucetV } from '../data/vagony';
 import { MIN_DEN, kPrevozu, mistoV, proRidice, skladV, tokDne, volnoV } from './dvory';
 import { denneJen, odeberJen, zasobaJen } from './jentady';
-import { kmM, mimoCesty, naLane, planCesty, stavCest, poKolejich, poVode, rozmrzne, naftaV, skryto } from './doprava';
+import { kmM, mimoCesty, naLane, palivoNa, planCesty, vzduchem, stavCest, poKolejich, poVode, rozmrzne, naftaV, skryto } from './doprava';
 import { BASE, IX, LO, M, cenaZasoby, nasobek } from './svaz';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
@@ -95,6 +95,7 @@ interface Jede {
   /** nebezpečí cesty v procentech */ neb: number;
   ne?: string;
   /** kudy po kolejích */ pres?: string[];
+  /** jakou část cesty krmí opravené vodárny */ voda?: number;
 }
 /** Kilometry za den a délka trasy pro dané auto. */
 export function jizda(G: Hra, a: Auto, x: string, y: string): Jede {
@@ -105,6 +106,7 @@ export function jizda(G: Hra, a: Auto, x: string, y: string): Jede {
     km: c.km,
     neb: c.neb,
     pres: c.pres,
+    voda: palivoNa(a, x, y, c.km, c.pres)?.voda || 0,
     v: Math.max(30, c.km / Math.max(0.05, c.den)),
     ne: c.ne && /pro \d|Auto nejede/.test(c.ne) ? undefined : c.ne
   };
@@ -134,7 +136,7 @@ interface Dvojice {
 interface Vuz {
   kap: number;
   /** beden navíc jen na benzín */ tek: number;
-  pal(km: number): number;
+  /** palivo na tolik kilometrů, koupené tam, odkud se vyjelo */ pal(km: number, od: Konec): number;
   rz(cena: number): number;
 }
 type Jizda = Pick<Trasa, 'tam' | 'zpet' | 'sklad' | 'zsk' | 'tdo' | 'zdo' | 'p' | 'smer' | 'jede' | 'nak' | 'ceka' | 'proc'>;
@@ -279,7 +281,8 @@ const uzVezou = <T extends Jizda>(L: T[], i: string, sem: (t: T) => boolean) =>
 /** Zač náklad stojí lupičům: co se za něj dalo, u vlastních věcí co vynese. */
 const zaCo = (L: Kus[]) => L.reduce((a, q) => a + (q.cena || q.vynos), 0);
 /** Vyjet teď z města m? Buď se vyplatí tahle jízda, nebo aspoň cesta tam a zpátky. */
-function vyjede(t: Jizda, W: Dvojice, m: Konec, a: Vuz, palivo: number): { L: Kus[]; proc?: Proc; jet: boolean } {
+function vyjede(t: Jizda, W: Dvojice, m: Konec, a: Vuz, km: number): { L: Kus[]; proc?: Proc; jet: boolean } {
+  const palivo = a.pal(km, m);
   // na půl cesty se nevyjíždí: palivo do cíle musí být z čeho zaplatit
   if (W.hotove && W.rub < palivo) return { L: [], proc: 'palivo', jet: false };
   const { L, proc } = vyber(t, W, m, a, palivo);
@@ -289,7 +292,7 @@ function vyjede(t: Jizda, W: Dvojice, m: Konec, a: Vuz, palivo: number): { L: Ku
   const z = ziskZ(L) - a.rz(zaCo(L)),
     d = vyber(t, W, (1 - m) as Konec, a).L,
     zp = !!(m ? t.tam : t.zpet);
-  const jet = (zp && L.length > 0 && z > palivo) || z + ziskZ(d) - a.rz(zaCo(d)) > 2 * palivo || d.some(q => q.sve);
+  const jet = (zp && L.length > 0 && z > palivo) || z + ziskZ(d) - a.rz(zaCo(d)) > palivo + a.pal(km, (1 - m) as Konec) || d.some(q => q.sve);
   return { L: jet ? L : [], proc: jet ? undefined : proc || 'ztrata', jet };
 }
 /** Jeden den na trase. Vrátí zisk bez mezd: co stálo zboží, se odečte, až když se prodá. */
@@ -315,7 +318,7 @@ function jedDen(t: Jizda, W: Dvojice, j: { km: number; v: number }, a: Vuz, ujel
         W.stat?.('trasyRub', v);
       }
       t.nak = undefined;
-      const r = vyjede(t, W, m, a, a.pal(j.km));
+      const r = vyjede(t, W, m, a, j.km);
       t.proc = r.proc;
       if (!r.jet) {
         t.ceka = (t.ceka || 0) + 1;
@@ -337,10 +340,11 @@ function jedDen(t: Jizda, W: Dvojice, j: { km: number; v: number }, a: Vuz, ujel
       t.smer = m ? -1 : 1;
     }
     const cil = t.smer === 1 ? 1 : 0,
+      /** nádrž je z města, odkud se vyjelo, i když mezitím minula půlnoc */ od = (1 - cil) as Konec,
       zb = Math.abs(cil - t.p) * j.km,
-      /** peníze mezitím došly: dojede se, kam to stačí */ dost = W.hotove && a.pal(1) > 0 ? W.rub / a.pal(1) : Infinity,
+      /** peníze mezitím došly: dojede se, kam to stačí */ dost = W.hotove && a.pal(1, od) > 0 ? W.rub / a.pal(1, od) : Infinity,
       u = Math.min(zb, km, dost + 1e-6),
-      c = a.pal(u);
+      c = a.pal(u, od);
     if (u >= 0.5) ujel?.(u);
     if (u < Math.min(zb, km) - 1e-6) {
       t.proc = 'palivo';
@@ -366,12 +370,24 @@ function jedDen(t: Jizda, W: Dvojice, j: { km: number; v: number }, a: Vuz, ujel
   }
   return zisk;
 }
-/** Palivo na ujeté kilometry za místní cenu. */
-const palivoZa = (a: Auto, cena = 1) => {
+/** Palivo na ujeté kilometry za cenu ve městě, kde se natankovalo. Opravené vodárny ho na trati ušetří řidiči stejně jako hráči. */
+const palivoZa = (a: Auto, cena: Ceny, voda = 0) => {
   const d = AUT[a.t];
-  return (km: number) =>
-    d.pali ? (km / 100) * d.pali[1] * usporaU(a.up) * palivoVl(a) * naftaV() * palivoV() * it(d.pali[0]).val * (it(d.pali[0]).zb ? cena : 1) : 0;
+  return (km: number, od: Konec) =>
+    d.pali
+      ? (km / 100) *
+        d.pali[1] *
+        usporaU(a.up) *
+        palivoVl(a) *
+        naftaV() *
+        palivoV() *
+        (1 - voda * 0.5) *
+        it(d.pali[0]).val *
+        (it(d.pali[0]).zb ? cena[od] : 1)
+      : 0;
 };
+/** Kolikrát je palivo dražší než obvykle v A a v B. */
+type Ceny = [number, number];
 /** Kolikrát je v městě m palivo do tohohle auta dražší než obvykle. `nas` = násobek ceny zboží v městě. */
 const cenaPal = (a: Auto, m: string, nas: (m: string, zb: string) => number | undefined) => {
   const kus = ZB[it(AUT[a.t].pali?.[0] || 'kanystr').zb || ''];
@@ -391,13 +407,22 @@ const ubrani = (a: Auto, straz: number) =>
   );
 /** Kolik stojí spravit auto o tolik procent. */
 const oprava = (a: Auto, st: number) => st * 0.4 * Math.sqrt(AUT[a.t].cena / 100);
+/** Pod tolik procent auto z trasy odstaví opravna, na tolik dní a na tolik ho spraví. */
+const STARE = 12,
+  OPRAVNA = 2;
+/** Spraví se, na co je: za půlku peněz půlka díry. Bez peněz nic. */
+const doOpravny = (a: Auto, st: number, rub: number): { c: number; plna: number; st: number } | null => {
+  const plna = Math.max(1, Math.round(oprava(a, 100 - st))),
+    c = Math.min(Math.floor(rub), plna);
+  return c < 1 ? null : { c, plna, st: st + ((70 - st) * c) / plna };
+};
 const opotrebi = (t: { a: string; b: string }, km: number) => (km / 100) * (stavCest(t.a, t.b) === 'sucho' ? 0.35 : 0.5);
 /** Kolik auto dostane, když ho přepadnou a neubrání se. */
 const skodaZa = (a: Auto) => (stupen(a.up, 'pancir') ? 18 * ranaU(a.up) : 22) * skodaV(a);
-const vuz = (a: Auto, j: Jede, straz: number, cena = 1): Vuz => ({
+const vuz = (a: Auto, j: Jede, straz: number, cena: Ceny): Vuz => ({
   kap: kapacita(a),
   tek: soucetV(a.vag, 'nadrz'),
-  pal: palivoZa(a, cena),
+  pal: palivoZa(a, cena, j.voda),
   rz: c => Math.min(0.9, riziko(j, c * skryto(a), straz) * Math.max(0.3, j.km / j.v)) * (1 - ubrani(a, straz)) * (c + oprava(a, skodaZa(a)))
 });
 const mzda = (straz: number, ridic?: string) => (ridic ? 0 : MZDA) / (um('rizKolona') ? 3 : 1) + straz * MZDA;
@@ -466,11 +491,13 @@ export function odhad(G: Hra, a: Auto, x: string, y: string, tam: string, zpet: 
       return pozdeji.get(o)!;
     },
     // tankuje se tam, odkud se jede, za cenu, kterou hráč zná
-    nafta = (q: Auto, m: Konec) =>
-      cenaPal(q, J[m], (m, zb) => {
-        const z = znama(m, zb);
-        return z ? z.c / it(ZB[zb].i).val : undefined;
-      }),
+    nafta = (q: Auto) =>
+      J.map(m =>
+        cenaPal(q, m, (m, zb) => {
+          const z = znama(m, zb);
+          return z ? z.c / it(ZB[zb].i).val : undefined;
+        })
+      ) as Ceny,
     /** kolik talónů je na výplaty: leží doma, a odtamtud je může vozit i trasa */ talony = has(skladV(domov()) || S.store, 'talony'),
     ju = umi(j, rid),
     E = svaz(),
@@ -499,12 +526,19 @@ export function odhad(G: Hra, a: Auto, x: string, y: string, tam: string, zpet: 
     // auta, která tu už jezdí, berou z téhož. Jsou, kde jsou, i s tím, co vezou nebo čekají, až vyloží
     jine = trasy()
       .filter(t => t.auto !== a.id && autoT(t) && tyhle(t))
-      .map(t => ({ a: autoT(t)!, t: t.a === x ? t : obrat(t), s: t.straz, rid: ridicT(t), stoji: Math.max(0, (t.stoji || 0) - dayN()) })),
+      .map(t => ({
+        a: autoT(t)!,
+        t: t.a === x ? t : obrat(t),
+        s: t.straz,
+        rid: ridicT(t),
+        stoji: Math.max(0, (t.stoji || 0) - dayN()),
+        opr: t.opr?.st
+      })),
     /** tvoje auta odjinud, která sem zrovna něco vezou */
     odjinud = trasy().filter(t => t.auto !== a.id && t.nak?.length && !tyhle(t)),
     sem = (m: Konec) => (t: Trasa) => (t.smer > 0 ? t.b : t.a) === J[m],
     /** dva týdny s těmihle auty: co vydělají dohromady, i s opravami a tím, co jim cestou seberou */
-    projed = (L: { a: Auto; t: Jizda; s: number; rid?: Crew; stoji?: number }[]) => {
+    projed = (L: { a: Auto; t: Jizda; s: number; rid?: Crew; stoji?: number; opr?: number }[]) => {
       const Z = Z0.map((q, m) =>
           // co sem na trh už jede odjinud, to cenu srazí taky
           q.map(
@@ -537,6 +571,9 @@ export function odhad(G: Hra, a: Auto, x: string, y: string, tam: string, zpet: 
           moje: q.a === a,
           rid: q.rid,
           stoji: q.stoji || 0,
+          /** stav vozu, na kolik ho spraví opravna a kolik z ojetí už je v odhadu započítané */ st: q.a.st,
+          opr: q.opr,
+          ojeto: 0,
           t: { ...q.t, nak: q.t.nak?.map(n => [...n]) } as Jizda
         })),
         W: Dvojice = {
@@ -572,14 +609,38 @@ export function odhad(G: Hra, a: Auto, x: string, y: string, tam: string, zpet: 
         for (const q of T) {
           const jd = jDen(q.a, d + 1);
           let km = 0;
-          if (jd.ne || q.stoji > d + 1) {
-            // auto čeká, najatý řidič svoje dostane
+          if (q.opr != null && q.stoji <= d + 1) {
+            q.st = Math.max(q.st, q.opr);
+            q.opr = undefined;
+          }
+          /** auto čeká, najatý řidič svoje dostane */
+          const ceka = () => {
             const m = Math.min(mzda(0, q.rid?.name), W.rub + tal()),
               zT = Math.min(Math.ceil(m), tal());
             vyplatT(zT);
             W.rub -= Math.max(0, m - zT);
             sum -= m;
-            if (q.moje && jd.ne) ((neJede = jd.ne), stoji++);
+          };
+          if (q.stoji > d + 1) {
+            ceka();
+            continue;
+          }
+          // ojeté auto odstaví opravna i v odhadu: dva dny se nejezdí a zaplatí se to
+          if (q.st < STARE) {
+            ceka();
+            const o = doOpravny(q.a, q.st, W.rub);
+            if (!o) continue;
+            W.rub -= o.c;
+            // co z toho už odhad započítal jako ojetí, to podruhé neplatí
+            sum -= Math.max(0, o.c - q.ojeto);
+            q.ojeto = Math.max(0, q.ojeto - o.c);
+            q.stoji = d + 1 + OPRAVNA;
+            q.opr = o.st;
+            continue;
+          }
+          if (jd.ne) {
+            ceka();
+            if (q.moje) ((neJede = jd.ne), stoji++);
             continue;
           }
           // řidiči berou i talóny z domova, kus za rubl, a dávají se stranou dřív, než se nakládá
@@ -596,7 +657,7 @@ export function odhad(G: Hra, a: Auto, x: string, y: string, tam: string, zpet: 
           vyplatT(zTal);
           const J1 = umi(jd, q.rid);
           W.stat = q.moje ? (k, n) => void (k === 'trasyKusu' && (kusu += n)) : undefined;
-          const vydelek = jedDen(q.t, W, jd, vuz(q.a, jd, q.s, nafta(q.a, q.t.p < 0.5 ? 0 : 1)), u => (km += u)),
+          const vydelek = jedDen(q.t, W, jd, vuz(q.a, jd, q.s, nafta(q.a)), u => (km += u)),
             m = mzda(km ? q.s : 0, kdo),
             zT = Math.min(Math.ceil(m), zTal);
           vyplatT(zT - zTal);
@@ -607,7 +668,10 @@ export function odhad(G: Hra, a: Auto, x: string, y: string, tam: string, zpet: 
           const cena = (q.t.nak || []).reduce((w, n) => w + (n[2] || n[1] * 60), 0),
             r = riziko(J1, cena * skryto(q.a), q.s),
             p = r * (1 - ubrani(q.a, q.s));
-          sum -= oprava(q.a, opotrebi({ a: x, b: y }, km)) + p * (cena + oprava(q.a, skodaZa(q.a)));
+          const ojel = opotrebi({ a: x, b: y }, km);
+          q.st = Math.max(2, q.st - ojel);
+          q.ojeto += oprava(q.a, ojel);
+          sum -= oprava(q.a, ojel) + p * (cena + oprava(q.a, skodaZa(q.a)));
           if (q.moje) ((nebezpeci += r), dnu++);
         }
         for (const m of [0, 1] as const) {
@@ -625,8 +689,7 @@ export function odhad(G: Hra, a: Auto, x: string, y: string, tam: string, zpet: 
       }
       return sum;
     },
-    v = vuz(a, j, straz, nafta(a, 0)),
-    vZ = vuz(a, j, straz, nafta(a, 1)),
+    v = vuz(a, j, straz, nafta(a)),
     /** výplata na první den a kolik z ní pokryjí talóny z domova */ mz1 = mzda(straz, rid?.name),
     tal1 = Math.min(Math.ceil(mz1), talony),
     W0: Dvojice = {
@@ -651,11 +714,12 @@ export function odhad(G: Hra, a: Auto, x: string, y: string, tam: string, zpet: 
       rub: Math.max(0, S.rub - Math.max(0, mz1 - tal1)),
       hotove: 1
     },
-    benzin = v.pal(j.km),
+    benzin = v.pal(j.km, 0),
+    benzinZ = v.pal(j.km, 1),
     V0: { L: Kus[]; proc?: Proc } = W0.rub < benzin ? { L: [], proc: 'palivo' } : vyber(nova, W0, 0, v, benzin),
     // zpátky už jede s tím, co zbylo po nákupu a palivu a co za náklad dostal
     W1: Dvojice = { ...W0, rub: Math.max(0, W0.rub - benzin + ziskZ(V0.L.filter(q => isFinite(q.vynos)))) },
-    V1 = vyber(nova, W1, 1, vZ, vZ.pal(j.km)),
+    V1 = vyber(nova, W1, 1, v, benzinZ),
     L0 = V0.L,
     L1 = V1.L;
   // co přidá tohle auto k těm, co tam už jezdí
@@ -694,7 +758,7 @@ export function odhad(G: Hra, a: Auto, x: string, y: string, tam: string, zpet: 
       ['zpátky', ks(V1, 1)],
       ...(L0.some(q => q.cena) ? [['na nákup potřebuje', cz(Math.round(L0.reduce((q, k) => q + k.cena, 0))) + ' ₽'] as [string, string]] : []),
       ...(lehkeLetadlo(a) ? [['náklad', lehkeLetadlo(a)] as [string, string]] : []),
-      ['palivo na kolo', '−' + cz(Math.round(benzin + vZ.pal(j.km))) + ' ₽'],
+      ['palivo na kolo', '−' + cz(Math.round(benzin + benzinZ)) + ' ₽'],
       ['řidič za den', rid ? 'zadarmo' : '−' + cz(Math.round(mzda(0))) + ' ₽'],
       ...(straz ? [['stráž, když jede', '−' + straz * MZDA + ' ₽'] as [string, string]] : []),
       ['přepadení', neb < 0.5 ? 'skoro nehrozí' : `${Math.round(neb)} % za den`],
@@ -742,7 +806,7 @@ export function zrusTrasu(t: Trasa) {
   if (a) {
     a.trasa = undefined;
     // rozdělaná oprava se nedodělá: auto je, jaké bylo, a peníze jsou zpátky
-    if (t.opr) S.rub += t.opr.c;
+    if (t.opr) kapsa(t.opr.c);
     a.kde = t.p < 0.5 ? t.a : t.b;
     // náklad zůstane na autě
     for (const [z, b, , V] of t.nak || []) for (const s of V || [kusy(vecT(z), Math.round(b / objem(vecT(z))))]) add(a.nak, s);
@@ -763,13 +827,23 @@ export const CEKA: Record<Proc, string> = {
 /** Co trasa vozí, na jeden řádek. */
 export const popisT = (t: Trasa) =>
   t.tam === SAM && t.zpet === SAM ? 'vozí, co se vyplatí' : `${t.tam ? zbCs(t.tam) : '–'} / ${t.zpet ? zbCs(t.zpet) : '–'}`;
+/** Proč se dnes nejede, podle toho, jak je teď: rozebraný zátaras ani opravená trať nečekají do rána. */
+export const neTed = (G: Hra, t: Trasa): string | undefined => {
+  const a = t.ne ? autoT(t) : undefined;
+  return a ? jizda(G, a, t.a, t.b).ne : undefined;
+};
+/** Je v opravně, nebo se vzpamatovává z přepadení, a jak dlouho ještě. */
+export const odstavka = (t: Trasa): string => {
+  const n = (t.stoji || 0) - dayN();
+  return n > 0 ? `${t.opr ? 'spravuje se' : 'po přepadení stojí'}, ${mn(n, 'den', 'dny', 'dní')}` : '';
+};
 /** Co auto právě dělá, pro kartu trasy. */
-export function coDela(t: Trasa): string {
+export function coDela(t: Trasa, ne = t.ne): string {
   if (t.bezM) return 'stojí, řidič čeká na výplatu';
-  if (t.ne) {
+  if (ne) {
     const a = autoT(t),
       d = a && AUT[a.t].kudy === 'voda' ? rozmrzne(t.a, t.b) : 0;
-    return `stojí: ${t.ne.toLowerCase()}${d ? `, popluje ${d}. den` : ''}`;
+    return `stojí: ${ne.toLowerCase()}${d ? `, popluje ${d}. den` : ''}`;
   }
   if (t.ceka && t.jede && t.proc === 'palivo') return 'stojí na půl cesty, ' + CEKA.palivo;
   if (t.nak?.length) {
@@ -793,7 +867,7 @@ export function denTras(G: Hra, N: string[]) {
     const a = autoT(t);
     if (!a) {
       domu(t);
-      S.rub += t.opr?.c || 0;
+      kapsa(t.opr?.c || 0);
       S.trasy = trasy().filter(x => x !== t);
       continue;
     }
@@ -831,7 +905,7 @@ export function denTras(G: Hra, N: string[]) {
         z = Math.min(Math.ceil(m), tal),
         h = Math.min(S.rub, Math.max(0, m - z));
       if (tal > z) add(kasa, kusy('talony', tal - z));
-      S.rub -= h;
+      kapsa(-h);
       t.dnes -= h;
     };
     if ((t.stoji || 0) > dayN()) {
@@ -839,22 +913,22 @@ export function denTras(G: Hra, N: string[]) {
       hotovo();
       continue;
     }
-    if (a.st < 12) {
+    if (a.st < STARE) {
       vyplat(false);
-      // spraví se, na co je: za půlku peněz půlka díry. Hotové je to, až auto z opravny vyjede
-      const plna = Math.max(1, Math.round(oprava(a, 100 - a.st))),
-        c = Math.min(Math.floor(S.rub), plna);
-      if (c < 1) {
+      // hotové je to, až auto z opravny vyjede
+      const o = doOpravny(a, a.st, S.rub);
+      if (!o) {
         t.proc = 'oprava';
         if ((t.ceka = (t.ceka || 0) + 1) === 1) N.push(`${autoJm(a)} na trase už nejede. Čeká, ${CEKA.oprava}`);
         hotovo();
         continue;
       }
-      S.rub -= c;
+      const { c, plna, st } = o;
+      kapsa(-c);
       t.dnes -= c;
       t.ceka = undefined;
-      t.stoji = dayN() + 2;
-      t.opr = { st: a.st + ((70 - a.st) * c) / plna, c };
+      t.stoji = dayN() + OPRAVNA;
+      t.opr = { st, c };
       N.push(`${autoJm(a)} je v opravně. Stálo to ${cz(c)} ₽`);
       if (c < plna) N.push(`${autoJm(a)}: na celou opravu peníze nestačily`);
       hotovo(c);
@@ -869,7 +943,7 @@ export function denTras(G: Hra, N: string[]) {
       continue;
     }
     delete t.ne;
-    const mistni = cenaPal(a, t.p < 0.5 ? t.a : t.b, (m, zb) => svaz().m[IX[kMestu(m)] * M + ZBI[zb]]);
+    const mistni = [t.a, t.b].map(m => cenaPal(a, m, (m, zb) => svaz().m[IX[kMestu(m)] * M + ZBI[zb]])) as Ceny;
     let ujel = 0;
     const Z = zaveje(a, j.pres);
     // výplata se odkládá stranou dřív, než se kupuje zboží a palivo
@@ -992,6 +1066,8 @@ export const trasaKm = (t: Trasa) => {
       ? poVode(t.a, t.b, false)?.km || km
       : a && AUT[a.t].kudy === 'silnice'
         ? mimoCesty(km)
-        : km;
+        : a && AUT[a.t].kudy === 'vzduch'
+          ? vzduchem(km)
+          : km;
 };
 export { autoT, jeMale, naplneno, objem, take, cityS };

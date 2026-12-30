@@ -87,9 +87,9 @@ export function stavetDum(ui: Ui, ctvrt = false) {
     const on = d === s,
       lidi = lidiDruhu(s),
       ne = stavetNejde(G, s),
-      hotovy = ne === 'ten už tu máš';
+      hotovy = ne === 'ten už tu máš' ? 'stojí' : ne === 'už se staví' ? 'staví se' : '';
     return `<button class="stvb ${on ? 'on' : ''} ${ne ? 'ne' : ''}" data-d="${s.id}"><span class="sti">${ic(lidi ? 'home' : ikonaDomu({ kind: s.k } as any))}</span><b>${s.cs}</b><small>${
-      hotovy ? 'stojí' : lidi ? mn(lidi, 'člověk', 'lidé', 'lidí') : ''
+      hotovy || (lidi ? mn(lidi, 'člověk', 'lidé', 'lidí') : '')
     }</small><i>${ic('clock')}${dniStavby(c, s.dni)}</i></button>${
       on
         ? `<div class="std"><p>${s.t}${lidi ? '' : ` Dává ${coDa(s.k)}.`}</p>${ui.cost(s.cena)}<button class="bt big ${ne || sel < 0 ? '' : 'g'}" data-stavet="1" ${ne || sel < 0 ? 'disabled' : ''} ${T(

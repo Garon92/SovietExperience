@@ -7,11 +7,15 @@ type Dej = (i: string, n?: number) => void;
 /** Ráno: domácí chemik má po ruce drobnost navíc, ať je kdekoliv, a dvůr, u kterého hráč stojí, má za sebou další den. */
 export function denUmeni(G: Hra, N: string[], get: Dej) {
   const d = dayN();
-  if (um('cheKoure') && d % 3 === 0) get('kourovka');
-  if (um('cheSvetlo') && d % 3 === 1) get('svetlice');
+  ranoChemika(get, d);
   if (um('cheZareni') && S.rad > 0) S.rad = clamp(S.rad - 25, 0, 100);
   vynosUmeni(G.c, get, d);
   propustZaj(G.c, N);
+}
+/** Co si domácí chemik ráno namíchá. Je to jeho, ne dvora: na cestě to má v batohu. */
+export function ranoChemika(get: Dej, d: number) {
+  if (um('cheKoure') && d % 3 === 0) get('kourovka');
+  if (um('cheSvetlo') && d % 3 === 1) get('svetlice');
 }
 /** Co za jeden den přibude na dvoře: ošetřovna uvaří lék a zajatci si odpracují kus svobody. Patří to k místu, ne k hráči. */
 export function vynosUmeni(c: City, get: Dej, d: number) {
@@ -33,11 +37,16 @@ export function propustZaj(c: City, N: string[]) {
     c.zaj = Z;
   }
 }
-/** Zajatec jde na pět dní pracovat na dvůr. */
-export function zajmi(c: City) {
-  (c.zaj ||= []).push(dayN() + 5);
-  if (c.zaj.length > 6) c.zaj.shift();
+/** Kolik zajatců se na dvoře uhlídá. */
+const ZAJ = 6;
+/** Zajatec jde na pět dní pracovat na dvůr. Kde už jich je plno, tam odejde ten, kdo je tu nejdéle; vrátí, co k tomu říct. */
+export function zajmi(c: City): string {
+  c.zaj = (c.zaj || []).filter(x => x >= dayN());
+  const plno = c.zaj.length >= ZAJ;
+  if (plno) c.zaj.shift();
+  c.zaj.push(dayN() + 5);
   stat('zajatcu');
+  return plno ? `Víc než ${ZAJ} jich neuhlídáš. Nejstarší zajatec je volný` : '';
 }
 /** O kolik jede dvůr rychleji díky zajatcům. */
 export const zajK = (c: City) => 1 + Math.min(5, (c.zaj || []).filter(x => x >= dayN()).length) * 0.06;

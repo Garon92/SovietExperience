@@ -80,6 +80,7 @@ export interface Estate {
     sz: number[];
   };
   /** jak vypadá okolí domova: stupeň, opravené domy, stavby */ okoli?: string;
+  /** hráčovy domy a čtvrti, se kterými se město postavilo */ pristav?: string;
   /** pěšiny vyšlapané mezi domy, kde se bydlí */ cesty?: P2[][];
   /** kolik věcí patří k městu odjakživa; co je za nimi, přidal domov, dárky nebo počasí */ stale?: number;
   /** střed kolejí */ koleje?: [number, number, number, number][];

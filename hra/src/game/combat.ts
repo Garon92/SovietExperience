@@ -52,7 +52,9 @@ import {
   svetloZ,
   dobijSvetlo,
   zRuky,
-  pancirKusu
+  pancirKusu,
+  kapsa,
+  svoje
 } from '../core/state';
 import { R, hash } from '../core/rng';
 import { mn } from '../core/rod';
@@ -62,6 +64,11 @@ import { obytny, jeDum } from '../world/domy';
 import { ITEMS, Item } from '../data/items';
 import { domu, druzinaSem, srovnejDruzinu, kdeLeky, lezi, osetreni, osetri, roste, ulehl, zmizi, kamNovy } from './parta';
 import { zajmi } from './umeni';
+import { vyrizeno } from './domovnik';
+import { pustiSchody } from './moskva-vez';
+import { hk } from './klice';
+import { misto } from '../data/mista';
+import { maDomov, domov } from './svet';
 import { podMestem, vMetru } from './podzemi';
 import { dosahl, hledejPasti, vidiPast, zezadu } from './umim';
 import { DOSAH_HODU, FX, Fx, PAPIRY, RADY, SKILL, SLABINA, TRIK, UMI_ZBRAN, ZARE } from '../data/boj';
@@ -76,7 +83,7 @@ import { SEFOVE } from '../data/nepratele';
 import { jmenovana } from './nalezy';
 import { cenaSefa, sefDohoda, sefPadl } from './moc';
 import { samo } from './samo';
-import { konecStretu, ubyloStret } from './stret';
+import { konecStretu, ubyloStret, zbyvaZe } from './stret';
 export { SKILL };
 export type Part = 'telo' | 'hlava' | 'ruce' | 'nohy';
 /** Míření: o kolik klesne šance a kolikrát víc to bolí. */
@@ -105,7 +112,9 @@ const LIDE = ['lupic', 'maroder', 'vojak'];
 export const clovek = (u: Unit) => u.a.look.kind === 'clovek' && !u.foe?.stroj;
 /** Pán kraje: odejde jen za peníze, po řeči, nebo když padne. Křik ho nezastaví. */
 const jePan = (u: Unit) => !!u.foe?.id.startsWith('sef_');
-const poslechne = (u: Unit) => clovek(u) && !jePan(u);
+/** Kdo tu velí, v kraji i v moskevské věži: jedním slovem ho z jeho sálu nikdo nevykáže. */
+const veli = (u: Unit) => jePan(u) || !!u.foe?.id.startsWith('pan_');
+const poslechne = (u: Unit) => clovek(u) && !veli(u);
 export const najemnik = (u: Unit) => u.a.look.kind === 'najemnik';
 export const zvire = (u: Unit) => u.a.look.kind !== 'clovek' && u.a.look.kind !== 'najemnik';
 /** Plyn uspí na pár hodin. Kdo jen dřímá na hlídce, spí, dokud ho něco nevzbudí: výstřel, nebo rvačka u vedlejší židle. */
@@ -170,7 +179,7 @@ export function korist(G: Game, u: Unit): St[] {
   if (u.lup) add(L, u.lup);
   u.lup = undefined;
   if (u.dluh) {
-    S.rub += u.dluh;
+    kapsa(u.dluh);
     dluznik.zrus(u.smenka);
     G.ui.toast(`Dluh je zaplacený: ${cz(u.dluh)} ₽`, 'coin', 1);
     u.dluh = 0;
@@ -1430,9 +1439,14 @@ export class Fight {
         G.ui.toast(q ? `${q.name} jde s tebou` : 'Jde bydlet k tobě domů', 'people', 2);
         setTimeout(() => u.st !== 'mrtvy' && this.over && zmizi(G, u), 2500);
       }
-    } else if (clovek(u) && (um('velZajatci') || cesta('nacelnik')) && G.c.base) {
-      zajmi(G.c);
-      G.ui.toast('Zajatec si to odpracuje na dvoře', 'hammer', 1);
+    } else if (clovek(u) && (um('velZajatci') || cesta('nacelnik'))) {
+      // pracuje se tam, kde hráč bydlí: z cizího města jde zajatec k němu domů
+      const doma = maDomov(G.c) ? G.c : S.cities[domov()];
+      if (doma) {
+        const plno = zajmi(doma);
+        G.ui.toast(doma === G.c ? 'Zajatec si to odpracuje na dvoře' : `Zajatec si to jde odpracovat: ${misto(doma.id)?.cs}`, 'hammer', 1);
+        if (plno) G.ui.toast(plno, 'people');
+      }
     }
     // kdo se vzdal, ten tu příště nebude stát znovu: na lístku „Zažeň“ se to počítá, mezi padlé ne
     G.c.dead[u.id] = 1;
@@ -1848,15 +1862,14 @@ export class Fight {
         c + ' ₽'
       );
     }
+    const velitel = this.foes.find(veli);
     if (um('recDost') && jednou('dost') && this.foes.some(poslechne))
       T(
         'dost',
         'Dost!',
         'hand',
         4,
-        this.foes.some(jePan)
-          ? `Jeho lidi přestanou bojovat na ${this.sanceDost()} %. Pán kraje zůstane.`
-          : `Lidi přestanou bojovat na ${this.sanceDost()} %.`,
+        `Lidi přestanou bojovat na ${this.sanceDost()} %.` + (velitel ? ` ${velitel.name || velitel.foe!.cs} zůstane.` : ''),
         true,
         this.sanceDost() + ' %'
       );
@@ -1939,7 +1952,7 @@ export class Fight {
         : ' Skočí na to jednou za dvě kola.';
   }
   private smeti() {
-    return S.inv.filter(s => !it(s).slot && !s.jm && !jeZam(s)).sort((a, b) => it(a).val - it(b).val)[0];
+    return S.inv.filter(s => !it(s).slot && !svoje(s) && !jeZam(s)).sort((a, b) => it(a).val - it(b).val)[0];
   }
   private kulomety(): Mach[] {
     return (this.G.yard?.y.m || []).filter(m => m.k === 'kulomet' && m.hp > 0 && (m.am || 0) >= 2);
@@ -2029,7 +2042,7 @@ export class Fight {
       u.crew!.zran = 0;
       G.ui.toast(ulehl(G, u.crew!, 1440), 'people', 1);
     } else if (id === 'uplatek') {
-      S.rub -= this.cenaUplatku(cil);
+      kapsa(-this.cenaUplatku(cil));
       cvic('obc', 45, 'uplatek');
       G.ui.float(cil.head, 'Nic jsem neviděl.', '#ffe2b0', true);
       // s pánem kraje odejdou i jeho lidé, stejně jako když se dohodne předem
@@ -3155,7 +3168,7 @@ export class Fight {
         !!p &&
         Math.max(Math.abs(p[0] - x), Math.abs(p[1] - z)) <= 1 &&
         ((p[0] === x && p[1] === z) || G.lvl.mine(() => G.lvl.step(x, z, p[0] - x, p[1] - z, true)));
-    if (F) return F.exit?.some(p => near(p)) ? 'ven' : near(F.up?.at) ? 'nahoru' : near(F.down?.at) ? 'dolu' : null;
+    if (F) return F.exit?.some(p => near(p)) ? 'ven' : near(F.up?.at) && pustiSchody(G as any, true) ? 'nahoru' : near(F.down?.at) ? 'dolu' : null;
     return this.foes.every(u => u.dist(G.me) > 9) ? 'pryc' : null;
   }
   flee() {
@@ -3178,7 +3191,7 @@ export class Fight {
   /** Rána nebo výbuch ještě doznívá: vítězství počká, až dostanou všichni a okolí se ozve. */ private dozniva = false;
   check() {
     // kdo padl s posledním soupeřem, ten nevyhrál; boj uzavře prohra
-    ubyloStret(this.foes.length);
+    ubyloStret(zbyvaZe(this.foes));
     if (!this.foes.length && !this.over && !this.dozniva && S.hp > 0) this.end('Vítězství', true);
   }
   end(t: string, vyhra = false) {
@@ -3216,10 +3229,14 @@ export class Fight {
     if (vyhra && !G.floor && S.hp > 0 && this.round > 1) svedci(G as any, 'ubranil', 18);
     (G as any).F = null;
     konecStretu();
+    G.misto = '';
+    vyrizeno(G);
     // vchod patří hráči, i když v tom samém boji padl
     const w0 = (this as any).won;
     if (w0 && S.hp <= 0) {
       Object.assign(G.house(w0[0], w0[1]), { mine: true, klid: 100, rules: [] });
+      // na první pravidlo se hra zeptá, až se hráč probere
+      (G.c.prav ||= []).push([hk(w0[0], w0[1]), '']);
       stat('domy');
       G.yard.setZone();
     }

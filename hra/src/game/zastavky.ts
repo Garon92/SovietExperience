@@ -1,6 +1,6 @@
 // Zastávky na trati a Velká cesta: co oprava dá, kdo trať přehradí a kolik ještě chybí přes celou zemi.
 import type { Hra } from './base';
-import { S, add, clamp, dayN, has, it, mk, obdobi, pan, stat } from '../core/state';
+import { S, add, clamp, dayN, has, it, mk, obdobi, pan, stat, kapsa } from '../core/state';
 import { R, hash } from '../core/rng';
 import { MESTO } from '../data/cities';
 import { KRAJ } from '../data/kraje';
@@ -8,9 +8,7 @@ import { misto } from '../data/mista';
 import { DZ, Zast, cenaZast, jeZast, naUseku, usekZ, zastM } from '../data/zastavky';
 import { soucetV, VAG, VAGONY } from '../data/vagony';
 import { cestU, stupen } from '../data/tuning';
-import { maFrezu } from './tuning';
-import { poKoleji } from '../data/auta';
-import { klicTrati, naCesteZ, naTrati, opraveno, poKolejich, rozpis, trate, useky, zaplatRozpis, zatarM } from './koleje';
+import { klicTrati, opraveno, rozpis, trate, useky, zaplatRozpis, zatarM } from './koleje';
 import { zapis } from './denik';
 import { domov } from './svet';
 import { doTydne, domuPrijde } from './osady';
@@ -84,19 +82,20 @@ export function denZast(N: string[]) {
     if (!z || (JEDE.includes(z.typ) && (!opraveno(z.a, z.b) || zatarM(z.a, z.b)))) continue;
     const r = rublu(z);
     if (r) {
-      S.rub += r;
+      kapsa(r);
       doTydne('rub', r);
     } else if (z.typ === 'z_vlecka') {
       domuPrijde(...zboziZ(z));
     } else if (z.typ === 'z_tabor' && d && dayN() > od && (dayN() - od) % 5 === 0 && volnoDoma()) prijdou(d, R.int(1, 2), N, `${z.cs}: `);
   }
-  denZatarasu(N);
   if (S.expres && !stojiExpres()) {
     const r = VYDELEK_EXPRESU;
-    S.rub += r;
+    kapsa(r);
     doTydne('rub', r);
     if (d && (dayN() - S.expres) % 4 === 3 && volnoDoma()) prijdou(d, R.int(1, 3), N, 'Expresem: ');
   }
+  // peníze jsou za včerejšek: stanice i expres platí podle toho, jak se jezdilo včera, a teprve pak se trať změní
+  denZatarasu(N);
 }
 export const VYDELEK_EXPRESU = 260;
 
@@ -112,15 +111,6 @@ export function denZatarasu(N: string[]) {
     if (dayN() >= q.do) {
       Z.splice(Z.indexOf(q), 1);
       N.push(`Trať ${usekCs(q.k)} zase jede`);
-    }
-  // vlaky na trasách před zátarasem čekají, po silnici se jezdí dál; kdo má frézu, vyjede a závěj cestou uklidí
-  if (Z.length)
-    for (const t of (S.trasy || []) as { a: string; b: string; auto: string; stoji?: number }[]) {
-      if (!naTrati(t.a) || !naTrati(t.b) || poKolejich(t.a, t.b)) continue;
-      const q = poKolejich(t.a, t.b, true, 1.6, true),
-        a = (S.auta as { id: string; t: string; up: string[] }[] | undefined)?.find(a => a.id === t.auto);
-      if (!a || !poKoleji(a.t)) continue;
-      if (q && !(maFrezu(a) && naCesteZ(q.L).every(z => z.t === 'zavej'))) t.stoji = Math.max(t.stoji || 0, dayN() + 1);
     }
   const T = trate(),
     zima = obdobi() === 0;
@@ -191,7 +181,7 @@ export function dilKraje(k: string): number {
 
 // ——— Velká cesta ———
 /** Odkud může začínat: západní konce trati. */
-const ZAPAD = ['leningrad', 'kaliningrad', 'brest', 'lvov', 'murmansk', 'riga', 'tallin', 'odessa', 'minsk', 'vilnius'];
+const ZAPAD = ['leningrad', 'kaliningrad', 'brest', 'lvov', 'murmansk', 'riga', 'tallinn', 'odesa', 'minsk', 'vilnius'];
 export const VYCHOD = 'vladivostok';
 export interface VelkaC {
   od: string;
@@ -322,14 +312,14 @@ export function pokrok(): { cs: string; t: string; expres?: boolean } | null {
   if (!S.expres && c.p >= 0.9999 && i >= STUPNE.length) {
     S.expres = dayN();
     S.vcM = 4;
-    S.rub += 6000;
+    kapsa(6000);
     stat('expres');
     zapis('train', `Velká cesta: ${misto(c.od)!.cs} – ${misto(VYCHOD)!.cs}, ${c.km} km`);
     return { cs: 'Velká cesta', t: `${misto(c.od)!.cs} – ${misto(VYCHOD)!.cs}`, expres: true };
   }
   if (!S.expres && i < STUPNE.length && c.p >= STUPNE[i][0]) {
     S.vcM = i + 1;
-    S.rub += STUPNE[i][1];
+    kapsa(STUPNE[i][1]);
     zapis('train', `${STUPNE[i][2]} svítí: ${c.hot} z ${c.km} km Velké cesty`);
     return { cs: STUPNE[i][2], t: `Velká cesta ${Math.round(c.p * 100)} % · +${STUPNE[i][1]} ₽` };
   }

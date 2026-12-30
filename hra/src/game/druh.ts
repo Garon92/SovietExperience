@@ -1,5 +1,5 @@
 // POZOR, PROZRAZUJE: řeč s vlastními lidmi. Co jim je, co si myslí o ostatních, co jim jde dát a jak s nimi posedět.
-import { S, add, clamp, dayN, has, it, proNedam, spend, stat, take, val, volne, zRuky, zaplat } from '../core/state';
+import { S, add, clamp, dayN, has, it, proNedam, spend, stat, take, val, volne, zRuky, zaplat, kapsa } from '../core/state';
 import type { City, Clovek, Crew, St } from '../core/state';
 import { R } from '../core/rng';
 import { mn } from '../core/rod';
@@ -93,7 +93,7 @@ function ranoU(G: Hra, q: Crew): { c: City; naj: Crew[]; zas: St[][]; doma: bool
   if (m && m !== G.c) return { c: m, naj: m.crew.filter(x => !x.vyp), zas: [m.sklad || []], doma: maDomov(m), vlak: false };
   return { c: G.c, naj: S.parta, zas: naVlaku() ? [S.store, S.inv] : [S.inv], doma: false, vlak: naVlaku() };
 }
-const sKym = (G: Hra, q: Crew) => ranoU(G, q).naj;
+export const sKym = (G: Hra, q: Crew) => ranoU(G, q).naj;
 /** Na jak velkou část z nich ráno nezbyde jídlo: 0 nikdo, 1 všichni. */
 function hladRano(G: Hra, q: Crew): number {
   const { c, naj, zas, vlak } = ranoU(G, q);
@@ -481,9 +481,11 @@ export function splnDruhovi(G: Hra, q: Crew, Z: St[][], kus?: St): string {
     const L = kus && Z.find(L => L.includes(kus));
     if (kus ? !L || !jdeDat(kus) || !take(L, kus, 1) : !zRuky(Z, k.pn!) || !zaplat(Z, [[k.pn!, 1]])) return 'Nemáš to u sebe.';
     if (k.prani === 'lek') vylec(k);
+    // předaná věc je dar, ať se dala přes přání, z nabídky dárků, nebo na kartě
+    obdarovan(q.id);
   } else if (k.prani === 'dluh') {
     if (S.rub < +k.pn!) return `Nemáš ${k.pn} ₽.`;
-    S.rub -= +k.pn!;
+    kapsa(-+k.pn!);
   } else if (k.prani === 'hrob') {
     const z = bezNacini(G);
     if (z) return z[0].toUpperCase() + z.slice(1) + '.';
@@ -639,7 +641,6 @@ function dar(G: Hra, q: Crew, klic: string, Z: St[][], bylo: string): Odp {
   // dal zrovna to, co si přál: to je splněné přání, ne dárek
   if (S.lide[q.id] && s.i === k.pn && (k.prani === 'vec' || k.prani === 'lek') && !ukolOd(k.id)) {
     if (splnDruhovi(G, q, Z, s)) return { t: 'Nemáš to.', ok: false };
-    obdarovan(q.id);
     return { t: veta(jinak(DAREK.dar, bylo), q.f), pozn: ['Přesně to chtěl' + (q.f ? 'a' : '') + ': věrnost +25'], ok: true };
   }
   const kolik = d.dar || 0;

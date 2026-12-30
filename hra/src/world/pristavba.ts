@@ -23,6 +23,7 @@ export interface StavbaD {
   p: number;
   ted: number;
   seed: number;
+  /** parcela už je sklizená: hráčovy věci kolem domu zůstanou, uhne jen to, co by stálo ve zdi */ cisto?: boolean;
 }
 /** O kolik metrů město povyroste s jednou čtvrtí a jak velká mapa se ještě plynule kreslí. */
 export const NOVA = 78,
@@ -182,7 +183,7 @@ export function pristav(E: Estate, L: StavbaD[]) {
   for (const s of L) {
     const [w, h] = rozmer(s.k, s.d, s.n),
       q = pozemek(s.x, s.z, w, h, s.d);
-    E.props.forEach((p, i) => !p.off && !p.dar && kryje(boxP(p), q) && dropProp(E, i));
+    E.props.forEach((p, i) => !p.off && !p.dar && kryje(boxP(p), s.cisto && p.ul ? [s.x, s.z, s.x + w, s.z + h] : q) && dropProp(E, i));
     const m = nad(E, s.seed),
       id = E.blds.length,
       b = m.dum(s.k, s.x, s.z, s.d, { n: s.n, p: s.p, ruin: 0, pod: 0, mosaic: s.n > 1 });
@@ -245,7 +246,20 @@ export function kamRoste(E: Estate): 'V' | 'J' {
     q = (s: 'V' | 'J') => (cesta(s) ? 2 : 0) - voda(s) * 5 - trat(s) - Math.max(0, (s === 'V' ? E.w : E.h) - 300) * 0.02;
   return q('V') >= q('J') ? 'V' : 'J';
 }
-export const jdeRust = (E: Estate) => (kamRoste(E) === 'V' ? (E.w + NOVA) * E.h : E.w * (E.h + NOVA)) <= STROP;
+/** Vejde se na mapu ještě jedna čtvrť? `navic` = kolik jich už stojí, ale v postaveném městě ještě nejsou. */
+export function jdeRust(E: Estate, navic = 0): boolean {
+  let q = E;
+  for (let i = 0; i <= navic; i++) {
+    const V = kamRoste(q) === 'V',
+      { w, h } = q,
+      // co končilo na kraji, pokračuje s městem dál
+      dal = <T extends ArrayLike<number>>(L: T[] | undefined) =>
+        (L || []).map(r => [r[0], r[1], V && r[2] >= w - 1 ? r[2] + NOVA : r[2], !V && r[3] >= h - 1 ? r[3] + NOVA : r[3]]);
+    q = { ...q, w: V ? w + NOVA : w, h: V ? h : h + NOVA, voda: dal(q.voda) as Estate['voda'], roads: dal(q.roads) as Estate['roads'] };
+    if (q.w * q.h > STROP) return false;
+  }
+  return true;
+}
 /** Zvětší mapu a zaplní ji prázdnými ulicemi: lampy, stromky, hřiště a zastávka. Domy si do ní hráč postaví sám. */
 export function rozsir(E: Estate, i: number, jm: string) {
   const s = kamRoste(E),

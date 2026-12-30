@@ -3,7 +3,7 @@ import { vyfoceno } from './moc';
 import { uPohledu } from './pohlednice';
 import { jeVlak, obecM, odVlaku } from '../data/mista';
 import type { Hra } from './base';
-import { S, St, Job, add, mk, it, stat, dnes, pouzij, um, clamp, krajS, hour, obdobi, mod, dayN, temp } from '../core/state';
+import { S, St, Job, add, mk, it, stat, dnes, pouzij, um, clamp, krajS, hour, obdobi, mod, dayN, temp, kapsa } from '../core/state';
 import { popisJob } from './adresa';
 import { R } from '../core/rng';
 import { KRAJE, KRAJ } from '../data/kraje';
@@ -111,7 +111,7 @@ export function vyfot(G: Hra): boolean {
   }
   A.push(k);
   const c = Math.round((zvl ? 14 : 5) * (1 + mod('trade') / 200) + G.c.danger * 2);
-  S.rub += c;
+  kapsa(c);
   G.xp(zvl ? 30 : 12);
   vyfoceno(k);
   stat('fotky');

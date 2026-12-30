@@ -1,6 +1,7 @@
 // Výpravy: parta vyrazí bez hráče, za den dva se vrátí s nákladem, zprávou, nebo s obvazem na hlavě.
 import type { Hra } from './base';
-import { S, Crew, City, zKrabic, um, cesta, dayN, stat, clamp, it, take, cityS, pribude } from '../core/state';
+import { naladaV } from './vliv';
+import { S, Crew, City, zKrabic, um, cesta, dayN, stat, clamp, it, take, cityS, pribude, kapsa } from '../core/state';
 import { maRys } from './lide';
 import { ITEMS } from '../data/items';
 import { misto } from '../data/mista';
@@ -123,7 +124,7 @@ export function denVyprav(G: Hra, N: string[]) {
       sum = new Map<string, number>();
     if (v.typ === 'karty') {
       const r = Math.round(k * V.dni * R.f(26, 44));
-      S.rub += r;
+      kapsa(r);
       N.push(`${jm}: z práce ${r} ₽`);
     } else {
       const b = Math.round(k * V.dni * (v.typ === 'pruzkum' ? 2 : 6) * R.f(0.8, 1.25));
@@ -145,14 +146,15 @@ export function denVyprav(G: Hra, N: string[]) {
       }
     }
     for (const q of L) {
-      q.mood = Math.min(3, q.mood + (zle ? -0.5 : 0.35));
+      q.mood = clamp(q.mood + (zle ? -0.5 * naladaV() : 0.35), -3, 3);
       if (q.dov) q.dov[V.dov] = Math.min(100, (q.dov[V.dov] || 0) + 2.4);
       if (jinaPrace(q)) N.push(`${q.name.split(' ')[0]} teď doma ${JOBS[q.job][0].toLowerCase()}, jde ${q.f ? 'jí' : 'mu'} to líp`);
     }
     if (zle) {
-      const q = R.pick(L);
-      if (!maRys(q as any, 'hrdina')) ulehl(G as any, q, um('lecHoji') ? 720 : 2160);
-      N.push(`${q.name} ${q.f ? 'přišla' : 'přišel'} s obvazem`);
+      const q = R.pick(L),
+        cely = maRys(q as any, 'hrdina');
+      if (!cely) ulehl(G as any, q, um('lecHoji') ? 720 : 2160);
+      N.push(`${q.name} ${q.f ? 'přišla' : 'přišel'} ${cely ? 'bez škrábnutí' : 's obvazem'}`);
     }
     // i s tím, co se za ty dny naučil cestou; doma se mu mezitím nic nepočítá
     roste(G as any, L, 18 + V.dni * 19);

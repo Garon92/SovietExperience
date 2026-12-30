@@ -18,7 +18,7 @@ export const stoji = () => (S?.hl?.dary || []).filter(d => d.m && co(d.id));
 /** Kolik dělají všechny dohromady. */
 export const zDaru = (k: 'obrana' | 'luzka' | 'dosah'): number => stoji().reduce((a, d) => a + (co(d.id)![k] || 0), 0);
 /** Co přibylo dnes. */
-export function vynosDaru(get: (i: string, n: number) => void, den: number) {
+export function vynosDaru(get: (i: string, n: number) => void, den: number, /** jen to, co je předem jisté */ jiste = false) {
   for (const d of stoji()) {
     const [i, n, po] = co(d.id)!.i || ['', 0, 0];
     if (!i || (den + hash(d.id)) % po) continue;
@@ -26,6 +26,7 @@ export function vynosDaru(get: (i: string, n: number) => void, den: number) {
       get(i, n);
       continue;
     }
+    if (jiste) continue;
     const r = rng(hash(S.seed + d.id + den)),
       L = LOOT[r.pick(['kufr', 'satnik', 'obyvak'])].filter(x => ITEMS[x[0]]);
     get(r.pick(L)[0], n);

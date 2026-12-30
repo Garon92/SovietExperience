@@ -26,6 +26,13 @@ export const jeDomovnik = (u: Unit) => u.foe?.id === 'domovnik';
 /** Den, kdy o vchodu odmítl mluvit. */
 const zn = (u: Unit) => 'dv:' + u.id;
 export const uzNechce = (G: Game, u: Unit) => G.c.met[zn(u)] === dayN();
+/** Hráč mu dnes marně pohrozil: je to v něm, i kdyby se hra mezitím zavřela. */
+const HR = 'hr:';
+export const hrozil = (G: Game, u: Unit) => (G.c?.met[HR + u.id] || 0) > S.t;
+/** Porvali se, tím je to vyřízené. */
+export const vyrizeno = (G: Game) => {
+  for (const k in G.c.met) if (k.startsWith(HR)) delete G.c.met[k];
+};
 const sance = (zaklad: number, L: [string, number][]): Sance => {
   const z = L.map(([a, b]) => [a, Math.round(b)] as [string, number]).filter(q => q[1]);
   return { p: Math.round(clamp(zaklad + z.reduce((a, q) => a + q[1], 0), 5, 95)), z };
@@ -36,7 +43,7 @@ export const sanceDomluva = (G: Game, u: Unit): Sance => {
   return sance(24, [
     ['řeč', mod('talk') * 0.6],
     ['klid v domě', (h.klid - 60) * 0.5],
-    ['pozdrav', u.greet === 2 ? 8 : 0]
+    ['pozdrav', G.zdravil(u) ? 8 : 0]
   ]);
 };
 /** Hrozba: rozhoduje, kdo je silnější, kolik lidí za hráčem stojí a jak vypadá. */
@@ -83,9 +90,10 @@ function uNej(G: Game, u: Unit, f: () => void) {
 }
 export function domluv(G: Hra, u: Unit) {
   uNej(G, u, () => {
+    // hází se na šanci, která byla na tlačítku: řeč se zlepší až tím, že se mluvilo
+    const { ok } = hod(sanceDomluva(G, u).p, 'domluva');
     cvic('rec', 40, 'domovnik');
-    if (hod(sanceDomluva(G, u).p, 'domluva').ok)
-      return pustil(G, u, R.pick(['Už mě ty schody nebaví. Tady máš klíče.', 'Ať se tu aspoň svítí. Klíče jsou tvoje.']));
+    if (ok) return pustil(G, u, R.pick(['Už mě ty schody nebaví. Tady máš klíče.', 'Ať se tu aspoň svítí. Klíče jsou tvoje.']));
     G.c.met[zn(u)] = dayN();
     G.ui.float(u.head, R.pick(['Dneska ne. Přijď zítra.', 'Klíče nedám. Dneska ne.']), '#a9d2ff');
     G.save();
@@ -99,7 +107,10 @@ export function pohroz(G: Hra, u: Unit) {
       return pustil(G, u, R.pick(['Dobře, dobře. Už jdu.', 'Neblázni. Tady je máš.']), 1500);
     }
     u.angry = true;
+    G.c.met[HR + u.id] = S.t + 1440;
+    G.save();
     G.ui.float(u.head, R.pick(['Z mého domu? Ty?', 'Tak to zkus.']), '#ff6a4a', true);
-    setTimeout(() => G.mode === 'volno' && u.st !== 'mrtvy' && G.fight(false, u), 1300);
+    // načtená hra má svého domovníka: ten si o boj řekne sám
+    setTimeout(() => G.mode === 'volno' && u.st !== 'mrtvy' && G.units.includes(u) && G.fight(false, u), 1300);
   });
 }

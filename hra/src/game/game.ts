@@ -108,7 +108,7 @@ import { dluznik } from './dluznik';
 import { patri, vKraji } from '../data/korist';
 import { MISTNI, pojmenovana } from './nalezy';
 import { ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity } from '../data/rules';
-import type { Crew } from '../core/state';
+import type { Crew, Prisel } from '../core/state';
 import { odpracuj, stranou } from './prace';
 import { rng, R, hash, clamp, lerp, type Rng } from '../core/rng';
 import { Unit, wait, SPD } from './units';
@@ -173,7 +173,8 @@ import { jedeVlak, naVlaku, vlakJa } from './souprava';
 import { teploVoze } from './sila-vlaku';
 import { naladaVlaku, postavObraz, zrusObraz } from './vlak-obraz';
 import { odpV, palubaKus, palubaOdhad, proudTu } from './paluba';
-import { snezTise } from './pouziti';
+import { poSoustu, snezTise, vecerni } from './pouziti';
+import { hrozil } from './domovnik';
 /** Kde může ležet cihla nebo hrst součástek. */
 /** Kde je na první pohled vidět, že je plno. */
 const PLNE = ['uhlak', 'obili', 'bavlna', 'kozesiny', 'vojsko', 'hrob', 'kompoty', 'brambory', 'zila', 'truhlarna', 'sarkofag'];
@@ -1218,13 +1219,16 @@ export class Game {
   /** Koho přivolala světlice, ten počká stejně dlouho jako ostatní na ulici: do soumraku nebo do svítání. */
   private poSvetlici() {
     const c = this.c,
-      q = c.svet;
-    if (!q) return;
-    if (q.k !== this.ulSm || c.met[q.id] || c.dead[q.id]) return void delete c.svet;
-    if (this.street.some(u => u.id === q.id)) return;
-    const znamy = q.c && S.lide[q.c];
-    if (znamy && (znamy.mrtvy || this.street.some(u => u.npc?.c === znamy))) return;
-    this.npc(znamy ? zClovek(q.id, znamy, q.s, q.o) : makeNpc(q.id, q.s, q.o, c.kraj), q.p, this.street, 0);
+      // starší hra si pamatovala jen posledního
+      L = ([] as Prisel[]).concat(c.svet || []).filter(q => q.k === this.ulSm && !c.met[q.id] && !c.dead[q.id]);
+    if (!L.length) return void delete c.svet;
+    c.svet = L;
+    for (const q of L) {
+      if (this.street.some(u => u.id === q.id)) continue;
+      const znamy = q.c && S.lide[q.c];
+      if (znamy && (znamy.mrtvy || this.street.some(u => u.npc?.c === znamy))) continue;
+      this.npc(znamy ? zClovek(q.id, znamy, q.s, q.o) : makeNpc(q.id, q.s, q.o, c.kraj), q.p, this.street, 0);
+    }
   }
   /** kdo se před rvačkou schoval do vchodu */ schovani: Schovany[] = [];
   /** Se soumrakem a s úsvitem se ulice vymění. */
@@ -1291,12 +1295,20 @@ export class Game {
     u.sv = vliv.soupeV();
     u.elite = el ? 1 + el[3] : 0;
     u.name = el ? jmenoElity(el[0], hash(uid + this.c.seed), /^(vojak|maroder)$/.test(id) && !/Mitěk/.test(el[0])) : f.cs;
-    u.hp = u.max = Math.round(f.hp * k * (1 + 0.12 * tvrde) * (el ? el[1] : 1) * R.f(0.88, 1.12));
+    u.hp = u.max = Math.round(
+      f.hp *
+        k *
+        (1 + 0.12 * tvrde) *
+        (el ? el[1] : 1) *
+        // kdo v domě bydlí, ten je pořád stejně silný, ať hráč sejde ze schodů kolikrát chce
+        (F ? 0.88 + (hash(uid + this.c.seed + 'zivoty') % 1000) / 4167 : R.f(0.88, 1.12))
+    );
     u.spd = f.spd;
     u.st = st;
     // koho hráč uspal, ten spí i potom, co se patro postavilo znovu
     if ((this.c?.spi?.[uid] || 0) > S.t) u.spi = this.c.spi![uid];
-    if (this.c?.zdrav?.[uid] === dayN()) u.greet = 2;
+    if (this.zdravil(u)) u.greet = 2;
+    if (hrozil(this, u)) u.angry = true;
     if (id === 'omrzlik') u.angry = true;
     // slabší jdou z cesty tomu, kdo je dost velký strašák nebo koho tu znají
     u.pritel =
@@ -2259,14 +2271,18 @@ export class Game {
     S.t = konec;
   }
   /** Jak na tom hráč bude za `min` minut na tomhle místě: jídlo, voda a teplo, a kolik odpočinku mu přidá, co ve vlaku sní. Nic se nespálí ani nesní. */
-  odhad(min: number, o: { rest?: boolean; fire?: boolean; pytel?: boolean }): [number, number, number, number] {
+  odhad(min: number, o: { rest?: boolean; fire?: boolean; pytel?: boolean; bdi?: boolean }): [number, number, number, number] {
     const t = S.t,
+      /** kdo si večer rád přihne a bdí, ten si dá, stejně jako se to pak opravdu stane */ lahve =
+        o.bdi && stranka('pije') ? S.inv.filter(vecerni) : [],
       c = this.c,
       topi = c.topi,
       v = [S.food, S.water, S.warm, 0],
       topivo = paliva(),
       uc = S.uc,
       vezmeSi = palubaOdhad(this as any, topivo);
+    let pil = -1,
+      vypito = 0;
     S.uc = uc.map(u => ({ ...u }));
     S.t += min;
     try {
@@ -2276,6 +2292,14 @@ export class Game {
         (_, ub) => {
           for (let i = 0; i < 3; i++) v[i] = clamp(v[i] - ub[i], 0, 100);
           vezmeSi(v);
+          const l = lahve[0];
+          if (!l || hour() < 19 || dnes('pil') || pil === dayN()) return;
+          pil = dayN();
+          if (++vypito >= l.n) (lahve.shift(), (vypito = 0));
+          const d = it(l);
+          [0, d.water || 0, d.warm || 0].forEach((x, i) => (v[i] = clamp(v[i] + x, 0, 100)));
+          v[3] += d.nrg || 0;
+          poSoustu(this as any, l);
         },
         topivo
       );
@@ -2396,19 +2420,22 @@ export class Game {
   poSmrti() {
     return S.hp <= 0 || this.mode === 'konec';
   }
+  /** Kuřák, který dlouho nekouřil. Ptá se i po příjezdu: cestou se čas počítal zvlášť. */
+  chceKourit() {
+    if (stranka('kurak') && S.t - (S.stats.kour ??= S.t) > 900 && dejUc('abstak', 600))
+      this.ui.toast('Dal bys půl království za cigaretu'.replace('Dal', S.zena ? 'Dala' : 'Dal'), 'cig', -1);
+  }
   /** Účinky na čas, návyky a strachy. */
   private telo(min: number, posl: boolean, drzi = false) {
     if (ucTik(min, this.ui) > 0 && S.hp <= 0) {
       if (!drzi) return this.hurt(1, true);
       S.hp = 1;
     }
-    if (stranka('kurak') && S.t - (S.stats.kour ??= S.t) > 900) {
-      if (dejUc('abstak', 600)) this.ui.toast('Dal bys půl království za cigaretu'.replace('Dal', S.zena ? 'Dala' : 'Dal'), 'cig', -1);
-    }
+    this.chceKourit();
     // láhev v batohu večer nevydrží
     if (stranka('pije') && hour() >= 19 && this.mode === 'volno' && !this.spi() && !dnes('pil')) {
       // zamčená láhev vydrží. Udělá totéž, jako když si ji hráč dá sám
-      const l = S.inv.find(s => (s.i === 'vodka' || s.i === 'vino') && !jeZam(s) && !s.jm);
+      const l = S.inv.find(vecerni);
       if (l) {
         snezTise(this as any, S.inv, l);
         this.ui.toast('Jen jednu. Na zahřátí', 'vodka', -1);
@@ -3751,12 +3778,16 @@ export class Game {
     void h;
     return 'otevreno';
   }
+  /** Dnes už se s ním hráč pozdravil. Zítra je zase nový den, i když ze schodů neodejde. */
+  zdravil(u: Unit) {
+    return this.c?.zdrav?.[u.id] === dayN();
+  }
   /** Pozdraví souseda. Podruhé si s ním jen prohodí slovo, odměna je za první pozdrav a za včasný větší. */
   greet(u: Unit) {
     // první pozdrav za den se počítá jednou, ať hráč mezitím odejde na jiné patro, nebo hru načte
     const Z = (this.c.zdrav ||= {}),
-      znovu = u.greet === 2 || Z[u.id] === dayN(),
-      vcas = u.greet < 2;
+      znovu = this.zdravil(u),
+      vcas = u.greet !== 3;
     for (const id in Z) if (Z[id] !== dayN()) delete Z[id];
     Z[u.id] = dayN();
     u.greet = 2;

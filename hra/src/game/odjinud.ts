@@ -1,13 +1,13 @@
 // Co v tomhle kraji žádný stroj neudělá: na čem to vázne, odkud se to vozí a kolik toho denně přibude na zdejším trhu.
 import { S, cityS, dayN } from '../core/state';
 import { CITIES } from '../data/cities';
-import { jeMale } from '../data/mista';
+import { jeMale, odVlaku } from '../data/mista';
 import { PORADI, STAVBY, type Rec, type Stavba } from '../data/vyroba';
 import { ZBOZI, type Zbozi } from '../data/zbozi';
 import { kmM } from './doprava';
 import { ix, naSklade, svaz } from './obchod';
 import { Svaz } from './svaz';
-import { domov } from './svet';
+
 import { kdyRoste, umiStavet } from './yard';
 
 /** Postupy, které tu tu věc dají. O krajových, které hráč nezná, se nemluví, leda se ptá `vse`: šlo by to tu, kdyby je znal? */
@@ -50,8 +50,8 @@ export function vazne(i: string, kraj = cityS()?.kraj || '', cesta: string[] = [
     }
   return undefined;
 }
-/** Nejbližší město, kde toho mívají tolik, že to uživí dvůr. Malá místa a město, kde se zrovna bydlí, se nepočítají. */
-export function kdeMaji(z: Zbozi, odkud = domov() || S.city): { id: string; km: number } | undefined {
+/** Nejbližší město, kde toho mívají tolik, že to uživí dvůr. Měří se odtud, odkud se pojede; malá místa a tohle město se nepočítají. */
+export function kdeMaji(z: Zbozi, odkud = odVlaku(S.city)): { id: string; km: number } | undefined {
   const tu = odkud.split(/[~#]/)[0];
   return CITIES.filter(c => c.id !== tu && !jeMale(c.id) && naSklade(z.i, c.id) >= z.ks * 6 && svaz().potrebaDne(c.id, z.id) >= z.ks)
     .map(c => ({ id: c.id, km: kmM(odkud, c.id) }))

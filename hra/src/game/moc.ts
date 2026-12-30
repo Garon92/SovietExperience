@@ -29,7 +29,8 @@ import {
   St,
   boureCeka,
   kdeSviti,
-  pribude
+  pribude,
+  kapsa
 } from '../core/state';
 import { naladaV } from './vliv';
 import { zdravy } from './parta';
@@ -685,7 +686,7 @@ export function vyreseno(G: Hra, p: ProbS, jak: 'sila' | 'obchod' | 'tech') {
 export function zaplatProblem(G: Hra, p: ProbS) {
   const r = reseni(p).obchod;
   if (r.ne) return false;
-  S.rub -= r.rub;
+  kapsa(-r.rub);
   vezmi(r.zbo);
   cvic('obc', 60, 'problem');
   vyreseno(G, p, 'obchod');
@@ -1136,7 +1137,7 @@ export function denMoci(G: Hra, N: string[]) {
     if (c.vyhl === 'slavnost' && id === obecM(domov())) prijdou(S.cities[domov()], R.int(1, 3), N, 'Ze slavnosti: ');
   }
   if (dane) {
-    S.rub += dane;
+    kapsa(dane);
     N.push(`Daně z měst: ${dane} ₽`);
   }
   m.infl = clamp(m.infl + tisk * 0.02 - (tisk ? 0 : 0.012), 0, 1);

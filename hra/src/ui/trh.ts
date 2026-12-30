@@ -457,9 +457,11 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       audio.sfx('click');
       return draw();
     }
-    if ((x = q('[data-k]')) && !x.disabled && tab === 'zbozi') {
-      const z = RADKY[+x.dataset.k!],
-        n = sDluhem(ui, () => O.koupit(G as any, z.i, kolik(z.ks, Math.min(O.vejde(kam, z.i), O.naSklade(z.i))), kam));
+    // jen tlačítko s cenou: obrázek věci má data-k taky, ale nic neprodává
+    if ((x = q('button[data-k]')) && !x.disabled && tab === 'zbozi') {
+      const z = RADKY[+x.dataset.k!];
+      if (!z) return;
+      const n = sDluhem(ui, () => O.koupit(G as any, z.i, kolik(z.ks, Math.min(O.vejde(kam, z.i), O.naSklade(z.i))), kam));
       audio.sfx(n ? 'trade' : 'locked', { vol: 0.6 });
       if (!n) ui.toast(O.smena() ? 'Rubly tu neberou. Nejdřív něco prodej' : 'Nemáš dost peněz', 'coin', -1);
       plati();

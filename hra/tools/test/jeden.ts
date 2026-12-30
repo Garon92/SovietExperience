@@ -178,6 +178,7 @@ for (let i = 0; i < 46; i++)
   }
 over(rysu > 60, `povaha se ukázala jen ${rysu}×`);
 // totéž s parťákem
+let recepty = 0;
 for (let i = 0; i < 24; i++) {
   const { G } = nova('vorkuta', 5200 + i),
     q = osoba(G, 30 + i),
@@ -192,6 +193,8 @@ for (let i = 0; i < 24; i++) {
   for (const x of ['vodka', 'caj', 'chleb', 'sachy', 'harmonika', 'lopatka']) add(S.inv, mk(x, 2));
   for (const id of ['prani', 'jak', 'osobe', 'recept', 'dej:chleb', 'caj', 'vodka', 'sachy', 'hudba']) {
     S.hp = 90;
+    const umel = S.hrnec.length;
+    if (id === 'recept') q.ver = Math.max(q.ver ?? 50, 60);
     if (
       !id.startsWith('dej:') &&
       ![...moznostiDruh(G, q), ...moznostiDruh(G, q, 'ptat'), ...moznostiDruh(G, q, 'spolu')].some(x => x.id === id && !x.off)
@@ -202,11 +205,14 @@ for (let i = 0; i < 24; i++) {
       pr = k.prani;
     odpovezDruh(G, q, id);
     const [x, y] = [JSON.parse(a), JSON.parse(stav())];
+    if (id === 'recept') recepty++;
     if (S.hp > 0) continue;
+    over(S.hrnec.length === umel && !k.rec && !q.rec, `parťák ${id}: po smrti se hráč naučil jídlo`);
     over(text(x.slice(1, 8)) === text(y.slice(1, 8)) && y[8] <= x[8], `parťák ${id}: po smrti se něco naučil`);
     over((q.ver ?? 50) <= (ver ?? 50) + 1 && k.prani === pr, `parťák ${id}: po smrti ho má radši nebo je přání splněné`);
   }
 }
+over(recepty > 10, `na recept se zeptal jen ${recepty}×`);
 // ——— věci z batohu: kdo u toho padl, nic nezískal; koho něco zachránilo, dostal všechno ———
 for (const i of Object.keys(ITEMS))
   for (const smrt of [true, false]) {
@@ -306,7 +312,7 @@ for (let i = 0; i < 60; i++) {
   // s někým z nich už hráč mluvil, takže ho zná jménem
   if (i % 3 === 0 && u.npc.c) {
     uloz(u.npc.c);
-    S.cities.vorkuta.svet!.c = u.npc.c.id;
+    S.cities.vorkuta.svet![0].c = u.npc.c.id;
     znami++;
   }
   nacti();

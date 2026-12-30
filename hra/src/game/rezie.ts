@@ -41,7 +41,8 @@ import {
   zKrabic,
   pribude,
   radsiNe,
-  dar
+  dar,
+  kapsa
 } from '../core/state';
 import { R, hash } from '../core/rng';
 import { ITEMS, LOOT } from '../data/items';
@@ -656,7 +657,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     // a z prázdné kapsy se nevezme nic
     const r = f.rub > 0 ? (k.n ? Math.min(f.rub, Math.floor(k.n.rub)) : f.rub) : -Math.min(-f.rub, Math.floor(S.rub)),
       pred = S.rub;
-    S.rub = Math.max(0, S.rub + r);
+    kapsa(Math.max(r, -S.rub));
     if (k.n) k.n.rub = Math.max(0, k.n.rub + pred - S.rub);
     pozn.push(r ? `${r > 0 ? '+' : '−'}${Math.abs(r)} ₽` : f.rub < 0 ? 'V kapse nemáš ani rubl' : 'Neměl' + (k.n!.f ? 'a' : '') + ' u sebe ani rubl');
   }
@@ -837,7 +838,7 @@ export function zaplat(v: Vol, kde?: Kde, G?: Hra, k?: Kdo) {
   for (const [i, n] of v.da || []) spend(dosah(kde, G), i, n);
   if (v.rub) {
     if (k?.n) k.n.rub += Math.min(S.rub, v.rub);
-    S.rub = Math.max(0, S.rub - v.rub);
+    kapsa(-Math.min(S.rub, v.rub));
   }
   if (v.pet && S.mos) S.mos.pet = Math.max(0, S.mos.pet - v.pet);
   const L = dosah(kde, G);

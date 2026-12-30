@@ -21,7 +21,7 @@ const O_CEM: [RegExp, string, Ton][] = [
   [/^Generátor/, 'bolt', 'zle'],
   [/^Sklad je plný/, 'crate', 'zle'],
   [/vánice (za|od)|velkou vánici/, 'cold', 'zle'],
-  [/Pokuta|Dluh roste|Není na výplaty|nesplněna|Nikdo nepomohl|už nikdo nezaplatí/, 'coin', 'zle'],
+  [/Pokuta|na pokutu nemáš|Nový dluh|Dluh roste|Není na výplaty|nesplněna|Nikdo nepomohl|už nikdo nezaplatí/, 'coin', 'zle'],
   [/ v noci zamrzla?\./, 'truck', 'zle'],
   [/^(Na mapě|Na žádné mapě|Nový kraj)/, 'map', 'dobre'],
   [/se vrátil|z práce/, 'kompas', 'dobre'],

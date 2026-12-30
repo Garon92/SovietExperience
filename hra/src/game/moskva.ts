@@ -305,9 +305,11 @@ export function radaPana(c: number): string {
   if (!L.klic || viM(c, L.klic) || !L.jak) return '';
   // patro, kde se to dalo zjistit, je za hráčem: nemá smysl ho tam posílat, zbývá ta druhá cesta
   const f = ZDROJ[L.klic] ? CTVRTI_M[c].p.indexOf(ZDROJ[L.klic]) : -1;
-  return f >= 0 && S.mos?.vez[c + '/' + f]
-    ? `Přelstít ${zena ? 'ji' : 'ho'} už nepůjde. Zbývá: ${chce.cs[0].toLowerCase() + chce.cs.slice(1)}`
-    : L.jak;
+  if (f < 0 || !S.mos?.vez[c + '/' + f]) return L.jak;
+  const jinak = chce.cs[0].toLowerCase() + chce.cs.slice(1);
+  // u karet se dá sednout i bez toho, že hráč ví, jak se tu podvádí: je to risk, ale jde to
+  if (c === 2 && !zlobiSe(c)) return uzDnes('lest2') ? `Dnes už s tebou hrát nebude. Zítra zase, nebo ${jinak}` : `Zbývá hrát naslepo, nebo ${jinak}`;
+  return `Přelstít ${zena ? 'ji' : 'ho'} už nepůjde. Zbývá: ${jinak}`;
 }
 /** Co se dá zjistit jen v jednom patře a jen jednou. Zbytek se dá dohnat kdykoliv. */
 const ZDROJ: Partial<Record<string, (typeof CTVRTI_M)[number]['p'][number]>> = { hodiny: 'hodiny', karty: 'clovek', vahy: 'vahy' };

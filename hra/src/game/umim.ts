@@ -36,7 +36,8 @@ import {
   maxHp,
   maJm,
   storm,
-  dayN
+  dayN,
+  kapsa
 } from '../core/state';
 import { FOES } from '../data/rules';
 import { ITEMS } from '../data/items';
@@ -160,7 +161,9 @@ export function dvere(G: Game, d: Door): Volba[] {
       id: 'klice',
       cs: h.klic ? 'Klíč už máš' : 'Zkusit klíče',
       ic: 'key',
-      t: h.klic ? 'Jeden klíč otevře celý vchod.' : 'Potichu, klíč po klíči. Klíče ti zůstanou, ale na každé dveře je jen jeden pokus.',
+      t: h.klic
+        ? 'Jeden klíč otevře celý vchod.'
+        : 'Potichu, klíč po klíči. Klíče ti zůstanou. Znovu to na stejných dveřích jde, až najdeš další svazek.',
       p: h.klic ? 100 : sanceKlice(d),
       no: !h.klic && (h.kl?.[d.id] || 0) >= kl ? 'žádný sem nesedl' : '',
       pozn: h.klic ? '' : mn(kl, 'svazek', 'svazky', 'svazků')
@@ -429,7 +432,7 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
   if (id === 'koupit') {
     const c = cenaVchodu(G);
     if (S.rub < c) return;
-    S.rub -= c;
+    kapsa(-c);
     audio.sfx('trade');
     cvic('obc', 90, 'vchod');
     const [b, sec] = [F.b.id, F.sec];
@@ -521,6 +524,7 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
       G.opraveno(F.b.id + '/' + F.sec);
     } else {
       audio.sfx('vytah');
+      (G as unknown as { bezDarku?(kam: number): void }).bezDarku?.(kam);
       void G.fade(() => {
         G.enterFloor(F.b.id, F.sec, kam, kam > F.f ? 'nahoru' : 'dolu');
         G.pass(1);
@@ -908,18 +912,18 @@ export const sanceOkrast = (G: Game, u: Unit) =>
 const KAPSA_DNI = 14;
 export const smiOkrast = (G: Game, u: Unit) =>
   um('ticKapsa') &&
+  // vlastním lidem se do kapes nesahá; ti na dvoře ani nemají zapsané, co u sebe mají
+  !u.crew &&
+  !u.npc?.hired &&
   u.st !== 'mrtvy' &&
   lidsky(u) &&
   !(dayN() - (G.c.okr?.[u.id] ?? -99) < KAPSA_DNI) &&
-  !u.npc?.hot.obran &&
+  !u.npc?.hot?.obran &&
   (u.side === 'npc' || (u.side === 'zly' && !u.angry)) &&
-  // vlastním lidem se do kapes nesahá
-  !u.crew &&
-  !u.npc?.hired &&
   u.dist(G.me) < 7;
 /** Tahle kapsa je vybraná, ať se do ní sahalo z rozhovoru, nebo mlčky. */
 export function kapsaPryc(G: Game, u: Unit) {
-  if (u.npc) u.npc.hot.obran = 1;
+  if (u.npc) (u.npc.hot ||= {}).obran = 1;
   const O = (G.c.okr ||= {});
   for (const k in O) if (dayN() - O[k] >= KAPSA_DNI) delete O[k];
   O[u.id] = dayN();
@@ -929,7 +933,7 @@ export function zKapsy(n: Npc): { g: St | null; r: number } {
   const g = n.goods.length ? take(n.goods, R.pick(n.goods), 1) : null,
     r = Math.min(Math.floor(n.rub || 0), R.int(2, 12));
   n.rub -= r;
-  S.rub += r;
+  kapsa(r);
   if (g) add(S.inv, g);
   return { g, r };
 }
@@ -953,7 +957,7 @@ export function okrad(G: Game, u: Unit) {
       else {
         if (u.foe) s = mk(R.pick(FOES[u.foe.id].loot)[0], 1, 20);
         rub = R.int(2, 9 + G.c.danger * 2);
-        S.rub += rub;
+        kapsa(rub);
         if (s) add(S.inv, s);
       }
       audio.sfx('loot');

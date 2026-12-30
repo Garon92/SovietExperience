@@ -9,7 +9,7 @@ import { R, hash } from '../core/rng';
 import { OSUD, PSANI, VOLA, V_GANGU } from '../data/osudy';
 import { JIDLO_DARY, LEKY_CHCE } from '../data/lide';
 import { MESTO, CITIES } from '../data/cities';
-import { misto, obecM } from '../data/mista';
+import { misto, obecM, odVlaku } from '../data/mista';
 import { maRys, pamatuj, uHrace, veta } from './lide';
 import { poSmrti, ukolOd } from './ukoly';
 import { naProblem } from './moc';
@@ -49,10 +49,10 @@ export function pozornost(c: Clovek) {
 /** `tady` = lidé, které má hráč před očima: těm se nic nestane, ani jako tomu druhému. */
 type Vaha = (c: Clovek, k: { doma: string; svit: string[]; tady: Set<Clovek> }) => number;
 /** Koho hráč pozval a kdo u něj opravdu bydlí: počítá se mezi obyvatele, takže se sám nikam nestěhuje. */
-export const bydliDoma = (c: Clovek) => !!c.prist && !c.mrtvy && !!domov() && obecM(c.mesto) === domov();
+export const bydliDoma = (c: Clovek) => !!c.prist && !c.mrtvy && !!domov() && odVlaku(c.mesto) === domov();
 /** Pozvaní se stěhují s hráčem: kdo mezi jeho lidmi bydlel, ten bydlí v novém domově. */
 export function prestehujPozvane(z: string, na: string) {
-  for (const c of Object.values(S.lide)) if (c.prist && !c.mrtvy && obecM(c.mesto) === z) c.mesto = na;
+  for (const c of Object.values(S.lide)) if (c.prist && !c.mrtvy && odVlaku(c.mesto) === z) c.mesto = na;
 }
 /** Ve starší hře mohl pozvaný odejít za světlem nebo za jídlem a mezi obyvateli se počítal dál: vrátí se tam, kde ho hra vede. */
 export function vratPozvane() {

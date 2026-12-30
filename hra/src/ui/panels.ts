@@ -55,7 +55,8 @@ import {
   jeZam,
   stejnyKus,
   svoje,
-  nosit
+  nosit,
+  kapsa
 } from '../core/state';
 import { halaOkno, vyzkumOkno } from './tovarna';
 import { T as TT } from './rozhovor';
@@ -465,7 +466,13 @@ export class Panels {
       return x(ic('people') + (m ? `spí na nich lidé v opravených domech, volných míst ${v}` : 'začnou platit, až opravíš první dům'), !m);
     }
     if (id === 'generator')
-      return x(ic('bolt') + (proud(G.c) > 1 ? 'běží' : 'stojí') + `, benzín ${G.count('kanystr')}, kanystr na ${NADRZ} dny`, proud(G.c) === 1);
+      return x(
+        ic('bolt') +
+          (proud(G.c) > 1 ? 'běží' : 'stojí') +
+          `, benzín ${G.count('kanystr')}, kanystr na ${NADRZ} dny` +
+          (jeOsada(G.c) ? '. Když tu nejsi, stojí' : ''),
+        proud(G.c) === 1
+      );
     return '';
   }
   /** Zápisník: úkoly, kronika, katalog věcí, soupeři a čísla. */
@@ -795,7 +802,7 @@ export class Panels {
             add(S.inv, mk('noviny', 1));
           } else add(S.inv, y);
         }
-        S.rub -= rub;
+        kapsa(-rub);
         n.rub = (n.rub || 0) + rub;
         if (rub) audio.sfx('mince');
         my.clear();

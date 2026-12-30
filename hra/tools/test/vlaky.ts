@@ -32,7 +32,7 @@ const G: any = {
   vzkazy: [],
   catchUp: () => 0
 };
-for (const k of ['enterFloor', 'rebuild', 'xp', 'save', 'checkGoals', 'fotoZnovu']) G[k] = () => {};
+for (const k of ['enterFloor', 'rebuild', 'xp', 'save', 'checkGoals', 'fotoZnovu', 'chceKourit']) G[k] = () => {};
 zapomen.nove = (id: string, seed: number, danger: number, m: any) =>
   Game.fresh(id, seed, danger, KRAJ[m.kraj].biome, { kraj: m.kraj, vel: velikost(m) } as any);
 function zacni(kraj = 'jakut') {

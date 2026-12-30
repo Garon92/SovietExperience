@@ -210,12 +210,12 @@ export function soused(U: Ui, u: Unit) {
   if (G.mode !== 'volno' || G.lock) return;
   const D = jeDomovnik(u),
     spi = umim.uspany(u);
-  if (!D && !spi && u.greet !== 2) return G.greet(u);
+  if (!D && !spi && !G.zdravil(u)) return G.greet(u);
   // kdo spí, s tím řeč není
   const L: Volba[] = spi
     ? []
     : [
-        u.greet === 2
+        G.zdravil(u)
           ? { id: 'pozdrav', cs: 'Prohodit slovo', ic: 'talk', t: 'Jen tak, na schodech.' }
           : { id: 'pozdrav', cs: 'Pozdravit', ic: 'talk', t: 'Dům se uklidní a líp se s ním domluvíš.' }
       ];
@@ -288,6 +288,8 @@ export function prohraOkno(U: Ui) {
     // uloží se až svět, který dohnal čas: jinak by zápis měl dnešní datum a město ze včerejška
     G.revive(false);
     G.dohon(t0);
+    // co hráč vybojoval, i když u toho padl: vchod je jeho a na pravidlo se hra ještě zeptá
+    G.dedictvi();
     G.save();
     U.dalsi();
     if (z) setTimeout(() => U.banner(z), 900);

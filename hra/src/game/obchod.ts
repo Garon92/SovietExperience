@@ -44,7 +44,8 @@ import {
   zRuky,
   spend,
   kdeSviti,
-  sviti as jeSvetlo
+  sviti as jeSvetlo,
+  kapsa
 } from '../core/state';
 import { STAVBY } from '../data/vyroba';
 import { silaN } from './vyzkum';
@@ -432,7 +433,9 @@ function otoc(i: string, n: number): number {
 }
 /** Kolik věci smí z téhle hromady na pult: ve skladu zůstane, co si hráč nechává. */
 export const naProdej = (kam: Kam, i: string) =>
-  kam === 'sklad' ? Math.max(0, Math.floor(nadZasobu(S.city, i))) : Math.floor(nakladK(kam).reduce((a, s) => a + (s.i === i ? s.n : 0), 0));
+  kam === 'sklad' || kam === 'mesto'
+    ? Math.max(0, Math.floor(nadZasobu(kam === 'mesto' ? odVlaku(S.city) : S.city, i)))
+    : Math.floor(nakladK(kam).reduce((a, s) => a + (s.i === i ? s.n : 0), 0));
 /** Do `p` zapíše, co prodej udělal s městem a s hráčem, aby se dal vzít zpátky beze zbytku. */
 export function prodat(G: Hra, s: St, n: number, kam: Kam, p?: Prodano): number {
   const L = nakladK(kam);
@@ -538,7 +541,11 @@ export function vratProdej(G: Hra, p: Prodano): boolean {
 /** Město tuhle věc samo shání zakázkou. Platí to, ať už hráč Zakázky otevřel, nebo ne. */
 export const samiShani = (i: string, mesto = S.city) =>
   [
-    ...(mesto === S.city ? (MESTO[S.city] ? nabidky() : cityS().zak || []) : (S.cities[mesto]?.zak || []).filter(z => z.do >= dayN())),
+    // nabídky platí pro celé město, i když visí v jiné jeho čtvrti
+    ...(MESTO[mesto] && mesto === S.city ? nabidky() : []),
+    ...Object.values(S.cities)
+      .filter(x => obecM(x.id) === obecM(mesto) && !(MESTO[mesto] && x.id === S.city && mesto === S.city))
+      .flatMap(x => (x.zak || []).filter(z => z.do >= dayN())),
     ...mojeZak()
   ].some(z => (z.typ === 'dovoz' || z.typ === 'staly') && z.i === i && z.kam === obecM(mesto));
 /** Kolik kusů město pustí: pod třetinu zásoby nejde. */
@@ -554,7 +561,8 @@ export const naSklade = (i: string, mesto = S.city): number => {
 /** Přesune nejvýš n kusů mezi batohem, skladem a auty. Batoh se dá přetížit, auto ne. Vrátí, kolik jich prošlo. */
 export function presunVec(z: Kam, kam: Kam, s: St, n: number): number {
   const L = nakladK(z);
-  if (z === kam || !L.includes(s)) return 0;
+  // dvě jména pro týž seznam: ve vlaku je jeho náklad zároveň skladem
+  if (z === kam || L === nakladK(kam) || !L.includes(s)) return 0;
   n = Math.min(n, s.n, kam === 'batoh' ? s.n : vejde(kam, s.i));
   const x = n >= 1 ? take(L, s, n) : null;
   if (x) add(nakladK(kam), x);
@@ -602,11 +610,12 @@ export function kamS(zb: string): { mesto: string; c: number; stari: number; pro
       km = kmI(a, ix(m)),
       w = 1 / (1 + km / 1500) / (1 + z.stari / 40);
     if (!hi || (z.c - tu) * w > hi.g) hi = { mesto: m, ...z, g: (z.c - tu) * w };
-    if (!lo || (tu - z.c) * w > lo.g) lo = { mesto: m, ...z, g: (tu - z.c) * w };
+    // kdo to sám shání, od toho se nekoupí, ať je tam sebelevnější
+    if ((!lo || (tu - z.c) * w > lo.g) && !samiShani(ZB[zb].i, m)) lo = { mesto: m, ...z, g: (tu - z.c) * w };
   }
   if (!hi) return null;
   const p = hi.c / tu,
-    l = tu / lo.c;
+    l = lo ? tu / lo.c : 0;
   if (Math.max(p, l) < 1.12) return null;
   return p >= l ? { ...hi, prodat: true } : { ...lo, prodat: false };
 }
@@ -860,7 +869,7 @@ export const naZak = (i: string) => kamy().reduce((a, k) => a + zKam(k, i), 0);
 /** Kolik jde z jednoho místa: ze skladu jen to, co přebývá nad „nechat si“, stejně jako při prodeji. */
 const zKam = (k: Kam, i: string) => {
   const n = zRuky([nakladK(k)], i);
-  return k === 'sklad' ? Math.min(n, naProdej(k, i)) : n;
+  return k === 'sklad' || k === 'mesto' ? Math.min(n, naProdej(k, i)) : n;
 };
 /** Kolik z toho leží po ruce zamčené: do hotového se to nepočítá, ale má to být vidět. */
 export const zamcZak = (i: string) => kamy().reduce((a, k) => a + nakladK(k).reduce((q, s) => q + (s.i === i && jeZam(s) ? s.n : 0), 0), 0);
@@ -893,7 +902,7 @@ export function predejZak(G: Hra, z: Zak): boolean {
   odevzdej(z.i, z.n);
   const zb = ITEMS[z.i].zb;
   if (zb) svaz().zmena(ix(S.city), ZBI[zb], ekv(ITEMS[z.i], z.n));
-  S.rub += z.cena;
+  kapsa(z.cena);
   stat('zakazky');
   povest('m', z.typ === 'staly' ? 3 : 5);
   povest('k', 1);
@@ -911,18 +920,24 @@ export function predejZak(G: Hra, z: Zak): boolean {
   G.ui.hud();
   return true;
 }
-function denZakazek(N: string[]) {
+export function denZakazek(N: string[]) {
+  const dluh = new Map<string, number>();
   for (const z of [...mojeZak()])
     if (z.do < dayN()) {
       S.zak = mojeZak().filter(q => q !== z);
       const m = Math.min(Math.floor(S.rub), z.pok);
-      S.rub -= m;
-      if (z.pok > m)
-        (S.dluhy ||= []).push({ kdo: z.typ === 'tajny' ? 'vor' : 'koop', kolik: z.pok - m, do: dayN() + 5, mesto: z.z, den: dayN(), pok: 1 });
+      kapsa(-m);
+      if (z.pok > m) {
+        const kdo = z.typ === 'tajny' ? 'vor' : 'koop';
+        (S.dluhy ||= []).push({ kdo, kolik: z.pok - m, do: dayN() + 5, mesto: z.z, den: dayN(), pok: 1 });
+        dluh.set(kdo, (dluh.get(kdo) || 0) + z.pok - m);
+      }
       S.pov['m:' + z.kam] = clamp((S.pov['m:' + z.kam] || 0) - 10, -100, 100);
       povest(z.typ === 'tajny' ? 'f:vor' : 'f:koop', -6);
-      N.push('Zakázka propadla. Pokuta ' + cz(z.pok) + ' ₽');
+      // co se opravdu zaplatilo, to jsou peníze; na co nebylo, to je závazek a píše se zvlášť
+      N.push(m ? 'Zakázka propadla. Pokuta ' + cz(m) + ' ₽' : 'Zakázka propadla, na pokutu nemáš');
     }
+  for (const [kdo, n] of dluh) N.push(`Nový dluh, ${VERITEL[kdo]}: ${cz(n)} ₽ do ${dayN() + 5}. dne`);
 }
 
 // ——— půjčky a dluhy ———
@@ -932,12 +947,12 @@ export const PUJCKY = () => {
 };
 export const urok = () => (prizen('koop') >= 2 ? 0 : Math.round(clamp(28 - mod('trade') / 12 - (S.pov['f:koop'] || 0) / 8, 8, 35)));
 export function pujc(v: number) {
-  S.rub += v;
+  kapsa(v);
   (S.dluhy ||= []).push({ kdo: 'koop', kolik: Math.round(v * (1 + urok() / 100)), do: dayN() + 14, mesto: S.city, den: dayN() });
 }
 export function splat(d: { kolik: number }): boolean {
   if (S.rub < d.kolik) return false;
-  S.rub -= d.kolik;
+  kapsa(-d.kolik);
   vyrovnano(d);
   return true;
 }
@@ -1123,7 +1138,7 @@ export function regal(): Pult {
 export function koupRegal(G: Hra, x: Pult['L'][0], kam: Kam): 'ok' | 'penize' | 'misto' {
   if (S.rub < x.c || !regal().L.includes(x)) return 'penize';
   if (vejde(kam, x.s.i) < x.s.n) return 'misto';
-  S.rub -= x.c;
+  kapsa(-x.c);
   const c = cityS();
   c.regal!.L = c.regal!.L.filter((y: Pult['L'][0]) => y !== x);
   if (x.s.jm) ziskana(x.s.jm);
@@ -1138,7 +1153,7 @@ export function koupPult(G: Hra, x: Pult['L'][0], kam: Kam): 'ok' | 'penize' | '
   if (S.rub < x.c) return 'penize';
   if (!x.up && vejde(kam, x.s.i) < x.s.n) return 'misto';
   if (x.up && S.plany.includes(x.up)) return 'umis';
-  S.rub -= x.c;
+  kapsa(-x.c);
   const c = cityS();
   c.pult!.L = c.pult!.L.filter(y => y !== x);
   povest('f:vor', 2);

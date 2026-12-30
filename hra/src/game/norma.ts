@@ -1,6 +1,6 @@
 // Norma: každé čtyři dny plán na tři věci, které dvůr umí. Splněná dá prémii a rudý prapor, nesplněnou jde přikrášlit.
 import type { Game } from './game';
-import { S, dayN, it, stat, clamp } from '../core/state';
+import { S, dayN, it, stat, clamp, kapsa } from '../core/state';
 import type { City, Norma } from '../core/state';
 import { misto } from '../data/mista';
 import { rng, hash, R } from '../core/rng';
@@ -78,7 +78,7 @@ function vyplat(G: Game, y: Dvur, n: Norma, t: string) {
   const p = premieY(y, n);
   y.norma = undefined;
   y.serie = (y.serie || 0) + 1;
-  S.rub += p;
+  kapsa(p);
   stat('norem');
   G.xp(30 + 6 * Math.min(10, y.serie));
   zapis('prapor', t + ', prémie ' + p + ' ₽');
@@ -108,7 +108,7 @@ export function prikraslit(G: Game): boolean {
     return true;
   }
   const pok = Math.min(Math.floor(S.rub), Math.round(premie(G, n) * 0.8));
-  S.rub -= pok;
+  kapsa(-pok);
   G.yard.y.norma = undefined;
   G.yard.y.serie = 0;
   zapis('prapor', 'Kontrola prošla výkazy, pokuta ' + pok + ' ₽');
@@ -133,7 +133,7 @@ function konecNormy(G: Game, y: Dvur, N: string[], kde: string) {
   delete n.pul;
   if (ok) {
     const p = vyplat(G, y, n, kde + 'Norma splněna');
-    N.push(`${kde}Norma splněna, prémie ${p} ₽ a rudý prapor ${y.serie}×`);
+    N.push(`${kde}Norma splněna, rudý prapor ${y.serie}×`, `${kde}Prémie za normu: +${p} ₽`);
   } else if (dayN() >= n.do) {
     y.norma = undefined;
     N.push(`${kde}Norma nesplněna${y.serie ? ', prapor je pryč' : ''}`);

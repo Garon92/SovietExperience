@@ -1,7 +1,7 @@
 // Co dává obsazená budova: každá jiná pomoc, aby měl smysl každý dům na mapě.
 import { vynosMoskvy } from './moskva';
 import type { Hra } from './base';
-import { S, City, clamp, stat } from '../core/state';
+import { S, City, clamp, stat, kapsa } from '../core/state';
 import { R } from '../core/rng';
 import { okoli, misto } from '../data/mista';
 import type { BK } from '../world/panelak';
@@ -19,6 +19,7 @@ interface Vynos {
   /** jednou za kolik dní něco navíc */ ob?: [number, string, number];
   ob2?: [number, string, number];
   f?: (G: Hra, c: City, N: string[]) => void;
+  /** co udělá s hráčem samotným: jen když tu to ráno opravdu je */ ja?: () => void;
 }
 /** Film, lázeň i hudbu si užije jen ten, kdo je doma: ne ten na výpravě ani v zajetí. */
 const nalada = (c: City, n: number) => c.crew.forEach(q => q.vyp || (q.mood = Math.min(3, (q.mood || 0) + n)));
@@ -57,7 +58,11 @@ export const VYNOS: Partial<Record<BK, Vynos>> = {
     t: 'nájem a noví lidé',
     f: (_, c, N) => (prachy(18, 'Hotel', N), c.id === domov() && R.ch(0.3) && void prijdou(c, R.int(1, 2), N, 'Z hotelu: '))
   },
-  lazne: { t: 'léčí ozáření a náladu', f: (_, c) => ((S.rad = clamp(S.rad - 12, 0, 100)), nalada(c, 0.08)) },
+  lazne: {
+    t: 'kdo je doma, toho léčí z ozáření a zvedne mu náladu',
+    f: (_, c) => nalada(c, 0.08),
+    ja: () => void (S.rad = clamp(S.rad - 12, 0, 100))
+  },
   kulturak: { t: 'hudba a lepší nálada', f: (_, c) => nalada(c, 0.18) },
   tovarna: {
     t: 'součástky a ocel',
@@ -77,7 +82,7 @@ export const VYNOS: Partial<Record<BK, Vynos>> = {
   hangar: { t: 'díly z letadel', L: [['soucastky', 1]], ob: [2, 'hlinik', 1] },
   nadrazi: { t: 'měď a zprávy z trati', ob: [2, 'cu', 2], f: (_, c, N) => (prachy(9, 'Nádraží', N), void slysel(2, c.id)) },
   kasarna: { t: 'náboje', L: [['naboje9', 6]], ob: [2, 'naboje762', 8] },
-  kostel: { t: 'čisté svědomí a svíčky', ob: [2, 'svicka', 1], f: () => void zrusUc('svedomi') },
+  kostel: { t: 'svíčky, a když jsi ve městě, čisté svědomí', ob: [2, 'svicka', 1], ja: () => void zrusUc('svedomi') },
   medresa: { t: 'bavlna a moudrost', L: [['bavlna', 1]], f: G => G.xp(12) },
   metro: { t: 'kabely a měď z tunelů', L: [['cu', 1]], ob: [2, 'kabel', 1] },
   bunkr: {
@@ -97,23 +102,28 @@ export const VYNOS: Partial<Record<BK, Vynos>> = {
 };
 const NAHODA = ['tusonka', 'sul', 'mydlo', 'baterie', 'prkna', 'latka', 'cement', 'lozisko', 'guma', 'papir', 'trubka', 'kompot'];
 function prachy(n: number, kdo: string, N: string[]) {
-  S.rub += n;
+  kapsa(n);
   const i = N.findIndex(x => x.startsWith('Vybráno: '));
   if (i < 0) N.push(`Vybráno: ${n} ₽`);
   else N[i] = `Vybráno: ${parseInt(N[i].slice(9)) + n} ₽`;
   void kdo;
 }
 /** Denní výnos všech obsazených budov ve městě. */
-export function vynosDomu(G: Hra, c: City, get: (i: string, n?: number) => void, N: string[], den: number) {
+export function vynosDomu(
+  G: Hra,
+  c: City,
+  get: (i: string, n?: number) => void,
+  N: string[],
+  den: number,
+  /** hráč tu to ráno nebyl: na něm samotném se nic nezmění */ bezTebe = false
+) {
   if (jeDomov(c)) {
     vynosDaru(get, den);
     vynosMoskvy(get, den);
   }
   for (const [k, h] of Object.entries(c.houses)) {
     if (!h.mine) continue;
-    // z dálky dům vidět není, platí, co se zapsalo při odchodu
-    const tady = c.id === S.city && !c.bez,
-      kind = (tady && G.city.blds[+k.split('/')[0]]?.kind) || h.druh,
+    const kind = druhDomu(G, c, k),
       v = kind && VYNOS[kind as BK];
     if (!v) continue;
     // kde pracují lidé, které odtud hráč dostal, tam je všeho dvakrát tolik
@@ -121,9 +131,30 @@ export function vynosDomu(G: Hra, c: City, get: (i: string, n?: number) => void,
       for (const [i, n] of v.L || []) get(i, n);
       for (const o of [v.ob, v.ob2]) if (o && den % o[0] === 0) get(o[1] === '?' ? R.pick(NAHODA) : o[1], o[2]);
       v.f?.(G, c, N);
+      if (!bezTebe) v.ja?.();
     }
   }
 }
+/** Co k jídlu dají budovy a dary za jedno ráno jistě. Jen spočítá, nic nepřidá; co se losuje, s tím se počítat nedá. */
+export function jisteRano(G: Hra, c: City, den: number): [string, number][] {
+  const L: [string, number][] = [],
+    get = (i: string, n = 1) => void L.push([i, n]);
+  if (jeDomov(c)) {
+    vynosDaru((i, n) => get(i, n), den, true);
+    vynosMoskvy(get, den);
+  }
+  for (const [k, h] of Object.entries(c.houses)) {
+    const v = h.mine && VYNOS[druhDomu(G, c, k) as BK];
+    if (!v) continue;
+    for (let j = 0; j < (h.lide ? 2 : 1); j++) {
+      for (const [i, n] of v.L || []) get(i, n);
+      for (const o of [v.ob, v.ob2]) if (o && den % o[0] === 0 && o[1] !== '?') get(o[1], o[2]);
+    }
+  }
+  return L;
+}
+/** Co je to za dům. Z dálky vidět není, platí, co se zapsalo při odchodu. */
+const druhDomu = (G: Hra, c: City, k: string) => (c.id === S.city && !c.bez && G.city.blds[+k.split('/')[0]]?.kind) || c.houses[k].druh;
 /** Než hráč odejde: které budovy tu drží, ať se jejich výnos dá počítat i bez něj. */
 export function zapisDruhy(G: Hra) {
   for (const [k, h] of Object.entries(G.c.houses)) if (h.mine) h.druh = G.city?.blds[+k.split('/')[0]]?.kind;

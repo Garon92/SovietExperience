@@ -111,11 +111,14 @@ export function planPodz(ui: Ui): boolean {
       return b && F.room(Math.floor(b[0]), Math.floor(b[1]))?.seen ? b : null;
     },
     zn: string[] = [],
+    kZnaku: number[][] = [],
     /** `k` je věc, ke které se dá klikem dojít, `pak` co se u ní stane */
-    znak = (x: number, z: number, i: string, t: string, c = '', k = '', pak = '') =>
+    znak = (x: number, z: number, i: string, t: string, c = '', k = '', pak = '') => {
+      if (k) kZnaku.push([x, z]);
       zn.push(
         `<span class="${c}" ${k ? `data-k="${k}"` : ''} style="left:${(((x - x0 + 2) / W) * 100).toFixed(2)}%;top:${(((z - z0 + 2) / H) * 100).toFixed(2)}%" ${T(t, '', [], k ? `Klik: dojdeš tam${pak}.` : '')}>${ic(i)}</span>`
       );
+    };
   if (F.up) znak(F.up.at[0] + 0.5, F.up.at[1] + 0.5, 'stairs', 'Schody do sklepa', '', 'nahoru', ' a vyjdeš nahoru');
   for (let i = 0; i < 3; i++) {
     const b = videno('z' + i),
@@ -128,7 +131,8 @@ export function planPodz(ui: Ui): boolean {
   if (s) znak(s[0], s[1], 'bulb', pz.sv ? 'Agregát běží' : 'Agregát', pz.sv ? 'h' : 't', 'stroj');
   if (c) znak(c[0], c[1], 'water', pz.vo ? 'Odčerpáno' : 'Čerpadlo', pz.vo ? 'h' : pz.sv ? 't' : '', 'cerp');
   if (h) znak(h[0], h[1], pz.sr ? D.dar.ic : 'star', D.jm[2], pz.sr ? 'h' : 't', 'srdce');
-  znak(G.me.px, G.me.pz, 'walk', 'Tady jsi', 'ja');
+  // u schodů a u strojů leží vlastní značka přes jejich: popisek i klik pak patří jim
+  znak(G.me.px, G.me.pz, 'walk', 'Tady jsi', kZnaku.some(q => Math.hypot(q[0] - G.me.px, q[1] - G.me.pz) < 2) ? 'ja skrz' : 'ja');
   const e = ui.win(
     'podzemi',
     `<div class="pdk"><header><h2>${D.cs.toUpperCase()}</h2><span>${zname.length > 2 ? `prozkoumáno ${Math.round((100 * zname.length) / F.rooms.filter(R => !['skala', 'p_zem'].includes(R.type)).length)} %` : ''}</span><div class="tabs">${[
@@ -168,8 +172,14 @@ export function planPodz(ui: Ui): boolean {
       const p = P.mistoU(F, k);
       return p && { p, f: cinDole(ui, k)?.f || (() => {}) };
     },
+    /** Značka pod myší. „Tady jsi“ leží nahoře, ale co je pod ní, to se dá zmáčknout pořád. */
+    znacka = (ev: MouseEvent) =>
+      document
+        .elementsFromPoint(ev.clientX, ev.clientY)
+        .map(q => q.closest<HTMLElement>('.pdm>[data-k]'))
+        .find(Boolean)?.dataset.k,
     kam = (ev: MouseEvent): { p: P2; f: () => void } | null => {
-      const z = veci((ev.target as HTMLElement).closest<HTMLElement>('[data-k]')?.dataset.k),
+      const z = veci(znacka(ev)),
         p = z ? null : pod(ev);
       return z || (p && { p, f: () => {} });
     },
@@ -371,7 +381,7 @@ export const PODZCSS = `
 .pdk{width:min(980px,calc(var(--vw)*92))}.pdk header{display:flex;align-items:center;gap:14px;margin:0 34px 12px 0}.pdk header .tabs{margin:0 0 0 auto}.pdk h2{margin:0}.pdk header span{font:15px 'PT Mono';color:var(--t2)}
 .pdm{position:relative;max-height:62vh;margin:0 auto;border-radius:4px;background:radial-gradient(ellipse at 50% 45%,#1d1a14,#0b0a08 78%);box-shadow:inset 0 0 0 1px #0009,inset 0 0 90px #000c;overflow:hidden}.pdm svg{position:absolute;inset:0;width:100%;height:100%}.pdm .ob path{stroke:var(--la);stroke-width:.55;stroke-linejoin:round;fill:var(--la);opacity:.34}
 .pdm .mi{transition:filter .15s}.pdm.na{cursor:pointer}.pdm.na .mi:hover{filter:brightness(1.32)}.pdm .pdc,.pdm .cil{pointer-events:none;fill:none;stroke:var(--zar2);stroke-width:.34;stroke-linecap:round;stroke-linejoin:round}.pdm .pdc{stroke-dasharray:.02 .92;stroke-width:.4}
-.pdm>span svg{position:static;width:1em;height:1em}.pdm>span[data-k]{cursor:pointer;transition:transform .12s}.pdm>span[data-k]:hover{transform:translate(-50%,-50%) scale(1.18);z-index:3}
+.pdm>span svg{position:static;width:1em;height:1em}.pdm>.skrz{pointer-events:none}.pdm>span[data-k]{cursor:pointer;transition:transform .12s}.pdm>span[data-k]:hover{transform:translate(-50%,-50%) scale(1.18);z-index:3}
 .pdm>span{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#14120dee;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #fff2;color:#b8ad90;font-size:16px}.pdm>span.t{background:var(--zar);color:#1a140a}.pdm>span.h{color:var(--dobre)}.pdm>span.ja{background:#e9e2cd;color:#1b1710;box-shadow:0 0 0 3px #e9e2cd44,0 0 18px #e9e2cd66;z-index:2}
 .pdk footer{display:flex;flex-wrap:wrap;gap:8px 20px;margin:12px 0 0;font:15px 'PT Mono';color:var(--t2)}.pdk footer span{display:flex;gap:7px;align-items:center}.pdk footer .h{color:var(--dobre)}.pdk footer .d{margin-left:auto}
 .pdb{display:grid;gap:7px;padding:4px 12px 12px;min-width:230px}.pdb .bt{display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:center;text-align:left;height:auto;padding:9px 13px}.pdb .bt .i{grid-row:span 2;font-size:20px}.pdb .bt b{font:400 16px 'Russo One'}.pdb .bt small{font:13px 'PT Mono';opacity:.8}.pdb .bt b:last-child{grid-row:span 2}

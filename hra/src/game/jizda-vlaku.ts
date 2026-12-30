@@ -3,7 +3,7 @@ import type { Hra } from './base';
 import { upV } from '../data/tuning';
 import { zahoukej } from './houkani';
 import type { P2 } from '../world/level';
-import { S, add, clamp, dayN, mk, stat } from '../core/state';
+import { S, add, clamp, dayN, mk, stat, kapsa } from '../core/state';
 import { cvic } from './vyvoj';
 import type { JizdaV } from '../core/state';
 import { R } from '../core/rng';
@@ -372,7 +372,7 @@ function uklidFrezou(G: Hra, a: Auto, j: JizdaV, k: number) {
 }
 /** Cestující vystoupili v cíli a zaplatili, ať hráč jel uvnitř, nebo přes mapu. */
 export function zaplatili([n, rub]: [number, number]): string {
-  S.rub += rub;
+  kapsa(rub);
   stat('cestujicich', n);
   audio.sfx('trade', { vol: 0.5 });
   return `Cestující zaplatili ${rub} ₽`;

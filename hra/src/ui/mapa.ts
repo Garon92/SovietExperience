@@ -648,14 +648,16 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         const a = TR.autoT(t),
           v = t.vyd.slice(-7),
           d = v.length ? Math.round(v.reduce((q, w) => q + w, 0) / v.length) : 0,
-          st = (t.stoji || 0) > dayN() || !!t.ne || !!t.bezM,
+          ne = TR.neTed(G, t),
+          odst = TR.odstavka(t),
+          st = !!odst || !!ne || !!t.bezM,
           km = TR.trasaKm(t),
           p = TR.kdeJe(t);
         return `<div class="ta ${otev === t.id ? 'on' : ''}" data-t="${t.id}">${ic(a ? AUT[a.t].ic : 'truck')}<b>${misto(t.b)!.cs}</b>${st ? '<u class="z">stojí</u>' : v.length ? `<u class="${d < 0 ? 'z' : 'd'}">${d < 0 ? '−' : '+'}${cz(Math.abs(d * 7))} ₽</u>` : '<u class="d">vyjíždí</u>'}<small>${t.ceka && t.ceka > 1 && !st && otev !== t.id ? TR.coDela(t) : TR.popisT(t)}</small>${
           otev === t.id
             ? `<div class="tad"><div class="tap"><i style="left:${p * 100}%">${ic(t.smer > 0 ? 'truck' : 'zpet')}</i></div><p><span>${misto(t.a)!.cs}</span><span>${cz(km)} km</span><span>${misto(t.b)!.cs}</span></p>
-            <small>${a ? O.autoJm(a) : 'Auto'}: ${(t.stoji || 0) > dayN() ? `spravuje se, ${dni(t.stoji! - dayN())}` : `stav ${Math.round(a?.st ?? 0)} %`} · řídí ${t.ridic || 'najatý'}${t.straz ? ` · stráž ${t.straz}` : ''}</small>
-            <small>${TR.coDela(t)}${TR.doSkl(t, true) ? ' · tam do skladu' : ''}${TR.doSkl(t, false) ? ' · zpět do skladu' : ''}</small>
+            <small>${a ? O.autoJm(a) : 'Auto'}: ${odst || `stav ${Math.round(a?.st ?? 0)} %`} · řídí ${t.ridic || 'najatý'}${t.straz ? ` · stráž ${t.straz}` : ''}</small>
+            <small>${TR.coDela(t, ne)}${TR.doSkl(t, true) ? ' · tam do skladu' : ''}${TR.doSkl(t, false) ? ' · zpět do skladu' : ''}</small>
             <div><button class="bt" data-tuk="${t.id}">${ic('map')}Ukázat</button><button class="bt r" data-tzr="${t.id}">${ic('x')}Zrušit</button></div></div>`
             : ''
         }</div>`;
@@ -753,6 +755,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       zak = O.mojeZak().filter(z => z.kam === id),
       nal = N.get(c),
       prib = c.ne ? [] : D.pribalit(c),
+      cestuji = D.zaCestujici(c),
       nalJ = (nal?.L || []).filter(q => it(q[0]).food).reduce((n, q) => n + q[1], 0),
       ok = !c.ne && !malo && !smrt && !nal?.ne,
       // četu jde poslat jen odtud, kde je koho poslat
@@ -875,7 +878,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         }
         ${
           c.auto?.dal?.kam === id && c.auto.dal.cest
-            ? `<div ${T('Cestující', 'Čekají ve vlaku, až dojedeš, kam původně mířil. Zaplatí v cíli.', [['čeká jich', c.auto.dal.cest[0]]])}>${ic('people')}<span>jízdné</span><b>+${cz(c.auto.dal.cest[1])} ₽</b></div>`
+            ? `<div ${T('Cestující', cestuji ? 'Čekají ve vlaku, až dojedeš, kam původně mířil. Zaplatí v cíli.' : 'Místo ve vagonech teď zabírají tvoji lidé, tak vystoupili.', cestuji ? [['čeká jich', cestuji[0]]] : [])}>${ic('people')}<span>jízdné</span><b>${cestuji ? '+' + cz(cestuji[1]) + ' ₽' : '–'}</b></div>`
             : c.cest?.mist
               ? `<div ${T(
                   'Cestující',
