@@ -221,8 +221,12 @@ export class Hra extends Dvur {
     return super.die();
   }
   /** Co by hráč nechal u vchodu: nejlevnější obyčejná věc z batohu. Zamčené ani vzácná nahrávka to nebude. */
-  darek = (): St | undefined => S.inv.filter(x => !it(x).slot && !svoje(x) && !jeZam(x)).sort((a, b) => it(a).val - it(b).val)[0];
-  neDarek = () => (S.inv.some(jeZam) ? 'zbytek je zamčený' : S.inv.some(nahravka) ? 'máš jen vzácnou nahrávku' : 'nemáš co dát');
+  darek(): St | undefined {
+    return S.inv.filter(x => !it(x).slot && !svoje(x) && !jeZam(x)).sort((a, b) => it(a).val - it(b).val)[0];
+  }
+  neDarek(): string {
+    return S.inv.some(jeZam) ? 'zbytek je zamčený' : S.inv.some(nahravka) ? 'máš jen vzácnou nahrávku' : 'nemáš co dát';
+  }
   /** Dárek u vchodu. */
   gift() {
     const F = this.floor;

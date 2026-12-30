@@ -399,7 +399,6 @@ for (const skok of [1, 30, 60, 179, 181, 400, 599, 601, 1440, 4085]) {
     },
     house: () => h
   });
-  G.darek = () => S.inv.filter(x => !ITEMS[x.i].slot && !x.jm && !S.zamky?.includes(x.i)).sort((a, b) => ITEMS[a.i].val - ITEMS[b.i].val)[0];
   S.inv = [mk('ocel')];
   zamkni(S.inv[0]);
   Hra.prototype.gift.call(G);

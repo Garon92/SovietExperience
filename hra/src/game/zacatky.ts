@@ -274,13 +274,20 @@ export function zacVeta(G: G): Napoveda | null {
   if (!p && G.floor) return { ic: G.floor.f > 0 ? 'stairs' : 'exit', t: G.floor.f > 0 ? 'Po schodech dolů.' : 'Ven na dvůr.' };
   return { ic: K.ic, t: rodZ(K.t, !!S.zena), n: p ? smer(G, p) : undefined };
 }
+/** Značka, kterou se odsud jde domů: schody na správné patro, nebo dveře vlastního bytu. */
+export const dvereDomu = (O: Zn[]) => O.find(m => m.k === 'domu') || O.find(m => /^d\d/.test(m.k) && m.ic === 'home');
 export function zacZnacky(G: G, O: Zn[]): Zn[] {
   const z = S.prolog!,
     K = krokZ(),
     klid = O.filter(m => /^(b|d|ex|up|dn|vch|sud|e)/.test(m.k)).map(m => ({ ...m, c: m.c.replace(/(^| )p\b/, '$1').trim() }));
   if (z.k >= DOMU) {
     if (S.city !== z.d) return O;
-    const e = !G.floor && mujVchod(G);
+    if (G.floor) {
+      // v domě vedou domů schody, a na vlastním patře už dveře bytu
+      const m = !G.isHome() && dvereDomu(O);
+      return m ? [...O.filter(x => x !== m), { ...m, c: m.c + ' uvz' }] : O;
+    }
+    const e = mujVchod(G);
     if (!e) return O;
     const k = 'e' + e.b + '/' + e.sec,
       p: [number, number, number] = [e.out[0] + 0.5 - (e.side === 'W' ? 1 : 0), 2.1, e.out[1] + 0.5 - (e.side === 'N' ? 1 : 0)];

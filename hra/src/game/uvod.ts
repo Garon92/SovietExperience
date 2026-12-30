@@ -17,7 +17,7 @@ import { vecerHlasu } from './hlasy';
 import { opravitJde } from './obyvatele';
 import { zapis } from './denik';
 import { audio } from '../audio/audio';
-import { zacBezi, zacTick, zacVeta, zacZnacky } from './zacatky';
+import { dvereDomu, zacBezi, zacTick, zacVeta, zacZnacky } from './zacatky';
 export type KrokU = UvodS['k'];
 /** Kdy se na stupnici objeví první hlas: za tmy, nejdřív v podvečer. */
 const VECER = 17 * 60 + 40;
@@ -163,7 +163,8 @@ function znacka(G: Game, k: KrokU, O: Zn[]): Zn | null {
     }),
     dolu = O.find(m => m.k === (F.f === 0 ? 'vch' : 'dn')) || O.find(m => m.k === 'dn');
   if (k === 'vchod') return dolu ? { ...dolu, c: 'p l' } : null;
-  if (!G.isHome()) return O.find(m => m.k === 'domu') || null;
+  // na schodech před vlastním bytem vedou domů jeho dveře
+  if (!G.isHome()) return dvereDomu(O) || null;
   const p = doma(G, k === 'tma' ? 'svicka' : k === 'kamna' ? 'kamna' : 'prijimac');
   if (k === 'tma') return p && u(p, 1.35, 'svicka', 'Svíčka', () => void zapalSvicku(G));
   if (k === 'kamna') return p && u(p, 1.5, 'fire', 'Zatopit', () => void rozchodKamna(G));

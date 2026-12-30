@@ -406,9 +406,12 @@ for (const zbyva of [0, 1, 6])
     const pred = (S.trasy as any)[0].stoji || 0;
     Z.denZast([]);
     const po = (S.trasy as any)[0].stoji || 0;
-    if (t === 'uaz') over(po === pred, `UAZ kvůli kolejím stojí: ${pred} → ${po}`);
-    else over(po >= pred && po > dayN(), `vlak před zátarasem nečeká: ${pred} → ${po}`);
-    void G;
+    // na zátaras se čeká, jen dokud tam je: žádný zapsaný den navíc, a kdo je v opravně, tomu se nezkrátí
+    over(po === pred, `${t}: zátaras zapsal čekání ${pred} → ${po}`);
+    const ne = T.jizda(G, a, 'vorkuta', 'inta').ne;
+    over(t === 'uaz' ? !ne : !!ne, `${t} před zátarasem: „${ne}“`);
+    S.zatar = [];
+    over(!T.jizda(G, a, 'vorkuta', 'inta').ne, `${t}: po rozebrání zátarasu se nejede`);
   }
 
 // ═════════ dopis: dokud adresát v domě bydlí, je jeho, jinak ho dostane tam, kde je, nebo slib skončí ═════════

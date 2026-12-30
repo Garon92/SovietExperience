@@ -182,6 +182,13 @@ const uStanic = (G: any) => {
   }
   // pojmenované věci: úprava buď něco změní, nebo se vůbec nedá zaplatit
   let marnych = 0;
+  // u čeho je lepší míň, to se zlepší, když klesne; cena a zvuk výstřelu nic neumí
+  const lepsi = (a: any, b: any) =>
+    Object.keys({ ...a, ...b }).some(k => {
+      if (k === 'tich' || k === 'val' || JSON.stringify(a[k]) === JSON.stringify(b[k])) return false;
+      const n = (o: any) => (Array.isArray(o[k]) ? o[k].reduce((x: number, y: number) => x + y, 0) : (o[k] ?? { ot: 1, mz: 5 }[k] ?? 0));
+      return ['noise', 'kg', 'jam', 'ot', 'ap'].includes(k) ? n(b) < n(a) : n(b) > n(a);
+    });
   for (const j of JMENA)
     for (const u of hodiSe(ITEMS[j.i])) {
       const s: St = { ...mk(j.i), jm: j.id },
@@ -189,7 +196,10 @@ const uStanic = (G: any) => {
         ne = braniUprave(G, s, u.id),
         je = JSON.stringify({ ...slozeny(ITEMS[j.i], { ...s, up: [u.id] }), val: 0 });
       if (ne) marnych++;
-      over(ne === 'téhle nic nepřidá' ? bylo === je : ne || bylo !== je, `${j.cs}: ${u.cs} se zaplatí a nic neudělá (${ne})`);
+      over(
+        ne === 'téhle nic nepřidá' ? !lepsi(JSON.parse(bylo), JSON.parse(je)) : ne || bylo !== je,
+        `${j.cs}: ${u.cs} se zaplatí a nic neudělá (${ne})`
+      );
     }
   over(marnych < 12, `pojmenovaným věcem se odmítá ${marnych} úprav`);
   // co na věc nepatří a starší hra to dovolila, to se sundá a půlka se vrátí; co patří, zůstane

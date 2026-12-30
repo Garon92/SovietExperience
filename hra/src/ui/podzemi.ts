@@ -174,6 +174,7 @@ export function planPodz(ui: Ui): boolean {
     },
     /** Značka pod myší. „Tady jsi“ leží nahoře, ale co je pod ní, to se dá zmáčknout pořád. */
     znacka = (ev: MouseEvent) =>
+      (ev.target as HTMLElement).closest<HTMLElement>('[data-k]')?.dataset.k ||
       document
         .elementsFromPoint(ev.clientX, ev.clientY)
         .map(q => q.closest<HTMLElement>('.pdm>[data-k]'))
