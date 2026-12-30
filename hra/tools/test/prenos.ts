@@ -64,13 +64,14 @@ for (const [N, v] of [
   const t = JSON.stringify({ a: 'Příliš žluťoučký kůň', b: Array(500).fill('Воркута') });
   ok((await roztahni(await stlac(t))) === t, 'stlačení');
 }
-const adr = 'https://garon92.github.io/SovietExperience/#p=';
-for (const v of [verzePro(adr), 7, 12, 20, 27, 40]) {
-  const z = vejdeA(v, adr.length),
-    q = qr(z > 0 && v > 6 ? [['b', adr], ['a', 'A'.repeat(z)]] : [['b', adr]], v); // prettier-ignore
-  ok(q.n === v * 4 + 17 && q.d.length === q.n ** 2, `rozměr ${v}`);
-  const p = q.d.reduce((a, b) => a + b, 0) / q.d.length;
-  ok(p > 0.4 && p < 0.6, `vyvážený vzor ${v}: ${p.toFixed(2)}`);
-}
+// hra běží na garon.cz i na staré adrese, kód přenosu musí jít přečíst z obou
+for (const adr of ['https://garon.cz/sovietexperience/#p=', 'https://garon92.github.io/SovietExperience/#p='])
+  for (const v of [verzePro(adr), 7, 12, 20, 27, 40]) {
+    const z = vejdeA(v, adr.length),
+      q = qr(z > 0 && v > 6 ? [['b', adr], ['a', 'A'.repeat(z)]] : [['b', adr]], v); // prettier-ignore
+    ok(q.n === v * 4 + 17 && q.d.length === q.n ** 2, `rozměr ${v} pro ${adr}`);
+    const p = q.d.reduce((a, b) => a + b, 0) / q.d.length;
+    ok(p > 0.4 && p < 0.6, `vyvážený vzor ${v} pro ${adr}: ${p.toFixed(2)}`);
+  }
 console.log(chyby.length ? chyby.join('\n') : `přenos v pořádku, navíc je třeba průměrně ${(navic / pokusu).toFixed(1)} kousku`);
 if (chyby.length) process.exit(1);

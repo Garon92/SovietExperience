@@ -10,7 +10,7 @@ import { T } from './rozhovor';
 import type { Prevzeti } from './menu';
 import type { Ui } from './ui';
 
-const VEREJNA = 'https://garon92.github.io/SovietExperience/';
+const VEREJNA = 'https://garon.cz/sovietexperience/';
 /** Adresa, kterou otevře foťák telefonu. Kousek zásilky je za ní, takže na hru vede i velký kód. */
 const adresa = () => (/(^|\.)(github\.io|garon\.cz)$/.test(location.hostname) ? location.origin + location.pathname : VEREJNA);
 /** Hru otevřel odkaz z druhého zařízení: hned se nabídne příjem. */

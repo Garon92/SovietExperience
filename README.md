@@ -1,8 +1,8 @@
 # SovietExperience
 
-[**Hrát v prohlížeči**](https://garon92.github.io/SovietExperience/)
+[**Hrát v prohlížeči**](https://garon.cz/sovietexperience/)
 
-[![Zasněžený dvůr mezi paneláky, svítí jen lampa a sud s ohněm](hra/assets/nahled.jpg)](https://garon92.github.io/SovietExperience/)
+[![Zasněžený dvůr mezi paneláky, svítí jen lampa a sud s ohněm](hra/assets/nahled.jpg)](https://garon.cz/sovietexperience/)
 
 Země po válce je tmavá a ve tmě někdo volá. Zapneš rádio a jdeš za hlasy. Rozsvítíš okno, pak dům a nakonec třeba celý Svaz. Světlo přitáhne lidi a obchod, ale i každého, kdo ti ho chce vzít.
 

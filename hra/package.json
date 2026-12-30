@@ -3,7 +3,7 @@
   "version": "2.33.0",
   "description": "Temné RPG o přežití, továrně a obchodu na mapě Sovětského svazu. Hraje se v prohlížeči.",
   "license": "MIT",
-  "homepage": "https://garon92.github.io/SovietExperience/",
+  "homepage": "https://garon.cz/sovietexperience/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Garon92/SovietExperience.git",

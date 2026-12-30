@@ -4,7 +4,7 @@
 
 **Ve tmě někdo volá.** Zapneš rádio a jdeš za hlasy. Mapa země je na začátku tmavá a každé město, kam dostaneš proud, na ní zůstane svítit. Světlo přitáhne lidi a obchod, ale i každého, kdo ti ho chce vzít. Konec hra nemá.
 
-[Hrát](https://garon92.github.io/SovietExperience/). Verze 2.0 přestavěla hru kolem rádia a cest po Svazu, přidala Moskvu a nový, tmavý vzhled. Nejlíp potmě, na počítači a se sluchátky. Všechny obrázky jsou přímo ze hry, jen dvě schémata jsou nakreslená.
+[Hrát](https://garon.cz/sovietexperience/). Verze 2.0 přestavěla hru kolem rádia a cest po Svazu, přidala Moskvu a nový, tmavý vzhled. Nejlíp potmě, na počítači a se sluchátky. Všechny obrázky jsou přímo ze hry, jen dvě schémata jsou nakreslená.
 
 ## Co v ní je
 
