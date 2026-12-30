@@ -31,7 +31,7 @@ jobs:
       - run: npm ci
       - run: npm test
         env:
-          DIL: ${{ matrix.dil }}/4
+          STROJ: ${{ matrix.dil }}/4
 
   sestaveni:
     runs-on: ubuntu-latest
