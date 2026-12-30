@@ -107,7 +107,7 @@ export const flatNo = (floors: number, sec: number, f: number, n: number) => sec
 /** Barva okna, za kterým běží televize. */
 export const MODRA = 0x7db8ff;
 /** Hoří, jen když tu někdo je a přikládá. */
-const OHNE = new Set<string>(['kamna', 'kamna_plech', 'pec_ruska', 'kotel_kuchyn', 'ohniste_jurta']);
+const OHNE = new Set<string>(['kamna', 'kamna_plech', 'pec_ruska', 'kotel_kuchyn', 'kotel_parni', 'ohniste_jurta']);
 /** Bez proudu v domě nesvítí ani doma. */
 const ELEKTRO = new Set<string>(['lampa', 'lampicka', 'televize', 'lednicka']);
 /** Doma svítí vždycky, když jde proud: nikdo je tam nevypíná, tak se tma z prvních dnů nesmí zapsat napořád. */
@@ -791,7 +791,7 @@ export class Floor {
         let c = 0;
         for (let z = R.z0 + ok; z + h <= R.z1 - Math.min(ok, 1) && c < (o.n ?? 99); z += Math.max(sz, h))
           for (let x = R.x0 + ok; x + w <= R.x1 - Math.min(ok, 1) && c < (o.n ?? 99); x += Math.max(sx, w))
-            if (r.ch(o.sance ?? 1) && this.polozka(R, k, x, z, ry, { on: o.on, broken: o.broken ?? r.ch(this.b.ruin * 0.35) })) c++;
+            if (this.r.ch(o.sance ?? 1) && this.polozka(R, k, x, z, ry, { on: o.on, broken: o.broken ?? this.r.ch(this.b.ruin * 0.35) })) c++;
         return c;
       },
       m: (p, f) => {
@@ -810,6 +810,13 @@ export class Floor {
   metroSviti() {
     return this.b.stanic != null || this.rooms.some(R => this.ziva(R));
   }
+  /** Přidá něco navíc, aniž by se tím přestavělo, co na patře stálo dřív: hráč to může mít prohledané. */
+  navic(R: Room, f: () => void) {
+    const r = this.r;
+    this.r = rng(hash(this.lvl.id + 'navic' + R.id));
+    f();
+    this.r = r;
+  }
   private ziva(R: Room): boolean {
     if (this.f < 0 || !this.o.svetlo || this.o.proud) return true;
     return (R.flat ? this.o.svetlo(R.flat) : (this.o.svetlo(1) ?? this.o.svetlo(2))) === MODRA;
@@ -824,6 +831,8 @@ export class Floor {
     else if (moje && this.o.bezProudu && ELEKTRO.has(p.k)) p.on = false;
     else if (moje || this.f < 0 || !this.o.svetlo) return;
     else if (p.k === 'televize') p.on = w === MODRA || (!!p.on && !!this.o.proud);
+    // topič u kotle sedí i u televize
+    else if (p.k === 'kotel_parni') p.on = !!p.on && !p.broken && w !== undefined;
     else if (OHNE.has(p.k)) p.on = !!p.on && w !== undefined && w !== MODRA;
     else if (p.on && !SAMO.has(p.k)) p.on = this.ziva(R);
   }

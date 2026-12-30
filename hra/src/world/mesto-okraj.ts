@@ -54,21 +54,50 @@ export function prujezdy(E: Estate, s: 'S' | 'J' | 'Z' | 'V', o = 2.5): [number,
     ...(E.voda || []).filter(na).map(q => usek(q, o + 1))
   ];
 }
+export type Strana = 'S' | 'J' | 'Z' | 'V';
+/**
+ * Na kterých stranách pokračuje zástavba. Velké město je kolem dokola, krajské má z jedné strany otevřenou krajinu,
+ * město nad dvě stě tisíc lidí ze dvou a menší stojí v krajině celé.
+ */
+export function stranyMesta(E: Pick<Estate, 'kraj' | 'vel' | 'cele' | 'seed' | 'h' | 'voda' | 'typ'>): Strana[] {
+  const V: Strana[] = ['S', 'J', 'Z', 'V'];
+  // vesnice, stanice a základny stojí v krajině, i když jsou kousek od velkého města; výstaviště je v Moskvě
+  if (E.typ && E.typ !== 'vystava') return [];
+  // střední Rusko je zastavěné i kolem menších měst
+  if (E.kraj === 'moskva' || (E.kraj === 'stred' && (E.vel ?? 2) > 1)) return V;
+  // počítá se celé město: rozdělené má v jedné čtvrti domů málo, ale pořád je velké
+  const n = E.cele ?? 0,
+    // k vodě je otevřené vždycky
+    more = (E.voda || []).some(q => Math.max(q[1], q[3]) >= E.h - 1 && Math.abs(q[2] - q[0]) > Math.abs(q[3] - q[1])),
+    o = more ? 1 : (E.seed >>> 5) % 4;
+  if (n >= VELKOMESTO) return V;
+  if (n >= 22) return V.filter((_, i) => i !== o);
+  // dvě sousední strany, ať je na druhou stranu vidět do kraje
+  return n >= 17 ? [V[more || o < 2 ? 0 : 1], V[(E.seed >>> 7) % 2 ? 2 : 3]] : [];
+}
+/** Od kolika domů je město kolem dokola: přes půl milionu lidí. */
+export const VELKOMESTO = 30;
+/** Kde zástavba končí a začíná krajina. */
+export const ZA_MESTEM = 94;
 /** Jeden blok za hranou i s tím, na které straně stojí. */
 export interface OkrajB {
   q: Q4;
-  s: 'S' | 'J' | 'Z' | 'V';
+  s: Strana;
   pas: number;
 }
 /** Rozvrh okolí: bloky ve dvou řadách kolem celé mapy, ulice z města mezi nimi pokračují. */
 export function rozvrhOkraje(E: Estate): OkrajB[] {
   const L: OkrajB[] = [],
     { w, h } = E,
-    K = PASY[1][1];
-  for (const s of ['S', 'J'] as const)
+    K = PASY[1][1],
+    ST = stranyMesta(E),
+    // roh patří jen tomu městu, které pokračuje na obě strany
+    x0r = ST.includes('Z') ? -K : 0,
+    x1r = w + (ST.includes('V') ? K : 0);
+  for (const s of (['S', 'J'] as const).filter(s => ST.includes(s)))
     for (const [i, [a, b]] of PASY.entries())
-      for (const [x0, x1] of useky(-K, w + K, prujezdy(E, s))) L.push({ q: s === 'S' ? [x0, -b, x1, -a] : [x0, h + a, x1, h + b], s, pas: i });
-  for (const s of ['Z', 'V'] as const)
+      for (const [x0, x1] of useky(x0r, x1r, prujezdy(E, s))) L.push({ q: s === 'S' ? [x0, -b, x1, -a] : [x0, h + a, x1, h + b], s, pas: i });
+  for (const s of (['Z', 'V'] as const).filter(s => ST.includes(s)))
     for (const [i, [a, b]] of PASY.entries())
       for (const [z0, z1] of useky(0, h, prujezdy(E, s))) L.push({ q: s === 'Z' ? [-b, z0, -a, z1] : [w + a, z0, w + b, z1], s, pas: i });
   // do rohů, kudy teče řeka, se nestaví
@@ -161,7 +190,8 @@ function hrana(E: Estate, r: Rng, dej: (g: GB, m: THREE.Material) => void, m: TH
   const { w, h } = E,
     st = E.start || [w / 2, h],
     KUS = 48;
-  for (const s of ['S', 'J', 'Z', 'V'] as const) {
+  // na otevřené straně žádný plot není: krajina tam pokračuje jako u ostatních míst
+  for (const s of stranyMesta(E)) {
     const sv = s === 'S' || s === 'J',
       L = sv ? w : h,
       P = prujezdy(E, s, 1),

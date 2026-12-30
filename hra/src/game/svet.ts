@@ -196,7 +196,7 @@ function zaklad(c: City, first: boolean, obd = S ? obdobi() : 0): Estate {
     return E;
   }
   const m = misto(c.id);
-  return makeMesto(c.seed, {
+  const E = makeMesto(c.seed, {
     kraj: c.kraj!,
     vel: c.vel || 2,
     n: domuCasti(c.id),
@@ -218,6 +218,8 @@ function zaklad(c: City, first: boolean, obd = S ? obdobi() : 0): Estate {
     husto: husta(c),
     zab: c.zab
   });
+  if (!jeMale(c.id)) E.cele = misto(kMestu(c.id))?.n;
+  return E;
 }
 /** Roztál sníh, spadlo listí, nebo přijel či odjel někdo, za kým se sem jezdí? Pak je potřeba město překreslit. */
 export const jineObdobi = (E: Estate) =>

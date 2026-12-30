@@ -9,7 +9,8 @@ import { STAV, Obzor } from './stavebnice';
 import { SEZ } from './sezona';
 import { BREH } from './breh';
 import { addProp, PropKind } from './props';
-import { okrajMesta } from './mesto-okraj';
+import { okrajMesta, stranyMesta, ZA_MESTEM } from './mesto-okraj';
+import { makeKopce } from './ground';
 import { patch, pipe, q4, t3, dk, mx, lp, sst, nz, Cl, V3 } from './props-street';
 const PI = Math.PI,
   TAU = PI * 2,
@@ -419,6 +420,8 @@ export const DRUHY: Record<string, Druh> = {
     });
   }
 };
+/** Tak hluboko je krajina pod mapou a pod městem kolem ní. */
+const POD = -0.4;
 /** Kopce a duny za hranou mapy. */
 function teren(
   x0: number,
@@ -447,7 +450,10 @@ function teren(
     }
   for (let j = 0; j < nz; j++)
     for (let i = 0; i < nx; i++) {
-      const a = j * (nx + 1) + i;
+      const a = j * (nx + 1) + i,
+        y = (k: number) => P[k * 3 + 1];
+      // co leží celé pod zástavbou, to se nekreslí
+      if (Math.max(y(a), y(a + 1), y(a + nx + 1), y(a + nx + 2)) <= POD) continue;
       I.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2);
     }
   let g: THREE.BufferGeometry = new THREE.BufferGeometry();
@@ -492,16 +498,24 @@ const mokro = (V: [number, number, number, number][], x: number, z: number, o = 
 /** Stromy, které má i město. */
 const STROMY = new Set(['smrk', 'briza', 'topol', 'borovice', 'cypris', 'saxaul']);
 /** Celé okolí mapy. `q` je kvalita obrazu: rychlý obraz si vystačí s předlohami do dálky. */
-export function obzor(s: Estate, q = 2): THREE.Group {
+export function obzor(s: Estate, q = 2, povrch: THREE.Texture = s.splat.tex()): THREE.Group {
   const G = new THREE.Group(),
     K = STAV[s.kraj!] || STAV.stred,
     r = rng(s.seed ^ 0x0b20),
     V = vodniPlochy(s),
+    ST = stranyMesta(s),
+    oS = ST.includes('S') ? ZA_MESTEM : 0,
+    oJ = ST.includes('J') ? ZA_MESTEM : 0,
+    oZ = ST.includes('Z') ? ZA_MESTEM : 0,
+    oV = ST.includes('V') ? ZA_MESTEM : 0,
+    /** jak daleko za městem ten bod je; v zástavbě a na mapě je to záporné */
+    venku = (x: number, z: number) => Math.max(-x - oZ, x - s.w - oV, -z - oS, z - s.h - oJ),
     O: Obzor[] =
-      s.kraj === 'stred' && s.vel! < 2
+      (s.kraj === 'stred' && s.vel! < 2) || (s.kraj === 'moskva' && !ST.length)
         ? ['brizy', 'les']
-        : (s.vel ?? 2) > 2 && K.obzor[0] !== 'hory' && r.ch(0.55)
-          ? ['mesto', K.obzor[1] ?? K.obzor[0]]
+        : ST.length
+          ? // krajina kraje začíná až za městem, na otevřené straně hned za hranou
+            (['mesto', K.obzor.find(o => o !== 'mesto')].filter(Boolean) as Obzor[])
           : K.obzor,
     n = sum2(s.seed),
     lin = (c: string) => new THREE.Color(c);
@@ -527,7 +541,15 @@ export function obzor(s: Estate, q = 2): THREE.Group {
     sada = (
       d: string,
       kolik: number,
-      o: { od?: number; do?: number; kde?: 'SZ' | 'JV'; m?: [number, number]; y?: (x: number, z: number) => number; hust?: number } = {}
+      o: {
+        od?: number;
+        do?: number;
+        kde?: 'SZ' | 'JV';
+        m?: [number, number];
+        y?: (x: number, z: number) => number;
+        hust?: number;
+        mezi?: boolean;
+      } = {}
     ) => {
       const tvar: Record<string, THREE.BufferGeometry> = {},
         L: Record<string, THREE.Matrix4[]> = {},
@@ -538,9 +560,11 @@ export function obzor(s: Estate, q = 2): THREE.Group {
         s3 = new THREE.Vector3();
       let k = 0;
       for (let t = 0; t < kolik * 14 && k < kolik; t++) {
-        const x = r.f(-dd, s.w + dd),
-          z = r.f(-dd, s.h + dd),
-          v = Math.max(-x, x - s.w, -z, z - s.h);
+        // `mezi` = i do zástavby hned za hranou
+        const u = o.mezi ? 0 : 1,
+          x = r.f(-dd - oZ * u, s.w + dd + oV * u),
+          z = r.f(-dd - oS * u, s.h + dd + oJ * u),
+          v = u ? venku(x, z) : Math.max(-x, x - s.w, -z, z - s.h);
         if (v < od || r.ch(v / (dd * 1.7))) continue;
         if (o.kde === 'SZ' && !(x < 0 || z < 0)) continue;
         if (o.kde === 'JV' && (x < 0 || z < 0)) continue;
@@ -573,12 +597,14 @@ export function obzor(s: Estate, q = 2): THREE.Group {
   const kopce = (
     vys: (x: number, z: number, v: number) => number,
     bar: (x: number, y: number, z: number, s: number) => THREE.Color,
-    o: { sz?: boolean; snih?: number; krok?: number } = {}
+    /** `prol` = v jaké výšce se zem města změní v barvu kopce */
+    o: { sz?: boolean; snih?: number; krok?: number; prol?: [number, number] } = {}
   ) => {
     // u silnic se kopec zařízne, ať je kudy odjet
     const Y = (x: number, z: number) => {
-        const v = Math.max(-x, x - s.w, -z, z - s.h),
-          X = clamp(x, 0, s.w),
+        const v = venku(x, z);
+        if (v <= 0) return POD;
+        const X = clamp(x, 0, s.w),
           Z = clamp(z, 0, s.h);
         let e = 1;
         for (const q of [
@@ -592,20 +618,22 @@ export function obzor(s: Estate, q = 2): THREE.Group {
             dz = Math.max(q[1] - Z, 0, Z - q[3]);
           e = Math.min(e, clamp((Math.hypot(dx, dz) - 3) / 14, 0, 1));
         }
-        return v <= 0 ? -0.4 : vys(x, z, v) * e * e * (3 - 2 * e) - 0.12;
+        return vys(x, z, v) * e * e * (3 - 2 * e) - 0.12;
       },
-      mat = wmat({ snow: (o.snih ?? 1) * SEZ.snih, okraj: true, grunge: 1 }),
+      [od, do_] = o.prol || [0.25, 1.9],
+      mat = makeKopce(s.splat, s.biome, V, !!s.led, povrch, { snow: (o.snih ?? 1) * SEZ.snih, od, do_ }),
       p = 78,
+      [zZ, zS, zV, zJ] = [-p - oZ, -p - oS, s.w + p + oV, s.h + p + oJ],
       pas: [number, number, number, number][] = o.sz
         ? [
-            [-p, -p, s.w + p, -1],
-            [-p, -1, -1, s.h + p]
+            [zZ, zS, zV, -1],
+            [zZ, -1, -1, zJ]
           ]
         : [
-            [-p, -p, s.w + p, -1],
-            [-p, -1, -1, s.h + p],
-            [s.w + 1, -1, s.w + p, s.h + p],
-            [-1, s.h + 1, s.w + 1, s.h + p]
+            [zZ, zS, zV, -1],
+            [zZ, -1, -1, zJ],
+            [s.w + 1, -1, zV, zJ],
+            [-1, s.h + 1, s.w + 1, zJ]
           ];
     for (const [a, b, c, d] of pas) {
       const m = new THREE.Mesh(teren(a, b, c, d, Y, bar, o.krok ?? 3), mat);
@@ -658,7 +686,7 @@ export function obzor(s: Estate, q = 2): THREE.Group {
             0.92 + 0.16 * n(x * 0.3, z * 0.3)
           );
         },
-        { snih: 0.85, krok: 2.4 }
+        { snih: 0.85, krok: 2.4, prol: [0.08, 0.8] }
       );
       sada('balik', 34, { od: 7 });
       sada('topol', 90, { od: 3, do: 34, hust: 0.5 });
@@ -697,7 +725,7 @@ export function obzor(s: Estate, q = 2): THREE.Group {
             const t = clamp((s2 - 0.45) * 1.8, 0, 1);
             return trava(n(x * 0.1, z * 0.1)).lerp(sk.clone().lerp(sk2, n(x * 0.25, y * 0.4)), Math.max(t, clamp((y - 16) / 12, 0, 1)));
           },
-          { sz: true, snih: 1 }
+          { sz: true, snih: 1, prol: [0.5, 3.2] }
         );
       const st = s.kraj === 'kavkaz' ? 'cypris' : s.kraj === 'asie' ? 'saxaul' : 'smrk';
       sada(st, 240, { y: (x, z) => (x < 0 || z < 0 ? Y(x, z) : 0), do: 36, hust: 0.42 });
@@ -743,11 +771,13 @@ export function obzor(s: Estate, q = 2): THREE.Group {
     },
     mesto() {
       G.add(okrajMesta(s));
-      sada('trava', 200, { do: 24 });
+      sada('trava', 200, { do: 24, mezi: true });
+      // kopce, step nebo les kraje jsou vidět až za posledními domy
+      if (O[1]) udelej[O[1]](ST.length < 4);
     }
   };
   udelej[O[0]](true);
-  if (O[1] && O[1] !== O[0] && !(O[0] === 'step' && O[1] === 'pole') && !(O[0] === 'pole' && O[1] === 'step')) {
+  if (O[0] !== 'mesto' && O[1] && O[1] !== O[0] && !(O[0] === 'step' && O[1] === 'pole') && !(O[0] === 'pole' && O[1] === 'step')) {
     // druhý obzor jen porostem, aby se kopce nepotkaly
     const t = O[1];
     if (t === 'hory' && O[0] !== 'poust') sada('kamen', 40, { m: [0.6, 1.8] });

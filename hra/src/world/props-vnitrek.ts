@@ -662,6 +662,7 @@ export const DEF_VNITREK = slovnik({
   // ——— elektrárna ———
   turbina: { w: 4, d: 3, h: 2.4, solid: true, box: 'stroj', cs: 'Parní turbína' },
   transformator: { w: 2, d: 2, h: 2.2, solid: true, cs: 'Transformátor' },
+  kotel_parni: { w: 3, d: 2, h: 2.7, solid: true, box: 'stroj', cs: 'Parní kotel' },
   rozvodna: { w: 3, d: 1, h: 2.2, solid: true, cs: 'Rozvodný panel' },
   // ——— laboratoř ———
   stul_lab: { w: 2, d: 1, h: 1.3, solid: true, box: 'laborator', cs: 'Laboratorní stůl' },
@@ -714,6 +715,7 @@ export const SVETLA_VNITREK: Partial<Record<VecVnitrek, Svetlo>> = {
   pokladna: { color: 0xffc27a, int: 2.2, dist: 5.5, y: 1.55, z: 1.15 },
   mrazak: { color: 0xa8d8ff, int: 1, dist: 4, y: 1.75, z: 0.45 },
   turbina: { color: 0xffc890, int: 2.6, dist: 5, y: 1.6, z: 1.7 },
+  kotel_parni: { color: 0xff7a30, int: 3.4, dist: 7.5, y: 0.95, z: 1.45, flicker: 0.3 },
   rozvodna: { color: 0xffd9a0, int: 1.9, dist: 5.5, y: 1.7, z: 1.05 },
   stul_lab: { color: 0xa8ffd8, int: 0.8, dist: 4, y: 1.85, z: 0.55 },
   mraznicka_lab: { color: 0x6ab8ff, int: 1.5, dist: 5, y: 1.05, z: 1.25 },
@@ -9885,6 +9887,184 @@ export const VNITREK: Record<VecVnitrek, Kresli> = {
     }
   },
   // ═════════════ elektrárna ═════════════
+  kotel_parni(g, r, o) {
+    const s = r.f(0, 40),
+      on = !!o.on && !o.broken,
+      X = 1.42,
+      Z0 = -0.92,
+      Z1 = 0.42,
+      H = 1.2,
+      CY = 1.24,
+      RB = 0.98,
+      CIH: Cl[] = ['#7a4634', '#6a3c2d', '#874f3a', '#5c362a', '#734132', '#4c2f27'],
+      cihla = (i: number, k: number): Cl => CIH[Math.min(5, Math.floor(nz(Math.floor((i + (k % 2)) / 2) * 3.71 + s, k * 2.3 + s, 4.1) * 6))],
+      OC = nater('#46504c', s, 0.17, 0.2),
+      PL = nater('#566660', s + 6, 0.2, 0),
+      LI = '#2b2d2b',
+      UH = '#444e4a',
+      [ko, eo] = zar('#ff7a2a', 0.55, 0.42);
+    // vyzdívka: v ní válec leží do půlky, hrany drží ocelové úhelníky
+    kr(g, 0, 0, (Z0 + Z1) / 2, 2 * X - 0.04, H - 0.02, Z1 - Z0 - 0.04, '#4a2c22');
+    tiles(g, 26, 14, (u, v) => [(u - 0.5) * 2 * X, v * H, Z1], cihla, { merge: true, j: 0.05 });
+    tiles(g, 12, 14, (u, v) => [X, v * H, Z1 - u * (Z1 - Z0)], cihla, { merge: true, j: 0.05 });
+    tiles(g, 12, 14, (u, v) => [-X, v * H, Z0 + u * (Z1 - Z0)], cihla, { merge: true, j: 0.05 });
+    pn(g, [-X, H, Z1], [X, H, Z1], [X, H, Z0], [-X, H, Z0], 10, 5, p => dk('#6d665a', 0.6 + 0.5 * nz(p[0] * 4 + s, p[2] * 4)));
+    for (const m of [-1, 1]) {
+      kr(g, m * (X - 0.03), 0, Z1 - 0.02, 0.1, H + 0.03, 0.08, UH);
+      kr(g, m * (X - 0.03), 0, Z0 + 0.03, 0.1, H + 0.03, 0.08, UH);
+      kr(g, m * (X + 0.005), H * 0.55, (Z0 + Z1) / 2, 0.04, 0.09, Z1 - Z0, UH);
+    }
+    // válec v izolaci, obruče s nýty
+    g.push()
+      .t(0, CY, Z0)
+      .rx(PI / 2);
+    const L = Z1 - Z0 + 0.13;
+    rot(
+      g,
+      [
+        [0, 0],
+        [RB, 0.03],
+        [RB, L * 0.32],
+        [RB + 0.03, L * 0.32],
+        [RB + 0.03, L * 0.32 + 0.09],
+        [RB, L * 0.32 + 0.09],
+        [RB, L * 0.72],
+        [RB + 0.03, L * 0.72],
+        [RB + 0.03, L * 0.72 + 0.09],
+        [RB, L * 0.72 + 0.09],
+        [RB, L - 0.07],
+        [RB + 0.05, L - 0.07],
+        [RB + 0.05, L],
+        [RB - 0.06, L + 0.015]
+      ],
+      PL,
+      { seg: 34, e: -0.12 }
+    );
+    g.pop();
+    // čelo: litinová deska, po obvodu šrouby
+    const F = Z1 + 0.14;
+    g.push().t(0, CY, F);
+    disc(g, RB - 0.05, p => dk('#3b4240', 0.8 + 0.4 * nz(p[0] * 5 + s, p[1] * 5)), { seg: 30, e: -0.2 });
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * TAU;
+      kr(g, Math.cos(a) * (RB - 0.005), Math.sin(a) * (RB - 0.005) - 0.022, 0.0, 0.045, 0.045, 0.05, '#7a7a72');
+    }
+    g.pop();
+    // dvě topeniště: levé zavřené, za mřížkou žár, pravé otevřené dokořán
+    for (const m of [-1, 1]) {
+      const cx = m * 0.44,
+        cy = CY - 0.2;
+      g.push().t(cx, cy, F);
+      g.push().rx(PI / 2);
+      rot(
+        g,
+        [
+          [0.35, 0],
+          [0.35, 0.09],
+          [0.29, 0.1],
+          [0.28, 0.03]
+        ],
+        OC,
+        { seg: 20 }
+      );
+      g.pop();
+      g.t(0, 0, 0.035);
+      disc(g, 0.29, on ? p => dk(ko, 0.55 + 0.9 * sst(0.16, -0.24, p[1]) * nz(p[0] * 14 + s, p[1] * 14)) : '#0e0c0b', { seg: 18, e: on ? eo : 0 });
+      if (m < 0) {
+        g.t(0, 0, 0.07);
+        disc(g, 0.27, LI, { seg: 18, e: -0.25 });
+        for (let i = 0; i < 5; i++) ob(g, -0.15, -0.14 + i * 0.055, 0.15, -0.112 + i * 0.055, 0.006, on ? ko : '#0b0a09', on ? eo : 0, 1);
+        kr(g, 0.17, -0.02, 0.02, 0.05, 0.16, 0.04, '#8a8a80');
+        kr(g, -0.27, -0.13, 0.01, 0.06, 0.26, 0.05, UH);
+      } else {
+        // dvířka visí stranou na pantech, na roštu žhne uhlí
+        for (let i = 0; i < 7; i++) {
+          g.push().t(-0.17 + i * 0.056, -0.2 + 0.02 * (i % 2), 0.02);
+          chunk(g, 0.07, 0.07, 0.06, on && i % 3 ? ko : '#191614', r);
+          g.pop();
+        }
+        g.push().t(0.32, 0, 0.09).ry(-1.15).t(0.27, 0, 0);
+        disc(g, 0.27, LI, { seg: 18, e: -0.25 });
+        g.push().ry(PI);
+        disc(g, 0.27, '#4b2f24', { seg: 18 });
+        g.pop();
+        g.pop();
+      }
+      g.pop();
+      // popelník
+      kr(g, cx, 0.12, Z1 + 0.03, 0.56, 0.24, 0.06, LI);
+      ob(g, cx - 0.2, 0.17, cx + 0.2, 0.31, Z1 + 0.066, on ? dk(ko, 0.6) : '#0d0b0a', on ? eo * 0.5 : 0);
+      for (let i = 0; i < 4; i++) kr(g, cx - 0.15 + i * 0.1, 0.16, Z1 + 0.068, 0.025, 0.16, 0.012, UH);
+    }
+    // budíky a vodoznak
+    merak(g, 0, CY + 0.58, F + 0.05, 0.15, o.broken ? -2 : 0.7, { on, seg: 16 });
+    merak(g, -0.36, CY + 0.43, F + 0.04, 0.095, on ? 0.2 : -2, { on });
+    merak(g, 0.36, CY + 0.43, F + 0.04, 0.095, on ? -0.4 : -2, { on });
+    kr(g, 0, CY + 0.02, F + 0.03, 0.05, 0.34, 0.04, '#9fc4bc', { e: on ? 0.25 : -0.5 });
+    for (const y of [0, 0.34]) kr(g, 0, CY + y, F + 0.02, 0.13, 0.04, 0.06, MOS);
+    // parní dóm, pojistné ventily, potrubí pod strop
+    g.push().t(0.1, CY + RB - 0.05, -0.18);
+    rot(
+      g,
+      [
+        [0.27, 0],
+        [0.27, 0.2],
+        [0.31, 0.2],
+        [0.31, 0.25],
+        [0.22, 0.31],
+        [0, 0.34]
+      ],
+      OC,
+      { seg: 16 }
+    );
+    g.pop();
+    pipe(
+      g,
+      crv(
+        [
+          [-0.18, CY + RB - 0.02, -0.5],
+          [-0.18, 2.44, -0.5],
+          [-0.3, 2.58, -0.52],
+          [-0.9, 2.6, -0.54],
+          [-1.32, 2.6, -0.54]
+        ],
+        12
+      ),
+      0.075,
+      nater('#8d8a7c', s + 9, 0.12, 0),
+      { seg: 8 }
+    );
+    g.push().t(-0.62, 2.6, -0.43);
+    ventil(g, 0.13, '#a8322a', 5);
+    g.pop();
+    valec(g, [0.62, CY + RB * 0.7, -0.35], [0.62, 2.35, -0.35], 0.04, MOS, 6);
+    kr(g, 0.62, 2.3, -0.35, 0.16, 0.05, 0.08, '#7a7a72');
+    // kouřovod vzadu
+    kr(g, 1.02, H, Z0 + 0.3, 0.46, 0.5, 0.46, UH);
+    valec(g, [1.02, H + 0.48, Z0 + 0.3], [1.02, 2.68, Z0 + 0.3], 0.17, nater('#5a4438', s + 12, 0.3, 0), 12);
+    // hromádka uhlí před čelem a opřená lopata
+    g.push().t(-1.02, 0, 0.74);
+    mound(g, 0.34, 0.2, 0.2, p => dk('#1c1a19', 0.7 + 1.1 * nz(p[0] * 17 + s, p[2] * 17)), { seg: 12, n: 4, s, amp: 0.4 });
+    for (let i = 0; i < 9; i++) {
+      g.push().t(r.f(-0.34, 0.36), r.f(0, 0.05), r.f(-0.12, 0.2));
+      chunk(g, 0.08, 0.07, 0.07, i % 3 ? '#1d1b1a' : '#34302c', r);
+      g.pop();
+    }
+    g.pop();
+    pipe(
+      g,
+      [
+        [1.2, 0.16, 0.72],
+        [1.3, 1.08, 0.5]
+      ],
+      0.02,
+      fosna('#8a6a42', s, 1),
+      { seg: 5 }
+    );
+    g.push().t(1.18, 0.0, 0.76).rx(-0.22);
+    kr(g, 0, 0, 0, 0.24, 0.26, 0.025, '#5c5f5b');
+    g.pop();
+  },
   turbina(g, r, o) {
     const s = r.f(0, 40),
       on = !!o.on && !o.broken,

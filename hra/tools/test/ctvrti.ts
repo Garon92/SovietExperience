@@ -4,7 +4,9 @@ import { postav } from '../../src/game/svet';
 import { klicVenku } from '../../src/game/mojeulice';
 import { klicVeci, odnes, Estate, Prop } from '../../src/world/estate';
 import { makeMesto } from '../../src/world/mesto2';
-import { domyOkraje, paterNaDohled, rozvrhOkraje } from '../../src/world/mesto-okraj';
+import { domyOkraje, paterNaDohled, rozvrhOkraje, stranyMesta, VELKOMESTO, ZA_MESTEM } from '../../src/world/mesto-okraj';
+import { casti, okoli } from '../../src/data/mista';
+import { CITIES } from '../../src/data/cities';
 import { kvartal } from '../../src/world/mesto-dole';
 import { jeVestibul } from '../../src/world/metro-vestibul';
 import { Vyhled } from '../../src/world/moskva-vyhled';
@@ -67,6 +69,52 @@ for (let c = 0; c < 7; c++)
       }
     });
   }
+
+// ——— velká města v krajích: za posledním domem není hned les, menší krajské má otevřenou jen jednu stranu ———
+{
+  const { G } = nova('vorkuta', 41);
+  let velka = 0;
+  for (const m of CITIES.filter(m => m.n >= 17 && m.id !== 'moskva'))
+    for (const id of casti(m.id)) {
+      presun(G, id);
+      const E = postav(S.cities[id], false),
+        ST = stranyMesta(E),
+        P = rozvrhOkraje(E);
+      velka++;
+      over(E.cele === m.n, `${id}: čtvrť neví, jak velké je její město`);
+      over(ST.length === (m.n >= VELKOMESTO || E.kraj === 'stred' ? 4 : m.n >= 22 ? 3 : 2), `${id}: zástavba je na ${ST.length} stranách`);
+      for (const s of ['S', 'J', 'Z', 'V'] as const) {
+        const L = P.filter(b => b.s === s),
+          voda = (E.voda || []).some(q => (s === 'J' ? Math.max(q[1], q[3]) >= E.h - 1 : s === 'S' ? Math.min(q[1], q[3]) <= 1 : false));
+        // u vody se bydlí na druhé straně: u menšího města se na ni zástavba nesmí vyplýtvat
+        over(!(voda && ST.includes(s) && m.n < VELKOMESTO && E.kraj !== 'stred'), `${id}: zástavba je na straně ${s}, kde je voda`);
+        over(ST.includes(s) ? voda || L.length >= 2 : !L.length, `${id}: na straně ${s} je ${L.length} bloků`);
+      }
+      P.forEach((b, i) => {
+        over(!pres(b.q, [0, 0, E.w, E.h]), `${id}: blok za okrajem leží v mapě`);
+        over(!P.some((q, j) => j > i && pres(q.q, b.q)), `${id}: bloky za okrajem se kryjí`);
+        // krajina začíná až za posledním domem
+        over(Math.max(-b.q[0], b.q[2] - E.w, -b.q[1], b.q[3] - E.h) < ZA_MESTEM, `${id}: blok stojí v kopcích`);
+      });
+    }
+  over(velka > 100, `velkých čtvrtí je jen ${velka}`);
+  // vesnice a základny kolem velkých měst ale stojí v krajině, ne mezi paneláky
+  const druhy = new Set<string>();
+  for (const m of CITIES)
+    for (const k of okoli(m.id)) {
+      if (druhy.has(k.typ + (m.id === 'moskva'))) continue;
+      druhy.add(k.typ + (m.id === 'moskva'));
+      presun(G, k.id);
+      const E = postav(S.cities[k.id], false);
+      over(stranyMesta(E).length === (k.typ === 'vystava' ? 4 : 0), `${k.id} (${k.typ}): kolem malého místa stojí velkoměsto`);
+    }
+  over(druhy.size > 25, `druhů malých míst je jen ${druhy.size}`);
+  for (const m of CITIES.filter(m => m.n < 14).slice(0, 12)) {
+    presun(G, m.id);
+    const E = postav(S.cities[m.id], false);
+    if (E.kraj !== 'stred') over(!stranyMesta(E).length, `${m.id}: malé město má kolem sebe velkoměsto`);
+  }
+}
 
 // ——— bloky domů při pohledu z výšky ———
 for (let i = 0; i < 160; i++) {
@@ -184,4 +232,49 @@ for (const kraj of ['moskva', 'sever', 'stred'])
     for (const Q of F.rooms) for (let b = Q.z0; b < Q.z1; b++) for (let a = Q.x0; a < Q.x1; a++) if (L.free(a, b) && !D[L.i(a, b)]) nedojde++;
     over(nedojde < 3, `${kde}: k eskalátoru se nedojde z ${nedojde} políček`);
   }
+
+// ——— místnost má to, podle čeho se pozná: kotelna kotel, úřad přepážky, lázně bazén ———
+{
+  const HLAVNI: Record<string, string> = {
+      kotle: 'kotel_parni',
+      prepazky: 'prepazka',
+      turbiny: 'turbina',
+      bazen: 'bazen',
+      lazen: 'vana_lecebna',
+      recepce: 'recepce',
+      herna: 'kulecnik',
+      bar: 'bar'
+    },
+    je: Record<string, [number, number]> = {},
+    { G } = nova('vorkuta', 52),
+    byl: Record<string, number> = {};
+  for (const m of CITIES.filter((_, i) => i % 9 === 1)) {
+    presun(G, m.id);
+    const E = postav(S.cities[m.id], false);
+    for (const b of E.blds) {
+      if (!b.kind || (byl[b.kind + m.kraj] = (byl[b.kind + m.kraj] || 0) + 1) > 2) continue;
+      // v panelácích tyhle místnosti nejsou, jen malý sklep s kamny
+      if (/^p\d|stalinka|vez|vysotka|chalupa|drevak|mestan/.test(b.kind)) continue;
+      for (let f = 0; f < Math.min(b.floors, 2); f++) {
+        let F: Floor;
+        try {
+          F = new Floor(b, 0, f, 900 + b.id * 7 + f, { kraj: m.kraj } as any);
+        } catch {
+          continue;
+        }
+        for (const R of F.rooms) {
+          const co = HLAVNI[R.type];
+          if (!co) continue;
+          const q = (je[R.type] ||= [0, 0]);
+          q[0]++;
+          if (F.puts.some(p => p.room === R.id && p.k === co)) q[1]++;
+        }
+      }
+    }
+  }
+  for (const [t, co] of Object.entries(HLAVNI)) {
+    const [n, k] = je[t] || [0, 0];
+    over(n && k >= n * 0.95, `${t}: ${co} stojí jen v ${k} z ${n} místností`);
+  }
+}
 konec();

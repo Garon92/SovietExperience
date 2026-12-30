@@ -131,11 +131,12 @@ export class CityView {
       this.root.add(m);
     }
     for (const k of new Set(s.props.map(p => this.chk(p)))) this.chunk(k);
-    if (s.gen === 2) this.root.add(obzor(s, e.q));
+    const povrch = s.splat.tex();
+    if (s.gen === 2) this.root.add(obzor(s, e.q, povrch));
     else this.les();
     this.kour = new Kour(e, [...this.kominy, ...this.roury()]);
     this.root.add(this.kour.mesh);
-    this.ground = makeGround(s.splat, s.biome, s.gen === 2 ? vodniPlochy(s) : [], s.led, s.kratery);
+    this.ground = makeGround(s.splat, s.biome, s.gen === 2 ? vodniPlochy(s) : [], s.led, s.kratery, povrch);
     this.root.add(this.ground, this.litRoot);
     const kr = kratery(s);
     if (kr) {

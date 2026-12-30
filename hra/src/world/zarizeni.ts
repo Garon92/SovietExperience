@@ -160,8 +160,9 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
     P('psaci_stul');
     P('krabice');
   },
-  prepazky({ M, N, P, sv }) {
-    N('prepazka', 4, { walls: 'NW', on: sv });
+  prepazky({ R, M, N, P, sv }) {
+    // kde jsou v zadní zdi okna nebo dveře, stojí přepážky v řadě před ní
+    if (N('prepazka', 4, { walls: 'NW', on: sv }) < 2) M('prepazka', 4, 3, { okraj: 1, n: Math.max(2, Math.floor((R.x1 - R.x0 - 1) / 4)), on: sv });
     M('lavice_cekarna', 4, 2, { okraj: 1, n: 4 });
     P('prapory');
     P('busta');
@@ -707,13 +708,19 @@ export const DOPLNKY: Partial<Record<RT, Fn>> = {
     N(r.pick(['bedna', 'krabice']), 3);
     N('bedna', 1);
   },
-  kotle({ N, P, r }) {
+  kotle({ F, R, M, N, P, r }) {
     N('kamna', 3, { walls: 'NW' });
     P('hromada_uhli');
     P('ponk');
     N('bedna', 2);
     if (r.ch(0.5)) P('ventilator', { walls: 'NW' });
     P('rozvadec', { walls: 'NW' });
+    // kotle stojí v řadě uprostřed, v menším sklepě jeden
+    F.navic(
+      R,
+      () =>
+        M('kotel_parni', 4, 4, { okraj: 2, n: 3, on: true }) || M('kotel_parni', 1, 1, { okraj: 1, n: 1, on: true }) || P('kotel_parni', { on: true })
+    );
   },
   chodba({ N, P, m }) {
     m(0.6, () => P('nastenka', { walls: 'N' }));

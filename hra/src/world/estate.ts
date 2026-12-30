@@ -65,6 +65,7 @@ export interface Estate {
   gen?: 2;
   kraj?: string;
   /** 1 malé místo, 2 střední, 3 velké město */ vel?: number;
+  /** kolik domů má celé město, ne jen tahle čtvrť */ cele?: number;
   /** druh malého místa */ typ?: string;
   voda?: [number, number, number, number][];
   /** krátery: střed a poloměr díry */ kratery?: [number, number, number][];

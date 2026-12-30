@@ -47,6 +47,7 @@ const VENKU: Partial<Record<PropKind, Zni>> = {
     kamna_plech: ['ohen', 8, 'hori'],
     pec_ruska: ['ohen', 9, 'hori'],
     kotel_kuchyn: ['kotel', 9, 'hori'],
+    kotel_parni: ['kotel', 14, 'hori'],
     ohniste_jurta: ['ohen', 9, 'hori'],
     pec_tavici: ['kotel', 15, 'proud'],
     lednice: ['lednice', 6, 'proud'],
