@@ -24,8 +24,6 @@ writeFileSync(ven, r.outputFiles[0].text);
 // herní náhoda se zakládá na čase: pevný čas = pokaždé stejná zkouška. Jiné semínko: SEMINKO=7 node tools/test/spust.mjs trasy
 const cas = 1.79e12 + (+process.env.SEMINKO || 0) * 7919;
 Date.now = () => cas;
-try {
-  await import(pathToFileURL(ven).href);
-} finally {
-  rmSync(ven, { force: true });
-}
+// zkoušky končí přes process.exit, a ten blok finally přeskočí: soubor (10 MB) by zůstal v dočasné složce napořád
+process.on('exit', () => rmSync(ven, { force: true }));
+await import(pathToFileURL(ven).href);
