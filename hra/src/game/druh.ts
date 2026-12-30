@@ -15,7 +15,7 @@ import { naVlaku } from './souprava';
 import { MOD } from '../data/rules';
 import { QN } from '../data/items';
 import type { Hra } from './base';
-import { chceJit, dozrajeDoRana, jedlici, nezbyde, pijeTen, probuzeni, smir, snidane, zabava } from './domov';
+import { chceJit, dozrajeDoRana, jedlici, nezbyde, pijeTen, probuzeni, smir, snidane, variRano, zabava } from './domov';
 import { spoluhraci } from './karty';
 import { obdarovan } from './moc';
 import { nocRec, pamatuj, poznej, praceRec, praniJak, praniRec, maRys, odhal, tajRec, veta, vylec } from './lide';
@@ -116,7 +116,7 @@ function rana(G: Hra, q: Crew): { hlad: number; L: Rano[] } {
   if (!r.naj.includes(q)) return { hlad: 0, L: [{ hlad: false, mood: q.mood, ver: q.ver ?? 50, v: 0, jde: false }] };
   const lahvi = zRuky(r.zas, 'vodka'),
     R0 = { ...r, zab: zabava(), den },
-    vari = r.c.crew.some(x => x.job === 'vari' && !lezi(x) && !x.vyp),
+    vari = variRano(r.c) > 0,
     pije = (x: Crew) => pijeTen(x, den),
     jinych = r.naj.filter(x => x !== q && x !== s && pije(x)).length,
     L = new Map<string, Rano>();
@@ -295,7 +295,7 @@ function nabidka(G: Hra, q: Crew, sub: string): Moz[] {
       .filter(s => jdeDat(s) && (JIDLO_DAR.includes(s.i) || DARKY.includes(s.i)))
       .sort((a, b) => val({ ...a, n: 1 }) - val({ ...b, n: 1 }))) {
       const id = klicKusu(s);
-      if (videt.has(id) || o.length > 8) continue;
+      if (videt.has(id)) continue;
       videt.add(id);
       o.push({
         id: 'dej:' + id,
@@ -511,6 +511,8 @@ export function splnDruhovi(G: Hra, q: Crew, Z: St[][], kus?: St): string {
 // ——— co odpoví ———
 /** Hráče to složilo uprostřed řeči: nikdo už nic neřekne a nikdo nic nedostane. */
 const PADL: Odp = { t: '…', ok: false };
+/** Mezi dvěma větami uběhl čas a on se sbalil. Okno to pozná samo a řekne to. */
+const ODESEL: Odp = { t: '', ok: false };
 export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
   const k = kdoTo(q),
     f = q.f,
@@ -557,6 +559,8 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
   d[id] = (d[id] || 0) + 1;
   G.pass(id === 'jak' ? 2 : 4);
   if (G.poSmrti()) return PADL;
+  // než domluvil, sbalil se: nic už neřekne ani nenaučí
+  if (!jeMuj(q)) return ODESEL;
   cvic('rec', 4, 'ptat' + q.id);
   if (id === 'jak') {
     const { k: jak, co } = jakMu(G, q),
@@ -607,6 +611,7 @@ export function odpovezDruh(G: Hra, q: Crew, id: string, bylo = ''): Odp {
   if (id === 'recept') {
     G.pass(6);
     if (G.poSmrti()) return PADL;
+    if (!jeMuj(q)) return ODESEL;
     const j = naucJidlo();
     // koho karta nezná, u toho se to pamatuje přímo
     k.rec = q.rec = 1;
@@ -651,6 +656,7 @@ function dar(G: Hra, q: Crew, klic: string, Z: St[][], bylo: string): Odp {
   d.dar = kolik + 1;
   G.pass(3);
   if (G.poSmrti()) return PADL;
+  if (!jeMuj(q)) return ODESEL;
   const nepije = maRys(q, 'stridmy') && ['vodka', 'vino'].includes(i),
     hlad = jidlo && jakMu(G, q).k === 'hlad',
     v = nepije ? 0.5 : Math.min(9, (2 + Math.sqrt(it(i).val) * 0.9) * chut(q, i) * (hlad ? 1.5 : 1)) * [1, 0.5, 0.25][kolik];
@@ -677,7 +683,7 @@ function posedet(G: Hra, q: Crew, id: string, Z: St[][], bylo: string): Odp {
   G.pass({ caj: 20, vodka: 40, sachy: 60, hudba: 20 }[id]!);
   if (G.poSmrti()) return PADL;
   // než se dopilo, stihl se sbalit
-  if (!jeMuj(q)) return { t: '', ok: false };
+  if (!jeMuj(q)) return ODESEL;
   if (id === 'vodka') dejUc('opily', 420);
   if (id === 'caj') {
     dejUc('zahrati', 600);
@@ -688,7 +694,7 @@ function posedet(G: Hra, q: Crew, id: string, Z: St[][], bylo: string): Odp {
     dejUc('hudba', 600);
     if (G.floor) G.calm(8, 'Hudba', 'music');
     // slyší to všichni kolem, i ti, kdo zrovna nemluví
-    for (const x of sKym(G, q)) if (x !== q && !x.vyp) x.mood = clamp(x.mood + 0.2, -3, 3);
+    for (const x of new Set([...S.parta, ...G.c.crew])) if (x !== q && !daleko(G, x)) x.mood = clamp(x.mood + 0.2, -3, 3);
   }
   if (S.lide[q.id]) pamatuj(k, id === 'vodka' ? 'pil' : 'zahral', false);
   cvic('rec', 14, 'sedet' + q.id);

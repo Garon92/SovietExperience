@@ -1,7 +1,7 @@
 // Práce, která trvá: co na ni padne, se odloží stranou, čas uběhne a teprve pak je hotovo.
 import type { Hra } from './base';
 import type { St } from '../core/state';
-import { add, dost, it, vyndejOdkud } from '../core/state';
+import { S, add, dost, it, vyndejOdkud } from '../core/state';
 
 /** Věci odložené na rozdělanou práci. */
 export interface Zaloha {
@@ -34,6 +34,21 @@ export function stranou(Ls: St[][], c: readonly (readonly [string, number])[]): 
       }
     }
   };
+}
+/**
+ * Kus, na kterém se pracuje, leží rozložený na ponku: než je hotovo, nikdo jiný si ho nevezme. Pak leží zase tam, kde ležel.
+ * Co má hráč u sebe, to u sebe má i při práci.
+ */
+export function naStole(L: St[] | null | undefined, s: St): Zaloha {
+  const i = L && L !== S.inv ? L.indexOf(s) : -1;
+  if (i < 0) return NIC;
+  let tam = false;
+  L!.splice(i, 1);
+  const zpet = () => {
+    if (!tam) L!.splice(Math.min(i, L!.length), 0, s);
+    tam = true;
+  };
+  return { vrat: zpet, spotrebuj: zpet };
 }
 /**
  * Odpracuje `min` minut. Kdo u toho padl, ten nic nedodělal: všechno se vrátí, a to ještě dřív, než se prohra uloží.

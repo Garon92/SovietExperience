@@ -1,7 +1,7 @@
 // Dvory tam, kde hráč zrovna není: jedou dál podle toho, co uměly, když u nich byl naposledy. O ostatní se stará správce.
 import type { Hra } from './base';
-import type { Cidlo, City, Hala } from '../core/state';
-import { S, add, cesta, clamp, kusy, has, it, naKopii, obdobi, spend, stat, svoje, temp, vitr, volne, pribude } from '../core/state';
+import type { Cidlo, City, Hala, Mach, St } from '../core/state';
+import { S, add, cesta, clamp, dayN, kusy, has, it, naKopii, obdobi, spend, stat, svoje, temp, vitr, volne, pribude } from '../core/state';
 import { hash } from '../core/rng';
 import type { Estate } from '../world/estate';
 import type { Rec, Stavba } from '../data/vyroba';
@@ -9,7 +9,7 @@ import { KONTEJNER, STAVBY } from '../data/vyroba';
 import { sezona } from '../world/sezona';
 import { ITEMS } from '../data/items';
 import { cil, davek, dohotov, hotovoD, pridejDavky } from './vyzkum';
-import { maDomov, domov, postav } from './svet';
+import { maDomov, domov, jeDomov, postav } from './svet';
 import { cisloObd } from './obdobi';
 import { HNOJIVA, HORI, Yard, ZABRANY, kybl, maNaDavku, podleKlice, skl, znamRecept } from './yard';
 import { meze, rekne } from './rizeni';
@@ -145,7 +145,7 @@ export function nocniDvur(c: City): { kour: number; bezi(k: string): number } {
     for (const sec of [2, 18]) {
       Y.run(sec, v);
       const N: Record<string, number> = {};
-      for (const m of k.yard!.m) if (Y.vNajezdu(m)) N[m.k] = (N[m.k] || 0) + 1;
+      for (const m of Y.poplach()) N[m.k] = (N[m.k] || 0) + 1;
       for (const q in N) B.set(q, Math.max(B.get(q) || 0, N[q]));
       kour = Math.max(kour, Y.kour());
     }
@@ -367,7 +367,7 @@ function jakJede(G: Hra, id: string, doslo: Set<string>, plno: Set<string>, noc:
   return q;
 }
 /** Co na dvoře stojí a co z toho běhá: když se cokoliv rozbije, spraví nebo zmizí, jede dvůr jinak a musí se přeměřit. */
-const otisk = (c: City) => hash((c.yard?.m || []).map(m => `${m.id}${m.k}${m.hp > 0 ? 1 : 0}${m.rec ?? ''}/${m.lv || 0}`).join());
+const otisk = (c: City) => hash((c.yard?.m || []).map(m => `${m.id}${m.k}${m.hp > 0 ? (m.po ? 'p' : 1) : 0}${m.rec ?? ''}/${m.lv || 0}`).join());
 /** Za jak dlouho některé čidlo změní názor a o kolik se do té doby zásoba pohne. */
 function prepne(c: City, tok: Record<string, number>, mimo: Set<string>): { t: number; i: string; x: number } | null {
   let o: { t: number; i: string; x: number } | null = null;
@@ -492,6 +492,18 @@ function denDoopravdy(G: Hra, id: string, casti: [boolean, number, boolean][], d
   delete c.tokD;
   mereno += performance.now() - zac;
 }
+/** Čeho je ve skladu po vlastní strop. */
+const plneV = (c: City, L: St[]) => new Set(Object.keys(c.lim || {}).filter(i => ITEMS[i] && volne(L, i) / kus(i) >= limV(c, i)!));
+/** Haly, které teď nemají z čeho nebo kam vyrábět: neberou ani proud. */
+const stojiciH = (c: City, L: St[]) =>
+  new Set(
+    Object.entries(c.haly || {})
+      .filter(([d, h]) => {
+        const R = receptHaly(c, d);
+        return !R || h.n < 1 || (h.p <= 0 && !(vejdeH(c, d, R, volne(L, R.out) / kus(R.out)) && maNaDavku(L, R)));
+      })
+      .map(q => q[0])
+  );
 /** Kolikrát za den smí čidlo přepnout doopravdy; potom už se počítá, že stroj drží zásobu na hranici. */
 const PREPNUTI = 4;
 /** Jeden den jednoho dvora: jede, dokud něco nedojde, není po strop nebo nepřepne čidlo, a pak jede dál to, čemu to nevadí. `dal` = přibylo do skladu. */
@@ -502,7 +514,7 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void, N: 
     d0 = (c.tokK || '').split('|')[1] || '',
     dnes = new Set<string>(),
     doslo = new Set(d0.split(',').filter(i => ITEMS[i] && ma(i) < 1)),
-    plnoJe = () => new Set(Object.keys(c.lim || {}).filter(i => ITEMS[i] && ma(i) >= limV(c, i)!)),
+    plnoJe = () => plneV(c, L),
     /** Celé kusy z toho, co za tu dobu přibylo nebo ubylo; zlomek počká na příště. Vstup i výrobek se tak hýbou stejně. */
     cele = (k: string, x: number) => {
       const Z = (c.zlom ||= {}),
@@ -554,16 +566,7 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void, N: 
           }
         }
     },
-    /** Haly, které teď nemají z čeho nebo kam vyrábět: neberou ani proud. */
-    stojiH = () =>
-      new Set(
-        Object.entries(c.haly || {})
-          .filter(([d, h]) => {
-            const R = receptHaly(c, d);
-            return !R || h.n < 1 || (h.p <= 0 && !(vejdeH(c, d, R, ma(R.out)) && maNaDavku(L, R)));
-          })
-          .map(q => q[0])
-      ),
+    stojiH = () => stojiciH(c, L),
     casti = castiDne(c),
     dojedeDnes = (noc: boolean) => {
       const q = jakJede(G, id, new Set(doslo), plnoJe(), noc, stojiH());
@@ -658,6 +661,29 @@ function denJednoho(G: Hra, id: string, dal: (i: string, n: number) => void, N: 
     for (const [i, x] of Object.entries(den)) if (Math.abs(x) >= 0.5) c.tokD[i] = Math.round((x / MIN_DEN) * 1000) / 1000;
   } else delete c.tokD;
 }
+/**
+ * Co je do rána spravené samo: doma to, co hráč odložil na dnešek, v osadě všechno, tam je to starost správce a hráči nic nehlásí.
+ * Vrátí, jestli se tím něco rozjelo.
+ */
+export function samoSpravi(M: Mach[], doma: boolean): boolean {
+  let n = 0;
+  for (const m of M) {
+    if (m.po && doma && !(m.pd && m.pd <= dayN())) continue;
+    if (m.po) n++;
+    // termín bez poruchy nic neznamená
+    if (m.po || m.pd) m.po = m.pd = undefined;
+  }
+  return n > 0;
+}
+/** Dvůr bez hráče se rozjel jinak: přehled ani trasy nesmí do zítřka počítat podle včerejška. */
+function premer(G: Hra, id: string) {
+  const c = S.cities[id],
+    L = skladV(id)!,
+    usek = castiDne(c).find(q => !q[2]);
+  if (!usek) return;
+  delete c.tokD;
+  jakJede(G, id, new Set(), plneV(c, L), usek[0], stojiciH(c, L));
+}
 /** Jeden den dvorů, u kterých hráč není. cesta = hráč je na cestě, počítá se i město, kam jede. */
 export function denDvoru(G: Hra, N: string[], cesta = false) {
   const sum = new Map<string, number>();
@@ -672,6 +698,8 @@ export function denDvoru(G: Hra, N: string[], cesta = false) {
       denJednoho(G, id, (i, m) => (id === domov() ? sum.set(i, (sum.get(i) || 0) + m * kus(i)) : doTydne(i, m * kus(i))), N);
     }
     normaPryc(G, c, N);
+    // co mělo být ráno spravené, to je spravené, i když je hráč jinde, a od té chvíle dvůr jede jinak
+    if (samoSpravi(c.yard?.m || [], jeDomov(c)) && c.tok && dvurZije(c)) premer(G, id);
   }
   if (sum.size)
     N.push(

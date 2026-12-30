@@ -182,12 +182,19 @@ function vratiSe(x: { u?: number; uk?: Record<string, number> }): number {
 /** Hráč se stěhuje: z `bylo` lidí ve městě jich odjede `jede`, a hosté ze zhaslých měst mezi nimi podle poměru. */
 export function hosteJedou(od: string, kam: string, jede: number, bylo: number) {
   if (od === kam) return;
-  for (const x of Object.values(S.tma?.m || {})) {
-    // dokud se nestěhovalo, ví se to i u staršího záznamu: jsou tady
-    if (x.u && !x.uk && !S.stats.stehovani) x.uk = { [od]: x.u };
-    if (jede <= 0 || bylo <= 0) continue;
-    const n = x.uk?.[od] || 0,
-      z = jede >= bylo ? n : Math.round((n * jede) / bylo);
+  const X = Object.values(S.tma?.m || {});
+  // dokud se nestěhovalo, ví se to i u staršího záznamu: jsou tady
+  for (const x of X) if (x.u && !x.uk && !S.stats.stehovani) x.uk = { [od]: x.u };
+  const L = X.filter(x => x.uk?.[od]).map(x => ({ x, n: x.uk![od], z: 0 })),
+    hostu = L.reduce((a, q) => a + q.n, 0);
+  if (jede <= 0 || bylo <= 0 || !hostu) return;
+  // zaokrouhluje se jednou za všechny, ať z jednoho města neodjede víc lidí, než jich nastoupilo
+  const podil = Math.min(1, jede / bylo),
+    vsech = Math.min(hostu, jede, Math.round(hostu * podil));
+  for (const q of L) q.z = Math.floor(q.n * podil + 1e-9);
+  let zbyva = vsech - L.reduce((a, q) => a + q.z, 0);
+  for (const q of [...L].sort((a, b) => b.n * podil - b.z - (a.n * podil - a.z))) if (zbyva > 0 && q.z < q.n) (q.z++, zbyva--);
+  for (const { x, n, z } of L) {
     if (!z) continue;
     x.uk![od] = n - z;
     if (!x.uk![od]) delete x.uk![od];

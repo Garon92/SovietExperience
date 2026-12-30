@@ -276,7 +276,7 @@ export const cenaTrafa = (id = S.city): N => {
       ['cu', 4],
       ['soucastky', 5]
     ] as N
-  ).map(([i, n]) => [i, Math.max(1, Math.round(n * k * (um('mecLevne') ? 0.7 : 1)))]);
+  ).map(([i, n]) => [i, Math.max(1, Math.round(n * k * (um('mecLevne') ? 0.5 : 1)))]);
 };
 /** Opraví k-tou trafostanici čtvrti. Vrátí, proč to nešlo. */
 /** `min` = jak dlouho oprava trvá. Prázdné = hotovo. */
@@ -422,7 +422,7 @@ export function volnaTrat(G: Hra, kraj: string) {
 }
 
 // ——— pět čísel ———
-export const cisla = (c: City) => (c.cis ||= { lide: 40, jidlo: 45, teplo: 45, proud: 20, strach: 45 });
+export const cisla = (c: City) => ((hlavniZ(c.id) || c).cis ||= { lide: 40, jidlo: 45, teplo: 45, proud: 20, strach: 45 });
 const zas = (id: string, zb: string) => 50 * Math.pow(clamp(svaz().zasobaDni(obecM(id), zb) / 20, 0.02, 4), 0.6);
 /** Kam se které číslo tlačí a z čeho se to skládá. */
 export function cile(id: string): Record<Cislo5, { v: number; z: [string, number][] }> {

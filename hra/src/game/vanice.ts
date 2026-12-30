@@ -7,11 +7,11 @@ import { R } from '../core/rng';
 import { VANICE, POJ } from '../data/vanice';
 import { audio } from '../audio/audio';
 import { MESTO } from '../data/cities';
-import { misto, obecM } from '../data/mista';
+import { misto, odVlaku } from '../data/mista';
 import { domov, jeDomov, maDomov } from './svet';
 import { domuLide, jidloLidi, snedi, topivoLidi, uhliDen } from './obyvatele';
 import { skladV } from './dvory';
-import { HORI } from './stanice';
+import { HORI, hlidaKamna } from './stanice';
 import { topiMesto } from './krajove';
 import { proLidi, snidaniDen } from './domov';
 import { zapis } from './denik';
@@ -89,7 +89,9 @@ export interface Rada {
 const porci = (z: St[]) => proLidi(z).reduce((a, s) => a + s.n, 0);
 const topiva = (c: City, z: St[]) =>
   volne(z, 'uhli') + volne(z, 'vorkut') * 2 + Math.floor(volne(z, 'drevo') * (uhliDen(c) ? 1 / 3 : HORI.drevo / HORI.uhli));
-const uSebe = (c: City) => (c.id === obecM(S.city) ? S.inv : []);
+/** Je hráč zrovna u něj doma? Druhá čtvrť téhož města už není doma: batoh ani hlad odtamtud nepočítej. */
+const tuJe = (c: City) => c.id === odVlaku(S.city);
+const uSebe = (c: City) => (tuJe(c) ? S.inv : []);
 export function zasobyDomu(): Record<Rada['k'], number> {
   const c = S.cities[domov()];
   if (!c) return { jidlo: 0, teplo: 0 };
@@ -112,13 +114,14 @@ export function priprava(): Rada[] {
     pulnoci = Math.max(0, Math.ceil((v.do - prvni) / 1440)),
     doPosledni = pulnoci ? (prvni - od) / 1440 + pulnoci - 1 : 0,
     // hráč sní za den zhruba tři jídla
-    hrac = c.id === obecM(S.city) ? 3 : 0,
+    hrac = tuJe(c) ? 3 : 0,
     // co už v kamnech je, to do vánice dohoří samo: přikládat se začne, teprve až vyhasnou
     zhave = clamp(((c.topi || 0) - od) / 1440, 0, d),
     lide = Math.ceil(snedi(c) - 1e-6),
     parta = Math.ceil(snidaniDen(c) - 1e-6),
     topi = Math.ceil(uhliDen(c) * topiNavic(c) - 1e-6),
-    kamna = c.stations.kamna ? (1440 / HORI.uhli) * topiNavic(c) : 0,
+    // přikládá se, jen když je hráč doma, a kdo kamna hlídá, tomu vydrží dvakrát tak dlouho
+    kamna = c.stations.kamna && tuJe(c) ? ((1440 / HORI.uhli) * topiNavic(c)) / hlidaKamna(c) : 0,
     /** Musí to stačit všem dohromady a sousedům navíc ve skladu, na ten jediný dosáhnou. V batohu to má hráč jen pro sebe a pro kamna. */
     rada = (
       k: Rada['k'],
@@ -164,7 +167,7 @@ export function priprava(): Rada[] {
   return o;
 }
 /** Kolikrát víc se ve vánici spálí. Utěsněná okna to skoro srovnají. */
-export const topiNavic = (c: City) => (S.van && c.kraj === S.van.kr && c.id === domov() ? (S.van.ut ? 1.15 : 1.6) : 1);
+export const topiNavic = (c: City) => (S.van && c.kraj === S.van.kr && c.id === domov() ? (maU('ut', c.id) ? 1.15 : 1.6) : 1);
 /** Totéž, ale jen dokud zuří. */
 export const topiVanice = (c: City) => (zuri(c.kraj) ? topiNavic(c) : 1);
 export type Ukon = 'ut' | 'lano';
@@ -178,11 +181,16 @@ export const UKONY: Record<Ukon, { cs: string; ic: string; t: string; da: [strin
     min: 30
   }
 };
+/** Je to hotové v tomhle domě? Lano i okna patří tomu dvoru, kde na nich někdo pracoval, ne celému kraji. */
+export const maU = (k: Ukon, id: string): boolean => {
+  const x = S.van?.[k];
+  return Array.isArray(x) ? x.includes(id) : !!x && id === domov();
+};
 export const chybiU = (k: Ukon) => UKONY[k].da.filter(([i, n]) => volne(S.inv, i) + volne(S.store, i) < n);
 export function udelejU(G: Hra, k: Ukon): boolean {
   const v = S.van;
-  if (!v || v[k] || !jeDomov(G.c) || G.poSmrti() || !odpracuj(G, UKONY[k].min, stranou([S.store, S.inv], UKONY[k].da))) return false;
-  v[k] = 1;
+  if (!v || maU(k, G.c.id) || !jeDomov(G.c) || G.poSmrti() || !odpracuj(G, UKONY[k].min, stranou([S.store, S.inv], UKONY[k].da))) return false;
+  v[k] = [...(v[k] === 1 ? [domov()] : v[k] || []), G.c.id];
   G.xp(20);
   G.save();
   return true;
@@ -202,7 +210,7 @@ export function odhazej() {
 }
 /** O kolik stupňů je venku hůř než v obyčejné vánici. U lana se jde rovnou a v závětří. */
 export const zimaNavic = (G: { floor: any; yard?: any; me: any }) =>
-  !G.floor && zuri() ? (S.van!.lano && G.yard?.inZone(G.me.x, G.me.z) ? 0 : 12) : 0;
+  !G.floor && zuri() ? (maU('lano', odVlaku(S.city)) && G.yard?.inZone(G.me.x, G.me.z) ? 0 : 12) : 0;
 
 // ——— co se mezitím děje ———
 /** Další díl: co se doma stane. Vrátí false, když teď nemá co. */
@@ -238,7 +246,7 @@ function poryv(G: Hra) {
   audio.sfx('wind', { vol: R.f(0.25, 0.6), rate: R.f(0.75, 1.15), pan: o ? clamp((o.x - o.z - G.me.px + G.me.pz) / 9, -0.8, 0.8) : 0 });
   if (R.ch(0.45)) setTimeout(() => audio.sfx('squeak', { vol: 0.14, rate: R.f(0.5, 0.8), tlum: 0.5 }), 500);
   zachvej(G, G.me.px, G.me.pz, 8, R.int(180, 520));
-  if (!o || S.van!.ut) return;
+  if (!o || maU('ut', G.c.id)) return;
   for (let i = 0; i < 10; i++)
     castice(G).dej('snih', o.x + (o.s === 'N' ? R.f(0.1, 0.9) : 0.3), F.y + R.f(1.1, 2.1), o.z + (o.s === 'W' ? R.f(0.1, 0.9) : 0.3), {
       v: o.s === 'N' ? [R.f(-0.2, 0.2), -0.1, R.f(0.6, 1.5)] : [R.f(0.6, 1.5), -0.1, R.f(-0.2, 0.2)],

@@ -173,7 +173,7 @@ export const FRAKCE: Frakce[] = [
       ['petrolejka', 2]
     ],
     skutek: [
-      ['ukoly', 1, () => 'Splň někomu slib'],
+      ['ukoly', 1, () => 'Splň něčí prosbu nebo lístek z nástěnky'],
       ['okna', 4, n => `Rozsviť ${mn(n, 'okno', 'okna', 'oken')}`],
       ['dary', 2, n => `Obdaruj ${mn(n, 'člověka', 'lidi', 'lidí')}`]
     ]

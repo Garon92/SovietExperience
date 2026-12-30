@@ -120,9 +120,9 @@ const POH_CLOVEK = [
     'Chci, aby ji někdo viděl na tom místě. Já už tam nedojdu.'
   ],
   POH_STRAZCE = ['Nechal ji tu někdo, kdo šel dál. Třeba ho potkáš.', 'Tady se ještě svítí. Jak je to tam, nevím. Běž se podívat.'];
-/** Kdo má dnes naspěch, odpoví na dvě otázky a dost. */
+/** Kdo má dnes naspěch, odpoví na dvě otázky a dost, ať jsou jakékoliv. */
 const spech = (n: Npc) =>
-  nalada(n.c!) === 'spech' && ['tip', 'zpravy', 'osobe', 'lidi'].reduce((a, k) => a + (n.hot[k] || 0), 0) > 1 ? 'spěchá' : undefined;
+  nalada(n.c!) === 'spech' && ['tip', 'zpravy', 'osobe', 'lidi'].reduce((a, k) => a + (n.hot[k] || 0), 0) > 1 ? 'dnes už spěchá' : undefined;
 const vlidne = (n: Npc) => (um('recVlidne') ? 1 : 0) + n.mood;
 const nej = (c: Clovek): [Dov, number] => (Object.entries(c.dov).sort((a, b) => b[1]! - a[1]!)[0] || ['mec', 5]) as any;
 /** Dá se to dát z ruky? Co je zamčené, vylepšené nebo pojmenované, to se ani nenabídne. */
@@ -140,7 +140,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
     // třetí dárek zavře nabídku, i když je zrovna otevřená
     if ((n.hot.dar || 0) > 2) return [{ id: 'nic', cs: 'Dneska už si nic nevezme', ic: 'x', off: 'zkus to zítra' }];
     const L = S.inv.filter(s => jdeDat(s) && (JIDLO_DARY.includes(s.i) || CO_DAR.includes(s.i) || s.i === c.pn));
-    for (const s of L.sort((a, b) => val({ ...a, n: 1 }) - val({ ...b, n: 1 })).slice(0, 9))
+    for (const s of L.sort((a, b) => val({ ...a, n: 1 }) - val({ ...b, n: 1 })))
       o.push({
         id: 'dej:' + klicKusu(s),
         cs: it(s).cs,
@@ -155,8 +155,8 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
     return o;
   }
   if (sub === 'ptat') {
-    o.push({ id: 'tip', cs: 'Kde něco je?', ic: 'search', t: 'Označí byt na mapě. Lhář si vymýšlí.', off: n.hot.tip ? 'to už víš' : undefined });
-    o.push({ id: 'zpravy', cs: 'Co je nového?', ic: 'note', t: 'Nájezdy a co se povídá.', off: n.hot.zpravy ? 'to už víš' : undefined });
+    o.push({ id: 'tip', cs: 'Kde něco je?', ic: 'search', t: 'Označí byt na mapě. Lhář si vymýšlí.', off: n.hot.tip ? 'to už víš' : spech(n) });
+    o.push({ id: 'zpravy', cs: 'Co je nového?', ic: 'note', t: 'Nájezdy a co se povídá.', off: n.hot.zpravy ? 'to už víš' : spech(n) });
     o.push({
       id: 'osobe',
       cs: 'A co ty?',
@@ -164,7 +164,7 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
       t: 'Poznáš povahu nebo co umí. Někdy víc.',
       off: (n.hot.osobe || 0) > 2 ? 'víc neřekne' : spech(n)
     });
-    o.push({ id: 'lidi', cs: 'Kdo tu ještě je?', ic: 'people', t: 'Kdo bydlí poblíž a jaký je.', off: n.hot.lidi ? 'to už víš' : undefined });
+    o.push({ id: 'lidi', cs: 'Kdo tu ještě je?', ic: 'people', t: 'Kdo bydlí poblíž a jaký je.', off: n.hot.lidi ? 'to už víš' : spech(n) });
     if (c.rec || neumiJidla().length)
       o.push({
         id: 'recept',

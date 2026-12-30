@@ -9,7 +9,7 @@ import { dilyVeci, druhVeci, hodiSe, MISTDALSICH, opravaZa, puvodni, slozeny, UP
 import { DOVCS, Dov } from '../data/postava';
 import { audio } from '../audio/audio';
 import { cvic } from './vyvoj';
-import { NIC, odpracuj, stranou } from './prace';
+import { NIC, dohromady, naStole, odpracuj, stranou } from './prace';
 import { R } from '../core/rng';
 import { ponkVsude, rodak } from './pravidla';
 import { jakoNove } from './vliv';
@@ -256,6 +256,8 @@ export function vyrob(G: Hra, r: Recept, k = 1, V?: St[], pol = false): boolean 
 /** Kde věc leží: batoh, sklad, auto venku nebo hromádka či skříň po ruce. */
 export const misto = (s: St): St[] | null =>
   [S.inv, S.store, ...autaTu().map(a => a.nak), ...Object.values(cityS().boxes || {})].find(L => L.includes(s)) || null;
+/** Má ho hráč ještě? Zatímco pracoval na jiném, mohl si ho ze skladu někdo vzít. */
+export const maHo = (s: St): boolean => Object.values(S.eq).includes(s) || !!misto(s);
 export const dily = (s: St): string[] => s.mt || puvodni(ITEMS[s.i]);
 export function cenaDilu(s: St, i: number, m: string): [string, number][] {
   return [[m, dilyVeci(ITEMS[s.i])[i].n]];
@@ -267,7 +269,7 @@ export function vymen(G: Hra, s: St, i: number, m: string): boolean {
   // z čeho se ten díl nedělá, tím se nevymění
   if (!dilyVeci(ITEMS[s.i])[i]?.na.includes(m)) return false;
   const c = cenaDilu(s, i, m);
-  if (G.poSmrti() || !dosah(G, s) || !odpracuj(G, 20, stranou(zasobyPrace(G), c))) return false;
+  if (G.poSmrti() || !maHo(s) || !dosah(G, s) || !odpracuj(G, 20, dohromady(naStole(misto(s), s), stranou(zasobyPrace(G), c)))) return false;
   const stare = dily(s),
     st = stare[i];
   const zpet = zDilu(s, i);
@@ -377,11 +379,12 @@ const nejhorsi = (G: Hra, i: string): St | undefined =>
     .flatMap(L => L.filter(s => s.i === i && !svoje(s)))
     .sort((a, b) => (a.q || 0) - (b.q || 0) || (b.o || 0) - (a.o || 0))[0];
 export function uprav(G: Hra, s: St, id: string): boolean {
-  if (G.poSmrti() || braniUprave(G, s, id)) return false;
+  if (G.poSmrti() || !maHo(s) || braniUprave(G, s, id)) return false;
+  const stul = naStole(misto(s), s);
   // baterka, nůž nebo dalekohled jdou na úpravu jako určitý kus, a až se sundá, vrátí se zase ten
   const kus = UPR[id].need.filter(([i]) => ITEMS[i].slot).map(([i]) => nejhorsi(G, i))[0],
     vzor = kus && { ...kus, n: 1 };
-  if (!odpracuj(G, 35, stranou(zasobyPrace(G), UPR[id].need))) return false;
+  if (!odpracuj(G, 35, dohromady(stul, stranou(zasobyPrace(G), UPR[id].need)))) return false;
   s.up = [...(s.up || []), id];
   if (vzor) (s.dil ||= {})[id] = vzor;
   prebytek(s);
@@ -394,7 +397,7 @@ export function uprav(G: Hra, s: St, id: string): boolean {
   return true;
 }
 export function sundej(G: Hra, s: St, id: string) {
-  if (G.poSmrti() || !s.up?.includes(id) || !odpracuj(G, 10)) return;
+  if (G.poSmrti() || !maHo(s) || !s.up?.includes(id) || !odpracuj(G, 10, naStole(misto(s), s))) return;
   s.up = (s.up || []).filter(x => x !== id);
   if (!s.up.length) delete s.up;
   prebytek(s);
@@ -425,7 +428,8 @@ export function braniOprave(G: Hra, s: St): string {
   return '';
 }
 export function oprav(G: Hra, s: St): boolean {
-  if (G.poSmrti() || braniOprave(G, s) || !odpracuj(G, 25, stranou(zasobyPrace(G), cenaOpravy(s)))) return false;
+  if (G.poSmrti() || !maHo(s) || braniOprave(G, s)) return false;
+  if (!odpracuj(G, 25, dohromady(naStole(misto(s), s), stranou(zasobyPrace(G), cenaOpravy(s))))) return false;
   s.o = dnoOpravy(G) || undefined;
   cvic('mec', 45, 'opr:' + s.i);
   audio.sfx('build');

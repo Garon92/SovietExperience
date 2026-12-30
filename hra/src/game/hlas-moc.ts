@@ -176,6 +176,7 @@ export function splnenoMoc(G: Hra, moc: 'svetlo' | 'dum' | 'pan', co: string) {
     const v = vel(u.hl!),
       N: string[] = [];
     stat('slibyHlasu');
+    stat('prosby');
     G.xp(moc === 'pan' ? 220 : 110);
     // děkuje kraj, kde to bylo, ne ten, kde hráč zrovna stojí
     povest('k:' + (misto(u.mesto)?.kraj || 'stred'), moc === 'pan' ? 10 : 6);

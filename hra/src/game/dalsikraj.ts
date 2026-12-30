@@ -12,6 +12,7 @@ import { mn } from '../core/rod';
 import { SOUSEDI } from './moc';
 import { autaTu, smena } from './obchod';
 import { zasobaJen } from './jentady';
+import { jeMale, kMestu, odVlaku } from '../data/mista';
 import { domov } from './svet';
 import { hl } from './hlasy';
 import { klicTrati, naTrati, poKolejich, trate, usek } from './koleje';
@@ -92,7 +93,9 @@ export function soused(): Soused | null {
   const M = namape(),
     tu = cityS()?.kraj || '';
   // hráč už dojel, kam měl: teď jde o to dojít k pultu, ne jet o město dál
-  if (tu !== domaKraj() && KRAJOVA[tu] && M[tu] == null && zasobaJen() > 0) return { kraj: tu, m: S.city, den: 0, tady: true };
+  // na hrázi, letišti ani v sovchoze žádný trh není
+  if (tu !== domaKraj() && KRAJOVA[tu] && M[tu] == null && !jeMale(odVlaku(S.city)) && zasobaJen() > 0)
+    return { kraj: tu, m: S.city, den: 0, tady: true };
   const p = klicCest() + '|' + Object.keys(M).length;
   if (p === paS && paK.every(platiCesta)) return soN;
   paS = p;
@@ -116,7 +119,9 @@ export function soused(): Soused | null {
     })
     // těžký kus se na zádech daleko nenese: pěšky má přednost to, co se vejde do kapsy
     .sort((a, b) => a.den + tiha(a) - b.den - tiha(b));
-  return (soN = L[0] || null);
+  // na hrázi nebo v sovchoze cizího kraje: jeho město je za kopcem a pult má plný
+  const u = jeMale(odVlaku(S.city)) && L.find(x => x.m === kMestu(S.city) && !(S.cities[x.m] && zasobaJen(x.m) < 1));
+  return (soN = u || L[0] || null);
 }
 const dnu = (d: number) => (d < 0.75 ? 'půl dne' : mn(Math.max(1, Math.round(d)), 'den', 'dny', 'dní'));
 /** Úkoly, které vedou ven z rodného kraje: [po kterém úkolu přijdou na řadu, úkol]. */

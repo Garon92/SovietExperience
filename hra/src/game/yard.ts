@@ -1334,11 +1334,11 @@ export class Yard {
   }
   // ——— zdroje a jejich slabiny ———
   /** Kolik by zdroj dal právě teď. Kotli dojde uhlí, větrníku vítr, kolu tekoucí voda, agregátu teplo. */
-  vykon(m: Mach): number {
+  vykon(m: Mach, /** jako by ho čidlo nedrželo vypnutý */ zapnuty = false): number {
     const kw = -(this.def(m.k).kw || 0),
       E = this.env,
       l = STUPNE[m.lv || 0];
-    if (m.hp <= 0 || m.po || this.rt.get(m)?.vyp) return 0;
+    if (m.hp <= 0 || m.po || (!zapnuty && this.rt.get(m)?.vyp)) return 0;
     // hoří jen vybrané palivo, zbytek jiného v kotli nehřeje
     const pal = this.rec(m)?.in[0]?.[0],
       hori = m.p > 0 || (!!pal && (m.in[pal] || 0) >= 1);
@@ -1388,27 +1388,55 @@ export class Yard {
       [a, b] = this.mid(m);
     return Math.hypot(x - a, z - b) <= REFLEKTOR.r + 1e-6;
   }
-  /** Pojede stroj, až v noci přijdou? Do té doby může být den, klid a čidla ho můžou držet vypnutý. */
-  vNajezdu(m: Mach): boolean {
-    const r = this.rt.get(m),
-      N = r && r.net >= 0 ? this.nets[r.net] : null,
-      kw = this.kwOf(m);
-    if (!r || m.hp <= 0 || m.po) return false;
-    if (this.def(m.k).cat !== 'obrana' || !(kw > 0)) return r.st === 'jede';
-    if (!N) return false;
-    const H: Hodnoty = { ...this.hodnoty, noc: true, najezd: true },
-      // čidla si pamatují, co řekla: tady se jen zkouší, tak na kopii
-      pojede = (q: Mach) =>
-        !q.kdy || bezi(structuredClone(q.kdy), { ...H, signal: s => this.velin && !!this.y.sig?.[s] && bezi(structuredClone(this.y.sig[s]), H) });
-    if (!pojede(m)) return false;
-    if (this.y.obr === 0 || !S.vyz.includes('prednost')) return this.satKdyby(m) > 0.4;
-    // obrana má přednost: dělí se jen mezi ni
-    const chce = this.y.m.reduce(
-      (a, q) =>
-        a + (this.rt.get(q)?.net === r.net && q.hp > 0 && !q.po && this.def(q.k).cat === 'obrana' && pojede(q) ? Math.max(0, this.kwOf(q)) : 0),
-      0
-    );
-    return (N.have + N.aku) / chce > 0.4;
+  /**
+   * Které stroje pojedou, až v noci přijdou. Do té doby může být den a klid, a čidla do té chvíle drží vypnuté i zdroje a
+   * spotřebiče. Proto se počítá celá síť, jak bude vypadat při nájezdu: kdo bude vyrábět, kdo si řekne o proud a kdo ho dostane.
+   */
+  poplach(): Set<Mach> {
+    const jede = new Set<Mach>(),
+      stav = (m: Mach) => this.rt.get(m)!,
+      A = this.y.m.filter(m => m.hp > 0 && this.rt.has(m)),
+      prednost = this.y.obr !== 0 && S.vyz.includes('prednost'),
+      tr = (m: Mach) => trida(m.pt, this.def(m.k).cat === 'obrana', m.k === 'velin', prednost),
+      // čidla a signály si pamatují, co řekla: tady se jen zkouší, tak na kopii
+      zkus = (velin: boolean) => {
+        const sig = structuredClone(this.y.sig || []),
+          H: Hodnoty = { ...this.hodnoty, noc: true, najezd: true, signal: s => velin && !!sig[s]?.on };
+        for (let i = 0; velin && i <= sig.length; i++) rozsvit(sig, H);
+        const smi = new Set(A.filter(m => !m.po && (!m.kdy || bezi(structuredClone(m.kdy), H)))),
+          B = this.nets.map(() => ({ zb: 0, n: [0, 0, 0] })),
+          maCo = (m: Mach) => m.p > 0 || (this.rec(m)?.in || []).every(([i, n]) => (m.in[i] || 0) >= n);
+        for (const m of smi) {
+          const r = stav(m),
+            N = B[r.net],
+            kw = this.kwOf(m);
+          if (!N) continue;
+          if (m.k === 'akumulator') N.zb += (m.e || 0) > 0 ? -kw : 0;
+          else if (kw < 0) N.zb += this.vykon(m, true);
+          else if (r.st === 'jede' || m.k === 'reflektor' || STALE.has(m.k) || (r.vyp && maCo(m))) N.n[tr(m)] += kw;
+        }
+        for (const [k, h] of Object.entries(this.c.haly || {})) {
+          const N = B[this.halaNet.get(k) ?? -1];
+          if (N && h.st === 'jede') N.n[trida(h.pt, false, false, prednost)] += HALA.kw * h.n;
+        }
+        return {
+          smi,
+          /** kolik z proudu, co chce, by stroj dostal */ dil: (m: Mach) => {
+            const N = B[stav(m).net],
+              t = tr(m);
+            if (!N) return 0;
+            let zb = N.zb;
+            for (let q = 0; q < t; q++) zb -= N.n[q];
+            return Math.max(0, Math.min(1, zb / (N.n[t] || this.kwOf(m))));
+          }
+        };
+      },
+      sv = this.y.m.filter(m => m.k === 'velin');
+    let Q = zkus(sv.length > 0);
+    // velín, na který se proud nedostane, žádný signál nerozsvítí
+    if (sv.length && !sv.some(m => Q.smi.has(m) && Q.dil(m) > 0.4)) Q = zkus(false);
+    for (const m of Q.smi) if (this.def(m.k).cat === 'obrana' && this.kwOf(m) > 0 ? Q.dil(m) > 0.4 : stav(m).st === 'jede') jede.add(m);
+    return jede;
   }
   // ——— řízení ———
   /** Co čidla vidí. Zásoby se v jednom kroku počítají jen jednou. */
@@ -1760,8 +1788,7 @@ export class Yard {
       if (t.q <= 0 || !n) continue;
       // po přestavbě v něm zůstalo, co už nikdo nechce: ať nezacpe, na co čekají stroje
       if (t.ch.size && !t.ch.has(t.co)) {
-        const s = t.m.find(m => m.k === 'sklad' && m.hp > 0);
-        if (s && this.maMisto(t.co)) this.doSkladu(t.co, 1);
+        if (t.m.some(berePrepad) && this.maMisto(t.co)) this.doSkladu(t.co, 1);
         // bez skladu na trase se vypustí do sudů, stejně jako když se trubka rozebere
         else add(S.store, mk(t.co, 1));
         t.q--;
@@ -1779,8 +1806,7 @@ export class Yard {
         }
       }
       if (t.q > t.max * 0.6 && !t.m.some(m => m.k === 'vydej' && m.f === t.co)) {
-        const s = t.m.find(m => m.k === 'sklad' && m.hp > 0);
-        if (s) while (t.q > t.max * 0.6 && this.maMisto(t.co)) (t.q--, this.doSkladu(t.co, 1));
+        if (t.m.some(berePrepad)) while (t.q > t.max * 0.6 && this.maMisto(t.co)) (t.q--, this.doSkladu(t.co, 1));
       }
       // co se nevejde ani do skladu, to spálí pochodeň
       if (t.q > t.max * 0.75)
@@ -2477,8 +2503,10 @@ export class Yard {
   /** Co stroji nikdo jiný nevozí: [věc, kolik se vejde, bez kolika stojí]. */
   private chce(m: Mach, r: Rt): [string, number, number][] {
     if (m.k === 'kulomet') {
-      const i = ['naboje762', 'naboje9', 'naboje12'].find(i => skl(i) > 0);
-      return i && !this.dostava(m, i) ? [[i, Math.floor(KULOMET.max / NABOJE[i]), 3]] : [];
+      // jakákoliv ráže, které je celá krabička; napřed ta, kterou mu nenosí nikdo jiný
+      const L = ['naboje762', 'naboje9', 'naboje12'].filter(i => skl(i) >= 1),
+        i = L.find(i => !this.dostava(m, i)) || L[0];
+      return i ? [[i, Math.floor(KULOMET.max / NABOJE[i]), 3]] : [];
     }
     if (m.k === 'ustav') {
       const u = cil();
@@ -2638,7 +2666,7 @@ export class Yard {
       if (!this.zeSkladu('soucastky', 1)) return this.set(r, 'ceka', 'soucastky');
       m.p = 0;
       // na co je potřeba člověk, to údržba nechá být a spraví aspoň plechy
-      if (sama(t)) t.po = undefined;
+      if (sama(t)) t.po = t.pd = undefined;
       else {
         const byl = t.hp <= 0;
         t.hp = Math.min(this.hpMax(t), t.hp + 60);
@@ -2979,5 +3007,7 @@ export class Yard {
     return this.y.m.filter(m => m.k === k && m.hp > 0).length;
   }
 }
+/** Sklad, do kterého může z potrubí stéct, co je navíc: stojí a nikdo v něm nepřekáží. */
+const berePrepad = (m: Mach) => m.k === 'sklad' && m.hp > 0 && !m.po;
 const sama = (m: Mach) => !!m.po && PORUCHY_SAMY.has(m.po);
 /** Poruchy, které zvládne údržba bez lidí. */ export const PORUCHY_SAMY = new Set(['lozisko', 'zkrat', 'ucpane', 'zamrzle']);

@@ -119,7 +119,7 @@ export function stehovaniOkno(ui: Ui, kam?: string) {
         .map(k => {
           const vz = k.id === 'jmena',
             on = vz || !bez.includes(k.id as Co),
-            cast = on && k.jede < k.chce - 0.01,
+            cast = on && (k.id === 'lide' ? k.ks < k.je : k.jede < k.chce - 0.01),
             t = k.id === 'sklad' ? `${Math.round(k.jede)}${cast ? ' z ' + Math.round(k.chce) : ''} beden` : cast ? `${k.ks} z ${k.je}` : String(k.je);
           return `<button class="${on ? 'on' : ''} ${vz ? 'tvrd' : ''}" ${vz ? '' : `data-r="${k.id}"`} ${T(k.cs, k.tip, [['místa', Math.ceil(k.chce) + ' beden']])}><i style="background:${BARVA[k.id]}"></i>${ic(k.ic)}<b>${k.cs}</b><small class="${cast && !k.ks ? 'z' : ''}">${on ? (cast && !k.ks ? 'nevejde se' : t) : 'zůstane'}</small><u></u></button>`;
         })

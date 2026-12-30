@@ -2,7 +2,7 @@
 import { mn } from '../core/rod';
 import { S, add, has, take, spend, vyndej, um, it, dayN, obdobi, stat, clamp, cityS, kusy, jeZam, kapsa } from '../core/state';
 import type { Crew, St, ZatarS } from '../core/state';
-import { palivoV } from './vliv';
+import { nakupV, neurodaV, palivoV, vykupV } from './vliv';
 import { R } from '../core/rng';
 import { misto, jeMale, kMestu } from '../data/mista';
 import { AUT, poKoleji } from '../data/auta';
@@ -155,17 +155,20 @@ const KASA = 0.5;
 const naZbozi = (W: Dvojice, palivo: number) => (W.hotove ? Math.max(0, Math.min(W.rub * KASA, W.rub - palivo)) : W.rub * KASA);
 /** Kolik řidič na trhu nejvýš koupí: díl zásoby, ale jen to, co město opravdu pustí. Poslední zbytek si nechává. */
 const kKoupi = (W: Dvojice, m: Konec, k: number, dil: number) => Math.min(W.zas(m, k) * dil, Math.max(0, W.zas(m, k) - W.spotreba(m, k) * LO));
+/** Řidič nakupuje a prodává na stejných trzích jako hráč: neúroda, tisk talónů i horší odbyt platí i pro něj. */
+const zaKus = (k: number) => BASE[k] * nakupV(ZBOZI[k].id) * (1 + PR());
+const odKusu = (k: number) => BASE[k] * neurodaV(ZBOZI[k].id) * vykupV() * (1 - PR()) * znakKvality(ZBOZI[k].i);
 /** Nákup n kusů na trhu: cena při tom roste. Každý kus se počítá zvlášť, ať vyjde stejně, když se zásilka rozdělí. */
 const zaKolik = (W: Dvojice, m: Konec, k: number, n: number) => {
   const u = W.spotreba(m, k),
     s = W.zas(m, k);
-  return BASE[k] * (cenaZasoby(u, s) - cenaZasoby(u, s - n)) * (1 + PR());
+  return (cenaZasoby(u, s) - cenaZasoby(u, s - n)) * zaKus(k);
 };
 /** Prodej n kusů: cena při tom padá. */
 const vynese = (W: Dvojice, m: Konec, k: number, n: number, uz = 0) => {
   const u = W.spotreba(m, k),
     s = W.zas(m, k) + uz;
-  return BASE[k] * (cenaZasoby(u, s + n) - cenaZasoby(u, s)) * (1 - PR()) * znakKvality(ZBOZI[k].i);
+  return (cenaZasoby(u, s + n) - cenaZasoby(u, s)) * odKusu(k);
 };
 /**
  * Bere se tím směrem náklad z vlastního skladu a vykládá se do vlastního? Volba patří k jednomu vybranému zboží:
@@ -209,7 +212,7 @@ function vyber(t: Jizda, W: Dvojice, m: Konec, { kap, tek, rz }: Vuz, palivo = 0
     if (n < 1) return { L: [], proc: 'sklad' };
     if (sve) n = Math.min(n, W.volno(cil, i));
     if (n < 1) return { L: [], proc: 'plno' };
-    if (!zeS) n = Math.min(n, naZbozi(W, palivo) / (BASE[k] * nasobek(W.spotreba(m, k), W.zas(m, k)) * (1 + PR())));
+    if (!zeS) n = Math.min(n, naZbozi(W, palivo) / (nasobek(W.spotreba(m, k), W.zas(m, k)) * zaKus(k)));
     n = Math.floor(n + 1e-6);
     // cena během nákupu roste: do té poloviny peněz se musí vejít celá dávka, ne jen první kus
     if (!zeS) while (n >= 1 && Math.round(zaKolik(W, m, k, n)) > naZbozi(W, palivo)) n--;
@@ -774,7 +777,8 @@ export function zalozTrasu(G: Hra, a: Auto, x: string, y: string, tam: string, z
   const ne = nachystej(a);
   if (ne) return ne;
   const t: Trasa = {
-    id: 't' + S.t.toString(36) + a.id.slice(-3),
+    // auto má trasu nejvýš jednu: s celou jeho značkou se dvě trasy nikdy nespletou
+    id: 't' + S.t.toString(36) + a.id,
     auto: a.id,
     a: x,
     b: y,
@@ -881,7 +885,9 @@ export function denTras(G: Hra, N: string[]) {
       delete t.opr;
     }
     delete t.bezM;
-    const mz = mzda(t.straz, t.ridic);
+    // vůz, který dnes určitě nevyjede, stráž nepotřebuje: na opravu nebo na čekání stačí mít na řidiče
+    const stojiJiste = (t.stoji || 0) > dayN() || a.st < STARE || !!jizda(G, a, t.a, t.b).ne,
+      mz = mzda(stojiJiste ? 0 : t.straz, t.ridic);
     // řidiči berou i talóny ze skladu, kus za rubl
     const tal = Math.min(Math.ceil(mz), has(kasa, 'talony')),
       hot = Math.max(0, mz - tal);

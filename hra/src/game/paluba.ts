@@ -20,6 +20,9 @@ export const JIST = 45,
 /** Co je odložené do hrnce na další várku: dokud se vaří, nikdo to nesní. */
 export const naVareni = new Map<string, number>();
 const zbudeNaVareni = (i: string) => !naVareni.get(i) || has(S.store, i) + has(S.inv, i) > naVareni.get(i)!;
+/** Kolik kusů z téhle hromady smí někdo sníst, aby na rozvařenou várku zbylo. */
+export const vedleHrnce = (L: St[], i: string) =>
+  naVareni.get(i) && (L === S.store || L === S.inv) ? Math.max(0, has(S.store, i) + has(S.inv, i) - naVareni.get(i)!) : Infinity;
 /** Co je v nákladu k snědku: od nejlevnějšího, a teprve když tam nic není, tak z batohu. Zamčené, vzácné a syrové zůstane. */
 export const kJidlu = (G: Hra): [St[], St][] =>
   [S.store, S.inv].flatMap(L =>
@@ -60,11 +63,11 @@ export function koupel(G: Hra) {
   const n = nejV(vlakJa()?.vag, 'koupel');
   if (!n || G.lock) return;
   if (dnes('koupel')) return void G.ui.toast('Voda se teprve ohřívá. Zítra bude zase horká', 'water');
-  pouzij('koupel');
   G.lock = true;
   audio.sfx('steam', { vol: 0.7 });
   G.fade(() => {
     G.lock = false;
+    pouzij('koupel');
     G.pass(30, { rest: true });
     if (G.poSmrti()) return;
     S.warm = 100;

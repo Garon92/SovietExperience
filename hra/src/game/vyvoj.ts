@@ -9,9 +9,12 @@ const ZISK = 0.42;
  */
 export function cvic(d: Dov, obt: number, klic = ''): number {
   const v = S.dov[d] || 0;
-  if (v >= 100) return 0;
+  // kdo u práce padl, ten se u ní nic nenaučil
+  if (v >= 100 || S.hp <= 0) return 0;
   let krat = 0;
   if (klic) {
+    // jedna práce může učit dvě věci najednou a žádná z nich není opakování té druhé
+    klic = d + ':' + klic;
     krat = opakovani(klic);
     S.cv[klic] = [krat ? S.cv[klic][0] : S.t, krat + 1];
     if (Object.keys(S.cv).length > 60) for (const x of Object.keys(S.cv)) if (S.t - S.cv[x][0] > 120) delete S.cv[x];

@@ -345,7 +345,9 @@ export function vysli(G: Hra, id: Rec, kde: Odkud, kz = ''): Vysledek {
 const povestV = (k: string, n: number) => k && (S.pov['k:' + k] = clamp((S.pov['k:' + k] || 0) + n, -100, 100));
 /** Ve všech městech, kde hráč něco má, se lidé přestanou tolik bát. */
 const uklidni = (n: number) => {
-  for (const c of Object.values(S.cities)) if (c.cis || c.id === domov()) cisla(c).strach = clamp(cisla(c).strach - n, 0, 100);
+  // čtvrti jednoho města mají čísla společná: každé město jen jednou
+  for (const x of new Set(Object.values(S.cities).flatMap(c => (c.cis || c.id === domov() ? [cisla(c)] : []))))
+    x.strach = clamp(x.strach - n, 0, 100);
 };
 
 // ——— co z toho je další dny ———

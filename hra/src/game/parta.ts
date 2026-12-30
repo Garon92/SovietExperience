@@ -77,6 +77,8 @@ export function hojeni(G: Game, min: number, spi: boolean, k = 1) {
   for (const q of S.parta)
     if (!lezi(q) && (q.hp || G.druzi?.some(u => u.crew === q))) pridejZdravi(G, q, (min * (spi ? 0.06 : 0.018) * k * zivoty(q)) / 100);
 }
+/** O kolik minut za den zkrátí léčení ošetřovna, na které ležící leží. */
+export const naLuzku = (c: City) => ((c.stations.lekar || 0) > 2 ? 1e6 : (c.stations.lekar || 0) * 480);
 /** Den doma: rány se zacelí, ošetřovna zvedá ležící. Vrátí, kdo zase vstal. */
 export function denZdravi(G: Game, c: City): Crew[] {
   const V: Crew[] = [];
@@ -86,7 +88,7 @@ export function denZdravi(G: Game, c: City): Crew[] {
     if (q.hp) pridejZdravi(G, q, zivoty(q) * (DEN_HOJENI + l * 0.3));
     if (!q.zran) continue;
     if (lezi(q)) {
-      if (l) q.zran -= l > 2 ? 1e6 : l * 480;
+      q.zran -= q.vyp ? 0 : naLuzku(c);
       if (lezi(q)) continue;
       q.hp = undefined;
     }

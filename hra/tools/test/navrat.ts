@@ -523,6 +523,46 @@ async function vse() {
       over(konec === 'dodělá' || (pred === otisk(G) && r === false), `trezor ${how}, ${konec}: ${pred} → ${otisk(G)}, ${r}`);
     }
   }
+  // ——— kdo u dveří padne, ten je neotevře, nic si nevezme a nic se nenaučí; a další rána nezmění, na co padl ———
+  for (const how of ['drat', 'pacidlo', 'noha', 'klice', 'kopat', 'zed', 'dynamit', 'svarecka'])
+    for (const kdy of ['časem', 'kopancem', 'žije'])
+      for (const brick of ['kopat', 'zed', 'dynamit'].includes(how) ? [true] : [false]) {
+        if (kdy === 'kopancem' && how !== 'noha') continue;
+        const { G, city } = nova(),
+          P = patro(G, city);
+        if (!P) continue;
+        const d = P.d;
+        d.brick = brick as any;
+        S.inv = [mk('drat', 3), mk('dynamit', 2), mk('klice', 3), mk('krumpac'), ...(how === 'pacidlo' ? [mk('pacidlo')] : [])];
+        S.eq = {};
+        S.hp = kdy === 'žije' ? 90 : 1;
+        G.ui.busy = async () => true;
+        G.crowChance = G.lockChance = () => 100;
+        G.crowKind = () => (how === 'noha' ? 'noha' : 'pacidlo');
+        G.hurt = Game.prototype.hurt;
+        G.poSmrti = Game.prototype.poSmrti;
+        G.die = () => (G.mode = 'konec');
+        G.pass = (m: number) => {
+          S.t += m;
+          if (kdy === 'časem') G.hurt(5, true, 'hlad');
+        };
+        G.mode = 'volno';
+        G.cim = '';
+        const dov = JSON.stringify(S.dov),
+          r = await Game.prototype.doorDo.call(G, d, how === 'noha' ? 'pacidlo' : how);
+        if (kdy === 'žije') {
+          over(S.hp > 0 && G.mode === 'volno', `dveře ${how}: živý padl`);
+          continue;
+        }
+        over(
+          r === 'nic' && d.lock > 0 && JSON.stringify(S.dov) === dov,
+          `dveře ${how}, padl ${kdy}: ${r}, zámek ${d.lock}, dovednosti ${JSON.stringify(S.dov) === dov}`
+        );
+        over(!G.c.gone?.['cihly|' + d.id] && has(S.inv, 'cihly') === 0, `dveře ${how}, padl ${kdy}: zeď je pryč`);
+        over(G.cim === (kdy === 'časem' ? 'hlad' : 'rany'), `dveře ${how}, padl ${kdy}: příčina ${G.cim}`);
+        G.hurt(3, true, 'mraz');
+        over(G.cim === (kdy === 'časem' ? 'hlad' : 'rany') && S.hp === 0, `dveře ${how}: rána po porážce změnila příčinu na ${G.cim}`);
+      }
   // Pravidlo pro celou hru: výsledek ukazatele práce se nesmí zahodit.
   const projdi = (d: string): string[] =>
     fs

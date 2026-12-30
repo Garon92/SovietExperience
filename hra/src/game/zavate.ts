@@ -10,6 +10,7 @@ import { sezona } from '../world/sezona';
 import { jeMale } from '../data/mista';
 import { vezmi } from './kulisy';
 import { domov, maDomov } from './svet';
+import { maU } from './vanice';
 
 /** Kolik dní po vánici zůstane město zaváté. */
 const LEZI = 5;
@@ -18,8 +19,8 @@ export function klicZavati(c: City | undefined): number {
   if (!S || !c?.kraj) return 0;
   const v = S.van,
     p = S.povan;
-  if (v?.zac && v.kr === c.kraj && S.t < v.do) return (S.t - v.od > 960 ? 2 : 1) + (v.lano ? 10 : 0) + (v.dv && c.id === domov() ? 20 : 0);
-  if (v && c.id === domov() && v.lano) return 10;
+  if (v?.zac && v.kr === c.kraj && S.t < v.do) return (S.t - v.od > 960 ? 2 : 1) + (maU('lano', c.id) ? 10 : 0) + (v.dv && c.id === domov() ? 20 : 0);
+  if (v && maU('lano', c.id)) return 10;
   return p && p.kr === c.kraj && S.t - p.d < LEZI * 1440 && sezona(c.kraj, obdobi()).snih > 0.3 ? 3 : 0;
 }
 /** Rozmístí závěje. Vždycky stejně po celou jednu vánici, jen jich přibývá. */

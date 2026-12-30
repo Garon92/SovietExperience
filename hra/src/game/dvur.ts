@@ -314,7 +314,8 @@ export class Dvur extends Game {
   /** Dvůr, jak ho uvidí nájezd: co opravdu běží, to se počítá. */
   dvorek(): Dvorek {
     const Y = this.yard;
-    return { c: this.c, sklad: S.store, dum: this.defense(), kour: Y.kour(), bezi: k => Y.y.m.filter(m => m.k === k && Y.vNajezdu(m)).length };
+    let L: Set<Mach> | null = null;
+    return { c: this.c, sklad: S.store, dum: this.defense(), kour: Y.kour(), bezi: k => [...(L ||= Y.poplach())].filter(m => m.k === k).length };
   }
   /** O kolik lidí víc přijde za kouřem z pecí a kotlů. */
   kourem() {

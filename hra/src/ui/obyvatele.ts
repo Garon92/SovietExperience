@@ -29,7 +29,8 @@ import {
   stropy,
   topiSe,
   trpi,
-  obranaM
+  obranaM,
+  strachM
 } from '../game/obyvatele';
 import { stopaOpravy } from '../game/okoli';
 import { rozestavene, STAVENI } from '../game/pristav';
@@ -139,7 +140,7 @@ export function lideDoma(ui: Ui, host: HTMLElement) {
         p = x.n === Infinity ? 1 : x.n > 0 ? Math.min(1, n / x.n) : 1,
         r: [string, string | number, number?][] = [['unese lidí', kolik(x.n)]];
       if (x.k === 'misto') r.push(['opravených vchodů', Object.values(c.houses).filter(opraveny).length]);
-      if (x.k === 'bezpeci') r.push(['obrana', obranaM(c)], ['strach ve městě', Math.round(c.cis?.strach ?? 45)]);
+      if (x.k === 'bezpeci') r.push(['obrana', obranaM(c)], ['strach ve městě', Math.round(strachM(c))]);
       if (x.k === 'teplo' && !topiSe(c)) r.push(['teď je teplo', 'netopí se']);
       else if (x.k === 'teplo' && topiMesto(c)) r.push(['teplárna', 'topí všem', 1]);
       return `<div class="obrd ${x.k === b.k ? 'brz' : ''}" ${T(v.cs, v.t, r)}>${ic(v.ic)}<span>${v.cs}</span><u><i style="width:${Math.round(p * 100)}%"></i></u><b>${kolik(x.n)}</b></div>`;

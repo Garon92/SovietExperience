@@ -32,8 +32,10 @@ export const mytoV = () => (dar('k:jih') ? -1 : hacek('myto') ? 1 : 0);
 // ——— obchod ———
 export const prirazkaV = () => (prizen('koop') >= 1 ? 0.8 : 1);
 export const prirazkaM = () => (dar('prirazka') ? 0.03 : 0);
+/** Kolikrát je kvůli neúrodě dražší: při nákupu i při prodeji. */
+export const neurodaV = (zb?: string) => (zb === 'obili' && hacek('neuroda') ? 2 : 1);
 /** Neúroda zdvojnásobí obilí, horší odbyt srazí výkup. Tisk talónů zvedá všechny ceny stejně. */
-export const nakupV = (zb?: string) => (1 + (S.moc?.infl || 0)) * (zb === 'obili' && hacek('neuroda') ? 2 : 1);
+export const nakupV = (zb?: string) => (1 + (S.moc?.infl || 0)) * neurodaV(zb);
 export const vykupV = () => (1 + (S.moc?.infl || 0) * 0.5) * (hacek('odbyt') ? 6 / 7 : 1) * (1 + 0.03 * druz('spoj')) * (spojenecM(4) ? 1.06 : 1);
 export const pultNavic = () => (dar('k:dalny') ? 3 : 0);
 /** Zákaz vycházení: po šesté večer je trh prázdný. */

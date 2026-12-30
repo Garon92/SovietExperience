@@ -124,7 +124,7 @@ import { KRAJANE, DRUH, POVAHY } from '../data/nepratele';
 import { panUvod, ppmVeze, naladaVeze, tikVez, vezTed, vstupVez } from './moskva-vez';
 import { tikUlice } from './moskva-ulice';
 import { tikVystava, usadVystavu } from './moskva-vystava';
-import { naladaMetra, teploDole, tikMetro, vstupMetro } from './moskva-metro';
+import { dokonciSestup, naladaMetra, teploDole, tikMetro, vstupMetro } from './moskva-metro';
 import { srovnejVenku, zapis as odlozil } from './odlozene';
 import { mistoU, naladaPodz, obsadPodz, opustPodz, teploPodz, tikPodz, vstupPodz } from './podzemi';
 import * as umim from './umim';
@@ -462,6 +462,7 @@ export class Game {
     else this.view.reveal(...this.city.start!, 26);
     this.lit();
     if (!this.naMisto()) this.domu();
+    dokonciSestup(this as any);
     this.nacita = false;
   }
   /** Zapíše, kde hráč stojí, ať po načtení pokračuje odtamtud. V boji platí místo, kde byl před ním. */
@@ -2517,6 +2518,8 @@ export class Game {
   }
   /** `kdo` = čí rána to byla; bez něj za pád nemůže nikdo, ani ten, kdo hráče složil minule. */
   hurt(n: number, soft = false, cim: 'mraz' | 'hlad' | 'rany' = 'rany', kdo: Game['zabil'] = null) {
+    // kdo už padl, tomu další rána nic neudělá a nezmění, na co padl
+    if (this.mode === 'konec' && S.hp <= 0) return;
     this.cim = cim;
     this.zabil = kdo;
     S.hp -= n;
@@ -3691,6 +3694,8 @@ export class Game {
     this.me.play('idle');
     if (cele === false || this.mode !== 'volno') return 'nic';
     this.pass(how === 'drat' ? 6 : 3);
+    // koho dorazí až kopanec, ten už dveře neotevře
+    if (!this.poSmrti() && how === 'pacidlo' && this.crowKind() === 'noha') this.hurt(2, true);
     if (this.poSmrti()) return 'nic';
     if (tise) h.paka = 1;
     const v = hod(p, how === 'drat' ? 'zamek' : 'paceni');
@@ -3704,7 +3709,6 @@ export class Game {
       S.nrg = clamp(S.nrg - 2, 0, 100);
       if (this.crowKind() === 'noha') {
         S.nrg = clamp(S.nrg - 4, 0, 100);
-        this.hurt(2, true);
       }
     }
     if (v.ok) {

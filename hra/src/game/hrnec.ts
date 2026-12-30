@@ -106,9 +106,10 @@ export function uvar(G: Hra, L: string[]): Jidlo | null {
     j = coZToho(X),
     na = ohen(G);
   if (!j || !na) return null;
-  if (na === 'kamna' && !zatop(G)) return null;
   const Q = G.isHome() ? [S.inv, S.store] : [S.inv];
   for (const i of new Set(X)) if (Q.reduce((a, l) => a + has(l, i), 0) < X.filter(x => x === i).length) return null;
+  // přikládá se, až když je co vařit
+  if (na === 'kamna' && !zatop(G)) return null;
   // porce se počítají z toho, co je v hrnci teď: než se to uvaří, může se změnit, co je doma
   const p = j === BRECKA ? 1 : porci(X.length);
   const vPorciJe = String(vPorci(j, X, p)),

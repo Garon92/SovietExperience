@@ -441,6 +441,8 @@ export interface MosS {
   /** co se stalo jednou provždy */ byl: Record<string, number>;
   /** pavilony výstaviště: kraj → den */ pav: Record<string, number>;
   /** co už je rozsvícené a ještě za to není odměna: scéna nedoběhla do konce */ dluzi?: string[];
+  /** sestup z výstaviště do metra už běží: dojde se až dolů, i když se hra zavře na půl cesty */ dolu?: 1;
+  /** hráč omdlel a ještě se neprobral: 'čtvrť/patro' věže, nebo 'ulice' */ mdlo?: string;
   /** hráč padá o patro níž: čtvrť, patro, co se řekne, kolik to bolí. Platí, i když se hra zavře dřív, než dopadne */ pad?: [
     number,
     number,
@@ -1022,8 +1024,8 @@ export interface VanS {
   /** kdy přijde další díl */ dal: number;
   /** co už se stalo */ b: string[];
   /** začala */ zac?: 1;
-  /** utěsněná okna, lano přes dvůr */ ut?: 1;
-  lano?: 1;
+  /** ve kterých domech jsou utěsněná okna a na kterých dvorech natažené lano; 1 = doma, ze starší hry */ ut?: 1 | string[];
+  lano?: 1 | string[];
   /** kdy hráč naposledy odházel dveře */ dv?: number;
   /** kolik dní bylo doma zle (starší hry: jen součet) */ zle?: number;
   /** kde lidem chybělo jídlo nebo teplo a kolikrát */ kde?: Record<string, number>;
@@ -1696,6 +1698,8 @@ export const stejnyKus = (a: St, b: St) =>
       // díly z jiného materiálu vyměnil hráč v dílně: taková zbraň je jen jedna
       String(a.mt || '') === String(b.mt || '') &&
       a.rc === b.rc &&
+      // střih jiného kraje je na kusu vidět
+      (a.kr || '') === (b.kr || '') &&
       String(a.m || '') === String(b.m || '')));
 // ——— zámek a „nosit u sebe“ ———
 /** Výbava a pojmenované věci se zamykají po kusech, ostatní po druzích. */
@@ -1942,6 +1946,14 @@ export const boureCeka = (d = dayN()) => {
   const a = boureDne(d),
     ciste = ((S.jasno || 0) - (d - 1) * 1440) / 60;
   return a < 0 || ciste >= a + 5 ? -1 : Math.max(a, ciste);
+};
+/** Od kolika hodin ten den zuří ohlášená velká vánice v kraji, kde hráč je; 0 = už od půlnoci, −1 = ten den ne. */
+export const velkaDne = (d = dayN()) => {
+  const v = S.van,
+    t0 = (d - 1) * 1440;
+  return !v || cityS()?.kraj !== v.kr || v.do <= Math.max(t0, S.jasno || 0) || v.od >= t0 + 1440
+    ? -1
+    : Math.max(0, v.od - t0, (S.jasno || 0) - t0) / 60;
 };
 /** Vánice: některé dny na pár hodin, 0 až 1. V poušti místo ní písečná bouře. */
 export const storm = () => {

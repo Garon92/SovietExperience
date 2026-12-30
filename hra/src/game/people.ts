@@ -6,7 +6,7 @@ import { S, coJeTo, St, Clovek, add, mk, val, mod, has, cityS, spend, take, it, 
 import { Trait, SAY } from '../data/rules';
 import { ITEMS } from '../data/items';
 import { nasobek } from './obchod';
-import { novyClovek, pozdrav, ranec, znami, maRys, sklon, veta, vekSk } from './lide';
+import { novyClovek, odhal, pozdrav, ranec, znami, maRys, sklon, veta, vekSk } from './lide';
 /** Zná hráč jeho jméno? Obchodníka zná každý, ostatní až od chvíle, kdy se s ním dal do řeči. */
 export const znaJmeno = (n: Npc) => !!(n.known || n.trader || S.lide[n.c?.id || '']);
 /** Jak se o něm všude píše. */
@@ -58,10 +58,10 @@ const STARE: Record<string, Trait> = {
   zbabely: 'zoufaly',
   opilec: 'zoufaly'
 };
-export const povaha = (c: Clovek): Trait =>
-  (['poctivy', 'lakomy', 'zoufaly', 'lhar', 'blazen', 'drsny', 'hodny'] as Trait[]).find(x => c.rysy.includes(x)) ||
-  c.rysy.map(x => STARE[x]).find(Boolean) ||
-  'poctivy';
+const POVAHY: Trait[] = ['poctivy', 'lakomy', 'zoufaly', 'lhar', 'blazen', 'drsny', 'hodny'];
+/** Vlastnost, která je na něm vidět nejvíc: podle ní se chová v obchodě. */
+export const hlavniRys = (c: Clovek): string => POVAHY.find(x => c.rysy.includes(x)) || c.rysy.find(x => STARE[x]) || c.rysy[0];
+export const povaha = (c: Clovek): Trait => POVAHY.find(x => c.rysy.includes(x)) || c.rysy.map(x => STARE[x]).find(Boolean) || 'poctivy';
 /** Postaví člověka na místo. Stejné místo = stejný člověk, dokud neodejde; někdy se potká známý. */
 export function makeNpc(
   id: string,
@@ -174,6 +174,8 @@ export function ulozRance() {
 export function zClovek(id: string, c: Clovek, seed: number, trader = false): Npc {
   // kdo si otevřel stánek, ten prodává, i když ho hráč zná z ulice
   trader ||= !!c.kram;
+  // kdo má paměť na tváře, ten pozná to hlavní dřív, než druhý promluví
+  if (S.str.includes('pamet') && hlavniRys(c)) odhal(c, hlavniRys(c));
   const jinde = prevezmi({ c }),
     z = c.dnes?.[0] === dayN() ? c.dnes : null,
     ma = z ? { goods: z[1].map(s => ({ ...s })), rub: z[2] } : denni(c, seed, trader),

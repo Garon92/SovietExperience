@@ -82,7 +82,7 @@ export const SCHOP: Schop[] = [
     ['Zavora', 'Závora', 'shield', 'Tvoje dveře nikdo nevyrazí, sklad je v bezpečí.', { def: 15 }]
   ]),
   ...A('mec', [
-    ['Levne', 'Něco z ničeho', 'wrench', 'Opravy za polovic.'],
+    ['Levne', 'Něco z ničeho', 'wrench', 'Opravy za polovic, stavba vozidel o 30 % levnější.'],
     ['Plan', 'Koukám, jak to dělají', 'plan', 'Z rozebraného vždycky plán.'],
     ['Dalka', 'Dálkové ovládání', 'antena', 'Stroje řídíš na dálku, i v boji.'],
     ['Bourat', 'Bez ztráty kytičky', 'gears', 'Z rozebraných věcí zbude o polovinu víc.'],
@@ -249,7 +249,7 @@ export const STRANKY: Stranka[] = [
   { id: 'otuzilec', s: 1, cs: ['Otužilec', 'Otužilkyně'], ic: 'cold', t: 'mráz tě nechává v klidu', m: { heat: 6 } },
   { id: 'dvojite', s: 1, cs: ['Široká ramena', 'Široká ramena'], ic: 'bag', t: 'uneseš o deset kilo víc', m: { kg: 10 } },
   { id: 'usmev', s: 1, cs: ['Bezelstný úsměv', 'Bezelstný úsměv'], ic: 'conv', t: 'lidé ti věří', m: { talk: 14 } },
-  { id: 'pamet', s: 1, cs: ['Paměť na tváře', 'Paměť na tváře'], ic: 'face', t: 'povahu poznáš na první pohled' },
+  { id: 'pamet', s: 1, cs: ['Paměť na tváře', 'Paměť na tváře'], ic: 'face', t: 'jméno a hlavní vlastnost poznáš na první pohled' },
   { id: 'psi', s: 1, cs: ['Psi tě milují', 'Psi tě milují'], ic: 'dog', t: 'psi na tebe neútočí' },
   { id: 'spi', s: 1, cs: ['Spí na povel', 'Spí na povel'], ic: 'sleep', t: 'odpočineš si za polovic' },
   { id: 'smelina', s: 1, cs: ['Od rodiny z trhu', 'Od rodiny z trhu'], ic: 'scales', t: 'lepší ceny od začátku', m: { trade: 12 } },

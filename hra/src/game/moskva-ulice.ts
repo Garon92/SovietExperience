@@ -17,7 +17,7 @@ import { vezVe } from '../world/moskva';
 import { lampaVeze, oknaVeze, svetloVeze, VEZ_L, VEZ_D } from '../world/moskva-vez';
 import { kuzelMajaku, zareTex } from '../world/moskva-vyhled';
 import { CTVRTI_M, PANI, VETY } from '../data/moskva';
-import { bylM, cM, dnesM, drziM, kolikMaj, majM, mos, nauc, oknoM, padlM, stalo, uzDnes, viM, zlobiSe } from './moskva';
+import { bylM, cM, dnesM, drziM, kolikMaj, majM, mos, nauc, omdli, proberSe, oknoM, padlM, stalo, uzDnes, viM, zlobiSe } from './moskva';
 import { Castice, kolo, Prapor, pruhSvetla } from './moskva-fx';
 import { FIG } from './moskva-vez';
 import { bylLek, smiLek } from './strach';
@@ -703,16 +703,16 @@ const pyl: Modul = {
     u.mer = 0;
     mericUlice(null);
     uber('nrg', 8, 8);
-    void G.fade(() => {
-      // probudí se o kus dál a jinde, než si pamatuje
-      const p = volne(u, me.x + R.f(-9, 9), me.z + R.f(-9, 9), 6);
-      if (p) G.me.at(p[0], p[1], 0);
-      G.look2();
-      G.pass(30);
-      G.ui.toast('Půl hodiny je pryč a na botách máš písek', 'sleep', -1);
-    }, 700);
+    usni(u);
   }
 };
+/** Omdlel na ulici. Energii už ztratil; probudí se o kus dál a jinde, než si pamatuje. */
+const usni = (u: Ul) =>
+  omdli(u.G, 'ulice', 30, 'Půl hodiny je pryč a na botách máš písek', () => {
+    const { me } = u.G,
+      p = volne(u, me.x + R.f(-9, 9), me.z + R.f(-9, 9), 6);
+    if (p) me.at(p[0], p[1], 0);
+  });
 
 // ═════════ 6 · figuríny ═════════
 const figuriny: Modul = {
@@ -1006,6 +1006,13 @@ function postav(G: Hra, c: number) {
   MOD[c].vejdi?.(u);
   lidePana(u);
   G.look2();
+  // omdlel a hra se zavřela dřív, než se probral: probere se teď
+  if (S.mos?.mdlo === 'ulice')
+    proberSe(
+      G,
+      () => U === u && !G.floor,
+      () => usni(u)
+    );
 }
 function zrus() {
   if (!U) return;

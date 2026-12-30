@@ -4,7 +4,7 @@ import { AUT } from '../data/auta';
 import { nejV, VAG } from '../data/vagony';
 import { SYROVE } from '../data/items';
 import { odVlaku } from '../data/mista';
-import { lahvi, POLEN, spalNaKm } from './doprava';
+import { lahvi, POLEN, spalNaKm, zaVlek } from './doprava';
 import { kamy, nakladK, presunVec, skladMesta, type Auto, type Kam } from './obchod';
 import { maDomov } from './svet';
 import { HORI } from './stanice';
@@ -73,13 +73,15 @@ export const sniSe = (a: Auto, s: St, vari?: boolean) =>
   AUT[a.t].kudy === 'koleje' ? vezmeSi(s, vari ?? variVlak(a)) : !!it(s).food && !jeZam(s) && !radsiNe(s);
 /** Kolik kusů jídla veze vlak jen syrových: samo se nesní, uvařit nebo sníst ručně jde. */
 export const syroveV = (a: Auto) => a.nak.reduce((n, s) => n + (SYROVE.has(s.i) && !jeZam(s) && !sniSe(a, s) ? s.n : 0), 0);
+/** Kolik paliva padne na kilometr teď a tady: i s vrakem, který je připojený na laně. Stejně to počítá plán cesty. */
+const naKmTed = (a: Auto) => spalNaKm(a) * zaVlek(a);
 /** Na jak dlouho stačí, co vlak veze: palivo a trať v kilometrech, jídlo ve dnech. */
 export function vydrzi(a: Auto, z: Zasoba): number {
   if (z === 'pal') {
     const P = palivaV(a);
     if (!P.length) return Infinity;
     const n = P.reduce((x, [i, k]) => x + kolik(a.nak, i) / k, P[0][0] === 'kanystr' ? a.nad || 0 : 0);
-    return n / Math.max(1e-6, spalNaKm(a));
+    return n / Math.max(1e-6, naKmTed(a));
   }
   if (z === 'jidlo') return a.nak.reduce((n, s) => n + (sniSe(a, s) ? s.n : 0), 0) / porciZaDen(a);
   return Math.min(...NA_TRAT.map(([i, n]) => naTrat(a, i) / n)) * 100;
@@ -100,7 +102,7 @@ export function davkaZ(a: Auto, z: Zasoba): [i: string, chce: number, je: number
   if (z === 'pal') {
     const [p, nahr] = palivaV(a);
     if (!p) return [];
-    const n = Math.max(1, Math.ceil(500 * spalNaKm(a))),
+    const n = Math.max(1, Math.ceil(500 * naKmTed(a))),
       je = mimo(p[0]),
       jine = nahr ? mimo(nahr[0]) : 0;
     // na co pravé palivo nestačí, to doplní, co ho zastoupí
@@ -131,13 +133,10 @@ export function dopln(a: Auto, z: Zasoba): number {
     K = zdrojeD(a);
   for (const [i, n] of davkaZ(a, z)) {
     let zb = n;
-    for (const k of K) {
-      // jídlo od nejlevnějšího, ať dobré věci zůstanou doma
-      const L = nakladK(k)
-        .filter(s => (i ? s.i === i && jdeVzit(s, k) : sniSe(a, s)))
-        .sort((x, y) => it(x).val - it(y).val);
-      for (const s of L) if (zb > 0) zb -= presunVec(k, kam, s, zb);
-    }
+    const L = K.flatMap(k => nakladK(k).flatMap((s): [Kam, St][] => ((i ? s.i === i && jdeVzit(s, k) : sniSe(a, s)) ? [[k, s]] : [])));
+    // jídlo od nejlevnějšího, ať leží kdekoliv: dobré věci zůstanou doma
+    if (!i) L.sort((x, y) => it(x[1]).val - it(y[1]).val);
+    for (const [k, s] of L) if (zb > 0) zb -= presunVec(k, kam, s, zb);
     m += n - zb;
   }
   return m;

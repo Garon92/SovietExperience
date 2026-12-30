@@ -139,6 +139,13 @@ export function karta(n: Npc, novy = ''): string {
     .map(([x]) => `<span class="${ZLE.includes(x) ? 'z' : ''}" ${T('Pamatuje si', veta(PAMCS[x] || x, c.f))}>${ic(PAMIC[x] || 'note')}</span>`)
     .join('')}</div></div>`;
 }
+/** Do okna se vejde devět voleb, každá pod svou číslicí. Co se nevejde, je na další stránce, a po poslední jde zase první. */
+export function strana(L: Moz[], n: number): Moz[] {
+  if (L.length < 10) return L;
+  const K = Math.ceil(L.length / 8),
+    i = n % K;
+  return [...L.slice(i * 8, i * 8 + 8), { id: 'dalsi', cs: 'Další', ic: 'end', pod: `${i + 1} z ${K}` }];
+}
 export const volba = (x: Moz, i: number, cls = '') =>
   `<button class="o ${cls} ${x.zl ? 'zl' : ''}" data-o="${x.id}" ${x.off ? 'aria-disabled="true" data-off="1" style="opacity:.42"' : ''} ${x.p != null && !x.off ? rozpis(x.cs, x.p, x.z, x.t) : T(x.cs, x.off ? x.rada || 'Teď to nejde.' : x.t || '', x.off ? [['proč', x.off]] : [])}><span class="num">${i < 9 ? i + 1 : ''}</span>${x.por ? por(x.por, true) : x.im ? `<span class="it s">${im(x.im)}</span>` : ic(x.ic)}<span class="tx">${x.cs}${x.off || x.pod ? `<small>${x.off || x.pod}</small>` : ''}</span>${x.n && x.n > 1 ? `<small style="display:inline">${x.n}×</small>` : ''}${x.p != null && !x.off ? pct(x.p) : ''}${x.sub ? ic('end').replace('class="i"', 'class="i ar"') : ''}</button>`;
 export function rozhovor(ui: Ui, u: Unit) {
@@ -195,8 +202,9 @@ export function rozhovor(ui: Ui, u: Unit) {
   if (n.trader && !n.asked) audio.scene('trade');
   setTimeout(() => e.isConnected && promluv(c, line, c.vz / 60), 260);
   const zavri = () => ui.close();
+  let str = 0;
   const draw = () => {
-    const o = konec ? [] : moznosti(G, u, sub),
+    const o = konec ? [] : strana(moznosti(G, u, sub), str),
       pr = !sub && o[0] && ['prani', 'slib', 'hotovo'].includes(o[0].id) ? 0 : -1;
     e.innerHTML = `<div class="rz">${karta(n, novy)}<div><div class="sp pp">${line ? `<div>${line}</div>` : ''}${pozn.map(x => `<div class="pz">${x}</div>`).join('')}${got.length ? `<div class="gr">${got.map((s, i) => itm(s, i, 'pop s')).join('')}</div>` : ''}</div><div class="op">${!sub && !konec && c.prani && !o.find(x => x.id === 'nic') ? `<div class="ci">${ic(PRN[c.prani]?.ic || 'quest')} ${praniJak(c)}</div>` : ''}${o.map((x, i) => volba(x, i, i === pr ? 'pr1' : '')).join('')}${sub ? `<button class="o" data-o="zpet"><span class="num">${o.length < 9 ? o.length + 1 : ''}</span>${ic('return')}Zpět</button>` : `<button class="o ${konec ? 'dl pr1' : ''}" data-o="jit" ${T(konec ? 'Dál' : 'Odejít', '', [], 'Klávesa Esc')}><span class="num">${o.length < 9 ? o.length + 1 : ''}</span>${ic('end')}<span class="tx">${konec ? 'Dál' : 'Odejít'}</span></button>`}</div></div></div>`;
     novy = '';
@@ -215,12 +223,13 @@ export function rozhovor(ui: Ui, u: Unit) {
     const id = t.dataset.o!;
     audio.sfx('click');
     if (id === 'jit') return zavri();
-    if (id === 'zpet') {
-      sub = '';
+    if (id === 'dalsi') {
+      str++;
       return draw();
     }
-    if (id[0] === '>') {
-      sub = id.slice(1);
+    if (id === 'zpet' || id[0] === '>') {
+      sub = id === 'zpet' ? '' : id.slice(1);
+      str = 0;
       return draw();
     }
     if (id === 'obchod') return ui.trade(u);

@@ -23,6 +23,27 @@ export const kamMestem = (id: string): string[] =>
 export const cM = (id: string = S.city): number | null => (id === 'moskva' ? 0 : /^moskva#[2-7]$/.test(id) ? +id.slice(7) - 1 : null);
 export const idCtvrti = (c: number) => (c ? 'moskva#' + (c + 1) : 'moskva');
 export const vMoskve = (id: string = S.city) => kMestu(id) === 'moskva';
+/** Hráč omdlel: za `min` minut se probere jinde. Platí to od téhle chvíle, i kdyby se hra zavřela dřív, než se setmí. */
+export function omdli(G: Hra, kde: string, min: number, t: string, probud: () => void) {
+  mos().mdlo = kde;
+  G.lock = true;
+  G.me.path = [];
+  G.goalAct = null;
+  void G.fade(() => {
+    G.lock = false;
+    delete mos().mdlo;
+    probud();
+    G.look2();
+    G.pass(min);
+    if (!G.poSmrti()) G.ui.toast(t, 'sleep', -1);
+    G.save();
+  }, 700);
+}
+/** Po načtení počká, až bude na co se dívat, a nechá hráče probrat. Jednou a jen tam, kde omdlel. */
+export function proberSe(G: Hra, tady: () => boolean, usni: () => void) {
+  const ted = () => tady() && S.mos?.mdlo && (G.lock ? void setTimeout(ted, 150) : usni());
+  setTimeout(ted, 300);
+}
 export function mos(): MosS {
   return (S.mos ||= { den: dayN(), maj: {}, pan: {}, vez: {}, vys: {}, pet: 0, st: {}, tun: {}, dole: 0, dnes: {}, byl: {}, pav: {} });
 }

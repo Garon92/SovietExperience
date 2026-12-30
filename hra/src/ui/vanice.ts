@@ -81,12 +81,12 @@ export function vanOkno(ui: Ui) {
             ['vystačí', q.ma],
             ['na celou dobu', q.treba, p >= 1 ? 1 : -1]
           ] as any
-        )}>${ic(q.k === 'jidlo' ? 'food' : 'fire')}<div><b>${cs}</b><em>${q.dni > 30 ? 'dost' : q.dni < 0.25 ? 'došlo' : 'na ' + V.dny(q.dni)}</em><u><i style="width:${(p * 100).toFixed(0)}%"></i></u><small>${p >= 1 ? 'Vystačí' : q.batoh ? 'Dej to z batohu do skladu' : `Chybí ${q.treba - q.ma}× ${q.k === 'jidlo' ? 'jídlo' : 'uhlí'}${dni < 0.25 ? '' : ', na ' + V.dny(dni)}`}</small></div></div>`;
+        )}>${ic(q.k === 'jidlo' ? 'food' : 'fire')}<div><b>${cs}</b><em>${q.dni > 30 ? 'dost' : q.dni * 24 < 0.25 ? 'došlo' : 'na ' + (q.dni < 1 ? trva(Math.max(0.5, Math.round(q.dni * 48) / 2)) : V.dny(q.dni))}</em><u><i style="width:${(p * 100).toFixed(0)}%"></i></u><small>${p >= 1 ? 'Vystačí' : q.batoh ? 'Dej to z batohu do skladu' : `Chybí ${q.treba - q.ma}× ${q.k === 'jidlo' ? 'jídlo' : 'uhlí'}${dni < 0.25 ? '' : ', na ' + V.dny(dni)}`}</small></div></div>`;
       }).join('')}</div>
 <div class="vnu">${(Object.keys(V.UKONY) as V.Ukon[])
         .map(k => {
           const u = V.UKONY[k],
-            hot = !!v[k],
+            hot = V.maU(k, domov()),
             ch = V.chybiU(k);
           return `<div class="${hot ? 'ok' : ''}">${ic(hot ? 'check' : u.ic)}<div><b>${u.cs}</b><small>${u.t}</small></div>${
             hot
@@ -147,7 +147,7 @@ export function zasypaneDvere(ui: Ui, pak: () => void): boolean {
   const m = V.odhazetMin(),
     e = ui.win(
       'dvere_snih',
-      `<div class="vnd">${ic('door')}<h2>Dveře jsou zasypané</h2><p>${m < 60 ? 'S lopatou je odházíš.' : 'Rukama to půjde pomalu. Lopata by pomohla.'}${S.van!.lano ? ' Venku je natažené lano.' : ' Venku není vidět na krok.'}</p><div class="vnb"><button class="bt" data-ne>Zůstat</button><button class="bt g" data-jo>${ic('lopata')}Odházet, ${trva(m / 60)}</button></div></div>`
+      `<div class="vnd">${ic('door')}<h2>Dveře jsou zasypané</h2><p>${m < 60 ? 'S lopatou je odházíš.' : 'Rukama to půjde pomalu. Lopata by pomohla.'}${V.maU('lano', G.c.id) ? ' Venku je natažené lano.' : ' Venku není vidět na krok.'}</p><div class="vnb"><button class="bt" data-ne>Zůstat</button><button class="bt g" data-jo>${ic('lopata')}Odházet, ${trva(m / 60)}</button></div></div>`
     );
   e.querySelector('[data-ne]')!.addEventListener('click', () => ui.close());
   e.querySelector('[data-jo]')!.addEventListener('click', async ev => {

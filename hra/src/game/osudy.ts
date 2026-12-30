@@ -50,9 +50,12 @@ export function pozornost(c: Clovek) {
 type Vaha = (c: Clovek, k: { doma: string; svit: string[]; tady: Set<Clovek> }) => number;
 /** Koho hráč pozval a kdo u něj opravdu bydlí: počítá se mezi obyvatele, takže se sám nikam nestěhuje. */
 export const bydliDoma = (c: Clovek) => !!c.prist && !c.mrtvy && !!domov() && odVlaku(c.mesto) === domov();
-/** Pozvaní se stěhují s hráčem: kdo mezi jeho lidmi bydlel, ten bydlí v novém domově. */
-export function prestehujPozvane(z: string, na: string) {
-  for (const c of Object.values(S.lide)) if (c.prist && !c.mrtvy && odVlaku(c.mesto) === z) c.mesto = na;
+/** Pozvaní se stěhují s hráčem: kdo mezi jeho lidmi bydlel, ten bydlí v novém domově. Když jede jen `kolik` lidí, jedou ti, co ho mají nejradši. */
+export function prestehujPozvane(z: string, na: string, kolik = Infinity) {
+  const L = Object.values(S.lide)
+    .filter(c => c.prist && !c.mrtvy && odVlaku(c.mesto) === z)
+    .sort((a, b) => b.vz - a.vz);
+  for (const c of L.slice(0, kolik)) c.mesto = na;
 }
 /** Ve starší hře mohl pozvaný odejít za světlem nebo za jídlem a mezi obyvateli se počítal dál: vrátí se tam, kde ho hra vede. */
 export function vratPozvane() {

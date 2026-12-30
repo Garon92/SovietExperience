@@ -191,6 +191,11 @@ export function dohraj(G: Hra, P: Spoluhrac[], z: Sazka, durak: number, vzdal = 
       L.push('Myješ nádobí. Parta se baví.');
     } else L.push(`Nádobí myje ${P[durak - 1].jm}.`);
   }
+  // sázka je rozhodnutá. Kdo u stolu padl, tomu nic dalšího nezačne: na přání i sblížení je čas příště
+  if (G.poSmrti()) {
+    G.save();
+    return { L: L.filter(Boolean), got, rec };
+  }
   // kdo spolu sedí u karet, ten se sblíží; doma se to počítá dvakrát za den. Kdo o půlnoci odešel, tomu už je to jedno
   const jsou = new Set(spoluhraci(G).map(q => q.id));
   for (const q of P) {

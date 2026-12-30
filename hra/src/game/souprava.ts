@@ -1,7 +1,7 @@
 // Vlak jako domov: vagony, nastupování a vystupování. Vlak je vlastní malé místo, které jede s hráčem.
 import type { Game } from './game';
 import type { City } from '../core/state';
-import { S, add, dayN, mk, zavesVlak, type St } from '../core/state';
+import { S, add, dayN, it, mk, zavesVlak, type St } from '../core/state';
 import { AUT, NEJEDE } from '../data/auta';
 import { jeVlak, odVlaku, VLAK, misto } from '../data/mista';
 import { MAX_LOK, MAX_VAGONU, MUSTEK, nejV, TAH, TAH_NAVIC, VAG, VAG_L, zacatek } from '../data/vagony';
@@ -242,7 +242,16 @@ export const nejdeLok = (a: Auto): string =>
 export const volneLok = (a: Auto): Auto[] =>
   ((S.auta || []) as Auto[]).filter(x => x !== a && x.kde === a.kde && TAH_NAVIC[x.t] && !x.trasa && !x.vrak && !x.vag?.length && !x.lok?.length);
 /** Co stroj veze a co zbylo tam, kde se v něm bydlelo. */
-const veStroji = (x: Auto): St[] => [...x.nak, ...Object.values(x.ves?.boxes || {}).flat(), ...(x.ves?.pasti || []).map(p => mk(p.t, 1))];
+const veStroji = (x: Auto): St[] => [...x.nak, ...uvnitr(x)];
+/** Co hráč nechal ležet nebo líčené ve vagonech; náklad se nepočítá. */
+export const uvnitr = (x: Auto): St[] => [...Object.values(x.ves?.boxes || {}).flat(), ...(x.ves?.pasti || []).map(p => mk(p.t, 1))];
+/** Proč se stroj nedá prodat: s ním by zmizelo i to, co v něm hráč má. Prázdné = dá. */
+export const nejdeProdat = (x: Auto): string =>
+  x.nak.length
+    ? 'Napřed vylož náklad'
+    : uvnitr(x).length
+      ? `Napřed si z vagonů odnes: ${it(uvnitr(x)[0]).cs.toLowerCase()}${uvnitr(x).length > 1 ? ' a další věci' : ''}`
+      : '';
 /** Proč se zrovna tenhle stroj připojit nedá, i když na další místo je; prázdné = dá. Co veze, to se přeloží do vlaku. */
 export const nejdePripojit = (a: Auto, x: Auto): string => {
   const V = veStroji(x);

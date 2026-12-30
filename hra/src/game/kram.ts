@@ -34,7 +34,7 @@ import { dropProp, type Estate, type Prop } from '../world/estate';
 import { najdiMisto, pridej } from '../world/pridane';
 import type { P2 } from '../world/level';
 import { PROPS, type PropKind } from '../world/props';
-import { nasobek, naCenu } from './obchod';
+import { nasobek, naCenu, obrat } from './obchod';
 import { platny } from './domov';
 import { oken } from './obyvatele';
 import { kPrevozu, nadZasobu } from './dvory';
@@ -459,6 +459,8 @@ function trzba(k: Kram, c: number) {
   k.dn[0] += c;
   // přesně, zaokrouhluje se až na očích: jinak by drobné prodeje dělaly víc než jeden velký
   S.stats.kramRub = Math.round(((S.stats.kramRub || 0) + c) * 100) / 100;
+  // prodej jako každý jiný: počítá se do úkolů, žádostí i plánů
+  obrat('prodano', c);
 }
 /** Na co si lidé chodí stěžovat. */
 const VRACI = ['nastroj', 'cennost', 'odev', 'zbran'];

@@ -245,7 +245,7 @@ export const NALADY: Record<string, Nalada> = {
   spech: {
     cs: ['dnes spěchá', 'dnes spěchá'],
     ic: 'clock',
-    t: 'Na povídání nemá čas. Ber to krátce.',
+    t: 'Na povídání nemá čas. Odpoví na dvě otázky.',
     rec: ['Voda teče jen do deseti. Mluv rychle.', 'Drží mi místo ve frontě. Tak co?']
   }
 };

@@ -49,7 +49,7 @@ import {
 } from '../core/state';
 import { STAVBY } from '../data/vyroba';
 import { silaN } from './vyzkum';
-import { prirazkaV, prirazkaM, nakupV, vykupV, korbaV, pultNavic } from './vliv';
+import { prirazkaV, prirazkaM, nakupV, neurodaV, vykupV, korbaV, pultNavic } from './vliv';
 import { R, rng, hash } from '../core/rng';
 import { mistoJizdy } from '../core/prubeh';
 import { cvic } from './vyvoj';
@@ -156,12 +156,7 @@ export function cenaProdeje(s: St, n = s.n, mesto = S.city): number {
     kupci = kupciDoma(mesto) ? 1 + VYS.drazsi : 1,
     // koupit a hned tady prodat se nikdy nevyplatí, ať má hráč jakékoli slevy
     x = Math.min(
-      (1 - prirazka()) *
-        vykupV() *
-        kupci *
-        (d.zb === 'obili' ? nakupV('obili') / nakupV() : 1) *
-        (um('obcJediny') && oken(cityS()) >= 12 ? 1.25 : 1) *
-        znakKvality(s.i),
+      (1 - prirazka()) * vykupV() * kupci * neurodaV(d.zb) * (um('obcJediny') && oken(cityS()) >= 12 ? 1.25 : 1) * znakKvality(s.i),
       (1 + prirazka()) * nakupV(d.zb) * 0.98
     ),
     v = val({ ...s, n });

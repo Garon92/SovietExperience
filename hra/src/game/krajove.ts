@@ -4,7 +4,7 @@ import { zije } from './obyvatele';
 import type { Goal, Hra } from './base';
 import type { City, Mach } from '../core/state';
 import type { Rec, Stavba } from '../data/vyroba';
-import { S, add, boureCeka, cityS, clamp, dayN, has, mk, obdobi, spend, stat, teplota, volne, vyjasni } from '../core/state';
+import { S, add, boureCeka, cityS, clamp, dayN, has, mk, obdobi, spend, stat, tempV, velkaDne, volne, vyjasni } from '../core/state';
 import { DILA, DILO, KRAJOVE, KRAJOVA, JEN_Z, type Dilo } from '../data/krajove';
 import { KRAJ } from '../data/kraje';
 import { STAVBY } from '../data/vyroba';
@@ -230,6 +230,7 @@ interface Den3 {
   /** nejvyšší a nejnižší teplota */ od: number;
   do: number;
   /** od kolika hodin řádí vánice, −1 = klid */ boure: number;
+  /** je to ta velká, co trvá dny */ velka: boolean;
 }
 /** Předpověď na tři dny, dokud platí poslední sonda. */
 export const predpoved = (): Den3[] =>
@@ -238,8 +239,11 @@ export const predpoved = (): Den3[] =>
     : [1, 2, 3]
         .filter(d => dayN() + d <= S.sonda!)
         .map(d => {
-          const t0 = (dayN() + d - 1) * 1440;
-          return { d, od: Math.round(teplota(t0 + 240)), do: Math.round(teplota(t0 + 840)), boure: boureCeka(dayN() + d) };
+          const t0 = (dayN() + d - 1) * 1440,
+            velka = velkaDne(dayN() + d),
+            // nejnižší a nejvyšší, jaká ten den opravdu bude, i s tím, co ubere vánice
+            T = Array.from({ length: 25 }, (_, h) => tempV(cityS()!, Math.min(t0 + 1439, t0 + h * 60)));
+          return { d, od: Math.min(...T), do: Math.max(...T), boure: velka < 0 ? boureCeka(dayN() + d) : velka, velka: velka >= 0 };
         });
 /** Co se na dvoře stalo a stojí za řeč. */
 /** Signál, který má dát vědět, se rozsvítil. */

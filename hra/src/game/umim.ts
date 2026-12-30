@@ -114,10 +114,8 @@ export function dvere(G: Game, d: Door): Volba[] {
     if (silou) o.push({ id: 'zed', cs: 'Prorazit', ic: 'fist', t: 'Cihly nevydrží. Uslyší to celý dům.', zle: true });
     if (ma('dynamit'))
       o.push({ id: 'dynamit', cs: 'Dynamit', ic: 'burst', t: 'Rána jako za války.', pozn: String(has(S.inv, 'dynamit')), zle: true });
-    if (!silou) {
-      const n = kopat();
-      o.push({ id: 'kopat', cs: 'Rozebrat zeď', ic: 'brick', t: 'Hodina práce, ale potichu.', no: n ? '' : 'chce to krumpáč nebo palici' });
-    }
+    // potichu to jde i silnému: jestli má být klid, nebo rychlost, to si vybere hráč
+    o.push({ id: 'kopat', cs: 'Rozebrat zeď', ic: 'brick', t: 'Hodina práce, ale potichu.', no: kopat() ? '' : 'chce to krumpáč nebo palici' });
     return o;
   }
   o.push({
@@ -431,15 +429,19 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
     znam = povol('hornik') || um('zamDruhy');
   if (id === 'koupit') {
     const c = cenaVchodu(G);
-    if (S.rub < c) return;
-    kapsa(-c);
+    if (S.rub < c || G.lock) return;
     audio.sfx('trade');
-    cvic('obc', 90, 'vchod');
     const [b, sec] = [F.b.id, F.sec];
-    (G as any).capture(b, sec);
+    G.lock = true;
+    // platí se, bere se vchod i utíká čas najednou: hra zavřená během stmívání nic z toho neutrhne
     void G.fade(() => {
+      G.lock = false;
+      kapsa(-c);
+      cvic('obc', 90, 'vchod');
+      (G as any).capture(b, sec);
       G.enterFloor(b, sec, 0, 'vchod');
       G.pass(60);
+      G.save();
     }, 420);
     return;
   }

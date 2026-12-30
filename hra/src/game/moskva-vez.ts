@@ -17,7 +17,24 @@ import { zonaVeze, Zona, svetloVeze, VEZ_L, VEZ_D, VEZ_P } from '../world/moskva
 import { Vyhled, zareTex, kuzelMajaku } from '../world/moskva-vyhled';
 import { Castice } from './moskva-fx';
 import { BYDLI, CTVRTI_M, OPONA_DOBRA, OPONY, OSOBY, PANI, Patro, PATRO, SCHODY2, VETY, VRATNY } from '../data/moskva';
-import { dnesM, drziM, jePan, kolikMaj, majM, mos, nauc, oknoM, padlM, porazilPana, radaPana, slovoPana, stalo, viM } from './moskva';
+import {
+  dnesM,
+  drziM,
+  jePan,
+  kolikMaj,
+  majM,
+  mos,
+  nauc,
+  omdli,
+  proberSe,
+  oknoM,
+  padlM,
+  porazilPana,
+  radaPana,
+  slovoPana,
+  stalo,
+  viM
+} from './moskva';
 import { audio, type Sfx } from '../audio/audio';
 import { smiLek, bylLek, rozsvit } from './strach';
 import { naladaVenku } from './nebe';
@@ -125,6 +142,8 @@ function spad(q: Vez, t: string, n: number) {
     G.save();
   }, 260);
 }
+/** Omdlel v pylu. Energii už ztratil, probudí se u schodů. */
+const usni = (q: Vez) => omdli(q.G, klic(q.c, q.f), 35, 'Půl hodiny je pryč. Jsi zpátky u schodů', () => q.G.me.at(...q.F.down!.at, q.F.y));
 /** Patro je zaplacené nebo vyřešené: zapíše se hned i s odměnou, hra se může zavřít kdykoliv potom. */
 const hotove = (q: Vez) => {
   const M = mos().vez,
@@ -459,12 +478,7 @@ const MOD: Partial<Record<Patro, Modul>> = {
         if (q.mer < 100) return;
         q.mer = 0;
         uber('nrg', 9, 8);
-        void q.G.fade(() => {
-          q.G.me.at(...q.F.down!.at, q.F.y);
-          q.G.look2();
-          q.G.pass(35);
-          q.G.ui.toast('Vzbudil ses u schodů. Je o půl hodiny víc', 'sleep', -1);
-        }, 700);
+        usni(q);
       });
       hud(q);
     },
@@ -1554,6 +1568,14 @@ export function vstupVez(G: Hra, F: Floor) {
     const dopadni = () => V === q && M.pad && (G.lock ? void setTimeout(dopadni, 150) : spad(q, pad[2], pad[3]));
     setTimeout(dopadni, 300);
   } else delete M.pad;
+  // omdlel a hra se zavřela dřív, než se probral: probere se teď
+  if (M.mdlo === klic(c, f))
+    proberSe(
+      G,
+      () => V === q,
+      () => usni(q)
+    );
+  else delete M.mdlo;
   // co se dá projít bez řešení, to se počítá, jakmile hráč vyjde výš
   if (!q.ok && !MOD[k]?.volno && F.up) q.mriz = mriz(q);
   if (f > 0 && !SPD.sim) {

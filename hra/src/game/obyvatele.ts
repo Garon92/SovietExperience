@@ -14,9 +14,11 @@ import { bytyPatra, jeDum, obytny } from '../world/domy';
 import { platny } from './domov';
 import { kolikParty } from './parta';
 import { proud } from './stanice';
+import { vedleHrnce } from './paluba';
 import { skladV } from './dvory';
 import { odstehovany } from './adresa';
 import { domov, maDomov } from './svet';
+import { hlavniZ } from './moc';
 import { zapis } from './denik';
 import { zDaru } from './dary';
 import { verejnych } from './pristav';
@@ -271,10 +273,12 @@ export function slyset(c: City): number {
       (1 + 0.35 * (h?.pre.length || 0) + 0.06 * hlasu + 0.12 * verejnych(c) + (nalevaSe(c) ? 0.15 : 0) + (c.id === domov() ? slysetZdi() : 0))
   );
 }
+/** Jak se ve městě lidé bojí: jedno číslo pro všechny jeho čtvrti, totéž, co ukazuje Moc. */
+export const strachM = (c: City): number => (hlavniZ(c.id) || c).cis?.strach ?? 45;
 /** Pět věcí, na kterých záleží, a kolik lidí každá unese. */
 export function stropy(c: City): StropS[] {
   const L = skladV(c.id) || [],
-    strach = c.cis?.strach ?? 45;
+    strach = strachM(c);
   return [
     { k: 'misto', n: mista(c) },
     { k: 'teplo', n: kamna(c) ? sami(c) + Math.floor(Math.floor(topivoLidi(L) / ZASOBA) * naUhli(c) + 1e-6) : Infinity },
@@ -319,7 +323,7 @@ export function denLidi(G: Hra, c: City, N: string[], get: (i: string, n: number
     let hlad = ji;
     for (const s of L.filter(kJidlu).sort((a, b) => it(a).val - it(b).val)) {
       if (hlad <= 0) break;
-      const q = Math.min(hlad, s.n, jidloLidi(L));
+      const q = Math.min(hlad, s.n, jidloLidi(L), vedleHrnce(L, s.i));
       if (q > 0) hlad -= take(L, s, q)?.n || 0;
     }
     zmer(zle, 'jidlo', hlad > ji * 0.34 && hlad > 0);

@@ -30,7 +30,8 @@ import {
   nejdePripojit,
   vagTah,
   volneLok,
-  volnoVag
+  volnoVag,
+  nejdeProdat
 } from '../game/souprava';
 import { nastup } from '../game/jizda-vlaku';
 import { jeZast } from '../game/zastavky';
@@ -243,7 +244,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
             'coin',
             ptam === 'vlak' ? 'Opravdu prodat celý vlak?' : `Prodat celý vlak za ${castka(D.vykupAuta(a))}`,
             'I s vagony, výbavou a dalšími stroji.',
-            a.nak.length ? 'Napřed vylož náklad' : '',
+            nejdeProdat(a),
             'cel'
           )
     }</div></div>`; // prettier-ignore
@@ -646,7 +647,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
       ui.toast('Opraveno', 'wrench', 1);
       zmena();
     } else if (q.prodej !== undefined) {
-      if (a.nak.length || naVlaku() || nejdeTu(a)) return true;
+      if (nejdeProdat(a) || naVlaku() || nejdeTu(a)) return true;
       if (ptam !== 'vlak') {
         ptam = 'vlak';
         klik();

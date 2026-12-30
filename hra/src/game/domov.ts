@@ -40,11 +40,11 @@ import { RYS } from '../data/lide';
 import { DOVCS, Dov } from '../data/postava';
 import { JOBS } from '../data/rules';
 import { odVlaku } from '../data/mista';
-import { denZdravi, lezi, roste, srovnejDruzinu, ulehl, zbylaRana } from './parta';
+import { denZdravi, lezi, naLuzku, roste, srovnejDruzinu, ulehl, zbylaRana } from './parta';
 import { maDomov, domov, jeDomov } from './svet';
 import { cenaOpravy, denLidi, oken, Oprava } from './obyvatele';
 import { naVlaku, sytiV, vlakJa } from './souprava';
-import { uroda } from './paluba';
+import { uroda, vedleHrnce } from './paluba';
 import { vejde } from './obchod';
 import { jisteRano, vynosDomu } from './vynosy';
 import { propustZaj, vynosUmeni } from './umeni';
@@ -56,7 +56,7 @@ import { zapis } from './denik';
 /** Komu se doma prodává: za prvních čtyřicet oken víc, dál už jeden pult víc lidí neobslouží. */
 export const zakazniku = (G: { windows(): number }) => 0.6 + Math.min(40, G.windows()) * 0.06;
 /** Co lidi doma jedí: jídlo ve skladu, i uvařené. Zamčené nechají být a Břečku taky. */
-export const proLidi = (z: St[] = S.store): St[] => z.filter(s => (it(s).food || 0) > 4 && !jeZam(s) && !radsiNe(s));
+export const proLidi = (z: St[] = S.store): St[] => z.filter(s => (it(s).food || 0) > 4 && !jeZam(s) && !radsiNe(s) && vedleHrnce(z, s.i) >= 1);
 /** Kdo si ráno vezme jídlo ze skladu: lidé doma i ti, co jdou s hráčem a doma spí. Kdo je na výpravě, má svoje. */
 export const jedlici = (c = cityS()): Crew[] => [...c.crew.filter(q => !q.vyp), ...(maDomov(c) ? S.parta : [])];
 /** Která dovednost se k jaké práci hodí. */
@@ -131,6 +131,29 @@ export function platny(q: Crew, job = q.job): number {
   if (L?.includes(q)) k *= duchV(q, L);
   return k * (q.mood < -1 ? 0.6 : q.mood > 1.5 ? 1.12 : 1) * (lezi(q) ? 0 : 1);
 }
+/** O kolik minut léčení ráno zkrátí doktor, který je platný na `k`. */
+const LECI = 1440 * 0.5;
+/**
+ * Kolik kuchařské práce bude ráno k ruce. Do půlnoci, na ošetřovně nebo u doktora někdo vstane dřív, než se vaří:
+ * počítá to stejně jako samotné ráno, jen nanečisto.
+ */
+export function variRano(c: City): number {
+  const pulnoc = dayN() * 1440,
+    bylo = c.crew.map(q => q.zran),
+    lezet = (q: Crew) => (q.zran || 0) > pulnoc,
+    vstan = (q: Crew, o: number) => {
+      if (q.zran && !lezet({ ...q, zran: q.zran - o })) q.zran = undefined;
+      else if (q.zran) q.zran -= o;
+    };
+  try {
+    for (const q of c.crew) vstan(q, q.vyp ? 0 : naLuzku(c));
+    const D = c.crew.filter(q => q.job === 'leci').map(q => [q, platny(q)] as const);
+    for (const [q, k] of D) if (k) for (const x of c.crew) if (x !== q && !x.vyp && lezet(x)) vstan(x, LECI * k);
+    return c.crew.filter(q => q.job === 'vari').reduce((a, q) => a + platny(q), 0);
+  } finally {
+    c.crew.forEach((q, i) => (q.zran = bylo[i]));
+  }
+}
 export const smir = (a: Crew, b: Crew) => !!(a.rysy || []).some(x => RYS[x]?.ne?.some(y => b.rysy?.includes(y)));
 const HLEDA: [string, number][] = [
   ['prkna', 8],
@@ -176,11 +199,7 @@ export function snidaniDen(c: City): number {
     uz = pesJinde;
   pesJinde ||= !tady && maDomov(cityS());
   try {
-    return porceRano(
-      tady ? jedlici(c) : c.crew.filter(q => !q.vyp),
-      c.crew.filter(q => q.job === 'vari').reduce((a, q) => a + platny(q), 0),
-      maDomov(c)
-    );
+    return porceRano(tady ? jedlici(c) : c.crew.filter(q => !q.vyp), variRano(c), maDomov(c));
   } finally {
     pesJinde = uz;
   }
@@ -198,7 +217,7 @@ export function dozrajeDoRana(G: Hra, c: City): number {
 /** Na kolik lidí ráno nezbyde, když se do té doby nic nezmění. Počítá stejně jako samotné ráno, jen půl porce nezaokrouhlí. `vlak` = snídá se za jízdy: pomůže jídelní vůz a co do rána dozraje ve skleníku. */
 export function nezbyde(c: City, naj: Crew[], zas: St[][], vlak = false, /** co ještě před snídaní dozraje v bytě */ dozraje = 0): number {
   const doma = maDomov(c),
-    vari = c.crew.filter(q => q.job === 'vari').reduce((a, q) => a + platny(q), 0),
+    vari = variRano(c),
     sklenik = vlak ? uroda(vlakJa()).reduce((a, [i, n]) => a + (proLidi([mk(i, n)]).length ? Math.min(n, vejde('sklad', i)) : 0), 0) : 0,
     jidla = zas.flatMap(proLidi).reduce((a, s) => a + s.n, sklenik + dozraje);
   return Math.min(naj.length, Math.max(0, porceRano(naj, vari, doma, vlak ? sytiV() : 1) - jidla));
@@ -206,7 +225,7 @@ export function nezbyde(c: City, naj: Crew[], zas: St[][], vlak = false, /** co 
 /** Jak může snídaně dopadnout: na kolik lidí nezbyde a kolik porcí bude teplých i bez kuchaře. Půlka porce navíc dá dvě možnosti. */
 export function snidane(c: City, naj: Crew[], zas: St[][], vlak = false, dozraje = 0): { hlad: number; tepla: number }[] {
   const n = nezbyde(c, naj, zas, vlak, dozraje),
-    vari = c.crew.filter(q => q.job === 'vari').reduce((a, q) => a + platny(q), 0),
+    vari = variRano(c),
     P = porceRano(naj, vari, maDomov(c), vlak ? sytiV() : 1),
     // jí se od nejlevnějšího, stejně jako ráno
     L = [...zas.flatMap(proLidi), ...(dozraje > 0 ? [mk('brambory', dozraje)] : [])].sort((a, b) => it(a).val - it(b).val);
@@ -288,7 +307,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
     for (const x of lidi)
       // kdo jede s výpravou nebo ho drží pán, na toho doktor nedosáhne
       if (k && lezi(x) && x !== q && !x.vyp) {
-        x.zran! -= 1440 * 0.5 * k;
+        x.zran! -= LECI * k;
         // komu pomohl na nohy, tomu ležení skončilo hned: co se mu stane potom, je nová rána
         if (!lezi(x)) ((x.zran = x.hp = undefined), N.push(`${j(x)} je zase na nohou`));
       }

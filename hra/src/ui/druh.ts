@@ -12,7 +12,7 @@ import { sedne } from '../render/actors';
 import { promluv } from './hlas';
 import { karty } from './karty';
 import { ic, por } from './kit';
-import { PAMCS, PAMIC, T, ZLE, volba } from './rozhovor';
+import { PAMCS, PAMIC, T, ZLE, strana, volba } from './rozhovor';
 import type { Ui } from './ui';
 
 /** Co věrnost znamená a co ji zvedá. Stejně na kartě i v rozhovoru. */
@@ -70,8 +70,9 @@ export function druhOkno(ui: Ui, q: Crew, u0?: Unit, kam?: () => void) {
     sub = '';
     return (konec = true);
   };
+  let str = 0;
   const draw = () => {
-    const o = konec ? [] : moznostiDruh(G, q, sub),
+    const o = konec ? [] : strana(moznostiDruh(G, q, sub), str),
       chce = sub || konec || !o[0] || !['prani', 'slib', '>spolu'].includes(o[0].id) ? null : coChce(q),
       n = o.length < 9 ? o.length + 1 : '';
     e.innerHTML = `<div class="rz">${karta(ui, q, novy)}<div><div class="sp pp">${line ? `<div>${line}</div>` : ''}${pozn.map(x => `<div class="pz">${x}</div>`).join('')}</div><div class="op">${chce ? `<div class="ci">${ic(chce[0])} ${chce[1]}</div>` : ''}${o
@@ -98,7 +99,12 @@ export function druhOkno(ui: Ui, q: Crew, u0?: Unit, kam?: () => void) {
     audio.sfx('click');
     if (id === 'jit') return ui.close();
     if (odesel()) return draw();
+    if (id === 'dalsi') {
+      str++;
+      return draw();
+    }
     if (id === 'zpet' || id[0] === '>') {
+      str = 0;
       sub = id === 'zpet' ? '' : id.slice(1);
       return draw();
     }

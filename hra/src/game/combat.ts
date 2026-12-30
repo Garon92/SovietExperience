@@ -1201,13 +1201,6 @@ export class Fight {
     if (d.ef?.omracen && R() * 100 < d.ef.omracen) this.fx(u, 'omracen', 1);
     if (d.ef?.lept) (u as any).lept = Math.min(6, ((u as any).lept || 0) + 1);
     if (jm === 'atamanka') this.used.add('atamanka');
-    if (jm === 'kotva') {
-      // kdo je přibitý, ten do konce boje neodejde. Vzdát se může
-      u.slow = 4;
-      u.prib = true;
-      u.uteka = false;
-      G.ui.float(u.head, 'Přibitý!', '#ffd86a');
-    }
     if (d.id === 'raketnice') {
       this.fx(u, 'hori', 2);
       u.fx.oslepen = Math.max(u.fx.oslepen || 0, 1);
@@ -1276,6 +1269,13 @@ export class Fight {
   private trefen(u: Unit, d: Item, jm: string, Z: any) {
     if (u.st === 'mrtvy') return;
     if (jm === 'plamen') this.fx(u, 'hori', 3);
+    if (jm === 'kotva') {
+      // kdo je přibitý, ten do konce boje neodejde. Vzdát se může
+      u.slow = 4;
+      u.prib = true;
+      u.uteka = false;
+      this.G.ui.float(u.head, 'Přibitý!', '#ffd86a');
+    }
     if (jm === 'domaci') {
       this.fx(u, 'omracen', 1);
       u.slow = 2;
@@ -1383,6 +1383,8 @@ export class Fight {
     const D = Math.max(1, Math.round((k * 100) / (100 + (d ? this.pancir(u, d, kdo) : this.holyPancir(u)) * 6)));
     u.hp -= D;
     u.hurt = 1;
+    // ať to byla kulka, granát, nebo parťák: teď už o hráči vědí
+    this.zaloha = false;
     delete u.fx.spi;
     u.mor -= (D / u.max) * 60 + (cr ? 12 : 0);
     audio.sfx('hit_flesh');
@@ -1662,6 +1664,8 @@ export class Fight {
         else if (!moje && u.a.look.face !== 'gp5') this.fx(u, 'omracen', 1);
       }
     }
+    // rána, oheň ani světlice se nepřeslechnou, i kdyby nikoho netrefily; kouř a plyn přijdou potichu
+    if (d.hod !== 'kour' && d.hod !== 'plyn') this.zaloha = false;
     await wait(180);
   }
   /** Přidá hráči zdraví a řekne, o kolik ho opravdu přibylo. */
@@ -1705,10 +1709,20 @@ export class Fight {
         // s puškou v ruce se rozmáchne pažbou
         const d0 = this.d(),
           d = d0.ammo || !d0.dmg ? { ...d0, id: 'paz', ammo: undefined, rng: 1, dmg: [6, 11] as [number, number] } : d0;
+        // jeden rozmach je jedna rána: co umí zbraň, to dostanou všichni, na které dosáhne
+        const jm = this.jmZbrane(d),
+          cr = jm === 'atamanka' && !this.used.has('atamanka');
+        this.bije = jm;
+        this.dozniva = true;
+        if (jm === 'atamanka') this.used.add('atamanka');
         for (const f of L) {
+          if (f.st === 'mrtvy' || !this.foes.includes(f)) continue;
           this.rozbij(f, d);
-          await this.harm(f, R.f(d.dmg![0], d.dmg![1]) * (1 + mod('melee') / 100), false, d);
+          this.trefen(f, d, jm, {});
+          await this.harm(f, R.f(d.dmg![0], d.dmg![1]) * this.sila(d) * (cr ? KRIT : 1), cr, d);
         }
+        this.dozniva = false;
+        this.bije = '';
         this.bil = G.me;
       });
     } else if (S.cls === 'doktorka') {
@@ -1777,6 +1791,8 @@ export class Fight {
           G.ui.float(f.head, 'Au!', '#e0b0ff');
         }
       });
+    // kdo na ně křičí nebo jim vyhodí pojistky, o tom už vědí
+    if (['elektrikar', 'ucitel', 'hudebnik'].includes(S.cls)) this.zaloha = false;
     this.cd = k.cd;
     G.ui.hud();
     this.check();

@@ -1181,7 +1181,12 @@ const RULE: [string, Say][] = [
           ['tady, kde stojíš', hrejeCo(t.G, f), f > 0.02 ? 1 : f < -0.02 ? -1 : 0],
           ...(topiMesto() ? [['v bytech topí', 'teplárna', 1] as Row] : []),
           ...predpoved().map(
-            p => [DNY3[p.d - 1], `${cs(p.od)}° až ${cs(p.do)}°${p.boure < 0 ? '' : ', vánice od ' + hod(p.boure)}`, p.boure < 0 ? 0 : -1] as Row
+            p =>
+              [
+                DNY3[p.d - 1],
+                `${cs(p.od)}° až ${cs(p.do)}°${p.boure < 0 ? '' : p.velka ? (p.boure ? ', velká vánice od ' + hod(p.boure) : ', velká vánice') : ', vánice od ' + hod(p.boure)}`,
+                p.boure < 0 ? 0 : -1
+              ] as Row
           ),
           ...(prehrati(!!t.G.floor) >= 1 ? [['vedro ubírá vodu', `+${Math.round(prehrati(!!t.G.floor) * 6)} %`, -1] as Row] : [])
         ]

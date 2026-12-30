@@ -1,5 +1,5 @@
 // Doprava: čím, jak dlouho a za co se dostaneš jinam. Cesta, palivo, zima, nebezpečí, opravy aut a tratí.
-import { naVlaku, vlakJa } from './souprava';
+import { naVlaku, nejdeProdat, vlakJa } from './souprava';
 import { nejV, VAG } from '../data/vagony';
 import { dnyVeVlaku } from './paluba';
 import { hojeni, zdravy } from './parta';
@@ -504,7 +504,7 @@ export function palivoNa(a: Auto, od: string, kam: string, km: number, L?: strin
       mrazMotoru() && (i === 'ropa' || i === 'kanystr') && [od, kam].some(m => krajM(m).id === 'jakut') && obdobi() === 0 && S.rod !== 'jakut'
         ? 1.5
         : 1,
-    n = km * spalNaKm(a) * zimni * (naLane(a, od) ? 1.3 : 1) * (1 - voda * 0.5);
+    n = km * spalNaKm(a) * zimni * zaVlek(a, od) * (1 - voda * 0.5);
   // co z kanystru nedohoří, zůstane v nádrži na příště
   return { i, n: i === 'kanystr' ? Math.max(0.1, Math.ceil(n * 10) / 10) : Math.max(1, Math.ceil(n)), voda };
 }
@@ -901,6 +901,8 @@ export function pocastiNe(a: Auto, od: string, kam: string): string {
 /** Vrak, který v tomhle městě visí na laně za autem. */
 export const naLane = (auto: Auto | null, kde: string): Auto | undefined =>
   auto ? ((S.auta || []) as Auto[]).find(a => a.vrak && a.vlek === auto.id && a.kde === kde) : undefined;
+/** Kolikrát víc auto spálí, když táhne vrak. */
+export const zaVlek = (a: Auto, kde = a.kde): number => (naLane(a, kde) ? 1.3 : 1);
 const d1 = (x: number) => Math.round(x * 10) / 10;
 /** Kolik paliva je po ruce. K benzínu patří zbytek v nádrži a pálenka, když ji umíš. Zamčené maso psi nedostanou, to je pořád jídlo. */
 export const palivo = (i: string, a?: Auto | null) =>
@@ -1428,7 +1430,7 @@ export const vykupAuta = (a: Auto) =>
       5
   ) * 5;
 export function prodejAuto(a: Auto): boolean {
-  if (a.nak.length) return false;
+  if (nejdeProdat(a)) return false;
   pripis(vykupAuta(a));
   S.auta = S.auta!.filter(x => x !== a);
   cvic('obc', 30, 'auto');

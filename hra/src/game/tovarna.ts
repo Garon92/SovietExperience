@@ -1,5 +1,6 @@
 // Továrna: výzkum, vylepšování strojů, haly v domech, poruchy a uložené šablony. Pravidla bez oken.
 import { jeDomov } from './svet';
+import { samoSpravi } from './dvory';
 import { coNaPatrech, mista, NA_BYT, NaPatre, patraHaly, prace, prepocti, rukyParty } from './obyvatele';
 import { cile } from './adresa';
 import { bytyPatra, obytny } from '../world/domy';
@@ -302,14 +303,8 @@ export const kontext = (G: Game, m: Mach): PorKon => ({
 export function denPoruch(G: Game, N: string[]) {
   const Y = G.yard;
   if (!Y) return;
-  // v osadě je to starost správce: do rána všechno spraví a hráči nic nehlásí
-  if (!jeDomov(G.c)) return void Y.y.m.forEach(m => (m.po = m.pd = undefined));
-  // co se spraví samo přes noc
-  for (const m of Y.y.m)
-    if (m.po && m.pd && m.pd <= dayN()) {
-      m.po = undefined;
-      m.pd = undefined;
-    }
+  samoSpravi(Y.y.m, jeDomov(G.c));
+  if (!jeDomov(G.c)) return;
   const L = Y.y.m.filter(m => m.hp > 0 && !m.po && Y.rt.get(m)?.st === 'jede' && STAVBY[m.k as Stavba]),
     ted = Y.y.m.filter(m => m.po).length;
   if (dayN() < 3 || L.length < 4 || ted > 1) return;
@@ -333,6 +328,8 @@ export function porouchej(G: Game, id?: string): Mach | null {
   let r = R() * s;
   const v = V.find(v => (r -= v[0]) <= 0) || V[0];
   v[1].po = v[2];
+  // na téhle se ještě nikdo na ničem nedohodl
+  v[1].pd = undefined;
   Y.sver++;
   return v[1];
 }
@@ -341,11 +338,11 @@ export function poruchaSit(G: Game, m: Mach): Pick<Sit, 't' | 'ic' | 'o'> {
   const p = POR[m.po!],
     Y = G.yard,
     konec = (z: string) => () => {
-      if (z === 'H') m.po = undefined;
+      if (z === 'H') m.po = m.pd = undefined;
       else if (z === 'D') m.pd = dayN() + 1;
       else if (z === 'R') {
         m.hp = 0;
-        m.po = undefined;
+        m.po = m.pd = undefined;
       } else if (z === 'P') m.hp = Math.max(1, Math.round(m.hp * 0.55));
       Y.index();
       G.solids();
@@ -361,13 +358,16 @@ export function poruchaSit(G: Game, m: Mach): Pick<Sit, 't' | 'ic' | 'o'> {
   return {
     t: p.t,
     ic: p.ic,
-    o: p.o.filter(Boolean).map(v => {
-      const { z, ok, no, ...x } = v!;
-      return { ...x, ok: { ...ok, fce: konec(z[0]) }, no: no ? { ...no, fce: z[1] ? konec(z[1]) : undefined } : undefined } as Vol;
-    })
+    // do zítřka se odkládá jednou: když už to někdo slíbil, zbývá jen to spravit hned
+    o: p.o
+      .filter(v => v && !(m.pd && v.z[0] === 'D'))
+      .map(v => {
+        const { z, ok, no, ...x } = v!;
+        return { ...x, ok: { ...ok, fce: konec(z[0]) }, no: no ? { ...no, fce: z[1] ? konec(z[1]) : undefined } : undefined } as Vol;
+      })
   };
 }
-export const samaSeSpravi = (m: Mach) => !!m.pd;
+export const samaSeSpravi = (m: Mach) => !!m.po && !!m.pd;
 /** Kam těsně ke stroji přistavit sklad, aby do něj stekl vedlejší produkt: celou hranou a pokud to jde, ne na pásy kolem. */
 export function mistoSkladu(G: Game, m: Mach): [number, number] | null {
   const Y = G.yard!,

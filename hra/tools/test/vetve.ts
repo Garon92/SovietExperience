@@ -1,6 +1,6 @@
 // Dvě cesty k témuž musí dopadnout stejně: prodej po kouskách i najednou, kratší i delší cesta přes půlnoc, hra načtená i nenačtená.
 // A kdo se jen podívá, ten nic nezmění.
-import { nova, nacti, over, konec, bez, druhe, osoba, auto, text, pocet, umi, boj, presun, kolej } from './svet';
+import { nova, nacti, over, konec, bez, druhe, osoba, auto, text, pocet, umi, boj, presun, kolej, volno, sestava } from './svet';
 import { Game } from '../../src/game/game';
 import * as O from '../../src/game/obchod';
 import * as RD from '../../src/game/radio';
@@ -32,6 +32,18 @@ import { hodiSe, slozeny, UPR } from '../../src/data/dilna';
 import { JM } from '../../src/data/pojmenovane';
 import { START } from '../../src/data/raketa';
 import { S, add, dayN, kapsa, mk, type St } from '../../src/core/state';
+import * as N from '../../src/game/naklad';
+import * as TO from '../../src/game/tovarna';
+import { palivoNa } from '../../src/game/doprava';
+import { denDvoru, zapisTok } from '../../src/game/dvory';
+import { stropy, strachM } from '../../src/game/obyvatele';
+import { cisla } from '../../src/game/moc';
+import { zapomen } from '../../src/game/mesto';
+import { postav } from '../../src/game/svet';
+import { Yard } from '../../src/game/yard';
+import { dvere } from '../../src/game/umim';
+import { PORUCHY } from '../../src/data/poruchy';
+import { AUT } from '../../src/data/auta';
 
 // ——— peníze: deset malých je jako jeden velký ———
 {
@@ -431,4 +443,164 @@ for (const kam of ['regál', 'batoh']) {
   }
   over(ok === false, `vlastním lidem do kapes nesahá a nespadne to: ${ok}`);
 }
+/** Vrt, který po pásu nebo trubce plní sklad; `druhy` = na trubce je ještě jeden. */
+function sVodou(Y: any, cim: 'pas' | 'trubka', druhy = false): any[] {
+  const M = sestava(Y, [['vrt', 0, 0], ['sklad', 4, 0], ...(druhy ? [['sklad', 2, 1] as [string, number, number]] : [])]); // prettier-ignore
+  const [w] = Y.size('vrt');
+  for (let x = M[0].x + w; x < M[1].x; x++) cim === 'pas' ? Y.lay(x, M[0].z, 1) : Y.trubka(x, M[0].z);
+  Y.index();
+  return M;
+}
+// ——— palivo: na kolik to podle nákladu ujede, na tolik to doopravdy vyjede, i s vrakem na laně ———
+for (const t of Object.keys(AUT).filter(t => ['kanystr', 'ropa'].includes(AUT[t].pali?.[0] as string) && AUT[t].kudy !== 'koleje'))
+  for (const vrak of [false, true])
+    for (const kanystru of [2, 4, 9]) {
+      nova('vorkuta', 171995);
+      const p = AUT[t].pali![0];
+      const a = auto(t, 'a1', 'vorkuta', { nak: [{ i: p, n: kanystru } as St] });
+      S.t = 1440 * 40 + 720;
+      S.auta = [a, auto('ziguli', 'v1', 'vorkuta', { vrak: 1, st: 10, ...(vrak ? { vlek: 'a1' } : {}) })];
+      const dojede = N.vydrzi(a, 'pal'),
+        chce = (km: number) => palivoNa(a, 'vorkuta', 'inta', km)!.n;
+      over(
+        chce(dojede * 0.96) <= kanystru && chce(dojede * 1.06) > kanystru,
+        `${t}, vrak ${vrak}, ${kanystru}: ukazuje ${dojede} km, stojí ${chce(dojede)}`
+      );
+      a.nak = [];
+      S.store = [{ i: p, n: 400 } as St];
+      N.dopln(a, 'pal');
+      over(N.vydrzi(a, 'pal') > 499.9 && chce(500) <= pocet(a.nak, p), `${t}, vrak ${vrak}: + 500 km naložilo ${pocet(a.nak, p)}, chce ${chce(500)}`);
+    }
+// ——— jídlo na cestu: od nejlevnějšího, ať leží kdekoliv ———
+for (const kde of ['sklad', 'auto', 'obojí'])
+  for (const zamceno of [false, true]) {
+    nova('vorkuta', 171995);
+    const a = auto('uaz', 'a1'),
+      b = auto('ziguli', 'b1');
+    S.auta = [a, b];
+    const drahe = { i: 'kaviar', n: 12 } as St,
+      levne = { i: 'chleb', n: 12 } as St;
+    S.store = kde === 'auto' ? [levne] : [drahe];
+    b.nak = kde === 'auto' ? [drahe] : [levne];
+    if (kde === 'obojí') S.store.push({ i: 'chleb', n: 2 } as St);
+    if (zamceno) S.zamky = ['chleb'];
+    const n = N.dopln(a, 'jidlo');
+    over(n > 0 && pocet(a.nak, zamceno ? 'kaviar' : 'chleb') === n, `jídlo, levné v ${kde}, zamčené ${zamceno}: naložilo ${text(a.nak)}`);
+  }
+// ——— porucha: odložit jde jednou, nová nezdědí starý termín a zítřek platí i na cestách ———
+for (const p of PORUCHY) {
+  const { G } = nova(),
+    Y = G.yard,
+    m = Y.put('katr', ...volno(Y, 'katr')!);
+  Object.assign(G, { solids: bez, yv: { spark: bez } });
+  m.po = p.id;
+  const volby = () => TO.poruchaSit(G, m).o,
+    pred = volby().length,
+    odklad = p.o.filter(v => v?.z[0] === 'D').length;
+  if (odklad) {
+    const v = volby()[p.o.filter(Boolean).findIndex(q => q!.z[0] === 'D')];
+    v.ok!.fce!();
+    over(m.po && m.pd === dayN() + 1, `${p.id}: odloženo na ${m.pd}`);
+    over(volby().length === pred - odklad && volby().length > 0, `${p.id}: podruhé se odložit nedá, voleb ${volby().length} z ${pred}`);
+  }
+  volby()[p.o.filter(v => v && v.z[0] !== 'D').findIndex(v => v!.z[0] === 'H')]?.ok!.fce!();
+  over(!m.po && !m.pd, `${p.id}: spravené nemá termín (${m.pd})`);
+  m.pd = dayN() + 1;
+  const nova1 = TO.porouchej(G);
+  over(nova1 === m && !m.pd, `${p.id}: nová porucha zdědila termín ${m.pd}`);
+}
+for (const kde of ['doma', 'cestou', 'jinde', 'osada'])
+  for (const noci of [1, 3])
+    for (const pd of [1, 2, 0]) {
+      const { G } = nova(),
+        d0 = dayN();
+      let c = G.c;
+      if (kde === 'jinde') S.city = 'inta';
+      if (kde === 'jinde') ((G.c = S.cities.inta = { ...druhe('inta') }), (G.yard = null));
+      if (kde === 'osada') c = druhe('inta');
+      const Y = kde === 'doma' || kde === 'cestou' ? G.yard : new Yard(c, postav(c, true));
+      const m = Y.put('katr', ...volno(Y, 'katr')!);
+      Object.assign(m, { po: 'lozisko', pd: pd ? d0 + pd : undefined });
+      if (kde === 'cestou') ((S.t += 1440 * noci), dnyPryc(G, d0));
+      else
+        for (let i = 0; i < noci; i++) {
+          S.t += 1440;
+          if (kde === 'doma') TO.denPoruch(G, []);
+          else denDvoru(G, []);
+        }
+      const ma = kde === 'osada' || (pd > 0 && pd <= noci);
+      over(!m.po === ma && (!m.po || !!m.pd === !!pd), `porucha ${kde}, ${noci} nocí, termín za ${pd}: ${text([m.po, m.pd])}`);
+    }
+// spravený stroj na cestách i vyrábí: tři dny s jednodenní poruchou jsou víc než tři dny s věčnou
+{
+  const vody = (pd: number, po = true) => {
+    const { G } = nova(),
+      d0 = dayN(),
+      [m, s] = sVodou(G.yard, 'pas');
+    // ať se to má kam vejít
+    s.pr = { ko: 200 };
+    S.store = [];
+    if (po) Object.assign(m, { po: 'lozisko', pd: pd ? d0 + pd : undefined });
+    G.yard.run(60, 1);
+    zapisTok(G);
+    S.store = [];
+    S.t += 1440 * 3;
+    dnyPryc(G, d0);
+    return pocet(S.store, 'voda');
+  };
+  const zdravy = vody(0, false),
+    jednou = vody(1),
+    vecne = vody(0);
+  over(
+    zdravy > 0 && !vecne && jednou > zdravy * 0.55 && jednou < zdravy * 0.8,
+    `vody za tři dny: zdravý ${zdravy}, do rána ${jednou}, věčně ${vecne}`
+  );
+}
+// ——— sklad, do kterého se nedá dostat, nebere nic: ani z pásu, ani z potrubí ———
+for (const cim of ['pas', 'trubka'] as const) {
+  const vody = (stav: string, druhy = false) => {
+    const { G } = nova(),
+      Y = G.yard;
+    S.vyz = ['potrubi'];
+    S.store = [];
+    const [, s] = sVodou(Y, cim, druhy);
+    if (stav === 'porucha') s.po = 'medved';
+    if (stav === 'rozbitý') s.hp = 0;
+    Y.index();
+    Y.run(360, 1);
+    return pocet(S.store, 'voda');
+  };
+  over(vody('jede') > 0, `${cim}: dobrý sklad vodu bere`);
+  for (const stav of ['porucha', 'rozbitý']) over(!vody(stav), `${cim}, sklad ${stav}: přibylo ${vody(stav)}`);
+  if (cim === 'trubka') over(vody('porucha', true) > 0, 'přepad z potrubí si najde druhý sklad, který bere');
+}
+// ——— město má jedna čísla pro všechny čtvrti ———
+for (const cast of ['leningrad', 'leningrad#2']) {
+  const { G } = nova('leningrad');
+  const c = cast === 'leningrad' ? G.c : (S.cities[cast] = zapomen.nove(cast, 5, 1, MESTO.leningrad) as any);
+  G.c = c;
+  S.city = cast;
+  G.cislo('strach', -10);
+  over(cisla(S.cities.leningrad).strach === 35 && cisla(c).strach === 35, `${cast}: strach ${cisla(S.cities.leningrad).strach}/${cisla(c).strach}`);
+  G.cislo('lide', 7);
+  over(cisla(S.cities.leningrad).lide === 47, `${cast}: lidé ${cisla(S.cities.leningrad).lide}`);
+  const bezpeci = (n: number) => ((cisla(S.cities.leningrad).strach = n), stropy(c).find(x => x.k === 'bezpeci')!.n);
+  over(bezpeci(20) > bezpeci(90) && strachM(c) === 90, `${cast}: kolik lidí se odváží, záleží na strachu města`);
+}
+// ——— zazděný byt: silný si vybere, jestli rychle, nebo potichu ———
+for (const sil of [9, 10])
+  for (const um of ['', 'tezZed'])
+    for (const cim of ['', 'krumpac', 'kladivo']) {
+      const { G } = nova();
+      S.a.sil = sil;
+      if (um) S.umi.push(um);
+      S.inv = cim ? [mk(cim)] : [];
+      G.floor = { b: { id: 0 }, sec: 0 };
+      G.crowKind = () => 'noha';
+      G.rule = () => false;
+      const L = dvere(G, { brick: true } as any),
+        q = (id: string) => L.find(v => v.id === id);
+      over(!!q('zed') === (sil >= 10 || !!um), `zeď, síla ${sil}, ${um}: prorazit ${!!q('zed')}`);
+      over(q('kopat') && !q('kopat')!.no === !!cim, `zeď, síla ${sil}, ${um}, ${cim || 'bez nářadí'}: potichu „${q('kopat')?.no}“`);
+    }
 konec();

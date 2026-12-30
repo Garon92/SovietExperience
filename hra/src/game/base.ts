@@ -5,7 +5,7 @@ import { darPodz, vMetru } from './podzemi';
 import { dejUc, prosle } from './ucinky';
 import { dorovnejPalandy, zUtulna } from './zarid';
 import { sedne } from '../render/actors';
-import { dalsiPlan, jmenoPlanu } from './dilna';
+import { dalsiPlan, jmenoPlanu, maHo, misto as kdeLezi } from './dilna';
 import { uvodTicho } from './uvod';
 import { mluvZac } from './zacatky';
 import { usadDoma, vstan, vzbud } from './cinnost';
@@ -59,7 +59,7 @@ import { RYS } from '../data/lide';
 import type { Box, P2 } from '../world/level';
 import { bytyPatra, obytny, jeDum, jmenoDomu, ikonaDomu } from '../world/domy';
 import { denPoruch, vylepsenych } from './tovarna';
-import { denMoci, kolikSviti, prizenMax, kontrolaPrizne, zkusPlan, sefPadl } from './moc';
+import { cisla, denMoci, kolikSviti, prizenMax, kontrolaPrizne, zkusPlan, sefPadl } from './moc';
 import { ST5 } from '../data/moc';
 import type { StavS } from '../core/state';
 import { vynosDomu, coDa } from './vynosy';
@@ -128,7 +128,7 @@ import type { Job, Ukol } from '../core/state';
 import { nalodeni, tikVlak, vystup } from './jizda-vlaku';
 import { krokStani } from './stojan';
 import { denVanice, krokVanice } from './vanice';
-import { odpracuj, stranou } from './prace';
+import { dohromady, naStole, odpracuj, stranou } from './prace';
 import { jedeVlak, maVagon, naVlaku, vlakJa } from './souprava';
 import { stupen } from '../data/tuning';
 import { oslni, vcas, zivotV } from './sila-vlaku';
@@ -1455,7 +1455,8 @@ export class Hra extends Dvur {
   upgrade(s: St) {
     const L = tady(this, 'ponk'),
       q = s.q || 0;
-    if (this.poSmrti() || q >= Math.min(4, L * 2 - 2) || !odpracuj(this, 60, stranou([S.store, S.inv], this.upCost(s)))) return false;
+    if (this.poSmrti() || !maHo(s) || q >= Math.min(4, L * 2 - 2)) return false;
+    if (!odpracuj(this, 60, dohromady(naStole(kdeLezi(s), s), stranou([S.store, S.inv], this.upCost(s))))) return false;
     // starší kusy se ke svému kraji znají podle bonusů: než se změní, zapíše se, odkud jsou
     if (!s.kr && !s.jm) s.kr = krajVeci(s);
     s.q = q + 1;
@@ -2081,7 +2082,7 @@ export class Hra extends Dvur {
   }
   /** Čísla města: lidé, jídlo, teplo, proud, strach. */
   cislo(k: Cislo, n: number) {
-    const x = (this.c.cis ||= { lide: 40, jidlo: 45, teplo: 45, proud: 20, strach: 45 });
+    const x = cisla(this.c);
     x[k] = clamp(x[k] + n, 0, 100);
   }
   zasobaMesta(zbozi: string, krat: number, mesto?: string) {

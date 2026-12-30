@@ -298,8 +298,9 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
     if (k.id !== 'jmena' && bez.includes(k.id)) continue;
     if (k.chce <= volno + 1e-6) ((k.jede = k.chce), (k.ks = k.je));
     else if (k.id === 'lide' || k.id === 'sklad') {
-      k.jede = Math.max(0, volno);
-      k.ks = k.id === 'lide' ? Math.floor(volno) : nalozit(L2, volno)[0].reduce((a, s) => a + s.n, 0);
+      // půl člověka se nesveze: co po celých lidech zbude, to je místo pro sklad
+      k.jede = k.id === 'lide' ? Math.max(0, Math.floor(volno + 1e-6)) : Math.max(0, volno);
+      k.ks = k.id === 'lide' ? k.jede : nalozit(L2, volno)[0].reduce((a, s) => a + s.n, 0);
     }
     volno -= k.jede;
   }
@@ -539,7 +540,7 @@ export function vyloz(G: Hra): { lidi: number; stroju: number; rozebrano: number
   if (H.lim && !n.lim) n.lim = { ...H.lim };
   if (H.min && !n.min) n.min = { ...H.min };
   n.lidi = (n.lidi || 0) + H.lidi;
-  if (H.lidi) prestehujPozvane(H.od, n.id);
+  if (H.lidi) prestehujPozvane(H.od, n.id, H.lidi);
   // kdo se stěhuje, ten se o sebe umí postarat stejně jako doma
   if (H.odk != null) n.lidiOd = Math.min(n.lidiOd ?? H.odk, H.odk);
   n.lidiMax = Math.max(n.lidiMax || 0, n.lidi);

@@ -4,7 +4,8 @@ import { AUT } from '../data/auta';
 import { autaTu, naplneno, poRuce, prelozeno, smena } from './obchod';
 import { cim, jeSpoj, planCesty } from './doprava';
 import { jizdne, stojici, trate } from './koleje';
-import { volniTu } from './parta';
+import { volniTu, zdravy } from './parta';
+import { naVlaku, vlakJa } from './souprava';
 import { cestaV } from './vliv';
 import { strojuNavic } from './sila-vlaku';
 
@@ -34,6 +35,8 @@ export const klicCest = () =>
     // osobní vlak, který už stojí u nástupiště, tam bude dřív
     stojici(),
     S.parta.length,
+    // vlaku chybí ruce, dokud někdo leží
+    S.parta.filter(zdravy).length,
     // co z cesty pěšky dělá jinou cestu: výbava, náklad a co hráč umí
     poRuce('lyze') > 0 ? 'l' : '',
     poRuce('kompas') > 0 ? 'k' : '',
@@ -51,9 +54,10 @@ export const klicCest = () =>
     ...['ocel', 'kolej', 'prkna', 'hrebiky', 'drevo'].map(i => Math.min(400, poRuce(i))),
     (S.prace || []).map(p => p.k + p.do).join(),
     S.vlak ? 1 : 0,
-    ...autaTu().map(
+    // z vlaku se jede vlakem, který na žádném nádraží mezi auty není
+    ...(naVlaku() ? [vlakJa()!] : autaTu()).map(
       a =>
-        `${a.id}${a.t}${a.st < 8 ? 'x' : a.st < 40 ? 'p' : 'j'}${a.up.join()}${prelozeno(a) ? 'n' : ''}${naplneno(a.nak) > 4 ? 4 : ''}${a.trasa ? 't' : ''}${a.vag?.length || 0}${a.lok?.length || 0}.${strojuNavic(a)}${a.nad ? Math.round(a.nad * 10) : ''}`
+        `${a.id}${a.t}${a.st < 8 ? 'x' : a.st < 40 ? 'p' : 'j'}${a.up.join()}${prelozeno(a) ? 'n' : ''}${naplneno(a.nak) > 4 ? 4 : ''}${a.trasa ? 't' : ''}${a.vag?.join('.') || 0}${a.lok?.map(l => l.t + (l.st < 8 ? 'x' : '')).join('.') || 0}.${strojuNavic(a)}${a.nad ? Math.round(a.nad * 10) : ''}`
     )
   ].join('/');
 /** Zapomene spočítané cesty; jen pro měření rychlosti. */

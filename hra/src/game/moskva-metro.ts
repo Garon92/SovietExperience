@@ -168,10 +168,11 @@ const mistoVe = (F: Floor, kde: number | 'esk' | 'jizda') => {
   const [x, z] = kde === 'esk' ? [2, 9] : kde === 'jizda' ? [29, 4] : USTI[kde];
   return { x: F.b.x + x, z: F.b.z + z, r: kde === 'esk' ? 1.5 : 0.6 };
 };
-/** Z vestibulu po eskalátoru dolů. */
-export function sestup(G: Hra, b: number, c: number) {
+/** Z vestibulu po eskalátoru dolů. `odkud`: hráč nesestupuje z téhle čtvrti, tam nahoru se pak neplatí. */
+export function sestup(G: Hra, b: number, c: number, odkud?: string) {
   if (G.lock) return;
-  delete mos().vstup;
+  if (odkud) mos().vstup = odkud;
+  else delete mos().vstup;
   G.lock = true;
   G.ui.vyklid();
   audio.sfx('motor', { vol: 0.3, rate: 0.6 });
@@ -180,6 +181,7 @@ export function sestup(G: Hra, b: number, c: number) {
     if (!G.floor) G.packSeen();
     const B = G.city.blds[b];
     G.enterFloor(b, 0, fStanice(c), 'zpet', { x: B.x + 2, z: B.z + 9, r: 1.5 });
+    delete mos().dolu;
     G.pass(3);
     G.save();
   }, 420);
@@ -233,13 +235,21 @@ const kamNahoru = (s: number): string | null => {
 /** Schody z výstaviště zpátky dolů: volá je to místo samo. Metro patří městu, tak se cestou vystřídá i ono. */
 export async function doluZVystaviste(G: Hra) {
   if (G.lock) return;
-  await doCasti(G, 'moskva', 'metro', () => {});
-  const b = G.city.blds.find(q => q.stanic != null);
-  if (S.city === 'moskva' && b) {
-    sestup(G, b.id, 9);
-    // zpátky po stejných schodech se neplatí
-    mos().vstup = VYSTAVISTE;
-  }
+  await doCasti(G, 'moskva', 'metro', () => void (mos().dolu = 1));
+  dojdiDolu(G);
+}
+/** Druhá půlka sestupu z výstaviště. Kdo cestou padl, ten dolů nedošel. Zpátky po stejných schodech se neplatí. */
+function dojdiDolu(G: Hra) {
+  const M = mos(),
+    b = G.city.blds.find(q => q.stanic != null);
+  if (!M.dolu) return;
+  if (S.city !== 'moskva' || G.floor || !b || G.poSmrti()) return void delete M.dolu;
+  sestup(G, b.id, 9, VYSTAVISTE);
+}
+/** Hra se zavřela mezi výstavištěm a stanicí: sejde se dolů teď. Běží-li sestup právě, počká se, jak dopadne. */
+export function dokonciSestup(G: Hra) {
+  if (!S.mos?.dolu) return;
+  setTimeout(() => (G.lock ? dokonciSestup(G) : dojdiDolu(G)), 200);
 }
 /** Eskalátorem nahoru. Do vlastní čtvrti jen na ulici, do jiné je to celý přesun. */
 async function nahoru(q: Dole) {
@@ -936,7 +946,8 @@ export function vstupMetro(G: Hra, F: Floor) {
   }
   lide(q);
   if (s === 11 && !SPD.sim) audio.kazeta('moskva');
-  if (!M.st[s]) {
+  // mrtvý nic neobjeví: poprvé tu bude, až sem dojde po svých
+  if (!M.st[s] && !G.poSmrti()) {
     M.st[s] = dayN();
     stat('stanic');
     G.xp(90);
