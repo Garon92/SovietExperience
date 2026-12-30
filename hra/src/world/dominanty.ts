@@ -867,6 +867,7 @@ export const DEF_DOMINANTY = slovnik({
   dum_stary: { w: 5, d: 6, h: 10, solid: true, cs: 'Štítový dům' },
   // kavkaz
   lanovka: { w: 8, d: 4, h: 12, solid: true, cs: 'Lanovka' },
+  lano_udoli: { w: 34, d: 4, h: 12, solid: false, cs: 'Lano přes údolí' },
   vez_svan: { w: 4, d: 4, h: 15, solid: true, cs: 'Obranná věž' },
   // kazachstán
   rampa: { w: 12, d: 12, h: 26, solid: true, cs: 'Startovací rampa' },
@@ -1111,6 +1112,35 @@ export function raketa(g: GB, s: number, on: boolean, dily = 10) {
   }
   // námraza a rampouchy na střední části
   if (pater > 1) rampouchy(g, r, [Math.cos(1.5) * 1.2, 11.2, Math.sin(1.5) * 1.2], [Math.cos(0.1) * 1.2, 11.2, Math.sin(0.1) * 1.2], 12, 0.9);
+}
+/** Kabina lanovky: červená nebo žlutá, okna svítí, jen když v ní někdo je. */
+function kabinaLanovky(g: GB, CE: CF, KR: CF, sviti: boolean) {
+  const TM = '#35322e';
+  const [kc, ke] = zar('#ffb45c', 0.62);
+  rb(g, 1.9, 0.85, 1.35, 0.4, CE, { t: 0.05, n: 3 });
+  (g.push().t(0, 0.82, 0), rb(g, 1.92, 0.1, 1.37, 0.4, KR, { t: 0.02, n: 3 }), g.pop());
+  (g.push().t(0, 0.92, 0),
+    rb(g, 1.78, 0.72, 1.23, 0.36, p => (sviti ? dk(kc, lp(0.55, 1.1, p[1] / 0.72)) : dk('#26363b', lp(0.6, 1.4, p[1] / 0.72))), {
+      n: 3,
+      e: sviti ? ke : -0.9,
+      ao: 0
+    }),
+    g.pop());
+  for (const [x, z] of [
+    [-0.88, 0.35],
+    [-0.6, 0.62],
+    [0, 0.63],
+    [0.6, 0.62],
+    [0.89, 0.35],
+    [0.9, -0.3],
+    [0.6, -0.62],
+    [0, -0.63],
+    [-0.6, -0.62],
+    [-0.9, -0.3]
+  ])
+    nos(g, [x, 0.9, z], [x, 1.66, z], 0.07, 0.07, KR, { cap: false });
+  (g.push().t(0, 1.62, 0), rb(g, 1.94, 0.32, 1.38, 0.4, CE, { t: 0.26, n: 3, m: 3 }), g.pop());
+  for (const q of [-0.45, 0.45]) nos(g, [-0.7, -0.1, q], [0.7, -0.1, q], 0.06, 0.12, TM);
 }
 export const DOMINANTY: Record<Dominanta, Kresli> = {
   tezni_vez(g, r, o) {
@@ -5896,7 +5926,11 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
       BT = zatek('#8f897b', { s: s + 4, k: 0.5 }),
       OC = worn('#5f8288', 0.42, { s: s + 7, f: 1.1, low: 1.5 }),
       TM = '#35322e',
-      SX = -2.45,
+      // stanice u propasti: sloup stojí na straně, kam vede lano, a lano je celé
+      cela = o.txt === 'k zapadu' || o.txt === 'k vychodu',
+      Z = o.txt === 'k zapadu' ? -1 : 1,
+      K1 = Z > 0 ? 1 : 3,
+      SX = -2.45 * Z,
       SW = 2.95,
       SH = 4.3;
     kv(g, 0, 0, 0, 7.94, 0.18, 3.94, BT, { b: 0.04 });
@@ -5904,9 +5938,9 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
     g.push().t(SX, 0.18, 0);
     krabice(g, SW, 3.6, 0, SH, BE, {
       krok: 0.66,
-      cx: [[-1.05, 0.95], [-1.35, 1.35], [], [-0.6, 0.6]],
+      cx: Z > 0 ? [[-1.05, 0.95], [-1.35, 1.35], [], [-0.6, 0.6]] : [[-1.05, 0.95], [-0.6, 0.6], [], [-1.35, 1.35]],
       cy: [0.95, 1.7, 2.55, 3.75],
-      dira: (S, x, y) => (S == 0 && Math.abs(x + 0.05) < 1 && y > 0.95 && y < 2.55) || (S == 1 && Math.abs(x) < 1.35 && y > 1.7 && y < 3.75)
+      dira: (S, x, y) => (S == 0 && Math.abs(x + 0.05) < 1 && y > 0.95 && y < 2.55) || (S == K1 && Math.abs(x) < 1.35 && y > 1.7 && y < 3.75)
     });
     strana(g, SW, 3.6, 0, g => {
       g.at(-0.05, 0.95, 0, g => okno(g, r, 2, 1.6, { sv: on, nx: 4, ny: 2, hl: 0.16, ram: '#5a564c', t: 0.07, rozbite: false }));
@@ -5923,7 +5957,7 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
       tiles(g, 14, 6, (u, v) => [-1.25 + u * 2.4, 2.85 + v * 0.98, 0.015], MO, { merge: true });
       for (const q of [-1, 1]) kv(g, q * 1.4, 0, 0.02, 0.16, SH, 0.1, BT, { b: 0.02 });
     });
-    strana(g, SW, 3.6, 1, g => {
+    strana(g, SW, 3.6, K1, g => {
       // vnitřek otvoru se svítící nástupní hranou a hnacím kolem
       const [c, e] = zar('#ffb45c', 0.4);
       q4(
@@ -5954,7 +5988,7 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
       for (const q of [-1.5, 1.5]) kv(g, q, 0, 0.12, 0.26, 4.2, 0.3, BE, { b: 0.04 });
       nos(g, [-1.7, 3.95, 0.12], [1.7, 3.95, 0.12], 0.34, 0.42, BE, { n: 3 });
     });
-    strana(g, SW, 3.6, 3, g =>
+    strana(g, SW, 3.6, 4 - K1, g =>
       pn(g, [-0.55, 0, 0.02], [0.55, 0, 0.02], [0.55, 2.1, 0.02], [-0.55, 2.1, 0.02], 3, 3, worn('#5f6f6a', 0.4, { s, f: 2 }))
     );
     kv(g, 0, SH, 0, SW + 0.5, 0.26, 4.0, BT, { b: 0.06 });
@@ -5977,7 +6011,7 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
     g.pop();
     g.pop();
     // sloup: zužující se příhrada s výložníkem
-    const PX = 2.75;
+    const PX = 2.75 * Z;
     for (const x of [-0.85, 0.85]) for (const z of [-0.85, 0.85]) kv(g, PX + x, 0.18, z, 0.6, 0.4, 0.6, BE, { b: 0.05 });
     mriz(g, mezi(roh(PX - 0.9, PX + 0.9, -0.9, 0.9, 0.5), roh(PX - 0.34, PX + 0.34, -0.34, 0.34, 11.1)), 8, 0.17, 0.12, OC, {
       chybi: (i, k) => i == 0 && k == 3
@@ -6005,33 +6039,35 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
     svitidlo(g, PX, YV + 0.78, 0, 0.14, '#ff1c0c', on, 1.1);
     nos(g, [PX, YV + 0.1, 0], [PX, YV + 0.7, 0], 0.05, 0.05, TM);
     // nosná lana ze stanice přes sloup; přední pokračuje, zadní je přetržené
-    const LA: V3 = [SX - 0.25, 5.1, 1.4],
+    const LA: V3 = [SX - 0.25 * Z, 5.1, 1.4],
       LB: V3 = [PX, YV + 0.55, 1.4],
       na = (t: number): V3 => [lp(LA[0], LB[0], t), lp(LA[1], LB[1], t) - 4 * 0.55 * t * (1 - t), 1.4];
     lano(g, LA, LB, 0.55, 0.05, '#1c1a18', 12, 4);
-    pipe(
-      g,
-      crv(
-        [
-          LB,
-          [PX + 0.85, YV + 0.36, 1.4],
-          [PX + 1.3, YV - 0.7, 1.42],
-          [PX + 1.42, YV - 2.1, 1.46],
-          [PX + 1.22, YV - 3.1, 1.52],
-          [PX + 1.42, YV - 3.7, 1.6]
-        ],
-        13
-      ),
-      0.05,
-      '#1c1a18',
-      { seg: 4 }
-    );
-    for (const [x, z] of [
-      [-0.12, 0.05],
-      [0.04, 0.12],
-      [0.14, -0.06]
-    ])
-      nos(g, [PX + 1.42, YV - 3.68, 1.6], [PX + 1.42 + x, YV - 3.98, 1.6 + z], 0.025, 0.025, '#4a443c', { cap: false });
+    if (!cela) {
+      pipe(
+        g,
+        crv(
+          [
+            LB,
+            [PX + 0.85, YV + 0.36, 1.4],
+            [PX + 1.3, YV - 0.7, 1.42],
+            [PX + 1.42, YV - 2.1, 1.46],
+            [PX + 1.22, YV - 3.1, 1.52],
+            [PX + 1.42, YV - 3.7, 1.6]
+          ],
+          13
+        ),
+        0.05,
+        '#1c1a18',
+        { seg: 4 }
+      );
+      for (const [x, z] of [
+        [-0.12, 0.05],
+        [0.04, 0.12],
+        [0.14, -0.06]
+      ])
+        nos(g, [PX + 1.42, YV - 3.68, 1.6], [PX + 1.42 + x, YV - 3.98, 1.6 + z], 0.025, 0.025, '#4a443c', { cap: false });
+    }
     // lucerny pověšené na předním laně: za tmy je vidět, kudy se jezdilo
     for (const [i, t] of [0.09, 0.2, 0.31, 0.42, 0.74, 0.84, 0.94].entries()) {
       const [x, y, z] = na(t);
@@ -6039,56 +6075,32 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
       svitidlo(g, x, y - 0.33, z, 0.13, i % 3 == 1 ? '#ff7a34' : '#ffb95e', on && i != 3, 1.0);
     }
     lano(g, [LA[0], LA[1], -1.4], [LB[0], LB[1], -1.4], 0.55, 0.05, '#1c1a18', 12, 4);
-    pipe(
-      g,
-      crv(
-        [
-          [PX, YV + 0.55, -1.4],
-          [PX + 0.85, YV + 0.3, -1.42],
-          [PX + 1.2, 9.4, -1.5],
-          [PX + 1.15, 6, -1.55],
-          [PX + 0.95, 2.6, -1.5],
-          [PX + 0.8, 0.6, -1.35],
-          [PX + 0.35, 0.24, -1.2],
-          [PX - 0.3, 0.24, -1.45],
-          [PX + 0.1, 0.25, -1.75],
-          [PX + 0.6, 0.27, -1.6],
-          [PX + 0.4, 0.3, -1.25],
-          [PX - 0.1, 0.3, -1.3]
-        ],
-        30
-      ),
-      0.05,
-      '#1c1a18',
-      { seg: 4 }
-    );
-    const kabina = (CE: CF, KR: CF, sviti: boolean) => {
-      const [kc, ke] = zar('#ffb45c', 0.62);
-      rb(g, 1.9, 0.85, 1.35, 0.4, CE, { t: 0.05, n: 3 });
-      (g.push().t(0, 0.82, 0), rb(g, 1.92, 0.1, 1.37, 0.4, KR, { t: 0.02, n: 3 }), g.pop());
-      (g.push().t(0, 0.92, 0),
-        rb(g, 1.78, 0.72, 1.23, 0.36, p => (sviti ? dk(kc, lp(0.55, 1.1, p[1] / 0.72)) : dk('#26363b', lp(0.6, 1.4, p[1] / 0.72))), {
-          n: 3,
-          e: sviti ? ke : -0.9,
-          ao: 0
-        }),
-        g.pop());
-      for (const [x, z] of [
-        [-0.88, 0.35],
-        [-0.6, 0.62],
-        [0, 0.63],
-        [0.6, 0.62],
-        [0.89, 0.35],
-        [0.9, -0.3],
-        [0.6, -0.62],
-        [0, -0.63],
-        [-0.6, -0.62],
-        [-0.9, -0.3]
-      ])
-        nos(g, [x, 0.9, z], [x, 1.66, z], 0.07, 0.07, KR, { cap: false });
-      (g.push().t(0, 1.62, 0), rb(g, 1.94, 0.32, 1.38, 0.4, CE, { t: 0.26, n: 3, m: 3 }), g.pop());
-      for (const q of [-0.45, 0.45]) nos(g, [-0.7, -0.1, q], [0.7, -0.1, q], 0.06, 0.12, TM);
-    };
+    if (!cela)
+      pipe(
+        g,
+        crv(
+          [
+            [PX, YV + 0.55, -1.4],
+            [PX + 0.85, YV + 0.3, -1.42],
+            [PX + 1.2, 9.4, -1.5],
+            [PX + 1.15, 6, -1.55],
+            [PX + 0.95, 2.6, -1.5],
+            [PX + 0.8, 0.6, -1.35],
+            [PX + 0.35, 0.24, -1.2],
+            [PX - 0.3, 0.24, -1.45],
+            [PX + 0.1, 0.25, -1.75],
+            [PX + 0.6, 0.27, -1.6],
+            [PX + 0.4, 0.3, -1.25],
+            [PX - 0.1, 0.3, -1.3]
+          ],
+          30
+        ),
+        0.05,
+        '#1c1a18',
+        { seg: 4 }
+      );
+    const kabina = (CE: CF, KR: CF, sviti: boolean) => kabinaLanovky(g, CE, KR, sviti);
+    if (cela) return;
     // kabina visí mezi stanicí a sloupem, trochu nakřivo
     const K = na(0.6);
     g.push().t(...K);
@@ -6123,6 +6135,25 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
         .ry(r() * 3),
         kv(g, 0, 0, 0, r.f(0.08, 0.2), 0.03, r.f(0.06, 0.14), i % 3 ? '#9fb4b6' : '#d39c34', { plain: true, e: i % 3 ? -0.8 : 0 }),
         g.pop());
+  } /** Nosné lano přes propast s jedinou kabinou. */,
+  lano_udoli(g, r, o) {
+    const s = r.f(0, 40),
+      TM = '#35322e',
+      Y = 11.7,
+      X = 17.25,
+      PR = 1.7;
+    for (const z of [-1.4, 1.4]) lano(g, [-X, Y, z], [X, Y, z], PR, 0.055, '#1c1a18', 34, 4);
+    const t = o.txt === 'jede' ? 0.93 : 0.47,
+      y = Y - 4 * PR * t * (1 - t);
+    g.push().t(lp(-X, X, t), y, 1.4);
+    for (const x of [-0.3, 0.3]) valec(g, [x, 0.06, -0.06], [x, 0.06, 0.06], 0.14, TM, 8);
+    g.rz(o.txt === 'jede' ? 0 : 0.11);
+    kv(g, 0, -0.14, 0, 0.8, 0.16, 0.14, TM, { b: 0.02 });
+    nos(g, [0, -0.1, 0], [0, -1.35, 0], 0.09, 0.09, TM);
+    g.push().t(0, -3.3, 0);
+    kabinaLanovky(g, worn('#b8432c', 0.3, { s: s + 3, f: 1.8 }), worn('#d9d0ba', 0.3, { s: s + 5, f: 1.8 }), !!o.on);
+    g.pop();
+    g.pop();
   },
   vez_svan(g, r, o) {
     const s = r.f(0, 40),

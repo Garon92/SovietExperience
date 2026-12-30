@@ -53,6 +53,7 @@ export interface Fx {
   /** situace složené za běhu: co se ještě stane, vrátí poznámku */ fce?: () => string | void;
   /** … a co přijde, až si hráč odpověď přečte a okno zavře */ po?: () => void;
   /** hlas z rádia: 1 = dopadl dobře a něco z něj zůstane doma, 2 = je po něm; bez hl volá dál */ hl?: 1 | 2;
+  /** hlas dopadl dobře, ale to, co mělo zůstat doma, se cestou ztratilo */ bezDaru?: 1;
   /** pojmenovaná věc; '?' = některá, kterou ještě nemáš */ jm?: string;
   /** vozidlo, zůstane stát tam, kde jsi */ auto?: string;
   /** místo, o kterém se dosud nevědělo */ objev?: string;

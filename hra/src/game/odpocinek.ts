@@ -33,6 +33,8 @@ const CHOBOT: [number, number][] = [
 /** Kde a jak se u které věci odpočívá. me = kde vůči věci stojí hráč. */
 const JAK: Record<string, (me: P2) => Misto> = {
   parez: ([x, z]) => stoji('sit', 0, 0, Math.atan2(x, z)),
+  // lavice pod přístřeškem: na tu půlku, u které hráč stojí
+  zastavka: ([x]) => stoji('sit', x < 0.45 ? 0.05 : 0.85, -0.34, 0, 0.11),
   // na schod altánu, na tu stranu, odkud hráč přišel
   altan: ([x, z]) => {
     const ry = (Math.round(Math.atan2(x, z) / (Math.PI / 2)) * Math.PI) / 2;

@@ -4,7 +4,7 @@ import type { P2 } from './level';
 import { Stavitel, Ctv } from './stavitel';
 import { CTVRTE } from './ctvrte';
 import { KrajStav, STAV, zeme } from './stavebnice';
-import { SEVERNI, DefH, doboku, nalezy } from './hlasova';
+import { SEVERNI, DefH, doboku, nalezy, odvezeno } from './hlasova';
 import { JIZNI, VYSILAC } from './hlasova2';
 import type { Sezona } from './sezona';
 import type { MestoO } from './mesto2';
@@ -476,7 +476,7 @@ export const LAYOUT: Record<string, Def> = {
       m.vec('hraz', 14, 8, 0, { on: true });
       m.vec('hraz', 32, 8, 0, { on: true });
       m.voda(2, 12, 44, z - 18, s.led);
-      const e = m.dum('elektrarna', 50, 5, 0),
+      const e = m.dum('elektrarna', 50, 5, 0, { name: 'ГЭС' }),
         d = m.dum('drevak', m.w - 24, 6, 0, { n: 1 }),
         c = m.dum(K.chalupy, m.w - 20, 30, 0);
       for (let i = 0; i < 4; i++) m.vec('transformator', 52 + i * 5, 26);
@@ -768,11 +768,12 @@ const ZA_HLASY: Record<string, Def> = Object.fromEntries(
     {
       w: [d.w, d.w],
       h: [d.h, d.h],
-      f(m, K, s, po) {
+      f(m, K, s, po, o) {
         m.E.vlastni = true;
-        d.f(m, K, !!po);
+        d.f(m, K, !!po, o?.konec || { zle: false, v: -1, ok: true });
         nalezy(m, id);
         doboku(m);
+        if (o?.konec) odvezeno(m, id, o.konec);
       }
     } as Def
   ])

@@ -835,7 +835,7 @@ export const CTVRTE: Record<string, CtvrtDef> = {
     d: [2, 2, 3],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
-        a = m.dum('elektrarna', X + 4, Z + 4, 0),
+        a = m.dum('elektrarna', X + 4, Z + 4, 0, { name: 'ГЭС' }),
         r = m.r;
       m.vec('hraz', X + W - 12, Z + 6, 0, { on: true });
       m.voda(X + W - 21, Z + 10, X + W - 2, Z + 24, m.E.led ?? false);
@@ -938,7 +938,7 @@ export const CTVRTE: Record<string, CtvrtDef> = {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r;
       m.vec('chladici_vez', X + 10, Z + 10, 0, { on: true });
-      const a = m.dum('elektrarna', X + 22, Z + 4, 0),
+      const a = m.dum('elektrarna', X + 22, Z + 4, 0, { name: 'АЭС' }),
         b = H > 54 ? m.dum('p5', X + 4, Z + H - 14, 0, { n: 2, ruin: 0.75 }) : null;
       m.vec('ruske_kolo', X + W - 12, cz + 6, 0, { on: r.ch(0.3) });
       for (const [x, z] of [

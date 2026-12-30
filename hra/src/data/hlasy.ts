@@ -425,7 +425,7 @@ export const VELKE: Velky[] = [
           'gear',
           50,
           { t: 'Stála. Dotáhl jsi ji domů celou.', hl: 1, skl: [['kanystr', 22]], xp: 140, h: 6, nrg: -30 },
-          { t: 'Lehla si na druhý bok a vytekla.', hl: 1, skl: [['kanystr', 5]], xp: 40, h: 4 },
+          { t: 'Lehla si na druhý bok a vytekla.', hl: 1, bezDaru: 1, skl: [['kanystr', 5]], xp: 40, h: 4 },
           { dov: ['mec', 24], ma: ['lano'] }
         )
       ],
@@ -455,7 +455,7 @@ export const VELKE: Velky[] = [
           'rope',
           60,
           { t: 'Čtyři chlapi a lano. Pimen ho pohladil.', hl: 1, give: 'ikona', xp: 110, nrg: -20 },
-          { t: 'Spadl do sněhu. Zazněl krásně. Naposled.', hl: 1, skl: [['cu', 20]], xp: 60 },
+          { t: 'Spadl do sněhu. Zazněl krásně. Naposled.', hl: 1, bezDaru: 1, skl: [['cu', 20]], xp: 60 },
           { a: ['sil', 5] }
         )
       ],
@@ -1787,7 +1787,7 @@ export const VELKE: Velky[] = [
           'crate',
           52,
           { t: 'Stihl jsi obojí. On ví, v jakém pořadí.', hl: 1, skl: [['zlato', 10]], pov: { k: -6 }, xp: 120 },
-          { t: 'Bříza praskla. Slyšel jsi to až dole.', hl: 1, skl: [['zlato', 7]], pov: { k: -14 }, nal: -0.8, xp: 60 },
+          { t: 'Bříza praskla. Slyšel jsi to až dole.', hl: 1, bezDaru: 1, skl: [['zlato', 7]], pov: { k: -14 }, nal: -0.8, xp: 60 },
           { a: ['mrs', 5] }
         )
       ],

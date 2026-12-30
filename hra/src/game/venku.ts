@@ -12,6 +12,7 @@ import {
   it,
   clamp,
   dayN,
+  hour,
   stat,
   stranka,
   temp,
@@ -306,6 +307,17 @@ const lavice = (cs: string): VecV => ({
   kdy: () => S.nrg < 75,
   f: () => ({ nrg: 6, warm: temp() < 2 ? -5 : 0 })
 });
+const NEJEDE = ['Šest hodin. Nikde nic.', 'Šest. Zase nejel.', 'V jízdním řádu stojí šestá. Na silnici nikdo.'];
+/** Do šesté chybí nejvýš tři čtvrtě hodiny: na tu se čeká, i když nohy nebolí. */
+const predSestou = () => {
+  const h = hour() % 12;
+  return h > 5.2 && h < 6;
+};
+/** Zastávka: kdo na ní sedí v šest, ten se aspoň dozví, jak to s autobusem je. */
+const zastavkaV: VecV = Object.assign(lavice('Počkat na autobus'), {
+  kdy: () => S.nrg < 75 || predSestou(),
+  f: () => ({ nrg: 6, warm: temp() < 2 ? -5 : 0, ...(Math.abs((hour() % 12) - 6) < 0.4 ? { t: R.pick(NEJEDE), q: 0 } : {}) })
+});
 const trubky: VecV = {
   cs: 'Ohřát se u trubky',
   ic: 'warm',
@@ -564,7 +576,8 @@ export const VENKU_D: Record<string, VecV> = {
   lavicka: lavice('Posadit se'),
   altan: lavice('Posadit se v altánu'),
   pergola: lavice('Posadit se pod pergolou'),
-  mozaika_zast: lavice('Počkat na autobus'),
+  mozaika_zast: zastavkaV,
+  zastavka: zastavkaV,
   stul_pingpong: {
     cs: 'Dát si partii',
     ic: 'sach',

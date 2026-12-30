@@ -10,7 +10,7 @@ import { zahoukej } from '../game/houkani';
 import { KRAJ } from '../data/kraje';
 import { misto, jeMale, kMestu, hlasMista } from '../data/mista';
 import { audio } from '../audio/audio';
-import { minutCesty, odlozNaCestu, rozjeto, type Cesta } from '../game/doprava';
+import { minutCesty, odlozNaCestu, rozjeto, stavCest, type Cesta } from '../game/doprava';
 import { jeSpoj, odkudVlak } from '../game/koleje';
 import { prepadeni, porucha, ledPraskl } from '../game/prepad';
 import { vyber, naCeste } from '../game/rezie';
@@ -140,6 +140,9 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
         st: c.auto?.st,
         nak: c.auto ? clamp((c.auto.nak?.length || 0) / 12) : 0,
         vag: c.auto?.vag,
+        vlek: c.vlek && { t: c.vlek.t, up: upV(c.vlek), st: c.vlek.st },
+        lyze: !c.auto && c.vyst.includes('lyze'),
+        led: stavCest(od, c.kam) === 'led',
         od,
         kam: c.kam,
         den: c.den,

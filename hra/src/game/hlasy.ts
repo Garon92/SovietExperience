@@ -1,5 +1,6 @@
 // POZOR, PROZRAZUJE: hlasy za tmy. Kdo se kdy ozve, jak daleko hráč slyší, jak kdo dopadl a co po něm zůstane stát doma.
 import type { Hra } from './base';
+import type { Konec } from '../world/hlasova';
 import { S, HlasS, HlasyS, clamp, dayN, obdobi, pan, stat, storm, sviti, kdeSviti } from '../core/state';
 import { hash, rng } from '../core/rng';
 import type { Rng } from '../core/rng';
@@ -659,16 +660,37 @@ export function odjelH() {
   delete H.po;
   for (const h of H.L) delete h.tu;
 }
+/** Dopadlo to s ním špatně? U malého hlasu se to ví, dokud hráč neodejde. */
+export const zleS = (id: string) => S?.hl?.h[id] === 2 || (S?.hl?.po?.id === id && !!S.hl.po.zle);
+/** Jak skončil hlas, který patří k tomuhle místu: podle toho se postaví. */
+export function konecU(misto: string): Konec | undefined {
+  const id = hlasMista(misto) || '',
+    h = S?.hl?.h[id];
+  if (!h) return;
+  const [v, ok] = S.hl!.jak?.[id] || [-1, 1];
+  return { zle: h === 2, v, ok: !!ok, ...(S.hl!.dary.some(d => d.id === id) && { dar: vel(id)?.dar[0] }) };
+}
+/** Která volba to byla: pozná se podle věty, kterou skončila. */
+export function volbaZ(id: string, t: string): [number, 0 | 1] | undefined {
+  const O = vel(id)?.o || [];
+  for (const [i, o] of O.entries()) {
+    if (o.ok?.t === t) return [i, 1];
+    if (o.no?.t === t) return [i, 0];
+  }
+}
 /** Hlas je vyřešený. `jak`: 1 = dopadl dobře a něco z něj zůstane doma, 2 = je po něm. */
-export function uzavri(G: Hra, id: string, jak: 1 | 2) {
+export function uzavri(G: Hra, id: string, jak: 1 | 2, vol?: [number, 0 | 1], bezDaru?: boolean) {
   const H = hl(),
     v = vel(id),
     h = H.L.find(x => x.id === id);
   if (!v || H.h[id] || H.po?.id === id) return;
-  if (!v.maly) H.h[id] = jak;
+  if (!v.maly) {
+    H.h[id] = jak;
+    if (vol) (H.jak ||= {})[id] = vol;
+  }
   if (H.zav) delete H.zav[id];
   // potíž města jde vyřešit i na dálku; pak tu po nikom nic nezůstane
-  if (v.trasa || (v.maly && (!v.maly.moc || v.u === S.city))) H.po = { id, m: S.city };
+  if (v.trasa || (v.maly && (!v.maly.moc || v.u === S.city))) H.po = { id, m: S.city, ...(jak === 2 && { zle: 1 as const }) };
   if (h) {
     H.L = H.L.filter(x => x !== h);
     // drobná volání z okolí časem řídnou, ať je slyšet ta velká
@@ -682,7 +704,7 @@ export function uzavri(G: Hra, id: string, jak: 1 | 2) {
     if (jak === 1 && !H.pre.includes(v.kraj)) H.pre.push(v.kraj);
   }
   // co je jen slíbené, za to se děkuje, až se to stane
-  if (jak === 1 && v.dar[0] && v.dar[1] && !v.maly?.moc) H.dary.push({ id });
+  if (jak === 1 && !bezDaru && v.dar[0] && v.dar[1] && !v.maly?.moc) H.dary.push({ id });
 }
 export { MOSKVA };
 export type { Velky, Maly, Druh };

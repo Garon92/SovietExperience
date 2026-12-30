@@ -5,8 +5,15 @@ import { rng } from '../core/rng';
 import { Stavitel, Ctv } from './stavitel';
 import type { KrajStav } from './stavebnice';
 import { q, prijezd, okolo } from './mala-pomoc';
-/** po = hlas už byl vyřízený: na místě se rozsvítilo, nebo zhaslo. */
-export type Scena = (m: Stavitel, K: KrajStav, po: boolean) => void;
+/** Jak to s hlasem dopadlo: zle = je po něm, v = kolikátou volbu hráč zvolil (−1 = neví se), ok = jestli se povedla. */
+export interface Konec {
+  zle: boolean;
+  v: number;
+  ok: boolean;
+  /** co odsud odjelo k hráči domů */ dar?: string;
+}
+/** po = hlas už byl vyřízený: na místě se rozsvítilo, nebo zhaslo. Co hráč zvolil a jak to dopadlo, je v `k`. */
+export type Scena = (m: Stavitel, K: KrajStav, po: boolean, k: Konec) => void;
 export type DefH = { w: number; h: number; f: Scena };
 export const PI = Math.PI,
   TEPLO = 0xffb35a,
@@ -37,6 +44,40 @@ export function doboku(m: Stavitel) {
     f();
   });
   m.r = r;
+}
+/** Otisk v zemi po něčem, co tu dlouho stálo. */
+export const otisk = (m: Stavitel, x: number, z: number, R = 1.8) => {
+  m.sp.blob(x, z, R, 1, 240);
+  m.sp.blob(x, z, R * 0.55, 3, 90);
+};
+/** Věci daného druhu nejblíž bodu. */
+const uBodu = (m: Stavitel, k: string, x: number, z: number, n: number) =>
+  m.E.props
+    .filter(p => p.k === k && !p.off)
+    .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))
+    .slice(0, n);
+/** Co si někdo odvezl, to tu už nestojí: zbude po tom jen otisk. Volá se z `bok`. */
+export function pryc(m: Stavitel, k: string, x: number, z: number, n = 1, stopa = true) {
+  const L = uBodu(m, k, x, z, n);
+  m.smaz(L);
+  if (stopa) for (const p of L) otisk(m, p.x, p.z, Math.min(3.2, 0.6 + Math.sqrt(m.plocha(p.k)) * 0.45));
+}
+/** Co se cestou rozbilo nebo rozebralo na díly. */
+export function rozbij(m: Stavitel, k: string, x: number, z: number, n = 1) {
+  for (const p of uBodu(m, k, x, z, n)) {
+    p.broken = true;
+    p.on = false;
+    m.E.lamps = m.E.lamps.filter(l => l.od !== p);
+  }
+}
+/** Dárek, který si hráč odvezl domů, má v místech jiný tvar nebo tu po vyřešení zůstává. */
+const JINAK: Record<string, string> = { cisterna: 'vagon_cisterna' },
+  ZUSTANE = new Set(['ural3', 'asie0', 'asie1', 'jih5', 'dalny2', 'kavkaz4', 'kazach4', 'stred0', 'pobalti0']);
+/** Co stojí doma jako dárek, to z místa zmizelo. */
+export function odvezeno(m: Stavitel, id: string, k: Konec) {
+  const s = m.E.spots.find(q => q.t === 'hlas');
+  if (!s || !k.dar || ZUSTANE.has(id) || id.startsWith('vys_')) return;
+  pryc(m, JINAK[k.dar] || k.dar, s.x, s.z);
 }
 /** Co se dá u hlasu prohledat, když na místě samém nic není. */
 const NALEZY: Record<string, string> = {
@@ -81,8 +122,8 @@ export function sv(b: Bld | null, c: number | 0 = TEPLO) {
 export const dum = (m: Stavitel, k: BK, x: number, z: number, c: number | 0 = 0, o: Parameters<Stavitel['dum']>[4] & { dir?: 0 | 1 } = {}) =>
   sv(m.dum(k, x, z, o.dir ?? 0, { ruin: 0.3, ...o }), c);
 /** Stejné věci na daných bodech. */
-export const na = (m: Stavitel, k: string, P: ([number, number] | [number, number, number])[], on = true, broken = false) => {
-  for (const [x, z, ry] of P) m.vec(k, x, z, ry ?? 0, { on, broken });
+export const na = (m: Stavitel, k: string, P: ([number, number] | [number, number, number])[], on = true, broken = false, free = false) => {
+  for (const [x, z, ry] of P) m.vec(k, x, z, ry ?? 0, { on, broken, free });
 };
 /** Kruh věcí; ry: 'k' čelem do středu, 'p' paprsčitě od středu (podélné věci), jinak náhodně. */
 export const kruh = (
@@ -158,10 +199,10 @@ export const kDomu = (m: Stavitel, b: Bld | null, dx = 0, dz = 3) => {
 export { okolo, q, pred };
 export const SEVERNI: Record<string, DefH> = {
   // ——— sever ———
-  sever0: D(104, 80, (m, K, po) => {
+  sever0: D(104, 80, (m, K, po, h) => {
     const z = cesta(m),
       b = dum(m, 'kotelna', 30, 18, TEPLO),
-      s = dum(m, 'skola', 54, 14, po ? TEPLO : 0, { ruin: 0.62 }),
+      s = dum(m, 'skola', 54, 14, po && !h.zle ? TEPLO : 0, { ruin: 0.62 }),
       k = kDomu(m, b, 1, 4);
     m.vec('houpacka', 62, 36);
     m.vec('piskoviste', 71, 37);
@@ -175,20 +216,31 @@ export const SEVERNI: Record<string, DefH> = {
     m.vec('sane', 46, 40, 0, {});
     m.halda('halda_uhli', 18, 26);
     svetla(m, 'svicky', [[m.w - 18, z - 2], [62, 47], k], 8, true, 1.5);
-    if (po) bok(m, () => na(m, 'girlanda', [[62, 32]]));
+    if (po)
+      bok(m, () => {
+        // lavice skončily v kotli
+        if (h.v === 1) pryc(m, 'lavicka', 28, 41, 3, false);
+        if (!h.zle) return na(m, 'girlanda', [[62, 32]]);
+        // odešli tmou: sáňky vzali s sebou, stopy vedou pryč od silnice a co neunesli, leží u nich
+        pryc(m, 'sane', 46, 40);
+        m.pesina(k, [40, 48], [24, 56], [10, 58], [0, 61]);
+        m.pesina(k, [42, 50], [26, 59], [0, 65]);
+        m.vec('kufr', 38, 50, 0.7);
+        m.vec('kufr', 22, 60, 2.1);
+      });
     m.pesina([m.w - 16, z], [62, 47], k);
     m.misto(56, 34, 'park');
     void s;
     les(m, K, 26);
   }),
-  sever1: D(110, 84, (m, K, po) => {
+  sever1: D(110, 84, (m, K, po, h) => {
     const z = cesta(m);
     m.voda(0, 0, 66, 15, m.E.led!);
     m.voda(0, 15, 14, 52, m.E.led!);
     m.vec('majak', 30, 22, 0, { on: true });
-    const b = dum(m, 'chalupa', 38, 24, po ? 0 : TEPLO, { ruin: 0.2 }),
+    const b = dum(m, 'chalupa', 38, 24, po && h.v !== 1 ? 0 : TEPLO, { ruin: 0.2 }),
       k = kDomu(m, b, 0, 3);
-    m.vec('vrak_lode', 19, 40, 0, { broken: true });
+    m.vec('vrak_lode', 19, 40, 0, { broken: true, free: true });
     m.vec('lodka', 54, 21, 0.4);
     m.molo(60, 12);
     m.vec('kotva', 50, 32);
@@ -258,14 +310,14 @@ export const SEVERNI: Record<string, DefH> = {
     if (po) bok(m, () => m.vec('ohniste', 52, 56, 0, { on: true }));
     lem(m, K, 46);
   }),
-  sever4: D(112, 86, (m, K, po) => {
+  sever4: D(112, 86, (m, K, po, h) => {
     const z = cesta(m);
     // ostrov uprostřed jezera, vede k němu prkenný chodník
     m.voda(4, 4, 34, 66, m.E.led!);
     m.voda(34, 4, 88, 14, m.E.led!);
     m.voda(78, 14, 94, 58, m.E.led!);
     m.voda(34, 56, 58, 66, m.E.led!);
-    const b = dum(m, 'kostel', 46, 20, TEPLO, { ruin: 0.05 }),
+    const b = dum(m, 'kostel', 46, 20, po && h.v === 0 && h.ok ? 0 : TEPLO, { ruin: 0.05 }),
       k = kDomu(m, b, 5, 5);
     m.vec('zvonice', 40, 30, 0, { on: true });
     m.vec('lavicka', k[0] + 2, k[1] + 2, 0);
@@ -291,7 +343,12 @@ export const SEVERNI: Record<string, DefH> = {
       [74, 34],
       [56, 48]
     ]);
-    if (po) bok(m, () => m.vec('girlanda', 60, 38, 0, { on: true }));
+    if (po)
+      bok(m, () => {
+        // zamkl a odešel: oheň dohořel
+        if (h.v !== 0 || !h.ok) return void m.vec('girlanda', 60, 38, 0, { on: true });
+        pryc(m, 'ohniste', k[0] - 3, k[1] + 2);
+      });
     m.pesina([m.w - 16, z], [76, 68], [66, 58], [64, 48], k);
     les(m, K, 14, q(60, 60, m.w - 2, z - 1));
   }),
@@ -411,7 +468,7 @@ export const SEVERNI: Record<string, DefH> = {
     void b;
     les(m, K, 26);
   }),
-  stred3: D(110, 82, (m, K, po) => {
+  stred3: D(110, 82, (m, K, po, h) => {
     const z = cesta(m);
     m.hlina(20, 14, 88, 60, 190);
     m.vec('vagon_cisterna', 46, 32, 0.32, { broken: true });
@@ -431,10 +488,18 @@ export const SEVERNI: Record<string, DefH> = {
     ]);
     m.vec('traktor', 24, 34, 0.4, { broken: true });
     if (!po) bok(m, () => m.vec('uaz', 56, 44, 2.3, { on: true }));
+    else if (h.v === 1)
+      bok(m, () => {
+        if (h.ok) return m.pesina([48, 35], [58, 46], [76, 56], [m.w - 16, z]);
+        // lehla si na druhý bok a všechno vyteklo
+        pryc(m, 'vagon_cisterna', 46, 32);
+        m.sp.blob(46, 38, 13, 3, 130);
+        m.vec('vagon_cisterna', 44, 30, PI - 0.24, { broken: true });
+      });
     m.pesina([m.w - 16, z], [76, 54], [58, 44], [49, 38]);
     lem(m, K, 40, 12);
   }),
-  stred4: D(112, 86, (m, K, po) => {
+  stred4: D(112, 86, (m, K, po, h) => {
     const z = cesta(m);
     m.voda(0, 2, 26, 60, m.E.led!);
     m.vec('zvonice', 48, 24, 0, { on: true });
@@ -449,9 +514,10 @@ export const SEVERNI: Record<string, DefH> = {
       [79, 38],
       [82, 38]
     ]);
+    // prasklý zvon tu ležel dřív, než kolem vyrostly jabloně
+    m.vec('zvon', 45, 33, 0, { broken: true });
     kruh(m, 'jablon', 42, 36, 5, 6);
     m.vec('studna', 62, 38);
-    m.vec('zvon', 45, 32, 0, { broken: true });
     svetla(
       m,
       'svicky',
@@ -471,7 +537,15 @@ export const SEVERNI: Record<string, DefH> = {
       [31, 56]
     ]);
     m.pesina([m.w - 16, z], [72, 62], [57, 46], [50, 32]);
-    if (po) bok(m, () => m.vec('zvon', 52, 40, 0, {}));
+    if (po && h.v === 1)
+      bok(m, () => {
+        // odvezli ho: ve sněhu zbyly koleje, nebo důlek, do kterého spadl
+        pryc(m, 'zvon', 45, 33);
+        m.pesina([46, 36], [54, 43], [57, 47]);
+        if (h.ok) return;
+        otisk(m, 53, 42, 2.4);
+        m.vec('sut', 53, 41);
+      });
     void b;
     les(m, K, 22);
   }),
@@ -493,11 +567,13 @@ export const SEVERNI: Record<string, DefH> = {
     m.poli(K.strom, q(14, 10, 98, 66), 44, { ry: () => m.r.f(0, 6) });
   }),
   // ——— Povolží ———
-  povolzi0: D(112, 86, (m, K, po) => {
+  povolzi0: D(112, 86, (m, K, po, h) => {
     const z = cesta(m);
     m.voda(0, 14, 96, 34, m.E.led!);
-    m.vec('barka', po ? 52 : 44, po ? 32 : 24, 0, { on: true, free: true });
-    m.vec('molo', 52, 36, 0, { free: true });
+    // povedlo se: prám stojí u mola. Nepovedlo: proud ho unesl i s lucernou
+    if (h.zle) m.vec('barka', 84, 25, 0.42, { on: true, free: true, vl: true });
+    else m.vec('barka', po ? 52 : 44, po ? 32 : 24, 0, { on: true, free: true });
+    m.molo(52, 36);
     klic(m, 54, 42);
     const b = dum(m, 'chalupa', 34, 38, TEPLO);
     m.vec('sudy_voda', 46, 42);
@@ -531,11 +607,17 @@ export const SEVERNI: Record<string, DefH> = {
       [24, 9],
       [78, 8]
     ]);
+    if (h.zle)
+      bok(m, () => {
+        // na druhém břehu to vzdali a odešli i s vozem
+        pryc(m, 'vuz', 68, 8);
+        m.pesina([54, 10], [66, 7], [82, 5], [m.w, 3]);
+      });
     m.pesina([m.w - 16, z], [74, 58], [56, 44]);
     void b;
     les(m, K, 22);
   }),
-  povolzi1: D(110, 84, (m, K, po) => {
+  povolzi1: D(110, 84, (m, K, po, h) => {
     const z = cesta(m);
     m.voda(0, 0, 86, 40, m.E.led!);
     m.vec('lod', 40, 37, 0.1, { on: false, free: true, broken: true });
@@ -556,6 +638,7 @@ export const SEVERNI: Record<string, DefH> = {
     m.vec('lodka', 62, 45, 0.6);
     m.vec('susak_ryb', 72, 52);
     if (!po) bok(m, () => m.vec('lodka', 32, 45, 2.6));
+    else bok(m, () => pryc(m, 'krabice', 38, 45, h.v === 1 ? 2 : 3, false));
     m.pesina([m.w - 16, z], [74, 60], [58, 52], [46, 46]);
     na(m, 'vrba', [
       [84, 50],
@@ -623,7 +706,7 @@ export const SEVERNI: Record<string, DefH> = {
     m.haldy(q(70, 40, m.w - 6, z - 2), ['halda_srot']);
     les(m, K, 14, q(2, 50, m.w - 2, z - 2));
   }),
-  povolzi5: D(120, 90, (m, K, po) => {
+  povolzi5: D(120, 90, (m, K, po, h) => {
     const z = cesta(m, false);
     m.sp.rect(16, 12, 94, 66, 0, 235, 0.6);
     // sto stejných aut, jedno bliká
@@ -646,6 +729,12 @@ export const SEVERNI: Record<string, DefH> = {
       !po
     );
     m.vec('stela_mesto', 80, 70, 0, { on: true });
+    if (po)
+      bok(m, () => {
+        // jedno odjelo, nebo jich pár skončilo na díly
+        if (h.v === 1) rozbij(m, 'ziguli', 22 + 3 * 8.6, 40, 5);
+        else if (h.ok) pryc(m, 'ziguli', 22 + 3 * 8.6, 36);
+      });
     dum(m, 'drevak', 98, 14, TEPLO, { n: 1, p: 1 });
     m.plot('plot', 12, 8, 98, 70, { mezery: [{ s: 'S', a: 84, w: 8 }] });
     m.pesina([m.w - 16, z], [88, 72], [84, 62]);
@@ -766,7 +855,7 @@ export const SEVERNI: Record<string, DefH> = {
     void b;
     lem(m, K, 40, 14);
   }),
-  ural3: D(116, 88, (m, K, po) => {
+  ural3: D(116, 88, (m, K, po, h) => {
     const z = cesta(m);
     const x = 46,
       y = 34;
@@ -789,6 +878,11 @@ export const SEVERNI: Record<string, DefH> = {
       ],
       true
     );
+    if (po && h.v === 1)
+      bok(m, () => {
+        if (h.ok) pryc(m, 'kamen_zar', x, y + 11);
+        else rozbij(m, 'kamen_zar', x, y + 11);
+      });
     if (!po)
       bok(m, () => {
         m.vec('stan_voj', 74, 50, 0, { on: true });
@@ -947,7 +1041,7 @@ export const SEVERNI: Record<string, DefH> = {
     m.poli(K.strom, q(4, 4, m.w - 4, 29), 60, { ry: () => m.r.f(0, 6) });
     m.poli(K.strom, q(4, 42, 76, z - 4), 40, { ry: () => m.r.f(0, 6) });
   }),
-  zsibir2: D(110, 84, (m, K, po) => {
+  zsibir2: D(110, 84, (m, K, po, h) => {
     const z = cesta(m);
     // řada skleníků svítí uprostřed sněhu
     for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) m.vec('sklenik', 26 + i * 7, 18 + j * 7, 0, { on: true });
@@ -965,7 +1059,8 @@ export const SEVERNI: Record<string, DefH> = {
       [28, 44]
     ]);
     m.vec('sudy_voda', 50, 38);
-    dum(m, 'laborator', 64, 14, po ? TEPLO : 0, { ruin: 0.3 });
+    dum(m, 'laborator', 64, 14, po && !(h.v === 1 && h.ok) ? TEPLO : 0, { ruin: 0.3 });
+    if (po && h.v === 1 && h.ok) bok(m, () => pryc(m, 'palma_venku', 50, 18));
     m.vec('kasna', 62, 46);
     na(
       m,
@@ -1034,7 +1129,7 @@ export const SEVERNI: Record<string, DefH> = {
     if (po) bok(m, () => m.vec('ohniste', k[0] - 6, k[1] + 5, 0, { on: true }));
   }),
   // ——— východní Sibiř ———
-  vsibir0: D(116, 88, (m, K, po) => {
+  vsibir0: D(116, 88, (m, K, po, h) => {
     const z = cesta(m);
     m.voda(0, 4, 100, 14, m.E.led!);
     na(
@@ -1047,7 +1142,10 @@ export const SEVERNI: Record<string, DefH> = {
       ],
       true
     );
-    m.voda(40, 22, 48, po ? 34 : 42, m.E.led!);
+    // povolilo to: voda spadla. Nepovolilo: valí se dál až mezi domy
+    m.voda(40, 22, 48, po && !h.zle ? 34 : 42, m.E.led!);
+    if (h.zle) m.voda(6, 32, 46, 54, m.E.led!);
+    m.drzi(74, 20, 96, 33);
     klic(m, 54, 25);
     m.vec('generator', 58, 25);
     for (const [x, y] of [
@@ -1057,7 +1155,8 @@ export const SEVERNI: Record<string, DefH> = {
       [70, 36],
       [84, 44]
     ] as P2[])
-      dum(m, 'chalupa', x, y, TEPLO, { ruin: 0.1 });
+      // dva domy pod hrází vzala voda, ostatní stojí potmě
+      if (!h.zle || x > 40) dum(m, 'chalupa', x, y, h.zle ? 0 : TEPLO, { ruin: 0.1 });
     na(
       m,
       'lucerna',
@@ -1068,7 +1167,32 @@ export const SEVERNI: Record<string, DefH> = {
       ],
       true
     );
-    na(m, 'lodka', [[36, 40, 0.5]]);
+    m.vec('lodka', 36, 40, 0.5, { free: h.zle });
+    if (h.zle)
+      bok(m, () => {
+        m.vec('ruina_domu', 17, 38, 0, { free: true });
+        m.vec('ruina_domu', 31, 46, 0, { free: true });
+        m.vec('klady', 24, 42, 0.7, { free: true });
+        m.vec('lodka', 38, 38, 1.1, { free: true });
+        na(m, 'harampadi', [
+          [54, 40],
+          [57, 50]
+        ]);
+        // vesnice sedí na kopci u ohně a kolem má, co stihla popadnout
+        m.vec('ohniste', 85, 27, 0, { on: true, vl: true });
+        m.vec('stan_voj', 79, 25);
+        m.vec('stan', 91, 24);
+        na(m, 'kufr', [
+          [83, 24],
+          [88, 28],
+          [82, 30]
+        ]);
+        m.vec('postylka', 87, 24);
+        m.vec('samovar_stolek', 84, 30);
+        m.vec('sane', 91, 29, 0.4);
+        m.pesina([70, 41], [76, 36], [84, 30]);
+        m.pesina([60, 44], [72, 34], [83, 28]);
+      });
     m.pesina([m.w - 16, z], [80, 58], [66, 34], [56, 27]);
     les(m, K, 22);
   }),
@@ -1098,8 +1222,14 @@ export const SEVERNI: Record<string, DefH> = {
     m.pesina([m.w - 16, z], [84, 66], [x + 4, y + 4]);
     m.poli('smrk', q(2, 2, m.w - 2, 7), 16);
   }),
-  vsibir2: D(116, 86, (m, K, po) => {
+  vsibir2: D(116, 86, (m, K, po, h) => {
     const z = cesta(m, false);
+    // hora stojí první, skály se poskládají kolem ní
+    na(m, 'halda', [
+      [28, 8],
+      [70, 8],
+      [49, 8]
+    ]);
     na(m, 'skala', [
       [20, 14],
       [24, 12],
@@ -1115,12 +1245,7 @@ export const SEVERNI: Record<string, DefH> = {
       [44, 9],
       [50, 8]
     ]);
-    na(m, 'halda', [
-      [28, 8],
-      [70, 8],
-      [49, 5]
-    ]);
-    const b = dum(m, 'metro', 44, 18, po ? TEPLO : MRAZ, { ruin: 0 }),
+    const b = dum(m, 'metro', 44, 18, po && h.v === 1 ? (h.ok ? TEPLO : 0) : MRAZ, { ruin: 0 }),
       k = kDomu(m, b, 1, 5);
     m.dlazba(36, 27, 64, 44, 240);
     na(
@@ -1145,21 +1270,28 @@ export const SEVERNI: Record<string, DefH> = {
     m.poli('smrk', q(2, 20, 34, z - 4), 26);
     m.poli('smrk', q(66, 38, m.w - 4, z - 14), 14);
   }),
-  vsibir3: D(124, 92, (m, K, po) => {
+  vsibir3: D(124, 92, (m, K, po, h) => {
     const z = cesta(m);
     // jezero přes půl obrazovky a na něm jediný stan
     m.voda(0, 0, m.w, 58, true);
     m.E.led = true;
-    na(m, 'ledove_bloky', [
-      [20, 20],
-      [28, 36],
-      [70, 18],
-      [84, 30],
-      [92, 44],
-      [14, 48],
-      [60, 48],
-      [36, 12]
-    ]);
+    na(
+      m,
+      'ledove_bloky',
+      [
+        [20, 20],
+        [28, 36],
+        [70, 18],
+        [84, 30],
+        [92, 44],
+        [14, 48],
+        [60, 48],
+        [36, 12]
+      ],
+      true,
+      false,
+      true
+    );
     m.vec('stan', 46, 32, 0, { on: true, free: true });
     m.vec('sane', 52, 34, 0.4, { free: true });
     m.vec('ohniste', 49, 37, 0, { on: true, free: true });
@@ -1172,9 +1304,11 @@ export const SEVERNI: Record<string, DefH> = {
         [60, 52],
         [55, 45]
       ],
+      true,
+      false,
       true
     );
-    if (po) bok(m, () => kruh(m, 'svicky', 47, 38, 6, 8, { on: true, free: true }));
+    if (po && h.ok) bok(m, () => kruh(m, 'svicky', 47, 38, 6, 8, { on: true, free: true }));
     m.pesina([m.w - 16, z], [78, 66], [62, 58]);
     na(m, 'skala', [
       [6, 62],
@@ -1183,7 +1317,7 @@ export const SEVERNI: Record<string, DefH> = {
     ]);
     m.poli('borovice', q(2, 60, m.w - 2, z - 2), 14);
   }),
-  vsibir4: D(120, 90, (m, K, po) => {
+  vsibir4: D(120, 90, (m, K, po, h) => {
     const z = cesta(m);
     m.voda(0, 4, 40, 34, m.E.led!);
     m.vec('letoun', 56, 32, 0.18, { on: !po });
@@ -1206,6 +1340,13 @@ export const SEVERNI: Record<string, DefH> = {
       [102, 24, 0.1]
     ]);
     if (!po) bok(m, () => m.vec('stan', 74, 48));
+    else if (h.v === 0) bok(m, () => rozbij(m, 'letoun', 56, 32));
+    else if (h.ok)
+      bok(m, () => {
+        // odjel po břiše: zbyla po něm rýha až k silnici
+        pryc(m, 'letoun', 56, 32);
+        for (const t of [-1.6, 0, 1.6]) m.pesina([62 + t, 36], [78 + t, 50], [96 + t, 62], [m.w - 4, z - 2 + t]);
+      });
     m.pesina([m.w - 16, z], [84, 62], [62, 43]);
     m.poli('ker', q(4, 40, m.w - 4, z - 2), 16);
     m.poli('smrk', q(44, 2, m.w - 2, 16), 18);

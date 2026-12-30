@@ -328,6 +328,7 @@ export interface City {
   /** kolik lidí tu dostalo teplý kabát */ kab?: number;
   /** účet v místě, kde neplatí peníze */ ucet?: number;
   /** do kdy je věc na ulici vybraná: klicVenku() → čas */ venku?: Record<string, number>;
+  /** věci v domech, u kterých se už sedělo nebo hřálo: odkdy to jde zase */ uveci?: Record<string, number>;
   /** ohně, které tu hráč rozdělal; hoří, dokud neodjede */ roz?: string[];
   /** vybrané věci, které hráč rozebral: druh a do kdy by se na nich nic neurodilo */ vybr?: [string, number][];
   /** do kdy je tu hráč hostem, kterého nikdo nenapadne */ host?: number;
@@ -692,6 +693,7 @@ export interface Smery {
 export interface HlasyS {
   L: HlasS[];
   /** jak který dopadl: 1 dobře, 2 je po něm */ h: Record<string, 1 | 2>;
+  /** co u něj hráč zvolil a jestli se to povedlo: podle toho místo vypadá i napříště */ jak?: Record<string, [volba: number, ok: 0 | 1]>;
   /** kdy se na kterém místě stupnice ozve další */ dal: [number, number, number];
   /** kraje, kde hráč opravil vysílač */ pre: string[];
   /** kraje, jejichž stanice zmlkla a nikdo ji ještě neopravil, i když už se o tom nemluví */ nem?: string[];
@@ -699,7 +701,7 @@ export interface HlasyS {
   dary: DarS[];
   /** o kolik kilometrů dál slyší */ dosah: number;
   /** poslední předlohy malých hlasů, ať se hned neopakují */ mal: string[];
-  /** malý hlas, u kterého hráč zrovna byl: než odejde, zůstane všechno stát */ po?: { id: string; m: string };
+  /** malý hlas, u kterého hráč zrovna byl: než odejde, zůstane všechno stát */ po?: { id: string; m: string; zle?: 1 };
   /** kolikrát už slyšel Moskvu a co mu řekla posledně */ mos?: number;
   mosS?: string;
   /** co se stalo doma, zatímco byl hráč u hlasu; řekne se to v příštím městě */ vzk?: string[];

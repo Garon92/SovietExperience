@@ -1,10 +1,10 @@
 // POZOR, PROZRAZUJE: druhá polovina míst za hlasy: Jakutsko, Dálný východ, jih, Ukrajina, Pobaltí, Kavkaz, Kazachstán, Asie a vysílače.
 import type { P2 } from './level';
 import { q } from './mala-pomoc';
-import { bok, D, DefH, PI, TEPLO, MRAZ, ZAR, cesta, klic, dum, na, kruh, mrizka, svetla, les, lem, kDomu } from './hlasova';
+import { bok, D, DefH, PI, TEPLO, MRAZ, ZAR, cesta, klic, dum, na, kruh, mrizka, svetla, les, lem, kDomu, pryc, rozbij } from './hlasova';
 export const JIZNI: Record<string, DefH> = {
   // ——— Jakutsko ———
-  jakut0: D(116, 86, (m, K, po) => {
+  jakut0: D(116, 86, (m, K, po, h) => {
     const z = cesta(m);
     dum(m, 'jurta', 32, 24, TEPLO);
     dum(m, 'jurta', 42, 18, TEPLO);
@@ -23,7 +23,21 @@ export const JIZNI: Record<string, DefH> = {
     ]);
     na(m, 'drevnik', [[40, 28]]);
     m.vec('lucerna', 58, 46, 0, { on: true });
-    if (po) bok(m, () => m.vec('ohniste', 38, 30, 0, { on: true }));
+    if (po)
+      bok(m, () => {
+        if (!h.zle) {
+          m.vec('ohniste', 38, 30, 0, { on: true });
+          return pryc(m, 'sobi_sane', 30, 42);
+        }
+        // dva sobi chybí: zbyly po nich prázdné saně, díra v plotě a stopy do lesa
+        pryc(m, 'sobi_sane', 30, 42, 1, false);
+        pryc(m, 'sobi_sane', 54, 38, 1, false);
+        m.vec('sane', 31, 42, 0.3);
+        m.vec('sane', 55, 39, 1.2);
+        pryc(m, 'plot_latkovy', 80, 16, 2, false);
+        m.pesina([72, 34], [77, 24], [80, 14], [88, 6], [94, 0]);
+        m.pesina([76, 30], [81, 20], [83, 10], [98, 0]);
+      });
     m.pesina([m.w - 16, z], [74, 58], [48, 38]);
     m.poli('smrk', q(2, 2, m.w - 2, 13), 18);
     m.poli('ker', q(4, 40, m.w - 4, z - 2), 10);
@@ -68,6 +82,7 @@ export const JIZNI: Record<string, DefH> = {
     const z = cesta(m);
     // jáma: soustředné terasy, uprostřed díra
     m.krater(48, 36, 10);
+    m.vec('kamaz', 70, 40, 0.5, { broken: true });
     for (const [R, n] of [
       [22, 26],
       [16, 18]
@@ -75,7 +90,6 @@ export const JIZNI: Record<string, DefH> = {
       kruh(m, 'skala', 48, 36, R, n, { R2: R * 0.78, sance: 0.85 });
     klic(m, 60, 45);
     m.vec('jerab_vez', 76, 22, 0, { on: false });
-    m.vec('kamaz', 70, 40, 0.5, { broken: true });
     m.vec('zila_ruda', 57, 42, 0, { on: true });
     m.vec('zila_ruda', 64, 42, 0, { on: true });
     na(m, 'reflektor', [[82, 44]], !po);
@@ -127,7 +141,7 @@ export const JIZNI: Record<string, DefH> = {
     );
     m.pesina([m.w - 16, z], [78, 62], [50, 36]);
   }),
-  jakut4: D(112, 84, (m, K, po) => {
+  jakut4: D(112, 84, (m, K, po, h) => {
     const z = cesta(m);
     m.vec('ohniste', 44, 30, 0, { on: true });
     klic(m, 44, 32);
@@ -148,7 +162,9 @@ export const JIZNI: Record<string, DefH> = {
       true
     );
     m.vec('susak_ryb', 58, 32);
-    if (po) bok(m, () => kruh(m, 'svicky', 44, 30, 12, 10, { on: true }));
+    // oheň zhasl a nikdo ho nerozdělal
+    if (po && h.v === 1 && !h.ok) bok(m, () => pryc(m, 'ohniste', 44, 30));
+    else if (po) bok(m, () => kruh(m, 'svicky', 44, 30, 12, 10, { on: true }));
     svetla(
       m,
       'svicky',
@@ -189,11 +205,17 @@ export const JIZNI: Record<string, DefH> = {
     m.poli('smrk', q(32, 44, 70, z - 2), 18);
   }),
   // ——— Dálný východ ———
-  dalny0: D(116, 86, (m, K, po) => {
+  dalny0: D(116, 86, (m, K, po, h) => {
     const z = cesta(m);
     m.voda(0, 0, 84, 34, m.E.led!);
-    m.vec('lod', 40, 32, po ? 0 : 0.12, { on: true, free: true });
-    m.vec('molo', 52, 36, 0, { free: true });
+    m.vec('lod', h.zle ? 38 : 40, h.zle ? 28 : 32, po ? (h.zle ? 0.24 : 0) : 0.12, {
+      on: !h.zle,
+      broken: h.zle,
+      free: true,
+      txt: po ? (h.zle ? 'potopena' : undefined) : 'naklonena'
+    });
+    m.molo(52, 36);
+    m.drzi(64, 47, 74, 53);
     klic(m, 54, 42);
     na(m, 'krabice', [
       [48, 42],
@@ -201,7 +223,7 @@ export const JIZNI: Record<string, DefH> = {
       [60, 43]
     ]);
     m.vec('kontejnery', 66, 40);
-    m.vec('jerab', 78, 44, 0, { on: po });
+    m.vec('jerab', 78, 44, 0, { on: po && !h.zle });
     m.vec('kotva', 58, 48);
     na(
       m,
@@ -212,17 +234,40 @@ export const JIZNI: Record<string, DefH> = {
       ],
       true
     );
+    if (h.zle)
+      bok(m, () => {
+        // posádka je na břehu, zboží ne: co vyplavilo moře, leží u vody
+        m.vec('ohniste', 67, 50, 0, { on: true, vl: true });
+        m.vec('stan', 71, 48);
+        m.vec('lodka', 60, 37, 0.5);
+        na(m, 'kufr', [
+          [65, 48],
+          [69, 52]
+        ]);
+        na(
+          m,
+          'krabice',
+          [
+            [44, 37],
+            [41, 38],
+            [57, 41]
+          ],
+          false,
+          true
+        );
+      });
     kruh(m, 'skala', 26, 42, 10, 7, { sance: 0.8 });
     m.pesina([m.w - 16, z], [78, 60], [56, 44]);
     m.poli('ker', q(10, 46, m.w - 4, z - 2), 14);
   }),
-  dalny1: D(112, 86, (m, K, po) => {
+  dalny1: D(112, 86, (m, K, po, h) => {
     const z = cesta(m);
     m.krater(26, 24, 5);
     m.krater(72, 22, 4);
-    const b = dum(m, 'chalupa', 42, 26, po ? 0 : TEPLO, { ruin: 0.25 }),
+    const b = dum(m, 'chalupa', 42, 26, po ? 0 : TEPLO, { ruin: po && h.v === 1 ? 0.95 : 0.25 }),
       k = kDomu(m, b, 0, 3);
     m.vec('antena_talir', 56, 28, 0, { on: true });
+    m.vec('halda', 46, 10);
     na(m, 'skala', [
       [34, 14],
       [44, 12],
@@ -233,7 +278,6 @@ export const JIZNI: Record<string, DefH> = {
       [82, 32],
       [86, 24]
     ]);
-    m.vec('halda', 46, 10);
     na(m, 'budka', [[60, 38]]);
     na(m, 'cedule_zareni', [[70, 48]]);
     m.sp.blob(46, 34, 26, 3, 170);
@@ -241,21 +285,25 @@ export const JIZNI: Record<string, DefH> = {
     m.poli('skala', q(4, 40, 60, z - 2), 8);
     m.poli('borovice', q(66, 40, m.w - 2, z - 10), 8);
   }),
-  dalny2: D(120, 90, (m, K, po) => {
+  dalny2: D(120, 90, (m, K, po, h) => {
     const z = cesta(m);
     m.voda(0, 0, 104, 20, m.E.led!);
     m.voda(0, 20, 20, 60, m.E.led!);
-    m.vec('reflektor', 46, 28, po ? PI : 0, { on: true });
+    m.vec('reflektor', 46, 28, po && h.v !== 1 ? PI : 0, { on: !po || h.v !== 1 });
     klic(m, 48, 32);
+    // šest lodí, které sem to světlo přivedlo: pět na mělčině a jedna na skalách
     na(
       m,
       'vrak_lode',
       [
-        [34, 21, 0.2],
-        [66, 20, -0.15],
-        [90, 21, 0.3]
+        [33, 20, 0.2],
+        [66, 19, -0.15],
+        [92, 20, 0.3],
+        [48, 7, -0.25],
+        [82, 7, 0.12]
       ],
       false,
+      true,
       true
     );
     m.vec('lod', 24, 44, PI / 2, { broken: true, free: true });
@@ -277,10 +325,16 @@ export const JIZNI: Record<string, DefH> = {
       [94, 30],
       [26, 58]
     ]);
+    // skladiště je vybrané
+    if (po && h.v === 1)
+      bok(m, () => {
+        pryc(m, 'kontejnery', 62, 34);
+        pryc(m, 'krabice', 48, 33, 3, false);
+      });
     m.pesina([m.w - 16, z], [84, 62], [62, 44], [51, 34]);
     m.poli('borovice', q(28, 46, m.w - 4, z - 2), 14);
   }),
-  dalny3: D(112, 86, (m, K, po) => {
+  dalny3: D(112, 86, (m, K, po, h) => {
     const z = cesta(m);
     // rokle: dvě stěny ze skal, mezi nimi visí auto
     m.pas('skala', 20, 20, 84, 20, 5, 0, { sance: 0.95 });
@@ -297,7 +351,14 @@ export const JIZNI: Record<string, DefH> = {
     m.pas('zabradli', 30, 16, 74, 16, 4, 0, { sance: 0.75 });
     m.vec('lampa_ulice', 48, 44, 0, { on: false });
     m.pesina([m.w - 16, z], [74, 58], [52, 44], [50, 37]);
-    if (po) bok(m, () => m.vec('svicky', 54, 36, 0, { on: true }));
+    if (po)
+      bok(m, () => {
+        m.vec('svicky', 54, 36, 0, { on: true });
+        // bříza to dlouho nevydržela
+        pryc(m, 'briza', 56, 27, 1, false);
+        m.vec('parez', 56, 27);
+        if (!h.dar) m.vec('klady', 60, 31, 0.6);
+      });
     m.poli('smrk', q(2, 2, m.w - 2, 14), 26);
     m.poli('smrk', q(2, 42, 40, z - 4), 20);
     m.poli('smrk', q(64, 42, m.w - 2, z - 14), 12);
@@ -348,12 +409,12 @@ export const JIZNI: Record<string, DefH> = {
     m.pesina([m.w - 16, z], [86, 63], [62, 53], [47, 43]);
     m.poli('ker', q(4, 48, m.w - 4, z - 2), 10);
   }),
-  dalny5: D(118, 88, (m, K, po) => {
+  dalny5: D(118, 88, (m, K, po, h) => {
     const z = cesta(m);
     m.voda(0, 0, m.w, 26, m.E.led!);
     const b = dum(m, 'chalupa', 44, 28, TEPLO, { ruin: 0.05 });
     void b;
-    m.vec('reflektor', 58, 32, PI, { on: po });
+    m.vec('reflektor', 58, 32, PI, { on: po && h.v !== 1 });
     klic(m, 55, 36);
     m.vec('sibenice_vlajka', 40, 40, 0, { on: false });
     m.vec('lavicka', 62, 30, PI);
@@ -488,10 +549,10 @@ export const JIZNI: Record<string, DefH> = {
   jih4: D(118, 88, (m, K, po) => {
     const z = cesta(m, false);
     m.voda(0, 0, 40, 26, m.E.led!);
+    m.vec('halda', 62, 9);
     m.pas('skala', 46, 12, 92, 12, 5);
     m.pas('skala', 44, 18, 54, 18, 5);
     m.pas('skala', 72, 18, 92, 18, 5);
-    m.vec('halda', 62, 9);
     const b = dum(m, 'bunkr', 58, 18, po ? TEPLO : 0, { ruin: 0, name: 'ТУННЕЛЬ' }),
       k = kDomu(m, b, 1, 4);
     m.kolej(30, 36, 100, 36);
@@ -503,7 +564,7 @@ export const JIZNI: Record<string, DefH> = {
       [38, 44]
     ]);
     m.vec('kontejnery', 84, 26);
-    m.vec('jerab', 50, 46, 0, { on: false });
+    m.vec('jerab', 55, 48, 0, { on: false });
     na(
       m,
       'lampa_ulice',
@@ -516,7 +577,7 @@ export const JIZNI: Record<string, DefH> = {
     m.pesina([m.w - 16, z], [86, 60], [66, 42], k);
     void K;
   }),
-  jih5: D(118, 88, (m, K, po) => {
+  jih5: D(118, 88, (m, K, po, h) => {
     const z = cesta(m);
     m.vec('studna', 46, 30);
     klic(m, 48, 33);
@@ -538,7 +599,7 @@ export const JIZNI: Record<string, DefH> = {
       [78, 20],
       [84, 34]
     ]);
-    if (po)
+    if (po && h.v !== 1)
       bok(m, () =>
         na(m, 'stan', [
           [56, 24],
@@ -563,9 +624,9 @@ export const JIZNI: Record<string, DefH> = {
     m.pesina([m.w - 16, z], [76, 64], [50, 60], [48, 44], k);
     m.poli('slunecnice', q(4, 62, 80, z - 1), 8);
   }),
-  ukraj1: D(120, 90, (m, K, po) => {
+  ukraj1: D(120, 90, (m, K, po, h) => {
     const z = cesta(m, false),
-      on = !po;
+      on = !po || h.v === 0;
     m.vec('ruske_kolo', 40, 22, 0, { on });
     m.vec('kolotoc', 54, 28);
     m.vec('stanek', 60, 34, 0, { on });
@@ -598,7 +659,7 @@ export const JIZNI: Record<string, DefH> = {
     na(m, 'automat_voda', [[44, 38]], on);
     m.vec('telefon_boudy', 74, 36, 0, { on: false });
     m.vec('kvas', 66, 34);
-    mrizka(m, 'lavicka', 74, 30, 3, 2, 3.4, 2.4, PI);
+    mrizka(m, 'lavicka', 77, 30, 3, 2, 3.4, 2.4, PI);
     m.dlazba(24, 16, 92, 48, 240);
     m.plot('plot', 18, 8, 98, 54, { mezery: [{ s: 'S', a: 62, w: 7 }] });
     m.vec('stela_mesto', 74, 58, 0, { on });
@@ -661,7 +722,7 @@ export const JIZNI: Record<string, DefH> = {
     m.poli('topol', q(4, 48, 80, z - 2), 10);
     les(m, K, 16);
   }),
-  ukraj3: D(118, 92, (m, K, po) => {
+  ukraj3: D(118, 92, (m, K, po, h) => {
     const z = cesta(m, false);
     dum(m, 'hangar', 24, 14, po ? TEPLO : 0, { ruin: 0.1 });
     dum(m, 'hangar', 50, 14, po ? TEPLO : 0, { ruin: 0.1 });
@@ -679,6 +740,7 @@ export const JIZNI: Record<string, DefH> = {
       ],
       !po
     );
+    if (po && h.v === 0) bok(m, () => rozbij(m, 'stupen_rakety', 49, 35, 2));
     m.kolej(20, 44, 96, 44);
     m.vec('vagon_nakladni', 78, 44, 0, { free: true });
     m.sp.rect(24, 28, 74, 42, 0, 230, 0.6);
@@ -688,7 +750,7 @@ export const JIZNI: Record<string, DefH> = {
     m.pesina([m.w - 16, z], [76, 66], [58, 58], [51, 42]);
     les(m, K, 14);
   }),
-  ukraj4: D(120, 88, (m, K, po) => {
+  ukraj4: D(120, 88, (m, K, po, h) => {
     const z = cesta(m);
     m.sp.rect(16, 24, 100, 46, 1, 255, 2);
     na(
@@ -721,6 +783,17 @@ export const JIZNI: Record<string, DefH> = {
     m.pas('slunecnice', 16, 16, 100, 16, 4.6, 0, { sance: 0.8 });
     m.pas('slunecnice', 16, 20, 100, 20, 4.6, 0, { sance: 0.8 });
     if (!po) bok(m, () => m.vec('traktor', 98, 46, 2.5));
+    else
+      bok(m, () => {
+        if (h.v === 1) {
+          // korby jsou prázdné
+          pryc(m, 'krabice', 60, 43, 3, false);
+          pryc(m, 'pytle', 50, 42, 3, false);
+        } else if (h.ok) {
+          pryc(m, 'zil', 70, 36);
+          m.pesina([74, 38], [84, 48], [88, 58], [m.w - 16, z]);
+        } else pryc(m, 'krabice', 60, 43, 3, false);
+      });
     m.pesina([m.w - 16, z], [86, 58], [72, 43]);
     m.poli('topol', q(2, 2, m.w - 2, 10), 12);
   }),
@@ -814,7 +887,7 @@ export const JIZNI: Record<string, DefH> = {
     m.poli('borovice', q(68, 16, m.w - 2, z - 14), 24);
     void K;
   }),
-  pobalti1: D(116, 88, (m, K, po) => {
+  pobalti1: D(116, 88, (m, K, po, h) => {
     const z = cesta(m);
     // duny přes domy: haldy písku a z nich koukají střechy
     m.sp.rect(4, 4, 100, 60, 1, 200, 4);
@@ -843,6 +916,8 @@ export const JIZNI: Record<string, DefH> = {
       [74, 14, 0.5],
       [84, 12, 0.2]
     ]);
+    // duna se převalila přes práh
+    if (po && h.v === 1) bok(m, () => m.vec('duna', k[0], k[1] - 1, 0.2, { free: true }));
     m.vec('vyveska', 74, 44);
     na(m, 'site', [
       [80, 22],
@@ -854,9 +929,9 @@ export const JIZNI: Record<string, DefH> = {
     m.poli('borovice', q(60, 40, m.w - 2, z - 12), 12);
     m.poli('ker', q(4, 46, 60, z - 2), 14);
   }),
-  pobalti2: D(108, 84, (m, K, po) => {
+  pobalti2: D(108, 84, (m, K, po, h) => {
     const z = cesta(m, false),
-      b = dum(m, 'kostel', 44, 14, TEPLO, { ruin: 0 }),
+      b = dum(m, 'kostel', 44, 14, po && h.v === 0 ? 0 : TEPLO, { ruin: 0 }),
       k = kDomu(m, b, 3, 5);
     m.vec('vez_cihlova', 36, 22, 0, { on: true });
     na(
@@ -909,11 +984,13 @@ export const JIZNI: Record<string, DefH> = {
     m.poli('vrba', q(4, 4, m.w - 4, z - 2), 12);
     les(m, K, 14);
   }),
-  pobalti3: D(118, 88, (m, K, po) => {
+  pobalti3: D(118, 88, (m, K, po, h) => {
     const z = cesta(m, false);
     // obří bazén s cvičnou ponorkou
     m.dlazba(22, 14, 78, 44, 250);
-    m.voda(26, 18, 74, 34, false);
+    // vypuštěný bazén: na dně stojí ponorka na suchu
+    if (h.v === 2) m.drzi(26, 18, 74, 34);
+    else m.voda(26, 18, 74, 34, false);
     m.vec('ponorka', 50, 26, 0, { on: !po, free: true });
     m.pas('zabradli', 28, 36.5, 72, 36.5, 4, 0, { sance: 0.9 });
     klic(m, 52, 40);
@@ -937,7 +1014,7 @@ export const JIZNI: Record<string, DefH> = {
     m.pesina([m.w - 16, z], [80, 60], [62, 50], [54, 42]);
     les(m, K, 14);
   }),
-  pobalti4: D(118, 90, (m, K, po) => {
+  pobalti4: D(118, 90, (m, K, po, h) => {
     const z = cesta(m);
     for (const [a, b, c, d] of [
       [6, 10, 34, 28],
@@ -987,7 +1064,10 @@ export const JIZNI: Record<string, DefH> = {
       [46, 44],
       [78, 50]
     ]);
-    if (po)
+    if (po && h.v === 1) bok(m, () => pryc(m, 'kufr', 40, 35, 3, false));
+    // lucerny teď vedou po suchu a do bažiny už nesvítí žádná
+    if (po && h.v !== 1) bok(m, () => pryc(m, 'lucerna', 60, 38, 4, false));
+    if (po && h.v !== 1)
       bok(m, () =>
         na(
           m,
@@ -1099,7 +1179,7 @@ export const JIZNI: Record<string, DefH> = {
     klic(m, 52, 24);
     m.vec('barel', 53, 27, 0, { on: true, free: true });
     m.vec('budka', 55, 34, 0, { free: true });
-    na(m, 'lodka', [[62, 40, 0.3]]);
+    m.vec('lodka', 62, 40, 0.3, { free: true });
     na(
       m,
       'pumpa',
@@ -1130,7 +1210,7 @@ export const JIZNI: Record<string, DefH> = {
     m.pesina([m.w - 16, z], [84, 66], [58, 56], [52, 51]);
     void K;
   }),
-  kavkaz3: D(112, 88, (m, K, po) => {
+  kavkaz3: D(112, 88, (m, K, po, h) => {
     const z = cesta(m);
     na(m, 'skala', [
       [18, 16],
@@ -1160,7 +1240,7 @@ export const JIZNI: Record<string, DefH> = {
     ]);
     m.vec('kmen', 42, 48, 0.1);
     na(m, 'lucerna', [[60, 44]], true);
-    if (po) bok(m, () => na(m, 'svicky', [[50, 43]], true));
+    if (po) bok(m, () => (h.v === 0 && h.ok ? pryc(m, 'ohniste', 46, 45) : na(m, 'svicky', [[50, 43]], true)));
     m.pesina([m.w - 16, z], [82, 64], [66, 54], [51, 48]);
     m.poli('ker', q(6, 44, m.w - 4, z - 2), 14);
     m.poli(K.strom, q(66, 44, m.w - 2, z - 12), 8);
@@ -1202,22 +1282,24 @@ export const JIZNI: Record<string, DefH> = {
     m.poli('cypris', q(6, 46, m.w - 4, z - 2), 14);
     void K;
   }),
-  kavkaz5: D(118, 92, (m, K, po) => {
+  kavkaz5: D(118, 92, (m, K, po, h) => {
     const z = cesta(m);
     // údolí mezi dvěma stanicemi, lano přes propast
     m.voda(44, 0, 56, 50, false);
-    m.vec('lanovka', 68, 36, 0, { on: true });
-    klic(m, 70, 41);
-    m.vec('lanovka', 28, 20, 0, { on: po });
+    // dvě stanice proti sobě a mezi nimi jedno lano; dokud nejede, visí kabina uprostřed nad propastí
+    m.vec('lanovka', 70, 32, 0, { on: true, txt: 'k zapadu' });
+    klic(m, 72, 37);
+    m.vec('lanovka', 30, 32, 0, { on: po && h.v !== 1, txt: 'k vychodu' });
+    m.vec('lano_udoli', 50, 32, 0, { on: !po, free: true, txt: po && h.v !== 1 ? 'jede' : 'visi' });
     na(m, 'skala', [
       [40, 10],
       [40, 20],
-      [40, 30],
+      [40, 26],
       [40, 42],
       [60, 10],
       [60, 20],
-      [60, 30],
-      [20, 30],
+      [60, 26],
+      [20, 24],
       [16, 18],
       [86, 20],
       [92, 30],
@@ -1243,7 +1325,7 @@ export const JIZNI: Record<string, DefH> = {
     les(m, K, 22);
   }),
   // ——— Kazachstán ———
-  kazach0: D(120, 90, (m, K, po) => {
+  kazach0: D(120, 90, (m, K, po, h) => {
     const z = cesta(m);
     dum(m, 'jurta', 34, 24, TEPLO);
     dum(m, 'jurta', 44, 19, TEPLO);
@@ -1253,12 +1335,18 @@ export const JIZNI: Record<string, DefH> = {
     m.plot('plot_latkovy', 64, 20, 90, 42, { mezery: [{ s: 'W', a: 28, w: 6 }] });
     if (po)
       bok(m, () =>
-        na(m, 'velbloud', [
-          [70, 28],
-          [76, 32],
-          [82, 26],
-          [74, 37]
-        ])
+        na(
+          m,
+          'velbloud',
+          (
+            [
+              [70, 28],
+              [76, 32],
+              [82, 26],
+              [74, 37]
+            ] as [number, number][]
+          ).slice(0, h.ok ? 4 : 2)
+        )
       );
     else bok(m, () => m.vec('velbloud', 92, 52, 0.6));
     na(m, 'vuz', [[36, 38]]);
@@ -1418,7 +1506,7 @@ export const JIZNI: Record<string, DefH> = {
     void K;
   }),
   // ——— Střední Asie ———
-  asie0: D(114, 88, (m, K, po) => {
+  asie0: D(114, 88, (m, K, po, h) => {
     const z = cesta(m);
     m.dlazba(30, 20, 72, 50, 250);
     m.vec('medresa', 50, 14, 0, { on: true });
@@ -1455,7 +1543,17 @@ export const JIZNI: Record<string, DefH> = {
       [55, 31]
     ]);
     m.vec('cajovna', 60, 46, 0, { on: true });
-    if (po) bok(m, () => m.vec('kasna', 44, 40));
+    if (po)
+      bok(m, () => {
+        if (!h.zle) return void m.vec('kasna', 44, 40);
+        // stěna se svezla i se studnou a karavana šla hledat vodu jinam
+        pryc(m, 'studna', 50, 32);
+        m.vec('sut_velka', 50, 32, 0, { free: true });
+        pryc(m, 'velbloud', 36, 32, 3);
+        pryc(m, 'bazar', 68, 28);
+        m.pesina([60, 36], [76, 34], [92, 30], [m.w, 24]);
+        m.pesina([62, 38], [78, 36], [94, 33], [m.w, 28]);
+      });
     na(
       m,
       'svicky',
@@ -1469,12 +1567,12 @@ export const JIZNI: Record<string, DefH> = {
     m.poli('moruse', q(4, 4, m.w - 4, z - 2), 12);
     void K;
   }),
-  asie1: D(120, 94, (m, K, po) => {
+  asie1: D(120, 94, (m, K, po, h) => {
     const z = cesta(m);
     m.krater(46, 32, 12);
     m.vec('jama_ohen', 46.5, 32.5, 0, { on: true, free: true });
     klic(m, 58, 42);
-    m.vec('vysilacka', 60, 40, 0, { on: !po });
+    m.vec('vysilacka', 60, 40, 0, { on: !po || h.v === 1 });
     kruh(m, 'skala', 46, 32, 17, 13, { sance: 0.6, R2: 15 });
     m.vec('stan', 72, 40);
     na(m, 'cedule_zareni', [[70, 52]]);
@@ -1606,7 +1704,7 @@ const MISTNI: Record<string, [string, number, number][]> = {
     ['jablon', 66, 32]
   ],
   povolzi: [
-    ['lodka', 24, 42],
+    ['lodka', 29, 42],
     ['mlyn_vetrny', 70, 22]
   ],
   ural: [
@@ -1614,7 +1712,7 @@ const MISTNI: Record<string, [string, number, number][]> = {
     ['skala', 28, 40]
   ],
   zsibir: [
-    ['pumpa', 68, 26],
+    ['pumpa', 76, 24],
     ['ropovod', 28, 42]
   ],
   vsibir: [
@@ -1638,11 +1736,11 @@ const MISTNI: Record<string, [string, number, number][]> = {
     ['slunecnice', 28, 42]
   ],
   pobalti: [
-    ['vez_cihlova', 70, 26],
+    ['vez_cihlova', 77, 23],
     ['site', 28, 42]
   ],
   kavkaz: [
-    ['vez_svan', 68, 26],
+    ['vez_svan', 77, 24],
     ['skala', 26, 40]
   ],
   kazach: [
@@ -1650,7 +1748,7 @@ const MISTNI: Record<string, [string, number, number][]> = {
     ['koberce', 30, 40]
   ],
   asie: [
-    ['minaret', 68, 26],
+    ['minaret', 77, 24],
     ['cajovna', 28, 40]
   ]
 };

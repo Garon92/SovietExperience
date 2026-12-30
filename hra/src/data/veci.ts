@@ -240,7 +240,7 @@ export const VECI: Item[] = [
   I('krosna', 'Krosna', 'odev', 2, 60, 2, { slot: 'zada', cap: 28, look: 'pack' }),
   I('avoska', 'Síťovka', 'odev', 0.05, 5, 0, { slot: 'zada', cap: 6, hint: 'co kdyby něco měli' }),
   I('dziny', 'Džíny', 'cennost', 0.6, 70, 3, { zb: 'bavlna', hint: 'za tyhle kalhoty se dá koupit ledacos' }),
-  I('lyze', 'Lyže', 'nastroj', 3, 24, 1, { hint: 'pěšky po sněhu dvakrát rychleji', kr: ['sever', 'jakut', 'ural'] }),
+  I('lyze', 'Lyže', 'nastroj', 3, 24, 1, { hint: 'pěšky po sněhu i ledu o polovinu rychleji, závěje nezdrží', kr: ['sever', 'jakut', 'ural'] }),
   // ——— nástroje ———
   I('kompas', 'Kompas', 'nastroj', 0.1, 20, 1, { hint: 'cesta bez silnice a bez bloudění' }),
   I('dalekohled', 'Dalekohled', 'nastroj', 0.8, 42, 2, { hint: 'uvidíš dřív, než uvidí tebe' }),

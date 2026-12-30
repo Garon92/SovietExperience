@@ -68,7 +68,7 @@ import { jeSpoj } from './koleje';
 import { naVlaku } from './souprava';
 import { objev, objevU, zna } from './cestuj';
 import { jmenovana, pojmenovana, ziskana } from './nalezy';
-import { hl, uzavri, vel } from './hlasy';
+import { hl, uzavri, vel, volbaZ } from './hlasy';
 import { hk } from './klice';
 import { radkyDaru } from './dary';
 import { sezona } from '../world/sezona';
@@ -827,8 +827,8 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   }
   if (f.hl && k.hlas) {
     const v = vel(k.hlas);
-    uzavri(G, k.hlas, f.hl);
-    if (f.hl === 1 && v?.dar[0] && v.dar[1])
+    uzavri(G, k.hlas, f.hl, volbaZ(k.hlas, f.t), !!f.bezDaru);
+    if (f.hl === 1 && !f.bezDaru && v?.dar[0] && v.dar[1])
       pozn.push(
         `${dom ? 'U tebe doma bude stát' : 'Až budeš mít domov, bude u něj stát'}: ${prvniVeta(v.dar[1])}${radkyDaru(v.id)
           .map(([a, b]) => (a === 'přinese' ? ` (${b})` : ` (${a} ${b})`))

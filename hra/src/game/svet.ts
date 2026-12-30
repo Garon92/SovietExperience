@@ -24,7 +24,7 @@ import { polozLoziska } from '../world/loziska';
 import { cisla, hlavniZ } from './moc';
 import { naTrati, pristav } from './doprava';
 import { postavMolo } from '../world/kotviste';
-import { klicHlasu } from './hlasy';
+import { klicHlasu, konecU } from './hlasy';
 import { velikost } from './mesto';
 import { silaM } from './sila';
 import { hash } from '../core/rng';
@@ -223,6 +223,7 @@ function zaklad(c: City, first: boolean, obd = S ? obdobi() : 0): Estate {
     obd,
     prvni: first,
     po: !!S?.hl?.h[hlasMista(c.id) || ''] || !!S?.zast?.[c.id],
+    konec: konecU(c.id),
     zatar: S?.zatar?.find(q => q.z === c.id)?.t,
     vyst: c.id === VYSTAVISTE ? vystO() : undefined,
     // první město vzniká dřív než uložená hra; jeho semínko je semínko celého světa

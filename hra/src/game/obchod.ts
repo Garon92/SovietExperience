@@ -199,6 +199,8 @@ export const naUctu = () => desetnik((smena() ? 0 : S.rub) + uNich());
 /** Peníze nahoře v okně: hotovost a k ní, co má hráč u místních. */
 export const penizeTu = () =>
   smena() ? 'rubly neberou · máš u nich ' + hotove(uNich()) : hotove(S.rub) + ' ₽' + (uNich() ? ` · u nich ${hotove(uNich())} ₽` : '');
+/** Záložky tržiště, kde se platí účtem u místních. Všude jinde jdou peníze z kapsy a do kapsy, i kde jinak rubly neberou. */
+export const NA_UCET = ['zbozi', 'vykup'];
 const zUctu = (n: number) => void (mistni().ucet = desetnik(Math.max(0, uNich() - n)));
 /** Jde to tady zaplatit, a kolik z toho zůstane na dluh. Podle toho se kreslí tlačítko i platí. */
 export function zaplatim(n: number): { jde: boolean; dluh: number } {

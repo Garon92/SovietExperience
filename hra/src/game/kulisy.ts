@@ -6,7 +6,7 @@ import type { P2 } from '../world/level';
 import { PROPS, PropKind, LIGHTS, propBox } from '../world/props';
 import { najdiMisto, pridej, vyhasni, rozdelej } from '../world/pridane';
 import { hlasMista } from '../data/mista';
-import { vel, kulisa, klicHlasu } from './hlasy';
+import { vel, kulisa, klicHlasu, zleS } from './hlasy';
 import { domov } from './svet';
 import { darSmeru, jmenoSmeru } from './smery';
 import { SMER, SmerId } from '../data/smery';
@@ -82,7 +82,7 @@ export function ohenUHlasu(c: City, E: Estate) {
   const s = E.spots.find(q => (q.t as string) === 'hlas'),
     v = kulisa(c.id) || vel(hlasMista(c.id) || '');
   if (!s || !v) return;
-  const spatne = S?.hl?.h[v.id] === 2,
+  const spatne = zleS(v.id),
     zije = !['nahravka', 'cisla', 'ticho'].includes(v.d) && !spatne,
     ohne = E.props.filter(p => (p.k === 'barel' || p.k === 'ohniste') && !p.off);
   if (E.vlastni && spatne) zhaslo(E, s);
@@ -103,15 +103,16 @@ export function ohenUHlasu(c: City, E: Estate) {
 function zhaslo(E: Estate, s: { x: number; z: number }) {
   const d = (p: { x: number; z: number }) => Math.hypot(p.x - s.x, p.z - s.z),
     jeOhen = (p: { k: string; off?: boolean }) => (p.k === 'barel' || p.k === 'ohniste') && !p.off,
-    posledni = E.props.filter(jeOhen).sort((a, b) => d(a) - d(b))[0];
+    ohne = E.props.filter(jeOhen).sort((a, b) => d(a) - d(b)),
+    posledni = ohne.find(p => p.vl) || ohne[0];
   for (const b of E.blds) b.sv = undefined;
   for (const p of E.props) {
-    if (!LIGHTS[p.k] || p === posledni) continue;
+    if (!LIGHTS[p.k] || p === posledni || p.vl) continue;
     if (jeOhen(p)) vyhasni(E, p);
     p.on = false;
   }
-  E.lamps = [];
-  if (posledni) rozdelej(E, posledni);
+  E.lamps = E.lamps.filter(l => (l.od as { vl?: boolean } | undefined)?.vl);
+  if (posledni && !posledni.vl) rozdelej(E, posledni);
 }
 /** Zase zmizí, aniž by po sobě nechala stopu. */
 export function vezmi(E: Estate, i: number) {

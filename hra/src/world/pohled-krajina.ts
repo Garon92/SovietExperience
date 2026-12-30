@@ -14,10 +14,10 @@ import { napis } from './dominanty';
 import { addProp } from './props';
 import type { VolbyPohledu, Zaber } from './oci';
 import { naladaOci } from './pohled-ven';
-import { krajina, kolejnice, para, patniky, silnice, sloupy, vesnice, znak } from './krajina';
+import { krajina, kolejnice, para, patniky, silnice, sloupy, vesnice, zamrzla, znak } from './krajina';
 import { oknoVagonu } from './pohled-kabiny';
 import { vozidlo } from './pohled-vozy';
-import { kmM } from '../game/doprava';
+import { kmM, stavCest } from '../game/doprava';
 import { hladce, hladceji, hlava, kus, li, V3, zareTex } from './pohled-ramy';
 
 const noc = () => clamp(tma() * 1.15 - 0.1, 0, 1);
@@ -221,6 +221,9 @@ export function vuz(G: Game, o: VolbyPohledu): Zaber | null {
     DOBA = 9.5,
     CELKEM = V.v * DOBA,
     kolej = V.cesta === 'kolej',
+    // v zimě se mezi městy u velkých řek jezdí po ledě
+    led = !kolej && !!o.mesto && stavCest(S.city, o.mesto) === 'led',
+    BREH = 21,
     J = new THREE.Group();
   return vKraji(kraj, () => {
     const mrzne = temp() < 2,
@@ -237,14 +240,20 @@ export function vuz(G: Game, o: VolbyPohledu): Zaber | null {
         hloubka: 238,
         cesta: V.cesta,
         nasep: kolej ? 0.7 : 0.35,
+        reka: led ? BREH : undefined,
         q: e.q,
         hust: 1.15,
         volno: (x, z) => (Math.hypot(x - SVETLO, z + 26) < 17 ? 1 : 0),
-        holo: (x, z) => Math.abs(z) < 9 || (Math.abs(x - OCI) < 13 && z > 0 && z < 26)
-      });
-    J.add(K.g, kolej ? kolejnice(-20, CELKEM + 260, 0) : silnice(-20, CELKEM + 260, seed & 1023));
-    J.add(sloupy(K.Y, -40, CELKEM + 280, kolej ? 6.4 : 8.6, 42));
-    const pat = kolej ? null : patniky(K.Y, -20, CELKEM + 200),
+        holo: (x, z) => Math.abs(z) < (led ? BREH + 3 : 9) || (Math.abs(x - OCI) < 13 && z > 0 && z < 26)
+      }),
+      // na ledu se stojí na něm, ne na dně pod ním
+      Yv = (x: number, z: number) => (led && Math.abs(z) < BREH - 2 ? 0 : K.Y(x, z));
+    J.add(
+      K.g,
+      kolej ? kolejnice(-20, CELKEM + 260, 0) : led ? zamrzla(-20, CELKEM + 260, seed & 1023, BREH) : silnice(-20, CELKEM + 260, seed & 1023)
+    );
+    if (!led) J.add(sloupy(K.Y, -40, CELKEM + 280, kolej ? 6.4 : 8.6, 42));
+    const pat = kolej || led ? null : patniky(K.Y, -20, CELKEM + 200),
       g = new GB(seed & 511);
     if (pat) J.add(pat.g);
     // cedule: kam to vede a jak je to daleko
@@ -254,7 +263,7 @@ export function vuz(G: Game, o: VolbyPohledu): Zaber | null {
         H = Math.min(0.34, 2.6 / ru.length),
         W = Math.max(1.9, ru.length * 0.98 * H + 0.4),
         z = kolej ? 3.9 : 5.6,
-        y = K.Y(ZNACKA, z);
+        y = Yv(ZNACKA, z);
       g.at(
         ZNACKA,
         y - 0.2,
@@ -285,7 +294,7 @@ export function vuz(G: Game, o: VolbyPohledu): Zaber | null {
     for (const [i, d] of (kolej ? ['kontejner'] : ['vrak', 'zigulik']).entries()) {
       const x = CELKEM * (0.2 + i * 0.44) + 14,
         z = (i ? 1 : -1) * r.f(6.6, 8);
-      g.at(x, K.Y(x, z) - 0.28, z, g => addProp(g, d as any, 5 + i, {}), r.f(-0.5, 0.5));
+      g.at(x, Yv(x, z) - 0.28, z, g => addProp(g, d as any, 5 + i, {}), r.f(-0.5, 0.5));
     }
     J.add(kus(g, { snih: SEZ.snih * 0.9 }));
     // někde vepředu někdo svítí

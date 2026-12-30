@@ -41,6 +41,7 @@ import { cizi } from '../game/spolucestujici';
 import { lideKolem, oslov, sluzba } from '../game/provoz';
 import { SLUZBY } from '../data/provoz';
 import { koupel } from '../game/paluba';
+import { uVeciTu } from '../game/uveci';
 import { miniTrat } from './mini-trat';
 import { vagony } from './vlak';
 import { pruhVanice, zasypaneDvere } from './vanice';
@@ -1293,6 +1294,15 @@ export class Ui extends Panels implements UI {
             o.push({ k: 'svi', p: P, ic: 'svicka', c: '', l: 'Zapálit', f: () => G.act(dlazdiceVeci(p), true, () => void zapalSvicku(G as any)) });
         }
       }
+      for (const q of uVeciTu(G as any))
+        o.push({
+          k: 'uv' + q.p.k,
+          p: [q.p.x, y + 1.5, q.p.z],
+          ic: q.ic,
+          c: q.jde ? 'p l' : 'e',
+          l: q.cs,
+          f: r => G.act(dlazdiceVeci(q.p), true, () => q.f(G as any), r)
+        });
       const jde = rm?.flat && !G.isHome() ? G.canSettle(F.b.id, F.sec, F.f, rm.flat) : '',
         vadi = jde === 'Někdo tu je' ? kdoVadi(G, rm!.flat) : null;
       if (jde === 'ok' || vadi) {

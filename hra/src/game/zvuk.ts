@@ -88,8 +88,10 @@ function okoli(G: Game) {
     // zvon bije, dokud ho má kdo tahat
     const h = Math.floor(hour()),
       k = dayN() + ':' + h;
-    if ((h === 12 || h === 18) && zvon !== k && sviti()) {
-      const B = G.city.blds.find(b => b.kind === 'kostel');
+    if ((h === 12 || h === 18) && zvon !== k) {
+      // na samostatné zvonici někdo bydlí a v poledne zvoní, i když je ve městě tma
+      const Z = h === 12 || sviti() ? G.city.props.find(q => q.k === 'zvonice' && !q.off) : undefined,
+        B = Z || (sviti() ? G.city.blds.find(b => b.kind === 'kostel') : undefined);
       if (B) {
         zvon = k;
         audio.sfx('zvon', { vol: clamp(0.8 - Math.hypot(B.x - G.me.x, B.z - G.me.z) / 90, 0.15, 0.7) });

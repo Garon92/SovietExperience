@@ -6,8 +6,9 @@ import { T } from './rozhovor';
 /** Které druhy se mezi věcmi vůbec vyskytují. */
 export const druhyZ = (L: string[]) => DRUHY_V.filter(d => L.some(i => jeDruh(i, d[0])));
 /** Řádek s druhy. `akce` je začátek data-atributu, na který okno poslouchá, třeba `data-m="fi:`; prázdný druh = všechno. */
+/** Zapnutý druh zůstává vidět, i když z něj zrovna odešla poslední věc: jinak by seznam vypadal prázdný a nebylo by proč. */
 export const filtrHtml = (L: string[], on: DruhV | '', akce: string) =>
-  `<div class="vfi">${[['', 'Vše', 'bag'] as [DruhV | '', string, string], ...druhyZ(L)]
+  `<div class="vfi">${[['', 'Vše', 'bag'] as [DruhV | '', string, string], ...DRUHY_V.filter(d => d[0] === on || L.some(i => jeDruh(i, d[0])))]
     .map(
       ([k, cs, i]) => `<button class="${on === k ? 'on' : ''}" ${akce}${k}" ${T(cs, on && on === k ? 'Klik: zase všechno.' : '')}>${ic(i)}</button>`
     )

@@ -24,6 +24,7 @@ export interface KrajinaO {
   /** jak hluboko do krajiny */ hloubka?: number;
   cesta: 'kolej' | 'silnice';
   /** jak vysoko nad okolím cesta vede */ nasep?: number;
+  /** jede se po zamrzlé řece: jak daleko od cesty je protější břeh */ reka?: number;
   /** kde má být rovno a holo (0–1): nástupiště, vesnice */ volno?: (x: number, z: number) => number;
   /** kolik metrů země je i na straně kamery (z < 0): zvlněná a jemnější, ať je na ní vidět rychlost */ pred?: number;
   /** 1 = kamera se dívá z kladné strany Z, jako když je hráč ve vlaku */ kamera?: 1;
@@ -154,6 +155,11 @@ export function* krajinaG(o: KrajinaO): Generator<void, Krajina> {
   const Y = (x: number, z: number) => {
     const d = Math.abs(z),
       u = hladce(13, 56, d) * (1 - volno(x, z));
+    if (o.reka) {
+      // koryto: pod ledem dno, na druhé straně břeh a za ním teprve kraj; na straně kamery je led až k ní
+      const b = !o.obe && z * kam > 0 ? 0 : hladce(o.reka - 1.5 + 2.5 * n(x * 0.04, 3), o.reka + 5, d);
+      return -0.7 + b * (2 + 1.1 * n(x * 0.05, z * 0.09)) + b * kopce(x, z, d) * u;
+    }
     // závěje u cesty a příkop podél ní
     const val =
       o.cesta === 'silnice' ? (0.2 + 0.55 * SEZ.snih) * (0.65 + 0.7 * n(x * 0.13, z * 0.4 + 9)) * hladce(3.4, 4.5, d) * (1 - hladce(4.7, 6.6, d)) : 0;
@@ -437,6 +443,113 @@ export function silnice(x0: number, x1: number, seed: number): THREE.Mesh {
   const m = kus(g, { snih: s * 0.28, stin: false, grunge: 0.9 });
   m.frustumCulled = false;
   return m;
+}
+/** Zamrzlá řeka: led se závějemi a prasklinami, dvě vyjeté stopy a tyče s hadrem, které ukazují, kudy se smí. */
+export function zamrzla(x0: number, x1: number, seed: number, breh: number): THREE.Group {
+  const G = new THREE.Group(),
+    r = rng(seed ^ 0x3c1),
+    n = sum2(seed ^ 0x51),
+    g = new GB(seed & 255),
+    LED = lin('#4f7384'),
+    TMA = lin('#2c4a5a'),
+    SNIH = lin('#b9c8d4'),
+    Z: number[] = [
+      -26,
+      -20,
+      -15,
+      -11,
+      -8,
+      -6,
+      -4.6,
+      -3.4,
+      -2.4,
+      -1.45,
+      -1.3,
+      -0.72,
+      -0.58,
+      0,
+      0.58,
+      0.72,
+      1.3,
+      1.45,
+      2.4,
+      3.4,
+      4.6,
+      6,
+      8,
+      11,
+      14,
+      18,
+      breh + 5
+    ],
+    KR = 1.6,
+    // sníh leží v jazycích po větru, mezi nimi svítí holý led; v kolejích je ujetý do tmava
+    barva = (x: number, z: number) => {
+      const d = Math.abs(z),
+        sn = hladce(0.44, 0.62, n(x * 0.045 + z * 0.1, z * 0.21 - x * 0.02) * 0.7 + n(x * 0.21, z * 0.6) * 0.3),
+        kolej = d > 0.6 && d < 1.4 ? 1 : 0,
+        c = LED.clone()
+          .lerp(TMA, n(x * 0.09 + 9, z * 0.13) * 0.8)
+          .lerp(SNIH, Math.max(sn, d < 3 ? 0.42 : 0, hladce(breh - 4, breh + 1, z)) * (kolej ? 0.45 : 1));
+      return '#' + c.getHexString();
+    },
+    vyska = (x: number, z: number) => 0.012 + 0.05 * hladce(0.5, 0.7, n(x * 0.045 + z * 0.1, z * 0.21 - x * 0.02)) * hladce(1.6, 3, Math.abs(z));
+  for (let x = x0; x < x1; x += KR)
+    for (let i = 0; i + 1 < Z.length; i++) {
+      const [a, b] = [Z[i], Z[i + 1]],
+        X = x + KR;
+      q4(
+        g,
+        [x, vyska(x, b), b],
+        [X, vyska(X, b), b],
+        [X, vyska(X, a), a],
+        [x, vyska(x, a), a],
+        barva(x, b),
+        barva(X, b),
+        barva(X, a),
+        barva(x, a),
+        0,
+        0.02
+      );
+    }
+  const led = kus(g, { snih: 0, stin: false, grunge: 0.35 });
+  led.frustumCulled = false;
+  // praskliny, zmrzlé kry a tyče
+  const p = new GB((seed >> 3) & 255);
+  for (let x = x0 + 4; x < x1; x += r.f(5, 11)) {
+    let X = x,
+      z = r.f(-7, breh - 3),
+      a = r() * TAU;
+    for (let i = 0, k = r.int(3, 6); i < k; i++) {
+      const l = r.f(0.9, 2.6),
+        X2 = X + Math.cos(a) * l,
+        z2 = z + Math.sin(a) * l * 0.7,
+        w = 0.02 + 0.02 * (k - i);
+      p.tri([X - w, 0.075, z], [X2, 0.075, z2], [X + w, 0.075, z + w], '#dfeaf0');
+      ((X = X2), (z = z2));
+      a += r.f(-0.7, 0.7);
+    }
+  }
+  for (let x = x0; x < x1; x += r.f(9, 20)) {
+    const z = r.ch(0.35) ? r.f(-6.2, -4.2) : r.f(6, breh - 1);
+    for (let i = 0; i < r.int(2, 4); i++)
+      p.at(x + r.f(-0.7, 0.7), 0.02, z + r.f(-0.5, 0.5), g =>
+        g
+          .ry(r() * TAU)
+          .rz(r.f(0.25, 0.8))
+          .box(r.f(0.4, 1), 0.09, r.f(0.3, 0.7), r.pick(['#8fb0bf', '#a9c3cf', '#7d9fb0']), { j: 0.05 })
+      );
+  }
+  for (let x = x0; x < x1; x += 16)
+    for (const z of [-3.5, 3.5]) {
+      const na = r.f(-0.1, 0.1);
+      p.at(x + r.f(-1, 1), 0, z, g => {
+        g.rz(na).cyl(0.022, 0.035, 1.75, '#4b3f33', { seg: 5 });
+        g.at(0.1, 1.5, 0, g => g.box(0.2, 0.15, 0.015, '#a8372a', { j: 0.08 }));
+      });
+    }
+  G.add(led, kus(p, { snih: 0.15 }));
+  return G;
 }
 /** Patníky podél silnice; odrazky jsou zvlášť, svítí jen ve světlometech. */
 export function patniky(Y: Krajina['Y'], x0: number, x1: number, krok = 25): { g: THREE.Mesh; odrazky: V3[] } {

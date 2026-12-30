@@ -12031,7 +12031,9 @@ KDO.elektrarna = (d, S) => {
     H = N * FH + 2.3,
     mat = halaMat(S),
     nap = b.name ?? 'ТЭЦ',
+    // podle čeho se topí, to je vidět na střeše: přivaděče, reaktor, nebo komíny
     voda = nap === 'ГЭС',
+    jadro = nap === 'АЭС',
     on = b.ruin < 0.6,
     pil: number[] = [],
     { L, D } = blok(d, S, {
@@ -12100,7 +12102,7 @@ KDO.elektrarna = (d, S) => {
     naStit(vs > 0 ? le : la, zm - 2.6, zm + 2.6, () => oblCelo(0, 5.2, H + hl, 1.3, S.c2));
   } else krov(S, la, le, zm - 2.6, zm + 2.6, H + hl, { nad: 'sedlo', h: 1.9, pr: 0.4, znak: false });
   // veliký nápis z trubic
-  const cn = voda ? '#5ad0ff' : '#ff7a3c',
+  const cn = voda ? '#5ad0ff' : jadro ? '#ffd257' : '#ff7a3c',
     hn = 2.5;
   stresniNapis(nap, Math.max(5, Math.min(L - 5, cx)), H + 0.55, D - 0.35, hn, cn, { e: 1.1, mrtve: 0.12, noha: 0.5 });
   const far = vs > 0 ? 1 : -1,
@@ -12158,6 +12160,37 @@ KDO.elektrarna = (d, S) => {
     );
     kr(jx - 0.22, jy - 2.4, jx + 0.22, jy - 1.9, D * 0.62 - 0.2, D * 0.62 + 0.2, '#2a2624');
     cervene(jx, jy + 1.35, D * 0.56, 1);
+  } else if (jadro) {
+    // betonový válec s kupolí a jeden vysoký větrací komín, ze kterého se nikdy nekouřilo
+    const jx = X(4.7),
+      R = 3,
+      B = hx(mx(S.li, '#a9a59a', 0.55)),
+      L = hx(S.li);
+    g.at(jx, H, 4.4, g => {
+      g.cyl(R, R, 3.6, B, { seg: 22, j: 0.05 });
+      for (const y of [0.9, 2.1, 3.35]) g.at(0, y, 0, g => g.cyl(R + 0.09, R + 0.09, 0.2, L, { seg: 22 }));
+      g.at(0, 3.55, 0, g =>
+        g
+          .push()
+          .s(1, 0.42, 1)
+          .sph(R - 0.12, B, { seg: 20 })
+          .pop()
+      );
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * PI * 2;
+        g.at(Math.sin(a) * (R + 0.06), 0, Math.cos(a) * (R + 0.06), g => g.box(0.26, 3.4, 0.26, L, { j: 0.05 }));
+      }
+    });
+    kominV(S, X(10.4), 2, H, 18.5, 1.05, { kour: 0 });
+    teplovod(
+      [
+        [jx + far * R, H + 1.6, 3.4],
+        [X(8.6), H + 1.6, 3],
+        [X(10.4), H + 1.6, 2.6]
+      ],
+      0.45,
+      '#8f928e'
+    );
   } else {
     // dva pruhované komíny a potrubí ke střeše
     const x1 = X(4.4),

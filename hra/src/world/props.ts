@@ -250,12 +250,17 @@ const KRESLI = {
   ...VYSTAVNI
 } as Record<string, Kresli>;
 
+/** Loď, která nesedí na vodě rovně: [o kolik klesla, náklon do boku, náklon po délce]. */
+const NAKLON: Record<string, [number, number, number]> = { naklonena: [-0.25, 0.09, 0.03], potopena: [-1.9, 0.2, 0.09] };
 export function addProp(g: GB, kind: PropKind, seed: number, o: PropOpt = {}): void {
   // vlastní náhoda věci: přestavba místnosti nezmění vzhled ostatních věcí v ní
   const keep = g.r,
     id = (seed ^ hash(kind)) >>> 0;
   g.r = rng(id);
+  const N = NAKLON[o.txt || ''];
+  if (N) g.push().t(0, N[0], 0).rx(N[1]).rz(N[2]);
   KRESLI[kind](g, rng(id + 1), o);
+  if (N) g.pop();
   g.r = keep;
 }
 miniatury((g, k, seed, o) => addProp(g, k as PropKind, seed, o));

@@ -13,6 +13,7 @@ import { DOMY } from './domy';
 import { rng, Rng } from '../core/rng';
 import { TRATOVA, stavZast } from './mala-trat';
 import { MALA } from './mala';
+import type { Konec } from './hlasova';
 import type { VystO } from './moskva-vystava';
 import { postavDiv } from './divy';
 import { sezona } from './sezona';
@@ -32,6 +33,7 @@ export interface MestoO {
   /** jméno azbukou na stélu u vjezdu */ jm?: string;
   /** pevně dané čtvrti (zkušebna) */ ctvrti?: string[];
   /** hlas, který sem vedl, je už vyřízený, nebo je zastávka opravená */ po?: boolean;
+  /** jak ten hlas skončil */ konec?: Konec;
   /** trať je tu přehrazená nebo zapadlá */ zatar?: 'pan' | 'zavej';
   /** true = podél města vede trať, false = koleje sem nevedou a nádraží tu není */ trat?: boolean;
   /** co ve městě ještě svítí, viz divy.ts */ div?: string;

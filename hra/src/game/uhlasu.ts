@@ -12,7 +12,7 @@ import type { P2 } from '../world/level';
 import { audio, VlnaD } from '../audio/audio';
 import { hlasMer } from '../ui/mer';
 import { zamekOkno } from '../ui/zamek';
-import { bezi, hlasTady, klicHlasu, kodHlasu, uzHotovo, vecerHlasu, vel, zavod, Velky, Maly } from './hlasy';
+import { bezi, hlasTady, klicHlasu, kodHlasu, uzHotovo, vecerHlasu, vel, zavod, zleS, Velky, Maly } from './hlasy';
 import { prijimac } from './radio';
 import { objednany, Npc } from './people';
 import { podoba } from './podoba';
@@ -118,7 +118,7 @@ export function usad(G: Hra) {
     je = (id: string) => G.street.some(u => u.id === id) || !!c.met[id] || !!c.dead[id],
     st = t && stav(G, v, t.h);
   // kdo volal, stojí u svého světla, i když už nevolá. Když to dopadlo špatně, není tu nikdo
-  if (volal(v) && !(po && S.hl?.h[v.id] === 2) && !je(uid(v.id))) {
+  if (volal(v) && !(po && zleS(v.id)) && !je(uid(v.id))) {
     const p = vedle(G, sp.x, sp.z, 1, 4);
     if (p) {
       const [jm, vek] = v.kdo!,

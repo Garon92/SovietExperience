@@ -10,7 +10,7 @@ import { TRIDA } from '../world/props-dvory';
 import { zacni } from './cinnost';
 import { soused } from './sousede';
 import { hlasMista } from '../data/mista';
-import { hlasTady, vel } from './hlasy';
+import { hlasTady, vel, zleS } from './hlasy';
 import { zenaHlasu } from './uhlasu';
 import { SPD, Unit } from './units';
 
@@ -33,7 +33,7 @@ function kdoTu(): ReturnType<typeof vel> {
   const t = hlasTady();
   if (t) return t.v;
   const v = vel(S.hl?.po?.m === S.city ? S.hl.po.id : hlasMista(S.city) || '');
-  return v && S.hl?.h[v.id] !== 2 ? v : undefined;
+  return v && !zleS(v.id) ? v : undefined;
 }
 /** Podoba: stejný člověk pokaždé stejně. `zena` se najde, šaty se jen neobléknou obráceně. */
 function podobaU(c: City, id: string, dite: boolean, zena?: boolean): Look {

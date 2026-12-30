@@ -624,7 +624,7 @@ export const DOMY: Record<BK, DruhB> = {
   bunkr: D('Bunkr', 'secret', 8, 7, [1, 1], { t: [BUNK0], tp: [BUNK1, BUNK2, BUNK3], pod: [2, 3] }),
   dul: D('Důl', 'pick', 14, 9, [1, 1], { n: ['ШАХТА'], t: [DUL0], pod: [2, 4] }),
   lod: D('Loď', 'lod', 26, 9, [2, 2], { t: [LOD0, LOD1], tp: [LOD_P], pod: [1, 1] }),
-  elektrarna: D('Elektrárna', 'elektro', 28, 14, [2, 2], { n: ['ГЭС', 'ТЭЦ'], t: [ELE0, ELE1] }),
+  elektrarna: D('Elektrárna', 'elektro', 28, 14, [2, 2], { n: ['ТЭЦ'], t: [ELE0, ELE1] }),
   laborator: D('Ústav', 'atom', 26, 11, [3, 4], { n: ['ИНСТИТУТ', 'НИИ'], t: [LAB0, LAB1], tp: [LAB_P], pod: [1, 1], rad: ['papir'] }),
   veznice: D('Věznice', 'lock', 28, 12, [2, 3], { t: [VEZ0, VEZ1], rad: ['fronta', 'ticho'] }),
   benzinka: D('Benzinka', 'fuel', 10, 7, [1, 1], { n: ['АЗС'], t: [BENZ0] }),

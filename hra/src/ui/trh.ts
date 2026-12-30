@@ -359,7 +359,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
   };
   const draw = () => {
     const st = e.querySelector('.lst')?.scrollTop || 0;
-    e.innerHTML = `<div class="plate"><b>TRŽIŠTĚ ${misto(S.city)!.cs.toUpperCase()}</b><span ${O.smena() ? T('Věc za věc', 'Dokud město nesvítí, rubly tu neberou. Co prodáš, za to si něco vybereš.', [['tvoje rubly', O.hotove(S.rub) + ' ₽, zůstanou ti']]) : T('Peníze', 'Hotovost v kapse.' + (O.uNich() ? ' Co máš u nich, to se tady utratí jako první.' : ''))}>${O.penizeTu()}</span></div>
+    e.innerHTML = `<div class="plate"><b>TRŽIŠTĚ ${misto(S.city)!.cs.toUpperCase()}</b><span ${!O.NA_UCET.includes(tab) ? T('Rubly v kapse', 'Tady se platí jen rubly.' + (O.smena() || O.uNich() ? ' Účet u místních platí u Zboží a Výkupu.' : ''), O.uNich() ? [['na účtu', O.hotove(O.uNich()) + (O.smena() ? '' : ' ₽')]] : []) : O.smena() ? T('Věc za věc', 'Dokud město nesvítí, rubly tu neberou. Co prodáš, za to si něco vybereš.', [['tvoje rubly', O.hotove(S.rub) + ' ₽, zůstanou ti']]) : T('Peníze', 'Hotovost v kapse.' + (O.uNich() ? ' Co máš u nich, to se tady utratí jako první.' : ''))}>${O.NA_UCET.includes(tab) ? O.penizeTu() : O.hotove(S.rub) + ' ₽'}</span></div>
     <div class="krok"><div class="tabs" style="margin:0">${TABY.filter(t => t[0] !== 'regal' || O.maRegal())
       .map(t => `<button class="tb ${tab === t[0] ? 'on' : ''}" data-t="${t[0]}">${ic(t[1])}${t[2]}</button>`)
       .join('')}</div><i class="sp0"></i>${
@@ -429,7 +429,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
     p.dav = dav;
     zpet.push(p);
     G.checkGoals();
-    if (!tise) ui.toast(`${it(kus).cs}${kus.n > 1 ? ' ×' + kus.n : ''}: +${castka(c)}`, 'coin', 1);
+    if (!tise) ui.toast(`${it(kus).cs}${kus.n > 1 ? ' ×' + kus.n : ''}: +${cerne ? cz(c) + ' ₽' : castka(c)}`, 'coin', 1);
     audio.sfx('trade', { vol: 0.6 });
     return c;
   };
@@ -465,7 +465,12 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       };
     },
     m => {
-      if (m && co) ui.toast(`${it(co).cs}${m > 1 ? ' ×' + m : ''}: +${castka(Math.round(zaTo * 10) / 10)}`, 'coin', 1);
+      if (m && co)
+        ui.toast(
+          `${it(co).cs}${m > 1 ? ' ×' + m : ''}: +${tab === 'pult' ? cz(Math.round(zaTo * 10) / 10) + ' ₽' : castka(Math.round(zaTo * 10) / 10)}`,
+          'coin',
+          1
+        );
       co = null;
     }
   );

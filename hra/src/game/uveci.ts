@@ -1,0 +1,107 @@
+// Co jde dělat u věcí v cizím domě: vykoupat se v lázních, zalézt do stanu, sednout si v sále. Doma a ve vlaku má každá věc svou nabídku.
+import { audio } from '../audio/audio';
+import { clamp, cityS, dnes, maxHp, pouzij, S, sviti } from '../core/state';
+import type { Put } from '../world/interior';
+import { bod, zacni } from './cinnost';
+import type { Game } from './game';
+import { dejUc, zrusUc } from './ucinky';
+
+type Hra = Game;
+export interface UVeci {
+  i: number;
+  p: Put;
+  cs: string;
+  ic: string;
+  /** jde to teď? */ jde: boolean;
+  f: (G: Hra) => void;
+}
+/** Koupel v sanatoriu: teplá voda teče, jen když město svítí. Jednou denně, stejně jako v podzemních lázních. */
+function vykoupat(G: Hra) {
+  if (G.lock || dnes('lazen')) return;
+  if (!sviti()) return void G.ui.toast('Voda je ledová. Teplá poteče, až bude město svítit', 'water', -1);
+  G.lock = true;
+  audio.sfx('steam', { vol: 0.6 });
+  G.fade(() => {
+    G.lock = false;
+    pouzij('lazen');
+    G.pass(30, { rest: true });
+    if (G.poSmrti()) return;
+    S.warm = 100;
+    S.nrg = clamp(S.nrg + 20, 0, 100);
+    S.hp = Math.min(maxHp(), S.hp + maxHp() * 0.25);
+    S.rad = clamp(S.rad - 12, 0, 100);
+    zrusUc('nachlaz');
+    dejUc('cisty', 1200);
+    audio.sfx('splouch', { vol: 0.6 });
+    G.ui.toast('Poprvé po letech teplá voda po krk', 'bubliny', 2);
+    G.ui.hud();
+    G.save();
+  });
+}
+/** Kam až stan zahřeje: na plné teplo je potřeba oheň. */
+const STAN_DO = 70;
+async function doStanu(G: Hra, p: Put) {
+  if (G.lock) return;
+  if (S.warm >= STAN_DO) return void G.ui.toast('Zima ti není', 'fire', -1);
+  G.lock = true;
+  G.me.play('sit');
+  audio.sfx('breath');
+  const ok = await G.ui.busy(1500, 'Dýchám si na ruce');
+  G.lock = false;
+  G.me.play('idle');
+  if (ok === false || G.mode !== 'volno') return;
+  const w = S.warm;
+  G.pass(20, { rest: true });
+  if (G.poSmrti()) return;
+  (cityS().uveci ||= {})[klic(G, p)] = S.t + 360;
+  S.warm = clamp(Math.max(S.warm, w) + 24, 0, STAN_DO);
+  G.ui.hud();
+  G.save();
+}
+/** Posadit se do sálu: chvíli klid, dokud jsou nohy unavené. */
+async function doRady(G: Hra, p: Put) {
+  if (G.lock) return;
+  const me = G.me,
+    zpet: [number, number] = [me.x, me.z],
+    x = [-1.12, -0.56, 0, 0.56, 1.12]
+      .map(o => [o, ...bod(p, o, 0.1)] as [number, number, number])
+      .filter(q => !G.units.some(u => u !== me && Math.hypot(u.px - q[1], u.pz - q[2]) < 0.5))
+      .sort((a, b) => Math.hypot(a[1] - me.px, a[2] - me.pz) - Math.hypot(b[1] - me.px, b[2] - me.pz))[0];
+  if (!x) return void G.ui.toast('Řada je plná', 'nrg', -1);
+  G.lock = true;
+  zacni(me, 'sit', p.ry, x[1], x[2]);
+  const ok = await G.ui.busy(2600, 'Sedím a koukám');
+  G.lock = false;
+  me.cin = undefined;
+  me.at(...zpet);
+  me.play('idle');
+  if (ok === false || G.mode !== 'volno') return;
+  G.pass(20, { rest: true });
+  if (G.poSmrti()) return;
+  S.nrg = clamp(S.nrg + 6, 0, 100);
+  (cityS().uveci ||= {})[klic(G, p)] = S.t + 144;
+  G.ui.hud();
+  G.save();
+}
+const klic = (G: Hra, p: Put) => `${G.floor!.lvl.id}/${Math.round(p.x * 2)},${Math.round(p.z * 2)}`;
+const CO: Record<string, { cs: string; ic: string; kdy?: () => boolean; jde?: () => boolean; f: (G: Hra, p: Put) => void }> = {
+  vana_lecebna: { cs: 'Vykoupat se', ic: 'water', kdy: () => !dnes('lazen'), jde: sviti, f: vykoupat },
+  stan_pokoj: { cs: 'Zahřát se ve stanu', ic: 'fire', kdy: () => S.warm < STAN_DO, f: doStanu },
+  sedadla: { cs: 'Posadit se', ic: 'nrg', kdy: () => S.nrg < 75, f: doRady }
+};
+export const U_VECI = Object.keys(CO);
+/** Nabídka kolem hráče: od každého druhu jen to nejbližší, co je vidět a není rozbité. */
+export function uVeciTu(G: Hra, r = 6): UVeci[] {
+  const F = G.floor;
+  if (!F || G.isHome()) return [];
+  const o = new Map<string, [number, UVeci]>();
+  F.puts.forEach((p, i) => {
+    const D = CO[p.k as string];
+    if (!D || p.broken || !G.visRooms.has(p.room) || D.kdy?.() === false) return;
+    const d = Math.hypot(p.x - G.me.px, p.z - G.me.pz),
+      z = o.get(p.k as string);
+    if (d > r || (z && z[0] <= d) || (G.c.uveci?.[klic(G, p)] || 0) > S.t) return;
+    o.set(p.k as string, [d, { i, p, cs: D.cs, ic: D.ic, jde: D.jde?.() ?? true, f: G => D.f(G, p) }]);
+  });
+  return [...o.values()].map(q => q[1]);
+}

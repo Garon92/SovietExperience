@@ -23,6 +23,7 @@ export interface VecO {
   s?: number;
   txt?: string;
   /** leží tu, jen dokud zastávku někdo neopraví */ pred?: 1;
+  /** svítí samo a nezhasne ani tam, kde po hlasu zůstala tma */ vl?: boolean;
 }
 const PI = Math.PI,
   PROPS = PR as Record<string, PropDef>,
@@ -302,7 +303,8 @@ export class Stavitel {
       broken: q.broken && !ZIVE.has(k),
       s: q.s,
       txt: q.txt,
-      ...(q.pred && { pred: 1 as const })
+      ...(q.pred && { pred: 1 as const }),
+      ...(q.vl && { vl: true })
     };
     this.E.props.push(od);
     const l = LIGHTS[k];
@@ -468,6 +470,10 @@ export class Stavitel {
     return [p.x - w, p.z - h, p.x + w, p.z + h];
   }
   /** Odklidí věci: uvolní dlaždice, zhasne jejich světla a vyprázdní bedny. */
+  /** Kolik políček věc zabírá. */
+  plocha(k: string) {
+    return (PROPS[k]?.w || 1) * (PROPS[k]?.d || 1);
+  }
   smaz(pryc: Prop[]) {
     const E = this.E,
       L = this.lvl;

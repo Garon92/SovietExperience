@@ -3,11 +3,12 @@
 // v neobyčejném uspořádání a hráč k ní dostane jedinou větu, když do ní poprvé vejde. V jedné budově se žádný neopakuje.
 import { hash, rng } from '../core/rng';
 import type { Room } from './interior';
-import type { Bld } from './panelak';
+import type { BK, Bld } from './panelak';
 import type { RT } from './plan';
 export interface Vyjev {
   i: string;
   r: RT[];
+  /** jen v těchhle domech; jinak kdekoliv, kde je ta místnost */ d?: BK[];
   /** co tam stojí (zápis z najemnici.ts) */ s: string[];
   /** jediná věta */ t: string;
   /** obvyklé zařízení se už nepřidává */ jen?: boolean;
@@ -180,9 +181,31 @@ export const VYJEVY: Vyjev[] = [
   },
   {
     i: 'pokladna',
-    r: ['pokladna', 'prepazky', 'recepce', 'posta'],
+    r: ['pokladna', 'uschovna', 'cekarna_n'],
     s: ['noviny_stoh', 'kybliky', 'satstvo', 'kufry_doma'],
-    t: 'Jízdenky srovnané po stovkách. Prodaly se do jedné.'
+    t: 'Jízdenky srovnané po stovkách. Prodaly se do jedné.',
+    d: ['nadrazi']
+  },
+  {
+    i: 'propusteni',
+    r: ['recepce', 'sesterna', 'archiv', 'cekarna'],
+    s: ['kartoteka', 'kartoteka', 'satstvo', 'kybliky'],
+    t: 'Kartotéka podle abecedy. U všech stejný den propuštění.',
+    d: ['nemocnice', 'poliklinika', 'lazne']
+  },
+  {
+    i: 'host',
+    r: ['recepce', 'hpokoj', 'bar'],
+    s: ['knihy_hromada', 'kufry_doma', 'kufr', 'svicky*'],
+    t: 'Poslední zápis v knize hostů: prosím nerušit.',
+    d: ['hotel', 'lazne']
+  },
+  {
+    i: 'fronta',
+    r: ['prepazky', 'posta', 'cekarna', 'vestibul'],
+    s: ['zidle 0 0; zidle 1 0; zidle 2 0?', 'satstvo', 'kufry_doma', 'kufr'],
+    t: 'Fronta se rozešla. Židle drží místo kabátem.',
+    d: ['urad', 'poliklinika', 'nadrazi']
   },
   // ——— kasárna a vězení ———
   {
@@ -220,7 +243,7 @@ export function vyjevyPatra(b: Bld, f: number, rooms: Room[]): { v: Vyjev; room:
   let L = MA.get(k);
   if (!L) {
     if (MA.size > 60) MA.clear();
-    MA.set(k, (L = rng(hash(k + '/výjevy')).shuf(VYJEVY)));
+    MA.set(k, (L = rng(hash(k + '/výjevy')).shuf(VYJEVY.filter(v => !v.d || v.d.includes(b.kind)))));
   }
   // každé patro má z pořadí vlastní díl: dvě patra tak nikdy nesáhnou po stejném
   const n = Math.max(1, Math.floor(L.length / Math.max(3, b.floors)));
