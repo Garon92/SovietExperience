@@ -17,6 +17,7 @@ import { audio } from '../audio/audio';
 import { veta } from './lide';
 import { dalekKrok } from './plizeni';
 import { lezi, zdravy } from './parta';
+import { cizi } from './spolucestujici';
 
 const OHNE = ['barel', 'ohniste'],
   KOLEM: P2[] = [
@@ -30,7 +31,7 @@ const OHNE = ['barel', 'ohniste'],
     [-1, -1]
   ];
 /** Kde se dá sedět: posuny míst podél věci. Sedák je u všech asi 45 cm vysoko a míří dopředu. */
-const SEDADLA: Record<string, number[]> = {
+export const SEDADLA: Record<string, number[]> = {
   lavicka: [-0.45, 0.45],
   kreslo: [0],
   zidle: [0],
@@ -44,12 +45,13 @@ const SEDADLA: Record<string, number[]> = {
 /** Sedák, který není uprostřed věci. */
 const SEDAK_Z: Record<string, number> = { pergola: -0.32, mozaika_zast: -0.28 };
 /** Kde se dá ležet: osa, na které straně je hlava, a jak vysoko je matrace. */
-const LUZKA: Record<string, { x?: 1 | -1; z?: 1 | -1; y: number }> = {
+export const LUZKA: Record<string, { x?: 1 | -1; z?: 1 | -1; y: number }> = {
   postel: { x: -1, y: 0.4 },
   pohovka: { x: -1, y: 0.36 },
   lehatko_jurta: { x: -1, y: 0.4 },
   palanda: { x: -1, y: 0.5 },
   luzko: { z: -1, y: 0.5 },
+  palanda_voj: { z: -1, y: 0.53 },
   pricna: { z: -1, y: 0.4 }
 };
 const STOLY = ['kuch_stul', 'stul', 'ponk', 'psaci_stul'];
@@ -499,7 +501,7 @@ export function partakVeVlaku(G: Game, u: Unit, dt: number) {
   if (u.t > 0) return;
   const V = F.puts as unknown as (Vec & { broken?: boolean })[],
     h = hash(u.id + 'vlak' + Math.floor(S.t / 240)),
-    volne = (p: Vec) => !L.some(q => q !== u && Math.hypot(q.px - p.x, q.pz - p.z) < 0.7),
+    volne = (p: Vec) => !cizi(p) && !L.some(q => q !== u && Math.hypot(q.px - p.x, q.pz - p.z) < 0.7),
     /** v noci lůžko, ve dne židle; každý chvíli jinde */ M = V.filter(p => !p.broken && (noc ? LUZKA[p.k] : SEDADLA[p.k]) && volne(p)).sort(
       (a, b) => (hash(a.x + '/' + h) % 97) - (hash(b.x + '/' + h) % 97)
     )[0],

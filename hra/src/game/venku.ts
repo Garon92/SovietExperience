@@ -1,7 +1,7 @@
 // POZOR, PROZRAZUJE: co jde dělat s věcmi venku: nabrat vodu, sklidit záhon, vylézt na věž, zvednout telefon. Každá se po čase obnoví.
 import type { Hra } from './base';
 import type { P2 } from '../world/level';
-import type { Prop, Prop as Put } from '../world/estate';
+import type { Estate, Prop, Prop as Put } from '../world/estate';
 import {
   S,
   add,
@@ -40,6 +40,8 @@ import { sezona } from '../world/sezona';
 import { odkud, studio } from './vysilani';
 import { nalezU } from './obdobi';
 import { klicVenku } from './mojeulice';
+import { naUliciBy } from './podzemi';
+import { JDOU } from '../world/hodiny';
 import { odpracuj } from './prace';
 /** Zkouška: šance 0–1. */
 const hod = (p: number, k: string) => kostka(Math.round(p * 100), k).ok;
@@ -69,6 +71,7 @@ interface VecV {
   /** kolik to zabere právě teď, když to není pořád stejně */ trva?: () => number;
   f: (G: Hra, p: Put) => Vysl | void;
   /** v jiném stavu se s věcí dělá něco jiného */ jinak?: (p: Put) => VecV | undefined;
+  /** co z toho padne pokaždé: podle toho úkol pošle hráče k nejbližšímu místu */ da?: string[];
   /** co z toho padne jen někdy: zápisník to neslibuje */ mozna?: string[];
   /** jen otevře okno: netrvá to a nejde to vyčerpat */ hned?: (G: Hra) => void;
 }
@@ -87,6 +90,7 @@ function sezonni(p: Put): VecV | undefined {
       min: n.min,
       dny: 0,
       dela: n.dela,
+      da: n.dej.map(q => q[0]),
       f: () => {
         const dej = n.dej.map(([i, a, b]) => [i, R.int(a, b)] as [string, number]);
         // jednou za čas i něco, kvůli čemu stojí za to je hledat
@@ -117,6 +121,25 @@ const ROZDELAT: VecV = {
     return { warm: 40, xp: 4 };
   }
 };
+/** Pouliční hodiny ve městě; seznam se hledá jen jednou. */
+const HODINY = new WeakMap<Estate, { n: number; L: [number, Prop][] }>();
+/** Natažené hodiny jdou týden, pak se zastaví tam, kde zrovna jsou. Ulice podle zápisu města. */
+export function hodinyUlice(G: Hra) {
+  const E = G.city,
+    c = cityS();
+  let h = HODINY.get(E);
+  if (h?.n !== E.props.length)
+    HODINY.set(E, (h = { n: E.props.length, L: E.props.flatMap((p, i) => (p.k === 'hodiny_ulice' ? [[i, p]] : [])) as [number, Prop][] }));
+  if (!h.L.length) return;
+  for (const [i, p] of h.L) {
+    const doKdy = c.venku?.[klicVenku(E, i, p)];
+    p.txt = doKdy === undefined ? undefined : doKdy > S.t ? JDOU : String(Math.floor(doKdy) % 720);
+  }
+  G.view.jdouHodiny(
+    h.L.map(q => q[1]),
+    S.t
+  );
+}
 /** Vlastní vysílač: z cizího talíře se berou elektronky, do svého se mluví. */
 const VYSILAT: VecV = { cs: 'Vysílat', ic: 'vysilac', t: 'Odsud tě slyší celý Svaz.', min: 0, dny: 0, hned: studio, f: () => {} };
 /** Rostliny a včely spí: v zimě všude, na severu i na jaře a na podzim, dokud leží sníh. */
@@ -136,11 +159,13 @@ const uroda = (cs: string, ic: string, co: [string, number, number][], kdy: numb
   min: 18,
   dny: 6,
   dela: 'Sklízím',
+  da: co.filter(q => q[1]).map(q => q[0]),
+  mozna: co.filter(q => !q[1]).map(q => q[0]),
   ne: () => (zima() ? (obdobi() ? 'Pod sněhem tu nic není' : 'V zimě tu nic není') : kdy.includes(obdobi()) ? '' : 'Ještě není zralé'),
   f: () => {
     cvic('var', 16, 'sklizen');
     const k = 1 + S.dov.var / 90;
-    return { dej: co.map(([i, a, b]) => [i, Math.max(1, Math.round(R.int(a, b) * k))] as [string, number]), xp: 6 };
+    return { dej: co.map(([i, a, b]) => [i, Math.round(R.int(a, b) * k)] as [string, number]).filter(q => q[1] > 0), xp: 6 };
   }
 });
 const rozhled = (cs: string, r: number): VecV => ({
@@ -197,6 +222,7 @@ const voda: VecV = {
   min: 8,
   dny: 1,
   dela: 'Nabírám vodu',
+  da: ['voda'],
   ne: () => (temp() < -14 && !sekera() ? 'Zamrzlá, chce to sekeru' : ''),
   // v mrazu se k ní musí nejdřív prosekat
   trva: () => (temp() < -14 ? 22 : 8),
@@ -214,6 +240,7 @@ const nafta = (t: string, n: number, dny: number): VecV => ({
   min: 15,
   dny,
   dela: 'Stáčím naftu',
+  da: ['ropa'],
   f: () => ({ dej: [['ropa', n]] })
 });
 const sila = (k: number) => void (S.nrg = clamp(S.nrg - k, 0, 100));
@@ -226,6 +253,7 @@ const strom = (n: number): VecV => ({
   min: 40,
   dny: 0,
   dela: 'Kácím',
+  da: ['drevo'],
   dosah: 2.3,
   pryc: 'parez',
   ne: () => (sekera() || ma('pila') ? unaven(10)() : 'Chce to sekeru nebo pilu'),
@@ -338,6 +366,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 14,
     dny: 0,
     dela: 'Vybírám cihly',
+    da: ['cihly'],
     pryc: true,
     ne: unaven(3),
     f: () => (
@@ -367,6 +396,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 30,
     dny: 1,
     dela: 'Odvaluju kusy zdí',
+    da: ['cihly'],
     ne: unaven(7),
     f: () => (
       sila(7),
@@ -396,6 +426,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 30,
     dny: 2,
     dela: 'Řežu dřevo',
+    da: ['drevo'],
     ne: () => (sekera() || ma('pila') ? unaven(8)() : 'Chce to sekeru nebo pilu'),
     f: () => (sila(8), cvic('mec', 10, 'stipani'), { dej: [['drevo', 4]] })
   },
@@ -413,6 +444,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 12,
     dny: 1,
     dela: 'Sekám led',
+    da: ['voda'],
     ne: () => (sekera() || ma('krumpac') || ma('lopatka') ? '' : 'Chce to sekeru nebo krumpáč'),
     f: () => ({ dej: [['voda', 4]] })
   },
@@ -425,6 +457,7 @@ export const VENKU_D: Record<string, VecV> = {
     t: 'Suší se tu za každého počasí. Na někoho čeká.',
     min: 5,
     dny: 3,
+    da: ['ryba'],
     f: () => (rodak() || povest('k', -1), { dej: [['ryba', 2]], t: rodak() ? 'Nech si chutnat' : 'Snad si toho nikdo nevšiml' })
   },
   site: {
@@ -443,6 +476,7 @@ export const VENKU_D: Record<string, VecV> = {
     t: 'Zátaras z doby, kdy se tu ještě bránilo. Je v něm písek.',
     min: 6,
     dny: 3,
+    da: ['pisek'],
     f: () => ({ dej: [['pisek', 3]] })
   },
   pneu: {
@@ -452,7 +486,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 10,
     dny: 0,
     dela: 'Přehazuju pneumatiky',
-    mozna: ['pneu'],
+    mozna: ['pneu', 'guma'],
     f: () => (R.ch(0.16) ? { dej: [['pneu', 1]], t: 'Tahle by ještě jezdila', xp: 4 } : { dej: [['guma', 1]] })
   },
   smrk: strom(5),
@@ -470,6 +504,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 10,
     dny: 0,
     dela: 'Lámu větve',
+    da: ['drevo'],
     dosah: 1.7,
     pryc: true,
     ne: unaven(2),
@@ -482,6 +517,8 @@ export const VENKU_D: Record<string, VecV> = {
   horak: { cs: 'Ohřát se', ic: 'fire', t: 'Plyn tu hoří dnem i nocí. Nikdo ho neplatí.', min: 20, dny: 0.04, kdy: jeZima, f: () => ({ warm: 45 }) },
   lavicka: lavice('Posadit se'),
   altan: lavice('Posadit se v altánu'),
+  pergola: lavice('Posadit se pod pergolou'),
+  mozaika_zast: lavice('Počkat na autobus'),
   stul_pingpong: {
     cs: 'Dát si partii',
     ic: 'sach',
@@ -512,9 +549,10 @@ export const VENKU_D: Record<string, VecV> = {
     min: 15,
     dny: 3,
     dela: 'Nabírám zrno',
+    da: ['obili'],
     f: () => ({ dej: [['obili', 5]] })
   },
-  ingoty: { cs: 'Vzít ingot', ic: 'kov', t: 'Ještě od poslední tavby.', min: 4, dny: 3, f: () => ({ dej: [['ocel', 2]] }) },
+  ingoty: { cs: 'Vzít ingot', ic: 'kov', t: 'Ještě od poslední tavby.', min: 4, dny: 3, da: ['ocel'], f: () => ({ dej: [['ocel', 2]] }) },
   pec_tone: {
     cs: 'Upéct chleba',
     ic: 'chleb',
@@ -523,6 +561,7 @@ export const VENKU_D: Record<string, VecV> = {
     dny: 0.1,
     dela: 'Peču',
     ne: () => (has(S.inv, 'mouka') ? '' : 'Chce to mouku'),
+    da: ['chleb'],
     f: () => (
       take(
         S.inv,
@@ -557,6 +596,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 40,
     dny: 0,
     dela: 'Povoluju šrouby',
+    da: ['soucastky', 'hlinik', 'titan'],
     ne: unaven(10),
     f: () => (
       sila(10),
@@ -579,6 +619,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 30,
     dny: 0,
     dela: 'Vytahuju desky',
+    da: ['elektronka', 'drat', 'soucastky'],
     f: () => (
       cvic('mec', 16, 'antena'),
       {
@@ -598,6 +639,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 30,
     dny: 0,
     dela: 'Odmotávám vinutí',
+    da: ['cu'],
     ne: () => (sviti() ? 'Je pod proudem' : ''),
     f: () => (cvic('mec', 12, 'med'), { dej: [['cu', 3]], xp: 6 })
   },
@@ -609,6 +651,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 20,
     dny: 2,
     dela: 'Stáčím naftu',
+    da: ['ropa'],
     f: () => ({ dej: [['ropa', 3]] })
   },
   kasna: { ...voda, cs: 'Nabrat z kašny', t: 'Teče i bez lidí. Napiješ se a pár lahví odneseš.', ne: () => (mrzne() ? 'Zamrzlá' : ''), dny: 1 },
@@ -634,11 +677,15 @@ export const VENKU_D: Record<string, VecV> = {
     [1, 2, 3],
     'Pod sklem se daří i na jaře.'
   ),
-  jablon: uroda('Otrhat jablka', 'jablko', [['kompot', 1, 2]], [2, 3], 'Jablka na kompot.'),
-  moruse: uroda('Otrhat moruše', 'hrozny', [['kompot', 1, 2]], [1, 2], 'Prsty budou fialové do večera.'),
-  vinice: uroda('Sklidit hrozny', 'hrozny', [['vino', 1, 2]], [2, 3], 'Tady se umí dělat víno.'),
-  kukurice: uroda('Nalámat kukuřici', 'obili', [['mouka', 1, 3]], [2, 3], 'Vyšší než ty.'),
-  slunecnice: uroda('Vyloupat slunečnice', 'slunecnice', [['pohanka', 1, 2]], [2, 3], 'Na semínka je čas vždycky.'),
+  jablon: uroda('Otrhat jablka', 'jablko', [['jablka', 3, 6]], [2, 3], 'Do kapsy, nebo na kompot.'),
+  // moruše se do večera rozmáčknou: snědí se rovnou pod stromem
+  moruse: {
+    ...uroda('Najíst se moruší', 'hrozny', [], [1, 2], 'Domů je nedoneseš, rozmačkají se. Prsty budou fialové do večera.'),
+    f: () => ({ food: 16, water: 12, xp: 4 })
+  },
+  vinice: uroda('Sklidit hrozny', 'hrozny', [['hrozny', 3, 6]], [2, 3], 'Na lahev vína jich chce hodně.'),
+  kukurice: uroda('Nalámat kukuřici', 'obili', [['obili', 2, 5]], [2, 3], 'Vyšší než ty. Zrno se dá semlít.'),
+  slunecnice: uroda('Vyloupat slunečnice', 'slunecnice', [['seminka', 3, 6]], [2, 3], 'Na semínka je čas vždycky.'),
   bavlnik: uroda('Natrhat bavlnu', 'bavlna', [['bavlna', 2, 5]], [2, 3], 'Bílé zlato. Prsty bolí.'),
   cajovnik: uroda('Natrhat čaj', 'cup', [['caj', 1, 3]], [1, 2, 3], 'Jen horní lístky.'),
   vcelin: {
@@ -648,6 +695,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 12,
     dny: 7,
     dela: 'Kouřím do úlu',
+    da: ['med'],
     ne: () => (zima() ? 'Včely spí' : ''),
     f: () =>
       hod(0.5 + S.a.roz * 0.04, 'med')
@@ -670,6 +718,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 25,
     dny: 2,
     dela: 'Štípu dřevo',
+    da: ['drevo'],
     ne: () => (sekera() ? '' : 'Chce to sekeru'),
     f: () => ((S.nrg = clamp(S.nrg - 6, 0, 100)), cvic('mec', 10, 'stipani'), { dej: [['drevo', 3]] })
   },
@@ -680,6 +729,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 12,
     dny: 2,
     dela: 'Nabírám uhlí',
+    da: ['uhli'],
     f: () => ({ dej: [['uhli', 4]] })
   },
   piskoviste: {
@@ -689,6 +739,7 @@ export const VENKU_D: Record<string, VecV> = {
     min: 12,
     dny: 2,
     dela: 'Nabírám písek',
+    da: ['pisek'],
     ne: () => (temp() < -4 && !ma('lopatka') && !ma('krumpac') ? 'Zmrzlý na kámen, chce to lopatku' : ''),
     f: () => ({ dej: [['pisek', ma('lopatka') ? 6 : 4]] })
   },
@@ -731,6 +782,7 @@ export const VENKU_D: Record<string, VecV> = {
     t: 'Srdíčko ve dveřích. Uvnitř bývá čtení.',
     min: 3,
     dny: 3,
+    mozna: ['noviny'],
     f: () => (R.ch(0.6) ? { dej: [['noviny', 1]] } : { t: 'Obsazeno!', q: -1 })
   },
   telefon_boudy: telefon,
@@ -770,6 +822,15 @@ export const VENKU_D: Record<string, VecV> = {
     dny: 1,
     dela: 'Přemýšlím',
     f: () => (hod(0.2 + S.a.roz * 0.06, 'sachy') ? { t: 'Mat ve čtyřech tazích', xp: 26 } : { t: 'Bílý vyhrál i bez hráče', xp: 5 })
+  },
+  sachovnice: {
+    cs: 'Partie ve stoje',
+    ic: 'sach',
+    t: 'Král váží jako pytel uhlí. Táhne se oběma rukama.',
+    min: 25,
+    dny: 1,
+    dela: 'Stěhuju střelce',
+    f: () => (hod(0.2 + S.a.roz * 0.06, 'sachy') ? { t: 'Mat. Král leží na boku', xp: 26 } : { t: 'Pat. Figury zůstanou stát do zítřka', xp: 5 })
   },
   hrob: {
     cs: 'Zapálit svíčku',
@@ -832,6 +893,19 @@ export const VENKU_D: Record<string, VecV> = {
   houpacka: houpani('Zhoupnout se'),
   kolotoc: houpani('Roztočit kolotoč'),
   raketa: houpani('Vlézt do rakety'),
+  slon: houpani('Sjet po chobotu'),
+  kluziste: Object.assign(houpani('Zabruslit si'), {
+    ic: 'cold',
+    t: 'Brusle visí na mantinelu, tkaničky drží.',
+    dela: 'Kroužím po ledě',
+    kdy: () => temp() < 0
+  }),
+  tanecni: Object.assign(houpani('Zatančit si'), {
+    ic: 'note',
+    t: 'Večer tu svítí žárovky. Hudba stačí v hlavě.',
+    dela: 'Raz, dva, tři',
+    kdy: () => S.t % 1440 >= 17 * 60 || S.t % 1440 < 2 * 60
+  }),
   ruske_kolo: rozhled('Vylézt na ruské kolo', 70),
   jerab_vez: rozhled('Vylézt na jeřáb', 90),
   jerab: rozhled('Vylézt na jeřáb', 60),
@@ -887,26 +961,13 @@ export function okolo(G: Hra, r = 7): VenkuZn[] {
     .filter(v => !v.d.dosah || ++stromu < 3)
     .slice(0, 4);
 }
-/** Věc → co ji na ulici dá. Podle toho úkol pošle hráče k nejbližšímu místu; co ji dá jen někdy, má `mozna`. */
-export const VENKU_DA: Record<string, Put['k'][]> = {
-  cihly: ['sut', 'sut_velka'],
-  drevo: ['klady', 'drevnik', 'ker', ...STROMY],
-  uhli: ['hromada_uhli'],
-  pneu: ['pneu'],
-  pisek: ['pytle', 'piskoviste'],
-  obili: ['silo'],
-  ocel: ['ingoty'],
-  cu: ['transformator'],
-  ryba: ['susak_ryb', 'site'],
-  voda: ['studna', 'sudy_voda', 'ledove_bloky', 'kolonka'],
-  ropa: ['sudy_ropy', 'cisterna', 'vagon_cisterna']
-};
+/** Věc → co ji na ulici dá, napsané přímo u činností. Podle toho úkol pošle hráče k nejbližšímu místu; co ji dá jen někdy, má `mozna`. */
+export const VENKU_DA: Record<string, Put['k'][]> = {};
+for (const [k, d] of Object.entries(VENKU_D)) for (const i of [...(d.da || []), ...(d.mozna || [])]) (VENKU_DA[i] ||= []).push(k as Put['k']);
 export type Nejbliz = { cs: string; ic: string; kroku: number; /** jen někdy */ mozna?: boolean; jdi: () => void };
 /** Nejbližší místo ve čtvrti, kde si hráč věc může hned vzít: halda, suť, strom, studna. Jisté má přednost před možným. */
 export function nejblizVenku(G: Hra, i: string): Nejbliz | null {
-  const F = G.floor,
-    od = F && G.city.entries.find(e => e.b === F.b.id && e.sec === F.sec)?.out,
-    [x, z] = od || [G.me.x, G.me.z],
+  const [x, z] = naUliciBy(G),
     L: Nejbliz[] = [],
     dej = (cs: string, ic: string, px: number, pz: number, jdi: () => void, mozna = false) => {
       const kroku = Math.round(Math.hypot(px - x, pz - z));
@@ -917,13 +978,13 @@ export function nejblizVenku(G: Hra, i: string): Nejbliz | null {
       const d = NA_HALDE[h.k as Lozisko];
       dej(d.l, d.ic, h.x + 1, h.z + 1, () => G.dig(h));
     }
-  const K = VENKU_DA[i];
-  if (K)
-    G.city.props.forEach((p, n) => {
-      const d = K.includes(p.k) && delat(p);
-      if (!d || p.off || p.broken || hotovo(G, n, p) > S.t || d.kdy?.(G, p) === false || d.ne?.(G, p)) return;
-      dej(d.cs, d.ic, p.x, p.z, () => G.act(dlazdice(p), true, () => void pouzijVenku(G, n), true), !!d.mozna?.includes(i));
-    });
+  const K = VENKU_DA[i] || [];
+  G.city.props.forEach((p, n) => {
+    const d = (p.sez || K.includes(p.k)) && delat(p);
+    if (!d || !(d.da?.includes(i) || d.mozna?.includes(i)) || p.off || p.broken || hotovo(G, n, p) > S.t || d.kdy?.(G, p) === false || d.ne?.(G, p))
+      return;
+    dej(d.cs, d.ic, p.x, p.z, () => G.act(dlazdice(p), true, () => void pouzijVenku(G, n), true), !!d.mozna?.includes(i));
+  });
   return L.sort((a, b) => +!!a.mozna - +!!b.mozna || a.kroku - b.kroku)[0] || null;
 }
 export function dlazdice(p: Put): P2[] {
@@ -976,6 +1037,7 @@ export async function pouzijVenku(G: Hra, i: number) {
   if (v.t) G.ui.toast(v.t, d.ic, v.q ?? 1);
   if (v.xp) G.xp(v.xp);
   if (d.pryc) G.dropProp(i, d.pryc === 'parez');
+  if (p.k === 'hodiny_ulice') hodinyUlice(G);
   G.checkGoals();
   G.ui.hud();
   G.save();

@@ -247,6 +247,8 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
   if (vrak) G.vzkazy.push(vrak);
   // kdo čekal ve vlaku na jiný cíl, ten vystoupil: tahle cesta je nová
   if (!jeSpoj(c.auto)) delete S.zs;
+  // z lodi se vystupuje na molo
+  if (c.auto && AUT[c.auto.t]?.kudy === 'voda' && G.city.kot && !G.floor) G.naUlici(G.city.kot.p, Math.PI);
   if (c.auto) {
     delete c.auto.dal;
     prijelK(c.auto, c.pres);

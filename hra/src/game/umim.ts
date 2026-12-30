@@ -1,4 +1,5 @@
 // Co postava umí ve světě: dveře, sklepy, rozvaděče a výtahy, pasti, omráčení a obírání. UI se ptá, co jde, a řekne, co z toho udělat.
+import { zBalkonuNaBalkon } from '../world/balkony';
 import { stopaOpravy } from './okoli';
 import { podMestem } from './podzemi';
 import { opravVchod } from './obyvatele';
@@ -166,13 +167,16 @@ export function dvere(G: Game, d: Door): Volba[] {
       no: !h.klic && (h.kl?.[d.id] || 0) >= kl ? 'žádný sem nesedl' : '',
       pozn: h.klic ? '' : mn(kl, 'svazek', 'svazky', 'svazků')
     });
-  if (S.a.mrs >= 6 && F.f > 0 && jeByty(F.b)) {
-    const vedle = F.lvl.doors.some(x => x.kind === 'byt' && x.flat !== d.flat && (x.open || (!x.lock && !x.brick)));
+  // od sousedů to jde, jen když na patře nějací jsou: kde visí balkony, tam přes zábradlí, jinak z okna do okna
+  const sousedi = S.a.mrs >= 6 && F.f > 0 && jeByty(F.b) ? F.lvl.doors.filter(x => x.kind === 'byt' && x.flat !== d.flat) : [];
+  if (sousedi.length) {
+    const vedle = sousedi.some(x => x.open || (!x.lock && !x.brick)),
+      balkon = sousedi.some(x => zBalkonuNaBalkon(F.b, F.sec, F.f, x.flat, d.flat));
     o.push({
       id: 'balkon',
-      cs: 'Přes balkon',
+      cs: balkon ? 'Přes balkon' : 'Oknem',
       ic: 'run',
-      t: 'Od sousedů přes zábradlí. Nikdo nic neuslyší.',
+      t: balkon ? 'Od sousedů přes zábradlí. Nikdo nic neuslyší.' : 'Od sousedů z okna do okna, po parapetech. Nikdo nic neuslyší.',
       p: vedle && storm() < 0.5 ? 100 : undefined,
       no: storm() >= 0.5 ? 've vánici by to byl pád' : vedle ? '' : 'nejdřív se dostaň k sousedům'
     });

@@ -11,12 +11,13 @@ import type { RT } from './plan';
 import { PROPS, PropKind } from './props';
 import { NA_ZDI } from './props-byty';
 import { NA_ZDI_PAMET } from './props-pamet';
+import { NA_ZDI_VEREJNE } from './props-verejne';
 import { E_WALL, E_WIN } from './level';
 import { hash, rng, Rng } from '../core/rng';
 import type { Stav, StylBytu } from './stylbytu';
 const PI = Math.PI;
 /** Visí na zdi: skříň ani jiná vysoká věc před ně nesmí. */
-export const NASTENNE = new Set<string>(['kober_zed', 'radiotocka', ...NA_ZDI, ...NA_ZDI_PAMET]);
+export const NASTENNE = new Set<string>(['kober_zed', 'radiotocka', ...NA_ZDI, ...NA_ZDI_PAMET, ...NA_ZDI_VEREJNE]);
 interface Kus {
   k: PropKind;
   /** posun, jen u skupinky */ u?: number;

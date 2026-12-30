@@ -30,6 +30,7 @@ export interface Stani extends Vuz {
   /** sobi zapřažení vpředu */ sob?: ReturnType<typeof makeActor>[];
   /** kolik metrů vagonů stojí za ním */ zad?: number;
   /** dlaždice pod vagony, jsou i mezi obsazenými */ csv?: number[];
+  /** loď stojí ve vodě: až odpluje, zůstane po ní zase voda */ vod?: Set<number>;
   k: string;
 }
 export class Vozy {
@@ -89,7 +90,7 @@ export class Vozy {
     const lvl = this.E.lvl,
       pryc = (s: Stani) => {
         // co mezitím zabral stroj, zůstane pevné
-        for (const i of s.cs) if (!this.zabral(i)) lvl.solid[i] = lvl.low[i] = 0;
+        for (const i of s.cs) if (!this.zabral(i)) lvl.solid[i] = lvl.low[i] = s.vod?.has(i) ? 1 : 0;
         s.mesh.removeFromParent();
         s.mesh.geometry.dispose();
         this.L.delete(s.id);
@@ -118,7 +119,8 @@ export class Vozy {
       if (!d) continue;
       let p: { x: number; z: number; ry: number } | null = s || null,
         cs = s?.cs || [];
-      let vagC: number[] | undefined;
+      let vagC: number[] | undefined,
+        vod = s?.vod;
       const lo = d.h < 1.3 ? 1 : 0;
       if (s) {
         s.mesh.removeFromParent();
@@ -141,8 +143,11 @@ export class Vozy {
           tahac = v.za ? this.L.get(v.za) : undefined;
         // ne před hráče, to by přes vrak nebylo vidět
         if (naKolej) p = this.kolej(d);
+        // loď patří na vodu: k molu, a když je plno, čeká na širé vodě a není ji vidět
+        const uMola = v.t === 'lod' && !v.vrak && this.E.kot;
+        if (uMola) p = uMola.stani.find(q => ![...this.L.values()].some(s => s.x === q.x && s.z === q.z)) || null;
         if (tahac) p = this.misto([Math.round(tahac.x), Math.round(tahac.z)], d.w, d.d, me, 12, 4.5);
-        if (!p && !naKolej) for (const a of A) if ((p = this.misto([a[0] + r.int(-3, 3), a[1] + r.int(3, 8)], d.w, d.d, me, 26))) break;
+        if (!p && !naKolej && !uMola) for (const a of A) if ((p = this.misto([a[0] + r.int(-3, 3), a[1] + r.int(3, 8)], d.w, d.d, me, 26))) break;
         if (!p) continue;
         const [W, D] = Math.abs(Math.sin(p.ry)) > 0.5 ? [d.d, d.w] : [d.w, d.d];
         cs = [];
@@ -151,6 +156,7 @@ export class Vozy {
             const i = lvl.i(Math.round(p.x - W / 2) + x, Math.round(p.z - D / 2) + z);
             if (cs.includes(i)) continue;
             cs.push(i);
+            if (uMola && lvl.solid[i]) (vod ||= new Set()).add(i);
             lvl.solid[i] = 1;
             lvl.low[i] = lo;
           }
@@ -211,7 +217,7 @@ export class Vozy {
       m.castShadow = m.receiveShadow = true;
       this.root.add(m);
       const sob = v.t === 'sobi' ? this.sobi(m) : undefined;
-      this.L.set(v.id, { ...v, x: p!.x, z: p!.z, ry: p!.ry, cs, lo, mesh: m, k, zad, csv: vagC, sob });
+      this.L.set(v.id, { ...v, x: p!.x, z: p!.z, ry: p!.ry, cs, lo, mesh: m, k, zad, csv: vagC, vod, sob });
       zmena = true;
     }
     if (zmena) this.lana();

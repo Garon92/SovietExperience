@@ -39,6 +39,11 @@ export const el = (html: string): HTMLElement => {
   t.innerHTML = html.trim();
   return t.content.firstElementChild as HTMLElement;
 };
+/** Jak dlouho něco potrvá: 45 min, 4 h 15 min. */
+export const potrva = (m: number) => {
+  m = Math.max(1, Math.round(m));
+  return m < 60 ? m + ' min' : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+};
 /** Překreslí okno a nechá na místě všechno, co se nezměnilo: posun seznamů, rozjeté kolečko, najetou myš i rozepsané pole. */
 export function prekresli(e: Element, html: string) {
   const t = document.createElement('template');

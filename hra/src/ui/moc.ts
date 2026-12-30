@@ -443,7 +443,9 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
   const kresli = () => {
     // sleva mohla mezitím doplatit rozestavěnou fázi
     if (M.rozbehniStavby()) audio.sfx('build');
-    const sc = e.querySelector('.mct')?.scrollTop || 0;
+    // co se posouvá zvlášť, zůstane po překreslení, kde bylo: i řada měst nahoře
+    const POSUV = ['.mct', '.mcn .ot', '.mco'],
+      sc = POSUV.map(q => e.querySelector(q)?.scrollTop || 0);
     e.innerHTML = `<div class="mch">${tab('mesto', 'bulb', 'Město', M.zijeProblem().length)}${tab('svaz', 'map', 'Svaz', M.petiletkaJde() && !S.moc.p5 ? 1 : 0)}${tab('stavby', 'jerab', 'Stavby')}${tab('frakce', 'hand', 'Frakce', FRAKCE.filter(f => !M.maKlid(f.id) && S.moc.zad[f.id] && M.stavZadosti(f.id).jde).length)}<div class="ho" ${T(
       M.hodnost(),
       'Tvoje postavení ve Svazu.',
@@ -453,8 +455,10 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
         ['pětiletek', S.moc.hot.length]
       ] as any
     )}>${ic('crown')}${M.hodnost()}</div></div>${z === 'mesto' ? mesto() : z === 'svaz' ? svaz() : z === 'stavby' ? stavby() : frakce()}`;
-    const t = e.querySelector('.mct');
-    if (t) t.scrollTop = sc;
+    POSUV.forEach((q, i) => {
+      const t = e.querySelector(q);
+      if (t && sc[i]) t.scrollTop = sc[i];
+    });
     e.querySelectorAll('.mcg [data-k]').forEach(q =>
       q.querySelector('.tv')!.replaceWith(Object.assign(krajObr((q as HTMLElement).dataset.k!), { className: 'tv' }))
     );

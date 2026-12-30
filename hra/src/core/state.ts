@@ -241,6 +241,8 @@ export interface City {
   /** svatební stůl na dvoře stojí do tohoto dne a kde (game/vztahy.ts) */ svatba?: number;
   svm?: [number, number];
   /** co se na místě jiného začátku změnilo (game/zacatky.ts) */ prolog?: Record<string, number>;
+  /** komu tu hráč pomohl a kde se od té doby svítí (game/oziveni.ts) */ dobro?: import('../game/oziveni').Dobro[];
+  /** výjevy v domech, které už hráč viděl (game/vyjevy.ts) */ vyj?: string[];
   /** podzemí pod velkým městem (game/podzemi.ts) */ pz?: import('../game/podzemi').Pz;
   seed: number;
   danger: number;

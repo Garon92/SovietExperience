@@ -239,6 +239,20 @@ export class Svaz {
     this.zmena(a, k, -n);
     this.zmena(b, k, n);
   }
+  /** Vyzkouší si `f` a vrátí trh tam, kde byl: kolik vynese deset prodejů za sebou, se jinak dopředu neví. */
+  nanecisto<T>(f: () => T): T {
+    const s = this.s.slice(),
+      m = this.m.slice(),
+      p = [...this.presne];
+    try {
+      return f();
+    } finally {
+      this.s.set(s);
+      this.m.set(m);
+      this.presne = new Set(p);
+      this.ver++;
+    }
+  }
   zmena(i: number, k: number, n: number) {
     this.ver++;
     const q = i * M + k;

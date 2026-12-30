@@ -17,11 +17,12 @@ import { misto, jeVlak, jeMale, kMestu, obecM, casti, domuCasti, povahaCasti, hl
 import { MESTO } from '../data/cities';
 import { HLAVNI, SIDLO } from '../data/moc';
 import { SPRAVCI } from '../data/spravci';
-import { dopln, Stav } from '../world/pridane';
+import { dopln, nastenkaKTrhu, Stav } from '../world/pridane';
 import { rampaTxt } from '../data/raketa';
 import { polozLoziska } from '../world/loziska';
 import { cisla, hlavniZ } from './moc';
-import { naTrati } from './doprava';
+import { naTrati, pristav } from './doprava';
+import { postavMolo } from '../world/kotviste';
 import { klicHlasu } from './hlasy';
 import { velikost } from './mesto';
 import { silaM } from './sila';
@@ -91,6 +92,8 @@ export function postav(c: City, first = prvni(c)): Estate {
   svatebniDvur(c, E);
   oblecDomov(c, E);
   zavej(c, E);
+  if (pristav(c.id)) E.kot = postavMolo(E);
+  nastenkaKTrhu(E);
   if (S?.sl?.c === c.id) polozKonec(E, true);
   // na rampě je tolik rakety, kolik se tam přivezlo dílů
   for (const p of E.props) if ((p.k as string) === 'rampa') p.txt = rampaTxt(p.on ? S?.moc?.rak?.dano.dil_rak || 0 : 0);

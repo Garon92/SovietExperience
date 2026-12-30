@@ -8777,6 +8777,26 @@ export const VNITREK: Record<VecVnitrek, Kresli> = {
     g.push().t(0.46, 1.215, zF - 0.02);
     napis(g, 'ОБЕД', 0.09, '#8f2a20', { t: 0.02, gap: 1.5 });
     g.pop();
+    // kde se odbavuje teď: karton přivázaný na mříž, psaný rukou
+    if (o.txt) {
+      g.push()
+        .t(-0.45, 1.06, zF + 0.012)
+        .rz(-0.045);
+      kv(g, 0, 0, 0, 0.78, 0.46, 0.012, '#a98d62');
+      ob(g, -0.37, 0.02, 0.37, 0.44, 0.0135, '#c2a679');
+      for (const x of [-0.3, 0.3]) nos(g, [x, 0.43, 0.004], [x * 0.93, 0.55, -0.03], 0.008, 0.008, '#5a4a34', { cap: false });
+      g.push().t(0, 0.29, 0.016);
+      napis(g, 'КАССА', 0.085, '#2a2420', { t: 0.017, gap: 1.3 });
+      g.pop();
+      g.push().t(0, 0.165, 0.016);
+      napis(g, o.txt, 0.085, '#2a2420', { t: 0.017, gap: 1.2 });
+      g.pop();
+      if (o.txt === 'ТАМ') {
+        nos(g, [-0.24, 0.085, 0.016], [0.24, 0.085, 0.016], 0.018, 0.004, '#8f2a20', { cap: false });
+        for (const y of [0.03, 0.14]) nos(g, [0.14, y, 0.016], [0.25, 0.085, 0.016], 0.018, 0.004, '#8f2a20', { cap: false });
+      }
+      g.pop();
+    }
     // pult s mosaznou miskou na peníze, jízdenky, vývěsní štít
     kv(g, 0, 0.93, zF + 0.06, W + 0.04, 0.045, 0.22, fosna('#9a6a3c', s, 0, 0.4), { b: 0.014 });
     g.push().t(-0.46, 0.976, zF + 0.07);

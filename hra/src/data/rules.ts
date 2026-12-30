@@ -754,7 +754,21 @@ export const JOBI: [string, number][] = [
     ['baterie', 3],
     ['voda', 4],
     ['elektronka', 2],
-    ['kniha', 4]
+    ['kniha', 4],
+    ['uhli', 5],
+    ['cihly', 6],
+    ['hrebiky', 8],
+    ['drat', 5],
+    ['ocel', 4],
+    ['papir', 4],
+    ['mouka', 3],
+    ['cukr', 3],
+    ['caj', 3],
+    ['jod', 2],
+    ['prasky', 2],
+    ['filtr', 2],
+    ['izolepa', 2],
+    ['lano', 1]
   ],
   /** kdo, kolik jich, od jakého nebezpečí, a jak to stojí na lístku */
   JOBF: [string, number, number, string, string][] = [

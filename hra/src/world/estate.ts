@@ -70,6 +70,7 @@ export interface Estate {
   voda?: [number, number, number, number][];
   /** krátery: střed a poloměr díry */ kratery?: [number, number, number][];
   /** voda zamrzla a unese člověka */ led?: boolean;
+  /** přístav: molo a místa, kde u něj kotví lodě */ kot?: import('./kotviste').Kotviste | null;
   /** zatopené ulice: voda po kotníky, dá se jí brodit */ melko?: [number, number, number, number][];
   /** prkna přes vodu a led */ lavky?: [number, number, number, number][];
   /** roční období, ve kterém se město postavilo */ obd?: number;
@@ -116,11 +117,20 @@ export interface Trat {
   /** širá trať bez nástupiště: vlaky jen projíždějí */ holo?: 1;
 }
 export type HaldaDruh = 'halda_uhli' | 'halda_srot' | 'halda_ruina' | 'halda_med' | 'halda_polom' | 'halda_letadla';
+/** Je tady celý rok voda, i když ji v zimě kryje led? Zatopená ulice se nepočítá, ta je jen po kotníky. */
+export const podLedem = (E: Pick<Estate, 'voda' | 'melko'>, x: number, z: number) => {
+  const v = (q: [number, number, number, number]) => x + 0.5 > q[0] && x + 0.5 < q[2] && z + 0.5 > q[1] && z + 0.5 < q[3];
+  return !!E.voda?.some(v) && !E.melko?.some(v);
+};
 export const entU = (t: Tpl) => {
+  if (t.osa !== undefined) return t.osa;
   const f = runs(t, 'F'),
     q = f.find(r => r.type === 'schody') || f.find(r => t.doors.includes(r.ch + '!'))!;
   return (q.a + q.b) / 2;
 };
+/** Leží dlaždice pod domem? Tu žádná uklizená věc neotevře, i kdyby do zdi zasahovala. */
+export const podDomem = (E: Estate, x: number, z: number) =>
+  E.blds.some(b => x >= b.x && z >= b.z && x < b.x + (b.dir ? b.D : b.L) && z < b.z + (b.dir ? b.L : b.D));
 /** Odstraní rekvizitu ze světa (vykácený strom, rozebraný vrak). */
 export const dropProp = (E: Estate, i: number) => {
   const p = E.props[i];
@@ -129,7 +139,8 @@ export const dropProp = (E: Estate, i: number) => {
   const { x, z, w, h } = propBox(p),
     L = E.lvl;
   for (let b = z; b < z + h; b++)
-    for (let a = x; a < x + w; a++) if (L.in(a, b) && (PROPS[p.k].solid || naKraji(p, a, b))) L.solid[L.i(a, b)] = L.low[L.i(a, b)] = 0;
+    for (let a = x; a < x + w; a++)
+      if (L.in(a, b) && (PROPS[p.k].solid || naKraji(p, a, b)) && !podDomem(E, a, b)) L.solid[L.i(a, b)] = L.low[L.i(a, b)] = 0;
   // na místě zmizelé věci už může stát jiná: její políčka zůstanou plná
   for (const q of E.props) if (!q.off && q !== p) zaber(E, q, { x, z, w, h });
   L.boxes = L.boxes.filter(q => !(q.kind === p.k && q.x === x && q.z === z));

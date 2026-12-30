@@ -641,8 +641,9 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
 export const DOPLNKY: Partial<Record<RT, Fn>> = {
   /** ve škole ani v ústavu se nekoupe */ koupelna: q => ZARIZENI.umyvarna!(q),
   trida({ M, N, P, r }) {
-    P('tabule', { walls: 'N' }) || P('tabule', { walls: 'W' }) || P('tabule');
-    M('lavice_skolni', 2, 2, { okraj: 1, n: 12, sance: 0.92 });
+    const T = P('tabule', { walls: 'N' }) || P('tabule', { walls: 'W' }) || P('tabule');
+    // lavice koukají na tabuli, ať visí na kterékoli zdi
+    M('lavice_skolni', 2, 2, { okraj: 1, n: 12, sance: 0.92, ry: T?.ry });
     N('zidle', 3, { mid: true });
     P('skrin', { walls: 'NW' });
     P('globus');
@@ -670,12 +671,24 @@ export const DOPLNKY: Partial<Record<RT, Fn>> = {
     m(0.4, () => P('kvetina'));
     m(0.3, () => P('busta'));
   },
-  sal({ M, P, N, sv }) {
-    P('podium', { walls: 'N' });
-    M('sedadla', 4, 2, { okraj: 1, n: 14, sance: 0.9 });
+  sal({ F, R, M, P, N, sv }) {
+    const J = P('podium', { walls: 'N' });
+    // křeslo v základní poloze kouká od zdi do sálu: diváci sedí obráceně, čelem k pódiu
+    M('sedadla', 4, 2, { okraj: 1, n: 14, sance: 0.9, ry: Math.PI });
     P('piano');
     N('sut', 1, { mid: true });
     P('promitacka', { on: sv });
+    // vedle pódia by se koukalo do zdi
+    if (J) F.uber(p => p.room === R.id && p.k === 'sedadla' && p.z < J.z + 1);
+  },
+  /** kuchyň hotelu nebo prodejny: vaří se ve velkém, i když už dávno ne */
+  kuchyn({ N, P, m, sv }) {
+    N('kotel_kuchyn', 2, { walls: 'NW', on: sv });
+    P('sporak', { walls: 'NW' });
+    N('linka', 2, { walls: 'NWE' });
+    P('kuch_stul', { mid: true });
+    m(0.6, () => P('regal', { walls: 'NWE' }));
+    m(0.5, () => P('lednice', { walls: 'NWE' }));
   },
   foyer({ P, N, sv }) {
     P('recepce', { walls: 'NW', on: sv });

@@ -247,33 +247,31 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
       a.nak.length
         ? `<div class="dl">${a.nak
             .slice(0, 12)
-            .map(s => `<span ${T(it(s.i).cs, 'V autě.')}>${im(s.i)}${s.n}</span>`)
+            .map(s => `<span ${T(it(s.i).cs, 'Naloženo.')}>${im(s.i)}${s.n}</span>`)
             .join('')}</div>`
         : ''
     }
-    <div class="bts"><button class="bt" data-nak ${T('Náklad', 'Co má jet s tebou a co zůstane tady.')}>${ic('crate')}Nakládat</button><button class="bt" data-vyklad ${a.nak.length && maDomov(G.c) ? '' : 'disabled'} ${T('Vyložit', maDomov(G.c) ? 'Všechen náklad do skladu.' : 'Tady sklad nemáš. Vyložíš doma, nebo to prodej na trhu.')}>${ic('sklad')}Vyložit</button><button class="bt" data-opr ${!lze || !m ? 'disabled' : ''} ${T('Oprava', a.st > 97 ? 'Jede jako nové.' : lze ? 'Čím lepší mechanik, tím líp se povede.' : 'Líp to zatím neumíš. Chce to lepší mechaniku.', [...(lze ? [['součástek', `${Math.min(m, n)}/${n}`] as [string, string]] : []), ...(!lze || !m ? [] : [['bude mít', Math.round(D.poOprave(a, m)) + ' %'] as [string, string]])])}>${ic('wrench')}Opravit</button>${sam || stavba ? '' : `<button class="bt" data-pro ${a.nak.length ? 'disabled' : ''} ${T('Prodat', a.nak.length ? 'Nejdřív vylož náklad.' : a.bp ? 'Nemá papíry, vykoupí ho jen na šrot.' : 'Dostaneš hned na ruku.')}>${ic('coin')}Prodat ${cz(D.vykupAuta(a))}\u00a0₽</button>`}</div>`;
+    <div class="bts"><button class="bt" data-nak ${T('Náklad', 'Co má jet s tebou a co zůstane tady.')}>${ic('crate')}Nakládat</button><button class="bt" data-vyklad ${a.nak.length && maDomov(G.c) ? '' : 'disabled'} ${T('Vše do skladu', maDomov(G.c) ? 'Celý náklad, i palivo a jídlo.' : 'Tady sklad nemáš. Vyložíš doma, nebo to prodej na trhu.')}>${ic('sklad')}Vše do skladu</button><button class="bt" data-opr ${!lze || !m ? 'disabled' : ''} ${T('Oprava', a.st > 97 ? 'Jede jako nové.' : lze ? 'Čím lepší mechanik, tím líp se povede.' : 'Líp to zatím neumíš. Chce to lepší mechaniku.', [...(lze ? [['součástek', `${Math.min(m, n)}/${n}`] as [string, string]] : []), ...(!lze || !m ? [] : [['bude mít', Math.round(D.poOprave(a, m)) + ' %'] as [string, string]])])}>${ic('wrench')}Opravit</button>${sam || stavba ? '' : `<button class="bt" data-pro ${a.nak.length ? 'disabled' : ''} ${T('Prodat', a.nak.length ? 'Nejdřív vylož náklad.' : a.bp ? 'Nemá papíry, vykoupí ho jen na šrot.' : 'Dostaneš hned na ruku.')}>${ic('coin')}Prodat ${cz(D.vykupAuta(a))}\u00a0₽</button>`}</div>`;
   };
   /** Úpravy auta: stejně jako u vlaku velký obrázek a pod ním všechno i s tím, z čeho to je a co chybí. */
   const upravy = (a: O.Auto) => {
     const L = D.vylVse(a).map(v => vylT(v, a.t)),
       plno = a.up.length >= D.MIST_VYL,
       z = L.find(v => v.id === zk) || L[0],
-      ma = a.up.includes(z.id),
-      // na lodi ani na letadle se úpravy nekreslí
-      videt = /silnice|koleje/.test(AUT[a.t].kudy);
+      ma = a.up.includes(z.id);
     return `<div class="upr pp"><div class="uph"><button class="tb" data-vyl>◀ ${sam ? 'Zpátky' : 'Auta'}</button>${O.autoJm(a)}<span>${
       plno ? 'víc se nevejde' : `přidělané <b>${a.up.length}</b> ${L.length < 2 ? 'z' : 'ze'} ${Math.min(D.MIST_VYL, L.length)}`
     }</span></div>
-    <div class="nah">${mojeIm(videt && !ma ? { ...a, up: [...a.up, z.id] } : a, G.view.pm)}<em>${ic(z.ic)}${z.cs}</em>${videt && !ma ? '<u>takhle bude vypadat</u>' : ''}</div>
+    <div class="nah">${mojeIm(!ma ? { ...a, up: [...a.up, z.id] } : a, G.view.pm)}<em>${ic(z.ic)}${z.cs}</em>${!ma ? '<u>takhle bude vypadat</u>' : ''}</div>
     <div class="uk">${L.map(v => {
       const je = a.up.includes(v.id),
         jde = !plno && staciV(v.c);
       return `<div class="stk ${je ? 'ma' : ''} ${v.id === z.id ? 'on' : ''}" data-zk="${v.id}"><h4>${ic(v.ic)}${v.cs}</h4><p>${v.t}</p>${
         je
-          ? `<span class="hot">${ic('check')}Je na autě</span>`
+          ? `<span class="hot">${ic('check')}Namontováno</span>`
           : `${veciHtml(v.c)}<button class="bt ${jde ? 'g' : ''}" data-up="${v.id}" ${jde ? '' : 'disabled'} ${T(
               'Přidělat',
-              plno ? 'Víc než tři úpravy se na auto nevejdou.' : jde ? 'Zabere tři hodiny.' : 'Co chybí, je na kartě červeně.'
+              plno ? 'Víc než tři úpravy se nevejdou.' : jde ? 'Zabere tři hodiny.' : 'Co chybí, je na kartě červeně.'
             )}>${ic('plus')}Přidělat</button>`
       }</div>`;
     }).join('')}</div></div>`;

@@ -7,6 +7,7 @@ import { DOMY, patro, pudorysy } from './domy';
 import { PROPS as PR, PropDef, PropKind, LIGHTS as LI } from './props';
 import { entU, Estate, HaldaDruh, Prop } from './estate';
 import { KRATER_VAL } from './kratery';
+import { naKolejich } from './trat-mesta';
 export interface Ctv {
   x0: number;
   z0: number;
@@ -163,6 +164,20 @@ export class Stavitel {
       m = o.tesne ? 0 : 1;
     x = Math.round(x);
     z = Math.round(z);
+    // dům neleze do silnice: uhne
+    for (const [a, b, c, e] of this.E.roads) {
+      if (a >= x + w || c <= x || b >= z + h || e <= z) continue;
+      // k nejbližší straně, aby mezi zdí a silnicí zbyl chodník
+      const vl = x + w - a + 1,
+        vp = c - x + 1,
+        na = z + h - b + 1,
+        dol = e - z + 1,
+        q = Math.min(vl, vp, na, dol);
+      if (q === vl) x = Math.floor(a - w - 1);
+      else if (q === vp) x = Math.ceil(c + 1);
+      else if (q === na) z = Math.floor(b - h - 1);
+      else z = Math.ceil(e + 1);
+    }
     if (!this.volno(x - m, z - m, x + w + (dir ? 3 : m), z + h + (dir ? m : 3))) return null;
     const kul = this.kraj === 'jakut' && !d.dum && !['metro', 'bunkr', 'dul', 'lod', 'benzinka', 'stodola', 'hangar', 'souprava'].includes(kind),
       b: Bld = {
@@ -377,9 +392,7 @@ export class Stavitel {
   uklid() {
     const E = this.E,
       kryje = (a: Q4, b: Q4) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.2 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.2,
-      dvere: Q4[] = E.entries.flatMap(e =>
-        [...e.tiles, [e.out[0] + (e.side === 'W' ? 1 : 0), e.out[1] + (e.side === 'W' ? 0 : 1)]].map(([x, z]) => [x, z, x + 1, z + 1] as Q4)
-      ),
+      dvere = this.prahy(),
       B = E.props.map(p => [p, this.obrys(p)] as [Prop, Q4]),
       pryc = B.filter(
         ([p, q]) =>
@@ -388,6 +401,59 @@ export class Stavitel {
           (p.k === 'zelnik' && B.some(([o, b]) => o !== p && o.k !== 'zelnik' && kryje(q, b)))
       );
     this.smaz(pryc.map(q => q[0]));
+  }
+  /** Dlaždice, na kterých se u dveří stojí. */
+  private prahy(): Q4[] {
+    return this.E.entries.flatMap(e =>
+      [...e.tiles, [e.out[0] + (e.side === 'W' ? 1 : 0), e.out[1] + (e.side === 'W' ? 0 : 1)]].map(([x, z]) => [x, z, x + 1, z + 1] as Q4)
+    );
+  }
+  /** Garáž nebo náklaďák přímo ve dveřích zmizí taky. */
+  odeDveri() {
+    const D = this.prahy();
+    this.smaz(
+      this.E.props.filter(p => {
+        const q = this.obrys(p);
+        return (
+          PROPS[p.k].solid &&
+          !p.off &&
+          D.some(d => Math.min(d[2], q[2]) - Math.max(d[0], q[0]) > 0.2 && Math.min(d[3], q[3]) - Math.max(d[1], q[1]) > 0.2)
+        );
+      })
+    );
+  }
+  /** Kudy jezdí vlak, tam nestojí lampa, traktor ani saně. */
+  odeKoleji() {
+    if (!this.E.trat) return;
+    this.smaz(
+      this.E.props.filter(p => {
+        if (p.off || p.k === 'semafor_trat' || p.k === 'kriz_prejezd') return false;
+        const [x0, z0, x1, z1] = this.obrys(p);
+        for (let z = Math.floor(z0 + 0.2); z < z1 - 0.2; z++)
+          for (let x = Math.floor(x0 + 0.2); x < x1 - 0.2; x++) if (naKolejich(this.E, x, z)) return true;
+        return false;
+      })
+    );
+  }
+  /**
+   * Nábřeží: silnice podél vody od konce mostu k nejbližší ulici. Staví se do hotového města a co na ní stálo, ustoupí.
+   */
+  nabrezi(x0: number, z0: number, x1: number, z1: number) {
+    const E = this.E,
+      v = (x: number, z: number) => x > x0 - 0.3 && x < x1 + 0.3 && z > z0 - 0.3 && z < z1 + 0.3;
+    this.sp.rect(x0, z0, x1, z1, 0, 255, 0.25);
+    this.smaz(
+      E.props.filter(p => {
+        const q = this.obrys(p);
+        return !p.off && q[0] < x1 && q[2] > x0 && q[1] < z1 && q[3] > z0;
+      })
+    );
+    // obrubník se v ústí přeruší a podél nové silnice pokračuje
+    E.curbs = E.curbs.filter(q => !v(q[0], q[1]));
+    for (let x = x0; x < x1; x += 2)
+      for (const z of [z0 - 0.1, z1 + 0.1])
+        if (!E.roads.some(q => x + 1 > q[0] - 1.2 && x + 1 < q[2] + 1.2 && z > q[1] - 1.2 && z < q[3] + 1.2)) E.curbs.push([x + 1, z, 1.96, 0]);
+    E.roads.push([x0, z0, x1, z1]);
   }
   /** Půdorys věci. */
   obrys(p: Prop): Q4 {

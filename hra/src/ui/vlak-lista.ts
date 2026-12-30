@@ -28,7 +28,7 @@ export const VJZCSS = `
 #vjz .vr1{display:flex;align-items:center;gap:11px;padding:0 5px}#vjz .vr1>.i{font-size:22px;color:var(--zar)}#vjz b{font:400 19px 'Russo One';color:var(--t0)}#vjz .pr{position:relative;flex:1;min-width:70px;height:6px;border-radius:3px;background:#0009;box-shadow:inset 0 0 0 1px #0006}#vjz .pr i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--zar)}#vjz .pr u{position:absolute;top:-6px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:var(--t1)}
 #vjz .vr2{display:flex;gap:5px}#vjz .vr2 [data-co=stuj]{margin-left:auto}#vjz .vr1 .kdy{min-width:6ch;cursor:help}#vjz .vr1 .kdy+.zs{min-width:62px}#vjz .vr1>.pr+.i{font-size:17px;color:var(--t3);margin-right:-7px}#vjz .n{color:var(--zar)}#vjz .z{color:var(--zle)}#vjz .tp{display:flex;gap:3px;margin-right:7px}#vjz button{height:34px;min-width:36px;padding:0 11px;border:0;border-radius:3px;background:#14130ebb;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font:400 14px 'Russo One';display:inline-flex;gap:7px;align-items:center;justify-content:center;cursor:pointer}#vjz button:hover{color:var(--t0);box-shadow:inset 0 0 0 1px var(--l3)}#vjz button.on,#vjz button.g{background:var(--zar);color:#1a1408}
 #vjz .vr1 u{flex:1}#vjz .zs{display:flex;gap:5px;align-items:center;font-size:15px;color:var(--t2);cursor:help}#vjz .zs .i{font-size:17px;color:var(--t3)}#vjz .zs.z,#vjz .zs.z .i{color:var(--zle)}
-#vjz .vr3{display:flex;justify-content:center;align-items:center}#vjz .vr3 i{width:5px;height:3px;background:var(--l3);opacity:.7}#vjz .vr3 button{height:30px;min-width:34px;padding:0 8px;gap:6px;font-size:13px;color:var(--t2);background:#0f0e0acc}#vjz .vr3 button .i{font-size:18px}#vjz .vr3 button.tu{background:var(--p4);color:var(--zar);box-shadow:inset 0 -2px 0 var(--zar),inset 0 0 0 1px var(--l3);cursor:default}
+#vjz{max-width:calc(100vw - 16px);box-sizing:border-box}#vjz .vr3{display:flex;justify-content:safe center;align-items:center;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}#vjz .vr3 button{flex:none}#vjz .vr3 i{flex:none}#vjz .vr3 i{width:5px;height:3px;background:var(--l3);opacity:.7}#vjz .vr3 button{height:30px;min-width:34px;padding:0 8px;gap:6px;font-size:13px;color:var(--t2);background:#0f0e0acc}#vjz .vr3 button .i{font-size:18px}#vjz .vr3 button.tu{background:var(--p4);color:var(--zar);box-shadow:inset 0 -2px 0 var(--zar),inset 0 0 0 1px var(--l3);cursor:default}
 #vjz .tvr{gap:3px;padding:0 9px 0 5px}#vjz .tvr .por{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1px #000,0 0 0 1px var(--l3)}#vjz .tvr span{margin-left:4px}
 .boj #vjz,.kino #vjz,.scena #vjz,.vevl .nb[data-a=stavba]{display:none}
 @media(max-width:1000px){#vjz{top:calc(70px + var(--st));gap:6px;min-width:0;padding:6px;font-size:14px}#vjz b{font-size:15px}#vjz .pr{min-width:60px}#vjz button{padding:0 8px;font-size:13px}}@media(max-width:600px){#vjz{left:8px;right:8px;top:auto;bottom:calc(152px + var(--sb));transform:none;white-space:normal}#vjz .vr2{flex-wrap:wrap}}
@@ -50,7 +50,7 @@ const vozy = (a: Auto, tu: number) =>
   `<div class="vr3">${(a.vag || [])
     .map(
       (id, i) =>
-        `<button data-v="${i}" class="${i === tu ? 'tu' : ''}" ${T(VAG[id].cs, i === tu ? 'Tady zrovna jsi.' : 'Klikni a jsi tam.', prinosy(id).map(p => [p[2], p[1]]) as [string, string][])}>${ic(VAG[id].ic)}${i === tu || a.vag!.length < 6 ? kratce(VAG[id].cs) : ''}</button>`
+        `<button data-v="${i}" class="${i === tu ? 'tu' : ''}" ${T(VAG[id].cs, i === tu ? 'Tady zrovna jsi.' : 'Klikni a jsi tam.', prinosy(id).map(p => [p[2], p[1]]) as [string, string][])}>${ic(VAG[id].ic)}${i === tu || a.vag!.length < (innerWidth < 700 ? 4 : 6) ? kratce(VAG[id].cs) : ''}</button>`
     )
     .join('<i></i>')}</div>`;
 /** Co je na trati jako další a tlačítko, které u toho zastaví. */
@@ -165,6 +165,10 @@ export function lista(G: Hra, j: JizdaV | null) {
           ? `<span class="${st.zle ? 'z' : st.h > 3 ? 'n' : ''}" ${T('Vlak stojí na trati', 'Svítí a kouří, je vidět zdaleka. Čím déle stojí, tím spíš k němu někdo přijde. U opravené zastávky je klid.', [['stojí', trva(Math.max(0.5, Math.round(st.h * 2) / 2))]])}>${st.t}</span>`
           : ''
       }<u></u>${zasoby(a, false)}</div>${vozy(a, tu)}<div class="vr2"><button data-co="mapa" class="g" ${T('Vyrazit', a.dal ? 'Původní cíl je na mapě vybraný, změnit ho můžeš.' : 'Vyber na mapě, kam vlak pojede.', [], 'M')}>${ic('map')}${a.dal ? 'Dál: ' + misto(a.dal.kam)!.cs : 'Vyrazit'}</button><button data-co="vagony" ${T('Vlak', 'Vagony, vylepšení a nátěr.', [], 'H')}>${ic('vlak')}Vlak</button>${tvare('data-co="posadka"')}<button data-co="houkni" ${T('Zahoukat', stupen(a.up, 'pistala') ? 'Kdo jde po kolejích, ten se zdrží.' : 'Jen tak pro radost. Lepší houkačka jde koupit mezi výbavou.')}>${ic('sirena')}</button><button data-co="ven" ${T('Vystoupit', 'Rovnou ven, z kteréhokoliv vagonu.')}>${ic('exit')}Vystoupit</button></div>`;
+  // dlouhý vlak se do úzké lišty nevejde: vagon, ve kterém hráč je, zůstane uprostřed
+  const v3 = P.querySelector<HTMLElement>('.vr3'),
+    vt = v3?.querySelector<HTMLElement>('.tu');
+  if (v3 && vt) v3.scrollLeft = vt.offsetLeft - v3.offsetLeft - (v3.clientWidth - vt.offsetWidth) / 2;
   // lišta je po celou jízdu stejně široká: když u zastávky přibude tlačítko, ostatní zůstanou pod myší, kde byla
   const jizda = [!!j, a.id, innerWidth, a.vag?.length, S.parta.length].join();
   if (jizda !== cesta) ((cesta = jizda), (siroka = 0));

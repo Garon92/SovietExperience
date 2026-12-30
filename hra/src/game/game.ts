@@ -1,4 +1,5 @@
 // Hra: drží svět, hráče a čas. Každá akce stojí minuty; zbytek (boj, lidé, základna, UI) se k ní připojuje.
+import { uvidelVyjev } from './vyjevy';
 import { vztahTik } from './vztahy';
 import { kramTick } from './pult';
 import { dorovnejPalandy, vratNaMisto } from './zarid';
@@ -8,7 +9,7 @@ import { denPultu } from './jentady';
 import { zapis } from './denik';
 import { ozveSe } from './obchod';
 import { KRAJ } from '../data/kraje';
-import { vratTelefon } from './venku';
+import { hodinyUlice, vratTelefon } from './venku';
 import { horiDal, pamatujVybrane, rozdelal, vratZRuky, type VecU } from './mojeulice';
 import { VYROBIT, cenaKusu } from '../data/nabytek';
 import { partaNaDvore } from './sousede';
@@ -43,8 +44,8 @@ import { Vozy } from '../world/vozy';
 import { AUT } from '../data/auta';
 import { upV } from '../data/tuning';
 import { vezeCo } from './doprava';
-import { lampyVlaku, nadrazi, usadVlak } from './nadrazi';
-import { Floor, Flat, Room, MODRA } from '../world/interior';
+import { kartonKasy, lampyVlaku, nadrazi, usadVlak } from './nadrazi';
+import { Floor, Flat, Room, MODRA, OHNE } from '../world/interior';
 import { Level, P2, Box, Door, E_OPEN } from '../world/level';
 import { FH, Bld } from '../world/panelak';
 import { PROPS, propBox } from '../world/props';
@@ -1074,6 +1075,7 @@ export class Game {
     return {
       hala: hala && { h: hala, proud: !!this.city.sviti || (this.yard.halaNet.get(hk(b, sec)) ?? -1) >= 0 },
       proud: !!this.city.sviti || !!this.c.houses[hk(b, sec)]?.el,
+      karton: f === 0 ? kartonKasy(this.city, this.city.blds[b]) : '',
       pz: this.c.pz,
       topi: hori(this) && !!this.c.stations.kamna,
       snih: snihNaOknech(this.c.kraj),
@@ -1124,7 +1126,7 @@ export class Game {
   /** V kamnech mezitím zhaslo, nebo naopak chytlo: pokoj to má ukázat. */
   private kamnaJinak() {
     const F = this.floor;
-    return !!F && F.f >= 0 && F.o.topi !== hori(this) && F.puts.some(p => p.k === 'kamna' && F.o.own?.has(F.rooms[p.room].flat));
+    return !!F && F.f >= 0 && F.o.topi !== hori(this) && F.puts.some(p => OHNE.has(p.k) && F.o.own?.has(F.rooms[p.room].flat));
   }
   /** Rozsvícená okna. */
   lit() {
@@ -1385,7 +1387,9 @@ export class Game {
       this.c.tips.some(t => t.key === k) ||
       !!dluznik.tady(k) ||
       !!this.c.board?.some(j => j.on && j.key === k) ||
-      !!S.ukoly?.some(u => u.key === k && u.mesto === S.city)
+      !!S.ukoly?.some(u => u.key === k && u.mesto === S.city) ||
+      // od domovníka se vchod přebírá: za zdí by ho nikdo nenašel
+      this.occ(...(k.split('/').map(Number) as [number, number, number, number])) === 'domovnik'
     );
   }
   enterFloor(b: number, sec: number, f: number, via: Kudy, na?: { x: number; z: number; r: number }) {
@@ -1590,7 +1594,8 @@ export class Game {
       this.ui.float(u.head, 'Fronta!', '#ffd86a');
     }
   }
-  private people(F: Floor, b: number, sec: number, f: number) {
+  /** Kdo je na patře. `jen` = přidá lidi z jediného bytu, který se právě otevřel, ostatní nechá být. */
+  private people(F: Floor, b: number, sec: number, f: number, jen?: number) {
     const c = this.c,
       r = rng(hash(F.lvl.id + c.seed + 'lidi')),
       B = F.b;
@@ -1604,6 +1609,7 @@ export class Game {
       return;
     }
     for (const fl of F.flats) {
+      if (jen && fl.n !== jen) continue;
       const k = fk(b, sec, f, fl.n),
         sm = fl.brick ? undefined : dluznik.tady(k),
         ad = c.adr?.[k],
@@ -1682,6 +1688,7 @@ export class Game {
         for (let i = 0; i < m; i++) F1(id === 'krysa' ? id : this.koho(id, k + i), i, 'bloudi', undefined, m);
       }
     }
+    if (jen) return;
     if (prvni(c) && b === c.base.b && sec === c.base.sec && f === c.base.floor - 1 && F.up && !c.dead['soused']) {
       const q = [
         [1, 0],
@@ -2003,6 +2010,7 @@ export class Game {
   }
   moodNow(sec = 2) {
     if (this.mode === 'volno') this.sudy();
+    if (!this.floor) hodinyUlice(this as any);
     let m: Mood = this.floor ? naladaVlaku(naladaPodz(naladaMetra(naladaVeze(naladaUvnitr(this.floor.f))))) : naladaVenku();
     if (this.floor && this.floor.f >= 0) {
       const p = pocasi();
@@ -2715,6 +2723,7 @@ export class Game {
       cvic('tic', 26, 'krok');
     if (F) {
       const r = this.room();
+      uvidelVyjev(this as any, r);
       if (r?.type === 'schody' || r?.flat) {
         if (this.rule('zout') && S.boots && !this.isHome()) this.calm(-0.9, '');
         if (this.rule('ticho') && run && !maJm('domovoj')) this.calm(-2, '');
@@ -3780,6 +3789,9 @@ export class Game {
       stat('zazdene');
       this.c.doors[d.id] = 1;
       this.rebuild();
+      // kdo byl za zdí, je tam hned, ne až se hráč vrátí
+      const N = this.floor!;
+      this.people(N, N.b.id, N.sec, N.f, d.flat);
       this.look2();
       this.sense();
       this.save();

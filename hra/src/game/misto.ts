@@ -4,6 +4,7 @@ import { S, cityS } from '../core/state';
 import type { P2 } from '../world/level';
 import type { Unit } from './units';
 import { autaTu } from './obchod';
+import { AUT, poKoleji } from '../data/auta';
 import { uCekarny, zajizdi } from './nadrazi';
 import { otevriHlas } from './uhlasu';
 import { kdeStat, pohNaPlanu, uPohledu } from './pohlednice';
@@ -11,7 +12,7 @@ import { kolikJe, odlozeno } from './odlozene';
 import { jmenoDomu, jmenoPatra } from '../world/domy';
 import { naVlaku } from './souprava';
 import { DRUHY_P } from '../data/podzemi';
-import { druhTady } from './podzemi';
+import { druhTady, vylez, vylezyDole } from './podzemi';
 import { txTrafa } from '../world/pridane';
 import { zautoc } from './plizeni';
 /** Je k-tá trafostanice téhle čtvrti opravená? Ptá se záznamu města, ne nápisu z doby, kdy se město stavělo. */
@@ -37,11 +38,29 @@ export function mista(G: Hra): Misto[] {
       p: nd,
       t: zajizdi() ? 'Staví tu vlaky. Je tu jízdní řád, jízdenky i tvoje vlaky.' : 'Vlaky sem nejezdí, trať je rozbitá. Tady se domluví oprava.'
     });
-  const n = C.props.find(p => (p.k as string) === 'nastenka' && !p.off);
+  // nástěnek může být ve městě víc, ta hlavní visí u trhu
+  const kTrhu = (p: { x: number; z: number }) => (t ? Math.hypot(p.x - t.x, p.z - t.z) : 0),
+    n = C.props.filter(p => (p.k as string) === 'nastenka' && !p.off).sort((a, b) => kTrhu(a) - kTrhu(b))[0];
   if (n) o.push({ id: 'nastenka', cs: 'Nástěnka', ic: 'quest', p: [Math.floor(n.x), Math.floor(n.z) + 1], t: 'Lístky s prací a odměnou.' });
   const a = C.spots.find(s => s.t === 'auta') || C.spots.find(s => s.t === 'garaze');
   if (a)
-    o.push({ id: 'auta', cs: 'Autoplac', ic: 'truck', p: [a.x, a.z], t: autaTu().length ? 'Stojí tu tvoje auta.' : 'Auta na prodej a na cestu.' });
+    o.push({
+      id: 'auta',
+      cs: 'Autoplac',
+      ic: 'truck',
+      p: [a.x, a.z],
+      t: autaTu().length ? 'Auta na prodej, opravy a správa tvých aut.' : 'Auta na prodej a na cestu.'
+    });
+  // vlastní auto parkuje u domu nebo tam, kde ho hráč nechal
+  for (const v of G.vozy?.L.values() || [])
+    if (!v.vrak && !poKoleji(v.t))
+      o.push({
+        id: 'voz' + v.id,
+        cs: S.auta?.find(a => a.id === v.id)?.jm || AUT[v.t].cs,
+        ic: AUT[v.t].ic,
+        p: [Math.round(v.x - 0.5), Math.round(v.z - 0.5)],
+        t: v.t === 'lod' ? 'Kotví tu tvoje loď.' : 'Stojí tu tvoje auto.'
+      });
   for (const s of C.spots)
     if ((s as any).cs)
       o.push({
@@ -114,25 +133,38 @@ export function dojdi(G: Hra, id: string) {
       hotovo = () => tady() && otevri(G, id);
     return zvenku(G, () => (tady() ? hotovo() : G.act(kdeStat(G, p), false, hotovo, true)));
   }
-  zvenku(G, () =>
-    G.act(
-      [
-        [m.p[0], m.p[1]],
-        [m.p[0] + 1, m.p[1]],
-        [m.p[0], m.p[1] + 1],
-        [m.p[0] - 1, m.p[1]],
-        [m.p[0], m.p[1] - 1]
-      ],
-      true,
-      () => otevri(G, id),
-      true
-    )
+  const voz = id.startsWith('voz') && G.vozy?.L.get(id.slice(3));
+  if (voz)
+    return zvenku(G, () =>
+      G.act(
+        voz.cs.map(i => [i % G.city.lvl.w, Math.floor(i / G.city.lvl.w)] as P2),
+        true,
+        () => otevri(G, id),
+        true
+      )
+    );
+  zvenku(
+    G,
+    () =>
+      G.act(
+        [
+          [m.p[0], m.p[1]],
+          [m.p[0] + 1, m.p[1]],
+          [m.p[0], m.p[1] + 1],
+          [m.p[0] - 1, m.p[1]],
+          [m.p[0], m.p[1] - 1]
+        ],
+        true,
+        () => otevri(G, id),
+        true
+      ),
+    m.p
   );
 }
 /** Dojde k místu na ulici, a když je u něj, udělá `pak`. */
-export const dojdiK = (G: Hra, [x, z]: P2, pak = () => {}) => zvenku(G, () => G.act(G.around1(x, z), false, pak, true));
+export const dojdiK = (G: Hra, [x, z]: P2, pak = () => {}) => zvenku(G, () => G.act(G.around1(x, z), false, pak, true), [x, z]);
 /** Dojde ke dveřím vchodu a zůstane před nimi stát. */
-export const keDverim = (G: Hra, en: { out: P2 }) => zvenku(G, () => G.act(en.out, false, () => {}));
+export const keDverim = (G: Hra, en: { out: P2 }) => zvenku(G, () => G.act(en.out, false, () => {}), en.out);
 /** Až k sobě domů a tam `pak`: ulicí ke vchodu, po schodech na své patro a ke svým dveřím. `adresa` = do kterého z vlastních bytů, když na tom záleží. */
 export function domuPak(G: Hra, pak: () => void, beh = true, adresa?: string) {
   const [b0, s0, f0, n0] = (adresa || '').split('/').map(Number),
@@ -143,16 +175,19 @@ export function domuPak(G: Hra, pak: () => void, beh = true, adresa?: string) {
     dal = () => domuPak(G, pak, beh, adresa);
   if (!en) return;
   if (!F || F.b.id !== b.b || F.sec !== b.sec)
-    return zvenku(G, () =>
-      G.act(
-        en.out,
-        false,
-        () => {
-          G.enter(en);
-          az(G, () => !!G.floor, dal);
-        },
-        beh
-      )
+    return zvenku(
+      G,
+      () =>
+        G.act(
+          en.out,
+          false,
+          () => {
+            G.enter(en);
+            az(G, () => !!G.floor, dal);
+          },
+          beh
+        ),
+      en.out
     );
   if (F.f !== b.floor) {
     if (!adresa && F.f >= 0 && F.f < b.floor) G.kSobe(beh);
@@ -171,11 +206,16 @@ function zVlakuPak(G: Hra, jdi: () => void) {
   if (S.vlak?.j) return;
   az(G, () => !naVlaku() && !G.lock && !G.floor, jdi);
 }
-export function zvenku(G: Hra, jdi: () => void) {
+export function zvenku(G: Hra, jdi: () => void, /** kam se venku jde: z podzemí se vyleze tím poklopem, od kterého je to blíž */ kam?: P2) {
   if (naVlaku()) return zVlakuPak(G, jdi);
   if (!G.floor) return jdi();
   const F = G.floor,
-    b = cityS().base;
+    b = cityS().base,
+    v = vylezyDole(G, kam)[0];
+  if (v && v.i >= 0) {
+    G.act(v.at, false, () => vylez(G, v.i), true);
+    return az(G, () => !G.floor && !G.lock, jdi);
+  }
   // ze sklepa i ze štoly se vyjde po schodech, z metra vede cesta jinudy
   if (F.f < 0 && (!F.up || F.b.stanic != null)) return G.ui.toast('Nejdřív vyjdi ven', 'exit', -1);
   // s nepřítelem na dohled se nezmizí rovnou: musí se dojít až ke dveřím
@@ -246,6 +286,7 @@ export function otevri(G: Hra, id: string) {
   if (G.mode !== 'volno') return;
   if (id === 'trh') G.ui.trh();
   else if (id === 'auta') G.ui.auta();
+  else if (id.startsWith('voz')) G.ui.auta(id.slice(3));
   else if (id === 'nastenka') G.ui.board();
   else if (id === 'nadrazi') G.ui.nadrazi();
   else if (id === 'hlas') void otevriHlas(G);

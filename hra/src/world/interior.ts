@@ -21,7 +21,9 @@ import { zaridMetro } from './moskva-metro';
 import { eskalatoryDolu, jeVestibul, kresliVestibul } from './metro-vestibul';
 import { kresliP, skalaP, zaridP } from './podzemi';
 import type { DruhP } from '../data/podzemi';
-import { DOPLNKY, PO, ZARIZENI } from './zarizeni';
+import { DOPLNKY, PO, ZARIZENI, type Zar } from './zarizeni';
+import { doplnVerejnou, kroky, maPodoby, zaridVerejnou } from './zarizeni-verejne';
+import { vyjevPatra, type Vyjev } from './vyjevy';
 import { doplnDum, najemnik, najemnikDomu, NASTENNE, stopyStavu, stylNajemnika, zaridPokoj } from './najemnici';
 import { podlahaBytu, proMistnost, Stav, StylBytu, stylBytu, SVETLE, tapeta, zaves } from './stylbytu';
 import { BYDLELI } from '../data/najemnici';
@@ -31,6 +33,8 @@ import { vybavaUvnitr } from './vlak-vnitrek';
 import { plastVlaku } from './vlak-plast';
 import { stupen } from '../data/tuning';
 import { bezPricek, dilyHaly, HalaO, kresliHalu, tocHalu, Vnitrek, zaridHalu } from './hala';
+/** Místnosti s jednou hlavní věcí: kotelna bez kotle a bar bez pultu by nebyly k poznání. */
+const PODLE_CEHO = new Set(['kotle', 'prepazky', 'turbiny', 'bazen', 'lazen', 'recepce', 'herna', 'bar']);
 export interface Room {
   id: number;
   ch: string;
@@ -69,7 +73,7 @@ export interface Put extends Pamet {
   /** opravená stanice po někom cizím: do zásuvek se ještě nikdo nepodíval */ plny?: 1;
 }
 /** Dlaždice, na kterých věc stojí: levý horní roh a rozměry po otočení. */
-export function obrys(p: Put) {
+export function obrys(p: Pick<Put, 'k' | 'x' | 'z' | 'ry'>) {
   const d = PROPS[p.k],
     sw = Math.abs(Math.round(Math.sin(p.ry))) === 1,
     w = sw ? d.d : d.w,
@@ -77,7 +81,7 @@ export function obrys(p: Put) {
   return { x: Math.round(p.x - w / 2), z: Math.round(p.z - h / 2), w, d: h };
 }
 /** Kam se jde, když hráč na věc klikne: ke kterémukoliv jejímu dílu. Postel i gauč mají dva a jeden bývá zastavěný. */
-export function dlazdiceVeci(p: Put): P2[] {
+export function dlazdiceVeci(p: Pick<Put, 'k' | 'x' | 'z' | 'ry'>): P2[] {
   const o = obrys(p),
     T: P2[] = [];
   for (let j = 0; j < o.d; j++) for (let i = 0; i < o.w; i++) T.push([o.x + i, o.z + j]);
@@ -107,7 +111,7 @@ export const flatNo = (floors: number, sec: number, f: number, n: number) => sec
 /** Barva okna, za kterým běží televize. */
 export const MODRA = 0x7db8ff;
 /** Hoří, jen když tu někdo je a přikládá. */
-const OHNE = new Set<string>(['kamna', 'kamna_plech', 'pec_ruska', 'kotel_kuchyn', 'kotel_parni', 'ohniste_jurta']);
+export const OHNE = new Set<string>(['kamna', 'kamna_plech', 'pec_ruska', 'kotel_kuchyn', 'kotel_parni', 'ohniste_jurta']);
 /** Bez proudu v domě nesvítí ani doma. */
 const ELEKTRO = new Set<string>(['lampa', 'lampicka', 'televize', 'lednicka']);
 /** Doma svítí vždycky, když jde proud: nikdo je tam nevypíná, tak se tma z prvních dnů nesmí zapsat napořád. */
@@ -205,6 +209,7 @@ export class Floor {
   /** patro s byty (ne škola ani sklep) */ byty = false;
   /** někdo probořil zeď k sousedům */ private dira?: { x: number; z: number; s: 'N' | 'W' };
   private zpet = false;
+  /** co se tu naposledy dělo: jedna místnost a jedna věta */ vyjev?: { v: Vyjev; room: number };
   /** stroje v patře přestavěném na halu */ hala?: Vnitrek;
   okna: Okno[] = [];
   private pr: ReturnType<typeof paprsky>[] = [];
@@ -220,6 +225,7 @@ export class Floor {
       kraj?: string;
       /** jak vysoko je na oknech sníh z velké vánice, 0–1 */ snih?: number;
       /** město svítí, proud jde do každé zásuvky */ proud?: boolean;
+      /** co stojí na kartonu, který visí v okénku staré nádražní pokladny */ karton?: string;
       /** podzemí pod městem: jde agregát, je odčerpáno, je hráčovo srdce */ pz?: { sv?: 1; vo?: 1; sr?: 1 };
       /** v hráčově bytě ještě nejde proud: lampy jsou tmavé */ bezProudu?: boolean;
       /** čím svítí okno bytu: teplá = lidé, MODRA = televize, nic = tma */ svetlo?: (flat: number) => number | undefined;
@@ -340,7 +346,8 @@ export class Floor {
               if (p2 !== p) ends++;
               if (q2 !== q) ends++;
             }
-            cand.push({ x, z, side: s, s: r() + (ends ? 0 : 0.6) });
+            // vlakem vede ulička podél oken do uličky, druhá řada patří palandám a nádržím
+            cand.push({ x, z, side: s, s: b.kind === 'souprava' ? +(z === L.oz + 2) : r() + (ends ? 0 : 0.6) });
           }
       if (!cand.length) continue;
       const e = cand.sort((p, q) => q.s - p.s)[0],
@@ -451,6 +458,7 @@ export class Floor {
     const okna = f >= 0 && o.svetlo ? [1, 2].filter(n => !o.own?.has(n)).map(n => [n, o.svetlo!(n)] as const) : [];
     for (const [n, w] of okna) if (w === MODRA) this.telka(n);
     if (o.gone) this.strip(o.gone);
+    if (o.karton) for (const p of this.puts.filter(p => p.k === 'pokladna').slice(0, 1)) ((p.txt = o.karton), (p.on = false));
     for (const [n, w] of okna) if (w !== undefined) this.rozsvit(n, w === MODRA ? 0x8fc7ff : undefined);
     this.zavriKouty();
     this.usad();
@@ -762,6 +770,7 @@ export class Floor {
   private zarid(R: Room): boolean {
     const podz = R.type.startsWith('p_');
     const f =
+      (maPodoby(R.type) ? zaridVerejnou : undefined) ||
       (podz ? zaridP : this.b.vez != null && /^v_/.test(R.type) ? zaridVez : /^m_/.test(R.type) ? zaridMetro : ZARIZENI[R.type]) ||
       (jeByty(this.b) || jeDum(this.b) ? undefined : DOPLNKY[R.type]);
     if (!f) return false;
@@ -773,7 +782,7 @@ export class Floor {
         for (let i = 0; i < n; i++) if (P(k, o)) c++;
         return c;
       };
-    f({
+    const Z: Zar = {
       F: this,
       R,
       r,
@@ -797,7 +806,15 @@ export class Floor {
       m: (p, f) => {
         if (r.ch(p)) f();
       }
-    });
+    };
+    // výjev má přednost: obvyklé zařízení se vejde, až kam zbude. Jen to, podle čeho se místnost pozná, musí stát i tak
+    const V = this.vyjev?.room === R.id ? this.vyjev.v : undefined,
+      napred = PODLE_CEHO.has(R.type);
+    if (napred) f(Z);
+    if (V) this.navic(R, () => kroky({ ...Z, r: this.r }, V.s, true));
+    if (!napred && !V?.jen) f(Z);
+    if (V) return true;
+    if (this.f < 0 || !(jeByty(this.b) || jeDum(this.b))) this.navic(R, () => doplnVerejnou({ ...Z, r: this.r }));
     if (!podz && r.ch(this.b.ruin * 0.5)) P('sut');
     // světlo pod stropem
     const z = povrchDomu(R.type, this.b)?.z;
@@ -827,6 +844,8 @@ export class Floor {
       w = this.o.svetlo && this.f >= 0 ? this.o.svetlo(R.flat || 1) : undefined,
       moje = this.o.own?.has(R.flat);
     if (p.k === 'kamna') p.on = moje ? this.o.topi !== false : this.f < 0 || !this.o.svetlo || (w !== undefined && w !== MODRA);
+    // ve vlastním hoří všechna kamna a kotle, nebo žádné: přikládá se do nich ze stejných zásob
+    else if (moje && OHNE.has(p.k)) p.on = !!p.on && this.o.topi !== false;
     else if (moje && this.o.bezProudu === false && LAMPY.has(p.k)) p.on = !p.broken;
     else if (moje && this.o.bezProudu && ELEKTRO.has(p.k)) p.on = false;
     else if (moje || this.f < 0 || !this.o.svetlo) return;
@@ -1038,6 +1057,16 @@ export class Floor {
         };
       });
   }
+  /** Dodatečně uklidí věci, které se na své místo nehodí. */
+  uber(co: (p: Put) => boolean) {
+    const L = this.lvl;
+    for (const p of this.puts.filter(co)) {
+      const { x, z, w, d } = obrys(p);
+      if (PROPS[p.k].solid) for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) L.solid[L.i(x + i, z + j)] = L.low[L.i(x + i, z + j)] = 0;
+      this.seats = this.seats.filter(s => s.m[0] !== x || s.m[1] !== z || s.m[2] !== w || s.m[3] !== d);
+    }
+    this.puts = this.puts.filter(p => !co(p));
+  }
   /** Vyhodí rozebraný nábytek (až po rozmístění, ať zbytek zůstane na svém místě). */
   private strip(gone: Record<string, 1 | 2>) {
     const L = this.lvl;
@@ -1068,6 +1097,8 @@ export class Floor {
         if (r.ch(p)) f();
       },
       ruin = this.b.ruin;
+    if (this.nova && !jeByty(this.b) && !jeDum(this.b) && this.b.vez == null && this.b.stanic == null)
+      this.vyjev = vyjevPatra(this.b, this.f, this.rooms);
     for (const R of this.rooms) {
       const fx = this.o.fixed?.[R.flat];
       if (fx) {
@@ -1098,6 +1129,12 @@ export class Floor {
       this.r = r = F?.odzdeno || F?.ceka ? rng(hash(this.lvl.id + 'cihly' + R.id)) : r0;
       if (F?.odzdeno && (R.type === 'obyvak' || R.type === 'garsonka')) P(R, 'trezor');
       if (R.type === 'skala') continue;
+      if (this.nova && R.type === 'kuchyn' && !F && this.b.vez == null) {
+        // suť jako dřív, vybavení z vlastních čísel: zbytek patra zůstane, jak ho hráč zná
+        maybe(ruin * 0.55, () => P(R, 'sut'));
+        this.navic(R, () => this.zarid(R));
+        continue;
+      }
       if (this.nova && this.zarid(R)) {
         if (F && !this.byty && jeDum(this.b) && ['svetnice', 'jurta', 'obyvak'].includes(R.type))
           doplnDum(this, R, F, rng(hash(this.lvl.id + R.id)), on);

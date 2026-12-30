@@ -1,0 +1,58 @@
+// Všechna okna hry a čím se otevřou. Berou si je zkoušky, které musí projít každé z nich.
+export const stavba = 'if (!se.ui.st.on) se.ui.yard();',
+  // spousta věcí na jednom místě: seznam se musí posouvat uvnitř okna
+  hodne = n => `Object.keys(se.T.ITEMS).slice(0, ${n}).map((i, k) => ({ i, n: 1 + (k % 5) * 7, q: k % 4, d: 80 }))`;
+export const OKNA = {
+  batoh: `se.ui.cmd('bag')`,
+  batohplny: `se.S.inv = ${hodne(150)}; se.ui.cmd('bag')`,
+  skladplny: `se.S.store = ${hodne(190)}; se.ui.bag('sklad')`,
+  truhla: `(() => { const b = se.G.lvl.boxes.find(b => !se.G.isStore(b)); se.G.c.boxes[b.id] = ${hodne(110)}; se.ui.bag(undefined, { id: b.id, cs: b.cs, zem: false, b }); })()`,
+  dilna: 'se.ui.dilna()',
+  vybava: `se.ui.dilna('vybava')`,
+  domov: 'se.ui.base()',
+  lide: `se.ui.base('lide')`,
+  vchody: `se.ui.base('domy')`,
+  // tolik domů, že se do okna nevejdou: seznam se musí posouvat uvnitř okna
+  vchodyhodne: `for (const e of se.G.city.entries.slice(0, 14)) se.G.house(e.b, e.sec).mine = true; se.ui.base('domy')`,
+  vanice: `se.S.van = { od: se.S.t + 1900, do: se.S.t + 5200, kr: se.G.c.kraj, dal: 1e9, b: [] }; se.T.vanOkno(se.ui)`,
+  novydum: `se.ui.base('domy'); document.querySelector('#wn [data-stav]').click()`,
+  hrnec: 'se.ui.hrnec()',
+  postava: `se.ui.cmd('postava')`,
+  uroven: 'se.S.pts = 2; se.ui.level()',
+  mesto: `se.ui.map('mesto')`,
+  zeme: `se.ui.map('zeme')`,
+  moc: `se.ui.cmd('moc')`,
+  cas: 'se.ui.rest()',
+  zapisnik: `se.ui.cmd('zapisnik')`,
+  radio: `se.ui.cmd('radio')`,
+  nastaveni: 'se.ui.menu()',
+  klavesy: `se.ui.menu(); document.querySelector('#wn [data-kl]').click()`,
+  prenes: `se.T.prenosOkno(se.ui, () => 0)`,
+  prijmi: `se.T.prenosOkno(se.ui, () => 0, 'sem')`,
+  karty: `if (!se.S.parta.length) for (const i of [1, 2, 3]) se.S.parta.push(se.T.novyCrewT(se.T.makeNpc('kz' + i, 30 + i * 9, i % 2 > 0, 'sever').c)); se.T.karty(se.ui)`,
+  fotky: `void se.T.fotky(se.ui)`,
+  trziste: 'se.ui.trh()',
+  vykup: `se.ui.trh('vykup')`,
+  zakazky: `se.ui.trh('zakazky')`,
+  autoplac: 'se.ui.auta()',
+  vrak: `se.ui.auta((se.S.auta || []).filter(a => a.vrak).sort((a, b) => (b.t === 'zil' ? 1 : 0) - (a.t === 'zil' ? 1 : 0))[0]?.id)`,
+  // výměna s člověkem: čtyři věci v řadě se nesmí přeskládat, když hráč na některou najede
+  vymena: `(() => { const V = ['chleb', 'cukr', 'drat', 'hra', 'pistole', 'lekarnicka', 'tusonka', 'elektronka'].map(i => ({ i, n: 2, q: 1, d: 80 })),
+      u = se.G.npc({ id: 'zk', por: 'babka', name: 'Zina', f: true, trait: 'hodny', known: false, mood: 0, goods: structuredClone(V), trader: false, line: '' }, [se.G.me.x + 1, se.G.me.z], [], 0);
+      se.ui.trade(u); })()`,
+  vymenahodne: `(() => { const u = se.G.npc({ id: 'zk2', por: 'babka', name: 'Zina', f: true, trait: 'hodny', known: false, mood: 0, goods: ${hodne(90)}, trader: false, line: '' }, [se.G.me.x + 1, se.G.me.z], [], 0);
+      se.ui.trade(u); })()`,
+  nastenka: 'se.ui.board()',
+  zpravy: `se.ui.news([...'abcdefgh'].map(x => x.repeat(30)), 'DEN 5')`,
+  noc: `(() => { se.noc.nastavTah(se.G.c, 'zhari'); se.noc.prijeli(se.G, false); })()`,
+  vchod: `se.ui.captured(Object.keys(se.G.c.houses)[0] || '0/0')`,
+  pad: 'se.ui.dead()',
+  stavba,
+  sablony: stavba + `se.ui.st.cmd('c:sab')`,
+  vyzkum: stavba + `se.ui.st.cmd('vy')`,
+  prehled: stavba + `se.ui.st.cmd('pr')`,
+  rizeni:
+    stavba +
+    `se.G.yard.y.sig = [{ p: [{ k: 'z', i: 'uhli', o: -1, n: 50, m: 200 }, { k: 'n' }, { k: 's', s: 2 }], h: 1 }]; for (const v of ['cidla', 'prednost', 'velin']) if (!se.S.vyz.includes(v)) se.S.vyz.push(v); se.ui.st.cmd('pr'); setTimeout(() => document.querySelector('[data-t="rizeni"]')?.click(), 60)`,
+  stroj: stavba + 'se.ui.st.machine(se.G.yard.y.m[0])'
+};

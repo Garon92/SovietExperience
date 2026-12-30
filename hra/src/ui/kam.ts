@@ -13,6 +13,7 @@ import { fk, hk } from '../game/game';
 import type { Box, Door } from '../world/level';
 import { umiStavet } from '../game/yard';
 import { az, dojdi, dojdiK, domuPak, keDverim, napadni, opravenaT, zvenku } from '../game/misto';
+import { naUliciBy } from '../game/podzemi';
 import { domov, domovMesto, maDomov, jeDomov } from '../game/svet';
 import { bytyPatra, obytny } from '../world/domy';
 import { nejblizVenku } from '../game/venku';
@@ -121,10 +122,7 @@ function naDvur(ui: Ui, pak: () => void) {
 export const kObrane = (ui: Ui) => naDvur(ui, () => ui.yard(null, 'obrana'));
 /** Nejbližší místo daného druhu na ulici. */
 function nejbliz<T extends { x: number; z: number }>(ui: Ui, L: T[]): T | undefined {
-  const G = ui.G,
-    F = G.floor,
-    b = F && G.city.entries.find(e => e.b === F.b.id && e.sec === F.sec)?.out,
-    [x, z] = b || [G.me.x, G.me.z];
+  const [x, z] = naUliciBy(ui.G);
   return [...L].sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z))[0];
 }
 /** Stojí hráč venku u toho vchodu? Pak už se nejde ke dveřím, ale dovnitř. */
@@ -231,7 +229,7 @@ function kSkrini(ui: Ui, i: string): Kam | null {
         }
       };
   }
-  const [x, z] = F ? G.city.entries.find(e => e.b === F.b.id && e.sec === F.sec)?.out || [0, 0] : [G.me.px, G.me.pz],
+  const [x, z] = naUliciBy(G),
     b = G.city.lvl.boxes.filter(b => ma(b) && dal(b, x, z) < 70).sort((a, b) => dal(a, x, z) - dal(b, x, z))[0];
   if (!b) return null;
   const kroku = mn(Math.round(dal(b, x, z)), 'krok', 'kroky', 'kroků');

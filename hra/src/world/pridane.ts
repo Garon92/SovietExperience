@@ -279,6 +279,17 @@ export function dopln(
     E.sviti = false;
   }
 }
+/** Kde se obchoduje, tam visí i lístky s prací: nástěnka jinde ve městě nestačí, k trhu patří vlastní. */
+export const U_TRHU = 16;
+export function nastenkaKTrhu(E: Estate) {
+  const T = E.spots.find(q => q.t === 'trh');
+  if (!T || E.props.some(p => (p.k as string) === 'nastenka' && !p.off && Math.hypot(p.x - T.x, p.z - T.z) < U_TRHU)) return;
+  const domov = E.blds[E.home?.b] ? E.entries.find(e => e.b === E.home.b && e.sec === E.home.sec)?.out : null,
+    kde = (max: number) => najdiMisto(E, 'nastenka', T.x, T.z, { max, vyhni: (x, z) => !!domov && Math.hypot(x - domov[0], z - domov[1]) < 37 }),
+    // kde je kolem stánků plno, visí o ulici dál
+    p = kde(U_TRHU - 5) || kde(30);
+  if (p) pridej(E, 'nastenka', p[0], p[1]);
+}
 /** Kam s novou věcí: hráz k vodě, velké věci na kraj, ostatní k náměstí. */
 export function mistoPro(E: Estate, k: string, vyhni?: (x: number, z: number) => boolean): P2 | null {
   const d = PROPS[k as PropKind],

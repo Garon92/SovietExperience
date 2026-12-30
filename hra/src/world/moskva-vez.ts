@@ -640,7 +640,9 @@ export function patroVeze(c: number, f: number): Tpl {
     rows: M.map(q => q.join('')),
     map: { '0': 'schody', '1': 'schody', '2': 'schody', ...P.m },
     doors: P.d.split(' '),
-    volne: P.v?.split(' ')
+    volne: P.v?.split(' '),
+    // vchází se dvojími dveřmi uprostřed průčelí, mezi sloupy
+    ...(k === 'hala' ? { osa: VEZ_L / 2 } : {})
   };
 }
 /** Celá věž: všechna patra naráz. */

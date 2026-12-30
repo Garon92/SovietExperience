@@ -336,6 +336,9 @@ const plachta = (
   );
 
 // ═════════════ seznam ═════════════
+/** Ručička pouličních hodin: osa v počátku, špička nahoru. */
+export const rucicka = (g: GB, velka: boolean) =>
+  velka ? pas(g, [0, -0.06], [0, 0.31], 0.04, 0.018, '#17130f') : pas(g, [0, -0.05], [0, 0.2], 0.055, 0.02, '#17130f');
 export const DEF_KRAJOVE = slovnik({
   // sever
   uhelny_vozik: { w: 3, d: 1, h: 1.6, solid: true, box: 'uhlak', cs: 'Uhelný vozík' },
@@ -391,7 +394,7 @@ export const DEF_KRAJOVE = slovnik({
   // pobaltí
   lucerna: { w: 1, d: 1, h: 4, solid: true, cs: 'Lucerna' },
   raselina: { w: 2, d: 1, h: 1.3, solid: true, cs: 'Borky rašeliny' },
-  kasna: { w: 3, d: 3, h: 3, solid: true, cs: 'Zamrzlá kašna' },
+  kasna: { w: 3, d: 3, h: 3, solid: true, cs: 'Kašna' },
   vyveska: { w: 1, d: 1, h: 3.2, solid: true, cs: 'Vývěska' },
   // kavkaz
   stul_hostina: { w: 4, d: 2, h: 1.4, solid: true, cs: 'Prostřený stůl' },
@@ -1017,10 +1020,16 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
           const a = (i / 12) * TAU;
           pas(g, [Math.cos(a) * 0.27, Math.sin(a) * 0.27], [Math.cos(a) * 0.345, Math.sin(a) * 0.345], i % 3 ? 0.028 : 0.05, 0.012, '#17130f');
         }
-        // zastavené: všechny strany ukazují totéž, na jedné chybí malá ručička
-        pas(g, [0.03, -0.04], [-0.19, 0.24], 0.04, 0.018, '#17130f');
-        if (S != 1) pas(g, [-0.03, -0.03], [0.17, 0.09], 0.055, 0.02, '#17130f');
-        else pas(g, [-0.03, 0.03], [0.05, -0.2], 0.055, 0.02, '#17130f');
+        // zastavené: všechny strany ukazují totéž, jen na jedné malá ručička spadla. Natáhl je někdo? Pak jsou ručičky zvlášť (hodiny.ts)
+        if (o.txt !== 'jde') {
+          const t = +(o.txt || 113);
+          g.push().rz((-TAU * (t % 60)) / 60);
+          rucicka(g, true);
+          g.pop();
+          g.push().rz(S === 1 && !o.txt ? 2.9 : (-TAU * (t % 720)) / 720);
+          rucicka(g, false);
+          g.pop();
+        }
         if (S == 1) t3(g, [0.1, -0.35, 0.014], [0.34, -0.12, 0.014], [0.08, -0.06, 0.014], '#1a1613');
       });
     g.pop();
@@ -3422,8 +3431,10 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
       const z = hw(u) * 0.9;
       kv(g, -L + u * 2 * L, H(u) * 0.62, 0, w, 0.04, z * 1.86, drev('#a58a62', s + u), { b: 0.01 });
     }
-    // voda na dně zamrzlá
-    q4(g, [-1.3, 0.13, 0.3], [0.7, 0.13, 0.3], [0.7, 0.13, -0.28], [-1.3, 0.13, -0.28], '#7fa3b0', '#8fb4c0', '#a9c8d2', '#8fb4c0', -0.95);
+    // voda na dně, v mrazu zamrzlá
+    if (SEZ.mrzne)
+      q4(g, [-1.3, 0.13, 0.3], [0.7, 0.13, 0.3], [0.7, 0.13, -0.28], [-1.3, 0.13, -0.28], '#7fa3b0', '#8fb4c0', '#a9c8d2', '#8fb4c0', -0.95);
+    else q4(g, [-1.3, 0.13, 0.3], [0.7, 0.13, 0.3], [0.7, 0.13, -0.28], [-1.3, 0.13, -0.28], '#2c4240', '#35504c', '#46625c', '#35504c', -0.95);
     // jedno veslo uvnitř, druhé opřené přes bok
     nos(g, [-1.1, 0.42, -0.12], [1.15, 0.5, 0.18], 0.045, 0.045, '#c09a62', { n: 3 });
     kv(g, 1.3, 0.48, 0.2, 0.42, 0.03, 0.15, '#c8553a', { ry: -0.13, b: 0.01 });
@@ -4749,11 +4760,18 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
       a0 = TAU / 16,
       O = { seg: N, a0, a1: a0 + TAU, flat: true } as const,
       ledC = (p: V3): C3 =>
-        mx(
-          mx('#6fa9c0', '#cfe8f0', nz2(p[0] * 2.4 + s, p[1] * 2.4, p[2] * 2.4)),
-          '#4f8fae',
-          0.4 * sst(0.6, 0.8, nz2(p[0] * 4, p[1] * 1.5 + s, p[2] * 4))
-        );
+        SEZ.mrzne
+          ? mx(
+              mx('#6fa9c0', '#cfe8f0', nz2(p[0] * 2.4 + s, p[1] * 2.4, p[2] * 2.4)),
+              '#4f8fae',
+              0.4 * sst(0.6, 0.8, nz2(p[0] * 4, p[1] * 1.5 + s, p[2] * 4))
+            )
+          : // tmavá voda, kolem středu kruhy od pramínků
+            mx(
+              '#22403f',
+              '#6f8f8c',
+              0.75 * sst(0.55, 1, 0.5 + 0.5 * Math.sin(Math.hypot(p[0], p[2]) * 26 + s)) * sst(1.15, 0.6, Math.hypot(p[0], p[2]))
+            );
     // osmihranná nádrž s profilovanou obrubou, vepředu ulomený roh
     rot(
       g,
@@ -4782,7 +4800,7 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
         chunk(g, r.f(0.14, 0.26), r.f(0.1, 0.17), 0.18, '#a59d8e', r),
         g.pop());
     }
-    // led s prasklinami
+    // led s prasklinami, v teple hladina
     {
       const od = g.nor.length;
       patch(
@@ -4798,7 +4816,7 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
         { wrap: true, e: -0.95 }
       );
       bezSnehu(g, od);
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < (SEZ.mrzne ? 7 : 0); i++) {
         const a = i * 0.9 + s;
         let p: V3 = [Math.cos(a) * 0.3, 0.495, Math.sin(a) * 0.3];
         for (let k = 0; k < 3; k++) {
@@ -4841,7 +4859,7 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
       KA,
       { seg: 16 }
     );
-    // zamrzlé pramínky: závěsy ledu z mísy až na hladinu
+    // zamrzlé pramínky: závěsy ledu z mísy až na hladinu; v teple z nich teče tenký proud
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * TAU + 0.3,
         dl = i == 3 || i == 6 ? 0.5 : 1,
@@ -4854,8 +4872,8 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
           const b = -u * TAU,
             t = 1 - v,
             q = lp(0.76, 0.7, t),
-            R = w * lp(0.5, dl < 1 ? 0.05 : 1.25, t ** 1.4) * (Math.round(u * 6) % 2 ? 1.15 : 0.85);
-          return [Math.cos(a) * q + Math.cos(b) * R, 1.62 - t * 1.14 * dl, Math.sin(a) * q + Math.sin(b) * R];
+            R = SEZ.mrzne ? w * lp(0.5, dl < 1 ? 0.05 : 1.25, t ** 1.4) * (Math.round(u * 6) % 2 ? 1.15 : 0.85) : w * lp(0.22, 0.12, t);
+          return [Math.cos(a) * q + Math.cos(b) * R, 1.62 - t * 1.14 * (SEZ.mrzne ? dl : 1), Math.sin(a) * q + Math.sin(b) * R];
         },
         (_, u) => C(Math.round(u * 6) % 2 ? '#d5ecf3' : '#86b8cc'),
         { wrap: true, e: -0.95 }
@@ -6197,7 +6215,18 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
     kv(g, 0, 0.06, 0, 1.3, 0.34, 0.44, zatek('#9a958a', { s, low: 0.3 }), { b: 0.04 });
     {
       const od = g.nor.length;
-      q4(g, [-0.58, 0.405, 0.15], [0.58, 0.405, 0.15], [0.58, 0.405, -0.15], [-0.58, 0.405, -0.15], '#8fb9c8', '#a9d0de', '#8fb9c8', '#7fa9b8', -1);
+      q4(
+        g,
+        [-0.58, 0.405, 0.15],
+        [0.58, 0.405, 0.15],
+        [0.58, 0.405, -0.15],
+        [-0.58, 0.405, -0.15],
+        SEZ.mrzne ? '#8fb9c8' : '#2f4a4a',
+        SEZ.mrzne ? '#a9d0de' : '#46625c',
+        '#8fb9c8',
+        '#7fa9b8',
+        -1
+      );
       bezSnehu(g, od);
     }
     g.pop();

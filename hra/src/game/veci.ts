@@ -1,7 +1,7 @@
 // Věci u sebe, ve skladu a v autech: kam se dají přendat a jak se batoh srovná jedním tlačítkem.
 import type { Hra } from './base';
 import type { St } from '../core/state';
-import { S, it, add, take, nahravka, nosit, val, radsiNe } from '../core/state';
+import { S, it, add, kg, maxKg, take, nahravka, nosit, vahaKs, val, radsiNe } from '../core/state';
 import { JM } from '../data/pojmenovane';
 import { autaTu, nakladK, vejde, type Kam } from './obchod';
 
@@ -91,6 +91,16 @@ export function vyloz(kam: Kam, L: St[] = S.inv, z: Kam = 'batoh'): { dal: numbe
     plno += n - (x ? x.n : 0);
   }
   return { dal, plno };
+}
+/** Co z nákladu hráč unese, aniž by se loudal: kolik kterého kusu. */
+export function uneseZ(L: St[]): [St, number][] {
+  let zb = maxKg() - kg();
+  return L.map(s => {
+    const v = vahaKs(s.i),
+      n = v ? Math.min(s.n, Math.max(0, Math.floor(zb / v + 1e-9))) : s.n;
+    zb -= n * v;
+    return [s, n];
+  });
 }
 /** Kus, kterého je nula, nikde neleží: prázdné kopie po starších verzích zmizí, než je někdo vezme do ruky. */
 export function bezNul() {

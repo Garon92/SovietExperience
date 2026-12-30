@@ -1,4 +1,5 @@
 // Velká okna: batoh a postava, domov, rozhovor, obchod na vahách, mapa, nová úroveň, ranní zprávy.
+import { vetaDne } from '../game/vetadne';
 import { uloz } from '../game/lide';
 import { poKoleji } from '../data/auta';
 import { kramOkno } from './kram';
@@ -64,7 +65,7 @@ import { ITEMS, Slot } from '../data/items';
 import { ATTR, Attr, MOD, PERKS, STATIONS, MYRULES, TRAIT } from '../data/rules';
 import { drz } from './drz';
 import { naVlaku } from '../game/souprava';
-import { dni, el, ic, im, itm, por, pct, zamek, prazdno, coChybi } from './kit';
+import { dni, el, ic, im, itm, por, pct, zamek, prazdno, coChybi, prekresli } from './kit';
 import { audio } from '../audio/audio';
 import { R } from '../core/rng';
 import { cenaMisky, doplatek, doUctu, jmeno, say, tvrdost, vyuctuj, type Miska } from '../game/people';
@@ -427,7 +428,22 @@ export class Panels {
         return void G.premisti(x.dataset.pre!);
       }
       if ((x = q('[data-hala]')) && !x.disabled) return halaOkno(this as any, x.dataset.hala!);
-      if ((x = q('[data-h]'))) this.captured(x.dataset.h!, true);
+      if ((x = q('[data-h]'))) {
+        // z pravidla se vrací na tentýž dům: seznam na stejném místě a ve stejném pořadí
+        const y = e.querySelector('.obd')?.scrollTop || 0,
+          rad = (e.querySelector('.tabh') as any)?._domy,
+          domu = () => {
+            this.base('domy');
+            const h = document.querySelector('#wn .tabh') as any;
+            if (!h) return;
+            h._domy = rad;
+            domyTab(this as any, h);
+            const o = h.querySelector('.obd');
+            if (o) o.scrollTop = y;
+          };
+        this.captured(x.dataset.h!, true, '', domu);
+        this.zpatky('Domy', domu);
+      }
     });
     draw();
   }
@@ -654,7 +670,7 @@ export class Panels {
         L.map((s, i) => {
           const c = M.get(s) || 0,
             z = side === 'a' && jeZam(s);
-          return s.n - c > 0 ? itm({ ...s, n: s.n - c }, side + i, z ? 'no' : '', z ? zamek(s) : '') : '';
+          return s.n - c > 0 ? itm({ ...s, n: s.n - c }, side + i, z ? 'no' : '', z ? zamek(s) : '') : `<div class="it pra">${im(s.i)}</div>`;
         }).join(''),
       /** Co se nabídne samo, když má hráč dorovnat váhu: nejdřív cennosti, pak materiál. Nic zamčeného, upraveného ani „nosit u sebe“. */
       volne = () =>
@@ -682,7 +698,10 @@ export class Panels {
         good = ok(),
         p = Math.round(clamp(38 + mod('trade') * 0.7 + mod('talk') * 0.4 - n.lvl * 5 - (n.hot.sml || 0) * 14, 5, 92)),
         dno = thr() <= 0.5;
-      e.innerHTML = `<div class="col pp"><h3><span>Ty</span><span>${Math.round(kg())}/${maxKg()} kg</span></h3><div class="gr scr">${list(A, my, 'a')}</div></div>
+      // seznam zůstane odrolovaný a pod myší zůstane totéž; miska vah se přitom doopravdy zhoupne
+      prekresli(
+        e,
+        `<div class="col pp"><h3><span>Ty</span><span>${Math.round(kg())}/${maxKg()} kg</span></h3><div class="gr scr">${list(A, my, 'a')}</div></div>
       <div class="mid col dk" style="display:flex;flex-direction:column;align-items:center;gap:8px"><div style="display:flex;gap:10px;align-items:center;width:100%">${por(n.por, true, 'pr')}<div class="sp pp" style="flex:1;min-height:0;margin:0;padding:8px 10px;font-size:15px">${msg}</div></div><svg viewBox="0 0 250 150" style="width:100%;max-width:250px"><g fill="#b08d3a" stroke="#3a2a0c" stroke-width="2"><path d="M121 40h8v84h-8z"/><path d="M85 124h80l8 14H77z"/><circle cx="125" cy="38" r="9"/><g style="transform:rotate(${-d}deg);transform-origin:125px 38px;transition:transform .45s cubic-bezier(.3,1.6,.5,1)"><path d="M35 34h180v7H35z"/><path d="M123 20h4v18h-4z"/></g>${[
         [37, Y, my.size],
         [213, -Y, his.size]
@@ -693,7 +712,8 @@ export class Panels {
         )
         .join('')}</g><path d="M125 12l-6 -9h12z" fill="${good ? '#9fd05a' : '#d8542e'}"/></svg>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%"><div class="pan">${pan(A, my, 'x')}${mince(rub)}</div><div class="pan">${pan(B, his, 'y')}${mince(-rub)}</div></div><button class="bt ${good ? 'g' : 'r'}" data-d="ok" style="width:100%" ${my.size || his.size ? '' : 'disabled'}>${ic('hand')}${good ? 'Plácnout si' : 'Nabídnout'}</button><button class="bt" data-d="dorovnat" style="width:100%" ${his.size && !good && volne().length ? '' : 'disabled'} data-tip="Dorovnat|Přidá z batohu cennosti a materiál, dokud to nebude stačit. Zamčené věci nechá být.">${ic('scales')}Dorovnat</button>${rubly()}<button class="bt" data-d="hagg" style="width:100%" ${his.size && !dno && (!good || rub > 0) ? '' : 'disabled'} data-tip="Smlouvat|${dno ? 'Níž už nepůjde.' : 'Když to vyjde, chce za svoje věci míň. Když ne, chce víc. Od čtvrtého pokusu za den se může urazit a odejít.'}">${ic('conv')}Smlouvat ${dno ? '' : pct(p)}</button><div class="kpr" style="margin:0">klik: jeden kus<br>Shift + klik: všechny</div></div>
-      <div class="col pp"><h3><span>${jmeno(n)}</span>${n.known ? `<span>${TRAIT[n.trait][0]}</span>` : ''}</h3><div class="gr scr">${list(B, his, 'b')}</div></div>`;
+      <div class="col pp"><h3><span>${jmeno(n)}</span>${n.known ? `<span>${TRAIT[n.trait][0]}</span>` : ''}</h3><div class="gr scr">${list(B, his, 'b')}</div></div>`
+      );
       (e as any)._p = p;
       // Pravá cena: kolik za kus dá zrovna tenhle člověk
       if (um('obcCena'))
@@ -981,6 +1001,8 @@ export class Panels {
     const G = this.G,
       e = this.win('board', '<div class="brd"></div>').firstElementChild as HTMLElement;
     audio.sfx('paper');
+    // lístky vzaté teď, dokud je nástěnka otevřená
+    const vzate = new Set<string>();
     /** Lístek: co, kde, za co. Vzatý jde vrátit, hotový odevzdat. */
     const listek = (j: Job, i: number, plno: boolean) => {
         const h = Math.min(j.n, G.jobHave(j)),
@@ -992,15 +1014,19 @@ export class Panels {
         `<h2 style="text-align:center;font-size:${s ? 20 : 26}px;color:var(--zar2);margin:${s ? '10px 0 8px' : '0 0 12px'}">${t}${s ? ` <small style="font:15px 'PT Mono';color:var(--t3)">${s}</small>` : ''}</h2>`;
     const draw = () => {
       const L = G.jobs2(),
-        nove = L.filter(j => !j.on),
-        moje = L.filter(j => j.on),
+        // čerstvě vzatý lístek zůstane, kde visel: další by jinak podjel pod myš
+        nove = L.filter(j => !j.on || vzate.has(j.id)),
+        moje = L.filter(j => j.on && !vzate.has(j.id)),
         plno = G.mamListku() >= 4;
-      e.innerHTML = `${nad('NÁSTĚNKA')}<div class="mono bab">Odměny hlídá bába z přízemí.</div><div class="slips">${nove.map((j, i) => listek(j, i, plno)).join('') || '<div class="mono">Všechno pryč. Ráno přibudou nové.</div>'}</div>${
-        moje.length
-          ? nad('VZAL' + (S.zena ? 'A' : '') + ' SIS', plno ? 'víc jich neuneseš' : `můžeš vzít ještě ${4 - G.mamListku()}`) +
-            `<div class="slips moje">${moje.map((j, i) => listek(j, i + 1, plno)).join('')}</div>`
-          : ''
-      }`;
+      prekresli(
+        e,
+        `${nad('NÁSTĚNKA')}<div class="mono bab">Odměny hlídá bába z přízemí.</div><div class="slips">${nove.map((j, i) => listek(j, i, plno)).join('') || '<div class="mono">Všechno pryč. Ráno přibudou nové.</div>'}</div>${
+          moje.length
+            ? nad('VZAL' + (S.zena ? 'A' : '') + ' SIS', plno ? 'víc jich neuneseš' : `můžeš vzít ještě ${4 - G.mamListku()}`) +
+              `<div class="slips moje">${moje.map((j, i) => listek(j, i + 1, plno)).join('')}</div>`
+            : ''
+        }`
+      );
     };
     draw();
     e.addEventListener('click', ev => {
@@ -1011,7 +1037,10 @@ export class Panels {
       if (!j) return draw(); // přes noc přibyly nové lístky
       if (G.jobHave(j) < j.n || (!j.on && j.k !== 'sezen')) {
         if (j.on) G.jobDrop(j);
-        else G.jobTake(j);
+        else {
+          G.jobTake(j);
+          vzate.add(j.id);
+        }
       } else {
         const g = G.jobDone(j);
         if (g.length) this.toast('Odměna: ' + g.map(s => (s.n > 1 ? s.n + '× ' : '') + it(s).cs).join(', '), 'gift', 2);
@@ -1030,7 +1059,7 @@ export class Panels {
     if (this.G.mode === 'boj') return;
     const e = this.win(
       'news',
-      `${novinyHtml(L, t, o)}<button class="bt" data-dal style="margin:12px auto 0;min-width:160px">${this.G.sleeping ? 'Vstávat' : 'Dál'}</button>`
+      `${novinyHtml(L, t, { ...o, veta: vetaDne(this.G) })}<button class="bt" data-dal style="margin:12px auto 0;min-width:160px">${this.G.sleeping ? 'Vstávat' : 'Dál'}</button>`
     );
     audio.sfx('paper');
     e.addEventListener('click', ev => {
@@ -1059,7 +1088,7 @@ export class Panels {
       b.dataset.w === '1' ? yes() : no();
     });
   }
-  captured(k: string, again = false, rec = '') {
+  captured(k: string, again = false, rec = '', potom?: () => void) {
     const G = this.G,
       [b, s] = k.split('/').map(Number),
       B = G.city.blds[b],
@@ -1085,6 +1114,7 @@ export class Panels {
       audio.sfx('clank');
       this.close();
       if (!again) this.banner('Teď tu platí tvoje', 'Rozsviť tu další okna');
+      potom?.();
     });
   }
   dead() {

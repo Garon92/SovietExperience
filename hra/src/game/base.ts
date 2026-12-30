@@ -1,4 +1,5 @@
 // Základna, dny, ovládnutí domů, cesta do jiného města. Rozšiřuje jádro hry.
+import { zapisDobro } from './oziveni';
 import { srovnejDvur } from './sousede';
 import { denVztahu, sparuj } from './vztahy';
 import { darPodz, vMetru } from './podzemi';
@@ -790,6 +791,7 @@ export class Hra extends Dvur {
     if (j.rub) kapsa(j.rub);
     stat('ukoly');
     this.xp(zkusenost(j));
+    zapisDobro(this, j);
     if (j.i !== 'dopis') povest('m', 1 + Math.min(3, (j.hod || 40) / 40));
     audio.sfx('loot_rare');
     this.save();

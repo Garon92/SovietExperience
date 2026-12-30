@@ -73,7 +73,10 @@ export function stavetDum(ui: Ui, ctvrt = false) {
       };
     }
   };
+  /** kdy hráč naposled vybíral: druhá půlka dvojkliku nesmí začít stavět */
+  let vybral = 0;
   const vyber = (id: string | null) => {
+    vybral = performance.now();
     d = id ? DRUHS[id] : null;
     if (id) posledni = id;
     L = d ? pozemky(G, d) : [];
@@ -105,6 +108,9 @@ export function stavetDum(ui: Ui, ctvrt = false) {
     const R = rozestavene(c),
       cn = ctvrtNejde(G),
       zaklada = (c.ctvrte || []).find(q => !q.ok);
+    // vybraný řádek zůstane pod myší, i když se nad ním sbalí ten předchozí
+    const klic = `.stvb[data-d="${d?.id || ''}"]`,
+      byl = zoz.querySelector<HTMLElement>(klic)?.getBoundingClientRect().top;
     zoz.innerHTML =
       R.map(p => {
         const s = STAVENI.find(s => s.k === p.k);
@@ -134,6 +140,8 @@ export function stavetDum(ui: Ui, ctvrt = false) {
                   cn === 'chybí materiál' ? coChybi(i => G.count(i), CTVRT.cena) : cn || undefined
                 )}>${ic('hammer')}Založit čtvrť</button></div>`
           }`);
+    const je = zoz.querySelector<HTMLElement>(klic)?.getBoundingClientRect().top;
+    if (byl != null && je != null) zoz.scrollTop += (je - byl) / (zoz.getBoundingClientRect().height / (zoz.offsetHeight || 1) || 1);
     zoz.querySelector('.std')?.scrollIntoView({ block: 'nearest' });
   };
   const zavri = () => {
@@ -155,6 +163,7 @@ export function stavetDum(ui: Ui, ctvrt = false) {
     }
     const s = t('[data-stavet]'),
       n = t('[data-ctvrt]');
+    if ((s || n) && performance.now() - vybral < 450) return;
     if (s && !s.disabled && d && L[sel]) {
       if (!zacniStavbu(G, d, L[sel])) return;
       const moje = L[sel].moje;

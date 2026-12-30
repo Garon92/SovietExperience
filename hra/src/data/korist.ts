@@ -10,13 +10,15 @@ const T = (s: string): L =>
       return [i, +v || 1, n ? +n : undefined] as [string, number, number?];
     });
 export const KORIST: Record<string, L> = {
-  kuchyn: T('mouka:4 repa:3 cibule:4:2 cesnek:3 suchary:3 kompot:3 sul:3 kava:1 med:1.5 salo:1.5 ryze:2 houby:1.5 varic:0.6 bylinky:1.5 svicka:2'),
-  lednice: T('kompot:5 maso:3 ryba:2 repa:3 salo:2.5 kaviar:0.4 vino:1 cibule:2'),
+  kuchyn: T(
+    'jablka:1.6:2 mouka:4 repa:3 cibule:4:2 cesnek:3 suchary:3 kompot:3 sul:3 kava:1 med:1.5 salo:1.5 ryze:2 houby:1.5 varic:0.6 bylinky:1.5 svicka:2'
+  ),
+  lednice: T('jablka:1.4:2 hrozny:0.8 kompot:5 maso:3 ryba:2 repa:3 salo:2.5 kaviar:0.4 vino:1 cibule:2'),
   obyvak: T(
     'kytara:0.8 deska:1.6 kazeta:1.6 vonavka:1.2 sputnik:1.4 misa:1.4 mic:0.8 dopis:2 medaile:0.9 ikona:0.5 televizor:0.9 film:1.4 kava:1 vino:0.8 mapa:0.4 dziny:0.4 petrolejka:0.7'
   ),
   satnik: T(
-    'kabat:1.6 parka:1 bunda:1.4 kulich:2 kepka:1.6 satek:1.8 sala:4 rukavice:4 holinky:2 kozich:0.5 papacha:0.6 tubetejka:0.6 plast:0.6 avoska:3 kukla:1.4 dziny:0.9 chalat:0.8 lyze:0.5 mic:0.6 spacak:0.7 krosna:0.25'
+    'seminka:1.6 kabat:1.6 parka:1 bunda:1.4 kulich:2 kepka:1.6 satek:1.8 sala:4 rukavice:4 holinky:2 kozich:0.5 papacha:0.6 tubetejka:0.6 plast:0.6 avoska:3 kukla:1.4 dziny:0.9 chalat:0.8 lyze:0.5 mic:0.6 spacak:0.7 krosna:0.25'
   ),
   botnik: T(
     'valenky:7 bagancata:7 holinky:5 rukavice:3 kulich:2.4 kepka:1.6 satek:1.6 kukla:2 noviny:4 klice:4 baterka:2 avoska:2 mic:1.4 lyze:1 latka:3'
@@ -41,13 +43,13 @@ export const KORIST: Record<string, L> = {
   zbrane: T(
     'revolver:2.2 obrez:1.2 sks:1.1 ppsh:0.8 svd:0.22 kulomet:0.12 granat:1.4:2 obusek:2 lopatka:1.6 kuse:0.7 sipky:1.5:2 raketnice:0.8 savle:0.5 kladivo:0.8 pancir:0.25 dalekohled:1 dynamit:0.5'
   ),
-  zasoby: T('mouka:5:2 suchary:5:2 sul:3 ryze:3 repa:3:2 cibule:3:2 kompot:4 kava:1.2 med:1 salo:2 obili:3:3 ryba:2 svicka:2:2'),
+  zasoby: T('jablka:2:3 mouka:5:2 suchary:5:2 sul:3 ryze:3 repa:3:2 cibule:3:2 kompot:4 kava:1.2 med:1 salo:2 obili:3:3 ryba:2 svicka:2:2'),
   auto: T(
-    'pneu:2 aku:1.2 guma:3 mapa:1 svetlice:0.8 film:0.6 trubka:1.6 kabel:1.4 srot:4:3 ropa:1 motor:0.16 sala:1 avoska:1.6 sklo:1.4 naradi:0.4 lozisko:1'
+    'seminka:1.4 pneu:2 aku:1.2 guma:3 mapa:1 svetlice:0.8 film:0.6 trubka:1.6 kabel:1.4 srot:4:3 ropa:1 motor:0.16 sala:1 avoska:1.6 sklo:1.4 naradi:0.4 lozisko:1'
   ),
-  autobus: T('pneu:2 guma:3 avoska:2 sklo:3 dopis:1.4 srot:4:3 kabel:1.4 propustka:0.4 talony:2:6 rukavice:2 aku:0.8 mic:0.8'),
+  autobus: T('seminka:3:2 pneu:2 guma:3 avoska:2 sklo:3 dopis:1.4 srot:4:3 kabel:1.4 propustka:0.4 talony:2:6 rukavice:2 aku:0.8 mic:0.8'),
   odpad: T('srot:5:2 sklo:3 papir:3 guma:2 bakelit:1.4 bavlna:1 cibule:1.4 dopis:1 avoska:1.4 kosa:0.12 repa:2 cement:0.6 trubka:0.8'),
-  kiosek: T('film:2 kava:1.4 kazeta:1.6 vonavka:1.4 mapa:2 suchary:3 talony:3:10 avoska:3 mic:1.6 deska:1.6 svicka:2'),
+  kiosek: T('seminka:4:2 film:2 kava:1.4 kazeta:1.6 vonavka:1.4 mapa:2 suchary:3 talony:3:10 avoska:3 mic:1.6 deska:1.6 svicka:2'),
   garaz: T(
     'pila:3 lyze:1.6 udice:2.4 kosa:1.2 krumpac:1.4 lopatka:1.4 aku:2 pneu:2.4 motor:0.35 cement:2 cihly:3:3 naradi:1.4 varic:1.2 petrolejka:2 past:1 trubka:3 cu:1.6 barva:3 krosna:0.5 ocel:2 srot:4:3 repa:2:2 holinky:2 spacak:1.2 svarecka:0.4 kladivo:1.2'
   ),
@@ -58,7 +60,7 @@ export const KORIST: Record<string, L> = {
   schranky: T('noviny:9 dopis:7 talony:4:6 klice:1.6 cigarety:2 papir:3 propustka:0.4 dolary:0.3 film:0.6'),
   // sklep: brambory, harampádí a občas zapomenutý poklad
   sklep: T(
-    'brambory:8:3 repa:5:3 kompot:5:2 okurky:5:2 cibule:4:2 uhli:6:3 lyze:1.6 svicka:3 trubka:2.4 srot:4:3 sklo:2 udice:1.4 samovar:0.7 pila:1.6 petrolejka:2 past:1.4 kosa:0.8 krumpac:1 vino:0.9 zlato:0.12 obrez:0.4 spacak:1 dynamit:0.25 lano:2.4 cement:1.6 kytara:0.4 kanystr:0.8 medaile:0.5'
+    'jablka:3:3 brambory:8:3 repa:5:3 kompot:5:2 okurky:5:2 cibule:4:2 uhli:6:3 lyze:1.6 svicka:3 trubka:2.4 srot:4:3 sklo:2 udice:1.4 samovar:0.7 pila:1.6 petrolejka:2 past:1.4 kosa:0.8 krumpac:1 vino:0.9 zlato:0.12 obrez:0.4 spacak:1 dynamit:0.25 lano:2.4 cement:1.6 kytara:0.4 kanystr:0.8 medaile:0.5'
   ),
   // co má obsah napsaný už na sobě: kdo otevře polici kompotů, čeká kompoty
   kompoty: T('kompot:12:3 okurky:8:3 med:2.4 cesnek:2.4:2 vino:1.6 houby:2 svicka:1.2 sklo:2:2'),

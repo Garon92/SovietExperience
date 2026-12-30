@@ -47,10 +47,10 @@ import { KRAJ } from '../data/kraje';
 import type { Box } from '../world/level';
 import { HROMADKA, uNohou, zapis } from '../game/odlozene';
 import { volby, pis } from './menu';
-import { ic, im, itm, zamek, facts, qn, score, U, imK, sg } from './kit';
+import { ic, im, itm, zamek, facts, qn, score, U, imK, sg, potrva } from './kit';
 import { drz } from './drz';
 import { maDomov, skladDoma } from '../game/svet';
-import { jdeRozebrat, kPlanu, rozeber, zbytky } from '../game/dilna';
+import { jdeRozebrat, kPlanu, rozeberVic, zbytky } from '../game/dilna';
 import { druhVeci } from '../data/dilna';
 import { Figura } from './figura';
 import { audio } from '../audio/audio';
@@ -59,7 +59,7 @@ import { titul } from '../game/smery';
 export const BATCSS = `
 .vyp h3 .plv{margin-left:auto;display:flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 4px;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);font:15px 'PT Mono';color:var(--t2);white-space:nowrap}.vyp h3 .plv .im{width:28px;height:28px}.vyp h3 .plv b{font:400 15px 'Russo One';color:var(--t0)}.vyp h3 .plv.z{color:var(--zle);box-shadow:inset 0 0 0 1px var(--zle)}.vyp h3 .plv.z b{color:var(--zle)}
 .btv{width:min(1240px,calc(100vw - 40px));height:min(720px,calc(100vh - 60px));display:grid;grid-template-columns:minmax(0,1fr) 356px;grid-template-rows:auto minmax(0,1fr) 116px;gap:10px 12px}
-.vyhl{grid-column:1/3;display:flex;align-items:center;gap:6px;padding-right:38px}.vyhl .tb{min-height:38px}.vyhl .tb[data-c] svg{font-size:20px}.vyhl .tb small{font:12px 'PT Mono';opacity:.75;margin-left:2px}.urv{display:flex;gap:3px;margin-left:auto;padding:4px;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2)}.urv button{width:20px;height:30px;border-radius:2px;opacity:.62;transition:opacity .1s;background:#8d8260;box-shadow:inset 0 0 0 1px #0006,inset 0 9px 10px -8px #fff6}.urv [data-u="1"]{background:var(--q1)}.urv [data-u="2"]{background:var(--q2)}.urv [data-u="3"]{background:var(--q3)}.urv [data-u="4"]{background:var(--q4)}.urv button:hover{opacity:.9}.urv .on{opacity:1;box-shadow:0 0 0 2px var(--t0)}.urv button:disabled{opacity:.14}.vyhl .raz{color:var(--t2);background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2)}.vyhl input{flex:0 1 150px;min-width:92px;width:0;height:38px;border-radius:3px;border:0;background:var(--p0);color:var(--t1);font:16px 'PT Mono';padding:0 12px;box-shadow:inset 0 0 0 1px var(--l2);user-select:text}.vyhl input::placeholder{color:var(--t3)}
+.vyhl{grid-column:1/3;display:flex;align-items:center;gap:6px;padding-right:38px}.vyhl .tb{min-height:38px}.vyhl .tb[data-c] svg{font-size:20px}.vyhl .tb small{font:12px 'PT Mono';opacity:.75;margin-left:2px}.urv{display:flex;gap:3px;margin-left:auto;padding:4px;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2)}.urv>svg{align-self:center;font-size:17px;color:var(--t2);margin:0 3px 0 2px}.urv button{width:20px;height:30px;border-radius:2px;opacity:.62;transition:opacity .1s;background:#8d8260;box-shadow:inset 0 0 0 1px #0006,inset 0 9px 10px -8px #fff6}.urv [data-u="1"]{background:var(--q1)}.urv [data-u="2"]{background:var(--q2)}.urv [data-u="3"]{background:var(--q3)}.urv [data-u="4"]{background:var(--q4)}.urv button:hover{opacity:.9}.urv .on{opacity:1;box-shadow:0 0 0 2px var(--t0)}.urv button:disabled{opacity:.14}.vyhl .raz{color:var(--t2);background:var(--p3);box-shadow:inset 0 0 0 1px var(--l2)}.vyhl input{flex:0 1 150px;min-width:92px;width:0;height:38px;border-radius:3px;border:0;background:var(--p0);color:var(--t1);font:16px 'PT Mono';padding:0 12px;box-shadow:inset 0 0 0 1px var(--l2);user-select:text}.vyhl input::placeholder{color:var(--t3)}
 .btl{display:grid;grid-template-columns:1fr;gap:12px;min-height:0}.btl.dva{grid-template-columns:1fr 1fr}
 .vyp{display:flex;flex-direction:column;border-radius:3px;padding:10px 12px;min-height:0;min-width:0;transition:box-shadow .12s}.vyp.cil{box-shadow:inset 0 0 0 3px #7d9a3a,inset 0 0 40px #4a41289c}
 .vyp h3{display:flex;align-items:center;gap:8px;font-size:18px;color:var(--t2);margin-bottom:8px}.vyp h3 svg{font-size:22px;color:var(--zar)}.vyp h3 .bt{min-height:32px;padding:3px 11px;font-size:13px}.vyp h3 .bt svg{font-size:18px;color:inherit}.vyp h3 .srv{margin-left:auto;display:flex;gap:5px;align-items:center}.vyp h3 .srv .bt{padding:3px 8px;gap:5px;white-space:nowrap}.vyp h3 .tb{min-height:32px;padding:4px 9px;font-size:13px;display:flex;gap:6px;align-items:center}.vyp h3 .tb svg{font-size:17px;color:inherit}
@@ -206,6 +206,8 @@ const RAZENI: [string, (a: St, b: St) => number][] = [
 ];
 /** Úroveň věci tak, jak ji ukazuje rámeček. */
 const uroven = (s: St) => s.q || 0;
+/** Kolik z hromádky: jeden kus, půlka, všechno. */
+const kusy3 = (n: number): [number, string][] => [[1, '1'], ...(n > 3 ? [[Math.floor(n / 2), '½'] as [number, string]] : []), [n, 'vše']];
 /** Kolik kusů naráz přidá krok u „nosit u sebe“: náboje po deseti. */
 const krokN = (s: St) => (it(s).cat === 'naboje' ? 10 : 1);
 /** Do čeho se odkládá: cizí skříň, nebo hromádka na zemi (`zem`). `b` = na čem se pozná, že ji hráč vybral do dna. */
@@ -295,7 +297,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       [['', 'Vše', 'bag'] as [DruhV | '', string, string], ...DRUHY_V]
         .map(c => `<button class="tb ${tab === c[0] ? 'on' : ''}" data-c="${c[0]}" data-tt="${c[1]}">${ic(c[2])}<small>${n(c[0])}</small></button>`)
         .join('') +
-      `<span class="urv">${QN.map((c, i) => `<button class="${jenQ === i ? 'on' : ''}" data-u="${i}" ${nu(i) ? '' : 'disabled'} data-tip="Jen ${c}|${jenQ === i ? 'Klik: zase všechno.' : 'Ukáže jen věci téhle úrovně.'}|máš=${nu(i)}"></button>`).join('')}</span><button class="tb raz" data-raz="1" data-tip="Řazení|Klik: druh, cena, váha, jméno, úroveň.">${ic('vyhybka')}${RAZENI[volby.raz % RAZENI.length][0]}</button><input placeholder="hledat" value="${hled.replace(/"/g, '')}" maxlength="18">`;
+      `<span class="urv">${ic('body')}${QN.map((c, i) => `<button class="${jenQ === i ? 'on' : ''}" data-u="${i}" ${nu(i) ? '' : 'disabled'} data-tip="Výbava: ${c}|${jenQ === i ? 'Klik: zase všechno.' : 'Zbraně a oděv téhle úrovně. Jídlo a materiál úroveň nemají.'}|kusů výbavy=${nu(i)}"></button>`).join('')}</span><button class="tb raz" data-raz="1" data-tip="Řazení|Klik: druh, cena, váha, jméno, úroveň.">${ic('vyhybka')}${RAZENI[volby.raz % RAZENI.length][0]}</button><input placeholder="hledat" value="${hled.replace(/"/g, '')}" maxlength="18">`;
   };
   const mriz = () => {
     odjelo();
@@ -388,7 +390,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
             : `${ic(icK(kam))}${jmK(kam)}${kam === 'sklad' ? palivoHtml() : ''}`
       }${
         k === 'store' && kam !== 'sklad' && kam !== TADY && kam !== DOMA && home
-          ? `<span class="srv"><button class="bt" data-vyl="1" ${sada('store').length ? '' : 'disabled'} data-tip="Vyložit|Všechno z auta do skladu.">${ic('crate')}Vyložit</button></span>`
+          ? `<span class="srv"><button class="bt" data-vyl="1" ${sada('store').length ? '' : 'disabled'} data-tip="Vše do skladu|Celý náklad (${sada('store').reduce((x, s) => x + s.n, 0)}×), i palivo a jídlo.">${ic('sklad')}Vše do skladu</button></span>`
           : ''
       }</h3><div class="vym">${
         l
@@ -500,7 +502,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
   const detail = () => {
     const D = q('.vyd');
     if (!sel) {
-      D.innerHTML = `<div class="rad"><span><b>Pravé tlačítko</b>použít, obléct</span>${kam ? `<span><b>Shift + klik</b>přendat vše</span><span><b>Shift + pravé</b>jeden kus, drž a jedou další</span>` : ''}<span><b>Tažení</b>${kam ? 'na postavu nebo vedle' : 'na postavu, ven z okna odložit'}</span></div>${prk()}`;
+      D.innerHTML = `<div class="rad"><span><b>Pravé tlačítko</b>použít, obléct</span>${kam ? `<span><b>Shift + klik</b>přendat hromádku</span><span><b>Shift + pravé</b>jeden kus, drž a jedou další</span>` : ''}<span><b>Tažení</b>${kam ? 'na postavu nebo vedle' : 'na postavu, ven z okna odložit'}</span></div>${prk()}`;
       return;
     }
     const s = sel,
@@ -524,19 +526,24 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
         ? ''
         : `<div class="kns" data-tip="Nosit u sebe|Kolik jich chceš mít v batohu. Doma i u vozu to srovná jedno tlačítko.|v batohu=${kusu(s.i)}|Klik na číslo: tolik, kolik máš teď"><small>nosit u sebe</small><span><button data-nos="-1">−</button><b data-nos="0">${n || '–'}</b><button data-nos="1">+</button></span></div>`
     }<div class="ac">${co(s)
-      .map(
-        a =>
-          `<button class="bt" data-x="${a[0]}"${
-            a[0] === 'roz'
-              ? ` data-tip="Rozebrat|Zbude: ${zbytky(s)
-                  .map(([i, k]) => `${k}× ${ITEMS[i].cs.toLowerCase()}`)
-                  .join(', ')}.${kPlanu(s.i) ? `|k plánu=${kPlanu(s.i)!.join(' z ')}` : ''}"`
-              : ''
-          }>${ic(a[1])}${a[2]}</button>`
-      )
+      .map(a => {
+        if (a[0] !== 'roz') return `<button class="bt" data-x="${a[0]}">${ic(a[1])}${a[2]}</button>`;
+        // celou hromádku naráz: potrvá to stejně jako po jednom, jen bez klikání
+        const tip = (k: number) =>
+          ` data-tip="Rozebrat${k > 1 ? ` ${k}×` : ''}|Zbude: ${zbytky(s)
+            .map(([i, m]) => `${m * k}× ${ITEMS[i].cs.toLowerCase()}`)
+            .join(', ')}.|potrvá=${potrva(15 * k)}${kPlanu(s.i) ? `;k plánu=${kPlanu(s.i)!.join(' z ')}` : ''}"`;
+        return s.n > 1
+          ? `<span class="prs"><i>${ic(a[1])}${a[2]}</i>${kusy3(s.n)
+              .map(([k, t]) => `<button data-x="roz" data-n="${k}"${tip(k)}>${t}</button>`)
+              .join('')}</span>`
+          : `<button class="bt" data-x="roz"${tip(1)}>${ic(a[1])}${a[2]}</button>`;
+      })
       .join('')}${P.map(a =>
       s.n > 1
-        ? `<span class="prs"><i>${ic(a[1])}${a[2]}</i>${[1, ...(s.n > 3 ? [Math.floor(s.n / 2)] : []), s.n].map((k, j, A) => `<button data-x="${a[0]}" data-n="${k}">${j === A.length - 1 ? 'vše' : j ? '½' : '1'}</button>`).join('')}</span>`
+        ? `<span class="prs"><i>${ic(a[1])}${a[2]}</i>${kusy3(s.n)
+            .map(([k, t]) => `<button data-x="${a[0]}" data-n="${k}">${t}</button>`)
+            .join('')}</span>`
         : `<button class="bt" data-x="${a[0]}">${ic(a[1])}${a[2]}</button>`
     ).join('')}</div>`;
   };
@@ -626,8 +633,9 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       const x = take(S.inv, s, n);
       if (x) odloz(x);
     } else if (a === 'roz') {
-      const z = rozeber(G, s);
-      if (z) ui.toast(z.map(([i, k]) => `+${k} ${ITEMS[i].cs}`).join(', '), 'recycle', 1);
+      const chci = Math.min(n, s.n),
+        z = rozeberVic(G, s, chci);
+      if (z) ui.toast((z.n < chci ? `Hotovo ${z.n} z ${chci}: ` : '') + z.z.map(([i, k]) => `+${k} ${ITEMS[i].cs}`).join(', '), 'recycle', 1);
       doDna();
     } else if (a === 'upr' || a === 'opr') return void ui.dilna('vybava', s, undefined, undefined, doDna);
     if (ui.cur !== 'bag') return;

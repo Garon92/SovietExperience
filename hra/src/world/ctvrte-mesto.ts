@@ -21,7 +21,8 @@ export const trzik = (m: Stavitel, x: number, z: number) => {
   m.misto(x - 1, z + 3, 'trh');
 };
 /** Řada stromů podél ulice. */
-const alej = (m: Stavitel, K: Stavebnice, x0: number, x1: number, z: number, krok = 7) => m.pas(K.strom[0][0], x0, z, x1, z, krok, 0, { sance: 0.85 });
+const alej = (m: Stavitel, K: Stavebnice, x0: number, x1: number, z: number, krok = 7) =>
+  m.pas(K.strom[0][0], x0, z, x1, z, krok, 0, { sance: 0.85 });
 export const MESTSKE_CTVRTE: Record<string, CtvrtDef> = {
   /** Střed městečka: krám, studna, rozhlas a pár domů kolem plácku. */
   naves: {
@@ -69,7 +70,8 @@ export const MESTSKE_CTVRTE: Record<string, CtvrtDef> = {
         kz = m.kvota;
       if (k === 'mestan') {
         // západní křídlo dostane třetinu, zbytek stojí v řadě vzadu
-        for (let i = 0, z = Z + 16; i < Math.max(1, Math.floor(kz / 3)) && z < Z + H - 10; i++, z += 9) L.push(m.dum('mestan', X + 1, z, 1, { tesne: true }));
+        for (let i = 0, z = Z + 16; i < Math.max(1, Math.floor(kz / 3)) && z < Z + H - 10; i++, z += 9)
+          L.push(m.dum('mestan', X + 1, z, 1, { tesne: true }));
         L.push(...m.rada(['mestan'], X + 1, X + W - 2, Z + 1, { mez: 0, tesne: true }));
         if (m.kvota > 0) L.push(...m.rada(['mestan'], X + 18, X + W - 2, Z + H - 13, { mez: 0, tesne: true }));
       } else {
@@ -225,11 +227,7 @@ export const MESTSKE_CTVRTE: Record<string, CtvrtDef> = {
         sz = H / kz,
         // domů je míň než míst: rozdělí se rovnoměrně, prázdné parcely zůstanou zahradou
         mist = kx * kz,
-        plne = new Set(
-          r
-            .shuf(Array.from({ length: mist }, (_, i) => i))
-            .slice(0, m.kvota)
-        );
+        plne = new Set(r.shuf(Array.from({ length: mist }, (_, i) => i)).slice(0, m.kvota));
       for (let j = 0; j < kz; j++)
         for (let i = 0; i < kx; i++) {
           const x = X + i * sx,
@@ -399,7 +397,10 @@ export const MESTSKE_CTVRTE: Record<string, CtvrtDef> = {
       const { X, Z, W, H, cx } = R(q),
         r = m.r,
         zd = Z + H - 10,
-        L = [m.dum('hangar', X + 4, Z + 4, 0, { ruin: m.ruin * 0.8 }), m.dum(r.pick(['kasarna', 'nadrazi'] as BK[]), X + W - 31, Z + 4, 0, { ruin: m.ruin * 0.8 })];
+        L = [
+          m.dum('hangar', X + 4, Z + 4, 0, { ruin: m.ruin * 0.8 }),
+          m.dum(r.pick(['kasarna', 'nadrazi'] as BK[]), X + W - 31, Z + 4, 0, { ruin: m.ruin * 0.8 })
+        ];
       m.sp.rect(X, zd - 5, X + W, zd + 6, 0, 235, 0.4);
       m.drzi(X, zd - 5, X + W, zd + 6);
       for (let i = 0; i < 6; i++) m.dlazba(X + 5 + i * 11, zd + 0.1, X + 10 + i * 11, zd + 0.8, 200);
@@ -440,11 +441,13 @@ export const MESTSKE_CTVRTE: Record<string, CtvrtDef> = {
       m.sp.rect(cx - 0.25, cz - b + 1, cx + 0.25, cz + b - 1, 2, 170, 0.15);
       for (const s of [-1, 1]) {
         m.sp.rect(cx + s * (a - 6) - 0.25, cz - 6, cx + s * (a - 6) + 0.25, cz + 6, 2, 170, 0.15);
-        for (const y of [-6, 6]) m.sp.rect(Math.min(cx + s * (a - 6), cx + s * a), cz + y - 0.25, Math.max(cx + s * (a - 6), cx + s * a), cz + y + 0.25, 2, 170, 0.15);
+        for (const y of [-6, 6])
+          m.sp.rect(Math.min(cx + s * (a - 6), cx + s * a), cz + y - 0.25, Math.max(cx + s * (a - 6), cx + s * a), cz + y + 0.25, 2, 170, 0.15);
       }
       m.drzi(cx - a + 1, cz - b + 1, cx + a - 1, cz + b - 1);
-      m.vec('branka', cx - a + 2, cz, -PI / 2);
-      m.vec('branka', cx + a - 2, cz, PI / 2);
+      // sítě patří za brankovou čáru, čelem do hřiště
+      m.vec('branka', cx - a + 2, cz, PI / 2);
+      m.vec('branka', cx + a - 2, cz, -PI / 2);
       if (!dum) for (const x of [-7, 7]) m.vec('tribuna', cx + x, cz - b - 6);
       for (const [x, z] of [
         [-a - 4, -b - 4],
@@ -537,7 +540,14 @@ export const MESTSKE_CTVRTE: Record<string, CtvrtDef> = {
       const { X, Z, W, H, cx } = R(q),
         r = m.r,
         L = [m.dum('stodola', X + 3, Z + 3, 0), m.dum(K.chalupy, X + W - 14, Z + 3, 0)],
-        co: Record<string, string> = { asie: 'bavlnik', kavkaz: 'vinice', jih: 'slunecnice', ukraj: 'slunecnice', kazach: 'kukurice', povolzi: 'kukurice' },
+        co: Record<string, string> = {
+          asie: 'bavlnik',
+          kavkaz: 'vinice',
+          jih: 'slunecnice',
+          ukraj: 'slunecnice',
+          kazach: 'kukurice',
+          povolzi: 'kukurice'
+        },
         k = co[m.kraj] || 'zelnik',
         w = k === 'vinice' ? 4 : 5;
       for (let z = Z + 20; z < Z + H - 3; z += 4) {

@@ -15,6 +15,7 @@ import { kratery } from './kratery';
 import { Stopy } from '../render/stopy';
 import { pokojMat, pokoje, Pokoj } from '../render/okna';
 import { Kour, Komin } from '../render/kour';
+import { JDOU, Rucicky } from './hodiny';
 import { rng, hash, clamp } from '../core/rng';
 export interface Shell {
   b: Bld;
@@ -336,6 +337,28 @@ export class CityView {
     m.castShadow = m.receiveShadow = true;
     this.root.add(m);
     this.chunks.set(k, m);
+  }
+  /** Hodiny, které někdo natáhl. */
+  private hodiny = new Map<Prop, Rucicky>();
+  /** Podle zápisu u hodin přidá nebo sundá živé ručičky a nastaví na nich čas. */
+  jdouHodiny(L: Prop[], t: number) {
+    for (const p of L) {
+      let h = this.hodiny.get(p);
+      if ((p.txt === JDOU && !p.off) !== !!h) {
+        h?.dispose();
+        this.hodiny.delete(p);
+        if (!h) this.hodiny.set(p, (h = new Rucicky(p, this.pm)));
+        else h = undefined;
+        if (h) this.root.add(h.root);
+        this.rechunk(p);
+      }
+      h?.cas(t);
+    }
+    for (const [p, h] of this.hodiny)
+      if (!L.includes(p)) {
+        h.dispose();
+        this.hodiny.delete(p);
+      }
   }
   rechunk(p: { x: number; z: number }) {
     this.chunk(this.chk(p));

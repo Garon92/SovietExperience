@@ -8,11 +8,13 @@ const K = path.join(import.meta.dirname, '../..'),
   F = path.join(K, `.tmp/dostavba-${process.pid}.html`);
 let zle = 0;
 const ok = (o, b, t = '') => (b || zle++, console.log(b ? '  ok   ' : 'CHYBA  ', o, b ? '' : JSON.stringify(t)));
+const HRA = fs.readFileSync(path.join(K, '.tmp/robot.html'), 'utf8'),
+  STAVI = [...HRA.matchAll(/function (zacniStavbu\d*)\([^)]*\) \{([\s\S]{0,120})/g)].find(q => q[2].includes('stavetNejde'))[1];
 fs.writeFileSync(
   F,
-  fs
-    .readFileSync(path.join(K, '.tmp/robot.html'), 'utf8')
-    .replace('window.se = {', 'window.zk={DRUHS,pozemky,zacniStavbu,kusy,dvereU,dayN};window.se = {')
+  HRA
+    // „zacniStavbu“ jsou ve hře dvě a sestavení jim jména přečísluje: bere se ta, která chce parcelu
+    .replace('window.se = {', () => `window.zk={DRUHS,pozemky,zacniStavbu:${STAVI},kusy,dvereU,dayN};window.se = {`)
 );
 const p = await open(`file://${F}?auto=hornik&seed=4242&kraj=sever&q=0`, { w: 1280, h: 760, dpr: 1, limit: 300000, jenTohle: true });
 try {

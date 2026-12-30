@@ -329,6 +329,8 @@ for (const sleva of [0, 1])
     for (const e of E) {
       G.me.x = e.out[0];
       G.me.z = e.out[1];
+      G.me.px = e.out[0] + 0.5;
+      G.me.pz = e.out[1] + 0.5;
       cil = null;
       const q = kamUkol(ui, 'vchod');
       if (q?.t !== 'Vejdeš dovnitř.') {

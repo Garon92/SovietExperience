@@ -175,7 +175,9 @@ export const RECEPTY: Recept[] = [
     svicka|5|salo latka|1|20
     mydlo|4|salo drevo:2|1|60
     salo|2|maso:2 sul|1|60
-    kompot|2|repa cukr voda|1|40`
+    kompot|2|repa cukr voda|1|40
+    kompot.j|2|jablka:3 voda|1|30
+    vino.h|2|hrozny:5 cukr|1|60`
   )
 ];
 export const RECM: Record<string, Recept> = Object.fromEntries(RECEPTY.map(r => [r.id, r]));

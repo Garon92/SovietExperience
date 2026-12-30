@@ -6,6 +6,7 @@ import { patraBytu } from './byty';
 import type { BK, Bld } from './panelak';
 import { patraVeze, VEZ_D, VEZ_L, VEZ_P } from './moskva-vez';
 import { pudorysVlaku, VAG_D, vlakTed } from '../data/vagony';
+import { sklepni, verejna } from './pudorysy2';
 const rep = (r: [string, number][]) => r.flatMap(([s, n]) => Array(n).fill(s) as string[]);
 /** r = [řádek, kolikrát], map = písmeno → místnost, doors = dvojice s dveřmi ('X!' = vchod), volne = dvojice bez zdi. */
 const T = (r: [string, number][], map: Record<string, RT>, doors: string, volne = ''): Tpl => ({
@@ -484,6 +485,17 @@ const SKL_CH = T(
   { H: 'sklep', S: 'sklep' },
   'H0 HS'
 );
+/** Kamenný sklep pod dřevěným domem: brambory, soudky a schody do dvora. */
+const SKL_D = T(
+  [
+    ['AAAAA0000BBBBB', 4],
+    ['HHHHHHHHHHCCCC', 4]
+  ],
+  { A: 'sklep', B: 'sklep', C: 'sklep', H: 'chodba_b' },
+  'HA H0 HB HC'
+);
+/** Sklep, který dostane dům bez sklepa, když pod ním má být vchod do podzemí města. */
+export const sklepPod = (kind: BK) => (kind === 'drevak' ? SKL_D : SKL_P);
 /** Štola: vylámané chodby ve skále, na koncích sloje. Pokaždé jiná. hl = hloubka od 1. */
 export function stola(r: Rng, hl: number, dna: boolean): Tpl {
   const W = 34,
@@ -665,10 +677,12 @@ export function pudorysy(kind: BK, r: Rng, n: number, floors: number, o: { pod?:
   } else {
     const z = r.ch(0.5),
       m = (t: Tpl) => (z ? mirror(t) : t),
-      t = d.t!;
+      t = d.t!,
+      V = verejna(kind, r, floors);
     // přízemí, běžná patra, u tří druhů i vlastní poslední patro
     const P: Tpl[] = [];
-    for (let f = 0; f < floors; f++) P.push(m(t.length > 2 && f === floors - 1 && f > 0 ? t[2] : t[Math.min(f, 1, t.length - 1)]));
+    if (V) P.push(...V);
+    else for (let f = 0; f < floors; f++) P.push(m(t.length > 2 && f === floors - 1 && f > 0 ? t[2] : t[Math.min(f, 1, t.length - 1)]));
     tpl = [P[0]];
     patra = [P];
   }
@@ -678,6 +692,6 @@ export function pudorysy(kind: BK, r: Rng, n: number, floors: number, o: { pod?:
     pod =
       kind === 'dul'
         ? Array.from({ length: np }, (_, i) => stola(rng(r.int(1, 1e9)), i + 1, i === np - 1))
-        : Array.from({ length: Math.min(np, d.tp!.length) }, (_, i) => mir(d.tp![i]));
+        : Array.from({ length: Math.min(np, d.tp!.length) }, (_, i) => mir(sklepni(kind, r) ?? d.tp![i]));
   return { tpl, patra, pod };
 }

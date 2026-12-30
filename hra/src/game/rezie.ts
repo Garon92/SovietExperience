@@ -1,4 +1,5 @@
 // Režisér: vybere situaci podle toho, kde hráč je, co mu chybí a co dlouho neviděl. Umí i následky.
+import { zajizdi } from './nadrazi';
 import { dejPohlednici } from './pohlednice';
 import { domuLide, volnoDoma, volnoJmen, oken } from './obyvatele';
 import { kMestu, obecM, misto, jeMale, hlasMista, odVlaku, type Male } from '../data/mista';
@@ -167,6 +168,7 @@ export function kontext(G: Hra, kde: Kde): Kon {
     kamna: (c.stations.kamna || 0) > 0,
     vchodu: B?.tpl.length || 0,
     nahore: !B || c.base.floor >= B.floors - 1,
+    vlak: !cesta && !!G.city?.trat && zajizdi(),
     kraj: (cil && R.ch(0.5) ? cil.kraj : c.kraj || m?.kraj) || 'stred',
     pop: m?.pop || 3,
     tag: t => !!m?.tags?.includes(t as any),

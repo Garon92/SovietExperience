@@ -11,10 +11,11 @@ import { jezdiVlaky } from './koleje';
 import { cM, viM, vMoskve } from './moskva';
 import { mokro, tma } from './nebe';
 import type { Kde } from './zvuk';
+import { JDOU } from '../world/hodiny';
 
 // ——— věci, které zní ———
 /** [zvuk, odkud je slyšet (m), podmínka, síla]; proud = jen když jde elektřina, hori = jen když v tom hoří. */
-type Zni = [ZvukVeci, number, ('proud' | 'hori' | 'den' | 'leto' | 'vecer' | 'mraz')?, number?];
+type Zni = [ZvukVeci, number, ('proud' | 'hori' | 'den' | 'leto' | 'vecer' | 'mraz' | 'jdou')?, number?];
 const VENKU: Partial<Record<PropKind, Zni>> = {
     ohniste: ['ohen', 13, 'hori'],
     barel: ['ohen', 11, 'hori', 0.8],
@@ -23,7 +24,7 @@ const VENKU: Partial<Record<PropKind, Zni>> = {
     transformator: ['trafo', 11, 'proud'],
     stozar_vn: ['trafo', 9, 'proud', 0.5],
     vyveska: ['neon', 8, 'proud'],
-    hodiny_ulice: ['hodiny', 7, 'proud', 0.8],
+    hodiny_ulice: ['hodiny', 7, 'jdou', 0.8],
     kasna: ['voda', 13, 'proud'],
     pumpa: ['kapka', 6, undefined, 0.7],
     kolonka: ['kapka', 6, undefined, 0.8],
@@ -73,7 +74,7 @@ const VENKU: Partial<Record<PropKind, Zni>> = {
   },
   /** Domácí hodiny visí nad tím, co v bytě stojí nejspíš. */
   HODINY: PropKind[] = ['stenka', 'knihovna', 'linka', 'truhla_malovana'];
-type Zdroj = { id: string; x: number; z: number; zn: Zni; p?: { on?: boolean; off?: boolean; zhasle?: boolean } };
+type Zdroj = { id: string; x: number; z: number; zn: Zni; p?: { on?: boolean; off?: boolean; zhasle?: boolean; txt?: string } };
 let zdroje: Zdroj[] = [],
   /** pro kterou ulici nebo patro seznam platí a dokdy */ ceho: unknown = null,
   plati = 0;
@@ -122,6 +123,8 @@ export function kolem(G: Game, kde: Kde) {
     T = temp(),
     plat = (z: Zdroj) => {
       const c = z.zn[2];
+      // zastavené hodiny netikají
+      if (c === 'jdou') return z.p?.txt === JDOU;
       if (c === 'proud') return (proud || (!!F && doma)) && z.p?.on !== false;
       // ohniště, o které se nikdo nestará, nepraská, dokud ho hráč nerozdělá
       if (c === 'hori') return !z.p?.zhasle && (!!z.p?.on || (!F && !!G.city.ohen && z.p?.on !== false && z.zn[0] === 'ohen'));

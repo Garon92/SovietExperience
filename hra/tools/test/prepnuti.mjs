@@ -58,10 +58,11 @@ try {
   await p.wait(400);
   let z = await dny(4242);
   ok('záloha dne je jeho ráno a večer ji nepřepíše', z.length === 4 && z.every(x => x[1] === 8) && z[0][0] === 15, z);
-  // nepřečtená zpráva z noci a hodina hraní, kterou ještě nic neuložilo
-  await p.eval("se.S.ceka={r:null,dni:0,noc:['Doma. Zkouška: byla tma.'],vz:[]};se.S.t+=25;se.S.rub=4321;1");
+  // nepřečtená zpráva z noci a hodina hraní, kterou ještě nic neuložilo; ranní noviny ji do přepnutí ukázat nesmí
+  await p.eval("se.G.ranoTed=()=>{};se.S.ceka={r:null,dni:0,noc:['Doma. Zkouška: byla tma.'],vz:[]};se.S.t+=25;se.S.rub=4321;1");
   const t1 = await p.eval('se.S.t');
   await prepni('Eva');
+  await p.eval('delete se.G.ranoTed;1');
   let v = await zalohy();
   const petr = v['v4:svet4242'];
   ok('při přepnutí se uloží i poslední minuty', petr?.[1] >= t1 && petr[2] === 'Petr', petr);

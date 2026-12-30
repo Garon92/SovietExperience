@@ -681,6 +681,8 @@ export class Stavby {
   private mezera = 0;
   private chybi: [number, number][] = [];
   private dira() {
+    // kdo zrovna píše jméno šablony, toho pás do ruky nevyruší: počká, až dopíše
+    if (this.e?.contains(document.activeElement) && document.activeElement?.matches('input,textarea')) return;
     const D = this.G.chybiPas(),
       n = this.mezera;
     this.mezera = D.length;

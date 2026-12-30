@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GB } from '../render/geo';
 import { WU } from '../render/materials';
-import { hash, rng } from '../core/rng';
+import { clamp, hash, rng } from '../core/rng';
 import { AUTA3D, DEF_AUTA } from '../world/auta3d';
 import { ROZTEC, vuzZvenku } from '../world/vagony3d';
 import { celyVlak, delkaNavic, delkaSame, MEZERA, meziVozy, SAMA } from '../world/vlak-celek';
@@ -10,6 +10,8 @@ import { kolejnice } from '../world/krajina';
 import { bezSnehu } from '../world/vlak-zima';
 import { stupen, upV } from '../data/tuning';
 import { AUT, poKoleji } from '../data/auta';
+import { vezeCo } from '../game/doprava';
+import type { Auto } from '../game/obchod';
 import { autoIm } from './kit';
 import { SEZ } from '../world/sezona';
 
@@ -147,12 +149,17 @@ const predek = (t: string, up?: string[]) => [0, 0, 1.6, 2][stupen(up, 'pluh')] 
 export const delkaLoko = (t: string, up?: string[]) => (DEF_AUTA[t]?.w || 10) + 0.8 + predek(t, up);
 export const fotoLoko = (a: { t: string; st: number; up: string[] }, mat: THREE.Material) =>
   foto(
-    `l:${a.t}:${Math.round(a.st / 20)}:${a.up.join()}`,
+    `l:${a.t}:${Math.round(a.st / 20)}:${plnost(a)}:${a.up.join()}`,
     delkaLoko(a.t, a.up),
     mat,
-    g => AUTA3D[a.t](g, g.r, { st: a.st, up: a.up, nak: 0.6, on: true, bezKoleji: true } as any),
+    g => AUTA3D[a.t](g, g.r, { st: a.st, up: a.up, nak: plnost(a), on: true, bezKoleji: true } as any),
     predek(a.t, a.up) / 2
   );
+/** Jak plné je auto na obrázku: prázdné, třetina, dvě třetiny, plné. Stejně ho hráč vidí stát venku. */
+const plnost = (a: { t: string }): number => {
+  const nak = (a as { nak?: unknown }).nak;
+  return Array.isArray(nak) ? Math.ceil(clamp(vezeCo(a as Auto) / (AUT[a.t].bedny || 1), 0, 1) * 3) / 3 : 0;
+};
 /** Odkud se na vylepšovaný vlak kouká: celý stroj, jen předek, vozy za ním, nebo jedna ozdoba. */
 export type Zaber = 'lok' | 'celo' | 'zad' | 'vuz' | 'oz' | 'jeden';
 /** Velký obrázek do okna vylepšování: vlak stojí na koleji, zepředu z boku. `px` = šířka a výška v bodech. */
@@ -178,12 +185,12 @@ export function fotoVylep(
       oz: [[fx + 6.5 * m, 3.4 * m + 0.4, 4.4 * m], [fx - 2 * m, a.t === 'motorova' ? 1.34 : 2.1, 0], 17]
     };
   return vyfot(
-    `h:${zb}:${kde}:${a.t}:${Math.round(a.st / 20)}:${(zb === 'jeden' ? a.vag || [] : V).join()}:${a.up.join()}:${px.join()}`,
+    `h:${zb}:${kde}:${a.t}:${Math.round(a.st / 20)}:${plnost(a)}:${(zb === 'jeden' ? a.vag || [] : V).join()}:${a.up.join()}:${px.join()}`,
     px[0],
     px[1],
     mat,
     g => {
-      const vz = { st: a.st, up: a.up, nak: 0.6, on: true, bezKoleji: true };
+      const vz = { st: a.st, up: a.up, nak: plnost(a), on: true, bezKoleji: true };
       // jeden vagon zblízka i se sousedy
       if (zb === 'jeden')
         return void a.vag!.forEach(
@@ -220,7 +227,7 @@ export function fotoOdkud(
     px[1],
     mat,
     g => {
-      const vz = { st: a.st, up: a.up, nak: 0.6, on: true, bezKoleji: true };
+      const vz = { st: a.st, up: a.up, nak: plnost(a), on: true, bezKoleji: true };
       if (poKoleji(a.t)) celyVlak(g, a.t, a.vag || [], vz);
       else AUTA3D[a.t](g, g.r, vz as any);
     },
@@ -240,11 +247,11 @@ export function fotoMoje(a: { t: string; st: number; up: string[] }, mat: THREE.
     kol = poKoleji(a.t),
     d = w * (kol ? 0.74 : 0.7) + 1.9;
   return vyfot(
-    `m:${a.t}:${Math.round(a.st / 20)}:${a.up.join()}`,
+    `m:${a.t}:${Math.round(a.st / 20)}:${plnost(a)}:${a.up.join()}`,
     640,
     400,
     mat,
-    g => AUTA3D[a.t](g, g.r, { st: a.st, up: a.up, nak: 0.6, on: true, bezKoleji: true } as any),
+    g => AUTA3D[a.t](g, g.r, { st: a.st, up: a.up, nak: plnost(a), on: true, bezKoleji: true } as any),
     () => {
       const c = new THREE.PerspectiveCamera(26, 1.6, 0.5, 160);
       c.position.set(d * 0.95, d * 0.62 + h * 0.4, d * 1.12);
@@ -254,8 +261,6 @@ export function fotoMoje(a: { t: string; st: number; up: string[] }, mat: THREE.
     kol ? () => kolejnice(-w / 2 - 0.4, w / 2 + 0.4, 0) : undefined
   );
 }
-/** Obrázek vlastního auta do okna; dokud na něm nic není, stačí ten společný. */
+/** Obrázek vlastního stroje do okna: takový, jaký je, i s tím, kolik veze a co je na něm přidělané. Loď a letadlo taky. */
 export const mojeIm = (a: { t: string; st: number; up: string[]; jm?: string }, mat: THREE.Material): string =>
-  /silnice|koleje/.test(AUT[a.t].kudy) && upV(a).length
-    ? `<img class="aim" style="background:none;object-fit:contain" src="${fotoMoje({ ...a, up: upV(a) }, mat)}" alt="">`
-    : autoIm(a.t);
+  AUTA3D[a.t] ? `<img class="aim" style="background:none;object-fit:contain" src="${fotoMoje({ ...a, up: upV(a) }, mat)}" alt="">` : autoIm(a.t);

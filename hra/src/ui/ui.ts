@@ -36,6 +36,7 @@ import type { Entry } from '../world/estate';
 import { dlazdiceVeci, type Flat } from '../world/interior';
 import { jmenoDomu, jmenoPatra, obytny, schodyKam } from '../world/domy';
 import { jedeVlak, naVlaku, vlakJa } from '../game/souprava';
+import { cizi } from '../game/spolucestujici';
 import { koupel } from '../game/paluba';
 import { miniTrat } from './mini-trat';
 import { vagony } from './vlak';
@@ -105,6 +106,7 @@ import { dverePop, vchodPop, nadPop, oknoPop, smiVic, soused, trezorPop } from '
 import { bytDomovnika, jeDomovnik, kdeDomovnik } from '../game/domovnik';
 import { halaOkno } from './tovarna';
 import { vchodHaly } from '../game/tovarna';
+import { znackyKasy } from './kasa';
 import type { Hala } from '../core/state';
 import * as umim from '../game/umim';
 import { UCINKY } from '../data/ucinky';
@@ -1156,9 +1158,14 @@ export class Ui extends Panels implements UI {
       if (F.f === 0 && F.exit && G.rule('darek') && !G.house(F.b.id, F.sec).gift)
         o.push({ k: 'gift', p: [F.exit[1][0] + 1.5, y + 1, F.exit[1][1] - 0.5], ic: 'gift', c: 'p l', l: 'Nechat dárek', f: () => G.gift() });
       if (G.isHome()) {
-        let bed = 0,
-          stul = 0;
+        // doma jednou za byt, ve vlaku jednou za vagon: každý vůz má svoje postele i stoly
+        const uz = new Set<string>(),
+          jednou = (co: string, p: { room: number }) => {
+            const kl = naVlaku() ? co + p.room : co;
+            return uz.has(kl) ? '' : (uz.add(kl), kl);
+          };
         const vagon = naVlaku() ? new Set<number>() : null;
+        let kl = '';
         for (const p of F.puts) {
           if (F.rooms[p.room]?.flat !== rm?.flat && !G.visRooms.has(p.room)) continue;
           const P: [number, number, number] = [p.x, y + 1.5, p.z],
@@ -1185,31 +1192,34 @@ export class Ui extends Panels implements UI {
           // kuchyň v jídelním voze: vaří se na ní stejně jako na kamnech
           else if (k === 'linka' && naVlaku())
             o.push({ k: 'hrnec' + p.x, p: P, ic: 'kotlik', c: '', l: 'Vařit', f: () => G.act(dlazdiceVeci(p), true, () => this.hrnec()) });
-          else if (!bed && ['postel', 'palanda', 'pohovka'].includes(k)) {
-            bed = 1;
-            o.push({ k: 'bed', p: P, ic: 'bed', c: '', l: 'Spát', f: () => G.act(dlazdiceVeci(p), true, () => this.rest()) });
-          } else if (!stul && STOLKY.has(k) && spoluhraci(G as any).length) {
-            stul = 1;
-            o.push({
-              k: 'karty',
-              p: [p.x, y + 1.25, p.z],
-              ic: 'karty',
-              c: '',
-              l: 'Karty',
-              f: () => G.act(dlazdiceVeci(p), true, () => karty(this as any))
-            });
-          } else if (k === 'ponk') o.push({ k: 'ponk', p: P, ic: 'hammer', c: '', l: 'Dílna', f: () => this.dilna() });
+          else if (['postel', 'palanda', 'palanda_voj', 'pohovka'].includes(k)) {
+            // na lůžku, kde leží cizí cestující, se nabízet nebude
+            if (cizi(p)) continue;
+            if ((kl = jednou('bed', p)))
+              o.push({ k: kl, p: P, ic: 'bed', c: '', l: 'Spát', f: () => G.act(dlazdiceVeci(p), true, () => this.rest()) });
+          } else if (STOLKY.has(k) && spoluhraci(G as any).length) {
+            if ((kl = jednou('karty', p)))
+              o.push({
+                k: kl,
+                p: [p.x, y + 1.25, p.z],
+                ic: 'karty',
+                c: '',
+                l: 'Karty',
+                f: () => G.act(dlazdiceVeci(p), true, () => karty(this as any))
+              });
+          } else if (k === 'ponk') (kl = jednou('ponk', p)) && o.push({ k: kl, p: P, ic: 'hammer', c: '', l: 'Dílna', f: () => this.dilna() });
           else if (k === 'siciak' && G.c.stations.sici)
-            o.push({ k: 'sici', p: P, ic: 'sicistroj', c: '', l: 'Šít', f: () => this.dilna('vyrob', undefined, 'sici') });
+            (kl = jednou('sici', p)) && o.push({ k: kl, p: P, ic: 'sicistroj', c: '', l: 'Šít', f: () => this.dilna('vyrob', undefined, 'sici') });
           else if (k === 'lekar' && G.c.stations.lekar)
-            o.push({
-              k: 'lek',
-              p: P,
-              ic: 'plus',
-              c: '',
-              l: 'Ošetřovna',
-              f: () => G.act(dlazdiceVeci(p), true, () => this.dilna('vyrob', undefined, 'lekar'))
-            });
+            (kl = jednou('lek', p)) &&
+              o.push({
+                k: kl,
+                p: P,
+                ic: 'plus',
+                c: '',
+                l: 'Ošetřovna',
+                f: () => G.act(dlazdiceVeci(p), true, () => this.dilna('vyrob', undefined, 'lekar'))
+              });
           else if (k === 'zbrojnice' && G.c.stations.zbrojnice)
             o.push({
               k: 'zbr' + p.x,
@@ -1467,6 +1477,7 @@ export class Ui extends Panels implements UI {
     }
     o.push(...(F ? pohDoma(this) : pohZnacky(this)));
     if (G.city.vyst && !F) o.push(...znackyVystavy(G as any));
+    if (F?.b.kind === 'nadrazi') znackyKasy(this, o);
     return znackyKram(this, znackyPodz(this, znackyMetro(G as any, znackyUlice(G as any, znackyVez(G as any, uvodZnacky(G as any, o) as Mk[])))), D);
   }
   /** Místo z pohlednice: stará fotka přes dnešek a vlastní snímek. */
@@ -2154,8 +2165,8 @@ export class Ui extends Panels implements UI {
     if (!ok) return ['search', 'nic neslyšíš'];
     if (!al) return ['quiet', 'ticho'];
     if (L.every(umim.uspany)) return ['sleep', 'někdo chrápe'];
-    // bez proudu televize nehraje, slyšet je jen člověk
-    const tv = this.G.maProud(F.b.id);
+    // televize hraje, jen když tam nějaká stojí a jde; jinak je slyšet člověk
+    const tv = F.puts.some(p => p.k === 'televize' && p.on && !p.broken && F.rooms[p.room]?.flat === d.flat);
     return (
       (
         {

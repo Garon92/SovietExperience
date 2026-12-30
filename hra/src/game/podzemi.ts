@@ -10,7 +10,7 @@ import { S, add, clamp, cityS, dayN, has, it, mk, stat, dnes, pouzij, maxHp, nab
 import { DRUHY_P, podzemiM, type DruhP } from '../data/podzemi';
 import { hash, R, rng } from '../core/rng';
 import { audio } from '../audio/audio';
-import { obytny, hloubka } from '../world/domy';
+import { obytny, hloubka, jeDum, sklepPod } from '../world/domy';
 import { najdiMisto, pridej, svetlo } from '../world/pridane';
 import { pudorysP, sloupSvetla, vodaMesh, vodyP } from '../world/podzemi';
 import { jeMale, obecM } from '../data/mista';
@@ -62,6 +62,11 @@ export function postavPodzemi(c: City, E: Estate) {
   if (!d || c.gen !== 2) return;
   let pz = c.pz;
   const maSklep = (i: number) => !!E.blds[i] && obytny(E.blds[i]) && hloubka(E.blds[i]) === 1;
+  // v dřevěných městech sklepy nejsou: jeden dům ho dostane, jinak by se dolů nedalo dostat
+  if (pz ? !maSklep(pz.b) : !E.blds.some(b => maSklep(b.id))) {
+    const b = pz ? E.blds[pz.b] : E.blds.filter(q => obytny(q) && !jeDum(q) && !hloubka(q)).sort((a, q) => a.x + a.z - q.x - q.z)[0];
+    if (b && obytny(b)) b.pod = [sklepPod(b.kind)];
+  }
   if (!pz) {
     const vlastni = maDomov(c) && maSklep(c.base.b),
       L = E.blds.filter(b => maSklep(b.id)),
@@ -138,6 +143,31 @@ export function mistoU(F: Floor, k: string): P2 | null {
       if (F.lvl.in(Math.floor(b[0]) + x, Math.floor(b[1]) + z) && F.lvl.free(Math.floor(b[0]) + x, Math.floor(b[1]) + z))
         L.push([Math.floor(b[0]) + x, Math.floor(b[1]) + z]);
   return L.sort((p, q) => dal(p) - dal(q))[0] || null;
+}
+/** Čím se odsud dá vylézt: schody do sklepa a poklopy, které už povolily. Od nejbližšího; počítá se i s cestou nahoře až k `kam`. */
+export function vylezyDole(G: Hra, kam?: P2): { i: number; at: P2; p: P2; d: number }[] {
+  const F = G.floor,
+    pz = pzTady();
+  if (!podMestem(F) || !pz) return [];
+  const en = G.city.entries.find(e => e.b === F!.b.id && e.sec === F!.sec),
+    od: P2 = [G.me.x, G.me.z],
+    L: { i: number; at: P2; p: P2 }[] = [];
+  if (F!.up && en) L.push({ i: -1, at: F!.up.at, p: en.out });
+  for (const i of pz.o) {
+    const m = pz.p[i],
+      u = m && mistoU(F!, 'z' + i);
+    if (u) L.push({ i, at: u, p: [Math.round(m[0]), Math.round(m[1]) + 1] });
+  }
+  return L.flatMap(q => {
+    const c = q.at[0] === od[0] && q.at[1] === od[1] ? [] : F!.lvl.path(od, q.at, { near: false });
+    return c ? [{ ...q, d: c.length + (kam ? Math.hypot(kam[0] - q.p[0], kam[1] - q.p[1]) : 0) }] : [];
+  }).sort((a, b) => a.d - b.d);
+}
+/** Kde na ulici by hráč byl, kdyby teď vylezl nejkratší cestou. Venku je to přímo jeho místo. */
+export function naUliciBy(G: Hra): P2 {
+  const F = G.floor;
+  if (!F) return [G.me.px, G.me.pz];
+  return vylezyDole(G)[0]?.p || G.city.entries.find(e => e.b === F.b.id && e.sec === F.sec)?.out || [G.me.x, G.me.z];
 }
 export function opustPodz(/** jen se překresluje, hráč tu zůstává */ prekresli = false) {
   const q = D;

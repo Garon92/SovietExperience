@@ -524,6 +524,9 @@ export const VAGONY: VagonD[] = [
       ['trezor', 11, 0],
       ['kober_zem', 2, 1],
       ['kober_zem', 7, 1],
+      // na pohovkách se cestující vyspí
+      ['pohovka', 3, 3, Z],
+      ['pohovka', 7, 3, Z],
       ['lampa', 0, 3, Z, 1],
       ['lampa', 11, 3, Z, 1]
     ]

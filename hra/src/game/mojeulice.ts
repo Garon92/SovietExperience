@@ -139,7 +139,8 @@ export function smiU(G: G, k: PropKind, x: number, z: number, ry: number): strin
   if (!o || Math.hypot(x - o[0], z - o[1]) > DOSAH) return 'Tohle už není tvoje ulice';
   if (kryje(E.voda as Q4[])) return 'Tady je voda';
   if (kryje(E.koleje as Q4[])) return 'Tudy jezdí vlaky';
-  if (kryje(E.roads as Q4[])) return 'Silnice musí zůstat volná';
+  // po mrtvém městě nikdo nejezdí: postavit se na silnici dá totéž co stroje, ale kořeny asfalt nepustí
+  if (ULICE[k]?.g === 'zelen' && k !== 'budka_ptaci' && k !== 'labut' && kryje(E.roads as Q4[])) return 'Na silnici nic neporoste';
   for (let j = Z; j < Z + h; j++)
     for (let i = X; i < X + w; i++) {
       if (E.heaps.some(q => i >= q.x && i < q.x + 3 && j >= q.z && j < q.z + 3)) return 'Tady je halda';

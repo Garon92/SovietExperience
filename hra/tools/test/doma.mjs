@@ -54,6 +54,20 @@ async function uvnitr() {
       volno();
       return ok;
     },
+    /** Prázdný byt v Intě, kde tenhle kus po někom zůstal. Město se s verzemi přestavuje, proto se hledá. */
+    bytS = k => {
+      znovu();
+      T.objev('inta');
+      T.prestup(G, 'inta', se.S.city);
+      for (const { b, sec } of G.city.entries)
+        for (let f = 0; f < G.city.blds[b].floors; f++)
+          for (const n of [1, 2]) {
+            if (!G.city.blds[b].kind.startsWith('p') || G.occ(b, sec, f, n) !== 'nic') continue;
+            G.enterFloor(b, sec, f, 'zpet', { x: 0, z: 0 });
+            if (G.floor.puts.some(q => q.k === k && G.floor.rooms[q.room]?.flat === n)) return [b, sec, f, n];
+          }
+      throw Error('v Intě není volný byt, kde stojí ' + k);
+    },
     /** Zabydlí se v Intě v bytě, kde už něco z výbavy stojí. */
     inta = async (b, s, f, n) => {
       znovu();
@@ -139,8 +153,10 @@ async function uvnitr() {
     volno();
   }
   // ——— ponk po někom cizím ———
+  const SPONKEM = bytS('ponk'),
+    SESTROJEM = bytS('siciak');
   for (const kdy of ['hned', 'po načtení', 'po přestavění']) {
-    await inta(2, 0, 0, 2);
+    await inta(...SPONKEM);
     let b = bedna('ponk');
     plati('v bytě není ponk', !!b);
     if (!b) break;
@@ -163,8 +179,8 @@ async function uvnitr() {
     plati(`neprohledané zásuvky (${kdy}) se cestou ztratily`, naSklade > 85 - P.pal[1], [naSklade, P.pal]);
   }
   for (const [byt, kind, id] of [
-    [[2, 0, 0, 2], 'ponk', 'ponk'],
-    [[6, 0, 0, 2], 'siciak', 'sici']
+    [SPONKEM, 'ponk', 'ponk'],
+    [SESTROJEM, 'siciak', 'sici']
   ]) {
     await inta(...byt);
     const b = bedna(kind);
@@ -198,7 +214,10 @@ async function uvnitr() {
   }
   // ——— palandy ———
   for (const stupen of [1, 2]) {
-    await inta(3, 0, 2, 1);
+    await inta(...SPONKEM);
+    // čtyři palandy, které tu nechal někdo před hráčem
+    for (const q of G.c.puts[G.c.own[0]].filter(q => q.k !== 'ponk').slice(0, 4)) q.k = 'palanda';
+    G.rebuild();
     const bylo = kusu('inta', 'palanda');
     plati('v bytě nejsou čtyři palandy', bylo === 4, bylo);
     for (let i = 0; i < stupen; i++) plati('palanda nejde postavit', await postav('palanda'));

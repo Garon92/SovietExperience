@@ -413,7 +413,19 @@ export interface VylD {
 }
 /** Jak se úprava jmenuje a co dělá zrovna na tomhle stroji: drezína nemá korbu ani řetězy. */
 export const vylT = (v: VylD, t: string): VylD =>
-  !poKoleji(t) ? v : v.id === 'korba' ? { ...v, cs: 'Delší plošina' } : v.id === 'pluh' ? { ...v, cs: 'Pluh', t: 'sníh nezdrží' } : v;
+  !poKoleji(t)
+    ? v.id === 'kulomet' && KDE_KULOMET[t]
+      ? { ...v, cs: KDE_KULOMET[t] }
+      : v.id === 'korba' && t === 'lod'
+        ? { ...v, cs: 'Delší podpalubí' }
+        : v
+    : v.id === 'korba'
+      ? { ...v, cs: 'Delší plošina' }
+      : v.id === 'pluh'
+        ? { ...v, cs: 'Pluh', t: 'sníh nezdrží' }
+        : v;
+/** Kde kulomet doopravdy stojí, když střechu nemá. */
+const KDE_KULOMET: Record<string, string> = { lod: 'Kulomet na přídi', an2: 'Kulomet na hřbetě' };
 /** Vylepšení auta, nejvýš tři na kus. */
 export const VYLEPSENI: VylD[] = [
   {

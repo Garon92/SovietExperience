@@ -8,8 +8,9 @@ export interface Sezona {
   /** 0 až 1: kolik je na stromech listí */ list: number;
   barvy: string[];
   /** je voda zamrzlá, že unese člověka */ led: boolean;
+  /** mrzne: rampouchy, led v kašně, kry u trupu */ mrzne: boolean;
 }
-export const SEZ: Sezona = { obd: 0, rost: 0, snih: 1, list: 0, barvy: ['#4d6331'], led: true };
+export const SEZ: Sezona = { obd: 0, rost: 0, snih: 1, list: 0, barvy: ['#4d6331'], led: true, mrzne: true };
 /** Ve městě, kde hráč je, rozhoduje podnebí města, ne průměr kraje. Doplní ho hra. */
 export const podneb = { f: null as null | ((kraj: string, obd: number) => number | undefined) };
 export function sezona(kraj: string, obd: number): Sezona {
@@ -34,7 +35,8 @@ export function sezona(kraj: string, obd: number): Sezona {
         : obd === 1
           ? ['#7d9440', '#8aa04a', '#6b8438']
           : ['#4d6331', '#5a7038', '#41562c', '#66783c'],
-    led: t <= -8
+    led: t <= -8,
+    mrzne: t < -1
   };
 }
 export const nastavSezonu = (s: Sezona) => Object.assign(SEZ, s);

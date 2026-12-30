@@ -533,6 +533,8 @@ async function vse() {
         if (!P) continue;
         const d = P.d;
         d.brick = brick as any;
+        // za zdí nikdo není: zkouší se jen dveře
+        G.occ = () => 'nic';
         S.inv = [mk('drat', 3), mk('dynamit', 2), mk('klice', 3), mk('krumpac'), ...(how === 'pacidlo' ? [mk('pacidlo')] : [])];
         S.eq = {};
         S.hp = kdy === 'žije' ? 90 : 1;

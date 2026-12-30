@@ -8,11 +8,11 @@ import { audio } from '../audio/audio';
 import { AUT, veVete } from '../data/auta';
 import { DRUHY_V, jeDruh, poradiD, type DruhV } from '../data/druhy';
 import { SYROVE } from '../data/items';
-import { davkaZ, dopln, jeTu, kVylozeniN, nakK, skladTu, syroveV, variVlak, vedleN, vydrzi, vyloz, type Zasoba } from '../game/naklad';
+import { davkaZ, dopln, jenVBatohu, jeTu, kVylozeniN, nakK, skladTu, syroveV, variVlak, vedleN, vydrzi, vyloz, type Zasoba } from '../game/naklad';
 import * as O from '../game/obchod';
 import type { Auto, Kam } from '../game/obchod';
 import { jdePouzit, pouzijZ } from '../game/pouziti';
-import { kusu, kVylozeni, srovnej, vyloz as vyprazdni } from '../game/veci';
+import { kusu, kVylozeni, srovnej, uneseZ, vyloz as vyprazdni } from '../game/veci';
 import { hlasSrovnani, kolikNosit } from './batoh';
 import { drz } from './drz';
 import { castka } from './platba';
@@ -61,7 +61,7 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
     icK = (k: Kam) => (k === 'batoh' ? 'bag' : k === 'sklad' || k === 'mesto' ? 'sklad' : AUT[(S.auta as Auto[]).find(x => x.id === k)!.t].ic),
     razeni = (x: St, y: St) => poradiD(x.i) - poradiD(y.i) || it(x).val - it(y).val || (y.q || 0) - (x.q || 0) || y.n - x.n;
   const zasoba = (z: Zasoba): string => {
-    const D = davkaZ(a, z),
+    const D = davkaZ(a, z, vlevo === 'batoh'),
       m = vydrzi(a, z),
       nic = !jeTu(a) || D.every(q => !q[2]) || (z === 'trat' && D.some(q => !q[2] && !(q[0] === 'ocel' && D.some(x => x[0] === 'kolej')))),
       syr =
@@ -89,7 +89,11 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
             : [ic('kolej'), km(m), 'tolik rozbité trati spravíš', '100 km', 'Naloží, co na dalších sto kilometrů trati ještě chybí.'];
     return `<div class="zs">${ob}<b class="${malo && z !== 'trat' ? 'z' : ''}">${cis}</b><small>${pod}</small><button class="bt" data-nd="${z}" ${nic ? 'disabled' : ''} ${T(
       '+ ' + kol,
-      nic ? 'Není z čeho: ve skladu ani v ostatních vozech nic takového není.' + (z === 'jidlo' ? syr : '') : tip,
+      nic
+        ? (jeTu(a) && vlevo !== 'batoh' && jenVBatohu(a, z)
+            ? 'Máš to jen u sebe. Otevři vlevo batoh a vezme se to z něj.'
+            : 'Není z čeho: ve skladu ani v ostatních vozech nic takového není.') + (z === 'jidlo' ? syr : '')
+        : tip,
       D.filter(q => q[0]).map(([i, n, je]) => [it(i).cs.toLowerCase(), `${n} z ${je}`, je < n ? -1 : 0] as [string, string, number])
     )}>+ ${kol}</button></div>`;
   };
@@ -126,15 +130,40 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
         : ''
     }</div>`;
   };
+  /** Totéž z druhé strany: co se z vozidla vejde do batohu, nebo celý náklad jinam. */
+  const zpatky = (): string => {
+    const sk = skladTu(a),
+      jede = !!S.vlak?.j,
+      kv = kVylozeniN(a),
+      vse = L.V.reduce((x, s) => x + s.n, 0),
+      bat = vlevo === 'batoh',
+      n = bat ? uneseZ(L.V).reduce((x, q) => x + q[1], 0) : vse,
+      stoji = vlevo === 'mesto' && jede,
+      kam = bat ? 'do batohu' : vlevo === 'sklad' || vlevo === 'mesto' ? 'do skladu' : veVete((S.auta as Auto[]).find(x => x.id === vlevo)?.t, 'do');
+    return `<div class="nkt">${
+      sk
+        ? `<button class="bt" data-nv ${kv && !jede ? '' : 'disabled'} ${T(
+            'Vyložit mimo zásoby',
+            jede ? 'Vlak jede.' : kv ? 'Jde do skladu. Palivo, jídlo a zamčené věci zůstanou naložené.' : 'Kromě paliva a jídla tu nic není.',
+            kv ? [['vyloží se', kv + '×']] : []
+          )}>${ic('sklad')}Vyložit mimo zásoby</button>`
+        : ''
+    }${
+      vlevo
+        ? `<button class="bt" data-nz ${n && !stoji ? '' : 'disabled'} ${T(
+            `Vše ${kam}`,
+            stoji ? 'Vlak jede.' : bat ? 'Kolik uneseš, aby ses neloudal. Zbytek zůstane naložený.' : 'Celý náklad, i palivo a jídlo.',
+            vse ? [[bat ? 'uneseš' : 'přendá se', bat && n < vse ? `${n} z ${vse}×` : n + '×', bat && n < vse ? -1 : 0]] : []
+          )}>${ic(icK(vlevo))}Vše ${kam}</button>`
+        : ''
+    }</div>`;
+  };
   const html = (): string => {
     const M = mista();
     if (!vlevo || !M.includes(vlevo)) vlevo = M[0] || '';
     const [n, m] = plno(a),
-      sk = skladTu(a),
-      kv = kVylozeniN(a),
-      jede = !!S.vlak?.j,
       cena = Math.round(a.nak.reduce((x, s) => x + val(s), 0)),
-      dru = `<span class="dru">${DRUHY_V.map(([d, cs, i]) => `<button data-nc="${d}" class="${druh === d ? 'on' : ''}" ${vlevo && O.nakladK(vlevo).some(s => jeDruh(s.i, d)) ? '' : 'disabled'} ${T(cs, druh === d ? 'Klik: zase všechno.' : 'Ukáže jen tohle.')}>${ic(i)}</button>`).join('')}</span>`,
+      dru = `<span class="dru">${DRUHY_V.map(([d, cs, i]) => `<button data-nc="${d}" class="${druh === d ? 'on' : ''}" ${druh === d || (vlevo && O.nakladK(vlevo).some(s => jeDruh(s.i, d))) ? '' : 'disabled'} ${T(cs, druh === d ? 'Klik: zase všechno.' : 'Ukáže jen tohle.')}>${ic(i)}</button>`).join('')}</span>`,
       druhu = O.nakladK(vlevo || 'batoh').length;
     return `<div class="nkl"><div class="nkzb">${AUT[a.t].pali ? zasoba('pal') : ''}${zasoba('jidlo')}${kolej ? zasoba('trat') : ''}</div>
     <div class="nkp">${
@@ -153,12 +182,9 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
     }${kus(
       'V',
       nakK(a),
-      `<h3>${ic(AUT[a.t].ic)}${O.autoJm(a)}</h3><u></u>${
-        sk
-          ? `<button class="bt" data-nv ${kv && !jede ? '' : 'disabled'} ${T('Vyložit do skladu', jede ? 'Vlak jede.' : kv ? 'Palivo, jídlo a zamčené věci zůstanou naložené.' : 'Kromě paliva a jídla tu nic není.', kv ? [['vyloží se', kv + '×']] : [])}>${ic('sklad')}Vyložit</button>`
-          : ''
-      }`,
+      `<h3>${ic(AUT[a.t].ic)}${O.autoJm(a)}</h3>`,
       () =>
+        zpatky() +
         `<div class="nkv" ${T(
           'Náklad',
           `Bedna je patnáct uhlí, deset ryb nebo pět lékárniček.${kolej ? ' Služební a nákladní vagony místa přidají.' : ''}`,
@@ -231,10 +257,13 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
         return true;
       }
       if (!b || !q || b.disabled) return false;
-      if (q.nm) vlevo = q.nm;
-      else if (q.nc !== undefined) druh = druh === q.nc ? '' : (q.nc as DruhV);
+      if (q.nm) {
+        vlevo = q.nm;
+        // jinde nic takového neleží: výběr druhu by jen ukázal prázdno
+        if (druh && !O.nakladK(vlevo).some(s => jeDruh(s.i, druh))) druh = '';
+      } else if (q.nc !== undefined) druh = druh === q.nc ? '' : (q.nc as DruhV);
       else if (q.nd) {
-        const m = dopln(a, q.nd as Zasoba);
+        const m = dopln(a, q.nd as Zasoba, vlevo === 'batoh');
         audio.sfx(m ? 'loot' : 'locked', { vol: 0.6 });
         if (!m) ui.toast('Víc se nevejde', 'crate', -1);
         else hotovo();
@@ -253,6 +282,21 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
           r = srovnej(nakK(a), [...doma, nakK(a), ...M.filter(k => k !== 'sklad' && k !== 'mesto')]);
         audio.sfx(r.dal || r.vzal ? 'loot' : 'locked', { vol: 0.6 });
         hlasSrovnani(ui, r, a.t, true);
+        hotovo();
+        return true;
+      } else if (q.nz !== undefined && vlevo) {
+        const bat = vlevo === 'batoh',
+          r = bat ? { dal: 0, plno: 0 } : vyprazdni(vlevo, L.V, nakK(a));
+        if (bat)
+          for (const [s, n] of uneseZ([...L.V])) {
+            const zb = s.n,
+              m = n ? O.presunVec(nakK(a), 'batoh', s, n) : 0;
+            r.dal += m;
+            r.plno += zb - m;
+          }
+        audio.sfx(r.dal ? 'loot' : 'locked', { vol: 0.6 });
+        if (r.dal) ui.toast(`${bat ? 'V batohu' : 'Přendáno'} ${r.dal}×`, icK(vlevo), 1);
+        if (r.plno) ui.toast(`${bat ? 'Víc neuneseš' : 'Víc se nevejde'}, zůstalo ${mn(r.plno, 'kus', 'kusy', 'kusů')}`, 'crate', -1);
         hotovo();
         return true;
       } else if (q.nv !== undefined) {

@@ -163,15 +163,10 @@ export const jdeHned = (G: Hra, r: Recept): boolean => {
   const b = brani(G, r);
   return !b || (b === 'chybí suroviny' && nejvic(G, r, 1) > 0);
 };
-/** Vyrobí i polotovary. */
-export function vyrobVse(G: Hra, r: Recept, k = 1): boolean {
-  const Z = rozpis(G, r, k);
-  if (Z.chybi.length) return false;
-  if (Z.kroky.length < 2) return vyrob(G, r, k);
-  // suroviny na všechny kroky se vezmou naráz: než dojde na poslední, kamna ani lidé doma na ně nesáhnou
+/** Co na to doopravdy padne ze zásob, i s tím, co spolknou polotovary. */
+export function spotreba(Z: Rozpis): [string, number][] {
   const ber: Record<string, number> = {},
-    mam: Record<string, number> = {},
-    V: St[] = [];
+    mam: Record<string, number> = {};
   for (const [q, n] of Z.kroky) {
     for (const [i, m] of nutne(q)) {
       const zb = (mam[i] || 0) - m * n;
@@ -180,7 +175,21 @@ export function vyrobVse(G: Hra, r: Recept, k = 1): boolean {
     }
     mam[q.out] = (mam[q.out] || 0) + q.n * n;
   }
-  const L = Object.entries(ber);
+  return Object.entries(ber);
+}
+/** Co by výroba sebrala do posledního kusu, ačkoli to v receptu nestojí: spolknou to polotovary. */
+export const padnePosledni = (G: Hra, r: Recept, Z: Rozpis) =>
+  spotreba(Z)
+    .filter(([i, n]) => !nutne(r).some(x => x[0] === i) && n >= kolik(G, i))
+    .map(x => x[0]);
+/** Vyrobí i polotovary. */
+export function vyrobVse(G: Hra, r: Recept, k = 1): boolean {
+  const Z = rozpis(G, r, k);
+  if (Z.chybi.length) return false;
+  if (Z.kroky.length < 2) return vyrob(G, r, k);
+  // suroviny na všechny kroky se vezmou naráz: než dojde na poslední, kamna ani lidé doma na ně nesáhnou
+  const V: St[] = [],
+    L = spotreba(Z);
   if (G.poSmrti() || !mamSur(G, L)) return false;
   // odloží se ty samé kusy, které by padly: když se práce přeruší, vrátí se maska taková, jaká byla
   const Ls = zasobyPrace(G);
@@ -529,6 +538,17 @@ export function rozeber(G: Hra, s: St): [string, number][] | null {
   dozrajiPlany(G, [s.i]);
   G.dress();
   return Z;
+}
+/** Rozebere kus po kuse, dokud je z čeho a nic do toho nepřijde. Trvá to stejně, jako kdyby je hráč bral po jednom. */
+export function rozeberVic(G: Hra, s: St, n: number): { n: number; z: [string, number][] } | null {
+  const z: Record<string, number> = {};
+  let k = 0;
+  for (const celkem = Math.min(n, s.n); k < celkem && s.n > 0 && (!k || misto(s)); k++) {
+    const x = rozeber(G, s);
+    if (!x) break;
+    for (const [i, m] of x) z[i] = (z[i] || 0) + m;
+  }
+  return k ? { n: k, z: Object.entries(z) } : null;
 }
 export const jmenoPlanu = (id: string) => (id.startsWith('up:') ? UPR[id.slice(3)]?.cs : ITEMS[RECM[id]?.out || id]?.cs) || id;
 /** Plán, který hráč ještě nemá: ze tří náhodných ten na nejlevnější věc. Recept se nemusí jmenovat jako to, co z něj je. */

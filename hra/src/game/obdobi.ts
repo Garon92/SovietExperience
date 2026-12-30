@@ -3,6 +3,7 @@ import type { Game } from './game';
 import type { City } from '../core/state';
 import { dropProp, type Estate, type Prop } from '../world/estate';
 import type { P2 } from '../world/level';
+import { dlazdiceVeci } from '../world/interior';
 import type { PropKind } from '../world/props';
 import { S, cityS, dayN, mrazS, obdobi, tuzsi } from '../core/state';
 import { hash, rng } from '../core/rng';
@@ -72,16 +73,19 @@ export function oblecObdobi(c: City, E: Estate) {
       const e = i ? E.entries[r.int(0, E.entries.length - 1)].out : blizko[t % blizko.length],
         a = r.f(0, 6.28),
         q = r.f(4, 11),
-        m = najdiMisto(E, n.k, e[0] + Math.cos(a) * q, e[1] + Math.sin(a) * q, { max: 14, vyhni });
+        // natočení napřed: dlouhá bárka potřebuje jiné místo podél a jiné napříč
+        ry = Math.floor(r() * 4) * (Math.PI / 2),
+        m = najdiMisto(E, n.k, e[0] + Math.cos(a) * q, e[1] + Math.sin(a) * q, { max: 14, vyhni, ry });
       if (!m) continue;
       // za domem by ho hráč neviděl; až po pár pokusech stačí i takové místo
       if (t < 6 && zaDomem(E, m[0], m[1])) continue;
       const boxu = E.lvl.boxes.length,
-        j = pridej(E, n.k as PropKind, m[0], m[1], Math.floor(r() * 4) * (Math.PI / 2), n.k === 'jama_ohen' ? { on: true } : {}),
+        j = pridej(E, n.k as PropKind, m[0], m[1], ry, n.k === 'jama_ohen' ? { on: true } : {}),
         p = E.props[j];
       // jeden nález, jedna akce: k tomu žádná bedna na prohledání
       E.lvl.boxes.length = boxu;
-      if (!E.lvl.path(od, [Math.round(p.x), Math.round(p.z)], { near: true, max: 60000 })) {
+      // stačí dojít k libovolnému kraji: vedle středu velké věci je pořád ona sama
+      if (!E.lvl.path(od, dlazdiceVeci(p), { near: true, max: 60000 })) {
         vezmi(E, j);
         continue;
       }

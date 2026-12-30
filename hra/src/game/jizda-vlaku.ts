@@ -15,6 +15,7 @@ import { nasedli, vUkolech } from './ukoly';
 import { poRuce, vejde, type Auto } from './obchod';
 import { jedeVlak, maVagon, nejdeNastoupit, vlakJa, vlakU, zastavka } from './souprava';
 import { tikObraz, vlakVen } from './vlak-obraz';
+import { tikPasazeri } from './spolucestujici';
 import { zapisTok } from './dvory';
 import { druzinaSem } from './parta';
 import { zacatek } from '../data/vagony';
@@ -461,6 +462,7 @@ export function tikVlak(G: Hra, dt: number) {
   const j = jedeVlak(),
     a = vlakJa(),
     V = vlakVen();
+  tikPasazeri(G, dt);
   if (!j || !a) {
     lista(G, null);
     return tikObraz(G, dt, 0);

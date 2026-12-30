@@ -1,4 +1,6 @@
 // POZOR, PROZRAZUJE: koho hráč potká venku. Každé místo na ulici má svoje lidi a svoje nebezpečí, den co den jiné.
+import { cekaNaVlak, vdecni, zakaznik, znamyVe } from './oziveni';
+import { naNastupisti, zajizdi } from './nadrazi';
 import { opravenaZ, zatarZ } from './zastavky';
 import { panD } from './pani';
 import { nikdoNestoji } from './lide';
@@ -225,6 +227,11 @@ export const MISTA: Record<string, Kdo[]> = {
     ['vlk', 14, 0, 2, 3],
     ['nic', 18, 0, 0, 0]
   ],
+  // stánky kousek od prodejce: kupující a klid, od toho je to trh
+  trh: [
+    ['nic', 48, 0, 0, 0],
+    ['clovek', 52, 0, 1, 1]
+  ],
   jine: [
     ['nic', 34, 0, 0, 0],
     ['pes', 24, 0, 2, 3],
@@ -336,8 +343,10 @@ export function rozestav(G: Game, mimo?: (x: number, z: number) => boolean) {
   const st = stavM(c.id),
     // opravená zastávka má svého strážného a lidé se k ní stahují
     kl = opravenaZ(c.id),
-    lidiK = kl ? 1.7 : st ? 1.5 * clamp((100 - st.strach) / 60, 0.3, 1.6) : 1,
-    zleK = kl ? 0.18 : st ? clamp(0.2 + st.strach / 75, 0.3, 1.5) : 1;
+    // a kde hráč lidem pomohl, tam se jich odváží ven víc a za rohem jich čeká míň
+    zna = znamyVe(c),
+    lidiK = (kl ? 1.7 : st ? 1.5 * clamp((100 - st.strach) / 60, 0.3, 1.6) : 1) * (1 + 0.8 * zna),
+    zleK = (kl ? 0.18 : st ? clamp(0.2 + st.strach / 75, 0.3, 1.5) : 1) * (1 - 0.45 * zna);
   // kolik smeček a kolik zlých skupin najednou ulice unese
   let zver = 0,
     zle = 0;
@@ -362,13 +371,15 @@ export function rozestav(G: Game, mimo?: (x: number, z: number) => boolean) {
       klid = poprve && !!he && Math.hypot(s.x - he[0], s.z - he[1]) < 30,
       // u vjezdu nikdo nečíhá, hráč se nejdřív rozhlédne
       vjezd = !he && !!start && Math.hypot(s.x - start[0], s.z - start[1]) < 16;
-    const T = MISTA[s.t] || MISTA.jine,
+    // kolem živého prodejce se nerve ani nekrade; opuštěné tržiště a stánky daleko od něj patří komukoliv
+    const uTrhu = !!trh && !c.dead['trh'] ? Math.hypot(s.x - trh.x, s.z - trh.z) : 1e9,
+      T = MISTA[s.t === 'trh' && uTrhu > 30 ? 'jine' : s.t] || MISTA.jine,
       W: Record<string, number> = {};
     T.forEach((q, j) => {
       const mir = q[0] === 'clovek' || q[0] === 'obchodnik' || q[0] === 'nic';
       let w = Math.max(0, q[1] + q[2] * (neb(c) - 1));
       if (q[5] && (q[5] === 1) !== noc) w *= q[5] === 1 ? 0.15 : 0.4;
-      if ((klid || vjezd) && !mir) w = 0;
+      if ((klid || vjezd || uTrhu < 14) && !mir) w = 0;
       if (q[0] !== 'nic') w *= mir ? lidiK : zleK;
       // v noci a ve vánici zůstanou venku jen ti, co mají oheň; kde svítí lampy, tam se lidi nebojí
       if (mir && q[0] !== 'nic' && s.t !== 'barel') w *= (noc ? (st ? 0.5 : 0.15) : 1) * (vanice ? 0.3 : 1);
@@ -423,6 +434,16 @@ export function rozestav(G: Game, mimo?: (x: number, z: number) => boolean) {
         const u = G.npc(makeNpc(k, hash(k + c.seed), true), od ? od[0] : p, ulice, 0);
         if (od) u.goto(od.slice(1));
       });
+  }
+  if (!noc && !vanice) {
+    vdecni(G, kostka, put, mimo);
+    if (trh && !c.dead['trh']) {
+      const k = 'zk' + sm,
+        p = put(trh, 3, k);
+      if (!c.met[k] && !c.dead[k] && !stoji(k) && !mimo?.(...p)) zakaznik(G, kostka(k), trh, k, p);
+    }
+    const M = zajizdi() && naNastupisti(E);
+    if (M && M.length && !M.some(p => mimo?.(...p))) cekaNaVlak(G, kostka('vlak'), M, sm);
   }
   if (st) chodci(G, st, mimo);
 }

@@ -3,7 +3,7 @@ import type { Ui } from './ui';
 import type { Hra } from '../game/base';
 import { el, ic, im } from './kit';
 import { T } from './rozhovor';
-import { S, add, dayN, it, kusy, mk, stat, volne, zaplat, zRuky } from '../core/state';
+import { S, add, dayN, has, it, kusy, mk, stat, zaplat, zRuky } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { SPD } from '../game/units';
 import { audio } from '../audio/audio';
@@ -194,15 +194,26 @@ export function trhMetra(ui: Ui, G: Hra): Promise<void> {
         clearInterval(hl);
         hotovo();
       }, 300),
-      dlaz = (d: string, i: string, n: number, c: number, jde: boolean, zb: number, mam = false) =>
-        `<button class="zb ${jde ? '' : 'ne'}" ${d} ${T(it(i).cs + (n > 1 ? ` ${n}×` : ''), mam && !jde ? 'Máš to zamčené.' : '', [
-          ['cena', petCs(c)],
-          ['dnes ještě', String(zb)]
-        ])}>${im(i)}${n > 1 ? `<i>${n}×</i>` : ''}<b>${PETNIK}${c}</b></button>`,
+      // dlaždice leží pořád na svém místě, i když už je z ní vyprodáno: další klik by jinak prodal, co by pod myš přijelo
+      dlaz = (d: string, i: string, n: number, c: number, jde: boolean, zb: number, mam?: number) =>
+        `<button class="zb ${jde ? '' : 'ne'}" ${d} ${T(
+          it(i).cs + (n > 1 ? ` ${n}×` : ''),
+          zb < 1
+            ? mam == null
+              ? 'Dnes už není.'
+              : 'Dnes už neberou.'
+            : mam && !jde
+              ? 'Máš to zamčené.'
+              : mam && Math.min(mam, zb) > 1
+                ? 'Shift + klik: všechno, co dnes vezmou.'
+                : '',
+          [['cena', petCs(c)], ...(mam == null ? [] : [['máš', String(mam)] as [string, string]]), ['dnes ještě', String(zb)]]
+        )}>${im(i)}${n > 1 ? `<i>${n}×</i>` : ''}<b>${zb < 1 ? '—' : PETNIK + c}</b></button>`,
+      // vzácnost je na pultě jedna; další se objeví, až hráč přijde příště
+      v = vzacnaM(),
       kresli = () => {
         const P = pultM(),
-          v = vzacnaM(),
-          B = BEROU_M.filter(([i, , max]) => zbyvaM('b' + i, max) > 0);
+          vz = !!v && vzacnaM()?.i === v.i;
         e.innerHTML = `<div class="mth"><h2>${ic('scales')}Kyjevská</h2><span>${PETNIK}<b>${pet()}</b></span></div><div class="mts"><section><h3>Na pultě</h3><div class="mtg">${P.map(
           (q, j) => {
             const zb = zbyvaM('k' + q.i, q.max);
@@ -210,8 +221,11 @@ export function trhMetra(ui: Ui, G: Hra): Promise<void> {
           }
         ).join(
           ''
-        )}${v ? dlaz('data-v="1"', v.i, 1, v.c, pet() >= v.c, 1).replace('class="zb', 'class="mvh zb') : ''}</div></section><section><h3>Berou z povrchu</h3><div class="mtg">${B.map(
-          ([i, c, max]) => dlaz(`data-b="${i}"`, i, 1, c, zRuky([S.inv], i) > 0, zbyvaM('b' + i, max), volne(S.inv, i) > 0)
+        )}${v ? dlaz('data-v="1"', v.i, 1, v.c, vz && pet() >= v.c, +vz).replace('class="zb', 'class="mvh zb') : ''}</div></section><section><h3>Berou z povrchu</h3><div class="mtg">${BEROU_M.map(
+          ([i, c, max]) => {
+            const zb = zbyvaM('b' + i, max);
+            return dlaz(`data-b="${i}"`, i, 1, c, zb > 0 && zRuky([S.inv], i) > 0, zb, has(S.inv, i));
+          }
         ).join('')}</div></section></div>`;
       };
     kresli();
@@ -223,8 +237,7 @@ export function trhMetra(ui: Ui, G: Hra): Promise<void> {
         const q = pultM()[+b.dataset.k];
         ok = koupM(G, q.i, q.n, q.c, q.max);
       } else if (b.dataset.v) {
-        const v = vzacnaM()!;
-        if (pet() >= v.c) {
+        if (v && vzacnaM()?.i === v.i && pet() >= v.c) {
           dejPet(G, -v.c, true);
           stalo('vz_' + v.i);
           add(S.inv, mk(v.i, 1));
@@ -233,7 +246,8 @@ export function trhMetra(ui: Ui, G: Hra): Promise<void> {
         }
       } else if (b.dataset.b) {
         const q = BEROU_M.find(x => x[0] === b.dataset.b)!;
-        ok = prodejM(G, q[0], q[1], q[2]);
+        // Shift bere celou dnešní poptávku, jinak jde o jeden kus
+        for (let k = ev.shiftKey ? q[2] : 1; k > 0 && prodejM(G, q[0], q[1], q[2]); k--) ok = true;
       }
       audio.sfx(ok ? 'trade' : 'locked', { vol: 0.45, rate: ok ? 1.2 : 1 });
       if (ok) {

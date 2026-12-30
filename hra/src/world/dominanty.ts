@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { GB } from '../render/geo';
 import { rng } from '../core/rng';
+import { SEZ } from './sezona';
 import type { Rng } from '../core/rng';
 import type { PropDef, PropOpt } from './props';
 import {
@@ -442,6 +443,7 @@ export function napis(
 }
 /** Rampouchy podél hrany a–b. */
 export function rampouchy(g: GB, r: Rng, a: V3, b: V3, n: number, L: number) {
+  if (!SEZ.mrzne) return;
   for (let i = 0; i < n; i++) {
     const t = (i + r()) / n,
       l = L * r.f(0.25, 1) * (0.5 + r()),
@@ -3042,8 +3044,9 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
               b = 0.16 + 0.3 * nz(u * 7 + i * 9, y * 0.35, s) + 0.24 * Math.abs(Math.sin(u * 15 + i + nz(y * 0.8, s) * 2)) * (1 - v * 0.6);
             return [x, y, SK(Math.min(y, 6.9)) + b * (v > 0.94 ? 0.3 : 1) * lp(0.75, 1, v) + (1 - v) ** 4 * 0.42];
           },
-          p => led(p, i * 5),
-          { flat: true, e: -0.75, j: 0.07 }
+          // v teple přes hráz teče tenká zelená voda
+          p => (SEZ.mrzne ? led(p, i * 5) : mx('#3f6158', '#9fb8b0', nz2(p[0] * 3 + i * 5, p[1] * 0.5))),
+          { flat: true, e: SEZ.mrzne ? -0.75 : -0.9, j: SEZ.mrzne ? 0.07 : 0.03 }
         );
       else {
         // prostřední pole teče: úzký proud do tmavé tůně
@@ -3233,7 +3236,7 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
     }
     g.pop();
     // ledové kry pod přelivy
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < (SEZ.mrzne ? 16 : 0); i++) {
       g.push()
         .t(r.f(-4.6, 5.2), 0, r.f(1.6, 2.02))
         .ry(r() * 6)
@@ -3699,7 +3702,7 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
       nos(g, [-0.4 - l * 0.7, y, 0.3 + l * 0.7], [-0.4 + l * 0.7, y, 0.3 - l * 0.7], 0.03, 0.03, '#4a4642');
     g.pop();
     rampouchy(g, r, [-W / 2, Y0 + H + 0.1, D / 2 + 0.27], [W / 2, Y0 + H + 0.1, D / 2 + 0.27], 26, 0.62);
-    // zamrzlý vodopád z prasklého topení: z okna v patře až na zem
+    // zamrzlý vodopád z prasklého topení: z okna v patře až na zem; na jaře po něm zbude jen mokrý pruh a rez
     patch(
       g,
       10,
@@ -3707,12 +3710,13 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
       (u, v) => {
         const y = lp(0.02, Y0 + HP + 0.95, v),
           w = lp(1.75, 0.92, sst(0, 0.75, v)),
-          zz =
-            D / 2 + 0.04 + 0.62 * (1 - v) ** 2.2 + 0.16 * Math.sin(PI * u) * lp(1.3, 0.6, v) + 0.12 * nz(u * 8, y * 0.6, s) + (v > 0.95 ? -0.12 : 0);
+          zz = SEZ.mrzne
+            ? D / 2 + 0.04 + 0.62 * (1 - v) ** 2.2 + 0.16 * Math.sin(PI * u) * lp(1.3, 0.6, v) + 0.12 * nz(u * 8, y * 0.6, s) + (v > 0.95 ? -0.12 : 0)
+            : D / 2 + 0.035;
         return [XB[2] + (u - 0.5) * w + 0.06 * Math.sin(y * 2 + s), y, Math.min(zz, 3.08)];
       },
-      led,
-      { flat: true, e: -0.85, j: 0.07 }
+      p => (SEZ.mrzne ? led(p) : mx('#5c5444', '#6e4a30', nz2(p[0] * 7 + s, p[1] * 0.4))),
+      { flat: true, e: SEZ.mrzne ? -0.85 : 0, j: 0.07 }
     );
     for (let i = 0; i < 9; i++)
       rampouchy(g, r, [XB[2] - 0.6 + i * 0.13, r.f(2.0, 3.4), D / 2 + 0.3], [XB[2] - 0.5 + i * 0.13, r.f(2.0, 3.4), D / 2 + 0.3], 1, 1.1);
@@ -4521,7 +4525,7 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
         b: V3 = [a[0] + 0.05, 0.05, Math.min(2.9, a[2] + 0.35)];
       zebrik(g, b, a, 0.42, 12, '#8a7a5c', [1, 0, 0], 0.045);
     }
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < (SEZ.mrzne ? 15 : 0); i++) {
       // ledové kry natlačené k trupu
       const x = -7.3 + i * 1.02 + r.f(-0.2, 0.2),
         q = r.f(0.32, 0.5);
@@ -4864,18 +4868,19 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
     // díra v plášti vepředu dole
     const da = 1.12,
       dy = 6.8;
-    if (!cela) prorva(
-      g,
-      r,
-      13,
-      (x, y) => {
-        const Y = dy + y * 1.7 + x * 0.35,
-          a = da - (x * 1.15) / RR(Y);
-        return [Math.cos(a) * (RR(Y) + 0.03), Y, Math.sin(a) * (RR(Y) + 0.03)];
-      },
-      '#0f0d0b',
-      '#1d1914'
-    );
+    if (!cela)
+      prorva(
+        g,
+        r,
+        13,
+        (x, y) => {
+          const Y = dy + y * 1.7 + x * 0.35,
+            a = da - (x * 1.15) / RR(Y);
+          return [Math.cos(a) * (RR(Y) + 0.03), Y, Math.sin(a) * (RR(Y) + 0.03)];
+        },
+        '#0f0d0b',
+        '#1d1914'
+      );
     // šikmé sloupy ve tvaru X a věnec bazénu
     const m = 22;
     for (let i = 0; i < m; i++)

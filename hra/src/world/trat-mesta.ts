@@ -103,11 +103,20 @@ export const vTrati = (E: Estate, x0: number, z0: number, x1: number, z1: number
   const [a, b, c, d] = t.svisle ? [x0, x1, z0, z1] : [z0, z1, x0, x1];
   return b > t.od - 1.8 && a < t.nast[1] + 0.2 && d > t.a[0] && c < t.a[1];
 };
-/** Leží dlaždice na kolejích (hlavní nebo odstavné)? Tudy jezdí vlaky a nic tu stát nesmí. */
+/** Kolik metrů měří výhybka mezi odstavnou a hlavní kolejí. */
+const VYHYBKA = 14;
+/** Osa výhybky: esíčko z konce odstavné koleje na hlavní, na straně, kudy se vyjíždí. `q` od 0 do 1. */
+const osaVyhybky = (t: NonNullable<Estate['trat']>, q: number): [number, number] => {
+  const k = t.ven[1] ? 1 : -1;
+  return [(k > 0 ? t.ao[1] : t.ao[0]) + k * VYHYBKA * q, t.od + (t.hl - t.od) * q * q * (3 - 2 * q)];
+};
+/** Leží dlaždice na kolejích (hlavní, odstavné nebo na výhybce mezi nimi)? Tudy jezdí vlaky a nic tu stát nesmí. */
 export const naKolejich = (E: Estate, x: number, z: number) => {
   const t = E.trat;
   if (!t) return false;
-  const [p, q] = t.svisle ? [z + 0.5, x + 0.5] : [x + 0.5, z + 0.5];
+  const [p, q] = t.svisle ? [z + 0.5, x + 0.5] : [x + 0.5, z + 0.5],
+    v = (p - osaVyhybky(t, 0)[0]) / (t.ven[1] ? VYHYBKA : -VYHYBKA);
+  if (v >= 0 && v <= 1 && Math.abs(q - osaVyhybky(t, v)[1]) < 1.7) return true;
   return (Math.abs(q - t.hl) < 1.7 && p > t.a[0] && p < t.a[1]) || (Math.abs(q - t.od) < 1.7 && p > t.ao[0] && p < t.ao[1]);
 };
 /** Všechno, co k trati patří a není to věc: odstavná kolej, výhybka, prkna na přejezdech, hrana nástupiště. */
@@ -130,14 +139,10 @@ export function trat3d(E: Estate, g: GB) {
     };
   for (let a = t.ao[0] + 0.3; a < t.ao[1]; a += 0.72) if (!r.ch(0.05)) prazec(a, t.od);
   kolej(t.ao[0], t.ao[1], t.od);
-  // výhybka na hlavní kolej: esíčko, na straně, kudy se vyjíždí
-  const k = t.ven[1] ? 1 : -1,
-    od = k > 0 ? t.ao[1] : t.ao[0],
-    N = 12,
-    B = Array.from({ length: N + 1 }, (_, i) => {
-      const q = i / N;
-      return [od + k * 14 * q, t.od + (t.hl - t.od) * q * q * (3 - 2 * q)] as [number, number];
-    });
+  // výhybka na hlavní kolej
+  const N = 12,
+    k = t.ven[1] ? 1 : -1,
+    B = Array.from({ length: N + 1 }, (_, i) => osaVyhybky(t, i / N));
   for (let i = 0; i < N; i++) {
     const [a, b] = [B[i], B[i + 1]];
     for (const o of [-0.76, 0.76]) {
@@ -149,7 +154,7 @@ export function trat3d(E: Estate, g: GB) {
     prazec((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, i > 8 ? 3 : 2.4);
   }
   // stojan výhybky se závažím
-  g.at(...P(od + k * 13, 0, t.od - 0.4), g => {
+  g.at(...P(osaVyhybky(t, 13 / VYHYBKA)[0], 0, t.od - 0.4), g => {
     g.box(0.5, 0.16, 0.5, '#3a3f42', { j: 0.1 });
     g.at(0, 0.16, 0, g => g.cyl(0.04, 0.05, 0.75, '#4a5054', { seg: 8 }));
     g.at(0.2, 0.62, 0, g => g.sph(0.13, '#23282b', { seg: 8 }));

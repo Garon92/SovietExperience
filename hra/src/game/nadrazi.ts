@@ -423,7 +423,7 @@ function jed(G: Game, n: Stanice, dt: number) {
         n.odj = S.t + STOJI;
         zaber(n);
         zvuk(G, 'steam', x, z, 0.5, 70, 0.8);
-        if (s.druh === 'osobni') vystup(G, n);
+        if (s.druh === 'osobni') (vystup(G, n), nastup(G, n));
       }
     } else if (s.kam > 0 ? Math.min(s.a, s.konec) > n.T.a[1] + POLE : Math.max(s.a, s.konec) < n.T.a[0] - POLE) {
       s.dispose();
@@ -522,12 +522,40 @@ const okoli = (E: Estate, x: number, z: number, r = 2): P2[] => {
     }
   return L;
 };
+/** Kde lidé čekají na vlak: volná místa kolem čekárny. */
+export function naNastupisti(E: Estate): P2[] {
+  const p = uCekarny(E);
+  return p ? okoli(E, p[0], p[1], 4).filter(q => q[0] !== p[0] || q[1] !== p[1]) : [];
+}
+/** Vlak stojí: kdo na něj čekal, dojde k vagonu a nastoupí. */
+function nastup(G: Game, n: Stanice) {
+  const s = n.s!,
+    L = n.E.lvl,
+    c = n.T.nast[0] + 0.7;
+  G.street
+    .filter(u => u.id.startsWith('ck') && !u.crew && u.st !== 'mrtvy')
+    .forEach((u, i) => {
+      const a = s.a - s.smer * (15 + i * 6.7),
+        cil = (n.T.svisle ? [c, a] : [a, c]).map(Math.floor) as P2,
+        p = L.path([u.x, u.z], cil, { near: true });
+      if (!p) return;
+      G.c.met[u.id] = 1;
+      n.lide.push({ u, cil });
+      setTimeout(() => G.street.includes(u) && !u.path.length && u.goto(p), 1200 + i * 900);
+    });
+}
 /** Kde se na nádraží stojí: volné místo na nástupišti u čekárny. null = město nádraží nemá. */
 export function uCekarny(E: Estate): P2 | null {
   const T = E.trat;
   if (!T || T.holo || jeZast(S.city) || !naTrati(kMestu(S.city))) return null;
   const [x, z] = T.svisle ? [T.nast[1] - 1.4, T.an[0] + 3.5] : [T.an[0] + 3.5, T.nast[1] - 1.4];
   return okoli(E, x, z, 3).sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z))[0] || null;
+}
+/** Co stojí na kartonu ve staré nádražní budově: odbavuje se jinde („tam“), nebo už nikde. '' = tahle budova slouží, jak má. */
+export function kartonKasy(E: Estate, b: { kind: string; name?: string }): 'ТАМ' | 'ЗАКРЫТА' | '' {
+  if (b.kind !== 'nadrazi' || E.vlastni || jeZast(S.city) || (b.name && !b.name.includes('ВОКЗАЛ'))) return '';
+  const M = kMestu(S.city);
+  return uCekarny(E) || (S.city !== M && M !== 'moskva' && naTrati(M)) ? 'ТАМ' : 'ЗАКРЫТА';
 }
 /** Zajíždějí sem vlaky, nebo je trať na všechny strany rozbitá? */
 export const zajizdi = () => jezdiVlaky(uTrati());

@@ -4,6 +4,7 @@
 // a stavitelé jednotlivých druhů. Kraj dává barvy, materiál a ozdoby, druh dává tvar a siluetu.
 // Dům stojí místně: x podél délky, y nahoru, z ke průčelí. Kamera vidí průčelí, jeden štít a střechu, proto se drobnosti
 // skládají jen z ploch, které může vidět: líc, vršek a bok na straně vs. Spodek mají jen tam, kde vrhá stín.
+import { pisBalkon } from './balkony';
 import { GB } from '../render/geo';
 import { hash, rng, Rng } from '../core/rng';
 import { Bld, BK, digits, FH, hole, Skorapka, toWorld, Win } from './panelak';
@@ -6018,6 +6019,7 @@ function panelovy(d: Dum, P: Pod) {
                     : [q.a + w / 2, q.b - 0.18];
         let zakryt: [number, number] | null = null;
         if (mel) {
+          pisBalkon(b, s, f, q.flat, [0, bx0, bx1]);
           potom.push(() => {
             const v = P.balk!(bx0, bx1, { c: P.bc?.(s, f) ?? c, c2: P.bc2, ram: P.bram, st, co, hrub: jemne < 0.62 });
             if (v) sviti(d, s, f, q, U[s] + v[0], f * FH + v[1], U[s] + v[2], f * FH + v[3], v[4], true, st);

@@ -39,7 +39,7 @@ try {
   await p.wait(700);
   await zavri();
   await p.eval(
-    `window.L=se.G.city.entries.filter(e=>{const B=se.G.city.blds[e.b];return !se.G.house(e.b,e.sec).mine&&se.G.occ(e.b,e.sec,(B.top?.[e.sec]??B.floors)-1,1)==='domovnik'});1`
+    `window.L=se.G.city.entries.filter(e=>{const B=se.G.city.blds[e.b];return !B.name&&!se.G.house(e.b,e.sec).mine&&se.G.occ(e.b,e.sec,(B.top?.[e.sec]??B.floors)-1,1)==='domovnik'});1`
   );
   // po dobrém: hned po odpovědi je všechno uložené a batoh otevřený mezitím zůstane
   await kNemu(0, 30);

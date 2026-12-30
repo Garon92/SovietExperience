@@ -307,7 +307,24 @@ function mesto(seed: number, o: MestoO): Estate {
   ulice(m, K, V.S);
   vjezd(m, V.start, V.svisle, V.ry, o.jm);
   m.obrubniky();
-  return dokonci(m);
+  const E = dokonci(m);
+  zaMostem(m, V.S);
+  return E;
+}
+/** Most končí na břehu, ulice na jih začínají jinde: podél vody je spojí nábřeží, ať silnice nekončí v plotě. */
+function zaMostem(m: Stavitel, S: Ulice[]) {
+  const sv = (q: Ulice) => q[2] - q[0] < q[3] - q[1];
+  for (const v of m.E.voda || []) {
+    const z = v[3];
+    for (const b of S.filter(q => sv(q) && q[1] < v[1] && q[3] > z && q[3] < z + 9 && (Math.abs(q[0] - v[2]) < 3 || Math.abs(q[2] - v[0]) < 3))) {
+      const s = (b[0] + b[2]) / 2,
+        c = (q: Ulice) => (q[0] + q[2]) / 2,
+        k = S.filter(q => q !== b && sv(q) && q[1] > z && q[1] < z + 5).sort((p, q) => Math.abs(c(p) - s) - Math.abs(c(q) - s))[0];
+      const x0 = k && Math.min(b[0], k[0]),
+        x1 = k && Math.max(b[2], k[2]);
+      if (k && !m.E.roads.some(q => q[1] === z + 1 && q[0] <= x0 && q[2] >= x1)) m.nabrezi(x0, z + 1, x1, z + 5);
+    }
+  }
 }
 /** Zavřené město: zeď s jedinou branou u příjezdu. */
 function zed(m: Stavitel, [x, z]: [number, number], svisle: boolean, t?: Pruh) {
@@ -436,6 +453,8 @@ export function dokonci(m: Stavitel): Estate {
       if (L.in(x, z)) L.solid[L.i(x, z)] = 0;
   }
   m.prujdi(E.start);
+  m.odeDveri();
+  m.odeKoleji();
   // kam se od příjezdu nedá dojít, tam lidé nebývají
   const D = L.dosah(E.start[0], E.start[1]);
   E.spots = E.spots

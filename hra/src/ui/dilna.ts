@@ -6,7 +6,7 @@ import { odkudJe } from '../data/odkud';
 import type { Ui } from './ui';
 import { S, St, it, clamp, jeZam, has, volneBonusy } from '../core/state';
 import { ITEMS, QN } from '../data/items';
-import { ic, im, imK, itm, coUdela, stitky as udela } from './kit';
+import { ic, im, imK, itm, coUdela, potrva, stitky as udela } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
 import { MISTA, Misto, RECEPTY, Recept, RECM, VENKU_BERE } from '../data/kraft';
@@ -194,6 +194,20 @@ export function oknoDilna(
           return `<div class="rs ${m >= n ? '' : 'ne'}"><span class="it s">${im(i)}</span><span>${ITEMS[i].cs}</span><i>${m}/${n}</i></div>`;
         })
         .join(''),
+    /** Co várka spolkne a jak dlouho potrvá. Polotovary si berou suroviny, které na kartě nejsou, a tady musí být vidět. */
+    davka = (r: Recept, k: number) => {
+      const Z = D.rozpis(G, r, k),
+        P = D.padnePosledni(G, r, Z);
+      return T(
+        `Vyrobit ${ks(k * r.n)}`,
+        (Z.pol.length ? 'Cestou dodělá: ' + Z.pol.map(([i, n]) => `${n}× ${ITEMS[i].cs.toLowerCase()}`).join(', ') + '.' : '') +
+          (P.length ? ' Něco padne do posledního kusu.' : ''),
+        [
+          ['potrvá', potrva(D.minut(Z))],
+          ...D.spotreba(Z).map(([i, n]) => [ITEMS[i].cs.toLowerCase(), `${n} z ${D.kolik(G, i)}`, P.includes(i) ? -1 : 0] as [string, string, number])
+        ]
+      );
+    },
     vyrobit = () => {
       const X = L();
       if (!X.length)
@@ -233,12 +247,12 @@ export function oknoDilna(
           : p
             ? `<div class="st"><span>rozebráno</span><b>${p[0]} z ${p[1]}</b><i></i></div>`
             : ''
-      }<div class="dol">${b0 && b0 !== 'chybí suroviny' ? `<div class="du">${ic('zamek')} ${b0}</div>` : ''}<div class="r2 ${max > 1 ? '' : 'r1'}"><button class="bt ${max ? 'g' : ''}" data-vy="1" ${max ? '' : 'disabled'} ${Z.pol.length && max ? T('Vyrobit', 'Cestou dodělá: ' + Z.pol.map(([i, n]) => `${n}× ${ITEMS[i].cs.toLowerCase()}`).join(', ') + '.') : !max ? T('Vyrobit', b0 && b0 !== 'chybí suroviny' ? b0 + '.' : 'Chybí suroviny. Které, je vidět nahoře.') : ''}>${ic('hammer')}Vyrobit</button>${
+      }<div class="dol">${b0 && b0 !== 'chybí suroviny' ? `<div class="du">${ic('zamek')} ${b0}</div>` : ''}<div class="r2 ${max > 1 ? '' : 'r1'}"><button class="bt ${max ? 'g' : ''}" data-vy="1" ${max ? '' : 'disabled'} ${max ? davka(r, 1) : !max ? T('Vyrobit', b0 && b0 !== 'chybí suroviny' ? b0 + '.' : 'Chybí suroviny. Které, je vidět nahoře.') : ''}>${ic('hammer')}Vyrobit</button>${
         max > 1
           ? `<span class="prs">${[5, 10]
               .filter(k => k < max)
-              .map(k => `<button data-vy="${k}">${k}×</button>`)
-              .join('')}<button data-vy="${max}" ${T('Kolik to dá', `${ks(max * r.n)}, i s polotovary.`)}>vše ${max}×</button></span>`
+              .map(k => `<button data-vy="${k}" ${davka(r, k)}>${k}×</button>`)
+              .join('')}<button data-vy="${max}" ${davka(r, max)}>vše ${max}×</button></span>`
           : ''
       }</div>${
         zn
@@ -417,8 +431,18 @@ export function oknoDilna(
       ui.hud();
       G.save();
     } else if ((x = f('[data-vy]')) && !x.disabled && rec) {
-      const n = +x.dataset.vy!;
-      if (D.vyrobVse(G, rec, n)) {
+      const n = +x.dataset.vy!,
+        // poslední voda nebo sůl nezmizí jedním klikem, když o ní karta nic neříká
+        P = D.padnePosledni(G, rec, D.rozpis(G, rec, n)),
+        ptam = 'vy' + n;
+      if (P.length && bylo !== ptam) {
+        jist = ptam;
+        ui.toast(
+          `Padne na to i poslední: ${P.map(i => ITEMS[i].cs.toLowerCase()).join(', ')}. Klikni znovu`,
+          rec.st === 'kamna' ? 'fire' : 'hammer',
+          -1
+        );
+      } else if (D.vyrobVse(G, rec, n)) {
         ui.toast(`+${rec.n * n} ${ITEMS[rec.out].cs}`, 'crate', 1);
         if (S.pin === rec.id) S.pin = undefined;
       } else if (!G.poSmrti()) ui.toast('Nejde to: ' + (D.brani(G, rec) || 'chybí suroviny'), 'x', -1);

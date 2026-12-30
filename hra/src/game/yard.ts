@@ -47,6 +47,7 @@ import {
 import { KRAJOVA } from '../data/krajove';
 import { STROJE, StrojKind } from '../world/stroje';
 import { naKolejich } from '../world/trat-mesta';
+import { podLedem } from '../world/estate';
 import { PROPS, propBox } from '../world/props';
 import { sezona } from '../world/sezona';
 import type { Estate } from '../world/estate';
@@ -525,6 +526,10 @@ export class Yard {
     for (const [a, b] of cs) {
       if (!this.inZone(a, b)) return 'Mimo tvůj dvůr';
       if (naKolejich(this.E, a, b)) return 'Tudy jezdí vlaky';
+      // led na jaře zmizí a s ním by zmizel i sklad; zatopená ulice je jen po kotníky
+      if (!krome && podLedem(this.E, a, b)) return this.E.led ? 'Pod ledem je voda' : 'Tady je voda';
+      if (!krome && k === 'pole' && this.E.roads.some(q => a + 0.5 > q[0] && a + 0.5 < q[2] && b + 0.5 > q[1] && b + 0.5 < q[3]))
+        return 'Na silnici nic neporoste';
       const o = this.at.get(key(a, b));
       if (krome && o === krome) continue;
       if (o && (krome || !this.isBelt(o))) return 'Tady už něco stojí';

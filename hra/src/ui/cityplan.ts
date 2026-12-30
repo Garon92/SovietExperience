@@ -11,8 +11,9 @@ import { audio } from '../audio/audio';
 import type { P2 } from '../world/level';
 import type { Tip } from './tip';
 import { mista, dojdi, keDverim, znamDum, Misto } from '../game/misto';
+import { naUliciBy } from '../game/podzemi';
 import { IC } from './icons.gen';
-import { jmenoDomu, ikonaDomu, obytny, jeDum, hloubka } from '../world/domy';
+import { jmenoDomu, ikonaDomu, obytny, jeDum, hloubkaV } from '../world/domy';
 import { bytDomovnika, kdeDomovnik } from '../game/domovnik';
 import { bytCs, cilePodleVchodu, MIN_KROK, napis, radkyCilu } from '../game/adresa';
 import { coDa } from '../game/vynosy';
@@ -57,7 +58,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
   c.height = H * D;
   c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab';
   host.append(c);
-  const me: P2 = G.floor ? C.entries.find(q => q.b === G.floor!.b.id && q.sec === G.floor!.sec)!.out : [G.me.px, G.me.pz],
+  const me: P2 = naUliciBy(G),
     kFit = Math.min((W * 0.95) / R, (H * 0.86) / (R * YS)),
     kMin = kFit * 0.9,
     kMax = Math.max(9, kFit * 3);
@@ -587,7 +588,7 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
     card = el(
       !K.get(en.b)
         ? `<div class="crd pp" style="pointer-events:auto"><h3 style="font-size:20px">Neznámý dům</h3><div class="mono" style="font-size:14px;margin:8px 0;line-height:1.45">${t ? `Tam a zpět ${hhmm(t)}` : 'Stojíš u něj.'}</div>${proc}${venku}${tam}</div>`
-        : `<div class="crd pp" style="pointer-events:auto"><h3 style="font-size:20px;display:flex;gap:8px;align-items:center">${ic(ikonaDomu(B))}${title}</h3><div class="mono" style="font-size:14px;margin:8px 0;line-height:1.45">${h?.mine ? 'Vchod je tvůj.' : h?.known ? `Klid ${Math.round(h.klid)} %` + (bytDomovnika(G, en.b, en.sec) ? `<br>Domovník: ${kdeDomovnik(G, bytDomovnika(G, en.b, en.sec))}` : '') : ohni('Tady jsi ještě nebyl.')}${own ? `<br>Tvoje okna: ${own}` : ''}<br>${fl} podlaží${hloubka(B) ? `, ${hloubka(B)} pod zemí` : ''}${t ? `<br>Tam a zpět ${hhmm(t)}` : ''}${coDa(B.kind) ? `<br><b>${h?.mine ? 'Dává' : 'Když ho získáš'}:</b> ${coDa(B.kind)}` : ''}</div>${proc}${h?.known && !h.mine && h.rules.length ? `<div class="sg" style="margin-bottom:8px;flex-wrap:wrap">${h.rules.map(r => `<div class="en">${ic(RULES[r].ic)}${RULES[r].cs}</div>`).join('')}</div>` : ''}${venku}${tam}${h?.mine && naHalu && (G.c.haly?.[hk(en.b, en.sec)] || !halaJde(G as any, hk(en.b, en.sec))) ? `<button class="bt g" data-hala="1" style="margin-top:9px;width:100%">${ic('hala')}Hala</button>` : ''}</div>`
+        : `<div class="crd pp" style="pointer-events:auto"><h3 style="font-size:20px;display:flex;gap:8px;align-items:center">${ic(ikonaDomu(B))}${title}</h3><div class="mono" style="font-size:14px;margin:8px 0;line-height:1.45">${h?.mine ? 'Vchod je tvůj.' : h?.known ? `Klid ${Math.round(h.klid)} %` + (bytDomovnika(G, en.b, en.sec) ? `<br>Domovník: ${kdeDomovnik(G, bytDomovnika(G, en.b, en.sec))}` : '') : ohni('Tady jsi ještě nebyl.')}${own ? `<br>Tvoje okna: ${own}` : ''}${B.stanic != null ? '<br>Schody dolů do metra' : `<br>${fl} podlaží${hloubkaV(B, en.sec) ? `, ${hloubkaV(B, en.sec)} pod zemí` : ''}`}${t ? `<br>Tam a zpět ${hhmm(t)}` : ''}${coDa(B.kind) ? `<br><b>${h?.mine ? 'Dává' : 'Když ho získáš'}:</b> ${coDa(B.kind)}` : ''}</div>${proc}${h?.known && !h.mine && h.rules.length ? `<div class="sg" style="margin-bottom:8px;flex-wrap:wrap">${h.rules.map(r => `<div class="en">${ic(RULES[r].ic)}${RULES[r].cs}</div>`).join('')}</div>` : ''}${venku}${tam}${h?.mine && naHalu && (G.c.haly?.[hk(en.b, en.sec)] || !halaJde(G as any, hk(en.b, en.sec))) ? `<button class="bt g" data-hala="1" style="margin-top:9px;width:100%">${ic('hala')}Hala</button>` : ''}</div>`
     );
     host.parentElement!.append(card);
     card.addEventListener('click', ev => {

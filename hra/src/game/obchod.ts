@@ -171,6 +171,18 @@ export function cenaProdeje(s: St, n = s.n, mesto = S.city): number {
     (i0(s) ? 1 : 0.8)
   );
 }
+/** Kolik vynese prodat to všechno za sebou, jako to udělá jedno tlačítko: každý kus srazí cenu těm dalším. */
+export const zaVsechno = (L: (readonly [St, number])[]) =>
+  svaz().nanecisto(() =>
+    desetnik(
+      L.reduce((a, [s, n]) => {
+        const c = naCenu(cenaProdeje(s, n)),
+          zb = it(s).zb;
+        if (zb) svaz().zmena(ix(S.city), ZBI[zb], ekv(it(s), n));
+        return a + c;
+      }, 0)
+    )
+  );
 /** Základní věc skupiny se vykupuje za plnou cenu, ostatní o kousek hůř. */
 const i0 = (s: St) => ZB[it(s).zb!].i === s.i;
 /** V malých místech peníze neplatí, dokud se tam nerozsvítí. */
@@ -384,6 +396,24 @@ export function vejde(k: Kam, i: string): number {
   const a = ((S.auta || []) as Auto[]).find(x => x.id === k)!;
   return Math.max(0, Math.floor(volnoNa(a, i) / objem(i) + 1e-6));
 }
+/** Kolik se tam vejde, aby hráč nezpomalil. Do batohu se dá přetížit, ale jen když o tom ví. */
+export const vejdeLehce = (k: Kam, i: string) =>
+  k === 'batoh' && vahaKs(i) ? Math.max(0, Math.floor((maxKg() - kg()) / Math.max(0.01, vahaKs(i)) + 1e-6)) : vejde(k, i);
+/** Nejvíc kusů, na které hráč má, aniž by si půjčoval. Cena s každým kusem roste, proto se hledá půlením. */
+export function naKolik(max: number, cena: (n: number) => number): number {
+  const ma = (n: number) => {
+    const z = zaplatim(cena(n));
+    return z.jde && !z.dluh;
+  };
+  let a = 0,
+    b = Math.max(0, max);
+  while (a < b) {
+    const p = Math.ceil((a + b) / 2);
+    if (ma(p)) a = p;
+    else b = p - 1;
+  }
+  return a;
+}
 export function koupit(G: Hra, i: string, n: number, kam: Kam): number {
   n = Math.min(n, vejde(kam, i), naSklade(i));
   if (n < 1) return 0;
@@ -472,6 +502,7 @@ const zatez = (k: Kam, navic?: St) => {
 };
 /** Co hráč zrovna prodal a může si to za stejné peníze vzít zpátky, dokud neodejde od pultu. */
 export type Prodano = {
+  /** co odešlo jedním stiskem, má stejné číslo a vrací se naráz */ dav?: number;
   s: St;
   c: number;
   kam: Kam;

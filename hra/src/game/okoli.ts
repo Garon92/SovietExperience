@@ -1,5 +1,6 @@
 // Domov je vidět a slyšet: každá oprava a každý nový člověk po sobě na ulici něco nechá. Lampa u dveří, kouř, prádlo,
 // lavička, děti na houpačce, stánek. Čím víc lidí, tím živější dvůr, a nikde u toho nestojí číslo.
+import { cestyKDobru } from './oziveni';
 import type { Game } from './game';
 import { Unit, SPD } from './units';
 import { S, City, clamp, dayN, hour, storm, temp } from '../core/state';
@@ -119,6 +120,7 @@ function uDveri(E: Estate, e: Entry, k: string, L: number[], on = false): number
 /** Postaví kolem domova všechno, co tam za tu dobu přibylo. Volá se, když už město stojí. */
 export function oblecDomov(c: City, E: Estate) {
   E.okoli = klicOkoli(c);
+  if (S) cestyKDobru(c, E, cesticka);
   if (!S || !jeZivo(c)) return;
   const en = vchodDomu(c, E);
   if (!en) return;

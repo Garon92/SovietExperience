@@ -37,7 +37,7 @@ import { rozestavene, STAVENI } from '../game/pristav';
 import { tokDne } from '../game/dvory';
 import { stavetDum } from './pristav';
 import { audio } from '../audio/audio';
-import { ic, prazdno } from './kit';
+import { ic, prazdno, prekresli } from './kit';
 import { T } from './rozhovor';
 const bytovy = (B?: Bld) => !!B && (obytny(B) || jeDum(B));
 const plus = (v: number) => (v > 0 ? '+' : '−') + Math.abs(Math.round(v * 10) / 10);
@@ -128,27 +128,30 @@ export function lideDoma(ui: Ui, host: HTMLElement) {
     z = hlad || van ? 0 : prijdeZitra(c),
     P = prace(c),
     muze = kolikMuze(c);
-  host.innerHTML = `<div class="oby"><div class="obn pp"><b class="${n ? '' : 'nul'}">${n}</b><span>${
-    n ? (n === 1 ? 'člověk tu bydlí' : n < 5 ? 'lidé tu bydlí' : 'lidí tu bydlí') : 'nikdo další tu nebydlí'
-  }</span><small class="${n > muze && hlad ? 'zle' : ''}" ${n || muze ? '' : 'hidden'} ${T('Kolik by jich mohlo být', 'Tolik lidí teď tvůj domov unese. Víc jich nepřijde, dokud něco nezlepšíš.')}>${ic('home')}${
-    n < muze ? `vešlo by se ${kolik(muze)}` : hlad ? `udrží se jen ${kolik(muze)}` : 'víc jich teď nepřijde'
-  }</small>${
-    z ? `<small class="ok">${ic('walk')}zítra ${z === 1 ? 'přijde' : z < 5 ? 'přijdou' : 'přijde'} ${z}</small>` : ''
-  }${van && !hlad && n < muze ? `<small>${ic('snow')}ve vánici nikdo nepřijde</small>` : ''}${c.id === G.c.id && promena(c) ? `<small>${ic('lampaU')}${promena(c)}</small>` : ''}${N ? `<button class="obp" data-t="parta">${ic('people')}a ${mn(N, 'člověk', 'lidé', 'lidí')} z tvojí party</button>` : ''}</div><div class="obs"><div class="obv pp ${hlad ? 'zle' : ''}">${ic(ch.ic)}<p>${ch.t}</p><button class="bt g" data-ch="1">${ch.cs}</button></div>${V.map(
-    x => {
-      const v = VECI[x.k],
-        p = x.n === Infinity ? 1 : x.n > 0 ? Math.min(1, n / x.n) : 1,
-        r: [string, string | number, number?][] = [['unese lidí', kolik(x.n)]];
-      if (x.k === 'misto') r.push(['opravených vchodů', Object.values(c.houses).filter(opraveny).length]);
-      if (x.k === 'bezpeci') r.push(['obrana', obranaM(c)], ['strach ve městě', Math.round(strachM(c))]);
-      if (x.k === 'teplo' && !topiSe(c)) r.push(['teď je teplo', 'netopí se']);
-      else if (x.k === 'teplo' && topiMesto(c)) r.push(['teplárna', 'topí všem', 1]);
-      return `<div class="obrd ${x.k === b.k ? 'brz' : ''}" ${T(v.cs, v.t, r)}>${ic(v.ic)}<span>${v.cs}</span><u><i style="width:${Math.round(p * 100)}%"></i></u><b>${kolik(x.n)}</b></div>`;
-    }
-  ).join('')}</div><div class="obh"><h4>Na co se lidé vrhnou nejdřív</h4><div class="obm">${SMERY.map(
-    s =>
-      `<button data-sm="${s.id}" class="${c.hlavne === s.id ? 'on' : ''}" ${n ? '' : 'disabled'} ${T(s.cs, s.t, n ? [['dělá to lidí', String(Math.round(P[s.id] * 10) / 10).replace('.', ',')]] : [], n ? (c.hlavne === s.id ? 'Dalším kliknutím si práci rozdělí rovným dílem.' : undefined) : 'Až tu někdo bude bydlet.')}>${ic(s.ic)}<b>${s.cs}</b><small>${String(Math.round(P[s.id] * 10) / 10).replace('.', ',')}</small></button>`
-  ).join('')}</div></div>${maSiluetu(G) ? `<div class="sil ${oblohaS()}" data-t="domy">${silueta(G)}</div>` : ''}</div>`;
+  prekresli(
+    host,
+    `<div class="oby"><div class="obn pp"><b class="${n ? '' : 'nul'}">${n}</b><span>${
+      n ? (n === 1 ? 'člověk tu bydlí' : n < 5 ? 'lidé tu bydlí' : 'lidí tu bydlí') : 'nikdo další tu nebydlí'
+    }</span><small class="${n > muze && hlad ? 'zle' : ''}" ${n || muze ? '' : 'hidden'} ${T('Kolik by jich mohlo být', 'Tolik lidí teď tvůj domov unese. Víc jich nepřijde, dokud něco nezlepšíš.')}>${ic('home')}${
+      n < muze ? `vešlo by se ${kolik(muze)}` : hlad ? `udrží se jen ${kolik(muze)}` : 'víc jich teď nepřijde'
+    }</small>${
+      z ? `<small class="ok">${ic('walk')}zítra ${z === 1 ? 'přijde' : z < 5 ? 'přijdou' : 'přijde'} ${z}</small>` : ''
+    }${van && !hlad && n < muze ? `<small>${ic('snow')}ve vánici nikdo nepřijde</small>` : ''}${c.id === G.c.id && promena(c) ? `<small>${ic('lampaU')}${promena(c)}</small>` : ''}${N ? `<button class="obp" data-t="parta">${ic('people')}a ${mn(N, 'člověk', 'lidé', 'lidí')} z tvojí party</button>` : ''}</div><div class="obs"><div class="obv pp ${hlad ? 'zle' : ''}">${ic(ch.ic)}<p>${ch.t}</p><button class="bt g" data-ch="1">${ch.cs}</button></div>${V.map(
+      x => {
+        const v = VECI[x.k],
+          p = x.n === Infinity ? 1 : x.n > 0 ? Math.min(1, n / x.n) : 1,
+          r: [string, string | number, number?][] = [['unese lidí', kolik(x.n)]];
+        if (x.k === 'misto') r.push(['opravených vchodů', Object.values(c.houses).filter(opraveny).length]);
+        if (x.k === 'bezpeci') r.push(['obrana', obranaM(c)], ['strach ve městě', Math.round(strachM(c))]);
+        if (x.k === 'teplo' && !topiSe(c)) r.push(['teď je teplo', 'netopí se']);
+        else if (x.k === 'teplo' && topiMesto(c)) r.push(['teplárna', 'topí všem', 1]);
+        return `<div class="obrd ${x.k === b.k ? 'brz' : ''}" ${T(v.cs, v.t, r)}>${ic(v.ic)}<span>${v.cs}</span><u><i style="width:${Math.round(p * 100)}%"></i></u><b>${kolik(x.n)}</b></div>`;
+      }
+    ).join('')}</div><div class="obh"><h4>Na co se lidé vrhnou nejdřív</h4><div class="obm">${SMERY.map(
+      s =>
+        `<button data-sm="${s.id}" class="${c.hlavne === s.id ? 'on' : ''}" ${n ? '' : 'disabled'} ${T(s.cs, s.t, n ? [['dělá to lidí', String(Math.round(P[s.id] * 10) / 10).replace('.', ',')]] : [], n ? (c.hlavne === s.id ? 'Dalším kliknutím si práci rozdělí rovným dílem.' : undefined) : 'Až tu někdo bude bydlet.')}>${ic(s.ic)}<b>${s.cs}</b><small>${String(Math.round(P[s.id] * 10) / 10).replace('.', ',')}</small></button>`
+    ).join('')}</div></div>${maSiluetu(G) ? `<div class="sil ${oblohaS()}" data-t="domy">${silueta(G)}</div>` : ''}</div>`
+  );
   host.onclick = ev => {
     const q = (s: string) => (ev.target as HTMLElement).closest(s) as HTMLButtonElement | null,
       x = q('[data-sm]');
@@ -184,12 +187,19 @@ export function domyTab(ui: Ui, host: HTMLElement) {
     return !B ? 9 : k === doma ? 0 : !obytny(B) && !jeDum(B) ? 3 : opraveny(c.houses[k]) ? 2 : 1;
   };
   L.sort((a, b) => rad(a) - rad(b));
+  // dokud je okno otevřené, domy se nepřehazují: opravený by jinak ujel zpod myši
+  const drive: string[] = (host as any)._domy || [];
+  if (drive.length) L.sort((a, b) => (drive.indexOf(a) + 1 || 999) - (drive.indexOf(b) + 1 || 999));
+  (host as any)._domy = L.slice();
   const R = rozestavene(c);
-  host.innerHTML = `<button class="obp2 pp" data-stav="1">${ic('jerab')}<span><b>Postavit dům</b><small>${
-    R.length
-      ? `Staví se: ${R.map(p => STAVENI.find(s => s.k === p.k)?.cs.toLowerCase() + ', ještě ' + mn(Math.max(1, p.do - dayN()), 'den', 'dny', 'dní')).join('; ')}`
-      : 'Z prken, cihel nebo panelů, na volné místo ve městě.'
-  }</small></span><span class="bt">${ic('map')}Vybrat místo</span></button><div class="gd scr obd">${L.map(k => karta(ui, G, k, k === doma)).join('')}</div>`;
+  prekresli(
+    host,
+    `<button class="obp2 pp" data-stav="1">${ic('jerab')}<span><b>Postavit dům</b><small>${
+      R.length
+        ? `Staví se: ${R.map(p => STAVENI.find(s => s.k === p.k)?.cs.toLowerCase() + ', ještě ' + mn(Math.max(1, p.do - dayN()), 'den', 'dny', 'dní')).join('; ')}`
+        : 'Z prken, cihel nebo panelů, na volné místo ve městě.'
+    }</small></span><span class="bt">${ic('map')}Vybrat místo</span></button><div class="gd scr obd">${L.map(k => karta(ui, G, k, k === doma)).join('')}</div>`
+  );
   host.onclick = ev => {
     if ((ev.target as HTMLElement).closest('[data-stav]')) {
       ev.stopPropagation();

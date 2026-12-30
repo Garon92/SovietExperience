@@ -1,5 +1,6 @@
 // POZOR, PROZRAZUJE: situace s podmínkami: kdo, kde, co komu chybí. Vybírá je režisér (game/rezie.ts). Obsah hráč číst nemá, ať na něj narazí až ve hře.
 // {jm} jméno člověka z příhody, {jm2} druhého, {muž|žena} podle něj, [muž|žena] podle hráče.
+import { DAL } from './situace-dal';
 import { NA_CESTE } from './cesta';
 import { Ev, Fx, Vol, ROAD, HOUSE, LIFT, HOME } from './events';
 import type { City, Crew } from '../core/state';
@@ -34,6 +35,7 @@ export interface Kon {
   kamna: boolean;
   vchodu: number;
   nahore: boolean;
+  /** jezdí sem vlaky */ vlak?: boolean;
   /** člověk z příhody */ q?: Crew;
 }
 export interface Sit extends Ev {
@@ -2591,7 +2593,8 @@ export const SIT: Sit[] = [
   ...stare(HOME, 'h', 'noc'),
   ...NOVE,
   ...JINAK,
-  ...NA_CESTE
+  ...NA_CESTE,
+  ...DAL
 ].map(s => {
   const a = SMYSL[s.id],
     b = s.kdy;

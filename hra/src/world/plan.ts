@@ -29,6 +29,34 @@ export type RT =
   | RT2;
 /** Místnosti druhé generace: venkov, veřejné budovy, podzemí. */
 export type RT2 =
+  // veřejné budovy: pudorysy2.ts
+  | 'telocvicna'
+  | 'druzina'
+  | 'detska_h'
+  | 'sborovna'
+  | 'kabinet'
+  | 'sesterna'
+  | 'porodnice'
+  | 'rehabilitace'
+  | 'vratnice'
+  | 'ustredna'
+  | 'posta'
+  | 'redakce'
+  | 'rysovna'
+  | 'obradni'
+  | 'vystava_m'
+  | 'spol'
+  | 'kurarna'
+  | 'hpokoj_l'
+  | 'zahrada_z'
+  | 'tanecni'
+  | 'satna_her'
+  | 'sklad_kulis'
+  | 'montaz'
+  | 'navstevy'
+  | 'pradelna'
+  | 'posilovna'
+  | 'kocarkarna'
   | 'v_hala'
   | 'v_sal'
   | 'v_stroj'
@@ -153,6 +181,33 @@ export type RT2 =
   | 'jeskyne'
   | 'skala';
 export const RT_CS: Record<RT, string> = {
+  telocvicna: 'Tělocvična',
+  druzina: 'Družina',
+  detska_h: 'Dětské oddělení',
+  sborovna: 'Sborovna',
+  kabinet: 'Kabinet',
+  sesterna: 'Sesterna',
+  porodnice: 'Porodnice',
+  rehabilitace: 'Rehabilitace',
+  vratnice: 'Vrátnice',
+  ustredna: 'Telefonní ústředna',
+  posta: 'Pošta',
+  redakce: 'Redakce',
+  rysovna: 'Rýsovna',
+  obradni: 'Obřadní síň',
+  vystava_m: 'Muzeum',
+  spol: 'Společenská místnost',
+  kurarna: 'Kuřárna',
+  hpokoj_l: 'Apartmá',
+  zahrada_z: 'Zimní zahrada',
+  tanecni: 'Taneční sál',
+  satna_her: 'Maskérna',
+  sklad_kulis: 'Sklad kulis',
+  montaz: 'Montážní linka',
+  navstevy: 'Návštěvní místnost',
+  pradelna: 'Prádelna',
+  posilovna: 'Posilovna',
+  kocarkarna: 'Kočárkárna',
   v_hala: 'Hala',
   v_sal: 'Sál',
   v_stroj: 'Strojovna',
@@ -305,6 +360,7 @@ export interface Tpl {
   doors: string[];
   stair?: string;
   /** dvojice místností bez zdi mezi sebou */ volne?: string[];
+  /** osa vchodu, když ji určuje průčelí a ne místnost za ním */ osa?: number;
 }
 export const FL: Record<string, RT> = {
   L: 'obyvak',
@@ -398,7 +454,11 @@ export const SPECIAL: Record<string, Tpl> = {
     doors: ['FA', 'FO', 'FP', 'F!']
   }
 };
-export const mirror = (t: Tpl): Tpl => ({ ...t, rows: t.rows.map(r => [...r].reverse().join('')) });
+export const mirror = (t: Tpl): Tpl => ({
+  ...t,
+  rows: t.rows.map(r => [...r].reverse().join('')),
+  ...(t.osa === undefined ? {} : { osa: t.rows[0].length - t.osa })
+});
 /** Souvislé úseky místností podél jedné stěny: 'F' průčelí, 'B' zadní, 'L' levý štít, 'R' pravý štít. */
 export interface Run {
   a: number;
@@ -424,6 +484,7 @@ const BEZ_OKEN = new Set<RT>([
   ...(['w_tambur', 'w_sluzba', 'w_spaci', 'w_jidelna', 'w_dilna', 'w_naklad', 'w_radio', 'w_zbroj', 'w_lekar', 'w_salon'] as RT[]),
   ...(['w_kasarna', 'w_cisterna', 'w_elektro', 'w_sklenik', 'w_lazen', 'w_velitel', 'w_svetlo', 'w_jerab', 'w_delo'] as RT[]),
   ...(['v_dira', 'v_strecha', 'v_tma', 'v_podium', 'm_hala', 'm_tunel'] as RT[]),
+  ...(['kabinet', 'ustredna', 'satna_her', 'sklad_kulis', 'pradelna', 'kocarkarna'] as RT[]),
   ...(['rentgen', 'komora', 'spiz', 'zbrojnice', 'promitac', 'sklad_v', 'stodola', 'archiv', 'poklad', 'skala', 'sin', 'sklad_l', 'umyvarna'] as RT[])
 ]);
 export const hasWindow = (t: RT) => !BEZ_OKEN.has(t);

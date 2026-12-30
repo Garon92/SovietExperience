@@ -12321,9 +12321,9 @@ KDO.lod = (d, S) => {
       h = B(0, v1, -1);
     s > 0 ? q4(g, a, e, f, h, zrez(c)) : q4(g, e, a, h, f, zrez(c));
   }
-  // bok na zemi se stínem: led nebo písek popraskaný okolo trupu
-  const pis = S.id === 'asie' || S.id === 'kazach' || (S.id === 'jih' && !zima),
-    vo: Cl = pis ? '#6d5a40' : '#16242e',
+  // bok na zemi se stínem: led, písek, nebo v teple bahno; na suchu trup drží podpěry, ať se nesvalí
+  const pis = S.id === 'asie' || S.id === 'kazach' || (S.id === 'jih' && !zima) || !zima,
+    vo: Cl = S.id !== 'asie' && S.id !== 'kazach' && !zima ? '#4a4032' : pis ? '#6d5a40' : '#16242e',
     kra: Cl = pis ? '#a08a60' : '#a9bcc8';
   bezSnehu(() => {
     for (let i = 0; i < N; i++) {
@@ -12354,6 +12354,16 @@ KDO.lod = (d, S) => {
         z + o + Math.sin((-j / n) * TAU + k * 9) * R
       ]);
       for (let j = 1; j < n - 1; j++) t3(g, P[0], P[j], P[j + 1], dk(kra, r.f(0.85, 1.1)));
+    }
+  if (pis)
+    for (let i = 0; i < 7; i++) {
+      const k = 0.07 + i * 0.145,
+        [x, y, z] = B(k, 0.42, 1),
+        xx = x + s * (k - 0.5) * 0.4;
+      if (Math.abs(xx - cx) < 1.9) continue;
+      const zz = z + 1.15 + 0.25 * nz2(k * 9, 3);
+      nos(g, [xx, 0, zz], [x, y, z + 0.02], 0.16, 0.18, dk('#6b5236', 0.85 + 0.3 * nz2(k * 17, 1)));
+      nos(g, [xx - 0.31, 0.05, zz], [xx + 0.31, 0.05, zz], 0.34, 0.1, '#55432d');
     }
   // ——— rovný bok s kulatými okny a nákladovým otvorem vchodu ———
   na(0, 0, D, () => {
@@ -12902,7 +12912,7 @@ KDO.laborator = (d, S) => {
             }
           // schodiště nad vchodem: svislý prosklený pruh přes všechna patra
           if (f) {
-            const q = R.find(q => cx > q.a && cx < q.b)!,
+            const q = R.find(q => cx >= q.a && cx <= q.b)!,
               st = stavOkna(b.ruin),
               o: Otvor = [cx - 1.7, 0.12, cx + 1.7, 2.66];
             K.ot.push(o);
