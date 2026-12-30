@@ -27,11 +27,11 @@ const CESTY = process.argv[2]
       ['vlak', 0, 'bezsvicky'],
       ['orbita', 0, 'zbatohu']
     ];
-const stav = `(()=>{const S=se.S,z=S.prolog;return {k:z?z.k:-1,z:z?z.z:{},m:S.city,cur:se.ui.cur,mode:se.G.mode,lock:!!se.G.lock,drat:S.inv.reduce((a,s)=>a+(s.i==='drat'?s.n:0),0),t:Math.round(S.t),hp:Math.round(S.hp)}})()`;
+const stav = `(()=>{const S=se.S,z=S.prolog;return {k:z?z.k:-1,z:z?z.z:{},m:S.city,cur:se.ui.cur,mode:se.G.mode,lock:!!se.G.lock,jde:!!se.G.scena||!!se.G.me?.path?.length,drat:S.inv.reduce((a,s)=>a+(s.i==='drat'?s.n:0),0),t:Math.round(S.t),hp:Math.round(S.hp)}})()`;
 async function projdi([id, volba, odKud]) {
   // „zamek": hra rozehraná u zámku; „nacti": po každém kroku se hra zavře a otevře znovu
   const jm = `${id}/${volba}${odKud ? ' ' + odKud : ''}`,
-    p = await open(`${URL}?auto=hornik&seed=4242&kraj=${KRAJ[id]}&zac=${id}&q=1`, { w: 1280, h: 760, dpr: 1, limit: 300000, jenTohle: true });
+    p = await open(`${URL}?auto=hornik&seed=4242&kraj=${KRAJ[id]}&zac=${id}&q=1`, { w: 1280, h: 760, dpr: 1, limit: 500000, jenTohle: true });
   try {
     await p.until('!!(window.se && se.G && se.G.me && se.S && se.S.prolog)', 40000);
     await p.eval('window.bezOken=1;se.SPD.k=4;1');
@@ -60,7 +60,7 @@ async function projdi([id, volba, odKud]) {
       ceka = 0,
       drat = 0;
     ok(jm + ': začátek běží', s.k === (odKud === 'zamek' ? 1 : 0) && s.m.includes('~n.'), s);
-    for (let i = 0; i < 300 && s.k >= 0 && s.k < 90; i++) {
+    for (let i = 0; i < 900 && s.k >= 0 && s.k < 90; i++) {
       // okno příhody: zvolit a dočíst; výběr věcí: vzít první, co se vejdou
       await p.eval(`(()=>{
         const G=se.G,D=document,vid=e=>e&&!e.disabled&&e.offsetParent!==null;
@@ -85,10 +85,10 @@ async function projdi([id, volba, odKud]) {
           const q = await p.eval(stav);
           ok(`${jm}: krok ${s.k + 1} přežil zavření hry`, q.k === s.k && q.m === s.m && q.drat === s.drat, { s, q });
         }
-      } else if (s.lock || s.mode === 'boj')
-        ceka++; // scéna, souboj nebo načítání města: na vytíženém počítači to trvá déle
+      } else if (s.lock || s.jde || s.mode === 'boj')
+        ceka++; // chůze, scéna, souboj nebo načítání města: na vytíženém počítači to trvá i několikrát déle
       else stojim++;
-      if (stojim > 70 || ceka > 140) break;
+      if (stojim > 70 || ceka > 420) break;
     }
     ok(jm + ': dojde se až do města', s.k >= 90 || s.k < 0, {
       ...s,
