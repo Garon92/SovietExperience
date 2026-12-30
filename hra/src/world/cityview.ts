@@ -336,7 +336,7 @@ export class CityView {
     }
     const L = this.s.props.filter(p => !p.off && this.chk(p) === k);
     if (!L.length) return;
-    const { g } = this.tvar(L.map(p => [p.k, p.x, p.z, p.ry, p.s, p.seed, p.on, p.broken, p.txt].join()).join(';'), () => {
+    const { g } = this.tvar(L.map(p => [p.k, p.x, p.z, p.ry, p.s, p.seed, p.on, p.broken, p.txt, p.skl].join()).join(';'), () => {
         const g = new GB(L[0].seed);
         for (const p of L) {
           g.r = rng(p.seed);
@@ -346,7 +346,7 @@ export class CityView {
             p.z,
             g => {
               if (p.s) g.s(p.s);
-              addProp(g, p.k, p.seed, { on: p.on, broken: p.broken, txt: p.txt });
+              addProp(g, p.k, p.seed, { on: p.on, broken: p.broken, txt: p.txt, skl: p.skl });
             },
             p.ry
           );
@@ -392,6 +392,10 @@ export class CityView {
       this.rechunk(p);
     }
     return h;
+  }
+  /** Přestaví kusy města, na kterých tyhle věci stojí; každý jen jednou. */
+  prekresli(L: { x: number; z: number }[]) {
+    for (const k of new Set(L.map(p => this.chk(p)))) if (this.chunks.has(k)) this.chunk(k);
   }
   rechunk(p: { x: number; z: number }) {
     this.chunk(this.chk(p));

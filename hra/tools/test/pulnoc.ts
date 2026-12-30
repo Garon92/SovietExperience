@@ -234,9 +234,9 @@ for (const znamo of ['nic', 'jedno zbývá', 'všechno'])
 
 // ═════════ 8. kino zvedne náladu jen tomu, kdo v něm seděl ═════════
 {
-  const { G } = nova(DOM, 171995),
+  const { G } = nova('penza', 171995),
     [q, y, z] = [osoba(G), osoba(G), osoba(G)],
-    c = S.cities[DOM];
+    c = S.cities.penza;
   S.umi = ['velVyprava'];
   c.crew = [q, y, z];
   S.store = [kusy('tusonka', 30)];

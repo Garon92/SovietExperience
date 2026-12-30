@@ -2475,6 +2475,28 @@ const JINAK: Sit[] = [
     { cim: ['voda'] }
   ),
   S(
+    'j_domino',
+    'cesta',
+    'karty',
+    'Na palubě hrají lodníci domino. Jedna židle je volná.',
+    [
+      V('Přisednout', 'karty', 54, { t: 'Čaj, sůl a dobrá společnost.', rub: 45, nrg: 8, xp: 15 }, { t: 'Domino tu hrají třicet let.', rub: -30 }),
+      V('Jen se ohřát u kamen', 'fire', 100, { t: 'Nikdo se na nic neptal.', warm: 18 })
+    ],
+    { cim: ['voda'], kdy: k => k.vuz !== 'lod' }
+  ),
+  S(
+    'j_racci',
+    'cesta',
+    'rozhled',
+    'Kolem paluby krouží racci. Už tři roky je nikdo nekrmil.',
+    [
+      V('Hodit jim kus jídla', 'food', 100, { t: 'Letěli s vámi až do přístavu.', food: -6, nrg: 14, xp: 12 }),
+      pryc('Zůstali u majáku.', 'Dívat se na vodu')
+    ],
+    { cim: ['voda'], kdy: k => k.vuz !== 'lod' }
+  ),
+  S(
     'j_svetla',
     'cesta',
     'window',

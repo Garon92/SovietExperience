@@ -477,9 +477,11 @@ export function braniOprave(G: Hra, s: St): string {
   if (!mamSur(G, cenaOpravy(s))) return 'chybí suroviny';
   return '';
 }
+/** Kolik minut zabere oprava jednoho kusu výbavy. */
+export const OPRAVA_MIN = 25;
 export function oprav(G: Hra, s: St): boolean {
   if (G.poSmrti() || !maHo(s) || braniOprave(G, s)) return false;
-  if (!odpracuj(G, 25, dohromady(naStole(misto(s), s), stranou(zasobyPrace(G), cenaOpravy(s))))) return false;
+  if (!odpracuj(G, OPRAVA_MIN, dohromady(naStole(misto(s), s), stranou(zasobyPrace(G), cenaOpravy(s))))) return false;
   s.o = dnoOpravy(G) || undefined;
   cvic('mec', 45, 'opr:' + s.i);
   audio.sfx('build');

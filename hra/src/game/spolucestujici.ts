@@ -3,7 +3,7 @@
 // Nejsou to postavy ze hry: nebojují, neobchodují a hráči v ničem nepřekážejí.
 import * as THREE from 'three';
 import type { Hra } from './base';
-import { S } from '../core/state';
+import { S, type Clovek } from '../core/state';
 import { hash, R, rng, type Rng } from '../core/rng';
 import { VAGONY } from '../data/vagony';
 import { REKNE } from '../data/spolucestujici';
@@ -14,7 +14,8 @@ import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
 import { audio } from '../audio/audio';
 import { LUZKA, SEDADLA, spiSe, vstan, zacni } from './cinnost';
-import { veta } from './lide';
+import type { Spoluhrac } from './karty';
+import { novyClovek, veta } from './lide';
 import { podoba } from './podoba';
 import { jedeVlak, naVlaku, vlakJa } from './souprava';
 import { Unit } from './units';
@@ -33,6 +34,8 @@ interface Pasazer {
   veci: THREE.Mesh[];
   deka?: THREE.Mesh;
   f: boolean;
+  /** kým je, když si s ním hráč sedne ke kartám */ c?: Clovek;
+  /** portrét */ por: number;
   rekl: boolean;
   /** kolik sekund ještě počká, než vystoupí; −1 = ještě jede */ jde: number;
 }
@@ -62,6 +65,7 @@ function mista(F: Floor): { luzka: Misto[]; sedadla: Misto[] } {
     V = F.puts.filter(p => vozy.has(p.room) && !p.broken),
     dej = (p: (typeof V)[0], n: number): Misto => ({ k: p.k as string, x: p.x, z: p.z, ry: p.ry, room: p.room, patro: n }),
     B = V.filter(p => LUZKA[p.k as string]),
+    salon = (p: { room: number }) => (F.rooms[p.room].type as string) === 'w_salon',
     // služební vůz je hráčův: na jeho palandu si nahoře lehne až ten, na koho jinde nezbylo
     svuj = (p: Misto) => +((F.rooms[p.room].type as string) === 'w_sluzba');
   return {
@@ -75,6 +79,9 @@ function mista(F: Floor): { luzka: Misto[]; sedadla: Misto[] } {
     sedadla: F.puts
       .filter(p => !p.broken && ['zidle', 'kreslo'].includes(p.k as string) && (vozy.has(p.room) || jidelna.has(p.room)))
       .filter((p, i) => vozy.has(p.room) || i % 2 === 0)
+      // v salonu si první sedne ke karetnímu stolku a druhé křeslo u něj nechá volné
+      .filter((p, _, V) => !salon(p) || p === V.find(q => q.room === p.room))
+      .sort((a, b) => +salon(b) - +salon(a))
       .map(p => dej(p, 0))
   };
 }
@@ -143,7 +150,7 @@ function usad(G: Hra, F: Floor, m: Misto, i: number, r: Rng, lezi: boolean): Pas
     zacni(u, 'sit', m.ry, x, z);
     veci.push(kus(F, g => zavazadlo(g, r), kx, F.y, kz, m.ry + Math.PI / 2));
   }
-  return { u, m, veci, deka: dk, f: !!look.female, rekl: false, jde: -1 };
+  return { u, m, veci, deka: dk, f: !!look.female, por: n, rekl: false, jde: -1 };
 }
 function postav(G: Hra, F: Floor, n: number, seme: string) {
   const { luzka, sedadla } = mista(F),
@@ -167,6 +174,19 @@ function postav(G: Hra, F: Floor, n: number, seme: string) {
 /** Má tohle místo už někdo cizí? Parta si lehne a sedne jinam. */
 export const cizi = (p: { x: number; z: number }, patro = 0) =>
   L.some(q => q.jde < 0 && q.m.patro === patro && Math.hypot(q.m.x - p.x, q.m.z - p.z) < 0.7);
+/** Kdo z cestujících sedí v salonu nebo v jídelním voze a je vzhůru: ke kartám si s hráčem sedne, když je hráč u nich. */
+export function hraciCestujici(G: Hra): Spoluhrac[] {
+  const F = G.floor;
+  if (!F || !naVlaku() || !L.length || !G.me) return [];
+  const R0 = F.room(G.me.x, G.me.z)?.id;
+  return L.filter(p => p.jde === -1 && p.u.cin === 'sit' && p.m.room === R0)
+    .slice(0, 2)
+    .map(p => {
+      const id = 'cest' + (hash(klic + p.m.x + p.m.z) % 1e6);
+      p.c ||= novyClovek(id, rng(hash(id)), G.c.kraj, { tvar: p.por });
+      return { id, jm: p.c.name.split(' ')[0], por: p.c.por, f: p.c.f, c: p.c, cizi: true };
+    });
+}
 /** Kolik jich je právě vidět nebo by vidět bylo: pro zkoušku. */
 export const pasazeri = () => L;
 /** Vlak dojel: seberou se a jeden po druhém vystoupí. */

@@ -203,7 +203,7 @@ export function prehledOkno(ui: Ui, t = '') {
   const odj = (i: string) => {
     const z = it(i).jen ? undefined : vazne(i);
     return z
-      ? `<button class="odkaz" data-odj="${z.id}" ${T('Odkud to brát', (zatimNe(z.i) ? 'Tady to zatím neumíš.' : 'Tady to nikdo nedělá.') + ' Ukáže, kde toho mají dost a jak to nechat vozit.')}>odkud brát ${koho(z)}?</button>`
+      ? `<button class="odkaz" data-odj="${z.id}" ${T('Odkud to brát', (zatimNe(z.i) ? 'Tady to zatím neumíš.' : 'Na dvoře to tady nevyrobíš.') + ' Ukáže, kde toho mají dost a jak to nechat vozit.')}>odkud brát ${koho(z)}?</button>`
       : `<span>${it(i).jen ? kdeKraj(i) : 'dovézt, nebo nasbírat'}</span>`;
   };
   const planovac = () => {

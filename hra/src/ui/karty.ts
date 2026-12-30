@@ -239,7 +239,7 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
           : '<em>Nic, co by stálo za řeč.</em>'
       }</div>`
         : ''
-    }<div><h4>${ic('talk')}Jinak</h4>${slovo ? `<button class="sa ${on(z.id === 'slovo')}" data-j="slovo" ${S.rub < SLOVO ? 'disabled' : ''} ${T('O to, co ví', `Když vyhraješ, něco ti poví. Když ne, dáš ${SLOVO} ₽.`)}>${ic('ear')}Co ví</button>` : ''}${sam ? '' : `<button class="sa ${on(z.id === 'sluzba')}" data-j="sluzba" ${T('O nádobí', 'Durak umývá. Trochu to unaví.')}>${ic('cup')}O nádobí</button>`}<button class="sa ${on(z.id === 'nic')}" data-j="nic" ${T('Jen tak', 'Sblíží to nejvíc.')}>${ic('heart')}Jen tak</button></div></div>
+    }<div><h4>${ic('talk')}Jinak</h4>${slovo ? `<button class="sa ${on(z.id === 'slovo')}" data-j="slovo" ${S.rub < SLOVO ? 'disabled' : ''} ${T('O to, co ví', `Když vyhraješ, něco ti poví. Když ne, dáš ${SLOVO} ₽.`)}>${ic('ear')}Co ví</button>` : ''}${sam || p.cizi ? '' : `<button class="sa ${on(z.id === 'sluzba')}" data-j="sluzba" ${T('O nádobí', 'Durak umývá. Trochu to unaví.')}>${ic('cup')}O nádobí</button>`}<button class="sa ${on(z.id === 'nic')}" data-j="nic" ${T('Jen tak', 'Sblíží to nejvíc.')}>${ic('heart')}Jen tak</button></div></div>
     <div class="bts1"><button class="bt" data-pryc>${ic('exit')}Vstát</button><button class="bt g" data-roz ${konec || !kdo.size || !hotovo ? 'disabled' : ''}>${ic('karty')}${konec ? 'Dnes už má dost' : 'Rozdat'}</button></div></div></div>`);
     w.addEventListener('click', ev => {
       const b = (ev.target as HTMLElement).closest('button');
@@ -672,6 +672,6 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
     if (d && d.konec === undefined) dohraj(G, P, z, -1, true);
     d = null;
   };
-  if (naposled === 'sluzba' && !vsichni[0].n) z = { id: 'sluzba' };
+  if (naposled === 'sluzba' && !vsichni[0].n && !vsichni[0].cizi) z = { id: 'sluzba' };
   predem();
 }

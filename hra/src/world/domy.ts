@@ -610,7 +610,7 @@ export const DOMY: Record<BK, DruhB> = {
   kotelna: D('Kotelna', 'fire', 14, 11, [1, 2], { t: [SPECIAL.kotelna] }),
   kino: D('Kino', 'tv', 18, 13, [1, 2], { n: ['КИНО МИР', 'РОДИНА', 'СПУТНИК'], t: [SPECIAL.kino] }),
   nemocnice: D('Nemocnice', 'leky', 28, 12, [3, 5], { n: ['БОЛЬНИЦА'], t: [NEM0, NEM1], tp: [NEM_P], pod: [1, 1], rad: ['zout'] }),
-  urad: D('Úřad', 'star', 24, 12, [3, 3], { n: ['ГОРСОВЕТ', 'ПОЧТА'], t: [URAD0, URAD1, URAD2], rad: ['papir', 'fronta'] }),
+  urad: D('Úřad', 'star', 24, 12, [3, 4], { n: ['ГОРСОВЕТ', 'ПОЧТА'], t: [URAD0, URAD1, URAD2], rad: ['papir', 'fronta'] }),
   hotel: D('Hotel', 'bed', 26, 12, [5, 8], { n: ['ГОСТИНИЦА', 'ОТЕЛЬ'], t: [HOTEL0, HOTEL1], rad: ['pozdrav'] }),
   lazne: D('Sanatorium', 'leky', 26, 12, [3, 5], { n: ['САНАТОРИЙ'], t: [LAZNE0, HOTEL1], rad: ['zout'] }),
   kulturak: D('Kulturní dům', 'tv', 26, 14, [2, 2], { n: ['ДОМ КУЛЬТУРЫ', 'КЛУБ'], t: [KULT0, KULT1], rad: ['ticho'] }),
@@ -677,7 +677,7 @@ export const hloubka = (b: Bld) => b.pod?.length ?? 0;
 /** Do podzemí pod městem vedou schody jen z jednoho vchodu. */
 export const hloubkaV = (b: Bld, sec: number) => hloubka(b) - (b.podz && b.podz.sec !== sec ? 1 : 0);
 /** Vybere půdorysy nové budovy. n = počet sekcí (jen bytové domy). */
-export function pudorysy(kind: BK, r: Rng, n: number, floors: number, o: { pod?: number } = {}): Pick<Bld, 'tpl' | 'patra' | 'pod'> {
+export function pudorysy(kind: BK, r: Rng, n: number, floors: number, o: { pod?: number; sirka?: number } = {}): Pick<Bld, 'tpl' | 'patra' | 'pod'> {
   if (kind === 'souprava') {
     const p = pudorysVlaku(vlakTed.vag);
     return { tpl: [T([[p.kraj, 1], [p.radek, VAG_D - 2], [p.kraj, 1]], p.map, p.doors.join(' '))] }; // prettier-ignore
@@ -697,7 +697,7 @@ export function pudorysy(kind: BK, r: Rng, n: number, floors: number, o: { pod?:
     const z = r.ch(0.5),
       m = (t: Tpl) => (z ? mirror(t) : t),
       t = d.t!,
-      V = verejna(kind, r, floors);
+      V = verejna(kind, r, floors, o.sirka);
     // přízemí, běžná patra, u tří druhů i vlastní poslední patro
     const P: Tpl[] = [];
     if (V) P.push(...V);

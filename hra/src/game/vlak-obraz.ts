@@ -1,7 +1,7 @@
 // Co je z vlaku vidět a slyšet: krajina za okny, rozjezd a brzdění, kola na spojích.
 import * as THREE from 'three';
 import type { Game } from './game';
-import { S, clamp, obdobi } from '../core/state';
+import { S, clamp, obdobi, sviti } from '../core/state';
 import { audio } from '../audio/audio';
 import { hash } from '../core/rng';
 import { RYCHLOST, VlakVen, type Stanice } from '../world/jizda-vlaku';
@@ -23,8 +23,8 @@ let V: VlakVen | null = null,
 export const vlakVen = () => V;
 /** Jméno a velikost města na cedule a nástupiště; zastávka uprostřed trati má vlastní podobu. */
 export function stanice(id: string): Stanice | undefined {
-  const m = misto(id) as { ru?: string; pop?: number } | undefined;
-  return m?.ru ? { jm: m.ru.toUpperCase(), pop: m.pop || 0 } : undefined;
+  const m = misto(id) as { ru?: string; lidi?: number } | undefined;
+  return m?.ru ? { jm: m.ru.toUpperCase(), lidi: m.lidi || 0, proud: sviti(id) } : undefined;
 }
 /** Při pohledu zvenku: jak blízko je kamera ke stroji (0 = u posledního vozu). */
 export const kamera = { celo: 1 };

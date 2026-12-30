@@ -31,9 +31,11 @@ setS(null as any);
 const start = Game.fresh('vorkuta', 5, 1, 'zima' as any, { kraj: 'sever', vel: 2, prvni: true } as any);
 newSave({ cls: 'hornik', name: 'Z', zena: false, tvar: {}, rod: 'sever', str: [], a: { ...(POV as any).hornik.a } } as any, 5, 'vorkuta', start);
 
-const N = +(process.env.N || 14);
+const KUSU = +(process.env.N || 14);
 for (const kind of DRUHY) {
   const d = DOMY[kind],
+    // úřad má dvě různá průčelí a nejvíc podob, chce větší vzorek
+    N = kind === 'urad' ? KUSU * 2 : KUSU,
     podoby = new Set<string>();
   for (let s = 0; s < N; s++) {
     const r = rng(hash(kind + s)),
@@ -54,6 +56,8 @@ for (const kind of DRUHY) {
         secW: 16,
         seed: r.int(1, 1e9),
         ruin: r.f(0, 0.9),
+        // v malých městech bývá pošta i v domku obchodu
+        name: (kind === 'gastronom' ? [...d.n!, 'ПОЧТА'] : d.n)?.[s % (d.n!.length + +(kind === 'gastronom'))],
         no: 12,
         styl: kraj,
         y0: 0
@@ -80,6 +84,7 @@ for (const kind of DRUHY) {
       for (const R of F.rooms) {
         mistnosti++;
         byly.add(R.type);
+        if (b.name) byly.add(b.name + ' ' + R.type);
         const P = F.puts.filter((p: any) => p.room === R.id),
           volne = R.cells.filter((c: any) => F.lvl.free(...c));
         if (od && volne.length && !volne.some((c: any) => F.lvl.mine(() => F.lvl.path(od, c, { shut: true })) != null))

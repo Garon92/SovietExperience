@@ -12,7 +12,7 @@ import { hl, konecU, volbaZ } from '../../src/game/hlasy';
 import * as K from '../../src/game/kram';
 import * as O from '../../src/game/obchod';
 import { postav } from '../../src/game/svet';
-import { U_VECI, uVeciTu } from '../../src/game/uveci';
+import { V_DOMECH, uVeciTu } from '../../src/game/uveci';
 import { VENKU_D } from '../../src/game/venku';
 import { filtrHtml } from '../../src/ui/vyber';
 import { DOMY, pudorysy } from '../../src/world/domy';
@@ -138,7 +138,7 @@ for (const [k, d] of [
 // ——— u věcí v cizím domě se dá něco dělat ———
 const nasel = new Set<string>();
 for (const kind of Object.keys(DOMY) as BK[])
-  for (let s = 0; s < 6 && nasel.size < U_VECI.length; s++) {
+  for (let s = 0; s < 6 && nasel.size < V_DOMECH.length; s++) {
     const r = rng(hash(kind + '/u' + s)),
       floors = r.int(...DOMY[kind].p),
       pl = pudorysy(kind, r, 1, floors, {}),
@@ -168,7 +168,7 @@ for (const kind of Object.keys(DOMY) as BK[])
         continue;
       }
       for (const p of F.puts) {
-        if (!U_VECI.includes(p.k as string) || p.broken) continue;
+        if (!V_DOMECH.includes(p.k as string) || p.broken) continue;
         Object.assign(S, { nrg: 40, warm: 40 });
         const W: any = { floor: F, isHome: () => false, visRooms: new Set([p.room]), me: { px: p.x, pz: p.z }, units: [], c: G.c },
           N = uVeciTu(W).find(q => q.i === F.puts.indexOf(p));
@@ -179,7 +179,7 @@ for (const kind of Object.keys(DOMY) as BK[])
       }
     }
   }
-over(nasel.size === U_VECI.length, `nabídku nemá: ${U_VECI.filter(k => !nasel.has(k)).join(', ')}`);
+over(nasel.size === V_DOMECH.length, `nabídku nemá: ${V_DOMECH.filter(k => !nasel.has(k)).join(', ')}`);
 over(!dnes('lazen'), 'nabídka koupel sama nepoužije');
 
 // ——— na zastávce se dá počkat ———

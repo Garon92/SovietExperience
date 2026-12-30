@@ -13,11 +13,13 @@ import { AUT } from '../data/auta';
 import { kMestu, misto } from '../data/mista';
 import { slunce, tma } from '../game/nebe';
 import { SEZ, sezona, nastavSezonu } from './sezona';
-import { AUTA3D, DEF_AUTA } from './auta3d';
+import { AUTA3D, DEF_AUTA, KLIKY, kolaDil, RAFKY } from './auta3d';
+import { SLAPE } from '../render/konani';
 import { celyVlak, delkaNavic, kominy, rozmeryVlaku } from './vlak-celek';
 import { Kour } from './kour';
 import { addProp } from './props';
 import type { PropKind } from './props';
+import { PALUBA, parom } from './parom';
 import type { Zaber } from './oci';
 import { naladaOci } from './pohled-ven';
 import { vzduch } from './jeviste';
@@ -34,6 +36,7 @@ export interface JizdaO {
   /** vrak na laně */ vlek?: { t: string; up?: string[]; st?: number };
   /** pěšky se jde na lyžích */ lyze?: boolean;
   /** místo silnice zamrzlá řeka */ led?: boolean;
+  /** větší kus cesty se jede na přívozu: auto i lidé stojí na palubě */ parom?: boolean;
   od: string;
   kam: string;
   /** kolik dní cesta zabere ve hře a kolik vteřin na obrazovce */ den: number;
@@ -43,6 +46,7 @@ export interface Jizda {
   z: Zaber;
   /** kde na cestě se právě je (0–1) a jestli se stojí; nastavuje, kdo cestu vede */ kde: { k: number; stoji: boolean };
 }
+type Drzi = 'sit' | 'idle' | 'hreje' | 'walk' | 'slape';
 /** Rychlost v obraze (m/s), odkud se kouká a co na voze svítí. */
 interface Vzhled {
   v: number;
@@ -51,14 +55,8 @@ interface Vzhled {
   h: number;
   svetla?: { x: number; y: number; z?: number; barva?: number; int?: number };
   /** odkud se kouří: x, y a barva kouře */ kour?: [number, number, number];
-  /** kdo je na voze vidět: x, y, z a co dělá */ lide?: [number, number, number, 'sit' | 'idle' | 'hreje' | 'walk'][];
-  /** kam se vejde parta; kdo jede naproti, je otočený (poslední číslo) */ druzi?: [
-    number,
-    number,
-    number,
-    'sit' | 'idle' | 'hreje' | 'walk',
-    number?
-  ][];
+  /** kdo je na voze vidět: x, y, z a co dělá */ lide?: [number, number, number, Drzi][];
+  /** kam se vejde parta; kdo jede naproti, je otočený (poslední číslo) */ druzi?: [number, number, number, Drzi, number?][];
 }
 const VZHLED: Record<string, Vzhled> = {
   pesky: {
@@ -66,7 +64,7 @@ const VZHLED: Record<string, Vzhled> = {
     // řada za hráčem: každý jde trochu stranou od toho před ním
     druzi: Array.from({ length: 12 }, (_, i) => [-1.25 - i * 1.12, 0, [0.6, -0.35, 0.4, -0.55][i % 4], 'walk'] as [number, number, number, 'walk'])
   },
-  kolo: { v: 4.5, d: 8, y: 1.5, h: 3.6, svetla: { x: 0.9, y: 0.9, int: 26 }, lide: [[-0.15, 0.52, 0, 'sit']] },
+  kolo: { v: 4.5, d: 8, y: 1.5, h: 3.6, svetla: { x: 0.9, y: 0.9, int: 26 }, lide: [[-0.15, 0.52, 0, 'slape']] },
   sane: {
     v: 5.5,
     d: 9,
@@ -113,6 +111,10 @@ const SPOJ: [PropKind, number, number][] = [
 ];
 /** Jak vysoko nad lesem letadlo letí. */
 const VYS = 34;
+/** Kde na palubě stojí auto a kde ti, kdo si vyšli na vzduch: u zábradlí, čelem k moři. */
+const NA_P = 3.2,
+  STOJI_P = Array.from({ length: 6 }, (_, i) => [-1.6 - i * 0.95, PALUBA, i % 2 ? 1.2 : -0.6, 'idle'] as [number, number, number, 'idle']),
+  naPalube = (t: string): Vzhled['lide'] => [[t === 'pesky' || !AUTA3D[t] ? 4.4 : -0.6, PALUBA, 0.4, 'idle']];
 const naZapad = (a: string, b: string) => (misto(b)?.lon ?? 0) < (misto(a)?.lon ?? 0);
 /** Moře v noci: tmavá hladina, na ní cesta měsíce, kry a daleko maják. */
 function more(x0: number, x1: number, r: ReturnType<typeof rng>) {
@@ -242,17 +244,30 @@ export const maVyhled = (auto?: string) => !auto || !!VZHLED[auto];
 
 export function jizda(G: Game, o: JizdaO): Jizda | null {
   const t0 = o.auto || 'pesky',
-    V = VZHLED[t0],
+    par = !!o.parom && (!o.auto || AUT[t0]?.kudy === 'silnice'),
+    V: Vzhled =
+      par && VZHLED[t0]
+        ? {
+            v: 5,
+            d: 34,
+            y: 5.2,
+            h: 15.5,
+            svetla: { x: 13, y: 5, int: 70 },
+            kour: [-13.3, 7.4, 0x5c5c60],
+            lide: naPalube(t0),
+            druzi: VZHLED[t0].druzi && STOJI_P
+          }
+        : VZHLED[t0],
     A = misto(o.od),
     B = misto(o.kam);
   if (!V || !A || !B || !maVyhled(o.auto)) return null;
   const e = G.e,
     kudy = AUT[t0]?.kudy ?? 'pesky',
     kolej = kudy === 'koleje',
-    voda = kudy === 'voda',
+    voda = kudy === 'voda' || par,
     leti = kudy === 'vzduch',
-    led = !!o.led && !kolej && !voda && !leti,
-    lyze = !!o.lyze && t0 === 'pesky',
+    led = !!o.led && !par && !kolej && !voda && !leti,
+    lyze = !!o.lyze && !par && t0 === 'pesky',
     BREH = 19,
     zapad = naZapad(o.od, o.kam),
     // na západ se jede doleva a kouká se z druhé strany; jinak se krajina jen otočí
@@ -296,7 +311,7 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
       Z.add(K.g);
       // cestou se mine jedna vesnice a pár věcí u krajnice
       const vx = (zapad ? 1 : -1) * CELKEM * r.f(0.45, 0.7);
-      Z.add(vesnice(K.Y, kraj, vx, leti ? 84 : 62, leti ? 9 : 5, sviti(kMestu(o.kam)) || sviti(kMestu(o.od)) ? 4 : 1, seed & 1023).g);
+      Z.add(vesnice(K.povrch, kraj, vx, leti ? 84 : 62, leti ? 9 : 5, sviti(kMestu(o.kam)) || sviti(kMestu(o.od)) ? 4 : 1, seed & 1023).g);
       if (leti) Z.position.y = -VYS;
       else if (led) {
         Z.add(zamrzla(x0, x1, seed & 1023, BREH));
@@ -344,15 +359,35 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
       }
     } else if (AUTA3D[t0])
       sit(t0, 0, (hash(t0) & 255) + 3, g => {
-        const vz = { st: o.st ?? 80, up: o.up || [], nak: o.nak ?? 0.5, on: true, bezKoleji: true };
+        const vz = { st: o.st ?? 80, up: o.up || [], nak: o.nak ?? 0.5, on: true, bezKoleji: true, jede: !par };
         if (kolej) celyVlak(g, t0, o.vag || [], { ...vz, s: (hash(t0) & 255) + 80 });
         else AUTA3D[t0](g, g.r, vz as any);
       });
+    // kolo: ráfky a kliky se točí samy, nohy jdou za pedály
+    const toci: [THREE.Mesh, number][] = [];
+    if (t0 === 'kolo' && !par) {
+      for (const [x, y] of [...RAFKY, KLIKY]) {
+        const g = new GB(3),
+          kl = y === KLIKY[1];
+        kolaDil(g, kl ? 'kliky' : 'rafek');
+        const m = kus(g, { snih: 0, grunge: 0.3 });
+        m.name = kl ? 'kliky' : 'rafek';
+        m.position.set(x, y, 0);
+        W.add(m);
+        toci.push([m, kl ? 0.42 : 1]);
+      }
+    }
+    // auto na palubě kousek před nástavbou
+    if (par) {
+      const auto = [...W.children];
+      for (const m of auto) m.position.set(NA_P, PALUBA, 0);
+      sit('parom', 0, 5, parom);
+    }
     // vrak na laně: jede za vozem na dva metry a provaz se napíná
     const vl = o.vlek && kudy === 'silnice' && AUTA3D[o.vlek.t] ? o.vlek : null,
       LANO = 2.1,
       zadek = DEF_AUTA[t0] ? DEF_AUTA[t0].w / 2 : 0,
-      vlX = vl ? -zadek - LANO - DEF_AUTA[vl.t].w / 2 : 0;
+      vlX = vl ? (par ? NA_P : 0) - zadek - LANO - DEF_AUTA[vl.t].w / 2 : 0;
     if (vl) {
       sit(vl.t, vlX, (hash(vl.t) & 255) + 11, g =>
         AUTA3D[vl.t](g, g.r, { st: vl.st ?? 0, up: vl.up || [], nak: 0, on: false, vrak: true, bezKoleji: true } as any)
@@ -366,6 +401,8 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
       const m = kus(g, { stin: true });
       m.name = 'lano';
       W.add(m);
+      // vrak jede na palubě s ním
+      if (par) (m.position.set(NA_P, PALUBA, 0), (W.getObjectByName(vl.t)!.position.y = PALUBA));
     }
     J.add(W);
     // roztočená vrtule je jen lesklý kotouč
@@ -389,7 +426,7 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
           return s;
         })
       : [];
-    const lide: { q: Actor; a: 'sit' | 'idle' | 'hreje' | 'walk'; ski?: () => void }[] = [],
+    const lide: { q: Actor; a: Drzi; ski?: () => void }[] = [],
       jede1 = (look: Look, x: number, y: number, z: number, a: (typeof lide)[0]['a'], smer = 1) => {
         const q = makeActor(look);
         // na lyžích se stojí na sněhu, ne v něm
@@ -407,7 +444,7 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
       jede1({ ...G.me.a.look, ...(lyze ? { hand: null } : {}), seed: 7 }, x, y, bokem(a, false) ? -z * k : z, a, bokem(a, false) ? 1 + k : 1);
     // parta je vidět všude, kde je vidět hráč
     const parta = V.lide ? S.parta.filter(q => !q.vyp) : [];
-    const psi = t0 === 'sane' || t0 === 'sobi' ? sprezeni(W, 2.5, t0 === 'sobi') : null;
+    const psi = !par && (t0 === 'sane' || t0 === 'sobi') ? sprezeni(W, 2.5, t0 === 'sobi') : null;
     if (psi) {
       const p = new GB(4);
       // tažné lano začíná na saních: psí mají oblouk vepředu, sobí ohnuté špičky skluznic
@@ -433,14 +470,14 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
     });
     // kdo jede vzadu, ten se musí vejít do záběru: kamera kousek poodstoupí
     const pocet = Math.min(parta.length, V.druzi?.length || 0),
-      konec = Math.max(vl ? -vlX + DEF_AUTA[vl.t].w / 2 : 0, ...(V.druzi || []).slice(0, pocet).map(q => -q[0] + 0.7)),
+      konec = par ? 14 : Math.max(vl ? -vlX + DEF_AUTA[vl.t].w / 2 : 0, ...(V.druzi || []).slice(0, pocet).map(q => -q[0] + 0.7)),
       sirka = (V.h * innerWidth) / innerHeight / PRUH / 2 - V.h * 0.42,
       ODST = clamp(konec / Math.max(1, sirka), 1, 1.7),
       // na úzkém displeji má přednost ten, kdo jde první
       POSUN = Math.min(Math.max(0, konec - sirka * ODST), Math.max(0, (sirka + V.h * 0.84) * ODST - (DEF_AUTA[t0] ? DEF_AUTA[t0].w / 2 : 0) - 1));
     // ——— světla a kouř ———
     const sv = V.svetla,
-      D = DEF_AUTA[t0],
+      D = par ? { ...DEF_AUTA[t0], w: 30, h: 7 } : DEF_AUTA[t0],
       delka = t0 === 'spoj' ? 46 : D?.w || 1,
       dilna: Lamp = { x: 0, y: 0, z: 0, color: 0xffb070, int: 0, dist: delka > 15 ? 13 : 7, flicker: 0.05, prio: 200, quiet: true },
       zadni: Lamp = { x: 0, y: 0, z: 0, color: 0xff3a1c, int: 0, dist: 5, flicker: 0, prio: 150, quiet: true },
@@ -507,12 +544,14 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
         v += clamp(chce - v, -VV * 1.6 * dt, VV * 0.7 * dt);
         if (jede !== !kde.stoji) {
           jede = !kde.stoji;
-          if (!jede && V.v > 5) audio.sfx('brzdy', { vol: 0.35 });
-          for (const c of lide) c.q.play(jede || c.a === 'sit' ? c.a : 'idle');
+          if (!jede && V.v > 5 && !par) audio.sfx('brzdy', { vol: 0.35 });
+          for (const c of lide) c.q.play(jede || c.a === 'sit' || c.a === 'slape' ? c.a : 'idle');
           psi?.bez(jede);
         }
         X = Math.min(X + v * dt, CELKEM + 30);
         kola.value += otaceni(v) * dt;
+        for (const [m, p] of toci) m.rotation.z -= ((v * dt) / RAFKY[0][1]) * p;
+        if (toci.length) SLAPE.f = toci[2][0].rotation.z;
         const houpe = V.v > 3 ? (Math.sin(X * 0.9) * 0.5 + Math.sin(X * 2.1) * 0.5) * 0.012 * Math.min(1, v / 6) : 0;
         if (voda) {
           W.position.set(X, -0.95 + Math.sin(t * 0.9) * 0.16, 0);
@@ -540,7 +579,7 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
           klap = 12.5;
           audio.sfx('koleje', { vol: 0.32 });
         }
-        if (t0 === 'pesky' && (krok -= v * dt) <= 0) {
+        if (!par && t0 === 'pesky' && (krok -= v * dt) <= 0) {
           krok = lyze ? 1.5 : 0.78;
           audio.sfx(SEZ.snih > 0.3 || led ? 'step_snow' : 'step_floor', { vol: 0.35, rate: 0.9 + R() * 0.15 });
         }

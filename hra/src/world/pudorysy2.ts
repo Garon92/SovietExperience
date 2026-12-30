@@ -601,8 +601,10 @@ const PATRA: Partial<Record<BK, Tpl[]>> = {
   ]
 };
 /** Patra veřejné budovy od přízemí nahoru; nic = tenhle druh domu má jediný vlastní půdorys. */
-export function verejna(kind: BK, r: Rng, floors: number): Tpl[] | undefined {
-  const d = CHODBOVE[kind],
+/** Patra veřejného domu; `sirka` ho zúží nebo roztáhne: malé město má menší školu než velké. */
+export function verejna(kind: BK, r: Rng, floors: number, sirka?: number): Tpl[] | undefined {
+  const d0 = CHODBOVE[kind],
+    d = d0 && sirka ? { ...d0, w: sirka, sch: d0.sch.map(q => q + Math.round((sirka - d0.w) / 2)) as [number, number] } : d0,
     P0 = PRIZEMI[kind];
   if (!d && !P0) return;
   // zrcadlí se celý dům, ať na sebe patra sedí

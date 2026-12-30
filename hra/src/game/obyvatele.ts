@@ -60,9 +60,18 @@ export const zije = (c: City) => (c.lidi || 0) + c.crew.length + (c.id === domov
 export function bytuVe(G: Hra, b: number, s: number): number {
   const B = G.city.blds[b];
   if (!B) return 0;
-  if (jeDum(B)) return b === G.c.base.b ? 1 : 2;
+  // z chalupy přestavěné celé na dílnu už se bydlet nedá
+  if (jeDum(B)) return patraHaly(G, dum(b, s)).length >= pater(G, b, s) ? 0 : b === G.c.base.b ? 1 : 2;
   if (!obytny(B)) return 0;
   return volneByty(G, b, s).length;
+}
+/** O kolik míst k bydlení přijde město, když se z patra stane hala. Počítá se stejně jako kapacita domu. */
+export function mistNaPatre(G: Hra, d: string, f: number): number {
+  const [b, s] = d.split('/').map(Number),
+    B = G.city.blds[b];
+  if (!B || f < 0 || !opraveny(G.c.houses[d])) return 0;
+  if (jeDum(B)) return patraHaly(G, d).length + 1 >= pater(G, b, s) ? bytuVe(G, b, s) * NA_BYT : 0;
+  return obytny(B) ? volneByty(G, b, s).filter(k => k.startsWith(`${d}/${f}/`)).length * NA_BYT : 0;
 }
 /** Byty ve vchodě, kam se může někdo nastěhovat, odspoda. V domovním vchodě, dokud nahoře sedí domovník, jen do hráčova patra. */
 function volneByty(G: Hra, b: number, s: number): string[] {
@@ -97,7 +106,7 @@ export function prepocti(G: Hra) {
       h.byt = bytuVe(G, b, s);
       // v chalupě se vejde víc lidí, než kolik má oken
       const B = G.city.blds[b];
-      h.okn = B && jeDum(B) ? bytyDomu(G, b, s).length : undefined;
+      h.okn = B && jeDum(B) && h.byt ? bytyDomu(G, b, s).length : undefined;
     }
   KDE.k = '';
 }

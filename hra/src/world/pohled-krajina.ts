@@ -78,7 +78,7 @@ export function vlak(G: Game, o: VolbyPohledu): Zaber | null {
     });
     J.add(K.g, kolejnice(-160, KON + 220, 5, -0.82));
     J.add(sloupy(K.Y, -170, KON + 260, 9.6, 42, x => x > KON - 30 && x < KON + 30));
-    const ves = vesnice(K.Y, c.kraj, 96, 84, 7, sv ? 4 : 1, seed & 1023);
+    const ves = vesnice(K.povrch, c.kraj, 96, 84, 7, sv ? 4 : 1, seed & 1023);
     J.add(ves.g, znak(K.Y, c.kraj, ZX, ZZ, (seed & 255) + 3));
     // nástupiště, tabule a staniční budova
     const g = new GB(seed & 511),
@@ -214,7 +214,8 @@ export function vuz(G: Game, o: VolbyPohledu): Zaber | null {
     e = G.e,
     V = vozidlo(
       o.auto ?? 'pesky',
-      S.parta.find(q => !q.vyp)
+      S.parta.find(q => !q.vyp),
+      o.up
     );
   if (!V) return null;
   const seed = hash('vuz' + S.city + (o.mesto ?? '')) >>> 0,
@@ -300,7 +301,7 @@ export function vuz(G: Game, o: VolbyPohledu): Zaber | null {
     }
     J.add(kus(g, { snih: SEZ.snih * 0.9 }));
     // někde vepředu někdo svítí
-    const ves = vesnice(K.Y, kraj, SVETLO, -26, 1, 0, 3),
+    const ves = vesnice(K.povrch, kraj, SVETLO, -26, 1, 0, 3),
       dalka = new THREE.Sprite(
         new THREE.SpriteMaterial({ map: zareTex(), color: 0xffa24c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
       );

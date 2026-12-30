@@ -44,6 +44,7 @@ export interface AutoOpt extends PropOpt {
   /** vrak: bez kol, vybité sklo, otevřená kapota */ vrak?: boolean;
   /** kolik je naloženo 0–1: bedny a pytle na korbě, na střeše, ve vagonu */ nak?: number;
   /** vlak si kreslí i kousek koleje; true = koleje už na místě jsou */ bezKoleji?: boolean;
+  /** kolo za jízdy: rovně, bez stojánku; ráfky a kliky si točí výhled sám */ jede?: boolean;
   /** jen samotná lokomotiva bez pevných vagonů: přípřež nebo postrk */ jen?: boolean;
 }
 

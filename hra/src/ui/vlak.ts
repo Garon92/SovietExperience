@@ -1,4 +1,5 @@
 // Okno vlaku: souprava, náklad, výbava a nátěr na jednom místě. Co se kupuje, se napřed ukáže přímo na vlaku a zaplatí se až tlačítkem.
+import { trva } from './cas';
 import type { Ui } from './ui';
 import type { Hra } from '../game/base';
 import { S, stat } from '../core/state';
@@ -62,7 +63,7 @@ export const VLAKCSS = `${PASCSS}${TUNCSS}${POSCSS}
 .vgn .spr{display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0}.vgn .dsp{display:grid;grid-template-columns:374px minmax(0,1fr);gap:10px;min-height:0}
 .vgn .vkd{overflow:auto;scrollbar-width:thin;scrollbar-color:#8a764a transparent;border-radius:4px;padding:13px 15px;display:flex;flex-direction:column;gap:9px;background:linear-gradient(#0c0c09,#14130e);box-shadow:inset 0 0 0 1px var(--l2)}.vgn .vkd.zkus{box-shadow:inset 0 0 0 2px var(--zar)}.vgn .vkd h3{margin:0;font-size:21px;color:var(--t1);display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}.vgn .vkd h3 small{font:15px 'PT Sans Narrow';color:var(--t3)}.vgn .vkd p{margin:0;font:17px/1.22 'PT Sans Narrow';color:var(--t2)}.vgn .vkd p.z{color:var(--zle)}.vgn .vkd .cna{font:400 24px 'Russo One';color:var(--zar)}.vgn .vkd .cna.z{color:var(--zle)}
 .vkf{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.vkf div{display:flex;gap:7px;align-items:center;font:16px 'PT Sans Narrow';color:var(--t2);border-bottom:1px solid #7a653644;padding:5px 0;cursor:help;white-space:nowrap}.vkf svg{color:var(--zar);font-size:19px;flex:none}.vkf b{margin-left:auto;font:15.5px 'PT Mono';letter-spacing:-.3px;color:var(--t1)}.vkf .z b{color:var(--zle)}
-.vgn .vkb{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.vgn .vkb .bt{flex:1 1 44%;padding:6px 10px;font-size:14px}.vgn .vkb .bt.cel{flex:1 1 100%}.vgn .vkb .uz{flex:0 0 46px;padding:0;min-width:46px}.vgn .opv{display:grid;gap:6px;padding:9px 11px;border-radius:4px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l2)}.vgn .opv .bt{min-height:38px}
+.vgn .vkb{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}.vgn .vkb .bt{flex:1 1 44%;padding:6px 10px;font-size:14px}.vgn .vkb .bt.cel{flex:1 1 100%}.vgn .vkb .uz{flex:0 0 46px;padding:0;min-width:46px}.vgn .opv{display:grid;gap:6px;padding:9px 11px;border-radius:4px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l2)}.vgn .opv .bt{min-height:38px}.vgn .opk{display:grid;gap:2px;font:15px 'PT Sans Narrow';color:var(--t2)}.vgn .opk span{display:flex;justify-content:space-between;gap:8px}.vgn .opk b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vgn .opk .z{color:var(--zle)}
 .vgn .obch{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;min-height:0;min-width:0}.vgn .obhl{display:flex;gap:6px;align-items:center}.vgn .obhl span{margin-left:auto;font:16px 'PT Sans Narrow';color:var(--t3)}.vgn .obhl span b{font:15.5px 'PT Mono';color:var(--t1)}
 .vgn .nab{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));grid-auto-rows:max-content;gap:8px;overflow:auto;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#8a764a transparent;align-content:start;padding:1px}.vgn .nb1{position:relative;display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:baseline;padding:4px 11px 9px;border:0;border-radius:4px;background:linear-gradient(#10141a,#1d1c17 62%,var(--p2));box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);text-align:left;cursor:pointer;min-height:122px}.vgn .nb1:hover{filter:brightness(1.18)}.vgn .nb1.on{box-shadow:inset 0 0 0 2px var(--zar)}.vgn .nb1.ne img{filter:saturate(.25) brightness(.7)}.vgn .nb1.ne b{color:var(--t3)}
 .vgn .nb1 .obz{grid-column:1/3;height:84px;display:flex;align-items:flex-end;justify-content:center;border-bottom:2px solid #6d655866;margin-bottom:6px}.vgn .nb1 .obz img{max-width:100%;max-height:84px;display:block}.vgn .nb1 b{font:400 15.5px/1.1 'Russo One'}.vgn .nb1 i{font:15px 'PT Mono';font-style:normal;color:var(--zar);white-space:nowrap}.vgn .nb1 i.z{color:var(--zle)}.vgn .nb1 i.s{font:15px 'PT Sans Narrow';color:var(--t3)}.vgn .nb1>u{position:absolute;right:8px;top:7px;text-decoration:none;font:400 13px 'Russo One';background:var(--p3);color:var(--t1);border-radius:3px;padding:2px 7px}
@@ -164,6 +165,18 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
   /** Co vagon přidá, řádek po řádku. */
   const cisla = (id: string) => `<div class="vcs">${prinosy(id).map(p => `<div ${T(p[2], p[3])}>${ic(p[0])}<b>${p[1]}</b><span>${p[2]}</span></div>`).join('')}</div>`; // prettier-ignore
   const navic = (t: string) => `Utáhne o ${mn(TAH_NAVIC[t], 'vagon', 'vagony', 'vagonů')} víc, vlak zrychlí o 5 % a spálí o třetinu víc.`;
+  /** Co oprava udělá s kterým strojem. U jediného to říká už tlačítko. */
+  const opravy = (a: Auto, mam: number) => {
+    if (!a.lok?.length || !mam) return '';
+    const P = D.planOprav(a, mam);
+    return `<div class="opk">${[a as { t: string; st: number; jm?: string }, ...a.lok]
+      .map((s, i) => {
+        const p = P.find(p => p.s === s),
+          st = Math.round(s.st);
+        return `<span class="${(p ? p.po : s.st) < NEJEDE ? 'z' : ''}"><b>${i ? s.jm || AUT[s.t].cs : AUT[a.t].cs}</b>${p ? `${st} → ${Math.round(p.po)} %` : `${st} %`}</span>`;
+      })
+      .join('')}</div>`;
+  };
   /** Karta vlevo dole: co je vybrané, co to umí a co se s tím dá dělat. */
   const karta = (): string => {
     const V = a.vag || [],
@@ -233,7 +246,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
     return `<div class="vkd"><h3>${A.cs}<small>hlavní stroj</small></h3><p>${V.length ? A.t : 'Bez vagonů se s ním jen jezdí. Se služebním vozem se v něm dá bydlet.'}${a.bp ? ' Je bez papírů, depo za něj dá míň.' : ''}</p>${fakta(faktaStroje(a))}
     ${
       opr
-        ? `<div class="opv">${zdrojeHtml([['soucastky', mam || opr]])}${B('data-opr', 'wrench', a.lok?.length ? 'Opravit všechny stroje' : `Opravit na ${Math.round(D.poOprave(a, mam))} %`, 'Čím lepší mechanik, tím líp se povede.', mam ? '' : 'Chybí součástky')}</div>`
+        ? `<div class="opv">${zdrojeHtml([['soucastky', opr]])}${opravy(a, mam)}${B('data-opr', 'wrench', mam && mam < opr ? 'Opravit, na co mám' : a.lok?.length ? 'Opravit všechny stroje' : `Opravit na ${Math.round(D.poOprave(a, mam))} %`, `Zabere ${trva(D.minutOprav(mam) / 60)}. Čím lepší mechanik, tím líp se povede.`, mam ? '' : 'Chybí součástky')}</div>`
         : ''
     }
     <div class="vkb">${
@@ -644,7 +657,8 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
       const r = D.opravAuto(G, a);
       if (r !== 'ok') return (ui.toast(r, 'wrench', -1), true);
       audio.sfx('svar');
-      ui.toast('Opraveno', 'wrench', 1);
+      const zb = D.cenaOprav(a);
+      ui.toast(zb ? `Opraveno, na zbytek chybí ${mn(zb, 'součástka', 'součástky', 'součástek')}` : 'Opraveno', 'wrench', 1);
       zmena();
     } else if (q.prodej !== undefined) {
       if (nejdeProdat(a) || naVlaku() || nejdeTu(a)) return true;

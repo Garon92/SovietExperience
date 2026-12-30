@@ -1,5 +1,6 @@
 // Zařídit ulici: dole věci podle skupin, myš je nese, R otáčí, klik staví. Co už stojí, se klikem zvedne a přenese.
 // Dlažba se kreslí tažením. Nahoře v liště je vidět, jak je ulice hezká a co to komu přinese.
+import { posuvka } from './posuvka';
 import * as THREE from 'three';
 import type { Ui } from './ui';
 import type { Hra } from '../game/base';
@@ -70,6 +71,7 @@ export class UliceE {
     this.ui.root.classList.add('stavba');
     this.e = el('<div id="st" class="uli"><div class="stb pl"><div class="sth pp"></div><div class="stc"></div><div class="sts"></div></div></div>');
     this.ui.root.append(this.e);
+    posuvka(this.e.querySelector('.sts')!);
     this.e.addEventListener('click', ev => {
       const t = (ev.target as HTMLElement).closest('[data-s]') as HTMLElement;
       if (t) this.cmd(t.dataset.s!);

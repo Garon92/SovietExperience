@@ -45,6 +45,8 @@ const ROSTE = new Set([
   'rakosi'
 ]);
 /** Co nikdy nestojí uprostřed silnice. */
+/** Řádky, ze kterých se sklízí. Projít se jimi dá, ale stavět se na nich nemá. */
+export const PLODINY = new Set(['zelnik', 'kukurice', 'slunecnice', 'bavlnik', 'vinice']);
 const MIMO_CESTU = new Set([
   ...ROSTE,
   'lampa_ulice',
@@ -154,14 +156,15 @@ export class Stavitel {
     x: number,
     z: number,
     dir: 0 | 1 = 0,
-    o: { n?: number; p?: number; ruin?: number; top?: number[]; pod?: number; mosaic?: boolean; name?: string; tesne?: boolean } = {}
+    o: { n?: number; p?: number; ruin?: number; top?: number[]; pod?: number; mosaic?: boolean; name?: string; tesne?: boolean; sirka?: number } = {}
   ): Bld | null {
     if (this.kvota <= 0) return null;
     const r = this.r,
       d = DOMY[kind],
       n = d.byty ? (o.n ?? 1) : 1,
-      floors = o.p ?? r.int(...d.p),
-      pl = pudorysy(kind, r, n, floors, { pod: o.pod }),
+      // radnice a pošta v malém městě nemají čtyři patra a ve velkém nemají dvě
+      floors = o.p ?? (kind === 'urad' && this.vel !== 3 ? this.vel + 1 : r.int(...d.p)),
+      pl = pudorysy(kind, r, n, floors, { pod: o.pod, sirka: o.sirka }),
       D = pl.tpl[0].rows.length,
       L = pl.tpl.reduce((a, t) => a + t.rows[0].length, 0),
       w = dir ? D : L,
@@ -410,12 +413,14 @@ export class Stavitel {
     const E = this.E,
       kryje = (a: Q4, b: Q4) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.2 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.2,
       dvere = this.prahy(),
+      // dům, který přišel až na zorané pole: řádek pod ním už nikdo nesklidí
+      domy = E.blds.map(b => [b.x, b.z, b.x + (b.dir ? b.D : b.L), b.z + (b.dir ? b.L : b.D)] as Q4),
       B = E.props.map(p => [p, this.obrys(p)] as [Prop, Q4]),
       pryc = B.filter(
         ([p, q]) =>
           (MIMO_CESTU.has(p.k) && E.roads.some(r => p.x > r[0] + 0.3 && p.x < r[2] - 0.3 && p.z > r[1] + 0.3 && p.z < r[3] - 0.3)) ||
           (PROPS[p.k].solid && PROPS[p.k].w * PROPS[p.k].d <= 6 && dvere.some(d => kryje(d, q))) ||
-          (p.k === 'zelnik' && B.some(([o, b]) => o !== p && o.k !== 'zelnik' && kryje(q, b)))
+          (PLODINY.has(p.k) && (domy.some(d => kryje(d, q)) || B.some(([o, b]) => o !== p && !PLODINY.has(o.k) && kryje(q, b))))
       );
     this.smaz(pryc.map(q => q[0]));
   }
@@ -724,15 +729,24 @@ export class Stavitel {
     const p = this.E.props[this.E.props.length - 1];
     (this.E.lavky ||= []).push([p.x - 2, p.z - 1, p.x + 2, p.z + 1]);
   }
-  /** Trať podél osy x nebo z (střed koleje). */
-  kolej(x0: number, z0: number, x1: number, z1: number) {
+  /** Tramvaj na kolejích: vůz i kus trati pod ním, od `a` do `b` podél ulice. */
+  tramvaj(x: number, z: number, a: number, b: number, svisle = false, o: VecO = {}) {
+    // vůz se staví dřív: dlaždice tratě si drží místo a nic dalšího na ně nepřijde
+    const ok = this.vec('tramvaj', x, z, svisle ? PI / 2 : 0, o),
+      p = ok && this.E.props[this.E.props.length - 1];
+    // koleje vedou středem vozu, i když ho mřížka o půl pole posunula
+    if (p) svisle ? this.kolej(p.x, a, p.x, b, true) : this.kolej(a, p.z, b, p.z, true);
+    return ok;
+  }
+  /** Trať podél osy x nebo z (střed koleje). V dlažbě a asfaltu pod ní není štěrk. */
+  kolej(x0: number, z0: number, x1: number, z1: number, vUlici = false) {
     this.E.koleje!.push([x0, z0, x1, z1]);
     const sv = Math.abs(x1 - x0) < 1;
     if (sv) {
-      this.sp.rect(x0 - 1.8, z0, x0 + 1.8, z1, 1, 240, 0.8);
+      if (!vUlici) this.sp.rect(x0 - 1.8, z0, x0 + 1.8, z1, 1, 240, 0.8);
       this.drzi(x0 - 2, z0, x0 + 2, z1);
     } else {
-      this.sp.rect(x0, z0 - 1.8, x1, z0 + 1.8, 1, 240, 0.8);
+      if (!vUlici) this.sp.rect(x0, z0 - 1.8, x1, z0 + 1.8, 1, 240, 0.8);
       this.drzi(x0, z0 - 2, x1, z0 + 2);
     }
   }

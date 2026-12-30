@@ -10,7 +10,7 @@ import { zahoukej } from '../game/houkani';
 import { KRAJ } from '../data/kraje';
 import { misto, jeMale, kMestu, hlasMista } from '../data/mista';
 import { audio } from '../audio/audio';
-import { minutCesty, odlozNaCestu, rozjeto, stavCest, type Cesta } from '../game/doprava';
+import { minutCesty, odlozNaCestu, rozjeto, stavCest, vezeCo, type Cesta } from '../game/doprava';
 import { jeSpoj, odkudVlak } from '../game/koleje';
 import { prepadeni, porucha, ledPraskl } from '../game/prepad';
 import { vyber, naCeste } from '../game/rezie';
@@ -138,11 +138,14 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
         auto: cim,
         up: c.auto && upV(c.auto),
         st: c.auto?.st,
-        nak: c.auto ? clamp((c.auto.nak?.length || 0) / 12) : 0,
+        // kolik je naloženo, ne na kolika hromádkách to leží: stejně jako u auta, které stojí na ulici
+        nak: c.auto ? clamp(vezeCo(c.auto) / (AUT[c.auto.t].bedny || 1)) : 0,
         vag: c.auto?.vag,
         vlek: c.vlek && { t: c.vlek.t, up: upV(c.vlek), st: c.vlek.st },
         lyze: !c.auto && c.vyst.includes('lyze'),
         led: stavCest(od, c.kam) === 'led',
+        // na palubě se stojí, když je po vodě větší kus cesty než po silnici
+        parom: !!c.voda && c.voda > c.km / 2,
         od,
         kam: c.kam,
         den: c.den,
@@ -190,7 +193,7 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
   // dlouhá cesta poprvé: na chvíli je hráč doopravdy za volantem. Osobní vlak, loď ani letadlo neřídí
   if (
     !jeSpoj(c.auto) &&
-    c.km > 220 &&
+    c.km - 2 * (c.voda || 0) > 220 &&
     noc >= 0 &&
     kudy !== 'voda' &&
     kudy !== 'vzduch' &&
@@ -206,7 +209,14 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
         E.fade.value = 1;
         e.style.visibility = 'hidden';
         ui.wn.classList.remove('dim');
-        await zOci(G as any, 'vuz', { auto: cim, mesto: c.kam, zbyva: c.km * (1 - noc), potme: true, cas: S.t + c.den * 1440 * noc });
+        await zOci(G as any, 'vuz', {
+          auto: cim,
+          up: c.auto ? upV(c.auto) : undefined,
+          mesto: c.kam,
+          zbyva: c.km * (1 - noc),
+          potme: true,
+          cas: S.t + c.den * 1440 * noc
+        });
         e.style.visibility = '';
         E.reziser = moje;
         E.fade.value = 0;

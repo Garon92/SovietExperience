@@ -34,6 +34,14 @@ export function tady(G: Game, id: string): number {
   const [b, s, f] = kdeStoji(G.c, id)!.split('/').map(Number);
   return b === F.b.id && s === F.sec && (f === F.f || (id === 'kamna' && l > 2)) ? l : 0;
 }
+/** Kolikátý stupeň je na tomhle kusu nábytku vidět. Vylepšuje se jen ta stanice, kterou hráč postavil, ne stejný kus po sousedech. */
+export function stupenKusu(c: City, k: string, p: Pick<Put, 'k' | 'x' | 'z'>): number {
+  const s = STATIONS.find(s => s.prop === p.k),
+    l = (s && c.stations[s.id]) || 0;
+  if (l < 2 || kdeStoji(c, s!.id) !== k) return 0;
+  const q = c.puts[k]?.findLast(q => q.k === p.k);
+  return q && Math.abs(q.x - p.x) < 0.1 && Math.abs(q.z - p.z) < 0.1 ? l : 0;
+}
 export const kdeCs = (G: Game, id: string) => adresa(G, kdeStoji(G.c, id) || '', false);
 /** Je tenhle kus nábytku postavená stanice? Ta se nerozebírá, ale stěhuje. */
 export function jeStanice(c: City, k: string, b: { kind: any; x: number; z: number; w: number; d: number }): string {

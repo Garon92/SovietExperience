@@ -1,7 +1,7 @@
 // Okna továrny: strom výzkumu a hala ve vchodě.
 import { KRAJ } from '../data/kraje';
 import { KRAJOVA } from '../data/krajove';
-import { rukyHal, type NaPatre } from '../game/obyvatele';
+import { mistNaPatre, rukyHal, type NaPatre } from '../game/obyvatele';
 import type { Ui } from './ui';
 import { S, has, it, add, mk, type Hala } from '../core/state';
 import { htmlKdy, klikRizeni, slovyR, type Rozklik } from './rizeni';
@@ -352,21 +352,23 @@ export function halaOkno(ui: Ui, k: string) {
       Y = G.yard,
       patra = tov.patraVchodu(G, k),
       dal = tov.dalsiPatro(G, k, patra),
-      ubude = tov.mistNaPatre(G, k, dal),
+      ubude = mistNaPatre(G as any, k, dal),
       c = tov.cenaPatra(h),
       R = h ? Y.halaRec(h) : undefined,
+      // stav platí pro právě vybraný výrobek, ne pro ten, na kterém dvůr naposledy stál
+      stav = h && R ? Y.stavHaly(k, h) : '',
       n = Y.nets[Y.halaNet.get(k) ?? -1],
       tempo = h && R ? (Y.halaTempo(k, h) / R.t) * 60 * R.n : 0,
       st = !h
         ? ['prázdný', '']
         : !R
           ? ['Vyber výrobek', 'no']
-          : h.st === 'vypnuto'
+          : stav === 'vypnuto'
             ? ['Čeká: ' + (h.kdy ? slovyR(h.kdy) : ''), '']
-            : h.st === 'plno'
+            : stav === 'plno'
               ? ['Sklad je plný', 'no']
-              : h.st?.startsWith('ceka')
-                ? ['Chybí ' + it(h.st.slice(5)).cs.toLowerCase(), 'no']
+              : stav.startsWith('ceka')
+                ? ['Chybí ' + it(stav.slice(5)).cs.toLowerCase(), 'no']
                 : ['Jede', ''],
       ruce = rukyHal(G.c),
       ne = coChybi(i => G.count(i), c);
@@ -425,7 +427,7 @@ export function halaOkno(ui: Ui, k: string) {
             ne || (h ? 'Vyrobí toho o to víc.' : 'Začne se nejvyšším prázdným patrem.'),
             ubude ? [['v domě ubude místo pro', mn(ubude, 'člověka', 'lidi', 'lidí')]] : []
           )}>${ic('hala')}${h ? 'Další patro' : 'Přestavět na halu'}</button><div class="cst">${ui.cost(c)}</div>`
-        : `<small>${(h?.n || 0) >= HALA.max ? 'Víc pater hala nemá.' : 'Všude se bydlí. Oprav další vchod, lidé se tam přestěhují.'}</small>`
+        : `<small>${(h?.n || 0) >= HALA.max ? 'Víc pater hala nemá.' : patra.every(q => q === 'hala') ? 'Hala je v celém domě.' : 'Všude se bydlí. Oprav další vchod, lidé se tam přestěhují.'}</small>`
     }<button class="bt sm" data-dvur="1" ${T('Stavět na dvoře', 'Stroje a pásy se staví venku před domem.')}>${ic('pas')}Stavět venku</button></div>${h ? `<div class="mono sm">${n ? `bere ${HALA.kw * h.n} kW` : 'Postav sloup u vchodu, bez proudu jede na půl'}</div>` : ''}</div>`;
     if (s !== sig && !e.matches(':active')) {
       sig = s;

@@ -219,10 +219,10 @@ for (let i = 0; i < 40; i++) {
   over(mrzlo > 1, 'pumpa ani jednou nezamrzla');
 }
 {
-  const { G } = nova('vorkuta');
+  const { G } = nova('tula');
   G.load();
   const i = G.city.props.findIndex((p: any) => p.k === 'telefon_boudy' && !p.off);
-  if (over(i >= 0, 've Vorkutě není telefon')) {
+  if (over(i >= 0, 'v Tule není telefon')) {
     const kl = klicVenku(G.city, i, G.city.props[i]);
     let sit = 0;
     G.ui.busy = async () => true;
@@ -390,7 +390,7 @@ for (const jak of ['okrast', 'hrozit', 'mlcky'])
 
 // ═════════ výstroj parťáka: pancíř, který má, ho chrání, a „vyzbroj“ mu nikdy nedá horší ═════════
 {
-  const kus = (i: string, m?: [string, number][], q = 0): St => ({ ...mk(i, 1), q, ...(m ? { m: m as any } : {}) }),
+  const kus = (i: string, m?: [string, number][], q = 0): St => ({ ...mk(i, 1), q, m: (m || []) as any }),
     druhy = Object.keys(ITEMS).filter(i => ['hlava', 'telo', 'vesta'].includes(ITEMS[i].slot || ''));
   nova('vorkuta');
   over(pancirKusu(kus('vesta', [['arm', 3]])) === pancirKusu(kus('vesta')) + 3, 'vylepšený pancíř se nepočítá');

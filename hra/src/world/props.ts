@@ -1,5 +1,6 @@
 // Předměty světa: nábytek i ulice. addProp nakreslí věc do GB v aktuální poloze: počátek = střed půdorysu na zemi,
 // záda k −Z, čelo k +Z. Jen barvy vrcholů a svit, žádné textury, takže se celá místnost spojí do jednoho kusu.
+import { STUPNE } from './props-stupne';
 import type { GB } from '../render/geo';
 import { hash, rng } from '../core/rng';
 import { mx, nz2, STREET } from './props-street';
@@ -23,6 +24,7 @@ import { rozestavena } from './rozestavene';
 import { DEF_SNIH, SNEHOVE, SVETLA_SNIH } from './props-snih';
 import { DEF_PODZ, PODZEMNI, SVETLA_PODZ } from './props-podzemi';
 import { DEF_KRAM, KRAMOVE, SVETLA_KRAM } from './props-kram';
+import { DEF_OBCHOD, OBCHODNI, SVETLA_OBCHOD } from './props-obchod';
 import { DEF_ULICE, SVETLA_ULICE, ULICNI } from './props-ulice';
 import { BYTOVE, DEF_BYTY, SVETLA_BYTY } from './props-byty';
 import { DEF_PAMET, PAMETNI } from './props-pamet';
@@ -139,6 +141,7 @@ export const PROPS = {
   ...DEF_SNIH,
   ...DEF_PODZ,
   ...DEF_KRAM,
+  ...DEF_OBCHOD,
   ...DEF_ULICE,
   // ——— kraje ———
   ...DEF_DOMINANTY,
@@ -151,9 +154,11 @@ export const PROPS = {
 } satisfies Record<string, PropDef>;
 export type PropKind = keyof typeof PROPS;
 export interface PropOpt {
+  /** stupeň vybavení domova: od druhého na něm přibývají další kusy */ st?: number;
   on?: boolean;
   broken?: boolean;
   /** co je na ceduli napsáno */ txt?: string;
+  /** úroda je sklizená: rostlina stojí, plody na ní nejsou */ skl?: boolean;
 }
 
 /** Světla, která věc vydává (int pro PointLight herního enginu, decay 1.6). lampa_ulice, televize, lampa… svítí jen při on. */
@@ -170,6 +175,7 @@ export const LIGHTS: Partial<Record<PropKind, { color: number; int: number; dist
   ...SVETLA_SNIH,
   ...SVETLA_PODZ,
   ...SVETLA_KRAM,
+  ...SVETLA_OBCHOD,
   ...SVETLA_ULICE,
   lampa: { color: 0xffb35a, int: 4.8, dist: 8, y: 1.95, z: 0.06 },
   televize: { color: 0x8fc7ff, int: 3.2, dist: 6, y: 0.95, z: 0.75, flicker: 0.6 },
@@ -256,6 +262,7 @@ const KRESLI = {
   ...SNEHOVE,
   ...PODZEMNI,
   ...KRAMOVE,
+  ...OBCHODNI,
   ...ULICNI,
   ...MOSKEVSKE,
   ...VYSTAVNI
@@ -274,7 +281,10 @@ export function addProp(g: GB, kind: PropKind, seed: number, o: PropOpt = {}): v
   if (N) g.push().t(0, N[0], 0).rx(N[1]).rz(N[2]);
   const st = STAVI.exec(o.txt || '');
   if (st) rozestavena(g, kind, id, PROPS[kind], +st[2], st[1] === 'op', (q, k, s, p) => KRESLI[k](q, rng(s + 1), p));
-  else KRESLI[kind](g, rng(id + 1), o);
+  else {
+    KRESLI[kind](g, rng(id + 1), o);
+    if ((o.st || 0) > 1) STUPNE[kind]?.(g, rng(id + 2), o.st!, o.on !== false);
+  }
   if (N) g.pop();
   g.r = keep;
 }

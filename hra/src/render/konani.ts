@@ -27,7 +27,9 @@ export type Cinnost =
   | 'mava'
   | 'tanci'
   | 'kouluje' /* dítě hází koule před sebe */
-  | 'skace'; /* dítě přes švihadlo */
+  | 'skace' /* dítě přes švihadlo */
+  | 'leze' /* po žebříku před sebou */
+  | 'slape'; /* jede na kole */
 export type Nese =
   | 'vedra'
   | 'koromyslo'
@@ -44,7 +46,7 @@ export type Nese =
   | 'tranzistor'
   | 'lucerna'
   | 'lopata';
-export type Hudba = 'harmonika' | 'kytara' | 'balalajka' | 'dombra' | 'buben';
+export type Hudba = 'harmonika' | 'kytara' | 'balalajka' | 'dombra' | 'buben' | 'bici' | 'cello' | 'klavir';
 
 /** Věc, která k činnosti patří a není to nástroj v pravé pěsti. */
 export interface Rek {
@@ -132,6 +134,8 @@ function vsede(P: Pose, t: number, c: Ctx) {
   set(P, LR, 0.13, ANY, 0.42, 0, 0.2, 0.25);
   set(P, LL, 0.13, ANY, 0.4, 0, 0.2, 0.25);
 }
+/** Kde je střed klik proti jezdci, jak jsou dlouhé a kam jsou zrovna natočené. Otáčí jimi výhled z jízdy. */
+export const SLAPE = { f: 0, x: 0.115, y: -0.24, z: 0.09, R: 0.17 };
 const RUCE = { dlo: 'dlo', ty: true } as const;
 
 // ───────────────────────── nástroje na dlouhé násadě (+Y k zemi)
@@ -1034,6 +1038,55 @@ const BUBEN: Rek[] = [
       )
   }
 ];
+/** Paličky k bicí soupravě: v každé ruce jedna. */
+const PALICKY: Rek[] = (['prava', 'leva'] as const).map(kam => ({
+  k: 'hudba|bici' + kam,
+  kam,
+  b: (g: SB) =>
+    drevo(g, g =>
+      g
+        .push()
+        .rx(PI / 2)
+        .at(0, -0.07, 0, g => g.cyl(0.007, 0.009, 0.36, '#c9a06a', { seg: 5 }).at(0, 0.36, 0, g => g.sph(0.013, '#c9a06a', { seg: 5 })))
+        .pop()
+    )
+}));
+/** Violoncello mezi koleny a smyčec v pravé ruce. */
+const CELLO: Rek[] = [
+  {
+    k: 'hudba|cello',
+    kam: 'zem',
+    stin: true,
+    p: [0.02, 0, 0.42],
+    r: [-0.34, 0, 0.1],
+    b: g =>
+      drevo(g, g => {
+        for (const [y, w, h] of [
+          [0.12, 0.42, 0.3],
+          [0.4, 0.3, 0.16],
+          [0.52, 0.36, 0.24]
+        ])
+          g.at(0, y, 0, g =>
+            g
+              .push()
+              .s(1, 1, 0.42)
+              .cyl(w / 2, (w / 2) * 0.94, h, '#7d3f20', { seg: 12, bottom: true })
+              .pop()
+          );
+        g.at(0, 0.34, 0.098, g => g.box(0.05, 0.62, 0.02, '#1d1613'));
+        g.at(0, 0.74, 0.03, g => g.box(0.045, 0.52, 0.04, '#1d1613'));
+        g.at(0, 1.24, 0.015, g => g.box(0.05, 0.16, 0.06, '#8a4a28'));
+        g.at(0, 0.24, 0.1, g => g.box(0.09, 0.05, 0.02, '#c9b48a'));
+        g.at(0, 0, 0, g => g.cyl(0.008, 0.008, 0.13, '#8a8f92', { seg: 5 }));
+      })
+  },
+  {
+    k: 'hudba|smycec',
+    kam: 'prava',
+    b: g =>
+      drevo(g, g => g.at(0.28, 0, 0.02, g => g.box(0.7, 0.012, 0.012, '#6a4020')).at(0.28, -0.022, 0.02, g => g.box(0.62, 0.004, 0.008, '#e8e0cc')))
+  }
+];
 const NOVINY: Rek = {
   k: 'noviny',
   kam: 'hrud',
@@ -1163,6 +1216,7 @@ const KOULEHOD: Rek = {
       k = (u - 0.55) / 0.2,
       L = c.list || [0, 1, 0.3];
     m.visible = u > 0.14 && k < 1;
+    if (!m.visible) return void m.position.set(0, 1, 0.3);
     if (k < 0) m.position.set(L[0], L[1], L[2] + 0.05);
     else m.position.set(-0.12 + 0.1 * k, 1.62 + 1.5 * k - 3.1 * k * k, 0.45 + 7.5 * k);
   }
@@ -1277,6 +1331,9 @@ export function rekvizityK(a: Anim, l: Required<Look>): Rek[] {
     const h = l.hudba || 'harmonika';
     if (h === 'harmonika') R.push(...HARMONIKA);
     else if (h === 'buben') R.push(...BUBEN);
+    else if (h === 'bici') R.push(...PALICKY);
+    else if (h === 'cello') R.push(...CELLO);
+    else if (h === 'klavir') return R;
     else R.push(naKline(h, h === 'kytara' ? TOOL.kytara.b : STRUNNE[h]));
   }
   return R;
@@ -1470,6 +1527,34 @@ export const KONANI: Record<Cinnost, (P: Pose, t: number, k: number, c: Ctx) => 
       P[CW] = 0.08 * sin(b / 4);
       set(P, AR, 0.075, -0.24 + 0.012 * sin(b * 2), 0.265, 0.2, 0.9, -1.3, 0.8, 0.8);
       set(P, AL, -0.19 - 0.095 + m + 0.105, -0.235, 0.265, 0.1, 0.9, 1.3, 0.8, 0.75);
+    } else if (h === 'bici') {
+      // pravá jede po činelu, levá přidává na virbl
+      const p = Math.pow(max(0, sin(b * 2)), 3),
+        l = Math.pow(max(0, sin(b + 1.4)), 4);
+      P[CP] += 0.06;
+      P[CW] = 0.05 * sin(b / 2);
+      P[LL + 3] = -0.2 * max(0, cos(b));
+      hrudnik(P);
+      ruka(P, AR, -0.24, 0.92 - 0.1 * p, 0.36, 0.6);
+      ruka(P, AL, 0.14, 0.84 - 0.09 * l, 0.36, 0.6);
+    } else if (h === 'cello') {
+      const tah = sin(b * 0.42);
+      P[CW] = 0.05 * tah;
+      P[NW] = 0.16 + 0.1 * n1(t * 0.3, c.sd);
+      set(P, LR, 0.2, ANY, 0.4, 0, 0.3, 0.25);
+      set(P, LL, 0.2, ANY, 0.4, 0, 0.3, 0.25);
+      hrudnik(P);
+      // levá drží krk a chvěje se, pravá táhne smyčcem sem a tam
+      ruka(P, AL, 0.07, 1.06 + 0.06 * n1(t * 0.7, c.sd + 5) + 0.004 * sin(t * 34), 0.24, 0.6);
+      ruka(P, AR, -0.24 - 0.13 * tah, 0.62, 0.36 - 0.05 * tah, 0.6);
+    } else if (h === 'klavir') {
+      hrudnik(P);
+      for (const [a, s] of [
+        [AR, -1],
+        [AL, 1]
+      ])
+        ruka(P, a, s * (0.16 + 0.08 * sin(b * 0.35 + s)), 0.79 + 0.025 * max(0, sin(b * 2 + s * 1.1)), 0.42, 0.5);
+      P[CP] += 0.05 * sin(b * 0.5);
     } else {
       const posun = 0.06 * n1(t * 0.9, c.sd + 3),
         us = sin(b * 2) * (0.6 + 0.4 * sin(b / 2));
@@ -1536,6 +1621,60 @@ export const KONANI: Record<Cinnost, (P: Pose, t: number, k: number, c: Ctx) => 
     P[SR] = 0.05;
     hrudnik(P);
     ruka(P, AR, -0.42 + 0.1 * s, 1.8 - 0.02 * s, 0.13, 0.9);
+  },
+  leze(P, t, k, c) {
+    stand(P);
+    const b = t * 5.2 + c.sd,
+      s = sin(b);
+    P[HP] = 0.12;
+    P[HX] = 0.035 * s;
+    P[HY] = 0.02 * abs(cos(b));
+    P[HRo] = 0.06 * s;
+    P[SR] = -0.06 * s;
+    P[CP] = 0.05;
+    P[NP] = -0.32;
+    for (const [l, q] of [
+      [LR, 1],
+      [LL, -1]
+    ]) {
+      const v = 0.5 + 0.5 * s * q;
+      P[l] = 0.12;
+      P[l + 1] = ANY + 0.06 + 0.36 * v;
+      P[l + 2] = 0.2 + 0.06 * v;
+      P[l + 3] = -0.12;
+    }
+    hrudnik(P);
+    ruka(P, AR, -0.15, 1.36 + 0.3 * (0.5 - 0.5 * s), 0.36, 0.5);
+    ruka(P, AL, 0.15, 1.36 + 0.3 * (0.5 + 0.5 * s), 0.36, 0.5);
+  },
+  slape(P, t, k, c) {
+    stand(P);
+    // pánev na sedle, předklon k řídítkům; kořen je tam, kde u `sit`
+    P[HY] = -0.4;
+    P[HZ] = -0.05;
+    P[HP] = 0.2;
+    P[SP] = 0.1;
+    P[CP] = 0.1 + 0.01 * sin(t * 2 + c.sd);
+    P[NP] = -0.26;
+    P[HRo] = 0.035 * sin(SLAPE.f);
+    for (const [l, q] of [
+      [LR, 1],
+      [LL, -1]
+    ]) {
+      // pravá noha je na klice, která je proti levé o půl otáčky; špička míří trochu dolů, když noha tlačí
+      const a = SLAPE.f + (q > 0 ? 0 : PI),
+        z = SLAPE.z + cos(a) * SLAPE.R,
+        y = SLAPE.y + sin(a) * SLAPE.R;
+      P[l] = SLAPE.x;
+      P[l + 1] = y + ANY + 0.015;
+      P[l + 2] = z - 0.1;
+      P[l + 3] = 0.16 - 0.14 * sin(a);
+      P[l + 4] = 0;
+    }
+    hrudnik(P);
+    ruka(P, AR, -0.26, 0.5, 0.33, 0.55);
+    ruka(P, AL, 0.26, 0.5, 0.33, 0.55);
+    void k;
   },
   tanci(P, t, k, c) {
     stand(P);

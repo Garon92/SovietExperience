@@ -959,6 +959,12 @@ export interface Save {
     km?: number;
     od?: string;
     j?: JizdaV;
+    /** ve kterém městě se hráč z vlaku rozhlédl periskopem: až vystoupí, má okolí nádraží na plánu */ rozh?: string;
+    /** co ráno dozrálo ve skleníku: den, a u každé zeleniny kolik se snědlo k snídani a kolik je v nákladu */ uroda?: {
+      d: number;
+      c: [string, number, number][];
+      zbylo?: number;
+    };
     /** co si hráč ve vlaku vzal sám: kdy a co, nejnovější první; „samovar“ = čaj */ vzal?: [number, string][];
   };
   /** co je při stěhování domova zrovna na cestě */ steh?: {
@@ -1900,7 +1906,6 @@ export const tihne = (beh = false, navic = 0) => {
 export const brzda = () => Math.round((1 - tihne(true) / 1.65) * 100);
 export const need = (l: number) => Math.round(60 * l ** 1.45);
 export const weapon = (): St | null => S.eq[S.hold] || null;
-/** Kam přijde zbraň, kterou si hráč bere do ruky: na volné místo, jinak místo té, kterou právě drží. */
 /** Zbraň z jedné ruky do druhé; co bylo tam, jde na její místo. V ruce zůstane ta, kterou hráč přendal. */
 export function prohodZbrane(kam: 'zbran' | 'zbran2') {
   const [a, b] = [S.eq.zbran, S.eq.zbran2];
@@ -1910,7 +1915,18 @@ export function prohodZbrane(kam: 'zbran' | 'zbran2') {
   if (a) S.eq.zbran2 = a;
   S.hold = kam;
 }
-export const mistoZbrani = (): 'zbran' | 'zbran2' => (!S.eq.zbran ? 'zbran' : !S.eq.zbran2 ? 'zbran2' : S.hold);
+/** Střílí se s ní na dálku? */
+export const dalna = (s: { i: string }) => (it(s.i).rng || 1) > 3;
+/** Kam přijde zbraň, kterou si hráč bere do ruky: na volné místo, jinak místo stejného druhu (sekera za nůž, puška za pušku). Když to druh nerozhodne, místo té, kterou drží. */
+export function mistoZbrani(s?: St): 'zbran' | 'zbran2' {
+  if (!S.eq.zbran) return 'zbran';
+  if (!S.eq.zbran2) return 'zbran2';
+  if (s) {
+    const a = dalna(S.eq.zbran) === dalna(s);
+    if (a !== (dalna(S.eq.zbran2) === dalna(s))) return a ? 'zbran' : 'zbran2';
+  }
+  return S.hold;
+}
 export const clockS = (t = S.t) => {
     const m = Math.floor(t % 1440);
     return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;

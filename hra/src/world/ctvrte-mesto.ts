@@ -84,7 +84,7 @@ export const MESTSKE_CTVRTE: Record<string, CtvrtDef> = {
         L.push(m.dum(k, X + 2, Z + 2, 0, { n: a }));
         if (a < n) L.push(m.dum(k, X + W - 2 - (n - a) * d.L, Z + 2, 0, { n: n - a }));
         if (m.kvota > 0) L.push(m.dum(k, X + W - d.D - 5, Z + d.D + 7, 1, { n: Math.max(1, sl - 1) }));
-        if (m.kvota > 0) L.push(m.dum('p5', X + 20, Z + H - 13, 0, { n: 1 }));
+        if (m.kvota > 0) L.push(m.dum('p5', X + 20, Z + H - 13, 0, { n: 2 }) || m.dum('p5', X + 20, Z + H - 13, 0, { n: 1 }));
       }
       const y0 = Z + 20,
         dv: Ctv = { x0: X + 18, z0: y0, x1: X + W - 16, z1: Z + H - 6 };
@@ -168,19 +168,23 @@ export const MESTSKE_CTVRTE: Record<string, CtvrtDef> = {
         hr = m.kvota >= 5 ? 3 : 2,
         ds: BK = K.byt.p9 || K.byt.vez ? 'p9' : 'p5',
         n = Math.floor((W - 3) / 16),
+        // na nízkém pozemku by z kolmých domů zbyly kostky: stojí tam druhá dlouhá řada proti první
+        proti = H < 53 && r.ch(0.75),
         zz = Z + 18,
         sl = Math.max(1, Math.floor((H - 21) / 16));
       L.push(m.dum(ds, X + 2, Z + 2, 0, { n, p: ds === 'p5' ? 5 : 9 }));
-      const kr = (W - 14) / hr;
+      const kr = (W - 14) / hr,
+        druhy = proti ? m.dum('p5', X + (r.ch(0.5) ? 3 : W - 3 - Math.min(3, n) * 16), Z + H - 14, 0, { n: Math.min(3, n) }) : null;
+      L.push(druhy);
       for (let i = 0; i < hr; i++) {
         const x = X + 2 + Math.round(i * kr),
-          b = m.dum('p5', x, zz + (i % 2) * 3, 1, { n: sl - (i === hr - 1 && r.ch(0.5) ? 1 : 0) || 1 });
+          b = druhy ? null : m.dum('p5', x, zz + (i % 2) * 3, 1, { n: sl - (i === hr - 1 && sl > 2 && r.ch(0.5) ? 1 : 0) || 1 });
         L.push(b);
         // dvorek vedle každého domu je na něco jiného
-        const a = x + 15,
+        const a = x + (druhy ? 3 : 15),
           b1 = Math.min(X + W - 2, x + kr - 2),
           s = (a + b1) / 2,
-          t = zz + 8;
+          t = zz + (druhy ? 4 : 8);
         if (b1 - a < 7) continue;
         [
           () => {
@@ -373,7 +377,8 @@ export const MESTSKE_CTVRTE: Record<string, CtvrtDef> = {
         const z = Z + 21 + j * 8;
         if (z > Z + H - 5) break;
         m.kolej(X + 3, z, X + W - 3, z);
-        for (let i = 0; i < 4; i++) if (r.ch(0.55)) m.vec(v[(i + j) % 5], X + 11 + i * 14, z, 0, { broken: r.ch(0.4), on: r.ch(0.15) });
+        // poslední vůz se staví jen tam, kde pod ním koleje ještě vedou
+        for (let i = 0; 11 + i * 14 < W - 9; i++) if (r.ch(0.55)) m.vec(v[(i + j) % 5], X + 11 + i * 14, z, 0, { broken: r.ch(0.4), on: r.ch(0.15) });
       }
       m.vec('kontejnery', X + W - 7, Z + 6);
       m.vec('cisterna', X + W - 5, Z + 14);

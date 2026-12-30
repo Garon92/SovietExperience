@@ -265,7 +265,7 @@ const JINDE: Record<string, Zdroj> = {
   med: { ic: 'vcely', jak: 'vybereš', cs: 'včelí úly' },
   caj: { ic: 'cup', jak: 'natrháš', cs: 'čajovník' },
   bavlna: { ic: 'bavlna', jak: 'natrháš', cs: 'bavlníkové pole' },
-  vino: { ic: 'hrozny', jak: 'sklidíš', cs: 'vinice' },
+  hrozny: { ic: 'hrozny', jak: 'sklidíš', cs: 'vinice' },
   brambory: { ic: 'obili', jak: 'sklidíš', cs: 'zelný záhon' },
   cibule: { ic: 'obili', jak: 'sklidíš', cs: 'zelný záhon, skleník' }
 };

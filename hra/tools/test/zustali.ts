@@ -106,7 +106,7 @@ over(svatebni(true).head !== svatebni(false).head, 'svatební dvojice vypadá st
 {
   const V = new Set<string>();
   for (const [id, m] of Object.entries(MESTO)) {
-    const L = naPerone({ jm: id.toUpperCase(), pop: (m as any).pop || 50000 });
+    const L = naPerone({ jm: id.toUpperCase(), lidi: (m as any).lidi || 50000 });
     V.add(JSON.stringify(L));
     over(L.filter(q => q[0] === ('cedule_stanice' as any)).length === 1, `${id}: na nástupišti chybí jméno`);
     over(

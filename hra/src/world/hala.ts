@@ -4,6 +4,7 @@ import { GB } from '../render/geo';
 import { hash, rng } from '../core/rng';
 import type { WMat } from '../render/materials';
 import type { Tpl } from './plan';
+import { entU } from './estate';
 import type { Floor, Room } from './interior';
 import { addCast, addStroj, CASTI, KOUR, STROJE, StrojKind } from './stroje';
 
@@ -28,14 +29,65 @@ export interface Vnitrek {
   stroje: Stroj[];
   t: number;
 }
-/** Z bytů zbudou jen dva sály po stranách schodů. Schody a obvod domu zůstanou, jak byly. */
-export const bezPricek = (t: Tpl): Tpl => ({
-  ...t,
-  rows: t.rows.map(r => r.replace(/[^0]/g, c => (t.map[c] === 'schody' ? '0' : c === c.toUpperCase() ? 'H' : 'h'))),
-  map: { ...t.map, H: 'hala', h: 'hala' },
-  doors: ['0H', '0h'],
-  volne: []
-});
+/** Co po vybourání příček zůstane, jak bylo: skála kolem štoly a díra v podlaze. */
+const NECHAT = new Set(['skala', 'p_zem', 'v_dira']);
+/**
+ * Po vybourání příček zbudou sály kolem schodů. Schody, obvod domu i dveře ven zůstanou, kde byly: osu vchodu řekne
+ * původní půdorys, protože nový už neví, za kterou místností byl. Do každého sálu vedou dveře.
+ */
+export function bezPricek(t: Tpl, prizemi: boolean, byty: boolean): Tpl {
+  const R = t.rows.map(r => [...r]),
+    schody = (c: string) => t.map[c] === 'schody',
+    // v paneláku je na každou stranu od schodů jeden sál, i když na sebe byty někde dosáhnou
+    druh = (c: string) => (byty && c !== c.toUpperCase() ? 'h' : 'H'),
+    P = R.map(r => r.map(c => (schody(c) || c === '0' ? '0' : NECHAT.has(t.map[c]) ? c : druh(c)))),
+    N = P.map(r => r.map(c => (c === 'H' || c === 'h' ? '' : c))),
+    volna = [...'HhIiJjKkLlMmNnOoPpQq'].filter(c => !P.some(r => r.includes(c)) || c === 'H' || c === 'h'),
+    saly: string[] = [];
+  P.forEach((r, z) =>
+    r.forEach((c, x) => {
+      if (N[z][x]) return;
+      const p = volna.splice(Math.max(0, byty ? volna.indexOf(c) : 0), 1)[0] || c,
+        st = [[x, z]];
+      saly.push(p);
+      N[z][x] = p;
+      while (st.length) {
+        const [a, b] = st.pop()!;
+        for (const [i, j] of [
+          [a + 1, b],
+          [a - 1, b],
+          [a, b + 1],
+          [a, b - 1]
+        ])
+          if (P[j]?.[i] === c && !N[j][i]) ((N[j][i] = p), st.push([i, j]));
+      }
+    })
+  );
+  // dveře: od schodů do sálů, a kam schody nesahají, tam ze sousedního sálu
+  const sousedi = new Set<string>(),
+    maji = new Set(N.some(r => r.includes('0')) ? ['0'] : saly.slice(0, 1)),
+    doors: string[] = [];
+  N.forEach((r, z) =>
+    r.forEach((c, x) => {
+      for (const q of [r[x + 1], N[z + 1]?.[x]]) if (q && q !== c) (sousedi.add(c + q), sousedi.add(q + c));
+    })
+  );
+  for (let nove = true; nove;) {
+    nove = false;
+    for (const s of saly) {
+      const od = !maji.has(s) && [...maji].find(m => sousedi.has(m + s));
+      if (od) (doors.push(od + s), maji.add(s), (nove = true));
+    }
+  }
+  return {
+    ...t,
+    rows: N.map(r => r.join('')),
+    map: { ...t.map, ...Object.fromEntries(saly.map(s => [s, 'hala' as const])) },
+    doors,
+    volne: [],
+    osa: prizemi ? entU(t) : t.osa
+  };
+}
 /** Rozestaví stroje do řad, ať se mezi nimi dá projít, a kolem nich to, co do dílny patří. */
 export function zaridHalu(F: Floor, o: HalaO): Vnitrek {
   const V: Vnitrek = { stroje: [], t: 0 },

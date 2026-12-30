@@ -15,6 +15,7 @@ const OW = 5,
   KROK = 8,
   PATRO = 10;
 interface Dilek {
+  /** vchod, na který se dá kliknout; staveniště žádný nemá */ k: string;
   dum: string;
   cs: string;
   w: number;
@@ -69,6 +70,7 @@ function dilky(G: Hra): Dilek[] {
       okna.push(r);
     }
     L.push({
+      k,
       dum: String(b),
       cs: `Dům ${B.no}${B.tpl.length > 1 ? ', vchod ' + (s + 1) : ''}`,
       w: Math.max(3, w) * KROK + 5,
@@ -86,6 +88,7 @@ function dilky(G: Hra): Dilek[] {
   for (const q of rozestavene(c))
     for (let s = 0; s < q.n; s++)
       L.push({
+        k: '',
         dum: 's' + q.b,
         cs: 'Staveniště',
         w: 5 * KROK + 5,
@@ -149,7 +152,7 @@ export function silueta(G: Hra): string {
       if (j && V[j - 1].dum !== d.dum) x += 16;
       const v = d.p * PATRO + 4,
         y = y0 - v;
-      zdi += `<g ${T(d.cs, d.roste ? `Hotovo ${d.p} z ${d.roste} pater.` : d.jde ? '' : 'Chce to proud a topení.', d.roste ? [] : [['svítí bytů', `${d.sviti}/${d.bytu}`]])}><path d="M${x.toFixed(1)} ${y0}v${-v}${
+      zdi += `<g ${d.k ? `data-vchod="${d.k}" ` : ''}${T(d.cs, d.roste ? `Hotovo ${d.p} z ${d.roste} pater.` : d.jde ? '' : 'Chce to proud a topení.', d.roste ? [] : [['svítí bytů', `${d.sviti}/${d.bytu}`]])}><path d="M${x.toFixed(1)} ${y0}v${-v}${
         d.sedlo ? `l${d.w / 2} -10l${d.w / 2} 10` : `h${d.w}`
       }v${v}z" fill="${d.jde || d.doma ? '#1c1a17' : '#121110'}" stroke="#00000088"/></g>`;
       if (snih) nad += d.sedlo ? `M${x - 1} ${y}l${d.w / 2 + 1} -10.4l${d.w / 2 + 1} 10.4` : `M${x} ${y - 0.4}h${d.w}`;
@@ -204,7 +207,7 @@ export const oblohaS = () => ({ sun: 'den', sero: 'ser' })[obloha()] || '';
 /** Dá se na něj dívat, jen když je na co: bez bytu a bez města nic. */
 export const maSiluetu = (G: Hra) => !!S && G.c.base.b >= 0 && !!G.city.blds[G.c.base.b];
 export const SILCSS = `
-.sil{grid-column:1/-1;height:clamp(110px,calc(var(--vh)*90 - 510px),290px);border-radius:4px;overflow:hidden;background:linear-gradient(#0a0e15,#10141b 62%,#1a1a1c);box-shadow:inset 0 0 0 1px var(--l1),inset 0 0 60px #000a;display:block;width:100%}.sil.den{background:linear-gradient(#333c46,#4b5259 62%,#57544e)}.sil.ser{background:linear-gradient(#141b29,#2c2a35 58%,#5a3b2c)}.sil[data-t]{cursor:pointer}.gd+.sil{margin-top:12px}
+.sil g[data-vchod]:hover path{stroke:var(--t1)}.sil{grid-column:1/-1;height:clamp(110px,calc(var(--vh)*90 - 510px),290px);border-radius:4px;overflow:hidden;background:linear-gradient(#0a0e15,#10141b 62%,#1a1a1c);box-shadow:inset 0 0 0 1px var(--l1),inset 0 0 60px #000a;display:block;width:100%}.sil.den{background:linear-gradient(#333c46,#4b5259 62%,#57544e)}.sil.ser{background:linear-gradient(#141b29,#2c2a35 58%,#5a3b2c)}.sil[data-t]{cursor:pointer}.gd+.sil{margin-top:12px}
 .sil svg{width:100%;height:100%;display:block}.sil g>g:hover path{fill:#2b2620}
 .sio{filter:drop-shadow(0 0 2.6px #ffb454aa)}.sik{fill:none;stroke:#cfc6ae;stroke-width:2.6;stroke-linecap:round;opacity:.2;stroke-dasharray:22 14;animation:sik 7s linear infinite}@keyframes sik{to{stroke-dashoffset:-72}}
 @media(prefers-reduced-motion:reduce){.sik{animation:none}}

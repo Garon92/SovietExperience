@@ -164,7 +164,7 @@ const nadrazi =
     praz(m, cx, Z + 16, 13);
     if (jak === 0) {
       metro(m, X + 3, Z + 25);
-      m.vec('tramvaj', cx + 10, Z + H - 6, 0, { on: true });
+      m.tramvaj(cx + 10, Z + H - 6, X + 3, X + W - 3, false, { on: true });
       m.vec('kiosek', X + W - 6, Z + 24);
       m.vec('kiosek', X + W - 6, Z + 29);
     } else if (jak === 1) {

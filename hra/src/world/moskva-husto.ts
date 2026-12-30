@@ -134,8 +134,13 @@ const ZADNI: BK[][] = [
 /** Uzavřený blok: domy po obvodu, mezi nimi průchody, uprostřed dvůr. */
 function vnitroblok(m: Stavitel, q: Ctv, K: KrajStav, c: number) {
   const r = m.r,
+    // zhruba v každém třetím bloku drží zadní stranu jeden dlouhý panelák a před ním jsou nižší domy
+    dlouhy = ZADNI[c].some(k => k === 'p9' || k === 'p5' || k === 'vez') && r.ch(0.55),
+    deska: BK = ZADNI[c].includes('p5') && !ZADNI[c].includes('p9') ? 'p5' : 'p9',
+    n = Math.min(4, Math.floor((q.x1 - q.x0 - 4) / DOMY[deska].L)),
+    vzadu = dlouhy ? m.dum(deska, q.x0 + 2 + r.int(0, Math.max(0, q.x1 - q.x0 - 4 - n * DOMY[deska].L)), q.z0 + 2, 0, { n }) : null,
     L = [
-      ...m.rada(r.shuf(ZADNI[c]), q.x0 + 2, q.x1 - 1, q.z0 + 2, { n: [1, 2], mez: r.int(3, 5) }),
+      ...(vzadu ? [vzadu] : m.rada(r.shuf(ZADNI[c]), q.x0 + 2, q.x1 - 1, q.z0 + 2, { n: [1, 2], mez: r.int(3, 5) })),
       ...m.rada(r.shuf(PREDNI[c]), q.x0 + 2, q.x1 - 1, q.z1 - 17, { n: [1, 2], mez: r.int(3, 5) })
     ],
     dz = q.z1 - 18 - (q.z0 + 18),

@@ -45,6 +45,8 @@ export class Figura {
   private klid = 0;
   private t = 0;
   private vyska = 2;
+  /** 0 = celá postava, 1 = obličej */ private bl = 0;
+  private blCil = 0;
   /** jak dlouho ještě předvádí, co si vzala */ private predvadi = 0;
   constructor(look: Look, w: number, h: number, vyska = 1.92) {
     if (!r) zaloz();
@@ -54,7 +56,7 @@ export class Figura {
     r!.setPixelRatio(Math.min(2.5, (devicePixelRatio || 1) * U.k));
     r!.setSize(w, h);
     cam.aspect = w / h;
-    this.a = makeActor(look, { detail: 1 });
+    this.a = makeActor(look, { detail: 2 });
     this.zaber((this.vyska = vyska));
     sc.add(this.a.root);
     this.a.play('idle');
@@ -68,6 +70,13 @@ export class Figura {
       this.drz = e.clientX;
       this.klid = 0;
     };
+    this.el.onwheel = e => {
+      e.preventDefault();
+      this.blCil = Math.max(0, Math.min(1, this.blCil - e.deltaY * 0.0022));
+      this.el.parentElement?.classList.toggle('bliz', this.blCil > 0.5);
+      this.klid = 0;
+    };
+    this.el.ondblclick = () => this.priblizit();
     this.el.onpointerup = this.el.onpointercancel = () => (this.drz = 0);
     let l = performance.now();
     const krok = (n: number) => {
@@ -84,6 +93,10 @@ export class Figura {
       this.ry += (this.cil - this.ry) * (1 - Math.exp(-dt * 9));
       this.a.root.rotation.y = this.ry;
       this.a.update(dt);
+      if (this.bl > 0.002 || this.blCil > 0) {
+        this.bl += (this.blCil - this.bl) * (1 - Math.exp(-dt * 8));
+        this.zaber(this.vyska);
+      }
       const s = WU.uSnow.value,
         w = WU.uWet.value;
       WU.uSnow.value = WU.uWet.value = 0;
@@ -93,6 +106,13 @@ export class Figura {
     };
     smy = requestAnimationFrame(krok);
   }
+  /** Zblízka do obličeje a zpátky. */
+  priblizit() {
+    this.blCil = this.blCil > 0.5 ? 0 : 1;
+    this.el.parentElement?.classList.toggle('bliz', this.blCil > 0.5);
+    this.cil = 0.12;
+    this.klid = 0;
+  }
   look(l: Look) {
     this.a.setLook(l);
     this.zaber(this.vyska);
@@ -101,8 +121,12 @@ export class Figura {
   private zaber(vyska: number) {
     const v = Math.max(vyska, this.a.height + 0.12),
       d = v / 2 / Math.tan((cam.fov * Math.PI) / 360);
-    cam.position.set(0, 1.45, d + 0.35);
-    cam.lookAt(0, v * 0.475, 0);
+    // zblízka: hlava přes celou výšku, oči ve výšce očí
+    const b = this.bl * this.bl * (3 - 2 * this.bl),
+      h = this.a.hlava?.(),
+      hl = h ? h.y : this.a.height * 0.9;
+    cam.position.set((h?.x || 0) * b, 1.45 + (hl + 0.12 - 1.45) * b, d + 0.35 + (1.75 - d - 0.35) * b);
+    cam.lookAt((h?.x || 0) * b, v * 0.475 + (hl + 0.055 - v * 0.475) * b, (h?.z || 0) * b);
     cam.updateProjectionMatrix();
   }
   /** Krátký pohyb: oblékl se, zkusil zbraň. Míření i hrabání v batohu běží dokola, konec si hlídá figurka sama. */

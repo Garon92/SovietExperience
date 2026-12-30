@@ -11692,7 +11692,8 @@ function vezak(d: Dum, P: Pod) {
     stitOkna(d, P, W, H, fl, [0.16, 0.84], undefined, Math.min(1.7, P.roz?.(6)[1] ?? 1.7) / 2);
     PRUH[st](d, W * 0.5 - 1.25, 2.5, FH + 0.3, H - 0.5);
   };
-  P.strecha = (_, __, H) => KORUNA[st](d, P, H);
+  // korunu má jen výjimečný dům, ostatní věže končí rovně: ať je na obzoru znát, co je dominanta
+  if (b.seed % 3 === 0) P.strecha = (_, __, H) => KORUNA[st](d, P, H);
   panelovy(d, P);
 }
 

@@ -12,7 +12,7 @@ import { Game } from '../../src/game/game';
 import * as M from '../../src/game/moc';
 import { mista } from '../../src/game/misto';
 import { rozpis } from '../../src/game/provoz';
-import { popisUVeci, U_VECI } from '../../src/game/uveci';
+import { popisUVeci, U_VECI, V_DOMECH } from '../../src/game/uveci';
 import { vagonZ } from '../../src/game/zastavky';
 import { lepsiNaDruha, proDruha } from '../../src/ui/kit';
 import { ITEMS } from '../../src/data/items';
@@ -242,7 +242,7 @@ for (const s of STAVBY5)
   over(deti > 20 && stolu > 20 && lavic > 20, `málo k měření: ${deti} dětí, ${stolu} stolů, ${lavic} lavic`);
 }
 // ——— 6. popisek u věci řekne, co se stane, a výběr pro parťáka začíná tím, co by vybrala hra ———
-for (const k of U_VECI) over(popisUVeci(k)!.min > 0 && popisUVeci(k)!.t.length > 8, `${k}: popisek neřekne, co to dá`);
+for (const k of U_VECI) over((popisUVeci(k)!.min > 0 || !V_DOMECH.includes(k)) && popisUVeci(k)!.t.length > 8, `${k}: popisek neřekne, co to dá`);
 {
   nova('vorkuta', 4242);
   const r = rng(12);

@@ -51,6 +51,8 @@ import { srovnejNahore } from './nahore';
 import { DRUHY_P } from '../data/podzemi';
 import { adresa, bytCs, cile, cilePodleVchodu, CIL_CS, minPole, napis, radkyCilu, tipJob, tipUkol, ukolCs, zamceno } from '../game/adresa';
 import {
+  dalna,
+  mistoZbrani,
   S,
   St,
   it,
@@ -82,11 +84,12 @@ import { RULES, FOES, PNAMES, PORTRAITS, SPOTREBICE } from '../data/rules';
 import { boj, bojCmd } from './boj';
 import { drz } from './drz';
 import { jasneLepsi } from './porovnej';
-import { el, ic, im, imK, itm, prekresli, score, por, porCss, small, setBetter, asset, U, vw, vh, obr } from './kit';
+import { el, ic, im, imK, itm, prekresli, lepsiNaDruha, score, por, porCss, small, setBetter, asset, U, vw, vh, obr } from './kit';
 import { karty } from './karty';
 import { STOLKY, spoluhraci } from '../game/karty';
 import { hrnec } from './hrnec';
 import { audio } from '../audio/audio';
+import { pis, volby } from '../core/volby';
 import { rng, hash, lerp } from '../core/rng';
 import { wait, SPD, tempo } from '../game/units';
 import { Panels } from './panels';
@@ -111,11 +114,11 @@ import { bytDomovnika, jeDomovnik, kdeDomovnik } from '../game/domovnik';
 import { halaOkno } from './tovarna';
 import { vchodHaly } from '../game/tovarna';
 import { znackyKasy } from './kasa';
-import type { Hala } from '../core/state';
+import type { Crew, Hala } from '../core/state';
 import * as umim from '../game/umim';
 import { UCINKY } from '../data/ucinky';
 import { rozsvit } from '../game/ucinky';
-import { okolo, dlazdice, pouzijVenku, VENKU_D } from '../game/venku';
+import { okolo, dlazdice, pouzijVenku, sklidRadu, VENKU_D } from '../game/venku';
 import { kdoTo, mluviHlas, otevriHlas, znacka } from '../game/uhlasu';
 import { znackyNadrazi } from '../game/nadrazi';
 import { hlidejCestu, znackyZast } from './zastavka';
@@ -186,7 +189,7 @@ export class Ui extends Panels implements UI {
   constructor(root: HTMLElement) {
     super();
     this.root = root;
-    root.innerHTML = `<div id="mk"></div><div id="hud"><div class="me"><div class="face" data-a="postava"><i></i><b>1</b></div><div class="bars"><div class="hp" data-a="n:hp"><i></i><span></span></div><div class="xp"><i></i></div><div class="nd">${NEED.map(n => `<div data-n="${n[0]}" data-a="n:${n[0]}">${ic(n[1])}<span></span><i></i></div>`).join('')}</div></div></div><div class="tr"><div class="clk dk"><span class="w"></span><div><b class="t" style="font-weight:400"></b><small></small></div><div class="tm"></div><button class="ib" data-a="menu" style="width:32px;height:32px;font-size:17px">${ic('gear')}</button></div><div id="hrz"></div><div class="mini" data-a="map"><canvas width="300" height="300"></canvas></div><span class="mn-t"></span></div></div><div id="dum"></div><div id="gl"></div>
+    root.innerHTML = `<div id="mk"></div><div id="hud"><div class="me"><div class="face" data-a="postava"><i></i><b>1</b></div><div class="bars"><div class="hp" data-a="n:hp"><i></i><span></span></div><div class="xp"><i></i></div><div class="nd">${NEED.map(n => `<div data-n="${n[0]}" data-a="n:${n[0]}">${ic(n[1])}<span></span><i></i></div>`).join('')}</div></div></div><div class="tr"><div class="clk dk"><span class="w"></span><div><b class="t" style="font-weight:400"></b><small></small></div><div class="tm"></div><button class="ib shr" data-a="shora" style="width:32px;height:32px;font-size:18px">${ic('druzice')}</button><button class="ib" data-a="menu" style="width:32px;height:32px;font-size:17px">${ic('gear')}</button></div><div id="hrz"></div><div class="mini" data-a="map"><canvas width="300" height="300"></canvas></div><span class="mn-t"></span></div></div><div id="dum"></div><div id="gl"></div>
     <div id="pth"></div><div id="bar"><div class="wp"></div><div class="nav pl">${[
       ['bag', 'bag', 'Batoh', 'I'],
       ['postava', 'body', 'Postava', 'K'],
@@ -211,6 +214,7 @@ export class Ui extends Panels implements UI {
     this.fx = q('#fx');
     this.wn = q('#wn');
     this.mini = q('.mini canvas') as any;
+    this.znackaShora();
     for (const [k, s] of Object.entries({
       hud: '#hud',
       bar: '#bar',
@@ -260,18 +264,28 @@ export class Ui extends Panels implements UI {
     setBetter(s => this.lepsi(s));
     this.tip = new Tip(this);
   }
-  /** Je věc lepší než to, co má hráč na stejném místě na sobě? */
-  lepsi(s: St) {
-    const c = this.misto(s);
-    return jasneLepsi(s, c);
+  /** Čí výbava se právě kreslí: v okně party se věci měří s tím, co má na sobě vybraný člověk, ne hráč. */ komu?: Crew;
+  proKoho<X>(q: Crew, f: () => X): X {
+    this.komu = q;
+    try {
+      return f();
+    } finally {
+      this.komu = undefined;
+    }
   }
-  /** S čím se věc porovnává. U zbraní se střelná měří se střelnou a sečná se sečnou. */
-  misto(s: St): St | undefined {
+  /** Je věc lepší než to, co má na stejném místě na sobě? */
+  lepsi(s: St, q = this.komu) {
+    const c = this.misto(s, q);
+    return q ? s !== c && !!lepsiNaDruha(it(s).slot!, [s], c) : jasneLepsi(s, c);
+  }
+  /** S čím se věc porovnává: s tím, co kvůli ní půjde do batohu. Kdo má u pasu místo, měří střelnou se střelnou a sečnou se sečnou. */
+  misto(s: St, q = this.komu): St | undefined {
     const d = it(s);
+    if (q) return q.eq?.[d.slot!] || undefined;
     if (d.slot !== 'zbran') return S?.eq[d.slot!] || undefined;
-    const dal = (x: St) => (it(x).rng || 1) > 3,
-      R = [S?.eq.zbran, S?.eq.zbran2].filter((x): x is St => !!x);
-    return R.filter(x => dal(x) === dal(s)).sort((a, b) => score(b) - score(a))[0];
+    if (S?.eq.zbran && S.eq.zbran2) return S.eq[mistoZbrani(s)];
+    const R = [S?.eq.zbran, S?.eq.zbran2].filter((x): x is St => !!x);
+    return R.filter(x => dalna(x) === dalna(s)).sort((a, b) => score(b) - score(a))[0];
   }
   tma(on: boolean) {
     this.root.classList.toggle('tma', on);
@@ -344,6 +358,7 @@ export class Ui extends Panels implements UI {
       G.sense();
       this.hud();
     } else if (a === 'pliz') prepniPlizeni(G);
+    else if (a === 'shora') this.prepniShora();
     else if (a === 'boots') {
       // zouvá se jen u cizích, jinde klávesa nesmí víc než tlačítko
       if (!G.floor || G.isHome()) return this.toast(G.floor ? 'Doma chodíš potichu i tak' : 'Zouvá se jen u cizích v domě', 'boots');
@@ -1107,19 +1122,20 @@ export class Ui extends Panels implements UI {
       if (F.hala?.stroje.length) {
         const m = F.hala.stroje.filter(q => q.room === rm?.id).sort((a, b) => D(a.x, a.z) - D(b.x, b.z))[0],
           h = F.o.hala!.h as Hala,
-          R = G.yard.halaRec(h);
+          R = G.yard.halaRec(h),
+          stav = G.yard.stavHaly(F.b.id + '/' + F.sec, h);
         if (m)
           o.push({
             k: 'hala' + m.room,
             p: [m.x, y + 1.9, m.z],
             ic: 'hala',
-            c: h.st === 'jede' ? 'e l' : 'p l',
+            c: stav === 'jede' ? 'e l' : 'p l',
             l: !R
               ? 'Vybrat, co vyrábět'
-              : h.st === 'jede'
+              : stav === 'jede'
                 ? it(R.out).cs
-                : h.st?.startsWith('ceka')
-                  ? 'Chybí ' + it(h.st.slice(5)).cs.toLowerCase()
+                : stav.startsWith('ceka')
+                  ? 'Chybí ' + it(stav.slice(5)).cs.toLowerCase()
                   : 'Hala stojí',
             f: () => halaOkno(this as any, F.b.id + '/' + F.sec)
           });
@@ -1471,8 +1487,8 @@ export class Ui extends Panels implements UI {
           p: [v.p.x, Math.min(3.2, Math.max(1.3, h * 0.7 + 0.5)), v.p.z],
           ic: v.d.ic,
           c: 'e',
-          l: v.d.cs,
-          f: r => G.act(dlazdice(v.p), true, () => void pouzijVenku(G, v.i), r)
+          l: v.rada ? `Celou řadu (${v.rada.length})` : v.d.cs,
+          f: r => G.act(dlazdice(v.p), true, () => void (v.rada ? sklidRadu(G, v.rada) : pouzijVenku(G, v.i)), r)
         });
       }
       o.push(...znackyNadrazi(G as any, D));
@@ -1881,6 +1897,16 @@ export class Ui extends Panels implements UI {
         }
     }
     return c;
+  }
+  /** Šikmo, nebo shora: místo pod kamerou, vybraný stroj i přiblížení zůstanou, jen se kamera skloní. */
+  prepniShora() {
+    volby.shora = volby.shora ? 0 : 1;
+    pis();
+    this.znackaShora();
+    audio.sfx('click', { vol: 0.5 });
+  }
+  znackaShora() {
+    this.root.querySelector('.shr')?.classList.toggle('on', !!volby.shora);
   }
   private drawMini() {
     const G = this.G,

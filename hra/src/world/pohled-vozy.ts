@@ -2,7 +2,7 @@
 // Počátek je na zemi uprostřed vozu, jede se ve směru +X, vlevo je −Z.
 import * as THREE from 'three';
 import { GB } from '../render/geo';
-import { rng } from '../core/rng';
+import { clamp, rng } from '../core/rng';
 import { makeActor } from '../render/actors';
 import { podobaParty } from '../game/podoba';
 import type { Crew } from '../core/state';
@@ -150,7 +150,45 @@ function sklo(w: number, h: number, osy: [number, number][], R: number, snih: nu
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-function auto(id: string, dalka: boolean): Vuz {
+/** Pancíř zevnitř: před sklem plechy a mezi nimi úzký průzor, stejně v bočních oknech. */
+function plechy(g: GB, T: AutoT, W: number, D: number, X1: number, XH: number, H1: number) {
+  const L = Math.hypot(H1 - D, X1 - XH),
+    a = Math.atan2(X1 - XH, H1 - D),
+    k = (y: number) => clamp((y - D) / (H1 - D)) * L,
+    // průzor je ve výšce očí a kousek pod nimi, ať je vidět na cestu
+    od = k(T.oko - 0.15),
+    kam = k(T.oko + 0.07),
+    C = ['#4a4741', '#565048', '#3f3d39'],
+    plech = (y0: number, y1: number, z0: number, z1: number, c: string) =>
+      g.at(0, y0, (z0 + z1) / 2, g => {
+        g.box(0.014, y1 - y0, z1 - z0, c, { j: 0.05, ao: 0.12, bottom: true });
+        // nýty po obvodu
+        for (let z = z0 + 0.06; z < z1 - 0.03; z += 0.14)
+          for (const y of [0.025, y1 - y0 - 0.025]) g.at(-0.012, y, z - (z0 + z1) / 2, g => g.box(0.012, 0.018, 0.018, '#8b8374', { ao: 0 }));
+      });
+  g.push()
+    .t(X1 + 0.05, D, 0)
+    .rz(a);
+  for (const [i, s] of [-1, 0, 1].entries()) {
+    const z0 = (s * W) / 3 - W / 6 - 0.01,
+      z1 = z0 + W / 3 + 0.02;
+    plech(-0.06, od - (i === 1 ? 0.012 : 0), z0, z1, C[i]);
+    plech(kam + (i === 2 ? 0.014 : 0), L + 0.05, z0, z1, C[(i + 1) % 3]);
+  }
+  // svary drží plechy pohromadě přes průzor
+  for (const s of [-1, -0.34, 0.34, 1])
+    g.at(-0.016, od - 0.03, s * (W / 2 - 0.05), g => g.box(0.02, kam - od + 0.06, 0.035, '#6c6557', { j: 0.04, ao: 0 }));
+  g.pop();
+  for (const s of [-1, 1]) {
+    const y0 = T.oko - 0.13,
+      y1 = T.oko + 0.06,
+      z = s * (W / 2 + 0.035);
+    g.at(0.5, D - 0.05, z, g => g.box(1.0, y0 - D + 0.05, 0.014, C[s > 0 ? 0 : 1], { j: 0.05, ao: 0.1 }));
+    g.at(0.5, y1, z, g => g.box(1.0, H1 + 0.06 - y1, 0.014, C[2], { j: 0.05, ao: 0.1, bottom: true }));
+    for (const x of [0.16, 0.86]) g.at(x, y0 - 0.02, z - s * 0.014, g => g.box(0.04, y1 - y0 + 0.04, 0.02, '#6c6557', { ao: 0 }));
+  }
+}
+function auto(id: string, dalka: boolean, pancir = false): Vuz {
   const T = TYPY[id],
     G = new THREE.Group(),
     g = new GB(21),
@@ -203,6 +241,7 @@ function auto(id: string, dalka: boolean): Vuz {
     g.at(0.2, D - 0.75, (s * W) / 2, g => g.box(1.5, 0.72, 0.05, '#34312c', { ao: 0 }));
     nos(g, [0.02, D - 0.05, (s * W) / 2], [0.02, H1 + 0.02, (s * (W - 0.1)) / 2], 0.05, 0.05, T.barva, { cap: false });
   }
+  if (pancir) plechy(g, T, W, D, X1, XH, H1);
   if (T.kapota) {
     // kapota s prolisem a ozdobou
     g.at(X1 + T.kapota / 2, T.vyska - 0.5, 0, g => g.box(T.kapota, 0.5, W * 0.8, T.barva, { j: 0.02 }));
@@ -1118,8 +1157,8 @@ function pesky(): Vuz {
   };
 }
 /** Pohled hráče podle toho, čím jede; čím se z očí nedívá, na to vrátí null. */
-export function vozidlo(id: string, druh?: Crew): Vuz | null {
-  if (TYPY[id]) return auto(id, id !== 'motorova');
+export function vozidlo(id: string, druh?: Crew, up: string[] = []): Vuz | null {
+  if (TYPY[id]) return auto(id, id !== 'motorova', up.includes('pancir'));
   if (id === 'kolo' || id === 'ural') return riditka(id);
   if (id === 'sane' || id === 'sobi') return sane(id === 'sobi');
   if (id === 'drezina') return drezina(druh);

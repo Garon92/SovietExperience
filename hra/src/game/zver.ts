@@ -98,7 +98,7 @@ export function tikZver(G: Game, dt: number) {
   }
   for (const k of S.zver as Zvire[]) {
     if (!PODOBA[k] || Z.some(z => z.k === k)) continue;
-    const m = mistaZvirete(G, F, k).find(q => q.p[0] !== G.me.x || q.p[1] !== G.me.z);
+    const m = mistaZvirete(G, F, k).find(q => (q.p[0] !== G.me.x || q.p[1] !== G.me.z) && !Z.some(o => o.m.p.join() === q.p.join()));
     if (!m) continue;
     const u = new Unit('zver' + k, { seed: hash(S.seed + k) % 50, ...PODOBA[k] } as never, ...m.p, F.y, 'npc'),
       z: Tady = { k, u, m, t: 0 };

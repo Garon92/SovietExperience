@@ -995,6 +995,8 @@ addEventListener('keydown', ev => {
   }
   // okno, které má vlastní klávesy (ladění přijímače, mapa), si je bere první; Esc zůstává všem stejný
   if (ui.cur && k !== 'escape' && ui.klav?.(k, ev)) return void ev.preventDefault();
+  // pohled shora a zpátky: při chůzi, v boji i při stavění
+  if (k === 'e' && !ui.cur && !ev.ctrlKey && !ev.metaKey) return ui.prepniShora();
   // příhoda nebo zprávy nad stavěním se ovládají stejně jako jindy
   if (ui.st.on && !(G.mode === 'okno' && !['vyzkum', 'prehled'].includes(ui.cur))) {
     if (ui.st.keydown(k, ev)) ev.preventDefault();

@@ -11,7 +11,7 @@ import { mista } from '../game/obyvatele';
 import { uvodTicho } from '../game/uvod';
 import { hlasTady } from '../game/hlasy';
 import { jeNapeti } from '../game/neklid';
-import { lideDoma, domyTab, osadaTab } from './obyvatele';
+import { lideDoma, domyTab, osadaTab, najdiVchod } from './obyvatele';
 import { domuPak } from '../game/misto';
 import { pis, volby } from '../core/volby';
 import { smena, type Auto } from '../game/obchod';
@@ -92,7 +92,9 @@ import { garaz } from './garaz';
 import { vagony } from './vlak';
 import { nakladOkno } from './naklad';
 import { jeStroj } from '../game/tuning';
-import { misto, obecM } from '../data/mista';
+import { DRUH, jeMale, misto, obecM, type Male } from '../data/mista';
+import * as O from '../game/osady';
+import { jeDum, obytny } from '../world/domy';
 import type { Tip } from './tip';
 import { cityPlan } from './cityplan';
 import { planPodz } from './podzemi';
@@ -273,7 +275,7 @@ export class Panels {
   equip(s: St, from: St[], misto?: Slot) {
     const d = it(s);
     let q = d.slot!;
-    if (q === 'zbran') q = misto || mistoZbrani();
+    if (q === 'zbran') q = misto || mistoZbrani(s);
     const old = S.eq[q],
       x = take(from, s);
     // co už v ruce ani v batohu není, to se nedá nasadit
@@ -401,6 +403,7 @@ export class Panels {
       const q = (s: string) => (ev.target as HTMLElement).closest(s) as HTMLButtonElement;
       let x = q('[data-t]');
       if (x) {
+        const vchod = q('[data-vchod]')?.dataset.vchod;
         tab = x.dataset.t!;
         audio.sfx('paper', { vol: 0.4 });
         if (tab === 'dilna' || tab === 'vyzkum' || tab === 'kram') {
@@ -409,7 +412,8 @@ export class Panels {
           else vyzkumOkno(this as any);
           return this.zpatky('Domov', () => this.base());
         }
-        return draw();
+        draw();
+        return vchod ? najdiVchod(e, vchod) : undefined;
       }
       if ((x = q('[data-b]')) && !x.disabled) {
         const id = x.dataset.b!;
@@ -420,6 +424,14 @@ export class Panels {
       if (q('[data-zar]')) return (this as any).cmd('zarid');
       if (q('[data-uli]')) return (this as any).cmd('ulice');
       if ((x = q('[data-mapa]'))) return this.map('zeme', x.dataset.mapa);
+      if ((x = q('[data-osada]'))) {
+        if (O.zalozOsadu(G as any)) {
+          this.banner('Nová osada', misto(S.city)!.cs);
+          this.hud();
+          draw();
+        }
+        return;
+      }
       if (q('[data-domu]')) {
         this.close();
         return domuPak(G as any, () => this.base(tab));
@@ -448,18 +460,64 @@ export class Panels {
     });
     draw();
   }
-  /** Místo, kde hráč nebydlí: jak se tu usadit a kde má domov. */
+  /** Místo, kde hráč nebydlí: co z něj může být, kdo ho vede a kde má hráč domov. */
   bezDomova(): string {
     const G = this.G,
       d = S.cities[domov()],
-      r = (i: string, t: string) => `<p class="kdes">${ic(i)}${t}</p>`;
-    return `<div class="gd scr"><div class="cd pp"><h3>${ic('bulb')}Zabydlet se tady</h3><p>${
-      d ? 'Bude z toho osada. Povede ji správce a po tobě nebude nic chtít.' : 'Vejdi do prázdného bytu a klikni na žárovku.'
-    }</p>${this.cost(G.flatCost())}${d ? r('door', 'Vejdi do prázdného bytu a klikni na žárovku') : ''}</div>${
-      d
-        ? `<div class="cd pp"><h3>${ic('home')}${misto(d.id)?.cs || ''}</h3>${r('kam', Math.round(kmM(S.city, d.id)) + ' km odsud')}${r('people', 'bydlí tam lidí: ' + (d.lidi || 0))}<div class="ac3"><button class="bt" data-mapa="${d.id}">${ic('map')}Ukázat na mapě</button></div></div>`
-        : ''
-    }</div>`;
+      o = O.osada(S.city),
+      v = o && O.vynosOsady(S.city),
+      vyrabi = jeMale(S.city) && !!DRUH[(misto(S.city) as Male).typ]?.zb,
+      byt = G.city.blds.some(b => obytny(b) || jeDum(b)),
+      r = (i: string, t: string) => `<p class="kdes">${ic(i)}${t}</p>`,
+      k = (i: string, h: string, t: string) => `<div class="cd pp"><h3>${ic(i)}${h}</h3>${t}</div>`,
+      K: string[] = [];
+    if (o)
+      K.push(
+        k(
+          'stan',
+          'Osada',
+          `<p>Vede ji ${o.kdo}. Co se tu vyrobí, posílá domů.</p>${v ? r(v[0], `${ITEMS[v[0]].cs}: ${v[1]} denně`).replace(ic(v[0]), im(v[0])) : ''}`
+        )
+      );
+    else if (vyrabi) {
+      const ne = O.osadaNe(G),
+        ma = O.mamNaOsadu();
+      K.push(
+        k(
+          'stan',
+          'Založit osadu',
+          `<p>Zůstanou tu lidé a co vyrobí, pošlou domů.</p>${this.cost(O.CENA_OSADY)}${
+            ne
+              ? r('tower', ne[0].toUpperCase() + ne.slice(1))
+              : `<div class="ac3"><button class="bt ${ma ? 'g' : ''}" data-osada="1" ${ma ? '' : 'disabled'} ${TT('Založit osadu', ma ? 'Správce se najde.' : 'Na tohle ještě nemáš materiál.')}>${ic('stan')}Založit</button></div>`
+          }`
+        )
+      );
+    }
+    if (byt)
+      K.push(
+        k(
+          'bulb',
+          'Zabydlet se tady',
+          `<p>${
+            o
+              ? 'Osada zůstane, jen v ní budeš mít svůj byt.'
+              : d
+                ? 'Bude z toho osada. Povede ji správce a po tobě nebude nic chtít.'
+                : 'Vejdi do prázdného bytu a klikni na žárovku.'
+          }</p>${this.cost(G.flatCost())}${d ? r('door', 'Vejdi do prázdného bytu a klikni na žárovku') : ''}`
+        )
+      );
+    if (!K.length) K.push(k('stan', 'Bydlet se tu nedá', '<p>Žádný byt tu není a vyrábět tu není co.</p>'));
+    if (d)
+      K.push(
+        k(
+          'home',
+          misto(d.id)?.cs || '',
+          `${r('kam', Math.round(kmM(S.city, d.id)) + ' km odsud')}${r('people', 'bydlí tam lidí: ' + (d.lidi || 0))}<div class="ac3"><button class="bt" data-mapa="${d.id}">${ic('map')}Ukázat na mapě</button></div>`
+        )
+      );
+    return `<div class="gd scr">${K.join('')}</div>`;
   }
   /** Čím stanice žije: kamna topí dřevem a uhlím, generátor pálí benzín. */
   stavStanice(id: string, l: number): string {

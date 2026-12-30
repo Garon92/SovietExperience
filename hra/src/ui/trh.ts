@@ -9,6 +9,7 @@ import { misto, obecM } from '../data/mista';
 import type { Ui } from './ui';
 import { S, St, it, cityS, dayN, kg, maxKg, mk, val, um, clamp, take, jeZam, svoje, nosit, vahaKs } from '../core/state';
 import { drz } from './drz';
+import { mn } from '../core/rod';
 import { ic, im, itm, zamek, el, dni } from './kit';
 import { trhZavren, nakupV } from '../game/vliv';
 import { audio } from '../audio/audio';
@@ -37,7 +38,8 @@ export const TRHCSS = `
 .zak{display:grid;grid-template-columns:46px 1fr auto;gap:3px 10px;align-items:center;padding:8px 10px;border-radius:3px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l3);margin:7px 0;color:var(--t1)}.zak .it{width:46px;height:46px;grid-row:1/3}.zak b{font:400 16.5px 'Russo One';display:flex;gap:7px;align-items:center}.zak small{font:14.5px 'PT Mono';color:var(--t2);grid-column:2}.zak .od{font:400 19px 'Russo One';color:var(--dobre)}.zak .bt{min-height:36px;grid-column:3;grid-row:1/3;align-self:center}.zak.pult{background:#2a261bcc;color:var(--t1);box-shadow:inset 0 0 0 1px var(--l3)}.zak.pult small{color:#b3a67f}
 .trh .zp{display:flex;gap:8px;align-items:center;font:15px 'PT Mono';color:var(--t2);padding:5px 0;border-top:1px solid #7a653644}.trh .zp .i{font-size:18px;color:var(--zar);flex:none}.trh .mal .zak{background:none;box-shadow:none;border-top:1px solid #7a653644;border-radius:0;color:var(--t1);margin:0;padding:6px 0;grid-template-columns:38px 1fr}.trh .mal .zak .it{width:38px;height:38px}.trh .mal .zak small{color:#b3a67f}.trh .mal .zak b{font-size:14.5px}.trh .mal .zak .bt{padding:5px 9px;min-height:0;font-size:14px}.trh .mal .zak .nam{display:none}
 .vyk{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 10px}.vyk .it{cursor:pointer}.vyk .it.no{cursor:default}.vkh{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:9px 0 3px;position:sticky;top:0;background:var(--p3);z-index:3}.vkh .mono{color:var(--t2);font-size:14.5px;margin-right:auto}.vkh .bt{min-height:34px;padding:3px 12px;font-size:13.5px}.vkn{display:flex;gap:7px;align-items:center;color:var(--t1);margin:8px 0 0;font-size:17px}.vyk .it{width:64px;height:64px}
-@media(max-width:900px){.trh .tl{grid-template-columns:1fr}.trh .bok{display:none}.tdr{grid-template-columns:38px 1fr 48px 130px}.tdr>:nth-child(4),.tdr>:nth-child(5),.tdr>:nth-child(6){display:none}}
+.gcn{display:block}.tdpev{display:flex;gap:4px;align-items:center;justify-content:flex-end;color:var(--zar2)}
+@media(max-width:900px){.trh .tl{grid-template-columns:1fr}.trh .bok>*:not(.tdpvc){display:none}.tdr>.odkud{display:flex!important;grid-column:2/-1;grid-row:2;justify-content:flex-start}.tdr{grid-template-columns:38px 1fr 48px 130px}.tdr>:nth-child(4),.tdr>:nth-child(5),.tdr>:nth-child(6){display:none}}
 `;
 const spark = (p: number[], tr: number) => {
   if (p.length < 2) return '<i style="color:var(--t3)">–</i>';
@@ -45,7 +47,7 @@ const spark = (p: number[], tr: number) => {
     k = Math.max(...p) - a || 1,
     P = p.map((v, i) => `${((i * 92) / (p.length - 1) + 3).toFixed(1)},${(27 - ((v - a) / k) * 21).toFixed(1)}`),
     q = P[P.length - 1].split(',');
-  return `<svg width="100" height="32" style="display:block"><polyline points="${P.join(' ')}" fill="none" stroke="#b08a4e" stroke-width="2" stroke-linejoin="round"/><circle cx="${q[0]}" cy="${q[1]}" r="3.6" fill="${tr > 0.04 ? '#ff7a55' : tr < -0.04 ? '#a9d06a' : '#d8b56a'}" stroke="#17150f" stroke-width="1.5"/></svg>`;
+  return `<svg class="gcn" width="100" height="32"><polyline points="${P.join(' ')}" fill="none" stroke="#b08a4e" stroke-width="2" stroke-linejoin="round"/><circle cx="${q[0]}" cy="${q[1]}" r="3.6" fill="${tr > 0.04 ? '#ff7a55' : tr < -0.04 ? '#a9d06a' : '#d8b56a'}" stroke="#17150f" stroke-width="1.5"/></svg>`;
 };
 const TABY: [string, string, string][] = [
   ['zbozi', 'graf', 'Zboží'],
@@ -169,13 +171,21 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         // vyprodané a tady to nikdo nedělá: místo ceny odjinud rovnou rada, odkud to brát
         odj = zakl && !O.naSklade(z.i) && !O.samiShani(z.i) ? vazne(z.i) : undefined,
         tr = O.trend(z.id),
-        nk = nakup(z.i, z.ks, O.naSklade(z.i), q => O.cenaKoupe(z.i, q)),
+        nk = nakup(z.i, z.ks, krok === 3 ? O.vykoupit(z.i) : O.naSklade(z.i), q => O.cenaKoupe(z.i, q)),
+        pev = O.pevnaCena(z.i),
         np = kolik(z.ks, mam),
         ck = nk ? O.cenaKoupe(z.i, nk) : 0,
         cp = np ? O.cenaProdeje({ i: z.i, n: np }, np) : 0,
         pl = zapl(ck),
         s = zakl && !odj ? O.kamS(z.id, np || kolik(z.ks, z.ks * 10), nk || kolik(z.ks, z.ks * 10)) : null;
-      return `<div class="tdr" ${T(z.cs, 'Do bedny se vejde ' + z.ks + ' kusů.', [['vozí se odsud', z.kde], ['běžná cena', cz(ITEMS[z.i].val) + ' ₽', 0], ...(nakupV() > 1.01 ? [['tisk talónů', '+' + Math.round((nakupV() - 1) * 100) + ' %', -1]] : []), ...(nakupV(z.id) > nakupV() * 1.5 ? [['neúroda', '2×', -1]] : []), ['zásoba na', Math.round(dni) + ' dní', dni < 9 ? -1 : 0], ...vsude.filter(q => q[1]).map(q => [q[0] === 'batoh' ? 'máš u sebe' : q[0] === 'sklad' ? 'máš doma' : 'v autě', O.ks(q[1])])] as any)}><div class="it">${im(z.i)}</div><b>${z.cs}${mam ? `<small>mám ${O.ks(mam)}</small>` : ''}</b><span class="c">${cz(c)}</span>${spark(O.krivka(S.city, z.id), tr)}<div class="z ${dni < 9 ? 'lo' : ''}"><i style="width:${clamp(dni * 2.2, 4, 100)}%"></i></div>${
+      return `<div class="tdr" ${T(z.cs, 'Do bedny se vejde ' + z.ks + ' kusů.', [['vozí se odsud', z.kde], ['běžná cena', cz(ITEMS[z.i].val) + ' ₽', 0], ...(nakupV() > 1.01 ? [['tisk talónů', '+' + Math.round((nakupV() - 1) * 100) + ' %', -1]] : []), ...(nakupV(z.id) > nakupV() * 1.5 ? [['neúroda', '2×', -1]] : []), ['zásoba na', Math.round(dni) + ' dní', dni < 9 ? -1 : 0], ...vsude.filter(q => q[1]).map(q => [q[0] === 'batoh' ? 'máš u sebe' : q[0] === 'sklad' ? 'máš doma' : 'v autě', O.ks(q[1])])] as any)}><div class="it">${im(z.i)}</div><b>${z.cs}${mam ? `<small>mám ${O.ks(mam)}</small>` : ''}</b>${
+        pev
+          ? `<span class="c tdpev" ${T('Pevná cena', 'Pro tebe se nemění.', [
+              ['na trhu teď', cz(c) + ' ₽'],
+              ['platí ještě', mn(S.pevna!.do - dayN(), 'den', 'dny', 'dní')]
+            ])}>${ic('zamek')}${cz(O.cenaKoupe(z.i, 1))}</span>`
+          : `<span class="c">${cz(c)}</span>`
+      }${spark(O.krivka(S.city, z.id), tr)}<div class="z ${dni < 9 ? 'lo' : ''}"><i style="width:${clamp(dni * 2.2, 4, 100)}%"></i></div>${
         s
           ? `<div class="kamt" style="color:${s.prodat ? 'var(--dobre)' : 'var(--zle)'};opacity:${s.stari > 14 ? 0.55 : 1}" ${T(
               MESTO[s.mesto].cs,
@@ -188,9 +198,9 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
               ] as any
             )}>${ic(s.prodat ? 'truck' : 'cart')}<em>${MESTO[s.mesto].cs}</em><u>${cz(s.tam / s.n)}</u></div>`
           : odj
-            ? `<button class="kamt odkud" data-odj="${odj.id}" ${T('Odkud to brát', 'Tady to nikdo nedělá. Ukáže, kde toho mají dost a jak to nechat vozit.')}>${ic('karavana')}<em>odkud brát?</em></button>`
+            ? `<button class="kamt odkud" data-odj="${odj.id}" ${T('Odkud to brát', 'Na dvoře to tady nevyrobíš. Ukáže, kde toho mají dost a jak to nechat vozit.')}>${ic('karavana')}<em>odkud brát?</em></button>`
             : '<span></span>'
-      }<div class="kpr"><button class="p" data-p="${k}" ${np ? '' : 'disabled'} ${np ? T('Prodat ' + O.ks(np) + '×', 'Čím víc prodáš, tím míň dají.', [['dostaneš', castka(cp)]] as any) : T('Není co prodat', vse > mam ? 'Tolik si necháváš doma. Změníš to v přehledu dvora.' : (kam === 'batoh' ? 'V batohu' : kam === 'sklad' ? 'Doma ve skladu' : 'V autě') + ' žádné volné není.')}>${np ? (krok === 3 ? `<small>${O.ks(np)}×</small>` : '') + '+' + cz(cp) : 'Prodat'}</button><button data-k="${k}" ${nk && pl.jde ? '' : 'disabled'} ${proc ? T('Nejde koupit', proc) : T('Koupit ' + O.ks(nk) + '×', pl.t || 'Čím víc koupíš, tím dráž.', [...pl.r, ...tiha(z.i, nk)] as any)}>${nk ? (krok === 3 ? `<small>${O.ks(nk)}×</small>` : '') + '−' + cz(ck) : 'Koupit'}</button></div></div>`;
+      }<div class="kpr"><button class="p" data-p="${k}" ${np ? '' : 'disabled'} ${np ? T('Prodat ' + O.ks(np) + '×', pev ? 'Máš sjednanou pevnou cenu. Za kus dají pořád stejně.' : 'Čím víc prodáš, tím míň dají.', [['dostaneš', castka(cp)]] as any) : T('Není co prodat', vse > mam ? 'Tolik si necháváš doma. Změníš to v přehledu dvora.' : (kam === 'batoh' ? 'V batohu' : kam === 'sklad' ? 'Doma ve skladu' : 'V autě') + ' žádné volné není.')}>${np ? (krok === 3 ? `<small>${O.ks(np)}×</small>` : '') + '+' + cz(cp) : 'Prodat'}</button><button data-k="${k}" ${nk && pl.jde ? '' : 'disabled'} ${proc ? T('Nejde koupit', proc) : T('Koupit ' + O.ks(nk) + '×', pl.t || (pev ? 'Máš sjednanou pevnou cenu. Za kus platíš pořád stejně.' : 'Čím víc koupíš, tím dráž.'), [...pl.r, ...tiha(z.i, nk)] as any)}>${nk ? (krok === 3 ? `<small>${O.ks(nk)}×</small>` : '') + '−' + cz(ck) : 'Koupit'}</button></div></div>`;
     }).join('');
   /** Co je na výkupu vidět: věc a odkud je. */
   let V: { s: St; k: O.Kam }[] = [];
@@ -386,7 +396,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
             [ZB[z.zb].cs.toLowerCase() + ' tam', cz(O.znama(z.mesto, z.zb)?.c || 0)]
           ] as any)}>${ic(z.ic)}${z.t}</div>`
       ).join('') || '<div class="zp">Rádio by řeklo víc.</div>'
-    }</div>${um('obcPevna') ? `<div class="dk"><h3>${ic('zamek')}Pevná cena</h3>${S.pevna && S.pevna.do >= dayN() ? `<div class="zp">${ZB[S.pevna.zb].cs}: ještě ${dni(S.pevna.do - dayN())}</div>` : `<div class="krok">${ZBOZI.map(z => `<button data-pev="${z.id}">${z.cs}</button>`).join('')}</div>`}</div>` : ''}`;
+    }</div>${um('obcPevna') ? `<div class="dk tdpvc"><h3>${ic('zamek')}Pevná cena</h3>${S.pevna && S.pevna.do >= dayN() ? `<div class="zp">${ZB[S.pevna.zb].cs}: ještě ${dni(S.pevna.do - dayN())}</div>` : `<div class="krok">${ZBOZI.map(z => `<button data-pev="${z.id}">${z.cs}</button>`).join('')}</div>`}</div>` : ''}`;
   };
   /** každá záložka si drží svoje místo: přepnutí nesmí nový seznam otevřít odjetý */
   const posun: Record<string, number> = {};
@@ -537,7 +547,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         O.koupit(
           G as any,
           z.i,
-          nakup(z.i, z.ks, O.naSklade(z.i), q => O.cenaKoupe(z.i, q)),
+          nakup(z.i, z.ks, krok === 3 ? O.vykoupit(z.i) : O.naSklade(z.i), q => O.cenaKoupe(z.i, q)),
           kam
         )
       );

@@ -37,6 +37,7 @@ export interface KrajinaO {
 export interface Krajina {
   g: THREE.Group;
   Y: (x: number, z: number) => number;
+  /** výška povrchu, jak je opravdu nakreslený: síť má daleko od cesty řídké řady a mezi nimi je rovina */ povrch: (x: number, z: number) => number;
   typ: Obzor;
 }
 /** Řádky sítě: u cesty hustě, k obzoru řídce. */
@@ -312,7 +313,25 @@ export function* krajinaG(o: KrajinaO): Generator<void, Krajina> {
     im.computeBoundingSphere();
     G.add(im);
   }
-  return { g: G, Y, typ };
+  // stejné řady a kroky jako u kreslené země, aby na ní domy opravdu stály
+  const povrch = (x: number, z: number) => {
+    const R = RADY.filter(a => a <= HL),
+      vpredu = z > 0 && !!o.kamera,
+      a = Math.abs(z);
+    if (a < R[0] || a >= R[R.length - 1] || (o.pred && a < o.pred && (vpredu || (!o.kamera && z < 0)))) return Y(x, z);
+    const j = R.findIndex(q => q > a),
+      [z0, z1] = z > 0 ? [R[j - 1], R[j]] : [-R[j], -R[j - 1]],
+      krok = vpredu ? 1.5 : 5,
+      i = Math.floor((x - o.x0) / krok),
+      xa = o.x0 + i * krok,
+      u = (x - xa) / krok,
+      v = (z - z0) / (z1 - z0),
+      h = (p: number, q: number) => Y(xa + p * krok, q ? z1 : z0);
+    return u + v <= 1
+      ? h(0, 0) + u * (h(1, 0) - h(0, 0)) + v * (h(0, 1) - h(0, 0))
+      : h(1, 1) + (1 - u) * (h(0, 1) - h(1, 1)) + (1 - v) * (h(1, 0) - h(1, 1));
+  };
+  return { g: G, Y, povrch, typ };
 }
 /** Koleje: pražce a dvě lesklé kolejnice podél osy X. `pevne` = trať, která ubíhá: sníh a špína jedou s ní, ne s vlakem. */
 export function kolejnice(x0: number, x1: number, z: number, y = 0, pevne = false): THREE.Mesh {
@@ -717,30 +736,69 @@ const STAVENI: Record<string, { st: string[]; sr: string; plocha?: boolean; jurt
 export interface Vesnice {
   g: THREE.Group;
   /** rozsvícená okna a komíny: místo, kde svítí, a místo, odkud se kouří */ okna: V3[];
+  /** půdorysy domů, výška podlahy a spodek podezdívky */ domy: { x: number; z: number; w: number; d: number; ry: number; y: number; dno: number }[];
   tik(t: number): void;
 }
-/** Pár stavení v dálce. `sviti` = v kolika z nich je světlo. */
+/** Kde pod půdorysem je zem nejníž a kde nejvýš. */
+export function sedi(Y: Krajina['Y'], x: number, z: number, w: number, d: number, ry: number): [number, number] {
+  let a = 1e9,
+    b = -1e9;
+  const cs = Math.cos(ry),
+    sn = Math.sin(ry);
+  for (let i = 0; i <= 4; i++)
+    for (let j = 0; j <= 4; j++) {
+      const lx = (i / 4 - 0.5) * w,
+        lz = (j / 4 - 0.5) * d,
+        y = Y(x + lx * cs + lz * sn, z - lx * sn + lz * cs);
+      a = Math.min(a, y);
+      b = Math.max(b, y);
+    }
+  return [a, b];
+}
+/** Pár stavení v dálce. `sviti` = v kolika z nich je světlo. `Y` = povrch, jak je nakreslený. */
 export function vesnice(Y: Krajina['Y'], kraj: string, X: number, Z: number, kolik: number, sviti: number, seed: number): Vesnice {
   const G = new THREE.Group(),
     g = new GB(seed),
     r = rng(seed ^ 0x51),
     T = STAVENI[kraj] ?? { st: ['#5a4836', '#66543f', '#4f4030', '#6f6048'], sr: '#4a4038' },
     okna: V3[] = [],
+    domy: Vesnice['domy'] = [],
     kour: { s: THREE.Sprite; k: number; p: V3 }[] = [],
     dolu = Math.sign(Z) || 1;
   for (let i = 0; i < kolik; i++) {
-    const x = X + (i - (kolik - 1) / 2) * r.f(11, 14),
-      z = Z + r.f(-9, 9),
-      y = Y(x, z) - 0.15,
-      w = r.f(6.5, 9),
+    let x = X + (i - (kolik - 1) / 2) * r.f(11, 14),
+      z = Z + r.f(-9, 9);
+    const w = r.f(6.5, 9),
       d = r.f(5, 6.4),
       h = r.f(2.4, 2.9),
       sv = i % Math.max(1, Math.floor(kolik / Math.max(1, sviti))) === 1 && okna.length < sviti,
       ry = (dolu > 0 ? 0 : Math.PI) + r.f(-0.3, 0.3),
       cs = Math.cos(ry),
-      sn = Math.sin(ry),
+      sn = Math.sin(ry);
+    // staví se na nejrovnějším kousku poblíž; co ze svahu zbude, srovná kamenná podezdívka
+    let [ymin, ymax] = sedi(Y, x, z, w + 0.6, d + 0.6, ry);
+    for (const [dx, dz] of [
+      [0, -6],
+      [0, 6],
+      [-2.2, 0],
+      [2.2, 0],
+      [-2, -9],
+      [2, -9],
+      [-2, 9],
+      [2, 9],
+      [0, -13],
+      [0, 13]
+    ] as const) {
+      if (Math.abs(z + dz) < 18 || Math.sign(z + dz) !== Math.sign(z)) continue;
+      const [a, b] = sedi(Y, x + dx, z + dz, w + 0.6, d + 0.6, ry);
+      if (b - a < (ymax - ymin) * 0.8) ((x += dx), (z += dz), (ymin = a), (ymax = b));
+      if (ymax - ymin < 0.7) break;
+    }
+    const jurta = !!T.jurta && r.ch(0.75),
+      y = jurta ? (ymin + ymax) / 2 - 0.1 : ymax - 0.12,
       svet = (lx: number, ly: number, lz: number): V3 => [x + lx * cs + lz * sn, y + ly, z - lx * sn + lz * cs];
-    if (T.jurta && r.ch(0.75)) {
+    domy.push({ x, z, w, d, ry, y, dno: jurta ? y : ymin - 0.5 });
+    if (jurta) {
       g.at(x, y, z, g => addProp(g, 'jurta' as PropKind, 7 + i, { on: sv }), ry + Math.PI);
       if (sv) okna.push(svet(0, 1.2, -2.7));
       continue;
@@ -750,8 +808,11 @@ export function vesnice(Y: Krajina['Y'], kraj: string, X: number, Z: number, kol
       y,
       z,
       g => {
-        const c = r.pick(T.st);
+        const c = r.pick(T.st),
+          sokl = ymax - ymin + 0.7;
         g.box(w, h, d, c, { j: 0.07 });
+        // podezdívka jde až pod nejnižší roh a kousek vyčnívá
+        if (sokl > 0.75) g.at(0, -sokl, 0, g => g.box(w + 0.35, sokl + 0.06, d + 0.35, '#6e675b', { j: 0.13 }));
         const W = w / 2 + 0.4,
           D = d / 2 + 0.45,
           vy = T.plocha ? 0.25 : d * 0.5;
@@ -794,9 +855,12 @@ export function vesnice(Y: Krajina['Y'], kraj: string, X: number, Z: number, kol
     }
     // plot kolem dvora
     if (r.ch(0.7))
-      g.at(x, y - 0.1, z - dolu * (d / 2 + 4), g => {
-        for (let k = -3; k <= 3; k++) g.at(k * 2.2, 0, r.f(-0.1, 0.1), g => g.box(2.1, 0.95, 0.05, '#5b4c3a', { j: 0.12 }), r.f(-0.05, 0.05));
-      });
+      for (let k = -3; k <= 3; k++) {
+        const px = x + k * 2.2,
+          pz = z - dolu * (d / 2 + 4) + r.f(-0.1, 0.1);
+        // plot jde po zemi, ne po rovině dvora
+        g.at(px, Math.min(Y(px - 1.05, pz), Y(px + 1.05, pz)) - 0.12, pz, g => g.box(2.1, 1.05, 0.05, '#5b4c3a', { j: 0.12 }), r.f(-0.05, 0.05));
+      }
   }
   G.add(kus(g, { snih: SEZ.snih * 0.95 }));
   for (const o of okna) {
@@ -830,6 +894,7 @@ export function vesnice(Y: Krajina['Y'], kraj: string, X: number, Z: number, kol
   return {
     g: G,
     okna,
+    domy,
     tik(t) {
       for (const { s, k, p } of kour) {
         const f = (((t * 0.055 + k / 7) % 1) + 1) % 1;

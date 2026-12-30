@@ -78,14 +78,24 @@ export const TRATNI: Record<string, (g: GB, r: Rng, o: O) => void> = {
     });
   },
   cedule_stanice(g, r, o) {
-    const t = (o.txt || 'СТАНЦИЯ').slice(0, 16),
-      h = Math.min(0.42, 26 / (6 * t.length)),
-      W = Math.min(4.8, t.length * h * 0.99 + 0.7);
-    for (const x of [-W / 2 + 0.3, W / 2 - 0.3]) g.at(x, 0, 0, g => g.box(0.12, 2.9, 0.12, KOV, { e: -0.2 }));
+    const cele = o.txt || 'СТАНЦИЯ',
+      // dlouhé jméno se zalomí ve spojovníku nebo v mezeře, nikdy uprostřed slova
+      zlom =
+        cele.length > 16
+          ? [...cele.matchAll(/[- ]/g)].map(q => q.index).sort((a, b) => Math.abs(a - cele.length / 2) - Math.abs(b - cele.length / 2))[0]
+          : undefined,
+      R = zlom === undefined ? [cele] : [cele.slice(0, zlom + (cele[zlom] === '-' ? 1 : 0)), cele.slice(zlom + 1)],
+      n = Math.max(...R.map(t => t.length)),
+      h = Math.min(R.length > 1 ? 0.3 : 0.42, 26 / (6 * n)),
+      W = Math.min(4.8, n * h * 0.99 + 0.7);
+    const V = R.length > 1 ? 1.08 : 0.84;
+    for (const x of [-W / 2 + 0.3, W / 2 - 0.3]) g.at(x, 0, 0, g => g.box(0.12, 2.06 + V, 0.12, KOV, { e: -0.2 }));
     g.at(0, 1.95, 0.05, g => {
-      g.box(W, 0.84, 0.1, '#e4dcc6', { j: 0.05 });
-      g.at(0, 0.05, 0.055, g => g.box(W - 0.12, 0.74, 0.02, '#1f3550', { j: 0.04 }));
-      g.at(0, 0.42 - h / 2, 0.07, g => napis(g, t, h, '#efe8d4', { t: h * 0.17 }));
+      g.box(W, V, 0.1, '#e4dcc6', { j: 0.05 });
+      g.at(0, 0.05, 0.055, g => g.box(W - 0.12, V - 0.1, 0.02, '#1f3550', { j: 0.04 }));
+      R.forEach((t, i) =>
+        g.at(0, V / 2 - h / 2 + ((R.length - 1) / 2 - i) * 0.46 - (R.length > 1 ? 0.03 : 0), 0.07, g => napis(g, t, h, '#efe8d4', { t: h * 0.17 }))
+      );
     });
     void r;
   },

@@ -5129,7 +5129,7 @@ export function prace(P: Pose, t: number, k: number, c: Ctx) {
   set(P, LL, 0.13, ANY, 0.13, 0, 0.12, 0.18);
 }
 /** Má na zádech něco, na čem se nedá ležet. */
-export const naZadech = (l: Look) => !!l.pack || l.znak === 'sef_ukraj' || l.znak === 'sef_kazach';
+export const naZadech = (l: Look) => (!!l.pack && l.pack !== 'avoska') || l.znak === 'sef_ukraj' || l.znak === 'sef_kazach';
 /** Leží na zádech, střed těla je v místě postavy a hlava míří dozadu. S batohem se o něj opírá. */
 export function spi(P: Pose, t: number, k: number, c: Ctx) {
   stand(P);

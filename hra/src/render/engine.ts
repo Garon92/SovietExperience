@@ -243,7 +243,10 @@ const pass = (frag: string, u: Record<string, any>, def: any = {}) =>
     depthWrite: false,
     defines: def
   });
-const DIR = new THREE.Vector3(1, 0.92, 1).normalize(),
+/** Odkud se kamera dívá: šikmo, jak je hra zvyklá, nebo skoro kolmo shora. Natočení mapy zůstává v obou stejné. */
+const SIKMO = new THREE.Vector3(1, 0.92, 1).normalize(),
+  SHORA = new THREE.Vector3(1, 6.4, 1).normalize(),
+  DIR = SIKMO.clone(),
   v3 = new THREE.Vector3();
 /** Kolik z jemnosti plátna má scéna pod malbou. Štětec stejně rozmaže všechno menší než dva body, takže se scéna kreslí
  *  hrubší a plnou jemnost dostane až malba: na obrazu to není znát a grafika má skoro o polovinu míň práce. */
@@ -255,6 +258,9 @@ export class Engine {
   scene = new THREE.Scene();
   cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
   target = new THREE.Vector3();
+  /** Pohled shora: kam se kamera sklání (0 šikmo, 1 kolmo). */ shora = 0;
+  /** Na chvíli se kreslí vždycky šikmo (pohlednice). */ sikmo = false;
+  private sklonK = 0;
   /** Pohled z očí; null = díváme se shora. */ oko: Oko | null = null;
   /** Kdo pohled z očí zrovna režíruje: zavolá se těsně před každým snímkem, až když hra nastavila svoje. */ reziser: ((dt: number) => void) | null =
     null;
@@ -690,6 +696,23 @@ export class Engine {
       t = (p.y - y) / DIR.y;
     return p.addScaledVector(DIR, -t);
   }
+  /** Kamera se skloní nad hlavu nebo zpátky. Živá mapa, pohlednice a filmové záběry počítají s šikmým pohledem a mají ho hned. */
+  private sklon(dt: number) {
+    const hned = this.sikmo || !!this.reziser || !!this.oko,
+      cil = hned ? 0 : this.shora;
+    if (this.sklonK === cil && !hned) return;
+    let k = hned ? 0 : this.sklonK + (cil - this.sklonK) * (1 - Math.exp(-dt * 7));
+    if (Math.abs(k - cil) < 0.002) k = cil;
+    if (hned && DIR.equals(SIKMO)) return void (this.sklonK = 0);
+    this.sklonK = k;
+    DIR.lerpVectors(SIKMO, SHORA, k).normalize();
+    this.up.crossVectors(DIR, this.right).normalize();
+    if (!this.oko) WU.uViewDir.value.copy(DIR);
+  }
+  /** Jak rychle ubývá výška zakrytého s každým krokem od kamery: šikmo 0,92 na pole, shora mnohem víc. */
+  get strmost() {
+    return DIR.y / DIR.x;
+  }
   /** Posunutí záběru při posledním nakresleném snímku. */
   private bylo = new THREE.Vector2();
   /** Kamera stojí, nic se netřese ani neblýská: hýbe se jen sníh a postavy. */
@@ -699,6 +722,7 @@ export class Engine {
       !this.oko &&
       !this.reziser &&
       this.shake <= 0 &&
+      this.sklonK === this.shora &&
       this.blT > 1.2 &&
       Math.abs(this.ppm - this.ppmGoal) < this.ppmGoal * 0.004 &&
       this.target.distanceToSquared(this.goal) < 1e-4 &&
@@ -723,6 +747,7 @@ export class Engine {
       this.mood = mixMood(this.mFrom, this.mTo, this.mT);
       if (this.mT >= 1) this.mood = this.mTo;
     }
+    this.sklon(dt);
     const m = this.mood,
       k = 1 - Math.exp(-dt * 5.5);
     this.target.lerp(this.goal, k);
@@ -742,6 +767,7 @@ export class Engine {
     c.near = 1;
     c.far = 520;
     c.position.copy(T).addScaledVector(DIR, 260);
+    c.up.copy(this.up);
     c.lookAt(T);
     c.updateProjectionMatrix();
     c.updateMatrixWorld();

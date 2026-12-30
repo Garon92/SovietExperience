@@ -168,6 +168,14 @@ export function lideDoma(ui: Ui, host: HTMLElement) {
     lideDoma(ui, host);
   };
 }
+/** Najede na kartu vchodu a na chvíli ji zvýrazní: kdo klikl na dům v panoramatu, vidí hned ten svůj. */
+export function najdiVchod(host: HTMLElement, k: string) {
+  const e = [...host.querySelectorAll<HTMLElement>('[data-karta]')].find(e => e.dataset.karta === k);
+  if (!e) return;
+  e.scrollIntoView({ block: 'nearest' });
+  e.classList.add('hled');
+  setTimeout(() => e.classList.remove('hled'), 2600);
+}
 /** Vchody, které jsou tvoje: kde se už bydlí, co chtějí opravit a co v nich platí. */
 export function domyTab(ui: Ui, host: HTMLElement) {
   const G = ui.G,
@@ -243,7 +251,7 @@ function karta(ui: Ui, G: Hra, k: string, doma: boolean): string {
   if (!B) return '';
   const plno = opraveny(h),
     hala = c.haly?.[k];
-  return `<div class="cd pp obk ${plno ? 'sv' : ''}"><h3>${ic(byt ? 'home' : ikonaDomu(B))}${byt ? `Dům ${B.no}${B.tpl.length > 1 ? ', vchod ' + (s + 1) : ''}` : jmenoDomu(B)}${doma ? '<small>tady bydlíš</small>' : ''}</h3>${
+  return `<div class="cd pp obk ${plno ? 'sv' : ''}" data-karta="${k}"><h3>${ic(byt ? 'home' : ikonaDomu(B))}${byt ? `Dům ${B.no}${B.tpl.length > 1 ? ', vchod ' + (s + 1) : ''}` : jmenoDomu(B)}${doma ? '<small>tady bydlíš</small>' : ''}</h3>${
     byt ? `<div class="obos">${oprava(ui, k, 'el')}${oprava(ui, k, 'top')}</div>` : ''
   }<p>${
     byt
@@ -293,7 +301,7 @@ export const OBYCSS = `
 .obrd.brz{color:var(--t0);box-shadow:inset 0 0 0 1px var(--l3)}.obrd.brz u i{background:var(--zle);opacity:1}
 .obh{grid-column:1/-1}.obh h4{margin:4px 0 7px;font:400 16px 'PT Sans Narrow';color:var(--t2)}.obm{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 .obm button{display:grid;grid-template-columns:30px 1fr auto;gap:9px;align-items:center;text-align:left;padding:11px 13px;border-radius:4px;background:var(--kar);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1)}.obm button:hover{background:var(--p4)}.obm button svg{font-size:25px;color:var(--t2)}.obm button b{font:400 16px 'Russo One'}.obm button small{font:400 17px 'Russo One';color:var(--t2)}.obm button.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.obm button.on svg,.obm button.on small{color:var(--zar2)}.obm button:disabled{opacity:.45}
-.obd{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))!important}.obk{min-height:0!important}.obk h3 small{margin-left:auto;font:15px 'PT Sans Narrow';color:var(--t2)}.obk.sv h3>svg{color:var(--t0)}
+.obd{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))!important}.obk{min-height:0!important}.obk.hled{outline:2px solid var(--zar);outline-offset:-2px}.obk h3 small{margin-left:auto;font:15px 'PT Sans Narrow';color:var(--t2)}.obk.sv h3>svg{color:var(--t0)}
 .obos{display:grid;gap:5px;margin:2px 0 6px}.obo{display:grid;grid-template-columns:22px 62px 1fr auto;gap:8px;align-items:center;padding:5px 7px 5px 9px;border-radius:3px;background:#0003;min-height:42px}.obo>svg{font-size:20px;color:var(--t3)}.obo b{font:400 15px 'PT Sans Narrow';color:var(--t1)}.obo .cst{margin:0;gap:3px}.obo.ok>svg{color:var(--dobre)}.obo.ok span{grid-column:3/-1;justify-self:end;display:flex;gap:5px;align-items:center;font:15px 'PT Sans Narrow';color:var(--dobre)}.obo .bt{min-height:32px;padding:4px 11px;font-size:14px}
 @media(max-width:760px){.oby{grid-template-columns:1fr}.obm{grid-template-columns:1fr 1fr}.obn{min-height:0}.obo{grid-template-columns:22px 56px 1fr}.obo .bt{grid-column:1/-1}}
 `;

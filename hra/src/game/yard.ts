@@ -2716,6 +2716,16 @@ export class Yard {
     for (const [q, h] of Object.entries(this.c.haly!)) if (q !== k && h.p > 0 && this.halaRec(h)?.out === R.out) n += this.halaRec(h)!.n;
     return this.misto(R.out) - n >= Math.min(R.n, this.vejde(R.out) / kus(R.out));
   }
+  /** Co hala dělá nebo na co čeká. Nic přitom nespotřebuje, takže to okno ví hned po změně výrobku. */
+  stavHaly(k: string, h: Hala): string {
+    if (h.kdy && !bezi(h.kdy, this.hodnoty)) return 'vypnuto';
+    const R = this.halaRec(h);
+    if (!R || h.n < 1) return 'vyber';
+    if (h.p > 0) return 'jede';
+    if (!this.vejdeDavka(k, R)) return 'plno';
+    const mi = R.in.find(([i, n]) => volne(S.store, i) < n * kus(i));
+    return mi ? 'ceka:' + mi[0] : 'jede';
+  }
   /** Hala bere z domácích zásob a zase je tam dává. */
   private haly(dt: number, speed: number) {
     const vem = (R: Rec) => {
@@ -2726,13 +2736,10 @@ export class Yard {
       }
     };
     for (const [k, h] of Object.entries(this.c.haly!)) {
-      const R = this.halaRec(h);
-      if (h.kdy && !bezi(h.kdy, this.hodnoty)) {
-        h.st = 'vypnuto';
-        continue;
-      }
-      if (!R || h.n < 1) {
-        h.st = 'vyber';
+      const R = this.halaRec(h),
+        st = this.oko && h.p <= 0 ? this.stavHaly(k, { ...h, p: 1 }) : this.stavHaly(k, h);
+      if (!R || st !== 'jede') {
+        h.st = st;
         continue;
       }
       if (this.oko) {
@@ -2741,15 +2748,6 @@ export class Yard {
         continue;
       }
       if (h.p <= 0) {
-        if (!this.vejdeDavka(k, R)) {
-          h.st = 'plno';
-          continue;
-        }
-        const mi = R.in.find(([i, n]) => volne(S.store, i) < n * kus(i));
-        if (mi) {
-          h.st = 'ceka:' + mi[0];
-          continue;
-        }
         vem(R);
         h.p = 1e-6;
       }

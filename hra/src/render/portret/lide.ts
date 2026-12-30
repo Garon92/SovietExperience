@@ -238,3 +238,59 @@ function zaklad(i: number): Podoba {
   if (r.ch(v >= 2 ? 0.26 : 0.12)) t.bryle = 1;
   return t;
 }
+/** Z čeho se u postavy pozná tvář: pokrývka hlavy, vousy, brýle, maska. */
+type Vzhled = { seed?: number; female?: boolean; head?: string; face?: string; vous?: string; vek?: string };
+const POKRYVKA: Record<string, RegExp> = {
+    usanka: /^usanka/,
+    satek: /^satek/,
+    cepice: /^(kulich|kepka)/,
+    kapuce: /^kapuce/,
+    helma: /^helma/,
+    hornicka: /^(hornicka|helma)/,
+    brigadyrka: /^(furazka|brigadyrka)/,
+    furazka: /^(furazka|brigadyrka)/,
+    papacha: /^papacha/,
+    tubetejka: /^tubetejka/,
+    tankukla: /^tankukla/,
+    turban: /^turban/,
+    klobouk: /^(klobouk|kepka)/,
+    nic: /^(ne|undefined)$/,
+    natacky: /^(ne|undefined)$/
+  },
+  VOUSATY = /kratke|plne|dlouhe|kozi/,
+  PODLE = new Map<string, number>();
+/** Tvář k postavě: vždycky správné pohlaví a z něj ta, která má na hlavě a na obličeji totéž co model. */
+export function tvarPodle(l: Vzhled | undefined): number {
+  const k = [l?.seed, l?.female, l?.head, l?.face, l?.vous, l?.vek].join();
+  let i = PODLE.get(k);
+  if (i !== undefined) return i;
+  const chce = POKRYVKA[l?.head || ''],
+    vous = VOUSATY.test(l?.vous ?? (l?.face === 'vousy' ? 'plne' : '')),
+    maska = /gp5|respirator/.test(l?.face || '')
+      ? 'gp5'
+      : l?.head === 'kukla'
+        ? 'kukla'
+        : l?.face === 'sala' || l?.face === 'svarbryle'
+          ? l.face
+          : '';
+  let naj = -1;
+  i = 0;
+  for (let n = 0; n < LIDI / 2; n++) {
+    // pořadí určuje semínko: dva různí rváči nemají stejnou tvář, i když jsou stejně oblečení
+    const j = (((l?.seed || 7) * 7 + n) % (LIDI / 2)) * 2 + (l?.female ? 1 : 0),
+      t = tvarLidi(j),
+      ma = t.maska || (t.navic?.includes('sala') ? 'sala' : ''),
+      b =
+        (chce?.test(String(t.cepice)) ? 6 : 0) +
+        ((l?.face === 'bryle') === !!t.bryle ? 3 : 0) +
+        (l?.female || VOUSATY.test(t.vousy || '') === vous ? 2 : 0) +
+        (maska === ma ? 4 : 0) +
+        ((l?.vek === 'stary') === (t.vek ?? 1) > 2 ? 1 : 0);
+    if (b > naj) {
+      naj = b;
+      i = j;
+    }
+  }
+  PODLE.set(k, i);
+  return i;
+}

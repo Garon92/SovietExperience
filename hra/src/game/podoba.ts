@@ -112,6 +112,8 @@ export function podoba(por: string, seed = 1, kraj = ''): Look {
       { kind: 'clovek', body: 'bunda', head: 'cepice', face: 'oblicej', legs: i % 3 ? 'boty' : 'valenky', seed: 300 + i + (seed % 7) },
       t as Tvar
     );
+  // vrásky jsou vidět jen zblízka, u lidí na ulici stačí postoj a jizvy
+  l.leta = undefined;
   l.head = HLAVA[t.cepice || 'ne'] || l.head;
   if (t.cepice === 'obvaz' && l.face === 'oblicej') l.face = 'obvaz';
   const B = t.barvy || {},
@@ -121,10 +123,7 @@ export function podoba(por: string, seed = 1, kraj = ''): Look {
   // co má člověk na hlavě na fotce, to má i na ulici; holou hlavu přikryje místní čepice
   if (l.head === 'nic' && K.head) l.head = K.head;
   // kdo je na fotce starý, ten chodí shrbený a leckdo o holi
-  if (t.vek === 3) {
-    l.vek = 'stary';
-    if (seed % 5 < 2) l.nese = 'hul';
-  }
+  if (l.vek === 'stary' && seed % 5 < 2) l.nese = 'hul';
   if (S && temp() > 14) {
     const L = LETNI[l.body!];
     if (L) l.body = L[(seed >>> 5) % L.length];
@@ -149,7 +148,7 @@ const odstin = (h: string, k: number) =>
     )
     .join('');
 /** Krosna a pláty mají vlastní model, ostatní batohy a vesty společný. */
-export const naTelo = (i: string): any => (i === 'krosna' ? 'krosna' : i === 'pancir' ? 'plat' : i !== 'avoska');
+export const naTelo = (i: string): any => (i === 'pancir' ? 'plat' : i === 'krosna' || i === 'avoska' ? i : true);
 /** Prošívané kabáty z jižní bavlny: každý v jiné barvě, ať je na ulici vidět, že jsou nové. */
 const PROSIVANE = ['#8a3327', '#2f5a6e', '#5f6e2e', '#a06a24', '#6b3a5c', '#2e6a55'];
 /** Je zima a dům má kabáty? Pak je mají i lidé na ulici, ne jen v zápisu. */

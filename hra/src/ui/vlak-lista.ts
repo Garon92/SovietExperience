@@ -132,6 +132,8 @@ export function lista(G: Hra, j: JizdaV | null) {
         Math.round(vydrzi(a, 'jidlo')),
         Math.floor(vydrzi(a, 'pal') / 10)
       ].join();
+  // otočený telefon a jinak velké okno potřebují lištu znovu přeměřit
+  kl += '/' + innerWidth;
   // přehozené vagony i kdo přibyl, odešel nebo ulehl, je vidět hned
   kl += '/' + a.vag?.join() + '/' + S.parta.map(q => q.id + +lezi(q)).join();
   if (kl === klic && P?.isConnected) return void (j && bezi(P, j, k, min, dalsi ? zaZast(dalsi) : undefined));

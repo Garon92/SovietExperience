@@ -7,7 +7,7 @@ import { sytiV } from '../game/souprava';
 import { S, St, it, jeZam, maxAp, mistoZbrani, mod, pancirKusu, temp } from '../core/state';
 import { POV } from '../data/postava';
 import { hlavniSur } from '../data/kuchyne';
-import { LIDI, LW } from '../render/portret/lide';
+import { LIDI, LW, tvarPodle } from '../render/portret/lide';
 import r1 from '@fontsource/russo-one/files/russo-one-latin-400-normal.woff2';
 import r2 from '@fontsource/russo-one/files/russo-one-latin-ext-400-normal.woff2';
 import r3 from '@fontsource/russo-one/files/russo-one-cyrillic-400-normal.woff2';
@@ -159,8 +159,7 @@ const vyrez = (img: string, pw: number, ph: number, x: number, y: number, round:
   return `background-image:var(${img});background-size:${I * 100}% ${J * 100}%;background-position:${px * 100}% ${py * 100}%;background-repeat:no-repeat`;
 };
 /** Tvář soupeře: kdo nemá vlastní portrét, bere si ji z atlasu lidí podle vzhledu, ať je v boji i v zápisníku stejná. */
-export const porFoe = (f: { por: string; look?: any[] }, look: any = f.look?.[0]) =>
-  f.por === 'lide' ? 'l' + (((look?.seed || 7) * 7 + (look?.female ? 1 : 0)) % LIDI) : f.por;
+export const porFoe = (f: { por: string; look?: any[] }, look: any = f.look?.[0]) => (f.por === 'lide' ? 'l' + tvarPodle(look) : f.por);
 export const por = (id: string, round = false, cls = '') => `<div class="por ${cls}" style="${porCss(id, round)}"></div>`;
 /** Věc jako obrázek; `pri` = co ještě přikreslit přes něj (cenovka, zámek). */
 export const itm = (s: St, k: string | number, cls = '', pri = '') =>
@@ -192,7 +191,7 @@ export const sg = (v: number) => (v > 0 ? '+' : '−') + String(Math.abs(Math.ro
 /** Kolik akcí bude hráč mít, až si zbraň vezme do ruky: sama může nějakou přidat a ta odložená ji vzít s sebou. */
 const akciS = (s: St): number => {
   if (it(s).slot !== 'zbran' || Object.values(S.eq).includes(s)) return maxAp();
-  const k = mistoZbrani(),
+  const k = mistoZbrani(s),
     drzi = S.hold,
     o = S.eq[k];
   S.eq[k] = s;

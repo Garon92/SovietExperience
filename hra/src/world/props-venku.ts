@@ -1,7 +1,7 @@
 // Venkovní věci druhé várky: zahrady, stromy a pole, sídliště a náměstí, technika a průmysl. Tvary berou ze stavebnic
 // props-street.ts a dominanty.ts. Počátek = střed půdorysu na zemi, záda k −Z, čelo k +Z. Jen barvy vrcholů a svit;
 // sníh a špínu přidává materiál sám. Rostliny si roční období čtou ze SEZ (sezona.ts) při stavbě.
-import type { GB } from '../render/geo';
+import { GB } from '../render/geo';
 import type { Rng } from '../core/rng';
 import { SEZ } from './sezona';
 import {
@@ -2510,7 +2510,9 @@ export const SVETLA_VENKU: Partial<Record<VecVenku, Svetlo & { x?: number }>> = 
 };
 
 export const VENKU: Record<VecVenku, Kresli> = {
-  zelnik(g, r) {
+  zelnik(g, r, o) {
+    // co je sklizené, kreslí se do prázdna: ostatní zůstane, jak bylo
+    const P_ = o.skl ? new GB(1) : g;
     const s = r.f(0, 40),
       O = SEZ.rost,
       hl = O == 1 ? '#3f3226' : '#4a3c2c';
@@ -2544,7 +2546,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
         if (O == 0) {
           // zmrzlé košťály a hrudky
           if (druh) {
-            if (r.ch(0.45)) mrkev(g, r, x, y, Z, 0.16, '#6d5c3a', false);
+            if (r.ch(0.45)) mrkev(P_, r, x, y, Z, 0.16, '#6d5c3a', false);
             else
               (g
                 .push()
@@ -2552,7 +2554,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
                 .ry(r() * 3),
                 chunk(g, r.f(0.1, 0.2), r.f(0.07, 0.12), r.f(0.1, 0.16), dk('#54452f', r.f(0.8, 1.3)), r, 0.4),
                 g.pop());
-          } else if (r.ch(0.22)) zeli(g, r, x, y - 0.02, Z, 0.2, '#7d8468', '#b4b88e', 5);
+          } else if (r.ch(0.22)) zeli(P_, r, x, y - 0.02, Z, 0.2, '#7d8468', '#b4b88e', 5);
           else {
             const a = r() * TAU,
               h = r.f(0.13, 0.24);
@@ -2571,11 +2573,11 @@ export const VENKU: Record<VecVenku, Kresli> = {
             }
           }
         } else if (O == 1) {
-          if (druh) mrkev(g, r, x, y, Z, 0.1, '#8aa84e', false);
-          else zeli(g, r, x, y, Z, 0.13, '#86ab66', null, 5);
-        } else if (druh) mrkev(g, r, x, y, Z, r.f(0.24, 0.31), O == 2 ? '#5f8a34' : '#a39a44');
+          if (druh) mrkev(P_, r, x, y, Z, 0.1, '#8aa84e', false);
+          else zeli(P_, r, x, y, Z, 0.13, '#86ab66', null, 5);
+        } else if (druh) mrkev(P_, r, x, y, Z, r.f(0.24, 0.31), O == 2 ? '#5f8a34' : '#a39a44');
         else if (O == 3 && r.ch(0.3)) valec(g, [x, 0.08, Z], [x + 0.02, 0.24, Z], 0.035, '#a9a070', 5, { R2: 0.05 });
-        else zeli(g, r, x, y, Z, r.f(0.25, 0.31), O == 2 ? '#5b8a68' : '#7a8f5e', O == 2 ? '#b4cf8a' : '#c2c988', i % 3 ? 6 : 5);
+        else zeli(P_, r, x, y, Z, r.f(0.25, 0.31), O == 2 ? '#5b8a68' : '#7a8f5e', O == 2 ? '#b4cf8a' : '#c2c988', i % 3 ? 6 : 5);
       }
     });
     // konev; v zimě převržená
@@ -2739,6 +2741,8 @@ export const VENKU: Record<VecVenku, Kresli> = {
     trs(g, r, 1.38, 0.5, 0.24);
   },
   sklenik(g, r, o) {
+    // co je sklizené, kreslí se do prázdna: ostatní zůstane, jak bylo
+    const P_ = o.skl ? new GB(1) : g;
     const s = r.f(0, 40),
       W = 4.7,
       D = 2.7,
@@ -2892,7 +2896,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
     const n = zima ? 7 : 11;
     for (let i = 0; i < n; i++)
       sazenice(
-        g,
+        P_,
         r,
         lp(-2, 2.05, i / (n - 1)),
         0.3,
@@ -2902,7 +2906,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
         zima ? 4 : 7,
         SEZ.rost == 2 ? '#c23a20' : SEZ.rost == 3 ? '#cf6a24' : null
       );
-    if (!zima) for (const x of [-1.2, 0.95]) sazenice(g, r, x, 1.62, 0.5, 0.42, LI, 5);
+    if (!zima) for (const x of [-1.2, 0.95]) sazenice(P_, r, x, 1.62, 0.5, 0.42, LI, 5);
     // kouřovod kamínek
     valec(g, [-1.75, 1.5, -0.62], [-1.75, 2.12, -0.62], 0.07, worn('#5a5550', 0.6, { s }), 7);
     (g.push().t(-1.75, 2.12, -0.62),
@@ -4001,6 +4005,8 @@ export const VENKU: Record<VecVenku, Kresli> = {
     for (let i = 0; i < 6; i++) trs(g, r, r.f(-3.4, 3.4), r.ch(0.5) ? 2.75 : -2.5, 0.4, 5);
   },
   jablon(g, r, o) {
+    // co je sklizené, kreslí se do prázdna: ostatní zůstane, jak bylo
+    const P_ = o.skl ? new GB(1) : g;
     const s = r.f(0, 40),
       O = SEZ.rost,
       KU = (p: V3): C3 => {
@@ -4061,7 +4067,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
       const p = naOse(V[(i * 3) % V.length], r.f(0.7, 1)),
         q = O ? 1.12 : 1;
       jablko(
-        g,
+        P_,
         [p[0] * q + r.f(-0.12, 0.12), Math.min(2.9, p[1] - (O ? r.f(0.1, 0.4) : 0.1)), p[2] * q + r.f(-0.12, 0.12)],
         O ? 0.075 : 0.06,
         O == 2 ? (i % 3 ? '#a9b04a' : '#c8553a') : O == 3 ? '#c22f1e' : '#a32a1c'
@@ -4412,7 +4418,9 @@ export const VENKU: Record<VecVenku, Kresli> = {
     if (O == 3) spadane(g, r, 20, 1.5, PR);
     for (let i = 0; i < 3; i++) trs(g, r, cos(i * 2 + s) * 0.42, sin(i * 2 + s) * 0.42, 0.3, 4);
   },
-  kukurice(g, r) {
+  kukurice(g, r, o) {
+    // co je sklizené, kreslí se do prázdna: ostatní zůstane, jak bylo
+    const P_ = o.skl ? new GB(1) : g;
     const O = SEZ.rost,
       s = r.f(0, 40),
       Z = ['#b89c62', '#7fa04a', '#5f8a36', '#b8954e'][O];
@@ -4436,7 +4444,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
         }
         const zlom = O == 0 && r.ch(0.4),
           suchy = O != 2,
-          h = (O == 0 ? r.f(1.2, 1.65) : r.f(1.62, 1.86)) * (zlom ? 0.55 : 1),
+          h = (O == 0 ? r.f(1.2, 1.65) : r.f(1.62, 1.86)) * (zlom ? 0.55 : o.skl ? 0.62 : 1),
           b = r() * TAU,
           lx = cos(b) * 0.08,
           lz = sin(b) * 0.08,
@@ -4469,7 +4477,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
             B: V3 = [q[0] + cos(e) * 0.05, q[1], q[2] + sin(e) * 0.05],
             T: V3 = [q[0] + cos(e) * 0.15, q[1] + 0.27, q[2] + sin(e) * 0.15];
           pipe(
-            g,
+            P_,
             [B, [lp(B[0], T[0], 0.4), lp(B[1], T[1], 0.45), lp(B[2], T[2], 0.4)], T],
             [0.025, 0.07, 0.016],
             p => (suchy ? mx('#dc8f1e', '#f0bc48', nz(p[1] * 40, p[0] * 40)) : mx('#9ab552', '#ecc545', sst(q[1] + 0.05, q[1] + 0.16, p[1]))),
@@ -4478,7 +4486,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
           if (!zlom && O > 0)
             for (let k = 0; k < 3; k++)
               proutek(
-                g,
+                P_,
                 P(0.98),
                 [P(1)[0] + cos(a0 + k * 2.1) * 0.12, 0.05 + h + r.f(0.12, 0.2), P(1)[2] + sin(a0 + k * 2.1) * 0.12],
                 0.04,
@@ -4489,7 +4497,9 @@ export const VENKU: Record<VecVenku, Kresli> = {
       }
     }
   },
-  slunecnice(g, r) {
+  slunecnice(g, r, o) {
+    // co je sklizené, kreslí se do prázdna: ostatní zůstane, jak bylo
+    const P_ = o.skl ? new GB(1) : g;
     const O = SEZ.rost,
       s = r.f(0, 40),
       sm = 0.75 + r.f(-0.15, 0.15);
@@ -4563,7 +4573,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
           for (let k = 0; k < 11; k++) {
             const e = (k / 11) * TAU + s;
             t3(
-              g,
+              P_,
               B(e - 0.36, R * 0.9),
               B(e + 0.36, R * 0.9),
               B(e + r.f(-0.1, 0.1), R * r.f(1.85, 2.15), 0.03),
@@ -4575,18 +4585,20 @@ export const VENKU: Record<VecVenku, Kresli> = {
         } else if (O == 3)
           for (let k = 0; k < 7; k++) {
             const e = (k / 7) * TAU + s;
-            t3(g, B(e - 0.3, R * 0.9), B(e + 0.3, R * 0.9), B(e, R * 1.5, -0.08), '#8a6a2c', '#8a6a2c', '#c09a44');
+            t3(P_, B(e - 0.3, R * 0.9), B(e + 0.3, R * 0.9), B(e, R * 1.5, -0.08), '#8a6a2c', '#8a6a2c', '#c09a44');
           }
         for (let k = 0; k < 7; k++) {
           const e = (k / 7) * TAU,
             f = ((k + 1) / 7) * TAU;
-          t3(g, B(0, 0, 0.045), B(e, R, 0.01), B(f, R, 0.01), leto ? '#7a5224' : '#3a2c20', '#2e1e12', '#2e1e12');
-          if (!leto) t3(g, B(0, 0, -0.05), B(f, R, 0.01), B(e, R, 0.01), dk(c, 0.9), dk(c, 1.2), dk(c, 1.2));
+          t3(P_, B(0, 0, 0.045), B(e, R, 0.01), B(f, R, 0.01), leto ? '#7a5224' : '#3a2c20', '#2e1e12', '#2e1e12');
+          if (!leto) t3(P_, B(0, 0, -0.05), B(f, R, 0.01), B(e, R, 0.01), dk(c, 0.9), dk(c, 1.2), dk(c, 1.2));
         }
       }
     }
   },
-  vinice(g, r) {
+  vinice(g, r, o) {
+    // co je sklizené, kreslí se do prázdna: ostatní zůstane, jak bylo
+    const P_ = o.skl ? new GB(1) : g;
     const O = SEZ.rost,
       s = r.f(0, 40),
       KU = (p: V3): C3 => dk('#5a4636', 0.6 + 0.8 * nz(p[0] * 9 + s, p[1] * 5, p[2] * 9)),
@@ -4651,16 +4663,16 @@ export const VENKU: Record<VecVenku, Kresli> = {
           const x = -1.62 + i * 0.46 + r.f(-0.08, 0.08),
             z = (i % 3 ? 1 : -1) * r.f(0.24, 0.3),
             y = r.f(0.74, 0.9);
-          g.push().t(x, y, z);
+          P_.push().t(x, y, z);
           blob(
-            g,
+            P_,
             0.095,
             0.17,
             0.09,
             p => dk(O == 2 ? (i % 2 ? '#a3b84e' : '#6b3f7c') : '#62306e', 0.6 + 1.1 * nz(p[0] * 30 + i, p[1] * 30, p[2] * 30) + p[1]),
             { seg: 5, n: 3, amp: 0.3, s: i }
           );
-          g.pop();
+          P_.pop();
         }
     }
     for (let i = 0; i < 6; i++) trs(g, r, -1.7 + i * 0.7, r.f(-0.25, 0.25), 0.22, 4);
@@ -4673,7 +4685,9 @@ export const VENKU: Record<VecVenku, Kresli> = {
           q4(g, [-0.07, 0, 0], [0, 0, 0.06], [0.07, 0.01, 0], [0, 0, -0.06], dk(i % 2 ? '#b5552a' : '#c98a2c', 0.85)),
           g.pop());
   },
-  bavlnik(g, r) {
+  bavlnik(g, r, o) {
+    // co je sklizené, kreslí se do prázdna: ostatní zůstane, jak bylo
+    const P_ = o.skl ? new GB(1) : g;
     const O = SEZ.rost,
       s = r.f(0, 40),
       K: Cl = O == 1 ? '#7fa04a' : O == 2 ? '#55753a' : O == 3 ? '#8a6a42' : '#6f5a44';
@@ -4727,7 +4741,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
           const p = k < 4 ? V[4 - k] : ([x, 0.14 + h, z] as V3),
             R = O == 2 ? 0.055 : O == 0 ? 0.08 : r.f(0.12, 0.15),
             c = O == 2 ? (r.ch(0.6) ? '#efe2a8' : '#d98a9a') : O == 0 ? '#cfc6b2' : '#e2ddd0',
-            od = g.nor.length,
+            od = P_.nor.length,
             T: V3 = [p[0], p[1] + R * 1.5, p[2]];
           // trojlaločný chomáč, vršek je i z dálky bílý
           const L3 = [0, 1, 2].map(e => {
@@ -4738,14 +4752,16 @@ export const VENKU: Record<VecVenku, Kresli> = {
               [p[0] + cos(b) * R, p[1] + R * 0.55, p[2] + sin(b) * R]
             ] as [V3, V3];
           });
-          L3.forEach(([A, B], e) => t3(g, T, B, A, dk(c, [0.98, 0.84, 1.02][e]), dk(c, [0.92, 0.7, 0.98][e]), dk(c, [0.92, 0.7, 0.98][e])));
-          if (O > 1) svetly(g, od);
-          for (const [A, B] of L3) t3(g, p, A, B, dk('#7a5a38', 0.8), dk(c, 0.72), dk(c, 0.72));
+          L3.forEach(([A, B], e) => t3(P_, T, B, A, dk(c, [0.98, 0.84, 1.02][e]), dk(c, [0.92, 0.7, 0.98][e]), dk(c, [0.92, 0.7, 0.98][e])));
+          if (O > 1) svetly(P_, od);
+          for (const [A, B] of L3) t3(P_, p, A, B, dk('#7a5a38', 0.8), dk(c, 0.72), dk(c, 0.72));
         }
       }
     }
   },
-  cajovnik(g, r) {
+  cajovnik(g, r, o) {
+    // co je sklizené, kreslí se do prázdna: ostatní zůstane, jak bylo
+    const P_ = o.skl ? new GB(1) : g;
     const O = SEZ.rost,
       s = r.f(0, 40),
       T = O == 0 ? '#3f5f3c' : O == 1 ? '#56823c' : O == 2 ? '#467238' : '#4d6b38',
@@ -4786,7 +4802,7 @@ export const VENKU: Record<VecVenku, Kresli> = {
             X = x + cos(a) * q,
             Z = z0 + sin(a) * q,
             Y = 0.42 + 0.36 * Math.sqrt(1 - q * q * 3);
-          for (let m = 0; m < 2; m++) pas_list(g, [X, Y - 0.03, Z], a + m * 2.6, r.f(0.09, 0.13), 0.06, 0.02, 0.055, dk(SV, r.f(0.85, 1.2)));
+          for (let m = 0; m < 2; m++) pas_list(P_, [X, Y - 0.03, Z], a + m * 2.6, r.f(0.09, 0.13), 0.06, 0.02, 0.055, dk(SV, r.f(0.85, 1.2)));
         }
       }
     }

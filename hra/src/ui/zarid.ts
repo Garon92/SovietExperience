@@ -1,4 +1,5 @@
 // Zařídit byt: klik zvedne kus nábytku, myš ho nese, R otočí, další klik ho postaví. Dole komora a co jde vyrobit.
+import { posuvka } from './posuvka';
 import * as THREE from 'three';
 import type { Ui } from './ui';
 import type { Hra } from '../game/base';
@@ -73,6 +74,7 @@ export class Zarid {
     this.ui.root.classList.add('stavba');
     this.e = el('<div id="st" class="zar"><div class="stb pl"><div class="sth pp"></div><div class="stc"></div><div class="sts"></div></div></div>');
     this.ui.root.append(this.e);
+    posuvka(this.e.querySelector('.sts')!);
     this.e.addEventListener('click', ev => {
       const t = (ev.target as HTMLElement).closest('[data-s]') as HTMLElement;
       if (t) this.cmd(t.dataset.s!);

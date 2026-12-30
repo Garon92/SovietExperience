@@ -13,7 +13,7 @@ import { Auto, autoJm, kapacita, lehkeLetadlo, naplneno, svaz, znama, prirazka, 
 import { soucetV } from '../data/vagony';
 import { MIN_DEN, kPrevozu, mistoV, proRidice, skladV, tokDne, volnoV } from './dvory';
 import { denneJen, odeberJen, zasobaJen } from './jentady';
-import { kmM, mimoCesty, naLane, palivoNa, planCesty, vzduchem, stavCest, poKolejich, poVode, rozmrzne, naftaV, skryto } from './doprava';
+import { kmM, mimoCesty, poSouse, naLane, palivoNa, planCesty, vzduchem, stavCest, poKolejich, poVode, rozmrzne, naftaV, skryto } from './doprava';
 import { BASE, IX, LO, M, cenaZasoby, nasobek } from './svaz';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
@@ -107,7 +107,7 @@ export function jizda(G: Hra, a: Auto, x: string, y: string): Jede {
     km: c.km,
     neb: c.neb,
     pres: c.pres,
-    voda: palivoNa(a, x, y, c.km, c.pres)?.voda || 0,
+    voda: palivoNa(a, x, y, c.km - (c.voda || 0), c.pres)?.voda || 0,
     v: Math.max(30, c.km / Math.max(0.05, c.den)),
     ne: c.ne && /pro \d|Auto nejede/.test(c.ne) ? undefined : c.ne
   };
@@ -1072,7 +1072,7 @@ export const trasaKm = (t: Trasa) => {
     : a && AUT[a.t].kudy === 'voda'
       ? poVode(t.a, t.b, false)?.km || km
       : a && AUT[a.t].kudy === 'silnice'
-        ? mimoCesty(km)
+        ? mimoCesty(poSouse(t.a, t.b).km) + poSouse(t.a, t.b).voda
         : a && AUT[a.t].kudy === 'vzduch'
           ? vzduchem(km)
           : km;

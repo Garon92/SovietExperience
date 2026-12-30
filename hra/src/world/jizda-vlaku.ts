@@ -1,4 +1,5 @@
 // Vlak zvenku, když je hráč uvnitř: lokomotiva, podvozky, kouř a krajina, která kolem ubíhá. Vlak stojí na místě a hýbe se zem.
+import { topiSe } from './trat-mesta';
 import * as THREE from 'three';
 import { GB } from '../render/geo';
 import { clamp, hash, rng } from '../core/rng';
@@ -144,12 +145,13 @@ export const RYCHLOST = 15;
 /** Ve kterém městě vlak stojí: podle toho je na nástupišti cedule, hodiny a co tam zbylo po lidech. */
 export interface Stanice {
   /** jméno azbukou */ jm: string;
-  pop: number;
+  /** kolik lidí tu žilo */ lidi: number;
+  /** jde ve městě proud? Bez něj jsou lampy na nástupišti zhasnuté */ proud?: boolean;
 }
 /** Co stojí na nástupišti: [věc, x, z od hrany, natočení]. Každé město to má jinak, ale pokaždé stejně; větší má víc lamp a laviček. */
 export function naPerone(st?: Stanice): [PropKind, number, number, number][] {
   const r = rng(st ? hash(st.jm + 'peron') : 21),
-    velke = !!st && st.pop > 90000,
+    velke = !!st && st.lidi > 90000,
     L: [PropKind, number, number, number][] = [],
     /** kde podél nástupiště už něco stojí: [střed, půlka šířky] */ ma: [number, number][] = [],
     dej = (k: string, x: number, w: number, z = 3.7, ry = 0) => {
@@ -547,7 +549,7 @@ export class VlakVen {
     const odstavne = !uPeronu && this.vyhybna(k);
     if (uPeronu || (!odstavne && r.ch(0.17))) {
       ves = vesnice(
-        K.Y,
+        K.povrch,
         kraj,
         x0 + KUS / 2,
         -r.f(22, 30),
@@ -781,7 +783,8 @@ export class VlakVen {
     this.peron?.g.removeFromParent();
     const g = new GB(21),
       r = rng(21),
-      a = -8,
+      // čekárna stojí na začátku nástupiště, na stejné straně trati jako cedule: tam ji hráč najde, až vystoupí
+      a = st && !typ ? -18 : -8,
       b = 30,
       z0 = VAG_D / 2 + 0.75,
       H = -ZEM - 0.42;
@@ -795,9 +798,19 @@ export class VlakVen {
     for (let x = a; x < b && !SCENY[typ]; x += 2)
       g.at(x + 1, 0, z0 + 2.2, g => g.box(1.98, H, 4.4, r.pick(['#77746c', '#6e6b63', '#7f7b72']), { j: 0.05 }));
     if (!SCENY[typ]) g.at((a + b) / 2, H, z0 + 0.2, g => g.box(b - a, 0.02, 0.28, '#c9c3a8', { j: 0.03 }));
-    if (st && !typ) g.at(st.pop > 90000 ? 11 : 6, -0.06, -9, g => addProp(g, 'cekarna', (hash(st.jm) & 255) + 1, { on: true, txt: st.jm }));
+    if (st && !typ) g.at(-14, H, z0 + 2.9, g => addProp(g, 'cekarna', (hash(st.jm) & 255) + 1, { on: topiSe(st.jm), txt: st.jm }));
     for (const [k, x, z, ry] of SCENY[typ] ? [] : naPerone(st))
-      g.at(x, H, z0 + z, g => addProp(g, k, 5 + Math.round(x), { on: !typ || po, txt: k === 'cedule_stanice' ? st?.jm : undefined }), ry);
+      g.at(
+        x,
+        H,
+        z0 + z,
+        g =>
+          addProp(g, k, 5 + Math.round(x), {
+            on: typ ? po : (st?.proud ?? true) && hash((st?.jm || '') + x) % 4 > 0,
+            txt: k === 'cedule_stanice' ? st?.jm : undefined
+          }),
+        ry
+      );
     const m = kus(g, { snih: SEZ.snih * 0.7, pevne: true }),
       G = new THREE.Group().add(m);
     G.position.z = STRED;

@@ -578,8 +578,8 @@ export function zij(G: Game, u: Unit) {
   if (u.path.length) return;
   const d = u.dist(G.me);
   if (u.cin === 'spi') {
-    // raněného nikdo nebudí
-    if (u.stune) return;
+    // raněného nikdo nebudí a kdo se střídá na směny, spí i přes den
+    if (u.stune || u.smena) return;
     // ráno vstane sám a nikdo za to nemůže
     if (!spiSe()) {
       vstan(u);

@@ -290,6 +290,70 @@ const NAVIC: Partial<Record<RT, Podoba[]>> = {
   laborator: [['kostra'], ['akvarium*'], ['nastenka @NW', 'kvetina'], ['salovy_pocitac', 'zidle'], ['psaci_stul 0 0*; zidle 0 1 2'], []],
   dilna: [['regal_dily @NW', 'krabice'], ['vrtacka'], ['radiotocka @NW', 'plakaty @NW'], ['kufry_doma', 'matrace'], []]
 };
+/**
+ * Co se pozná z cedule nade dveřmi: každý druh obchodu, pošta i radnice má uvnitř aspoň dvě věci, které jinde nejsou.
+ * Nic z toho se neprohledává, takže kořist je všude stejná.
+ */
+export const NAPISY: Record<string, Partial<Record<RT, Podoba>>> = {
+  МОЛОКО: { obchod: ['prepravky', 'konve_mleko'], sklad: ['konve_mleko', 'prepravky @NWE | prepravky', 'konve_mleko'] },
+  ХЛЕБ: { obchod: ['pytle'], sklad: ['pytle', 'pytle'] },
+  ГАСТРОНОМ: { obchod: ['haky_uzenin @NW | haky_uzenin° @NW'], sklad: ['konve_mleko'] },
+  ТОВАРЫ: { obchod: ['kartony @NWE | kartony', 'kartony'], sklad: ['kartony', 'kartony'] },
+  ПОЧТА: {
+    obchod: ['trideni @NW | trideni° @NW', 'pytle_posta', 'vozik_posta'],
+    sklad: ['pytle_posta', 'pytle_posta', 'vozik_posta'],
+    archiv: ['pytle_posta', 'trideni @NW']
+  },
+  ГОРСОВЕТ: {
+    prepazky: ['skrin_listky @NW'],
+    zasedacka: ['plan_ulic* @NW | plan_ulic*° @NW', 'otisky_zed @NW'],
+    velin: ['plan_ulic* @NW | plan_ulic*° @NW'],
+    chodba: ['otisky_zed @NW']
+  }
+};
+/** Místnost, do které se vchází z ulice: na opravdové poště se za přepážkou třídí, na radnici visí plán. */
+export const HLAVNI_MISTNOST: Record<string, Podoba[]> = {
+  'ПОЧТА posta': [
+    [
+      'trideni @NW | trideni° @NW',
+      'prepazka° @NW | prepazka',
+      'pytle_posta',
+      'vozik_posta',
+      'skrin_listky @NW',
+      'vaha',
+      'telefon',
+      'telefon',
+      'lavice_cekarna',
+      'noviny_stoh'
+    ],
+    [
+      'trideni @NW | trideni° @NW',
+      'prepazka*° @NW | prepazka*',
+      'vozik_posta',
+      'pytle_posta',
+      'stul 0 0; zidle 0 1 2',
+      'vaha',
+      'nastenka @NW',
+      'pytle_posta',
+      'telefon'
+    ],
+    [
+      'trideni @NW | trideni° @NW',
+      'prepazka° @NW | prepazka',
+      'pytle_posta',
+      'pytle_posta',
+      'psaci_stroj* | psaci_stroj',
+      'zidle',
+      'hodiny_zed @NW',
+      'lavice_cekarna',
+      'palma'
+    ]
+  ],
+  'ГОРСОВЕТ posta': [
+    ['plan_ulic @NW | plan_ulic° @NW', 'prepazka° @NW | prepazka', 'otisky_zed @NW', 'skrin_listky @NW', 'lavice_cekarna', 'telefon', 'palma'],
+    ['plan_ulic @NW | plan_ulic° @NW', 'prepazka*° @NW | prepazka*', 'otisky_zed @NW', 'prapory @NW', 'lavice_cekarna', 'nastenka @NW', 'psaci_stroj']
+  ]
+};
 /** Postaví kroky zapsané jako u bytů, navíc s pravidelnými řadami. */
 export function kroky(z: Zar, P: string[], on = z.sv) {
   const Z = new Zarizovac(z.F, z.R, z.r, on);
@@ -315,8 +379,18 @@ function podoba(z: Zar, L: Podoba[] | undefined): boolean {
   return true;
 }
 export const maPodoby = (t: RT) => t in PODOBY;
-export const zaridVerejnou = (z: Zar) => podoba(z, PODOBY[z.R.type]);
+export const zaridVerejnou = (z: Zar) => podoba(z, HLAVNI_MISTNOST[(z.F.b.name || '') + ' ' + z.R.type] || PODOBY[z.R.type]);
 /** Až po obvyklém zařízení a z vlastní náhody, ať se kvůli tomu nepřeskládá zbytek patra. */
-export const doplnVerejnou = (z: Zar) => podoba(z, NAVIC[z.R.type]);
+export const doplnVerejnou = (z: Zar) => {
+  const N = NAPISY[z.F.b.name || '']?.[z.R.type];
+  if (N) kroky(z, N);
+  // na radnici má zasedačka plán města, další výjev by ho zakryl
+  return N && z.R.type === 'zasedacka' ? true : podoba(z, NAVIC[z.R.type]);
+};
 /** Všechny kroky: kontroluje je zkouška. */
-export const PODOBY_VSE = { ...PODOBY, ...Object.fromEntries(Object.entries(NAVIC).map(([k, v]) => [k + '+', v])) } as Record<string, Podoba[]>;
+export const PODOBY_VSE = {
+  ...PODOBY,
+  ...Object.fromEntries(Object.entries(NAVIC).map(([k, v]) => [k + '+', v])),
+  ...HLAVNI_MISTNOST,
+  ...Object.fromEntries(Object.entries(NAPISY).flatMap(([n, m]) => Object.entries(m).map(([k, v]) => [n + ' ' + k, [v]])))
+} as Record<string, Podoba[]>;

@@ -115,7 +115,7 @@ export function vystup(G: Hra): boolean {
 }
 function naPeron(G: Hra, a: Auto) {
   const mesto = odVlaku(S.city),
-    { km = 0 } = S.vlak!,
+    { km = 0, rozh } = S.vlak!,
     nov = !S.cities[mesto],
     od = S.vlak!.od || mesto;
   delete S.cities[S.city];
@@ -131,6 +131,7 @@ function naPeron(G: Hra, a: Auto) {
   vrakyTu();
   const p = uVlaku(G, a);
   if (p) G.naUlici(p.p, p.ry);
+  if (p && rozh === mesto) (G.view.reveal(p.p[0], p.p[1], 46), G.packSeen());
   if (km) dorazil(G, { km, auto: a }, od, dayN(), nov);
   else {
     const N = dozen(G);

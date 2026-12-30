@@ -58,6 +58,7 @@ export class Unit {
   /** morálka 0–100 */ mor = 100;
   /** parťák, kterému postava patří */ crew?: Crew;
   /** raněný z party: leží, i když není noc */ stune = false;
+  /** odpočívá po směně: v podzemí není den, takže ho ráno ani kroky nevzbudí */ smena = false;
   /** přišel o zbraň */ bez = false;
   /** kouká na televizi: do příštího svého tahu je bezbranný */ kouka = false;
   /** přibila ho kotva: neuteče */ prib = false;

@@ -561,6 +561,9 @@ export function postavicka(b: Look, t: Tvar): Look {
     strih: t.vlasy || 'kratke',
     vous: t.zena ? 'ne' : t.vousy || 'ne',
     female: !!t.zena,
+    leta: t.vek ?? 1,
+    vek: t.vek === 3 ? 'stary' : b.vek,
+    stopa: t.jizva ? 'jizva' : t.omrzlina ? 'mraz' : t.saze ? 'saze' : undefined,
     fat: t.tvar === 'kulaty' ? 0.4 : t.tvar === 'hubeny' ? -0.15 : 0,
     tall: t.tvar === 'dlouhy' ? 1.05 : 1,
     col: {

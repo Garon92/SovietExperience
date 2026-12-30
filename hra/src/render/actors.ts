@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { GB, type Odlitek } from './geo';
 import { wmat, WU, WMat } from './materials';
 import { rng, clamp, lerp, smooth } from '../core/rng';
+import { pouzdro, remen, sitovka, svitidlo, visiTed, zalohaNa, type Svitidlo, type Visi, type Zaloha } from './zaveseno';
 import { nastroje2, Nastroj, drz, rana, sedni, lehni, telo2, hlava2, tvar2, krosna, plat, povlak, zver2, Zver } from './actors2';
 import { hreje, kouri, prace, spi, cigareta, uhlik, UHLIK, znaky, looks2, naZadech } from './actors2';
 import { vystroj, Stup } from './vystroj';
@@ -92,7 +93,11 @@ export interface Look {
   head?: Head;
   face?: Face;
   hand?: Hand;
-  pack?: boolean | 'krosna';
+  pack?: boolean | 'krosna' | 'avoska';
+  /** zbraň, kterou má v záloze: na zádech, nebo u boku */ zal?: Zaloha;
+  /** baterka nebo lampa, kterou má na sobě */ lampa?: Svitidlo;
+  /** 0 mladý až 3 starý */ leta?: number;
+  /** co mu zůstalo v obličeji */ stopa?: 'jizva' | 'mraz' | 'saze';
   vest?: boolean | 'plat';
   legs?: 'kalhoty' | 'valenky' | 'boty' | 'papuce' | 'holinky';
   female?: boolean;
@@ -153,6 +158,7 @@ export interface Actor {
   setDim(v: number): void;
   /** Světlý okraj a spodní hranice jasu: vlastní postava má být poznat i ve stínu a za tmy. 0 = nic. */
   setRim(v: number): void;
+  /** Kde má zrovna hlavu, v metrech ve světě. */ hlava?(): V;
   /** Jde přikrčená. */ pliz?: boolean;
   /** Tmavá linka kolem postavy, tloušťka v metrech; 0 = žádná. */
   setLinka(w: number): void;
@@ -619,7 +625,7 @@ float aPx=max(length(dFdx(vViewPosition)),length(dFdy(vViewPosition)));
     vec2 q=aU*vec2(1.,.82); float a=an(q*12.+uSeed*9.),b=an(q*vec2(33.,27.)+4.),k=smoothstep(.585,.62,a*.70+b*.30),f=1.-smoothstep(.03,.08,aPx); diffuseColor.rgb*=.84+.30*cr; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.40,.385,.32),mix(.25,k,f)*.92); aH=cr*.010; }
   if(uTv>0.&&aI!=11){ vec3 d=vec3(0.,1.585,.20)-vLp; float q=dot(d,d); aEm+=diffuseColor.rgb*vec3(.55,.95,1.75)*uTv*(.72+.28*an(vec2(uATime*13.,uSeed*7.)))*max(dot(normalize(d),normalize(vLn))+.12,0.)/(1.+q*22.); }
   if(aI==14||aI==15||aI==1){ aGl=.09; aGp=8.; }
-  if(aI==14||aI==15){ float fr=smoothstep(.0,.03,vLp.z); vec2 q=vec2(abs(aU.x),aU.y); float md=mod(aK,10.),fe=step(9.5,aK); vec3 sk=diffuseColor.rgb;
+  if(aI==14||aI==15){ float fr=smoothstep(.0,.03,vLp.z); vec2 q=vec2(abs(aU.x),aU.y); float md=mod(aK+.01,10.),fe=step(9.5,mod(aK+.01,20.)),le=floor(mod(aK+.01,100.)/20.),st=floor((aK+.01)/100.); vec3 sk=diffuseColor.rgb;
     sk*=1.-.30*smoothstep(1.35,.30,ael(q,vec2(.37,.16),vec2(.25,.14)))*fr; sk*=1.+.16*smoothstep(1.,.2,ael(q,vec2(.46,-.10),vec2(.20,.13)))*fr+.14*smoothstep(1.,.2,ael(aU,vec2(0.,.0),vec2(.07,.22)))*fr;
     sk=mix(sk,sk*vec3(1.24,.76,.64),fr*(smoothstep(1.2,.2,ael(q,vec2(.52,-.14),vec2(.26,.18)))*.5+smoothstep(1.2,.2,ael(aU,vec2(0.,-.12),vec2(.15,.14)))*.55));
     float ey=smoothstep(1.,.72,ael(q,vec2(.36,.140),vec2(.150,.052))); sk=mix(sk,vec3(.30,.26,.215),ey*fr*.6); sk=mix(sk,vec3(.030,.024,.019),smoothstep(1.,.55,ael(q,vec2(.352,.145),vec2(.072,.060)))*fr*.95); sk*=1.-.70*smoothstep(1.,.35,ael(q,vec2(.36,.192+(.36-q.x)*.10),vec2(.18,.026)))*fr; sk*=1.-.22*smoothstep(1.,.3,abs(length((q-vec2(.36,.15))/vec2(.21,.15))-1.)*4.)*step(aU.y,.12)*fr;
@@ -628,6 +634,22 @@ float aPx=max(length(dFdx(vViewPosition)),length(dFdy(vViewPosition)));
     vec3 lp=mix(sk*vec3(1.05,.64,.56),vec3(.26,.055,.048),fe*.55); sk=mix(sk,lp,smoothstep(1.,.5,ael(aU,vec2(0.,-.475),vec2(.27,.085)))*fr*.8); sk*=1.-.66*smoothstep(1.,.35,ael(aU,vec2(0.,-.465),vec2(.29,.026)))*fr; sk*=1.-.30*smoothstep(1.,.3,ael(aU,vec2(0.,-.62),vec2(.20,.06)))*fr;
     sk*=1.-.26*smoothstep(1.,.3,abs(length((q-vec2(-.05,-.42))/vec2(.46,.40))-1.)*7.)*step(aU.y,-.12)*fr*(1.-fe); sk*=1.-.16*(1.-fe)*smoothstep(.6,.1,abs(sin((aU.y+aU.x*aU.x*.12)*34.)))*smoothstep(.40,.52,aU.y)*smoothstep(.85,.70,aU.y)*smoothstep(.6,.3,q.x)*fr;
     if(md>.5) sk*=1.-(.30+.22*an(aU*90.))*smoothstep(-.18,-.42,aU.y+abs(aU.x)*.12)*fr;
+    if(le>1.5){ // roky: propadlé tváře, váčky, rýhy od nosu, čelo a vějířky u očí
+      float L=(le-1.)*.5*fr,f=1.-smoothstep(.003,.011,aPx),y=(-.20-aU.y)/.44,n=an(aU*vec2(7.,5.)+uSeed*3.);
+      sk*=1.-.40*L*smoothstep(1.1,.25,ael(q,vec2(.63,-.36),vec2(.21,.27))); sk*=1.+.16*L*smoothstep(1.,.2,ael(q,vec2(.58,-.03),vec2(.24,.12)));
+      sk*=1.-.50*L*smoothstep(.040,.006,abs(q.x-(.20+.23*pow(clamp(y,0.,1.),.75))))*smoothstep(-.02,.15,y)*smoothstep(1.05,.75,y);
+      sk*=1.-.42*L*smoothstep(.30,.05,abs(ael(q,vec2(.36,.115),vec2(.17,.115))-1.))*smoothstep(.10,.03,aU.y);
+      float w=abs(fract((aU.y-.045*cos(aU.x*3.2)+.02*n)*9.)-.5)*2.; sk*=1.-.44*L*smoothstep(.72,.98,w)*smoothstep(.42,.50,aU.y)*smoothstep(.86,.74,aU.y)*smoothstep(.62,.40,q.x)*(.55+.7*n);
+      vec2 e=q-vec2(.50,.135); float r=length(e),a=atan(e.y,e.x); sk*=1.-.46*L*f*smoothstep(.55,.95,abs(sin(a*7.5+1.57)))*smoothstep(.06,.11,r)*smoothstep(.27,.17,r)*smoothstep(.85,.55,abs(a));
+      sk=mix(sk,vec3(dot(sk,vec3(.36,.42,.22)))*vec3(1.09,.99,.88),.20*L); }
+    if(st>.5&&st<1.5){ // jizva přes obočí a tvář, stažená stehy
+      float x=aU.x-(.44+.055*sin(aU.y*5.+.6)),d=abs(x),m=smoothstep(-.56,-.44,aU.y)*smoothstep(.58,.44,aU.y)*fr; sk=mix(sk,sk*vec3(1.16,.92,.88)+.02,smoothstep(.10,.03,d)*m*.8);
+      sk=mix(sk,vec3(.30,.075,.058),smoothstep(.026,.008,d+.012*an(aU*vec2(9.,26.)))*m*.92); sk*=1.-.42*m*smoothstep(.085,.06,d)*smoothstep(.30,.42,abs(fract(aU.y*7.5)-.5)); aH+=smoothstep(.05,.0,d)*m*.0016; }
+    else if(st>1.5&&st<2.5){ // omrzliny na nose a na lících
+      float n=an(aU*9.+4.)*.6+an(aU*23.)*.4,m=max(smoothstep(1.25,.35,ael(aU,vec2(0.,-.13),vec2(.17,.16))+n*.55),smoothstep(1.25,.35,ael(q,vec2(.58,-.13),vec2(.24,.17))+n*.75))*fr;
+      sk=mix(sk,vec3(.27,.075,.060),m*.72); sk=mix(sk,vec3(.10,.035,.036),smoothstep(.62,.95,m)*smoothstep(.45,.65,n)*.6); }
+    else if(st>2.5){ // saze, co už nepustí
+      float n=an(aU*vec2(6.,4.)+9.)*.65+an(aU*vec2(19.,13.))*.35; sk=mix(sk,vec3(.026,.023,.020),fr*.58*smoothstep(.42,.86,n+.14*smoothstep(1.2,.2,ael(q,vec2(.55,-.22),vec2(.3,.3))))); }
     if(aI==15){ float sl=smoothstep(1.,.86,pow(pow(abs(aU.x)/.70,3.)+pow(abs(aU.y-.155)/.20,3.),.333))*fr; float s=aU.x/.13,k=abs(fract(s)-.5)*2.,f=1.-smoothstep(.003,.010,aPx); vec3 kn=vec3(.026,.027,.030)*(.7+.9*(1.-k)*f+.5*an(aU*7.)); diffuseColor.rgb=mix(kn,sk*.92,sl); aH=(1.-k)*.003*f*(1.-sl); } else diffuseColor.rgb=sk; }
 }`;
 const F_BUMP = `
@@ -818,7 +840,11 @@ const defs = (l: Look): Required<Look> => {
     head: l.head ?? (q ? 'nic' : t ? (l.female ? 'natacky' : 'nic') : 'usanka'),
     face: l.face ?? (t ? 'static' : 'oblicej'),
     hand: l.hand ?? null,
-    pack: l.pack === 'krosna' ? l.pack : !!l.pack,
+    pack: l.pack === 'krosna' || l.pack === 'avoska' ? l.pack : !!l.pack,
+    zal: l.zal,
+    lampa: l.lampa,
+    leta: l.leta,
+    stopa: l.stopa,
     vest: l.vest === 'plat' ? l.vest : !!l.vest,
     legs: l.legs ?? (t ? 'papuce' : 'boty'),
     female: !!l.female,
@@ -862,7 +888,9 @@ function style(l: Required<Look>) {
     head,
     face: l.face,
     legs: l.legs,
-    pack: l.pack,
+    pack: l.pack === 'avoska' ? false : l.pack,
+    leta: l.leta && l.leta > 1 ? l.leta : undefined,
+    stopa: l.stopa,
     vest: l.vest,
     fem: l.female,
     fat: round(l.fat * 5) / 5,
@@ -2140,7 +2168,12 @@ function buildHead(g: SB, S: Sty, D: (n: number) => number) {
       w,
       c: ten ? (p, u, v, n) => mul(scalp(p, u, v, n), 0.7) : bal ? tone(sk, 0.07, 18) : scalp,
       uv: p => [(p.x - HC.x) / 0.0775, (p.y - HC.y) / 0.117],
-      k: (fem ? 10 : 0) + (S.vo >= 0 ? 1 : fem ? 0 : min(1, S.must))
+      // co kreslí tvar: strniště, žena, roky a co v obličeji zůstalo
+      k:
+        (fem ? 10 : 0) +
+        (S.vo >= 0 ? 1 : fem ? 0 : min(1, S.must)) +
+        20 * (S.leta || 0) +
+        100 * (S.stopa ? ['jizva', 'mraz', 'saze'].indexOf(S.stopa) + 1 : 0)
     });
   }
   if (!full && !bal && !['satek', 'kapuce', 'usanka'].includes(S.head))
@@ -4877,6 +4910,92 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
     }
     return hrud;
   };
+  /** Co má postava pověšené na sobě: záloha, síťovka, lampa. */
+  const vis: [string, THREE.Object3D, number][] = [];
+  let boky: THREE.Group | null = null,
+    visK = '';
+  const vyrob = (h: string, zb?: Zbr) =>
+    take('tool|' + h + (zb ? '|' + [zb.q, zb.kr, zb.jm, ...(zb.up || [])].join() : ''), () => {
+      const g = new SB(3);
+      TOOL[h].b(g);
+      if (zb) (ozdob(g, h, zb), nastavby(g, h, zb, TOOL[h].tip));
+      return g.done(false);
+    });
+  function zaveseni() {
+    const Z = L.zal && TOOL[L.zal.h] ? L.zal : null,
+      klic = [
+        Z && [Z.h, Z.zb?.q, Z.zb?.kr, Z.zb?.jm, ...(Z.zb?.up || [])].join(),
+        L.lampa?.k,
+        !!L.lampa?.on,
+        L.pack,
+        L.body,
+        L.vest,
+        L.fat,
+        L.female
+      ].join('|');
+    if (klic === visK) return;
+    visK = klic;
+    for (const [k, m] of vis.splice(0)) {
+      m.removeFromParent();
+      for (const q of k.split('\n')) give(q);
+    }
+    const kam = (k: 'hrud' | 'boky') => {
+        if (k === 'hrud') return naHrud();
+        if (!boky) {
+          boky = new THREE.Group();
+          boky.position.copy(PIV[PEL]).negate();
+          bones[PEL].add(boky);
+        }
+        return boky;
+      },
+      sit = (geo: THREE.BufferGeometry) => {
+        const m = new THREE.Mesh(geo, mat2);
+        m.castShadow = m.receiveShadow = true;
+        m.renderOrder = rad;
+        return m;
+      },
+      dej = (v: Visi) => {
+        const m = sit(
+          take('visi|' + v.k, () => {
+            const g = new SB(5);
+            v.b(g);
+            return g.done(false);
+          })
+        );
+        m.position.set(...v.p);
+        kam(v.kost).add(m);
+        vis.push(['visi|' + v.k, m, v.houpe || 0]);
+      };
+    if (Z) {
+      const k = 'tool|' + Z.h + (Z.zb ? '|' + [Z.zb.q, Z.zb.kr, Z.zb.jm, ...(Z.zb.up || [])].join() : ''),
+        geo = vyrob(Z.h, Z.zb),
+        B = geo.boundingBox!,
+        kde = zalohaNa(L, B),
+        m = sit(geo),
+        o = new THREE.Group();
+      o.position.set(...kde.p);
+      if (kde.q) o.quaternion.copy(kde.q);
+      o.add(m);
+      let K = k;
+      if (kde.pouzdro) {
+        const kp = 'visi|pouzdro|' + k;
+        o.add(
+          sit(
+            take(kp, () => {
+              const g = new SB(5);
+              pouzdro(g, B);
+              return g.done(false);
+            })
+          )
+        );
+        K += '\n' + kp;
+      } else if (L.pack !== true && L.pack !== 'krosna') dej(remen(L));
+      kam(kde.kost).add(o);
+      vis.push([K, o, 0]);
+    }
+    if (L.pack === 'avoska') dej(sitovka(L));
+    if (L.lampa) dej(svitidlo(L, L.lampa));
+  }
   /** Čím ruce zrovna vládnou: nástroj činnosti, nebo vlastní věc. */
   const nastroj = () => {
     const T = nastrojK(an) || (L.hand && !schova(an) ? TOOL[L.hand] : null);
@@ -4967,6 +5086,7 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
       }
     }
     if (!quad) {
+      zaveseni();
       bones[HEA].scale.setScalar(hlavaVeku(L));
       rekvizity(an);
       spicka();
@@ -5306,6 +5426,14 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
           neseTed(an, L.nese) ||
           (an === 'search' && ctx.nt?.ty)
         );
+      if (vis.length) {
+        const ukaz = visiTed(an),
+          jde = an === 'walk' || an === 'run' ? (an === 'run' ? 1.7 : 1) : 0.12;
+        for (const [, m, h] of vis) {
+          m.visible = ukaz;
+          if (h) m.rotation.x = -cur[HP] + h * jde * sin(ctx.ph * 2 * PI + 0.6);
+        }
+      }
       if (uh) uh.scale.setScalar(0.85 + 0.95 * (ctx.zar || 0) + 0.1 * sin(time * 9));
       hem = quad ? 0 : 0.93 - CUT[L.body].rows[0][0];
       quad ? solveBeast(cur) : solveHuman(cur, dt);
@@ -5325,6 +5453,7 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
       ctx.l = L;
       dress();
     },
+    hlava: () => (root.updateWorldMatrix(true, true), bones[quad ? bHEA : HEA].getWorldPosition(V3())),
     setDim(v: number) {
       mat.u.uDim.value = v;
     },
@@ -5374,6 +5503,7 @@ export function makeActor(look: Look, o: { mask?: boolean; detail?: 1 | 2 } = {}
       if (gk) give(gk);
       if (tk) give(tk);
       if (!quad) rekvizity('');
+      for (const [k] of vis.splice(0)) for (const q of k.split('\n')) give(q);
       gk = tk = '';
       skel.dispose();
       (obr?.material as THREE.Material)?.dispose();

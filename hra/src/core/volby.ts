@@ -7,6 +7,7 @@ export interface Volby {
   /** tempo boje */ boj: number;
   /** pohledy z očí ve vzácných chvílích */ oci: number;
   /** mapa města naživo místo kresby */ zive?: 0 | 1;
+  /** pohled skoro kolmo shora místo šikmého */ shora?: 0 | 1;
   /** u lidí se rozdíl doplácí v rublech; 0 = jen věc za věc */ rub?: 0 | 1;
   /** jemnost obrazu; bez ní se hra řídí sama */ q?: 0 | 1 | 2;
 }

@@ -3,13 +3,13 @@
 import { nova, nacti, over, konec, bez, druhe, osoba, auto, text, pocet, umi, boj, presun, kolej, volno, sestava } from './svet';
 import { Game } from '../../src/game/game';
 import * as O from '../../src/game/obchod';
-import * as RD from '../../src/game/radio';
 import * as DO from '../../src/game/domovnik';
 import * as V from '../../src/game/vynosy';
 import * as D from '../../src/game/dilna';
 import * as ST from '../../src/game/stret';
 import * as P from '../../src/game/pristav';
-import { coMam } from '../../src/game/radio';
+import * as RD from '../../src/game/sebou';
+import { coMam } from '../../src/game/sebou';
 import { kusyNaObj } from '../../src/game/kram';
 import { bydliDoma } from '../../src/game/osudy';
 import { zajmi } from '../../src/game/umeni';

@@ -360,6 +360,7 @@ export const VAGONY: VagonD[] = [
       ['truhlik_rajce', 10, 0],
       ['vana_zahradka', 1, 3, Z],
       ['citronik', 4, 3, Z],
+      ['bedna_sklizne', 5, 3, Z],
       ['vana_zahradka', 7, 3, Z],
       ['kybliky', 10, 3, Z]
     ]

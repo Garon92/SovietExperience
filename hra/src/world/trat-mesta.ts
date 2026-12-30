@@ -5,7 +5,7 @@ import type { Stavitel } from './stavitel';
 import type { Pruh, Ulice } from './rozvrh';
 import type { Estate, Trat } from './estate';
 import { nos } from './dominanty';
-import { rng } from '../core/rng';
+import { hash, rng } from '../core/rng';
 const PI = Math.PI,
   /** napříč pruhem od města ven: odstavná kolej, hlavní kolej, nástupiště */ OD = 2.8,
   HL = 7.1,
@@ -17,6 +17,8 @@ export interface TratO {
   /** jen koleje: žádná čekárna ani nástupiště */ holo?: boolean;
   /** všechno svítí */ sviti?: boolean;
 }
+/** Topí a svítí se v čekárně? Z ulice i z vlaku je to pořád ta samá. Kamna nečekají na proud. */
+export const topiSe = (jm: string): boolean => rng(hash(jm + 'cekarna')).ch(0.7);
 /** Položí trať do města dřív, než v něm cokoliv vyroste. */
 export function trat(m: Stavitel, T: Pruh, S: Ulice[], start: [number, number], jm?: string, o0: TratO = {}) {
   const sv = T.svisle,
@@ -78,10 +80,11 @@ export function trat(m: Stavitel, T: Pruh, S: Ulice[], start: [number, number], 
     }
     return;
   }
-  dej('cekarna', c, s + 10.9, { on: o0.sviti ?? r.ch(0.7), txt: jm });
+  dej('cekarna', c, s + 10.9, { on: o0.sviti ?? topiSe(jm || ''), txt: jm });
   dej('cedule_stanice', c + 8.5, s + 11.9, { txt: jm });
   dej('hodiny_ulice', c + 13.5, s + 11.7, { on: true });
-  for (const k of [17, 26]) if (c + k < t.an[1] - 2) dej('lavicka', c + k, s + 11.6);
+  // z lavičky se kouká na vlak
+  for (const k of [17, 26]) if (c + k < t.an[1] - 2) dej('lavicka', c + k, s + 11.6, {}, PI);
   for (const k of [5.2, 15.4, 23, 31]) if (c + k < t.an[1]) m.lampa(...P(c + k, s + 11.9), ry + PI, o0.sviti || r.ch(0.6));
   if (c + 20 < t.an[1]) dej('barel', c + 20.5, s + 11.7, { on: r.ch(0.6) });
   for (const [a, z] of [

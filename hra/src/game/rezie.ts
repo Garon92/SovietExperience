@@ -89,7 +89,7 @@ export interface Kdo {
 export type { Sit, Kde };
 const zasoby = () => [S.inv, S.store];
 /** Čím se právě jede a kam. Nastaví to mapa, když hráč vyrazí. */
-let CESTA: { auto: Auto | null; cs: string; ic: string; kam: string; den: number } | null = null;
+let CESTA: { auto: Auto | null; cs: string; ic: string; kam: string; den: number; km?: number; voda?: number } | null = null;
 /** Zkrátí cestu o tolik minut a vrátí, kolik opravdu ušetřila. */
 let ZKRAT: ((min: number) => number) | null = null;
 /** Při zdržení se stojí: dá vědět, o kolik minut se cesta protáhla. */
@@ -102,7 +102,16 @@ export const naCeste = (c: typeof CESTA, zkrat?: (min: number) => number, stoji?
 /** Čím se zrovna jede: null = pěšky nebo osobním vlakem, undefined = hráč na cestě není. */
 export const vuzCesty = (): Auto | null | undefined => (CESTA ? CESTA.auto : undefined);
 export const cim = () =>
-  !CESTA ? 'pesky' : CESTA.auto ? AUT[CESTA.auto.t].kudy : /vlak/i.test(CESTA.cs) || CESTA.ic === 'train' ? 'koleje' : 'pesky';
+  // na přívozu se neděje nic, co patří k silnici
+  !CESTA
+    ? 'pesky'
+    : (CESTA.voda || 0) > (CESTA.km || 0) / 2
+      ? 'voda'
+      : CESTA.auto
+        ? AUT[CESTA.auto.t].kudy
+        : /vlak/i.test(CESTA.cs) || CESTA.ic === 'train'
+          ? 'koleje'
+          : 'pesky';
 const motor = () => !!CESTA?.auto && !['kolo', 'sane', 'sobi', 'drezina'].includes(CESTA.auto.t);
 /** Kam hráč při příhodě dosáhne: venku a v cizím bytě jen do batohu, na cestě a u hlasu i do auta, doma i do skladu. */
 const dosah = (kde: Kde | undefined, G?: Hra): St[][] =>

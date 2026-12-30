@@ -234,7 +234,7 @@ export const CTVRTE: Record<string, CtvrtDef> = {
         kr = DOMY[K.rady[0]].D + r.int(13, 16);
       let i = 0;
       for (let z = Z + 2; z < Z + H - 14; z += kr, i++)
-        L.push(...m.rada(K.rady, X + 3 + (i % 2) * r.int(4, 10), X + W - 3 - (i % 2 ? 0 : r.int(0, 10)), z, { n: [1, 3], mez: r.int(4, 7) }));
+        L.push(...m.rada(K.rady, X + 3 + (i % 2) * r.int(4, 10), X + W - 3 - (i % 2 ? 0 : r.int(0, 6)), z, { n: [2, 4], mez: r.int(4, 7) }));
       for (let j = 1; j <= i; j++) {
         const z = Z + 2 + kr * j - 8;
         if (z > Z + H - 6) break;
@@ -422,7 +422,9 @@ export const CTVRTE: Record<string, CtvrtDef> = {
     f(m, q, K) {
       const { X, Z, W, H } = R(q),
         r = m.r,
-        s = m.dum('skola', X + W - 34, Z + 3, 0),
+        // malé město má dvoupatrovou školu o pár třídách, velké dlouhou
+        sir = m.vel < 2 ? 24 : m.vel > 2 && W > 64 ? 36 : 30,
+        s = m.dum('skola', X + W - 4 - sir, Z + 3, 0, { sirka: sir, p: m.vel < 2 ? 2 : m.vel > 2 ? 3 : undefined }),
         k = m.dum('kotelna', X + 4, Z + 3, 0, { ruin: m.ruin * 0.6 }),
         zz = Z + H - 3;
       m.hlina(X + W - 30, Z + 22, X + W - 8, zz - 6, 160);
@@ -677,7 +679,7 @@ export const CTVRTE: Record<string, CtvrtDef> = {
       m.vec('hodiny_ulice', cx - 3, cz + 12, 0, { on: true });
       m.vec('poutac', X + W - 8, cz + 6, 0, { on: true });
       m.vec('plakatovaci_sloup', cx + 17, cz + 12);
-      m.vec('tramvaj', cx - 4, Z + H - 4, 0, { on: r.ch(0.4) });
+      m.tramvaj(cx - 4, Z + H - 4, X, X + W, false, { on: r.ch(0.4) });
       m.vec('kiosek', X + W - 6, cz + 12);
       m.vec('barel', cx - 6, cz + 8, 0, { on: true });
       m.misto(cx - 8, cz + 9, 'metro');

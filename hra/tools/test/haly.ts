@@ -29,7 +29,7 @@ const pas: any = { name: 'Test', cls: 'hornik', zena: false, tvar: {}, rod: 'jak
 setS(newSave(pas, 77, 'jakutsk', c));
 S.city = 'jakutsk';
 S.cities.jakutsk = c;
-const G: any = { c, city: { blds: [{ id: 0, kind: 'panelak', floors: 5, tpl: [], fl: [] }] }, occZaklad: () => 'nic', ui: {} };
+const G: any = { c, city: { blds: [{ id: 0, kind: 'p5', floors: 5, tpl: [], fl: [] }] }, occZaklad: () => 'nic', ui: {} };
 // stará hra zná jen počet: patra se přidělí odshora a vlastní byt se přeskočí
 c.haly['0/0'] = { k: 'dilna', rec: 0, n: 3, p: 0 };
 const P = patraHaly(G, '0/0');

@@ -417,7 +417,7 @@ export function naKolik(max: number, cena: (n: number) => number): number {
   return a;
 }
 export function koupit(G: Hra, i: string, n: number, kam: Kam): number {
-  n = Math.min(n, vejde(kam, i), naSklade(i));
+  n = Math.min(n, vejde(kam, i), vykoupit(i));
   if (n < 1) return 0;
   // do útraty patří, co se opravdu zaplatilo
   const c = naCenu(cenaKoupe(i, n));
@@ -586,6 +586,20 @@ export const naSklade = (i: string, mesto = S.city): number => {
     x = svaz();
   return Math.max(0, Math.floor(((x.s[q] - x.u[q] * 1.2) * 0.7 * ITEMS[ZB[d.zb].i].val) / d.val));
 };
+/** Kolik by se dalo vykoupit, kdyby se kupovalo pořád dokola: město pokaždé pustí jen část z toho, co má navíc. */
+export const vykoupit = (i: string, mesto = S.city): number => {
+  const d = ITEMS[i];
+  let n = naSklade(i, mesto);
+  if (!d.zb || !n) return n;
+  const q = ix(mesto) * M + ZBI[d.zb],
+    x = svaz(),
+    r = ITEMS[ZB[d.zb].i].val / d.val,
+    navic = (x.s[q] - x.u[q] * 1.2) * r;
+  for (let k = n; k > 0; n += k) k = Math.max(0, Math.floor((navic - n) * 0.7));
+  return n;
+};
+/** Drží se u téhle věci cena, kterou si hráč sjednal? */
+export const pevnaCena = (i: string) => !!ITEMS[i].zb && pevna(ITEMS[i].zb!) != null;
 /** Přesune nejvýš n kusů mezi batohem, skladem a auty. Batoh se dá přetížit, auto ne. Vrátí, kolik jich prošlo. */
 export function presunVec(z: Kam, kam: Kam, s: St, n: number): number {
   const L = nakladK(z);

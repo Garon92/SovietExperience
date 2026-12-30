@@ -643,16 +643,15 @@ const ZARIZENO: Zarizeni[] = [
     // Tichá: orchestr
     v: [
       ['piano', 25, 6],
-      ['violoncello', 28, 6],
-      ['violoncello', 30, 6],
+      ['zidle', 25, 7, 2],
+      ['zidle', 28, 6],
+      ['zidle', 30, 6],
       ['bubny', 32, 6],
-      ['gramofon', 35, 6],
-      ['stojan_kniha', 27, 8],
-      ['stojan_kniha', 30, 8],
-      ['zidle', 26, 9, 2],
-      ['zidle', 28, 9, 2],
-      ['zidle', 31, 9, 2],
-      ['kober_zem', 27, 10],
+      ['zidle', 23, 7],
+      ['zidle', 35, 7],
+      ['gramofon', 36, 6],
+      ['stojan_kniha', 27, 8, 2],
+      ['stojan_kniha', 30, 8, 2],
       ['svicny', 21, 6, 0, 1],
       ['svicny', 37, 6, 0, 1],
       ['svicny', 21, 11, 0, 1],
@@ -724,7 +723,7 @@ export function zaridMetro({ F, R }: Zar) {
   if (!tma) {
     LUSTRY.forEach((x, i) => lampa(x, 4.1, 9, S.svetlo, 34, 17, s === 11 || s === 8 ? 0.12 : i % 3 === 1 ? 0.05 : 0));
     // okna vagonů svítí na nástupiště
-    S.vag.slice(0, 2).forEach((_, i) => s !== 8 && lampa(i ? 47.5 : 10.5, 1.6, 4, 0xffc27a, 7, 8));
+    S.vag.slice(0, 2).forEach((_, i) => s !== 8 && lampa(i ? 47.5 : 10.5, 1.6, 2.2, 0xffc27a, 8, 8));
   }
   body.esk = [L.ox + 1.5, L.oz + 9, 0];
   body.plan = [L.ox + 1.5, L.oz + 13.4, 0];
@@ -752,15 +751,17 @@ function stenaStanice(g: GB, W: boolean, a: number, b: number, m: [string, strin
   if (od < 0) deska(g, W, a, b, od, 0, 0, '#2b2a28', 0.05, 0.5, 1);
   for (let x = a; x < b - 0.01; x += 1) {
     const x1 = Math.min(b, x + 1);
-    deska(g, W, x, x1, 0, 1.15, 0, m0, 0.09, 0.72, 1);
-    deska(g, W, x, x1, 1.25, 2.18, 0, m1, 0.05, 0.9, 1);
-    deska(g, W, x, x1, 2.2, 3.1, 0, m1, 0.07);
+    if (od < 3) {
+      deska(g, W, x, x1, 0, 1.15, 0, m0, 0.09, 0.72, 1);
+      deska(g, W, x, x1, 1.25, 2.18, 0, m1, 0.05, 0.9, 1);
+      deska(g, W, x, x1, 2.2, 3.1, 0, m1, 0.07);
+    }
     deska(g, W, x, x1, 3.3, 4.7, 0, tm(m1, 0.8), 0.06);
     deska(g, W, x, x1, 4.72, 6.1, 0, tm(m1, 0.72), 0.06, 1, 0.75);
   }
   const lis = (y0: number, y1: number, d: number, c: string) =>
     W ? kv(g, 0, y0, a, d, y1, b, c, { j: 0.04 }) : kv(g, a, y0, 0, b, y1, d, c, { j: 0.04 });
-  lis(1.15, 1.25, 0.06, kov);
+  if (od < 3) lis(1.15, 1.25, 0.06, kov);
   lis(3.1, 3.3, 0.14, m0);
   lis(6.1, 6.5, 0.28, m0);
   lis(6.5, 6.6, 0.36, kov);
@@ -775,7 +776,7 @@ function kolejiste(g: GB, r: Rng, z0: number, x0 = 0, x1 = MH_L, y = -1.05) {
   }
 }
 /** Vagon, ve kterém se bydlí: záclony, komín, truhlíky. Bez světla je to vlak, který nikdo neviděl. */
-function vagon(g: GB, r: Rng, x0: number, c: string, o: { tma?: boolean; L?: number; zije?: boolean } = {}) {
+function vagon(g: GB, r: Rng, x0: number, c: string, o: { tma?: boolean; L?: number; zije?: boolean; vyklenek?: boolean } = {}) {
   const L = o.L ?? 14,
     z0 = 0.16,
     z1 = 2.86,
@@ -877,6 +878,8 @@ function vagon(g: GB, r: Rng, x0: number, c: string, o: { tma?: boolean; L?: num
     );
   for (let i = 0; i < 4; i++) kv(g, x0 + 2 + i * 3.2, 3.02, 1.2, x0 + 2.7 + i * 3.2, 3.16, 1.8, tm(c, 0.5));
   if (o.tma || o.zije === false) return;
+  // ve výklenku je strop nízko: komín vede ven před zeď a stará se o něj výklenek
+  if (o.vyklenek) return;
   // komín z plechu, co se tu na střeše nestydí
   g.at(x0 + 3.2, 3, 1, g => {
     g.cyl(0.09, 0.09, 1.15, '#6a625a', { seg: 7, j: 0.12 });
@@ -890,8 +893,57 @@ function vagon(g: GB, r: Rng, x0: number, c: string, o: { tma?: boolean; L?: num
       for (const y of [0.6, 0.85, 1.1]) g.at(0, y, 0, g => g.box(0.7 - y * 0.3, 0.025, 0.025, '#8a8478'));
     });
 }
+/** Vagony, ve kterých se bydlí, stojí na odstavné koleji ve výklenku za zdí: trať před nimi musí zůstat volná. */
+export const BYTY_X = [3.5, 40.5],
+  /** o kolik je odstavná kolej za tou, po které se jezdí */ ODSTAV = 3.2;
+const VYKLENEK = (i: number): P2 => [BYTY_X[i] - 0.9, BYTY_X[i] + 14.9];
 /** Kde z vagonů kouří: hra z toho dělá opravdový kouř. */
-export const kominy = (s: number): V3[] => (s === 8 ? [] : STANICE_M[s].vag.slice(0, 2).map((_, i) => [(i ? 40.5 : 3.5) + 3.2, 4.3, 1] as V3));
+export const kominy = (s: number): V3[] => (s === 8 ? [] : STANICE_M[s].vag.slice(0, 2).map((_, i) => [BYTY_X[i] + 1.4, 4.75, 0.3] as V3));
+/** Výklenek s odstavnou kolejí, obydleným vagonem a prkenným přechodem k nástupišti. */
+function odstavna(g: GB, r: Rng, i: number, c: string, m: [string, string, string], on: boolean) {
+  const [a, b] = VYKLENEK(i),
+    x0 = BYTY_X[i],
+    dv = x0 + 6.3;
+  // zadní zeď, bok a strop výklenku: obyčejná omítka, mramor končí u hrany
+  for (let x = a; x < b - 0.01; x += 1) {
+    const x1 = Math.min(b, x + 1);
+    g.quad([x, -1.05, -ODSTAV - 0.05], [x1, -1.05, -ODSTAV - 0.05], [x1, 3.1, -ODSTAV - 0.05], [x, 3.1, -ODSTAV - 0.05], '#3d3a34', { j: 0.12 });
+  }
+  g.quad([a, -1.05, 0], [a, -1.05, -ODSTAV - 0.05], [a, 3.1, -ODSTAV - 0.05], [a, 3.1, 0], '#4a463e', { j: 0.08 }, [0.5, 0.35, 0.6, 1]);
+  kolejiste(g, r, -ODSTAV, a, b);
+  kv(g, a, -1.05, -0.06, b, -0.86, 0, '#4b463d', { j: 0.08 });
+  g.push().t(0, 0, -ODSTAV);
+  vagon(g, r, x0, c, { tma: !on, vyklenek: true });
+  g.pop();
+  // hrana výklenku: mramorové ostění a sloupky, za kterými se bydlí
+  for (const x of [a, b]) kv(g, x - 0.22, -1.05, -0.1, x + 0.22, 3.3, 0.24, tm(m[0], 0.85), { j: 0.05 });
+  // roura od kamen jde ven před zeď a nahoru
+  const kx = x0 + 1.4;
+  g.at(kx, 2.72, -0.5, g =>
+    g
+      .push()
+      .rx(PI / 2)
+      .cyl(0.08, 0.08, 0.82, '#6a625a', { seg: 7, j: 0.1 })
+      .pop()
+  );
+  g.at(kx, 2.66, 0.3, g => {
+    g.cyl(0.09, 0.09, 1.9, '#6a625a', { seg: 7, j: 0.12 });
+    g.at(0, 1.9, 0, g => g.cyl(0.02, 0.19, 0.14, '#4a443e', { seg: 7 }));
+  });
+  // prkenný přechod přes jízdní kolej: leží nízko, vlak i drezína přes něj projedou
+  for (const z of [0.86, 1.5]) kv(g, dv - 1.1, -0.95, z - 0.26, dv + 1.1, -0.84, z + 0.26, '#6b5236', { j: 0.1 });
+  for (const [z, y] of [
+    [2.72, -0.5],
+    [2.42, -0.78],
+    [0.12, -0.5],
+    [0.36, -0.78]
+  ])
+    kv(g, dv - 0.9, -1.0, z - 0.16, dv + 0.9, y, z + 0.16, '#5f4930', { j: 0.09, top: '#80664a' });
+  // truhlík, boty a hrnec přede dveřmi; nad nimi žárovka
+  kv(g, dv + 1.1, 0, 3.05, dv + 1.9, 0.26, 3.32, '#6a4a30', { j: 0.08, top: '#4f7a3a' });
+  if (r.ch(0.6)) kv(g, dv - 1.7, 0, 3.08, dv - 1.4, 0.12, 3.34, '#2c2622', { j: 0.1 });
+  if (on) g.at(dv, 2.62, -0.06, g => g.sph(0.09, '#ffd08a', { e: 1, seg: 7 }));
+}
 function sloup(g: GB, sloh: number, m: [string, string, string], h: number, rez: boolean) {
   const [m0, m1, kov] = m;
   if (sloh === 2) {
@@ -1277,6 +1329,8 @@ const KOLEJ: ((g: GB, r: Rng, on: boolean) => void)[] = [
     }
   }
 ];
+/** Jak vysoko začíná jméno stanice: střecha vlaku, který pod ním stojí, zakrývá z herního pohledu zeď do 2,6 m. */
+export const NAPIS_Y = 2.72;
 export interface StavStanice {
   /** svítí tu? */ on: boolean;
   /** jezdí už vlaky? */ vlaky: boolean;
@@ -1311,16 +1365,47 @@ export function teloStanice(s: number, o: StavStanice): THREE.Group {
     g.quad([x, -1.05, 15.001], [x + 2, -1.05, 15.001], [x + 2, 0, 15.001], [x, 0, 15.001], '#6a655c', { j: 0.08 }, [0.5, 0.5, 1, 1]);
   KOLEJ[s](g, r, o.on);
   // zadní zeď
-  stenaStanice(g, false, 0, MH_L, m);
+  const byty = s === 8 ? 0 : Math.min(2, S.vag.length),
+    vyk = Array.from({ length: byty }, (_, i) => VYKLENEK(i)),
+    uVyk = (x: number) => vyk.some(([a, b]) => x > a && x < b);
+  let od = 0;
+  for (const [a, b] of vyk) {
+    stenaStanice(g, false, od, a, m);
+    // nad výklenkem jde zeď s mozaikou dál
+    stenaStanice(g, false, a, b, m, 3.1);
+    od = b;
+  }
+  stenaStanice(g, false, od, MH_L, m);
   for (const x of [0.4, 5.6, 15.4, 24.1, 33.9, 42.6, 52.4, 57.6]) {
+    if (uVyk(x)) {
+      // ve výklenku nese strop litinový sloupek
+      g.at(x, -1.05, 0.08, g => {
+        g.cyl(0.13, 0.16, 4.15, tm(m[2], 0.55), { seg: 9, j: 0.05 });
+        g.at(0, 3.75, 0, g => g.cyl(0.3, 0.14, 0.4, tm(m[2], 0.7), { seg: 9 }));
+      });
+      kv(g, x - 0.36, 3.1, 0, x + 0.36, 6.1, 0.2, tm(m[0], 0.92), { j: 0.05 });
+      kv(g, x - 0.46, 5.7, 0, x + 0.46, 5.9, 0.3, m[2]);
+      continue;
+    }
     kv(g, x - 0.36, 0, 0, x + 0.36, 6.1, 0.2, tm(m[0], 0.92), { j: 0.05 });
     kv(g, x - 0.46, 5.7, 0, x + 0.46, 5.9, 0.3, m[2]);
     kv(g, x - 0.46, 3.1, 0, x + 0.46, 3.3, 0.28, m[2]);
   }
-  // jméno stanice na tmavé desce
-  const N = S.ru.length * 0.62 + 1.6;
-  kv(g, 29 - N / 2, 1.55, 0, 29 + N / 2, 2.75, 0.08, tm(m[0], 0.55), { j: 0.03 });
-  g.at(29, 1.78, 0.1, g => napis(g, S.ru, 0.74, o.on ? '#f2dfae' : '#8a8270', { hl: 0.07, t: 0.15, e: o.on ? 0.35 : 0 }));
+  // jméno stanice na tmavé desce: tak vysoko, aby ho nezakryla střecha vlaku, který pod ním stojí
+  const N = S.ru.length * 0.55 + 1.5;
+  kv(g, 29 - N / 2, 2.6, 0, 29 + N / 2, 3.5, 0.18, tm(m[0], 0.55), { j: 0.03 });
+  g.at(29, NAPIS_Y, 0.2, g => napis(g, S.ru, 0.64, o.on ? '#f2dfae' : '#8a8270', { hl: 0.07, t: 0.13, e: o.on ? 0.35 : 0 }));
+  // a ještě smaltované cedule na sloupech: na Tiché drží jedna jen na drátě
+  for (const [j, i] of [3, 7].entries()) {
+    const W = S.ru.length * 0.16 + 0.34;
+    g.push()
+      .t(SLOUPY[i] + 0.5, 2.35, 5.98)
+      .rz(s === 11 && j ? -0.16 : 0);
+    g.box(W, 0.42, 0.05, '#e9e4d4', { j: 0.03, bottom: true });
+    g.at(0, 0.03, 0.028, g => g.box(W - 0.08, 0.36, 0.012, '#1f3f63', { j: 0.03 }));
+    g.at(0, 0.11, 0.045, g => napis(g, S.ru, 0.19, '#efe9d6', { hl: 0.012, t: 0.036, e: o.on ? 0.18 : 0 }));
+    g.pop();
+  }
   // boční zeď s eskalátorem nebo s vraty
   stenaStanice(g, true, 3, 6, m, 0);
   stenaStanice(g, true, 12, 15, m, 0);
@@ -1349,7 +1434,7 @@ export function teloStanice(s: number, o: StavStanice): THREE.Group {
   for (const x of SLOUPY) g.at(x + 0.5, 0, 12.5, g => sloup(g, sloh, m, 1.7, true));
   // vagony
   if (s === 8) for (let i = 0; i < 3; i++) vagon(g, r, 4 + i * 16.4, S.vag[0], { tma: !o.vlaky, L: 15.6, zije: false });
-  else S.vag.slice(0, 2).forEach((c, i) => vagon(g, r, i ? 40.5 : 3.5, c, { tma: !o.on }));
+  else S.vag.slice(0, 2).forEach((c, i) => odstavna(g, r, i, c, m, o.on));
   // co odtud jezdí, to na zadní koleji taky stojí: drezína, a až se rozjedou vlaky, poslední metro
   if (s !== 8 && s !== 10)
     if (o.vlaky) vagon(g, rng(hash('posledni' + s)), 22.2, STANICE_M[8].vag[0], { tma: !o.on, L: 15.4, zije: false });

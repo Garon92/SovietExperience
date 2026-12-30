@@ -1527,6 +1527,24 @@ function drat(g: GB, R: number, osm = 0) {
   valec(g, [0, 0, -0.05], [0, 0, 0.05], 0.024, OCEL, 6, { e: KOV });
 }
 /** Těžké dámské kolo s nosičem, bednou a červeným hadrem na tyčce. */
+/** Kolo za jízdy: kde se točí ráfky a kliky. Osa klik, délka kliky a vyložení pedálu. */
+export const KLIKY = [-0.06, 0.28] as const,
+  KLIKA = 0.17,
+  PEDAL = 0.115,
+  RAFKY = [
+    [0.56, 0.345],
+    [-0.52, 0.345]
+  ] as const;
+function kliky(g: GB, ch: CF, a: number) {
+  for (const s of [1, -1]) {
+    const x = Math.cos(a) * KLIKA * s,
+      y = -Math.sin(a) * KLIKA * s;
+    tyc(g, [0, 0, s * 0.045, x, y, s * 0.06], 0.012, ch, { seg: 4, e: KOV });
+    dil(g, x, y - 0.012, s * PEDAL, 0.08, 0.025, 0.09, GUM, { rovny: true });
+  }
+}
+/** Točící se díly kola, každý kolem svého středu. */
+export const kolaDil = (g: GB, co: 'rafek' | 'kliky') => (co === 'rafek' ? drat(g, RAFKY[0][1]) : kliky(g, '#a8a499', 0));
 function kolo_(g: GB, r: Rng, o: AutoOpt) {
   const q = stav(r, o),
     V = q.vrak,
@@ -1541,7 +1559,7 @@ function kolo_(g: GB, r: Rng, o: AutoOpt) {
   g.push();
   // vrak leží na boku ve sněhu
   if (V) g.t(0, 0.09, -0.61).rx(1.42).rz(0.06);
-  else g.rx(0.05);
+  else if (!o.jede) g.rx(0.05);
   // rám: hlava, dvě dolů prohnuté trubky, sedlová trubka, zadní stavba
   had(g, [0.36, 0.79, 0, 0.27, 0.5, 0, 0.1, 0.33, 0, -0.06, 0.28, 0], 7, 0.021, P, { seg: 6 });
   had(g, [0.345, 0.86, 0, 0.23, 0.6, 0, 0.04, 0.46, 0, -0.13, 0.44, 0], 7, 0.017, P, { seg: 6 });
@@ -1588,14 +1606,8 @@ function kolo_(g: GB, r: Rng, o: AutoOpt) {
   if (!V) blatnicek(g, xF, R, 0, R + 0.035, 0.07, 0.5, 2.75, B, 8);
   blatnicek(g, xR, R, 0, R + 0.035, 0.07, 0.3, 3.35, B, 9);
   ext(g, B2([-0.02, 0.37, 0.07, 0.31, 0.06, 0.2, -0.04, 0.17, xR - 0.03, 0.3, xR - 0.03, 0.375, -0.3, 0.375]), 0.02, P, P, {});
-  for (const s of [1, -1]) {
-    const a = 0.7,
-      x = -0.06 + Math.cos(a) * 0.17 * s,
-      y = 0.28 - Math.sin(a) * 0.17 * s;
-    tyc(g, [-0.06, 0.28, s * 0.045, x, y, s * 0.06], 0.012, ch, { seg: 4, e: KOV });
-    dil(g, x, y - 0.012, s * 0.115, 0.08, 0.025, 0.09, GUM, { rovny: true });
-  }
-  if (!V) tyc(g, [-0.2, 0.26, -0.06, -0.26, 0.0, -0.2], 0.012, ch, { seg: 4 });
+  if (!o.jede) g.at(KLIKY[0], KLIKY[1], 0, g => kliky(g, ch, 0.7));
+  if (!V && !o.jede) tyc(g, [-0.2, 0.26, -0.06, -0.26, 0.0, -0.2], 0.012, ch, { seg: 4 });
   // nosič, červený hadr na tyčce, koncové světlo
   for (const s of [1, -1]) {
     lat(g, [-0.24, 0.73, s * 0.08, -0.86, 0.73, s * 0.08], 0.014, 0.014, ch, { cap: false });
@@ -1647,7 +1659,7 @@ function kolo_(g: GB, r: Rng, o: AutoOpt) {
     latka(g, DREVO, () => dil(g, xF + 0.11, 0.775, 0, 0.42, 0.02, 0.34, n, { rovny: true, dno: true }));
     if (q.nak > 0) pytel(g, xF + 0.11, 0.8, 0, 0.36, 0.24, 0.28, '#7c7862', q, 0.2);
   }
-  if (!V) {
+  if (!V && !o.jede) {
     g.push().t(xF, R, 0).ry(0.12);
     drat(g, R);
     g.pop();

@@ -41,7 +41,8 @@ function zkus(l: Look, a: Anim, co: string) {
       const e = o.matrixWorld.elements;
       n++;
       for (let i = 0; i < 16; i++) if (!Number.isFinite(e[i])) return zle(`${co}: ${o.name || o.type} nemá polohu`);
-      if (Math.abs(e[12]) > 4 || Math.abs(e[13]) > 4 || Math.abs(e[14]) > 4)
+      // hozená koule letí pár metrů před dítě
+      if (Math.abs(e[12]) > 4 || Math.abs(e[13]) > 4 || Math.abs(e[14]) > (a === 'kouluje' ? 8.5 : 4))
         zle(`${co}: ${o.name || o.type} je ${e[12].toFixed(1)}, ${e[13].toFixed(1)}, ${e[14].toFixed(1)}`);
     });
     if (!(A.height > 0.7 && A.height < 3.4)) zle(`${co}: výška ${A.height}`);

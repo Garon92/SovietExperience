@@ -12,7 +12,7 @@ import { ukolCs } from '../game/adresa';
 import { mn } from '../core/rod';
 import type { Ui } from './ui';
 import { S, St, Crew, it, take, add, volne, zaplat, zRuky, proNedam, clamp, jeZam } from '../core/state';
-import { ic, im, itm, por, lepsiNaDruha, prazdno, proDruha } from './kit';
+import { ic, im, itm, por, zamek, lepsiNaDruha, prazdno, proDruha } from './kit';
 import { audio } from '../audio/audio';
 import { vejde } from '../game/obchod';
 import { DOVCS, DOV, Dov } from '../data/postava';
@@ -223,9 +223,9 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         ven
           ? ''
           : `<div class="dela" ${T('Doma', q.job === 'prodava' ? 'Prodává, dokud krám nepřevezme někdo jiný.' : 'Doma si práci najde. Dělá to, co umí nejlíp.', [[DOVCS[PRACED[q.job]] || 'umí', Math.round(q.dov?.[PRACED[q.job]] || 0)]])}>${ic(JOBS[q.job]?.[1] || 'hand')}<b>Doma ${JOBS[q.job]?.[0].toLowerCase() || 'pomáhá'}</b><span>${JOBS[q.job]?.[2] || ''}</span></div>`
-      }<div class="vyb">${SLOTY.map(([sl, n, k]) => {
+      }<div class="vyb" data-komu="${q.id}">${SLOTY.map(([sl, n, k]) => {
         const s = q.eq?.[sl];
-        return `<div class="sl ${slot === sl ? 'on' : ''}" data-s="${sl}" ${s ? '' : T(n, 'Klikni a vyber, co má nosit.' + (sl === 'zbran' ? ' Náboje si shání sám.'.replace('sám', q.f ? 'sama' : 'sám') : ''))}>${s ? itm(s, 'e' + sl) : `<span class="g">${ic(k === 'sword' ? 'swords' : k)}</span>`}</div>`;
+        return `<div class="sl ${slot === sl ? 'on' : ''}" data-s="${sl}" ${s ? '' : T(n, 'Klikni a vyber, co má nosit.' + (sl === 'zbran' ? ' Náboje si shání sám.'.replace('sám', q.f ? 'sama' : 'sám') : ''))}>${s ? ui.proKoho(q, () => itm(s, 'e' + sl)) : `<span class="g">${ic(k === 'sword' ? 'swords' : k)}</span>`}</div>`;
       }).join('')}${
         slot || q.vyp || !(ven ? usklad() : doma)
           ? ''
@@ -234,7 +234,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         slot
           ? `<div class="gr">${
               videt(slot)
-                .map((s, j) => itm(s, 'v' + j, 's'))
+                .map((s, j) => ui.proKoho(q, () => itm(s, 'v' + j, 's', zamek(s))))
                 .join('') || '<span class="mono" style="color:var(--t2)">Nic takového nemáš.</span>'
             }</div>${q.eq?.[slot] ? `<button class="bt sm" data-sund style="margin-top:6px">${ic('crate')}Sundat ${kam(q) === S.inv ? 'do batohu' : 'do skladu'}</button>` : ''}${
               videt(slot).length < vhodne(slot).length || (vsechny && vhodne(slot).length > 14)

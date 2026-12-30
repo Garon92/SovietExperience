@@ -17,7 +17,7 @@ import { hash, rng, Rng } from '../core/rng';
 import type { Stav, StylBytu } from './stylbytu';
 const PI = Math.PI;
 /** Visí na zdi: skříň ani jiná vysoká věc před ně nesmí. */
-export const NASTENNE = new Set<string>(['kober_zed', 'radiotocka', ...NA_ZDI, ...NA_ZDI_PAMET, ...NA_ZDI_VEREJNE]);
+export const NASTENNE = new Set<string>(['kober_zed', 'radiotocka', ...NA_ZDI, ...NA_ZDI_PAMET, ...NA_ZDI_VEREJNE, 'otisky_zed']);
 interface Kus {
   k: PropKind;
   /** posun, jen u skupinky */ u?: number;

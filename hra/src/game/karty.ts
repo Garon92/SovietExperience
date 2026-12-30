@@ -12,6 +12,7 @@ import { lezi } from './parta';
 import type { Npc } from './people';
 import { diky, splnSpolecnost } from './rozhovor';
 import { maVagon, naVlaku } from './souprava';
+import { hraciCestujici } from './spolucestujici';
 import { cvic } from './vyvoj';
 import type { Unit } from './units';
 import { dvojice, posun } from './vztahy';
@@ -23,6 +24,7 @@ export interface Spoluhrac {
   por: string;
   f: boolean;
   c: Clovek | Crew;
+  /** cestující, který s hráčem jen jede: hraje se s ním jen tak */ cizi?: boolean;
   u?: Unit;
   n?: Npc;
 }
@@ -45,7 +47,7 @@ export const zNpc = (u: Unit): Spoluhrac => ({
 /** Kdo doma nebo ve vlaku zrovna může zasednout. */
 export function spoluhraci(G: Hra): Spoluhrac[] {
   const L = naVlaku() ? S.parta : G.isHome() ? [...S.parta, ...G.c.crew] : S.parta;
-  return L.filter((q, i) => !lezi(q) && !q.vyp && L.indexOf(q) === i).map(zCrew);
+  return [...L.filter((q, i) => !lezi(q) && !q.vyp && L.indexOf(q) === i).map(zCrew), ...hraciCestujici(G)];
 }
 /** Jak kdo hraje: chytrý počítá, odvážný přihazuje a lháři občas přebijí, čím se nemá. */
 export function styl({ c, id }: Spoluhrac): Styl {
@@ -151,7 +153,7 @@ export function dohraj(G: Hra, P: Spoluhrac[], z: Sazka, durak: number, vzdal = 
   const K = (S.karty ||= { n: 0, v: 0, p: 0 });
   if (K.den !== dayN()) ((K.den = dayN()), (K.dnes = 0));
   // partu sblíží dvě partie za den; rozehraná a opuštěná ani hra s cizím se do nich nepočítá
-  const doma = !vzdal && P.some(q => !q.n);
+  const doma = !vzdal && P.some(q => !q.n && !q.cizi);
   if (doma) K.dnes = (K.dnes || 0) + 1;
   if (!vzdal) {
     K.n++;
@@ -197,7 +199,11 @@ export function dohraj(G: Hra, P: Spoluhrac[], z: Sazka, durak: number, vzdal = 
     return { L: L.filter(Boolean), got, rec };
   }
   // kdo spolu sedí u karet, ten se sblíží; doma se to počítá dvakrát za den. Kdo o půlnoci odešel, tomu už je to jedno
-  const jsou = new Set(spoluhraci(G).map(q => q.id));
+  const jsou = new Set(
+    spoluhraci(G)
+      .filter(q => !q.cizi)
+      .map(q => q.id)
+  );
   for (const q of P) {
     const c = q.c;
     if (!q.n && !jsou.has(q.id)) continue;

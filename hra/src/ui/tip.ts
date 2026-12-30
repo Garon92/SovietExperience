@@ -43,6 +43,7 @@ import { bytDomovnika, kdeDomovnik } from '../game/domovnik';
 import { delat, trvaV } from '../game/venku';
 import { AUT } from '../data/auta';
 import { radkyKraje, venkuVydrzi } from '../game/pravidla';
+import { volby } from '../core/volby';
 import { krajS, obdobi, OBDOBI, dayN } from '../core/state';
 import type { Unit } from '../game/units';
 import { hk } from '../game/game';
@@ -369,7 +370,12 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   if (vyk && tr && k) s.n > 1 && r.push(['další kus', vyk + ' ₽', k === 'a' || k === 'x' ? 1 : 0]);
   else if (vyk) r.push([s.n > 1 ? 'dají za kus' : 'dají za to', vyk + ' ₽', 1]);
   const own = t.G && !e.closest('.pas') ? has(S.inv, s.i) + has(S.store, s.i) : 0,
-    mam = d.slot && !e.closest('.pas') ? t.ui.misto(s) : undefined;
+    // v okně party se měří s tím, co má na sobě vybraný člověk
+    kid = e.closest<HTMLElement>('[data-komu]')?.dataset.komu,
+    komu = kid ? [...S.parta, ...Object.values(S.cities).flatMap(c => c.crew)].find(q => q.id === kid) : undefined,
+    mam = d.slot && !e.closest('.pas') ? t.ui.misto(s, komu) : undefined;
+  if (komu && jeZam(s) && mam !== s) r.push(['zamčené', 'odemkneš v batohu', -1]);
+  if (!komu && mam && mam !== s && e.closest('.btv') && (d.slot !== 'zbran' || (S.eq.zbran && S.eq.zbran2))) r.push(['do batohu půjde', it(mam).cs]);
   if (!d.slot && !e.closest('.btv,.trd') && own) r.push(['doma i u sebe', own]);
   if (s.o && s.o > 4) r.push(['opotřebení', Math.round(s.o) + ' %', s.o > 45 ? -1 : 0]);
   for (const u of s.up || []) r.push([UPR[u].cs.toLowerCase(), UPR[u].t, 1]);
@@ -412,12 +418,12 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
           ]
         : [])
     ],
-    d: d.slot && !e.closest('.vyf,.wp,.pas') ? proti(s, mam, t.ui.lepsi(s)) : ''
+    d: d.slot && !e.closest('.vyf,.wp,.pas') ? proti(s, mam, t.ui.lepsi(s, komu), !!komu) : ''
   };
 };
 /** Jak si kus stojí proti tomu, co má hráč na sobě: co přidá i co ubere. */
-const proti = (s: St, mam: St | undefined, lepsi: boolean) => {
-  if (!mam) return lepsi ? '▲ nic takového nemáš' : '';
+const proti = (s: St, mam: St | undefined, lepsi: boolean, cizi = false) => {
+  if (!mam) return lepsi ? `▲ nic takového nemá${cizi ? '' : 'š'}` : '';
   const v = mam !== s && (lepsi || vynika(s, mam)) ? vymena(s, mam) : '';
   return lepsi ? `▲ lepší než ${it(mam).cs}${v ? ': ' + v : ''}` : v ? `Proti ${it(mam).cs}: ${v}` : '';
 };
@@ -668,7 +674,7 @@ const znacka: Say = (e, t) => {
     return {
       h: uv.cs,
       p: uv.jde?.() === false ? 'Voda je ledová. Teplá poteče, až bude město svítit.' : uv.t,
-      r: [['trvá', uv.min + ' min']],
+      r: uv.min ? [['trvá', uv.min + ' min']] : [],
       d: klik('jít tam a začít')
     };
   if (k[0] === 'u' && k !== 'up') {
@@ -1237,6 +1243,17 @@ const RULE: [string, Say][] = [
         ['<i style="color:#e0503a">●</i>', 'nepřátelé']
       ],
       d: `${key('M')}: mapa města i země.`
+    })
+  ],
+  [
+    '[data-a=shora]',
+    () => ({
+      ic: ic('druzice'),
+      h: volby.shora ? 'Díváš se shora' : 'Pohled shora',
+      p: volby.shora
+        ? 'Domy nic nezakrývají, zato jsou vidět hlavně střechy.'
+        : 'Kamera se skloní nad hlavu: dvůr, pásy i dveře za domem uvidíš celé.',
+      d: `${key('E')}: ${volby.shora ? 'zpátky šikmo' : 'podívat se shora'}.`
     })
   ],
   ['[data-a=menu]', () => ({ h: 'Nastavení', p: 'Hlasitost, kvalita obrazu, obtížnost.', d: key('Esc') })],

@@ -1,7 +1,7 @@
 // Továrna: výzkum, vylepšování strojů, haly v domech, poruchy a uložené šablony. Pravidla bez oken.
 import { jeDomov } from './svet';
 import { samoSpravi } from './dvory';
-import { coNaPatrech, mista, NA_BYT, NaPatre, patraHaly, prace, prepocti, rukyParty } from './obyvatele';
+import { coNaPatrech, mista, mistNaPatre, NaPatre, patraHaly, prace, prepocti, rukyParty } from './obyvatele';
 import { cile } from './adresa';
 import { bytyPatra, obytny } from '../world/domy';
 import type { Game } from './game';
@@ -242,19 +242,13 @@ export function patraVchodu(G: Game, k: string): NaPatre[] {
   const C = cile(G as any).filter(q => q.t !== 'oprav');
   return coNaPatrech(G as any, k).map((q, f) => (!q && C.some(t => t.k.startsWith(`${k}/${f}/`)) ? 'cizi' : q));
 }
-/** Pro kolik lidí je na patře místo. */
-export const mistNaPatre = (G: Game, k: string, f: number) => {
-  const [b, s] = k.split('/').map(Number),
-    B = G.city.blds[b];
-  return B && f >= 0 ? bytyPatra(B, s, f).length * NA_BYT : 0;
-};
 /** Které patro přijde na řadu: nejvyšší prázdné. Když se bydlí všude, tak nejvyšší s lidmi, pro které je místo jinde. -1 = žádné. */
 export function dalsiPatro(G: Game, k: string, L = patraVchodu(G, k)): number {
   if ((G.c.haly?.[k]?.n || 0) >= HALA.max) return -1;
   const f = L.lastIndexOf('');
   if (f >= 0) return f;
   const q = L.lastIndexOf('lide');
-  return q >= 0 && mista(G.c) - mistNaPatre(G, k, q) >= (G.c.lidi || 0) ? q : -1;
+  return q >= 0 && mista(G.c) - mistNaPatre(G as any, k, q) >= (G.c.lidi || 0) ? q : -1;
 }
 /** Vchod, ve kterém hráč stojí a kde se dá stavět hala. Ve vlastním bytě a pod zemí nic. */
 export function vchodHaly(G: Game): string {

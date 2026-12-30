@@ -1,6 +1,7 @@
 // Okno Dílna. Vyrobit: místa vlevo, výrobky uprostřed, detail vpravo. Výbava: věc rozebraná na díly, suroviny pod ní, výsledek vpravo.
 import { jasneHorsi } from './porovnej';
 import { kdeCs, tady } from '../game/stanice';
+import { trva } from './cas';
 import { ks } from '../core/rod';
 import { odkudJe } from '../data/odkud';
 import type { Ui } from './ui';
@@ -21,7 +22,7 @@ export const DILCSS = `
 .dw .ob{display:grid;grid-template-rows:1fr auto;gap:10px;min-height:0}.dw .vkr{position:relative;border-radius:4px;overflow:hidden;min-height:260px}.dw .vkr .vel{position:absolute;left:50%;top:50%;width:min(46%,300px);aspect-ratio:1;transform:translate(-50%,-50%);filter:drop-shadow(0 12px 12px #0006)}.dw .vkr .vel .im{width:100%;height:100%}.dw .vkr h3{position:absolute;left:18px;top:12px;font-size:24px;color:var(--t1)}.dw .vkr h3 small{display:block;font:15px 'PT Mono';color:#b6a67f}.dw .vkr svg.ca{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.dw .dl{position:absolute;display:flex;gap:9px;align-items:center;width:206px;padding:6px;border-radius:4px;background:#2a261be8;box-shadow:0 0 0 1px var(--l3),0 2px 8px #0005;text-align:left;color:var(--t1)}.dw .dl .it{width:48px;height:48px;flex:none}.dw .dl small{display:block;font:13px 'PT Mono';color:#b6a67f}.dw .dl b{font:400 16px/1.1 'Russo One';display:block}.dw .dl i{font:15px 'PT Sans Narrow';font-style:normal;color:var(--t2)}.dw .dl.on{box-shadow:0 0 0 2px var(--zar),0 0 16px #ffb45444}.dw .dl:hover{background:var(--p4)}
 .dw .su{border-radius:4px;padding:8px 12px;max-height:214px;overflow:auto}.dw .su .mt{display:grid;grid-template-columns:42px 132px 1fr 52px;gap:8px;align-items:center;padding:3px 6px;border-radius:3px;width:100%;color:var(--t1);text-align:left}.dw .su .mt.zh{font:14px 'PT Mono';color:#b6a67f}.dw .su .mt.zh b{font:inherit;color:inherit}.dw .su .mt.zh i{font:inherit}.dw .su .mt .it{width:38px;height:38px}.dw .su .mt b{font:400 16px 'Russo One'}.dw .su .mt .zmn{display:flex;flex-wrap:wrap;gap:4px 6px}.dw .zmn.bon{display:flex;flex-wrap:wrap;gap:4px 6px;margin:2px 0}.dw .zmn em{font:15px var(--fu,'PT Sans Narrow');padding:1px 7px;border-radius:3px;background:#0d0d09;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);white-space:nowrap}.dw .zmn em b{font:400 14px 'Russo One'}.dw .zmn .ok b{color:#a6cf6a}.dw .zmn .no b{color:#ff8a6a}.dw .zmn .nc{background:none;box-shadow:none;padding:1px 0}.dw .su button.mt:hover{background:var(--kar2)}.dw .su .mt.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .su .mt.ne .it,.dw .su .mt.ne>b{opacity:.5}.dw .su .mt.ne>i{color:#ff8a6a}.dw .su .mt i{font:400 14px 'Russo One';text-align:right}.dw .su .up{display:grid;grid-template-columns:34px 1fr auto;gap:9px;align-items:center;width:100%;padding:6px 8px;border-radius:3px;color:var(--t1);text-align:left}.dw .su .up svg{font-size:28px;color:var(--t2)}.dw .su .up b{font:400 16px 'Russo One';display:block}.dw .su .up small{font:15px 'PT Sans Narrow';color:var(--t2)}.dw .su .up:hover{background:var(--kar2)}.dw .su .up.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .su .up.ne{opacity:.55}.dw .su .up em{font:15px 'PT Sans Narrow';color:var(--zle)}
 .dw .vb{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;padding:4px 8px 4px 4px;border-radius:4px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);text-align:left}.dw .vb .it{width:44px;height:44px}.dw .vb b{font:400 14px/1.1 'Russo One'}.dw .vb .op{height:4px;border-radius:2px;background:#000a;margin-top:4px}.dw .vb .op i{display:block;height:100%;border-radius:2px}.dw .vb.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.dw .vb:hover{filter:brightness(1.25)}.dw .mo{display:flex;gap:7px}.dw .mo button{width:52px;height:52px;border-radius:4px;background:var(--p2);box-shadow:inset 0 0 0 1px var(--l2);color:var(--zar);font-size:28px;display:grid;place-items:center}.dw .mo button.vol{color:var(--t2)}.dw .mo button.za{opacity:.3}
-.dw .hl input{margin-left:auto;width:230px;min-height:38px;padding:4px 12px;border-radius:4px;border:0;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);font:15px 'PT Mono'}.dw .de button.rs{width:100%;text-align:left;color:inherit;padding:1px 3px;border-radius:3px}.dw .de button.rs:hover{background:#ffffff12}.dw .de .rs.on{background:#ffffff1a}.dw .de .rs small{display:block;font:13px 'PT Mono';color:#d9a441}.dw .de .rs.po i{color:#d9a441}.dw .kd{display:grid;gap:3px;margin:-4px 0 2px;padding:6px 8px;background:#00000055;border-radius:3px}.dw .kd p,.dw .kd button{display:grid;grid-template-columns:18px 62px 1fr auto;gap:6px;align-items:start;font:15px/1.15 'PT Sans Narrow';color:var(--t2);text-align:left;margin:0}.dw .kd b{font:13px/1.3 'PT Mono';color:var(--t3)}.dw .kd svg{font-size:15px;color:#c9a24a;margin-top:1px}.dw .kd button{padding:3px 0;border-radius:3px}.dw .kd button:hover{background:var(--kar2);color:var(--t0)}.dw .r2.r1{grid-template-columns:1fr}.dw .r2 .prs{padding:0;background:none;box-shadow:none}.dw .r2 .prs button{flex:1;height:42px;padding:2px 4px;font-size:15px;line-height:1.05;color:var(--t1);background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3)}.dw .r2 .prs button:hover{background:#464032}.dw .vr small{font:12px 'PT Mono';color:var(--t2)}.dw .hrm{flex:none;justify-content:center;min-height:38px;font-size:14px;padding:4px 8px}.dw .hrm small{opacity:.7;font:13px 'PT Mono'}.dw .vb{position:relative}.dw .vb .nasv{position:absolute;right:6px;top:5px;font-size:14px;color:#c9a24a}.dw .bt.on{box-shadow:inset 0 0 0 2px #c9a24a;color:var(--t1)}
+.dw .hl input{margin-left:auto;width:230px;min-height:38px;padding:4px 12px;border-radius:4px;border:0;background:var(--p3);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1);font:15px 'PT Mono'}.dw .de button.rs{width:100%;text-align:left;color:inherit;padding:1px 3px;border-radius:3px}.dw .de button.rs:hover{background:#ffffff12}.dw .de .rs.on{background:#ffffff1a}.dw .de .rs small{display:block;font:13px 'PT Mono';color:#d9a441}.dw .de .rs.po i{color:#d9a441}.dw .kd{display:grid;gap:3px;margin:-4px 0 2px;padding:6px 8px;background:#00000055;border-radius:3px}.dw .kd p,.dw .kd button{display:grid;grid-template-columns:18px 62px 1fr auto;gap:6px;align-items:start;font:15px/1.15 'PT Sans Narrow';color:var(--t2);text-align:left;margin:0}.dw .kd b{font:13px/1.3 'PT Mono';color:var(--t3)}.dw .kd svg{font-size:15px;color:#c9a24a;margin-top:1px}.dw .kd button{padding:3px 0;border-radius:3px}.dw .kd button:hover{background:var(--kar2);color:var(--t0)}.dw .r2.r1{grid-template-columns:1fr}.dw .r2 .prs{padding:0;background:none;box-shadow:none}.dw .r2 .prs button{flex:1;height:42px;padding:2px 4px;font-size:15px;line-height:1.05;color:var(--t1);background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3)}.dw .r2 .prs button:hover{background:#464032}.dw .vr small{font:12px 'PT Mono';color:var(--t2)}.dw .hrm{flex:none;justify-content:center;min-height:38px;font-size:14px;padding:4px 8px}.dw .hrm small{opacity:.7;font:13px 'PT Mono'}.dw .vb{position:relative}.dw .vb .nasv{position:absolute;right:6px;top:5px;font-size:14px;color:#c9a24a}.dw .vb .nasv.jin{color:var(--t3)}.dw .hrm i{display:block;font:14px 'PT Mono';font-style:normal;opacity:.85}.dw .bt.on{box-shadow:inset 0 0 0 2px #c9a24a;color:var(--t1)}
 @media(max-width:900px){.dw .te{grid-template-columns:1fr;overflow:auto}.dw{height:auto;max-height:calc(100vh - 90px)}.dw .sl1{flex-direction:row}}
 `;
 const dvoj = (v: number, d = 0) => (Math.round(v * 10 ** d) / 10 ** d).toString().replace('.', ',');
@@ -171,6 +172,13 @@ export function oknoDilna(
       const L = [...Object.values(S.eq), ...S.inv, ...(G.isHome() ? S.store : [])];
       if (prinesl && !L.includes(prinesl) && D.misto(prinesl)) L.unshift(prinesl);
       return L.filter((x): x is St => !!x && !!druhVeci(ITEMS[x.i]));
+    },
+    /** Kde ten kus je: na těle, v batohu, nebo ve skladu. Dva stejné jinak od sebe nejdou poznat. */
+    kde3 = (x: St): [string, string] =>
+      Object.values(S.eq).includes(x) ? ['body', 'na sobě'] : S.inv.includes(x) ? ['bag', 'v batohu'] : ['crate', 've skladu'],
+    kdeLezi = (x: St) => {
+      const [i, t] = kde3(x);
+      return `<i class="nasv ${i === 'body' ? '' : 'jin'}" aria-label="${t}">${ic(i)}</i>`;
     },
     /** Běžné kusy navíc, které hráči k ničemu nejsou. */
     podradne = () =>
@@ -359,17 +367,23 @@ export function oknoDilna(
         )}>${ic('star')}Zdokonalit</button>`;
       }
       const opr = V.filter(x => !D.braniOprave(G, x)),
-        zvl = D.keOprave(G, V).length,
+        jdeO = D.keOprave(G, V),
+        zvl = jdeO.length,
+        // kolik práce a materiálu na to padne, je vidět dřív, než se klikne
+        praceO = trva((zvl * D.OPRAVA_MIN) / 60),
+        cenaO = Object.entries(
+          jdeO.flatMap(x => D.cenaOpravy(x)).reduce<Record<string, number>>((o, [i, n]) => ((o[i] = (o[i] || 0) + n), o), {})
+        ).sort((a, b) => b[1] - a[1]),
         pod = podradne();
       return `<div class="sl1">${
         opr.length
-          ? `<button class="bt hrm" data-hrom="oprav" ${T('Opravit všechno', `Co jde, z věcí na sobě, v batohu i ve skladu.${zvl < opr.length ? ' Na všechno materiál nestačí.' : ''}`, [['čeká', opr.length], ...(zvl < opr.length ? [['materiál stačí na', zvl] as [string, number]] : [])])}>${ic('wrench')}Opravit ${zvl < opr.length ? 'co jde' : 'vše'} <small>${zvl}</small></button>`
+          ? `<button class="bt hrm" data-hrom="oprav" ${T('Opravit všechno', `Co jde, z věcí na sobě, v batohu i ve skladu.${zvl < opr.length ? ' Na všechno materiál nestačí.' : ''}`, [['čeká', opr.length], ...(zvl < opr.length ? [['materiál stačí na', zvl] as [string, number]] : []), ['práce', praceO], ...cenaO.map(([i, n]) => [ITEMS[i].cs, n] as [string, number])])}>${ic('wrench')}<span>Opravit ${zvl < opr.length ? 'co jde' : 'vše'} <small>${zvl}</small><i>${praceO}</i></span></button>`
           : ''
       }${
         pod.length > 1
           ? `<button class="bt hrm ${jist === 'pod' ? 'r' : ''}" data-hrom="pod" ${T('Rozebrat podřadné', 'Běžné kusy bez úprav, které jsou horší než to, co nosíš. Zamčené nechá být.', [['kusů', pod.length]])}>${ic('recycle')}${jist === 'pod' ? 'Opravdu?' : 'Podřadné'} <small>${pod.length}</small></button>`
           : ''
-      }${V.map((x, i) => `<button class="vb ${x === s ? 'on' : ''}" data-v="${i}"><span class="it q${x.q || 0}">${imK(x)}</span><span><b>${it(x).cs}</b><div class="op">${jakost(x)}</div></span>${Object.values(S.eq).includes(x) ? `<i class="nasv">${ic('body')}</i>` : ''}</button>`).join('')}</div><div class="ob"><div class="vkr pp"><h3>${a.cs}<small>${s.jm ? JM[s.jm].t : (QN[s.q || 0] || '') + (s.o ? ` · opotřebení ${Math.round(s.o)} %` : '')}</small></h3><svg class="ca" viewBox="0 0 100 100" preserveAspectRatio="none" stroke="#6b2418" stroke-width="1.4" fill="none">${[
+      }${V.map((x, i) => `<button class="vb ${x === s ? 'on' : ''}" data-v="${i}"><span class="it q${x.q || 0}">${imK(x)}</span><span><b>${it(x).cs}</b><div class="op">${jakost(x)}</div></span>${kdeLezi(x)}</button>`).join('')}</div><div class="ob"><div class="vkr pp"><h3>${a.cs}<small>${s.jm ? JM[s.jm].t : (QN[s.q || 0] || '') + (s.o ? ` · opotřebení ${Math.round(s.o)} %` : '')}${` · ${kde3(s)[1]}`}</small></h3><svg class="ca" viewBox="0 0 100 100" preserveAspectRatio="none" stroke="#6b2418" stroke-width="1.4" fill="none">${[
         [30, 30, 43, 42],
         [70, 30, 58, 40],
         [30, 80, 42, 62],
@@ -403,7 +417,16 @@ export function oknoDilna(
     const f = (q: string) => (ev.target as HTMLElement).closest(q) as HTMLButtonElement | null,
       posun = ho.querySelector('.vy,.su') as HTMLElement | null,
       y = posun?.scrollTop || 0,
-      yl = ho.querySelector('.sl1')?.scrollTop || 0;
+      yl = ho.querySelector('.sl1')?.scrollTop || 0,
+      /** Překreslí okno a nechá seznamy, kde byly; vybraný kus je vždycky vidět. */
+      znovu = () => {
+        kresli();
+        const p2 = ho.querySelector('.vy,.su') as HTMLElement | null,
+          l2 = ho.querySelector('.sl1') as HTMLElement | null;
+        if (p2) p2.scrollTop = y;
+        if (l2) l2.scrollTop = clamp(yl, 0, 9999);
+        l2?.querySelector('.vb.on')?.scrollIntoView({ block: 'nearest' });
+      };
     let x = f('[data-t]'),
       nic = false;
     // potvrzení platí jen pro tlačítko a věc, u které se ukázalo: cokoliv jiného ho zruší
@@ -466,7 +489,7 @@ export function oknoDilna(
       } else if (bylo !== k) {
         jist = k;
         audio.sfx('click');
-        return kresli();
+        return znovu();
       } else {
         const Z: Record<string, number> = {};
         for (const q of podradne()) for (const [i, n] of D.rozeber(G, q) || []) Z[i] = (Z[i] || 0) + n;
@@ -478,9 +501,11 @@ export function oknoDilna(
           1
         );
         // co bylo zvolené pro rozebranou věc, na jinou neplatí
-        s = null;
-        mat = upr = '';
-        dil = 0;
+        if (!s || !vyb().includes(s)) {
+          s = null;
+          mat = upr = '';
+          dil = 0;
+        }
       }
       ui.hud();
       G.save();
@@ -513,7 +538,7 @@ export function oknoDilna(
         if (bylo !== 'sundat' && D.zbydeZUpravy(s, upr).pryc.some(([i]) => ITEMS[i].q > 0 || ITEMS[i].val >= 20)) {
           jist = 'sundat';
           audio.sfx('click');
-          return kresli();
+          return znovu();
         }
         D.sundej(G, s, upr);
         upr = '';
@@ -523,22 +548,23 @@ export function oknoDilna(
       } else if (a === 'roz' && bylo !== 'roz' && (Object.values(S.eq).includes(s) || s.q || s.up || s.mt)) {
         jist = 'roz';
         audio.sfx('click');
-        return kresli();
+        return znovu();
       } else if (a === 'roz') {
-        const z = D.rozeber(G, s);
+        const kde = vyb().indexOf(s),
+          z = D.rozeber(G, s);
         if (z) ui.toast(z.map(([i, n]) => `+${n} ${ITEMS[i].cs}`).join(', '), 'recycle', 1);
         if (z) poRozebrani?.();
-        s = null;
+        // vybere se soused, ne první kus ze začátku seznamu, na který není vidět
+        const V = vyb();
+        s = V[Math.min(kde, V.length - 1)] || null;
+        mat = upr = '';
+        dil = 0;
       }
       ui.hud();
       G.save();
     } else nic = true;
     if (nic) return void (jist = bylo);
-    kresli();
-    const p2 = ho.querySelector('.vy,.su') as HTMLElement | null;
-    if (p2) p2.scrollTop = y;
-    const l2 = ho.querySelector('.sl1');
-    if (l2) l2.scrollTop = clamp(yl, 0, 9999);
+    znovu();
   };
   ho.addEventListener('input', ev => {
     hled = (ev.target as HTMLInputElement).value.trim();

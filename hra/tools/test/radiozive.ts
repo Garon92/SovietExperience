@@ -70,6 +70,8 @@ w.radioTrat = (tma = false): string[] => {
   ] as [string, number][])
     S.store.push({ i, n } as any);
   S.rub = 900;
+  // tma sahá jen na město, ve kterém se svítí a u kterého už někde zhaslo
+  if (tma) S.svit = { ...S.svit, [L[2]]: 1 };
   if (tma) S.tma = { m: { [L[1]]: { n: nocT(), k: 'ural', zp: nocT() + 5 } }, hr: { m: L[2], n: nocT() + 1, k: 'ural' }, od: 0, st: {}, la: {} };
   return L;
 };
@@ -561,7 +563,12 @@ async function bezRadia() {
   await spi(500);
   if (zvuk.eter) vada('bez přijímače to šumí');
   if (!Q('.nsl')!.innerText.trim()) vada('bez přijímače neřekne proč');
-  if (QA('.nkc').length !== hl().L.length) vada('bez přijímače zmizely karty');
+  if (QA('.nkc').length !== hl().L.length)
+    vada(
+      `bez přijímače zmizely karty: ${QA('.nkc').length} z ${hl().L.length} ${hl()
+        .L.map(h => h.id + h.st)
+        .join()} ${ui.cur}`
+    );
   Q('.nkc')!.click();
   await spi(200);
   preteka('bez přijímače');

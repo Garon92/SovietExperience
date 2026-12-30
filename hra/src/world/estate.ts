@@ -30,6 +30,7 @@ export interface Prop {
   /** hráčova věc na ulici: její zápis */ ul?: [string, number, number, number, number, (0 | 1)?, number?];
   /** přibylo k domu samo: pod kterým jménem se pamatuje místo */ okl?: string;
   /** vystavený kus: dá se prohlédnout, ale nic z něj neteče */ expo?: 1;
+  /** sklizeno: než doroste další, nic na něm není */ skl?: boolean;
 }
 export interface Entry {
   b: number;

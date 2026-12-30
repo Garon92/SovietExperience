@@ -7,6 +7,7 @@ import type { Zbozi } from '../data/zbozi';
 import { dennePribude, kdeMaji, zatimNe } from '../game/odjinud';
 import { autaTu, ks, naSklade } from '../game/obchod';
 import { mujSklad } from '../game/dvory';
+import * as D from '../game/doprava';
 import { naVlaku } from '../game/souprava';
 import { im, ic } from './kit';
 import type { Ui } from './ui';
@@ -26,7 +27,7 @@ export function odjinudOkno(ui: Ui, z: Zbozi) {
     jezdi = mujSklad(tu) && !jeMale(tu) && !naVlaku(),
     e = ui.win(
       'odjinud',
-      `<h2>${im(z.i)}${it(z.i).cs}</h2><p>${zatimNe(z.i) ? 'Tady to půjde taky, napřed to chce výzkum. Do té doby se to vozí.' : `Tady to nikdo nedělá. Vozí se to odjinud: ${z.kde}.`}</p>${
+      `<h2>${im(z.i)}${it(z.i).cs}</h2><p>${zatimNe(z.i) ? 'Tady to půjde taky, napřed to chce výzkum. Do té doby se to vozí.' : `Na dvoře to tady nevyrobíš. Nejvíc toho mají: ${z.kde}.`}</p>${
         trh
           ? `<div class="cty pp">${ic('scales')}<b>Zdejší trh</b><p>Leží tam ${ks(lezi)} ks, za den přibude asi ${ks(Math.max(den, 0.6) + 0.5)}.${den < 12 ? ' Pro stroje je to málo.' : ''}</p></div>`
           : ''
@@ -43,8 +44,10 @@ export function odjinudOkno(ui: Ui, z: Zbozi) {
     if (!(ev.target as HTMLElement).closest('[data-map]') || !m) return;
     ev.stopPropagation();
     audio.sfx('click');
-    ui.map('zeme', m.id);
-    if (jezdi && auto) {
+    // na trasu se musí vybrat vůz: mapa sama by nabídla cestu pěšky, když v něm zrovna není palivo
+    const vuz = jezdi ? autaTu().find(a => a.st > 0 && !D.planCesty(ui.G, m.id, a).ne) : undefined;
+    ui.map('zeme', m.id, undefined, vuz?.id);
+    if (vuz) {
       vozit.z = z.id;
       vozit.w = (ui as any).wn.firstElementChild;
       ui.toast('Klikni na Trasa, zboží už je vybrané', 'karavana', 1);

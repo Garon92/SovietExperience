@@ -1,4 +1,5 @@
 // Stavění na dvoře: nabídka strojů, pásy, podchody a potrubí tažením, řady strojů, kopírování, vylepšování a krok zpět.
+import { posuvka } from './posuvka';
 import { poKoleji } from '../data/auta';
 import { dilaTu, neznamy } from '../game/krajove';
 import { mn } from '../core/rod';
@@ -185,6 +186,7 @@ export class Stavby {
       `<div id="st"><div class="stl"><div class="stm dk"></div></div><div class="stb pl"><div class="sth pp"></div><div class="stc"></div><div class="sts"></div></div></div>`
     );
     this.ui.root.append(this.e);
+    posuvka(this.e.querySelector('.sts')!);
     this.e.addEventListener('click', ev => {
       const t = (ev.target as HTMLElement).closest('[data-s]') as HTMLElement;
       if (t) this.cmd(t.dataset.s!);

@@ -251,7 +251,7 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
   if (c.auto && AUT[c.auto.t]?.kudy === 'voda' && G.city.kot && !G.floor) G.naUlici(G.city.kot.p, Math.PI);
   if (c.auto) {
     delete c.auto.dal;
-    prijelK(c.auto, c.pres);
+    if (poKoleji(c.auto.t)) prijelK(c.auto, c.pres);
   }
   // vlastní vlak na trati stojí stejně, ať přijel před očima, nebo přes mapu
   if (c.auto && poKoleji(c.auto.t) && !jeSpoj(c.auto)) zacniStat(c.kam);

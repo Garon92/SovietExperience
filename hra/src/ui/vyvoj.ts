@@ -78,6 +78,9 @@ export function vyvojOkno(U: Panels) {
     ).join('')}</div>`;
   };
   const draw = () => {
+    // výběr karty nesmí okno odrolovat: co má hráč pod prstem, zůstane pod prstem
+    const kde = ['.vyv2', '.pr2'].map(s => e.querySelector(s)?.scrollTop || 0),
+      okno = e.parentElement?.scrollTop || 0;
     e.innerHTML = `<div class="vyv2"><div class="dk le"><div class="hl"><h2>DOVEDNOSTI</h2><em>rostou tím, co děláš</em>${muzeOholit() && !['ne', 'strniste'].includes(S.tvar.vousy || 'ne') ? `<button class="bt" data-x="holit" data-tip="Oholit se|Plnovous hřeje, ale plynovka netěsní.|voda=1;času=10 min">${ic('knife')}Oholit</button>` : ''}<button class="bt ${cekaUroven() ? 'g' : ''}" data-x="lvl" ${cekaUroven() ? '' : 'disabled'} data-tip="Úroveň ${S.lvl}|Za úroveň je bod do vlastnosti a jeden zvyk.|zkušenosti=${S.xp} z ${need(S.lvl)}${S.pts ? `;čeká na tebe=${S.pts}` : ''}${S.pasB ? `;body z pasu=${S.pasB}` : ''}">${ic('up')}Úroveň ${S.lvl}</button></div><div class="dvs">${DOVN.map(dov).join('')}</div>
     <div class="vls">${(Object.keys(ATTR) as Attr[]).map(a => `<div data-tip="${ATTR[a][0]}|${ATTR[a][2]}|${STUPNE.map((q, i) => `na ${q}=${VLASTNOSTI[a][i]}=${S.a[a] >= q ? 1 : 0}`).join(';')}">${ic(ATTR[a][1])}<b>${S.a[a]}</b><i>${STUPNE.map(q => `<u class="${S.a[a] >= q ? 'on' : ''}"></u>`).join('')}</i><small>${ATTR[a][0]}</small></div>`).join('')}</div></div>
     <div class="dk pr2">${prave()}</div>
@@ -86,6 +89,8 @@ export function vyvojOkno(U: Panels) {
         jde = cestaJde(c);
       return `<button class="ces ${ma ? 'on' : jde ? 'jde' : 'dk'} ${c.id === ces ? 'ted' : ''}" data-c="${c.id}" data-tip="${c.cs}|${c.jak}|${c.d.map(k => `${DOV[k].cs}=${Math.floor(S.dov[k])} z 50=${S.dov[k] >= 50 ? 1 : 0}`).join(';')};${mody(c.m)}|${ma ? 'tvoje cesta' : jde ? 'můžeš se po ní vydat' : S.cesty.length >= cestSmi() ? (S.lvl < 20 ? 'druhá cesta je od úrovně 20' : 'víc cest už nejde') : 'stačí jedna z dovedností na 50'}">${ic(c.ic)}<b>${c.cs}</b><small>${c.t}</small></button>`;
     }).join('')}</div></div>`;
+    ['.vyv2', '.pr2'].forEach((s, i) => (e.querySelector(s)!.scrollTop = kde[i]));
+    if (e.parentElement) e.parentElement.scrollTop = okno;
   };
   draw();
   e.addEventListener('click', ev => {
@@ -145,5 +150,5 @@ export const VYVCSS = `
 .rad4{display:grid;gap:7px}.rad4>div{display:grid;grid-template-columns:40px 1fr 1fr;gap:7px;align-items:stretch}.rad4>div>b{font:400 18px 'Russo One';color:var(--t3);align-self:center;text-align:center}.rad4>div>b.ok{color:var(--zar2)}.schp{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--l3);font:14px/1.1 'PT Sans Narrow';color:#b3a67f;min-height:76px}.schp svg{font-size:28px;color:var(--t3)}.schp b{display:block;font:400 14px/1.1 'Russo One';color:var(--t2);margin-bottom:2px}.schp.ma{background:var(--onb);box-shadow:var(--ons)}.schp.ma svg{color:var(--zar)}.schp.ma b{color:var(--zar2)}.schp.ne{opacity:.36}
 .cjd{display:flex;flex-direction:column;gap:12px;flex:1}.cjd h2 svg{font-size:30px;color:var(--zar);display:inline-block;vertical-align:-5px;margin-right:10px}.cjd p{margin:0;font:18px/1.35 'PT Mono';color:var(--t1)}.cjd small{font:15px 'PT Mono';color:var(--t3)}.cjd .bt{margin-top:auto}.rdk>div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #7a653655;font:17px 'PT Sans Narrow';color:var(--t2)}.rdk b{font:400 16px 'Russo One';color:var(--t1)}.rdk .ok b{color:var(--dobre)}.rdk .zl b{color:var(--zle)}.ces.ted{box-shadow:0 0 0 2px #ffcf7a}
 .cst2{grid-column:1/3;display:grid;grid-template-columns:repeat(6,1fr);gap:9px}.ces{border-radius:4px;padding:10px 8px 9px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;color:var(--t3)}.ces svg{font-size:36px;color:var(--t3)}.ces b{font:400 16px 'Russo One';letter-spacing:.06em;color:var(--t2)}.ces small{font:15px/1.1 'PT Sans Narrow'}.ces.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.ces.on b{color:var(--t1)}.ces.on svg{color:var(--zar)}.ces.jde{background:linear-gradient(#7d5719,#4d330d);color:var(--t1);animation:pul 1.4s infinite}.ces.jde b,.ces.jde svg{color:var(--t0)}
-@media(max-width:900px){.vyv2{grid-template-columns:1fr;overflow-y:auto}.dvs{grid-template-columns:1fr}.cst2{grid-column:1;grid-template-columns:repeat(3,1fr)}.vls{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:900px){.vyv2{grid-template-columns:1fr;overflow-y:auto}.dvs{grid-template-columns:1fr}.cst2{grid-column:1;grid-template-columns:repeat(3,1fr)}.vls{grid-template-columns:repeat(3,1fr)}.vyv2>*{min-width:0}.vyv2 .pr2{overflow:visible}.vyv2 .pr2:has(.vb2){order:-1}.vb2{grid-template-columns:1fr}.vk{display:grid;grid-template-columns:56px 1fr;gap:4px 14px;min-height:0;padding:12px;text-align:left}.vk svg{font-size:48px;grid-row:1/4}}
 `;

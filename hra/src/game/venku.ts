@@ -28,6 +28,7 @@ import {
 } from '../core/state';
 import { KOPANI, NA_HALDE, Lozisko } from '../data/vyroba';
 import { PROPS } from '../world/props';
+import type { Bld } from '../world/panelak';
 import { R } from '../core/rng';
 import { misto } from '../data/mista';
 import { mn } from '../core/rod';
@@ -42,15 +43,17 @@ import { objevU } from './cestuj';
 import { jeSnih, SEZ, sezona } from '../world/sezona';
 import { odkud, studio } from './vysilani';
 import { nalezU } from './obdobi';
+import { vejdeLehce } from './obchod';
 import { klicVenku } from './mojeulice';
 import { naUliciBy } from './podzemi';
 import { JDOU } from '../world/hodiny';
 import { odpracuj } from './prace';
-import { jeVidet, souper, ukaz } from './odpocinek';
+import { jeVidet, souper, ukaz, vystup } from './odpocinek';
 import { jeLed } from '../world/props-dvory';
 /** Zkouška: šance 0–1. */
 const hod = (p: number, k: string) => kostka(Math.round(p * 100), k).ok;
 type Vysl = {
+  /** domy, které hráč shora viděl poprvé */ domy?: Bld[];
   t?: string;
   dej?: [string, number][];
   q?: number;
@@ -79,6 +82,8 @@ interface VecV {
   /** co z toho padne pokaždé: podle toho úkol pošle hráče k nejbližšímu místu */ da?: string[];
   /** co z toho padne jen někdy: zápisník to neslibuje */ mozna?: string[];
   /** jen otevře okno: netrvá to a nejde to vyčerpat */ hned?: (G: Hra) => void;
+  /** leze se nahoru: kamera jde s hráčem a z vršku ukáže město */ leze?: boolean;
+  /** zraje na záhonu nebo na stromě: po sklizni je prázdný a jde sklidit celá řada */ pole?: 1;
 }
 /** Co se s věcí dá dělat právě teď. */
 export const delat = (p: Put): VecV | undefined => {
@@ -150,6 +155,22 @@ export function hodinyUlice(G: Hra) {
     S.t
   );
 }
+/** Co na záhonech, keřích a stromech roste; seznam se hledá jen jednou. */
+const UROZENO = new WeakMap<Estate, { n: number; L: [number, Prop][] }>();
+/** Sklizený záhon je prázdný, dokud na něm nedoroste další. Podle zápisu města; vrátí, jestli se něco změnilo. */
+export function urodaUlice(G: Hra) {
+  const E = G.city,
+    c = cityS();
+  let h = UROZENO.get(E);
+  if (h?.n !== E.props.length)
+    UROZENO.set(E, (h = { n: E.props.length, L: E.props.flatMap((p, i) => (VENKU_D[p.k]?.pole && !p.expo ? [[i, p]] : [])) as [number, Prop][] }));
+  const jine: Prop[] = [];
+  for (const [i, p] of h.L) {
+    const skl = (c.venku?.[klicVenku(E, i, p)] ?? 0) > S.t;
+    if (skl !== !!p.skl) ((p.skl = skl), jine.push(p));
+  }
+  if (jine.length) G.view.prekresli(jine);
+}
 /** Vlastní vysílač: z cizího talíře se berou elektronky, do svého se mluví. */
 const VYSILAT: VecV = { cs: 'Vysílat', ic: 'vysilac', t: 'Odsud tě slyší celý Svaz.', min: 0, dny: 0, hned: studio, f: () => {} };
 /** Rostliny a včely spí: v zimě všude, na severu i na jaře a na podzim, dokud leží sníh. */
@@ -168,6 +189,7 @@ const uroda = (cs: string, ic: string, co: [string, number, number][], kdy: numb
   t,
   min: 18,
   dny: 6,
+  pole: 1,
   dela: 'Sklízím',
   da: co.filter(q => q[1]).map(q => q[0]),
   mozna: co.filter(q => !q[1]).map(q => q[0]),
@@ -193,22 +215,24 @@ const rozhled = (cs: string, r: number): VecV => ({
   min: 14,
   dny: 0,
   dela: 'Lezu nahoru',
+  leze: true,
   ne: () => (S.nrg < 14 ? 'Na to nemáš sílu' : ''),
   f: (G, p) => {
     S.nrg = clamp(S.nrg - 9, 0, 100);
     if (!hod(0.72 + S.a.mrs * 0.035 + (stranka('vysky') ? -0.25 : 0), 'pad')) return { t: 'Uklouzla ti ruka', q: -1, hp: -Math.round(6 + r / 6) };
     // počítá se jen to, co na plánu města opravdu přibylo
-    const znam = () => G.city.blds.filter(b => znamDum(G, b)).length,
-      pred = znam();
+    const znal = new Set(G.city.blds.filter(b => znamDum(G, b)));
     G.view.reveal(p.x, p.z, r);
     G.packSeen();
-    const n = znam() - pred,
+    const domy = G.city.blds.filter(b => znamDum(G, b) && !znal.has(b)),
+      n = domy.length,
       nov = objevU(S.city, r > 60 ? 2 : 1);
     if (nov.length) G.ui.toast('V dálce: ' + nov.map(m => m.cs).join(', '), 'map', 1);
     cvic('tic', 20, 'vez');
     return {
       t: n ? `Na plánu ${n > 1 && n < 5 ? 'přibyly' : 'přibyl' + (n > 4 ? 'o' : '')} ${mn(n, 'dům', 'domy', 'domů')}` : 'Okolí už znáš',
-      xp: n ? 18 : 6
+      xp: n ? 18 : 6,
+      domy
     };
   }
 });
@@ -785,6 +809,7 @@ export const VENKU_D: Record<string, VecV> = {
   // moruše se do večera rozmáčknou: snědí se rovnou pod stromem
   moruse: {
     ...uroda('Najíst se moruší', 'hrozny', [], [1, 2], 'Domů je nedoneseš, rozmačkají se. Prsty budou fialové do večera.'),
+    pole: undefined,
     f: () => ({ food: 16, water: 12, xp: 4 })
   },
   vinice: uroda('Sklidit hrozny', 'hrozny', [['hrozny', 3, 6]], [2, 3], 'Na lahev vína jich chce hodně.'),
@@ -1069,6 +1094,34 @@ export interface VenkuZn {
   i: number;
   p: Put;
   d: VecV;
+  /** celá řada najednou: čísla záhonů, jak půjdou po sobě */ rada?: number[];
+}
+/** Kolik záhonů se sklidí na jedno kliknutí a jak daleko od sebe smí být. */
+const RADA = 6,
+  KROK_RADY = 6.5;
+/** Zralé záhony téže plodiny za sebou, od `i` vždycky k nejbližšímu dalšímu. */
+export function radaZahonu(G: Hra, i: number): number[] {
+  const L = G.city.props,
+    k = L[i].k,
+    zrale = L.flatMap((p, n) => (p.k === k && n !== i && !p.off && !p.broken && delat(p) && hotovo(G, n, p) <= S.t ? [n] : [])),
+    o = [i];
+  while (o.length < RADA) {
+    const q = L[o[o.length - 1]],
+      d = (n: number) => Math.hypot(L[n].x - q.x, L[n].z - q.z),
+      n = zrale.filter(n => !o.includes(n)).sort((a, b) => d(a) - d(b))[0];
+    if (n === undefined || d(n) > KROK_RADY) break;
+    o.push(n);
+  }
+  return o;
+}
+/** Sklízí jeden záhon za druhým. Stačí odejít nebo plný batoh a zbytek zůstane na poli. */
+export async function sklidRadu(G: Hra, L: number[]) {
+  const [i, ...dal] = L,
+    p = G.city.props[i];
+  if (!(await pouzijVenku(G, i)) || !dal.length || G.mode !== 'volno' || G.me.moving || G.floor) return;
+  const co = delat(p)?.da?.[0];
+  if (co && !vejdeLehce('batoh', co)) return void G.ui.toast('Víc už neuneseš, zbytek zůstal na poli', 'bag', -1);
+  G.act(dlazdice(G.city.props[dal[0]]), true, () => void sklidRadu(G, dal));
 }
 /** Věci v dosahu, se kterými jde teď něco dělat. */
 export function okolo(G: Hra, r = 7): VenkuZn[] {
@@ -1084,9 +1137,17 @@ export function okolo(G: Hra, r = 7): VenkuZn[] {
   });
   // stromy až za vším ostatním, a jen dva
   let stromu = 0;
+  // na poli stačí nejbližší záhon a vedle něj celá řada: čtyři stejné nápisy nic neřeknou
+  const poli: Record<string, number> = {};
   return o
     .sort((a, b) => +!!a.d.dosah - +!!b.d.dosah || Math.hypot(a.p.x - m.px, a.p.z - m.pz) - Math.hypot(b.p.x - m.px, b.p.z - m.pz))
     .filter(v => !v.d.dosah || ++stromu < 3)
+    .filter(v => {
+      if (!v.d.pole || v.d.ne?.(G, v.p)) return true;
+      const n = (poli[v.p.k] = (poli[v.p.k] || 0) + 1);
+      if (n === 2) v.rada = radaZahonu(G, v.i);
+      return n < 2 || (v.rada?.length || 0) > 1;
+    })
     .slice(0, 4);
 }
 /** Věc → co ji na ulici dá, napsané přímo u činností. Podle toho úkol pošle hráče k nejbližšímu místu; co ji dá jen někdy, má `mozna`. */
@@ -1125,7 +1186,7 @@ export function dlazdice(p: Put): P2[] {
   return o;
 }
 /** Hráč už stojí u věci: udělá to. */
-export async function pouzijVenku(G: Hra, i: number) {
+export async function pouzijVenku(G: Hra, i: number): Promise<boolean | void> {
   const p = G.city.props[i],
     d = p && delat(p);
   if (!d || G.mode !== 'volno' || G.lock) return;
@@ -1137,17 +1198,25 @@ export async function pouzijVenku(G: Hra, i: number) {
   G.lock = true;
   G.me.face(Math.floor(p.x), Math.floor(p.z));
   const vidu = jeVidet(p.k),
-    vrat = ukaz(G, p, p.k === 'stul_pingpong' ? souper(G) : null);
+    vez = d.leze ? vystup(G, p) : null,
+    vrat = vez ? vez.dolu : ukaz(G, p, p.k === 'stul_pingpong' ? souper(G) : null);
   if (ZVUKY[p.k]) audio.sfx(...ZVUKY[p.k]);
   const trva = trvaV(d);
-  const ok = await G.ui.busy(vidu ? 3400 : Math.min(2200, 500 + trva * 60), d.dela || d.cs);
+  const ok = await G.ui.busy(vidu || vez ? 3400 : Math.min(2200, 500 + trva * 60), d.dela || d.cs);
   G.lock = false;
-  vrat();
+  if (!vez || ok === false || G.mode !== 'volno') vrat();
   // přerušená práce nic nestojí a věc zůstane, jak byla
   if (ok === false || G.mode !== 'volno') return;
   // koho to u práce složilo, tomu věc zůstane, jak byla
-  if (!odpracuj(G, trva)) return;
+  if (!odpracuj(G, trva)) return vez?.dolu();
   const v = d.f(G, p) || {};
+  if (vez) {
+    // nahoře je chvíli čas se rozhlédnout, kdo uklouzl, je dole hned
+    G.lock = true;
+    if (v.q === -1) vez.dolu();
+    else await vez.nahore(v.domy || []);
+    G.lock = false;
+  }
   (cityS().venku ||= {})[klicVenku(G.city, i, p)] = d.dny ? S.t + d.dny * 1440 : 1e9;
   stat('venku');
   if (v.min) G.pass(v.min);
@@ -1167,9 +1236,11 @@ export async function pouzijVenku(G: Hra, i: number) {
   if (v.xp) G.xp(v.xp);
   if (d.pryc) G.dropProp(i, d.pryc === 'parez');
   if (p.k === 'hodiny_ulice') hodinyUlice(G);
+  if (d.pole) urodaUlice(G);
   G.checkGoals();
   G.ui.hud();
   G.save();
+  return true;
 }
 void um;
 void mod;

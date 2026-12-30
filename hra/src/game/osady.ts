@@ -7,6 +7,7 @@ import { rng, hash } from '../core/rng';
 import { misto, jeMale, DRUH, Male } from '../data/mista';
 import { ZB } from '../data/zbozi';
 import { SPRAVCI } from '../data/spravci';
+import { jmenoDomu } from '../world/domy';
 import { poRuce, vejde } from './obchod';
 import { skladV, volnoV } from './dvory';
 import { zPoRuky } from './doprava';
@@ -73,6 +74,8 @@ export function staneSeDomovem(c: City) {
   if (byl && byl !== c) staneSeOsadou(byl);
 }
 // ——— malá místa ———
+/** Budovy se správcem, bez kterých z místa osada nebude a které hráč ještě nemá. */
+const zbyvaZabrat = (G: Hra) => G.city.blds.filter(b => SPRAVCI[b.kind] && !G.c.houses[b.id + '/0']?.mine);
 /** Proč z tohohle místa ještě nejde udělat osadu; '' = jde. */
 export function osadaNe(G: Hra): string {
   const m = misto(S.city) as Male;
@@ -80,9 +83,13 @@ export function osadaNe(G: Hra): string {
   if (!DRUH[m.typ]?.zb) return 'není tu co vyrábět';
   if (osada(S.city) || maDomov(G.c)) return 'už je tvoje';
   if (G.street.some(u => u.side === 'zly' && u.st !== 'mrtvy')) return 'ještě tu někdo je';
-  const b = G.city.blds.find(b => SPRAVCI[b.kind] && !G.c.houses[b.id + '/0']?.mine);
-  if (b) return 'nejdřív zaber hlavní budovu';
-  return '';
+  const zb = zbyvaZabrat(G);
+  if (!zb.length) return '';
+  const N: Record<string, number> = {};
+  for (const b of zb) N[jmenoDomu(b).toLowerCase()] = (N[jmenoDomu(b).toLowerCase()] || 0) + 1;
+  return `ještě zaber: ${Object.entries(N)
+    .map(([k, n]) => (n > 1 ? n + '× ' : '') + k)
+    .join(', ')}`;
 }
 export const CENA_OSADY: N = [
   ['prkna', 10],

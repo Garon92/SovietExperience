@@ -11,7 +11,7 @@ import { Unit, SPD } from './units';
 import { podoba } from './podoba';
 import { S, clamp, dayN, maxHp, stat } from '../core/state';
 import { R, hash, rng, Rng } from '../core/rng';
-import { mistaKSezeni, zacni } from './cinnost';
+import { bod, LUZKA, mistaKSezeni, zacni } from './cinnost';
 import { coJeDole, fStanice, fTunelu, kominy, SLOUPY, teloStanice, tvarTunelu, USTI, zabydliVolok, zarizeniStanice } from '../world/moskva-metro';
 import { DIVADLO, NSTANIC, POVEST, STANICE_M, TUNELY } from '../data/moskva-metro';
 import { CTVRTI_M, VYSTAVISTE } from '../data/moskva';
@@ -377,24 +377,62 @@ function urad(q: Dole) {
 /** Tichá: orchestr hraje pořád, jen lidé se v něm střídají. */
 function orchestr(q: Dole) {
   const { F } = q,
-    r = rng(hash('orchestr' + dayN()));
+    r = rng(hash('orchestr' + dayN())),
+    V = (F.puts as any[]).filter(p => !p.broken),
+    nej = (k: string, x: number) => V.filter(p => p.k === k).sort((a, b) => Math.abs(a.x - F.lvl.ox - x) - Math.abs(b.x - F.lvl.ox - x))[0];
+  // každý sedí na své židli u svého nástroje; kdo má volno, leží v posteli
   (
     [
-      [26, 8, 'kytara'],
-      [28, 8, ''],
-      [31, 8, ''],
-      [34, 8, ''],
-      [24, 8, 'kytara'],
-      [42, 8, ''],
-      [46, 8, '']
-    ] as [number, number, string][]
-  ).forEach(([x, z, ruka], i) => {
-    const p = volnoD(q, F.lvl.ox + x, F.lvl.oz + z, 2);
+      ['zidle', 25.5, 'klavir'],
+      ['zidle', 28.5, 'cello'],
+      ['zidle', 30.5, 'cello'],
+      ['bubny', 33, 'bici'],
+      ['zidle', 23.5, 'kytara'],
+      ['zidle', 35.5, 'balalajka'],
+      ['postel', 46, '']
+    ] as [string, number, string][]
+  ).forEach(([k, x, hudba], i) => {
+    const v = nej(k, x),
+      p = v && volnoD(q, Math.floor(v.x), Math.floor(v.z) + 2, 3);
     if (!p) return;
-    const a = postava(q, 'mm:h' + i, { ...saty(r, false), body: 'oblek', ...(ruka ? { hand: ruka } : {}) }, p, 0.2 - i * 0.05);
+    const a = postava(q, 'mm:h' + i, { ...saty(r, false), body: 'oblek', hudba }, p);
     a.st = 'klid';
-    a.play(i > 4 ? 'spi' : i % 2 ? 'sit' : 'prace');
+    if (k === 'bubny') zaBubny(a, v);
+    else if (hudba) for (const m of mistaKSezeni(v).slice(0, 1)) zacni(a, 'hraje', m[2], m[0], m[1]);
+    else naPostel(a, v);
   });
+}
+/** Za soupravu na kulatou stoličku. */
+const zaBubny = (u: Unit, v: any) => {
+  const [x, z] = bod(v, 0, -0.6);
+  zacni(u, 'hraje', v.ry, x, z);
+};
+const naPostel = (u: Unit, v: any) => {
+  const l = LUZKA[v.k];
+  u.smena = true;
+  zacni(u, 'spi', l.x ? v.ry - (l.x * Math.PI) / 2 : v.ry + (l.z! < 0 ? 0 : Math.PI), v.x, v.z, l.y);
+};
+/** Směna v orchestru: bubeník si jde lehnout, za bubny sedíš ty, a pak si to zase vyměníte. */
+function vystridej(q: Dole): () => void {
+  const V = q.F.puts as any[],
+    B = V.find(p => p.k === 'bubny' && !p.broken),
+    P = V.filter(p => p.k === 'postel' && !p.broken).sort((a, b) => Math.abs(a.x - B?.x) - Math.abs(b.x - B?.x))[0],
+    a = q.lidi.find(u => u.id === 'mm:h3'),
+    me = q.G.me;
+  if (!B || !P || !a) return () => {};
+  const zpet: P2 = [me.x, me.z],
+    look = me.a.look.hudba;
+  naPostel(a, P);
+  me.a.setLook({ hudba: 'bici' });
+  zaBubny(me, B);
+  return () => {
+    me.cin = undefined;
+    me.dy = 0;
+    me.a.setLook({ hudba: look });
+    me.at(zpet[0], zpet[1], q.F.y);
+    me.ry = me.tr = Math.PI;
+    zaBubny(a, B);
+  };
 }
 /** Prádlo mezi sloupy: visí tu pořád a pořád schne. */
 function pradlo(q: Dole) {
@@ -894,9 +932,14 @@ async function prace(q: Dole) {
     P = STANICE_M[s].prace!;
   if (uzDnes('prace' + s)) return void G.ui.toast('Na dnešek je hotovo', P.ic, 0);
   if (S.nrg < P.nrg + 4) return void G.ui.toast('Na to teď nemáš sílu', 'nrg', -1);
-  G.me.play('prace');
-  if (!(await G.ui.busy(2600, P.cs)) || D !== q) return void G.me.play('idle');
+  let zpet = () => {};
+  if (s === 11 && !SPD.sim) await G.fade(() => void (zpet = vystridej(q)));
+  else G.me.play('prace');
+  const dohral = await G.ui.busy(s === 11 ? 4200 : 2600, P.cs);
+  if (D !== q) return void G.me.play('idle');
+  if (s === 11 && !SPD.sim) await G.fade(zpet);
   G.me.play('idle');
+  if (!dohral) return;
   // jedna směna za den: druhý klik ji nezapočítá znovu
   if (!dnesM('prace' + s)) return;
   S.nrg = clamp(S.nrg - P.nrg, 0, 100);

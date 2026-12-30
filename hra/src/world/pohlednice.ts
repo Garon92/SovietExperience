@@ -126,12 +126,14 @@ function snimek(e: Engine, Z: Zaber, W: number, H: number, o: { mood?: Mood; lam
       mood: e.mood,
       oko: e.oko,
       reziser: e.reziser,
+      sikmo: e.sikmo,
       film: e.film,
       mT: q.mT
     },
     // co se vejde na plátno a má poměr stran pohlednice
     sirka = Math.min(e.w, e.h * POMER);
   e.snap(Z.x, Z.y, Z.z);
+  e.sikmo = true;
   e.offset.set(0, 0);
   e.ppm = e.ppmGoal = sirka / Z.w;
   e.fade.value = e.flash = e.shake = e.focus = 0;

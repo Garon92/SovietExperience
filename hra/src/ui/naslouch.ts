@@ -5,6 +5,7 @@ import { T } from './rozhovor';
 import type { MapaS } from './mapa';
 import { jak } from './mapa';
 import { chtejiHtml } from './chteji';
+import { veDvou } from '../game/sebou';
 import { KNOF, OKO, PACKA, PH, PW, SKLO, naPx, pristroj, zPx } from './pristroj';
 import type { Vzhled } from './pristroj';
 import { audio } from '../audio/audio';
@@ -259,7 +260,7 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
                 : ''
             }${
               ch.length || w.vez.length
-                ? `<div class="nob">${ch.length ? `<div class="nvz"><em>chtějí</em>${chtejiHtml(ch)}</div>` : ''}${
+                ? `<div class="nob">${ch.length ? `<div class="nvz"><em>chtějí</em>${chtejiHtml(ch)}${veDvou(ch) ? `<span class="z" ${T('Ve dvou vozech', 'Pojedeš jen jedním. Přelož všechno do něj.')}>${ic('truck')}ve dvou autech</span>` : ''}</div>` : ''}${
                     w.vez.length ? `<div class="nvz"><em>odměna</em>${vez(w.vez, !w.chce?.length)}</div>` : ''
                   }</div>`
                 : ''

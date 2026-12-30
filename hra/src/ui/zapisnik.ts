@@ -455,7 +455,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
         const n = S.stats['z:' + f.id],
           sl = SLABINA[f.id] || f.slab,
           l = (f.loot || []).slice(0, 4).filter(x => znam.has(x[0]));
-        return `<div>${por(porFoe(f), true)}<div><b>${f.cs}</b><small>${n}×${f.hp ? ` · zdraví ${f.hp}` : ''}</small><small>${!sl ? 'bez slabiny' : znaSlabinu(f.id) ? 'slabina: ' + (KAM[sl] || sl) : `slabinu poznáš ${n === 7 ? 'po dalším' : `po ${8 - n} dalších`}`}</small>${l.length ? `<span>${l.map(x => `<i ${T(ITEMS[x[0]].cs)}>${im(x[0])}</i>`).join('')}</span>` : ''}</div></div>`;
+        return `<div>${por(porFoe(f), true)}<div><b>${f.cs}</b><small>${n}×${f.hp && !f.id.startsWith('sef_') ? ` · zdraví ${f.hp}` : ''}</small><small>${!sl ? 'bez slabiny' : f.id.startsWith('sef_') && !znaSlabinu(f.id) ? 'už tu nevládne' : znaSlabinu(f.id) ? 'slabina: ' + (KAM[sl] || sl) : `slabinu poznáš ${n === 7 ? 'po dalším' : `po ${8 - n} dalších`}`}</small>${l.length ? `<span>${l.map(x => `<i ${T(ITEMS[x[0]].cs)}>${im(x[0])}</i>`).join('')}</span>` : ''}</div></div>`;
       }).join('') || '<p class="mono" style="padding:30px 0;color:var(--t2);grid-column:1/-1">Zatím nikdo.</p>'
     }</div></div>`;
   };

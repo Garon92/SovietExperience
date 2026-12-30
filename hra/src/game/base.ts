@@ -134,7 +134,7 @@ import { dohromady, naStole, odpracuj, stranou } from './prace';
 import { jedeVlak, maVagon, naVlaku, vlakJa } from './souprava';
 import { stupen } from '../data/tuning';
 import { oslni, vcas, zivotV } from './sila-vlaku';
-import { ranoVeVlaku, sklizenVeVlaku } from './paluba';
+import { poSnidani, ranoVeVlaku, sklizenVeVlaku } from './paluba';
 export interface Goal {
   id: string;
   cs: string;
@@ -1352,8 +1352,9 @@ export class Hra extends Dvur {
     this.c.stations[id] = l + 1;
     stat('postaveno');
     if (id === 'generator' && !l) this.c.benz = NADRZ;
-    // každý stupeň paland je jedna skutečná palanda v bytě
-    if ((id === 'palanda' && dorovnejPalandy(this)) || !l) this.rebuild();
+    // každý stupeň paland je jedna skutečná palanda v bytě; na ostatním vybavení přibudou další kusy
+    if (id === 'palanda') dorovnejPalandy(this);
+    this.rebuild();
     this.xp(25 + l * 25);
     this.checkGoals();
     this.save();
@@ -1867,9 +1868,10 @@ export class Hra extends Dvur {
     denPraci(this, N);
     denDvoru(this, N);
     denDluhu(this, N);
-    sklizenVeVlaku(N, get);
+    const zeSkleniku = sklizenVeVlaku(N, get);
     denDoma(this, N, get);
     denDomova(this, N, get);
+    poSnidani(zeSkleniku);
     // krám si bere ze skladu, až se doma najedli
     denKram(N);
     denLidi(this, N);

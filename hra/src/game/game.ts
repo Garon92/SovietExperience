@@ -1,4 +1,5 @@
 // Hra: drží svět, hráče a čas. Každá akce stojí minuty; zbytek (boj, lidé, základna, UI) se k ní připojuje.
+import { maNosic, Nosic } from '../world/nosic';
 import { uvidelVyjev } from './vyjevy';
 import { vztahTik } from './vztahy';
 import { kramTick } from './pult';
@@ -9,7 +10,7 @@ import { denPultu } from './jentady';
 import { zapis } from './denik';
 import { ozveSe } from './obchod';
 import { KRAJ } from '../data/kraje';
-import { hodinyUlice, vratTelefon } from './venku';
+import { hodinyUlice, urodaUlice, vratTelefon } from './venku';
 import { horiDal, pamatujVybrane, rozdelal, vratZRuky, type VecU } from './mojeulice';
 import { VYROBIT, cenaKusu } from '../data/nabytek';
 import { partaNaDvore } from './sousede';
@@ -30,7 +31,7 @@ import { hk, fk } from './klice';
 import { oznacPosledni, pohVKrabici } from './pohlednice';
 import { opora, zij, vzbud, vstan, partakVeVlaku, usadVenku, usadUCaje, usadDoma } from './cinnost';
 import { civilTick, rozpustSchovane, type Schovany } from './civil';
-import { bezZasuvek, hori, hreje, jeStanice, jeTreba, paliva, prazdnaStanice, proud, srovnejVybavu, tady, topeni } from './stanice';
+import { bezZasuvek, hori, hreje, jeStanice, jeTreba, paliva, prazdnaStanice, proud, srovnejVybavu, stupenKusu, tady, topeni } from './stanice';
 import { snihNaOknech, zimaNavic } from './vanice';
 import { hlasDvora, hlasSignal, objevy, zacatekKraje, zapisKr } from './krajove';
 import { adresatN, mujPytel, odstehovany } from './adresa';
@@ -48,7 +49,9 @@ import { AUT } from '../data/auta';
 import { upV } from '../data/tuning';
 import { vezeCo } from './doprava';
 import { kartonKasy, lampyVlaku, nadrazi, usadVlak } from './nadrazi';
-import { Floor, Flat, Room, MODRA, OHNE, VISI_NA } from '../world/interior';
+import { Floor, Flat, Put, Room, MODRA, OHNE, VISI_NA } from '../world/interior';
+import { planUlic } from '../world/props-obchod';
+import { prepravka } from './paluba';
 import { Level, P2, Box, Door, E_OPEN } from '../world/level';
 import { FH, Bld } from '../world/panelak';
 import { PROPS, propBox, STAVI } from '../world/props';
@@ -114,6 +117,7 @@ import { MISTNI, pojmenovana } from './nalezy';
 import { ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity } from '../data/rules';
 import type { Crew, Prisel } from '../core/state';
 import { odpracuj, stranou } from './prace';
+import { volby } from '../core/volby';
 import { rng, R, hash, clamp, lerp, type Rng } from '../core/rng';
 import { Unit, wait, SPD } from './units';
 import { clovekTady, makeNpc, odesel, say, zapomenLidi, zClovek, objednany, ulozRance } from './people';
@@ -537,6 +541,9 @@ export class Game {
     this.yv?.dispose();
     this.vozy?.dispose();
     this.vozy = null;
+    // do dalšího města přijede s hráčem
+    this.nosic?.dispose();
+    this.nosic = undefined;
     this.cam = null;
     const neu = !c.yard;
     // staví se totéž město znovu: co je na cestě, se převezme ze starého dvora
@@ -944,6 +951,7 @@ export class Game {
   look(b: Look): Look {
     const q = S.eq,
       w = weapon(),
+      z = q[S.hold === 'zbran2' ? 'zbran' : 'zbran2'],
       h = q.hlava ? it(q.hlava).look : null,
       t = q.telo ? it(q.telo).look : null,
       // kapuce patří ke kabátu z fotky; bez kabátu je člověk ve svetru
@@ -961,9 +969,27 @@ export class Game {
       vest: q.vesta ? naTelo(q.vesta.i) : false,
       stup: stupne(q),
       zb: stupZbrane(w),
+      zal: z && it(z.i).look ? { h: it(z.i).look as any, zb: stupZbrane(z) } : undefined,
+      lampa: q.svetlo ? { k: q.svetlo.i === 'petrolejka' ? 'petrolejka' : 'baterka', on: S.torch && nabiti() > 0 } : undefined,
       legs: !S.boots && this.floor ? 'papuce' : q.nohy ? (it(q.nohy).look as any) : b.legs
     };
   }
+  /** vozík, který jede za mechanikem */ private nosic?: Nosic;
+  private tikNosic(dt: number) {
+    if (!maNosic()) return;
+    const me = this.me,
+      ven = !this.floor && this.mode !== 'boj';
+    if (!this.nosic) {
+      if (!ven) return;
+      this.nosic = new Nosic();
+      this.nosic.zaHrace(me.px, me.pz, me.ry);
+      this.e.scene.add(this.nosic.root);
+    }
+    // dovnitř nejezdí: čeká, kde hráč vešel. Pod zemí a na trati vidět není
+    this.nosic.root.visible = !this.floor || this.view.root.visible;
+    this.nosic.krok(dt, me.px, me.pz, me.ry, ven, this.night(), (x, z, a) => this.view.trail.stamp(x, z, a, 0.46, 0.17));
+  }
+  /** svítí lampa, kterou má na sobě: model se mění jen při přepnutí */ private lampaSviti = false;
   dress() {
     this.me?.a.setLook(this.look(postavicka(POV[S.cls].look, S.tvar)));
   }
@@ -1102,6 +1128,8 @@ export class Game {
       hala: hala && { h: hala, proud: !!this.city.sviti || (this.yard.halaNet.get(hk(b, sec)) ?? -1) >= 0 },
       proud: !!this.city.sviti || !!this.c.houses[hk(b, sec)]?.el,
       karton: f === 0 ? kartonKasy(this.city, this.city.blds[b]) : '',
+      sklizen: prepravka(),
+      plan: this.city.blds[b].name === 'ГОРСОВЕТ' ? planUlic(this.city, this.c.houses) : '',
       pz: this.c.pz,
       topi: hori(this) && !!this.c.stations.kamna,
       snih: snihNaOknech(this.c.kraj),
@@ -1113,6 +1141,7 @@ export class Game {
       vytah: this.vytahTu(b, sec),
       svetlo: (n: number) => this.svetloBytu(b, sec, f, n),
       palandy: this.c.stations.palanda,
+      stupen: (n: number, p: Put) => stupenKusu(this.c, fk(b, sec, f, n), p),
       bydli: (n: number) => bydli(this as any, fk(b, sec, f, n))
     };
   }
@@ -1139,7 +1168,8 @@ export class Game {
           !!this.c.houses[hk(F.b.id, F.sec)]?.el,
           !!this.c.houses[hk(F.b.id, F.sec)]?.tv,
           !!F.o.vytah === !!this.vytahTu(F.b.id, F.sec),
-          this.bezProudu(F.b.id, F.sec)
+          this.bezProudu(F.b.id, F.sec),
+          (F.o.sklizen || '') === prepravka()
         ].join()
       : '';
   private postaveno = '';
@@ -1425,7 +1455,13 @@ export class Game {
   }
   async fade(f: () => void, ms = 160) {
     await this.dim(1, ms);
-    f();
+    try {
+      f();
+    } catch (e) {
+      // když se za dveřmi něco nepovede, hráč nesmí zůstat ve tmě bez ovládání
+      this.lock = false;
+      console.error('CHYBA při přechodu', e);
+    }
     await wait(40);
     void this.dim(0, ms);
   }
@@ -2071,7 +2107,7 @@ export class Game {
   }
   moodNow(sec = 2) {
     if (this.mode === 'volno') this.sudy();
-    if (!this.floor) hodinyUlice(this as any);
+    if (!this.floor) (hodinyUlice(this as any), urodaUlice(this as any));
     let m: Mood = this.floor ? naladaVlaku(naladaPodz(naladaMetra(naladaVeze(naladaUvnitr(this.floor.f))))) : naladaVenku();
     if (this.floor && this.floor.f >= 0) {
       const p = pocasi();
@@ -4090,14 +4126,19 @@ export class Game {
     tikLidi(this, dt);
     zvukSveta(this, dt);
     hlidejHlas(this as any, dt);
+    this.tikNosic(dt);
     if (!this.floor)
       for (const u of [me, ...this.units])
         if (u.path.length && u.st !== 'mrtvy') {
           const k = u.a.look.kind;
           this.view.trail.walk(u, u.px, u.pz, k === 'clovek' || k === 'najemnik' ? 'clovek' : 'zvire', u.k);
         }
-    const T = S.torch && nabiti() > 0,
-      fx = Math.sin(me.ry),
+    const T = S.torch && nabiti() > 0;
+    if (T !== this.lampaSviti) {
+      this.lampaSviti = T;
+      if (S.eq.svetlo) this.dress();
+    }
+    const fx = Math.sin(me.ry),
       fz = Math.cos(me.ry),
       y = me.y,
       tl = e.torch;
@@ -4210,6 +4251,7 @@ export class Game {
         gz += s1.z - s0.z;
       }
     }
+    e.shora = volby.shora && !this.scena ? 1 : 0;
     if (this.scena) e.goal.set(this.scena.x, this.scena.y ?? 0.9, this.scena.z);
     else if (this.cam) e.goal.set(this.cam.x, this.floor ? y + 0.6 : 0.9, this.cam.z);
     else e.goal.set(gx, y + (this.floor ? 0.6 : 0.9), gz);
@@ -4241,6 +4283,7 @@ export class Game {
       F = this.floor!,
       R = (x: number, z: number) => F.map[L.i(Math.floor(x), Math.floor(z))],
       tady = R(u.px, u.pz) === this.curRoom;
+    if (this.e.shora) return false;
     for (let k = 0.3; k < 0.95; k += 0.2) {
       const x = Math.floor(u.px + k),
         z = Math.floor(u.pz + k);
@@ -4317,7 +4360,8 @@ export class Game {
   /** Stojí mezi kamerou a tímhle místem dům (2), stroj nebo jiná velká věc (1), nebo nic (0)? */
   hidden(px: number, pz: number): number {
     if (this.floor) return 0;
-    const L = this.city.lvl;
+    const L = this.city.lvl,
+      strmo = this.e.strmost;
     let co = 0;
     for (let k = 1; k < 34; k++) {
       const x = Math.floor(px + k),
@@ -4325,7 +4369,7 @@ export class Game {
       if (!L.in(x, z)) break;
       if (!L.solid[L.i(x, z)] || L.low[L.i(x, z)]) continue;
       const b = this.city.blds.find(b => x >= b.x && z >= b.z && x < b.x + (b.dir ? b.D : b.L) && z < b.z + (b.dir ? b.L : b.D));
-      if ((b ? (b.vyska ?? b.floors * FH + 1) : 2.6) <= 1 + k * 0.92) continue;
+      if ((b ? (b.vyska ?? b.floors * FH + 1) : 2.6) <= 1 + k * strmo) continue;
       if (b) return 2;
       co = 1;
     }

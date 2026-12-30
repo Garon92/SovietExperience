@@ -71,7 +71,7 @@ export const BATCSS = `
 .vyo{position:relative;border-radius:3px;padding:12px;display:flex;flex-direction:column;min-height:0;grid-row:2/4;grid-column:2}
 .vyo h2{font-size:21px;color:var(--t1);line-height:1.05}.vyo .kdo{font:15px 'PT Mono';color:#b3a67f;margin-top:2px}.vyo .rub{display:inline-flex;align-items:center;gap:5px;color:var(--zar);align-self:flex-start}
 .vyf{position:relative;flex:1;min-height:0;margin:6px 0;border-radius:4px;background:radial-gradient(ellipse at 50% 34%,#4e4a42 0,var(--p3) 48%,var(--p0) 100%);box-shadow:inset 0 0 0 1px var(--l2),inset 0 0 40px #000c;overflow:hidden}.vyf canvas{position:absolute;left:0;top:0;cursor:grab;touch-action:none}.vyf canvas:active{cursor:grabbing}
-.vyf .lep{position:absolute;left:50%;top:5px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:3px;background:#2f4a1ce6;box-shadow:inset 0 0 0 1px #86a850,0 2px 8px #000a;color:var(--t1);font:13px 'Russo One';white-space:nowrap;cursor:pointer;z-index:2}.vyf .lep:hover{background:#3f6326}.vyf .lep .i{font-size:15px}
+.vyf .sl.uhne{box-shadow:0 0 0 2px var(--zar),0 0 14px #ff9a3a66}.vyf .sl.uhne:after{content:'do batohu';position:absolute;left:50%;top:100%;transform:translateX(-50%);padding:1px 5px;border-radius:2px;background:#000c;color:var(--zar);font:12px 'PT Mono';white-space:nowrap;z-index:3;pointer-events:none}.vyf .blz{position:absolute;left:50%;bottom:33px;margin-left:-14px;width:28px;height:28px;padding:0;border:0;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t2);font-size:16px;cursor:pointer;z-index:2;display:grid;place-items:center}.vyf .blz:hover{color:var(--t1)}.vyf .sl,.vyf .lep{transition:opacity .2s}.vyf.bliz .sl:not(:hover),.vyf.bliz .lep:not(:hover){opacity:.12}.vyf .lep{position:absolute;left:50%;top:5px;transform:translateX(-50%);display:flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:3px;background:#2f4a1ce6;box-shadow:inset 0 0 0 1px #86a850,0 2px 8px #000a;color:var(--t1);font:13px 'Russo One';white-space:nowrap;cursor:pointer;z-index:2}.vyf .lep:hover{background:#3f6326}.vyf .lep .i{font-size:15px}
 .vyf .doj{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);font:13px 'PT Mono';color:var(--t3);white-space:nowrap}.vyf .doj i{width:7px;height:7px;border-radius:50%;background:var(--l3)}.vyf .doj i.on{background:var(--zar);box-shadow:0 0 6px var(--zar)}.vyf .doj span{margin-left:4px}.vyf .doj.z{color:var(--zar)}.vyf .sl{position:absolute;width:56px;height:56px}.vyf .sl .g{font-size:27px}.vyf .sl.cil{box-shadow:inset 0 0 0 3px #a8c85a,0 0 16px #a8c85a88}
 .btc{display:grid;grid-template-columns:1fr 1fr;gap:3px 16px;font:15px 'PT Sans Narrow';font-weight:700;color:var(--t3)}.btc div{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff14;padding:1px 0}.btc b{font:400 16px 'Russo One';color:var(--t1)}.btc b i{font-style:normal;font-size:13px;margin-left:5px}.btc .p{color:var(--dobre)}.btc .m{color:var(--zle)}
 .vyd{grid-column:1;border-radius:3px;padding:10px 14px;display:flex;gap:14px;align-items:center;min-width:0}.vyd .it{width:88px;height:88px}.vyd h3{font-size:20px;color:var(--t1)}.vyd h3 small{font:14px 'PT Mono';margin-left:8px}.vyd .fa{display:flex;flex-wrap:wrap;gap:2px 14px;font:16px 'PT Sans Narrow';font-weight:700;color:var(--t2);margin-top:3px}.vyd .na{font:15px/1.15 'PT Mono';color:#c1a86a;margin-top:4px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.vyd .zam{display:inline-flex;vertical-align:-4px;margin-left:9px;font-size:19px;color:var(--t3);opacity:.6}.vyd .zam:hover{opacity:1}.vyd .zam.on{color:var(--zle);opacity:1}.vyd .kns{margin-left:auto;flex:none;text-align:center;cursor:help}.vyd .kns small{display:block;font:13px 'PT Mono';color:#c1a86a;margin-bottom:4px}.vyd .kns span{display:flex;align-items:center;box-shadow:inset 0 0 0 1px var(--l3);border-radius:3px;background:var(--kar2)}.vyd .kns button{width:30px;height:32px;font:20px 'PT Mono';color:var(--t2)}.vyd .kns button:hover{background:var(--kar2)}.vyd .kns b{min-width:40px;font:400 17px 'Russo One';color:var(--t1);cursor:pointer;line-height:32px}
@@ -425,12 +425,12 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     return [...o.values()];
   };
   const telo = () => {
-    F.querySelectorAll('.sl,.lep,.doj').forEach(x => x.remove());
+    F.querySelectorAll('.sl,.lep,.doj,.blz').forEach(x => x.remove());
     const dj = dojem().n,
       dc = rodem(DOJEM[dj][0], S.zena);
     F.insertAdjacentHTML(
       'beforeend',
-      `<div class="doj ${dj > 2 ? 'z' : ''}" data-tip="${dc}|${DOJEM[dj][1]}">${'<i class="on"></i>'.repeat(dj)}${'<i></i>'.repeat(4 - dj)}<span>${dc}</span></div>`
+      `<div class="doj ${dj > 2 ? 'z' : ''}" data-tip="${dc}|${DOJEM[dj][1]}">${'<i class="on"></i>'.repeat(dj)}${'<i></i>'.repeat(4 - dj)}<span>${dc}</span></div><button class="blz" data-blz="1" data-tip="Zblízka|Přiblíží obličej a zase celou postavu. Jde to i kolečkem.">${ic('search')}</button>`
     );
     const lep = lepsi();
     if (lep.length)
@@ -443,7 +443,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     for (const [k, i, t, st] of MISTA) {
       const s = S.eq[k],
         d = document.createElement('div');
-      d.className = `sl q${s?.q || 0} ${s && s === sel ? 'on' : ''}`;
+      const jde = !!s && !!sel && kde !== 'eq' && (it(sel).slot === 'zbran' ? mistoZbrani(sel) : it(sel).slot) === k;
+      d.className = `sl q${s?.q || 0} ${s && s === sel ? 'on' : ''} ${jde ? 'uhne' : ''}`;
       d.style.cssText = st;
       d.dataset.s = k;
       d.dataset.tt = t;
@@ -466,7 +467,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
   const zkus = (s: St) => {
     const d = it(s),
       drzi = S.hold,
-      k: Slot = d.slot === 'zbran' ? mistoZbrani() : d.slot!,
+      k: Slot = d.slot === 'zbran' ? mistoZbrani(s) : d.slot!,
       o = S.eq[k];
     S.eq[k] = s;
     if (k === 'zbran' || k === 'zbran2') S.hold = k;
@@ -875,6 +876,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       G.save();
       return kresli();
     }
+    if (t.closest('[data-blz]')) return void fig.priblizit();
     if (t.closest('[data-lep]')) {
       for (const [s, k] of lepsi()) ui.equip(s, sada(k));
       fig.look(vzhled());

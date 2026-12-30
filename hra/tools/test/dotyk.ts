@@ -106,6 +106,7 @@ function nova(id = 'vorkuta', seed = 171995) {
       pass: (m: number) => (S.t += m),
       ui: {
         toast: (t: string) => zpravy.push(t),
+        proKoho: (_: any, f: any) => f(),
         float: bez,
         hud: bez,
         banner: bez,

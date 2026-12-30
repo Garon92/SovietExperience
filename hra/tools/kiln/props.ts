@@ -30,6 +30,8 @@ type O = {
   ry?: number;
   on?: boolean;
   broken?: boolean;
+  /** sklizená úroda */ skl?: boolean;
+  /** stupeň vybavení domova; pole = jeden na každé políčko */ st?: number[];
   snow?: number;
   night?: number;
   lab?: boolean;
@@ -73,10 +75,10 @@ function light(s: THREE.Scene, r: number, c: THREE.Vector3, night = 0) {
   q.updateProjectionMatrix();
   s.add(sun, sun.target, sky);
 }
-function make(k: PropKind, seed: number, o: O) {
+function make(k: PropKind, seed: number, o: O, i = 0) {
   const g = new GB(seed);
   const t0 = performance.now();
-  addProp(g, k, seed, { on: o.on, broken: o.broken });
+  addProp(g, k, seed, { on: o.on, broken: o.broken, st: o.st?.[i % o.st.length], skl: o.skl });
   const ms = performance.now() - t0;
   const geo = g.build();
   return { geo, tris: g.tris, ms };
@@ -84,7 +86,7 @@ function make(k: PropKind, seed: number, o: O) {
 const inside = (k: PropKind) => SETS.nabytek.includes(k);
 function show(o: O = {}) {
   const kinds = o.k ?? SETS[Q.get('set') || 'ulice'],
-    n = o.seeds ?? 1,
+    n = o.st?.length ?? o.seeds ?? 1,
     list = kinds.flatMap(k => Array.from({ length: n }, (_, i) => [k, (o.seed ?? 1) + i] as const)),
     cw = o.cw ?? 300,
     ch = o.ch ?? 250,
@@ -99,7 +101,7 @@ function show(o: O = {}) {
   const info: Record<string, any> = {};
   list.forEach(([k, seed], i) => {
     const P = PROPS[k],
-      { geo, tris, ms } = make(k, seed, o),
+      { geo, tris, ms } = make(k, o.st ? (o.seed ?? 1) : seed, o, i),
       m = new THREE.Mesh(geo, inside(k) ? ins : outs),
       s = new THREE.Scene();
     m.castShadow = m.receiveShadow = true;

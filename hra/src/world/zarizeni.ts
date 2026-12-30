@@ -215,7 +215,14 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
     P('psaci_stul');
     P('krabice');
   },
-  prepazky({ R, M, N, P, sv }) {
+  prepazky({ F, R, M, N, P, sv }) {
+    // podle cedule: za přepážkami pošty se třídí, na radnici visí plán města a světlá místa po tom, co se sundalo
+    const dal = (F.b.name === 'ПОЧТА' && ['trideni', 'vozik_posta', 'pytle_posta']) || (F.b.name === 'ГОРСОВЕТ' && ['plan_ulic', 'otisky_zed']) || [];
+    F.navic(R, () =>
+      dal.forEach(
+        k => P(k, { walls: 'NW', on: sv }) || (k !== 'otisky_zed' && P(k, { walls: 'NW', mid: true, on: sv })) || (k === 'pytle_posta' && P(k))
+      )
+    );
     // kde jsou v zadní zdi okna nebo dveře, stojí přepážky v řadě před ní
     if (N('prepazka', 4, { walls: 'NW', on: sv }) < 2) M('prepazka', 4, 3, { okraj: 1, n: Math.max(2, Math.floor((R.x1 - R.x0 - 1) / 4)), on: sv });
     M('lavice_cekarna', 4, 2, { okraj: 1, n: 4 });
@@ -785,13 +792,20 @@ export const DOPLNKY: Partial<Record<RT, Fn>> = {
     P('lednice', { walls: 'NW' });
     P('kvetina');
   },
-  obchod({ M, N, P, sv }) {
+  obchod({ F, M, N, P, sv }) {
+    // co visí nade dveřmi, to je vidět i uvnitř; skrýší je všude stejně
+    const n = F.b.name,
+      regal = n === 'ХЛЕБ' ? 'regal_chleb' : 'regal';
+    if (n === 'ХЛЕБ')
+      P('okno_vydej', { walls: 'N', on: sv }) || P('okno_vydej', { walls: 'W', on: sv }) || P('okno_vydej', { walls: 'NW', mid: true, on: sv });
+    if (n === 'МОЛОКО') P('prepravky', { walls: 'NW' });
     N('pult_obchod', 2);
     P('kasa');
-    M('regal', 3, 3, { okraj: 1, n: 6 });
-    P('mrazak', { on: sv });
-    N('regal', 2, { walls: 'NW' });
-    N('krabice', 2);
+    M(regal, n === 'ХЛЕБ' ? 4 : 3, 3, { okraj: 1, n: n === 'ХЛЕБ' ? 4 : 6 });
+    if (n === 'ТОВАРЫ') P('vitrina_zamek', { walls: 'NW', on: sv }) || P('vitrina_zamek', { walls: 'NW', mid: true, on: sv });
+    else if (n !== 'ХЛЕБ') P('mrazak', { on: sv });
+    N(regal, n === 'ХЛЕБ' ? 3 : 2, { walls: 'NW' });
+    N('krabice', n === 'ХЛЕБ' ? 5 : 2);
   },
   sklad({ N, r }) {
     N('regal', 3, { walls: 'NWE' });

@@ -368,10 +368,10 @@ export function rozsir(E: Estate, i: number, jm: string) {
   // na hlavní ulici zastavuje tramvaj
   if (V) {
     m.vec('zastavka', W0 + NOVA * 0.45, a0 - 2.4, 0, { on: true });
-    m.vec('tramvaj', W0 + NOVA * 0.5, a0 + 1.6, 0, { on: true });
+    m.tramvaj(W0 + NOVA * 0.5, a0 + 1.6, W0 + 2, W, false, { on: true });
   } else {
     m.vec('zastavka', a0 - 2.4, H0 + NOVA * 0.62, Math.PI / 2, { on: true });
-    m.vec('tramvaj', a0 + 1.6, H0 + NOVA * 0.66, Math.PI / 2, { on: true });
+    m.tramvaj(a0 + 1.6, H0 + NOVA * 0.66, H0 + 2, H, true, { on: true });
   }
   m.kolem(K.strom, V ? W0 + 4 : W / 2, V ? H / 2 : H0 + 4, V ? 5 : W / 2 - 4, Math.round((V ? H : W) / 14), { R2: V ? H / 2 - 4 : 5 });
   // obrubníky jen podél nových ulic

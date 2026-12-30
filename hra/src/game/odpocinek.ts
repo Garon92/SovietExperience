@@ -2,12 +2,15 @@
 import { hour, type Crew } from '../core/state';
 import type { Anim } from '../render/actors';
 import type { Prop as Put } from '../world/estate';
+import type { Bld } from '../world/panelak';
+import { PROPS } from '../world/props';
+import { lerp } from '../core/rng';
 import { bod, mistaKSezeni, SEDADLA, zacni } from './cinnost';
 import type { Game } from './game';
 import { zdravy } from './parta';
 import { kteryZaves } from '../world/hybe';
 import { maDomov } from './svet';
-import { SPD, tempo, type Unit } from './units';
+import { SPD, tempo, wait, type Unit } from './units';
 
 type P2 = [number, number];
 /** Jak to u věci vypadá: kde hráč je v čase t (vteřiny), všechno v souřadnicích věci. */
@@ -101,6 +104,83 @@ const JAK: Record<string, (me: P2, p: Put, G: Game) => Misto> = {
 const HREJE = new Set(['trubka', 'trubka_brana', 'horak', 'ohniste']);
 /** Dá se tu odpočívat tak, aby to bylo vidět? */
 export const jeVidet = (k: string) => !!(JAK[k] || SEDADLA[k] || HREJE.has(k) || mistaKSezeni({ k, x: 0, z: 0, ry: 0 } as never).length);
+/** Kde se na vyhlídku leze: jak daleko od středu je žebřík a kam až po něm je vidět. Kde se chodí vnitřkem, tam hráč zmizí ve dveřích. */
+const ZEBRIK: Record<string, [number, number]> = {
+  jerab_vez: [1.25, 7],
+  jerab: [1.4, 6],
+  hlidkova_vez: [1.35, 5.2],
+  vodojem: [1.1, 7],
+  stozar_vn: [1.2, 7],
+  ruske_kolo: [1.3, 6],
+  tezni_vez: [1.6, 7]
+};
+/** Výstup na vyhlídku. Hráč leze, kamera stoupá s ním a nahoře se rozhlédne po městě. */
+export function vystup(G: Game, p: Put): { nahore(domy: Bld[]): Promise<void>; dolu(): void } {
+  const me = G.me;
+  if (SPD.sim || !me?.a) return { nahore: async () => {}, dolu: () => {} };
+  const D = PROPS[p.k],
+    sw = Math.abs(Math.round(Math.sin(p.ry))) === 1,
+    [od, vys] = ZEBRIK[p.k] || [(sw ? D.w : D.d) / 2, 0],
+    zpet: P2 = [me.x, me.z],
+    ppm = G.basePpm(),
+    sc = (G.scena = { x: me.px, z: me.pz, y: 0.9, ppm: ppm * G.zoom });
+  let bezi = true,
+    t = 0,
+    t0 = performance.now();
+  me.path = [];
+  // na žebřík je vidět zepředu, na schody uvnitř ne: tam zbude jen kamera, která stoupá po zdi
+  me.px = p.x;
+  me.pz = p.z + od;
+  me.ry = me.tr = Math.PI;
+  me.play(vys ? 'leze' : 'walk');
+  const krok = () => {
+    if (!bezi) return;
+    const n = performance.now();
+    t += Math.min(0.1, (n - t0) / 1000) * tempo();
+    t0 = n;
+    const k = Math.min(1, t / 3.4),
+      h = Math.min(D.h * 0.8, vys || D.h * 0.8) * k;
+    me.dy = vys ? h : 0;
+    if (!vys && t > 0.25) me.a.root.visible = false;
+    me.place();
+    sc.x = lerp(sc.x, p.x, 0.06);
+    sc.z = lerp(sc.z, p.z + od, 0.06);
+    sc.y = 0.9 + h * 0.92;
+    requestAnimationFrame(krok);
+  };
+  krok();
+  const dolu = () => {
+    bezi = false;
+    if (G.scena === sc) G.scena = null;
+    me.a.root.visible = true;
+    me.dy = 0;
+    me.at(...zpet);
+    me.klidne();
+  };
+  return {
+    dolu,
+    async nahore(domy) {
+      bezi = false;
+      const y0 = sc.y,
+        m0 = sc.ppm,
+        L = domy.slice(0, 9);
+      for (let i = 1; i <= 42 && G.scena === sc; i++) {
+        const q = i / 42,
+          e = q * q * (3 - 2 * q);
+        sc.ppm = m0 + (ppm * 0.34 - m0) * e;
+        sc.y = y0 + (Math.min(D.h, 9) - y0) * e;
+        // domy, které odsud hráč vidí poprvé, se jeden po druhém ohlásí
+        if (i > 14 && i % 3 === 0) {
+          const b = L.shift();
+          if (b) G.ui.float([b.x + (b.dir ? b.D : b.L) / 2, b.floors * 2.8 + 2, b.z + (b.dir ? b.L : b.D) / 2], b.name || 'č. ' + b.no, '#f0e2b4');
+        }
+        await wait(40);
+      }
+      if (G.scena === sc) await wait(1500);
+      dolu();
+    }
+  };
+}
 /** S kým se dá hrát: kdo stojí poblíž, jinak doma ten, kdo má zrovna čas. */
 export function souper(G: Game): { u?: Unit; q?: Crew; jm: string } | null {
   const u = G.units

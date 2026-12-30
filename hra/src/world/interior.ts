@@ -33,6 +33,7 @@ import { vybavaUvnitr } from './vlak-vnitrek';
 import { plastVlaku } from './vlak-plast';
 import { OTEVRENE } from './vozy-pancir';
 import { stupen } from '../data/tuning';
+import { sachta } from './sachta';
 import { bezPricek, dilyHaly, HalaO, kresliHalu, tocHalu, Vnitrek, zaridHalu } from './hala';
 /** Co do domu, který si lidé zrovna postavili, nepatří. */
 const ZPUSTLE = new Set<string>(['sut', 'sut_velka', 'ohorely']);
@@ -144,9 +145,9 @@ const PODOB = 7,
   STROP = 7e6,
   odlitky = new Map<string, Odlitek>();
 let cisel = 0;
-function odlitek(k: PropKind, seed: number, on?: boolean, broken?: boolean, txt?: string): Odlitek {
+function odlitek(k: PropKind, seed: number, on?: boolean, broken?: boolean, txt?: string, st = 0): Odlitek {
   const s = 1 + (seed % PODOB),
-    klic = `${k}${s}${on ? '*' : on === undefined ? '' : '-'}${broken ? '!' : ''}${txt ?? ''}`;
+    klic = `${k}${s}${on ? '*' : on === undefined ? '' : '-'}${broken ? '!' : ''}${st > 1 ? '^' + st : ''}${txt ?? ''}`;
   let o = odlitky.get(klic);
   if (o) {
     // naposledy použité na konec, zapomíná se od začátku
@@ -155,7 +156,7 @@ function odlitek(k: PropKind, seed: number, on?: boolean, broken?: boolean, txt?
     return o;
   }
   const g = new GB(s * 7919);
-  addProp(g, k, s * 7919, { on, broken, txt });
+  addProp(g, k, s * 7919, { on, broken, txt, st });
   o = g.odlij();
   odlitky.set(klic, o);
   cisel += o.p.length * 3.3;
@@ -234,6 +235,8 @@ export class Floor {
       /** jak vysoko je na oknech sníh z velké vánice, 0–1 */ snih?: number;
       /** město svítí, proud jde do každé zásuvky */ proud?: boolean;
       /** co stojí na kartonu, který visí v okénku staré nádražní pokladny */ karton?: string;
+      /** plán tohohle města na zeď radnice: velikost a domy, ve kterých už někdo byl nebo se v nich svítí */ plan?: string;
+      /** co je dnes ráno v přepravce ve skleníku: „okurky:2,brambory:2“ */ sklizen?: string;
       /** podzemí pod městem: jde agregát, je odčerpáno, je hráčovo srdce */ pz?: { sv?: 1; vo?: 1; sr?: 1 };
       /** v hráčově bytě ještě nejde proud: lampy jsou tmavé */ bezProudu?: boolean;
       /** čím svítí okno bytu: teplá = lidé, MODRA = televize, nic = tma */ svetlo?: (flat: number) => number | undefined;
@@ -242,6 +245,7 @@ export class Floor {
       /** veřejný dům, který postavili hráčovi lidé: je zařízený a uklizený, nic se v něm nerozpadá a není v něm co hledat */ zije?: boolean;
       /** hráč dal vchodu televizor */ tv?: boolean;
       /** v domě je výtah: jede, nebo stojí */ vytah?: boolean;
+      /** stupeň vybavení domova, které hráč postavil: od druhého je na něm vidět, co přibylo */ stupen?: (flat: number, p: Put) => number;
       /** stupeň paland a ve kterém bytě bydlí hráčovi lidé */ palandy?: number;
       bydli?: (flat: number) => boolean;
       /** patro přestavěné na halu */ hala?: HalaO;
@@ -250,7 +254,7 @@ export class Floor {
   ) {
     const r = (this.r = rng(hash([seed, b.id, sec, f].join('/')))),
       t0 = b.styl ? patro(b, sec, f) : b.tpl[sec],
-      t = (this.t = o.hala ? bezPricek(t0) : t0),
+      t = (this.t = o.hala ? bezPricek(t0, f === 0, b.styl ? jeByty(b) : !b.name && b.kind !== 'kotelna') : t0),
       tw = t.rows[0].length,
       // sklep pod svým vchodem leží přesně pod ním, ostatní podzemí má vlastní místo
       hlub = f < 0 && !podVchodem(b, f),
@@ -343,6 +347,9 @@ export class Floor {
       for (const c of 'qhH') if (has(c)) pairs.push(['0', c]);
     }
     this.planSchodu();
+    // výtah má na všech patrech totéž místo: dveře se mu vyhnou a nic se před něj nepostaví
+    const sa = o.vytah !== undefined && f >= 0 ? sachta(b, sec) : null,
+      vytah: P2 | null = sa && (dir ? [L.ox + sa.r, L.oz + tw - 1 - sa.c] : [L.ox + sa.c, L.oz + sa.r]);
     const sch = new Set(this.nova ? [this.up, this.down, this.jine].flatMap(q => (q ? q.tiles.map(p => L.i(...p)) : [])) : []);
     for (const [a, c] of pairs) {
       const cand: { x: number; z: number; side: 'N' | 'W'; s: number }[] = [];
@@ -364,7 +371,14 @@ export class Floor {
             cand.push({ x, z, side: s, s: b.kind === 'souprava' ? +(z === L.oz + 2) : r() + (ends ? 0 : 0.6) });
           }
       if (!cand.length) continue;
-      const e = cand.sort((p, q) => q.s - p.s)[0],
+      const jinde = vytah
+        ? cand.filter(
+            p =>
+              !(p.x === vytah[0] && p.z === vytah[1]) &&
+              !(p.side === 'N' ? p.x === vytah[0] && p.z - 1 === vytah[1] : p.x - 1 === vytah[0] && p.z === vytah[1])
+          )
+        : cand;
+      const e = (jinde.length ? jinde : cand).sort((p, q) => q.s - p.s)[0],
         ra = this.map[L.i(e.x, e.z)],
         rb = this.map[L.i(e.side === 'N' ? e.x : e.x - 1, e.side === 'N' ? e.z - 1 : e.z)],
         byt = flats && a === '0',
@@ -465,6 +479,26 @@ export class Floor {
     if (f >= 0 && !jurta && dir === 1 && sec === b.tpl.length - 1) for (const q of runs(t0, 'R')) mark(q, i => L.setEdge(L.ox + i, L.oz, 'N', E_WIN));
     this.rooms.forEach(() => this.geo.push({ g: new GB(r.int(1, 1e9)), w: new GB(r.int(1, 1e9)) }));
     this.stairs();
+    const uV = vytah && this.room(...vytah);
+    if (uV && sa) {
+      const [dx, dz] = dir ? [sa.dr, -sa.dc] : [sa.dc, sa.dr];
+      this.keep.add(L.i(...vytah));
+      this.add(
+        {
+          k: 'vytah',
+          x: vytah[0] + 0.5,
+          z: vytah[1] + 0.5,
+          ry: dz < 0 ? 0 : dz > 0 ? Math.PI : dx < 0 ? Math.PI / 2 : -Math.PI / 2,
+          seed: hash([b.id, sec, 'v'].join('/')) || 1,
+          on: !!o.vytah,
+          broken: !o.vytah,
+          room: uV.id
+        },
+        ...vytah,
+        1,
+        1
+      );
+    }
     if (o.hala) this.hala = zaridHalu(this, o.hala);
     else this.furnish();
     this.palandyLidem();
@@ -474,8 +508,10 @@ export class Floor {
     const okna = f >= 0 && o.svetlo ? [1, 2].filter(n => !o.own?.has(n)).map(n => [n, o.svetlo!(n)] as const) : [];
     for (const [n, w] of okna) if (w === MODRA) this.telka(n);
     if (o.gone) this.strip(o.gone);
-    if (o.vytah !== undefined && f >= 0) this.naPodestu('vytah', 'v', !!o.vytah);
+    if (o.vytah !== undefined && f >= 0 && !this.puts.some(p => p.k === 'vytah')) this.naPodestu('vytah', 'v', !!o.vytah);
     if (o.tv) this.naPodestu('tv_vchod', 'tv', true);
+    if (o.sklizen) for (const p of this.puts) if ((p.k as string) === 'bedna_sklizne') p.txt = o.sklizen;
+    if (o.plan) for (const p of this.puts) if (p.k === 'plan_ulic') p.txt = o.plan;
     if (o.karton) for (const p of this.puts.filter(p => p.k === 'pokladna').slice(0, 1)) ((p.txt = o.karton), (p.on = false));
     for (const [n, w] of okna) if (w !== undefined) this.rozsvit(n, w === MODRA ? 0x8fc7ff : undefined);
     this.zavriKouty();
@@ -1469,7 +1505,11 @@ export class Floor {
         p.z,
         g => {
           g.t(0, 0, odZdi(p.k));
-          zestarni(g.otiskni(odlitek(p.k, p.seed, p.on, p.broken, p.txt)), this.styl(this.rooms[p.room])?.stav, y);
+          zestarni(
+            g.otiskni(odlitek(p.k, p.seed, p.on, p.broken, p.txt, this.o.stupen?.(this.rooms[p.room]?.flat, p))),
+            this.styl(this.rooms[p.room])?.stav,
+            y
+          );
         },
         p.ry
       );
