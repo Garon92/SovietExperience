@@ -2,8 +2,8 @@
 // Rozvržení města se tím nemění: hledá se volné místo a nové věci jdou vždycky až na konec seznamu.
 import { KRATER_VAL } from './kratery';
 import { vTrati } from './trat-mesta';
-import { zaber, type Estate, type Prop } from './estate';
-import { PROPS, LIGHTS, propBox } from './props';
+import { dropProp, zaber, type Estate, type Prop } from './estate';
+import { PROPS, LIGHTS, STAVI, propBox } from './props';
 import type { PropKind, PropDef } from './props';
 import { hash } from '../core/rng';
 import type { P2 } from './level';
@@ -13,9 +13,12 @@ const LAMPY = new Set(
   (
     'lampa_ulice lucerna hodiny_ulice poutac kiosek tramvaj trolejbus rozhlas telefon_boudy automat_voda plakatovaci_sloup tabule_cti mozaika_zed ' +
     'stela_mesto pomnik_raketa pomnik_tank pomnik_delnik jeviste letni_kino ruske_kolo lanovka jerab jerab_vez staveniste majak minaret vodojem radar ' +
-    'antena_talir nadrazi metro silo hraz tezni_vez pumpa chladici_vez rampa vysoka_pec panev ingoty'
+    'antena_talir nadrazi metro silo hraz prehrada tezni_vez pumpa chladici_vez chladici_vez_mala rampa vysoka_pec panev ingoty'
   ).split(' ')
 );
+/** Co velké věci ustoupí: stromy, vraky a drobnosti, na kterých nic nestojí. */
+export const USTOUPI =
+  /^(smrk|briza|topol|borovice|cypris|saxaul|ker|krovi|parez|lavicka|sut|barel|kamen|panel_lezi|vrak|snehulak|popelnice|kontejner|budka|autobus|pneu|krabice|cihly|prkna)/;
 /** Půdorysy domů. */
 export const obrysyDomu = (E: Estate): Q4[] => E.blds.map(b => [b.x, b.z, b.x + (b.dir ? b.D : b.L), b.z + (b.dir ? b.L : b.D)]);
 /** Voda, na které se dá plout: řeka nebo jezero, ne zatopená ulice ani kaluž. */
@@ -118,10 +121,11 @@ export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { 
     L = E.lvl;
   zaber(E, p);
   E.props.push(p);
-  if (k === 'rampa') uRampy(E, p);
+  const stavi = STAVI.test(o.txt || '');
+  if (k === 'rampa' && !stavi) uRampy(E, p);
   if (o.on) svetlo(E, p);
   // co k městu přibylo, se pozná podle místa: v pořadí by po něm klíč zdědilo něco jiného
-  if (d.box)
+  if (d.box && !stavi)
     L.boxes.push({
       id: ['u', k, x.toFixed(1), z.toFixed(1)].join('@'),
       bylo: 'u' + L.boxes.length,
@@ -172,9 +176,12 @@ const kde = (p: Prop, l: { x?: number; z?: number }): P2 => {
     c = Math.cos(p.ry);
   return [p.x + s * (l.z || 0) + c * (l.x || 0), p.z + c * (l.z || 0) - s * (l.x || 0)];
 };
+/** Čím věc svítí. Na staveništi visí jedna silná lampa vpředu, ať se staví cokoliv. */
+const svetloVeci = (p: Prop) =>
+  STAVI.test(p.txt || '') ? { color: 0xffc27a, int: 9, dist: 13, y: 2.6, x: 0, z: PROPS[p.k].d / 2 + 0.5, flicker: undefined } : LIGHTS[p.k];
 /** Bodové světlo k rozsvícené věci. */
 export function svetlo(E: Estate, p: Prop) {
-  const l = LIGHTS[p.k];
+  const l = svetloVeci(p);
   if (!l) return;
   const [x, z] = kde(p, l);
   E.lamps.push({ x, y: l.y, z, color: l.color, int: l.int, dist: l.dist, flicker: l.flicker, od: p });
@@ -188,7 +195,7 @@ export function zapal(E: Estate, k: string): Prop | undefined {
   return p;
 }
 const bezSvetla = (E: Estate, p: Prop) => {
-  const l = LIGHTS[p.k];
+  const l = svetloVeci(p);
   if (!l) return;
   const [x, z] = kde(p, l);
   E.lamps = E.lamps.filter(q => (q.od && q.od !== p) || Math.abs(q.x - x) > 0.05 || Math.abs(q.z - z) > 0.05 || Math.abs(q.y - l.y) > 0.05);
@@ -282,7 +289,7 @@ export function dopln(
     opravene: number;
     sviti: boolean;
     /** město svítit umí, ale vyhláška ho zatemnila */ tma?: boolean;
-    nove?: [string, number, number, number][];
+    nove?: Nove[];
     svicky?: string[];
     stav?: Stav;
   }
@@ -330,6 +337,10 @@ export function dopln(
     if (p) pridej(E, 'kolonka', p[0], p[1]);
   }
   for (const q of o.nove || []) {
+    if (q[4] !== undefined && PROPS[q[0] as PropKind]) {
+      stavbaNaMisto(E, q, dvur);
+      continue;
+    }
     if (!PROPS[q[0] as PropKind] || (q[0] === 'rampa' && opravRampu(E))) continue;
     if (q[1] < 0) {
       const p = mistoPro(E, q[0], dvur);
@@ -357,11 +368,130 @@ export function nastenkaKTrhu(E: Estate) {
     p = kde(U_TRHU - 5) || kde(30);
   if (p) pridej(E, 'nastenka', p[0], p[1]);
 }
-/** Kam s novou věcí: hráz k vodě, velké věci na kraj, ostatní k náměstí. */
-export function mistoPro(E: Estate, k: string, vyhni?: (x: number, z: number) => boolean): P2 | null {
+/** Kam s novou věcí: velké věci na kraj, ostatní k náměstí. */
+export function mistoPro(E: Estate, k: string, vyhni?: (x: number, z: number) => boolean, ustoupi?: RegExp): P2 | null {
   const d = PROPS[k as PropKind],
-    velka = Math.max(d.w, d.d) > 7,
-    v = k === 'hraz' && E.voda?.length ? E.voda[0] : null,
-    [x, z] = v ? [(v[0] + v[2]) / 2, v[3] + 6] : velka ? [E.w * 0.7, E.h * 0.3] : stred(E);
-  return najdiMisto(E, k, x, z, { max: 110, vyhni }) || najdiMisto(E, k, E.w / 2, E.h / 2, { max: 120 });
+    [x, z] = Math.max(d.w, d.d) > 7 ? [E.w * 0.7, E.h * 0.3] : stred(E);
+  return najdiMisto(E, k, x, z, { max: 110, vyhni, ustoupi }) || najdiMisto(E, k, E.w / 2, E.h / 2, { max: Math.max(E.w, E.h), vyhni, ustoupi });
+}
+// ═════════ velké stavby ═════════
+/** Věc, která do města přibyla: [co, x, z, otočení, etapa]. Etapu mají jen velké stavby: st0 až st3 se staví, jinak už stojí. */
+export type Nove = [string, number, number, number, string?];
+/** Když se velké dílo do města nevejde, postaví se menší. */
+export const MENSI: Record<string, string> = { chladici_vez: 'chladici_vez_mala', prehrada: 'hraz' };
+/** Jak vypadá dílo, když je hotové: nová hráz ani věž nemá rozbitý okraj. */
+export const hotove = (k: string) => (/^(chladici_vez|prehrada)$/.test(k) ? 'cele' : '');
+/** Hráz stojí napříč řekou, patami na obou březích, dál od mostů, lávek a mola. */
+function presReku(E: Estate, k: string, vyhni?: (x: number, z: number) => boolean): [number, number, number] | null {
+  const { w: D, d: T } = PROPS[k as PropKind],
+    [sx, sz] = stred(E),
+    L = E.lvl,
+    lehke = new Set<number>(),
+    kryje = (R: Q4[] | undefined, a: number, b: number, c: number, e: number) => (R || []).some(q => a < q[2] && c > q[0] && b < q[3] && e > q[1]),
+    mokro = (x: number, z: number) => kryje(E.voda, x, z, x + 1, z + 1),
+    veci = E.props.filter(p => !p.off && !(USTOUPI.test(p.k) && !mokro(Math.floor(p.x), Math.floor(p.z))));
+  for (const p of E.props) {
+    if (p.off || !USTOUPI.test(p.k)) continue;
+    const b = propBox(p);
+    for (let j = b.z; j < b.z + b.h; j++) for (let i = b.x; i < b.x + b.w; i++) if (L.in(i, j)) lehke.add(L.i(i, j));
+  }
+  let nej: [number, number, number] | null = null,
+    kde = Infinity;
+  for (const q of hlubina(E)) {
+    // řeka teče podél delší strany
+    const podelX = q[2] - q[0] >= q[3] - q[1],
+      [a0, a1, b0, b1] = podelX ? [q[0], q[2], q[1], q[3]] : [q[1], q[3], q[0], q[2]],
+      kraj = podelX ? E.h : E.w;
+    if (b1 - b0 > D - 1) continue;
+    // u široké vody je druhý břeh až za hranou mapy: hráz tam doběhne
+    const b = b1 >= kraj - 1 ? b0 - 3 + D / 2 : b0 <= 1 ? b1 + 3 - D / 2 : Math.round((b0 + b1) / 2);
+    for (let a = Math.ceil(a0 + T / 2 + 1); a <= a1 - T / 2 - 1; a++) {
+      const [x, z] = podelX ? [a, b] : [b, a],
+        [w, h] = podelX ? [T, D] : [D, T],
+        X = x - w / 2,
+        Z = z - h / 2,
+        dal = Math.hypot(x - sx, z - sz);
+      if (dal >= kde || vyhni?.(x, z)) continue;
+      // od mostů dál, k nábřežní ulici smí patou až k obrubníku
+      const [mx, mz] = podelX ? [5, 1] : [1, 5];
+      if (kryje(E.roads, X - mx, Z - mz, X + w + mx, Z + h + mz) || kryje(E.koleje, X - 3, Z - 3, X + w + 3, Z + h + 3)) continue;
+      if (kryje(E.lavky, X - 3, Z - 3, X + w + 3, Z + h + 3) || vTrati(E, X - 1, Z - 1, X + w + 1, Z + h + 1)) continue;
+      if (E.kot && Math.hypot(E.kot.p[0] - x, E.kot.p[1] - z) < 26) continue;
+      if (E.entries.some(e => e.out[0] > X - 4 && e.out[0] < X + w + 4 && e.out[1] > Z - 4 && e.out[1] < Z + h + 4)) continue;
+      if (E.spots.some(s => s.x > X - 3 && s.x < X + w + 3 && s.z > Z - 3 && s.z < Z + h + 3)) continue;
+      let jde = true;
+      for (let j = Math.floor(Z); jde && j < Z + h; j++)
+        for (let i = Math.floor(X); i < X + w; i++)
+          if (L.in(i, j) && !mokro(i, j) && L.solid[L.i(i, j)] && !lehke.has(L.i(i, j))) {
+            jde = false;
+            break;
+          }
+      if (!jde) continue;
+      if (
+        veci.some(p => {
+          const o = propBox(p);
+          return o.x < X + w + 1 && o.x + o.w > X - 1 && o.z < Z + h + 1 && o.z + o.h > Z - 1;
+        })
+      )
+        continue;
+      kde = dal;
+      // přelivem ke kameře, ať je vidět, jak přes hráz teče voda
+      nej = [x, z, podelX ? Math.PI / 2 : 0];
+    }
+  }
+  return nej;
+}
+/** Parcela pro velkou stavbu: vybere se jednou, na začátku, a na tom místě stavba i zůstane. */
+export function parcela(E: Estate, k: string, vyhni?: (x: number, z: number) => boolean): Nove | null {
+  for (const v of [k, MENSI[k]]) {
+    if (!v) continue;
+    if (v === 'prehrada' || v === 'hraz') {
+      const p = presReku(E, v, vyhni);
+      if (p) return [v, ...p];
+      continue;
+    }
+    if (v === 'lokomotiva') {
+      // k nádraží nebo aspoň ke kolejím, a podél nich
+      const [sx, sz] = stred(E),
+        blizko = (q: Q4): P2 => [Math.min(Math.max(sx, q[0]), q[2]), Math.min(Math.max(sz, q[1]), q[3])],
+        t = (E.koleje || [])
+          .slice()
+          .sort((a, b) => Math.hypot(blizko(a)[0] - sx, blizko(a)[1] - sz) - Math.hypot(blizko(b)[0] - sx, blizko(b)[1] - sz))[0],
+        ry = t && t[3] - t[1] > t[2] - t[0] ? Math.PI / 2 : 0,
+        p = t && najdiMisto(E, v, ...blizko(t), { max: 45, vyhni, ry, ustoupi: USTOUPI });
+      if (p) return [v, p[0], p[1], ry];
+    }
+    const p = mistoPro(E, v, vyhni, USTOUPI);
+    if (p) return [v, p[0], p[1], 0];
+  }
+  return null;
+}
+/** Postaví velkou stavbu v její etapě. Vrátí ji a s ní i to, co jí muselo ustoupit; když pro ni není místo, tak nic. */
+export function stavbaNaMisto(E: Estate, q: Nove, vyhni?: (x: number, z: number) => boolean): { p: Prop; pryc: Prop[] } | null {
+  const st = STAVI.test(q[4] || ''),
+    stara = q[0] === 'rampa' && q[1] < 0 && E.props.find(p => (p.k as string) === 'rampa' && !p.off);
+  if (stara) {
+    // rampa, která tu stojí odedávna, se spraví na místě
+    E.lamps = E.lamps.filter(l => l.od !== stara);
+    stara.on = true;
+    stara.txt = st ? 'op' + q[4]!.slice(2) : undefined;
+    if (st) svetlo(E, stara);
+    else opravRampu(E);
+    return { p: stara, pryc: [] };
+  }
+  if (q[1] < 0) {
+    const m = parcela(E, q[0], vyhni);
+    if (!m) return null;
+    [q[0], q[1], q[2], q[3]] = m;
+  }
+  const { x, z, w, h } = propBox({ k: q[0] as PropKind, x: q[1], z: q[2], ry: q[3] }),
+    pryc: Prop[] = [];
+  E.props.forEach((p, i) => {
+    if (p.off || !(USTOUPI.test(p.k) || !PROPS[p.k]?.solid)) return;
+    const b = propBox(p);
+    if (b.x >= x + w || b.x + b.w <= x || b.z >= z + h || b.z + b.h <= z) return;
+    dropProp(E, i);
+    pryc.push(p);
+  });
+  return { p: E.props[pridej(E, q[0], q[1], q[2], q[3], { on: true, txt: q[4] })], pryc };
 }

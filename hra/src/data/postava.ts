@@ -93,10 +93,10 @@ export const SCHOP: Schop[] = [
   ]),
   ...A('che', [
     ['Prach', 'Domácí prach', 'ammo', 'Náboje bez oceli.'],
-    ['Koure', 'Kouřovka', 'smoke', 'Umíš míchat kouřovky.'],
+    ['Koure', 'Kouřovka', 'smoke', 'Každé třetí ráno máš novou kouřovku.'],
     ['Kyselina', 'Kyselina', 'acid', 'Rozežere zámek i pancíř.'],
-    ['Svetlo', 'Světlice', 'flare', 'Oslepí celou místnost.'],
-    ['Pen', 'Plíseň je lék', 'pills', 'Penicilin ze starého chleba.'],
+    ['Svetlo', 'Světlice', 'flare', 'Každé třetí ráno máš novou. Oslepí celou místnost.'],
+    ['Pen', 'Plíseň je lék', 'pills', 'Ošetřovna uvaří každý pátý den penicilin.'],
     ['Plyn', 'Plyn', 'mask', 'Uspíš celou chodbu naráz.'],
     ['Zareni', 'Velký úklid', 'rad', 'Každé ráno se ti sníží ozáření o 25.'],
     ['Signal', 'Signál', 'flare', 'Jednou za den přivoláš spojence.']
@@ -126,7 +126,7 @@ export const SCHOP: Schop[] = [
     ['Vlek', 'Na laně', 'rope', 'Odtáhneš vrak. Doma ho spravíš za míň dílů.'],
     ['Kryt', 'Auto jako zeď', 'truck', 'Na silnici bojuješ z krytu.'],
     ['Nafta', 'Lehká noha', 'fuel', 'Poloviční spotřeba.'],
-    ['Kolona', 'Kolona', 'truck', 'Jedno auto vede další tři.'],
+    ['Kolona', 'Kolona', 'truck', 'Tři auta na trasách jedou za mzdu jednoho.'],
     ['Teren', 'Mimo cesty', 'map', 'Jedeš rovně, i kde není cesta.'],
     ['Vlak', 'Strojvůdce', 'train', 'Vlak jede naplno i bez posádky.'],
     ['Let', 'Vzdušný most', 'plane', 'Letadlo veze náklad.']

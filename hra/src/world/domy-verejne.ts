@@ -7,7 +7,7 @@
 import { GB } from '../render/geo';
 import { rng, Rng } from '../core/rng';
 import { Bld, BK, digits, FH, hole, Skorapka, toWorld, Win } from './panelak';
-import { patro } from './domy';
+import { patro, STOJANY } from './domy';
 import { hasWindow, Run, runs } from './plan';
 import { entU } from './estate';
 import { C, Cl, dk, hx, lp, mx, nz, nz2, patch, PI, pipe, q4, sst, t3, TAU, V2, V3 } from './props-street';
@@ -13262,7 +13262,7 @@ KDO.benzinka = (d, S) => {
   // ostrůvek a stojany, u dveří volno
   const barvy: Cl[] = [S.oz, '#c8a03a', S.oz2];
   for (const s of [-1, 1]) {
-    const x = cx + s * 3.15;
+    const x = cx + s * STOJANY.x;
     kr(x - 1.15, 0, x + 1.15, 0.18, zp - 0.45, zp + 0.25, '#a8a498');
     stojan(x - 0.55, zp - 0.1, barvy[s > 0 ? 0 : 1], S.li, on);
     r.ch(0.85) && stojan(x + 0.55, zp - 0.1, barvy[2], S.li, on && r.ch(0.7));

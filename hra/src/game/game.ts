@@ -51,7 +51,7 @@ import { kartonKasy, lampyVlaku, nadrazi, usadVlak } from './nadrazi';
 import { Floor, Flat, Room, MODRA, OHNE, VISI_NA } from '../world/interior';
 import { Level, P2, Box, Door, E_OPEN } from '../world/level';
 import { FH, Bld } from '../world/panelak';
-import { PROPS, propBox } from '../world/props';
+import { PROPS, propBox, STAVI } from '../world/props';
 import {
   ceka,
   S,
@@ -145,7 +145,7 @@ import { YardView } from '../world/yardview';
 import { dropProp, klicVeci, odnes, pokacProp } from '../world/estate';
 import { STROMY } from '../data/vyroba';
 import type { Prop } from '../world/estate';
-import { mistoPro, ohne, opravRampu, pridej, zapal } from '../world/pridane';
+import { MENSI, mistoPro, ohne, pridej, stavbaNaMisto, zapal, type Nove } from '../world/pridane';
 import { obecM, jeCast, jeVlak } from '../data/mista';
 import { SEFOVE } from '../data/nepratele';
 import { jeSidlo, sefCeka, sefUvod } from './sefove';
@@ -223,6 +223,7 @@ export interface UI {
   trh(tab?: any): void;
   /** otevřené okno, nebo nic */ cur?: any;
   trafo(i: number): void;
+  /** velké stavby: co chybí a jak daleko to je */ velkeStavby(): void;
   rampa(): void;
   auta(kdo?: string): void;
   /** nádraží; nastoupit = klik na stojící vlak, co = který stroj má být vybraný */ nadrazi(nastoupit?: boolean, co?: string): void;
@@ -704,57 +705,74 @@ export class Game {
     this.ui.hud();
   }
   /** Kamera na chvíli patří scéně: rozsvícení města, hotová stavba. */ scena: { x: number; z: number; ppm: number; y?: number } | null = null;
-  /** Přidá do města věc, která tam zůstane. Když je hráč jinde, objeví se při příští návštěvě. `za` = co tím zmizí, `kolikate` z nich. */
-  pridejVec(id: string, k: string, za?: string, kolikate = 0): Prop | null {
+  /** Záznam čtvrti, do které se přidává: záznam platí přesně, jméno města znamená čtvrť, kde hráč zrovna je. */
+  private kamPridat(id: string): City | undefined {
     // z vlaku se staví ve městě, u kterého stojí, ne ve vagonu
-    // záznam čtvrti platí přesně, jméno města znamená čtvrť, kde hráč zrovna je
-    const c =
-      !jeVlak(id) && (za || jeCast(id))
-        ? S.cities[id] || hlavniZ(id)
-        : this.c && !jeVlak(this.c.id) && obecM(this.c.id) === obecM(id)
-          ? this.c
-          : hlavniZ(id);
+    return !jeVlak(id) && jeCast(id)
+      ? S.cities[id] || hlavniZ(id)
+      : this.c && !jeVlak(this.c.id) && obecM(this.c.id) === obecM(id)
+        ? this.c
+        : hlavniZ(id);
+  }
+  /** Přidá do města věc, která tam zůstane. Když je hráč jinde, objeví se při příští návštěvě. */
+  pridejVec(id: string, k: string): Prop | null {
+    const c = this.kamPridat(id);
     if (!c || !(PROPS as any)[k]) return null;
-    const L = (c.nove ||= []),
-      n: [string, number, number, number] = [k, -1, -1, 0],
-      vse = za ? L.flatMap((x, j) => (x[0] === za ? [j] : [])) : [],
-      i = vse[kolikate] ?? vse[0] ?? -1;
-    if (i >= 0) {
-      const s = L[i];
-      L[i] = n;
-      // tady stojí i ve scéně: nejdřív uklidit starou věc
-      if (c === this.c) {
-        const j = this.city.props.findIndex(p => p.k === s[0] && p.x === s[1] && p.z === s[2] && !p.off);
-        if (j >= 0) {
-          const q = this.city.props[j];
-          this.bezDvora(() => dropProp(this.city, j));
-          this.view.rechunk(q);
-        }
-      }
-    } else L.push(n);
+    const n: Nove = [k, -1, -1, 0];
+    (c.nove ||= []).push(n);
     if (c !== this.c) return null;
     const E = this.city,
-      stara = k === 'rampa' && opravRampu(E);
-    if (stara) {
-      this.view.rechunk(stara);
-      this.outLamps();
-      return stara;
-    }
-    const he = maDomov(c) ? E.entries.find(e => e.b === c.base.b && e.sec === c.base.sec)?.out : null,
-      p = mistoPro(E, k, (x, z) => (!!he && Math.hypot(x - he[0], z - he[1]) < 37) || (!this.floor && Math.hypot(x - this.me.x, z - this.me.z) < 5));
+      p = mistoPro(E, k, this.neTady(k));
     if (!p) return null;
     [n[1], n[2]] = p;
-    let q!: Prop;
-    // co hráč nechal ve staré věci, leží vedle; nová začíná prázdným zápisem
+    return this.vystav(() => ({ p: E.props[pridej(E, k, p[0], p[1], 0, { on: true })], pryc: [] }));
+  }
+  /** Kam se nová věc nepostaví: na hráčův dvůr ani nikomu na hlavu. */
+  private neTady(k: string) {
+    const E = this.city,
+      c = this.c,
+      { w, d } = (PROPS as any)[k],
+      he = maDomov(c) ? E.entries.find(e => e.b === c.base.b && e.sec === c.base.sec)?.out : null,
+      lide = this.floor ? [] : [this.me, ...this.units.filter(u => u.st !== 'mrtvy')];
+    return (x: number, z: number) =>
+      (!!he && Math.hypot(x - he[0], z - he[1]) < 37) ||
+      lide.some(u => Math.abs(x - u.x) < Math.max(w, d) / 2 + 3 && Math.abs(z - u.z) < Math.max(w, d) / 2 + 3);
+  }
+  /** Změní ulici před očima: co tu hráč nechal ve staré věci, leží vedle, a nová skříň začíná prázdným zápisem. */
+  private vystav(f: () => { p: Prop; pryc: Prop[] } | null): Prop | null {
+    const E = this.city;
     srovnejVenku(this);
-    const skrini = E.lvl.boxes.length;
-    this.bezDvora(() => (q = E.props[pridej(E, k, p[0], p[1], 0, { on: true })]));
-    for (const b of E.lvl.boxes.slice(skrini)) delete c.boxes[b.id];
+    const skrini = new Set(E.lvl.boxes.map(b => b.id));
+    let q: { p: Prop; pryc: Prop[] } | null = null;
+    this.bezDvora(() => (q = f()));
+    for (const b of E.lvl.boxes) if (!skrini.has(b.id)) delete this.c.boxes[b.id];
     srovnejVenku(this);
     if (!this.floor) this.bags();
-    this.view.rechunk(q);
+    if (!q) return null;
+    const { p, pryc } = q as { p: Prop; pryc: Prop[] };
+    for (const x of [p, ...pryc]) this.view.rechunk(x);
     this.outLamps();
-    return q;
+    return p;
+  }
+  /** Velká stavba na své parcele: `etapa` = st0 až st3, dokud se staví. Stojí-li tu už její staveniště, vyroste přesně z něj. */
+  stavbaVeMeste(id: string, k: string, etapa: string): { c: City; q: Nove; p: Prop | null } | null {
+    const c = S.cities[id] || hlavniZ(id);
+    if (!c || !(PROPS as any)[k]) return null;
+    const L = (c.nove ||= []);
+    let q = L.find(q => STAVI.test(q[4] || '') && (q[0] === k || q[0] === MENSI[k])) as Nove;
+    if (!q) L.push((q = [k, -1, -1, 0]));
+    q[4] = etapa;
+    if (c !== this.c) return { c, q, p: null };
+    const E = this.city,
+      p = this.vystav(() => {
+        const j = q[1] < 0 ? -1 : E.props.findIndex(p => p.k === q[0] && p.x === q[1] && p.z === q[2] && !p.off);
+        if (j >= 0) dropProp(E, j);
+        return stavbaNaMisto(E, q, this.neTady(k));
+      });
+    // z hotové věže se začne kouřit
+    this.view.prestav([]);
+    this.lit();
+    return { c, q, p };
   }
   /** Svíčka na hrobě zůstane hořet, i až se sem hráč vrátí. */
   zapalSvicku(p: Prop) {

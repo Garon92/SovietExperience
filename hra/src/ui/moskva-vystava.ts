@@ -6,8 +6,10 @@ import { S } from '../core/state';
 import { KRAJ } from '../data/kraje';
 import { KRAJOVA } from '../data/krajove';
 import { ITEMS } from '../data/items';
+import { AUT } from '../data/auta';
+import { misto } from '../data/mista';
 import { PORADI } from '../world/moskva-vystava';
-import { cimUkaze, kolikSviti, rozsvitPavilon, svitiPav } from '../game/moskva-vystava';
+import { cimUkaze, ukazka, kolikSviti, rozsvitPavilon, svitiPav } from '../game/moskva-vystava';
 import { vystO } from '../game/vystava-stav';
 import { ic, im } from './kit';
 import { T } from './rozhovor';
@@ -31,7 +33,10 @@ export function vystavaOkno(ui: Ui, vyber = '') {
     k = vyber || PORADI.find(q => !svitiPav(q) && cimUkaze(q)) || [...PORADI].sort((a, b) => kde(a) - kde(b))[0],
     P = v.pav.find(p => p.k === k)!,
     K = KRAJOVA[k],
-    cim = cimUkaze(k),
+    U = ukazka(k),
+    cim = U?.co,
+    /** které auto to veze nebo ukáže, a kde v Moskvě zrovna stojí */
+    auto = U?.a && `${U.a.jm || AUT[U.a.t].cs}, ${U.a.kde === S.city ? 'stojí před branou' : 'stojí tu: ' + (misto(U.a.kde)?.cs || 'Moskva')}`,
     sv = svitiPav(k),
     tu = kde(k) < 6,
     w = ui.win(
@@ -45,9 +50,11 @@ export function vystavaOkno(ui: Ui, vyber = '') {
         sv
           ? `Svítí od ${S.mos!.pav[k]}. dne.`
           : cim === 'auto'
-            ? 'Přijelo to s tebou, v autě před branou.'
+            ? `Kraj tu ukáže ${auto}.`
             : cim
-              ? 'Máš to s sebou.'
+              ? auto
+                ? `Veze to ${auto}.`
+                : 'Máš to s sebou.'
               : `Kde to je: ${K.kde}.`
       }</p></div></div>
       <div class="vyb">${

@@ -34,13 +34,17 @@ const OKNA = 0xffb35a;
 export const kolikSviti = () => KRAJE.filter(k => S.mos?.pav?.[k.id]).length;
 export const svitiPav = (k: string) => !!S.mos?.pav?.[k];
 /** Čím se dá kraj ukázat: jeho věcí po ruce nebo v autě stojícím v Moskvě, nebo autem, které se bez ní nepostaví. */
-export function cimUkaze(k: string): 'vec' | 'auto' | '' {
+export const cimUkaze = (k: string): 'vec' | 'auto' | '' => ukazka(k)?.co || '';
+/** Totéž i s autem, kterého se to týká: buď v něm ta věc leží, nebo je exponátem ono samo. */
+export function ukazka(k: string): { co: 'vec' | 'auto'; a?: { id: string; t: string; kde: string; jm?: string } } | null {
   const i = KRAJOVA[k].vec,
-    A = ((S.auta || []) as { id: string; t: string; kde: string; trasa?: unknown; vrak?: unknown }[]).filter(
+    A = ((S.auta || []) as { id: string; t: string; kde: string; jm?: string; trasa?: unknown; vrak?: unknown }[]).filter(
       a => kMestu(a.kde) === 'moskva' && !a.trasa
     );
-  if (poRuce(i) > 0 || A.some(a => nakladK(a.id as any).some(s => s.i === i))) return 'vec';
-  return A.some(a => !a.vrak && DILO[a.t]?.v === 'k_' + k) ? 'auto' : '';
+  if (poRuce(i) > 0) return { co: 'vec' };
+  const v = A.find(a => nakladK(a.id as any).some(s => s.i === i)),
+    s = v ? undefined : A.find(a => !a.vrak && DILO[a.t]?.v === 'k_' + k);
+  return v ? { co: 'vec', a: v } : s ? { co: 'auto', a: s } : null;
 }
 /** Co řekne ten, kdo přijel za světlem svého kraje. */
 const REC: Record<string, string> = {

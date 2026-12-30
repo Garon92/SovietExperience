@@ -1,7 +1,11 @@
 // Recepty: co z čeho, na kterém místě, jak vysoko musí být a kdo to umí.
 import { ITEMS } from './items';
 import type { Dov } from './postava';
+import { um } from '../core/state';
 export type Misto = 'ruce' | 'ponk' | 'sici' | 'lekar' | 'zbrojnice' | 'kamna';
+/** Co je na výrobu potřeba. Kdo umí domácí prach, dělá náboje bez kovu. */
+export const nutne = (r: Recept): [string, number][] =>
+  um('chePrach') && ITEMS[r.out].cat === 'naboje' ? r.need.filter(([i]) => !['ocel', 'srot', 'cu', 'soucastky'].includes(i)) : r.need;
 export interface Recept {
   /** id receptu = výrobek; varianta přidá tečku */ id: string;
   out: string;

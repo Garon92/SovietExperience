@@ -270,6 +270,8 @@ export function zvetsi(E: Estate, W: number, H: number): Level {
     L = new Level('ulice', 0, 0, W, H, L0.y);
   for (let z = 0; z < H0 * q; z++) sp.d.set(E.splat.d.subarray(z * W0 * q * 4, (z + 1) * W0 * q * 4), z * W * q * 4);
   for (let z = 0; z < H0; z++) for (const k of ['solid', 'low'] as const) L[k].set(L0[k].subarray(z * W0, (z + 1) * W0), z * W);
+  // hrany dlaždic: zábradlí mostů
+  for (let z = 0; z < H0; z++) for (const k of ['wn', 'ww'] as const) L[k].set(L0[k].subarray(z * W0, (z + 1) * W0), z * W);
   L.boxes = L0.boxes;
   L.doors = L0.doors;
   L.id = L0.id;

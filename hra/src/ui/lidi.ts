@@ -12,7 +12,7 @@ import { ukolCs } from '../game/adresa';
 import { mn } from '../core/rod';
 import type { Ui } from './ui';
 import { S, St, Crew, it, take, add, volne, zaplat, zRuky, proNedam, clamp, jeZam } from '../core/state';
-import { ic, im, itm, por, lepsiNaDruha, prazdno } from './kit';
+import { ic, im, itm, por, lepsiNaDruha, prazdno, proDruha } from './kit';
 import { audio } from '../audio/audio';
 import { vejde } from '../game/obchod';
 import { DOVCS, DOV, Dov } from '../data/postava';
@@ -33,8 +33,8 @@ import { nastavRozkaz, type Rozkaz } from '../game/rozkazy';
 import type { Slot } from '../data/items';
 export const LIDCSS = `
 .vzp{display:flex;gap:6px;margin-bottom:8px}
-.ld{display:grid;grid-template-columns:300px 1fr;gap:12px;height:min(66vh,580px)}.ld .ls{display:flex;flex-direction:column;gap:8px;min-height:0}.ld .lsx{flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:5px;padding-right:3px}.ld .lsx>*{flex:none}.ld .lr{display:grid;grid-template-columns:54px 1fr auto;gap:9px;align-items:center;padding:6px 9px 6px 6px;border-radius:4px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);text-align:left;color:var(--t1)}.ld .lr:hover{background:var(--p3)}.ld .lr.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.ld .lr .por{width:54px;height:54px;border-radius:50%}.ld .lr b{font:400 15px 'Russo One';display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ld .lr small{font:14px 'PT Sans Narrow';color:#b3a67f;display:flex;gap:5px;align-items:center}.ld .lr .vr{height:4px;border-radius:2px;background:#0008;margin-top:4px}.ld .lr .vr i{display:block;height:100%;border-radius:2px;background:#8fae4a}.ld .lr .st{display:flex;flex-direction:column;gap:2px;font-size:17px;color:var(--zar)}
-.ld .dt{overflow:auto;padding:14px 16px;border-radius:4px;display:grid;grid-template-columns:172px 1fr;gap:12px 18px;align-content:start}.ld .dt .fo3 .por{width:172px;height:212px;box-shadow:0 0 0 6px var(--l1),0 5px 14px #0008}.ld .dt h3{font-size:22px;color:var(--t1);display:flex;gap:10px;align-items:baseline}.ld .dt h3 small{font:15px 'PT Mono';color:var(--t2)}.ld .dvd{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin-top:8px}.ld .dvd div{display:grid;grid-template-columns:20px 108px 1fr 26px;gap:6px;align-items:center;font:15px 'PT Sans Narrow';color:var(--t2)}.ld .dvd svg{font-size:18px;color:var(--t2)}.ld .dvd u{height:7px;background:#0002;box-shadow:inset 0 0 0 1px #7a653666;display:block;text-decoration:none}.ld .dvd u i{display:block;height:100%;background:#7a5a24}.ld .dvd b{font:400 14px 'Russo One';text-align:right}
+.ld{display:grid;grid-template-columns:300px minmax(0,1fr);gap:12px;height:min(66vh,580px)}.ld .ls{display:flex;flex-direction:column;gap:8px;min-height:0}.ld .lsx{flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:5px;padding-right:3px}.ld .lsx>*{flex:none}.ld .lr{display:grid;grid-template-columns:54px 1fr auto;gap:9px;align-items:center;padding:6px 9px 6px 6px;border-radius:4px;background:#14130ecc;box-shadow:inset 0 0 0 1px var(--l2);text-align:left;color:var(--t1)}.ld .lr:hover{background:var(--p3)}.ld .lr.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.ld .lr .por{width:54px;height:54px;border-radius:50%}.ld .lr b{font:400 15px 'Russo One';display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ld .lr small{font:14px 'PT Sans Narrow';color:#b3a67f;display:flex;gap:5px;align-items:center}.ld .lr .vr{height:4px;border-radius:2px;background:#0008;margin-top:4px}.ld .lr .vr i{display:block;height:100%;border-radius:2px;background:#8fae4a}.ld .lr .st{display:flex;flex-direction:column;gap:2px;font-size:17px;color:var(--zar)}
+.ld .dt{overflow:auto;padding:14px 16px;border-radius:4px;display:grid;grid-template-columns:172px minmax(0,1fr);gap:12px 18px;align-content:start}.ld .dt .fo3 .por{width:172px;height:212px;box-shadow:0 0 0 6px var(--l1),0 5px 14px #0008}.ld .dt h3{font-size:22px;color:var(--t1);display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}.ld .dt h3 small{font:15px 'PT Mono';color:var(--t2)}.ld .dvd{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin-top:8px}.ld .dvd div{display:grid;grid-template-columns:20px 108px 1fr 26px;gap:6px;align-items:center;font:15px 'PT Sans Narrow';color:var(--t2)}.ld .dvd svg{font-size:18px;color:var(--t2)}.ld .dvd u{height:7px;background:#0002;box-shadow:inset 0 0 0 1px #7a653666;display:block;text-decoration:none}.ld .dvd u i{display:block;height:100%;background:#7a5a24}.ld .dvd b{font:400 14px 'Russo One';text-align:right}
 .ld .dela{grid-column:1/-1;display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:4px;background:var(--kar2);color:var(--t2);font:16px 'PT Sans Narrow'}.ld .dela svg{font-size:24px}.ld .dela b{font:400 15px 'Russo One';color:var(--t1)}
 .ld .vyb{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ld .vyb .sl{width:62px;height:62px;cursor:pointer}.ld .vyb .sl.on{box-shadow:0 0 0 2px var(--zar),0 0 14px #ffb45455}.ld .vyb .gr{padding:6px;background:#0001;box-shadow:inset 0 0 0 1px #7a653655;flex:1 1 100%;min-height:62px}.ld .cn{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
 .prn{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:7px 10px 7px 12px;border-radius:4px;background:#4a35120f;box-shadow:inset 0 0 0 1px #7a653648;color:var(--t2)}
@@ -45,7 +45,13 @@ export const LIDCSS = `
 .prn em{font:400 14px 'Russo One';color:var(--dobre);display:flex;gap:4px;align-items:center;cursor:help}.ld .cn .bt{min-height:40px}.ld .chp{display:inline-flex;gap:4px;align-items:center;font:15px 'PT Sans Narrow';padding:3px 9px;border-radius:10px;background:var(--p2);color:var(--t1)}.ld .chp.no{background:#0002;color:var(--t2)}.ld .chp svg{font-size:16px}.ld .rch{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.ld .zv{display:flex;gap:8px;align-items:center;padding:7px 9px;font:15px 'PT Sans Narrow';color:var(--t2)}.ld .zv svg{font-size:24px;color:#c9a24a}
 .ld .vpr{flex:none;padding:9px 10px;border-radius:4px;background:#1d1b14cc;box-shadow:inset 0 0 0 1px var(--l2);display:grid;gap:6px}.ld .vpr h4{margin:0;font:400 15px 'Russo One';color:var(--t1);display:flex;gap:7px;align-items:center}.ld .vpt{display:grid;grid-template-columns:1fr 1fr;gap:5px}.ld .vpt button{display:grid;grid-template-columns:22px 1fr;gap:1px 6px;align-items:center;text-align:left;padding:6px 8px;border-radius:3px;background:var(--p4);box-shadow:inset 0 0 0 1px var(--l3);color:var(--t1)}.ld .vpt button:hover{background:#493f2a}.ld .vpt .i{font-size:20px;grid-row:1/3}.ld .vpt b{font:400 14px 'Russo One'}.ld .vpt small{font:14px 'PT Sans Narrow';color:#b3a67f}.ld .vpt small.zle{color:var(--zle)}.ld .vpt button:disabled{opacity:.5}.ld .vpr h4 small{margin-left:auto;font:14px 'PT Sans Narrow';color:#b3a67f}.ld .vpr.zam{opacity:.75}.ld .vpl{display:flex;flex-wrap:wrap;gap:6px}.ld .vpl button{padding:0;border-radius:50%;opacity:.55;box-shadow:0 0 0 2px #0008}.ld .vpl button .por,.ld .vpv .por{width:42px;height:42px;border-radius:50%}.ld .vpl button:hover{opacity:.85}.ld .vpl button.on{opacity:1;box-shadow:0 0 0 3px #c9a24a}.ld .vpl button:disabled{opacity:.25;filter:grayscale(1)}.ld .vpv{display:flex;align-items:center;gap:5px;font:15px 'PT Sans Narrow';color:var(--t1)}.ld .vpv>svg{font-size:22px;color:#c9a24a}.ld .vpv .por{width:34px;height:34px}.ld .vpv span{margin-left:auto;color:#b3a67f}
 .ld .vyb .sl .up{display:none}
-@media(max-width:760px){.ld{grid-template-columns:1fr;height:auto}.ld .lsx{flex-direction:row}.ld .lr{min-width:200px}.ld .dt{grid-template-columns:1fr}}
+/* v okně domova parta vyplní, co zbylo pod záložkami, ať nic neuteče pod okraj obrazovky */
+.bs.pev>.tabh:has(>.ldh){display:flex;flex-direction:column}.bs.pev>.tabh>.ldh{flex:1;min-height:0}.bs.pev .ldh>.ld:not(.jen){height:100%}
+/* nízký displej: seznam, rozkazy i výprava se posouvají jako jeden sloupec */
+@media(max-height:560px){.ld .ls{overflow:auto;scrollbar-width:thin}.ld .lsx{flex:none;overflow:visible}}
+@media(max-width:760px){.ld{grid-template-columns:minmax(0,1fr);height:auto}.ld .ls{min-width:0;overflow:visible}.ld .lsx{flex:none;flex-direction:row;overflow:auto;touch-action:pan-x pan-y;padding-bottom:4px}.ld .lr{min-width:200px}.ld .dt{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.bs.pev>.tabh:has(>.ldh){display:block;overflow:auto;scrollbar-width:thin}.bs.pev .ldh>.ld:not(.jen){height:auto}}
+.ld.jen{display:block;height:auto;width:min(340px,100%);margin:10px auto 0}
 `;
 const n1 = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
 /** Co z něj v té práci bude, jedním krátkým číslem. */
@@ -144,7 +150,12 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
           )
           .join('');
       if (!q) {
-        host.innerHTML = `<div class="sam0">${prazdno('people', 'Zatím jsi ' + (S.zena ? 'sama' : 'sám'), 'Lidi potkáš u sudů a v bytech. Kdo ti věří, přidá se.')}${zv}</div>`;
+        const jinde = vsichni().length;
+        host.innerHTML = `<div class="sam0">${
+          jinde
+            ? prazdno('people', 'Tady s tebou nikdo není', vypravy().length ? 'Parta je venku na výpravě.' : 'Tvoji lidé jsou v jiném městě.')
+            : prazdno('people', 'Zatím jsi ' + (S.zena ? 'sama' : 'sám'), 'Lidi potkáš u sudů a v bytech. Kdo ti věří, přidá se.')
+        }${vypravy().length ? `<div class="ld jen">${vypr()}</div>` : ''}${zv}</div>`;
         return;
       }
       const cl = S.lide[q.id],
@@ -160,7 +171,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
         nejde = procNejde(G as any, q),
         [nal, nic] = naladaCs(q),
         // seznam zůstane tam, kam ho hráč posunul
-        kde = host.querySelector('.lsx')?.scrollTop || 0;
+        kde = ['.lsx', '.ls'].map(k => host.querySelector(k)).map(x => [x?.scrollTop || 0, x?.scrollLeft || 0]);
       host.innerHTML = `<div class="ld"><div class="ls"><div class="lsx">${A.map((x, j) => {
         const v = x.ver ?? 50,
           st = [lezi(x) ? 'bandage' : '', v < 20 ? 'exit' : '', x.prani ? 'heart' : ''].filter(Boolean);
@@ -225,7 +236,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
               videt(slot)
                 .map((s, j) => itm(s, 'v' + j, 's'))
                 .join('') || '<span class="mono" style="color:var(--t2)">Nic takového nemáš.</span>'
-            }</div>${
+            }</div>${q.eq?.[slot] ? `<button class="bt sm" data-sund style="margin-top:6px">${ic('crate')}Sundat ${kam(q) === S.inv ? 'do batohu' : 'do skladu'}</button>` : ''}${
               videt(slot).length < vhodne(slot).length || (vsechny && vhodne(slot).length > 14)
                 ? `<button class="bt sm" data-vsech style="margin-top:6px">${vsechny ? 'Jen nejlepší' : `Ukázat dalších ${vhodne(slot).length - 12}`}</button>`
                 : ''
@@ -241,7 +252,7 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
               q.vyp || man?.vyp ? `${krestni(q.vyp ? q : man!)} ${kdePryc(q.vyp ? q : man!)}. Nejdřív se musí vrátit.` : undefined
             )}>${ic('exit')}${pryc === klicPryc(q) ? (man ? 'Opravdu oba?' : 'Opravdu?') : 'Poslat pryč'}</button>`
       }</div></div></div>`;
-      host.querySelector('.lsx')!.scrollTop = kde;
+      ['.lsx', '.ls'].forEach((k, j) => Object.assign(host.querySelector(k)!, { scrollTop: kde[j][0], scrollLeft: kde[j][1] }));
     },
     /** Kdo je venku a koho poslat dál. */
     vypr = (): string => {
@@ -310,8 +321,8 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
       zas()
         .flat()
         .filter(s => it(s).slot === sl)
-        // zamčené až na konec, ať nezakryjí to, co se dát dá
-        .sort((a, b) => +jeZam(a) - +jeZam(b) || it(b).val - it(a).val),
+        // zamčené až na konec, ať nezakryjí to, co se dát dá; jinak ve stejném pořadí, v jakém vybírá Vybavit
+        .sort((a, b) => +(jeZam(a) || !!a.jm) - +(jeZam(b) || !!b.jm) || proDruha(sl)(a, b)),
     /** Dvě řady nejlepších věcí, zbytek na kliknutí. Kvůli jednomu dvěma kusům se nic neschovává. */
     videt = (sl: Slot) => {
       const V = vhodne(sl);
@@ -495,13 +506,20 @@ function lidePoJednom(ui: Ui, host: HTMLElement, kdo = '') {
     }
     if ((x = f('[data-s]'))) {
       const sl = x.dataset.s as Slot;
-      if (slot === sl && q.eq?.[sl]) {
-        odloz(kam(q), q.eq[sl]!);
-        delete q.eq[sl];
-        slot = '';
-        G.oblecParty?.();
-      } else slot = slot === sl ? '' : sl;
+      // druhý klik jen zavře výběr; sundat jde vlastním tlačítkem
+      slot = slot === sl ? '' : sl;
       audio.sfx('click');
+      return draw();
+    }
+    if (f('[data-sund]')) {
+      if (slot && q.eq?.[slot]) {
+        odloz(kam(q), q.eq[slot]!);
+        delete q.eq[slot];
+        G.oblecParty?.();
+        G.save();
+        audio.sfx('loot');
+      }
+      slot = '';
       return draw();
     }
     if ((x = f('[data-c="zpet"]'))) {

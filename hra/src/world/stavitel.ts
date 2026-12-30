@@ -3,7 +3,7 @@ import { rng, Rng } from '../core/rng';
 import { Level, P2 } from './level';
 import { Splat, Biome } from './ground';
 import type { BK, Bld } from './panelak';
-import { dejSklepy, DOMY, patro, pudorysy } from './domy';
+import { dejSklepy, DOMY, patro, pudorysy, STOJANY } from './domy';
 import { PROPS as PR, PropDef, PropKind, LIGHTS as LI } from './props';
 import { entU, Estate, HaldaDruh, Prop } from './estate';
 import { KRATER_VAL } from './kratery';
@@ -65,6 +65,8 @@ const MIMO_CESTU = new Set([
 export const ZIVE = new Set(['velbloud', 'sobi_sane', 'kurnik', 'holubi_klece']);
 /** Jména věcí, které generátor chtěl a nemají model (hlídá test). */
 export const CHYBI = new Set<string>();
+/** Roury, jejichž díly na sebe navazují, a čím se pod nimi nebo skrz ně projde: model a kolik dlaždic zabere. */
+const PRUCHOD: Record<string, [string, number]> = { trubka: ['trubka_brana', 6], teplovod: ['teplovod_brana', 6], ropovod: ['ropovod_dira', 4] };
 export class Stavitel {
   E: Estate;
   sp: Splat;
@@ -220,6 +222,15 @@ export class Stavitel {
         for (const [a, c] of tiles) this.drzi(a - (dir ? 0 : 1), c - (dir ? 1 : 0), a + (dir ? 4 : 2), c + (dir ? 2 : 4));
       }
       U += b.tpl[s].rows[0].length;
+    }
+    if (kind === 'benzinka') {
+      // ostrůvky se stojany stojí před průčelím: jsou pevné, ke dveřím mezi nimi vede volno
+      const c = entU(patro(b, 0, 0));
+      for (const s of [-1, 1])
+        for (let u = Math.floor(c + s * STOJANY.x - 0.98); u <= Math.floor(c + s * STOJANY.x + 0.98); u++) {
+          const [a, e] = dir ? [x + D + STOJANY.rada, z + L - 1 - u] : [x + u, z + D + STOJANY.rada];
+          this.zaber(a, e, a + 1, e + 1);
+        }
     }
     if (!d.dum) {
       if (dir) this.sp.rect(x + D, z - 0.5, x + D + 2.6, z + L + 0.5, 2, 230, 0.3);
@@ -433,7 +444,8 @@ export class Stavitel {
     if (!this.E.trat) return;
     this.smaz(
       this.E.props.filter(p => {
-        if (p.off || p.k === 'semafor_trat' || p.k === 'kriz_prejezd') return false;
+        // most koleje nese, ten jim nepřekáží
+        if (p.off || /^(semafor_trat|kriz_prejezd|most_trat)$/.test(p.k)) return false;
         const [x0, z0, x1, z1] = this.obrys(p);
         for (let z = Math.floor(z0 + 0.2); z < z1 - 0.2; z++)
           for (let x = Math.floor(x0 + 0.2); x < x1 - 0.2; x++) if (naKolejich(this.E, x, z)) return true;
@@ -748,9 +760,43 @@ export class Stavitel {
   }
   /** Pás věcí za sebou (trubky, lavičky, stromořadí). */
   pas(k: string, x0: number, z0: number, x1: number, z1: number, krok: number, ry = 0, o: VecO & { sance?: number } = {}) {
+    if (PRUCHOD[k]) return this.roura(k, x0, z0, x1, z1, o.sance ?? 1);
     const n = Math.floor(Math.hypot(x1 - x0, z1 - z0) / krok);
     for (let i = 0; i <= n; i++)
       if (this.r.ch(o.sance ?? 1)) this.vec(k, x0 + ((x1 - x0) * i) / Math.max(1, n), z0 + ((z1 - z0) * i) / Math.max(1, n), ry, o);
+  }
+  /**
+   * Potrubí: díly na sebe navazují přesně, žádná mezera o jedné dlaždici mezi rovně uříznutými konci. Uprostřed delší roury
+   * se projde: pod obloukem, nebo tam, kde praskla.
+   */
+  roura(k: string, x0: number, z0: number, x1: number, z1: number, sance = 1) {
+    const sv = Math.abs(z1 - z0) > Math.abs(x1 - x0),
+      od = Math.round(sv ? z0 : x0),
+      len = Math.round(sv ? z1 : x1) - od,
+      q = sv ? x0 : z0,
+      w = PROPS[k].w,
+      [br, bw] = PRUCHOD[k],
+      n = Math.floor((len - bw) / w),
+      st = n >= 3 ? n >> 1 : -1,
+      dej = (kind: string, a: number, l: number, ry: number) => this.vec(kind, sv ? q : a + l / 2, sv ? a + l / 2 : q, ry);
+    for (let a = od, i = 0; a + w <= od + len; i++) {
+      if (i === st) {
+        // oblouk je v modelu kolmo na rouru, prasklý kus leží jako ona
+        if (dej(br, a, bw, (PROPS[br].w === 1) === sv ? 0 : PI / 2))
+          for (const b of [a, a + bw - 1])
+            sv
+              ? this.zaber(Math.round(q - 0.5), b, Math.round(q - 0.5) + 1, b + 1)
+              : this.zaber(b, Math.round(q - 0.5), b + 1, Math.round(q - 0.5) + 1);
+        a += bw;
+        continue;
+      }
+      if (this.r.ch(sance)) dej(k, a, w, sv ? PI / 2 : 0);
+      a += w;
+    }
+  }
+  /** Úzkokolejka v kuse: koleje na sebe navazují a na dílech `voz` stojí vozík. */
+  vlecka(x0: number, z: number, n: number, voz: number[]) {
+    for (let i = 0; i < n; i++) this.vec(voz.includes(i) ? 'uhelny_vozik' : 'uzka_kolej', Math.round(x0) + 1.5 + i * 3, z);
   }
   ctvrt(q: Ctv, id: string, cs: string) {
     this.E.ctvrti!.push({ id, cs, x0: q.x0, z0: q.z0, x1: q.x1, z1: q.z1 });

@@ -74,11 +74,12 @@ export interface Sklady {
   tdo?: boolean;
   zdo?: boolean;
 }
-/** Kolik řidičů je potřeba: kolona jede za jedním. */
-export const ridicu = () => {
-  const n = trasy().length;
-  return um('rizKolona') ? Math.ceil(n / 3) : n;
-};
+/** Kolik lidí z domova řídí. Každý sedí ve svém autě a doma chybí. */
+export const vlastnich = () => trasy().filter(t => ridicT(t)).length;
+/** Kolik aut vede najatý řidič. */
+export const najatych = () => trasy().length - vlastnich();
+/** Co stojí najatý řidič na jednu trasu za den: kolona jede za třetinu. */
+export const mzdaRidice = () => MZDA / (um('rizKolona') ? 3 : 1);
 /** Kdo z domova by mohl řídit: zdravý, doma a nejlepší řidič napřed. */
 export const ridiciDoma = (): Crew[] => (S.cities[domov()]?.crew || []).filter(zdravy).sort((a, b) => (b.dov?.riz || 0) - (a.dov?.riz || 0));
 const ridicT = (t: Trasa) => (t.rid ? Object.values(S.cities).flatMap(c => c.crew.filter(q => q.id === t.rid))[0] : undefined);
@@ -428,7 +429,7 @@ const vuz = (a: Auto, j: Jede, straz: number, cena: Ceny): Vuz => ({
   pal: palivoZa(a, cena, j.voda),
   rz: c => Math.min(0.9, riziko(j, c * skryto(a), straz) * Math.max(0.3, j.km / j.v)) * (1 - ubrani(a, straz)) * (c + oprava(a, skodaZa(a)))
 });
-const mzda = (straz: number, ridic?: string) => (ridic ? 0 : MZDA) / (um('rizKolona') ? 3 : 1) + straz * MZDA;
+const mzda = (straz: number, ridic?: string) => (ridic ? 0 : mzdaRidice()) + straz * MZDA;
 export interface Odhad {
   /** průměr za den, když se bude jezdit dva týdny */ den: number;
   /** co by řidič naložil dnes */ tam: Kus[];

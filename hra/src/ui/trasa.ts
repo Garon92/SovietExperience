@@ -103,8 +103,17 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
   const K: TR.Sklady = zpet === TR.SAM ? {} : { zdo: true },
     sx = mujSklad(x),
     sy = mujSklad(y),
-    ridici = TR.ridiciDoma().slice(0, 5),
-    vozy = (D.cim(y).filter(q => q && !D.jeSpoj(q)) as O.Auto[]).filter(q => q.id === a0.id || !TR.jizda(G as any, q, x, y).ne).slice(0, 6),
+    ridici = TR.ridiciDoma(),
+    vozy = (D.cim(y).filter(q => q && !D.jeSpoj(q)) as O.Auto[]).filter(q => q.id === a0.id || !TR.jizda(G as any, q, x, y).ne),
+    /** řádky, které si hráč rozbalil celé */ cele = new Set<string>(),
+    /** Prvních pár, vždy s tím, co je vybrané, a tlačítko na zbytek: z nabídky nesmí nic zmizet. */
+    prvnich = <X>(co: string, L: X[], n: number, vyb: X | undefined, kresli: (x: X) => string): string => {
+      // jediný navíc se ukáže rovnou, tlačítko by zabralo stejně místa
+      if (cele.has(co) || L.length <= n + 1) return L.map(kresli).join('');
+      const V = L.slice(0, n);
+      if (vyb !== undefined && L.includes(vyb) && !V.includes(vyb)) V[n - 1] = vyb;
+      return V.map(kresli).join('') + `<button data-vic="${co}" ${T('Ukázat všechno')}>další ${L.length - n}</button>`;
+    },
     zpet0 = ui.zpet,
     klav0 = ui.klav,
     /** co z vlastního dvora má smysl vozit: leží toho tam dost, nebo to tam přibývá */
@@ -115,8 +124,7 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
       for (const s of L) if (!it(s).slot && s.n >= 5) o.add(s.i);
       return [...o]
         .filter(i => ITEMS[i] && !ZBOZI.some(z => z.i === i))
-        .sort((p, q) => (t[q] || 0) * it(q).val - (t[p] || 0) * it(p).val || has(L, q) - has(L, p))
-        .slice(0, 9);
+        .sort((p, q) => (t[q] || 0) * it(q).val - (t[p] || 0) * it(p).val || has(L, q) - has(L, p));
     },
     w = el('<div class="w pl tro"></div>'),
     zavri = () => {
@@ -158,11 +166,13 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
       ic('scales') + 'co se vyplatí'
     )}${ZBOZI.map(z => b(z.id, v === z.id, T(z.cs, '', ceny(z.id)), im(z.i))).join('')}${b('', !v, T('Nic', 'Tímhle směrem jede naprázdno.'), ic('x'))}</div>${
       dvur.length
-        ? `<div class="vy"><em ${T('Z tvého dvora', 'Jezdí ze skladu do skladu, nic se neprodává.')}>${ic('sklad')}z dvora</em>${dvur
-            .map(i =>
-              b('i:' + i, v === 'i:' + i, T(it(i).cs, 'Z tvého dvora do tvého skladu.', [['ve skladu', String(has(skladV(od) || [], i))]]), im(i))
-            )
-            .join('')}</div>`
+        ? `<div class="vy"><em ${T('Z tvého dvora', 'Jezdí ze skladu do skladu, nic se neprodává.')}>${ic('sklad')}z dvora</em>${prvnich(
+            k,
+            dvur,
+            9,
+            v.slice(2),
+            i => b('i:' + i, v === 'i:' + i, T(it(i).cs, 'Z tvého dvora do tvého skladu.', [['ve skladu', String(has(skladV(od) || [], i))]]), im(i))
+          )}</div>`
         : ''
     }${
       jen
@@ -233,28 +243,28 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
       ${veze(o.tam, 'kam', 't', tam)}${veze(o.zpet, 'zpet', 'z', zpet)}<div class="trvz">${mojeIm(a, G.view.pm)}</div></div>
     ${
       vozy.length > 1
-        ? `<div class="ra"><span>čím</span><div class="vy">${vozy
-            .map(q => {
-              const M = odhady(q),
-                t = M[nej(M)];
-              return `<button class="voz ${q === a ? 'on' : ''}" data-voz="${q.id}" ${T(O.autoJm(q), t.ne || '', [
-                ['uveze', Math.round(O.kapacita(q)) + ' beden'],
-                ['stav', Math.round(q.st) + ' %']
-              ])}>${mojeIm(q, G.view.pm)}<b>${O.autoJm(q)}</b><small class="${t.ne || t.stare === undefined ? '' : t.den < 0 ? 'z' : 'd'}">${t.ne ? 'nejede' : t.stare === undefined ? Math.round(O.kapacita(q)) + ' beden' : rub(t.den * 7)}</small></button>`;
-            })
-            .join('')}</div></div>`
+        ? `<div class="ra"><span>čím</span><div class="vy">${prvnich('voz', vozy, 6, a, q => {
+            const M = odhady(q),
+              t = M[nej(M)];
+            return `<button class="voz ${q === a ? 'on' : ''}" data-voz="${q.id}" ${T(O.autoJm(q), t.ne || '', [
+              ['uveze', Math.round(O.kapacita(q)) + ' beden'],
+              ['stav', Math.round(q.st) + ' %']
+            ])}>${mojeIm(q, G.view.pm)}<b>${O.autoJm(q)}</b><small class="${t.ne || t.stare === undefined ? '' : t.den < 0 ? 'z' : 'd'}">${t.ne ? 'nejede' : t.stare === undefined ? Math.round(O.kapacita(q)) + ' beden' : rub(t.den * 7)}</small></button>`;
+          })}</div></div>`
         : ''
     }
     <div class="ra"><span>tam</span><div>${zboziRada('tam', tam, x, y)}</div></div>
     <div class="ra"><span>zpátky</span><div>${zboziRada('zpet', zpet, y, x)}</div></div>
     ${
       ridici.length
-        ? `<div class="ra"><span>řídí</span><div class="vy"><button class="${rid ? '' : 'on'}" data-rid="" ${T('Najatý řidič', 'Bere mzdu každý den.', [['za den', Math.round(TR.MZDA) + ' ₽']])}>${ic('volant')}najatý</button>${ridici
-            .map(
-              q =>
-                `<button class="rid ${rid === q ? 'on' : ''}" data-rid="${q.id}" ${T(q.name, 'Mzdu nechce, ale doma chybí.', [['řízení', Math.floor(q.dov?.riz || 0)]], 'Kdo umí řídit, tomu se přepadení častěji vyhnou.')}>${por(q.por, true)}${q.name.split(' ')[0]}</button>`
-            )
-            .join('')}</div></div>`
+        ? `<div class="ra"><span>řídí</span><div class="vy"><button class="${rid ? '' : 'on'}" data-rid="" ${T('Najatý řidič', 'Bere mzdu každý den.', [['za den', cz(TR.mzdaRidice()) + ' ₽']])}>${ic('volant')}najatý</button>${prvnich(
+            'rid',
+            ridici,
+            5,
+            rid,
+            q =>
+              `<button class="rid ${rid === q ? 'on' : ''}" data-rid="${q.id}" ${T(q.name, 'Mzdu nechce, ale doma chybí.', [['řízení', Math.floor(q.dov?.riz || 0)]], 'Kdo umí řídit, tomu se přepadení častěji vyhnou.')}>${por(q.por, true)}${q.name.split(' ')[0]}</button>`
+          )}</div></div>`
         : ''
     }
     ${
@@ -324,6 +334,7 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
       return hotovo();
     }
     audio.sfx('click', { vol: 0.5 });
+    if (d.vic) cele.add(d.vic);
     if (d.voz) a = vozy.find(q => q.id === d.voz) || a;
     if (d.tam !== undefined) tam = d.tam;
     if (d.zpet !== undefined) zpet = d.zpet;

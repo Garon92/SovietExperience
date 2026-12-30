@@ -729,7 +729,12 @@ export const CTVRTE: Record<string, CtvrtDef> = {
         b = m.dum(r.pick(['sklad', 'kotelna'] as BK[]), X + W - 27, Z + 5, 0),
         c = m.dum('drevak', X + 3, Z + 26, 1, { n: Math.max(1, Math.floor((H - 30) / 16)) });
       m.vec('halda', X + W - 12, cz + 9);
-      for (let i = 0; i < 6; i++) if (i !== 3) m.vec('uhelny_vozik', cx - 12 + i * 4, cz - 1, 0);
+      // vlečka vede v kuse; vozíky na ní stojí po skupinkách, jak je kdo nechal
+      {
+        const a = r.int(0, 2),
+          b = a + r.int(3, 4);
+        m.vlecka(cx - 14, cz - 2, 9, [a, a + 1, b, b + 1, ...(r.ch(0.5) ? [8] : [])]);
+      }
       m.kolej(X + 14, cz + 1, X + W - 18, cz + 1);
       m.vec('kontejner', cx, cz + 6);
       m.vec('trafostanice', X + W - 6, Z + 24);
@@ -762,7 +767,7 @@ export const CTVRTE: Record<string, CtvrtDef> = {
       m.vec('trubka_brana', X + W - 16, Z + 30, PI / 2);
       m.kolej(X + 16, Z + H - 5, X + W < m.w - 14 ? X + W : m.w, Z + H - 5);
       m.vec('vagon_nakladni', cx + 6, Z + H - 5);
-      m.vec('uhelny_vozik', cx - 8, Z + H - 5);
+      m.vlecka(cx - 14, Z + H - 8, 5, [1, r.int(2, 3)]);
       m.vec('barel', cx - 2, cz + 2, 0, { on: true });
       m.misto(cx, cz + 4, 'tovarna');
       m.misto(X + W - 14, cz + 2, 'tovarna');

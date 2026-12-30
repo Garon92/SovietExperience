@@ -1,10 +1,10 @@
 // Generátor sídliště: čtyři kvartály kolem křižovatky. Stejné semínko = stejné město.
 import { rng } from '../core/rng';
-import { Level, P2 } from './level';
+import { E_WIN, Level, P2 } from './level';
 import { Splat, BIOMES, Biome } from './ground';
 import { Bld, BK } from './panelak';
 import { SPECIAL, pickTpl, runs, Tpl } from './plan';
-import { PROPS, PropDef, PropKind, LIGHTS, naKraji, propBox } from './props';
+import { PROPS, PropDef, PropKind, LIGHTS, propBox, stojiV } from './props';
 import type { Lamp } from '../render/engine';
 export interface Prop {
   k: PropKind;
@@ -29,6 +29,7 @@ export interface Prop {
   /** svítí samo, i když ve městě nejde proud */ vl?: boolean;
   /** hráčova věc na ulici: její zápis */ ul?: [string, number, number, number, number, (0 | 1)?, number?];
   /** přibylo k domu samo: pod kterým jménem se pamatuje místo */ okl?: string;
+  /** vystavený kus: dá se prohlédnout, ale nic z něj neteče */ expo?: 1;
 }
 export interface Entry {
   b: number;
@@ -70,6 +71,7 @@ export interface Estate {
   voda?: [number, number, number, number][];
   /** krátery: střed a poloměr díry */ kratery?: [number, number, number][];
   /** voda zamrzla a unese člověka */ led?: boolean;
+  /** pruh volné vody v ledu: odtud v zimě vyplouvají lodě */ kanal?: [number, number, number, number][];
   /** přístav: molo a místa, kde u něj kotví lodě */ kot?: import('./kotviste').Kotviste | null;
   /** zatopené ulice: voda po kotníky, dá se jí brodit */ melko?: [number, number, number, number][];
   /** přehrada postavená kvůli pohlednici: roh plochy s nádrží, hrází a odtokem */ nadrz?: P2;
@@ -124,6 +126,33 @@ export const podLedem = (E: Pick<Estate, 'voda' | 'melko'>, x: number, z: number
   const v = (q: [number, number, number, number]) => x + 0.5 > q[0] && x + 0.5 < q[2] && z + 0.5 > q[1] && z + 0.5 < q[3];
   return !!E.voda?.some(v) && !E.melko?.some(v);
 };
+/** Silniční mosty: kde se mezi dvěma kusy téže řeky přechází po silnici. Kreslí se podle toho zábradlí a stejně se jím neprojde. */
+export function mostyU(E: Pick<Estate, 'voda'>): { x0: number; x1: number; z0: number; z1: number }[] {
+  const V = E.voda || [],
+    o = [];
+  for (const a of V)
+    for (const b of V) {
+      const d = b[0] - a[2];
+      if (a !== b && d >= 3 && d <= 12 && Math.abs(a[1] - b[1]) <= 1) o.push({ x0: a[2], x1: b[0], z0: a[1], z1: a[3] });
+    }
+  return o;
+}
+/** Přes zábradlí je vidět, ale na led se leze až u konce mostu. */
+export function zabradli(E: Pick<Estate, 'voda' | 'lvl'>) {
+  const L = E.lvl;
+  for (const m of mostyU(E))
+    for (let z = Math.round(m.z0) - 1; z <= Math.round(m.z1); z++)
+      for (const x of [Math.round(m.x0), Math.round(m.x1)]) if (L.in(x, z)) L.setEdge(x, z, 'W', E_WIN);
+}
+/** Pod vysokými příčlemi portálu se projde, plné jsou jen nohy. */
+export function podjezdy(E: Pick<Estate, 'props' | 'lvl'>) {
+  const L = E.lvl;
+  for (const p of E.props) {
+    if (p.off || !(PROPS[p.k] as PropDef).podjezd) continue;
+    const { x, z, w, h } = propBox(p);
+    for (let b = z; b < z + h; b++) for (let a = x; a < x + w; a++) if (L.in(a, b) && !stojiV(p, a, b)) L.solid[L.i(a, b)] = L.low[L.i(a, b)] = 0;
+  }
+}
 export const entU = (t: Tpl) => {
   if (t.osa !== undefined) return t.osa;
   const f = runs(t, 'F'),
@@ -141,8 +170,7 @@ export const dropProp = (E: Estate, i: number) => {
   const { x, z, w, h } = propBox(p),
     L = E.lvl;
   for (let b = z; b < z + h; b++)
-    for (let a = x; a < x + w; a++)
-      if (L.in(a, b) && (PROPS[p.k].solid || naKraji(p, a, b)) && !podDomem(E, a, b)) L.solid[L.i(a, b)] = L.low[L.i(a, b)] = 0;
+    for (let a = x; a < x + w; a++) if (L.in(a, b) && stojiV(p, a, b) && !podDomem(E, a, b)) L.solid[L.i(a, b)] = L.low[L.i(a, b)] = 0;
   // na místě zmizelé věci už může stát jiná: její políčka zůstanou plná
   for (const q of E.props) if (!q.off && q !== p) zaber(E, q, { x, z, w, h });
   L.boxes = L.boxes.filter(q => !(q.kind === p.k && q.x === x && q.z === z));
@@ -156,7 +184,7 @@ export function zaber(E: Estate, p: Prop, v?: { x: number; z: number; w: number;
     L = E.lvl;
   for (let b = Math.max(z, v?.z ?? z); b < Math.min(z + h, v ? v.z + v.h : z + h); b++)
     for (let a = Math.max(x, v?.x ?? x); a < Math.min(x + w, v ? v.x + v.w : x + w); a++)
-      if (L.in(a, b) && (d.solid || naKraji(p, a, b))) {
+      if (L.in(a, b) && stojiV(p, a, b)) {
         L.solid[L.i(a, b)] = 1;
         L.low[L.i(a, b)] = d.h < 1.25 ? 1 : 0;
       }

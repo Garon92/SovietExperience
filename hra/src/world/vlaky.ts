@@ -22,6 +22,8 @@ const SLOZENI: Record<DruhVlaku, [PropKind, number, number][]> = {
     ['vagon_nakladni', 12.2, 2]
   ]
 };
+/** Jak daleko od středu osobního vozu jsou jeho krajní dveře. */
+const DVERE = 6.675;
 /** Hotové vozy. Natočení je už v síti, protože špína drží na voze a ne na místě, kudy projíždí. */
 const HOTOVE = new Map<string, THREE.BufferGeometry>();
 const klic = (k: string, s: number, ry: number) => `${k}/${s}/${ry.toFixed(1)}`,
@@ -71,6 +73,7 @@ const DYMU = 16,
 export class Souprava {
   root = new THREE.Group();
   readonly delka: number;
+  /** kde za čelem mají osobní vozy dveře */ private dv: number[] = [];
   /** kde podél trati je čelo a jak rychle jede */ a = 0;
   v = 0;
   /** couvá: z konečné se vrací pozpátku */ zpet = false;
@@ -93,6 +96,7 @@ export class Souprava {
       q.position.set(T.svisle ? 0 : o, 0, T.svisle ? o : 0);
       q.castShadow = q.receiveShadow = true;
       this.root.add(q);
+      if (k === 'vagon_osobni') this.dv.push(d + l / 2 - DVERE, d + l / 2 + DVERE);
       d += l;
     }
     this.delka = d;
@@ -114,6 +118,10 @@ export class Souprava {
   /** Bod na trati: podél, výška, napříč od osy koleje. */
   bod(a: number, y = 0, s = 0): [number, number, number] {
     return this.T.svisle ? [this.T.hl + s, y, a] : [a, y, this.T.hl + s];
+  }
+  /** Kde podél trati jsou právě teď dveře pro cestující, od lokomotivy dozadu. */
+  get dvere(): number[] {
+    return this.dv.map(d => this.a - this.smer * d);
   }
   get konec() {
     return this.a - this.smer * this.delka;

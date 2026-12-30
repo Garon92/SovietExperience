@@ -158,6 +158,7 @@ export function vystaviste(m: Stavitel, o: VystO) {
       dej('lampa_ulice', s, f + (al ? 6 : 10.5), z0 - 2, { on: st === 2 }),
       dej(D.ex, s, f + 4 + (sire ? 1 : 0), sire ? z0 + 2 : z0 + 1, { on: st === 2 })
     ];
+    if (P.lampy[1]) P.lampy[1].expo = 1;
     [P.x, P.z] = Z(s, f + 10, zm - 1);
     P.host = Z(s, f + 6, zm - 3.6);
     pav.push(P as Pavilon);

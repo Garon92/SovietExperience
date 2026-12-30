@@ -5,8 +5,8 @@ import { R, hash } from '../core/rng';
 import { MESTO } from '../data/cities';
 import { KRAJ } from '../data/kraje';
 import { misto } from '../data/mista';
-import { DZ, Zast, cenaZast, jeZast, naUseku, usekZ, zastM } from '../data/zastavky';
-import { soucetV, VAG, VAGONY } from '../data/vagony';
+import { DZ, Zast, cenaZast, jeZast, naUseku, usekZ, vrakZ, zastM } from '../data/zastavky';
+import { soucetV, VAG } from '../data/vagony';
 import { cestU, stupen } from '../data/tuning';
 import { klicTrati, opraveno, rozpis, trate, useky, zaplatRozpis, zatarM } from './koleje';
 import { zapis } from './denik';
@@ -55,10 +55,7 @@ export function zboziZ(z: Zast): [string, number] {
   return L[hash('zb' + z.id) % L.length];
 }
 /** Vagon, který leží u vykolejeného vlaku. */
-export const vagonZ = (z: Zast) => {
-  const L = VAGONY.filter(v => v.id !== 'sluzba' && v.id !== 'salonni');
-  return L[hash('vag' + z.id) % L.length];
-};
+export const vagonZ = (z: Zast) => VAG[vrakZ(z.id)];
 const lidnatost = (z: Zast) => (MESTO[z.a]?.pop || 1) + (MESTO[z.b]?.pop || 1);
 /** Kolik zastávka vydělá za den. */
 export const rublu = (z: Zast) => (z.typ === 'z_stanice' ? 8 + lidnatost(z) * 5 : z.typ === 'z_prejezd' ? 10 + lidnatost(z) * 4 : 0);

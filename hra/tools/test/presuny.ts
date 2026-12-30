@@ -379,7 +379,7 @@ for (const hod of [10, 22, 22.75, 23.5])
     for (const vyjde of [true, false])
       for (const jak of ['oprava', 'boj']) {
         const { G } = nova();
-        Object.assign(G, { cekaDni: 0, view: { mask: [], rechunk: bez }, cekaRano: [] });
+        Object.assign(G, { cekaDni: 0, sacks: [], view: { mask: [], rechunk: bez, prestav: bez }, cekaRano: [] });
         const p = M.novyProblem(S.city, { w: () => 'fronta' } as any)!;
         S.t = 1440 * (p.do - 1 - (posledni ? 0 : 1)) + 60 * hod;
         // den města se počítá přesně o půlnoci, stejně jako ve hře
@@ -421,7 +421,7 @@ for (const hod of [10, 22, 22.75, 23.5])
 // ——— 11. pověst za velkou stavbu dostane kraj, kde stojí ———
 for (const kde of ['saratov', 'tula']) {
   const { G } = nova();
-  Object.assign(G, { load: bez, enterFloor: bez });
+  Object.assign(G, { load: bez, enterFloor: bez, stavbaVeMeste: bez });
   const s = ST5.vysilac,
     x = M.zacniStavbu(G, s)!;
   for (let f = 0; f < s.f.length; f++) {

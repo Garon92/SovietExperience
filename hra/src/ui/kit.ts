@@ -166,10 +166,12 @@ export const por = (id: string, round = false, cls = '') => `<div class="por ${c
 export const itm = (s: St, k: string | number, cls = '', pri = '') =>
   `<div class="it q${it(s).slot ? s.q || 0 : Math.min(it(s).q, 3)} ${cls}" data-k="${k}" data-i="${s.i}" data-n="${s.n}" data-q="${s.q || 0}"${s.m?.length ? ` data-mody='${JSON.stringify(s.m)}'` : ''}${s.mt || s.up || s.jm || s.o || s.u || s.z ? ` data-dal='${JSON.stringify({ mt: s.mt, up: s.up, jm: s.jm, o: s.o && Math.round(s.o), u: s.u, z: s.z || undefined })}'` : ''}>${imK(s)}${s.jm ? '<span class="jm">★</span>' : ''}${s.n > 1 ? `<span class="n">${s.n}</span>` : ''}${it(s).slot && better(s) ? '<span class="up">▲</span>' : ''}${pri}</div>`;
 export const zamek = (s: St) => (jeZam(s) ? `<span class="zk">${ic('zamek')}</span>` : '');
-/** Lepší kus na parťáka, než má teď. Platí na něm hlavně pancíř; teprve při stejném rozhodne, který je celkově lepší. */
+/** Pořadí kusů pro parťáka, nejlepší první. Platí na něm hlavně pancíř; teprve při stejném rozhodne, který je celkově lepší. */
+export const proDruha = (sl: string) => (a: St, b: St) => (sl === 'zbran' ? 0 : pancirKusu(b) - pancirKusu(a)) || score(b) - score(a);
+/** Lepší kus na parťáka, než má teď. */
 export function lepsiNaDruha(sl: string, L: St[], o?: St): St | undefined {
   const proti = (a: St, b: St) => (sl === 'zbran' ? 0 : pancirKusu(a) - pancirKusu(b)),
-    s = L.filter(s => it(s).slot === sl && !jeZam(s) && !s.jm).sort((a, b) => proti(b, a) || score(b) - score(a))[0];
+    s = L.filter(s => it(s).slot === sl && !jeZam(s) && !s.jm).sort(proDruha(sl))[0];
   if (!s || !o) return s;
   const p = proti(s, o);
   return p > 0 || (!p && score(s) > score(o) + 0.4) ? s : undefined;

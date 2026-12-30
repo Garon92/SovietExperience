@@ -4,6 +4,7 @@ import { CITIES, City, MESTO } from './cities';
 import TRATE from '../../assets/trate.json';
 import { project, unproject } from '../map/worldmap';
 import { hash, rng } from '../core/rng';
+import { VAGONY } from './vagony';
 type N = [string, number][];
 export interface DruhZ {
   id: string;
@@ -229,6 +230,11 @@ export function naUseku(x: string, y: string): Zast[] {
   }
   return (HOT[k] = o);
 }
+/** Druh vagonu, který leží u vykolejeného vlaku a dá se zachránit. */
+export const vrakZ = (id: string): string => {
+  const L = VAGONY.filter(v => v.id !== 'sluzba' && v.id !== 'salonni');
+  return L[hash('vag' + id) % L.length].id;
+};
 /** Id → zastávka; volá se všude, kde může přijít id z uložené hry. */
 export function zastM(id: string): Zast | undefined {
   if (!jeZast(id)) return;

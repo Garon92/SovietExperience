@@ -40,7 +40,8 @@ import {
   vahaKs,
   maxKg,
   skafV,
-  kapsa
+  kapsa,
+  clockS
 } from '../core/state';
 import { palivoV, cestaV, mrazMotoru, nemocV, trhZavren } from './vliv';
 import { mrazM } from '../data/podnebi';
@@ -101,6 +102,8 @@ import {
   SPOJ,
   jeSpoj,
   stojici,
+  odjezdZa,
+  JIZDA,
   jizdne,
   jezdiVlaky,
   doVagonu,
@@ -255,6 +258,8 @@ const VODA: Record<string, string> = {
 export const pristav = (id: string) => VODA[id] || '';
 /** Co v tomhle období zamrzne. */
 const led = (t = S.t) => ['SOJLAVR', 'SL', '', ''][obdobi(t)];
+/** Vyplouvají odtud teď lodě? Kde ano, tam je i v zimě v ledu proražený kanál. */
+export const vyplouva = (id: string, t = S?.t ?? 0) => [...pristav(id)].some(q => !led(t).includes(q));
 /** Cesta po vodě: přes nejvýš dvě překladiště. */
 export function poVode(a: string, b: string, sLedem = true, t = S.t): { km: number; L: string[] } | null {
   const A = pristav(a),
@@ -458,14 +463,13 @@ function opravaCestou(roz: [string, string][], rychle: number): OpravaC | undefi
 }
 /** Kilometry mezi dvěma místy na cestě: po kolejích, a kde je hra nezná, vzdušnou čarou. */
 const kmU = (a: string, b: string) => usek(a, b)?.[2] || kmM(a, b);
-/** Jakou část cesty sveze osobní vlak, který teď stojí u nástupiště: první úsek, i když se vystoupí v půli. */
-function podilStojiciho(L: string[]): number {
-  const z = stojici();
-  if (!z || L.length < 2) return 0;
-  const k = klicTrati(L[0], L[1]);
-  if (!k.split('|').includes(z)) return 0;
-  const cil = podilU(z, k);
-  return Math.abs(podilU(L[1], k) - cil) < Math.abs(podilU(L[0], k) - cil) ? podilyCesty(L)[1] : 0;
+/** První osobní vlak na cestě: jakou část ujede, i když se vystoupí v půli, a za kolik minut podle tabule odjíždí. */
+function prvniSpoj(L: string[]): { podil: number; za: number; stoji: boolean } | null {
+  if (L.length < 2) return null;
+  const k = klicTrati(L[0], L[1]),
+    z = k.split('|').sort((a, b) => Math.abs(podilU(L[1], k) - podilU(a, k)) - Math.abs(podilU(L[1], k) - podilU(b, k)))[0],
+    za = odjezdZa(k, z);
+  return za === null ? null : { podil: podilyCesty(L)[1], za, stoji: stojici() === z };
 }
 /** Na kterém podílu kilometrů cesty leží která z jejích zastavení: první 0, poslední 1. */
 export function podilyCesty(L: string[]): number[] {
@@ -696,7 +700,8 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   } else if (d.kudy === 'voda') {
     const w = poVode(od, kam);
     if (w) ((km = w.km), (pres = w.L));
-    else ne = !pristav(od) ? 'Tady není voda' : !pristav(kam) ? 'Tam voda není' : poVode(od, kam, false) ? 'Zamrzlo to' : 'Tudy voda nevede';
+    else
+      ne = !pristav(od) ? 'Odsud se nedá vyplout' : !pristav(kam) ? 'Tam loď nedopluje' : poVode(od, kam, false) ? 'Zamrzlo to' : 'Tudy voda nevede';
   } else {
     km = vzduchem(km);
     if (jeMale(kam) && DRUH[(B as Male).typ]?.id !== 'letiste' && !um('rizTeren')) ne = 'Není kde přistát';
@@ -719,14 +724,15 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     ceka = T ? T.ceta.reduce((a, q) => a + q.dni, 0) : 0;
   let den = T ? T.dni : km / v;
   if (rych.length > 1) rych.push(['celkem', Math.round(v) + ' km za den']);
-  // na vlak, který už stojí u nástupiště, se nečeká. Ušetří to na úseku, který jede on; dál se přesedá jako jindy
-  const uspora = jeSpoj(auto) && od === S.city && pres && !ne ? (km / v) * podilStojiciho(pres) * (1 - 1 / 1.3) : 0;
-  if (uspora) {
-    den -= uspora;
-    rych.push([
-      'vlak už stojí',
-      `−${uspora < 1 ? Math.max(1, Math.round(uspora * 24)) + ' h' : String(Math.round(uspora * 10) / 10).replace('.', ',') + ' dne'}`
-    ]);
+  // na první vlak se čeká podle tabule na nádraží a pak už se jede; na dalších přestupech se počítá obvyklé čekání
+  const prvni = jeSpoj(auto) && od === S.city && pres ? prvniSpoj(pres) : null;
+  if (prvni) {
+    den += prvni.za / 1440 - (km / v) * prvni.podil * (1 - 1 / JIZDA);
+    rych.push(
+      prvni.stoji
+        ? ['vlak už stojí', 'nečeká se']
+        : ['odjezd ' + clockS(S.t + prvni.za), prvni.za < 60 ? `za ${Math.round(prvni.za)} min` : `za ${Math.round(prvni.za / 60)} h`]
+    );
   }
   if (zbyde) rych.push([d!.rozbita ? `rozbitá trať, ${Math.round(zbyde)} km` : `koleje se přendávají, ${Math.round(zbyde)} km`, ks(rozb - 1)]);
   if (ceka > 0.04)

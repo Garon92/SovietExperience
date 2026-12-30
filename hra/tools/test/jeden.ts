@@ -244,7 +244,7 @@ for (const i of Object.keys(ITEMS))
       adresat: bez
     });
     Object.assign(G, { npc: () => (kdo++, {}), lvl: { free: () => true }, occu: () => false, vyberNepritele: () => 'zlodej', volnyByt: () => null });
-    G.view = { reveal: () => kdo++, rechunk: bez };
+    G.view = { reveal: () => kdo++, rechunk: bez, prestav: bez };
     G.ui.radio = G.ui.hrnec = G.ui.rest = G.ui.pohled = bez;
     G.city = { ...G.city, blds: G.city.blds };
     S.inv = [mk(i, 1), mk('film', 2), mk('magnetofon', 1), mk('voda', 3)].map(s => add([], s));

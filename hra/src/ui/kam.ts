@@ -2,8 +2,8 @@
 import { stavetDum } from './pristav';
 import type { Ui } from './ui';
 import { mn } from '../core/rod';
-import { ITEMS } from '../data/items';
-import { lezi } from '../data/odkud';
+import { ITEMS, LOOT } from '../data/items';
+import { lezi, sanceV, TRUHLY } from '../data/odkud';
 import { STAVBY } from '../data/vyroba';
 import type { Stavba as K } from '../data/vyroba';
 import { S, add, it, type Job, type Mach, type Ukol } from '../core/state';
@@ -198,12 +198,19 @@ function kNabytku(ui: Ui, i: string): Kam | null {
 }
 /** Co se neprohledává jen tak mimochodem: na trezor a hrob se jde schválně. */
 const SCHVALNE = new Set(['trezor', 'hrob', 'sarkofag', 'trafo', 'zbrane']);
+/** Pod půl procenta na jeden kus už to rada není. */
+const NADEJE = 0.005;
 /** K nejbližší neprohledané skříni, popelnici nebo vraku, kde ta věc bývá. Jistota to není. */
 function kSkrini(ui: Ui, i: string): Kam | null {
   const G = ui.G,
     F = G.floor,
-    L = lezi(i),
-    kde = new Map(L.filter(x => !SCHVALNE.has(x[0]) && x[1] > L[0][1] * 0.25)),
+    kraj = G.c.kraj!,
+    // počítá se s krajem, kde hráč stojí: věc, která je jen z Pobaltí, ve vorkutském ponku nebude
+    L = Object.keys(LOOT)
+      .filter(t => TRUHLY[t] && !SCHVALNE.has(t))
+      .map(t => [t, sanceV(i, t, kraj)] as const),
+    nejv = Math.max(...L.map(x => x[1])),
+    kde = new Set(L.filter(x => x[1] > Math.max(NADEJE, nejv * 0.25)).map(x => x[0])),
     ma = (b: Box) => kde.has(b.tbl) && G.neprohledana(b),
     dal = (b: Box, x: number, z: number) => Math.hypot(b.x + b.w / 2 - x, b.z + b.d / 2 - z);
   if (F) {

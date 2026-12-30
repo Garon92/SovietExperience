@@ -8,6 +8,7 @@ import { vazne, zatimNe } from '../game/odjinud';
 import { koho } from '../data/zbozi';
 import { hlidkuji, jedlici } from '../game/domov';
 import { uspany } from '../game/umim';
+import { popisUVeci } from '../game/uveci';
 import { stavZdravi, lezi, mujClovek } from '../game/parta';
 import { JOBS } from '../data/rules';
 import { rysJm } from '../game/lide';
@@ -662,6 +663,14 @@ const znacka: Say = (e, t) => {
   if (!k) return null;
   const G = t.G,
     m = t.ui.marks.get(k)!.m;
+  const uv = k.startsWith('uv') && popisUVeci(k.slice(2));
+  if (uv)
+    return {
+      h: uv.cs,
+      p: uv.jde?.() === false ? 'Voda je ledová. Teplá poteče, až bude město svítit.' : uv.t,
+      r: [['trvá', uv.min + ' min']],
+      d: klik('jít tam a začít')
+    };
   if (k[0] === 'u' && k !== 'up') {
     const u = G.units.find(q => 'u' + q.id === k);
     if (u?.side === 'zly') {

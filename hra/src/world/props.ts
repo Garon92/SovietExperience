@@ -19,6 +19,7 @@ import { DEF_TRAT, TRATNI, SVETLA_TRAT } from './props-trat';
 import { DEF_VLAK, SVETLA_VLAK, VLAKOVE } from './props-vlak';
 import { DEF_VEREJNE, SVETLA_VEREJNE, VEREJNE } from './props-verejne';
 import { DEF_ZAST, SVETLA_ZAST, ZASTAVKOVE } from './props-zast';
+import { rozestavena } from './rozestavene';
 import { DEF_SNIH, SNEHOVE, SVETLA_SNIH } from './props-snih';
 import { DEF_PODZ, PODZEMNI, SVETLA_PODZ } from './props-podzemi';
 import { DEF_KRAM, KRAMOVE, SVETLA_KRAM } from './props-kram';
@@ -35,6 +36,7 @@ export interface PropDef {
   box?: string /*druh skrýše, když se dá prohledat*/;
   cs: string; /*česky, nejvýš 2 slova*/
   /** projde se pod tím, překáží jen sloupy na obou koncích */ kraje?: boolean;
+  /** rozkročený portál: projde se pod ním oběma směry, stojí jen na čtyřech nohách */ podjezd?: boolean;
 }
 /* Druhy skrýší (box): satnik · obyvak · postel · knihy · lednice · kuchyn · koupelna · kufr · krabice · bedna · trezor · lekar · dilna · zbrane · zasoby
    · odpad · auto · autobus · kiosek · garaz · vojsko */
@@ -101,7 +103,7 @@ export const PROPS = {
   ker: { w: 1, d: 1, h: 1.3, solid: false, cs: 'Keř' },
   plot: { w: 3, d: 1, h: 2.3, solid: true, cs: 'Betonový plot' },
   trubka: { w: 4, d: 1, h: 1.1, solid: true, cs: 'Horkovod' },
-  trubka_brana: { w: 1, d: 6, h: 5, solid: false /*nohy stojí jen na krajních dlaždicích, pod obloukem se projde*/, cs: 'Horkovod' },
+  trubka_brana: { w: 1, d: 6, h: 5, solid: false, kraje: true /*nohy stojí jen na krajních dlaždicích, pod obloukem se projde*/, cs: 'Horkovod' },
   nastenka: { w: 2, d: 1, h: 2.1, solid: true, cs: 'Nástěnka' },
   zastavka: { w: 4, d: 2, h: 2.9, solid: true, cs: 'Zastávka' },
   budka: { w: 1, d: 1, h: 2.45, solid: true, cs: 'Telefonní budka' },
@@ -192,6 +194,15 @@ export const naKraji = (p: { k: PropKind; x: number; z: number; ry: number }, i:
   const { x, z, w, h } = propBox(p);
   return w >= h ? i === x || i === x + w - 1 : j === z || j === z + h - 1;
 };
+/** Překáží věc na téhle dlaždici svého půdorysu? */
+export const stojiV = (p: { k: PropKind; x: number; z: number; ry: number }, i: number, j: number): boolean => {
+  const d = PROPS[p.k] as PropDef;
+  if (d.podjezd) {
+    const { x, z, w, h } = propBox(p);
+    return (i < x + 2 || i >= x + w - 2) && (j < z + 2 || j >= z + h - 2);
+  }
+  return d.solid || naKraji(p, i, j);
+};
 export const propBox = (p: { k: PropKind; x: number; z: number; ry: number }) => {
   const d = PROPS[p.k],
     sw = Math.abs(Math.round(Math.sin(p.ry))) === 1,
@@ -250,6 +261,8 @@ const KRESLI = {
   ...VYSTAVNI
 } as Record<string, Kresli>;
 
+/** Velká stavba po etapách: st0 až st3 roste ze země, op0 až op3 se spravuje to, co tu už stojí. */
+export const STAVI = /^(st|op)(\d)$/;
 /** Loď, která nesedí na vodě rovně: [o kolik klesla, náklon do boku, náklon po délce]. */
 const NAKLON: Record<string, [number, number, number]> = { naklonena: [-0.25, 0.09, 0.03], potopena: [-1.9, 0.2, 0.09] };
 export function addProp(g: GB, kind: PropKind, seed: number, o: PropOpt = {}): void {
@@ -259,7 +272,9 @@ export function addProp(g: GB, kind: PropKind, seed: number, o: PropOpt = {}): v
   g.r = rng(id);
   const N = NAKLON[o.txt || ''];
   if (N) g.push().t(0, N[0], 0).rx(N[1]).rz(N[2]);
-  KRESLI[kind](g, rng(id + 1), o);
+  const st = STAVI.exec(o.txt || '');
+  if (st) rozestavena(g, kind, id, PROPS[kind], +st[2], st[1] === 'op', (q, k, s, p) => KRESLI[k](q, rng(s + 1), p));
+  else KRESLI[kind](g, rng(id + 1), o);
   if (N) g.pop();
   g.r = keep;
 }

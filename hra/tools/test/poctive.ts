@@ -150,7 +150,7 @@ for (const drive of [true, false]) {
 {
   const { G, a } = kolej('vorkuta');
   let odkryto = 0;
-  Object.assign(G, { view: { reveal: () => odkryto++, rechunk: bez }, packSeen: bez });
+  Object.assign(G, { view: { reveal: () => odkryto++, rechunk: bez, prestav: bez }, packSeen: bez });
   over(nastup(G, a), 'mapa: nenastoupí');
   mapaKraje(G);
   over(S.cities.vorkuta.mapa === 1 && !odkryto, `mapa ve vlaku: ${S.cities.vorkuta.mapa}, odkryto ${odkryto}`);

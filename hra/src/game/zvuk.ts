@@ -36,8 +36,9 @@ export function prostor(G: Game): Kde {
 }
 /** Je odsud slyšet moře nebo velká voda? */
 function more(G: Game) {
-  const V = G.city?.voda;
-  if (!V?.length || !G.me || G.city.led) return 0;
+  // pod ledem je ticho, slyšet je jen kanál
+  const V = G.city?.led ? G.city.kanal : G.city?.voda;
+  if (!V?.length || !G.me) return 0;
   let d = 999;
   for (const [x0, z0, x1, z1] of V) d = Math.min(d, Math.hypot(Math.max(x0 - G.me.x, 0, G.me.x - x1), Math.max(z0 - G.me.z, 0, G.me.z - z1)));
   return clamp(1 - d / 34, 0, 1) * (cityS().kraj === 'dalny' || cityS().kraj === 'pobalti' ? 1 : 0.7);

@@ -26,7 +26,7 @@ import { probral, titulek, zacTick, zacTu, zalozZac, zacZnacky } from '../../src
 import { predej } from '../../src/game/stafeta';
 import { zuri } from '../../src/game/vanice';
 import { ucin } from '../../src/game/rezie';
-import { denMoci, zacniStavbu, cenaFaze, navez, zadost, stavZadosti, splnZadost, zacniPlan, postupPlanu } from '../../src/game/moc';
+import { denMoci, mocS, srovnejStavby, cenaFaze, navez, zadost, stavZadosti, splnZadost, zacniPlan, postupPlanu } from '../../src/game/moc';
 import { odlozeno, srovnejVenku, zapis } from '../../src/game/odlozene';
 import { mista } from '../../src/game/misto';
 import { nejblizVenku, okolo, pouzijVenku, dlazdice } from '../../src/game/venku';
@@ -119,7 +119,12 @@ function nova(id = 'saratov', seed = 123457) {
         catchUp: () => '',
         spust: bez
       },
-      ...{ yspeed: Game.prototype.yspeed, occZaklad: (Game.prototype as any).occZaklad, night: Game.prototype.night, view: { rechunk: bez } },
+      ...{
+        yspeed: Game.prototype.yspeed,
+        occZaklad: (Game.prototype as any).occZaklad,
+        night: Game.prototype.night,
+        view: { rechunk: bez, prestav: bez }
+      },
       ...{ bezDvora: (f: any) => f(), outLamps: bez, solids: bez, basePpm: () => 1, xpBody: 0, fade: (f: any) => f(), lit: bez, save: bez },
       ...{ enterFloor: bez, e: { scene: { add: bez }, shake: 0 } },
       load() {
@@ -191,7 +196,7 @@ async function vse() {
       G.dim = async () => {};
       G.dohon = bez;
       Object.assign(G.e, { spots: [], naladaHned: bez, nalada: bez, fade: { value: 0 } });
-      G.view = { reveal: bez, rechunk: bez };
+      G.view = { reveal: bez, rechunk: bez, prestav: bez };
       G.act = (_: any, __: any, f: any) => f();
       G.zpet = bez;
       const doma = S.city,
@@ -312,7 +317,11 @@ async function vse() {
     const load = () => {
       znovuMesto(G);
     };
-    const v = zacniStavbu(G, ST5.vysilac)!;
+    // staveniště s bednou stavěly starší verze: po převodu na jejich místě roste rovnou samo dílo
+    G.pridejVec(S.city, 'staveniste');
+    load();
+    let v: any = { id: 'vysilac', m: S.city, f: 0, dano: {}, kde: S.city };
+    mocS().st.push(v);
     const st = G.city.lvl.boxes.find((b: any) => b.kind === 'staveniste');
     over(st && /^u@/.test(st.id), `${jak}: staveniště má číslo podle pořadí`);
     if (!st) continue;
@@ -333,16 +342,22 @@ async function vse() {
       over(has(G.c.boxes[id], 'voda') === 3 && zn() === 1, `${jak}: v bedně ${has(G.c.boxes[id] || [], 'voda')}, značek ${zn()}`);
       continue;
     }
+    srovnejStavby();
+    load();
+    v = mocS().st[0];
+    over(
+      !G.city.lvl.boxes.some((q: any) => q.kind === 'staveniste') && G.city.props.some((q: any) => q.k === 'antena_talir' && q.txt === 'st0'),
+      `${jak}: staveniště se nepřevedlo`
+    );
     for (let i = 0; i < 40 && !v.hotovo; i++) {
       for (const [q, m] of cenaFaze(ST5.vysilac, v.f)) add(S.inv, mk(q, m));
       navez(G, v);
       while (v.do && dayN() < v.do) ((S.t += 1440), denMoci(G, []));
     }
     over(v.hotovo, `${jak}: vysílač nejde dostavět`);
-    if (jak === 'dostavěno a nová stavba') (S.svit ||= {})[S.city] = dayN();
-    load();
     if (jak === 'dostavěno a nová stavba') {
-      zacniStavbu(G, ST5.elektrarna);
+      G.pridejVec(S.city, 'staveniste');
+      load();
       const b = G.city.lvl.boxes.find((q: any) => q.kind === 'staveniste');
       over(b && !G.c.boxes[b.id], `${jak}: nová stavba má cizí věci`);
     }

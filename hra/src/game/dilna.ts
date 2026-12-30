@@ -4,7 +4,7 @@ import { jeSnih } from './hrnec';
 import type { Hra } from './base';
 import { S, St, cityS, it, add, mk, take, has, spend, svoje, um, mod, stat, clamp, volne, vyndejZe, kusy, dnes, pouzij } from '../core/state';
 import { ITEMS } from '../data/items';
-import { MISTA, Misto, PLANY, Recept, RECEPTY, RECM, ROZ, VENKU_BERE, zbude } from '../data/kraft';
+import { MISTA, Misto, nutne, PLANY, Recept, RECEPTY, RECM, ROZ, VENKU_BERE, zbude } from '../data/kraft';
 import { dilyVeci, druhVeci, hodiSe, MISTDALSICH, opravaZa, puvodni, slozeny, UPR, vadi } from '../data/dilna';
 import { DOVCS, Dov } from '../data/postava';
 import { audio } from '../audio/audio';
@@ -34,11 +34,7 @@ export const kolik = (G: Hra, i: string) => volne(S.inv, i) + (naDalku ? volne(s
 const zasobyPrace = (G: Hra): St[][] => (G.isHome() ? [S.store, S.inv] : [S.inv]);
 export const mamSur = (G: Hra, c: [string, number][]) => c.every(([i, n]) => kolik(G, i) >= n);
 export const znaPlan = (r: { id: string; plan?: 1 }) => !r.plan || S.plany.includes(r.id);
-/** Co je na výrobu potřeba. Kdo umí domácí prach, dělá náboje bez kovu. */
-export const nutne = (r: Recept): [string, number][] =>
-  um('chePrach') && ITEMS[r.out].cat === 'naboje'
-    ? (r.need as [string, number][]).filter(([i]) => !['ocel', 'srot', 'cu', 'soucastky'].includes(i))
-    : (r.need as [string, number][]);
+export { nutne };
 /** Proč to teď nejde. Prázdné = jde. */
 export function brani(G: Hra, r: Recept, k = 1, mamSe = false): string {
   if (!znaPlan(r)) return 'chybí plán';

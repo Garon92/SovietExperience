@@ -36,6 +36,7 @@ const SEDI: Record<string, { x: number[]; z: number; ry?: number; y?: number }> 
 };
 interface Misto {
   /** dlaždice, na kterou dojde */ p: P2;
+  /** na čem tam sedí */ na?: string;
   /** kde pak přesně je */ x: number;
   z: number;
   ry: number;
@@ -125,7 +126,7 @@ export function rozpis(G: { c: City }, F: Floor, h = hour()): { id: string; r: R
             const [x, z] = bod(p, dx, s.z),
               [a, b] = bod(p, dx, 1),
               k = volna(F, R0, a, b, 2.4);
-            if (k) mist.push({ p: k, x, z, ry: p.ry + (s.ry || 0), sedi: true, room: R0.id });
+            if (k) mist.push({ p: k, na: p.k, x, z, ry: p.ry + (s.ry || 0), sedi: true, room: R0.id });
           }
         }
       else if (r.u)
@@ -146,7 +147,15 @@ export function rozpis(G: { c: City }, F: Floor, h = hour()): { id: string; r: R
       }
     }
     // kdo tu pracuje, bere nejlepší místo; ostatní si sednou, kam se komu chce, ale ne na klín
-    const P = r.prac ? mist : q.shuf(mist);
+    let P = r.prac ? mist : q.shuf(mist);
+    // za školy sedí děti tam, kde někdo učí, a jedna lavice zbude pro hosta; zbytek má družinu
+    if (r.dite && r.kde.includes('trida')) {
+      const uci = new Set(o.filter(x => x.r.sl === 'hodina').map(x => x.m.room)),
+        trida = (m: Misto) => (F.rooms.find(R0 => R0.id === m.room)?.type as string) === 'trida',
+        T = P.filter(m => trida(m) && uci.has(m.room)),
+        host = new Set([...uci].map(id => T.filter(m => m.room === id && m.na === NA_CEM.hodina).pop()));
+      P = [...T.filter(m => !host.has(m)), ...P.filter(m => !trida(m))];
+    }
     let i = 0;
     for (const m of P) {
       if (i >= n) break;
@@ -443,11 +452,16 @@ export interface LideTu {
   mluvil: boolean;
 }
 const uzDnes = (c: City, sl: Sluzba) => c.dnesSl?.[sl] === dayN();
+/** Kde zrovna někdo sedí: hráčovi lidé i ti, kdo tu dělají svoje. */
+export const kdeSedi = (G: Hra): P2[] => [
+  ...L.filter(p => p.m.sedi).map(p => [p.m.x, p.m.z] as P2),
+  ...G.units.filter(u => u !== G.me && u.cin === 'sit').map(u => [u.px, u.pz] as P2)
+];
 /** Volná místa k sezení v místnosti, nejbližší první: x, z, kam kouká a dlaždice, ze které se tam sedá. */
 function volnaMista(G: Hra, F: Floor, room: number, k: string): { x: number; z: number; ry: number; p: P2 }[] {
   const R0 = F.rooms.find(q => q.id === room),
     s = SEDI[k],
-    sedi = [...L.filter(p => p.m.sedi).map(p => [p.m.x, p.m.z]), ...G.units.filter(u => u.cin === 'sit').map(u => [u.px, u.pz])];
+    sedi = kdeSedi(G);
   if (!R0 || !s) return [];
   return F.puts
     .filter(p => p.room === room && (p.k as string) === k && !p.broken)

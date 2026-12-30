@@ -75,7 +75,7 @@ const U_TRATI: ((g: GB, r: ReturnType<typeof rng>) => void)[] = [
     g.at(1.1, 0, 0.3, g => (g.ry(0.7), addProp(g, 'bedna', r.int(1, 90), {})));
   }
 ];
-type SceF = (d: Dej, po: boolean) => void;
+type SceF = (d: Dej, po: boolean, vuz?: string) => void;
 /** Zastávka, kolem které vlak jede nebo u ní stojí: za kolejemi to nejvýraznější, vpředu jen nízké věci. */
 const SCENY: Record<string, SceF> = {
   z_voda: (d, po) => {
@@ -108,17 +108,17 @@ const SCENY: Record<string, SceF> = {
     d('sudy_nafty', 21, -7);
     d('lampa_ulice', -1, -7.6, 0, { on: po });
   },
-  z_vrak: (d, po) => {
+  z_vrak: (d, po, vuz) => {
     d('vagon_lezi', 2, -9, 0.2);
-    d('vagon_cisterna', 20, -11, -0.25, { broken: true });
-    if (!po) d('vagon_osobni', -16, -8, 0.05, { broken: true });
+    d('vagon_nakladni', 20, -11, -0.25, { broken: true });
+    if (!po) d('vagon_vrak', -16, -8, 0.05, { txt: vuz });
     d('ohniste', 11, -6, 0, { on: true });
     for (let i = 0; i < 5; i++) d('hrob', 27 + i * 2, -9 - (i % 2) * 2);
   },
   z_prejezd: (d, po) => {
-    d('zavora', 6, -4.6, 0, { on: po, broken: !po });
+    d('zavora', 1.4, -4.6, 0, { on: po, broken: !po });
     d('boudicka_straz', 11, -6.4, 0, { on: true });
-    d('kriz_prejezd', 1, -4.4, 0, { on: true });
+    d('kriz_prejezd', -2.4, -4.4, 0, { on: true });
     d('vrak', 5, -12, 1.5);
     if (!po) d('prekazky', 5, -8);
     d('barel', 14, -7, 0, { on: true });
@@ -777,7 +777,7 @@ export class VlakVen {
     if (this.krok(this.stavi)) this.stavi = null;
   }
   /** Nástupiště nebo zastávka, u které vlak stojí nebo k ní dojede za `za` metrů. `mine` = jen kolem ní projede. `st` = ve kterém městě to je. */
-  nastupiste(za = 0, typ = '', po = false, mine = false, st?: Stanice) {
+  nastupiste(za = 0, typ = '', po = false, mine = false, st?: Stanice, vuz?: string) {
     this.peron?.g.removeFromParent();
     const g = new GB(21),
       r = rng(21),
@@ -786,7 +786,11 @@ export class VlakVen {
       z0 = VAG_D / 2 + 0.75,
       H = -ZEM - 0.42;
     if (SCENY[typ])
-      SCENY[typ]((k, x, z, ry = 0, o = {}) => g.at(x, k === 'most_trat' ? 0.1 : -0.06, z, g => addProp(g, k, (hash(k + x) & 255) + 1, o), ry), po);
+      SCENY[typ](
+        (k, x, z, ry = 0, o = {}) => g.at(x, k === 'most_trat' ? 0.1 : -0.06, z, g => addProp(g, k, (hash(k + x) & 255) + 1, o), ry),
+        po,
+        vuz
+      );
     else if (typ) g.at(8, 0, -8, g => addProp(g, 'cekarna', 7, { on: po, txt: 'СТАНЦИЯ' }));
     for (let x = a; x < b && !SCENY[typ]; x += 2)
       g.at(x + 1, 0, z0 + 2.2, g => g.box(1.98, H, 4.4, r.pick(['#77746c', '#6e6b63', '#7f7b72']), { j: 0.05 }));

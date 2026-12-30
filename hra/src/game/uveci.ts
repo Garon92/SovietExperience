@@ -4,6 +4,7 @@ import { clamp, cityS, dnes, maxHp, pouzij, S, sviti } from '../core/state';
 import type { Put } from '../world/interior';
 import { bod, zacni } from './cinnost';
 import type { Game } from './game';
+import { kdeSedi } from './provoz';
 import { dejUc, zrusUc } from './ucinky';
 
 type Hra = Game;
@@ -58,15 +59,22 @@ async function doStanu(G: Hra, p: Put) {
   G.ui.hud();
   G.save();
 }
+/** Volná sedadla v řadě, nejbližší první. */
+const volneVRade = (G: Hra, p: Put) => {
+  const S0 = kdeSedi(G as never);
+  return [-1.12, -0.56, 0, 0.56, 1.12]
+    .map(o => [o, ...bod(p, o, 0.1)] as [number, number, number])
+    .filter(
+      q => !S0.some(s => Math.hypot(s[0] - q[1], s[1] - q[2]) < 0.4) && !G.units.some(u => u !== G.me && Math.hypot(u.px - q[1], u.pz - q[2]) < 0.5)
+    )
+    .sort((a, b) => Math.hypot(a[1] - G.me.px, a[2] - G.me.pz) - Math.hypot(b[1] - G.me.px, b[2] - G.me.pz));
+};
 /** Posadit se do sálu: chvíli klid, dokud jsou nohy unavené. */
 async function doRady(G: Hra, p: Put) {
   if (G.lock) return;
   const me = G.me,
     zpet: [number, number] = [me.x, me.z],
-    x = [-1.12, -0.56, 0, 0.56, 1.12]
-      .map(o => [o, ...bod(p, o, 0.1)] as [number, number, number])
-      .filter(q => !G.units.some(u => u !== me && Math.hypot(u.px - q[1], u.pz - q[2]) < 0.5))
-      .sort((a, b) => Math.hypot(a[1] - me.px, a[2] - me.pz) - Math.hypot(b[1] - me.px, b[2] - me.pz))[0];
+    x = volneVRade(G, p)[0];
   if (!x) return void G.ui.toast('Řada je plná', 'nrg', -1);
   G.lock = true;
   zacni(me, 'sit', p.ry, x[1], x[2]);
@@ -84,12 +92,43 @@ async function doRady(G: Hra, p: Put) {
   G.save();
 }
 const klic = (G: Hra, p: Put) => `${G.floor!.lvl.id}/${Math.round(p.x * 2)},${Math.round(p.z * 2)}`;
-const CO: Record<string, { cs: string; ic: string; kdy?: () => boolean; jde?: () => boolean; f: (G: Hra, p: Put) => void }> = {
-  vana_lecebna: { cs: 'Vykoupat se', ic: 'water', kdy: () => !dnes('lazen'), jde: sviti, f: vykoupat },
-  stan_pokoj: { cs: 'Zahřát se ve stanu', ic: 'fire', kdy: () => S.warm < STAN_DO, f: doStanu },
-  sedadla: { cs: 'Posadit se', ic: 'nrg', kdy: () => S.nrg < 75, f: doRady }
+/** `min` a `t` čte popisek: jak dlouho to trvá a k čemu to je. */
+const CO: Record<
+  string,
+  {
+    cs: string;
+    ic: string;
+    min: number;
+    t: string;
+    kdy?: () => boolean;
+    misto?: (G: Hra, p: Put) => boolean;
+    jde?: () => boolean;
+    f: (G: Hra, p: Put) => void;
+  }
+> = {
+  vana_lecebna: {
+    cs: 'Vykoupat se',
+    ic: 'water',
+    min: 30,
+    t: 'Teplá voda zahřeje, odpočineš si a spravíš zdraví. Jednou denně.',
+    kdy: () => !dnes('lazen'),
+    jde: sviti,
+    f: vykoupat
+  },
+  stan_pokoj: { cs: 'Zahřát se ve stanu', ic: 'fire', min: 20, t: 'Pod plachtou se zahřeješ i bez ohně.', kdy: () => S.warm < STAN_DO, f: doStanu },
+  sedadla: {
+    cs: 'Posadit se',
+    ic: 'nrg',
+    min: 20,
+    t: 'Nohy si odpočinou.',
+    kdy: () => S.nrg < 75,
+    misto: (G, p) => volneVRade(G, p).length > 0,
+    f: doRady
+  }
 };
 export const U_VECI = Object.keys(CO);
+/** Popisek ke značce u věci. */
+export const popisUVeci = (k: string) => CO[k] as { cs: string; min: number; t: string; jde?: () => boolean } | undefined;
 /** Nabídka kolem hráče: od každého druhu jen to nejbližší, co je vidět a není rozbité. */
 export function uVeciTu(G: Hra, r = 6): UVeci[] {
   const F = G.floor;
@@ -97,7 +136,7 @@ export function uVeciTu(G: Hra, r = 6): UVeci[] {
   const o = new Map<string, [number, UVeci]>();
   F.puts.forEach((p, i) => {
     const D = CO[p.k as string];
-    if (!D || p.broken || !G.visRooms.has(p.room) || D.kdy?.() === false) return;
+    if (!D || p.broken || !G.visRooms.has(p.room) || D.kdy?.() === false || D.misto?.(G, p) === false) return;
     const d = Math.hypot(p.x - G.me.px, p.z - G.me.pz),
       z = o.get(p.k as string);
     if (d > r || (z && z[0] <= d) || (G.c.uveci?.[klic(G, p)] || 0) > S.t) return;

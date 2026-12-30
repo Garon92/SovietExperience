@@ -598,7 +598,7 @@ async function studio() {
   S.svit = { ...S.svit, [doma]: 1 };
   vecer(0);
   // talíř na dvoře
-  G.pridejVec(doma, 'antena_talir', 'staveniste');
+  G.stavbaVeMeste(doma, 'antena_talir', '');
   const i = G.city.props.findIndex((p: any) => p.k === 'antena_talir' && G.c.nove?.some((q: any) => q[1] === p.x && q[2] === p.z));
   if (i < 0) vada('po stavbě u domu nestojí talíř');
   else {

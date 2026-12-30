@@ -1,13 +1,14 @@
 // Kde se která věc bere. Počítá se rovnou z kořisti, receptů, strojů a trhu, takže se s hrou nikdy nerozejde.
 import { KRAJOVA, JEN_Z } from './krajove';
 import { ITEMS, LOOT } from './items';
-import { RECEPTY, Recept, VENKU_BERE, zbude } from './kraft';
+import { um } from '../core/state';
+import { RECEPTY, Recept, VENKU_BERE, nutne, zbude } from './kraft';
 import { STAVBY, Lozisko, Rec } from './vyroba';
 import { ZBOZI } from './zbozi';
 import { FOES, SCRAP } from './rules';
 import { PROPS } from '../world/props';
 import { NEPRATELE } from './nepratele';
-import { patri } from './korist';
+import { patri, vKraji } from './korist';
 import { KRAJ } from './kraje';
 /** Kam hráč sahá, česky. */
 export const TRUHLY: Record<string, string> = {
@@ -115,25 +116,58 @@ export function lezi(i: string): [string, number][] {
   nej.set(i, L);
   return L;
 }
+/**
+ * Jak často na tu věc hráč narazí v téhle schránce v tomhle kraji, 0 až 1. Počítá se stejně jako kořist: co je z jiného kraje,
+ * to tu v konkrétním ponku neleží, i když jinde v ponku bývá.
+ */
+export function sanceV(i: string, tbl: string, kraj: string): number {
+  const d = ITEMS[i],
+    L = LOOT[tbl] || LOOT.krabice;
+  if (!d || (d.jen && d.jen !== kraj)) return 0;
+  const vaha = (x: string, w: number) => w * vKraji(ITEMS[x]?.kr, kraj);
+  let c = 0,
+    w = 0;
+  for (const [x, v] of L) {
+    c += vaha(x, v);
+    if (x === i) w += vaha(x, v);
+  }
+  if (d.kr?.includes(kraj) && !d.zvl && patri(i, tbl)) w += vaha(i, d.slot || d.q > 2 ? 0.5 : 1.4);
+  return w / Math.max(c, w, 1e-6);
+}
 const male = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const V = { ...FOES, ...NEPRATELE } as Record<string, { cs: string; stroj?: 1; boss?: 1; loot?: [string, number, number?][] }>;
 const vse = new Map<string, Zdroj[]>();
 /** Všechny cesty k věci, nejsnazší první. */
 export function odkudJe(i: string): Zdroj[] {
+  const u = UMENI[i];
+  // co na recept padne a co si postava připraví sama, to záleží na jejích schopnostech
+  return [
+    ...(u && um(u[0]) ? [{ ic: u[2], jak: 'ráno', cs: u[1] }] : []),
+    ...zdroje(i).map(z =>
+      z.r
+        ? {
+            ...z,
+            cs: [...(VENKU_BERE[i] ? ['sníh zvenku'] : []), ...nutne(z.r).map(n => male(ITEMS[n[0]].cs) + (n[1] > 1 ? ' ' + n[1] : ''))].join(', ')
+          }
+        : z
+    )
+  ];
+}
+/** Co si domácí chemik připraví sám: schopnost, jak často a ikona. */
+export const UMENI: Record<string, [string, string, string]> = {
+  kourovka: ['cheKoure', 'připravíš si ji každý třetí den', 'smoke'],
+  svetlice: ['cheSvetlo', 'připravíš si ji každý třetí den', 'flare'],
+  penicilin: ['chePen', 'ošetřovna ho uvaří každý pátý den', 'pills']
+};
+/** Cesty k věci, které jsou pro každého stejné. */
+function zdroje(i: string): Zdroj[] {
   let Z = vse.get(i);
   if (Z) return Z;
   Z = [];
   const d = ITEMS[i],
     L = lezi(i).filter((x, j, A) => j < 3 && x[1] > A[0][1] * 0.3);
   if (L.length) Z.push({ ic: 'search', jak: L[0][1] < 0.006 ? 'vzácně' : 'najdeš', cs: L.map(x => TRUHLY[x[0]]).join(', ') });
-  for (const r of RECEPTY)
-    if (r.out === i)
-      Z.push({
-        ic: 'hammer',
-        jak: 'vyrobíš',
-        cs: [...(VENKU_BERE[i] ? ['sníh zvenku'] : []), ...r.need.map(n => male(ITEMS[n[0]].cs) + (n[1] > 1 ? ' ' + n[1] : ''))].join(', '),
-        r
-      });
+  for (const r of RECEPTY) if (r.out === i) Z.push({ ic: 'hammer', jak: 'vyrobíš', cs: '', r });
   const H = new Set<Lozisko>();
   for (const k in STAVBY)
     for (const r of (STAVBY[k as 'pec']!.recs || []) as Rec[])

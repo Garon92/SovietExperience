@@ -189,6 +189,8 @@ export const poTrati = (L: string[]): P2[] => {
   }
   return o;
 };
+/** Po vodě se pluje přes přístavy, kde se překládá. */
+export const poPristavech = (L: string[]): P2[] => L.map(m => bod(m));
 const CE: Record<string, Path2D[]> = {},
   cesty = (k: string) => (CE[k] ||= [...(IC[k] || '').matchAll(/ d="([^"]+)"/g)].map(q => new Path2D(q[1])));
 /** Ikona v plátně. */

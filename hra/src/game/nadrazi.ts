@@ -32,7 +32,9 @@ interface Stanice {
   /** kde má zastavit čelo */ cil: number;
   /** kdy odjede (herní čas) a jak dlouho už stojí doopravdy */ odj: number;
   stal: number;
-  dalsi: { at: number; z: string; nakl: boolean } | null;
+  /** co přijede příště; mimo = v jízdním řádu není */ dalsi: { at: number; z: string; nakl: boolean; mimo?: 1 } | null;
+  /** vlak navíc, který právě přijíždí */ mimo: boolean;
+  /** kdy má podle tabule odjet ten, co přijíždí */ rad: number;
   /** odkud je ten, co tu je */ z: string;
   /** hráči se tu už něco ukázalo mimo jízdní řád; takový vlak přijede, i když hodiny stojí */ navic: boolean;
   ceka: number;
@@ -56,6 +58,8 @@ const nova = (E: Estate, T: Trat): Stanice => ({
   odj: 0,
   stal: 0,
   dalsi: null,
+  mimo: false,
+  rad: 0,
   z: '',
   navic: false,
   ceka: 0,
@@ -70,7 +74,15 @@ const nova = (E: Estate, T: Trat): Stanice => ({
 });
 /** Vlak u nástupiště, když tam nějaký osobní stojí: odkud je a kdy odjede. */
 export const uNastupiste = (): { z: string; odj: number } | null => (N?.st === 'stoji' && N.s?.druh === 'osobni' ? { z: N.z, odj: N.odj } : null);
-(stojici as { zeptej?: () => string }).zeptej = () => uNastupiste()?.z || '';
+Object.assign(stojici, {
+  zeptej: () => uNastupiste()?.z || '',
+  kdy: () => (uNastupiste()?.odj || 0) - S.t,
+  navic: () => {
+    if (!N || jeZast(S.city)) return null;
+    if (N.st === 'prijizdi' && N.mimo) return { z: N.z, za: 0, nakl: N.s?.druh !== 'osobni' };
+    return N.dalsi?.mimo ? { z: N.dalsi.z, za: Math.max(0, N.dalsi.at - S.t), nakl: N.dalsi.nakl } : null;
+  }
+});
 /** Lampy vlaku, který je právě ve městě. Patří k lampám ulice. */
 export const lampyVlaku = (E: Estate) => (N?.s && N.E === E ? N.s.lampy : []);
 /** Zvuk z místa na trati: čím dál od hráče, tím slabší a víc ze strany. */
@@ -107,6 +119,28 @@ function zaber(n: Stanice) {
         n.dl.push(L.i(x, z));
       }
     }
+}
+/** Které dveře vlaku jsou u nástupiště. Když souprava kouká ven, tak ty nejblíž k němu. */
+function dvereTu(n: Stanice): number[] {
+  const D = n.s!.dvere,
+    ven = (a: number) => Math.max(n.T.an[0] - a, 0, a - n.T.an[1]),
+    L = D.filter(a => ven(a) < 1);
+  return L.length
+    ? L
+    : D.slice()
+        .sort((a, b) => ven(a) - ven(b))
+        .slice(0, 1);
+}
+/** Kdo stál tam, kde teď stojí vlak, ten uhne vedle. */
+function uhni(G: Game, n: Stanice) {
+  const B = new Set(n.dl);
+  for (const u of [G.me, ...G.street]) {
+    if (u.st === 'mrtvy' || (u === G.me && G.floor) || !B.has(n.E.lvl.i(u.x, u.z))) continue;
+    const v = vedle(n, u);
+    if (!v) continue;
+    u.path = [];
+    u.at(v[0], v[1]);
+  }
 }
 /** Mřížka města se počítala znovu: stojící vlak v ní zase stojí. */
 export const usadVlak = (E: Estate) => {
@@ -147,6 +181,7 @@ function poslat(G: Game, z: string, nakl: boolean, stojici = false, odj = 0) {
     n.st = 'stoji';
     n.odj = odj;
     zaber(n);
+    uhni(G, n);
   } else {
     s.a = smer > 0 ? T.a[0] - POLE : T.a[1] + POLE;
     s.v = RYCHLE;
@@ -166,7 +201,7 @@ function planuj(n: Stanice) {
   else {
     n.navic = true;
     n.ceka = R.f(9, 22);
-    n.dalsi = { at: S.t + R.f(30, 60), z: R.pick(sousedi(m).filter(v => prujezdno(m, v))), nakl: !!S.stats.vlakPrvni && R.ch(0.35) };
+    n.dalsi = { mimo: 1, at: S.t + R.f(30, 60), z: R.pick(sousedi(m).filter(v => prujezdno(m, v))), nakl: !!S.stats.vlakPrvni && R.ch(0.35) };
   }
 }
 /** Jak daleko před čelem jedoucího vlaku kdo na koleji stojí; záporné = už vedle něj nebo pod ním. */
@@ -192,12 +227,12 @@ function vedle(n: Stanice, u: { px: number; pz: number }): P2 | null {
 }
 /** Lidé vystoupí a jdou do města, každý jinam. */
 function vystup(G: Game, n: Stanice) {
-  const s = n.s!,
-    L = n.E.lvl,
+  const L = n.E.lvl,
     kolik = 2 + Math.floor(R() * 2) + (sviti(kMestu(S.city)) ? 1 : 0),
     V = R.shuf(n.E.entries.filter(e => Math.hypot(e.out[0] - G.me.px, e.out[1] - G.me.pz) < 120));
+  const D = dvereTu(n);
   for (let i = 0; i < kolik && V.length; i++) {
-    const a = s.a - s.smer * (18 + i * 6.7),
+    const a = D[i % D.length] + Math.floor(i / D.length),
       c = n.T.nast[0] + 0.7,
       [x, z] = (n.T.svisle ? [c, a] : [a, c]).map(Math.floor) as P2;
     if (!L.in(x, z) || !L.free(x, z) || G.street.some(u => u.x === x && u.z === z) || (G.me.x === x && G.me.z === z)) continue;
@@ -330,7 +365,11 @@ export function nadrazi(G: Game, dt: number) {
     n.dalsi = null;
     // mezitím se spalo nebo čekalo: ten vlak už tu byl a je pryč
     if (S.t - d.at > STOJI) planuj(n);
-    else poslat(G, d.z, d.nakl);
+    else {
+      n.mimo = !!d.mimo;
+      n.rad = d.at + STOJI;
+      poslat(G, d.z, d.nakl);
+    }
   }
 }
 /** Kdo je jedoucímu vlaku v cestě: lidé odskočí, před hráčem vlak zahouká a zastaví. Vrátí volnou dráhu. */
@@ -420,8 +459,10 @@ function jed(G: Game, n: Stanice, dt: number) {
         s.v = 0;
         n.st = 'stoji';
         n.stal = 0;
-        n.odj = S.t + STOJI;
+        // odjede, kdy slibuje tabule; když ho něco zdrželo, chvíli tu přesto postojí
+        n.odj = Math.max(S.t + 12, n.rad);
         zaber(n);
+        uhni(G, n);
         zvuk(G, 'steam', x, z, 0.5, 70, 0.8);
         if (s.druh === 'osobni') (vystup(G, n), nastup(G, n));
       }
@@ -464,9 +505,10 @@ export function vystupTady(G: Game, z: string): { p: P2; ry: number } | null {
   uklid(G);
   N = nova(G.city, T);
   N.navic = true;
-  poslat(G, z, false, true, S.t + 14);
+  // odjede, kdy má v jízdním řádu
+  poslat(G, z, false, true, S.t + (jizdniRad(uTrati()).find(q => q.stoji && !q.nakl && q.z === z)?.stoji || 14));
   const L = G.city.lvl,
-    a = N.s!.a - N.s!.smer * 22,
+    a = dvereTu(N)[0],
     c = T.nast[0] + 1.6;
   for (let k = 0; k < 24; k++) {
     const p = (T.svisle ? [c, a + (k % 2 ? -k : k)] : [a + (k % 2 ? -k : k), c]).map(Math.floor) as P2;
@@ -522,20 +564,25 @@ const okoli = (E: Estate, x: number, z: number, r = 2): P2[] => {
     }
   return L;
 };
-/** Kde lidé čekají na vlak: volná místa kolem čekárny. */
+/** Leží dlaždice na dlažbě nástupiště? Vedle ní už jezdí vlak, nebo roste tráva. */
+export const jeNastupiste = (T: Trat, p: P2) => {
+  const [a, s] = T.svisle ? [p[1] + 0.5, p[0] + 0.5] : [p[0] + 0.5, p[1] + 0.5];
+  return s > T.nast[0] && s < T.nast[1] && a > T.an[0] && a < T.an[1];
+};
+/** Kde lidé čekají na vlak: volná místa na nástupišti u čekárny. */
 export function naNastupisti(E: Estate): P2[] {
   const p = uCekarny(E);
-  return p ? okoli(E, p[0], p[1], 4).filter(q => q[0] !== p[0] || q[1] !== p[1]) : [];
+  return p ? okoli(E, p[0], p[1], 6).filter(q => jeNastupiste(E.trat!, q) && (q[0] !== p[0] || q[1] !== p[1])) : [];
 }
 /** Vlak stojí: kdo na něj čekal, dojde k vagonu a nastoupí. */
 function nastup(G: Game, n: Stanice) {
-  const s = n.s!,
+  const D = dvereTu(n),
     L = n.E.lvl,
     c = n.T.nast[0] + 0.7;
   G.street
     .filter(u => u.id.startsWith('ck') && !u.crew && u.st !== 'mrtvy')
     .forEach((u, i) => {
-      const a = s.a - s.smer * (15 + i * 6.7),
+      const a = D[i % D.length],
         cil = (n.T.svisle ? [c, a] : [a, c]).map(Math.floor) as P2,
         p = L.path([u.x, u.z], cil, { near: true });
       if (!p) return;
@@ -571,7 +618,9 @@ export function znackyNadrazi(G: Game, D: (x: number, z: number) => number) {
     o.push({ k: 'nadr', p: [bx, 4.1, bz], ic: 'train', c: 'p l', l: 'Nádraží', f: r => G.act(okoli(E, bx, bz), false, () => G.ui.nadrazi(), r) });
   if (N?.E === E && uNastupiste()) {
     const s = N.s!,
-      [x, z] = na(clamp(T.svisle ? G.me.pz : G.me.px, Math.min(s.a, s.konec) + 4, Math.max(s.a, s.konec) - 4), T.nast[0] + 0.8);
+      kde = T.svisle ? G.me.pz : G.me.px,
+      // nastupuje se dveřmi, ne lokomotivou: těmi, které má hráč nejblíž
+      [x, z] = na(dvereTu(N).sort((a, b) => Math.abs(a - kde) - Math.abs(b - kde))[0], T.nast[0] + 0.8);
     if (D(x, z) < 22)
       o.push({ k: 'vlak', p: [x, 3.2, z], ic: 'walk', c: 'p l', l: 'Nastoupit', f: r => G.act(okoli(E, x, z), false, () => G.ui.nadrazi(true), r) });
   }

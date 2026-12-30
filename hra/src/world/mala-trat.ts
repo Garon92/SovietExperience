@@ -86,7 +86,7 @@ export const TRATOVA: Record<string, Def> = {
       m.vec('trubka', cx + 4, z - 6);
       m.vec('hromada_uhli', cx + 12, z - 6);
       for (let i = 0; i < 3; i++) m.lampa(cx - 12 + i * 15, s - 2, 0, m.r.ch(0.2));
-      m.vec('uhelny_vozik', cx + 19, z - 5);
+      m.vlecka(cx + 14, z - 5, 4, [1]);
       m.vec('navestidlo', T.ao[1] + 6, s + 9.6, 0, { broken: m.r.ch(0.5) });
       m.haldy(q(cx - 4, 4, m.w - 28, z - 9), ['halda_uhli', 'halda_uhli']);
       ohen(m, cx + 24, z - 9, 'dul');
@@ -196,7 +196,7 @@ export const TRATOVA: Record<string, Def> = {
   z_vrak: {
     w: [92, 102],
     h: [68, 74],
-    f(m, K) {
+    f(m, K, _s, _po, o) {
       const { z, s } = osa(m, { holo: true }),
         r = m.r,
         cx = Math.round(m.w * 0.4);
@@ -205,8 +205,9 @@ export const TRATOVA: Record<string, Def> = {
       m.krater(cx - 26, z - 18, 4);
       m.vec('vagon_lezi', cx + 3, z - 10, 0);
       m.vec('vagon_lezi', cx + 6, z - 20, PI / 2);
-      m.vec('vagon_cisterna', cx + 24, z - 14, 0, { broken: true });
-      m.vec('vagon_osobni', cx + 22, z - 6, 0, PRED);
+      m.vec('vagon_nakladni', cx + 24, z - 14, 0, { broken: true });
+      // tenhle se dá postavit na koleje, a leží tu přesně ten, který z toho bude
+      m.vec('vagon_vrak', cx + 22, z - 6, 0, { ...PRED, txt: o?.vuz });
       oprava(m, cx + 22, z - 4.4, 4.2);
       m.poli(
         [
@@ -238,9 +239,10 @@ export const TRATOVA: Record<string, Def> = {
       const px = Math.round(m.w * 0.36),
         { z, s } = osa(m, { holo: true, prejezd: px }),
         r = m.r;
-      m.vec('zavora', px + 5, s - 1.4, 0, { broken: true });
-      m.vec('zavora', px - 5, s + 13, PI);
-      oprava(m, px + 5, s - 1.4, 3);
+      // každá drží pruh, který ke kolejím přijíždí: sloupek u krajnice, rameno nad cestou
+      m.vec('zavora', px - 3.1, s - 1.4, 0, { broken: true, free: true });
+      m.vec('zavora', px + 3.1, s + 13, PI, { free: true });
+      oprava(m, px - 3.1, s - 1.4, 3);
       m.vec('boudicka_straz', px + 9, z - 3, 0, { on: true });
       const a = m.dum(K.chalupy, px + 14, z - 20, 0, { ruin: m.ruin }),
         b = m.dum('stodola', 5, z - 26, 0);

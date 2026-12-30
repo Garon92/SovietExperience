@@ -592,6 +592,8 @@ export interface DruhB {
   /** řád budovy */ rad?: string[];
 }
 const D = (cs: string, ic: string, L: number, Dp: number, p: [number, number], o: Partial<DruhB> = {}): DruhB => ({ cs, ic, L, D: Dp, p, ...o });
+/** Benzinka: jak daleko od dveří na obě strany stojí ostrůvky se stojany a v kolikáté řadě dlaždic před průčelím. */
+export const STOJANY = { x: 3.15, rada: 1 };
 export const DOMY: Record<BK, DruhB> = {
   p5: D('Pětipatrák', 'home', 16, 11, [4, 5], { byty: true, pod: [1, 1], tp: [SKL_P] }),
   p9: D('Panelák', 'home', 16, 11, [8, 9], { byty: true, pod: [1, 1], tp: [SKL_P] }),

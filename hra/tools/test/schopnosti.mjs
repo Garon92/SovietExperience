@@ -22,6 +22,8 @@ const walk = d => {
   }
 };
 walk(path.join(K, 'src'));
+// slevy na receptech počítá jedno místo pro hru i popisky, a to leží u receptů
+T.push(fs.readFileSync(path.join(K, 'src/data/kraft.ts'), 'utf8'));
 const s = T.join('\n'),
   L = Object.values(P).find(v => Array.isArray(v) && v[0]?.dov && v[0]?.cs && v.length > 60) || Object.values(P.SCH || {}),
   chybi = L.filter(a => !Object.keys(a.m || {}).length && !s.includes(`'${a.id}'`));

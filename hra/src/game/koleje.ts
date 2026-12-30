@@ -464,7 +464,9 @@ export const jizdne = (km: number) => (smena() ? 0 : Math.max(1, Math.round(km *
 /** Co se do osobního vlaku vejde s sebou: kolo, sáně a ruční drezína. */
 export const doVagonu = () => autaTu().filter(a => ['kolo', 'sane', 'sobi', 'drezina'].includes(a.t));
 
-const KM = AUT.spoj.km / 1440,
+/** O kolik rychleji vlak jede, když se nepočítá čekání: kilometry za den v katalogu jsou i s ním. */
+export const JIZDA = 1.3;
+const KM = (AUT.spoj.km * JIZDA) / 1440,
   STOJI = 34;
 export interface VlakTed {
   /** odkud a kam právě jede */ a: string;
@@ -483,8 +485,8 @@ let klicS = '',
   /** ze kterých tratí se jízdní řád počítal: jiná načtená hra má jiné, i když jich je stejně */ tratiS: string[] | null = null,
   SP: Spoj[] = [];
 /** Po kolika hodinách má na nádraží něco přijet: na dlouhém úseku se otáčí víc vlaků za sebou. */
-const PO = 420;
-/** Vlaky, které jezdí samy: na každém opraveném úseku jeden až tři osobní, někde i nákladní. */
+const PO = 300;
+/** Vlaky, které jezdí samy: na každém opraveném úseku jeden až čtyři osobní, někde i nákladní. */
 function spoje(): Spoj[] {
   const T = trate(),
     k = S.seed + '/' + T.length + '/' + (S.zatar || []).map(z => z.k).join();
@@ -497,7 +499,7 @@ function spoje(): Spoj[] {
     if (!q || S.zatar?.some(z => z.k === u)) continue;
     const h = hash(u + S.seed),
       P = 2 * (q[2] / KM + STOJI),
-      n = clamp(Math.round(P / PO), 1, 3);
+      n = clamp(Math.round(P / PO), 1, 4);
     for (let i = 0; i < n; i++) SP.push({ k: u, nakl: false, T: q[2] / KM, f: (h % 9973) + (i * P) / n });
     if (h % 3 === 0 && T.length > 2) SP.push({ k: u, nakl: true, T: (q[2] / KM) * 1.7, f: (h >> 5) % 9973 });
   }
@@ -545,7 +547,6 @@ export interface Prijezd {
   /** stojí tu ještě tolik minut; 0 = není tu */ stoji: number;
   /** přijede za tolik minut; 0 = už je tu */ za: number;
 }
-/** Jízdní řád nádraží: co stojí u nástupiště a co kdy přijede, od nejbližšího. */
 /** Ze kterého konce posledního úseku se po cestě L přijelo: tam se ten vlak zase vrátí. */
 export function odkudVlak(L?: string[]): string {
   if (!L || L.length < 2) return '';
@@ -558,6 +559,30 @@ export function odkudVlak(L?: string[]): string {
 export function stojici(): string {
   return (stojici as { zeptej?: () => string }).zeptej?.() || '';
 }
+/** Za kolik minut ten vlak u nástupiště odjede. */
+const stojiciDo = (): number => Math.max(0, (stojici as { kdy?: () => number }).kdy?.() || 0);
+/** Za kolik minut odsud po trati k odjede osobní vlak směrem na z. Totéž číslo je na tabuli, na jízdence i v cestě. null = žádný. */
+export function odjezdZa(k: string, z: string): number | null {
+  if (stojici() === z) return stojiciDo();
+  const nav = navicVlak(),
+    p = podilU(S.city, k),
+    L = spoje()
+      .filter(s => s.k === k && !s.nakl)
+      .map(s => {
+        const P = 2 * (s.T + STOJI),
+          tam = z === k.split('|')[1],
+          // z konců se odjíždí, když se dostojí; malou zastávkou vlak projede podle toho, kde na úseku leží
+          x = tam ? p * s.T : s.T + STOJI + (1 - p) * s.T;
+        return (((x - S.t - s.f) % P) + P) % P;
+      });
+  if (nav?.z === z && !nav.nakl) L.push(nav.za + STOJI);
+  return L.length ? Math.min(...L) : null;
+}
+/** Vlak navíc, který v jízdním řádu není: kdo do města zrovna přišel, tomu přijede brzo. Ví o něm nádraží. */
+export function navicVlak(): { z: string; za: number; nakl: boolean } | null {
+  return (stojici as { navic?: () => { z: string; za: number; nakl: boolean } | null }).navic?.() || null;
+}
+/** Jízdní řád nádraží: co stojí u nástupiště a co kdy přijede, od nejbližšího. */
 export function jizdniRad(id: string, t = S.t): Prijezd[] {
   const m = kMestu(id);
   return spoje()

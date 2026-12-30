@@ -32,6 +32,36 @@ export function postavMolo(E: Estate): Kotviste | null {
   }
   return null;
 }
+/**
+ * Kanál v ledu: odtud se pluje celou zimu, takže u mola a kolem lodí zůstává pruh volné vody. V moři míří rovnou ven,
+ * v řece vede podél břehu na obě strany, i pod mosty. Chodit se po něm nedá.
+ */
+export function prorazKanal(E: Estate) {
+  const K = E.kot,
+    { w: DL, d: SI } = DEF_AUTA.lod;
+  if (!K || !E.led || !E.voda) return;
+  const B = K.stani.map(s => {
+      const [a, b] = Math.abs(Math.sin(s.ry)) > 0.5 ? [SI, DL] : [DL, SI];
+      return [s.x - a / 2, s.z - b / 2, s.x + a / 2, s.z + b / 2] as Q4;
+    }),
+    q: Q4 = [Math.min(...B.map(b => b[0])), Math.min(...B.map(b => b[1])), Math.max(...B.map(b => b[2])), Math.max(...B.map(b => b[3]))],
+    X = (q[0] + q[2]) / 2,
+    Z = (q[1] + q[3]) / 2,
+    V = E.voda.find(v => X > v[0] && X < v[2] && Z > v[1] && Z < v[3]);
+  if (!V) return;
+  E.kanal =
+    V[3] >= E.h - 1
+      ? [[q[0] - 4, V[1], q[2] + 4, V[3]]]
+      : E.voda
+          .filter(v => Math.abs(v[1] - V[1]) < 2 && Math.abs(v[3] - V[3]) < 2)
+          .map(v => [v[0], Math.max(V[1], q[1] - 2), v[2], Math.min(V[3], q[3] + 2)] as Q4);
+  const L = E.lvl,
+    molo = E.props.filter(p => !p.off && (p.k as string) === 'molo').map(p => propBox(p));
+  for (const [a, b, c, d] of E.kanal)
+    for (let z = Math.floor(b); z < d; z++)
+      for (let x = Math.floor(a); x < c; x++)
+        if (L.in(x, z) && !molo.some(m => x >= m.x && x < m.x + m.w && z >= m.z && z < m.z + m.h)) L.solid[L.i(x, z)] = L.low[L.i(x, z)] = 1;
+}
 interface S0 {
   L: Estate['lvl'];
   /** kam se dá dojít */ D: Uint8Array;

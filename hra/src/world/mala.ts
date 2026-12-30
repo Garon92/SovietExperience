@@ -739,9 +739,7 @@ export const LAYOUT: Record<string, Def> = {
       void c;
       for (let i = 0; i < 9; i++) m.vec('sul_hromada', 46 + (i % 3) * 7 + r.f(-1, 1), 26 + Math.floor(i / 3) * 8);
       m.dlazba(42, 22, 68, 52, 150);
-      m.kolej(44, z - 6, m.w - 26, z - 6);
-      m.vec('uhelny_vozik', 52, z - 6);
-      m.vec('uhelny_vozik', 58, z - 6);
+      m.vlecka(44, z - 6, Math.floor((m.w - 70) / 3), [2, 3 + r.int(1, 3)]);
       m.vec('kamaz', 78, 30, PI / 2, { broken: true });
       // prkna od dvora přes kůru až k vodě a u nich to, co se nestihlo odvézt
       for (let x = 42; x > 14; x -= 4) m.lavka(x, 40);

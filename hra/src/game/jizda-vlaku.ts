@@ -39,6 +39,7 @@ import {
 } from './doprava';
 import type { Cesta } from './doprava';
 import { cenaUseku, cimZaplatit, hotovyUsek, klicTrati, naCesteZ, naPraci, rekniDepo, sectiRozpis, trate, zaplatUseky, zMist } from './koleje';
+import { vrakZ } from '../data/zastavky';
 import { jeZast, opravenaZ, uklidZatar, zastM, zatarZ } from './zastavky';
 import { maFrezu } from './tuning';
 import { naCeste, vyber } from './rezie';
@@ -487,7 +488,7 @@ export function tikVlak(G: Hra, dt: number) {
       const z = zastM(j.kam);
       // zastávka, u které měl jen projet, už před vlakem stojí
       if (z && minul === z.id && V.peron && V.peron.s - V.s > 40) V.cil = V.peron.s;
-      else V.nastupiste(95, z?.typ, !!z && opravenaZ(z.id), false, stanice(j.kam));
+      else V.nastupiste(95, z?.typ, !!z && opravenaZ(z.id), false, stanice(j.kam), z && vrakZ(z.id));
       audio.sfx('brzdy', { vol: 0.4 });
     }
     tikObraz(G, dt, 1);
@@ -512,7 +513,7 @@ export function tikVlak(G: Hra, dt: number) {
     const z = V && !V.peron && cestouZ(j).find(q => q.k > k && minutNa(j, q.k) - (S.t - j.t0) < (tempo() * 40) / 15);
     if (z && z.id !== minul && z.id !== j.kam) {
       minul = z.id;
-      V!.nastupiste(135, zastM(z.id)!.typ, opravenaZ(z.id), true);
+      V!.nastupiste(135, zastM(z.id)!.typ, opravenaZ(z.id), true, undefined, vrakZ(z.id));
     }
     uklidFrezou(G, a, j, k);
     const m = nejbliz(j);

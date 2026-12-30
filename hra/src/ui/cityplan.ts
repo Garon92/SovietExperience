@@ -437,6 +437,8 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
           );
           x.restore();
         }
+        // pavilony výstaviště mají u sebe špendlík s jménem kraje
+        if (C.vyst) continue;
         if (!obytny(b) && !jeDum(b)) JD.push([jmenoDomu(b), sx(mx, mz), sy(mx, mz, h) + 4, b.id]);
         else txt(String(b.no), sx(mx, mz), sy(mx, mz, h) + 5, '#f0e6c8', `${Math.max(11, Math.min(20, k * 3.2))}px 'Russo One'`, 3.5);
       }
@@ -626,6 +628,10 @@ export function cityPlan(host: HTMLElement, G: Hra, plan: HTMLCanvasElement, tip
     const V = C.entries.filter(e => K.get(e.b)).map(en => ({ en, d: kVchodu(en, px, py), znak: OD.has(en) })),
       z = vyberCil(naMiste(px, py), JM, V, () => dumPod(px, py), px, py, prst);
     if (z.b == null) return z;
+    // pavilon výstaviště nemá vchod: dům ukazuje na stejné místo jako jeho špendlík
+    const pav = C.vyst?.pav.find(p => p.b === z.b),
+      mp = pav && MI.find(m => m.id === 'pav' + pav.k);
+    if (mp) return { m: mp };
     return { q: C.blds[z.b], en: (K.get(z.b) && C.entries.find(e => e.b === z.b && e.sec === z.sec)) || vchodDomu(z.b) || undefined };
   };
   const najed = (px: number, py: number) => {

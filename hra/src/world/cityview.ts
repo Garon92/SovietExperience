@@ -15,7 +15,7 @@ import { pust, pustMat } from '../render/uklid';
 import { kratery } from './kratery';
 import { Stopy } from '../render/stopy';
 import { pokojMat, pokoje, Pokoj } from '../render/okna';
-import { Kour, Komin } from '../render/kour';
+import { Kour, Komin, PARA } from '../render/kour';
 import { JDOU, Rucicky } from './hodiny';
 import { HYBE_SE, Hybe } from './hybe';
 import { HRAJE } from './props-street';
@@ -140,7 +140,7 @@ export class CityView {
     else this.les();
     this.kour = new Kour(e, [...this.kominy, ...this.roury()]);
     this.root.add(this.kour.mesh);
-    this.ground = makeGround(s.splat, s.biome, s.gen === 2 ? vodniPlochy(s) : [], s.led, s.kratery, povrch);
+    this.ground = makeGround(s.splat, s.biome, s.gen === 2 ? vodniPlochy(s) : [], s.led, s.kratery, povrch, s.led ? vodniPlochy(s, s.kanal) : []);
     this.root.add(this.ground, this.litRoot);
     const sul = solnaKura(s);
     if (sul) {
@@ -172,9 +172,20 @@ export class CityView {
   private kominy: Komin[] = [];
   /** Panelák bez komína: kouří se z plechové roury, kterou vedle vchodu přidělali ti, kdo spravili topení. */
   private roury(): Komin[] {
-    return this.s.props
-      .filter(p => p.kour && !p.off)
-      .map(p => ({ x: p.x, y: PROPS[p.k].h - 0.1, z: p.z, dum: p.kour![0], sec: p.kour![1], k: 0.8, stale: true }));
+    const P = this.s.props.filter(p => !p.off);
+    return [
+      ...P.filter(p => p.kour).map(p => ({ x: p.x, y: PROPS[p.k].h - 0.1, z: p.z, dum: p.kour![0], sec: p.kour![1], k: 0.8, stale: true })),
+      // nad novou elektrárnou stojí bílý mrak, dokud jde proud
+      ...P.filter(p => p.on && p.txt === 'cele' && /^chladici_vez/.test(p.k)).map(p => ({
+        x: p.x,
+        y: PROPS[p.k].h - 0.8,
+        z: p.z,
+        dum: PARA,
+        sec: 0,
+        k: PROPS[p.k].w * 0.32,
+        stale: true
+      }))
+    ];
   }
   /** Postaví skořápku domu a zapíše, odkud se z něj kouří. */
   private dum(b: Bld) {

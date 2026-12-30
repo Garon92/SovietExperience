@@ -3,6 +3,7 @@ import type { GB } from '../render/geo';
 import type { Rng } from '../core/rng';
 import { nos } from './dominanty';
 import { addProp } from './props';
+import { vuzZvenku } from './vagony3d';
 import type { PropKind } from './props';
 type O = { on?: boolean; broken?: boolean; txt?: string };
 type V3 = [number, number, number];
@@ -12,6 +13,7 @@ export const DEF_ZAST = {
   navestidlo: { w: 1, d: 1, h: 7.2, solid: true, cs: 'Návěstidlo' },
   rampa_trat: { w: 16, d: 4, h: 4.4, solid: true, cs: 'Nákladní rampa' },
   vagon_lezi: { w: 16, d: 4, h: 3, solid: true, box: 'kufr', cs: 'Převrácený vagon' },
+  vagon_vrak: { w: 13, d: 4, h: 4.4, solid: true, box: 'kufr', cs: 'Vykolejený vagon' },
   zarazka_trat: { w: 1, d: 3, h: 1.3, solid: true, cs: 'Zátaras' },
   zavej_trat: { w: 9, d: 5, h: 1.7, solid: true, cs: 'Závěj' }
 };
@@ -61,6 +63,20 @@ function pole(g: GB, r: Rng, L: number, rez: number) {
   }
 }
 export const ZASTAVKOVE: Record<string, (g: GB, r: Rng, o: O) => void> = {
+  /** Vagon vedle kolejí, který se dá zachránit: jeho vlastní druh, nakloněný a zabořený do štěrku. */
+  vagon_vrak(g, r, o) {
+    g.push().t(0, -0.34, 0).rx(0.1).rz(r.f(-0.035, 0.035));
+    vuzZvenku(g, o.txt || 'nakladni', 0, { i: 1 });
+    g.pop();
+    for (let i = 0; i < 26; i++)
+      g.at(
+        r.f(-6.2, 6.2),
+        0,
+        (i % 2 ? 1 : -1) * r.f(1.1, 1.75),
+        g => g.box(r.f(0.2, 0.55), r.f(0.12, 0.34), r.f(0.2, 0.5), r.pick(KAMEN), { j: 0.14 }),
+        r.f(0, 3)
+      );
+  },
   most_trat(g, r, o) {
     // pilíře z kvádrů: na krajích a uprostřed řeky
     for (const x of [-14.6, 0, 14.6])

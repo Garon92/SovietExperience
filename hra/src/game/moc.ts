@@ -43,7 +43,8 @@ import { KRAJ, KRAJE_SVAZU } from '../data/kraje';
 import { poKoleji } from '../data/auta';
 import { VYZKUM } from '../data/vyroba';
 import { misto, obecM, okoli, kMestu, jeMale, jeVlak, casti, DRUH, Male } from '../data/mista';
-import { HLAVNI, DAR, FRAKCE, FR, STUPNE_F, CISLA, Cislo5, VYH, ST5, Stavba5, PLANY5, P5, HODNOSTI } from '../data/moc';
+import { HLAVNI, DAR, FRAKCE, FR, STUPNE_F, CISLA, Cislo5, VYH, ST5, STAVBY5, Stavba5, PLANY5, P5, HODNOSTI } from '../data/moc';
+import { MENSI, hotove, type Nove } from '../world/pridane';
 import { PROBLEMY, PROBL, Problem } from '../data/problemy';
 import { potizPryc, slabina, splnenoMoc, volaPotiz } from './hlas-moc';
 import { vedi } from './osudy';
@@ -876,18 +877,16 @@ export const maKlid = (f: string) => mocS().zad[f]?.n === 0 && mocS().zad[f].do 
 export const stavbyZde = (id: string) => mocS().st.filter(s => s.m === obecM(id));
 export const slevaStavby = () => (dar('k:kazach') ? 0.8 : 1) * (prizen('odbory') >= 4 ? 0.75 : 1);
 export const cenaFaze = (s: Stavba5, f: number): N => s.f[f][1].map(([i, n]) => [i, Math.max(1, Math.round(n * slevaStavby()))]);
-/** Starší verze postavily stavbu začatou z vlaku do vagonu: patří do města, kterému se stavěla. Volá se při načtení. */
+/** Starší verze psaly staveniště jinam a jinak: každá rozdělaná stavba dostane svoji parcelu. Volá se při načtení. */
 export function srovnejStavby() {
-  for (const a of S.auta || []) {
-    const L: [string, number, number, number][] | undefined = a.ves?.nove;
-    if (!L?.length) continue;
-    for (const s of mocS().st) {
-      const k = s.hotovo ? ST5[s.id].prop : 'staveniste',
-        c = hlavniZ(s.m);
-      if (!c || !L.some(x => x[0] === k || x[0] === 'staveniste') || zaznamy(s.m).some(z => z.nove?.some(x => x[0] === k))) continue;
-      (c.nove ||= []).push([k, -1, -1, 0]);
-    }
-    delete a.ves!.nove;
+  for (const a of S.auta || [])
+    if (a.ves?.nove?.some((x: [string]) => x[0] === 'staveniste' || STAVBY5.some(s => s.prop === x[0]))) delete a.ves!.nove;
+  for (const s of mocS().st) {
+    const k = ST5[s.id].prop,
+      c = (s.kde && S.cities[s.kde]) || hlavniZ(s.m);
+    if (!c || zaznamy(s.m).some(z => z.nove?.some(x => x[0] === k || x[0] === MENSI[k]))) continue;
+    c.nove = (c.nove || []).filter(x => x[0] !== 'staveniste');
+    c.nove.push([k, -1, -1, 0, s.hotovo ? hotove(k) : 'st' + s.f]);
   }
 }
 /** Proč tu stavba nejde začít; '' = jde. */
@@ -904,7 +903,7 @@ export function stavbaNe(s: Stavba5, id: string): string {
   return '';
 }
 /** Kam má smysl vést dálkovou trať: do nejbližšího hlavního města, kam koleje ještě nedojedou. */
-function kamTrat(m: string): string | undefined {
+export function kamTrat(m: string): string | undefined {
   return SOUSEDI(M(m).kraj)
     .map(k => HLAVNI[k])
     .find(
@@ -922,8 +921,15 @@ export function zacniStavbu(G: Hra, s: Stavba5): StavS | null {
   // z vlaku se staví ve městě, u kterého stojí
   x.kde = !jeVlak(S.city) && S.cities[S.city] ? S.city : hlavniZ(x.m)?.id;
   mocS().st.push(x);
-  G.pridejVec(x.kde || x.m, 'staveniste');
-  zapis(s.ic, `Začala stavba: ${s.cs}, ${misto(x.m)!.cs}`);
+  const P = G.stavbaVeMeste(x.kde || x.m, s.prop, 'st0');
+  // tady se nic tak velkého nevejde: nic se nezačalo
+  if (P && P.c === G.c && !P.p) {
+    mocS().st.pop();
+    P.c.nove!.splice(P.c.nove!.indexOf(P.q), 1);
+    G.ui.toast('Tak velká stavba se tu nevejde', 'jerab');
+    return null;
+  }
+  zapis(s.ic, `Začala stavba: ${s.cs}, ${kdeStavba(x)}`);
   audio.sfx('razitko');
   audio.sfx('build');
   G.save();
@@ -962,9 +968,20 @@ export function navez(G: Hra, x: StavS): number {
   if (k) G.save();
   return k;
 }
-/** Záznam čtvrti se staveništěm. Stavby založené dřív, než se to psalo, se najdou podle něj. */
-const kdeStavi = (x: StavS): string | undefined =>
-  x.kde && S.cities[x.kde] ? x.kde : zaznamy(x.m).find(c => c.nove?.some(q => q[0] === 'staveniste'))?.id;
+/** Co se na rozdělanou fázi ještě musí dovézt. Zaplacená fáze, která se zrovna staví, už nic nechce. */
+export const chybiStavbe = (x: StavS): N =>
+  x.hotovo || x.do ? [] : cenaFaze(ST5[x.id], x.f).flatMap(([i, n]) => (n > (x.dano[i] || 0) ? [[i, n - (x.dano[i] || 0)] as [string, number]] : []));
+/** Kde stavba je; u dálkové trati i kam povede. */
+export const kdeStavba = (x: StavS) => misto(x.m)!.cs + (x.kam ? ' → ' + misto(x.kam)!.cs : '');
+/** Parcela stavby: ve které čtvrti je a kde přesně. Dokud tam hráč nebyl, místo ještě vybrané není. */
+export function parcelaS(x: StavS): { c: City; q: Nove } | null {
+  const k = ST5[x.id].prop;
+  for (const c of [x.kde && S.cities[x.kde], ...zaznamy(x.m)]) {
+    const q = c && c.nove?.find(q => q[4] !== undefined && (q[0] === k || q[0] === MENSI[k]));
+    if (c && q) return { c, q };
+  }
+  return null;
+}
 /** Dálková trať leží celá, i když na ní zrovna něco překáží. Vrátí, kolik úseků přibylo. */
 function polozTrat(x: StavS): number {
   if (x.id !== 'trat' || !x.kam || x.kol) return 0;
@@ -983,16 +1000,10 @@ function hotovaStavba(G: Hra, x: StavS, N: string[]) {
   // stavba stojí tam, kde stojí, ne tam, kde je zrovna hráč
   povest('k:' + m.kraj, 12);
   for (const f of ['vedci', 'odbory']) frakce(G, f, 6);
-  zapis(s.ic, `Stojí: ${s.cs}, ${m.cs}`);
-  N.push(`${s.cs} ve městě ${m.cs} stojí. ${s.t}`);
-  // tam, kde stojí jeho staveniště, ne tam, kde je zrovna hráč; a právě tohle, když je jich ve čtvrti víc
-  const kde = kdeStavi(x);
-  G.pridejVec(
-    kde || x.m,
-    s.prop,
-    'staveniste',
-    kde ? mocS().st.filter(q => q !== x && !q.hotovo && kdeStavi(q) === kde && mocS().st.indexOf(q) < mocS().st.indexOf(x)).length : 0
-  );
+  zapis(s.ic, `Stojí: ${s.cs}, ${kdeStavba(x)}`);
+  N.push(x.kam ? `${s.cs} vede: ${kdeStavba(x)}. ${s.t}` : `${s.cs} ve městě ${m.cs} stojí. ${s.t}`);
+  // na té samé parcele, kde rostla, ne tam, kde je zrovna hráč
+  G.stavbaVeMeste(parcelaS(x)?.c.id || x.kde || x.m, s.prop, hotove(s.prop));
   polozTrat(x);
   if (x.id === 'kosmodrom') for (const c of CITIES) if (!S.cenik?.[c.id]) zapisCeny(c.id);
   G.poStavbe = x;
@@ -1198,7 +1209,10 @@ function denStaveb(G: Hra, N: string[]) {
     x.f++;
     x.do = undefined;
     if (x.f >= s.f.length) hotovaStavba(G, x, N);
-    else N.push(`${s.cs}, ${M(x.m).cs}: hotovo ${x.f} ze ${s.f.length}`);
+    else {
+      G.stavbaVeMeste(parcelaS(x)?.c.id || x.kde || x.m, s.prop, 'st' + x.f);
+      N.push(`${s.cs}, ${kdeStavba(x)}: hotovo ${x.f} ze ${s.f.length}`);
+    }
   }
 }
 /** Co zrovna stojí za pozornost: počet věcí, které na hráče čekají. */

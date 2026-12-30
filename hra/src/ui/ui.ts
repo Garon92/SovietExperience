@@ -2231,6 +2231,9 @@ export class Ui extends Panels implements UI {
   trafo(i: number) {
     trafoPop(this, i);
   }
+  velkeStavby() {
+    mocOkno(this, 'stavby');
+  }
   rampa() {
     raketaOkno(this);
   }

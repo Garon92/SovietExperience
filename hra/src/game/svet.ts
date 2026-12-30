@@ -10,20 +10,21 @@ import { makeEstate, Estate } from '../world/estate';
 import { makeMesto } from '../world/mesto2';
 import { zeme } from '../world/stavebnice';
 import { lezi, sezona } from '../world/sezona';
-import { propBox } from '../world/props';
+import { propBox, STAVI } from '../world/props';
 import { VYSTAVISTE } from '../data/moskva';
 import { vystO } from './vystava-stav';
 import { postavVlak } from '../world/souprava';
 import { misto, jeVlak, jeMale, kMestu, obecM, casti, domuCasti, povahaCasti, hlasMista, Male } from '../data/mista';
 import { MESTO } from '../data/cities';
+import { vrakZ, zastM } from '../data/zastavky';
 import { HLAVNI, SIDLO } from '../data/moc';
 import { SPRAVCI } from '../data/spravci';
 import { dopln, nastenkaKTrhu, Stav } from '../world/pridane';
 import { rampaTxt } from '../data/raketa';
 import { polozLoziska } from '../world/loziska';
 import { cisla, hlavniZ } from './moc';
-import { naTrati, pristav } from './doprava';
-import { postavMolo } from '../world/kotviste';
+import { naTrati, pristav, vyplouva } from './doprava';
+import { postavMolo, prorazKanal } from '../world/kotviste';
 import { klicHlasu, konecU } from './hlasy';
 import { velikost } from './mesto';
 import { silaM } from './sila';
@@ -93,11 +94,14 @@ export function postav(c: City, first = prvni(c)): Estate {
   svatebniDvur(c, E);
   oblecDomov(c, E);
   zavej(c, E);
-  if (pristav(c.id)) E.kot = postavMolo(E);
+  if (pristav(c.id)) {
+    E.kot = postavMolo(E);
+    if (vyplouva(c.id)) prorazKanal(E);
+  }
   nastenkaKTrhu(E);
   if (S?.sl?.c === c.id) polozKonec(E, true);
   // na rampě je tolik rakety, kolik se tam přivezlo dílů
-  for (const p of E.props) if ((p.k as string) === 'rampa') p.txt = rampaTxt(p.on ? S?.moc?.rak?.dano.dil_rak || 0 : 0);
+  for (const p of E.props) if ((p.k as string) === 'rampa' && !STAVI.test(p.txt || '')) p.txt = rampaTxt(p.on ? S?.moc?.rak?.dano.dil_rak || 0 : 0);
   // z rodiny sněhuláků zbydou v teple klobouky na zemi: přes ty se dá projít
   if (!lezi(sezona(c.kraj || 'stred', E.obd ?? obdobi()).snih))
     for (const p of E.props)
@@ -225,6 +229,7 @@ function zaklad(c: City, first: boolean, obd = S ? obdobi() : 0): Estate {
     po: !!S?.hl?.h[hlasMista(c.id) || ''] || !!S?.zast?.[c.id],
     konec: konecU(c.id),
     zatar: S?.zatar?.find(q => q.z === c.id)?.t,
+    vuz: zastM(c.id)?.typ === 'z_vrak' ? vrakZ(c.id) : undefined,
     vyst: c.id === VYSTAVISTE ? vystO() : undefined,
     // první město vzniká dřív než uložená hra; jeho semínko je semínko celého světa
     div: divM(c.id, domuCasti(c.id), first ? c.seed : undefined),

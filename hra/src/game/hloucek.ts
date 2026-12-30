@@ -56,7 +56,12 @@ export function kolemHlasu(G: Hra): Kdo[] {
     E = G.city,
     r = rng(hash(v.id + '/spolu/' + S.seed)),
     o: Kdo[] = [],
-    u = sp.u && E.props.filter(p => p.k === sp.u && !p.off).sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0],
+    // stejná věc na druhém konci města k hlasu nepatří
+    u =
+      sp.u &&
+      E.props
+        .filter(p => p.k === sp.u && !p.off && Math.hypot(p.x - s.x, p.z - s.z) < (MISTA[p.k] ? 9 : 6))
+        .sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0],
     volal = G.street.find(q => q.id === uid(v.id)),
     obs = (x: number, z: number) =>
       !E.lvl.free(x, z) ||

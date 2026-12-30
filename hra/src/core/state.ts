@@ -360,7 +360,13 @@ export interface City {
   /** vyhláška a kdy se dala */ vyhl?: string;
   vyhlD?: number;
   /** kde sídlí pán kraje: 'dům/vchod'; prázdné = nikde */ sef?: string;
-  /** co po vyřešených problémech ve městě zůstalo: [věc, x, z, otočení] */ nove?: [string, number, number, number][];
+  /** co ve městě přibylo po vyřešených problémech a velkých stavbách: [věc, x, z, otočení, etapa stavby] */ nove?: [
+    string,
+    number,
+    number,
+    number,
+    string?
+  ][];
   /** hroby, na kterých hoří hráčova svíčka: 'x/z' */ svicky?: string[];
   // ——— domov ———
   /** kolik lidí tu bydlí; jména mají jen ti z party */ lidi?: number;
@@ -1775,7 +1781,7 @@ export const svit = (min: number): { novych: number; sviti: boolean } => {
 };
 /** Kolik procent rány projde pancířem. */
 export const propusti = (arm: number) => 100 / (100 + Math.max(0, arm) * 4.5);
-export const um = (id: string) => S.umi.includes(id),
+export const um = (id: string) => !!S?.umi.includes(id),
   cesta = (id: string) => S.cesty.includes(id),
   stranka = (id: string) => S.str.includes(id),
   povol = (id: string) => S.cls === id,

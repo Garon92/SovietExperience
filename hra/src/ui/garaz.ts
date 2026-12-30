@@ -10,6 +10,7 @@ import { audio } from '../audio/audio';
 import { AUT, VYL, VylD, poKoleji, vylT } from '../data/auta';
 import * as O from '../game/obchod';
 import * as D from '../game/doprava';
+import * as TR from '../game/trasy';
 import { dilaTu, zalozDilo } from '../game/krajove';
 import type { Dilo } from '../data/krajove';
 import { T } from './rozhovor';
@@ -296,6 +297,13 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
       if (x) x.scrollTop = t;
     }
   };
+  /** Co dělá auto na trase: totéž, co říkají Moje trasy. */
+  const naTrase = (a: O.Auto) => {
+    const t = TR.trasy().find(t => t.auto === a.id);
+    if (!t) return 'Jezdí na trase.';
+    const [z, d] = t.smer > 0 ? [t.a, t.b] : [t.b, t.a];
+    return `${misto(z)!.cs} → ${misto(d)!.cs}: ${TR.odstavka(t) || TR.coDela(t)}.`;
+  };
   const kresliVse = () => {
     G.vozySem();
     const M = O.autaTu().filter(sem),
@@ -346,9 +354,9 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
         ? `<h4>Jinde</h4><div class="jin">${jinde
             .map(
               a =>
-                `<span ${T(O.autoJm(a), a.trasa ? 'Jezdí na trase.' : 'Čeká, až si pro něj přijdeš.', [
+                `<span ${T(O.autoJm(a), a.trasa ? naTrase(a) : 'Čeká, až si pro něj přijdeš.', [
                   ['stav', Math.round(a.st) + ' %'],
-                  ['náklad', a.nak.length ? O.beden(O.naplneno(a.nak)) : 'prázdné']
+                  ...(a.trasa ? [] : [['náklad', a.nak.length ? O.beden(O.naplneno(a.nak)) : 'prázdné'] as [string, string]])
                 ])}>${ic(AUT[a.t].ic)}${misto(a.kde)?.cs || '?'}${a.trasa ? ', trasa' : ''}</span>`
             )
             .join('')}</div>`

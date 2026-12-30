@@ -7,6 +7,8 @@ import { hash } from '../core/rng';
 import { RYCHLOST, VlakVen, type Stanice } from '../world/jizda-vlaku';
 import { misto, odVlaku } from '../data/mista';
 import { AUT } from '../data/auta';
+import { vrakZ, zastM } from '../data/zastavky';
+import { opravenaZ } from './zastavky';
 import { lokV, rychlU, stupen, upV } from '../data/tuning';
 import { MUSTEK, VAG_L } from '../data/vagony';
 import { VLAK_X } from '../world/souprava';
@@ -48,7 +50,11 @@ export function postavObraz(G: Game) {
     q: G.e.q
   });
   if (jedeVlak()) V.v = RYCHLOST * rychlU(a.up);
-  else V.nastupiste(0, '', false, false, stanice(odVlaku(S.city)));
+  else {
+    // u zastávky na trati stojí venku ta zastávka, ne cizí nádraží
+    const z = zastM(odVlaku(S.city));
+    V.nastupiste(0, z?.typ, !!z && opravenaZ(z.id), false, stanice(odVlaku(S.city)), z && vrakZ(z.id));
+  }
   G.e.scene.add(V.root);
   klap = 0;
 }

@@ -176,8 +176,7 @@ const nadrazi =
     } else {
       m.kvota = 2;
       m.dum('sklad', X + W - 25, Z + H - 15, 0);
-      m.vec('uhelny_vozik', X + 6, cz);
-      m.vec('uhelny_vozik', X + 11, cz);
+      m.vlecka(X + 3, cz, 5, [1, 3]);
       for (let i = 0; i < 4; i++) m.halda('halda_uhli', X + 4 + i * 7, Z + H - 12 + (i % 2) * 5);
     }
     for (let i = 0; i < 3; i++) m.vec('lavicka', X + 8 + i * 16, Z + 18, 0);
@@ -198,7 +197,23 @@ function zatopa(m: Stavitel, s: Sit) {
   m.melko(0, b - 5, rx - 9, b + 5);
   m.melko(x1 - 5, a + 5, x1 + 5, b - 5);
   m.voda(rx, 0, m.w, m.h, !!m.E.led);
-  for (const z of [m.h * 0.18, m.h * 0.52]) m.molo(rx + 1.5, z);
+  for (const [i, z] of [m.h * 0.18, m.h * 0.52].entries()) {
+    m.molo(rx + 1.5, z);
+    // u prvního mola je uvázaná bárka, u druhého dvě loďky
+    if (!i) m.vec('barka', rx + 5.5, z, PI / 2, { on: true, free: true });
+    else for (const d of [-2.4, 2.4]) m.vec('lodka', rx + 4.2, z + d, PI / 2, { free: true });
+  }
+}
+/** Loďka do vody: jen kde je pod celým trupem mělčina a nevede tudy lávka. */
+function naMelcinu(m: Stavitel, x: number, z: number, ry: number) {
+  const [w, h] = ry ? [2, 4] : [4, 2],
+    x0 = Math.round(x - w / 2),
+    z0 = Math.round(z - h / 2),
+    L = m.lvl;
+  for (let j = z0 - 1; j <= z0 + h; j++)
+    for (let i = x0 - 1; i <= x0 + w; i++) if (!L.in(i, j) || !(m.mel.has(L.i(i, j)) || m.hladina.has(L.i(i, j)))) return false;
+  if (m.E.lavky?.some(q => x0 < q[2] && x0 + w > q[0] && z0 < q[3] && z0 + h > q[1])) return false;
+  return m.vec('lodka', x, z, ry, { free: true });
 }
 const lavky = (m: Stavitel, s: Sit) => {
   const [a, b] = s.sz,
@@ -212,11 +227,11 @@ const lavky = (m: Stavitel, s: Sit) => {
     }
   // přechody přes ulici
   for (const x of [...s.sx, s.sx[0] - 30, s.sx[1] + 26]) for (const z of [a, b]) for (const d of [-4, -2, 0, 2, 4]) m.lavka(x, z + d);
-  for (let i = 0; i < 7; i++) m.vec('lodka', r.f(8, m.w - 40), r.pick([a, b]) + r.f(-2, 2), r.ch(0.5) ? 0 : PI / 2);
+  // loďky plavou v zatopených ulicích mezi lávkami; pár jich voda nechala na břehu
+  for (let i = 0, n = 0; i < 60 && n < 7; i++) if (naMelcinu(m, r.f(8, m.w - 40), r.pick([a, b]) + r.f(-1, 1), r.ch(0.75) ? 0 : PI / 2)) n++;
 };
 const nabreziB = (m: Stavitel, q: Ctv) => {
   const { X, Z, W, H, cz } = R(q);
-  m.vec('barka', X + W - 8, cz, PI / 2, { on: true });
   m.kvota = 3;
   m.dum('sklad', X + 2, Z + 3, 0);
   m.dum('lod', X + W - 12, Z + H - 30, 1, { ruin: 0.3 });
@@ -382,8 +397,7 @@ const CTVRTE_M: Ctvrt[] = [
     pred0: kolejiste,
     pred(m, x, z) {
       m.vec('lokomotiva', x - 17, z + 9, 0, { on: true });
-      m.vec('uhelny_vozik', x + 12, z + 8);
-      m.vec('uhelny_vozik', x + 16, z + 8);
+      m.vlecka(x + 9, z + 8, 4, [1, 2]);
       m.halda('halda_uhli', x + 20, z + 12);
       m.vec('hodiny_ulice', x + 8, z + 14, 0, { on: true });
       m.vec('kufry', x - 9, z + 14);
@@ -423,11 +437,10 @@ const CTVRTE_M: Ctvrt[] = [
       [['trida', 5], uMetra(['stalinka'], 2), domy(['p9', 'stalinka'])],
       [['blok', 5], ['kolonie', 5], domy(['stalinka', 'mestan'])]
     ],
-    ulice: ['lodka', 'vrak', 'autobus'],
+    ulice: ['zigulik', 'vrak', 'autobus'],
     pred0: zatopa,
     pred(m, x, z) {
       m.vec('lodka', x - 12, z + 6);
-      m.vec('lodka', x + 13, z + 9, PI / 2);
       m.vec('kotva', x - 7, z + 13);
       m.vec('sudy_nafty', x + 8, z + 14);
       m.vec('vrak_lode', x + 17, z + 17, 0, { on: true });

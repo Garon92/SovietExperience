@@ -854,12 +854,14 @@ export const DEF_DOMINANTY = slovnik({
   dum_kuly: { w: 8, d: 5, h: 7, solid: true, cs: 'Kůlový dům' },
   kly: { w: 3, d: 2, h: 4, solid: true, cs: 'Mamutí kly' },
   // dálný východ
-  jerab: { w: 9, d: 8, h: 20, solid: true, cs: 'Přístavní jeřáb' },
+  jerab: { w: 9, d: 8, h: 20, solid: true, podjezd: true, cs: 'Přístavní jeřáb' },
   vrak_lode: { w: 18, d: 6, h: 9, solid: true, cs: 'Vrak lodi' },
   // jih
   nadrazi: { w: 14, d: 6, h: 9, solid: true, cs: 'Nádraží' },
   // ukrajina
   chladici_vez: { w: 14, d: 14, h: 24, solid: true, cs: 'Chladicí věž' },
+  chladici_vez_mala: { w: 9, d: 9, h: 15, solid: true, cs: 'Chladicí věž' },
+  prehrada: { w: 28, d: 8, h: 18, solid: true, cs: 'Přehradní hráz' },
   halda: { w: 14, d: 12, h: 8, solid: true, cs: 'Halda' },
   ruske_kolo: { w: 12, d: 4, h: 14, solid: true, cs: 'Ruské kolo' },
   // pobaltí
@@ -895,6 +897,8 @@ export const SVETLA_DOMINANTY: Partial<Record<Dominanta, Svetlo>> = {
   vrak_lode: { color: 0xffa04a, int: 12, dist: 12, y: 3.6, z: 3.4, flicker: 0.2 },
   nadrazi: { color: 0xffc27a, int: 18, dist: 13, y: 4.2, z: 4.0 },
   chladici_vez: { color: 0xffa04a, int: 30, dist: 15, y: 1.9, z: 4.4, flicker: 0.25 },
+  chladici_vez_mala: { color: 0xffd9a0, int: 14, dist: 12, y: 2.2, z: 4.6 },
+  prehrada: { color: 0xffc27a, int: 95, dist: 24, y: 14, z: 4 },
   halda: { color: 0xff6a2a, int: 14, dist: 13, y: 2.6, z: 5.5, flicker: 0.2 },
   ruske_kolo: { color: 0xffc27a, int: 26, dist: 17, y: 8.4, z: 1.9 },
   vez_cihlova: { color: 0xffb35a, int: 13, dist: 11, y: 2.55, z: 1.9 },
@@ -4793,6 +4797,18 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
     }
     debris(g, r, 12, 1.4, 0.3, 0.2, ['#cf9f52', '#8c543a', '#a39d8e'], 0.3);
   },
+  /** Táž věž pro stísněné město. */
+  chladici_vez_mala(g, r, o) {
+    g.push().s(9 / 14);
+    DOMINANTY.chladici_vez(g, r, o);
+    g.pop();
+  },
+  /** Hráz od břehu ke břehu: pole jsou širší a koruna vyšší než u té, která zbyla v krajině. */
+  prehrada(g, r, o) {
+    g.push().s(28 / 18, 1.25, 1.5);
+    DOMINANTY.hraz(g, r, { ...o, txt: 'cele' });
+    g.pop();
+  },
   chladici_vez(g, r, o) {
     const s = r.f(0, 40),
       on = !!o.on,
@@ -4952,7 +4968,8 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
       p => mx('#1b2428', '#3a4d54', nz2(p[0] * 0.8 + s, p[2] * 0.8)),
       { seg: 30, e: -0.9 }
     );
-    if (on)
+    // v nové věži nikdo netáboří, z té jde pára
+    if (on && !cela)
       for (const [x, z, k] of [
         [1.5, 3.9, 1],
         [4.4, 0.8, 0.8]
@@ -4961,7 +4978,7 @@ export const DOMINANTY: Record<Dominanta, Kresli> = {
         fire(g, r, 0.4 * k, 1.35 * k, 7);
         g.pop();
       }
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < (cela ? 0 : 7); i++) {
       // trosky, které spadly dovnitř i ven
       const a = -0.14 + r.f(-0.7, 0.7),
         R = r.f(4.6, 5.8);

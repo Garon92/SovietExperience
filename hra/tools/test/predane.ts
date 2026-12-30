@@ -103,7 +103,7 @@ function nova(id = 'saratov', seed = 123457) {
     G: any = Object.create(Hra.prototype),
     V: any = {
       ...{ c, city, yard: new Yard(c, city), units: [], street: [], druzi: [], vzkazy: [], morning: [], rozbiteLampy: [], sacks: [] },
-      ...{ floor: null, mode: 'volno', lock: false, xpBody: 0, e: { scene: { add: bez }, shake: 0 }, view: { rechunk: bez }, yv: {} },
+      ...{ floor: null, mode: 'volno', lock: false, xpBody: 0, e: { scene: { add: bez }, shake: 0 }, view: { rechunk: bez, prestav: bez }, yv: {} },
       me: { x: 1, z: 1, px: 1.5, pz: 1.5, path: [], play: bez, face: bez, place: bez, at: bez, goto: bez, head: null },
       ...{ hrozi: () => null, fireNear: () => false, isHome: () => false, naDvore: () => false, power: () => 1, windows: () => 0 },
       ...{ spraviSam: () => 0, catchUp: () => '', tok: () => [0, 0, 0], basePpm: () => 1, get: bez, spust: bez, dim: async () => {} },
@@ -256,39 +256,35 @@ for (const kde of ['leningrad', 'leningrad#2'])
         const { G } = nova('leningrad', 4242),
           T = `stavba v ${kde}, hráč v ${jsem}${nacist ? ', po načtení' : ''}${stara ? ', ze starší hry' : ''}`;
         for (const m of ['leningrad#2', 'vorkuta']) S.cities[m] ||= nove(m);
-        G.pridejVec = Game.prototype.pridejVec;
-        const jdi = (m: string) => {
-          S.city = m;
-          G.c = S.cities[m];
-        };
-        // mimo mapu: záznam stačí, kreslit není kam
-        const zapis = (f: () => void) => {
-          const c = G.c;
-          G.c = { ...c, id: 'nikde', nove: [] };
-          f();
-          G.c = c;
-        };
+        const VEZ = ST5.elektrarna.prop,
+          TALIR = ST5.vysilac.prop,
+          jdi = (m: string) => {
+            S.city = m;
+            G.c = S.cities[m];
+          };
         jdi(kde);
         const A: any = { id: 'elektrarna', m: 'leningrad', f: 3, dano: {}, kde: stara ? undefined : kde },
           B: any = { id: 'vysilac', m: 'leningrad', f: 0, dano: {}, kde: stara ? undefined : kde };
         M.mocS().st.push(B, A);
-        zapis(() => (G.pridejVec(kde, 'staveniste'), G.pridejVec(kde, 'staveniste')));
-        S.cities[kde].nove![0][1] = 11;
-        S.cities[kde].nove![1][1] = 22;
+        S.cities[kde].nove = [
+          [TALIR, 11, 12, 0, 'st0'],
+          [VEZ, 22, 23, 0, 'st3']
+        ];
         A.do = dayN();
         jdi(jsem);
         if (nacist) setS(zTextu(J(S))!);
-        zapis(() => (M as any).denMoci(G, []));
+        // mimo mapu: záznam stačí, kreslit není kam
+        const c = G.c;
+        G.c = { ...c, id: 'nikde', nove: [] };
+        G.stavbaVeMeste = (Game.prototype as any).stavbaVeMeste;
+        (M as any).denMoci(G, []);
+        G.c = c;
         const L = S.cities[kde].nove || [],
           jinde = Object.values(S.cities)
             .filter(c => c.id !== kde)
             .flatMap(c => c.nove || []);
-        over(
-          L.some(q => q[0] === ST5.elektrarna.prop),
-          `${T}: věž nestojí u svého staveniště (${J(L)})`
-        );
-        over(L.filter(q => q[0] === 'staveniste').length === 1, `${T}: zbylo ${L.filter(q => q[0] === 'staveniste').length} stavenišť`);
-        over(L.find(q => q[0] === 'staveniste')?.[1] === 11, `${T}: zmizelo cizí staveniště`);
+        over(J(L.filter(q => q[0] === VEZ)) === J([[VEZ, 22, 23, 0, 'cele']]), `${T}: věž nedorostla na svém staveništi (${J(L)})`);
+        over(J(L.filter(q => q[0] === TALIR)) === J([[TALIR, 11, 12, 0, 'st0']]), `${T}: změnila se cizí stavba (${J(L)})`);
         over(!jinde.some(q => q[0] === ST5.elektrarna.prop), `${T}: věž vyrostla jinde`);
       }
 
@@ -460,7 +456,7 @@ for (const misto2 of [true, false])
     if (!misto2) G.city = { ...G.city, lvl: { ...G.city.lvl, free: () => false, solid: G.city.lvl.solid.map(() => 1) } };
     if (uvnitr) G.floor = { f: 1 };
     G.bezDvora = (f: any) => f();
-    G.view = { rechunk: bez };
+    G.view = { rechunk: bez, prestav: bez };
     for (const [i, n] of [
       ['prkna', 14],
       ['hrebiky', 12],

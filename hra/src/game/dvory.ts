@@ -32,10 +32,12 @@ export const mujSklad = (m: string) => !!S.cities[m] && maDomov(S.cities[m]);
 export const skladV = (m: string) => (m === S.city ? S.store : S.cities[m] ? (S.cities[m].sklad ||= []) : null);
 /** Kolik kusů si hráč ve městě nechává doma: to se neprodá a řidiči to neodvezou. */
 export const necha = (m: string, i: string) => (S.cities[m]?.min?.[i] || 0) * kus(i);
+/** Kolik kusů má hráč jen svěřených: má je někam dovézt a kdo je nedoveze, platí. Hromadně se neprodají ani neodvezou. */
+export const sverene = (i: string) => (S.zak || []).reduce((a, z) => a + (z.i === i && (z.typ === 'odvoz' || z.typ === 'tajny') ? z.n : 0), 0);
 /** Kolik kusů je doma nad to, co si hráč nechává. */
 export const nadZasobu = (m: string, i: string) => has(skladV(m) || [], i) - necha(m, i);
 /** Kolik smí řidič naložit: jen obyčejné kusy. Pojmenované a upravené zůstanou doma, do nechaných se ale počítají. Pod nulou = ještě chybí do zásoby. */
-export const proRidice = (m: string, i: string) => Math.min(volne(skladV(m) || [], i), nadZasobu(m, i));
+export const proRidice = (m: string, i: string) => Math.min(volne(skladV(m) || [], i), nadZasobu(m, i) - sverene(i));
 /** Kolik věci jde ze skladu ve městě pryč. */
 export const kPrevozu = (m: string, i: string) => Math.max(0, proRidice(m, i));
 /** Kolik se ještě vejde do skladu v jiném městě. Pod nulou = je tam o tolik víc, než se vejde. */

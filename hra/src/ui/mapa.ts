@@ -13,7 +13,7 @@ import { kdeCeka, svezou } from '../game/ukoly';
 import type { Ui } from './ui';
 import type { WorldMap } from '../map/worldmap';
 import { createWorldMap, project } from '../map/worldmap';
-import { bod, hlasPod, ikona, mistoH, poTrati, vrstvy } from '../map/kresba';
+import { bod, hlasPod, ikona, mistoH, poPristavech, poTrati, vrstvy } from '../map/kresba';
 import type { Vrstvy } from '../map/kresba';
 import { S, it, dayN, stat, clamp, hour, obdobi, OBDOBI, um, mod, sviti, kdeSviti } from '../core/state';
 import { zijeProblem, hodnost, svitiSvaz } from '../game/moc';
@@ -68,7 +68,7 @@ export const MAPCSS = `
 .mdv{display:flex;gap:7px;align-items:center;color:var(--zar2);font:16px 'PT Sans Narrow';margin:0 0 5px}.mdv svg{font-size:18px;color:var(--zar)}.cesp .mdv{font-size:17px;margin:-3px 0 9px}.cesp .mtm{display:flex;align-items:center;gap:9px;width:100%;margin:0 0 9px;text-align:left;color:var(--zle);box-shadow:inset 3px 0 0 var(--zle),inset 0 0 0 1px var(--l2)}.cesp .mtm.d{color:var(--zar2);box-shadow:inset 3px 0 0 var(--zar),inset 0 0 0 1px var(--l2)}.cesp .mtm span{white-space:nowrap}.cesp .mtm small{margin-left:auto;color:var(--t2);font:15px 'PT Mono'}
 .cesp .dok{width:100%;margin:0 0 8px;color:var(--t1)}
 .cesp .zb{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 9px}.cesp .zb span{display:inline-flex;align-items:center;gap:4px;padding:2px 7px 2px 3px;background:var(--kar2);box-shadow:inset 0 0 0 1px var(--l2);border-radius:3px;font:15px 'PT Mono';color:var(--t1);cursor:help}.cesp .zb .im{width:26px;height:26px}.cesp .zb .d{color:var(--dobre)}.cesp .zb .z{color:var(--zle)}.cesp .bts{display:flex;gap:8px}.cesp .bts .bt{flex:1}
-.cesp .neb{background:#5c1d10;color:var(--t0);border-radius:3px;padding:8px 10px;font:16px 'PT Sans Narrow';margin-bottom:9px;display:flex;gap:8px;align-items:center}.cesp .kol{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px;font:15px 'PT Mono';color:var(--t1)}.cesp .kol span{display:inline-flex;align-items:center;gap:4px}.cesp .kol .im{width:28px;height:28px}.cesp .kol .z{color:var(--zle)}.cesp .cht .chc{gap:6px;padding:2px 9px 2px 3px;border-radius:3px;background:#0b0a08cc;font:400 16px 'PT Sans Narrow'}.cesp .cht .chc b{flex:none;display:inline}.cesp .cht .tb{color:var(--zar2);box-shadow:inset 0 0 0 1px #8c6a34}.cesp .kol{align-items:center}.cesp .kol b{flex:1 0 100%;font:400 15px 'Russo One';display:flex;gap:7px;align-items:center}.cesp .kol b svg{font-size:19px;color:var(--zar)}.cesp .kol .pm{font-size:19px;color:var(--dobre)}.cesp .kol .tb{margin-left:auto;min-height:32px;padding:3px 10px}
+.cesp .uk.nic{display:none}.cesp .neb.jin{background:var(--kar2);color:var(--t2)}.cesp .neb{background:#5c1d10;color:var(--t0);border-radius:3px;padding:8px 10px;font:16px 'PT Sans Narrow';margin-bottom:9px;display:flex;gap:8px;align-items:center}.cesp .kol{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px;font:15px 'PT Mono';color:var(--t1)}.cesp .kol span{display:inline-flex;align-items:center;gap:4px}.cesp .kol .im{width:28px;height:28px}.cesp .kol .z{color:var(--zle)}.cesp .cht .chc{gap:6px;padding:2px 9px 2px 3px;border-radius:3px;background:#0b0a08cc;font:400 16px 'PT Sans Narrow'}.cesp .cht .chc b{flex:none;display:inline}.cesp .cht .tb{color:var(--zar2);box-shadow:inset 0 0 0 1px #8c6a34}.cesp .kol{align-items:center}.cesp .kol b{flex:1 0 100%;font:400 15px 'Russo One';display:flex;gap:7px;align-items:center}.cesp .kol b svg{font-size:19px;color:var(--zar)}.cesp .kol .pm{font-size:19px;color:var(--dobre)}.cesp .kol .tb{margin-left:auto;min-height:32px;padding:3px 10px}
 .hlm{position:relative;display:flex;align-items:center;order:-1}.hlm>.i{position:absolute;left:10px;font-size:16px;color:var(--t3);pointer-events:none}.hlm input{width:142px;height:100%;min-height:38px;padding:0 8px 0 32px;border:0;border-radius:2px;background:#0f0e0be0;box-shadow:inset 0 0 0 1px #3a3422;color:var(--t1);font:14px 'PT Mono';outline:0}.hlm input::placeholder{color:var(--t3)}.hlm input:focus{box-shadow:inset 0 0 0 1px var(--zar)}.hlv{position:absolute;right:0;top:calc(100% + 5px);width:360px;max-height:min(420px,56vh);overflow:hidden auto;overscroll-behavior:contain;border-radius:4px;box-shadow:0 6px 20px #000b;z-index:3}.hlv button{display:grid;grid-template-columns:22px auto minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;padding:7px 10px;background:#1d1b14f6;border-top:1px solid var(--l2);color:var(--t1);font:16px 'PT Sans Narrow';text-align:left}.hlv button:hover,.hlv button.on{background:var(--p4)}.hlv small{color:var(--t3);font:14px 'PT Mono';white-space:nowrap}.hlv .i{color:var(--t2)}.hlv p{padding:8px 10px;margin:0;background:#1d1b14f6;color:var(--t2)}
 @media(max-width:760px){.mp .mpt{left:14px;right:auto;top:calc(66px + var(--st));flex-wrap:wrap}.cesp{left:10px;right:10px;width:auto}.mzb.on{flex-wrap:wrap}.mp.rd{--lev:0px}}
 `;
@@ -144,6 +144,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
     /** přišel sem rovnou od svého vlaku nebo auta */ sVozem = O.autaTu().find(a => a.id === vuz0),
     auto: O.Auto | null = sVozem || O.autaTu().find(a => AUT[a.t].kudy === 'silnice') || null,
     /** hráč si vůz vybral sám; dokud ne, mapa počítá s tím, co dojede */ vybral = !!sVozem,
+    /** u kterého města si ho vybral přímo na kartě */ rucne: string | null = null,
     sel: string | null = null,
     /** rozbité koleje se spravují cestou, dokud to hráč nevypne */ opravit = true,
     card: HTMLElement | null = null,
@@ -266,6 +267,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
   /** Čím se tam pojede: co si hráč vybral, jinak auto, a když nedojede, to nejrychlejší, co dojede živé. */
   const tam = (id: string): D.Cesta => {
     const c = D.planCesty(G, id, auto, zde, opravit);
+    // co hráč vybral přímo u tohohle města, to platí, i když to nejde: karta řekne proč
+    if (rucne === id) return c;
     if (vybral ? !c.ne : auto && dojede(c)) return c;
     return (
       D.cim(id)
@@ -333,7 +336,9 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
     cara: (_, b) => {
       // po kolejích čára vede tudy, kudy se pojede, i když je kus trati rozbitý
       const c = tam(b);
-      return c.auto && c.pres && AUT[c.auto.t].kudy === 'koleje' ? poTrati(c.pres) : null;
+      if (!c.auto || !c.pres) return null;
+      const k = AUT[c.auto.t].kudy;
+      return k === 'koleje' ? poTrati(c.pres) : k === 'voda' ? poPristavech(c.pres) : null;
     },
     poutnik: (x, _s, now) => {
       x.fillStyle = 'rgba(12,11,9,.94)';
@@ -517,9 +522,17 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       // „sovchoz kalinin“ najde sovchoz u Kalininu: stejných jmen je po Svazu víc
       const slova = q.split(/\s+/),
         vse = (m: { id: string; cs: string; kraj?: string }) => holy([m.cs, uCeho(m), KRAJ[m.kraj!]?.cs].join(' '));
-      return [...CITIES, ...mala]
-        .filter(m => zna(m.id) && m.id !== tu && slova.every(s => vse(m).includes(s)))
-        .sort((a, b) => +holy(b.cs).startsWith(q) - +holy(a.cs).startsWith(q) || D.kmM(zde, a.id) - D.kmM(zde, b.id));
+      return (
+        [...CITIES, ...mala]
+          .filter(m => zna(m.id) && m.id !== tu && slova.every(s => vse(m).includes(s)))
+          // celé jméno patří svému městu, i kdyby delší stejný začátek ležel blíž
+          .sort(
+            (a, b) =>
+              +(holy(b.cs) === q) - +(holy(a.cs) === q) ||
+              +holy(b.cs).startsWith(q) - +holy(a.cs).startsWith(q) ||
+              D.kmM(zde, a.id) - D.kmM(zde, b.id)
+          )
+      );
     },
     vypis = () => {
       const L = nalez();
@@ -527,7 +540,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         ? L.slice(0, 40)
             .map(
               (m, i) =>
-                `<button data-hl="${m.id}" class="${i ? '' : 'on'}">${ic(jeMale(m.id) ? DRUH[(m as Male).typ].ic : KRAJ[m.kraj]?.ic || 'map')}<span>${m.cs}</span><small>${uCeho(m) || KRAJ[m.kraj]?.cs || ''}</small><small>${cz(D.kmM(zde, m.id))} km</small></button>`
+                `<button data-hl="${m.id}" class="${i ? '' : 'on'}">${ic(jeMale(m.id) ? DRUH[(m as Male).typ].ic : KRAJ[m.kraj]?.ic || 'map')}<span>${m.cs}</span><small>${uCeho(m) || KRAJ[m.kraj]?.cs || ''}</small><small>${cz(tam(m.id).km)} km</small></button>`
             )
             .join('') + (L.length > 40 ? `<p>A ještě ${L.length - 40}. Připiš město nebo kraj</p>` : '')
         : hli.value.trim()
@@ -649,26 +662,31 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
     tsB.style.display = L.length ? '' : 'none';
     tsB.querySelector('span')!.textContent = String(L.length);
     if (!L.length) trs.classList.remove('on');
-    trs.innerHTML = `<h3>${ic('karavana')}Moje trasy<small ${T('Řidiči', um('rizKolona') ? 'Kolona: tři auta, jeden řidič.' : 'Každé auto má svého.')}>${ic('volant')}${TR.ridicu()}</small></h3>${L.map(
-      t => {
-        const a = TR.autoT(t),
-          v = t.vyd.slice(-7),
-          d = v.length ? Math.round(v.reduce((q, w) => q + w, 0) / v.length) : 0,
-          ne = TR.neTed(G, t),
-          odst = TR.odstavka(t),
-          st = !!odst || !!ne || !!t.bezM,
-          km = TR.trasaKm(t),
-          p = TR.kdeJe(t);
-        return `<div class="ta ${otev === t.id ? 'on' : ''}" data-t="${t.id}">${ic(a ? AUT[a.t].ic : 'truck')}<b>${misto(t.b)!.cs}</b>${st ? '<u class="z">stojí</u>' : v.length ? `<u class="${d < 0 ? 'z' : 'd'}">${d < 0 ? '−' : '+'}${cz(Math.abs(d * 7))} ₽</u>` : '<u class="d">vyjíždí</u>'}<small>${t.ceka && t.ceka > 1 && !st && otev !== t.id ? TR.coDela(t) : TR.popisT(t)}</small>${
-          otev === t.id
-            ? `<div class="tad"><div class="tap"><i style="left:${p * 100}%">${ic(t.smer > 0 ? 'truck' : 'zpet')}</i></div><p><span>${misto(t.a)!.cs}</span><span>${cz(km)} km</span><span>${misto(t.b)!.cs}</span></p>
+    trs.innerHTML = `<h3>${ic('karavana')}Moje trasy<small ${T(
+      'Řidiči',
+      um('rizKolona') && TR.najatych() ? 'Kolona: najatý bere za auto jen třetinu.' : 'Každé auto má svého.',
+      [
+        ...(TR.vlastnich() ? [['tvoji lidé', String(TR.vlastnich())] as [string, string]] : []),
+        ...(TR.najatych() ? [['najatí', `${TR.najatych()}, ${cz(TR.najatych() * TR.mzdaRidice())} ₽ za den`] as [string, string]] : [])
+      ]
+    )}>${ic('volant')}${L.length}</small></h3>${L.map(t => {
+      const a = TR.autoT(t),
+        v = t.vyd.slice(-7),
+        d = v.length ? Math.round(v.reduce((q, w) => q + w, 0) / v.length) : 0,
+        ne = TR.neTed(G, t),
+        odst = TR.odstavka(t),
+        st = !!odst || !!ne || !!t.bezM,
+        km = TR.trasaKm(t),
+        p = TR.kdeJe(t);
+      return `<div class="ta ${otev === t.id ? 'on' : ''}" data-t="${t.id}">${ic(a ? AUT[a.t].ic : 'truck')}<b>${misto(t.b)!.cs}</b>${st ? '<u class="z">stojí</u>' : v.length ? `<u class="${d < 0 ? 'z' : 'd'}">${d < 0 ? '−' : '+'}${cz(Math.abs(d * 7))} ₽</u>` : '<u class="d">vyjíždí</u>'}<small>${t.ceka && t.ceka > 1 && !st && otev !== t.id ? TR.coDela(t) : TR.popisT(t)}</small>${
+        otev === t.id
+          ? `<div class="tad"><div class="tap"><i style="left:${p * 100}%">${ic(t.smer > 0 ? 'truck' : 'zpet')}</i></div><p><span>${misto(t.a)!.cs}</span><span>${cz(km)} km</span><span>${misto(t.b)!.cs}</span></p>
             <small>${a ? O.autoJm(a) : 'Auto'}: ${odst || `stav ${Math.round(a?.st ?? 0)} %`} · řídí ${t.ridic || 'najatý'}${t.straz ? ` · stráž ${t.straz}` : ''}</small>
             <small>${TR.coDela(t, ne)}${TR.doSkl(t, true) ? ' · tam do skladu' : ''}${TR.doSkl(t, false) ? ' · zpět do skladu' : ''}</small>
             <div><button class="bt" data-tuk="${t.id}">${ic('map')}Ukázat</button><button class="bt r" data-tzr="${t.id}">${ic('x')}Zrušit</button></div></div>`
-            : ''
-        }</div>`;
-      }
-    ).join('')}`;
+          : ''
+      }</div>`;
+    }).join('')}`;
   };
   kresliT();
   e.append(trs);
@@ -745,7 +763,12 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         N.set(q, nal);
         return q;
       }),
-      c = P[Math.max(0, V.indexOf(vybral && V.includes(auto) ? auto : tam(id).auto))],
+      // totéž, co ukázal náhled nad mapou: loď vybraná pro jiné město do vnitrozemí neplatí
+      c = P[Math.max(0, V.indexOf(tam(id).auto))],
+      /** co si hráč vybral, se sem nedostane: karta řekne proč a počítá s tím, co dojede */ jinym =
+        vybral && auto && c.auto !== auto ? P.find(q => q.auto === auto) : undefined,
+      /** plavba do vnitrozemí nemá délku ani spotřebu: jen důvod, proč nejde */ bezCesty =
+        !!c.ne && !!c.auto && !c.pres && ['voda', 'koleje'].includes(AUT[c.auto.t].kudy),
       dop = D.dopad(c),
       riz = rizika(c),
       sv = svezou(id, c.auto),
@@ -800,6 +823,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
           ? `<button class="tb ${S.uvnitr === 0 ? '' : 'on'}" data-uvn ${T('Jet uvnitř', 'Cestu strávíš ve svých vagonech. Vypnuté: pojede se rychle po mapě.')}>${ic('train')}Jet uvnitř</button>`
           : ''
       }</div>
+      ${jinym?.ne ? `<div class="neb jin">${ic(jinym.ic)}<span>${jinym.cs}: ${jinym.ne}</span></div>` : ''}
       ${c.ne ? `<div class="neb">${ic('x')}<span>${c.ne}</span>${c.zed && c.zed !== id && c.zed !== zde ? `<button class="tb" data-zed>${ic('train')}Dojet tam</button>` : ''}</div>` : smrt ? `<div class="neb" ${T('Tahle cesta tě zabije', dop.rany ? 'Nejdřív se ošetři.' : c.necha.length ? 'Teplé věci se už do batohu nevejdou. Něco z něj vylož.' : 'Pomůže teplejší oblečení, víc jídla v batohu, nebo auto.')}>${ic('skull')}Tohle bys nepřežil${S.zena ? 'a' : ''}</div>` : ''}
       ${oKolejich(c, id)}${
         prib.length
@@ -814,7 +838,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
               .join('')}</div>`
           : ''
       }
-      <div class="uk">
+      <div class="uk ${bezCesty ? 'nic' : ''}">
         <div ${T(
           'Vzdálenost a rychlost',
           c.pres && c.pres.length > 2
@@ -1005,6 +1029,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       if (a) {
         auto = V[+a.dataset.a!];
         vybral = true;
+        rucne = id;
         return pick(id);
       }
       if (t.closest('[data-opr]')) {

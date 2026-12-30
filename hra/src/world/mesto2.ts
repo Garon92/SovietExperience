@@ -1,6 +1,6 @@
 // Města: kraj dá stavebnici, počet obyvatel počet domů, povaha města čtvrti a semínko všechno ostatní.
 import { podDomy, velkeDvory, vynech } from './dvorky';
-import type { Estate } from './estate';
+import { podjezdy, zabradli, type Estate } from './estate';
 import { Stavitel, Ctv } from './stavitel';
 import { CTVRTE } from './ctvrte';
 import { MESTSKE_CTVRTE, trzik } from './ctvrte-mesto';
@@ -35,6 +35,7 @@ export interface MestoO {
   /** hlas, který sem vedl, je už vyřízený, nebo je zastávka opravená */ po?: boolean;
   /** jak ten hlas skončil */ konec?: Konec;
   /** trať je tu přehrazená nebo zapadlá */ zatar?: 'pan' | 'zavej';
+  /** který vagon tu leží vedle kolejí a dá se zachránit */ vuz?: string;
   /** true = podél města vede trať, false = koleje sem nevedou a nádraží tu není */ trat?: boolean;
   /** co ve městě ještě svítí, viz divy.ts */ div?: string;
   /** výstaviště: které kraje svítí */ vyst?: VystO;
@@ -227,9 +228,11 @@ function mesto(seed: number, o: MestoO): Estate {
     n = Math.max(3, o.n ?? (o.vel > 2 ? 28 : 14)),
     trida = n >= 27 ? 4 : n >= 17 ? 3 : n >= 8 ? 2 : 1,
     t = o.tags || [],
-    chceVodu = t.includes('pristav') || o.povaha === 'r' || r0.ch(K.voda),
-    more = chceVodu && (!!K.more || t.includes('pristav') || r0.ch(0.5)),
+    // město na velké řece ji má na mapě vždycky: teče středem, nebo podél nábřeží
+    reka = t.includes('reka'),
+    chceVodu = t.includes('pristav') || o.povaha === 'r' || reka || r0.ch(K.voda),
     B = o.ctvrti?.length ?? pocetCtvrti(n),
+    more = chceVodu && (t.includes('pristav') || (reka ? B < 4 : !!K.more || r0.ch(0.5))),
     L = o.ctvrti ?? vyberCtvrti(r0, K, n, B, o, more),
     zavrene = t.includes('jadro') && t.includes('armada'),
     V = rozvrh(r0, B, { svisle: r0.ch(0.42), reka: chceVodu && !more && B > 3, more, male: n < 9, huste: n >= 22, zed: zavrene, trat: o.trat });
@@ -438,7 +441,13 @@ export function dokonci(m: Stavitel): Estate {
   const E = m.E,
     L = m.lvl;
   if (E.led) for (const i of m.hladina) L.solid[i] = L.low[i] = 0;
+  // po prknech se přes vodu přejde v každém ročním období
+  for (const [x0, z0, x1, z1] of E.lavky || [])
+    for (let z = Math.round(z0); z < Math.round(z1); z++)
+      for (let x = Math.round(x0); x < Math.round(x1); x++) if (L.in(x, z) && m.hladina.has(L.i(x, z))) L.solid[L.i(x, z)] = L.low[L.i(x, z)] = 0;
   for (const i of m.mel) L.solid[i] = L.low[i] = 0;
+  podjezdy(E);
+  zabradli(E);
   m.uklid();
   m.nastenka();
   const volne = (x: number, z: number) => L.in(x, z) && !L.solid[L.i(x, z)],

@@ -344,14 +344,14 @@ export const STAVBY5: Stavba5[] = [
     ic: 'prehrada',
     t: 'Osm set kW pro kraj i sousedy. A voda pro pole.',
     kde: 'svítící město u velké řeky',
-    smi: m => ['povolzi', 'vsibir', 'asie', 'kavkaz', 'zsibir', 'dalny'].includes(m.kraj) && m.pop >= 2,
+    smi: m => m.tags.includes('reka') && m.pop >= 2,
     f: [
       ['Odklon řeky', co('drevo:140 srot:80'), 2],
       ['Hráz', co('cement:120 ocel:20 panel:20'), 3],
       ['Turbíny', co('turbina:2 trafo:2'), 2],
       ['Stavidla', co('ocel:46 lozisko:6 motor:4'), 1]
     ],
-    prop: 'hraz'
+    prop: 'prehrada'
   },
   {
     id: 'kosmodrom',

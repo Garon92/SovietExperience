@@ -3,7 +3,7 @@ import { S, dayN, maJm, tihne, um } from '../core/state';
 import { AUT } from '../data/auta';
 import { autaTu, naplneno, poRuce, prelozeno, smena } from './obchod';
 import { cim, jeSpoj, planCesty } from './doprava';
-import { jizdne, stojici, trate } from './koleje';
+import { jizdne, navicVlak, stojici, trate } from './koleje';
 import { volniTu, zdravy } from './parta';
 import { naVlaku, vlakJa } from './souprava';
 import { cestaV } from './vliv';
@@ -34,6 +34,7 @@ export const klicCest = () =>
     S.zamky?.includes('maso') ? 'z' : '',
     // osobní vlak, který už stojí u nástupiště, tam bude dřív
     stojici(),
+    navicVlak()?.z || '',
     S.parta.length,
     // vlaku chybí ruce, dokud někdo leží
     S.parta.filter(zdravy).length,

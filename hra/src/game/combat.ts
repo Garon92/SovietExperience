@@ -268,6 +268,8 @@ export const ranaPesti = (): [number, number] => [2 + Math.floor(S.a.sil / 3), 5
 export const strili = (d: Pick<Item, 'rng'>) => (d.rng || 0) > 2;
 /** Kam až zbraň dosáhne. Stejně pro hráče i pro partu. */
 export const dosahZ = (d: Pick<Item, 'rng' | 'ammo'>) => ((d.rng || 0) > 1 ? d.rng! + (d.ammo ? 1 : 0.6) : 1.5);
+/** Ví hráč, kam tohohle soupeře rána bolí nejvíc? Doktorka a kdo umí anatomii hned, ostatní po osmém poraženém. */
+export const znaSlabinu = (id: string) => um('lecSlabina') || povol('doktorka') || (S.stats['z:' + id] || 0) >= 8;
 export class Fight {
   foes: Unit[] = [];
   /** parťáci v boji a ti, co už leží */ mates: Unit[] = [];
@@ -844,7 +846,7 @@ export class Fight {
     return SLABINA[u.foe!.id] || (u.foe!.slab as Part) || null;
   }
   zeSlabina(u: Unit) {
-    return um('lecSlabina') || povol('doktorka') || (S.stats['z:' + u.foe!.id] || 0) >= 8;
+    return znaSlabinu(u.foe!.id);
   }
   private dvereOtevrene(u: Unit) {
     return this.G.lvl.doors.some(d => d.open && Math.abs(d.x - u.x) + Math.abs(d.z - u.z) < 7);

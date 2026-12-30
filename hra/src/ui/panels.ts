@@ -103,6 +103,7 @@ import { FOES } from '../data/rules';
 import { prohraOkno, konecOkno } from './vchod';
 import { batohOkno, type Skrin } from './batoh';
 import { poradiD } from '../data/druhy';
+import { kolikSviti } from '../game/moskva-vystava';
 import { menuOkno } from './menu';
 import { ohlasStret, zacniStret } from '../game/stret';
 const SLOTS: [Slot, string, string][] = [
@@ -372,7 +373,7 @@ export class Panels {
             vlak
               ? t[0] === 'dilna' || t[0] === 'vyzkum'
               : t[0] === 'parta'
-                ? S.parta.length + c.crew.length + (S.zver?.length || 0)
+                ? S.parta.length + c.crew.length + (S.zver?.length || 0) + (S.vypravy?.length || 0)
                 : t[0] === 'domy'
                   ? dom && !osada
                   : t[0] === 'stavba'
@@ -939,7 +940,9 @@ export class Panels {
       return;
     }
     const m = Object.values(G.c.houses).filter(h => h.mine).length;
-    ttl.innerHTML = `${misto(G.c.id)!.cs.toUpperCase()}<small>tvoje vchody ${m}/${G.city.entries.length} · okna ${G.windows()}</small>`;
+    ttl.innerHTML = `${misto(G.c.id)!.cs.toUpperCase()}<small>${
+      G.city.vyst ? `světla krajů ${kolikSviti()}/${G.city.vyst.pav.length}` : `tvoje vchody ${m}/${G.city.entries.length} · okna ${G.windows()}`
+    }</small>`;
     const P = this.cityMap(hst),
       zive = (on: boolean) => {
         volby.zive = on ? 1 : 0;

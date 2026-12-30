@@ -1,6 +1,6 @@
 // Místa ve městě, kam se dá poslat jedním klikem z mapy: tržiště, auta, nádraží, nádrž…
 import type { Hra } from './base';
-import { S, cityS } from '../core/state';
+import { S, cityS, dayN } from '../core/state';
 import type { P2 } from '../world/level';
 import type { Unit } from './units';
 import { autaTu } from './obchod';
@@ -15,6 +15,12 @@ import { DRUHY_P } from '../data/podzemi';
 import { druhTady, vylez, vylezyDole } from './podzemi';
 import { txTrafa } from '../world/pridane';
 import { zautoc } from './plizeni';
+import { KRAJ } from '../data/kraje';
+import { svitiPav } from './moskva-vystava';
+import { ST5 } from '../data/moc';
+import { MENSI } from '../world/pridane';
+import { propBox, type PropKind } from '../world/props';
+import { mn } from '../core/rod';
 /** Je k-tá trafostanice téhle čtvrti opravená? Ptá se záznamu města, ne nápisu z doby, kdy se město stavělo. */
 export const opravenaT = (k: number) => !!((cityS().trafo || 0) & (1 << k));
 export interface Misto {
@@ -70,6 +76,15 @@ export function mista(G: Hra): Misto[] {
         p: [s.x, s.z],
         t: s.t.startsWith('trafo') ? txTrafa(opravenaT(+s.t.slice(5))) : (s as any).tx || ''
       });
+  // pavilony výstaviště: dovnitř se nechodí, ale ke každému se dá dojít
+  for (const q of C.vyst?.pav || [])
+    o.push({
+      id: 'pav' + q.k,
+      cs: KRAJ[q.k].cs,
+      ic: KRAJ[q.k].ic,
+      p: [Math.floor(q.x), Math.floor(q.z)],
+      t: svitiPav(q.k) ? 'Pavilon svítí.' : 'Pavilon je tmavý.'
+    });
   // kudy se leze do podzemí; zrezlé poklopy se ukážou, až povolí
   const D = druhTady(),
     pz = D && G.c.pz;
@@ -83,6 +98,29 @@ export function mista(G: Hra): Misto[] {
           p: [Math.round(pz.p[i][0]), Math.round(pz.p[i][1]) + 1],
           t: pz.x ? 'Podzemím se odtud dostaneš k ostatním poklopům.' : 'Poklopem se tu dá slézt pod město.'
         });
+  // velké stavby: kde rostou a jak dlouho to ještě potrvá
+  for (const x of S.moc?.st || []) {
+    const D = ST5[x.id],
+      q = G.c.nove?.find(q => q[4] !== undefined && q[1] >= 0 && (q[0] === D.prop || q[0] === MENSI[D.prop]));
+    // u hotové rampy už stojí její vlastní značka
+    if (!q || (x.hotovo && D.prop === 'rampa')) continue;
+    const { x: X, z: Z, w, h } = propBox({ k: q[0] as PropKind, x: q[1], z: q[2], ry: q[3] }),
+      okraj: P2[] = [];
+    for (let i = X - 1; i <= X + w; i++) okraj.push([i, Z + h], [i, Z - 1]);
+    for (let j = Z; j < Z + h; j++) okraj.push([X + w, j], [X - 1, j]);
+    const p = okraj
+      .filter(([i, j]) => C.lvl.in(i, j) && C.lvl.free(i, j))
+      .sort((a, b) => Math.hypot(a[0] - q[1], a[1] - Z - h) - Math.hypot(b[0] - q[1], b[1] - Z - h))[0];
+    o.push({
+      id: 'stavba' + x.id,
+      cs: D.cs,
+      ic: D.ic,
+      p: p || [Math.floor(q[1]), Math.floor(q[2])],
+      t: x.hotovo
+        ? D.t
+        : `${D.f[x.f][0]}, ${x.f + 1}. ze ${D.f.length}. ${x.do ? `Ještě ${mn(Math.max(1, x.do - dayN()), 'den', 'dny', 'dní')}.` : 'Čeká na materiál.'}`
+    });
+  }
   for (const q of pohNaPlanu(G)) o.push({ id: 'poh' + q.p.id, cs: q.p.cs, ic: 'foto', p: [q.x, q.z], t: 'Máš odtud pohlednici.' });
   odlozeno(G.c).forEach((q, i) => {
     const en = q.dum && C.entries.find(e => e.b === q.dum![0] && e.sec === q.dum![1]),
@@ -293,5 +331,7 @@ export function otevri(G: Hra, id: string) {
   else if (id === 'rampa') G.ui.rampa();
   else if (id.startsWith('trafo')) G.ui.trafo(+id.slice(5));
   else if (id.startsWith('poh')) G.ui.pohled(id.slice(3));
+  else if (id.startsWith('pav')) (G.ui as any).vystava(id.slice(3));
+  else if (id.startsWith('stavba')) G.ui.velkeStavby();
 }
 void S;

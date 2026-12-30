@@ -4,7 +4,7 @@ import { FH, type Bld } from './panelak';
 import type { Estate } from './estate';
 import { POHLEDY, type Pohled } from '../data/pohlednice';
 import { PROPS, type PropKind } from './props';
-import { dlazdiceKrateru, najdiMisto, pridej, stred, uvolni } from './pridane';
+import { dlazdiceKrateru, najdiMisto, pridej, stred, uvolni, USTOUPI } from './pridane';
 export interface Zaber {
   x: number;
   y: number;
@@ -84,9 +84,7 @@ export const kVode = (E: Estate, x: number, z: number) =>
 const spatne = (E: Estate, q: { k: PropKind; x: number; z: number }) =>
   kryje(E, q.x, q.z, Math.min(PROPS[q.k].w, 8), PROPS[q.k].h) > 0.7 || (U_VODY.test(q.k) && kVode(E, q.x, q.z) > 14);
 /** Kolik místa chce přehrada: nádrž, hráz a pod ní tůň. */
-const NADRZ: [number, number] = [20, 19],
-  /** co kvůli vodě ustoupí */ USTOUPI =
-    /^(smrk|briza|topol|borovice|cypris|saxaul|ker|krovi|parez|lavicka|sut|barel|kamen|panel_lezi|vrak|snehulak|popelnice|kontejner|budka|autobus|pneu|krabice|cihly|prkna)/;
+const NADRZ: [number, number] = [20, 19];
 /** Napustí nádrž nad hrází a tůň pod ní; [X, Z] je levý horní roh. Vrací střed hráze. */
 function nadrz(E: Estate, X: number, Z: number): [number, number] {
   E.nadrz = [X, Z];

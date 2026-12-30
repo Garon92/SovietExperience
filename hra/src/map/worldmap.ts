@@ -2176,23 +2176,29 @@ export function createWorldMap(
     if (q) return q;
     const h = here();
     if (h && !trip && Math.hypot(sx(h.x) - px, sy(h.y) - py) < 15) return h.c.id;
-    let b: Node | null = null,
-      m = 1;
-    for (const n of N) {
-      if (n.c.id === S.here || (n.r < 1.2 && !n.lt && cam.s < 0.24)) continue;
-      const d = Math.hypot(sx(n.x) - px, sy(n.y) - py) / Math.max(n.r + (touch ? 14 : 6), touch ? 23 : n.lt ? 13 : 10);
-      if (d < m) {
-        m = d;
-        b = n;
+    /** nejbližší značka, která má bod v dosahu */
+    const znacka = (prst: boolean): string | null => {
+      let b: Node | null = null,
+        m = 1;
+      for (const n of N) {
+        if (n.c.id === S.here || (n.r < 1.2 && !n.lt && cam.s < 0.24)) continue;
+        const d = Math.hypot(sx(n.x) - px, sy(n.y) - py) / Math.max(n.r + (prst ? 14 : 6), prst ? 23 : n.lt ? 13 : 10);
+        if (d < m) {
+          m = d;
+          b = n;
+        }
       }
-    }
-    if (b) return b.c.id;
+      return b && b.c.id;
+    };
+    const b = znacka(false);
+    if (b) return b;
     for (const n of N)
       if (n.la > 0.5) {
         const d = spot(n, lr(n));
-        if (Math.abs(sx(n.x) + d[0] - px) < d[2] + 2 && Math.abs(sy(n.y) + d[1] - py) < n.f * 0.8) return n.c.id;
+        if (Math.abs(sx(n.x) + d[0] - px) < d[2] + 2 && Math.abs(sy(n.y) + d[1] - py) < n.f * 0.8) return n.c.id === S.here ? null : n.c.id;
       }
-    return null;
+    // velkorysý dosah prstu platí až na prázdné mapě: přes cizí jméno nesahá
+    return touch ? znacka(true) : null;
   };
   let down: null | { x: number; y: number; t: number; far: boolean; tr: number[][] } = null,
     tap = { t: -1e9, x: 0, y: 0 },
@@ -2638,7 +2644,7 @@ export function createWorldMap(
         const me = (trip = { from: a.c.id, to, t0: performance.now(), ms: Math.max(1, t), k: 0, c, res, st: stops?.slice(), prubeh });
         lay = 0;
         // celá cesta se musí vejít do okna, krátká zblízka
-        const P = [0, 0.25, 0.5, 0.75, 1].map(k => c.at(k)),
+        const P = [...Array(17)].map((_, i) => c.at(i / 16)),
           x0 = Math.min(...P.map(p => p[0])),
           x1 = Math.max(...P.map(p => p[0])),
           y0 = Math.min(...P.map(p => p[1])),

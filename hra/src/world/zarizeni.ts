@@ -27,6 +27,39 @@ export interface Zar {
   m: (p: number, f: () => void) => void;
 }
 const PI = Math.PI;
+/** Jídelní stoly i se židlemi. Kde se vaří, tam se dá sednout ke každému; v opuštěné jídelně zbyl jeden celý a ostatní židle někdo roztahal. */
+function stolovani({ F, R, r, N }: Zar, n: number) {
+  const zije = !!F.o.zije;
+  let k = 0;
+  for (let z = R.z0 + 2; z + 2 <= R.z1 && k < n; z += 4)
+    for (let x = R.x0 + 1; x + 2 <= R.x1 && k < n; x += 3) {
+      if (!F.polozka(R, 'stul', x, z, 0, { broken: !zije && k > 0 && r.ch(F.b.ruin * 0.35) })) continue;
+      const cely = zije || !k;
+      let sedi = 0;
+      for (const [dx, dz] of r.shuf([
+        [0, -1],
+        [1, 1],
+        [1, -1],
+        [0, 1]
+      ]))
+        if (r.ch(sedi < 2 && cely ? 1 : zije ? 0.55 : 0.2) && F.polozka(R, 'zidle', x + dx, z + dz, dz < 0 ? 0 : PI, {})) sedi++;
+      k++;
+    }
+  // kam se řada nevešla, tam stojí aspoň stolek pro dva
+  if (!k) {
+    const s = F.place(R, 'stul', { mid: true });
+    if (s) for (const dz of [-1, 1]) F.polozka(R, 'zidle', Math.round(s.x - 1), Math.round(s.z - 0.5) + dz, dz < 0 ? 0 : PI, {});
+  }
+  if (!zije) N('zidle', 3, { mid: true });
+}
+/** Kam se dívají lidé v lavicích: k oltáři, ať je od lodi na kterékoliv straně. */
+function kOltari(F: Floor, R: Room): number {
+  const O = F.rooms.find(q => (q.type as string) === 'oltar');
+  if (!O) return PI;
+  const dx = (O.x0 + O.x1 - R.x0 - R.x1) / 2,
+    dz = (O.z0 + O.z1 - R.z0 - R.z1) / 2;
+  return Math.abs(dz) >= Math.abs(dx) ? (dz < 0 ? PI : 0) : dx < 0 ? -PI / 2 : PI / 2;
+}
 /** Čelo sálu: zeď, na kterou se plátno vejde, a co nejblíž jejímu středu. Když je v ní okno nebo dveře, otočí se celý sál k boční zdi. */
 function celoSalu(F: Floor, R: Room) {
   const L = F.lvl,
@@ -423,9 +456,12 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
     P('oltar', { mid: true }) || P('oltar');
     N('svicny', 2, { on: true });
   },
-  chram({ F, M, N, P }) {
-    if (F.b.styl === 'pobalti' || F.b.styl === 'kavkaz') M('lavice_kostel', 4, 2, { okraj: 1, n: 8 });
-    else {
+  chram({ F, R, M, N, P }) {
+    if (F.b.styl === 'pobalti' || F.b.styl === 'kavkaz') {
+      const ry = kOltari(F, R),
+        bok = Math.abs(Math.sin(ry)) > 0.5;
+      M('lavice_kostel', bok ? 2 : 4, bok ? 4 : 2, { okraj: 1, n: 8, ry });
+    } else {
       M('koberec_dlouhy', 6, 4, { okraj: 2, n: 3 });
       N('lavice_kostel', 2);
     }
@@ -742,9 +778,9 @@ export const DOPLNKY: Partial<Record<RT, Fn>> = {
     P('botnik');
     P('lavicka_metro', { mid: true });
   },
-  jidelna({ M, N, P }) {
-    M('stul', 3, 3, { okraj: 1, n: 6 });
-    N('zidle', 5, { mid: true });
+  jidelna(Z) {
+    const { P } = Z;
+    stolovani(Z, 6);
     P('bar', { walls: 'NW' }) || P('linka', { walls: 'NW' });
     P('lednice', { walls: 'NW' });
     P('kvetina');

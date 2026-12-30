@@ -19,7 +19,8 @@ import { odkudJe } from '../data/odkud';
 import { uziti } from '../data/uziti';
 import { RECM } from '../data/kraft';
 import { mojeZak, zakJm, poRuce, naZak, zamcZak, cekaZak, VERITEL } from '../game/obchod';
-import { zijeProblem, postupPlanu, kolikSviti } from '../game/moc';
+import { chybiStavbe, zijeProblem, postupPlanu, kolikSviti } from '../game/moc';
+import { znaSlabinu } from '../game/combat';
 import { hledany, kolik, stavHledaneho, znaPlan } from '../game/dilna';
 import { SMERY, smerCile } from '../data/smery';
 import type { SmerId } from '../data/smery';
@@ -76,6 +77,13 @@ const vCenach = () =>
       .filter(k => umiStavet(k as Stavba))
       .flatMap(k => STAVBY[k as Stavba]!.cost.map(q => q[0]))
   ]);
+/** Suroviny, které jmenují rozdělané úkoly: hledaný recept, nejbližší cíle a stavby na mapě. */
+const vUkolech = (G: Ui['G']) => {
+  const r = hledany();
+  return new Set(
+    [...(r ? stavHledaneho(G, r).C : []), ...G.goals().flatMap(x => G.chybiNa(x.id)), ...(S.moc?.st || []).flatMap(chybiStavbe)].map(q => q[0])
+  );
+};
 export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
   const G = ui.G,
     ho = ui.win('zapisnik', '<div class="zapi"></div>').firstElementChild as HTMLElement;
@@ -86,8 +94,9 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
   audio.sfx('paper', { vol: 0.6 });
   const znam = new Set(S.znam || []),
     ceny = vCenach(),
+    zminene = vUkolech(G),
     /** Jméno má i to, co hráč ještě neměl v ruce, ale už to čte v cenách a v úkolech. */
-    jmenem = (i: string) => znam.has(i) || i === vec || ceny.has(i),
+    jmenem = (i: string) => znam.has(i) || i === vec || ceny.has(i) || zminene.has(i),
     CESTY: Kam[] = [];
   /** Jeden řádek: ikona, co, jak daleko, do kdy, a kam kliknout. */
   const radek = (o: {
@@ -226,7 +235,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
             b: G.jobName(j),
             t:
               ma >= j.n
-                ? 'hotovo, odevzdej u nástěnky'
+                ? 'hotovo, odevzdej u nástěnky' + (c.id !== S.city ? ': ' + kde(c.id) : '')
                 : [
                     c.id !== S.city ? kde(c.id) : zamceno(j) ? 'zamčené ' + zamceno(j) : '',
                     j.k === 'zabij' && c.id === S.city ? 'nejspíš ' + kdeZije(G as any, j.i) : j.kde
@@ -348,11 +357,11 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
             P.map(p => radek({ ic: ic(PROBL[p.id].ic), b: PROBL[p.id].cs, t: kde(p.m), do: p.do, bt: ['data-moc="1"', 'bulb', 'Moc'] })).join('') +
             St5.map(s => {
               const f = ST5[s.id].f[s.f],
-                ch = f ? f[1].filter(([i, n]) => (s.dano[i] || 0) < n) : [];
+                ch = chybiStavbe(s);
               return radek({
                 ic: ic(ST5[s.id].ic),
                 b: ST5[s.id].cs + (f ? ': ' + f[0].toLowerCase() : ''),
-                t: kde(s.m) + (ch.length ? ' · ' + chybi(ch.map(([i, n]) => [i, n - (s.dano[i] || 0)])) : ' · staví se'),
+                t: kde(s.m) + (s.kam ? ' → ' + misto(s.kam)!.cs : '') + (ch.length ? ' · ' + chybi(ch) : ' · staví se'),
                 ma: s.f,
                 n: ST5[s.id].f.length,
                 do: s.do,
@@ -435,7 +444,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       `<p class="mono" style="padding:30px 0;color:var(--t2);grid-column:1/-1">${S.parta.length ? 'Zatím nikdo další. Tvoje parta je v okně Domov.' : 'Zatím nikdo. Promluv s někým.'}</p>`
     }</div></div>`;
   };
-  /** Koho už hráč porazil, kolikrát, a kam ho to bolí; na to se přijde po osmém. */
+  /** Koho už hráč porazil, kolikrát, a kam ho to bolí; na to se přijde po osmém, kdo zná těla, ten hned. */
   const souperi = () => {
     const F = { ...FOES, ...NEPRATELE },
       L = Object.values(F)
@@ -446,7 +455,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
         const n = S.stats['z:' + f.id],
           sl = SLABINA[f.id] || f.slab,
           l = (f.loot || []).slice(0, 4).filter(x => znam.has(x[0]));
-        return `<div>${por(porFoe(f), true)}<div><b>${f.cs}</b><small>${n}×${f.hp ? ` · zdraví ${f.hp}` : ''}</small><small>${!sl ? 'bez slabiny' : n >= 8 ? 'slabina: ' + (KAM[sl] || sl) : `slabinu poznáš ${n === 7 ? 'po dalším' : `po ${8 - n} dalších`}`}</small>${l.length ? `<span>${l.map(x => `<i ${T(ITEMS[x[0]].cs)}>${im(x[0])}</i>`).join('')}</span>` : ''}</div></div>`;
+        return `<div>${por(porFoe(f), true)}<div><b>${f.cs}</b><small>${n}×${f.hp ? ` · zdraví ${f.hp}` : ''}</small><small>${!sl ? 'bez slabiny' : znaSlabinu(f.id) ? 'slabina: ' + (KAM[sl] || sl) : `slabinu poznáš ${n === 7 ? 'po dalším' : `po ${8 - n} dalších`}`}</small>${l.length ? `<span>${l.map(x => `<i ${T(ITEMS[x[0]].cs)}>${im(x[0])}</i>`).join('')}</span>` : ''}</div></div>`;
       }).join('') || '<p class="mono" style="padding:30px 0;color:var(--t2);grid-column:1/-1">Zatím nikdo.</p>'
     }</div></div>`;
   };

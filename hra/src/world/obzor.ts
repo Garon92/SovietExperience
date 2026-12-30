@@ -4,7 +4,7 @@ import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
 import { trat3d } from './trat-mesta';
 import { rng, Rng, clamp } from '../core/rng';
-import type { Estate } from './estate';
+import { mostyU, type Estate } from './estate';
 import { STAV, Obzor } from './stavebnice';
 import { SEZ } from './sezona';
 import { BREH } from './breh';
@@ -16,8 +16,8 @@ const PI = Math.PI,
   TAU = PI * 2,
   UP = new THREE.Vector3(0, 1, 0);
 /** Vodní plochy i s pokračováním za hranu mapy. */
-export function vodniPlochy(s: Estate): [number, number, number, number][] {
-  return (s.voda || []).map(([a, b, c, d]) => [a <= 0 ? -95 : a, b <= 0 ? -95 : b, c >= s.w ? s.w + 95 : c, d >= s.h ? s.h + 95 : d]);
+export function vodniPlochy(s: Estate, co = s.voda): [number, number, number, number][] {
+  return (co || []).map(([a, b, c, d]) => [a <= 0 ? -95 : a, b <= 0 ? -95 : b, c >= s.w ? s.w + 95 : c, d >= s.h ? s.h + 95 : d]);
 }
 export const SUM = `float hh(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); } float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+1.),f.x),f.y); }`;
 const holy = (g: THREE.BufferGeometry) => {
@@ -102,29 +102,26 @@ function koleje(s: Estate, g: GB) {
 /** Zábradlí a pilíře tam, kde silnice jde přes řeku, a kamenné nábřeží u moře. */
 function mosty(s: Estate, g: GB) {
   const V = s.voda || [];
-  for (const a of V)
-    for (const b of V) {
-      const d = b[0] - a[2];
-      if (a === b || d < 3 || d > 12 || Math.abs(a[1] - b[1]) > 1) continue;
-      const z0 = a[1] - 1.5,
-        z1 = a[3] + 1.5,
-        L = z1 - z0,
-        n = Math.max(3, Math.round(L / 2.4));
-      for (const x of [a[2] + 0.25, b[0] - 0.25]) {
-        g.at(x, -0.7, (z0 + z1) / 2, g => g.box(0.5, 0.95, L, '#8b867a', { j: 0.08 }));
-        g.at(x, 0.95, (z0 + z1) / 2, g => g.box(0.24, 0.12, L, '#6f6a60', { j: 0.08 }));
-        for (let i = 0; i <= n; i++)
-          g.at(x, 0.2, z0 + (L * i) / n, g => {
-            const kraj = i === 0 || i === n;
-            g.box(kraj ? 0.62 : 0.2, kraj ? 1.5 : 0.8, kraj ? 0.62 : 0.2, kraj ? '#9a9486' : '#7c766a', { j: 0.1 });
-            if (kraj) g.at(0, 1.5, 0, g => g.sph(0.3, '#a59f90', { seg: 8 }));
-          });
-        for (let i = 0; i < n; i++)
-          g.at(x, 0.25, z0 + (L * (i + 0.5)) / n, g => {
-            g.box(0.06, 0.7, L / n - 0.3, '#3a4046', { e: -0.2 });
-          });
-      }
+  for (const m of mostyU(s)) {
+    const z0 = m.z0 - 1.5,
+      z1 = m.z1 + 1.5,
+      L = z1 - z0,
+      n = Math.max(3, Math.round(L / 2.4));
+    for (const x of [m.x0 + 0.25, m.x1 - 0.25]) {
+      g.at(x, -0.7, (z0 + z1) / 2, g => g.box(0.5, 0.95, L, '#8b867a', { j: 0.08 }));
+      g.at(x, 0.95, (z0 + z1) / 2, g => g.box(0.24, 0.12, L, '#6f6a60', { j: 0.08 }));
+      for (let i = 0; i <= n; i++)
+        g.at(x, 0.2, z0 + (L * i) / n, g => {
+          const kraj = i === 0 || i === n;
+          g.box(kraj ? 0.62 : 0.2, kraj ? 1.5 : 0.8, kraj ? 0.62 : 0.2, kraj ? '#9a9486' : '#7c766a', { j: 0.1 });
+          if (kraj) g.at(0, 1.5, 0, g => g.sph(0.3, '#a59f90', { seg: 8 }));
+        });
+      for (let i = 0; i < n; i++)
+        g.at(x, 0.25, z0 + (L * (i + 0.5)) / n, g => {
+          g.box(0.06, 0.7, L / n - 0.3, '#3a4046', { e: -0.2 });
+        });
     }
+  }
   for (const [a, b, c] of V)
     for (const q of s.ctvrti || [])
       if (q.id === 'pristav' && b > q.z1 - 2 && b < q.z1 + 5) {
@@ -531,7 +528,9 @@ export function obzor(s: Estate, q = 2, povrch: THREE.Texture = s.splat.tex()): 
       G.add(m);
     }
   }
+  const KAN = s.led ? vodniPlochy(s, s.kanal) : [];
   if (V.length && !s.led) G.add(voda(s, V));
+  if (KAN.length) G.add(voda(s, KAN));
   // les, tráva a kameny jako kopie jedné předlohy; blízko u hrany stojí stejné stromy jako ve městě.
   // Kopie jsou po čtvercích, ať se nekreslí ty, které nejsou vidět
   const blizko = q > 0 ? 15 : 0,
@@ -621,7 +620,7 @@ export function obzor(s: Estate, q = 2, povrch: THREE.Texture = s.splat.tex()): 
         return vys(x, z, v) * e * e * (3 - 2 * e) - 0.12;
       },
       [od, do_] = o.prol || [0.25, 1.9],
-      mat = makeKopce(s.splat, s.biome, V, !!s.led, povrch, { snow: (o.snih ?? 1) * SEZ.snih, od, do_ }),
+      mat = makeKopce(s.splat, s.biome, V, !!s.led, povrch, { snow: (o.snih ?? 1) * SEZ.snih, od, do_, kanal: KAN }),
       p = 78,
       [zZ, zS, zV, zJ] = [-p - oZ, -p - oS, s.w + p + oV, s.h + p + oJ],
       pas: [number, number, number, number][] = o.sz

@@ -342,6 +342,7 @@ export const rucicka = (g: GB, velka: boolean) =>
 export const DEF_KRAJOVE = slovnik({
   // sever
   uhelny_vozik: { w: 3, d: 1, h: 1.6, solid: true, box: 'uhlak', cs: 'Uhelný vozík' },
+  uzka_kolej: { w: 3, d: 1, h: 0.2, solid: false, cs: 'Úzkokolejka' },
   susak_ryb: { w: 3, d: 1, h: 2, solid: true, cs: 'Sušák ryb' },
   sane: { w: 3, d: 1, h: 1.3, solid: true, box: 'kozesiny', cs: 'Naložené saně' },
   sudy_nafty: { w: 2, d: 2, h: 1.4, solid: true, box: 'nafta', cs: 'Sudy nafty' },
@@ -363,6 +364,7 @@ export const DEF_KRAJOVE = slovnik({
   zavora: { w: 5, d: 2, h: 2.8, solid: true, box: 'straz', cs: 'Budka u závory' },
   // západní sibiř
   ropovod: { w: 4, d: 1, h: 1.6, solid: true, cs: 'Ropovod' },
+  ropovod_dira: { w: 4, d: 1, h: 1.6, solid: false, kraje: true /*pevné jsou jen oba konce, prasklým místem se projde*/, cs: 'Prasklý ropovod' },
   cisterna: { w: 4, d: 4, h: 4, solid: true, cs: 'Nádrž' },
   chodnik_prkna: { w: 4, d: 2, h: 0.25, solid: false, cs: 'Prkenný chodník' },
   sudy_ropy: { w: 2, d: 1, h: 1, solid: true, cs: 'Sudy z vrtu' },
@@ -373,7 +375,7 @@ export const DEF_KRAJOVE = slovnik({
   parez: { w: 1, d: 1, h: 1, solid: true, cs: 'Pařez' },
   // jakutsko
   teplovod: { w: 4, d: 1, h: 3, solid: true, cs: 'Teplovod' },
-  teplovod_brana: { w: 1, d: 6, h: 5, solid: false /*nohy stojí jen na krajních dlaždicích, pod obloukem se projde*/, cs: 'Teplovod' },
+  teplovod_brana: { w: 1, d: 6, h: 5, solid: false, kraje: true /*nohy stojí jen na krajních dlaždicích, pod obloukem se projde*/, cs: 'Teplovod' },
   sobi_sane: { w: 3, d: 1, h: 1.6, solid: true, box: 'kozesiny', cs: 'Sobí saně' },
   ledove_bloky: { w: 2, d: 1, h: 1.3, solid: true, cs: 'Ledové kvádry' },
   // dálný východ
@@ -437,6 +439,16 @@ export const SVETLA_KRAJOVE: Partial<Record<Rekvizita, Svetlo>> = {
   cajovna: { color: 0xffa94d, int: 8, dist: 8, y: 2.0, z: 0.6 }
 };
 
+/** Kus úzkokolejky přesně na tři dlaždice: pražce shnilé, díly na sebe navazují. */
+function uzkaKolej(g: GB, r: Rng, s: number) {
+  for (let i = 0; i < 6; i++)
+    kv(g, -1.25 + i * 0.5 + r.f(-0.04, 0.04), 0, 0, 0.19, 0.08, 0.96, dk('#4a3a2a', r.f(0.7, 1.15)), { ry: r.f(-0.06, 0.06), b: 0.02 });
+  for (const z of [-0.29, 0.29]) {
+    nos(g, [-1.5, 0.1, z], [1.5, 0.1, z], 0.1, 0.04, '#5b3a26', { n: 4 });
+    nos(g, [-1.5, 0.17, z], [1.5, 0.17, z], 0.05, 0.1, (p: V3) => mx('#8a7a6a', '#5b3a26', sst(0.4, 0.6, nz(p[0] * 2 + s, z))), { n: 6, e: -0.3 });
+  }
+}
+
 export const KRAJOVE: Record<Rekvizita, Kresli> = {
   // ——— sever ———
   uhelny_vozik(g, r) {
@@ -444,18 +456,16 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
       MO = worn('#4d6c7a', 0.46, { s, f: 2.6, low: 0.75 }),
       RZ = worn('#4a4340', 0.5, { s: s + 3, f: 3 }),
       ZL = worn('#c99a34', 0.3, { s: s + 5, f: 4 });
-    // kolej napříč obrazem, pražce shnilé
-    for (let i = 0; i < 6; i++)
-      kv(g, -1.25 + i * 0.5 + r.f(-0.04, 0.04), 0, 0, 0.19, 0.08, 0.96, dk('#4a3a2a', r.f(0.7, 1.15)), { ry: r.f(-0.06, 0.06), b: 0.02 });
-    for (const z of [-0.29, 0.29]) {
-      nos(g, [-1.48, 0.1, z], [1.48, 0.1, z], 0.1, 0.04, '#5b3a26', { n: 4 });
-      nos(g, [-1.48, 0.17, z], [1.48, 0.17, z], 0.05, 0.1, (p: V3) => mx('#8a7a6a', '#5b3a26', sst(0.4, 0.6, nz(p[0] * 2 + s, z))), {
-        n: 6,
-        e: -0.3
-      });
-    }
-    // korba: jedno kolo vykolejené, vůz se naklání
-    g.push().t(-0.12, 0.2, -0.03).rz(0.045).rx(0.05).ry(-0.03).s(1, 1, 0.92);
+    uzkaKolej(g, r, s);
+    // některému vozíku vyskočilo kolo a naklání se, ostatní stojí na kolejích
+    const sel = r.ch(0.35) ? 1 : 0.15,
+      cislo = r.ch(0.8) ? String(r.int(2, 48)) : '';
+    g.push()
+      .t(-0.12 * sel, 0.2, -0.03 * sel)
+      .rz(0.045 * sel)
+      .rx(0.05 * sel)
+      .ry(-0.03 * sel)
+      .s(1, 1, 0.92);
     for (const x of [-0.5, 0.5]) {
       valec(g, [x, 0.14, -0.4], [x, 0.14, 0.4], 0.035, TM, 6);
       for (const z of [-0.3, 0.3]) {
@@ -501,7 +511,8 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
     for (const x of [-0.55, 0, 0.55]) for (const q of [-1, 1]) nos(g, [x, 0.4, q * 0.29], [x, 1.08, q * 0.475], 0.07, 0.04, RZ, { cap: false });
     // číslo a závěsný hák
     g.push().t(-0.275, 0.73, 0.463).rx(0.05);
-    napis(g, '17', 0.24, '#d8cfb4', { t: 0.045 });
+    // každý vozík má svoje číslo, na některém už ho rez sežrala
+    if (cislo) napis(g, cislo, 0.24, '#d8cfb4', { t: 0.045 });
     g.pop();
     pipe(
       g,
@@ -559,6 +570,9 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
       chunk(g, q, q * 0.8, q, '#1f1f23', r);
       g.pop();
     }
+  },
+  uzka_kolej(g, r) {
+    uzkaKolej(g, r, r.f(0, 40));
   },
   susak_ryb(g, r) {
     const s = r.f(0, 40),
@@ -2127,6 +2141,7 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
   zavora(g, r, o) {
     const s = r.f(0, 40),
       on = !!o.on,
+      zlom = o.broken ?? !on,
       ZE = worn('#4f6a5a', 0.34, { s, f: 2.4, low: 0.6 }),
       KR = '#cfc4a6';
     // budka z prken se svítícím oknem
@@ -2181,10 +2196,10 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
     kv(g, -0.72, 0, 0.55, 0.46, 0.12, 0.5, '#7a766b', { b: 0.03 });
     for (const z of [0.43, 0.67]) kv(g, -0.72, 0.1, z, 0.2, 0.98, 0.07, worn('#8c3426', 0.3, { s, f: 4 }), { b: 0.02 });
     valec(g, [-0.72, 0.98, 0.38], [-0.72, 0.98, 0.72], 0.05, KOV, 7);
-    // rameno červenobílé: v půlce nalomené, konec visí
+    // rameno červenobílé: u rozbité závory je v půlce nalomené a konec visí
     const PRU = (i: number) => worn(i % 2 ? '#d5cbb2' : '#ad2a1e', 0.18, { s: s + i, f: 4 });
     g.push().t(-0.72, 0.98, 0.55).rz(0.075);
-    for (let i = 0; i < 5; i++) nos(g, [i * 0.4 - 0.1, 0, 0], [i * 0.4 + 0.3, 0, 0], 0.08, 0.13, PRU(i), { cap: i == 4 });
+    for (let i = 0; i < (zlom ? 5 : 8); i++) nos(g, [i * 0.4 - 0.1, 0, 0], [i * 0.4 + 0.3, 0, 0], 0.08, 0.13, PRU(i), { cap: i == (zlom ? 4 : 7) });
     nos(g, [-0.72, 0, 0], [-0.1, 0, 0], 0.08, 0.13, PRU(1));
     kv(g, -0.72, -0.22, 0, 0.32, 0.42, 0.26, worn('#4a4642', 0.4, { s, f: 4 }), { b: 0.03 });
     // výstražný terč uprostřed
@@ -2193,14 +2208,16 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
     (g.push().t(0, 0, 0.02), disc(g, 0.255, '#ad2a1e', { seg: 16 }), pas(g, [-0.17, 0], [0.17, 0], 0.1, 0.006, '#e0d8c2'), g.pop());
     g.pop();
     svitidlo(g, 1.42, 0.14, 0, 0.085, '#ff2a14', on, 1.0);
-    g.push().t(1.72, -0.02, 0).rz(-0.42);
-    for (let i = 0; i < 4; i++) nos(g, [i * 0.38, 0, 0], [i * 0.38 + 0.38, 0, 0], 0.075, 0.125, PRU(i + 1), { cap: i == 3 || i == 0 });
-    for (const y of [-0.04, 0.05]) nos(g, [0.02, y, 0.01], [-0.16, y * 1.5, 0.02], 0.03, 0.03, '#c2a06c');
-    g.pop();
+    if (zlom) {
+      g.push().t(1.72, -0.02, 0).rz(-0.42);
+      for (let i = 0; i < 4; i++) nos(g, [i * 0.38, 0, 0], [i * 0.38 + 0.38, 0, 0], 0.075, 0.125, PRU(i + 1), { cap: i == 3 || i == 0 });
+      for (const y of [-0.04, 0.05]) nos(g, [0.02, y, 0.01], [-0.16, y * 1.5, 0.02], 0.03, 0.03, '#c2a06c');
+      g.pop();
+    }
     g.pop();
     // vidlice na konci, kužel z kamení
-    nos(g, [2.36, 0, 0.55], [2.36, 0.78, 0.55], 0.09, 0.09, worn('#8c3426', 0.3, { s, f: 4 }), { n: 2 });
-    for (const z of [0.47, 0.63]) nos(g, [2.36, 0.76, 0.55], [2.36, 0.95, z], 0.05, 0.05, KOV);
+    nos(g, [2.36, 0, 0.55], [2.36, zlom ? 0.78 : 1.06, 0.55], 0.09, 0.09, worn('#8c3426', 0.3, { s, f: 4 }), { n: 2 });
+    for (const z of [0.47, 0.63]) nos(g, [2.36, zlom ? 0.76 : 1.04, 0.55], [2.36, zlom ? 0.95 : 1.24, z], 0.05, 0.05, KOV);
     for (let i = 0; i < 7; i++)
       (g.push().t(-0.72 + r.f(-0.3, 0.3), 0, 0.75 + r.f(-0.05, 0.12)),
         stone(g, r, r.f(0.12, 0.24), r.f(0.1, 0.18), r.f(0.12, 0.2), '#7d786c'),
@@ -2300,6 +2317,51 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
         y = r.f(0.05, 0.25);
       t3(g, [x - 0.03, Y - R + 0.02, 0.1], [x, Y - R - y, 0.1], [x + 0.03, Y - R + 0.02, 0.1], '#0e0d0f', undefined, undefined, -1);
     }
+  },
+  /** Tady roura praskla a kus z ní chybí: zubaté konce, kaluž a ohnutý plech. Středem se projde. */
+  ropovod_dira(g, r) {
+    const s = r.f(0, 40),
+      R = 0.4,
+      Y = 0.86,
+      TR = (p: V3): C3 => {
+        const c = worn('#8d938e', 0.42, { s, f: 1.5 })(p),
+          k = mx(c, '#2a221c', p[1] < Y - 0.16 ? 0.55 : 0);
+        return mx(k, '#141214', sst(1.25, 0.95, Math.abs(p[0])));
+      },
+      OC = worn('#5d5650', 0.45, { s: s + 6, f: 3, low: 0.5 });
+    for (const q of [-1, 1]) {
+      // utržený konec: každý kousek obvodu končí jinde, uvnitř je tma
+      const zub = (a: number) => 1 + 0.22 * nz(Math.cos(a) * 2.2 + s + q * 7, Math.sin(a) * 2.2),
+        trubka = (rr: number, c: CF, ven: boolean) =>
+          patch(
+            g,
+            18,
+            5,
+            (u, v) => {
+              const a = -u * TAU * q * (ven ? 1 : -1);
+              return [q * lp(2, zub(a), v), Y + Math.cos(a) * rr, Math.sin(a) * rr];
+            },
+            c,
+            { wrap: true, flip: true }
+          );
+      trubka(R, TR, true);
+      trubka(R - 0.035, '#0c0b0d', false);
+      const x = q * 1.55;
+      kv(g, x, 0, 0, 0.42, 0.16, 0.96, zatek('#928d80', { s: s + x, low: 0.2 }), { b: 0.04 });
+      for (const z of [-0.3, 0.3]) nos(g, [x, 0.12, z], [x, 0.62, z * 1.15], 0.14, 0.12, OC, { n: 2 });
+      nos(g, [x, 0.46, -0.42], [x, 0.46, 0.42], 0.14, 0.12, OC);
+      // co z trubky vyteklo a zaschlo
+      for (let i = 0; i < 5; i++) {
+        const z = r.f(-0.2, 0.2),
+          y = r.f(0.12, 0.42);
+        t3(g, [q * 1.12, Y - R + 0.04, z - 0.04], [q * 1.1, Y - R - y, z], [q * 1.12, Y - R + 0.04, z + 0.04], '#0e0d0f', undefined, undefined, -1);
+      }
+    }
+    louze(g, 0, 0.1, p => mx('#0b0a0d', '#2d3550', sst(0.5, 0.75, nz2(p[0] * 3 + s, p[2] * 3))), s + 4);
+    // kus pláště, co odletěl
+    g.push().t(r.f(-0.4, 0.4), 0.06, 0.42).ry(r.f(-0.6, 0.6)).rx(0.12);
+    patch(g, 6, 2, (u, v) => [lp(-0.42, 0.42, v), Math.sin(u * PI) * 0.14, lp(-0.26, 0.26, u)], TR, { flat: true, both: true });
+    g.pop();
   },
   cisterna(g, r) {
     const s = r.f(0, 40),

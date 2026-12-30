@@ -89,7 +89,12 @@ function nova(id = 'vorkuta', seed = 171995) {
         catchUp: () => '',
         spust: bez
       },
-      ...{ yspeed: Game.prototype.yspeed, occZaklad: (Game.prototype as any).occZaklad, night: Game.prototype.night, view: { rechunk: bez } },
+      ...{
+        yspeed: Game.prototype.yspeed,
+        occZaklad: (Game.prototype as any).occZaklad,
+        night: Game.prototype.night,
+        view: { rechunk: bez, prestav: bez }
+      },
       ...{ bezDvora: (f: any) => f(), outLamps: bez, solids: bez, basePpm: () => 1, xpBody: 0, fade: (f: any) => f(), lit: bez, save: bez },
       ...{ enterFloor: bez, e: { scene: { add: bez }, shake: 0 } },
       load() {

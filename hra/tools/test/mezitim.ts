@@ -114,7 +114,7 @@ function nova(id = 'saratov', seed = 123457) {
     G: any = Object.create(Hra.prototype),
     V: any = {
       ...{ c, city, yard: new Yard(c, city), units: [], street: [], druzi: [], vzkazy: [], morning: [], rozbiteLampy: [], sacks: [] },
-      ...{ floor: null, mode: 'volno', lock: false, xpBody: 0, e: { scene: { add: bez }, shake: 0 }, view: { rechunk: bez }, yv: {} },
+      ...{ floor: null, mode: 'volno', lock: false, xpBody: 0, e: { scene: { add: bez }, shake: 0 }, view: { rechunk: bez, prestav: bez }, yv: {} },
       me: { x: 1, z: 1, px: 1.5, pz: 1.5, path: [], play: bez, face: bez, place: bez, at: bez, goto: bez, head: null },
       ...{ hrozi: () => null, fireNear: () => false, isHome: () => false, naDvore: () => false, power: () => 1, windows: () => 0 },
       ...{ spraviSam: () => 0, catchUp: () => '', tok: () => [0, 0, 0], basePpm: () => 1, get: bez, spust: bez, dim: async () => {} },
@@ -433,15 +433,11 @@ for (const zVlaku of [false, true, 'stary'] as const) {
     a: any = { id: 'a', t: 'parni', kde: 'vorkuta', st: 100, up: [], nak: [], vag: ['sluzba'] },
     baz = S.cities.vorkuta;
   S.auta = [a];
-  Object.assign(G, {
-    pridejVec: (Game.prototype as any).pridejVec,
-    bezDvora: (Game.prototype as any).bezDvora,
-    me: { x: 22, z: 23, px: 22, pz: 23 }
-  });
+  Object.assign(G, { stavbaVeMeste: (Game.prototype as any).stavbaVeMeste, me: { x: 22, z: 23, px: 22, pz: 23 } });
   if (zVlaku === true) over(nastup(G, a), 'nenastoupil');
   const v: any = M.zacniStavbu(G, ST5.vysilac);
   if (zVlaku === 'stary') {
-    a.ves = { nove: baz.nove };
+    a.ves = { nove: [['staveniste', 5, 5, 0]] };
     delete baz.nove;
     M.srovnejStavby();
     M.srovnejStavby();
@@ -453,7 +449,7 @@ for (const zVlaku of [false, true, 'stary'] as const) {
     while (v.do && dayN() < v.do) ((S.t += 1440), M.denMoci(G, []));
   }
   over(v.hotovo && !a.ves?.nove?.length, `${zVlaku}: ve vlaku stojí ${a.ves?.nove}`);
-  over(postav(baz).props.filter((x: any) => x.k === 'antena_talir' && x.on).length === 1, `${zVlaku}: vysílač ve městě nestojí`);
+  over(postav(baz).props.filter((x: any) => x.k === 'antena_talir' && x.on && !x.txt).length === 1, `${zVlaku}: vysílač ve městě nestojí`);
 }
 // pověst za světlo patří kraji, kterému patří město
 {

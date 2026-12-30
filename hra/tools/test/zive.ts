@@ -936,12 +936,13 @@ async function raketa() {
     chci('stará rampa svítí nebo má raketu', !stara || (!stara.on && stara.txt === 'bez'));
     S.moc.rak = undefined;
     S.moc.st = S.moc.st.filter(x => x.id !== 'kosmodrom');
-    G.pridejVec(m.id, 'staveniste');
-    G.pridejVec(m.id, 'rampa', 'staveniste');
+    G.stavbaVeMeste(m.id, 'rampa', 'st0');
+    chci('ramp při stavbě je ' + R().length, R().length === 1);
+    G.stavbaVeMeste(m.id, 'rampa', '');
     S.moc.st.push({ id: 'kosmodrom', m: m.id, f: 4, dano: {}, hotovo: dayN() });
     chci('ramp je ' + R().length, R().length === 1);
     chci('k rampě se nedá jít', G.city.spots.filter((s: any) => s.t === 'rampa').length === 1);
-    chci('zůstalo staveniště', !G.city.props.some((p: any) => p.k === 'staveniste' && !p.off && p.on && p.seed === stara?.seed));
+    chci('zůstalo lešení', !G.city.props.some((p: any) => /^(st|op)\d$/.test(p.txt || '') && !p.off));
     const vez = (n: number) => {
       S.inv = [mk('dil_rak', n)];
       navezRaketu(G);

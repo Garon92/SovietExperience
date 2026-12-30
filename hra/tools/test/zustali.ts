@@ -78,7 +78,7 @@ for (const { id: p } of [...MALE, ...MOCNE])
       const s = G.city.spots.find((s: any) => s.t === 'hlas');
       over(
         L.every(q => q.p.every(Number.isInteger) && (q.uvnitr || Math.hypot(q.p[0] - s.x, q.p[1] - s.z) < (sp?.par ? 3 : 8))),
-        `${p} v ${m}: stojí daleko od toho, kdo volal: ${JSON.stringify(L.map(q => q.p))}`
+        `${p} v ${m}: stojí daleko od toho, kdo volal: ${JSON.stringify(L.map(q => q.p))}, volal ${s.x},${s.z}, u ${sp?.u}`
       );
       over(
         L.every(q => q.uvnitr || G.city.lvl.free(...q.p)),

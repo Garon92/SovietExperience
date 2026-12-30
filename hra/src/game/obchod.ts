@@ -4,7 +4,7 @@ import { dojemCena } from './dojem';
 import { oken } from './obyvatele';
 import { mn } from '../core/rod';
 import { maDomov, domov, domovMesto } from './svet';
-import { nadZasobu } from './dvory';
+import { nadZasobu, sverene } from './dvory';
 import { jeVlak, obecM, kMestu, odVlaku } from '../data/mista';
 import { Svaz, IX, N, M, kmI, zprava, silnice } from './svaz';
 import { CITIES, MESTO } from '../data/cities';
@@ -624,28 +624,50 @@ export const znama = (mesto: string, zb: string): { c: number; stari: number } |
   if (obecM(mesto) === obecM(S.city)) return { c: ITEMS[ZB[zb].i].val * svaz().nas(mesto, zb), stari: 0 };
   return z ? { c: ITEMS[ZB[zb].i].val * odkod(z[1].charCodeAt(ZBI[zb])), stari: dayN() - z[0] } : null;
 };
-/** Kde se to podle toho, co hráč ví, nejvíc vyplatí prodat, nebo odkud vozit. */
-export function kamS(zb: string): { mesto: string; c: number; stari: number; prodat: boolean } | null {
+export interface KamS {
+  mesto: string;
+  c: number;
+  stari: number;
+  prodat: boolean;
+  n: number;
+  tu: number;
+  tam: number;
+}
+/**
+ * Kde se to podle toho, co hráč ví, nejvíc vyplatí prodat, nebo odkud vozit. Porovnává stejnou dávku tady i tam: malé město
+ * dá za kus víc, ale za plné auto míň. `prodej`, `nakup` = kolik kusů základní věci. `tu`, `tam` = kolik stojí celá dávka.
+ */
+export function kamS(zb: string, prodej = 1, nakup = prodej): KamS | null {
   // se smluvenou cenou se platí všude stejně, tak není kam vozit
   if (pevna(zb) != null) return null;
-  const tu = znama(S.city, zb)!.c;
-  let hi: any = null,
-    lo: any = null;
-  const a = ix(S.city);
+  const i = ZB[zb].i,
+    a = ix(S.city),
+    tu = znama(S.city, zb)!.c,
+    np = Math.max(1, prodej),
+    nk = Math.max(1, nakup),
+    za = (m: string) => cenaProdeje(kusy(i, np), np, m),
+    od = (m: string) => cenaKoupe(i, nk, m),
+    tuZa = za(S.city),
+    tuOd = od(S.city);
+  let hi: (KamS & { g: number }) | null = null,
+    lo: (KamS & { g: number }) | null = null;
   for (const m in S.cenik || {}) {
     if (m === obecM(S.city)) continue;
     const z = znama(m, zb)!,
-      km = kmI(a, ix(m)),
-      w = 1 / (1 + km / 1500) / (1 + z.stari / 40);
-    if (!hi || (z.c - tu) * w > hi.g) hi = { mesto: m, ...z, g: (z.c - tu) * w };
+      // platí cena, kterou hráč zná, i když je to stará zpráva; z města je jen to, jak ji dávka pohne
+      stara = z.c / Math.max(1e-6, ITEMS[i].val * svaz().nas(m, zb)),
+      w = 1 / (1 + kmI(a, ix(m)) / 1500) / (1 + z.stari / 40),
+      dam = za(m) * stara,
+      dam2 = od(m) * stara,
+      g = ((dam - tuZa) / np) * w,
+      g2 = ((tuOd - dam2) / nk) * w;
+    if (z.c > tu && dam >= tuZa * 1.12 && (!hi || g > hi.g)) hi = { mesto: m, ...z, prodat: true, n: np, tu: tuZa, tam: dam, g };
     // kdo to sám shání, od toho se nekoupí, ať je tam sebelevnější
-    if ((!lo || (tu - z.c) * w > lo.g) && !samiShani(ZB[zb].i, m)) lo = { mesto: m, ...z, g: (tu - z.c) * w };
+    if (z.c < tu && dam2 * 1.12 <= tuOd && (!lo || g2 > lo.g) && !samiShani(i, m))
+      lo = { mesto: m, ...z, prodat: false, n: nk, tu: tuOd, tam: dam2, g: g2 };
   }
-  if (!hi) return null;
-  const p = hi.c / tu,
-    l = lo ? tu / lo.c : 0;
-  if (Math.max(p, l) < 1.12) return null;
-  return p >= l ? { ...hi, prodat: true } : { ...lo, prodat: false };
+  if (!hi || !lo) return hi || lo;
+  return hi.tam / hi.tu >= lo.tu / Math.max(1e-6, lo.tam) ? hi : lo;
 }
 /** Ceny za posledních 30 dní tady: z paměti, u známých měst i ze zápisu. */
 export function krivka(mesto: string, zb: string): number[] {
@@ -864,6 +886,9 @@ export function nabidky(): Zak[] {
   return L;
 }
 export const mojeZak = () => (S.zak ||= []) as Zak[];
+/** Kolik kusů jde prodat naráz jedním tlačítkem: svěřený náklad mezi ně nepatří, ať leží kdekoli. */
+export const bezSverenych = (i: string) => Math.max(0, poRuce(i) - sverene(i));
+export { sverene };
 const veze = (z: Zak) => z.typ === 'odvoz' || z.typ === 'tajny';
 /** Proč se věc teď nevejde, kam míří nákup. */
 export const procNevejde = (i: string, n: number, kam: Kam): string =>

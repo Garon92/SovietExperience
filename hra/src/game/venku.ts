@@ -81,7 +81,11 @@ interface VecV {
   /** jen otevře okno: netrvá to a nejde to vyčerpat */ hned?: (G: Hra) => void;
 }
 /** Co se s věcí dá dělat právě teď. */
-export const delat = (p: Put): VecV | undefined => (p.sez ? sezonni(p) : VENKU_D[p.k]?.jinak?.(p) || VENKU_D[p.k]);
+export const delat = (p: Put): VecV | undefined => {
+  const d = p.sez ? sezonni(p) : VENKU_D[p.k]?.jinak?.(p) || VENKU_D[p.k];
+  // co se vrací po dnech, to na výstavě neteče: je to exponát
+  return p.expo && d?.dny && d.da ? exponat : d;
+};
 /** Kolik minut to teď zabere. Totéž číslo ukazuje bublina i odečte práce. */
 export const trvaV = (d: VecV) => d.trva?.() ?? d.min;
 /** Co ve městě nechalo roční období: jde to jednou a příští týden už to tu není. */
@@ -208,6 +212,16 @@ const rozhled = (cs: string, r: number): VecV => ({
     };
   }
 });
+/** Vystavený stroj na výstavišti. */
+const exponat: VecV = {
+  cs: 'Prohlédnout si',
+  ic: 'eye',
+  t: 'Vystavený kus. Nikdy z něj nic neteklo.',
+  min: 4,
+  dny: 0,
+  dela: 'Stojím a dívám se',
+  f: () => ({ t: 'Každý šroub leštili ručně', xp: 8 })
+};
 const pocta = (cs: string, t: string): VecV => ({
   cs,
   ic: 'socha',

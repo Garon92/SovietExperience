@@ -43,7 +43,7 @@ export const NADCSS = `
 .nadr .dln{display:grid;grid-template-columns:1.2fr repeat(3,minmax(0,1fr));gap:8px;align-content:start;min-height:168px}.nadr .dln .jeda{grid-row:1/3}.nadr .dln button{display:grid;justify-items:start;align-content:center;gap:1px;min-height:80px;padding:8px 13px;border:0;border-radius:4px;background:linear-gradient(#1b1912,#14130e);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);text-align:left}.nadr .dln button:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--zar)}.nadr .dln button .i{font-size:22px;color:var(--zar);margin-bottom:3px}.nadr .dln b{font:400 15.5px 'Russo One'}.nadr .dln small{font:15px 'PT Sans Narrow';color:var(--t2)}.nadr .dln small.z{color:var(--zle)}.nadr .dln .jeda{background:linear-gradient(#ffc46b,#d98b2c);color:#241704;box-shadow:none}.nadr .dln .jeda .i,.nadr .dln .jeda small{color:#4a2f08}.nadr .dln .jeda .i{font-size:34px}.nadr .dln .jeda b{font-size:21px}.nadr .dln .jeda:hover{filter:brightness(1.07);box-shadow:none}.nadr .dln button:disabled{opacity:.5}
 .nadr .plcs{display:flex;gap:16px;min-width:0}.nadr .plc{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;align-content:start;min-width:0;flex:1 1 auto}.nadr .plc.mo{flex:0 0 auto;max-width:46%}.nadr .plcs.dve{flex-direction:column;gap:7px}.nadr .plcs.dve .plc.mo{max-width:none}.nadr .plc h4{margin:0;font:400 14.5px 'Russo One';color:var(--zar2)}.nadr .rad1{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(104px,1fr);gap:7px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#8a764a transparent;padding:1px}.nadr .st1{position:relative;display:grid;gap:0;padding:4px 9px 7px;border:0;border-radius:4px;background:linear-gradient(#24211a,#16150f);box-shadow:inset 0 0 0 1px var(--l2);color:var(--t1);text-align:left;min-width:0}.nadr .st1:hover{filter:brightness(1.15)}.nadr .st1.on{box-shadow:inset 0 0 0 2px var(--zar)}
 .nadr .st1 .obz{height:52px;display:flex;align-items:flex-end;justify-content:center;border-bottom:2px solid #6d655866;margin-bottom:5px}.nadr .st1 .obz img{max-width:100%;max-height:52px;display:block}.nadr .st1.ne .obz img{filter:brightness(.3) grayscale(1)}.nadr .st1 b{display:flex;align-items:center;min-height:27px;font:400 13px/1.04 'Russo One';overflow:hidden;overflow-wrap:anywhere;color:var(--t1)}.nadr .st1 small{font:15px 'PT Sans Narrow';color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nadr .st1 small.d{color:var(--dobre)}.nadr .st1 small.c{color:var(--zar)}
-.nadr .pra{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0;min-width:0}.nadr .odz,.nadr .trk{border-radius:4px;padding:11px 13px 13px;min-width:0}.nadr .odz{background:linear-gradient(#0a0a08,#11100c);box-shadow:inset 0 0 0 1px var(--l2),inset 0 0 22px #000}.nadr .odz h4,.nadr .trk h4{margin:0 0 7px;font:400 14.5px 'Russo One';color:var(--zar2);display:flex;align-items:center;gap:8px}.nadr .odz p,.nadr .trk>p{margin:0;font:16.5px/1.25 'PT Sans Narrow';color:var(--t2)}
+.nadr .pra{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:fit-content(58%) minmax(0,1fr);gap:10px;min-height:0;min-width:0}.nadr .odz,.nadr .trk{border-radius:4px;padding:11px 13px 13px;min-width:0}.nadr .odz{overflow:auto;scrollbar-width:thin;scrollbar-color:#8a764a transparent;background:linear-gradient(#0a0a08,#11100c);box-shadow:inset 0 0 0 1px var(--l2),inset 0 0 22px #000}.nadr .odz h4,.nadr .trk h4{margin:0 0 7px;font:400 14.5px 'Russo One';color:var(--zar2);display:flex;align-items:center;gap:8px}.nadr .odz p,.nadr .trk>p{margin:0;font:16.5px/1.25 'PT Sans Narrow';color:var(--t2)}
 .nadr .rdj{width:100%;display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:7px 8px;border:0;border-radius:3px;background:none;text-align:left;font:16.5px 'PT Mono';color:#d9a54a;border-bottom:1px solid #7a653633}.nadr button.rdj:hover{background:#ffb45414}.nadr .rdj.on{background:#ffb4541f}.nadr .rdj b{font:400 16px 'Russo One';color:#ffc772;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nadr .rdj small{font:15px 'PT Sans Narrow';color:var(--t2)}.nadr .rdj.nk,.nadr .rdj.nk b{color:#7d7257}.nadr .rdj.ted i{color:var(--dobre);font-style:normal}
 .nadr .jzd{position:relative;margin:7px 0 4px;display:grid;gap:3px;padding:11px 15px 12px;border-radius:3px;color:#2a1d0c;background:radial-gradient(120% 90% at 30% 10%,#fff1,#0000 60%),repeating-linear-gradient(93deg,#0000000a 0 1px,#0000 1px 4px),linear-gradient(#b7975f,#9c7c48)}.nadr .jzd b{font:400 18px 'Russo One'}.nadr .jzd span{font:16px/1.25 'PT Sans Narrow'}.nadr .jzd span.z{color:#7a1509}.nadr .jzd .bt{margin-top:7px}
 .nadr .trk{overflow:auto;scrollbar-width:thin;scrollbar-color:#8a764a transparent;background:linear-gradient(#0c0c09,#14130e);box-shadow:inset 0 0 0 1px var(--l2);display:flex;flex-direction:column;gap:9px}.nadr .trk h4{margin:0}.nadr .smr{display:flex;flex-wrap:wrap;gap:6px}.nadr .smr .tb{min-height:36px;padding:4px 12px;font-size:14.5px}.nadr .smr .tb u{width:8px;height:8px;border-radius:50%;background:var(--zle)}.nadr .smr .tb u.d{background:var(--dobre)}.nadr .smr .tb u.p{background:var(--zar)}.nadr .trk .pzn{margin-top:auto;font-size:15.5px;color:var(--t3)}
@@ -257,25 +257,42 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
       ne = c.ne || (d.hp >= S.hp ? 'Tohle bys nepřežil' + (S.zena ? 'a' : '') : '');
     return `<div class="jzd"><b>${misto(z)!.cs}</b><span>${stoji ? `Vlak stojí u nástupiště, odjíždí v ${cas(Math.max(S.t, stoji.odj))}.` : 'Počkáš na vlak a pojedeš.'} Tam budeš za ${trva(c.den * 24)}.</span><span>${c.jizdne ? `Jízdenka ${castka(c.jizdne)} pro celou partu.` : c.jizdne === 0 ? 'Vezou zadarmo.' : ''} S sebou máš jen to, co uneseš, vlastní vlak zůstane tady.</span>${ne ? `<span class="z">${ne}.</span>` : ''}<button class="bt" data-jet-spoj="${z}" ${ne ? 'disabled' : ''}>${ic('train')}Jet osobním vlakem</button></div>`; // prettier-ignore
   };
-  const odjezdy = (): string => {
+  /** Tabule: každý směr jednou, s prvním odjezdem. Osobní jede přesně tehdy, kdy to slibuje i jízdenka. */
+  const naTabuli = () => {
     const st = uNastupiste(),
-      vid = new Set<string>(),
-      R = K.jizdniRad(m).filter(q => (q.stoji || q.za) && !vid.has(q.z + q.nakl) && vid.add(q.z + q.nakl)),
-      // co stojí před hráčem, to v tabuli nesmí chybět, i když podle řádu jede pět jiných dřív
-      stoji = st && (R.find(q => !q.nakl && q.z === st.z) || { k: '', z: st.z, nakl: false, stoji: Math.max(1, st.odj - S.t), za: 0 }),
-      L = (stoji ? [stoji, ...R.filter(q => q !== stoji)] : R).slice(0, 5);
+      nav = K.navicVlak(),
+      M = new Map<string, { z: string; nakl: boolean; za: number; ted: boolean }>(),
+      dej = (z: string, nakl: boolean, za: number, ted = false) => {
+        const k = z + nakl,
+          q = M.get(k);
+        if (!q || za < q.za) M.set(k, { z, nakl, za, ted });
+      };
+    for (const q of K.jizdniRad(m)) dej(q.z, q.nakl, (q.nakl ? null : K.odjezdZa(q.k, q.z)) ?? (q.stoji || q.za + 34));
+    if (nav) dej(nav.z, nav.nakl, nav.za + 34);
+    // co stojí před hráčem, to v tabuli nesmí chybět a je první
+    if (st) M.set(st.z + false, { z: st.z, nakl: false, za: Math.max(0, st.odj - S.t), ted: true });
+    return [...M.values()].sort((a, b) => +b.ted - +a.ted || a.za - b.za);
+  };
+  const odjezdy = (): string => {
+    const L = naTabuli();
     if (!L.length) return `<div class="odz"><h4>${ic('clock')}ODJEZDY</h4><p>Nic nejede. Trať je ze všech stran rozbitá.</p></div>`;
     return `<div class="odz"><h4>${ic('clock')}ODJEZDY</h4>${L.map(q => {
-      const ted = !q.nakl && st?.z === q.z,
-        kdy = ted ? Math.max(S.t, st!.odj) : q.stoji ? S.t + q.stoji : S.t + q.za + 34,
+      const kdy = S.t + q.za,
         z = Math.floor(kdy / 1440) - Math.floor(S.t / 1440),
         den = ['', 'zítra', 'pozítří'][Math.min(z, 2)];
       return q.nakl
         ? `<div class="rdj nk"><span>${cas(kdy)}</span><b>${misto(q.z)!.cs}</b><small>nákladní${den ? ', ' + den : ''}</small></div>`
-        : `<button class="rdj ${ted ? 'ted' : ''} ${jizd === q.z ? 'on' : ''}" data-odj="${q.z}" ${T('Osobní vlak', 'Klikni a uvidíš jízdenku. Ještě se nikam nejede.')}><span>${cas(kdy)}</span><b>${misto(q.z)!.cs}</b><small>${ted ? '<i>stojí tu</i>' : den || 'osobní'}</small></button>${jizd === q.z ? jizdenka(q.z) : ''}`;
+        : `<button class="rdj ${q.ted ? 'ted' : ''} ${jizd === q.z ? 'on' : ''}" data-odj="${q.z}" ${T('Osobní vlak', 'Klikni a uvidíš jízdenku. Ještě se nikam nejede.')}><span>${cas(kdy)}</span><b>${misto(q.z)!.cs}</b><small>${q.ted ? '<i>stojí tu</i>' : den || 'osobní'}</small></button>${jizd === q.z ? jizdenka(q.z) : ''}`;
     }).join('')}</div>`;
   };
   // ——— trať ———
+  /** Kam se dá po celé opravené trati dojet: jízdenka až na její konec, ne jen k sousedům z tabule. */
+  const jizdenkaTrati = (L: string[]): string => {
+    const z = L[L.length - 1];
+    if (!K.jezdiVlaky(m) || L.some((x, i) => i && !K.opraveno(L[i - 1], x))) return '';
+    const v = jizd === z && !naTabuli().some(q => !q.nakl && q.z === z);
+    return v ? jizdenka(z) : `<button class="tb" data-odj="${z}">${ic('train')}Jízdenka do cíle: ${misto(z)!.cs}</button>`;
+  };
   const trat = (): string => {
     const L = SM[smer];
     return `<div class="trk"><h4>${ic('kolej')}TRAŤ</h4>${
@@ -285,20 +302,20 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
             return `<button class="tb ${i === smer ? 'on' : ''}" data-smer="${i}">${misto(q[q.length - 1])!.cs}<u class="${t.U.length ? '' : t.prace.length ? 'p' : 'd'}"></u></button>`;
           }).join('')}</div>`
         : ''
-    }${celaHtml(L)}${K.celaTrat(L).U.length ? '<p class="pzn">Vlak nebo drezína si trať spraví i cestou, když vezou materiál. Četa ji spraví bez tebe.</p>' : ''}</div>`;
+    }${celaHtml(L)}${jizdenkaTrati(L)}${K.celaTrat(L).U.length ? '<p class="pzn">Vlak nebo drezína si trať spraví i cestou, když vezou materiál. Četa ji spraví bez tebe.</p>' : ''}</div>`;
   };
   const kresli = () => {
     if ('a' in vyb && !moje().some(a => a.id === (vyb as { a: string }).a)) vyb = { t: 'drezina' };
     const st = uNastupiste(),
       a = 'a' in vyb ? moje().find(x => x.id === (vyb as { a: string }).a)! : null,
-      sc = [...e.querySelectorAll('.trk,.rad1')].map(x => [x.scrollTop, x.scrollLeft]);
+      sc = [...e.querySelectorAll('.trk,.rad1,.odz')].map(x => [x.scrollTop, x.scrollLeft]);
     e.innerHTML = `<div class="plate">${ic('train')}<b>NÁDRAŽÍ ${misto(m)!.cs.toUpperCase()}</b>${st ? `<span>osobní vlak stojí, odjíždí v ${cas(Math.max(S.t, st.odj))}</span>` : ''}<u></u>${
       domov() && !jeMale(S.city)
         ? `<button class="tb" data-steh ${T('Přestěhovat domov', domov() === S.city ? 'Naložit sklad, stroje i lidi a začít znovu jinde. Tady zůstane osada.' : 'Tohle město by mohlo být tvůj nový domov.')}>${ic('home')}Stěhování</button>`
         : ''
     }<span class="pen">${O.penizeTu()}</span></div>
     <div class="dva"><div class="lev">${a ? hlMoje(a) + dilna(a) : hlStroj((vyb as { t: string }).t) + cesty((vyb as { t: string }).t)}<div class="plcs ${moje().length > 2 ? 'dve' : ''}">${police()}</div></div><div class="pra">${odjezdy()}${trat()}</div></div>`;
-    e.querySelectorAll('.trk,.rad1').forEach((x, i) => sc[i] && ((x.scrollTop = sc[i][0]), (x.scrollLeft = sc[i][1])));
+    e.querySelectorAll('.trk,.rad1,.odz').forEach((x, i) => sc[i] && ((x.scrollTop = sc[i][0]), (x.scrollLeft = sc[i][1])));
   };
   kresli();
   const hotovo = (r: string, ok: string, i: string, zv: Parameters<typeof audio.sfx>[0] = 'build') => {
@@ -320,7 +337,8 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     const klik = () => audio.sfx('click', { vol: 0.5 });
     if (q.moje) return ((vyb = { a: q.moje }), klik(), kresli());
     if (q.stroj) return ((vyb = { t: q.stroj }), klik(), kresli());
-    if (q.odj) return ((jizd = jizd === q.odj ? null : q.odj), klik(), kresli());
+    if (q.odj)
+      return ((jizd = jizd === q.odj ? null : q.odj), klik(), kresli(), e.querySelector('.jzd')?.scrollIntoView({ block: 'nearest' }), undefined);
     if (q.smer) return ((smer = +q.smer), klik(), kresli());
     if (q.steh != null) return void ui.stehovani();
     if (q.mapa) return void ui.map('zeme', q.mapa);
