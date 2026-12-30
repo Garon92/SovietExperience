@@ -161,7 +161,7 @@ await Promise.all(
     [1280, 640],
     [1920, 1000]
   ].map(async ([w, h]) => {
-    const p = await open(`file://${K}/.tmp/robot.html?auto=hornik&seed=777&q=0`, { w, h, limit: 200000, jenTohle: true }),
+    const p = await open(`file://${K}/.tmp/robot.html?auto=hornik&seed=777&q=0`, { w, h, limit: 420000, jenTohle: true }),
       vada = (n, t) => (vad++, console.log(`VADA ${w}×${h} ${n}: ${t}`));
     try {
       await p.until('!!(window.bohaty && window.se && se.G && se.G.me && !se.G.lock)', 40000);

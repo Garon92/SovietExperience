@@ -125,6 +125,8 @@ export class Tip {
         clearTimeout(this.hold);
         this.hide();
         this.ticho = null;
+        // po podržení prohlížeč ťuknutí někdy ani nepošle: další dotyk už je nový a platí
+        this.eat = false;
         if (e.pointerType === 'mouse') return void (this.ticho = [e.clientX, e.clientY]);
         const t = e.target as HTMLElement;
         this.hold = window.setTimeout(() => {
