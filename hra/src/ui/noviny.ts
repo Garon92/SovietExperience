@@ -39,7 +39,13 @@ function radek(l: string): string {
 }
 const castka = (c: number) => `<b class="${c < 0 ? 'z' : c ? '' : 'n'}">${c < 0 ? '−' : c ? '+' : ''}${cz(Math.abs(Math.round(c)))} ₽</b>`,
   prijem = (p: Prijem) =>
-    `<div class="nvr">${ohni(p.cs)}${p.z == null ? '' : `<small>${p.z ? mn(p.z, 'zákazník', 'zákazníci', 'zákazníků') : 'nikdo nenakoupil'}</small>`}${castka(p.c)}</div>`;
+    p.v?.length
+      ? `<div class="nvr" ${T(
+          p.cs,
+          'Nevešly se do skladu a správce je prodal, kdo je zrovna chtěl. Čím víc jich za den je, tím míň za kus. Na trhu v jiném městě za ně dostaneš mnohem víc: pošli tam auto na trasu.',
+          p.v.map(([i, n]) => [ITEMS[i].cs, cz(n) + '×'])
+        )}>${ohni(p.cs)}<small>hlavně ${ITEMS[p.v[0][0]].cs.toLowerCase()}</small>${castka(p.c)}</div>`
+      : `<div class="nvr">${ohni(p.cs)}${p.z == null ? '' : `<small>${p.z ? mn(p.z, 'zákazník', 'zákazníci', 'zákazníků') : 'nikdo nenakoupil'}</small>`}${castka(p.c)}</div>`;
 export function novinyHtml(L: string[], nadpis: string, o: { noc?: number; dni?: number } = {}): string {
   const P = prehled(L, o.noc),
     vlevo = NADPIS.filter(([k]) => P.sk[k].length)

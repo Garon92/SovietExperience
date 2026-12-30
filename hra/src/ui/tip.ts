@@ -358,7 +358,7 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
     r.push(['u sebe máš', u, u || s.z ? 0 : -1]);
     if (doma) r.push(['ve skladu', doma]);
   }
-  r.push(['váha', `${cs(Math.round(d.kg * s.n * 100) / 100)} kg`]);
+  r.push(['váha', `${cs(Math.round(d.kg * s.n * 100) / 100)} kg${d.slot && d.kg >= 0.2 ? `, na sobě ${cs(Math.round(d.kg * 50) / 100)}` : ''}`]);
   const tr = e.closest('.trd') && t.ui.kup,
     k = e.dataset.k?.[0];
   if (tr && k) r.push([s.n > 1 ? 'dohromady tady' : 'cena tady', cs(Math.round(t.ui.cenaTu(e.dataset.k!) * 10) / 10) + ' ₽']);

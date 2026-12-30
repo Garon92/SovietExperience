@@ -152,7 +152,8 @@ function vStrance() {
     G.look2();
     (await az(() => znacky().find(m => m.k === 'mmesk'), 4000, 'eskalátor nahoru')).f(true);
     await az(() => se.S.city === 'moskva#2' && !G.lock && G.mode === 'volno', 25000, 'druhá čtvrť');
-    if (M.doleTed()) throw new Error('nahoře pořád platí podzemí');
+    // podzemí končí s prvním snímkem nahoře
+    await az(() => !M.doleTed(), 1500, 'nahoře pořád platí podzemí');
     return `dolů ${!!q}, tunel ${(v.ms / 1000).toFixed(0)} s a rány ${v.ran}, nahoře v ${se.S.city}${G.floor ? ' v domě' : ' na ulici'}`;
   };
   /** Tunel: kdo = 'vi' (dělá, co má) nebo 'jde' (jen dopředu). */

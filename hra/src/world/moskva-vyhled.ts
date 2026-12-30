@@ -1,14 +1,21 @@
 // POZOR, PROZRAZUJE: Moskva. Co je vidět z patra věže: město hluboko dole, mraky a ostatní věže.
-// Kamera je bez perspektivy, výšku proto dělá zmenšené město pod podlahou, zužující se stěna věže a posun při chůzi.
+// Kamera je bez perspektivy, výšku proto dělá zmenšené město hluboko pod podlahou, mlha nad ním a posun při chůzi.
 // Díváme se na opačnou stranu, než kam vede hlavní vchod, tak leží celá čtvrť před námi a ne za okrajem obrazu.
 import * as THREE from 'three';
 import { rng, clamp, lerp } from '../core/rng';
 import type { Estate } from './estate';
-import { FH } from './panelak';
-import { barvyVeze, kridlaVeze, obrysVeze, VEZ_D, VEZ_H, VEZ_L } from './moskva-vez';
+import { GB, GO } from '../render/geo';
+import { wmat, WU } from '../render/materials';
+import { auticko, BARVY_AUT, jehlican, Kvartal, kvartal, listnac, Okenko, postavKvartal } from './mesto-dole';
+import { modelVeze, Okno3, plastVeze, VEZ_D, VEZ_H, VEZ_L } from './moskva-vez';
 import { CTVRTI_M } from '../data/moskva';
 type V3 = [number, number, number];
 type C3 = [number, number, number];
+/** sklon kamery: kolik z hloubky a kolik z výšky je v obraze vidět */
+/** sklon pohledu: o kolik výš se vidí na metr do dálky */
+const SKLON = 0.92,
+  SIN = SKLON / Math.hypot(1, SKLON, 1),
+  COS = Math.sqrt(1 - SIN * SIN);
 /** Kde věže opravdu stojí: kilometry na východ a na jih od středu. */
 export const MAPA_VEZI: [number, number][] = [
   [2.7, -2.1],
@@ -42,22 +49,15 @@ const c3 = (c: string | number, k = 1): C3 => {
   const q = new THREE.Color(c as any);
   return [q.r * k, q.g * k, q.b * k];
 };
-/** Plošky s barvou, mlhou a vzdáleností od věže. */
+/** Rozsvícená okna: plošky s barvou a vzdáleností od věže. */
 class Plat {
   p: number[] = [];
   c: number[] = [];
   m: number[] = [];
-  q(a: V3, b: V3, c: V3, d: V3, col: C3, ma: number, mc = ma, k = 1) {
-    for (const [v, m, j] of [
-      [a, ma, k],
-      [b, ma, k],
-      [c, mc, 1],
-      [a, ma, k],
-      [c, mc, 1],
-      [d, mc, 1]
-    ] as [V3, number, number][]) {
+  q(a: V3, b: V3, c: V3, d: V3, col: C3, m: number) {
+    for (const v of [a, b, c, a, c, d]) {
       this.p.push(...v);
-      this.c.push(col[0] * j, col[1] * j, col[2] * j);
+      this.c.push(...col);
       this.m.push(m);
     }
   }
@@ -154,11 +154,23 @@ export interface VyhledO {
   z: number;
   y: number;
   E: Estate;
+  /** domy čtvrti, jak stojí v ulicích */ domy: Skorapka3[];
   /** políčko věže ve městě */ vx: number;
   vz: number;
   maj: Record<number, number>;
   vysila: boolean;
-  strecha: boolean;
+}
+/** Mlha nad městem: u země hustá a potrhaná, s dálkou přibývá. Vrací 0–1 pro bod ve světě. */
+const MLHA = `uniform vec4 uVyh; uniform vec3 uMlha; uniform float uSila;
+  float mlhaD(vec3 w){ float hl=clamp((uVyh.z-w.y)/uVyh.w,0.,1.2), dal=-dot(w.xz-uVyh.xy,vec2(.7071));
+    float n=texture2D(uNoise,w.xz*.0105+vec2(uTime*.0016,uTime*.0007)).r*.62+texture2D(uNoise,w.xz*.031-vec2(uTime*.0021,0.)).g*.38;
+    float dole=smoothstep(.42+n*.55,1.32,hl), vzadu=1.-exp(-max(0.,dal+2.)/62.);
+    return 1.-(1.-clamp(dole*1.1,0.,.72)*uSila)*(1.-vzadu*(.35+.45*uSila)*smoothstep(.1,.8,hl)); }`;
+/** Dům ve městě, jak ho už má postavený ulice: tvar a okna se jen půjčují. */
+export interface Skorapka3 {
+  b: { x: number; z: number; L: number; D: number; dir: number; vez?: number };
+  mesh: THREE.Mesh;
+  wins: { x: number; y: number; z: number; n: 0 | 1; w: number; h: number }[];
 }
 export class Vyhled {
   root = new THREE.Group();
@@ -166,296 +178,307 @@ export class Vyhled {
   h: number;
   private mesto = new THREE.Group();
   private u = {
-    svit: { value: new THREE.Color(1, 1, 1) },
-    mlha: { value: new THREE.Color(0, 0, 0) },
+    uNoise: WU.uNoise,
+    uTime: WU.uTime,
+    uVyh: { value: new THREE.Vector4() },
+    uMlha: { value: new THREE.Color(0, 0, 0) },
+    uSila: { value: 1 },
+    uDen: { value: 0 },
     noc: { value: 1 },
-    R: { value: -1 },
-    t: { value: 0 }
+    R: { value: -1 }
   };
   private mraky: { o: THREE.Sprite; x: number; z: number; v: number; h: number }[] = [];
-  private zare: THREE.Sprite[] = [];
   private kuzely: { o: THREE.Mesh; v: number; f: number }[] = [];
+  /** tvary vypůjčené z ulice: ty se s výhledem neuklízejí */ private cizi = new Set<THREE.BufferGeometry>();
   private t = 0;
   /** jak se teď věž kýve: hra podle toho pohupuje lampami */ hou = 0;
   constructor(public o: VyhledO) {
     const k = clamp(o.f / 9, 0, 1);
     this.s = lerp(0.6, 0.17, Math.pow(k, 0.62));
-    this.h = lerp(7, 15.5, Math.pow(k, 0.8));
+    this.h = lerp(9, 21, Math.pow(k, 0.8));
     this.root.add(this.mesto);
+    this.mesto.scale.setScalar(this.s);
+    this.root.position.set(o.x, o.y, o.z);
+    this.u.uVyh.value.set(o.x, o.z, o.y, this.h);
     this.postav();
     this.stena();
     this.mlhy();
-    this.root.position.set(o.x, o.y, o.z);
   }
-  /** Místo ve městě → místo ve výhledu. Otočené o půl kruhu. */
-  private kam(x: number, y: number, z: number): V3 {
-    const s = this.s;
-    return [-(x - this.o.vx) * s, y * s - this.h, -(z - this.o.vz) * s];
+  /** Místo ve městě → místo ve výhledu v metrech města. Otočené o půl kruhu. */
+  private kam(x: number, z: number): [number, number] {
+    return [-(x - this.o.vx), -(z - this.o.vz)];
+  }
+  /** Může být kruh o poloměru `R` metrů města vůbec v záběru? Co nemůže, to se nestaví. */
+  private videt(X: number, Z: number, R: number) {
+    const s = this.s,
+      sx = (X - Z) * 0.7071 * s,
+      sy = -(X + Z) * 0.7071 * s * SIN - this.h * COS;
+    return Math.abs(sx) < 46 + R * s && sy > -34 - R * s && sy < 36 + R * s * 1.4;
+  }
+  /**
+   * Jak vysoký smí být dům ve výhledu, aby nezakryl podlahu, po které hráč chodí. Zakrýt ji může jen ten, který stojí před věží;
+   * čím je dál, tím výš smí.
+   */
+  strop(x: number, z: number, w: number, d: number): number {
+    const s = this.s,
+      a = VEZ_L / 2 + 1,
+      b = VEZ_D / 2 + 1,
+      t = Math.max((x - w / 2) * s - a, (z - d / 2) * s - b, 0);
+    if ((x + w / 2) * s - t < -a || (z + d / 2) * s - t < -b) return Infinity;
+    return (this.h + t * SKLON - 0.7) / s;
+  }
+  private latka(snow: number, o: { double?: boolean } = {}) {
+    return wmat({
+      snow,
+      double: o.double,
+      key: 'vyhled',
+      uni: { uVyh: this.u.uVyh, uMlha: this.u.uMlha, uSila: this.u.uSila, uDen: this.u.uDen },
+      decl: 'uniform float uDen;' + MLHA,
+      // světlo pokoje je měkké ze všech stran: zdem se přidá tvar, ať město nesplyne
+      zaver: 'outgoingLight*=vWn.y>.5?1.:mix(.92,abs(vWn.x)>.5?.52:.78,uDen); outgoingLight=mix(outgoingLight,uMlha,mlhaD(vWp));'
+    });
   }
   private postav() {
     const { E, c, maj } = this.o,
       r = rng(E.seed ^ 0x77a1),
-      G = new Plat(),
       W = new Plat(),
+      dum = new GB(E.seed ^ 3),
+      zem = new GB(5),
+      cesty = new GB(7),
       snih = clamp(E.biome.snow, 0, 1),
-      zem = c3(snih > 0.4 ? '#76818e' : '#4c4e3c'),
-      cesta = c3(snih > 0.4 ? '#454c56' : '#333433'),
-      vx = this.o.vx,
-      vz = this.o.vz,
-      dal = (x: number, z: number) => Math.hypot(x - vx, z - vz),
-      mlha = (x: number, z: number, y = 0) => clamp(1 - Math.exp(-Math.pow(dal(x, z) / 430, 1.5)) + 0.1 - y / 260, 0, 0.97),
-      // rozsvícená čtvrť kolem cizí věže
+      zima = snih > 0.4,
+      { vx, vz } = this.o,
       km = 78,
+      // ostatní věže ve směru, kde opravdu stojí
       veze = MAPA_VEZI.map(([a, b], i) => {
         const dx = (a - MAPA_VEZI[c][0]) * km,
           dz = (b - MAPA_VEZI[c][1]) * km,
           d = Math.hypot(dx, dz) || 1,
           D = clamp(d, 205, 420);
-        return { i, x: vx + (dx / d) * D, z: vz + (dz / d) * D };
+        return { i, x: -(dx / d) * D, z: -(dz / d) * D };
       }).filter(q => q.i !== c),
-      sviti = (x: number, z: number) => veze.some(v => maj[v.i] && Math.hypot(v.x - x, v.z - z) < 95);
-    // země po políčkách, ať se rovnoměrně ztrácí v mlze
-    const B = 34,
-      N = 20;
-    for (let i = -N; i < N; i++)
-      for (let j = -N; j < N; j++) {
-        const x = vx + i * B,
-          z = vz + j * B;
-        if (Math.hypot(i, j) > N) continue;
-        const q = r.f(0.86, 1.1),
-          m = (a: number, b: number) => mlha(a, b);
-        G.q(
-          this.kam(x + B, 0, z),
-          this.kam(x, 0, z),
-          this.kam(x, 0, z + B),
-          this.kam(x + B, 0, z + B),
-          [zem[0] * q, zem[1] * q, zem[2] * q],
-          m(x, z),
-          m(x, z + B)
-        );
-      }
-    const pruh = (x0: number, z0: number, x1: number, z1: number, col: C3, y = 0.4) => {
-      const n = Math.max(1, Math.ceil(Math.max(x1 - x0, z1 - z0) / 60)),
-        sv = x1 - x0 < z1 - z0;
-      for (let i = 0; i < n; i++) {
-        const a0 = sv ? x0 : lerp(x0, x1, i / n),
-          a1 = sv ? x1 : lerp(x0, x1, (i + 1) / n),
-          b0 = sv ? lerp(z0, z1, i / n) : z0,
-          b1 = sv ? lerp(z0, z1, (i + 1) / n) : z1;
-        G.q(this.kam(a1, y, b0), this.kam(a0, y, b0), this.kam(a0, y, b1), this.kam(a1, y, b1), col, mlha((a0 + a1) / 2, (b0 + b1) / 2));
-      }
+      sviti = (x: number, z: number) => veze.some(v => maj[v.i] && Math.hypot(v.x - x, v.z - z) < 95),
+      /** pod patou vlastní věže nic nestojí */ px = (VEZ_L / 2 + 1.5) / this.s,
+      pz = (VEZ_D / 2 + 1.5) / this.s,
+      podVezi = (x: number, z: number, w: number, d: number) => Math.abs(x) < px + w / 2 && Math.abs(z) < pz + d / 2,
+      /** rozsvícené okno: hned, nebo až k němu doběhne světlo z majáku */ okno = (q: Okenko, sv: number, stale: number) => {
+        const hned = r.ch(stale);
+        if (!hned && !r.ch(sv)) return;
+        const [x, y, z, w, h, bok] = q,
+          a = w / 2,
+          b = h / 2,
+          e = 0.22,
+          t = r(),
+          C = t < 0.7 ? c3('#ffb45a') : t < 0.88 ? c3('#ffd9a0') : c3('#8fc0ff', 0.8),
+          m = hned ? -1 : Math.hypot(x, z);
+        if (bok) W.q([x + e, y - b, z + a], [x + e, y - b, z - a], [x + e, y + b, z - a], [x + e, y + b, z + a], C, m);
+        else W.q([x - a, y - b, z + e], [x + a, y - b, z + e], [x + a, y + b, z + e], [x - a, y + b, z + e], C, m);
+      },
+      pas = (g: GB, x0: number, z0: number, x1: number, z1: number, col: string, y: number, o: GO = {}) =>
+        g.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], col, { j: 0, ...o }),
+      /** odhrnutý sníh: hřeben, který se na koncích ztrácí */ zavej = (x: number, z: number, L: number, w: number, h: number, sv: boolean) =>
+        zem.at(
+          x,
+          0,
+          z,
+          g => {
+            const t = Math.min(2, L * 0.3),
+              C = '#c9d2da';
+            g.quad([0, 0, w / 2], [L, 0, w / 2], [L - t, h, 0], [t, h, 0], C, { j: 0.02 });
+            g.quad([L, 0, -w / 2], [0, 0, -w / 2], [t, h, 0], [L - t, h, 0], C, { j: 0.02 });
+            g.tri([L, 0, w / 2], [L, 0, -w / 2], [L - t, h, 0], C);
+            g.tri([0, 0, -w / 2], [0, 0, w / 2], [t, h, 0], C);
+          },
+          sv ? -Math.PI / 2 : 0
+        ),
+      silnice = (x0: number, z0: number, x1: number, z1: number) => {
+        const sv = x1 - x0 < z1 - z0;
+        pas(cesty, x0, z0, x1, z1, '#4a4c4c', 0.16);
+        // vyjeté koleje a odhrnutý sníh u krajnic
+        if (sv) for (const q of [-1, 1]) pas(cesty, (x0 + x1) / 2 + q * 1.5 - 0.5, z0, (x0 + x1) / 2 + q * 1.5 + 0.5, z1, '#34363a', 0.2);
+        else for (const q of [-1, 1]) pas(cesty, x0, (z0 + z1) / 2 + q * 1.5 - 0.5, x1, (z0 + z1) / 2 + q * 1.5 + 0.5, '#34363a', 0.2);
+        if (zima)
+          for (const q of [-1, 1])
+            for (let a = (sv ? z0 : x0) + 5, b = (sv ? z1 : x1) - 5; a < b;) {
+              const L = Math.min(b - a, r.f(5, 16)),
+                k = (sv ? (q < 0 ? x0 : x1) : q < 0 ? z0 : z1) + q * 0.6;
+              if (r.ch(0.72)) zavej(sv ? k : a, sv ? a : k, L, r.f(0.9, 1.7), r.f(0.3, 0.7), sv);
+              a += L + r.f(1, 6);
+            }
+      };
+    pas(zem, -720, -720, 720, 720, zima ? '#7c7a70' : '#5d5f45', 0);
+    /** obsazená místa: vlastní čtvrť podle skutečné mapy */
+    const [qx1, qz1] = this.kam(0, 0),
+      [qx0, qz0] = this.kam(E.w, E.h),
+      stromy: [number, number, number, 0 | 1][] = [],
+      auta: Kvartal['auta'] = [];
+    // ——— vlastní čtvrť: tytéž domy jako v ulicích ———
+    for (const [x0, z0, x1, z1] of E.voda || []) {
+      const [a, b] = this.kam(x1, z1),
+        [d, e] = this.kam(x0, z0);
+      pas(E.led ? zem : cesty, a, b, d, e, E.led ? '#8fa6b6' : '#1d2f3c', 0.1);
+    }
+    for (const [x0, z0, x1, z1] of E.roads) {
+      const [a, b] = this.kam(x1, z1),
+        [d, e] = this.kam(x0, z0);
+      silnice(a, b, d, e);
+    }
+    const kolej = (a: number, b: number, d: number, e: number) => {
+      pas(cesty, a, b, d, e, '#4b443c', 0.14);
+      const sv = d - a < e - b;
+      for (const q of [0.3, 0.7])
+        sv
+          ? cesty.at(lerp(a, d, q), 0.14, (b + e) / 2, g => g.box(0.22, 0.2, e - b, '#8d8a84', { j: 0 }))
+          : cesty.at((a + d) / 2, 0.14, lerp(b, e, q), g => g.box(d - a, 0.2, 0.22, '#8d8a84', { j: 0 }));
     };
-    // řeka přes celé město
-    const reka = c3('#1d2f3c'),
-      led = c3('#a4b4c0');
+    for (const [x0, z0, x1, z1] of E.koleje || []) {
+      const [a, b] = this.kam(Math.max(x0, x1) + 1.4, Math.max(z0, z1) + 1.4),
+        [d, e] = this.kam(Math.min(x0, x1) - 1.4, Math.min(z0, z1) - 1.4);
+      kolej(a, b, d, e);
+    }
+    const domy = this.latka(snih * 0.95);
+    for (const { b, mesh, wins } of this.o.domy) {
+      if (b.vez != null) continue;
+      const w = b.dir ? b.D : b.L,
+        d = b.dir ? b.L : b.D,
+        [X, Z] = this.kam(b.x + w, b.z + d);
+      if (podVezi(X + w / 2, Z + d / 2, w, d) || !this.videt(X + w / 2, Z + d / 2, 40)) continue;
+      const m = new THREE.Mesh(mesh.geometry, domy);
+      this.cizi.add(mesh.geometry);
+      // vyšší dům před věží se zanoří: spodní patra zmizí pod zemí a střecha zůstane pod podlahou
+      mesh.geometry.boundingBox || mesh.geometry.computeBoundingBox();
+      const dolu = Math.max(0, mesh.geometry.boundingBox!.max.y - this.strop(X + w / 2, Z + d / 2, w, d));
+      m.position.set(X, -dolu, b.dir ? Z + b.L : Z);
+      if (b.dir) m.rotation.y = Math.PI / 2;
+      m.castShadow = m.receiveShadow = true;
+      this.mesto.add(m);
+      const px = X - b.x,
+        pz = Z - b.z;
+      for (const q of wins) if (q.y - q.h / 2 > dolu) okno([q.x + px, q.y - dolu, q.z + pz, q.w, q.h, q.n], maj[c] ? 0 : 0.42, maj[c] ? 0.42 : 0.012);
+    }
+    for (const p of E.props) {
+      if (p.off) continue;
+      const [x, z] = this.kam(p.x, p.z);
+      if (podVezi(x, z, 2, 2)) continue;
+      if (/^(borovice|smrk|briza|topol)$/.test(p.k)) stromy.push([x, z, p.s ?? 1.1, /^(borovice|smrk)$/.test(p.k) ? 1 : 0]);
+      else if (/^(zigulik|vrak|uaz|volha|zavej_auto)$/.test(p.k)) auta.push([x, z, p.ry, p.seed % BARVY_AUT.length, 0]);
+      else if (/^(autobus|trolejbus|tramvaj)$/.test(p.k)) auta.push([x, z, p.ry, p.seed % BARVY_AUT.length, 1]);
+      else if (p.k === 'lampa_ulice') {
+        dum.at(x, 0, z, g => g.box(0.18, 6.4, 0.18, '#3a3d40'));
+        const e = 0.75,
+          C = c3(CTVRTI_M[c].svetlo, 1.6);
+        W.q([x - e, 6.5, z + e], [x + e, 6.5, z + e], [x + e, 6.5, z - e], [x - e, 6.5, z - e], C, maj[c] ? -1 : Math.hypot(x, z));
+      }
+    }
+    // ——— řeka přes celé město ———
+    const reka: [number, number, number, number][] = [];
     for (let i = 0; i < REKA.length - 1; i++) {
-      const P = (q: [number, number]): [number, number] => [vx + (q[0] - MAPA_VEZI[c][0]) * km, vz + (q[1] - MAPA_VEZI[c][1]) * km],
+      const P = (q: [number, number]): [number, number] => [-(q[0] - MAPA_VEZI[c][0]) * km, -(q[1] - MAPA_VEZI[c][1]) * km],
         [ax, az] = P(REKA[i]),
         [bx, bz] = P(REKA[i + 1]),
-        n = 6,
+        n = 8,
         L = Math.hypot(bx - ax, bz - az) || 1,
-        nx = (-(bz - az) / L) * 11,
-        nz = ((bx - ax) / L) * 11;
+        nx = (-(bz - az) / L) * 12,
+        nz = ((bx - ax) / L) * 12;
       for (let k = 0; k < n; k++) {
         const x0 = lerp(ax, bx, k / n),
           z0 = lerp(az, bz, k / n),
           x1 = lerp(ax, bx, (k + 1.05) / n),
           z1 = lerp(az, bz, (k + 1.05) / n);
         // vlastní čtvrť už řeku má nakreslenou podle mapy
-        if (x0 > -20 && x0 < E.w + 20 && z0 > -20 && z0 < E.h + 20) continue;
-        const col = E.led && r.ch(0.7) ? led : reka;
-        G.q(
-          this.kam(x0 - nx, 0.3, z0 - nz),
-          this.kam(x0 + nx, 0.3, z0 + nz),
-          this.kam(x1 + nx, 0.3, z1 + nz),
-          this.kam(x1 - nx, 0.3, z1 - nz),
-          col,
-          mlha(x0, z0)
-        );
-        G.q(
-          this.kam(x1 - nx, 0.3, z1 - nz),
-          this.kam(x1 + nx, 0.3, z1 + nz),
-          this.kam(x0 + nx, 0.3, z0 + nz),
-          this.kam(x0 - nx, 0.3, z0 - nz),
-          col,
-          mlha(x0, z0)
-        );
+        if (x0 > qx0 - 20 && x0 < qx1 + 20 && z0 > qz0 - 20 && z0 < qz1 + 20) continue;
+        reka.push([x0, z0, x1, z1]);
+        const pruh = (q: number, y: number, col: string) => {
+          const A: V3[] = [
+            [x0 - nx * q, y, z0 - nz * q],
+            [x0 + nx * q, y, z0 + nz * q],
+            [x1 + nx * q, y, z1 + nz * q],
+            [x1 - nx * q, y, z1 - nz * q]
+          ];
+          // směr toku je různý, tak se kreslí z obou stran
+          cesty.quad(A[0], A[1], A[2], A[3], col, { j: 0 }).quad(A[3], A[2], A[1], A[0], col, { j: 0 });
+        };
+        pruh(1.2, 0.09, '#6f6d64');
+        pruh(1, 0.12, E.led ? '#6d8798' : '#1b2d3a');
       }
     }
-    for (const [x0, z0, x1, z1] of E.voda || []) pruh(x0, z0, x1, z1, E.led ? led : reka, 0.3);
-    for (const [x0, z0, x1, z1] of E.roads) pruh(x0, z0, x1, z1, cesta);
-    for (const [x0, z0, x1, z1] of E.koleje || [])
-      pruh(Math.min(x0, x1) - 1.4, Math.min(z0, z1) - 1.4, Math.max(x0, x1) + 1.4, Math.max(z0, z1) + 1.4, c3('#2c2723'), 0.5);
-    /** Dům jako kvádr: vidět je střecha a dvě stěny, na nich řady oken. `kdy` = v kolika metrech od věže se rozsvítí, −1 svítí pořád. */
-    const dum = (
-      x0: number,
-      z0: number,
-      x1: number,
-      z1: number,
-      h: number,
-      col: C3,
-      o: { sv: number; stale: number; y0?: number; strecha?: C3; okna?: boolean }
-    ) => {
-      const cx = (x0 + x1) / 2,
-        cz = (z0 + z1) / 2,
-        d = dal(cx, cz),
-        m0 = mlha(cx, cz, o.y0 || 0),
-        m1 = mlha(cx, cz, h),
-        y0 = o.y0 || 0,
-        K = (k: number): C3 => [col[0] * k, col[1] * k, col[2] * k],
-        // po otočení jsou vidět severní a západní stěny
-        a = this.kam(x1, y0, z0),
-        b = this.kam(x0, y0, z0),
-        e = this.kam(x0, y0, z1),
-        dy = (h - y0) * this.s,
-        up = (v: V3): V3 => [v[0], v[1] + dy, v[2]];
-      G.q(a, b, up(b), up(a), K(0.78), m0, m1, 0.6);
-      G.q(b, e, up(e), up(b), K(0.52), m0, m1, 0.6);
-      const S = o.strecha || (snih > 0.4 ? c3('#b4c0cc') : K(0.9));
-      G.q(up(a), up(b), up(e), up(this.kam(x1, y0, z1)), S, m1);
-      // střecha zblízka: okraj, komíny a budka výtahu, ať to není holý kvádr
-      if (d < 300 && h - y0 > 8 && x1 - x0 > 8 && z1 - z0 > 8) {
-        const t = (i: number, y: number, k: number) =>
-          G.q(
-            this.kam(x1 - i, y, z0 + i),
-            this.kam(x0 + i, y, z0 + i),
-            this.kam(x0 + i, y, z1 - i),
-            this.kam(x1 - i, y, z1 - i),
-            [S[0] * k, S[1] * k, S[2] * k],
-            m1
-          );
-        t(0.7, h + 0.1, 0.62);
-        t(1.15, h + 0.16, r.f(0.86, 1.04));
-        for (let i = r.int(1, 3); i--;) {
-          const w = r.f(1.4, 3.4),
-            bx = r.f(x0 + 1.5, x1 - 1.5 - w),
-            bz = r.f(z0 + 1.5, z1 - 1.5 - w);
-          dum(bx, bz, bx + w, bz + w * 0.8, h + r.f(1.4, 3), K(0.85), { sv: 0, stale: 0, y0: h, okna: false });
+    const uReky = (x: number, z: number, o: number) => reka.some(([a, b, d, e]) => Math.hypot((a + d) / 2 - x, (b + e) / 2 - z) < 16 + o);
+    // ——— město kolem dokola: bloky mezi ulicemi, dům vedle domu ———
+    const BW = 74,
+      BH = 62,
+      ox = ((qx0 % BW) + BW) % BW,
+      oz = ((qz0 % BH) + BH) % BH;
+    for (let i = -10; i <= 10; i++)
+      for (let j = -12; j <= 12; j++) {
+        const x = i * BW + ox - BW,
+          z = j * BH + oz - BH,
+          cx = x + BW / 2,
+          cz = z + BH / 2;
+        if (!this.videt(cx, cz, 60)) continue;
+        const uvnitr = cx > qx0 && cx < qx1 && cz > qz0 && cz < qz1;
+        if (uvnitr) continue;
+        const rr = rng((E.seed ^ (i * 7919 + j * 104729)) >>> 0),
+          hl = i % 3 === 0 ? 6 : 3.6;
+        silnice(x - hl, z + 4, x + hl, z + BH - 4);
+        silnice(x - 4, z - 3.6, x + BW - 4, z + 3.6);
+        if (veze.some(v => Math.hypot(v.x - cx, v.z - cz) < 50)) continue;
+        // blok, který zasahuje do vlastní čtvrti, se o ni zkrátí
+        let x0 = x + hl + 3,
+          x1 = x + BW - 9,
+          z0 = z + 7,
+          z1 = z + BH - 7;
+        if (x1 > qx0 && x0 < qx1 && z1 > qz0 && z0 < qz1) {
+          if (cx < qx0) x1 = Math.min(x1, qx0 - 3);
+          else if (cx > qx1) x0 = Math.max(x0, qx1 + 3);
+          else if (cz < qz0) z1 = Math.min(z1, qz0 - 3);
+          else z0 = Math.max(z0, qz1 + 3);
+        }
+        if (x1 - x0 < 14 || z1 - z0 < 14) continue;
+        const K = kvartal(rr, x0, z0, x1, z1);
+        K.domy = K.domy.filter(q => !podVezi(q.x, q.z, q.w, q.d) && !uReky(q.x, q.z, Math.max(q.w, q.d) / 2) && this.videt(q.x, q.z, 40));
+        for (const q of K.domy)
+          if (typeof q.co !== 'string') q.co.pater = Math.max(1, Math.min(q.co.pater, Math.floor((this.strop(q.x, q.z, q.w, q.d) - 1.5) / 2.8)));
+        K.domy = K.domy.filter(q => this.strop(q.x, q.z, q.w, q.d) > (typeof q.co === 'string' ? 26 : 4.5));
+        const sv = sviti(cx, cz);
+        postavKvartal(dum, rr, K, q => okno(q, 0, sv ? 0.34 : 0.006));
+        for (const q of K.stromy) if (!podVezi(q[0], q[1], 3, 3) && !uReky(q[0], q[1], 0)) stromy.push(q);
+        for (const q of K.auta) if (!podVezi(q[0], q[1], 3, 3) && !uReky(q[0], q[1], 0)) auta.push(q);
+        // auta, která zůstala stát v ulici
+        for (let k = rr.int(1, 4); k--;) {
+          const po = rr.ch(0.5),
+            ax = po ? x + rr.pick([-1.8, 1.8]) : x + rr.f(6, BW - 10),
+            az = po ? z + rr.f(6, BH - 6) : z + rr.pick([-1.7, 1.7]);
+          if (!podVezi(ax, az, 5, 5) && !uReky(ax, az, 0))
+            auta.push([ax, az, (po ? Math.PI / 2 : 0) + rr.f(-0.12, 0.12), rr.int(0, 5), rr.ch(0.14) ? 1 : 0]);
         }
       }
-      if (o.okna === false) return;
-      const rad = Math.max(1, Math.floor((h - y0) / FH));
-      for (const bok of [0, 1]) {
-        const L = bok ? z1 - z0 : x1 - x0,
-          n = Math.max(1, Math.floor(L / 3.4)),
-          P = (u: number, v: number, w: number): V3 =>
-            bok ? this.kam(x0 - w, y0 + v, z0 + (z1 - z0) * u) : this.kam(x1 - (x1 - x0) * u, y0 + v, z0 - w);
-        for (let f = 0; f < rad; f++) {
-          const v = f * FH + 0.95;
-          if (d < 260) G.q(P(0.03, v, 0.12), P(0.97, v, 0.12), P(0.97, v + 1.25, 0.12), P(0.03, v + 1.25, 0.12), K(0.2), m0, m1);
-          for (let i = 0; i < n; i++) {
-            const stale = r.ch(o.stale);
-            if (!stale && !r.ch(o.sv)) continue;
-            const u = (i + 0.5) / n,
-              q = 0.36 / Math.max(1, n),
-              t = r();
-            W.q(
-              P(u - q, v, 0.3),
-              P(u + q, v, 0.3),
-              P(u + q, v + 1.35, 0.3),
-              P(u - q, v + 1.35, 0.3),
-              t < 0.7 ? c3('#ffb45a', 1) : t < 0.88 ? c3('#ffd9a0', 1) : c3('#8fc0ff', 0.8),
-              stale ? -1 - m0 : d + 1000 * Math.floor(m0 * 100)
-            );
-          }
-        }
-      }
-    };
-    /** Strom jako jehlan: tmavý a na jedné straně bílý. */
-    const strom = (x: number, z: number) => {
-      const q = r.f(1.3, 2.4),
-        h = r.f(5, 10),
-        m = mlha(x, z),
-        S = this.kam(x, h, z),
-        a = this.kam(x + q, 0.3, z - q),
-        b = this.kam(x - q, 0.3, z - q),
-        e = this.kam(x - q, 0.3, z + q);
-      G.q(a, b, S, S, snih > 0.4 ? c3('#66727a') : c3('#4a5436'), m);
-      G.q(b, e, S, S, c3('#252d2a'), m);
-    };
-    const BARVY = ['#8d897c', '#7f8278', '#978b76', '#74797c', '#8a8172', '#a08a6a', '#8c6a50'].map(q => c3(q));
-    for (const b of E.blds) {
-      if (b.vez != null) continue;
-      const w = b.dir ? b.D : b.L,
-        h = b.dir ? b.L : b.D;
-      dum(b.x, b.z, b.x + w, b.z + h, b.floors * FH + 1.2, BARVY[b.seed % BARVY.length], { sv: maj[c] ? 0 : 0.42, stale: maj[c] ? 0.42 : 0.012 });
-    }
-    for (const p of E.props) if (/^(borovice|smrk|briza|topol)$/.test(p.k)) strom(p.x, p.z);
     // pár lidí u ohně: i zhaslé město není prázdné
-    for (let i = 0; i < 7; i++) {
-      const x = vx + r.f(-170, 170),
-        z = vz + r.f(-170, 170),
-        P = this.kam(x, 1.2, z),
-        e = Math.max(0.16, 0.7 * this.s),
-        m = mlha(x, z);
-      if (E.lvl.in(Math.floor(x), Math.floor(z)) && !E.lvl.free(Math.floor(x), Math.floor(z))) continue;
-      W.q([P[0] - e, P[1], P[2] + e], [P[0] + e, P[1], P[2] + e], [P[0] + e, P[1], P[2] - e], [P[0] - e, P[1], P[2] - e], c3('#ff8a3a', 1.3), -1 - m);
-      this.zar(P[0], P[1] + 0.2, P[2], 1.2 + 5 * this.s, '#ff8a3a', 0.42 * (1 - m));
+    for (let i = 0; i < 9; i++) {
+      const x = r.f(-190, 90),
+        z = r.f(-190, 90),
+        mx = vx - x,
+        mz = vz - z;
+      if (podVezi(x, z, 6, 6)) continue;
+      if (E.lvl.in(Math.floor(mx), Math.floor(mz)) && !E.lvl.free(Math.floor(mx), Math.floor(mz))) continue;
+      const e = 0.8;
+      W.q([x - e, 1.2, z + e], [x + e, 1.2, z + e], [x + e, 1.2, z - e], [x - e, 1.2, z - e], c3('#ff8a3a', 1.3), -1);
+      this.zar(x, 1.6, z, 1.2 / this.s + 5, '#ff8a3a', 0.36);
     }
-    // lampy podél vlastních ulic
-    for (const p of E.props)
-      if (p.k === 'lampa_ulice' && !p.off) {
-        const d = dal(p.x, p.z),
-          m = mlha(p.x, p.z),
-          q = 1.1,
-          A = this.kam(p.x, 6.4, p.z),
-          e = q * Math.max(this.s, 0.24);
-        W.q(
-          [A[0] - e, A[1], A[2] + e],
-          [A[0] + e, A[1], A[2] + e],
-          [A[0] + e, A[1], A[2] - e],
-          [A[0] - e, A[1], A[2] - e],
-          c3(CTVRTI_M[c].svetlo, 1.6),
-          maj[c] ? -1 - m : d + 1000 * Math.floor(m * 100)
-        );
-      }
-    // město za okrajem mapy: bloky v pravidelné síti, čím dál řidší v mlze
-    const BW = 68,
-      BH = 58;
-    for (let i = -9; i <= 9; i++)
-      for (let j = -11; j <= 11; j++) {
-        const x = Math.round(vx / BW) * BW + i * BW,
-          z = Math.round(vz / BH) * BH + j * BH;
-        if (x > -BW && x < E.w && z > -BH && z < E.h) continue;
-        const D = dal(x + BW / 2, z + BH / 2);
-        if (D > 560) continue;
-        pruh(x - 4, z, x + 4, z + BH, cesta);
-        pruh(x, z - 4, x + BW, z + 4, cesta);
-        if (veze.some(v => Math.hypot(v.x - x - BW / 2, v.z - z - BH / 2) < 48)) continue;
-        if (D < 330) for (let k = r.int(1, 5); k--;) strom(x + r.f(7, BW - 7), z + r.f(7, BH - 7));
-        const n = r.int(2, 4),
-          sv = sviti(x + BW / 2, z + BH / 2);
-        for (let k = 0; k < n; k++) {
-          const L = r.f(16, 44),
-            sx = r.ch(0.6),
-            w = sx ? L : 12,
-            h = sx ? 12 : L * 0.8,
-            px = x + r.f(7, Math.max(8, BW - 7 - w)),
-            pz = z + 7 + ((BH - 14) * k) / n;
-          dum(px, pz, px + w, pz + Math.min(h, BH - 14), r.pick([15, 15, 23, 26, 26, 34]), r.pick(BARVY), { sv: 0, stale: sv ? 0.34 : 0.006 });
-        }
-      }
-    // ostatní věže: vidět jsou i přes mlhu, rozsvícené mají záři a kužel
+    // ——— ostatní věže: opravdové, rozsvícené mají záři a kužel ———
     for (const v of veze) {
-      const hor = !!maj[v.i],
-        kr = kridlaVeze(v.i),
-        zv = 1.25;
-      for (const [kde, w, d, y0, y1] of obrysVeze(v.i)) {
-        const bok = w === d || w > 14 || y0 > 0 ? [0] : [-kr, kr];
-        for (const dx of kr && d >= 14 && y0 === 0 && w < 14 ? bok : [0])
-          dum(v.x + dx - (w * zv) / 2, v.z - (d * zv) / 2, v.x + dx + (w * zv) / 2, v.z + (d * zv) / 2, y1 * zv, c3(kde), {
-            sv: 0,
-            stale: hor ? 0.45 : 0.004,
-            y0: y0 * zv,
-            okna: w > 8
-          });
-      }
+      if (!this.videt(v.x, v.z, 110)) continue;
+      const hor = !!maj[v.i];
+      dum.at(v.x - VEZ_L / 2, 0, v.z - VEZ_D / 2, g => {
+        const O: Okno3[] = [];
+        modelVeze(g, v.i, rng(v.i + 5), O);
+        for (const [x, y, z, w, h, bok] of O) okno([x + v.x - VEZ_L / 2, y, z + v.z - VEZ_D / 2, w, h, bok as 0 | 1], 0, hor ? 0.45 : 0.004);
+      });
       if (hor) {
-        const [x, y, z] = this.kam(v.x, VEZ_H * 0.84 * zv, v.z);
-        this.zar(x, y, z, 5.5, CTVRTI_M[v.i].svetlo, 0.95);
-        this.zar(x, y, z, 1.4, '#fff2d8', 1);
-        const o = kuzelMajaku(34, parseInt(CTVRTI_M[v.i].svetlo.slice(1), 16), 0.34);
-        o.position.set(x, y, z);
+        const y = VEZ_H * 0.84;
+        this.zar(v.x, y, v.z, 5.5 / this.s, CTVRTI_M[v.i].svetlo, 0.95);
+        this.zar(v.x, y, v.z, 1.4 / this.s, '#fff2d8', 1);
+        const o = kuzelMajaku(34 / this.s, parseInt(CTVRTI_M[v.i].svetlo.slice(1), 16), 0.34);
+        o.position.set(v.x, y, v.z);
         this.mesto.add(o);
         this.kuzely.push({ o, v: 0.32 + v.i * 0.03, f: v.i * 1.3 });
       }
@@ -465,50 +488,91 @@ export class Vyhled {
       const dx = (MAPA_OSTANKINO[0] - MAPA_VEZI[c][0]) * km,
         dz = (MAPA_OSTANKINO[1] - MAPA_VEZI[c][1]) * km,
         d = Math.hypot(dx, dz),
-        x = vx + (dx / d) * 400,
-        z = vz + (dz / d) * 400;
-      for (const [w, y0, y1] of [
-        [16, 0, 26],
-        [9, 26, 90],
-        [15, 90, 100],
-        [6, 100, 150],
-        [2, 150, 205]
-      ])
-        dum(x - w / 2, z - w / 2, x + w / 2, z + w / 2, y1, c3('#9aa0a4'), { sv: 0, stale: 0, y0, okna: false });
-      if (this.o.vysila) {
-        for (const [y, q] of [
-          [95, 3],
-          [150, 2],
-          [205, 3.4]
-        ]) {
-          const P = this.kam(x, y, z);
-          this.zar(...P, q, '#ff5a3a', 0.9);
-        }
+        x = -(dx / d) * 400,
+        z = -(dz / d) * 400;
+      if (this.videt(x, z, 210)) {
+        dum.at(x, 0, z, g => {
+          g.cyl(5.5, 15, 28, '#a3a8aa', { seg: 12 });
+          g.at(0, 28, 0, g => g.cyl(3.4, 5.5, 62, '#a3a8aa', { seg: 12 }));
+          g.at(0, 90, 0, g => g.cyl(7.5, 6.5, 11, '#6c757b', { seg: 14 }));
+          g.at(0, 101, 0, g => g.cyl(2.2, 3.2, 50, '#a3a8aa', { seg: 10 }));
+          for (let i = 0; i < 5; i++)
+            g.at(0, 151 + i * 11, 0, g => g.cyl(0.8 - i * 0.12, 1 - i * 0.12, 11, i % 2 ? '#b8b2a6' : '#9a4436', { seg: 6 }));
+        });
+        if (this.o.vysila)
+          for (const [y, q] of [
+            [95, 3],
+            [150, 2],
+            [205, 3.4]
+          ])
+            this.zar(x, y, z, q / this.s, '#ff5a3a', 0.9);
       }
     }
-    const mat = new THREE.ShaderMaterial({
-      uniforms: this.u,
-      side: THREE.DoubleSide,
-      vertexShader: `attribute vec3 color; attribute float m; varying vec3 C; varying float F; void main(){ C=color; F=m; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader: `uniform vec3 svit,mlha; varying vec3 C; varying float F; void main(){ gl_FragColor=vec4(mix(C*svit,mlha,F),1.); }`
+    const pridej = (g: GB, m: THREE.Material, stin = true) => {
+      const o = new THREE.Mesh(g.build(), m);
+      o.castShadow = stin;
+      o.receiveShadow = true;
+      this.mesto.add(o);
+    };
+    pridej(zem, domy, false);
+    pridej(cesty, this.latka(snih * 0.34), false);
+    pridej(dum, domy);
+    // stromy a auta jsou kopie několika předloh
+    const porost = this.latka(snih * 0.7, { double: true }),
+      kopie = (g: GB, m: THREE.Material, L: [number, number, number, number][]) => {
+        const V = L.filter(q => this.videt(q[0], q[1], 14));
+        if (!V.length) return;
+        const im = new THREE.InstancedMesh(g.build(), m, V.length),
+          M = new THREE.Matrix4(),
+          Q = new THREE.Quaternion(),
+          up = new THREE.Vector3(0, 1, 0),
+          P = new THREE.Vector3(),
+          S = new THREE.Vector3();
+        V.forEach(([x, z, k, a], i) => im.setMatrixAt(i, M.compose(P.set(x, 0, z), Q.setFromAxisAngle(up, a), S.setScalar(k))));
+        im.castShadow = im.receiveShadow = true;
+        im.computeBoundingSphere();
+        this.mesto.add(im);
+      },
+      predloha = (f: (g: GB) => void, s = 1) => {
+        const g = new GB(s);
+        f(g);
+        return g;
+      };
+    kopie(
+      predloha(jehlican),
+      porost,
+      stromy.filter(q => q[3]).map(q => [q[0], q[1], q[2], q[0] * 3])
+    );
+    for (const i of [0, 1])
+      kopie(
+        predloha(g => listnac(g, rng(3 + i), zima), i),
+        porost,
+        stromy.filter((q, k) => !q[3] && k % 2 === i).map(q => [q[0], q[1], q[2], q[0] * 3])
+      );
+    BARVY_AUT.forEach((b, i) => {
+      for (const v of [0, 1])
+        kopie(
+          predloha(g => auticko(g, b, !!v)),
+          domy,
+          auta.filter(q => q[3] === i && q[4] === v).map(q => [q[0], q[1], 1, q[2]])
+        );
     });
-    const a = new THREE.Mesh(G.geo(), mat);
-    a.frustumCulled = false;
     const wm = new THREE.ShaderMaterial({
       uniforms: this.u,
       side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -4,
-      // m: záporné = svítí pořád (−1 − mlha), jinak vzdálenost od věže a v tisících mlha
-      vertexShader: `attribute vec3 color; attribute float m; uniform float R,noc,t; varying vec3 C; varying float F; void main(){ float d=m<0.?-1.:mod(m,1000.), f=m<0.?-1.-m:floor(m/1000.)/100.; F=clamp(f,0.,.95);
-        float zap=smoothstep(R,R-14.,d); float bl=1.+2.4*smoothstep(R-60.,R-8.,d)*step(0.,d)*step(d,R); C=color*(m<0.?1.:zap*bl)*(.25+.75*noc)*(.93+.07*sin(t*2.+d*7.)); if(m>=0.&&zap<.01) gl_Position=vec4(2.,2.,2.,1.); else gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader: `uniform vec3 mlha; varying vec3 C; varying float F; void main(){ gl_FragColor=vec4(C*3.4*(1.-F*.75)+mlha*F,1.); }`
+      // m: záporné = svítí pořád, jinak vzdálenost od věže v metrech města
+      vertexShader: `attribute vec3 color; attribute float m; uniform float R,noc,uTime; varying vec3 C,P; void main(){ float d=m; P=(modelMatrix*vec4(position,1.)).xyz;
+        float zap=smoothstep(R,R-14.,d); float bl=1.+2.4*smoothstep(R-60.,R-8.,d)*step(0.,d)*step(d,R); C=color*(m<0.?1.:zap*bl)*(.32+.68*noc)*(.93+.07*sin(uTime*2.+d*7.+position.x)); if(m>=0.&&zap<.01) gl_Position=vec4(2.,2.,2.,1.); else gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`,
+      fragmentShader: `uniform sampler2D uNoise; uniform float uTime; ${MLHA} varying vec3 C,P; void main(){ float F=mlhaD(P); gl_FragColor=vec4(C*3.4*(1.-F*.75)+uMlha*F,1.); }`
     });
     const b = new THREE.Mesh(W.geo(), wm);
     b.frustumCulled = false;
-    this.mesto.add(a, b);
+    this.mesto.add(b);
   }
+  /** Záře kolem světla; `q` je průměr v metrech města. */
   private zar(x: number, y: number, z: number, q: number, barva: string, a: number) {
     const o = new THREE.Sprite(
       new THREE.SpriteMaterial({
@@ -523,81 +587,37 @@ export class Vyhled {
     );
     o.position.set(x, y, z);
     o.scale.set(q, q, 1);
-    this.zare.push(o);
     this.mesto.add(o);
   }
-  /** Stěna vlastní věže: od okraje podlahy se zužuje k patě hluboko dole. */
+  /** Stěna vlastní věže: padá rovně dolů a ztrácí se v mlze. */
   private stena() {
-    const { c, f, strecha } = this.o,
-      P = new Plat(),
-      B = barvyVeze(c),
-      K = c3(B.k),
-      K2 = c3(B.k2),
-      SK = c3('#141c24'),
-      s = this.s,
-      h = this.h,
-      r = rng(c * 31 + f),
-      x1 = VEZ_L / 2 + 0.28,
-      z1 = VEZ_D / 2 + 0.28,
-      // hloubka v obraze → jak je tam stěna úzká
-      zuz = (k: number) => lerp(1, s, k),
-      T = (u: number, k: number, bok: boolean): V3 => {
-        const q = zuz(k);
-        return bok ? [x1 * q, -h * k - 0.06, -u * z1 * q] : [u * x1 * q, -h * k - 0.06, z1 * q];
-      },
-      n = Math.round(4 + f * 2.4);
-    // řady jsou v perspektivě: čím níž, tím hustší
-    const kr = (i: number) => {
-      const a = 1 / s - 1;
-      return i / n / (1 / s - (a * i) / n) / 1;
-    };
-    for (const bok of [false, true]) {
-      const L = bok ? VEZ_D : VEZ_L,
-        m = Math.floor(L / 2.3);
-      for (let i = 0; i < n; i++) {
-        const k0 = clamp(1 - kr(n - i), 0, 1),
-          k1 = clamp(1 - kr(n - i - 1), 0, 1);
-        const a = Math.min(k0, k1),
-          b = Math.max(k0, k1);
-        const j = bok ? 0.55 : 0.85,
-          fg = (k: number) => clamp(k * k * 0.55, 0, 0.6);
-        P.q(T(-1, b, bok), T(1, b, bok), T(1, a, bok), T(-1, a, bok), [K[0] * j, K[1] * j, K[2] * j], fg(b), fg(a));
-        for (let w = 0; w <= m; w++) {
-          const u = -1 + (2 * w) / m,
-            q = 0.16 / m;
-          P.q(T(u - q, b, bok), T(u + q, b, bok), T(u + q, a, bok), T(u - q, a, bok), [K2[0] * j, K2[1] * j, K2[2] * j], fg(b), fg(a));
-          if (w === m) continue;
-          const v = u + 1 / m,
-            e = 0.55 / m,
-            c0 = lerp(a, b, 0.24),
-            c1 = lerp(a, b, 0.76),
-            sv = r.ch(this.o.maj[c] ? 0.4 : 0.05);
-          P.q(T(v - e, c1, bok), T(v + e, c1, bok), T(v + e, c0, bok), T(v - e, c0, bok), sv ? c3('#ffb45a', 9) : SK, sv ? 0 : fg(b), sv ? 0 : fg(a));
-        }
-      }
-      // římsa pod nohama
-      const R: C3 = [K2[0] * 1.1, K2[1] * 1.1, K2[2] * 1.1];
-      const o = 0.42;
-      if (bok) {
-        P.q([x1 + o, -0.62, z1 + o], [x1 + o, -0.62, -z1], [x1 + o, -0.02, -z1], [x1 + o, -0.02, z1 + o], [R[0] * 0.6, R[1] * 0.6, R[2] * 0.6], 0);
-        P.q([x1 - 0.3, -0.015, z1 + o], [x1 + o, -0.015, z1 + o], [x1 + o, -0.015, -z1], [x1 - 0.3, -0.015, -z1], R, 0);
-      } else {
-        P.q([-x1, -0.62, z1 + o], [x1 + o, -0.62, z1 + o], [x1 + o, -0.02, z1 + o], [-x1, -0.02, z1 + o], [R[0] * 0.9, R[1] * 0.9, R[2] * 0.9], 0);
-        P.q([-x1, -0.015, z1 + o], [x1 + o, -0.015, z1 + o], [x1 + o, -0.015, z1 - 0.3], [-x1, -0.015, z1 - 0.3], R, 0);
-      }
+    const { c, f, maj } = this.o,
+      g = new GB(c * 31 + f),
+      O: Okno3[] = [],
+      W = new Plat(),
+      r = rng(c * 31 + f);
+    plastVeze(g, c, this.h + 4, O);
+    const m = new THREE.Mesh(g.build(), this.latka(clamp(this.o.E.biome.snow, 0, 1) * 0.5));
+    m.receiveShadow = true;
+    for (const [x, y, z, w, h, bok] of O) {
+      if (!r.ch(maj[c] ? 0.42 : 0.05)) continue;
+      const a = w / 2,
+        b = h / 2,
+        C = c3(r.ch(0.8) ? '#ffb45a' : '#ffd9a0');
+      if (bok) W.q([x, y - b, z + a], [x, y - b, z - a], [x, y + b, z - a], [x, y + b, z + a], C, -1);
+      else W.q([x - a, y - b, z], [x + a, y - b, z], [x + a, y + b, z], [x - a, y + b, z], C, -1);
     }
-    const mat = new THREE.ShaderMaterial({
+    const w = new THREE.Mesh(
+      W.geo(),
+      new THREE.ShaderMaterial({
         uniforms: this.u,
-        side: THREE.DoubleSide,
-        vertexShader: `attribute vec3 color; attribute float m; varying vec3 C; varying float F; void main(){ C=color; F=m; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-        fragmentShader: `uniform vec3 svit,mlha; varying vec3 C; varying float F; void main(){ vec3 c=C.r>2.?C*.4:C*svit*1.15; gl_FragColor=vec4(mix(c,mlha,F),1.); }`
-      }),
-      o = new THREE.Mesh(P.geo(), mat);
-    o.frustumCulled = false;
-    this.paten.add(o);
-    this.root.add(this.paten);
+        vertexShader: `attribute vec3 color; uniform float noc; varying vec3 C,P; void main(){ P=(modelMatrix*vec4(position,1.)).xyz; C=color*(.32+.68*noc); gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`,
+        fragmentShader: `uniform sampler2D uNoise; uniform float uTime; ${MLHA} varying vec3 C,P; void main(){ float F=mlhaD(P); gl_FragColor=vec4(C*2.6*(1.-F*.75)+uMlha*F,1.); }`
+      })
+    );
+    w.frustumCulled = false;
+    this.root.add(m, w);
   }
-  private paten = new THREE.Group();
   private mlhy() {
     const f = this.o.f;
     if (f < 3) return;
@@ -607,7 +627,7 @@ export class Vyhled {
       const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: kourTex(), color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }));
       const q = r.f(9, 20);
       o.scale.set(q * 1.7, q * 0.62, 1);
-      const h = -r.f(2.5, this.h * 0.8);
+      const h = -r.f(3.5, this.h * 0.8);
       this.mraky.push({ o, x: r.f(-30, 30), z: r.f(-34, 12), v: r.f(0.25, 0.8), h });
       this.root.add(o);
     }
@@ -618,21 +638,18 @@ export class Vyhled {
   }
   /** cx, cz = kam se dívá kamera; noc 0–1; vítr 0–1. */
   tik(dt: number, cx: number, cz: number, noc: number, vitr: number, mlha: C3) {
-    const { x, z, y, f } = this.o,
+    const { x, z, f } = this.o,
       k = 1 - this.s;
     this.t += dt;
     const t = this.t,
       a = (f / 9) * (0.1 + 0.42 * vitr);
     this.hou = Math.sin(t * 0.62) * a + Math.sin(t * 1.07 + 1) * a * 0.35;
     // město se při chůzi hýbe míň než podlaha, tím je hluboko
-    this.mesto.position.set((cx - x) * k + this.hou, 0, (cz - z) * k - this.hou * 0.7);
-    this.paten.position.set(0, 0, 0);
-    const u = this.u;
-    u.t.value = t;
-    u.noc.value = noc;
-    const d = 1 - noc;
-    u.svit.value.setRGB(lerp(0.125, 1.05, d), lerp(0.158, 1.02, d), lerp(0.222, 0.98, d));
-    u.mlha.value.setRGB(...mlha);
+    this.mesto.position.set((cx - x) * k * 0.5 + this.hou, -this.h, (cz - z) * k * 0.5 - this.hou * 0.7);
+    this.u.noc.value = noc;
+    this.u.uDen.value = 1 - noc;
+    this.u.uSila.value = lerp(0.3, 0.85, noc * noc);
+    this.u.uMlha.value.setRGB(...mlha);
     for (const q of this.mraky) {
       q.x += dt * q.v * (0.6 + vitr * 3);
       if (q.x > 34) q.x = -34;
@@ -646,7 +663,7 @@ export class Vyhled {
   dispose() {
     this.root.removeFromParent();
     this.root.traverse((o: any) => {
-      if (!o.isSprite) o.geometry?.dispose();
+      if (!o.isSprite && !this.cizi.has(o.geometry)) o.geometry?.dispose();
       o.material?.dispose?.();
     });
   }

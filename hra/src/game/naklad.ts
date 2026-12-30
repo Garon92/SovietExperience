@@ -4,7 +4,7 @@ import { AUT } from '../data/auta';
 import { nejV, VAG } from '../data/vagony';
 import { SYROVE } from '../data/items';
 import { odVlaku } from '../data/mista';
-import { lahvi, POLEN, spalNaKm, zaVlek } from './doprava';
+import { lahvi, POLEN, REZERVA, spalNaKm, zaVlek } from './doprava';
 import { kamy, nakladK, presunVec, skladMesta, type Auto, type Kam } from './obchod';
 import { maDomov } from './svet';
 import { HORI } from './stanice';
@@ -28,6 +28,17 @@ const palivaV = (a: Auto): [string, number][] => {
   if (!i) return [];
   return [[i, 1], ...((i === 'uhli' ? [['drevo', POLEN]] : i === 'kanystr' && um('varPalenka') ? [['vodka', 5]] : []) as [string, number][])];
 };
+/** Čím stroj jezdí, kolik toho veze a kam s tím dojede; null = nic nepotřebuje. */
+export function palivoVe(a: Auto): { i: string; n: number; km: number; bez: string } | null {
+  const [p] = palivaV(a);
+  if (!p) return null;
+  return {
+    i: p[0],
+    n: a.nak.reduce((n, s) => n + (s.i === p[0] ? s.n : 0), 0),
+    km: vydrzi(a, 'pal'),
+    bez: 'bez ' + ({ uhli: 'uhlí', ropa: 'nafty', kanystr: 'benzínu', maso: 'masa' }[p[0]] || 'paliva')
+  };
+}
 /** Dá se tohle vzít na cestu? Zamčené jídlo ne, ani když ho žerou psi. Z batohu nejde samo nic zamčeného; rukou ano. */
 const jdeVzit = (s: St, k?: Kam) => !svoje(s) && !((it(s).food || k === 'batoh') && jeZam(s));
 const kolik = (L: St[], i: string, k?: Kam) => L.reduce((n, s) => n + (s.i === i && jdeVzit(s, k) ? s.n : 0), 0);
@@ -102,7 +113,7 @@ export function davkaZ(a: Auto, z: Zasoba): [i: string, chce: number, je: number
   if (z === 'pal') {
     const [p, nahr] = palivaV(a);
     if (!p) return [];
-    const n = Math.max(1, Math.ceil(500 * naKmTed(a))),
+    const n = Math.max(1, Math.ceil(REZERVA * naKmTed(a))),
       je = mimo(p[0]),
       jine = nahr ? mimo(nahr[0]) : 0;
     // na co pravé palivo nestačí, to doplní, co ho zastoupí

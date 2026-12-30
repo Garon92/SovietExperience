@@ -121,19 +121,39 @@ export function doTydne(i: string, n: number) {
   if (i === 'rub') T.rub += n;
   else T.v[i] = (T.v[i] || 0) + n;
 }
-/** Co se do skladů nevejde, to správci prodají. Prvních pár rublů denně dají snadno, s hromadou stejných věcí už jdou skoro zadarmo. */
-export const PREBYTEK = { dil: 0.3, prvni: 40, dal: 0.25 };
-export const zaPrebytek = (x: number) => Math.min(x, PREBYTEK.prvni) + PREBYTEK.dal * Math.max(0, x - PREBYTEK.prvni);
-/** kolik by dnešní přebytky ze všech dvorů, osad i trati stály, než se sečtou */
+/**
+ * Co se do skladů nevejde, to správci prodají. Prvních pár rublů denně dají snadno, další za čtvrtinu a od `hodne` už jdou skoro zadarmo:
+ * víc lidí s penězi v okolí není, takže za každé zdvojnásobení hromady přibude pořád stejně. Vydělávat se má na trhu, ne plným skladem.
+ */
+export const PREBYTEK = { dil: 0.3, prvni: 40, dal: 0.25, hodne: 2000 };
+export const zaPrebytek = (x: number) => {
+  const { prvni, dal, hodne } = PREBYTEK,
+    m = Math.min(x, hodne);
+  return Math.min(m, prvni) + dal * Math.max(0, m - prvni) + (x > hodne ? dal * hodne * Math.log(x / hodne) : 0);
+};
+/** kolik by dnešní přebytky ze všech dvorů, osad i trati stály, než se sečtou, a co v nich je */
 let preb = 0;
-export const prodejPrebytek = (i: string, n: number) => void (preb += it(i).val * PREBYTEK.dil * n);
+const prebV = new Map<string, number>();
+export function prodejPrebytek(i: string, n: number) {
+  preb += it(i).val * PREBYTEK.dil * n;
+  prebV.set(i, (prebV.get(i) || 0) + n);
+}
 /** Jednou denně za všechno dohromady. Celé rubly, ať zpráva sedí s peněženkou. */
 function vyuctujPrebytky(N: string[]) {
-  const r = Math.round(zaPrebytek(preb));
+  const r = Math.round(zaPrebytek(preb)),
+    V = [...prebV]
+      .map(([i, n]) => [i, Math.round(n)] as const)
+      .filter(q => q[1] > 0)
+      .sort((a, b) => it(b[0]).val * b[1] - it(a[0]).val * a[1]);
   preb = 0;
+  prebV.clear();
   if (r < 1) return;
   S.rub = Math.round((S.rub + r) * 10) / 10;
-  N.push(`Prodané přebytky: +${r} ₽`);
+  N.push(
+    `Prodané přebytky: ${V.slice(0, 6)
+      .map(([i, n]) => `${n}× ${it(i).cs}, `)
+      .join('')}+${r} ₽`
+  );
 }
 /** Dodávka domů odjinud, v kusech. Uloží se, co se vejde, zbytek se prodá; co už doma leží, to zůstane. */
 export function domuPrijde(i: string, n: number) {

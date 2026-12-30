@@ -2,6 +2,7 @@
 import type { Floor, Put, Room } from './interior';
 import type { Rng } from '../core/rng';
 import type { RT } from './plan';
+import { jeVestibul, zaridVestibul } from './metro-vestibul';
 export interface PO {
   walls?: string;
   mid?: boolean;
@@ -441,7 +442,9 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
     N('dzbany', 1);
   },
   // ——— metro a bunkry ———
-  vestibul({ M, P, N }) {
+  vestibul(z) {
+    const { M, P, N, F } = z;
+    if (F.rooms.some(R => jeVestibul(F.b, F.f, R))) return zaridVestibul(z, F.metroSviti());
     M('turniket', 2, 9, { okraj: 1, n: 4 });
     P('pokladna', { walls: 'NW' });
     N('lavicka_metro', 2);

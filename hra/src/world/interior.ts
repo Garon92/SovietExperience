@@ -18,6 +18,7 @@ import { hloubkaV, jeByty, jeDum, patro } from './domy';
 import { kusSkaly, podlaha, povrchDomu, stena, TAPETY } from './povrchy';
 import { zaridVez } from './moskva-vez';
 import { zaridMetro } from './moskva-metro';
+import { eskalatoryDolu, jeVestibul, kresliVestibul } from './metro-vestibul';
 import { kresliP, skalaP, zaridP } from './podzemi';
 import type { DruhP } from '../data/podzemi';
 import { DOPLNKY, PO, ZARIZENI } from './zarizeni';
@@ -548,6 +549,7 @@ export class Floor {
     const vez = this.b.vez != null,
       R = this.rooms.find(q => q.type === 'schody');
     if (!R) return;
+    if (jeVestibul(this.b, this.f, R)) return void (this.down = eskalatoryDolu(R));
     if (!vez) return this.schodisteV(R, this.f < this.b.floors - 1, this.f > 0 || (this.nova && -this.f < hloubkaV(this.b, this.sec)));
     // ve věži se dolů a nahoru chodí každým koncem patra
     for (const q of this.rooms) if (q.type === 'schody') this.schodisteV(q, q.ch !== '0' && this.f < this.b.floors - 1, q.ch === '0', q.ch === '2');
@@ -574,7 +576,9 @@ export class Floor {
     const L = this.lvl;
     for (const q of [this.up, this.down, this.jine])
       if (q) {
-        q.tiles.forEach(p => (L.solid[L.i(...p)] = 1));
+        // přes šachtu eskalátorů je vidět i střílet, projít se nedá
+        const nizke = q === this.down && this.rooms.some(R => jeVestibul(this.b, this.f, R)) ? 1 : 0;
+        q.tiles.forEach(p => ((L.solid[L.i(...p)] = 1), nizke && (L.low[L.i(...p)] = 1)));
         this.keep.add(L.i(...q.at));
       }
   }
@@ -802,6 +806,10 @@ export class Floor {
     return true;
   }
   /** Jde do místnosti proud? Pod zemí jede nouzový zdroj, jinde buď svítí celé město, nebo tu záhadně běží televize. */
+  /** Svítí ve vestibulu? V Moskvě metro jezdí dál, jinde podle toho, jestli tu někdo je. */
+  metroSviti() {
+    return this.b.stanic != null || this.rooms.some(R => this.ziva(R));
+  }
   private ziva(R: Room): boolean {
     if (this.f < 0 || !this.o.svetlo || this.o.proud) return true;
     return (R.flat ? this.o.svetlo(R.flat) : (this.o.svetlo(1) ?? this.o.svetlo(2))) === MODRA;
@@ -1701,7 +1709,16 @@ export class Floor {
       };
       fl(this.up, 1);
       fl(this.jine, 1);
-      fl(this.down, -1);
+      const V = this.rooms.find(R => jeVestibul(this.b, this.f, R));
+      if (!V) fl(this.down, -1);
+      else {
+        const { g } = g0(V.id),
+          on = this.metroSviti();
+        g.push().t(L.ox, 0, L.oz);
+        for (const [x, h, z] of kresliVestibul(g, on, hash(L.id + 'vest')))
+          this.lamps.push({ x: L.ox + x, y: y + h, z: L.oz + z, color: 0xffd9a0, int: 7, dist: 9, room: V.id });
+        g.pop();
+      }
     }
     // modely
     const add = (g: GB, m: WMat, cast = true) => {
@@ -1875,7 +1892,8 @@ export class Floor {
         d = i === cur ? 1 : v ? 0.92 : R.seen ? 0.3 : 0.045,
         // stěny ostatních místností jen jako obrys, v boji ještě nižší: nikdo za nimi nesmí zmizet
         // čelo vozu u přechodu stojí před vozem: vysoké je, jen když v přechodu hráč je
-        h = i === cur || (vlak && !boj && R.type !== 'w_tambur') ? 2.64 : boj ? 0.24 : 0.62;
+        // vestibul metra je jedna hala: zadní stěna s obloukem nikoho nezakryje
+        h = i === cur || (vlak && !boj && R.type !== 'w_tambur') || jeVestibul(this.b, this.f, R) ? 2.64 : boj ? 0.24 : 0.62;
       if (v) R.seen = true;
       const a = this.mr[i].u,
         w = this.mw[i].u;

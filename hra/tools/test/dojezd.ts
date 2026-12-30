@@ -10,7 +10,7 @@ import * as O from '../../src/game/obchod';
 import * as P from '../../src/game/paluba';
 import { chybiRuce } from '../../src/game/doprava';
 import { usekZ } from '../../src/data/zastavky';
-import { S, add, dayN, has, kusy, mk } from '../../src/core/state';
+import { S, add, dayN, has, it, kg, kgNaSobe, kusy, mk } from '../../src/core/state';
 
 const text = (x: unknown) => JSON.stringify(x),
   u1 = K.klicTrati('vorkuta', 'inta'),
@@ -244,4 +244,62 @@ for (const load of [false, true]) {
   over(!O.prelozeno(q.a), `skleník vlak přetížil: ${O.zabira(q.a)} z ${O.kapacita(q.a)}`);
 }
 void [nova, presun, auto, pocet, druhe, bez];
+// ═════════ palivo v cíli: když je z čeho, jede i rezerva, a co karta slíbí, to ve vlaku opravdu zbude ═════════
+for (const [t, i] of [
+  ['parni', 'uhli'],
+  ['vlak', 'ropa']
+] as const)
+  for (const [ve, doma] of [
+    [0, 5000],
+    [40, 5000],
+    [900, 5000],
+    [0, 70],
+    [0, 0],
+    [900, 0]
+  ]) {
+    const q = vlak(t, [kusy('tusonka', 40), ...(ve ? [kusy(i, ve)] : [])]),
+      { G, a } = q;
+    S.store = doma ? [kusy(i, doma)] : [];
+    const plan = D.planCesty(G, 'inta', a, 'vorkuta', true),
+      kdo = `${t}: ve vlaku ${ve}, doma ${doma}: `;
+    if (plan.sucho || plan.ne || (plan.pal && plan.pal[2] < plan.pal[1])) continue;
+    const nal = D.nalozit(a, plan),
+      zbude = D.zbudePaliva(a, plan, nal.L)!,
+      potreba = plan.pal![1],
+      naKm = D.spalNaKm(a),
+      volno0 = O.kapacita(a) - O.zabira(a);
+    over(!nal.ne, kdo + nal.ne);
+    over(nal.L.reduce((n, [x, k]) => n + O.objem(x) * k, 0) <= volno0 + O.vCisterne(a).volno + 1e-6, kdo + 'naloží se přes míru');
+    D.naloz(a, nal.L);
+    over(!doma || has(S.store, i) >= Math.floor((doma - Math.max(0, potreba - ve)) / 2), kdo + `rezerva vybrala sklad, zbylo ${has(S.store, i)}`);
+    over(J.nastup(G, a), kdo + 'nenastoupil');
+    const r = J.rozjed(G, D.planCesty(G, 'inta', a, 'vorkuta', true)),
+      j = S.vlak?.j;
+    over(r === 'ok' && !!j, kdo + r);
+    if (!j) continue;
+    j.ud = [];
+    S.t = j.t1;
+    J.dojel(G, a, j);
+    const ma = pocet(a.nak, i) + pocet(S.inv, i);
+    over(Math.abs(ma - zbude.n) < 1.01, kdo + `karta slíbila ${zbude.n}, zbylo ${ma}`);
+    // z plného skladu se nikdy nedojede na nulu
+    if (doma === 5000) over(ma >= D.REZERVA * naKm - 1, kdo + `v cíli jen ${ma}, rezerva je ${Math.ceil(D.REZERVA * naKm)}`);
+    if (ve === 900) over(ma === ve - potreba, kdo + `cestou zmizelo ${ve - potreba - ma}`);
+    const P = N.palivoVe(a)!;
+    over(P.i === i && P.n === pocet(a.nak, i) && Math.abs(P.km - N.vydrzi(a, 'pal')) < 1e-6, kdo + 'batoh ukazuje jiné palivo, než ve vlaku je');
+  }
+
+// ═════════ váha: co je na těle, nese se napůl, a dohromady to dá, co neseš ═════════
+{
+  const q = vlak('parni', []);
+  S.inv = [mk('pancir'), kusy('cihly', 3)];
+  const w0 = kg(),
+    t0 = kgNaSobe();
+  S.eq.vesta = S.inv.shift();
+  over(
+    Math.abs(kgNaSobe() - t0 - it(S.eq.vesta!).kg / 2) < 1e-6 && Math.abs(w0 - kg() - it(S.eq.vesta!).kg / 2) < 1e-6,
+    'oblečený pancíř neváží půlku'
+  );
+  over(q && Math.abs(kg() - kgNaSobe() - 3 * it({ i: 'cihly', n: 1 }).kg) < 1e-6, 'batoh a tělo nedají dohromady, co neseš');
+}
 konec();

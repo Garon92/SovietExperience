@@ -1587,11 +1587,11 @@ export function vstupVez(G: Hra, F: Floor) {
       z: F.lvl.oz + VEZ_D / 2,
       y: F.y,
       E: G.city,
+      domy: G.view.shells,
       vx: F.b.x + VEZ_L / 2,
       vz: F.b.z + VEZ_D / 2,
       maj: M.maj,
-      vysila: !!S.mos?.byl.ostankino,
-      strecha: k === 'majak'
+      vysila: !!S.mos?.byl.ostankino
     });
     G.e.scene.add(q.vyh.root);
     if (k === 'majak' && majM(c)) svetloMajaku(q);
@@ -1752,5 +1752,9 @@ export function tikVez(G: Hra, dt: number) {
 }
 /** Přiblížení: patro celé, střecha i s kusem oblohy. */
 export const ppmVeze = (m: number): number | null => (V ? clamp(m / (V.k === 'majak' ? 27 : 21.5), 21, 72) : null);
-/** Vysoko je víc vidět ven než do tmy. */
-export const naladaVeze = (M: Mood): Mood => (V && V.f > 0 ? { ...M, hazeA: M.hazeA * 0.35, vig: M.vig * 0.8 } : M);
+/** Vysoko je víc vidět ven než do tmy; na střeše je světlo jako venku. */
+export function naladaVeze(M: Mood): Mood {
+  if (!V || V.f <= 0) return M;
+  const m = V.k === 'majak' ? { ...naladaVenku(), snow: 0 } : M;
+  return { ...m, hazeA: m.hazeA * 0.35, vig: m.vig * 0.8 };
+}

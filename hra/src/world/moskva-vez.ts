@@ -379,7 +379,7 @@ const TVARY: Tvar[] = [
     }
   }
 ];
-type Okno3 = [x: number, y: number, z: number, w: number, h: number, bok: 0 | 1];
+export type Okno3 = [x: number, y: number, z: number, w: number, h: number, bok: 0 | 1];
 /** Okna, která po rozsvícení majáku ožijí. Počítají se spolu se stěnami, ať sedí přesně na skla. */
 export const oknaVeze = (c: number, seed: number): Okno3[] => {
   const o: Okno3[] = [];
@@ -483,6 +483,49 @@ export function skorapkaVeze(b: Bld): Skorapka {
   veze(g, b.vez || 0, rng(b.seed));
   return { g, wins: [], doors: [{ sec: 0, u: VEZ_L / 2 }] };
 }
+/** Celá věž pro pohled z jiné věže. `okna` dostane každé okno od levého zadního rohu. */
+export const modelVeze = (g: GB, c: number, r: Rng, okna: Okno3[]) => veze(g, c, r, okna);
+/** Zdi vlastní věže pod podlahou patra: osa v nule, podlaha ve výšce 0, dolů `H` metrů. Jen strany, které kamera vidí. */
+export function plastVeze(g: GB, c: number, H: number, okna: Okno3[]) {
+  const V = TVARY[c],
+    SK = '#1a232c',
+    pat = 2.8,
+    n = Math.ceil(H / pat);
+  for (const bok of [0, 1] as const) {
+    const L = (bok ? VEZ_D : VEZ_L) + 0.56,
+      D = (bok ? VEZ_L : VEZ_D) / 2 + 0.28,
+      k = Math.max(1, Math.floor((L - 0.8) / V.zebra)),
+      s = (L - 0.6) / k,
+      a = Math.min(0.62, s * 0.29);
+    g.at(
+      0,
+      0,
+      0,
+      g => {
+        g.quad([-L / 2, -H, D], [L / 2, -H, D], [L / 2, -0.02, D], [-L / 2, -0.02, D], V.k, { j: 0 });
+        // uvnitř je tma: dírou v podlaze a schodištěm není vidět skrz dům
+        g.quad([-L / 2, -H, -D + 0.28], [L / 2, -H, -D + 0.28], [L / 2, -0.01, -D + 0.28], [-L / 2, -0.01, -D + 0.28], '#050608', { j: 0 });
+        // římsa pod nohama a slabší po pěti patrech
+        g.at(0, -0.72, D + 0.1, g => g.box(L + (bok ? 0 : 1.1), 0.7, 1.1, V.k2, { j: 0.03, ao: 0.35 }));
+        g.at(0, -1.05, D + 0.05, g => g.box(L + (bok ? 0 : 0.6), 0.33, 0.6, V.k2, { j: 0.03, ao: 0.35 }));
+        for (let y = 5; y < n; y += 5) g.at(0, -y * pat - 0.3, D, g => g.box(L + 0.5, 0.42, 0.7, V.k2, { j: 0.03 }));
+        for (let i = 0; i <= k; i++) g.at(-L / 2 + 0.3 + i * s, -H, D, g => g.box(0.46, H - 1, 0.44, V.k2, { j: 0.05, ao: 0 }));
+        for (let i = 0; i < k; i++)
+          for (let f = 0; f < n; f++) {
+            const x = -L / 2 + 0.3 + (i + 0.5) * s,
+              y = -f * pat - 2.95,
+              z = D + 0.03;
+            if (y < -H) continue;
+            g.quad([x - a, y, z], [x + a, y, z], [x + a, y + 1.65, z], [x - a, y + 1.65, z], SK, { e: -0.8, j: 0.25 });
+            g.quad([x - 0.04, y, z + 0.02], [x + 0.04, y, z + 0.02], [x + 0.04, y + 1.65, z + 0.02], [x - 0.04, y + 1.65, z + 0.02], V.k2);
+            g.at(x, y - 0.16, z, g => g.box(a * 2 + 0.24, 0.16, 0.26, V.k2, { j: 0.04 }));
+            okna.push(bok ? [D + 0.07, y + 0.82, -x, a * 2, 1.65, 1] : [x, y + 0.82, D + 0.07, a * 2, 1.65, 0]);
+          }
+      },
+      bok ? PI / 2 : 0
+    );
+  }
+}
 /** Hrubý obrys věže do dálky: osa v nule, vrací plochy [barva, x0, x1, y0, y1, z0, z1]. */
 export function obrysVeze(c: number): [string, number, number, number, number][] {
   const V = TVARY[c],
@@ -496,8 +539,6 @@ export function obrysVeze(c: number): [string, number, number, number, number][]
   o.push([V.st, 7, 7, y, y + 10], [V.k2, 3.4, 3.4, y + 10, y + 15], [V.kov, 0.7, 0.7, y + 15, VEZ_H]);
   return o;
 }
-export const kridlaVeze = (c: number) => TVARY[c].kr?.[3] ?? 0;
-export const barvyVeze = (c: number) => ({ k: TVARY[c].k, k2: TVARY[c].k2, st: TVARY[c].st });
 
 // ═════════════ patra ═════════════
 type Obd = [ch: string, x0: number, z0: number, x1: number, z1: number];
@@ -949,6 +990,10 @@ export function zaridVez(z: Zar) {
       da('zabradli', 5, 15, 0);
       da('zabradli', 18, 15, 0);
       da('lavicka', 21, 12, -PI / 2);
+      da('antenky', 21, 1);
+      da('zavej', 6, 0);
+      da('zavej', 17, 0);
+      da('zavej', 2, 14);
       lampa(5, 5, { i: 6 });
       break;
   }

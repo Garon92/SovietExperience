@@ -8,6 +8,18 @@ let zle = 0,
 const je = (t: string, a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b) ? ok++ : (zle++, console.log(`CHYBA ${t}\n  je   ${JSON.stringify(a)}\n  má   ${JSON.stringify(b)}`));
 
+// přebytky: co se prodalo, se za víc dní sečte po druzích, nejdražší napřed, a peníze zůstanou jeden řádek
+{
+  const L = ['Prodané přebytky: 340× Ocel, 120× Uhlí, +120 ₽', 'Prodané přebytky: 500× Uhlí, 10× Ocel, +80 ₽', 'Prodané přebytky: +15 ₽'],
+    p = prehled(L).penize;
+  je('přebytky jsou jeden řádek', [p.length, p[0]?.cs, p[0]?.c], [1, 'Prodané přebytky', 215]);
+  je('přebytky po druzích', [...(p[0]?.v || [])].sort(), [
+    ['ocel', 350],
+    ['uhli', 620]
+  ]);
+  je('dvojí srovnání nic nezmění', srovnej(srovnej(L)), srovnej(L));
+}
+
 // dva dny naráz, jak je hráč dostal 27. 12. 2026
 const potiz = Object.values(PROBL)[0],
   DVA = [

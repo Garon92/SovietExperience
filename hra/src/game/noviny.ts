@@ -85,12 +85,20 @@ export interface Prijem {
   cs: string;
   c: number;
   /** kolik zákazníků u toho bylo */ z?: number;
+  /** co se za to prodalo */ v?: [string, number][];
 }
 const CASTKA = '([+−-]?\\d[\\d\\s,]*?)\\s?₽',
   zCastky = (s: string) => parseFloat(s.replace(/\s/g, '').replace('−', '-').replace('+', '').replace(',', '.')) || 0,
   /** Věta → odkud peníze jsou. Záporné znaménko = výdaj. */
   PENIZE: [RegExp, (m: RegExpExecArray) => Prijem][] = [
     [/^Krám: (\d+) zákazn\S+, \+(\d[\d\s]*) ₽$/, m => ({ cs: 'Krám', c: zCastky(m[2]), z: +m[1] })],
+    [
+      new RegExp(`^(Prodané přebytky): (.+), ${CASTKA}$`),
+      m => {
+        const v = m[2].split(', ').map(kus);
+        return { cs: m[1], c: zCastky(m[3]), ...(v.every(Boolean) ? { v: v as [string, number][] } : {}) };
+      }
+    ],
     [new RegExp(`^(.+?): tržba ${CASTKA}$`), m => ({ cs: `Tržba, ${m[1]}`, c: zCastky(m[2]) })],
     [new RegExp(`^(.+?): z práce ${CASTKA}$`), m => ({ cs: `Práce, ${m[1]}`, c: zCastky(m[2]) })],
     [new RegExp(`^(.+?): dluh v krámě zaplacen, ${CASTKA}$`), m => ({ cs: `Dluh vrátil: ${m[1]}`, c: zCastky(m[2]) })],
@@ -108,6 +116,7 @@ export function penize(l: string): Prijem | null {
 }
 const penizeCs = (p: Prijem) => {
   const c = `${p.c < 0 ? '−' : '+'}${cz(Math.abs(Math.round(p.c)))} ₽`;
+  if (p.v?.length) return `${p.cs}: ${p.v.map(([i, n]) => `${n}× ${ITEMS[i].cs}, `).join('')}${c}`;
   return p.z == null ? `${p.cs}: ${c}` : `${p.cs}: ${mn(p.z, 'zákazník', 'zákazníci', 'zákazníků')}, ${c}`;
 };
 
@@ -130,13 +139,19 @@ export function srovnej(V: string[]): string[] {
   const P = new Map<string, Prijem>(),
     D = new Map<string, number>(),
     C = new Map<number, number>(),
-    Z: { k: string; t: string }[] = [];
+    Z: { k: string; t: string }[] = [],
+    cena = ([i, n]: [string, number]) => ITEMS[i].val * n;
   for (const l of V) {
     const p = penize(l);
     if (p) {
       const q = P.get(p.cs);
       if (!q) P.set(p.cs, p);
       else ((q.c += p.c), p.z != null && (q.z = (q.z || 0) + p.z));
+      if (q && p.v) {
+        const v = new Map(q.v || []);
+        for (const [i, n] of p.v) v.set(i, (v.get(i) || 0) + n);
+        q.v = [...v].sort((a, b) => cena(b) - cena(a));
+      }
       continue;
     }
     const r = PRIBYLO.test(l) ? rozeber(l) : null;
@@ -156,7 +171,6 @@ export function srovnej(V: string[]): string[] {
     else Z.push({ k, t: l });
   }
   for (const [s, n] of C) Z.find(z => z.k === 's' + s)!.t = SOUCET[s][1](n);
-  const cena = ([i, n]: [string, number]) => ITEMS[i].val * n;
   return [
     ...[...P.values()].filter(p => Math.abs(p.c) >= 0.5 || p.z).map(penizeCs),
     ...(D.size

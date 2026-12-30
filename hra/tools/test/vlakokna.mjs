@@ -1,5 +1,6 @@
 // Okno vlaku a lišta za jízdy: nic se nepřekrývá ani neuřízne, náklad umí všechno naráz, pravé tlačítko věc použije a za jízdy nic neposkakuje.
-// node tools/build.mjs --robot && node tools/test/vlakokna.mjs [okno|telefon|jizda]
+// Úpravy aut jsou na stejné úrovni jako u vlaku: u každé je bez najíždění vidět, co udělá, co stojí a co chybí.
+// node tools/build.mjs --robot && node tools/test/vlakokna.mjs [okno|telefon|jizda|auta|autatel]
 import { open } from '../drive.mjs';
 import path from 'node:path';
 const K = path.join(import.meta.dirname, '../..'),
@@ -292,13 +293,124 @@ function vStrance(co) {
     return JSON.stringify(chyby);
   })();
 }
-const CASTI = { okno: [1728, 1084], telefon: [390, 800], jizda: [1728, 1084] };
+/** Běží ve stránce: úpravy všech aut na autoplacu i v okně jednoho auta. */
+function vAutech(co) {
+  const G = se.G,
+    S = se.S,
+    chyby = [],
+    ok = (p, t) => p || chyby.push(t),
+    cekej = ms => new Promise(r => setTimeout(r, ms)),
+    q = s => document.querySelector(s),
+    Q = s => [...document.querySelectorAll(s)],
+    r = e => e.getBoundingClientRect(),
+    TYPY = 'kolo sane ural ziguli uaz zil kamaz drezina motorova parni vlak obrneny kolos lod an2 sobi'.split(' ');
+  return (async () => {
+    window.bezOken = 1;
+    S.goals.uvod = 1;
+    delete S.uvod;
+    Object.assign(S, { rub: 900000, lvl: 30, pts: 0, hp: 999, food: 90, water: 95, nrg: 90 });
+    S.stats.prihody = 5;
+    S.inv = [
+      ['prkna', 14],
+      ['ocel', 6],
+      ['hrebiky', 12]
+    ].map(([i, n]) => ({ i, n }));
+    S.auta = [];
+    const jde = [];
+    for (const t of TYPY) {
+      S.auta = [{ id: 'x' + t, t, kde: S.city, st: 100, up: [], nak: [] }];
+      try {
+        G.ui.auta('x' + t);
+      } catch {
+        continue;
+      }
+      if (q('.gar .slt .bt')) jde.push(t);
+    }
+    ok(jde.length >= 5, 'úpravy jdou otevřít jen u ' + jde);
+    for (const sam of [false, true])
+      for (const t of jde) {
+        const a = { id: 'x' + t, t, kde: S.city, st: 100, up: [], nak: [] },
+          kde = `${t}${sam ? ', okno auta' : ''}`;
+        S.auta = [a];
+        G.ui.close();
+        G.ui.auta(sam ? a.id : undefined);
+        if (!sam) {
+          // po kolejích se na autoplac nejezdí
+          const karta = q(`.akr[data-id=x${t}]`);
+          if (!karta) {
+            ok(/^(drezina|motorova|parni|vlak|obrneny)$/.test(t), `${kde}: na autoplacu není`);
+            continue;
+          }
+          karta.click();
+        }
+        await cekej(30);
+        const okno = q('.gar'),
+          vejde = (e, co) => {
+            const o = r(okno),
+              b = r(e);
+            ok(b.left >= o.left - 1 && b.right <= o.right + 1, `${kde}: ${co} čouhá do strany`);
+            ok(e.scrollWidth <= e.clientWidth + 1, `${kde}: ${co} je uříznuté`);
+          };
+        ok(Q('.gar .slt .pr').length >= 1 && Q('.gar .slt .m').length === 0, `${kde}: nejsou vidět volná místa`);
+        for (const e of Q('.gar .bok .bt,.gar .bok .fk>div')) vejde(e, '„' + e.textContent.trim() + '“');
+        q('.gar .slt .bt').click();
+        await cekej(30);
+        const K = Q('.gar .uk .stk');
+        ok(K.length >= (/^(kolo|sane|sobi|drezina)$/.test(t) ? 1 : 3), `${kde}: úprav je ${K.length}`);
+        for (const k of K) {
+          const jm = kde + ' ' + k.dataset.zk;
+          ok(k.querySelector('h4').textContent.trim() && k.querySelector('p').textContent.trim(), `${jm}: není vidět, co udělá`);
+          ok(k.querySelectorAll('.zdr .im,.zdr .i').length >= 1, `${jm}: není vidět, co stojí`);
+          const b = k.querySelector('button'),
+            chybi = !!k.querySelector('.zdr .z');
+          ok(b, `${jm}: nemá tlačítko`);
+          ok(!!b?.disabled === chybi, `${jm}: ${b?.disabled ? 'nejde přidělat a není vidět proč' : 'jde přidělat, i když něco chybí'}`);
+          vejde(k, 'karta ' + k.dataset.zk);
+        }
+        // karty nejsou schované ve škvíře: vejde se aspoň jedna celá a dojede se i k poslední
+        for (const k of [K[0], K.at(-1)]) {
+          k.scrollIntoView({ block: 'nearest' });
+          const c = r(k),
+            u = r(q('.gar .uk')),
+            v = r(q('.gar .tl'));
+          ok(
+            Math.min(u.bottom, v.bottom) - Math.max(u.top, v.top) >= Math.min(c.height, 150) - 2 && c.bottom <= Math.min(u.bottom, v.bottom) + 2,
+            `${kde}: karta ${k.dataset.zk} se nedá ukázat celá`
+          );
+        }
+        ok(Q('.gar .uk .stk.on').length === 1 && q('.gar .nah .aim'), `${kde}: není náhled`);
+        // co se změní, je vidět v údajích
+        const kor = q('.gar .stk[data-zk=korba]');
+        if (!kor) continue;
+        kor.click();
+        await cekej(30);
+        ok(q('.gar .fk .d s'), `${kde}: delší korba neukáže, kolik uveze pak`);
+        ok(/Delší|sáně|vozík|korba/i.test(q('.gar .nah em').textContent), `${kde}: náhled ukazuje něco jiného`);
+        const dole = q('.gar .uk').scrollTop;
+        if (co === 'auta' && t === jde[0]) {
+          G.pass = m => (S.t += m);
+          q('.gar .stk[data-zk=korba] button').click();
+          for (let i = 0; i < 60 && !a.up.length; i++) await cekej(100);
+          await cekej(400);
+          ok(a.up.join() === 'korba', `${kde}: přidělat nejde (${a.up})`);
+          ok(q('.gar .stk[data-zk=korba] .hot'), `${kde}: po přidělání není vidět, že na autě je`);
+          ok(q('.gar .uk').scrollTop === dole, `${kde}: karty po přidělání poskočily`);
+          S.inv.push({ i: 'prkna', n: 14 }, { i: 'ocel', n: 6 }, { i: 'hrebiky', n: 12 });
+        }
+        q('.gar .uph .tb').click();
+        await cekej(30);
+        ok(!q('.gar .uk') && q(sam ? '.gar .vel' : '.gar .lst'), `${kde}: z úprav se nedá vrátit`);
+      }
+    return JSON.stringify(chyby);
+  })();
+}
+const CASTI = { okno: [1728, 1084], telefon: [390, 800], jizda: [1728, 1084], auta: [1728, 1084], autatel: [390, 800] };
 const jeden = async co => {
   const [w, h] = CASTI[co],
     p = await open(`file://${path.join(K, '.tmp/robot.html')}?auto=hornik&seed=777&kraj=sever&q=0`, { w, h, dpr: 1, limit: 110000, jenTohle: true });
   try {
     await p.until('!!(window.se&&se.G&&se.G.me&&!se.G.lock)', 40000);
-    const chyby = JSON.parse(await p.eval(`await (${vStrance})('${co}')`));
+    const chyby = JSON.parse(await p.eval(`await (${co.startsWith('auta') ? vAutech : vStrance})('${co}')`));
     if (co === 'jizda') {
       // hra zavřená ve vlaku: na titulu je ten vlak, ne nádraží s domem místo vagonů
       await p.eval(`(se.S.city.endsWith('~vlak') && se.G.save(), setTimeout(() => (location.href = location.href.split('?')[0] + '?q=0'), 50), 1)`);

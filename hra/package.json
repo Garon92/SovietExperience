@@ -1,6 +1,6 @@
 {
   "name": "sovietexperience",
-  "version": "2.25.19",
+  "version": "2.25.20",
   "description": "Temné RPG o přežití, továrně a obchodu na mapě Sovětského svazu. Hraje se v prohlížeči.",
   "license": "MIT",
   "homepage": "https://garon92.github.io/SovietExperience/",
@@ -136,6 +136,7 @@
     "test:drzi": "node tools/test/spust.mjs drzi",
     "test:mezikrok": "node tools/test/spust.mjs mezikrok",
     "test:vuz": "node tools/test/spust.mjs vuz",
+    "test:ctvrti": "node tools/test/spust.mjs ctvrti",
     "roboti": "node tools/build.mjs --robot && node tools/test/roboti.mjs",
     "opice": "node tools/build.mjs --robot && node tools/test/opice.mjs",
     "zive": "node tools/build.mjs --robot && node tools/test/zive.mjs",

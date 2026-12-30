@@ -27,7 +27,8 @@ export interface StavbaD {
 }
 /** O kolik metrů město povyroste s jednou čtvrtí a jak velká mapa se ještě plynule kreslí. */
 export const NOVA = 78,
-  STROP = 76000;
+  STROP = 76000,
+  /** Moskva je velká už bez hráče */ STROP_M = 118000;
 /** Stavitel nad hotovým městem. */
 function nad(E: Estate, seed: number): Stavitel {
   const m = Object.create(Stavitel.prototype) as Stavitel,
@@ -256,9 +257,24 @@ export function jdeRust(E: Estate, navic = 0): boolean {
       dal = <T extends ArrayLike<number>>(L: T[] | undefined) =>
         (L || []).map(r => [r[0], r[1], V && r[2] >= w - 1 ? r[2] + NOVA : r[2], !V && r[3] >= h - 1 ? r[3] + NOVA : r[3]]);
     q = { ...q, w: V ? w + NOVA : w, h: V ? h : h + NOVA, voda: dal(q.voda) as Estate['voda'], roads: dal(q.roads) as Estate['roads'] };
-    if (q.w * q.h > STROP) return false;
+    if (q.w * q.h > (E.kraj === 'moskva' ? STROP_M : STROP)) return false;
   }
   return true;
+}
+/** Větší zem i mřížka: co v městě bylo, zůstane na svých místech a nové pole je prázdné. */
+export function zvetsi(E: Estate, W: number, H: number): Level {
+  const { w: W0, h: H0 } = E,
+    q = E.splat.s,
+    sp = new Splat(W, H, q),
+    L0 = E.lvl,
+    L = new Level('ulice', 0, 0, W, H, L0.y);
+  for (let z = 0; z < H0 * q; z++) sp.d.set(E.splat.d.subarray(z * W0 * q * 4, (z + 1) * W0 * q * 4), z * W * q * 4);
+  for (let z = 0; z < H0; z++) for (const k of ['solid', 'low'] as const) L[k].set(L0[k].subarray(z * W0, (z + 1) * W0), z * W);
+  L.boxes = L0.boxes;
+  L.doors = L0.doors;
+  L.id = L0.id;
+  Object.assign(E, { w: W, h: H, splat: sp, lvl: L });
+  return L;
 }
 /** Zvětší mapu a zaplní ji prázdnými ulicemi: lampy, stromky, hřiště a zastávka. Domy si do ní hráč postaví sám. */
 export function rozsir(E: Estate, i: number, jm: string) {
@@ -267,16 +283,7 @@ export function rozsir(E: Estate, i: number, jm: string) {
     H0 = E.h,
     W = s === 'V' ? W0 + NOVA : W0,
     H = s === 'V' ? H0 : H0 + NOVA,
-    sp = new Splat(W, H, E.splat.s),
-    L = new Level('ulice', 0, 0, W, H, E.lvl.y),
-    L0 = E.lvl,
-    q = E.splat.s;
-  for (let z = 0; z < H0 * q; z++) sp.d.set(E.splat.d.subarray(z * W0 * q * 4, (z + 1) * W0 * q * 4), z * W * q * 4);
-  for (let z = 0; z < H0; z++) for (const k of ['solid', 'low'] as const) L[k].set(L0[k].subarray(z * W0, (z + 1) * W0), z * W);
-  L.boxes = L0.boxes;
-  L.doors = L0.doors;
-  L.id = L0.id;
-  Object.assign(E, { w: W, h: H, splat: sp, lvl: L });
+    L = zvetsi(E, W, H);
   const m = nad(E, (E.seed ^ (0x7a11 + i * 977)) >>> 0),
     r = m.r,
     K = STAV[m.kraj] || STAV.stred,

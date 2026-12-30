@@ -1,7 +1,7 @@
 // Pruh nahoře, když je hráč ve vlaku: kam vlak jede a jak rychle utíká čas, nebo co se dá dělat, když stojí.
 import type { Ui } from './ui';
 import type { Hra } from '../game/base';
-import { hodCs, S, type JizdaV } from '../core/state';
+import { hodCs, it, S, type JizdaV } from '../core/state';
 import { audio } from '../audio/audio';
 import { misto, odVlaku } from '../data/mista';
 import { stupen } from '../data/tuning';
@@ -9,7 +9,7 @@ import { cz, type Auto } from '../game/obchod';
 import { VAG } from '../data/vagony';
 import { vlakJa } from '../game/souprava';
 import { doVagonu, vagonTu } from '../game/paluba';
-import { vydrzi } from '../game/naklad';
+import { palivoVe, vydrzi } from '../game/naklad';
 import { dojed, kdeJede, pristi, TEMPO, zabrzdi } from '../game/jizda-vlaku';
 import { DZ, opravenaZ, zatarZ, zastM } from '../game/zastavky';
 import { stojiJak, zahoukej } from '../game/stojan';
@@ -36,11 +36,11 @@ export const VJZCSS = `
 /** Na jak dlouho je ve vlaku co jíst a kam až dojede. Hlídat se to nemusí, jen je to vidět. */
 function zasoby(a: Auto, jede: boolean): string {
   const d = vydrzi(a, 'jidlo'),
-    km = vydrzi(a, 'pal');
+    P = palivoVe(a);
   return `<span class="zs ${d < 1 ? 'z' : ''}" ${T('Zásoby jídla', 'Ty i parta si berete z nákladu sami, nejlevnější věci první. Co si zamkneš, na to nikdo nesáhne. Pití je ze samovaru a nedojde.')}>${ic('food')}${d < 0.5 ? 'nic' : d > 99 ? '99+ d' : Math.round(d) + ' d'}</span>${
-    jede || km === Infinity
+    jede || !P
       ? ''
-      : `<span class="zs ${km < 100 ? 'z' : ''}" ${T('Palivo', 'Tolik ujede s tím, co veze. Naložit jde v Nákladu.')}>${ic('fuel')}${cz(Math.floor(km / 10) * 10)} km</span>`
+      : `<span class="zs ${P.km < 100 ? 'z' : ''}" ${T('Palivo', 'Tolik ujede s tím, co veze. Naložit jde v Nákladu.', [[it(P.i).cs, P.n + '×', P.n ? 0 : -1]])}>${ic('fuel')}${P.km < 10 ? P.bez : cz(Math.floor(P.km / 10) * 10) + ' km'}</span>`
   }`;
 }
 /** Jméno vagonu bez slova, které mají všechny. */

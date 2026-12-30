@@ -1096,11 +1096,11 @@ const most: Udalost = {
       z: F.lvl.oz + 13,
       y: F.y,
       E: G.city,
+      domy: G.view.shells,
       vx: F.b.x + 5,
       vz: F.b.z + 5,
       maj: S.mos?.maj || {},
-      vysila: bylM('ostankino'),
-      strecha: true
+      vysila: bylM('ostankino')
     });
     G.e.scene.add(d.vyh.root);
   },

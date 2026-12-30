@@ -35,6 +35,7 @@ import { postavPodzemi } from './podzemi';
 import { klicOkoli, oblecDomov } from './okoli';
 import { drzMista, postavPristav } from './pristav';
 import { divM } from './divy';
+import { CTVRTI_M } from '../data/moskva';
 /** Má tu hráč kde bydlet? */
 export const maDomov = (c: City) => c.base.b >= 0;
 /** Kam chodí dodávky a odměny: do skladu doma, ať je hráč kdekoliv. */
@@ -63,18 +64,14 @@ export function postav(c: City, first = prvni(c)): Estate {
     const a = (S.auta || []).find(a => a.ves === c);
     return postavVlak(c.seed, c.kraj || 'stred', obdobi(), a?.vag || ['sluzba'], a ? upV(a) : []);
   }
-  const E = zaklad(c, first);
-  dominanty(E, c.id, first, () => zaMlada(c.id, c, first));
-  dopln(E, {
-    trafa: trafVeCtvrti(c.id),
-    opravene: c.trafo || 0,
-    sviti: !!S && sviti(c.id),
-    tma: zatemneno(c.id),
-    nove: c.nove,
-    svicky: c.svicky,
-    stav: stavM(c.id)
-  });
-  E.stale = E.props.length;
+  const dostavuje = c.kraj === 'moskva' && c.hust === undefined;
+  if (dostavuje) {
+    c.hust = husta(c) ? 1 : 0;
+    // město, které hráč zná, se dostavuje kolem jeho věcí
+    if (c.hust && c.seen) c.zab = mistaHrace(c);
+  }
+  const E = zakladSVybavou(c, first);
+  if (dostavuje && c.hust && c.seen) prevedPoradi(c, zakladSVybavou({ ...c, hust: 0 }, first), E);
   if (c.sef === undefined && c.kraj && SIDLO[c.kraj] && HLAVNI[c.kraj] === c.id) c.sef = sidlo(E, c.kraj);
   // kde stojí hráčovy domy, tam se nesmí usadit nic, co se po městě rozmisťuje každý den znovu
   const pust = S && drzMista(c, E);
@@ -129,6 +126,62 @@ export function zaMlada(id: string, c = S.cities[id] || nevidene(id), first = pr
   dominanty(E, id, first);
   return E;
 }
+/** Město, jak stojí vždycky: domy, ulice, to, čím je známé, a trafostanice. Podle pořadí v něm se pamatuje, co zmizelo. */
+function zakladSVybavou(c: City, first: boolean): Estate {
+  const E = zaklad(c, first);
+  dominanty(E, c.id, first, () => zaMlada(c.id, c, first));
+  dopln(E, {
+    trafa: trafVeCtvrti(c.id),
+    opravene: c.trafo || 0,
+    sviti: !!S && sviti(c.id),
+    tma: zatemneno(c.id),
+    nove: c.nove,
+    svicky: c.svicky,
+    stav: stavM(c.id)
+  });
+  E.stale = E.props.length;
+  return E;
+}
+/** Dostavěná čtvrť má věci v jiném pořadí: co hráč odnesl, vybral nebo zapálil, se najde podle místa a zapíše znovu. */
+export function prevedPoradi(c: City, stare: Estate, nove: Estate) {
+  const kde = new Map<string, number>(),
+    znak = (p: Estate['props'][0]) => `${p.k}|${p.x.toFixed(1)}|${p.z.toFixed(1)}`;
+  nove.props.slice(0, nove.stale).forEach((p, i) => kde.set(znak(p), i));
+  const klic = (k: string): string | undefined => {
+      const q = /^(p|v:)(\d+)(.*)$/.exec(k);
+      if (!q) return k;
+      const p = stare.props[+q[2]],
+        i = p && kde.get(znak(p));
+      // co ustoupilo novému domu, na to už se ptát nikdo nebude
+      return i === undefined ? undefined : q[1] + i + q[3];
+    },
+    zapis = <T>(o: Record<string, T> | undefined) =>
+      o && (Object.fromEntries(Object.entries(o).flatMap(([k, v]) => (klic(k) ? [[klic(k)!, v]] : []))) as Record<string, T>);
+  if (c.gone) c.gone = zapis(c.gone);
+  if (c.venku) c.venku = zapis(c.venku);
+  if (c.roz) c.roz = c.roz.map(klic).filter(Boolean) as string[];
+  if (c.vruceU?.g) c.vruceU.g = klic(c.vruceU.g);
+}
+/** Dostaví se čtvrť Moskvy? Kdo si v ní už postavil vlastní domy, tomu zůstane, jak ji zná. */
+const husta = (c: City): boolean =>
+  c.kraj === 'moskva' && (c.cast ?? 0) < CTVRTI_M.length && (c.hust ?? (c.pristav?.length || c.ctvrte?.length ? 0 : 1)) === 1;
+/** Políčka, na kterých hráč něco má: stroje, pásy, potrubí, pasti, hromádky a on sám. */
+function mistaHrace(c: City): NonNullable<City['zab']> {
+  const L: NonNullable<City['zab']> = [],
+    dej = (x: number, z: number, r = 2) => L.push([Math.floor(x) - r, Math.floor(z) - r, Math.floor(x) + r + 1, Math.floor(z) + r + 1]);
+  for (const m of c.yard?.m || []) dej(m.x + 2, m.z + 2, 5);
+  for (const b of c.yard?.b || []) dej(b.x, b.z);
+  for (const k of c.yard?.tr || []) dej(k % 1000, Math.floor(k / 1000));
+  for (const p of c.pasti || []) if (p.moje) dej(p.x, p.z);
+  for (const [, x, z] of c.loz || []) dej(x + 1, z + 1, 3);
+  for (const k of Object.keys(c.boxes || {})) {
+    const q = k.startsWith('pytel|ulice|') ? k.split('|')[2].split(',') : k.startsWith('u@') && c.odl?.includes(k) ? k.split('@').slice(2) : [];
+    if (+q[0] >= 0 && +q[1] >= 0) dej(+q[0], +q[1]);
+  }
+  if (c.svm) dej(...c.svm, 4);
+  if (S?.kde?.m === c.id && S.kde.b === undefined) dej(S.kde.x, S.kde.z, 3);
+  return L;
+}
 function zaklad(c: City, first: boolean, obd = S ? obdobi() : 0): Estate {
   const ruin = 0.22 + c.danger * 0.07;
   if (c.gen !== 2) {
@@ -161,7 +214,9 @@ function zaklad(c: City, first: boolean, obd = S ? obdobi() : 0): Estate {
     zatar: S?.zatar?.find(q => q.z === c.id)?.t,
     vyst: c.id === VYSTAVISTE ? vystO() : undefined,
     // první město vzniká dřív než uložená hra; jeho semínko je semínko celého světa
-    div: divM(c.id, domuCasti(c.id), first ? c.seed : undefined)
+    div: divM(c.id, domuCasti(c.id), first ? c.seed : undefined),
+    husto: husta(c),
+    zab: c.zab
   });
 }
 /** Roztál sníh, spadlo listí, nebo přijel či odjel někdo, za kým se sem jezdí? Pak je potřeba město překreslit. */

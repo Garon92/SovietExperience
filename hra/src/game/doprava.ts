@@ -981,6 +981,16 @@ function ocelDoVlaku(co: [string, number][], uvnitr: (i: string) => number, venk
   }
   return L.sort((a, b) => mist(a) - mist(b))[0];
 }
+/** Na kolik kilometrů má v cíli zbýt paliva, když je doma z čeho brát. */
+export const REZERVA = 500;
+/** Kolik paliva zůstane ve vlaku, až dojede do cíle, a na kolik kilometrů to je. `L` = co se ještě přeloží při odjezdu. */
+export function zbudePaliva(a: Auto, c: Cesta, L: [string, number][] = []): { n: number; km: number } | null {
+  if (!c.pal) return null;
+  const i = c.pal[0],
+    ma = (x: string) => volne(S.inv, x) + volne(a.nak, x) + L.reduce((n, q) => n + (q[0] === x ? q[1] : 0), 0),
+    n = Math.max(0, ma(i) + (i === 'kanystr' ? a.nad || 0 : 0) + (i === 'uhli' ? Math.floor(ma('drevo') / POLEN) : 0) - c.pal[1]);
+  return { n, km: n / Math.max(1e-6, spalNaKm(a) * zaVlek(a)) };
+}
 /** Co se musí před odjezdem přeložit do vlaku, protože to leží jen na nádraží. `ne` = proč to nejde. */
 export function nalozit(a: Auto, c: Cesta): { L: [string, number][]; ne: string } {
   const L: [string, number][] = [],
@@ -1019,6 +1029,18 @@ export function nalozit(a: Auto, c: Cesta): { L: [string, number][]; ne: string 
   for (const i of [...new Set(sni.map(s => s.i))].sort((x, y) => it(x).val - it(y).val)) {
     if (chybi <= 0) break;
     chybi -= dej(i, Math.min(chybi, kusu(sni.filter(s => s.i === i)), Math.floor(Math.max(0, misto) / objem(i) + 1e-6)));
+  }
+  // dojet s prázdným tendrem by znamenalo uvíznout: když je z čeho a kam, jede i rezerva. Půlka zásoby zůstane doma na topení
+  if (c.pal && !ne) {
+    const i = c.pal[0],
+      ma = L.find(q => q[0] === i),
+      zbude = uvnitr(i) + (a.nad || 0) + (ma?.[1] || 0) - c.pal[1],
+      n = Math.min(
+        Math.ceil(REZERVA * spalNaKm(a) * zaVlek(a) - zbude),
+        Math.floor((venku(i) - (ma?.[1] || 0)) / 2),
+        Math.floor((Math.max(0, misto) + (tece(i) ? nadrz : 0)) / objem(i) + 1e-6)
+      );
+    if (n > 0) ma ? (ma[1] += n) : L.push([i, n]);
   }
   return { L, ne };
 }
@@ -1545,9 +1567,13 @@ export function postavVozidlo(G: Hra, t: string): string {
   return 'ok';
 }
 /** Co se dá přidělat na auto. Vlaky se vylepšují po stupních (tuning.ts). */
-export const vylPro = (a: Auto): VylD[] => (jeStroj(a.t) ? [] : Object.values(VYL).filter(v => !v.ne?.includes(a.t) && !a.up.includes(v.id)));
+export const vylPro = (a: Auto): VylD[] => vylVse(a).filter(v => !a.up.includes(v.id));
+/** Všechno, co se na tohle auto dá přidělat, i to, co na něm už je. */
+export const vylVse = (a: Auto): VylD[] => (jeStroj(a.t) ? [] : Object.values(VYL).filter(v => !v.ne?.includes(a.t)));
+/** Kolik úprav se na auto vejde. */
+export const MIST_VYL = 3;
 export function vylepsiAuto(G: Hra, a: Auto, v: VylD): string {
-  if (a.up.length >= 3) return 'Víc než tři se tam nevejde';
+  if (a.up.length >= MIST_VYL) return 'Víc než tři se tam nevejde';
   for (const [i, n] of v.c) if (poRuce(i) < n) return `Chybí ${it(i).cs.toLowerCase()}`;
   if (!odpracuj(G, 180, stranou(zKterych(), v.c))) return NEDODELAL;
   a.up.push(v.id);

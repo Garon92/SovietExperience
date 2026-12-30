@@ -380,6 +380,14 @@ for (const f of Object.values(FOES)) {
 
 // ——— přebytky ze dvorů ———
 over(zaPrebytek(30) === 30 && zaPrebytek(40) === 40 && zaPrebytek(80) === 50 && Math.abs(zaPrebytek(172.8) - 73.2) < 1e-9, 'sazba za přebytek');
+// malá hromada jako dřív, obrovská skoro nic navíc: přidat se vždycky vyplatí, ale zbohatne se obchodem
+for (let x = 100; x < 4e6; x *= 1.37) {
+  const y = zaPrebytek(x);
+  over(zaPrebytek(x * 1.01) > y && zaPrebytek(x * 1.01) - y <= x * 0.01, `přebytky za ${Math.round(x)} nerostou plynule`);
+  if (x > 4000) over(Math.abs(zaPrebytek(x * 2) - y - 500 * Math.LN2) < 1e-6, `dvojnásobek z ${Math.round(x)} přidá ${zaPrebytek(x * 2) - y}`);
+}
+over(Math.abs(zaPrebytek(2000.001) - zaPrebytek(1999.999)) < 0.01, 'sazba za přebytek skáče');
+over(zaPrebytek(2.5e6) < 5000, `obří dvůr dostane za přebytky ${zaPrebytek(2.5e6)} ₽ denně`);
 {
   const dvory = (poradi: string[], lim?: number, dni = 7) => {
     nova('vorkuta', 11);
@@ -421,6 +429,10 @@ over(zaPrebytek(30) === 30 && zaPrebytek(40) === 40 && zaPrebytek(80) === 50 && 
   over(a.rub < 2 * jeden.rub - 7 * 20, `dva dvory dostaly plnou sazbu dvakrát: ${a.rub} proti ${jeden.rub}`);
   over(!strop.rub && strop.V.every(t => !/přebytky/.test(t)), 'nad vlastní strop se prodávalo');
   over(!jeden.osy, 'peníze jsou i v týdenní zprávě');
+  over(
+    jeden.V.filter(t => /přebytky/.test(t)).every(t => /: \d+× .+, \+\d+ ₽$/.test(t)),
+    `ve zprávě není, co se prodalo: ${jeden.V.find(t => /přebytky/.test(t))}`
+  );
   const D = srovnejDen(jeden.V).filter(t => /přebytky/.test(t)),
     c = +(/\+([\d\s\u2009]+)/.exec(D[0] || '')?.[1] || '0').replace(/\D/g, '');
   over(D.length === 1 && Math.abs(c - jeden.rub) <= 4, `ve zprávách je ${D} místo ${jeden.rub}`);

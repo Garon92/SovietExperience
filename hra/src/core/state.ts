@@ -288,6 +288,8 @@ export interface City {
   yard?: YardS;
   /** kdy odsud hráč odjel */ left?: number;
   /** 2 = nový generátor podle kraje; bez čísla starý, ať se rozvržení nezmění */ gen?: number;
+  /** Moskva: 1 = čtvrť je dostavěná (world/moskva-husto.ts), 0 = zůstává řídká, protože v ní stojí hráčovy domy */ hust?: 0 | 1;
+  /** kde měl hráč svoje věci, když se čtvrť dostavovala: tam žádný dům nestojí */ zab?: [number, number, number, number][];
   kraj?: string;
   /** 1 malé, 2 střední, 3 velké; cast = která čtvrť velkého města */ vel?: number;
   cast?: number;
@@ -1874,7 +1876,8 @@ export const maxHp = () => Math.max(10, Math.round(mod('hp'))),
   maxKg = () => Math.round(mod('kg')),
   /** Kolik kus přidá na zádech: v Bezedném batohu jídlo nic neváží. */
   vahaKs = (i: string) => (ITEMS[i].food && maJm('bezedny') ? 0 : ITEMS[i].kg),
-  kg = () => kgOf(maJm('bezedny') ? S.inv.filter(s => !it(s).food) : S.inv) + Object.values(S.eq).reduce((a, s) => a + (s ? it(s).kg * 0.5 : 0), 0);
+  /** co je na těle, nese se líp: váží jen půlku */ kgNaSobe = () => Object.values(S.eq).reduce((a, s) => a + (s ? it(s).kg * 0.5 : 0), 0),
+  kg = () => kgOf(maJm('bezedny') ? S.inv.filter(s => !it(s).food) : S.inv) + kgNaSobe();
 /** Co z rychlosti nechá náklad. Nad mezí ubývá plynule (dvojnásobek = o 45 %) a běh vyprchá do 160 %; kilo navíc nikdy nezrychlí. */
 export const tihne = (beh = false, navic = 0) => {
   const p = Math.max(0, (kg() + navic) / Math.max(1, maxKg()) - 1);

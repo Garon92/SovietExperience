@@ -9,6 +9,7 @@ import { STAV, Obzor } from './stavebnice';
 import { SEZ } from './sezona';
 import { BREH } from './breh';
 import { addProp, PropKind } from './props';
+import { okrajMesta } from './mesto-okraj';
 import { patch, pipe, q4, t3, dk, mx, lp, sst, nz, Cl, V3 } from './props-street';
 const PI = Math.PI,
   TAU = PI * 2,
@@ -476,64 +477,6 @@ export function sum2(seed: number) {
     };
   return (x: number, z: number) => f(x, z) * 0.55 + f(x * 2.1 + 9, z * 2.1) * 0.28 + f(x * 4.3, z * 4.3 + 5) * 0.17;
 }
-/** Paneláky za hranou velkoměsta: jen obrys a pár světel. */
-function predmesti(s: Estate, r: Rng) {
-  const g = new GB(s.seed ^ 77),
-    mimo = (x: number, z: number) => !cesta(s, x, z, 6),
-    dum = (x: number, z: number, w: number, h: number, d: number) => {
-      const c = r.pick(['#6e695f', '#757064', '#625f5a', '#7a7060']);
-      g.at(x, 0, z, g => {
-        g.box(w, h, d, c, { j: 0.05 });
-        const nx = Math.floor(w / 2.6),
-          ny = Math.floor(h / 2.8),
-          nd = Math.floor(d / 2.6);
-        for (let j = 0; j < ny; j++) {
-          for (let i = 0; i < nx; i++) {
-            const l = r.ch(0.045),
-              X = -w / 2 + (i + 0.5) * (w / nx),
-              Y = j * 2.8 + 0.9;
-            g.quad(
-              [X - 0.55, Y, d / 2 + 0.03],
-              [X + 0.55, Y, d / 2 + 0.03],
-              [X + 0.55, Y + 1.25, d / 2 + 0.03],
-              [X - 0.55, Y + 1.25, d / 2 + 0.03],
-              l ? '#ffc070' : '#15181b',
-              { e: l ? 0.8 : -0.35 }
-            );
-          }
-          for (let i = 0; i < nd; i++) {
-            const Z = d / 2 - (i + 0.5) * (d / nd),
-              Y = j * 2.8 + 0.9;
-            g.quad(
-              [w / 2 + 0.03, Y, Z + 0.5],
-              [w / 2 + 0.03, Y, Z - 0.5],
-              [w / 2 + 0.03, Y + 1.25, Z - 0.5],
-              [w / 2 + 0.03, Y + 1.25, Z + 0.5],
-              '#15181b',
-              { e: -0.35 }
-            );
-          }
-        }
-        g.at(r.f(-w / 3, w / 3), h, 0, g => g.box(3, 2, 3, c, { j: 0.05 }));
-      });
-    };
-  for (let x = -40; x < s.w + 30;) {
-    const w = r.pick([16, 32, 48, 20]),
-      h = w === 20 ? r.int(12, 16) * 2.8 : r.pick([5, 9, 9]) * 2.8,
-      z = -14 - r.f(0, 10) - (r.ch(0.4) ? 24 : 0);
-    if (mimo(x + w / 2, -1) && mimo(x, -1) && mimo(x + w, -1)) dum(x + w / 2, z, w, h, 12);
-    x += w + r.f(8, 20);
-  }
-  for (let z = -6; z < s.h + 20;) {
-    const d = r.pick([16, 32, 32]),
-      h = r.pick([5, 9, 9, 14]) * 2.8;
-    if (mimo(-1, z + d / 2) && mimo(-1, z) && mimo(-1, z + d)) dum(-15 - r.f(0, 9), z + d / 2, 12, h, d);
-    z += d + r.f(8, 18);
-  }
-  const m = new THREE.Mesh(g.build(), wmat({ snow: SEZ.snih * 0.95, okraj: true }));
-  m.castShadow = m.receiveShadow = true;
-  return m;
-}
 /** Vede tudy za hranu silnice, kolej nebo voda? */
 function cesta(s: Estate, x: number, z: number, o = 2.5) {
   const X = clamp(x, 0, s.w),
@@ -799,9 +742,7 @@ export function obzor(s: Estate, q = 2): THREE.Group {
       G.add(m);
     },
     mesto() {
-      G.add(predmesti(s, r));
-      sada(SEZ.rost === 0 || s.kraj === 'sever' ? 'smrk' : 'briza', 90, { kde: 'JV' });
-      sada('topol', 60, { do: 30 });
+      G.add(okrajMesta(s));
       sada('trava', 200, { do: 24 });
     }
   };

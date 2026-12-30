@@ -36,6 +36,8 @@ export interface MestoO {
   /** true = podél města vede trať, false = koleje sem nevedou a nádraží tu není */ trat?: boolean;
   /** co ve městě ještě svítí, viz divy.ts */ div?: string;
   /** výstaviště: které kraje svítí */ vyst?: VystO;
+  /** Moskva: dostavět prázdná místa (game/svet.ts husta) */ husto?: boolean;
+  /** kde má hráč svoje věci: tam se nestaví */ zab?: [number, number, number, number][];
 }
 const PI = Math.PI,
   VYS: Record<string, number> = {

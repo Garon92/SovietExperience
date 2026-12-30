@@ -149,6 +149,7 @@ export interface WO {
   decl?: string;
   /** totéž pro vertexový shader */ declV?: string;
   frag?: string;
+  /** poslední slovo po osvětlení: třeba mlha, `outgoingLight` je hotová barva */ zaver?: string;
   uni?: Record<string, { value: any }>;
   key?: string;
 }
@@ -191,6 +192,7 @@ export function wmat(o: WO = {}): WMat {
       o.vert ? o.vert.length : 0,
       o.frag ? o.frag.length : 0,
       o.pre ? o.pre.length : 0,
+      o.zaver ? o.zaver.length : 0,
       o.key || ''
     ].join('|');
   m.customProgramCacheKey = () => key;
@@ -299,7 +301,7 @@ export function wmat(o: WO = {}): WMat {
             : ''
       }
       { vec3 em=totalEmissiveRadiance, dl=max(outgoingLight-em,0.); float m=max(dl.r,max(dl.g,dl.b)); /* víc lamp u sebe povrch nespálí do bíla */ if(m>.62) outgoingLight=em+dl*((.62+.62*(1.-exp(-(m-.62)/.62)))/m); }
-      outgoingLight*=uDim;
+      outgoingLight*=uDim; ${o.zaver || ''}
       #include <opaque_fragment>`
       );
   };

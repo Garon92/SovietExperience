@@ -275,11 +275,12 @@ const MEDR0 = T(
 );
 const METRO0 = T(
   [
-    ['KKK0000PPP', 4],
+    ['0000000000', 4],
     ['VVVVVVVVVV', 4]
   ],
-  { K: 'pokladna', P: 'sklad', V: 'vestibul' },
-  'VK V0 VP V!'
+  { V: 'vestibul' },
+  'V!',
+  'V0'
 );
 const METRO1 = T(
   [

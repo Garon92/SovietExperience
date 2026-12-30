@@ -15,6 +15,7 @@ import { patraMetra } from './moskva-metro';
 import { LIGHTS } from './props';
 import { podDomy, stopy, velkeDvory } from './dvorky';
 import { DVORY_M } from './moskva-dvory';
+import { dal, zahusti } from './moskva-husto';
 const PI = Math.PI,
   CH = 4;
 interface Sit {
@@ -617,6 +618,13 @@ function dodelej(m: Stavitel, V: Sit, D: Ctvrt, K: (typeof STAV)[string], n: num
   D.po?.(m, V);
   ulice(m, K, V.S);
   vjezd(m, start, true, -PI / 2, o.jm);
+  if (o.husto) {
+    // nástěnka zůstane u trhu, kde byla vždycky
+    m.nastenka();
+    const rady = V.P.filter((_, j) => D.b[j].length).map(q => [q[0].z0, q[0].z1] as [number, number]),
+      nove = dal(m, rady, V.S, o.cast ?? 0, K);
+    zahusti(m, [...nove, ...dvory], o.cast ?? 0, m.E.seed, o.zab);
+  }
   m.obrubniky();
   const E = dokonci(m),
     lampa = (LIGHTS as Record<string, { color: number }>).lampa_ulice.color,

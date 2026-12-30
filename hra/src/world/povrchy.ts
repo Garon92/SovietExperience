@@ -1,4 +1,5 @@
 // Podlahy a stěny místností druhé generace: kachle, prkna, beton, kámen, mramor, plech, skála.
+import { SEZ } from './sezona';
 import type { GB } from '../render/geo';
 import type { Rng } from '../core/rng';
 import type { RT } from './plan';
@@ -9,6 +10,7 @@ export type Podlaha =
   | 'kachle'
   | 'sach'
   | 'beton'
+  | 'strecha'
   | 'prkna'
   | 'kamen'
   | 'hlina'
@@ -200,14 +202,30 @@ const VEZNI_VSUDE: Partial<Record<RT, Povrch>> = {
   v_podium: { p: 'palubovka', s: 'nater', c: '#241c38' },
   v_sklad: { p: 'beton', s: 'nater', c: '#6a6656' },
   v_tma: { p: 'beton', s: 'nater', c: '#4a4f4c' },
-  v_strecha: { p: 'beton', s: 'beton' }
+  v_strecha: { p: 'strecha', s: 'beton' }
 };
 /** Čím je místnost vyložená. Věže mají v každé čtvrti svoje, ostatní domy se ptají rejstříku. */
-export const povrchDomu = (T: RT, b: { vez?: number; podz?: { d: DruhP } }): Povrch | undefined =>
-  T.startsWith('p_') ? povrchP(T, b.podz?.d) : b.vez == null ? POVRCH[T] : VEZNI[T]?.[b.vez] || VEZNI_VSUDE[T] || POVRCH[T];
+export const povrchDomu = (T: RT, b: { vez?: number; podz?: { d: DruhP }; kind?: string }): Povrch | undefined =>
+  T === 'schody' && b.kind === 'metro'
+    ? { p: 'mramor', s: 'mramor', c: '#a39a86' }
+    : T.startsWith('p_')
+      ? povrchP(T, b.podz?.d)
+      : b.vez == null
+        ? POVRCH[T]
+        : VEZNI[T]?.[b.vez] || VEZNI_VSUDE[T] || POVRCH[T];
 type Q4 = (g: GB, x0: number, y0: number, x1: number, y1: number, z: number, c: string, sh?: [number, number, number, number], j?: number) => void;
 const plocha = (g: GB, x0: number, z0: number, x1: number, z1: number, c: string, j = 0.08, y = 0) =>
   g.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], c, { j });
+/** Nepravidelná skvrna na podlaze. */
+const skvrna = (g: GB, x: number, z: number, R: number, c: string, r: Rng, y: number) => {
+  const n = 9,
+    B = Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * Math.PI * 2,
+        q = R * r.f(0.72, 1.18);
+      return [x + Math.cos(a) * q, y, z - Math.sin(a) * q] as [number, number, number];
+    });
+  for (let i = 0; i < n; i++) g.tri([x, y, z], B[i], B[(i + 1) % n], c, { j: 0.02 });
+};
 /** Jedna dlaždice podlahy 1×1 m. */
 export function podlaha(g: GB, p: Podlaha, x: number, z: number, r: Rng) {
   switch (p) {
@@ -391,8 +409,18 @@ export function podlaha(g: GB, p: Podlaha, x: number, z: number, r: Rng) {
       break;
     case 'beton':
       for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) plocha(g, x + i / 2, z + j / 2, x + (i + 1) / 2, z + (j + 1) / 2, '#6e6b62', 0.07);
-      if (r.ch(0.07)) plocha(g, x + 0.2, z + 0.2, x + r.f(0.5, 0.9), z + r.f(0.5, 0.9), '#33302a', 0.1, 0.004);
+      if (r.ch(0.07)) skvrna(g, x + r.f(0.35, 0.65), z + r.f(0.35, 0.65), r.f(0.22, 0.42), '#57534a', r, 0.004);
       break;
+    case 'strecha': {
+      // pásy lepenky, přeplátované spáry, záplaty z asfaltu a v zimě navátý sníh
+      plocha(g, x, z, x + 1, z + 1, '#54585a', 0.05);
+      plocha(g, x + 0.94, z, x + 1, z + 1, '#3a3d3f', 0.05, 0.004);
+      if ((x * 7 + z * 3) % 11 === 0) plocha(g, x, z + 0.95, x + 0.94, z + 1, '#404446', 0.05, 0.004);
+      if (r.ch(0.09)) skvrna(g, x + r.f(0.3, 0.7), z + r.f(0.3, 0.7), r.f(0.3, 0.7), '#43474a', r, 0.006);
+      const s = Math.sin(x * 0.71 + z * 0.33) + Math.sin(z * 0.93 - x * 0.21 + 1.3) + Math.sin(x * 0.27 - z * 0.52 + 4) * 0.7;
+      if (SEZ.snih > 0.3 && s > 0.75) skvrna(g, x + 0.5, z + 0.5, 0.42 + Math.min(0.5, (s - 0.75) * 0.55), '#c3ced8', r, 0.014 + s * 0.004);
+      break;
+    }
     default:
       for (let i = 0; i < 4; i++) {
         const a = i / 4;

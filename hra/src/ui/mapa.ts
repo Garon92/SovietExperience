@@ -758,6 +758,8 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       cestuji = D.zaCestujici(c),
       nalJ = (nal?.L || []).filter(q => it(q[0]).food).reduce((n, q) => n + q[1], 0),
       ok = !c.ne && !malo && !smrt && !nal?.ne,
+      // vlak: kolik paliva zbude v cíli, ať nikdo nedojede s prázdným tendrem, aniž by o tom věděl
+      zbyde = ok && c.auto?.vag?.length && c.pal && !c.sucho ? D.zbudePaliva(c.auto, c, nal?.L) : null,
       // četu jde poslat jen odtud, kde je koho poslat
       hlas = hl().L.find(q => q.st && !kruh(q) && cilH(q) === id),
       ch = hlas ? chteji(hlas, c.auto || null) : [],
@@ -870,10 +872,19 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                     ? [['zamčené zůstane', O.poRuce(c.pal[0]) - c.pal[2]] as [string, number]]
                     : []),
                   ...(c.auto?.nad ? [['z toho v nádrži', kusu(c.auto.nad)] as [string, string]] : []),
-                  ...(nal?.L.filter(q => q[0] === c.pal![0]).map(q => ['při odjezdu se naloží', kusu(q[1])] as [string, string]) || [])
+                  ...(nal?.L.filter(q => q[0] === c.pal![0]).map(q => ['při odjezdu se naloží', kusu(q[1])] as [string, string]) || []),
+                  ...(zbyde
+                    ? [
+                        [
+                          'v cíli zbude',
+                          `${kusu(Math.round(zbyde.n * 10) / 10)}, na ${cz(Math.floor(zbyde.km / 10) * 10)} km`,
+                          zbyde.km < 100 ? -1 : 0
+                        ] as [string, string, number]
+                      ]
+                    : [])
                 ],
                 nal?.ne || undefined
-              )}>${ic(c.pal[0] === 'uhli' ? 'uhli' : c.pal[0] === 'maso' ? 'meat' : 'fuel')}<span>${it(c.pal[0]).cs.toLowerCase()}</span><b>${kusu(c.pal[2])}/${kusu(c.sucho?.n ?? c.pal[1])}</b></div>`
+              )}>${ic(c.pal[0] === 'uhli' ? 'uhli' : c.pal[0] === 'maso' ? 'meat' : 'fuel')}<span>${it(c.pal[0]).cs.toLowerCase()}</span><b>${kusu(c.pal[2])}/${kusu(c.sucho?.n ?? c.pal[1])}</b></div>${zbyde && zbyde.km < 100 ? `<div class="z" ${T('Dojedeš bez paliva', `V cíli zbude ${zbyde.n ? 'sotva něco' : 'nula'}. Dál se vlak povleče, dokud palivo nekoupíš nebo nenaložíš.`)}>${ic('fuel')}<span>zbude</span><b>${zbyde.n ? kusu(Math.round(zbyde.n * 10) / 10) : 'nic'}</b></div>` : ''}`
             : ''
         }
         ${
