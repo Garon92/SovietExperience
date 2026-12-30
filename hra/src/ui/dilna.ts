@@ -250,7 +250,7 @@ export function oknoDilna(
       const V = vyb();
       if (!s || !V.includes(s)) {
         s = V[0] || null;
-        mat = upr = '';
+        mat = upr = jist = '';
         dil = 0;
       }
       if (!s)
@@ -334,7 +334,7 @@ export function oknoDilna(
         )}>${ic('star')}Zdokonalit</button>`;
       }
       const opr = V.filter(x => !D.braniOprave(G, x)),
-        zvl = D.kolikOprav(G, V),
+        zvl = D.keOprave(G, V).length,
         pod = podradne();
       return `<div class="sl1">${
         opr.length
@@ -381,6 +381,9 @@ export function oknoDilna(
       yl = ho.querySelector('.sl1')?.scrollTop || 0;
     let x = f('[data-t]'),
       nic = false;
+    // potvrzení platí jen pro tlačítko a věc, u které se ukázalo: cokoliv jiného ho zruší
+    const bylo = jist;
+    jist = '';
     if (x) {
       zal = x.dataset.t as 'vyrob';
       audio.sfx('paper', { vol: 0.4 });
@@ -422,9 +425,10 @@ export function oknoDilna(
     } else if ((x = f('[data-hrom]')) && !x.disabled) {
       const k = x.dataset.hrom!;
       if (k === 'oprav') {
-        const n = vyb().filter(q => D.oprav(G, q)).length;
+        // opraví se přesně to, co hlásilo tlačítko: co mezitím vyjde líp nebo se uvolní, počká na další klik
+        const n = D.keOprave(G, vyb()).filter(q => D.oprav(G, q)).length;
         if (n) ui.toast('Opraveno: ' + n, 'wrench', 1);
-      } else if (jist !== k) {
+      } else if (bylo !== k) {
         jist = k;
         audio.sfx('click');
         return kresli();
@@ -443,12 +447,10 @@ export function oknoDilna(
         mat = upr = '';
         dil = 0;
       }
-      jist = '';
       ui.hud();
       G.save();
     } else if ((x = f('[data-v]'))) {
       s = vyb()[+x.dataset.v!];
-      jist = '';
       mat = upr = '';
       dil = 0;
       audio.sfx('click');
@@ -477,12 +479,11 @@ export function oknoDilna(
       } else if (a === 'oprav' && D.oprav(G, s)) ui.toast('Opraveno', 'wrench', 1);
       else if (a === 'zdok') {
         if (G.upgrade(s)) ui.toast(it(s).cs + ': ' + QN[s.q!], 'star', 2);
-      } else if (a === 'roz' && jist !== 'roz' && (Object.values(S.eq).includes(s) || s.q || s.up || s.mt)) {
+      } else if (a === 'roz' && bylo !== 'roz' && (Object.values(S.eq).includes(s) || s.q || s.up || s.mt)) {
         jist = 'roz';
         audio.sfx('click');
         return kresli();
       } else if (a === 'roz') {
-        jist = '';
         const z = D.rozeber(G, s);
         if (z) ui.toast(z.map(([i, n]) => `+${n} ${ITEMS[i].cs}`).join(', '), 'recycle', 1);
         if (z) poRozebrani?.();
@@ -491,7 +492,7 @@ export function oknoDilna(
       ui.hud();
       G.save();
     } else nic = true;
-    if (nic) return;
+    if (nic) return void (jist = bylo);
     kresli();
     const p2 = ho.querySelector('.vy,.su') as HTMLElement | null;
     if (p2) p2.scrollTop = y;

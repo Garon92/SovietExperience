@@ -47,12 +47,14 @@ import { cvic } from './vyvoj';
 import { povest } from './rezie';
 import { pouzijVenku } from './venku';
 import { dejUc } from './ucinky';
+import { okraden } from './moc';
 import { audio } from '../audio/audio';
 import { say, type Npc } from './people';
 import { jeSidlo } from './sefove';
 import { hlidky, hlidkyKdo } from './obsazeni';
 import { mn } from '../core/rod';
 import type { Bld } from '../world/panelak';
+import { odpracuj, stranou } from './prace';
 /** Jedna možnost v malém okénku. p = šance, no = proč to nejde. */
 export interface Volba {
   id: string;
@@ -451,7 +453,7 @@ export async function udelejVchod(G: Game, id: string, kam = 0) {
       ))
     )
       return;
-    if (!opravVchod(G as any, b, sec, id)) return;
+    if (!opravVchod(G as any, b, sec, id)) return void G.ui.toast('Materiál mezitím došel', 'hammer', -1);
     cvic('mec', 40, 'oprava');
     G.xp(40);
     stopaOpravy(G, b, sec, id);
@@ -586,6 +588,7 @@ export async function probourej(G: Game, w: NonNullable<ReturnType<typeof stena>
   G.me.play('idle');
   if (ok === false || G.mode !== 'volno') return;
   G.pass(um('tezZed') ? 4 : 18);
+  if (G.poSmrti()) return;
   S.nrg = clamp(S.nrg - 6, 0, 100);
   (G.c.gone ||= {})[w.k] = 1;
   audio.sfx('build');
@@ -662,15 +665,17 @@ export function kresliPasti(G: Game) {
     G.pastiM.push(m);
   }
 }
-export function polozPast(G: Game, t: Past['t']) {
+/** `s` = kus z batohu, ze kterého past bude: spotřebuje se, až když leží. */
+export function polozPast(G: Game, t: Past['t'], s: St) {
   const { x, z } = G.me;
+  if (!S.inv.includes(s) || !odpracuj(G as never, um('ticPast') ? 0 : 6)) return;
+  take(S.inv, s);
   (G.c.pasti ||= []).push({ k: kdeId(G), x, z, t, moje: 1 });
   audio.sfx('clank', { vol: 0.4 });
   cvic('mec', 32, 'past');
   if (!um('ticPast')) {
     G.me.play('search');
     setTimeout(() => G.mode === 'volno' && G.me.play('idle'), 900);
-    G.pass(6);
   }
   kresliPasti(G);
   G.ui.toast(PASTI[t][0] + ' leží', PASTI[t][1], 1);
@@ -780,7 +785,9 @@ export function sklapla(G: Game, t: Past['t'], x: number, z: number, u: Unit | n
   G.goalAct = null;
   if (t === 'past') {
     G.hurt(R.int(8, 15));
-    dejUc(R.ch(0.35) && !um('lecHoji') ? 'zlom' : 'krvaci', 900);
+    // jaká rána to je, rozhodne past; komu se nic neláme, ten zlomeninu prostě nemá, krvácet kvůli tomu nezačne
+    const zlom = R.ch(0.35);
+    if (!zlom || !um('lecHoji')) dejUc(zlom ? 'zlom' : 'krvaci', 900);
     G.ui.toast('Past!', 'trap', -1);
   } else {
     G.hurt(3);
@@ -825,11 +832,11 @@ export function seberPast(G: Game, p: Past) {
   G.act([[p.x, p.z]], true, () => {
     // než se k ní došlo, mohl do ní někdo šlápnout
     if (!mojePast(G).includes(p)) return G.ui.toast('Past mezitím sklapla', 'trap', -1);
+    if (!odpracuj(G as never, um('ticPast') ? 0 : 3)) return;
     G.c.pasti = G.c.pasti!.filter(q => q !== p);
     add(S.inv, mk(p.t === 'drat' ? 'drat' : p.t, 1));
     audio.sfx('loot');
     kresliPasti(G);
-    G.pass(um('ticPast') ? 0 : 3);
   });
 }
 // ——— zezadu ———
@@ -926,6 +933,11 @@ export function zKapsy(n: Npc): { g: St | null; r: number } {
   if (g) add(S.inv, g);
   return { g, r };
 }
+/** Něco z cizí kapsy opravdu má: počítá se to a svědomí se ozve pokaždé stejně, ať to bylo mlčky, nebo při řeči. */
+export function ukradl(u: Unit) {
+  okraden(u.id);
+  if (stranka('svedomi')) dejUc('svedomi', 900);
+}
 export function okrad(G: Game, u: Unit) {
   kNemu(G, u, smiOkrast, () => {
     kapsaPryc(G, u);
@@ -933,7 +945,7 @@ export function okrad(G: Game, u: Unit) {
     G.me.play('search');
     setTimeout(() => G.mode === 'volno' && G.me.play('idle'), 800);
     G.pass(1);
-    const t = S.stats.okradeno || 0;
+    if (G.poSmrti()) return;
     if (hod(sanceOkrast(G, u), 'kapsa').ok) {
       let s: St | null = null,
         rub = 0;
@@ -953,9 +965,8 @@ export function okrad(G: Game, u: Unit) {
           .join(', ') || 'Prázdno',
         '#f0dca0'
       );
-      if (s || rub) stat('okradeno');
       cvic('tic', 50, 'kapsa');
-      if (stranka('svedomi') && t % 3 === 0) dejUc('svedomi', 900);
+      if (s || rub) ukradl(u);
       return;
     }
     if (u.npc) {
@@ -987,11 +998,12 @@ export async function strelDoOkna(G: Game, k: string) {
     svitilo = G.svetloBytu(b, s, f, n) !== undefined;
   if (!cil) return void G.ui.toast('V okně už nikdo není', 'eye', -1);
   if (!w) return void G.ui.toast('Chce to pušku a náboj', 'gun', -1);
+  // míří se dvě minuty, teprve potom padne rána
+  if (!odpracuj(G as never, 2)) return;
   if (w.z) w.z--;
   else spend([S.inv], it(w).ammo!, 1);
   G.me.play('shoot' as any);
   audio.sfx('rifle');
-  G.pass(2);
   // padne ten, kdo za oknem opravdu stál: uvnitř už ho hráč nepotká
   G.c.dead[cil] = 1;
   cvic('str', 60, 'okno');

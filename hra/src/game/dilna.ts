@@ -9,6 +9,7 @@ import { dilyVeci, druhVeci, hodiSe, MISTDALSICH, opravaZa, puvodni, slozeny, UP
 import { DOVCS, Dov } from '../data/postava';
 import { audio } from '../audio/audio';
 import { cvic } from './vyvoj';
+import { NIC, odpracuj, stranou } from './prace';
 import { R } from '../core/rng';
 import { ponkVsude, rodak } from './pravidla';
 import { jakoNove } from './vliv';
@@ -22,11 +23,8 @@ export function uroven(G: Hra, st: Misto): number {
 }
 /** Doma se bere i ze skladu, venku jen z batohu. */
 export const kolik = (G: Hra, i: string) => volne(S.inv, i) + (G.isHome() ? volne(S.store, i) : 0);
-/** Zaplatí suroviny. Náboje z předělané zbraně zůstanou, stejně jako při rozebrání. */
-export const zaplatSur = (G: Hra, c: [string, number][]) => {
-  const Ls = G.isHome() ? [S.store, S.inv] : [S.inv];
-  for (const [i, n] of c) spend(Ls, i, n);
-};
+/** Z čeho se při práci bere. Náboje z předělané zbraně zůstanou, stejně jako při rozebrání. */
+const zasobyPrace = (G: Hra): St[][] => (G.isHome() ? [S.store, S.inv] : [S.inv]);
 export const mamSur = (G: Hra, c: [string, number][]) => c.every(([i, n]) => kolik(G, i) >= n);
 export const znaPlan = (r: { id: string; plan?: 1 }) => !r.plan || S.plany.includes(r.id);
 /** Co je na výrobu potřeba. Kdo umí domácí prach, dělá náboje bez kovu. */
@@ -185,11 +183,15 @@ export function vyrobVse(G: Hra, r: Recept, k = 1): boolean {
   const L = Object.entries(ber);
   if (G.poSmrti() || !mamSur(G, L)) return false;
   // odloží se ty samé kusy, které by padly: když se práce přeruší, vrátí se maska taková, jaká byla
-  const Ls = G.isHome() ? [S.store, S.inv] : [S.inv];
+  const Ls = zasobyPrace(G);
   for (const [i, n] of L) for (const s of vyndejZe(Ls, i, n)) add(V, s);
-  const ok = Z.kroky.every(([q, n], j) => vyrob(G, q, n, V, j < Z.kroky.length - 1));
   // co zbylo, nebo na co už nedošlo, se vrátí
-  for (const s of V) uloz(G, s);
+  const vrat = () => V.splice(0).forEach(s => uloz(G, s)),
+    pred = G.rozdelano;
+  G.rozdelano = () => (vrat(), pred?.());
+  const ok = Z.kroky.every(([q, n], j) => vyrob(G, q, n, V, j < Z.kroky.length - 1));
+  G.rozdelano = pred;
+  vrat();
   return ok;
 }
 export const minut = (Z: Rozpis) => Z.kroky.reduce((a, [r, k]) => a + r.min * Math.sqrt(k), 0);
@@ -229,8 +231,7 @@ export function uloz(G: Hra, s: St) {
 export function vyrob(G: Hra, r: Recept, k = 1, V?: St[], pol = false): boolean {
   if (G.poSmrti() || brani(G, r, k, !!V)) return false;
   const cena = nutne(r).map(([i, n]) => [i, n * k] as [string, number]);
-  if (V) for (const [i, n] of cena) spend([V], i, n);
-  else zaplatSur(G, cena);
+  if (!odpracuj(G, r.min * Math.sqrt(k), stranou(V ? [V] : zasobyPrace(G), cena))) return false;
   const d = ITEMS[r.out],
     l = r.st === 'ruce' ? 1 : uroven(G, r.st),
     um0 = S.dov[DOVM[r.st]],
@@ -241,7 +242,6 @@ export function vyrob(G: Hra, r: Recept, k = 1, V?: St[], pol = false): boolean 
     if (pol) add(V!, s);
     else uloz(G, s);
   }
-  G.pass(r.min * Math.sqrt(k));
   cvic(DOVM[r.st], 14 + r.lvl * 12 + (r.plan ? 30 : 0), 'v:' + r.id);
   stat('vyrobeno', k);
   S.stats['v:' + r.out] = (S.stats['v:' + r.out] || 0) + k;
@@ -267,10 +267,9 @@ export function vymen(G: Hra, s: St, i: number, m: string): boolean {
   // z čeho se ten díl nedělá, tím se nevymění
   if (!dilyVeci(ITEMS[s.i])[i]?.na.includes(m)) return false;
   const c = cenaDilu(s, i, m);
-  if (G.poSmrti() || !dosah(G, s) || !mamSur(G, c)) return false;
+  if (G.poSmrti() || !dosah(G, s) || !odpracuj(G, 20, stranou(zasobyPrace(G), c))) return false;
   const stare = dily(s),
     st = stare[i];
-  zaplatSur(G, c);
   const zpet = zDilu(s, i);
   if (st && ITEMS[st] && zpet) uloz(G, mk(st, zpet));
   s.mt = stare.map((x, j) => (j === i ? m : x));
@@ -278,7 +277,6 @@ export function vymen(G: Hra, s: St, i: number, m: string): boolean {
   prebytek(s);
   // nový díl zbraň omladí, ale líp než opravou to nepůjde
   s.o = Math.max(Math.min(s.o || 0, dnoOpravy(G)), (s.o || 0) - 12) || undefined;
-  G.pass(20);
   cvic('mec', 40, 'dil:' + s.i + i + m);
   audio.sfx('build');
   G.dress();
@@ -371,11 +369,10 @@ export function uprav(G: Hra, s: St, id: string): boolean {
   // baterka, nůž nebo dalekohled jdou na úpravu jako určitý kus, a až se sundá, vrátí se zase ten
   const kus = UPR[id].need.filter(([i]) => ITEMS[i].slot).map(([i]) => nejhorsi(G, i))[0],
     vzor = kus && { ...kus, n: 1 };
-  zaplatSur(G, UPR[id].need);
+  if (!odpracuj(G, 35, stranou(zasobyPrace(G), UPR[id].need))) return false;
   s.up = [...(s.up || []), id];
   if (vzor) (s.dil ||= {})[id] = vzor;
   prebytek(s);
-  G.pass(35);
   cvic('mec', 70, 'up:' + id);
   audio.sfx('build');
   audio.sfx('loot_rare', { vol: 0.5 });
@@ -385,6 +382,7 @@ export function uprav(G: Hra, s: St, id: string): boolean {
   return true;
 }
 export function sundej(G: Hra, s: St, id: string) {
+  if (G.poSmrti() || !s.up?.includes(id) || !odpracuj(G, 10)) return;
   s.up = (s.up || []).filter(x => x !== id);
   if (!s.up.length) delete s.up;
   prebytek(s);
@@ -397,7 +395,6 @@ export function sundej(G: Hra, s: St, id: string) {
   if (kus) delete s.dil![id];
   if (s.dil && !Object.keys(s.dil).length) delete s.dil;
   audio.sfx('clank');
-  G.pass(10);
   G.dress();
 }
 /** Pod jaké opotřebení se s dnešními schopnostmi dostane. */
@@ -416,27 +413,23 @@ export function braniOprave(G: Hra, s: St): string {
   return '';
 }
 export function oprav(G: Hra, s: St): boolean {
-  if (G.poSmrti() || braniOprave(G, s)) return false;
-  zaplatSur(G, cenaOpravy(s));
+  if (G.poSmrti() || braniOprave(G, s) || !odpracuj(G, 25, stranou(zasobyPrace(G), cenaOpravy(s)))) return false;
   s.o = dnoOpravy(G) || undefined;
-  G.pass(25);
   cvic('mec', 45, 'opr:' + s.i);
   audio.sfx('build');
   G.dress();
   return true;
 }
-/** Kolik z nich se opraví, když se půjde jeden po druhém: co spotřebuje první, to na další už není. */
-export function kolikOprav(G: Hra, V: St[]): number {
+/** Které z nich se opraví, když se půjde jeden po druhém: co spotřebuje první, to na další už není. */
+export function keOprave(G: Hra, V: St[]): St[] {
   const vzato: Record<string, number> = {};
-  let n = 0;
-  for (const s of V) {
-    if (braniOprave(G, s)) continue;
+  return V.filter(s => {
+    if (braniOprave(G, s)) return false;
     const c = cenaOpravy(s);
-    if (c.some(([i, k]) => kolik(G, i) - (vzato[i] || 0) < k)) continue;
+    if (c.some(([i, k]) => kolik(G, i) - (vzato[i] || 0) < k)) return false;
     for (const [i, k] of c) vzato[i] = (vzato[i] || 0) + k;
-    n++;
-  }
-  return n;
+    return true;
+  });
 }
 /** Co z věci zbude. */
 export function zbytky(s: St): [string, number][] {
@@ -478,16 +471,34 @@ export const kdePlan = (i: string): string => {
       : 'Rozeber jeden kus a budeš vědět, jak se dělá.'
     : 'Tohle rozebrat nejde. Plán bývá ve vracích a spotřebičích.';
 };
+/** Co už hráč rozebral dost, to umí vyrobit: hned po posledním kuse, i když mu ke stejnému plánu mezitím stačí kusů míň. */
+export function dozrajiPlany(G: Hra, L = Object.keys(S.stats).flatMap(k => (k.startsWith('roz:') ? [k.slice(4)] : []))) {
+  for (const i of L) {
+    const p = ITEMS[i] && kPlanu(i);
+    if (!p || p[0] < p[1]) continue;
+    const [prvni, ...dalsi] = planyK(i);
+    novyPlan(G, prvni);
+    S.plany.push(...dalsi);
+  }
+}
 export function rozeber(G: Hra, s: St): [string, number][] | null {
   if (G.poSmrti() || !jdeRozebrat(s)) return null;
   const Z = zbytky(s),
-    L = misto(s);
+    L = misto(s),
+    k = Object.keys(S.eq).find(x => S.eq[x as 'zbran'] === s) as 'zbran' | undefined;
+  if (!L && !k) return null;
+  // rozebíraný kus leží rozložený na ponku: než je hotovo, nikdo na něj nesáhne, a když není, složí se zpátky
   if (L) take(L, s, 1);
-  else {
-    const k = Object.keys(S.eq).find(x => S.eq[x as 'zbran'] === s) as 'zbran' | undefined;
-    if (!k) return null;
-    delete S.eq[k];
-  }
+  else delete S.eq[k!];
+  let stranou1 = true;
+  const vrat = () => {
+    if (!stranou1) return;
+    stranou1 = false;
+    if (!L) return void (S.eq[k!] = s);
+    s.n++;
+    if (!L.includes(s)) L.push(s);
+  };
+  if (!odpracuj(G, 15, { ...NIC, vrat })) return null;
   const D = Object.values(s.dil || {});
   for (const [i, n] of Z) {
     const K = D.filter(k => k.i === i);
@@ -496,15 +507,9 @@ export function rozeber(G: Hra, s: St): [string, number][] | null {
   }
   if (s.z! > 0 && it(s).ammo) add(S.inv, { i: it(s).ammo!, n: s.z });
   S.stats['roz:' + s.i] = (S.stats['roz:' + s.i] || 0) + 1;
-  G.pass(15);
   cvic('mec', 26, 'roz:' + s.i);
   audio.sfx('clank');
-  const p = kPlanu(s.i);
-  if (p && p[0] >= p[1]) {
-    const [prvni, ...dalsi] = planyK(s.i);
-    novyPlan(G, prvni);
-    S.plany.push(...dalsi);
-  }
+  dozrajiPlany(G, [s.i]);
   G.dress();
   return Z;
 }

@@ -309,7 +309,7 @@ const bez = () => {},
         const Z = Array.from({ length: kusu }, () => Object.assign(mk('sekera', 1), { o: 90 }));
         S.inv = [...Z, ...(oceli ? [kusy('ocel', oceli)] : [])];
         S.zamky = zam ? ['ocel'] : [];
-        const slib = Di.kolikOprav(G, Z);
+        const slib = Di.keOprave(G, Z).length;
         for (const s of Z) if (!Di.braniOprave(G, s)) Di.oprav(G, s);
         const hotovo = Z.filter(s => !s.o || s.o < 90).length;
         over(oceli < 40 || hotovo === kusu, `sekyr ${kusu}, oceli ${oceli}: opraveno jen ${hotovo}`);

@@ -199,8 +199,7 @@ export function domyTab(ui: Ui, host: HTMLElement) {
     ev.stopPropagation();
     const [k, co] = x.dataset.op!.split('|'),
       [b, s] = k.split('/').map(Number);
-    if (!opravVchod(G, b, s, co as Oprava)) return;
-    G.pass(co === 'el' ? 45 : 90);
+    if (!opravVchod(G, b, s, co as Oprava, co === 'el' ? 45 : 90)) return;
     stopaOpravy(G, b, s, co as Oprava);
     ui.hud();
     G.checkGoals();

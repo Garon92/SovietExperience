@@ -92,7 +92,7 @@ import { trest } from '../../src/ui/karty';
 import { DILY, druhVeci } from '../../src/data/dilna';
 import { RECM } from '../../src/data/kraft';
 import { TJ } from '../../src/data/lide';
-import { ULICE } from '../../src/data/ulice';
+import { ULICE, cenaU } from '../../src/data/ulice';
 import { PROPS } from '../../src/world/props';
 import { mojeRany } from '../../src/game/sila';
 import { mod, maNastroj } from '../../src/core/state';
@@ -243,6 +243,7 @@ const mistoU = (G: any, k: string, od = 0): [number, number] | undefined => {
 const postavU = (G: any, k: string, od = 0) => {
   const m = mistoU(G, k, od);
   if (!m) return;
+  for (const [i, n] of cenaU(k as any)) add(S.store, mk(i, n));
   over(U.polozU(G, { k, novy: true, seed: 1234 + od } as any, m[0], m[1], 0), k + ': nejde postavit');
   return G.city.props.findLast((p: any) => p.ul && p.k === k && !p.off);
 };
@@ -341,6 +342,7 @@ for (const d of PR.STAVENI)
       x = q0.x + 3 + (PROPS[k as 'lavicka'].w % 2) / 2,
       z = q0.z + 3 + (PROPS[k as 'lavicka'].d % 2) / 2;
     for (const p of G.city.props) if (Math.abs(p.x - x) < 5 && Math.abs(p.z - z) < 5 && !p.ul) p.off = true;
+    for (const [i, n] of cenaU(k as any)) add(S.store, mk(i, n));
     over(U.polozU(G, { k, novy: true, seed: 5 } as any, x, z, 0), k + ' na parcelu');
     const q = PR.pozemky(G, d, 60).find(q => q.x === q0.x && q.z === q0.z);
     if (!q) continue;

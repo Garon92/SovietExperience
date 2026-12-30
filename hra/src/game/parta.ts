@@ -16,6 +16,7 @@ import { ucniV, naladaV } from './vliv';
 import { R } from '../core/rng';
 import { podobaParty } from './podoba';
 import { domov } from './svet';
+import { sledujDruzinu } from './pamet';
 import { volnoJmen } from './obyvatele';
 import { zapis } from './denik';
 import { poSmrti } from './ukoly';
@@ -271,6 +272,7 @@ export function vem(q: Crew): boolean {
     if (!d) return false;
     S.parta = S.parta.filter(x => x !== q);
     if (!d.crew.includes(q)) d.crew.push(q);
+    sledujDruzinu();
     cestujeDal(q);
     return true;
   }
@@ -279,6 +281,7 @@ export function vem(q: Crew): boolean {
   // z vlaku, který stojí doma, se volá na lidi z domu, ne z vagonu
   for (const c of Object.values(S.cities)) if (c.crew?.includes(q)) c.crew = c.crew.filter(x => x !== q);
   S.parta.push(q);
+  sledujDruzinu();
   return true;
 }
 /** Někdo z party už nevstane. */

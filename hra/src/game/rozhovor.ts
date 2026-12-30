@@ -75,10 +75,10 @@ import {
 import { BEZ_TERMINU, SLIB, slib, slibChce, slibNe, splnPrani, ukolOd } from './ukoly';
 import { povest, zTabulky } from './rezie';
 import { cvic } from './vyvoj';
-import { obdarovan } from './moc';
+import { obdarovan, okraden } from './moc';
 import { naucJidlo, neumiJidla } from './hrnec';
 import { dejUc, zrusUc } from './ucinky';
-import { kapsaPryc, smiOkrast, sanceOkrast, zKapsy } from './umim';
+import { kapsaPryc, smiOkrast, sanceOkrast, ukradl, zKapsy } from './umim';
 import { kamNovy } from './parta';
 import { uvolniMisto, zaKoho } from './druh';
 import { manzel } from './vztahy';
@@ -832,8 +832,7 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
     if (ok) {
       const { g, r } = zKapsy(n);
       // prázdná kapsa není kořist
-      if (g || r) stat('okradeno');
-      if (stranka('svedomi')) dejUc('svedomi', 1440);
+      if (g || r) ukradl(u);
       return {
         t: '…Říkal' + (S.zena ? 'a' : '') + ' jsi něco?',
         got: g ? [g] : [],
@@ -862,7 +861,7 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
       n.rub -= r;
       pamatuj(c, 'hrozil');
       povest('m', -4);
-      if (g.length || r) stat('okradeno');
+      if (g.length || r) okraden(u.id);
       if (stranka('svedomi')) dejUc('svedomi', 2 * 1440);
       zrada(G);
       pryc();

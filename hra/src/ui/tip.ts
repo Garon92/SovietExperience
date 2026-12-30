@@ -307,8 +307,8 @@ const stack = (e: HTMLElement): St => ({
   i: e.dataset.i!,
   n: +(e.dataset.n || 1),
   q: +(e.dataset.q || 0),
-  m: e.dataset.m ? JSON.parse(e.dataset.m) : undefined,
-  ...(e.dataset.x ? JSON.parse(e.dataset.x) : {})
+  m: e.dataset.mody ? JSON.parse(e.dataset.mody) : undefined,
+  ...(e.dataset.dal ? JSON.parse(e.dataset.dal) : {})
 });
 const KAM: Partial<Record<Slot, string>> = {
   zbran: 'zbraň',
@@ -765,7 +765,9 @@ const znacka: Say = (e, t) => {
     return {
       h: m.l || '',
       p: plny
-        ? 'Víc se nevejde a pás stojí. Postav další sklad, nebo zásoby použij či prodej.'
+        ? s && G.yard.ucpano(s) && G.yard.svujStrop(G.yard.ucpano(s))
+          ? 'Víc jí ve skladu mít nechceš a pás stojí. Zvedni strop, který jsi u ní ve skladu nastavil' + (S.zena ? 'a' : '') + '.'
+          : 'Víc se nevejde a pás stojí. Postav další sklad, nebo zásoby použij či prodej.'
         : s?.po
           ? 'Porucha. Dokud ji nevyřešíš, stroj stojí.'
           : m.c.includes('p')

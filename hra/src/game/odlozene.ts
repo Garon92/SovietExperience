@@ -1,7 +1,8 @@
 // Co si hráč kde odložil: hromádka na zemi nebo cizí skříň. Nic se neztratí, místo je na plánu města i na mapě.
 import type { Game } from './game';
 import type { City, St } from '../core/state';
-import { add, kgOf } from '../core/state';
+import { S, add, it, kgOf, mk } from '../core/state';
+import { maDomov } from './svet';
 import type { P2 } from '../world/level';
 import { mn } from '../core/rod';
 /** Hromádka, kterou udělal hráč sám. */
@@ -69,6 +70,13 @@ export function srovnejVenku(G: Game) {
     const [x, z] = xz.split(',').map(Number);
     if (L.in(x, z) && !L.free(x, z)) presun(k, [x, z], cs);
   }
+  // vlastní past, na kterou se už nedá dojít, protože na ní něco vyrostlo, se vrátí do zásob
+  const mesto = G.base0?.[0] || L.solid,
+    pod = (c.pasti || []).filter(p => p.moje && p.k === 'ulice' && L.in(p.x, p.z) && mesto[L.i(p.x, p.z)]);
+  if (!pod.length) return;
+  c.pasti = c.pasti!.filter(p => !pod.includes(p));
+  for (const p of pod) add(maDomov(c) ? S.store : S.inv, mk(p.t, 1));
+  G.vzkazy.push(`Zpod nové stavby je zpátky: ${pod.map(p => it(p.t).cs.toLowerCase()).join(', ')}`);
 }
 /** Nejbližší volné místo, na které se dá dojít. */
 export function volnoU(L: Game['lvl'], [x, z]: P2, od: P2): P2 {
@@ -80,7 +88,7 @@ export function volnoU(L: Game['lvl'], [x, z]: P2, od: P2): P2 {
 }
 export interface Odlozeno {
   /** dům a vchod; na ulici chybí */ dum?: [number, number];
-  /** dům/vchod/patro */ patro?: string;
+  /** po patrech toho domu: co leží na kterém */ patra?: Map<number, St[]>;
   p?: [number, number];
   /** skříň na ulici: kontejner, bedna, stará lokomotiva */ box?: string;
   L: St[];
@@ -96,8 +104,10 @@ export function odlozeno(c: City | undefined): Odlozeno[] {
     if (venkovni(k)) o[k] = { box: k, L: c.boxes[k] };
     else if (kde === 'ulice') o[k] = { p: q[2].split(',').map(Number) as [number, number], L: c.boxes[k] };
     else {
-      const [b, s] = kde.split('/').map(Number);
-      (o[b + '/' + s] ||= { dum: [b, s], patro: kde, L: [] }).L.push(...c.boxes[k]);
+      const [b, s, f] = kde.split('/').map(Number),
+        q = (o[b + '/' + s] ||= { dum: [b, s], patra: new Map(), L: [] });
+      q.L.push(...c.boxes[k]);
+      q.patra!.set(f, [...(q.patra!.get(f) || []), ...c.boxes[k]]);
     }
   }
   if (!c.odl.length) delete c.odl;

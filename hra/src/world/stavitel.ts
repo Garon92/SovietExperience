@@ -273,7 +273,7 @@ export class Stavitel {
       Z = z0 + h / 2,
       s = this.r.int(1, 1e9);
     if (d.solid) this.zaber(x0, z0, x0 + w, z0 + h, d.h < 1.25 ? 1 : 0);
-    this.E.props.push({
+    const od: Prop = {
       k: k as PropKind,
       x: X,
       z: Z,
@@ -284,7 +284,8 @@ export class Stavitel {
       s: q.s,
       txt: q.txt,
       ...(q.pred && { pred: 1 as const })
-    });
+    };
+    this.E.props.push(od);
     const l = LIGHTS[k];
     if (l && (q.on || k === 'barel' || k === 'ohniste'))
       this.E.lamps.push({
@@ -294,7 +295,8 @@ export class Stavitel {
         color: l.color,
         int: l.int,
         dist: l.dist,
-        flicker: l.flicker
+        flicker: l.flicker,
+        od
       });
     const box = d.box;
     if (box)
@@ -408,7 +410,7 @@ export class Stavitel {
       if (l) {
         const x = p.x + Math.sin(p.ry) * (l.z || 0) + Math.cos(p.ry) * (l.x || 0),
           z = p.z + Math.cos(p.ry) * (l.z || 0) - Math.sin(p.ry) * (l.x || 0);
-        E.lamps = E.lamps.filter(k => Math.hypot(k.x - x, k.z - z) > 0.05);
+        E.lamps = E.lamps.filter(k => (k.od ? k.od !== p : Math.hypot(k.x - x, k.z - z) > 0.05));
       }
       L.boxes = L.boxes.filter(b => b.kind !== p.k || Math.hypot(b.x - q[0], b.z - q[1]) > 0.05);
     }

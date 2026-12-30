@@ -7,7 +7,30 @@ import { rozprchni, najezdPomoc, najezdKonec } from './civil';
 import { jeDomov } from './svet';
 import { Game, Kudy } from './game';
 import { Fight } from './combat';
-import { ceka, S, City, St, Mach, Crew, add, mk, has, volne, dost, zaplat, spend, take, it, stat, clamp, prizen, um, pocasi } from '../core/state';
+import { odpracuj, stranou } from './prace';
+import {
+  ceka,
+  S,
+  City,
+  St,
+  Mach,
+  Crew,
+  add,
+  mk,
+  has,
+  volne,
+  dost,
+  zaplat,
+  spend,
+  take,
+  it,
+  stat,
+  clamp,
+  nahravka,
+  prizen,
+  um,
+  pocasi
+} from '../core/state';
 import { KULOMET, KOPANI, NA_HALDE, Lozisko, VEZ, DELO, REFLEKTOR, STUPNE, UKLID, STROMY, praceUklidu, zbranV } from '../data/vyroba';
 import { PROPS, propBox } from '../world/props';
 import { silaN } from './vyzkum';
@@ -137,8 +160,7 @@ export class Dvur extends Game {
     const Y = this.yard,
       c = Y.fixCost(m),
       dead = m.hp <= 0;
-    if (!c.length || !this.can(c)) return false;
-    this.pay(c);
+    if (!c.length || !odpracuj(this as never, dead ? 5 : 2, stranou([S.store, S.inv], c))) return false;
     m.hp = Y.hpMax(m);
     m.nv ??= 0;
     m.oh = 0;
@@ -152,7 +174,6 @@ export class Dvur extends Game {
     this.e.shake = Math.max(this.e.shake, 0.18);
     this.xp(dead ? 12 : 3);
     stat('opraveno');
-    this.pass(dead ? 5 : 2);
     this.checkGoals();
     this.save();
     return true;
@@ -190,6 +211,7 @@ export class Dvur extends Game {
       this.ui.toast(c.ne, S.nrg < c.nrg ? 'nrg' : 'sekera', -1);
       return false;
     }
+    if (!odpracuj(this as never, c.min)) return false;
     S.nrg = clamp(S.nrg - c.nrg, 0, 100);
     if (P.some(q => !STROMY.has(q.p.k))) audio.sfx('wreck', { vol: 0.6 });
     for (const { i, p } of P) {
@@ -217,7 +239,6 @@ export class Dvur extends Game {
       }
       p.uz = true;
     }
-    this.pass(c.min);
     this.look2();
     this.ui.hud();
     this.save();
@@ -251,14 +272,13 @@ export class Dvur extends Game {
       const ok = await this.ui.busy(1500, NA_HALDE[h.k as Lozisko]?.d || 'Kopu');
       this.lock = false;
       this.me.play('idle');
-      if (!ok || this.mode !== 'volno') return;
+      if (!ok || this.mode !== 'volno' || !odpracuj(this as never, 15)) return;
       S.nrg = clamp(S.nrg - 4, 0, 100);
       L.forEach(([i, n], j) => {
         if (n <= 0) return;
         add(doma ? S.store : S.inv, mk(i, n));
         setTimeout(() => this.ui.float([h.x + 1.5, 1.4, h.z + 1.5], `+${n} ${ITEMS[i].cs}`, '#f0dca0'), j * 200);
       });
-      this.pass(15);
       stat('kopano');
       this.xp(3);
       this.checkGoals();
@@ -978,7 +998,7 @@ export class Dvur extends Game {
   }
   /** Sebere něco ze zásob a utíká s tím pryč. Vorové berou nejdražší. */
   private ukradni(u: Unit, r: Raid, dil: number) {
-    const L = S.store.filter(s => !it(s).slot && !s.jm && s.n >= 1);
+    const L = S.store.filter(s => !it(s).slot && !s.jm && !nahravka(s) && s.n >= 1);
     u.raid!.flee = true;
     // petlice drží, ať u toho hráč stojí, nebo ne
     if (um('zamZavora')) {

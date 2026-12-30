@@ -7,7 +7,7 @@ import { VLAK_X, VLAK_Z } from '../world/souprava';
 import { stupen } from '../data/tuning';
 import { vejde, type Auto } from './obchod';
 import { SYROVE } from '../data/items';
-import { kolikDa, snezTise, snimSam } from './pouziti';
+import { kolikDa, poSoustu, snezTise, snimSam } from './pouziti';
 import { jidloZ, sytost } from './hrnec';
 import { jdeTopit, zatop } from './stanice';
 import { naVlaku, vlakJa } from './souprava';
@@ -121,7 +121,13 @@ export function palubaOdhad(G: Hra, topivo: [string, number][]): (v: number[]) =
   // ešus sytí podle toho, co se do něj navařilo, stejně jako když se doopravdy sní
   const K = kJidlu(G).map(([, s]) => {
     const j = s.i === 'esus' ? jidloZ(s) : null;
-    return { n: s.n, f: j ? sytost(s) : kolikDa(G, s, 'food'), d: j ? { water: j.water, warm: j.warm || 8, nrg: 0 } : it(s), syr: SYROVE.has(s.i) };
+    return {
+      n: s.n,
+      f: j ? sytost(s) : kolikDa(G, s, 'food'),
+      d: j ? { water: j.water, warm: j.warm || 8, nrg: 0 } : it(s),
+      syr: SYROVE.has(s.i),
+      s
+    };
   });
   return v => {
     if (v[1] < PIT) v[1] = PIT + 25;
@@ -132,6 +138,8 @@ export function palubaOdhad(G: Hra, topivo: [string, number][]): (v: number[]) =
       if (q.syr) zatop(G as any, topivo);
       q.n--;
       [q.f, q.d.water || 0, q.d.warm || 0, q.d.nrg || 0].forEach((x, k) => (v[k] = clamp((v[k] || 0) + x, 0, 100)));
+      // co po jídle hřeje nebo přestane, s tím se počítá dál; účinky jsou v odhadu jen vypůjčené
+      poSoustu(G, q.s);
     }
   };
 }

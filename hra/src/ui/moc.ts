@@ -717,9 +717,8 @@ export function trafoPop(ui: Ui, i: number) {
     G.lock = false;
     G.me.play('idle');
     if (cele === false || G.mode !== 'volno') return;
-    const v = M.opravTrafo(G, i);
+    const v = M.opravTrafo(G, i, 70);
     if (v) return ui.toast(v, 'x', -1);
-    G.pass(70);
     p.on = false;
     rozsvitLampu(G.city, p);
     G.view.rechunk(p);

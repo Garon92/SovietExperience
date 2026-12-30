@@ -206,12 +206,13 @@ export function usadVystavu(G: Hra) {
   if (!c.met[id] && !c.dead[id] && !G.street.some(u => u.id === id)) {
     const p = vedle(G, Math.round(v.hlidac[0]), Math.round(v.hlidac[1]), 0, 4);
     if (p) {
-      const N = objednany(id, hash(c.seed + id), '', { vek: 3, zena: true }),
-        u = G.npc(N, p, G.street, 0);
-      N.line = veta(HLIDAC.filter(q => q[0] <= n && (q[0] < 14 || bylM(VODA))).pop()![1], N.f);
+      const u = G.npc(objednany(id, hash(c.seed + id), '', { vek: 3, zena: true }), p, G.street, 0);
       u.ry = u.tr = Math.PI / 4;
     }
   }
+  // co říká, to se mění s každým světlem, i když tu celou dobu stojí
+  const N = G.street.find(u => u.id === id)?.npc;
+  if (N) N.line = veta(HLIDAC.filter(q => q[0] <= n && (q[0] < 14 || bylM(VODA))).pop()![1], N.f);
   const L = v.pav.filter(P => svitiPav(P.k)),
     r = rng(hash(c.seed + '/vyst/' + dayN()));
   for (const P of L) host(G, P);
@@ -297,6 +298,8 @@ export async function rozsvitPavilon(G: Hra, k: string) {
     for (const m of zhasnute(G.city, P.x, P.z)) if ((m.k as string) === 'metro') zapni(G, m);
     G.view.reveal(P.x, P.z, 24);
     const u = host(G, P);
+    // a s ním ti, kdo se na světlo přišli podívat
+    usadVystavu(G);
     if (u) setTimeout(() => G.units.includes(u) && G.ui.float(u.head, veta(REC[k], !!u.npc?.f), '#ffe2b0', true), 700);
     audio.sfx('potlesk', { vol: 0.25 });
     G.ui.banner(KRAJ[k].cs, n === 14 ? 'Všech čtrnáct. Chybí jen voda' : `Svítí ${n} ze 14`);

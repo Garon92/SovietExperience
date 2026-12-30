@@ -1,8 +1,8 @@
 // Věci přidané do hotového města: trafostanice, co zůstalo po vyřešených problémech, velké stavby a rozsvícené lampy.
 // Rozvržení města se tím nemění: hledá se volné místo a nové věci jdou vždycky až na konec seznamu.
 import { vTrati } from './trat-mesta';
-import type { Estate, Prop } from './estate';
-import { PROPS, LIGHTS, naKraji, propBox } from './props';
+import { zaber, type Estate, type Prop } from './estate';
+import { PROPS, LIGHTS, propBox } from './props';
 import type { PropKind, PropDef } from './props';
 import { hash } from '../core/rng';
 import type { P2 } from './level';
@@ -65,13 +65,7 @@ export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { 
     p: Prop = { k: k as PropKind, x, z, ry, seed: (hash(k + x + '/' + z) % 1e9) + 1, on: o.on, ...(o.sta ? { sta: true } : {}) } as Prop,
     { x: a, z: b, w, h } = propBox(p),
     L = E.lvl;
-  if (d.solid || d.kraje)
-    for (let j = b; j < b + h; j++)
-      for (let i = a; i < a + w; i++)
-        if (L.in(i, j) && (d.solid || naKraji(p, i, j))) {
-          L.solid[L.i(i, j)] = 1;
-          L.low[L.i(i, j)] = d.h < 1.25 ? 1 : 0;
-        }
+  zaber(E, p);
   E.props.push(p);
   if (k === 'rampa') uRampy(E, p);
   if (o.on) svetlo(E, p);
@@ -116,7 +110,7 @@ export function svetlo(E: Estate, p: Prop) {
   const l = LIGHTS[p.k];
   if (!l) return;
   const [x, z] = kde(p, l);
-  E.lamps.push({ x, y: l.y, z, color: l.color, int: l.int, dist: l.dist, flicker: l.flicker });
+  E.lamps.push({ x, y: l.y, z, color: l.color, int: l.int, dist: l.dist, flicker: l.flicker, od: p });
 }
 /** Na hrobě se rozhoří svíčka. */
 export function zapal(E: Estate, k: string): Prop | undefined {
@@ -130,7 +124,7 @@ const bezSvetla = (E: Estate, p: Prop) => {
   const l = LIGHTS[p.k];
   if (!l) return;
   const [x, z] = kde(p, l);
-  E.lamps = E.lamps.filter(q => Math.abs(q.x - x) > 0.05 || Math.abs(q.z - z) > 0.05 || Math.abs(q.y - l.y) > 0.05);
+  E.lamps = E.lamps.filter(q => (q.od && q.od !== p) || Math.abs(q.x - x) > 0.05 || Math.abs(q.z - z) > 0.05 || Math.abs(q.y - l.y) > 0.05);
 };
 /** Sudy a ohniště zapálí, nebo je nechá vyhasnout. Vrátí ty, u kterých se něco změnilo. */
 export function ohne(E: Estate, hori: boolean): Prop[] {
@@ -250,7 +244,7 @@ export function dopln(
         if (!p.on) rozsvitLampu(E, p);
       } else {
         p.on = false;
-        E.lamps = E.lamps.filter(l => Math.hypot(l.x - p.x, l.z - p.z) > 3.5);
+        E.lamps = E.lamps.filter(l => (l.od ? l.od !== p : Math.hypot(l.x - p.x, l.z - p.z) > 3.5));
       }
       E.spots.push({
         x: Math.round(p.x),

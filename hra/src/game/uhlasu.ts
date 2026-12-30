@@ -121,8 +121,7 @@ export function usad(G: Hra) {
     const p = vedle(G, sp.x, sp.z, 1, 4);
     if (p) {
       const [jm, vek] = v.kdo!,
-        z = v.maly?.zena,
-        u = G.npc(objednany(uid(v.id), hash(v.id + S.seed), jm, { vek, zena: z == null ? undefined : !!z }), p, G.street, 0);
+        u = G.npc(objednany(uid(v.id), hash(v.id + S.seed), jm, { vek, zena: zenaHlasu(v) }), p, G.street, 0);
       u.hlas = v.id;
       const s = G.city.start || [sp.x + 5, sp.z + 5];
       u.ry = u.tr = Math.atan2(s[0] - p[0], s[1] - p[1]);
@@ -173,6 +172,9 @@ function kolem(G: Hra, v: V, sp: { x: number; z: number }, r: ReturnType<typeof 
 }
 
 // ——— co je slyšet ———
+/** Volá žena? Platí stejně pro hlas v rádiu, pro postavu na místě i pro toho, kdo jde s hráčem. */
+export const zenaHlasu = (v: V): boolean | undefined =>
+  !v.kdo ? undefined : v.maly ? (v.maly.zena != null ? !!v.maly.zena : hash(v.id + 'zena') % 2 === 0) : v.kdo[2] === 'z';
 /** Jak hlas zní; stejný popis dostane rádio i místo. */
 export const vlnaD = (v: V): VlnaD => ({
   id: v.id,
@@ -181,7 +183,7 @@ export const vlnaD = (v: V): VlnaD => ({
   lek: v.lek,
   hra: v.hra,
   kod: v.d === 'cisla' ? kodHlasu(v.id) : undefined,
-  zena: v.maly?.zena != null ? !!v.maly.zena : v.kdo ? /[aá]$/.test(v.kdo[0].split(' ')[0]) : undefined,
+  zena: zenaHlasu(v),
   vek: v.kdo?.[1],
   nal: v.d === 'prosba' || v.d === 'moc' ? -0.7 : v.d === 'nabidka' ? 0.4 : v.d === 'past' ? 0.6 : 0
 });

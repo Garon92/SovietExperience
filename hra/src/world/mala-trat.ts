@@ -332,7 +332,7 @@ export function stavZast(E: Estate, po: boolean, lampa: string, zatar?: 'pan' | 
         c = Math.cos(p.ry),
         s = Math.sin(p.ry);
       if (l)
-        E.lamps.push({ x: p.x + s * (l.z || 0) + c * (l.x || 0), y: l.y, z: p.z + c * (l.z || 0) - s * (l.x || 0), color: l.color, int: l.int, dist: l.dist, flicker: l.flicker }); // prettier-ignore
+        E.lamps.push({ x: p.x + s * (l.z || 0) + c * (l.x || 0), y: l.y, z: p.z + c * (l.z || 0) - s * (l.x || 0), color: l.color, int: l.int, dist: l.dist, flicker: l.flicker, od: p }); // prettier-ignore
     },
     pridej = (k: PropKind, x: number, z: number, o: Partial<Put> = {}) => {
       const p = { k, x, z, ry: 0, seed: hash(k + x) % 9999, ...o } as Put;

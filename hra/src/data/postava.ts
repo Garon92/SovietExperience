@@ -68,7 +68,7 @@ export const SCHOP: Schop[] = [
     ['Kapsa', 'Dlouhé prsty', 'hand', 'Obereš i toho, kdo nespí.'],
     ['Klid', 'Jako doma', 'home', 'Dům kvůli tobě ztrácí o 85 % míň klidu.'],
     ['Past', 'Pastičkář', 'trap', 'Pasti kladeš i rušíš za chůze.'],
-    ['Kradez', 'Nikdo nic neviděl', 'mask', 'Krádeže si nikdo nevšimne.'],
+    ['Kradez', 'Nikdo nic neviděl', 'mask', 'Braní cizích věcí nikdo neuvidí. Koho obíráš o kapsu, ten ano.'],
     ['Zmiz', 'Zmizet', 'flee', 'Z boje se vytratíš, kdy chceš.']
   ]),
   ...A('zam', [
@@ -149,7 +149,7 @@ export const SCHOP: Schop[] = [
     ['Pretah', 'Lepší nabídka', 'people', 'Přetáhneš člověka jiné partě.'],
     ['Maska', 'Cizí průkaz', 'badge', 'Vydáváš se za jinou frakci.'],
     ['Kraj', 'Mluvčí kraje', 'radio', 'Tvoje slovo slyší celý kraj.'],
-    ['Smir', 'Smírčí soudce', 'scales', 'Usmíříš dvě frakce.']
+    ['Smir', 'Smírčí soudce', 'scales', 'Usmíříš dvě frakce. Přízeň jedné druhé nevadí, pašování ano.']
   ]),
   ...A('vel', [
     ['Druhy', 'Ve třech', 'people', 'Vezmeš s sebou druhého parťáka.'],
@@ -263,7 +263,7 @@ export const STRANKY: Stranka[] = [
   { id: 'chrape', s: -1, cs: ['Chrápe', 'Chrápe'], ic: 'sleep', t: 'v noci tě slyší celý vchod' },
   { id: 'svedomi', s: -1, cs: ['Svědomí', 'Svědomí'], ic: 'heart', t: 'krádež tě bude trápit' },
   { id: 'jedlik', s: -1, cs: ['Věčný hlad', 'Věčný hlad'], ic: 'food', t: 'víc jíš i piješ', m: { eat: 35 } },
-  { id: 'kulha', s: -1, cs: ['Kulhá', 'Kulhá'], ic: 'boot', t: 'pomalejší a hlučnější krok', m: { quiet: -18, dodge: -5 } },
+  { id: 'kulha', s: -1, cs: ['Kulhá', 'Kulhá'], ic: 'boot', t: 'hlučnější krok a hůř uhýbáš', m: { quiet: -18, dodge: -5 } },
   { id: 'pije', s: -1, cs: ['Rád si přihne', 'Ráda si přihne'], ic: 'vodka', t: 'láhev v batohu večer nevydrží' },
   { id: 'kratko', s: -1, cs: ['Krátkozraký', 'Krátkozraká'], ic: 'eye', t: 'na dálku míříš hůř', m: { light: -2 } },
   { id: 'tma', s: -1, cs: ['Bojí se tmy', 'Bojí se tmy'], ic: 'dark', t: 've tmě ztrácíš klid' },

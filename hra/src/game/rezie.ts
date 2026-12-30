@@ -548,6 +548,11 @@ function hodiny(G: Hra, min: number, kde?: Kde) {
 /** Nejlepší kvalita, v jaké hráč takovou věc už má; −1 = nemá ji. */
 export const mamQ = (i: string) => Math.max(-1, ...[...Object.values(S.eq), ...S.inv, ...S.store].map(s => (s?.i === i ? s.q || 0 : -1)));
 const prvniVeta = (t: string) => t.split(/(?<=[.!?…])\s/)[0].replace(/\.$/, '');
+/** Kdo po téhle volbě odejde, ten je pryč hned: zavře-li hráč hru dřív, než dočte, na místě už znovu nestojí. */
+function odchazi(G: Hra, k: Kdo) {
+  (k as any).pryc = true;
+  G.c.met[k.u!.id] = 1;
+}
 /** Provede následky a vrátí, co se hráči ukáže. `f` = co se s ním opravdu stalo: zdraví a čas po všech mezích. */
 export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: string[]; boj?: [string, number]; f: Fx } {
   const got: St[] = [],
@@ -733,7 +738,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
       G.druzi.filter(u => L.includes(u.crew!)).forEach(u => G.pustDruha(u));
       for (const m of L.slice(1)) pozn.push(`${m.name.split(' ')[0]} ${m.f ? 'odešla' : 'odešel'} taky`);
     }
-  } else if (f.odejde && k.u) (k as any).pryc = true;
+  } else if (f.odejde && k.u) odchazi(G, k);
   if (f.nal)
     for (const x of [...S.parta, ...(dom && dom !== c ? dom.crew : []), ...c.crew]) {
       x.mood = clamp(x.mood + f.nal, -3, 3);
@@ -756,7 +761,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     if (n) pozn.push(`${n.name} ${S.parta.includes(n) ? 'jde s tebou' : 'počká doma'}`);
     if (d) pozn.push(d > 1 ? `Bydlet k tobě domů: ${mn(d, 'člověk', 'lidé', 'lidí')}` : 'Jde bydlet k tobě domů');
     if (d < zb) pozn.push(n || d ? `Na ${zb - d > 1 ? 'zbytek' : 'dalšího'} už doma není volný byt` : 'Není kam: doma není volný byt');
-    if ((n || d) && k.u && (!k.jde || kdo === k.c)) (k as any).pryc = true;
+    if ((n || d) && k.u && (!k.jde || kdo === k.c)) odchazi(G, k);
   }
   if (f.tip) {
     const t = G.tip(k.c ? ({ c: k.c } as any) : ({ trait: 'poctivy' } as any));

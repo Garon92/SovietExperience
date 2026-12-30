@@ -22,6 +22,7 @@ import { zDaru } from './dary';
 import { verejnych } from './pristav';
 import { lakaU } from './mojeulice';
 import { slysiVsichni } from './vysilani';
+import { odpracuj, stranou } from './prace';
 /** Kolik lidí se vejde do bytu; v domku bydlí celá rodina a počítá se za dva byty. */
 export const NA_BYT = 3;
 /** Kolik lidí bydlí v jedné maringotce. */
@@ -483,14 +484,14 @@ export function opravitJde(G: Hra, b: number, s: number): string {
   return 'nejdřív domovník';
 }
 /** Opraví proud nebo topení ve vchodě. Ráno je to poznat. */
-export function opravVchod(G: Hra, b: number, s: number, co: Oprava): boolean {
+export function opravVchod(G: Hra, b: number, s: number, co: Oprava, min = 0): boolean {
   const c = G.c,
     B = G.city.blds[b],
     cena = cenaOpravy(c, co, B.top?.[s] ?? B.floors, jeDum(B));
   if (opravitJde(G, b, s) || !G.can(cena)) return false;
   const h = G.house(b, s);
   if (h[co]) return false;
-  G.pay(cena);
+  if (!odpracuj(G, min, stranou([S.store, S.inv], cena))) return false;
   h[co] = dayN();
   if (jeDum(B)) h.mine = true;
   if (opraveny(h)) {

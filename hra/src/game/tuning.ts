@@ -5,8 +5,10 @@ import { SLOT, SLOTY, STUP, VELIKOST, jeUprava, stupen, type Stup } from '../dat
 import { CELA, NATER, celoV, naterV, rozloz, sNaterem, type Kam } from '../data/nater';
 import { VYL } from '../data/auta';
 import { jeMale, kMestu, odVlaku } from '../data/mista';
-import { maloPenez, poRuce, plat, zaplatim, type Auto } from './obchod';
-import { zMist } from './koleje';
+import { maloPenez, poRuce, plat, platPredem, zaplatim, type Auto } from './obchod';
+import { zKterych } from './koleje';
+import { dohromady, NIC, odpracuj, stranou } from './prace';
+import { NEDODELAL } from './doprava';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
 import { stat } from '../core/state';
@@ -54,10 +56,10 @@ export function namontuj(G: Hra, a: Auto, slot: string): string {
   if (ne) return ne;
   const d = dalsiSt(a, slot)!,
     c = cenaSt(a, d);
-  if (!plat(c.rub)) return maloPenez();
-  for (const [i, n] of c.c) zMist(i, n);
+  const vrat = platPredem(c.rub);
+  if (!vrat) return maloPenez();
+  if (!odpracuj(G, c.h * 60, dohromady({ ...NIC, vrat }, stranou(zKterych(), c.c)))) return NEDODELAL;
   a.up.push(d.id);
-  G.pass(c.h * 60);
   cvic('mec', 60 + 70 * STUP[d.id].n, 'autoup');
   stat('tuning');
   if (STUP[d.id].n > 1) zapis('train', `${d.cs}: ${(a.jm || 'vlak').toLowerCase() === 'vlak' ? 'vlak' : a.jm} má nový kus`);

@@ -69,14 +69,17 @@ export function mista(G: Hra): Misto[] {
     const en = q.dum && C.entries.find(e => e.b === q.dum![0] && e.sec === q.dum![1]),
       b = q.box ? C.lvl.boxes.find(b => b.id === q.box) : undefined,
       p = q.p || en?.out || (b && ([Math.round(b.x + b.w / 2 - 0.5), b.z + b.d] as const)),
-      f = q.patro ? +q.patro.split('/')[2] : 0;
+      patra = [...(q.patra || [])].sort((a, b) => a[0] - b[0]),
+      // na jednom patře stačí patro, na víc patrech se řekne, kolik toho kde je
+      kde =
+        patra.length > 1 ? patra.map(([f, L]) => `${jmenoPatra(f)} ${L.reduce((a, s) => a + s.n, 0)}×`).join(', ') : jmenoPatra(patra[0]?.[0] || 0);
     if (p)
       o.push({
         id: 'odl' + i,
         cs: 'Odložené věci',
         ic: 'crate',
         p: [p[0], p[1]],
-        t: kolikJe(q.L) + '. ' + (q.dum ? `${jmenoDomu(C.blds[q.dum[0]], q.dum[1])}, ${jmenoPatra(f)}.` : b ? `${b.cs} na ulici.` : 'Leží na ulici.')
+        t: kolikJe(q.L) + '. ' + (q.dum ? `${jmenoDomu(C.blds[q.dum[0]], q.dum[1])}, ${kde}.` : b ? `${b.cs} na ulici.` : 'Leží na ulici.')
       });
   });
   return o;

@@ -192,6 +192,8 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
   const D = jdeVzit(c),
     jmen = S.parta.length + c.crew.length,
     vyb = Object.values(c.stations).reduce((a, n) => a + n * 2, 0),
+    // co kolonu samo netáhne, zabere na korbě místo i s nákladem
+    vezene = vlak ? [] : A.filter(a => silnicni(a) && jedeSam(a) && !vKolone(a, od, kam)),
     str = Math.ceil(D.M.reduce((a, m) => a + plocha(m.k) * 0.9, 0) + D.B.length * 0.12 + D.P.length * 0.08),
     // na plošinu se vejde i vrak, který visí na laně za autem
     Au = A.filter(silnicni).flatMap(a => [a, ...(vlak ? [naLane(a, od) || []].flat() : [])]),
@@ -227,6 +229,18 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
           )
         ]
       : []),
+    ...(vezene.length
+      ? [
+          kus(
+            'auta',
+            'Na korbě',
+            'truck',
+            Math.ceil(vezene.reduce((a, q) => a + (PLOCHA[q.t] || 10) + zabira(q), 0)),
+            vezene.length,
+            'Kolona jede po silnici na benzín. Psi a co potřebuje sníh se jen vezou, i se svým nákladem.'
+          )
+        ]
+      : []),
     kus('sklad', 'Sklad', 'crate', 0, 0, 'Napřed jídlo a topení, pak to nejcennější. Co se nevejde, zůstane v osadě a jde poslat trasou.')
   ];
   // ——— čím se jede ———
@@ -258,7 +272,6 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
     P.den = P.km / 520 + 0.4;
   } else {
     P.stoji = Au.filter(a => !jedeSam(a)).map(a => AUT[a.t].cs);
-    P.veze = Au.filter(a => jedeSam(a) && !N.includes(a)).map(a => AUT[a.t].cs);
     P.svoje = N.reduce((a, q) => a + Math.max(0, kapacita(q) - zabira(q)), 0);
     // jen jestli se tam dá dojet: kolik lidí se vejde, to se počítá z celé kolony
     const c2 = planCesty(G, kam, { id: '~', t: 'zil', kde: od, st: 100, up: [], nak: [] } as Auto, od, false, true);
@@ -290,6 +303,7 @@ export function planSteh(G: Hra, kam: string, v: Volba = {}): StehPlan {
     }
     volno -= k.jede;
   }
+  if (P.K.some(k => k.id === 'auta' && k.ks)) P.veze = vezene.map(a => AUT[a.t].cs);
   P.ne = nejde(G, P, c);
   return P;
 }
@@ -460,7 +474,7 @@ export function prestehuj(G: Hra, P: StehPlan): Vylozeno | null {
   // trofeje, zbraně ze zdí a kouty party se nenechávají nikde
   H.komora = [...pamatky(o), ...(H.komora || [])];
   for (const a of doma(o))
-    if (silnicni(a) ? (P.vlak ? jede('auta') : jedeSam(a)) : poKoleji(a.t) && P.vlak) {
+    if (silnicni(a) ? (P.vlak || (jedeSam(a) && !vKolone(a, o.id, P.kam)) ? jede('auta') : jedeSam(a)) : poKoleji(a.t) && P.vlak) {
       // co visí na laně, jede taky: za autem, nebo na plošině vedle něj
       const vrak = naLane(a, o.id);
       if (vrak) vrak.kde = P.kam;

@@ -4,7 +4,7 @@ import { Level, P2 } from './level';
 import { Splat, BIOMES, Biome } from './ground';
 import { Bld, BK } from './panelak';
 import { SPECIAL, pickTpl, runs, Tpl } from './plan';
-import { PROPS, PropKind, LIGHTS, naKraji, propBox } from './props';
+import { PROPS, PropDef, PropKind, LIGHTS, naKraji, propBox } from './props';
 import type { Lamp } from '../render/engine';
 export interface Prop {
   k: PropKind;
@@ -128,9 +128,24 @@ export const dropProp = (E: Estate, i: number) => {
     L = E.lvl;
   for (let b = z; b < z + h; b++)
     for (let a = x; a < x + w; a++) if (L.in(a, b) && (PROPS[p.k].solid || naKraji(p, a, b))) L.solid[L.i(a, b)] = L.low[L.i(a, b)] = 0;
+  // na místě zmizelé věci už může stát jiná: její políčka zůstanou plná
+  for (const q of E.props) if (!q.off && q !== p) zaber(E, q, { x, z, w, h });
   L.boxes = L.boxes.filter(q => !(q.kind === p.k && q.x === x && q.z === z));
-  E.lamps = E.lamps.filter(l => Math.hypot(l.x - p.x, l.z - p.z) > 1.6);
+  E.lamps = E.lamps.filter(l => (l.od ? l.od !== p : Math.hypot(l.x - p.x, l.z - p.z) > 1.6));
 };
+/** Věc zabere svoje políčka; `v` = jen ta, která leží v tomhle výřezu. */
+export function zaber(E: Estate, p: Prop, v?: { x: number; z: number; w: number; h: number }) {
+  const d = PROPS[p.k] as PropDef;
+  if (!d.solid && !d.kraje) return;
+  const { x, z, w, h } = propBox(p),
+    L = E.lvl;
+  for (let b = Math.max(z, v?.z ?? z); b < Math.min(z + h, v ? v.z + v.h : z + h); b++)
+    for (let a = Math.max(x, v?.x ?? x); a < Math.min(x + w, v ? v.x + v.w : x + w); a++)
+      if (L.in(a, b) && (d.solid || naKraji(p, a, b))) {
+        L.solid[L.i(a, b)] = 1;
+        L.low[L.i(a, b)] = d.h < 1.25 ? 1 : 0;
+      }
+}
 /** Pod čím si hra pamatuje, že věc zmizela. Co k městu přibylo později, nemá stálé pořadí a pozná se podle místa. */
 export const klicVeci = (E: Estate, i: number) => (E.stale === undefined || i < E.stale ? 'p' + i : podleMista(E.props[i]));
 const podleMista = (p: Prop) => `v|${p.k}|${p.x.toFixed(1)}|${p.z.toFixed(1)}`;
@@ -278,7 +293,8 @@ export function makeEstate(seed: number, o: { biome?: string; ruin?: number; fir
       Z = z0 + h / 2,
       s = r.int(1, 1e9);
     if (d.solid) mark(x0, z0, x0 + w, z0 + h, d.h < 1.25 ? 1 : 0);
-    E.props.push({ k, x: X, z: Z, ry, seed: s, on: q.on, broken: q.broken });
+    const od: Prop = { k, x: X, z: Z, ry, seed: s, on: q.on, broken: q.broken };
+    E.props.push(od);
     const l = LIGHTS[k];
     if (l && (q.on || k === 'barel' || k === 'ohniste'))
       E.lamps.push({
@@ -288,7 +304,8 @@ export function makeEstate(seed: number, o: { biome?: string; ruin?: number; fir
         color: l.color,
         int: l.int,
         dist: l.dist,
-        flicker: l.flicker
+        flicker: l.flicker,
+        od
       });
     if ((d as any).box)
       lvl.boxes.push({ id: 'u' + lvl.boxes.length, kind: k, cs: d.cs, x: x0, z: z0, w, d: h, tbl: (d as any).box, seed: s, h: d.h });

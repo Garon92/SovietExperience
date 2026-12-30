@@ -97,6 +97,106 @@ function drzVykup() {
   [S.store, S.inv, S.rub, G.c.min] = puvodni;
   return vady;
 }
+/** Běží ve hře: klik v batohu vybere přesně ten kus a „Opravdu?“ platí jen pro zbraň, u které se hráč ptal. */
+function presnyKus() {
+  const { G, ui, S } = se,
+    vady = [],
+    puvodni = [S.store, S.inv, S.eq, G.c.stations],
+    b = s => document.querySelector(s),
+    tahni = s => (b(s) ? (b(s).click(), true) : (vady.push('chybí ' + s), false));
+  ui.cur && ui.close(true);
+  G.mode = 'volno';
+  G.lock = false;
+  try {
+    const kusy = [
+      { i: 'voda', n: 1 },
+      { i: 'sekera', n: 1, o: 30 },
+      { i: 'nuz', n: 1, up: ['poutko'] },
+      { i: 'esus', n: 1, u: ['borsc', '72'] },
+      { i: 'nuz', n: 1, jm: 'chirurg' },
+      { i: 'sekera', n: 1, m: [['hit', 5]] }
+    ];
+    S.store = [];
+    S.eq = {};
+    S.inv = kusy.slice();
+    ui.bag('sklad');
+    const nazvy = new Set();
+    for (const s of kusy) {
+      const e = [...document.querySelectorAll('.btv [data-k^="inv:"]')].find(e => e.dataset.i === s.i && shoda(e, s));
+      if (!e) {
+        vady.push('v batohu není ' + s.i);
+        continue;
+      }
+      e.click();
+      nazvy.add(b('.vyd h3')?.textContent);
+    }
+    if (nazvy.size < 5) vady.push(`šest různých věcí a vybralo se jen: ${[...nazvy]}`);
+    ui.close(true);
+    // potvrzení se nesmí přenést z jedné zbraně na druhou, ani přes výrobu
+    S.eq = { zbran: { i: 'sekera', n: 1, q: 4 } };
+    S.inv = [{ i: 'brokovnice', n: 1, q: 1 }];
+    G.c.stations = { ...G.c.stations, ponk: 3, zbrojnice: 3 };
+    ui.dilna('vybava');
+    const jmeno = () => b('.de .nz b')?.textContent,
+      tl = () => b('[data-a="roz"]')?.textContent;
+    tahni('[data-v="1"]');
+    const prvni = jmeno();
+    tahni('[data-a="roz"]');
+    if (tl() !== 'Opravdu?') vady.push('rozebrání se neptá');
+    tahni('[data-v="0"]');
+    if (jmeno() === prvni) vady.push('druhá zbraň se nevybrala');
+    if (tl() === 'Opravdu?') vady.push('potvrzení platí i pro jinou zbraň');
+    tahni('[data-a="roz"]');
+    if (!S.eq.zbran && !S.inv.some(s => s.i === 'sekera')) vady.push('jiná zbraň se rozebrala na první klik');
+  } finally {
+    ui.cur && ui.close(true);
+    [S.store, S.inv, S.eq, G.c.stations] = puvodni;
+  }
+  return vady;
+  function shoda(e, s) {
+    const d = JSON.parse(e.dataset.dal || '{}');
+    return (d.jm || '') === (s.jm || '') && (d.o || 0) === (s.o || 0) && !!d.up === !!s.up && !!d.u === !!s.u && !!e.dataset.mody === !!s.m;
+  }
+}
+/** Běží ve hře: každý, koho drží pán, má nahoře vlastní znamení a klik otevře právě jeho. */
+async function vykupne() {
+  const { G, ui, S } = se,
+    vady = [],
+    puvodni = S.pani,
+    spust = G.spust;
+  ui.cur && ui.close(true);
+  G.mode = 'volno';
+  G.lock = false;
+  try {
+    const m = (id, cs) => ({ typ: 'stroj', id, cs, do: G.nid() + 5, m: { k: 'pec', x: 0, z: 0, ry: 0, id: +id, hp: 10 } });
+    S.pani = { ...S.pani, sever: { ...S.pani?.sever, ma: [m('71', 'Pec první'), m('72', 'Pec druhá')] } };
+    ui.hud();
+    // lišta se překreslí s dalším snímkem
+    for (let i = 0; i < 60 && !document.querySelector('[data-a="zpet"]'); i++) await new Promise(d => setTimeout(d, 25));
+    const L = [...document.querySelectorAll('[data-a="zpet"]')];
+    if (L.length !== 2) vady.push(`drží dva stroje, nahoře je ${L.length} znamení`);
+    let co;
+    G.spust = q => ((co = q.s?.id), true);
+    L.forEach((e, i) => {
+      co = undefined;
+      // hra mezitím běží: co se v ní otevřelo, to s tímhle nesouvisí
+      ui.cur && ui.close(true);
+      G.mode = 'volno';
+      G.lock = false;
+      const z = document.querySelectorAll('[data-a="zpet"]')[i] || e;
+      z.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+      z.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
+      z.click();
+      if (co !== 'zpet:7' + (i + 1)) vady.push(`znamení ${i + 1} otevřelo ${co}: ${[G.lock, G.mode, ui.cur, ui.zar.on, ui.st.on, !!z.isConnected]}`);
+    });
+  } finally {
+    G.spust = spust;
+    S.pani = puvodni;
+    ui.cur && ui.close(true);
+    ui.hud();
+  }
+  return vady;
+}
 /** Běží ve hře: otevře jedno okénko po druhém. */
 async function projdi(STROJE) {
   const { G, ui, S, T } = se,
@@ -236,7 +336,7 @@ await Promise.all(
         }
         const o = await p.eval(`await (async () => { ${zmer}; return await (${projdi})(${JSON.stringify(STROJE)}); })()`);
         for (const t of [...new Set(o.vady)]) vada(kde + t);
-        for (const t of await p.eval(`(${drzVykup})()`)) vada(kde + t);
+        for (const f of [drzVykup, presnyKus, vykupne]) for (const t of await p.eval(`await (${f})()`)) vada(kde + t);
         if (o.bez.length > 6) vada(`${kde}bez okénka: ${o.bez}`);
         // dvě velikosti běží naráz: napřed přečíst, pak teprve přičíst
         const kolik = await p.eval('window.OKEN');

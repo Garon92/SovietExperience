@@ -6,6 +6,7 @@ import { audio } from '../audio/audio';
 import { S, um } from '../core/state';
 import { CESTY, DOV, Dov, DOVN, dvojice, PRAHY, SCH } from '../data/postava';
 import { cekaUroven, cestaJde, cestSmi, vezmi } from '../game/vyvoj';
+import { dozrajiPlany } from '../game/dilna';
 import { mody } from './pas';
 import { ATTR, Attr } from '../data/rules';
 import { VLASTNOSTI, STUPNE } from '../data/postava';
@@ -125,6 +126,7 @@ export function vyvojOkno(U: Panels) {
       if (vezmi(v)) {
         audio.sfx('level_up');
         U.toast(SCH[v].cs, SCH[v].ic, 2);
+        dozrajiPlany(U.G as any);
         v = '';
         const n = S.volby[0];
         if (n) d = n[0];

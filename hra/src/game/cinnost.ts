@@ -15,6 +15,7 @@ import { jeByty, jeDum, obytny } from '../world/domy';
 import { sezona } from '../world/sezona';
 import { audio } from '../audio/audio';
 import { veta } from './lide';
+import { dalekKrok } from './plizeni';
 import { lezi, zdravy } from './parta';
 
 const OHNE = ['barel', 'ohniste'],
@@ -467,15 +468,16 @@ export function usadDoma(G: Game, F: Floor, jen?: Unit[]) {
     if (s && kde && h % 7 === 4) {
       u.at(...kde);
       zacni(u, 'prace', kSobe(u, s.x, s.z));
-    } else if (u.side === 'npc' && R0 && (R0.flat || !byt)) {
-      // zbytek se prochází po bytě
-      u.st = 'bloudi';
-      u.spd = 1.3;
-      u.home = F.rooms
-        .filter(q => (byt ? q.flat === R0.flat && q.type !== 'koupelna' : q === R0))
-        .flatMap(q => q.cells.filter(p => F.lvl.free(...p)));
-    }
+    } else if (u.side === 'npc') prochazi(F, u, byt);
   }
+}
+/** Zbytek se prochází po bytě. */
+function prochazi(F: Floor, u: Unit, byt: boolean) {
+  const R0 = F.room(u.x, u.z);
+  if (!R0 || (!R0.flat && byt)) return;
+  u.st = 'bloudi';
+  u.spd = 1.3;
+  u.home = F.rooms.filter(q => (byt ? q.flat === R0.flat && q.type !== 'koupelna' : q === R0)).flatMap(q => q.cells.filter(p => F.lvl.free(...p)));
 }
 /** Zvedne se od toho, co dělal. */
 /** Parta ve vlaku: nechodí hráči v patách, ale sedne si, v noci si lehne a občas se projde. */
@@ -552,7 +554,13 @@ export function zij(G: Game, u: Unit) {
   if (u.cin === 'spi') {
     // raněného nikdo nebudí
     if (u.stune) return;
-    const hluk = !G.me.moving || d > 7 ? 0 : (G.me.run ? 0.16 : G.me.pliz ? 0.004 : 0.035) * Math.max(0.2, 1 - S.dov.tic / 110);
+    // ráno vstane sám a nikdo za to nemůže
+    if (!spiSe()) {
+      vstan(u);
+      if (u.side === 'npc' && G.floor) prochazi(G.floor, u, jeByty(G.floor.b) || jeDum(G.floor.b));
+      return;
+    }
+    const hluk = !G.me.moving || d > 7 || !dalekKrok(G) ? 0 : (G.me.run ? 0.16 : G.me.pliz ? 0.004 : 0.035) * Math.max(0.2, 1 - S.dov.tic / 110);
     if (hluk && R.ch(hluk)) vzbud(G, u);
     return;
   }

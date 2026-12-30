@@ -45,7 +45,7 @@ const POMOC = `
 window.TL = () => [...document.querySelectorAll('#wn .w button, #wn .mp button, #wn .w [data-t], #wn .w [data-a], #wn .w [data-x], #st button')].filter(b => {
   if (b.disabled || b.closest('[disabled]') || !b.offsetWidth || /\\bon\\b/.test(b.className)) return false;
   // data-x nese i pojmenovaná věc: její obrázek není tlačítko
-  if (/^{/.test(b.dataset.x || '') && !b.dataset.k) return false;
+  if (/^{/.test(b.dataset.dal || '') && !b.dataset.k) return false;
   const c = getComputedStyle(b);
   return c.visibility !== 'hidden' && c.pointerEvents !== 'none' && +c.opacity > 0.1;
 });

@@ -5,7 +5,7 @@ import { Game } from '../../src/game/game';
 import { POV } from '../../src/data/postava';
 import { postav } from '../../src/game/svet';
 import { denDomova } from '../../src/game/domov';
-import { stropy, opravVchod, prepocti, dniJidla, prace } from '../../src/game/obyvatele';
+import { cenaOpravy, stropy, opravVchod, prepocti, dniJidla, prace } from '../../src/game/obyvatele';
 import { vynosDomu, zapisDruhy, VYNOS } from '../../src/game/vynosy';
 
 let zle = 0;
@@ -53,6 +53,8 @@ function mesto(lidi: number, chleba: number, gastro: boolean) {
     lit() {},
     house: () => c.houses[key]
   };
+  for (const op of ['el', 'top'] as const)
+    for (const [i, n] of cenaOpravy(c, op, city.blds[b].top?.[sec] ?? city.blds[b].floors)) S.store.push({ i, n } as any);
   for (const op of ['el', 'top']) if (!opravVchod(G, b, sec, op as any)) throw new Error('Nevyšla oprava ' + op);
   c.stations = { palanda: 3, vysilacka: 1, truhlik: 3 };
   if (gastro) {

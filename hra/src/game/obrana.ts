@@ -2,7 +2,7 @@
 // Počítá se jen z toho, co je v uložené hře, takže stejně platí doma, z cizího města, na cestě i v testu.
 import { darPodz } from './podzemi';
 import { dilKraje } from './zastavky';
-import { S, City, Crew, Mach, St, clamp, dayN, has, it, mod, prizen, spend, take, um } from '../core/state';
+import { S, City, Crew, Mach, St, clamp, dayN, has, it, mod, nahravka, prizen, spend, take, um } from '../core/state';
 import { nocniDvur } from './dvory';
 import { najezdSila } from './vliv';
 import { KOUR_NAJEZD, KULOMET, STAVBY, STUPNE, Stavba, zbranV } from '../data/vyroba';
@@ -110,7 +110,10 @@ export function odhad(d: Dvorek, t: Tah, n = kolik(d, t), navic = 0): Odhad {
   if (prizen('armada') >= 4) o += 26;
   o +=
     V.reduce((a, m) => a + zbranV(m).dmg * zbranV(m).dost ** 0.5, 0) * 14 * Q.kul * (1 + silaN('n_palba')) +
-    Math.min(3, d.bezi('delo')) * (1 + silaN('n_palba')) * (t === 'zhari' ? 26 : 11) * (has(d.sklad, 'voda') > 3 ? 1 : 0.2);
+    Math.min(3, d.bezi('delo')) *
+      (1 + silaN('n_palba')) *
+      (t === 'zhari' ? 26 : 11) *
+      (has(d.sklad, 'voda') > 3 ? 1 : has(d.sklad, 'voda') ? 0.2 : 0);
   // houkání do mlhy i do ticha: kdo se spoléhá na to, že o něm nikdo neví, ten uteče
   if (d.bezi('sirena')) o *= t === 'tisi' || t === 'mlha' ? 1.6 : 1.12;
   if (t === 'zvedove' && lit) o *= 2;
@@ -191,7 +194,7 @@ export function skoda(d: Dvorek, t: Tah, zle: number, zavora = false): Skoda {
         if (g) o.vzal.push(`${g.n}× ${it(g).cs}`);
       }
     },
-    veci = (f: (s: St) => boolean) => d.sklad.filter(s => s.n >= 1 && !s.jm && !it(s).slot && f(s)),
+    veci = (f: (s: St) => boolean) => d.sklad.filter(s => s.n >= 1 && !s.jm && !nahravka(s) && !it(s).slot && f(s)),
     cenne = () => veci(() => true).sort((a, b) => it(b).val * b.n - it(a).val * a.n);
   if (J === 'kouka') return o;
   if (J === 'jidlo')
@@ -264,7 +267,7 @@ export function spotreba(d: Dvorek, t: Tah, n: number) {
   const c = d.c,
     K = stroje(c).filter(m => m.k === 'kulomet' && m.hp > 0 && m.am);
   for (const m of K) vystrel(m, Math.min(m.am!, Math.ceil((n * 5) / K.length)));
-  if (t !== 'smecka' && d.bezi('delo')) spend([d.sklad], 'voda', Math.min(has(d.sklad, 'voda'), n));
+  if (d.bezi('delo')) spend([d.sklad], 'voda', Math.min(has(d.sklad, 'voda'), n));
   let min = Math.ceil(n / 2);
   c.pasti = (c.pasti || []).filter(p => p.k !== 'ulice' || min-- <= 0);
 }

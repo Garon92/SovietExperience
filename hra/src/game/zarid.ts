@@ -12,6 +12,7 @@ import { PROPS, type PropKind } from '../world/props';
 import { obrys, type Put } from '../world/interior';
 import { jeStanice, kdeStoji } from './stanice';
 import { maDomov } from './svet';
+import { odpracuj, stranou } from './prace';
 type G = Hra;
 /** Kus uložený v komoře. */
 export interface Kus extends Pamet {
@@ -144,9 +145,8 @@ export function poloz(G: G, v: VRuce, x: number, z: number, ry: number): boolean
     R = F.room(x, z);
   if (!R) return false;
   if (v.novy) {
-    const c = cenaKusu(v.k);
-    if (!G.can(c)) return false;
-    G.pay(c);
+    // napřed se to stluče, a teprve hotové to stojí
+    if (!odpracuj(G as never, 20, stranou([S.store, S.inv], cenaKusu(v.k)))) return false;
   }
   if (v.zbr) {
     if (!sundejZeSkladu(v.zbr)) return false;
@@ -236,7 +236,7 @@ export function odnes(G: G, b: Box) {
     G.me.play('idle');
     if (!ok || G.mode !== 'volno' || mojeByty(G).includes(byt(G, { room: b.room! }))) return;
     const p = G.floor!.puts.find(q => q.k === b.kind && Math.abs(q.x - b.x - b.w / 2) < 0.1 && Math.abs(q.z - b.z - b.d / 2) < 0.1);
-    G.pass(minutOdnest(b));
+    if (!odpracuj(G as never, minutOdnest(b))) return;
     S.nrg = clamp(S.nrg - 3 - b.w * b.d, 0, 100);
     G.calm(G.rule('ticho') ? -10 : -4, 'Stěhuješ jim nábytek', 'presun');
     G.svedek(1.3);

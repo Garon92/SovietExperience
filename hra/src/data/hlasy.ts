@@ -31,7 +31,7 @@ export interface Velky {
   /** co přivezeš: věci, nebo @ikona:popis */ vez: string[];
   /** věta na mapě */ t: string;
   /** co chtějí */ chce?: [string, number][];
-  /** jméno a věk (0 mladý až 3 starý) */ kdo?: [string, number];
+  /** jméno, věk (0 mladý až 3 starý) a jestli je to žena: ze jména se to poznat nedá */ kdo?: [string, number, ('m' | 'z')?];
   /** co se děje na místě */ s: string;
   o: Vol[];
   /** co pak stojí doma a co tam dělá */ dar: [string, string, Dava?];
@@ -76,7 +76,7 @@ export const VELKE: Velky[] = [
     'Jediný komín, ze kterého se ještě kouří.',
     {
       chce: [['uhli', 5]],
-      kdo: ['Šura Zimina', 2],
+      kdo: ['Šura Zimina', 2, 'z'],
       s: '„Uhlí máme do půlnoci. Pak už jen školní lavice.“',
       o: [
         V(
@@ -203,7 +203,7 @@ export const VELKE: Velky[] = [
     'Kostel bez jediného hřebíku a za ním tma.',
     {
       hra: 'harmonika',
-      kdo: ['Gavrila Onežský', 3],
+      kdo: ['Gavrila Onežský', 3, 'm'],
       s: '„Hraju, aby led věděl, že tu někdo je.“',
       o: [
         V(
@@ -243,7 +243,7 @@ export const VELKE: Velky[] = [
     {
       trasa: ['vorkuta', 'inta', 'pecora', 'uchta', 'syktyvkar', 'kotlas'],
       den: 2,
-      kdo: ['Strojvedoucí Fedot', 2],
+      kdo: ['Strojvedoucí Fedot', 2, 'm'],
       s: '„Topič mi umrzl. Kdo chvíli přikládá, ten jede.“',
       o: [
         V(
@@ -293,7 +293,7 @@ export const VELKE: Velky[] = [
         ['mouka', 3],
         ['cukr', 2]
       ],
-      kdo: ['Klavdija Tulská', 2],
+      kdo: ['Klavdija Tulská', 2, 'z'],
       s: '„Peču z posledního pytle. Zítra by šla pec vyhasnout.“',
       o: [
         V(
@@ -446,7 +446,7 @@ export const VELKE: Velky[] = [
     'Bílé zdi a modré kopule. Jedna chybí.',
     {
       hra: 'zvony',
-      kdo: ['Zvoník Pimen', 3],
+      kdo: ['Zvoník Pimen', 3, 'm'],
       s: '„Zvoním na každého, kdo už nepřijde. Dneska jsem čekal tebe.“',
       o: [
         V('Zatáhnout za provaz', 'bell', 100, { t: 'Slyšeli to až na druhém břehu. Rozsvítili.', hl: 1, pov: { k: 12, m: 10 }, nal: 0.5, xp: 90 }),
@@ -498,7 +498,7 @@ export const VELKE: Velky[] = [
     'Prám uprostřed řeky a na něm lucerna.',
     {
       chce: [['lano', 2]],
-      kdo: ['Převozník Osip', 3],
+      kdo: ['Převozník Osip', 3, 'm'],
       s: '„Druhý den tam stojí. Přestali už i mávat.“',
       o: [
         V(
@@ -656,7 +656,7 @@ export const VELKE: Velky[] = [
       trasa: ['kazan', 'uljanovsk', 'kujbysev', 'saratov', 'volgograd', 'astrachan'],
       den: 2,
       obd: [1, 2, 3],
-      kdo: ['Kapitánka Nonna', 2],
+      kdo: ['Kapitánka Nonna', 2, 'z'],
       s: '„Jezdíme dokola. Dokud se tančí, nic se nestalo.“',
       o: [
         V('Zatančit si', 'music', 100, {
@@ -748,7 +748,7 @@ export const VELKE: Velky[] = [
     'V noci je tu vidět na čtení.',
     {
       chce: [['srot', 10]],
-      kdo: ['Kovář Demid', 2],
+      kdo: ['Kovář Demid', 2, 'm'],
       s: '„Pec nesmí vychladnout. Od toho je to pec.“',
       o: [
         V('Helmu', 'shield', 100, { t: 'Ještě teplá. Uvnitř má vyklepané tvoje jméno.', hl: 1, give: 'helma', xp: 70 }, undefined, {
@@ -890,7 +890,7 @@ export const VELKE: Velky[] = [
     'Celá hala dýchá v tříčtvrtečním taktu.',
     {
       hra: 'plechy',
-      kdo: ['Mistrová Arina', 2],
+      kdo: ['Mistrová Arina', 2, 'z'],
       s: '„Buchary jedou naprázdno. Tak ať aspoň hrajou.“',
       o: [
         V(
@@ -960,7 +960,7 @@ export const VELKE: Velky[] = [
     'Věž, u které má být světlo. Není.',
     {
       chce: [['zapalky', 1]],
-      kdo: ['Vrtmistr Ševket', 1],
+      kdo: ['Vrtmistr Ševket', 1, 'm'],
       s: '„Plyn jde. Jen to nikdo nedokáže zapálit a neutéct.“',
       o: [
         V(
@@ -1033,7 +1033,7 @@ export const VELKE: Velky[] = [
     'Uprostřed zimy zelené světlo.',
     {
       hra: 'flasinet',
-      kdo: ['Docentka Vesna', 2],
+      kdo: ['Docentka Vesna', 2, 'z'],
       s: '„Palmám pouštím valčíky. Mrkvi to je jedno.“',
       o: [
         V('Pomoct jí přesadit', 'plant', 100, {
@@ -1147,7 +1147,7 @@ export const VELKE: Velky[] = [
     {
       trasa: ['omsk', 'novosibirsk', 'kemerovo', 'novokuzneck', 'barnaul', 'rubcovsk'],
       den: 2,
-      kdo: ['Velitelka Tamara', 1],
+      kdo: ['Velitelka Tamara', 1, 'z'],
       s: '„Zásoby máme. Důvod jet dál ne. Máš nějaký?“',
       o: [
         V(
@@ -1208,7 +1208,7 @@ export const VELKE: Velky[] = [
         ['lano', 1],
         ['soucastky', 2]
       ],
-      kdo: ['Hrázná Ulja', 1],
+      kdo: ['Hrázná Ulja', 1, 'z'],
       s: '„Dole nikdo spát nejde. Koukají nahoru.“',
       o: [
         V(
@@ -1318,7 +1318,7 @@ export const VELKE: Velky[] = [
     'Bílo, ticho a jedny rovné stopy.',
     {
       hra: 'led',
-      kdo: ['Rybář Bajar', 3],
+      kdo: ['Rybář Bajar', 3, 'm'],
       s: '„Vrtám díry podle sluchu. Tahle ještě ladí do moll.“',
       o: [
         V('Přiložit ucho k ledu', 'ear', 100, {
@@ -1404,7 +1404,7 @@ export const VELKE: Velky[] = [
     {
       trasa: ['krasnojarsk', 'acinsk', 'tajset', 'bratsk', 'ust-kut', 'irkutsk'],
       den: 2,
-      kdo: ['Principál Arkadij', 2],
+      kdo: ['Principál Arkadij', 2, 'm'],
       s: '„Nemáme diváky. Medvěd už to bere osobně.“',
       o: [
         V('Zahrát si diváka', 'people', 100, {
@@ -1452,7 +1452,7 @@ export const VELKE: Velky[] = [
     'Kouř stojí rovně. Bude ještě hůř.',
     {
       chce: [['caj', 2]],
-      kdo: ['Ajta Kyllach', 1],
+      kdo: ['Ajta Kyllach', 1, 'z'],
       s: '„Bez čaje se nedá mlčet. Bez mlčení se tu nedá žít.“',
       o: [
         V(
@@ -1578,7 +1578,7 @@ export const VELKE: Velky[] = [
     'Oheň uprostřed a kolem něj kly místo stromů.',
     {
       hra: 'drumla',
-      kdo: ['Stará Kydaana', 3],
+      kdo: ['Stará Kydaana', 3, 'z'],
       s: '„Sedni. Duchové už tě mají rozkoukaného.“',
       o: [
         V('Zeptat se, co bude', 'eye', 100, { t: '„Moskva svítí kvůli tobě. Ještě to neví.“', hl: 1, uc: ['odvaha', 4], xp: 120, h: 3 }),
@@ -1638,7 +1638,7 @@ export const VELKE: Velky[] = [
     'Loď se naklání a svítí jako dům.',
     {
       chce: [['soucastky', 3]],
-      kdo: ['Kuchař Ljoša', 1],
+      kdo: ['Kuchař Ljoša', 1, 'm'],
       s: '„Podpalubí je plné zboží. A po kolena vody.“',
       o: [
         V(
@@ -1808,7 +1808,7 @@ export const VELKE: Velky[] = [
     'Žebra vyšší než domy a mezi nimi světlo.',
     {
       hra: 'velryba',
-      kdo: ['Nutau', 3],
+      kdo: ['Nutau', 3, 'z'],
       s: '„Zpívám jí každý večer. Odpovídá až zítra.“',
       o: [
         V('Zazpívat s ní', 'music', 100, {
@@ -1878,7 +1878,7 @@ export const VELKE: Velky[] = [
     'Obilí pod střechou a křídla bez hnutí.',
     {
       chce: [['soucastky', 3]],
-      kdo: ['Mlynářka Oksana', 1],
+      kdo: ['Mlynářka Oksana', 1, 'z'],
       s: '„Vítr máme. Obilí máme. Kolečko nemáme.“',
       o: [
         V(
@@ -1979,7 +1979,7 @@ export const VELKE: Velky[] = [
     'Zpívá skála a dveře jsou zamčené zevnitř.',
     {
       hra: 'sbor',
-      kdo: ['Ataman Prochor', 3],
+      kdo: ['Ataman Prochor', 3, 'm'],
       s: '„Bylo nás dvanáct. Zpíváme ve třinácti. Nepočítáme se.“',
       o: [
         V('Vzít si basy', 'music', 100, { t: 'Hlas navíc umlkl. Bylo místo jen pro jednoho.', hl: 1, nal: 0.7, skl: [['vino', 8]], xp: 120, h: 4 }),
@@ -2093,7 +2093,7 @@ export const VELKE: Velky[] = [
     'Sad, úly a jedno slabé světlo.',
     {
       chce: [['bylinky', 2]],
-      kdo: ['Stepan Hluchý', 3],
+      kdo: ['Stepan Hluchý', 3, 'm'],
       s: '„Mně stačí něco na kašel. Hlavně ať je neruší.“',
       o: [
         V(
@@ -2165,7 +2165,7 @@ export const VELKE: Velky[] = [
     'Po schodech dolů voní káva a vosk.',
     {
       hra: 'housle',
-      kdo: ['Houslistka Mila', 1],
+      kdo: ['Houslistka Mila', 1, 'z'],
       s: '„Hraju, dokud je káva. Káva je, dokud hraju.“',
       o: [
         V('Přinést zrnka', 'cup', 100, { t: 'Slíbila ti koncert. Přijela s kufrem.', hl: 1, crew: true, nal: 0.6, xp: 120 }, undefined, {
@@ -2301,7 +2301,7 @@ export const VELKE: Velky[] = [
     'Mezi borovicemi víc drátů než větví.',
     {
       chce: [['elektronka', 2]],
-      kdo: ['Radista Imants', 2],
+      kdo: ['Radista Imants', 2, 'm'],
       s: '„Slyším celý Svaz. Jen mi to nemá kdo věřit.“',
       o: [
         V(
@@ -2376,7 +2376,7 @@ export const VELKE: Velky[] = [
     'Červené cihly, mlha a okna do modra.',
     {
       hra: 'varhany',
-      kdo: ['Varhanice Līga', 1],
+      kdo: ['Varhanice Līga', 1, 'z'],
       s: '„Ten takt mi nejde od té noci. Pomůžeš mi šlapat měchy?“',
       o: [
         V('Šlapat měchy', 'vitr', 100, {
@@ -2482,7 +2482,7 @@ export const VELKE: Velky[] = [
     {
       trasa: ['kisinev', 'tiraspol', 'odesa', 'nikolajev', 'cherson', 'simferopol'],
       den: 1,
-      kdo: ['Ženich Vasja', 0],
+      kdo: ['Ženich Vasja', 0, 'm'],
       s: '„Svědek nám usnul v Bendera. Umíš se podepsat?“',
       o: [
         V('Podepsat se', 'papir', 100, {
@@ -2522,7 +2522,7 @@ export const VELKE: Velky[] = [
     ['vino', 'nuz'],
     'Dlouhý stůl a prostřeno pro třicet.',
     {
-      kdo: ['Tamada Guram', 3],
+      kdo: ['Tamada Guram', 3, 'm'],
       s: '„Kdo přinese zákusku, ten sedí. Kdo sedí, ten je bratr.“',
       o: [
         V(
@@ -2643,7 +2643,7 @@ export const VELKE: Velky[] = [
     'Zvonky v mlze a cesta, po které nikdo nechodí.',
     {
       hra: 'duduk',
-      kdo: ['Pastýř Hrant', 3],
+      kdo: ['Pastýř Hrant', 3, 'm'],
       s: '„Stádo jsem rozdal. Zvonky jsem si nechal.“',
       o: [
         V(
@@ -2716,7 +2716,7 @@ export const VELKE: Velky[] = [
     'Kabina nad propastí a v ní svíčka.',
     {
       chce: [['kabel', 3]],
-      kdo: ['Dispečerka Nino', 1],
+      kdo: ['Dispečerka Nino', 1, 'z'],
       s: '„Je jich tam pět. Včera ještě zpívali.“',
       o: [
         V(
@@ -2755,7 +2755,7 @@ export const VELKE: Velky[] = [
     'Step, tři jurty a prázdná ohrada.',
     {
       zli: [['vlk', 3]],
-      kdo: ['Aže Sauleš', 3],
+      kdo: ['Aže Sauleš', 3, 'z'],
       s: '„Zvířata se vrátí za hlasem. Můj už nedoletí.“',
       o: [
         V(
@@ -2906,7 +2906,7 @@ export const VELKE: Velky[] = [
     'Jablka velká jako dětská hlava.',
     {
       chce: [['sklo', 4]],
-      kdo: ['Sadař Muchtar', 3],
+      kdo: ['Sadař Muchtar', 3, 'm'],
       s: '„Zavařil bych je. Kdyby bylo do čeho.“',
       o: [
         V('Přivézt sklenice', 'gift', 100, { t: 'Za chvíli stála na dvoře zeď z kompotu.', hl: 1, skl: [['kompot', 14]], xp: 90 }, undefined, {
@@ -2987,7 +2987,7 @@ export const VELKE: Velky[] = [
         ['lano', 1],
         ['trubka', 2]
       ],
-      kdo: ['Karavanbaši Rustam', 2],
+      kdo: ['Karavanbaši Rustam', 2, 'm'],
       s: '„Voda je tam. Jen o deset loktů hloub, než máme provaz.“',
       o: [
         V(
@@ -3079,7 +3079,7 @@ export const VELKE: Velky[] = [
     'Hliněná zeď, za ní zeleno.',
     {
       hra: 'dutar',
-      kdo: ['Slepá Zuhra', 3],
+      kdo: ['Slepá Zuhra', 3, 'z'],
       s: '„Kdo sem trefí, ten poslouchal. Sedni, stín je zadarmo.“',
       o: [
         V('Vyprávět jí, co je venku', 'talk', 100, {
@@ -3191,7 +3191,7 @@ export const VELKE: Velky[] = [
     {
       trasa: ['taskent', 'samarkand', 'buchara', 'cardzou', 'mary', 'aschabad'],
       den: 2,
-      kdo: ['Kupkyně Gulnara', 2],
+      kdo: ['Kupkyně Gulnara', 2, 'z'],
       s: '„Mám všechno kromě toho, co hledáš. To mám u bratra.“',
       o: [
         V(

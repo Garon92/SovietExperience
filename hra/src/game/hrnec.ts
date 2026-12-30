@@ -1,6 +1,7 @@
 // Vaření v hrnci: na čem, z čeho, kolik porcí a co jídlo udělá, až ho někdo sní.
 import { sytiV } from './souprava';
 import { jdeTopit, kolikVareni, zatop } from './stanice';
+import { odpracuj, stranou } from './prace';
 import { jedlici } from './domov';
 import { naVareni } from './paluba';
 import type { Hra } from './base';
@@ -36,9 +37,8 @@ export const jeSnih = () => sezona(cityS()?.kraj || 'sever', obdobi()).snih > 0.
 /** Kastrol sněhu z ulice: jedna láhev vody. */
 export function rozpustSnih(G: Hra): boolean {
   const na = ohen(G);
-  if (!na || !jeSnih() || (na === 'kamna' && !zatop(G))) return false;
+  if (G.poSmrti() || !na || !jeSnih() || (na === 'kamna' && !zatop(G)) || !odpracuj(G, na === 'kamna' ? 20 : 30)) return false;
   add(S.inv, mk('voda', 1));
-  G.pass(na === 'kamna' ? 20 : 30);
   audio.sfx('steam');
   stat('snih');
   G.checkGoals();
@@ -109,15 +109,17 @@ export function uvar(G: Hra, L: string[]): Jidlo | null {
   if (na === 'kamna' && !zatop(G)) return null;
   const Q = G.isHome() ? [S.inv, S.store] : [S.inv];
   for (const i of new Set(X)) if (Q.reduce((a, l) => a + has(l, i), 0) < X.filter(x => x === i).length) return null;
-  for (const i of X) if (i !== 'sekera') spend(Q, i, 1);
+  // porce se počítají z toho, co je v hrnci teď: než se to uvaří, může se změnit, co je doma
   const p = j === BRECKA ? 1 : porci(X.length);
-  add(S.inv, { i: 'esus', n: p, u: [j.id, String(vPorci(j, X, p))] });
+  const vPorciJe = String(vPorci(j, X, p)),
+    hrnec = X.filter(i => i !== 'sekera').map(i => [i, 1] as [string, number]);
+  if (!odpracuj(G, na === 'kamna' ? 20 : 30, stranou(Q, hrnec))) return null;
+  add(S.inv, { i: 'esus', n: p, u: [j.id, vPorciJe] });
   if (j !== BRECKA && !S.hrnec.includes(j.id)) {
     S.hrnec.push(j.id);
     G.xp(j.id.startsWith('z_') ? 4 : 16);
     if (!j.id.startsWith('z_')) G.ui.toast('Nový recept: ' + j.cs, 'zapisnik', 2);
   }
-  G.pass(na === 'kamna' ? 20 : 30);
   cvic('var', j === BRECKA ? 12 : j.id.startsWith('z_') ? 26 : 48, 'h:' + j.id);
   audio.sfx('steam');
   stat('uvareno', p);
@@ -139,22 +141,27 @@ export const sytost = (s: St) => Math.round(+(s.u?.[1] || 38) * (1 + mod('jidlo'
 export const jakDlouho = (m: number) => Math.round(m * (1 + S.dov.var / 140) * (povol('kuchar') ? 1.6 : 1));
 /** Jaká je šance, že bude po Břečce zle. */
 export const zlePoBrecce = () => (stranka('zaludek') ? 0 : Math.min(0.9, 0.5 * nemocV()));
+/** Co po jídle z hrnce určitě začne a co přestane. Totéž čeká i předpověď spánku ve vlaku. */
+export function poEsusu(j: Jidlo) {
+  if (j.lek) zrusUc(j.lek);
+  if (j === BRECKA) return;
+  for (const u of Z_JIDLA) if (!j.e.some(x => x[0] === u)) zrusUc(u);
+  for (const [u, m] of j.e) dejUc(u, jakDlouho(m));
+  // i po samotném boršči: z obou časů platí ten delší
+  if (um('varBorsc')) dejUc('borsc', 1440);
+}
 /** Sní jeden ešus: co udělá s tělem a jak dlouho to vydrží. */
 export function ucinkyEsusu(s: St, L: St[]) {
   const j = jidloZ(s);
   S.food = clamp(S.food + sytost(s), 0, 100);
   if (j.water) S.water = clamp(S.water + j.water, 0, 100);
   S.warm = clamp(S.warm + (j.warm || 8), 0, 100);
-  if (j.lek) zrusUc(j.lek);
+  poEsusu(j);
   if (j === BRECKA) {
     const zle = zlePoBrecce();
     if (zle && R.ch(zle)) dejUc('otrava', 300);
-  } else {
-    for (const u of Z_JIDLA) if (!j.e.some(x => x[0] === u)) zrusUc(u);
-    for (const [u, m] of j.e) dejUc(u, jakDlouho(m));
-    // i po samotném boršči: z obou časů platí ten delší
-    if (um('varBorsc')) dejUc('borsc', 1440);
-    if (um('varTreti')) dejUc(R.pick(['maso', 'zrno', 'koreni', 'sladke'].filter(u => !j.e.some(x => x[0] === u))), jakDlouho(480));
+  } else if (um('varTreti')) {
+    dejUc(R.pick(['maso', 'zrno', 'koreni', 'sladke'].filter(u => !j.e.some(x => x[0] === u))), jakDlouho(480));
   }
   s.n--;
   if (s.n <= 0) L.splice(L.indexOf(s), 1);

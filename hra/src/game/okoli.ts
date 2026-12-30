@@ -4,10 +4,10 @@ import type { Game } from './game';
 import { Unit, SPD } from './units';
 import { S, City, clamp, dayN, hour, storm, temp } from '../core/state';
 import { hash, rng, R } from '../core/rng';
-import type { Estate, Entry } from '../world/estate';
+import type { Estate, Entry, Prop } from '../world/estate';
 import type { P2 } from '../world/level';
 import { soused, uzPracuje, zije } from './sousede';
-import { PROPS, PropKind } from '../world/props';
+import { PROPS, PropDef, PropKind, propBox } from '../world/props';
 import { najdiMisto, pridej } from '../world/pridane';
 import { opraveny, bydli, oken } from './obyvatele';
 import { domov, maDomov } from './svet';
@@ -129,13 +129,39 @@ export function oblecDomov(c: City, E: Estate) {
       !!c.yard?.m.some(m => Math.abs(m.x - x) < 5 && Math.abs(m.z - z) < 5) ||
       !!c.yard?.b.some(b => Math.abs(b.x - x) < 2.5 && Math.abs(b.z - z) < 2.5),
     K = (c.okoli ||= {}),
+    // kde stálo něco, co už je pryč, tam je volno, i když to z města zmizí až za chvíli
+    pryc = new Set(
+      Object.keys(c.gone || {}).flatMap(g => {
+        const p = /^p\d+$/.test(g) && +g.slice(1) < (E.stale ?? Infinity) ? E.props[+g.slice(1)] : undefined;
+        if (!p) return [];
+        const q = propBox(p);
+        return Array.from({ length: q.w * q.h }, (_, i) => E.lvl.i(q.x + (i % q.w), q.z + Math.floor(i / q.w)));
+      })
+    ),
+    /** Dá se tam ta věc postavit, aniž by v něčem stála nebo zavřela dveře? */
+    volno = (k: string, [x, z, ry]: number[]) => {
+      const D = PROPS[k as PropKind] as PropDef,
+        q = propBox({ k: k as PropKind, x, z, ry } as Prop);
+      if (!D.solid && !D.kraje) return true;
+      for (let b = q.z; b < q.z + q.h; b++)
+        for (let a = q.x; a < q.x + q.w; a++) {
+          if (!E.lvl.in(a, b) || (E.lvl.solid[E.lvl.i(a, b)] && !pryc.has(E.lvl.i(a, b)))) return false;
+          if (E.entries.some(e => Math.abs(e.out[0] - a) < 1.5 && Math.abs(e.out[1] - b) < 1.5)) return false;
+        }
+      return true;
+    },
     misto = (klic: string, k: string, x: number, z: number, max: number): [number, number, number] | null => {
       const D = PROPS[k as PropKind],
         u = (a: number, b: number) => Math.hypot(a - ox, b - oz) < 3.2 + Math.max(D.w, D.d) / 2 || stroje(a, b),
         o = K[klic];
       // co hráč rozebral, to se nevrátí; co přenesl, stojí přesně tam
       if (o === 0) return null;
-      if (o?.length === 3) return o;
+      if (o?.length === 3) {
+        if (volno(k, o)) return o;
+        // mezitím tam vyrostlo něco jiného: postaví se co nejblíž, stejně natočená
+        const q = najdiMisto(E, k, o[0], o[1], { max: 16, ry: o[2], vyhni: (a, b) => stroje(a, b) });
+        return q ? (K[klic] = [q[0], q[1], o[2]]) : null;
+      }
       // co už jednou stálo, zůstane na svém
       const p = (o && najdiMisto(E, k, o[0], o[1], { max: 1, vyhni: u })) || najdiMisto(E, k, x, z, { max, vyhni: u });
       if (p) K[klic] = p;

@@ -26,7 +26,7 @@ import { porazka } from '../../src/game/porazka';
 import { dejUc } from '../../src/game/ucinky';
 import { hodiny } from '../../src/game/nebe';
 import { cenaFaze, rozbehniStavby } from '../../src/game/moc';
-import { zaplatSur } from '../../src/game/dilna';
+import { stranou } from '../../src/game/prace';
 import { necha } from '../../src/game/dvory';
 import { zapomenCesty } from '../../src/game/kudytam';
 import * as O from '../../src/game/obchod';
@@ -335,7 +335,7 @@ for (const r of RECEPTY) {
     for (let q = 0; q < k; q++) S.store.push({ i, n: 1, q: 0, z: 2 });
     // druhá, lepší zbraň s jiným počtem zůstane i se svými náboji
     S.store.push({ i, n: 1, q: 3, z: 1, ...(zamcena ? { zam: 1 } : {}) } as St);
-    zaplatSur(G, r.need as [string, number][]);
+    stranou(G.isHome() ? [S.store, S.inv] : [S.inv], r.need as [string, number][])!.spotrebuj();
     const L = S.store.filter(s => s.i === i);
     over(L.length === 1 && L[0].q === 3 && L[0].z === 1, `${r.id}: zmizela lepší zbraň`);
     over(has(S.inv.concat(S.store), nab) === 2 * k, `${r.id}: vrátilo se ${has(S.inv, nab)} nábojů`);

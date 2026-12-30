@@ -338,7 +338,7 @@ for (const d of NA_KOLEJE) {
   over(r === 'ok' && !(vrak as any).vrak && S.store.every(s => !s.n), `${d.cs}: s přesným materiálem oprava nejde: ${r} ${J(S.store)}`);
 }
 function nova0(): any {
-  return { pass: bez, xp: bez, ui: { toast: bez, hud: bez }, checkGoals: bez, save: bez, c: S.cities[S.city] };
+  return { pass: bez, poSmrti: () => false, xp: bez, ui: { toast: bez, hud: bez }, checkGoals: bez, save: bez, c: S.cities[S.city] };
 }
 // další lokomotiva: připojit, odpojit a prodat nesmí vydělat, stroj po odpojení zůstane stejný a vlak neztratí vagony
 for (const t of ['parni', 'vlak', 'kolos'])

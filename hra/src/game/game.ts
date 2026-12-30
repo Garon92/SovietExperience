@@ -2,7 +2,7 @@
 import { vztahTik } from './vztahy';
 import { kramTick } from './pult';
 import { dorovnejPalandy, vratNaMisto } from './zarid';
-import { dorovnejTrofeje, vratSkryte, zabydli } from './pamet';
+import { dorovnejTrofeje, sledujDruzinu, vratSkryte, zabydli } from './pamet';
 import { dorovnejMapu, dovezl, prinesl } from './dalsikraj';
 import { denPultu } from './jentady';
 import { zapis } from './denik';
@@ -103,12 +103,13 @@ import {
   tokTepla
 } from '../core/state';
 import { ITEMS, LOOT, THEME } from '../data/items';
-import { planZVraku } from './dilna';
+import { dozrajiPlany, planZVraku } from './dilna';
 import { dluznik } from './dluznik';
 import { patri, vKraji } from '../data/korist';
 import { MISTNI, pojmenovana } from './nalezy';
 import { ELITE, FOES, SCRAP, PERKS, TRAIT, RAD_BYT, RAD_KRAJE, RULES, jmenoElity } from '../data/rules';
 import type { Crew } from '../core/state';
+import { odpracuj, stranou } from './prace';
 import { rng, R, hash, clamp, lerp, type Rng } from '../core/rng';
 import { Unit, wait, SPD } from './units';
 import { clovekTady, makeNpc, odesel, say, zapomenLidi, zClovek, objednany, ulozRance } from './people';
@@ -316,7 +317,7 @@ export class Game {
   yard!: Yard;
   yv!: YardView;
   /** Kamera utržená od hráče: stavění na dvoře. */ cam: { x: number; z: number } | null = null;
-  private base0: [Uint8Array, Uint8Array] | null = null;
+  /** město bez strojů a aut */ base0: [Uint8Array, Uint8Array] | null = null;
   private yver = -1;
   private fT = 0;
   flowing = false;
@@ -424,6 +425,7 @@ export class Game {
     // co drží do konce boje, to zavřenou hru nepřežije
     zrusUc('improvizace');
     doplnVolby();
+    dozrajiPlany(this as any);
     dluznik.uklid();
     oznacPosledni();
     for (const L of [S.inv, S.store])
@@ -2263,7 +2265,9 @@ export class Game {
       topi = c.topi,
       v = [S.food, S.water, S.warm, 0],
       topivo = paliva(),
+      uc = S.uc,
       vezmeSi = palubaOdhad(this as any, topivo);
+    S.uc = uc.map(u => ({ ...u }));
     S.t += min;
     try {
       this.useky(
@@ -2277,6 +2281,7 @@ export class Game {
       );
     } finally {
       S.t = t;
+      S.uc = uc;
       if (topi === undefined) delete c.topi;
       else c.topi = topi;
     }
@@ -2405,7 +2410,6 @@ export class Game {
       // zamčená láhev vydrží. Udělá totéž, jako když si ji hráč dá sám
       const l = S.inv.find(s => (s.i === 'vodka' || s.i === 'vino') && !jeZam(s) && !s.jm);
       if (l) {
-        pouzij('pil');
         snezTise(this as any, S.inv, l);
         this.ui.toast('Jen jednu. Na zahřátí', 'vodka', -1);
       }
@@ -2505,7 +2509,10 @@ export class Game {
     }
     this.ui.hud();
   }
+  /** Co vrátit, kdyby hráč padl uprostřed práce: materiál, který si na ni odložil. */
+  rozdelano: (() => void) | undefined;
   async die() {
+    this.rozdelano?.();
     if (zacTu()) return zacPad(this);
     this.mode = 'konec';
     this.lock = true;
@@ -3104,6 +3111,7 @@ export class Game {
         this.me.play('idle');
         if (!ok || this.mode !== 'volno') return;
         this.pass(8);
+        if (this.poSmrti()) return;
         const L = (c.boxes[b.id] = this.roll(b));
         if (trez && um('zamTrezor')) add(L, mk(R.pick(['dolary', 'kava', 'vonavka', 'dziny', 'hodinky', 'cip', 'kazeta', 'cokolada']), 1, 40));
         stat('prohledano');
@@ -3153,8 +3161,7 @@ export class Game {
       this.lock = false;
       this.me.play('idle');
       // nedokončená práce nic nestojí a nic nezmění
-      if (ok === false || this.mode !== 'volno' || !spend([S.inv], 'vrtak', 1)) return false;
-      this.pass(20);
+      if (ok === false || this.mode !== 'volno' || !odpracuj(this as never, 20, stranou([S.inv], [['vrtak', 1]]))) return false;
       cvic('mec', 40, 'trezor');
       this.calm(-8, 'Vrtání', 'gears');
       this.ui.toast('Provrtáno', 'safe', 1);
@@ -3170,6 +3177,7 @@ export class Game {
     this.me.play('idle');
     if (cele === false || this.mode !== 'volno') return false;
     this.pass(12);
+    if (this.poSmrti()) return false;
     if (silou) {
       // kdo na to má, vyrve dvířka i s panty
       this.e.shake = 0.5;
@@ -3275,6 +3283,7 @@ export class Game {
       this.me.play('idle');
       if (!ok || this.mode !== 'volno') return;
       this.pass(z.min);
+      if (this.poSmrti()) return;
       S.nrg = clamp(S.nrg - 3, 0, 100);
       if (!moje) {
         this.calm(this.rule('ticho') ? -20 : -7, 'Rámus', 'hammer');
@@ -3625,6 +3634,7 @@ export class Game {
         this.me.play('idle');
         if (cele === false || this.mode !== 'volno') return 'nic';
         this.pass(2 + 2 * Math.min(4, n));
+        if (this.poSmrti()) return 'nic';
         (h.kl ||= {})[d.id] = n;
         if (!hod(p, 'klice').ok) {
           cvic('zam', 8, 'klic');
@@ -3653,8 +3663,9 @@ export class Game {
     this.lock = false;
     this.me.play('idle');
     if (cele === false || this.mode !== 'volno') return 'nic';
-    if (tise) h.paka = 1;
     this.pass(how === 'drat' ? 6 : 3);
+    if (this.poSmrti()) return 'nic';
+    if (tise) h.paka = 1;
     const v = hod(p, how === 'drat' ? 'zamek' : 'paceni');
     if (v.znovu) this.ui.toast('Štěstí ti dalo druhý pokus', 'luck', 1);
     if (how === 'drat') {
@@ -3701,6 +3712,8 @@ export class Game {
     this.lock = false;
     this.me.play('idle');
     if (cele === false || this.mode !== 'volno') return 'nic';
+    this.pass({ kouzlo: 1, kyselina: 3, svarecka: 12, zed: 6, dynamit: 2, kopat: 60, balkon: 5 }[how]!);
+    if (this.poSmrti()) return 'nic';
     if (how === 'kouzlo') umim.dnesKouzlo(true);
     if (how === 'kyselina' && !(um('cheKyselina') && R.ch(0.6))) spend([S.inv], 'kyselina', 1);
     if (how === 'dynamit') {
@@ -3709,7 +3722,6 @@ export class Game {
       this.e.shake = 1.4;
       this.e.flash = 0.6;
     }
-    this.pass({ kouzlo: 1, kyselina: 3, svarecka: 12, zed: 6, dynamit: 2, kopat: 60, balkon: 5 }[how]!);
     if (how === 'zed') {
       S.nrg = clamp(S.nrg - 8, 0, 100);
       this.calm(-30, 'Rána', 'brick');
@@ -4015,7 +4027,7 @@ export class Game {
           if ((this.gT = (this.gT + 1) % 4) === 0) {
             // při stavění to visí nahoře pořád, tam se to nehlásí podruhé
             const plne = this.yard.novePlne();
-            if (!this.ui.st?.on) for (const i of plne) this.ui.toast(`Sklad je plný: ${it(i).cs.toLowerCase()}. Postav další`, 'crate', -1);
+            if (!this.ui.st?.on) for (const i of plne) this.ui.toast(this.yard.plnoVeta(i), 'crate', -1);
             this.checkGoals();
             hlidejNormu(this);
           }
@@ -4300,6 +4312,7 @@ export class Game {
     poznej();
     objevy(this as any);
     ulozRance();
+    sledujDruzinu();
     save();
   }
 }

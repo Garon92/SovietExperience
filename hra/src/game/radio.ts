@@ -77,7 +77,7 @@ export function vezmiSebou(L: Chteji[], auto?: Auto | null): number {
 
 // ——— stupnice ———
 /** Stanice, která přestala vysílat: na jejím místě je jen ticho, dokud k ní hráč nedojde. */
-export const zmlkla = (k: string) => hl().L.some(h => h.id === 'vys_' + k);
+export const zmlkla = (k: string) => hl().L.some(h => h.id === 'vys_' + k) || !!hl().nem?.includes(k);
 /** Co na stupnici stojí: stanice krajů, hlasy a Moskva. */
 export interface Bod {
   k: 'stanice' | 'hlas' | 'moskva';
@@ -146,10 +146,12 @@ export function zachyt(G: Hra, k: string): boolean {
 /** Zprávy: ceny ve třech městech kraje a co se tam stalo. Každá stanice jednou denně. */
 export const zpravyDnes = (k: string) => dnes('stanice:' + k) > 0;
 export function zpravy(G: Hra, k: string): string {
+  G.pass(15);
+  // kdo u přijímače padl, ten zprávy nedoposlouchal
+  if (G.poSmrti()) return '';
   pouzij('stanice:' + k);
   const jine = R.shuf(CITIES.filter(c => c.kraj === k && c.id !== HLAVNI[k]).map(c => c.id)).slice(0, 2);
   for (const m of [HLAVNI[k], ...jine]) zapisCeny(m);
-  G.pass(15);
   dejUc('hudba', 180);
   G.ui.hud();
   G.save();

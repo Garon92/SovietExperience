@@ -70,7 +70,7 @@ export function vzbudit(G: Hra): number {
   if (at) return Math.max(Math.min(at, S.t + 1), at - PREDEM);
   const p = planNoci(G);
   // planý poplach je jen u domu: na druhém konci města ho nikdo neslyší
-  return p.typ === 'plane' && uDomu(G) && p.at > S.t + 30 && hash(S.seed + '/budi/' + nocT()) % 5 < 2 ? p.at - PREDEM : 0;
+  return p.typ === 'plane' && uDomu(G) && p.at > S.t + PREDEM && hash(S.seed + '/budi/' + nocT()) % 5 < 2 ? p.at - PREDEM : 0;
 }
 
 // ——— znamení ———
@@ -179,6 +179,23 @@ const ZN: [number, (G: Hra, P: Noc) => void][] = [
     }
   ]
 ];
+/** Co z kterého znamení trvá, dokud se čeká: hudba a šero. Kdo si na chvíli odskočí, najde to doma takové, jaké to opustil. */
+const TRVA: [number, number][] = [
+  [0.25, 1],
+  [0.5, 2],
+  [0.7, 2],
+  [0.9, 3],
+  [1, 4]
+];
+function obnov(G: Hra, P: Noc, kr: number) {
+  G.fast = 1;
+  audio.psi(false);
+  const [n, t] = TRVA[(kr > 4 && P.t && TAHY[P.t].jak === 'nic' && P.t !== 'nikdo' ? 4 : kr) - 1],
+    s = sv(P);
+  audio.napeti(n);
+  trida(t);
+  if (kr > 3 && s && !G.floor) svetylka(G, s[2], s[0], s[1], stred(G));
+}
 /** Všechno zpátky: psi, hudba i lampy. */
 export function uvolni(G: Hra, rychle = true) {
   if (SPD.sim) return;
@@ -210,8 +227,9 @@ export function krokNeklidu(G: Hra) {
     return;
   }
   if (G.mode !== 'volno' || G.lock || G.ui.cur || G.F) return;
-  napnuto = true;
   const kr = ZN.filter(q => z <= q[0]).length;
+  if (!napnuto && x.kr) obnov(G, P, x.kr);
+  napnuto = true;
   if (kr > (x.kr || 0)) {
     // kdo se probudil až doprostřed, tomu psi mlčí už od začátku
     if (!x.kr && kr > 1) ((G.fast = 1), psi(false));

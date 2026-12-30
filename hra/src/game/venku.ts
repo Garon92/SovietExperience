@@ -40,6 +40,7 @@ import { sezona } from '../world/sezona';
 import { odkud, studio } from './vysilani';
 import { nalezU } from './obdobi';
 import { klicVenku } from './mojeulice';
+import { odpracuj } from './prace';
 /** Zkouška: šance 0–1. */
 const hod = (p: number, k: string) => kostka(Math.round(p * 100), k).ok;
 type Vysl = {
@@ -954,10 +955,13 @@ export async function pouzijVenku(G: Hra, i: number) {
   G.me.play('idle');
   // přerušená práce nic nestojí a věc zůstane, jak byla
   if (ok === false || G.mode !== 'volno') return;
+  // koho to u práce složilo, tomu věc zůstane, jak byla
+  if (!odpracuj(G, trva)) return;
   const v = d.f(G, p) || {};
   (cityS().venku ||= {})[klicVenku(G.city, i, p)] = d.dny ? S.t + d.dny * 1440 : 1e9;
   stat('venku');
-  G.pass(trva + (v.min || 0));
+  if (v.min) G.pass(v.min);
+  if (G.poSmrti()) return;
   for (const [k, n] of v.dej || []) {
     if (n <= 0) continue;
     add(S.inv, mk(k, n));

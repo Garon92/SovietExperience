@@ -32,6 +32,7 @@ import { denVztahu } from './vztahy';
 import { denDluhu } from './vymahaci';
 import { prosle } from './ucinky';
 import { denDoma, denDomova } from './domov';
+import { sledujDruzinu } from './pamet';
 import { nasedli, vUkolech } from './ukoly';
 import { zapis } from './denik';
 import { cvic } from './vyvoj';
@@ -136,6 +137,7 @@ export function dnyPryc(G: Hra, d0: number, /** čím hráč jede: to v mrazu ne
     // zásilky musí být ve skladu dřív, než se doma jí a topí: stejně jako když hráč půlnoc prostojí
     denPraci(G, V);
     denDomova(G, V);
+    sledujDruzinu();
     // krám si bere ze skladu, až se doma najedli
     denKram(V);
     // známí žijí dál, i když je hráč na cestě

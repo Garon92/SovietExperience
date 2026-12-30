@@ -178,7 +178,15 @@ const mesto = (id: string, seed: number, prvni: boolean): any => {
   }
   return c;
 };
-const G: any = { ui: { hud() {}, toast() {}, banner() {}, float() {} }, xp() {}, pass() {}, isHome: () => true, save() {}, mode: 'volno' };
+const G: any = {
+  ui: { hud() {}, toast() {}, banner() {}, float() {} },
+  xp() {},
+  pass() {},
+  isHome: () => true,
+  poSmrti: () => false,
+  save() {},
+  mode: 'volno'
+};
 /** Co jde vyrobit v ruce z věcí, které se najdou po domech. */
 const seDoma = (i: string): boolean =>
   Object.values(LOOT).some(L => L.some(q => q[0] === i)) ||

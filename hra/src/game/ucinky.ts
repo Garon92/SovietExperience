@@ -1,10 +1,12 @@
 // Účinky na čas: přidat, zrušit, odtikat. Seznam je v data/ucinky.ts, čísla se přičítají v mod().
-import { S, ucin, clamp, maxHp, St, it } from '../core/state';
+import { S, ucin, clamp, dnes, maxHp, pouzij, St, it } from '../core/state';
 import { UCINKY } from '../data/ucinky';
 import type { UI } from './game';
 /** Přidá účinek na počet herních minut. Stejný účinek se jen prodlouží. */
 export function dejUc(id: string, min: number, n?: number) {
   if (!UCINKY[id]) return false;
+  // po čemkoliv, co se motá v hlavě, už dnes další láhev neláká
+  if (id === 'opily' && !dnes('pil')) pouzij('pil');
   const u = S.uc.find(x => x.id === id);
   if (u) {
     u.do = Math.max(u.do, S.t + min);

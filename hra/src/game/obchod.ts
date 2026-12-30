@@ -216,6 +216,23 @@ export function plat(n: number): boolean {
   S.rub = desetnik(S.rub - (n - u));
   return true;
 }
+/** Zaplatí předem za práci, která chvíli potrvá. Vrátí, jak to celé vzít zpátky: hotovost, účet u místních i dluh. */
+export function platPredem(n: number): (() => void) | null {
+  const c = mistni(),
+    pred = [S.rub, uNich()],
+    dluhu = S.dluhy?.length || 0;
+  if (!plat(n)) return null;
+  const dal = [pred[0] - S.rub, pred[1] - uNich()],
+    dluh = (S.dluhy || [])[dluhu];
+  let zpet = false;
+  return () => {
+    if (zpet) return;
+    zpet = true;
+    S.rub = desetnik(S.rub + dal[0]);
+    if (dal[1]) c.ucet = desetnik((c.ucet || 0) + dal[1]);
+    if (dluh) S.dluhy = S.dluhy!.filter(d => d !== dluh);
+  };
+}
 /** Peníze od místních: kde rubly neberou, připíšou je hráči na účet. */
 export function vyplat(n: number) {
   if (smena()) mistni().ucet = desetnik(uNich() + n);

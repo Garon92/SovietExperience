@@ -462,7 +462,7 @@ export const PLANY5: Plan5[] = [
     cil: 'Založ {n} osad',
     n: 7,
     mer: 'osad',
-    hacek: ['palivo', 'ropa', 'auta žerou o polovinu víc'],
+    hacek: ['palivo', 'ropa', 'každá doprava spotřebuje o polovinu víc'],
     dar: ['osady', 'klas', 'osady dávají o polovinu víc']
   },
   {
@@ -515,7 +515,7 @@ export const PLANY5: Plan5[] = [
     n: 9,
     mer: 'mest',
     hacek: ['cesty', 'snow', 'cesty trvají o čtvrtinu déle'],
-    dar: ['korba', 'truck', 'auta uvezou o šestinu víc']
+    dar: ['korba', 'truck', 'každá doprava uveze o šestinu víc']
   },
   {
     id: 'domy',

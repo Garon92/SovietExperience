@@ -22,7 +22,7 @@ import { jmeno } from '../game/people';
 import { RT_CS } from '../world/plan';
 import type { UI } from '../game/game';
 import { TAHY } from '../data/najezdy';
-import { drzi, jmenoPana, kdoDrzi } from '../game/pani';
+import { drziVse, jmenoPana } from '../game/pani';
 import { zpetOkno } from '../game/tahy';
 import { daleko, drobnost, nocniHud } from './nochud';
 import { POR } from '../data/poruchy';
@@ -307,8 +307,9 @@ export class Ui extends Panels implements UI {
       return v ? halaOkno(this as any, v) : this.yard();
     }
     if (a === 'zpet') {
-      const k = kdoDrzi();
-      return void (k != null && this.G.mode === 'volno' && !this.cur && zpetOkno(G as any, k));
+      // každý kus a člověk má svůj řádek a svoje okno
+      const q = drziVse()[+(t?.dataset.kdo || 0)];
+      return void (q && this.G.mode === 'volno' && !this.cur && zpetOkno(G as any, q[0], q[1].id));
     }
     if (a === 'obrana') return this.st.on ? this.st.cmd('c:obrana') : kObrane(this);
     if (this.st.on) return;
@@ -736,11 +737,14 @@ export class Ui extends Panels implements UI {
     const G = this.G,
       y = G.yard?.y,
       // koho nebo co si pán odvezl: dokud to hráč neřeší, je to pořád na očích
-      drz = kdoDrzi(),
-      x = drz != null && drzi(drz)[0],
       zpet =
-        x && y && !G.rd
-          ? `<div class="hz dk zle" data-a="zpet" data-tic="${x.typ === 'clovek' ? 'person' : 'truck'}" data-tip="${x.cs}|Má to u sebe ${jmenoPana(drz!)}.|samo se vrátí=za ${mn(Math.max(1, x.do - G.nid()), 'den', 'dny', 'dní')}|Klik: jak to dostat zpátky.">${ic(x.typ === 'clovek' ? 'person' : 'truck')}<span>Dostat zpátky</span></div>`
+        y && !G.rd
+          ? drziVse()
+              .map(
+                ([k, x], i) =>
+                  `<div class="hz dk zle" data-a="zpet" data-kdo="${i}" data-tic="${x.typ === 'clovek' ? 'person' : 'truck'}" data-tip="${x.cs}|Má to u sebe ${jmenoPana(k)}.|samo se vrátí=za ${mn(Math.max(1, x.do - G.nid()), 'den', 'dny', 'dní')}|Klik: jak to dostat zpátky.">${ic(x.typ === 'clovek' ? 'person' : 'truck')}<span>Dostat zpátky: ${x.cs}</span></div>`
+              )
+              .join('')
           : '';
     if (!y || G.rd || y.arm !== G.nid()) return zpet;
     const h = G.hrozba();

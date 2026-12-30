@@ -1,7 +1,8 @@
 // POZOR, PROZRAZUJE: co se stane, když v noci přijdou, a čím se to dá otočit. Každý tah má vlastní větu, vlastní protitah a vlastní konec.
 // Na každý nájezd jsou nejvýš čtyři odpovědi: protitah, jít ven, spolehnout se na dvůr, zaplatit. Přesná šance je vždycky vidět předem.
 import { hlidkuji } from './domov';
-import { S, City, clamp, cesta, has, it, mk, add, obdobi, spend, zRuky } from '../core/state';
+import { S, City, cityS, clamp, cesta, has, it, mk, add, obdobi, pocasi, spend, zRuky } from '../core/state';
+import { sezona } from '../world/sezona';
 import { R } from '../core/rng';
 import type { Fx, Vol } from '../data/events';
 import { TAHY, Tah } from '../data/najezdy';
@@ -11,7 +12,7 @@ import { mn } from '../core/rod';
 import { pripravTvar, tvarPana } from '../ui/panfoto';
 import { panHlas } from '../ui/panhlas';
 import type { Hra } from './base';
-import { bezHrace, drzi, kdyPrijde, klidPana, Konec, pamet, tahNoci, veta, vrat, vyberTah } from './pani';
+import { bezHrace, drzi, drziVse, kdyPrijde, klidPana, Konec, pamet, tahNoci, veta, vrat, vyberTah } from './pani';
 import { domov } from './svet';
 import { bohatstvi, cenaKlidu, jeMaly } from './obrana';
 import { kresliPasti } from './umim';
@@ -87,7 +88,8 @@ const PROTITAH: Partial<Record<Tah, (q: Kontext) => Vol>> = {
     );
   },
   zhari: q => {
-    const snih = obdobi() === 0;
+    // sníh se dá hrnout jen tam, kde leží, ať je v kalendáři cokoliv
+    const snih = sezona(cityS()?.kraj || 'stred', obdobi()).snih > 0.2 || pocasi().druh === 'snih';
     return V(
       snih ? 'Nahrnout sníh kolem strojů' : 'Polít dvůr vodou',
       'water',
@@ -571,8 +573,6 @@ export function zpetOkno(G: Hra, k: string, id?: string, sama = false): boolean 
 /** Ráno po únosu se pán ozve sám, jednou. Dál už je to na hráči. */
 export function ranniVykupne(G: Hra) {
   if (G.mode !== 'volno' || G.ui.cur || G.rd || !G.isHome()) return;
-  for (const k of Object.keys(S.pani || {})) {
-    const x = drzi(k)[0];
-    if (x && !x.rek) return void zpetOkno(G, k, x.id, true);
-  }
+  const q = drziVse().find(([, x]) => !x.rek);
+  if (q) zpetOkno(G, q[0], q[1].id, true);
 }

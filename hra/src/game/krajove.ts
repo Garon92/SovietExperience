@@ -17,7 +17,9 @@ import { maDomov } from './svet';
 import { skladV } from './dvory';
 import { zapis } from './denik';
 import { autaTu, poRuce, type Auto } from './obchod';
-import { naTrati, novaIdA, zPoRuky } from './doprava';
+import { naTrati, NEDODELAL, novaIdA } from './doprava';
+import { zKterych } from './koleje';
+import { odpracuj, stranou } from './prace';
 import { audio } from '../audio/audio';
 import { R } from '../core/rng';
 type Z = import('../core/state').St[];
@@ -111,7 +113,7 @@ export const dilaTu = (c: City | undefined = cityS()): Dilo[] =>
 /** Založí kostru: stojí venku a postupně se do ní dodělá zbytek jako do vraku. */
 export function zalozDilo(G: Hra, d: Dilo): string {
   for (const [i, n] of d.kos) if (poRuce(i) < n) return `Chybí ${ITEMS[i].cs.toLowerCase()}`;
-  for (const [i, n] of d.kos) zPoRuky(i, n);
+  if (!odpracuj(G, 180, stranou(zKterych(), d.kos))) return NEDODELAL;
   ((S.auta ||= []) as Auto[]).push({
     id: novaIdA(),
     t: d.t,
@@ -123,7 +125,6 @@ export function zalozDilo(G: Hra, d: Dilo): string {
     bp: 1,
     dil: d.dil.map(q => [...q] as [string, number])
   });
-  G.pass(180);
   stat('dila');
   zapis('hammer', `${d.cs}: kostra stojí`);
   return 'ok';

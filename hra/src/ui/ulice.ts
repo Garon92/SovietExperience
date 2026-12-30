@@ -18,6 +18,7 @@ import {
   krasa,
   novyStupenU,
   podMysiU,
+  minutU,
   polozU,
   pridaU,
   rozeberU,
@@ -413,10 +414,9 @@ export class UliceE {
       return this.ui.toast(proc, 'lampaU', -1);
     }
     const u0 = stupenU(G.c);
-    if (!polozU(G, v, x, z, this.r)) return;
+    if (!polozU(G, v, x, z, this.r, v.novy ? minutU(v.k) : 0)) return;
     const d = PROPS[v.k];
     audio.sfx('build', { vol: 0.6 });
-    if (v.novy) G.pass(Math.round(6 + ULICE[v.k].b * 5));
     const u1 = stupenU(G.c);
     if (v.novy) {
       this.ui.float([x, Math.min(3, d.h) + 0.3, z], '+' + jm(v.k), '#f0dca0');

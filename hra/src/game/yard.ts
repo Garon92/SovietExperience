@@ -86,6 +86,8 @@ export const umiStavet = (k: string) => {
   return !v || S.vyz.includes(v);
 };
 /** Klíč receptu: pořadí se výzkumem mění, tohle ne. Drží všechny vstupy, jinak by se dvě cesty k oceli spletly. */
+/** Kolikrát rychleji jede mazlíček: jeden stroj na dvoře, o který se mechanik stará sám. */
+export const mazlicek = (m: Mach) => (m.obl && um('mecTrikrat') ? 3 : 1);
 export const rid = (r: Rec) => r.out + '<' + r.in.map(q => q[0]).join('<');
 /** Recept podle klíče. Starší klíč zná jen první vstup: když mu jich odpovídá víc, rozhodne uložené pořadí. */
 export function podleKlice(L: Rec[], co: string, n: number): Rec | undefined {
@@ -1483,11 +1485,20 @@ export class Yard {
     }
     return '';
   }
+  /** Zastavil tu věc strop, který nastavil hráč, a ne plný sklad? Další sklad by pak nepomohl. */
+  svujStrop(i: string) {
+    return (this.c.lim?.[i] ?? Infinity) < this.kap;
+  }
+  /** Co s plným skladem, jednou větou. */
+  plnoVeta(i: string) {
+    const co = it(i).cs.toLowerCase();
+    return this.svujStrop(i) ? `Strop ve skladu dosažen: ${co}, ${this.c.lim![i] * kus(i)}` : `Sklad je plný: ${co}. Postav další`;
+  }
   /** Co se od minula nově nevejde. Hlásí se jednou, dokud se ve skladu zase neuvolní místo. */
   novePlne(): string[] {
     const P = (this.c.plno ||= []),
       N: string[] = [];
-    for (const i of [...P]) if (this.misto(i) > this.kap * 0.15) P.splice(P.indexOf(i), 1);
+    for (const i of [...P]) if (this.misto(i) > Math.min(this.kap, this.c.lim?.[i] ?? Infinity) * 0.15) P.splice(P.indexOf(i), 1);
     for (const m of this.y.m) {
       const i = m.k === 'sklad' && m.hp > 0 ? this.ucpano(m) : '';
       if (!i || P.includes(i)) continue;
@@ -2044,17 +2055,7 @@ export class Yard {
       sat = this.def(m.k).kw ? this.satM(m) : 1,
       // kombajn, podzim a hnojivo přidají kus na várku, stejně jako při práci
       n = R.n + (m.k === 'pole' && this.env.obd === 3 ? 1 : 0) + (kom ? 1 : 0) + ((m.hn || 0) > 0 ? 0.5 : 0);
-    return (
-      (60 / R.t) *
-      n *
-      (1 + this.navic(m)) *
-      lide *
-      r.k *
-      (1 + r.b) *
-      (kom ? KOMBAJN.t : 1) *
-      (m.obl && um('mecTrikrat') ? 3 : 1) *
-      (RUCNE + (1 - RUCNE) * sat)
-    );
+    return (60 / R.t) * n * (1 + this.navic(m)) * lide * r.k * (1 + r.b) * (kom ? KOMBAJN.t : 1) * mazlicek(m) * (RUCNE + (1 - RUCNE) * sat);
   }
   private set(r: Rt, s: Stav, miss = '') {
     if (r.st !== s) {
@@ -2157,7 +2158,7 @@ export class Yard {
     const kom = this.pomaha(r, 'st');
     // lázeň si napřed řekne o proud: rozběhne se jen s tím, co na ni opravdu zbylo
     if (k === 'elektrolyza' && !this.lazen(m, r, dt)) return;
-    let zbyva = (dt * speed * (m.obl && um('mecTrikrat') ? 3 : 1) * r.k * (1 + r.b) * (kom ? KOMBAJN.t : 1) * (RUCNE + (1 - RUCNE) * r.sat)) / R.t;
+    let zbyva = (dt * speed * mazlicek(m) * r.k * (1 + r.b) * (kom ? KOMBAJN.t : 1) * (RUCNE + (1 - RUCNE) * r.sat)) / R.t;
     // rychlý stroj a krátký recept: za jeden krok může být i víc várek
     for (let g = 0; g < 8; g++) {
       if (m.p <= 0) {

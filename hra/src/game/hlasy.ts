@@ -190,12 +190,12 @@ export function slova(id: string, s: number): string {
 export const presne = (h: HlasS): boolean => {
   const v = vel(h.id);
   if (!v) return false;
-  if (h.st === 2 || v.d === 'ticho' || hlasTady()?.v.id === h.id) return true;
+  if (h.st === 2 || h.byl || v.d === 'ticho' || hlasTady()?.v.id === h.id) return true;
   return v.d === 'pisnicka' && !v.maly ? kruhPisne(h) === 0 : (h.s || 0) >= 0.35;
 };
 const KRUH = [260, 160, 80, 35, 0];
 /** Poloměr kruhu, ve kterém písnička hraje. Každé další město, ze kterého ji hráč slyšel, ho zmenší. */
-export const kruhPisne = (h: HlasS) => (h.kde?.includes('!') ? 0 : KRUH[Math.min(4, h.kde?.length || 0)]);
+export const kruhPisne = (h: HlasS) => (h.byl || h.kde?.includes('!') ? 0 : KRUH[Math.min(4, h.kde?.length || 0)]);
 /** Kruh na mapě: kde to asi je. Hledané místo v něm vždycky leží. null = ví se to přesně nebo o tom hráč neví nic. */
 export function kruh(h: HlasS): { m: string; r: number; dx: number; dz: number } | null {
   const v = vel(h.id);
@@ -221,6 +221,8 @@ const slovoK = (v: Velky & { maly?: Maly }, m: string): Slovo => slovo(skore(sil
 /** Kolik dní je to tam. */
 export const dnyH = (h: HlasS, kd = dnyTam): number => {
   const v = vel(h.id);
+  // kdo na hráče čeká tady, k tomu se nikam nejede
+  if (jeTu(h)) return 0;
   return v?.trasa ? potkani(v, kd).den : kd(h.m);
 };
 /** Kdy tam bude soupeř: záporné = už tam je tolik dní. */
@@ -450,6 +452,7 @@ export function pridejHlas(sl: 0 | 1 | 2, id = vyberHlas(sl)): HlasS | null {
     H.mal = [...H.mal, v.maly.id].slice(-9);
     stat('hlm:' + v.maly.id);
   }
+  if (v.d === 'ticho') H.nem = [...new Set([...(H.nem || []), v.kraj])];
   H.L.push(h);
   return h;
 }
@@ -639,6 +642,8 @@ export function prijelH() {
   for (const h of S.hl?.L || []) {
     const v = vel(h.id);
     if (v?.trasa) h.tu = rad(v, 1)[0].m === S.city ? S.city : undefined;
+    // kde volající bydlí, to se po návštěvě nezapomene; kdo jezdí, ten už bude příště jinde
+    else if (v && jeTu(h)) h.byl = 1;
   }
   prijelMoc();
 }
@@ -670,7 +675,10 @@ export function uzavri(G: Hra, id: string, jak: 1 | 2) {
   stat('hlasu');
   if (v.d !== 'cesta' && !v.maly) stat('hlasuV');
   zapis(v.ic, v.maly ? `${v.cs}, ${misto(v.u)!.cs}` : v.cs);
-  if (v.d === 'ticho' && jak === 1 && !H.pre.includes(v.kraj)) H.pre.push(v.kraj);
+  if (v.d === 'ticho') {
+    H.nem = H.nem?.filter(k => k !== v.kraj);
+    if (jak === 1 && !H.pre.includes(v.kraj)) H.pre.push(v.kraj);
+  }
   // co je jen slíbené, za to se děkuje, až se to stane
   if (jak === 1 && v.dar[0] && v.dar[1] && !v.maly?.moc) H.dary.push({ id });
 }

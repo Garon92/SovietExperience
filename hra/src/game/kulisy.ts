@@ -119,7 +119,7 @@ export function vezmi(E: Estate, i: number) {
     { x, z, w, h } = propBox(p),
     L = E.lvl;
   for (let b = z; b < z + h; b++) for (let a = x; a < x + w; a++) if (L.in(a, b)) L.solid[L.i(a, b)] = L.low[L.i(a, b)] = 0;
-  E.lamps = E.lamps.filter(l => Math.hypot(l.x - p.x, l.z - p.z) > Math.max(w, h));
+  E.lamps = E.lamps.filter(l => (l.od ? l.od !== p : Math.hypot(l.x - p.x, l.z - p.z) > Math.max(w, h)));
   L.boxes = L.boxes.filter(q => !(q.kind === p.k && q.x === x && q.z === z));
   E.props.length = i;
 }

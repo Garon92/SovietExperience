@@ -233,6 +233,8 @@ export function drzi(k: string): VzalS[] {
   // co už je zaplacené a jen čeká na hráče, to pán nedrží; a za co už vypršel čas, to se vrací samo
   return L.filter(x => !x.zpet && nocT() < x.do);
 }
+/** Všechno a všichni, koho pánové drží, i s tím, kdo je má: každý kus se dá dostat zpátky zvlášť. */
+export const drziVse = (): [string, VzalS][] => Object.keys(S.pani || {}).flatMap(k => drzi(k).map(x => [k, x] as [string, VzalS]));
 /** Kdo z pánů zrovna něco nebo někoho drží. Prázdné jméno = cizí parta, i s tou se dá mluvit; undefined = nikdo. */
 export const kdoDrzi = (id?: string) => Object.keys(S.pani || {}).find(k => drzi(k).some(x => !id || x.id === id));
 export function vzalStroj(k: string, m: Mach, cs: string) {

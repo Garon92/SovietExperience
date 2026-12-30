@@ -260,6 +260,16 @@ export function probuzeni(
 /** Má toho dost? Kdo je na cestě nebo ho drží pán, ten se sbalit nemůže. Línému se balit nechce, odejde jen po hladu. */
 export const chceJit = (q: Crew, ver: number, mood: number, hlad: boolean) =>
   !q.vyp && ver <= 4 && (mood <= -2.4 || ver <= 0) && !(maRys(q, 'liny') && !hlad);
+/** Domov se právě stěhuje: parta jede s ostatními a jí z toho, co se veze. Jinak je na cestě živí hráč. */
+let stehuje = false;
+export function priStehovani<T>(f: () => T): T {
+  stehuje = true;
+  try {
+    return f();
+  } finally {
+    stehuje = false;
+  }
+}
 /** Jeden den. get = přidá věc do skladu a ohlásí ji. bezTebe = hráč byl ten den jinde. */
 export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => void, bezTebe = false) {
   const c = G.c,
@@ -325,7 +335,8 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
     }
   }
   // jídlo: kuchař ušetří třetinu, střídmý jí za půl
-  const naj = bezTebe ? lidi.filter(q => !q.vyp) : doma ? jedlici(c) : [...S.parta],
+  const spolu = bezTebe && stehuje ? S.parta : [],
+    naj = bezTebe ? [...lidi.filter(q => !q.vyp), ...spolu] : doma ? jedlici(c) : [...S.parta],
     sneh: string[] = [];
   let porci = porceRano(naj, vari, doma, vlak ? sytiV() : 1);
   porci = Math.floor(porci) + (R.ch(porci % 1) ? 1 : 0);
@@ -365,7 +376,7 @@ export function denDoma(G: Hra, N: string[], get: (i: string, n?: number) => voi
   if (sneh.length) N.push(`Parta snídala ${vlak ? 've vlaku' : 'z tvého batohu'}: ` + sneh.join(', '));
   if (hlad) N.push((doma ? 'Chybí jídlo: ' : 'Parta nemá co jíst: ') + hlad + '×');
   // kdo má dost, odejde; zrádce přitom něco vezme
-  const tady = bezTebe ? lidi : lidi.concat(S.parta),
+  const tady = bezTebe ? lidi.concat(spolu) : lidi.concat(S.parta),
     maDost = (q: Crew) => chceJit(q, q.ver ?? 50, q.mood, hladni.has(q)),
     zustal = new Set<Crew>(),
     /** komu už dnes odešel ten druhý */ zpary = new Set<Crew>();
@@ -447,7 +458,7 @@ function denBezTebe(G: Hra, c: ReturnType<typeof cityS>, /** hráč dnes nocuje 
     vynosDomu(H, c, get, [], dayN());
     vynosUmeni(c, get, dayN());
     propustZaj(c, B.N);
-    if (c.crew.length) denDoma(H, N, get, true);
+    if (c.crew.length || (stehuje && S.parta.length)) denDoma(H, N, get, true);
   } finally {
     pesJinde = false;
     // na cestě domů už je hráčovo město tohle a sklad je jeho

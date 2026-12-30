@@ -1,7 +1,7 @@
 // Velká vánice: několik dní, kdy je dům sám. Předem se ví, že přijde, a na každém kroku je vidět, na co je kdo připravený.
 import type { Hra } from './base';
 import type { City, St } from '../core/state';
-import { S, cityS, clamp, dayN, has, spend, stat, teplota, mrazS, volne, zaplat } from '../core/state';
+import { S, cityS, clamp, dayN, has, spend, stat, teplota, mrazS, volne } from '../core/state';
 import { mn } from '../core/rod';
 import { R } from '../core/rng';
 import { VANICE, POJ } from '../data/vanice';
@@ -20,6 +20,7 @@ import { SPD } from './units';
 import { naVlaku } from './souprava';
 import { zachvej } from './strach';
 import { castice } from './zivot';
+import { odpracuj, stranou } from './prace';
 
 const krajM = (id: string) => MESTO[id]?.kraj || misto(id)?.kraj || '';
 /** Zuří právě teď v tomhle kraji? */
@@ -180,9 +181,8 @@ export const UKONY: Record<Ukon, { cs: string; ic: string; t: string; da: [strin
 export const chybiU = (k: Ukon) => UKONY[k].da.filter(([i, n]) => volne(S.inv, i) + volne(S.store, i) < n);
 export function udelejU(G: Hra, k: Ukon): boolean {
   const v = S.van;
-  if (!v || v[k] || !jeDomov(G.c) || !zaplat([S.store, S.inv], UKONY[k].da)) return false;
+  if (!v || v[k] || !jeDomov(G.c) || G.poSmrti() || !odpracuj(G, UKONY[k].min, stranou([S.store, S.inv], UKONY[k].da))) return false;
   v[k] = 1;
-  G.pass(UKONY[k].min);
   G.xp(20);
   G.save();
   return true;

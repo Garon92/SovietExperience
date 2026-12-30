@@ -86,15 +86,21 @@ const vkus = (q: Crew): string => {
     h = hash(q.id + 'kout');
   return String(d && PODLE[d] != null && h % 3 ? PODLE[d] : h % 8);
 };
+/** Od kterého dne kdo s hráčem chodí. Kdo se vrátí domů, začíná příště znovu. */
+export function sledujDruzinu() {
+  const K = (S.kout ||= {});
+  for (const id of Object.keys(K)) if (K[id] <= 0 && !S.parta.some(q => q.id === id)) delete K[id];
+  for (const q of S.parta) K[q.id] ??= -dayN();
+}
 /** Kdo s hráčem chodí aspoň dva dny, ten si doma udělá svůj kout. Jeden za příchod, ať je čeho si všimnout. */
 export function zabydli(G: Hra): string {
   const c = G.c,
     F = G.floor;
   if (!F) return '';
-  const K = (S.kout ||= {}),
+  sledujDruzinu();
+  const K = S.kout!,
     byt = (r: { flat: number }) => [F.b.id, F.sec, F.f, r.flat].join('/');
   for (const q of S.parta) {
-    if (K[q.id] == null) K[q.id] = -dayN();
     if (K[q.id] > 0 || dayN() + K[q.id] < 2 || q.vyp) continue;
     const R = F.rooms
       .filter(r => c.own.includes(byt(r)) && c.puts[byt(r)] && !['koupelna', 'schody', 'kuchyn', 'predsin'].includes(r.type))

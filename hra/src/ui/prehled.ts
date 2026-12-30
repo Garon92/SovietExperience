@@ -95,16 +95,18 @@ export function prehledOkno(ui: Ui, t = '') {
   };
   const data: Record<string, [number[], number[], string, string]> = {};
   /** Co stojí a proč; klik najede na ten stroj. */
-  const brzdi = (BR: Brzda[]) =>
-    BR.length
+  const brzdi = (BR: Brzda[]) => {
+    const PL = BR.filter(b => b.proc === 'plno' && b.out && Y().plny(b.out)).map(b => b.out);
+    return BR.length
       ? `<div class="tm"><h4>${ic('uzka')}Co brzdí</h4>${BR.map((b, i) => {
           const c = b.proc.startsWith('ceka:') ? b.proc.slice(5) : '',
             v = b.proc.startsWith('vedl:') ? b.proc.slice(5) : '';
           return `<div class="br" data-jdi="${i}" ${T('Ukázat', 'Klik najede na ten, co stojí nejvíc.')}><i style="background-image:url(${pic[b.k]})"></i><span><b>${b.n > 1 ? b.n + '× ' : ''}${STAVBY[b.k as Stavba]!.cs}${b.out ? ' · ' + it(b.out).cs : ''}</b><small>${c ? 'čeká na ' + it(c).cs.toLowerCase() : v ? it(v).cs.toLowerCase() + ' nemá kam téct' : b.proc === 'plno' ? (b.out && Y().plny(b.out) ? `sklad je plný, ${skl(b.out)} z ${Y().vejde(b.out)}` : 'nemá kam dávat') : b.proc === 'proud' ? 'nemá dost proudu' : b.proc === 'rozbity' ? 'rozbité' : b.proc === 'porucha' ? 'porucha' : b.proc === 'vyber' ? 'není vybráno co' : b.proc === 'konec' ? 'chybí druhý konec' : 'stojí'}</small></span><em ${T('Vytížení', 'Jak velkou část času stroje pracují.')}>${Math.round(b.use * 100)} %</em></div>`;
         }).join(
           ''
-        )}${BR.some(b => b.proc === 'plno' && b.out && Y().plny(b.out)) ? '<div class="mono sm" style="margin:8px 0 0">Postav další sklad, přidá 60 kusů od všeho. Nebo zásoby prodej.</div>' : ''}</div>`
+        )}${PL.some(i => !Y().svujStrop(i)) ? '<div class="mono sm" style="margin:8px 0 0">Postav další sklad, přidá 60 kusů od všeho. Nebo zásoby prodej.</div>' : PL.length ? '<div class="mono sm" style="margin:8px 0 0">Brzdí to strop, který máš nastavený ve skladu. Zvedni ho, nebo zásoby prodej.</div>' : ''}</div>`
       : '';
+  };
   const vyroba = () => {
     const y = Y(),
       Q = y.zaMin(okno),
@@ -186,14 +188,15 @@ export function prehledOkno(ui: Ui, t = '') {
     const P = spocitej(y, cil2, kolik / vKrabici(cil2), lide());
     return `<div class="pl2"><div class="tm vyb">${V.map(i => `<button class="it s ${i === cil2 ? 'sel' : ''}" data-c="${i}" ${T(it(i).cs)}>${im(i)}</button>`).join('')}</div><div class="tm"><div class="kol">${im(cil2)}${it(cil2).cs}<button class="ib" data-k="-">−</button><em>${kolik}</em><button class="ib" data-k="+">+</button>za minutu<small><span ${T('Proud', 'Kolik všechno dohromady vezme.')}>${ic('bolt')}${Math.round(P.kw)} kW</span><span ${T('Kouř', 'O kolik víc budete vidět.')}>${ic('komin')}${Math.round(P.kour)}</span></small></div>${P.L.map(
       q => {
-        const nn = Math.ceil(q.s - 0.02);
+        // i zlomek stroje je jeden stroj
+        const nn = Math.max(q.s > 0 ? 1 : 0, Math.ceil(q.s - 0.02));
         return `<div class="rp">${im(q.i)}<b>${it(q.i).cs}</b><em>${cz(q.n * vKrabici(q.i))}/min</em>${
           q.k
             ? `<i style="background-image:url(${pic[q.k]})"></i><span class="${q.zam ? 'no' : ''}">${STAVBY[q.k]!.cs}${q.zam ? ' (výzkum)' : ''}</span><em class="${q.mam >= nn ? 'ok' : 'no'}" ${T(
                 'Strojů',
                 q.mam >= nn ? 'Máš jich dost.' : `Chybí ${nn - q.mam}.`,
                 [
-                  ['potřeba', cz(q.s)],
+                  ['potřeba', q.s > 0 && q.s < 0.05 ? 'míň než 0,1' : cz(q.s)],
                   ['stojí', String(q.mam)]
                 ]
               )}>${q.mam} z ${nn}</em>`
@@ -405,8 +408,9 @@ export function prehledOkno(ui: Ui, t = '') {
         s = L[sig0] || { p: [] },
         o = { kdy: s as Mach['kdy'] };
       for (let i = 0; i < sig0; i++) L[i] ||= { p: [] };
-      if (klikRizeni(q('ri')!.slice(3), o, roz, [])) G.save();
+      const zmena = klikRizeni(q('ri')!.slice(3), o, roz, []);
       L[sig0] = o.kdy ? s : { p: [] };
+      if (zmena) G.save();
     } else if (q('sg')) {
       sig0 = +q('sg')!;
       roz.vec = undefined;

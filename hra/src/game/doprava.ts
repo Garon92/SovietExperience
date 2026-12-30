@@ -116,6 +116,7 @@ import type { Hra } from './base';
 import { cestujici, jeZast, naUseku, opravenaZ, stavi, zatarZ } from './zastavky';
 import { zastM } from '../data/zastavky';
 import type { ZatarS } from '../core/state';
+import { odpracuj, stranou } from './prace';
 
 // ——— vzdálenosti ———
 const RAD = Math.PI / 180;
@@ -1464,15 +1465,20 @@ export const utahnou = (): Auto[] =>
   autaTu()
     .filter(x => AUT[x.t].kudy === 'silnice' && x.t !== 'kolo' && !naSkluz(x.t) && !vozNe(x))
     .sort((x, y) => +!!naLane(x, x.kde) - +!!naLane(y, y.kde) || AUT[y.t].bedny - AUT[x.t].bedny);
+/** Koho to u práce složilo, tomu materiál zůstal a hotovo není. */
+export const NEDODELAL = 'Práce zůstala nedodělaná';
 export function opravVrak(G: Hra, a: Auto): string {
   for (const [i, n] of cenaVraku(a)) if (poRuce(i) < n) return `Chybí ${it(i).cs.toLowerCase()}`;
-  for (const [i, n] of cenaVraku(a)) zPoRuky(i, n);
+  if (!odpracuj(G, 360, stranou(zKterych(), cenaVraku(a)))) return NEDODELAL;
   delete a.vrak;
   delete a.vlek;
-  // co je z nových dílů, jede jako nové
+  // co je z nových dílů, jede jako nové; z cizího vraku mechanik vyčte, jak se dělá něco dalšího
   a.st = stavPoVraku(a);
+  if (!a.dil && S.cls === 'mechanik') {
+    const p = G.naucPlan();
+    if (p) G.ui.toast('Nový plán: ' + p, 'plan', 1);
+  }
   delete a.dil;
-  G.pass(360);
   cvic('mec', 70, 'vrak');
   cvic('riz', 30, 'vrak');
   stat('vraky');
@@ -1504,14 +1510,15 @@ export function opravAuto(G: Hra, a: Auto): string {
   const mam = poRuce('soucastky');
   if (!mam) return 'Chybí součástky';
   let m = 0;
+  const po: [Auto, number][] = [];
   for (const s of L) {
     const n = Math.min(cenaOpravy(s), mam - m);
     if (n < 1) break;
-    s.st = poOprave(s, n);
+    po.push([s, poOprave(s, n)]);
     m += n;
   }
-  zPoRuky('soucastky', m);
-  G.pass(20 + m * 12);
+  if (!odpracuj(G, 20 + m * 12, stranou(zKterych(), [['soucastky', m]]))) return NEDODELAL;
+  for (const [s, st] of po) s.st = st;
   cvic('mec', 40, 'auto');
   return 'ok';
 }
@@ -1524,9 +1531,8 @@ export function postavVozidlo(G: Hra, t: string): string {
   const d = AUT[t];
   if (d.kudy === 'koleje' && !naTrati(S.city)) return 'Tady nejsou koleje';
   for (const [i, n] of cenaStavby(d)) if (poRuce(i) < n) return `Chybí ${it(i).cs.toLowerCase()} ${n - poRuce(i)}×`;
-  for (const [i, n] of cenaStavby(d)) zPoRuky(i, n);
+  if (!odpracuj(G, hodinStavby(d) * 60, stranou(zKterych(), cenaStavby(d)))) return NEDODELAL;
   (S.auta ||= []).push({ id: novaIdA(), t, kde: odVlaku(S.city), st: stavPoStavbe(), nak: [], up: [] });
-  G.pass(hodinStavby(d) * 60);
   cvic('mec', 80, 'stavba');
   stat('auta');
   zapis(d.ic, `${d.cs} je hotová. ${misto(S.city)!.cs}`.replace(/(vlak je) hotová/, '$1 hotový'));
@@ -1537,9 +1543,8 @@ export const vylPro = (a: Auto): VylD[] => (jeStroj(a.t) ? [] : Object.values(VY
 export function vylepsiAuto(G: Hra, a: Auto, v: VylD): string {
   if (a.up.length >= 3) return 'Víc než tři se tam nevejde';
   for (const [i, n] of v.c) if (poRuce(i) < n) return `Chybí ${it(i).cs.toLowerCase()}`;
-  for (const [i, n] of v.c) zPoRuky(i, n);
+  if (!odpracuj(G, 180, stranou(zKterych(), v.c))) return NEDODELAL;
   a.up.push(v.id);
-  G.pass(180);
   cvic('mec', 55, 'autoup');
   return 'ok';
 }

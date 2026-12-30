@@ -1,10 +1,11 @@
 // Tvář žije: vousy rostou, vlasy šednou. Plnovous hřeje, ale plynovka s ním netěsní.
 import type { Hra } from './base';
 import type { Podoba } from '../render/portret/slozit';
-import { S, dayN, it, spend, volne } from '../core/state';
+import { S, dayN, it, volne } from '../core/state';
 import { nakladK } from './obchod';
 import { dejUc } from './ucinky';
 import { vedle } from './veci';
+import { odpracuj, stranou } from './prace';
 const RUST = ['ne', 'strniste', 'kratke', 'plne', 'dlouhe'] as const,
   DNI = [0, 4, 14, 28, 60],
   stupen = () => {
@@ -63,14 +64,14 @@ export function denTvare(G: Hra, N: string[]) {
 export const muzeOholit = () => !S.zena && stupen() > 0;
 /** Stačí doušek vody a chvilka. */
 export function oholit(G: Hra) {
-  if (!muzeOholit()) return;
+  if (!muzeOholit() || G.poSmrti()) return;
   // jen voda, na kterou se odsud dosáhne: batoh, doma sklad, venku auto u nohou
-  if (!spend([S.inv, ...vedle(G).map(nakladK)], 'voda', 1))
-    return void G.ui.toast(volne(S.store, 'voda') ? 'Voda je doma, u sebe žádnou nemáš' : 'Chce to trochu vody', 'water', -1);
+  const z = stranou([S.inv, ...vedle(G).map(nakladK)], [['voda', 1]]);
+  if (!z) return void G.ui.toast(volne(S.store, 'voda') ? 'Voda je doma, u sebe žádnou nemáš' : 'Chce to trochu vody', 'water', -1);
+  if (!odpracuj(G, 10, z)) return;
   S.tvar.vousy = 'ne';
   S.stats.holeni = dayN();
   dejUc('vyspany', 120);
-  G.pass(10, {});
   G.fotoZnovu();
   G.ui.toast('Jako znovu narozený', 'knife', 1);
   G.save();

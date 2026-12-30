@@ -1,7 +1,7 @@
 // Co se stane, když hráč věc použije mimo boj. Každá věc, která jde použít, je tady; k čemu ještě je, říká data/uziti.ts.
 import { jdeTopit, zatop } from './stanice';
 import { sytiV } from './souprava';
-import { jidloZ, ucinkyEsusu, zlePoBrecce } from './hrnec';
+import { jidloZ, poEsusu, ucinkyEsusu, zlePoBrecce } from './hrnec';
 import { podMestem, vMetru } from './podzemi';
 import { OPIJE, SYROVE, sytiSyrove, sytiVarene } from '../data/items';
 import type { Hra } from './base';
@@ -269,12 +269,10 @@ const POUZIJ: Record<string, Fn> = {
     G.ui.rest();
   },
   past: (G, s) => {
-    take(S.inv, s);
-    G.polozPast('past');
+    G.polozPast('past', s);
   },
   mina: (G, s) => {
-    take(S.inv, s);
-    G.polozPast('mina');
+    G.polozPast('mina', s);
   },
   plyn: (G, s) => {
     if (!G.floor) return chyba(G, 'Venku vyvane', 'plyn');
@@ -338,11 +336,9 @@ const POUZIJ: Record<string, Fn> = {
 /** Přímé účinky jídla a pití, nad rámec čísel. */
 const PO_JIDLE: Record<string, (G: Hra) => void> = {
   vodka: () => {
-    pouzij('pil');
     dejUc('opily', 180);
   },
   vino: () => {
-    pouzij('pil');
     dejUc('opily', 90);
   },
   kumys: () => {
@@ -375,6 +371,12 @@ const PO_JIDLE: Record<string, (G: Hra) => void> = {
     }
   }
 };
+/** Co jedno sousto určitě spustí nebo zažene, bez losování: podle toho se počítá, jak bude ve vlaku teplo. */
+export function poSoustu(G: Hra, s: St) {
+  if (s.i === 'esus') return poEsusu(jidloZ(s));
+  vylec(s);
+  if (s.i !== 'morfium') PO_JIDLE[s.i]?.(G);
+}
 /** Syrové a nejisté jídlo: jak často je po něm zle. */
 const RISK: Record<string, number> = { maso: 0.4, ryba: 0.18, houby: 0.12 };
 export const jidlo = (s: St) => {
@@ -487,10 +489,13 @@ export function pouzijVec(G: Hra, s: St): boolean {
   if (d.nrg) S.nrg = clamp(S.nrg + d.nrg, 0, 100);
   if (d.rad) S.rad = clamp(S.rad + d.rad * (lek ? H : 1), 0, 100);
   // napřed zmizí nemoc, která zdraví drží dole, teprve pak se doplňuje
-  const pryc = vylec(s);
+  const pryc = vylec(s),
+    predtim = S.hp;
   if (d.hp) S.hp = clamp(S.hp + d.hp * H, 0, maxHp());
   if (pryc.length) G.ui.toast('Pryč: ' + pryc.join(', ').toLowerCase(), 'plus', 1);
   PO_JIDLE[s.i]?.(G);
+  // nad hlavou se ukáže, co opravdu přibylo, ne co dávka umí: strop zdraví mohla sama i snížit
+  const pribylo = Math.round(Math.min(S.hp, maxHp()) - predtim);
   if (zle && !varit && R.ch(zle) && dejUc('otrava', 420)) G.ui.toast('Tohle nebylo dobré', 'otrava', -1);
   audio.sfx(d.hp ? 'heal' : (d.water && !d.food) || s.i === 'vodka' ? 'drink' : 'eat');
   G.pass(d.hp ? (um('lecObvaz') ? 1 : 3) : 5);
@@ -500,11 +505,13 @@ export function pouzijVec(G: Hra, s: St): boolean {
   G.ui.float(
     G.me.head,
     d.hp
-      ? '+' + Math.round(d.hp * H)
+      ? pribylo
+        ? (pribylo > 0 ? '+' : '−') + Math.abs(pribylo)
+        : 'Lepší.'
       : syrove && !varit
         ? R.pick(['Syrové…', 'Křupe to.', 'Chtělo by to oheň.'])
         : R.pick(['Mňam.', 'Lepší.', 'Jak od babičky.']),
-    d.hp ? '#9fd67a' : '#ffe2b0'
+    d.hp ? (pribylo < 0 ? '#ff9a7a' : '#9fd67a') : '#ffe2b0'
   );
   stat('snezeno');
   return true;

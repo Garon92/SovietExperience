@@ -35,6 +35,7 @@ import { naladaV } from './vliv';
 import { zdravy } from './parta';
 import { klidZony } from './pravidla';
 import { chceMluvit } from './pani';
+import { otevreny } from './vyzkum';
 import { ITEMS } from '../data/items';
 import { CITIES, MESTO, MEST_SVAZU, City as MestoD } from '../data/cities';
 import { KRAJ, KRAJE_SVAZU } from '../data/kraje';
@@ -51,8 +52,9 @@ import { SPRAVCI } from '../data/spravci';
 import { ZB, BEDNA } from '../data/zbozi';
 import { hash, rng, R } from '../core/rng';
 import { svaz, naZak, odevzdej, poRuce, zapisCeny, znamPult } from './obchod';
-import { zPoRuky, poKolejich, opraveno, trate, klicTrati, useky } from './doprava';
-import { hotovyUsek } from './koleje';
+import { NEDODELAL, zPoRuky, poKolejich, opraveno, trate, klicTrati, useky } from './doprava';
+import { hotovyUsek, zKterych } from './koleje';
+import { odpracuj, stranou } from './prace';
 import { kmBetween } from '../map/worldmap';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
@@ -276,12 +278,13 @@ export const cenaTrafa = (id = S.city): N => {
   ).map(([i, n]) => [i, Math.max(1, Math.round(n * k * (um('mecLevne') ? 0.7 : 1)))]);
 };
 /** Opraví k-tou trafostanici čtvrti. Vrátí, proč to nešlo. */
-export function opravTrafo(G: Hra, k: number): string {
+/** `min` = jak dlouho oprava trvá. Prázdné = hotovo. */
+export function opravTrafo(G: Hra, k: number, min = 0): string {
   const c = cenaTrafa();
   if (G.city.trafo?.[k] === undefined) return 'Tahle nic nenapájí';
   if ((cityS().trafo || 0) & (1 << k)) return 'Už bzučí';
   for (const [x, n] of c) if (poRuce(x) < n) return `Chybí ${ITEMS[x].cs.toLowerCase()} ${n - poRuce(x)}×`;
-  vezmi(c);
+  if (!odpracuj(G, min, stranou(zKterych(), c))) return NEDODELAL;
   cityS().trafo = (cityS().trafo || 0) | (1 << k);
   stat('trafa');
   cvic('mec', 50, 'trafo');
@@ -710,12 +713,13 @@ function propadl(p: ProbS): string {
 export function opravProblem(G: Hra, p: ProbS): boolean | null {
   const r = reseni(p).tech;
   if (r.ne) return null;
-  const { ok } = hod(r.sance, 'prihoda');
-  vezmi(ok ? r.zbo : krat(r.zbo, 0.5));
-  cvic(r.dov, ok ? 80 : 40, 'problem');
+  const { ok } = hod(r.sance, 'prihoda'),
+    z = stranou(zKterych(), ok ? r.zbo : krat(r.zbo, 0.5));
+  if (!z) return null;
   // kdo začal včas, tomu půlnoc práci nevezme: o výsledku rozhodne až konec opravy
   pustilSe(p, 90);
-  G.pass(90);
+  if (!odpracuj(G, 90, z)) return ((resi = null), null);
+  cvic(r.dov, ok ? 80 : 40, 'problem');
   const t = dokonciOpravu(G, p, ok);
   if (t) G.ui.toast(t, PROBL[p.id].ic, -1);
   return ok;
@@ -815,7 +819,7 @@ const KONECNE: Record<string, () => number> = {
 };
 const nejde = (co: string, chce: number) => chce > 0 && !!KONECNE[co] && KONECNE[co]() < chce;
 /** Co se počítá po jednom: obdarovaný člověk, odemčený zámek, vyfocený dům. Podruhé totéž nic nepřidá. */
-const PO_JEDNOM = ['dary', 'dvere', 'fotky'];
+const PO_JEDNOM = ['dary', 'dvere', 'fotky', 'okradeno'];
 /** Co bylo hotové, než se to začalo počítat po jednom, platí. */
 const zapisZ = (z: ZadF, p: string) => PO_JEDNOM.includes(p) && (z.kdo ||= Array(Math.max(0, mer(p) - (z.od || 0))).fill(''));
 function jednou(p: string, id: string) {
@@ -829,6 +833,11 @@ function jednou(p: string, id: string) {
 export const obdarovan = (id: string) => jednou('dary', id);
 /** Zámek, který hráč opravdu překonal. */
 export const odemceno = (id: string) => jednou('dvere', S.city + '/' + id);
+/** Kdo o něco opravdu přišel, ať z kapsy, nebo z ruky. Dvakrát jeden člověk jsou pořád jeden. */
+export const okraden = (id: string) => {
+  stat('okradeno');
+  jednou('okradeno', S.city + '/' + id);
+};
 /** Dům nebo místo na fotce. */
 export const vyfoceno = (id: string) => jednou('fotky', id);
 /** Kolik strojů postavených po tom daném pořád stojí. Rozebraný ani vzatý zpátky se nepočítá; plot, zeď a sloup nejsou stroj. */
@@ -1027,7 +1036,8 @@ export const cilPlanu = (id: string) => {
 };
 /** Kolik toho ve světě ještě zbývá: pán, kterého už nikdo nehledá, hotový výzkum ani známé město se podruhé nepočítají. Do Moskvy se nemusí. */
 const ZBYVA: Record<string, () => number> = {
-  veda: () => VYZKUM.filter(u => !u.nek && !S.vyz.includes(u.id)).length,
+  // výzkum bez konce se dá opakovat, kolikrát je potřeba: s ním je vědy vždycky dost
+  veda: () => (VYZKUM.some(u => u.nek && otevreny(u)) ? Infinity : VYZKUM.filter(u => !u.nek && !S.vyz.includes(u.id)).length),
   pani: () => KRAJE_SVAZU.filter(k => !pan(k.id)).length,
   svetlo: () => MEST_SVAZU - svitiSvaz(),
   trat: () => useky().length - trate().length,

@@ -429,7 +429,6 @@ export class Zarid {
     if (!poloz(G, v, this.misto.x, this.misto.z, this.r)) return;
     audio.sfx('build', { vol: 0.6 });
     if (v.vec) this.zb = false;
-    if (v.novy) G.pass(20);
     this.vem(null);
     G.save();
   }

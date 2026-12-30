@@ -14,6 +14,7 @@ import { zapis } from './denik';
 import { audio } from '../audio/audio';
 import type { P2 } from '../world/level';
 import { jmenoDomu } from '../world/domy';
+import { odpracuj, stranou } from './prace';
 type G = Hra;
 /** Jedna postavená věc: druh, střed, natočení, semínko podoby, jestli patřila městu, a číslo, které jí zůstane, i když se přestěhuje. */
 export type VecU = [k: string, x: number, z: number, ry: number, seed: number, mest?: 0 | 1, id?: number];
@@ -25,7 +26,15 @@ export interface VRuceU {
   /** stála tu už před hráčem: rozebere se na míň, než stojí nová */ mest?: 1;
   /** číslo věci a do kdy je vybraná: zvednutím se nic znovu neurodí */ id?: number;
   vybrana?: number;
-  /** kde to stálo, ať se to dá vrátit */ odkud?: { x: number; z: number; ry: number; klic?: string; kram?: 1; mesto?: () => void };
+  /** kde to stálo, ať se to dá vrátit */ odkud?: {
+    x: number;
+    z: number;
+    ry: number;
+    klic?: string;
+    byl?: [number, number, number] | [number, number];
+    kram?: 1;
+    mesto?: () => void;
+  };
 }
 /** Jak daleko od domovních dveří je to ještě vlastní ulice. */
 export const DOSAH = 46;
@@ -271,8 +280,10 @@ export function zvedniU(G: G, p: Prop): VRuceU | null {
     v.id = p.ul[6];
     c.ulice = c.ulice!.filter(q => q !== p.ul);
     c.vruceU = { v: p.ul };
-  } else if (p.okl) v.odkud!.klic = p.okl;
-  else {
+  } else if (p.okl) {
+    v.odkud!.klic = p.okl;
+    v.odkud!.byl = c.okoli?.[p.okl] || undefined;
+  } else {
     // městská lavička: odteď je hráčova
     const i = G.city.props.indexOf(p);
     v.vybrana = c.venku?.[klicVenku(G.city, i, p)];
@@ -284,13 +295,15 @@ export function zvedniU(G: G, p: Prop): VRuceU | null {
   pryc(G, p);
   return v;
 }
+/** Jak dlouho se nová věc staví. Dlažba se klade tahem a čas nestojí. */
+export const minutU = (k: string) => Math.round(6 + ULICE[k].b * 5);
 /** Postaví, co hráč drží. */
-export function polozU(G: G, v: VRuceU, x: number, z: number, ry: number): boolean {
+export function polozU(G: G, v: VRuceU, x: number, z: number, ry: number, min = 0): boolean {
   const c = G.c,
     E = G.city;
   if (v.novy) {
-    if (!G.can(cenaU(v.k))) return false;
-    G.pay(cenaU(v.k));
+    // napřed se to postaví, a teprve hotové to stojí
+    if (!odpracuj(G as never, min, stranou([S.store, S.inv], cenaU(v.k)))) return false;
   }
   if (v.odkud?.kram) {
     presunKram(G, [x, z, ry]);
@@ -332,7 +345,11 @@ export function vratU(G: G, v: VRuceU) {
   if (o.mesto) {
     if (G.c.vruceU) o.mesto();
     delete G.c.vruceU;
-  } else polozU(G, { ...v, novy: false }, o.x, o.z, o.ry);
+  } else {
+    polozU(G, { ...v, novy: false }, o.x, o.z, o.ry);
+    // co si místo našlo samo, najde si ho samo i příště: zvednout a vrátit není totéž co přestěhovat
+    if (o.klic && o.byl) (G.c.okoli ||= {})[o.klic] = o.byl;
+  }
 }
 export const rozebratNe = (v: VRuceU): string =>
   v.novy

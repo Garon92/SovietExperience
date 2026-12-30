@@ -99,7 +99,8 @@ export function clovekTady(id: string, seed: number, trader = false, tvar = seed
 /** Člověk na objednávku (dlužník, adresát dopisu, hlas z rádia): pokaždé stejný, a když má dané jméno nebo věk, sedí k němu i tvář. */
 export function objednany(id: string, seed: number, jm = '', o: { vek?: number; zena?: boolean } = {}): Npc {
   const cid = S.city + '/' + id,
-    zena = jm ? jeZena(jm) : o.zena,
+    // co je napsané, platí; ze jména se to odhaduje, jen když to nikdo neřekl
+    zena = o.zena ?? (jm ? jeZena(jm) : undefined),
     sedi = (c: Clovek) => (zena == null || !!c.f === zena) && (o.vek == null || vekSk(c.vek) === o.vek);
   let i = 0;
   if ((zena != null || o.vek != null) && !S.lide[cid]) while (i < 240 && !sedi(novyClovek(cid, rng(seed + i), krajS().id))) i++;

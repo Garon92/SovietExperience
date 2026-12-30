@@ -15,8 +15,10 @@ import { srovnej } from '../../src/game/veci';
 import { cenaAuta, vykupAuta } from '../../src/game/doprava';
 import { BYT_V, doCela, odpojLok, pripojLok, presun, vlakU } from '../../src/game/souprava';
 import { cenaZmen, tunSt, upNatru } from '../../src/ui/tuning';
+import { cenaNatru } from '../../src/game/tuning';
+import { uc } from '../../src/game/vyvoj';
 import { faktaStroje } from '../../src/ui/vlak';
-import { CELA, NATER } from '../../src/data/nater';
+import { CELA, NATER, naterV } from '../../src/data/nater';
 import { SLOT, SLOTY, klidU, nocU } from '../../src/data/tuning';
 import { E_SHUT } from '../../src/world/level';
 import { ITEMS } from '../../src/data/items';
@@ -73,6 +75,8 @@ for (let i = 0; i < 60; i++) {
   const nacteny = zClovek('jinde', S.lide[c.id], 5, i % 5 === 0);
   over(denni(nacteny) === denni(host), `${i}: po načtení je z něj někdo jiný`);
   S.t += 1440;
+  const druhyDen = zClovek('dnes' + i, S.lide[c.id], 5, i % 5 === 0);
+  over(!druhyDen.hot.uc && !druhyDen.hot.dar && !druhyDen.gave, `${i}: druhý den se na jiném místě chová jako včera`);
   novyDen(nacteny);
   over(!nacteny.hot.uc && !nacteny.hot.dar && nacteny.mood === 0, `${i}: včerejší „dnes už ne“ platí i dnes`);
 }
@@ -103,7 +107,8 @@ for (let i = 0; i < 60; i++) {
 }
 // ——— co odpověď ukáže o povaze, to se zapíše. Kdo při řeči padl, ten nic nedostal ———
 const TAJ = Object.keys(TJ).flatMap(k => (TJ as any)[k].o.map((o: string[]) => [k, 'taj:' + o[0]] as [string, string])),
-  stav = () => text([S.rub, S.dov, S.volby, S.umi, S.pasky, S.album, S.plany, S.mapy?.length, S.inv.reduce((a, s) => a + s.n, 0), S.stats.prosby]);
+  stav = () =>
+    text([S.rub, S.dov, S.volby, S.umi, S.pasky, S.album, [S.plany, S.hrnec], S.mapy?.length, S.inv.reduce((a, s) => a + s.n, 0), S.stats.prosby]);
 let rysu = 0;
 for (let i = 0; i < 46; i++)
   for (const smrt of [false, true]) {
@@ -154,6 +159,7 @@ for (let i = 0; i < 46; i++)
       const pred = stav(),
         prani = c.prani,
         vlidne = c.vz;
+      n.known = false;
       const o = odpovez(G, u, id);
       if (o.rys) {
         rysu++;
@@ -264,9 +270,26 @@ for (const i of Object.keys(ITEMS))
   pouzijVec(G, S.inv[0]);
   over(text(S.dov) !== d && !pocet(S.inv, 'kniha'), 'kniha nic nenaučila');
   over(vyfot(G) && S.rub > r, 'redakce nezaplatila');
+  // koho to složí při focení, ten nic neposlal a může to vyfotit znovu
+  S.stats = {};
+  S.volby = [];
+  S.album = [];
+  Object.assign(G, { pass: () => (S.hp = 0), poSmrti: () => S.hp <= 0 });
+  const r2 = S.rub;
+  for (const b of G.city.blds.slice(0, 6)) {
+    Object.assign(G.me, { px: b.x, pz: b.z });
+    S.hp = 50;
+    over(!vyfot(G) && S.rub === r2 && !S.stats.fotky, 'fotka se poslala po smrti');
+  }
+  // a mrtvý se nic nenaučí, ať k tomu vede cokoliv
+  S.hp = 0;
+  const dov = text(S.dov);
+  uc('var', 6);
+  over(text(S.dov) === dov, 'mrtvý se něco naučil');
 }
 // ——— kdo přišel na světlici, počká jako ostatní, i když se hra zavře ———
-let prislo = 0;
+let prislo = 0,
+  znami = 0;
 for (let i = 0; i < 60; i++) {
   const { G } = nova('vorkuta', 300 + i);
   Object.assign(G, { poSmrti: () => false, lvl: { free: () => true }, occu: () => false, vyberNepritele: () => 'zlodej', druzi: [], fight: bez });
@@ -280,6 +303,12 @@ for (let i = 0; i < 60; i++) {
   if (!u) continue;
   prislo++;
   const kdo = text([u.id, u.npc.name, u.npc.por, u.npc.trader, u.x, u.z]);
+  // s někým z nich už hráč mluvil, takže ho zná jménem
+  if (i % 3 === 0 && u.npc.c) {
+    uloz(u.npc.c);
+    S.cities.vorkuta.svet!.c = u.npc.c.id;
+    znami++;
+  }
   nacti();
   zapomenLidi();
   const stuj = (posun: number, met = false) => {
@@ -298,7 +327,7 @@ for (let i = 0; i < 60; i++) {
   if (i % 2) over(!stuj(0, true).length, `${i}: koho hráč vyřídil, ten přišel znovu`);
   else over(!stuj(1440).length && !S.cities.vorkuta.svet, `${i}: druhý den pořád čeká`);
 }
-over(prislo > 12, `na světlici přišlo jen ${prislo} lidí`);
+over(prislo > 12 && znami > 3, `na světlici přišlo jen ${prislo} lidí, známých ${znami}`);
 
 // ——— vlak: pasti na můstcích, cena výzdoby a výkup ———
 const PATRO = BYT_V.split('/').slice(0, 3).join('/');
@@ -395,6 +424,14 @@ for (let i = 0; i < 500; i++) {
     const up = upNatru(a, q).slice().sort().join(),
       c = cenaZmen(a, q);
     if (up === a.up.slice().sort().join()) over(c === 0, `vlak zůstal, jak byl, a stojí to ${c}`);
+    // nový kabát celého vlaku je jedna položka, za vagony pod ním se zvlášť neplatí
+    const cely = tunSt(a);
+    klik(cely, '', HOT[k % HOT.length]);
+    if (naterV(a.up, '') !== HOT[k % HOT.length])
+      over(
+        cenaZmen(a, cely) === cenaNatru(a, '', HOT[k % HOT.length]),
+        `celý vlak stojí ${cenaZmen(a, cely)}, podle ceníku ${cenaNatru(a, '', HOT[k % HOT.length])}`
+      );
     if (cile[up]) over(cile[up][0] === c, `stejný vlak za ${cile[up][0]} a za ${c}: ${up}\n  ${cile[up][1]}\n  ${text(q)}\n  bylo ${a.up}`);
     cile[up] ||= [c, text(q)];
   }

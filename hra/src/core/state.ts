@@ -657,6 +657,7 @@ export interface HlasS {
   /** písnička: města, ze kterých ji poslouchal */ kde?: string[];
   /** kdy je na místě soupeř (minuty) */ r?: number;
   /** ten, co jezdí, čeká na hráče v tomhle městě */ tu?: string;
+  /** hráč už na tom místě byl */ byl?: 1;
   /** donesla ho noční obloha: slyšet je, i když je půl Svazu daleko */ nebe?: 1;
 }
 export interface DarS {
@@ -676,6 +677,7 @@ export interface HlasyS {
   /** jak který dopadl: 1 dobře, 2 je po něm */ h: Record<string, 1 | 2>;
   /** kdy se na kterém místě stupnice ozve další */ dal: [number, number, number];
   /** kraje, kde hráč opravil vysílač */ pre: string[];
+  /** kraje, jejichž stanice zmlkla a nikdo ji ještě neopravil, i když už se o tom nemluví */ nem?: string[];
   /** kraj, odkud se má někdo ozvat jako další */ zve?: string;
   dary: DarS[];
   /** o kolik kilometrů dál slyší */ dosah: number;
@@ -1597,24 +1599,25 @@ export const vyndej = (L: St[], i: string, n: number): St[] => {
   }
   return o;
 };
-/** Vezme přesně to, co by z těchhle zásob spotřebovala `spend`, ale vrátí to tak, jaké to je: s jakostí, bonusy i zásobníkem. */
-export const vyndejZe = (Ls: St[][], i: string, n: number): St[] => {
-  const o: St[] = [];
+/** Vezme přesně to, co by z těchhle zásob spotřebovala `spend`, ale vrátí to tak, jaké to je: s jakostí, bonusy i zásobníkem. A k tomu, kde to leželo. */
+export const vyndejOdkud = (Ls: St[][], i: string, n: number): [St[], St][] => {
+  const o: [St[], St][] = [];
   if (!ITEMS[i]?.slot) {
     for (const L of Ls)
       for (const x of vyndej(L, i, n)) {
         n -= x.n;
-        o.push(x);
+        o.push([L, x]);
       }
     return o;
   }
   const K = Ls.flatMap(L => L.filter(s => s.i === i && !svoje(s)).map(s => [L, s] as const));
   for (const [L, s] of K.sort((a, b) => horsi(a[1], b[1])).slice(0, Math.max(0, n))) {
     const x = take(L, s);
-    if (x) o.push(x);
+    if (x) o.push([L, x]);
   }
   return o;
 };
+export const vyndejZe = (Ls: St[][], i: string, n: number): St[] => vyndejOdkud(Ls, i, n).map(q => q[1]);
 type Cena = readonly (readonly [string, number])[];
 /** Dá se to celé zaplatit tím, co jde z ruky? Věc uvedená dvakrát se počítá dvakrát. */
 export const dost = (Ls: St[][], c: Cena): boolean => {

@@ -393,6 +393,7 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
   const sanceK = () => Math.round(clamp(42 + mod('quiet') * 0.7 + S.a.ste * 2 - Math.max(...styly.map(s => s.um)) * 26, 8, 88));
 
   // ——— hra ———
+  /** kdy se hráč naposled chtěl zvednout od rozehrané partie */ let jistota = -1e9;
   function zacni() {
     P = vsichni.filter(q => kdo.has(q.id)).slice(0, 3);
     if (!vloz(P[0], z, G)) return void ui.toast('Na sázku chybí', 'coin', -1);
@@ -401,6 +402,8 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
     styly = P.map(styl);
     koukal = false;
     vidi = -1;
+    // co hráč potvrzoval v minulé partii, to v téhle neplatí
+    jistota = -1e9;
     hor.innerHTML = P.map(
       (p, i) =>
         `<div class="hrc ${P.length > 1 && i === P.length - 1 ? 'vp' : ''}" data-h="${i + 1}"><div class="ftk">${por(p.por)}<b>${p.jm}</b></div></div>`
@@ -583,17 +586,19 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
     if (!d || ceka || d.na || !smi(d).includes(k)) return;
     tah(k);
   };
-  let tazena: { k: number; q: HTMLElement; x: number; y: number; hnul: boolean; puv: string } | null = null;
+  /** Karta v ruce a prst, který ji drží: druhý prst na skle s ní nic neudělá. */
+  let tazena: { id: number; k: number; q: HTMLElement; x: number; y: number; hnul: boolean; puv: string } | null = null;
   const mer = () => K.getBoundingClientRect().width / K.clientWidth || 1;
   vrs.addEventListener('pointerdown', ev => {
     const q = (ev.target as HTMLElement).closest<HTMLElement>('.krc.jde');
     if (!q) return;
     ev.preventDefault();
-    tazena = { k: +q.dataset.k!, q, x: ev.clientX, y: ev.clientY, hnul: false, puv: q.style.transform };
+    if (tazena?.q.isConnected) return;
+    tazena = { id: ev.pointerId, k: +q.dataset.k!, q, x: ev.clientX, y: ev.clientY, hnul: false, puv: q.style.transform };
     q.setPointerCapture?.(ev.pointerId);
   });
   vrs.addEventListener('pointermove', ev => {
-    if (!tazena) return;
+    if (tazena?.id !== ev.pointerId) return;
     const dx = (ev.clientX - tazena.x) / mer(),
       dy = (ev.clientY - tazena.y) / mer();
     if (!tazena.hnul && Math.hypot(dx, dy) < 7) return;
@@ -602,7 +607,7 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
     tazena.q.style.transform = `translate(${dx}px,${dy}px) ` + tazena.puv;
   });
   const pust = (ev: PointerEvent) => {
-    if (!tazena) return;
+    if (tazena?.id !== ev.pointerId) return;
     const t = tazena,
       dy = (ev.clientY - t.y) / mer();
     tazena = null;
@@ -612,13 +617,12 @@ export function karty(ui: Ui, u?: Unit, zpet?: () => void, kym?: string) {
   };
   vrs.addEventListener('pointerup', pust);
   // dotyk přerušil telefon, ne hráč: karta se vrátí do ruky a nic se nezahrálo
-  vrs.addEventListener('pointercancel', () => {
-    if (!tazena) return;
+  vrs.addEventListener('pointercancel', ev => {
+    if (tazena?.id !== ev.pointerId) return;
     tazena.q.classList.remove('tahne');
     tazena = null;
     rozloz();
   });
-  let jistota = 0;
   const vzdat = () => {
     if (d && d.konec === undefined && z.id !== 'nic' && performance.now() - jistota > 3500) {
       jistota = performance.now();

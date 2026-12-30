@@ -14,6 +14,7 @@ export interface Lamp {
   dist: number;
   flicker?: number;
   on?: boolean;
+  /** věc, ze které svítí: když zmizí ona, zmizí i světlo, a žádné jiné */ od?: object;
   prio?: number;
   /** úzký kužel světlometu místo širokého kruhu lampy */ uhel?: number;
   /** pomocné světlo u hráče, v mlze není vidět */ quiet?: boolean;

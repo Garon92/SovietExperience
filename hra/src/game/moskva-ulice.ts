@@ -8,7 +8,7 @@ import type { P2 } from '../world/level';
 import type { Vol } from '../data/events';
 import type { Lamp } from '../render/engine';
 import { Unit, SPD } from './units';
-import { S, clamp, dayN, mod, propusti, uber } from '../core/state';
+import { S, clamp, dayN, it, mod, propusti, uber } from '../core/state';
 import { R, hash, lerp } from '../core/rng';
 import { GB } from '../render/geo';
 import { wmat } from '../render/materials';
@@ -560,7 +560,7 @@ const kapsari: Modul = {
         const p = u.E.lvl.path([k.x, k.z], [me.x, me.z], { near: true, max: 1500 });
         if (p?.length) k.goto(p.slice(0, 3));
       }
-      if (k.dist(me) < 2.3) {
+      if (k.dist(me) < 2.3 && dosahne(u, k, me)) {
         d.faze = 'saha';
         d.ct = 2.1;
         k.path = [];
@@ -573,7 +573,7 @@ const kapsari: Modul = {
     }
     if (d.faze === 'saha') {
       // na koho nedosáhne, tomu nic nevezme, ani když mu zrovna dobíhal čas
-      if (k.dist(me) > 3.4) return void (d.faze = 'jde');
+      if (k.dist(me) > 3.4 || !dosahne(u, k, me)) return void (d.faze = 'jde');
       if (d.ct > 0) return;
       // víc než tam je, z kapsy nevytáhne; z prázdné jde s prázdnou
       const n = Math.min(Math.floor(S.rub), Math.round(clamp(S.rub * 0.05, 30, 400) / 10) * 10);
@@ -588,9 +588,20 @@ const kapsari: Modul = {
   },
   zn(u) {
     const k = u.d.kluk as Unit | undefined;
-    if (!k || u.d.faze !== 'saha') return [];
+    if (!k || u.d.faze !== 'saha' || !dosahne(u, k, u.G.me)) return [];
     return [zn('mkluk', [k.px, 2, k.pz], 'hand', 'p l', 'Chytit za ruku', () => void chytil(u, k))];
   }
+};
+/** Dosáhne na něj rukou? Přes stánek, frontu nebo plot ne, i když stojí pár kroků od sebe. */
+let DOS = { k: '', ano: false };
+const dosahne = (u: Ul, a: { x: number; z: number }, b: { x: number; z: number }) => {
+  const k = [a.x, a.z, b.x, b.z].join();
+  // ptá se na to každý snímek, cesta se hledá, jen když se někdo pohne
+  if (DOS.k !== k) {
+    const p = u.E.lvl.path([a.x, a.z], [b.x, b.z], { near: true, max: 400 });
+    DOS = { k, ano: !!p && p.length <= 4 };
+  }
+  return DOS.ano;
 };
 function zmiz(u: Ul, k: Unit) {
   const p = volne(u, k.x + R.f(-14, 14), k.z + R.f(-14, 14), 4),
@@ -788,7 +799,9 @@ async function sahl(u: Ul, f: Unit, i: number) {
   }
   // co už dala, to podruhé nedá; mluvit se s ní dá pořád
   const slib = !viM(6, 'figuriny'),
-    kabat = !bylM('kabat');
+    kabat = !bylM('kabat'),
+    // kdo je jen ve svetru, nemá co půjčit: ohřeje jí aspoň ruce
+    ma = !!S.eq.telo || S.inv.some(s => it(s).slot === 'telo');
   if (!slib && !kabat) return void G.ui.float(f.head, '„Dívá se. Jdi.“', '#c9b8ff', true);
   await oknoM(
     G,
@@ -809,10 +822,16 @@ async function sahl(u: Ul, f: Unit, i: number) {
       ...(kabat
         ? [
             {
-              cs: 'Půjčit jí kabát na chvíli',
+              cs: ma ? 'Půjčit jí kabát na chvíli' : 'Zahřát jí na chvíli ruce',
               ic: 'heart2',
               p: 100,
-              ok: { t: 'Ohřála se a vrátila ti ho i s tím, co nosila v ruce.', loot: 'satnik', n: 2, xp: 25, fce: () => stalo('kabat') }
+              ok: {
+                t: ma ? 'Ohřála se a vrátila ti ho i s tím, co nosila v ruce.' : 'Ohřála se a dala ti, co v nich celou dobu nosila.',
+                loot: 'satnik',
+                n: 2,
+                xp: 25,
+                fce: () => stalo('kabat')
+              }
             }
           ]
         : [])

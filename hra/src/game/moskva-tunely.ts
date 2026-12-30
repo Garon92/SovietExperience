@@ -511,6 +511,8 @@ const zaval: Udalost = {
     d.muz = bylM('zaval') ? 2 : bylM('zavalVen') ? 1 : 0;
     d.mm = T.L * (T.od ? 0.39 : 0.61);
     if (SPD.sim) return;
+    // v projitém tunelu už nic nepadá, jen tu pořád čeká, koho hráč vyhrabal
+    if (T.klid) return void (d.muz === 1 && zasypany(q));
     const r = rng(hash('suť' + q.t));
     for (let i = 0; i < 26; i++) {
       const m = r.f(6, T.L - 6),
@@ -536,6 +538,7 @@ const zaval: Udalost = {
     const { G, d } = q,
       T = tt(q),
       ticho = !S.boots;
+    if (T.klid) return;
     d.hl = clamp(d.hl + (T.jde > 0.7 ? (T.jde > 4.4 ? 34 : 15) * (ticho ? 0.35 : 1) : -24) * dt, 0, 100);
     mericUlice({ ic: 'polom', mer: ['strop', d.hl] });
     audio.napeti(d.hl / 130);
@@ -1381,8 +1384,9 @@ export function vstupTunelu(q: Dole) {
   if (klid) G.ui.ctvrt(TUNEL[k].cs, STANICE_M[od ? TUNELY[t].a : TUNELY[t].b].cs);
   else G.ui.banner(TUNEL[k].cs, TUNEL[k].t);
 }
-/** V projitém tunelu je klid. Most a síň mají svoje pořád a Míťa počká, dokud ho někdo nedovede k tátovi. */
-const dejeSe = (k: string) => k === 'most' || k === 'hudba' || (k === 'dite' && !bylM('dite'));
+/** V projitém tunelu je klid. Most a síň mají svoje pořád, Míťa počká, dokud ho někdo nedovede k tátovi, a vyhrabaný, dokud si s ním hráč nepromluví. */
+const dejeSe = (k: string) =>
+  k === 'most' || k === 'hudba' || (k === 'dite' && !bylM('dite')) || (k === 'zaval' && bylM('zavalVen') && !bylM('zaval'));
 const zije = (q: Dole) => !q.d.ticho && (!tt(q).klid || dejeSe(tt(q).k));
 /** Kdyby se v příhodě něco pokazilo, tunel jen ztichne: projít se dá vždycky. */
 function bezpecne(q: Dole, f: (U: Udalost) => void) {

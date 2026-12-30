@@ -36,6 +36,7 @@ import { zapis } from './denik';
 import { audio } from '../audio/audio';
 import type { Sit } from '../data/situace';
 import type { Vol } from '../data/events';
+import { odpracuj, stranou } from './prace';
 type Dv = Game & { count(i: string): number; can(c: [string, number][]): boolean; pay(c: [string, number][]): void };
 type N = [string, number][];
 // ——— výzkum ———
@@ -215,10 +216,8 @@ export function naplno(G: Game, m: Mach): boolean {
 /** Nakreslí červený výkres od ruky; chvíle času a pár součástek. */
 export function nakresli(G: Game, n = 1): boolean {
   const c = RUKA.z.map(([i, k]) => [i, k * n]) as N;
-  if (!(G as Dv).can(c)) return false;
-  (G as Dv).pay(c);
+  if (G.poSmrti() || !odpracuj(G as never, RUKA.min * n, stranou([S.store, S.inv], c))) return false;
   add(S.store, mk('v_cerv', n));
-  G.pass(RUKA.min * n);
   stat('kresleni', n);
   cvic('mec', 6 * n, 'kresba');
   audio.sfx('paper', { vol: 0.8 });

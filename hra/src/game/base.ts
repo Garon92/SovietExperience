@@ -127,6 +127,7 @@ import type { Job, Ukol } from '../core/state';
 import { nalodeni, tikVlak, vystup } from './jizda-vlaku';
 import { krokStani } from './stojan';
 import { denVanice, krokVanice } from './vanice';
+import { odpracuj, stranou } from './prace';
 import { jedeVlak, maVagon, naVlaku, vlakJa } from './souprava';
 import { stupen } from '../data/tuning';
 import { oslni, vcas, zivotV } from './sila-vlaku';
@@ -286,8 +287,8 @@ export class Hra extends Dvur {
   ryby() {
     return drob.ryby(this);
   }
-  polozPast(t: 'past' | 'mina') {
-    umim.polozPast(this, t);
+  polozPast(t: 'past' | 'mina', s: St) {
+    umim.polozPast(this, t, s);
   }
   hrajKazetu(k: string) {
     audio.kazeta(k);
@@ -1323,13 +1324,14 @@ export class Hra extends Dvur {
       return false;
     }
     // dvůr mezitím běžel a mohl si materiál vzít
-    if (this.floor !== F || (this.c.stations[id] || 0) !== l || !this.pay(c)) {
+    const z = this.floor === F && (this.c.stations[id] || 0) === l ? stranou([S.store, S.inv], c) : null;
+    if (!z) {
       if (!l && this.floor === F) this.rebuild();
       this.ui.toast('Materiál mezitím došel', 'hammer', -1);
       return false;
     }
+    if (!odpracuj(this, 60 + l * 60, z)) return false;
     misto();
-    this.pass(60 + l * 60);
     this.c.stations[id] = l + 1;
     stat('postaveno');
     if (id === 'generator' && !l) this.c.benz = NADRZ;
@@ -1409,6 +1411,7 @@ export class Hra extends Dvur {
       if (this.floor === F) this.rebuild();
       return false;
     }
+    if (!odpracuj(this, 60)) return false;
     const i = (c.puts[od] || []).findLastIndex(q => q.k === st.prop),
       stara = i >= 0 ? vemKus(c, od, i) : null;
     misto();
@@ -1420,7 +1423,6 @@ export class Hra extends Dvur {
       if (stara.obsah?.length) for (const s of stara.obsah) add((c.boxes[sem] ||= []), s);
       else if (stara.plny && !c.boxes[sem]?.length) (delete c.boxes[sem], (p.plny = 1));
     }
-    this.pass(60);
     S.nrg = clamp(S.nrg - 8, 0, 100);
     this.rebuild();
     this.ui.toast(st.cs + ': přestěhováno', st.ic, 1);
@@ -1441,9 +1443,7 @@ export class Hra extends Dvur {
   upgrade(s: St) {
     const L = tady(this, 'ponk'),
       q = s.q || 0;
-    if (q >= Math.min(4, L * 2 - 2) || !this.can(this.upCost(s))) return false;
-    this.pay(this.upCost(s));
-    this.pass(60);
+    if (this.poSmrti() || q >= Math.min(4, L * 2 - 2) || !odpracuj(this, 60, stranou([S.store, S.inv], this.upCost(s)))) return false;
     // starší kusy se ke svému kraji znají podle bonusů: než se změní, zapíše se, odkud jsou
     if (!s.kr && !s.jm) s.kr = krajVeci(s);
     s.q = q + 1;
@@ -1542,11 +1542,12 @@ export class Hra extends Dvur {
     if (cele === false || this.mode !== 'volno') return false;
     // platí se až ve chvíli, kdy se rozsvítí: zavřená hra uprostřed nic nevezme
     if (this.floor !== F || this.canSettle(F.b.id, F.sec, F.f, n) !== 'ok') return false;
-    if (!this.pay(c)) {
+    const z = stranou([S.store, S.inv], c);
+    if (!z) {
       this.ui.toast('Materiál mezitím došel', 'hammer', -1);
       return false;
     }
-    this.pass(90);
+    if (!odpracuj(this, 90, z)) return false;
     this.c.base = { b: F.b.id, sec: F.sec, floor: F.f, flat: n };
     this.c.own.push(k);
     this.vyridUkoly();
@@ -1679,7 +1680,7 @@ export class Hra extends Dvur {
     // vlak už brzdí: než zastaví, usnout se nestihne
     if (naVlaku() && at && at <= S.t) return this.ui.toast('Vlak brzdí, teď se neusne', 'train');
     let wake = doma && at > S.t && at < end ? at : 0;
-    if (wake) h = Math.max(0.1, (wake - S.t) / 60);
+    if (wake) h = (wake - S.t) / 60;
     this.sleeping = !wake;
     this.usnul = true;
     this.lock = true;
@@ -1875,7 +1876,13 @@ export class Hra extends Dvur {
       N.push('Vysílání slyšeli i obchodníci. Ve dne na tebe čekají před domem.');
     }
     const plne = (jeDomov(c) && this.yard?.novePlne()) || [];
-    if (plne.length) N.push(`Sklad je plný: ${plne.map(i => it(i).cs.toLowerCase()).join(', ')}. Další se nevejde`);
+    for (const [svuj, t] of [
+      [false, 'Sklad je plný'],
+      [true, 'Strop, který máš nastavený ve skladu, je dosažen']
+    ] as const) {
+      const L = plne.filter(i => this.yard.svujStrop(i) === svuj);
+      if (L.length) N.push(`${t}: ${L.map(i => it(i).cs.toLowerCase()).join(', ')}. Další se nevejde`);
+    }
     if (out.size)
       N.unshift(
         [...out]
