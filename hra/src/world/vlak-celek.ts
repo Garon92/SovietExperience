@@ -5,9 +5,9 @@ import { lokV } from '../data/tuning';
 import { VAG_L } from '../data/vagony';
 import { AUTA3D, DEF_AUTA } from './auta3d';
 import { rng } from '../core/rng';
-import { vuzZvenku, ROZTEC } from './vagony3d';
-import { DRUHY_VOZU } from './vozy-pancir';
-import { mechVen, mustekVen, spojka } from './spojeni';
+import { PLOSINA, vuzZvenku, ROZTEC } from './vagony3d';
+import { bezMechu } from './vozy-pancir';
+import { mechVen, mustekVen, plosinaVen, spojka } from './spojeni';
 
 /** Samotná lokomotiva bez pevných vagonů: od, do podél X v souřadnicích jejího modelu. */
 export const SAMA: Record<string, [number, number]> = {
@@ -122,16 +122,20 @@ export function kominy(t: string, up?: string[]): { vpredu: Komin[]; vzadu: Komi
   }
   return { vpredu: P, vzadu: Z };
 }
-/** Má vůz čelní stěnu, na kterou jde přidělat měch? */
-const stenaV = (id: string) => !['plosina', 'cisterna'].includes(DRUHY_VOZU[id]?.s ?? 'prkna');
 /** Spojení vozu `i` s tím před ním: mezi zavřenými vozy je krytý měch, k plošině vede jen můstek s řetězem. x = střed mezery. */
 export function meziVozy(g: GB, vag: string[], i: number, x: number, up?: string[]) {
   spojka(g, x, OSA, { up });
-  (stenaV(vag[i - 1]) && stenaV(vag[i]) ? mechVen : mustekVen)(g, x, PRED_VOZEM);
+  (bezMechu(vag[i - 1], vag[i]) ? mustekVen : mechVen)(g, x, PRED_VOZEM);
 }
 /** Vagony za lokomotivami a postrky za nimi. Vrátí x, kde vlak vzadu končí. */
 export function zaStrojem(g: GB, t: string, vag: string[], o: CelekO): number {
   let x = -zadStroje(t) - delkaNavic(o.up)[0];
+  // tudy se nastupuje: stejná plošina s lampou, na které hráč uvnitř stojí
+  if (vag.length) {
+    spojka(g, x, OSA, { up: o.up });
+    plosinaVen(g, x - PLOSINA / 2, PLOSINA, o.on !== false);
+    x -= PLOSINA;
+  }
   vag.forEach((id, i) => {
     vuzZvenku(g, id, x - ROZTEC / 2, { on: o.on, up: o.up, i });
     if (i) meziVozy(g, vag, i, x, o.up);
@@ -148,5 +152,5 @@ export function celyVlak(g: GB, t: string, vag: string[], o: CelekO): [number, n
 /** Jak je vlak dlouhý, bez kreslení: kolik zabírá za středem hlavního stroje a před ním. */
 export const rozmeryVlaku = (t: string, vag: string[], up?: string[]): [number, number] => {
   const [p, z] = delkaNavic(up);
-  return [zadStroje(t) + p + vag.length * ROZTEC + z, pulStroje(t)];
+  return [zadStroje(t) + p + (vag.length ? PLOSINA : 0) + vag.length * ROZTEC + z, pulStroje(t)];
 };

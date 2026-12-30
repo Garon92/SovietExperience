@@ -92,10 +92,22 @@ export const TRATNI: Record<string, (g: GB, r: Rng, o: O) => void> = {
     for (const x of [-W / 2 + 0.3, W / 2 - 0.3]) g.at(x, 0, 0, g => g.box(0.12, 2.06 + V, 0.12, KOV, { e: -0.2 }));
     g.at(0, 1.95, 0.05, g => {
       g.box(W, V, 0.1, '#e4dcc6', { j: 0.05 });
-      g.at(0, 0.05, 0.055, g => g.box(W - 0.12, V - 0.1, 0.02, '#1f3550', { j: 0.04 }));
-      R.forEach((t, i) =>
-        g.at(0, V / 2 - h / 2 + ((R.length - 1) / 2 - i) * 0.46 - (R.length > 1 ? 0.03 : 0), 0.07, g => napis(g, t, h, '#efe8d4', { t: h * 0.17 }))
-      );
+      // jméno je i zezadu: z vlaku se čte stejně jako z nástupiště
+      for (const zad of [0, Math.PI])
+        g.at(
+          0,
+          0,
+          0,
+          g => {
+            g.at(0, 0.05, 0.055, g => g.box(W - 0.12, V - 0.1, 0.02, '#1f3550', { j: 0.04 }));
+            R.forEach((t, i) =>
+              g.at(0, V / 2 - h / 2 + ((R.length - 1) / 2 - i) * 0.46 - (R.length > 1 ? 0.03 : 0), 0.07, g =>
+                napis(g, t, h, '#efe8d4', { t: h * 0.17 })
+              )
+            );
+          },
+          zad
+        );
     });
     void r;
   },

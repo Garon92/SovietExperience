@@ -8,7 +8,7 @@ import { AUTA3D, DEF_AUTA } from './auta3d';
 import { makeActor } from '../render/actors';
 import { vTrati } from './trat-mesta';
 import { poKoleji } from '../data/auta';
-import { ROZTEC } from './vagony3d';
+import { PLOSINA, ROZTEC } from './vagony3d';
 import { delkaNavic, strojeVpredu, zadStroje, zaStrojem } from './vlak-celek';
 export interface Vuz {
   id: string;
@@ -181,7 +181,9 @@ export class Vozy {
           bez = (k: string) => (v = { ...v, up: v.up.filter(u => !u.startsWith(k)) });
         // na krátké koleji zůstane přípřež v depu, hlavní stroj ale musí být vidět
         if (pripL > mista) ((pripL = 0), bez('k:'));
-        za = (v.vag || []).slice(0, Math.max(0, Math.floor((mista - pripL) / ROZTEC)));
+        za = (v.vag || []).slice(0, Math.max(0, Math.floor((mista - pripL - PLOSINA) / ROZTEC)));
+        // první vůz začíná až za nástupní plošinou
+        if (za.length) pripL += PLOSINA;
         // postrk je vidět, jen když se za vozy vejde
         if (zadL && (za.length < (v.vag?.length || 0) || mista <= pripL + za.length * ROZTEC + zadL + 0.5)) ((zadL = 0), bez('z:'));
         const dl = pripL + za.length * ROZTEC + (zadL ? zadL + 0.5 : 0);

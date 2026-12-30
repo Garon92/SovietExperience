@@ -243,11 +243,11 @@ export const DEF_DVORY = slovnik({
   snehulaci: { w: 3, d: 2, h: 1.9, solid: true, cs: 'Sněhuláci' },
   kinecko: { w: 5, d: 4, h: 2.9, solid: true, cs: 'Dvorní kino' },
   vanocka: { w: 2, d: 2, h: 6.4, solid: true, cs: 'Ozdobený strom' },
-  barikada: { w: 5, d: 3, h: 1.8, solid: true, box: 'odpad', cs: 'Barikáda' },
+  barikada_ulice: { w: 5, d: 3, h: 1.8, solid: true, box: 'odpad', cs: 'Barikáda' },
   detska_kola: { w: 2, d: 1, h: 1, solid: true, cs: 'Dětská kola' },
   lod_dvur: { w: 7, d: 3, h: 3.4, solid: true, box: 'truhlarna', cs: 'Rozestavěná loď' },
   pevnost: { w: 4, d: 3, h: 1.9, solid: true, box: 'krabice', cs: 'Dětská pevnost' },
-  kresby: { w: 4, d: 3, h: 0, solid: false, cs: 'Kresby' },
+  kresby_krida: { w: 4, d: 3, h: 0, solid: false, cs: 'Kresby' },
   ohen_nabytek: { w: 3, d: 3, h: 1.4, solid: true, box: 'odpad', cs: 'Ohořelý nábytek' },
   shoz: { w: 3, d: 3, h: 1.6, solid: true, box: 'zasoby', cs: 'Shozená bedna' },
   obyvak_venku: { w: 5, d: 4, h: 2.2, solid: true, box: 'obyvak', cs: 'Obývák venku' },
@@ -987,7 +987,7 @@ export const DVORNI: Record<VecDvora, Kresli> = {
     }
   },
   /** Zátaras z toho, co bylo po ruce. */
-  barikada(g, r) {
+  barikada_ulice(g, r) {
     g.push().t(0, 0, 0.45);
     vec(g, r, 'skrin', -1.9, 0.1, 0.2, { rx: -1.3, y: 0.55, broken: true });
     vec(g, r, 'postel', -0.4, -0.2, 0.1, { rx: 1.15, y: 0.2, broken: true });
@@ -1255,7 +1255,7 @@ export const DVORNI: Record<VecDvora, Kresli> = {
       latka(g, [-1.6, 0.95, -1.1], [0.2, 0.95, -1.1], [0.2, 0.84, 0.4], [-1.6, 0.84, 0.4], 6, 5, '#8a7a5a', { pruves: 0.12, zah: 0.08, both: true });
   },
   /** Křídou na asfaltu, ve sněhu otisky rozhozených rukou. */
-  kresby(g, r) {
+  kresby_krida(g, r) {
     const y = 0.022;
     if (snezi()) {
       for (const [x, z, a] of [

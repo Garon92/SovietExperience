@@ -137,6 +137,35 @@ export function mustekVen(g: GB, x: number, w: number, y = 1.24) {
     for (const h of [0.5, 0.92]) had(g, [x - w, y + h, s, x, y + h - 0.1, s, x + w, y + h, s], 6, 0.014, '#4a4239', { seg: 4 });
   }
 }
+/** Nástupní plošina za strojem: podlaha, schůdky na obě strany, zábradlí, stříška a lampa, která je vidět zdaleka. x = střed, L = délka. */
+export function plosinaVen(g: GB, x: number, L: number, sviti: boolean, y = 1.2) {
+  const a = x - L / 2 + 0.16,
+    b = x + L / 2 - 0.16,
+    HZ = 1.42,
+    T = '#4c493f',
+    R: CF = p => dk('#4a4841', 0.7 + 0.5 * nz(p[0] * 9, 2, p[2] * 9));
+  dil(g, x, y - 0.2, 0, b - a, 0.16, HZ * 1.86, LITINA, { b: 0.02 });
+  dil(g, x, y - 0.03, 0, b - a + 0.1, 0.04, HZ * 2, R, { rovny: true, e: KOV * 0.4 });
+  for (const s of [-1, 1]) {
+    // schůdky a madla
+    for (let i = 0; i < 3; i++) dil(g, x, y - 0.32 - i * 0.29, s * (HZ + 0.1 + i * 0.07), 0.78, 0.04, 0.24, R, { rovny: true, e: KOV * 0.5 });
+    for (const X of [x - 0.42, x + 0.42]) {
+      lat(g, [X, y - 0.06, s * HZ, X, y - 0.98, s * (HZ + 0.26)], 0.04, 0.16, '#33302b', { up: [0, 1, 0] });
+      tyc(g, [X, y - 0.4, s * (HZ + 0.2), X, y + 0.5, s * (HZ + 0.12), X, y + 0.92, s * (HZ - 0.06)], 0.024, '#8a7f66', { seg: 6, e: KOV * 0.5 });
+    }
+    // sloupky nesou stříšku
+    for (const X of [a + 0.05, b - 0.05]) lat(g, [X, y, s * (HZ - 0.08), X, y + 2.3, s * (HZ - 0.08)], 0.05, 0.05, T, { cap: false });
+    // lampa v kleci pod stříškou, na každou stranu jedna
+    dil(g, x, y + 2.1, s * (HZ - 0.02), 0.2, 0.07, 0.18, '#33322d', { b: 0.015 });
+    dil(g, x, y + 1.92, s * (HZ - 0.02), 0.13, 0.19, 0.13, sviti ? '#ffc27a' : '#6f6a58', { b: 0.04, ao: 0, e: sviti ? 1.9 : 0 });
+    for (const q of [-0.09, 0, 0.09])
+      lat(g, [x + q, y + 1.88, s * (HZ + 0.08), x + q, y + 2.12, s * (HZ + 0.08)], 0.012, 0.012, '#2b2a26', { cap: false });
+  }
+  dil(g, x, y + 2.3, 0, b - a + 0.24, 0.05, HZ * 2.06, '#34352f', { b: 0.02 });
+  // průchod ke stroji zavírá řetěz
+  for (const h of [0.52, 0.94]) had(g, [b, y + h, -HZ + 0.1, b, y + h - 0.14, 0, b, y + h, HZ - 0.1], 8, 0.014, '#6d6552', { seg: 4 });
+  if (sviti) dil(g, x, y + 0.002, 0, b - a - 0.1, 0.005, HZ * 1.6, '#6e4a26', { rovny: true, ao: 0, e: 0.35 });
+}
 /** Mezi budkou a tendrem: sklopný plech, tažné oje, hadice na vodu a po stranách plachta, ať topiči netáhne na záda.
     xT = čelo tendru, xB = zadek budky. */
 export function tendrBudka(g: GB, xT: number, xB: number, c: CF, vrak: boolean) {

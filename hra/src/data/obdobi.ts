@@ -1,5 +1,6 @@
 // POZOR, PROZRAZUJE: co se v městech najde jen v jednom ročním období a co hra řekne, když se období láme.
 export type Obd = 0 | 1 | 2 | 3;
+type Zmena = Partial<Pick<Nalez, 'cs' | 't' | 'po' | 'txt' | 'txtPo' | 'min' | 'dela'>>;
 export interface Nalez {
   /** co tam stojí */ k: string;
   cs: string;
@@ -15,6 +16,10 @@ export interface Nalez {
     'dum' | 'obydli' | 'voda';
   /** hoří to */ on?: boolean;
   /** podoba věci jen pro tenhle nález */ txt?: string;
+  /** bez sněhu to nedává smysl */ snih?: 1;
+  /** jak to je tam, kde nikdy nesněží */ sucho?: Zmena;
+  /** jak to je tam, kde ještě mrzne; null = zatím nic */ mraz?: Zmena | null;
+  /** podoba věci, když si z ní hráč vzal svoje */ txtPo?: string;
   /** rozebralo se to nebo odneslo; všechno ostatní zůstane stát */ pryc?: boolean;
   food?: number;
   water?: number;
@@ -68,7 +73,7 @@ export const NALEZY: Record<Obd, Nalez[]> = {
       'Někdo ho postavil dnes ráno.',
       [['cokolada', 1, 2]],
       'V kapse měl čokoládu. A lístek: „Pro tebe.“',
-      { min: 4, vz: ['papacha', 'usanka'] }
+      { snih: 1, min: 4, vz: ['papacha', 'usanka'] }
     ),
     N(
       'stan_pokoj',
@@ -92,7 +97,7 @@ export const NALEZY: Record<Obd, Nalez[]> = {
         ['drevo', 3, 6]
       ],
       'Provaz je pevně omotaný kolem ničeho.',
-      { min: 8 }
+      { snih: 1, min: 8 }
     ),
     N(
       'ohniste',
@@ -118,7 +123,11 @@ export const NALEZY: Record<Obd, Nalez[]> = {
         ['mydlo', 1, 1]
       ],
       'Šaty pro dítě. Nikdy nenošené.',
-      { vz: ['fotak', 'hodinky', 'vonavka'] }
+      {
+        vz: ['fotak', 'hodinky', 'vonavka'],
+        sucho: { cs: 'Otevřít kufr', t: 'Vítr kolem něj navál písek.' },
+        mraz: { cs: 'Otevřít zmrzlý kufr', t: 'Ze závěje čouhá jen držadlo.' }
+      }
     ),
     N(
       'zavazadla',
@@ -130,7 +139,7 @@ export const NALEZY: Record<Obd, Nalez[]> = {
         ['svicka', 1, 3]
       ],
       'Kompoty vydržely. Lidé ne.',
-      { min: 18, vz: ['harmonika', 'samovar', 'ikona'] }
+      { min: 18, vz: ['harmonika', 'samovar', 'ikona'], sucho: { t: 'Slunce vybělilo jmenovky.' }, mraz: { t: 'Popruhy ztuhly mrazem.' } }
     ),
     N(
       'sanky',
@@ -142,7 +151,7 @@ export const NALEZY: Record<Obd, Nalez[]> = {
         ['lano', 1, 2]
       ],
       'Na spodku je vyryté jméno.',
-      { min: 6 }
+      { min: 6, snih: 1, mraz: { cs: 'Vyprostit sáňky', t: 'Ze sněhu čouhá skluznice.' } }
     ),
     N(
       'kolo',
@@ -167,7 +176,13 @@ export const NALEZY: Record<Obd, Nalez[]> = {
         ['uhli', 1, 3]
       ],
       'Pod ním je krabička. Čekala, až roztaje.',
-      { min: 4, vz: ['zlato', 'medaile', 'hodinky'], txt: 'roztaty' }
+      {
+        min: 4,
+        snih: 1,
+        vz: ['zlato', 'medaile', 'hodinky'],
+        txt: 'roztaty',
+        mraz: { cs: 'Prohlédnout sněhuláka', t: 'Spodní koule praskla.', po: 'V prasklině vězí krabička. Někdo ji tam zalil vodou.', txt: undefined }
+      }
     ),
     N(
       'bedna_munice',
@@ -179,7 +194,7 @@ export const NALEZY: Record<Obd, Nalez[]> = {
         ['naboje762', 4, 10]
       ],
       'Zapsaná jako ztracená. Už není.',
-      { min: 16, vz: ['pistole', 'granat'] }
+      { min: 16, snih: 1, vz: ['pistole', 'granat'], mraz: { cs: 'Vysekat bednu z ledu', t: 'Z krusty čouhá roh a držadlo.', min: 24 } }
     ),
     N(
       'barka',
@@ -191,7 +206,7 @@ export const NALEZY: Record<Obd, Nalez[]> = {
         ['ryba', 2, 4]
       ],
       'Vesla jsou na místě. Rybář ne.',
-      { vz: ['udice', 'kompas'], u: 'voda' }
+      { vz: ['udice', 'kompas'], u: 'voda', snih: 1, mraz: null }
     )
   ],
   2: [
@@ -254,7 +269,27 @@ export const NALEZY: Record<Obd, Nalez[]> = {
       'Na pytli je razítko a otisk ruky.',
       { min: 14 }
     ),
-    N('parez', 'Nasbírat houby', 'food', 'Kolem pařezu jich je plno.', [['houby', 3, 7]], 'Jednu jsi radši nechal být.', { min: 16 }),
+    N('parez', 'Nasbírat houby', 'food', 'Kolem pařezu jich je plno.', [['houby', 3, 7]], 'Jednu jsi radši nechal být.', {
+      min: 16,
+      txt: 'houby',
+      txtPo: 'houba',
+      sucho: {
+        cs: 'Vzít sušené houby',
+        t: 'Na sekeře visí papírový sáček.',
+        po: 'Zůstal po nich jen provázek.',
+        txt: 'sacek',
+        txtPo: 'provazek',
+        min: 4
+      },
+      mraz: {
+        cs: 'Vzít sušené houby',
+        t: 'Na sekeře visí papírový sáček.',
+        po: 'Zůstal po nich jen provázek.',
+        txt: 'sacek',
+        txtPo: 'provazek',
+        min: 4
+      }
+    }),
     N('ohniste', 'Vybrat brambory z popela', 'fire', 'Pečou se. Kdo je tam dal?', [['brambory', 1, 3]], 'Pálily do prstů. Byly výborné.', {
       min: 12,
       food: 22,
@@ -293,17 +328,41 @@ export const NALEZY: Record<Obd, Nalez[]> = {
   ]
 };
 /** Co se řekne, když se období láme: titulek, řádek pod ním a řádek pro kraj, kde nikdy nesněží. */
-export const PRELOM: Record<Obd, { cs: string; t: string; bez: string; nal: string }> = {
-  0: {
-    cs: 'První sníh',
-    t: 'Řeky zamrznou. Nejdřív ale město ztichne.',
-    bez: 'Přišel chlad. Noci jsou dlouhé.',
-    nal: 'V čerstvém sněhu jsou stopy.'
-  },
-  1: { cs: 'Ledy se hnuly', t: 'Cesty jsou bahno. Všude kape.', bez: 'Přes noc všechno rozkvetlo.', nal: 'Sníh pustil, co celou zimu držel.' },
-  2: { cs: 'Léto', t: 'Suché cesty a krátké noci. Pozor na bouřky.', bez: 'Slunce pálí. Vody dvakrát tolik.', nal: 'Někdo to tu opustil ve spěchu.' },
-  3: { cs: 'Listí padá', t: 'Všechno zraje. Za týden je tu zima.', bez: 'Horko povolilo. Všechno zraje.', nal: 'Úroda zůstala ležet.' }
-};
+export const PRELOM: Record<Obd, { cs: string; t: string; bez: string; nal: string; /** co se řekne u nálezu tam, kde sníh není */ sucho: string }> =
+  {
+    0: {
+      cs: 'První sníh',
+      t: 'Řeky zamrznou. Nejdřív ale město ztichne.',
+      bez: 'Přišel chlad. Noci jsou dlouhé.',
+      nal: 'V čerstvém sněhu jsou stopy.',
+      sucho: 'Někdo tu byl. Není to dlouho.'
+    },
+    1: {
+      cs: 'Ledy se hnuly',
+      t: 'Cesty jsou bahno. Všude kape.',
+      bez: 'Přes noc všechno rozkvetlo.',
+      nal: 'Sníh pustil, co celou zimu držel.',
+      sucho: 'Vítr odkryl, co tu zůstalo.'
+    },
+    2: {
+      cs: 'Léto',
+      t: 'Suché cesty a krátké noci. Pozor na bouřky.',
+      bez: 'Slunce pálí. Vody dvakrát tolik.',
+      nal: 'Někdo to tu opustil ve spěchu.',
+      sucho: 'Někdo to tu opustil ve spěchu.'
+    },
+    3: {
+      cs: 'Listí padá',
+      t: 'Všechno zraje. Za týden je tu zima.',
+      bez: 'Horko povolilo. Všechno zraje.',
+      nal: 'Úroda zůstala ležet.',
+      sucho: 'Úroda zůstala ležet.'
+    }
+  };
+/** Na severu začne jaro světlem, led povolí až později. */
+export const JESTE_MRZNE = { cs: 'Světlo se vrací', t: 'Mráz ještě drží. Dny se ale natahují.', nal: 'Ze sněhu něco čouhá.' };
+/** A když led konečně povolí: v létě, místo ohlášení léta. */
+export const AZ_TED = { cs: 'Ledy se hnuly', t: 'Až teď. Léto tu bude krátké.' };
 /** Dva dny předem: ve vzduchu už to je. */
 export const PREDZVEST: Record<Obd, string> = {
   0: 'Kaluže se ráno potáhly ledem. Za dva dny je tu zima',
@@ -311,3 +370,6 @@ export const PREDZVEST: Record<Obd, string> = {
   2: 'V noci už se nedá spát pod dekou. Za dva dny přijde léto',
   3: 'Ptáci se slétají na drátech. Za dva dny přijde podzim'
 };
+/** Totéž tam, kde kaluže v zimě nezamrzají, a tam, kde jaro led ještě nepustí. */
+export const PREDZVEST_SUCHO = 'Večer se zvedl studený vítr. Za dva dny je tu zima',
+  PREDZVEST_MRAZ = 'Slunce se drží o něco déle. Za dva dny přijde jaro, mráz zůstane';

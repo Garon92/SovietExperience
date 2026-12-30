@@ -159,6 +159,7 @@ export interface VyhledO {
   vz: number;
   maj: Record<number, number>;
   vysila: boolean;
+  /** díváš se z mostu nad řekou, ne z věže */ most?: boolean;
 }
 /** Mlha nad městem: u země hustá a potrhaná, s dálkou přibývá. Vrací 0–1 pro bod ve světě. */
 const MLHA = `uniform vec4 uVyh; uniform vec3 uMlha; uniform float uSila;
@@ -172,6 +173,8 @@ export interface Skorapka3 {
   mesh: THREE.Mesh;
   wins: { x: number; y: number; z: number; n: 0 | 1; w: number; h: number }[];
 }
+/** Půl šířky řeky pod mostem. */
+const POD_MOSTEM = 13;
 export class Vyhled {
   root = new THREE.Group();
   /** jak velké je město dole a jak hluboko */ s: number;
@@ -201,7 +204,8 @@ export class Vyhled {
     this.root.position.set(o.x, o.y, o.z);
     this.u.uVyh.value.set(o.x, o.z, o.y, this.h);
     this.postav();
-    this.stena();
+    if (o.most) this.reka();
+    else this.stena();
     this.mlhy();
   }
   /** Místo ve městě → místo ve výhledu v metrech města. Otočené o půl kruhu. */
@@ -210,6 +214,8 @@ export class Vyhled {
   }
   /** Může být kruh o poloměru `R` metrů města vůbec v záběru? Co nemůže, to se nestaví. */
   private videt(X: number, Z: number, R: number) {
+    // pod mostem teče řeka: domy začínají až na nábřeží
+    if (this.o.most && Math.abs(X * this.s) < POD_MOSTEM + 3) return false;
     const s = this.s,
       sx = (X - Z) * 0.7071 * s,
       sy = -(X + Z) * 0.7071 * s * SIN - this.h * COS;
@@ -588,6 +594,37 @@ export class Vyhled {
     o.position.set(x, y, z);
     o.scale.set(q, q, 1);
     this.mesto.add(o);
+  }
+  /** Řeka pod mostem: tmavá voda nebo led, kamenná nábřeží s lampami a dva pilíře, na kterých most stojí. */
+  private reka() {
+    const g = new GB(this.o.c * 31 + 7),
+      led = !!this.o.E.led,
+      y = -this.h,
+      Z0 = -46,
+      Z1 = 30,
+      kv = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: string) =>
+        g.at((x0 + x1) / 2, y0, (z0 + z1) / 2, g => g.box(x1 - x0, y1 - y0, z1 - z0, c, { j: 0.05 }));
+    for (let z = Z0; z < Z1; z += 4)
+      for (let x = -POD_MOSTEM; x < POD_MOSTEM; x += 4)
+        g.quad([x, y + 0.12, z + 4], [x + 4, y + 0.12, z + 4], [x + 4, y + 0.12, z], [x, y + 0.12, z], led ? '#8fa6b6' : '#1b2d38', {
+          j: led ? 0.07 : 0.1
+        });
+    for (const s of [-1, 1]) {
+      const a = s * POD_MOSTEM,
+        b = s * (POD_MOSTEM + 2.4);
+      kv(Math.min(a, b), y, Z0, Math.max(a, b), y + 0.8, Z1, '#5c5a54');
+      for (let z = Z0 + 3; z < Z1; z += 9) {
+        kv(s * (POD_MOSTEM + 0.6) - 0.05, y + 0.8, z - 0.05, s * (POD_MOSTEM + 0.6) + 0.05, y + 2.3, z + 0.05, '#34383a');
+        if ((z + 90) % 2 < 1) g.at(s * (POD_MOSTEM + 0.6), y + 2.35, z, g => g.sph(0.16, '#ffbe6a', { e: 2.2, seg: 7 }));
+      }
+      // pilíř nese dva oblouky
+      kv(s * 8 - 1.1, y - 1, -4.2, s * 8 + 1.1, -0.9, 1.2, '#4b4a46');
+      kv(s * 8 - 1.7, y - 1, -5, s * 8 + 1.7, y + 1.5, 2, '#575650');
+    }
+    const m = new THREE.Mesh(g.build(), this.latka(clamp(this.o.E.biome.snow, 0, 1) * 0.4));
+    m.receiveShadow = true;
+    m.frustumCulled = false;
+    this.root.add(m);
   }
   /** Stěna vlastní věže: padá rovně dolů a ztrácí se v mlze. */
   private stena() {

@@ -1172,8 +1172,107 @@ const haldaPolom: Draw = (g, r) => {
   bx(g, 0.07, 0.52, 0, 0.17, 0.09, 0.035, '#9a968a');
   g.pop();
 };
+/** Hvězdicový motor s vrtulí. */
+const hvezdicak = (g: GB) => {
+  vl(g, 0, 0, 0, 'z', 0.3, 0.34, '#4a4d4a', { seg: 14, vik: 2, cap: '#5d605c' });
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * TAU;
+    g.push().rz(a).t(0, 0.28, 0.04);
+    BB(g, 0, 0, 0, 0.13, 0.16, 0.2, '#77736a', 0.01);
+    for (let k = 0; k < 3; k++) bx(g, 0, 0.03 + k * 0.045, 0, 0.155, 0.016, 0.22, '#97928a');
+    g.pop();
+  }
+  vl(g, 0, 0, 0.24, 'z', 0.1, 0.18, '#a5a196', { seg: 9, vik: 2, cap: '#c4c0b3', R1: 0.05 });
+  for (let i = 0; i < 3; i++) {
+    g.push()
+      .rz((i / 3) * TAU + 0.5)
+      .t(0, 0.06, 0.24)
+      .ry(0.5);
+    ext(
+      g,
+      [
+        [-0.05, 0],
+        [0.05, 0],
+        [0.07, i == 1 ? 0.3 : 0.52],
+        [0.0, i == 1 ? 0.36 : 0.66],
+        [-0.05, i == 1 ? 0.28 : 0.54]
+      ],
+      0.025,
+      '#3d3f3d',
+      '#55534c'
+    );
+    bx(g, 0.01, i == 1 ? 0.24 : 0.52, 0, 0.1, 0.08, 0.03, '#d0a238');
+    g.pop();
+  }
+};
+/** Kde se po pádu bydlí dál: křídlo je střecha, motor leží na stole a plechy čekají svázané. */
+const haldaDilna: Draw = (g, r) => {
+  const s = r.f(0, 40),
+    AL = worn('#a9adaa', 0.14, { s, dirt: 0.24 }),
+    ZE = worn('#5f7a58', 0.2, { s: s + 5, dirt: 0.26 }),
+    DR = worn('#7d6243', 0.2, { s: s + 9, dirt: 0.2 });
+  kopa(g, 1.4, 0.05, s, p => mx('#5a5040', '#7a6c52', nz2(p[0] * 4 + s, p[1] * 4, p[2] * 4)), { seg: 16, n: 3, rough: 0.05, pow: 1.2 });
+  // čtyři kůly a na nich křídlo
+  for (const [x, z, h] of [
+    [-1.12, -0.95, 1.5],
+    [1.12, -0.95, 1.42],
+    [-1.12, 0.55, 1.78],
+    [1.12, 0.55, 1.7]
+  ])
+    tyc(g, [x, 0, z, x + r.f(-0.04, 0.04), h, z], 0.045, '#6d5640', { seg: 5, cap: true });
+  g.push().t(0, 1.68, -0.2).rx(0.18).rz(-0.035);
+  pn(g, [-1.42, 0, 0.92], [1.42, 0, 0.7], [1.42, 0.03, -0.72], [-1.42, 0.05, -0.92], 8, 3, ZE, { e: KOV });
+  pn(g, [1.42, -0.06, 0.7], [-1.42, -0.08, 0.92], [-1.42, -0.06, -0.92], [1.42, -0.05, -0.72], 8, 3, AL, { e: KOV });
+  q4(g, [-1.42, -0.08, 0.92], [1.42, -0.06, 0.7], [1.42, 0, 0.7], [-1.42, 0, 0.92], '#8d938e');
+  q4(g, [1.42, -0.06, 0.7], [1.42, -0.05, -0.72], [1.42, 0.03, -0.72], [1.42, 0, 0.7], '#4a4c48');
+  q4(g, [-1.42, -0.06, -0.92], [-1.42, -0.08, 0.92], [-1.42, 0, 0.92], [-1.42, 0.05, -0.92], '#4a4c48');
+  g.pop();
+  // stůl s motorem, pod ním bedna
+  BB(g, 0.28, 0.52, -0.42, 1.25, 0.07, 0.72, DR, 0.012);
+  for (const x of [-0.24, 0.8]) for (const z of [-0.7, -0.14]) bx(g, x, 0, z, 0.07, 0.52, 0.07, '#5f4a33');
+  g.push().t(0.34, 0.92, -0.42).ry(0.35);
+  hvezdicak(g);
+  g.pop();
+  BB(g, 0.55, 0.03, -0.45, 0.5, 0.32, 0.4, worn('#5d6a4e', 0.2, { s: s + 3 }), 0.012);
+  // svázané plechy k odvozu
+  for (let k = 0; k < 7; k++) {
+    g.push()
+      .t(-0.74 + r.f(-0.04, 0.04), 0.05 + k * 0.045, -0.3 + r.f(-0.04, 0.04))
+      .ry(r.f(-0.08, 0.08));
+    bx(g, 0, 0, 0, 0.72, 0.035, 0.95, r.pick(['#a9adaa', '#8d938e', '#5f7a58', '#9aa09c']));
+    g.pop();
+  }
+  for (const z of [-0.55, -0.05]) bx(g, -0.74, 0.04, z, 0.8, 0.34, 0.03, '#8a7a52');
+  // kus trupu s okny opřený jako zástěna
+  g.push()
+    .t(-1.2, 0.1, -0.2)
+    .ry(PI / 2)
+    .rx(-0.16);
+  pn(g, [-0.7, 0, 0], [0.62, 0, 0], [0.56, 0.86, 0], [-0.7, 0.92, 0], 6, 3, AL, { e: KOV });
+  pn(g, [0.62, 0, -0.03], [-0.7, 0, -0.03], [-0.7, 0.92, -0.03], [0.56, 0.86, -0.03], 6, 3, '#5d6a58');
+  for (const x of [-0.42, 0, 0.36])
+    q4(
+      g,
+      [x - 0.1, 0.48, 0.006],
+      [x + 0.1, 0.48, 0.006],
+      [x + 0.1, 0.72, 0.006],
+      [x - 0.1, 0.72, 0.006],
+      '#1d2528',
+      undefined,
+      undefined,
+      undefined,
+      SKLO
+    );
+  g.pop();
+  // plechovka s kapkou oleje a nářadí
+  vl(g, 0.98, 0.06, 0.42, 'y', 0.13, 0.26, '#7a4a34', { seg: 9, vik: 2, cap: '#26231f' });
+  g.push().t(-0.1, 0.6, -0.16).ry(0.5);
+  bx(g, 0, 0, 0, 0.32, 0.025, 0.05, '#77736a');
+  g.pop();
+};
 /** Hřbitov letadel: rozlomený trup, ocas, motor a vrtule zapíchnutá do země. */
-const haldaLetadla: Draw = (g, r) => {
+const haldaLetadla: Draw = (g, r, o) => {
+  if ((o as { dil?: boolean }).dil) return haldaDilna(g, r, o);
   const s = r.f(0, 40),
     AL = worn('#a9adaa', 0.14, { s, dirt: 0.24 }),
     ZE = worn('#5f7a58', 0.2, { s: s + 5, dirt: 0.26 }),
@@ -1247,7 +1346,7 @@ const haldaLetadla: Draw = (g, r) => {
     {}
   );
   g.push().t(-0.24, 0.3, 0.03);
-  txt(g, '17', 0.24, '#e6dcb8', { t: 0.045 });
+  txt(g, String(r.pick([17, 4, 38, 52, 9, 26, 71])), 0.24, '#e6dcb8', { t: 0.045 });
   g.pop();
   bx(g, -0.52, 0.1, 0.02, 0.05, 0.6, 0.055, '#a8321c');
   g.pop();
@@ -1269,36 +1368,7 @@ const haldaLetadla: Draw = (g, r) => {
   g.pop();
   // motor: hvězdicový válec, vrtule a rozházené plechy
   g.push().t(0.92, 0.34, -0.5).ry(0.9).rz(0.1);
-  vl(g, 0, 0, 0, 'z', 0.3, 0.34, '#4a4d4a', { seg: 14, vik: 2, cap: '#5d605c' });
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * TAU;
-    g.push().rz(a).t(0, 0.28, 0.04);
-    BB(g, 0, 0, 0, 0.13, 0.16, 0.2, '#77736a', 0.01);
-    for (let k = 0; k < 3; k++) bx(g, 0, 0.03 + k * 0.045, 0, 0.155, 0.016, 0.22, '#97928a');
-    g.pop();
-  }
-  vl(g, 0, 0, 0.24, 'z', 0.1, 0.18, '#a5a196', { seg: 9, vik: 2, cap: '#c4c0b3', R1: 0.05 });
-  for (let i = 0; i < 3; i++) {
-    g.push()
-      .rz((i / 3) * TAU + 0.5)
-      .t(0, 0.06, 0.24)
-      .ry(0.5);
-    ext(
-      g,
-      [
-        [-0.05, 0],
-        [0.05, 0],
-        [0.07, i == 1 ? 0.3 : 0.52],
-        [0.0, i == 1 ? 0.36 : 0.66],
-        [-0.05, i == 1 ? 0.28 : 0.54]
-      ],
-      0.025,
-      '#3d3f3d',
-      '#55534c'
-    );
-    bx(g, 0.01, i == 1 ? 0.24 : 0.52, 0, 0.1, 0.08, 0.03, '#d0a238');
-    g.pop();
-  }
+  hvezdicak(g);
   g.pop();
   for (let i = 0; i < 18; i++) {
     const a = r() * TAU,
@@ -1401,7 +1471,7 @@ const TELA: Record<K, Draw> = {
 export const KRESLI3 = Object.fromEntries(
   (Object.keys(STROJE3) as K[]).map(k => [
     k,
-    (g: GB, r: Rng, o: { on?: boolean }) => {
+    (g: GB, r: Rng, o: { on?: boolean; dil?: boolean }) => {
       const od = g.emi.length;
       TELA[k](g, r, o);
       if (o.on) zapec(g, od, SVETLA[k] ?? []);

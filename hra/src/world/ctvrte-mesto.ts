@@ -51,7 +51,7 @@ export const MESTSKE_CTVRTE: Record<string, CtvrtDef> = {
       m.misto(cx + 6, cz + 10, 'ves');
       m.lampa(cx - 4, cz - 4, 0, true);
       m.lampa(cx + 14, cz - 1, 0, r.ch(0.4));
-      if (r.ch(0.5)) m.vec(sever(m.kraj) ? 'sane' : r.pick(['vuz', 'traktor', 'zigulik']), q.x1 - 9, q.z1 - 6);
+      if (r.ch(0.5)) m.vec(sever(m.kraj) ? 'sane_naklad' : r.pick(['vuz', 'traktor', 'zigulik']), q.x1 - 9, q.z1 - 6);
       spoj(m, L, q);
       m.haldy(zbytek(q, 16, 14), [r.pick(K.haldy)]);
       zaroste(m, zbytek(q, 14), K, 7, 6);
@@ -129,6 +129,9 @@ export const MESTSKE_CTVRTE: Record<string, CtvrtDef> = {
         L.push(m.dum(k, X + 9 + a * 20, Z + 2, 0, { n: Math.max(1, n - a), p: r.int(6, 7) }));
       }
       L.push(m.dum(r.pick(['kino', 'gastronom', 'kulturak'] as BK[]), X + 2, Z + 21, 1, { ruin: m.ruin * 0.8 }));
+      // nárožní dům se staví dřív než mobiliář: lampy a lavičky se mu vyhnou, poutač mu uhne
+      const roh = m.kvota > 0 && W > 66 ? m.dum('p9', X + W - 15, Z + 20, 1, { n: 1 }) : null;
+      if (roh) L.push(roh);
       // promenáda
       m.dlazba(X + 2, Z + 16, X + W - 2, Z + 20);
       m.dlazba(X + 20, zk - 9, X + W - 2, zk - 5);
@@ -146,11 +149,10 @@ export const MESTSKE_CTVRTE: Record<string, CtvrtDef> = {
         ['telefon_boudy', 28]
       ] as [string, number][])
         m.vec(k, X + x, Z + 22, 0, { on: r.ch(0.4) });
-      m.vec('poutac', X + W - 8, Z + 22, 0, { on: true });
+      m.vec('poutac', roh ? X + W - 23 : X + W - 8, Z + 22, 0, { on: true });
       ohen(m, X + 24, zk - 12);
       m.misto(cx, zk - 7, 'ulicka');
       m.misto(cx + 9, Z + 27, 'ranni');
-      if (m.kvota > 0 && W > 66) L.push(m.dum('p9', X + W - 15, Z + 20, 1, { n: 1 }));
       spoj(m, L, { ...q, z1: zk - 5 });
       m.haldy({ x0: X + 20, z0: Z + 24, x1: X + W - 4, z1: zk - 12 }, [r.pick(K.haldy)]);
       zaroste(m, { x0: X + 19, z0: Z + 22, x1: X + W - 2, z1: zk - 11 }, K, 5, 5);
@@ -402,10 +404,11 @@ export const MESTSKE_CTVRTE: Record<string, CtvrtDef> = {
       const { X, Z, W, H, cx } = R(q),
         r = m.r,
         zd = Z + H - 10,
-        L = [
-          m.dum('hangar', X + 4, Z + 4, 0, { ruin: m.ruin * 0.8 }),
-          m.dum(r.pick(['kasarna', 'nadrazi'] as BK[]), X + W - 31, Z + 4, 0, { ruin: m.ruin * 0.8 })
-        ];
+        L = [m.dum('hangar', X + 4, Z + 4, 0, { ruin: m.ruin * 0.8 }), null as Bld | null],
+        hala = r.pick(['kasarna', 'nadrazi'] as BK[]);
+      // odbavovací hala patří letadlům: vlak odsud nejede. Na užším místě stojí těsněji k hangáru
+      for (const dx of [31, 28, 26])
+        L[1] ||= m.dum(hala, X + W - dx, Z + 4, 0, { ruin: m.ruin * 0.8, name: hala === 'nadrazi' ? 'АЭРОПОРТ' : undefined });
       m.sp.rect(X, zd - 5, X + W, zd + 6, 0, 235, 0.4);
       m.drzi(X, zd - 5, X + W, zd + 6);
       for (let i = 0; i < 6; i++) m.dlazba(X + 5 + i * 11, zd + 0.1, X + 10 + i * 11, zd + 0.8, 200);
@@ -413,7 +416,7 @@ export const MESTSKE_CTVRTE: Record<string, CtvrtDef> = {
       m.vec('radar', X + W - 5, Z + 21, 0, { on: true });
       m.vec('cisterna', X + 30, Z + 7);
       m.vec('sudy_nafty', X + 29, Z + 13);
-      m.vec('reflektor', X + 3, zd - 7, 0, { on: true });
+      m.vec('reflektor', X + 3, zd - 7, 0, { on: true, vl: true });
       m.vec('stan_voj', X + 8, Z + 23);
       ohen(m, X + 14, Z + 23, 'letiste');
       m.misto(cx - 4, zd, 'letiste');
@@ -454,13 +457,15 @@ export const MESTSKE_CTVRTE: Record<string, CtvrtDef> = {
       m.vec('branka', cx - a + 2, cz, PI / 2);
       m.vec('branka', cx + a - 2, cz, -PI / 2);
       if (!dum) for (const x of [-7, 7]) m.vec('tribuna', cx + x, cz - b - 6);
+      // stožáry hřiště jsou na jednom vypínači
+      const sviti = r.ch(0.35);
       for (const [x, z] of [
         [-a - 4, -b - 4],
         [a + 4, -b - 4],
         [-a - 4, b + 4],
         [a + 4, b + 4]
       ])
-        m.vec('reflektor', cx + x, cz + z, z > 0 ? PI : 0, { on: r.ch(0.35) });
+        m.vec('reflektor', cx + x, cz + z, z > 0 ? PI : 0, { on: sviti });
       m.vec('tabule_cti', cx + 18, cz - b - 5);
       if (dum) m.pesina([m.vchod(dum)[0], m.vchod(dum)[1] + 1], [cx, cz - b - 2]);
       m.krater(cx + r.f(-10, 10), cz + r.f(-5, 5), 4);

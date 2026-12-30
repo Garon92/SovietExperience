@@ -139,7 +139,7 @@ export const MALE: Maly[] = [
       ),
       dal('Zatáhl{|a} plachtu, ať dovnitř netáhne.', 'Nic u sebe nemám')
     ],
-    kul: ['luzko_plachta', 'ohniste', 'sane'],
+    kul: ['luzko_plachta', 'ohniste', 'sane_naklad'],
     dar: ['houpacka', 'Houpačka pro kluka, který se vyležel.'],
     jinak: {
       v: ['Nejí. Nehlídá. Ani hlavu nezvedne.', 'Je mi osmdesát a on je nemocný.'],
@@ -201,7 +201,7 @@ export const MALE: Maly[] = [
       }),
       dal('Zůstal{|a} sedět, kde byl{|a}. Aspoň už ví kde.')
     ],
-    kul: ['parez', 'kufr', 'sane'],
+    kul: ['parez', 'kufr', 'sane_naklad'],
     dar: ['lucerna', 'Lucerna, aby se už nikdo neztratil.'],
     obd: [0, 3, 1],
     jinak: {
@@ -888,7 +888,7 @@ export const MALE: Maly[] = [
       ),
       dal('Slyšel jsi ještě dvě rány do zmrzlé hlíny.')
     ],
-    kul: ['hrob', 'svicky', 'sane'],
+    kul: ['hrob', 'svicky', 'sane_naklad'],
     dar: ['svicky', 'Svíčky. Hoří za někoho, koho jsi neznal.']
   }
 ];

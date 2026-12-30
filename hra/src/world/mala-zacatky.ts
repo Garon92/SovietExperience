@@ -86,7 +86,7 @@ export const ZACATECNI: Record<string, Def> = {
       m.vec('hlidkova_vez', m.w - 10, z - 12, 0, { on: true });
       m.vec('hlidkova_vez', m.w - 10, 9);
       m.vec('boudicka_straz', cx + 6, z - 9, 0, { on: true });
-      m.vec('reflektor', cx - 8, z - 10, 0, { on: true });
+      m.vec('reflektor', cx - 8, z - 10, 0, { on: true, vl: true });
       m.vec('zavora', cx + 1, z - 3, 0, { on: false });
       m.hlina(12, 25, m.w - 12, z - 9, 60);
       m.pas('drat_ostnaty', 14, 36, 40, 36, 3, 0, { sance: 0.8 });
@@ -117,13 +117,13 @@ export const ZACATECNI: Record<string, Def> = {
         X = 20,
         hl = T.hl;
       // lokomotiva kouká doleva do závěje, za ní vagony, ve kterých se topí nábytkem
-      m.vec('zavej_trat', X - 5, hl, 0, { free: true });
-      m.vec('zavej_hreben', X - 9, hl + 2.5, 0.2, { free: true });
-      m.vec('lokomotiva', X + 8, hl, PI, { free: true, on: false });
-      m.vec('vagon_nakladni', X + 23, hl, 0, { free: true });
-      m.vec('vagon_osobni', X + 39, hl, 0, { free: true, on: true });
-      m.vec('vagon_osobni', X + 56.5, hl, 0, { free: true, on: true });
-      m.vec('vagon_nakladni', X + 72, hl, 0, { free: true });
+      m.vec('zavej_trat', X - 5, hl, 0, { free: true, stoji: 1 });
+      m.vec('zavej_hreben', X - 9, hl + 2.5, 0.2, { free: true, stoji: 1 });
+      m.vec('lokomotiva', X + 8, hl, PI, { free: true, stoji: 1, on: false });
+      m.vec('vagon_nakladni', X + 23, hl, 0, { free: true, stoji: 1 });
+      m.vec('vagon_osobni', X + 39, hl, 0, { free: true, stoji: 1, on: true });
+      m.vec('vagon_osobni', X + 56.5, hl, 0, { free: true, stoji: 1, on: true });
+      m.vec('vagon_nakladni', X + 72, hl, 0, { free: true, stoji: 1 });
       m.vec('ohniste', X + 40, z - 3, 0, { on: true });
       m.vec('ohniste', X + 55, z - 5, 0, { on: true });
       m.vec('kufry', X + 44, z - 4);
@@ -131,7 +131,7 @@ export const ZACATECNI: Record<string, Def> = {
       m.vec('stan', X + 48, z - 9);
       m.vec('hromada_uhli', X + 26, z - 3);
       m.vec('barel', X + 14, z - 3, 0, { on: true });
-      m.vec('susak_pradla', X + 60, z - 11);
+      m.vec('susak', X + 60, z - 11);
       m.vec('sanky', X + 51, z - 3, 0.7);
       m.vec('snehulak', X + 62, z - 4, -0.3);
       const les: P2 = [30, 14];
@@ -140,15 +140,18 @@ export const ZACATECNI: Record<string, Def> = {
       for (let i = 0; i < 26; i++) {
         const u = r.f(0, 1),
           w = r.f(0, 1);
-        m.vec(r.pick(K.strom as any) as any, 6 + u * 100, 5 + w * 26, r.f(0, 6));
+        m.vec(r.w(Object.fromEntries(K.strom)) as string, 6 + u * 100, 5 + w * 26, r.f(0, 6));
       }
+      // kolem ohňů je vyšlapáno, tam závěj neleží
+      for (const x of [X + 46, X + 42, X + 56]) m.drzi(x - 4, z - 9, x + 4, z);
       m.poli('zavej', q(6, 30, m.w - 8, z - 2), 9, { ry: () => r.f(0, 6) });
       m.E.zac = {
         od: [X + 46, z - 1],
-        stroj: [X + 7, z + 6],
-        zavej: [X - 3, z + 7],
+        // lidé u vlaku stojí u vlaku, ne o deset kroků vedle
+        stroj: [X + 7, Math.round(hl) - 3],
+        zavej: [X - 3, Math.round(hl) - 4],
         les: [les[0] + 1, les[1] + 2],
-        spojka: [X + 30, z + 6],
+        spojka: [X + 30, Math.round(hl) - 3],
         lide: [X + 42, z - 4],
         lide2: [X + 56, z - 6]
       };
@@ -176,7 +179,7 @@ export const ZACATECNI: Record<string, Def> = {
       m.vec('lucerna', 95, 42, 0, { on: true });
       m.vec('studna', 114, 40);
       m.vec('koberce', 92, 34, 0.1);
-      m.vec('susak_pradla', 90, 28);
+      m.vec('susak', 90, 28);
       m.vec('velbloud', 116, 34, 0.8);
       const k: P2 = [62, 42];
       m.vec('kamen_velky', k[0] + 2, k[1] - 2, 0.4);

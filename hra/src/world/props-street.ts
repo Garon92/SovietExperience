@@ -2522,6 +2522,13 @@ export const STREET: Record<string, Draw> = {
       },
       PI
     );
+    if (o.on) {
+      // žárovka nad pultem a teplá linka pod cedulí
+      g.at(0.1, 1.86, 0.1, g => g.sph(0.07, '#ffd79a', { seg: 8, e: 2.6 }));
+      g.at(0, 2.09, D + 0.04, g => g.box(W * 1.7, 0.035, 0.03, '#ffc878', { e: 1.7 }));
+      g.at(W + 0.04, 2.09, 0, g => g.box(0.03, 0.035, D * 1.7, '#ffc878', { e: 1.7 }));
+      g.at(0, 1.42, 0.2, g => g.box(W * 1.7, 0.9, 0.02, '#c98f4a', { e: 0.35 }));
+    }
     // střecha s nápisem
     g.at(0, 2.13, 0, g => {
       bb(g, 2.98, 0.46, 2.86, p => dk(P(p), 0.95), { b: 0.03, top: p => dk(worn('#5a564c', 0.25, { s })([p[0], p[1], p[2]]), 1) });
@@ -2529,7 +2536,7 @@ export const STREET: Record<string, Draw> = {
         [0, 1.435],
         [PI / 2, 1.495]
       ])
-        (g.push().ry(a).t(0, 0.09, d), txt(g, 'ПЕЧАТЬ', 0.28, '#cfc9b4', { t: 0.05 }), g.pop());
+        (g.push().ry(a).t(0, 0.09, d), txt(g, 'ПЕЧАТЬ', 0.28, o.on ? '#ffdf9e' : '#cfc9b4', { t: 0.05, ...(o.on && { e: 1.5 }) }), g.pop());
       g.at(0.7, 0.46, -0.5, g => {
         g.ry(0.4);
         bb(g, 0.5, 0.16, 0.4, '#6b655a');

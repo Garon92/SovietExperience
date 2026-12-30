@@ -27,7 +27,7 @@ import { naTrati, pristav, vyplouva } from './doprava';
 import { postavMolo, prorazKanal } from '../world/kotviste';
 import { klicHlasu, konecU } from './hlasy';
 import { velikost } from './mesto';
-import { silaM } from './sila';
+import { silaM, ZAVR } from './sila';
 import { hash } from '../core/rng';
 import { dominanty } from '../world/pohmista';
 import { oblec, postavDary, ohenUHlasu } from './kulisy';
@@ -217,6 +217,7 @@ function zaklad(c: City, first: boolean, obd = S ? obdobi() : 0): Estate {
     vel: c.vel || 2,
     n: domuCasti(c.id),
     povaha: povahaCasti(c.id),
+    zavrene: ZAVR.has(c.id),
     typ: m && jeMale(c.id) ? (m as Male).typ : undefined,
     tags: m?.tags || [],
     jm: (m as { ru?: string } | undefined)?.ru?.toUpperCase(),

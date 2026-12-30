@@ -686,7 +686,7 @@ export function pudorysy(kind: BK, r: Rng, n: number, floors: number, o: { pod?:
     mir = (t: Tpl) => (r.ch(0.5) ? mirror(t) : t);
   let tpl: Tpl[], patra: Tpl[][] | undefined;
   if (d.byty) {
-    patra = Array.from({ length: n }, () => patraBytu(kind, r, floors, mirror));
+    patra = Array.from({ length: n }, (_, i) => patraBytu(kind, r, floors, mirror, [i === 0, i === n - 1]));
     tpl = patra.map(p => p[0]);
   } else if (d.dum) {
     const sk = kind === 'chalupa' && r.ch(0.4);

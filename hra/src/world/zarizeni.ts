@@ -9,6 +9,7 @@ export interface PO {
   mid?: boolean;
   on?: boolean;
   broken?: boolean;
+  /** smí stát i před oknem */ okna?: boolean;
 }
 /** P = ke zdi nebo doprostřed, M = pravidelná mřížka řad, r = náhoda, sv = jde proud. */
 export interface Zar {
@@ -124,7 +125,7 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
     P('hromada_brambor');
     m(0.5, () => P('bedna'));
     m(0.5, () => P('krabice'));
-    m(0.3, () => P('sane'));
+    m(0.3, () => P('sane_naklad'));
   },
   jurta({ P, m }) {
     P('ohniste_jurta', { mid: true, on: true });
@@ -210,9 +211,10 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
   },
   // ——— úřad, hotel, kultura ———
   archiv({ N, P, M }) {
-    N('kartoteka', 5, { walls: 'NW' });
-    M('regal_knihy', 4, 2, { okraj: 1, n: 3 });
+    N('kartoteka', 4, { walls: 'NW' });
+    M('regal_knihy', 4, 2, { okraj: 1, n: 3 }) || N('regal_knihy', 2, { walls: 'NWE' });
     P('psaci_stul');
+    P('zidle');
     P('krabice');
   },
   prepazky({ F, R, M, N, P, sv }) {
@@ -232,13 +234,15 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
   },
   zasedacka({ M, N, P }) {
     M('stul_dlouhy', 3, 4, { okraj: 1, n: 2 });
-    N('zidle', 5, { mid: true });
+    N('zidle', 7, { mid: true });
+    // mapa potřebuje kus holé zdi, prapory se vejdou kamkoliv
+    P('mapa_stena', { walls: 'NW' });
     P('busta', { walls: 'NW' });
     N('prapory', 2, { walls: 'NW' });
-    P('mapa_stena', { walls: 'NW' });
   },
   velin({ N, P, sv }) {
-    N('pult', 2, { walls: 'NW', on: sv });
+    // kde jsou v zadní zdi jen okna, stojí pracoviště volně před nimi
+    N('pult', 2, { walls: 'NW', on: sv }) || P('pult', { walls: 'N', mid: true, on: sv }) || P('pult', { walls: 'W', mid: true, on: sv });
     P('mapa_stena', { walls: 'NW', on: sv });
     P('kreslo');
     P('rozvadec', { on: sv });
@@ -355,7 +359,7 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
     N('pytle_obili', 3);
     P('hromada_brambor');
     m(0.5, () => P('vuz', { mid: true }));
-    m(0.4, () => P('sane'));
+    m(0.4, () => P('sane_naklad'));
     m(0.5, () => P('bedna'));
   },
   hangar({ P, N, m, r }) {
@@ -367,8 +371,8 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
     m(0.4, () => P('motor_lod'));
   },
   lampovna({ N, P }) {
-    N('skrinky', 3, { walls: 'NW' });
     P('regal', { walls: 'NW' });
+    N('skrinky', 3, { walls: 'NW' });
     P('ponk');
   },
   turbiny({ M, N, sv }) {
@@ -459,7 +463,8 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
     P('svicny', { on: true });
   },
   oltar({ F, P, N }) {
-    if (F.b.styl !== 'pobalti') P('ikonostas', { walls: 'N', on: true }) || P('ikonostas', { on: true });
+    // ikonostas je stěna sám o sobě: okna za ním zakryje a na zlato svítí zepředu svíčky
+    if (F.b.styl !== 'pobalti') P('ikonostas', { walls: 'NW', okna: true, on: true }) || P('ikonostas', { okna: true, on: true });
     P('oltar', { mid: true }) || P('oltar');
     N('svicny', 2, { on: true });
   },
@@ -473,7 +478,7 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
       N('lavice_kostel', 2);
     }
     N('svicny', 3, { on: true });
-    P('ikonostas', { walls: 'W' });
+    if (!F.rooms.some(q => (q.type as string) === 'oltar')) P('ikonostas', { walls: 'NW', okna: true });
     P('zvon', { mid: true });
   },
   krypta({ M, N, P }) {
@@ -598,9 +603,9 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
   // ——— loď ———
   kajuta({ P, m }) {
     P('kajuta_postel', { walls: 'NW' }) || P('kajuta_postel');
-    P('skrin', { walls: 'NW' });
+    P('skrin', { walls: 'NW' }) || P('kufr');
     m(0.5, () => P('kufr'));
-    m(0.5, () => P('umyvadlo', { walls: 'NW' }));
+    P('umyvadlo', { walls: 'NW' }) || P('zidle');
   },
   chodba_l({ P, m }) {
     m(0.6, () => P('sut'));
@@ -707,6 +712,37 @@ export const ZARIZENI: Partial<Record<RT, Fn>> = {
     N('bedna', 2);
   }
 };
+/** Pult a kasa stojí metr ode zdi: kdo prodává, má kde stát, a z boku se k němu dá dojít. */
+function obsluha(F: Floor, R: Room, K: string[], on: boolean): boolean {
+  const L = F.lvl,
+    // pult je na tři pole, kasa na jedno
+    sir = K.map(k => (k === 'kasa' ? 1 : 3)),
+    w = sir.reduce((a, b) => a + b, 0);
+  for (const N of [true, false]) {
+    const [a0, a1, b] = N ? [R.x0, R.x1, R.z0] : [R.z0, R.z1, R.x0],
+      na = (a: number, q: number): [number, number] => (N ? [a, b + q] : [b + q, a]),
+      volne = (a: number, q: number) => {
+        const [x, z] = na(a, q);
+        return F.room(x, z) === R && !L.solid[L.i(x, z)];
+      };
+    for (let a = a0 + 1; a + w <= a1; a++) {
+      let ok = true;
+      for (let i = -1; i <= w && ok; i++) for (let q = 0; q < 3 && ok; q++) ok = volne(a + i, q) || (i === w && a + w === a1);
+      if (!ok) continue;
+      let t = a;
+      const hotovo = K.every((k, i) => {
+        const [x, z] = na(t, 1);
+        t += sir[i];
+        return !!F.polozka(R, k, x, z, N ? 0 : Math.PI / 2, { on });
+      });
+      if (!hotovo) return F.puts.some(p => p.room === R.id && (p.k as string) === K[0]);
+      for (let i = -1; i < w; i++) F.keep.add(L.i(...na(a + i, 0)));
+      F.keep.add(L.i(...na(a - 1, 1)));
+      return true;
+    }
+  }
+  return false;
+}
 /** Doplňky do místností, které existovaly už dřív, ale v nových budovách si zaslouží víc. */
 export const DOPLNKY: Partial<Record<RT, Fn>> = {
   /** ve škole ani v ústavu se nekoupe */ koupelna: q => ZARIZENI.umyvarna!(q),
@@ -728,9 +764,9 @@ export const DOPLNKY: Partial<Record<RT, Fn>> = {
     N('zidle', 1);
   },
   cekarna({ N, P }) {
+    P('nastenka', { walls: 'NW' });
     N('lavice_cekarna', 3);
     P('kvetina');
-    P('nastenka', { walls: 'N' });
   },
   kancelar({ P, N, m, sv }) {
     P('psaci_stul', { mid: true, on: sv }) || P('psaci_stul', { on: sv });
@@ -774,8 +810,9 @@ export const DOPLNKY: Partial<Record<RT, Fn>> = {
     m(0.6, () => P('regal', { walls: 'NWE' }));
     m(0.5, () => P('lednice', { walls: 'NWE' }));
   },
-  foyer({ P, N, sv }) {
-    P('recepce', { walls: 'NW', on: sv });
+  foyer({ F, R, P, N, sv }) {
+    // v kině se kupují lístky u okénka, klíče od pokojů patří do hotelu
+    if (F.b.kind !== 'kino' || !obsluha(F, R, ['kasa'], sv)) P('recepce', { walls: 'NW', on: sv });
     N('lavice_cekarna', 2);
     N('palma', 2);
     P('busta');
@@ -792,15 +829,18 @@ export const DOPLNKY: Partial<Record<RT, Fn>> = {
     P('lednice', { walls: 'NW' });
     P('kvetina');
   },
-  obchod({ F, M, N, P, sv }) {
+  obchod({ F, R, M, N, P, sv }) {
     // co visí nade dveřmi, to je vidět i uvnitř; skrýší je všude stejně
     const n = F.b.name,
       regal = n === 'ХЛЕБ' ? 'regal_chleb' : 'regal';
     if (n === 'ХЛЕБ')
       P('okno_vydej', { walls: 'N', on: sv }) || P('okno_vydej', { walls: 'W', on: sv }) || P('okno_vydej', { walls: 'NW', mid: true, on: sv });
     if (n === 'МОЛОКО') P('prepravky', { walls: 'NW' });
-    N('pult_obchod', 2);
-    P('kasa');
+    if (obsluha(F, R, ['pult_obchod', 'kasa'], sv)) P('pult_obchod');
+    else {
+      N('pult_obchod', 2);
+      P('kasa');
+    }
     M(regal, n === 'ХЛЕБ' ? 4 : 3, 3, { okraj: 1, n: n === 'ХЛЕБ' ? 4 : 6 });
     if (n === 'ТОВАРЫ') P('vitrina_zamek', { walls: 'NW', on: sv }) || P('vitrina_zamek', { walls: 'NW', mid: true, on: sv });
     else if (n !== 'ХЛЕБ') P('mrazak', { on: sv });
@@ -826,11 +866,15 @@ export const DOPLNKY: Partial<Record<RT, Fn>> = {
         M('kotel_parni', 4, 4, { okraj: 2, n: 3, on: true }) || M('kotel_parni', 1, 1, { okraj: 1, n: 1, on: true }) || P('kotel_parni', { on: true })
     );
   },
-  chodba({ N, P, m }) {
+  chodba({ F, N, P, m }) {
     m(0.6, () => P('nastenka', { walls: 'N' }));
     N('zidle', 1);
     m(0.5, () => P('kvetina'));
     m(0.4, () => P('skrinky', { walls: 'NW' }));
-    m(0.3, () => P('vozik') || P('sut'));
+    // z toho, co zůstalo na chodbě, se pozná, čím dům byl
+    m(0.3, () => {
+      const n = F.b.kind;
+      n === 'nadrazi' || n === 'hotel' ? P('kufry') : n === 'nemocnice' || n === 'poliklinika' ? P('luzko', { walls: 'NW' }) : P('krabice');
+    });
   }
 };

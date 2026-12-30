@@ -66,7 +66,7 @@ export const DVORY_M: Record<string, Vyjev>[] = [
       m.vec('hvezdar', x + s * 3, z - 2);
       m.vec('hvezdar', x + s * 5.5, z - 1);
       m.vec('tabule', x + s * 4, z - 4.5);
-      m.vec('kresby', x + s * 4, z + 2.5);
+      m.vec('kresby_krida', x + s * 4, z + 2.5);
       m.vec('globus', x + s * 6.5, z + 1);
       m.vec('lavicka', x - s * 3.5, z + 3.5, PI);
       m.lampa(x - s * 7, z + 2, 0, true);
@@ -140,7 +140,7 @@ export const DVORY_M: Record<string, Vyjev>[] = [
       }
       m.vec('panely_hromada', x + s * 3, z - 4.5);
       m.vec('hlidkova_vez', x - s * 3, z - 4, 0, { on: true });
-      m.vec('reflektor', x - s * 6, z + 3.5, 0, { on: true });
+      m.vec('reflektor', x - s * 6, z + 3.5, 0, { on: true, vl: true });
       m.vec('jezek', x + s * 3, z + 3.5);
       m.vec('jezek', x + s * 5, z + 4);
       m.misto(x - s * 3, z + 1, 'vojaci');
@@ -149,8 +149,8 @@ export const DVORY_M: Record<string, Vyjev>[] = [
       // za zády hlídek si děti postavily svoji
       m.vec('pevnost', x - s * 4, z - 3);
       m.vec('bunkr_dek', x + s * 1, z - 3.5);
-      m.vec('hracky', x + s * 3.5, z - 3);
-      m.vec('kresby', x + s * 4, z + 0.5);
+      m.vec('hracky_venku', x + s * 3.5, z - 3);
+      m.vec('kresby_krida', x + s * 4, z + 0.5);
       m.vec('houpacka', x - s * 4.5, z + 1.5);
       m.vec('sanky', x - s * 1, z);
       m.vec('lavicka', x + s * 1, z + 3.5, PI);
@@ -270,9 +270,9 @@ export const DVORY_M: Record<string, Vyjev>[] = [
       m.vec('podium', x, z - 1.5, 0, { on: true });
       m.vec('lavicka', x - 2, z + 1.5, PI);
       m.vec('lavicka', x + 2, z + 1.5, PI);
-      m.vec('hracky', x - s * 5, z - 2);
+      m.vec('hracky_venku', x - s * 5, z - 2);
       m.vec('kolotoc', x + s * 5.5, z - 1);
-      m.vec('kresby', x - s * 4.5, z + 3.5);
+      m.vec('kresby_krida', x - s * 4.5, z + 3.5);
       svetla(m, x, z - 4.8, 2);
       m.vec('barel', x + s * 5, z + 3, 0, { on: true });
       m.misto(x + s * 2, z + 3.5, 'hriste');

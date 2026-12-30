@@ -11,7 +11,7 @@ import { VEL } from '../data/hlasy';
 import { AUT } from '../data/auta';
 import { misto, mistoHlasu, DRUH, kMestu } from '../data/mista';
 import type { Male } from '../data/mista';
-import { caraUseku, jeZast, kusCary, usekZ } from '../data/zastavky';
+import { caraUseku, jeZast, kusCary, oblouky, usekZ } from '../data/zastavky';
 import { opravenaZ, velka } from '../game/zastavky';
 import { IC } from '../ui/icons.gen';
 import * as D from '../game/doprava';
@@ -147,9 +147,10 @@ export function tvary(): Tvary {
   const kol = new Path2D(),
     us: Tvary['us'] = {};
   for (const [a, b, , pts] of D.useky()) {
-    const L: P2[] = [bod(a)];
-    for (let i = 0; i < pts.length; i += 2) L.push([pts[i], pts[i + 1]]);
-    L.push(bod(b));
+    const B: P2[] = [bod(a)];
+    for (let i = 0; i < pts.length; i += 2) B.push([pts[i], pts[i + 1]]);
+    B.push(bod(b));
+    const L = oblouky(B);
     us[a + '|' + b] = L;
     us[b + '|' + a] = L.slice().reverse();
     hladka(L, kol);

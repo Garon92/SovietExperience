@@ -344,7 +344,7 @@ export const DEF_KRAJOVE = slovnik({
   uhelny_vozik: { w: 3, d: 1, h: 1.6, solid: true, box: 'uhlak', cs: 'Uhelný vozík' },
   uzka_kolej: { w: 3, d: 1, h: 0.2, solid: false, cs: 'Úzkokolejka' },
   susak_ryb: { w: 3, d: 1, h: 2, solid: true, cs: 'Sušák ryb' },
-  sane: { w: 3, d: 1, h: 1.3, solid: true, box: 'kozesiny', cs: 'Naložené saně' },
+  sane_naklad: { w: 3, d: 1, h: 1.3, solid: true, box: 'kozesiny', cs: 'Naložené saně' },
   sudy_nafty: { w: 2, d: 2, h: 1.4, solid: true, box: 'nafta', cs: 'Sudy nafty' },
   // střed
   tramvaj: { w: 12, d: 3, h: 3.4, solid: true, box: 'autobus', cs: 'Tramvaj' },
@@ -686,7 +686,7 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
     ryba(0.55, '#8b9599', '#d0602f', true);
     g.pop();
   },
-  sane(g, r) {
+  sane_naklad(g, r) {
     const s = r.f(0, 40),
       D = drev('#8a6a45', s, 0.5),
       PL = (p: V3): C3 => dk('#5f6a4b', 0.62 + 0.75 * nz2(p[0] * 2.6 + s, p[1] * 3.4, p[2] * 2.6));
@@ -924,7 +924,7 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
         on ? e : 0
       );
     }
-    (g.t(0, 0.09, 0.185), napis(g, '5', 0.26, '#1a1512', { t: 0.06 }));
+    (g.t(0, 0.09, 0.185), napis(g, cela || !o.txt ? '5' : o.txt, 0.26, '#1a1512', { t: 0.06 }));
     g.pop();
     // střecha: větráky, odporník, složený sběrač nakřivo
     for (const X of [-4.6, -2.6, 2.4, 4.2]) kv(g, X, 2.86, 0, 0.62, 0.14, 0.42, ST, { b: 0.04 });
@@ -2363,7 +2363,7 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
     patch(g, 6, 2, (u, v) => [lp(-0.42, 0.42, v), Math.sin(u * PI) * 0.14, lp(-0.26, 0.26, u)], TR, { flat: true, both: true });
     g.pop();
   },
-  cisterna(g, r) {
+  cisterna(g, r, o) {
     const s = r.f(0, 40),
       R = 1.72,
       H = 3.05,
@@ -2423,6 +2423,41 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
       worn('#8f8d84', 0.42, { s: s + 7, f: 1.3 }),
       { seg: 26 }
     );
+    // roztržená nádrž: díra s ohnutými plechy, za ní tma a pod ní vytekl zbytek
+    if (o.broken) {
+      const K = 13,
+        A0 = 1.05,
+        Y0 = 1.32,
+        ob = (i: number, q: number, v = 0.015): V3 => {
+          const a = (i / K) * TAU,
+            d = (0.62 + 0.3 * nz(i * 1.7 + s, 3)) * q,
+            u = A0 + (Math.cos(a) * d * 0.95) / R;
+          return [Math.cos(u) * (R + v), Y0 + Math.sin(a) * d, Math.sin(u) * (R + v)];
+        },
+        ST0: V3 = [Math.cos(A0) * (R + 0.012), Y0, Math.sin(A0) * (R + 0.012)];
+      for (let i = 0; i < K; i++) {
+        g.tri(ST0, ob(i + 1, 1), ob(i, 1), '#0d0b0a', { j: 0.02 });
+        g.tri(ST0, ob(i, 1), ob(i + 1, 1), '#0d0b0a', { j: 0.02 });
+        // plech se vyhrnul ven
+        const v = 0.16 + 0.26 * nz(i * 2.3, s);
+        q4(g, ob(i, 1), ob(i + 1, 1), ob(i + 0.85, 1.22, v), ob(i + 0.2, 1.2, v * 0.8), '#6b3a20', '#6b3a20', '#a59f90', '#8d8779');
+        q4(g, ob(i + 0.2, 1.2, v * 0.8), ob(i + 0.85, 1.22, v), ob(i + 1, 1), ob(i, 1), '#4a2a1a', '#4a2a1a', '#2b1a12', '#2b1a12');
+      }
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TAU,
+          b = ((i + 1) / 16) * TAU,
+          q = (t: number) => 0.62 + 0.24 * nz(t * 1.9 + s, 8),
+          x = Math.cos(A0) * (R + 0.62),
+          z = Math.sin(A0) * (R + 0.5);
+        g.tri(
+          [x, 0.012, z],
+          [x + Math.cos(b) * q(b), 0.012, z + Math.sin(b) * q(b) * 0.7],
+          [x + Math.cos(a) * q(a), 0.012, z + Math.sin(a) * q(a) * 0.7],
+          '#14110f',
+          { j: 0.03 }
+        );
+      }
+    }
     // točité schodiště po plášti od čela doprava
     const n = 15,
       SC = (i: number, q: number, y = 0): V3 => {
@@ -2647,19 +2682,27 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
     );
   },
   // ——— východní sibiř ———
-  klady(g, r) {
+  klady(g, r, o) {
     const s = r.f(0, 40),
       K: Cl[] = ['#5b4632', '#4d3b2c', '#6a5240', '#574a3c'],
       R = 0.29;
     // tři dole, dvě a jedna nahoře; konce v různé délce, jedna odvalená
-    const V: [number, number, number][] = [
-      [-0.6, R, 0],
-      [0.0, R, 1],
-      [0.6, R + 0.01, 2],
-      [-0.3, R + 0.51, 3],
-      [0.3, R + 0.51, 4],
-      [0.02, R + 1.01, 5]
-    ];
+    const V: [number, number, number][] = o.broken
+      ? // hromada se rozjela: vzadu dvě zbyly, jedna se svalila přes ně a přední se odkutálela
+        [
+          [-0.62, R, 0],
+          [-0.02, R, 1],
+          [-0.3, R + 0.5, 3],
+          [0.78, R + 0.01, 2]
+        ]
+      : [
+          [-0.6, R, 0],
+          [0.0, R, 1],
+          [0.6, R + 0.01, 2],
+          [-0.3, R + 0.51, 3],
+          [0.3, R + 0.51, 4],
+          [0.02, R + 1.01, 5]
+        ];
     for (const [z, y, i] of V) {
       const a = r.f(-0.12, 0.1),
         q = R * r.f(0.9, 1.04);
@@ -2866,7 +2909,7 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
     );
     g.pop();
   },
-  parez(g, r) {
+  parez(g, r, o) {
     const s = r.f(0, 40),
       KU = (p: V3): C3 =>
         mx(
@@ -2958,6 +3001,48 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
         .ry(r() * 3),
         kv(g, 0, 0, 0, r.f(0.05, 0.11), 0.018, 0.035, '#d8b27a', { plain: true }),
         g.pop());
+    // podzim: věneček hub na vlhké straně, po sběru zbyde jedna
+    if (o.txt === 'houby' || o.txt === 'houba')
+      for (let i = 0; i < (o.txt === 'houba' ? 1 : 11); i++) {
+        const a = 0.3 + i * 0.27 + r.f(-0.08, 0.08),
+          q = i % 3 === 2 ? 0.52 : 0.4,
+          v = r.f(0.06, 0.13),
+          R = r.f(0.055, 0.095);
+        g.push()
+          .t(Math.cos(a) * q, i % 3 ? r.f(0.02, 0.2) : 0, Math.sin(a) * q)
+          .rz(r.f(-0.2, 0.2));
+        rot(
+          g,
+          [
+            [0.022, 0],
+            [0.018, v],
+            [R, v + 0.012],
+            [R * 0.8, v + 0.05],
+            [0, v + 0.066]
+          ],
+          (p: V3) => (p[1] > v + 0.01 ? dk('#a8672e', 0.8 + 0.5 * nz(p[0] * 30, p[2] * 30)) : C('#e2d3b2')),
+          { seg: 8 }
+        );
+        g.pop();
+      }
+    // sucho nebo mráz: houby někdo usušil a pověsil na sekeru
+    if (o.txt === 'sacek' || o.txt === 'provazek') {
+      pipe(
+        g,
+        [
+          [0.3, 0.98, 0.16],
+          [0.33, 0.86, 0.2],
+          [0.32, 0.74, 0.21]
+        ],
+        0.008,
+        '#cbb88f',
+        { seg: 4 }
+      );
+      if (o.txt === 'sacek') {
+        kv(g, 0.32, 0.46, 0.22, 0.22, 0.28, 0.13, '#b89a6a', { b: 0.02 });
+        kv(g, 0.32, 0.72, 0.22, 0.13, 0.05, 0.07, '#a5875a', { b: 0.01 });
+      }
+    }
   },
   // ——— jakutsko ———
   teplovod(g, r) {
@@ -4093,6 +4178,15 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
     (g.push().t(0, 0.36, 0.662), napis(g, 'АРБУЗЫ', 0.36, '#e6dcc2', { t: 0.07, gap: 1.8 }), g.pop());
     for (const x of [-1.3, 1.3])
       for (let i = 0; i < 4; i++) nos(g, [x, 0.1 + i * 0.21, 0.62], [x, 0.1 + i * 0.21, 0.0], 0.03, 0.19, dk('#4f7a4a', r.f(0.7, 1.0)));
+    if (o.txt === 'zima') {
+      // přes zimu je stažená okenice a za ní jen prázdné bedny
+      for (let i = 0; i < 6; i++)
+        nos(g, [-1.3, 1.02 + i * 0.2, 0.6], [1.3, 1.02 + i * 0.2, 0.6], 0.03, 0.19, dk('#8d8a7c', r.f(0.78, 1.05)), { n: 3 });
+      for (const x of [-1.3, 1.3])
+        for (let i = 0; i < 6; i++) nos(g, [x, 1.02 + i * 0.2, 0.58], [x, 1.02 + i * 0.2, -0.3], 0.03, 0.19, dk('#8d8a7c', r.f(0.7, 0.95)));
+      (g.push().t(0, 1.42, 0.63), napis(g, 'ЗАКРЫТО', 0.26, '#7a2f22', { t: 0.05, gap: 1.8 }), g.pop());
+      return;
+    }
     const M: V3[] = [
       [-1.05, 0.93, 0.35],
       [-0.66, 0.93, 0.4],
@@ -4403,7 +4497,7 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
     kv(g, 0, 2.34, -0.02, 1.1, 0.26, 0.08, '#1a1613', { b: 0.02 });
     {
       const [c, e] = zar('#ffd9a0', 0.45);
-      (g.push().t(0, 2.38, 0.025), napis(g, '12', 0.18, on ? c : '#cfc4a6', { t: 0.045, e: on ? e : 0 }), g.pop());
+      (g.push().t(0, 2.38, 0.025), napis(g, o.txt || '12', 0.18, on ? c : '#cfc4a6', { t: 0.045, e: on ? e : 0 }), g.pop());
     }
     g.pop();
     // střecha: skříně, sběrací tyče; jedna trčí dozadu, druhá spadla podél boku
@@ -6057,7 +6151,7 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
       }
     g.pop();
   },
-  stupen_rakety(g, r) {
+  stupen_rakety(g, r, o) {
     const s = r.f(0, 40),
       R = 1.2,
       BI = worn('#c6c2b4', 0.3, { s, f: 0.9, rust: '#8a5a3c' }),
@@ -6132,7 +6226,7 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
         { wrap: true }
       );
     // číslo na boku
-    napis(g, '07', 0.96, '#a5281c', {
+    napis(g, r.pick(['07', '12', '03', '19']), 0.96, '#a5281c', {
       t: 0.19,
       n: 5,
       f: (x, y) => {
@@ -6155,6 +6249,26 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
       { wrap: true }
     );
     for (let k = 0; k < 4; k++) {
+      // vybrakovaný stupeň: trysky už někdo odvezl, zůstala po nich hrdla
+      if (o.broken && k !== 2) {
+        const a = (k / 4) * TAU + 0.5;
+        g.push()
+          .t(2.36, Math.cos(a) * 0.6, Math.sin(a) * 0.6)
+          .rz(-PI / 2);
+        rot(
+          g,
+          [
+            [0.13, 0],
+            [0.13, 0.1],
+            [0.05, 0.1],
+            [0.05, 0]
+          ],
+          '#1c1512',
+          { seg: 10 }
+        );
+        g.pop();
+        continue;
+      }
       const a = (k / 4) * TAU + 0.5,
         q = 0.6,
         kr = k == 1 ? 0.24 : 0;

@@ -111,7 +111,7 @@ export function nalezy(m: Stavitel, id: string) {
     r = m.r;
   if (!s || !NALEZY[id]) return;
   m.r = rng(m.seed + 5501);
-  for (const k of NALEZY[id].split(' ')) m.kolem(k, s.x, s.z, 11, 1);
+  for (const k of NALEZY[id].split(' ')) [11, 11, 13, 16].some(R => m.kolem(k, s.x, s.z, R, 1));
   m.r = r;
 }
 /** Dům s okny v dané barvě; bez barvy je tma. */
@@ -213,7 +213,7 @@ export const SEVERNI: Record<string, DefH> = {
       [30, 40],
       [27, 42]
     ]);
-    m.vec('sane', 46, 40, 0, {});
+    m.vec('sane_naklad', 46, 40, 0, {});
     m.halda('halda_uhli', 18, 26);
     svetla(m, 'svicky', [[m.w - 18, z - 2], [62, 47], k], 8, true, 1.5);
     if (po)
@@ -222,7 +222,7 @@ export const SEVERNI: Record<string, DefH> = {
         if (h.v === 1) pryc(m, 'lavicka', 28, 41, 3, false);
         if (!h.zle) return na(m, 'girlanda', [[62, 32]]);
         // odešli tmou: sáňky vzali s sebou, stopy vedou pryč od silnice a co neunesli, leží u nich
-        pryc(m, 'sane', 46, 40);
+        pryc(m, 'sane_naklad', 46, 40);
         m.pesina(k, [40, 48], [24, 56], [10, 58], [0, 61]);
         m.pesina(k, [42, 50], [26, 59], [0, 65]);
         m.vec('kufr', 38, 50, 0.7);
@@ -1189,7 +1189,7 @@ export const SEVERNI: Record<string, DefH> = {
         ]);
         m.vec('postylka', 87, 24);
         m.vec('samovar_stolek', 84, 30);
-        m.vec('sane', 91, 29, 0.4);
+        m.vec('sane_naklad', 91, 29, 0.4);
         m.pesina([70, 41], [76, 36], [84, 30]);
         m.pesina([60, 44], [72, 34], [83, 28]);
       });
@@ -1293,7 +1293,7 @@ export const SEVERNI: Record<string, DefH> = {
       true
     );
     m.vec('stan', 46, 32, 0, { on: true, free: true });
-    m.vec('sane', 52, 34, 0.4, { free: true });
+    m.vec('sane_naklad', 52, 34, 0.4, { free: true });
     m.vec('ohniste', 49, 37, 0, { on: true, free: true });
     m.vec('susak_ryb', 41, 34, 0, { free: true });
     klic(m, 47, 38);

@@ -48,14 +48,14 @@ export function zaridVestibul({ F, R, r }: Zar, on: boolean) {
     [5, 6]
   ])
     F.keep.add(L.i(x0 + x, z0 + z));
-  for (const x of [1, 3, 6, 8]) dej(R, 'turniket', x, 4, 0, { on, broken: !on && r.ch(0.3) });
+  for (const x of [1, 3, 7, 9]) dej(R, 'turniket', x, 4, 0, { on, broken: !on && r.ch(0.3) });
   dej(R, 'pokladna', 0, 5, H, { on, broken: false });
-  dej(R, 'automat_voda', 9, 5, -H, { on, broken: !on && r.ch(0.4) });
   dej(E, 'telefon_boudy', 0, 0, H, { on });
+  dej(E, 'automat_voda', 0, 2, H, { on, broken: !on && r.ch(0.4) });
   dej(E, 'lavicka_metro', 9, 1, -H);
-  dej(R, 'kufry', 9, 7, 0);
+  dej(R, 'kufry', 7, 7, 0);
   dej(E, 'bedna', 9, 0, 0);
-  if (!on) dej(E, 'sut', 0, 2, 0);
+  if (!on) dej(R, 'sut', 2, 7, 0);
 }
 /** Kam dohlédne paprsek, který obloukem vletí do šachty: barva a svit. Kamera se dívá pořád stejně, tak se to dá spočítat předem. */
 function tunel(u: number, v: number, on: boolean): [string, number] {

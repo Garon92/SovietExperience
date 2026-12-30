@@ -2,7 +2,7 @@
 // Id je „bližší město~z.druhé město.pořadí“, takže zastávka vždycky patří k nejbližšímu městu a na úsek se z ní dá přijít zpátky.
 import { CITIES, City, MESTO } from './cities';
 import TRATE from '../../assets/trate.json';
-import { project, unproject } from '../map/worldmap';
+import { project, unproject, vJezere } from '../map/worldmap';
 import { hash, rng } from '../core/rng';
 import { VAGONY } from './vagony';
 type N = [string, number][];
@@ -137,7 +137,26 @@ const CI: Record<string, number> = Object.fromEntries(CITIES.map((c, i) => [c.id
   klic = (a: string, b: string) => (CI[a] < CI[b] ? a + '|' + b : b + '|' + a),
   UK: Record<string, U> = Object.fromEntries((TRATE as unknown as U[]).map(u => [klic(u[0], u[1]), u]));
 export type P2 = [number, number];
-/** Trať úseku jako lomená čára od města a k městu b, v souřadnicích mapy. */
+/** Zaoblené zatáčky: přesně ta čára, která je nakreslená na mapě. Leží na ní zastávky i vlak. */
+export function oblouky(L: P2[]): P2[] {
+  if (L.length < 3) return L;
+  const o: P2[] = [L[0]];
+  let a = L[0];
+  for (let i = 1; i < L.length - 1; i++) {
+    const c = L[i],
+      b: P2 = [(L[i][0] + L[i + 1][0]) / 2, (L[i][1] + L[i + 1][1]) / 2],
+      n = Math.max(3, Math.min(9, Math.round((Math.hypot(c[0] - a[0], c[1] - a[1]) + Math.hypot(b[0] - c[0], b[1] - c[1])) / 9)));
+    for (let k = 1; k <= n; k++) {
+      const t = k / n,
+        u = 1 - t;
+      o.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]);
+    }
+    a = b;
+  }
+  o.push(L[L.length - 1]);
+  return o;
+}
+/** Trať úseku od města a k městu b, v souřadnicích mapy, se zatáčkami tak, jak je na mapě vidět. */
 export function caraUseku(a: string, b: string): P2[] {
   const u = UK[klic(a, b)];
   if (!u) return [];
@@ -145,7 +164,8 @@ export function caraUseku(a: string, b: string): P2[] {
     L: P2[] = [bod(u[0])];
   for (let i = 0; i < u[3].length; i += 2) L.push([u[3][i], u[3][i + 1]]);
   L.push(bod(u[1]));
-  return u[0] === a ? L : L.reverse();
+  const H = oblouky(L);
+  return u[0] === a ? H : H.reverse();
 }
 /** Kus lomené čáry mezi dvěma podíly její délky. */
 export function kusCary(L: P2[], od: number, do_: number): P2[] {
@@ -199,10 +219,15 @@ export function naUseku(x: string, y: string): Zast[] {
     byl = new Set<string>(),
     o: Zast[] = [];
   for (let i = 0; i < n; i++) {
-    const p = Math.min(0.86, Math.max(0.14, (i + 0.5 + r.f(-0.24, 0.24)) / n)),
+    const p0 = Math.min(0.86, Math.max(0.14, (i + 0.5 + r.f(-0.24, 0.24)) / n)),
+      // kde trať vede přes jezero, zastávka nestojí: posune se podél ní na nejbližší břeh
+      p = [0, ...Array.from({ length: 24 }, (_, k) => (k % 2 ? -1 : 1) * Math.ceil((k + 1) / 2) * 0.012)]
+        .map(d => p0 + d)
+        .find(q => q > 0.08 && q < 0.92 && Math.abs(q - (i + 0.5) / n) < 0.62 / n && !vJezere(kusCary(L, q, q)[0], 2)),
       W = Object.fromEntries(ZASTAVKY.filter(d => !byl.has(d.id)).map(d => [d.id, d.v])),
-      d = DZ[r.w(W)],
-      [near, dal] = p < 0.5 ? [a, b] : [b, a],
+      d = DZ[r.w(W)];
+    if (p === undefined) continue;
+    const [near, dal] = p < 0.5 ? [a, b] : [b, a],
       c = MESTO[near],
       [lat, lon] = unproject(...kusCary(L, p, p)[0]),
       kmA = Math.round(km * p);

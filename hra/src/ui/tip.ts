@@ -30,7 +30,7 @@ import { jidloZ, ucinkyJidla, zlePoBrecce } from '../game/hrnec';
 import { ATTR, Attr, FOES, MOD, MYRULES, PERKS, RULES, STATIONS, TRAIT, Trait, rank, RANKS } from '../data/rules';
 import { TAHY } from '../data/najezdy';
 import { jmenoPana, panDomova } from '../game/pani';
-import { KULOMET, RUCNE, STAVBY, KOPANI, LOZ_CS, Lozisko } from '../data/vyroba';
+import { KULOMET, RUCNE, STAVBY, KOPANI, LOZ_CS, jmHaldy } from '../data/vyroba';
 import { cenaStroje } from '../game/vliv';
 import type { Stavba } from '../data/vyroba';
 import { CITIES } from '../data/cities';
@@ -792,7 +792,7 @@ const znacka: Say = (e, t) => {
     const h = G.yard?.heaps.find(q => k === 'h' + q.x + ',' + q.z),
       nas = !!h && G.yard!.inZone(h.x + 1, h.z + 1);
     return {
-      h: h ? LOZ_CS[h.k as Lozisko] : 'Halda',
+      h: h ? jmHaldy(h) : 'Halda',
       p: (nas ? 'Rukama to jde do skladu. Rypadlo hned vedle kope samo.' : 'Co nabereš, to si odneseš v batohu.') + ' Nikdy se nevytěží.',
       r: h ? KOPANI[h.k][0].map(([i, n]) => [it(i).cs, n + '×'] as Row) : [],
       d: klik('dojít tam a kopat', false)

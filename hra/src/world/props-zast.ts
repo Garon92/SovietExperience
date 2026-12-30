@@ -124,9 +124,9 @@ export const ZASTAVKOVE: Record<string, (g: GB, r: Rng, o: O) => void> = {
       g.at(0, 0.5, 0, g => g.cyl(0.13, 0.15, 2.3, c, { seg: 12 }));
       for (const y of [0.9, 1.8]) g.at(0, y, 0, g => g.cyl(0.2, 0.2, 0.09, TMAVA, { seg: 12 }));
       // rameno s hadicí nad tendrem
-      g.tube([[0, 2.75, 0], [0, 3.15, 0.2], [0, 3.28, 0.8], [0, 3.2, 1.7], [0, 2.95, 2]], 0.11, c, { seg: 8 } as object); // prettier-ignore
-      g.at(0, 1.75, 2.02, g => g.cyl(0.13, 0.17, 1.15, '#2a2521', { seg: 10 }));
-      nos(g, [0, 3.55, 0], [0, 3.2, 1.6], 0.03, 0.03, TMAVA, { cap: false });
+      g.tube([[0, 2.75, 0], [0, 3.15, 0.2], [0, 3.3, 0.9], [0, 3.24, 2.3], [0, 2.95, 2.76]], 0.11, c, { seg: 8 } as object); // prettier-ignore
+      g.at(0, 1.95, 2.78, g => g.cyl(0.13, 0.17, 0.95, '#2a2521', { seg: 10 }));
+      nos(g, [0, 3.55, 0], [0, 3.24, 2.3], 0.03, 0.03, TMAVA, { cap: false });
       g.at(0, 2.8, 0, g => g.cyl(0.05, 0.05, 0.8, TMAVA, { seg: 8 }));
       // kolo ventilu
       g.at(0.24, 1.2, 0, g => {
@@ -134,7 +134,7 @@ export const ZASTAVKOVE: Record<string, (g: GB, r: Rng, o: O) => void> = {
         g.cyl(0.24, 0.24, 0.05, '#a8392a', { seg: 14 });
       });
       if (!o.broken)
-        for (let i = 0; i < 3; i++) g.at(r.f(-0.06, 0.06), 1.35 - i * 0.12, 2.02, g => g.cyl(0.015, 0.03, 0.4, '#cfe4ee', { seg: 5, e: -0.6 }));
+        for (let i = 0; i < 3; i++) g.at(r.f(-0.06, 0.06), 1.5 - i * 0.12, 2.78, g => g.cyl(0.015, 0.03, 0.4, '#cfe4ee', { seg: 5, e: -0.6 }));
     });
   },
   /** Křídlové návěstidlo: rameno vodorovně = stát, šikmo nahoru = volno. */

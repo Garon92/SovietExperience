@@ -1,5 +1,5 @@
 // Stavitel: pokládá silnice, domy a rekvizity na mřížku města druhé generace. Kvartály jsou v ctvrte.ts, kraje v mesto2.ts.
-import { rng, Rng } from '../core/rng';
+import { hash, rng, Rng } from '../core/rng';
 import { Level, P2 } from './level';
 import { Splat, Biome } from './ground';
 import type { BK, Bld } from './panelak';
@@ -24,6 +24,7 @@ export interface VecO {
   txt?: string;
   /** leží tu, jen dokud zastávku někdo neopraví */ pred?: 1;
   /** svítí samo a nezhasne ani tam, kde po hlasu zůstala tma */ vl?: boolean;
+  /** souprava uvízlá na trati */ stoji?: 1;
 }
 const PI = Math.PI,
   PROPS = PR as Record<string, PropDef>,
@@ -47,6 +48,17 @@ const ROSTE = new Set([
 /** Co nikdy nestojí uprostřed silnice. */
 /** Řádky, ze kterých se sklízí. Projít se jimi dá, ale stavět se na nich nemá. */
 export const PLODINY = new Set(['zelnik', 'kukurice', 'slunecnice', 'bavlnik', 'vinice']);
+/** Projde se tudy, ale halda sem nepatří: záhon, prkenný chodník, úzkokolejka, oblouk teplovodu. */
+export const MEKKE = new Set([...PLODINY, 'chodnik_prkna', 'uzka_kolej', 'teplovod_brana']);
+export const naMekkem = (E: Estate, a: number, b: number, c: number, d: number) =>
+  E.props.some(p => {
+    if (p.off || !MEKKE.has(p.k)) return false;
+    const o = PROPS[p.k],
+      sv = Math.abs(Math.sin(p.ry || 0)) > 0.7,
+      w = (sv ? o.d : o.w) / 2,
+      h = (sv ? o.w : o.d) / 2;
+    return p.x + w > a && p.x - w < c && p.z + h > b && p.z - h < d;
+  });
 const MIMO_CESTU = new Set([
   ...ROSTE,
   'lampa_ulice',
@@ -69,6 +81,8 @@ export const ZIVE = new Set(['velbloud', 'sobi_sane', 'kurnik', 'holubi_klece'])
 export const CHYBI = new Set<string>();
 /** Roury, jejichž díly na sebe navazují, a čím se pod nimi nebo skrz ně projde: model a kolik dlaždic zabere. */
 const PRUCHOD: Record<string, [string, number]> = { trubka: ['trubka_brana', 6], teplovod: ['teplovod_brana', 6], ropovod: ['ropovod_dira', 4] };
+/** Vozy, které stojí na kolejích: jejich osa je osa trati. */
+const VOZY = new Set(['lokomotiva', 'vagon_nakladni', 'vagon_osobni', 'vagon_cisterna']);
 export class Stavitel {
   E: Estate;
   sp: Splat;
@@ -133,6 +147,15 @@ export class Stavitel {
   /** mělčina: brodí se přes ni v každé roční době */ mel = new Set<number>();
   /** dlaždice volné vody: až na konci se rozhodne, jestli po nich jde chodit */ hladina = new Set<number>();
   /** domov prvního města */ domov?: Estate['home'];
+  /** povaha města (cities.ts) */ tags = new Set<string>();
+  /** noční objev města, viz divy.ts: čtvrť vedle nepostaví podruhé totéž */ div?: string;
+  /** jméno města azbukou */ jm?: string;
+  /** Číslo linky: každé město má svoje a na jedné ulici jezdí jedna. */
+  linka(k: string, x: number, z: number, ry: number) {
+    const ulice = Math.round((Math.abs(Math.sin(ry)) > 0.7 ? x : z) / 14),
+      q = rng(hash(`${this.seed}/${k}/${ulice}`));
+    return String(k === 'tramvaj' ? q.int(1, 39) : q.int(1, 24));
+  }
   volno(x0: number, z0: number, x1: number, z1: number) {
     const L = this.lvl;
     for (let z = Math.floor(z0); z < z1; z++) for (let x = Math.floor(x0); x < x1; x++) if (!L.in(x, z) || L.solid[L.i(x, z)]) return false;
@@ -316,10 +339,22 @@ export class Stavitel {
       // zvíře nebývá rozbité: porucha se losuje jen tomu, na čem je vidět
       broken: q.broken && !ZIVE.has(k),
       s: q.s,
-      txt: q.txt,
+      txt: q.txt ?? (k === 'tramvaj' || k === 'trolejbus' ? this.linka(k, X, Z, ry) : undefined),
       ...(q.pred && { pred: 1 as const }),
-      ...(q.vl && { vl: true })
+      ...(q.vl && { vl: true }),
+      ...(q.stoji && { stoji: 1 as const })
     };
+    // vůz stojí přesně na ose koleje; do mřížky se zaokrouhluje jen to, kudy se neprojde
+    if (VOZY.has(k))
+      for (const [a, b, c, e] of this.E.koleje!) {
+        const sv = Math.abs(c - a) < 1;
+        if (sv !== sw || Math.abs(Math.sin(ry) * Math.cos(ry)) > 0.01) continue;
+        if (sv ? Math.abs(x - a) > 0.8 || z < b || z > e : Math.abs(z - b) > 0.8 || x < a || x > c) continue;
+        if (sv) od.x = a;
+        else od.z = b;
+        od.osa = 1;
+        break;
+      }
     this.E.props.push(od);
     const l = LIGHTS[k];
     if (l && (q.on || k === 'barel' || k === 'ohniste'))
@@ -342,6 +377,8 @@ export class Stavitel {
   kolem(k: string | [string, number][], x: number, z: number, R: number, n: number, o: VecO & { ry?: () => number; R2?: number } = {}) {
     const r = this.r;
     let c = 0;
+    // loďka na souši leží jen tam, kde je blízko voda, ze které ji vytáhli
+    if (Array.isArray(k) && k.some(q => q[0] === 'lodka') && !this.uVody(x, z, R + 18)) k = k.filter(q => q[0] !== 'lodka');
     for (let t = 0; t < n * 12 && c < n; t++) {
       const q = Array.isArray(k) ? (r.w(Object.fromEntries(k)) as string) : k;
       if (!PROPS[q]) {
@@ -357,6 +394,10 @@ export class Stavitel {
       if (this.vec(q, X, Z, o.ry ? o.ry() : (r.int(0, 3) * PI) / 2, o)) c++;
     }
     return c;
+  }
+  /** Je do `d` polí voda? */
+  uVody(x: number, z: number, d: number) {
+    return !!this.E.voda?.some(v => Math.hypot(Math.max(v[0] - x, 0, x - v[2]), Math.max(v[1] - z, 0, z - v[3])) < d);
   }
   /** Asfalt nebo dlažba: tam nic neroste. */
   tvrdo(x: number, z: number) {
@@ -381,6 +422,7 @@ export class Stavitel {
     x = Math.round(x);
     z = Math.round(z);
     if (!this.volno(x - 1, z - 1, x + 4, z + 4) || this.drzeno(x, z, x + 3, z + 3)) return false;
+    if (naMekkem(this.E, x, z, x + 3, z + 3)) return false;
     if (this.E.heaps.some(h => Math.hypot(h.x - x, h.z - z) < 8) || this.E.spots.some(q => q.x > x - 2 && q.x < x + 5 && q.z > z - 2 && q.z < z + 5))
       return false;
     this.E.heaps.push({ k, x, z });
@@ -414,13 +456,17 @@ export class Stavitel {
       kryje = (a: Q4, b: Q4) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.2 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.2,
       dvere = this.prahy(),
       // dům, který přišel až na zorané pole: řádek pod ním už nikdo nesklidí
-      domy = E.blds.map(b => [b.x, b.z, b.x + (b.dir ? b.D : b.L), b.z + (b.dir ? b.L : b.D)] as Q4),
+      domy = [
+        ...E.blds.map(b => [b.x, b.z, b.x + (b.dir ? b.D : b.L), b.z + (b.dir ? b.L : b.D)] as Q4),
+        ...E.heaps.map(h => [h.x, h.z, h.x + 3, h.z + 3] as Q4)
+      ],
       B = E.props.map(p => [p, this.obrys(p)] as [Prop, Q4]),
       pryc = B.filter(
         ([p, q]) =>
           (MIMO_CESTU.has(p.k) && E.roads.some(r => p.x > r[0] + 0.3 && p.x < r[2] - 0.3 && p.z > r[1] + 0.3 && p.z < r[3] - 0.3)) ||
           (PROPS[p.k].solid && PROPS[p.k].w * PROPS[p.k].d <= 6 && dvere.some(d => kryje(d, q))) ||
-          (PLODINY.has(p.k) && (domy.some(d => kryje(d, q)) || B.some(([o, b]) => o !== p && !PLODINY.has(o.k) && kryje(q, b))))
+          ((PLODINY.has(p.k) || p.k === 'chodnik_prkna') && domy.some(d => kryje(d, q))) ||
+          (PLODINY.has(p.k) && B.some(([o, b]) => o !== p && !PLODINY.has(o.k) && kryje(q, b)))
       );
     this.smaz(pryc.map(q => q[0]));
   }
@@ -450,7 +496,7 @@ export class Stavitel {
     this.smaz(
       this.E.props.filter(p => {
         // most koleje nese, ten jim nepřekáží
-        if (p.off || /^(semafor_trat|kriz_prejezd|most_trat)$/.test(p.k)) return false;
+        if (p.off || p.stoji || /^(semafor_trat|kriz_prejezd|most_trat)$/.test(p.k)) return false;
         const [x0, z0, x1, z1] = this.obrys(p);
         for (let z = Math.floor(z0 + 0.2); z < z1 - 0.2; z++)
           for (let x = Math.floor(x0 + 0.2); x < x1 - 0.2; x++) if (naKolejich(this.E, x, z)) return true;
@@ -570,11 +616,18 @@ export class Stavitel {
     return zavrene;
   }
   /** Nejbližší volný obdélník k bodu (levý horní roh). */
-  volnyKout(w: number, h: number, x: number, z: number, jen?: false | 0 | ((a: number, b: number, w: number, h: number) => boolean)): P2 | null {
+  volnyKout(
+    w: number,
+    h: number,
+    x: number,
+    z: number,
+    jen?: false | 0 | ((a: number, b: number, w: number, h: number) => boolean),
+    krok = 2
+  ): P2 | null {
     let o: P2 | null = null,
       d = Infinity;
-    for (let b = 3; b < this.h - h - 3; b += 2)
-      for (let a = 3; a < this.w - w - 3; a += 2) {
+    for (let b = 3; b < this.h - h - 3; b += krok)
+      for (let a = 3; a < this.w - w - 3; a += krok) {
         const q = Math.hypot(a + w / 2 - x, b + h / 2 - z);
         if (q < d && (!jen || jen(a, b, w, h)) && !this.drzeno(a, b, a + w, b + h) && this.volno(a, b, a + w, b + h)) ((d = q), (o = [a, b]));
       }
@@ -584,6 +637,8 @@ export class Stavitel {
   /** Molo do vody: dá se po něm chodit, i když je kolem voda. */
   molo(x: number, z: number) {
     if (!this.vec('molo', x, z, 0, { free: true })) return;
+    // na prkna ani před ně nic nevyroste
+    this.drzi(x - 2, z - 5, x + 2, z + 5);
     const L = this.lvl;
     for (let j = Math.round(z - 4); j < Math.round(z + 4); j++)
       for (let i = Math.round(x - 1.5); i < Math.round(x + 1.5); i++)
@@ -630,30 +685,116 @@ export class Stavitel {
   }
   /** Vyšlapaná pěšina. Kde mezitím vyrostl dům, tam končí. */
   pesina(...p: P2[]) {
-    this.potom(() => this.vyslap(p));
+    this.stezky.push(p);
   }
-  /** Stojí na bodě dům? */
-  vDome(x: number, z: number, m = 0) {
-    return this.E.blds.some(b => {
-      const w = b.dir ? b.D : b.L,
-        h = b.dir ? b.L : b.D;
-      return x > b.x - m && x < b.x + w + m && z > b.z - m && z < b.z + h + m;
-    });
+  /** Zamýšlené pěšiny: kreslí se až nakonec, kolem toho, co mezitím přibylo. */ stezky: P2[][] = [];
+  /** Pěšina ode dveří: vyjde ven z domu, ne podél zdi. */
+  odDveri(b: Bld, kam: P2, sec = 0) {
+    const v = this.vchod(b, Math.min(sec, b.tpl.length - 1));
+    this.pesina(b.dir ? [v[0] + 1, v[1]] : [v[0], v[1] + 1], kam);
   }
-  private vyslap(p: P2[]) {
-    const q: P2[] = [p[0]],
-      r = this.r;
-    for (let i = 1; i < p.length; i++) {
-      const [a, b] = p[i - 1],
-        [c, d] = p[i],
-        n = Math.max(1, Math.ceil(Math.hypot(c - a, d - b) / 3.5));
-      for (let k = 1; k <= n; k++) {
-        const B: P2 = k === n ? p[i] : [a + ((c - a) * k) / n + r.f(-0.7, 0.7), b + ((d - b) * k) / n + r.f(-0.7, 0.7)];
-        if (this.vDome(B[0], B[1], 0.6)) return void (q.length > 1 && this.sp.line(q, 0.95, 1, 190));
-        q.push(B);
+  /**
+   * Vyšlapané cesty: kudy se tu opravdu dá projít. Vedou kolem domů, plotů i hrobů, a kdo šel stejným směrem, šel ve stejné stopě.
+   */
+  vyslapej() {
+    const L = this.lvl,
+      [W, H] = [L.w, L.h],
+      N = W * H,
+      D = L.dosah(Math.round(this.E.start![0]), Math.round(this.E.start![1])),
+      r = rng(this.seed ^ 0x5e57),
+      g = new Float32Array(N),
+      z = new Int32Array(N),
+      // číslo hledání místo mazání celých polí
+      kolo = new Int32Array(N),
+      slap = new Uint8Array(N),
+      // těsně kolem zdi a plotu se nechodí
+      blizko = new Uint8Array(N);
+    for (let i = 0; i < N; i++)
+      if (L.solid[i]) {
+        const x = i % W;
+        for (const n of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (n >= 0 && n < N) blizko[n] = 1;
       }
+    const pole = ([x, y]: P2) => {
+        const a = Math.round(x),
+          b = Math.round(y);
+        for (let d = 0; d < 5; d++)
+          for (let v = -d; v <= d; v++)
+            for (let u = -d; u <= d; u++)
+              if (Math.max(Math.abs(u), Math.abs(v)) === d && L.in(a + u, b + v) && D[L.i(a + u, b + v)]) return L.i(a + u, b + v);
+        return -1;
+      },
+      hledej = (a: number, b: number, c: number): number[] | null => {
+        const bx = b % W,
+          bz = Math.floor(b / W),
+          od = (i: number) => {
+            const p = Math.abs((i % W) - bx),
+              q = Math.abs(Math.floor(i / W) - bz);
+            return 0.6 * (Math.max(p, q) + 0.414 * Math.min(p, q));
+          },
+          vedra: number[][] = [],
+          dej = (i: number, f: number) => (vedra[Math.floor(f * 2)] ||= []).push(i);
+        g[a] = 0;
+        z[a] = -1;
+        kolo[a] = c;
+        dej(a, od(a));
+        for (let k = 0; k < vedra.length; k++) {
+          const V = vedra[k];
+          if (!V) continue;
+          for (let j = 0; j < V.length; j++) {
+            const i = V[j];
+            if (i === b) {
+              const o: number[] = [];
+              for (let q = b; q >= 0; q = z[q]) o.push(q);
+              return o.reverse();
+            }
+            if (Math.floor((g[i] + od(i)) * 2) < k) continue;
+            const x = i % W,
+              y = Math.floor(i / W);
+            for (let dz = -1; dz < 2; dz++)
+              for (let dx = -1; dx < 2; dx++) {
+                if (!(dx || dz) || x + dx < 0 || x + dx >= W || y + dz < 0 || y + dz >= H) continue;
+                const n = i + dx + dz * W;
+                if (!D[n] || (dx && dz && (!D[i + dx] || !D[i + dz * W]))) continue;
+                const f = g[i] + (dx && dz ? 1.414 : 1) * (slap[n] ? 0.6 : 1 + blizko[n] * 0.8);
+                if (kolo[n] === c && g[n] <= f) continue;
+                kolo[n] = c;
+                g[n] = f;
+                z[n] = i;
+                dej(n, f + od(n));
+              }
+          }
+        }
+        return null;
+      };
+    let c = 0;
+    for (const p of this.stezky) {
+      const B = p.map(pole);
+      let cesta: number[] = [];
+      for (let k = 1; k < B.length; k++) {
+        const u = B[k - 1] < 0 || B[k] < 0 || B[k] === B[k - 1] ? null : hledej(B[k - 1], B[k], ++c);
+        if (u) cesta = cesta.concat(cesta.length ? u.slice(1) : u);
+      }
+      if (cesta.length < 3) continue;
+      for (const i of cesta) slap[i] = 1;
+      // stopa není podle pravítka: vezme každé třetí pole a v zatáčkách se zakulatí
+      const Q = cesta
+        .filter((i, k) => !k || k === cesta.length - 1 || k % 3 === 0 || blizko[i])
+        .map(i => [(i % W) + 0.5, Math.floor(i / W) + 0.5] as P2);
+      this.sp.line(
+        Q.map(([x, y], k) => {
+          if (!k || k === Q.length - 1) return [x, y];
+          const [a, b] = Q[k - 1],
+            [e, f] = Q[k + 1],
+            i = Math.floor(y) * W + Math.floor(x),
+            t = blizko[i] ? 0.12 : 0.4;
+          return [x * 0.5 + (a + e) * 0.25 + r.f(-t, t), y * 0.5 + (b + f) * 0.25 + r.f(-t, t)];
+        }),
+        0.95,
+        1,
+        190
+      );
     }
-    this.sp.line(q, 0.95, 1, 190);
+    this.stezky = [];
   }
   /** Kráter po bombě. Díra nesmí zasáhnout dům, cestu, vchod, strom ani nic jiného: když tu není místo, posune se nebo nebude. */
   krater(x: number, z: number, R: number) {

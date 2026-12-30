@@ -16,7 +16,7 @@ import { JDOU } from '../world/hodiny';
 
 // ——— věci, které zní ———
 /** [zvuk, odkud je slyšet (m), podmínka, síla]; proud = jen když jde elektřina, hori = jen když v tom hoří. */
-type Zni = [ZvukVeci, number, ('proud' | 'hori' | 'den' | 'leto' | 'vecer' | 'mraz' | 'jdou')?, number?];
+type Zni = [ZvukVeci, number, ('proud' | 'motor' | 'hori' | 'den' | 'leto' | 'vecer' | 'mraz' | 'jdou')?, number?];
 const VENKU: Partial<Record<PropKind, Zni>> = {
     ohniste: ['ohen', 13, 'hori'],
     barel: ['ohen', 11, 'hori', 0.8],
@@ -33,7 +33,7 @@ const VENKU: Partial<Record<PropKind, Zni>> = {
     automat_voda: ['neon', 5, 'proud', 0.7],
     vcelin: ['vcely', 10, 'leto'],
     rozhlas: ['reproduktor', 24, 'den'],
-    generator: ['generator', 18, 'proud'],
+    generator: ['generator', 18, 'motor'],
     jerab: ['lano', 20],
     jerab_vez: ['lano', 22],
     sibenice_vlajka: ['lano', 13],
@@ -79,6 +79,12 @@ type Zdroj = { id: string; x: number; z: number; zn: Zni; p?: { on?: boolean; of
 let zdroje: Zdroj[] = [],
   /** pro kterou ulici nebo patro seznam platí a dokdy */ ceho: unknown = null,
   plati = 0;
+/** Co ve městě svítí výbojkou nebo zářivkou. */
+const VYBOJKA = new Set(
+  'lampa_ulice poutac kiosek reflektor tramvaj trolejbus telefon_boudy automat_voda plakatovaci_sloup tabule_cti cekarna jerab jerab_vez rampa metro nadrazi letni_kino'.split(
+    ' '
+  )
+);
 /** Kapající kohoutek není v každém bytě a neon nebručí každý: rozhodne číslo věci. */
 const vzacne: Partial<Record<ZvukVeci, number>> = { kapka: 3, lano: 2, radio: 3 };
 function najdi(G: Game) {
@@ -103,7 +109,10 @@ function najdi(G: Game) {
     // zářivky bručí tam, kde jich visí celá řada
     if (F.lamps.length > 5)
       for (const [i, l] of F.lamps.entries()) if (i % 3 === 0) o.push({ id: 'l' + i, x: l.x, z: l.z, zn: ['neon', 5, 'proud', 0.5], p: l });
-  } else for (const [i, l] of G.city.lamps.entries()) if (i % 2 === 0) o.push({ id: 'l' + i, x: l.x, z: l.z, zn: ['neon', 5, 'proud', 0.55], p: l });
+  } else
+    // svíčka, oheň ani lucerna nebzučí
+    for (const [i, l] of G.city.lamps.filter(l => VYBOJKA.has(String((l.od as { k?: string } | undefined)?.k))).entries())
+      if (i % 2 === 0) o.push({ id: 'l' + i, x: l.x, z: l.z, zn: ['neon', 5, 'proud', 0.55], p: l });
   return o;
 }
 /** Vybere, co je z místa hráče slyšet nejvíc; za zdí a za rohem je to slabší a temnější. */
@@ -129,6 +138,8 @@ export function kolem(G: Game, kde: Kde) {
       if (c === 'proud') return (proud || (!!F && doma)) && z.p?.on !== false;
       // ohniště, o které se nikdo nestará, nepraská, dokud ho hráč nerozdělá
       if (c === 'hori') return !z.p?.zhasle && (!!z.p?.on || (!F && !!G.city.ohen && z.p?.on !== false && z.zn[0] === 'ohen'));
+      // agregát si proud dělá sám
+      if (c === 'motor') return !!z.p?.on;
       if (c === 'den') return proud && h > 6 && h < 21.5;
       if (c === 'leto') return obdobi() === 2 && h > 7 && h < 20 && mokro() < 0.2;
       if (c === 'vecer') return (proud || doma) && h > 15 && h < 23;

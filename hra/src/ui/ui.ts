@@ -107,7 +107,7 @@ import { MESTO } from '../data/cities';
 import { ceka } from '../game/vyvoj';
 import { lezi, stavZdravi } from '../game/parta';
 import { doplnOkno } from './batoh';
-import { STAVBY, Stavba, Uzel, NA_HALDE, Lozisko, LOZ_CS, KOPANI } from '../data/vyroba';
+import { STAVBY, Stavba, Uzel, naHalde, Lozisko, LOZ_CS, KOPANI } from '../data/vyroba';
 import { cil } from '../game/vyzkum';
 import { dverePop, vchodPop, vytahPop, nadPop, oknoPop, smiVic, soused, trezorPop } from './vchod';
 import { bytDomovnika, jeDomovnik, kdeDomovnik } from '../game/domovnik';
@@ -1366,9 +1366,9 @@ export class Ui extends Panels implements UI {
           o.push({
             k: 'h' + h.x + ',' + h.z,
             p: [h.x + 1.5, 1.9, h.z + 1.5],
-            ic: NA_HALDE[h.k as Lozisko]?.ic || 'lopata',
+            ic: naHalde(h)?.ic || 'lopata',
             c: D(h.x + 1, h.z + 1) < 5 ? 'l' : '',
-            l: NA_HALDE[h.k as Lozisko]?.l || 'Kopat',
+            l: naHalde(h)?.l || 'Kopat',
             f: () => G.dig(h)
           });
       // po nájezdu se neobíhá stroj po stroji: jedna značka spraví celý dvůr

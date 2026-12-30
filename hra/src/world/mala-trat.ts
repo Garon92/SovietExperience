@@ -10,7 +10,7 @@ import type { KrajStav } from './stavebnice';
 import type { MestoO } from './mesto2';
 import type { Sezona } from './sezona';
 import { trat, TratO } from './trat-mesta';
-import { q, kPrichodu, okolo } from './mala-pomoc';
+import { q, auta, kPrichodu, okolo } from './mala-pomoc';
 type Stavba = (m: Stavitel, K: KrajStav, s: Sezona, po?: boolean, o?: MestoO) => void;
 type Def = { w: [number, number]; h: [number, number]; f: Stavba };
 const PI = Math.PI;
@@ -77,8 +77,9 @@ export const TRATOVA: Record<string, Def> = {
         T = m.E.trat!,
         cx = Math.round(T.str);
       m.vec('vodojem', cx - 8, z - 7, 0);
-      m.vec('jerab_vodni', cx + 3, s - 0.6, 0, { broken: true });
-      m.vec('jerab_vodni', cx + 17, s - 0.6, 0, { broken: true });
+      // hrdlo visí přímo nad tendrem lokomotivy, která stojí na kraji
+      m.vec('jerab_vodni', cx + 3, s, 0, { broken: true });
+      m.vec('jerab_vodni', cx + 17, s, 0, { broken: true });
       oprava(m, cx - 8, z - 5, 4.2);
       const a = m.dum('kotelna', 6, z - 26, 0, { ruin: m.ruin }),
         b = m.dum(K.chalupy, m.w - 26, z - 22, 0);
@@ -147,7 +148,7 @@ export const TRATOVA: Record<string, Def> = {
       m.vec('zelnik', cx - 16, z - 15);
       m.vec('kolna', cx - 26, z - 20);
       m.vec('psi_bouda', cx + 9, z - 13);
-      m.vec('susak_pradla', cx + 6, z - 24);
+      m.vec('susak', cx + 6, z - 24);
       m.pas('plot_latkovy', cx - 22, z - 4, cx + 22, z - 4, 3.05, 0, { sance: 0.8 });
       m.lampa(cx + 4, s - 1.6, 0);
       m.vec('kriz_prejezd', cx - 14, s - 0.6, PI);
@@ -169,7 +170,8 @@ export const TRATOVA: Record<string, Def> = {
       const a = m.dum('sklad', 6, z - 26, 0, { ruin: m.ruin }),
         b = m.dum('sklad', m.w - 34, z - 26, 0);
       // vagony, které tu zůstaly stát, na slepé koleji mezi sklady
-      m.kolej(34, z - 6, m.w - 38, z - 6);
+      // vlečka přichází ze širé trati a končí zarážkou až za posledním vozem
+      m.kolej(0, z - 6, Math.max(69, m.w - 32), z - 6);
       m.vec('vagon_nakladni', 43, z - 6, 0, { broken: true });
       m.vec('vagon_nakladni', 59, z - 6, 0, { broken: m.r.ch(0.5), pred: 1 });
       m.vec('kontejner', cx + 14, s - 1.4);
@@ -248,7 +250,7 @@ export const TRATOVA: Record<string, Def> = {
         b = m.dum('stodola', 5, z - 26, 0);
       m.vec('prekazky', px - 7, z + 3, 0, PRED);
       m.vec('prekazky', px + 9, z + 7, 0, PRED);
-      for (let i = 0; i < 4; i++) m.vec(r.pick(K.ulice), px - 14 - i * 7, z + 3 + r.f(-1, 1), 0, { broken: r.ch(0.6), pred: 1 });
+      for (let i = 0; i < 4; i++) m.vec(r.pick(auta(K)), px - 14 - i * 7, z + 3 + r.f(-1, 1), 0, { broken: r.ch(0.6), pred: 1 });
       m.vec('kiosek', px + 34, z - 6, 0, { on: true });
       m.vec('lavicka', px + 28, z - 4);
       m.vec('cedule_zareni', px - 9, z - 3);

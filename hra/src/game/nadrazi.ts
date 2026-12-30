@@ -39,8 +39,7 @@ interface Stanice {
   /** hráči se tu už něco ukázalo mimo jízdní řád; takový vlak přijede, i když hodiny stojí */ navic: boolean;
   ceka: number;
   klap: number;
-  /** kolikrát ještě přejezd odzvoní a za jak dlouho */ cink: number;
-  cinkT: number;
+  /** kolikrát už který přejezd odzvonil a kdy smí znovu */ cink: Record<number, [n: number, t: number]>;
   /** o prvním vlaku už se rozhodlo */ videt: boolean;
   /** 1 = zahoukal na hráče, 2 = brzdí */ varoval: number;
   dl: number[];
@@ -64,8 +63,7 @@ const nova = (E: Estate, T: Trat): Stanice => ({
   navic: false,
   ceka: 0,
   klap: 0,
-  cink: 0,
-  cinkT: 0,
+  cink: {},
   videt: false,
   varoval: 0,
   dl: [],
@@ -84,7 +82,28 @@ Object.assign(stojici, {
   }
 });
 /** Lampy vlaku, který je právě ve městě. Patří k lampám ulice. */
-export const lampyVlaku = (E: Estate) => (N?.s && N.E === E ? N.s.lampy : []);
+export const lampyVlaku = (E: Estate) => (N?.s && N.E === E ? [...N.s.lampy, ...vystrahy(N)] : []);
+/** Přejezdy, ke kterým se vlak blíží nebo přes ně zrovna jede. */
+const zavrene = (n: Stanice) => {
+  const s = n.s;
+  if (!s || n.st === 'stoji' || s.v < 0.3) return [];
+  return n.T.pr
+    .map((q, i) => ({ q, i }))
+    .filter(({ q }) => (q[s.kam > 0 ? 1 : 0] - s.konec) * s.kam > -2 && (q[s.kam > 0 ? 0 : 1] - s.napred) * s.kam < 42);
+};
+/** Na kříži se střídají dvě červená světla, dokud vlak nepřejede. */
+function vystrahy(n: Stanice) {
+  const T = n.T,
+    k = Math.floor(performance.now() / 480) % 2 ? 0.2 : -0.2;
+  return zavrene(n).flatMap(({ q }) =>
+    n.E.props
+      .filter(p => (p.k as string) === 'kriz_prejezd' && !p.off && (T.svisle ? p.z : p.x) > q[0] - 4 && (T.svisle ? p.z : p.x) < q[1] + 4)
+      .map(p => {
+        const [c, d] = [Math.cos(p.ry), Math.sin(p.ry)];
+        return { x: p.x + k * c + 0.16 * d, y: 2, z: p.z - k * d + 0.16 * c, color: 0xff3a1e, int: 5, dist: 7 };
+      })
+  );
+}
 /** Zvuk z místa na trati: čím dál od hráče, tím slabší a víc ze strany. */
 function zvuk(G: Game, jm: Parameters<typeof audio.sfx>[0], x: number, z: number, vol: number, R0 = 110, rate = 1) {
   const d = Math.hypot(x - G.me.px, z - G.me.pz),
@@ -172,7 +191,7 @@ function poslat(G: Game, z: string, nakl: boolean, stojici = false, odj = 0) {
   n.z = z;
   n.stal = 0;
   n.varoval = 0;
-  n.cink = T.pr.length ? 2 : 0;
+  n.cink = {};
   n.uhnul.clear();
   n.cil = zastav(T, smer, s.delka);
   s.do(G.view.root);
@@ -402,15 +421,16 @@ function volnaDraha(G: Game, n: Stanice): number {
   }
   return volno;
 }
-/** Přejezd cinká, dokud vlak nepřejede. */
+/** Každý přejezd cinká sám za sebe, když se k němu vlak blíží; ne když už přejel jiný. */
 function prejezd(G: Game, n: Stanice, dt: number) {
-  const s = n.s!,
-    q = n.T.pr.find(q => (q[1] - s.konec) * s.smer > -4 && (q[0] - s.napred) * s.kam < 42);
-  if (!q || !n.cink || (n.cinkT -= dt) > 0) return;
-  n.cinkT = 3;
-  n.cink--;
-  const [x, , z] = s.bod((q[0] + q[1]) / 2);
-  zvuk(G, 'prejezd', x, z, 0.6, 70);
+  for (const { q, i } of zavrene(n)) {
+    const c = (n.cink[i] ||= [0, 0]);
+    if (c[0] > 1 || (c[1] -= dt) > 0) continue;
+    c[1] = 3;
+    c[0]++;
+    const [x, , z] = n.s!.bod((q[0] + q[1]) / 2);
+    zvuk(G, 'prejezd', x, z, 0.6, 70);
+  }
 }
 function jed(G: Game, n: Stanice, dt: number) {
   const s = n.s!,

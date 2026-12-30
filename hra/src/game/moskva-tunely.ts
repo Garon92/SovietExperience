@@ -7,7 +7,7 @@ import type { P2 } from '../world/level';
 import type { Lamp, Mood } from '../render/engine';
 import { SPD, type Unit } from './units';
 import { podoba } from './podoba';
-import { S, clamp, dayN, mod, propusti, nabiti } from '../core/state';
+import { S, clamp, dayN, mod, propusti, nabiti, temp } from '../core/state';
 import { R, hash, lerp, rng } from '../core/rng';
 import { FOES } from '../data/rules';
 import { lampyTunelu, teloTunelu, tvarTunelu, TvarTunelu, vlakTunelu, zdiTunelu } from '../world/moskva-metro';
@@ -139,6 +139,7 @@ async function praci(q: Dole, ms: number, cs: string): Promise<boolean> {
 // ═════════ co se v kterém tunelu děje ═════════
 interface Udalost {
   vejdi?(q: Dole): void;
+  /** co na místě zůstane, i když už se tu nic neděje */ potom?(q: Dole): void;
   tik?(q: Dole, dt: number, me: Unit): void;
   zn?(q: Dole): Mk[];
   /** obraz, který běží, i když je otevřené okno */ obraz?(q: Dole, dt: number): void;
@@ -285,6 +286,19 @@ const voda: Udalost = {
     d.vln = [];
     for (const l of d.luc) lucernaTelo(q, l.m);
   },
+  // voda opadla, lucerny tu visí dál
+  potom(q) {
+    const L = tt(q).L;
+    q.g.add(
+      pas(
+        q,
+        0.3,
+        q.F.y + 0.07,
+        new THREE.MeshPhongMaterial({ color: 0x1c3a3c, specular: 0x9fc4c4, shininess: 70, transparent: true, opacity: 0.6, depthWrite: false })
+      )
+    );
+    for (const m of [L * 0.34, L * 0.68]) lucernaTelo(q, m);
+  },
   obraz(q, dt) {
     for (const v of (q.d.vln || []) as THREE.Mesh[]) {
       const u = v.userData;
@@ -417,6 +431,9 @@ const krysy: Udalost = {
     G.look2();
     if (!SPD.sim) for (let i = 0; i < T.T.vyk.length; i++) svickaV(q, i, false);
   },
+  potom(q) {
+    for (let i = 0; i < tt(q).T.vyk.length; i++) svickaV(q, i, false);
+  },
   tik(q, dt, me) {
     const { G, d } = q,
       T = tt(q),
@@ -511,8 +528,8 @@ const zaval: Udalost = {
     d.muz = bylM('zaval') ? 2 : bylM('zavalVen') ? 1 : 0;
     d.mm = T.L * (T.od ? 0.39 : 0.61);
     if (SPD.sim) return;
-    // v projitém tunelu už nic nepadá, jen tu pořád čeká, koho hráč vyhrabal
-    if (T.klid) return void (d.muz === 1 && zasypany(q));
+    // v projitém tunelu už nic nepadá, ale suť tu leží dál a kdo je pod ní, ten čeká
+    if (T.klid && d.muz === 2) return;
     const r = rng(hash('suť' + q.t));
     for (let i = 0; i < 26; i++) {
       const m = r.f(6, T.L - 6),
@@ -1100,14 +1117,16 @@ const most: Udalost = {
       vx: F.b.x + 5,
       vz: F.b.z + 5,
       maj: S.mos?.maj || {},
-      vysila: bylM('ostankino')
+      vysila: bylM('ostankino'),
+      most: true
     });
     G.e.scene.add(d.vyh.root);
   },
   obraz(q, dt) {
     const { G, d } = q;
     d.vyh?.tik(dt, G.me.px, G.me.pz, G.night(), 0.6 + (d.vitr || 0), [0.05, 0.07, 0.1]);
-    if (SPD.sim) return;
+    // v létě tu nesněží
+    if (SPD.sim || temp() > 1) return;
     d.sn = (d.sn || 0) + dt * (10 + 60 * (d.vitr || 0));
     while (d.sn > 1) {
       d.sn--;
@@ -1350,6 +1369,8 @@ const ticho: Udalost = {
       G.ui.float([p.o.position.x, q.F.y + 1.9, p.o.position.z], '„Šatna je zavřená.“', '#e8dcc0');
     }
   },
+  // kabáty visí dál, jen už jsou to zase jenom kabáty
+  potom: q => ticho.vejdi!(q),
   konec: () => audio.ztis(1)
 };
 
@@ -1371,22 +1392,22 @@ export function vstupTunelu(q: Dole) {
   q.d.lampy = [];
   poloha(q, 0);
   if (!SPD.sim) {
-    const M = teloTunelu(t, { on: klid });
+    const M = teloTunelu(t, { on: klid, snih: temp() < 2 });
     M.position.set(F.lvl.ox, F.y, F.lvl.oz);
     g.add(M);
   }
   if (klid) for (const [x, y, z] of lampyTunelu(t)) lampa(q, [F.lvl.ox + x, F.lvl.oz + z], y, 0xffb45e, 8, 9, 0.12);
   const U = UD[k];
   if (!klid || dejeSe(k)) bezpecne(q, U => U.vejdi?.(q));
+  else if (!SPD.sim) bezpecne(q, U => U.potom?.(q));
   const N = U.nalada;
   if (N && !(klid && k === 'tma')) q.d.nalada = N;
   if (SPD.sim) return;
   if (klid) G.ui.ctvrt(TUNEL[k].cs, STANICE_M[od ? TUNELY[t].a : TUNELY[t].b].cs);
   else G.ui.banner(TUNEL[k].cs, TUNEL[k].t);
 }
-/** V projitém tunelu je klid. Most a síň mají svoje pořád, Míťa počká, dokud ho někdo nedovede k tátovi, a vyhrabaný, dokud si s ním hráč nepromluví. */
-const dejeSe = (k: string) =>
-  k === 'most' || k === 'hudba' || (k === 'dite' && !bylM('dite')) || (k === 'zaval' && bylM('zavalVen') && !bylM('zaval'));
+/** V projitém tunelu je klid. Most a síň mají svoje pořád, Míťa počká, dokud ho někdo nedovede k tátovi, a zasypaný, dokud ho někdo nevyhrabe a nepromluví si s ním. */
+const dejeSe = (k: string) => k === 'most' || k === 'hudba' || (k === 'dite' && !bylM('dite')) || (k === 'zaval' && !bylM('zaval'));
 const zije = (q: Dole) => !q.d.ticho && (!tt(q).klid || dejeSe(tt(q).k));
 /** Kdyby se v příhodě něco pokazilo, tunel jen ztichne: projít se dá vždycky. */
 function bezpecne(q: Dole, f: (U: Udalost) => void) {

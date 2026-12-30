@@ -19,7 +19,7 @@ import {
   STUPEN_PASU,
   PODCHOD,
   DRAT,
-  LOZ_CS,
+  jmHaldy,
   Lozisko,
   VYKRESY
 } from '../data/vyroba';
@@ -768,7 +768,7 @@ export class Stavby {
     } else {
       const h = v < 0 && Y.heaps.find(h => px >= h.x && px < h.x + 3 && pz >= h.z && pz < h.z + 3);
       this.info = h
-        ? `<b>${LOZ_CS[h.k as Lozisko] || 'Halda'}</b> · ${h.q && h.q > 1 ? `kope se ${String(h.q).replace('.', ',')}× rychleji` : 'rypadlo musí stát hned vedle'} · nevytěží se`
+        ? `<b>${jmHaldy(h)}</b> · ${h.q && h.q > 1 ? `kope se ${String(h.q).replace('.', ',')}× rychleji` : 'rypadlo musí stát hned vedle'} · nevytěží se`
         : this.popisVeci(px, pz);
     }
     this.hint();

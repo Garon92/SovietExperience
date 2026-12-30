@@ -10,7 +10,7 @@ import { frezaKolo, kdeDyza, kdeFreza } from './vlak-vybava';
 import { delkaNavic, kominy, pulStroje, strojeVpredu, strojeVzadu, zadStroje } from './vlak-celek';
 import { konecRamu, meziVozyUvnitr, schodyUvnitr } from './vlak-plast';
 import { spojka } from './spojeni';
-import { DRUHY_VOZU } from './vozy-pancir';
+import { bezMechu, DRUHY_VOZU } from './vozy-pancir';
 import { lakN, natPancir, natV } from './nater3d';
 import { KOV, lat, pancir, stav } from './auta-dily';
 import { zar } from './dominanty';
@@ -441,7 +441,7 @@ export class VlakVen {
       }
       if (odp > 2 && op < 3) box(c, Y0 - 0.66, PRED + 0.02, VAG_L - 6.9, 0.62, 0.06, '#302f2b', 0.06);
       // k dalšímu vozu vede krytý přechod, na první plošinu schůdky
-      if (i) meziVozyUvnitr(g, x - MUSTEK, x, Y0 + PODL, STRED, VAG_D / 2, 1, U, i);
+      if (i) meziVozyUvnitr(g, x - MUSTEK, x, Y0 + PODL, STRED, VAG_D / 2, 1, U, i, bezMechu(this.o.vag[i - 1], this.o.vag[i]));
       else schodyUvnitr(g, x - MUSTEK, x, Y0 + PODL, PRED, '#33302b');
     });
     // čela rámů: vpředu ke stroji, vzadu ke konci vlaku

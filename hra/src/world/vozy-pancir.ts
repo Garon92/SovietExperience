@@ -341,7 +341,7 @@ function prkenny(g: GB, v: V) {
     const [k, e] = skvira(v, 0.7);
     dil(g, 0, Y0 - 0.075, z - 0.01, dB - dA, 0.035, 0.02, k, { rovny: true, ao: 0, e });
     const vys = v.id === 'kasarna' ? [1.62, 2.52] : [2.56];
-    for (const x of v.okna.length ? v.okna : [A + 1.3, B - 1.3])
+    for (const x of v.okna)
       for (const y of vys) oknoVozu(g, v, sd, x < 0 ? Math.min(x, -1.75) : Math.max(x, 1.75), y, 0.6, 0.3, W + (v.op > 1 ? 0.1 : 0.035));
     schudky(g, 0, 0.8, CK);
   });
@@ -1222,6 +1222,10 @@ function popisVozu(r: Rng, id: string, okna: number[], q: Stav, o: { on?: boolea
   };
 }
 /** Vozy, do kterých je vidět: plošiny bez stěn a nádrž na podvozku. Podle téhož popisu se kreslí zvenku i při chůzi vlakem. */
+/** Má vůz čelní stěnu, na kterou jde přidělat měch? */
+const stenaV = (id: string) => !['plosina', 'cisterna'].includes(DRUHY_VOZU[id]?.s ?? 'prkna');
+/** Mezi těmihle dvěma vozy není krytý přechod, jen můstek s řetězem. Platí zvenku i zevnitř. */
+export const bezMechu = (a?: string, b?: string) => !!a && !!b && !(stenaV(a) && stenaV(b));
 export const OTEVRENE = new Set<string>(VAGONY.filter(v => ['plosina', 'cisterna'].includes(DRUHY_VOZU[v.id]?.s)).map(v => v.r));
 /** Co na otevřeném voze stojí, při pohledu z vozu: x od jeho začátku, z od zadní hrany, podlaha v nule. Je to tentýž stroj jako zvenku. */
 export function strojUvnitr(g: GB, r: Rng, id: string, q: Stav, o: { on?: boolean; up?: string[]; i?: number; f?: number }) {

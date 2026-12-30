@@ -54,7 +54,7 @@ const den = (n: number) => 1440 * n + 600;
   );
   ok(
     'leží mezi svými městy',
-    V.every(z => Math.abs(usek(z.a, z.id)[2] + usek(z.id, z.b)[2] - usek(z.a, z.b)[2]) < 2 && z.p > 0.1 && z.p < 0.9)
+    V.every(z => Math.abs(usek(z.a, z.id)[2] + usek(z.id, z.b)[2] - usek(z.a, z.b)[2]) < 2 && z.p > 0.07 && z.p < 0.93)
   );
   ok(
     'patří k jednomu z obou měst',

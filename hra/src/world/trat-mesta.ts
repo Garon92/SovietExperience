@@ -4,7 +4,7 @@ import type { GB } from '../render/geo';
 import type { Stavitel } from './stavitel';
 import type { Pruh, Ulice } from './rozvrh';
 import type { Estate, Trat } from './estate';
-import { nos } from './dominanty';
+import { napis, nos } from './dominanty';
 import { hash, rng } from '../core/rng';
 const PI = Math.PI,
   /** napříč pruhem od města ven: odstavná kolej, hlavní kolej, nástupiště */ OD = 2.8,
@@ -83,6 +83,12 @@ export function trat(m: Stavitel, T: Pruh, S: Ulice[], start: [number, number], 
   dej('cekarna', c, s + 10.9, { on: o0.sviti ?? topiSe(jm || ''), txt: jm });
   dej('cedule_stanice', c + 8.5, s + 11.9, { txt: jm });
   dej('hodiny_ulice', c + 13.5, s + 11.7, { on: true });
+  // pěší přechod od města: fošny přes obě koleje a k nim vyšlapaná cesta
+  const pes = [c + 11, c + 21, t.an[1] - 3].find(a => a < t.an[1] - 1 && !pr.some(q => a > q[0] - 4 && a < q[1] + 4) && !vyhybkaU(t, a));
+  if (pes !== undefined) {
+    t.pes = pes;
+    m.pesina(P(pes, s - 7), P(pes, s + 0.6));
+  }
   // z lavičky se kouká na vlak
   for (const k of [17, 26]) if (c + k < t.an[1] - 2) dej('lavicka', c + k, s + 11.6, {}, PI);
   for (const k of [5.2, 15.4, 23, 31]) if (c + k < t.an[1]) m.lampa(...P(c + k, s + 11.9), ry + PI, o0.sviti || r.ch(0.6));
@@ -91,7 +97,8 @@ export function trat(m: Stavitel, T: Pruh, S: Ulice[], start: [number, number], 
     [t.an[0] - 8, 1],
     [t.an[1] + 7, 0]
   ])
-    if (a > T.a0 + 2 && a < T.a1 - 2 && !pr.some(q => a > q[0] - 2 && a < q[1] + 2)) dej('semafor_trat', a, s + (z ? 9.6 : 4.95), { on: r.ch(0.5) });
+    if (a > T.a0 + 2 && a < T.a1 - 2 && !pr.some(q => a > q[0] - 2 && a < q[1] + 2))
+      dej('semafor_trat', a, s + (z ? 9.6 : 4.95), { on: r.ch(0.5) }, ((z ? -1 : 1) * (sv ? -1 : 1) * PI) / 2);
   for (const q of pr) {
     dej('kriz_prejezd', q[0] - 1.6, s + 0.4, { on: true }, PI);
     dej('kriz_prejezd', q[1] + 1.6, s + 11, { on: true });
@@ -112,6 +119,11 @@ const VYHYBKA = 14;
 const osaVyhybky = (t: NonNullable<Estate['trat']>, q: number): [number, number] => {
   const k = t.ven[1] ? 1 : -1;
   return [(k > 0 ? t.ao[1] : t.ao[0]) + k * VYHYBKA * q, t.od + (t.hl - t.od) * q * q * (3 - 2 * q)];
+};
+/** Vede tudy výhybka? Přes ni fošny položit nejde. */
+const vyhybkaU = (t: NonNullable<Estate['trat']>, a: number) => {
+  const v = (a - osaVyhybky(t, 0)[0]) / (t.ven[1] ? VYHYBKA : -VYHYBKA);
+  return v > -0.12 && v < 1.12;
 };
 /** Leží dlaždice na kolejích (hlavní, odstavné nebo na výhybce mezi nimi)? Tudy jezdí vlaky a nic tu stát nesmí. */
 export const naKolejich = (E: Estate, x: number, z: number) => {
@@ -177,6 +189,34 @@ export function trat3d(E: Estate, g: GB) {
       for (const o of [-1.12, -0.42, -0.02, 0.4, 1.12])
         for (let q = a - 0.4; q < b + 0.4; q += 2.05) if (!r.ch(0.04)) kv(q + 1, 0.12 + r.f(0, 0.02), s + o, 2, 0.11, 0.34, r.pick(['#5b4a36', '#66533c', '#4f402f']), { j: 0.14 }); // prettier-ignore
     }
+  if (t.pes !== undefined && !t.holo) {
+    // fošny napříč tratí, na kraji sloupek s výstrahou
+    for (let s = t.od - 1.9; s < t.nast[0] - 0.2; s += 0.42) {
+      const kol =
+        [t.hl, t.od].some(q => Math.abs(Math.abs(s - q) - 0.76) < 0.16) && (Math.abs(s - t.hl) < 1.2 || (t.pes > t.ao[0] && t.pes < t.ao[1]));
+      if (!kol && !r.ch(0.05))
+        kv(
+          t.pes + r.f(-0.08, 0.08),
+          0.11 + r.f(0, 0.02),
+          s,
+          2.1 + r.f(-0.1, 0.1),
+          0.1,
+          0.36,
+          r.pick(['#6b573f', '#776146', '#5c4a35']),
+          { j: 0.1 },
+          r.f(-0.02, 0.02)
+        );
+    }
+    g.at(...P(t.pes - 1.5, 0, t.od - 2.1), g => {
+      if (sv) g.ry(PI / 2);
+      g.cyl(0.045, 0.05, 1.5, '#3a3f42', { seg: 7 });
+      g.at(0, 1.22, 0.05, g => {
+        g.box(1.1, 0.44, 0.04, '#d9a83a', { j: 0.05 });
+        g.at(0, 0.22, 0.026, g => napis(g, 'БЕРЕГИСЬ', 0.12, '#1d1a17', { t: 0.026 }));
+        g.at(0, 0.05, 0.026, g => napis(g, 'ПОЕЗДА', 0.12, '#1d1a17', { t: 0.026 }));
+      });
+    });
+  }
   // nástupiště: nízká hrana s bílým pruhem
   const [a0, a1] = t.holo ? [0, 0] : t.an;
   for (let q = a0; q < a1 - 0.1; q += 2)

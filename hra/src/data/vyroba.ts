@@ -816,6 +816,7 @@ export const UKLID: Record<string, [string, number][]> = {
   ],
   koberce: [['latka', 5]],
   sane: [['prkna', 4]],
+  sane_naklad: [['prkna', 4]],
   sobi_sane: [
     ['prkna', 4],
     ['kuze', 1]
@@ -906,8 +907,10 @@ export const UKLID: Record<string, [string, number][]> = {
   snura: [['prkna', 1]],
   snehulak: [],
   kocarek: [['srot', 1]],
+  kocarek_venku: [['srot', 1]],
   sanky: [['prkna', 1]],
   hracky: [],
+  hracky_venku: [],
   uhli_dvur: [['uhli', 2]]
 };
 /** Kolik dá úklid práce: minuty a odpočinek podle toho, kolik toho z věci zbude. */
@@ -943,6 +946,10 @@ export const NA_HALDE: Record<Lozisko, { l: string; ic: string; d: string }> = {
   halda_bauxit: { l: 'Kopat bauxit', ic: 'pick', d: 'Kopu bauxit' },
   halda_diamant: { l: 'Prosívat písek', ic: 'lopata', d: 'Prosívám písek' }
 };
+/** Jak se ložisko na místě jmenuje a co se s ním dělá: z vraku letadla bývá u obydlí dílna. */
+export const jmHaldy = (h: { k: string; dil?: 1 }) => (h.dil ? 'Dílna z letadla' : LOZ_CS[h.k as Lozisko] || 'Halda');
+export const naHalde = (h: { k: string; dil?: 1 }): { l: string; ic: string; d: string } | undefined =>
+  h.dil ? { l: 'Vzít plechy', ic: 'wrench', d: 'Vybírám plechy' } : NA_HALDE[h.k as Lozisko];
 /** Ruční kopání z haldy. */
 export const KOPANI: Record<string, [string, number][][]> = {
   halda_uhli: [[['uhli', 6]]],

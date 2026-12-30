@@ -1,7 +1,7 @@
 // Výtahová šachta: jedno místo na podestě, které je volné na všech patrech vchodu. Dveře i nábytek se mu vyhnou.
 import { hash } from '../core/rng';
 import { entU } from './estate';
-import { patro } from './domy';
+import { obytny, patro } from './domy';
 import type { Bld } from './panelak';
 import type { Tpl } from './plan';
 /** Políčko před dveřmi výtahu v půdorysu a kterým směrem je zeď (o kolik řádků a sloupců). */
@@ -14,9 +14,13 @@ export interface Sachta {
 const PODESTY = ['schody', 'chodba', 'vestibul', 'hala_vstup'],
   UZ = new WeakMap<Bld, Record<string, Sachta | null>>();
 /** Písmena místností, do kterých se z podesty na patře chodí. */
-const dvere = (t: Tpl): [string, string][] => {
+const dvere = (b: Bld, t: Tpl): [string, string][] => {
   const ma = new Set(t.rows.join(''));
-  return t.doors.length ? t.doors.filter(d => d[1] !== '!').map(d => [d[0], d[1]]) : [...'qhH'].filter(c => ma.has(c)).map(c => ['0', c]);
+  // do bytů se z podesty chodí vždycky, i když má dům ostatní dveře vypsané
+  return [
+    ...t.doors.filter(d => d[1] !== '!').map(d => [d[0], d[1]] as [string, string]),
+    ...(obytny(b) || !t.doors.length ? [...'qhH'].filter(c => ma.has(c)).map(c => ['0', c] as [string, string]) : [])
+  ];
 };
 /** Co je na patře obsazené: schody, místo pod nimi a vchod z ulice. */
 function schody(b: Bld, t: Tpl, f: number): Set<string> {
@@ -56,7 +60,7 @@ export function sachta(b: Bld, sec: number): Sachta | null {
   for (const [f, t] of P.entries()) {
     const typ = PODESTY.find(q => t.rows.some(r => [...r].some(ch => t.map[ch] === q))),
       plno = schody(b, t, f),
-      D = dvere(t),
+      D = dvere(b, t),
       volne = (a: string, q: string) => !!t.volne?.some(v => v === a + q || v === q + a),
       // kolik je na patře míst pro tytéž dveře: poslední jim výtah nevezme
       mist = (a: string, q: string) => {

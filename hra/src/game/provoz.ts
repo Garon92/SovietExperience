@@ -215,7 +215,8 @@ function mistoObchodu(G: { c: City }, F: Floor): { k: string; kde: P2; ry: numbe
   const k = fk(b.id, F.sec, 0, 1) + ':pult',
     R0 = F.rooms.find(q => (q.type as string) === (b.kind === 'trznice' ? 'trznice' : 'obchod')),
     P = F.puts.filter(p => p.room === R0?.id && p.k === ('pult_obchod' as string)),
-    p = P[P.length - 1];
+    // stojí za tím pultem, za který se vejde
+    p = P.find(p => volna(F, R0!, ...bod(p, -0.6, -1), 0.9)) || P[P.length - 1];
   if (!R0 || !p || G.c.dead[k]) return null;
   const kde = volna(F, R0, ...bod(p, -0.6, -1), 0.9) || volna(F, R0, ...bod(p, 0, 1), 3);
   return kde && { k, kde, ry: p.ry };
@@ -684,7 +685,7 @@ export function predDomy(G: { c: City; city: { blds: Bld[]; entries: Entry[]; lv
           ry: V.fronta ? Math.atan2(-podel[0], -podel[1]) + r.f(-0.35, 0.35) : r.f(0, 6.28),
           dite: !!V.dite,
           dv: [e.out[0], e.out[1]],
-          id: `f${b.kind}${dayN()}:${i++}`
+          id: `f${b.kind}${b.id}${dayN()}:${i++}`
         });
       else if (V.fronta && t > 1 && !G.city.lvl.free(x, z)) {
         x += smer[0];

@@ -169,7 +169,7 @@ export class YardView {
       svetla: () => (this.sver = -1)
     });
     const hg = new GB(11);
-    for (const h of y.heaps) hg.at(h.x + 1.5, 0, h.z + 1.5, g => addStroj(g, h.k, hash(h.k) % 999));
+    for (const h of y.heaps) hg.at(h.x + 1.5, 0, h.z + 1.5, g => addStroj(g, h.k, hash(h.k + h.x + '/' + h.z) % 999, { dil: !!h.dil }));
     if (y.heaps.length) {
       const m = new THREE.Mesh(hg.build(), wmat({ snow: snow * 0.75, mask: true, double: true }));
       m.castShadow = m.receiveShadow = true;

@@ -6004,7 +6004,9 @@ function panelovy(d: Dum, P: Pod) {
         }
         const [cnt, ww] = (P.roz ?? ROZ)(w),
           pw = w / cnt,
-          mel = f > 0 && !!P.balk && (q.type === 'obyvak' || q.type === 'garsonka') && (P.kde?.(s, f, kolikBalkonu++) ?? true),
+          /** lodžie z půdorysu se pozná i zvenku: je zasklená */ lod = f > 0 && !!P.balk && q.type === 'lodzie',
+          balk = lod ? BALK.sklo : P.balk,
+          mel = lod || (f > 0 && !!P.balk && (q.type === 'obyvak' || q.type === 'garsonka') && (P.kde?.(s, f, kolikBalkonu++) ?? true)),
           vlevo = q.a < tw / 2,
           ko = cnt % 2 ? cnt >> 1 : vlevo ? 0 : cnt - 1,
           [bx0, bx1] =
@@ -6021,11 +6023,11 @@ function panelovy(d: Dum, P: Pod) {
         if (mel) {
           pisBalkon(b, s, f, q.flat, [0, bx0, bx1]);
           potom.push(() => {
-            const v = P.balk!(bx0, bx1, { c: P.bc?.(s, f) ?? c, c2: P.bc2, ram: P.bram, st, co, hrub: jemne < 0.62 });
+            const v = balk!(bx0, bx1, { c: P.bc?.(s, f) ?? c, c2: P.bc2, ram: P.bram, st, co, hrub: jemne < 0.62 });
             if (v) sviti(d, s, f, q, U[s] + v[0], f * FH + v[1], U[s] + v[2], f * FH + v[3], v[4], true, st);
             if (v) na(0, 0, v[4], () => zaZdi(b, s, f, q, 0, v[0], v[1], v[2], v[3], c, true));
           });
-          if (P.balk === BALK.sklo) zakryt = [bx0, bx1];
+          if (balk === BALK.sklo) zakryt = [bx0, bx1];
         }
         for (let k = 0; k < cnt; k++) {
           const xm = q.a + (k + 0.5) * pw,

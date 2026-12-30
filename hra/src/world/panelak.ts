@@ -74,6 +74,7 @@ export interface Bld {
   /** vchod do moskevského metra: pod kterou čtvrtí je */ stanic?: number;
   /** kolik metrů dům opravdu má, když to nejde poznat z pater */ vyska?: number;
   /** pod tímhle vchodem vede ze sklepa cesta do podzemí pod městem */ podz?: { sec: number; d: DruhP };
+  /** cizí zdi těsně u domu: políčka hned za naší stěnou a kolik má soused pater */ slep?: [number, number, number, number, number][];
   /** co se domu stalo (osud.ts); null = nic */ osud?: OsudDomu | null;
   /** co pro dům udělal hráč a kdo v něm bydlí (game/dum.ts) */ stav?: StavDomu;
 }

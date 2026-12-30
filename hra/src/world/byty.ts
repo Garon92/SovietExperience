@@ -269,15 +269,27 @@ const par = (S: Sada, a: string, i: number, b: string, j: number) => {
   if (!t) hotove.set(k, (t = spoj(S.p[a][i], S.p[b][j])));
   return t;
 };
+/** Má každý pokoj okno dopředu nebo dozadu? Kde ne, tam ho zachrání jen boční stěna, a tu má jen krajní vchod. */
+const OKNA = new WeakMap<Pul, boolean>();
+const maOkna = (p: Pul) => {
+  let o = OKNA.get(p);
+  if (o === undefined) {
+    const ven = new Set([...p.r[0], ...p.r.at(-1)!]);
+    OKNA.set(p, (o = p.r.every(q => [...q].every(c => !'BDEL'.includes(c) || ven.has(c)))));
+  }
+  return o;
+};
 /** Vezme další z rodiny tak, aby se stejný byt neopakoval ani přes patro. */
-const dalsi = (r: Rng, n: number, pred: number[]) => {
+const dalsi = (r: Rng, n: number, pred: number[], L?: Pul[], kraj = true) => {
   let i = r.int(0, n - 1);
-  for (let t = 0; t < 12 && pred.slice(-Math.min(3, n - 1)).includes(i); t++) i = (i + 1) % n;
+  const ne = (i: number, k: number) => pred.slice(-Math.min(k, n - 1)).includes(i) || (!kraj && !!L && !maOkna(L[i]));
+  for (let t = 0; t < n && ne(i, 3); t++) i = (i + 1) % n;
+  for (let t = 0; t < n && ne(i, 1); t++) i = (i + 1) % n;
   pred.push(i);
   return i;
 };
 /** Patra jedné sekce: každé jinak, ale okna do ulice pořád nad sebou. */
-export function patraBytu(kind: BK, r: Rng, floors: number, mirror: (t: Tpl) => Tpl): Tpl[] {
+export function patraBytu(kind: BK, r: Rng, floors: number, mirror: (t: Tpl) => Tpl, kraj: [boolean, boolean] = [true, true]): Tpl[] {
   if (kind === 'mestan') {
     const z = r.ch(0.5),
       pred: number[] = [];
@@ -299,7 +311,7 @@ export function patraBytu(kind: BK, r: Rng, floors: number, mirror: (t: Tpl) => 
       posl = f;
       return r.pick(cele);
     }
-    return par(S, a, dalsi(r, S.p[a].length, A), b, dalsi(r, S.p[b].length, B));
+    return par(S, a, dalsi(r, S.p[a].length, A, S.p[a], kraj[0]), b, dalsi(r, S.p[b].length, B, S.p[b], kraj[1]));
   });
 }
 /** Zrcadlo i s prohozenými byty: levý musí zůstat velkými písmeny. */

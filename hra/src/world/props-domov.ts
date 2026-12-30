@@ -67,12 +67,12 @@ export const DEF_DOMOV = slovnik({
   roura: { w: 1, d: 1, h: 6.4, solid: true, cs: 'Komín z kotelny' },
   snura: { w: 6, d: 1, h: 2.1, solid: false, cs: 'Šňůra s prádlem' },
   snehulak: { w: 1, d: 1, h: 1.7, solid: true, cs: 'Sněhulák' },
-  kocarek: { w: 1, d: 1, h: 1.1, solid: true, cs: 'Kočárek' },
+  kocarek_venku: { w: 1, d: 1, h: 1.1, solid: true, cs: 'Kočárek' },
   sanky: { w: 1, d: 1, h: 0.4, solid: false, cs: 'Sáňky' },
   uhli_dvur: { w: 2, d: 2, h: 1, solid: true, cs: 'Uhlí na zimu' },
   leseni: { w: 5, d: 1, h: 9, solid: true, cs: 'Lešení' },
   tabule_dum: { w: 2, d: 1, h: 2.3, solid: true, cs: 'Tabule stavby' },
-  hracky: { w: 2, d: 1, h: 0.4, solid: false, cs: 'Hračky' }
+  hracky_venku: { w: 2, d: 1, h: 0.4, solid: false, cs: 'Hračky' }
 });
 type K = keyof typeof DEF_DOMOV;
 export const SVETLA_DOMOV: Partial<Record<K, Svetlo>> & { mapa_svaz: Svetlo } = {
@@ -358,7 +358,7 @@ export const DOMOVNI: Record<K, Kresli> = {
       );
     if (r.ch(0.8)) valec(g, [-0.5, 0.02, 0.24], [-0.63, 1.3, 0.1], 0.02, DR, 6);
   },
-  kocarek(g, r) {
+  kocarek_venku(g, r) {
     const c = r.pick(['#4f6a86', '#8a4a40', '#5d7a58']),
       L = zatek(c, { s: r.f(0, 30), f: 3 }),
       KR = '#b4b7b0';
@@ -522,7 +522,7 @@ export const DOMOVNI: Record<K, Kresli> = {
     svitidlo(g, 0.18, 2.2, 0.47, 0.06, '#ffd08a', !!o.on, 1.8);
   },
   // kyblík, bábovky, míč a lopatka, které tu někdo zapomněl
-  hracky(g, r) {
+  hracky_venku(g, r) {
     mound(g, 0.8, 0.42, 0.2, '#b19a6a', { s: r.f(0, 9), seg: 12 });
     for (let i = 0; i < 4; i++)
       valec(g, [-0.55 + i * 0.3, 0.05, r.f(-0.1, 0.2)], [-0.55 + i * 0.3, 0.27, r.f(-0.1, 0.2)], 0.09, '#c2ab78', 8, { R2: 0.065 });

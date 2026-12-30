@@ -35,12 +35,12 @@ export const STAV: Record<string, KrajStav> = {
     ],
     drob: [
       ['sudy_nafty', 2],
-      ['sane', 3],
+      ['sane_naklad', 3],
       ['sut', 2],
       ['pneu', 2],
       ['popelnice', 2]
     ],
-    ulice: ['vrak', 'autobus', 'zigulik', 'sane', 'traktor'],
+    ulice: ['vrak', 'autobus', 'zigulik', 'sane_naklad', 'traktor'],
     pomnik: ['pomnik_delnik', 'socha', 'mozaika_zed'],
     haldy: ['halda_uhli', 'halda_uhli', 'halda_srot'],
     musi: ['dulni'],
@@ -255,7 +255,7 @@ export const STAV: Record<string, KrajStav> = {
     strom: [['smrk', 1]],
     drob: [
       ['ledove_bloky', 3],
-      ['sane', 2],
+      ['sane_naklad', 2],
       ['sudy_nafty', 2],
       ['pneu', 1],
       ['sut', 1]

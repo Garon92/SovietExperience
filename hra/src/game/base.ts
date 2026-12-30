@@ -9,6 +9,7 @@ import { sedne } from '../render/actors';
 import { dalsiPlan, jmenoPlanu, maHo, misto as kdeLezi } from './dilna';
 import { uvodTicho } from './uvod';
 import { mluvZac } from './zacatky';
+import { DVUR_DOMA, DVUR_VCHOD, mistoProRypadlo } from './yard';
 import { jeLuzko, usadDoma, vstan, vzbud } from './cinnost';
 import { cenaStroje } from './vliv';
 import { Lozisko, type Stavba } from '../data/vyroba';
@@ -1519,13 +1520,13 @@ export class Hra extends Dvur {
   flatCost(): [string, number][] {
     return cenaBytu();
   }
-  /** Ložiska na dosah vchodu: kdo tam bydlí nebo ho ovládne, smí u nich stavět. Druh → kolik jich je a jak bohatá. */
+  /** Ložiska na dosah vchodu: u kterých by se vešlo rypadlo, kdyby tu hráč bydlel nebo vchod ovládl. Druh → kolik jich je a jak bohatá. */
   haldyU(b: number, sec: number, dum = false): { k: Lozisko; n: number; q: number }[] {
     const e = this.city.entries.find(e => e.b === b && e.sec === sec),
       o = new Map<Lozisko, { k: Lozisko; n: number; q: number }>();
     if (e)
       for (const h of this.city.heaps) {
-        if (Math.hypot(h.x + 1 - e.out[0], h.z + 1 - e.out[1]) > (dum ? 33 : 21)) continue;
+        if (!mistoProRypadlo(this.city, h, e.out, dum ? DVUR_DOMA : DVUR_VCHOD)) continue;
         const k = h.k as Lozisko,
           x = o.get(k) || { k, n: 0, q: 0 };
         x.n++;

@@ -338,6 +338,35 @@ export function spravStroje(c: City, L: St[], n: number, Ls: St[][] = [L]): numb
   }
   return k;
 }
+/** Jak daleko od dveří se smí stavět: u domova a u ovládnutého vchodu. */
+export const DVUR_DOMA = 34,
+  DVUR_VCHOD = 22;
+/** Vešlo by se k haldě rypadlo, kdyby patřil hráči vchod s prahem v `o`? Harampádí se před stavbou uklidí, dům, koleje a voda ne. */
+export function mistoProRypadlo(E: Estate, h: { x: number; z: number }, o: P2, R: number): boolean {
+  const { w, d } = STROJE.rypadlo,
+    zed = (x: number, z: number) =>
+      E.blds.some(b => x >= b.x && z >= b.z && x < b.x + (b.dir ? b.D : b.L) && z < b.z + (b.dir ? b.L : b.D)) ||
+      E.heaps.some(q => x >= q.x && x < q.x + 3 && z >= q.z && z < q.z + 3),
+    jde = (X: number, Z: number) => {
+      for (let z = Z; z < Z + d; z++)
+        for (let x = X; x < X + w; x++)
+          if (
+            x < 1 ||
+            z < 1 ||
+            x >= E.w - 1 ||
+            z >= E.h - 1 ||
+            Math.hypot(x - o[0], z - o[1]) > R ||
+            naKolejich(E, x, z) ||
+            podLedem(E, x, z) ||
+            zed(x, z)
+          )
+            return false;
+      return true;
+    };
+  if (Math.hypot(h.x + 1 - o[0], h.z + 1 - o[1]) > R + 5) return false;
+  for (let i = -1; i < 3; i++) if (jde(h.x - w, h.z + i) || jde(h.x + 3, h.z + i) || jde(h.x + i, h.z - d) || jde(h.x + i, h.z + 3)) return true;
+  return false;
+}
 export class Yard {
   y: YardS;
   at = new Map<number, Mach | Belt>();
@@ -354,7 +383,7 @@ export class Yard {
   ver = 0;
   sver = 0;
   zone: Uint8Array;
-  heaps: { k: StrojKind; x: number; z: number; q?: number }[];
+  heaps: { k: StrojKind; x: number; z: number; q?: number; dil?: 1 }[];
   /** pásy a stroje, které dávají rovnou do skladu */ private doS = new Map<Mach, (Belt | Mach)[]>();
   moved = 0;
   night = false;
@@ -418,7 +447,7 @@ export class Yard {
       const home = e.b === c.base.b && e.sec === c.base.sec,
         mine = c.houses[e.b + '/' + e.sec]?.mine;
       if (!home && !mine) continue;
-      const R = home ? 34 : 22,
+      const R = home ? DVUR_DOMA : DVUR_VCHOD,
         [ox, oz] = e.out;
       for (let z = Math.max(1, oz - R); z < Math.min(E.h - 1, oz + R); z++)
         for (let x = Math.max(1, ox - R); x < Math.min(E.w - 1, ox + R); x++) if (Math.hypot(x - ox, z - oz) <= R) Z[z * E.w + x] = 1;

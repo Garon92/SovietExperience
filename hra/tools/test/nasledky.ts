@@ -32,6 +32,15 @@ P0.vec = function (k: string, ...a: any[]) {
   if (!r) neveslo.push(k);
   return r;
 };
+// rozházené věci zkoušejí místo, dokud ho nenajdou: počítá se, jestli se nakonec vešly
+const kolem0 = P0.kolem;
+P0.kolem = function (k: any, ...a: any[]) {
+  const n = neveslo.length,
+    c = kolem0.call(this, k, ...a);
+  neveslo.length = n;
+  if (!c && typeof k === 'string') neveslo.push(k);
+  return c;
+};
 const { G } = nova('vorkuta', 4242);
 
 // ——— konce hlasů ———

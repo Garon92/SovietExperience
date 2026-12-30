@@ -91,8 +91,10 @@ function okoli(G: Game) {
       k = dayN() + ':' + h;
     if ((h === 12 || h === 18) && zvon !== k) {
       // na samostatné zvonici někdo bydlí a v poledne zvoní, i když je ve městě tma
-      const Z = h === 12 || sviti() ? G.city.props.find(q => q.k === 'zvonice' && !q.off) : undefined,
-        B = Z || (sviti() ? G.city.blds.find(b => b.kind === 'kostel') : undefined);
+      // zvon se tahá za provaz: stačí, že tu někdo žije
+      const tahne = h === 12 || sviti() || !!c.lidi,
+        Z = tahne ? G.city.props.find(q => q.k === 'zvonice' && !q.off) : undefined,
+        B = Z || (sviti() || c.lidi ? G.city.blds.find(b => b.kind === 'kostel') : undefined);
       if (B) {
         zvon = k;
         audio.sfx('zvon', { vol: clamp(0.8 - Math.hypot(B.x - G.me.x, B.z - G.me.z) / 90, 0.15, 0.7) });

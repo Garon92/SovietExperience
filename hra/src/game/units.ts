@@ -106,6 +106,7 @@ export class Unit {
   /** patří k hlasu z rádia */ hlas?: string;
   /** známý mezi soupeři: id člověka */ znamy?: string;
   /** hlídač stojí na téhle věži */ vez?: Mach;
+  /** zůstal na ulici a hráč je pod zemí nebo ve vlaku: nekreslí se */ skryt = false;
   constructor(
     public id: string,
     look: Look,
@@ -116,6 +117,7 @@ export class Unit {
     mask = false
   ) {
     this.a = makeActor(look, { mask, detail: 1 });
+    this.a.root.userData.u = this;
     this.px = x + 0.5;
     this.pz = z + 0.5;
     this.place();
@@ -180,7 +182,7 @@ export class Unit {
     while (d < -Math.PI) d += 2 * Math.PI;
     this.ry += d * Math.min(1, dt * 11 * vBoji());
     this.place();
-    this.a.root.visible = this.vis;
+    this.a.root.visible = this.vis && !this.skryt;
     this.a.pliz = this.pliz;
     if (this.vis) this.a.update(dt * vBoji());
   }

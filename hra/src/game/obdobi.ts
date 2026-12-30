@@ -7,7 +7,7 @@ import { dlazdiceVeci } from '../world/interior';
 import type { PropKind } from '../world/props';
 import { S, cityS, dayN, mrazS, obdobi, tuzsi } from '../core/state';
 import { hash, rng } from '../core/rng';
-import { NALEZY, Nalez, Obd, PREDZVEST, PRELOM } from '../data/obdobi';
+import { AZ_TED, JESTE_MRZNE, NALEZY, Nalez, Obd, PREDZVEST, PREDZVEST_MRAZ, PREDZVEST_SUCHO, PRELOM } from '../data/obdobi';
 import { PROPS } from '../world/props';
 import { hlubina, najdiMisto, pridej } from '../world/pridane';
 import { vezmi } from './kulisy';
@@ -30,13 +30,23 @@ const snezi = (c: City, o: Obd) => sezona(c.kraj || 'stred', o).snih > 0.3;
 /** Co by se v tomhle městě dalo letos v tomhle období najít, v pořadí, jak se to zkouší. */
 function nalezy(c: City, o: Obd): Nalez[] {
   const r = rng(hash(`${c.seed}/obd/${cisloObd()}`)),
-    // kde celou zimu nic neleželo pod sněhem, tam na jaře nic neroztaje
-    zima = snezi(c, 0),
-    L = (NALEZY[o] || []).filter(
-      n => (!n.kr || n.kr.includes(c.kraj || '')) && (zima || (o !== 1 && (o !== 0 || !['snehulak', 'sanky'].includes(n.k))))
+    // kde celou zimu nic neleželo pod sněhem, tam na jaře nic neroztaje; kde ještě mrzne, tam se to musí vysekat
+    bily = snezi(c, 0),
+    drzi = mrazi(c, o),
+    L = (NALEZY[o] || []).flatMap(n =>
+      (n.kr && !n.kr.includes(c.kraj || '')) || (n.snih && !bily) || (drzi && n.mraz === null)
+        ? []
+        : [{ ...n, ...(!bily || (o === 3 && sucho(c)) ? n.sucho : drzi ? n.mraz : null) }]
     );
   return r.shuf(L.slice());
 }
+/** Drží na jaře ještě led a na podzim už mráz? */
+const mrazi = (c: City, o: Obd) => {
+  const s = sezona(c.kraj || 'stred', o);
+  return o === 1 ? s.led : o === 3 && s.snih > 0.5;
+};
+/** V poušti a na stepi se houby nesbírají. */
+const sucho = (c: City) => ['asie', 'kazach'].includes(c.kraj || '');
 const N = new WeakMap<Prop, Nalez>();
 export const nalezU = (p: Prop) => N.get(p);
 /** Kamera se dívá šikmo dolů: dům vysoký h schová i to, co je h dlaždic za ním. */
@@ -110,7 +120,7 @@ export function oblecObdobi(c: City, E: Estate) {
       // za domem by ho hráč neviděl; až po pár pokusech stačí i takové místo
       if (t < 12 && zaDomem(E, m[0], m[1])) continue;
       const boxu = E.lvl.boxes.length;
-      j = pridej(E, n.k as PropKind, m[0], m[1], ry, { on: n.on ?? (n.k === 'ohniste' ? false : undefined), txt: n.txt });
+      j = pridej(E, n.k as PropKind, m[0], m[1], ry, { on: n.on ?? (n.k === 'ohniste' ? false : undefined), txt: uz ? (n.txtPo ?? n.txt) : n.txt });
       // jeden nález, jedna akce: k tomu žádná bedna na prohledání
       E.lvl.boxes.length = boxu;
       // stačí dojít k libovolnému kraji: vedle středu velké věci je pořád ona sama
@@ -130,7 +140,14 @@ export function oblecObdobi(c: City, E: Estate) {
   for (const j of vybrane) dropProp(E, j);
 }
 /** Ranní zpráva dva dny před přelomem. */
-export const predzvest = (): string | null => ((dayN() - 1) % 7 === 5 ? PREDZVEST[((obdobi() + 1) % 4) as Obd] : null);
+export const predzvest = (): string | null => {
+  if ((dayN() - 1) % 7 !== 5) return null;
+  const o = ((obdobi() + 1) % 4) as Obd,
+    c = cityS();
+  if (c?.kraj && o === 0 && !snezi(c, 0)) return PREDZVEST_SUCHO;
+  if (c?.kraj && o === 1 && mrazi(c, 1)) return PREDZVEST_MRAZ;
+  return PREDZVEST[o];
+};
 
 // ——— přelom před očima ———
 let ceka = 0;
@@ -145,6 +162,8 @@ async function prelom(G: Game) {
     c = G.c,
     D = PRELOM[o],
     bily = snezi(c, 0),
+    /** na severu jaro led nehne, hne s ním až léto */ drzi = o === 1 && mrazi(c, 1),
+    azTed = o === 2 && mrazi(c, 1),
     { x, z } = G.me,
     casy: number[] = [],
     za = (ms: number, f: () => void) => casy.push(window.setTimeout(() => !hotovo && f(), ms / SPD.k)),
@@ -166,7 +185,7 @@ async function prelom(G: Game) {
     if (stare && G.mode === 'volno' && !G.floor && !G.rd) ((stare = false), G.obnovVen());
     void G.dim(0, 200);
     dal();
-    zapis(['snow', 'jaro', 'sun', 'list'][o], D.cs);
+    zapis(['snow', 'jaro', 'sun', 'list'][o], drzi ? JESTE_MRZNE.cs : azTed ? AZ_TED.cs : D.cs);
     G.xp(20);
   };
   function kl(e: Event) {
@@ -182,7 +201,7 @@ async function prelom(G: Game) {
   document.body.classList.add('scena');
   G.lock = true;
   const dal = G.zadrz();
-  ZVUK[o](za, bily);
+  ZVUK[azTed ? 1 : o](za, bily && !drzi);
   // město se promění, když na chvíli zavře oči
   if (stare) {
     await G.dim(1, 700 / SPD.k);
@@ -193,15 +212,15 @@ async function prelom(G: Game) {
   }
   G.scena = { x, z, ppm: G.basePpm() * 0.6, y: 1 };
   void G.dim(0, 1500 / SPD.k);
-  const zpr = o === 0 && tuzsi() ? 'Bude tužší než ta loni.' : bily ? D.t : D.bez;
-  za(500, () => G.ui.banner(bily || o === 2 || o === 3 ? D.cs : o ? 'Jaro' : 'Zima', zpr));
+  const zpr = o === 0 && tuzsi() ? 'Bude tužší než ta loni.' : drzi ? JESTE_MRZNE.t : azTed ? AZ_TED.t : bily ? D.t : D.bez;
+  za(500, () => G.ui.banner(drzi ? JESTE_MRZNE.cs : azTed ? AZ_TED.cs : bily || o === 2 || o === 3 ? D.cs : o ? 'Jaro' : 'Zima', zpr));
   const p = G.city.props.filter(q => q.sez && !q.off).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
   if (p && Math.hypot(p.x - x, p.z - z) < 80)
     za(4600, () => {
       G.view.reveal(p.x, p.z, 13);
       G.scena = { x: p.x, z: p.z, ppm: G.basePpm() * 0.95, y: 0.6 };
       if (o === 0 && bily) stopyK(G, p);
-      G.ui.banner('', D.nal);
+      G.ui.banner('', drzi ? JESTE_MRZNE.nal : bily ? D.nal : D.sucho);
     });
   za(p ? 8200 : 5200, konec);
 }

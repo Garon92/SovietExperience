@@ -20,7 +20,9 @@ type Q4 = [number, number, number, number];
 const obrys = (b: Estate['blds'][0]): Q4 => [b.x, b.z, b.x + (b.dir ? b.D : b.L), b.z + (b.dir ? b.L : b.D)],
   pres = (a: Q4, b: Q4, m = 0) => a[0] < b[2] - m && b[0] < a[2] - m && a[1] < b[3] - m && b[1] < a[3] - m,
   znak = (p: Prop) => `${p.k}|${p.x.toFixed(1)}|${p.z.toFixed(1)}`,
-  jm = (c: number) => 'moskva' + (c ? '#' + (c + 1) : '');
+  jm = (c: number) => 'moskva' + (c ? '#' + (c + 1) : ''),
+  // čísla jdou po ulicích a nový soused zavře okna, která by koukala do jeho zdi; jinak se starý dům nesmí hnout
+  kostra = (b: Estate['blds'][0]) => JSON.stringify({ ...b, no: 0, slep: 0 });
 
 // ——— domy: staré zůstaly, nové přibyly a ke každému se dojde ———
 for (let c = 0; c < 7; c++)
@@ -30,7 +32,7 @@ for (let c = 0; c < 7; c++)
       E = makeMesto(s0, { ...O, husto: true }),
       kde = `čtvrť ${c}, semínko ${s0}`;
     over(
-      A.blds.every((b, i) => JSON.stringify(b) === JSON.stringify(E.blds[i])),
+      A.blds.every((b, i) => kostra(b) === kostra(E.blds[i])),
       `${kde}: starý dům se změnil`
     );
     over(E.blds.length >= A.blds.length * 1.8, `${kde}: domů je jen ${E.blds.length} místo ${A.blds.length}`);
@@ -166,7 +168,7 @@ for (let c = 0; c < 7; c++) {
   C.venku = Object.fromEntries(vybrane.map(([p, i]) => [klicVenku(A, i, p), 1e9]));
   C.gone!['byt|1/0/0/0'] = 1;
   C.seen = btoa('\x01');
-  const B0 = A.blds.map(b => JSON.stringify(b)),
+  const B0 = A.blds.map(kostra),
     pryc = new Set(vezmi.map(([p]) => znak(p)));
   delete C.hust;
   const E = postav(C, false),
@@ -179,7 +181,7 @@ for (let c = 0; c < 7; c++) {
     );
   over((C.hust as any) === 1, `čtvrť ${c}: nedostavěla se`);
   over(
-    B0.every((b, i) => b === JSON.stringify(E.blds[i])),
+    B0.every((b, i) => b === kostra(E.blds[i])),
     `čtvrť ${c}: v uložené hře se změnil starý dům`
   );
   over(C.gone!['byt|1/0/0/0'] === 1, `čtvrť ${c}: ztratil se zápis o bytě`);

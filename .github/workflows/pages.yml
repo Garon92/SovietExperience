@@ -13,7 +13,8 @@ concurrency:
 jobs:
   sestaveni:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # zkoušky trvají 9 až 14 minut, na pomalejším stroji i přes 15
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: hra

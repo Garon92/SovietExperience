@@ -827,6 +827,39 @@ export function vybava(g: GB, t: string, q: Stav, up: string[] | undefined, N: N
       }
   }
 
+  // ——— Kolos: první stupně ———
+  // z továrny má hladký pancíř, takže i první pluh, schrány, sud a prut musí být vidět
+  if (t === 'kolos') {
+    if (st('pluh') === 1) {
+      g.push()
+        .t(K.celo + 0.06, 0.2, 0)
+        .s(0.7, 0.5, 0.9);
+      klin(g, 0.12, q, pruh);
+      g.pop();
+    }
+    if (s4 === 1 && K.vuz)
+      obe(g, () => {
+        const [a, b, y, z] = K.vuz!,
+          D = lakN(NV, q, { s: 8 });
+        for (let i = 0; i < 4; i++) {
+          const x = lp(a + 0.95, b - 0.95, i / 3);
+          dil(g, x, y - 1.32, z + 0.52, 1.25, 0.78, 0.42, p => dk(D(p), 1.08), { b: 0.03 });
+          for (const s of [-0.36, 0.36]) dil(g, x + s, y - 1.0, z + 0.745, 0.07, 0.2, 0.04, '#8b877c', { rovny: true, e: KOV });
+          lat(g, [x - 0.6, y - 0.56, z + 0.74, x + 0.6, y - 0.56, z + 0.74], 0.03, 0.05, '#34352f');
+        }
+      });
+    if (s3 === 1)
+      obe(g, () => {
+        rotX(g, 5.1, 0.72, 1.46, [0, 0, 0.17, 0.01, 0.22, 0.07, 0.22, 1.35, 0.17, 1.42, 0, 1.43], p => dk(P(p), 1.12), 12, { e: -0.1 });
+        for (const k of [0.25, 1.05]) rotX(g, 5.1 + k, 0.72, 1.46, [0.235, 0, 0.235, 0.06], MOS, 12, { e: KOV });
+        g.at(5.5, 0.92, 1.46, g => rot(g, B2([0.05, 0, 0.05, 0.07, 0.08, 0.08, 0.08, 0.11, 0, 0.12]), CERV, { seg: 8 }));
+      });
+    if (st('radio') === 1) {
+      g.at(-9.7, 3.2, 0, g => rot(g, B2([0.16, 0, 0.16, 0.12, 0.07, 0.2, 0.05, 0.42, 0, 0.44]), '#4a4c46', { seg: 9, e: KOV * 0.4 }));
+      tyc(g, [-9.7, 3.6, 0, -9.72, 4.9, 0, -9.86, 6.2, 0], 0.018, '#8a8676', { seg: 4 });
+    }
+  }
+
   // ——— předek ———
   const s5 = st('pluh');
   if (maly && s5 > 1) {

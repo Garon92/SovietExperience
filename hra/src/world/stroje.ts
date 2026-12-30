@@ -3161,7 +3161,7 @@ const D: Partial<Record<StrojKind, (g: GB) => void>> = {
   }
 };
 
-export function addStroj(g: GB, kind: StrojKind, seed: number, o: { on?: boolean } = {}): void {
+export function addStroj(g: GB, kind: StrojKind, seed: number, o: { on?: boolean; /** z letadla je dílna */ dil?: boolean } = {}): void {
   // vlastní náhoda stroje: přestavba dvora nezmění vzhled ostatních strojů
   const keep = g.r,
     id = (seed ^ hash(kind)) >>> 0;

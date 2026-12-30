@@ -13,7 +13,7 @@ const LAMPY = new Set(
   (
     'lampa_ulice lucerna hodiny_ulice poutac kiosek tramvaj trolejbus rozhlas telefon_boudy automat_voda plakatovaci_sloup tabule_cti mozaika_zed ' +
     'stela_mesto pomnik_raketa pomnik_tank pomnik_delnik jeviste letni_kino ruske_kolo lanovka jerab jerab_vez staveniste majak minaret vodojem radar ' +
-    'antena_talir nadrazi metro silo hraz prehrada tezni_vez pumpa chladici_vez chladici_vez_mala rampa vysoka_pec panev ingoty'
+    'reflektor antena_talir nadrazi metro silo hraz prehrada tezni_vez pumpa chladici_vez chladici_vez_mala rampa vysoka_pec panev ingoty'
   ).split(' ')
 );
 /** Co velké věci ustoupí: stromy, vraky a drobnosti, na kterých nic nestojí. */
@@ -61,6 +61,8 @@ export function najdiMisto(
         for (let i = 0; i < n; i++) if (a ? vOpore(a > 0 ? X + w : X - 1, Z + i) : vOpore(X + i, b > 0 ? Z + h : Z - 1)) m++;
         return m >= n * (o.opri === 'dum' ? 1 : 0.8);
       }),
+    // pod prádlem se projde, ale nic se do něj nestaví
+    pradlo = E.props.filter(p => p.k === 'snura' && !p.off).map(p => propBox(p)),
     jde = (X: number, Z: number) => {
       const a = X - 1,
         b = Z - 1,
@@ -77,6 +79,7 @@ export function najdiMisto(
           if (!vOpore(x, z) || (x >= X && x < X + w && z >= Z && z < Z + h)) return false;
         }
       if (E.entries.some(q => Math.abs(q.out[0] - X - w / 2) < w / 2 + 4 && Math.abs(q.out[1] - Z - h / 2) < h / 2 + 4)) return false;
+      if (pradlo.some(q => X < q.x + q.w && X + w > q.x && Z < q.z + q.h && Z + h > q.z)) return false;
       if (E.heaps.some(q => X < q.x + 5 && X + w > q.x - 2 && Z < q.z + 5 && Z + h > q.z - 2)) return false;
       return !E.spots.some(q => q.x > a - 1 && q.x < c + 1 && q.z > b - 1 && q.z < e + 1);
     };
@@ -402,7 +405,11 @@ function presReku(E: Estate, k: string, vyhni?: (x: number, z: number) => boolea
     const podelX = q[2] - q[0] >= q[3] - q[1],
       [a0, a1, b0, b1] = podelX ? [q[0], q[2], q[1], q[3]] : [q[1], q[3], q[0], q[2]],
       kraj = podelX ? E.h : E.w;
-    if (b1 - b0 > D - 1) continue;
+    // jezero hráz nepotřebuje: řeka vede od kraje mapy, nebo na sebe její kusy navazují
+    const konec = podelX ? E.w : E.h,
+      tece =
+        a0 <= 1 || a1 >= konec - 1 || hlubina(E).some(r => r !== q && (podelX ? r[1] === q[1] && r[3] === q[3] : r[0] === q[0] && r[2] === q[2]));
+    if (b1 - b0 > D - 1 || !tece) continue;
     // u široké vody je druhý břeh až za hranou mapy: hráz tam doběhne
     const b = b1 >= kraj - 1 ? b0 - 3 + D / 2 : b0 <= 1 ? b1 + 3 - D / 2 : Math.round((b0 + b1) / 2);
     for (let a = Math.ceil(a0 + T / 2 + 1); a <= a1 - T / 2 - 1; a++) {

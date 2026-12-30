@@ -809,8 +809,18 @@ export class Game {
   /** město kolem se nekreslí: hráč je pod zemí, ve věži nebo ve vlaku */ bezVen = false;
   /** Pod zemí není vidět město ani sníh. */
   podzem(on: boolean) {
+    if (!on) this.lideNahore(false);
     this.bezVen = on;
     this.view.root.visible = this.yv.root.visible = !on;
+  }
+  /** Kdo zůstal na ulici, toho pod zemí vidět není, ať ho do scény přidal kdokoliv. */
+  private lideNahore(pryc: boolean) {
+    for (const o of this.e.scene.children) {
+      const u = o.userData.u as Unit | undefined;
+      if (!u || u === this.me || (pryc && this.druzi.includes(u))) continue;
+      u.skryt = pryc;
+      if (pryc) o.visible = false;
+    }
   }
   get dole() {
     return !!this.floor && this.floor.f < 0;
@@ -1499,6 +1509,7 @@ export class Game {
     let F = (this.floor = new Floor(this.city.blds[b], sec, f, c.seed, { own, fixed, gone: c.gone, kraj: c.kraj, ...this.svetlaPatra(b, sec, f) }));
     this.lvl = F.lvl;
     this.e.scene.add(F.root);
+    if ((f < 0 || naVlaku()) && !this.bezVen) this.lideNahore(true);
     this.podzem(f < 0 || naVlaku());
     if (naVlaku()) postavObraz(this);
     this.view.cut(f < 0 ? null : b, F.y);
@@ -1875,6 +1886,24 @@ export class Game {
     P('kuchyn', 'zidle');
     P('loznice', 'postel');
     P('loznice', 'krabice');
+    // v pokojích, kde už nikdo nespí, zůstalo to, co se nevyplatilo brát s sebou
+    for (const r of R0.filter(q => q !== G('loznice') && /^(loznice|detsky)$/.test(q.type)))
+      for (const [q, w] of nahoda.pick([
+        [
+          ['kresby', 'NW'],
+          ['hracky', '']
+        ],
+        [
+          ['kresby', 'NW'],
+          ['noviny_stoh', ''],
+          ['krabice', '']
+        ],
+        [
+          ['hracky', ''],
+          ['kybliky', '']
+        ]
+      ]))
+        F.place(r, q as any, { r: nahoda, ...(w && { walls: w }) });
     P('predsin', 'botnik', { walls: 'NW' });
     P('koupelna', 'vana');
     P('koupelna', 'zachod');

@@ -203,7 +203,7 @@ export function najdiPraci(G: Game, L: Unit[], u: Unit, o: { dite?: boolean; dal
     },
     /** u věci, čelem k ní: v souřadnicích věci stojí na (ox, oz) */
     uVec = (a: Anim, K: string[], ox: () => number, oz: number, t: number) => (): Prace | null => {
-      for (const p of V.filter(p => K.includes(p.k) && vzd(p) < dal + 2).sort((a, b) => vzd(a) - vzd(b)))
+      for (const p of V.filter(p => !(p as { off?: boolean }).off && K.includes(p.k) && vzd(p) < dal + 2).sort((a, b) => vzd(a) - vzd(b)))
         for (const s of q() < 0.5 ? [1, -1] : [-1, 1]) {
           const [x, z] = bod(p, ox(), oz * s),
             f: P2 = [Math.floor(x), Math.floor(z)];
@@ -274,7 +274,12 @@ export function najdiPraci(G: Game, L: Unit[], u: Unit, o: { dite?: boolean; dal
       );
       kdyz(
         klid ? 3 : 0,
-        uVec('pumpuje', ['kolonka', 'studna'], () => 0, 0.95, 16)
+        uVec('pumpuje', ['kolonka'], () => 0, 0.95, 16)
+      );
+      // u vahadla se stojí dál, roubení je široké
+      kdyz(
+        klid ? 3 : 0,
+        uVec('pumpuje', ['studna'], () => 0, 1.35, 16)
       );
       kdyz(klid && T > -10 ? 1 : 0, volne('cte', 1, 40, { pod: POD[Math.floor(q() * 3)] }));
     }

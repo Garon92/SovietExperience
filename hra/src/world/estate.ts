@@ -17,6 +17,8 @@ export interface Prop {
   s?: number;
   txt?: string;
   /** leží tu, jen dokud zastávku někdo neopraví */ pred?: 1;
+  /** stojí na koleji, která už tu leží: svoje si s sebou nevozí */ osa?: 1;
+  /** souprava, která na trati uvízla: patří tam a z kolejí se neuklízí */ stoji?: 1;
   /** uklizeno */ off?: boolean;
   /** už jednou uklizeno a vráceno krokem zpět */ uz?: boolean;
   /** svítilo by, kdyby šel proud */ byl?: boolean;
@@ -62,7 +64,13 @@ export interface Estate {
   home: { b: number; sec: number; floor: number; flat: number };
   curbs: [number, number, number, number][];
   trail: P2[];
-  /** Haldy surovin a ložiska (levý horní roh, 3×3); q = kolikrát rychleji se kope. */ heaps: { k: HaldaDruh; x: number; z: number; q?: number }[];
+  /** Haldy surovin a ložiska (levý horní roh, 3×3); q = kolikrát rychleji se kope. */ heaps: {
+    k: HaldaDruh;
+    x: number;
+    z: number;
+    q?: number;
+    /** z vraku letadla si místní udělali dílnu */ dil?: 1;
+  }[];
   // ——— jen druhá generace ———
   gen?: 2;
   kraj?: string;
@@ -118,6 +126,7 @@ export interface Trat {
   /** kde podél trati je střed nádraží: stroje, lidé i místa se drží kolem něj, i když odstavná kolej vede dál */ str: number;
   an: [number, number];
   /** přejezdy: od, do podél trati */ pr: [number, number][];
+  /** pěší přechod z fošen: tudy se chodí k nádraží */ pes?: number;
   /** konec v poli: tudy se odjíždí (malé a velké a) */ ven: [boolean, boolean];
   /** širá trať bez nástupiště: vlaky jen projíždějí */ holo?: 1;
 }

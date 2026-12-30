@@ -29,6 +29,7 @@ export interface MestoO {
   /** roční období 0 až 3 */ obd?: number;
   /** povaha města (cities.ts) */ tags?: string[];
   /** další část velkého města: 0 je střed */ cast?: number;
+  /** hlídá ho brána (rozhoduje game/sila.ts) */ zavrene?: boolean;
   /** čím je ta část známá */ povaha?: Povaha;
   /** první město hry: má hotový domov, dvůr a haldy */ prvni?: boolean;
   /** jméno azbukou na stélu u vjezdu */ jm?: string;
@@ -106,7 +107,8 @@ const PI = Math.PI,
   ]);
 /** Kolik čtvrtí město má. Průměrně tři až čtyři domy na čtvrť, městečka méně. */
 export const pocetCtvrti = (n: number) => (n < 6 ? 2 : n < 9 ? 3 : n < 13 ? 4 : n < 18 ? 5 : n < 23 ? 6 : n < 27 ? 7 : n < 30 ? 8 : 9);
-/** Které čtvrti město dostane, od nejdůležitější. */
+/** Které čtvrti město dostane, od nejdůležitější. Čím město je (přístav, posádka, elektrárna), o to nikdy nepřijde: ustoupí obyčejná čtvrť, a když
+ *  žádná není, dostane město jednu navíc. */
 function vyberCtvrti(r: Rng, K: KrajStav, n: number, B: number, o: MestoO, more: boolean): string[] {
   const L: string[] = [],
     t = o.tags || [],
@@ -115,6 +117,12 @@ function vyberCtvrti(r: Rng, K: KrajStav, n: number, B: number, o: MestoO, more:
     },
     velke = n >= 17,
     stred = !o.cast,
+    jadro = new Set<string>(),
+    /** čím město je: nic jiného tohle místo nedostane */
+    pevne = (k: string) => {
+      dej(k);
+      if (L.includes(k)) jadro.add(k);
+    },
     // čím kraj bydlí: řady, chalupy, věžáky nebo staré uličky
     bydleni = () =>
       r.w({
@@ -127,14 +135,14 @@ function vyberCtvrti(r: Rng, K: KrajStav, n: number, B: number, o: MestoO, more:
         chalupy: n < 12 ? 26 : 5,
         stare_mesto: K.byt.mestan && n > 10 ? 18 : 0
       });
-  if (o.prvni) dej('domov');
-  if (stred) dej(n >= 9 ? 'namesti' : 'naves');
+  if (o.prvni) pevne('domov');
+  if (stred) pevne(n >= 9 ? 'namesti' : 'naves');
   // jádro: co město živí. Metro mají velkoměsta, jinde se o něj Střed postará sám
   const zt = r.shuf(t.map(x => Z_TAGU[x]).filter(Boolean));
-  if (t.includes('pristav') && (stred || o.povaha === 'r')) dej('pristav');
+  if (t.includes('pristav') && (stred || o.povaha === 'r')) pevne('pristav');
   if (stred) {
-    if (t.includes('velkomesto')) dej('metro_ct');
-    for (const k of zt.slice(0, n > 20 ? 3 : n > 9 ? 2 : 1)) dej(k);
+    if (t.includes('velkomesto')) pevne('metro_ct');
+    for (const k of zt.slice(0, n > 20 ? 3 : n >= 9 || B > 2 ? 2 : 1)) pevne(k);
     // kraj si řekne o svoje; důl dostane město i bez uhlí jen někdy
     for (const k of r.shuf(K.musi)) if (!(k === 'dulni' && !t.includes('uhli') && r.ch(0.5)) && (n > 7 || !zt.length)) dej(k);
   }
@@ -162,7 +170,12 @@ function vyberCtvrti(r: Rng, K: KrajStav, n: number, B: number, o: MestoO, more:
   for (let i = 0; i < 40 && L.length < B; i++)
     dej(r.ch(0.72) ? r.w(K.ctvrti) : r.ch(0.5) ? bydleni() : r.pick(['skolni', 'stadion', 'letiste', 'park', 'garaze', 'staveniste']));
   for (const k of ['rady', 'sidliste', 'kolonie', 'skolni', 'tovarni', 'garaze', 'zricenina']) dej(k);
-  if (!L.some(k => BYDLI.has(k))) L[L.length - 1] = n < 12 ? 'rady' : 'sidliste';
+  // na návsi se bydlí taky, malému městu tak vedle ní zbude místo na to, čím žije
+  if (!L.some(k => BYDLI.has(k) || k === 'naves')) {
+    let i = L.length - 1;
+    while (i >= 0 && jadro.has(L[i])) i--;
+    L[i < 0 ? L.length : i] = n < 12 ? 'rady' : 'sidliste';
+  }
   return L;
 }
 /** Rozdělí domy mezi čtvrti: nejdřív obvyklý počet, pak se přidává nebo ubírá, dokud součet nesedí. */
@@ -179,7 +192,10 @@ function rozdel(r: Rng, L: string[], n: number): number[] {
         S = B.length && r.ch(0.75) ? B : A;
       Q[r.pick(S)] += d;
     } else {
-      const S = Q.map((_, i) => i).filter(i => (d > 0 ? BYDLI.has(L[i]) || L.length < 3 : Q[i] > 0));
+      // když domů není dost ani na nejmenší počet, ubírá se tam, kde se nebydlí; bez jediného domu nezůstane nic
+      const Z = Q.map((_, i) => i).filter(i => (d > 0 ? BYDLI.has(L[i]) || L.length < 3 : Q[i] > 1)),
+        N = Z.filter(i => d > 0 || (L[i] !== 'naves' && !BYDLI.has(L[i]))),
+        S = N.length ? N : Z.length || d > 0 ? Z : Q.map((_, i) => i).filter(i => Q[i] > 0);
       if (!S.length) break;
       Q[r.pick(S)] += d;
     }
@@ -189,9 +205,10 @@ function rozdel(r: Rng, L: string[], n: number): number[] {
 /** Dostaví chybějící domy do mezer: nejdřív do obytných čtvrtí, vždycky s ulicí kolem dokola. Vrátí, kolik se jich nevešlo. */
 export function dostav(m: Stavitel, K: KrajStav, kde: [string, Ctv][], n: number, trida: number): number {
   const r = m.r,
+    // louka, břeh a staveniště zůstanou volné, dokud je místo jinde
     poradi = (k: string) => {
       const i = HUSTE.indexOf(k);
-      return k === 'domov' ? 60 : i < 0 ? 30 : i;
+      return k === 'domov' ? 60 : VOLNE.has(k) ? 50 : i < 0 ? 30 : i;
     },
     Q = kde.slice().sort((a, b) => poradi(a[0]) - poradi(b[0])),
     druhy: BK[] = trida < 2 ? [K.chalupy, K.rady[0], 'drevak'] : [...K.rady, 'p5', K.chalupy];
@@ -231,8 +248,7 @@ export function dostav(m: Stavitel, K: KrajStav, kde: [string, Ctv][], n: number
           if (b) {
             // delší dům vydá za dva, ať město nemá víc bytů, než unese
             n -= b.tpl.length > 2 ? 2 : 1;
-            const v = m.vchod(b);
-            m.pesina([v[0], v[1] + 1], [(v[0] + (q.x0 + q.x1) / 2) / 2, (v[1] + q.z1) / 2], [(q.x0 + q.x1) / 2, q.z1 - 2]);
+            m.odDveri(b, [(q.x0 + q.x1) / 2, q.z1 - 2]);
           }
         }
       }
@@ -263,7 +279,7 @@ function vezNaRoh(m: Stavitel, kde: [string, Ctv][]) {
   const b = m.dum('vez', naj[1], naj[2], 0, { n: 1, p: m.r.int(12, 14) });
   if (b) {
     const v = m.vchod(b);
-    m.pesina([v[0], v[1] + 1], [v[0], v[1] + 6]);
+    m.odDveri(b, [v[0], v[1] + 6]);
   }
 }
 /** Město: od čtyř domů po třicet. Větší se skládá z několika částí. */
@@ -278,14 +294,27 @@ function mesto(seed: number, o: MestoO): Estate {
     // město na velké řece ji má na mapě vždycky: teče středem, nebo podél nábřeží
     reka = t.includes('reka'),
     chceVodu = t.includes('pristav') || o.povaha === 'r' || reka || r0.ch(K.voda),
-    B = o.ctvrti?.length ?? pocetCtvrti(n),
+    // městečko, které má dvě tváře (přístav a posádka), dostane čtvrť navíc, ať se vejdou obě
+    B = o.ctvrti?.length ?? pocetCtvrti(n) + +(n < 9 && !o.cast && [...Object.keys(Z_TAGU), 'pristav'].filter(k => t.includes(k)).length > 1),
     more = chceVodu && (t.includes('pristav') || (reka ? B < 4 : !!K.more || r0.ch(0.5))),
     L = o.ctvrti ?? vyberCtvrti(r0, K, n, B, o, more),
-    zavrene = t.includes('jadro') && t.includes('armada'),
-    V = rozvrh(r0, B, { svisle: r0.ch(0.42), reka: chceVodu && !more && B > 3, more, male: n < 9, huste: n >= 22, zed: zavrene, trat: o.trat });
+    // zavřené město hlídá brána: stejná města zná i příběh při příjezdu (game/sila.ts)
+    zavrene = o.zavrene ?? (t.includes('armada') && (t.includes('jadro') || t.includes('vesmir'))),
+    V = rozvrh(r0, L.length, {
+      svisle: r0.ch(0.42),
+      reka: chceVodu && !more && B > 3,
+      more,
+      male: n < 9,
+      huste: n >= 22,
+      zed: zavrene,
+      trat: o.trat
+    });
   const m = new Stavitel(seed, V.w, V.h, zeme(o.kraj, obd), o.kraj, o.ruin ?? 0.35, n >= 22 ? 3 : 2),
     r = m.r;
   m.lampy = K.lampa;
+  m.tags = new Set(t);
+  m.div = o.div;
+  m.jm = o.jm;
   vynech(m, o.div);
   m.metro = t.includes('velkomesto') && !L.includes('metro_ct');
   m.E.led = s.led;
@@ -307,7 +336,6 @@ function mesto(seed: number, o: MestoO): Estate {
     return z;
   };
   const kde: [string, Ctv][] = [],
-    kv = rozdel(r0, L, n),
     ord = L.slice().sort((a, b) => +U_VODY.has(b) - +U_VODY.has(a) || Math.abs((VYS[b] ?? 1) - 1.8) - Math.abs((VYS[a] ?? 1) - 1.8));
   for (const k of ord) {
     const u = volne.filter(q => q.voda),
@@ -323,20 +351,22 @@ function mesto(seed: number, o: MestoO): Estate {
       n > 12 ? 'staveniste' : 'rybnik'
     ].filter(k => !L.includes(k))
   );
-  for (const q of volne.slice()) {
-    kde.push([priroda.pop() || 'lesik', q]);
-    kv.push(0);
-    L.push(kde[kde.length - 1][0]);
-  }
+  for (const q of volne.slice()) kde.push([priroda.pop() || 'lesik', q]);
+  // domy se dělí, až když je jasné, co kde bude: i pole chce stodolu a jeřáb má nad čím stát
+  const kv = rozdel(
+    r0,
+    kde.map(q => q[0]),
+    n
+  );
   if (zavrene) zed(m, V.start, V.svisle, V.trat);
   // nejdřív všechny domy a velké věci, porost a cestičky až nakonec
   m.fronta = [];
   let zbyva = 0;
-  for (const [k, q] of kde) {
-    m.kvota = kv[L.indexOf(k)] + (VOLNE.has(k) ? 0 : Math.min(zbyva, Math.max(0, CTVRTE[k].d[2] - kv[L.indexOf(k)])));
+  for (const [i, [k, q]] of kde.entries()) {
     const pred = m.E.blds.length,
-      chtel = kv[L.indexOf(k)];
-    m.ctvrt(q, k, CTVRTE[k].cs);
+      chtel = kv[i];
+    m.kvota = chtel + (VOLNE.has(k) ? 0 : Math.min(zbyva, Math.max(0, CTVRTE[k].d[2] - chtel)));
+    m.ctvrt(q, k, CTVRTE[k].jm?.(m) ?? CTVRTE[k].cs);
     CTVRTE[k].f(m, q, K);
     zbyva += chtel - (m.E.blds.length - pred);
   }
@@ -513,6 +543,41 @@ function trhDopredu(E: Estate) {
   E.spots[j] = T[0];
 }
 /** Poslední úpravy: volná místa pro lidi, start na volné dlaždici, dveře bez překážek. */
+/** Čísla domů po ulicích: na jedné straně sudá, na druhé lichá, a jdou za sebou. `od` = které domy se číslují. */
+export function cisla(E: Estate, od = 0) {
+  const nove = E.blds.slice(od),
+    prvni = od ? Math.max(0, ...E.blds.slice(0, od).map(b => b.no)) + 1 : Math.min(...nove.map(b => b.no)),
+    kde = nove.map((b, i) => {
+      const x = b.x + (b.dir ? b.D : b.L) / 2,
+        z = b.z + (b.dir ? b.L : b.D) / 2;
+      let naj = [1e9, 0, i, i % 2];
+      E.roads.forEach((q, u) => {
+        const lezi = q[2] - q[0] > q[3] - q[1],
+          d = Math.hypot(Math.max(q[0] - x, 0, x - q[2]), Math.max(q[1] - z, 0, z - q[3]));
+        if (d < naj[0]) naj = [d, u, lezi ? x : z, +(lezi ? z > (q[1] + q[3]) / 2 : x > (q[0] + q[2]) / 2)];
+      });
+      return { b, ul: naj[1], a: naj[2], str: naj[3] };
+    });
+  kde.sort((p, q) => p.ul - q.ul || p.a - q.a);
+  const dal = [prvni + (prvni % 2), prvni + 1 - (prvni % 2)];
+  for (const { b, str } of kde) {
+    b.no = dal[str];
+    dal[str] += 2;
+  }
+  for (const e of E.entries) e.no = E.blds[e.b].no;
+}
+/** Domy stěnou na stěně: do sousedovy zdi se okna nedělají. */
+function slepeStiny(E: Estate) {
+  const O = (b: Bld): [number, number, number, number] => [b.x, b.z, b.x + (b.dir ? b.D : b.L), b.z + (b.dir ? b.L : b.D)];
+  for (const b of E.blds) {
+    const [x0, z0, x1, z1] = O(b),
+      S = E.blds
+        .filter(q => q !== b && q.kind !== 'jurta')
+        .map(q => [...O(q), Math.min(...(q.top || [q.floors]), q.floors)] as [number, number, number, number, number])
+        .filter(q => q[0] < x1 && q[2] > x0 - 1 && q[1] < z1 && q[3] > z0 - 1);
+    if (S.length) b.slep = S;
+  }
+}
 export function dokonci(m: Stavitel): Estate {
   const E = m.E,
     L = m.lvl;
@@ -539,9 +604,12 @@ export function dokonci(m: Stavitel): Estate {
     for (const [x, z] of [e.out, e.tiles[0], [a + (e.side === 'W' ? 1 : 0), b + (e.side === 'W' ? 0 : 1)]] as [number, number][])
       if (L.in(x, z)) L.solid[L.i(x, z)] = 0;
   }
+  slepeStiny(E);
+  cisla(E);
   m.prujdi(E.start);
   m.odeDveri();
   m.odeKoleji();
+  m.vyslapej();
   // kam se od příjezdu nedá dojít, tam lidé nebývají
   const D = L.dosah(E.start[0], E.start[1]);
   E.spots = E.spots

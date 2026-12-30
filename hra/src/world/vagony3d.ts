@@ -6,6 +6,8 @@ import { stav } from './auta-dily';
 import { kresliVuz } from './vozy-pancir';
 /** Rozteč vozů za lokomotivou. */
 export const ROZTEC = VAG_L + 0.75;
+/** Nástupní plošina se schůdky a lampou mezi posledním strojem a prvním vozem. */
+export const PLOSINA = 1.7;
 /** Zavřený vůz se středem v x, koly na zemi. */
 export function vuzZvenku(g: GB, id: string, x: number, o: { on?: boolean; up?: string[]; i?: number } = {}) {
   const v = VAG[id];
@@ -15,8 +17,10 @@ export function vuzZvenku(g: GB, id: string, x: number, o: { on?: boolean; up?: 
   g.t(x, 0, 0);
   const r0 = g.r,
     r = (g.r = rng(s)),
-    // okna podle toho, kde jsou uvnitř; u dveří se uhnou
-    okna = [...new Set(v.okna.map(q => Math.max(-4.15, Math.min(4.15, q + 0.5 - VAG_L / 2))))].filter((q, i, L) => !i || q - L[i - 1] > 0.92);
+    // okna podle toho, kde jsou uvnitř: tam se počítá od čela, model má čelo na +X; u dveří se uhnou
+    okna = [...new Set(v.okna.map(q => Math.max(-4.15, Math.min(4.15, VAG_L / 2 - q - 0.5))))]
+      .sort((a, b) => a - b)
+      .filter((q, i, L) => !i || q - L[i - 1] > 0.92);
   kresliVuz(g, r, id, okna, stav(r, { on: !!o.on, st: 62, up: o.up }), { ...o, f: x });
   g.r = r0;
   g.pop();

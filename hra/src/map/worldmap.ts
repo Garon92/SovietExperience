@@ -209,6 +209,39 @@ const soft = (p: P2[], n: number) => {
     );
   return p;
 };
+let JEZERA: [P2[][], P2[][]] | null = null;
+const jezera = (): [P2[][], P2[][]] =>
+  (JEZERA ||= [
+    M.lakes.map((r, i) => {
+      const p = dec(r);
+      return p.length > 40 ? p : spline(p, 9, 2.2, 50 + i, true);
+    }),
+    M.isles.map((r, i) => spline(dec(r), 6, 1, 5 + i, true))
+  ]);
+const uvnitr = (R: P2[], [x, y]: P2) => {
+  let v = false;
+  for (let i = 0, j = R.length - 1; i < R.length; j = i++) {
+    const [a, b] = R[i],
+      [c, d] = R[j];
+    if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a) v = !v;
+  }
+  return v;
+};
+/** Je to místo na mapě v jezeře? `o` = kolik km od břehu ještě vadí. */
+export const vJezere = (p: P2, o = 0): boolean => {
+  const [J, I] = jezera(),
+    jo = (q: P2) => J.some(r => uvnitr(r, q)) && !I.some(r => uvnitr(r, q));
+  return (
+    jo(p) ||
+    (o > 0 &&
+      [
+        [o, 0],
+        [-o, 0],
+        [0, o],
+        [0, -o]
+      ].some(([x, y]) => jo([p[0] + x, p[1] + y])))
+  );
+};
 /** Úsečky pro GPU: [ax, ay, aw, bx, by, bw] */
 const segs = (f: (add: (a: P2, aw: number, b: P2, bw: number) => void) => void) => {
   const o: number[] = [];
@@ -247,11 +280,7 @@ function geo(): Geo {
   };
   const land = M.land.map(r => dec(r)),
     ussr = obrysSvazu(),
-    lakes = M.lakes.map((r, i) => {
-      const p = dec(r);
-      return p.length > 40 ? p : spline(p, 9, 2.2, 50 + i, true);
-    }),
-    isles = M.isles.map((r, i) => spline(dec(r), 6, 1, 5 + i, true));
+    [lakes, isles] = jezera();
   const edge = (a: P2, b: P2) => (a[0] === b[0] && (a[0] === cx0 || a[0] === cx1)) || (a[1] === b[1] && (a[1] === cy0 || a[1] === cy1)),
     rings = (rs: P2[][], w = 0) =>
       segs(add => {

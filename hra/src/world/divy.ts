@@ -21,6 +21,7 @@ export interface Div {
   /** nejmenší město (počet domů), do kterého se to vejde */ od?: number;
   /** patří k vodě: stojí hned u břehu, a kde to nejde, svítí tam něco jiného */ breh?: 1;
   /** jen kde to dává smysl */ kde?: (o: { kraj: string; tags: string[]; id?: string }) => boolean;
+  /** nezáleží, odkud se na něj přijde: když se nevejde na šířku, stojí na výšku */ otoc?: 1;
   f: (d: Dej, r: Rng) => void;
 }
 const TEPLO = ['jih', 'kavkaz', 'asie', 'kazach', 'ukraj', 'povolzi'],
@@ -102,6 +103,7 @@ export const DIVY: Record<string, Div> = {
     w: 21,
     h: 11,
     od: 8,
+    otoc: 1,
     kde: o => !o.tags.includes('pristav'),
     f: d => {
       d('vrak_lode', 10.5, 4, 0, true);
@@ -118,6 +120,7 @@ export const DIVY: Record<string, Div> = {
     w: 26,
     h: 17,
     od: 14,
+    otoc: 1,
     f: (d, r) => {
       d('letoun', 13, 7.5, 0, true);
       for (let i = 0; i < 6; i++) d(i % 2 ? 'kufr' : 'kufry', 6 + i * 2.4, 14.5 + r.f(-0.5, 1), r.f(-0.4, 0.4));
@@ -539,7 +542,7 @@ export const DIVY: Record<string, Div> = {
       d('lucerna', 10.5, 1.6, 0, true);
       for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) d('lavice_skolni', 3.5 + i * 2.2, 4 + j * 2, 0);
       d('barel', 12.6, 5, 0, true);
-      d('kresby', 3, 10);
+      d('kresby_krida', 3, 10);
       d('detska_kola', 11.4, 9.6);
       d('#teplo', 7, 2.6);
     }
@@ -664,7 +667,14 @@ export function postavDiv(m: Stavitel, k: string, od: [number, number], stred: [
     V = hlubina(m.E),
     uVody = (a: number, b: number, w: number, e: number) => V.some(q => a - 4 < q[2] && a + w + 4 > q[0] && b - 4 < q[3] && b + e + 4 > q[1]);
   let D = divPodle(k),
-    p = D && m.volnyKout(D.w, D.h, ax, az, D.breh && uVody);
+    p = D && m.volnyKout(D.w, D.h, ax, az, D.breh && uVody),
+    otoc = false;
+  // velký objev se nevzdává napoprvé: zkusí se každé políčko, a kdo neváže na břeh, smí se i otočit
+  if (D && !p) p = m.volnyKout(D.w, D.h, ax, az, D.breh && uVody, 1);
+  if (D && !p && D.otoc) {
+    p = m.volnyKout(D.h, D.w, ax, az, undefined, 1);
+    otoc = !!p;
+  }
   for (let i = 0; i < M.length && !p; i++) {
     k = M[(h + i) % M.length];
     D = MALE[k];
@@ -674,7 +684,10 @@ export function postavDiv(m: Stavitel, k: string, od: [number, number], stred: [
   const n = m.E.props.length,
     [X, Z] = p,
     r = rng(hash(k + m.w + '/' + X + '/' + Z));
-  D.f((q, x, z, ry = 0, on) => {
+  const [W, H] = otoc ? [D.h, D.w] : [D.w, D.h];
+  D.f((q, x0, z0, ry0 = 0, on) => {
+    // otočená scéna: levý okraj je vpředu a všechno se pootočí s ním
+    const [x, z, ry] = otoc ? [z0, D!.w - x0, ry0 + PI / 2] : [x0, z0, ry0];
     if (q === '#jurta') {
       const b = m.dum('jurta', X + x - 3, Z + z - 3, 0, { ruin: 0, tesne: true });
       if (b) ((b.sv = 0xffa850), (b.klid = 1));
@@ -685,6 +698,6 @@ export function postavDiv(m: Stavitel, k: string, od: [number, number], stred: [
     m.vec(q, X + x, Z + z, ry, on === undefined ? {} : { on });
   }, r);
   for (const q of m.E.props.slice(n)) q.vl = true;
-  m.drzi(X - 1, Z - 1, X + D.w + 1, Z + D.h + 1);
-  return { k, x: Math.round(X + D.w / 2), z: Math.round(Z + D.h / 2) };
+  m.drzi(X - 1, Z - 1, X + W + 1, Z + H + 1);
+  return { k, x: Math.round(X + W / 2), z: Math.round(Z + H / 2) };
 }

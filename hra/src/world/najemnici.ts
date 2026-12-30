@@ -17,7 +17,18 @@ import { hash, rng, Rng } from '../core/rng';
 import type { Stav, StylBytu } from './stylbytu';
 const PI = Math.PI;
 /** Visí na zdi: skříň ani jiná vysoká věc před ně nesmí. */
-export const NASTENNE = new Set<string>(['kober_zed', 'radiotocka', ...NA_ZDI, ...NA_ZDI_PAMET, ...NA_ZDI_VEREJNE, 'otisky_zed']);
+export const NASTENNE = new Set<string>([
+  'kober_zed',
+  'radiotocka',
+  ...NA_ZDI,
+  ...NA_ZDI_PAMET,
+  ...NA_ZDI_VEREJNE,
+  'otisky_zed',
+  'p_lampa',
+  'p_nika',
+  'p_trubky',
+  'p_vpust'
+]);
 interface Kus {
   k: PropKind;
   /** posun, jen u skupinky */ u?: number;
@@ -849,8 +860,11 @@ export function zaridPokoj(F: Floor, R: Room, B: Flat, r: Rng, on: boolean, stav
     return;
   }
   if (stav === 'vybrany') {
+    // odvezli skoro všechno; jedna věc prozradí, komu byt patřil
+    const stopa = N.L.find(s => !s.startsWith('='));
     N = NAJEMNICI.prazdny;
     if (p === 'T') return koupelna(z);
+    if (p === 'L' && stopa) z.krok(stopa);
   }
   if (stav === 'propad') z.krok('propad | propad°');
   if (p === 'T') {
@@ -867,13 +881,15 @@ export function zaridPokoj(F: Floor, R: Room, B: Flat, r: Rng, on: boolean, stav
     }
   } else {
     // do kterého pokoje dát to, co nájemníka prozradí: hlavní je obývák, další pokoje mají vlastní nebo vypůjčené kroky
-    const V = N[druh as 'L'] || (p === 'S' ? N.L.slice(0, 3) : []);
+    const V = N[druh as 'L'] || (p === 'S' ? N.L.slice(0, 3) : []),
+      // linka už lednici má: druhá samostatná by tu stála navíc
+      dalsiLednice = (s: string) => /^(\d+% )?lednice/.test(s) && F.puts.some(q => q.room === R.id && q.k === ('lednice' as string));
     if (R.type === 'garsonka') {
       for (const s of N.L.slice(0, 4)) z.krok(s);
-      for (const s of ['=postel', '=jidlo', 'skrin @NW', '60% lednice @NW']) z.krok(s);
+      for (const s of ['=postel', '=jidlo', 'skrin @NW', '60% lednice @NW']) if (!dalsiLednice(s)) z.krok(s);
     } else {
-      for (const s of V) z.krok(s);
-      if (!N.jen?.includes(p)) for (const s of BEZNE[p]) if (!V.includes(s)) z.krok(s);
+      for (const s of V) if (!dalsiLednice(s)) z.krok(s);
+      if (!N.jen?.includes(p)) for (const s of BEZNE[p]) if (!V.includes(s) && !dalsiLednice(s)) z.krok(s);
     }
   }
 }

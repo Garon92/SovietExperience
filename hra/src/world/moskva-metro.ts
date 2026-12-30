@@ -340,7 +340,7 @@ const ZARIZENO: Zarizeni[] = [
     // Krasnyje Vorota: škola
     v: [
       ['regal_knihy', 11, 6],
-      ['kresby', 15, 8],
+      ['kresby_krida', 15, 8],
       ['piano', 20, 6],
       ['tabule', 26, 6],
       ['globus', 30, 6],
@@ -1109,7 +1109,7 @@ function vrata(g: GB, kov: string) {
   });
 }
 /** Ústí tunelu v boční zdi: vevnitř jen pár žeber a pak nic. */
-function usti(g: GB, z0: number, m: [string, string, string]) {
+function usti(g: GB, z0: number, m: [string, string, string], volno = true) {
   const n = 10,
     y = (k: number) => 0.9 + 2.3 * Math.sin((k / n) * PI),
     z = (k: number) => z0 + 1.5 - Math.cos((k / n) * PI) * 1.5;
@@ -1125,6 +1125,12 @@ function usti(g: GB, z0: number, m: [string, string, string]) {
     kv(g, a - 0.12, -1.05, z0, a, 2.7, z0 + 0.12, tm('#6a6258', s + 0.02));
   }
   g.quad([-6.6, -1.05, z0 + 3], [-6.6, -1.05, z0], [-6.6, 3.2, z0], [-6.6, 3.2, z0 + 3], '#050505');
+  if (volno) return;
+  for (let i = 1; i < 9; i++) kv(g, 0.02, -1.05, z0 + i / 3 - 0.025, 0.07, y(i * 1.11) + 0.05, z0 + i / 3 + 0.025, '#3b3d3c');
+  for (const q of [-0.4, 0.7]) kv(g, 0.01, q, z0 + 0.1, 0.09, q + 0.06, z0 + 2.9, '#3b3d3c');
+  kv(g, 0.08, 0.86, z0 + 0.75, 0.11, 1.36, z0 + 2.25, '#d8c25a', { j: 0.04 });
+  kv(g, 0.105, 0.94, z0 + 0.85, 0.12, 1.28, z0 + 2.15, '#2a2826');
+  g.at(0.125, 1.04, z0 + 1.5, g => napis(g, 'НЕТ ХОДА', 0.15, '#d8c25a', { hl: 0.01, t: 0.03 }), PI / 2);
 }
 /** Přední kolej: každá stanice si s ní poradila jinak. Nic vyššího než metr, ať je přes ni vidět. */
 const KOLEJ: ((g: GB, r: Rng, on: boolean) => void)[] = [
@@ -1418,8 +1424,17 @@ export function teloStanice(s: number, o: StavStanice): THREE.Group {
   kv(g, 0, 6.1, 0, 0.28, 6.5, MH_D, m[0]);
   if (S.c != null || s === 9) eskalator(g, m, sv, o.on);
   else vrata(g, m[2]);
-  usti(g, 0, m);
-  usti(g, 15, m);
+  // kudy se nikam nejde, tam je mříž a cedule
+  for (const [i, z0] of [
+    [0, 0],
+    [1, 15]
+  ])
+    usti(
+      g,
+      z0,
+      m,
+      TUNELY.some(T => (T.a === s && T.u[0] === i) || (T.b === s && T.u[1] === i))
+    );
   // plán metra na zdi u schodů
   kv(g, 0.02, 0.95, 12.55, 0.1, 2.75, 14.45, '#d9d2be', { j: 0.02 });
   for (const [a, b, c] of [
@@ -1475,6 +1490,7 @@ export function teloStanice(s: number, o: StavStanice): THREE.Group {
 // ═════════════ jak vypadá tunel ═════════════
 export interface StavTunelu {
   /** už se tudy chodí: svítí tu nouzové lampy */ on: boolean;
+  /** na mostě leží sníh */ snih?: boolean;
 }
 const PROFIL: P2[] = [
   [0, 0],
@@ -1613,7 +1629,8 @@ export function teloTunelu(t: number, o: StavTunelu): THREE.Group {
     const z = T.dr[0].b[0][1];
     for (let x = 0; x < MT_L; x += 1) {
       g.quad([x, 0, z + 2.6], [x + 1, 0, z + 2.6], [x + 1, 0, z - 2.6], [x, 0, z - 2.6], r.pick(['#4a4844', '#44423e', '#504d48']), { j: 0.1 });
-      if (r.ch(0.4)) g.quad([x, 0.012, z + 2.6], [x + 1, 0.012, z + 2.6], [x + 1, 0.012, z + 1.9], [x, 0.012, z + 1.9], '#c9d6de', { j: 0.05 });
+      if (r.ch(0.4) && o.snih)
+        g.quad([x, 0.012, z + 2.6], [x + 1, 0.012, z + 2.6], [x + 1, 0.012, z + 1.9], [x, 0.012, z + 1.9], '#c9d6de', { j: 0.05 });
     }
     draha(g, r, T.dr[0], [], { bez: true, barva });
     for (const [q, h] of [

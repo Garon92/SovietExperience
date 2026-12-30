@@ -32,8 +32,8 @@ export const JIZNI: Record<string, DefH> = {
         // dva sobi chybí: zbyly po nich prázdné saně, díra v plotě a stopy do lesa
         pryc(m, 'sobi_sane', 30, 42, 1, false);
         pryc(m, 'sobi_sane', 54, 38, 1, false);
-        m.vec('sane', 31, 42, 0.3);
-        m.vec('sane', 55, 39, 1.2);
+        m.vec('sane_naklad', 31, 42, 0.3);
+        m.vec('sane_naklad', 55, 39, 1.2);
         pryc(m, 'plot_latkovy', 80, 16, 2, false);
         m.pesina([72, 34], [77, 24], [80, 14], [88, 6], [94, 0]);
         m.pesina([76, 30], [81, 20], [83, 10], [98, 0]);
@@ -72,7 +72,7 @@ export const JIZNI: Record<string, DefH> = {
       false,
       2.4
     );
-    m.vec('sane', k[0] + 6, k[1] + 6, 0.7);
+    m.vec('sane_naklad', k[0] + 6, k[1] + 6, 0.7);
     m.vec('lucerna', k[0] - 4, k[1] + 1, 0, { on: !po });
     m.pesina([m.w - 16, z], [80, 60], [58, 48], k);
     m.poli('smrk', q(2, 2, m.w - 2, 16), 22);
@@ -1696,7 +1696,7 @@ export const JIZNI: Record<string, DefH> = {
 /** Vysílač kraje: stožár, dům se studiem a kolem to, co v kraji roste a stojí. */
 const MISTNI: Record<string, [string, number, number][]> = {
   sever: [
-    ['sane', 62, 36],
+    ['sane_naklad', 62, 36],
     ['ledove_bloky', 30, 38]
   ],
   stred: [

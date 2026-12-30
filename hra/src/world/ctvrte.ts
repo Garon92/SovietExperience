@@ -31,9 +31,33 @@ export const zbytek = (q: Ctv, z: number, x = 0): Ctv => ({ ...q, x0: q.x0 + x, 
 /** Pěšina od vchodu k jižnímu okraji nebo k bodu. */
 export const kVchodu = (m: Stavitel, b: Bld | null, kam: P2, sec = 0) => {
   if (!b) return;
-  const v = m.vchod(b, Math.min(sec, b.tpl.length - 1));
-  m.pesina([v[0], v[1] + 1], [(v[0] + kam[0]) / 2 + m.r.f(-3, 3), (v[1] + kam[1]) / 2], kam);
+  m.odDveri(b, kam, sec);
 };
+/** Čím se jedna zóna u elektrárny liší od druhé. Pouť s ruským kolem má jen Pripjať a pár dalších měst, a nikdy ne to, které má kolo jako noční objev. */
+function objevZony(m: Stavitel, x: number, z: number) {
+  const r = m.r,
+    co = m.jm === 'ПРИПЯТЬ' ? 'pout' : r.w({ pout: m.div === 'kolo' ? 0 : 1, vratnice: 3, sledovani: 3, odvoz: 3 });
+  if (co === 'pout') m.vec('ruske_kolo', x, z, 0, { on: r.ch(0.3) });
+  else if (co === 'vratnice') {
+    // vrátnice, na které zůstalo rozsvíceno
+    m.vec('boudicka_straz', x - 5, z, 0, { on: true });
+    m.vec('zavora', x, z + 1);
+    m.vec('hlidkova_vez', x + 5, z, 0, { on: true });
+    m.vec('zil', x + 1, z + 5, 0, { on: r.ch(0.6) });
+    m.pas('drat_ostnaty', x - 8, z - 3, x + 7, z - 3, 3, 0, { sance: 0.8 });
+  } else if (co === 'sledovani') {
+    m.vec('radar', x + 3, z, 0, { on: true });
+    m.vec('stan_voj', x - 5, z + 1, 0, { on: r.ch(0.5) });
+    m.vec('sudy_voda', x - 1, z + 4);
+    m.vec('cedule_zareni', x - 1, z - 2);
+  } else {
+    // autobusy, které přijely pro lidi, a zavazadla, která se do nich nevešla
+    m.vec('autobus', x, z - 2, 0, { on: r.ch(0.4) });
+    m.vec('autobus', x - 2, z + 3, 0, { broken: r.ch(0.5) });
+    m.vec('zavazadla', x + 6, z + 1);
+    m.vec('detska_kola', x - 8, z + 1);
+  }
+}
 /** Zeleň a harampádí po celé čtvrti; volá se až nakonec. */
 export const zaroste = (m: Stavitel, q: Ctv, K: Stavebnice, stromu: number, drob: number) => {
   m.potom(() => stopy(m, q, kolikStop(m, q)));
@@ -141,6 +165,7 @@ export const spoj = (m: Stavitel, L: (Bld | null)[], q: Ctv) => {
 };
 export interface CtvrtDef {
   cs: string;
+  /** jméno podle města, když se tatáž čtvrť jinde jmenuje jinak */ jm?: (m: Stavitel) => string;
   min: [number, number];
   /** kolik domů unese: nejmíň, obvykle, nejvíc */ d: [number, number, number];
   f: Ctvrt;
@@ -498,7 +523,7 @@ export const CTVRTE: Record<string, CtvrtDef> = {
       m.dlazba(X + 4, cz + 2, X + W - 4, cz + 4.6);
       for (let i = 0; i < 6; i++) m.vec('lavicka', X + 8 + i * ((W - 14) / 5), cz + 0.5);
       for (let i = 0; i < 4; i++) m.lampa(X + 12 + i * ((W - 20) / 3), cz + 6, 0, r.ch(0.3));
-      m.vec('stanek_melouny', cx + 6, cz + 12, 0, { on: true });
+      m.vec('stanek_melouny', cx + 6, cz + 12, 0, m.E.obd === 0 ? { txt: 'zima' } : { on: true });
       m.misto(cx, cz + 9, 'park');
       m.misto(X + 12, cz + 13, 'park');
       spoj(m, [k], q);
@@ -891,17 +916,31 @@ export const CTVRTE: Record<string, CtvrtDef> = {
       const { X, Z, W, H, cx } = R(q),
         r = m.r,
         a = m.dum('sklad', X + 4, Z + 4, 0),
-        b = m.dum(r.pick(['sklad', 'drevak', 'tovarna'] as BK[]), X + 32, Z + 4, 0),
-        l = m.dum('lod', X + W - 30, Z + H - 14, 0);
+        druhy = r.pick(['sklad', 'drevak', 'tovarna'] as BK[]),
+        lod = () => m.dum('lod', X + W - 30, Z + H - 14, 0),
+        // když zbývá poslední dům, má přednost loď, do které se dá vlézt, před druhým stejným skladem
+        l0 = druhy === 'sklad' && m.kvota === 1 ? lod() : null,
+        b = m.dum(druhy, X + 32, Z + 4, 0),
+        l = l0 || lod();
       m.dlazba(X + 2, Z + 18, X + W - 2, Z + H - 1, 210);
-      m.vec('jerab', X + 9, Z + H - 8, 0, { on: true });
+      // první jeřáb stojí na hraně a výložník má nad vodou, druhý slouží bednám
+      if (!m.vec('jerab', X + 9, Z + H - 4, q.voda === 'J' ? PI : 0, { on: true })) m.vec('jerab', X + 9, Z + H - 8, 0, { on: true });
       m.vec('jerab', X + 24, Z + H - 8, 0, { on: r.ch(0.4) });
       for (let i = 0; i < 6; i++) m.vec('kontejnery', X + 8 + (i % 4) * 7.5 + r.f(0, 1), Z + 21 + Math.floor(i / 4) * 5, 0);
       m.vec('site', cx + 12, Z + 22);
       m.vec('site', cx + 16, Z + 22);
       m.vec('lodka', X + W - 8, Z + 24, PI / 2);
       m.vec('susak_ryb', X + W - 14, Z + 24);
-      m.vec('majak', X + W - 5, Z + 8, 0, { on: true });
+      // maják má být vidět z moře: když je u domů plno, stoupne si na hranu nábřeží
+      for (const [x, z] of [
+        [X + W - 5, Z + 8],
+        [X + W - 4, Z + H - 4],
+        [X + 36, Z + H - 4],
+        [X + 4, Z + H - 15],
+        [X + W - 4, Z + H - 18],
+        [cx + 2, Z + H - 5]
+      ])
+        if (m.vec('majak', x, z, 0, { on: true })) break;
       m.vec('barel', cx + 4, Z + 26, 0, { on: true });
       m.misto(cx + 6, Z + 27, 'pristav');
       m.misto(X + W - 18, Z + 27, 'pristav');
@@ -947,7 +986,7 @@ export const CTVRTE: Record<string, CtvrtDef> = {
       m.vec('chladici_vez', X + 10, Z + 10, 0, { on: true });
       const a = m.dum('elektrarna', X + 22, Z + 4, 0, { name: 'АЭС' }),
         b = H > 54 ? m.dum('p5', X + 4, Z + H - 14, 0, { n: 2, ruin: 0.75 }) : null;
-      m.vec('ruske_kolo', X + W - 12, cz + 6, 0, { on: r.ch(0.3) });
+      objevZony(m, X + W - 12, cz + 6);
       for (const [x, z] of [
         [cx - 14, cz],
         [cx + 4, cz + 12],
@@ -968,17 +1007,26 @@ export const CTVRTE: Record<string, CtvrtDef> = {
   },
   kosmicka: {
     cs: 'Raketový polygon',
+    jm: m => (m.tags.has('vesmir') ? 'Raketový polygon' : 'Pátrací základna'),
     min: [56, 46],
     d: [2, 2, 2],
     f(m, q, K) {
       const { X, Z, W, H, cx, cz } = R(q),
         r = m.r;
       m.dlazba(X + 2, Z + 2, X + 22, Z + 20, 230);
-      m.vec('rampa', X + 11, Z + 10, 0, { txt: 'bez' });
+      // odkud se létalo, tam stojí rampa. Jinde na stepi se jen hledalo, co spadlo zpátky
+      if (m.tags.has('vesmir')) m.vec('rampa', X + 11, Z + 10, 0, { txt: 'bez' });
+      else {
+        m.vec('vrtulnik', X + 10, Z + 8, 0, { broken: r.ch(0.6) });
+        m.vec('stan_voj', X + 5, Z + 16, 0, { on: true });
+        m.vec('radar', X + 17, Z + 16, 0, { on: true });
+        m.vec('vetrnik', X + 21, Z + 4, 0, { on: true });
+        m.misto(X + 11, Z + 16, 'letiste');
+      }
       const a = m.dum('hangar', X + 26, Z + 4, 0),
         b = m.dum('laborator', X + W - 30, Z + H - 15, 0);
       m.vec('antena_talir', X + W - 7, Z + 8, 0, { on: true });
-      m.vec('antena_talir', X + W - 7, Z + 18);
+      if (m.tags.has('vesmir')) m.vec('antena_talir', X + W - 7, Z + 18);
       m.vec('stupen_rakety', cx - 8, cz + 3);
       m.vec('stupen_rakety', X + 10, Z + H - 8, PI / 2);
       m.vec('cisterna', X + 6, Z + 26);
@@ -1090,7 +1138,7 @@ export const CTVRTE: Record<string, CtvrtDef> = {
       m.pas(K.strom[0][0], cx - 8, Z + 24, cx - 8, Z + H - 4, 6);
       m.pas(K.strom[0][0], cx + 8, Z + 24, cx + 8, Z + H - 4, 6);
       for (let i = 0; i < 4; i++) m.vec('lavicka', cx - 12 + i * 8, cz + 7);
-      m.vec('stanek_melouny', cx + 14, cz + 10, 0, { on: true });
+      m.vec('stanek_melouny', cx + 14, cz + 10, 0, m.E.obd === 0 ? { txt: 'zima' } : { on: true });
       m.misto(cx + 4, cz + 9, 'park');
       m.misto(X + 10, cz + 9, 'park');
       m.lampa(cx - 5, Z + 24, 0, true);

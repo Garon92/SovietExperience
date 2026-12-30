@@ -12,7 +12,7 @@ import { ic } from './kit';
 import { lezi, mujClovek, stavZdravi } from '../game/parta';
 import { naladaCs } from '../game/druh';
 import { stavStroje } from './stroj';
-import { LOZ_CS, NA_HALDE, Lozisko } from '../data/vyroba';
+import { jmHaldy, naHalde, type Lozisko } from '../data/vyroba';
 import { darPod } from '../game/kulisy';
 import { radkyDaru } from '../game/dary';
 import { sanceOmracit, smiOmracit, uspany } from '../game/umim';
@@ -232,13 +232,13 @@ export class Ukazatel {
       k = 'h' + c.h.x + ',' + c.h.z;
       cur = 'pointer';
       this.rohy(c.h.x, c.h.z, 3, 3, Y, BARVY.stroj);
-      const h = c.h as { x: number; z: number; k: Lozisko; q?: number };
+      const h = c.h as { x: number; z: number; k: Lozisko; q?: number; dil?: 1 };
       say = () => ({
-        ic: ic(NA_HALDE[h.k]?.ic || 'hammer'),
-        h: LOZ_CS[h.k] || 'Halda',
+        ic: ic(naHalde(h)?.ic || 'hammer'),
+        h: jmHaldy(h),
         p: 'Ber to rukama, nebo hned vedle postav rypadlo.',
         r: h.q && h.q > 1 ? [['bohaté', '×' + String(h.q).replace('.', ',')] as [string, string]] : [],
-        d: 'Klik: ' + (NA_HALDE[h.k]?.l || 'kopat').toLowerCase() + '.'
+        d: 'Klik: ' + (naHalde(h)?.l || 'kopat').toLowerCase() + '.'
       });
     } else if (!G.floor && (dar = darPod(G.city, c.x, c.z)) && G.sees(dar)) {
       const D = dar;

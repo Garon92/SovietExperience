@@ -31,7 +31,7 @@ import {
   um,
   pocasi
 } from '../core/state';
-import { KULOMET, KOPANI, NA_HALDE, Lozisko, VEZ, DELO, REFLEKTOR, STUPNE, UKLID, STROMY, praceUklidu, zbranV } from '../data/vyroba';
+import { KULOMET, KOPANI, naHalde, Lozisko, VEZ, DELO, REFLEKTOR, STUPNE, UKLID, STROMY, praceUklidu, zbranV } from '../data/vyroba';
 import { PROPS, propBox } from '../world/props';
 import { silaN } from './vyzkum';
 import { HORI, JIDLO_STROJE, Jak, TAHY, Tah } from '../data/najezdy';
@@ -269,7 +269,7 @@ export class Dvur extends Game {
       this.lock = true;
       this.me.play('attack');
       audio.sfx('dig');
-      const ok = await this.ui.busy(1500, NA_HALDE[h.k as Lozisko]?.d || 'Kopu');
+      const ok = await this.ui.busy(1500, naHalde(h)?.d || 'Kopu');
       this.lock = false;
       this.me.play('idle');
       if (!ok || this.mode !== 'volno' || !odpracuj(this as never, 15)) return;

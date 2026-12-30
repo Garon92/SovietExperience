@@ -97,7 +97,7 @@ export const VELKE: Velky[] = [
         ),
         dal('Dveře se zavřely úplně potichu.', 'Mám vlastní zimu')
       ],
-      dar: ['sane', 'Sáňky ze Závětří. Někdo na nich pořád jezdí.']
+      dar: ['sanky', 'Sáňky ze Závětří. Někdo na nich pořád jezdí.']
     }
   ),
   H(

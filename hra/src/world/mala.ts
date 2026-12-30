@@ -8,7 +8,7 @@ import { SEVERNI, DefH, doboku, nalezy, odvezeno } from './hlasova';
 import { JIZNI, VYSILAC } from './hlasova2';
 import type { Sezona } from './sezona';
 import type { MestoO } from './mesto2';
-import { q, kPrichodu, prijezd, okolo } from './mala-pomoc';
+import { q, auta, kPrichodu, prijezd, okolo } from './mala-pomoc';
 import { ROZMER, vystaviste } from './moskva-vystava';
 import { TRATOVA } from './mala-trat';
 import { ZACATECNI } from './mala-zacatky';
@@ -31,15 +31,46 @@ const ct =
     m.ctvrt(a, id, cs ?? CTVRTE[id].cs);
     CTVRTE[id].f(m, a, K);
   };
+/** Co k velké stodole patří: sad, dřevo na zimu, nebo výběh. Každá vesnice má to svoje. */
+function statek(m: Stavitel, K: KrajStav, a: Ctv) {
+  const r = m.r,
+    cx = (a.x0 + a.x1) / 2,
+    cz = (a.z0 + a.z1) / 2,
+    brana = { dir: 0.12, mezery: [{ s: 'S' as const, a: cx, w: 5 }] };
+  if (a.z1 - a.z0 < 14) return;
+  const co = r.w({ sad: 3, drevo: 2, vybeh: 3 });
+  if (co === 'sad') {
+    m.plot(K.plot, a.x0, a.z0, a.x1, a.z1, brana);
+    for (let z = a.z0 + 5; z < a.z1 - 3; z += 7) for (let x = a.x0 + 4; x < a.x1 - 2; x += 7) if (r.ch(0.85)) m.vec('jablon', x, z, r.f(0, 6));
+    m.kolem('vcelin', cx, a.z0 + 4, 7, 2, { R2: 3 });
+  } else if (co === 'drevo') {
+    for (let i = 0; i < 4; i++) m.vec('klady', a.x0 + 5 + (i % 2) * 8, a.z0 + 6 + Math.floor(i / 2) * 6, 0, { broken: r.ch(0.3) });
+    m.vec('drevnik', a.x0 + 5, a.z1 - 4);
+    m.vec('drevnik', a.x0 + 13, a.z1 - 4);
+    m.kolem('parez', cx, cz, 8, 4);
+  } else {
+    m.plot(K.plot, a.x0, a.z0, a.x1, a.z1, brana);
+    m.hlina(a.x0 + 1, a.z0 + 1, a.x1 - 1, a.z1 - 1, 210);
+    m.vec('stoh', a.x0 + 5, a.z0 + 5);
+    m.vec('stoh', a.x0 + 10, a.z0 + 4);
+    m.vec('kolna', a.x1 - 5, a.z0 + 5);
+    m.vec('vuz', cx, cz + 2, 0);
+  }
+}
 export const LAYOUT: Record<string, Def> = {
   vesnice: {
-    w: [104, 122],
+    w: [126, 142],
     h: [84, 96],
     f(m, K) {
       const r = m.r,
         z = m.h - 12,
-        kx = Math.round(m.w * r.f(0.4, 0.6));
+        // u příjezdu má místo stodola a co k ní patří, vesnice je až za ní
+        W = m.w - 26,
+        kx = Math.round(W * r.f(0.4, 0.6));
       prijezd(m, z, { hlina: true });
+      const st = m.dum('stodola', W + 3, z - 19, 0);
+      kPrichodu(m, st, [W - 2, z]);
+      statek(m, K, q(W + 1, 5, m.w - 3, z - 22));
       m.silnice(kx - 2, 6, kx + 2, z + 1, { hlina: true, chodnik: false });
       const kostel = r.ch(0.5);
       ct('chalupy', q(4, 4, kx - 5, z - 3))(m, K, null as any);
@@ -48,15 +79,13 @@ export const LAYOUT: Record<string, Def> = {
         kPrichodu(m, b, [kx, 30]);
         for (let i = 0; i < 9; i++) m.vec('hrob', kx + 28 + (i % 3) * 3, 8 + Math.floor(i / 3) * 4);
         m.misto(kx + 16, 27, 'kostel');
-        ct('chalupy', q(kx + 5, 32, m.w - 4, z - 3))(m, K, null as any);
-      } else ct('chalupy', q(kx + 5, 4, m.w - 4, z - 3))(m, K, null as any);
+        ct('chalupy', q(kx + 5, 32, W - 2, z - 3))(m, K, null as any);
+      } else ct('chalupy', q(kx + 5, 4, W - 2, z - 3))(m, K, null as any);
       m.vec('studna', kx + 4, Math.round(z / 2));
       m.vec('zastavka', kx + 9, z - 3);
       m.vec('rozhlas', kx - 4, z - 4, 0, { on: true });
       ohen(m, kx + 6, z - 6, 'ves');
       m.vec(r.pick(['traktor', 'vuz', 'kombajn']), kx, z * 0.35, PI / 2);
-      const st = m.dum('stodola', 6, z - 14, 0) || m.dum('stodola', m.w - 30, z - 14, 0);
-      kPrichodu(m, st, [kx, z]);
       okolo(m, K, 8, 5);
     }
   },
@@ -73,7 +102,7 @@ export const LAYOUT: Record<string, Def> = {
         h = m.dum(r.pick(['drevak', 'gastronom'] as BK[]), 6, 8, 0, { n: 1 }),
         g = r.ch(0.6) ? m.dum('sklad', m.w - 32, 6, 0) : null;
       for (let i = 0; i < 6; i++)
-        if (r.ch(0.8)) m.vec(r.pick(K.ulice), cx - 18 + i * 7, z - 5 + r.f(-1, 1), r.ch(0.5) ? PI / 2 : 0, { broken: r.ch(0.4) });
+        if (r.ch(0.8)) m.vec(r.pick(auta(K)), cx - 18 + i * 7, z - 5 + r.f(-1, 1), r.ch(0.5) ? PI / 2 : 0, { broken: r.ch(0.4) });
       m.vec('cisterna', cx + 20, z - 24);
       m.vec('cisterna', cx + 20, z - 18, 0, { broken: true });
       m.vec('stozar_vn', 8, 26);
@@ -351,7 +380,10 @@ export const LAYOUT: Record<string, Def> = {
       // havarované letadlo odtáhli z dráhy na kraj, ať je kde přistát
       for (const x of [48, 60, 72, 30]) if (m.vec('an2', x, rz - 8, 0, { broken: true })) break;
       m.vec('vrtulnik', m.w - 34, rz + 5, 0, { broken: true });
-      m.vec('stupen_rakety', 24, rz - 6);
+      // kus rakety spadne na letiště málokdy, vrak vrtulníku nebo větrný rukáv je k vidění častěji
+      if (r.ch(0.12)) m.vec('stupen_rakety', 24, rz - 6);
+      else if (r.ch(0.5)) m.vec('kontejnery', 24, rz - 6);
+      else m.vec('traktor', 24, rz - 6, 0, { broken: r.ch(0.5) });
       m.vec('cisterna', m.w - 10, rz - 8);
       m.vec('cisterna', m.w - 16, rz - 8);
       m.vec('radar', m.w - 8, 30, 0, { on: true });
@@ -565,6 +597,9 @@ export const LAYOUT: Record<string, Def> = {
       m.sp.blob(34, 30, 16, 3, 240);
       m.sp.blob(34, 30, 24, 1, 220);
       m.sp.blob(m.w - 34, 40, 12, 3, 220);
+      // ústav i chalupy tu stály dřív, než to spadlo: kolem nich se teprve hledá místo pro trosky
+      const l = m.dum('laborator', 60, z - 24, 0, { ruin: 0.5 }) || m.dum('drevak', 62, z - 22, 0, { n: 1 });
+      kPrichodu(m, l, [m.w / 2, z]);
       m.vec('stupen_rakety', 34, 28, 0, { on: true });
       m.vec('stupen_rakety', m.w - 34, 38, PI / 2);
       m.vec('stupen_rakety', 56, 14, 0, { broken: true });
@@ -580,8 +615,6 @@ export const LAYOUT: Record<string, Def> = {
         [m.w / 2, z - 4]
       );
       void D;
-      const l = m.dum('laborator', 60, z - 26, 0, { ruin: 0.5 }) || m.dum('drevak', 62, z - 24, 0, { n: 1 });
-      kPrichodu(m, l, [m.w / 2, z]);
       m.vec('stan_voj', 20, z - 12, 0, { on: true });
       m.vec('zil', 34, z - 8, 0, { broken: true });
       m.vec('cedule_zareni', 26, 40);
@@ -635,12 +668,26 @@ export const LAYOUT: Record<string, Def> = {
     f(m, K) {
       const z = m.h - 12;
       prijezd(m, z);
-      ct('hutni', q(3, 3, 78, z - 3), 'Slévárna')(m, K, null as any);
+      // sklad i domek mají místo jisté; vlečka vede ze slévárny až ven a u ní se nakládá
       const d = m.dum('drevak', 86, 8, 0, { n: 1 }),
-        e = m.dum('sklad', 84, 30, 0);
+        e = m.dum('sklad', 81, 30, 0);
+      m.kolej(78, z - 8, m.w, z - 8);
+      ct('hutni', q(3, 3, 78, z - 3), 'Slévárna')(m, K, null as any);
+      m.kolem(
+        [
+          ['ingoty', 3],
+          ['bedna', 2],
+          ['halda_uhli', 1]
+        ],
+        96,
+        z - 13,
+        9,
+        5,
+        { R2: 2 }
+      );
       kPrichodu(m, d, [82, z]);
       kPrichodu(m, e, [82, z]);
-      ohen(m, 94, z - 8, 'tovarna');
+      ohen(m, 90, z - 4, 'tovarna');
       okolo(m, K, 6, 5);
     }
   },

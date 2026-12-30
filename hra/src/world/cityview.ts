@@ -346,7 +346,7 @@ export class CityView {
             p.z,
             g => {
               if (p.s) g.s(p.s);
-              addProp(g, p.k, p.seed, { on: p.on, broken: p.broken, txt: p.txt, skl: p.skl });
+              addProp(g, p.k, p.seed, { on: p.on, broken: p.broken, txt: p.txt, skl: p.skl, ...(p.osa && { bezKoleji: true }) });
             },
             p.ry
           );

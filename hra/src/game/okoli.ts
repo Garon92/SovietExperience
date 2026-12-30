@@ -51,11 +51,11 @@ const VECI: [string, number, 1?][][] = [
   [
     ['houpacka', 13],
     ['piskoviste', 15],
-    ['kocarek', 5],
+    ['kocarek_venku', 5],
     ['stanek', 17, 1],
     ['lavicka', 12],
     ['lampa_ulice', 16, 1],
-    ['hracky', 14],
+    ['hracky_venku', 14],
     ['sanky', 9],
     ['stul_pingpong', 18],
     ['snura', 18]
@@ -66,7 +66,7 @@ const VECI: [string, number, 1?][][] = [
     ['kolotoc', 19],
     ['sachy', 15],
     ['altan', 22],
-    ['kocarek', 7],
+    ['kocarek_venku', 7],
     ['lavicka', 20],
     ['lampa_ulice', 28, 1],
     ['zelnik', 24],
@@ -83,7 +83,7 @@ const VECI: [string, number, 1?][][] = [
 ];
 /** Co patří jen k zimě nebo jen k teplu. */
 const ZIMNI = new Set(['snehulak', 'sanky']),
-  LETNI = new Set(['kolo', 'hracky']);
+  LETNI = new Set(['kolo', 'hracky_venku']);
 const mrzne = () => temp() < 1;
 /** Kde je znát, že se tu žije: doma, a pak v každé osadě, kde někdo bydlí. */
 const jeZivo = (c: City) => c.id === domov() || (maDomov(c) && !!c.lidi);
@@ -211,10 +211,14 @@ export function oblecDomov(c: City, E: Estate) {
     VECI[s].forEach(([k, q, on], i) => {
       if (ZIMNI.has(k) ? !mrzne() : LETNI.has(k) && mrzne()) return;
       const r = rng(hash(c.seed + '/okoli/' + s + '/' + i)),
-        // velký dvůr se rozlévá i k dalším domům
-        e = s > 2 && V.length > 1 ? V[(i + s) % V.length] : en,
-        a = (e === en ? smer : ven(E, e)) + r.f(-1.45, 1.45),
-        p = misto(s + ':' + i, k, e.out[0] + Math.cos(a) * q, e.out[1] + Math.sin(a) * q, 16);
+        u = r.f(-1.45, 1.45),
+        kolem = (e: Entry, max: number) => {
+          const a = (e === en ? smer : ven(E, e)) + u;
+          return misto(s + ':' + i, k, e.out[0] + Math.cos(a) * q, e.out[1] + Math.sin(a) * q, max);
+        },
+        // velký dvůr se rozlévá i k dalším domům, ale to největší musí být vidět od vlastních dveří
+        e = s > 2 && s < 5 && V.length > 1 ? V[(i + s) % V.length] : en,
+        p = kolem(e, 16) || (s > 4 && V.length > 1 ? kolem(V[(i + s) % V.length], 16) : null);
       dej(s + ':' + i, k, p, !!on);
     });
   // než dvůr dostane to největší, je vidět, že na něm někdo staví

@@ -546,6 +546,8 @@ export function uvodTick(G: Game, dt: number) {
     if (m > 16 * 60 && m < VECER) doVecera(G, VECER - m);
     return krok(G, 'vecer');
   }
+  // svíčka, která u okna už nestojí, k němu nedovede: první večer jde dál bez toho pohledu
+  if (k === 'okno' && G.floor && G.isHome() && !uOkna(G.floor)) return krok(G, S.goals.krabice ? 'vchod' : 'skrine');
   if (k === 'skrine' && (S.goals.krabice || !skrin(G))) return krok(G, 'vchod');
   // proud, který už jde, nikdo hledat nemusí
   if (k === 'vchod' && opravitJde(G as any, G.c.base.b, G.c.base.sec)) return krok(G, 'vecer');

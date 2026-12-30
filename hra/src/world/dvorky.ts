@@ -93,7 +93,7 @@ export const STOPY: Record<string, Vyjev> = {
     d: 4,
     v: m => (m.ruin > 0.3 ? 6 + m.ruin * 12 : 0),
     f(m, x, z, s) {
-      m.vec('barikada', x, z);
+      m.vec('barikada_ulice', x, z);
       m.vec('pytle', x + s * 4, z + 0.5);
       m.vec('jezek', x - s * 4, z);
       m.vec('barel', x, z - 2, 0, { on: m.r.ch(0.4) });
@@ -105,7 +105,7 @@ export const STOPY: Record<string, Vyjev> = {
     v: () => 9,
     f(m, x, z, s) {
       m.vec('detska_kola', x - s * 1.5, z - 1);
-      m.vec('kresby', x + s * 0.5, z + 1);
+      m.vec('kresby_krida', x + s * 0.5, z + 1);
     }
   },
   lod: {
@@ -262,7 +262,7 @@ export const DVORY: Record<string, Vyjev> = {
       m.vec('svatba', x + 3, z - 1, 0, { on });
       m.vec('altan', x + s * 1, z - 4.5 - 1, 0, { on });
       m.vec('gramofon', x - s * 6, z - 1);
-      m.vec('kresby', x, z + 3.5);
+      m.vec('kresby_krida', x, z + 3.5);
       m.vec('zigulik', x + s * 5, z + 4, 0);
       m.misto(x - s * 4, z + 3, 'barel');
     }
@@ -290,8 +290,9 @@ export const DVORY: Record<string, Vyjev> = {
       const on = m.r.ch(0.5);
       m.vec('kinecko', x, z - 1, 0, { on });
       m.vec('generator', x + s * 3.5, z + 1, 0, { on });
-      for (let i = -1; i < 2; i++) m.vec('lavicka', x + i * 3, z + 2.5, PI);
+      // nejdřív prodejna, lavičky se srovnají podle ní
       m.vec('kiosek', x - s * 5, z + 2);
+      for (let i = -1; i < 2; i++) m.vec('lavicka', x + i * 3 + (i === -s ? s : 0), z + 2.5, PI);
       m.misto(x + s * 2, z + 4, 'hriste');
     }
   },
@@ -368,11 +369,11 @@ export const DVORY: Record<string, Vyjev> = {
     v: () => 11,
     f(m, x, z, s) {
       m.vec('vanocka', x, z, 0, { on: m.r.ch(0.7) });
-      m.kolem('lavicka', x, z, 4, 4, { ry: () => (m.r.int(0, 3) * PI) / 2 });
       m.vec('snehulaci', x - s * 5, z + 2);
       m.vec('stanek', x + s * 5, z - 2);
       m.vec('stanek', x + s * 5, z + 1);
       m.vec('sachy', x - s * 4, z - 3);
+      m.kolem('lavicka', x, z, 4, 4, { ry: () => (m.r.int(0, 3) * PI) / 2 });
       m.misto(x + 2, z + 4, 'hriste');
     }
   },
@@ -382,8 +383,8 @@ export const DVORY: Record<string, Vyjev> = {
     v: m => (m.ruin > 0.3 ? 6 + m.ruin * 18 : 0),
     f(m, x, z, s) {
       m.hlina(x - 9, z - 1, x + 9, z + 3, 225);
-      m.vec('barikada', x - 5, z);
-      m.vec('barikada', x + 1, z);
+      m.vec('barikada_ulice', x - 5, z);
+      m.vec('barikada_ulice', x + 1, z);
       m.vec('konvoj', x + 8, z - 3, PI / 2);
       m.vec('hnizdo', x - 2, z - 3);
       m.vec('hnizdo', x + 4, z - 3);
@@ -414,7 +415,7 @@ export const DVORY: Record<string, Vyjev> = {
       m.vec('tabule', x, z - 4, 0);
       m.vec('ponk', x + s * 3, z - 4);
       for (let j = 0; j < 3; j++) for (let i = -2; i < 3; i++) if (i || j) m.vec('lavice_skolni', x + i * 2, z - 1 + j * 2, 0);
-      m.vec('kresby', x - s * 5, z + 4);
+      m.vec('kresby_krida', x - s * 5, z + 4);
       m.vec('globus', x - s * 3, z - 4);
       m.vec('barel', x + s * 6, z - 1, 0, { on: true });
       m.misto(x + s * 5, z + 2, 'hriste');
@@ -526,7 +527,7 @@ function podDomem(m: Stavitel, b: Bld, o: NonNullable<ReturnType<typeof osudDomu
     m.sp.blob(x, z, o.d === 'otevreny' ? 5 : 3.4, 3, JEN_SPALENE);
     if (o.d === 'otevreny') dej('sut_velka', um, 2.6, 3.4);
     dej('panel_lezi', um + r.f(-1.5, 1.5), o.d === 'otevreny' ? 5.6 : 2, 2.2, r.ch(0.4) ? PI / 2 : 0);
-    if (o.d !== 'panel' && r.ch(0.7)) dej(r.pick(['ohen_nabytek', 'zavazadla', 'barikada']), um + r.f(-3, 3), 7, 2.6);
+    if (o.d !== 'panel' && r.ch(0.7)) dej(r.pick(['ohen_nabytek', 'zavazadla', 'barikada_ulice']), um + r.f(-3, 3), 7, 2.6);
   } else if (o.d === 'zavej') zavri(2, 1);
   else if (o.d === 'leseni') {
     zavri(1, 0);

@@ -1,6 +1,7 @@
 // Ložiska: kromě hald u domova leží po městě ještě pár větších. Nejbližší je chudé, čím dál od domova, tím bohatší.
 // Leží vždycky na dostřel od nějakého vchodu: kdo ho ovládne, může u ložiska stavět.
 import { vTrati } from './trat-mesta';
+import { naMekkem } from './stavitel';
 import type { City } from '../core/state';
 import type { Estate, HaldaDruh, Entry } from './estate';
 import type { P2 } from './level';
@@ -25,6 +26,7 @@ function misto(E: Estate, c: City, x0: number, z0: number, od: number, max: numb
     if (kryje(E.roads, a, b, d, e) || kryje(E.voda, a, b, d, e) || kryje(E.koleje, a - 1, b - 1, d + 1, e + 1) || vTrati(E, a, b, d, e)) return false;
     for (let j = b; j < e; j++) for (let i = a; i < d; i++) if (L.solid[L.i(i, j)] || stoji.has(j * 1000 + i)) return false;
     if (E.entries.some(q => Math.abs(q.out[0] - x - 1) < 5 && Math.abs(q.out[1] - z - 1) < 5)) return false;
+    if (naMekkem(E, x, z, x + 3, z + 3)) return false;
     if (E.heaps.some(q => Math.hypot(q.x - x, q.z - z) < 8) || jina.some(q => Math.hypot(q[1] - x, q[2] - z) < 9)) return false;
     return !E.spots.some(q => q.x > x - 3 && q.x < x + 6 && q.z > z - 3 && q.z < z + 6);
   };
@@ -65,13 +67,16 @@ export function najdiLoziska(c: City, E: Estate): L4[] {
   }
   return o;
 }
+/** Kde žijí lidé a nikdy nebylo letiště, tam vrak někdo přetáhl k domu a udělal si z něj dílnu. */
+const dilna = (E: Estate) =>
+  E.blds.length > 0 && E.blds.length < 14 && !E.props.some(p => /letadl|letoun|vrtuln/.test(p.k)) && !E.blds.some(b => b.kind === 'hangar');
 /** Položí ložiska do postaveného města. */
 export function polozLoziska(c: City, E: Estate) {
   c.loz ||= najdiLoziska(c, E);
   const L = E.lvl;
   for (const [k, x, z, q] of c.loz) {
     if (x < 1 || z < 1 || x + 4 > E.w || z + 4 > E.h) continue;
-    E.heaps.push({ k: k as HaldaDruh, x, z, q });
+    E.heaps.push({ k: k as HaldaDruh, x, z, q, ...(k === 'halda_letadla' && dilna(E) && { dil: 1 as const }) });
     for (let j = 0; j < 3; j++)
       for (let i = 0; i < 3; i++) {
         L.solid[L.i(x + i, z + j)] = 1;

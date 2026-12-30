@@ -3,6 +3,7 @@
 import type { RT } from './plan';
 import type { Zar } from './zarizeni';
 import { Zarizovac } from './najemnici';
+import { CTVRTI_M } from '../data/moskva';
 type Podoba = string[];
 /** Místnosti, které mají jen tyhle podoby. */
 const PODOBY: Partial<Record<RT, Podoba[]>> = {
@@ -201,8 +202,8 @@ const PODOBY: Partial<Record<RT, Podoba[]>> = {
     ['stul_pingpong°| stul_pingpong', 'cinky', 'plakaty @NW', 'lavicka', 'radiotocka* @NW']
   ],
   kocarkarna: [
-    ['kocarek', 'kocarek', 'kocarek', 'sane', 'kolo_zed @NW', 'detska_kola'],
-    ['kolo_zed @NW', 'kolo_zed @NW', 'sane', 'lyze_kout', 'kocarek', 'botnik'],
+    ['kocarek', 'kocarek', 'kocarek', 'sane_naklad', 'kolo_zed @NW', 'detska_kola'],
+    ['kolo_zed @NW', 'kolo_zed @NW', 'sane_naklad', 'lyze_kout', 'kocarek', 'botnik'],
     ['kocarek', 'detska_kola', 'detska_kola', 'susak', 'krabice', 'lyze_kout']
   ]
 };
@@ -278,7 +279,7 @@ const NAVIC: Partial<Record<RT, Podoba[]>> = {
   knihovna: [['stojan_kniha', 'busta'], ['kreslo', 'lampa*'], ['kresby @NW', 'hracky'], ['noviny_stoh', 'noviny_stoh'], []],
   satna: [['klice_vratny @NW'], ['lavicka', 'botnik'], ['kocarek'], ['zidle', 'noviny_stoh'], []],
   sklep: [
-    ['lyze_kout', 'sane'],
+    ['lyze_kout', 'sane_naklad'],
     ['police_kompoty @NW', 'hromada_brambor'],
     ['kolo_zed @NW', 'krabice'],
     ['temna_komora'],
@@ -394,3 +395,26 @@ export const PODOBY_VSE = {
   ...HLAVNI_MISTNOST,
   ...Object.fromEntries(Object.entries(NAPISY).flatMap(([n, m]) => Object.entries(m).map(([k, v]) => [n + ' ' + k, [v]])))
 } as Record<string, Podoba[]>;
+/** Je na tom patře věže obydlený byt? */
+export const bytVeze = (c: number, f: number) => CTVRTI_M[c]?.p[f] === 'byt';
+/** Byty ve věžích: jeden stůl, k němu místo pro hosta, a podle věcí se pozná, kdo tu bydlí. */
+const BYT_VEZE: Record<string, string[]> = {
+  kuchyn: ['sporak* @NW', 'linka @NW', 'lednice* @NW', 'kuch_stul°| kuch_stul', 'zidle', 'zidle', 'kvetina'],
+  loznice: ['postel @NW| postel', 'skrin @NW', 'kober_zed @NW', 'lampa* @NW| lampa*'],
+  detsky: ['postel @NW| postel', 'psaci_stul* @NW| psaci_stul*', 'zidle', 'hracky', 'kresby @NW', 'knihovna @NW'],
+  obyvak: ['stul°| stul', 'zidle', 'zidle', 'pohovka @NW', 'kamna* @NW', 'kober_zem°', 'lampa* @NW| lampa*']
+};
+/** Co navíc v pokoji zůstalo po čí práci. */
+const PO_KOM: Record<number, string[]> = {
+  0: ['mapa_stena @NW', 'vlacky°| vlacky', 'kufr', 'hodiny_zed @NW'],
+  2: ['susak', 'susak', 'latky', 'kvetina', 'zehlici'],
+  4: ['siciak @NW| siciak', 'latky', 'figurina', 'obrazy @NW'],
+  6: ['sedadla @NW| sedadla', 'gramofon*', 'plakaty @NW', 'knihy_hromada']
+};
+export function zaridBytVeze(z: Zar) {
+  const { F, R } = z,
+    B = BYT_VEZE[R.type];
+  if (!B) return;
+  kroky(z, [...B, ...(R.type === 'obyvak' ? PO_KOM[F.b.vez!] || [] : [])], true);
+  F.lamps.push({ x: (R.x0 + R.x1) / 2, y: F.y + 2.2, z: (R.z0 + R.z1) / 2, color: 0xffb060, int: 7, dist: 8, room: R.id });
+}

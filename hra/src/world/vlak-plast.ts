@@ -7,7 +7,7 @@ import { PI, dk, hx, lp, mx, nz, pn, q4, type C3, type CF, type V3 } from './pro
 import { zar } from './dominanty';
 import { KOV, PLACHTA, dil, had, lak, lat, latka, pancir, prkna, stav, tyc } from './auta-dily';
 import { lakN, natV } from './nater3d';
-import { DRUHY_VOZU, OTEVRENE, strojUvnitr } from './vozy-pancir';
+import { bezMechu, DRUHY_VOZU, OTEVRENE, strojUvnitr } from './vozy-pancir';
 import { rng } from '../core/rng';
 import { hlava, LITINA, MECH, spojka, zahyby } from './spojeni';
 import { zavej, zima } from './vlak-zima';
@@ -99,8 +99,25 @@ export function celoUvnitr(g: GB, x: number, y: number, z0: number, z1: number, 
   q4(g, [x, y1, z1], [x, y1, z0], [x - 0.24, y1, z0], [x - 0.24, y1, z1], REZ);
   lat(g, [x + 0.005, y1, z0, x + 0.005, y1, z1], 0.03, 0.035, HRANA, { cap: false });
 }
+/** Můstek mezi vozy bez čelní stěny nemá měch, jen sloupky a prověšené řetězy: stejně jako zvenku. */
+function retezy(g: GB, x0: number, x1: number, y: number, z: number) {
+  for (const X of [x0 + 0.06, x1 - 0.06]) lat(g, [X, y - 0.02, z, X, y + 0.98, z], 0.045, 0.045, '#3a3933', { cap: false });
+  for (const h of [0.34, 0.64, 0.94])
+    had(g, [x0 + 0.06, y + h, z, (x0 + x1) / 2, y + h - 0.13, z, x1 - 0.06, y + h, z], 8, 0.016, '#6d6552', { seg: 4 });
+}
 /** Mezi dvěma vozy zvenku: konce rámů, nárazníky, spřáhlo, hadice a přední polovina měchu. x0–x1 = mezera, S = osa trati, HZ = půlka vozu, hz = půlka přechodu. */
-export function meziVozyUvnitr(g: GB, x0: number, x1: number, y: number, S: number, HZ: number, hz: number, up: string[], s: number) {
+export function meziVozyUvnitr(
+  g: GB,
+  x0: number,
+  x1: number,
+  y: number,
+  S: number,
+  HZ: number,
+  hz: number,
+  up: string[],
+  s: number,
+  otevreny = false
+) {
   const m = (x0 + x1) / 2;
   for (const [a, d] of [
     [x0, 1],
@@ -142,6 +159,7 @@ export function meziVozyUvnitr(g: GB, x0: number, x1: number, y: number, S: numb
   hlava(g, m, y - 0.36, -1, 0.36);
   spojka(g, m, y - 0.36, { w: 1 - PRESAH, up });
   g.pop();
+  if (otevreny) return retezy(g, x0, x1, y, S + hz + 0.02);
   // přední polovina měchu, uříznutá stejně vysoko jako boky vozů
   const y1 = y + BOK_H;
   latka(g, PLACHTA, () => {
@@ -191,7 +209,7 @@ function klec(g: GB, x: number, y: number, z: number, sviti: boolean) {
   lat(g, [x - 0.07, y + 0.03, z + 0.075, x + 0.07, y + 0.03, z + 0.075], 0.01, 0.01, '#2b2a26', { cap: false });
 }
 /** Krytý přechod zevnitř: dva rýhované plechy přes sebe, měch a žárovka. Souřadnice patra: x0, zadní stěna z0, šířka w. g = podlaha, zed = zadní stěna. */
-export function prechodUvnitr(g: GB, zed: GB, x0: number, delka: number, z0: number, w: number, y: number, k: number): LampaP {
+export function prechodUvnitr(g: GB, zed: GB, x0: number, delka: number, z0: number, w: number, y: number, k: number, otevreny = false): LampaP {
   const x1 = x0 + delka,
     m = (x0 + x1) / 2,
     z1 = z0 + w;
@@ -204,6 +222,11 @@ export function prechodUvnitr(g: GB, zed: GB, x0: number, delka: number, z0: num
   for (const X of [x0 + 0.05, x1 - 0.05]) tyc(g, [X, y + 0.03, z0 + 0.22, X, y + 0.03, z1 - 0.18], 0.026, '#5d584c', { seg: 6, e: KOV * 0.5 });
   zavej(g, x0 + 0.1, x1 - 0.12, z0 + 0.17, z0 + 0.62, y + 0.02, 0.13, k * 3 + 1);
   zavej(g, x0 + 0.5, x1 - 0.3, z1 - 0.42, z1 - 0.12, y + 0.02, 0.07, k * 3 + 2);
+  if (otevreny) {
+    // pod širým nebem: vzadu jen řetězy, svítí sem lampa ze sousedního vozu
+    retezy(zed, x0, x1, y, z0 + 0.14);
+    return { x: m, y: y + 1.6, z: z0 + 0.8, color: 0xffa858, int: 1.1, dist: 3.4, flicker: 0.12 };
+  }
   // zadní stěna: měch v záhybech, na okrajích ocelový rám
   const H = 2.3;
   latka(zed, PLACHTA, () => {
@@ -374,7 +397,7 @@ export function plastVlaku(g: GB, kam: (x: number, z: number) => { g: GB; w: GB 
     celoUvnitr(g, x + VAG_L + 0.06, y, oz, oz + 1, c, CK);
     celoUvnitr(g, x + VAG_L + 0.06, y, z1 - 1, z1 + 0.06, c, CK);
     const M = kam(x + VAG_L, oz + 1);
-    S.push({ ...prechodUvnitr(M.g, M.g, x + VAG_L, MUSTEK, oz + 1, VAG_D - 2, y, i), mx: x + VAG_L, mz: oz + 1 });
+    S.push({ ...prechodUvnitr(M.g, M.g, x + VAG_L, MUSTEK, oz + 1, VAG_D - 2, y, i, bezMechu(id, vag[i + 1])), mx: x + VAG_L, mz: oz + 1 });
   });
   return S;
 }
