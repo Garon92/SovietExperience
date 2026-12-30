@@ -49,7 +49,7 @@ import { lista } from '../ui/vlak-lista';
 import { ukazSoupravu, venku, zpatkyDovnitr } from './vlak-pohled';
 import { vyloz } from './naklad';
 import { zmer } from './moc';
-import { postavDo } from './paluba';
+import { postavDo, zapisJidlo } from './paluba';
 
 /** Nastoupí do vlaku, který stojí ve městě. Město zůstane, jak bylo. */
 export function nastup(G: Hra, a: Auto, pak?: () => void): boolean {
@@ -522,7 +522,7 @@ export function tikVlak(G: Hra, dt: number) {
   }
   lista(G, j);
 }
-/** Dojede rovnou k příští zastávce: hráč si lehne, nebo čeká u okna. */
+/** Dojede rovnou k příští zastávce: hráč si lehne a cestu prospí. Co přitom snědl, to se dozví. */
 export function dojed(G: Hra) {
   const j = jedeVlak();
   if (!j || G.lock || G.mode !== 'volno' || resi) return;
@@ -531,8 +531,15 @@ export function dojed(G: Hra) {
   G.lock = true;
   G.fade(() => {
     G.lock = false;
-    const [n, proc] = G.pockej(h);
+    const nrg = S.nrg,
+      Z = zapisJidlo(),
+      [n, proc] = G.pockej(h, true);
     if (proc && kdyJede(j) < 1 && !(j.ud[0] && kdyJede(j) >= j.ud[0][0])) G.ui.toast(proc[0].toUpperCase() + proc.slice(1), 'clock', -1);
+    if (!G.poSmrti()) {
+      const co = Z();
+      if (co) G.ui.toast('Cestou snědeno: ' + co, 'food');
+      if (S.nrg - nrg >= 5) G.ui.toast(`Odpočinek ${Math.round(nrg)} → ${Math.round(S.nrg)}`, 'moon', 1);
+    }
     void n;
     const m = nejbliz(j),
       a = vlakJa()!;

@@ -788,6 +788,12 @@ export class VlakVen {
     const x = k * KUS + this.s;
     return x + KUS > this.x0 + 40;
   }
+  /** Jiné roční období: co je vidět, zůstane, a další kusy zleva už patří k němu. */
+  zmenObdobi(obd: number) {
+    this.o.obd = obd;
+    this.stavi = null;
+    nastavSezonu(sezona(this.o.kraj, obd));
+  }
   /** Vlak vjíždí do jiného kraje: další kusy zleva už patří k němu. */
   zmenKraj(kraj: string) {
     if (kraj === (this.kraj2 || this.o.kraj)) return;

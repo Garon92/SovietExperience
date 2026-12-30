@@ -460,6 +460,26 @@ export function jdePouzit(s: St): [string, string] | null {
   };
   return P[s.i] || (POUZIJ[s.i] && s.i !== 'zlato' ? ['check', 'Použít'] : null);
 }
+/** Použije věc, ať leží kdekoliv: z cizího seznamu si ji hráč nejdřív vezme do ruky. Pravda = použila se. */
+export function pouzijZ(G: Hra, s: St, z: St[]): boolean {
+  // domácí sklad je po ruce stejně jako batoh
+  const zVozu = z !== S.inv && z !== S.store;
+  if (zVozu) {
+    const x = take(z, s, 1);
+    if (!x) return false;
+    // drží se zvlášť: jídlo z auta se nesmí smíchat s tím v batohu dřív, než se sní
+    S.inv.push((s = x));
+  }
+  const slo = G.use(s);
+  // co po použití zbylo, se srovná k ostatním; když to nešlo, vrátí se to, odkud to bylo
+  const x = zVozu && take(S.inv, s, s.n);
+  if (x) {
+    add(slo ? S.inv : z, x);
+    // použití se uložilo, dokud věc byla v ruce: ať v uložené hře leží tam, kde doopravdy je
+    G.save();
+  }
+  return slo;
+}
 export function pouzijVec(G: Hra, s: St): boolean {
   const d = it(s),
     L = S.inv.includes(s) ? S.inv : S.store;

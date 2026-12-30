@@ -28,7 +28,7 @@ const palivaV = (a: Auto): [string, number][] => {
   if (!i) return [];
   return [[i, 1], ...((i === 'uhli' ? [['drevo', POLEN]] : i === 'kanystr' && um('varPalenka') ? [['vodka', 5]] : []) as [string, number][])];
 };
-/** Dá se tohle vzít na cestu? Zamčené jídlo ne, ani když ho žerou psi. Z batohu nejde samo nic zamčeného, stejně jako po kliknutí. */
+/** Dá se tohle vzít na cestu? Zamčené jídlo ne, ani když ho žerou psi. Z batohu nejde samo nic zamčeného; rukou ano. */
 const jdeVzit = (s: St, k?: Kam) => !svoje(s) && !((it(s).food || k === 'batoh') && jeZam(s));
 const kolik = (L: St[], i: string, k?: Kam) => L.reduce((n, s) => n + (s.i === i && jdeVzit(s, k) ? s.n : 0), 0);
 /** Co je na cestu a doma se nevykládá: palivo do stroje, jídlo a co má hráč zamčené. */

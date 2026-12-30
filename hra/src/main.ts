@@ -10,9 +10,9 @@ import { KRAMY } from './data/kram';
 import { KRAMCSS } from './ui/kram';
 import * as KRM from './game/kram';
 import * as PULT from './game/pult';
-import { jedeVlak, vlakU } from './game/souprava';
+import { jedeVlak, naVlaku, vlakU } from './game/souprava';
 import { zvenku } from './game/vlak-pohled';
-import { vlakVen } from './game/vlak-obraz';
+import { tikTitulu, vlakVen } from './game/vlak-obraz';
 import { soupravaZa } from './world/vagony3d';
 import { celyVlak } from './world/vlak-celek';
 import { AUTA3D, DEF_AUTA } from './world/auta3d';
@@ -485,6 +485,13 @@ function backdrop(old = loadRaw()) {
   if (old) setS(old);
   else fresh(vychozi('hornik'), 777);
   G.load();
+  // hra se zavřela ve vlaku: na titulu stojí ten vlak, s krajinou a rozsvícenými vagony
+  if (naVlaku() && G.floor) {
+    for (const o of [G.me.a.root, G.ring, G.mark, ...G.units.map(u => u.a.root)]) o.visible = false;
+    e.setMood({ ...MOODS.noc, sunI: 2.1, hemI: 1.2, vig: 0.7, snow: 1 }, 0.01);
+    e.snap(G.me.px + 3, G.floor.y, G.me.pz + 1);
+    return;
+  }
   G.view.cut(null);
   G.podzem(false);
   // hra se načetla doma v bytě: na titulu je dům celý, ne otevřený
@@ -1128,6 +1135,7 @@ function loop(now: number) {
     e.ppm = e.ppmGoal;
     e.offset.set(Math.sin(camT * 0.06) * 60, Math.cos(camT * 0.05) * 20 + innerHeight * 0.1);
     G.view?.tick(dt);
+    tikTitulu(dt);
   } else if (G.me && fotiSe()) {
     // fotí se: svět stojí, hýbe se jen kamera, sníh a světla
     ui.frame(0);

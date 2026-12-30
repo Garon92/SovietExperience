@@ -194,9 +194,10 @@ export function dal(G: Hra, p: Porazka, id = ''): string {
       S.t += 240;
       G.povest('k:' + (krajS().id || 'sever'), 2);
     } else {
-      zprava = 'Chytili tě. Den navíc';
+      const zlom = !um('lecHoji');
+      zprava = 'Chytili tě. Den navíc' + (zlom ? ' a zlomenina' : '');
       S.t += 1440;
-      dejUc('zlom', 900);
+      if (zlom) dejUc('zlom', 900);
     }
   } else if (id === 'prace') {
     S.t += 2880;

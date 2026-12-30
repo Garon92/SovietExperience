@@ -1089,7 +1089,9 @@ export class Dvur extends Game {
       // žerou zásoby, stroj nechají být
       const L = S.store.filter(s => it(s).food);
       const s = L.length ? R.pick(L) : null,
-        g = s && take(S.store, s, clamp(Math.ceil(s.n * 0.12), 1, 6));
+        n = s ? clamp(Math.ceil(s.n * 0.12), 1, 6) : 0,
+        // co je v krytu, na to si zuby nebrousí ani smečka
+        g = s && take(S.store, s, darPodz('kryt') ? Math.ceil(n / 2) : n);
       if (g) {
         r.stolen.set(g.i, (r.stolen.get(g.i) || 0) + g.n);
         if (u.vis) this.ui.float(u.head, `−${g.n} ${it(g).cs}`, '#ffb09a');

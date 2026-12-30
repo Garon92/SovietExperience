@@ -36,15 +36,16 @@ const uSebe = (s: St) => !!s.jm && !!JM[s.jm]?.kapsa && s.jm !== 'carsky';
 export const jeZasoba = (s: St) => !s.jm && !radsiNe(s) && !nahravka(s);
 /** Kolik jich hráč nese. Památka není zásoba: nepočítá se a nikam se neuklízí. */
 export const kusu = (i: string) => S.inv.reduce((a, s) => a + (s.i === i && jeZasoba(s) ? s.n : 0), 0);
-/** Srovná batoh se skladem: co má nosit, doplní; co přebývá, uklidí. Co se do plného vlaku nevejde, zůstane v batohu. */
-export function srovnej(): { dal: number; vzal: number; plno: number; chybi: [string, number][] } {
+/** Srovná batoh se skladem nebo s vozem: co má nosit, doplní; co přebývá, uklidí. Co se nevejde, zůstane v batohu. `odkud` = z čeho všeho se doplňuje, popořadě. */
+export function srovnej(kamK: Kam = 'sklad', odkud: Kam[] = [kamK]): { dal: number; vzal: number; plno: number; chybi: [string, number][] } {
+  const D = nakladK(kamK);
   let dal = 0,
     vzal = 0,
     plno = 0;
   const chybi: [string, number][] = [],
     dej = (z: St[], kam: St[], s: St, n: number) => {
-      if (n > 0 && kam === S.store) {
-        const m = Math.min(n, vejde('sklad', s.i));
+      if (n > 0 && kam === D) {
+        const m = Math.min(n, vejde(kamK, s.i));
         plno += n - m;
         n = m;
       }
@@ -59,29 +60,32 @@ export function srovnej(): { dal: number; vzal: number; plno: number; chybi: [st
       const n = nosit(s.i);
       // po čem bývá zle, to se do nošených porcí nepočítá a samo se nestěhuje
       if (uSebe(s) || nahravka(s) || (n && !jeZasoba(s))) continue;
-      if (n) dal += dej(S.inv, S.store, s, Math.min(s.n, kusu(s.i) - n));
-      else if (uklidit(s)) dal += dej(S.inv, S.store, s, s.n);
+      if (n) dal += dej(S.inv, D, s, Math.min(s.n, kusu(s.i) - n));
+      else if (uklidit(s)) dal += dej(S.inv, D, s, s.n);
     }
   };
   uklid();
   for (const [i, n] of Object.entries(S.nosit || {})) {
-    for (const s of S.store.filter(s => s.i === i && jeZasoba(s)).sort((a, b) => val(b) / b.n - val(a) / a.n))
-      vzal += dej(S.store, S.inv, s, Math.min(s.n, n - kusu(i)));
+    for (const Z of new Set(odkud.map(nakladK)))
+      for (const s of Z.filter(s => s.i === i && jeZasoba(s)).sort((a, b) => val(b) / b.n - val(a) / a.n))
+        vzal += dej(Z, S.inv, s, Math.min(s.n, n - kusu(i)));
     if (kusu(i) < n) chybi.push([i, n - kusu(i)]);
   }
-  // co si hráč vzal, udělalo ve vlaku místo: co se napřed nevešlo, může jít teď
+  // co si hráč vzal, udělalo ve voze místo: co se napřed nevešlo, může jít teď
   if (plno) uklid();
   return { dal, vzal, plno, chybi };
 }
 /** Co z batohu odejde, když ho hráč vyprázdní celý: všechno kromě památek, které působí jen z kapsy. */
 export const kVylozeni = (L: St[] = S.inv) => L.filter(s => !uSebe(s));
-/** Vyprázdní batoh do skladu nebo do auta. Co se nevejde, zůstane hráči. */
-export function vyloz(kam: Kam, L: St[] = S.inv): { dal: number; plno: number } {
+/** Vyprázdní batoh do skladu nebo do vozu, nebo přeloží jeden vůz do druhého. Co se nevejde, zůstane, kde je. */
+export function vyloz(kam: Kam, L: St[] = S.inv, z: Kam = 'batoh'): { dal: number; plno: number } {
   let dal = 0,
     plno = 0;
-  for (const s of kVylozeni([...L])) {
+  const Z = nakladK(z);
+  if (Z === nakladK(kam)) return { dal, plno };
+  for (const s of z === 'batoh' ? kVylozeni([...L]) : [...L]) {
     const n = s.n,
-      x = take(S.inv, s, Math.min(n, vejde(kam, s.i)));
+      x = take(Z, s, Math.min(n, vejde(kam, s.i)));
     if (x) add(nakladK(kam), x);
     dal += x ? x.n : 0;
     plno += n - (x ? x.n : 0);

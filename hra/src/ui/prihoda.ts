@@ -153,7 +153,7 @@ export function prihoda(
         }
         audio.sfx(r.got.some(s => (s.q || 0) > 1 || it(s).q > 1) ? 'loot_rare' : h.ok ? 'loot' : 'hit');
         e.querySelector('.sp')!.innerHTML =
-          `<div>${tx(f.t)}</div>${r.got.length ? `<div class="gr">${r.got.map((s, j) => itm(s, j, 'pop s')).join('')}</div>` : ''}${r.pozn.map(z => `<div class="pz">${z}</div>`).join('')}${vysledek(r.f)}`;
+          `<div>${tx(r.f.t)}</div>${r.got.length ? `<div class="gr">${r.got.map((s, j) => itm(s, j, 'pop s')).join('')}</div>` : ''}${r.pozn.map(z => `<div class="pz">${z}</div>`).join('')}${vysledek(r.f)}`;
         if (x.s.p < 100)
           e.append(
             el(

@@ -1,15 +1,19 @@
-// Náklad vlaku nebo auta: vlevo sklad, batoh a co tu ještě stojí, vpravo vozidlo. Klik přesune celou hromádku, pravé tlačítko po kusech.
+// Náklad vlaku nebo auta: vlevo sklad, batoh a co tu ještě stojí, vpravo vozidlo. Klik přesune celou hromádku.
+// Pravé tlačítko dělá totéž co v batohu: věc použije nebo oblékne, a co se použít nedá, to přesune. Se Shiftem jde po kusech.
 // Nahoře je vidět, na kolik kilometrů a dní stačí palivo, jídlo a koleje, a jedním tlačítkem se doplní.
 import type { Ui } from './ui';
-import { S, it, jeZam, val, type St } from '../core/state';
+import { S, it, kg, maxKg, nosit, val, type St } from '../core/state';
 import { mn } from '../core/rod';
 import { audio } from '../audio/audio';
-import { AUT } from '../data/auta';
+import { AUT, veVete } from '../data/auta';
 import { DRUHY_V, jeDruh, poradiD, type DruhV } from '../data/druhy';
 import { SYROVE } from '../data/items';
 import { davkaZ, dopln, jeTu, kVylozeniN, nakK, skladTu, syroveV, variVlak, vedleN, vydrzi, vyloz, type Zasoba } from '../game/naklad';
 import * as O from '../game/obchod';
 import type { Auto, Kam } from '../game/obchod';
+import { jdePouzit, pouzijZ } from '../game/pouziti';
+import { kusu, kVylozeni, srovnej, vyloz as vyprazdni } from '../game/veci';
+import { hlasSrovnani, kolikNosit } from './batoh';
 import { drz } from './drz';
 import { castka } from './platba';
 import { dni, ic, im, itm, zamek } from './kit';
@@ -22,10 +26,11 @@ export const NKLCSS = `
 .nkl .nkh{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:38px}.nkl .nkh h3{margin:0;font-size:19px;display:flex;gap:8px;align-items:center;color:var(--t1)}.nkl .nkh h3 .i{color:var(--zar)}.nkl .nkh .tb{min-height:36px}.nkl .nkh .bt{min-height:36px;padding:4px 13px}.nkl .nkh>u{flex:1}.nkl .dru{display:flex;gap:3px}.nkl .dru button{width:32px;height:32px;border-radius:3px;display:grid;place-items:center;font-size:18px;color:var(--t3)}.nkl .dru button:hover{color:var(--t1)}.nkl .dru button.on{background:var(--onb);box-shadow:var(--ons);color:var(--zar2)}.nkl .dru button:disabled{opacity:.25}
 .nkl .nkmr{overflow:auto;scrollbar-gutter:stable;display:grid;grid-template-columns:repeat(auto-fill,66px);gap:6px;align-content:start;padding:3px;scrollbar-width:thin;scrollbar-color:#8a764a transparent}.nkl .nkmr .it{width:66px;height:66px;cursor:pointer}.nkl .nkmr p{grid-column:1/-1;margin:14px 4px;font:16px 'PT Sans Narrow';color:var(--t3)}
 .nkl .nkv{position:relative;height:23px;border-radius:3px;background:var(--p0);box-shadow:inset 0 0 0 1px var(--l2);overflow:hidden}.nkl .nkv i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#c08f3c,#7d5a22)}.nkl .nkv i.p{background:linear-gradient(#e08a4a,#a3301c)}.nkl .nkv span{position:absolute;inset:0;text-align:center;font:14px/23px 'Russo One';color:var(--t0);text-shadow:0 1px 2px #000}
-.nkl .nkv.c{margin-top:5px}.nkl .nkv.c i{background:linear-gradient(#6f93a8,#35566a)}.nkl .nkd{display:flex;align-items:center;gap:12px;font:16px 'PT Sans Narrow';color:var(--t3);min-height:36px}.nkl .nkd u{flex:1;text-decoration:none}
+.nkl .nkv.c{margin-top:5px}.nkl .nkv.c i{background:linear-gradient(#6f93a8,#35566a)}.nkl .nkd{display:flex;align-items:center;gap:12px;font:16px 'PT Sans Narrow';color:var(--t3);min-height:36px}.nkl .nkd u{flex:1;text-decoration:none}.nkl .nkd b{font:400 14px 'Russo One';color:var(--t2);margin:0 7px 0 18px}.nkl .nkd b:first-child{margin-left:0}.nkl .nkt{display:flex;flex-wrap:wrap;gap:7px}.nkl .nkt .bt{flex:1 1 150px;min-width:0;min-height:38px;font-size:15px;white-space:nowrap}
 .nkw{width:min(1160px,calc(var(--vw)*94));height:min(calc(var(--vh)*86),740px);display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px}.nkw .plate{margin:0}
 @media(max-width:860px),(max-height:520px){.nkl{height:auto;grid-template-rows:none}.nkl .nkp{grid-template-columns:1fr}.nkl .nkmr{max-height:42vh}.nkw{height:auto;max-height:calc(var(--vh)*90);overflow:auto}}
 `;
+const prst = () => matchMedia('(pointer:coarse)').matches;
 const km = (n: number) => (n === Infinity ? '–' : `${O.cz(Math.floor(n / 10) * 10)} km`);
 /** Kolik beden má nejvýš a kolik je plno, i s palivem, které za jízdy ještě drží místo. */
 const plno = (a: Auto): [number, number] => [O.zabira(a) + (a.nak === S.store ? O.nespaleno() : 0), O.kapacita(a)];
@@ -88,14 +93,38 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
       D.filter(q => q[0]).map(([i, n, je]) => [it(i).cs.toLowerCase(), `${n} z ${je}`, je < n ? -1 : 0] as [string, string, number])
     )}>+ ${kol}</button></div>`;
   };
-  const kus = (p: 'L' | 'V', k: Kam, hl: string, dole: string): string => {
+  const kus = (p: 'L' | 'V', k: Kam, hl: string, dole: () => string): string => {
     L[p] = O.nakladK(k)
       .filter(s => p === 'V' || jeDruh(s.i, druh))
       .sort(razeni);
     return `<div class="nks" data-np="${p}"><div class="nkh">${hl}</div><div class="nkmr">${
-      L[p].map((s, i) => itm(s, p + ':' + i, '', zamek(s))).join('') ||
+      L[p].map((s, i) => itm(s, p + ':' + i, '', zamek(s) + (k === 'batoh' ? kolikNosit(s) : ''))).join('') ||
       `<p>${p === 'L' && druh ? 'Nic takového tu není.' : p === 'V' ? 'Prázdno. Klikni vlevo na to, co má jet s tebou.' : 'Prázdno.'}</p>`
-    }</div>${dole}</div>`;
+    }</div>${dole()}</div>`;
+  };
+  /** Co se s levou stranou dá udělat najednou: všechno naložit, a batoh srovnat podle toho, co chce hráč nosit. */
+  const naraz = (): string => {
+    const V = vlevo === 'batoh' ? kVylozeni(L.L) : L.L,
+      n = V.reduce((x, s) => x + s.n, 0),
+      stoji = vlevo === 'mesto' && !!S.vlak?.j,
+      kam = veVete(a.t, 'do'),
+      N = Object.entries(S.nosit || {}).filter(q => q[1] > 0),
+      Z = N.filter(([i, m]) => kusu(i) < m);
+    return `<div class="nkt"><button class="bt" data-nw ${n && !stoji ? '' : 'disabled'} ${T(
+      `${druh ? 'Tyhle' : 'Všechno'} ${kam}`,
+      stoji
+        ? 'Vlak jede.'
+        : `${druh ? 'Jen druh, který máš nahoře vybraný.' : 'Jedním klikem celá levá strana.'}${vlevo === 'batoh' ? ' Co máš na sobě, zůstane.' : ''}${V.length < L.L.length ? ' Památka, která působí z kapsy, taky.' : ''}`,
+      n ? [['naloží se', n + '×']] : []
+    )}>${ic(AUT[a.t].ic)}${druh ? 'Tyhle' : 'Vše'} ${kam}</button>${
+      vlevo === 'batoh'
+        ? `<button class="bt" data-ns ${T(
+            'Srovnat batoh',
+            `Materiál, cennosti a náhradní výbava ${kam}. ${N.length ? 'Co máš nosit u sebe, to se doplní.' : 'Kolik čeho chceš nosit u sebe, nastavíš v batohu u každé věci.'}`,
+            Z.slice(0, 6).map(([i, m]) => [it(i).cs.toLowerCase(), `${kusu(i)} z ${m}`, -1] as [string, string, number])
+          )}>${ic('bag')}Srovnat batoh</button>`
+        : ''
+    }</div>`;
   };
   const html = (): string => {
     const M = mista();
@@ -106,7 +135,7 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
       jede = !!S.vlak?.j,
       cena = Math.round(a.nak.reduce((x, s) => x + val(s), 0)),
       dru = `<span class="dru">${DRUHY_V.map(([d, cs, i]) => `<button data-nc="${d}" class="${druh === d ? 'on' : ''}" ${vlevo && O.nakladK(vlevo).some(s => jeDruh(s.i, d)) ? '' : 'disabled'} ${T(cs, druh === d ? 'Klik: zase všechno.' : 'Ukáže jen tohle.')}>${ic(i)}</button>`).join('')}</span>`,
-      kg = O.nakladK(vlevo || 'batoh').length;
+      druhu = O.nakladK(vlevo || 'batoh').length;
     return `<div class="nkl"><div class="nkzb">${AUT[a.t].pali ? zasoba('pal') : ''}${zasoba('jidlo')}${kolej ? zasoba('trat') : ''}</div>
     <div class="nkp">${
       vlevo
@@ -114,7 +143,11 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
             'L',
             vlevo,
             `${M.map(k => `<button class="tb ${k === vlevo ? 'on' : ''}" data-nm="${k}">${ic(icK(k))}${jmK(k)}</button>`).join('')}<u></u>${dru}`,
-            `<div class="nkv"><span>${mn(kg, 'druh', 'druhy', 'druhů')}</span></div>`
+            () =>
+              naraz() +
+              (vlevo === 'batoh'
+                ? `<div class="nkv" ${T('Váha batohu', 'Nad mez tě každé kilo trochu zpomalí a víc unaví.')}><i class="${kg() > maxKg() ? 'p' : ''}" style="width:${Math.min(100, (kg() / maxKg()) * 100).toFixed(1)}%"></i><span>${O.cz(kg())} z ${O.cz(maxKg())} kg</span></div>`
+                : `<div class="nkv"><span>${mn(druhu, 'druh', 'druhy', 'druhů')}</span></div>`)
           )
         : `<div class="nks"><div class="nkh"></div><div class="nkmr"><p>Vozidlo stojí jinde. Nakládat jde, jen když jsi u něj.</p></div><i></i></div>`
     }${kus(
@@ -125,24 +158,28 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
           ? `<button class="bt" data-nv ${kv && !jede ? '' : 'disabled'} ${T('Vyložit do skladu', jede ? 'Vlak jede.' : kv ? 'Palivo, jídlo a zamčené věci zůstanou naložené.' : 'Kromě paliva a jídla tu nic není.', kv ? [['vyloží se', kv + '×']] : [])}>${ic('sklad')}Vyložit</button>`
           : ''
       }`,
-      `<div class="nkv" ${T(
-        'Náklad',
-        `Bedna je patnáct uhlí, deset ryb nebo pět lékárniček.${kolej ? ' Služební a nákladní vagony místa přidají.' : ''}`,
-        [
-          ['naloženo', O.beden(n)],
-          ['uveze', O.beden(m)],
-          ['hodnota', castka(cena)]
-        ]
-      )}><i class="${n > m + 0.01 ? 'p' : ''}" style="width:${Math.min(100, (n / Math.max(1, m)) * 100).toFixed(1)}%"></i><span>${O.beden(n)} z ${O.beden(m).replace(/ .*/, '')}</span></div>${cist(a)}`
+      () =>
+        `<div class="nkv" ${T(
+          'Náklad',
+          `Bedna je patnáct uhlí, deset ryb nebo pět lékárniček.${kolej ? ' Služební a nákladní vagony místa přidají.' : ''}`,
+          [
+            ['naloženo', O.beden(n)],
+            ['uveze', O.beden(m)],
+            ['hodnota', castka(cena)]
+          ]
+        )}><i class="${n > m + 0.01 ? 'p' : ''}" style="width:${Math.min(100, (n / Math.max(1, m)) * 100).toFixed(1)}%"></i><span>${O.beden(n)} z ${O.beden(m).replace(/ .*/, '')}</span></div>${cist(a)}`
     )}</div>
-    <div class="nkd"><u>Klik přesune celou hromádku, pravé tlačítko po kusech.</u><button class="tb ${S.vylV ? 'on' : ''}" data-na ${T('Doma vykládat samo', 'Kdykoliv s ním přijedeš domů, všechno kromě paliva, jídla a zamčených věcí jde samo do skladu.', [['teď', S.vylV ? 'zapnuté' : 'vypnuté']])}>${ic('home')}Doma vykládat samo</button></div></div>`;
+    <div class="nkd"><u>${
+      prst()
+        ? 'Klepnutí přesune celou hromádku. Podržení věc použije, z materiálu vezme kus.'
+        : '<b>Klik</b>přesunout<b>Pravé tlačítko</b>použít, obléct<b>Shift + pravé</b>po kusech, drž a jedou další'
+    }</u><button class="tb ${S.vylV ? 'on' : ''}" data-na ${T('Doma vykládat samo', 'Kdykoliv s ním přijedeš domů, všechno kromě paliva, jídla a zamčených věcí jde samo do skladu.', [['teď', S.vylV ? 'zapnuté' : 'vypnuté']])}>${ic('home')}Doma vykládat samo</button></div></div>`;
   };
   /** Přesune z jedné strany na druhou nejvýš n kusů. */
   const dej = (p: 'L' | 'V', s: St, n: number, ticho = false): number => {
     if (!vlevo || !jeTu(a)) return 0;
     const z = p === 'L' ? vlevo : nakK(a),
       kam = p === 'L' ? nakK(a) : vlevo;
-    if (z === 'batoh' && jeZam(s)) return (ticho || ui.toast('Je to zamčené', 'zamek', -1), 0);
     if ((z === 'mesto' || kam === 'mesto') && S.vlak?.j) return 0;
     const m = O.presunVec(z, kam, s, n);
     if (!m && !ticho) {
@@ -154,6 +191,22 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
       );
     }
     return m;
+  };
+  /** Pravé tlačítko: totéž co v batohu. Věc se použije nebo oblékne; co se použít nedá, přesune se celé, prstem po kusu. */
+  const hned = (p: 'L' | 'V', s: St) => {
+    const Z = O.nakladK(p === 'L' ? vlevo || 'batoh' : nakK(a)),
+      okno = ui.cur;
+    if (!jeTu(a)) return ui.toast('Vozidlo stojí jinde', 'crate', -1);
+    if (it(s).slot) {
+      ui.equip(s, Z);
+      audio.sfx('clank', { vol: 0.6 });
+    } else if (jdePouzit(s)) {
+      if (!pouzijZ(G as any, s, Z)) return kresli();
+      audio.sfx('click', { vol: 0.6 });
+    } else if (dej(p, s, prst() ? 1 : s.n)) audio.sfx('loot', { vol: 0.5 });
+    // kniha nebo dopis si mohly otevřít svoje okno
+    if (ui.cur !== okno) return (ui.hud(), G.save());
+    hotovo();
   };
   const naKusu = (ev: Event): ['L' | 'V', St] | null => {
     const e = (ev.target as HTMLElement).closest<HTMLElement>('.nkmr .it');
@@ -186,6 +239,22 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
         if (!m) ui.toast('Víc se nevejde', 'crate', -1);
         else hotovo();
         return true;
+      } else if (q.nw !== undefined && vlevo) {
+        const { dal, plno: zb } = vyprazdni(nakK(a), L.L, vlevo);
+        audio.sfx(dal ? 'loot' : 'locked', { vol: 0.6 });
+        if (dal) ui.toast(`Naloženo ${dal}×`, AUT[a.t].ic, 1);
+        if (zb) ui.toast(`${O.lehkeLetadlo(a) || veVete(a.t, 'plne')}, zůstalo ${mn(zb, 'kus', 'kusy', 'kusů')}`, 'crate', -1);
+        hotovo();
+        return true;
+      } else if (q.ns !== undefined) {
+        // napřed ze skladu, ať zásoby na cestu zůstanou, kde jsou
+        const M = mista().filter(k => k !== 'batoh' && !(k === 'mesto' && S.vlak?.j)),
+          doma = M.filter(k => k === 'sklad' || k === 'mesto'),
+          r = srovnej(nakK(a), [...doma, nakK(a), ...M.filter(k => k !== 'sklad' && k !== 'mesto')]);
+        audio.sfx(r.dal || r.vzal ? 'loot' : 'locked', { vol: 0.6 });
+        hlasSrovnani(ui, r, a.t, true);
+        hotovo();
+        return true;
       } else if (q.nv !== undefined) {
         const m = vyloz(a);
         audio.sfx('loot');
@@ -201,12 +270,13 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
       kresli();
       return true;
     },
-    /** Držené pravé tlačítko: po kusech, dokud ho hráč nepustí. */
+    /** Pravé tlačítko věc použije. Se Shiftem jde po kusech, dokud ho hráč nepustí: stejně jako v batohu. */
     drz(e: HTMLElement) {
       drz(
         e,
         ev => {
-          const k = naKusu(ev);
+          const k = ev.shiftKey ? naKusu(ev) : null;
+          if (k) ui.tip?.hide();
           return k && ((n: number) => (k[1].n > 0 && L[k[0]].includes(k[1]) ? dej(k[0], k[1], n) : 0));
         },
         m => {
@@ -214,6 +284,14 @@ export function nakladVozu(ui: Ui, a: Auto, kresli: () => void) {
           hotovo();
         }
       );
+      e.addEventListener('contextmenu', ev => {
+        const k = naKusu(ev);
+        if (!k) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        ui.tip?.hide();
+        hned(...k);
+      });
     }
   };
 }

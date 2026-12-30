@@ -180,6 +180,8 @@ const SVET: Record<keyof Save, 0 | 1> = {
 };
 /** Co si z počítadel svět nepamatuje: vousy, cigarety, léky. */
 const MOJE = ['holeni', 'kour', 'kourdo', 'morfium'];
+/** Co se dnes vyčerpalo věcem, domu a sousedům, ne člověku. */
+const DOMA_DNES = /^(hudba.*|sirena|placici|hostina|koupel|lazen|ryby|telefon|stanice:.*)$/;
 
 /** Nový člověk přichází domů, ne tam, kde ten před ním zůstal ležet. */
 function domu(old: Save) {
@@ -251,6 +253,9 @@ export function predej(p: Pas, old: Save): Save {
   for (const k of MOJE) delete n.stats[k];
   // stárne se od prvního vlastního dne
   n.stats.prisel = dayN(old.t);
+  n.stats.zabitoPred = old.stats.zabito || 0;
+  // co dnes už zahrálo nebo se vyčerpalo, to je vyčerpané, ať to do ruky vezme kdokoliv. Co kdo pil a uměl, to je jeho
+  for (const [k, v] of Object.entries(old.dnes || {})) if (DOMA_DNES.test(k)) n.dnes[k] = v;
   // nový člověk přichází do domu, kde už se svítí
   n.uvod = undefined;
   for (const [k, v] of Object.entries({ prohledano: 2, mluvil: 1, byty: 1, prihody: 1, spal: 1 })) n.stats[k] = Math.max(n.stats[k] || 0, v);

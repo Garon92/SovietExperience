@@ -146,6 +146,11 @@ export function domu(G: Game, q: Crew): boolean {
 function cestujeDal(q: Crew) {
   if ((S.vezu || []).some(v => v.id === q.id && v.jede)) q.vyp = 'cesta';
 }
+/** Jak dlouho zraněný ještě poleží. */
+export const jakDlouho = (q: Crew) => {
+  const d = ((q.zran || 0) - S.t) / 1440;
+  return d < 1 ? 'půl dne' : d > 1 && d < 2 ? 'den a půl' : mn(Math.round(d), 'den', 'dny', 'dní');
+};
 /** Kdo padl, jde se domů vyležet. Kdo domov nemá, belhá se dál s hráčem a nebojuje. Vrátí, jak to s ním bude. */
 export function ulehl(G: Game, q: Crew, min: number): string {
   const doma = !!domov();
@@ -153,8 +158,7 @@ export function ulehl(G: Game, q: Crew, min: number): string {
   q.hp = undefined;
   domu(G, q);
   q.hp = undefined;
-  const d = (q.zran - S.t) / 1440,
-    jak = d < 1 ? 'půl dne' : d > 1 && d < 2 ? 'den a půl' : mn(Math.round(d), 'den', 'dny', 'dní');
+  const jak = jakDlouho(q);
   return `${q.name.split(' ')[0]} ${doma ? `jde domů, ${jak} poleží` : `se ${jak} jen belhá, bojovat nemůže`}`;
 }
 let KUL: THREE.BufferGeometry | null = null;
@@ -293,7 +297,7 @@ export function ztrata(G: Game, q: Crew, proc: string) {
   for (const c of Object.values(S.cities)) c.crew = c.crew.filter(x => x !== q);
   if (S.lide[q.id]) S.lide[q.id].mrtvy = 1;
   poSmrti(q.id);
-  for (const x of [...S.parta, ...cityS().crew]) {
+  for (const x of [...S.parta, ...cityS().crew.filter(q => !q.vyp)]) {
     x.mood -= naladaV();
     if (x.ver != null) x.ver = clamp(x.ver - (proc === 'boj' ? 3 : 1), 0, 100);
   }

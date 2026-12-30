@@ -3,7 +3,7 @@
 import { maVec } from './mojeulice';
 import type { Hra } from './base';
 import type { Unit } from './units';
-import { S, cityS, clamp, dayN, hour, obdobi, storm, stat, type City, type Crew } from '../core/state';
+import { S, add, cityS, clamp, dayN, hour, mk, obdobi, storm, stat, type City, type Crew } from '../core/state';
 import { sezona } from '../world/sezona';
 import { hash, R } from '../core/rng';
 import { mn } from '../core/rod';
@@ -13,7 +13,7 @@ import type { Estate } from '../world/estate';
 import { najdiMisto, pridej } from '../world/pridane';
 import { maRys, odhal, sklon, veta, vekSk } from './lide';
 import { naladaV } from './vliv';
-import { domu, lezi, odnesRanu, srovnejDruzinu } from './parta';
+import { domu, jakDlouho, lezi, odnesRanu, srovnejDruzinu, ulehl } from './parta';
 import { smir } from './domov';
 import { odejdeOd } from './druh';
 import { domov } from './svet';
@@ -296,7 +296,19 @@ export function pustScenu(G: Hra, x: { s: Scena; a: Crew; b: Crew }) {
   const o = s.o.map(v => {
     const F = (f: (typeof v)['ok']) => {
       const { v: _v, z, par, rozchod: _r, svatba, pryc, ver1, ver2, lezi: _l, rys, domu, dite, ...fx } = f;
-      return { ...fx, fce: () => nasledky(G, s, a, b, f) };
+      return {
+        ...fx,
+        fce: () => nasledky(G, s, a, b, f),
+        // prsten se dodělával přes půlnoc a už ho není komu dát: slib neplatí a materiál zůstane hráči
+        ...(svatba && {
+          jinak: () => {
+            const chybi = odesli(a, b);
+            if (!chybi) return;
+            for (const [i, n] of v.da || []) add(G.isHome() ? S.store : S.inv, mk(i, n));
+            return { t: 'Prsten je hotový. Jenže už ho není komu dát.', fce: () => `${chybi}. Materiál máš zpátky` };
+          }
+        })
+      };
     };
     return {
       cs: v.cs,
@@ -370,7 +382,21 @@ export function srovnejDeti() {
       if (S.vztB) delete S.vztB.dite;
     }
 }
+/** Kdo z dvojice tu už není. Prázdné = jsou tu oba. */
+const odesli = (a: Crew, b: Crew): string => {
+  const L = [a, b].filter(q => !vsichni().includes(q));
+  return L.length > 1 ? `${jm(a)} a ${jm(b)} mezitím odešli` : L.length ? `${jm(L[0])} mezitím ${L[0].f ? 'odešla' : 'odešel'}` : '';
+};
+/** Kdo z rvačky vyšel nejhůř, ten si jde lehnout: z party domů jako po každém jiném zranění. */
+function polozi(G: Hra, x: Crew, hodin: number): string {
+  if (S.parta.includes(x)) return ulehl(G as any, x, hodin * 60);
+  x.zran = Math.max(x.zran || 0, S.t + hodin * 60);
+  return `${jm(x)} ${jakDlouho(x)} poleží`;
+}
 function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
+  // než se to stalo, mohla uplynout půlnoc a jeden z nich se mohl sbalit: mezi dvěma, kde jeden chybí, se už nic nestane
+  const chybi = odesli(a, b);
+  if (chybi) return chybi;
   const q = pis(a, b),
     v0 = q.v,
     pred = stavV(a, b);
@@ -378,7 +404,6 @@ function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
   if (f.ver1) a.ver = clamp((a.ver ?? 50) + f.ver1, 0, 100);
   if (f.ver2) b.ver = clamp((b.ver ?? 50) + f.ver2, 0, 100);
   if (f.rys) for (const x of [a, b]) for (const r of x.rysy || []) if (!(x.zn ||= []).includes(r) && R.ch(0.7)) x.zn.push(r);
-  if (f.lezi) (f.lezi[0] === 1 ? a : b).zran = S.t + f.lezi[1] * 60;
   if (f.par && !protejsek(a) && !protejsek(b)) {
     q.t = 'par';
     q.od = dayN();
@@ -428,6 +453,7 @@ function nasledky(G: Hra, s: Scena, a: Crew, b: Crew, f: Zmena): string | void {
     svatba(a, b);
     return;
   }
+  if (f.lezi) return polozi(G, f.lezi[0] === 1 ? a : b, f.lezi[1]);
   const po = stavV(a, b);
   if (po !== pred) return `${jm(a)} a ${jm(b)}: ${STAV_V[po].cs}`;
   // říká se, co se doopravdy pohnulo: u dobrých přátel přibývá pomaleji a výš než naplno to nejde
@@ -532,7 +558,8 @@ function obrad(G: Hra) {
 /** Zbytek večera uběhne celému domu, a právě jednou. */
 export function dotanceno(G: Hra) {
   const z = S.slavi ? S.slavi.do - S.t : 0;
-  if (z > 0) G.pass(z);
+  // komu se svatba stala osudnou, tomu se večer nedotančí
+  if (z > 0 && !G.poSmrti()) G.pass(z);
   delete S.slavi;
 }
 /** Kdy svatba bude, nebo na co se čeká. */

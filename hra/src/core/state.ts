@@ -945,6 +945,7 @@ export interface Save {
     km?: number;
     od?: string;
     j?: JizdaV;
+    /** co si hráč ve vlaku vzal sám: kdy a co, nejnovější první; „samovar“ = čaj */ vzal?: [number, string][];
   };
   /** co je při stěhování domova zrovna na cestě */ steh?: {
     kam: string;
@@ -1771,6 +1772,8 @@ export const um = (id: string) => S.umi.includes(id),
   povol = (id: string) => S.cls === id,
   ucin = (id: string) => S.uc.some(u => u.id === id && u.do > S.t);
 /** Kolikrát dnes už něco bylo; pouzij() to počítá. */
+/** Kolik soupeřů porazil ten, za koho se teď hraje. Kdo převzal svět dřív, než se to počítalo, má čistý štít. */
+export const mojePadlych = () => Math.max(0, (S.stats.zabito || 0) - (S.stats.zabitoPred ?? (S.stats.stafeta ? S.stats.zabito || 0 : 0)));
 export const dnes = (k: string) => (S.dnes[k]?.[0] === dayN() ? S.dnes[k][1] : 0),
   pouzij = (k: string) => {
     S.dnes[k] = [dayN(), dnes(k) + 1];

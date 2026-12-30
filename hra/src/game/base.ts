@@ -218,6 +218,8 @@ export class Hra extends Dvur {
   async die() {
     this.F?.end('');
     this.poVyhre = null;
+    // rozeslavený večer končí taky: po porážce ani po předání se nedotančí
+    delete S.slavi;
     return super.die();
   }
   /** Co by hráč nechal u vchodu: nejlevnější obyčejná věc z batohu. Zamčené ani vzácná nahrávka to nebude. */
@@ -1659,7 +1661,9 @@ export class Hra extends Dvur {
   }
   // ——— den a noc ———
   /** Čekání po hodinách. Přeruší ho hlad, žízeň, zima, nájezd nebo cizí kroky; vrátí, kolik hodin uteklo a proč konec. */
-  pockej(h: number): [number, string] {
+  pockej(h: number, lehne = false): [number, string] {
+    /** kdo si lehne, odpočine si jako ve vlastní posteli */
+    const spi = lehne && this.isHome() && !neusnes(this);
     const chybi = () => (S.water < 14 ? 'máš žízeň' : S.food < 14 ? 'máš hlad' : S.warm < 14 ? 'je ti zima' : '');
     let n = 0;
     while (n < h - 0.01) {
@@ -1675,7 +1679,7 @@ export class Hra extends Dvur {
       this.pass(k * 60, { rest: true });
       n += k;
       if (this.poSmrti()) return [n, ''];
-      S.nrg = clamp(S.nrg + (stranka('spi') ? 14 : 7) * k, 0, 100);
+      S.nrg = clamp(S.nrg + (spi ? 13 : 7) * (stranka('spi') ? 2 : 1) * k, 0, 100);
       if (at && S.t >= at) return [n, naVlaku() ? (jedeVlak() ? 'vlak brzdí' : 'někdo jde po kolejích') : 'venku je najednou ticho'];
       const kdo = this.hrozi();
       if (kdo) return [n, 'je tu ' + (kdo.name || kdo.foe!.cs)];

@@ -30,15 +30,41 @@ export const kJidlu = (G: Hra): [St[], St][] =>
       .sort((a, b) => it(a).val / kolikDa(G, a, 'food') - it(b).val / kolikDa(G, b, 'food'))
       .map(s => [L, s] as [St[], St])
   );
+/** Co se cestou snědlo, dokud si to někdo zapisuje. */
+let zapis: Map<string, number> | null = null;
+/** Začne zapisovat, co si hráč ve vlaku bere k jídlu. Vrátí, jak to skončilo: „2× Konzerva, Chléb“. */
+export function zapisJidlo(): () => string {
+  const M = (zapis = new Map<string, number>());
+  return () => {
+    zapis = null;
+    const L = [...M].map(([i, n]) => (n > 1 ? n + '× ' : '') + it({ i } as St).cs.toLowerCase());
+    return L.slice(0, 4).join(', ') + (L.length > 4 ? ' a další' : '');
+  };
+}
+/** Hráč si něco vzal sám: ukáže se to u ukazatele a zůstane to v jeho vysvětlivce. */
+function vzal(G: Hra, k: 'food' | 'water', i: string) {
+  const L = (S.vlak!.vzal ||= []);
+  L.unshift([Math.round(S.t), i]);
+  if (L.length > 4) L.length = 4;
+  if (k === 'food') zapis?.set(i, (zapis.get(i) || 0) + 1);
+  G.ui.vzal?.(k, i);
+}
+/** Čaj ze samovaru: v seznamu, co si hráč vzal, stojí mezi jídlem. */
+export const SAMOVAR = 'samovar';
 /** Uběhlo `d` minut ve vlaku. */
 export function palubaKus(G: Hra, d: number) {
   const a = vlakJa();
   if (!a) return;
-  if (S.water < PIT) S.water = Math.min(100, PIT + 25);
+  if (S.water < PIT) {
+    S.water = Math.min(100, PIT + 25);
+    vzal(G, 'water', SAMOVAR);
+  }
   for (let i = 0; i < NARAZ && S.food < JIST; i++) {
     const q = kJidlu(G)[0];
     if (!q) break;
+    const { i: co } = q[1];
     snezTise(G, q[0], q[1]);
+    vzal(G, 'food', co);
   }
   prace(a, d);
 }

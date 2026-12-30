@@ -11,10 +11,11 @@ import { delkaLoko, delkaStroje, fotoLoko, fotoStroj, fotoVagonu } from './vagon
 
 export const PASCSS = `
 .vps{position:relative;padding:12px 0 0;display:flex;align-items:flex-end;border-radius:4px;background:linear-gradient(#0a0d13 0,#161c25 46%,#2a2a28 74%,#1b1814 100%);box-shadow:inset 0 0 0 1px var(--l2);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#8a764a transparent}
-.vps .rad{position:relative;z-index:1;display:flex;align-items:flex-end;margin:0 auto;padding:0 14px 12px;min-width:100%;justify-content:center;box-sizing:border-box;background:linear-gradient(#6d6558 0 2px,#0000 2px) 0 100%/100% 15px no-repeat,repeating-linear-gradient(90deg,#3b2f23 0 9px,#191714 9px 24px) 0 100%/100% 13px no-repeat}.vps .rad>*{flex:none;display:block;border:0;background:none;padding:0;margin:0}.vps .rad img{display:block;width:100%;pointer-events:none}
+.vps.zl{mask:linear-gradient(90deg,#0002,#000 70px)}.vps.zp{mask:linear-gradient(270deg,#0002,#000 70px)}.vps.zl.zp{mask:linear-gradient(90deg,#0002,#000 70px calc(100% - 70px),#0002)}
+.vps .rad{position:relative;z-index:1;display:flex;align-items:flex-end;margin:0 auto;padding:0 14px 12px;min-width:100%;flex:none;justify-content:center;box-sizing:border-box;background:linear-gradient(#6d6558 0 2px,#0000 2px) 0 100%/100% 15px no-repeat,repeating-linear-gradient(90deg,#3b2f23 0 9px,#191714 9px 24px) 0 100%/100% 13px no-repeat}.vps .rad>*{flex:none;display:block;border:0;background:none;padding:0;margin:0}.vps .rad img{display:block;width:100%;pointer-events:none}
 .vps .vz1{position:relative;cursor:pointer;color:var(--t1);transition:filter .15s}.vps button.vz1:hover{filter:brightness(1.25)}.vps .vz1.je:after{content:'';position:absolute;left:3%;right:3%;bottom:-9px;height:4px;border-radius:2px;background:var(--zar)}.vps .vz1.je{filter:brightness(1.2)}.vps .vz1.tah{opacity:.35}.vps .vz1.cil{box-shadow:inset 3px 0 0 var(--zar),inset -3px 0 0 var(--zar)}
 .vps .vz1.novy img{animation:vpsn .7s cubic-bezier(.2,.8,.3,1)}@keyframes vpsn{from{transform:translateX(-120px);opacity:0}}
-.vps .vz1.zk{cursor:default}.vps .vz1.zk img{opacity:.62;filter:saturate(.6) brightness(1.25);animation:vpsz 1.6s ease-in-out infinite alternate}@keyframes vpsz{to{opacity:.9}}.vps .vz1.zk:before{content:'';position:absolute;inset:8px 3px 0;border:2px dashed var(--zar);border-radius:3px;border-bottom:0}
+.vps .vz1.zkus{cursor:default}.vps .vz1.zkus img{opacity:.62;filter:saturate(.6) brightness(1.25);animation:vpsz 1.6s ease-in-out infinite alternate}@keyframes vpsz{to{opacity:.9}}.vps .vz1.zkus:before{content:'';position:absolute;inset:8px 3px 0;border:2px dashed var(--zar);border-radius:3px;border-bottom:0}
 .vps .vol{align-self:stretch;margin:14px 6px 3px 2px;border:1px dashed #6d644f88!important;border-radius:3px;border-bottom:0!important;height:auto;opacity:.6;display:grid!important;place-items:center;color:var(--t3);font-size:20px;cursor:pointer}.vps .vol:hover{opacity:1;color:var(--zar)}
 `;
 const PRAZDNY = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
@@ -35,6 +36,11 @@ export interface PasO {
 }
 /** Co na dalších strojích není: patří jen hlavnímu. */
 const JEN_PRVNI = /^(pluh\d?|c:.*|radio\d?|skrys\d?|korba\d?|[jkz]:.*)$/;
+/** Kde vlak pokračuje za okraj, tam se ztrácí ve tmě: je poznat, že se dá posunout. */
+function okraje(R: Element) {
+  R.classList.toggle('zl', R.scrollLeft > 4);
+  R.classList.toggle('zp', R.scrollLeft + R.clientWidth < R.scrollWidth - 4);
+}
 /**
  * Pás pro jedno okno. Obrázky se dokreslují po troškách od lokomotivy, ať dlouhý vlak okno nezdrží;
  * do té doby je na místě ten předchozí. Posunutí i obrázky přežijí překreslení okna.
@@ -46,7 +52,7 @@ export function pasVlaku(e: HTMLElement, a: () => Auto, mat: THREE.Material) {
     kolo = 0,
     /** kam je pás odsunutý; −1 = ukaž čelo */ sl = -1;
   const li = (f: () => string) => (fronta.push(f), `<img data-li="${fronta.length - 1}" src="${stare[fronta.length - 1] || PRAZDNY}" alt="">`);
-  /** Kolik bodů má metr: krátký vlak přes celé okno, dlouhý aspoň tak, aby se dal poznat. */
+  /** Kolik bodů má metr: na počítači se vlak vejde celý, i když má šestnáct vagonů, na telefonu se dlouhý posouvá. */
   const meritko = (o: PasO) => {
     const q = a(),
       z = o.zkus,
@@ -55,7 +61,7 @@ export function pasVlaku(e: HTMLElement, a: () => Auto, mat: THREE.Material) {
         (q.vag?.length || 0) * ROZTEC +
         (q.lok || []).reduce((s, l) => s + delkaStroje(l.t), 0) +
         (z ? ('vag' in z ? ROZTEC : delkaStroje(z.lok)) : o.volno ? ROZTEC * 0.7 : 0);
-    return Math.max(vw() < 700 ? 7.5 : 9.5, Math.min(17, ((o.sirka ?? Math.min(1200, vw() * 0.93)) - 34) / m));
+    return Math.max(vw() < 700 ? 7.5 : 4.4, Math.min(17, ((o.sirka ?? Math.min(1200, vw() * 0.93)) - 34) / m));
   };
   const html = (o: PasO): string => {
     const q = a(),
@@ -74,7 +80,7 @@ export function pasVlaku(e: HTMLElement, a: () => Auto, mat: THREE.Material) {
           fotoStroj(l.t, Math.max(60, l.st), naVoze, mat, !!l.zad)
         ),
       zk = o.zkus,
-      zkus = (d: number, f: () => string) => `<div class="vz1 zk" style="width:${w(d)}">${li(f)}</div>`;
+      zkus = (d: number, f: () => string) => `<div class="vz1 zkus" style="width:${w(d)}">${li(f)}</div>`;
     // stejné pořadí jako předtím: do dokreslení zůstane vidět to, co tam bylo
     const nova = JSON.stringify([q.vag, q.lok, zk]);
     stare = nova === rada ? [...e.querySelectorAll<HTMLImageElement>('.vps [data-li]')].map(i => i.src) : [];
@@ -108,7 +114,11 @@ export function pasVlaku(e: HTMLElement, a: () => Auto, mat: THREE.Material) {
     /** Po vložení do okna: vrátí posunutí a začne kreslit od lokomotivy dozadu. */
     kresli() {
       const R = e.querySelector('.vps');
-      if (R) R.scrollLeft = sl < 0 ? 1e6 : sl;
+      if (R) {
+        R.scrollLeft = sl < 0 ? 1e6 : sl;
+        R.addEventListener('scroll', () => okraje(R), { passive: true });
+        okraje(R);
+      }
       const k = ++kolo,
         I = [...e.querySelectorAll<HTMLImageElement>('.vps [data-li]')].reverse(),
         F = fronta,

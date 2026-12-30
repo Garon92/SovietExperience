@@ -104,7 +104,15 @@ export function dokonci(u: Uzel) {
 }
 /** Výzkum mohl zlevnit, nebo se začal už skoro hotový: co má dávek dost, je hotové hned. */
 export function dohotov() {
-  for (let n = 0, u = cil(); u && !kopie && hotovoD(u) > 0 && hotovoD(u) >= davek(u) - 1e-6 && n < 40; n++, u = cil()) dokonci(u);
+  for (let n = 0; n < 40 && !kopie; n++) {
+    // i to, co hráč rozdělal a odložil: karta nesmí hlásit víc dávek, než kolik jich je potřeba
+    const c = cil(),
+      u = [c, ...Object.keys(S.vyzP || {}).map(id => UZEL[id])].find(
+        u => u && hotovoD(u) > 0 && hotovoD(u) >= davek(u) - 1e-6 && (u === c || otevreny(u))
+      );
+    if (!u) return;
+    dokonci(u);
+  }
 }
 /** Ústav dokončil n dávek. */
 export function pridejDavky(n: number) {

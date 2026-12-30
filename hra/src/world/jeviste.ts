@@ -141,7 +141,8 @@ export function jeviste(G: Game, z: Zaber): Jeviste {
       for (const q of skryte) q.visible = true;
       if (F && V) {
         V.cut(F.f < 0 ? null : F.b.id, F.y);
-        G.podzem(F.f < 0);
+        // stejně jako před pohledem: ve vlaku nádraží vidět není
+        G.podzem(G.bezVen);
       }
       WU.uMask.value = puv.mask;
       WU.uMaskInfo.value.copy(puv.info);

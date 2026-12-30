@@ -10,7 +10,7 @@ export const NHCSS = `
 #ui #hud>*,#ui #hud .mini,#ui #hud .mn-t,#ui #hud .clk,#ui #hud .rt,#ui #bar>*,#ui #gl,#ui #dum,#ui .mk>span{transition:opacity .28s,transform .12s}
 #ui.nocni .mk.dal>span{opacity:.34;transform:scale(.8)}#ui.nocni .mk.dal em{opacity:0}#ui.nocni .mk.dal:hover>span{opacity:1}#ui.nocni .mk.dal:hover em{opacity:1}
 #ui.ustup #hud>*,#ui.ustup #hud .mini,#ui.ustup #hud .mn-t,#ui.ustup #hud .clk,#ui.ustup #hud .rt,#ui.ustup #bar>*,#ui.ustup #gl,#ui.ustup .mk>span{transition:opacity 1.9s,transform .3s}
-#ui.ustup #hud .me{opacity:.13}#ui.ustup #hud .me:has(.low,.crit){opacity:.85}#ui.ustup #hud .clk{opacity:.42}#ui.ustup #hud .mini,#ui.ustup #hud .mn-t,#ui.ustup #hud .rt{opacity:.07}
+#ui.ustup #hud .me{opacity:.13}#ui.ustup #hud .me:has(.low,.crit,em){opacity:.85}#ui.ustup #hud .clk{opacity:.42}#ui.ustup #hud .mini,#ui.ustup #hud .mn-t,#ui.ustup #hud .rt{opacity:.07}
 #ui.ustup #gl{opacity:.07}#ui.ustup #bar .nav{opacity:.05}#ui.ustup #bar .wp{opacity:.16}#ui.ustup #bar .tg{opacity:.4}#ui.ustup .mk>span{opacity:.5}#ui.ustup .mk.dal>span{opacity:.05}#ui.ustup .mk em{opacity:0}
 #ui.ustup .vnoci{opacity:1!important}
 `;

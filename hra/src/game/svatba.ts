@@ -30,6 +30,12 @@ export async function slavnost(G: Hra, a: Crew, b: Crew) {
   const en = G.city.entries.find(e => e.b === c.base.b && e.sec === c.base.sec);
   if (G.floor && en) G.naUlici([en.out[0], en.out[1] + 1], 0);
   cekani();
+  // kdo se soumraku nedožil, tomu už nikdo nehraje: večer končí a dál mluví okno porážky
+  if (G.poSmrti()) {
+    delete S.slavi;
+    document.body.classList.remove('scena');
+    return void G.dim(0, 900);
+  }
   G.prekresli();
   (G as any).smenaUlice?.();
   const [x, z] = c.svm || (en ? [en.out[0], en.out[1] + 8] : [G.me.x, G.me.z]),
@@ -137,7 +143,7 @@ export async function slavnost(G: Hra, a: Crew, b: Crew) {
     G.me.klidne();
     konec();
     void G.dim(0, 900);
-    G.music();
+    if (!G.poSmrti()) G.music();
     G.save();
   }
 }

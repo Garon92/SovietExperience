@@ -171,7 +171,7 @@ import { hlidky, obsad, oknoOcc, straze, vBytech, vDomku } from './obsazeni';
 import { RAD_KDO } from '../data/spravci';
 import { jedeVlak, naVlaku, vlakJa } from './souprava';
 import { teploVoze } from './sila-vlaku';
-import { naladaVlaku, postavObraz, zrusObraz } from './vlak-obraz';
+import { naladaVlaku, obdobiObrazu, postavObraz, zrusObraz } from './vlak-obraz';
 import { odpV, palubaKus, palubaOdhad, proudTu } from './paluba';
 import { poSoustu, snezTise, vecerni } from './pouziti';
 import { hrozil } from './domovnik';
@@ -187,6 +187,7 @@ export interface UI {
   hud(): void;
   toast(t: string, ic?: string, q?: number): void;
   float(p: [number, number, number], t: string, c?: string, big?: boolean): void;
+  /** hráč si sám vzal něco k jídlu nebo k pití: ukáže to u ukazatele */ vzal?(k: 'food' | 'water', i: string): void;
   loot(b: Box, L: St[], first: boolean): void;
   /** stavění na dvoře; `on`, když je otevřené */ st: { on: boolean };
   /** zařizování bytu */ zar: { on: boolean };
@@ -584,7 +585,9 @@ export class Game {
     this.mesto();
     this.unpack(this.c.seen);
     this.lit();
-    this.podzem(F.f < 0);
+    // co venku nebylo vidět předtím, neukáže se ani teď: ve vlaku by přes krajinu zůstalo stát nádraží
+    this.podzem(this.bezVen);
+    if (naVlaku()) obdobiObrazu(this);
     this.view.cut(F.f < 0 ? null : F.b.id, F.y);
     for (const u of this.street) u.dispose();
     this.street = [];
@@ -769,8 +772,10 @@ export class Game {
     this.base0 = null;
     this.solids();
   }
+  /** město kolem se nekreslí: hráč je pod zemí, ve věži nebo ve vlaku */ bezVen = false;
   /** Pod zemí není vidět město ani sníh. */
   podzem(on: boolean) {
+    this.bezVen = on;
     this.view.root.visible = this.yv.root.visible = !on;
   }
   get dole() {
@@ -3060,9 +3065,13 @@ export class Game {
             .filter(p => L.free(...p)),
           p = C[hash(k) % Math.max(1, C.length)];
         if (!p) continue;
-        delete this.c.boxes[k];
         // byt zůstane v názvu: podle něj se na mapě pozná, za kterými dveřmi pytel leží
-        this.c.boxes[['pytel', id, p.join(','), q[3], n].join('|')] = l;
+        const h = ['pytel', id, p.join(','), q[3], n].join('|'),
+          tam = this.c.boxes[h];
+        delete this.c.boxes[k];
+        // leží-li tam už jeden, obsah se sejde v něm: nic se nesmí přepsat
+        if (tam) for (const s of l) add(tam, s);
+        else this.c.boxes[h] = l;
         return this.bags(show);
       }
       const [x, z] = q[2].split(',').map(Number);

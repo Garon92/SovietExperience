@@ -11,7 +11,7 @@ import type { Box, Door } from '../world/level';
 import type { Flat } from '../world/interior';
 import type { Unit } from '../game/units';
 import type { Entry } from '../world/estate';
-import { S, um, dnes } from '../core/state';
+import { S, um, dayN, dnes, mojePadlych } from '../core/state';
 import { FOES } from '../data/rules';
 import * as umim from '../game/umim';
 import { domluv, jeDomovnik, pohroz, sanceDomluva, sanceHrozba, uzNechce } from '../game/domovnik';
@@ -304,12 +304,12 @@ export function konecOkno(U: Ui) {
   U.wn.className = 'on';
   U.wn.style.background = '#000';
   const e = el(
-    `<div class="phr"><i>${ic('hrob')}</i><h1>${S.name || 'Bez jména'}</h1><p>${dni(Math.floor(S.t / 1440) + 1)} · ${mn(
+    `<div class="phr"><i>${ic('hrob')}</i><h1>${S.name || 'Bez jména'}</h1><p>${dni(dayN() - (st.prisel || 1) + 1)} · ${mn(
       Object.values(S.cities).reduce((a, c) => a + oken(c), 0),
       'okno',
       'okna',
       'oken'
-    )} · ${mn(st.zabito || 0, 'soupeř', 'soupeři', 'soupeřů')}</p><button class="bt" data-o="stafeta">${ic('people')}Předat štafetu</button></div>`
+    )} · ${mn(mojePadlych(), 'soupeř', 'soupeři', 'soupeřů')}</p><button class="bt" data-o="stafeta">${ic('people')}Předat štafetu</button></div>`
   );
   U.wn.append(e);
   e.querySelector('button')!.addEventListener('click', ev => {

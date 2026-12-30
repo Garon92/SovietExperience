@@ -81,7 +81,13 @@ async function vsechno(p, sel, zmena) {
     const v = await q('i ? [i.value, document.activeElement === i] : null');
     if (!v || v[0] !== t || !v[1]) V.push(`„${t}“ → ${JSON.stringify(v)}`);
     const po = zmena ? await p.eval(otisk) : '';
-    if (po !== pred) return [...V, `po „${t}“ se hra změnila: ${pred} → ${po}`];
+    if (po !== pred) {
+      // jen to, co je jinak: celý otisk by se do výpisu nevešel a příčina by nebyla vidět
+      const A = JSON.parse(pred),
+        B = JSON.parse(po),
+        jine = A.map((x, i) => [i, JSON.stringify(x), JSON.stringify(B[i])]).filter(q => q[1] !== q[2]);
+      return [...V, `po „${t}“ se hra změnila: ${jine.map(q => `${q[0]}: ${q[1]} → ${q[2]}`).join(' | ')}`];
+    }
   }
   return V;
 }

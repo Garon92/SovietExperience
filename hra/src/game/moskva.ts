@@ -2,7 +2,7 @@
 // Nic z toho není potřeba jinde. Kdo tam nikdy nebyl, tomu S.mos vůbec nevznikne.
 import type { Hra } from './base';
 import type { Unit } from './units';
-import { S, MosS, PanCtvrti, dayN, clamp, stat } from '../core/state';
+import { S, MosS, PanCtvrti, dayN, clamp, mojePadlych, stat } from '../core/state';
 import { rng, hash } from '../core/rng';
 import { FOES, Foe } from '../data/rules';
 import { RAD_KDO } from '../data/spravci';
@@ -167,7 +167,7 @@ const okno = (G: Hra, id: string, ic: string, t: string, o: Vol[], por?: { por: 
 export { okno as oknoM };
 const tvar = (c: number) => ({ por: PANI[c].por, name: PANI[c].cs, f: !!PANI[c].zena });
 /** Otázky Archiváře: všechno, na co se ptá, hráč sám prožil. */
-function otazky(): { t: string; o: string[]; ok: number }[] {
+export function otazky(): { t: string; o: string[]; ok: number }[] {
   const r = rng(hash('archiv' + S.seed + dayN())),
     michej = (ok: string, jine: string[]) => {
       const L = [...new Set(jine.filter(x => x !== ok))].slice(0, 2),
@@ -186,7 +186,7 @@ function otazky(): { t: string; o: string[]; ok: number }[] {
         ...michej(d + '.', [d + r.int(2, 5) + '.', Math.max(1, d - r.int(2, 5)) + (d < 6 ? 7 : 0) + '.', d + 9 + '.'])
       }
     ];
-  const v = S.stats.zabito || 0;
+  const v = mojePadlych();
   if (v > 5)
     Q.push({ t: '„Kolik soupeřů už máš na svědomí?“', ...michej(String(v), [String(v + r.int(3, 9)), String(Math.max(0, v - r.int(3, 5)))]) });
   return r.shuf(Q).slice(0, 3);

@@ -56,5 +56,22 @@ for (const [k, F] of Object.entries(volne)) {
       console.log(`třída .${k}: vzhled jí dává ${[...F].join(', ')} a přebíjí ho i v ${f}`);
     }
 }
+// společná třída, která prvek vytrhne z místa (position: absolute), nesmí být v jiném okně jen přívlastkem: karta by se rozjela přes celé okno
+const PLAVE = {};
+for (const f of ['css.ts', 'ui.ts'])
+  for (const m of T[f].matchAll(/(?:^|[}`\n,])\s*\.([a-zA-Z][\w-]*)\s*\{([^{}`]*)\}/g))
+    if (/position:\s*(absolute|fixed)/.test(m[2])) PLAVE[m[1]] = f;
+for (const [f, t] of Object.entries(T)) {
+  if (f === 'css.ts' || f === 'ui.ts') continue;
+  for (const m of t.matchAll(/\.([a-zA-Z][\w-]*)\.([a-zA-Z][\w-]*)(?=[^`'"{}]{0,60}\{([^{}]*)\})/g))
+    for (const [k, jiny] of [
+      [m[1], m[2]],
+      [m[2], m[1]]
+    ])
+      if (PLAVE[k] && !PLAVE[jiny] && html[jiny]?.has(f) && !volne[k]?.has(f) && !/position:/.test(m[3])) {
+        zle++;
+        console.log(`třída .${jiny}.${k} (${f}): .${k} má v ${PLAVE[k]} position absolute a vytrhne ji z místa`);
+      }
+}
 console.log(`třídy: ${Object.keys(volne).length} vlastních, kolizí ${zle}`);
 process.exit(zle ? 1 : 0);

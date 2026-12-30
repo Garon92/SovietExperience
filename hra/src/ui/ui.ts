@@ -535,7 +535,7 @@ export class Ui extends Panels implements UI {
     R.hp.style.width = (S.hp / maxHp()) * 100 + '%';
     this.set(R.hpt, Math.ceil(S.hp) + ' / ' + maxHp());
     R.xp.style.width = (S.xp / need(S.lvl)) * 100 + '%';
-    for (const d of this.root.querySelectorAll('.nd div') as any as HTMLElement[]) {
+    for (const d of this.root.querySelectorAll('.nd>div') as any as HTMLElement[]) {
       const k = d.dataset.n!,
         v = (S as any)[k] as number;
       if (k === 'rad') {
@@ -799,6 +799,16 @@ export class Ui extends Panels implements UI {
       },
       1700 + t.length * 45
     );
+  }
+  /** Hráč si ve vlaku sám něco vzal: u ukazatele se na chvilku objeví, co to bylo. */
+  vzal(k: 'food' | 'water', i: string) {
+    const d = SPD.sim ? null : this.root.querySelector(`.nd [data-n="${k}"]`);
+    if (!d) return;
+    d.querySelector('em')?.remove();
+    const e = document.createElement('em');
+    e.innerHTML = im(i);
+    e.addEventListener('animationend', () => e.remove());
+    d.append(e);
   }
   float(p: [number, number, number], t: string, c = '#f0e2b4', big = false) {
     t = ohni(t);

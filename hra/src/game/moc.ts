@@ -36,7 +36,7 @@ import { naladaV } from './vliv';
 import { zdravy } from './parta';
 import { klidZony } from './pravidla';
 import { chceMluvit } from './pani';
-import { otevreny } from './vyzkum';
+import { dohotov, otevreny } from './vyzkum';
 import { ITEMS } from '../data/items';
 import { CITIES, MESTO, MEST_SVAZU, City as MestoD } from '../data/cities';
 import { KRAJ, KRAJE_SVAZU } from '../data/kraje';
@@ -322,7 +322,7 @@ export function rozsvit(G: Hra, id: string): { kraj?: string; got: string[] } {
   zapis('bulb', `${m.cs} svítí`);
   splnenoMoc(G, 'svetlo', id);
   vedi('rozsvitil', q => obecM(q.mesto) === obecM(id));
-  for (const x of zaznamy(id)) for (const q of x.crew) q.mood = clamp(q.mood + 1, -3, 3);
+  for (const x of zaznamy(id)) for (const q of x.crew) if (!q.vyp) q.mood = clamp(q.mood + 1, -3, 3);
   for (const q of S.parta) q.mood = clamp(q.mood + 1, -3, 3);
   zapisCeny();
   const kraj = zkusKraj(G, m.kraj) ? m.kraj : undefined;
@@ -774,6 +774,8 @@ export function kontrolaPrizne(G: Hra) {
       G.xp(60 * n);
     }
   }
+  // s přízní Vědců je výzkum levnější: co už má dávek dost, je hotové teď, i kdyby o slevu hráč hned zase přišel
+  dohotov();
 }
 export function zadost(f: string): ZadF {
   const Z = mocS().zad,

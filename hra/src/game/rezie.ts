@@ -554,11 +554,15 @@ function odchazi(G: Hra, k: Kdo) {
   (k as any).pryc = true;
   G.c.met[k.u!.id] = 1;
 }
+/** Je ten člověk pořád s hráčem: v partě, nebo v některém jeho městě? */
+const uMne = (q: Crew) => S.parta.includes(q) || Object.values(S.cities).some(c => c.crew?.includes(q));
 /** Provede následky a vrátí, co se hráči ukáže. `f` = co se s ním opravdu stalo: zdraví a čas po všech mezích. */
 export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: string[]; boj?: [string, number]; f: Fx } {
   const got: St[] = [],
     pozn: string[] = [],
     c = G.c,
+    // koho se příhoda týká a s hráčem opravdu je: než čas volby uběhne, může odejít
+    byli = [k.q, k.q2].filter(q => q && uMne(q)),
     uHlasu = kde === 'hlas',
     // co se stane u hlasu, to doma pocítí doma, ne v cizím městě
     dom = uHlasu ? S.cities[domov()] : undefined;
@@ -692,6 +696,8 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     hodiny(G, S.t - t, kde);
     if (dayN() !== d) G.newDay();
     G.smenaUlice();
+    const j = f.jinak?.();
+    if (j) f = { ...j, h: f.h };
   }
   if (f.nrg) zmen('nrg', f.nrg);
   if (f.calm && G.floor) G.calm(f.calm, f.calm > 0 ? 'Klid' : 'Neklid', 'quiet');
@@ -713,12 +719,15 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
     k.c.vz = clamp(k.c.vz + f.vz, -100, 100);
     uloz(k.c);
   }
-  const q = k.q;
+  const pryc = (x?: Crew) => !!x && byli.includes(x) && !uMne(x),
+    q = pryc(k.q) ? undefined : k.q;
+  // kdo mezitím odešel, tomu se už nic nepřipíše
+  if (k.q && !q && !pozn.some(t => t.includes('mezitím'))) pozn.push(`${k.q.name.split(' ')[0]} mezitím ${k.q.f ? 'odešla' : 'odešel'}`);
   if (q) {
     if (f.ver) q.ver = clamp((q.ver ?? 50) + f.ver, 0, 100);
     if (f.dovp) {
       // co uměli oba, to se připíše oběma; kdo už víc umět nemůže, o tom se nic nehlásí
-      for (const x of f.dovo && k.q2 ? [q, k.q2] : [q]) {
+      for (const x of f.dovo && k.q2 && !pryc(k.q2) ? [q, k.q2] : [q]) {
         const d = (Object.entries(x.dov || {}).sort((a, b) => b[1]! - a[1]!)[0]?.[0] || 'mec') as 'mec',
           bylo = x.dov?.[d] || 0,
           ted = Math.min(100, bylo + f.dovp);
@@ -739,9 +748,11 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
       G.druzi.filter(u => L.includes(u.crew!)).forEach(u => G.pustDruha(u));
       for (const m of L.slice(1)) pozn.push(`${m.name.split(' ')[0]} ${m.f ? 'odešla' : 'odešel'} taky`);
     }
-  } else if (f.odejde && k.u) odchazi(G, k);
+  } else if (!k.q && f.odejde && k.u) odchazi(G, k);
   if (f.nal)
     for (const x of [...S.parta, ...(dom && dom !== c ? dom.crew : []), ...c.crew]) {
+      // co se stalo doma, to se k zajatému ani k řidiči na trase nedostane
+      if (x.vyp && !S.parta.includes(x)) continue;
       x.mood = clamp(x.mood + f.nal, -3, 3);
       x.ver = clamp((x.ver ?? 50) + f.nal * 3, 0, 100);
     }

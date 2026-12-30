@@ -13,11 +13,13 @@ import { JOBS } from '../data/rules';
 import { rysJm } from '../game/lide';
 import { hori, jeTreba, paliva, hreje, vydrzi } from '../game/stanice';
 import { odkudKratce } from '../data/odkud';
+import { JIST, PIT, SAMOVAR } from '../game/paluba';
+import { naVlaku } from '../game/souprava';
 import { radkyVyroby } from './vyrabi';
 import { ohni, mn } from '../core/rod';
 import type { Ui } from './ui';
 import { plnovous } from '../game/tvar';
-import { cityS, jeZam, prizen, radsiNe, boureCeka, propusti, prehrati, svetloZ, nabiti } from '../core/state';
+import { cityS, hodCs, jeZam, prizen, radsiNe, boureCeka, propusti, prehrati, svetloZ, nabiti } from '../core/state';
 import { S, St, it, has, kg, maxKg, brzda, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
 import { Slot, Cat } from '../data/items';
 import { UPR } from '../data/dilna';
@@ -447,6 +449,24 @@ const potreba: Say = (e, t) => {
   if (ved >= 1 && (k === 'warm' || k === 'water' || k === 'nrg'))
     r.push(k === 'warm' ? ['vedro', 'svlékni se'] : ['vedro ubírá', `o ${Math.round(ved * (k === 'water' ? 6 : 5))} % víc`, -1]);
   r.push(['na nule', 'ubývá zdraví', v <= 0 ? -1 : 0]);
+  if (naVlaku() && k !== 'warm') {
+    // ve vlaku se jí a pije samo: tady je vidět, kdy se to stane, odkud se bere a co to bylo naposled
+    const V = (S.vlak!.vzal || []).filter(q => (q[1] === SAMOVAR) === (k === 'water'));
+    if (k !== 'nrg')
+      for (const [kdy, i] of V.slice(0, 3)) r.push([hodCs(kdy), i === SAMOVAR ? 'čaj ze samovaru' : it({ i } as St).cs.toLowerCase(), 1]);
+    return {
+      ic: ic(k),
+      h,
+      p:
+        k === 'food'
+          ? `Ve vlaku si sám vezmeš z nákladu, když klesne pod ${JIST}. Nejlevnější věci první, zamčené nikdy.`
+          : k === 'water'
+            ? `Ve vlaku piješ čaj ze samovaru, když klesne pod ${PIT}. Zásoby to nestojí nic.`
+            : 'Ve vlaku se samo doplní jen jídlo a pití. Spát si musíš jít.',
+      r,
+      d: k === 'nrg' ? (S.vlak!.j ? 'Prospat cestu jde nahoře v liště.' : 'Klik: odpočinek.') : 'Klik: co z batohu pomůže.'
+    };
+  }
   return { ic: ic(k), h, p, r, d: k === 'nrg' ? 'Klik: odpočinek.' : 'Klik: co z batohu pomůže.' };
 };
 const VLIV: Record<Attr, [string, number, string][]> = {

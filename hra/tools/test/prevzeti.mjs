@@ -65,13 +65,17 @@ try {
   await p.until("(se.S.inv.find(x=>x.i==='klice')?.n||0)>" + a.klice, 5000);
   b = await p.eval(ulozeno);
   ok('hrozba: klíče i vchod najednou', b.mine && b.dead && b.klice === a.klice + 2, b);
-  // koupě: peníze pryč, vchod hned
+  // koupě: peníze i vchod se vymění v jednu chvíli, ať se hra zavře kdykoliv
   await kNemu(2, 0);
   await p.eval("se.S.umi.push('obcVchod');se.S.rub=90000;1");
   a = await p.eval(ulozeno);
   await p.eval("se.T.udelejVchod(se.G,'koupit');1");
-  b = await p.eval(ulozeno);
-  ok('koupě: peníze pryč a vchod hned', b.rub < a.rub && b.mine, [a, b]);
+  let napul = null;
+  for (let i = 0; i < 60 && !(b = await p.eval(ulozeno)).mine; i++) {
+    if (b.rub < a.rub) napul = b;
+    await p.wait(50);
+  }
+  ok('koupě: peníze i vchod najednou', b.rub < a.rub && b.mine && !napul, [a, b, napul]);
   // zavřít a načíst: vchody zůstanou, na pravidla se hra zeptá znovu; osiřelý vchod připadne hráči
   await p.wait(900);
   const sirotek = await p.eval(
@@ -86,13 +90,15 @@ try {
   await p.until('!!document.querySelector("[data-g=go]")', 20000);
   await p.eval('window.bezOken=1;document.querySelector("[data-g=go]").click();1');
   await start();
-  await p.until("se.ui.cur==='captured'", 14000).catch(() => {});
+  // ranní noviny mají přednost: hráč je zavře a teprve pak přijde otázka
+  const doOtazky = `(se.ui.cur==='news'&&se.ui.close(),se.ui.cur==='captured')`;
+  await p.until(doOtazky, 14000).catch(() => {});
   ok('po načtení se hra zeptá znovu', (await p.eval('se.ui.cur')) === 'captured', await p.eval('se.ui.cur'));
   const M = await p.eval(`${JSON.stringify([...KL, sirotek])}.map(k=>!!se.G.c.houses[k]?.mine)`);
   ok('všechny tři vchody zůstaly', M[0] && M[1] && M[2], M);
   ok('vchod bez domovníka připadl hráči', M[3], M);
   for (let i = 0; i < 6 && (await p.eval('(se.G.c.prav||[]).length')); i++) {
-    await p.until("se.ui.cur==='captured'", 6000).catch(() => {});
+    await p.until(doOtazky, 6000).catch(() => {});
     await p.eval("document.querySelector('#wn [data-r]')?.click();1");
     await p.wait(300);
   }

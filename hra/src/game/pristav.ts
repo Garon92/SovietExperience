@@ -270,7 +270,9 @@ export function pozemky(G: Hra, d: DruhS, max = 8): Parcela[] {
       const [w, h] = G.yard.size(q.k, q.r);
       return [q.x, q.z, q.x + w, q.z + h] as [number, number, number, number];
     }),
-    ...(m.yard?.b || []).map(q => [q.x, q.z, q.x + 1, q.z + 1] as [number, number, number, number])
+    ...(m.yard?.b || []).map(q => [q.x, q.z, q.x + 1, q.z + 1] as [number, number, number, number]),
+    // pod domem by se k potrubí už nikdo nedostal
+    ...(m.yard?.tr || []).map(k => [k % 1000, Math.floor(k / 1000), (k % 1000) + 1, Math.floor(k / 1000) + 1] as [number, number, number, number])
   ];
   return parcely(E, d.k, d.n, { od: e.out, plno, max });
 }

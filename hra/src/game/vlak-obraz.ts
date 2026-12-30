@@ -46,7 +46,22 @@ export function postavObraz(G: Game) {
   G.e.scene.add(V.root);
   klap = 0;
 }
+/** Přišlo jiné roční období: ve stanici se krajina postaví znovu, za jízdy k němu patří všechno, k čemu vlak teprve dojede. */
+export function obdobiObrazu(G: Game) {
+  if (!V) return;
+  if (jedeVlak()) return V.zmenObdobi(obdobi());
+  zrusObraz();
+  postavObraz(G);
+}
 const nebe = new THREE.Color();
+/** Na titulu vlak potichu jede dál, nebo stojí ve stanici, podle toho, kde se hra zavřela. */
+export function tikTitulu(dt: number) {
+  if (!V || !naVlaku()) return;
+  T += dt;
+  V.v = jedeVlak() ? RYCHLOST * 0.7 : 0;
+  nebe.setHex(0x8fa3bd);
+  V.tik(dt, 1, 0, T, nebe, 0.4);
+}
 /** Každý snímek: posune krajinu. `chce` = jak rychle má vlak jet (0 až 1). */
 export function tikObraz(G: Game, dt: number, chce: number) {
   if (!naVlaku()) {
