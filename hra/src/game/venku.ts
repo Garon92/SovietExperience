@@ -213,6 +213,30 @@ const pocta = (cs: string, t: string): VecV => ({
     return { t: 'Někdo tu nechal čerstvé květiny', xp: 14 };
   }
 });
+/** Socha z ledu: nic se z ní nebere, jen se u ní chvíli stojí. */
+const socha0 = (t: string, po: string): VecV => ({
+  cs: 'Postát u sochy',
+  ic: 'socha',
+  t,
+  min: 5,
+  dny: 2,
+  dela: 'Stojím a dívám se',
+  f: () => {
+    zrusUc('svedomi');
+    return { t: po, q: 0, xp: 10 };
+  }
+});
+/** Co na zdi hledaných visí. */
+const HLEDA = [
+  'Nina, 9 let. Zelená čepice. Čekáme pořád',
+  'Bratr Pavel. Slyší jen na levé ucho',
+  'Mámo, jsme u tety. Klíč je tam, kde vždycky',
+  'Hledám kohokoliv ze směny C',
+  'Osmnáct let. Hrála na housle. Neumím to napsat líp',
+  'Táta nosil hodinky na pravé ruce',
+  'Hledám psa. Vím, jak to zní',
+  'Našla se. Lístek nechávám, ať vidíte, že to jde'
+];
 const houpani = (cs: string): VecV => ({
   cs,
   ic: 'houpacka',
@@ -604,6 +628,22 @@ export const VENKU_D: Record<string, VecV> = {
     min: 3,
     dny: 1,
     f: () => (hod(0.55 + S.a.vyr * 0.05, 'velbloud') ? { t: 'Zafuněl a nechal se', xp: 6 } : { t: 'Plivl po tobě', q: -1 })
+  },
+  ledova_zena: socha0('Má zavřené oči. Kdo ji tesal, znal ji zpaměti.', 'Na ruce má otisk dlaně. Není tvůj'),
+  ledova_rodina: socha0('Drží se za ruce. V tom místě je led nejčistší.', 'Menší kouká nahoru. Napořád'),
+  ledovy_kun: socha0('Vypadá, že se každou chvíli rozběhne.', 'Uši má přesně. Někdo ho měl rád'),
+  zed_hledani: {
+    cs: 'Připsat se na zeď',
+    ic: 'papir',
+    t: 'Kdo někoho hledá, čte to tu každý den. Napiš, kde se u tebe svítí, a třeba někdo přijde.',
+    min: 12,
+    dny: 3,
+    dela: 'Čtu jména a píšu',
+    f: () => {
+      const c = cityS();
+      if (!c.zed) c.zed = dayN() + R.int(2, 5);
+      return { t: R.pick(HLEDA), q: 0, xp: 8 };
+    }
   },
   hodiny_ulice: {
     cs: 'Natáhnout hodiny',

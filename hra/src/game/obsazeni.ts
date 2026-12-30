@@ -14,6 +14,7 @@ import { SEFOVE } from '../data/nepratele';
 import { slabina } from './hlas-moc';
 import { clovekTady } from './people';
 import { partaV } from './prespolni';
+import { verejnaStavba } from './pristav';
 import { KRAJ } from '../data/kraje';
 import { misto } from '../data/mista';
 /** kdo, váha (d = o kolik roste s nebezpečím), od, do, ve kterých místnostech */
@@ -269,7 +270,8 @@ export function skupiny(c: City, b: Bld, sec: number, f: number): Skup[] {
   // pán, který ještě vládne, je doma, i když už vchod patří hráči: jinak by kraj neměl kdo pustit
   const sef = !!c.sef && c.sef === b.id + '/' + sec && !pan(c.kraj) && f === cilPatro(b, sec),
     mine = !!c.houses[b.id + '/' + sec]?.mine;
-  if (mine && !sef) return [];
+  // dům, který postavili hráčovi lidé, a jeho vlastní domov cizí osazenstvo nemají
+  if (mine && !sef && (verejnaStavba(c, b.id) || (c.base?.b === b.id && c.base.sec === sec))) return [];
   const O = KDO[klicObs(b, f)],
     r: Rng = rng(hash([c.seed, 'obs', b.id, sec, f].join('/'))),
     o: Skup[] = [],
@@ -277,7 +279,7 @@ export function skupiny(c: City, b: Bld, sec: number, f: number): Skup[] {
   if (!O && !sef) return o;
   // vysoké sály (kino, kotelna) mají jen přízemí, i když jsou zvenku vyšší
   if (f > nejvys(b, sec)) return o;
-  const m = mine || !O ? 0 : clampI(r.int(O.n[0], O.n[1]) + (dn > 3 && r.ch(0.4) ? 1 : 0), 0, 5);
+  const m = !O || (mine && sef) ? 0 : clampI(r.int(O.n[0], O.n[1]) + (dn > 3 && r.ch(0.4) ? 1 : 0), 0, 5);
   for (let i = 0; i < m; i++) {
     const W: Record<string, number> = {};
     O.g.forEach((q, j) => (W[j] = mimo(c, b, q[0]) ? 0 : Math.max(0, q[1] + q[2] * (dn - 1))));
@@ -287,6 +289,8 @@ export function skupiny(c: City, b: Bld, sec: number, f: number): Skup[] {
     if (o.some(x => x.kdo === q[0]) && r.ch(0.6)) continue;
     o.push({ kdo: q[0], n: r.int(q[3], q[4]), kde: q[5], st: q[6], g: 'g' + i });
   }
+  // kdo tu v klidu žil nebo prodával, ten zůstane i potom, co dům patří hráči; ostatní odešli se správcem
+  if (mine && !sef) return o.filter(q => q.kdo === 'clovek' || q.kdo === 'obchodnik');
   if (sef || (SPRAVCI[b.kind] && f === cilPatro(b, sec))) {
     o.unshift({ kdo: sef ? 'sef_' + c.kraj : 'spr_' + ucelDomu(b), n: 1, g: 'd' });
     // pán kraje má vlastní lidi, stojí kolem něj
@@ -308,6 +312,7 @@ export function vDomku(c: City, b: Bld, k: string, f: number): Occ {
   const r = rng(hash(c.seed + '/dom/' + k)),
     d = neb(c);
   if (f < 0) return 'nic';
+  if (b.klid) return 'lide';
   if (b.kind === 'jurta') return r.w<Occ>({ nic: 14, lide: 72, lupici: 5 + d * 1.5, psi: 4 });
   return r.w<Occ>({
     nic: 26,

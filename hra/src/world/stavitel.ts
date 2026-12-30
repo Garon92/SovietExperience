@@ -60,6 +60,8 @@ const MIMO_CESTU = new Set([
   'nastenka',
   'popelnice'
 ]);
+/** Co dýchá, to se nerozbije jako auto. */
+export const ZIVE = new Set(['velbloud', 'sobi_sane', 'kurnik', 'holubi_klece']);
 /** Jména věcí, které generátor chtěl a nemají model (hlídá test). */
 export const CHYBI = new Set<string>();
 export class Stavitel {
@@ -296,7 +298,8 @@ export class Stavitel {
       ry,
       seed: s,
       on: q.on,
-      broken: q.broken,
+      // zvíře nebývá rozbité: porucha se losuje jen tomu, na čem je vidět
+      broken: q.broken && !ZIVE.has(k),
       s: q.s,
       txt: q.txt,
       ...(q.pred && { pred: 1 as const })
@@ -544,13 +547,13 @@ export class Stavitel {
     return zavrene;
   }
   /** Nejbližší volný obdélník k bodu (levý horní roh). */
-  volnyKout(w: number, h: number, x: number, z: number): P2 | null {
+  volnyKout(w: number, h: number, x: number, z: number, jen?: false | 0 | ((a: number, b: number, w: number, h: number) => boolean)): P2 | null {
     let o: P2 | null = null,
       d = Infinity;
     for (let b = 3; b < this.h - h - 3; b += 2)
       for (let a = 3; a < this.w - w - 3; a += 2) {
         const q = Math.hypot(a + w / 2 - x, b + h / 2 - z);
-        if (q < d && !this.drzeno(a, b, a + w, b + h) && this.volno(a, b, a + w, b + h)) ((d = q), (o = [a, b]));
+        if (q < d && (!jen || jen(a, b, w, h)) && !this.drzeno(a, b, a + w, b + h) && this.volno(a, b, a + w, b + h)) ((d = q), (o = [a, b]));
       }
     return o;
   }

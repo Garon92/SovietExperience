@@ -16,6 +16,7 @@ import { klicPristavu } from './pristav';
 import { vKabatu } from './podoba';
 import { svitUlice, stupenU, maVec } from './mojeulice';
 import { nalevaVecer, prisedni, volnoUCaje, zacni } from './cinnost';
+import { hloucekTick } from './hloucek';
 import { predDomy } from './provoz';
 import { CAJ_Y } from '../world/stroje';
 import { audio } from '../audio/audio';
@@ -457,6 +458,7 @@ let hlasT = 6,
 export function okoliTick(G: Game, dt: number) {
   navratTick(G, dt);
   svitUlice(G as any, dt);
+  hloucekTick(G as any, dt);
   if (FIG.length && (G.floor || G.rd || G.mode === 'boj')) rozpustOkoli();
   // po rvačce se lidé na dvůr vrátí, až se hráč nedívá
   if (!FIG.length && !G.floor && G.mode === 'volno' && (dvurT -= dt) < 0) {

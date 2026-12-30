@@ -30,6 +30,7 @@ export const VJZCSS = `
 #vjz .vr1 u{flex:1}#vjz .zs{display:flex;gap:5px;align-items:center;font-size:15px;color:var(--t2);cursor:help}#vjz .zs .i{font-size:17px;color:var(--t3)}#vjz .zs.z,#vjz .zs.z .i{color:var(--zle)}
 #vjz{max-width:calc(100vw - 16px);box-sizing:border-box}#vjz .vr3{display:flex;justify-content:safe center;align-items:center;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}#vjz .vr3 button{flex:none}#vjz .vr3 i{flex:none}#vjz .vr3 i{width:5px;height:3px;background:var(--l3);opacity:.7}#vjz .vr3 button{height:30px;min-width:34px;padding:0 8px;gap:6px;font-size:13px;color:var(--t2);background:#0f0e0acc}#vjz .vr3 button .i{font-size:18px}#vjz .vr3 button.tu{background:var(--p4);color:var(--zar);box-shadow:inset 0 -2px 0 var(--zar),inset 0 0 0 1px var(--l3);cursor:default}
 #vjz .tvr{gap:3px;padding:0 9px 0 5px}#vjz .tvr .por{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 1px #000,0 0 0 1px var(--l3)}#vjz .tvr span{margin-left:4px}
+.vpo{position:fixed;inset:0;z-index:70;cursor:pointer}.vpo span{position:absolute;left:0;right:0;bottom:3.2vh;text-align:center;font-size:16px;color:var(--t2);text-shadow:0 1px 3px #000}
 .boj #vjz,.kino #vjz,.scena #vjz,.vevl .nb[data-a=stavba]{display:none}
 @media(max-width:1000px){#vjz{top:calc(70px + var(--st));gap:6px;min-width:0;padding:6px;font-size:14px}#vjz b{font-size:15px}#vjz .pr{min-width:60px}#vjz button{padding:0 8px;font-size:13px}}@media(max-width:600px){#vjz{left:8px;right:8px;top:auto;bottom:calc(152px + var(--sb));transform:none;white-space:normal}#vjz .vr2{flex-wrap:wrap}}
 `;
@@ -128,12 +129,11 @@ export function lista(G: Hra, j: JizdaV | null) {
         st ? Math.floor(st.h * 2) + st.t : '',
         a.dal?.kam || '',
         tu,
-        a.vag?.length,
         Math.round(vydrzi(a, 'jidlo')),
         Math.floor(vydrzi(a, 'pal') / 10)
       ].join();
-  // kdo přibyl, odešel nebo ulehl, je vidět hned
-  kl += '/' + S.parta.map(q => q.id + +lezi(q)).join();
+  // přehozené vagony i kdo přibyl, odešel nebo ulehl, je vidět hned
+  kl += '/' + a.vag?.join() + '/' + S.parta.map(q => q.id + +lezi(q)).join();
   if (kl === klic && P?.isConnected) return void (j && bezi(P, j, k, min, dalsi ? zaZast(dalsi) : undefined));
   klic = kl;
   if (!P?.isConnected) {

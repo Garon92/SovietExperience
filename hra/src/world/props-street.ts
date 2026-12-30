@@ -527,7 +527,7 @@ export function blob(
   y: number,
   z: number,
   c: CF,
-  o: { seg?: number; n?: number; pow?: number; amp?: number; s?: number; j?: number; half?: boolean } = {}
+  o: { seg?: number; n?: number; pow?: number; amp?: number; s?: number; j?: number; half?: boolean; e?: number } = {}
 ) {
   const w = o.pow ?? 1,
     P = (v: number) => Math.sign(v) * Math.abs(v) ** w,
@@ -545,7 +545,7 @@ export function blob(
       return [q[0] * x * k, q[1] * y * k, q[2] * z * k];
     },
     c,
-    { wrap: true, j: o.j }
+    { wrap: true, j: o.j, e: o.e }
   );
 }
 /** Kopeček na zemi (sníh, hlína, popel) s roztřepeným okrajem. */

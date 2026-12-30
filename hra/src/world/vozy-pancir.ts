@@ -2,7 +2,7 @@
 // Vůz stojí středem v nule, temeno kolejí je ve výšce 0,2, předek soupravy je k +X.
 import type { GB } from '../render/geo';
 import type { Rng } from '../core/rng';
-import { VAG_L } from '../data/vagony';
+import { VAG_L, VAGONY } from '../data/vagony';
 import { stupen } from '../data/tuning';
 import { natV, lakN, natPancir, tmavsi, type Nat } from './nater3d';
 import { PI, C, TAU, disc, dk, hx, lp, mx, nz, nz2, patch, pn, q4, sst, t3, type C3, type CF, type V3 } from './props-street';
@@ -885,58 +885,14 @@ const NASTAVBA: Record<string, (g: GB, v: V, y: number) => void> = {
       [-0.4, 0.5, 0.42],
       [3.6, -0.35, 0.62]
     ]) {
-      const y = 1.24;
-      g.at(x, y, 0, g => rot(g, B2([0.95, 0, 0.95, 0.12, 0.75, 0.18, 0.5, 0.2]), '#33352f', { seg: 18 }));
-      g.push()
-        .t(x, y + 0.2, 0)
-        .ry(a);
-      for (const s of [-1, 1]) {
-        lat(g, [-0.35, 0, s * 0.86, 0, 0.95, s * 0.86], 0.09, 0.1, '#3d3f39', { cap: false });
-        lat(g, [0.35, 0, s * 0.86, 0, 0.95, s * 0.86], 0.09, 0.1, '#3d3f39', { cap: false });
-        rotZ(g, 0, 0.95, s > 0 ? 0.74 : -0.98, [0.16, 0, 0.16, 0.24, 0, 0.24], '#2c2d29');
-      }
-      dil(g, 0, 0, 0, 0.9, 0.14, 1.8, '#33352f', { b: 0.03 });
-      g.t(0, 0.95, 0).rz(kl);
-      rotX(
-        g,
-        -0.45,
-        0,
-        0,
-        [0, 0, 0.3, 0.01, 0.56, 0.1, 0.72, 0.28, 0.74, 0.4, 0.74, 0.98, 0.78, 0.99, 0.78, 1.08, 0.7, 1.08],
-        p => dk(v.t([p[0], 2 + p[1], p[2]]), lp(0.75, 1.15, sst(-0.6, 0.6, p[1]))),
-        22
-      );
-      for (let i = 0; i < 3; i++) rotX(g, -0.1 + i * 0.2, 0, 0, [0.76, 0, 0.76, 0.04], '#2c2d29', 22);
-      dil(g, -0.3, 0.62, 0, 0.4, 0.22, 0.3, '#33352f', { b: 0.03 });
-      reflektor(g, 0.6, 0, 0, 0.68, v.q, { kruh: '#3d3f39', hl: 0.03, seg: 22 });
-      for (let i = -2; i <= 2; i++) lat(g, [0.66, -0.66, i * 0.26, 0.66, 0.66, i * 0.26], 0.02, 0.03, '#1f201d', { cap: false });
-      g.pop();
+      svetlomet1(g, v, x, a, kl);
       had(g, [x - 0.7, 1.3, 0.7, x - 1.4, 1.25, 0.9, x - 2.0, 1.26, 0.6], 6, 0.05, '#171513', { seg: 5 });
     }
     dil(g, 5.5, 1.2, 0, 0.7, 0.6, 1.4, '#383b36', { b: 0.04 });
   },
   jerabovy(g, v) {
     // otočný jeřáb se složeným výložníkem, kolejnice a pražce
-    const P = (p: V3) => dk(v.c([p[0] - 1, p[1] + 1.4, p[2]]), 1);
-    g.at(-1.6, 1.22, 0, g => rot(g, B2([0.9, 0, 0.9, 0.14, 0.7, 0.18, 0.7, 0.3]), '#33352f', { seg: 18 }));
-    g.push().t(-1.6, 1.52, 0).ry(0.0);
-    dil(g, -0.5, 0, 0, 1.7, 1.15, 1.7, P, { b: 0.08 });
-    dil(g, -1.45, 0, 0, 0.5, 0.95, 1.9, '#2c2d29', { b: 0.05 });
-    const [c, e] = skvira(v, 0.6);
-    obe(g, () => dil(g, -0.15, 0.62, 0.855, 0.62, 0.34, 0.01, c, { rovny: true, ao: 0, e }));
-    for (const z of [-0.36, 0.36]) lat(g, [0.3, 0.3, z, 6.4, 1.35, z * 0.5], 0.09, 0.12, '#5b503c', { n: 5, e: KOV * 0.4 });
-    for (const z of [-0.36, 0.36]) lat(g, [0.3, 0.85, z, 6.4, 1.52, z * 0.5], 0.06, 0.08, '#5b503c', { n: 5, e: KOV * 0.4 });
-    for (let i = 0; i < 9; i++) {
-      const a = i / 9,
-        b = (i + 1) / 9,
-        F = (u: number, h: boolean, z: number): V3 => [lp(0.3, 6.4, u), h ? lp(0.85, 1.52, u) : lp(0.3, 1.35, u), z * lp(0.36, 0.18, u)];
-      for (const z of [-1, 1]) nos(g, F(a, i % 2 === 0, z), F(b, i % 2 !== 0, z), 0.045, 0.045, '#4b4334', { cap: false });
-    }
-    rotZ(g, 6.4, 1.42, -0.14, [0.2, 0, 0.2, 0.05, 0.14, 0.08, 0.14, 0.2, 0.2, 0.23, 0.2, 0.28], '#33352f');
-    tyc(g, [6.55, 1.4, 0, 6.55, 0.52, 0], 0.02, '#6c6a61', { seg: 4, e: KOV });
-    had(g, [6.55, 0.55, 0, 6.55, 0.4, 0, 6.68, 0.3, 0, 6.72, 0.42, 0], 6, 0.045, '#54291f', { seg: 6 });
-    for (const z of [-0.2, 0.2]) tyc(g, [-1.2, 1.1, z, 6.3, 1.6, z * 0.5], 0.018, '#6c6a61', { seg: 3 });
-    g.pop();
+    jerab(g, v);
     // hromada kolejnic a pražců na druhé půlce
     for (let i = 0; i < 6; i++)
       lat(
@@ -978,25 +934,7 @@ const NASTAVBA: Record<string, (g: GB, v: V, y: number) => void> = {
   },
   delovy(g, v) {
     const y = v.op > 2 ? 2.12 : 1.26;
-    // velká dělová věž na barbetě, zásobníky střel kolem
-    const P = (p: V3) => dk(v.P([p[0] + 0.6, p[1] + y, p[2]]), lp(0.82, 1.14, sst(0, 1.4, p[1])));
-    g.at(0.6, y, 0, g => {
-      rot(g, B2([1.42, 0, 1.42, 0.34, 1.3, 0.38]), p => dk(v.P([p[0], 1.5, p[2]]), 0.7), { seg: 24 });
-      for (let i = 0; i < 20; i++)
-        dil(g, Math.cos((i / 20) * TAU) * 1.36, 0.36, Math.sin((i / 20) * TAU) * 1.36, 0.07, 0.05, 0.07, '#6c6a61', { rovny: true, e: KOV });
-      g.ry(0.06);
-      rot(g, B2([1.22, 0.38, 1.25, 0.72, 1.16, 1.12, 0.82, 1.42, 0, 1.5]), P, { seg: 24 });
-      dil(g, 1.02, 0.52, 0, 0.5, 0.62, 1.16, p => dk(P(p), 0.85), { b: 0.08 });
-      for (const z of [-0.26, 0.26]) {
-        g.push().t(1.2, 0.86, z).rz(0.1);
-        rotX(g, 0, 0, 0, [0.17, 0, 0.17, 0.66, 0.12, 0.74, 0.1, 3.0, 0.17, 3.05, 0.17, 3.45, 0.1, 3.5], '#232522', 12, { e: KOV * 0.35 });
-        rotX(g, 3.5, 0, 0, [0.1, 0, 0, 0.001], TMA, 10);
-        g.pop();
-      }
-      g.at(-0.4, 1.42, 0.34, g => rot(g, B2([0.34, 0, 0.34, 0.12, 0.26, 0.17, 0, 0.18]), P, { seg: 12 }));
-      dil(g, -1.28, 0.6, 0, 0.4, 0.5, 1.3, p => dk(P(p), 0.8), { b: 0.05 });
-      tyc(g, [-0.9, 1.3, -0.5, -0.9, 2.5, -0.5], [0.035, 0.012], '#5a5a52', { seg: 5 });
-    });
+    delo(g, v, y);
     const yb = v.op > 2 ? 2.12 : 1.22;
     for (const x of [-4.6, -3.7]) for (const z of [-0.6, 0.6]) dil(g, x, yb, z, 0.8, 0.44, 0.9, p => dk(mx(v.t(p), '#33352f', 0.4), 1), { b: 0.03 });
     for (let i = 0; i < 6; i++) pytel(g, 4.9 + (i % 2) * 0.4, yb, -1 + (i % 6) * 0.4, 0.46, 0.24, 0.42, '#6a604b', v.q, 0.06 * i);
@@ -1013,6 +951,80 @@ const NASTAVBA: Record<string, (g: GB, v: V, y: number) => void> = {
       });
   }
 };
+/** Protiletadlový světlomet na otočném stole: x = kde stojí, a = kam se dívá, kl = náklon. */
+function svetlomet1(g: GB, v: V, x: number, a: number, kl: number) {
+  const y = 1.24;
+  g.at(x, y, 0, g => rot(g, B2([0.95, 0, 0.95, 0.12, 0.75, 0.18, 0.5, 0.2]), '#33352f', { seg: 18 }));
+  g.push()
+    .t(x, y + 0.2, 0)
+    .ry(a);
+  for (const s of [-1, 1]) {
+    lat(g, [-0.35, 0, s * 0.86, 0, 0.95, s * 0.86], 0.09, 0.1, '#3d3f39', { cap: false });
+    lat(g, [0.35, 0, s * 0.86, 0, 0.95, s * 0.86], 0.09, 0.1, '#3d3f39', { cap: false });
+    rotZ(g, 0, 0.95, s > 0 ? 0.74 : -0.98, [0.16, 0, 0.16, 0.24, 0, 0.24], '#2c2d29');
+  }
+  dil(g, 0, 0, 0, 0.9, 0.14, 1.8, '#33352f', { b: 0.03 });
+  g.t(0, 0.95, 0).rz(kl);
+  rotX(
+    g,
+    -0.45,
+    0,
+    0,
+    [0, 0, 0.3, 0.01, 0.56, 0.1, 0.72, 0.28, 0.74, 0.4, 0.74, 0.98, 0.78, 0.99, 0.78, 1.08, 0.7, 1.08],
+    p => dk(v.t([p[0], 2 + p[1], p[2]]), lp(0.75, 1.15, sst(-0.6, 0.6, p[1]))),
+    22
+  );
+  for (let i = 0; i < 3; i++) rotX(g, -0.1 + i * 0.2, 0, 0, [0.76, 0, 0.76, 0.04], '#2c2d29', 22);
+  dil(g, -0.3, 0.62, 0, 0.4, 0.22, 0.3, '#33352f', { b: 0.03 });
+  reflektor(g, 0.6, 0, 0, 0.68, v.q, { kruh: '#3d3f39', hl: 0.03, seg: 22 });
+  for (let i = -2; i <= 2; i++) lat(g, [0.66, -0.66, i * 0.26, 0.66, 0.66, i * 0.26], 0.02, 0.03, '#1f201d', { cap: false });
+  g.pop();
+}
+/** Otočný jeřáb se složeným výložníkem; stojí na x = -1.6. */
+function jerab(g: GB, v: V) {
+  const P = (p: V3) => dk(v.c([p[0] - 1, p[1] + 1.4, p[2]]), 1);
+  g.at(-1.6, 1.22, 0, g => rot(g, B2([0.9, 0, 0.9, 0.14, 0.7, 0.18, 0.7, 0.3]), '#33352f', { seg: 18 }));
+  g.push().t(-1.6, 1.52, 0).ry(0.0);
+  dil(g, -0.5, 0, 0, 1.7, 1.15, 1.7, P, { b: 0.08 });
+  dil(g, -1.45, 0, 0, 0.5, 0.95, 1.9, '#2c2d29', { b: 0.05 });
+  const [c, e] = skvira(v, 0.6);
+  obe(g, () => dil(g, -0.15, 0.62, 0.855, 0.62, 0.34, 0.01, c, { rovny: true, ao: 0, e }));
+  for (const z of [-0.36, 0.36]) lat(g, [0.3, 0.3, z, 6.4, 1.35, z * 0.5], 0.09, 0.12, '#5b503c', { n: 5, e: KOV * 0.4 });
+  for (const z of [-0.36, 0.36]) lat(g, [0.3, 0.85, z, 6.4, 1.52, z * 0.5], 0.06, 0.08, '#5b503c', { n: 5, e: KOV * 0.4 });
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9,
+      b = (i + 1) / 9,
+      F = (u: number, h: boolean, z: number): V3 => [lp(0.3, 6.4, u), h ? lp(0.85, 1.52, u) : lp(0.3, 1.35, u), z * lp(0.36, 0.18, u)];
+    for (const z of [-1, 1]) nos(g, F(a, i % 2 === 0, z), F(b, i % 2 !== 0, z), 0.045, 0.045, '#4b4334', { cap: false });
+  }
+  rotZ(g, 6.4, 1.42, -0.14, [0.2, 0, 0.2, 0.05, 0.14, 0.08, 0.14, 0.2, 0.2, 0.23, 0.2, 0.28], '#33352f');
+  tyc(g, [6.55, 1.4, 0, 6.55, 0.52, 0], 0.02, '#6c6a61', { seg: 4, e: KOV });
+  had(g, [6.55, 0.55, 0, 6.55, 0.4, 0, 6.68, 0.3, 0, 6.72, 0.42, 0], 6, 0.045, '#54291f', { seg: 6 });
+  for (const z of [-0.2, 0.2]) tyc(g, [-1.2, 1.1, z, 6.3, 1.6, z * 0.5], 0.018, '#6c6a61', { seg: 3 });
+  g.pop();
+}
+/** Velká dělová věž na barbetě; stojí na x = 0,6. */
+function delo(g: GB, v: V, y: number) {
+  // velká dělová věž na barbetě, zásobníky střel kolem
+  const P = (p: V3) => dk(v.P([p[0] + 0.6, p[1] + y, p[2]]), lp(0.82, 1.14, sst(0, 1.4, p[1])));
+  g.at(0.6, y, 0, g => {
+    rot(g, B2([1.42, 0, 1.42, 0.34, 1.3, 0.38]), p => dk(v.P([p[0], 1.5, p[2]]), 0.7), { seg: 24 });
+    for (let i = 0; i < 20; i++)
+      dil(g, Math.cos((i / 20) * TAU) * 1.36, 0.36, Math.sin((i / 20) * TAU) * 1.36, 0.07, 0.05, 0.07, '#6c6a61', { rovny: true, e: KOV });
+    g.ry(0.06);
+    rot(g, B2([1.22, 0.38, 1.25, 0.72, 1.16, 1.12, 0.82, 1.42, 0, 1.5]), P, { seg: 24 });
+    dil(g, 1.02, 0.52, 0, 0.5, 0.62, 1.16, p => dk(P(p), 0.85), { b: 0.08 });
+    for (const z of [-0.26, 0.26]) {
+      g.push().t(1.2, 0.86, z).rz(0.1);
+      rotX(g, 0, 0, 0, [0.17, 0, 0.17, 0.66, 0.12, 0.74, 0.1, 3.0, 0.17, 3.05, 0.17, 3.45, 0.1, 3.5], '#232522', 12, { e: KOV * 0.35 });
+      rotX(g, 3.5, 0, 0, [0.1, 0, 0, 0.001], TMA, 10);
+      g.pop();
+    }
+    g.at(-0.4, 1.42, 0.34, g => rot(g, B2([0.34, 0, 0.34, 0.12, 0.26, 0.17, 0, 0.18]), P, { seg: 12 }));
+    dil(g, -1.28, 0.6, 0, 0.4, 0.5, 1.3, p => dk(P(p), 0.8), { b: 0.05 });
+    tyc(g, [-0.9, 1.3, -0.5, -0.9, 2.5, -0.5], [0.035, 0.012], '#5a5a52', { seg: 5 });
+  });
+}
 /** Rotační díl podél osy Z. */
 function rotZ(g: GB, x: number, y: number, z: number, P: number[], c: CF) {
   g.push()
@@ -1181,33 +1193,63 @@ function popis(g: GB, v: V) {
   });
 }
 
-/** Celý zavřený vůz se středem v nule, koly na zemi. `f` = kde v soupravě stojí, ať nátěr navazuje. */
-export function kresliVuz(g: GB, r: Rng, id: string, okna: number[], q: Stav, o: { on?: boolean; up?: string[]; i?: number; f?: number }) {
+/** Všechno, co kreslení vozu potřebuje vědět: nátěr, stupně vybavení, místo v soupravě. */
+function popisVozu(r: Rng, id: string, okna: number[], q: Stav, o: { on?: boolean; up?: string[]; i?: number; f?: number }): V {
   const D = DRUHY_VOZU[id] || DRUHY_VOZU.nakladni,
     up = o.up,
     i = o.i ?? 0,
     N = natV(up, i, D.b[0], '#8f8669', D.b[1], D.v),
-    f = o.f ?? 0,
-    v: V = {
-      id,
-      D,
-      q,
-      r,
-      i,
-      on: !!o.on,
-      N,
-      okna,
-      c: lakN(N, q, { f, s: 3 + i }),
-      t: lakN({ ...N, a: tmavsi(N.a, 0.82), b: tmavsi(N.b, 0.82) }, q, { f, s: 5 + i }),
-      P: lakN(natPancir(N), q, { f, s: 7 + i, k: 1.15 }),
-      CK: lak('#2f302c', q, { bl: 0, f: 1.3, k: 0.9, s: 6 }),
-      Z: lak(N.z, q, { bl: 0, f: 2, k: 0.9, s: 3 }),
-      op: stupen(up, 'opan'),
-      os: stupen(up, 'ostr'),
-      ka: stupen(up, 'kamna'),
-      od: stupen(up, 'odpr'),
-      sv: stupen(up, 'osv')
-    },
+    f = o.f ?? 0;
+  return {
+    id,
+    D,
+    q,
+    r,
+    i,
+    on: !!o.on,
+    N,
+    okna,
+    c: lakN(N, q, { f, s: 3 + i }),
+    t: lakN({ ...N, a: tmavsi(N.a, 0.82), b: tmavsi(N.b, 0.82) }, q, { f, s: 5 + i }),
+    P: lakN(natPancir(N), q, { f, s: 7 + i, k: 1.15 }),
+    CK: lak('#2f302c', q, { bl: 0, f: 1.3, k: 0.9, s: 6 }),
+    Z: lak(N.z, q, { bl: 0, f: 2, k: 0.9, s: 3 }),
+    op: stupen(up, 'opan'),
+    os: stupen(up, 'ostr'),
+    ka: stupen(up, 'kamna'),
+    od: stupen(up, 'odpr'),
+    sv: stupen(up, 'osv')
+  };
+}
+/** Vozy, do kterých je vidět: plošiny bez stěn a nádrž na podvozku. Podle téhož popisu se kreslí zvenku i při chůzi vlakem. */
+export const OTEVRENE = new Set<string>(VAGONY.filter(v => ['plosina', 'cisterna'].includes(DRUHY_VOZU[v.id]?.s)).map(v => v.r));
+/** Co na otevřeném voze stojí, při pohledu z vozu: x od jeho začátku, z od zadní hrany, podlaha v nule. Je to tentýž stroj jako zvenku. */
+export function strojUvnitr(g: GB, r: Rng, id: string, q: Stav, o: { on?: boolean; up?: string[]; i?: number; f?: number }) {
+  const v = popisVozu(r, id, [], q, o);
+  // třetí stupeň pancíře celý vůz zavře: zevnitř by nebylo vidět nic než plech
+  v.op = Math.min(v.op, 2);
+  const otoc = (x: number, z: number, y: number, f: () => void, k = 1, kx = k) => (g.push().t(x, y, z).ry(PI).s(kx, k, k), f(), g.pop());
+  if (id === 'cisterna') otoc(6, 1.02, -1.04 * 0.82, () => (cisternova(g, v), popis(g, v)), 0.82, 0.84);
+  else if (id === 'svetlomet') {
+    otoc(4, 1, -1.22, () => svetlomet1(g, v, 0, 0.35, 0.42));
+    otoc(7, 1, -1.22, () => svetlomet1(g, v, 0, -0.5, 0.62));
+    had(g, [2.6, 0.06, 0.5, 3.2, 0.05, 0.12, 5.6, 0.05, 0.16, 8.6, 0.05, 0.12, 9.1, 0.06, 0.4], 14, 0.045, '#171513', { seg: 5 });
+  } else if (id === 'jerabovy') {
+    otoc(6.3, 1, -1.22, () => jerab(g, v));
+    // stejné kolejnice a pražce jako zvenku, srovnané pod výložníkem
+    for (let i = 0; i < 6; i++) {
+      const y = 0.1 + (i > 2 ? 0.16 : 0),
+        z = 0.2 + (i % 3) * 0.22;
+      lat(g, [1.1, y, z, 6.5, y, z], 0.07, 0.15, p => mx('#5b4a40', '#7a746a', nz(p[0] * 2, i)), { n: 4, e: KOV * 0.4 });
+    }
+    for (let i = 0; i < 12; i++)
+      dil(g, 1.5 + (i % 6) * 0.72, i > 5 ? 0.17 : 0, 1.36, 0.24, 0.16, 1.1, p => dk('#54432f', 0.8 + 0.5 * nz(i, p[2] * 3)), { rovny: true });
+  } else if (id === 'delovy') otoc(6.1, 1.5, -1.26, () => delo(g, v, 1.26));
+}
+/** Celý zavřený vůz se středem v nule, koly na zemi. `f` = kde v soupravě stojí, ať nátěr navazuje. */
+export function kresliVuz(g: GB, r: Rng, id: string, okna: number[], q: Stav, o: { on?: boolean; up?: string[]; i?: number; f?: number }) {
+  const v = popisVozu(r, id, okna, q, o),
+    D = v.D,
     kryty = D.s === 'osobni' || D.s === 'prkna' || D.s === 'plech',
     pevny = v.op > 2 && kryty;
   spodek(g, v);

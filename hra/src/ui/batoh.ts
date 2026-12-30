@@ -40,7 +40,7 @@ import { POV, rodem, postavicka } from '../data/postava';
 import { hroziZle, jdePouzit, kolemVoda, kolikDa, pouzijZ } from '../game/pouziti';
 import { AUT, veVete } from '../data/auta';
 import { cz, autaTu, autoJm, kapacita, nakladK, nespaleno, vCisterne, vejde, lehkeLetadlo, zabira, type Kam, hotove } from '../game/obchod';
-import { jeZasoba, kusu, kVylozeni, vedle, srovnej, vyloz } from '../game/veci';
+import { jeZasoba, kusu, kVylozeni, vedle, srovnej, uneseZ, vyloz } from '../game/veci';
 import { palivoVe } from '../game/naklad';
 import { vlakJa } from '../game/souprava';
 import { KRAJ } from '../data/kraje';
@@ -360,6 +360,13 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
         n > m + 0.01
       );
     };
+    /** Vybranou skupinu jde vzít naráz, kolik jí hráč unese; bez výběru by to bral celý sklad. */
+    const vezmi = (l: St[]) => {
+      if (!jenNeco() || !l.length || daleko('store')) return '';
+      const n = uneseZ(l).reduce((a, q) => a + q[1], 0),
+        vse = l.reduce((a, s) => a + s.n, 0);
+      return `<button class="bt" data-vez="1" ${n ? '' : 'disabled'} data-tip="Tyhle do batohu|${n < vse ? (n ? `Víc neuneseš: ${n} z ${vse}.` : 'Víc už neuneseš.') : 'Všechno, co je tu vidět.'}">${ic('bag')}Tyhle k sobě${n ? ` · ${n}` : ''}</button>`;
+    };
     const kus = (k: 'inv' | 'store') => {
       const l = (L[k] = sada(k)
           .filter(sedi)
@@ -390,8 +397,10 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
             : `${ic(icK(kam))}${jmK(kam)}${kam === 'sklad' ? palivoHtml() : ''}`
       }${
         k === 'store' && kam !== 'sklad' && kam !== TADY && kam !== DOMA && home
-          ? `<span class="srv"><button class="bt" data-vyl="1" ${sada('store').length ? '' : 'disabled'} data-tip="Vše do skladu|Celý náklad (${sada('store').reduce((x, s) => x + s.n, 0)}×), i palivo a jídlo.">${ic('sklad')}Vše do skladu</button></span>`
-          : ''
+          ? `<span class="srv">${vezmi(l)}<button class="bt" data-vyl="1" ${sada('store').length ? '' : 'disabled'} data-tip="Vše do skladu|Celý náklad (${sada('store').reduce((x, s) => x + s.n, 0)}×), i palivo a jídlo.">${ic('sklad')}Vše do skladu</button></span>`
+          : k === 'store' && vezmi(l)
+            ? `<span class="srv">${vezmi(l)}</span>`
+            : ''
       }</h3><div class="vym">${
         l
           .map((s, i) => {
@@ -524,7 +533,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       )}${d.slot && s.o ? `<span style="color:${s.o > 60 ? 'var(--zle)' : 'var(--t2)'}">opotřebení ${Math.round(s.o)} %</span>` : ''}</div>${U.length ? `<div class="na">${U.join(' · ')}</div>` : ''}</div>${
       slotOf(s) || !jeZasoba(s)
         ? ''
-        : `<div class="kns" data-tip="Nosit u sebe|Kolik jich chceš mít v batohu. Doma i u vozu to srovná jedno tlačítko.|v batohu=${kusu(s.i)}|Klik na číslo: tolik, kolik máš teď"><small>nosit u sebe</small><span><button data-nos="-1">−</button><b data-nos="0">${n || '–'}</b><button data-nos="1">+</button></span></div>`
+        : `<div class="kns" data-tip="Nosit u sebe|Kolik jich chceš mít v batohu. Doma i u vozu to srovná jedno tlačítko.|v batohu=${kusu(s.i)}|Klik na číslo: ${klikNosit(s) ? `nosit ${klikNosit(s)}` : 'zrušit'}"><small>nosit u sebe</small><span><button data-nos="-1">−</button><b data-nos="0">${n || '–'}</b><button data-nos="1">+</button></span></div>`
     }<div class="ac">${co(s)
       .map(a => {
         if (a[0] !== 'roz') return `<button class="bt" data-x="${a[0]}">${ic(a[1])}${a[2]}</button>`;
@@ -570,6 +579,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
   const kresli = () => {
     odjelo();
     hlava();
+    // co výběr nahoře schoval, to nemůže zůstat vybrané: tlačítka dole by pracovala s něčím, co není vidět
+    if (sel && !slotOf(sel) && !sedi(sel)) sel = null;
     mriz();
     telo();
     detail();
@@ -655,6 +666,12 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     if (!kam || drziZamek(s)) return false;
     return kam === TADY || vejde(kam, s.i) >= 1 || (plno(), false);
   };
+  /** Kolik se bude nosit po kliknutí na číslo: napřed tolik, kolik má hráč teď, podruhé nic. */
+  const klikNosit = (s: St) => {
+    const n = nosit(s.i),
+      ma = kusu(s.i);
+    return n && n === ma ? 0 : ma || (n ? 0 : krokN(s));
+  };
   /** Nejrozumnější věc, co se dá s předmětem hned udělat. */
   const rychle = (s: St, k: Kde) => {
     const d = it(s),
@@ -662,8 +679,13 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     if (k === 'eq') return udelej('off', s, k);
     if (d.slot) return udelej('on', s, k);
     if (u) return udelej('use', s, k);
-    if (kam) return udelej(k === 'store' ? 'take' : 'put', s, k);
+    // na zem nic neupadne omylem: odložit jde tlačítkem, tažením nebo se Shiftem
+    if (kam && (k === 'store' || kam !== TADY || (skrin && !skrin.zem))) return udelej(k === 'store' ? 'take' : 'put', s, k);
+    [sel, kde] = [s, k];
     ui.toast('Na tohle teď není použití', d.cat === 'material' ? 'gears' : 'bag', -1);
+    mriz();
+    telo();
+    detail();
   };
   const najdi = (t: HTMLElement): [St, Kde] | null => {
     const a = t.closest('.it[data-k]') as HTMLElement,
@@ -835,9 +857,8 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
     }
     if (sel && (x = t.closest('[data-nos]') as HTMLElement)) {
       const n = nosit(sel.i),
-        k = krokN(sel) * (ev.shiftKey ? 10 : 1),
-        ma = kusu(sel.i);
-      nastavNosit(sel.i, +x.dataset.nos! ? Math.max(0, n + k * +x.dataset.nos!) : n ? 0 : ma || krokN(sel));
+        k = krokN(sel) * (ev.shiftKey ? 10 : 1);
+      nastavNosit(sel.i, +x.dataset.nos! ? Math.max(0, n + k * +x.dataset.nos!) : klikNosit(sel));
       audio.sfx('click', { vol: 0.4 });
       G.save();
       return kresli();
@@ -888,6 +909,22 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       tab = tab === x.dataset.c ? '' : (x.dataset.c as DruhV);
       sel = null;
       audio.sfx('paper', { vol: 0.4 });
+      return kresli();
+    }
+    if (t.closest('[data-vez]') && kam && !daleko('store')) {
+      if (odjelo()) return kresli();
+      const Z = sada('store');
+      let n = 0;
+      for (const [s, k] of uneseZ(L.store || [])) {
+        const x = k > 0 && take(Z, s, k);
+        if (x) ((n += x.n), add(S.inv, x));
+      }
+      if (kam === TADY && !Z.length && !skrin) ((zem = ''), G.bags());
+      if (n) doDna();
+      if (sel && !jeste(sel)) sel = null;
+      audio.sfx(n ? 'loot' : 'locked', { vol: 0.6 });
+      G.save();
+      ui.hud();
       return kresli();
     }
     if (t.closest('[data-vse]') && kam) {

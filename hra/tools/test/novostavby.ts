@@ -55,7 +55,9 @@ const patra = (b: Bld, o: any) => {
 
 // ——— kdo má v domě pracovat, ten v něm má svoje místo; diváci sedí v řadách a koukají na plátno ———
 S.cities.tula.lidi = 90;
-for (const kind of Object.keys(PROVOZ) as BK[])
+for (const kind of Object.keys(PROVOZ) as BK[]) {
+  // postavili ho hráčovi lidé, takže je v něm živo
+  S.cities.tula.pristav = [{ b: 0, k: kind, ok: 1 }] as any;
   for (let s = 0; s < 8; s++) {
     const b = dum(kind, s),
       F = patra(b, { kraj: b.styl, zije: true, gone: {} });
@@ -81,6 +83,8 @@ for (const kind of Object.keys(PROVOZ) as BK[])
     }
     for (const f of F) f.dispose();
   }
+  delete S.cities.tula.pristav;
+}
 
 // ——— vzpomínky v opuštěných domech: co výjev slibuje, to v místnosti stojí ———
 let vzpominek = 0;

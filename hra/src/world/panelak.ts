@@ -69,6 +69,7 @@ export interface Bld {
   /** patra pod zemí, shora dolů */ pod?: Tpl[];
   /** sklep pod každým vchodem zvlášť, schody má tam, kde jsou nad ním */ podV?: Tpl[];
   /** barva světla ve všech oknech, i když sem proud nejde */ sv?: number;
+  /** bydlí tu někdo, kdo hosty vítá: žádní zloději ani krysy */ klid?: 1;
   /** moskevská věž: které čtvrti patří */ vez?: number;
   /** vchod do moskevského metra: pod kterou čtvrtí je */ stanic?: number;
   /** kolik metrů dům opravdu má, když to nejde poznat z pater */ vyska?: number;

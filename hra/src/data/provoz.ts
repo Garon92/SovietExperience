@@ -297,6 +297,52 @@ export const PROVOZ: Partial<Record<BK, Role[]>> = {
     }
   ]
 };
+/** Kdo zůstal v domě, ze kterého je hráč dostal: pracují tu a jsou vidět. Prázdné `kde` = největší místnost. */
+export const ZACHRANENI: Role = {
+  id: 'zachr',
+  h: [6, 22],
+  kde: [],
+  a: 'talk',
+  n: [3, 4],
+  prac: 1,
+  look: BEZ,
+  rec: [
+    'Dveře necháváme otevřené. Pořád. I v zimě.',
+    'Skříň jsme od dveří odtáhli. Rýha v podlaze zůstala.',
+    'Kdo by odcházel. Teď, když je tu ticho.',
+    'Dneska dělám za dva. Nikdo mi to neporučil.',
+    'Pořád počítám, jestli jsme všichni. Jsme.'
+  ]
+};
+/** Budova, která hráči něco vynáší, nestojí prázdná: přes den v ní někdo pracuje. */
+export const PRACUJE: Role[] = [
+  {
+    id: 'uklizi',
+    h: [7, 12],
+    kde: [],
+    a: 'mete',
+    n: [1, 1],
+    prac: 1,
+    look: { ...BEZ, head: 'satek' },
+    zena: true,
+    rec: ['Tady se nezametalo devět let. Je to znát.', 'Kdo jde s blátem, ten jde zpátky.', 'Pod prachem jsou dlaždice. Hezké.']
+  },
+  {
+    id: 'dela',
+    h: [7, 19],
+    kde: [],
+    a: 'prace',
+    n: [1, 2],
+    prac: 1,
+    look: { ...BEZ, body: 'monterky' },
+    rec: [
+      'Ještě tohle a mám hotovo. To říkám od rána.',
+      'Drží to. Neptej se na čem.',
+      'Večer pošlu, co se udělalo.',
+      'Dobrá budova. Jen si nikdo nevzal, že je dobrá.'
+    ]
+  }
+];
 /** Co se dá v domě jednou za den udělat. */
 export const SLUZBY: Record<Sluzba, { cs: string; ic: string; t: string; min: number; hotovo: string }> = {
   film: {

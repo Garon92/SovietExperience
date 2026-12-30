@@ -309,13 +309,10 @@ export const VAGONY: VagonD[] = [
     b: ['#3f4140', '#8a6a48'],
     okna: [],
     veci: [
-      ['nadrz_vuz', 0, 0],
-      ['nadrz_vuz', 4, 0],
-      ['nadrz_vuz', 8, 0],
+      ['nadrz_vuz', 1, 0],
       ['p_ventil', 3, 3, Z],
       ['barel', 7, 3, Z],
-      ['barel', 8, 3, Z],
-      ['lampa', 11, 3, Z, 1]
+      ['barel', 8, 3, Z]
     ]
   },
   {
@@ -430,17 +427,17 @@ export const VAGONY: VagonD[] = [
     r: 'w_svetlo',
     max: 2,
     b: ['#40453f', '#8a8468'],
-    okna: [2, 9],
+    okna: [],
     veci: [
       ['p_agregat', 0, 0, 0, 1],
-      ['rozvadec', 3, 0],
-      ['reflektor_maly', 4, 0],
-      ['reflektor_maly', 5, 0],
-      ['regal_dily', 6, 0],
+      ['svetlomet_vuz', 3, 0, 0, 1],
+      ['rozvadec', 5, 0],
+      ['svetlomet_vuz', 6, 0, 0, 1],
       ['bedna', 8, 0],
       ['palanda', 9, 0],
+      ['bedna', 11, 0],
       ['bedna', 1, 3, Z],
-      ['lampa', 11, 3, Z, 1]
+      ['pytle', 8, 3, Z]
     ]
   },
   {
@@ -454,18 +451,16 @@ export const VAGONY: VagonD[] = [
     r: 'w_jerab',
     max: 1,
     b: ['#474641', '#8c6a3a'],
-    okna: [5],
+    okna: [],
     st: { ponk: 1 },
     veci: [
-      ['kolejnice', 0, 0],
-      ['kolejnice', 2, 0],
-      ['regal_dily', 4, 0],
-      ['ponk', 6, 0],
-      ['regal_dily', 8, 0],
-      ['barel', 10, 0],
-      ['bedna', 11, 0],
-      ['kolejnice', 3, 3, Z],
-      ['lampa', 11, 3, Z, 1]
+      ['barel', 0, 0],
+      ['kolejnice_vuz', 1, 0],
+      ['jerab_vuz', 7, 0],
+      ['ponk', 10, 0],
+      ['bedna', 2, 3, Z],
+      ['bedna', 3, 3, Z],
+      ['barel', 8, 3, Z]
     ]
   },
   {
@@ -482,18 +477,16 @@ export const VAGONY: VagonD[] = [
     okna: [],
     st: { zbrojnice: 2 },
     veci: [
-      ['vez_kos', 5, 0, 0, 1],
       ['bedna_munice', 0, 0],
-      ['bedna_munice', 1, 0],
-      ['bedna_munice', 2, 0],
-      ['stojan_zbrani', 3, 0],
-      ['bedna_munice', 8, 0],
-      ['bedna_munice', 9, 0],
-      ['zbrojnice', 10, 0],
-      ['rozvadec', 11, 0],
+      ['hlavne_vuz', 1, 1],
+      ['delo_vuz', 4, 0],
+      ['stojan_zbrani', 7, 0],
+      ['zbrojnice', 9, 0],
+      ['rozvadec', 10, 0],
+      ['bedna_munice', 11, 0],
+      ['bedna_munice', 1, 3, Z],
       ['bedna_munice', 2, 3, Z],
-      ['pytle', 9, 3, Z],
-      ['lampa', 0, 3, Z, 1]
+      ['pytle', 9, 3, Z]
     ]
   },
   {

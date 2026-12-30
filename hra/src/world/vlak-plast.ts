@@ -1,13 +1,13 @@
 // Vlak při pohledu dovnitř: co drží kolem otevřených vagonů. Boky a čela v nátěru soupravy, krytý přechod s měchem a plošina, na kterou se nastupuje.
 // Podlahu a zadní stěnu přechodu kreslí patro (interior.ts), zbytek podvozky v jizda-vlaku.ts.
 import type { GB } from '../render/geo';
-import { MUSTEK, VAG_D, VAG_L, zacatek } from '../data/vagony';
+import { MUSTEK, VAG, VAG_D, VAG_L, zacatek } from '../data/vagony';
 import { stupen } from '../data/tuning';
 import { PI, dk, hx, lp, mx, nz, pn, q4, type C3, type CF, type V3 } from './props-street';
 import { zar } from './dominanty';
-import { KOV, PLACHTA, dil, had, lak, lat, latka, prkna, stav, tyc } from './auta-dily';
+import { KOV, PLACHTA, dil, had, lak, lat, latka, pancir, prkna, stav, tyc } from './auta-dily';
 import { lakN, natV } from './nater3d';
-import { DRUHY_VOZU } from './vozy-pancir';
+import { DRUHY_VOZU, OTEVRENE, strojUvnitr } from './vozy-pancir';
 import { rng } from '../core/rng';
 import { hlava, LITINA, MECH, spojka, zahyby } from './spojeni';
 import { zavej, zima } from './vlak-zima';
@@ -270,6 +270,87 @@ export function latkyVozu(up: string[], id: string, i: number, y: number) {
     CK = lak('#2f302c', q, { bl: 0, f: 1.3, k: 0.9, s: i + 2 });
   return { D, q, c: lakN(N, q, { f: x, s: 3 + i, y: [y - 1.1, y + 1.4] }), Z: typeof N.z === 'string' ? hx(N.z) : (N.z as C3), CK };
 }
+/** Otevřený vůz: žádná stěna, jen nízké bočnice, na kterých se dá opřít o krajinu. Cisterna má místo nich zábradlí. */
+function bokOtevreny(
+  g: GB,
+  id: string,
+  x0: number,
+  y: number,
+  z0: number,
+  z1: number,
+  c: (p: V3) => C3,
+  CK: CF,
+  up: string[],
+  q: ReturnType<typeof stav>
+): LampaP {
+  const x1 = x0 + VAG_L,
+    op = stupen(up, 'opan'),
+    z = z0 + 0.05;
+  if (id === 'cisterna') {
+    const T = '#4c493f';
+    for (let i = 0; i <= 6; i++)
+      lat(g, [lp(x0 + 0.06, x1 - 0.06, i / 6), y, z, lp(x0 + 0.06, x1 - 0.06, i / 6), y + 1.02, z], 0.05, 0.05, T, { cap: false });
+    for (const h of [0.52, 1.02]) {
+      lat(g, [x0 + 0.06, y + h, z, x1 - 0.06, y + h, z], 0.035, 0.035, T, { cap: false });
+      for (const x of [x0 + 0.06, x1 - 0.06])
+        for (const [a, b] of [
+          [z0 + 0.06, z0 + 0.98],
+          [z1 - 0.98, z1 - 0.06]
+        ])
+          lat(g, [x, y + h, a, x, y + h, b], 0.035, 0.035, T, { cap: false });
+    }
+  } else {
+    // sklopné bočnice zevnitř: prkna, svislé výztuhy a petlice; s pancířem jsou z plátů a vyšší
+    const H = op > 1 ? 0.94 : op ? 0.74 : 0.54;
+    for (let i = 0; i < 6; i++) {
+      const a = lp(x0, x1, i / 6) + 0.03,
+        b = lp(x0, x1, (i + 1) / 6) - 0.03;
+      if (op) pancir(g, [a, y, z, b, y, z, b, y + H, z, a, y + H, z], q, { ny: 4, c, t: 0.04 });
+      else
+        for (let j = 0; j < 3; j++)
+          dil(g, (a + b) / 2, y + 0.02 + j * 0.175, z, b - a, 0.16, 0.05, p => dk(c([p[0], p[1] + j * 3, p[2]]), 0.82 + 0.3 * nz(i * 3 + j, 7)), {
+            b: 0.008
+          });
+      lat(g, [a, y, z + 0.045, a, y + H + 0.03, z + 0.045], 0.05, 0.05, CK, { cap: false, up: [1, 0, 0] });
+      dil(g, b - 0.12, y + H - 0.16, z + 0.05, 0.05, 0.14, 0.04, '#6c6a61', { rovny: true, e: KOV });
+    }
+    lat(g, [x0 + 0.03, y + H + 0.02, z, x1 - 0.03, y + H + 0.02, z], 0.05, 0.08, '#3a3933', { cap: false });
+    // čela jsou jen vedle průchodu
+    for (const x of [x0 + 0.05, x1 - 0.05])
+      for (const Z of [z0 + 0.5, z1 - 0.5]) {
+        dil(g, x, y, Z, 0.05, H, 0.96, p => dk(c([p[2], p[1], p[0]]), 0.8), { b: 0.01 });
+        lat(g, [x, y + H + 0.02, Z - 0.5, x, y + H + 0.02, Z + 0.5], 0.05, 0.08, '#3a3933', { cap: false });
+      }
+  }
+  zavej(g, x0 + 0.2, x1 - 0.2, z0 + 0.1, z0 + 0.7, y, 0.16, 11);
+  // budka na konci vozu: záda, boky a stříška; dopředu je otevřená, ať je vidět, co v ní je
+  const B = BUDKA[id];
+  if (B) {
+    const [a, b] = [x0 + B[0], x0 + B[1]],
+      d = z0 + 0.98,
+      H = 2.12;
+    for (let x = a; x < b - 0.01; x += 0.25)
+      dil(g, x + 0.125, y, z0 + 0.1, 0.24, H, 0.04, p => dk(c([p[0], p[1], p[2]]), 0.7 + 0.35 * nz(x * 4, 5)), { rovny: true });
+    for (const X of [a + 0.02, b - 0.02])
+      for (let k = 0; k < 3; k++)
+        dil(g, X, y, z0 + 0.22 + k * 0.25, 0.04, H, 0.24, p => dk(c([p[2], p[1], p[0]]), 0.72 + 0.2 * nz(k, X)), { rovny: true });
+    for (const X of [a + 0.04, b - 0.04]) lat(g, [X, y, d, X, y + H + 0.04, d], 0.07, 0.07, CK, { cap: false });
+    g.push()
+      .t((a + b) / 2, y + H + 0.06, z0 + 0.5)
+      .rx(0.09);
+    dil(g, 0, 0, 0, b - a + 0.16, 0.05, 0.94, '#2c2d2a', { b: 0.015 });
+    g.pop();
+    zavej(g, a, b, z0 + 0.1, z0 + 0.8, y + H + 0.1, 0.14, 13);
+    klec(g, (a + b) / 2, y + H - 0.24, z0 + 0.3, true);
+    return { x: (a + b) / 2, y: y + 1.85, z: z0 + 0.6, color: 0xffb060, int: 6, dist: 6.5, flicker: 0.06 };
+  }
+  // jinde svítí klec na sloupku
+  tyc(g, [x1 - 0.3, y, z0 + 0.2, x1 - 0.3, y + 2.2, z0 + 0.2], 0.035, '#3a3933', { seg: 6 });
+  klec(g, x1 - 0.3, y + 2.02, z0 + 0.32, true);
+  return { x: x1 - 0.4, y: y + 1.9, z: z0 + 0.7, color: 0xffb060, int: 6, dist: 7, flicker: 0.06 };
+}
+/** Kde na otevřeném voze stojí budka obsluhy, v metrech od jeho začátku. */
+const BUDKA: Record<string, [number, number]> = { svetlomet: [9, 12], jerabovy: [10, 12] };
 /** Plášť celé soupravy pro patro: boky a čela všech vozů, přechody i plošina. `kam(x, z)` = díly místnosti, ve které to místo je. */
 export function plastVlaku(g: GB, kam: (x: number, z: number) => { g: GB; w: GB }, vag: string[], up: string[], ox: number, oz: number, y: number) {
   const S: (LampaP & { mx: number; mz: number })[] = [],
@@ -278,8 +359,15 @@ export function plastVlaku(g: GB, kam: (x: number, z: number) => { g: GB; w: GB 
   S.push({ ...plosinaUvnitr(P.g, P.g, ox, MUSTEK, oz, VAG_D, y), mx: ox, mz: oz });
   vag.forEach((id, i) => {
     const x = ox + zacatek(i),
-      { D, c, Z, CK } = latkyVozu(up, id, i, y),
+      { D, q, c, Z, CK } = latkyVozu(up, id, i, y),
       posledni = i === vag.length - 1;
+    if (OTEVRENE.has(VAG[id]?.r)) {
+      const O = kam(x + 1, oz);
+      S.push({ ...bokOtevreny(O.g, id, x, y, oz, z1, p => c(p), CK, up, q), mx: x + 1, mz: oz });
+      O.g.push().t(x, y, oz);
+      strojUvnitr(O.g, rng(i * 17 + 5), id, q, { on: true, up, i, f: zacatek(i) });
+      O.g.pop();
+    }
     bokUvnitr(g, D.s, x, y, z1 + (stupen(up, 'opan') > 1 ? 0.13 : 0.08), c, Z, CK);
     if (posledni) return celoUvnitr(g, x + VAG_L + 0.06, y, oz, z1 + 0.06, c, CK);
     // vedle přechodu je vidět čelo vozu, za ním měch

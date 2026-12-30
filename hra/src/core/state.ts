@@ -238,6 +238,7 @@ export interface Prisel {
 export interface City {
   id: string;
   /** co tu hráč našel svítit, viz world/divy.ts */ div?: string;
+  /** kdy někdo přečte, co hráč napsal na zeď hledaných; -1 = už přišel (game/venku.ts) */ zed?: number;
   /** svatební stůl na dvoře stojí do tohoto dne a kde (game/vztahy.ts) */ svatba?: number;
   svm?: [number, number];
   /** co se na místě jiného začátku změnilo (game/zacatky.ts) */ prolog?: Record<string, number>;

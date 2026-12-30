@@ -4,7 +4,8 @@ import type { Game } from './game';
 import { S, clamp, obdobi } from '../core/state';
 import { audio } from '../audio/audio';
 import { hash } from '../core/rng';
-import { RYCHLOST, VlakVen } from '../world/jizda-vlaku';
+import { RYCHLOST, VlakVen, type Stanice } from '../world/jizda-vlaku';
+import { misto, odVlaku } from '../data/mista';
 import { AUT } from '../data/auta';
 import { lokV, rychlU, stupen, upV } from '../data/tuning';
 import { MUSTEK, VAG_L } from '../data/vagony';
@@ -18,6 +19,11 @@ let V: VlakVen | null = null,
   T = 0,
   klap = 0;
 export const vlakVen = () => V;
+/** Jméno a velikost města na cedule a nástupiště; zastávka uprostřed trati má vlastní podobu. */
+export function stanice(id: string): Stanice | undefined {
+  const m = misto(id) as { ru?: string; pop?: number } | undefined;
+  return m?.ru ? { jm: m.ru.toUpperCase(), pop: m.pop || 0 } : undefined;
+}
 /** Při pohledu zvenku: jak blízko je kamera ke stroji (0 = u posledního vozu). */
 export const kamera = { celo: 1 };
 export function zrusObraz() {
@@ -42,7 +48,7 @@ export function postavObraz(G: Game) {
     q: G.e.q
   });
   if (jedeVlak()) V.v = RYCHLOST * rychlU(a.up);
-  else V.nastupiste();
+  else V.nastupiste(0, '', false, false, stanice(odVlaku(S.city)));
   G.e.scene.add(V.root);
   klap = 0;
 }

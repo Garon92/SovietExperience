@@ -2,7 +2,7 @@
 // Tvary berou ze stavebnic props-street.ts, dominanty.ts a props-vnitrek.ts. Počátek = střed půdorysu na zemi, záda k −Z, čelo k +Z.
 import type { GB } from '../render/geo';
 import type { Rng } from '../core/rng';
-import { Cl, CF, PI, TAU, V2, V3, mx, dk, lp, nz, q4, t3, patch, pipe, disc, blob, mound, debris, tyre, fire, txt } from './props-street';
+import { C3, Cl, CF, PI, TAU, V2, V3, mx, dk, lp, nz, q4, t3, patch, pipe, disc, blob, mound, debris, tyre, fire, txt } from './props-street';
 import { Kresli, Svetlo, kv, lano, nos, rot, slovnik, zar } from './dominanty';
 import { fosna, kr, lahev, latka, nadoba, nater, svicka, vod } from './props-vnitrek';
 import { addProp } from './props';
@@ -11,6 +11,88 @@ import { jeSnih, SEZ } from './sezona';
 const snezi = jeSnih;
 /** Je na kluzišti led, nebo jen prach? Podle toho se kreslí i bruslí. */
 export const jeLed = () => SEZ.led || snezi();
+/** Kde ve třídě stojí lavice a kde v nich sedí děti: tři řady po čtyřech, zády k příchozímu. */
+const LAVICE = [-0.75, 0.55, 1.85];
+export const TRIDA: [number, number][] = LAVICE.flatMap(z => [-1.72, -0.58, 0.58, 1.72].map(x => [x, z] as [number, number]));
+/** Tesaný led: dole průhledně modrý, nahoře bílý od jinovatky, s prasklinami. */
+const LED = (p: V3): C3 =>
+  mx(
+    mx('#5fa6c6', '#c6e6f1', clamp01(p[1] / 1.7) * 0.8 + 0.3 * nz(p[0] * 6, p[1] * 5 + p[2] * 4)),
+    '#eef8fb',
+    nz(p[0] * 13 + 3, p[1] * 11) > 0.72 ? 0.6 : 0.05
+  );
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+/** Plechovka od konzervy místo vázy. */
+const nadoba0 = (g: GB, x: number, z: number) =>
+  g.at(x, 0, z, q =>
+    rot(
+      q,
+      [
+        [0.075, 0],
+        [0.08, 0.24]
+      ],
+      '#7f7a6c',
+      { seg: 9, both: true }
+    )
+  );
+/** Socha na podstavci. V teple je celá nižší a oblejší a stojí v kaluži. */
+const led = (g: GB, r: Rng, f: (g: GB) => void, w = 0.86) => {
+  const taje = !jeSnih() && !SEZ.mrzne;
+  kv(g, 0, 0, 0, w, 0.18, 0.84, LED, { b: 0.03, e: -0.9 });
+  if (taje)
+    g.at(0.04, 0.012, 0.05, q => {
+      q.push().rx(-PI / 2);
+      disc(q, w * 0.72, '#6f8790', { seg: 14, mid: '#8fa9b2' });
+      q.pop();
+    });
+  g.push().t(0, taje ? 0.12 : 0.16, 0);
+  if (taje) g.s(1.02, 0.84, 1.06);
+  f(g);
+  g.pop();
+  for (let i = 0; i < 7; i++) g.at(r.f(-w * 0.6, w * 0.6), 0, r.f(0.3, 0.47), q => blob(q, 0.05, 0.035, 0.05, '#d5ebf3', { seg: 5, n: 3 }));
+};
+/** Člověk z ledu, vysoký v metrech: dlouhý kabát, ruce složené, na hlavě šátek nebo čepice. */
+const postavaL = (g: GB, r: Rng, v: number, satek: boolean) => {
+  const k = v / 1.6,
+    b = r.f(-0.05, 0.05);
+  g.push()
+    .rz(b * 0.4)
+    .s(k);
+  rot(
+    g,
+    [
+      [0.29, 0],
+      [0.31, 0.08],
+      [0.24, 0.5],
+      [0.175, 0.88],
+      [0.21, 1.1],
+      [0.2, 1.24],
+      [0.085, 1.33],
+      [0.07, 1.4]
+    ],
+    LED,
+    { seg: 12, e: -0.9 }
+  );
+  g.at(0, 1.5, 0.01, q => blob(q, 0.105, 0.13, 0.115, LED, { seg: 10, n: 7, e: -0.9 }));
+  if (satek) {
+    g.at(0, 1.525, -0.02, q => blob(q, 0.135, 0.15, 0.135, '#e4f3f8', { seg: 10, n: 6, e: -0.9 }));
+    g.at(0, 1.5, 0.06, q => blob(q, 0.085, 0.1, 0.09, LED, { seg: 8, n: 6, e: -0.9 }));
+    t3(g, [-0.13, 1.42, -0.06], [0.13, 1.42, -0.06], [0, 1.12, -0.21], '#e4f3f8');
+  } else g.at(0, 1.62, 0, q => blob(q, 0.135, 0.08, 0.135, '#e4f3f8', { seg: 10, n: 5, e: -0.9 }));
+  for (const s of [-1, 1])
+    pipe(
+      g,
+      [
+        [s * 0.2, 1.2, 0],
+        [s * 0.27, 0.98, 0.07],
+        [s * 0.05, 0.93, 0.22]
+      ],
+      [0.07, 0.06, 0.045],
+      LED,
+      { seg: 6, e: -0.9 }
+    );
+  g.pop();
+};
 /** Čím je tu zaváté: sníh, v teple prach. */
 const navat = (): Cl => (snezi() ? '#b8c4ce' : '#8d7a58');
 /** Jiná věc z rejstříku postavená dovnitř téhle. */
@@ -173,6 +255,12 @@ export const DEF_DVORY = slovnik({
   kolejnice: { w: 2, d: 1, h: 2.4, solid: true, cs: 'Poplašná kolejnice' },
   autobus_dum: { w: 10, d: 4, h: 3.6, solid: true, box: 'autobus', cs: 'Obydlený autobus' },
   polni_kuchyne: { w: 3, d: 2, h: 2.3, solid: true, box: 'kuchyn', cs: 'Polní kuchyně' },
+  zed_hledani: { w: 10, d: 1, h: 2.7, solid: true, cs: 'Zeď hledaných' },
+  ledova_zena: { w: 1, d: 1, h: 2.1, solid: true, cs: 'Ledová socha' },
+  ledova_rodina: { w: 2, d: 1, h: 2.1, solid: true, cs: 'Ledová socha' },
+  ledovy_kun: { w: 2, d: 1, h: 2.1, solid: true, cs: 'Ledová socha' },
+  trida_plachta: { w: 6, d: 6, h: 2.8, solid: true, cs: 'Třída pod plachtou' },
+  luzko_plachta: { w: 3, d: 3, h: 2, solid: true, cs: 'Lůžko pod plachtou' },
   budka_ptaci: { w: 1, d: 1, h: 2.6, solid: true, cs: 'Krmítko' },
   sachovnice: { w: 5, d: 5, h: 1.2, solid: true, cs: 'Velké šachy' },
   vrani_hnizdo: { w: 1, d: 1, h: 2.3, solid: true, cs: 'Vraní hnízdo' }
@@ -185,6 +273,8 @@ export const SVETLA_DVORY: Partial<Record<VecDvora, Svetlo>> = {
   ohen_nabytek: { color: 0xff8436, int: 9, dist: 12, y: 1.4, flicker: 0.5 },
   obyvak_venku: { color: 0xffc27a, int: 6, dist: 8, y: 1.8 },
   autobus_dum: { color: 0xffb35a, int: 8, dist: 10, y: 1.8, z: 2.2 },
+  trida_plachta: { color: 0xffc27a, int: 9, dist: 10, y: 2, z: -0.6 },
+  luzko_plachta: { color: 0xffb35a, int: 6, dist: 7, y: 1, flicker: 0.2 },
   polni_kuchyne: { color: 0xff8a40, int: 5, dist: 8, y: 0.8, flicker: 0.4 }
 };
 export const DVORNI: Record<VecDvora, Kresli> = {
@@ -1369,6 +1459,274 @@ export const DVORNI: Record<VecDvora, Kresli> = {
     for (const y of [1, 1.55, 2.12]) nos(g, [-0.55, y, -1.85], [0.55, y, -1.85], 0.07, 0.07, '#c9c3ae');
     latka(g, [-0.75, 2.2, -1.8], [-0.3, 2.2, -1.8], [-0.42, 0.95, -1.76], [-0.78, 0.95, -1.76], 4, 5, '#a85a44', { zah: 0.08, both: true });
     if (snezi()) g.at(0.1, 0.52, -1.2, q => mound(q, 0.75, 0.32, 0.12, '#c3ced6', { s: 5 }));
+  },
+  /** Prkenná stěna plná fotek a lístků: kdo koho hledá. Některé už slunce vybílilo, u pár je červená stužka. */
+  zed_hledani(g, r) {
+    const s = r.f(0, 40);
+    for (let i = 0; i < 6; i++) nos(g, [-4.8 + i * 1.92, 0, -0.1], [-4.8 + i * 1.92, 2.45, -0.1], 0.1, 0.09, fosna('#5f4c36', i, 1), { n: 3 });
+    const FO = [...Array(9).keys()].map(j => fosna('#7b6546', s + j, 0) as (p: V3, u: number, v: number) => C3);
+    for (let j = 0; j < 9; j++) {
+      const y = 0.32 + j * 0.23,
+        k = r.f(0.82, 1.12);
+      kv(g, r.f(-0.03, 0.03), y, 0, 9.8, 0.215, 0.035, p => dk(FO[j](p, 0, 0), k), { b: 0.006 });
+    }
+    g.push().t(0, 2.44, 0.06).rx(0.32);
+    kv(g, 0, 0, 0, 10, 0.03, 0.42, '#5d5a52', { b: 0.008 });
+    g.pop();
+    g.at(-1.02, 2.12, 0.022, q => txt(q, 'ИЩЕМ РОДНЫХ', 0.2, '#d8cda8', { t: 0.034 }));
+    const PAP: Cl[] = ['#d2c9b0', '#c2b797', '#dcd6c4', '#b8ad90', '#cfd0c4'];
+    for (let x = -4.7; x < 4.6;) {
+      const w = r.f(0.15, 0.29);
+      for (let y = 0.44; y < 1.86;) {
+        const h = r.f(0.18, 0.33);
+        if (r.ch(0.87)) {
+          const foto = r.ch(0.46),
+            c = r.pick(PAP),
+            ohn = r.ch(0.24) ? 0.05 : 0.006;
+          g.push()
+            .t(x + w / 2, y + h, 0.022 + r.f(0, 0.006))
+            .rz(r.f(-0.09, 0.09));
+          q4(g, [-w / 2, -h, ohn], [w / 2, -h, ohn * 0.6], [w / 2, 0, 0.002], [-w / 2, 0, 0.002], dk(c, 0.84), dk(c, 0.86), c, c);
+          if (foto) {
+            // tvář jen naznačená: vlasy, obličej, ramena
+            const a = w * 0.36,
+              b = h * 0.72,
+              T = r.pick<Cl>(['#8f8878', '#7d8486', '#94826a']);
+            q4(
+              g,
+              [-a, -h * 0.86, ohn + 0.004],
+              [a, -h * 0.86, ohn + 0.004],
+              [a, -h * 0.86 + b, 0.008],
+              [-a, -h * 0.86 + b, 0.008],
+              dk(T, 0.7),
+              dk(T, 0.7),
+              T,
+              T
+            );
+            g.at(0, -h * 0.42, ohn + 0.008, q => {
+              disc(q, w * 0.17, '#3a3029', { seg: 8 });
+              q.push().t(0, -w * 0.03, 0.002);
+              disc(q, w * 0.125, '#c2a184', { seg: 8 });
+              q.pop();
+            });
+            q4(
+              g,
+              [-a * 0.8, -h * 0.84, ohn + 0.007],
+              [a * 0.8, -h * 0.84, ohn + 0.007],
+              [a * 0.4, -h * 0.58, ohn + 0.007],
+              [-a * 0.4, -h * 0.58, ohn + 0.007],
+              '#4a4640'
+            );
+          } else
+            for (let l = 0; l < 4; l++) {
+              const yl = -h * (0.2 + l * 0.18),
+                d = w * r.f(0.2, 0.38);
+              q4(
+                g,
+                [-w * 0.38, yl - 0.008, ohn + 0.006],
+                [d, yl - 0.008, ohn + 0.006],
+                [d, yl, ohn + 0.006],
+                [-w * 0.38, yl, ohn + 0.006],
+                '#5a5348'
+              );
+            }
+          if (r.ch(0.1))
+            q4(g, [-0.018, -h * 0.5, ohn + 0.012], [0.018, -h * 0.55, ohn + 0.012], [0.012, 0.01, 0.014], [-0.012, 0.01, 0.014], '#a33327');
+          g.pop();
+        }
+        y += h + r.f(0.02, 0.06);
+      }
+      x += w + r.f(0.02, 0.05);
+    }
+    // uprostřed zbylo volné místo a tužka na provázku
+    kv(g, 0, 0.98, 0.03, 0.5, 0.42, 0.02, '#e2dcca', { b: 0.004 });
+    lano(g, [0.3, 1.42, 0.05], [0.34, 1.0, 0.07], 0.02, 0.006, '#4a4030', 5);
+    nos(g, [0.34, 1.0, 0.07], [0.35, 0.87, 0.07], 0.014, 0.014, '#a3452f');
+    for (const x of [-3.6, -1.4, 2.2, 4.1]) {
+      nadoba0(g, x, 0.42);
+      for (let i = 0; i < 4; i++)
+        g.at(x + r.f(-0.07, 0.07), 0.3 + r.f(0, 0.09), 0.42 + r.f(-0.06, 0.06), q =>
+          blob(q, 0.045, 0.04, 0.045, r.pick<Cl>(['#a8402f', '#c9c3b0', '#8a5a7a']), { seg: 6, n: 3 })
+        );
+    }
+  },
+  ledova_zena(g, r) {
+    led(g, r, q => postavaL(q, r, 1.58, true));
+  },
+  ledova_rodina(g, r) {
+    led(
+      g,
+      r,
+      q => {
+        q.push().t(-0.42, 0, 0);
+        postavaL(q, r, 1.62, false);
+        q.pop();
+        q.push().t(0.36, 0, 0.06);
+        postavaL(q, r, 0.98, true);
+        q.pop();
+        // drží se za ruce
+        pipe(
+          q,
+          [
+            [-0.16, 1.02, 0.06],
+            [0.04, 0.8, 0.12],
+            [0.22, 0.66, 0.1]
+          ],
+          [0.05, 0.045, 0.04],
+          LED,
+          { seg: 6, e: -0.9 }
+        );
+      },
+      1.7
+    );
+  },
+  ledovy_kun(g, r) {
+    led(
+      g,
+      r,
+      q => {
+        q.at(0, 1.02, 0, k => blob(k, 0.56, 0.29, 0.25, LED, { seg: 12, n: 7, e: -0.9 }));
+        for (const [x, z, d] of [
+          [-0.36, 0.13, -0.05],
+          [-0.33, -0.13, 0.08],
+          [0.36, 0.14, 0.12],
+          [0.33, -0.12, -0.04]
+        ])
+          pipe(
+            q,
+            [
+              [x, 0.98, z],
+              [x + d, 0.5, z],
+              [x + d * 0.4, 0.12, z]
+            ],
+            [0.1, 0.058, 0.055],
+            LED,
+            { seg: 6, e: -0.9 }
+          );
+        pipe(
+          q,
+          [
+            [0.42, 1.12, 0],
+            [0.62, 1.42, 0],
+            [0.72, 1.68, 0]
+          ],
+          [0.19, 0.13, 0.1],
+          LED,
+          { seg: 8, e: -0.9 }
+        );
+        pipe(
+          q,
+          [
+            [0.68, 1.72, 0],
+            [0.86, 1.62, 0],
+            [0.99, 1.48, 0]
+          ],
+          [0.1, 0.085, 0.06],
+          LED,
+          { seg: 8, e: -0.9 }
+        );
+        for (const z of [-0.05, 0.05]) t3(q, [0.66, 1.78, z - 0.03], [0.72, 1.78, z + 0.03], [0.67, 1.92, z], '#e8f5f9');
+        for (let i = 0; i < 6; i++)
+          t3(
+            q,
+            [0.42 + i * 0.045, 1.28 + i * 0.09, 0],
+            [0.5 + i * 0.045, 1.38 + i * 0.09, 0],
+            [0.36 + i * 0.045, 1.42 + i * 0.09, r.f(-0.05, 0.05)],
+            '#dcf0f6'
+          );
+        pipe(
+          q,
+          [
+            [-0.54, 1.12, 0],
+            [-0.7, 0.95, 0],
+            [-0.72, 0.62, 0.03]
+          ],
+          [0.05, 0.06, 0.02],
+          LED,
+          { seg: 6, e: -0.9 }
+        );
+      },
+      1.8
+    );
+  },
+  /** Škola, na kterou nezbyl dům: tabule, plachta na tyčích a prkna na bednách. Kdo v lavicích sedí, říká TRIDA. */
+  trida_plachta(g, r, o) {
+    const P: Cl = '#7d7a5c',
+      s = r.f(0, 40);
+    vec(g, r, 'tabule', 0, -2.4);
+    for (const [x, z, h] of [
+      [-2.8, -2.8, 2.1],
+      [2.8, -2.8, 2.1],
+      [-2.8, 0.2, 2.72],
+      [2.8, 0.2, 2.72]
+    ] as V3[])
+      nos(g, [x, 0, z], [x * 0.99, h, z], 0.07, 0.07, fosna('#7a6244', x + z, 1), { n: 3 });
+    latka(
+      g,
+      [-2.92, 2.72, 0.42],
+      [2.92, 2.72, 0.42],
+      [2.92, 2.08, -2.94],
+      [-2.92, 2.08, -2.94],
+      14,
+      9,
+      (_p, u, v) =>
+        dk(mx(P, '#5d5a44', nz(u * 9 + s, v * 7)), (u > 0.62 && u < 0.76 && v > 0.3 && v < 0.6 ? 1.3 : 1) * (0.86 + 0.22 * nz(u * 3, v * 3 + s))),
+      { zah: 0.16, both: true }
+    );
+    for (const x of [-1, 1]) {
+      lano(g, [x * 2.8, 2.7, 0.2], [x * 2.95, 0.02, 2.4], 0.04, 0.012, '#4a4030', 5);
+      kr(g, x * 2.95, 0, 2.4, 0.05, 0.2, 0.05, '#5f4a30');
+    }
+    // stůl z bedny a na něm ta jediná kniha
+    kv(g, 1.75, 0, -1.75, 0.8, 0.62, 0.5, fosna('#75583a', s, 0), { b: 0.02 });
+    g.at(1.7, 0.625, -1.72, q => {
+      q.push().ry(0.25);
+      for (const d of [-1, 1]) kv(q, d * 0.09, 0, 0, 0.17, 0.028, 0.24, '#ddd6c0', { b: 0.004 });
+      kv(q, 0, -0.004, 0, 0.38, 0.01, 0.27, '#7a3428', { plain: true });
+      q.pop();
+    });
+    if (o.on) svicka(g, 2.02, 0.62, -1.86, 0.14, true);
+    // prkna na bednách
+    for (const z of LAVICE) {
+      for (const x of [-1.7, 0.05, 1.75]) kv(g, x, 0, z, 0.36, 0.3, 0.3, fosna(r.pick(['#6a5236', '#7a6040', '#5d4a34']), x + z, 0), { b: 0.015 });
+      kr(g, r.f(-0.04, 0.04), 0.3, z, 4.7, 0.045, 0.3, '#8a7050');
+    }
+  },
+  /** Nemocný venku: plachta, matrace, přikrývka až k bradě a miska s vodou. */
+  luzko_plachta(g, r, o) {
+    const s = r.f(0, 40);
+    for (const x of [-1.35, 1.35]) nos(g, [x, 0, 0.1], [x, 1.95, 0.1], 0.06, 0.06, fosna('#7a6244', x, 1), { n: 3 });
+    nos(g, [-1.42, 1.92, 0.1], [1.42, 1.92, 0.1], 0.05, 0.05, '#6a5338', { n: 3 });
+    latka(
+      g,
+      [-1.42, 1.96, 0.1],
+      [1.42, 1.96, 0.1],
+      [1.45, 0.05, -1.4],
+      [-1.45, 0.05, -1.4],
+      9,
+      8,
+      (_p, u, v) => dk('#6d7257', 0.8 + 0.3 * nz(u * 6 + s, v * 5)),
+      { zah: 0.14, both: true }
+    );
+    kv(g, 0, 0.02, -0.2, 2.1, 0.17, 0.85, '#8f8a78', { b: 0.05 });
+    kv(g, -0.82, 0.19, -0.2, 0.4, 0.1, 0.62, '#cfcabb', { b: 0.04 });
+    // pod přikrývkou se to zvedá a klesá, hlava je zachumlaná
+    g.at(0.12, 0.17, -0.2, q => mound(q, 0.86, 0.36, 0.3, '#7a4a3c', { s: 3 }));
+    g.at(-0.68, 0.24, -0.2, q => blob(q, 0.12, 0.1, 0.13, '#4a382a', { seg: 8, n: 5 }));
+    latka(g, [-0.55, 0.42, 0.16], [0.95, 0.3, 0.2], [1, 0.05, 0.42], [-0.5, 0.05, 0.4], 7, 3, '#7a4a3c', { zah: 0.06, both: true });
+    g.at(-1.02, 0, 0.5, q =>
+      rot(
+        q,
+        [
+          [0.09, 0],
+          [0.16, 0.1]
+        ],
+        '#c9cbc4',
+        { seg: 10, both: true }
+      )
+    );
+    zidlicka(g, 1.02, 0.62, -2.4, '#7a5636');
+    if (o.on) svicka(g, -0.62, 0, 0.62, 0.12, true, 0.02);
   },
   /** Řada kočárků u zdi; děti už odrostly, nebo odjely. */
   kocarky(g, r) {

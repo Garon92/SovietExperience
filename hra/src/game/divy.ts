@@ -1,6 +1,6 @@
 // POZOR, PROZRAZUJE: co ve kterém městě ještě svítí. Kdo za tím dojde, tomu to město zůstane v hlavě i v zápisníku.
 import type { Hra } from './base';
-import { S, City } from '../core/state';
+import { S, City, dayN } from '../core/state';
 import { hash } from '../core/rng';
 import { CITIES } from '../data/cities';
 import { misto, jeMale, kMestu } from '../data/mista';
@@ -10,6 +10,7 @@ import { zapis } from './denik';
 import { veta } from './lide';
 import { objednany } from './people';
 import { objevU } from './cestuj';
+import { domuLide } from './obyvatele';
 import { vedle } from './uhlasu';
 
 const PORADI: Record<string, number> = {};
@@ -19,7 +20,7 @@ for (const c of CITIES) PORADI[c.id] = pocty[c.kraj] = (pocty[c.kraj] ?? -1) + 1
 export function divM(id: string, n: number, svet = S?.seed ?? 0): string | undefined {
   const m = misto(id);
   if (!m || jeMale(id) || kMestu(id) !== id || id === 'moskva') return;
-  return divMesta(svet, { kraj: m.kraj, tags: m.tags || [], n, poradi: PORADI[id] ?? 0 });
+  return divMesta(svet, { kraj: m.kraj, tags: m.tags || [], id, n, poradi: PORADI[id] ?? 0 });
 }
 /** Jak se jmenuje to, co hráč ve městě našel; dokud tam nebyl, neví se. */
 export function nalezeny(c: City | undefined): { cs: string; ic: string } | null {
@@ -84,6 +85,14 @@ export function usadStrazce(G: Hra) {
     s = G.city.start || [q.x, q.z + 9];
   if (!n.known) n.line = veta(REC[q.k] || n.line, n.f);
   u.ry = u.tr = Math.atan2(s[0] - p[0], s[1] - p[1]);
+}
+/** Kdo si na zdi hledaných přečetl, kde se u hráče svítí, ten za pár dní dorazí. Z každé zdi jednou. */
+export function denZdi(N: string[]) {
+  for (const c of Object.values(S.cities)) {
+    if (!c.zed || c.zed < 0 || c.zed > dayN()) continue;
+    // kdo nemá kde bydlet, počká a zkusí to zase další den
+    if (domuLide(1, N, `${misto(c.id)!.cs}, zeď hledaných: `)) c.zed = -1;
+  }
 }
 /** Hráč došel ke světlu. Od něj je vidět další. */
 export function hlidejDiv(G: Hra) {

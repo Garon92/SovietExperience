@@ -1,5 +1,6 @@
 // POZOR, PROZRAZUJE: malé hlasy. Drobná volání z obyčejných měst, skládají se za běhu a čtvrtina z nich je jinak, než zní.
 import type { Fx, Vol } from './events';
+import type { Anim } from '../render/actors';
 import type { Druh, Lek } from './hlasy';
 import type { Moc } from './hlasy-moc';
 /** Předloha malého hlasu. Město, jméno a kraj dodá hra. {jm} = kdo volá, {muž|žena} podle něj, [muž|žena] podle hráče. */
@@ -27,6 +28,8 @@ export interface Maly {
   /** jen jednou za hru */ jednou?: 1;
   w?: number;
   /** o kolik hůř než ve městě kolem */ neb?: number;
+  /** kdo je tam s ním: kolik jich je, co dělají a u které věci mají svá místa. `par` = ten druhý z dvojice */
+  spolu?: { n: number; dite?: 1; par?: 1; a?: Anim; u?: string };
   /** vede k něčemu, co hra už má (data/hlasy-moc.ts) */ moc?: Moc;
   /** čtvrtina hlasů dopadne jinak; kdo dobře poslouchá, ten to z věty pozná */ jinak?: Partial<Omit<Maly, 'id' | 'jinak'>>;
 }
@@ -136,7 +139,7 @@ export const MALE: Maly[] = [
       ),
       dal('Zatáhl{|a} plachtu, ať dovnitř netáhne.', 'Nic u sebe nemám')
     ],
-    kul: ['stan', 'ohniste', 'sane'],
+    kul: ['luzko_plachta', 'ohniste', 'sane'],
     dar: ['houpacka', 'Houpačka pro kluka, který se vyležel.'],
     jinak: {
       v: ['Nejí. Nehlídá. Ani hlavu nezvedne.', 'Je mi osmdesát a on je nemocný.'],
@@ -255,6 +258,7 @@ export const MALE: Maly[] = [
       dal('Zabouchl{|a}. Slyšíš, jak posouvá skříň.')
     ],
     kul: ['prekazky', 'pytle', 'ohniste'],
+    spolu: { n: 2, a: 'uohne', u: 'ohniste' },
     dar: ['boudicka_straz', 'Strážní budka. V noci se u ní střídají, zadarmo.']
   },
   {
@@ -520,6 +524,7 @@ export const MALE: Maly[] = [
       dal('Světlo ještě chvíli bylo vidět. Pak ne.')
     ],
     kul: ['generator', 'lucerna', 'sudy_nafty'],
+    spolu: { n: 4, dite: 1 },
     dar: ['lucerna', 'Lampa z jejich dvora. Svítí, dokud svítí oni.']
   },
   {
@@ -564,6 +569,7 @@ export const MALE: Maly[] = [
       dal('Popřáli ti šťastnou cestu. Tobě.')
     ],
     kul: ['stul_hostina', 'girlanda', 'lavicka'],
+    spolu: { n: 1, par: 1 },
     hra: 'harmonika',
     dar: ['girlanda', 'Svatební žárovky. Nikdo je nechce sundat.'],
     jinak: {
@@ -571,6 +577,8 @@ export const MALE: Maly[] = [
       s: '„Přijde. Slíbil to. Zatím jedzte, ať to nevystydne.“',
       kdo: 2,
       zena: 1,
+      // ten druhý nepřišel
+      spolu: { n: 0, par: 1 },
       o: [
         V('Zatančit si', 'music', 100, {
           t: 'Vedla lehce a dívala se ti přes rameno na cestu.',
@@ -653,7 +661,7 @@ export const MALE: Maly[] = [
         'Svítit baterkou',
         'torch',
         55,
-        { t: 'Ruka se ti třásla a hrdina s ní. Tleskali.', hl: 1, nal: 0.7, h: 2, pov: { m: 9 }, xp: 90 },
+        { t: 'Ruka se ti třásla a hrdina s ní. Tleskal{|a} za celý sál.', hl: 1, nal: 0.7, h: 2, pov: { m: 9 }, xp: 90 },
         { t: 'Baterka zhasla před polibkem. Dořekli jste si ho.', hl: 1, nal: 0.4, h: 1, xp: 50 },
         { ma: ['baterka'] }
       ),
@@ -798,7 +806,8 @@ export const MALE: Maly[] = [
       V('Půjčit si tu jejich', 'book', 100, { t: 'Dali ti ji hned. Kluk vzadu ji odříkával dál.', hl: 2, give: 'kniha', nal: -0.5, pov: { m: -6 } }),
       dal('„Na shledanou,“ řeklo dvanáct hlasů naráz.')
     ],
-    kul: ['tabule_cti', 'lavicka', 'ohniste'],
+    kul: ['trida_plachta', 'lavicka', 'ohniste'],
+    spolu: { n: 12, dite: 1, u: 'trida_plachta' },
     dar: ['piskoviste', 'Pískoviště. V písku bývají napsaná písmena.']
   },
   {

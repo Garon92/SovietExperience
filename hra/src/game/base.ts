@@ -65,6 +65,7 @@ import { ST5 } from '../data/moc';
 import type { StavS } from '../core/state';
 import { vynosDomu, coDa } from './vynosy';
 import { splnenoMoc, srovnejSliby } from './hlas-moc';
+import { denZdi } from './divy';
 import { maDomov, domov, domovMesto, jineObdobi, jeDomov } from './svet';
 import { predzvest } from './obdobi';
 import { bydliDoma, denLidi, denTela } from './osudy';
@@ -1881,6 +1882,7 @@ export class Hra extends Dvur {
     denVyprav(this, N);
     denUmeni(this, N, get);
     denMoci(this, N);
+    denZdi(N);
     denNoci(this, N);
     denTvare(this, N);
     denHlasu(N);

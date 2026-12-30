@@ -1,6 +1,7 @@
 // Okno vlaku a lišta za jízdy: nic se nepřekrývá ani neuřízne, náklad umí všechno naráz, pravé tlačítko věc použije a za jízdy nic neposkakuje.
 // Úpravy aut jsou na stejné úrovni jako u vlaku: u každé je bez najíždění vidět, co udělá, co stojí a co chybí.
-// node tools/build.mjs --robot && node tools/test/vlakokna.mjs [okno|telefon|jizda|auta|autatel]
+// Otevřené vagony, lišta po přehození vozů, nástupiště podle města; v batohu nic neupadne omylem a nic schovaného nejde zahodit.
+// node tools/build.mjs --robot && node tools/test/vlakokna.mjs [okno|telefon|jizda|vozy|batoh|auta|autatel]
 import { open } from '../drive.mjs';
 import path from 'node:path';
 const K = path.join(import.meta.dirname, '../..'),
@@ -10,7 +11,7 @@ const K = path.join(import.meta.dirname, '../..'),
 function vStrance(co) {
   const G = se.G,
     S = se.S,
-    chyby = [],
+    chyby = (window.vady = []),
     ok = (p, t) => p || chyby.push(t),
     cekej = ms => new Promise(r => setTimeout(r, ms)),
     az = async (f, ms, t) => {
@@ -42,6 +43,15 @@ function vStrance(co) {
     },
     zal = k => q(`.vgn [data-zal=${k}]`).click(),
     vlak = () => S.auta.find(a => a.id === 'vt'),
+    /** Klik na místo na obrazovce: dostane ho to, co tam opravdu leží. */
+    klikni = (x, y) => document.elementFromPoint(x, y)?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })),
+    /** Pohled zvenku se zavře kliknutím kamkoliv do obrazu. */
+    zpatky = () => {
+      for (let i = 1; i < 6; i++)
+        for (let j = 1; j < 6; j++)
+          ok(document.elementFromPoint((innerWidth * i) / 6, (innerHeight * j) / 6)?.closest('.vpo'), `pohled zvenku: klik v ${i}/${j} nikdo nečeká`);
+      klikni(innerWidth / 2, innerHeight / 2);
+    },
     pravy = (e, shift) => {
       const o = {
         bubbles: true,
@@ -78,6 +88,168 @@ function vStrance(co) {
       nak: [],
       vag: co === 'jizda' ? ['sluzba', 'spaci', 'jidelni'] : V16
     });
+    if (co === 'batoh') {
+      G.ui.level = () => {};
+      const kde = () => Object.values(G.c.boxes).reduce((a, L) => a + vse(L), 0),
+        v = (i, k = 'inv') => Q(`.vyp[data-kam=${k}] .it`).find(x => x.dataset.i === i || x.querySelector(`[data-i="${i}"]`)),
+        dvakrat = async e => {
+          const x = r(e).left + 5,
+            y = r(e).top + 5;
+          for (let i = 0; i < 2; i++) {
+            const c = document.elementFromPoint(x, y);
+            c.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }));
+            await cekej(40);
+          }
+        };
+      S.auta = [];
+      // venku, vedle batohu je jen zem
+      if (G.floor) G.exit();
+      await az(() => !G.floor && G.mode === 'volno' && !G.lock, 9000, 'nevyšel ven');
+      // dost daleko od dveří i dvora: vedle batohu nesmí být sklad
+      for (let i = 0; i < 4000 && (G.isHome() || !i); i++) {
+        const x = (i * 37) % G.city.w,
+          z = (i * 53) % G.city.h;
+        if (G.lvl.free(x, z)) G.me.at(x, z, 0);
+      }
+      ok(!G.isHome(), 'zkouška stojí doma');
+      S.inv = [
+        { i: 'prkna', n: 12 },
+        { i: 'chleb', n: 14 },
+        { i: 'helma', n: 1, q: 0 },
+        { i: 'helma', n: 1, q: 2 }
+      ];
+      G.ui.cmd('bag');
+      await cekej(300);
+      const pred = kde();
+      pravy(v('prkna'));
+      await cekej(60);
+      ok(kolik(S.inv, 'prkna') === 12 && kde() === pred, 'pravé tlačítko shodilo prkna na zem');
+      ok(/Prkna/i.test(q('.vyd')?.textContent || ''), 'pravé tlačítko na prkna neukáže, co s nimi jde');
+      await dvakrat(v('prkna'));
+      ok(kolik(S.inv, 'prkna') === 12 && kde() === pred, 'dvojklik shodil prkna na zem');
+      // schválně to jde pořád
+      q('.vyd [data-x=put],.vyd [data-x=drop]')?.click();
+      await cekej(60);
+      ok(kde() > pred, 'odložit prkna schválně nejde');
+      // výběr nahoře schová vybranou věc: dole nesmí zůstat její tlačítka
+      const helma = q0 => Q('.vyp[data-kam=inv] .it').filter(x => x.classList.contains('q' + q0) && x.querySelector('[data-i=helma]'))[0];
+      helma(0)?.click();
+      await cekej(400);
+      ok(q('.vyd [data-x]'), 'vybraná helma nemá tlačítka');
+      q('.vyhl [data-u="2"]').click();
+      await cekej(60);
+      ok(!helma(0) && !q('.vyd [data-x]'), 'schovaná helma zůstala vybraná');
+      q('.vyhl [data-u="2"]').click();
+      await cekej(60);
+      // nosit u sebe: klik nastaví, kolik má teď, druhý klik zruší, a nápověda říká totéž
+      v('chleb').click();
+      await cekej(400);
+      const cis = () => q('.vyd [data-nos="0"]');
+      ok(/nosit 14/.test(q('.kns')?.dataset.tip || ''), 'nápověda u čísla: ' + q('.kns')?.dataset.tip);
+      cis().click();
+      await cekej(40);
+      ok(S.nosit?.chleb === 14, 'klik na číslo nastavil ' + S.nosit?.chleb);
+      q('.vyd [data-nos="-1"]').click();
+      await cekej(40);
+      cis().click();
+      await cekej(40);
+      ok(S.nosit?.chleb === 14, 'klik na jiné číslo má dát, kolik jich je teď, dal ' + S.nosit?.chleb);
+      ok(/zrušit/.test(q('.kns')?.dataset.tip || ''), 'nápověda neříká, že klik nošení zruší');
+      cis().click();
+      await cekej(40);
+      ok(!S.nosit?.chleb, 'druhý klik nošení nezrušil');
+      G.ui.close();
+      // doma: vybraná skupina ze skladu naráz, kolik se unese
+      const B = G.c.base;
+      G.enterFloor(B.b, B.sec, B.floor, 'domu');
+      await az(() => G.floor && G.mode === 'volno' && !G.lock, 9000, 'nedošel domů');
+      const byt = G.floor.rooms.find(x => x.flat === B.flat && x.cells.some(c => G.floor.lvl.free(...c)));
+      G.me.at(...byt.cells.find(c => G.floor.lvl.free(...c)), G.floor.y);
+      G.look2();
+      ok(G.isHome(), 'zkouška nestojí doma');
+      S.inv = [];
+      S.store = [
+        { i: 'chleb', n: 9 },
+        { i: 'tusonka', n: 7 },
+        { i: 'ocel', n: 900 }
+      ];
+      G.ui.cmd('bag');
+      await cekej(300);
+      ok(!q('[data-vez]'), 'bez výběru jde vzít celý sklad naráz');
+      const druh = i => {
+        // tlačítka se po každém kliknutí překreslí
+        for (const c of Q('.vyhl [data-c]').map(b => b.dataset.c)) {
+          q('.vyhl [data-c=""]').click();
+          if (!c) continue;
+          q(`.vyhl [data-c="${c}"]`).click();
+          if (v(i, 'store')) return true;
+        }
+      };
+      ok(druh('chleb') && q('[data-vez]'), 'u vybraného druhu chybí „Tyhle k sobě“');
+      q('[data-vez]')?.click();
+      await cekej(60);
+      ok(kolik(S.inv, 'chleb') === 9 && kolik(S.inv, 'tusonka') === 7 && !kolik(S.inv, 'ocel'), 'vzalo se: ' + JSON.stringify(S.inv));
+      S.inv = [];
+      ok(druh('ocel') && q('[data-vez]'), 'u materiálu chybí „Tyhle k sobě“');
+      const slib = +(/· (\d+)/.exec(q('[data-vez]')?.textContent) || [])[1];
+      q('[data-vez]')?.click();
+      await cekej(60);
+      ok(
+        slib > 0 && slib < 900 && kolik(S.inv, 'ocel') === slib && kolik(S.store, 'ocel') === 900 - slib,
+        `oceli slíbil ${slib}, vzal ${kolik(S.inv, 'ocel')}`
+      );
+      return JSON.stringify(chyby);
+    }
+    if (co === 'vozy') {
+      const ruzne = ['sluzba', 'sklenik', 'cisterna', 'jerabovy', 'svetlomet', 'delovy'];
+      vlak().vag = [...ruzne];
+      G.ui.level = () => {};
+      se.T.vagony(G.ui, vlak());
+      q('.vgn [data-nast]').click();
+      await az(() => G.mode === 'volno' && !G.lock && !G.ui.cur && se.T.vlakVen(), 9000, 'nenastoupil');
+      const lista = () => Q('#vjz .vr3 button[data-v]').map(b => b.dataset.tip.split('|')[0]),
+        JM = {};
+      await az(() => lista().length === ruzne.length, 9000, 'lišta neukázala všechny vagony');
+      const P0 = lista();
+      ruzne.forEach((v, i) => (JM[v] = P0[i]));
+      ok(new Set(P0).size === ruzne.length, 'v liště jsou stejná jména: ' + P0);
+      // každé rozhraní, oba směry: lišta sedí hned, ještě před prvním kliknutím
+      for (let i = 0; i < ruzne.length - 1; i++)
+        for (const s of [1, -1]) {
+          const od = s > 0 ? i : i + 1,
+            ma = [...vlak().vag];
+          se.T.vagony(G.ui, vlak());
+          await cekej(60);
+          q(`.vps [data-od="${od}"]`)?.click();
+          await cekej(30);
+          q(`.vgn [data-po="${s}"]`)?.click();
+          await cekej(120);
+          G.ui.close();
+          await cekej(180);
+          ok(vlak().vag[od + s] === ma[od], `vagon ${od} se neposunul o ${s}: ${vlak().vag}`);
+          ok(
+            lista().join() ===
+              vlak()
+                .vag.map(v => JM[v])
+                .join(),
+            `lišta po posunu ukazuje ${lista()}, vlak je ${vlak().vag}`
+          );
+        }
+      // nástupiště: věci stojí na betonu, ne v něm
+      const V = se.T.vlakVen(),
+        g = V.peron.g.children[0].geometry.getAttribute('position'),
+        hrana = [];
+      for (let i = 0; i < g.count; i++) if (Math.abs(g.getZ(i) - 2.75) < 0.05) hrana.push(g.getY(i));
+      ok(hrana.length > 20 && Math.max(...hrana) < 0.93, `deska nástupiště sahá do ${Math.max(...hrana).toFixed(2)} m`);
+      // otevřeným vozem se dá projít od dveří ke dveřím a nemá stěny
+      for (const R of G.floor.rooms.filter(x => x.x1 - x.x0 >= 11)) {
+        const L = G.floor.lvl,
+          a = [R.x0, R.z0 + 2],
+          b = [R.x1 - 1, R.z0 + 2];
+        ok(L.path(a, b, {})?.length >= 11, `${R.type}: nedá se projít`);
+      }
+      return JSON.stringify(chyby);
+    }
     if (co !== 'jizda') {
       const z = se.T.vagony(G.ui, vlak());
       await cekej(500);
@@ -219,7 +391,7 @@ function vStrance(co) {
     // jízda začíná pohledem zvenku a tam lišta není
     await az(() => q('.vpo'), 6000, 'pohled zvenku').catch(() => 0);
     await cekej(1200);
-    q('.vpo')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+    if (q('.vpo')) zpatky();
     await az(() => !q('.vpo') && !document.body.classList.contains('scena') && q('#vjz')?.offsetWidth, 16000, 'lišta se neukázala');
     await cekej(700);
     S.food = 47;
@@ -277,7 +449,7 @@ function vStrance(co) {
       q('#vjz [data-co=zvenku]')?.click();
       await az(() => q('.vpo'), 4000, 'pohled zvenku').catch(() => 0);
       await cekej(900);
-      q('.vpo')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+      if (q('.vpo')) zpatky();
       await az(() => !q('.vpo') && !document.body.classList.contains('scena'), 9000, 'pohled zvenku neskončil');
       await cekej(500);
       stoji('po pohledu zvenku');
@@ -297,7 +469,7 @@ function vStrance(co) {
 function vAutech(co) {
   const G = se.G,
     S = se.S,
-    chyby = [],
+    chyby = (window.vady = []),
     ok = (p, t) => p || chyby.push(t),
     cekej = ms => new Promise(r => setTimeout(r, ms)),
     q = s => document.querySelector(s),
@@ -404,7 +576,15 @@ function vAutech(co) {
     return JSON.stringify(chyby);
   })();
 }
-const CASTI = { okno: [1728, 1084], telefon: [390, 800], jizda: [1728, 1084], auta: [1728, 1084], autatel: [390, 800] };
+const CASTI = {
+  okno: [1728, 1084],
+  telefon: [390, 800],
+  jizda: [1728, 1084],
+  vozy: [1728, 1084],
+  batoh: [1728, 1084],
+  auta: [1728, 1084],
+  autatel: [390, 800]
+};
 const jeden = async co => {
   const [w, h] = CASTI[co],
     p = await open(`file://${path.join(K, '.tmp/robot.html')}?auto=hornik&seed=777&kraj=sever&q=0`, { w, h, dpr: 1, limit: 110000, jenTohle: true });
@@ -428,7 +608,7 @@ const jeden = async co => {
   } catch (e) {
     if (process.env.FOTO) await p.shot(path.join(K, `.tmp/vlakokna-${co}.png`)).catch(() => 0);
     console.log(
-      `NE ${co}: ${String(e.message || e).slice(0, 500)} ${p.logs
+      `NE ${co}: ${await p.eval(`(window.vady || []).join(' | ')`).catch(() => '')} ${String(e.message || e).slice(0, 500)} ${p.logs
         .filter(l => /rror/.test(l))
         .slice(0, 2)
         .join(' ')
@@ -439,10 +619,13 @@ const jeden = async co => {
     await p.close();
   }
 };
-const v = await Promise.all(
-  Object.keys(CASTI)
-    .filter(c => !JEN.length || JEN.includes(c))
-    .map(jeden)
+// nejvýš čtyři prohlížeče naráz, ať se na sebe nečekají
+const fronta = Object.keys(CASTI).filter(c => !JEN.length || JEN.includes(c)),
+  v = [];
+await Promise.all(
+  [0, 1, 2, 3].map(async () => {
+    for (let c; (c = fronta.shift());) v.push(await jeden(c));
+  })
 );
 console.log(v.some(Boolean) ? 'okna vlaku mají vady' : 'okna vlaku v pořádku');
 process.exit(v.some(Boolean) ? 1 : 0);

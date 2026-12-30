@@ -31,6 +31,7 @@ import type { Lamp } from '../render/engine';
 import { MUSTEK, oknaVagonu, VAG_L, vlakTed } from '../data/vagony';
 import { vybavaUvnitr } from './vlak-vnitrek';
 import { plastVlaku } from './vlak-plast';
+import { OTEVRENE } from './vozy-pancir';
 import { stupen } from '../data/tuning';
 import { bezPricek, dilyHaly, HalaO, kresliHalu, tocHalu, Vnitrek, zaridHalu } from './hala';
 /** Místnosti s jednou hlavní věcí: kotelna bez kotle a bar bez pultu by nebyly k poznání. */
@@ -1698,6 +1699,8 @@ export class Floor {
           if (w && R.type === 'w_tambur' && x > L.ox) wall(g0(R.id).w, R, x, z, 'W', w, false);
           continue;
         }
+        // otevřený vůz stěny nemá, jen nízké bočnice: ty kreslí taky plášť
+        if (vlak && OTEVRENE.has(R.type)) continue;
         if (vlak) {
           // čelo vozu je zvlášť: kdo stojí v přechodu před ním, nesmí za ním zmizet
           if (n) wall(g0(R.id).w, R, x, z, 'N', n, z === L.oz);
@@ -1767,7 +1770,7 @@ export class Floor {
       // co je na vlaku namontované, je vidět i zevnitř
       for (const R of this.rooms) {
         const i = Math.floor((R.x0 - L.ox) / (VAG_L + MUSTEK)); // kolikátý vagon
-        if (R.x1 - R.x0 < VAG_L - 1) continue;
+        if (R.x1 - R.x0 < VAG_L - 1 || OTEVRENE.has(R.type)) continue;
         const g = g0(R.id).w;
         g.push().t(R.x0, y, L.oz);
         for (const l of vybavaUvnitr(g, vlakTed.up, i, oknaVagonu(R.type), rng(hash(L.id + 'vyb' + i))))

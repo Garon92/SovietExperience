@@ -14,7 +14,7 @@ import { kMestu, misto, odVlaku } from '../data/mista';
 import { nasedli, vUkolech } from './ukoly';
 import { poRuce, vejde, type Auto } from './obchod';
 import { jedeVlak, maVagon, nejdeNastoupit, vlakJa, vlakU, zastavka } from './souprava';
-import { tikObraz, vlakVen } from './vlak-obraz';
+import { stanice, tikObraz, vlakVen } from './vlak-obraz';
 import { tikPasazeri } from './spolucestujici';
 import { zapisTok } from './dvory';
 import { druzinaSem } from './parta';
@@ -487,7 +487,7 @@ export function tikVlak(G: Hra, dt: number) {
       const z = zastM(j.kam);
       // zastávka, u které měl jen projet, už před vlakem stojí
       if (z && minul === z.id && V.peron && V.peron.s - V.s > 40) V.cil = V.peron.s;
-      else V.nastupiste(95, z?.typ, !!z && opravenaZ(z.id));
+      else V.nastupiste(95, z?.typ, !!z && opravenaZ(z.id), false, stanice(j.kam));
       audio.sfx('brzdy', { vol: 0.4 });
     }
     tikObraz(G, dt, 1);

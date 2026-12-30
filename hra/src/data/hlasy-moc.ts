@@ -79,6 +79,7 @@ export const MOCNE: Predl[] = [
     kdo: 3,
     o: [],
     kul: ['lucerna', 'lavicka', 'kufr'],
+    spolu: { n: 3 },
     dar: ['lampa_ulice', 'Pouliční lampa. Poslali ti ji ti, kterým zase svítí.']
   },
   {
@@ -86,16 +87,17 @@ export const MOCNE: Predl[] = [
     moc: 'dum',
     d: 'moc',
     ic: 'door',
-    cs: 'Zavření nahoře',
-    ru: 'Provaz z prostěradel',
-    v: ['Zatarasili jsme dveře. Pořád buší.', 'Jsme čtyři, nahoře. Pod námi jsou oni.', 'Dole někdo chodí. My to nejsme.'],
-    t: 'Drží se v patře a dole je někdo jiný.',
+    cs: 'Zavření uvnitř',
+    ru: 'Skříň přede dveřmi',
+    // v kterém patře to je, se řekne až na místě: většina budov je jen přízemní
+    v: ['Zatarasili jsme dveře. Pořád buší.', 'Jsme tu čtyři. Za dveřmi jsou oni.', 'Chodbou někdo chodí. My to nejsme.'],
+    t: 'Drží se v jedné místnosti a zbytek domu má někdo jiný.',
     s: '„Já vylezl{|a} oknem. Tři jsou pořád uvnitř.“',
     vez: ['@home:budova, která dává dvojnásob', '@people:lidé, kteří v ní zůstanou'],
     kdo: 1,
     o: [],
     kul: ['kufr', 'ohniste', 'prekazky'],
-    dar: ['kufry', 'Kufry těch, co byli zavření nahoře. Už je nepotřebují.']
+    dar: ['kufry', 'Kufry těch, co byli zavření uvnitř. Už je nepotřebují.']
   },
   {
     id: 'pan',

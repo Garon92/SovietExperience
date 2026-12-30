@@ -2,6 +2,7 @@
 // a řekne o něm víc než cedule. Skládá se jen z věcí, které hra už má; svítí i bez proudu, protože se o ni někdo stará.
 import type { Stavitel } from './stavitel';
 import { Rng, rng, hash } from '../core/rng';
+import { hlubina } from './pridane';
 
 const PI = Math.PI;
 /** Světla navíc: co věci samy nevysvítí dost. */
@@ -18,11 +19,14 @@ export interface Div {
   w: number;
   h: number;
   /** nejmenší město (počet domů), do kterého se to vejde */ od?: number;
-  /** jen kde to dává smysl */ kde?: (o: { kraj: string; tags: string[] }) => boolean;
+  /** patří k vodě: stojí hned u břehu, a kde to nejde, svítí tam něco jiného */ breh?: 1;
+  /** jen kde to dává smysl */ kde?: (o: { kraj: string; tags: string[]; id?: string }) => boolean;
   f: (d: Dej, r: Rng) => void;
 }
 const TEPLO = ['jih', 'kavkaz', 'asie', 'kazach', 'ukraj', 'povolzi'],
   MRAZ = ['sever', 'jakut', 'vsibir', 'zsibir', 'dalny', 'ural'];
+/** Přístavy v těchhle krajích, které leží na řece. */
+const NA_RECE = new Set(['pinsk', 'kotlas', 'jakutsk', 'lensk', 'blagovescensk', 'chabarovsk', 'komsomolsk-na-amure']);
 export const DIVY: Record<string, Div> = {
   cekarna: {
     cs: 'Poslední autobus',
@@ -238,7 +242,7 @@ export const DIVY: Record<string, Div> = {
     w: 14,
     h: 7,
     f: (d, r) => {
-      for (let i = 0; i < 5; i++) d('nastenka', 2 + i * 2.5, 1.2);
+      d('zed_hledani', 7, 1.2);
       for (let i = 0; i < 11; i++) d('svicky', 1.2 + i * 1.15 + r.f(-0.2, 0.2), 3 + r.f(0, 1.4), 0, true);
       d('lavicka', 7, 6, PI);
     }
@@ -378,7 +382,9 @@ export const DIVY: Record<string, Div> = {
     ic: 'vlna',
     w: 14,
     h: 16,
-    kde: o => o.tags.includes('pristav') && ['sever', 'dalny', 'pobalti', 'jakut'].includes(o.kraj),
+    breh: 1,
+    // k moři, ne k řece: do přístavu na Pripjati velryba nedoplave
+    kde: o => o.tags.includes('pristav') && ['sever', 'dalny', 'pobalti', 'jakut'].includes(o.kraj) && !NA_RECE.has(o.id || ''),
     f: d => {
       d('zebra_velryby', 7, 7, 0, true);
       d('lucerna', 2, 13, 0, true);
@@ -418,11 +424,11 @@ export const DIVY: Record<string, Div> = {
     h: 10,
     kde: o => ['kazach', 'asie', 'vsibir', 'jakut', 'ural'].includes(o.kraj),
     f: d => {
-      d('jurta', 5, 3.5, 0, true);
-      d('ohniste', 8.5, 6, 0, true);
-      d('velbloud', 10, 2.4, 0.4);
-      d('koberce', 3, 7.6);
-      d('dzbany', 6, 7.4);
+      d('#jurta', 4, 3);
+      d('ohniste', 9.5, 5.5, 0, true);
+      d('velbloud', 10, 1.6, 0.4);
+      d('koberce', 9, 8.6);
+      d('dzbany', 8, 2.6);
     }
   },
   svatba: {
@@ -444,15 +450,11 @@ export const DIVY: Record<string, Div> = {
     h: 9,
     kde: o => MRAZ.includes(o.kraj),
     f: d => {
-      for (const [x, z] of [
-        [2, 2],
-        [5, 1.6],
-        [8, 2],
-        [10.5, 3]
-      ])
-        d('ledove_bloky', x, z);
-      d('ledove_bloky', 3.4, 5);
-      d('ledove_bloky', 8.6, 5.4);
+      d('ledova_zena', 1.6, 2);
+      d('ledova_rodina', 4, 1.6);
+      d('ledovy_kun', 8, 1.8);
+      d('ledova_zena', 10.6, 3, 0.3);
+      d('ledova_rodina', 9.4, 5.4, -0.25);
       d('kly', 6, 4, 0, true);
       d('reflektor', 6, 7.4, PI, true);
       d('svicky', 3.6, 3.2, 0, true);
@@ -496,11 +498,11 @@ export const DIVY: Record<string, Div> = {
   pokoj: {
     cs: 'Pokoj bez domu',
     ic: 'door',
-    w: 12,
+    w: 13,
     h: 10,
     f: d => {
       d('sut_velka', 2, 2);
-      d('sut_velka', 10, 2);
+      d('sut_velka', 11, 2);
       d('obyvak_venku', 6, 4, 0, true);
       d('televize', 6, 7.6, PI, true);
       d('kvetina', 9.5, 5.6);
@@ -572,7 +574,7 @@ export const DIVY: Record<string, Div> = {
   }
 };
 /** Do nejmenších míst se vejde jen něco malého. O to víc je to vidět. */
-const MALE: Record<string, Div> = {
+export const MALE: Record<string, Div> = {
   strom: {
     cs: 'Novoroční strom',
     ic: 'star',
@@ -621,8 +623,8 @@ const MALE: Record<string, Div> = {
     h: 6,
     f: d => {
       d('radiotocka', 2.4, 1.4);
-      d('kreslo', 4, 2);
       d('kober_zem', 3.6, 3);
+      d('kreslo', 4, 2);
       d('lampa', 5.4, 1.6, 0, true);
       d('kvetina', 1.2, 2.6);
       d('svicky', 5, 4.2, 0, true);
@@ -644,7 +646,7 @@ const MALE: Record<string, Div> = {
 export const divPodle = (k?: string): Div | undefined => (k ? DIVY[k] || MALE[k] : undefined);
 export const CO_SVITI = Object.keys(DIVY);
 /** Které divy se do města hodí, od nejvhodnějšího. Pořadí je pro každý svět jiné, uvnitř kraje se hned neopakují. */
-export function divMesta(svet: number, o: { kraj: string; tags: string[]; n: number; poradi: number }): string {
+export function divMesta(svet: number, o: { kraj: string; tags: string[]; id?: string; n: number; poradi: number }): string {
   const L = rng(hash(o.kraj + '/' + svet)).shuf(CO_SVITI.slice()),
     jde = (k: string) => (DIVY[k].od || 0) <= o.n && DIVY[k].kde?.(o) !== false;
   for (let i = 0; i < L.length; i++) {
@@ -658,9 +660,11 @@ export function postavDiv(m: Stavitel, k: string, od: [number, number], stred: [
   const ax = od[0] + (stred[0] - od[0]) * 0.55,
     az = od[1] + (stred[1] - od[1]) * 0.55,
     M = Object.keys(MALE),
-    h = hash(k + m.w + 'x' + m.h);
+    h = hash(k + m.w + 'x' + m.h),
+    V = hlubina(m.E),
+    uVody = (a: number, b: number, w: number, e: number) => V.some(q => a - 4 < q[2] && a + w + 4 > q[0] && b - 4 < q[3] && b + e + 4 > q[1]);
   let D = divPodle(k),
-    p = D && m.volnyKout(D.w, D.h, ax, az);
+    p = D && m.volnyKout(D.w, D.h, ax, az, D.breh && uVody);
   for (let i = 0; i < M.length && !p; i++) {
     k = M[(h + i) % M.length];
     D = MALE[k];
@@ -671,6 +675,11 @@ export function postavDiv(m: Stavitel, k: string, od: [number, number], stred: [
     [X, Z] = p,
     r = rng(hash(k + m.w + '/' + X + '/' + Z));
   D.f((q, x, z, ry = 0, on) => {
+    if (q === '#jurta') {
+      const b = m.dum('jurta', X + x - 3, Z + z - 3, 0, { ruin: 0, tesne: true });
+      if (b) ((b.sv = 0xffa850), (b.klid = 1));
+      return;
+    }
     const s = ZARE[q];
     if (s) return void m.E.lamps.push({ x: X + x, y: 3.4, z: Z + z, color: s[0], int: s[1], dist: s[2], flicker: s[3] });
     m.vec(q, X + x, Z + z, ry, on === undefined ? {} : { on });

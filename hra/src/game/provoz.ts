@@ -9,14 +9,15 @@ import type { P2 } from '../world/level';
 import type { Entry } from '../world/estate';
 import { S, clamp, dayN, hour, maxHp, storm, type City } from '../core/state';
 import { hash, R, rng } from '../core/rng';
-import { PROVOZ, SLUZBY, VENKU_U, type Role, type Sluzba } from '../data/provoz';
+import { PRACUJE, PROVOZ, SLUZBY, VENKU_U, ZACHRANENI, type Role, type Sluzba } from '../data/provoz';
 import { audio } from '../audio/audio';
 import { Kinofilm } from '../world/kinofilm';
 import { PLATNO } from '../world/props-verejne';
 import { vstan, zacni } from './cinnost';
 import { fk, hk } from './klice';
 import { veta } from './lide';
-import { opraveny, zije } from './obyvatele';
+import { opraveny, patraHaly, zije } from './obyvatele';
+import { VYNOS } from './vynosy';
 import { zivoty } from './parta';
 import { clovekTady } from './people';
 import { hned, nalezene, obrazTehdy } from './pohlednice';
@@ -63,6 +64,19 @@ export function zivyDum(c: City, b: Bld, sec = 0): boolean {
   const h = c.houses[hk(b.id, sec)];
   return !!verejnaStavba(c, b.id) || (!!h?.mine && opraveny(h) && (c.lidi || 0) > 0);
 }
+/** Kdo na tomhle patře pracuje nebo sem chodí. */
+export function roleV(G: { c: City }, b: Bld, sec: number, f: number): Role[] {
+  const c = G.c,
+    z = zivyDum(c, b, sec) ? PROVOZ[b.kind as BK]! : [],
+    k = hk(b.id, sec),
+    h = c.houses[k];
+  // převzatá budova: dole pracují ti, které odtud hráč dostal, jinak jeho lidé; doma a v hale se žije a vyrábí po svém
+  if (f || !h?.mine || obytne({ k: b.kind }) || verejnaStavba(c, b.id) || (c.base?.b === b.id && c.base.sec === sec)) return z;
+  if (c.haly && patraHaly(G as Hra, k).includes(0)) return z;
+  return h.lide ? [...z, ZACHRANENI] : z.length || !VYNOS[b.kind as BK] ? z : PRACUJE;
+}
+/** Místnosti, kde se dá pracovat, od největší. */
+const NEPRACUJE = /^(schody|skala|koupelna|umyvarna|wc|chodba)$/;
 const kolik = (r: Role, c: City) => {
   const k = clamp(zije(c) / 90);
   return r.prac ? Math.max(1, Math.round(r.n[0] + (r.n[1] - r.n[0]) * k)) : zije(c) ? Math.round(r.n[0] + (r.n[1] - r.n[0]) * k) : 0;
@@ -88,10 +102,15 @@ export function rozpis(G: { c: City }, F: Floor, h = hour()): { id: string; r: R
     plno = new Set<string>(),
     ex = [...(F.exit || []), ...(F.up ? [F.up.at] : []), ...(F.down ? [F.down.at] : [])];
   for (const p of ex) plno.add(p.join());
-  for (const r of PROVOZ[F.b.kind as BK] || []) {
+  for (const r of roleV(G, F.b, F.sec, F.f)) {
     if (!vHod(r.h, h)) continue;
     const q = rng(hash([c.seed, F.lvl.id, r.id, dayN()].join('/'))),
-      M = r.kde.flatMap(t => F.rooms.filter(R0 => (R0.type as string) === t)),
+      M = r.kde.length
+        ? r.kde.flatMap(t => F.rooms.filter(R0 => (R0.type as string) === t))
+        : F.rooms
+            .filter(R0 => !NEPRACUJE.test(R0.type))
+            .sort((a, b) => b.cells.length - a.cells.length)
+            .slice(0, 2),
       n = kolik(r, c),
       mist: Misto[] = [];
     for (const R0 of M) {
@@ -116,8 +135,9 @@ export function rozpis(G: { c: City }, F: Floor, h = hour()): { id: string; r: R
         }
       else {
         const C = R0.cells.filter(p => F.lvl.free(...p) && !plno.has(p.join()));
-        if (C.length) {
+        for (let i = r.kde.length ? 1 : n; i > 0 && C.length; i--) {
           const k = q.pick(C);
+          C.splice(C.indexOf(k), 1);
           mist.push({ p: k, x: k[0] + 0.5, z: k[1] + 0.5, ry: q.f(0, 6.28), sedi: false, room: R0.id });
         }
       }
@@ -248,7 +268,7 @@ function rozsvitPlatno(G: Hra, F: Floor) {
 /** Každý snímek uvnitř domu. */
 export function tikProvoz(G: Hra, dt: number) {
   const F = G.floor;
-  if (!F || !zivyDum(G.c, F.b, F.sec) || G.mode === 'boj') {
+  if (!F || G.mode === 'boj' || !roleV(G, F.b, F.sec, F.f).length) {
     if (patro || L.length) zrusProvoz();
     zvukKina(G, dt);
     return;
@@ -265,7 +285,7 @@ export function tikProvoz(G: Hra, dt: number) {
   }
   if ((kontrola -= dt) <= 0) {
     kontrola = 1.5;
-    const k = [F.lvl.id, dayN(), ...(PROVOZ[F.b.kind as BK] || []).map(r => +vHod(r.h)), kolikKlic(G.c)].join();
+    const k = [F.lvl.id, dayN(), ...roleV(G, F.b, F.sec, F.f).map(r => r.id + +vHod(r.h)), kolikKlic(G.c)].join();
     if (k !== klic) {
       const prvni = !klic,
         N = rozpis(G, F);

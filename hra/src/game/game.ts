@@ -16,6 +16,7 @@ import { partaNaDvore } from './sousede';
 import { lampyVchodu, oblecDomy } from './dum';
 import { odkryto, obytne, verejnaStavba } from './pristav';
 import { obchodVDome, stojiTu, tikProvoz } from './provoz';
+import { hloucekStoji } from './hloucek';
 import { vratZCesty } from './doprava';
 import { vratVklady } from './karty';
 import { probral, zacPad, zacPatro, zacTma, zacTu, zacUlice } from './zacatky';
@@ -4390,7 +4391,7 @@ export class Game {
     if (u.side === 'zly') this.sense();
   }
   occu = (x: number, z: number) =>
-    (this.me.x === x && this.me.z === z) || this.units.some(u => u.st !== 'mrtvy' && u.x === x && u.z === z) || stojiTu(x, z);
+    (this.me.x === x && this.me.z === z) || this.units.some(u => u.st !== 'mrtvy' && u.x === x && u.z === z) || stojiTu(x, z) || hloucekStoji(x, z);
   private around(u: Unit, r: number): P2[] {
     const o: P2[] = [];
     for (let i = 0; i < 8; i++) {

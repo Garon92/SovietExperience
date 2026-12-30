@@ -20,6 +20,7 @@ import { SPD, Unit } from './units';
 import { bylLek, smiLek, rozsvit, stin, zachvej, zhasinej } from './strach';
 import type { Kdo } from './rezie';
 import { volbyMoci } from './uhlasu-moc';
+import { svatebni } from './hloucek';
 
 type V = Velky & { maly?: Maly };
 const DEN = 1440;
@@ -123,6 +124,10 @@ export function usad(G: Hra) {
       const [jm, vek] = v.kdo!,
         u = G.npc(objednany(uid(v.id), hash(v.id + S.seed), jm, { vek, zena: zenaHlasu(v) }), p, G.street, 0);
       u.hlas = v.id;
+      const spolu = v.maly?.spolu;
+      if (spolu?.par) u.a?.setLook(svatebni(!!zenaHlasu(v)));
+      // kdo tu není sám, zůstane stát u svých a nejde si sednout jinam
+      if (spolu) u.cin = 'idle';
       const s = G.city.start || [sp.x + 5, sp.z + 5];
       u.ry = u.tr = Math.atan2(s[0] - p[0], s[1] - p[1]);
     }

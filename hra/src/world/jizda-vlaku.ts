@@ -141,6 +141,34 @@ const KUS = 48,
   /** podlaha vozů nad prahem */ PODL = 0.07;
 /** Jak rychle krajina ubíhá, v metrech za vteřinu. */
 export const RYCHLOST = 15;
+/** Ve kterém městě vlak stojí: podle toho je na nástupišti cedule, hodiny a co tam zbylo po lidech. */
+export interface Stanice {
+  /** jméno azbukou */ jm: string;
+  pop: number;
+}
+/** Co stojí na nástupišti: [věc, x, z od hrany, natočení]. Každé město to má jinak, ale pokaždé stejně; větší má víc lamp a laviček. */
+export function naPerone(st?: Stanice): [PropKind, number, number, number][] {
+  const r = rng(st ? hash(st.jm + 'peron') : 21),
+    velke = !!st && st.pop > 90000,
+    L: [PropKind, number, number, number][] = [],
+    /** kde podél nástupiště už něco stojí: [střed, půlka šířky] */ ma: [number, number][] = [],
+    dej = (k: string, x: number, w: number, z = 3.7, ry = 0) => {
+      if (x - w < -7.5 || x + w > 29.5 || ma.some(([a, b]) => Math.abs(a - x) < b + w + 0.2)) return;
+      ma.push([x, w]);
+      L.push([k as PropKind, x, z, ry]);
+    };
+  if (st) dej('cedule_stanice', r.int(9, 15), 2.6);
+  const od = r.int(-5, 1),
+    krok = velke ? r.int(8, 9) : r.int(12, 15);
+  for (let x = od; x < 29; x += krok) dej('lampa_ulice', x, 0.5);
+  if (st && (velke || r.ch(0.4))) dej('hodiny_ulice', r.int(17, 21), 0.5);
+  for (let i = 0; i < (velke ? 4 : 2); i++) dej('lavicka', r.int(-6, 28), 1, 3.6, Math.PI);
+  for (let i = 0; i < (velke ? 7 : 5); i++) {
+    const k = r.pick(['kufry', 'popelnice', 'kufr', 'bedna', 'pytle', 'barel']);
+    dej(k, r.int(-6, 28) + 0.5, k === 'kufry' || k === 'pytle' ? 1 : 0.5, r.f(3.3, 3.8), r.f(-0.3, 0.3));
+  }
+  return L;
+}
 export interface VlakO {
   t: string;
   st: number;
@@ -748,8 +776,8 @@ export class VlakVen {
     if (this.stavi?.k !== od - 1) this.stavi = { k: od - 1, g: this.dil(od - 1) };
     if (this.krok(this.stavi)) this.stavi = null;
   }
-  /** Nástupiště nebo zastávka, u které vlak stojí nebo k ní dojede za `za` metrů. `mine` = jen kolem ní projede. */
-  nastupiste(za = 0, typ = '', po = false, mine = false) {
+  /** Nástupiště nebo zastávka, u které vlak stojí nebo k ní dojede za `za` metrů. `mine` = jen kolem ní projede. `st` = ve kterém městě to je. */
+  nastupiste(za = 0, typ = '', po = false, mine = false, st?: Stanice) {
     this.peron?.g.removeFromParent();
     const g = new GB(21),
       r = rng(21),
@@ -761,18 +789,11 @@ export class VlakVen {
       SCENY[typ]((k, x, z, ry = 0, o = {}) => g.at(x, k === 'most_trat' ? 0.1 : -0.06, z, g => addProp(g, k, (hash(k + x) & 255) + 1, o), ry), po);
     else if (typ) g.at(8, 0, -8, g => addProp(g, 'cekarna', 7, { on: po, txt: 'СТАНЦИЯ' }));
     for (let x = a; x < b && !SCENY[typ]; x += 2)
-      g.at(x + 1, H / 2, z0 + 2.2, g => g.box(1.98, H, 4.4, r.pick(['#77746c', '#6e6b63', '#7f7b72']), { j: 0.05 }));
-    if (!SCENY[typ]) g.at((a + b) / 2, H + 0.01, z0 + 0.2, g => g.box(b - a, 0.05, 0.28, '#c9c3a8', { j: 0.03 }));
-    for (const [k, x, z, ry] of SCENY[typ]
-      ? []
-      : ([
-          ['lampa_ulice', 5, 3.7, 0],
-          ['lavicka', 10, 3.6, Math.PI],
-          ['lampa_ulice', 22, 3.7, 0],
-          ['kufry', 15, 3.4, 0.3],
-          ['popelnice', 18.5, 3.7, 0]
-        ] as [PropKind, number, number, number][]))
-      g.at(x, H, z0 + z, g => addProp(g, k, 5 + x, { on: !typ || po }), ry);
+      g.at(x + 1, 0, z0 + 2.2, g => g.box(1.98, H, 4.4, r.pick(['#77746c', '#6e6b63', '#7f7b72']), { j: 0.05 }));
+    if (!SCENY[typ]) g.at((a + b) / 2, H, z0 + 0.2, g => g.box(b - a, 0.02, 0.28, '#c9c3a8', { j: 0.03 }));
+    if (st && !typ) g.at(st.pop > 90000 ? 11 : 6, -0.06, -9, g => addProp(g, 'cekarna', (hash(st.jm) & 255) + 1, { on: true, txt: st.jm }));
+    for (const [k, x, z, ry] of SCENY[typ] ? [] : naPerone(st))
+      g.at(x, H, z0 + z, g => addProp(g, k, 5 + Math.round(x), { on: !typ || po, txt: k === 'cedule_stanice' ? st?.jm : undefined }), ry);
     const m = kus(g, { snih: SEZ.snih * 0.7, pevne: true }),
       G = new THREE.Group().add(m);
     G.position.z = STRED;

@@ -6,6 +6,10 @@ import { DEF_DVORY } from '../../src/world/props-dvory';
 import { DVORY, STOPY } from '../../src/world/dvorky';
 import { hash } from '../../src/core/rng';
 import { NALEZY } from '../../src/data/obdobi';
+import { DIVY, MALE as MISTA } from '../../src/world/divy';
+import { MALE } from '../../src/data/hlasy-male';
+import { MOCNE } from '../../src/data/hlasy-moc';
+import { rng } from '../../src/core/rng';
 
 const chyby: string[] = [],
   t0 = Date.now(),
@@ -45,7 +49,10 @@ CITIES.forEach((c, j) => {
 });
 // co přináší až roční období, hlídá zkouška smysl
 const sezonni = new Set(Object.values(NALEZY).flatMap(L => L.map(n => n.k as string)));
-for (const k in DEF_DVORY) if (!pocty[k] && !sezonni.has(k)) chyby.push('nikde nestojí ' + k);
+// a co patří k jednomu místu nebo k hlasu z rádia, to na obyčejném dvoře nestojí
+const jinde = new Set<string>([...MALE, ...MOCNE].flatMap(m => [...m.kul, ...(m.jinak?.kul || [])]));
+for (const D of Object.values({ ...DIVY, ...MISTA })) for (let s = 1; s < 9; s++) D.f(q => void jinde.add(q), rng(s * 7919));
+for (const k in DEF_DVORY) if (!pocty[k] && !sezonni.has(k) && !jinde.has(k)) chyby.push('nikde nestojí ' + k);
 if (zavrenych / schranek > 0.01) chyby.push(`ke ${zavrenych} z ${schranek} schránek se nedá dojít`);
 if (chyby.length) {
   console.log(chyby.slice(0, 30).join('\n'));
