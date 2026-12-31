@@ -334,7 +334,7 @@ export const AUTA: AutoD[] = [
     kudy: 'vzduch',
     teplo: 6,
     // letadlo nikdo neprodává: vrak se opraví, nebo se doma postaví (data/krajove.ts)
-    t: 'Sedne i na louku. Trochu se třese.',
+    t: 'Sedne na louku, pole i silnici. Do lesa a skal až s uměním Mimo cesty.',
     od: 9
   }),
   // jen jako dárek: neprodává se. Obrázek má na konci atlasu, nové vozidlo patří až za něj
@@ -403,6 +403,8 @@ const DRUH_V: Record<string, keyof typeof VETY> = {
 export const veVete = (t: string | undefined, pad: keyof (typeof VETY)['auto']): string => VETY[(t && DRUH_V[t]) || 'auto'][pad];
 /** Pod kolik procent už vůz sám nejede. */
 export const NEJEDE = 8;
+/** Na čem se cestou nic nerozbije: šlape se, nebo to táhnou zvířata, a spoj řídí někdo jiný. */
+export const NEKAZI_SE = new Set(['kolo', 'sane', 'sobi', 'spoj']);
 export interface VylD {
   id: string;
   cs: string;

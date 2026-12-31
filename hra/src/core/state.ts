@@ -1794,6 +1794,10 @@ export const navic = (c: City, klic: string, padl: boolean) => {
 /** Čím se svítí a jak rychle to ubývá: petrolejka vydrží čtyřikrát déle, ale chce benzín. */
 /** Kolik proudu má to, čím si hráč svítí. Věčné baterce nikdy nedojde, ani když se nasadí místo vybité. */
 const jeLampa = () => S.eq.svetlo?.i === 'petrolejka';
+/** Baterka přidělaná na čepici svítí stejně jako ta v ruce. */
+export const celovka = () => !!S.eq.hlava?.up?.includes('celovka');
+/** Je vůbec čím svítit? */
+export const maSvetlo = () => !!S.eq.svetlo || celovka();
 export const nabiti = () => (S.eq.svetlo?.jm === 'vecna' ? 100 : jeLampa() ? (S.lamp ?? 0) : S.light);
 export const svetloZ = () => (jeLampa() ? { i: 'kanystr', k: 0.055 } : { i: 'baterie', k: 0.22 });
 const nabij = (v: number) => void (jeLampa() ? (S.lamp = v) : (S.light = v));

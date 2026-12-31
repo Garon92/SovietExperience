@@ -1,4 +1,5 @@
 // Co se stane, když hráč věc použije mimo boj. Každá věc, která jde použít, je tady; k čemu ještě je, říká data/uziti.ts.
+import { rozhledniSe } from './venku';
 import { jdeTopit, zatop } from './stanice';
 import { sytiV } from './souprava';
 import { jidloZ, poEsusu, ucinkyEsusu, zlePoBrecce } from './hrnec';
@@ -148,6 +149,7 @@ const POUZIJ: Record<string, Fn> = {
     take(S.inv, s);
     S.warm = clamp(S.warm + 6, 0, 100);
     zrusUc('tma');
+    dejUc('plamen', 60);
     dejUc('zahrati', 60);
     audio.sfx('zapalka');
   },
@@ -241,11 +243,8 @@ const POUZIJ: Record<string, Fn> = {
   dalekohled: G => {
     if (G.floor) return chyba(G, 'Venku uvidíš víc', 'eye');
     if (!dozil(G, 10)) return;
-    G.view.reveal(G.me.x, G.me.z, 46);
-    G.packSeen();
+    rozhledniSe(G);
     G.ui.toast('Rozhlédl' + (S.zena ? 'a' : '') + ' ses', 'eye', 1);
-    G.rozhled = S.t + 60;
-    G.look2();
   },
   fotak: G => {
     // na místě z pohlednice cvakne ta pravá fotka a film na ni nepadne

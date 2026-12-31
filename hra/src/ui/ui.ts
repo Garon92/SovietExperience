@@ -82,6 +82,7 @@ import {
   prehrati,
   dobijSvetlo,
   svetloZ,
+  maSvetlo,
   nabiti,
   dnes
 } from '../core/state';
@@ -358,7 +359,7 @@ export class Ui extends Panels implements UI {
       if (a === 'moc') return mocOkno(this);
       (this as any)[a]();
     } else if (a === 'torch') {
-      if (!S.eq.svetlo) return this.toast('Chybí baterka', 'torch', -1);
+      if (!maSvetlo()) return this.toast('Nemáš čím svítit', 'torch', -1);
       if (nabiti() <= 0) {
         if (!dobijSvetlo()) return this.toast(svetloZ().i === 'kanystr' ? 'Chybí benzín do lampy' : 'Chybí baterie', 'torch', -1);
       }
@@ -592,7 +593,8 @@ export class Ui extends Panels implements UI {
         .join('')
     );
     R.torch.className = 'ib ' + (S.torch ? 'on' : '');
-    this.set(R.torch.querySelector('small')!, Math.round(nabiti()) + ' %');
+    R.torch.style.opacity = maSvetlo() ? '' : '0.45';
+    this.set(R.torch.querySelector('small')!, maSvetlo() ? Math.round(nabiti()) + ' %' : '–');
     R.pliz.style.display = G.isHome() || G.mode !== 'volno' ? 'none' : '';
     R.pliz.className = 'ib ' + (G.plizi ? 'on' : '');
     R.boots.style.display = G.floor && !G.isHome() ? '' : 'none';

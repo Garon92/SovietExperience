@@ -57,7 +57,7 @@ export const PRIMO: Record<string, string[]> = {
   baterie: ['do baterky'],
   baterka: ['svítí'],
   petrolejka: ['svítí a hřeje'],
-  svicka: ['zahřeje', 'zažene strach ze tmy'],
+  svicka: ['hodinu hřeje', 'hodinu drží strach ze tmy dál'],
   zapalky: ['rozdělá oheň'],
   lano: ['vytáhne auto z ledu'],
   udice: ['ryby', 'jídlo na cestě'],

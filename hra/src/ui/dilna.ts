@@ -13,6 +13,7 @@ import { audio } from '../audio/audio';
 import { MISTA, Misto, RECEPTY, Recept, RECM, VENKU_BERE } from '../data/kraft';
 import { dil4, dilyVeci, druhVeci, hodiSe, MISTDALSICH, puvodni, UPR } from '../data/dilna';
 import { JM } from '../data/pojmenovane';
+import { cisla, dvoj, prinos, VYZ, zmena } from './vycisli';
 import { MOD, type Mod } from '../data/rules';
 import { hodnota } from '../game/bonusy';
 import * as D from '../game/dilna';
@@ -27,68 +28,6 @@ export const DILCSS = `
 .dw .zdokn.nd{display:grid;grid-template-columns:1fr 46px;gap:8px}.dw .zdokn .bt{width:100%}.dw .zdokn .it{width:46px;height:42px;cursor:pointer;display:grid;place-items:center}.dw .zdokn .it:hover{filter:brightness(1.25)}.dw .zdokn .it.nic{color:var(--zar2);box-shadow:inset 0 0 0 2px var(--zar)}.dw .de .jkv{grid-template-columns:auto 1fr auto}.dw .de .jkv i{white-space:nowrap;margin-left:8px}
 @media(max-width:900px){.dw .te{grid-template-columns:1fr;overflow:auto}.dw{height:auto;max-height:calc(100vh - 90px)}.dw .sl1{flex-direction:row}}
 `;
-const dvoj = (v: number, d = 0) => (Math.round(v * 10 ** d) / 10 ** d).toString().replace('.', ',');
-/** Co které číslo znamená: bublina u řádku i u suroviny. */
-const VYZ: Record<string, string> = {
-  rána: 'Kolik zdraví sebere jeden zásah.',
-  'akcí na útok': 'Kolik akcí z tahu spolkne jeden útok. Míň je líp.',
-  dostřel: 'Na kolik metrů dostřelíš.',
-  přesnost: 'Přičítá se k šanci, že zasáhneš.',
-  'kritická rána': 'Šance na ránu ×1,8.',
-  zásobník: 'Kolik výstřelů dáš bez přebití.',
-  ochrana: 'O kolik je menší každá rána, kterou dostaneš.',
-  teplo: 'Čím víc, tím větší zimu na sobě vydržíš.',
-  nosnost: 'O kolik víc uneseš.',
-  tichost: 'Čím víc, tím později si tě všimnou.',
-  'proti záření': 'Kolik záření tahle věc zadrží.',
-  hluk: 'Hlasitá rána přivolá další. Míň je líp.',
-  'zásek v mrazu': 'Šance, že venku pod −18 °C zbraň místo výstřelu selže.',
-  zásek: 'Přičítá se k šanci, že zbraň selže. Zanedbaná selhává sama od sebe.',
-  krvácení: 'Šance, že zasažený bude krvácet.',
-  váha: 'Co táhneš s sebou.',
-  výdrž: 'Jak pomalu se věc ničí. 200 % vydrží dvakrát déle.'
-};
-interface Cislo {
-  n: string;
-  /** jak je to teď */ x: string;
-  /** o kolik se to změní */ dl: number;
-  /** 1 = víc je líp, −1 = míň je líp */ dobre: number;
-  /** jednotka u změny */ u: string;
-}
-/** Co věc umí a o kolik se to změní z `a` na `b`. */
-function cisla(a: any, b: any): Cislo[] {
-  const R: Cislo[] = [],
-    r1 = (v: number) => Math.round(v * 10) / 10,
-    n = (v: any) => v || 0,
-    ra = (k: string, x: string, dl: number, dobre: number, u = '') => R.push({ n: k, x, dl: r1(dl), dobre, u }),
-    zm = (o: any) => Math.max(0, 8 - (o.mz ?? 5)) * 1.7;
-  if (b.dmg) ra('rána', `${b.dmg[0]}–${b.dmg[1]}`, Math.round((b.dmg[0] + b.dmg[1] - a.dmg[0] - a.dmg[1]) / 2), 1);
-  if (b.ap && b.slot) ra('akcí na útok', '' + b.ap, b.ap - a.ap, -1);
-  if (b.rng > 2) ra('dostřel', b.rng + ' m', b.rng - a.rng, 1, ' m');
-  if (b.dmg) {
-    ra('přesnost', (n(b.hit) >= 0 ? '+' : '−') + Math.abs(n(b.hit)) + ' %', n(b.hit) - n(a.hit), 1, ' %');
-    ra('kritická rána', n(b.crit) + ' %', n(b.crit) - n(a.crit), 1, ' %');
-  }
-  if (n(b.ef?.krvaci) || n(a.ef?.krvaci)) ra('krvácení', n(b.ef?.krvaci) + ' %', n(b.ef?.krvaci) - n(a.ef?.krvaci), 1, ' %');
-  if (b.mag) ra('zásobník', '' + b.mag, b.mag - a.mag, 1);
-  if (n(b.arm) || n(a.arm)) ra('ochrana', dvoj(n(b.arm), 1), n(b.arm) - n(a.arm), 1);
-  if (n(b.heat) || n(a.heat)) ra('teplo', dvoj(n(b.heat), 1), n(b.heat) - n(a.heat), 1);
-  if (n(b.cap) || n(a.cap)) ra('nosnost', n(b.cap) + ' kg', n(b.cap) - n(a.cap), 1, ' kg');
-  if (n(b.quiet) || n(a.quiet)) ra('tichost', '' + n(b.quiet), n(b.quiet) - n(a.quiet), 1);
-  if (n(b.ochr) || n(a.ochr)) ra('proti záření', n(b.ochr) + ' %', n(b.ochr) - n(a.ochr), 1, ' %');
-  if (b.dmg && b.noise) ra('hluk', b.noise < 5 ? 'tichý' : b.noise < 12 ? 'střední' : 'velký', b.noise - n(a.noise), -1);
-  if (b.ammo) {
-    ra('zásek v mrazu', Math.round(zm(b)) + ' %', Math.round(zm(b)) - Math.round(zm(a)), -1, ' %');
-    const jb = Math.round(n(b.jam)),
-      ja = Math.round(n(a.jam));
-    if (jb || ja) ra('zásek', (jb > 0 ? '+' : jb < 0 ? '−' : '') + Math.abs(jb) + ' %', jb - ja, -1, ' %');
-  }
-  ra('váha', dvoj(b.kg, 1) + ' kg', b.kg - a.kg, -1, ' kg');
-  const w = Math.round(100 / (b.ot ?? 1));
-  ra('výdrž', w + ' %', w - Math.round(100 / (a.ot ?? 1)), 1, ' %');
-  return R;
-}
-const zmena = (c: Cislo) => (c.dl > 0 ? '+' : '−') + dvoj(Math.abs(c.dl), 1);
 /** Co hlavního se zdokonalením zlepší, do bubliny. */
 const zlepsi = (a: any, b: any): [string, string][] =>
   [
@@ -392,7 +331,7 @@ export function oknoDilna(
           : H.map(u => {
               const je = (s!.up || []).includes(u.id),
                 x = je ? '' : D.braniUprave(G, s!, u.id);
-              return `<button class="up ${upr === u.id ? 'on' : ''} ${x && !je ? 'ne' : ''}" data-u="${u.id}">${ic(u.ic)}<span><b>${u.cs}</b><small>${u.t}</small></span><em>${je ? 'nasazeno' : x}</em></button>`;
+              return `<button class="up ${upr === u.id ? 'on' : ''} ${x && !je ? 'ne' : ''}" data-u="${u.id}">${ic(u.ic)}<span><b>${u.cs}</b><small>${prinos(s!, u.id)}</small></span><em>${je ? 'nasazeno' : x}</em></button>`;
             }).join('');
       let akce = '';
       if (rezim === 'dil' && mat && mat !== X[dil]) {
@@ -485,7 +424,7 @@ export function oknoDilna(
       ]
         .map(j => {
           const u = s!.up?.[j];
-          return `<button class="${u ? '' : 'vol'} ${j >= mist ? 'za' : ''}" data-mo="${u || ''}" ${u ? T(UPR[u].cs, UPR[u].t) : T(j >= mist ? 'Zamčené místo' : 'Volné místo', j >= mist ? 'Otevře ho lepší jakost.' : 'Klikni a vyber úpravu.')}>${ic(u ? UPR[u].ic : j >= mist ? 'zamek' : 'plus')}</button>`;
+          return `<button class="${u ? '' : 'vol'} ${j >= mist ? 'za' : ''}" data-mo="${u || ''}" ${u ? T(UPR[u].cs, prinos(s!, u) + '.') : T(j >= mist ? 'Zamčené místo' : 'Volné místo', j >= mist ? 'Otevře ho lepší jakost.' : 'Klikni a vyber úpravu.')}>${ic(u ? UPR[u].ic : j >= mist ? 'zamek' : 'plus')}</button>`;
         })
         .join('')}</div><div class="dol">${akce}</div></div>`;
     },

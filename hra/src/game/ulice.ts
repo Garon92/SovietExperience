@@ -1,4 +1,5 @@
 // POZOR, PROZRAZUJE: koho hráč potká venku. Každé místo na ulici má svoje lidi a svoje nebezpečí, den co den jiné.
+import { vetaTrhu } from './vliv';
 import { cekaNaVlak, vdecni, zakaznik, znamyVe } from './oziveni';
 import { naNastupisti, zajizdi } from './nadrazi';
 import { opravenaZ, zatarZ } from './zastavky';
@@ -336,7 +337,7 @@ export function rozestav(G: Game, mimo?: (x: number, z: number) => boolean) {
   if (trh && !c.dead['trh'] && !ulice.some(u => u.id === 'trh')) {
     // na tržišti stojí pořád stejný člověk
     const n = makeNpc('trh', hash('trh' + c.seed), true);
-    n.line = noc ? 'Zavřeno není nikdy. Co potřebuješ?' : 'Co bude dneska?';
+    n.line = vetaTrhu(noc);
     G.npc(n, volne(trh.x, trh.z) ? [trh.x, trh.z] : put(trh, 2, 'trh'), ulice, 0);
   }
   // rozsvícené město žije: víc lidí, míň vlků. Vystrašené se schovává a ulice patří jiným

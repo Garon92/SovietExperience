@@ -50,6 +50,7 @@ import {
   prehrati,
   stat,
   jeZam,
+  maSvetlo,
   nabiti,
   volne,
   svetloZ,
@@ -1979,7 +1980,7 @@ export class Fight {
           // stejně jako mimo boj: čím svítit a z čeho
           proc = sviti
             ? ''
-            : !S.eq.svetlo
+            : !maSvetlo()
               ? 'Nemáš u sebe čím svítit.'
               : nabiti() <= 0 && !volne(S.inv, svetloZ().i)
                 ? svetloZ().i === 'kanystr'
@@ -2165,7 +2166,7 @@ export class Fight {
     } else if (id === 'boty') {
       S.boots = !S.boots;
       G.dress();
-    } else if (id === 'baterka') rozsvit(!(S.torch && nabiti() > 0) && !!S.eq.svetlo && (nabiti() > 0 || dobijSvetlo()));
+    } else if (id === 'baterka') rozsvit(!(S.torch && nabiti() > 0) && maSvetlo() && (nabiti() > 0 || dobijSvetlo()));
     this.check();
     if (!this.over) this.after();
   }

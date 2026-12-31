@@ -7,7 +7,7 @@ import { S, it, um, clamp } from '../core/state';
 import { ic, im, autoIm, dni, poKliku } from './kit';
 import { mojeIm } from './vagon3d';
 import { audio } from '../audio/audio';
-import { AUT, VYL, VylD, poKoleji, vylT } from '../data/auta';
+import { AUT, VYL, VylD, poKoleji, vylT, NEJEDE, NEKAZI_SE } from '../data/auta';
 import * as O from '../game/obchod';
 import * as D from '../game/doprava';
 import * as TR from '../game/trasy';
@@ -119,12 +119,24 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
           'map',
           'za den',
           kmDen(t, up) + ' km',
-          `Ve sněhu ${Math.round((up.includes('pluh') ? 1 : A.snih) * 100)} %, v bahně ${Math.round((up.includes('pluh') ? 1 : A.bahno) * 100)} % rychlosti.`
+          A.kudy === 'voda'
+            ? 'Sníh ani bahno ji nezdrží. V zimě ale může zamrznout přístav, mapa to u cíle řekne.'
+            : A.kudy === 'vzduch'
+              ? 'Vzduchem, sníh ani bahno nevadí.'
+              : `Ve sněhu ${Math.round((up.includes('pluh') ? 1 : A.snih) * 100)} %, v bahně ${Math.round((up.includes('pluh') ? 1 : A.bahno) * 100)} % rychlosti.`
         ],
         D.spotreba(t, up),
         ['cold', 'teplo', '+' + (A.teplo + teploU(up)), 'O kolik stupňů míň mrzneš na cestě.'],
         ['people', 'míst', String(A.mist), 'Kolik lidí se vejde, i s tebou.'],
-        ['wrench', 'stav', Math.round(st) + ' %', 'Pod 35 % se kazí skoro pokaždé.', st < 35 ? 'z' : ''],
+        [
+          'wrench',
+          'stav',
+          Math.round(st) + ' %',
+          NEKAZI_SE.has(t)
+            ? `Cestou se nerozbije. Pod ${NEJEDE} % stavu už nevyjede.`
+            : 'Čím horší stav, tím spíš cestou stane, hlavně na dlouhé trase. Přesnou šanci ukáže mapa u cíle.',
+          st < 35 && !NEKAZI_SE.has(t) ? 'z' : ''
+        ],
         ...extra
       ],
       F = cisla(up),

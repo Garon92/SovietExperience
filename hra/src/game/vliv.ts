@@ -40,6 +40,9 @@ export const vykupV = () => (1 + (S.moc?.infl || 0) * 0.5) * (hacek('odbyt') ? 6
 export const pultNavic = () => (dar('k:dalny') ? 3 : 0);
 /** Zákaz vycházení: po šesté večer je trh prázdný. */
 export const trhZavren = () => vyhl() === 'vychazeni' && (hour() >= 18 || hour() < 7);
+const VETY_TRHU = ['Zákaz vycházení. Stánky otevřou v sedm.', 'Zavřeno není nikdy. Co potřebuješ?', 'Co bude dneska?'];
+/** Čím tě přivítá trhovec: neslíbí otevřeno, když má zavřeno. Co řekl jinak, to mu zůstane. */
+export const vetaTrhu = (noc: boolean, ted?: string) => (ted && !VETY_TRHU.includes(ted) ? ted : VETY_TRHU[trhZavren() ? 0 : noc ? 1 : 2]);
 
 // ——— dvůr a výzkum ———
 export const vyzkumV = () =>

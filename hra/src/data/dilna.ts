@@ -94,6 +94,8 @@ export const dilySednou =
     if (!k || k !== druhVeci(x) || d.slot !== x.slot) return false;
     return d.id === x.id || (k === 'strel' ? d.ammo === x.ammo : k === 'blizko' ? puvodni(d)[0] === puvodni(x)[0] : true);
   };
+/** Co se ranami ničí: zbraně, svršek, pancíř a co je na hlavě. Bot, batohu ani rukavic se opotřebení netýká. */
+export const niciSe = (d: Item): boolean => !!d.dmg || ['telo', 'vesta', 'hlava'].includes(d.slot || '');
 export const puvodni = (d: Item): string[] => JINAK[d.id] || VYCHOZI[druhVeci(d) || 'odev'];
 /** Nůž nemá hlavu s topůrkem: díly se u některých věcí jmenují po svém. */
 const DILY_CS: Record<string, string[]> = {
@@ -112,11 +114,30 @@ const DILY_CS: Record<string, string[]> = {
   bagancata: ['svršek', 'stélka'],
   holinky: ['svršek', 'stélka']
 };
+/** Na co se díl u některých věcí dá vyměnit: na kytaru se hřebíky ani guma nenatáhnou. */
+const DILY_NA: Record<string, (string | 0)[]> = {
+  kytara: ['drevo prkna bakelit hlinik ocel', 'drevo prkna bakelit hlinik titan', 'drat ocel cu', 0]
+};
+/** Kde se věc neničí, tam díl místo výdrže chrání. */
+const BEZ_VYDRZE: Record<string, [string, [Vl, Vl, Vl, Vl]]> = {
+  'zada/0': ['ochrana', [{ a: 0.5 }, { k: 0.12 }, {}, {}]],
+  'odev/3': ['ochrana a tichost', [{ a: 0.35 }, { k: 0.05 }, {}, { q: -1 }]]
+};
 /** Díly konkrétní věci i s jejich jmény. Vrátit se jde vždycky i k tomu, z čeho byl díl původně. */
 export const dilyVeci = (d: Item): Dil[] => {
   const P = puvodni(d),
     k = druhVeci(d);
-  return !k ? [] : DILY[k].map((x, i) => ({ ...x, cs: DILY_CS[d.id]?.[i] || x.cs, na: x.na.includes(P[i]) ? x.na : [...x.na, P[i]] }));
+  return !k
+    ? []
+    : DILY[k].map((x, i) => {
+        const na = DILY_NA[d.id]?.[i] ? (DILY_NA[d.id][i] as string).split(' ') : x.na;
+        return {
+          ...x,
+          cs: DILY_CS[d.id]?.[i] || x.cs,
+          k: (!niciSe(d) && BEZ_VYDRZE[k + '/' + i]?.[0]) || x.k,
+          na: na.includes(P[i]) ? na : [...na, P[i]]
+        };
+      });
 };
 /** Čtvrtý pád dílu: „vyměnit hlavu“. */
 export const dil4 = (cs: string) => (cs === 'záda' ? cs : cs.replace(/a$/, 'u'));
@@ -185,7 +206,7 @@ export interface Uprava {
   na: Dr[];
   /** jen pro tyhle věci nebo místa na těle */ jen?: string[];
   need: [string, number][];
-  t: string;
+  /** co úprava umí a v číslech věci to není vidět; čísla se počítají pro každý kus zvlášť */ slo?: string;
   plan?: 1;
   dov?: [Dov, number];
   f(o: Item): void;
@@ -211,7 +232,7 @@ export const UPRAVY: Uprava[] = [
       ['guma', 1],
       ['latka', 1]
     ],
-    t: 'výstřel skoro neslyšet, rána −8 %',
+    slo: 'výstřel skoro neslyšet',
     plan: 1,
     dov: ['mec', 35],
     f(o) {
@@ -230,7 +251,6 @@ export const UPRAVY: Uprava[] = [
       ['dalekohled', 1],
       ['drat', 1]
     ],
-    t: 'dostřel +5, přesnost +7',
     dov: ['mec', 15],
     f(o) {
       o.rng! += 5;
@@ -247,7 +267,6 @@ export const UPRAVY: Uprava[] = [
       ['hlaven', 1],
       ['soucastky', 2]
     ],
-    t: 'rána +22 %, dostřel +3',
     dov: ['mec', 15],
     f(o) {
       rana(o, 1.22);
@@ -265,7 +284,6 @@ export const UPRAVY: Uprava[] = [
       ['ocel', 2],
       ['soucastky', 2]
     ],
-    t: 'o 60 % víc ran bez přebití',
     dov: ['mec', 20],
     f(o) {
       o.mag = Math.max((o.mag || 1) + 1, Math.round((o.mag || 1) * 1.6));
@@ -282,7 +300,6 @@ export const UPRAVY: Uprava[] = [
       ['kuze', 1],
       ['drat', 1]
     ],
-    t: 'o třetinu lehčí na nošení',
     f(o) {
       o.kg *= 0.66;
     }
@@ -297,7 +314,7 @@ export const UPRAVY: Uprava[] = [
       ['nuz', 1],
       ['drat', 1]
     ],
-    t: 'zblízka bodne, i bez nábojů',
+    slo: 'zblízka bodne, i bez nábojů',
     f(o) {
       ef(o, 'bajonet', 1);
     }
@@ -312,7 +329,6 @@ export const UPRAVY: Uprava[] = [
       ['pila', 1],
       ['izolepa', 1]
     ],
-    t: 'o akci rychlejší, dostřel −35 %',
     dov: ['mec', 10],
     f(o) {
       o.ap = Math.max(2, (o.ap || 4) - 1);
@@ -330,7 +346,7 @@ export const UPRAVY: Uprava[] = [
       ['baterka', 1],
       ['izolepa', 1]
     ],
-    t: 've tmě míříš jako ve dne',
+    slo: 've tmě míříš jako ve dne',
     f(o) {
       ef(o, 'svetlo', 1);
     }
@@ -342,7 +358,6 @@ export const UPRAVY: Uprava[] = [
     na: ['blizko'],
     jen: ['kladivo', 'hokejka', 'obusek', 'kytara'],
     need: [['hrebiky', 4]],
-    t: 'každá třetí rána krvácí',
     f(o) {
       ef(o, 'krvaci', 32);
     }
@@ -357,7 +372,6 @@ export const UPRAVY: Uprava[] = [
       ['sklo', 1],
       ['kuze', 1]
     ],
-    t: 'kritická rána +9 %',
     dov: ['mec', 8],
     f(o) {
       o.crit = (o.crit || 0) + 9;
@@ -374,7 +388,6 @@ export const UPRAVY: Uprava[] = [
       ['srot', 3],
       ['drat', 1]
     ],
-    t: 'rána +18 %, přesnost −4',
     f(o) {
       rana(o, 1.18);
       o.hit = (o.hit || 0) - 4;
@@ -391,7 +404,7 @@ export const UPRAVY: Uprava[] = [
       ['civka', 1],
       ['cu', 1]
     ],
-    t: 'každá čtvrtá rána omráčí',
+    slo: 'každá čtvrtá rána omráčí',
     plan: 1,
     dov: ['mec', 40],
     f(o) {
@@ -404,7 +417,6 @@ export const UPRAVY: Uprava[] = [
     ic: 'rope',
     na: ['blizko'],
     need: [['lano', 1]],
-    t: 'přesnost +5, kritická rána +4 %',
     f(o) {
       o.hit = (o.hit || 0) + 5;
       o.crit = (o.crit || 0) + 4;
@@ -420,7 +432,7 @@ export const UPRAVY: Uprava[] = [
       ['pila', 1],
       ['hrebiky', 1]
     ],
-    t: 'projde pancířem',
+    slo: 'projde pancířem',
     dov: ['mec', 15],
     f(o) {
       ef(o, 'prurez', 5);
@@ -436,7 +448,7 @@ export const UPRAVY: Uprava[] = [
       ['kyselina', 1],
       ['sklo', 1]
     ],
-    t: 'každá rána rozežírá pancíř',
+    slo: 'každá rána rozežírá pancíř',
     plan: 1,
     dov: ['che', 25],
     f(o) {
@@ -453,7 +465,6 @@ export const UPRAVY: Uprava[] = [
       ['latka', 2],
       ['drat', 1]
     ],
-    t: 'uneseš o 5 kg víc',
     f(o) {
       o.cap = (o.cap || 0) + 5;
     }
@@ -468,7 +479,6 @@ export const UPRAVY: Uprava[] = [
       ['ocel', 2],
       ['drat', 1]
     ],
-    t: 'ochrana +4, těžší o 2 kg',
     dov: ['mec', 10],
     f(o) {
       o.arm = (o.arm || 0) + 4;
@@ -500,7 +510,6 @@ export const UPRAVY: Uprava[] = [
       'rukavice'
     ],
     need: [['kozesina', 1]],
-    t: 'teplo +4',
     f(o) {
       o.heat = (o.heat || 0) + 4;
     }
@@ -515,7 +524,7 @@ export const UPRAVY: Uprava[] = [
       ['barva', 1],
       ['latka', 1]
     ],
-    t: 'hůř tě uvidí, tichost +14',
+    slo: 'hůř tě uvidí',
     f(o) {
       o.quiet = (o.quiet || 0) + 14;
     }
@@ -530,7 +539,6 @@ export const UPRAVY: Uprava[] = [
       ['guma', 2],
       ['izolepa', 1]
     ],
-    t: 'záření −20 %',
     dov: ['che', 8],
     f(o) {
       o.ochr = (o.ochr || 0) + 20;
@@ -543,7 +551,7 @@ export const UPRAVY: Uprava[] = [
     na: ['odev'],
     jen: ['nohy'],
     need: [['hrebiky', 4]],
-    t: 'úhyb +5',
+    slo: 'úhyb +5',
     f(o) {
       m2(o, 'dodge', 5);
     }
@@ -555,7 +563,6 @@ export const UPRAVY: Uprava[] = [
     na: ['odev'],
     jen: ['nohy'],
     need: [['latka', 2]],
-    t: 'tichost +20',
     f(o) {
       o.quiet = (o.quiet || 0) + 20;
     }
@@ -570,7 +577,7 @@ export const UPRAVY: Uprava[] = [
       ['baterka', 1],
       ['drat', 1]
     ],
-    t: 've tmě vidíš dál',
+    slo: 've tmě vidíš dál a rozsvítíš ji klávesou F',
     f(o) {
       m2(o, 'light', 4);
     }
@@ -585,7 +592,7 @@ export const UPRAVY: Uprava[] = [
       ['kuze', 1],
       ['latka', 1]
     ],
-    t: 'při prohře ti nevezmou peníze',
+    slo: 'při prohře ti nevezmou peníze',
     f(o) {
       ef(o, 'skrys', 1);
     }
@@ -599,7 +606,6 @@ export const UPRAVY: Uprava[] = [
       ['hlinik', 1],
       ['kuze', 1]
     ],
-    t: 'uneseš o 9 kg víc',
     dov: ['mec', 12],
     f(o) {
       o.cap = (o.cap || 0) + 9;
@@ -646,7 +652,8 @@ export function sJakosti(d: Item, s: { q?: number; o?: number }): Item {
   if (d.heat && d.heat > 0) o.heat = Math.max(0.5, r05(mene(d.heat, 0.7)));
   if (d.cap) o.cap = Math.max(2, Math.round(mene(d.cap, 0.6)));
   // u záření se podle jakosti a stavu mění, kolik ho projde
-  if (d.ochr) o.ochr = Math.round(100 - Math.max(0, 100 - d.ochr) / (1 + (k - 1) * 0.7));
+  // a u sešlého kusu, kolik z ochrany zbylo: díravý kabát chrání míň, ale nikdy nepustí víc než žádný
+  if (d.ochr) o.ochr = Math.round(Math.max(100 - Math.max(0, 100 - d.ochr) / (1 + (k - 1) * 0.7), d.ochr * mene(1, 0.7)));
   return o;
 }
 /** Jak se opotřebení řekne slovem. */
@@ -685,7 +692,8 @@ export function slozeny(d: Item, s: { mt?: string[]; up?: string[]; jm?: string 
       const m = MAT[s.mt[i]];
       if (!m) continue;
       const b = MAT[z[i]] || [2, 1, 4, 0];
-      for (let p = 0; p < 4; p++) for (const [x, c] of Object.entries(VLIV[k][i][p])) V[x as 'd'] = (V[x as 'd'] || 0) + c! * (m[p] - b[p]);
+      const w = (!niciSe(d) && BEZ_VYDRZE[k + '/' + i]?.[1]) || VLIV[k][i];
+      for (let p = 0; p < 4; p++) for (const [x, c] of Object.entries(w[p])) V[x as 'd'] = (V[x as 'd'] || 0) + c! * (m[p] - b[p]);
     }
     // sklo: křehké, ale řeže
     if (s.mt[0] === 'sklo' && k === 'blizko') {

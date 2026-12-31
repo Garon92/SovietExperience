@@ -13,6 +13,7 @@ import { karty } from './karty';
 import { audio } from '../audio/audio';
 import { promluv } from './hlas';
 import { moznosti, odpovez, vstup, Moz, Odp, Sebrane } from '../game/rozhovor';
+import { vetaTrhu } from '../game/vliv';
 import { RYS, PRN } from '../data/lide';
 import { rysJm, prace, praniJak, maRys, rekni, odOka, VZT, nalada, veta } from '../game/lide';
 import { nesl, slyseno } from '../game/osudy';
@@ -155,6 +156,7 @@ export function rozhovor(ui: Ui, u: Unit) {
   const G = ui.G,
     n = u.npc!,
     c = n.c!;
+  if (n.id === 'trh') n.line = vetaTrhu(G.night() > 0.5, n.line);
   let sub = '',
     line = n.line || '…',
     got: St[] = [],

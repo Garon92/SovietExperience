@@ -47,6 +47,8 @@ import { ic, im, prekresli } from './kit';
 import { Vyber } from './vyber';
 import { audio } from '../audio/audio';
 /** Kam na obrazovce ukazuje který směr dvora. */
+/** Tuhle vodu dá poli přehrada v kraji. */
+const zPrehrady = (Y: Ui['G']['yard'] | undefined, m: Mach, i: string) => i === 'voda' && m.k === 'pole' && !!Y?.env.zavlaha;
 export const SIPKY = ['↗', '↘', '↙', '↖'];
 const cz = (n: number, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toString().replace('.', ',');
 /** Kdo stojí na věži: hlídači obsazují věže popořadě. */
@@ -469,12 +471,12 @@ export function strojOkno(ui: Ui, m: Mach, pic: Record<string, string>) {
                   // zčervená, jen když na ni stroj opravdu čeká, ne na chvilku mezi dvěma várkami
                   `<span class="c1 ${(r.us === 'ceka' && r.um === i) || (m.hp > 0 && (r.du['ceka:' + i] || 0) > 0.2) ? 'no' : ''}" data-co="${i}" ${T(
                     it(i).cs,
-                    TEKUTE.includes(i) ? 'Teče i potrubím.' : '',
+                    zPrehrady(Y, m, i) ? 'Pole zalévá přehrada v kraji, vodu sem nenos.' : TEKUTE.includes(i) ? 'Teče i potrubím.' : '',
                     [
                       ['na jednu várku', String(n * vKrabici(i))],
                       ['v zásobách', String(has(S.store, i))]
                     ]
-                  )}>${im(i)}${(m.in[i] || 0) * vKrabici(i)}</span>`
+                  )}>${im(i)}${zPrehrady(Y, m, i) ? ic('check') : (m.in[i] || 0) * vKrabici(i)}</span>`
               )
               .join('') || ic('bagr')
           }<b>→</b><span class="c1" data-co="${q.out}" ${T(it(q.out).cs, '', [['v zásobách', String(has(S.store, q.out))]])}>${im(q.out)}${m.out * vKrabici(q.out)}</span>${

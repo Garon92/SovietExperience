@@ -263,7 +263,8 @@ function vStrance(co) {
         ok(pruh().scrollWidth <= pruh().clientWidth + 1, 'šestnáct vagonů se nevejde celé');
       } else {
         pruh().scrollLeft = 0;
-        await cekej(60);
+        // pod zátěží přijde událost posunu později: počká se na ni, nejdéle vteřinu a půl
+        for (let k = 0; k < 25 && !pruh().classList.contains('zp'); k++) await cekej(60);
         ok(r(kusy()[0]).left >= r(pruh()).left - 1, `poslední vagon se nedá ukázat, uříznutý o ${Math.round(r(pruh()).left - r(kusy()[0]).left)}`);
         ok(pruh().classList.contains('zp') && !pruh().classList.contains('zl'), 'není poznat, že vlak pokračuje');
         pruh().scrollLeft = 1e6;

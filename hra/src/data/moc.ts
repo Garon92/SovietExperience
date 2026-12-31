@@ -159,7 +159,7 @@ export const FRAKCE: Frakce[] = [
     chce: 'klid a světlo v oknech',
     proti: 'vedci',
     da: [
-      ['leky', 'v kostele tě zadarmo ošetří'],
+      ['leky', 'v kostele tě jednou denně zadarmo ošetří'],
       ['sleep', 'v kostele bezpečně přespíš'],
       ['love', 'partě neklesá nálada'],
       ['heart', 'po porážce se probudíš v bezpečí']
@@ -270,7 +270,7 @@ export const VYHLASKY: Vyhl[] = [
     id: 'slavnost',
     cs: 'Slavnosti',
     ic: 'music',
-    plus: 'přicházejí noví lidé',
+    plus: 'denně až 3 noví lidé do volných bytů',
     minus: 'jídlo mizí, svítí se dlouho',
     c: { lide: 18, jidlo: -14, strach: -4 }
   },
@@ -342,7 +342,7 @@ export const STAVBY5: Stavba5[] = [
     id: 'prehrada',
     cs: 'Přehrada',
     ic: 'prehrada',
-    t: 'Osm set kW pro kraj i sousedy. A voda pro pole.',
+    t: 'Osm set kW pro kraj i sousedy. Pole v kraji zalije sama.',
     kde: 'svítící město u velké řeky',
     smi: m => m.tags.includes('reka') && m.pop >= 2,
     f: [

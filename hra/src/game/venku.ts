@@ -22,6 +22,8 @@ import {
   mod,
   cityS,
   sviti,
+  jeZam,
+  radsiNe,
   proNedam,
   zRuky,
   zaplat
@@ -173,6 +175,39 @@ export function urodaUlice(G: Hra) {
 }
 /** Vlastní vysílač: z cizího talíře se berou elektronky, do svého se mluví. */
 const VYSILAT: VecV = { cs: 'Vysílat', ic: 'vysilac', t: 'Odsud tě slyší celý Svaz.', min: 0, dny: 0, hned: studio, f: () => {} };
+/** Porce ze zásob, které se dají prostřít: od nejlevnější, bez zamčených. */
+const porceNaStul = () =>
+  [S.inv, S.store]
+    .flatMap(l => l.filter(s => !!it(s).food && !jeZam(s) && !radsiNe(s)).map(s => [l, s] as const))
+    .sort((a, b) => it(a[1]).val - it(b[1]).val);
+/** Vlastní stůl před domem, dokud v domě nikdo nebydlí: jí se, co hráč sám přinese. */
+const prostritSi = (): VecV => ({
+  cs: 'Prostřít si',
+  ic: 'pot',
+  t: 'Sníš dvě porce ze zásob. Až v domě budou sousedi, přinese každý něco.',
+  min: 40,
+  dny: 1,
+  dela: 'Jím venku',
+  ne: () => (porceNaStul().reduce((a, [, s]) => a + s.n, 0) < 2 ? 'Chce to dvě porce jídla' : ''),
+  f: () => {
+    let n = 2;
+    for (const [l, s] of porceNaStul()) {
+      const m = Math.min(n, s.n);
+      if (m <= 0) break;
+      take(l, s, m);
+      n -= m;
+    }
+    return { t: 'Venku chutná líp', food: 45, water: 30, warm: 20, xp: 5 };
+  }
+});
+/** Rozhlédne se dalekohledem: odkryje okolí a na hodinu je vidět dál. */
+export function rozhledniSe(G: Hra) {
+  G.view.reveal(G.me.x, G.me.z, 46);
+  G.packSeen();
+  G.rozhled = S.t + 60;
+  G.look2();
+}
+const hostitel = (G: Hra) => G.units.some(u => u.npc && u.st !== 'mrtvy' && u.dist(G.me) < 14);
 /** Rostliny a včely spí: v zimě všude, na severu i na jaře a na podzim, dokud leží sníh. */
 const zima = () => sezona(cityS()?.kraj || 'sever', obdobi()).rost === 0,
   /** venku mrzne voda */ mrzne = (od = -2) => temp() < od,
@@ -1039,8 +1074,15 @@ export const VENKU_D: Record<string, VecV> = {
     min: 40,
     dny: 1,
     dela: 'Jím a poslouchám',
-    ne: G => (G.units.some(u => u.npc && u.st !== 'mrtvy' && u.dist(G.me) < 14) || rodak() ? '' : 'Bez hostitele se nejí'),
-    f: () => (dejUc('hostina', 720), povest('k', 1), { t: 'Na zdraví!', food: 45, water: 30, warm: 20, xp: 10 })
+    ne: (G, p) => (p.ul || hostitel(G) || rodak() ? '' : 'Bez hostitele se nejí'),
+    f: (G, p) => {
+      dejUc('hostina', 720);
+      povest('k', 1);
+      // rodákovi tu někdo jídlo nechá, i když zrovna nikde není
+      return { t: p.ul || hostitel(G) ? 'Na zdraví!' : 'Miska pod utěrkou a lístek: Jez, jsi odsud', food: 45, water: 30, warm: 20, xp: 10 };
+    },
+    // u vlastního stolu hostí sousedi; dokud v domě nikdo není, prostře si hráč ze svého
+    jinak: p => (p.ul && !cityS().lidi ? prostritSi() : undefined)
   },
   houpacka: houpani('Zhoupnout se'),
   kolotoc: houpani('Roztočit kolotoč'),
@@ -1059,6 +1101,15 @@ export const VENKU_D: Record<string, VecV> = {
     dela: 'Raz, dva, tři',
     kdy: () => S.t % 1440 >= 17 * 60 || S.t % 1440 < 2 * 60
   }),
+  dalekohled_ul: {
+    cs: 'Rozhlédnout se',
+    ic: 'eye',
+    t: 'Odkryje kus okolí a na hodinu uvidíš dál.',
+    min: 10,
+    dny: 0.04,
+    dela: 'Dívám se do dálky',
+    f: G => (rozhledniSe(G), { t: 'Město jak na dlani' })
+  },
   ruske_kolo: rozhled('Vylézt na ruské kolo', 70),
   jerab_vez: rozhled('Vylézt na jeřáb', 90),
   jerab: rozhled('Vylézt na jeřáb', 60),

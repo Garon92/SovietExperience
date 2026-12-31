@@ -7,7 +7,7 @@ import type { P2 } from '../world/level';
 import type { Lamp, Mood } from '../render/engine';
 import { SPD, type Unit } from './units';
 import { podoba } from './podoba';
-import { S, clamp, dayN, mod, propusti, nabiti, temp } from '../core/state';
+import { S, clamp, dayN, mod, propusti, maSvetlo, nabiti, temp } from '../core/state';
 import { R, hash, lerp, rng } from '../core/rng';
 import { FOES } from '../data/rules';
 import { lampyTunelu, teloTunelu, tvarTunelu, TvarTunelu, vlakTunelu, zdiTunelu } from '../world/moskva-metro';
@@ -476,7 +476,7 @@ const krysy: Udalost = {
     const { d, G } = q,
       T = tt(q),
       o: Mk[] = [];
-    if (d.kont && !S.torch && S.eq.svetlo && nabiti() > 0)
+    if (d.kont && !S.torch && maSvetlo() && nabiti() > 0)
       o.push({
         k: 'mmtb',
         p: [G.me.px, G.me.y + 2.7, G.me.pz],

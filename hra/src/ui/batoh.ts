@@ -9,6 +9,7 @@ import { venkuVydrzi } from '../game/pravidla';
 import type { Ui } from './ui';
 import type { St } from '../core/state';
 import {
+  maSvetlo,
   S,
   mistoZbrani,
   prohodZbrane,
@@ -650,7 +651,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
       const k = slotOf(s)!;
       delete S.eq[k];
       add(S.inv, s);
-      if (k === 'svetlo') S.torch = false;
+      if (!maSvetlo()) S.torch = false;
       G.dress();
       fig.stuj();
     } else if (a === 'put' || a === 'take') {

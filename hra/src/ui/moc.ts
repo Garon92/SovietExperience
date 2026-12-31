@@ -171,6 +171,12 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
     } else {
       const d = M.dan(c),
         // klik na tu, která platí, ji zruší: ukáže se vždycky rozdíl proti tomu, co je teď
+        // lidé ze slavností potřebují kam: spočítá se to dřív, než se vyhláška vydá
+        bytyRadek = (v: string) => {
+          if (v !== 'slavnost') return [];
+          const n = M.mistProSlavnost(m);
+          return [['volných míst', n < 0 ? 'nemáš tu dům ani osadu' : n || 'žádné, oprav vchod', n > 0 ? 1 : -1] as any];
+        },
         danRadek = (v: string) => {
           const po = M.dan(c, c.vyhl === v ? '' : v);
           return po === d ? [] : [[c.vyhl === v ? 'daně po zrušení' : 'daně za den', `místo ${d} ₽ ${po} ₽`, po > d ? 1 : -1] as any];
@@ -200,7 +206,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
           'Když proud nestačí, číslo Proud klesá všem.'
         )
       )}</div>
-      <h2 style="margin:13px 0 8px;font-size:19px;color:var(--t2)">Vyhláška</h2><div class="mcy">${VYHLASKY.map(v => `<button class="${c.vyhl === v.id ? 'on' : ''}" data-v="${v.id}" ${T(v.cs, v.plus[0].toUpperCase() + v.plus.slice(1) + '.', [['ale', v.minus, -1], ...danRadek(v.id), ...CISLA.filter(q => v.c[q.id]).map(q => [q.cs, sk(v.c[q.id]!), (q.id === 'strach' ? v.c[q.id]! < 0 : v.c[q.id]! > 0) ? 1 : -1] as any)] as any, c.vyhl === v.id ? 'Platí. Klikem ji zrušíš.' : c.vyhl ? `Nahradí vyhlášku ${VYH[c.vyhl].cs}.` : 'Platí jen jedna, změnit jde kdykoliv.')}>${ic(v.ic)}<b>${v.cs}</b><small>${v.plus}</small><em>${v.minus}</em></button>`).join('')}</div></div>`;
+      <h2 style="margin:13px 0 8px;font-size:19px;color:var(--t2)">Vyhláška</h2><div class="mcy">${VYHLASKY.map(v => `<button class="${c.vyhl === v.id ? 'on' : ''}" data-v="${v.id}" ${T(v.cs, v.plus[0].toUpperCase() + v.plus.slice(1) + '.', [['ale', v.minus, -1], ...bytyRadek(v.id), ...danRadek(v.id), ...CISLA.filter(q => v.c[q.id]).map(q => [q.cs, sk(v.c[q.id]!), (q.id === 'strach' ? v.c[q.id]! < 0 : v.c[q.id]! > 0) ? 1 : -1] as any)] as any, c.vyhl === v.id ? 'Platí. Klikem ji zrušíš.' : c.vyhl ? `Nahradí vyhlášku ${VYH[c.vyhl].cs}.` : 'Platí jen jedna, změnit jde kdykoliv.')}>${ic(v.ic)}<b>${v.cs}</b><small>${v.plus}</small><em>${v.minus}</em></button>`).join('')}</div></div>`;
     }
     return `<div class="mct mes"><div class="mcl"><div class="mcn"><span class="lm ${sv ? 'on' : ''}">${ic('bulb')}</span><div><h2>${C.cs}</h2><em>${KRAJ[C.kraj].cs}${M.jeHlavni(m) ? ', hlavní město' : ''}</em></div><div class="ot">${
       L.length > 1

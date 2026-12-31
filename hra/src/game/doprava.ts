@@ -53,7 +53,7 @@ import { NEJKRATSI, slozPrubeh, type Prubeh } from '../core/prubeh';
 import { MESTO, CITIES } from '../data/cities';
 import { misto, jeMale, kMestu, DRUH, Male } from '../data/mista';
 import { domov } from './svet';
-import { AUT, AUTA, AutoD, NEJEDE, VYL, VylD, naSkluz, poKoleji } from '../data/auta';
+import { AUT, AUTA, AutoD, NEJEDE, NEKAZI_SE, VYL, VylD, naSkluz, poKoleji } from '../data/auta';
 import { poruchU, rychlU, stupen, usporaU } from '../data/tuning';
 import { nocNaCeste } from './nebe';
 import { jePancir, kolejeV, nocVlaku, palivoVl, rychlV, strojuNavic, teploV, teploVoze } from './sila-vlaku';
@@ -138,6 +138,10 @@ export function kmM(a: string, b: string): number {
   const q = Math.sin(((B.lat - A.lat) * RAD) / 2) ** 2 + Math.cos(A.lat * RAD) * Math.cos(B.lat * RAD) * Math.sin(((B.lon - A.lon) * RAD) / 2) ** 2;
   return Math.max(4, Math.round(2 * 6371 * Math.asin(Math.min(1, Math.sqrt(q))) * 1.25));
 }
+/** Kde má An-2 na čem dosednout: letiště, louka u vesnice, pole, step nebo rovný kus silnice. */
+const ROVINA = new Set(['letiste', 'vesnice', 'kolchoz', 'jurty', 'bavlna', 'solivar', 'raketa', 'benzinka', 'konvoj', 'vraky']);
+/** Sedne tam letadlo? Mezi stromy, skály a domy jen s uměním Mimo cesty. */
+export const sedneTam = (id: string) => !jeMale(id) || um('rizTeren') || ROVINA.has(DRUH[(misto(id) as Male)?.typ]?.id);
 /** Kdo umí jezdit mimo cesty, má to po souši blíž. Totéž číslo platí pro odhad, jízdu i cíle. */
 export const mimoCesty = (km: number) => (um('rizTeren') ? Math.round(km * 0.8) : km);
 /** Středem Kaspiku: kudy po silnici ani pěšky nevede nic. Zeměpisná délka a šířka od severního břehu na jih. */
@@ -748,10 +752,18 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     const w = poVode(od, kam);
     if (w) ((km = w.km), (pres = w.L));
     else
-      ne = !pristav(od) ? 'Odsud se nedá vyplout' : !pristav(kam) ? 'Tam loď nedopluje' : poVode(od, kam, false) ? 'Zamrzlo to' : 'Tudy voda nevede';
+      ne = !pristav(od)
+        ? 'Odsud se nedá vyplout'
+        : !pristav(kam)
+          ? 'Tam loď nedopluje'
+          : poVode(od, kam, false)
+            ? PRIVOZ.includes(od) && PRIVOZ.includes(kam)
+              ? 'Zamrzlo to, projede jen přívoz za ledoborcem'
+              : 'Zamrzlo to'
+            : 'Tudy voda nevede';
   } else {
     km = vzduchem(km);
-    if (jeMale(kam) && DRUH[(B as Male).typ]?.id !== 'letiste' && !um('rizTeren')) ne = 'Není kde přistát';
+    if (!sedneTam(kam)) ne = 'Není kde přistát, chce to Mimo cesty';
   }
   if (cestaV() !== 1) v *= krat(cestaV(), 'pětiletka');
   // Severka je v hráčově batohu: řidič jede bez ní
@@ -776,7 +788,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
     den += dni;
     // z přístavu do přístavu se po zemi nejede vůbec
     if (!km) rych.length = 0;
-    rych.push(['přívoz Baku – Krasnovodsk', `${naVode} km, +${Math.round(dni * 24)} h`]);
+    rych.push([obdobi() === 0 ? 'přívoz za ledoborcem' : 'přívoz Baku – Krasnovodsk', `${naVode} km, +${Math.round(dni * 24)} h`]);
   }
   // na první vlak se čeká podle tabule na nádraží a pak už se jede; na dalších přestupech se počítá obvyklé čekání
   const prvni = jeSpoj(auto) && od === S.city && pres ? prvniSpoj(pres) : null;
@@ -833,12 +845,12 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
       : undefined;
   den = Math.max(NEJKRATSI / 1440, den);
   // jídlo pro všechny
-  const tajga = S.rod === 'vsibir' && K.some(k => k.id === 'vsibir') ? 0.4 : 1,
+  const tajga = S.rod === 'vsibir' && d?.kudy !== 'vzduch' && K.some(k => k.id === 'vsibir') ? 0.4 : 1,
     // kuchař v jídelním voze nakrmí ze stejných zásob víc lidí
     syti = 1 + nejV(auto?.vag, 'syti') / 100,
     jidla = (k: number) => Math.ceil((den * 2 * strav(lidi) * hladK() * (um('varCesta') ? 0.5 : 1) * k * tajga) / syti - 0.35),
-    // z okna osobního vlaku se ryby nechytají
-    jidlo = !jeSpoj(auto) && udice && jidla(0.8) < jidla(1) && beru('udice') ? jidla(0.8) : jidla(1),
+    // z okna osobního vlaku se ryby nechytají a z letadla už vůbec
+    jidlo = !jeSpoj(auto) && d?.kudy !== 'vzduch' && udice && jidla(0.8) < jidla(1) && beru('udice') ? jidla(0.8) : jidla(1),
     porce = [...S.inv, ...S.store, ...(skladMesta() || []), ...(auto && auto.nak !== S.store ? auto.nak : [])].filter(s => it(s).food),
     // co si hráč zamkl, na to cesta nesáhne; co sežere spřežení, to už nikdo nesní
     // uvnitř vlaku se jí jen to, co si hráč vezme sám od sebe
@@ -891,7 +903,7 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
   // na palubě přívozu nikdo nepřepadává
   const neb = kryt || (naVode && !km) ? 0 : klid ? vagony : Math.max(1, Math.round((sance() * km) / (km + naVode || 1))),
     por =
-      auto && !['kolo', 'sane', 'sobi', 'spoj'].includes(d!.id)
+      auto && !NEKAZI_SE.has(d!.id)
         ? Math.round(
             clamp(
               (km / 1000) *
@@ -1145,7 +1157,7 @@ export const spalNaKm = (a: Auto) => ((AUT[a.t].pali?.[1] || 0) / 100) * palivoV
 /** Kolik ujede na kanystr nebo kolik spálí na sto kilometrů, slovy. */
 export const spotreba = (t: string, up: string[] = []): [string, string, string, string] => {
   const p = AUT[t].pali;
-  if (!p) return ['fuel', 'palivo', 'žádné', 'Šlapeš sám.'];
+  if (!p) return ['fuel', 'palivo', 'žádné', t === 'sobi' ? 'Sobi si potravu vyhrabou pod sněhem.' : 'Šlapeš, jak ti síly stačí.'];
   const n = p[1] * palivoV() * naftaV() * usporaU(up);
   return p[0] === 'kanystr'
     ? ['fuel', 'na kanystr', Math.round(10 / n) * 10 + ' km', 'Jezdí na benzín. Co nedohoří, zůstane v nádrži.']

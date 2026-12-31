@@ -108,6 +108,7 @@ import {
   navic,
   prehrati,
   svetloZ,
+  maSvetlo,
   nabiti,
   svit,
   tokTepla,
@@ -160,7 +161,7 @@ import { MENSI, mistoPro, ohne, pridej, stavbaNaMisto, zapal, type Nove } from '
 import { obecM, jeCast, jeVlak } from '../data/mista';
 import { SEFOVE } from '../data/nepratele';
 import { jeSidlo, sefCeka, sefUvod } from './sefove';
-import { hlavniZ, odemceno } from './moc';
+import { hlavniZ, odemceno, zavlaha } from './moc';
 import { pustiMaska } from './vystroj';
 import { DOMY, bytyPatra, hloubka, jeByty, jeDum, maVytah, obytny } from '../world/domy';
 import { tikObdobi } from './obdobi';
@@ -986,7 +987,16 @@ export class Game {
       o = obdobi(),
       s = sezona(c.kraj || 'sever', o);
     this.yard.night = this.night() > 0.45;
-    this.yard.env = { vitr: vitr(), T: temp(), led: !!this.city.led, snih: s.snih > 0.04, obd: o, spi: !s.rost, najezd: !!(this as any).rd };
+    this.yard.env = {
+      vitr: vitr(),
+      T: temp(),
+      led: !!this.city.led,
+      snih: s.snih > 0.04,
+      obd: o,
+      spi: !s.rost,
+      najezd: !!(this as any).rd,
+      zavlaha: zavlaha(c.kraj)
+    };
     zapisKr(this as any);
   }
   yspeed() {
@@ -1036,6 +1046,8 @@ export class Game {
   }
   /** svítí lampa, kterou má na sobě: model se mění jen při přepnutí */ private lampaSviti = false;
   dress() {
+    // kdo si sundal poslední světlo, ten zhasl
+    if (S.torch && !maSvetlo()) S.torch = false;
     this.me?.a.setLook(this.look(postavicka(POV[S.cls].look, S.tvar)));
   }
   house(b: number, sec: number): House {
@@ -1671,16 +1683,18 @@ export class Game {
     if (
       this.vKostele() &&
       prizen('verici') >= 1 &&
-      !dnes('kostel') &&
       (S.hp < maxHp() * 0.95 || S.uc.some(u => ['krvaci', 'zlom', 'nachlaz', 'otrava'].includes(u.id)))
     ) {
-      pouzij('kostel');
-      S.hp = maxHp();
-      for (const u of ['krvaci', 'zlom', 'nachlaz', 'otrava']) zrusUc(u);
-      audio.sfx('heal');
-      this.ui.toast('Ošetřili tě. Nic za to nechtějí', 'svicka', 2);
+      if (dnes('kostel')) this.ui.toast('Dnes už tě tu ošetřili. Přijď zítra', 'svicka');
+      else {
+        pouzij('kostel');
+        S.hp = maxHp();
+        for (const u of ['krvaci', 'zlom', 'nachlaz', 'otrava']) zrusUc(u);
+        audio.sfx('heal');
+        this.ui.toast('Ošetřili tě. Nic za to nechtějí', 'svicka', 2);
+      }
     }
-    if (via === 'vchod' && S.eq.svetlo && nabiti() > 3 && !S.torch && (h.mine || !h.rules.includes('zhasni'))) {
+    if (via === 'vchod' && maSvetlo() && nabiti() > 3 && !S.torch && (h.mine || !h.rules.includes('zhasni'))) {
       rozsvit(true);
       audio.sfx('light_on', { vol: 0.4 });
     }
@@ -2564,7 +2578,14 @@ export class Game {
       } else if (novych) this.ui.toast((lampa ? 'Dolito z kanystru' : 'Nová baterie') + (novych > 1 ? ` ${novych}×` : ''), 'torch');
     }
     // strach se ptá, jestli se svítí teď, ne jestli se svítilo na začátku: na tom, po kolika minutách čas běžel, nezáleží
-    if (stranka('tma') && !S.torch && !this.isHome() && (this.floor ? umim.vTme(this) : this.night() > 0.7)) dejUc('tma', 12);
+    if (
+      stranka('tma') &&
+      !S.torch &&
+      !S.uc.some(u => u.id === 'plamen' && u.do > S.t) &&
+      !this.isHome() &&
+      (this.floor ? umim.vTme(this) : this.night() > 0.7)
+    )
+      dejUc('tma', 12);
     if (k) {
       audio.sfx('geiger', { vol: Math.min(1, k * 1.4) });
       if (!this.radT) {
@@ -4244,7 +4265,7 @@ export class Game {
     const T = S.torch && nabiti() > 0;
     if (T !== this.lampaSviti) {
       this.lampaSviti = T;
-      if (S.eq.svetlo) this.dress();
+      if (maSvetlo()) this.dress();
     }
     const fx = Math.sin(me.ry),
       fz = Math.cos(me.ry),

@@ -51,7 +51,8 @@ for (const [k, d0] of Object.entries(VENKU_D)) {
       for (const i of [...da, ...mozna]) over(!!padlo[i], `${k} „${d.cs}“: slibuje ${i}, ale nikdy to nedá`);
     }
 }
-over(bezPadu.length < 12, 'bez okna hry nešlo vyzkoušet: ' + bezPadu);
+// rozhledny otevírají výhled v okně hry, bez něj se nedají vyzkoušet
+over(bezPadu.length < 13, 'bez okna hry nešlo vyzkoušet: ' + bezPadu);
 over(cinnosti > 60 && veci > 25, `vzorek je malý: činností ${cinnosti}, věcí ${veci}`);
 // ——— led a rampouchy ———
 for (const q of KRAJE)

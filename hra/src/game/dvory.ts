@@ -9,6 +9,7 @@ import { KONTEJNER, STAVBY } from '../data/vyroba';
 import { sezona } from '../world/sezona';
 import { ITEMS } from '../data/items';
 import { cil, davek, dohotov, hotovoD, pridejDavky } from './vyzkum';
+import { zavlaha } from './moc';
 import { maDomov, domov, jeDomov, postav } from './svet';
 import { cisloObd } from './obdobi';
 import { HNOJIVA, HORI, Yard, ZABRANY, doplnuje, kybl, maNaDavku, proStroje, podleKlice, skl, znamRecept } from './yard';
@@ -160,7 +161,7 @@ function okoliV(c: City, E: Estate): Yard['env'] {
     z = sezona(c.kraj || 'sever', o);
   let v = 0;
   for (let h = 0; h < 24; h++) v += vitr(S.t + h * 60) / 24;
-  return { vitr: v, T: temp(), led: !!E.led, snih: z.snih > 0.04, obd: o, spi: !z.rost };
+  return { vitr: v, T: temp(), led: !!E.led, snih: z.snih > 0.04, obd: o, spi: !z.rost, zavlaha: zavlaha(c.kraj) };
 }
 /** Kolikrát rychleji dvůr jede díky lidem u strojů a praporu za splněné normy. */
 export const tempoLidu = (G: { c: City; yard?: { y: { serie?: number } } }) => (1 + tempoLidi(G.c)) * prapor(G);

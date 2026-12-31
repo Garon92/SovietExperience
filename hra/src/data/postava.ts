@@ -125,9 +125,9 @@ export const SCHOP: Schop[] = [
     ['Snih', 'Sníh nevadí', 'snow', 'Sníh tě nezpomalí a vánice ti silnici nezavře.'],
     ['Vlek', 'Na laně', 'rope', 'Odtáhneš vrak. Doma ho spravíš za míň dílů.'],
     ['Kryt', 'Auto jako zeď', 'truck', 'V boji na silnici tě trefí o 22 % hůř.'],
-    ['Nafta', 'Lehká noha', 'fuel', 'Auto spálí polovinu.'],
+    ['Nafta', 'Lehká noha', 'fuel', 'Auto spálí polovinu paliva, spřežení sežere polovinu masa.'],
     ['Kolona', 'Kolona', 'truck', 'Tři auta na trasách jedou za mzdu jednoho.'],
-    ['Teren', 'Mimo cesty', 'map', 'Jedeš rovně, i kde není cesta. O pětinu blíž.'],
+    ['Teren', 'Mimo cesty', 'map', 'Jedeš rovně, i kde není cesta. O pětinu blíž. An-2 sedne kamkoliv.'],
     ['Vlak', 'Strojvůdce', 'train', 'Vlak jede naplno i bez posádky.'],
     ['Let', 'Vzdušný most', 'plane', 'Letadlo uveze plný náklad.']
   ]),

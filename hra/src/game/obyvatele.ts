@@ -409,7 +409,7 @@ export function prijdou(c: City, n: number, N?: string[], odkud = ''): number {
   c.lidiMax = Math.max(c.lidiMax || 0, c.lidi);
   (c.stopy ||= {}).prisli = dayN();
   stat('prislo', n);
-  if (prvni) zapis('people', 'První lidé se nastěhovali k tobě do domu');
+  if (prvni && c.id === domov()) zapis('people', 'První lidé se nastěhovali k tobě do domu');
   N?.push(
     prvni
       ? `Přišli první lidé: ${n}. V domě se svítí a topí`

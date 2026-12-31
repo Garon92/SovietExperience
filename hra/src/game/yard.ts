@@ -92,6 +92,7 @@ export interface Okoli {
   /** 0 zima, 1 jaro, 2 léto, 3 podzim */ obd: number;
   /** pole je pod sněhem: v zimě všude, na Sibiři i na jaře */ spi?: boolean;
   /** na dvoře je nájezd */ najezd?: boolean;
+  /** pole zalévá přehrada v kraji */ zavlaha?: boolean;
 }
 /** Síť drátů: kolik dává, kolik chce, a jak se dělí: první, běžní, co zbude. */
 export interface Sit {
@@ -544,6 +545,11 @@ export class Yard {
     return (this.E.voda || []).some(([x0, z0, x1, z1]) => cs.some(([x, z]) => x >= x0 - 2 && x <= x1 + 1 && z >= z0 - 2 && z <= z1 + 1));
   }
   /** Co stroj dělá. Číslo receptu platí, dokud nepřibude výzkum; pak ho drží klíč. */
+  /** Co se do stroje opravdu nosí: pole v kraji s hotovou přehradou vodu nechce. */
+  vstupy(m: Mach): [string, number][] {
+    const L = (this.rec(m)?.in || []) as [string, number][];
+    return m.k === 'pole' && this.env.zavlaha ? L.filter(([i]) => i !== 'voda') : L;
+  }
   rec(m: Mach): Rec | undefined {
     const r = this.rt.get(m),
       v = S.vyz.length;
@@ -1076,7 +1082,9 @@ export class Yard {
   private tekuteVstupy(m: Mach): string[] {
     if (m.k === 'kombajn') return ['voda'];
     if (m.k === 'sklad' || m.k === 'vyhybka' || m.k === 'vydej') return [];
-    return (this.rec(m)?.in || []).map(q => q[0]).filter(i => TEKUTE.includes(i));
+    return this.vstupy(m)
+      .map(q => q[0])
+      .filter(i => TEKUTE.includes(i));
   }
   /** Co všechno může z překladiště nebo kombajnu vylézt na pás. */
   private naruc(m: Mach, r: Rt): string[] {
@@ -1261,7 +1269,7 @@ export class Yard {
       }
       return v;
     }
-    return this.rec(m)?.in.some(q => q[0] === i) ? 1 : -1;
+    return this.vstupy(m).some(q => q[0] === i) ? 1 : -1;
   }
   /** Sousedé stroje po hranách: d = směr od stroje ven. */
   private near(m: Mach) {
@@ -1473,7 +1481,7 @@ export class Yard {
         for (let i = 0; velin && i <= sig.length; i++) rozsvit(sig, H);
         const smi = new Set(A.filter(m => !m.po && (!m.kdy || bezi(structuredClone(m.kdy), H)))),
           B = this.nets.map(() => ({ zb: 0, n: [0, 0, 0] })),
-          maCo = (m: Mach) => m.p > 0 || (this.rec(m)?.in || []).every(([i, n]) => (m.in[i] || 0) >= n);
+          maCo = (m: Mach) => m.p > 0 || this.vstupy(m).every(([i, n]) => (m.in[i] || 0) >= n);
         for (const m of smi) {
           const r = stav(m),
             N = B[r.net],
@@ -1707,7 +1715,7 @@ export class Yard {
     if (m.k === 'pochoden') return PALI.includes(i) && (m.in[i] || 0) < 3;
     const r = this.rec(m);
     if (!r) return false;
-    const n = r.in.find(q => q[0] === i);
+    const n = this.vstupy(m).find(q => q[0] === i);
     return !!n && (m.in[i] || 0) < this.strop(m, n[1]);
   }
   give(m: Mach, i: string, zas?: 1) {
@@ -1753,7 +1761,7 @@ export class Yard {
       const o: Record<string, number> = {};
       this.prislo = undefined;
       for (const { m, p, pal, L } of S0) {
-        const chce = new Map(m.k === 'ustav' && cil() ? barvy(cil()!).map(i => [i, 1]) : this.rec(m)?.in || []);
+        const chce = new Map(m.k === 'ustav' && cil() ? barvy(cil()!).map(i => [i, 1]) : this.vstupy(m));
         for (const [i, bylo] of L) {
           const ubylo = bylo - kolik(m, i),
             dostal = D.get(m.id + ':' + i) || 0;
@@ -2270,9 +2278,10 @@ export class Yard {
         if (m.out >= Math.max(2, R.n * Math.max(1, Math.min(3, chvat)))) return this.set(r, kam ? 'plno' : 'stoji');
         if (R.b && (m.ob || 0) + R.b[1] > this.stropB(R)) return this.set(r, 'plno', R.b[0]);
         if (m.bed) this.zBedny(m, R);
-        const mi = R.in.find(([i, n]) => (m.in[i] || 0) < n);
+        const chce = this.vstupy(m),
+          mi = chce.find(([i, n]) => (m.in[i] || 0) < n);
         if (mi) return this.set(r, 'ceka', mi[0]);
-        for (const [i, n] of R.in) {
+        for (const [i, n] of chce) {
           m.in[i] -= n;
           this.pis('u', i, n);
         }
@@ -2594,8 +2603,7 @@ export class Yard {
       return u ? barvy(u).filter(i => !this.dostava(m, i)).map(i => [i, USTAV_MAX, 2]) : []; // prettier-ignore
     }
     if (m.k === 'kombajn') return r.tr.some(t => this.tece1(t, 'voda')) || this.dostava(m, 'voda') ? [] : [['voda', KOMBAJN.n, 4]];
-    const R = this.rec(m);
-    return (R?.in || [])
+    return this.vstupy(m)
       .filter(([i]) => !(r.tr.length && TEKUTE.includes(i) && r.tr.some(t => this.tece1(t, i))) && !this.dostava(m, i))
       .map(([i, n]) => [i, this.strop(m, n), n]);
   }
@@ -2723,7 +2731,7 @@ export class Yard {
   /** Doplní do stroje ze zásob, co se vejde. Vrací, kolik kusů. */
   naplnit(m: Mach): number {
     let k = 0;
-    const L = m.k === 'ustav' ? (cil() ? barvy(cil()!) : VYKRESY) : m.k === 'kulomet' ? Object.keys(NABOJE) : (this.rec(m)?.in || []).map(q => q[0]);
+    const L = m.k === 'ustav' ? (cil() ? barvy(cil()!) : VYKRESY) : m.k === 'kulomet' ? Object.keys(NABOJE) : this.vstupy(m).map(q => q[0]);
     for (const i of L)
       while (this.accept(m, i) && this.zeSkladu(i, 1)) {
         this.give(m, i);

@@ -37,6 +37,7 @@ export const UCINKY: Record<string, UcD> = {
   koreni: { cs: 'Ostré jídlo', ic: 'syty', t: 'Rychlejší nohy i ruce.', dob: 1, m: { dodge: 7, hit: 3 } },
   ryba: { cs: 'Rybí jídlo', ic: 'syty', t: 'Hlava se líp učí.', dob: 1, m: { xp: 12 } },
   sladke: { cs: 'Něco sladkého', ic: 'syty', t: 'Lepší oko i nálada.', dob: 1, m: { crit: 5, talk: 5 } },
+  plamen: { cs: 'Svíčka hoří', ic: 'svicka', t: 'Strach ze tmy nepřijde, dokud nedohoří.', dob: 1 },
   zahrati: { cs: 'Zahřátí', ic: 'cup', t: 'Mráz tolik nebolí.', dob: 1, m: { heat: 7 } },
   borsc: { cs: 'Boršč', ic: 'pot', t: 'Akce navíc až do zítřka.', dob: 1, m: { ap: 1 } },
   bystry: { cs: 'Bystrá hlava', ic: 'brain', t: 'Vidíš víc.', dob: 1, m: { light: 3, crit: 3 } },

@@ -38,6 +38,7 @@ import { klidZony } from './pravidla';
 import { chceMluvit } from './pani';
 import { dohotov, otevreny } from './vyzkum';
 import { ITEMS } from '../data/items';
+import { mn } from '../core/rod';
 import { CITIES, MESTO, MEST_SVAZU, City as MestoD } from '../data/cities';
 import { KRAJ, KRAJE_SVAZU } from '../data/kraje';
 import { poKoleji } from '../data/auta';
@@ -68,7 +69,7 @@ import { DOMY } from '../world/domy';
 import type { BK } from '../world/panelak';
 import { audio } from '../audio/audio';
 import { maDomov, domov, trafVeCtvrti, skladDoma } from './svet';
-import { prijdou, zije, oken } from './obyvatele';
+import { prijdou, zije, oken, mista } from './obyvatele';
 import { krajSviti, panPryc, svetloSeZmenilo, vratSvetlo, zhaslo } from './tma';
 type N = [string, number][];
 export const mocS = () => S.moc;
@@ -1136,6 +1137,15 @@ export const hodnost = () => {
 };
 
 // ——— každý den ———
+/** Kam se ve městě lidé ze slavnosti nastěhují: domů a do osad, jinde na ně žádné byty nečekají. */
+export const kdeSeSlavi = (id: string) => zaznamy(id).filter(x => x.id === domov() || S.moc.osady[x.id]);
+/** Kolik lidí by se po slavnostech mělo kam nastěhovat; -1 = hráč tam nemá dům ani osadu. */
+export const mistProSlavnost = (id: string) => {
+  const L = kdeSeSlavi(id);
+  return L.length ? L.reduce((a, x) => a + Math.max(0, mista(x) - (x.lidi || 0)), 0) : -1;
+};
+/** Hotová přehrada v kraji zalévá pole sama. */
+export const zavlaha = (kraj?: string) => !!S.moc?.st.some(x => x.hotovo && x.id === 'prehrada' && M(x.m).kraj === kraj);
 export function denMoci(G: Hra, N: string[]) {
   const m = mocS(),
     get = (i: string, n: number) => pribude(skladDoma(), i, n);
@@ -1155,7 +1165,17 @@ export function denMoci(G: Hra, N: string[]) {
     if (c.vyhl === 'brigada')
       for (const q of zaznamy(id).flatMap(x => x.crew.filter(q => zdravy(q)))) q.mood = Math.max(-3, q.mood - 0.12 * naladaV());
     // kde se slaví, tam se zůstává
-    if (c.vyhl === 'slavnost' && id === obecM(domov())) prijdou(S.cities[domov()], R.int(1, 3), N, 'Ze slavnosti: ');
+    if (c.vyhl === 'slavnost')
+      for (const x of kdeSeSlavi(id)) {
+        if (x.id === domov()) prijdou(x, R.int(1, 3), N, 'Ze slavnosti: ');
+        else {
+          const n = prijdou(x, R.int(1, 3));
+          if (n)
+            N.push(
+              `${MESTO[x.id]?.cs || M(x.id).cs}: po slavnosti ${mn(n, 'člověk zůstal', 'lidé zůstali', 'lidí zůstalo')}. Žije jich tam ${x.lidi}`
+            );
+        }
+      }
   }
   if (dane) {
     kapsa(dane);

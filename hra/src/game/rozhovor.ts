@@ -77,6 +77,7 @@ import { BEZ_TERMINU, SLIB, slib, slibChce, slibNe, splnPrani, ukolOd } from './
 import { povest, zTabulky } from './rezie';
 import { cvic } from './vyvoj';
 import { obdarovan, okraden } from './moc';
+import { trhZavren } from './vliv';
 import { naucJidlo, neumiJidla } from './hrnec';
 import { dejUc, zrusUc } from './ucinky';
 import { kapsaPryc, smiOkrast, sanceOkrast, ukradl, zKapsy } from './umim';
@@ -235,15 +236,9 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
         t: 'Hodina ticha. Poznáte se líp.',
         off: !sach ? 'máš je doma' : n.hot.sachy ? 'dnes už ne' : undefined
       });
-    if (['harmonika', 'kytara'].some(i => has(S.inv, i)))
-      o.push({
-        id: 'hudba',
-        cs: 'Zahrát',
-        ic: 'music',
-        im: has(S.inv, 'harmonika') ? 'harmonika' : 'kytara',
-        t: 'Zlepší náladu všem okolo.',
-        off: n.hot.hudba ? 'dnes už ne' : undefined
-      });
+    const nastroj = nastrojU();
+    if (nastroj)
+      o.push({ id: 'hudba', cs: 'Zahrát', ic: 'music', im: nastroj, t: 'Zlepší náladu všem okolo.', off: n.hot.hudba ? 'dnes už ne' : undefined });
     return o;
   }
   if (sub === 'tlak') {
@@ -333,7 +328,14 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
   if ((n as any).sebral?.length)
     o.push({ id: 'vratit', cs: 'Vrátit věci', ic: 'swap', t: 'Nechá si, co měl' + (c.f ? 'a' : '') + '. Zapamatuje si to.' });
   const sm = dluznik.podle(n.dluzi);
-  if (n.id === 'trh') o.push({ id: 'trh', cs: 'Tržiště', ic: 'scales', t: 'Zboží ve velkém, zakázky, půjčky.' });
+  if (n.id === 'trh')
+    o.push({
+      id: 'trh',
+      cs: 'Tržiště',
+      ic: 'scales',
+      t: 'Zboží ve velkém, zakázky, půjčky.',
+      off: trhZavren() ? 'zákaz vycházení, otevře v 7:00' : undefined
+    });
   if (sm) {
     const h = ochota(n, 'hrozba');
     o.push({
@@ -512,6 +514,9 @@ export function odpovez(G: Hra, u: Unit, id: string, kus?: St): Odp {
   }
   return o;
 }
+/** Na co se dá zahrát: nástroj v batohu i kytara, která zrovna slouží jako zbraň. */
+const nastrojU = (): string =>
+  has(S.inv, 'harmonika') ? 'harmonika' : has(S.inv, 'kytara') || S.eq.zbran?.i === 'kytara' || S.eq.zbran2?.i === 'kytara' ? 'kytara' : '';
 function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
   const n = u.npc!,
     c = n.c!,
@@ -770,7 +775,7 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
       dejUc('zahrati', 600);
       S.warm = clamp(S.warm + 14, 0, 100);
     }
-    if (id === 'hudba') audio.sfx(has(S.inv, 'harmonika') ? 'harmonika' : 'kytara');
+    if (id === 'hudba') audio.sfx(nastrojU() === 'harmonika' ? 'harmonika' : 'kytara');
     if (id === 'hudba') {
       dejUc('hudba', 600);
       if (G.floor) G.calm(8, 'Hudba', 'music');

@@ -23,7 +23,8 @@ import { ohni, mn } from '../core/rod';
 import type { Ui } from './ui';
 import { plnovous } from '../game/tvar';
 import { jeFiltr, ochranaKusu } from '../game/vystroj';
-import { cityS, hodCs, jeZam, prizen, radsiNe, boureCeka, propusti, prehrati, svetloZ, nabiti } from '../core/state';
+import { prinos } from './vycisli';
+import { cityS, hodCs, jeZam, prizen, radsiNe, boureCeka, propusti, prehrati, svetloZ, maSvetlo, nabiti } from '../core/state';
 import { priplatky } from '../game/obchod';
 import { S, St, Crew, it, has, kg, maxKg, brzda, maxHp, maxAp, mod, need, temp, pocasi, hour, clamp, val } from '../core/state';
 import { Slot, Cat } from '../data/items';
@@ -398,7 +399,7 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   if (!komu && mam && mam !== s && e.closest('.btv') && (d.slot !== 'zbran' || (S.eq.zbran && S.eq.zbran2))) r.push(['do batohu půjde', it(mam).cs]);
   if (!d.slot && !e.closest('.btv,.trd') && own) r.push(['doma i u sebe', own]);
   if (s.o && s.o > 4) r.push(['opotřebení', Math.round(s.o) + ' %', s.o > 45 ? -1 : 0]);
-  for (const u of s.up || []) r.push([UPR[u].cs.toLowerCase(), UPR[u].t, 1]);
+  for (const u of s.up || []) r.push([UPR[u].cs.toLowerCase(), prinos(s, u), 1]);
   // masky chrání podle toho, jak jsou na tom teď: filtr dochází a plnovous pod gumou netěsní
   if (d.slot === 'oblicej') {
     const gp = s.i === 'gp5',
@@ -1330,9 +1331,17 @@ const RULE: [string, Say][] = [
       const z = svetloZ(),
         b = has(S.inv, z.i),
         lampa = z.i === 'kanystr';
+      if (!maSvetlo())
+        return {
+          ic: ic('torch'),
+          h: 'Nemáš čím svítit',
+          p: 'Nasaď si baterku nebo petrolejku. Svítí i čelovka na čepici, tu přidělá dílna.',
+          r: [['náhradní baterie', b, b ? 0 : -1]],
+          d: ''
+        };
       return {
         ic: ic('torch'),
-        h: lampa ? 'Petrolejka' : 'Baterka',
+        h: lampa ? 'Petrolejka' : S.eq.svetlo ? 'Baterka' : 'Čelovka',
         p: 'Ve tmě uvidíš dál. Tebe je ale taky vidět.',
         r: [
           ['vydrží', S.eq.svetlo?.jm === 'vecna' ? 'napořád' : cas(nabiti() / z.k), nabiti() < 15 ? -1 : 0],

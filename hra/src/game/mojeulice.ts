@@ -5,7 +5,7 @@ import { S, add, mk, stat, type City } from '../core/state';
 import { tma } from './nebe';
 import { DLAZBY, STUPNE_U, ULICE, cenaU } from '../data/ulice';
 import { STROMY, UKLID } from '../data/vyroba';
-import { PROPS, propBox, type PropDef, type PropKind } from '../world/props';
+import { PROPS, propBox, stojiV, type PropDef, type PropKind } from '../world/props';
 import { dropProp, klicVeci, type Estate, type Prop } from '../world/estate';
 import { key as klicPole } from './yard';
 import { pridej, rozdelej, rozsvitLampu, zhasniLampu } from '../world/pridane';
@@ -151,6 +151,13 @@ export function smiU(G: G, k: PropKind, x: number, z: number, ry: number): strin
       if ((d.solid || d.kraje) && E.entries.some(q => Math.abs(q.out[0] - i) < 1.5 && Math.abs(q.out[1] - j) < 1.5)) return 'Tudy se chodí domů';
       if (d.solid && [G.me, ...G.units].some(u => u && u.st !== 'mrtvy' && u.x === i && u.z === j)) return 'Někdo tu stojí';
     }
+  // hned u zdi: vysoké věci by prorostly okapem a u vlastních dveří stojí dříví, lopata a lucerna
+  if (!dl && (d.solid || ULICE[k]?.g === 'zelen')) {
+    const u = E.blds.find(b => X < b.x + (b.dir ? b.D : b.L) + 1 && X + w > b.x - 1 && Z < b.z + (b.dir ? b.L : b.D) + 1 && Z + h > b.z - 1);
+    if (u && d.h > 2.4) return 'Moc blízko domu, zavadí o střechu';
+    if (u && u.id === E.entries.find(e => e.out === o)?.b && (u.dir ? Z < o[1] + 5 && Z + h > o[1] - 4 : X < o[0] + 5 && X + w > o[0] - 4))
+      return 'Tady u dveří je dříví a nářadí';
+  }
   // co leží na zemi, přes sebe nesmí; na dlažbě stát jde
   const lezi = E.props.some(p => {
     if (p.off || !p.ul || PROPS[p.k].solid || (DLAZBY.has(p.k) && !dl)) return false;
@@ -162,13 +169,16 @@ export function smiU(G: G, k: PropKind, x: number, z: number, ry: number): strin
 }
 /** Zahradil by si cestu od dveří do města, nebo sám sebe? Hledá cestu, proto až při kliknutí. */
 export function zahradi(G: G, k: PropKind, x: number, z: number, ry: number): string {
-  if (!PROPS[k].solid) return '';
+  const d = PROPS[k] as PropDef,
+    p = { k, x, z, ry } as Prop;
+  // brána nestojí v cestě celá, její sloupy ale ano
+  if (!d.solid && !d.kraje) return '';
   const E = G.city,
     L = E.lvl,
     o = dvereU(G.c, E),
     C = kamU(E);
   if (!o) return '';
-  const { x: X, z: Z, w, h } = propBox({ k, x, z, ry } as Prop),
+  const { x: X, z: Z, w, h } = propBox(p),
     zmena: number[] = [],
     // jak daleko od cíle se dá dojít
     kon = () => C.map(s => (([x, z]) => Math.hypot(x - s[0], z - s[1]))((L.path(o as P2, s, { near: true, max: 40000 }) || []).at(-1) || o)),
@@ -181,7 +191,7 @@ export function zahradi(G: G, k: PropKind, x: number, z: number, ry: number): st
     V = E.entries.filter(e => L.in(e.out[0], e.out[1]) && D[L.i(e.out[0], e.out[1])]);
   for (let j = Z; j < Z + h; j++)
     for (let i = X; i < X + w; i++)
-      if (!L.solid[L.i(i, j)]) {
+      if (!L.solid[L.i(i, j)] && stojiV(p, i, j)) {
         L.solid[L.i(i, j)] = 1;
         if (L.stroje) L.stroje[L.i(i, j)] = 2;
         zmena.push(L.i(i, j));
