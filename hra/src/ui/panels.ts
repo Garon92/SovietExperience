@@ -28,7 +28,7 @@ import { kmM } from '../game/doprava';
 import { maDomov, domov, jeOsada } from '../game/svet';
 import { dniJidla, PORCI_TOBE, snedi } from '../game/obyvatele';
 import { casOkno } from './cas';
-import { hori, jeTreba, kdeCs, NADRZ, paliva, proud, tady, vydrzi } from '../game/stanice';
+import { hori, jeTreba, kdeCs, LAHVI, lihem, NADRZ, paliva, proud, tady, vydrzi } from '../game/stanice';
 import { adresa, tipJob, zamceno } from '../game/adresa';
 import type { Job } from '../core/state';
 import { mn } from '../core/rod';
@@ -434,6 +434,11 @@ export class Panels {
         }
         return;
       }
+      if (q('[data-lihem]')) {
+        if (S.lihem) delete S.lihem;
+        else S.lihem = 1;
+        return draw();
+      }
       if (q('[data-domu]')) {
         this.close();
         return domuPak(G as any, () => this.base(tab));
@@ -543,12 +548,26 @@ export class Panels {
       return x(ic('people') + (m ? `spí na nich lidé v opravených domech, volných míst ${v}` : 'začnou platit, až opravíš první dům'), !m);
     }
     if (id === 'generator')
-      return x(
-        ic('bolt') +
-          (proud(G.c) > 1 ? 'běží' : 'stojí') +
-          `, benzín ${G.count('kanystr')}, kanystr na ${NADRZ} dny` +
-          (jeOsada(G.c) ? '. Když tu nejsi, stojí' : ''),
-        proud(G.c) === 1
+      return (
+        x(
+          ic('bolt') +
+            (proud(G.c) > 1 ? 'běží' : 'stojí') +
+            `, benzín ${G.count('kanystr')}, kanystr na ${NADRZ} dny` +
+            (jeOsada(G.c) ? '. Když tu nejsi, stojí' : ''),
+          proud(G.c) === 1
+        ) +
+        (um('varPalenka')
+          ? `<p class="kdes"><button class="tb ${lihem() ? 'on' : ''}" data-lihem="1" ${TT(
+              'Pálenka do generátoru',
+              lihem()
+                ? 'Když dojde benzín, vezme si generátor o půlnoci pálenku. Klikni a nechá ji být.'
+                : 'Teď pálenku nebere. Klikni a vezme si ji, až dojde benzín.',
+              [
+                ['místo kanystru', mn(LAHVI, 'láhev', 'láhve', 'lahví')],
+                ['máš', String(G.count('vodka'))]
+              ]
+            )}>${ic('vodka')}${lihem() ? 'Bere i pálenku' : 'Pálenku nebere'}</button></p>`
+          : '')
       );
     return '';
   }

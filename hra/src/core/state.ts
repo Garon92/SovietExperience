@@ -228,6 +228,9 @@ export interface Ukol {
   do?: number;
   /** hotovo, člověk přijde poděkovat */ hot?: 1;
   /** hledaný člověk nežije */ zle?: 1;
+  /** jak to s hledaným je: rozhodne se, když to hráč slíbí, a v bytě po něm zůstala stopa */ osud?: 'zije' | 'mrtvy' | 'vzkaz';
+  /** jméno hledaného */ jm?: string;
+  /** kde bydlí, kdo o to prosil: [byt, adresa slovy] */ dum?: [string, string];
   /** slíbeno hlasu z rádia: jeho id; splní se samo, až se to stane */ hl?: string;
 }
 /** Kdo přišel na světlici. */
@@ -698,6 +701,7 @@ export interface DarS {
   ry?: number;
   m?: string;
   /** kolikrát ho hráč odklidil kvůli stavbě */ off?: number;
+  /** od kterého dne doma stojí */ od?: number;
 }
 export interface Smery {
   hod: Partial<Record<SmerId, number>>;
@@ -820,6 +824,8 @@ export interface Save {
   /** režisér: co hráč kdy naposledy viděl (den) */ vid: Record<string, number>;
   plany: string[];
   hrnec: string[];
+  /** z čeho už byla břečka: suroviny podle abecedy, spojené plusem */ brecky?: string[];
+  /** generátor doma smí pálit i pálenku */ lihem?: 1;
   /** deník: [kdy, ikona, řádek] */ denik?: [number, string, string][];
   seed: number;
   city: string;
@@ -941,6 +947,7 @@ export interface Save {
   /** zboží koupené po rádiu na cestě */ dodavky?: { i: string; n: number; do: number; kam: string }[];
   /** rozjetá cesta, když ji něco přerušilo */ jede?: any;
   /** 0 = s obytným vlakem se cestuje postaru, po mapě */ uvnitr?: 0;
+  /** hráč dovolil přitopit na příští cestě i svěřeným nákladem */ topSv?: 1;
   /** 0 = kolo, sáně a drezína nejedou osobním vlakem s hráčem, zůstanou stát */ zavaz?: 0;
   /** velká vánice: ohlášená, nebo už zuří */ van?: VanS;
   /** jiný začátek: hraje se první noc mimo domov, viz game/zacatky.ts */ prolog?: import('../game/zacatky').ZacS;

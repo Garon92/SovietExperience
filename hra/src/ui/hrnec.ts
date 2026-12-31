@@ -7,7 +7,7 @@ import { ic, im, sg, coUdela, stitky } from './kit';
 import { T } from './rozhovor';
 import { audio } from '../audio/audio';
 import { BRECKA, coZToho, DRUHY, JIDLA, Jidlo } from '../data/kuchyne';
-import { davky, jeSnih, ohen, porceZ, porci, rozpustSnih, ucinkyJidla, slozky, uvarVic, zasoby } from '../game/hrnec';
+import { bylaBrecka, davky, jeSnih, ohen, porceZ, porci, rozpustSnih, ucinkyJidla, slozky, uvarVic, zasoby } from '../game/hrnec';
 import { tady } from '../game/stanice';
 import { UCINKY } from '../data/ucinky';
 export const HRNCSS = `
@@ -94,7 +94,9 @@ export function hrnec(ui: Ui, L0: string[] = []) {
         : j
           ? zn
             ? `<h3>${j.cs} <small>${mn(porci(L.length), 'porce', 'porce', 'porcí')}</small></h3><div class="uc">${udela(j, porceZ(j, L))}</div>`
-            : `<h3>Něco nového</h3><div class="uc"><span>${ic('dice')}uvař a uvidíš</span></div>`
+            : bylaBrecka(L)
+              ? `<h3>Z toho už byla břečka</h3><div class="uc"><span>${ic('otrava')}radši přidej něco jiného</span></div>`
+              : `<h3>Něco nového</h3><div class="uc"><span>${ic('dice')}uvař a uvidíš</span></div>`
           : `<h3 style="opacity:.6">${L.length ? 'Ještě něco' : 'Co dnes?'}</h3>`
     }</div>${L.length || posl ? `<div class="pa">${[-60, -20, 25, 62].map((x, i) => `<i style="--x:${x}px;left:${x - 23}px;animation-delay:${-i * 1.1}s"></i>`).join('')}</div>` : ''}<div class="kt"><div class="mis">${[0, 1, 2].map(k => `<button data-o="${k}" ${L[k] ? 'class="ma"' : 'disabled'} ${L[k] ? T(ITEMS[L[k]].cs, 'Klikem ji z hrnce vyndáš.') : T('Volné místo', 'Klikni vlevo na surovinu.')}>${L[k] ? im(L[k]) : ic('plus')}</button>`).join('')}</div></div>${na ? '' : `<div class="du">Chce to kamna, oheň v sudu, nebo vařič.</div>`}<button class="bt ${j && na ? 'g' : ''}" data-va="1" ${j && na ? '' : `disabled ${T('Uvařit', !na ? (tady(G as any, 'kamna') ? 'Do kamen chybí dřevo nebo uhlí.' : 'Není na čem: chce to kamna, oheň v sudu, nebo vařič.') : 'Napřed dej něco do hrnce. Suroviny jsou vlevo.')}`}>${ic('fire')}${posl && L.length ? 'Uvařit znovu' : 'Uvařit'}${j && j !== BRECKA ? ` · ${porci(L.length)}×` : ''}</button>${
       j && na && kolikrat() > 1 && zn

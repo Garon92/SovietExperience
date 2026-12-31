@@ -2,7 +2,7 @@
 import type { Game } from './game';
 import type { City, St } from '../core/state';
 import { obrys, type Put } from '../world/interior';
-import { S, has, spend, temp, volne } from '../core/state';
+import { S, has, spend, temp, um, volne } from '../core/state';
 import { STATIONS } from '../data/rules';
 import { maRys } from './lide';
 import { teploK } from './pravidla';
@@ -158,13 +158,17 @@ export function kolikVareni(G: Game, max: number, min = 20): number {
   return n;
 }
 // ——— generátor ———
+/** Kolik lahví pálenky dá tolik co kanystr. */
+export const LAHVI = 5;
+/** Smí generátor pálit i pálenku? Jen kdo to umí a sám to dovolil: jinak by mu přes noc zmizela z police. */
+export const lihem = () => !!S.lihem && um('varPalenka');
 /** Kolik dní vydrží kanystr. */
 export const NADRZ = 4;
 /** Nový den: generátor si vezme benzín z toho, co je po ruce (doma i z batohu, na dálku jen ze skladu). Vrátí, jestli běží. */
 export function dolej(c: City, z = [S.store, S.inv]): boolean {
   if (!c.stations.generator) return false;
   let b = c.benz ?? 0;
-  if (b < 1 && spend(z, 'kanystr', 1)) b = NADRZ;
+  if (b < 1 && (spend(z, 'kanystr', 1) || (lihem() && spend(z, 'vodka', LAHVI)))) b = NADRZ;
   c.benz = poDni(b);
   return b >= 1;
 }
@@ -173,7 +177,10 @@ const poDni = (b: number) => (b < 1 ? 0 : b - 1 || 0.5);
 /** Totéž dopředu: o kolik bude proud pomáhat zítra ráno, až se o půlnoci dolije. Nic při tom neubude. */
 export function proudRano(c: City, z = [S.store, S.inv]): number {
   const b = c.benz ?? 0;
-  return proud({ ...c, benz: poDni(b < 1 && z.some(l => volne(l, 'kanystr') >= 1) ? NADRZ : b) });
+  return proud({
+    ...c,
+    benz: poDni(b < 1 && (z.some(l => volne(l, 'kanystr') >= 1) || (lihem() && z.reduce((a, l) => a + volne(l, 'vodka'), 0) >= LAHVI)) ? NADRZ : b)
+  });
 }
 /** O kolik proud pomáhá: 1 = generátor nemám, nebo stojí. */
 export const proud = (c: City) => (c.benz === 0 ? 1 : 1 + [0, 0.25, 0.5, 1][c.stations.generator || 0]);

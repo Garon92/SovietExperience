@@ -268,19 +268,28 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
               t: u.hot
                 ? u.kdo && uHrace(u.kdo)
                   ? ['hotovo, díky čekají na kartě Lidé', kdeBydli(u.kdo)].filter(Boolean).join(' · ')
-                  : 'hotovo, přijde poděkovat'
+                  : [
+                      'hotovo',
+                      u.kdo && S.lide[u.kdo] ? S.lide[u.kdo].name + ' ti chce poděkovat' : 'přijde poděkovat',
+                      u.mesto !== S.city ? kde(u.mesto) : '',
+                      u.dum?.[1]
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
                 : [
                     poMrtvem(u) ? 'na památku' : '',
-                    u.pro && u.kdo && S.lide[u.kdo] ? 'od: ' + S.lide[u.kdo].name : '',
+                    (u.pro || u.jm) && u.kdo && S.lide[u.kdo] ? (u.jm ? 'hledá: ' : 'od: ') + S.lide[u.kdo].name : '',
                     v
                       ? v.jede || S.parta.some(q => q.id === v.id)
                         ? 'jede s tebou'
                         : ceka && ceka !== tu
                           ? 'čeká: ' + (misto(ceka)?.cs || '?')
                           : 'čeká tady, nastoupí při odjezdu'
-                      : u.mesto !== S.city || !u.kde
-                        ? kde(u.mesto)
-                        : '',
+                      : u.k === 'pomsta'
+                        ? 'kdekoli'
+                        : u.mesto !== S.city || !u.kde
+                          ? kde(u.mesto)
+                          : '',
                     u.kde
                   ]
                     .filter(Boolean)
@@ -288,11 +297,13 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
               ma: hotovoZ(u),
               n: u.n,
               do: u.do,
-              kam: u.hot ? undefined : ceka && ceka !== tu ? ceka : u.mesto,
+              kam: u.hot ? (u.kdo && uHrace(u.kdo) ? undefined : u.mesto) : u.k === 'pomsta' ? undefined : ceka && ceka !== tu ? ceka : u.mesto,
               jdi: u.hot
                 ? u.kdo && uHrace(u.kdo)
                   ? { ic: 'people', cs: 'Lidé', t: 'Otevře kartu, na které slib uzavřeš.', f: () => void ui.base('lide', u.kdo) }
-                  : null
+                  : u.mesto === S.city && u.dum
+                    ? kamByt(ui, u.dum[0])
+                    : null
                 : u.mesto === S.city
                   ? kamSlib(ui, u)
                   : null,

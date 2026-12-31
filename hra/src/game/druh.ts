@@ -27,7 +27,7 @@ import { srovnejVypravy } from './vyprava';
 import { cerstva, chut, DARKY, JIDLO_DAR, jdeDat, klicKusu, type Moz, type Odp } from './rozhovor';
 import { domov, maDomov } from './svet';
 import { dejUc, zrusUc } from './ucinky';
-import { hotovyUkol, slib, SLIB, slibChce, slibNe, ukolOd, BEZ_TERMINU } from './ukoly';
+import { hotovyUkol, pohrbeno, slib, SLIB, slibChce, slibNe, ukolOd, BEZ_TERMINU } from './ukoly';
 import { ukolCs } from './adresa';
 import { vedle } from './veci';
 import { cvic } from './vyvoj';
@@ -484,6 +484,7 @@ export function splnDruhovi(G: Hra, q: Crew, Z: St[][], kus?: St): string {
     G.pass(90);
     if (G.poSmrti()) return '…';
     S.nrg = clamp(S.nrg - 14, 0, 100);
+    pohrbeno(G, k);
     // hrob je hotový, ale kdo se mezitím sbalil, ten už to neocení
     if (!jeMuj(q)) {
       k.prani = k.pn = undefined;

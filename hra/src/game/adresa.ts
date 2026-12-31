@@ -51,7 +51,10 @@ const naObalce = (G: Game, k: string) =>
 /** Kdo na dopis čeká. Stejný člověk stojí za dveřmi, až tam hráč přijde. */
 export function adresatN(G: Game, k: string): Npc | null {
   const id = G.c.adr?.[k];
-  return id ? objednany(id, hash(k + G.c.seed), naObalce(G, k)) : null;
+  if (!id) return null;
+  // koho hráč hledá, toho zná jménem
+  const h = (S.ukoly || []).find(u => u.k === 'najit' && u.osud === 'zije' && u.mesto === S.city && u.key === k)?.jm;
+  return h ? objednany(id, hash(k + G.c.seed), h, { zena: false, vek: 1 }) : objednany(id, hash(k + G.c.seed), naObalce(G, k));
 }
 export const adresat = (G: Game, k?: string): Clovek | null => (k ? adresatN(G, k)?.c || null : null);
 /** Co se má v bytě najít: u jednoho úkolu pořád totéž. */
@@ -88,7 +91,7 @@ export function popisUkol(G: Hra, u: Ukol) {
   if (u.k === 'vzkaz') u.pro ||= adresat(G, u.key)?.name;
 }
 /** Jméno slibu: u dopisu hlavně komu, od koho je až na druhém místě. */
-export const ukolCs = (u: Ukol) => (u.k === 'vzkaz' && u.pro ? 'Dopis pro: ' + u.pro : u.cs);
+export const ukolCs = (u: Ukol) => (u.k === 'vzkaz' && u.pro ? 'Dopis pro: ' + u.pro : u.k === 'najit' && u.jm ? 'Najít: ' + u.jm : u.cs);
 /** Vysvětlivka k úkolu z nástěnky a k dopisu: co s ním a kam. Tvar pro data-tip. */
 export function tipJob(G: Hra, j: Job): string {
   const kde = j.key ? 'kde=' + (j.kde || adresa(G, j.key)) : '',
@@ -130,7 +133,7 @@ export function tipUkol(G: Hra, u: Ukol): string {
   if (u.hl)
     return `${ukolCs(u)}|${CO_SLIB[u.k] || ''}|${u.key ? 'kde=' + adresa(G, u.key, false) : ''}|Slíbil${S.zena ? 'a' : ''} jsi to. Nespěchá to.`;
   const od = u.kdo && S.lide[u.kdo]?.name;
-  return `${ukolCs(u)}|${u.k === 'vzkaz' ? 'Dej ho do ruky.' : u.k === 'najit' ? 'Prohledej ten byt.' : 'Slíbil' + (S.zena ? 'a' : '') + ' jsi to.'}|${[od ? 'slib pro=' + od : '', u.kde ? 'kde=' + u.kde : ''].filter(Boolean).join(';')}|Klik: všechny úkoly.`;
+  return `${ukolCs(u)}|${u.k === 'vzkaz' ? 'Dej ho do ruky.' : u.k === 'najit' ? 'Je tam on, nebo co po něm zůstalo.' : 'Slíbil' + (S.zena ? 'a' : '') + ' jsi to.'}|${[od ? 'slib pro=' + od : '', u.kde ? 'kde=' + u.kde : ''].filter(Boolean).join(';')}|Klik: všechny úkoly.`;
 }
 export type CilT = 'parta' | 'dopis' | 'hledat' | 'oprav' | 'dluh' | 'tip' | 'veci' | 'sef' | 'uvnitr';
 export interface Cil {

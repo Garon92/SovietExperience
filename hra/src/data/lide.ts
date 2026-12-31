@@ -407,7 +407,7 @@ export const PRANI: Prani[] = [
     cs: 'Chce pomstu',
     ic: 'vztek',
     rec: ['Ti s kudlami. Vzali mi bratra.', 'Zatoč s nimi. Dva stačí.'],
-    jak: 'Poraz ve městě dva lupiče nebo marodéry.'
+    jak: 'Poraz dva lupiče nebo marodéry, je jedno kde.'
   },
   { id: 'lek', cs: 'Někdo doma stůně', ic: 'nemoc', rec: ['{dite} hoří. Potřebuju {co}.', 'Bez {co} to do rána nevydrží.'], jak: 'Dones lék.' },
   {
@@ -423,7 +423,7 @@ export const PRANI: Prani[] = [
     cs: 'Někoho hledá',
     ic: 'search',
     rec: ['Šel tam pro dřevo. Nevrátil se.', 'Zjisti, co se mu stalo. Prosím.'],
-    jak: 'Prohledej označený byt.'
+    jak: 'Zajdi do označeného bytu. Je tam on, nebo co po něm zůstalo.'
   },
   {
     id: 'svetlo',

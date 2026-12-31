@@ -104,12 +104,12 @@ export const SCHOP: Schop[] = [
   ...A('var', [
     ['Tri', 'Velký hrnec', 'pot', 'Z jednoho hrnce jsou čtyři porce.'],
     ['Cesta', 'Svačina na cestu', 'food', 'Na cestách máš poloviční hlad.', { eat: -12 }],
-    ['Palenka', 'Samohonka', 'vodka', 'Pálenka nahradí benzín: pět lahví za kanystr.'],
+    ['Palenka', 'Samohonka', 'vodka', 'Pět lahví pálenky nahradí kanystr v autě, a když chceš, i v generátoru.'],
     ['Hostina', 'Slavnostní tabule', 'cup', 'Jednou za den zvedne tvoje jídlo náladu celému domu.'],
     ['Borsc', 'Boršč', 'pot', 'Po tvém jídle máš celý den akci navíc.'],
     ['Zver', 'Maso ze zvěře', 'meat', 'Z každého zvířete je víc masa a skoro vždycky kůže. I bez nože.'],
     ['Treti', 'Tajná přísada', 'star', 'Každé tvoje jídlo má ještě jeden účinek navíc.'],
-    ['Mesto', 'Polní kuchyně', 'people', 'Dokud vaříš, město nehladoví.']
+    ['Mesto', 'Polní kuchyně', 'people', 'Jeden hrnec za den stačí: Jídlo města je dnes i zítra o 25 výš.']
   ]),
   ...A('lec', [
     ['Obvaz', 'Rychlý obvaz', 'bandage', 'Ošetření v boji za jednu akci místo tří.'],

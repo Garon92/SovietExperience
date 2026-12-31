@@ -1,12 +1,13 @@
 // POZOR, PROZRAZUJE: co ve městě stojí kvůli hlasům z rádia: ten, kdo volá, a doma to, co po vyřešených hlasech zůstalo.
-import { S, City, DarS } from '../core/state';
+import { S, City, DarS, dayN } from '../core/state';
 import { hash, rng } from '../core/rng';
 import { podDomem, type Estate } from '../world/estate';
 import type { P2 } from '../world/level';
 import { PROPS, PropKind, LIGHTS, propBox } from '../world/props';
+import { PARU } from '../world/props-pamatky';
 import { najdiMisto, pridej, vyhasni, rozdelej } from '../world/pridane';
 import { hlasMista } from '../data/mista';
-import { vel, kulisa, klicHlasu, zleS } from './hlasy';
+import { darHlasu, vel, kulisa, klicHlasu, zleS } from './hlasy';
 import { domov } from './svet';
 import { darSmeru, jmenoSmeru } from './smery';
 import { SMER, SmerId } from '../data/smery';
@@ -129,7 +130,7 @@ function coJe(id: string): { cs: string; ic: string; dar: [string, string] } | n
   const d = darSmeru(id);
   if (d) return { cs: jmenoSmeru(id.slice(2) as SmerId), ic: SMER[id.slice(2) as SmerId].ic, dar: d };
   const v = vel(id);
-  return v?.dar[0] ? { cs: v.cs, ic: v.ic, dar: v.dar as [string, string] } : null;
+  return v?.dar[0] ? { cs: v.cs, ic: v.ic, dar: darHlasu(id)! } : null;
 }
 const DARY = new WeakMap<Estate, { n: number; L: { id: string; x: number; z: number; w: number; h: number }[] }>();
 /** Dárek, na který hráč ukazuje: co to je a po kom to zbylo. */
@@ -139,6 +140,11 @@ export function darPod(E: Estate, x: number, z: number) {
   const q = m.L.find(b => x >= b.x && z >= b.z && x < b.x + b.w && z < b.z + b.h),
     v = q && !E.props.some(p => p.dar === q.id && p.off) && coJe(q.id);
   return v ? { ...q, v } : null;
+}
+/** Je z věci vidět aspoň kousek? Velká památka se nesmí odmlčet jen proto, že její roh stojí za domem. */
+export function vidiKus(G: { sees(u: { x: number; z: number }): boolean }, b: { x: number; z: number; w: number; h: number }): boolean {
+  for (let z = b.z; z < b.z + b.h; z++) for (let x = b.x; x < b.x + b.w; x++) if (G.sees({ x, z })) return true;
+  return false;
 }
 /** Kolem domova stojí, co hráč z cest přivezl. Jednou postavené už zůstane na svém. */
 export function postavDary(c: City, E: Estate) {
@@ -184,6 +190,8 @@ export function postavDary(c: City, E: Estate) {
     const i = pridej(E, k, p[0], p[1], ry, { on: true }),
       Q = propBox(E.props[i]);
     E.props[i].dar = d.id;
+    // pro svoje boty si lidé chodí: každé čtyři dny je na šňůře o jeden pár míň, poslední dva tu zůstanou
+    if (k === 'snura_bot') E.props[i].txt = String(Math.max(2, PARU - Math.floor((dayN() - (d.od ??= dayN())) / 4)));
     // led od Bajkalu netaje ani v létě
     if (E.props[i].k === 'ledove_bloky') E.props[i].txt = 'netaje';
     // je to památka, ne skříň plná věcí

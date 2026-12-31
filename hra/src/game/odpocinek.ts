@@ -45,6 +45,7 @@ const JAK: Record<string, (me: P2, p: Put, G: Game) => Misto> = {
     const ry = (Math.round(Math.atan2(x, z) / (Math.PI / 2)) * Math.PI) / 2;
     return stoji('sit', Math.sin(ry) * 1.7, Math.cos(ry) * 1.7, ry, -0.09);
   },
+  houpacka_pneu: () => stoji('sit', 0.03, 0.05, 0.35, 0.5),
   // sedátko a kolo se hýbou samy (hybe.ts), postava se jen drží s nimi
   houpacka: ([x], p, G) => {
     const i = kteryZaves(p, x),

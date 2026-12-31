@@ -668,27 +668,45 @@ const ZARIZENO: Zarizeni[] = [
     sedi: []
   }
 ];
-/** Co přibude na Volokolamské, když se do ní lidé nastěhují. */
-const VOLOK: Vec[] = [
-  ['recepce', 10, 6],
-  ['kvetina', 13, 6],
-  ['palanda', 15, 6],
-  ['palanda', 17, 6],
-  ['stul_dlouhy', 25, 8],
-  ['lavicka_metro', 25, 10, 2],
-  ['kamna_plech', 30, 6, 0, 1],
-  ['samovar_stolek', 32, 6, 0, 1],
-  ['detska_kola', 35, 11],
-  ['hracky', 37, 11],
-  ['regal_knihy', 40, 6],
-  ['citronik', 45, 6],
-  ['sazenice', 46, 6],
-  ['kocarek', 45, 11],
-  ['psaci_stul', 35, 6, 0, 1]
+/** Co na Volokolamské přibývá, jak se do ní lidé stěhují. Po stupních: hned se světlem, při návratu, druhý den a do týdne. */
+const VOLOK: Vec[][] = [
+  [
+    ['kamna_plech', 30, 6, 0, 1],
+    ['psaci_stul', 35, 6, 0, 1]
+  ],
+  [
+    ['palanda', 15, 6],
+    ['lavicka_metro', 25, 10, 2],
+    ['samovar_stolek', 32, 6, 0, 1]
+  ],
+  [
+    ['stul_dlouhy', 25, 8],
+    ['hracky', 37, 11],
+    ['kocarek', 45, 11]
+  ],
+  [
+    ['recepce', 10, 6],
+    ['kvetina', 13, 6],
+    ['palanda', 17, 6],
+    ['detska_kola', 35, 11],
+    ['regal_knihy', 40, 6],
+    ['citronik', 45, 6],
+    ['sazenice', 46, 6]
+  ]
 ];
-/** Kdy je která stanice zařízená: hra sem dá otázku, svět se na stav neptá sám. */
-let volok = () => false;
-export const zabydliVolok = (f: () => boolean) => void (volok = f);
+/** Osm svíček, které tam rozestavil hráč. Zůstanou, i když už svítí lustry. */
+const VOLOK_SVICKY: Vec[] = [
+  ['svicny', 22, 6, 0, 1],
+  ['svicny', 38, 6, 0, 1],
+  ['svicny', 21, 11, 0, 1],
+  ['svicny', 33, 11, 0, 1]
+];
+/** Jak je která stanice zabydlená: hra sem dá otázku, svět se na stav neptá sám. st = stupeň 0–4, sv = stojí tam hráčovy svíčky. */
+let volok = () => ({ st: 0, sv: false });
+export const zabydliVolok = (f: () => { st: number; sv: boolean }) => void (volok = f);
+/** Svítí lustry? Kdo přišel se svíčkami, tomu je zapojí až ti, co se tam nastěhují. */
+export const lustryVolok = (v = volok()) => v.st >= (v.sv ? 3 : 1);
+const vybavaVolok = (v = volok()): Vec[] => [...VOLOK.slice(0, v.st).flat(), ...(v.st && v.sv ? VOLOK_SVICKY : [])];
 export const zarizeniStanice = (s: number) => ZARIZENO[s];
 /** Zařídí stanici nebo tunel: přesná místa, ať má každá značka svou věc. */
 export function zaridMetro({ F, R }: Zar) {
@@ -713,12 +731,12 @@ export function zaridMetro({ F, R }: Zar) {
   }
   const Z = ZARIZENO[s],
     S = STANICE_M[s],
-    tma = s === 10 && !volok();
+    tma = s === 10 && !lustryVolok();
   // před schody a před tunely se nic nestaví; odtud se taky počítá, kam se dá dojít
   for (const [x, z] of [[2, 8], [2, 9], [2, 10], ...USTI] as P2[]) F.keep.add(L.i(L.ox + x, L.oz + z));
   for (let x = 0; x < MH_L; x++) for (const z of [0, 1, 2, 15, 16, 17]) pev(x, z, true);
   for (const x of SLOUPY) for (const z of [5, 12]) pev(x, z, z === 12);
-  for (const [k, x, z, o = 0, on] of [...Z.v, ...(s === 10 && volok() ? VOLOK : [])])
+  for (const [k, x, z, o = 0, on] of [...Z.v, ...(s === 10 ? vybavaVolok() : [])])
     F.polozka(R, k, L.ox + x, L.oz + z, (o * PI) / 2, { on: on ? true : undefined, broken: false }, true);
   if (!tma) {
     LUSTRY.forEach((x, i) => lampa(x, 4.1, 9, S.svetlo, 34, 17, s === 11 || s === 8 ? 0.12 : i % 3 === 1 ? 0.05 : 0));
@@ -898,6 +916,8 @@ export const BYTY_X = [3.5, 40.5],
   /** o kolik je odstavná kolej za tou, po které se jezdí */ ODSTAV = 3.2;
 const VYKLENEK = (i: number): P2 => [BYTY_X[i] - 0.9, BYTY_X[i] + 14.9];
 /** Kde z vagonů kouří: hra z toho dělá opravdový kouř. */
+/** Hráčovo okno v prostřední mozaice Volokolamské: třetí řada odspodu, sedmé zleva. [x, y] od rohu stanice */
+export const OKNO_HRACE: P2 = [29 + ((1.5 + 6 * 8.1 + 3) / 90 - 0.5) * 9, 4.7 + (0.5 - (1.5 + 3.5) / 28) * 2.8];
 export const kominy = (s: number): V3[] => (s === 8 ? [] : STANICE_M[s].vag.slice(0, 2).map((_, i) => [BYTY_X[i] + 1.4, 4.75, 0.3] as V3));
 /** Výklenek s odstavnou kolejí, obydleným vagonem a prkenným přechodem k nástupišti. */
 function odstavna(g: GB, r: Rng, i: number, c: string, m: [string, string, string], on: boolean) {
@@ -1470,7 +1490,7 @@ export function teloStanice(s: number, o: StavStanice): THREE.Group {
       g.at(0, 1.76, 0.12, g => g.sph(0.07, volno ? '#5aff8a' : '#24402e', { e: volno ? 1 : 0, seg: 7 }));
     });
   }
-  for (const x of LUSTRY) g.at(x, 0, 9, g => lustr(g, r, m[2], sv, o.on, sloh));
+  for (const x of LUSTRY) g.at(x, 0, 9, g => lustr(g, r, m[2], sv, o.on && (s !== 10 || lustryVolok()), sloh));
   const T = new THREE.Mesh(g.build(), wmat({ grunge: 0.55, snow: 0, double: true, key: 'mstan' }));
   T.receiveShadow = T.castShadow = true;
   G.add(T);

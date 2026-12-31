@@ -74,7 +74,7 @@ import {
   kamDomu,
   vylec
 } from './lide';
-import { BEZ_TERMINU, SLIB, slib, slibChce, slibNe, splnPrani, ukolOd } from './ukoly';
+import { BEZ_TERMINU, SLIB, slib, slibChce, slibNe, splnPrani, ukolOd, hledany, nalezen, pohrbeno } from './ukoly';
 import { povest, zTabulky } from './rezie';
 import { cvic } from './vyvoj';
 import { obdarovan, okraden } from './moc';
@@ -354,6 +354,8 @@ export function moznosti(G: Hra, u: Unit, sub = ''): Moz[] {
     o.push({ id: 'odpustit', cs: 'Odpustit dluh', ic: 'heart2', t: 'Nikdo tomu neuvěří.' });
   }
   const uk = S.lide[c.id] ? ukolOd(c.id) : undefined;
+  const hl = hledany(G, n.id);
+  if (hl) o.unshift({ id: 'nasel', cs: 'Poslat domů', ic: 'home', t: `${S.lide[hl.kdo!]?.name.split(' ')[0] || 'Doma'} hledá, kam zmizel.` });
   if (uk?.hot) o.push({ id: 'hotovo', cs: 'Je to hotové', ic: 'check', t: ukolCs(uk) });
   else if (c.prani && !uk) {
     const p = c.prani;
@@ -581,6 +583,18 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
     pamatuj(c, 'pomohl');
     return { t: rekni('dik', f), ev: 'dar', ok: true };
   }
+  if (id === 'nasel') {
+    const uk = hledany(G, n.id);
+    if (!uk) return { t: '…' };
+    nalezen(G, uk);
+    pamatuj(c, 'pomohl');
+    pryc();
+    return {
+      t: 'Ona mě hledá? Myslel jsem, že už nikdo. Jdu.'.replace('Ona mě hledá', S.lide[uk.kdo!]?.f === false ? 'On mě hledá' : 'Ona mě hledá'),
+      ev: 'pryc',
+      ok: true
+    };
+  }
   if (id === 'hotovo') {
     const uk = ukolOd(c.id)!;
     const r = splnPrani(G, c);
@@ -610,9 +624,13 @@ function odpoved(G: Hra, u: Unit, id: string, kus?: St): Odp {
       S.nrg = clamp(S.nrg - 14, 0, 100);
       zrusUc('svedomi');
       povest('f:verici', 5);
+      pohrbeno(G, c);
     }
-    const r = splnPrani(G, c, kus);
+    const predal = c.prani === 'vec' || c.prani === 'lek',
+      r = splnPrani(G, c, kus);
     if (!r) return { t: 'A kde to máš?' };
+    // předaná věc je dar, ať o ni prosil, nebo ne
+    if (predal) obdarovan(c.id);
     const x = zjisti(2);
     audio.sfx('loot_rare');
     return {

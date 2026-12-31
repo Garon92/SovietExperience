@@ -830,6 +830,18 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       // vlak: kolik paliva zbude v cíli, ať nikdo nedojede s prázdným tendrem, aniž by o tom věděl
       zbyde = ok && c.auto?.vag?.length && c.pal && !c.sucho ? D.zbudePaliva(c.auto, c, nal?.L) : null,
       zas = ok ? D.zeZasoby(c, nal?.L) : [],
+      /** čím se opravdu topí, když to není jen to, co má vůz v popisu */ smes = c.pal ? D.smesPaliva(c) : [],
+      zCizich = smes.filter(q => q.cizi > 0),
+      nahrada = smes.filter(q => q.i !== c.pal![0]),
+      /** topí se jen náhražkou, třeba dřevem místo uhlí: počítá se tedy v ní */ jenJine =
+        smes.length === 1 && nahrada.length && !c.sucho ? smes[0] : null,
+      /** co by přidala svěřená zásilka, kdyby to hráč dovolil */ dovol = c.ne
+        ? []
+        : S.topSv
+          ? zCizich.map(q => [q.i, q.cizi] as [string, number])
+          : malo || c.sucho
+            ? D.zNakladu(c)
+            : [],
       // četu jde poslat jen odtud, kde je koho poslat
       hlas = hl().L.find(q => q.st && !kruh(q) && cilH(q) === id),
       ch = hlas ? chteji(hlas, c.auto || null) : [],
@@ -873,7 +885,17 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         !naVlaku() && c.auto?.vag?.length && !nejdeNastoupit(c.auto)
           ? `<button class="tb ${S.uvnitr === 0 ? '' : 'on'}" data-uvn ${T('Jet uvnitř', 'Cestu strávíš ve svých vagonech. Vypnuté: pojede se rychle po mapě.')}>${ic('train')}Jet uvnitř</button>`
           : ''
-      }${c.jizdne != null ? zavazadla() : ''}</div>
+      }${c.jizdne != null ? zavazadla() : ''}${
+        S.topSv || dovol.length
+          ? `<button class="tb ${S.topSv ? 'on' : ''}" data-topsv ${T(
+              'Přitopit svěřeným nákladem',
+              S.topSv
+                ? 'Na téhle cestě smí do pece i to, co vezeš zákazníkovi. Klik: nechat to být.'
+                : 'Sám od sebe náklad nikdo nespálí. Klik: na téhle cestě smí do pece i ten, a zákazníkovi pak bude chybět.',
+              dovol.map(([i, n]) => [`${it(i).cs} pro zákazníka`, `−${kusu(n)}`, -1] as [string, string, number])
+            )}>${ic('fire')}${S.topSv ? 'Topí se zásilkou' : 'Přitopit zásilkou'}${dovol.length ? ` · ${dovol.map(([, n]) => kusu(n)).join(' + ')}` : ''}</button>`
+          : ''
+      }</div>
       ${jinym?.ne ? `<div class="neb jin">${ic(jinym.ic)}<span>${jinym.cs}: ${jinym.ne}</span></div>` : ''}
       ${c.ne ? `<div class="neb">${ic('x')}<span>${c.ne}</span>${c.zed && c.zed !== id && c.zed !== zde ? `<button class="tb" data-zed>${ic('train')}Dojet tam</button>` : ''}</div>` : smrt ? `<div class="neb" ${T('Tahle cesta tě zabije', dop.rany ? 'Nejdřív se ošetři.' : c.necha.length ? 'Teplé věci se už do batohu nevejdou. Něco z něj vylož.' : 'Pomůže teplejší oblečení, víc jídla v batohu, nebo auto.')}>${ic('skull')}Tohle bys nepřežil${S.zena ? 'a' : ''}</div>` : ''}
       ${oKolejich(c, id)}${
@@ -950,6 +972,9 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                   [c.pal[0] === 'kanystr' ? 'spálí kanystrů' : c.sucho ? 'bylo by třeba' : 'spálí', kusu(c.sucho?.n ?? c.pal[1])],
                   ...(c.sucho ? [['zdrží to', jak(c.sucho.dni)] as [string, string]] : []),
                   ['máš', kusu(c.pal[2])],
+                  // místo uhlí i dřevo: je vidět, co opravdu shoří a kolik toho je
+                  ...(nahrada.length ? smes.map(q => [`shoří ${it(q.i).cs.toLowerCase()}`, kusu(q.n)] as [string, string]) : []),
+                  ...zCizich.map(q => ['z toho svěřené', kusu(q.cizi), -1] as [string, string, number]),
                   ...(it(c.pal[0]).food && O.poRuce(c.pal[0]) > c.pal[2]
                     ? [['zamčené zůstane', O.poRuce(c.pal[0]) - c.pal[2]] as [string, number]]
                     : []),
@@ -966,7 +991,16 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
                     : [])
                 ],
                 nal?.ne || undefined
-              )}>${ic(c.pal[0] === 'uhli' ? 'uhli' : c.pal[0] === 'maso' ? 'meat' : 'fuel')}<span>${it(c.pal[0]).cs.toLowerCase()}</span><b>${kusu(c.pal[2])}/${kusu(c.sucho?.n ?? c.pal[1])}</b></div>${zbyde && zbyde.km < 100 ? `<div class="z" ${T('Dojedeš bez paliva', `V cíli zbude ${zbyde.n ? 'sotva něco' : 'nula'}. Dál se vlak povleče, dokud palivo nekoupíš nebo nenaložíš.`)}>${ic('fuel')}<span>zbude</span><b>${zbyde.n ? kusu(Math.round(zbyde.n * 10) / 10) : 'nic'}</b></div>` : ''}`
+              )}>${ic(c.pal[0] === 'uhli' ? 'uhli' : c.pal[0] === 'maso' ? 'meat' : 'fuel')}<span>${smes.length > 1 ? 'topivo' : it(nahrada[0]?.i || c.pal[0]).cs.toLowerCase()}</span><b>${jenJine ? `${kusu(D.doPece(jenJine.i))}/${kusu(jenJine.n)}` : `${kusu(c.pal[2])}/${kusu(c.sucho?.n ?? c.pal[1])}`}</b></div>${zbyde && zbyde.km < 100 ? `<div class="z" ${T('Dojedeš bez paliva', `V cíli zbude ${zbyde.n ? 'sotva něco' : 'nula'}. Dál se vlak povleče, dokud palivo nekoupíš nebo nenaložíš.`)}>${ic('fuel')}<span>zbude</span><b>${zbyde.n ? kusu(Math.round(zbyde.n * 10) / 10) : 'nic'}</b></div>` : ''}`
+            : ''
+        }
+        ${
+          zCizich.length
+            ? `<div class="z" ${T(
+                'Ze svěřeného nákladu',
+                'Tohle patří zákazníkovi. Bude mu to chybět, dokud to do termínu nedoplníš.',
+                zCizich.map(q => [it(q.i).cs, `−${kusu(q.cizi)}`, -1] as [string, string, number])
+              )}>${ic('crate')}<span>svěřené</span><b>${kusu(zCizich.reduce((n, q) => n + q.cizi, 0))}×</b></div>`
             : ''
         }
         ${
@@ -1099,6 +1133,12 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       }
       if (t.closest('[data-zavaz]')) {
         prepniZavazadla();
+        return pick(id, false);
+      }
+      if (t.closest('[data-topsv]')) {
+        if (S.topSv) delete S.topSv;
+        else S.topSv = 1;
+        audio.sfx('click', { vol: 0.5 });
         return pick(id, false);
       }
       if (t.closest('[data-uvn]')) {

@@ -1,10 +1,11 @@
 // Sliby: co hráč komu slíbil, jak daleko je a co za to dostane, až člověk přijde poděkovat.
 import { oken } from './obyvatele';
-import { popisUkol, ukolCs } from './adresa';
+import { adresa, odstehovany, popisUkol, ukolCs } from './adresa';
+import { jmeno } from '../data/jmena';
 import { konecParu } from './vztahy';
 import type { Hra } from './base';
 import { S, Clovek, Ukol, St, mk, add, take, zaplat, svoje, jeZam, zRuky, has, it, dayN, clamp, stat, cityS } from '../core/state';
-import { R, hash } from '../core/rng';
+import { R, hash, rng } from '../core/rng';
 import { ITEMS } from '../data/items';
 import { MESTO } from '../data/cities';
 import { PRN, RYS, CO_CHCE } from '../data/lide';
@@ -75,6 +76,34 @@ export function slibChce(c: Clovek): string {
   }
   return '';
 }
+/** Po hledaném zůstaly v bytě jeho věci, nebo vzkaz. Kdo žije, ten tam prostě je. */
+function stopa(G: Hra, u: Ukol) {
+  const [b, s, f, n] = u.key!.split('/');
+  if (u.osud === 'zije') return;
+  const cs = `${u.osud === 'mrtvy' ? 'Věci' : 'Vzkaz'}: ${u.jm}`,
+    patro = `pytel|${b}/${s}/${f}|`;
+  if (Object.keys(G.c.boxes).some(k => k.startsWith(patro) && k.split('|')[3] === cs)) return;
+  G.c.boxes[`${patro}?${n}|${cs}`] = u.osud === 'mrtvy' ? [mk('hodinky', 1), mk('zapalky', 1)] : [mk('tusonka', 1)];
+}
+/** Koho hráč hledá a zrovna před ním stojí. */
+export const hledany = (G: Hra, id: string): Ukol | undefined =>
+  L().find(u => u.k === 'najit' && !u.hot && u.osud === 'zije' && u.mesto === S.city && G.c.adr?.[u.key!] === id);
+/** Našlo se to, co po něm zůstalo, nebo on sám. */
+export function nalezen(G: Hra, u: Ukol) {
+  const zle = u.osud === 'mrtvy';
+  if (zle) u.zle = 1;
+  if (u.osud === 'zije') povest('m', 4);
+  G.ui.toast(
+    zle ? 'Je tu. Už tři týdny.' : u.osud === 'zije' ? 'Žije! Posíláš ho domů' : 'Jen vzkaz: ODEŠEL JSEM NA JIH',
+    zle ? 'hrob' : u.osud === 'zije' ? 'heart' : 'note',
+    zle ? -1 : 1
+  );
+  zapis(
+    zle ? 'hrob' : u.osud === 'zije' ? 'heart' : 'note',
+    `${u.jm}: ${zle ? 'už se nevrátí' : u.osud === 'zije' ? 'žije a jde domů' : 'odešel na jih'}${u.kde ? ' · ' + u.kde : ''}`
+  );
+  splnen(G, u);
+}
 /** Hráč něco slíbí. Vrátí větu, kterou člověk odpoví. */
 export function slib(G: Hra, c: Clovek): string {
   if (slibNe(c, G)) return uHrace(c.id) ? 'Teď ne. Až na to bude místo.' : 'Nech to být. Už tu nikdo z nich není.';
@@ -103,10 +132,26 @@ export function slib(G: Hra, c: Clovek): string {
       mesto: odVlaku(S.city),
       od: S.t
     };
+  // vrátit se pro poděkování se dá, jen když hráč ví kam
+  const dum = c.id.startsWith(S.city + '/') ? c.id.slice(S.city.length + 1).replace(/~+$/, '') : '';
+  if (/^\d+\/\d+\/-?\d+\/\d+$/.test(dum)) u.dum = [dum, adresa(G, dum)];
+  if (k === 'najit') {
+    const x = R();
+    u.osud = x < 0.4 ? 'mrtvy' : x < 0.75 ? 'zije' : 'vzkaz';
+    u.jm = jmeno(c.kraj || 'stred', false, rng(hash(u.id))).split(' ')[0];
+  }
   if (k === 'vzkaz' || k === 'najit') {
     u.key = G.volnyByt() || undefined;
+    // stopa po někom, kdo tu už není, leží radši tam, kde se nebydlí
+    for (
+      let i = 0;
+      i < 12 && u.key && u.osud && u.osud !== 'zije' && G.occ(...(u.key.split('/').map(Number) as [number, number, number, number])) !== 'nic';
+      i++
+    )
+      u.key = G.volnyByt() || u.key;
     if (!u.key) return 'Teď ne. Zítra.';
-    if (k === 'vzkaz') G.adresat(u.key);
+    if (k === 'vzkaz' || u.osud === 'zije') G.adresat(u.key);
+    if (k === 'najit') stopa(G, u);
     popisUkol(G, u);
   }
   if (k === 'domu') {
@@ -192,6 +237,14 @@ const splnen = (G: Hra, u: Ukol) => {
     2
   );
 };
+/** Hrob je vykopaný: zůstane po něm na hřbitově jméno, ke kterému se dá přijít se svíčkou. */
+export function pohrbeno(G: Hra, c: { id: string; kraj?: string }) {
+  const r = rng(hash('hrob' + c.id + dayN())),
+    jm = jmeno(c.kraj || 'stred', r.ch(0.4), r);
+  if (!G.pohrbi(jm)) return;
+  zapis('hrob', `${jm}: hrob je na hřbitově`);
+  G.ui.toast(`${jm} má na hřbitově hrob. Dá se tam zapálit svíčka`, 'hrob');
+}
 /** Člověk zemřel: hotový slib se uzavře a domů už ho nikdo nedoveze. Ostatní sliby se dají dodržet i tak. */
 export function poSmrti(id: string) {
   konecParu(id);
@@ -212,18 +265,31 @@ export const vUkolech = {
   byt(G: Hra, key: string) {
     for (const u of L())
       if (u.key === key && !u.hot && u.mesto === S.city && u.k !== 'vzkaz' && !u.hl) {
-        if (u.k === 'najit') {
-          const x = R();
-          G.ui.toast(
-            x < 0.4 ? 'Je tu. Už tři týdny.' : x < 0.75 ? 'Žije! Posíláš ho domů' : 'Jen vzkaz: ODEŠEL JSEM NA JIH',
-            x < 0.4 ? 'hrob' : x < 0.75 ? 'heart' : 'note',
-            x < 0.4 ? -1 : 1
-          );
-          if (x < 0.4) u.zle = 1;
-          if (x < 0.75 && x >= 0.4) povest('m', 4);
+        if (u.k !== 'najit') {
+          splnen(G, u);
+          continue;
         }
-        splnen(G, u);
+        u.jm ||= jmeno('stred', false, rng(hash(u.id))).split(' ')[0];
+        // o život mohl přijít i mezitím: potom po něm zůstanou jen věci
+        if (!u.osud || (u.osud === 'zije' && odstehovany(G, key))) u.osud = 'mrtvy';
+        if (u.osud === 'zije') {
+          const q = G.units.find(q => q.npc?.id === G.c.adr?.[key] && q.st !== 'mrtvy');
+          if (q) G.ui.float(q.head, 'Kdo je tam?', '#ffd9a0');
+        } else {
+          stopa(G, u);
+          G.bags();
+        }
       }
+  },
+  /** Hráč otevřel hromádku: jsou to věci hledaného, nebo vzkaz po něm? */
+  hromadka(G: Hra, id: string) {
+    const [p, kde, , cs] = id.split('|');
+    if (p !== 'pytel') return;
+    const u = L().find(
+      u =>
+        u.k === 'najit' && !u.hot && u.mesto === S.city && u.key?.startsWith(kde + '/') && cs === `${u.osud === 'mrtvy' ? 'Věci' : 'Vzkaz'}: ${u.jm}`
+    );
+    if (u) nalezen(G, u);
   },
   den(G: Hra) {
     for (const u of L()) {

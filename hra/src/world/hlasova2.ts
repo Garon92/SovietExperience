@@ -75,6 +75,7 @@ export const JIZNI: Record<string, DefH> = {
     );
     m.vec('sane_naklad', k[0] + 6, k[1] + 6, 0.7);
     m.vec('lucerna', k[0] - 4, k[1] + 1, 0, { on: !po });
+    m.vec('teplomer', k[0] + 3, k[1] + 1, 0);
     m.pesina([m.w - 16, z], [80, 60], [58, 48], k);
     m.poli('smrk', q(2, 2, m.w - 2, 16), 22);
     m.poli('ledove_bloky', q(6, 44, 60, z - 4), 6);
@@ -359,7 +360,7 @@ export const JIZNI: Record<string, DefH> = {
         // bříza to dlouho nevydržela
         pryc(m, 'briza', 52, 28, 1, false);
         m.vec('parez', 52, 28);
-        if (!h.dar) m.vec('klady', 60, 31, 0.6);
+        m.vec('klady', 60, 31, 0.6);
       });
     m.poli('smrk', q(2, 2, m.w - 2, 14), 26);
     m.poli('smrk', q(2, 42, 40, z - 4), 20);
@@ -781,8 +782,8 @@ export const JIZNI: Record<string, DefH> = {
       [52, 43]
     ]);
     m.vec('sudy_nafty', 90, 42);
-    m.voda(36, 48, 46, 53, false);
-    m.voda(60, 47, 66, 51, false);
+    m.voda(36, 48, 46, 53, false, 'kaluz');
+    m.voda(60, 47, 66, 51, false, 'kaluz');
     m.pas('slunecnice', 16, 16, 100, 16, 4.6, 0, { sance: 0.8 });
     m.pas('slunecnice', 16, 20, 100, 20, 4.6, 0, { sance: 0.8 });
     if (!po) bok(m, () => m.vec('traktor', 98, 46, 2.5));
@@ -993,7 +994,7 @@ export const JIZNI: Record<string, DefH> = {
     m.dlazba(22, 14, 78, 44, 250);
     // vypuštěný bazén: na dně stojí ponorka na suchu
     if (h.v === 2) m.drzi(26, 18, 74, 34);
-    else m.voda(26, 18, 74, 34, false);
+    else m.voda(26, 18, 74, 34, false, 'bazen');
     m.vec('ponorka', 50, 26, 0, { on: !po, free: true });
     m.pas('zabradli', 28, 36.5, 72, 36.5, 4, 0, { sance: 0.9 });
     klic(m, 52, 40);
@@ -1009,6 +1010,8 @@ export const JIZNI: Record<string, DefH> = {
     );
     m.vec('radar', 28, 50, 0, { on: false });
     m.vec('sibenice_vlajka', 60, 46, 0, { on: false });
+    // periskop vymontovaný z cvičné ponorky
+    m.vec('periskop_dvur', 56, 41, 0);
     na(m, 'kotva', [
       [44, 46],
       [68, 46]

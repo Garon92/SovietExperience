@@ -78,6 +78,7 @@ export interface Estate {
   /** kolik domů má celé město, ne jen tahle čtvrť */ cele?: number;
   /** druh malého místa */ typ?: string;
   voda?: [number, number, number, number][];
+  /** voda, ve které nic nežije: kde je a co se z ní dá vytáhnout */ mrtva?: [number, number, number, number, MrtvaVoda][];
   /** krátery: střed a poloměr díry */ kratery?: [number, number, number][];
   /** voda zamrzla a unese člověka */ led?: boolean;
   /** pruh volné vody v ledu: odtud v zimě vyplouvají lodě */ kanal?: [number, number, number, number][];
@@ -131,6 +132,8 @@ export interface Trat {
   /** konec v poli: tudy se odjíždí (malé a velké a) */ ven: [boolean, boolean];
   /** širá trať bez nástupiště: vlaky jen projíždějí */ holo?: 1;
 }
+/** Voda bez ryb: stará bota z kaluže, mince z bazénu, sůl ze solných polí. */
+export type MrtvaVoda = 'kaluz' | 'bazen' | 'sul';
 export type HaldaDruh = 'halda_uhli' | 'halda_srot' | 'halda_ruina' | 'halda_med' | 'halda_polom' | 'halda_letadla';
 /** Je tady celý rok voda, i když ji v zimě kryje led? Zatopená ulice se nepočítá, ta je jen po kotníky. */
 export const podLedem = (E: Pick<Estate, 'voda' | 'melko'>, x: number, z: number) => {

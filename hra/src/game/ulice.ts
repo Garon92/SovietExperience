@@ -13,6 +13,7 @@ import { rng, hash, clamp } from '../core/rng';
 import type { Stav } from '../world/pridane';
 import { FOES } from '../data/rules';
 import { makeNpc } from './people';
+import { zacni } from './cinnost';
 import { kupciDoma } from './vysilani';
 import { maDomov, prvni, stavM } from './svet';
 /** kdo, váha, přírůstek za nebezpečí, od, do, jen v noci (1) nebo ve dne (2) */
@@ -481,6 +482,7 @@ function chodci(G: Game, st: Stav, mimo?: (x: number, z: number) => boolean) {
         u.spd = 1.35;
       }
       if (ry != null) u.ry = u.tr = ry;
+      return u;
     },
     n = Math.round((1.5 + st.lide / 22) * clamp((110 - st.strach) / 70, 0.3, 1.3) * (noc ? 0.55 : 1) * (storm() > 0.45 ? 0.3 : 1));
   for (let k = 0; k < Math.min(7, n); k++) {
@@ -495,14 +497,35 @@ function chodci(G: Game, st: Stav, mimo?: (x: number, z: number) => boolean) {
     }
   }
   if (st.jidlo < 40 && !noc) {
-    // fronta: stojí za sebou a nikdo přesně neví na co
-    for (let t = 0; t < 60; t++) {
-      const a = x + r.int(-10, 8),
-        b = z + r.int(-8, 8),
-        m = st.jidlo < 25 ? 6 : 4;
-      if (![...Array(m).keys()].every(i => volne(a + i, b))) continue;
-      for (let i = 0; i < m; i++) dej(`f${d}:${i}`, [a + i, b], false, -Math.PI / 2);
-      break;
-    }
+    // fronta: od výdejního okénka se táhne řada, každý kouká předchozímu na záda a nikdo přesně neví, na co stojí
+    const P = G.street.find(u => u.id === 'trh') || { x, z },
+      kolik = st.jidlo < 25 ? 6 : 4,
+      smery: P2[] = [
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+        [0, -1]
+      ],
+      rada = (m: number): P2[] | null => {
+        let nej: P2[] | null = null,
+          nd = 1e9;
+        for (let q = -3; q <= 3; q++)
+          for (let w = -3; w <= 3; w++)
+            for (const [a, b] of smery) {
+              const o = Math.hypot(q, w),
+                // řada vede od okénka pryč, ne kolem obchodníka
+                vz = o + (q * a + w * b < 0 ? 4 : 0) + r() * 0.6,
+                M = [...Array(m).keys()].map(i => [P.x + q + a * i, P.z + w + b * i] as P2);
+              if (o >= 1 && vz < nd && M.every(p => volne(...p))) ((nd = vz), (nej = M));
+            }
+        return nej;
+      },
+      M = rada(kolik) || rada(3) || [];
+    M.forEach((p, i) => {
+      const [a, b] = i ? M[i - 1] : [P.x, P.z],
+        u = dej(`f${d}:${i}`, p, false);
+      // kdo čeká, ten má co dělat: od řady ho neodvolá oheň, lavička ani lopata
+      if (u) zacni(u, i && r.ch(0.25) ? 'kouri' : 'idle', Math.atan2(a - p[0], b - p[1]));
+    });
   }
 }

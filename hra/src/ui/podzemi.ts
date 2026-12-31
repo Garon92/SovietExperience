@@ -313,7 +313,7 @@ function nalez(ui: Ui) {
     if (ui.cur || G.mode !== 'volno') return;
     ui.popAt(
       [b[0], q.F.y + 2.3, b[1]],
-      `<h3>${ic('star')}${D.srdce.cs}</h3><div class="pp pdn"><p>${D.srdce.tx}</p><div class="m">${got.map(s => `<span ${T(it(s).cs, '')}>${im(s.i)}${s.n > 1 ? s.n + '×' : ''}</span>`).join('')}</div></div>`,
+      `<h3>${ic('star')}${D.srdce.cs}</h3><div class="pp pdn"><p>${P.srdceTx(G.c, q.d)}</p><div class="m">${got.map(s => `<span ${T(it(s).cs, '')}>${im(s.i)}${s.n > 1 ? s.n + '×' : ''}</span>`).join('')}</div></div>`,
       'podz'
     );
   }, 3600);

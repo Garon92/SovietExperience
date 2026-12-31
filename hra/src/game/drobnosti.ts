@@ -12,6 +12,7 @@ import { MESTO } from '../data/cities';
 import { audio } from '../audio/audio';
 import { obytny, jeDum, jmenoDomu } from '../world/domy';
 import type { Bld } from '../world/panelak';
+import type { MrtvaVoda } from '../world/estate';
 import { cvic } from './vyvoj';
 import { zapis } from './denik';
 import { dejUc } from './ucinky';
@@ -145,6 +146,43 @@ export function vyfot(G: Hra): boolean {
 /** Jak daleko je nejbližší voda (řeka, přístav, moře). */
 export const kVode = (G: Hra) =>
   Math.min(1e9, ...(G.city.voda || []).map(([a, b, c, d]) => Math.hypot(Math.max(a - G.me.x, 0, G.me.x - c), Math.max(b - G.me.z, 0, G.me.z - d))));
+/** Voda, u které hráč stojí, když v ní nic nežije: kaluž, bazén, solné pole. */
+export function mrtvaVoda(G: Hra): MrtvaVoda | undefined {
+  const d = (v: readonly (number | string)[]) => Math.hypot(Math.max(+v[0] - G.me.x, 0, G.me.x - +v[2]), Math.max(+v[1] - G.me.z, 0, G.me.z - +v[3])),
+    [m] = [...(G.city.mrtva || [])].sort((a, b) => d(a) - d(b));
+  return m && d(m) <= kVode(G) + 0.01 ? m[4] : undefined;
+}
+/** Co se vytáhne z vody bez ryb. Hráč to ví dřív, než hodí: ryby tu nejsou a trvá to jen chvíli. */
+const ZE_DNA: Record<MrtvaVoda, { t: string; co: Record<string, number>; mince?: number }> = {
+  kaluz: { t: 'V kaluži ryby nejsou. Na dně něco leží', co: { nic: 45, holinky: 14, srot: 30, lano: 6, klice: 5 } },
+  bazen: { t: 'V bazénu ryby nejsou. Na dně se něco leskne', co: { nic: 40, klice: 6, sklo: 8 }, mince: 46 },
+  sul: { t: 'V soli ryby nežijí. Háček drhne o dno', co: { nic: 34, sul: 40, srot: 16, lano: 6 } }
+};
+async function zeDna(G: Hra, m: MrtvaVoda) {
+  const Z = ZE_DNA[m];
+  G.ui.toast(Z.t, 'ryby');
+  G.lock = true;
+  G.me.play('sit');
+  audio.sfx('splouch');
+  const ok = await G.ui.busy(2200, 'Taháš háček po dně');
+  G.lock = false;
+  G.me.play('idle');
+  if (!ok || G.mode !== 'volno') return;
+  G.pass(20, { rest: true });
+  if (G.poSmrti()) return;
+  pouzij('ryby');
+  const x: string = R.w({ ...Z.co, ...(Z.mince ? { mince: Z.mince } : {}) } as Record<string, number>);
+  if (x === 'nic') return void G.ui.toast('Jen bahno', 'ryby');
+  if (x === 'mince') {
+    const n = R.int(1, 3);
+    kapsa(n);
+    G.ui.float(G.me.head, `+${n} ₽`, '#ffd86a');
+    return void audio.sfx('loot');
+  }
+  add(S.inv, mk(x, 1));
+  audio.sfx('loot');
+  G.ui.toast('Vytáhl' + (S.zena ? 'a' : '') + ' jsi: ' + it(x).cs, 'ryby');
+}
 /** Proč se tu teď chytat nedá; '' = dá. Ptá se napřed, ať udice kvůli odmítnutí nikam neputuje. */
 export function nechyta(G: Hra): string {
   if (G.floor) return 'Tady nic neplave';
@@ -156,6 +194,8 @@ export function nechyta(G: Hra): string {
 export async function ryby(G: Hra) {
   const ne = nechyta(G);
   if (ne) return void G.ui.toast(ne, 'ryby', -1);
+  const m = mrtvaVoda(G);
+  if (m) return zeDna(G, m);
   G.lock = true;
   G.me.play('sit');
   audio.sfx('splouch');

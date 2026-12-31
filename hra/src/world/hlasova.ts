@@ -74,7 +74,7 @@ export function rozbij(m: Stavitel, k: string, x: number, z: number, n = 1) {
 /** Kde u jezera stojí druhé letadlo. */
 const AN2_TADY: P2 = [84, 40];
 /** Dárek, který si hráč odvezl domů, má v místech jiný tvar nebo tu po vyřešení zůstává. */
-const JINAK: Record<string, string> = { cisterna: 'vagon_cisterna' },
+const JINAK: Record<string, string> = { cisterna: 'vagon_cisterna', tryska: 'stupen_rakety' },
   ZUSTANE = new Set(['ural3', 'asie0', 'asie1', 'jih5', 'dalny2', 'kavkaz4', 'kazach4', 'stred0', 'pobalti0']);
 /** Co stojí doma jako dárek, to z místa zmizelo. */
 export function odvezeno(m: Stavitel, id: string, k: Konec) {
@@ -947,10 +947,11 @@ export const SEVERNI: Record<string, DefH> = {
       [k[0] - 8, k[1] + 3],
       [k[0] - 11, k[1]]
     ]);
-    na(m, 'susak_ryb', [
+    // šňůry s botami: kdo svoje pozná, ten si je vezme
+    na(m, 'snura_bot', [
       [k[0] + 8, k[1]],
-      [k[0] + 12, k[1]],
-      [k[0] + 16, k[1]]
+      [k[0] + 13, k[1]],
+      [k[0] + 18, k[1]]
     ]);
     m.vec('pec_tone', k[0] + 4, k[1] + 1, 0, { on: true });
     na(

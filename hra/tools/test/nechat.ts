@@ -183,10 +183,10 @@ for (const [min, r9, zb762, zb9] of [
 for (const typ of ['parni', 'vlak', 'motorova'])
   for (const min of [0, 20])
     for (const vAute of [0, 20])
-      for (const chybi of [0, 6]) {
+      for (const tolik of [0, 6]) {
         const { G, a } = kolej('vorkuta', ['sluzba']),
           pal = typ === 'parni' ? 'uhli' : typ === 'motorova' ? 'kanystr' : 'ropa',
-          co = `${typ}, nechat ${min}, v autě ${vAute}, chybí ${chybi}`;
+          co = `${typ}, nechat ${min}, v autě ${vAute}, chybí ${tolik}`;
         S.parta = [];
         a.t = typ;
         Object.assign(S, { inv: [], store: [kusy(pal, 20)], umi: [], uvnitr: 1, food: 60, water: 90, warm: 90, nrg: 90, hp: 90 });
@@ -194,7 +194,11 @@ for (const typ of ['parni', 'vlak', 'motorova'])
         a.nak = [kusy(pal, 240), kusy('chleb', 20)];
         const zil = auto('zil', 'z', 'vorkuta', { nak: vAute ? [kusy(pal, vAute)] : [] });
         if (vAute) S.auta.push(zil);
-        a.nak[0] = kusy(pal, Math.ceil(planCesty(G, 'inta', a, 'vorkuta').pal![1]) - chybi);
+        // motorová drezína spálí jen pár kanystrů: chybět jich může nejvýš tolik, kolik jich chce
+        const treba = Math.ceil(planCesty(G, 'inta', a, 'vorkuta').pal![1]),
+          chybi = Math.min(tolik, treba);
+        a.nak[0] = kusy(pal, treba - chybi);
+        if (treba === chybi) a.nak.shift();
         const c = planCesty(G, 'inta', a, 'vorkuta'),
           { L } = nalozit(a, c),
           rekl = zeZasoby(c, L).reduce((n, q) => n + q[1], 0);

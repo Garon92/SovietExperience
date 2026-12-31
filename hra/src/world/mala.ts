@@ -770,7 +770,7 @@ export const LAYOUT: Record<string, Def> = {
         z = m.h - 12;
       prijezd(m, z, { hlina: true });
       // hladina až vzadu, blíž je jen pevná solná kůra
-      m.voda(0, 22, 14, z - 6, s.led);
+      m.voda(0, 22, 14, z - 6, s.led, 'sul');
       m.solna(13, 21, 41, z - 5);
       const d = m.dum('sklad', 48, 6, 0),
         t = m.dum('tovarna', 6, 5, 0) || m.dum('stodola', 6, 5, 0),

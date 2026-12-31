@@ -134,7 +134,7 @@ export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { 
       id: ['u', k, x.toFixed(1), z.toFixed(1)].join('@'),
       bylo: 'u' + L.boxes.length,
       kind: k as PropKind,
-      cs: d.cs,
+      cs: k === 'hrob' && o.txt ? 'Hrob: ' + o.txt : d.cs,
       x: a,
       z: b,
       w,
@@ -144,6 +144,25 @@ export function pridej(E: Estate, k: string, x: number, z: number, ry = 0, o: { 
       h: d.h
     });
   return E.props.length - 1;
+}
+/** Kam se pohřbívá: ke hrobům, které tu už jsou, ke kostelu, a kde není nic z toho, na okraj města pod stromy. */
+export function mistoHrobu(E: Estate, vyhni?: (x: number, z: number) => boolean): P2 | null {
+  const H = E.props.filter(p => (p.k as string) === 'hrob' && !p.off),
+    // největší hřbitov je ten, kde je v okolí nejvíc dalších hrobů
+    h = H.map(p => [H.filter(q => Math.hypot(q.x - p.x, q.z - p.z) < 14).length, p] as const).sort((a, b) => b[0] - a[0])[0]?.[1],
+    K = E.blds.find(b => /kostel|kaple|cerkev/.test(b.kind)),
+    kn = K && E.entries.find(e => e.b === K.id)?.out,
+    kde: P2 = h ? [h.x, h.z] : kn ? [kn[0], kn[1]] : [E.w * 0.86, E.h * 0.14];
+  return najdiMisto(E, 'hrob', kde[0], kde[1], { max: 60, vyhni });
+}
+/** Hrob se jménem. Svíčku na něj dává až hráč. Vrátí jeho pořadí, nebo -1. */
+export function hrobDo(E: Estate, q: Nove, vyhni?: (x: number, z: number) => boolean): number {
+  if (q[1] < 0) {
+    const m = mistoHrobu(E, vyhni);
+    if (!m) return -1;
+    [q[1], q[2]] = m;
+  }
+  return pridej(E, 'hrob', q[1], q[2], q[3], { txt: q[4] });
 }
 /** Které dlaždice drží díra po bombě. */
 export function dlazdiceKrateru(E: Estate, [x, z, d]: [number, number, number]): number[] {
@@ -341,6 +360,10 @@ export function dopln(
     if (p) pridej(E, 'kolonka', p[0], p[1]);
   }
   for (const q of o.nove || []) {
+    if (q[0] === 'hrob') {
+      hrobDo(E, q, dvur);
+      continue;
+    }
     if (q[4] !== undefined && PROPS[q[0] as PropKind]) {
       stavbaNaMisto(E, q, dvur);
       continue;

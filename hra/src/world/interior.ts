@@ -381,6 +381,7 @@ export class Floor {
       /** co stojí na kartonu, který visí v okénku staré nádražní pokladny */ karton?: string;
       /** plán tohohle města na zeď radnice: velikost a domy, ve kterých už někdo byl nebo se v nich svítí */ plan?: string;
       /** co je dnes ráno v přepravce ve skleníku: „okurky:2,brambory:2“ */ sklizen?: string;
+      /** kde na plánu v krytu svítí výlez a domov: '0.31,0.62;0.5,0.4' */ svetla?: string;
       /** podzemí pod městem: jde agregát, je odčerpáno, je hráčovo srdce */ pz?: { sv?: 1; vo?: 1; sr?: 1 };
       /** v hráčově bytě ještě nejde proud: lampy jsou tmavé */ bezProudu?: boolean;
       /** čím svítí okno bytu: teplá = lidé, MODRA = televize, nic = tma */ svetlo?: (flat: number) => number | undefined;
@@ -670,6 +671,7 @@ export class Floor {
     if (o.vytah !== undefined && f >= 0 && !this.puts.some(p => p.k === 'vytah')) this.naPodestu('vytah', 'v', !!o.vytah);
     if (o.tv) this.naPodestu('tv_vchod', 'tv', true);
     if (o.sklizen) for (const p of this.puts) if ((p.k as string) === 'bedna_sklizne') p.txt = o.sklizen;
+    if (o.svetla) for (const p of this.puts) if (p.k === 'ps_kryt') p.txt = o.svetla;
     if (o.plan) for (const p of this.puts) if (p.k === 'plan_ulic') p.txt = o.plan;
     if (o.karton) for (const p of this.puts.filter(p => p.k === 'pokladna').slice(0, 1)) ((p.txt = o.karton), (p.on = false));
     for (const [n, w] of okna) if (w !== undefined) this.rozsvit(n, w === MODRA ? 0x8fc7ff : undefined);

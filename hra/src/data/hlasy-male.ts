@@ -853,7 +853,7 @@ export const MALE: Maly[] = [
     ],
     kul: ['vrak', 'ohniste'],
     obd: [0, 3],
-    dar: ['pneu', 'Pneumatika na provaze. Děti v ní lítají nad závějí.']
+    dar: ['houpacka_pneu', 'Pneumatika na provaze. Děti v ní lítají nad závějí.']
   },
   {
     id: 'kopani',

@@ -1035,13 +1035,13 @@ export const PODZEMNI: Record<PodzProp, Kr> = {
     }
     sud(g, 0.2, 0.5, DR);
   },
-  ps_kryt(g) {
-    // skleněný plán města: ulice svítí, jediný dům bliká oranžově
+  ps_kryt(g, _r, o) {
+    // skleněný plán města: ulice svítí, oranžově bliká dům, kterým se odtud leze, a zeleně domov
     for (const x of [-2.3, 2.3]) kv(g, x, 0, -1.2, 0.14, 2.6, 0.3, worn('#4c5a50', 0.2));
     kv(g, 0, 2.46, -1.2, 4.7, 0.14, 0.3, worn('#4c5a50', 0.2));
     kv(g, 0, 0, -1.2, 4.7, 0.6, 0.4, worn('#4c5a50', 0.2));
     kv(g, 0, 0.6, -1.24, 4.5, 1.88, 0.04, '#0d2420', { plain: true, e: 0.25 });
-    const [u, ue] = zar('#7fe8b8', 0.95);
+    const [u, ue] = zar('#7fe8b8', 0.5);
     for (let i = 0; i < 7; i++) {
       const x = -2 + i * 0.62 + 0.14 * Math.sin(i * 3);
       nos(g, [x, 0.68, -1.21], [x + 0.14 * Math.cos(i), 2.4, -1.21], 0.018, 0.006, u, { e: ue });
@@ -1051,7 +1051,7 @@ export const PODZEMNI: Record<PodzProp, Kr> = {
       nos(g, [-2.15, y + 0.05 * Math.sin(i * 2), -1.21], [2.15, y + 0.1 * Math.cos(i * 2), -1.21], 0.018, 0.006, u, { e: ue });
     }
     // řeka
-    const [rk, re] = zar('#4aa8e0', 0.9),
+    const [rk, re] = zar('#4aa8e0', 0.5),
       Q = crv(
         [
           [-2.2, 1.9, -1.206],
@@ -1068,8 +1068,33 @@ export const PODZEMNI: Record<PodzProp, Kr> = {
         y = 0.74 + ((i * 0.377) % 1) * 1.6;
       kv(g, x, y, -1.206, 0.09, 0.06, 0.008, '#2c5248', { plain: true, e: 0.3 });
     }
-    svitidlo(g, 0.42, 1.36, -1.18, 0.075, '#ffae4a', true, 1.6);
-    rot4(g, 0.42, 1.36, -1.19, 0.17, '#ffae4a');
+    (o.txt || '0.6,0.6').split(';').forEach((q, i) => {
+      const [a, b] = q.split(',').map(Number),
+        x = lp(-1.95, 1.95, Math.min(1, Math.max(0, a))),
+        y = lp(2.28, 0.84, Math.min(1, Math.max(0, b))),
+        c = i ? '#fff0b0' : '#ffae4a';
+      // tmavý terčík pod světlem, ať se neztratí mezi ulicemi
+      rot(
+        g
+          .push()
+          .t(x, y, -1.2)
+          .rx(PI / 2),
+        [
+          [0, 0],
+          [0.26, 0],
+          [0.26, 0.012],
+          [0, 0.012]
+        ] as V2[],
+        '#07120f',
+        { seg: 16 }
+      );
+      g.pop();
+      const [zc, ze] = zar(c, 0.95),
+        q2 = i ? 0.19 : 0.15;
+      kv(g, x, y - q2 / 2, -1.17, q2, q2, 0.02, zc, { plain: true, e: ze });
+      rot4(g, x, y, -1.18, 0.2, c);
+      if (i) rot4(g, x, y, -1.18, 0.3, c);
+    });
     // pult s telefony a křesla
     kv(g, 0, 0, 0.2, 3.6, 0.72, 0.62, worn('#5c6a58', 0.15));
     kv(g, 0, 0.72, 0.2, 3.7, 0.05, 0.72, '#3a342c', { b: 0.012 });
@@ -1842,6 +1867,48 @@ export const PODZEMNI: Record<PodzProp, Kr> = {
     );
     g.kour(-0.8, 0.5, 0.1, 0.55);
     g.kour(0.9, 0.5, -0.2, 0.5);
+    // vedle chrliče odpadl kus mozaiky a na holém kameni je vyškrábaná šachovnice s rozehranou partií
+    g.at(-1.42, 0, -1.4, g => {
+      const K = (p: V3) => mx('#8f8568', '#6d644e', nz2(p[0] * 5 + 2, p[1] * 5));
+      kv(g, 0, 0, 0, 1.08, 1.42, 0.16, K, { b: 0.03, e: -0.75 });
+      for (let i = 0; i < 9; i++) {
+        const q = -0.4 + i * 0.1;
+        nos(g, [q, 0.48, 0.082], [q + 0.004 * Math.sin(i * 3), 1.28, 0.082], 0.012, 0.004, '#1d1811');
+        nos(g, [-0.4, 0.48 + i * 0.1, 0.082], [0.4, 0.48 + i * 0.1 + 0.004 * Math.cos(i * 2), 0.082], 0.012, 0.004, '#1d1811');
+      }
+      // tmavá pole jsou jen přeškrtaná, jak kdo stihl
+      for (let i = 0; i < 8; i++)
+        for (let j = 0; j < 8; j++)
+          if ((i + j) % 2)
+            for (const k of [0.025, 0.05, 0.075])
+              nos(
+                g,
+                [-0.4 + i * 0.1 + k - 0.012, 0.49 + j * 0.1, 0.081],
+                [-0.4 + i * 0.1 + k + 0.012, 0.57 + j * 0.1, 0.081],
+                0.008,
+                0.003,
+                '#6a5f4a'
+              );
+      // figurky: kroužky a křížky, dva králové s korunkou zbyli skoro sami
+      const pole = (i: number, j: number): [number, number] => [-0.35 + i * 0.1, 0.53 + j * 0.1];
+      for (const [i, j, b, kr] of [
+        [6, 0, 1, 1],
+        [2, 6, 0, 1],
+        [5, 1, 1, 0],
+        [6, 2, 1, 0],
+        [1, 5, 0, 0],
+        [3, 4, 0, 0],
+        [4, 3, 1, 0]
+      ]) {
+        const [x, y] = pole(i, j),
+          c = b ? '#fff6dc' : '#8a1f12';
+        g.at(x, y, 0.088, g => g.sph(kr ? 0.04 : 0.028, c, { seg: 8, e: b ? 0.1 : -0.3 }));
+        if (kr) {
+          nos(g, [x, y + 0.03, 0.1], [x, y + 0.085, 0.1], 0.013, 0.01, c);
+          nos(g, [x - 0.024, y + 0.064, 0.1], [x + 0.024, y + 0.064, 0.1], 0.013, 0.01, c);
+        }
+      }
+    });
     // lví chrlič u zdi a miska s mýdlem
     kv(g, 0, 0, -1.38, 0.9, 1.7, 0.2, (p: V3) => mx('#cfc5aa', '#8f9a92', nz2(p[0] * 4, p[1] * 4)), { b: 0.04, e: -0.4 });
     g.at(0, 1.18, -1.26, g => {

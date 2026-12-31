@@ -84,8 +84,10 @@ import {
   zabira,
   zHromad,
   nadNechane,
-  zNechane
+  zNechane,
+  zeZasilky
 } from './obchod';
+import { sverene } from './dvory';
 import { IX, M as MZ } from './svaz';
 import { nejedeSe } from './vanice';
 import { ZBI, objem } from '../data/zbozi';
@@ -980,13 +982,32 @@ export const naLane = (auto: Auto | null, kde: string): Auto | undefined =>
 /** Kolikrát víc auto spálí, když táhne vrak. */
 export const zaVlek = (a: Auto, kde = a.kde): number => (naLane(a, kde) ? 1.3 : 1);
 const d1 = (x: number) => Math.round(x * 10) / 10;
-/** Kolik paliva je po ruce. K benzínu patří zbytek v nádrži a pálenka, když ji umíš. Zamčené maso psi nedostanou, to je pořád jídlo. */
+/** Kolik kusů téhle věci se bez dovolení nespálí: patří zákazníkovi. */
+const cizi = (i: string) => (S.topSv ? 0 : sverene(i));
+/** Kolik jí smí shořet cestou. Zamčené maso psi nedostanou, to je pořád jídlo. */
+export const doPece = (i: string) => Math.max(0, (it(i).food ? zRuky([...new Set(zKterych())], i) : poRuce(i)) - cizi(i));
+/** Kolik paliva je po ruce. K benzínu patří zbytek v nádrži a pálenka, když ji umíš. Svěřený náklad se do toho nepočítá, dokud to hráč nedovolí. */
 export const palivo = (i: string, a?: Auto | null) =>
   i === 'kanystr'
-    ? d1(poRuce(i) + (a?.nad || 0) + (um('varPalenka') ? poRuce('vodka') / 5 : 0))
-    : it(i).food
-      ? zRuky([...new Set(zKterych())], i)
-      : poRuce(i) + (i === 'uhli' ? Math.floor(poRuce('drevo') / POLEN) : 0);
+    ? d1(doPece(i) + (a?.nad || 0) + (um('varPalenka') ? doPece('vodka') / 5 : 0))
+    : doPece(i) + (i === 'uhli' ? Math.floor(doPece('drevo') / POLEN) : 0);
+/** Čím vším se cesta zaplatí a kolik z toho patří zákazníkovi. */
+export const smesPaliva = (c: Cesta): { i: string; n: number; cizi: number }[] =>
+  c.pal ? cimTopi(c.pal[0], c.pal[1], doPece, c.auto?.nad || 0).co.map(([i, n]) => ({ i, n, cizi: zeZasilky(i, n) })) : [];
+/** Co by šlo do pece ze svěřeného nákladu, kdyby to hráč dovolil. Prázdné, když by to nepomohlo. */
+export function zNakladu(c: Cesta): [string, number][] {
+  const treba = c.sucho?.n ?? c.pal?.[1] ?? 0;
+  if (!c.pal || !c.auto) return [];
+  const bylo = S.topSv;
+  S.topSv = 1;
+  try {
+    return cimTopi(c.pal[0], treba, doPece, c.auto.nad || 0)
+      .co.map(([i, n]) => [i, zeZasilky(i, n)] as [string, number])
+      .filter(q => q[1] > 0);
+  } finally {
+    if (!bylo) delete S.topSv;
+  }
+}
 /** Kolik polen nahradí jedno uhlí: v kotli hoří i dřevo, jen ho je potřeba víc. */
 export const POLEN = 3;
 /** Kolik lahví pálenky dá tolik kanystrů. Počítá se v desetinách, jinak by drobek za čárkou stál celou lahev navíc. */
@@ -1011,8 +1032,19 @@ export function cimTopi(i: string, n: number, ma: (i: string) => number, nad = 0
 /** Spálí palivo z toho, co je po ruce. Vrátí, co se doopravdy vzalo a jak na tom byla nádrž předtím a potom. */
 export function spalPalivo(i: string, n: number, a?: Auto | null): { co: [string, number][]; nad: [number, number] } {
   const nad = a?.nad || 0,
-    q = cimTopi(i, n, x => (it(x).food ? palivo(x) : poRuce(x)), nad);
-  for (const [x, k] of q.co) zPoRuky(x, k);
+    q = cimTopi(i, n, doPece, nad);
+  for (const [x, k] of q.co) {
+    // co je svěřené, veze vůz: vlastní zásoba, která by tu zůstala ležet, jde do pece napřed
+    let zb = k;
+    if (a && !it(x).food && sverene(x))
+      for (const [l, m] of zHromad(naNadrazi(a), x, zb)) {
+        spend([l], x, m);
+        zb -= m;
+      }
+    if (zb > 0) zPoRuky(x, zb);
+  }
+  // dovolení platí jen na tuhle jednu cestu
+  delete S.topSv;
   if (a && i === 'kanystr') a.nad = q.nad;
   return { co: q.co, nad: [nad, q.nad] };
 }
@@ -1063,7 +1095,7 @@ export const REZERVA = 500;
 export function zbudePaliva(a: Auto, c: Cesta, L: [string, number][] = []): { n: number; km: number } | null {
   if (!c.pal) return null;
   const i = c.pal[0],
-    ma = (x: string) => volne(S.inv, x) + volne(a.nak, x) + L.reduce((n, q) => n + (q[0] === x ? q[1] : 0), 0),
+    ma = (x: string) => Math.max(0, volne(S.inv, x) + volne(a.nak, x) + L.reduce((n, q) => n + (q[0] === x ? q[1] : 0), 0) - cizi(x)),
     n = Math.max(0, ma(i) + (i === 'kanystr' ? a.nad || 0 : 0) + (i === 'uhli' ? Math.floor(ma('drevo') / POLEN) : 0) - c.pal[1]);
   return { n, km: n / Math.max(1e-6, spalNaKm(a) * zaVlek(a) * mrazPal(a, c.kam)) };
 }
@@ -1071,6 +1103,7 @@ export function zbudePaliva(a: Auto, c: Cesta, L: [string, number][] = []): { n:
 export function nalozit(a: Auto, c: Cesta): { L: [string, number][]; ne: string } {
   const L: [string, number][] = [],
     uvnitr = (i: string) => volne(S.inv, i) + volne(a.nak, i),
+    /** co z toho smí do kotle: svěřený náklad jede s sebou, ale nehoří */ kPaleni = (i: string) => Math.max(0, uvnitr(i) - cizi(i)),
     venku = (i: string) => poRuce(i) - uvnitr(i);
   let misto = kapacita(a) - zabira(a),
     nadrz = vCisterne(a).volno,
@@ -1089,11 +1122,11 @@ export function nalozit(a: Auto, c: Cesta): { L: [string, number][]; ne: string 
   };
   if (c.pal) {
     const i = c.pal[0],
-      treba = c.pal[1] - (a.nad || 0) - uvnitr(i),
+      treba = c.pal[1] - (a.nad || 0) - kPaleni(i),
       zb = treba - dej(i, treba);
     // na co benzín nestačí, to plán počítá s pálenkou: i ta musí s sebou
-    if (i === 'kanystr' && um('varPalenka')) dej('vodka', lahvi(zb) - uvnitr('vodka'));
-    if (i === 'uhli' && zb > 0) dej('drevo', zb * POLEN - uvnitr('drevo'));
+    if (i === 'kanystr' && um('varPalenka')) dej('vodka', lahvi(zb) - kPaleni('vodka'));
+    if (i === 'uhli' && zb > 0) dej('drevo', zb * POLEN - kPaleni('drevo'));
   }
   const co = c.oprava?.co || [];
   for (const [i, n] of co) if (i !== 'ocel') dej(i, n - uvnitr(i));
@@ -1111,7 +1144,7 @@ export function nalozit(a: Auto, c: Cesta): { L: [string, number][]; ne: string 
   if (c.pal && !ne) {
     const i = c.pal[0],
       ma = L.find(q => q[0] === i),
-      zbude = uvnitr(i) + (a.nad || 0) + (ma?.[1] || 0) - c.pal[1],
+      zbude = kPaleni(i) + (a.nad || 0) + (ma?.[1] || 0) - c.pal[1],
       n = Math.min(
         Math.ceil(REZERVA * spalNaKm(a) * zaVlek(a) * mrazPal(a, c.kam) - zbude),
         Math.floor((venku(i) - (ma?.[1] || 0)) / 2),
@@ -1150,7 +1183,7 @@ export function zeZasoby(c: Cesta, L?: [string, number][]): [string, number][] {
   const a = c.auto,
     // vlak s vagony si napřed nakládá, auto pálí rovnou, co je po ruce
     H = L && a ? naNadrazi(a) : zKterych(),
-    co: [string, number][] = L || (c.pal ? cimTopi(c.pal[0], c.sucho ? 0 : c.pal[1], x => (it(x).food ? palivo(x) : poRuce(x)), a?.nad || 0).co : []);
+    co: [string, number][] = L || (c.pal ? cimTopi(c.pal[0], c.sucho ? 0 : c.pal[1], doPece, a?.nad || 0).co : []);
   return co.map(([i, n]) => [i, Math.ceil(zNechane(H, i, n))] as [string, number]).filter(q => q[1] > 0);
 }
 /** Kolik paliva spálí na kilometr celá souprava, když je teplo a nic netáhne na laně. */
@@ -1289,7 +1322,7 @@ const cenaVyst = (V: string[], a: Auto | null) =>
 /** Bude na čem vařit, až si lokomotiva vezme svoje? Uhlí, které shoří v kotli, do kamen už nikdo nepřiloží. `L` = co se ještě přeloží. */
 export const variPoRozjezdu = (a: Auto, pal: Cesta['pal'], L: [string, number][] = []) => {
   const uvnitr = (i: string) => volne(S.inv, i) + volne(a.nak, i) + L.reduce((x, q) => x + (q[0] === i ? q[1] : 0), 0);
-  return variVlak(a, pal && !it(pal[0]).food ? cimTopi(pal[0], pal[1], uvnitr, a.nad).co : [], L);
+  return variVlak(a, pal && !it(pal[0]).food ? cimTopi(pal[0], pal[1], i => Math.max(0, uvnitr(i) - cizi(i)), a.nad).co : [], L);
 };
 /** Kolik porcí bude ve vlaku, až se do něj přeloží `L` a vyjede se cestou `c`: jen z toho se uvnitř jí. */
 export const porciVeVlaku = (a: Auto, L: [string, number][], c?: Cesta) => {

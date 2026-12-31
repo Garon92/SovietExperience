@@ -99,6 +99,9 @@ export function uvarVic(G: Hra, L: string[], k: number): { j: Jidlo; porci: numb
   }
   return o;
 }
+const klicVarky = (L: string[]) => [...L].filter(Boolean).sort().join('+');
+/** Z téhle hromádky už jednou byla břečka: podruhé to hráč nemusí zkoušet znovu. */
+export const bylaBrecka = (L: string[]) => !!S.brecky?.includes(klicVarky(L));
 export function uvar(G: Hra, L: string[]): Jidlo | null {
   // koho to mezitím složilo, ten už nevaří
   if (G.poSmrti()) return null;
@@ -116,6 +119,7 @@ export function uvar(G: Hra, L: string[]): Jidlo | null {
     hrnec = X.filter(i => i !== 'sekera').map(i => [i, 1] as [string, number]);
   if (!odpracuj(G, na === 'kamna' ? 20 : 30, stranou(Q, hrnec))) return null;
   add(S.inv, { i: 'esus', n: p, u: [j.id, vPorciJe] });
+  if (j === BRECKA && !bylaBrecka(X)) (S.brecky ||= []).push(klicVarky(X));
   if (j !== BRECKA && !S.hrnec.includes(j.id)) {
     S.hrnec.push(j.id);
     G.xp(j.id.startsWith('z_') ? 4 : 16);

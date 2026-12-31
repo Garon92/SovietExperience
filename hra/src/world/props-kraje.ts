@@ -81,7 +81,7 @@ const TM = '#2a2623',
   KOV = '#66645e',
   SEDE = '#8b8172';
 /** Dřevo a jiné nestejné povrchy: jemné skvrny kolem základní barvy. */
-const drev =
+export const drev =
   (c: Cl, s = 0, k = 0.42) =>
   (p: V3): C3 =>
     dk(c, 1 - k / 2 + k * nz2(p[0] * 3.1 + s, p[1] * 3.1 + s * 1.7, p[2] * 3.1));

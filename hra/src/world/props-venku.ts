@@ -7741,7 +7741,9 @@ export const VENKU: Record<VecVenku, Kresli> = {
   hrob(g, r, o) {
     const s = r.f(0, 40),
       on = !!o.on,
-      typ = r.int(0, 3),
+      nahodny = r.int(0, 3),
+      // čerstvý hrob má jen dřevěný kříž: na kámen nikdo neměl čas
+      typ = (o as any).txt ? 1 : nahodny,
       PB = r.pick(['#84b9d8', '#9fc4a0', '#d0d4cc']),
       PL = worn(PB, 0.24, { s, low: 0.2 }),
       Z0 = -0.94,

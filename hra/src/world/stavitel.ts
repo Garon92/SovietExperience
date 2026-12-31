@@ -5,7 +5,7 @@ import { Splat, Biome } from './ground';
 import type { BK, Bld } from './panelak';
 import { dejSklepy, DOMY, patro, pudorysy, STOJANY } from './domy';
 import { PROPS as PR, PropDef, PropKind, LIGHTS as LI } from './props';
-import { entU, Estate, HaldaDruh, Prop } from './estate';
+import { entU, Estate, HaldaDruh, MrtvaVoda, Prop } from './estate';
 import { KRATER_VAL } from './kratery';
 import { naKolejich } from './trat-mesta';
 export interface Ctv {
@@ -828,8 +828,9 @@ export class Stavitel {
     this.sp.rect(x0, z0, x1, z1, 1, v, 0.8);
   }
   /** Vodní plocha: neprůchozí, dokud nezamrzne. */
-  voda(x0: number, z0: number, x1: number, z1: number, led: boolean) {
+  voda(x0: number, z0: number, x1: number, z1: number, led: boolean, mrtva?: MrtvaVoda) {
     this.E.voda!.push([x0, z0, x1, z1]);
+    if (mrtva) (this.E.mrtva ||= []).push([x0, z0, x1, z1, mrtva]);
     this.E.led = led;
     const L = this.lvl;
     // při stavbě je voda vždycky překážka, ať město vypadá stejně v zimě i v létě

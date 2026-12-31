@@ -489,6 +489,27 @@ function odcerpano(q: Dole) {
   G.ui.hud();
   G.save();
 }
+/** Bydlí hráč ve městě nad podzemím? */
+const tuBydli = (c: City) => c.base.b >= 0 && c.own.length > 0;
+/** Plán města v krytu: první světlo je dům, kterým se odtud leze ven, druhé domov, když ho tu hráč má. */
+export function svetlaPlanu(G: Hra): string | undefined {
+  const c = G.c,
+    E = G.city;
+  if (!c.pz) return;
+  const v = E.entries.find(e => e.b === c.pz!.b && e.sec === c.pz!.sec)?.out,
+    d = tuBydli(c) ? E.entries.find(e => e.b === c.base.b && e.sec === c.base.sec)?.out : undefined,
+    p = (q: P2) => `${(q[0] / E.w).toFixed(2)},${(q[1] / E.h).toFixed(2)}`;
+  return (
+    v &&
+    [v, d]
+      .filter(Boolean)
+      .map(q => p(q as P2))
+      .join(';')
+  );
+}
+/** Co hráč uvidí v posledním místě. V krytu záleží na tom, jestli ve městě bydlí. */
+export const srdceTx = (c: City, d: DruhP) =>
+  d === 'kryt' && tuBydli(c) ? 'Na mapě města svítí dvě světla. Výlez a tvůj domov.' : DRUHY_P[d].srdce.tx;
 /** Poslední místo: podzemí je hotové a něco z něj zůstane napořád. */
 export function srdce(G: Hra) {
   const q = D;

@@ -13,7 +13,7 @@ import { lezi, mujClovek, stavZdravi } from '../game/parta';
 import { naladaCs } from '../game/druh';
 import { stavStroje } from './stroj';
 import { jmHaldy, naHalde, type Lozisko } from '../data/vyroba';
-import { darPod } from '../game/kulisy';
+import { vidiKus, darPod } from '../game/kulisy';
 import { radkyDaru } from '../game/dary';
 import { sanceOmracit, smiOmracit, uspany } from '../game/umim';
 import { coZeTmy } from './pliz';
@@ -240,7 +240,7 @@ export class Ukazatel {
         r: h.q && h.q > 1 ? [['bohaté', '×' + String(h.q).replace('.', ',')] as [string, string]] : [],
         d: 'Klik: ' + (naHalde(h)?.l || 'kopat').toLowerCase() + '.'
       });
-    } else if (!G.floor && (dar = darPod(G.city, c.x, c.z)) && G.sees(dar)) {
+    } else if (!G.floor && (dar = darPod(G.city, c.x, c.z)) && vidiKus(G, dar)) {
       const D = dar;
       k = 'd' + D.id;
       this.rohy(D.x, D.z, D.w, D.h, Y, BARVY.stroj);

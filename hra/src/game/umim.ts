@@ -206,7 +206,7 @@ export function schranka(G: Game, b: Box): [string, string, Volba[]] {
       hori = G.city.props[hrobU(G, b)]?.on;
     return [
       'hrob',
-      'Hrob',
+      b.cs,
       [
         {
           id: 'svicka',
@@ -216,14 +216,19 @@ export function schranka(G: Game, b: Box): [string, string, Volba[]] {
           no: hori ? 'už tu hoří' : n ? '' : 'nemáš svíčku',
           pozn: n + '×'
         },
-        {
-          id: 'kopat',
-          cs: 'Vykopat',
-          ic: 'lopata',
-          t: 'Co dali mrtvému s sebou. Když tě někdo uvidí, město ti to nezapomene.',
-          no: kopat() ? '' : 'chce to krumpáč, lopatku nebo palici',
-          pozn: '1 h'
-        }
+        // koho hráč sám pohřbil, toho nechá být
+        ...(G.city.props[hrobU(G, b)]?.txt
+          ? []
+          : [
+              {
+                id: 'kopat',
+                cs: 'Vykopat',
+                ic: 'lopata',
+                t: 'Co dali mrtvému s sebou. Když tě někdo uvidí, město ti to nezapomene.',
+                no: kopat() ? '' : 'chce to krumpáč, lopatku nebo palici',
+                pozn: '1 h'
+              }
+            ])
       ]
     ];
   }

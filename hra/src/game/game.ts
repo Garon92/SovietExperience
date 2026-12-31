@@ -117,6 +117,7 @@ import {
 } from '../core/state';
 import { ITEMS, LOOT, THEME } from '../data/items';
 import { dozrajiPlany, planZVraku } from './dilna';
+import { vUkolech } from './ukoly';
 import { dluznik } from './dluznik';
 import { patri, vKraji } from '../data/korist';
 import { blahoB, blahoM, pocetB, sesleQ, vahaZ, zdrojB } from '../data/bohatstvi';
@@ -142,7 +143,7 @@ import { tikUlice } from './moskva-ulice';
 import { tikVystava, usadVystavu } from './moskva-vystava';
 import { dokonciSestup, naladaMetra, teploDole, tikMetro, vstupMetro } from './moskva-metro';
 import { srovnejVenku, zapis as odlozil } from './odlozene';
-import { mistoU, naladaPodz, obsadPodz, opustPodz, teploPodz, tikPodz, vstupPodz } from './podzemi';
+import { mistoU, naladaPodz, obsadPodz, opustPodz, svetlaPlanu, teploPodz, tikPodz, vstupPodz } from './podzemi';
 import * as umim from './umim';
 import { svitBaterky } from './strach';
 import { podoba, podobaDoma, podobaVenku, naTelo } from './podoba';
@@ -157,8 +158,8 @@ import { YardView } from '../world/yardview';
 import { dropProp, klicVeci, odnes, pokacProp } from '../world/estate';
 import { STROMY } from '../data/vyroba';
 import type { Prop } from '../world/estate';
-import { MENSI, mistoPro, ohne, pridej, stavbaNaMisto, zapal, type Nove } from '../world/pridane';
-import { obecM, jeCast, jeVlak } from '../data/mista';
+import { MENSI, hrobDo, mistoPro, ohne, pridej, stavbaNaMisto, zapal, type Nove } from '../world/pridane';
+import { obecM, jeCast, jeVlak, odVlaku } from '../data/mista';
 import { SEFOVE } from '../data/nepratele';
 import { jeSidlo, sefCeka, sefUvod } from './sefove';
 import { hlavniZ, odemceno, zavlaha } from './moc';
@@ -797,6 +798,19 @@ export class Game {
     this.outLamps();
     return p;
   }
+  /** Koho hráč pohřbil, ten má na hřbitově hrob se jménem. Z vlaku se kope v tom městě, kde vlak stojí. */
+  pohrbi(jm: string): boolean {
+    const c = jeVlak(S.city) ? S.cities[odVlaku(S.city)] : this.c;
+    if (!c || this.city.vlastni) return false;
+    const q: Nove = ['hrob', -1, -1, 0, jm];
+    if (c !== this.c) return ((c.nove ||= []).push(q), true);
+    const p = this.vystav(() => {
+      const i = hrobDo(this.city, q, this.neTady('hrob'));
+      return i < 0 ? null : { p: this.city.props[i], pryc: [] };
+    });
+    if (p) (c.nove ||= []).push(q);
+    return !!p;
+  }
   /** Velká stavba na své parcele: `etapa` = st0 až st3, dokud se staví. Stojí-li tu už její staveniště, vyroste přesně z něj. */
   stavbaVeMeste(id: string, k: string, etapa: string): { c: City; q: Nove; p: Prop | null } | null {
     const c = S.cities[id] || hlavniZ(id);
@@ -869,7 +883,7 @@ export class Game {
       P: P2[] = [...y.m.flatMap(m => this.yard.cells(m)), ...y.b.map(b => [b.x, b.z] as P2), ...this.yard.dira(), ...(e ? [e.out] : [])];
     E.props.forEach((p, i) => {
       const h = PROPS[p.k].h;
-      if (p.off || !STROMY.has(p.k)) return;
+      if (p.off || p.dar || !STROMY.has(p.k)) return;
       // kamera se dívá šikmo dolů: strom vysoký h zakryje i to, co je h dlaždic za ním
       const kryje = P.some(([x, z]) => {
         const t = (p.x - x + p.z - z) / 2;
@@ -1190,6 +1204,7 @@ export class Game {
       sklizen: prepravka(),
       plan: this.city.blds[b].name === 'ГОРСОВЕТ' ? planUlic(this.city, this.c.houses) : '',
       pz: this.c.pz,
+      svetla: svetlaPlanu(this as any),
       topi: hori(this) && !!this.c.stations.kamna,
       snih: snihNaOknech(this.c.kraj),
       prazdne: (id: string) => !!this.c.boxes[id] && !this.c.boxes[id].length,
@@ -3343,6 +3358,7 @@ export class Game {
         if (this.isStore(b) && this.empty(b)) return this.ui.bag();
         if (c.boxes[b.id]) {
           this.ui.loot(b, c.boxes[b.id], false);
+          vUkolech.hromadka(this as any, b.id);
           return;
         }
         const z = umim.zvlast(b),

@@ -67,7 +67,7 @@ export const DRUHY_P: Record<DruhP, DruhPodz> = {
     teplo: 11,
     zv: 'ticho',
     dar: { cs: 'Úkryt', ic: 'shield', tx: 'Zásoby se tu při nájezdu schovají: odnesou jen polovinu' },
-    srdce: { cs: 'Velitelský sál', tx: 'Mapa města svítí jediným světlem: tvým domem.', xp: 460, vec: [['vesta', 1]] }
+    srdce: { cs: 'Velitelský sál', tx: 'Mapa města svítí jediným světlem: výlezem nad tebou.', xp: 460, vec: [['vesta', 1]] }
   },
   kata: {
     cs: 'Katakomby',

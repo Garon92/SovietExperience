@@ -942,7 +942,7 @@ export const VELKE: Velky[] = [
           xp: 140
         })
       ],
-      dar: ['susak_ryb', 'Šňůra bot z Permu. Kdo svoje pozná, ať si je vezme.']
+      dar: ['snura_bot', 'Šňůra bot z Permu. Kdo svoje pozná, ať si je vezme.']
     }
   ),
   // ——— západní Sibiř ———
@@ -1510,7 +1510,7 @@ export const VELKE: Velky[] = [
           xp: 90
         })
       ],
-      dar: ['cedule_zareni', 'Teploměr ze stanice Mínus. Ukazuje, jak ti bylo.']
+      dar: ['teplomer', 'Teploměr ze stanice Mínus. Ukazuje, jak ti bylo.']
     }
   ),
   H(
@@ -1791,7 +1791,7 @@ export const VELKE: Velky[] = [
           { a: ['mrs', 5] }
         )
       ],
-      dar: ['klady', 'Bříza z rokle. Ta, která vydržela.']
+      dar: ['briza', 'Bříza z rokle. Sazenice té, která vydržela.']
     }
   ),
   H(
@@ -2434,7 +2434,7 @@ export const VELKE: Velky[] = [
           xp: 130
         })
       ],
-      dar: ['vrtacka', 'Periskop z Delfína. Je v něm vidět moře. Vždycky.']
+      dar: ['periskop_dvur', 'Periskop z Delfína. Je v něm vidět moře. Vždycky.']
     }
   ),
   H(
@@ -3283,3 +3283,7 @@ export const MOSKVA = {
   znas: 'Volá každou noc. Ty už víš, kdo tam zbyl.'
 };
 export type StupenMoskvy = keyof typeof MOSKVA.v;
+/** Co zbude na památku, když to hráč vyřešil jinak: hlas → která volba → co stojí doma. */
+export const DAR_PODLE: Record<string, Record<number, [string, string]>> = {
+  ukraj3: { 0: ['tryska', 'Tryska z Hvězdné. Víc z té rakety nezbylo.'] }
+};

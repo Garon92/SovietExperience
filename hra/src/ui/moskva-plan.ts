@@ -8,6 +8,7 @@ import { S, add, dayN, has, it, kusy, mk, stat, zaplat, zRuky } from '../core/st
 import { hash, rng } from '../core/rng';
 import { SPD } from '../game/units';
 import { audio } from '../audio/audio';
+import { bezSverenych, sverene, zeZasilky } from '../game/obchod';
 import { BEROU_M, STANICE_M, TUNELY, VZACNE_M, ZBOZI_M } from '../data/moskva-metro';
 import { CTVRTI_M } from '../data/moskva';
 import { bylM, majM, mos, stalo, uzDnes } from '../game/moskva';
@@ -208,6 +209,9 @@ export function prodejM(G: Hra, i: string, c: number, max: number): boolean {
   stat('trhDole');
   return true;
 }
+/** Kolik kusů vezmou jedním klikem. Shift bere celou dnešní poptávku, svěřený náklad ale nechá být: ten se má dovézt. */
+export const kolikM = (i: string, max: number, vse: boolean): number =>
+  Math.max(0, Math.min(zbyvaM('b' + i, max), zRuky([S.inv], i), vse ? (sverene(i) ? bezSverenych(i) : 1e9) : 1));
 export function trhMetra(ui: Ui, G: Hra): Promise<void> {
   return new Promise(hotovo => {
     const e = ui.win('trhm', '<div class="mtrh"></div>', { cls: 'mtrw' }).firstElementChild as HTMLElement,
@@ -217,7 +221,7 @@ export function trhMetra(ui: Ui, G: Hra): Promise<void> {
         hotovo();
       }, 300),
       // dlaždice leží pořád na svém místě, i když už je z ní vyprodáno: další klik by jinak prodal, co by pod myš přijelo
-      dlaz = (d: string, i: string, n: number, c: number, jde: boolean, zb: number, mam?: number) =>
+      dlaz = (d: string, i: string, n: number, c: number, jde: boolean, zb: number, mam?: number, vse = 0) =>
         `<button class="zb ${jde ? '' : 'ne'}" ${d} ${T(
           it(i).cs + (n > 1 ? ` ${n}×` : ''),
           zb < 1
@@ -226,10 +230,15 @@ export function trhMetra(ui: Ui, G: Hra): Promise<void> {
               : 'Dnes už neberou.'
             : mam && !jde
               ? 'Máš to zamčené.'
-              : mam && Math.min(mam, zb) > 1
-                ? 'Shift + klik: všechno, co dnes vezmou.'
+              : vse > 1
+                ? `Shift + klik: všech ${vse}, co dnes vezmou.`
                 : '',
-          [['cena', petCs(c)], ...(mam == null ? [] : [['máš', String(mam)] as [string, string]]), ['dnes ještě', String(zb)]]
+          [
+            ['cena', petCs(c)],
+            ...(mam == null ? [] : [['máš', String(mam)] as [string, string]]),
+            ['dnes ještě', String(zb)],
+            ...(mam && jde && zeZasilky(i, 1) ? [['ze svěřeného nákladu', '1×', -1] as [string, string, number]] : [])
+          ]
         )}>${im(i)}${n > 1 ? `<i>${n}×</i>` : ''}<b>${zb < 1 ? '—' : PETNIK + c}</b></button>`,
       // vzácnost je na pultě jedna; další se objeví, až hráč přijde příště
       v = vzacnaM(),
@@ -246,7 +255,7 @@ export function trhMetra(ui: Ui, G: Hra): Promise<void> {
         )}${v ? dlaz('data-v="1"', v.i, 1, v.c, vz && pet() >= v.c, +vz).replace('class="zb', 'class="mvh zb') : ''}</div></section><section><h3>Berou z povrchu</h3><div class="mtg">${BEROU_M.map(
           ([i, c, max]) => {
             const zb = zbyvaM('b' + i, max);
-            return dlaz(`data-b="${i}"`, i, 1, c, zb > 0 && zRuky([S.inv], i) > 0, zb, has(S.inv, i));
+            return dlaz(`data-b="${i}"`, i, 1, c, zb > 0 && zRuky([S.inv], i) > 0, zb, has(S.inv, i), kolikM(i, max, true));
           }
         ).join('')}</div></section></div>`;
       };
@@ -269,7 +278,7 @@ export function trhMetra(ui: Ui, G: Hra): Promise<void> {
       } else if (b.dataset.b) {
         const q = BEROU_M.find(x => x[0] === b.dataset.b)!;
         // Shift bere celou dnešní poptávku, jinak jde o jeden kus
-        for (let k = ev.shiftKey ? q[2] : 1; k > 0 && prodejM(G, q[0], q[1], q[2]); k--) ok = true;
+        for (let k = kolikM(q[0], q[2], ev.shiftKey); k > 0 && prodejM(G, q[0], q[1], q[2]); k--) ok = true;
       }
       audio.sfx(ok ? 'trade' : 'locked', { vol: 0.45, rate: ok ? 1.2 : 1 });
       if (ok) {

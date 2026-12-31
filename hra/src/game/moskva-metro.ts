@@ -9,13 +9,27 @@ import type { Vol } from '../data/events';
 import type { Mood } from '../render/engine';
 import { Unit, SPD } from './units';
 import { podoba } from './podoba';
-import { S, clamp, dayN, maxHp, stat } from '../core/state';
+import { S, clamp, dayN, hour, maxHp, stat } from '../core/state';
 import { R, hash, rng, Rng } from '../core/rng';
 import { bod, LUZKA, mistaKSezeni, zacni } from './cinnost';
-import { coJeDole, fStanice, fTunelu, kominy, SLOUPY, teloStanice, tvarTunelu, USTI, zabydliVolok, zarizeniStanice } from '../world/moskva-metro';
+import {
+  coJeDole,
+  fStanice,
+  fTunelu,
+  kominy,
+  lustryVolok,
+  OKNO_HRACE,
+  SLOUPY,
+  teloStanice,
+  tvarTunelu,
+  USTI,
+  zabydliVolok,
+  zarizeniStanice
+} from '../world/moskva-metro';
 import { DIVADLO, NSTANIC, POVEST, STANICE_M, TUNELY } from '../data/moskva-metro';
 import { CTVRTI_M, VYSTAVISTE } from '../data/moskva';
 import { Castice } from './moskva-fx';
+import { zareTex } from '../world/moskva-vyhled';
 import { bylM, cM, dnesM, idCtvrti, kolikMaj, majM, mos, oknoM, stalo, uzDnes } from './moskva';
 import { audio } from '../audio/audio';
 import { zrusUc } from './ucinky';
@@ -91,7 +105,18 @@ const meric = () => {
   mericMetro(q && { pet: pet(), jm: q.s >= 0 ? STANICE_M[q.s].cs : 'Tunel', povest: jmenoDole(), k: duvera() });
 };
 
-zabydliVolok(() => bylM('volok'));
+/**
+ * Jak daleko je Volokolamská s bydlením: 0 tma, 1 první světlo, 2 první postel, 3 děti, 4 hotová stanice.
+ * Světlo je hned, lidé přicházejí postupně: hráč to pozná, až se tam vrátí.
+ */
+export function stupenVolok(): number {
+  const b = S.mos?.byl;
+  if (!b?.volok) return 0;
+  const min = S.t - (b.volokT ?? b.volok * 1440),
+    dni = dayN() - b.volok;
+  return dni >= 6 ? 4 : dni >= 1 && min >= 480 ? 3 : min >= 120 ? 2 : 1;
+}
+zabydliVolok(() => ({ st: stupenVolok(), sv: bylM('volokS') }));
 
 // ═════════ kudy se jezdí ═════════
 export const znamSt = (s: number) => !!S.mos?.st[s];
@@ -312,7 +337,8 @@ function lide(q: Dole) {
     ox = F.lvl.ox,
     oz = F.lvl.oz,
     tma = s === 10 && !bylM('volok'),
-    plno = Math.round(Z.lidi * (S.mos?.byl.vlaky ? 1.25 : 1)),
+    zab = s === 10 ? [0, 0.13, 0.4, 0.75, 1][stupenVolok()] : 1,
+    plno = Math.round(Z.lidi * zab * (S.mos?.byl.vlaky ? 1.25 : 1)),
     pas = F.rooms[0].cells.filter(([x, z]) => F.lvl.free(x, z) && z - oz > 3 && z - oz < 14 && x - ox > 3 && x - ox < 54);
   if (tma || !pas.length) return;
   // kdo sedí, ten sedí na opravdové židli nebo v lavici, ne ve vzduchu vedle ní
@@ -340,7 +366,7 @@ function lide(q: Dole) {
       a.home = pas.filter(([x, z]) => Math.hypot(x - p[0], z - p[1]) < 9);
     }
   }
-  for (let i = 0; i < Z.deti; i++) {
+  for (let i = 0; i < Math.round(Z.deti * (zab < 0.7 ? 0 : zab)); i++) {
     const p = r.pick(pas),
       a = postava(q, 'mm:d' + i, saty(r, true), p, r.f(-3, 3));
     a.st = 'bloudi';
@@ -753,7 +779,7 @@ const rozsvitVolok = (q: Dole): Vol[] => [
     ic: 'svicka',
     p: 100,
     da: [['svicka', 8]],
-    ok: { t: 'Osm malých plamenů. U devátého sloupu jsi uslyšel[|a], jak si někdo utírá brýle.', xp: 200, fce: () => sviti(q) }
+    ok: { t: 'Osm malých plamenů. U devátého sloupu jsi uslyšel[|a], jak si někdo utírá brýle.', xp: 200, fce: () => sviti(q, true) }
   } as unknown as Vol,
   {
     cs: 'Zašroubovat žárovky',
@@ -764,8 +790,10 @@ const rozsvitVolok = (q: Dole): Vol[] => [
   } as unknown as Vol,
   { cs: 'Nechat ji spát', ic: 'steps', p: 100, hned: 1, ok: { t: '' } } as Vol
 ];
-function sviti(q: Dole) {
+function sviti(q: Dole, svicky = false) {
   stalo('volok');
+  mos().byl.volokT = S.t;
+  if (svicky) stalo('volokS');
   povestDole(q.G, 20);
   dejPet(q.G, 10, true);
   zapis('dark', 'Volokolamská svítí');
@@ -789,25 +817,117 @@ const architekt = (q: Dole): Vol[] => [
     ? []
     : [
         {
-          cs: 'Vybrat si svoje okno',
+          cs: bylM('okno10') ? 'Podívat se na svoje okno' : 'Vybrat si svoje okno',
           ic: 'home',
           p: 100,
-          ok: { t: 'Třetí řada, sedmé zleva. Někdo v něm drží lampu. Boris kývl: „To jsem nedělal já.“', nrg: 20, fce: () => void dnesM('okno10') }
+          ok: {
+            t: bylM('okno10')
+              ? 'Lampa v něm pořád bliká. Boris přísahá, že k ní nikdo neleze.'
+              : 'Třetí řada, sedmé zleva. Někdo v něm drží lampu. Boris kývl: „To jsem nedělal já.“',
+            nrg: 20,
+            fce: () => {
+              dnesM('okno10');
+              stalo('okno10');
+              q.d.pak = () => ukazOkno(q);
+            }
+          }
         } as unknown as Vol
       ])
 ];
+/** Hráčovo okno v mozaice: od chvíle, kdy si ho vybral, v něm bliká lampička. */
+function oknoHrace(q: Dole) {
+  if (q.s !== 10 || SPD.sim || q.d.lampicka || !bylM('okno10')) return;
+  const { F } = q,
+    // za oknem je tma, aby bylo vidět, že se tam svítí jen lampičkou
+    noc = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.68), new THREE.MeshBasicMaterial({ color: 0x141c30 })),
+    lampa = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.2), new THREE.MeshBasicMaterial({ color: 0xffe9b0 })),
+    z = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: zareTex(),
+        color: 0xffdf9a,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+  z.position.set(F.lvl.ox + OKNO_HRACE[0], F.y + OKNO_HRACE[1], F.lvl.oz + 0.17);
+  z.scale.set(0.8, 0.8, 1);
+  noc.position.copy(z.position).setZ(F.lvl.oz + 0.12);
+  lampa.position.copy(z.position).setZ(F.lvl.oz + 0.14);
+  q.g.add(noc, lampa, z);
+  q.d.lampicka = z;
+  q.d.lampa = lampa;
+}
+/** Záběr na mozaiku: které okno je hráčovo, se ukáže, ne jen řekne. */
+async function ukazOkno(q: Dole) {
+  const { G, F } = q;
+  oknoHrace(q);
+  if (SPD.sim) return;
+  G.lock = true;
+  document.body.classList.add('scena');
+  G.scena = { x: F.lvl.ox + OKNO_HRACE[0], z: F.lvl.oz + 0.4, ppm: Math.min(G.e.w, G.e.h * 1.5) / 11, y: F.y + OKNO_HRACE[1] - 0.3 };
+  audio.sfx('light_on', { vol: 0.35, rate: 1.3 });
+  await new Promise(r => setTimeout(r, 4200 / SPD.k));
+  G.scena = null;
+  document.body.classList.remove('scena');
+  G.lock = false;
+}
+/** Volokolamská se zabydluje: u kamen se suší cizí kabát. */
+function kabatUKamen(q: Dole) {
+  const { g, F } = q,
+    x0 = SLOUPY[5] + 0.9,
+    y = F.y + 2.55,
+    latka = new THREE.MeshLambertMaterial({ color: 0x4a5a48, side: THREE.DoubleSide }),
+    tmava = new THREE.MeshLambertMaterial({ color: 0x33403a, side: THREE.DoubleSide }),
+    drevo = new THREE.MeshLambertMaterial({ color: 0x8a6a42 }),
+    sn = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.02, 0.02), new THREE.MeshLambertMaterial({ color: 0x8a8272 })),
+    k = new THREE.Group(),
+    kus = (w0: number, w1: number, h: number, t: number, m: THREE.Material, x: number, dy: number, rz = 0) => {
+      // střih: nahoře užší, dole širší a trochu zvlněný
+      const G0 = new THREE.BoxGeometry(1, h, t, 4, 5, 1),
+        P = G0.attributes.position;
+      for (let i = 0; i < P.count; i++) {
+        const v = 0.5 - P.getY(i) / h;
+        P.setX(i, P.getX(i) * (w0 + (w1 - w0) * v));
+        P.setZ(i, P.getZ(i) + Math.sin(P.getX(i) * 9) * 0.035 * v);
+      }
+      G0.translate(0, -h / 2, 0);
+      G0.computeVertexNormals();
+      const o = new THREE.Mesh(G0, m);
+      o.position.set(x, dy, 0);
+      o.rotation.z = rz;
+      o.castShadow = true;
+      k.add(o);
+    };
+  sn.position.set(x0 + 2.1, y + 0.1, 5.5);
+  // ramínko, kabát, rukávy a límec
+  kus(0.5, 0.56, 0.05, 0.05, drevo, 0, 0.03);
+  kus(0.52, 0.86, 1.28, 0.16, latka, 0, 0);
+  kus(0.17, 0.14, 0.72, 0.13, latka, -0.3, -0.03, -0.2);
+  kus(0.17, 0.14, 0.72, 0.13, latka, 0.3, -0.03, 0.2);
+  kus(0.3, 0.24, 0.16, 0.2, tmava, 0, 0.05);
+  kus(0.03, 0.03, 1.2, 0.18, tmava, 0.02, -0.05);
+  k.position.set(x0 + 2, y + 0.05, 5.5);
+  k.userData.f = 1.3;
+  g.add(sn, k);
+  (q.d.pradlo ||= []).push(k);
+}
 /** Tichá: kdo vystřídá bubeníka, dostane písničku s sebou. */
 const kapelnik = (q: Dole): Vol[] => {
-  const { G } = q;
+  const { G } = q,
+    // šest hodin hraní: noc to je, jen když se dohraje k ránu
+    konci = (hour() + 6) % 24,
+    noc = konci >= 3.5 && konci < 10;
   return bylM('orchestr')
     ? [{ cs: 'Poslouchat', ic: 'ear', p: 100, ok: { t: 'Valčík. Skoro. Jedna doba v něm chybí a všichni vědí čí.', nrg: 15, h: 1 } } as Vol]
     : [
         {
-          cs: 'Vystřídat je na celou noc',
+          cs: noc ? 'Vystřídat je na celou noc' : 'Vystřídat je na šest hodin',
           ic: 'music',
           p: 100,
           ok: {
-            t: 'Hrál[|a] jsi, co jsi uměl[|a], a pak i to, co ne. K ránu se poprvé za osmnáct let všichni vyspali.',
+            t: `Hrál[|a] jsi, co jsi uměl[|a], a pak i to, co ne. ${noc ? 'K ránu se' : 'Za tu směnu se'} poprvé za osmnáct let všichni vyspali.`,
             h: 6,
             nrg: -35,
             xp: 320,
@@ -997,8 +1117,10 @@ export function vstupMetro(G: Hra, F: Floor) {
     T.position.set(F.lvl.ox, F.y, F.lvl.oz);
     g.add(T);
     pradlo(q);
+    if (s === 10 && stupenVolok() >= 2) kabatUKamen(q);
     for (const o of g.children) if (o !== T) o.position.add(new THREE.Vector3(F.lvl.ox, 0, F.lvl.oz));
   }
+  oknoHrace(q);
   lide(q);
   if (s === 11 && !SPD.sim) audio.kazeta('moskva');
   // mrtvý nic neobjeví: poprvé tu bude, až sem dojde po svých
@@ -1170,7 +1292,8 @@ export function mluvMetro(G: Hra, a: Unit): boolean {
 }
 function rekni(q: Dole, a: Unit) {
   if (q.s < 0) return;
-  const L = STANICE_M[q.s].reci,
+  // na Volokolamské se mluví o tom, co tam už opravdu je
+  const L = STANICE_M[q.s].reci.filter((_, i) => q.s !== 10 || [1, 1, 3, 2][i] <= stupenVolok()),
     i = (q.d.rec = ((q.d.rec ?? hash('rec' + dayN() + q.s) % L.length) + 1) % L.length);
   q.G.ui.float(a.head, L[i], '#e8dcc0');
   audio.hlas(hash(a.id + q.s), { n: Math.min(9, Math.round(L[i].length / 6)) } as any);
@@ -1245,10 +1368,15 @@ export function tikMetro(G: Hra, dt: number) {
     T = performance.now() / 1000;
   for (const r of q.F.rooms) G.visRooms.add(r.id);
   for (const o of (d.pradlo || []) as THREE.Object3D[]) o.rotation.x = Math.sin(T * 1.1 + o.userData.f) * 0.07;
+  if (d.lampicka) {
+    const hori = Math.sin(T * 1.9) + Math.sin(T * 0.7) > -0.5;
+    d.lampicka.material.opacity = hori ? 0.82 + 0.12 * Math.sin(T * 13) : 0;
+    d.lampa.visible = hori;
+  }
   if (bezi) {
     if ((d.zv = (d.zv ?? 2) - dt) < 0) {
       d.zv = R.f(3.5, 9);
-      const L = s === 10 && !bylM('volok') ? ZVUKY[10] : ZVUKY[s];
+      const L: [string, number][] = s === 10 && stupenVolok() > 2 ? [...ZVUKY[10], ['deti', 0.3], ['deti', 0.2]] : ZVUKY[s];
       if (L.length) {
         const [k, v] = R.pick(L);
         audio.sfx(k as any, { vol: v * R.f(0.4, 0.8), pan: R.f(-0.7, 0.7), rate: R.f(0.9, 1.1), tlum: 0.2 });
@@ -1302,13 +1430,15 @@ export function naladaMetra(M: Mood): Mood {
   const sv = STANICE_M[q.s].svetlo,
     tma = q.s === 10 && !bylM('volok');
   if (tma) return { ...M, hemI: M.hemI * 0.6, sunI: M.sunI * 0.4, vig: 1 };
+  // u pár svíček je pořád spíš šero než světlo
+  const k = q.s !== 10 || lustryVolok() ? 1 : stupenVolok() > 1 ? 0.62 : 0.5;
   return {
     ...M,
     sky: sv,
     gnd: 0x5a4632,
-    hemI: 2.3,
+    hemI: 2.3 * k,
     sun: sv,
-    sunI: 0.95,
+    sunI: 0.95 * k,
     haze: 0x0c0806,
     hazeA: 0.26,
     bg: 0x060403,

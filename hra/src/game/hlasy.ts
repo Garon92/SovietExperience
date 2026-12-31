@@ -7,7 +7,7 @@ import type { Rng } from '../core/rng';
 import { CITIES, City, MESTO } from '../data/cities';
 import { misto, kMestu, hlasMista, mistoHlasu, okoli, jeMale, odVlaku } from '../data/mista';
 import { VYSTAVISTE } from '../data/moskva';
-import { MOSKVA, VEL, VSECHNY, VELKE } from '../data/hlasy';
+import { DAR_PODLE, MOSKVA, VEL, VSECHNY, VELKE } from '../data/hlasy';
 import type { Druh, StupenMoskvy, Velky } from '../data/hlasy';
 import { MALE } from '../data/hlasy-male';
 import { jeTam, type Volajici } from './odmeny';
@@ -85,6 +85,12 @@ export function vel(id: string): (Velky & { maly?: Maly }) | undefined {
     MEM.set(id, v);
   }
   return MEM.get(id);
+}
+/** Co po hlasu stojí doma: podle toho, jak to s ním hráč vyřešil. */
+export function darHlasu(id: string): [string, string] | null {
+  const v = vel(id),
+    d = DAR_PODLE[id]?.[S.hl?.jak?.[id]?.[0] ?? -1] || v?.dar;
+  return d?.[0] ? [d[0], d[1]] : null;
 }
 
 // ——— kde je ten, kdo se nezastaví ———
@@ -669,7 +675,7 @@ export function konecU(misto: string): Konec | undefined {
     h = S?.hl?.h[id];
   if (!h) return;
   const [v, ok] = S.hl!.jak?.[id] || [-1, 1];
-  return { zle: h === 2, v, ok: !!ok, ...(S.hl!.dary.some(d => d.id === id) && { dar: vel(id)?.dar[0] }) };
+  return { zle: h === 2, v, ok: !!ok, ...(S.hl!.dary.some(d => d.id === id) && { dar: darHlasu(id)?.[0] }) };
 }
 /** Která volba to byla: pozná se podle věty, kterou skončila. */
 export function volbaZ(id: string, t: string): [number, 0 | 1] | undefined {

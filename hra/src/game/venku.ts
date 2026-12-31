@@ -88,7 +88,10 @@ interface VecV {
   /** zraje na záhonu nebo na stromě: po sklizni je prázdný a jde sklidit celá řada */ pole?: 1;
 }
 /** Co se s věcí dá dělat právě teď. */
+const JEN_PAMATKA = new Set(['antena_talir', 'stupen_rakety', 'klady', 'pomnik_tank', 'pomnik_raketa', 'pneu']);
 export const delat = (p: Put): VecV | undefined => {
+  // památka z cest se nerozebírá ani nečte jako pomník: ta má svůj vlastní příběh
+  if ((p as Prop).dar && JEN_PAMATKA.has(p.k)) return undefined;
   const d = p.sez ? sezonni(p) : VENKU_D[p.k]?.jinak?.(p) || VENKU_D[p.k];
   // co se vrací po dnech, to na výstavě neteče: je to exponát
   return p.expo && d?.dny && d.da ? exponat : d;
@@ -657,7 +660,8 @@ export const VENKU_D: Record<string, VecV> = {
   lavicka: lavice('Posadit se'),
   sedadla: lavice('Posadit se'),
   lavice_skolni: lavice('Sednout si do lavice'),
-  altan: lavice('Posadit se v altánu'),
+  // popis se počítá podle počasí až ve chvíli, kdy se čte: proto se vlastnost přidává, a ne kopíruje
+  altan: Object.assign(lavice('Posadit se v altánu'), { jinak: (p: Put) => ((p as Prop).dar ? lavice('Posadit se') : undefined) }),
   pergola: lavice('Posadit se pod pergolou'),
   mozaika_zast: zastavkaV,
   zastavka: zastavkaV,
@@ -774,12 +778,12 @@ export const VENKU_D: Record<string, VecV> = {
   },
   antena_talir: {
     jinak: p => (odkud() && cityS().nove?.some(q => q[0] === p.k && q[1] === p.x && q[2] === p.z) ? VYSILAT : undefined),
-    cs: 'Vymontovat elektroniku',
+    cs: 'Vybrat bednu u antény',
     ic: 'bolt',
-    t: 'Nikdo už neposlouchá. Elektronky ještě svítí.',
-    min: 30,
+    t: 'Náhradní elektronky v pilinách. Anténa zůstane celá.',
+    min: 15,
     dny: 0,
-    dela: 'Vytahuju desky',
+    dela: 'Vyndávám elektronky z pilin',
     da: ['elektronka', 'drat', 'soucastky'],
     f: () => (
       cvic('mec', 16, 'antena'),
@@ -1088,6 +1092,16 @@ export const VENKU_D: Record<string, VecV> = {
     jinak: p => (p.ul && !cityS().lidi ? prostritSi() : undefined)
   },
   houpacka: houpani('Zhoupnout se'),
+  houpacka_pneu: houpani('Zhoupnout se'),
+  periskop_dvur: {
+    cs: 'Podívat se do periskopu',
+    ic: 'eye',
+    t: 'Dívat se dá jen jedním směrem.',
+    min: 6,
+    dny: 1,
+    dela: 'Zaostřuju',
+    f: () => (zrusUc('tma'), { t: 'Moře. Šedé až na kraj', nrg: 4 })
+  },
   kolotoc: houpani('Roztočit kolotoč'),
   raketa: houpani('Vlézt do rakety'),
   slon: houpani('Sjet po chobotu'),

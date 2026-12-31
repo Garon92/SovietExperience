@@ -17,6 +17,7 @@ import { DEF_AUTA, AUTA3D, SVETLA_AUTA } from './auta3d';
 import { DEF_VNITREK, VNITREK, SVETLA_VNITREK } from './props-vnitrek';
 import { DEF_VENKU, VENKU, SVETLA_VENKU } from './props-venku';
 import { DEF_TRAT, TRATNI, SVETLA_TRAT } from './props-trat';
+import { DEF_PAMATKY, PAMATKY } from './props-pamatky';
 import { DEF_VLAK, SVETLA_VLAK, VLAKOVE } from './props-vlak';
 import { DEF_VEREJNE, SVETLA_VEREJNE, VEREJNE } from './props-verejne';
 import { DEF_ZAST, SVETLA_ZAST, ZASTAVKOVE } from './props-zast';
@@ -136,6 +137,7 @@ export const PROPS = {
   ...DEF_VENKU,
   ...DEF_TRAT,
   ...DEF_VLAK,
+  ...DEF_PAMATKY,
   ...DEF_VEREJNE,
   ...DEF_ZAST,
   ...DEF_SNIH,
@@ -258,6 +260,7 @@ const KRESLI = {
   ...DOMOVNI,
   ...TRATNI,
   ...VLAKOVE,
+  ...PAMATKY,
   ...VEREJNE,
   ...ZASTAVKOVE,
   ...SNEHOVE,
