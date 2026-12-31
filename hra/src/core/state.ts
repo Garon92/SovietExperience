@@ -941,6 +941,7 @@ export interface Save {
   /** zboží koupené po rádiu na cestě */ dodavky?: { i: string; n: number; do: number; kam: string }[];
   /** rozjetá cesta, když ji něco přerušilo */ jede?: any;
   /** 0 = s obytným vlakem se cestuje postaru, po mapě */ uvnitr?: 0;
+  /** 0 = kolo, sáně a drezína nejedou osobním vlakem s hráčem, zůstanou stát */ zavaz?: 0;
   /** velká vánice: ohlášená, nebo už zuří */ van?: VanS;
   /** jiný začátek: hraje se první noc mimo domov, viz game/zacatky.ts */ prolog?: import('../game/zacatky').ZacS;
   /** střet, který příhoda ohlásila a ještě není dobojovaný: kdo, kolik jich zbývá, ve kterém městě a kdo z mluvících to byl */ stret?: {
@@ -1854,6 +1855,8 @@ export const mrazV = () => (dar('k:sever') ? 0.67 : 1);
 export const skafV = () => (maJm('skafandr') ? 0.5 : 1);
 export const hladV = () => (hacek('hlad') ? 1.33 : 1) * skafV();
 export const zizenV = () => hladV() * (dar('k:asie') ? 0.5 : 1);
+/** Žízeň na cestě: háček se do ní nepočítá, voda z hor a skafandr ano. */
+export const zizenCesty = () => skafV() * (dar('k:asie') ? 0.5 : 1);
 /** Stupeň přízně frakce, 0 až 4. */
 /** Přízeň frakce v celých bodech: totéž číslo se ukazuje i porovnává se stupni. */
 /** Přízeň, jak ji ukazuje karta frakce: výřečnost přidá deset bodů, nad sto to nejde. */

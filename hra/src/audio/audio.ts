@@ -202,6 +202,12 @@ export type Sfx =
   | 'svetlice'
   | 'motor_nahoru'
   | 'drezina'
+  | 'skluz'
+  | 'dobrzdi'
+  | 'postroj'
+  | 'retez'
+  | 'spalky'
+  | 'pneu'
   | 'prejezd'
   | 'ukolebavka'
   | 'tlampac'
@@ -595,6 +601,12 @@ const LATE: Record<string, number> = {
     dunivy_krok: 2,
     ukolebavka: 3,
     brzdy: 2,
+    skluz: 1.5,
+    dobrzdi: 1.5,
+    postroj: 1.5,
+    retez: 1.5,
+    spalky: 1.5,
+    pneu: 1.5,
     wind: 2,
     deti: 2,
     chrapani: 2,
@@ -720,6 +732,7 @@ export const audio = {
       factory?: number;
       svit?: number;
       sef?: boolean;
+      /** cesta: jede se strojem s motorem */ motor?: boolean;
     } = {}
   ) {
     let ch = false;

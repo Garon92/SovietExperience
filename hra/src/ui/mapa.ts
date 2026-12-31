@@ -5,6 +5,7 @@ import { oken as okenM } from '../game/obyvatele';
 import { nalezeny } from '../game/divy';
 import { coSTmou, kdyTma, ohrozene, slovoT, zhaslo } from '../game/tma';
 import { jizdniRad } from '../game/koleje';
+import { prepniZavazadla, zavazadla } from './zavazadla';
 import { posliCety, tratCesty } from './trat';
 import { vagony } from './vlak';
 import { domov, domovMesto } from '../game/svet';
@@ -40,6 +41,7 @@ import { procSem } from '../game/stehovani';
 import { SLOVA, vybavaTam } from '../game/sila';
 import { cilH, dnyH, hl, kruh, sig, slovoH, slovoTam, souperZa, vel } from '../game/hlasy';
 import { chteji, naCestu, naOdmenu, prijimac } from '../game/radio';
+import { jmOdmeny } from '../game/odmeny';
 import { rozdel, vezmiSebou } from '../game/sebou';
 import { vlnaD } from '../game/uhlasu';
 import { hodiny, slunce } from '../game/nebe';
@@ -871,7 +873,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         !naVlaku() && c.auto?.vag?.length && !nejdeNastoupit(c.auto)
           ? `<button class="tb ${S.uvnitr === 0 ? '' : 'on'}" data-uvn ${T('Jet uvnitř', 'Cestu strávíš ve svých vagonech. Vypnuté: pojede se rychle po mapě.')}>${ic('train')}Jet uvnitř</button>`
           : ''
-      }</div>
+      }${c.jizdne != null ? zavazadla() : ''}</div>
       ${jinym?.ne ? `<div class="neb jin">${ic(jinym.ic)}<span>${jinym.cs}: ${jinym.ne}</span></div>` : ''}
       ${c.ne ? `<div class="neb">${ic('x')}<span>${c.ne}</span>${c.zed && c.zed !== id && c.zed !== zde ? `<button class="tb" data-zed>${ic('train')}Dojet tam</button>` : ''}</div>` : smrt ? `<div class="neb" ${T('Tahle cesta tě zabije', dop.rany ? 'Nejdřív se ošetři.' : c.necha.length ? 'Teplé věci se už do batohu nevejdou. Něco z něj vylož.' : 'Pomůže teplejší oblečení, víc jídla v batohu, nebo auto.')}>${ic('skull')}Tohle bys nepřežil${S.zena ? 'a' : ''}</div>` : ''}
       ${oKolejich(c, id)}${
@@ -932,7 +934,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
         }
         ${
           c.jizdne != null
-            ? `<div ${T('Jízdenka', 'Platí pro celou partu. Kolo, sáně a drezínu vezme zavazadlový vůz.')}>${ic('coin')}<span>jízdenka</span><b>${c.jizdne ? cz(c.jizdne) + ' ₽' : 'zadarmo'}</b></div>`
+            ? `<div ${T('Jízdenka', 'Platí pro celou partu.')}>${ic('coin')}<span>jízdenka</span><b>${c.jizdne ? cz(c.jizdne) + ' ₽' : 'zadarmo'}</b></div>`
             : ''
         }
         ${
@@ -1047,7 +1049,7 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       </div>
       ${cenyTam(id)}${zak.length ? `<div class="kol">${zak.map(z => `<span ${T('Zakázka', O.zakJm(z), [['do dne', z.do]])}>${ic('papir')}${im(z.i)}${z.n}×</span>`).join('')}</div>` : ''}
       ${dok ? `<button class="bt dok" data-dok ${T('Dokoupit palivo', `Koupí se na zdejším trhu a naloží rovnou ${veVete(c.auto?.t, 'do')}.`, [[it(dok.i).cs.toLowerCase(), dok.n + '×']])}>${ic('fuel')}Dokoupit ${dok.n}× ${it(dok.i).cs.toLowerCase()} za ${cz(dok.cena)}${O.smena() ? '' : ' ₽'}</button>` : ''}
-      ${bal.length ? `<div class="kol cht">${ch.length ? `<em>chtějí</em>${chtejiHtml(ch)}` : ''}${odm.map(q => `<em>${it(q.i).cs.toLowerCase()} za</em>${chtejiHtml(q.L, false, it(q.i).cs + ' chce')}`).join('')}${vzitHtml(bal, c.auto || null, veVete(c.auto?.t, 'do'))}</div>` : ''}
+      ${bal.length ? `<div class="kol cht">${ch.length ? `<em>chtějí</em>${chtejiHtml(ch)}` : ''}${odm.map(q => `<em>${jmOdmeny(q.i)} za</em>${chtejiHtml(q.L, false, jmOdmeny(q.i)[0].toUpperCase() + jmOdmeny(q.i).slice(1) + ' chce')}`).join('')}${vzitHtml(bal, c.auto || null, veVete(c.auto?.t, 'do'))}</div>` : ''}
       ${
         vraky.length
           ? `<div class="kol cht vrd">${vraky
@@ -1093,6 +1095,10 @@ export function mapaSvazu(ui: Ui, e: HTMLElement, hst: HTMLElement, ttl: HTMLEle
       if (t.closest('[data-opr]')) {
         opravit = !opravit;
         audio.sfx('click', { vol: 0.5 });
+        return pick(id, false);
+      }
+      if (t.closest('[data-zavaz]')) {
+        prepniZavazadla();
         return pick(id, false);
       }
       if (t.closest('[data-uvn]')) {

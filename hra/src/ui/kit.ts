@@ -10,7 +10,7 @@ import { sance } from '../core/stesti';
 import { sytiV } from '../game/souprava';
 import { S, St, Crew, it, jeZam, maxAp, mistoZbrani, mod, pancirKusu, hojeniV } from '../core/state';
 import { akceDruha, dostrelDruha } from '../game/parta';
-import { zasekne } from '../game/vystroj';
+import { prebitAp, zasekne } from '../game/vystroj';
 import { POV } from '../data/postava';
 import { hlavniSur } from '../data/kuchyne';
 import { LIDI, LW, tvarPodle } from '../render/portret/lide';
@@ -182,7 +182,7 @@ export const setBetter = (f: (s: St) => boolean) => {
 const better = (s: St) => cmp(s);
 export const sg = (v: number) => (v > 0 ? '+' : '−') + String(Math.abs(Math.round(v * 10) / 10)).replace('.', ',');
 /** Kolik akcí bude hráč mít, až si zbraň vezme do ruky: sama může nějakou přidat a ta odložená ji vzít s sebou. */
-const akciS = (s: St): number => {
+export const akciS = (s: St): number => {
   if (it(s).slot !== 'zbran' || Object.values(S.eq).includes(s)) return maxAp();
   const k = mistoZbrani(s),
     drzi = S.hold,
@@ -197,12 +197,22 @@ const akciS = (s: St): number => {
     else delete S.eq[k];
   }
 };
-/** Kolikrát se s ní dá zaútočit za jeden tah s tolika akcemi, kolik hráč má. */
+/** Kolikrát se s ní dá zaútočit za jeden tah s tolika akcemi, kolik hráč má. Začíná s plným zásobníkem, a když dojde, přebíjí se. Parťák nepřebíjí. */
 export const zaTah = (s: St, q?: Crew): number => {
   const d = it(s),
     a = d.ap || 1;
   if (q) return Math.floor(akceDruha(q) / Math.max(1, a));
-  return Math.floor(akciS(s) / Math.max(1, a - (S.a.sil >= 6 && a >= 6 && !d.ammo ? 1 : 0)));
+  const cena = Math.max(1, a - (S.a.sil >= 6 && a >= 6 && !d.ammo ? 1 : 0)),
+    // šipky Šeptandy se do zásobníku vracejí
+    ran = d.ammo && d.mag && s.jm !== 'septanda' ? Math.max(1, Math.floor(d.mag / (d.use || 1))) : Infinity;
+  let ap = akciS(s),
+    n = 0;
+  for (; n < 30; n++) {
+    if (n && !(n % ran)) ap -= prebitAp();
+    if (ap < cena) break;
+    ap -= cena;
+  }
+  return n;
 };
 /** Co s hráčem udělá jídlo, pití a lék: ikona z ukazatelů nahoře, co, a o kolik. Čísla rovnou s tím, co hráč umí: kolik je napsáno, tolik to dá. */
 export const coUdela = (s: St): [string, string, number][] => {

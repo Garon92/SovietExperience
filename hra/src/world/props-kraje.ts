@@ -1,7 +1,7 @@
 // Rekvizity krajů: menší věci do ulic, podle kterých se pozná, kde hráč je. Tvary berou ze stavebnic props-street.ts
 // a dominanty.ts. Počátek = střed půdorysu na zemi, záda k −Z, čelo k +Z. Jen barvy vrcholů a svit; sníh přidává materiál.
 import type { GB } from '../render/geo';
-import type { Rng } from '../core/rng';
+import { rng, type Rng } from '../core/rng';
 import { jeSnih, SEZ } from './sezona';
 import {
   V2,
@@ -449,6 +449,50 @@ function uzkaKolej(g: GB, r: Rng, s: number) {
   }
 }
 
+/** Takhle je u mlýna napsané, že se točí: křídla kreslí hybe.ts. */
+export const TOCI = 'toci';
+/** Kde má mlýn osu křídel. */
+export const MLYN_OSA = [-0.07, 5.27, 1.71] as const;
+/** Čtyři mřížová křídla kolem osy. Ve starém mlýně drží plátno na dvou a jedno je ulomené, `cela` = opravená. */
+export function mlynKridla(g: GB, s: number, cela: boolean) {
+  const TR = drev('#6b563f', s, 0.5),
+    r = rng(Math.round(s * 1e4) + 7);
+  kv(g, 0, -0.2, -0.14, 0.42, 0.4, 0.24, '#4a3a2a', { b: 0.04 });
+  for (let k = 0; k < 4; k++) {
+    g.push().rz((k * PI) / 2);
+    const L = k == 1 && !cela ? 2.0 : 3.45;
+    nos(g, [0, 0, 0], [0, L, 0], 0.13, 0.1, TR, { n: 3 });
+    const m = Math.floor((L - 0.6) / 0.33);
+    for (let i = 0; i <= m; i++) {
+      if (!cela && ((k == 0 && i == 5) || (k == 3 && i == 3))) continue;
+      const y = 0.62 + i * 0.33;
+      nos(g, [-0.1, y, 0.03], [0.72, y + r.f(-0.03, 0.03), 0.03 + 0.08], 0.05, 0.05, SEDE, { cap: false });
+    }
+    nos(g, [0.7, 0.6, 0.1], [0.7, 0.62 + m * 0.33, 0.1], 0.05, 0.05, SEDE, { n: 2 });
+    nos(g, [0.34, 0.6, 0.07], [0.34, 0.62 + m * 0.33, 0.07], 0.04, 0.04, SEDE, { cap: false });
+    if (cela || k != 1)
+      patch(
+        g,
+        4,
+        9,
+        (u, v) => {
+          const yy = k == 3 && !cela ? lp(0.6, 1.9, v) : lp(0.6, L - 0.12, v);
+          return [0.03 + u * 0.69, yy, 0.0 - 0.05 + 0.1 * Math.sin(u * PI) * 0.5 + 0.04 * nz(u * 4, yy * 3, s)];
+        },
+        p => dk('#cdbf9f', 0.72 + 0.4 * nz2(p[0] * 3 + s, p[1] * 2)),
+        {
+          both: true,
+          hole: (i, j) =>
+            !cela &&
+            ((k == 0 && j > 6 && i > 1) ||
+              (k == 2 && ((j == 3 && i > 0) || (j == 4 && i > 1) || (j > 7 && i < 2))) ||
+              (k == 3 && j == 8 && i % 2 == 0))
+        }
+      );
+    if (k == 1 && !cela) for (const x of [-0.04, 0.03]) nos(g, [x, L - 0.05, 0], [x * 2.4, L + 0.22, 0.02], 0.04, 0.05, '#b39468');
+    g.pop();
+  }
+}
 export const KRAJOVE: Record<Rekvizita, Kresli> = {
   // ——— sever ———
   uhelny_vozik(g, r) {
@@ -1755,48 +1799,15 @@ export const KRAJOVE: Record<Rekvizita, Kresli> = {
       for (let i = 0; i < 6; i++)
         if (i != 3) nos(g, [-0.05, -0.32 - i * 0.24, 0.6 + i * 0.03], [0.75, -0.32 - i * 0.24, 0.6 + i * 0.03], 0.2, 0.04, TR);
     });
-    // hřídel a čtyři mřížová křídla; plátno drží na dvou, jedno křídlo je ulomené
+    // hřídel
     g.push().t(0, 3.55, Dd / 2);
     valec(g, [0, 0, -0.1], [0, 0, 0.62], 0.17, TR, 8);
-    kv(g, 0, -0.2, 0.42, 0.42, 0.4, 0.24, '#4a3a2a', { b: 0.04 });
-    g.t(0, 0, 0.56).rz(0.6);
-    for (let k = 0; k < 4; k++) {
-      g.push().rz((k * PI) / 2);
-      const L = k == 1 ? 2.0 : 3.45;
-      nos(g, [0, 0, 0], [0, L, 0], 0.13, 0.1, TR, { n: 3 });
-      const m = Math.floor((L - 0.6) / 0.33);
-      for (let i = 0; i <= m; i++) {
-        if ((k == 0 && i == 5) || (k == 3 && i == 3)) continue;
-        const y = 0.62 + i * 0.33;
-        nos(g, [-0.1, y, 0.03], [0.72, y + r.f(-0.03, 0.03), 0.03 + 0.08], 0.05, 0.05, SEDE, { cap: false });
-      }
-      nos(g, [0.7, 0.6, 0.1], [0.7, 0.62 + m * 0.33, 0.1], 0.05, 0.05, SEDE, { n: 2 });
-      nos(g, [0.34, 0.6, 0.07], [0.34, 0.62 + m * 0.33, 0.07], 0.04, 0.04, SEDE, { cap: false });
-      if (k == 0 || k == 2 || k == 3)
-        patch(
-          g,
-          4,
-          9,
-          (u, v) => {
-            const yy = k == 3 ? lp(0.6, 1.9, v) : lp(0.6, L - 0.12, v);
-            return [0.03 + u * 0.69, yy, 0.0 - 0.05 + 0.1 * Math.sin(u * PI) * 0.5 + 0.04 * nz(u * 4, yy * 3, s)];
-          },
-          p => dk('#cdbf9f', 0.72 + 0.4 * nz2(p[0] * 3 + s, p[1] * 2)),
-          {
-            both: true,
-            hole: (i, j) =>
-              (k == 0 && j > 6 && i > 1) ||
-              (k == 2 && ((j == 3 && i > 0) || (j == 4 && i > 1) || (j > 7 && i < 2))) ||
-              (k == 3 && j == 8 && i % 2 == 0)
-          }
-        );
-      if (k == 1) for (const x of [-0.04, 0.03]) nos(g, [x, L - 0.05, 0], [x * 2.4, L + 0.22, 0.02], 0.04, 0.05, '#b39468');
-      g.pop();
-    }
     g.pop();
     // ocas na natáčení vzadu
     nos(g, [0.3, 1.2, -Dd / 2], [0.45, -1.45, -1.75], 0.14, 0.14, TR, { n: 3 });
     g.pop();
+    // křídla se kreslí zvlášť, ať se můžou točit
+    if (o.txt !== TOCI) g.at(...MLYN_OSA, g => (g.rz(0.62), mlynKridla(g, s, false)));
   },
   // ——— ural ———
   drat_ostnaty(g, r) {

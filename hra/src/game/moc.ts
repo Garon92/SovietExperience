@@ -64,7 +64,7 @@ import { zapis } from './denik';
 import { povest, sanceV } from './rezie';
 import { hod } from '../core/stesti';
 import { bylVeMeste, objev, zna } from './cestuj';
-import { kwBudov, proudBudov } from './vynosy';
+import { PROUD_DOMU, kwBudov, proudBudov } from './vynosy';
 import { DOMY } from '../world/domy';
 import type { BK } from '../world/panelak';
 import { audio } from '../audio/audio';
@@ -433,13 +433,22 @@ export function volnaTrat(G: Hra, kraj: string) {
 
 // ——— pět čísel ———
 export const cisla = (c: City) => ((hlavniZ(c.id) || c).cis ||= { lide: 40, jidlo: 45, teplo: 45, proud: 20, strach: 45 });
-const zas = (id: string, zb: string) => 50 * Math.pow(clamp(svaz().zasobaDni(obecM(id), zb) / 20, 0.02, 4), 0.6);
+const zasDni = (dni: number) => 50 * Math.pow(clamp(dni / 20, 0.02, 4), 0.6);
 /** Kam se které číslo tlačí a z čeho se to skládá. */
-export function cile(id: string): Record<Cislo5, { v: number; z: [string, number][] }> {
+/** Co kdyby: s čím se cíle spočítají místo toho, jak to je teď. */
+export interface Kdyby {
+  /** město drží i tuhle budovu */ druh?: string;
+  /** na trhu je tohohle zboží na tolik dní */ zb?: [string, number];
+  /** kolik kW má kraj navíc */ kw?: number;
+  /** pán kraje je pryč */ bezPana?: boolean;
+  /** pověst ve městě */ pov?: number;
+}
+export function cile(id: string, kdyby: Kdyby = {}): Record<Cislo5, { v: number; z: [string, number][] }> {
   const c = hlavniZ(id)!,
     m = M(id),
     k = m.kraj,
-    ma = (d: string) => zaznamy(id).some(x => x.druhy?.includes(d)),
+    ma = (d: string) => kdyby.druh === d || zaznamy(id).some(x => x.druhy?.includes(d)),
+    zas = (id: string, zb: string) => zasDni(kdyby.zb?.[0] === zb ? kdyby.zb[1] : svaz().zasobaDni(obecM(id), zb)),
     s = sviti(id),
     st = sit(k),
     v = VYH[c.vyhl || '']?.c || {},
@@ -460,7 +469,7 @@ export function cile(id: string): Record<Cislo5, { v: number; z: [string, number
       };
     },
     ob = obdobi(),
-    pov = S.pov['m:' + obecM(id)] || 0;
+    pov = kdyby.pov ?? (S.pov['m:' + obecM(id)] || 0);
   dej('jidlo', [
     ['obilí na trhu', zas(id, 'obili') * 0.72],
     ['ryby na trhu', zas(id, 'ryby') * 0.28],
@@ -482,7 +491,7 @@ export function cile(id: string): Record<Cislo5, { v: number; z: [string, number
     s
       ? [
           ['svítí se', 28],
-          ['síť kraje', 58 * clamp(S.svit![obecM(id)] < 0 ? 1 : st.ma / Math.max(1, st.chce), 0, 1.15)]
+          ['síť kraje', 58 * clamp(S.svit![obecM(id)] < 0 ? 1 : (st.ma + (kdyby.kw || 0)) / Math.max(1, st.chce), 0, 1.15)]
         ]
       : [
           ['baterie a svíčky', 14],
@@ -491,7 +500,7 @@ export function cile(id: string): Record<Cislo5, { v: number; z: [string, number
   );
   dej('strach', [
     ['nebezpečí', 14 + c.danger * 6],
-    ['pán kraje', pan(k) ? 0 : 12],
+    ['pán kraje', pan(k) || kdyby.bezPana ? 0 : 12],
     ['světlo', s ? -10 : 6],
     ['pověst', -pov * 0.16],
     ['vojáci', ma('kasarna') ? -9 : 0],
@@ -514,62 +523,89 @@ export function cile(id: string): Record<Cislo5, { v: number; z: [string, number
 /** Co by lidem pomohlo: které číslo to zvedne (u strachu srazí), o kolik a kam pro to jít. */
 export interface Rada {
   co: Cislo5;
-  o: number;
+  /** o kolik se cíl opravdu pohne */ o: number;
+  /** kam číslo míří teď a kam potom */ cil: [number, number];
   t: string;
   pod: string;
   kam?: 'trh' | 'stavby' | 'dum' | 'panske';
   /** dům, který stojí za to zabrat */ dum?: number;
 }
-const DUM_DA: [string, Cislo5, number, string][] = [
-  ['gastronom', 'jidlo', 8, 'Zabrat gastronom'],
-  ['kotelna', 'teplo', 14, 'Zabrat kotelnu'],
-  ['kasarna', 'strach', 9, 'Zabrat kasárna'],
-  ['veznice', 'strach', 8, 'Zabrat vězení'],
-  ['hotel', 'lide', 7, 'Zabrat hotel']
+const DUM_DA: [string, Cislo5, string][] = [
+  ['gastronom', 'jidlo', 'Zabrat gastronom'],
+  ['kotelna', 'teplo', 'Zabrat kotelnu'],
+  ['kasarna', 'strach', 'Zabrat kasárna'],
+  ['veznice', 'strach', 'Zabrat vězení'],
+  ['hotel', 'lide', 'Zabrat hotel']
 ];
 export function rady(G: Hra, id: string): Rada[] {
   const c = hlavniZ(id)!,
     m = M(id),
     o = obecM(id),
     x = cisla(c),
+    ted = cile(id),
     L: Rada[] = [],
+    /** Rada platí tolik, o kolik se s ní cíl opravdu pohne: co už míří na sto, výš nepůjde. */
+    rad = (co: Cislo5, kdyby: Kdyby, q: Omit<Rada, 'co' | 'o' | 'cil'>) => {
+      const a = ted[co].v,
+        b = cile(id, kdyby)[co].v;
+      L.push({ co, o: co === 'strach' ? a - b : b - a, cil: [a, b], ...q });
+    },
     /** na trhu je zboží tak akorát, když vydrží dvacet dní */ CIL = 20,
-    zbozi = (co: Cislo5, z: string, k: number) => {
+    zbozi = (co: Cislo5, z: string) => {
       const d = svaz().zasobaDni(o, z);
       if (d >= CIL - 3) return;
       const n = Math.ceil((svaz().potrebaDne(o, z) * (CIL - d)) / ZB[z].ks);
-      L.push({
+      rad(
         co,
-        o: (50 * Math.pow(CIL / 20, 0.6) - zas(id, z)) * k,
-        t: `Dovézt ${ZB[z].cs.toLowerCase()}`,
-        pod: `vydrží ${d < 1.5 ? 'den' : `${Math.round(d)} ${d < 4.5 ? 'dny' : 'dní'}`}, chybí ${n} ${n === 1 ? 'bedna' : n < 5 ? 'bedny' : 'beden'}`,
-        kam: 'trh'
-      });
+        { zb: [z, CIL] },
+        {
+          t: `Dovézt ${ZB[z].cs.toLowerCase()}`,
+          pod: `vydrží ${d < 1.5 ? 'den' : `${Math.round(d)} ${d < 4.5 ? 'dny' : 'dní'}`}, chybí ${n} ${n === 1 ? 'bedna' : n < 5 ? 'bedny' : 'beden'}`,
+          kam: 'trh'
+        }
+      );
     };
-  zbozi('jidlo', 'obili', 0.72);
-  zbozi('jidlo', 'ryby', 0.28);
-  zbozi('teplo', 'uhli', 0.55);
-  zbozi('teplo', 'drevo', 0.45);
+  zbozi('jidlo', 'obili');
+  zbozi('jidlo', 'ryby');
+  zbozi('teplo', 'uhli');
+  zbozi('teplo', 'drevo');
   const st = sit(m.kraj);
   // město, které se rozsvítilo s celým krajem, si proud našlo samo: tomu by elektrárna nepomohla
-  if (sviti(o) && S.svit![o] >= 0 && st.ma < st.chce)
-    L.push({ co: 'proud', o: 58 * (1 - st.ma / st.chce), t: 'Přidat proud', pod: `kraji chybí ${Math.ceil(st.chce - st.ma)} kW`, kam: 'stavby' });
+  const chybi = sviti(o) && S.svit![o] >= 0 ? Math.max(0, Math.ceil(st.chce - st.ma)) : 0;
+  if (chybi) rad('proud', { kw: chybi }, { t: 'Přidat proud', pod: `kraji chybí ${chybi} kW`, kam: 'stavby' });
   if (m.kraj !== 'moskva' && !pan(m.kraj))
-    L.push({ co: 'strach', o: 12, t: 'Zbavit se pána kraje', pod: `${SEFOVE[m.kraj].cs}, ${M(HLAVNI[m.kraj]).cs}`, kam: 'panske' });
+    rad('strach', { bezPana: true }, { t: 'Zbavit se pána kraje', pod: `${SEFOVE[m.kraj].cs}, ${M(HLAVNI[m.kraj]).cs}`, kam: 'panske' });
   const pov = S.pov['m:' + o] || 0;
   if (pov < 60)
-    L.push({
-      co: 'strach',
-      o: (60 - pov) * 0.16,
-      t: 'Udělat si lepší jméno',
-      pod: `pověst ${pov < 0 ? '−' : ''}${Math.abs(Math.round(pov))}: úkoly z nástěnky, zakázky, sliby`
-    });
+    rad(
+      'strach',
+      { pov: 60 },
+      { t: 'Udělat si lepší jméno', pod: `pověst ${pov < 0 ? '−' : ''}${Math.abs(Math.round(pov))}: úkoly z nástěnky, zakázky, sliby` }
+    );
   // domy, které hráč zná a ještě mu nepatří
   if (obecM(S.city) === o && G.city)
-    for (const [d, co, n, t] of DUM_DA) {
+    for (const [d, co, t] of DUM_DA) {
       if (zaznamy(id).some(q => q.druhy?.includes(d))) continue;
       const b = G.city.blds.find(q => q.kind === d && G.view && znamDum(G, q));
-      if (b) L.push({ co, o: n, t, pod: 'vyčisti dům a vyvěs vlajku', kam: 'dum', dum: b.id });
+      if (!b) continue;
+      const kw = (chybi && PROUD_DOMU[d]) || 0,
+        kdyby = { druh: d, kw },
+        P = cile(id, kdyby),
+        teplo = P[co].v - ted[co].v,
+        // kotelna dává i proud: když teplo už výš nejde, počítá se hlavně ten
+        proud = kw ? P.proud.v - ted.proud.v : 0;
+      rad(proud > teplo ? 'proud' : co, kdyby, {
+        t,
+        pod: [
+          'vyčisti dům a vyvěs vlajku',
+          kw && `+${kw} kW pro kraj`,
+          d === 'kotelna' && teplo < 5 && `teplo už míří na ${ted.teplo.v}, ${obdobi() ? 'rezerva na zimu' : 'rezerva, až dojde uhlí'}`
+        ]
+          .filter(Boolean)
+          .join(', '),
+        kam: 'dum',
+        dum: b.id
+      });
     }
   // nejdřív to, co pomůže nejvíc tam, kde je nejhůř
   const zle = (q: Rada) => (q.co === 'strach' ? x.strach : 100 - x[q.co]) / 100;

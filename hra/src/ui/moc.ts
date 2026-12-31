@@ -229,7 +229,10 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
       .map(q => {
         const C = CISLA.find(x => x.id === q.co)!,
           jde = q.kam === 'stavby' || q.kam === 'panske' || (tu && (q.kam === 'trh' || q.kam === 'dum'));
-        return `<div>${ic(C.ic)}<div><b>${q.t}</b><small>${q.pod}</small></div><span ${T(C.cs, C.t)}>${C.cs.toLowerCase()} ${sk(q.co === 'strach' ? -q.o : q.o)}</span>${
+        return `<div>${ic(C.ic)}<div><b>${q.t}</b><small>${q.pod}</small></div><span ${T(C.cs, C.t, [
+          ['teď spěje k', String(q.cil[0])],
+          ['potom k', String(q.cil[1]), 1]
+        ])}>${C.cs.toLowerCase()} ${sk(q.co === 'strach' ? -q.o : q.o)}</span>${
           jde
             ? `<button data-rada="${q.kam}" ${q.dum !== undefined ? `data-dum="${q.dum}"` : ''} ${q.kam === 'trh' ? T('Dojít na trh', 'Prodej to tam, ať to mají lidé. Vezmi odjinud, nebo vlastní výrobu.') : T({ stavby: 'Velké stavby', dum: 'Dojít tam', panske: 'Kraj na mapě' }[q.kam!])}>${ic({ trh: 'boots', stavby: 'jerab', dum: 'boots', panske: 'map' }[q.kam!])}</button>`
             : ''

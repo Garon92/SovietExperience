@@ -1356,9 +1356,9 @@ export const VELKE: Velky[] = [
     {
       rival: 'Lidé z huti',
       zli: [['ostraha', 3]],
-      s: 'Pásy jsou zapnuté. Tácky s obědem taky.',
+      s: 'Pásy jsou zapnuté, tácky s obědem taky. Vedle stojí An-2, který pro ně přiletěl.',
       o: [
-        V('Rozebrat ho', 'wrench', 100, {
+        V('Rozebrat vrak', 'wrench', 100, {
           t: 'Křídla ti půjčila dvacet čtverečních metrů hliníku.',
           hl: 1,
           skl: [
@@ -1369,10 +1369,10 @@ export const VELKE: Velky[] = [
           h: 4
         }),
         V(
-          'Zkusit nahodit motor',
+          'Nahodit An-2',
           'vrtule',
           40,
-          { t: 'Zakašlal, zahřměl a táhl tě domů po břiše.', hl: 1, auto: 'an2', xp: 220, h: 3 },
+          { t: 'Zakašlal, zahřměl a setřásl sníh. V kabině se rozsvítilo.', hl: 1, auto: 'an2', xp: 220, h: 3 },
           {
             t: 'Motor řekl své poslední slovo. Sprosté.',
             hl: 1,
@@ -1892,7 +1892,7 @@ export const VELKE: Velky[] = [
         V('Mlít zatím ručně', 'hand', 100, { t: 'Tři pytle a dva puchýře. Kolo musí počkat.', skl: [['mouka', 3]], h: 6, nrg: -30, xp: 30 }),
         dal('Křídla mlýna ti ukázala záda.')
       ],
-      dar: ['vetrnik', 'Malý bratr Vějíře. Podle něj se ve dvoře pozná vítr.']
+      dar: ['vetrnik', 'Malý bratr Vějíře. Dokud se točí, posílá Oksana mouku.', { i: ['mouka', 4, 7] }]
     }
   ),
   H(
@@ -3240,14 +3240,9 @@ const T = (kraj: string, u: string, p: [number, number], cs: string, stanice: st
   s,
   zli,
   o: [
-    V(
-      'Opravit vysílač',
-      'wrench',
-      100,
-      { t: 'Červené světlo na špičce. A pod ním znovu hudba.', hl: 1, xp: 180, pov: { k: 14 } },
-      undefined,
-      { da: DILY_VYS }
-    ),
+    V('Opravit vysílač', 'wrench', 100, { t: 'Červené světlo na špičce. A pod ním znovu hudba.', hl: 1, xp: 180, pov: { k: 14 } }, undefined, {
+      da: DILY_VYS
+    }),
     dal('Bez dílů to nepůjde. Stožár počká.', 'Vrátit se s díly')
   ],
   dar: ['radar', '']

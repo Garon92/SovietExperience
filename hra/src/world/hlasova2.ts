@@ -1,6 +1,7 @@
 // POZOR, PROZRAZUJE: druhá polovina míst za hlasy: Jakutsko, Dálný východ, jih, Ukrajina, Pobaltí, Kavkaz, Kazachstán, Asie a vysílače.
 import type { P2 } from './level';
 import { q } from './mala-pomoc';
+import { TOCI } from './props-kraje';
 import { bok, D, DefH, PI, TEPLO, MRAZ, ZAR, cesta, klic, dum, na, kruh, mrizka, svetla, les, lem, kDomu, pryc, rozbij } from './hlasova';
 export const JIZNI: Record<string, DefH> = {
   // ——— Jakutsko ———
@@ -441,9 +442,9 @@ export const JIZNI: Record<string, DefH> = {
     m.pesina([m.w - 16, z], [80, 60], [66, 46], [57, 38]);
   }),
   // ——— jih ———
-  jih0: D(114, 86, (m, K, po) => {
+  jih0: D(114, 86, (m, K, po, h) => {
     const z = cesta(m);
-    m.vec('mlyn_vetrny', 42, 22, 0, { on: true });
+    m.vec('mlyn_vetrny', 42, 22, 0, { on: true, txt: po && h.v === 0 ? TOCI : undefined });
     klic(m, 44, 28);
     na(m, 'pytle_obili', [
       [38, 28],

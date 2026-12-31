@@ -1,5 +1,5 @@
 // Co kus výstroje opravdu udělá: kolik záření zastaví a jak často se zasekne. Stejně počítá hra, karta věci i rada, co si obléct.
-import { S, St, clamp, has, it, temp } from '../core/state';
+import { S, St, clamp, has, it, temp, um } from '../core/state';
 import { plnovous } from './tvar';
 
 /** Kolik procent rán skončí jen cvaknutím: zanedbaná zbraň selhává, venku v mrazu víc. */
@@ -8,6 +8,8 @@ export function zasekne(w: St, venku = false): number {
   if (!d.ammo) return 0;
   return clamp(Math.max(0, (w.o || 0) - 45) * 0.6 + (venku && temp() < -18 ? Math.max(0, 8 - (d.mz ?? 5)) * 1.7 : 0) + (d.jam || 0), 0, 100);
 }
+/** Kolik akcí stojí v boji přebití. */
+export const prebitAp = () => (um('strNabij') ? 0 : 2);
 /** O kolik víc pustí plynovka přes plnovous. */
 export const POD_VOUSY = 0.2;
 /** Jaký díl záření projde tím, co má kdo na obličeji. Plynovka bez filtru zastaví jen půlku, šátek pětinu. */

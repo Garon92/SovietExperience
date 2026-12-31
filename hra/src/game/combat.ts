@@ -82,7 +82,7 @@ import {
   trefaDruha,
   DOHLED_DRUHA
 } from './parta';
-import { zasekne } from './vystroj';
+import { prebitAp, zasekne } from './vystroj';
 import { zajmi } from './umeni';
 import { vyrizeno } from './domovnik';
 import { pustiSchody } from './moskva-vez';
@@ -484,12 +484,9 @@ export class Fight {
     }
     // lepší nabídka: nejslabší z party přejde k hráči na jeden boj
     const lidi = this.foes.filter(u => clovek(u) && !u.elite && !u.foe!.id.startsWith('sef_') && !u.foe!.id.startsWith('spr_') && !u.raid);
-    if (um('recPretah') && lidi.length > 1 && !dnes('pretah') && this.volno(this.G.me.x, this.G.me.z, 3)) {
+    if (um('recPretah') && lidi.length > 1 && !dnes('pretah')) {
       pouzij('pretah');
-      const u = lidi.sort((a, b) => a.max - b.max)[0];
-      this.G.ui.float(u.head, 'Kolik dáváš? Beru!', '#ffe2b0', true);
-      this.odejde(u, 0);
-      this.spojenec('pomoc');
+      this.prebehne(lidi.sort((a, b) => a.max - b.max)[0]);
       cvic('rec', 60, 'pretah');
       await wait(700);
     }
@@ -740,7 +737,7 @@ export class Fight {
     return this.sure || this.used.has('+jiste') || !!u.fx.spi || (this.jmZbrane(d) === 'atamanka' && !this.used.has('atamanka'));
   }
   prebitAp() {
-    return um('strNabij') ? 0 : 2;
+    return prebitAp();
   }
   async prebij() {
     const w = weapon(),
@@ -2253,11 +2250,51 @@ export class Fight {
     this.G.ui.float(u.head, 'Jsem v pořádku!', '#9fd67a', true);
     audio.sfx('heal');
   }
+  /** Soupeř přejde na stranu hráče: stojí, kde stál, vypadá stejně a má svou zbraň i svoje zdraví. Jen do konce boje. */
+  private prebehne(u: Unit) {
+    const G = this.G,
+      f = u.foe!,
+      ruka = u.a.look.hand || '',
+      zb = u.bez ? '' : ITEMS[ruka]?.dmg ? ruka : f.ai === 'strelec' ? 'pistole' : 'pacidlo';
+    G.ui.float(u.head, 'Kolik dáváš? Beru!', '#ffe2b0', true);
+    this.ef.zrusPlan(u);
+    u.side = 'druh';
+    this.odpis(u, 0);
+    u.crew = {
+      id: 'p' + Math.floor(R() * 1e9),
+      name: u.name || f.cs,
+      f: !!u.a.look.female,
+      por: f.por,
+      job: 'hlida',
+      lvl: 2 + Math.floor(S.lvl / 5),
+      mood: 3,
+      eq: zb ? { zbran: mk(zb) } : {}
+    };
+    u.name ||= f.cs;
+    u.foe = undefined;
+    u.npc = undefined;
+    u.rad = undefined;
+    u.plan = undefined;
+    u.uteka = u.angry = false;
+    u.docasny = u.prebehlik = true;
+    u.path = [];
+    u.fx = {};
+    u.st = 'klid';
+    G.druzi.push(u);
+    this.mates.push(u);
+    this.check();
+  }
   /** Soupeř odejde ze hry po svých: úplatek, útěk, dohoda. */
   odejde(u: Unit, xp = 0.5) {
+    u.st = 'mrtvy';
+    this.odpis(u, xp);
+    this.G.zmizi(u);
+    this.check();
+  }
+  /** Proti hráči už nestojí, ať odešel, nebo změnil stranu: patro, lístky i dluhy to vědí. */
+  private odpis(u: Unit, xp: number) {
     const G = this.G;
     this.foes = this.foes.filter(f => f !== u);
-    u.st = 'mrtvy';
     G.c.dead[u.id] = 1;
     if (u.smenka && dluznik.zrus(u.smenka)) G.ui.toast(`${u.name || 'Dlužník'} odešel i s dluhem`, 'coin', -1);
     u.dluh = 0;
@@ -2273,8 +2310,6 @@ export class Fight {
       G.tlupaPryc(u);
       this.dobyto(u, G.floor);
     }
-    G.zmizi(u);
-    this.check();
   }
   item(s: St) {
     if (!this.my || this.busy) return;
@@ -3387,7 +3422,17 @@ export class Fight {
         [...this.mates, ...this.down].flatMap(u => (u.crew ? [u.crew] : [])),
         this.down.flatMap(u => (u.crew ? [u.crew] : []))
       );
-    for (const u of [...G.druzi]) if (u.docasny) G.pustDruha(u);
+    for (const u of [...G.druzi])
+      if (u.docasny)
+        if (u.prebehlik && u.st !== 'mrtvy' && vyhra) {
+          // přeběhlík se rozloučí a odejde po svých
+          G.druzi = G.druzi.filter(x => x !== u);
+          this.mates = this.mates.filter(x => x !== u);
+          u.docasny = u.prebehlik = false;
+          u.crew = undefined;
+          G.ui.float(u.head, R.pick(['Tak já mizím.', 'Jsme si kvit.', 'Tohle zůstane mezi námi.']), '#ffe2b0', true);
+          G.zmizi(u);
+        } else G.pustDruha(u);
     for (const u of this.down) {
       if (u.docasny) continue;
       const q = u.crew!,

@@ -6,7 +6,7 @@ import { cink, dor, duck, figura, type Hit, Kapela, kvinta, Plan, po, takt } fro
 
 const AEO = [0, 2, 3, 5, 7, 8, 10];
 
-/** Jízda: hraje se to co doma, jen rychleji, a pod tím běží motor, kola a krajina za oknem. */
+/** Jízda: hraje se to co doma, jen rychleji, a pod tím běží motor, kola a krajina za oknem. Pěšky, se psy nebo na kole motor neběží. */
 export class Cesta extends Kapela {
   private mot: BiquadFilterNode;
   constructor(e: Engine, p: Par) {
@@ -18,7 +18,8 @@ export class Cesta extends Kapela {
   }
   begin(t: number) {
     super.begin(t);
-    if (this.e.bank.ok('dyn')) this.loop(this.mot, this.e.bank.dyn(), t, 2 ** ((this.zb - 38 - (this.zb > 39 ? 12 : 0)) / 12), 0.7);
+    if (this.p.motor !== false && this.e.bank.ok('dyn'))
+      this.loop(this.mot, this.e.bank.dyn(), t, 2 ** ((this.zb - 38 - (this.zb > 39 ? 12 : 0)) / 12), 0.7);
   }
   update() {
     const w = this.p;
@@ -36,27 +37,28 @@ export class Cesta extends Kapela {
     for (let b = 0; b < len / bar; b++) {
       const s = b * bar;
       // písty: osminy na základním tónu, silněji na těžkou
-      for (const q of osm)
-        P.add(
-          s + q,
-          t =>
-            this.note(this.bus.motor, 'drive', this.zb, t, this.sd * 1.2, K.doby.includes(q) ? 0.34 : 0.2, {
-              cut: 230,
-              env: 2.2,
-              fd: 0.05,
-              sus: 0.35,
-              dec: 0.07,
-              rel: 0.03
-            }),
-          'motor',
-          [this.zb],
-          1
-        );
+      if (this.p.motor !== false)
+        for (const q of osm)
+          P.add(
+            s + q,
+            t =>
+              this.note(this.bus.motor, 'drive', this.zb, t, this.sd * 1.2, K.doby.includes(q) ? 0.34 : 0.2, {
+                cut: 230,
+                env: 2.2,
+                fd: 0.05,
+                sus: 0.35,
+                dec: 0.07,
+                rel: 0.03
+              }),
+            'motor',
+            [this.zb],
+            1
+          );
       const kola: Hit = (t, v) => this.drum(this.bus.kola, 'shaker', t, 0.3 * v, 0.8, 0.35);
       P.pat(s, takt(r.pick(['ooxoooxoooxoooxo', 'oxoooxoooxoooxoo', 'ooxoooxooxoxooxo']), K), kola, 'hat');
       if (K.doby.length === 4) P.pat(s, '....x.......x...', (t, v) => this.drum(this.bus.kola, 'kickS', t, 0.4 * v), 'kick');
       // spára, výmol, patník: něco vždycky drcne
-      if (r.ch(0.4)) {
+      if (this.p.motor !== false && r.ch(0.4)) {
         const q = r.int(0, bar - 4),
           v = r.f(0.3, 0.7),
           pn = r.f(-0.5, 0.5);

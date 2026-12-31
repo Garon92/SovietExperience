@@ -9,7 +9,7 @@ import { PROPS, propBox, stojiV, type PropDef, type PropKind } from '../world/pr
 import { dropProp, klicVeci, type Estate, type Prop } from '../world/estate';
 import { key as klicPole } from './yard';
 import { pridej, rozdelej, rozsvitLampu, zhasniLampu } from '../world/pridane';
-import { maDomov } from './svet';
+import { maDomov, zatemneno } from './svet';
 import { presunKram } from './kram';
 import { zapis } from './denik';
 import { audio } from '../audio/audio';
@@ -66,8 +66,11 @@ export const maVec = (c: City | undefined, k: string) => !!c?.ulice?.some(v => v
 export const smiPostavit = (c: City, k: string) => (ULICE[k].od || 0) <= stupenU(c);
 
 // ——— ve městě ———
-/** Elektrické lampy jsou natažené ze sklepa: svítí v noci a jen když je v domě proud a pojistky jsou nahozené. Lucerna si vystačí sama. */
-export const sviU = (c: City, k: string, ted = false) => !ULICE[k]?.sv || (jeTma(ted) && (k === 'lucerna' || proudDoma(c)));
+/**
+ * Elektrické lampy jsou natažené ze sklepa: svítí v noci a jen když je v domě proud a pojistky jsou nahozené. Lucerna si vystačí sama.
+ * Při zatemnění zhasnou s městem a po odvolání zase naskočí; malá lucerna z dálky vidět není.
+ */
+export const sviU = (c: City, k: string, ted = false) => !ULICE[k]?.sv || (jeTma(ted) && (k === 'lucerna' || (proudDoma(c) && !zatemneno(c.id))));
 const proudDoma = (c: City) => {
   const h = c.houses[c.base.b + '/' + c.base.sec];
   return !!h?.el && !((h.tma || 0) > S.t);

@@ -41,6 +41,7 @@ import {
   vahaKs,
   maxKg,
   skafV,
+  zizenCesty,
   kapsa,
   clockS
 } from '../core/state';
@@ -110,7 +111,7 @@ import {
   JIZDA,
   jizdne,
   jezdiVlaky,
-  doVagonu,
+  veVoze,
   depo,
   depoD,
   klicTrati,
@@ -1384,7 +1385,7 @@ export function zaplatCestu(G: Hra, c: Cesta) {
   S.food = c.jidlo || c.den >= 0.5 ? Math.max(t.food, 0) : clamp(S.food - c.den * 60 * skafV(), 0, 100);
   // na delší cestě se zastaví a napije: u studny, z potoka, z roztátého sněhu
   const pil = clamp((c.den - 0.15) / 0.3, 0, 1);
-  S.water = clamp((S.water - c.den * 70 * skafV()) * (1 - pil) + 62 * pil, 8, 100);
+  S.water = clamp((S.water - c.den * 70 * zizenCesty()) * (1 - pil) + 62 * pil, 8, 100);
   S.warm = c.den < 0.4 ? clamp(S.warm - c.zima * 1.2, 4, 100) : t.warm;
   S.nrg = c.den < 0.4 ? clamp(S.nrg - c.den * (c.auto ? 25 : 70), 5, 100) : t.nrg;
   if (c.jidlo || c.den >= 0.5) pridej('food', 1, 0);
@@ -1726,7 +1727,7 @@ export function presunAuto(c: Cesta): string | undefined {
   if (!c.auto) return;
   if (jeSpoj(c.auto)) {
     // kolo, sáně a drezínu vezme zavazadlový vůz
-    const L = doVagonu();
+    const L = veVoze();
     for (const a of L) {
       a.kde = c.kam;
       // i drezína vyložená u zátarasu ví, ze které strany přijela

@@ -12,7 +12,9 @@ import { audio } from '../audio/audio';
 import { S, clamp, dayN } from '../core/state';
 import type { HlasS } from '../core/state';
 import { R } from '../core/rng';
-import { ITEMS } from '../data/items';
+import { ITEMS, QN } from '../data/items';
+import { ATTR } from '../data/rules';
+import { DOVCS, SCH } from '../data/postava';
 import { KRAJ } from '../data/kraje';
 import { misto } from '../data/mista';
 import { MOSKVA_X, NA_STUPNICI, STANICE, khz } from '../data/radio';
@@ -40,9 +42,9 @@ import {
 } from '../game/hlasy';
 import { kmM } from '../game/doprava';
 import { cz } from '../game/obchod';
-import { mamQ } from '../game/rezie';
-import { nejlip } from '../game/odmeny';
-import { vlnaD } from '../game/uhlasu';
+import { mamQ, zRukyJde } from '../game/rezie';
+import { nejlip, zarucQ } from '../game/odmeny';
+import { ozbrojen, vlnaD } from '../game/uhlasu';
 import {
   DOSED,
   chteji,
@@ -224,29 +226,45 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
       return w.vez
         .slice(0, kolik)
         .map(i => {
-          if (i[0] === '@') {
-            const [k, t] = i.slice(1).split(':');
-            return `<span ${T(t[0].toUpperCase() + t.slice(1), w.chce?.length ? 'Tohle za to dostaneš.' : 'Tvoje odměna. Nic tam nosit nemusíš.')}>${ic(k)}</span>`;
-          }
           const c = jasne ? nejlip(w, i) : null,
             v = c?.v,
+            // z ruky do ruky se to dává lidem, jinak to spolkne práce
+            za = v && zRukyJde(v) ? 'chtějí za to' : 'spotřebuje se',
             R: [string, string][] = [
-              ...(v?.da || []).map(([q, n]) => ['chtějí za to', `${n}× ${ITEMS[q].cs.toLowerCase()}`] as [string, string]),
-              ...(v?.ma ? [['chce to mít', v.ma.map(q => ITEMS[q].cs.toLowerCase()).join(' nebo ')] as [string, string]] : []),
-              ...(v?.jid ? [['chtějí za to', `${v.jid}× jídlo`] as [string, string]] : []),
+              ...(v?.da || []).map(([q, n]) => [za, `${n}× ${ITEMS[q].cs.toLowerCase()}`] as [string, string]),
+              ...(v?.ma ? [['měj s sebou', v.ma.map(q => ITEMS[q].cs.toLowerCase()).join(' nebo ')] as [string, string]] : []),
+              ...(v?.jid ? [[za, `${v.jid}× jídlo`] as [string, string]] : []),
               ...(v?.rub ? [['stojí to', `${cz(v.rub)} ₽`] as [string, string]] : []),
-              ...(v?.strel ? [['chce to', 'nabitou zbraň'] as [string, string]] : [])
+              ...(v?.strel ? [['chce to', 'nabitou zbraň'] as [string, string]] : []),
+              ...(v?.um ? [['chce to', SCH[v.um]?.cs || v.um] as [string, string]] : []),
+              ...(v?.dov ? [['chce to', `${DOVCS[v.dov[0]]} ${v.dov[1]}`] as [string, string]] : []),
+              ...(v?.a ? [['chce to', `${ATTR[v.a[0]][0]} ${v.a[1]}`] as [string, string]] : [])
             ],
-            lepsi = ITEMS[i].slot && mamQ(i) >= 0 ? ', a lepší, než máš' : '',
-            q = N.find(x => x.i === i);
+            q = N.find(x => x.i === i),
+            // kdo zve a nabízí, ten slibuje: jestli mluví pravdu, to se pozná až z toho, jak to říká
+            slib = w.d === 'nabidka' || w.d === 'past',
+            jisto = c && !c.jiste && w.d !== 'past' ? 'Jisté to není, záleží, jak to tam dopadne.' : '';
+          if (i[0] === '@') {
+            const [k, t] = i.slice(1).split(':');
+            return `<span ${T(
+              t[0].toUpperCase() + t.slice(1),
+              slib ? 'Tohle ti slibují.' : R.length ? 'Tohle za to dostaneš.' : c ? 'Tvoje odměna. Nic tam nosit nemusíš.' : 'Tvoje odměna.',
+              R,
+              jisto
+            )}>${ic(k)}</span>${q ? `<em class="nza">za</em>${chtejiHtml(q.L, false, t[0].toUpperCase() + t.slice(1) + ' chce')}` : ''}`;
+          }
+          // „lepší“ jen tehdy, když je to jisté: z hromady může přijít i horší, než jaký hráč má
+          const mam = ITEMS[i].slot ? mamQ(i) : -1,
+            zar = c ? zarucQ(c.v, i, mam) : -1,
+            lepsi = mam >= 0 && zar > mam ? ', a lepší, než máš' : '';
+          if (mam >= 0) R.push(['ten tvůj', QN[mam]], ...(lepsi ? [['tenhle aspoň', QN[zar]] as [string, string]] : []));
           return `<span ${ITEMS[i].slot ? `data-co="${i}"` : ''} ${T(
             ITEMS[i].cs,
-            // kdo zve a nabízí, ten slibuje: jestli mluví pravdu, to se pozná až z toho, jak to říká
-            w.d === 'nabidka' || w.d === 'past'
+            slib
               ? `Tohle ti slibují${lepsi}.`
-              : `Tohle si odtud můžeš odnést${lepsi}.${c && !R.length ? ' Nic tam nosit nemusíš.' : ''}`,
+              : `Tohle si odtud můžeš odnést${lepsi}.${c && !R.some(r => !/^ten/.test(r[0])) ? ' Nic tam nosit nemusíš.' : ''}`,
             R,
-            c && !c.jiste && w.d !== 'past' ? 'Jisté to není, záleží, jak to tam dopadne.' : ''
+            jisto
           )}>${im(i)}</span>${q ? `<em class="nza">za</em>${chtejiHtml(q.L, false, ITEMS[i].cs + ' chce')}` : ''}`;
         })
         .join('');
@@ -294,7 +312,7 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
         rz == null
           ? ''
           : `<span class="${kdoDriv(h) === 'ja' ? 'nj' : 'z'}" ${T(w.rival || 'Někdo jiný', { oni: 'Budou tam dřív. Kdo přijde první, bere všechno.', tesne: 'Bude to těsné. Kdo přijde první, bere všechno.', ja: 'Když vyrazíš, budeš tam dřív.' }[kdoDriv(h)!])}>${ic('stopy2')}${rz <= 0 ? 'už tam jsou' : 'jdou tam taky · ' + jak(rz)}</span>`
-      }${pozde ? `<span class="z" ${T('Nestihneš to', 'Než dojedeš, přestane volat a nikdo tam nebude. Chce to rychlejší vůz.')}>${ic('clock')}nestihneš</span>` : ''}${h.ver === 0 && !na ? `<span class="nj" ${T('Nevěříš mu', 'Přijdeš se zbraní v ruce.')}>${ic('gun')}</span>` : ''}${h.vi ? `<span class="nci" ${T('Číslo', 'Bude se hodit u dveří. Co chybí, uslyšíš blíž nebo v noci.')}>${h.vi}</span>` : ''}</div></div>${
+      }${pozde ? `<span class="z" ${T('Nestihneš to', 'Než dojedeš, přestane volat a nikdo tam nebude. Chce to rychlejší vůz.')}>${ic('clock')}nestihneš</span>` : ''}${h.ver === 0 && !na ? `<span class="nj" ${T('Nevěříš mu', ozbrojen() ? 'Přijdeš se zbraní v ruce.' : 'Budeš si držet odstup.')}>${ic('gun')}</span>` : ''}${h.vi ? `<span class="nci" ${T('Číslo', 'Bude se hodit u dveří. Co chybí, uslyšíš blíž nebo v noci.')}>${h.vi}</span>` : ''}</div></div>${
         na
           ? `<div class="ndl"><p>${k && w.d !== 'pisnicka' ? 'Odkud přesně, to půjde poznat blíž, nebo v noci.' : w.t}</p>${
               pot
@@ -311,8 +329,8 @@ export function naslouch(M: MapaS, prvni: boolean): Naslouch {
             }<button class="tb ${h.ver === 0 ? 'on' : ''}" data-ver="${h.id}" ${tady ? 'aria-disabled="true" style="opacity:.45"' : ''} ${T(
               'Nevěřím tomu',
               tady
-                ? `Tohle se rozhoduje před cestou. ${h.ver === 0 ? 'Máš zbraň v ruce.' : 'Teď už o tobě vědí.'}`
-                : 'Přijdeš se zbraní v ruce. Past tě nezaskočí, ale kdo volal doopravdy, toho vyděsíš.'
+                ? `Tohle se rozhoduje před cestou. ${h.ver === 0 ? (ozbrojen() ? 'Máš zbraň v ruce.' : 'Držíš si odstup.') : 'Teď už o tobě vědí.'}`
+                : `${ozbrojen() ? 'Přijdeš se zbraní v ruce' : 'Budeš si držet odstup'}. Past tě nezaskočí, ale kdo volal doopravdy, ten ti uvěří hůř a poděkuje míň.`
             )}>${ic('gun')}Nevěřím</button></div></div>`
           : ''
       }</div>`;

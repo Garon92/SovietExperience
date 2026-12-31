@@ -171,6 +171,7 @@ const SVET: Record<keyof Save, 0 | 1> = {
   ociT: 1,
   vlakK: 1,
   uvnitr: 1,
+  zavaz: 1,
   samo: 1,
   vylV: 1,
   rozkaz: 1,

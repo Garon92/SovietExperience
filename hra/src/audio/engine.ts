@@ -18,6 +18,7 @@ export type Par = {
   /** hoří v kamnech */ topi?: boolean;
   /** jak vysoko na věži */ patro?: number;
   hodina?: number;
+  /** cesta: jede se strojem s motorem */ motor?: boolean;
 };
 /** Místo: dozvuk hudby [délka, výšky, síla] a ozvěna efektů [délka, velikost, výšky, síla]. */
 const MISTA: Record<string, number[]> = {

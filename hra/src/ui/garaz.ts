@@ -7,6 +7,7 @@ import { S, it, um, clamp } from '../core/state';
 import { ic, im, autoIm, dni, poKliku } from './kit';
 import { mojeIm } from './vagon3d';
 import { audio } from '../audio/audio';
+import { hrajVuz, maMotor } from '../audio/vozy';
 import { AUT, VYL, VylD, poKoleji, vylT, NEJEDE, NEKAZI_SE } from '../data/auta';
 import * as O from '../game/obchod';
 import * as D from '../game/doprava';
@@ -14,7 +15,7 @@ import * as TR from '../game/trasy';
 import { dilaTu, zalozDilo } from '../game/krajove';
 import type { Dilo } from '../data/krajove';
 import { T } from './rozhovor';
-import { castka, sDluhem, zapl } from './platba';
+import { castka, opravdu, sDluhem, vyplatou, zapl } from './platba';
 import { misto, kMestu } from '../data/mista';
 import { soused } from '../game/dalsikraj';
 import { kudyTam } from '../game/kudytam';
@@ -275,7 +276,7 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
           }</div>`
         : ''
     }
-    <div class="bts"><button class="bt" data-nak ${T('Náklad', 'Co má jet s tebou a co zůstane tady.')}>${ic('crate')}Nakládat</button><button class="bt" data-vyklad ${a.nak.length && maDomov(G.c) ? '' : 'disabled'} ${T('Vše do skladu', maDomov(G.c) ? 'Celý náklad, i palivo a jídlo.' : 'Tady sklad nemáš. Vyložíš doma, nebo to prodej na trhu.')}>${ic('sklad')}Vše do skladu</button><button class="bt" data-opr ${!lze || !m ? 'disabled' : ''} ${T('Oprava', a.st > 97 ? 'Jede jako nové.' : lze ? 'Čím lepší mechanik, tím líp se povede.' : 'Líp to zatím neumíš. Chce to lepší mechaniku.', [...(lze ? [['součástek', `${Math.min(m, n)}/${n}`] as [string, string]] : []), ...(!lze || !m ? [] : [['bude mít', Math.round(D.poOprave(a, m)) + ' %'] as [string, string]])])}>${ic('wrench')}Opravit</button>${sam || stavba ? '' : `<button class="bt" data-pro ${a.nak.length ? 'disabled' : ''} ${T('Prodat', a.nak.length ? 'Nejdřív vylož náklad.' : a.bp ? 'Nemá papíry, vykoupí ho jen na šrot.' : 'Dostaneš hned na ruku.')}>${ic('coin')}Prodat ${cz(D.vykupAuta(a))}\u00a0₽</button>`}</div>`;
+    <div class="bts"><button class="bt" data-nak ${T('Náklad', 'Co má jet s tebou a co zůstane tady.')}>${ic('crate')}Nakládat</button><button class="bt" data-vyklad ${a.nak.length && maDomov(G.c) ? '' : 'disabled'} ${T('Vše do skladu', maDomov(G.c) ? 'Celý náklad, i palivo a jídlo.' : 'Tady sklad nemáš. Vyložíš doma, nebo to prodej na trhu.')}>${ic('sklad')}Vše do skladu</button><button class="bt" data-opr ${!lze || !m ? 'disabled' : ''} ${T('Oprava', a.st > 97 ? 'Jede jako nové.' : lze ? 'Čím lepší mechanik, tím líp se povede.' : 'Líp to zatím neumíš. Chce to lepší mechaniku.', [...(lze ? [['součástek', `${Math.min(m, n)}/${n}`] as [string, string]] : []), ...(!lze || !m ? [] : [['bude mít', Math.round(D.poOprave(a, m)) + ' %'] as [string, string]])])}>${ic('wrench')}Opravit</button>${sam || stavba ? '' : `<button class="bt" data-pro ${a.nak.length ? 'disabled' : ''} ${T('Prodat', a.nak.length ? 'Nejdřív vylož náklad.' : (a.bp ? 'Nemá papíry, vykoupí ho jen na šrot. ' : '') + vyplatou())}>${ic('coin')}${O.smena() ? 'Na účet tady' : 'Prodat'} ${castka(D.vykupAuta(a)).replace(' ', '\u00a0')}</button>`}</div>`;
   };
   /** Úpravy auta: stejně jako u vlaku velký obrázek a pod ním všechno i s tím, z čeho to je a co chybí. */
   const upravy = (a: O.Auto) => {
@@ -410,8 +411,10 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
         ui.toast('Za rohem to začalo klepat', 'x', -1);
       } else if (r !== 'ok') return ui.toast(r, 'coin', -1);
       audio.sfx('trade');
-      audio.sfx('klakson', { vol: 0.6 });
       vyb = S.auta![S.auta!.length - 1].id;
+      const kup = S.auta![S.auta!.length - 1].t;
+      if (maMotor(kup)) audio.sfx('klakson', { vol: 0.6 });
+      else hrajVuz('jed', kup, true, 0.8);
       ui.hud();
       G.save();
       return kresli();
@@ -489,10 +492,10 @@ export function garaz(ui: Ui, kdo?: string, /** který vůz ukázat, když se hr
       if (sam || stavba) return;
       if (!q.jo) {
         q.jo = '1';
-        b.innerHTML = 'Opravdu?';
+        b.innerHTML = opravdu();
         return;
       }
-      if (D.prodejAuto(c.a)) hotovo('ok', 'Prodáno', 'coin', 'trade');
+      if (D.prodejAuto(c.a)) hotovo('ok', O.smena() ? 'Prodáno. Máš to na účtu tady' : 'Prodáno', 'coin', 'trade');
     }
   });
 }

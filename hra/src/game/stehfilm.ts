@@ -124,7 +124,7 @@ async function prijezd(G: Hra, P: StehPlan, v: Vylozeno, od: string) {
   G.e.snap(p[0], 0, p[1]);
   G.e.ppm = G.scena.ppm;
   await potme(G);
-  audio.sfx(P.vlak ? 'steam' : 'brzdy', { vol: 0.6 });
+  audio.sfx(P.vlak ? 'steam' : 'pneu', { vol: 0.6 });
   await G.dim(0, 1400);
   G.ui.banner('Nový domov', misto(S.city)!.cs);
   await cekej(4600);

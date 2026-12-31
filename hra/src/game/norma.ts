@@ -51,6 +51,8 @@ export const plneni = (G: Game, n: Norma) => n.c.reduce((a, c) => a + Math.min(1
 const premieY = (y: Dvur, n: Norma) =>
   Math.round((40 + n.c.reduce((a, [i, k]) => a + it(i).val * k, 0) * 0.1) * (1 + Math.min(PRAPOR.max, y.serie || 0) * 0.1));
 export const premie = (G: Game, n: Norma) => premieY(G.yard.y, n);
+/** O kolik procent praporky dvůr zrychlí. Od pátého dál už se nepřidává. */
+export const zrychli = (serie = 0) => Math.round(Math.min(PRAPOR.max, serie) * PRAPOR.k * 100);
 export const prapor = (G: { yard?: { y: { serie?: number } } }) => 1 + Math.min(PRAPOR.max, G.yard?.y.serie || 0) * PRAPOR.k;
 /** Zavolá se každou chvíli: splněný plán se vyplatí hned. */
 export function hlidejNormu(G: Game) {
@@ -88,7 +90,7 @@ function splneno(G: Game, n: Norma, t: string) {
   const y = G.yard.y,
     p = vyplat(G, y, n, t);
   audio.sfx('potlesk', { vol: 0.7 });
-  G.ui.banner(t + '!', `Prémie ${p} ₽ a rudý prapor ${y.serie}×`);
+  G.ui.banner(t + '!', `Prémie ${p} ₽, ${y.serie}. v řadě, dvůr jede o ${zrychli(y.serie)} % rychleji`);
   G.ui.hud();
   G.save();
 }

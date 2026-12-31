@@ -1,6 +1,7 @@
 // Který kus je lepší: jedno pravidlo pro batoh, výkup, partu i dílnu. Jedno číslo nestačí, protože batoh s větší kořistí může míň unést.
 import { it, St, Crew, temp, pancirKusu, jeZam } from '../core/state';
 import { MOD, Mod } from '../data/rules';
+import { niciSe } from '../data/dilna';
 import { hodnota } from '../game/bonusy';
 import { dostrelDruha, trefaDruha } from '../game/parta';
 import { ochranaKusu, zasekne } from '../game/vystroj';
@@ -48,6 +49,7 @@ export interface Rozdil {
   cs: string;
   /** „+18 %“ */ o: string;
   /** o kolik prahů je kus lepší (záporné = horší) */ v: number;
+  /** jen pro pořádek, o tom, který je lepší, to nerozhoduje */ jen?: 1;
 }
 /** Jak silná je jedna rána: těžká zbraň s méně ranami má smysl proti pancíři. */
 const rana = (s: St) => (it(s).dmg ? (it(s).dmg![0] + it(s).dmg![1]) / 2 : 0);
@@ -65,6 +67,8 @@ const cisla = (s: St, q?: Crew) => {
     return o;
   }
   for (const k in PRAH) if (d[k]) o[k] = d[k];
+  // tišší spony a měkčí podrážka platí stejně jako bonus na kusu
+  if (d.quiet) o['m:quiet'] = d.quiet;
   if (d.slot === 'oblicej' || d.ochr) o.ochr = ochranaKusu(s);
   if (s.o && s.o > 5) o.sesly = Math.round(s.o);
   if (d.dmg) {
@@ -101,7 +105,24 @@ export function rozdily(s: St, od: St, q?: Crew): Rozdil[] {
       [cs, j] = m ? MOD[m] : CISLO[k];
     L.push({ cs, o: m ? hodnota(m, a - b) : sg(a - b) + (j ? ' ' + j : ''), v: (a - b) / p });
   }
+  if (!q) L.push(...latka(s, od));
   return L.sort((x, y) => Math.abs(y.v) - Math.abs(x.v));
+}
+/** Od kolika kilo rozdílu je těžší věc něco jiného než prostě lepší. */
+const TEZSI = 2.5;
+/** Váha a výdrž. Dva stejné kusy z různé látky se liší hlavně jimi, tam rozhodne každé deko. Kabát proti bundě až od dvou a půl kila. */
+function latka(s: St, od: St): Rozdil[] {
+  const a = it(s),
+    b = it(od),
+    L: Rozdil[] = [],
+    kg = Math.round(a.kg * 10) / 10 - Math.round(b.kg * 10) / 10,
+    // za kolik ran se kus rozpadne: kdo se ranami neničí, tomu je to jedno
+    w = (d: typeof a) => (niciSe(d) ? Math.round(100 / (d.ot ?? 1)) : 100),
+    dw = w(a) - w(b);
+  if (s.i === od.i ? kg : Math.abs(kg) >= 1)
+    L.push({ cs: 'váha', o: sg(Math.round(kg * 10) / 10) + ' kg', v: -kg / 2, ...(s.i !== od.i && Math.abs(kg) < TEZSI ? { jen: 1 as const } : {}) });
+  if (s.i === od.i && dw) L.push({ cs: 'výdrž', o: sg(dw) + ' %', v: dw / 25 });
+  return L;
 }
 /** Kusy, které umí něco, co v číslech není: v holínkách se nebrodí bláto, valenky na ledu drží, páčidlem se páčí a kuklu nikdo nepozná. */
 const UMI = new Set([
@@ -120,7 +141,7 @@ const navic = (s: St, od: St, dalsi: boolean) =>
 const SAMO = new Set([CISLO.sesly[0]]);
 /** Má kus aspoň v něčem navrch? I o jediný bod: pak ho nejde vzít jen jako horší verzi téhož. */
 export const vynika = (s: St, od: St, /** má stejný ještě jednou */ dalsi = false): boolean =>
-  rozdily(s, od).some(r => r.v > 0 && !SAMO.has(r.cs)) || navic(s, od, dalsi);
+  rozdily(s, od).some(r => r.v > 0 && !r.jen && !SAMO.has(r.cs)) || navic(s, od, dalsi);
 /** Je kus ve všem aspoň stejný a v něčem lepší? */
 export const prebije = (s: St, od: St) => !vynika(od, s) && vynika(s, od, true);
 /** Vyměnit bez rozmýšlení: nový je lepší a o nic se nepřijde. V horku nic hřejivějšího. */
@@ -164,6 +185,8 @@ export const score = (s: St) => {
     if (m) b += (o[k] / prahM(m)) * 1.2;
     else if (k === 'hit' || k === 'crit') b += o[k] * 0.15;
   }
+  // když je jinak všechno stejné: radši lehčí a z látky, která víc vydrží
+  b -= it(s).kg * 0.05 + (niciSe(it(s)) ? (it(s).ot ?? 1) * 0.1 : 0);
   if (zbran) b += o.sila * 3 + ((it(s).rng || 1) > 1 ? 4 : 0);
   return (
     b + (o.arm || 0) + (temp() > 20 ? (o.chlad || 0) * 0.8 - (o.heat || 0) * 0.3 : (o.heat || 0) * 0.5) + (o.cap || 0) * 0.4 + (o.ochr || 0) * 0.02

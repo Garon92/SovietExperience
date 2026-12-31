@@ -18,6 +18,7 @@ import { pokojMat, pokoje, Pokoj } from '../render/okna';
 import { Kour, Komin, PARA, VAGON } from '../render/kour';
 import { JDOU, Rucicky } from './hodiny';
 import { HYBE_SE, Hybe } from './hybe';
+import { TOCI } from './props-kraje';
 import { HRAJE } from './props-street';
 import { rng, hash, clamp } from '../core/rng';
 export interface Shell {
@@ -135,6 +136,8 @@ export class CityView {
       this.root.add(m);
     }
     for (const k of new Set(s.props.map(p => this.chk(p)))) this.chunk(k);
+    // opravený mlýn mele od prvního pohledu
+    for (const p of s.props) if (p.txt === TOCI) this.rozhybej(p);
     const povrch = s.splat.tex();
     if (s.gen === 2) this.root.add(obzor(s, e.q, povrch));
     else this.les();
@@ -396,7 +399,7 @@ export class CityView {
     if (!HYBE_SE.has(p.k as string) || p.off) return null;
     let h = this.hraji.get(p);
     if (!h) {
-      p.txt = HRAJE;
+      if (p.txt !== TOCI) p.txt = HRAJE;
       this.hraji.set(p, (h = new Hybe(p, this.pm)));
       this.root.add(h.root);
       this.rechunk(p);

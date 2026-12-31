@@ -29,6 +29,7 @@ import { T } from './rozhovor';
 import { celaHtml, posliCety } from './trat';
 import { delkaStroje, fotoStroj, fotoVylep, VYSKA } from './vagon3d';
 import { stavFakt, vagony } from './vlak';
+import { prepniZavazadla, zavazadla } from './zavazadla';
 import { staciV, veciHtml, zdrojeHtml } from './zdroje';
 import { upV } from '../data/tuning';
 
@@ -262,7 +263,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
       stoji = uNastupiste()?.z === z ? uNastupiste()! : null,
       d = D.dopad(c),
       ne = c.ne || (d.hp >= S.hp ? 'Tohle bys nepřežil' + (S.zena ? 'a' : '') : '');
-    return `<div class="jzd"><b>${misto(z)!.cs}</b><span>${stoji ? `Vlak stojí u nástupiště, odjíždí v ${cas(Math.max(S.t, stoji.odj))}.` : 'Počkáš na vlak a pojedeš.'} Tam budeš za ${trva(c.den * 24)}.</span><span>${c.jizdne ? `Jízdenka ${castka(c.jizdne)} pro celou partu.` : c.jizdne === 0 ? 'Vezou zadarmo.' : ''} S sebou máš jen to, co uneseš, vlastní vlak zůstane tady.</span>${ne ? `<span class="z">${ne}.</span>` : ''}<button class="bt" data-jet-spoj="${z}" ${ne ? 'disabled' : ''}>${ic('train')}Jet osobním vlakem</button></div>`; // prettier-ignore
+    return `<div class="jzd"><b>${misto(z)!.cs}</b><span>${stoji ? `Vlak stojí u nástupiště, odjíždí v ${cas(Math.max(S.t, stoji.odj))}.` : 'Počkáš na vlak a pojedeš.'} Tam budeš za ${trva(c.den * 24)}.</span><span>${c.jizdne ? `Jízdenka ${castka(c.jizdne)} pro celou partu.` : c.jizdne === 0 ? 'Vezou zadarmo.' : ''} S sebou máš jen to, co uneseš${K.doVagonu().length ? ', a co je v zavazadlovém voze' : ''}. Vlastní vlak zůstane tady.</span>${zavazadla()}${ne ? `<span class="z">${ne}.</span>` : ''}<button class="bt" data-jet-spoj="${z}" ${ne ? 'disabled' : ''}>${ic('train')}Jet osobním vlakem</button></div>`; // prettier-ignore
   };
   /** Tabule: každý směr jednou, s prvním odjezdem. Osobní jede přesně tehdy, kdy to slibuje i jízdenka. */
   const naTabuli = () => {
@@ -347,6 +348,7 @@ export function nadraziOkno(ui: Ui, nastoupit = false, co?: string) {
     if (q.odj)
       return ((jizd = jizd === q.odj ? null : q.odj), klik(), kresli(), e.querySelector('.jzd')?.scrollIntoView({ block: 'nearest' }), undefined);
     if (q.smer) return ((smer = +q.smer), klik(), kresli());
+    if (q.zavaz != null) return (prepniZavazadla(), kresli());
     if (q.steh != null) return void ui.stehovani();
     if (q.mapa) return void ui.map('zeme', q.mapa);
     if (q.jetSpoj) return void ui.vyjed(D.planCesty(G, q.jetSpoj, K.SPOJ()));

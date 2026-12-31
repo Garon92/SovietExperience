@@ -79,14 +79,17 @@ const uPonku = (G: any, l: number, c = G.c) => {
     for (const s of a) {
       const ma = eq[it(s).slot!];
       obleceno++;
-      if (ma) for (const x of rozdily(s, ma)) over(x.v > 0 || x.cs === 'opotřebení', `${s.i} místo ${ma.i}: ubere ${x.o} ${x.cs}`);
+      if (ma) for (const x of rozdily(s, ma)) over(x.v > 0 || !!x.jen || x.cs === 'opotřebení', `${s.i} místo ${ma.i}: ubere ${x.o} ${x.cs}`);
       eq[it(s).slot!] = s;
     }
     over(!coObleci(eq, L).length, 'po obléknutí lepšího zbylo ještě něco lepšího');
     // co by šlo pryč jedním tlačítkem, to není v ničem lepší než to, co má na sobě
     for (const s of L)
       if (jasneHorsi(s, [eq[it(s).slot!]], L))
-        over(!rozdily(s, eq[it(s).slot!]!).some(x => x.v > 0 && x.cs !== 'opotřebení'), `${s.i}: výkup by vzal kus, který je v něčem lepší`);
+        over(
+          !rozdily(s, eq[it(s).slot!]!).some(x => x.v > 0 && !x.jen && x.cs !== 'opotřebení'),
+          `${s.i}: výkup by vzal kus, který je v něčem lepší`
+        );
   }
   over(obleceno > 60, `málo oblékání: ${obleceno}`);
 }

@@ -8,6 +8,7 @@ import { GB } from '../render/geo';
 import { S, storm, pocasi, obdobi, sviti } from '../core/state';
 import { clamp, hash, rng, R } from '../core/rng';
 import { audio } from '../audio/audio';
+import { hrajVuz, maMotor } from '../audio/vozy';
 import { MESTO } from '../data/cities';
 import { AUT } from '../data/auta';
 import { kMestu, misto } from '../data/mista';
@@ -544,7 +545,8 @@ export function jizda(G: Game, o: JizdaO): Jizda | null {
         v += clamp(chce - v, -VV * 1.6 * dt, VV * 0.7 * dt);
         if (jede !== !kde.stoji) {
           jede = !kde.stoji;
-          if (!jede && V.v > 5 && !par) audio.sfx('brzdy', { vol: 0.35 });
+          if (!jede && !par) hrajVuz('stuj', t0 === 'pesky' ? undefined : t0, SEZ.snih > 0.3 || !!led);
+          else if (jede && !par && !maMotor(t0)) hrajVuz('jed', t0 === 'pesky' ? undefined : t0, SEZ.snih > 0.3 || !!led, 0.7);
           for (const c of lide) c.q.play(jede || c.a === 'sit' || c.a === 'slape' ? c.a : 'idle');
           psi?.bez(jede);
         }

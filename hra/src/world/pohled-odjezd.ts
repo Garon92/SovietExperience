@@ -9,6 +9,7 @@ import { GB } from '../render/geo';
 import { S, sviti } from '../core/state';
 import { clamp, hash, rng } from '../core/rng';
 import { audio } from '../audio/audio';
+import { hrajVuz } from '../audio/vozy';
 import { MESTO } from '../data/cities';
 import { AUTA } from '../data/auta';
 import { tma } from '../game/nebe';
@@ -418,7 +419,7 @@ export function odjezd(G: Game, o: VolbyPohledu): Zaber | null {
         hl = hlava(t, 1);
       if (zni < 1) {
         zni = 1;
-        audio.sfx(vlakem ? 'vlak' : 'motor', { vol: 0.7 });
+        hrajVuz('jed', o.auto || (vlakem ? 'parni' : 'zil'));
       }
       let hazi = 0;
       if (vlakem) {

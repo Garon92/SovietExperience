@@ -10,6 +10,8 @@ import { zahoukej } from '../game/houkani';
 import { KRAJ } from '../data/kraje';
 import { misto, jeMale, kMestu, hlasMista } from '../data/mista';
 import { audio } from '../audio/audio';
+import { hrajVuz, maMotor } from '../audio/vozy';
+import { jeSnih } from '../world/sezona';
 import { minutCesty, odlozNaCestu, rozjeto, stavCest, vezeCo, type Cesta } from '../game/doprava';
 import { jeSpoj, odkudVlak } from '../game/koleje';
 import { prepadeni, porucha, ledPraskl } from '../game/prepad';
@@ -81,7 +83,6 @@ export function prekvapeni(G: Hra, c: Cesta, sit: (v: { s: any; k: any } | null)
   R.shuf(F);
   return F.map((f, i) => ({ k: c.noc && f === lupici ? nocNaCeste(c.den) : clamp((i + R.f(0.25, 0.85)) / F.length, 0.12, 0.9), f }));
 }
-const ZVUK: Record<string, string> = { silnice: 'motor', koleje: 'vlak', vzduch: 'vrtule', voda: 'lod' };
 
 /** Vyjede se: od zavření karty na mapě až po první kroky v cíli. */
 export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
@@ -177,8 +178,9 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
   const sit = async (v: { s: any; k: any; probehla?: () => void } | null) => {
       if (!v || !zije()) return;
       if (J) J.kde.stoji = true;
-      if (kudy === 'koleje') zahoukej(c.auto && { ...c.auto, up: upV(c.auto) }, 0.3);
-      else audio.sfx(kudy === 'silnice' ? 'brzdy' : 'horn', { vol: 0.3 });
+      // zahouká jen stroj, který má píšťalu; ostatní je slyšet, jak zastavují
+      if (kudy === 'koleje' && maMotor(cim)) zahoukej(c.auto && { ...c.auto, up: upV(c.auto) }, 0.3);
+      else if (!J) hrajVuz('stuj', cim, jeSnih());
       // napřed je vidět, že se zastavilo, a pak proč
       await cekej(J ? 620 : 120);
       // co se rozhodne, to platí: od té chvíle se cesta dojede, i kdyby se hra zavřela
@@ -226,8 +228,8 @@ export async function vyjed({ ui, e, wm, hlas }: Vyjezd, c: Cesta) {
     });
   L.sort((a, b) => a.k - b.k);
   for (let i = 1; i < L.length; i++) L[i].k = Math.max(L[i].k, L[i - 1].k + 0.07);
-  audio.sfx((ZVUK[kudy] || (cim === 'sane' ? 'bark' : 'step_snow')) as any);
-  audio.scene('cesta', { danger: clamp(c.neb / 100, 0.05, 1) });
+  hrajVuz('jed', cim, jeSnih());
+  audio.scene('cesta', { danger: clamp(c.neb / 100, 0.05, 1), motor: maMotor(cim) });
   void zatmi(false);
   const rychle = () => wm.pospes(3);
   e.addEventListener('pointerdown', rychle);

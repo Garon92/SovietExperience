@@ -1687,7 +1687,8 @@ export class Hra extends Dvur {
     const B = this.city.blds[b];
     (this.c.prav ||= []).push([hk(b, sec), rec]);
     this.nabidniPravidla(za);
-    if (coDa(ucelDomu(B))) this.ui.toast(`${jmenoDomu(B)}: ${coDa(ucelDomu(B))}`, ikonaDomu(B), 1);
+    const da = coDa(ucelDomu(B), this.c);
+    if (da) this.ui.toast(`${jmenoDomu(B)}: ${da}`, ikonaDomu(B), 1);
     this.checkGoals();
     this.save();
   }

@@ -47,7 +47,6 @@ export function naOdmenu(h: HlasS, auto?: Auto | null): { i: string; L: Chteji[]
   const v = vel(h.id);
   if (!v || !h.st || !presne(h)) return [];
   return v.vez.flatMap(i => {
-    if (i[0] === '@') return [];
     const c = nejlip(v, i),
       dar = !!c && zRukyJde(c.v),
       L = coMam(navic(v, i), auto, () => dar),

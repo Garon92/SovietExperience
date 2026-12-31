@@ -7,6 +7,7 @@ import { GB } from '../render/geo';
 import { S, temp, pocasi, sviti, obdobi } from '../core/state';
 import { clamp, hash, rng } from '../core/rng';
 import { audio } from '../audio/audio';
+import { hrajVuz, maMotor } from '../audio/vozy';
 import { MESTO } from '../data/cities';
 import { naUhli } from '../data/auta';
 import { tma } from '../game/nebe';
@@ -391,7 +392,7 @@ export function vuz(G: Game, o: VolbyPohledu): Zaber | null {
         if (zni < 1 && T > 0.1) {
           zni = 1;
           if (['ziguli', 'uaz', 'zil', 'kamaz', 'ural', 'motorova'].includes(o.auto ?? '')) audio.sfx('motor', { vol: 0.4 });
-          if (o.auto === 'sane') audio.sfx('bark', { vol: 0.4 });
+          if (o.auto && !maMotor(o.auto)) hrajVuz('jed', o.auto, true, 0.6);
           if (naUhli(o.auto)) audio.sfx('steam', { vol: 0.5 });
           if (['vlak', 'kolos'].includes(o.auto ?? '')) audio.sfx('motor_nahoru', { vol: 0.6, rate: o.auto === 'kolos' ? 0.55 : 0.68 });
         }

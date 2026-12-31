@@ -16,6 +16,7 @@ import * as TR from '../game/trasy';
 import { mujSklad, skladV, tokDne } from '../game/dvory';
 import { jenProRidice, zasobaJen } from '../game/jentady';
 import { audio } from '../audio/audio';
+import { hrajVuz, maMotor } from '../audio/vozy';
 import { autoIm, dni, el, ic, im, por } from './kit';
 import { mojeIm } from './vagon3d';
 import { T } from './rozhovor';
@@ -326,7 +327,8 @@ export function trasaOkno(ui: Ui, host: HTMLElement, a0: O.Auto, x: string, y: s
       const L = odhady(a),
         r = TR.zalozTrasu(G as any, a, x, y, tam, zpet, straz < 0 || straz >= L.length ? nej(L) : straz, K, rid);
       if (r !== 'ok') return ui.toast(r, 'karavana', -1);
-      if (AUT[a.t].kudy === 'koleje') zahoukej({ ...a, up: upV(a) }, 0.8);
+      if (!maMotor(a.t)) hrajVuz('jed', a.t);
+      else if (AUT[a.t].kudy === 'koleje') zahoukej({ ...a, up: upV(a) }, 0.8);
       else audio.sfx(AUT[a.t].kudy === 'voda' ? 'horn' : 'klakson');
       ui.toast(`${misto(x)!.cs} – ${misto(y)!.cs}: trasa jede`, 'karavana', 1);
       G.save();

@@ -464,7 +464,7 @@ export function batohOkno(ui: Ui, auto?: string, skrin?: Skrin) {
         'beforeend',
         `<button class="lep" data-lep="1" data-tip="Obléct lepší|Co máš na sobě teď, půjde do batohu.|${lep
           .map(([s]) => `${it(s).cs}=${(S.eq[it(s).slot!] && vymena(s, S.eq[it(s).slot!]!, 2)) || 'lepší'}=1`)
-          .join(';')}|Co něco ubírá, to si vybereš jen ručně.">▲ Obléct lepší · ${lep.length}</button>`
+          .join(';')}|Co něco ubírá nebo je o moc těžší, to si vybereš jen ručně.">▲ Obléct lepší · ${lep.length}</button>`
       );
     for (const [k, i, t, st] of MISTA) {
       const s = S.eq[k],

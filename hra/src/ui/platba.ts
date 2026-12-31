@@ -1,10 +1,18 @@
 // Placení u pultu: kolik to stojí v tom, co tu berou, kolik zůstane na dluh a proč to nejde. Na trhu i v depu stejně.
 import { S } from '../core/state';
 import * as O from '../game/obchod';
+import { misto } from '../data/mista';
 import type { Ui } from './ui';
 
 /** Částka: kde rubly neberou, je to jen hodnota zboží. */
 export const castka = (v: number) => O.cz(v) + (O.smena() ? '' : ' ₽');
+/** Kam půjdou peníze z výkupu: na ruku, nebo na účet, který platí jen tady. Píše se to dřív, než hráč něco prodá. */
+export const vyplatou = () =>
+  O.smena()
+    ? `Rubly tu neberou. Připíšou ti to na účet a utratíš ho jen tady: ${misto(S.city.replace('~vlak', ''))?.cs || 'v tomhle městě'}.`
+    : 'Dostaneš hned na ruku.';
+/** Co se ptá tlačítko, než se prodá doopravdy. */
+export const opravdu = (co = 'prodat') => `Opravdu ${co}?${O.smena() ? ' Jen na účet tady' : ''}`;
 /** Jak se cena zaplatí: stejná kontrola, jakou pak udělá pult. Dluh je vidět dřív, než se klikne. */
 export function zapl(c: number): { jde: boolean; t: string; r: any[] } {
   const { jde, dluh } = O.zaplatim(c);

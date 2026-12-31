@@ -39,7 +39,7 @@ import { nastup } from '../game/jizda-vlaku';
 import { jeZast } from '../game/zastavky';
 import { ic, poKliku } from './kit';
 import { T } from './rozhovor';
-import { castka, sDluhem, zapl } from './platba';
+import { castka, opravdu, sDluhem, vyplatou, zapl } from './platba';
 import { ROZTEC } from '../world/vagony3d';
 import { delkaStroje, fotoStroj, fotoVagonu, VYSKA } from './vagon3d';
 import { hlavni, prinosy, type Prinos } from './prinosy';
@@ -206,7 +206,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
         ${zd ? '' : `<div class="cna ${pl.jde ? '' : 'z'}">${castka(v.cena)}</div>`}${ne ? `<p class="z">${ne.replace(/\.?$/, '.')}</p>` : !zd && pl.t ? `<p>${pl.t}</p>` : ''}
         <div class="vkb">${
           vyk
-            ? B('data-vyk', 'coin', `Vykoupit za ${castka(vykupVagonu(v.id))}`, 'Druhý stejný se nehodí, depo ti za něj zaplatí.', '', 'g cel')
+            ? B('data-vyk', 'coin', `Vykoupit za ${castka(vykupVagonu(v.id))}`, `Druhý stejný se nehodí, depo ti za něj zaplatí. ${vyplatou()}`, '', 'g cel')
             : B('data-pripoj', 'vlak', zd ? 'Připojit' : `Připojit za ${castka(v.cena)}`, zd ? 'Je tvůj, stačí ho zapřáhnout.' : 'Připojí se hned na konec vlaku.', ne || (zd || pl.jde ? '' : pl.t || O.maloPenez()), 'g cel')
         }${nic}</div></div>`; // prettier-ignore
       }
@@ -233,8 +233,8 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
       <div class="vkb">${B('data-po="1"', '◀', '', 'O jedno dozadu', S.vlak?.j ? 'Vlak jede' : i === V.length - 1 ? 'Je poslední' : '', 'uz')}${B('data-po="-1"', '▶', '', 'O jedno dopředu', S.vlak?.j ? 'Vlak jede' : i ? '' : 'Je první', 'uz')}${B('data-barva', 'barva', 'Barva', 'Natřít jen tenhle vagon.')}${B(
         'data-ven',
         'coin',
-        ptam === 'v' + i ? 'Opravdu prodat?' : `Prodat za ${castka(vykup)}`,
-        'Depo ho vykoupí. Co je uvnitř navíc, zmizí s ním.',
+        ptam === 'v' + i ? opravdu() : `Prodat za ${castka(vykup)}`,
+        `Depo ho vykoupí, co je uvnitř navíc, zmizí s ním. ${vyplatou()}`,
         drzi(i) ? 'Služební vůz drží celou soupravu, prodá se až poslední' : tu,
         'cel'
       )}</div></div>`; // prettier-ignore
@@ -268,8 +268,8 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
         : B(
             'data-prodej',
             'coin',
-            ptam === 'vlak' ? 'Opravdu prodat celý vlak?' : `Prodat celý vlak za ${castka(D.vykupAuta(a))}`,
-            'I s vagony, výbavou a dalšími stroji.',
+            ptam === 'vlak' ? opravdu('prodat celý vlak') : `Prodat celý vlak za ${castka(D.vykupAuta(a))}`,
+            `I s vagony, výbavou a dalšími stroji. ${vyplatou()}`,
             nejdeProdat(a),
             'cel'
           )

@@ -81,6 +81,7 @@ export interface Estate {
   /** krátery: střed a poloměr díry */ kratery?: [number, number, number][];
   /** voda zamrzla a unese člověka */ led?: boolean;
   /** pruh volné vody v ledu: odtud v zimě vyplouvají lodě */ kanal?: [number, number, number, number][];
+  /** přesná místa, kde stojí stroj, který tu hráč zprovoznil: druh, střed a natočení */ stani?: { t: string; x: number; z: number; ry: number }[];
   /** přístav: molo a místa, kde u něj kotví lodě */ kot?: import('./kotviste').Kotviste | null;
   /** zatopené ulice: voda po kotníky, dá se jí brodit */ melko?: [number, number, number, number][];
   /** přehrada postavená kvůli pohlednici: roh plochy s nádrží, hrází a odtokem */ nadrz?: P2;

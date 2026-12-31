@@ -450,7 +450,7 @@ for (const jak of ['okrast', 'hrozit', 'mlcky'])
 // ═════════ dary: co se dává z ruky, to nikdy není zamčené, a počítá se jen to, co jde dát ═════════
 /** Co hráč spotřebuje sám nebo na opravu. Nová volba buď někomu něco dává (dar: 1), nebo patří sem. */
 const SOBE =
-  /^(Podepřít ho|Zatlouct škvíry|Vyměnit|Zatopit|Pořádně zatopit|Zapálit|Zakrýt|Rozdělat|Opravit|Zalít|Rozmrazit|Zalepit|Nastražit|Nalíčit|Upéct dort|Slavit|Umýt křídla|Nov[éý] |Olepit|Postavit jim houpačku|Nechat ho volat|Slepit|Navázat|Odvézt ho celý|Světlicí|Zkusit nahodit|Vyrobit|Prodloužit|Rozehřát|Přidat druhou|Ušít|Zavolat přes|Vysoustružit|Vystrojit)/;
+  /^(Podepřít ho|Nahodit An-2|Zatlouct škvíry|Vyměnit|Zatopit|Pořádně zatopit|Zapálit|Zakrýt|Rozdělat|Opravit|Zalít|Rozmrazit|Zalepit|Nastražit|Nalíčit|Upéct dort|Slavit|Umýt křídla|Nov[éý] |Olepit|Postavit jim houpačku|Nechat ho volat|Slepit|Navázat|Odvézt ho celý|Světlicí|Zkusit nahodit|Vyrobit|Prodloužit|Rozehřát|Přidat druhou|Ušít|Zavolat přes|Vysoustružit|Vystrojit)/;
 {
   const V: [string, Vol][] = [],
     sber = (x: any, kde: string, h = 0) => {

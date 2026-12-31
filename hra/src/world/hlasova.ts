@@ -1,6 +1,7 @@
 // POZOR, PROZRAZUJE: místa, kam dovedou hlasy z rádia. Každé je ručně složené a svítí na něm jen to, kvůli čemu jsi přišel.
 import type { BK, Bld } from './panelak';
 import type { P2 } from './level';
+import { sezona } from './sezona';
 import { rng } from '../core/rng';
 import { Stavitel, Ctv } from './stavitel';
 import type { KrajStav } from './stavebnice';
@@ -70,6 +71,8 @@ export function rozbij(m: Stavitel, k: string, x: number, z: number, n = 1) {
     m.E.lamps = m.E.lamps.filter(l => l.od !== p);
   }
 }
+/** Kde u jezera stojí druhé letadlo. */
+const AN2_TADY: P2 = [84, 40];
 /** Dárek, který si hráč odvezl domů, má v místech jiný tvar nebo tu po vyřešení zůstává. */
 const JINAK: Record<string, string> = { cisterna: 'vagon_cisterna' },
   ZUSTANE = new Set(['ural3', 'asie0', 'asie1', 'jih5', 'dalny2', 'kavkaz4', 'kazach4', 'stred0', 'pobalti0']);
@@ -1321,9 +1324,14 @@ export const SEVERNI: Record<string, DefH> = {
   vsibir4: D(120, 90, (m, K, po, h) => {
     const z = cesta(m);
     m.voda(0, 4, 40, 34, m.E.led!);
-    m.vec('letoun', 56, 32, 0.18, { on: !po });
+    // okna svítí dál, i když vedle nahodili An-2: zhasne je jen ten, kdo letadlo rozebere
+    m.vec('letoun', 56, 32, 0.18, { on: !po || h.v === 1 });
     klic(m, 60, 40);
     m.sp.rect(66, 24, 112, 34, 1, 230, 2);
+    // stroj, který pro ně přiletěl a už neodletěl
+    m.vec('an2_zavaty', AN2_TADY[0], AN2_TADY[1], 0, { on: sezona(m.kraj, m.E.obd ?? 0).snih > 0.04 });
+    (m.E.stani ||= []).push({ t: 'an2', x: AN2_TADY[0], z: AN2_TADY[1], ry: 0 });
+    m.pesina([68, 47], [76, 48], [AN2_TADY[0] - 3, AN2_TADY[1] + 8]);
     na(m, 'kufr', [
       [64, 42],
       [66, 44],
@@ -1342,12 +1350,9 @@ export const SEVERNI: Record<string, DefH> = {
     ]);
     if (!po) bok(m, () => m.vec('stan', 74, 48));
     else if (h.v === 0) bok(m, () => rozbij(m, 'letoun', 56, 32));
-    else if (h.ok)
-      bok(m, () => {
-        // odjel po břiše: zbyla po něm rýha až k silnici
-        pryc(m, 'letoun', 56, 32);
-        for (const t of [-1.6, 0, 1.6]) m.pesina([62 + t, 36], [78 + t, 50], [96 + t, 62], [m.w - 4, z - 2 + t]);
-      });
+    // nahozený An-2 už patří hráči: stojí na stejném místě jako jeho stroj a zbyly po něm jen zašlapané závěje
+    else if (h.v === 1 && h.ok) bok(m, () => pryc(m, 'an2_zavaty', ...AN2_TADY));
+    else if (h.v === 1) bok(m, () => rozbij(m, 'an2_zavaty', ...AN2_TADY));
     m.pesina([m.w - 16, z], [84, 62], [62, 43]);
     m.poli('ker', q(4, 40, m.w - 4, z - 2), 16);
     m.poli('smrk', q(44, 2, m.w - 2, 16), 18);

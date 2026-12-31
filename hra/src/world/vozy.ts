@@ -73,6 +73,17 @@ export class Vozy {
       }
     return null;
   }
+  /** Přesně dané místo; null, když na něm už něco nebo někdo stojí. */
+  private presne(q: { x: number; z: number; ry: number }, w: number, d: number, me: P2): { x: number; z: number; ry: number } | null {
+    const L = this.E.lvl,
+      [W, D] = Math.abs(Math.sin(q.ry)) > 0.5 ? [d, w] : [w, d],
+      x0 = Math.round(q.x - W / 2),
+      z0 = Math.round(q.z - D / 2),
+      kdo = [me, ...this.lide().map(u => [u.x, u.z] as P2)];
+    for (let z = z0; z < z0 + D; z++) for (let x = x0; x < x0 + W; x++) if (!L.in(x, z) || L.solid[L.i(x, z)]) return null;
+    if (kdo.some(([x, z]) => x >= x0 && x < x0 + W && z >= z0 && z < z0 + D)) return null;
+    return { x: x0 + W / 2, z: z0 + D / 2, ry: q.ry };
+  }
   /** Vozidla po kolejích stojí za sebou na odstavné koleji, to nejbližší výjezdu první. Co se nevejde, stojí za městem. */
   private kolej(t: string, vag = 0): { x: number; z: number; ry: number } | null {
     const T = this.E.trat!,
@@ -163,6 +174,9 @@ export class Vozy {
         // loď patří na vodu: k molu, a když je plno, čeká na širé vodě a není ji vidět
         const uMola = v.t === 'lod' && !v.vrak && this.E.kot;
         if (uMola) p = uMola.stani.find(q => ![...this.L.values()].some(s => s.x === q.x && s.z === q.z)) || null;
+        // stroj, který tu hráč sám nahodil, zůstane stát tam, kde stál
+        const stani = this.E.stani?.find(q => q.t === v.t);
+        if (!v.vrak && stani) p = this.presne(stani, d.w, d.d, me);
         if (tahac) p = this.misto([Math.round(tahac.x), Math.round(tahac.z)], d.w, d.d, me, 12, 4.5);
         if (!p && !naKolej && !uMola) for (const a of A) if ((p = this.misto([a[0] + r.int(-3, 3), a[1] + r.int(3, 8)], d.w, d.d, me, 26))) break;
         if (!p) continue;

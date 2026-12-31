@@ -264,7 +264,7 @@ function karta(ui: Ui, G: Hra, k: string, doma: boolean): string {
             ? 'volný byt tu není'
             : 'byty tu drží domovník nahoře'
         : 'ještě se tu bydlet nedá'
-      : 'dává: ' + (coDa(ucelDomu(B)) || 'nic')
+      : 'dává: ' + (coDa(ucelDomu(B), G.c) || 'nic')
   }${
     r ? `<br><small>${r.cs}: ${bonusyT(r.m).join(', ')}</small>` : ''
   }</p><div class="ac3">${h?.mine && byt ? `<button class="bt sm" data-h="${k}">${ic('rule')}${r ? 'Změnit pravidlo' : 'Pravidlo'}</button>` : ''}${

@@ -459,6 +459,8 @@ export const jeSpoj = (a?: Auto | null) => a?.t === 'spoj';
 export const jizdne = (km: number) => (smena() ? 0 : Math.max(1, Math.round(km * 0.045 * (1 + S.parta.length))));
 /** Co se do osobního vlaku vejde s sebou: kolo, sáně a ruční drezína. */
 export const doVagonu = () => autaTu().filter(a => ['kolo', 'sane', 'sobi', 'drezina'].includes(a.t));
+/** Co s hráčem osobním vlakem opravdu pojede: všechno, dokud neřekl, že to má zůstat tady. */
+export const veVoze = () => (S.zavaz === 0 ? [] : doVagonu());
 
 /** O kolik rychleji vlak jede, když se nepočítá čekání: kilometry za den v katalogu jsou i s ním. */
 export const JIZDA = 1.3;

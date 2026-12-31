@@ -260,7 +260,7 @@ export const VYHLASKY: Vyhl[] = [
     cs: 'Zatemnění',
     ic: 'moon',
     plus: 'nájezd skoro nepřijde',
-    minus: 'dvůr v noci stojí, daně žádné',
+    minus: 'dvůr v noci stojí, tvoje lampy zhasnou, daně žádné',
     c: { strach: -8, lide: -10, proud: 10 }
   },
   { id: 'pridel', cs: 'Příděl', ic: 'kotlik', plus: 'jídlo ve městě +18', minus: 'lidem se to nelíbí', c: { jidlo: 18, lide: -8, strach: 4 } },

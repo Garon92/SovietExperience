@@ -256,7 +256,14 @@ export function prehledOkno(ui: Ui, t = '') {
     const y = Y().y,
       n = y.norma,
       s = y.serie || 0,
-      P = `<span class="pra" ${T('Rudý prapor', `Za každou splněnou normu v řadě jede dvůr o ${Math.round(PRAPOR.k * 100)} % rychleji.`, [['v řadě', String(s)]])}>${Array.from({ length: PRAPOR.max }, (_, i) => ic('prapor').replace('class="i"', `class="i ${i < s ? '' : 'nic'}"`)).join('')}</span>`;
+      P = `<span class="pra" ${T(
+        'Rudý prapor',
+        `Každá splněná norma v řadě přidá dvoru ${Math.round(PRAPOR.k * 100)} %, nejvýš ${Math.round(PRAPOR.k * PRAPOR.max * 100)} %. Nesplněná řadu přetrhne.`,
+        [
+          ['v řadě', String(s)],
+          ['dvůr jede rychleji o', `${Math.round(PRAPOR.k * Math.min(PRAPOR.max, s) * 100)} %`, s ? 1 : 0]
+        ]
+      )}>${Array.from({ length: PRAPOR.max }, (_, i) => ic('prapor').replace('class="i"', `class="i ${i < s ? '' : 'nic'}"`)).join('')}</span>`;
     if (!n)
       return prazdno(
         'norma',

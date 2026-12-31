@@ -620,6 +620,141 @@ export function dalsiKit(H: Dilna): Efekty {
       },
       2
     ],
+    // sanice se utrhnou od ledu a rozjedou se: sykot stoupá a zůstane rovný
+    skluz: [
+      2,
+      -24,
+      r => {
+        const s = 2.6,
+          o = N(s);
+        clack(o, 0.01, r, 620, 0.5);
+        thud(o, 0.015, 92, 0.05, 0.6);
+        sum(
+          o,
+          0.04,
+          s - 0.05,
+          r,
+          [BP(1500, 0.7, S), LP(5200, 0.7, S)],
+          t => up(t, 1.1) * up(s - 0.05 - t, 0.9) * (0.8 + 0.2 * sin(TAU * 1.7 * t)),
+          0.8
+        );
+        sum(o, 0.04, s - 0.05, r, [BP(320, 0.9, S)], t => up(t, 0.7) * up(s - 0.05 - t, 0.8), 0.5);
+        grit(o, 0.1, 2.1, 70, r, [900, 4200], [0.0008, 0.004], 0.5, x => (1 - x) ** 0.5);
+        return room(o, S, { rt: 0.5, mix: 0.08, size: 2, damp: 3000, tail: 0.3 });
+      },
+      1
+    ],
+    // sáně dobrzdí patou ve sněhu a dosednou
+    dobrzdi: [
+      2,
+      -23,
+      r => {
+        const s = 1.7,
+          o = N(s);
+        sum(o, 0.01, 1.35, r, [BP(1150, 0.7, S), LP(4200, 0.7, S)], t => up(t, 0.06) * (1 - t / 1.36) ** 1.3, 1);
+        grit(o, 0.05, 1.1, 130, r, [700, 3600], [0.001, 0.006], 0.9, x => (1 - x) ** 0.8);
+        thud(o, 1.22, 78, 0.06, 0.8);
+        clack(o, 1.24, r, 480, 0.35);
+        return room(o, S, { rt: 0.4, mix: 0.08, size: 2, damp: 2600, tail: 0.25 });
+      },
+      1
+    ],
+    // sobí postroj: řemeny zavrzají, rolničky se rozklepou v rytmu kopyt
+    postroj: [
+      3,
+      -24,
+      r => {
+        const s = 2.2,
+          o = N(s),
+          F = [r.f(2050, 2250), r.f(2500, 2750), r.f(3050, 3300)];
+        mix(o, rub(0.34, r, t => 120 + 130 * t, t => up(t, 0.06) * up(0.34 - t, 0.1), [[420, 9, 0.08], [890, 12, 0.05]], 0.2), 0.02 * S, 0.7); // prettier-ignore
+        for (let i = 0; i < 7; i++) {
+          const t = 0.2 + i * 0.25 + r.f(-0.02, 0.02),
+            v = 0.5 + 0.5 * up(i / 7, 0.5);
+          // kopyto ve sněhu
+          thud(o, t, 96, 0.035, 0.45 * v);
+          grit(o, t, 0.07, 90, r, [900, 3600], [0.0008, 0.003], 0.35 * v);
+          for (const f of F) if (r.ch(0.8)) ring(o, ((t + r.f(0, 0.05)) * S) | 0, (TAU * f * r.f(0.995, 1.005)) / S, 0.05 * v * r.f(0.5, 1), 0, 8, 0.16 * S); // prettier-ignore
+        }
+        return room(o, S, { rt: 0.7, mix: 0.12, size: 2.2, damp: 3200, tail: 0.4 });
+      },
+      2
+    ],
+    // kolo: pedál zabere, řetěz se napne a přeběhne přes převodník
+    retez: [
+      3,
+      -27,
+      r => {
+        const s = 1.5,
+          o = N(s);
+        clack(o, 0.01, r, 1500, 0.5);
+        modes(o, 0.012, 980, METAL, 0.12);
+        // články: zprvu pomalu, pak čím dál rychleji
+        for (let t = 0.08, d = 0.075; t < 1.25; t += d, d = Math.max(0.026, d * 0.965))
+          clack(o, t + r.f(0, 0.003), r, r.f(2300, 3300), 0.2 * up(1.3 - t, 0.5));
+        mix(
+          o,
+          rub(
+            0.18,
+            r,
+            t => 640 + 300 * t,
+            t => up(t, 0.03) * up(0.18 - t, 0.06),
+            [[1320, 14, 0.05]],
+            0.1
+          ),
+          0.55 * S,
+          0.35
+        );
+        return room(filt(o, [HP(240, 0.7, S)]), S, { rt: 0.35, mix: 0.08, size: 1.2, tail: 0.2 });
+      },
+      2
+    ],
+    // špalky na ráfku: krátké pískavé zavrznutí a noha na zemi
+    spalky: [
+      3,
+      -26,
+      r => {
+        const o = N(0.95),
+          k = r.f(0.92, 1.1);
+        mix(o, rub(0.5, r, t => (980 - 420 * t) * k, t => up(t, 0.05) * up(0.5 - t, 0.16), [[1960 * k, 22, 0.08], [2890 * k, 18, 0.04]], 0.16), 0.01 * S, 0.8); // prettier-ignore
+        sum(o, 0.02, 0.5, r, [BP(2400, 0.8, S)], t => up(t, 0.05) * E(-t / 0.2), 0.22);
+        thud(o, 0.6, 105, 0.04, 0.7);
+        grit(o, 0.6, 0.12, 80, r, [900, 3800], [0.0008, 0.004], 0.5);
+        return room(o, S, { rt: 0.35, mix: 0.08, size: 1.2, tail: 0.2 });
+      },
+      1
+    ],
+    // auto zastaví: guma po štěrku, péra se zhoupnou a ruční brzda cvakne po zubech
+    pneu: [
+      2,
+      -22,
+      r => {
+        const s = 2.1,
+          o = N(s);
+        sum(o, 0.01, 1, r, [BP(620, 0.8, S), LP(2600, 0.7, S)], t => up(t, 0.05) * (1 - t / 1.01) ** 1.1, 1.1);
+        grit(o, 0.02, 0.95, 170, r, [600, 4200], [0.001, 0.007], 0.9, x => (1 - x) ** 0.7);
+        thud(o, 0.98, 58, 0.09, 1.1);
+        mix(
+          o,
+          rub(
+            0.3,
+            r,
+            t => 150 - 60 * t,
+            t => up(t, 0.05) * up(0.3 - t, 0.12),
+            [
+              [310, 9, 0.08],
+              [640, 12, 0.05]
+            ],
+            0.2
+          ),
+          1.02 * S,
+          0.5
+        );
+        for (let i = 0; i < 5; i++) clack(o, 1.5 + i * 0.05, r, 1250 + i * 60, 0.32 + i * 0.05);
+        return room(filt(o, [LP(4600, 0.7, S)]), S, { rt: 0.5, mix: 0.1, size: 2, damp: 2400, tail: 0.3 });
+      },
+      1
+    ],
     // zvonek přejezdu: dvě misky, paličky do nich buší střídavě
     prejezd: [
       1,

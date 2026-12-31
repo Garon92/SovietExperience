@@ -70,7 +70,7 @@ import { naVlaku } from './souprava';
 import { objev, objevU, zna } from './cestuj';
 import { jmenovana, pojmenovana, ziskana } from './nalezy';
 import { hl, hlasTady, uzavri, vel, volbaZ } from './hlasy';
-import { hromada, jehoKonec } from './odmeny';
+import { NEJVYS_DAR, hromada, jehoKonec, zarucQ } from './odmeny';
 import { hk } from './klice';
 import { radkyDaru } from './dary';
 import { sezona } from '../world/sezona';
@@ -594,7 +594,7 @@ export function ucin(G: Hra, f: Fx, k: Kdo = {}, kde?: Kde): { got: St[]; pozn: 
   }
   if (f.give) {
     // výstroj, kterou už hráč má, dostane jedině lepší
-    const s = mk(f.give, 1, 30, it(f.give).slot ? Math.min(3, mamQ(f.give) + 1) : 0, 0, 3);
+    const s = mk(f.give, 1, 30, Math.max(0, zarucQ({ ok: f } as Vol, f.give, mamQ(f.give))), 0, NEJVYS_DAR);
     got.push({ ...s });
     add(S.inv, s);
   }

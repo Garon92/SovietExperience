@@ -272,7 +272,7 @@ function pozdrav(G: Hra, v: V, zbran: boolean) {
   const L = (POZDRAVY[v.d === 'moc' ? 'prosba' : v.d] || POZDRAVY.jine).filter(x => !(u.npc?.f && /jsem/.test(x))),
     [x, y, z] = u.head;
   // ať bublina nezakryje značku nad hlavou
-  G.ui.float([x, y + 0.75, z], zbran ? 'Nestřílej!' : L[hash(v.id) % L.length], '#f0dca0');
+  G.ui.float([x, y + 0.75, z], zbran ? (ozbrojen() ? 'Nestřílej!' : 'Proč stojíš tak daleko?') : L[hash(v.id) % L.length], '#f0dca0');
   u.face(G.me.x, G.me.z);
 }
 
@@ -668,7 +668,9 @@ const kdoJde =
   (v: V, n?: Npc): (() => Clovek | null) =>
   () =>
     JDE[v.id] || !n?.c ? objednany(uid(v.id) + '/jde', hash(v.id + 'jde' + S.seed), '', JDE[v.id] || {}).c || null : n.c;
-/** Kdo přišel se zbraní v ruce k někomu, kdo ji nečekal, tomu se hůř věří. */
+/** Má na sobě nějakou zbraň? Bez ní se na ni nemůže nikdo dívat. */
+export const ozbrojen = () => Object.entries(S.eq).some(([k, s]) => !!s && k.startsWith('zbran'));
+/** Kdo přišel se zbraní v ruce nebo si drží odstup, tomu se hůř věří. */
 const strach = (o: Vol): Vol => {
   const f = (x?: Fx): Fx | undefined =>
     x && { ...x, pov: x.pov && Object.fromEntries(Object.entries(x.pov).map(([k, n]) => [k, n > 0 ? Math.ceil(n / 2) : n])) };
@@ -714,9 +716,9 @@ export async function otevriHlas(G: Hra) {
   if (st === 'souper') return void jednej(G, v);
   if (st === 'pozde') return void stopy(G, v);
   const u = G.street.find(q => q.id === uid(v.id) && q.st !== 'mrtvy'),
-    zbran = h?.ver === 0 && !!u;
+    opatrne = h?.ver === 0 && !!u;
   let o = v.maly?.moc ? volbyMoci(G, v) : (v.o as Vol[]);
-  if (zbran) o = o.map(strach);
+  if (opatrne) o = o.map(strach);
   if (c.met[zn(v.id, 'pul')]) o = o.map(pulka);
   const k: Kdo = { c: u?.npc?.c, u, hlas: v.id, jde: kdoJde(v, u?.npc) };
   if (u) {
@@ -724,7 +726,19 @@ export async function otevriHlas(G: Hra) {
     if (u.npc) u.npc.known = true;
   }
   const s = uzHotovo(v) ? (v.maly!.moc === 'svetlo' ? 'Okna svítí. Koukají na ně zvenku.' : 'Dveře dokořán. Nikdo už nemluví potichu.') : v.s;
-  await G.ui.situace({ s: { id: uid(v.id), kde: ['hlas'], t: zbran ? 'Dívají se ti na zbraň. ' + s : s, ic: v.ic, o }, k }, 'hlas');
+  await G.ui.situace(
+    {
+      s: {
+        id: uid(v.id),
+        kde: ['hlas'],
+        t: opatrne ? (ozbrojen() ? 'Dívají se ti na zbraň. ' : 'Držíš se dál a oni to vidí. ') + s : s,
+        ic: v.ic,
+        o
+      },
+      k
+    },
+    'hlas'
+  );
 }
 /** Značka na místě, odkud hlas vychází. Kde stojí člověk, tam má značku on. */
 export function znacka(G: Hra): { ic: string; l: string; c: string } | null {

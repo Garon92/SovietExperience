@@ -73,7 +73,7 @@ export const VYNOS: Partial<Record<BK | 'letiste', Vynos>> = {
   },
   urad: { t: 'propustky a dobré jméno', ob: [5, 'propustka', 1], f: () => povest('m', 1) },
   hotel: {
-    t: 'nájem a noví lidé',
+    t: 'nájem a občas noví sousedé',
     f: (_, c, N) => (prachy(18, 'Hotel', N), c.id === domov() && R.ch(0.3) && void prijdou(c, R.int(1, 2), N, 'Z hotelu: '))
   },
   lazne: {
@@ -184,7 +184,10 @@ export function zapisDruhy(G: Hra) {
     if (b) h.druh = ucelDomu(b);
   }
 }
-export const coDa = (kind: string) => VYNOS[kind as BK]?.t || '';
+/** Co dá osada místo toho, co platí jen doma. */
+const V_OSADE: Partial<Record<string, string>> = { hotel: 'nájem a do města víc lidí, noví sousedé chodí jen tam, kde máš domov' };
+/** `c` = město, kterého se to týká: osada z některých budov nemá totéž, co domov. */
+export const coDa = (kind: string, c?: City) => (c && !jeDomov(c) && V_OSADE[kind]) || VYNOS[kind as BK]?.t || '';
 /** Kolik budov daného druhu tu hráč drží. */
 export const drzi = (G: { c: City; city: { blds: { kind: string }[] } }, kind: string) =>
   Object.entries(G.c.houses).filter(([k, h]) => h.mine && G.city.blds[+k.split('/')[0]]?.kind === kind).length;
