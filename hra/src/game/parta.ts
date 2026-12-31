@@ -26,7 +26,8 @@ import { audio } from '../audio/audio';
 /** Co na sebe parťák vezme. Zbytek výstroje nosí jen hráč. */
 export const NOSI_PARTA = ['zbran', 'hlava', 'telo', 'vesta'];
 /** O kolik víc jich smí být díky kasárenským vozům; platí, dokud je hráč má, ať stojí kdekoliv. */
-export const mistVeVlaku = () => (S.auta || []).reduce((n: number, a: any) => Math.max(n, a.vrak ? 0 : soucetV(a.vag, 'parta')), 0);
+export const mistVeVlaku = (/** tuhle soupravu nepočítat */ bez?: { id: string }) =>
+  (S.auta || []).reduce((n: number, a: any) => Math.max(n, a.vrak || a.id === bez?.id ? 0 : soucetV(a.vag, 'parta')), 0);
 /** Kolik lidí jde ven s hráčem. */
 export const kolikParty = () =>
   1 + (um('velDruhy') ? 1 : 0) + (um('velCeta') ? 4 : 0) + (cesta('nacelnik') ? 1 : 0) + (dar('partak') ? 1 : 0) + mistVeVlaku();
@@ -38,7 +39,13 @@ export const DOHLED_DRUHA = 14;
 export const dostrelDruha = (d: { rng?: number }) => Math.min(DOHLED_DRUHA, d.rng || 0);
 /** Jak dobře trefuje, než se do toho započte soupeř a vzdálenost. */
 export const trefaDruha = (q: Crew, dal: boolean) =>
-  58 + q.lvl * 5 + (q.dov?.[dal ? 'str' : 'tez'] || 0) * 0.15 + (dal && maRys(q, 'strelec') ? 14 : 0) + mod('veleni') * 0.2;
+  58 +
+  q.lvl * 5 +
+  (q.dov?.[dal ? 'str' : 'tez'] || 0) * 0.15 +
+  (dal && maRys(q, 'strelec') ? 14 : 0) +
+  mod('veleni') * 0.2 +
+  // komu je s hráčem dobře, ten se soustředí
+  Math.max(0, q.mood || 0) * 2;
 export const zivoty = (q: Crew) =>
   Math.round((46 + q.lvl * 11 + (q.dov?.tez || 0) * 0.3) * (1 + mod('veleni') / 100) * (maRys(q, 'hrdina') ? 1.25 : 1));
 /** Zkušenosti potřebné na další úroveň. */

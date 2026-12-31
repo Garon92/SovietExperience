@@ -1493,11 +1493,16 @@ export class Game {
     if (hrozil(this, u)) u.angry = true;
     if (id === 'omrzlik') u.angry = true;
     // slabší jdou z cesty tomu, kdo je dost velký strašák nebo koho tu znají
-    u.pritel =
-      (um('tezStrach')
-        ? u.max < maxHp() * 0.75 || (u.a.look.kind === 'clovek' && znajiTe(this.c, uid, u.max, maxHp()))
-        : u.a.look.kind === 'clovek' && !this.napor && (uhneDojmu(u.max, maxHp()) || znajiTe(this.c, uid, u.max, maxHp()))) &&
-      !/^(sef|spr)_/.test(id);
+    if (!/^(sef|spr)_/.test(id)) {
+      const c = this.c,
+        clovek = u.a.look.kind === 'clovek',
+        odjinud = !!this.napor;
+      u.uhyba = () => {
+        const moje = maxHp();
+        if (um('tezStrach')) return u.max < moje * 0.75 || (clovek && znajiTe(c, uid, u.max, moje));
+        return clovek && !odjinud && (uhneDojmu(u.max, moje) || znajiTe(c, uid, u.max, moje));
+      };
+    }
     u.mily = () => vliv.pratelsky((f as any).fr, DRUH[id] || (id === 'lupic' ? 'lupic' : undefined), hash(uid + 'pratele'));
     u.t = R.f(0, 4);
     u.ry = u.tr = R.f(-3, 3);

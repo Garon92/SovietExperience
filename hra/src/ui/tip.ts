@@ -384,10 +384,12 @@ const vec = (s: St, e: HTMLElement, t: Tip): T => {
   if (vyk && tr && k) s.n > 1 && r.push(['další kus', vyk + ' ₽', k === 'a' || k === 'x' ? 1 : 0]);
   else if (vyk) {
     if (e.closest('[data-of]')) r.push(...priplatky(s));
-    const [n, za] = (e.querySelector<HTMLElement>('.hdn')!.dataset.vse || '').split('|').map(Number);
+    const vse = e.querySelector<HTMLElement>('.hdn')!.dataset.vse,
+      [n, za] = (vse || '').split('|').map(Number);
     r.push([s.n > 1 ? 'další kus' : 'dají za to', vyk + ' ₽', 1]);
+    if (jeZam(s)) r.push(['zamčené', 'odemkneš v batohu', -1]);
     if (za) r.push([n < s.n ? `Shift: ${cs(n)} ks, zbytek si necháváš` : `Shift: všech ${cs(n)}`, cs(Math.round(za * 10) / 10) + ' ₽', 1]);
-    else if (n === 0) r.push(['na prodej', 'nic, tolik si necháváš', -1]);
+    else if (vse && n === 0) r.push(['na prodej', 'nic, tolik si necháváš', -1]);
   }
   const own = t.G && !e.closest('.pas') ? has(S.inv, s.i) + has(S.store, s.i) : 0,
     mam = d.slot && !e.closest('.pas') ? t.ui.misto(s, komu) : undefined;

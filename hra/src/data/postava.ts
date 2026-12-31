@@ -82,7 +82,7 @@ export const SCHOP: Schop[] = [
     ['Zavora', 'Závora', 'shield', 'Tvoje dveře nikdo nevyrazí, sklad je v bezpečí.', { def: 15 }]
   ]),
   ...A('mec', [
-    ['Levne', 'Něco z ničeho', 'wrench', 'Opravy za polovic, stavba vozidel o 30 % levnější.'],
+    ['Levne', 'Něco z ničeho', 'wrench', 'Výbavu, vozidla i stroje opravíš za polovic. Vozidla stavíš o 30 % levněji.'],
     ['Plan', 'Koukám, jak to dělají', 'plan', 'Z rozebraného vždycky plán. Výzkum stojí o třetinu míň.'],
     ['Dalka', 'Dálkové ovládání', 'antena', 'Kulomety na dvoře pálí na tvůj povel a domov se líp ubrání.', { def: 20 }],
     ['Bourat', 'Bez ztráty kytičky', 'gears', 'Z rozebraných věcí zbude o polovinu víc.'],
@@ -274,7 +274,7 @@ export const STRANKY: Stranka[] = [
   { id: 'pije', s: -1, cs: ['Rád si přihne', 'Ráda si přihne'], ic: 'vodka', t: 'láhev v batohu večer nevydrží' },
   { id: 'kratko', s: -1, cs: ['Krátkozraký', 'Krátkozraká'], ic: 'eye', t: 'na dálku míříš o 8 % hůř', m: { light: -2 } },
   { id: 'tma', s: -1, cs: ['Bojí se tmy', 'Bojí se tmy'], ic: 'dark', t: 've tmě ztrácíš klid' },
-  { id: 'pravda', s: -1, cs: ['Neumí lhát', 'Neumí lhát'], ic: 'conv', t: 'lest ti nikdy nevyjde' },
+  { id: 'pravda', s: -1, cs: ['Neumí lhát', 'Neumí lhát'], ic: 'conv', t: 'zalhat ani se za někoho vydávat neumíš' },
   { id: 'krev', s: -1, cs: ['Z krve omdlí', 'Z krve omdlí'], ic: 'blood', t: 'když krvácíš, máš o dvě akce míň' },
   { id: 'smolar', s: -1, cs: ['Smolař', 'Smolařka'], ic: 'luck', t: 'zbraně se ti ničí o polovinu rychleji', m: { rare: -10 } },
   { id: 'cejch', s: -1, cs: ['Byl v lágru', 'Byla v lágru'], ic: 'badge', t: 'armáda ti nevěří, vorové ano' }

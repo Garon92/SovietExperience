@@ -234,7 +234,7 @@ export function mocOkno(ui: Ui, zal: Zal = 'mesto', kde?: string) {
           ['potom k', String(q.cil[1]), 1]
         ])}>${C.cs.toLowerCase()} ${sk(q.co === 'strach' ? -q.o : q.o)}</span>${
           jde
-            ? `<button data-rada="${q.kam}" ${q.dum !== undefined ? `data-dum="${q.dum}"` : ''} ${q.kam === 'trh' ? T('Dojít na trh', 'Prodej to tam, ať to mají lidé. Vezmi odjinud, nebo vlastní výrobu.') : T({ stavby: 'Velké stavby', dum: 'Dojít tam', panske: 'Kraj na mapě' }[q.kam!])}>${ic({ trh: 'boots', stavby: 'jerab', dum: 'boots', panske: 'map' }[q.kam!])}</button>`
+            ? `<button data-rada="${q.kam}" ${q.dum !== undefined ? `data-dum="${q.dum}"` : ''} ${q.kam === 'trh' ? T('Dojít na trh', 'Prodej to tam, ať to mají lidé. Vezmi odjinud, nebo vlastní výrobu.' + (q.zb === 'obili' ? ' Počítá se i chléb, mouka a konzervy.' : '')) : T({ stavby: 'Velké stavby', dum: 'Dojít tam', panske: 'Kraj na mapě' }[q.kam!])}>${ic({ trh: 'boots', stavby: 'jerab', dum: 'boots', panske: 'map' }[q.kam!])}</button>`
             : ''
         }</div>`;
       })

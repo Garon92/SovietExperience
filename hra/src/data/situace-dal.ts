@@ -701,7 +701,14 @@ export const DAL: Sit[] = [
     [
       V('Přiznat to', 'talk', 100, { t: '„Nevadí. Bylo pod mrakem.“', ver: 9 }),
       V('Hádat', 'eye', 42, { t: 'Trefa. I s počasím.', ver: 16 }, { t: '„To byl někdo jiný.“', ver: -5 }),
-      V('Zalhat', 'mask', 56, { t: '„Věděl{|a} jsem to.“', ver: 7, uc: ['svedomi', 1] }, { t: '{Poznal|Poznala} to hned.', ver: -11 }, { m: 'talk' })
+      V(
+        'Zalhat',
+        'mask',
+        56,
+        { t: '„Věděl{|a} jsem to.“', ver: 7, uc: ['svedomi', 1] },
+        { t: '{Poznal|Poznala} to hned.', ver: -11 },
+        { m: 'talk', lez: 1 }
+      )
     ],
     { kdo: 'parta', nap: -1, kdy: k => k.den > 58 }
   ),

@@ -348,17 +348,18 @@ export function vydrzStroje(m: Pick<Mach, 'k' | 'pr'>): number {
   const d: Def = STAVBY[m.k as Stavba]!;
   return d.hp * (d.cat === 'obrana' && S.vyz.includes('pancir') ? 2 : 1) * (m.pr?.pl ? PLAT : 1);
 }
-/** Co stojí oprava stroje. Svářečka z `Ls` ušetří polovinu materiálu. */
+/** Co stojí oprava stroje. Svářečka z `Ls` ušetří polovinu materiálu a kdo umí něco z ničeho, ten druhou polovinu. */
 export function cenaOpravyStroje(c: City, m: Mach, Ls: St[][]): [string, number][] {
   const l = 1 - m.hp / vydrzStroje(m);
   if (l <= 0) return [];
-  if (m.kv && m.hp <= 0) return KRAJOVA[c.kraj || '']?.dil || [['soucastky', 2]];
+  if (m.kv && m.hp <= 0)
+    return (KRAJOVA[c.kraj || '']?.dil || [['soucastky', 2]]).map(([i, n]) => [i, Math.max(1, Math.ceil(n * (um('mecLevne') ? 0.5 : 1)))]);
   if (m.k === 'plot') return [['prkna', 1]];
   // šikovným rukám stačí míň materiálu
   const ruce = 1 / (1 + mod('oprava') / 100),
-    sv = Ls.some(L => has(L, 'svarecka') > 0) ? 0.5 : 1;
-  if (m.k === 'zed') return [['cihly', Math.max(1, Math.ceil(l * 6 * ruce))]];
-  return m.hp <= 0 ? [['soucastky', 2 * sv]] : [['srot', Math.max(1, Math.ceil(l * 5 * sv * ruce))]];
+    sv = (Ls.some(L => has(L, 'svarecka') > 0) ? 0.5 : 1) * (um('mecLevne') ? 0.5 : 1);
+  if (m.k === 'zed') return [['cihly', Math.max(1, Math.ceil(l * 6 * ruce * (um('mecLevne') ? 0.5 : 1)))]];
+  return m.hp <= 0 ? [['soucastky', Math.max(1, Math.ceil(2 * sv))]] : [['srot', Math.max(1, Math.ceil(l * 5 * sv * ruce))]];
 }
 /** Opravář ve dvoře: napřed co stojí, pak co je jen potlučené, a jen z materiálu, který tam doopravdy je. Vrátí, kolik strojů spravil. */
 export function spravStroje(c: City, L: St[], n: number, Ls: St[][] = [L]): number {

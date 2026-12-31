@@ -104,7 +104,7 @@ export const dojemCena = () => [0, 0, 0.01, 0.02, 0.035][dojem().n];
 /** O kolik klesne na začátku boje odvaha soupeře. Zvířata a nájemníci na šaty nekoukají. */
 export const dojemStrach = () => [0, 0, 0, 9, 18][dojem().n];
 /** Uhne slabší člověk legendě z cesty? */
-export const uhneDojmu = (zdravi: number, moje: number) => dojem().n > 3 && zdravi < moje * 0.4;
+export const uhneDojmu = (zdravi: number, moje: number) => zdravi < moje * 0.4 && dojem().n > 3;
 /** Co lidé řeknou na to, jak hráč vypadá; '' = nic. Závorky ohýbá veta() podle mluvčího. */
 export function recNaDojem(): string {
   const { n } = dojem();

@@ -29,6 +29,19 @@ export const ZB: Record<string, Zbozi> = Object.fromEntries(ZBOZI.map(z => [z.id
 /** Čtvrtý pád malými písmeny: skupují elektroniku, naftu, ocel. */
 export const koho = (z: Zbozi) => z.cs.toLowerCase().replace(/a$/, 'u');
 export const ZBI: Record<string, number> = Object.fromEntries(ZBOZI.map((z, i) => [z.id, i]));
+/** Kolik jídla je v jednom kusu zrna, když se z něj upeče. */
+const ZRNO = 17;
+/** Kolik kusů základní věci zastane jeden kus téhle, když ji město dostane: jídlo podle toho, kolik nasytí. Vodka nikoho nenakrmí a papír nehřeje. */
+export function zastane(i: string): number {
+  const d = ITEMS[i],
+    z = d.zb && ZB[d.zb];
+  if (!z) return 0;
+  if (z.i === i) return 1;
+  if (i === 'mouka') return 1;
+  return z.id === 'obili' || z.id === 'ryby' ? (d.food || 0) / (ITEMS[z.i].food || ZRNO) : 0;
+}
+/** Co se nabízí vedle základní věci a z čeho se to bere: kde je nafta, tam se stáčí benzín. */
+export const STACI: Record<string, string> = { kanystr: 'ropa' };
 /** Hodnota plné bedny při základní ceně. */
 export const BEDNA: Record<string, number> = Object.fromEntries(ZBOZI.map(z => [z.id, ITEMS[z.i].val * z.ks]));
 /** Kolik beden zabere jeden kus: zboží podle hodnoty, ostatní podle váhy. */

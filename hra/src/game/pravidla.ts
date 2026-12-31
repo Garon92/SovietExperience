@@ -266,7 +266,7 @@ function vratnice(a: Auto | null): Sit | null {
       30,
       F('„Soudruh inspektor? Prosím.“', { fce: dovn, xp: 45, dov: ['rec', 6] as any }),
       F('Volá veliteli. Velitel se směje.', { boj: ['ostraha', 3], fce: dovn }),
-      { m: 'talk' }
+      { m: 'talk', lez: 1 }
     ),
     V(
       'Dírou v plotě',

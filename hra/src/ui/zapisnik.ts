@@ -26,7 +26,7 @@ import { hledany, kolik, stavHledaneho, znaPlan } from '../game/dilna';
 import { SMERY, smerCile } from '../data/smery';
 import type { SmerId } from '../data/smery';
 import { hodnost, jdiSmerem, jmenoSmeru, nazev, vyhoda } from '../game/smery';
-import { kamByt, kamJob, kamSlib, kamNastenka, kamUkol, kProVec, strojUkolu } from './kam';
+import { kamByt, kamJob, kamSlib, kamNastenka, kamUkol, kVeci, strojUkolu } from './kam';
 import type { Kam } from './kam';
 import { poznej } from '../game/veci';
 import { DRUHY_V, jeDruh, type DruhV } from '../data/druhy';
@@ -426,12 +426,12 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       U = uziti(i),
       ma = kolik(G, i),
       mam = d.slot ? tvuj(i) : undefined,
-      n = kProVec(ui, [i]);
+      n = kVeci(ui, i);
     return `<div class="nz1"><div class="it q${ramecek(i)} ${z ? '' : 'nz'}">${z ? im(i) : im(i).replace('class="im', 'style="filter:brightness(0) invert(.35)" class="im')}</div><div><b>${z ? d.cs : 'Neznámá věc'}</b><small>${znam.has(i) ? `${d.q ? VZACNOST[d.q] + ' · ' : ''}${Math.round(d.val)} ₽${ma ? ' · máš ' + cz(ma) : ''}` : 'tu ještě nemáš v zápisníku'}</small></div></div>${
       z
         ? `${d.hint ? `<p>${d.hint.charAt(0).toUpperCase() + d.hint.slice(1)}.</p>` : ''}${mam ? `<h4>tvůj kus</h4><div class="jakr">${stitekQ(mam)}</div>${udaje(mam)}` : ''}${d.slot ? '<h4>nový dobrý kus</h4>' : ''}${udaje({ i, n: 1, ...(d.slot ? { q: 1 } : {}) })}${U.length ? `<h4>k čemu je</h4><p>${U.slice(0, 7).join(' · ')}</p>` : ''}`
         : ''
-    }<h4>kde ji vzít</h4><div>${n ? `<button class="zd" data-nej="1" ${T('Nejblíž odsud', n.t, [], 'Klik: dojdeš tam.')}>${ic(n.ic)}<i>nejblíž</i><span>${n.k}</span></button>` : ''}${odkudJe(
+    }<h4>kde ji vzít</h4><div>${n ? `<button class="zd" data-nej="1" ${T('Nejblíž odsud', n.t, [], n.ic === 'map' ? 'Klik: ukáže na mapě.' : 'Klik: dojdeš tam.')}>${ic(n.ic)}<i>nejblíž</i><span>${n.k}</span></button>` : ''}${odkudJe(
       i
     )
       .filter(q => z || !q.r)
@@ -598,7 +598,7 @@ export function zapisnikOkno(ui: Ui, tab: Tab = 'ukoly', vec = '') {
       return CESTY[+x.dataset.jdi!]?.f();
     }
     if (q('[data-moc]')) return ui.cmd('moc');
-    if (q('[data-nej]')) return void kProVec(ui, [sel])?.f();
+    if (q('[data-nej]')) return void kVeci(ui, sel)?.f();
     if ((x = q('[data-rec]')) && RECM[x.dataset.rec!]) return ui.dilna('vyrob', undefined, undefined, x.dataset.rec!);
     if ((x = q('[data-kat]'))) {
       kat = kat === x.dataset.kat ? '' : (x.dataset.kat as DruhV);

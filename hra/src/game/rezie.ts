@@ -494,6 +494,7 @@ export function smi(v: Vol, G?: Hra, kde?: Kde): Smi {
     else if (jedna) chybi(`chybí: náboje, chce to ${v.strel}×`, it(jedna).ammo);
     else chybi('chybí: nabitá zbraň', 'puska');
   }
+  if (v.lez && stranka('pravda')) chybi('neumíš lhát');
   if (v.um) um(v.um) ? dik.push(SCH[v.um]?.cs) : chybi('schopnost: ' + (SCH[v.um]?.cs || v.um));
   if (v.dov) S.dov[v.dov[0]] >= v.dov[1] ? dik.push(DOVCS[v.dov[0]]) : chybi(`${DOVCS[v.dov[0]]} ${v.dov[1]}, máš ${Math.floor(S.dov[v.dov[0]])}`);
   if (v.a) S.a[v.a[0]] >= v.a[1] ? dik.push(ATTR[v.a[0]][0]) : chybi(`${ATTR[v.a[0]][0]} ${v.a[1]}, máš ${S.a[v.a[0]]}`);

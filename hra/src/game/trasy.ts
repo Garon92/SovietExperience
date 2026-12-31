@@ -34,7 +34,7 @@ import { cvic } from './vyvoj';
 import { zapis } from './denik';
 import { domov } from './svet';
 import { zdravy } from './parta';
-import { maFrezu } from './tuning';
+import { projede, uklidilCs } from './tuning';
 import { naCesteZ } from './koleje';
 import { usekCs } from './zastavky';
 import { cestouZ } from './jizda-vlaku';
@@ -137,6 +137,7 @@ type Konec = 0 | 1;
 /** Dva trhy a dva sklady, mezi kterými auto jezdí: doopravdy, nebo jen v hlavě. */
 interface Dvojice {
   /** zásoba na trhu, NaN = hráč tamní cenu nezná */ zas(m: Konec, k: number): number;
+  /** o kolik je trh plnější vším, co tam hráč prodal a není to základní věc: cenu to sráží, koupit to nejde */ jine(m: Konec, k: number): number;
   spotreba(m: Konec, k: number): number;
   hni(m: Konec, k: number, n: number): void;
   /** kolik tam už vezou ostatní tvoje auta */ jede(m: Konec, k: number): number;
@@ -181,13 +182,13 @@ const odKusu = (k: number) => BASE[k] * neurodaV(ZBOZI[k].id) * vykupV() * (1 - 
 /** Nákup n kusů na trhu: cena při tom roste. Každý kus se počítá zvlášť, ať vyjde stejně, když se zásilka rozdělí. */
 const zaKolik = (W: Dvojice, m: Konec, k: number, n: number) => {
   const u = W.spotreba(m, k),
-    s = W.zas(m, k);
+    s = W.zas(m, k) + W.jine(m, k);
   return (cenaZasoby(u, s) - cenaZasoby(u, s - n)) * zaKus(k);
 };
 /** Prodej n kusů: cena při tom padá. */
 const vynese = (W: Dvojice, m: Konec, k: number, n: number, uz = 0) => {
   const u = W.spotreba(m, k),
-    s = W.zas(m, k) + uz;
+    s = W.zas(m, k) + W.jine(m, k) + uz;
   return (cenaZasoby(u, s + n) - cenaZasoby(u, s)) * odKusu(k);
 };
 /**
@@ -232,7 +233,7 @@ function vyber(t: Jizda, W: Dvojice, m: Konec, { kap, tek, rz }: Vuz, palivo = 0
     if (n < 1) return { L: [], proc: 'sklad' };
     if (sve) n = Math.min(n, W.volno(cil, i));
     if (n < 1) return { L: [], proc: 'plno' };
-    if (!zeS) n = Math.min(n, naZbozi(W, palivo) / (nasobek(W.spotreba(m, k), W.zas(m, k)) * zaKus(k)));
+    if (!zeS) n = Math.min(n, naZbozi(W, palivo) / (nasobek(W.spotreba(m, k), W.zas(m, k) + W.jine(m, k)) * zaKus(k)));
     n = Math.floor(n + 1e-6);
     // cena během nákupu roste: do té poloviny peněz se musí vejít celá dávka, ne jen první kus
     if (!zeS) while (n >= 1 && Math.round(zaKolik(W, m, k, n)) > naZbozi(W, palivo)) n--;
@@ -532,7 +533,8 @@ export function odhad(G: Hra, a: Auto, x: string, y: string, tam: string, zpet: 
     Z0 = J.map((m, w) =>
       ZBOZI.map((z, k) => {
         const c = znama(m, z.id)?.c;
-        return c === undefined ? NaN : E.u[I[w] + k] * 20 * Math.pow(c / BASE[k], -1 / 0.55);
+        // co tam hráč sám prodal, to ví: cenu to sráží, ale není to zboží, které by se dalo odvézt
+        return c === undefined ? NaN : Math.max(E.u[I[w] + k] * LO, E.u[I[w] + k] * 20 * Math.pow(c / BASE[k], -1 / 0.55) - E.t[I[w] + k]);
       })
     ),
     nova: Jizda = {
@@ -603,6 +605,7 @@ export function odhad(G: Hra, a: Auto, x: string, y: string, tam: string, zpet: 
         })),
         W: Dvojice = {
           zas: (m, k) => Z[m][k],
+          jine: (m, k) => E.t[I[m] + k],
           spotreba: (m, k) => E.u[I[m] + k],
           hni: (m, k, n) => void (Z[m][k] = Math.max(E.u[I[m] + k] * 0.3, Z[m][k] + n)),
           jede: (m, k) =>
@@ -719,6 +722,7 @@ export function odhad(G: Hra, a: Auto, x: string, y: string, tam: string, zpet: 
     tal1 = Math.min(Math.ceil(mz1), talony),
     W0: Dvojice = {
       zas: (m, k) => Z0[m][k],
+      jine: (m, k) => E.t[I[m] + k],
       spotreba: (m, k) => E.u[I[m] + k],
       hni: () => {},
       jede: () => 0,
@@ -978,12 +982,12 @@ export function denTras(G: Hra, N: string[]) {
     // výplata se odkládá stranou dřív, než se kupuje zboží a palivo
     t.dnes += jedDen(t, doopravdy(G, t, Math.min(S.rub, hot)), j, vuz(a, j, t.straz, mistni), km => {
       ujel += km;
-      // fréza uklidí jen to, přes co ten den opravdu přejela
+      // fréza a dělo uklidí jen to, přes co ten den opravdu přejela
       const p = t.p + (t.smer * km) / j.km;
       for (const [z, k] of Z)
         if (k >= Math.min(t.p, p) && k <= Math.max(t.p, p) && S.zatar?.includes(z)) {
           S.zatar = S.zatar.filter(x => x !== z);
-          N.push(`Fréza prohrabala trať ${usekCs(z.k)}`);
+          N.push(uklidilCs(z, usekCs(z.k)));
         }
     });
     vyplat(ujel > 0);
@@ -1003,12 +1007,12 @@ export function denTras(G: Hra, N: string[]) {
   if (such) N.push(such > 1 ? 'Na trasách se stojí. Není na palivo' : 'Na trase se stojí. Není na palivo');
   if (Math.abs(celkem) >= 1) N.push(`Trasy: ${celkem > 0 ? '+' : '−'}${cz(Math.abs(Math.round(celkem)))} ₽`);
 }
-/** Závěje, které má vlak s frézou na své trase před sebou, a kde na ní leží: 0 v A, 1 v B. */
+/** Závěje a zátarasy, přes které se vlak na své trase dostane, a kde na ní leží: 0 v A, 1 v B. */
 const zaveje = (a: Auto, L?: string[]): [ZatarS, number][] => {
-  if (!L || !S.zatar?.length || !maFrezu(a)) return [];
+  if (!L || !S.zatar?.length) return [];
   const K = new Map(cestouZ({ pres: L }).map(q => [q.id, q.k]));
   return naCesteZ(L)
-    .filter(z => z.t === 'zavej' && K.has(z.z))
+    .filter(z => projede(a, z) && K.has(z.z))
     .map(z => [z, K.get(z.z)!]);
 };
 function konec(t: Trasa) {
@@ -1022,6 +1026,7 @@ function doopravdy(G: Hra, t: Trasa, stranou = 0): Dvojice {
     I = J.map(m => IX[kMestu(m)]);
   return {
     zas: (m, k) => E.s[I[m] * M + k],
+    jine: (m, k) => E.t[I[m] * M + k],
     spotreba: (m, k) => E.u[I[m] * M + k],
     hni: (m, k, n) => E.zmena(I[m], k, n),
     jede: (m, k) =>

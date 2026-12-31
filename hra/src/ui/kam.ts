@@ -28,7 +28,10 @@ import { stavStroje, takt } from './stroj';
 import { vyzkumOkno } from './tovarna';
 import { KRAJOVA } from '../data/krajove';
 import { soused, vezu } from '../game/dalsikraj';
-import { MESTO } from '../data/cities';
+import { CITIES, MESTO } from '../data/cities';
+import { odVlaku } from '../data/mista';
+import { kmM } from '../game/doprava';
+import { ks } from '../game/obchod';
 import { prehledOkno } from './prehled';
 export interface Kam {
   ic: string;
@@ -280,16 +283,17 @@ function kUlici(ui: Ui, i: string, mozna: boolean): Kam | null {
 }
 /** Co se v bytech povaluje ve skříních. */
 const V_BYTE = new Set(['kuchyn', 'lednice', 'obyvak', 'satnik', 'botnik', 'postel', 'knihy', 'koupelna', 'lekar', 'dilna', 'kufr', 'krabice']);
+/** Pod dvě desetiny procenta na skříň se to u sousedů nenajde ani za týden: věc z jiného kraje tu prostě neleží. */
+const V_BYTE_JE = 0.002;
+/** Bývá tahle věc ve skříních v bytech tady, v tomhle městě? */
+export const byvaVByte = (i: string, kraj: string, mesto: string) =>
+  lezi(i)
+    .slice(0, 3)
+    .some(x => V_BYTE.has(x[0])) && [...V_BYTE].some(t => sanceV(i, t, kraj, mesto) >= V_BYTE_JE);
 /** Když poblíž nic není: do cizích bytů. Tam se skoro všechno do domácnosti najde nebo rozebere. */
 function kCizim(ui: Ui, i: string): Kam | null {
   const nabytek = Object.values(SCRAP).some(L => L.some(n => n[0] === i)),
-    k =
-      nabytek ||
-      lezi(i)
-        .slice(0, 3)
-        .some(x => V_BYTE.has(x[0]))
-        ? kamUkol(ui, 'vchod')
-        : null;
+    k = nabytek || byvaVByte(i, ui.G.c.kraj!, S.city) ? kamUkol(ui, 'vchod') : null;
   // všechny vchody okolo už prošel: místo plánu města řekne zápisník, kde se to shání
   return (
     k &&
@@ -359,6 +363,33 @@ export function kProVec(ui: Ui, L: string[], nech: string[] = []): Kam | null {
     }
   return null;
 }
+/** Kraje, odkud ta věc je; prázdné = bývá všude stejně. */
+const zKraju = (i: string) => (ITEMS[i].jen ? [ITEMS[i].jen!] : ITEMS[i].kr || []);
+/** Nejbližší město v kraji, odkud ta věc je. Ve vsích trh nebývá, tak se počítají až města. */
+export function mestoSVeci(i: string, odkud = odVlaku(S.city)): { id: string; km: number } | undefined {
+  const K = zKraju(i);
+  return CITIES.filter(c => K.includes(c.kraj) && c.pop > 1)
+    .map(c => ({ id: c.id, km: kmM(odkud, c.id) }))
+    .sort((a, b) => a.km - b.km)[0];
+}
+/** Věc z jiného kraje, kterou tady není kde najít: ukáže na mapě, kam pro ni. */
+function kKraji(ui: Ui, i: string): Kam | null {
+  const m = zKraju(i).includes(ui.G.c.kraj!) ? undefined : mestoSVeci(i);
+  if (!m) return null;
+  const km = ks(Math.round(m.km / 10) * 10);
+  return {
+    ic: 'map',
+    cs: 'Ukázat',
+    t: `Tady se to nenajde. Nejblíž to ${ITEMS[i].jen ? 'prodává' : 'mívá'} ${MESTO[m.id].cs}, ${km} km odsud.`,
+    k: `${MESTO[m.id].cs}, ${km} km`,
+    f: () => {
+      ui.close();
+      ui.map('zeme', m.id);
+    }
+  };
+}
+/** Rada u věci v Zápisníku: kam pro ni odsud, a když tady není kde, tak do kterého kraje. */
+export const kVeci = (ui: Ui, i: string): Kam | null => kProVec(ui, [i]) || kKraji(ui, i);
 /** Dojde ke kamnům, která už doma stojí, a přiloží. */
 function keKamnum(ui: Ui) {
   const G = ui.G,

@@ -9,7 +9,7 @@ import { jeVlak, obecM, kMestu, odVlaku } from '../data/mista';
 import { Svaz, IX, N, M, kmI, zprava, silnice } from './svaz';
 import { CITIES, MESTO } from '../data/cities';
 import { ITEMS, Item } from '../data/items';
-import { ZBOZI, ZB, ZBI, koho, OTRESY, objem } from '../data/zbozi';
+import { ZBOZI, ZB, ZBI, koho, OTRESY, objem, STACI } from '../data/zbozi';
 import { AUT, veVete } from '../data/auta';
 import { soucetV, type LokN, type StrojSvuj } from '../data/vagony';
 import { korbaU } from '../data/tuning';
@@ -194,7 +194,7 @@ export const zaVsechno = (L: (readonly [St, number])[]) =>
       L.reduce((a, [s, n]) => {
         const c = naCenu(cenaProdeje(s, n)),
           zb = it(s).zb;
-        if (zb) svaz().zmena(ix(S.city), ZBI[zb], ekv(it(s), n));
+        if (zb) svaz().vec(ix(S.city), s.i, n);
         return a + c;
       }, 0)
     )
@@ -443,7 +443,7 @@ export function koupit(G: Hra, i: string, n: number, kam: Kam): number {
   if (!plat(c)) return 0;
   const d = ITEMS[i];
   if (d.zb) {
-    svaz().zmena(ix(S.city), ZBI[d.zb], -ekv(d, n));
+    odeber(i, n);
     uzavri(d.zb);
   }
   add(nakladK(kam), kusy(i, n));
@@ -490,20 +490,17 @@ export function prodat(G: Hra, s: St, n: number, kam: Kam, p?: Prodano): number 
   const c = naCenu(cenaProdeje(s, n)),
     d = it(s);
   take(L, s, n);
-  const x = svaz(),
-    q = d.zb ? ix(S.city) * M + ZBI[d.zb] : -1,
-    s0 = q < 0 ? 0 : x.s[q],
-    v0 = S.dov.obc || 0,
+  const v0 = S.dov.obc || 0,
     t0 = toceni(s.i)[2],
     dil = otoc(s.i, -n) / n,
     st = desetnik(c * dil);
-  if (d.zb) x.zmena(ix(S.city), ZBI[d.zb], ekv(d, n));
+  const pribylo = d.zb ? svaz().vec(ix(S.city), s.i, n) : 0;
   pripis(c);
   obrat('prodano', st);
   if (dil) cvic('obc', clamp(6 + (c * dil) / 25, 6, 60), 'trh');
   if (p) {
     p.toc = t0;
-    p.zas = q < 0 ? 0 : x.s[q] - s0;
+    p.zas = pribylo;
     p.st = st;
     p.kr = dil ? 1 : 0;
     p.uc = (S.dov.obc || 0) - v0;
@@ -530,7 +527,7 @@ export type Prodano = {
   cerne?: boolean;
   /** kolik se v tom druhu předtím koupilo a jak plno bylo tam, odkud věc je */ nak?: number;
   bylo?: number;
-  /** o kolik městu stoupla zásoba */ zas?: number;
+  /** o kolik kusů toho má město opravdu víc */ zas?: number;
   /** kolik se započítalo do prodaného, kolikrát a co to hráče naučilo */ st?: number;
   kr?: number;
   uc?: number;
@@ -575,7 +572,7 @@ export function vratProdej(G: Hra, p: Prodano): boolean {
     if (p.toc != null) t[2] = p.toc;
     const zb = it(p.s).zb,
       cv = S.cv.trh;
-    if (zb && p.zas) svaz().zmena(ix(S.city), ZBI[zb], -p.zas);
+    if (zb && p.zas) svaz().vec(ix(S.city), p.s.i, -p.zas);
     // za co už padla nová schopnost, to se zpátky nebere, ať se vrací jeden prodej, nebo několik po sobě
     if (p.uc) S.dov.obc = Math.max(0, ...PRAHY.filter(h => h <= S.dov.obc), Math.round((S.dov.obc - p.uc) * 1000) / 1000);
     if (cv && p.kr) cv[1] = Math.max(0, cv[1] - p.kr);
@@ -601,19 +598,29 @@ export const naSklade = (i: string, mesto = S.city): number => {
   if (!d.zb) return 99;
   // co město shání zakázkou, to samo neprodá
   if (samiShani(i, mesto)) return 0;
-  const q = ix(mesto) * M + ZBI[d.zb],
+  return Math.floor(Math.max(0, zeZasoby(i, mesto) * 0.7) + svaz().leziTu(ix(mesto), i) + 1e-6);
+};
+/** Kolik kusů má město navíc nad to, co si nechává. Věc, která není základní ani se z ní nestáčí, je na trhu jen ta, kterou tam hráč prodal. */
+const zeZasoby = (i: string, mesto: string) => {
+  const zb = ZB[ITEMS[i].zb!],
+    q = ix(mesto) * M + ZBI[zb.id],
     x = svaz();
-  return Math.max(0, Math.floor(((x.s[q] - x.u[q] * 1.2) * 0.7 * ITEMS[ZB[d.zb].i].val) / d.val));
+  return zb.i === i || STACI[i] === zb.i ? ((x.s[q] - x.u[q] * 1.2) * ITEMS[zb.i].val) / ITEMS[i].val : 0;
+};
+/** Kusy z trhu odejdou: nejdřív ty, co sem hráč sám prodal, zbytek ze zásoby města. */
+const odeber = (i: string, n: number, mesto = S.city) => {
+  const x = svaz(),
+    zb = ZB[ITEMS[i].zb!],
+    m = zb.i === i ? 0 : Math.min(n, x.leziTu(ix(mesto), i));
+  if (m) x.vec(ix(mesto), i, -m);
+  if (n > m) x.zmena(ix(mesto), ZBI[zb.id], -ekv(ITEMS[i], n - m));
 };
 /** Kolik by se dalo vykoupit, kdyby se kupovalo pořád dokola: město pokaždé pustí jen část z toho, co má navíc. */
 export const vykoupit = (i: string, mesto = S.city): number => {
   const d = ITEMS[i];
   let n = naSklade(i, mesto);
   if (!d.zb || !n) return n;
-  const q = ix(mesto) * M + ZBI[d.zb],
-    x = svaz(),
-    r = ITEMS[ZB[d.zb].i].val / d.val,
-    navic = (x.s[q] - x.u[q] * 1.2) * r;
+  const navic = Math.max(0, zeZasoby(i, mesto)) + svaz().leziTu(ix(mesto), i);
   for (let k = n; k > 0; n += k) k = Math.max(0, Math.floor((navic - n) * 0.7));
   return n;
 };
@@ -1051,7 +1058,7 @@ export function predejZak(G: Hra, z: Zak): boolean {
   if (z.kam !== obecM(S.city) || naZak(z.i) < z.n || cekaZak(z)) return false;
   odevzdej(z.i, z.n);
   const zb = ITEMS[z.i].zb;
-  if (zb) svaz().zmena(ix(S.city), ZBI[zb], ekv(ITEMS[z.i], z.n));
+  if (zb) svaz().vec(ix(S.city), z.i, z.n);
   kapsa(z.cena);
   stat('zakazky');
   // za vlastní zboží i za odvoz cizího se počítá to, co hráč opravdu dostal na ruku
@@ -1415,7 +1422,7 @@ export function radiem(G: Hra, mesto: string, i: string, kolik: number, koupe: b
   if (ne) return ne;
   if (koupe) {
     S.rub = desetnik(S.rub - c);
-    svaz().zmena(ix(mesto), ZBI[d.zb!], -ekv(d, n));
+    odeber(i, n, mesto);
     (S.dodavky ||= []).push({ i, n, do: za, kam: domovMesto() });
   } else {
     let z = n;
@@ -1424,7 +1431,7 @@ export function radiem(G: Hra, mesto: string, i: string, kolik: number, koupe: b
       if (m > 0) spend([L], i, m);
       z -= m;
     }
-    svaz().zmena(ix(mesto), ZBI[d.zb!], ekv(d, n));
+    svaz().vec(ix(mesto), i, n);
     (S.dodavky ||= []).push({ i: 'rub', n: c, do: za, kam: S.city });
   }
   prepisCenu(mesto, d.zb!);

@@ -114,3 +114,10 @@ export const hotovoSt = (a: Auto): [number, number] => {
 };
 /** Projede závějí: má na čele frézu. */
 export const maFrezu = (a?: { t: string; up: string[] } | null) => !!a && jeStroj(a.t) && stupen(a.up, 'pluh') > 2;
+/** Dělový vůz: zátaras na kolejích rozstřílí dřív, než do něj vlak najede. */
+export const maDelo = (a?: { t: string; vag?: string[] } | null) => !!a && jeStroj(a.t) && !!a.vag?.includes('delovy');
+/** Dostane se vlak přes to, co leží na kolejích? Závěj prohrábne fréza, zátaras rozstřílí dělo. Jedno místo pro mapu, jízdu i trasy. */
+export const projede = (a: { t: string; up: string[]; vag?: string[] } | null | undefined, z: { t: string }) =>
+  z.t === 'zavej' ? maFrezu(a) : maDelo(a);
+/** Co se o tom řekne. */
+export const uklidilCs = (z: { t: string }, kde: string) => (z.t === 'zavej' ? `Fréza prohrabala závěj: ${kde}` : `Dělo rozstřílelo zátaras: ${kde}`);

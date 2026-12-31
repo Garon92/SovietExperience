@@ -3,7 +3,7 @@
 import { CITIES, MESTO } from '../data/cities';
 import { KRAJE, KRAJE_SVAZU } from '../data/kraje';
 import { ITEMS } from '../data/items';
-import { ZBOZI, ZB, ZBI, koho, VYROBA, ZNACKA, OTRESY, BEDNA, Otres } from '../data/zbozi';
+import { ZBOZI, ZB, ZBI, koho, VYROBA, ZNACKA, OTRESY, BEDNA, Otres, zastane } from '../data/zbozi';
 import { clamp, hash, rng } from '../core/rng';
 
 export const N = CITIES.length,
@@ -60,9 +60,13 @@ export interface SvazS {
   /** otřesy: druh, město, zboží, do kdy */ o: [number, number, number, number][];
   /** odříznuté kraje: index → do kdy */ x?: Record<number, number>;
   /** kde se dnes obchodovalo: přesná zásoba, ať drobný nákup po načtení nezmizí */ z?: Record<number, number>;
+  /** co hráč na trh přinesl a není to základní věc: místo a druh → věc → kusů */ j?: Record<number, Record<string, number>>;
 }
 /** Kolik si město nechá, i kdyby se kupovalo sebevíc: díl denní spotřeby. */
 export const LO = 0.3;
+/** kolik z toho, co na trh přinesl hráč, zmizí za den navíc k běžné spotřebě */
+const ROZEBEROU = 0.14,
+  /** a kolik z denní spotřeby zastane */ SNI = 0.25;
 const HI = 170,
   KQ = 255 / Math.log(HI / LO);
 export interface Tok {
@@ -87,6 +91,9 @@ export class Svaz {
   u = new Float32Array(N * M);
   p = new Float32Array(N * M);
   /** násobek ceny, přepočítá se po změně zásoby */ m = new Float32Array(N * M);
+  /** co hráč prodal a není to základní věc skupiny: leží na trhu jako to, co to je. Cenu sráží, ale zrno z vodky nebude */
+  j: Record<number, Record<string, number>> = {};
+  /** totéž přepočítané podle hodnoty na kusy základní věci: o tolik je na trhu plněji */ t = new Float32Array(N * M);
   d = 0;
   otresy: [number, number, number, number][] = [];
   odriznuto: Record<number, number> = {};
@@ -127,6 +134,10 @@ export class Svaz {
       this.otresy = (old.o || []).map(z => [...z] as [number, number, number, number]);
       this.odriznuto = { ...old.x };
       for (const q in old.z || {}) ((this.s[+q] = old.z![+q]), this.presne.add(+q));
+      for (const q in old.j || {}) {
+        for (const i in old.j![+q]) if (ITEMS[i]?.zb === ZBOZI[+q % M]?.id) (this.j[+q] ||= {})[i] = old.j![+q][i];
+        this.plno(+q);
+      }
     } else
       // začátek blízko rovnováhy, ať se svět nemusí dlouho rozjíždět
       for (let q = 0; q < N * M; q++) {
@@ -143,13 +154,44 @@ export class Svaz {
       s: btoa(b),
       o: this.otresy.map(z => [...z] as [number, number, number, number]),
       x: Object.keys(this.odriznuto).length ? { ...this.odriznuto } : undefined,
+      ...(Object.keys(this.j).length ? { j: this.kopieJ() } : {}),
       ...(this.presne.size ? { z: Object.fromEntries([...this.presne].map(q => [q, Math.round(this.s[q] * 1000) / 1000])) } : {})
     };
   }
   /** Násobek základní ceny. Zásoba na 20 dní = 1, prázdný sklad = až 5. */
-  mul(q: number, st = this.s[q]) {
+  mul(q: number, st = this.s[q] + this.t[q]) {
     return nasobek(this.u[q], st);
   }
+  private kopieJ = () => Object.fromEntries(Object.entries(this.j).map(([q, v]) => [q, { ...v }])) as Record<number, Record<string, number>>;
+  /** Přepočítá, jak plno na trhu dělá zboží, které přinesl hráč. */
+  private plno(q: number) {
+    const v = this.j[q] || {};
+    for (const i in v) if (v[i] < 0.005) delete v[i];
+    if (!Object.keys(v).length) delete this.j[q];
+    this.t[q] = Object.entries(v).reduce((a, [i, n]) => a + (n * ITEMS[i].val) / BASE[q % M], 0);
+  }
+  /** Na trhu přibude (nebo ubude) n kusů věci. Základní věc rozšíří zásobu města, jiná zůstane tím, čím je. Vrátí, o kolik se to opravdu pohnulo. */
+  vec(i: number, co: string, n: number): number {
+    const k = ZBI[ITEMS[co].zb!],
+      q = i * M + k;
+    if (ZBOZI[k].i === co) {
+      const s0 = this.s[q];
+      this.zmena(i, k, n);
+      return this.s[q] - s0;
+    }
+    const v = (this.j[q] ||= {}),
+      n0 = v[co] || 0,
+      // víc než na půl roku toho město nevezme, ať je to cokoli
+      strop = Math.max(0, ((this.u[q] * HI - this.s[q] - this.t[q]) * BASE[k]) / ITEMS[co].val);
+    v[co] = Math.max(0, n0 + Math.min(n, strop));
+    const o = v[co] - n0;
+    this.ver++;
+    this.plno(q);
+    this.m[q] = this.mul(q);
+    return o;
+  }
+  /** Kolik kusů věci, která není základní, tu od hráče ještě leží. */
+  leziTu = (i: number, co: string) => this.j[i * M + ZBI[ITEMS[co].zb!]]?.[co] || 0;
   private vse() {
     for (let q = 0; q < N * M; q++) this.m[q] = this.mul(q);
   }
@@ -167,6 +209,12 @@ export class Svaz {
     for (const k in this.odriznuto) if (this.odriznuto[k] <= this.d) delete this.odriznuto[k];
     for (let q = 0; q < 7; q++) if (r() < 0.5) this.otres(r);
     if (r() < 0.05) this.odriznuto[r.int(0, KRAJE_SVAZU.length - 1)] = this.d + r.int(6, 14);
+    // co přinesl hráč, to nikdo nevyrábí, nepeče a karavany to neodvezou: den spočítá trh bez toho
+    const JQ = Object.keys(this.j).map(Number);
+    for (const q of JQ) {
+      this.t[q] = 0;
+      m[q] = this.mul(q);
+    }
     const P = new Float32Array(N * M).fill(1),
       U = new Float32Array(N * M).fill(1);
     for (const [o, i, k] of this.otresy) {
@@ -228,6 +276,15 @@ export class Svaz {
         T.push({ a: ba, b, k: bk, n: bn });
       }
     }
+    // a lidé si to postupně rozeberou
+    for (const q of JQ) {
+      const v = this.j[q],
+        t = Object.entries(v).reduce((a, [i, n]) => a + (n * ITEMS[i].val) / BASE[q % M], 0),
+        zb = 1 - clamp((u[q] * SNI + t * ROZEBEROU) / Math.max(t, 1e-6), 0, 1);
+      for (const i in v) v[i] *= zb;
+      this.plno(q);
+      m[q] = this.mul(q);
+    }
     this.toky = T.sort((a, b) => b.n * BASE[b.k] - a.n * BASE[a.k]).slice(0, 60);
     const H = new Uint8Array(N * M);
     for (let q = 0; q < N * M; q++) H[q] = Math.round(m[q] * 50);
@@ -243,12 +300,16 @@ export class Svaz {
   nanecisto<T>(f: () => T): T {
     const s = this.s.slice(),
       m = this.m.slice(),
+      t = this.t.slice(),
+      j = this.kopieJ(),
       p = [...this.presne];
     try {
       return f();
     } finally {
       this.s.set(s);
       this.m.set(m);
+      this.t.set(t);
+      this.j = j;
       this.presne = new Set(p);
       this.ver++;
     }
@@ -280,7 +341,7 @@ export class Svaz {
   /** Průměrná cena kusu, když se koupí (n > 0) nebo prodá (n < 0) n kusů základní věci. Bez přirážky obchodníka. */
   prumer(i: number, k: number, n: number) {
     const q = i * M + k,
-      s = this.s[q];
+      s = this.s[q] + this.t[q];
     // sečte se cena každého kusu zvlášť: ať se obchod rozdělí jakkoli, vyjde stejně
     return BASE[k] * (Math.abs(n) < 1e-6 ? this.mul(q) : (this.soucet(q, Math.max(s, s - n)) - this.soucet(q, Math.min(s, s - n))) / Math.abs(n));
   }
@@ -289,6 +350,22 @@ export class Svaz {
   zasobaDni = (city: string, zb: string) => {
     const q = (IX[mestoZ(city)] ?? 0) * M + ZBI[zb];
     return this.s[q] / this.u[q];
+  };
+  /** O kolik cenu sráží, co sem hráč prodal a není to základní věc, a co to je, od nejcennějšího. */
+  srazeno = (city: string, zb: string): { o: number; L: string[] } => {
+    const q = (IX[mestoZ(city)] ?? 0) * M + ZBI[zb],
+      v = this.j[q] || {};
+    return {
+      o: 1 - this.m[q] / this.mul(q, this.s[q]),
+      L: Object.keys(v)
+        .sort((a, b) => v[b] * ITEMS[b].val - v[a] * ITEMS[a].val)
+        .slice(0, 2)
+    };
+  };
+  /** Na kolik dní to městu vystačí i s tím, co základní věc zastane: chléb nasytí jako zrno, vodka ne. */
+  vystaciDni = (city: string, zb: string) => {
+    const q = (IX[mestoZ(city)] ?? 0) * M + ZBI[zb];
+    return (this.s[q] + Object.entries(this.j[q] || {}).reduce((a, [i, n]) => a + n * zastane(i), 0)) / this.u[q];
   };
   /** Kolik kusů zboží město spotřebuje za den. */
   potrebaDne = (city: string, zb: string) => this.u[(IX[mestoZ(city)] ?? 0) * M + ZBI[zb]];

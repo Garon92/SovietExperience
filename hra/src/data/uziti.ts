@@ -51,7 +51,7 @@ export const PRIMO: Record<string, string[]> = {
   klice: ['otevře dveře', 'dům nezačne poplach'],
   paklice: ['lepší odemykání', 'tiché dveře'],
   pila: ['víc dřeva z nábytku'],
-  naradi: ['ponk na cesty', 'poruchy na silnici'],
+  naradi: ['ponk na cesty', 'opravy cestou'],
   svarecka: ['odřízne zamčené dveře', 'opravy strojů za půl'],
   dalekohled: ['rozhled z ulice'],
   baterie: ['do baterky'],

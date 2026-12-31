@@ -17,6 +17,12 @@ export const zivotV = (a: V) => zbudeV(a?.vag, 'rany') * zivotU(a?.up) * palbaU(
 export const vcas = (a: V) => nejV(a?.vag, 'vcas') > 0;
 /** V noci začíná boj hráč: lupiče oslní světlo. */
 export const oslni = (a: V) => stupen(a?.up, 'svetla') > 2 || nejV(a?.vag, 'nocni') > 0;
+/** Co vlak v přepadení udělá ještě před prvním tahem: kdo začíná a s kolika životy se k hráči dostanou.
+ * Platí stejně uvnitř za jízdy i po rychlé cestě přes mapu, kde se bojuje až vedle vlaku. */
+export function nacekani(a: V, tma: number): { prvni?: 1; zi?: number } {
+  const zi = zivotV(a);
+  return { ...(vcas(a) || (tma > 0.5 && oslni(a)) ? { prvni: 1 as const } : {}), ...(zi < 1 ? { zi } : {}) };
+}
 /** Kolik škody z přepadení cestou projde, když jsou v plechu i vagony. */
 export const skodaV = (a: V) => skodaU(a?.up);
 /** Šance prorazit zátaras navíc, v procentech. */

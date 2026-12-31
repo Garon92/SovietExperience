@@ -965,6 +965,7 @@ export interface Save {
     m: string;
     u?: string;
     /** hráč přijel autem a to stojí vedle něj */ vuz?: 1;
+    /** přijel vlastním vlakem: kdo začíná a s kolika životy se k němu dostali */ vl?: { prvni?: 1; zi?: number };
   };
   /** karty: kolikrát se hrálo, výhry, prohry a kolikrát dnes */ karty?: { n: number; v: number; p: number; den?: number; dnes?: number };
   /** rozehraná partie: co leží na stole a s kým se hraje. Kdyby se hra zavřela, vrátí se to */ stul?: {

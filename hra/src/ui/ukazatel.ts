@@ -11,6 +11,7 @@ import { FR } from '../data/moc';
 import { ic } from './kit';
 import { lezi, mujClovek, stavZdravi } from '../game/parta';
 import { naladaCs } from '../game/druh';
+import { smir } from '../game/pravidla';
 import { stavStroje } from './stroj';
 import { jmHaldy, naHalde, type Lozisko } from '../data/vyroba';
 import { vidiKus, darPod } from '../game/kulisy';
@@ -292,7 +293,7 @@ export class Ukazatel {
       return {
         ic: ic('eye'),
         h: u.name || f.cs,
-        p: u.pritel ? 'Zatím si tě nevšímá.' : u.st === 'sedi' || pl ? (u.pozor > 0.35 ? 'Něco tuší.' : 'Neví o tobě.') : '',
+        p: !u.angry && smir(u) ? 'Zatím si tě nevšímá.' : u.st === 'sedi' || pl ? (u.pozor > 0.35 ? 'Něco tuší.' : 'Neví o tobě.') : '',
         r: [
           ['životy', `${Math.max(0, Math.ceil(u.hp))} / ${u.max}`],
           ['síla', t, k],

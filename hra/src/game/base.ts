@@ -158,7 +158,7 @@ import { denVanice, krokVanice } from './vanice';
 import { dohromady, naStole, odpracuj, stranou } from './prace';
 import { jedeVlak, maVagon, naVlaku, vlakJa } from './souprava';
 import { stupen } from '../data/tuning';
-import { oslni, vcas, zivotV } from './sila-vlaku';
+import { nacekani } from './sila-vlaku';
 import { poSnidani, ranoVeVlaku, sklizenVeVlaku } from './paluba';
 export interface Goal {
   id: string;
@@ -504,7 +504,7 @@ export class Hra extends Dvur {
     const me = this.me,
       jde = (u: Unit) => this.lvl.path([u.x, u.z], [me.x, me.z], { boj: true, shut: u.foe!.ai !== 'smecka', max: 4000 }),
       u = this.units
-        .filter(u => u.side === 'zly' && u.st !== 'mrtvy' && !u.pritel && u.dist(me) < 24)
+        .filter(u => u.side === 'zly' && u.st !== 'mrtvy' && !this.klidny(u) && u.dist(me) < 24)
         .sort((a, b) => a.dist(me) - b.dist(me))
         .find(jde),
       p = u && jde(u);
@@ -713,10 +713,13 @@ export class Hra extends Dvur {
     if (Object.keys(c.adr || {}).length) prepocti(this);
   }
   /** Boj hned teď: nepřátelé vylezou kousek od hráče. `sam` = začal si ho hráč, takže je na tahu první. */
-  jump(id: string, n: number, sam = false) {
+  jump(id: string, n: number, sam = false, /** co s nimi udělal vlak, když k tomu došlo cestou */ vl = naVlaku() ? nacekani(vlakJa(), tma()) : {}) {
     const me = this.me,
       P: P2[] = naVlaku() ? nalodeni(this, n) : [];
-    if (naVlaku() && (vcas(vlakJa()) || (tma() > 0.5 && oslni(vlakJa())))) sam = true;
+    if (vl.prvni && !sam) {
+      sam = true;
+      this.ui.toast('Z vlaku o nich víš. Začínáš.', 'eye', 1);
+    }
     for (let r = 1; r < 6 && P.length < n; r++)
       for (let a = -r; a <= r; a++)
         for (let b = -r; b <= r; b++)
@@ -735,7 +738,7 @@ export class Hra extends Dvur {
       const u = this.foe(id, g + ':' + i, p, this.units, me.y, 'zly', P.length);
       u.angry = true;
       // kulomet v okně obranného vozu je přivítal už venku
-      if (naVlaku()) u.hp = Math.max(1, Math.round(u.hp * zivotV(vlakJa())));
+      if (vl.zi) u.hp = Math.max(1, Math.round(u.hp * vl.zi));
     });
     this.look2();
     this.fight(sam);

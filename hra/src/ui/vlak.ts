@@ -53,7 +53,7 @@ import { nakladVozu } from './naklad';
 import { zdrojeHtml } from './zdroje';
 import { htmlPosadka, POSCSS } from './posadka';
 import { druhOkno } from './druh';
-import { domu, kolikParty, vem } from '../game/parta';
+import { domu, kolikParty, mistVeVlaku, vem } from '../game/parta';
 import { procNejde } from '../game/druh';
 import { domov } from '../game/svet';
 
@@ -164,7 +164,7 @@ export function vagony(ui: Ui, a: Auto, kam: Zal | string = 'vagony', zpet?: [st
   const B = (d: string, i: string, cs: string, tip: string, ne = '', cls = '') =>
     `<button class="bt ${cls}" ${d} ${ne ? 'disabled' : ''} ${T(cs || tip, cs ? ne || tip : ne)}>${/^[a-z]/.test(i) ? ic(i) : i}${cs}</button>`;
   /** Co vagon přidá, řádek po řádku. */
-  const cisla = (id: string, i = -1) => `<div class="vcs">${prinosy(id, (a.vag || []).filter((_, j) => j !== i)).map(p => `<div ${T(p[2], p[3])}>${ic(p[0])}<b>${p[1]}</b><span>${p[2]}</span></div>`).join('')}</div>`; // prettier-ignore
+  const cisla = (id: string, i = -1) => `<div class="vcs">${prinosy(id, (a.vag || []).filter((_, j) => j !== i), mistVeVlaku(a)).map(p => `<div ${T(p[2], p[3])}>${ic(p[0])}<b>${p[1]}</b><span>${p[2]}</span></div>`).join('')}</div>`; // prettier-ignore
   const desetinne = (n: number) => (n < 9.95 ? (Math.round(n * 10) / 10).toString().replace('.', ',') : String(Math.round(n)));
   /** Co druhý stroj udělá s celým vlakem: kolik utáhne a kolik čeho spálí. Jede se pořád na to, co pálí ten hlavní. */
   const navic = (t: string, i = -1) => {

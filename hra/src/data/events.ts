@@ -80,6 +80,7 @@ export interface Vol {
   /** chce nabitou zbraň; kolik ran padne */ strel?: number;
   rub?: number;
   /** kolik rublů zaplatí, až když se to povede; kdo je nemá, ten ani nesmlouvá */ az?: number;
+  /** je to lež: kdo neumí lhát, tomu nevyjde, tak ji ani nezkouší */ lez?: 1;
   /** šance je číslo dvora, ne hráče: štěstí ani řeči s ní nehnou */ dvora?: 1;
   /** kolik pětníků to stojí: v moskevském metru se rubly neberou */ pet?: number;
   um?: string;

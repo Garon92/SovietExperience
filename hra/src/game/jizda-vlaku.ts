@@ -32,16 +32,17 @@ import {
   podilyCesty,
   pribal,
   prijelK,
+  uklidiCestou,
   spalPalivo,
   vrakyTu,
   zaCestujici,
   zastNaCeste
 } from './doprava';
 import type { Cesta } from './doprava';
-import { cenaUseku, cimZaplatit, hotovyUsek, klicTrati, naCesteZ, naPraci, rekniDepo, sectiRozpis, trate, zaplatUseky, zMist } from './koleje';
+import { cenaUseku, cimZaplatit, hotovyUsek, klicTrati, naPraci, rekniDepo, sectiRozpis, trate, zaplatUseky, zMist } from './koleje';
 import { vrakZ } from '../data/zastavky';
-import { jeZast, opravenaZ, uklidZatar, zastM, zatarZ } from './zastavky';
-import { maFrezu } from './tuning';
+import { jeZast, opravenaZ, uklidZatar, zastM } from './zastavky';
+import { uklidilCs } from './tuning';
 import { naCeste, vyber } from './rezie';
 import { porucha, prepadeni } from './prepad';
 import { uOdstavne } from './nadrazi';
@@ -362,18 +363,25 @@ async function zastav(G: Hra, a: Auto, j: JizdaV) {
   }
   G.save();
 }
-/** Fréza na čele: závěje, které už vlak minul, jsou pryč. */
-function uklidFrezou(G: Hra, a: Auto, j: JizdaV, k: number) {
-  if (!S.zatar?.length || !maFrezu(a)) return;
-  for (const q of cestouZ(j).concat({ id: j.kam, k: 1 })) {
-    if (q.k > k || zatarZ(q.id)?.t !== 'zavej') continue;
+/** Fréza na čele a dělo na voze: závěje a zátarasy, které už vlak minul, jsou pryč. */
+function uklidTrat(G: Hra, a: Auto, j: JizdaV, k: number) {
+  if (!S.zatar?.length) return;
+  const L = uklidiCestou(a, j.pres);
+  if (!L.length) return;
+  for (const q of [{ id: j.pres[0], k: 0 }, ...cestouZ(j), { id: j.kam, k: 1 }]) {
+    const z = L.find(z => z.z === q.id);
+    if (q.k > k || !z) continue;
     uklidZatar(q.id);
-    audio.sfx('steam', { vol: 0.5, rate: 0.7 });
-    G.ui.toast('Fréza prohrábla závěj. Trať je volná', 'zavej', 1);
+    if (z.t === 'zavej') audio.sfx('steam', { vol: 0.5, rate: 0.7 });
+    else {
+      audio.sfx('delo');
+      G.e.shake = Math.max(G.e.shake, 0.6);
+    }
+    G.ui.toast(uklidilCs(z, misto(q.id)!.cs), z.t === 'zavej' ? 'zavej' : 'hlaven', 1);
     G.xp(40);
   }
   // co zapadlo na úseku, jehož zastávku vlak nemíjí
-  if (k >= 1) for (const z of naCesteZ(j.pres, true)) if (z.t === 'zavej') uklidZatar(z.z);
+  if (k >= 1) for (const z of uklidiCestou(a, j.pres)) uklidZatar(z.z);
 }
 /** Cestující vystoupili v cíli a zaplatili, ať hráč jel uvnitř, nebo přes mapu. */
 export function zaplatili([n, rub]: [number, number, number?]): string {
@@ -452,7 +460,7 @@ export function dojel(G: Hra, a: Auto, j: JizdaV) {
   // koho hráč veze sem, ten vystoupí hned, i když hráč zůstane ve vlaku
   vUkolech.mesto(G, j.kam);
   mesto = '';
-  uklidFrezou(G, a, j, 1);
+  uklidTrat(G, a, j, 1);
   // kdo to tak chce, tomu se doma náklad sám vyloží
   const vyl = S.vylV ? vyloz(a) : 0;
   if (vyl) G.ui.toast(`Vyloženo do skladu ${vyl}×`, 'sklad', 1);
@@ -518,7 +526,7 @@ export function tikVlak(G: Hra, dt: number) {
       minul = z.id;
       V!.nastupiste(135, zastM(z.id)!.typ, opravenaZ(z.id), true, undefined, vrakZ(z.id));
     }
-    uklidFrezou(G, a, j, k);
+    uklidTrat(G, a, j, k);
     const m = nejbliz(j);
     if (m !== mesto) {
       mesto = m;

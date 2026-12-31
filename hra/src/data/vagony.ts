@@ -469,7 +469,7 @@ export const VAGONY: VagonD[] = [
     cs: 'Dělový vůz',
     ic: 'hlaven',
     cena: 32000,
-    t: 'Dělo v otočné věži. Zátaras rozstřílí, když do něj vlak najede.',
+    t: 'Dělo v otočné věži. Zátaras na trati rozstřílí a jede se dál.',
     sk: 'obrana',
     d: { lupici: 25, proraz: 20 },
     r: 'w_delo',

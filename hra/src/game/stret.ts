@@ -29,7 +29,7 @@ export function zacniStret(G: Hra, u?: Unit) {
     // člověk vytáhne nůž až za okamžik
     setTimeout(nic, 900);
   } else {
-    G.jump(s.kdo, s.n);
+    G.jump(s.kdo, s.n, false, s.vl);
     nic();
   }
   puvodni = G.units.filter(q => !pred.has(q));

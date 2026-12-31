@@ -4,6 +4,8 @@ import { misto } from '../data/mista';
 import * as K from '../game/koleje';
 import { jeSpoj, type Cesta, type OpravaC } from '../game/doprava';
 import { opravenaZ } from '../game/zastavky';
+import { projede } from '../game/tuning';
+import type { Auto } from '../game/obchod';
 import { zastM } from '../data/zastavky';
 import { mn } from '../core/rod';
 import { audio } from '../audio/audio';
@@ -95,7 +97,7 @@ function kteraJmena(C: Kus[]): boolean[] {
   return ma;
 }
 /** Linka z místa na místo. `sprav` = úseky, které vlak cestou spraví. */
-export function linka(L: string[], sprav: [string, string][] = []): string {
+export function linka(L: string[], sprav: [string, string][] = [], /** čím se jede: fréza a dělo si cestu uklidí */ a?: Auto | null): string {
   const C = kusyLinky(
     L,
     sprav.map(q => K.klicTrati(...q))
@@ -110,8 +112,8 @@ export function linka(L: string[], sprav: [string, string][] = []): string {
       `${misto(q.a)?.cs} – ${misto(q.b)?.cs}`,
       q.z
         ? q.z.t === 'zavej'
-          ? 'Přes koleje leží závěj.'
-          : 'Přes koleje leží zátaras.'
+          ? 'Přes koleje leží závěj.' + (projede(a, q.z) ? ' Fréza ji prohrábne.' : '')
+          : 'Přes koleje leží zátaras.' + (projede(a, q.z) ? ' Dělo ho rozstřílí a jede se dál.' : '')
         : q.zl && q.zl < q.n
           ? 'Kus je v pořádku a kus ne.'
           : STAVU[q.st][1],
@@ -194,7 +196,7 @@ export function tratCesty(c: Cesta, o: OpravaC | undefined, zap: boolean): strin
   const vlastni = !!c.auto && !jeSpoj(c.auto),
     t = K.celaTrat(c.pres),
     P = t.prace.sort((a, b) => a.do - b.do),
-    vz = linka(c.pres, zap && vlastni ? c.oprava?.U : []);
+    vz = linka(c.pres, zap && vlastni ? c.oprava?.U : [], c.auto);
   if (!vlastni || (!t.U.length && !P.length)) return `<div class="tcs">${vz}</div>`;
   const vse = K.cenaVice(t.U),
     n = t.U.length,

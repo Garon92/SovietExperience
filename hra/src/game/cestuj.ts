@@ -1,4 +1,6 @@
 // Přejezd: zaplatit cestu, přepnout město i se skladem, dopočítat dny, které mezitím uběhly doma i ve Svazu.
+import { nacekani } from './sila-vlaku';
+import { tma } from './nebe';
 import { denLidi, denTela } from './osudy';
 import { navrat } from './okoli';
 import { zaplatili } from './jizda-vlaku';
@@ -12,6 +14,7 @@ import { KRAJ } from '../data/kraje';
 import {
   Cesta,
   prijelK,
+  uklidiCestou,
   zaplatCestu,
   vratZCesty,
   rozjeta,
@@ -25,6 +28,7 @@ import {
   zaCestujici
 } from './doprava';
 import { hotovyUsek, jeSpoj, rekniDepo, klicTrati } from './koleje';
+import { uklidilCs } from './tuning';
 import { zacniStat } from './stojan';
 import { AUT, poKoleji } from '../data/auta';
 import { Auto, autoJm, denSvazu, zapisCeny, svaz, smena } from './obchod';
@@ -272,13 +276,23 @@ export function cestuj(G: Hra, c: Cesta, prijezd?: (nov: boolean, dal: () => voi
     cvic('mec', 60, 'trat');
   }
   S.t += minutCesty(c);
+  // co přes koleje leželo a vlak to cestou uklidil, o tom se hráč dozví
+  if (c.pres) for (const z of uklidiCestou(c.auto, c.pres)) G.vzkazy.push(uklidilCs(z, misto(z.z)!.cs));
   const cest = zaCestujici(c),
     vrak = presunAuto(c),
     nov = prestup(G, c.kam, od),
     // hráčův vlastní vůz stojí tam, kde z něj vystoupil: letadlo ani cizí vlak za kryt neposlouží
     kryt = !!c.auto && !jeSpoj(c.auto) && !c.auto.vrak && c.auto.kde === S.city && AUT[c.auto.t].kudy !== 'vzduch';
   // kdo si to s hráčem cestou začal, ten na něj čeká tady, i kdyby se hra teď zavřela
-  if (jede?.boj) S.stret = { kdo: jede.boj[0], n: jede.boj[1], m: S.city, ...(kryt ? { vuz: 1 as const } : {}) };
+  // vagony, které o přepadení vědí předem nebo po lupičích střílí, udělaly svoje už na trati
+  if (jede?.boj)
+    S.stret = {
+      kdo: jede.boj[0],
+      n: jede.boj[1],
+      m: S.city,
+      ...(kryt ? { vuz: 1 as const } : {}),
+      ...(c.auto && !jeSpoj(c.auto) && poKoleji(c.auto.t) ? { vl: nacekani(c.auto, tma()) } : {})
+    };
   if (vrak) G.vzkazy.push(vrak);
   // kdo čekal ve vlaku na jiný cíl, ten vystoupil: tahle cesta je nová
   if (!jeSpoj(c.auto)) delete S.zs;

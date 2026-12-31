@@ -95,6 +95,13 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       const po = kg() + n * vahaKs(i);
       return [['batoh', `${Math.round(po)}/${maxKg()} kg${po > maxKg() + 0.01 ? ', zpomalí tě' : ''}`, po > maxKg() + 0.01 ? -1 : 0]];
     };
+  /** Co na trhu leží od hráče a není to samo tohle zboží: cenu to sráží, zásobu nedoplní. */
+  const srazi = (zb: string): [string, string, number][] => {
+    const { o, L } = O.svaz().srazeno(S.city, zb);
+    return L.length && Math.round(o * 100)
+      ? [[`cenu sráží ${L.map(i => ITEMS[i].cs.toLowerCase()).join(', ')}`, `−${Math.round(o * 100)} %`, -1]]
+      : [];
+  };
   /** Mezi starými krámy někdy leží pohlednice. */
   const pohled = () => {
     const q = pohNaTrhu();
@@ -176,7 +183,7 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
         cp = np ? O.cenaProdeje({ i: z.i, n: np }, np) : 0,
         pl = zapl(ck),
         s = zakl && !odj ? O.kamS(z.id, np || kolik(z.ks, z.ks * 10), nk || kolik(z.ks, z.ks * 10)) : null;
-      return `<div class="tdr" ${T(z.cs, 'Do bedny se vejde ' + z.ks + ' kusů.', [['vozí se odsud', z.kde], ['běžná cena', cz(ITEMS[z.i].val) + ' ₽', 0], ...(nakupV() > 1.01 ? [['tisk talónů', '+' + Math.round((nakupV() - 1) * 100) + ' %', -1]] : []), ...(nakupV(z.id) > nakupV() * 1.5 ? [['neúroda', '2×', -1]] : []), ['zásoba na', Math.round(dni) + ' dní', dni < 9 ? -1 : 0], ...vsude.filter(q => q[1]).map(q => [q[0] === 'batoh' ? 'máš u sebe' : q[0] === 'sklad' ? 'máš doma' : 'v autě', O.ks(q[1])])] as any)}><div class="it">${im(z.i)}</div><b>${z.cs}${mam ? `<small>mám ${O.ks(mam)}</small>` : ''}</b>${
+      return `<div class="tdr" ${T(z.cs, 'Do bedny se vejde ' + z.ks + ' kusů.', [['vozí se odsud', z.kde], ['běžná cena', cz(ITEMS[z.i].val) + ' ₽', 0], ...(nakupV() > 1.01 ? [['tisk talónů', '+' + Math.round((nakupV() - 1) * 100) + ' %', -1]] : []), ...(nakupV(z.id) > nakupV() * 1.5 ? [['neúroda', '2×', -1]] : []), ['zásoba na', Math.round(dni) + ' dní', dni < 9 ? -1 : 0], ...(zakl ? srazi(z.id) : []), ...vsude.filter(q => q[1]).map(q => [q[0] === 'batoh' ? 'máš u sebe' : q[0] === 'sklad' ? 'máš doma' : 'v autě', O.ks(q[1])])] as any)}><div class="it">${im(z.i)}</div><b>${z.cs}${mam ? `<small>mám ${O.ks(mam)}</small>` : ''}</b>${
         pev
           ? `<span class="c tdpev" ${T('Pevná cena', 'Pro tebe se nemění.', [
               ['na trhu teď', cz(c) + ' ₽'],
@@ -218,8 +225,10 @@ export function trh(ui: Ui, tab0: TrhTab = 'zbozi') {
       ),
     /** Co udělá Shift a klik: kolik kusů opravdu půjde, když si hráč něco nechává, a kolik za ně dají dohromady. */
     najednou = (s: St, k: O.Kam, cena: (s: St) => number): [number, number] | undefined => {
-      if (s.n < 2 || jeZam(s)) return undefined;
+      if (jeZam(s)) return undefined;
       const n = Math.max(0, Math.min(s.n, svoje(s) ? s.n : O.naProdej(k, s.i)));
+      // u jednoho kusu Shift nic navíc neudělá; stojí za řeč, jen když ho výkup nevezme
+      if (s.n < 2 && n) return undefined;
       return [n, n ? O.naCenu(cena({ ...s, n })) : 0];
     },
     /** Cennosti, které hráč nezamkl, neupravil ani je nechce nosit: ty jdou prodat naráz. */

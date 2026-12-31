@@ -448,7 +448,9 @@ export function cile(id: string, kdyby: Kdyby = {}): Record<Cislo5, { v: number;
     m = M(id),
     k = m.kraj,
     ma = (d: string) => kdyby.druh === d || zaznamy(id).some(x => x.druhy?.includes(d)),
-    zas = (id: string, zb: string) => zasDni(kdyby.zb?.[0] === zb ? kdyby.zb[1] : svaz().zasobaDni(obecM(id), zb)),
+    zas = (id: string, zb: string) => zasDni(kdyby.zb?.[0] === zb ? kdyby.zb[1] : svaz().vystaciDni(obecM(id), zb)),
+    /** prodal sem hráč jídlo, které obilí nebo ryby zastane? */ nahrada = (zb: string) =>
+      svaz().vystaciDni(obecM(id), zb) > svaz().zasobaDni(obecM(id), zb) + 0.05,
     s = sviti(id),
     st = sit(k),
     v = VYH[c.vyhl || '']?.c || {},
@@ -471,8 +473,8 @@ export function cile(id: string, kdyby: Kdyby = {}): Record<Cislo5, { v: number;
     ob = obdobi(),
     pov = kdyby.pov ?? (S.pov['m:' + obecM(id)] || 0);
   dej('jidlo', [
-    ['obilí na trhu', zas(id, 'obili') * 0.72],
-    ['ryby na trhu', zas(id, 'ryby') * 0.28],
+    [nahrada('obili') ? 'obilí a jídlo na trhu' : 'obilí na trhu', zas(id, 'obili') * 0.72],
+    [nahrada('ryby') ? 'ryby a konzervy na trhu' : 'ryby na trhu', zas(id, 'ryby') * 0.28],
     ['gastronom', ma('gastronom') ? 8 : 0],
     ['polní kuchyně', um('varMesto') && zaznamy(id).some(x => (x.varil || 0) >= dayN() - 1) ? 25 : 0],
     ['přehrada', mocS().st.some(x => x.hotovo && x.id === 'prehrada' && M(x.m).kraj === k) ? 12 : 0]
@@ -528,6 +530,7 @@ export interface Rada {
   t: string;
   pod: string;
   kam?: 'trh' | 'stavby' | 'dum' | 'panske';
+  /** zboží, které chybí na trhu */ zb?: string;
   /** dům, který stojí za to zabrat */ dum?: number;
 }
 const DUM_DA: [string, Cislo5, string][] = [
@@ -552,7 +555,7 @@ export function rady(G: Hra, id: string): Rada[] {
     },
     /** na trhu je zboží tak akorát, když vydrží dvacet dní */ CIL = 20,
     zbozi = (co: Cislo5, z: string) => {
-      const d = svaz().zasobaDni(o, z);
+      const d = svaz().vystaciDni(o, z);
       if (d >= CIL - 3) return;
       const n = Math.ceil((svaz().potrebaDne(o, z) * (CIL - d)) / ZB[z].ks);
       rad(
@@ -561,7 +564,8 @@ export function rady(G: Hra, id: string): Rada[] {
         {
           t: `Dovézt ${ZB[z].cs.toLowerCase()}`,
           pod: `vydrží ${d < 1.5 ? 'den' : `${Math.round(d)} ${d < 4.5 ? 'dny' : 'dní'}`}, chybí ${n} ${n === 1 ? 'bedna' : n < 5 ? 'bedny' : 'beden'}`,
-          kam: 'trh'
+          kam: 'trh',
+          zb: z
         }
       );
     };

@@ -1,5 +1,5 @@
 // Co který vagon vlaku přidá, v číslech. Jeden seznam pro obchod, pro kartu vagonu i pro pruh uvnitř vlaku.
-import { VAG, nejV, type Dava } from '../data/vagony';
+import { VAG, nejV, soucetV, type Dava } from '../data/vagony';
 import { MISTA, type Misto } from '../data/kraft';
 import { mn } from '../core/rod';
 
@@ -20,14 +20,14 @@ const P: [keyof Dava, (n: number) => Prinos][] = [
   ['noc', n => ['moon', `−${n} %`, 'nočních přepadení', 'Další takový vagon ubere z toho, co zbylo.']],
   ['lupici', n => ['gun', `−${n} %`, 'lupičů', 'Přijde jich míň. Další takový vagon ubere z toho, co zbylo.']],
   ['rany', n => ['skull', `−${n} %`, 'jejich životů', 'Stráž po nich střílí už venku.']],
-  ['proraz', n => ['zavora', `+${n} %`, 'šance prorazit zátaras', 'Když do něj vlak najede.']],
+  ['proraz', n => ['zavora', `+${n} %`, 'k volbě Plný výkon', 'Když vlak někdo přepadne a ty se rozjedeš proti nim.']],
   ['ruce', n => ['people', String(n), 'člověka posádky nahradí', 'Velký stroj pak chce o člověka míň.']],
   ['trat', n => ['kolej', `−${n} %`, 'materiálu na trať', 'Když si vlak rozbitou trať spravuje cestou.']],
   ['teplo', n => ['warm', `+${n}°`, 've vlaku', 'O tolik je ve vagonech tepleji, i když kamna nehoří.']],
   ['proud', () => ['torch', '100 %', 'baterka', 'Ve vlaku se nevybíjí a sama se dobije.']],
   ['cest', n => ['person', String(n), mn(n, 'místo', 'místa', 'míst').replace(/^\S+ /, '') + ' pro cestující', 'Kde nesedíš ty a parta, tam si zaplatí cizí. Jen po opravené trati.']],
   ['jizdne', n => ['coin', `+${n} %`, 'od cestujících', 'Za pohodlí si připlatí.']],
-  ['nalada', n => ['music', '+' + des(n), 'nálady party za den', 'Spokojená parta neodchází a líp bojuje.']]
+  ['nalada', n => ['music', '+' + des(n), 'nálady party za den', 'Spokojená parta neodchází a v boji líp trefuje.']]
 ]; // prettier-ignore
 const STAN: Record<string, (l: number) => Prinos> = {
   lekar: l => ['plus', des(Math.round((1 + 0.8 * l) * 10) / 10) + '×', 'rychlejší hojení', 'Tobě i partě, pořád. Ve spánku nejvíc.'],
@@ -36,8 +36,9 @@ const STAN: Record<string, (l: number) => Prinos> = {
 };
 /** Tohle platí jen jednou, z nejlepšího vagonu. */
 const JEDNOU: (keyof Dava)[] = ['odp', 'koupel', 'syti', 'vcas', 'nocni', 'ruce', 'teplo', 'proud'];
-/** Co vagon dává, od nejdůležitějšího. `ostatni` = vagony, které už vlak má: co umí i bez něj, to se řekne a jde až na konec. */
-export function prinosy(id: string, ostatni: string[] = []): Prinos[] {
+/** Co vagon dává, od nejdůležitějšího. `ostatni` = vagony, které už vlak má: co umí i bez něj, to se řekne a jde až na konec.
+ * `jinde` = kolik míst v partě dává jiná souprava: místa se mezi vlaky nesčítají, platí ta s nejvíc místy. */
+export function prinosy(id: string, ostatni: string[] = [], jinde = 0): Prinos[] {
   const v = VAG[id];
   if (!v) return [];
   const S = Object.entries(v.st || {}).map(([k, l]): Prinos => {
@@ -49,6 +50,17 @@ export function prinosy(id: string, ostatni: string[] = []): Prinos[] {
       .sort(([a], [b]) => +uz(a) - +uz(b))
       .map(([k, f]): Prinos => {
         const p = f(v.d[k]!);
+        if (k === 'parta' && jinde) {
+          const mel = Math.max(jinde, soucetV(ostatni, 'parta')),
+            bude = Math.max(jinde, soucetV(ostatni, 'parta') + v.d.parta!);
+          if (bude - mel < v.d.parta!)
+            return [
+              p[0],
+              '+' + (bude - mel),
+              'lidí v partě',
+              `Místa už dává jiná tvoje souprava. Platí jen ta, která jich má nejvíc: ${mel} → ${bude}.`
+            ];
+        }
         return uz(k) ? [p[0], 'už máš', p[2], 'Dělá to už jiný vagon ve vlaku. Další k tomu nic nepřidá.'] : p;
       });
   // vagon s ošetřovnou nebo dílnou je hlavně kvůli ní; u služebního vozu jsou na prvním místě kamna

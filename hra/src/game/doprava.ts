@@ -58,7 +58,7 @@ import { AUT, AUTA, AutoD, NEJEDE, NEKAZI_SE, VYL, VylD, naSkluz, poKoleji } fro
 import { poruchU, rychlU, stupen, usporaU } from '../data/tuning';
 import { nocNaCeste } from './nebe';
 import { jePancir, kolejeV, nocVlaku, palivoVl, rychlV, strojuNavic, teploV, teploVoze } from './sila-vlaku';
-import { cenaUprav, jeStroj, maFrezu } from './tuning';
+import { cenaUprav, jeStroj, projede } from './tuning';
 import { uklidZatar } from './zastavky';
 import {
   Auto,
@@ -491,11 +491,18 @@ const stranaZ = (m: string, q: { k: string; z: string }) => (podilU(m, q.k) < za
 function zaZatar(a: Auto, od: string, L: string[]): { t: PoKoleji | null; z: ZatarS } | null {
   const q = zatarZ(od);
   if (!q || !L[1] || a.zs?.z !== q.z + q.od || stranaZ(L[1], q) === a.zs.s) return null;
-  if (q.t === 'zavej' && maFrezu(a)) return null;
+  if (projede(a, q)) return null;
   const konec = q.k.split('|')[a.zs.s],
     kus = usek(od, konec),
     t = kus ? poKolejich(konec, L.at(-1)!) : null;
   return { t: t && kus ? { km: Math.round(t.km + kus[2]), roz: t.roz, L: [od, ...t.L] } : null, z: q };
+}
+/** Závěje a zátarasy, které vlak na téhle cestě uklidí. I ten, u kterého zrovna stojí, když jede přes něj. */
+export function uklidiCestou(a: Auto | null | undefined, pres: string[]): ZatarS[] {
+  if (!a || !S.zatar?.length || jeSpoj(a)) return [];
+  const tady = pres[1] ? zatarZ(pres[0]) : undefined,
+    pres0 = tady && a.zs?.z === tady.z + tady.od && stranaZ(pres[1], tady) !== a.zs.s ? [tady] : [];
+  return [...pres0, ...naCesteZ(pres, true).filter(z => z !== pres0[0])].filter(z => projede(a, z));
 }
 /** Co v cíli zaplatí cestující: ti, co ve vlaku jedou už od dřívějška, jinak ti, co teď nastoupí. Karta i jízda se ptají tady. */
 export function zaCestujici(c: Cesta): [number, number, number?] | undefined {
@@ -792,13 +799,15 @@ function planS(G: Hra, kam: string, auto: Auto | null, od: string, opravit: bool
         dni = (x: PoKoleji) => poRozbite(x.L, x.km, d!.km, rozb, opravit ? opravaCestou(rozbiteNa(x.L), jakO) : undefined).dni;
       if (primo && naCesteZ(primo.L).length && dni(t) > dni(primo) + OBJEZD) ((t = null), (zahrad = primo));
     }
-    // fréza závějí projede, zátarasem z klád ne
-    if (!t && maFrezu(auto)) {
-      const jde = (x: PoKoleji | null) => (x && naCesteZ(x.L).every(z => z.t === 'zavej') ? x : null),
+    // fréza projede závějí, dělo rozstřílí zátaras
+    if (!t && auto && S.zatar?.some(z => projede(auto, z))) {
+      const jde = (x: PoKoleji | null) => (x && naCesteZ(x.L).every(z => projede(auto, z)) ? x : null),
         q = jde(poKolejich(od, kam, true, 1.6, true)) || (rozb ? jde(poKolejich(od, kam, false, 1 / rozb, true)) : null);
       if (q) {
         t = q;
-        rych.push(['fréza', 'projede závějí']);
+        const N = naCesteZ(q.L);
+        if (N.some(z => z.t === 'zavej')) rych.push(['fréza', 'projede závějí']);
+        if (N.some(z => z.t === 'pan')) rych.push(['dělo', 'rozstřílí zátaras']);
       }
     }
     // u zátarasu se dá zastavit a vrátit se, ale dál se odtud jede, až bude pryč
@@ -1867,7 +1876,7 @@ export function presunAuto(c: Cesta): string | undefined {
   }
   const a = naLane(c.auto, c.auto.kde);
   c.auto.kde = c.kam;
-  if (c.pres && maFrezu(c.auto)) for (const z of naCesteZ(c.pres, true)) if (z.t === 'zavej') uklidZatar(z.z);
+  if (c.pres) for (const z of uklidiCestou(c.auto, c.pres)) uklidZatar(z.z);
   if (!a) return;
   a.kde = c.kam;
   if (!bydlim(c.kam)) return;

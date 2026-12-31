@@ -550,7 +550,7 @@ export const STATIONS: Station[] = [
     cs: 'Šicí stroj',
     ic: 'sicistroj',
     prop: 'siciak',
-    fx: ['šije oděv', 'kůže a guma', 'kožichy a krosny'],
+    fx: ['šije oděv', 'boty a pláště, s plánem i kožichy', 's plánem krosny a ochranné obleky'],
     cost: [
       [
         ['prkna', 3],
